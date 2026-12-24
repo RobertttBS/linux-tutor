@@ -23,6 +23,15 @@
 7. 某個問題兩種做法都失敗時：記進 `.ai/DEBUG.md`，該處標「未確認」，繼續下一項。
 8. 只有以下情況停下來問：要刪除不是自己建立的東西、push 到遠端、或要改 `SPEC.md` §1 的原始碼版本。
 
+### 用 subagent 平行寫章節
+- Ch2 由主 agent 或單一 subagent 先做完並通過審查，它是其他章的寫法範本。之後每章派一個獨立的 subagent，同時最多 3 個。
+- 章節 subagent 用 `general-purpose`，不指定較小的模型。上面第 2–5 步由它做。
+- 章節 subagent 只能寫：`codestory/<NN>-*/`、`codeviz/<NN>-*/`、`verify/ch<NN>-*`、`apps/ch<NN>-*`、`kernel/` 和 `builds/` 裡自己新增的 build。它不執行 git，進度記在 `codestory/<NN>-<slug>/progress.md`。
+- 只有主 agent 能改 `.ai/`、`OUTLINE.md`、`SPEC.md`、`README.md`、`tools/` 和執行 git。subagent 需要改這些時寫在回報裡。
+- kernel build 一次只跑一個，由主 agent 執行。
+- 每個 subagent 回來後，主 agent 自己執行 `build.js`、`check.js`、`verify/run.sh`，再派另一個沒寫過該章的 subagent 審查（第 6 步），最後 commit 並更新 `.ai/RECORD.md`。
+- 中斷後接續：先讀各章的 `progress.md`，不要重寫已完成的回。
+
 ### 改到讀者看得到的東西時
 新增或修改版型、面板或互動之後，先照 `.claude/skills/pm-review/SKILL.md` 把關並修完。
 

@@ -7,7 +7,7 @@ cd "$(dirname "$0")/.." || exit 1
 if [ -z "$IN_VM" ]; then exec tools/vm.sh env IN_VM=1 UPDATE="$UPDATE" verify/run.sh "$@"; fi
 [ $# -gt 0 ] || set -- $(cd verify && ls *.gdb 2>/dev/null | sed 's/\.gdb$//')
 [ $# -gt 0 ] || { echo "沒有任何量測"; exit 1; }
-tmp=$(mktemp -d); port=23450; rc=0
+tmp=$(mktemp -d); port=$((20000 + $$ % 20000)); rc=0   # 每次執行用不同的埠，多個 agent 可同時跑
 for n in "$@"; do
   f=verify/$n.gdb; id=$(sed -n '1s/^# build: //p' "$f"); extra=$(sed -n '2s/^# qemu: //p' "$f")
   port=$((port+1))
