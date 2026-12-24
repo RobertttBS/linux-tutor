@@ -91,7 +91,7 @@ P.chapter({ series: __dirname + '/series.json', n: 1 })
 .conclude('<b>手法：讓錯誤用法盡早、用可辨認的方式失敗</b>（poisoning）。',
   { proof: '跑 <code>apps/ch02-poison</code> 這個 module：<code>next=dead000000000100 prev=dead000000000122</code>，再解參考就得到 <code>Unable to handle kernel paging request at virtual address dead000000000100</code>。', cite: ['include/linux/poison.h', '#define LIST_POISON1'] })
 
-.verify('<p>用 QEMU 開 <code>B1</code>，GDB 停在第一次 <code>kernel_execve</code>（PID 1 要執行 <code>/init</code> 之前），跑 <code>verify/run.sh ch02-list-b1</code>：</p>' +
+.verify('<p>用 QEMU 開 <code>B1</code>，GDB 停在第一次 <code>kernel_execve</code>（這次呼叫來自一個 kernel 內部的 helper，PID 1 還沒執行 <code>/init</code>），跑 <code>verify/run.sh ch02-list-b1</code>：</p>' +
   '<pre>ch02 offsetof tasks=1128 sibling=1384 thread_node=1512\nch02 init_task.tasks.next -> pid=1 comm=swapper/0\nch02 next on tasks -> pid=2 comm=kthreadd\nch02 init_task.children.next -> pid=1, same object as tasks: 1\nch02 init_task.tasks.prev->next == &amp;init_task.tasks: 1</pre>' +
   '<p>對照總目標：PID 1 同時在兩條串列上（第 4 行），兩條串列用的節點偏移不同（1128、1384），走回的是同一個物件。PID 1 的名字還是 <code>swapper/0</code>，因為它還沒執行 <code>/init</code>，名字沿用建立它的那個 thread。</p>')
 .next('串列解決了「把物件串起來」。下一個問題是「用鍵找到物件」：hash table 需要很多串列頭，每個頭多一個指標就多一倍記憶體。下回看 <code>hlist</code> 怎麼省。')

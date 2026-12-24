@@ -1,0 +1,211 @@
+{
+  "title": "Ch4 process 與 thread",
+  "subtitle": "kernel 只有 task：共享多少，決定你叫它 process 還是 thread",
+  "gist": "建立一個 task 時逐項決定共享或複製，能晚一點複製的就晚一點；切換時只換非換不可的東西。",
+  "intro": "<p>這一章跟著一個行程呼叫 <code>fork()</code>：kernel 怎麼造出新的 <code>task_struct</code>、它的記憶體怎麼「看起來複製了」、它的 kernel stack 從哪裡來，最後 CPU 怎麼從一個 task 換到另一個。版本是 Linux 7.4、arm64、build <code>B1</code>，QEMU <code>virt</code>（cortex-a57，2 核）。</p>",
+  "variant": "Linux 7.4（87b69755cfd3），arm64，build B1：CONFIG_VMAP_STACK=y、CONFIG_KASAN 與 CONFIG_SCHED_STACK_END_CHECK 沒有開、4 KiB page、PREEMPT=full",
+  "map": {
+    "type": "flow",
+    "id": "map",
+    "nodes": [
+      {
+        "id": "task",
+        "label": "task_struct",
+        "sub": "共享什麼由旗標決定",
+        "kind": "mem",
+        "col": 1,
+        "row": 1,
+        "ch": 1
+      },
+      {
+        "id": "copy",
+        "label": "copy_process",
+        "sub": "造出一個 task",
+        "kind": "code",
+        "col": 2,
+        "row": 1,
+        "ch": 2
+      },
+      {
+        "id": "cow",
+        "label": "fork 的 COW",
+        "sub": "記憶體晚點再複製",
+        "kind": "code",
+        "col": 3,
+        "row": 1,
+        "ch": 3
+      },
+      {
+        "id": "stack",
+        "label": "kernel stack",
+        "sub": "每個 task 一塊",
+        "kind": "mem",
+        "col": 1,
+        "row": 2,
+        "ch": 4
+      },
+      {
+        "id": "sw",
+        "label": "context_switch",
+        "sub": "換位址空間和 stack",
+        "kind": "code",
+        "col": 2,
+        "row": 2,
+        "ch": 5
+      },
+      {
+        "id": "state",
+        "label": "__switch_to",
+        "sub": "其他暫存器與 FP",
+        "kind": "code",
+        "col": 3,
+        "row": 2,
+        "ch": 6
+      }
+    ],
+    "edges": [
+      {
+        "from": "task",
+        "to": "copy",
+        "kind": "pass"
+      },
+      {
+        "from": "copy",
+        "to": "cow",
+        "kind": "call"
+      },
+      {
+        "from": "copy",
+        "to": "stack",
+        "kind": "data"
+      },
+      {
+        "from": "stack",
+        "to": "sw",
+        "kind": "pass"
+      },
+      {
+        "from": "sw",
+        "to": "state",
+        "kind": "call"
+      }
+    ]
+  },
+  "chapters": [
+    {
+      "n": 1,
+      "slug": "one-kind-of-task",
+      "title": "process 和 thread 是同一種東西",
+      "goal": "看懂一個 task 持有哪些資源，以及 CLONE_* 旗標怎麼決定共享或複製。",
+      "done": "你能說出 fork、pthread_create、kernel thread 三者在 task_struct 上差在哪。",
+      "predict": {
+        "q": "課本有 PCB 和 TCB 兩種結構。Linux 的 task_struct 是哪一種？",
+        "a": "兩種都是。Linux 只有一種可排程的單位叫 task。同一個 process 的多個 thread，是多個 task 指到同一份記憶體描述和檔案表。"
+      },
+      "status": "written",
+      "minutes": 8,
+      "conclusions": [
+        "可排程的單位只有 task。thread_info 在最前面，所以一個暫存器同時給出兩者。",
+        "手法：把「兩種物件」拆成一組獨立的開關，新的組合不需要新的結構。",
+        "tgid 是「process」，pid 是「thread」，PF_KTHREAD 是 kernel thread。常見錯法是直接解參考 other->mm。"
+      ]
+    },
+    {
+      "n": 2,
+      "slug": "copy-process",
+      "title": "造出一個新的 task",
+      "goal": "跟著 copy_process() 造出子 task，直到它第一次被執行。",
+      "done": "你能解釋子行程為什麼從 fork() 回傳 0，以及建立失敗時為什麼不會留下半成品。",
+      "predict": {
+        "q": "fork() 一次呼叫、兩次回傳。子行程從來沒有呼叫過任何函式，它怎麼「回傳」？",
+        "a": "kernel 先把父行程進 kernel 時存下的暫存器複製一份給子行程，把回傳值那格改成 0，再把子行程的「下次從哪裡繼續」設成一段收尾程式。子行程第一次被排到時，就從那裡直接回 user space。"
+      },
+      "status": "written",
+      "minutes": 9,
+      "conclusions": [
+        "子 task 從父的副本開始，只改必須不同的欄位。",
+        "手法：用倒序的 goto 標籤做錯誤回收。每個步驟只負責撤銷自己。",
+        "公開（加進串列與 PID 表）和啟動（放進 runqueue）是兩個分開的步驟。",
+        "手法：讓新物件偽裝成「剛好停在收尾程式前」，切換程式就不需要特例。"
+      ]
+    },
+    {
+      "n": 3,
+      "slug": "fork-cow",
+      "title": "fork 並沒有複製記憶體",
+      "goal": "讓父子看到同樣內容的記憶體，卻到寫入時才真的複製那一頁。",
+      "done": "你能說出 fork 當下複製了什麼、跳過了什麼，以及寫入 fault 怎麼決定複製或直接重用。",
+      "predict": {
+        "q": "父行程有 1 GB 記憶體，fork 後子行程馬上 exec。kernel 至少要做哪些事？一定要複製 page table 嗎？",
+        "a": "VMA 的清單要複製。page table 只有「page fault 補不回來」的部分要複製，例如匿名記憶體。能從檔案重新讀出來的映射整段跳過。資料頁本身不複製，只把雙方的寫入權限拿掉。"
+      },
+      "status": "written",
+      "minutes": 9,
+      "conclusions": [
+        "手法：已經有一份正確的結構時，整棵複製再改內容，比重新建構便宜。",
+        "fork() 不一定複製全部 page table。能由 fault 重建的整段不抄。",
+        "手法：改權限的一方要負責讓舊的快取失效。寫保護之後不 flush TLB，父行程還能偷偷寫進共用的頁。",
+        "手法：樂觀地在鎖外做慢動作，拿鎖後用 pte_same() 驗證，變了就放棄。"
+      ]
+    },
+    {
+      "n": 4,
+      "slug": "kernel-stack",
+      "title": "每個 task 的 kernel stack",
+      "goal": "給每個 task 一塊 16 KiB 的 kernel stack，爆掉時當場抓到。",
+      "done": "你能畫出 stack 和 guard 區的位置，並說出 entry 程式怎麼用一個 bit 判斷 overflow。",
+      "predict": {
+        "q": "kernel stack 爆掉時，例外處理本身也要用 stack。CPU 要怎麼回報這件事？",
+        "a": "換到另一塊事先準備好的 stack。arm64 在例外入口先用一個 bit 檢查 sp 是否超出範圍，超出就切到每個 CPU 自己的 overflow stack，再印訊息。"
+      },
+      "status": "written",
+      "minutes": 8,
+      "conclusions": [
+        "stack 大小固定 16 KiB，對齊 32 KiB。",
+        "手法：昂貴的配置用小而固定的 per-CPU 快取擋在前面。",
+        "手法：錯誤處理路徑要有自己保證可用的資源（備用 stack），不能依賴出錯的那一份。"
+      ]
+    },
+    {
+      "n": 5,
+      "slug": "context-switch",
+      "title": "換到另一個 task",
+      "goal": "讓 CPU 換上下一個 task 的位址空間和 kernel stack。",
+      "done": "你能解釋 kernel thread 為什麼沒有自己的位址空間也能跑，以及 cpu_switch_to 為什麼只存 13 個暫存器。",
+      "predict": {
+        "q": "arm64 有 31 個通用暫存器。context switch 的組合語言要存幾個？",
+        "a": "只存 x19 到 x28、fp、sp 和返回位址。其他暫存器依照呼叫慣例，呼叫這個函式的 C 程式本來就不期待它們被保留。user 的暫存器在進 kernel 時已經存過了。"
+      },
+      "status": "written",
+      "minutes": 8,
+      "conclusions": [
+        "手法：延後切換（lazy）。不會用到的狀態就留著不換，只記下「現在掛的是誰」並保住它的生命期。",
+        "手法：把切換做成普通函式呼叫，讓編譯器替你存大部分暫存器。",
+        "手法：自己拆不掉的東西，交給下一個執行者收尾。stack、鎖、借來的 mm 都在切換之後處理。"
+      ]
+    },
+    {
+      "n": 6,
+      "slug": "switch-state",
+      "title": "暫存器以外的狀態",
+      "goal": "換掉屬於 task 的其他 CPU 狀態，而且 FP/SIMD 暫存器只在需要時載回。",
+      "done": "你能說出 current 從哪裡來，以及什麼情況下切回一個 task 不必重新載入 FP/SIMD。",
+      "predict": {
+        "q": "FP/SIMD 暫存器有 32 個 128 位元，共 512 位元組。每次 context switch 都要存和載嗎？",
+        "a": "存：只有當 CPU 裡的內容是最新而且還沒存過才存。載：延到回 user space 前才做，而且暫存器裡還是自己的內容就不用載。"
+      },
+      "status": "written",
+      "minutes": 7,
+      "conclusions": [
+        "手法：昂貴的暫存器寫入先比較，相同就跳過。",
+        "current 不是全域變數，是一個暫存器；user 進出時靠 per-CPU 變數補回來。",
+        "手法：快取加上「所有權」記號。兩邊都記下對方，兩者一致才算命中。"
+      ]
+    }
+  ],
+  "lab": {
+    "title": "猜 fault 次數和 frame 編號",
+    "html": "<p><code>apps/ch04-lab</code> 有三個程式：<code>task</code> 用 <code>kcmp(2)</code> 問父子共享什麼，<code>cow</code> 用 <code>/proc/self/pagemap</code> 看實體頁，<code>fp</code> 用 function tracer 數 FP 暫存器被載回幾次。</p><pre>apps/ch04-lab/lab.sh</pre><p>接著改 <code>apps/ch04-lab/run.sh</code>，把 <code>/cow 10</code> 改成 <code>/cow 200</code>。先猜：子行程的 minor fault 是幾次？子行程的 file 映射 present 幾頁？父行程的資料會變嗎？</p>",
+    "answer": "<pre>ch04 parent before fork: anon present=256 file present=256\nch04 child  after fork:  anon present=256 file present=0\nch04 child  wrote 200 pages: minor faults=200\nch04 parent page0 frame unchanged: 1, reads 'A'</pre><p>每寫一頁就 fault 一次，複製一頁。file 映射在子行程的 page table 裡是空的，因為 fork 整段跳過它。父行程看到的內容不變。</p>"
+  }
+}
