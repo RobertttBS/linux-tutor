@@ -1,0 +1,82 @@
+'use strict';
+const { P, series, r, UPD, TREE, PLUG } = require('./common.js');
+
+P.chapter({ series, n: 2 })
+.recall('上回說到：寫者用一次 release 寫入換掉指標，讀者用一次 <code>READ_ONCE</code> 取指標。舊版本已經沒有新的讀者找得到，但換指標<b>之前</b>就拿到它的讀者可能還在用。')
+.section('只等換指標之前就開始的讀者', {
+  goal: '寫者知道要等哪些人，而且這個集合不會一直長大。',
+  problem: '如果寫者等到「目前沒有任何讀者」，在忙碌的系統上這一刻可能永遠不來，因為新讀者一直進場。但新讀者拿到的是新指標，根本不需要等它們。' })
+.p('RCU 的定義是：<b>grace period（寬限期）是一段時間，長到所有在它開始之前就已經在臨界區裡的讀者都離開了。</b>之後才開始的讀者不算。')
+.fig({ type: 'queue', id: 'gp', slots: [
+  { id: 't0', label: 'R1 進臨界區', cls: 'data' }, { id: 't1', label: '寫者換指標', cls: 'hot' }, { id: 't2', label: '寬限期開始', cls: 'info' }, { id: 't3', label: 'R2 進臨界區', cls: 'dim' }, { id: 't4', label: 'R1 離開', cls: 'data' }, { id: 't5', label: '寬限期結束', cls: 'ok' }, { id: 't6', label: 'kfree 舊版本' } ],
+  caption: '時間往右。寬限期必須蓋住 R1；R2 拿到的是新版本，它還沒離開也沒關係。' })
+.p('最直接的用法是 <code>synchronize_rcu()</code>：換指標、呼叫它、回來以後 <code>kfree</code>。它會<b>睡覺</b>，直到一個完整的寬限期過去。')
+.code({ file: TREE, fn: 'void synchronize_rcu(void)', from: 'RCU_LOCKDEP_WARN(lock_is_held(&rcu_bh_lock_map) ||', to: 'synchronize_rcu_normal();', title: 'synchronize_rcu()（節錄）',
+  focus: { bad: '"Illegal synchronize_rcu() in RCU read-side critical section");', exp: 'synchronize_rcu_expedited();', norm: 'synchronize_rcu_normal();' } })
+.p('lockdep 會抓「在臨界區裡呼叫它」這種自我死結。<code>synchronize_rcu_normal()</code> 在呼叫者的 stack 上放一個 <code>rcu_synchronize</code>（裡面是 completion），登記一個寬限期需求，然後睡在 completion 上。', { cite: [TREE, 'wait_for_completion(&rs.completion);'] })
+.aside('<p><code>synchronize_rcu_expedited()</code> 用主動打擾其他 CPU 的方式把寬限期催快，代價是干擾全系統。開機參數或 <code>sysfs</code> 也能讓一般呼叫全走這條。驅動程式不要因為「嫌慢」就改用它；先想能不能改成 <code>call_rcu()</code>。</p>', { kind: 'deep', title: '進階（可跳過）：expedited 版本' })
+.conclude('寬限期只需要蓋住<b>已經存在的</b>讀者，所以讀者源源不絕也不會讓寫者餓死。', { proof: '<code>mode=gp</code>：讀者停 200 ms，寫者印 <code>kfree old after 200 ms</code> 上下（B1 實測 200～212 ms）。' })
+
+.section('不追蹤讀者也知道他們走了', {
+  goal: '只觀察每顆 CPU 做了什麼，就推得出舊讀者已經離開。',
+  problem: '讀者沒有向任何人登記。寫者看不到他們。需要找一個「某顆 CPU 做了這件事，就代表它身上換指標前的讀者已經結束」的事件。' })
+.p('這種事件叫 <b>quiescent state（QS）</b>：CPU 處在一個不可能身在讀端臨界區的狀態。規則「臨界區裡不能自願睡覺」讓下面這些事件成立：')
+.fig({ type: 'table', id: 'qs', title: '哪些算 quiescent state', cols: ['事件', '為什麼可以推論', '誰記下來'], rows: [
+  { id: 'q-cs', cells: ['context switch', '自願切換在臨界區裡是禁止的（被搶佔的情況見第 4 回）', '<code>rcu_note_context_switch()</code>'] },
+  { id: 'q-user', cells: ['CPU 在跑使用者程式', '使用者空間沒有 kernel 的臨界區', 'tick'] },
+  { id: 'q-idle', cells: ['CPU 在 idle', 'idle loop 不在臨界區裡', 'tick，或寫者這邊代查（第 3 回）'] },
+  { id: 'q-tick', cells: ['tick 打斷的地方沒有臨界區也沒關搶佔', '巢狀計數是 0', 'tick'] } ] })
+.p(`每次 timer tick 都會問一次。PREEMPT_RCU 的版本看兩樣東西：${r('q-tick', '巢狀計數和 preempt_count')}。`)
+.code({ file: PLUG, fn: 'static void rcu_flavor_sched_clock_irq(int user)', near: 834, from: 'if (rcu_preempt_depth() > 0 ||', to: 'rcu_qs(); /* Report immediate QS. */', title: 'rcu_flavor_sched_clock_irq()（節錄）',
+  focus: { busy: { has: 'if (rcu_preempt_depth() > 0 ||', refs: ['q-tick'] }, ok: { has: 'rcu_qs(); /* Report immediate QS. */', refs: ['q-tick', 'q-user', 'q-idle'] } } })
+.p('<code>rcu_qs()</code> 只改本 CPU 的旗標：<code>rcu_data.cpu_no_qs.b.norm = false</code>。沒有鎖、沒有通知別人。往上回報是之後的事，下一回看。', { cite: [PLUG, 'this_cpu_write(rcu_data.cpu_no_qs.b.norm, false);', 303] })
+.p(`context switch 那條路在排程器裡：<code>__schedule()</code> 關中斷後第一批做的事，就是通知 RCU（${r('q-cs', '上表第一列')}）。`, { cite: ['kernel/sched/core.c', 'rcu_note_context_switch(preempt);'] })
+.aside('<p>關搶佔、關中斷、softirq 處理中，這些區段裡不會發生 context switch，tick 也會看到 <code>preempt_count</code> 不是 0。所以從 v5.0 起，它們自動也是 RCU 讀端臨界區。舊程式裡的 <code>rcu_read_lock_sched()</code> 和 <code>rcu_read_lock_bh()</code> 現在跟一般 RCU 共用同一套寬限期。</p>', { kind: 'deep', title: '進階（可跳過）：關搶佔的區段也是讀者' })
+.p('反面就是改 kernel 時要守的規則：<b>一個在 kernel 裡空轉很久又不讓出 CPU 的迴圈，會擋住全系統的寬限期。</b>超過 <code>CONFIG_RCU_CPU_STALL_TIMEOUT</code> 秒（B1 是 21）會印 RCU CPU stall 警告。看到這個警告，先查哪顆 CPU 一直在臨界區、關中斷或關搶佔裡打轉。', { cite: ['Documentation/RCU/stallwarn.rst', 'A CPU looping in an RCU read-side critical section.'] })
+.conclude('<b>手法：把「追蹤每個物件的使用者」換成「等每個執行者經過一個已知安全點」。</b>', { proof: '第 3 回的 ftrace 能看到每顆 CPU 的 <code>cpuqs</code> 事件出現後，才有對應的回報。' })
+
+.section('不能睡的寫者改用 callback', {
+  goal: '寫者登記「寬限期過後替我做這件事」就繼續往下走。',
+  problem: '中斷處理常式、持有 spinlock 的程式不能呼叫會睡的 <code>synchronize_rcu()</code>。更新很頻繁時，每次都睡一個寬限期，吞吐量也受不了。' })
+.p('<code>call_rcu(head, func)</code> 把一個 <code>rcu_head</code> 掛到<b>本 CPU</b> 的 callback 清單就返回。<code>rcu_head</code> 嵌在你的結構裡（Ch2 的 intrusive 手法），只有兩個指標，所以登記不需要配置記憶體、不會失敗。')
+.code({ file: 'include/linux/types.h', fn: 'struct callback_head {', focus: { n: 'struct callback_head *next;', f: { has: 'void (*func)(struct callback_head *head);' } } })
+.p('清單分成四段，依「要等哪一個寬限期」排：', { cite: ['include/linux/rcu_segcblist.h', 'Index values for segments in rcu_segcblist structure.', 30] })
+.fig({ type: 'memory', id: 'seg', title: 'rdp->cblist 的四段', regions: [
+  { id: 'd', label: 'DONE', sub: '可以呼叫了', w: 5, cls: 'ok' }, { id: 'w', label: 'WAIT', sub: '等目前的寬限期', w: 5, cls: 'hot' }, { id: 'nr', label: 'NEXT_READY', sub: '等下一個', w: 5, cls: 'info' }, { id: 'n', label: 'NEXT', sub: '還沒分配', w: 5, cls: 'data' } ],
+  caption: '寬限期推進時，整段往左併，不用逐個 callback 改標記。' })
+.p('段落推到 DONE 以後，<code>rcu_core()</code> 在 softirq 裡呼叫 <code>rcu_do_batch()</code> 一個個執行。一批有上限，避免餓死別的工作。', { cite: [TREE, 'if (count >= bl && (need_resched() || !is_idle_task(current)))'] })
+.code({ file: TREE, fn: 'static void rcu_do_batch(struct rcu_data *rdp)', from: 'for (; rhp; rhp = rcu_cblist_dequeue(&rcl)) {', to: 'f(rhp);', title: 'rcu_do_batch() 的迴圈（節錄）', focus: { fn: 'f = rhp->func;', call: 'f(rhp);' } })
+.p('所以 <b>callback 執行在 softirq 環境</b>：不能睡、不能拿 mutex。要做會睡的清理，改用 <code>queue_rcu_work()</code> 或在 callback 裡丟給 workqueue。')
+.aside('<p><code>synchronize_rcu()</code> 天生會讓呼叫者慢下來，等於自帶流量控制。<code>call_rcu()</code> 沒有：使用者空間能觸發的路徑如果不停 <code>call_rcu()</code>，待回收的記憶體會一直堆。kernel 在清單超過水位時會催寬限期、放大批次，但那是補救，不是保證。</p>', { kind: 'warn', title: 'call_rcu() 沒有回壓' })
+.conclude('<b>手法：把等待換成登記</b>；節點嵌在物件裡，登記就永遠成功。', { proof: '<code>mode=async</code>：<code>call_rcu returned after 0 ms</code>，約 200 ms 後（讀者離開後）印 <code>callback: softirq=1</code>。' })
+
+.section('讓一千個寫者共用同一個寬限期', {
+  goal: '任意多的寫者只要各記一個數字，就知道自己等夠了沒。',
+  problem: '寬限期要掃過全部 CPU，很貴。如果每個 <code>synchronize_rcu()</code> 都自己發起一次，更新頻繁時系統只在數人頭。多個寫者應該搭同一班車，但「這班車」開出時，晚到的人不能算搭上。' })
+.p('RCU 用一個一直往上長的序號 <code>gp_seq</code> 代表寬限期。最低 2 bit 是階段：0 表示閒置，非 0 表示有一個正在進行。其餘位元是第幾個。', { cite: ['include/linux/rcupdate.h', '#define RCU_SEQ_CTR_SHIFT    2'] })
+.code({ file: 'kernel/rcu/rcu.h', fn: 'static inline unsigned long rcu_seq_snap(unsigned long *sp)', focus: { s: { has: 's = (READ_ONCE(*sp) + 2 * RCU_SEQ_STATE_MASK + 1) & ~RCU_SEQ_STATE_MASK;', refs: ['s-idle', 's-run'] }, mb: 'smp_mb(); /* Above access must not bleed into critical section. */' }, title: 'rcu_seq_snap()：我要等到序號走到多少' })
+.fig({ type: 'table', id: 'snap', title: 'STATE_MASK = 3 時', cols: ['呼叫時的 gp_seq', '回傳的目標', '意思'], rows: [
+  { id: 's-idle', cells: ['8（第 2 個，閒置）', '12', '下一個完整寬限期結束即可'] },
+  { id: 's-run', cells: ['9（第 3 個進行中）', '16', '正在跑的那個不算，要再等下一個完整的'] } ] })
+.p('進行中的寬限期開始得比你早，它蓋不住「你換指標前一刻才進場」的讀者。所以公式把目標往上進位到<b>下下個</b>。之後只要比大小：序號過了目標，就安全。同一個目標的寫者自然共用。')
+.p('這個「記下目標、之後再比」的介面直接開放給使用者。<code>get_state_synchronize_rcu()</code> 回傳一個 cookie，<code>poll_state_synchronize_rcu(cookie)</code> 問「過了沒」，<code>cond_synchronize_rcu(cookie)</code> 只在還沒過時才睡。物件池在重用一塊記憶體前先問一下，多數時候時間早就過了，一步都不用等。', { cite: [['kernel/rcu/tree.c', 'unsigned long get_state_synchronize_rcu(void)'], ['kernel/rcu/tree.c', 'void cond_synchronize_rcu(unsigned long oldstate)']] })
+.aside('<p>序號會溢位。kernel 不用 <code>&lt;</code> 比，用 <code>ULONG_CMP_GE()</code> 這類「看差值」的比較。開機時 <code>gp_seq</code> 故意從接近溢位的地方開始（量測裡印出來是負數），讓溢位的 bug 早點現形。</p>', { kind: 'deep', title: '進階（可跳過）：序號溢位' })
+.conclude('<b>手法：用單調遞增的序號代表「世代」</b>，等待者只存一個目標值。', { proof: '第 3 回 GDB 量到寬限期開始時 <code>gp_seq &amp; 3 == 1</code>。', cite: ['kernel/rcu/rcu.h', 'This function returns the earliest value of the grace-period sequence number'] })
+
+.section('只要 kfree 的話不用寫 callback', {
+  goal: '最常見的回收寫成一行，而且模組卸載時不留下懸空的 callback。',
+  problem: '多數 callback 只做 <code>container_of</code> 加 <code>kfree</code>。每個使用者都寫一遍很囉唆。而且 callback 是函式指標：模組卸載後，還沒執行的 callback 會跳進已經消失的程式碼。' })
+.p('<code>kfree_rcu(ptr, rcu_member)</code> 只要告訴它 <code>rcu_head</code> 欄位叫什麼。它不帶函式指標，記下的是物件位址，所以可以成批釋放。', { cite: [UPD, 'define kfree_rcu(ptr, rhf) kvfree_rcu_arg_2(ptr, rhf)'] })
+.code({ file: UPD, fn: '#define kvfree_rcu_arg_2(ptr, kvrhf)', end: 'kvfree_call_rcu(___head, (void *) (___p));', focus: { chk: 'BUILD_BUG_ON(offsetof(typeof(*(ptr)), kvrhf) >= 4096);', call: 'kvfree_call_rcu(___head, (void *) (___p));' }, title: 'kfree_rcu() 展開（節錄）' })
+.p('用 <code>call_rcu()</code> 的模組，卸載時要呼叫 <code>rcu_barrier()</code>，等<b>已經排隊的 callback 全部跑完</b>。<code>synchronize_rcu()</code> 不夠：寬限期結束不代表 callback 執行過了。', { cite: ['Documentation/RCU/rcubarrier.rst', 'does **not** imply synchronize_rcu()'] })
+.fig({ type: 'table', id: 'pick', title: '怎麼選', cols: ['情境', '用', '注意'], rows: [
+  { cells: ['可以睡、更新很少', '<code>synchronize_rcu()</code> 後自己清理', '最好讀，自帶流量控制'] },
+  { cells: ['只是要釋放記憶體', '<code>kfree_rcu()</code>', '記憶體可能晚很久才真的還回去'] },
+  { cells: ['不能睡、清理不只 kfree', '<code>call_rcu()</code>', 'callback 在 softirq；卸載要 <code>rcu_barrier()</code>'] },
+  { cells: ['清理本身會睡', '<code>queue_rcu_work()</code>', '寬限期後在 workqueue 執行'] } ] })
+.aside('<p>B1 開了 <code>CONFIG_KVFREE_RCU_BATCHED</code>。<code>kvfree_call_rcu()</code> 先試著把物件放進 SLUB 的 per-CPU sheaf；不行就記到一個指標陣列，最久過 <code>5 * HZ</code> 才處理一批。所以看到 <code>kfree_rcu()</code> 過的記憶體還占著，不一定是洩漏。</p>', { kind: 'deep', title: '進階（可跳過）：kfree_rcu 的批次' })
+.conclude('<b>手法：把最常見的 callback 變成資料（一個位址）</b>，就能批次處理。', { proof: '<code>mode=async</code>：<code>kfree_rcu returned after 0 ms</code>；<code>rmmod</code> 時模組的 exit 先呼叫 <code>rcu_barrier()</code>，沒有任何警告。' })
+
+.verify('<p><code>apps/ch10-lab/lab.sh b1</code> 的兩段輸出：</p><pre>ch10 reader: got val=1\nch10 writer: published val=2\nch10 reader: still val=1, unlock\nch10 writer: kfree old after 200 ms\n\nch10 writer: call_rcu returned after 0 ms\nch10 writer: kfree_rcu returned after 0 ms\nch10 reader: still val=1, unlock\nch10 callback: softirq=1 cpu=0, 208 ms after call_rcu</pre><p>對照總目標：寫者沒有任何讀者名單，兩種寫法都等到讀者離開才回收。callback 跑在哪顆 CPU、晚幾毫秒，每次不同。</p>')
+.next('這裡一直說「寬限期過了」。是誰在數？幾千顆 CPU 各自記的旗標怎麼彙整成一個答案，又不讓大家搶同一把鎖？下一回看 Tree RCU。')
+.emit();

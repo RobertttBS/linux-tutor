@@ -1,0 +1,15 @@
+'use strict';
+const path = require('path');
+const S = require('../../tools/code-story/scripts/story-lib.js');
+exports.P = S.project({ root: '/Volumes/LinuxSrc/linux', config: path.resolve(__dirname, '../../builds/b1/.config') });
+exports.series = __dirname + '/series.json';
+exports.r = (id, t) => `<span data-ref="${id}">${t}</span>`;
+exports.UPD = 'include/linux/rcupdate.h';
+exports.LIST = 'include/linux/rculist.h';
+exports.TREE = 'kernel/rcu/tree.c';
+exports.TREEH = 'kernel/rcu/tree.h';
+exports.PLUG = 'kernel/rcu/tree_plugin.h';
+exports.SRCU = 'kernel/rcu/srcutree.c';
+exports.PCPU = 'arch/arm64/include/asm/percpu.h';
+exports.ENTRY = 'arch/arm64/kernel/entry-common.c';
+exports.walk = (step, label) => ({ href: '../../codeviz/10-rcu-percpu/detail.html#' + step, label });
