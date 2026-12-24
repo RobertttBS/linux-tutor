@@ -98,6 +98,10 @@ Verification: 不適用。
   Outcome: Ch6、Ch7 完成（審查 P1 已修）。已完成 Ch1–Ch7。
   Verification: build.js、check.js 0 fail；verify/run.sh ch06-*、ch07-* ok。
 
+- Date: 2026-12-25
+  Outcome: Ch8 完成（審查 P1 已修）。已完成 Ch1–Ch8；Ch9–Ch11 撰寫中。
+  Verification: build.js、check.js 0 fail；verify/run.sh ch08-* ok。
+
 ## Constraints and conventions
 
 - Constraint: 原始碼樹只讀；push 或公開前先問使用者。
