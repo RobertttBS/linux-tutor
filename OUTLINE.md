@@ -1,0 +1,485 @@
+# Linux 核心導讀 — Outline
+
+- 原始碼版本：Linux 7.4，commit `87b69755cfd3`，arm64。
+- 路徑都相對於 source root `/Volumes/LinuxSrc/linux`（見 `SPEC.md` §1）。
+- Build ID 定義在 `SPEC.md` §2。
+- 「CW 候選」在該章 code-story 完成後做成逐步頁面，規則見 `SPEC.md` §3。
+- 標「⚠ 修正」的項目跟常見說法或初稿不同。
+
+## 第一部：基礎
+
+### Ch1 系統全貌與讀原始碼的方法 — `B1`
+- 問題：一個幾千萬行、設定可裁剪的核心，要從哪裡讀起，怎麼知道某個呼叫最後跑到哪個函式？
+- 內容：
+  - monolithic 加 loadable module：同一份 driver code 如何 built-in 或編成 `.ko`（`module_init` 兩種展開）
+  - exception level 分工：EL0 是 user，kernel 在 EL1 或 EL2（VHE），開機時決定
+  - 原始碼目錄地圖：`arch/arm64` 與通用層的分界，`MAINTAINERS` 找子系統
+  - Kconfig/Kbuild：`CONFIG_*` 如何決定哪些檔案與 `#ifdef` 分支進入映像
+  - ops table 間接呼叫的追法：從呼叫點找型別，再找所有指派該欄位的實例（`struct file_operations`）
+  - 開機後改寫指令的間接層：static key 與 `static_call`，原始碼看到的分支不一定是執行時的樣子
+- 課本差異：課本用 monolithic 對 microkernel 二分。Linux 是單一位址空間，但靠 Kconfig、module、ops table 取得模組化，代價是靜態閱讀時呼叫目標常不唯一。
+- ⚠ 修正：「kernel 跑在 EL1（EL0/EL1 二分）」改為 arm64 開機時若 CPU 支援會優先切到 VHE，讓 kernel 跑在 EL2，依據 `arch/arm64/kernel/head.S:243`。
+- ⚠ 修正 2：「`static_call` 在各架構都是直接呼叫」改為 arm64 只有在 `CFI` 開啟時才 select `HAVE_STATIC_CALL`，依據 `arch/arm64/Kconfig:228`。
+- 檔案：
+  - `Makefile`
+  - `Kconfig`
+  - `MAINTAINERS`
+  - `Documentation/kbuild/makefiles.rst`
+  - `Documentation/kbuild/kconfig-language.rst`
+  - `include/linux/module.h`
+  - `include/linux/fs.h`
+  - `include/linux/static_call.h`
+  - `include/linux/jump_label.h`
+  - `kernel/module/main.c`
+  - `arch/arm64/Kconfig`
+  - `arch/arm64/kernel/head.S`
+  - `arch/arm64/kernel/hyp-stub.S`
+- CW 候選：從 `read()` 的 `file->f_op` 一路解析到實際檔案系統的函式。
+
+### Ch2 kernel 的資料結構 — `B1`
+- 問題：C 沒有泛型，kernel 怎麼寫一次資料結構讓所有子系統用，而且不多配置記憶體、不多一次指標跳轉？
+- 內容：
+  - intrusive `list_head` 與 `container_of`：節點嵌在物件裡，一個物件可同時掛在多條 list
+  - `hlist`：hash bucket 頭只放一個指標，節點用 `pprev` 做 O(1) 刪除，代價是失去 O(1) 找尾端
+  - rbtree：顏色藏在 parent 指標低位，搜尋與比較由使用者寫或用 `rb_add()`/`rb_find()` inline helper
+  - rbtree 的 cached、augmented、linked 變形：O(1) 取最小值、子樹摘要、O(1) 取前後節點
+  - XArray：以整數索引的稀疏陣列，page cache 與 IDR 都建在上面
+  - maple tree：儲存不重疊區間的 B-tree，可做 RCU 讀取，VMA 用它管理
+- 課本差異：課本的資料結構「包住」資料，重點是漸進複雜度。Linux 反過來把節點嵌進資料，並為 cache locality、無鎖讀取與特定查詢型態客製。
+- ⚠ 修正：「`radix tree` 是獨立的資料結構」改為 `radix_tree_root` 現在只是 `xarray` 的別名，依據 `include/linux/radix-tree.h:25`。
+- ⚠ 修正 2：「VMA 用 rbtree 加 linked list 管理」改為 `mm_struct` 用 maple tree `mm_mt`，依據 `include/linux/mm_types.h:1231`。
+- ⚠ 修正 3：「`container_of` 是新程式的標準寫法」改為原始碼註解要求新程式用 `container_of_const()`，依據 `include/linux/container_of.h:32`。
+- 檔案：
+  - `include/linux/list.h`
+  - `include/linux/types.h`
+  - `include/linux/container_of.h`
+  - `include/linux/rbtree.h`
+  - `include/linux/rbtree_types.h`
+  - `include/linux/rbtree_augmented.h`
+  - `lib/rbtree.c`
+  - `include/linux/radix-tree.h`
+  - `include/linux/xarray.h`
+  - `lib/xarray.c`
+  - `include/linux/maple_tree.h`
+  - `lib/maple_tree.c`
+  - `include/linux/mm_types.h`
+  - `Documentation/core-api/rbtree.rst`
+  - `Documentation/core-api/xarray.rst`
+  - `Documentation/core-api/maple_tree.rst`
+- CW 候選：augmented rbtree 插入與旋轉時，子樹摘要值如何跟著更新（detail 頁）。
+
+### Ch3 開機 — `B1`
+- 問題：CPU 從 MMU 關閉、只拿到一個 FDT 位址，怎麼走到第一個 user process？
+- 內容：
+  - boot protocol 與 `primary_entry`：進入時的 CPU 狀態、Image header、`x0` 傳 FDT
+  - 開 MMU：idmap、`__enable_mmu`、`__pi_early_map_kernel` 做映射與重定位
+  - `__primary_switched` 到 `start_kernel`：子系統初始化順序與相依（記憶體、排程器、IRQ、console）
+  - `rest_init`：先建 PID 1，再建 `kthreadd`，boot thread 變成 idle
+  - initcall 分級：用 linker section 收集函式指標，不必手寫中央清單
+  - `kernel_init`：釋放 `__init` 記憶體、唯讀化、exec `init`；次要 CPU 的啟動
+- 課本差異：課本的開機停在 bootloader 載入 kernel 後建立第一個 process。Linux 大部分複雜度在開 MMU 前後的自我重定位，以及用分級機制排定大量子系統的初始化相依。
+- ⚠ 修正：「start_kernel → initcall → PID 1」改為 PID 1 的 thread 先在 `rest_init` 建立，各級 initcall 是在這個 thread 內經 `kernel_init_freeable` 呼叫 `do_basic_setup` 時執行，之後才 exec user 的 `init`，依據 `init/main.c:767`、`init/main.c:1745`。
+- ⚠ 修正 2：「initcall 都在 `do_basic_setup` 執行」改為 `early_initcall` 在 SMP 啟動前由 `do_pre_smp_initcalls` 先跑，依據 `init/main.c:1734`。
+- 檔案：
+  - `Documentation/arch/arm64/booting.rst`
+  - `arch/arm64/kernel/head.S`
+  - `arch/arm64/kernel/pi/map_kernel.c`
+  - `arch/arm64/kernel/setup.c`
+  - `arch/arm64/kernel/smp.c`
+  - `init/main.c`
+  - `include/linux/init.h`
+  - `include/asm-generic/vmlinux.lds.h`
+  - `kernel/kthread.c`
+- CW 候選：從 `primary_entry` 到 exec user 的 `init`，每步標出 MMU 狀態與目前是哪個 thread。
+
+## 第二部：執行與排程
+
+### Ch4 process 與 thread — `B1`
+- 問題：Linux 用同一套機制建立 process、thread、kernel thread，建立與切換各要付什麼成本？
+- 內容：
+  - `task_struct`：排程單位是 task，`thread_info` 嵌在最前面，`mm`、`files`、`signal` 以指標共享
+  - `kernel_clone` 與 `copy_process`：`CLONE_*` 旗標決定共享或複製
+  - fork 的 COW：`__mt_dup` 複製 VMA 樹，需要時才複製 page table 並設唯讀
+  - kernel stack：vmap 配置、overflow 偵測、每 CPU 的 stack cache
+  - context switch：`context_switch` 換位址空間（kernel thread 借用 `active_mm`），`cpu_switch_to` 只存 callee-saved 暫存器
+  - `__switch_to` 的其他狀態與 FP/SIMD 延後載回
+- 課本差異：課本把 PCB（process）與 TCB（thread）分開，fork 複製整個位址空間。Linux 只有 task，差別在共享哪些資源，複製也盡量延後到 page fault。
+- ⚠ 修正：「fork 一定複製父行程的全部 page table」改為 `vma_needs_copy()` 回傳 false 的 VMA 整段跳過，留給子行程 page fault 填，依據 `mm/memory.c:1542`。
+- ⚠ 修正 2：「kernel stack 固定 8K，`thread_info` 放在 stack 底」改為 arm64 基準是 16K（`MIN_THREAD_SHIFT` 14，KASAN 會加大），且 `thread_info` 在 `task_struct` 內，依據 `arch/arm64/include/asm/memory.h:115`、`arch/arm64/Kconfig:253`。
+- 檔案：
+  - `include/linux/sched.h`
+  - `kernel/fork.c`
+  - `mm/mmap.c`
+  - `mm/memory.c`
+  - `kernel/sched/core.c`
+  - `arch/arm64/kernel/process.c`
+  - `arch/arm64/kernel/entry.S`
+  - `arch/arm64/kernel/fpsimd.c`
+  - `arch/arm64/include/asm/processor.h`
+  - `arch/arm64/include/asm/thread_info.h`
+  - `arch/arm64/include/asm/memory.h`
+  - `arch/arm64/Kconfig`
+- CW 候選：`fork` 到子行程第一次寫入觸發 COW，逐步看 VMA、PTE 權限與 folio 參照（detail 頁）。
+
+### Ch5 system call 與 exception entry — `B1`
+- 問題：user 程式執行 `svc` 之後，kernel 怎麼安全地進來、拿參數、碰 user 記憶體、再回去？
+- 內容：
+  - `vectors` 與 `kernel_ventry`：依來源 EL 與例外類型分流，存 `pt_regs`
+  - `el0t_64_sync_handler`：讀 `ESR_EL1`，分出 syscall、page fault、FP trap
+  - syscall 分派：`sys_call_table`、`array_index_nospec`、`SYSCALL_DEFINE` 包裝
+  - 回 user 前的待辦事項：signal、reschedule、ptrace/seccomp 掛點
+  - `copy_from_user`：位址檢查、PAN、非特權 load 指令、exception table fixup
+  - vDSO：`clock_gettime` 在 user space 用 seqcount 重試讀 kernel 提供的資料
+- 課本差異：課本說 trap 進 kernel、查表、返回。Linux 還要處理不可信指標、推測執行攻擊、追蹤與訊號掛點，並讓高頻查詢完全不進 kernel。
+- ⚠ 修正：「`copy_from_user` 是先檢查位址、再暫時關掉 PAN 用一般指令複製」改為 arm64 的複製常式用 `ldtr` 系列非特權指令讀 user 記憶體，失敗走 fixup，依據 `arch/arm64/lib/copy_from_user.S:78`。
+- ⚠ 修正 2：「arm64 的 entry 全是架構自有程式」改為 IRQ/exception 的進出狀態管理已用通用層（`GENERIC_IRQ_ENTRY`），依據 `arch/arm64/Kconfig:134`。
+- 檔案：
+  - `arch/arm64/kernel/entry.S`
+  - `arch/arm64/kernel/entry-common.c`
+  - `arch/arm64/kernel/syscall.c`
+  - `arch/arm64/kernel/sys.c`
+  - `arch/arm64/include/asm/syscall_wrapper.h`
+  - `arch/arm64/include/asm/uaccess.h`
+  - `arch/arm64/lib/copy_from_user.S`
+  - `arch/arm64/mm/fault.c`
+  - `arch/arm64/kernel/vdso/vgettimeofday.c`
+  - `arch/arm64/kernel/vdso.c`
+  - `lib/vdso/gettimeofday.c`
+  - `include/linux/uaccess.h`
+  - `include/linux/irq-entry-common.h`
+  - `arch/arm64/Kconfig`
+- CW 候選：一次 `write()` 從 `svc` 到 `eret`，逐步看 EL、stack 與 `pt_regs`（detail 頁）。
+
+### Ch6 排程器 — `B1`
+- 問題：公平、低延遲、即時保證互相衝突，Linux 怎麼在同一個核心裡兼顧？
+- 內容：
+  - `sched_class` 分層：stop、deadline、RT、fair、ext、idle，以及全是 fair task 時的快速路徑
+  - 從 CFS 到 EEVDF：vruntime、lag、eligible、virtual deadline、slice
+  - `pick_eevdf`：以 deadline 排序的 augmented rbtree，用子樹 `min_vruntime` 剪枝
+  - 睡眠與喚醒的公平性：`PLACE_LAG`、`DELAY_DEQUEUE`、`RUN_TO_PARITY`
+  - preemption：`TIF_NEED_RESCHED` 與 `TIF_NEED_RESCHED_LAZY`，lazy、full、`PREEMPT_RT`
+  - cgroup 權重、deadline server（保障 fair/ext 不被 RT 餓死）、`sched_ext`
+- 課本差異：課本比較單一演算法（RR、MLFQ、priority）。Linux 是多個 policy 依固定優先序疊起來，主流的 fair class 用有理論依據的 EEVDF，再加上大量為延遲與 cache 做的啟發式調整。
+- ⚠ 修正：「CFS 用 vruntime 排序 rbtree、挑最左邊」改為樹按 virtual deadline 排序，挑的是 eligible 之中 deadline 最早者，依據 `kernel/sched/fair.c:567`。
+- ⚠ 修正 2：「cgroup 是每層一棵樹、逐層往下挑」改為只有 task entity 進入 `rq->cfs` 這一棵樹，group 階層折算成 task 的有效權重 `h_load`，依據 `kernel/sched/fair.c:1020`、`kernel/sched/fair.c:4975`。
+- ⚠ 修正 3：「preemption 有 none/voluntary/full 三種」改為 arm64 有 `ARCH_HAS_PREEMPT_LAZY`，None 與 Voluntary 因 Kconfig 相依而選不到，只剩 full 與 lazy（預設），`PREEMPT_RT` 是另外的開關，依據 `kernel/Kconfig.preempt:19`、`kernel/Kconfig.preempt:25`、`kernel/Kconfig.preempt:40`、`arch/arm64/Kconfig:44`。
+- 檔案：
+  - `kernel/sched/core.c`
+  - `kernel/sched/fair.c`
+  - `kernel/sched/rt.c`
+  - `kernel/sched/deadline.c`
+  - `kernel/sched/ext/ext.c`
+  - `kernel/sched/sched.h`
+  - `kernel/sched/features.h`
+  - `kernel/Kconfig.preempt`
+  - `arch/arm64/Kconfig`
+  - `include/asm-generic/vmlinux.lds.h`
+  - `Documentation/scheduler/sched-eevdf.rst`
+  - `Documentation/scheduler/sched-design-CFS.rst`
+- CW 候選：三個不同 nice 值的 task 在 EEVDF 下的 vruntime、lag、deadline 與挑選過程（detail 頁）。
+
+### Ch7 多核排程 — `B1`
+- 問題：task 該放在哪顆 CPU，才能同時顧到負載平均、cache 親和與耗電？
+- 內容：
+  - per-CPU `struct rq`：內含 cfs、rt、dl 子佇列與自己的鎖
+  - wakeup 路徑：`try_to_wake_up`、`wake_affine`、`select_idle_sibling`、遠端喚醒佇列
+  - PELT：用幾何衰減追蹤每個 entity 的 load 與 utilization
+  - sched domain 階層：SMT、LLC、NUMA 拓撲決定搬移範圍
+  - load balance：週期性、new idle、nohz idle 三種時機與 `sched_balance_rq`
+  - 進階放置：cache aware balance、energy aware、非對稱 capacity
+- 課本差異：課本只提 push/pull migration 與 affinity。Linux 要依硬體拓撲分層平衡，並用歷史負載估計取代單純的佇列長度。
+- ⚠ 修正：「多核平衡只看負載與拓撲」改為另有 `SCHED_CACHE`（預設開）嘗試把同一行程的 task 聚到同一個 LLC，依據 `init/Kconfig:830`。
+- ⚠ 修正 2：「runqueue 上正在跑的 task 就是被排程器挑中的 task」改為開啟 `SCHED_PROXY_EXEC` 時 `rq->donor`（排程脈絡）與 `rq->curr`（執行脈絡）可不同，依據 `kernel/sched/sched.h:1203`。
+- 檔案：
+  - `kernel/sched/sched.h`
+  - `kernel/sched/core.c`
+  - `kernel/sched/fair.c`
+  - `kernel/sched/pelt.c`
+  - `kernel/sched/topology.c`
+  - `kernel/sched/features.h`
+  - `init/Kconfig`
+  - `Documentation/scheduler/sched-domains.rst`
+  - `Documentation/scheduler/sched-capacity.rst`
+  - `Documentation/scheduler/sched-energy.rst`
+- CW 候選：一次 wakeup 從 `try_to_wake_up` 到目標 CPU 被通知重新排程。
+
+## 第三部：並行
+
+### Ch8 中斷與延遲執行 — `B1`
+- 問題：中斷處理要快，工作又可能很重或會睡眠，該把工作放到哪個執行脈絡？
+- 內容：
+  - arm64 IRQ 入口與 GIC：`handle_arch_irq`、IRQ stack、ack/EOI
+  - genirq：`irq_desc`、`irq_chip`、flow handler、`irq_domain` 編號轉換
+  - softirq：固定向量、在 irq exit 執行、超過預算交給 `ksoftirqd`
+  - threaded IRQ 與 forced threading：`IRQF_ONESHOT`、`threadirqs`、`PREEMPT_RT`
+  - workqueue（cmwq）：共用 worker pool、concurrency 管理、`WQ_BH`
+  - 脈絡規則：hardirq、softirq、thread 各能做什麼
+- 課本差異：課本分 top half 與 bottom half 兩段。Linux 有多種延遲機制，差別在能否睡眠、在哪顆 CPU 跑、能否被排程器控制。
+- ⚠ 修正：「bottom half 就是 softirq、tasklet、workqueue 三選一」改為 tasklet API 已標為 deprecated，建議用 threaded IRQ，依據 `include/linux/interrupt.h:674`。
+- ⚠ 修正 2：「workqueue 一定在 process context 執行」改為 `WQ_BH` workqueue 在 softirq 脈絡執行，依據 `include/linux/workqueue.h:372`。
+- 檔案：
+  - `arch/arm64/kernel/entry-common.c`
+  - `arch/arm64/kernel/irq.c`
+  - `drivers/irqchip/irq-gic-v3.c`
+  - `drivers/irqchip/irq-gic-v5.c`
+  - `kernel/irq/irqdesc.c`
+  - `kernel/irq/chip.c`
+  - `kernel/irq/irqdomain.c`
+  - `kernel/irq/manage.c`
+  - `kernel/softirq.c`
+  - `kernel/workqueue.c`
+  - `include/linux/interrupt.h`
+  - `include/linux/workqueue.h`
+  - `Documentation/core-api/genericirq.rst`
+  - `Documentation/core-api/workqueue.rst`
+- CW 候選：一個裝置中斷從 GIC ack 經 flow handler、irq thread 到 unmask（detail 頁）。
+
+### Ch9 同步 — `B1`
+- 問題：在弱記憶體序的多核機器上，怎麼寫出正確、可擴充又能被驗證的鎖？
+- 內容：
+  - atomic：arm64 開機時以 alternatives 在 LL/SC 與 LSE 指令間選擇
+  - memory barrier 與 acquire/release：compiler 重排與 CPU 重排，LKMM
+  - qspinlock：pending bit 快路徑與 MCS 佇列，避免 cache line bouncing
+  - mutex：owner 欄位、optimistic spinning（OSQ）、handoff 防飢餓
+  - lockdep：以 lock class 建相依圖，在死結實際發生前回報
+  - 實務寫法：`guard()` 自動解鎖、鎖型別選擇、`PREEMPT_RT` 下的語意改變
+- 課本差異：課本假設循序一致，用 test-and-set 與 semaphore 說明互斥。Linux 要明確處理重排、cache 行為與即時性，並用工具檢查鎖順序。
+- ⚠ 修正：「spinlock 一定忙等、不睡眠」改為 `PREEMPT_RT` 下 `spinlock_t` 以 rt_mutex 實作，只有 `raw_spinlock_t` 維持忙等，依據 `include/linux/spinlock_types.h:48`。
+- ⚠ 修正 2：「mutex 搶不到就直接睡眠」改為 owner 正在 CPU 上執行時先做 optimistic spinning，依據 `kernel/locking/mutex.c:474`。
+- 檔案：
+  - `arch/arm64/include/asm/atomic.h`
+  - `arch/arm64/include/asm/lse.h`
+  - `arch/arm64/include/asm/barrier.h`
+  - `include/asm-generic/qspinlock.h`
+  - `kernel/locking/qspinlock.c`
+  - `kernel/locking/mutex.c`
+  - `kernel/locking/osq_lock.c`
+  - `kernel/locking/lockdep.c`
+  - `include/linux/spinlock_types.h`
+  - `include/linux/cleanup.h`
+  - `lib/Kconfig.debug`
+  - `Documentation/atomic_t.txt`
+  - `Documentation/memory-barriers.txt`
+  - `tools/memory-model/README`
+  - `Documentation/locking/locktypes.rst`
+  - `Documentation/locking/mutex-design.rst`
+  - `Documentation/locking/lockdep-design.rst`
+- CW 候選：三顆 CPU 爭同一個 qspinlock，逐步看 (tail, pending, locked) 與 MCS 節點（detail 頁）。
+
+### Ch10 RCU 與 per-CPU — `B1`
+- 問題：讀多寫少的資料，怎麼讓讀者幾乎零成本，寫者又能安全回收舊版本？
+- 內容：
+  - publish/subscribe：rcu_assign_pointer、rcu_dereference、RCU 版 list 的更新與讀取
+  - grace period 與 quiescent state：synchronize_rcu、call_rcu、kfree_rcu 各在什麼場合用
+  - Tree RCU：rcu_node 階層如何彙整各 CPU 的回報，grace-period kthread 的狀態推進
+  - Preemptible RCU 與 SRCU：讀者被搶佔或需要睡眠時怎麼辦
+  - per-CPU 變數與 this_cpu 操作：避免共享 cache line，以及 arm64 如何處理「取得位址到存取之間被搬到別的 CPU」
+- 課本差異：課本用讀寫鎖，讀者仍要寫共享的鎖變數。RCU 讓寫者複製後換指標，把等待與回收的成本移給寫者，代價是讀者可能看到舊版本。
+- ⚠ 修正：「rcu_read_lock() 就是關閉搶佔」改為：只在非 PREEMPT_RCU 的組態成立。CONFIG_PREEMPT 或 PREEMPT_DYNAMIC 會啟用 PREEMPT_RCU，此時只增加 task 的巢狀計數，讀者可被搶佔。arm64 defconfig 設了 CONFIG_PREEMPT=y。依據 `kernel/rcu/Kconfig:21`、`kernel/rcu/tree_plugin.h:410`、`arch/arm64/configs/defconfig:8`。
+- ⚠ 修正 2：「this_cpu 操作在 arm64 靠 preempt_disable 保護」改為：核心端的讀寫與算術操作改用 PCPU GPR critical section。thread_info 記下哪些暫存器放 per-CPU offset 與位址，從可搶佔的例外返回時依目前 CPU 重算。依據 `arch/arm64/include/asm/percpu.h:92`、`arch/arm64/kernel/entry-common.c:46`。
+- 檔案：
+  - `kernel/rcu/tree.c`
+  - `kernel/rcu/tree.h`
+  - `kernel/rcu/tree_plugin.h`
+  - `kernel/rcu/srcutree.c`
+  - `include/linux/rcupdate.h`
+  - `include/linux/rculist.h`
+  - `arch/arm64/include/asm/percpu.h`
+  - `arch/arm64/kernel/entry-common.c`
+  - `mm/percpu.c`
+  - `Documentation/RCU/whatisRCU.rst`
+  - `Documentation/core-api/this_cpu_ops.rst`
+- CW 候選：RCU 更新 linked list 節點：舊讀者、新讀者、換指標、grace period、釋放舊節點（detail 頁）
+
+## 第四部：記憶體
+
+### Ch11 實體記憶體配置 — `B1`
+- 問題：核心要在不能睡、不能失敗、多核競爭等不同條件下拿記憶體，配置器怎麼同時滿足？
+- 內容：
+  - node、zone、struct page 與 folio：實體記憶體怎麼被描述
+  - buddy system：order、migratetype、分裂與合併，對抗碎片化
+  - per-CPU page list 快速路徑與 slowpath（喚醒 kswapd、compaction、回收、OOM）
+  - SLUB：slab、partial list、每 CPU 的 sheaf 與每 node 的 barn
+  - GFP flags 是呼叫端環境的宣告：GFP_KERNEL、GFP_ATOMIC、GFP_NOWAIT、GFP_NOIO、GFP_NOFS
+  - 選哪個 API：kmalloc 系列（含 kmalloc_obj 型別化寫法）、vmalloc、直接要 page
+- 課本差異：課本的 buddy 與 slab 只談碎片與效率。Linux 還要處理多核鎖競爭、NUMA、呼叫端能否睡眠與失敗回退，所以在核心演算法外疊了多層快取與多條路徑。
+- ⚠ 修正：「SLUB 每個 CPU 持有一個 active slab（kmem_cache_cpu）」改為：每 CPU 用兩個物件指標陣列（sheaves：main 與 spare，另有批次 kfree_rcu 用的 rcu_free），由 node 共用的 barn 在 CPU 間調度。依據 `mm/slub.c:165`、`mm/slub.c:479`。
+- ⚠ 修正 2：「per-CPU page list 靠關中斷保護」改為：用 pcp_spin_trylock 取鎖，拿不到就放棄快速路徑。依據 `mm/page_alloc.c:3391`。
+- 檔案：
+  - `mm/page_alloc.c`
+  - `mm/slub.c`
+  - `mm/slab.h`
+  - `mm/slab_common.c`
+  - `mm/vmalloc.c`
+  - `include/linux/gfp_types.h`
+  - `include/linux/mmzone.h`
+  - `include/linux/slab.h`
+  - `Documentation/core-api/memory-allocation.rst`
+  - `Documentation/mm/page_allocation.rst`
+- CW 候選：一次 order-0 到高 order 的 buddy 分裂與釋放合併（detail 頁）
+
+### Ch12 虛擬記憶體與 page fault — `B1`
+- 問題：一次記憶體存取觸發 fault 之後，核心怎麼判斷合不合法、該補什麼，又不讓多執行緒互相卡住？
+- 內容：
+  - mm_struct 與 VMA：位址空間的描述，VMA 存在 maple tree
+  - arm64 fault 入口到 handle_mm_fault：先走 per-VMA lock，失敗退回 mmap_lock
+  - demand paging 的分支：anonymous、file-backed、swap-in
+  - fork 後的寫入：do_wp_page 決定沿用原頁還是複製
+  - rmap：從實體頁反查所有映射
+  - TLB 維護：ASID、TLBI broadcast、批次延後 flush
+- 課本差異：課本是「page table 加一次 page fault handler」。Linux 要讓同一位址空間的多執行緒並行 fault、支援大 folio，並把 TLB 失效成本批次化。
+- ⚠ 修正：「VMA 用 linked list 加 rbtree 管理」改為 maple tree。依據 `include/linux/mm_types.h:1231`。
+- ⚠ 修正 2：「page fault 一定先拿 mmap_lock」改為：來自 user mode 的 fault 先用 lock_vma_under_rcu 只鎖單一 VMA，不成才走 mmap_lock。依據 `arch/arm64/mm/fault.c:692`、`arch/arm64/mm/fault.c:741`。
+- ⚠ 修正 3：「跨 CPU 清 TLB 要送 IPI（TLB shootdown）」改為：arm64 的 flush_tlb_mm 用硬體廣播的 TLBI（aside1is）加同步，一般路徑不送 IPI（特定 erratum 的 workaround 例外）。依據 `arch/arm64/include/asm/tlbflush.h:376`、`arch/arm64/include/asm/tlbflush.h:385`。
+- 檔案：
+  - `include/linux/mm_types.h`
+  - `arch/arm64/mm/fault.c`
+  - `arch/arm64/include/asm/tlbflush.h`
+  - `arch/arm64/mm/context.c`
+  - `mm/memory.c`
+  - `mm/mmap.c`
+  - `mm/vma.c`
+  - `mm/mmap_lock.c`
+  - `mm/rmap.c`
+  - `Documentation/mm/process_addrs.rst`
+- CW 候選：fork 後父子共享頁，一方寫入觸發 COW 的 PTE、refcount 與 TLB 變化（detail 頁）
+
+### Ch13 page cache、回收與 OOM — `B1`
+- 問題：空閒記憶體幾乎都拿去當快取，需要時要丟誰、怎麼丟，實在丟不出來怎麼辦？
+- 內容：
+  - page cache：address_space 的 xarray 與 folio，讀取與 file fault 路徑
+  - writeback：dirty 追蹤、flusher work、balance_dirty_pages 節流寫入者
+  - 回收的觸發：watermark、kswapd、direct reclaim
+  - 選受害者：active/inactive LRU、workingset refault 偵測、MGLRU 的世代做法
+  - swap：anonymous 頁的去處與 swap table
+  - OOM killer：評分、SIGKILL、oom reaper
+- 課本差異：課本比較 FIFO、LRU、Clock 的命中率。實際上維護精確 LRU 太貴，Linux 用近似的清單或世代，並區分 file 與 anon、用 refault 回饋修正。
+- ⚠ 修正：「新核心一律用 MGLRU」改為：MGLRU 是 CONFIG_LRU_GEN 選項，是否預設啟用另由 CONFIG_LRU_GEN_ENABLED 決定，兩者都沒寫 default y，arm64 defconfig 也沒有開。傳統 LRU 仍是必教的路徑。依據 `mm/Kconfig:1395`、`mm/Kconfig:1404`。
+- 檔案：
+  - `mm/filemap.c`
+  - `mm/page-writeback.c`
+  - `fs/fs-writeback.c`
+  - `mm/vmscan.c`
+  - `mm/workingset.c`
+  - `mm/folio.c`
+  - `mm/swap_state.c`
+  - `mm/swap_table.h`
+  - `mm/oom_kill.c`
+  - `include/linux/pagemap.h`
+  - `Documentation/mm/page_reclaim.rst`
+  - `Documentation/mm/multigen_lru.rst`
+  - `Documentation/mm/swap-table.rst`
+- CW 候選：一個 file folio 從讀入、升到 active、降到 inactive、被回收、refault 的狀態變化（detail 頁）
+
+## 第五部：I/O 與工程
+
+### Ch14 VFS 與 block 層 — `B1`
+- 問題：同一個 read/write 介面怎麼接上各種檔案系統與裝置，又在多核與高速儲存上不成為瓶頸？
+- 內容：
+  - superblock、inode、dentry、file 四個物件與各自的 ops table
+  - path lookup：dentry cache、RCU-walk 與退回 ref-walk
+  - open 與 read 一路走到 page cache 與檔案系統
+  - bio：block 層的 I/O 描述單位，split 與 plug
+  - blk-mq：per-CPU software queue、hardware queue、tag、I/O scheduler
+- 課本差異：課本講 inode、目錄與 FCFS/SCAN 磁碟排程。Linux 的難點是名稱查找的快取與無鎖化，以及快速儲存下 queue 本身的鎖競爭。
+- ⚠ 修正：「block 層是單一 request queue 加 elevator 排磁頭順序」改為 blk-mq 的多佇列設計，單一佇列是文件裡描述的舊設計。依據 `Documentation/block/blk-mq.rst:32`。
+- ⚠ 修正 2：「要支援 mmap 就實作 file_operations 的 mmap」改為：新寫法是 mmap_prepare，舊 hook 正被取代（struct 裡兩者目前並存）。依據 `Documentation/filesystems/mmap_prepare.rst:14`、`include/linux/fs.h:1968`。
+- 檔案：
+  - `include/linux/fs.h`
+  - `include/linux/fs/super_types.h`
+  - `include/linux/dcache.h`
+  - `fs/namei.c`
+  - `fs/dcache.c`
+  - `fs/open.c`
+  - `fs/read_write.c`
+  - `include/linux/blk_types.h`
+  - `block/blk-core.c`
+  - `block/blk-mq.c`
+  - `block/mq-deadline.c`
+  - `Documentation/filesystems/vfs.rst`
+  - `Documentation/filesystems/path-lookup.rst`
+  - `Documentation/block/blk-mq.rst`
+- CW 候選：open 一個多層路徑時 link_path_walk 逐段查 dcache，RCU-walk 失敗後退回（detail 頁）
+
+### Ch15 device model 與 driver — `B1`
+- 問題：核心怎麼知道板子上有什麼硬體、該用哪個 driver、依什麼順序初始化、移除時怎麼收乾淨？
+- 內容：
+  - kobject、引用計數與 sysfs
+  - bus、device、driver 三者的 match 與 bind
+  - device tree 怎麼變成 platform device
+  - probe 的實際流程、deferred probe、fw_devlink 的供應者相依
+  - 資源管理：devm 與 scope-based cleanup（__free、guard）
+- 課本差異：課本的 driver 是「中斷處理加讀寫介面」。Linux 的大部分工程在列舉、配對、相依順序與錯誤路徑的資源釋放。
+- ⚠ 修正：「probe 就是呼叫 driver 的 probe」改為：bus 有定義 probe 時呼叫 bus 的，否則才呼叫 driver 的。依據 `drivers/base/dd.c:626`。
+- 檔案：
+  - `lib/kobject.c`
+  - `drivers/base/core.c`
+  - `drivers/base/bus.c`
+  - `drivers/base/dd.c`
+  - `drivers/base/platform.c`
+  - `drivers/base/devres.c`
+  - `drivers/of/platform.c`
+  - `include/linux/device/bus.h`
+  - `include/linux/device/driver.h`
+  - `include/linux/cleanup.h`
+  - `Documentation/driver-api/driver-model/overview.rst`
+  - `Documentation/driver-api/driver-model/devres.rst`
+- CW 候選：device tree 節點到 platform device、match、probe 回傳 -EPROBE_DEFER、稍後重試成功
+
+### Ch16 時間與 timer — `B1`
+- 問題：成千上萬個逾時與精確定時需求並存，idle 時又不想一直被 tick 叫醒，核心怎麼安排？
+- 內容：
+  - clocksource、clockevent 與 arm64 generic timer
+  - jiffies 與 timekeeping：讀時間和排事件是兩件事
+  - timer wheel：分層、以精度換取插入與取消的低成本
+  - hrtimer：依到期時間排序的 rbtree 與硬體重新編程
+  - tickless：NO_HZ_IDLE、NO_HZ_FULL，以及閒置 CPU 的 timer 由誰代為處理
+- 課本差異：課本假設固定週期的 timer interrupt 加一條佇列。Linux 分成低精度逾時與高精度定時兩套結構，tick 也可以停掉。
+- ⚠ 修正：「timer wheel 到期前要逐層 cascade 到下層」改為：現行實作不做 cascade，越遠的 timer 放在粒度越粗的層。依據 `kernel/time/timer.c:94`。
+- ⚠ 修正 2：「hrtimer 就是一棵單純的 rbtree」改為：使用 timerqueue_linked，rbtree 節點另帶 prev/next 指標。依據 `include/linux/timerqueue_types.h:17`、`include/linux/rbtree_types.h:12`。
+- 檔案：
+  - `kernel/time/timer.c`
+  - `kernel/time/hrtimer.c`
+  - `kernel/time/timer_migration.c`
+  - `kernel/time/tick-sched.c`
+  - `kernel/time/timekeeping.c`
+  - `kernel/time/clocksource.c`
+  - `kernel/time/clockevents.c`
+  - `drivers/clocksource/arm_arch_timer.c`
+  - `include/linux/timerqueue_types.h`
+  - `include/linux/rbtree_types.h`
+  - `kernel/Kconfig.hz`
+- CW 候選：timer wheel 上數個不同延遲的 timer 落到哪一層哪個 bucket、時間前進時如何到期（detail 頁）
+
+### Ch17 追蹤與除錯 — `B1`
+- 問題：核心出錯或變慢時不能像使用者程式那樣停下來看，要靠什麼取得證據？
+- 內容：
+  - printk、WARN、BUG 與 oops 解讀：暫存器、call trace、taint、decode 到原始碼行
+  - ftrace 與 tracepoint：函式入口的 NOP 在啟用時改成呼叫指令
+  - kprobe 與 fprobe：動態插探針的兩種機制與成本差異
+  - KASAN 與 KFENCE：完整檢查和抽樣檢查的取捨
+  - lockdep：用鎖的取得順序關係提早抓出潛在死結
+  - 除錯流程：重現、縮小範圍、開對應 config、驗證修正
+- 課本差異：課本幾乎不談可觀測性。Linux 把它做成可在編譯期或執行期開關的基礎設施，平時盡量不付成本。
+- ⚠ 修正：「arm64 defconfig 開機後直接能用 ftrace 做實驗」改為：該 defconfig 寫著 CONFIG_FTRACE is not set，實驗前要自己開啟（KASAN、lockdep 也需另外開）。依據 `arch/arm64/configs/defconfig:1866`。
+- 檔案：
+  - `arch/arm64/kernel/traps.c`
+  - `arch/arm64/mm/fault.c`
+  - `arch/arm64/kernel/stacktrace.c`
+  - `arch/arm64/kernel/ftrace.c`
+  - `arch/arm64/kernel/entry-ftrace.S`
+  - `arch/arm64/kernel/probes/kprobes.c`
+  - `kernel/panic.c`
+  - `kernel/trace/ftrace.c`
+  - `kernel/trace/fprobe.c`
+  - `kernel/kprobes.c`
+  - `mm/kasan/generic.c`
+  - `mm/kfence/core.c`
+  - `kernel/locking/lockdep.c`
+  - `arch/arm64/configs/defconfig`
+  - `Documentation/trace/ftrace.rst`
+  - `Documentation/trace/kprobes.rst`
+  - `Documentation/trace/fprobe.rst`
+  - `Documentation/dev-tools/kasan.rst`
+  - `Documentation/admin-guide/bug-hunting.rst`
+- CW 候選：kprobe 命中：BRK 例外、pre handler、執行 out-of-line 原指令、第二個 BRK、返回原流程（detail 頁）
