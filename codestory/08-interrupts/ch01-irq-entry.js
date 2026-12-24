@@ -121,9 +121,9 @@ P.chapter({ series, n: 1 })
 .fig({ type: 'table', id: 'ctx', title: '脈絡規則（本章的總表）', cols: ['脈絡', '能睡嗎', '拿什麼鎖', '配置記憶體', '誰排它'], rows: [
     { cells: ['hardirq', '不能', '<code>raw_spinlock_t</code>、<code>spinlock_t</code>（非 RT）', '<code>GFP_ATOMIC</code>', '硬體'] },
     { cells: ['softirq / BH work', '不能', 'spinlock；跟 hardirq 共用要 <code>_irqsave</code>', '<code>GFP_ATOMIC</code>', '中斷返回或 ksoftirqd'] },
-    { cells: ['irq thread', '能', 'mutex 也可以', '<code>GFP_KERNEL</code>', '排程器（SCHED_FIFO）'] },
+    { cells: ['irq thread', '能（例外見表下）', 'mutex 也可以', '<code>GFP_KERNEL</code>', '排程器（SCHED_FIFO）'] },
     { cells: ['workqueue worker', '能', 'mutex 也可以', '<code>GFP_KERNEL</code>（回收路徑另有限制）', '排程器（一般優先權）'] } ],
-  caption: '「能睡」等於可以呼叫任何可能呼叫 schedule() 的函式。PREEMPT_RT 會改寫前兩列，第 4 回說明。' })
+  caption: '「能睡」等於可以呼叫任何可能呼叫 schedule() 的函式。例外：非 RT 開 <code>threadirqs</code> 時，被強制搬進 thread 的 handler 仍關著中斷和 BH，不能睡。PREEMPT_RT 會改寫前兩列，但帶 <code>IRQF_ONESHOT</code>、<code>IRQF_NO_THREAD</code>、<code>IRQF_PERCPU</code> 的 primary 仍是 hardirq，只能拿 <code>raw_spinlock_t</code>。見第 4 回。' })
 .conclude('返回路徑依序兌現 softirq 和搶占；handler 本身不能睡，因為它沒有自己可以換出去的身分。',
   { proof: '<code>B2</code> 上的 splat 報 <code>preempt_count: 1000001</code>（hardirq 欄為 1）。', cite: [SOFT, 'Only the outermost interrupt handles'] })
 

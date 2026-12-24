@@ -29,7 +29,7 @@ P.chapter({ series, n: 5 })
 .code({ file: WQ, fn: 'bool queue_work_on(int cpu, struct workqueue_struct *wq,', focus: {
     irq: 'local_irq_save(irq_flags);', tas: { has: 'if (!test_and_set_bit(WORK_STRUCT_PENDING_BIT, work_data_bits(work)) &&', refs: ['pd-set'] }, q: { has: '__queue_work(cpu, wq, work);', refs: ['pd-q'] } } })
 .p('<code>PENDING</code> bit 是這個 work 的所有權。搶到的人才能把它掛進串列；沒搶到代表它已經在排隊，直接回 <code>false</code>。關中斷是為了不讓「搶到了但還沒掛上去」的狀態被本 CPU 的中斷看到。')
-.p('入列時還要守一條保證：<b>同一個 work item 不會同時在兩顆 CPU 上執行</b>（non-reentrancy）。')
+.p('入列時還要守一條保證：<b>同一個 work item 不會同時在兩顆 CPU 上執行</b>（non-reentrancy）。這個保證有三個條件，都要成立：work 的函式沒換、沒有人把它排到別的 workqueue、它沒有被重新 <code>INIT_WORK()</code>。函式裡把自己排回同一個 workqueue 是安全的。違反任一條件，同一個結構可能同時在兩個 worker 上跑。', { cite: ['Documentation/core-api/workqueue.rst', 'Workqueue guarantees that a work item cannot be re-entrant if the following'] })
 .code({ file: WQ, fn: 'static void __queue_work(int cpu, struct workqueue_struct *wq,', from: 'last_pool = get_work_pool(work);', to: 'raw_spin_lock(&pool->lock);', title: '__queue_work() 選 pool（節錄）', focus: {
     last: 'last_pool = get_work_pool(work);', find: { has: 'worker = find_worker_executing_work(last_pool, work);', refs: ['pd-run'] }, use: { has: 'pool = pwq->pool;', near: 2501 } } })
 .fig({ type: 'flow', id: 'pd', title: 'PENDING 的生命週期', nodes: [
@@ -62,7 +62,7 @@ P.chapter({ series, n: 5 })
 .p('反面：worker 一直忙算、不睡，<code>nr_running</code> 一直是 1，後面的工作就排隊。為了不讓一個 hog 卡住整個 pool，scheduler tick 會檢查：')
 .code({ file: WQ, fn: 'void wq_worker_tick(struct task_struct *task)', from: 'if ((worker->flags & WORKER_NOT_RUNNING) || READ_ONCE(worker->sleeping) ||', to: 'if (kick_pool(pool))', title: 'wq_worker_tick()：CPU_INTENSIVE 自動偵測（節錄）', focus: {
     th: 'wq_cpu_intensive_thresh_us * NSEC_PER_USEC)', set: 'worker_set_flags(worker, WORKER_CPU_INTENSIVE);', kick: 'if (kick_pool(pool))' } })
-.p('超過門檻的 worker 被標成 <code>CPU_INTENSIVE</code>，從併發計數拿掉，下一個工作就能開始。門檻預設 10 ms，但開機時依 BogoMIPS 放大，最多 1 秒。這台 TCG 虛擬機量到的是 1000000 µs。')
+.p('超過門檻的 worker 被標成 <code>CPU_INTENSIVE</code>，從併發計數拿掉，下一個工作就能開始。門檻預設 10 ms，開機時可能放大，最多 1 秒。放大倍數看的是 <code>loops_per_jiffy</code>，arm64 上它等於 timer 頻率除以 <code>HZ</code>，<b>跟 CPU 快慢無關</b>。這台虛擬機的 timer 是 62.5 MHz，<code>lpj=250000</code>，整數除法 <code>250000 / 500000</code> 得 0，再取下限 1，於是放大到 1000000 µs。', { cite: [['arch/arm64/kernel/time.c', 'lpj_fine = arch_timer_rate / HZ;'], [WQ, 'bogo = max_t(unsigned long, loops_per_jiffy / 500000 * HZ, 1);']] })
 .fig({ type: 'table', id: 'm', title: '4 個工作排在 CPU 1，各 100 ms（B1 實測）', cols: ['做什麼', '門檻 1 s', '門檻 10 ms'], rows: [
     { cells: ['per-CPU，睡覺', '4 個 worker，約 100 ms', '4 個 worker，約 100 ms'] },
     { cells: ['per-CPU，忙算', '<b>1 個 worker，約 400 ms</b>', '4 個 worker，約 200 ms'] },
@@ -95,10 +95,12 @@ P.chapter({ series, n: 5 })
 .p('順序要從<b>事件來源往下游</b>拆。先停源頭，下游才不會在你等完之後又被排入：')
 .fig({ type: 'table', id: 'td', title: '拆除順序', cols: ['順序', '呼叫', '保證'], rows: [
     { cells: ['1', '在裝置暫存器關掉中斷', '不再產生新事件'] },
-    { id: 'td-irq', cells: ['2', '<code>free_irq()</code>', 'handler 和 irq thread 都跑完'] },
+    { id: 'td-irq', cells: ['2', '<code>free_irq()</code>（用 devm 註冊的要 <code>devm_free_irq()</code>）', 'handler 和 irq thread 都跑完'] },
     { cells: ['3', '<code>timer_shutdown_sync()</code>', 'timer 不會再啟動'] },
     { id: 'td-work', cells: ['4', '<code>cancel_work_sync()</code> 或 <code>disable_work_sync()</code>', 'work 不在排隊也不在執行；disable 版本連之後的排入也擋掉'] },
+    { cells: ['4', 'delayed_work 用 <code>cancel_delayed_work_sync()</code> 或 <code>disable_delayed_work_sync()</code>', 'timer 和 work 都停；對它用 <code>cancel_work_sync()</code> 是錯的'] },
     { cells: ['5', '<code>destroy_workqueue()</code>、<code>kfree()</code>', '可以安全釋放'] } ] })
+.p('<b><code>devm_request_irq()</code> 的陷阱</b>：它在 <code>remove()</code> <b>返回之後</b>才 <code>free_irq()</code>。如果 <code>remove()</code> 裡先 <code>cancel_work_sync()</code> 再釋放資料，中間這段時間中斷仍可能進來、再排一次 work，或直接讀到已釋放的記憶體。先在裝置上關掉中斷來源；做不到或線是共用的，就在 <code>remove()</code> 開頭 <code>devm_free_irq()</code>。', { cite: [['drivers/base/dd.c', 'device_unbind_cleanup(dev);', 747], ['kernel/irq/devres.c', 'Interrupts requested with this function will be automatically freed on', 88]] })
 .p('<code>_sync</code> 的函式會睡著等，不能在 atomic 脈絡呼叫。也不要在持有「work 函式也會拿的鎖」時呼叫，否則兩邊互等。')
 .p('最後是選擇表。從上往下問，第一個合適的就用：')
 .fig({ type: 'table', id: 'sel', title: '工作該放哪裡', cols: ['需求', '用什麼'], rows: [

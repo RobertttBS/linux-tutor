@@ -10,7 +10,8 @@ module.exports = (T, fns, anchors) => {
   const start = {};
   for (const [k, [file, name, sig]] of Object.entries(fns)) { start[k] = lineOf(file, sig); T.fn(k, { file, name, start: start[k] }); }
   const a = {};
-  for (const [id, [k, text]] of Object.entries(anchors)) a[id] = [k, lineOf(fns[k][0], text, start[k]), text];
+  // 第三項：同一段字出現不只一次時，先找到它，再往下找
+  for (const [id, [k, text, after]] of Object.entries(anchors)) a[id] = [k, lineOf(fns[k][0], text, after ? lineOf(fns[k][0], after, start[k]) : start[k]), text];
   T.anchors(a);
 };
 module.exports.F = {

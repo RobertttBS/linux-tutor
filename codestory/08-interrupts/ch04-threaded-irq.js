@@ -22,7 +22,7 @@ P.chapter({ series, n: 4 })
     { cells: ['ksoftirqd、kworker', '一般（EEVDF）', '任何 RT task、其他一般 task'] } ] })
 .p('<code>SCHED_FIFO</code> 表示只要它可跑，一般 task 就輪不到。這是刻意的：它取代的是中斷處理。好處是系統管理者可以用 <code>chrt</code> 調整它，讓某個重要的 task 排在某條中斷前面。softirq 做不到這點。')
 .conclude('threaded IRQ 把中斷處理變成一個有優先權、可被排程、可以睡的 task。',
-  { proof: 'module 的 thread_fn 印出 <code>comm=irq/22-ch08 preempt_count=0x0</code>、<code>policy=1 rt_priority=50</code>（policy 1 是 SCHED_FIFO）。', cite: [INT, 'This API is deprecated. Please consider using threaded IRQs instead'] })
+  { proof: 'module 的 thread_fn 印出 <code>comm=irq/22-ch08 preempt_count=0x0</code>、<code>policy=1 rt_priority=50</code>（policy 1 是 SCHED_FIFO）。', cite: [MAN, 'preemptible - many of them need to sleep and wait for slow busses to'] })
 
 .section('叫醒 thread 而且不漏掉', {
   goal: '硬中斷和 thread 可以在兩顆 CPU 上同時跑，事件不遺失，也知道何時全部做完。',
@@ -44,7 +44,7 @@ P.chapter({ series, n: 4 })
 .section('做完之前遮住這條線', {
   goal: 'level 中斷的來源要到 thread 裡才清得掉時，不會在返回後立刻再中斷。',
   problem: '硬中斷 eoi 之後，裝置的線還是拉著的，GIC 立刻再送一次。CPU 一直在中斷裡，thread 永遠排不上。硬中斷裡又清不掉來源。' })
-.p('加 <code>IRQF_ONESHOT</code>。上一回看過 <code>handle_fasteoi_irq()</code> 在呼叫 handler 前先 <code>mask_irq()</code>。結尾有條件地解開：')
+.p('加 <code>IRQF_ONESHOT</code>。第 2 回看過 <code>handle_fasteoi_irq()</code> 在呼叫 handler 前先 <code>mask_irq()</code>。結尾有條件地解開：')
 .code({ file: CHIP, fn: 'static void cond_unmask_eoi_irq(struct irq_desc *desc, struct irq_chip *chip)', focus: {
     plain: 'if (!(desc->istate & IRQS_ONESHOT)) {', cond: { has: 'irqd_irq_masked(&desc->irq_data) && !desc->threads_oneshot) {', refs: ['os-hard'] }, eoi: { has: '} else if (!(chip->flags & IRQCHIP_EOI_THREADED)) {', refs: ['os-hard'] } } })
 .p('<code>threads_oneshot</code> 非 0（有 thread 要跑）就<b>保持 mask</b>，只做 eoi。解開的責任交給 thread，它做完後呼叫：')
@@ -86,7 +86,14 @@ P.chapter({ series, n: 4 })
 .p('實測加上 <code>threadirqs</code> 開機，同一個 hard handler：')
 .p('<code>ch08 handler: comm=irq/22-ch08 preempt_count=0x200 hardirq=0 softirq=0 irqs_off=1 on_task_stack=1</code><br><code>ch08 handler: in GIC: active=0 pending=0</code>')
 .p('<code>hardirq=0</code>，名字是 irq thread，<code>0x200</code> 是 <code>local_bh_disable()</code>，<code>irqs_off=1</code> 是上面補的 <code>local_irq_disable()</code>。GIC 上已經不是 active：eoi 在硬中斷裡就做完了。')
-.p('寫 driver 的結論：<b>不要假設自己的 handler 在 hardirq</b>。會和 handler 共用資料的地方照用 <code>spin_lock_irqsave()</code>，一般、<code>threadirqs</code>、RT 三種都對。真的不能被搬走的（例如自己就是中斷控制器）要標 <code>IRQF_NO_THREAD</code>，而且裡面只能用 <code>raw_spinlock_t</code>。')
+.p('<b>帶 <code>IRQF_ONESHOT</code> 的 primary 是例外</b>。上面的 <code>irq_setup_forced_threading()</code> 看到這個旗標就直接返回，<code>threadirqs</code> 和 <code>PREEMPT_RT</code> 都不搬它，它仍在 hardirq。RT 上 <code>spinlock_t</code> 會睡，所以這種 primary 只能拿 <code>raw_spinlock_t</code>，而且只做最少的事：不忙等硬體暫存器。', { cite: ['Documentation/core-api/real-time/differences.rst', 'handler does not acquire any sleeping locks, as it will not be threaded.'] })
+.fig({ type: 'table', id: 'rg', title: 'primary handler：註冊方式 × 開機模式', cols: ['註冊方式', '一般', '<code>threadirqs</code>', '<code>PREEMPT_RT</code>', '跟別人共用資料用的鎖'], rows: [
+    { cells: ['<code>request_irq()</code>，或有 primary 但沒給 <code>IRQF_ONESHOT</code>', 'hardirq，不能睡', 'irq thread，關中斷、關 BH，不能睡', 'irq thread，可被搶占，<code>spinlock_t</code> 會睡', '<code>spinlock_t</code>；另一端 <code>spin_lock_irqsave()</code>'] },
+    { cells: ['primary 加 <code>thread_fn</code>，帶 <code>IRQF_ONESHOT</code>', 'hardirq，不能睡', 'hardirq，不能睡', '<b>hardirq，不能睡</b>', '<code>raw_spinlock_t</code>；另一端 <code>raw_spin_lock_irqsave()</code>'] },
+    { cells: ['<code>IRQF_NO_THREAD</code> 或 per-CPU 中斷', 'hardirq，不能睡', 'hardirq，不能睡', 'hardirq，不能睡', '<code>raw_spinlock_t</code>；另一端 <code>raw_spin_lock_irqsave()</code>'] },
+    { cells: ['只有 <code>thread_fn</code>（<code>handler=NULL</code>）', '—', '—', '—', '沒有自己的 primary；<code>thread_fn</code> 三種模式都在 irq thread、能睡，用 mutex 或 <code>spinlock_t</code>'] } ],
+  caption: 'PREEMPT_RT 欄來自原始碼和 Documentation/core-api/real-time/differences.rst，本章沒有 RT build。' })
+.p('寫 driver 的結論：<b>先看自己的註冊方式，再決定鎖</b>。第一列的 handler 不要假設自己在 hardirq，另一端用 <code>spin_lock_irqsave()</code> 三種模式都對。第二、三列永遠在 hardirq，共用的鎖必須是 <code>raw_spinlock_t</code>。')
 .conclude('forced threading 在註冊時調換函式，driver 不用改；執行環境盡量模擬原本的 hardirq。',
   { proof: '<code>threadirqs</code> 開機後 <code>comm=irq/22-ch08 hardirq=0 preempt_count=0x200</code>。', cite: ['Documentation/admin-guide/kernel-parameters.txt', 'Force threading of all interrupt handlers except those'] })
 

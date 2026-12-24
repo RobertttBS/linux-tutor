@@ -133,7 +133,7 @@
         "a": "原本被打斷的程式永遠回不去。kernel 給一個預算（最多 10 輪、2 ms、有人要排程就停），超過就叫醒 ksoftirqd 這個普通的 thread 接手。"
       },
       "status": "written",
-      "minutes": 12,
+      "minutes": 13,
       "conclusions": [
         "手法：用固定的向量加 per-CPU bitmask，登記只要一次 OR，不可能失敗。",
         "softirq 在中斷返回時、開著硬中斷、關著巢狀 softirq 的狀態下執行。",
@@ -171,7 +171,7 @@
         "a": "預設一個接一個跑。cmwq 只在唯一在跑的 worker 睡著時才叫下一個。跑太久的 worker 會被標成 CPU intensive，這時才放下一個進來。"
       },
       "status": "written",
-      "minutes": 13,
+      "minutes": 14,
       "conclusions": [
         "workqueue 把「工作」和「執行它的 thread」解耦：thread 按 CPU 共用，數量動態。",
         "PENDING bit 讓重複排入變成無害的 no-op；執行前清掉，事件不遺失。",
@@ -184,6 +184,6 @@
   "lab": {
     "title": "改一個數字，看 workqueue 換一種行為",
     "html": "<p>module <code>apps/ch08-lab</code> 在 CPU 1 上排 4 個 work item。先猜：把 <code>cpu_intensive_thresh_us</code> 從開機值改成 10000，「percpu, busy」的總時間和 worker 數會怎麼變？</p><pre>tools/module.sh apps/ch08-lab b1\ntools/vm.sh env MODS=apps/ch08-lab/lab.ko TEST=apps/ch08-lab/run.sh tools/qemu.sh b1 -M virt,gic-version=3 -append 'console=ttyAMA0 nokaslr panic=-1 ch08=wq'</pre><p>編譯時的 <code>modpost: ... undefined!</code> 警告可以忽略，看到 <code>LD [M]  lab.ko</code> 就是成功。其他實驗把 <code>ch08=wq</code> 換成 <code>hard</code>、<code>thread</code>、<code>softirq</code>、<code>bh</code>、<code>bhwq</code>。</p>",
-    "answer": "<pre>== cpu_intensive_thresh_us=1000000\nch08 wq percpu, sleeping:      workers=4 overlapped=3 total~100ms\nch08 wq percpu, busy:          workers=1 overlapped=0 total~400ms\nch08 wq unbound, busy:         workers=4 overlapped=3 total~100ms\n== cpu_intensive_thresh_us=10000\nch08 wq percpu, sleeping:      workers=4 overlapped=3 total~100ms\nch08 wq percpu, busy:          workers=4 overlapped=3 total~200ms</pre><p>開機值是 1 秒，不是常見說法的 10 ms：kernel 依機器速度放大它，這台 TCG 虛擬機很慢。門檻改小後，佔著 CPU 的 worker 跑滿門檻就退出併發管理，下一個 work item 提早開始，四個在同一顆 CPU 上分時。總時間是這次量到的值，每次跑會差一個 tick 上下。</p>"
+    "answer": "<pre>== cpu_intensive_thresh_us=1000000\nch08 wq percpu, sleeping:      workers=4 overlapped=3 total~100ms\nch08 wq percpu, busy:          workers=1 overlapped=0 total~400ms\nch08 wq unbound, busy:         workers=4 overlapped=3 total~100ms\n== cpu_intensive_thresh_us=10000\nch08 wq percpu, sleeping:      workers=4 overlapped=3 total~100ms\nch08 wq percpu, busy:          workers=4 overlapped=3 total~200ms</pre><p>開機值是 1 秒，不是預設的 10 ms：放大倍數由 timer 頻率決定（這台是 62.5 MHz，整數除法後取到下限），跟 CPU 快慢無關。門檻改小後，佔著 CPU 的 worker 跑滿門檻就退出併發管理，下一個 work item 提早開始，四個在同一顆 CPU 上分時。總時間是這次量到的值，每次跑會差一個 tick 上下。</p>"
   }
 }

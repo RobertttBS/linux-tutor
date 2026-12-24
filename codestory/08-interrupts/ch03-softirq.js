@@ -40,7 +40,7 @@ P.chapter({ series, n: 3 })
 .code({ file: SOFT, fn: 'static void handle_softirqs(bool ksirqd)', from: 'restart:', to: 'local_irq_disable();', title: 'handle_softirqs() 的主迴圈', focus: {
     zero: { has: 'set_softirq_pending(0);', refs: ['hs-take'] }, en: { has: 'local_irq_enable();', refs: ['hs-run'] }, call: { has: 'h->action();', refs: ['hs-run'] }, chk: 'if (unlikely(prev_count != preempt_count())) {' } })
 .p('順序是關鍵：<b>先把整份 bitmask 拿走並清零，才開中斷</b>。之後新 raise 的 bit 落在乾淨的 mask 上，這一輪做完再看一次。迴圈用 <code>ffs()</code> 從低位一個個挑。每個函式返回時 <code>preempt_count</code> 必須跟進去時一樣，否則代表它漏了 unlock。')
-.p('巢狀怎麼擋？進這個函式前，非 RT kernel 會在 <code>preempt_count</code> 的 softirq 欄加 <code>SOFTIRQ_OFFSET</code>。這時又來一個中斷，<code>__irq_exit_rcu()</code> 的條件 <code>irq_count() == HARDIRQ_OFFSET</code> 不成立（多了 0x100），它只設 bit 就走。')
+.p('巢狀怎麼擋？非 RT kernel 在開中斷前，先讓 <code>preempt_count</code> 的 softirq 欄帶上 <code>SOFTIRQ_OFFSET</code>。從中斷返回進來時，<code>handle_softirqs()</code> 一開頭把 <code>HARDIRQ_OFFSET</code> 換成 <code>SOFTIRQ_OFFSET</code>，返回前換回來；從 <code>ksoftirqd</code> 進來時直接加上。這時又來一個中斷，<code>__irq_exit_rcu()</code> 的條件 <code>irq_count() == HARDIRQ_OFFSET</code> 不成立（多了 0x100），它只設 bit 就走。', { cite: ['kernel/softirq.c', '__preempt_count_sub(HARDIRQ_OFFSET - SOFTIRQ_OFFSET);'] })
 .fig({ type: 'flow', id: 'hs', title: '取走、開中斷、做、再看', nodes: [
     { id: 'hs-take', label: '取走 pending', sub: '清成 0', kind: 'code', col: 1, row: 1 },
     { id: 'hs-run', label: '開中斷跑 action', sub: '新的 raise 累積起來', kind: 'code', col: 1, row: 2 },
@@ -66,7 +66,7 @@ P.chapter({ series, n: 3 })
 .code({ file: SOFT, fn: 'static void run_ksoftirqd(unsigned int cpu)', focus: { b: 'ksoftirqd_run_begin();', h: 'handle_softirqs(true);', c: 'cond_resched();' } })
 .p('量一次最清楚。module 的 tasklet 每次執行完又排自己一次，總共 30 次，記下每次在誰身上跑：')
 .p('<code>ch08 runs  1..10 in swapper/1</code><br><code>ch08 runs 11..30 in ksoftirqd/1</code>')
-.p('前 10 次正好是 <code>MAX_SOFTIRQ_RESTART</code>：在中斷返回路徑上做，記在被打斷的 idle task 身上。第 11 次起換 <code>ksoftirqd/1</code>。')
+.p('這次量到前 10 次在中斷返回路徑上做，記在被打斷的 idle task 身上，第 11 次起換 <code>ksoftirqd/1</code>。通常是這個分法，因為上限是 <code>MAX_SOFTIRQ_RESTART</code>；2 ms 到期或有人需要排程時會更早換手。')
 .aside('<p>第一版實驗在 tasklet 裡直接 <code>printk</code>，結果不是 10：<code>printk</code> 叫醒了印 console 的 kernel thread，<code>need_resched()</code> 成立，第一輪就提早停了。量測本身改變了被量的行為。觀察時序問題時，先記在變數裡，事後再印。</p>', { kind: 'note' })
 .p('除錯時的推論：<code>top</code> 裡 <code>ksoftirqd</code> 吃很多 CPU，表示 softirq 的量超過中斷返回消化得了的量。用 <code>/proc/softirqs</code> 看是哪一個向量在增加，再往那個子系統查。')
 .conclude('<b>手法：延遲工作要有預算</b>，超過就降級成可排程的 thread，延遲和公平各拿一半。',

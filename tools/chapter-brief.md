@@ -36,6 +36,8 @@
 - 截圖：`"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --headless=new --hide-scrollbars --window-size=1300,3000 --screenshot=<scratchpad>/x.png "file://<絕對路徑>.html?only=s1"`。
   每一回至少看一次桌機寬度，每章抽一回看手機寬度（500px）。檢查：標籤沒截斷、箭頭不壓節點、元素不重疊。
 
+- codeviz 的 anchor 子字串常抓到第一個出現處（多半是錯誤路徑）。build 後逐步核對每一步反白的行號是不是你要講的那一行。
+
 ## build
 - `B1`（`kernel/b1.config`）：一般用。
 - `B2`（`kernel/b2.config`）：KASAN、lockdep 等除錯選項。

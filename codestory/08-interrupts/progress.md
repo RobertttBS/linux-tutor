@@ -20,3 +20,4 @@
 
 ## 剩下
 - 主 agent：verify、chapter-review、commit、README。
+2026-12-25：審查 4 個 P1 與 P2 已修。本章完成。

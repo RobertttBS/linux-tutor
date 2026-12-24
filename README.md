@@ -13,3 +13,4 @@
 | Ch5 系統呼叫 | [連載](codestory/05-syscall/index.html) | [圖解](codeviz/05-syscall/intro.html) |
 | Ch6 排程器 | [連載](codestory/06-scheduler/index.html) | [圖解](codeviz/06-scheduler/intro.html) |
 | Ch7 多核排程 | [連載](codestory/07-multicore/index.html) | [圖解](codeviz/07-multicore/intro.html) |
+| Ch8 中斷與延後執行 | [連載](codestory/08-interrupts/index.html) | [圖解](codeviz/08-interrupts/intro.html) |
