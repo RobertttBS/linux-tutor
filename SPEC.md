@@ -21,6 +21,8 @@
 | ID | 設定 | 用於 | 狀態 |
 |---|---|---|---|
 | `B1` | `kernel/b1.config` | 全部章節 | 已驗證（2026-12-25） |
+| `B2` | `kernel/b2.config` | 除錯章節（KASAN、lockdep） | 尚未編譯 |
+| `B3` | `kernel/b3.config` | MGLRU、BPF、網路、KVM、cgroup | 尚未編譯 |
 
 ```bash
 tools/build.sh b1                          # 編譯
@@ -31,6 +33,7 @@ tools/build-all.sh                         # 重建全部頁面
 
 - QEMU 在 VM 裡用軟體模擬（TCG），`-M virt -cpu cortex-a57`，預設 2 核。時間與效能數字不能代表實機。
 - 使用者空間的實驗程式放 `apps/<名稱>`，在 VM 用 `gcc -static` 編譯，再用 `TEST=<執行檔> tools/qemu.sh` 在開機後執行。
+- kernel module 實驗放 `apps/<名稱>/`（含 `Makefile`），用 `tools/module.sh apps/<名稱> [build]` 編，用 `MODS=<.ko> TEST=<腳本> tools/qemu.sh` 帶進 initramfs（busybox `insmod`）。
 - 一個 build 要編譯成功、開機印出 `linux-tutor boot ok`、`verify/run.sh boot` 通過，才能標成「已驗證」。
 
 ## 3. 產出與目錄

@@ -2,9 +2,9 @@
 
 ## Current state
 
-Status: 佈置完成，尚未寫任何一回正文。
+Status: Ch2 第 1 回完成（產生器、版面、原始碼連結已確認），章節 subagent 進行中。
 Last meaningful update: 2026-12-25（初始化）
-Current milestone: Ch2（kernel 的資料結構），試做章
+Current milestone: 第一輪
 Current blocking issue: 無
 
 ## Active goals
@@ -34,6 +34,24 @@ Context: 仿照 zephyr_tutor 做 Linux 版。
 Decision: 核心機制（不含網路路徑）、arm64、固定 v7.4、只留本機、讀者是學過 OS 的大學生與碩士生、家教原型不搬、Zephyr 對照不是主軸。
 Reason: 使用者在對話中確認。
 Impact: `SPEC.md`、`OUTLINE.md`。
+Verification: 不適用。
+
+### 2026-12-25: 範圍擴為 26 章（使用者決定）
+
+Status: Accepted
+Context: 使用者的 /goal。
+Decision: 加第二輪 Ch18–Ch26（網路收發、TCP/IP、XDP、eBPF、io_uring、cgroup/namespace、虛擬化、開發流程、實戰除錯）。取代「不含網路路徑」。
+Reason: 使用者指定。
+Impact: `OUTLINE.md`、build `B3`。
+Verification: 不適用。
+
+### 2026-12-25: 同時 3 個寫章節的 subagent，另用最多 2 個位置做審查
+
+Status: Accepted（主 agent 決定，可改）
+Context: /goal 同時寫「最多 3 個」和「5 個位置保持滿」，AGENTS.md 寫最多 5 個。
+Decision: 寫章節最多 3 個，含審查合計最多 5 個。
+Reason: 同時符合兩句話。
+Impact: 要更快就改成 5 個章節 subagent。
 Verification: 不適用。
 
 ### 2026-12-25: 長任務不停下來確認回目表
@@ -79,12 +97,17 @@ Verification: 不適用。
 
 ## Open TODOs
 
-- TODO: Ch2 回目表與正文、CW 頁面。
+- TODO: 第一輪 Ch1–Ch17（Ch2 先行），每章 code-story、CW、lab、審查。
   Priority: 1
-  Next action: `tools/vm.sh`，讀 `OUTLINE.md` Ch2，寫 `codestory/02-<slug>/series.json`。
-- TODO: Ch1，接著 Ch3–Ch17。
+  Next action: 同時 3 個章節 subagent（說明在 `tools/chapter-brief.md`），回來就驗收、審查、commit、派下一章。
+- TODO: 第二輪 Ch18–Ch26。先派 subagent 依原始碼查證並寫進 `OUTLINE.md`。
   Priority: 2
-  Next action: 依序。
+- TODO: 全部完成後做跨章審查（術語、互相引用、README 建議閱讀順序）。
+  Priority: 3
+
+## 等使用者處理
+
+無。
 
 ## Resolved debug summaries
 
@@ -92,7 +115,7 @@ Verification: 不適用。
 
 ## Handoff summary
 
-Read first: `SPEC.md` §3–§5、`OUTLINE.md` Ch2。
-Current priority: Ch2。
-Do not repeat: 不要用 `~/Desktop/linux` 當原始碼。
-Next action: 寫 Ch2 回目表。
+Read first: `tools/chapter-brief.md`、各章 `codestory/*/progress.md`。
+Current priority: 第一輪各章。
+Do not repeat: 不要用 `~/Desktop/linux` 當原始碼；不要重寫 progress.md 標完成的回。
+Next action: 接續未完成的章。章節完成條件：SPEC §5，且經沒寫過它的 subagent 審查、P1 修完、README 有連結。
