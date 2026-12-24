@@ -1,0 +1,84 @@
+'use strict';
+const { P, series, r, CORE, FAIR } = require('./common.js');
+const PELT = 'kernel/sched/pelt.c';
+
+P.chapter({ series, n: 5 })
+.recall('上回說到：挑 CPU 和比較兩顆時用的是 <code>cpu_load()</code>，它回傳 <code>cfs_rq</code> 上的 <code>load_avg</code>。這一回看這個數字怎麼算。')
+
+.section('用歷史比例代替隊伍長度', {
+  goal: '每個排程實體和每條 cfs_rq 都帶著一組反映近期行為的數字。',
+  problem: '課本的 load balance 比 ready queue 長度。一個一直算的 task 和一個偶爾醒來一下的 task，在隊伍裡都算 1。更糟的是：某個瞬間隊伍是空的，不代表那顆 CPU 閒，可能只是它的 task 剛好在等 I/O。' })
+.p('數字放在 <code>struct sched_avg</code>，<code>sched_entity</code> 和 <code>cfs_rq</code> 各嵌一份：')
+.code({ file: 'include/linux/sched.h', fn: 'struct sched_avg {', focus: { t: 'u64				last_update_time;', ls: { has: 'u64				load_sum;', refs: ['r-load'] }, rs: { has: 'u64				runnable_sum;', refs: ['r-run'] }, us: { has: 'u32				util_sum;', refs: ['r-util'] }, est: 'unsigned int			util_est;' } })
+.fig({ type: 'table', id: 'three', cols: ['平均', '量的是', '誰用'], rows: [
+    { id: 'r-load', cells: ['<code>load_avg</code>', '可執行時間比例 × weight（nice）', 'load balance 比較負載'] },
+    { id: 'r-run', cells: ['<code>runnable_avg</code>', '可執行（含排隊）的比例，上限 1024', '看出有沒有 task 在排隊'] },
+    { id: 'r-util', cells: ['<code>util_avg</code>', '真的在跑的比例，上限 1024', '需要多少 CPU capacity、調頻'] } ] })
+.p('<code>_sum</code> 是累加值，<code>_avg</code> 是換算後的結果。1024 代表一顆最強的 CPU 全速的量（<code>SCHED_CAPACITY_SCALE</code>）。', { cite: ['include/linux/sched.h', 'util_avg = running% * SCHED_CAPACITY_SCALE'] })
+.conclude('<b>手法：把「多忙」和「多重要」分開量</b>：util 不看 nice，load 看。',
+  { proof: 'GDB 讀到 <code>sizeof(struct sched_avg)=64</code>，剛好一條 cache line。' })
+
+.section('讓舊紀錄自己變淡', {
+  goal: '越久以前的行為影響越小，而且不用保存歷史。',
+  problem: '要反映「近期」，最直覺是存最近 N 毫秒的紀錄做滑動平均。每個 task 存一個陣列太貴，每次更新也要掃一遍。' })
+.p('PELT（Per Entity Load Tracking）把時間切成 1024 µs 的 period。往前第 n 個 period 的貢獻乘上 <code>y^n</code>，<code>y</code> 選成 <code>y^32 = 0.5</code>。幾何級數的好處：<b>舊的總和整個乘一次 <code>y^n</code> 就等於所有舊紀錄都老了 n 格</b>，只要存一個數字。', { cite: [PELT, 'y^32 = 0.5'] })
+.code({ file: PELT, fn: 'static u64 decay_load(u64 val, u64 n)',
+  focus: { z: 'if (unlikely(n > LOAD_AVG_PERIOD * 63))', sh: { has: 'val >>= local_n / LOAD_AVG_PERIOD;', refs: ['h'] }, t: { has: 'val = mul_u64_u32_shr(val, runnable_avg_yN_inv[local_n], 32);', refs: ['t'] } } })
+.p(`因為 ${r('h', '每 32 格剛好減半')}，整數部分用右移；剩下不到 32 格${r('t', '查表')}，表裡是 <code>y^i × 2^32</code>。超過 63 個半衰期直接歸零。整個函式沒有迴圈、沒有浮點。`)
+.fig({ type: 'memory', id: 'dec', title: 'y^n = 右移 × 查表', regions: [
+    { id: 'h', label: 'n / 32', sub: '右移幾位', w: 5, cls: 'info' }, { id: 't', label: 'n % 32', sub: '查 32 格的表', w: 5, cls: 'data' } ] })
+.p('表在 <code>sched-pelt.h</code>，由 <code>Documentation/scheduler/sched-pelt.c</code> 產生。同一個檔還有 <code>LOAD_AVG_MAX 47742</code>：一直在跑的 task，累加值收斂到的上限。', { cite: ['kernel/sched/sched-pelt.h', '#define LOAD_AVG_MAX 47742'] })
+.conclude('<b>手法：選衰減率讓半衰期是 2 的冪，乘法就退化成移位加小表。</b>',
+  { proof: '驗收用 kernel 裡的表反覆算 <code>s = s*y + 1024</code>，收斂到 <code>47742</code>。' })
+
+.section('只在有事發生時補算', {
+  goal: '不需要每 1 ms 更新每個 task；睡很久的 task 醒來時一次補上。',
+  problem: '系統裡可能有上萬個 task，大部分在睡。定時幫所有 task 衰減是純浪費。' })
+.p('每份 <code>sched_avg</code> 記 <code>last_update_time</code>。入隊、出隊、tick 這些事件發生時，算出經過多久，一次補齊：')
+.code({ file: PELT, fn: '___update_load_sum(u64 now, struct sched_avg *sa,', from: 'delta = now - sa->last_update_time;', to: 'sa->last_update_time += delta << 10;', title: '___update_load_sum()（節錄）',
+  focus: { d: 'delta = now - sa->last_update_time;', sh: 'delta >>= 10;', up: 'sa->last_update_time += delta << 10;' } })
+.p('時間單位是 1024 ns，除法就是右移。更新 <code>last_update_time</code> 時只加用掉的整數單位，零頭留到下次，不會累積誤差。')
+.code({ file: PELT, fn: 'accumulate_sum(u64 delta, struct sched_avg *sa,', from: 'delta += sa->period_contrib;', to: 'sa->util_sum += contrib << SCHED_CAPACITY_SHIFT;',
+  focus: { p: 'periods = delta / 1024;', d1: { has: 'sa->load_sum = decay_load(sa->load_sum, periods);', refs: ['s1'] }, seg: { has: 'contrib = __accumulate_pelt_segments(periods,', refs: ['s2'] }, pc: 'sa->period_contrib = delta;', u: 'if (running)' }, title: 'accumulate_sum()（節錄）' })
+.p(`${r('s1', '第一步衰減舊總和')}，${r('s2', '第二步把這段時間的新貢獻加上')}。新貢獻分三段：上次那格沒填滿的部分、中間的完整格、目前這格的零頭。<code>period_contrib</code> 記住目前這格填到哪。`)
+.fig({ type: 'memory', id: 'seg', title: '一段時間分成三截', regions: [
+    { id: 's1', label: '舊總和', sub: '整個乘 y^p', w: 6, cls: 'dim' }, { id: 's2', label: 'd1 | 完整格 | d3', sub: '新貢獻', w: 7, cls: 'hot' } ] })
+.p('<code>load</code>、<code>runnable</code>、<code>running</code> 三個參數決定哪個總和要加。睡著時三個都是 0，只衰減。')
+.conclude('<b>手法：惰性更新：存時間戳，用到時一次算到現在。</b>',
+  { proof: '未確認：用 ftrace 的 <code>pelt_se_tp</code> tracepoint 看更新時機，需要自己寫 probe module。' })
+
+.section('換算成可以直接比較的比例', {
+  goal: '<code>util_avg</code> 落在 0 到 1024，一直在跑就貼近 1024，不隨目前這格填多少而抖動。',
+  problem: '<code>_sum</code> 的上限不是常數：目前這格才剛開始時，一直在跑的 task 的總和也比較小。用固定的除數，數字會在格子邊界上下跳。' })
+.code({ file: PELT, fn: '___update_load_avg(struct sched_avg *sa, unsigned long load)', focus: { dv: 'u32 divider = get_pelt_divider(sa);', l: 'sa->load_avg = div_u64(load * sa->load_sum, divider);', u: 'WRITE_ONCE(sa->util_avg, sa->util_sum / divider);' } })
+.p('除數是 <code>PELT_MIN_DIVIDER + period_contrib</code>，也就是 <code>LOAD_AVG_MAX - 1024 + 目前這格已經過的量</code>：跟著當下的最大可能值走。', { cite: ['kernel/sched/pelt.h', 'return PELT_MIN_DIVIDER + avg->period_contrib;'] })
+.p('<code>load</code> 參數：task 傳 weight，<code>cfs_rq</code> 傳 1（weight 已經在累加時乘進去了）。')
+.p('還有一個容易忽略的前提：時間是 <code>rq_clock_pelt</code>，不是牆上時間。在比較弱或降頻的 CPU 上，同樣 1 ms 做的事比較少，kernel 把經過時間按 capacity 和頻率縮小後才累加。這樣 util 代表「工作量」，搬到另一種 CPU 上仍然可比。', { cite: ['kernel/sched/pelt.h', 'delta = cap_scale(delta, arch_scale_cpu_capacity(cpu_of(rq)));'] })
+.aside('<p>半衰期 32 ms 代表：一個一直在跑的新 task，<code>util_avg</code> 要約 32 ms 才到一半；睡 32 ms 掉一半。想讓排程器更快反應的需求（手機、遊戲）靠 <code>util_est</code> 和 uclamp 補，而不是改 <code>y</code>。</p>', { kind: 'deep', title: '進階（可跳過）：反應速度' })
+.conclude('<b>手法：定義訊號時先固定它的單位和上限</b>（0–1024、與頻率無關），使用者才能寫門檻。',
+  { proof: 'lab 的 <code>duty</code> 程式：忙 25% 量到 <code>util_avg</code> 約 300–335，50% 約 420–540，100% 是 1023–1024。前兩項在 TCG 上每次開機不同。' })
+
+.section('搬家時把自己的份量帶走', {
+  goal: 'task 換 CPU 後，舊 cfs_rq 扣掉它，新 cfs_rq 立刻加上它。',
+  problem: '<code>cfs_rq</code> 的平均是上面所有實體的總和，包含睡著的。task 搬走後不處理，舊 CPU 要等衰減很久才顯得空，新 CPU 則顯得比實際閒，下一個 task 又被放過去。喚醒端此時沒拿舊 rq 的鎖，不能直接改舊 <code>cfs_rq</code>。' })
+.p('上一回的 <code>set_task_cpu()</code> 會呼叫類別的回呼：')
+.code({ file: FAIR, fn: 'static void migrate_task_rq_fair(struct task_struct *p, int new_cpu)', focus: { c: 'if (!task_on_rq_migrating(p)) {', rm: { has: 'remove_entity_load_avg(se);', refs: ['m1'] }, z: { has: 'se->avg.last_update_time = 0;', refs: ['m3'] } } })
+.code({ file: FAIR, fn: 'static void remove_entity_load_avg(struct sched_entity *se)', focus: { l: 'raw_spin_lock_irqsave(&cfs_rq->removed.lock, flags);', u: 'cfs_rq->removed.util_avg	+= se->avg.util_avg;' } })
+.p(`不拿舊 rq 鎖，只把數字記到 ${r('m1', '<code>removed</code> 這個待扣區')}（自己有一把小鎖）。舊 CPU 下次 <code>update_cfs_rq_load_avg()</code> 時${r('m2', '一次扣掉')}。${r('m3', '<code>last_update_time = 0</code>')} 是給新 CPU 的記號：入隊時看到 0，就用 <code>attach_entity_load_avg()</code> 把這個 task 的平均加進新的 <code>cfs_rq</code>。`, { cite: [FAIR, 'attach_entity_load_avg(cfs_rq, se);', 6035] })
+.fig({ type: 'flow', id: 'mv', title: '份量的搬移', nodes: [
+    { id: 'm1', label: '舊 removed', sub: '先記帳', kind: 'mem', col: 0, row: 0 },
+    { id: 'm2', label: '舊 cfs_rq 扣除', sub: '下次更新時', kind: 'code', col: 0, row: 1 },
+    { id: 'm3', label: 'se 標記', sub: 'last_update_time=0', kind: 'note', col: 1, row: 0 },
+    { id: 'm4', label: '新 cfs_rq 加上', sub: '入隊時 attach', kind: 'ok', col: 1, row: 1 } ],
+  edges: [ { from: 'm1', to: 'm2', kind: 'data' }, { from: 'm3', to: 'm4', kind: 'data' } ] })
+.p('另外，只靠 <code>util_avg</code> 會低估睡很久才醒一次的大工作。出隊時 <code>util_est_update()</code> 另存一份估計：新值較高就直接採用，較低才用 1/4 的權重慢慢降。', { cite: [FAIR, 'Reset EWMA on utilization increases, the moving average is used only'] })
+.code({ file: FAIR, fn: 'static inline void util_est_update(struct sched_entity *se)', from: 'if (ewma <= dequeued) {', to: 'ewma >>= UTIL_EST_WEIGHT_SHIFT;', title: 'util_est_update()（節錄）',
+  focus: { up: 'if (ewma <= dequeued) {', skip: 'if ((dequeued + UTIL_EST_MARGIN) < READ_ONCE(se->avg.runnable_avg))', w: 'ewma  -= last_ewma_diff;' } })
+.p('中間有一個細節值得學：如果 <code>runnable_avg</code> 明顯高於 <code>util_avg</code>，代表這個 task 一直在排隊、沒拿到想要的 CPU 時間，這次的 util 偏低，不拿來更新估計。整段只用移位做 1/4 權重的指數平均。')
+.aside('<p>改排程程式時的不變量：每個 attach 都要有對應的 detach 或 removed。漏掉一邊，<code>cfs_rq</code> 的 <code>load_avg</code> 會永久偏高或扣成負數（程式用 <code>lsub_positive</code> 之類的手法夾在 0，錯誤因此不會當掉，只會讓放置變差）。症狀是某顆 CPU 長期被避開。</p>', { kind: 'warn', title: '常見錯法', })
+.conclude('<b>手法：不能拿對方的鎖時，把差值記在對方的待處理欄位，讓擁有者自己套用。</b>',
+  { proof: '未確認：搬移前後的 <code>cfs_rq</code> 值沒有量。可用 GDB 在 <code>migrate_task_rq_fair</code> 與下一次 <code>update_cfs_rq_load_avg</code> 讀 <code>removed</code>。' })
+
+.verify('<p>兩個量測。先用 GDB（<code>verify/run.sh ch07-pelt-b1</code>）讀 kernel 裡的表：</p><pre>ch07 runnable_avg_yN_inv[1]=0xfa83b2da [31]=0x82cd8698\nch07 fixed point of s = s*y + 1024: 47742\nch07 sizeof(struct sched_avg)=64\nch07 cpu0 cfs.avg: period_contrib&lt;1024: 1, util_avg&lt;=1024: 1</pre><p>再用 lab 的 <code>duty</code>（某一次開機）：</p><pre>duty=25%  load_avg=336  runnable_avg=336  util_avg=334\nduty=50%  load_avg=561  runnable_avg=561  util_avg=540\nduty=100%  load_avg=1023  runnable_avg=1024  util_avg=1023</pre><p>對照總目標：數字大致跟忙碌比例成正比；nice 0 且不用排隊時，三個平均幾乎相同。中間值的誤差來自 TCG 的時間抖動和取樣瞬間落在忙或閒的哪一段。</p>')
+.next('有了可以比較的負載，最後一塊是：誰在什麼時候發現不平衡，從哪裡拉 task。下回看 sched domain 和 load balance。')
+.emit();

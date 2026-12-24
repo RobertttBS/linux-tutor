@@ -1,0 +1,595 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Code story</title>
+<style>
+:root{
+  --bg:#f6f7f9; --panel:#fff; --ink:#1c2330; --ink2:#3a4352; --mute:#6b7585; --line:#dfe3ea;
+  --accent:#2f6fdd; --accent-soft:#e3edff;
+  --good:#e8f5ec; --good-ink:#1d6b3a; --moved:#dbe8ff; --moved-ink:#1b4fae;
+  --need:#fff0cf; --need-ink:#8a5a00; --ff:#eceef2; --ff-ink:#8f98a6;
+  --bad:#fde3e3; --bad-ink:#b3261e; --pool:#efe4fb; --pool-ink:#6a2fb0;
+  --code-bg:#fbfbfd; --active:#fff3bf; --chg:#e0a800; --lit:#ffd43b;
+  --code-f:#e6efff; --code-s:#6f97de; --hw-f:#f1ebdd; --hw-s:#9a8556; --mem-f:#e4f4f2; --mem-s:#3a978f;
+  --stack-f:#eef0f4; --stack-s:#8a93a3; --ptr:#4a5566;
+  --e-call:#56606f; --e-data:#2f6fdd; --e-drop:#b3261e; --e-pass:#1d6b3a; --e-redirect:#8a3ffc; --e-back:#8f98a6;
+  --tk-kw:#8a3ffc; --tk-str:#1d6b3a; --tk-com:#8f98a6; --tk-num:#b35c00; --tk-pp:#0f7f86; --tk-ty:#1b4fae;
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+  --bg:#12151b; --panel:#1b2029; --ink:#e4e8ef; --ink2:#c3cad6; --mute:#93a0b3; --line:#2c3441;
+  --accent:#6ea3ff; --accent-soft:#1f2f4d;
+  --good:#16321f; --good-ink:#8fdba8; --moved:#1b3157; --moved-ink:#9ec2ff;
+  --need:#3d2f0c; --need-ink:#ffd27a; --ff:#242a34; --ff-ink:#6f7a8a;
+  --bad:#42191a; --bad-ink:#ff9d97; --pool:#2f2147; --pool-ink:#cfa8ff;
+  --code-bg:#161a21; --active:#3d3510; --chg:#d4a017; --lit:#b8860b;
+  --code-f:#1c2b47; --code-s:#5b86d2; --hw-f:#2d281d; --hw-s:#a8925f; --mem-f:#132e2c; --mem-s:#4fb3a9;
+  --stack-f:#232831; --stack-s:#6f7a8a; --ptr:#a9b4c4;
+  --e-call:#a3adbd; --e-data:#6ea3ff; --e-drop:#ff9d97; --e-pass:#8fdba8; --e-redirect:#b892ff; --e-back:#6f7a8a;
+  --tk-kw:#c4a1ff; --tk-str:#8fdba8; --tk-com:#6f7a8a; --tk-num:#ffb86b; --tk-pp:#4fc3c9; --tk-ty:#9ec2ff;
+}}
+:root[data-theme="dark"]{
+  --bg:#12151b; --panel:#1b2029; --ink:#e4e8ef; --ink2:#c3cad6; --mute:#93a0b3; --line:#2c3441;
+  --accent:#6ea3ff; --accent-soft:#1f2f4d;
+  --good:#16321f; --good-ink:#8fdba8; --moved:#1b3157; --moved-ink:#9ec2ff;
+  --need:#3d2f0c; --need-ink:#ffd27a; --ff:#242a34; --ff-ink:#6f7a8a;
+  --bad:#42191a; --bad-ink:#ff9d97; --pool:#2f2147; --pool-ink:#cfa8ff;
+  --code-bg:#161a21; --active:#3d3510; --chg:#d4a017; --lit:#b8860b;
+  --code-f:#1c2b47; --code-s:#5b86d2; --hw-f:#2d281d; --hw-s:#a8925f; --mem-f:#132e2c; --mem-s:#4fb3a9;
+  --stack-f:#232831; --stack-s:#6f7a8a; --ptr:#a9b4c4;
+  --e-call:#a3adbd; --e-data:#6ea3ff; --e-drop:#ff9d97; --e-pass:#8fdba8; --e-redirect:#b892ff; --e-back:#6f7a8a;
+  --tk-kw:#c4a1ff; --tk-str:#8fdba8; --tk-com:#6f7a8a; --tk-num:#ffb86b; --tk-pp:#4fc3c9; --tk-ty:#9ec2ff;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);overflow-wrap:break-word;font:16px/1.85 "Segoe UI","Microsoft JhengHei","PingFang TC",system-ui,sans-serif}
+code,.mono{font-family:Consolas,"Cascadia Mono","SF Mono",monospace}
+p code,li code,.aside code,.conclude code,td code,.q code{background:var(--accent-soft);border-radius:4px;padding:1px 5px;font-size:max(13px,.9em)}
+small{font-size:max(13px,.85em)}
+a{color:var(--accent)}
+.top{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:12px;padding:8px 16px;background:var(--panel);border-bottom:1px solid var(--line);font-size:14px}
+.top a{text-decoration:none}
+.top .sp{flex:1}
+.top button{border:1px solid var(--line);background:transparent;color:var(--mute);border-radius:6px;padding:2px 10px;font:inherit;font-size:13px;cursor:pointer}
+.wrap{display:grid;grid-template-columns:220px minmax(0,1fr);gap:32px;max-width:1180px;margin:0 auto;padding:24px 16px 80px}
+nav.toc{position:sticky;top:64px;align-self:start;font-size:14px;line-height:1.5;max-height:calc(100vh - 90px);overflow:auto}
+nav.toc .h{color:var(--mute);font-size:13px;letter-spacing:.08em;margin-bottom:6px}
+nav.toc a{display:block;padding:5px 10px;border-left:2px solid var(--line);color:var(--ink2);text-decoration:none}
+nav.toc a.on{border-color:var(--accent);color:var(--accent);background:var(--accent-soft)}
+nav.toc details{display:none}
+article{min-width:0;max-width:860px}
+.hero .no{display:inline-block;font-size:13px;font-weight:700;color:var(--accent);background:var(--accent-soft);border-radius:999px;padding:2px 12px;letter-spacing:.1em}
+.hero h1{font-size:32px;line-height:1.3;margin:12px 0 8px}
+.hero .q{font-size:18px;color:var(--ink2);margin:0}
+.hero .q b{color:var(--ink)}
+.hero .meta{color:var(--mute);font-size:13px;margin-top:6px}
+.recall{margin:24px 0 8px;padding:14px 18px;background:var(--panel);border:1px solid var(--line);border-radius:10px;color:var(--ink2)}
+.recall .lb{font-weight:700;color:var(--mute);font-size:13px;margin-bottom:2px}
+section.sec{margin-top:48px;scroll-margin-top:64px}
+section.sec h2{font-size:24px;line-height:1.4;margin:0 0 4px;display:flex;gap:10px;align-items:baseline}
+section.sec h2 .k{color:var(--accent);font-size:16px;font-weight:700;flex:none}
+section.sec .lead{color:var(--mute);margin:0 0 8px}
+article p{margin:14px 0}
+b,strong{font-weight:700}
+.blk-walk{display:inline-block;margin:2px 0 10px;font-size:13px;text-decoration:none;border:1px solid var(--accent);border-radius:999px;padding:1px 10px}
+.cite{font-size:13px;color:var(--mute);margin:-8px 0 12px}
+.cite span{font-family:Consolas,monospace}
+/* code */
+.code{margin:18px 0;border:1px solid var(--line);border-radius:10px;background:var(--code-bg);overflow:hidden}
+.code .hd{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap;padding:7px 14px;border-bottom:1px solid var(--line);background:var(--panel);font-size:13px}
+.code .hd b{font-family:Consolas,monospace}
+.code .hd .f{color:var(--mute);font-family:Consolas,monospace}
+.code pre{margin:0;padding:8px 0;overflow-x:auto;font:13.5px/1.6 Consolas,"Cascadia Mono",monospace}
+.code .ln{display:flex;padding:0 14px 0 0;min-width:max-content;border-left:3px solid transparent}
+.code .ln .no{flex:none;width:52px;text-align:right;padding-right:14px;color:var(--ff-ink);user-select:none}
+.code .ln .tx{white-space:pre;flex:1}
+.code .ln.off{opacity:.38}
+.code .ln.fx{background:var(--active);border-left-color:var(--chg)}
+.code .ln .tag{flex:none;margin-left:18px;font:600 13px/1.6 "Segoe UI",sans-serif;color:var(--need-ink);background:var(--need);border-radius:4px;padding:0 6px;align-self:center}
+.code .gap{padding:2px 0 2px 66px;color:var(--mute);font:italic 13px "Segoe UI",sans-serif}
+.code .note{padding:7px 14px;border-top:1px solid var(--line);font-size:14px;color:var(--ink2)}
+.tk-kw{color:var(--tk-kw)}.tk-str{color:var(--tk-str)}.tk-com{color:var(--tk-com);font-style:italic}.tk-num{color:var(--tk-num)}.tk-pp{color:var(--tk-pp)}.tk-ty{color:var(--tk-ty)}
+/* figures */
+figure.fig{margin:22px 0;padding:14px 16px 12px;background:var(--panel);border:1px solid var(--line);border-radius:12px}
+figure.fig .ft{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:8px}
+figure.fig .ft .t{font-weight:700;font-size:15px}
+figure.fig .tabs{display:flex;gap:6px;flex-wrap:wrap}
+figure.fig .tabs button{border:1px solid var(--line);background:transparent;color:var(--mute);border-radius:999px;padding:1px 12px;font:inherit;font-size:13px;cursor:pointer}
+figure.fig .tabs button.on{background:var(--accent);border-color:var(--accent);color:#fff}
+figure.fig .stnote{font-size:13.5px;color:var(--ink2);margin:6px 0 0;min-height:1.2em}
+figure.fig figcaption{font-size:13.5px;color:var(--mute);margin-top:8px;line-height:1.6}
+figure.fig svg{display:block;width:100%;height:auto;overflow:visible}
+svg text{font-family:"Segoe UI","Microsoft JhengHei",system-ui,sans-serif;fill:var(--ink)}
+svg .mono{font-family:Consolas,monospace}
+svg .m{fill:var(--mute)}
+svg [data-ref]{transition:opacity .15s}
+.c-head{fill:var(--stack-f);stroke:var(--stack-s)} .c-data{fill:var(--moved);stroke:var(--moved-ink)} .c-meta{fill:var(--pool);stroke:var(--pool-ink)}
+.c-free{fill:var(--ff);stroke:var(--ff-ink)} .c-tail{fill:var(--ff);stroke:var(--ff-ink)} .c-info{fill:var(--need);stroke:var(--need-ink)}
+.c-hot{fill:var(--active);stroke:var(--chg)} .c-ok{fill:var(--good);stroke:var(--good-ink)} .c-bad{fill:var(--bad);stroke:var(--bad-ink)} .c-dim{fill:var(--ff);stroke:var(--ff-ink);opacity:.6}
+.n-code{fill:var(--code-f);stroke:var(--code-s)} .n-hook{fill:var(--pool);stroke:var(--pool-ink);stroke-width:2.2} .n-hw{fill:var(--hw-f);stroke:var(--hw-s)}
+.n-mem{fill:var(--mem-f);stroke:var(--mem-s)} .n-stack{fill:var(--stack-f);stroke:var(--stack-s)} .n-ok{fill:var(--good);stroke:var(--good-ink)}
+.n-bad{fill:var(--bad);stroke:var(--bad-ink)} .n-note{fill:transparent;stroke:var(--mute);stroke-dasharray:4 3}
+svg .lit rect,svg rect.lit,svg .lit path.box{stroke:var(--chg)!important;stroke-width:3!important;filter:drop-shadow(0 0 4px var(--lit))}
+svg .lit text{font-weight:700}
+.hx .lit,.hx.lit{outline:3px solid var(--chg);outline-offset:-1px;background:var(--active)}
+.code .ln.lit{background:var(--lit);border-left-color:var(--chg)}
+span[data-ref],span[data-state]{border-bottom:2px dotted var(--chg);cursor:help}
+span[data-ref].lit{background:var(--active)}
+.fx-hint{font-size:13px;color:var(--mute);margin-left:auto}
+/* chain / struct / table */
+.chain{font-size:14px}
+.chain .it{display:flex;flex-wrap:wrap;gap:0 10px;align-items:baseline;padding:4px 8px;border-radius:6px;position:relative}
+.chain .it .fn{font-family:Consolas,monospace;font-weight:600;min-width:0}
+.chain .it .fl{font-family:Consolas,monospace;font-size:13px;color:var(--mute)}
+.chain .it .nt{color:var(--ink2);font-size:13.5px}
+.chain .it.d1,.chain .it.d2,.chain .it.d3,.chain .it.d4,.chain .it.d5{border-left:2px solid var(--line);border-radius:0 6px 6px 0}
+.chain .it.cl-hot{background:var(--active)} .chain .it.cl-ok{background:var(--good)} .chain .it.cl-bad{background:var(--bad)} .chain .it.cl-dim{opacity:.55} .chain .it.cl-info{background:var(--need)}
+.structs{display:flex;gap:14px;flex-wrap:wrap}
+.struct{border:1px solid var(--line);border-radius:8px;overflow:hidden;min-width:240px;flex:1 1 280px;font-size:13.5px}
+.struct .sn{background:var(--code-f);padding:5px 10px;font-family:Consolas,monospace;font-weight:700;border-bottom:1px solid var(--line)}
+.struct .fr{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;padding:4px 10px;border-top:1px solid var(--line)}
+.struct .fr:first-of-type{border-top:0}
+.struct .fr .nm{font-family:Consolas,monospace;font-weight:600}
+.struct .fr .ty{font-family:Consolas,monospace;color:var(--mute);font-size:13px;text-align:right}
+.struct .fr .vl{grid-column:1/-1;font-family:Consolas,monospace;color:var(--moved-ink)}
+.struct .fr .no{grid-column:1/-1;color:var(--ink2);font-size:13px;line-height:1.5}
+.struct .fr.gap{color:var(--mute);font-style:italic;display:block}
+.struct .fr.cl-hot{background:var(--active)} .struct .fr.cl-ok{background:var(--good)} .struct .fr.cl-bad{background:var(--bad)} .struct .fr.cl-info{background:var(--need)} .struct .fr.cl-data{background:var(--moved)} .struct .fr.cl-meta{background:var(--pool)} .struct .fr.cl-dim{opacity:.55}
+.tbl{overflow-x:auto}
+.tbl table{border-collapse:collapse;width:100%;font-size:14px;line-height:1.6}
+.tbl th{text-align:left;color:var(--mute);font-weight:600;border-bottom:2px solid var(--line);padding:6px 10px}
+.tbl td{border-bottom:1px solid var(--line);padding:6px 10px;vertical-align:top}
+.tbl tr.cl-ok td{background:var(--good)} .tbl tr.cl-bad td{background:var(--bad)} .tbl tr.cl-hot td{background:var(--active)} .tbl tr.cl-info td{background:var(--need)} .tbl tr.cl-data td{background:var(--moved)} .tbl tr.cl-meta td{background:var(--pool)} .tbl tr.cl-dim td{opacity:.55}
+/* asides and conclusions */
+.aside{margin:18px 0;padding:12px 16px;border-radius:10px;border:1px solid var(--line);background:var(--panel)}
+.aside .lb{font-weight:700;font-size:14px;margin-bottom:2px}
+.aside.analogy{border-color:var(--pool-ink);background:var(--pool)} .aside.analogy .lb{color:var(--pool-ink)}
+.aside.note .lb{color:var(--accent)}
+.aside.warn{border-color:var(--need-ink);background:var(--need)} .aside.warn .lb{color:var(--need-ink)}
+.aside.think{border-style:dashed} .aside.think .lb{color:var(--good-ink)}
+.aside .lim{margin-top:6px;font-size:14px;color:var(--ink2)}
+.aside .lim b{color:var(--pool-ink)}
+.gp{margin:6px 0 14px;padding:12px 16px;border:1px solid var(--line);border-radius:10px;background:var(--panel)}
+.gp p{margin:4px 0} .gp b.t{display:inline-block;min-width:4em;color:var(--accent)}
+.hero .gp{margin-top:12px;font-size:16px}
+details.aside.deep{border-style:dashed;background:transparent} details.aside.deep>summary{cursor:pointer;font-weight:700;font-size:14px;color:var(--mute)}
+.conclude details.proof summary{cursor:pointer;font-size:13px;color:var(--mute)}
+#lab pre{overflow-x:auto;padding:10px 14px;border:1px solid var(--line);border-radius:8px;background:var(--code-bg);font:13.5px/1.6 Consolas,monospace}
+.aside.think details{margin-top:6px} .aside.think summary{cursor:pointer;color:var(--good-ink);font-size:14px}
+.conclude .proof{display:block;margin-top:6px;font-weight:400;font-size:15px;color:var(--ink2)}
+.verify{margin-top:48px;padding:16px 20px;border:2px solid var(--good-ink);background:var(--good);border-radius:12px}
+.verify h2{margin:0 0 6px;font-size:22px;color:var(--good-ink)}
+.conclude{margin:22px 0 6px;padding:14px 18px;border-left:5px solid var(--accent);background:var(--accent-soft);border-radius:0 10px 10px 0;font-weight:700;font-size:17px;line-height:1.7}
+.conclude .lb{display:block;font-size:13px;letter-spacing:.1em;color:var(--accent);font-weight:700}
+.recap{margin-top:56px;padding:20px 22px;background:var(--panel);border:1px solid var(--line);border-radius:12px}
+.recap h2{margin:0 0 6px;font-size:22px}
+.recap ol{margin:8px 0 0;padding-left:22px}
+.recap li{margin:6px 0}
+.recap li a{color:var(--ink);text-decoration:none;border-bottom:1px dotted var(--mute)}
+.nextup{margin-top:18px;padding:14px 18px;border:1px dashed var(--accent);border-radius:10px;color:var(--ink2)}
+.nextup .lb{font-weight:700;color:var(--accent);font-size:13px}
+.pn{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:22px}
+.pn a,.pn span{display:block;padding:12px 16px;border:1px solid var(--line);border-radius:10px;background:var(--panel);text-decoration:none;color:var(--ink);font-size:14px;line-height:1.5}
+.pn .r{text-align:right}
+.pn small{display:block;color:var(--mute)}
+.pn span{opacity:.55}
+.stamp{margin-top:32px;font-size:13px;color:var(--mute);line-height:1.7}
+.stamp b{color:var(--ink2)}
+.stamp .w{color:var(--need-ink)}
+/* index */
+.ix-hero h1{font-size:36px;margin:8px 0 6px;line-height:1.25}
+.ix-hero .sub{color:var(--mute);font-size:17px}
+.ix-hero .gist{margin-top:16px;font-size:18px;font-weight:600;padding:14px 18px;border-left:5px solid var(--accent);background:var(--accent-soft);border-radius:0 10px 10px 0}
+.chs{display:grid;gap:12px;margin-top:16px}
+.ch{display:block;padding:14px 18px;border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--ink)}
+.ch .h{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
+.ch .h .no{font-weight:700;color:var(--accent);font-size:13px;flex:none}
+.ch .h .tt{font-weight:700;font-size:18px}
+.ch .h .st{margin-left:auto;font-size:13px;border-radius:999px;padding:0 10px;border:1px solid var(--line);color:var(--mute)}
+.ch .h .st.w{background:var(--good);color:var(--good-ink);border-color:transparent}
+.ch .q{color:var(--ink2);margin-top:2px}
+.ch .a{color:var(--mute);font-size:14px;margin-top:4px}
+.ch.plan{opacity:.72}
+.ch a.tt{color:var(--ink);text-decoration:none} .ch a.tt:hover{color:var(--accent)}
+.ch details.cl{margin-top:6px;font-size:14px;color:var(--ink2)} .ch details.cl summary{cursor:pointer;color:var(--accent)} .ch details.cl ol{margin:4px 0 0;padding-left:22px}
+svg g.go{cursor:pointer}
+@media (max-width:980px){
+  .wrap{grid-template-columns:minmax(0,1fr);gap:0;padding-top:12px}
+  nav.toc{position:static;max-height:none;margin-bottom:8px}
+  nav.toc .h,nav.toc>a{display:none}
+  nav.toc details{display:block;border:1px solid var(--line);border-radius:8px;padding:4px 10px;background:var(--panel)}
+  nav.toc details a{border-left:0;padding:4px 0}
+  .hero h1{font-size:26px} .ix-hero h1{font-size:28px}
+  .pn{grid-template-columns:1fr}
+}
+@media (max-width:640px){ .tbl th{min-width:4.5em} figure.fig .body{overflow-x:auto} figure.fig svg{width:auto;min-width:680px} }
+@media print{ .top,nav.toc{display:none} .wrap{display:block} body{background:#fff} }
+@media (prefers-reduced-motion: reduce){
+  html{scroll-behavior:auto}
+  svg [data-ref]{transition:none}
+}
+</style>
+</head>
+<body>
+<div class="top"><a id="home" href="index.html">⌂</a><span id="crumb"></span><span class="sp"></span><button id="theme" type="button" title="切換深淺色">◐</button></div>
+<div class="wrap" id="wrap"></div>
+<script>
+const D = {"v":1,"kind":"chapter","nav":{"prev":{"title":"Ch6 排程器","href":"../06-scheduler/index.html"},"viz":[{"title":"喚醒：誰碰誰的資料","href":"../../codeviz/07-multicore/intro.html"},{"title":"一次跨 CPU 喚醒，從 try_to_wake_up 到換人","href":"../../codeviz/07-multicore/overview.html"}]},"lab":null,"series":{"title":"Ch7 多核排程","subtitle":"一個 task 該放到哪顆 CPU，放好以後又怎麼搬","count":6},"n":2,"title":"喚醒一個可能還沒睡著的 task","predict":{"q":"task A 剛把自己的狀態設成睡眠，還沒呼叫完 schedule()。這時另一顆 CPU 要叫醒它。最省的做法是什麼？","a":"A 還在隊伍上，只要把狀態改回 TASK_RUNNING。不用搬 CPU，也不用重新入隊。"},"goal":"讓任何 CPU 都能叫醒一個 task，不漏叫、不重複排，也不讓它同時在兩顆 CPU 上跑。","done":"你能依 __state、on_rq、on_cpu 三個欄位說出 try_to_wake_up() 走哪條路。","question":null,"recall":"上回說到：每顆 CPU 有自己的 \u003ccode>rq\u003c/code>，各有一把鎖；\u003ccode>p-&gt;on_rq\u003c/code> 說 task 在不在隊伍上，\u003ccode>p-&gt;on_cpu\u003c/code> 說有沒有 CPU 正在用它。這一回看叫醒一個 task 時，這三樣怎麼配合。","next":"協定確定了，中間留了一個空格：\u003ccode>select_task_rq()\u003c/code>。下回看它怎麼在很少的讀取內挑出一顆 CPU。","verify":"\u003cp>用 QEMU 開 \u003ccode>B1\u003c/code>，跑 \u003ccode>verify/run.sh ch07-ttwu-b1\u003c/code>。它停在開機中第一次 \u003ccode>sched_ttwu_pending()\u003c/code>，也就是目標 CPU 正要處理別人交來的 task：\u003c/p>\u003cpre>ch07 runs on the wakee's cpu: 1\nch07 before: __state=0x200 on_rq=0 rq-&gt;ttwu_pending=1\nch07 after ttwu_do_activate: __state=0x0 on_rq=1\u003c/pre>\u003cp>對照總目標：交接途中的 task 是 \u003ccode>TASK_WAKING\u003c/code> 且不在任何隊伍上，所以不會被第二次喚醒或第二次入隊；\u003ccode>task_cpu\u003c/code> 已經指向目標 CPU；入隊後才變成可執行。\u003c/p>","verifyFig":null,"sections":[{"title":"只叫醒真的在等那件事的人","goal":"喚醒者指定「哪幾種睡眠可以被叫醒」，而且條件變數和狀態的讀寫不會亂序。","problem":"課本的 wakeup 是把 task 從 waiting 改成 ready。但同一個 task 在不同時間因為不同理由睡覺，有的可以被 signal 打斷，有的不行。另外，喚醒者先寫「資料好了」、再讀對方的狀態；睡覺的人先寫狀態、再讀「資料好了沒」。兩邊的 CPU 都可能把順序重排，結果雙方都沒看到對方，永遠沒人叫醒。","lead":null,"blocks":[{"type":"p","html":"睡覺的一方固定寫成這個樣子。這段是 \u003ccode>ttwu_runnable()\u003c/code> 上方註解給的範式："},{"type":"code","file":"kernel/sched/core.c","abs":"/Volumes/LinuxSrc/linux/kernel/sched/core.c","title":"等待迴圈的標準寫法（原始碼註解）","start":3944,"end":3954,"lines":[{"n":3944,"t":" * Consider @p being inside a wait loop:","off":false},{"n":3945,"t":" *","off":false},{"n":3946,"t":" *   for (;;) {","off":false},{"n":3947,"t":" *      set_current_state(TASK_UNINTERRUPTIBLE);","off":false,"k":"s","refs":[],"state":null},{"n":3948,"t":" *","off":false},{"n":3949,"t":" *      if (CONDITION)","off":false,"k":"c","refs":[],"state":null},{"n":3950,"t":" *         break;","off":false},{"n":3951,"t":" *","off":false},{"n":3952,"t":" *      schedule();","off":false,"k":"sch","refs":[],"state":null},{"n":3953,"t":" *   }","off":false},{"n":3954,"t":" *   __set_current_state(TASK_RUNNING);","off":false}],"focus":{"s":3947,"c":3949,"sch":3952},"note":null},{"type":"p","html":"先宣告「我要睡了」，\u003cb>再\u003c/b>檢查條件，條件不成立才 \u003ccode>schedule()\u003c/code>。\u003ccode>set_current_state()\u003c/code> 內含 memory barrier，保證宣告在檢查之前被其他 CPU 看到。","cite":[{"file":"include/linux/sched.h","abs":"/Volumes/LinuxSrc/linux/include/linux/sched.h","has":"set_current_state() includes a barrier so that the write of current->__state","line":204,"approx":null}]},{"type":"p","html":"喚醒的一方進 \u003ccode>try_to_wake_up()\u003c/code> 後，先拿 \u003ccode>p-&gt;pi_lock\u003c/code>，補上對應的 barrier，再比狀態："},{"type":"code","file":"kernel/sched/core.c","abs":"/Volumes/LinuxSrc/linux/kernel/sched/core.c","title":"try_to_wake_up()（節錄）","start":4354,"end":4520,"lines":[{"n":4395,"t":"    scoped_guard (raw_spinlock_irqsave, &p->pi_lock) {","off":false},{"n":4396,"t":"        smp_mb__after_spinlock();","off":false,"k":"mb","refs":[],"state":null},{"n":4397,"t":"","off":false},{"n":4398,"t":"        if (!ttwu_state_match(p, state, &success))","off":false,"k":"m","refs":[],"state":null},{"n":4399,"t":"            break;","off":false},{"n":4400,"t":"","off":false},{"n":4401,"t":"        trace_sched_waking(p);","off":false}],"focus":{"mb":4396,"m":4398},"note":null},{"type":"p","html":"\u003ccode>state\u003c/code> 是一個 bit mask。呼叫者用 \u003ccode>wake_up_process()\u003c/code> 時傳的是 \u003ccode>TASK_NORMAL\u003c/code>（可中斷和不可中斷睡眠都叫）。mask 對不上就直接離開，回傳 0。所以重複叫醒、叫醒一個沒在睡的 task，都是安全的空操作。","cite":[{"file":"kernel/sched/core.c","abs":"/Volumes/LinuxSrc/linux/kernel/sched/core.c","has":"return try_to_wake_up(p, TASK_NORMAL, 0);","line":4645,"approx":null}]},{"type":"aside","kind":"warn","html":"\u003cp>寫 driver 最常見的錯法：\u003c/p>\u003cpre>if (!done) {                                    // 先檢查\n\tset_current_state(TASK_INTERRUPTIBLE);  // 後宣告\n\tschedule();  // 喚醒若發生在檢查和宣告之間，就永遠睡著\n}\u003c/pre>\u003cp>中斷處理常式在「檢查」和「宣告」之間跑完 \u003ccode>done = 1; wake_up_process()\u003c/code>，喚醒會落空。實務上直接用 \u003ccode>wait_event_*()\u003c/code>，它把正確順序寫好了。\u003c/p>","limit":null,"title":null},{"type":"conclude","html":"\u003cb>手法：雙方都「先寫自己的旗標，再讀對方的」，各插一個 full barrier\u003c/b>，至少一方看得到另一方。","proof":"第 4 回的 ftrace 裡，每個 \u003ccode>sched_waking\u003c/code> 行之後都有一行對應的 \u003ccode>sched_wakeup\u003c/code>。這只證明正常路徑，barrier 的必要性無法用 QEMU TCG 量出。","cite":[{"file":"kernel/sched/core.c","abs":"/Volumes/LinuxSrc/linux/kernel/sched/core.c","has":"reordered with p->state check below. This pairs with smp_store_mb()","line":4392,"approx":null}]}]},{"title":"還沒離開隊伍的人原地改回可執行","goal":"對方還在 rq 上時，只改狀態，不搬 CPU、不重新入隊。","problem":"睡覺分兩步：宣告狀態，然後在 \u003ccode>__schedule()\u003c/code> 裡拿 rq 鎖、把自己移出隊伍。喚醒可能發生在兩步之間。此時 task 還在隊伍上，重新入隊會讓它出現兩次。","lead":null,"blocks":[{"type":"p","html":"\u003ccode>try_to_wake_up()\u003c/code> 讀 \u003ccode>on_rq\u003c/code>，非零就走捷徑："},{"type":"code","file":"kernel/sched/core.c","abs":"/Volumes/LinuxSrc/linux/kernel/sched/core.c","title":"try_to_wake_up()（節錄）","start":4354,"end":4520,"lines":[{"n":4413,"t":"         *   LOCK rq->lock              smp_rmb();","off":false,"k":"r","refs":[],"state":null},{"n":4414,"t":"         *   smp_mb__after_spinlock();","off":false},{"n":4415,"t":"         *   UNLOCK rq->lock","off":false},{"n":4416,"t":"         *","off":false},{"n":4417,"t":"         * [task p]","off":false},{"n":4418,"t":"         *   STORE p->state = UNINTERRUPTIBLE      LOAD p->on_rq","off":false},{"n":4419,"t":"         *","off":false},{"n":4420,"t":"         * Pairs with the LOCK+smp_mb__after_spinlock() on rq->lock in","off":false},{"n":4421,"t":"         * __schedule().  See the comment for smp_mb__after_spinlock().","off":false},{"n":4422,"t":"         *","off":false},{"n":4423,"t":"         * A similar smp_rmb() lives in __task_needs_rq_lock().","off":false},{"n":4424,"t":"         */","off":false},{"n":4425,"t":"        smp_rmb();","off":false},{"n":4426,"t":"        if (READ_ONCE(p->on_rq) && ttwu_runnable(p, wake_flags))","off":false,"k":"f","refs":[],"state":null}],"focus":{"r":4413,"f":4426},"note":null},{"type":"p","html":"\u003ccode>ttwu_runnable()\u003c/code> 拿 task 所在那條 rq 的鎖，跟 \u003ccode>__schedule()\u003c/code> 互斥，然後再確認一次："},{"type":"code","file":"kernel/sched/core.c","abs":"/Volumes/LinuxSrc/linux/kernel/sched/core.c","title":"static int ttwu_runnable(struct task_struct *p, int wake_flags)","start":3968,"end":3992,"lines":[{"n":3968,"t":"static int ttwu_runnable(struct task_struct *p, int wake_flags)","off":false},{"n":3969,"t":"{","off":false},{"n":3970,"t":"    ACQUIRE(__task_rq_lock, guard)(p);","off":false,"k":"lk","refs":[],"state":null},{"n":3971,"t":"    struct rq *rq = guard.rq;","off":false},{"n":3972,"t":"","off":false},{"n":3973,"t":"    if (!task_on_rq_queued(p))","off":false,"k":"q","refs":[],"state":null},{"n":3974,"t":"        return 0;","off":false},{"n":3975,"t":"","off":false},{"n":3976,"t":"    update_rq_clock(rq);","off":false},{"n":3977,"t":"    if (p->is_blocked) {","off":false},{"n":3978,"t":"        if (p->se.sched_delayed)","off":false,"k":"d","refs":[],"state":null},{"n":3979,"t":"            enqueue_task(rq, p, ENQUEUE_NOCLOCK | ENQUEUE_DELAYED);","off":false},{"n":3980,"t":"        if (proxy_needs_return(rq, p))","off":false},{"n":3981,"t":"            return 0;","off":false},{"n":3982,"t":"    }","off":false},{"n":3983,"t":"    if (!task_on_cpu(rq, p)) {","off":false,"k":"oc","refs":[],"state":null},{"n":3984,"t":"        /*","off":false},{"n":3985,"t":"         * When on_rq && !on_cpu the task is preempted, see if","off":false},{"n":3986,"t":"         * it should preempt the task that is current now.","off":false},{"n":3987,"t":"         */","off":false},{"n":3988,"t":"        wakeup_preempt(rq, p, wake_flags | WF_TTWU_RQ);","off":false},{"n":3989,"t":"    }","off":false},{"n":3990,"t":"    ttwu_do_wakeup(p);","off":false,"k":"w","refs":[],"state":null},{"n":3991,"t":"    return 1;","off":false},{"n":3992,"t":"}","off":false}],"focus":{"lk":3970,"q":3973,"d":3978,"oc":3983,"w":3990},"note":null},{"type":"p","html":"拿到鎖後仍在隊伍上，就只做 \u003ccode>ttwu_do_wakeup()\u003c/code>（把 \u003ccode>__state\u003c/code> 改回 \u003ccode>TASK_RUNNING\u003c/code>）。它如果正排隊中沒在跑，順便檢查該不該 preempt 現在的 task。回傳 0 代表晚了一步，走完整路徑。"},{"type":"p","html":"\u003ccode>sched_delayed\u003c/code> 是 \u003ca href=\"../06-scheduler/index.html\">Ch6\u003c/a> 講的 delayed dequeue：task 睡了，但為了還清 lag 暫時留在樹上。它的 \u003ccode>on_rq\u003c/code> 也是 1，走這條路時用 \u003ccode>ENQUEUE_DELAYED\u003c/code> 把延後出隊取消掉。所以實際系統上，這條捷徑不只處理競爭的情況。","cite":[{"file":"kernel/sched/core.c","abs":"/Volumes/LinuxSrc/linux/kernel/sched/core.c","has":"Additionally it is possible to be ->on_rq but still be considered not","line":651,"approx":null}]},{"type":"fig","fig":{"type":"flow","id":"two","title":"喚醒撞上睡覺時的兩種結果","nodes":[{"id":"n0","label":"讀到 on_rq=1","sub":"拿 rq 鎖","kind":"code","col":1,"row":0},{"id":"n1","label":"仍在隊伍","sub":"改回 TASK_RUNNING","kind":"ok","col":0,"row":1},{"id":"n2","label":"已經出隊","sub":"走完整喚醒","kind":"note","col":2,"row":1}],"edges":[{"from":"n0","to":"n1","kind":"call","label":"schedule() 還沒拿到鎖","route":"hv"},{"from":"n0","to":"n2","kind":"call","label":"schedule() 先做完","route":"hv"}],"caption":"rq 鎖決定誰先誰後，之後只有兩種世界。"}},{"type":"conclude","html":"\u003cb>手法：先不拿鎖猜一次，拿鎖後確認\u003c/b>；猜對的話，整個喚醒只碰一條 rq。","proof":"未確認：用 \u003ccode>trace-cmd\u003c/code> 或 bpftrace 在 \u003ccode>ttwu_runnable\u003c/code> 的返回值上計數。它在 \u003ccode>B1\u003c/code> 被 inline，沒有符號可掛。"}]},{"title":"不讓 task 同時在兩顆 CPU 上執行","goal":"舊 CPU 還在用這個 task 的 stack 時，新 CPU 不會開始跑它。","problem":"\u003ccode>on_rq=0\u003c/code> 只代表它出了隊伍。舊 CPU 可能還在 \u003ccode>context_switch()\u003c/code> 中途，暫存器還沒存完。這時如果把它放到另一顆閒的 CPU，新 CPU 會載入舊的暫存器值。","lead":null,"blocks":[{"type":"p","html":"換走一個 task 的 CPU，在切換完成後清 \u003ccode>on_cpu\u003c/code>："},{"type":"code","file":"kernel/sched/core.c","abs":"/Volumes/LinuxSrc/linux/kernel/sched/core.c","title":"static inline void finish_task(struct task_struct *prev)","start":5178,"end":5192,"lines":[{"n":5178,"t":"static inline void finish_task(struct task_struct *prev)","off":false},{"n":5179,"t":"{","off":false},{"n":5180,"t":"    /*","off":false},{"n":5181,"t":"     * This must be the very last reference to @prev from this CPU. After","off":false},{"n":5182,"t":"     * p->on_cpu is cleared, the task can be moved to a different CPU. We","off":false},{"n":5183,"t":"     * must ensure this doesn't happen until the switch is completely","off":false},{"n":5184,"t":"     * finished.","off":false},{"n":5185,"t":"     *","off":false},{"n":5186,"t":"     * In particular, the load of prev->state in finish_task_switch() must","off":false},{"n":5187,"t":"     * happen before this.","off":false},{"n":5188,"t":"     *","off":false},{"n":5189,"t":"     * Pairs with the smp_cond_load_acquire() in try_to_wake_up().","off":false},{"n":5190,"t":"     */","off":false},{"n":5191,"t":"    smp_store_release(&prev->on_cpu, 0);","off":false,"k":"rel","refs":[],"state":null},{"n":5192,"t":"}","off":false}],"focus":{"rel":5191},"note":null},{"type":"p","html":"\u003ccode>smp_store_release\u003c/code> 保證：之前對 \u003ccode>prev\u003c/code> 的所有存取（含 \u003ccode>switch_to\u003c/code> 寫的暫存器），在別人看到 \u003ccode>on_cpu=0\u003c/code> 之前都已經生效。喚醒端用 acquire 配對："},{"type":"code","file":"kernel/sched/core.c","abs":"/Volumes/LinuxSrc/linux/kernel/sched/core.c","title":"int try_to_wake_up(struct task_struct *p, unsigned int state, int wake_flags)","start":4354,"end":4520,"lines":[{"n":4460,"t":"        WRITE_ONCE(p->__state, TASK_WAKING);","off":false,"k":"wk","refs":["s2"],"state":null},{"n":4461,"t":"","off":false},{"n":4462,"t":"        /*","off":false},{"n":4463,"t":"         * If the owning (remote) CPU is still in the middle of schedule() with","off":false},{"n":4464,"t":"         * this task as prev, considering queueing p on the remote CPUs wake_list","off":false},{"n":4465,"t":"         * which potentially sends an IPI instead of spinning on p->on_cpu to","off":false},{"n":4466,"t":"         * let the waker make forward progress. This is safe because IRQs are","off":false},{"n":4467,"t":"         * disabled and the IPI will deliver after on_cpu is cleared.","off":false},{"n":4468,"t":"         *","off":false},{"n":4469,"t":"         * Ensure we load task_cpu(p) after p->on_cpu:","off":false},{"n":4470,"t":"         *","off":false},{"n":4471,"t":"         * set_task_cpu(p, cpu);","off":false},{"n":4472,"t":"         *   STORE p->cpu = @cpu","off":false},{"n":4473,"t":"         * __schedule() (switch to task 'p')","off":false},{"n":4474,"t":"         *   LOCK rq->lock","off":false},{"n":4475,"t":"         *   smp_mb__after_spin_lock()        smp_cond_load_acquire(&p->on_cpu)","off":false},{"n":4476,"t":"         *   STORE p->on_cpu = 1        LOAD p->cpu","off":false},{"n":4477,"t":"         *","off":false},{"n":4478,"t":"         * to ensure we observe the correct CPU on which the task is currently","off":false},{"n":4479,"t":"         * scheduling.","off":false},{"n":4480,"t":"         */","off":false},{"n":4481,"t":"        if (smp_load_acquire(&p->on_cpu) &&","off":false},{"n":4482,"t":"            ttwu_queue_wakelist(p, task_cpu(p), wake_flags))","off":false,"k":"q","refs":["s3"],"state":null},{"n":4483,"t":"            break;","off":false},{"n":4484,"t":"","off":false},{"n":4485,"t":"        /*","off":false},{"n":4486,"t":"         * If the owning (remote) CPU is still in the middle of schedule() with","off":false},{"n":4487,"t":"         * this task as prev, wait until it's done referencing the task.","off":false},{"n":4488,"t":"         *","off":false},{"n":4489,"t":"         * Pairs with the smp_store_release() in finish_task().","off":false},{"n":4490,"t":"         *","off":false},{"n":4491,"t":"         * This ensures that tasks getting woken will be fully ordered against","off":false},{"n":4492,"t":"         * their previous state and preserve Program Order.","off":false},{"n":4493,"t":"         */","off":false},{"n":4494,"t":"        smp_cond_load_acquire(&p->on_cpu, !VAL);","off":false,"k":"w","refs":["s4"],"state":null}],"focus":{"wk":4460,"q":4482,"w":4494},"note":null},{"type":"p","html":"三件事。第一，狀態改成 \u003cspan data-ref=\"s2\">\u003ccode>TASK_WAKING\u003c/code>\u003c/span>：之後其他喚醒者的 mask 對不上，只有我繼續。第二，如果舊 CPU 還沒放手，先試 \u003cspan data-ref=\"s3\">把 task 交給舊 CPU 自己排\u003c/span>（第 4 回），喚醒者不用等。第三，交不出去才 \u003cspan data-ref=\"s4\">原地空轉\u003c/span>，等 \u003ccode>on_cpu\u003c/code> 變 0。"},{"type":"fig","fig":{"type":"queue","id":"tl","slots":[{"id":"s1","label":"__state=睡眠","idx":"舊"},{"id":"s2","label":"TASK_WAKING","cls":"hot"},{"id":"s3","label":"交給舊 CPU？","cls":"info"},{"id":"s4","label":"等 on_cpu=0","cls":"info"},{"id":"s5","label":"TASK_RUNNING","cls":"ok"}],"caption":"喚醒端看到的 __state 與動作順序。"}},{"type":"aside","kind":"deep","html":"\u003cp>為什麼讀 \u003ccode>on_cpu\u003c/code> 之前要有 \u003ccode>smp_acquire__after_ctrl_dep()\u003c/code>？必須先讀到 \u003ccode>on_rq=0\u003c/code>，再讀 \u003ccode>on_cpu\u003c/code>。反過來讀，可能看到「舊的 on_cpu=0」加「新的 on_rq=0」，於是沒等就搬走。原始碼在那裡畫了兩邊 CPU 的時間表，改這段前要先讀懂。\u003c/p>","limit":null,"title":"進階（可跳過）：讀的順序"},{"type":"conclude","html":"\u003cb>手法：用一個 release／acquire 配對的旗標交接整個物件的擁有權。\u003c/b>","proof":"下面驗收的斷點停在目標 CPU 時，\u003ccode>__state=0x200\u003c/code>（\u003ccode>TASK_WAKING\u003c/code>）。","cite":[{"file":"kernel/sched/core.c","abs":"/Volumes/LinuxSrc/linux/kernel/sched/core.c","has":"1) smp_store_release(X->on_cpu, 0)   -- finish_task()","line":4282,"approx":null}]}]},{"title":"選好 CPU 才搬過去入隊","goal":"task 進到目標 CPU 的隊伍，狀態變成可執行；整條路只拿一把 rq 鎖。","problem":"到這裡，task 不在任何隊伍上，也沒有 CPU 在用它，而且它的狀態是 \u003ccode>TASK_WAKING\u003c/code>。沒有人能同時動它。剩下：選 CPU、必要時改歸屬、入隊。","lead":null,"blocks":[{"type":"code","file":"kernel/sched/core.c","abs":"/Volumes/LinuxSrc/linux/kernel/sched/core.c","title":"int try_to_wake_up(struct task_struct *p, unsigned int state, int wake_flags)","start":4354,"end":4520,"lines":[{"n":4496,"t":"        cpu = select_task_rq(p, p->wake_cpu, &wake_flags);","off":false,"k":"sel","refs":[],"state":null},{"n":4497,"t":"        if (task_cpu(p) != cpu) {","off":false},{"n":4498,"t":"            wake_flags |= WF_MIGRATED;","off":false,"k":"mig","refs":[],"state":null},{"n":4499,"t":"            psi_ttwu_dequeue(p);","off":false},{"n":4500,"t":"            set_task_cpu(p, cpu);","off":false,"k":"set","refs":[],"state":null},{"n":4501,"t":"        } else if (cpu != p->wake_cpu) {","off":false},{"n":4502,"t":"            /*","off":false},{"n":4503,"t":"             * If we were proxy-migrated to cpu, then","off":false},{"n":4504,"t":"             * select_task_rq() picks cpu instead of wake_cpu","off":false},{"n":4505,"t":"             * to return to, we won't call set_task_cpu(),","off":false},{"n":4506,"t":"             * leaving a stale wake_cpu pointing to where we","off":false},{"n":4507,"t":"             * proxy-migrated from. So just fixup wake_cpu here","off":false},{"n":4508,"t":"             * if its not correct","off":false},{"n":4509,"t":"             */","off":false},{"n":4510,"t":"            p->wake_cpu = cpu;","off":false},{"n":4511,"t":"        }","off":false},{"n":4512,"t":"","off":false},{"n":4513,"t":"        ttwu_queue(p, cpu, wake_flags);","off":false,"k":"q","refs":[],"state":null}],"focus":{"sel":4496,"mig":4498,"set":4500,"q":4513},"note":null},{"type":"p","html":"\u003ccode>select_task_rq()\u003c/code> 是下一回。如果選到的跟原本不同，先 \u003ccode>set_task_cpu()\u003c/code>，並記下 \u003ccode>WF_MIGRATED\u003c/code>。這時改 CPU 只靠 \u003ccode>pi_lock\u003c/code>，不用舊 rq 的鎖，因為 task 不在舊隊伍上。","cite":[{"file":"kernel/sched/core.c","abs":"/Volumes/LinuxSrc/linux/kernel/sched/core.c","has":"This allows try_to_wake_up() to only take one rq->lock","line":680,"approx":null}]},{"type":"p","html":"直接入隊的版本最後呼叫 \u003ccode>ttwu_do_activate()\u003c/code>："},{"type":"code","file":"kernel/sched/core.c","abs":"/Volumes/LinuxSrc/linux/kernel/sched/core.c","title":"ttwu_do_activate(struct rq *rq, struct task_struct *p, int wake_flags, …)","start":3912,"end":3941,"lines":[{"n":3917,"t":"    lockdep_assert_rq_held(rq);","off":false,"k":"lk","refs":[],"state":null},{"n":3918,"t":"","off":false},{"n":3919,"t":"    if (p->sched_contributes_to_load)","off":false},{"n":3920,"t":"        rq->nr_uninterruptible--;","off":false,"k":"unint","refs":[],"state":null},{"n":3921,"t":"","off":false},{"n":3922,"t":"    if (wake_flags & WF_RQ_SELECTED)","off":false},{"n":3923,"t":"        en_flags |= ENQUEUE_RQ_SELECTED;","off":false},{"n":3924,"t":"    if (wake_flags & WF_MIGRATED)","off":false},{"n":3925,"t":"        en_flags |= ENQUEUE_MIGRATED;","off":false},{"n":3926,"t":"","off":false},{"n":3927,"t":"    activate_task(rq, p, en_flags);","off":false,"k":"act","refs":[],"state":null},{"n":3928,"t":"    wakeup_preempt(rq, p, wake_flags);","off":false,"k":"pre","refs":[],"state":null},{"n":3929,"t":"","off":false},{"n":3930,"t":"    ttwu_do_wakeup(p);","off":false,"k":"wk","refs":[],"state":null}],"focus":{"lk":3917,"unint":3920,"act":3927,"pre":3928,"wk":3930},"note":null},{"type":"p","html":"順序是：入隊、問「要不要 preempt 現在的 task」、最後才把狀態改成 \u003ccode>TASK_RUNNING\u003c/code>。\u003ccode>nr_uninterruptible\u003c/code> 是 load average 用的計數，只看全部 CPU 的總和才有意義。","cite":[{"file":"kernel/sched/sched.h","abs":"/Volumes/LinuxSrc/linux/kernel/sched/sched.h","has":"This is part of a global counter where only the total sum","line":1270,"approx":null}]},{"type":"conclude","html":"喚醒路徑上最多同時持有 \u003ccode>pi_lock\u003c/code> 和\u003cb>一把\u003c/b> rq 鎖，不需要 \u003ccode>double_rq_lock()\u003c/code>。","proof":"驗收中 \u003ccode>ttwu_do_activate()\u003c/code> 返回後 \u003ccode>__state=0x0\u003c/code>、\u003ccode>on_rq=1\u003c/code>。","cite":[{"file":"kernel/sched/core.c","abs":"/Volumes/LinuxSrc/linux/kernel/sched/core.c","has":"Tries really hard to only take one task_rq(p)->lock for performance.","line":4342,"approx":null}]}]},{"title":"一次要叫很多人時先記下來","goal":"在自己的鎖裡決定叫醒誰，出了鎖才真的叫。","problem":"鎖的 waiter、futex 的等待者常常要在持有某把鎖時被挑出來。在鎖裡直接喚醒，臨界區就包住了整個喚醒路徑：拿 \u003ccode>pi_lock\u003c/code>、挑 CPU、拿 rq 鎖。被叫醒的人還可能立刻跑起來搶同一把鎖。","lead":null,"blocks":[{"type":"p","html":"kernel 的工具是 \u003ccode>wake_q\u003c/code>：一條放在呼叫者 stack 上的串列。"},{"type":"code","file":"kernel/sched/core.c","abs":"/Volumes/LinuxSrc/linux/kernel/sched/core.c","title":"static bool __wake_q_add(struct wake_q_head *head, struct task_struct *task)","start":1129,"end":1151,"lines":[{"n":1129,"t":"static bool __wake_q_add(struct wake_q_head *head, struct task_struct *task)","off":false},{"n":1130,"t":"{","off":false},{"n":1131,"t":"    struct wake_q_node *node = &task->wake_q;","off":false},{"n":1132,"t":"","off":false},{"n":1133,"t":"    /*","off":false},{"n":1134,"t":"     * Atomically grab the task, if ->wake_q is !nil already it means","off":false},{"n":1135,"t":"     * it's already queued (either by us or someone else) and will get the","off":false},{"n":1136,"t":"     * wakeup due to that.","off":false},{"n":1137,"t":"     *","off":false},{"n":1138,"t":"     * In order to ensure that a pending wakeup will observe our pending","off":false},{"n":1139,"t":"     * state, even in the failed case, an explicit smp_mb() must be used.","off":false},{"n":1140,"t":"     */","off":false},{"n":1141,"t":"    smp_mb__before_atomic();","off":false},{"n":1142,"t":"    if (unlikely(cmpxchg_relaxed(&node->next, NULL, WAKE_Q_TAIL)))","off":false,"k":"c","refs":[],"state":null},{"n":1143,"t":"        return false;","off":false},{"n":1144,"t":"","off":false},{"n":1145,"t":"    /*","off":false},{"n":1146,"t":"     * The head is context local, there can be no concurrency.","off":false},{"n":1147,"t":"     */","off":false},{"n":1148,"t":"    *head->lastp = node;","off":false,"k":"l","refs":[],"state":null},{"n":1149,"t":"    head->lastp = &node->next;","off":false},{"n":1150,"t":"    return true;","off":false},{"n":1151,"t":"}","off":false}],"focus":{"c":1142,"l":1148},"note":null},{"type":"p","html":"節點嵌在 \u003ccode>task_struct\u003c/code> 裡（\u003ca href=\"../02-data-structures/index.html\">Ch2\u003c/a> 的 intrusive 手法），不用配置記憶體。\u003ccode>cmpxchg\u003c/code> 佔住節點；已經被別人排了就放棄，因為反正會有人叫它。出了鎖再一次叫完："},{"type":"code","file":"kernel/sched/core.c","abs":"/Volumes/LinuxSrc/linux/kernel/sched/core.c","title":"void wake_up_q(struct wake_q_head *head)","start":1194,"end":1214,"lines":[{"n":1194,"t":"void wake_up_q(struct wake_q_head *head)","off":false},{"n":1195,"t":"{","off":false},{"n":1196,"t":"    struct wake_q_node *node = head->first;","off":false},{"n":1197,"t":"","off":false},{"n":1198,"t":"    while (node != WAKE_Q_TAIL) {","off":false},{"n":1199,"t":"        struct task_struct *task;","off":false},{"n":1200,"t":"","off":false},{"n":1201,"t":"        task = container_of(node, struct task_struct, wake_q);","off":false},{"n":1202,"t":"        node = node->next;","off":false},{"n":1203,"t":"        /* pairs with cmpxchg_relaxed() in __wake_q_add() */","off":false},{"n":1204,"t":"        WRITE_ONCE(task->wake_q.next, NULL);","off":false},{"n":1205,"t":"        /* Task can safely be re-inserted now. */","off":false},{"n":1206,"t":"","off":false},{"n":1207,"t":"        /*","off":false},{"n":1208,"t":"         * wake_up_process() executes a full barrier, which pairs with","off":false},{"n":1209,"t":"         * the queueing in wake_q_add() so as not to miss wakeups.","off":false},{"n":1210,"t":"         */","off":false},{"n":1211,"t":"        wake_up_process(task);","off":false,"k":"w","refs":[],"state":null},{"n":1212,"t":"        put_task_struct(task);","off":false,"k":"p","refs":[],"state":null},{"n":1213,"t":"    }","off":false},{"n":1214,"t":"}","off":false}],"focus":{"w":1211,"p":1212},"note":null},{"type":"p","html":"\u003ccode>wake_q_add()\u003c/code> 多拿了一個 reference，避免 task 在被叫之前就結束並釋放；這裡用完才 \u003ccode>put_task_struct()\u003c/code>。","cite":[{"file":"kernel/sched/core.c","abs":"/Volumes/LinuxSrc/linux/kernel/sched/core.c","has":"get_task_struct(task);","line":1168,"approx":null}]},{"type":"conclude","html":"\u003cb>手法：鎖內只收集，鎖外才執行昂貴的動作\u003c/b>，物件用 reference 保活。","proof":"未確認：讀 \u003ccode>kernel/futex/\u003c/code> 的喚醒路徑可看到這個用法，本回沒有量測。"}]}],"minutes":12,"prev":{"n":1,"title":"每顆 CPU 一條隊伍","href":"01-per-cpu-rq.html","ready":true},"nextCh":{"n":3,"title":"挑一顆 CPU","href":"03-select-cpu.html","ready":true},"toc":[{"n":1,"title":"每顆 CPU 一條隊伍","href":"01-per-cpu-rq.html"},{"n":2,"title":"喚醒一個可能還沒睡著的 task","href":"02-wakeup-protocol.html"},{"n":3,"title":"挑一顆 CPU","href":"03-select-cpu.html"},{"n":4,"title":"把 task 交給另一顆 CPU","href":"04-remote-enqueue.html"},{"n":5,"title":"用歷史估計負載","href":"05-pelt.html"},{"n":6,"title":"照硬體拓撲分層搬移","href":"06-load-balance.html"}],"meta":{"branch":"HEAD","commit":"87b69755cfd3","sha":"87b69755cfd30f028f8f8822a7f1ea88036f7d88","dirty":[],"generated":"2026-12-25 05:38","config":{"path":"/Users/robert/Desktop/linux-tutor/builds/b1/.config","hash":"fb5e04752e0cf64f"},"files":["kernel/sched/core.c"],"variant":"Linux 7.4（87b69755cfd3），arm64，build B1：CONFIG_SCHED_CACHE、CONFIG_SCHED_SMT、CONFIG_SCHED_CLUSTER、CONFIG_SCHED_MC、CONFIG_NUMA 有開；CONFIG_SCHED_PROXY_EXEC、CONFIG_SCHED_CORE、CONFIG_SCHEDSTATS、CONFIG_UCLAMP_TASK 沒開","root":"/Volumes/LinuxSrc/linux"}};
+/*__END__*/
+(function () {
+'use strict';
+const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const NUM = ['零','一','二','三','四','五','六','七','八','九','十','十一','十二','十三','十四','十五','十六','十七','十八','十九','二十'];
+const cn = n => NUM[n] || String(n);
+const SVGNS = 'http://www.w3.org/2000/svg';
+const tw = (s, size) => [...String(s)].reduce((w, ch) => w + (ch.charCodeAt(0) > 0x2e80 ? size : size * 0.58), 0);
+const ref = id => (id ? ` data-ref="${esc(id)}"` : '');
+
+// theme
+const root = document.documentElement;
+try { const t = localStorage.getItem('cs-theme'); if (t) root.dataset.theme = t; } catch (e) {}
+$('#theme').onclick = () => {
+  const dark = root.dataset.theme ? root.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+  root.dataset.theme = dark ? 'light' : 'dark';
+  try { localStorage.setItem('cs-theme', root.dataset.theme); } catch (e) {}
+};
+
+// ---------- C-ish syntax highlighting (per line, with block-comment state) ----------
+const KW = new Set('if else switch case default for while do break continue return goto struct union enum typedef static inline const volatile extern sizeof fallthrough unsigned signed void register __always_inline likely unlikely'.split(' '));
+const TY = /^(u8|u16|u32|u64|s8|s16|s32|s64|__u8|__u16|__u32|__u64|__be16|__be32|__le16|__le32|int|char|bool|long|short|size_t|ssize_t|uint\d+_t|int\d+_t|float|double)$/;
+function hl(line, st) {
+  let out = '', i = 0;
+  const push = (cls, s) => { out += cls ? `<span class="tk-${cls}">${esc(s)}</span>` : esc(s); };
+  if (!st.com && /^\s*#/.test(line)) { const m = line.match(/^(\s*#\s*\w+)(.*)$/); if (m) { push('pp', m[1]); line = m[2]; } }
+  while (i < line.length) {
+    if (st.com) { const e = line.indexOf('*/', i); if (e < 0) { push('com', line.slice(i)); return out; } push('com', line.slice(i, e + 2)); i = e + 2; st.com = false; continue; }
+    const r = line.slice(i);
+    let m;
+    if (r.startsWith('//')) { push('com', r); break; }
+    if (r.startsWith('/*')) { st.com = true; push('com', '/*'); i += 2; continue; }
+    if ((m = r.match(/^"(\\.|[^"\\])*"?/)) || (m = r.match(/^'(\\.|[^'\\])*'?/))) { push('str', m[0]); i += m[0].length; continue; }
+    if ((m = r.match(/^(0[xX][0-9a-fA-F]+|\d+)[uUlL]*\b/))) { push('num', m[0]); i += m[0].length; continue; }
+    if ((m = r.match(/^[A-Za-z_]\w*/))) { const w = m[0]; push(KW.has(w) ? 'kw' : TY.test(w) ? 'ty' : null, w); i += w.length; continue; }
+    push(null, line[i]); i++;
+  }
+  return out;
+}
+
+// ---------- figures ----------
+function el(tag, attrs, parent) { const e = document.createElementNS(SVGNS, tag); for (const [k, v] of Object.entries(attrs || {})) if (v != null) e.setAttribute(k, v); if (parent) parent.appendChild(e); return e; }
+function svgText(parent, x, y, s, o = {}) { const t = el('text', { x, y, 'text-anchor': o.anchor || 'middle', 'font-size': o.size || 13, 'font-weight': o.bold ? 700 : null, class: o.cls || null, 'dominant-baseline': 'middle' }, parent); t.textContent = s; return t; }
+function marker(svg, id, color) {
+  let defs = svg.querySelector('defs') || el('defs', {}, svg);
+  if (defs.querySelector('#' + id)) return;
+  const m = el('marker', { id, viewBox: '0 0 10 10', refX: 9, refY: 5, markerWidth: 7, markerHeight: 7, orient: 'auto-start-reverse' }, defs);
+  el('path', { d: 'M0,0 L10,5 L0,10 z', style: `fill:${color}` }, m);
+}
+let UID = 0;
+
+function drawMemory(f, host, stateName) {
+  const states = f.states || [{ name: '', regions: f.regions, ptrs: f.ptrs, spans: f.spans, note: f.note }];
+  const st = states.find(s => s.name === stateName) || states[0];
+  const W = 820, barH = 58;
+  const total = st.regions.reduce((n, r) => n + r.w, 0);
+  // proportional widths with a floor wide enough for a short label, then rescale to the full width
+  const minW = Math.min(110, W / st.regions.length - 4);
+  let ws = st.regions.map(r => Math.max(minW, (r.w / total) * W));
+  const k = W / ws.reduce((a, b) => a + b, 0); ws = ws.map(w => w * k);
+  const xs = []; ws.reduce((x, w, i) => (xs[i] = x, x + w), 0);
+  let ptrs = (st.ptrs || []).map(p => { const [rid, edge] = p.at.split(':'); const i = st.regions.findIndex(r => r.id === rid); return { ...p, x: xs[i] + (edge === 'end' ? ws[i] : 0), side: p.side || 'top' }; });
+  // pointers at the same address share one label: "data_meta = data"
+  const merged = [];
+  for (const p of ptrs) { const q = merged.find(m => Math.abs(m.x - p.x) < 0.5 && m.side === p.side); if (q) { q.label += ' = ' + p.label; q.id += ' ' + p.id; } else merged.push({ ...p }); }
+  ptrs = merged;
+  // stack labels so they do not overlap
+  const levels = { top: [], bottom: [] };
+  for (const p of ptrs.sort((a, b) => a.x - b.x)) {
+    const w = tw(p.label, 13) + 14, L = levels[p.side];
+    p.lx = Math.min(Math.max(p.x, w / 2 - 14), W + 14 - w / 2);
+    let lv = 0; while (L[lv] != null && L[lv] > p.lx - w / 2 - 4) lv++;
+    L[lv] = p.lx + w / 2; p.lv = lv; p.w = w;
+  }
+  // spans: a bracket under (or over) a run of regions, e.g. "headroom 256 B" from the first to the last region it covers
+  const spans = (st.spans || []).map(s => { const a = st.regions.findIndex(r => r.id === s.from), b = st.regions.findIndex(r => r.id === s.to); return { ...s, x1: xs[a] + 2, x2: xs[b] + ws[b] - 2, side: s.side || 'bottom' }; });
+  const spanH = side => (spans.some(s => s.side === side) ? 34 : 0);
+  const topH = levels.top.length * 26 + (levels.top.length ? 18 : 6) + spanH('top'), botH = levels.bottom.length * 26 + (levels.bottom.length ? 18 : 6) + spanH('bottom');
+  const H = topH + barH + botH + 4;
+  const svg = el('svg', { viewBox: `-14 0 ${W + 28} ${H}`, role: 'img' });
+  marker(svg, 'pa' + (++UID), 'var(--ptr)'); const mid = 'pa' + UID;
+  const y0 = topH;
+  st.regions.forEach((r, i) => {
+    const g = el('g', { 'data-ref': r.id }, svg);
+    el('rect', { x: xs[i] + 1, y: y0, width: ws[i] - 2, height: barH, rx: 4, class: 'c-' + (r.cls || 'data').split(' ')[0], 'stroke-width': 1.4 }, g);
+    // 13px when it fits; narrow boxes shrink before truncating, so no information is lost. Full text is in the tooltip.
+    const room = ws[i] - 10, size = s => (tw(s, 13) <= room ? 13 : tw(s, 11.5) <= room ? 11.5 : 10.5);
+    const fit = (s, z) => { let t = String(s); while (t.length > 1 && tw(t, z) > room) t = t.slice(0, -1); return t === String(s) ? t : t.slice(0, -1) + '…'; };
+    const zl = size(r.label), zs = r.sub ? size(r.sub) : 13;
+    svgText(g, xs[i] + ws[i] / 2, y0 + (r.sub ? barH / 2 - 10 : barH / 2), fit(r.label, zl), { bold: true, size: zl });
+    if (r.sub) svgText(g, xs[i] + ws[i] / 2, y0 + barH / 2 + 11, fit(r.sub, zs), { size: zs, cls: 'm' });
+    el('title', {}, g).textContent = r.label + (r.sub ? ' · ' + r.sub : '');
+  });
+  for (const s of spans) {
+    const g = el('g', { 'data-ref': s.id }, svg), dn = s.side === 'bottom';
+    const by = dn ? y0 + barH + 8 : y0 - 8, tick = dn ? -5 : 5;
+    el('path', { d: `M${s.x1},${by + tick} L${s.x1},${by} L${s.x2},${by} L${s.x2},${by + tick}`, style: 'fill:none;stroke:var(--mute);stroke-width:1.4' }, g);
+    svgText(g, (s.x1 + s.x2) / 2, by + (dn ? 13 : -13), s.label, { size: 13, cls: 'm' });
+  }
+  for (const p of ptrs) {
+    const g = el('g', { 'data-ref': p.id }, svg);
+    const ly = p.side === 'top' ? topH - spanH('top') - 16 - p.lv * 26 : y0 + barH + spanH('bottom') + 16 + p.lv * 26;
+    const ey = p.side === 'top' ? y0 - 1 : y0 + barH + 1;
+    const sy = ly + (p.side === 'top' ? 10 : -10);
+    el('path', { d: p.lx === p.x ? `M${p.x},${sy} L${p.x},${ey}` : `M${p.lx},${sy} L${p.lx},${(sy + ey) / 2} L${p.x},${(sy + ey) / 2} L${p.x},${ey}`, style: 'stroke:var(--ptr);stroke-width:1.5;fill:none', 'marker-end': `url(#${mid})` }, g);
+    el('rect', { x: p.lx - p.w / 2, y: ly - 10, width: p.w, height: 20, rx: 10, style: 'fill:var(--panel);stroke:var(--ptr);stroke-width:1' }, g);
+    svgText(g, p.lx, ly + 1, p.label, { size: 13, cls: 'mono' });
+  }
+  host.replaceChildren(svg);
+  return st;
+}
+
+function drawFlow(f, host, ctx) {
+  const nodes = f.nodes, cols = Math.max(...nodes.map(n => n.col)) + 1, rows = Math.max(...nodes.map(n => n.row)) + 1;
+  const W = 820, padX = 12, nw = Math.min(f.nodeW || 168, (W - padX * 2) / cols - 22), nh = f.nodeH || 54, rowH = nh + (f.gapY || 46);
+  const colW = (W - padX * 2) / cols, H = rows * rowH - (f.gapY || 46) + 24;
+  // a node is as wide as its label needs (up to its column span), centred in its cell
+  const pos = {};
+  for (const n of nodes) {
+    const cell = (n.span || 1) * colW, want = Math.max(nw, tw(n.label, 13.5) + 26, n.sub ? tw(n.sub, 13) + 20 : 0);
+    const w = n.span > 1 ? cell - (colW - nw) : Math.min(cell - 10, want);
+    pos[n.id] = { x: padX + n.col * colW + (cell - w) / 2, y: 12 + n.row * rowH, w, h: nh };
+  }
+  const svg = el('svg', { viewBox: `0 0 ${W} ${H}`, role: 'img' });
+  const COL = { call: 'var(--e-call)', data: 'var(--e-data)', drop: 'var(--e-drop)', pass: 'var(--e-pass)', redirect: 'var(--e-redirect)', back: 'var(--e-back)' };
+  for (const [k, c] of Object.entries(COL)) marker(svg, `fa-${k}-${UID + 1}`, c);
+  const mu = ++UID;
+  const edgeLayer = el('g', {}, svg), nodeLayer = el('g', {}, svg), labLayer = el('g', {}, svg);
+  const center = p => ({ x: p.x + p.w / 2, y: p.y + p.h / 2 });
+  const clip = (p, q) => { // point on p's border toward q
+    const c = center(p), dx = q.x - c.x, dy = q.y - c.y; if (!dx && !dy) return c;
+    const s = Math.min(Math.abs((p.w / 2 + 3) / (dx || 1e-9)), Math.abs((p.h / 2 + 3) / (dy || 1e-9)));
+    return { x: c.x + dx * s, y: c.y + dy * s };
+  };
+  for (const e of f.edges || []) {
+    const A = pos[e.from], B = pos[e.to], kind = e.kind || 'call';
+    let d, lx, ly;
+    if (e.route === 'hv' || e.route === 'vh') {
+      const a = center(A), b = center(B);
+      const corner = e.route === 'hv' ? { x: b.x, y: a.y } : { x: a.x, y: b.y };
+      const s = clip(A, corner), t = clip(B, corner);
+      d = `M${s.x},${s.y} L${corner.x},${corner.y} L${t.x},${t.y}`; lx = corner.x; ly = corner.y;
+    } else {
+      const s = clip(A, center(B)), t = clip(B, center(A));
+      d = `M${s.x},${s.y} L${t.x},${t.y}`; lx = (s.x + t.x) / 2; ly = (s.y + t.y) / 2;
+    }
+    const g = el('g', { 'data-ref': e.id || null }, edgeLayer);
+    el('path', { d, style: `fill:none;stroke:${COL[kind]};stroke-width:${kind === 'call' ? 1.5 : 2.2}`, 'stroke-dasharray': e.dashed || kind === 'back' ? '5 4' : null, 'marker-end': `url(#fa-${kind}-${mu})` }, g);
+    if (e.label) {
+      const lg = el('g', { 'data-ref': e.id || null }, labLayer);
+      const w = tw(e.label, 13) + 12;
+      el('rect', { x: lx - w / 2, y: ly - 10, width: w, height: 20, rx: 4, style: 'fill:var(--panel);opacity:.92' }, lg);
+      svgText(lg, lx, ly + 1, e.label, { size: 13, cls: kind === 'call' ? 'm' : null }).setAttribute('style', kind === 'call' ? '' : `fill:${COL[kind]};font-weight:600`);
+    }
+  }
+  for (const n of nodes) {
+    const p = pos[n.id], href = n.href || (n.ch != null && ctx && ctx.chHref ? ctx.chHref(n.ch) : null);
+    const g = el('g', { 'data-ref': n.id, class: href ? 'go' : null, style: n.dim ? 'opacity:.4' : null }, nodeLayer);
+    if (href) g.addEventListener('click', () => { location.href = href; });
+    const kind = n.kind || 'code';
+    el('rect', { x: p.x, y: p.y, width: p.w, height: p.h, rx: kind === 'hook' ? 12 : kind === 'hw' ? 2 : 7, class: 'n-' + kind, 'stroke-width': kind === 'hook' ? 2.2 : 1.4 }, g);
+    if (kind === 'hook' && n.badge) { el('rect', { x: p.x + p.w - 48, y: p.y - 9.5, width: 46, height: 19, rx: 9.5, style: 'fill:var(--pool-ink)' }, g); svgText(g, p.x + p.w - 25, p.y, n.badge, { size: 13, bold: true }).setAttribute('style', 'fill:var(--panel)'); }
+    const fit = (s, size) => { let t = String(s); while (t.length > 1 && tw(t, size) > p.w - 12) t = t.slice(0, -1); return t === String(s) ? t : t.slice(0, -1) + '…'; };
+    svgText(g, p.x + p.w / 2, p.y + (n.sub ? p.h / 2 - 9 : p.h / 2), fit(n.label, 13.5), { bold: true, size: 13.5, cls: /[_()]/.test(n.label) ? 'mono' : null });
+    if (n.sub) svgText(g, p.x + p.w / 2, p.y + p.h / 2 + 11, fit(n.sub, 13), { size: 13, cls: 'm' });
+    el('title', {}, g).textContent = n.label + (n.sub ? '\n' + n.sub : '');
+  }
+  host.replaceChildren(svg);
+}
+
+function drawQueue(f, host) {
+  const n = f.slots.length, W = 820, sw = Math.min(96, (W - 40) / n), x0 = (W - sw * n) / 2, y0 = f.ring ? 34 : 12, sh = 46;
+  const H = y0 + sh + 26 + ((f.ptrs || []).length ? 34 : 0);
+  const svg = el('svg', { viewBox: `0 0 ${W} ${H}` });
+  marker(svg, 'qa' + (++UID), 'var(--ptr)'); const mid = 'qa' + UID;
+  f.slots.forEach((s, i) => {
+    const g = el('g', { 'data-ref': s.id }, svg);
+    el('rect', { x: x0 + i * sw + 1, y: y0, width: sw - 2, height: sh, rx: 3, class: 'c-' + (s.cls || 'free'), 'stroke-width': 1.3 }, g);
+    svgText(g, x0 + i * sw + sw / 2, y0 + sh / 2, s.label, { size: 13, bold: !!s.cls && s.cls !== 'free' });
+    svgText(g, x0 + i * sw + sw / 2, y0 + sh + 11, String(s.idx ?? i), { size: 13, cls: 'm mono' });
+  });
+  if (f.ring) el('path', { d: `M${x0 + sw * n - sw / 2},${y0} C${x0 + sw * n},${y0 - 30} ${x0},${y0 - 30} ${x0 + sw / 2},${y0 - 2}`, style: 'fill:none;stroke:var(--e-back);stroke-dasharray:5 4;stroke-width:1.4', 'marker-end': `url(#${mid})` }, svg);
+  const used = {};
+  for (const p of f.ptrs || []) {
+    const lv = used[p.at] = (used[p.at] || 0) + 1, x = x0 + p.at * sw + sw / 2, y = y0 + sh + 22 + (lv - 1) * 0;
+    const g = el('g', { 'data-ref': p.id }, svg), w = tw(p.label, 13) + 12, ox = (lv - 1) * (w / 2 + 4);
+    el('path', { d: `M${x + ox},${y + 6} L${x},${y0 + sh + 18}`, style: 'stroke:var(--ptr);stroke-width:1.4;fill:none', 'marker-end': `url(#${mid})` }, g);
+    el('rect', { x: x + ox - w / 2, y: y + 6, width: w, height: 19, rx: 9, style: 'fill:var(--panel);stroke:var(--ptr)' }, g);
+    svgText(g, x + ox, y + 16, p.label, { size: 13, cls: 'mono' });
+  }
+  host.replaceChildren(svg);
+}
+
+function htmlFig(f) {
+  if (f.type === 'chain') {
+    return `<div class="chain hx">${f.items.map(it => `<div class="it d${it.depth || 0}${it.cls ? ' cl-' + it.cls : ''}" style="margin-left:${(it.depth || 0) * 22}px"${ref(it.id)}><span class="fn">${esc(it.fn)}</span>${it.file ? `<span class="fl">${esc(it.file)}</span>` : ''}${it.note ? `<span class="nt">${it.note}</span>` : ''}</div>`).join('')}</div>`;
+  }
+  if (f.type === 'struct') {
+    const list = f.structs || [{ name: f.name, fields: f.fields }];
+    return `<div class="structs hx">${list.map(s => `<div class="struct"><div class="sn">${esc(s.name)}</div>${s.fields.map(x => x.gap != null ? `<div class="fr gap">⋯ ${esc(x.gap || '')}</div>` : `<div class="fr${x.cls ? ' cl-' + x.cls : ''}"${ref(x.id)}><span class="nm">${esc(x.name)}</span><span class="ty">${esc(x.type || '')}</span>${x.val != null ? `<span class="vl">${esc(x.val)}</span>` : ''}${x.note ? `<span class="no">${x.note}</span>` : ''}</div>`).join('')}</div>`).join('')}</div>`;
+  }
+  if (f.type === 'table') {
+    return `<div class="tbl hx"><table><thead><tr>${f.cols.map(c => `<th>${c}</th>`).join('')}</tr></thead><tbody>${f.rows.map(r => `<tr${r.cls ? ` class="cl-${r.cls}"` : ''}${ref(r.id)}>${r.cells.map(c => `<td>${c}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+  }
+  return '';
+}
+
+const FIGS = {}; // id -> {f, host, sel}
+function figure(f, ctx) {
+  const box = document.createElement('figure'); box.className = 'fig'; box.id = 'fig-' + f.id; box.dataset.ref = f.id;
+  const states = f.type === 'memory' && f.states && f.states.length > 1 ? f.states : null;
+  box.innerHTML = `<div class="ft">${f.title ? `<span class="t">${esc(f.title)}</span>` : ''}${states ? `<div class="tabs">${states.map((s, i) => `<button type="button" data-st="${esc(s.name)}" class="${i ? '' : 'on'}">${esc(s.name)}</button>`).join('')}</div>` : ''}${f.hint !== false && (states || f.type === 'flow' || f.type === 'memory') ? '<span class="fx-hint">滑過程式碼或虛線字，圖上會亮</span>' : ''}</div><div class="body"></div>${f.type === 'memory' ? '<p class="stnote"></p>' : ''}${f.caption ? `<figcaption>${f.caption}</figcaption>` : ''}`;
+  const host = $('.body', box);
+  const rec = FIGS[f.id] = { f, host, box, sel: states ? states[0].name : null };
+  rec.show = name => {
+    const st = drawMemory(f, host, name);
+    const n = $('.stnote', box); if (n) n.innerHTML = st.note || '';
+    $$('.tabs button', box).forEach(b => b.classList.toggle('on', b.dataset.st === name));
+    relight();
+  };
+  if (f.type === 'memory') { rec.show(rec.sel); $$('.tabs button', box).forEach(b => b.onclick = () => { rec.sel = b.dataset.st; rec.show(rec.sel); }); }
+  else if (f.type === 'flow') drawFlow(f, host, ctx);
+  else if (f.type === 'queue') drawQueue(f, host);
+  else if (f.type === 'svg') host.innerHTML = f.svg;
+  else host.innerHTML = htmlFig(f);
+  return box;
+}
+
+// hover linking: anything with data-ref lights every element in the same section sharing an id; data-state previews a state
+let LIT = null;
+function relight() { if (LIT) light(LIT.scope, LIT.ids, true); }
+function light(scope, ids, on) {
+  $$('[data-ref]', scope).forEach(e => { if (e.matches('figure.fig')) return; const mine = e.dataset.ref.split(/\s+/); e.classList.toggle('lit', on && mine.some(x => ids.includes(x))); });
+}
+document.addEventListener('mouseover', ev => {
+  const t = ev.target.closest('[data-ref],[data-state]'); if (!t || t.matches('figure.fig')) return;
+  const scope = t.closest('section') || document;
+  if (t.dataset.state) { const [fid, name] = t.dataset.state.split(':'); const R = FIGS[fid]; if (R && R.show) { R.preview = true; R.show(name); } }
+  if (t.dataset.ref) { LIT = { scope, ids: t.dataset.ref.split(/\s+/) }; light(scope, LIT.ids, true); }
+});
+document.addEventListener('mouseout', ev => {
+  const t = ev.target.closest('[data-ref],[data-state]'); if (!t || t.matches('figure.fig')) return;
+  if (ev.relatedTarget && t.contains(ev.relatedTarget)) return;
+  if (t.dataset.state) { const R = FIGS[t.dataset.state.split(':')[0]]; if (R && R.preview) { R.preview = false; R.show(R.sel); } }
+  if (t.dataset.ref) { light(t.closest('section') || document, [], false); LIT = null; }
+});
+// touch: tap toggles the same thing
+document.addEventListener('click', ev => {
+  const t = ev.target.closest('.code .ln[data-ref],.code .ln[data-state],span[data-ref],span[data-state]'); if (!t) return;
+  const scope = t.closest('section') || document;
+  if (t.dataset.state) { const [fid, name] = t.dataset.state.split(':'); const R = FIGS[fid]; if (R) { R.sel = name; R.show(name); } }
+  if (t.dataset.ref) { LIT = { scope, ids: t.dataset.ref.split(/\s+/) }; light(scope, LIT.ids, true); }
+});
+
+// 線上讀者連到 GitHub 上固定 commit 的檔案；從本機開檔時連到 VS Code。build 產物與 module 沒有線上來源。
+function srcHref(file, abs, sha, n) {
+  if (location.protocol === 'file:') return `vscode://file/${encodeURI(abs)}:${n}`;
+  if (!file.startsWith('apps/') && /^[0-9a-f]{40}$/.test(sha || '')) return `https://github.com/torvalds/linux/blob/${sha}/${encodeURI(file)}#L${n}`;
+  return null;
+}
+const srcLink = (file, abs, n) => { const h = srcHref(file, abs || '', D.meta && D.meta.sha, n), t = `${esc(file)}:${n}`; return h ? `<a href="${h}">${t}</a>` : t; };
+// 章與章之間、連載與逐步圖解之間的連結
+function navHtml() {
+  const N = D.nav; if (!N) return '';
+  const viz = N.viz && N.viz.length ? `<div class="nextup"><div class="lb">本章逐步圖解</div><ul>${N.viz.map(v => `<li><a href="${esc(v.href)}">${esc(v.title)}</a></li>`).join('')}</ul></div>` : '';
+  const go = (l, dir, t) => (l ? `<a class="${dir}" href="${esc(l.href)}"><small>${t}</small>${esc(l.title)}</a>` : '<span style="visibility:hidden"></span>');
+  return `${viz}<div class="pn">${go(N.prev, 'l', '← 上一章')}${go(N.next, 'r', '下一章 →')}</div>`;
+}
+const labHtml = () => (D.lab ? `<section class="sec" id="lab"><h2><span>動手改：${esc(D.lab.title)}</span></h2>${D.lab.html}<details class="aside deep"><summary>看結果</summary>${D.lab.answer}</details></section>` : '');
+
+function codeBlock(b) {
+  const div = document.createElement('div'); div.className = 'code';
+  const st = { com: false };
+  const rows = b.lines.map((l, i) => {
+    // skipped lines may open or close a block comment: we are inside one only if the next marker is a close
+    if (l.gap) { const m = b.lines.slice(i + 1).map(x => x.t || '').join('\n').match(/\/\*|\*\//); st.com = !!m && m[0] === '*/'; }
+    if (l.gap) return `<div class="gap">⋯ 略過 ${l.gap} 行</div>`;
+    const h = hl(l.t, st);
+    const attrs = (l.refs && l.refs.length ? ` data-ref="${esc(l.refs.join(' '))}"` : '') + (l.state ? ` data-state="${esc(l.state)}"` : '');
+    return `<div class="ln${l.k ? ' fx' : ''}${l.off ? ' off' : ''}"${attrs}${l.off ? ' title="這段 #if 在所說明的組態下不會編進去"' : ''}><span class="no">${l.n}</span><span class="tx">${h || ' '}</span>${l.k ? `<span class="tag">${esc(l.k)}</span>` : ''}</div>`;
+  }).join('');
+  const first = b.lines.find(l => l.n);
+  div.innerHTML = `<div class="hd"><b>${esc(b.title)}</b><span class="f">${srcLink(b.file, b.abs, first ? first.n : b.start)}</span></div><pre>${rows}</pre>${b.note ? `<div class="note">${b.note}</div>` : ''}`;
+  return div;
+}
+const citeHtml = c => (c && c.length ? `<div class="cite">出處：${c.map(x => `<span title="${esc(x.has)}">${srcLink(x.file, x.abs, x.line)}</span>`).join('、')}</div>` : '');
+const walkHtml = w => (w ? `<a class="blk-walk" href="${esc(w.href)}">→ ${esc(w.label || '一步一步看')}</a>` : '');
+
+function chapter() {
+  document.title = `第${cn(D.n)}回 ${D.title} · ${D.series.title}`;
+  $('#crumb').innerHTML = `<a href="index.html">${esc(D.series.title)}</a> · 第${cn(D.n)}回 / 共 ${D.series.count} 回`;
+  const wrap = $('#wrap');
+  const toc = document.createElement('nav'); toc.className = 'toc';
+  const items = D.sections.map((s, i) => `<a href="#s${i + 1}" data-s="${i + 1}">${i + 1}. ${esc(s.title)}</a>`).join('') + (D.verify ? `<a href="#verify" data-s="verify">驗收</a>` : '') + `<a href="#recap" data-s="recap">本回小結</a>`;
+  toc.innerHTML = `<div class="h">第${cn(D.n)}回</div>${items}<details><summary>本回目錄</summary>${items}</details>`;
+  const art = document.createElement('article');
+  art.innerHTML = `<div class="hero"><span class="no">第${cn(D.n)}回</span><h1>${esc(D.title)}</h1>${D.predict ? `<div class="aside think"><div class="lb">先猜一題</div>${D.predict.q}<details><summary>看答案</summary>${D.predict.a}</details></div>` : ''}${D.goal ? `<div class="gp"><p><b class="t">總目標</b>${D.goal}</p>${D.done ? `<p><b class="t">完成後</b>${D.done}</p>` : ''}</div>` : `<p class="q">這一回要回答：<b>${D.question}</b></p>`}<div class="meta">約 ${D.minutes} 分鐘 · ${D.sections.length} 個小節</div></div>${D.recall ? `<div class="recall"><div class="lb">上回說到</div>${D.recall}</div>` : ''}`;
+  D.sections.forEach((s, i) => {
+    const sec = document.createElement('section'); sec.className = 'sec'; sec.id = 's' + (i + 1);
+    sec.innerHTML = `<h2><span class="k">${D.n}.${i + 1}</span><span>${esc(s.title)}</span></h2>${s.lead ? `<p class="lead">${s.lead}</p>` : ''}${s.goal ? `<div class="gp"><p><b class="t">目標</b>${s.goal}</p>${s.problem ? `<p><b class="t">問題</b>${s.problem}</p>` : ''}</div>` : ''}`;
+    for (const b of s.blocks) {
+      if (b.type === 'p') { const p = document.createElement('div'); p.innerHTML = `<p>${b.html}</p>${citeHtml(b.cite)}${walkHtml(b.walk)}`; sec.append(...p.childNodes); }
+      else if (b.type === 'code') { sec.appendChild(codeBlock(b)); if (b.walk) sec.insertAdjacentHTML('beforeend', walkHtml(b.walk)); }
+      else if (b.type === 'fig') { sec.appendChild(figure(b.fig)); if (b.walk) sec.insertAdjacentHTML('beforeend', walkHtml(b.walk)); }
+      else if (b.type === 'aside' && b.kind === 'deep') sec.insertAdjacentHTML('beforeend', `<details class="aside deep"><summary>${esc(b.title || '進階（可跳過）')}</summary>${b.html}</details>`);
+      else if (b.type === 'aside' && /^GDB 實測/.test(b.title || '')) sec.insertAdjacentHTML('beforeend', `<details class="aside deep"><summary>${esc(b.title)}</summary>${b.html}</details>`);
+      else if (b.type === 'aside') {
+        const L = { analogy: '打個比方', note: '小提醒', warn: '注意', think: '想一想' }[b.kind];
+        sec.insertAdjacentHTML('beforeend', `<div class="aside ${b.kind}"><div class="lb">${esc(b.title || L)}</div>${b.html}${b.limit ? `<div class="lim"><b>比喻到這裡為止：</b>${b.limit}</div>` : ''}</div>`);
+      } else if (b.type === 'conclude') sec.insertAdjacentHTML('beforeend', `<div class="conclude"><span class="lb">結果</span>${b.html}${b.proof ? (b.proof.startsWith('未確認') ? `<span class="proof">${b.proof}</span>` : `<details class="proof"><summary>看實測值</summary>${b.proof}</details>`) : ''}</div>${citeHtml(b.cite)}`);
+    }
+    art.appendChild(sec);
+  });
+  if (D.verify) {
+    const v = document.createElement('section'); v.className = 'verify'; v.id = 'verify';
+    v.innerHTML = `<h2>驗收</h2>${D.verify}`;
+    if (D.verifyFig) v.appendChild(figure(D.verifyFig));
+    art.appendChild(v);
+  }
+  const concl = D.sections.map((s, i) => `<li><a href="#s${i + 1}">${s.blocks.find(b => b.type === 'conclude').html}</a></li>`).join('');
+  const pn = (l, dir) => !l ? '<span style="visibility:hidden"></span>' : l.ready ? `<a class="${dir}" href="${esc(l.href)}"><small>${dir === 'r' ? '下一回 →' : '← 上一回'}</small>第${cn(l.n)}回 ${esc(l.title)}</a>` : `<span class="${dir}"><small>${dir === 'r' ? '下一回（還沒寫）' : '上一回（還沒寫）'}</small>第${cn(l.n)}回 ${esc(l.title)}</span>`;
+  const m = D.meta || {};
+  art.insertAdjacentHTML('beforeend', `<div class="recap" id="recap"><h2>本回小結</h2><ol>${concl}</ol>${D.next ? `<div class="nextup"><div class="lb">下回預告</div>${D.next}</div>` : ''}</div>
+    ${D.nextCh ? '' : labHtml()}
+    <div class="pn">${pn(D.prev, 'l')}${pn(D.nextCh, 'r')}</div>${D.nextCh ? '' : navHtml()}
+    <div class="stamp">原始碼：<b>${esc(m.root || '')}</b> · ${esc(m.branch || '?')} @ <b>${esc(m.commit || '?')}</b> · 產生於 ${esc(m.generated || '')}${m.variant ? `<br>組態：${esc(m.variant)}` : ''}${m.config ? `<br>.config：${esc(m.config.path)}` : ''}${m.dirty && m.dirty.length ? `<br><span class="w">產生時這些檔案有未提交的修改：${esc(m.dirty.join('、'))}</span>` : ''}<br>程式碼片段在產生時從原始檔讀出並核對過；之後原始碼改了，執行 check.js 會指出哪一段過期。</div>`);
+  wrap.append(toc, art);
+  // TOC follows the reader
+  const links = $$('nav.toc > a');
+  const obs = new IntersectionObserver(es => { for (const e of es) if (e.isIntersecting) links.forEach(a => a.classList.toggle('on', a.getAttribute('href') === '#' + e.target.id)); }, { rootMargin: '-20% 0px -70% 0px' });
+  $$('section.sec, #verify, #recap').forEach(s => obs.observe(s));
+}
+
+function index() {
+  document.title = D.series.title;
+  $('#crumb').textContent = D.series.title;
+  $('#home').href = '../../';
+  const wrap = $('#wrap'); wrap.style.gridTemplateColumns = 'minmax(0,1fr)';
+  const art = document.createElement('article'); art.style.width = '100%'; art.style.maxWidth = '900px'; art.style.margin = '0 auto';
+  art.innerHTML = `<div class="ix-hero"><h1>${esc(D.series.title)}</h1>${D.series.subtitle ? `<div class="sub">${esc(D.series.subtitle)}</div>` : ''}${D.gist ? `<div class="gist">${D.gist}</div>` : ''}</div>${D.intro ? `<div class="tbl" style="overflow-x:auto">${D.intro}</div>` : ''}`;
+  const byN = Object.fromEntries(D.chapters.map(c => [c.n, c]));
+  if (D.map) {
+    const sec = document.createElement('section'); sec.className = 'sec'; sec.style.marginTop = '28px';
+    sec.innerHTML = '<h2><span>本章地圖</span></h2><p class="lead">點圖上的方塊可以直接跳到那一回；灰掉的是還沒寫的回。</p>';
+    const m = JSON.parse(JSON.stringify(D.map));
+    m.hint = false;
+    for (const n of m.nodes || []) if (n.ch != null && byN[n.ch] && !byN[n.ch].ready) n.dim = true;
+    sec.appendChild(figure(m, { chHref: n => (byN[n] && byN[n].ready ? byN[n].href : null) }));
+    art.appendChild(sec);
+  }
+  const list = D.chapters.map(c => {
+    const head = `<div class="h"><span class="no">第${cn(c.n)}回</span>${c.ready ? `<a class="tt" href="${esc(c.href)}">${esc(c.title)}</a>` : `<span class="tt">${esc(c.title)}</span>`}<span class="st${c.ready ? ' w' : ''}">${c.ready ? `已寫 · 約 ${c.minutes || '?'} 分鐘` : '規劃中'}</span></div><div class="q">${c.goal || c.question}</div>${c.done || c.answer ? `<div class="a">${esc(c.done || c.answer)}</div>` : ''}`;
+    const cl = c.ready && c.conclusions && c.conclusions.length ? `<details class="cl"><summary>各節結果（${c.conclusions.length}）</summary><ol>${c.conclusions.map(x => `<li>${esc(x)}</li>`).join('')}</ol></details>` : '';
+    return `<div class="ch${c.ready ? '' : ' plan'}">${head}${cl}</div>`;
+  }).join('');
+  art.insertAdjacentHTML('beforeend', `<section class="sec" style="margin-top:28px"><h2><span>目錄</span></h2><div class="chs">${list}</div></section>${labHtml()}${navHtml()}<div class="stamp">${D.variant ? `組態：${esc(D.variant)}<br>` : ''}目錄產生於 ${esc(D.generated)}</div>`);
+  wrap.appendChild(art);
+}
+
+if (!D) { document.getElementById('wrap').textContent = 'no data'; return; }
+D.kind === 'index' ? index() : chapter();
+// ?main hides every 「進階（可跳過）」 aside: the main line must still read complete without them
+if (new URLSearchParams(location.search).has('main')) $$('.aside.deep').forEach(e => e.remove());
+// ?only=s3,recap shows just those parts (for sharing or screenshots of one section)
+const only = new URLSearchParams(location.search).get('only');
+if (only) { const keep = only.split(','); $$('section.sec, #recap, #verify, .hero, .recall, .pn, .stamp, nav.toc').forEach(e => { if (!keep.includes(e.id)) e.style.display = 'none'; }); $('#wrap').style.gridTemplateColumns = 'minmax(0,1fr)'; }
+// the page is rendered by script, so jump to #s3-style links ourselves
+else if (location.hash) { const t = document.getElementById(decodeURIComponent(location.hash.slice(1))); if (t) { root.style.scrollBehavior = 'auto'; t.scrollIntoView(); root.style.scrollBehavior = ''; } }
+// narrow screens scroll wide figures sideways: start at the drawing, not at the empty margin left of it
+$$('figure.fig .body').forEach(b => { const svg = b.querySelector('svg'); if (!svg || b.scrollWidth <= b.clientWidth) return;
+  const lefts = [...svg.querySelectorAll('rect, path, text')].map(e => e.getBoundingClientRect().left).filter(Boolean);
+  if (lefts.length) b.scrollLeft = Math.max(0, Math.min(...lefts) - b.getBoundingClientRect().left - 8); });
+})();
+</script>
+</body>
+</html>

@@ -192,6 +192,7 @@
   - sched domain 階層：SMT、LLC、NUMA 拓撲決定搬移範圍
   - load balance：週期性、new idle、nohz idle 三種時機與 `sched_balance_rq`
   - 進階放置：cache aware balance、energy aware、非對稱 capacity
+  - 註：`SCHED_CACHE` 只有多個 LLC domain 時才啟用 static key；單一 LLC 的 QEMU 上 `sched_cache_present=0`，雙 NUMA 節點時為 1（2026-12-25 實測）
 - 課本差異：課本只提 push/pull migration 與 affinity。Linux 要依硬體拓撲分層平衡，並用歷史負載估計取代單純的佇列長度。
 - ⚠ 修正：「多核平衡只看負載與拓撲」改為另有 `SCHED_CACHE`（預設開）嘗試把同一行程的 task 聚到同一個 LLC，依據 `init/Kconfig:830`。
 - ⚠ 修正 2：「runqueue 上正在跑的 task 就是被排程器挑中的 task」改為開啟 `SCHED_PROXY_EXEC` 時 `rq->donor`（排程脈絡）與 `rq->curr`（執行脈絡）可不同，依據 `kernel/sched/sched.h:1203`。
