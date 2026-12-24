@@ -18,7 +18,7 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
     { id: 'w-a', cells: ['hog-a', '0', '1024', '22.9%', '22.9%'] },
     { id: 'w-b', cells: ['hog-b', '5', '335', '7.5%', '7.4%'] },
     { id: 'w-c', cells: ['hog-c', '-5', '3121', '69.7%', '69.7%'], cls: 'hot' } ] })
-.aside('<p>64 位元上 kernel 內部把權重再左移 10 位（<code>scale_load</code>），nice 0 是 <code>1 &lt;&lt; 20</code>，讓除法少掉精度。讀 GDB 輸出時記得除掉 1024。</p>', { kind: 'deep' })
+.aside('<p>64 位元上 kernel 內部把權重再左移 10 位（<code>scale_load</code>），nice 0 是 <code>1 &lt;&lt; 20</code>，讓除法少損失精度。讀 GDB 輸出時記得除掉 1024。</p>', { kind: 'deep' })
 .conclude('<b>nice 是相對的</b>：只有比例有意義。同樣的 nice 0，對手多了就拿得少。',
   { proof: '<code>apps/ch06-lab/trio.c</code> 量到 22.9%、7.4%、69.7%。', cite: [CORE, 'const int sched_prio_to_weight[40] = {'] })
 
@@ -97,7 +97,7 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
 .conclude('<b>手法：改參數前先把狀態換成跟參數無關的量（lag），改完再換回來。</b>',
   { proof: '原始碼註解的兩個推論：重設權重時 vruntime 要調整，加權平均 V 不變。', cite: [F, 'COROLLARY #2: Re-weight does NOT affect weighted average'] })
 
-.verify('<p>跑 <code>apps/ch06-lab/trace.sh</code>：三個 hog 在跑，GDB 記下 CPU 1 上連續的挑選。下面是第 5 次（時間以第一次快照的最小值為 0，單位 ms）：</p>' +
+.verify('<p>三個 hog 在跑時，GDB 記下 CPU 1 上連續的挑選，資料在 <code>apps/ch06-lab/pick.json</code>。<code>apps/ch06-lab/trace.sh</code> 可以重錄，但它會覆寫這個檔，終端機也不印下表；數值每次開機不同。下面是第 5 次（時間以第一次快照的最小值為 0，單位 ms）：</p>' +
   '<pre>V = 3.352\nhog-c  v= 3.419  deadline= 3.878  eligible=0\nhog-b  v= 1.178  deadline= 5.024  eligible=1   &lt;- 挑它\nhog-a  v= 3.859  deadline= 5.259  eligible=0</pre>' +
   '<p>對照總目標：<code>hog-b</code> 權重最小、deadline 很遠，但只有它合格，所以輪到它。長期比例則由 vruntime 的增速決定，量到 22.9%、7.4%、69.7%。</p>')
 .next('帳本有了。挑的時候要在所有 task 中找「合格且 deadline 最早」的那個。下回看那棵樹怎麼排、怎麼剪枝。')

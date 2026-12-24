@@ -17,7 +17,11 @@
 - `sched_ext` 只讀原始碼：`B1`、`B3` 沒有 `CONFIG_SCHED_CLASS_EXT`。開啟後跑 `tools/sched_ext` 的 `scx_simple`。
 - 自訂 slice 對喚醒延遲的效果：需要實機 `cyclictest` 或 `perf sched latency`。
 - `CONFIG_DEBUG_PREEMPT` 的警告沒有觸發過。
-- fair server 開啟時量到 5.3–5.5%，高於 50/1000，原因未追查。
+- fair server 開啟時量到 5.2–5.5%，高於 50/1000。查法：ftrace 記 `sched_switch`，量 server 每次實際跑多久。
+
+## 審查修正（2026-12-25）
+- P1-1 到 P1-4 和 P2 已修。`starve.c` 加量 `sched_rt_runtime_us=500000`（FIFO 仍 100%）。
 
 ## 剩下
 - chapter-review（由主 agent 派）。
+2026-12-25：審查 4 個 P1 與 P2 已修。本章完成。

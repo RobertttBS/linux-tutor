@@ -12,7 +12,7 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
 .section('睡前記下欠多少', {
   goal: 'task 離開 runqueue 時，把它的 lag 存下來。',
   problem: 'task 睡著時不在樹上，V 繼續前進。醒來時它的舊 vruntime 可能遠遠落後，直接放回去會長時間獨占 CPU。丟掉舊值當新人，又會讓超支的 task 靠睡一下賴帳。' })
-.p('存下的是<b>相對值</b>：<code>vlag = V − v</code>，跟 V 走多遠無關。為了避免極端值，夾在大約兩個 slice 以內：')
+.p('存下的是<b>相對值</b>：<code>vlag = V − v</code>，跟 V 走多遠無關。為了避免極端值，正負兩邊都有上限。上限是「這個 runqueue 上最長的 slice 加一個 tick（HZ=250 時 4 ms）」，再換算成這個 task 的虛擬時間：')
 .code({ file: F, fn: 'static s64 entity_lag(struct cfs_rq *cfs_rq, struct sched_entity *se, u64 avruntime)', focus: { lim: 'u64 max_slice = cfs_rq_max_slice(cfs_rq) + TICK_NSEC;', lag: 'vlag = avruntime - se->vruntime;', clamp: 'return clamp(vlag, -limit, limit);' } })
 .p('<code>__dequeue_task()</code> 在移出前呼叫 <code>update_entity_lag()</code>，結果存進 <code>se-&gt;vlag</code>。正的代表被虧欠，負的代表多拿了。')
 .conclude('<b>手法：存相對量，不存絕對量</b>，基準移動時仍然有意義。',
@@ -39,23 +39,22 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
 .p('等它在樹上被挑中，代表它已經合格，欠帳還清了，這時才真的移出：')
 .code({ file: F, fn: 'pick_next_entity(struct rq *rq, bool protect)', from: 'se = pick_eevdf(cfs_rq, protect);', to: 'return se;', title: 'pick_next_entity()（節錄）', focus: { d: 'if (se->sched_delayed) {', out: { has: '__dequeue_task(rq, task_of(se), DEQUEUE_SLEEP | DEQUEUE_DELAYED);', refs: ['dq-o'] } } })
 .p('如果在那之前就被喚醒，<code>requeue_delayed_task()</code> 用 <code>DELAY_ZERO</code> 把正的 lag 夾到 0，避免靠睡覺賺到。')
-.fig({ type: 'flow', id: 'dq', nodes: [
-    { id: 'dq-s', label: '要睡覺', kind: 'note', col: 0, row: 0 },
-    { id: 'dq-d', label: '留在樹上', sub: 'sched_delayed=1', kind: 'mem', col: 0, row: 1 },
-    { id: 'dq-o', label: '移出', sub: 'V 追上後被挑中', kind: 'ok', col: 0, row: 2 },
-    { id: 'dq-w', label: '被喚醒', sub: 'lag 最多為 0', kind: 'code', col: 1, row: 2 } ],
-  edges: [ { from: 'dq-s', to: 'dq-d', kind: 'call', label: '不合格' }, { from: 'dq-d', to: 'dq-o', kind: 'pass' }, { from: 'dq-d', to: 'dq-w', kind: 'pass', route: 'hv' } ] })
+.fig({ type: 'table', id: 'dq', cols: ['階段', '做什麼'], rows: [
+    { id: 'dq-s', cells: ['要睡覺，但不合格', '往下走延後路徑'] },
+    { id: 'dq-d', cells: ['留在樹上', 'sched_delayed=1'] },
+    { id: 'dq-o', cells: ['之後被挑中（V 追上了）', '移出'] },
+    { id: 'dq-w', cells: ['之前就被喚醒', '重新入隊，lag 最多為 0'] } ] })
 .aside('<p>這代表 <code>__state != 0</code> 的 task 可能仍然 <code>p-&gt;on_rq == 1</code>。寫排程相關程式不能用 <code>on_rq</code> 判斷「它是不是可跑」。<code>rq-&gt;cfs</code> 因此分開記 <code>h_nr_queued</code>（在隊上）和 <code>h_nr_runnable</code>（不含 delayed）。帶 <code>DEQUEUE_SPECIAL</code> 的睡眠狀態不延後，因為它們不能忍受虛假喚醒。</p>', { kind: 'warn' })
 .conclude('<b>手法：讓清帳搭挑選的便車</b>，不用另開計時器。',
   { proof: '<code>verify/run.sh ch06-delay-b1</code>：開機中第一次延後時 <code>__state != 0</code>、<code>on_rq=1</code>、<code>vlag &lt; 0</code>。' })
 
 .section('醒來的 task 是否馬上搶', {
   goal: '醒來的 task 只有在 EEVDF 認為它該跑時，才打斷目前的 task。',
-  problem: '喚醒很頻繁。一醒就搶，目前的 task 跑不完一個份；完全不搶，互動程式的延遲最多等一個 slice 加 tick。' })
-.p('<code>wakeup_preempt_fair()</code> 最後問一次 <code>pick_next_entity()</code>：<b>現在挑的話，會不會挑到剛醒的這個</b>？')
+  problem: '喚醒很頻繁。一醒就搶，目前的 task 跑不完一個份；完全不搶，互動程式要等目前的 task 讓出；隊上還有別的 task 時，可能再排好幾輪。' })
+.p('一般的喚醒，<code>wakeup_preempt_fair()</code> 問一次 <code>pick_next_entity()</code>：<b>現在挑的話，會不會挑到剛醒的這個</b>？')
 .code({ file: F, fn: 'static void wakeup_preempt_fair(struct rq *rq, struct task_struct *p, int wake_flags)', from: 'pick:', to: 'resched_curr_lazy(rq);', title: 'wakeup_preempt_fair()（節錄：判定）', focus: { pick: 'nse = pick_next_entity(rq, preempt_action != PREEMPT_WAKEUP_SHORT);', won: 'if (nse == pse)', upd: 'update_protect_slice(cfs_rq, se);', go: 'cancel_protect_slice(se);', flag: 'resched_curr_lazy(rq);' } })
-.p('呼叫時帶 <code>protect=true</code>，所以第 3 回的保護期會擋住它。<code>SCHED_BATCH</code> 和 <code>SCHED_IDLE</code> 的喚醒者在更前面就返回，不搶任何人。')
-.conclude('<b>手法：喚醒時不另寫一套搶佔規則，直接問挑選函式。</b>規則只有一份，不會互相矛盾。',
+.p('一般喚醒者帶 <code>protect=true</code>，只有 <code>nse == pse</code> 才搶，第 3 回的保護期擋得住它。短 slice 的喚醒者走另一條路（下一節）。<code>SCHED_BATCH</code> 和 <code>SCHED_IDLE</code> 的喚醒者在更前面就返回，不搶任何人。')
+.conclude('<b>手法：一般喚醒不另寫搶佔規則，直接問挑選函式。</b>例外只有下一節的短 slice。',
   { proof: '原始碼：<code>/* If @p has become the most eligible task, force preemption */</code> 後接 <code>if (nse == pse) goto preempt;</code>。', cite: [F, 'If @p has become the most eligible task, force preemption'] })
 
 .section('讓怕延遲的 task 說出它要多短', {
@@ -63,8 +62,23 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
   problem: 'nice 能調比例，不能表達「我要得少但要得急」。給它更高權重會多拿 CPU，這不是它要的。' })
 .p('<code>sched_setattr()</code> 的 <code>sched_runtime</code> 對 fair task 的意思是<b>自訂 slice</b>，夾在 0.1 ms 到 100 ms：')
 .code({ file: F, fn: 'void __setparam_fair(struct task_struct *p, const struct sched_attr *attr)', focus: { c: 'se->custom_slice = 1;', cl: 'se->slice = clamp_t(u64, attr->sched_runtime,' } })
-.p('slice 短，<code>dᵢ = vᵢ + slice/wᵢ</code> 就早，比較容易被挑中。權重沒變，長期比例也沒變。<code>PREEMPT_SHORT</code> 再讓短 slice 的喚醒者不受目前 task 的保護期阻擋：')
+.p('slice 短，<code>dᵢ = vᵢ + slice/wᵢ</code> 就早，比較容易被挑中。權重沒變，長期比例也沒變。<code>PREEMPT_SHORT</code> 再讓「slice 比目前 task 短」的喚醒者走另一條路：')
 .code({ file: F, fn: 'static void wakeup_preempt_fair(struct rq *rq, struct task_struct *p, int wake_flags)', from: 'if (sched_feat(PREEMPT_SHORT) && (pse->slice < se->slice)) {', to: 'goto pick;', title: 'wakeup_preempt_fair()（節錄：短 slice）', focus: { s: 'preempt_action = PREEMPT_WAKEUP_SHORT;' } })
+.p('走這條路時，上一節的判定有兩處不同。第一，<code>pick_next_entity()</code> 帶 <code>protect=false</code>。第二，就算挑出來的不是它，只要它合格，仍然搶。搶的時候取消目前 task 的保護期，並用 <code>set_short_buddy()</code> 把它記在 <code>cfs_rq-&gt;next</code>。')
+.code({ file: F, fn: 'static inline bool set_short_buddy(struct cfs_rq *cfs_rq, struct sched_entity *pse)', focus: { sh: 'if (cfs_rq->next->slice < pse->slice)', set: 'set_next_buddy(cfs_rq, pse);' } })
+.p('下一次挑選帶 <code>protect=true</code>。<code>pick_eevdf()</code> 的 <code>PICK_BUDDY</code> 分支看到合格的 <code>next</code> 就直接回傳，不比 deadline，也不看保護期（程式在第 3 回）。')
+.fig({ type: 'table', id: 'wp', cols: ['喚醒者', '是否搶佔'], rows: [
+    { cells: ['SCHED_BATCH、SCHED_IDLE，或還在 sched_delayed', '不搶'] },
+    { cells: ['slice 不比 curr 短，fork 出的新 task', '不搶'] },
+    { cells: ['slice 不比 curr 短，一般喚醒', 'protect=true 挑到它才搶'] },
+    { cells: ['slice 較短，合格', '搶；取消保護期；記 buddy'], cls: 'hot' },
+    { cells: ['slice 較短，不合格', '挑到它才搶；不合格通常挑不到'] } ],
+  caption: '依 wakeup_preempt_fair() 的判斷順序。cgroup idle 的情況省略。' })
+.fig({ type: 'table', id: 'bd', cols: ['已經有 buddy 時', '誰留下'], rows: [
+    { cells: ['舊 buddy 的 slice 較短', '舊的'] },
+    { cells: ['新喚醒者的 slice 較短', '新的'] },
+    { cells: ['slice 相同', 'deadline 早的；一樣時換新的'] } ],
+  caption: 'set_short_buddy() 的覆蓋規則。' })
 .aside('<p>想知道某個規則造成什麼影響，不必改 kernel：<code>echo NO_RUN_TO_PARITY &gt; /sys/kernel/debug/sched/features</code> 就能關掉，名字對照 <code>kernel/sched/features.h</code>。這些是除錯開關，不是穩定介面。</p>', { kind: 'note' })
 .conclude('<b>手法：把「多少」和「多急」拆成兩個參數。</b>',
   { proof: '未確認：自訂 slice 對喚醒延遲的實際效果。QEMU 的時間不能代表實機，要在實機用 <code>cyclictest</code> 或 <code>perf sched latency</code> 量。', cite: [[F, 'if (attr->sched_runtime) {'], [FEAT, 'Allow wakeup of tasks with a shorter slice to cancel RUN_TO_PARITY']] })

@@ -62,11 +62,11 @@ P.chapter({ series: __dirname + '/series.json', n: 3 })
 .section('讓目前的 task 把這次的份跑完', {
   goal: '目前的 task 不會一被更早的 deadline 追過就被換掉。',
   problem: '每次喚醒都重新挑，兩個 task 的 deadline 很接近時會來回切換。切換要清 cache、TLB。需要一段保護期。' })
-.p('挑中時設一條界線 <code>vprot</code>（<code>RUN_TO_PARITY</code> 功能）。vruntime 還沒到界線、而且仍合格，<code>pick_eevdf()</code> 直接回傳 <code>curr</code>：')
-.code({ file: F, fn: 'static struct sched_entity *pick_eevdf(struct cfs_rq *cfs_rq, bool protect)', from: 'if (curr && (!curr->on_rq || !entity_eligible(cfs_rq, curr)))', to: 'return curr;', toNear: 1176, title: 'pick_eevdf()（節錄：保護期）', focus: { drop: 'curr = NULL;', p: 'if (curr && protect && protect_slice(curr))' } })
+.p('挑中時設一條界線 <code>vprot</code>（<code>RUN_TO_PARITY</code> 功能）。vruntime 還沒到界線、而且仍合格，<code>pick_eevdf()</code> 直接回傳 <code>curr</code>。有一個例外排在它前面：合格的 next buddy（<code>cfs_rq-&gt;next</code>）優先，不比 deadline，也不看保護期。第 4 回的短 slice 喚醒者會設它：')
+.code({ file: F, fn: 'static struct sched_entity *pick_eevdf(struct cfs_rq *cfs_rq, bool protect)', from: 'if (sched_feat(PICK_BUDDY) && protect &&', to: 'return curr;', toNear: 1176, title: 'pick_eevdf()（節錄：保護期）', focus: { bud: 'return cfs_rq->next;', drop: 'curr = NULL;', p: 'if (curr && protect && protect_slice(curr))' } })
 .code({ file: F, fn: 'static inline void set_protect_slice(struct cfs_rq *cfs_rq, struct sched_entity *se)', from: 'u64 slice = normalized_sysctl_sched_base_slice;', to: 'se->vprot = vprot;', title: 'set_protect_slice()（節錄）', focus: { d: 'u64 vprot = se->deadline;', min: 'slice = cfs_rq_min_slice(cfs_rq);', sh: 'if (slice != se->slice) {' } })
 .p('大家 slice 相同時，<code>vprot</code> 就是自己的 <code>deadline</code>。樹上有人要求更短的 slice，保護期縮短（第 4 回）。')
-.p('還有一個限制在時間這端。這台機器上 <code>HRTICK</code> 功能是關的，slice 用完只在下一個 tick（HZ=250，每 4 ms）才被發現。所以快照裡 <code>hog-c</code> 一段跑 2.5 到 4 ms，超過 1.4 ms 的 slice。')
+.p('還有一個限制在時間這端。這台機器上 <code>HRTICK</code> 功能是關的，slice 用完只在下一個 tick（HZ=250，每 4 ms）才被發現。快照裡相鄰兩次挑選相隔 2.5 到 4 ms，超過 1.4 ms 的 slice。這是挑選的間隔，不是某個 task 連續跑的時間。')
 .aside('<p><code>HRTICK</code> 預設值由 <code>CONFIG_HRTIMER_REARM_DEFERRED</code> 決定；arm64 的 <code>B1</code> 沒有它。長期比例不受影響：超支的部分反映在 <code>vruntime</code> 上，下次自然少跑。</p>', { kind: 'deep' })
 .conclude('<b>手法：用一段可預期的保護期換掉抖動，超支用帳本追回。</b>',
   { proof: '開機後 <code>cat /sys/kernel/debug/sched/features</code> 列出 <code>RUN_TO_PARITY</code> 和 <code>NO_HRTICK</code>。', cite: ['kernel/sched/features.h', 'SCHED_FEAT(HRTICK, false)'] })
@@ -83,6 +83,6 @@ P.chapter({ series: __dirname + '/series.json', n: 3 })
 
 .verify('<p><code>verify/run.sh ch06-pick-b1</code> 在第一次樹上加上 curr 至少有 3 個 entity 的挑選停下：</p>' +
   '<pre>ch06 rbtree in-order is sorted by deadline: 1\nch06 every node: min_vruntime == min of its subtree: 1\nch06 sum_weight == sum of tree entity weights (curr not counted): 1</pre>' +
-  '<p><code>apps/ch06-lab/trace.sh</code> 的 40 次快照裡，第 5、16、28 次出現「deadline 最早者不合格而被跳過」。手算上圖就是總目標。逐步畫面：<a href="../../codeviz/06-scheduler/eevdf.html">圖解頁</a>。</p>')
+  '<p><code>apps/ch06-lab/pick.json</code> 記錄的 40 次快照裡，第 5、16、28 次出現「deadline 最早者不合格而被跳過」。手算上圖就是總目標。逐步畫面：<a href="../../codeviz/06-scheduler/eevdf.html">圖解頁</a>。</p>')
 .next('現在只考慮三個永遠在跑的 task。真實的 task 會睡覺和醒來。下回看帳怎麼保存。')
 .emit();

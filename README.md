@@ -11,3 +11,4 @@
 | Ch4 process 與 context switch | [連載](codestory/04-process/index.html) | [圖解](codeviz/04-process/intro.html) |
 | Ch1 系統全貌與讀原始碼的方法 | [連載](codestory/01-overview/index.html) | [圖解](codeviz/01-overview/intro.html) |
 | Ch5 系統呼叫 | [連載](codestory/05-syscall/index.html) | [圖解](codeviz/05-syscall/intro.html) |
+| Ch6 排程器 | [連載](codestory/06-scheduler/index.html) | [圖解](codeviz/06-scheduler/intro.html) |

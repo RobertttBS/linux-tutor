@@ -39,5 +39,5 @@ s('pick', '<code>pick_eevdf()</code> 在樹上找合格且 deadline 最早者，
 s('set', '被挑中的移出樹，成為 <code>curr</code>；舊的放回樹裡。', '上場', '被挑中的人離開隊伍上場。', { active: ['take', 'setc', 'run'], focus: ['curr'] }, { drill: { page: 'eevdf.html', short: '上 c', label: '移出與放回' } });
 T.phase('③ 有人醒來');
 s('place', '<code>place_entity()</code> 依睡前的 <code>vlag</code> 決定 vruntime，再給到期日，插進樹。', '歸隊', '帶著睡前的帳回到隊伍。', { active: ['ins'], focus: ['wake', 'tree'] });
-s('wk', '<code>wakeup_preempt_fair()</code> 問：現在挑會挑到它嗎？會就立旗標。', '插隊？', '醒來的人該馬上跑嗎。', { focus: ['wake', 'pick'] });
+s('wk', '<code>wakeup_preempt_fair()</code> 問：現在挑會挑到它嗎？會就立旗標。slice 比目前短的喚醒者，只要合格就立。', '插隊？', '醒來的人該馬上跑嗎。', { focus: ['wake', 'pick'] });
 T.emit(path.join(__dirname, 'overview.html'));

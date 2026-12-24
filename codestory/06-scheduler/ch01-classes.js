@@ -47,13 +47,15 @@ P.chapter({ series: __dirname + '/series.json', n: 1 })
   problem: '照順序問：stop 有人嗎、deadline 有人嗎、rt 有人嗎。多數機器多數時間這三個都是空的，而挑 task 是很熱的路徑。怎麼省掉，又不讓高優先權 task 漏掉？' })
 .p('<code>__pick_next_task()</code> 先檢查一個捷徑：runqueue 上的 task 總數等於 fair class 的 task 數，就代表沒有別類的人。')
 .code({ file: CORE, fn: '__pick_next_task(struct rq *rq, struct rq_flags *rf)', from: 'rq->dl_server = NULL;', to: 'BUG(); /* The idle class', title: '__pick_next_task()', focus: {
-    scx: { has: 'if (scx_enabled())', refs: ['f-ext'] }, cond: { has: 'rq->nr_running == rq->cfs.h_nr_queued)) {', refs: ['f-fast'] }, fair: { has: 'p = pick_task_fair(rq, rf);', refs: ['f-fast'] }, loop: { has: 'for_each_active_class(class) {', refs: ['f-loop'] }, call: { has: 'p = class->pick_task(rq, rf);', refs: ['f-loop'] } } })
+    scx: { has: 'if (scx_enabled())', refs: ['f-ext'] }, cond: { has: 'rq->nr_running == rq->cfs.h_nr_queued)) {', refs: ['f-cond'] }, fair: { has: 'p = pick_task_fair(rq, rf);', refs: ['f-fast'] }, loop: { has: 'for_each_active_class(class) {', refs: ['f-loop'] }, call: { has: 'p = class->pick_task(rq, rf);', refs: ['f-loop'] } } })
 .fig({ type: 'flow', id: 'fp', nodes: [
     { id: 'f-start', label: '__schedule()', kind: 'code', col: 0, row: 0 },
     { id: 'f-ext', label: 'BPF 排程器在跑？', kind: 'note', col: 0, row: 1 },
-    { id: 'f-fast', label: 'pick_task_fair', sub: '全是 fair task', kind: 'ok', col: 0, row: 2 },
+    { id: 'f-cond', label: '可走捷徑？', sub: '全是 fair', kind: 'note', col: 0, row: 2 },
+    { id: 'f-fast', label: 'pick_task_fair', kind: 'ok', col: 0, row: 3 },
     { id: 'f-loop', label: '逐類呼叫 pick_task', sub: 'stop → dl → rt → …', kind: 'code', col: 1, row: 2 } ],
-  edges: [ { from: 'f-start', to: 'f-ext', kind: 'call' }, { from: 'f-ext', to: 'f-fast', kind: 'call', label: '否' }, { from: 'f-ext', to: 'f-loop', kind: 'call', label: '是', route: 'hv' } ] })
+  edges: [ { from: 'f-start', to: 'f-ext', kind: 'call' }, { from: 'f-ext', to: 'f-cond', kind: 'call', label: '否' }, { from: 'f-ext', to: 'f-loop', kind: 'call', label: '是', route: 'hv' }, { from: 'f-cond', to: 'f-fast', kind: 'call', label: '是' }, { from: 'f-cond', to: 'f-loop', kind: 'call', label: '否' } ],
+  caption: '「全是 fair」之外，還要求上一個 task 的類別不高於 fair。' })
 .p('快速路徑還有一個條件：上一個 task 的類別不能比 fair 高。從 RT task 換下來時要走完整迴圈，因為迴圈前的 <code>prev_balance()</code> 會讓較高的類別有機會從別顆 CPU 拉工作過來。')
 .p('迴圈最後的 <code>BUG()</code> 表達一個不變量：<b>idle class 一定回傳得出 task</b>。挑完以後，<code>put_prev_set_next_task()</code> 讓舊類別收尾、新類別就位。')
 .aside('<p><code>pick_task</code> 可能回傳 <code>RETRY_TASK</code>。fair class 在發現自己沒 task 時會去別顆 CPU 拉（newidle balance），過程中要放掉 runqueue lock；期間若出現更高類別的 task，就得從頭挑一次。改排程程式時記住：<b>放過鎖，之前讀到的狀態就要重讀</b>。</p>', { kind: 'deep', })

@@ -30,7 +30,7 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
 .code({ file: EC, fn: '__exit_to_user_mode_loop(struct pt_regs *regs,', from: 'while (ti_work & EXIT_TO_USER_MODE_WORK_LOOP) {', to: 'uprobe_notify_resume(regs);', title: '__exit_to_user_mode_loop()（節錄）', focus: { both: 'if (ti_work & (_TIF_NEED_RESCHED | _TIF_NEED_RESCHED_LAZY)) {', s: 'schedule();' } })
 .aside('<p><code>rseq_grant_slice_extension()</code> 讓登記過的 user 程式在特定條件下多跑一小段再讓出。這是 7.x 加的機制。</p>', { kind: 'deep' })
 .conclude('<b>對 user 程式，lazy 和立即沒有差別。差別只在 kernel 裡。</b>',
-  { proof: '<code>verify/run.sh ch05-exit-b1</code> 是第 5 章的量測，在這個迴圈停下。本章看旗標位元。', cite: [EC, 'ti_work & (_TIF_NEED_RESCHED | _TIF_NEED_RESCHED_LAZY)'] })
+  { proof: '原始碼：兩種旗標寫在同一個 <code>if</code> 裡，任一個成立都呼叫 <code>schedule()</code>。', cite: [EC, 'ti_work & (_TIF_NEED_RESCHED | _TIF_NEED_RESCHED_LAZY)'] })
 
 .section('在 kernel 裡也能被搶走', {
   goal: '一段很長的 kernel 程式執行中，高優先權的 task 能插進來。',

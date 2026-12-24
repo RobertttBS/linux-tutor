@@ -14,14 +14,11 @@ P.chapter({ series: __dirname + '/series.json', n: 6 })
   problem: '容器和服務要分組配額：「這組拿 1/3」。直覺做法是每組一棵樹，逐層往下挑，但每次挑選和喚醒都要走好幾層。EEVDF 的合格和 deadline 判斷只想在一棵樹上做。怎麼讓一層就表達階層？' })
 .p('每個 task group 在每顆 CPU 上有一個 group entity，有自己的權重。task 的有效權重是<b>沿著階層把比例連乘</b>：')
 .code({ file: F, fn: 'unsigned long __calc_prop_weight(struct cfs_rq *cfs_rq, struct sched_entity *se,', focus: { m: 'weight *= se->load.weight;', d: { has: 'weight /= cfs_rq->load.weight;', refs: ['g-t'] }, top: 'weight /= NICE_0_LOAD;' } })
-.p('呼叫方式是從 task 往上走，每層乘上「我的權重 / 這一層的總權重」，最上層再乘 <code>NICE_0_LOAD</code> 為基準。結果寫進 task 的 <code>h_load</code>，第 2 回的 vruntime 與 V 全部用它。')
-.fig({ type: 'flow', id: 'g', nodes: [
-    { id: 'g-root', label: 'rq->cfs', sub: '唯一的樹', kind: 'mem', col: 0, row: 0 },
-    { id: 'g-a', label: 'group A', sub: '權重 1024', kind: 'note', col: 0, row: 1 },
-    { id: 'g-b', label: 'group B', sub: '權重 2048', kind: 'note', col: 1, row: 1 },
-    { id: 'g-t', label: 'b1、b2、b3', sub: '各分到 B 的 1/3', kind: 'code', col: 1, row: 2 } ],
-  edges: [ { from: 'g-root', to: 'g-a', kind: 'pass' }, { from: 'g-root', to: 'g-b', kind: 'pass' }, { from: 'g-b', to: 'g-t', kind: 'pass' } ],
-  caption: '框線表示階層，只用來算權重；放進樹的只有 task。' })
+.p('呼叫方式是從 task 往上走，起點是 <code>NICE_0_LOAD</code>。有父層的那幾層乘上「我的權重 / 這一層的總權重」。最上層只乘「我的權重 / <code>NICE_0_LOAD</code>」，<b>不除以最上層的總權重</b>；最上層的競爭由樹本身處理。結果寫進 task 的 <code>h_load</code>，第 2 回的 vruntime 與 V 全部用它。')
+.fig({ type: 'table', id: 'g', cols: ['task', '算法', 'h_load'], rows: [
+    { id: 'g-a', cells: ['a1（A 權重 1024）', '1024/1024，再乘 1024/1024', '1024'] },
+    { id: 'g-t', cells: ['b1、b2、b3（B 權重 2048）', '1024/3072，再乘 2048/1024', '各約 682'] } ],
+  caption: '例：A 組 1 個 task，B 組 3 個，都是 nice 0。group entity 的權重怎麼來，見下一節。' })
 .p('權重改變時要保持公平：<code>reweight_eevdf()</code> 保住 lag、按比例縮放到期日，用第 2 回的移出再放回。tick 和換上 CPU 時會重算。')
 .conclude('<b>手法：把階層的結果預先算進葉子</b>，熱路徑只處理一層。',
   { proof: '<code>__enqueue_entity()</code> 只接受 task entity；<code>task_tick_fair()</code> 沿 parent 累乘後呼叫 <code>reweight_eevdf()</code>。', cite: [[F, 'weight = __calc_prop_weight(cfs_rq, se, weight);', 15365], [F, 'reweight_eevdf(cfs_rq, se, weight, se->on_rq);', 15362]] })
@@ -31,7 +28,7 @@ P.chapter({ series: __dirname + '/series.json', n: 6 })
   problem: 'cpu.weight 是整組的權重，但 runqueue 是每顆 CPU 一個。要把整組的權重拆到各 CPU 的 group entity 上。拆法決定了一組有很多 task 時能不能多拿。' })
 .p('每顆 CPU 的 group entity 權重由 <code>calc_group_shares</code> 算。7.4 有五種算法可切換，預設是 <code>concur</code>：先把 cpu.weight 乘上 <code>nr</code>，再依這顆 CPU 佔全組負載的比例分。')
 .code({ file: F, fn: 'static long calc_concur_shares(struct cfs_rq *cfs_rq)', focus: { nr: { has: 'int nr = min(tg_tasks(tg), tg_cpus(tg));', refs: ['cg-c'] }, call: 'return __calc_smp_shares(cfs_rq, nr * tg_shares, nr * tg_shares);' } })
-.p('<code>nr</code> 是 <code>min(組裡的 task 數, 可用 CPU 數)</code>。這台機器 2 顆，B 組有 3 個 task，所以 B 的有效權重是 2 倍。全部都綁在 CPU 1 上：')
+.p('<code>nr</code> 是 <code>min(tg_tasks(tg), tg_cpus(tg))</code>。<code>tg_tasks()</code> 不是數 task：它讀整組的 PELT <code>runnable_avg</code> 右移 10 位，至少 1，是「平均有幾個 task 可跑」的估計。這台機器 2 顆，B 組 3 個 task 一直可跑，所以 B 的有效權重是 2 倍。全部都綁在 CPU 1 上：')
 .fig({ type: 'table', id: 'cg', cols: ['設定', 'a1', 'b1、b2、b3 各', '依據'], rows: [
     { id: 'cg-0', cells: ['不分組', '25.0%', '25.0%', '4 個同權重 task'] },
     { id: 'cg-c', cells: ['concur，A=100 B=100', '33.3%', '22.2%', 'A:B = 1:2'], cls: 'hot' },
@@ -45,18 +42,19 @@ P.chapter({ series: __dirname + '/series.json', n: 6 })
 
 .section('替一般 task 保留一點時間', {
   goal: 'RT 迴圈不能完全餓死 fair task。',
-  problem: '類別順序是嚴格的。一個 FIFO 無窮迴圈永遠比 fair 優先，shell 就打不動了。舊做法是限制 RT 每秒最多跑 0.95 秒，但那會讓 RT 在沒有人要跑時也被停。要怎麼「只在有人被餓時」出手？' })
+  problem: '類別順序是嚴格的。一個 FIFO 無窮迴圈永遠比 fair 優先，shell 就打不動了。舊做法是限制 RT 每個週期能跑多久，但那會讓 RT 在沒有人要跑時也被停。要怎麼「只在有人被餓時」出手？' })
 .p('<b>deadline server</b>：一個假的 deadline entity，代表整個 fair class。deadline 類別比 RT 高，所以它在需要時能搶過 RT。開機時給每顆 CPU 每秒 50 ms：')
 .code({ file: DL, fn: 'void sched_init_dl_servers(void)', from: 'u64 runtime =  50 * NSEC_PER_MSEC;', to: 'setup_new_dl_entity(dl_se);', title: 'sched_init_dl_servers()（節錄：fair server）', focus: { rt: 'u64 runtime =  50 * NSEC_PER_MSEC;', pd: 'u64 period = 1000 * NSEC_PER_MSEC;', df: 'dl_se->dl_defer = 1;' } })
 .p('它被挑中時，不是執行自己，而是叫 fair class 挑一個 task 出來跑：')
 .code({ file: F, fn: 'fair_server_pick_task(struct sched_dl_entity *dl_se, struct rq_flags *rf)', focus: { p: 'return pick_task_fair(dl_se->rq, rf);' } })
 .p('<code>dl_defer = 1</code> 表示「先等」。fair 正常拿到時間時，<code>update_curr()</code> 裡的 <code>dl_server_update()</code> 把它記在 server 帳上，週期往後推，server 永遠不必出手。只有 fair 真的沒跑到，它才在期限快到時啟動。')
 .fig({ type: 'table', id: 'sv', cols: ['狀況', '一般迴圈拿到'], rows: [
-    { cells: ['FIFO 迴圈 + 一般迴圈，fair server 開（預設）', '5.5%'] },
-    { cells: ['同上，runtime 寫 0', '0.0%'], cls: 'bad' } ] })
-.aside('<p>舊的 <code>sched_rt_runtime_us</code> 還在，但預設和 period 同為 1000000，<code>sched_rt_runtime_exceeded()</code> 因此不節流 RT。保底改由 deadline server 負責，<code>sched_ext</code> 也有一個 <code>ext_server</code>。</p>', { kind: 'deep' })
+    { cells: ['FIFO 迴圈 + 一般迴圈，fair server 開（預設）', '5.2–5.5%'] },
+    { cells: ['同上，fair server runtime 寫 0', '0.0%'], cls: 'bad' },
+    { cells: ['再把 sched_rt_runtime_us 寫成 500000', '0.0%'], cls: 'bad' } ] })
+.aside('<p>舊的 <code>sched_rt_runtime_us</code> 這個 sysctl 還在。但節流 RT 的程式在 <code>CONFIG_RT_GROUP_SCHED</code> 裡面，B1 沒開，整段沒編進去。寫小它限制不了 RT（上表第三列）。保底靠 deadline server，<code>sched_ext</code> 也有一個 <code>ext_server</code>。</p>', { kind: 'deep' })
 .conclude('<b>手法：把「保底」做成一個有預算的虛擬排程實體</b>，沒被餓就不介入。',
-  { proof: '<code>apps/ch06-lab/starve.c</code>：5.5% 對 0.0%，關掉時 dmesg 印出 <code>Fair server disabled on CPU 1</code>。', cite: [[RT, 'int sysctl_sched_rt_runtime = 1000000;'], [RT, 'if (runtime >= sched_rt_period(rt_rq))'], [F, 'dl_server_update(&rq->fair_server, delta_exec);']] })
+  { proof: '<code>apps/ch06-lab/starve.c</code>：5.2–5.5% 對 0.0%，關掉時 dmesg 印出 <code>Fair server disabled on CPU 1</code>。', cite: [[RT, 'int sysctl_sched_rt_runtime = 1000000;'], [RT, '#ifdef CONFIG_RT_GROUP_SCHED', 986], [F, 'dl_server_update(&rq->fair_server, delta_exec);']] })
 
 .section('讓保底只在快來不及時出手', {
   goal: 'fair 正常拿到時間時，server 不插手；快到期限還沒拿到時才啟動。',
@@ -68,7 +66,7 @@ P.chapter({ series: __dirname + '/series.json', n: 6 })
 .fig({ type: 'memory', id: 'per', title: '一個 1000 ms 週期', regions: [ { id: 'r-bg', label: 'RT 佔著 CPU', sub: '0–950 ms', w: 8, cls: 'data' }, { id: 'r-srv', label: 'server', sub: '最後 50 ms', w: 2, cls: 'hot' } ],
   caption: 'RT 一直在跑時的樣子；寬度只是示意。' })
 .conclude('<b>手法：保底服務在最晚能啟動的時刻才啟動</b>（zero-laxity），把干擾壓到最小。',
-  { proof: '量到 5.5%，接近 50/1000；偏高的部分本次未追查。', cite: [[DL, 'dl_time_before(rq_clock(dl_se->rq),', 1174], [DL, 'dl_se->dl_defer_running = 1;', 1184]] })
+  { proof: '量到 5.2–5.5%，接近保底的 50/1000。未確認：多出的部分從哪來。查法是用 ftrace 記 <code>sched_switch</code>，量 server 每次實際跑多久。', cite: [[DL, 'dl_time_before(rq_clock(dl_se->rq),', 1174], [DL, 'dl_se->dl_defer_running = 1;', 1184]] })
 
 .section('讓排程政策能在執行時換掉', {
   goal: '用 BPF 程式實作排程器，寫錯時系統自己退回。',
