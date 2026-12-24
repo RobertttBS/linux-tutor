@@ -1,0 +1,116 @@
+'use strict';
+const path = require('path');
+const S = require('../../tools/code-story/scripts/story-lib.js');
+const P = S.project({ root: '/Volumes/LinuxSrc/linux', config: path.resolve(__dirname, '../../builds/b1/.config') });
+const r = (id, t) => `<span data-ref="${id}">${t}</span>`;
+const MOD = 'include/linux/module.h';
+const INIT = 'include/linux/init.h';
+const MAIN = 'kernel/module/main.c';
+
+P.chapter({ series: __dirname + '/series.json', n: 3 })
+.recall('上回看到 <code>tristate</code> 選項可以是 <code>y</code> 或 <code>m</code>。同一份 <code>.c</code> 要在兩種編法下都能啟動。')
+
+.section('讓同一行宣告在兩種編法下做不同的事', {
+  goal: 'driver 作者只寫一行 <code>module_init(fn)</code>，不用管自己會被怎麼編。',
+  problem: '課本把核心分成兩種：monolithic 把服務全部放進 kernel，microkernel 把服務放到使用者空間。Linux 選前者，但不想每加一個 driver 就重編整個核心。同一行程式要有兩種意思。' })
+.p('答案是前處理器。<code>module_init</code> 有兩個定義，由 <code>MODULE</code> 有沒有定義來選。第一個給內建用：')
+.code({ title: 'module.h（節錄：MODULE 沒定義的分支）', file: MOD, fn: '#ifndef MODULE', near: 80, end: '#define module_exit(x)	__exitcall(x);', focus: { i: '#define module_init(x)	__initcall(x);', e: '#define module_exit(x)	__exitcall(x);' },
+  note: '內建時 <code>module_exit</code> 的函式不會被呼叫：編進 vmlinux 的 driver 不能卸載。' })
+.p('第二個給 module 用：')
+.code({ file: MOD, fn: '/* Each module must use one module_init(). */', end: '___ADDRESSABLE(init_module, __initdata);', focus: {
+    chk: '{ return initfn; }', alias: '__attribute__((alias(#initfn)));' } })
+.p('它宣告一個固定名字 <code>init_module</code>，當成你的函式的<b>別名</b>。載入器只要找這個名字。前面那個沒人呼叫的 <code>__inittest</code> 是型別檢查：簽名不對就編譯失敗。')
+.p('<code>MODULE</code> 是誰定義的？Makefile 編 module 目的檔時加 <code>-DMODULE</code>。')
+.aside('<p>module 裡的 <code>core_initcall()</code>、<code>device_initcall()</code> 等分級巨集，全部退化成 <code>module_init()</code>。分級只對內建有意義。</p>', { kind: 'deep' })
+.conclude('<b>手法：用一個巨集把「怎麼啟動」從 driver 裡拿掉</b>，由建置方式決定。',
+  { proof: '<code>nm ch01who.ko</code>：<code>ch01who_init</code> 和 <code>init_module</code> 位址都是 <code>0000000000000008</code>。', cite: ['Makefile', 'KBUILD_CFLAGS_MODULE  := -DMODULE'] })
+
+.section('讓開機程式不用認識任何一個內建 driver', {
+  goal: '幾千個內建的初始化函式，在開機時依固定順序被呼叫。',
+  problem: '最直接的做法是寫一個函式，裡面列出每個 driver 的 init。這份清單要隨 <code>.config</code> 改變，而且每加一個 driver 都要改同一個檔案。' })
+.p('<code>__initcall(x)</code> 最後走到這個巨集。它把函式位址寫進一個<b>專用的 section</b>（目的檔裡有名字的一段）：')
+.code({ file: INIT, fn: '#define ____define_initcall(fn, __stub, __name, __sec)		\\', end: 'static_assert(__same_type(initcall_t, &fn));',
+  focus: { sec: 'asm(".section	\\"" __sec "\\", \\"a\\"		\\n"	\\', long: '".long	" __stringify(__stub) " - .	\\n"	\\' },
+  note: '<code>.long fn - .</code> 存的是「函式位址減這一格的位址」，4 位元組。比存 8 位元組指標省一半，也不需要重定位。' })
+.p('linker script 把各級 section 按數字順序排在一起，並在每級開頭放一個符號。開機時的迴圈只要從一個符號走到下一個：')
+.code({ file: 'init/main.c', fn: 'static void __init do_initcall_level(int level, char *command_line)', focus: {
+    loop: 'for (fn = initcall_levels[level]; fn < initcall_levels[level+1]; fn++)', call: 'do_one_initcall(initcall_from_entry(fn));' } })
+.fig({ type: 'memory', id: 'sec', title: 'initcall 表', regions: [
+    { id: 's1', label: 'early…core', w: 3, cls: 'dim' }, { id: 's5', label: 'arch…fs', w: 4, cls: 'info' },
+    { id: 's6', label: 'level 6 device', sub: '1164 項', w: 8, cls: 'data' }, { id: 's7', label: 'late', w: 3, cls: 'info' } ],
+  ptrs: [ { id: 'p0', label: '__initcall_start', at: 's1' }, { id: 'p6', label: '__initcall6_start', at: 's6' }, { id: 'pe', label: '__initcall_end', at: 's7:end' } ],
+  caption: '寬度只是示意。loop_init 是 level 6 裡的一項。' })
+.p('<code>module_init</code> 對應 level 6（<code>device_initcall</code>）。同一級內的順序由連結順序決定。所以 driver 之間有相依時，不能只靠「我寫在後面」。')
+.aside('<p>查開機卡在哪個 initcall：kernel 參數 <code>initcall_debug</code> 會印出每一個的名字、回傳值和耗時。</p>', { kind: 'note' })
+.conclude('<b>手法：讓 linker 收集清單</b>。每個檔案自己登記，中央迴圈只認得起點和終點。',
+  { proof: 'B1 的表有 1963 項，level 6 有 1164 項。<code>System.map</code> 有 <code>__initcall__kmod_loop__716_2241_loop_init6</code>。GDB 停在 <code>loop_init</code>，呼叫者依序是 <code>do_one_initcall</code>、<code>do_initcall_level</code>、<code>do_initcalls</code>。' })
+
+.section('讓執行中的核心接上新的程式', {
+  goal: '<code>insmod</code> 之後，module 的初始化函式在核心裡執行。',
+  problem: '開機那個迴圈早就跑完了。這次要在執行中把 <code>.ko</code> 讀進核心、配置記憶體、把它對核心符號的引用接上，最後呼叫 <code>init_module</code>。' })
+.p('<code>insmod</code> 用 <code>finit_module</code> system call 交出檔案。<code>load_module()</code> 做完配置和重定位後，呼叫這個函式：')
+.code({ file: MAIN, fn: 'static noinline int do_init_module(struct module *mod)', from: '/* Start the module */', to: 'mod->state = MODULE_STATE_LIVE;',
+  focus: { init: 'ret = do_one_initcall(mod->init);', fail: 'if (ret < 0) {', live: 'mod->state = MODULE_STATE_LIVE;' } })
+.p('呼叫端和內建時是同一個 <code>do_one_initcall()</code>。它還會檢查你的函式有沒有改壞 preempt 計數或忘記開中斷。<code>init</code> 回傳負的 errno，module 就整個退掉。所以<b>失敗路徑要自己把已經註冊的東西撤銷</b>，因為 <code>module_exit</code> 不會被呼叫。')
+.p('用一個小 module 看實際情況（<code>apps/ch01-lab/ch01who.c</code>）。它在 init 裡印 <code>CurrentEL</code> 和呼叫堆疊：')
+.fig({ type: 'chain', id: 'ld', title: 'module 的 init 是怎麼被叫到的', items: [
+  { id: 'l0', fn: '__arm64_sys_finit_module()', depth: 0, note: 'system call' },
+  { id: 'l1', fn: 'init_module_from_file()', depth: 1 },
+  { id: 'l2', fn: 'do_init_module()', depth: 2 },
+  { id: 'l3', fn: 'do_one_initcall()', depth: 3, note: '內建時也經過它' },
+  { id: 'l4', fn: 'ch01who_init()', depth: 4, cls: 'hot', note: 'CurrentEL=1，和核心同一層' } ] })
+.p('module 不是另一個 process。它和核心同一個權限層、同一個位址空間。它的一個野指標就能弄壞整台機器。這是 monolithic 和 microkernel 的實際差別：<b>module 只分開了「何時載入」，沒有分開「誰能碰誰」</b>。')
+.aside('<p><code>__init</code> 標記的函式放在 <code>.init.text</code>，init 成功後記憶體會釋放。不要讓執行期還會走到的程式指向它。建置時的 <code>modpost</code> 會檢查 section mismatch。</p>', { kind: 'warn' })
+.conclude('內建和 module 最後都經過 <code>do_one_initcall()</code>。差別只在誰找到函式、何時呼叫。',
+  { proof: '<code>insmod ch01who.ko</code> 的輸出：<code>ch01 CurrentEL=1</code>、<code>caller of init: do_one_initcall+0x5c</code>，堆疊往上是 <code>do_init_module</code>、<code>init_module_from_file</code>。' })
+
+.section('讓對不上的 module 進不來', {
+  goal: '用別的版本或設定編出來的 module 會被拒絕。',
+  problem: 'module 直接用核心的結構和函式。上回看到，結構的欄位會隨 <code>.config</code> 增減。偏移對不上時，module 會寫到錯的欄位。這必須在載入時擋下。' })
+.p('<code>.ko</code> 裡帶著一個描述字串（version magic）。載入時比對：')
+.code({ file: MAIN, fn: 'static int check_modinfo(struct module *mod, struct load_info *info, int flags)', from: '} else if (!same_magic(modmagic, vermagic, info->index.vers)) {', to: 'return -ENOEXEC;', toNear: 2672,
+  focus: { m: 'pr_err("%s: version magic \'%s\' should be \'%s\'\\n",' } })
+.p('另一道限制是符號。module 只能用核心明確 export 的函式。<code>EXPORT_SYMBOL_GPL</code> 的那些還要求 module 宣告 GPL 相容授權：')
+.code({ file: MAIN, fn: 'if (!fsa->gplok && (sym_flags & KSYM_FLAG_GPL_ONLY))', end: 'if (!fsa->gplok && (sym_flags & KSYM_FLAG_GPL_ONLY))', focus: { g: 'if (!fsa->gplok && (sym_flags & KSYM_FLAG_GPL_ONLY))' } })
+.p('核心<b>不保證</b>這些 export 的介面在版本之間穩定。樹外的 module 要跟著每個版本修。樹裡的 driver 由改介面的人一起改。')
+.conclude('module 的門檻是兩個：version magic 要一致，用到的符號要有 export 而且授權相符。',
+  { proof: '把 <code>.ko</code> 裡的 <code>7.4.0</code> 改成 <code>7.4.9</code> 再 <code>insmod</code>。dmesg 印 <code>version magic \'7.4.9 SMP preempt mod_unload aarch64\' should be \'7.4.0 SMP preempt mod_unload aarch64\'</code>，insmod 回報 <code>invalid module format</code>。', cite: ['Documentation/process/stable-api-nonsense.rst', 'You think you want a stable kernel interface'] })
+
+.section('讓失敗的初始化不留下殘骸', {
+  goal: '<code>init</code> 中途失敗時，之前登記過的東西全部收回。',
+  problem: 'init 函式通常要連續登記好幾樣東西：裝置節點、區塊裝置號、記憶體。第三步失敗時，前兩步已經讓別人看得到了。' })
+.p('看一個真的 driver：loop 裝置的 <code>loop_init()</code>。它先登記 misc 裝置，再登記區塊裝置號：')
+.code({ file: 'drivers/block/loop.c', fn: 'static int __init loop_init(void)', from: 'err = misc_register(&loop_misc);', to: 'return err;', toNear: 2207, near: 2150,
+  focus: { m: 'err = misc_register(&loop_misc);', b: 'if (__register_blkdev(LOOP_MAJOR, "loop", loop_probe)) {', g: 'goto misc_out;', u: 'misc_deregister(&loop_misc);' } })
+.p('失敗時用 <code>goto</code> 跳到對應的清理標籤。標籤排列順序<b>和登記順序相反</b>，所以跳到任何一個，之後自然掉進更早的清理。這是整個核心的慣用法。')
+.p('核心端收到負值後，整個 module 被移除。<code>module_exit</code> 不會跑：')
+.fig({ type: 'table', id: 'fail', title: 'insmod ch01fail.ko（init 回傳 -ENODEV）', cols: ['觀察', '結果'], rows: [
+  { cells: ['dmesg', '<code>ch01 fail: init returns -ENODEV</code>'] },
+  { cells: ['<code>insmod</code> 的結束碼', '19（<code>ENODEV</code>）'] },
+  { cells: ['<code>/proc/modules</code> 裡有沒有它', '沒有（0 行）'] },
+  { cells: ['<code>ch01 fail: exit called</code>', '沒有出現'] } ] })
+.p('另外兩個細節。第一，<code>do_one_initcall()</code> 會比對呼叫前後的 preempt 計數，不一致就 <code>WARN</code> 並修正。它抓的是「拿了鎖沒放就返回」。第二，回傳正值不會讓載入失敗，只會印 <code>suspiciously returned</code> 的警告。失敗一律回傳負的 errno。')
+.conclude('<b>手法：用反向排列的 <code>goto</code> 標籤清理</b>，讓每一步失敗只有一條路。',
+  { proof: '上表是 <code>apps/ch01-lab/lab.sh</code> 的輸出摘要：<code>ch01 insmod ch01fail exit status=19</code>、<code>ch01 ch01fail in /proc/modules: 0</code>。' })
+
+.section('讓只用一次的程式用完就還', {
+  goal: '知道 <code>__init</code> 的函式開機後去哪裡了，以及為什麼不能留著它的指標。',
+  problem: '幾千個初始化函式只跑一次。它們的程式和資料一直佔著記憶體，就浪費了。可是如果丟掉，任何還指向它們的指標都會指到垃圾。' })
+.p('<code>__init</code> 只是一個屬性：把函式放到 <code>.init.text</code> 這個 section。linker script 把所有 init section 排在 <code>__init_begin</code> 和 <code>__init_end</code> 之間。開機尾聲整段釋放：')
+.code({ file: 'init/main.c', fn: 'static int __ref kernel_init(void *unused)', from: 'async_synchronize_full();', to: 'mark_readonly();', title: 'kernel_init()（節錄）',
+  focus: { sync: 'async_synchronize_full();', free: 'free_initmem();', ro: 'mark_readonly();' } })
+.p('順序很重要。先等所有非同步的初始化做完，再釋放。不然某個工作可能正在執行即將消失的程式。釋放之後才把核心的程式和唯讀資料改成唯讀。')
+.p('module 走同樣的路：<code>do_init_module()</code> 成功後，把 module 的 init 區段排入延後釋放。')
+.p('這給你兩條不變量。')
+.fig({ type: 'table', id: 'initrule', cols: ['不能做', '為什麼'], rows: [
+  { cells: ['把 <code>__init</code> 函式存進執行期還會用的函式指標表', '開機後指標指向已釋放的記憶體'] },
+  { cells: ['執行期的函式呼叫 <code>__init</code> 函式', '同上；建置時 <code>modpost</code> 報 section mismatch'] } ] })
+.aside('<p>section mismatch 是建置時的警告，不是錯誤。自己的 patch 要沒有新增任何一條。<code>__ref</code> 是告訴 <code>modpost</code> 這個引用是故意的。</p>', { kind: 'deep' })
+.conclude('<b>手法：按生命週期分區放</b>，整區一起丟掉，不用一個一個追蹤。',
+  { proof: 'GDB 在第一次 <code>vfs_read</code>：<code>loop_init</code> 的位址落在 <code>__init_begin</code> 和 <code>__init_end</code> 之間（<code>ch01 loop_init in init section: 1</code>）。開機訊息有 <code>Freeing unused kernel memory: 4416K</code>。' })
+
+.verify('<p>跑 <code>apps/ch01-lab/lab.sh</code>（module 路徑）和 <code>verify/run.sh ch01-initcall-b1</code>（內建路徑）：</p>' +
+  '<pre>ch01 CurrentEL=1\nch01 caller of init: do_one_initcall+0x5c/0x380\nch01 built-in: stopped in loop_init, initcall count=1963, device level=1164\nch01 caller 1: do_one_initcall\nch01 caller 2: do_initcall_level\nch01 caller 3: do_initcalls</pre>' +
+  '<p>對照目標：兩條路都收斂到 <code>do_one_initcall()</code>，往上一層不同。</p>')
+.next('driver 在 init 裡通常做一件事：把一組函式指標交給某個子系統。之後的呼叫都經過指標。下回學怎麼追它。')
+.emit();

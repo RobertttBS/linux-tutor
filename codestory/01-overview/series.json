@@ -1,0 +1,192 @@
+{
+  "title": "Ch1 系統全貌與讀原始碼的方法",
+  "subtitle": "幾千萬行、設定可裁剪的核心，要從哪裡讀起",
+  "gist": "先知道 kernel 在哪一層跑、哪些程式碼真的被編進來，再沿著函式指標和被改寫的指令找到實際執行的那一行。",
+  "intro": "<p>這一章不深入任何子系統。它給你五個讀原始碼時一直會用到的判斷：現在在哪個權限層、這段程式有沒有進映像、它是開機啟動還是後來插入、這個函式指標指到誰、這個 <code>if</code> 執行時長什麼樣。貫穿的例子是一次 <code>read()</code>。版本是 Linux 7.4、arm64。</p>",
+  "variant": "Linux 7.4（87b69755cfd3），arm64，build B1（kernel/b1.config），QEMU TCG",
+  "map": {
+    "type": "flow",
+    "id": "map",
+    "nodes": [
+      {
+        "id": "el",
+        "label": "進入 kernel",
+        "sub": "哪一層、哪一個入口",
+        "kind": "hw",
+        "col": 1,
+        "row": 1,
+        "ch": 1
+      },
+      {
+        "id": "cfg",
+        "label": "Kconfig / Kbuild",
+        "sub": "哪些程式碼在映像裡",
+        "kind": "note",
+        "col": 2,
+        "row": 1,
+        "ch": 2
+      },
+      {
+        "id": "mod",
+        "label": "module_init",
+        "sub": "內建或事後插入",
+        "kind": "code",
+        "col": 3,
+        "row": 1,
+        "ch": 3
+      },
+      {
+        "id": "ops",
+        "label": "函式指標",
+        "sub": "read() 最後跑到誰",
+        "kind": "code",
+        "col": 1,
+        "row": 2,
+        "ch": 4
+      },
+      {
+        "id": "key",
+        "label": "static key",
+        "sub": "開機後改寫的指令",
+        "kind": "code",
+        "col": 2,
+        "row": 2,
+        "ch": 5
+      }
+    ],
+    "edges": [
+      {
+        "from": "el",
+        "to": "ops",
+        "kind": "call",
+        "label": "read()"
+      },
+      {
+        "from": "cfg",
+        "to": "mod",
+        "kind": "pass"
+      },
+      {
+        "from": "cfg",
+        "to": "ops",
+        "kind": "pass"
+      },
+      {
+        "from": "ops",
+        "to": "key",
+        "kind": "pass"
+      }
+    ]
+  },
+  "lab": {
+    "title": "改一個字，看指令跟著改",
+    "html": "<p><code>apps/ch01-lab/ch01key.c</code> 有一個預設關閉的 static key。<code>demo()</code> 用 <code>static_branch_unlikely()</code> 判斷它。</p><ol><li>先跑一次：<code>apps/ch01-lab/lab.sh</code>。它編 module、開 <code>B1</code>、載入、印出結果、關機。記下 <code>ch01 demo+0x08</code> 那一行。</li><li>把 <code>static_branch_unlikely</code> 改成 <code>static_branch_likely</code>。</li><li>先猜：key 關閉時，那個位置還是 <code>nop</code> 嗎？打開後變成什麼？</li><li>再跑一次 <code>apps/ch01-lab/lab.sh</code>。做完改回來。</li></ol><p>arm64 的 <code>nop</code> 編碼是 <code>d503201f</code>。以 <code>14</code> 開頭的是無條件跳躍 <code>b</code>。</p>",
+    "answer": "<pre>unlikely（原本）  ch01 demo+0x08: d503201f -> 14000002\nlikely  （改後）  ch01 demo+0x08: 14000003 -> d503201f</pre><p>兩次 <code>demo(5)</code> 都是先印 5，打開 key 後印 16。行為相同，指令相反。</p><p><code>likely</code> 的意思是「條件成立時的程式放在直線路徑上」。key 預設是假，所以一開始必須有一條 <code>b</code> 跳過那段程式。打開 key 後，這條 <code>b</code> 換成 <code>nop</code>，直接往下走。</p>"
+  },
+  "chapters": [
+    {
+      "n": 1,
+      "slug": "where-it-runs",
+      "title": "kernel 在哪一層跑",
+      "goal": "看清楚 user 程式從哪裡進入 kernel，以及 kernel 開機後停在哪個權限層。",
+      "done": "你能說出 read() 從 EL0 走到 vfs_read 經過哪些函式，並判斷一台 arm64 機器上的 kernel 在 EL1 還是 EL2。",
+      "status": "written",
+      "predict": {
+        "q": "作業系統課說 user 在 EL0、kernel 在 EL1。CPU 還有一層給虛擬機管理程式用的 EL2。開機時 CPU 在 EL2，kernel 應該怎麼做？",
+        "a": "不一定降到 EL1。CPU 支援 VHE 時，arm64 的 Linux 整個留在 EL2 跑。不支援時才降到 EL1，只在 EL2 留一小段入口程式。"
+      },
+      "minutes": 12,
+      "conclusions": [
+        "system call 的門只有一個：例外向量。號碼經過範圍檢查後索引 sys_call_table，之後才進入跨架構的程式。",
+        "開機一律先整理出一個 EL1 環境，另外用 __boot_cpu_mode 記住 EL2 可不可用。",
+        "kernel 在哪一層是開機時決定的：有 VHE 在 EL2，否則在 EL1。課本的「kernel = EL1」只對一部分機器成立。",
+        "手法：邊界上只檢查一次，並用型別標出「還沒被信任」的指標。任何來自使用者的長度、索引、指標都要先過檢查。",
+        "「能不能用 EL2」是全機一起的屬性。任一顆 CPU 不同，就當成不能用。"
+      ]
+    },
+    {
+      "n": 2,
+      "slug": "what-gets-built",
+      "title": "哪些程式碼真的在映像裡",
+      "goal": "拿到一個檔案或一段 #ifdef，能判斷它有沒有進你的 kernel。",
+      "done": "你能從目錄猜到子系統、用 MAINTAINERS 找負責人，並用 .config 解釋某個 .o 為什麼存在或不存在。",
+      "status": "written",
+      "predict": {
+        "q": "原始碼樹有三萬多個 .c 檔。用 arm64 的預設設定編一次，大約多少會被編進去？",
+        "a": "本章量到 B1 編出 4326 個，大約九分之一。其餘被 Kconfig 選項、架構目錄或 module 選項擋掉。"
+      },
+      "minutes": 12,
+      "conclusions": [
+        "目錄回答「哪一層」，MAINTAINERS 回答「哪個子系統、找誰」。",
+        "手法：把「要不要」做成資料，Makefile 只寫 obj-$(CONFIG_X) += x.o。新增 driver 時不用改任何中央清單。",
+        "讀任何函式前先問：這個 build 的 .config 是什麼。沒有 .config，原始碼只是一組可能性。",
+        "Kconfig 的相依是硬限制：你寫的值只是要求。最後以 .config 為準。",
+        "讀原始碼的索引應該由 build 產生，不是由整棵樹猜。"
+      ]
+    },
+    {
+      "n": 3,
+      "slug": "builtin-or-module",
+      "title": "內建或事後插入的同一份程式",
+      "goal": "讓同一份 driver 程式碼能開機就啟動，也能在執行中插入。",
+      "done": "你能說出 module_init 在兩種編法下各展開成什麼，以及哪一段核心程式會呼叫它。",
+      "status": "written",
+      "predict": {
+        "q": "driver 的最後一行是 module_init(loop_init)。編進 vmlinux 時沒有人會插入它，那誰呼叫 loop_init？",
+        "a": "巨集把函式位址放進一個專用的 linker section。開機時一個迴圈把整個 section 走一遍，逐一呼叫。"
+      },
+      "minutes": 12,
+      "conclusions": [
+        "手法：用一個巨集把「怎麼啟動」從 driver 裡拿掉，由建置方式決定。",
+        "手法：讓 linker 收集清單。每個檔案自己登記，中央迴圈只認得起點和終點。",
+        "內建和 module 最後都經過 do_one_initcall()。差別只在誰找到函式、何時呼叫。",
+        "module 的門檻是兩個：version magic 要一致，用到的符號要有 export 而且授權相符。",
+        "手法：用反向排列的 goto 標籤清理，讓每一步失敗只有一條路。",
+        "手法：按生命週期分區放，整區一起丟掉，不用一個一個追蹤。"
+      ]
+    },
+    {
+      "n": 4,
+      "slug": "follow-the-pointer",
+      "title": "沿著函式指標找到實作",
+      "goal": "看到 file->f_op->read_iter(...) 時，能找出實際被呼叫的函式。",
+      "done": "你能從呼叫點找到型別、從指派點找到實例，並用一個 module 或 GDB 確認答案。",
+      "status": "written",
+      "predict": {
+        "q": "對一個檔案呼叫 read()，核心裡的 vfs_read 只寫著 file->f_op->read_iter。f_op 這個指標是什麼時候填進去的？",
+        "a": "在 open 的時候。open 把 inode 上的 file_operations 指標抄進 struct file。之後的 read 只照著指標走。"
+      },
+      "minutes": 12,
+      "conclusions": [
+        "呼叫點給你兩個線索：型別是 struct file_operations，欄位是 read 或 read_iter。接下來找誰填了這個型別。",
+        "追函式指標分兩步：找指派點，再找指派的值。搜 f_op =、i_fop =、replace_fops。",
+        "靜態找候選，動態定答案。函式指標換來可擴充性，代價是只看原始碼時呼叫目標不唯一。",
+        "手法：用一個呼叫端拒絕模糊的組合，而不是猜該用哪一個。",
+        "不確定指標指誰時，跑一次並記錄，比讀完所有實作可靠。",
+        "指標可能走一段參數才被呼叫。呼叫點看不到欄位時，就追那個指標的型別。"
+      ]
+    },
+    {
+      "n": 5,
+      "slug": "patched-at-runtime",
+      "title": "執行中的指令和原始碼不一樣",
+      "goal": "知道原始碼裡的一個 if，在記憶體裡可能是一條 nop 或一條跳躍。",
+      "done": "你能讀懂 static_branch_unlikely，說出打開開關時哪條指令被改寫，以及 static_call 在這個 build 上是什麼。",
+      "status": "written",
+      "predict": {
+        "q": "kernel 裡散布著大量 tracepoint，平常全部關閉。每個都寫成讀一個全域變數再比較，代價在哪裡？怎麼省掉？",
+        "a": "代價是每次都要載入變數、比較、分支，還佔 cache。Linux 把分支編成一條 nop 或 b，打開開關時直接改寫那條指令。"
+      },
+      "minutes": 12,
+      "conclusions": [
+        "問題不是「怎麼讓比較更快」，而是怎麼讓比較消失。",
+        "手法：把很少改變的資料編進指令。讀取端沒有載入，代價移到修改端。",
+        "修改端要能睡眠，成本是改指令加上打擾全部 CPU；讀取端只執行一條 nop 或 b。",
+        "static_call 是介面，不是保證。實際是直接呼叫還是間接呼叫，看架構和 .config。",
+        "手法：有多個使用者就計數，讓「最後一個人關燈」由機制保證。",
+        "原始碼、映像、記憶體是三個版本。差異來自有紀錄的改寫機制，每一種都查得到。",
+        "手法：讓每個使用點登記自己，再一次排序建索引。跟第 3 回的 initcall 表是同一招。"
+      ]
+    }
+  ]
+}
