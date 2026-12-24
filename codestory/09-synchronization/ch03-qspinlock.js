@@ -1,0 +1,104 @@
+'use strict';
+const C = require('./common.js');
+const P = C.b1(); const r = C.r;
+const T = 'include/asm-generic/qspinlock_types.h';
+const G = 'include/asm-generic/qspinlock.h';
+const Q = 'kernel/locking/qspinlock.c';
+const QH = 'kernel/locking/qspinlock.h';
+const WALK = 'codeviz 的逐步頁面';
+const word = (tail, pend, lck, note, name) => ({ name, note, regions: [
+  { id: 'q-tail', label: 'tail', sub: tail, w: 8, cls: tail === '0' ? 'dim' : 'hot' },
+  { id: 'q-pend', label: 'pending', sub: pend, w: 4, cls: pend === '0' ? 'dim' : 'meta' },
+  { id: 'q-lock', label: 'locked', sub: lck, w: 4, cls: lck === '0' ? 'dim' : 'data' } ] });
+
+P.chapter({ series: C.series, n: 3 })
+.recall('上回說到，release 寫入配 acquire 讀取，就能把資料安全地交給另一顆 CPU。現在用它做一把很多 CPU 搶的鎖。')
+
+.section('讓等待者不要一起敲同一條 cache line', {
+  goal: '把鎖的狀態壓進 4 個位元組，同時記得下「誰持有」「有沒有人緊接著等」「隊尾是誰」。',
+  problem: '課本的 test-and-set 鎖，所有等待者都不停對同一個變數做原子寫入。每次寫入都要把那條 cache line 搶過來，等的人越多，持有者放鎖越慢。而且誰搶到全憑運氣。排隊可以解決，但佇列通常要指標，而 <code>spinlock_t</code> 嵌在無數結構裡，不能變大。' })
+.p('kernel 的 spinlock 在 arm64 上是 <b>qspinlock</b>（queued spinlock）。整把鎖是一個 32 位元的值，用 union 切成幾塊：')
+.code({ file: T, fn: 'typedef struct qspinlock {', from: 'typedef struct qspinlock {', to: '} arch_spinlock_t;', skip: [['#else', '#endif', 30]], title: 'arch_spinlock_t（節錄：little-endian）', focus: {
+    val: { has: 'atomic_t val;', refs: ['q-tail', 'q-pend', 'q-lock'] }, lk: { has: 'u8	locked;', refs: ['q-lock'] }, pd: { has: 'u8	pending;', refs: ['q-pend'] }, tl: { has: 'u16	tail;', refs: ['q-tail'], near: 30 } } })
+.fig({ type: 'memory', id: 'w', title: '鎖字的三欄（高位在左）', states: [
+  word('0', '0', '0', '沒人持有：值是 0x000000。', '空'),
+  word('0', '0', '1', '一個持有者：0x000001。', '持有'),
+  word('0', '1', '1', '一個持有者加一個「下一位」：0x000101。', '持有+pending'),
+  word('cpu 2', '1', '1', '再來一個，開始排隊：0x0c0101。', '有佇列') ] })
+.p(`${r('q-lock', 'locked')} 佔 bit 0–7。${r('q-pend', 'pending')} 佔 bit 8–15。${r('q-tail', 'tail')} 佔 bit 16–31：低 2 bit 是「第幾個節點」，其餘是 <b>CPU 編號加 1</b>（0 要留給「沒有佇列」）。`)
+.aside('<p>只需要 1 bit 的 pending 給整個位元組，是為了能用普通的 byte 寫入清掉它。<code>CONFIG_NR_CPUS</code> 到 16K 以上時，pending 縮成 1 bit，tail 讓出空間。</p>', { kind: 'deep' })
+.conclude('<b>鎖本身不存指標。</b>隊尾用「CPU 編號 + 巢狀層數」編成 18 bit，整把鎖仍是 4 位元組。',
+  { proof: '<code>sizeof(raw_spinlock_t)</code> 在 B1 是 4（<code>verify/run.sh ch09-size-b1</code>）；B2 因為多了除錯欄位是 64。' })
+
+.section('讓沒人搶時只花一次原子操作', {
+  goal: '無競爭的加鎖和解鎖盡量便宜。',
+  problem: '絕大多數時候鎖是空的。排隊機制再好，都不能讓這個情況付出代價。' })
+.code({ file: G, fn: 'static __always_inline void queued_spin_lock(struct qspinlock *lock)', focus: {
+    cas: { has: 'if (likely(atomic_try_cmpxchg_acquire(&lock->val, &val, _Q_LOCKED_VAL)))', refs: ['p3'] }, slow: 'queued_spin_lock_slowpath(lock, val);' } })
+.p('一個 <code>cmpxchg</code>：整個字是 0 就改成 1。帶 <b>acquire</b>，所以臨界區裡的存取不會跑到拿鎖之前。失敗時把讀到的舊值交給 slowpath。')
+.code({ file: G, fn: 'static __always_inline void queued_spin_release(struct qspinlock *lock)', focus: { rel: { has: 'smp_store_release(&lock->locked, 0);', refs: ['p2'] } } })
+.p('解鎖只寫 <code>locked</code> 那<b>一個位元組</b>，不需要 RMW。<code>pending</code> 和 <code>tail</code> 可能正被別人改，按位元組寫就不會互相覆蓋。帶 release，和下一位的 acquire 配對。')
+.fig({ type: 'flow', id: 'pair', title: '鎖就是一對 release / acquire', nodes: [
+    { id: 'p1', label: 'CPU0 臨界區', col: 1, row: 1, kind: 'mem' }, { id: 'p2', label: 'release：locked = 0', col: 1, row: 2, kind: 'code' },
+    { id: 'p3', label: 'acquire：拿到鎖', col: 2, row: 2, kind: 'code' }, { id: 'p4', label: 'CPU1 臨界區', col: 2, row: 3, kind: 'mem' } ],
+  edges: [ { from: 'p1', to: 'p2', kind: 'pass' }, { from: 'p2', to: 'p3', kind: 'data' }, { from: 'p3', to: 'p4', kind: 'pass' } ] })
+.aside('<p>常見錯法：以為「unlock 加 lock」等於完整屏障。它只保證同一把鎖的持有者之間看得到彼此的臨界區。要讓沒拿這把鎖的第三顆 CPU 也看到同樣順序，kernel 另有 <code>smp_mb__after_unlock_lock()</code> 這類工具。</p>', { kind: 'deep' })
+.conclude('快路徑是一次 <code>cmpxchg_acquire</code>，解鎖是一次 byte 的 release 寫入。',
+  { proof: '量測中只有一個持有者時鎖字是 <code>0x000001</code>，全部放掉後是 <code>0x000000</code>。' })
+
+.section('讓第二位不必進佇列', {
+  goal: '只有一個持有者、一個等待者時，不要動用佇列節點。',
+  problem: '這是最常見的競爭型態。進佇列要碰另一條 cache line（自己的節點），划不來。第二位只需要在鎖字上留個記號：「下一個是我」。' })
+.code({ file: Q, fn: 'void __lockfunc queued_spin_lock_slowpath(struct qspinlock *lock, u32 val)', from: 'if (val & ~_Q_LOCKED_MASK)', to: 'return;', toNear: 228, title: 'slowpath（節錄 1：pending 路徑）',
+  skip: [['/*', '*/', 184, 188], ['/*', '*/', 191, 197], ['/*', '*/', 207, 217]],
+  focus: { q: 'goto queue;', set: { has: 'val = queued_fetch_set_pending_acquire(lock);', refs: ['k-set'] }, wait: { has: 'smp_cond_load_acquire(&lock->locked, !VAL);', refs: ['k-rel'] }, take: { has: 'clear_pending_set_locked(lock);', refs: ['k-take'] } } })
+.p('第一行：已經有 pending 或 tail，代表人多了，直接排隊。否則用 <code>fetch_or</code> 原子地設 pending，同時拿回舊值。舊值若顯示有別人搶先，就把自己設的 pending 清掉，改去排隊。')
+.p('接著用上一回的 <code>smp_cond_load_acquire()</code> 等 <code>locked</code> 變 0。最後 <code>clear_pending_set_locked()</code> 用一次 16 位元寫入把 <code>(pending=1, locked=0)</code> 換成 <code>(0, 1)</code>。這時只有自己能做這件事，所以不需要 cmpxchg。')
+.code({ file: QH, fn: 'static __always_inline void clear_pending_set_locked(struct qspinlock *lock)', near: 85, focus: { w: 'WRITE_ONCE(lock->locked_pending, _Q_LOCKED_VAL);' } })
+.fig({ type: 'table', id: 'pend', cols: ['步驟', '鎖字 (tail, pending, locked)'], rows: [
+    { cells: ['CPU0 持有', '(0, 0, 1)'] }, { id: 'k-set', cells: ['CPU1 設 pending，開始等', '(0, 1, 1)'], cls: 'hot' },
+    { id: 'k-rel', cells: ['CPU0 放鎖', '(0, 1, 0)'] }, { id: 'k-take', cells: ['CPU1 接手', '(0, 0, 1)'], cls: 'ok' } ] })
+.aside('<p>slowpath 開頭還有兩件事：虛擬機的 <code>virt_spin_lock()</code> 特例，以及看到 <code>(0,1,0)</code>（交接進行中）時先有限次數地等一下。後者限次數是為了保證前進。</p>', { kind: 'deep' })
+.conclude('第二位只在鎖字上設一個 bit，<b>整段不碰任何佇列節點</b>。',
+  { proof: 'CPU1 加入後量到 <code>val=0x000101</code>：<code>pending=1</code>、<code>tail_cpu=-1</code>。' })
+
+.section('讓第三位以後各等各的', {
+  goal: '更多等待者排成隊，每顆 CPU 只盯著<b>自己的</b>變數。',
+  problem: '第三位如果也盯鎖字，又回到大家敲同一條 cache line。MCS 鎖的想法：每個等待者準備一個節點，前一位交棒時寫你的節點。節點要放哪裡？不能在拿鎖時配置記憶體。' })
+.p('答案是每顆 CPU 預先放好 4 個。task、softirq、hardirq、NMI 最多巢狀四層，每層最多同時在等一把 spinlock：')
+.code({ file: Q, fn: 'static DEFINE_PER_CPU_ALIGNED(struct qnode, qnodes[_Q_MAX_NODES]);', end: 'qnodes[_Q_MAX_NODES]);', title: 'per-CPU 節點' })
+.code({ file: Q, fn: 'void __lockfunc queued_spin_lock_slowpath(struct qspinlock *lock, u32 val)', from: 'node = this_cpu_ptr(&qnodes[0].mcs);', to: 'arch_mcs_spin_lock_contended(&node->locked);',
+  skip: [['if (unlikely(idx >= _Q_MAX_NODES)) {', 'lockevent_cond_inc'], ['if (queued_spin_trylock(lock))', 'goto release;', 278], ...C.comments(Q, 'lockevent_cond_inc(lock_use_node2', 'arch_mcs_spin_lock_contended(&node->locked);', 264)], title: 'slowpath（節錄 2：入隊）',
+  focus: { idx: 'idx = node->count++;', tail: { has: 'tail = encode_tail(smp_processor_id(), idx);', refs: ['n-word'] }, wmb: 'smp_wmb();', x: { has: 'old = xchg_tail(lock, tail);', refs: ['n-word'] }, link: { has: 'WRITE_ONCE(prev->next, node);', refs: ['n-next'] }, spin: { has: 'arch_mcs_spin_lock_contended(&node->locked);', refs: ['n-b'] } } })
+.p('順序很重要。先把節點初始化（<code>locked=0, next=NULL</code>），下 <code>smp_wmb()</code>，才用 <code>xchg_tail()</code> 把自己公開成新隊尾。別人一看到 tail 就可能寫你的 <code>next</code>，晚初始化會把它蓋掉。')
+.p('<code>xchg_tail()</code> 一次完成「我是新隊尾」和「告訴我舊隊尾是誰」。有前一位時，把自己接到他的 <code>next</code>，然後<b>在自己的 <code>node-&gt;locked</code> 上等</b>。')
+.fig({ type: 'flow', id: 'mcs', title: '隊伍裡有 CPU2、CPU3', nodes: [
+    { id: 'n-word', label: '鎖字', sub: 'tail → CPU3 節點', col: 1, row: 1, kind: 'mem' },
+    { id: 'n-a', label: 'CPU2 節點（隊首）', sub: '盯鎖字', col: 1, row: 2, kind: 'mem' },
+    { id: 'n-b', label: 'CPU3 節點', sub: '盯自己的 locked', col: 2, row: 2, kind: 'mem' } ],
+  edges: [ { from: 'n-a', to: 'n-b', kind: 'data', label: 'next', id: 'n-next' }, { from: 'n-word', to: 'n-b', kind: 'pass', route: 'hv', label: 'tail' } ] })
+.aside('<p><code>idx</code> 超過 3 時（例如巢狀 NMI），退回直接對鎖字 <code>trylock</code> 迴圈。<code>barrier()</code> 是為了讓 <code>count++</code> 一定先於節點初始化，避免中斷搶到同一個節點。初始化完還會再 <code>trylock</code> 一次：碰了一條可能很冷的 cache line，鎖也許已經空了。</p>', { kind: 'deep' })
+.conclude('<b>手法：讓每個等待者在自己的 per-CPU 變數上等。</b>放鎖時只有下一位的 cache line 被打擾。',
+  { proof: 'CPU2、CPU3 依序加入後量到 <code>0x0c0101</code>（<code>tail_cpu=2</code>）再變 <code>0x100101</code>（<code>tail_cpu=3</code>）。' })
+
+.section('讓隊首接手並叫醒下一位', {
+  goal: '隊首拿到鎖，同時讓第二個節點升為隊首。',
+  problem: '隊首在等兩件事都結束：持有者和 pending。拿到鎖後要分兩種情況：後面沒人（要清掉 tail），或後面有人（不能清）。' })
+.code({ file: Q, fn: 'void __lockfunc queued_spin_lock_slowpath(struct qspinlock *lock, u32 val)', from: 'val = atomic_cond_read_acquire(&lock->val, !(VAL & _Q_LOCKED_PENDING_MASK));', to: 'arch_mcs_spin_unlock_contended(&next->locked);',
+  skip: [...C.comments(Q, 'val = atomic_cond_read_acquire(&lock->val,', 'arch_mcs_spin_unlock_contended(&next->locked);', 350)], title: 'slowpath（節錄 3：隊首）', focus: {
+    w: { has: 'val = atomic_cond_read_acquire(&lock->val, !(VAL & _Q_LOCKED_PENDING_MASK));', refs: ['n-h'] }, alone: { has: 'if (atomic_try_cmpxchg_relaxed(&lock->val, &val, _Q_LOCKED_VAL))', refs: ['n-only'] }, set: { has: 'set_locked(lock);', refs: ['n-more'], near: 385 }, hand: { has: 'arch_mcs_spin_unlock_contended(&next->locked);', refs: ['n-b2'] } } })
+.p('如果 tail 還是自己，代表沒有下一位：一次 <code>cmpxchg</code> 把整個字換成「只有 locked」。否則只寫 <code>locked</code> 位元組，再等 <code>next</code> 指標出現，寫 <code>next-&gt;locked</code> 交棒。')
+.fig({ type: 'flow', id: 'hand', nodes: [
+    { id: 'n-h', label: '隊首等到了', sub: 'locked、pending 為 0', col: 1, row: 1, kind: 'note' },
+    { id: 'n-only', label: 'tail 是我', sub: 'cmpxchg 清 tail', col: 1, row: 2, kind: 'ok' },
+    { id: 'n-more', label: '後面有人', sub: 'set_locked', col: 2, row: 2, kind: 'code' },
+    { id: 'n-b2', label: '寫 next->locked', sub: '下一位升隊首', col: 2, row: 3, kind: 'code' } ],
+  edges: [ { from: 'n-h', to: 'n-only', kind: 'pass' }, { from: 'n-h', to: 'n-more', kind: 'pass', route: 'hv' }, { from: 'n-more', to: 'n-b2', kind: 'pass' } ] })
+.p('注意<b>交棒發生在拿到鎖的當下</b>，不是放鎖的時候。所以 <code>unlock</code> 只要寫一個位元組，不需要知道佇列存在；持有者在臨界區裡時，節點已經還回去了。')
+.p('整段程式的不變量：pending 那一位排在佇列所有人之前；佇列裡只有隊首看鎖字。')
+.conclude('隊首拿鎖後就把「隊首」身分交出去，<b>解鎖端完全不必知道有沒有人排隊</b>。',
+  { proof: '放鎖後依序由 CPU1、CPU2、CPU3 取得。CPU3 取得時鎖字是 <code>0x000001</code>（tail 已清）。' })
+
+.verify('<p>量測 module 讓 CPU0 持鎖，CPU1–3 依序加入（<code>apps/ch09-sync</code> 的 <code>test=qspin</code>，B1、<code>-smp 4</code>）。持有者在臨界區裡讀鎖字：</p><pre>holder only           val=0x000001 tail_cpu=-1 pending=0 locked=1\nafter cpu1 arrives    val=0x000101 tail_cpu=-1 pending=1 locked=1\nafter cpu2 arrives    val=0x0c0101 tail_cpu=2  pending=1 locked=1\nafter cpu3 arrives    val=0x100101 tail_cpu=3  pending=1 locked=1\n#1 owner is cpu1      val=0x100001 tail_cpu=3  pending=0 locked=1\n#2 owner is cpu2      val=0x100001 tail_cpu=3  pending=0 locked=1\n#3 owner is cpu3      val=0x000001 tail_cpu=-1 pending=0 locked=1\nall released          val=0x000000 tail_cpu=-1 pending=0 locked=0</pre><p>依到達順序拿到鎖，每個中間值都能用本回的三欄解釋。想一步一步看，開 <a href="../../codeviz/09-synchronization/intro.html">逐步頁面</a>。</p>')
+.next('spinlock 的等待者一直佔著 CPU。臨界區可能很長、或裡面會睡時，就要 mutex。下回看它怎麼決定「原地等」還是「睡下去」。')
+.emit();

@@ -240,7 +240,7 @@
   - `Documentation/core-api/workqueue.rst`
 - CW 候選：一個裝置中斷從 GIC ack 經 flow handler、irq thread 到 unmask（detail 頁）。
 
-### Ch9 同步 — `B1`
+### Ch9 同步 — `B1`、`B2`
 - 問題：在弱記憶體序的多核機器上，怎麼寫出正確、可擴充又能被驗證的鎖？
 - 內容：
   - atomic：arm64 開機時以 alternatives 在 LL/SC 與 LSE 指令間選擇
