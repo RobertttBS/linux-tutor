@@ -24,7 +24,7 @@
 8. 只有以下情況停下來問：要刪除不是自己建立的東西、push 到遠端、或要改 `SPEC.md` §1 的原始碼版本。
 
 ### 用 subagent 平行寫章節
-- Ch2 由主 agent 或單一 subagent 先做完並通過審查，它是其他章的寫法範本。之後每章派一個獨立的 subagent，同時最多 3 個。
+- 先做 Ch2 第 1 回，確認產生器和版面正常，它是寫法範本。之後每章派一個獨立的 subagent，同時最多 5 個，不必等某一章整章做完。
 - 章節 subagent 用 `general-purpose`，不指定較小的模型。上面第 2–5 步由它做。
 - 章節 subagent 只能寫：`codestory/<NN>-*/`、`codeviz/<NN>-*/`、`verify/ch<NN>-*`、`apps/ch<NN>-*`、`kernel/` 和 `builds/` 裡自己新增的 build。它不執行 git，進度記在 `codestory/<NN>-<slug>/progress.md`。
 - 只有主 agent 能改 `.ai/`、`OUTLINE.md`、`SPEC.md`、`README.md`、`tools/` 和執行 git。subagent 需要改這些時寫在回報裡。
