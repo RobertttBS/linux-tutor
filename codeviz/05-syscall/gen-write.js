@@ -163,5 +163,5 @@ sp += SIZE; cpu.SP = 'SP_EL1＝stack 頂端';
 st('pop', '<code>sp += 336</code>。<code>pt_regs</code> 的內容還在記憶體裡，但已經不算數。', { short: '收空間', simple: '把挖的空間收回。' }, { focus: ['stack'], entry: '收 stack', cells: ['top'] });
 Object.assign(cpu, { EL: 'EL0', DAIF: '中斷開著', SP: 'user sp', PC: ELR }); onStack = false;
 T.step('eret', '<code>eret</code>：PC 取 <code>ELR_EL1</code>，PSTATE 取 <code>SPSR_EL1</code>。回到 EL0，接著執行 <code>svc</code> 的下一條指令。',
-  { exec: 'model', short: 'eret', simple: '降回原權限，從停下的地方繼續。', deep: '量到 <code>eret</code> 之後 <code>pc=0x4155a4</code>、<code>PSTATE=0x20000000</code>，和進入時一樣。', P: snap({ act: ['eret'], focus: ['user'] }) });
+  { exec: 'model', short: 'eret', simple: '降回原權限，從停下的地方繼續。', deep: '量到 <code>eret</code> 之後 <code>pc=0x4155a4</code>、<code>PSTATE=0x20000000</code>，和進入時一樣。<code>SSBS</code>（bit 12）在某些執行中會是 1，這裡不計。', P: snap({ act: ['eret'], focus: ['user'] }) });
 T.emit(path.join(__dirname, 'write.html'));

@@ -59,7 +59,7 @@ P.chapter({ series, n: 5 })
   b: { has: 'if (vdso_read_begin_timens(vc, &seq))', refs: ['f-seq'] }, ts: { has: 'if (!vdso_get_timestamp(vd, vc, clk, &sec, &ns))', refs: ['f-cnt'] }, re: { has: '} while (vdso_read_retry(vc, seq));', refs: ['f-re'] } } })
 .p('<code>vdso_get_timestamp()</code> 讀計數器，再用 <code>(cycles − cycle_last) × mult + 基準</code>，右移 <code>shift</code> 位得到奈秒。<b>計數器的讀取必須夾在兩次讀序號之間</b>，arm64 為此加了順序限制：')
 .code({ file: 'arch/arm64/include/asm/arch_timer.h', fn: 'static __always_inline u64 __arch_counter_get_cntvct(void)', focus: { rd: 'u64 cnt = arch_timer_read_cntvct_el0();', ord: 'arch_counter_enforce_ordering(cnt);' } })
-.p('讀系統暫存器不受一般記憶體 barrier 約束。第一行裡面先放 <code>isb</code>，避免 CPU 提早讀計數器；第二行用讀到的值造出一個假的位址相依，讓後面讀序號的動作排在它之後。')
+.p('讀系統暫存器不受一般記憶體 barrier 約束。第一行在沒有 <code>FEAT_ECV</code> 的 CPU（例如 cortex-a57）上是 <code>isb</code> 加 <code>mrs cntvct_el0</code>，<code>isb</code> 避免提早讀計數器；有 ECV 的 CPU 開機時改寫成自帶同步的 <code>CNTVCTSS_EL0</code>，不需要 <code>isb</code>；第二行用讀到的值造出一個假的位址相依，讓後面讀序號的動作排在它之後。')
 .fig({ type: 'chain', id: 'fc', title: 'B1 的 __kernel_clock_gettime 反組譯出來的主幹', items: [
   { id: 'f-seq', fn: 'ldr w7, [x3] ; tbnz w7, #0 ; dmb ishld', depth: 0, note: '讀 seq，奇數就重來' },
   { id: 'f-cnt', fn: 'isb ; mrs x2, cntvct_el0 ; …假相依', depth: 0, note: '讀計數器', cls: 'hot' },

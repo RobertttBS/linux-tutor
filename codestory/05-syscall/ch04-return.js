@@ -55,7 +55,7 @@ P.chapter({ series, n: 4 })
   { id: 'b-rs', cells: ['1、2', '<code>NEED_RESCHED</code>（<code>_LAZY</code>）', '<code>schedule()</code>'] },
   { id: 'b-nr', cells: ['3', '<code>NOTIFY_RESUME</code>', 'task_work、rseq 等回呼'] },
   { id: 'b-fp', cells: ['4', '<code>FOREIGN_FPSTATE</code>', '重新載入浮點暫存器'] } ] })
-.p('<code>0x18</code> 就是 bit 3 加 bit 4。浮點那一項解釋了第 2 回沒講的另一半：換走的 task 回來後，在出口才把浮點暫存器裝回去。')
+.p('<code>0x18</code> 就是 bit 3 加 bit 4。bit 4 表示這顆 CPU 上的浮點暫存器內容不是目前任務的。context switch 不載入，也不靠 trap：回 user 前在出口呼叫 <code>fpsimd_restore_current_state()</code> 裝回去。')
 .p('迴圈尾端「關中斷、再讀旗標」，跟上一節的理由相同。讀到 0 才離開，離開時中斷是關的。')
 .aside('<p><code>NEED_RESCHED</code> 在出口處理只是其中一個搶占點。<code>B1</code> 是 <code>CONFIG_PREEMPT=y</code>，kernel 裡被中斷打斷時也可能換掉（第 6 章）。</p>', { kind: 'deep' })
 .p('迴圈裡各項的順序不需要很講究，因為任何一項又產生新工作，下一輪都會接住。例如送訊號的過程中寫 user 堆疊而 page fault、睡了一覺，期間 <code>NEED_RESCHED</code> 被設起，下一輪就會 <code>schedule()</code>。')
@@ -83,7 +83,9 @@ P.chapter({ series, n: 4 })
   problem: '現在要做第 1 回的反向操作。順序有限制：還原通用暫存器之後就沒有空暫存器可用了，所以要用暫存器才能做的事必須先做。' })
 .code({ file: E, fn: 'SYM_CODE_START_LOCAL(ret_to_user)', end: 'SYM_CODE_END(ret_to_user)', title: 'ret_to_user', focus: { k: 'kernel_exit 0' } })
 .code({ file: E, fn: '.macro	kernel_exit, el', end: 'SYM_CODE_START_LOCAL(__swpan_entry_el1)', from: 'ldr	x23, [sp, #S_SP]', to: 'msr	sp_el0, x23', title: 'kernel_exit（節錄：還原 user sp）', focus: { a: { has: 'msr	sp_el0, x23', refs: ['q-sp'] } } })
-.p('<code>SP_EL0</code> 換回 user 的堆疊指標，<code>current</code> 從這裡開始不能用了。所以註解寫著之後不能再呼叫 C 函式。最後：')
+.p('<code>SP_EL0</code> 換回 user 的堆疊指標，<code>current</code> 從這裡開始不能用了。')
+.p('往下幾行有一句註解「No kernel C function calls after this」。它在 <code>CONFIG_ARM64_PTR_AUTH</code> 區塊，理由是另一件事：這裡把指標驗證的 IA 金鑰換成 user 的。<code>B1</code> 的 kernel C 函式用 kernel 金鑰簽章和驗證返回位址，換掉金鑰後就不能再呼叫。這段只在有 address authentication 的 CPU 上生效。', { cite: ['arch/arm64/kernel/entry.S', 'No kernel C function calls after this.'] })
+.p('最後：')
 .code({ file: E, fn: '.macro	kernel_exit, el', end: 'SYM_CODE_START_LOCAL(__swpan_entry_el1)', from: 'msr	elr_el1, x21			// set up the return data', to: 'ldp	x28, x29, [sp, #16 * 14]', skip: [['ldp	x4, x5, [sp, #16 * 2]', 'ldp	x26, x27, [sp, #16 * 13]']], title: 'kernel_exit（節錄：裝回現場）', focus: { pc: { has: 'msr	elr_el1, x21', refs: ['q-pc'] }, ps: { has: 'msr	spsr_el1, x22', refs: ['q-ps'] }, x: { has: 'ldp	x0, x1, [sp, #16 * 0]', refs: ['q-x'] } } })
 .fig({ type: 'struct', id: 'ex', name: 'eret 之前', fields: [
   { id: 'q-pc', name: 'ELR_EL1', val: '0x4155a4', note: '← pt_regs.pc' },
@@ -93,9 +95,19 @@ P.chapter({ series, n: 4 })
 .p('接著 <code>add sp, sp, #PT_REGS_SIZE</code> 讓 kernel stack 回到全空，<code>eret</code> 一次完成跳轉和降權：pc 取自 <code>ELR_EL1</code>，PSTATE 取自 <code>SPSR_EL1</code>。')
 .p('<code>eret</code> 後面緊跟一條 <code>sb</code>（speculation barrier），擋住 CPU 越過 <code>eret</code> 往下推測執行。')
 .aside('<p><code>kernel_exit</code> 中間還有 MTE、指標驗證金鑰、SSBD 的切換，以及 KPTI 的跳板返回。KPTI 開啟時最後幾步改到跳板頁做，因為切掉 kernel 映射後，原本這段程式就取不到了。</p>', { kind: 'deep' })
+.p('把整趟進出排成一張表。每一列只寫這一刻改變了什麼能用。順序取自原始碼，PAC 那幾格在本機的 cortex-a57 上沒有量測。')
+.fig({ type: 'table', id: 'tl', title: '從 svc 到 eret：什麼在哪一刻有效', cols: ['時刻', 'SP_EL0', 'current', 'DAIF', 'PAC IA 金鑰', 'FP/ASIMD 暫存器'], rows: [
+  { cells: ['向量入口', 'user sp', '不能用', '全遮', 'user', 'user 的值'] },
+  { cells: ['<code>msr sp_el0, tsk</code> 之後', '<code>current</code>', '可用', '全遮', 'user', 'user 的值'] },
+  { cells: ['<code>kernel_entry</code> 結束', '<code>current</code>', '可用', '全遮', 'kernel', 'user 的值'] },
+  { cells: ['執行系統呼叫', '<code>current</code>（換任務時跟著換）', '可用', '開', 'kernel', '換走過就是別人的，旗標 <code>FOREIGN_FPSTATE</code>'] },
+  { cells: ['出口迴圈之後', '<code>current</code>', '可用', '關中斷', 'kernel', '有旗標就在這裡載入'] },
+  { cells: ['<code>msr sp_el0, x23</code> 之後', 'user sp', '不能用', '全遮', 'kernel', 'user 的值'] },
+  { cells: ['裝回 user 金鑰之後', 'user sp', '不能用', '全遮', 'user', 'user 的值'] },
+  { cells: ['<code>eret</code> 之後', 'user sp', '（EL0）', '取自 <code>SPSR_EL1</code>', 'user', 'user 的值'] } ] })
 .conclude('回程是進門的鏡像：一切都從 <code>pt_regs</code> 裝回，kernel 裡任何對它的修改在這一刻生效。',
-  { proof: '停在 <code>eret</code>：<code>x0=-14</code>、<code>ELR_EL1=0x4155a4</code>、<code>SPSR_EL1=0x20000000</code>；單步之後 <code>pc=0x4155a4</code>、PSTATE <code>0x20000000</code>（EL0）。' })
+  { proof: '停在 <code>eret</code>：<code>x0=-14</code>、<code>ELR_EL1=0x4155a4</code>、<code>SPSR_EL1=0x20000000</code>（遮掉 SSBS 位元後）；單步之後 <code>pc=0x4155a4</code>、PSTATE <code>0x20000000</code>（EL0）。' })
 
-.verify('<p><code>verify/run.sh ch05-exit-b1 ch05-uaccess-b1</code>：</p><pre>ch05 exit work: ti_work=0x18 comm=init\nch05 exit work: ti_work=0x8 comm=init\nch05 at eret: x0=-14 ELR_EL1=0x4155a4 SPSR_EL1=0x20000000\nch05 insn there:=&gt; 0xffff800080012b10 &lt;ret_to_user+280&gt;:\teret\nch05 after eret: pc=0x4155a4 PSTATE=0x20000000</pre><p>對照總目標：<code>ELR_EL1</code> 就是第 1 回進門時的值（<code>svc</code> 的下一條），回傳值在 <code>x0</code>。</p>')
+.verify('<p><code>verify/run.sh ch05-exit-b1 ch05-uaccess-b1</code>：</p><pre>ch05 exit work: ti_work=0x18 comm=init\nch05 exit work: ti_work=0x8 comm=init\nch05 at eret: x0=-14 ELR_EL1=0x4155a4 SPSR_EL1=0x20000000\nch05 insn there:=&gt; 0xffff800080012b10 &lt;ret_to_user+280&gt;:\teret\nch05 after eret: pc=0x4155a4 PSTATE=0x20000000</pre><p><code>SPSR_EL1</code> 印出前遮掉了 bit 12（<code>SSBS</code>），它有時是 1。原始碼的解釋：cortex-a57 沒有硬體 SSBS，任務被換回來時 <code>ssbs_thread_switch()</code> 依緩解策略改寫存著的 <code>pstate</code>（這次是否發生過切換未量測）。</p><p>對照總目標：<code>ELR_EL1</code> 就是第 1 回進門時的值（<code>svc</code> 的下一條），回傳值在 <code>x0</code>。</p>')
 .next('整趟進出要存 31 個暫存器、查表、檢查旗標。有些查詢一秒要做幾百萬次，例如讀時間。下一回看怎麼完全不進 kernel。')
 .emit();

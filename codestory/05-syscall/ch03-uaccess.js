@@ -19,11 +19,11 @@ P.chapter({ series, n: 3 })
   lim: 'unsigned long limit = TASK_SIZE_MAX;', chk: 'return (size <= limit) && (addr <= (limit - size));' } })
 .p('寫法是 <code>addr &lt;= limit - size</code>，不是 <code>addr + size &lt;= limit</code>。後者相加會溢位繞回小數字，通過檢查。先用 <code>size &lt;= limit</code> 保證減法不會變負。')
 .fig({ type: 'memory', id: 'as', title: '位址空間（不按比例）', regions: [
-  { id: 'a-user', label: 'user', sub: '0 … 2^52', w: 6, cls: 'ok' },
+  { id: 'a-user', label: 'user', sub: '上限 2^52（檢查用）', w: 6, cls: 'ok' },
   { id: 'a-hole', label: '不能用的空洞', w: 3, cls: 'dim' },
   { id: 'a-kern', label: 'kernel', sub: '0xffff…', w: 4, cls: 'bad' } ],
   ptrs: [ { id: 'a-lim', label: 'TASK_SIZE_MAX', at: 'a-hole' } ],
-  caption: 'access_ok 只接受整段落在左邊的緩衝區。B1 的 CONFIG_ARM64_VA_BITS 是 52。' })
+  caption: 'access_ok 只接受整段落在左邊的緩衝區。檢查用的上限 TASK_SIZE_MAX 由 CONFIG_ARM64_VA_BITS（B1 是 52）決定。本機 cortex-a57 實際的 user 位址空間是 48-bit（TCR_EL1.T0SZ=16）；48 到 52 bit 之間的指標通過檢查，之後在存取時 fault。' })
 .p('範圍檢查還不夠：CPU 可能在比較完成前就推測執行下去。arm64 在進複製常式前再把指標的 bit 55 清掉，kernel 位址的那一段就不可能被指到：')
 .code({ file: AU, fn: 'static inline void __user *__uaccess_mask_ptr(const void __user *ptr)', focus: { bic: '"	bic	%0, %1, %2\\n"', b: '"i" (BIT(55))' } })
 .aside('<p>arm64 的 <code>access_ok()</code> 多做一件事：開了 tagged address ABI 的 task，指標最高位元組可以帶標籤，檢查前先去掉。<code>TASK_SIZE_MAX</code> 是 <code>1 &lt;&lt; VA_BITS</code>。</p>', { kind: 'deep' })
@@ -57,13 +57,13 @@ P.chapter({ series, n: 3 })
 .p('組語巨集 <code>user_ldst</code> 在產生讀取指令的同時，往一個叫 <code>__ex_table</code> 的區段寫一筆記錄：')
 .code({ file: 'arch/arm64/include/asm/asm-uaccess.h', fn: '.macro user_ldst l, inst, reg, addr, post_inc', end: '_asm_extable_uaccess	8888b, \\l;', focus: {
   i: { has: '8888:		\\inst		\\reg, [\\addr];', refs: ['x-insn'] }, t: { has: '_asm_extable_uaccess	8888b, \\l;', refs: ['x-ent'] } } })
-.p(`每筆是一對位址：「哪一條指令」和「fault 了跳到哪裡」。${r('x-insn', '指令本身')}沒有多任何成本，沒 fault 時表完全用不到。`)
+.p(`每筆有「哪一條指令」、「fault 了跳到哪裡」，再加 <code>type</code> 和 <code>data</code>。<code>type</code> 決定用哪個 handler，<code>data</code> 是給 handler 的參數，例如哪個暫存器放錯誤碼。${r('x-insn', '指令本身')}沒有多任何成本，沒 fault 時表完全用不到。`)
 .p('fault 發生在 EL1，走向量表的 <code>1, h</code> 那一組，一路到 page fault handler。handler 先照正常 page fault 處理：找得到 VMA 就配頁、重做 <code>ldtr</code>。<b>user 緩衝區還沒配頁是正常情況，不是錯誤。</b>只有真的修不好才走到這裡：')
 .code({ file: FAULT, fn: 'static void __do_kernel_fault(unsigned long addr, unsigned long esr,', from: 'const char *msg;', to: 'if (is_spurious_el1_translation_fault(addr, esr, regs)) {', title: '__do_kernel_fault()（節錄：第一件事）', focus: {
   fx: { has: 'if (!is_el1_instruction_abort(esr) && fixup_exception(regs, esr))', refs: ['x-ent'] } } })
 .code({ file: 'arch/arm64/mm/extable.c', fn: 'static bool ex_handler_uaccess_err_zero(const struct exception_table_entry *ex,', focus: {
   pc: { has: 'regs->pc = get_ex_fixup(ex);', refs: ['x-fix'] } } })
-.p('<code>fixup_exception()</code> 用 fault 時的 pc 查表。查到就<b>改寫存下來的 <code>pt_regs-&gt;pc</code></b>。例外返回時 CPU 從修復碼繼續。這跟第 1 回是同一個結構：改 <code>pt_regs</code> 就改了返回後的世界。')
+.p('<code>fixup_exception()</code> 用 fault 時的 pc 查表。查到就依 <code>type</code> 選 handler，改寫存下來的 <code>pt_regs-&gt;pc</code>。上面的是 <code>ldtr</code> 路徑用的 <code>EX_TYPE_UACCESS_ERR_ZERO</code>；MOPS 的複製指令用 <code>EX_TYPE_UACCESS_CPY</code>，走 <code>ex_handler_uaccess_cpy()</code>。兩者都是<b>改 pc</b>。例外返回時 CPU 從修復碼繼續。這跟第 1 回是同一個結構：改 <code>pt_regs</code> 就改了返回後的世界。')
 .fig({ type: 'struct', id: 'ex', structs: [
   { name: '__ex_table 的一筆', fields: [
     { id: 'x-insn', name: 'insn', val: '__arch_copy_from_user+220', note: 'ldtr' },
@@ -87,13 +87,13 @@ P.chapter({ series, n: 3 })
 .fig({ type: 'table', id: 'out', cols: ['kernel 裡的 fault', '例外表有這條指令？', '結果'], rows: [
   { cells: ['user 位址，VMA 存在', '有', '正常配頁，重做指令'], cls: 'ok' },
   { cells: ['user 位址，沒有 VMA', '有', '跳修復碼，回 <code>-EFAULT</code>'], cls: 'ok' },
-  { cells: ['直接解參考 user 指標', '沒有', '有 PAN：oops；沒有 PAN 且已映射：<b>默默成功</b>'], cls: 'bad' },
+  { cells: ['直接解參考 user 指標', '沒有', '有 PAN：oops。沒有 PAN：頁已映射，或在 VMA 內還沒配頁但拿得到 <code>mmap_read_trylock</code>，都<b>默默成功</b>'], cls: 'bad' },
   { cells: ['NULL 或野指標', '沒有', 'oops'], cls: 'bad' } ] })
 .p('第三列是 review 時要抓的 bug。在沒有 PAN 的機器上它看起來能動。靜態檢查靠 sparse 的 <code>__user</code> 標記。')
 .aside('<p><b>寫 driver 碰 user 記憶體的規則。</b></p><ul><li>只能用 <code>copy_from_user()</code>、<code>get_user()</code> 這一族，並檢查回傳值；非 0 就回 <code>-EFAULT</code>。</li><li>它們可能睡覺（等 page fault 讀磁碟）。不能持 spinlock、不能在中斷裡呼叫。開 <code>CONFIG_DEBUG_ATOMIC_SLEEP</code> 時 <code>might_fault()</code> 會警告。</li><li>同一份 user 資料只複製一次，之後用 kernel 裡那一份。讀兩次（double fetch）時，另一個 thread 能在中間改掉長度欄位。</li><li>用 <code>_from_user</code> 前面帶兩個底線的版本，代表你保證已經做過 <code>access_ok()</code>。</li></ul>', { kind: 'warn' })
 .conclude('<b>手法：讓容錯是「逐條指令選擇加入」的</b>，其他地方維持快速失敗。',
   { proof: '原始碼：不在例外表的指令碰 user 頁面，走 <code>die_kernel_fault()</code>。' , cite: ['arch/arm64/mm/fault.c', '"access to user memory outside uaccess routines",'] })
 
-.verify('<p><code>verify/run.sh ch05-uaccess-b1</code> 停在 <code>init</code> script 的一次 <code>write</code>，用 GDB 把 <code>regs-&gt;regs[1]</code>（<code>buf</code>）改成 <code>0x10</code>：</p><pre>ch05 write(fd=1, buf, len=6) from comm=uname\nch05 fault FAR_EL1=0x10 ESR=0x96000006 EC=0x25 FSC=0x6\nch05 faulting insn at(void *) 0xffff80008143215c &lt;__arch_copy_from_user+220&gt;\nch05 opcode is ldtr (0xb8400823): 1\nch05 pc rewritten to(void *) 0xffff8000814322a0 &lt;__arch_copy_from_user+544&gt;\nch05 at eret: x0=-14 ELR_EL1=0x4155a4 SPSR_EL1=0x20000000</pre><p><code>ch05-pan-b1</code>（<code>-cpu max</code>）同樣的實驗：</p><pre>ch05 -cpu max: PSTATE.PAN in syscall = 1\nch05 -cpu max: faulting opcode=0x19012446 ESR=0x96000006 saved PAN=1</pre><p>第二次 fault 的指令不是 <code>ldtr</code>，是 MOPS 的 <code>cpyfprt</code>。對照總目標：兩顆 CPU 上壞指標都只換來一個錯誤碼，process 回到 user 繼續跑。</p>')
+.verify('<p><code>verify/run.sh ch05-uaccess-b1</code> 停在 <code>init</code> script 的一次 <code>write</code>，用 GDB 把 <code>regs-&gt;regs[1]</code>（<code>buf</code>）改成 <code>0x10</code>：</p><pre>ch05 write(fd=1, buf, len=6) from comm=uname\nch05 TCR_EL1.T0SZ=16\nch05 fault FAR_EL1=0x10 ESR=0x96000006 EC=0x25 FSC=0x6\nch05 faulting insn at(void *) 0xffff80008143215c &lt;__arch_copy_from_user+220&gt;\nch05 opcode is ldtr (0xb8400823): 1\nch05 pc rewritten to(void *) 0xffff8000814322a0 &lt;__arch_copy_from_user+544&gt;\nch05 at eret: x0=-14 ELR_EL1=0x4155a4 SPSR_EL1=0x20000000</pre><p><code>ch05-pan-b1</code>（<code>-cpu max</code>）同樣的實驗：</p><pre>ch05 -cpu max: PSTATE.PAN in syscall = 1\nch05 -cpu max: faulting opcode=0x19012446 ESR=0x96000006 saved PAN=1</pre><p>第二次 fault 的指令不是 <code>ldtr</code>，是 MOPS 的 <code>cpyfprt</code>。對照總目標：兩顆 CPU 上壞指標都只換來一個錯誤碼，process 回到 user 繼續跑。</p>')
 .next('<code>ksys_write</code> 回傳了結果，它被放進 <code>regs[0]</code>。但 CPU 還不能直接 <code>eret</code>：期間可能有訊號到了、該讓出 CPU 了。下一回看回家路上的待辦。')
 .emit();

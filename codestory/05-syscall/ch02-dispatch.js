@@ -8,7 +8,7 @@ P.chapter({ series, n: 2 })
 
 .section('找出這次進來的原因', {
   goal: '同一個 sync 入口收到的各種例外，分到各自的處理函式。',
-  problem: 'user 來的 sync 例外不只系統呼叫：page fault、第一次用浮點暫存器、不合法指令、breakpoint 全走同一格向量。向量表只分到「sync」，細分要靠另一個資訊。' })
+  problem: 'user 來的 sync 例外不只系統呼叫：page fault、第一次用 SVE 指令、不合法指令、breakpoint 全走同一格向量。向量表只分到「sync」，細分要靠另一個資訊。' })
 .p('硬體把原因寫在 <code>ESR_EL1</code>。最高的幾個 bit 叫 <b>EC</b>（Exception Class）。C 函式讀出來做 <code>switch</code>：')
 .code({ file: C, fn: 'asmlinkage void noinstr el0t_64_sync_handler(struct pt_regs *regs)', skip: [['case ESR_ELx_EC_SVE:', 'el0_bti(regs);']], focus: {
   esr: 'unsigned long esr = read_sysreg(esr_el1);', svc: { has: 'case ESR_ELx_EC_SVC64:', refs: ['e-svc'] }, da: { has: 'case ESR_ELx_EC_DABT_LOW:', refs: ['e-da'] }, fp: { has: 'case ESR_ELx_EC_FP_ASIMD:', refs: ['e-fp'] }, def: 'el0_inv(regs, esr);' } })
@@ -16,11 +16,12 @@ P.chapter({ series, n: 2 })
   { id: 'e-svc', cells: ['<code>SVC64</code>（<code>0x15</code>）', 'user 執行了 <code>svc</code>', '系統呼叫'], cls: 'hot' },
   { id: 'e-da', cells: ['<code>DABT_LOW</code>', 'user 讀寫資料時 fault', 'page fault（<code>do_mem_abort</code>）'] },
   { id: 'e-ia', cells: ['<code>IABT_LOW</code>', 'user 取指令時 fault', '同上'] },
-  { id: 'e-fp', cells: ['<code>FP_ASIMD</code>', '用了還沒啟用的浮點暫存器', '載入浮點狀態後重試'] },
+  { id: 'e-fp', cells: ['<code>FP_ASIMD</code>', '存取浮點暫存器被擋下', '正常不會發生：<code>do_fpsimd_acc()</code> 走到是 <code>BUG()</code>'] },
   { id: 'e-un', cells: ['<code>UNKNOWN</code>', '不認得的指令', '通常送 <code>SIGILL</code>'] } ],
   caption: '中斷（IRQ）不在這裡：它走向量表的另一格，沒有 EC 可看。' })
 .p('<code>switch</code> 的每一支都自己呼叫「進入」和「離開」函式。好處是每種例外能在進出之間插入自己要的步驟，例如位址是 kernel 位址時先做分支預測的防護。')
-.aside('<p>浮點那一支是「懶惰切換」：context switch 時不急著載入浮點暫存器，先讓使用時觸發例外。哪些 task 真的需要，用到了才付成本。</p>', { kind: 'deep' })
+.aside('<p>arm64 不靠 trap 載入一般的浮點暫存器（FP/ASIMD）。context switch 只設 <code>TIF_FOREIGN_FPSTATE</code>，任務回 user 時看到旗標就載入（第 4 回）。所以 <code>FP_ASIMD</code> 這一支在支援浮點的機器上不該被走到。「用到才開」的是 SVE 和 SME：第一次使用時觸發例外，走 <code>el0_sve_acc</code>、<code>el0_sme_acc</code>。</p>', { kind: 'deep' })
+.p('依據是 <code>do_fpsimd_acc()</code> 的註解。', { cite: ['arch/arm64/kernel/fpsimd.c', 'When FPSIMD is enabled, we should never take a trap unless something'] })
 .conclude('向量表分「哪一類」，<code>ESR_EL1</code> 的 EC 分「哪一種」。',
   { proof: '<code>write</code> 進來時 <code>ESR_EL1 = 0x56000000</code>，EC = <code>0x15</code>。' })
 
