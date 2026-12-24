@@ -1,0 +1,125 @@
+'use strict';
+const path = require('path');
+const S = require('../../tools/code-story/scripts/story-lib.js');
+const P = S.project({ root: '/Volumes/LinuxSrc/linux', config: path.resolve(__dirname, '../../builds/b1/.config'), encoding: 'utf8' });
+const r = (id, t) => `<span data-ref="${id}">${t}</span>`;
+
+P.chapter({ series: __dirname + '/series.json', n: 1 })
+
+.section('用兩層分組描述整台機器的記憶體', {
+  goal: '任何一塊實體記憶體，都能說出它離哪顆 CPU 近、裝置能不能用它。',
+  problem: '課本把實體記憶體畫成一排大小相同的 frame，配置器從裡面挑一個空的。真實機器上這排 frame 不是等價的：有些接在別的 CPU socket 上，存取比較慢；有些裝置只能對低位址做 DMA。配置器要先知道這些差別，才能挑對。' })
+.p('Linux 用兩層分組。第一層是 <b>node</b>：存取延遲相同的一塊記憶體，型別是 <code>pg_data_t</code>（<code>struct pglist_data</code>）。沒有 NUMA 的機器就是一個 node。第二層是 node 裡的 <b>zone</b>：按「位址範圍能拿來做什麼」切。')
+.code({ file: 'include/linux/mmzone.h', fn: 'typedef struct pglist_data {', title: 'struct pglist_data（節錄）', from: 'typedef struct pglist_data {', to: 'int nr_zones; /* number of populated zones in this node */',
+  focus: { z: 'struct zone node_zones[MAX_NR_ZONES];', l: 'struct zonelist node_zonelists[MAX_ZONELISTS];' } })
+.p(`第一行是這個 node 自己的 zone。第二行 ${r('zl', '<code>node_zonelists</code>')} 是一張<b>備援順序表</b>：想要的 zone 沒貨時，下一個找誰。配置器不在執行時判斷 NUMA 距離，只照表走。`)
+.fig({ type: 'flow', id: 'tree', title: 'node、zone、page 的關係', nodes: [
+    { id: 'node', label: 'node 0（pg_data_t）', sub: 'B1 只有這一個', kind: 'mem', col: 2, row: 1 },
+    { id: 'zdma', label: 'zone DMA', sub: '約 958 MiB', kind: 'mem', col: 1, row: 2 },
+    { id: 'znorm', label: 'zone Normal', sub: '空的', kind: 'note', col: 2, row: 2 },
+    { id: 'zmov', label: 'zone Movable', sub: '空的', kind: 'note', col: 3, row: 2 },
+    { id: 'zl', label: 'zonelist', sub: '備援順序', kind: 'note', col: 3, row: 1 },
+    { id: 'pg', label: 'struct page × 245332', sub: '每個 frame 一個', kind: 'mem', col: 1, row: 3 } ],
+  edges: [ { from: 'node', to: 'zdma', kind: 'data' }, { from: 'node', to: 'znorm', kind: 'data' }, { from: 'node', to: 'zmov', kind: 'data', route: 'hv' }, { from: 'node', to: 'zl', kind: 'data' }, { from: 'zdma', to: 'pg', kind: 'data' } ],
+  caption: 'B1 有 1 GiB 記憶體，全部落在 arm64 的 ZONE_DMA 範圍裡，所以其他 zone 是空的。換一台大機器，分布完全不同。' })
+.aside('<p><code>ZONE_DMA</code>、<code>ZONE_DMA32</code> 給定址能力受限的裝置。<code>ZONE_NORMAL</code> 是一般記憶體。<code>ZONE_MOVABLE</code> 只放可搬移的配置，讓記憶體熱拔除和大塊配置做得到。寫 driver 時不要自己挑 zone：DMA 用途走 <code>dma_alloc_coherent()</code> 那一系列 API。</p>', { kind: 'deep' })
+.conclude('實體記憶體先分 node（距離），再分 zone（用途限制）；配置時照預先排好的 zonelist 找。',
+  { proof: 'B1 上 module 印出 <code>zone[0] DMA start_pfn=0x40000 managed=245332</code>，<code>DMA32</code>、<code>Normal</code>、<code>Movable</code> 的 <code>managed=0</code>。', cite: ['Documentation/core-api/memory-allocation.rst', 'And even with hardware with restrictions it is preferable to use'] })
+
+.section('用 64 位元組記住每一個 frame 的狀態', {
+  goal: '給一個 page frame 編號，立刻拿到它的描述；描述本身不能太大。',
+  problem: '配置器、page cache、匿名記憶體、slab 都要在 frame 上記東西：在哪條串列、有幾個人用、屬於哪個檔案。每個子系統各自開一張表太慢也太浪費。全塞進一個結構，又會隨 frame 數量放大：1 GiB 就有 26 萬個。' })
+.p('答案是每個 frame 一個 <code>struct page</code>，排成一個大陣列。arm64 開了 <code>SPARSEMEM_VMEMMAP</code>，這個陣列在虛擬位址上是連續的，所以換算只是一次加法或減法：')
+.code({ file: 'include/asm-generic/memory_model.h', fn: '#define __pfn_to_page(pfn)	(vmemmap + (pfn))', from: '#define __pfn_to_page(pfn)	(vmemmap + (pfn))', to: '#define __page_to_pfn(page)	(unsigned long)((page) - vmemmap)', end: '#define __page_to_pfn(page)	(unsigned long)((page) - vmemmap)',
+  focus: { a: '#define __pfn_to_page(pfn)	(vmemmap + (pfn))', b: '#define __page_to_pfn(page)	(unsigned long)((page) - vmemmap)' } })
+.p('<code>pfn</code> 是 page frame number，也就是實體位址除以 4096。大小靠 <b>union</b> 壓住：同一塊位元組，frame 在做不同工作時有不同的意義。')
+.code({ file: 'include/linux/mm_types.h', fn: 'struct page {', title: 'struct page（節錄）', from: 'struct page {', to: 'unsigned long private;', skip: [['/**\n', '*/'], ['* @private: Mapping-private opaque data.', '*/']].slice(1),
+  focus: { flags: 'memdesc_flags_t flags;', lru: 'struct list_head lru;', buddy: { has: 'struct list_head buddy_list;', refs: ['f-list'] }, pcp: { has: 'struct list_head pcp_list;', refs: ['f-list'] }, priv: { has: 'unsigned long private;', refs: ['f-priv'] } } })
+.p(`同一個 ${r('f-list', '串列節點')}：frame 在 page cache 時叫 <code>lru</code>，空閒時叫 <code>buddy_list</code>，躺在 CPU 快取裡叫 <code>pcp_list</code>。${r('f-priv', '<code>private</code>')} 在空閒時記這一塊的 order。`)
+.fig({ type: 'struct', id: 'sp', name: 'struct page（同一塊空間的三種讀法）', fields: [
+    { id: 'f-flags', name: 'flags', type: 'unsigned long', note: '狀態位元；高位元還藏了 node、zone、section' },
+    { id: 'f-list', name: 'lru / buddy_list / pcp_list', type: 'list_head', note: '目前掛在哪一種串列', cls: 'hot' },
+    { id: 'f-map', name: 'mapping', type: 'pointer', note: 'page cache 或匿名頁：屬於誰' },
+    { id: 'f-priv', name: 'private', type: 'unsigned long', note: '空閒時：order', cls: 'meta' },
+    { gap: '…型別標記、reference count' } ] })
+.aside('<p><code>flags</code> 的高位元放 zone 和 node 編號，所以 <code>page_zone(page)</code> 不用查表。<code>struct page</code> 的其他讀法還有 page_pool（網路收包）、compound page 的尾頁、<code>ZONE_DEVICE</code>。這種層層 union 很難維護，社群正在把各用途拆成自己的型別（slab 已經用 <code>struct slab</code>，檔案和匿名頁用 <code>struct folio</code>）。</p>', { kind: 'deep' })
+.conclude('<b>手法：固定大小的描述子放在一個陣列裡，用位址算術互相換算；用 union 讓不同生命階段共用欄位。</b>',
+  { proof: 'B1 上 <code>sizeof(struct page)=64</code>。245332 個 frame 就是約 15 MiB。', cite: ['include/linux/mm_types.h', 'Five words (20/40 bytes) are available in this union.'] })
+
+.section('用 folio 表達「這是一整塊的開頭」', {
+  goal: '函式拿到參數就知道它是一整塊記憶體，不是某塊中間的一頁。',
+  problem: '一次配置 16 個連續 page，會有 16 個 <code>struct page</code>。函式收到其中一個 <code>struct page *</code> 時，不知道它是開頭還是中間。每個函式都先「找回開頭」很浪費，忘了找就是 bug。' })
+.p('多頁的塊可以組成 <b>compound page</b>：第一個叫 head page，其餘是 tail page。tail 用第一個字的 bit 0 當記號，其他位元指回 head：')
+.code({ file: 'mm/page_alloc.c', fn: 'void __prep_compound_page(struct page *page, unsigned int order)', focus: { loop: 'prep_compound_tail(page + i, page, order);', head: 'prep_compound_head(page, order);' } })
+.p('<code>struct folio</code> 是一個型別上的保證：它<b>一定不是 tail page</b>。大小是二的次方、至少一頁、位址按自己的大小對齊。')
+.code({ file: 'include/linux/mm_types.h', fn: 'struct folio {', title: 'struct folio（節錄）', from: 'atomic_t _mapcount;', to: 'struct page page;', near: 440,
+  focus: { m: 'atomic_t _mapcount;', ref: 'atomic_t _refcount;', p: 'struct page page;' } })
+.p('前面那些欄位的排法和 <code>struct page</code> 一模一樣，兩者用 union 疊在一起。所以 folio 不佔額外記憶體，它只是<b>同一塊資料換一個型別名字</b>。')
+.fig({ type: 'memory', id: 'fol', title: 'order-2 的 folio：4 個 struct page', regions: [
+    { id: 'h', label: 'page[0]', sub: 'head = folio', w: 4, cls: 'hot' },
+    { id: 't1', label: 'page[1]', sub: 'tail', w: 3, cls: 'meta' },
+    { id: 't2', label: 'page[2]', sub: 'tail', w: 3, cls: 'dim' },
+    { id: 't3', label: 'page[3]', sub: 'tail', w: 3, cls: 'dim' } ],
+  ptrs: [ { id: 'ptail', label: '手上的 struct page *', at: 't2' } ],
+  spans: [ { id: 'sp1', label: 'struct folio 用到前幾個 struct page 的空間存大塊的計數', from: 'h', to: 't1', side: 'bottom' } ],
+  caption: '大塊需要的額外欄位（例如 _large_mapcount）借用後面 tail page 的位置。' })
+.aside('<p>寫新程式碼時：處理 page cache 或匿名記憶體，用 folio API（<code>folio_alloc()</code>、<code>folio_put()</code>、<code>page_folio()</code>）。只需要一塊裸記憶體的 driver 用 <code>alloc_pages()</code> 就好。</p>', { kind: 'deep' })
+.conclude('<b>手法：把「呼叫端保證過的事」寫進型別</b>，讓編譯器代替註解和執行期檢查。',
+  { proof: 'B1 上 <code>sizeof(struct folio)=256</code>，剛好 4 個 <code>struct page</code>；它不另外配置。', cite: ['include/linux/mm_types.h', 'A folio is a physically, virtually and logically contiguous set'] })
+
+.section('讓呼叫端用旗標決定能去哪些 zone', {
+  goal: '一個配置請求在進配置器時，就算好能找哪些 zone、屬於哪一類。',
+  problem: '裝置只能定址 32 位元時，拿到高位址的記憶體就是錯的。但呼叫端不該知道 zone 的邊界在哪。它只能說「我的限制是什麼」。' })
+.p('限制寫在 <code>gfp_t</code> 旗標裡。每個請求進來時，配置器先把它翻譯成一組參數：')
+.code({ file: 'mm/page_alloc.c', fn: 'static inline bool prepare_alloc_pages(gfp_t gfp_mask, unsigned int order,', from: 'ac->highest_zoneidx = gfp_zone(gfp_mask);', to: 'ac->migratetype = gfp_migratetype(gfp_mask);', title: 'prepare_alloc_pages()（節錄：前半）',
+  focus: { z: 'ac->highest_zoneidx = gfp_zone(gfp_mask);', l: { has: 'ac->zonelist = node_zonelist(preferred_nid, gfp_mask);', refs: ['f-zl'] }, n: 'ac->nodemask = nodemask;', m: 'ac->migratetype = gfp_migratetype(gfp_mask);' } })
+.p('第一行算出「最高能用到哪個 zone」。注意是<b>上限</b>：要 <code>ZONE_NORMAL</code> 的請求也可以退到更低的 zone，反過來不行。第二行選備援表。最後一行從旗標推出 migratetype，回 2 會用到。')
+.code({ file: 'include/linux/gfp.h', fn: 'static inline enum zone_type gfp_zone(gfp_t flags)', focus: { t: 'z = (GFP_ZONE_TABLE >> (bit * GFP_ZONES_SHIFT)) &' } })
+.p('這是一張壓在整數裡的查找表：低 4 個旗標位元當索引，右移後取出 zone 編號。沒有任何分支。')
+.fig({ type: 'flow', id: 'ac', title: '旗標翻譯成配置參數', nodes: [
+    { id: 'g', label: 'gfp_t', sub: '呼叫端的限制', kind: 'note', col: 1, row: 2 },
+    { id: 'hz', label: 'highest_zoneidx', sub: '最高可用 zone', kind: 'mem', col: 2, row: 1 },
+    { id: 'f-zl', label: 'zonelist', sub: '找的順序', kind: 'mem', col: 2, row: 2 },
+    { id: 'mt', label: 'migratetype', sub: '可不可搬', kind: 'mem', col: 2, row: 3 } ],
+  edges: [ { from: 'g', to: 'hz', kind: 'data' }, { from: 'g', to: 'f-zl', kind: 'data' }, { from: 'g', to: 'mt', kind: 'data' } ] })
+.aside('<p>翻譯完的結果存在 <code>struct alloc_context</code>，後面的快速路徑和慢路徑都讀它。<code>prepare_alloc_pages()</code> 裡還呼叫 <code>might_alloc()</code>（回 6 的除錯檢查就掛在這裡）和錯誤注入的 <code>should_fail_alloc_page()</code>。</p>', { kind: 'deep' })
+.conclude('<b>手法：呼叫端只宣告限制，配置器把它一次翻譯成內部參數</b>，之後的路徑不再回頭解讀旗標。',
+  { proof: 'B1 的四個 zone 只有 <code>DMA</code> 有頁，所以任何 zone 修飾旗標在這台機器上最後都落到同一個 zone（回 1 開頭的量測）。', cite: ['include/linux/gfp.h', 'VM_BUG_ON((GFP_ZONE_BAD >> bit) & 1);'] })
+
+.section('用引用計數保證一塊只還一次', {
+  goal: '一塊記憶體只在沒有任何人使用時回到配置器，而且帶著乾淨的狀態。',
+  problem: '同一個 page 可能同時被 page table、I/O、驅動程式使用。任何一方提早還回去，配置器就會把它發給下一個人，兩邊互相踩資料。這種 bug 爆炸的地方離出錯的地方很遠。' })
+.p('每個 page 有一個 <code>_refcount</code>。<code>put_page()</code> 之類的函式減到 0 才真的釋放。還回配置器前，再檢查一次狀態：')
+.code({ file: 'mm/page_alloc.c', fn: 'static inline bool page_expected_state(struct page *page,', focus: { m: 'if (unlikely(atomic_read(&page->_mapcount) != -1))', a: 'page_ref_count(page) |', c: '(page->flags.f & check_flags)))' } })
+.p('仍被映射、<code>mapping</code> 不是 NULL、引用計數不是 0、殘留旗標，任何一項不符就視為壞頁：印出 <code>BUG: Bad page state</code>，並且<b>故意不放回空閒串列</b>。寧可漏掉一頁，也不把有問題的頁再發出去。')
+.fig({ type: 'flow', id: 'ref', title: '一塊記憶體的生命週期', nodes: [
+    { id: 'a', label: 'alloc_pages()', sub: 'refcount = 1', kind: 'code', col: 1, row: 1 },
+    { id: 'u', label: 'get_page / put_page', sub: '多個使用者', kind: 'code', col: 2, row: 1 },
+    { id: 'z', label: 'refcount = 0', sub: '最後一個放手', kind: 'note', col: 3, row: 1 },
+    { id: 'ck', label: '狀態檢查', sub: 'free_pages_prepare()', kind: 'code', col: 3, row: 2 },
+    { id: 'ok', label: '回配置器', kind: 'ok', col: 2, row: 2 },
+    { id: 'bad', label: 'Bad page state', sub: '扣住不放', kind: 'bad', col: 3, row: 3 } ],
+  edges: [ { from: 'a', to: 'u', kind: 'call' }, { from: 'u', to: 'z', kind: 'call' }, { from: 'z', to: 'ck', kind: 'call' }, { from: 'ck', to: 'ok', kind: 'call' }, { from: 'ck', to: 'bad', kind: 'drop' } ] })
+.aside('<p>看到 <code>Bad page state</code> 時，訊息裡的原因字串（<code>page_bad_reason()</code> 產生的）就是線索：<code>nonzero _refcount</code> 代表有人多拿沒還或重複釋放，<code>nonzero mapcount</code> 代表還掛在某個 page table 上。開 <code>CONFIG_PAGE_OWNER</code> 可以看到這頁是誰配置的。</p>', { kind: 'deep' })
+.conclude('<b>改碰 page 的程式時要守的不變量：<code>alloc_pages()</code> 和釋放成對，多一個使用者就多拿一個引用。</b>',
+  { proof: '未確認：B1 上沒有故意觸發壞頁。要觸發可寫 module 對同一塊呼叫兩次 <code>__free_pages()</code>，在開 <code>CONFIG_DEBUG_VM</code> 的 build 上看訊息。', cite: ['mm/page_alloc.c', 'bad_reason = "nonzero _refcount";'] })
+
+.section('替每個 zone 畫三條水位線', {
+  goal: '在記憶體真的用光之前就開始動作，並留一份給不能等的人。',
+  problem: '課本的配置器在空閒清單空了的時候回失敗。核心不能這樣：回收記憶體本身要配置記憶體（例如把資料寫到磁碟），中斷裡也要配置。等用光才處理就來不及了。' })
+.p('每個 zone 記三條線，用「還剩幾頁空閒」比較：')
+.code({ file: 'include/linux/mmzone.h', fn: 'struct zone {', title: 'struct zone（節錄：前半）', from: 'struct zone {', to: 'long lowmem_reserve[MAX_NR_ZONES];',
+  focus: { wm: 'unsigned long _watermark[NR_WMARK];', boost: 'unsigned long watermark_boost;', high: 'unsigned long nr_reserved_highatomic;', low: 'long lowmem_reserve[MAX_NR_ZONES];' } })
+.p('<code>_watermark[]</code> 裡的三條是 <code>min</code>、<code>low</code>、<code>high</code>。實際比較時還會加上 <code>watermark_boost</code>，在碎片化惡化時暫時抬高。')
+.fig({ type: 'table', id: 'wm', cols: ['空閒頁數', '發生什麼', 'B1 的值（頁）'], rows: [
+    { id: 'wh', cells: ['高於 <code>high</code>', 'kswapd 睡覺', '8448'] },
+    { id: 'wl', cells: ['低於 <code>low</code>', '喚醒 kswapd 在背景回收', '7040'] },
+    { id: 'wn', cells: ['低於 <code>min</code>', '一般呼叫者要自己回收；只有特定呼叫者能繼續拿', '5632'], cls: 'hot' } ] })
+.p('<code>min</code> 以下那一段就是保留量。誰能拿、拿多深，回 3 會用實測回答。')
+.aside('<p><code>lowmem_reserve[]</code> 解決另一個問題：可以用高位 zone 的請求，不要把低位 zone 吃光，低位 zone 留給只能用它的人。<code>nr_reserved_highatomic</code> 是留給不能睡的高 order 配置的整塊保留區。</p>', { kind: 'deep' })
+.conclude('<b>手法：用水位把「用光」這個懸崖，改成三段漸進的反應。</b>',
+  { proof: 'GDB 讀到 <code>_watermark min=5632 low=7040 high=8448</code>（<code>verify/run.sh ch11-zone-b1</code>）。', cite: ['include/linux/mmzone.h', 'return z->_watermark[w] + z->watermark_boost;'] })
+
+.verify('<p>跑 <code>verify/run.sh ch11-zone-b1</code>（GDB）和 module 的 <code>mode=zones</code>：</p><pre>ch11 sizeof page=64 folio=256 free_area=104 NR_PAGE_ORDERS=11\nch11 MIGRATE_PCPTYPES=3 MIGRATE_TYPES=6 NR_PCP_LISTS=14\nch11 zone DMA start_pfn=0x40000 _watermark min=5632 low=7040 high=8448</pre><p>對照目標：frame 的描述（64 位元組）、所屬 zone（<code>DMA</code>，起始 pfn <code>0x40000</code>）、狀態（水位）都查得到。任何時候也可以在 VM 裡看 <code>/proc/zoneinfo</code>，不用 GDB。</p>')
+.next('戶口建好了。下一個問題：26 萬個 frame 裡，怎麼快速找出「連續 16 個空的」？下回看 buddy。')
+.emit();
