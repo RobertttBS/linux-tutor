@@ -90,6 +90,10 @@ Verification: 不適用。
   Outcome: Ch1 完成（審查 P1 已修）；Ch5、Ch6 待修或待審查。版型修正：窄螢幕流程圖自動捲到圖的起點。
   Verification: build.js、check.js 0 fail；verify/run.sh ch01-* ok。
 
+- Date: 2026-12-25
+  Outcome: Ch5 完成。Ch6 審查 4 個 P1 修正中；Ch7 審查中；Ch8、Ch9、Ch10 撰寫中。B3 build 完成（增量重編 SCHED_CLASS_EXT 中）。
+  Verification: build.js、check.js 0 fail；verify/run.sh ch05-* ok。
+
 ## Constraints and conventions
 
 - Constraint: 原始碼樹只讀；push 或公開前先問使用者。
