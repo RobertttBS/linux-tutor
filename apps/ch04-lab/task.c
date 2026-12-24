@@ -1,5 +1,6 @@
 /* 用 kcmp(2) 問 kernel：父子兩個 task 是不是指向同一個資源。 */
 #define _GNU_SOURCE
+#include <errno.h>
 #include <linux/kcmp.h>
 #include <pthread.h>
 #include <sched.h>
@@ -101,5 +102,20 @@ int main(void)
 
 		if (s) { s[strcspn(s + 12, " ") + 12] = 0; printf("ch04 %s\n", s); }
 	}
+
+	/* 把系統的 thread 上限調到比現有數量低，看 fork 怎麼失敗 */
+	f = fopen("/proc/sys/kernel/threads-max", "r");
+	if (!f || !fgets(line, sizeof(line), f) || fclose(f))
+		return 1;
+	f = fopen("/proc/sys/kernel/threads-max", "w");
+	if (!f || fputs("20", f) < 0 || fclose(f))
+		return 1;
+	pid = fork();
+	if (!pid)
+		_exit(0);
+	printf("ch04 threads-max=20: fork=%d errno=%s\n", pid, pid < 0 && errno == EAGAIN ? "EAGAIN" : "other");
+	f = fopen("/proc/sys/kernel/threads-max", "w");	/* 改回原值 */
+	if (!f || fputs(line, f) < 0 || fclose(f))
+		return 1;
 	return 0;
 }

@@ -121,7 +121,8 @@ F.N.map = 1; F.N.excl = true; C[0] = { p: 'N', w: true };
 st('install', '新頁登記為子行程獨占，寫入可寫、dirty 的 PTE。', { short: '裝新', simple: '裝上自己的可寫新頁。' }, { act: ['newpte'], focus: ['cpt', 'ram'] });
 F.A.map--;
 st('unmap', `換完 PTE 之後才移除舊頁的對應：A 的 mapcount → ${F.A.map}。順序反過來，父行程可能判定「只剩我」而重用 A，子行程的舊翻譯卻還指著它。`,
-  { short: '拆舊', simple: '新對應裝好後才放掉舊的。' }, { focus: ['ram'] });
+  { short: '拆舊', simple: '新對應裝好後才放掉舊的。',
+    deep: `這是原始碼註解給的順序理由。本例是小頁，重用判斷看 ref 不看 mapcount，而此時 ref 還是 ${F.A.ref}（下一步才放），所以即使父行程現在 fault 也不會重用。大 folio 的重用判斷會比較 mapcount 和 ref，兩個數的更新順序就有關係。`, cite: [[MEM, 'Only after switching the pte to the new page may'], [MEM, 'if (folio_large_mapcount(folio) != folio_ref_count(folio))', 4350]] }, { focus: ['ram'] });
 F.A.ref -= 2;
 st('put', `放掉兩個參考（舊 mapping 的和剛才暫拿的）：A 的計數 → ${F.A.ref}。`, { short: '放參考', simple: '舊頁只剩父行程在用。' }, { act: ['ref'], focus: ['ram'] });
 

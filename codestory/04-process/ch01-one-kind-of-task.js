@@ -65,6 +65,17 @@ P.chapter({ series: __dirname + '/series.json', n: 1 })
 .conclude('<code>tgid</code> 是「process」，<code>pid</code> 是「thread」，<code>PF_KTHREAD</code> 是 kernel thread。常見錯法是直接解參考 <code>other-&gt;mm</code>。',
   { proof: 'GDB 停在第一次 <code>wake_up_new_task</code>：新 task 的 <code>PF_KTHREAD=0</code> 而 <code>mm=0</code>，它的起始函式是 <code>kernel_init</code>（PID 1）。', cite: [['init/main.c', 'kernel_init,', 755], ['init/main.c', 'pid = kernel_clone(&init_args);']] })
 
+.section('安全地拿住別的 task', {
+  goal: '用 PID 找到一個 task 之後，它在你用完之前不會被釋放。',
+  problem: 'driver 或子系統常要「對 PID 1234 做某件事」。查到指標的下一刻，那個 task 可能在另一顆 CPU 上退出。' })
+.p('查表要在 RCU 讀取區內做，離開之前先加一個參考。<code>find_get_task_by_vpid()</code> 把兩步包好：')
+.code({ file: 'kernel/pid.c', fn: 'struct task_struct *find_get_task_by_vpid(pid_t nr)', focus: {
+    lock: 'rcu_read_lock();', find: 'task = find_task_by_vpid(nr);', get: 'get_task_struct(task);', un: 'rcu_read_unlock();' } })
+.p('用完一定要 <code>put_task_struct()</code>。這個參考只保住 <code>task_struct</code> 本身。它不保證 task 還活著，也不保住 <code>mm</code>（要用 <code>get_task_mm()</code>）和 kernel stack（第 4 回）。')
+.p('常見錯法有三種：把指標存起來卻沒加參考；加了參考卻在錯誤路徑忘了放；拿到參考就以為 <code>task-&gt;mm</code> 一定非 <code>NULL</code>。')
+.conclude('<b>手法：在保護下查到，離開保護前換成參考。</b>每一種資源的生命期各自管理。',
+  { proof: '未確認：開 build <code>B2</code>（KASAN），寫一個不加參考就保存指標的 module，可觀察到 use-after-free 報告。' })
+
 .verify('<p>在 <code>B1</code> 上跑 <code>apps/ch04-lab/lab.sh</code>。<code>kcmp(2)</code> 讓 user 程式問 kernel：「這兩個 task 的某項資源是不是同一份？」1 表示同一份。</p>' +
   '<pre>ch04 fork     same_tgid=0 mm=0 files=0 fs=0 sighand=0\nch04 pthread  same_tgid=1 mm=1 files=1 fs=1 sighand=1\nch04 CLONE_VM same_tgid=0 mm=1 files=0 fs=0 sighand=0\nch04 clone_flags=1200000\nch04 clone_flags=3d0f00\nch04 clone_flags=100</pre>' +
   '<p>第三列是自己用 <code>clone(CLONE_VM)</code> 做的「半個 thread」：共享記憶體，其他都是複製。它不在同一個 thread group，可見共享是逐項的。</p>')

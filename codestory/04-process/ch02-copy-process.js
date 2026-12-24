@@ -39,7 +39,19 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
 .p('要改這個函式時守住兩件事。第一，新步驟的撤銷標籤要插在對的位置。第二，撤銷函式要能處理「只做到一半」的狀態，例如 <code>p-&gt;files</code> 先設成 <code>NULL</code>，撤銷時才能判斷有沒有東西要放。')
 .p('PID 是在資源都到手之後才由 <code>alloc_pid()</code> 配置的。在那之前，沒有任何號碼能讓別人找到這個子 task。')
 .conclude('<b>手法：用倒序的 goto 標籤做錯誤回收。</b>每個步驟只負責撤銷自己。',
-  { proof: '未確認：可用 <code>CONFIG_FAULT_INJECTION</code> 讓配置失敗，觀察錯誤路徑。B1 沒有開。', cite: ['Documentation/process/coding-style.rst', 'The goto statement comes in handy when a function exits from multiple'] })
+  { proof: '只實測了最淺的一條（下一節的上限檢查）。中段標籤未確認：開 <code>CONFIG_FAULT_INJECTION</code> 讓配置失敗來觀察。', cite: ['Documentation/process/coding-style.rst', 'The goto statement comes in handy when a function exits from multiple'] })
+
+.section('在花成本之前擋掉不該成功的 fork', {
+  goal: '超過上限、或父行程有訊號待處理時，fork 乾淨地失敗。',
+  problem: '無限制的 fork 會吃光記憶體。另外，訊號如果在建立途中送到整個 process group，新的子行程可能漏收。' })
+.p('<code>copy_process()</code> 在配置任何東西之前先看訊號。有待處理的訊號就回 <code>-ERESTARTNOINTR</code>，處理完訊號後系統呼叫自動重做，user 看不到這個錯誤碼：')
+.code({ file: FORK, fn: CP, from: 'retval = -ERESTARTNOINTR;', to: 'goto fork_out;', toNear: 2148, title: 'copy_process()（節錄：訊號檢查）', focus: { r: 'retval = -ERESTARTNOINTR;', s: 'if (task_sigpending(current))' } })
+.p('拿到憑證後檢查兩個上限：這個使用者的 <code>RLIMIT_NPROC</code>，和全系統的 <code>max_threads</code>。兩者都回 <code>-EAGAIN</code>：')
+.code({ file: FORK, fn: CP, from: 'if (is_rlimit_overlimit(task_ucounts(p), UCOUNT_RLIMIT_NPROC, rlimit(RLIMIT_NPROC))) {', to: 'goto bad_fork_cleanup_count;', toNear: 2222, title: 'copy_process()（節錄：上限）', skip: [], focus: {
+    u: 'if (is_rlimit_overlimit(task_ucounts(p), UCOUNT_RLIMIT_NPROC, rlimit(RLIMIT_NPROC))) {', m: 'if (data_race(nr_threads >= max_threads))' } })
+.p('注意兩件事。<code>INIT_USER</code>（root）和有 <code>CAP_SYS_RESOURCE</code> 或 <code>CAP_SYS_ADMIN</code> 的行程不受 <code>RLIMIT_NPROC</code> 限制，但仍受 <code>max_threads</code> 限制。<code>data_race()</code> 表示這裡故意不拿鎖讀：上限只是防 fork bomb，多建一兩個沒有關係。')
+.conclude('<b>手法：便宜的檢查放最前面；粗略的上限可以不精確，省下鎖。</b>',
+  { proof: '實測：把 <code>/proc/sys/kernel/threads-max</code> 設成 20，root 的 <code>fork()</code> 回 <code>-1</code>、<code>errno=EAGAIN</code>。' })
 
 .section('讓別人看得到，但還不能跑', {
   goal: '子 task 出現在行程樹和 PID 表裡，而且沒有任何 CPU 能執行它。',
@@ -82,7 +94,8 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
   { proof: 'GDB 停在 <code>wake_up_new_task</code>：子的 <code>cpu_context.pc == ret_from_fork</code>，<code>regs[0]=0</code>，user 的 <code>pc</code> 和 <code>sp</code> 與父相同。' })
 
 .verify('<p><code>verify/run.sh ch04-fork-b1</code> 停在第一次 <code>wake_up_new_task</code>（kernel 建立 PID 1），以及第一次由 user 行程發起的建立：</p>' +
-  '<pre>ch04 new task: kthread=0 mm=0: 1\nch04 cpu_context.pc == ret_from_fork: 1\nch04 cpu_context.x19 = 0xffff800081466df0 &lt;kernel_init&gt;\nch04 sp == stack + 16384 - sizeof(pt_regs): 1 (sizeof pt_regs=336)\nch04 user fork: child x0=0, child pc == parent pc: 1, child sp == parent sp: 1\nch04 user fork: same mm: 0, same files: 0, child-&gt;tgid==child-&gt;pid: 1</pre>' +
+  '<p><code>apps/ch04-lab/task.c</code> 的最後一步觸發一條失敗路徑（<code>threads-max=20</code>）：</p><pre>ch04 threads-max=20: fork=-1 errno=EAGAIN</pre>' +
+  '<p>GDB 的結果：</p><pre>ch04 new task: kthread=0 mm=0: 1\nch04 cpu_context.pc == ret_from_fork: 1\nch04 cpu_context.x19 = 0xffff800081466df0 &lt;kernel_init&gt;\nch04 sp == stack + 16384 - sizeof(pt_regs): 1 (sizeof pt_regs=336)\nch04 user fork: child x0=0, child pc == parent pc: 1, child sp == parent sp: 1\nch04 user fork: same mm: 0, same files: 0, child-&gt;tgid==child-&gt;pid: 1</pre>' +
   '<p>對照總目標：第 5 行就是「回傳兩次」。父從系統呼叫正常回去，子從同一個 user 指令位置回去，只有 <code>x0</code> 不同。</p>')
 .next('子行程的 <code>mm</code> 是新的一份。父行程可能有好幾 GB 記憶體，<code>fork()</code> 怎麼不花那麼久？下回看 <code>dup_mm()</code>。')
 .emit();

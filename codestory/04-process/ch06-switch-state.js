@@ -43,9 +43,9 @@ P.chapter({ series: __dirname + '/series.json', n: 6 })
   { proof: 'GDB：kernel 執行中 <code>$SP_EL0</code> 等於目前 task 的位址，也等於 <code>&amp;thread_info</code>。' })
 
 .section('FP/SIMD 等到要回 user 才載回', {
-  goal: '換出時只存有效的內容；換入時先不載，真的要回 user 才載。',
-  problem: 'FP/SIMD 暫存器有 512 位元組。很多切換是「task A → kernel thread 或 idle → task A」。kernel 本身的 C 程式不用這些暫存器，所以暫存器裡還是 A 的內容。每次都存、載就浪費。' })
-.p('先看換出端。只有「暫存器裡是目前 task 的值」時才需要存；旗標已經立起來，表示記憶體裡的那份才是最新的，直接返回：')
+  goal: '換出時把 user 的值存好；換入時先不載，真的要回 user 才載。',
+  problem: 'FP/SIMD 暫存器有 512 位元組。存不能省，但載回可以省：很多切換是「task A → kernel thread 或 idle → task A」。kernel 本身的 C 程式不用這些暫存器，所以暫存器裡還是 A 的內容，每次都重載就浪費。' })
+.p('先看換出端。它只看一件事：<code>TIF_FOREIGN_FPSTATE</code>。旗標沒立起來，代表暫存器裡是 prev 的值，<b>每次換出都存</b>，不管上次存過之後有沒有改。旗標立起來代表暫存器裡不是它的值，直接返回：')
 .code({ file: FP, fn: 'static void fpsimd_save_user_state(void)', from: 'if (test_thread_flag(TIF_FOREIGN_FPSTATE))', to: 'return;', title: 'fpsimd_save_user_state()（節錄）', focus: { skip: 'if (test_thread_flag(TIF_FOREIGN_FPSTATE))' } })
 .p('換入時<b>只做記號</b>：比對「這顆 CPU 暫存器裡是誰的」和「next 上次在哪顆 CPU 載過」，有一個不符就設 <code>TIF_FOREIGN_FPSTATE</code>：')
 .code({ file: FP, fn: 'void fpsimd_thread_switch(struct task_struct *next)', from: '} else {', fromNear: 1580, to: 'wrong_task || wrong_cpu);', title: 'fpsimd_thread_switch()（節錄：換入端）', focus: {
@@ -59,10 +59,19 @@ P.chapter({ series: __dirname + '/series.json', n: 6 })
     { id: 'f2', cells: ['A → B → A', 'B', '載 A'] },
     { id: 'f3', cells: ['A 搬到另一顆 CPU', '別人', '載 A'] } ] })
 .p('注意：判斷依據是「誰的值在暫存器裡」，<b>跟 task 有沒有用浮點無關</b>。')
-.aside('<p>kernel 程式要用 SIMD（加解密、RAID）時，必須包在 <code>kernel_neon_begin()</code>／<code>kernel_neon_end()</code> 或 <code>scoped_ksimd()</code> 裡。前者先把 user 的值存回記憶體。kernel 編譯時帶 <code>-mgeneral-regs-only</code>，避免編譯器自己用到這些暫存器。</p>', { kind: 'warn', title: '寫 kernel 程式時的規則' })
 .aside('<p>進 system call 時還有一步：<code>fpsimd_syscall_enter()</code>。syscall ABI 規定 SVE 的延伸部分不保留，所以 kernel 可以丟掉，切換時只存 FP/SIMD 那部分。本章用的 cortex-a57 沒有 SVE，這條路沒跑到。</p>', { kind: 'deep' })
 .conclude('<b>手法：快取加上「所有權」記號。</b>兩邊都記下對方，兩者一致才算命中。',
   { proof: '實測：100 次 <code>usleep</code>（200 次切換）重載 0 次；兩個行程在同一顆 CPU 用 pipe 互傳 1000 次（2000 次切換）重載 2000 次。', cite: [FP, 'we no longer have to restore the next FPSIMD state right'] })
+
+.section('kernel 借用 SIMD 暫存器時不弄壞 user 的值', {
+  goal: 'kernel 裡的加解密或 RAID 程式能用 SIMD，user 回去時看到的值不變。',
+  problem: 'kernel 平常不碰這些暫存器，裡面可能是某個 task 還沒存的值。直接用就把它蓋掉了。' })
+.p('使用前呼叫 <code>kernel_neon_begin()</code>。它先把 user 的值存回記憶體：')
+.code({ file: FP, fn: 'void kernel_neon_begin(struct user_fpsimd_state *state)', from: 'BUG_ON(!may_use_simd());', to: 'fpsimd_save_user_state();', title: 'kernel_neon_begin()（節錄）', focus: { m: 'BUG_ON(!may_use_simd());', s: 'fpsimd_save_user_state();' } })
+.p('結束時呼叫 <code>kernel_neon_end()</code>，傳同一個 <code>state</code>。暫存器已經不是任何 task 的 user 值，所以回 user 前會重新載入。規則：')
+.p('（1）成對呼叫，或用 <code>scoped_ksimd()</code> 讓離開範圍時自動結束。（2）在可搶佔的 task context 可以傳 <code>NULL</code>；其他情況要給緩衝區。（3）硬中斷裡不能用，先問 <code>may_use_simd()</code>。（4）不要在一般 kernel 程式裡寫浮點運算：kernel 用 <code>-mgeneral-regs-only</code> 編譯。', { cite: [[FP, 'WARN_ON((preemptible() || in_serving_softirq()) && !state);'], ['arch/arm64/Makefile', '-mgeneral-regs-only', 41]] })
+.conclude('<b>手法：借用別人快取著的資源前先寫回，並讓擁有權記號失效。</b>',
+  { proof: '實測：module 裡呼叫前 <code>TIF_FOREIGN_FPSTATE=0</code>，一對 <code>kernel_neon_begin/end</code> 之後是 <code>1</code>。' })
 
 .verify('<p><code>apps/ch04-lab/fp.c</code> 用 function tracer 數 <code>fpsimd_restore_current_state</code> 被呼叫幾次，同時記錄 <code>sched_switch</code>：</p>' +
   '<pre>ch04 1000 getppid                 context switches=0    fp restores=0\nch04 100 usleep                   context switches=200  fp restores=0\nch04 1000 pipe round trips        context switches=2000 fp restores=2000</pre>' +

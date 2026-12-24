@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0
 /* 印出 kernel stack 的位置；看 stack 快取重用；overflow=1 時故意遞迴到爆。 */
+#include <asm/neon.h>
 #include <linux/delay.h>
 #include <linux/kthread.h>
 #include <linux/module.h>
@@ -8,6 +9,8 @@
 
 static int overflow;
 module_param(overflow, int, 0);
+static int atomic;
+module_param(atomic, int, 0);
 
 static int show(void *arg)
 {
@@ -39,6 +42,23 @@ static int __init stk_init(void)
 		current, current_thread_info(), (void *)current == (void *)current_thread_info());
 	pr_info("ch04 sp=%lx stack=%px bit14 of sp=%lu\n", current_stack_pointer,
 		current->stack, (current_stack_pointer >> THREAD_SHIFT) & 1);
+
+	/* kernel 借用 FP/SIMD 暫存器：user 的值先存回記憶體，之後要重新載入 */
+	{
+		int before = test_thread_flag(TIF_FOREIGN_FPSTATE);
+
+		kernel_neon_begin(NULL);
+		kernel_neon_end(NULL);
+		pr_info("ch04 TIF_FOREIGN_FPSTATE before=%d after kernel_neon_begin/end=%d\n",
+			before, test_thread_flag(TIF_FOREIGN_FPSTATE));
+	}
+
+	/* 故意在不能切換的地方睡覺 */
+	if (atomic) {
+		preempt_disable();
+		msleep(1);
+		preempt_enable();
+	}
 
 	/* 一個接一個建立、結束：第二個會不會拿到第一個的 stack？ */
 	for (i = 1; i <= 3; i++) {

@@ -22,19 +22,21 @@ P.chapter({ series: __dirname + '/series.json', n: 3 })
   { proof: '原始碼的註解：「Use __mt_dup() to efficiently build an identical maple tree」。', cite: [MMAP, 'Use __mt_dup() to efficiently build an identical maple tree.'] })
 
 .section('跳過 page fault 補得回來的部分', {
-  goal: '只複製「不複製就遺失」的 page table。',
+  goal: '整段都能靠 fault 重建的 VMA，不抄它的 page table。',
   problem: '常見的說法是「fork 複製整份 page table」。但讀自檔案、又沒被寫過的頁，子行程之後 fault 一次就能從 page cache 拿回來。哪些非複製不可？' })
 .p('每個 VMA 進 <code>copy_page_range()</code> 時，第一件事是問 <code>vma_needs_copy()</code>：')
 .code({ file: MEM, fn: 'vma_needs_copy(struct vm_area_struct *dst_vma, struct vm_area_struct *src_vma)', focus: {
     flag: 'if (dst_vma->vm_flags & VM_COPY_ON_FORK)', anon: 'if (vma_has_anon_rmap(src_vma))', no: 'return false;' } })
 .p('「有 anon rmap」表示這段 VMA 可能有匿名頁：heap、stack、寫過的 private 映射。匿名頁沒有檔案可以重讀，必須複製。其他的回傳 <code>false</code>，<b>整段跳過</b>，子行程的 page table 是空的。')
+.p('判斷的單位是<b>整個 VMA</b>，不是單一頁。private 檔案映射只要寫過其中一頁，VMA 就有了 anon rmap。這時整段的 PTE 全部照抄，包括沒寫過、本來 fault 補得回來的頁。')
 .fig({ type: 'table', id: 'need', cols: ['父行程的 VMA', 'vma_needs_copy', '子行程 fork 後'], rows: [
     { id: 'r-anon', cells: ['匿名記憶體，寫過', 'true', 'PTE 已經填好，唯讀'], cls: 'hot' },
     { id: 'r-file', cells: ['檔案的 private 映射，只讀過', 'false', 'PTE 是空的，存取時 fault'], cls: 'ok' },
+    { id: 'r-mixed', cells: ['檔案的 private 映射，寫過一頁', 'true', '整段 PTE 照抄'] },
     { id: 'r-shared', cells: ['檔案的 shared 映射', 'false（沒有 anon rmap）', '同上'] },
     { id: 'r-pfn', cells: ['<code>VM_PFNMAP</code> 等裝置映射', 'true', '照抄：fault 補不回來'] } ] })
-.conclude('<code>fork()</code> 不一定複製全部 page table。能由 fault 重建的整段不抄。',
-  { proof: '實測：父行程 256 頁匿名、256 頁檔案都 present；子行程剛 fork 完，匿名 present=256、檔案 present=0。', cite: [MEM, 'false when we can speed up fork() by allowing lazy page faults later'] })
+.conclude('<code>fork()</code> 不一定複製全部 page table。取捨以 VMA 為單位：整段能由 fault 重建才跳過。',
+  { proof: '實測：父行程 256 頁匿名、256 頁檔案都 present；子行程剛 fork 完，匿名 present=256、檔案 present=0。父行程先寫一頁檔案映射後，子行程的檔案 present=256。', cite: [MEM, 'false when we can speed up fork() by allowing lazy page faults later'] })
 
 .section('讓雙方共用資料頁，但都不能直接寫', {
   goal: '匿名頁只有一份，父和子的 PTE 都指向它，而且都是唯讀。',
@@ -47,13 +49,23 @@ P.chapter({ series: __dirname + '/series.json', n: 3 })
     ex: 'ClearPageAnonExclusive(page);', mc: 'atomic_inc(&folio->_mapcount);' } })
 .p('父行程的 TLB 裡可能還留著「可寫」的舊翻譯。所以 <code>dup_mmap()</code> 在解鎖父行程之前一定做一次 flush：')
 .code({ file: MMAP, fn: '__latent_entropy int dup_mmap(struct mm_struct *mm, struct mm_struct *oldmm)', from: 'mmap_write_unlock(mm);', to: 'mmap_write_unlock(oldmm);', title: 'dup_mmap()（節錄：結尾）', focus: { tlb: 'flush_tlb_mm(oldmm);' } })
-.fig({ type: 'memory', id: 'frame', title: 'fork 之後的一個匿名頁', states: [
-    { name: 'fork 之前', note: '只有父行程，PTE 可寫，頁是獨占的。', regions: [ { id: 'f-pp', label: '父 PTE', sub: '可寫', w: 3, cls: 'hot' }, { id: 'f-pg', label: '實體頁', sub: 'mapcount 1、exclusive', w: 4, cls: 'data' } ], ptrs: [] },
-    { name: 'fork 之後', note: '兩個 PTE 指到同一頁，都是唯讀。', regions: [ { id: 'f-pp', label: '父 PTE', sub: '唯讀', w: 3, cls: 'hot' }, { id: 'f-pg', label: '實體頁', sub: 'mapcount 2、不獨占', w: 4, cls: 'data' }, { id: 'f-cp', label: '子 PTE', sub: '唯讀', w: 3, cls: 'hot' } ], ptrs: [] } ],
-  caption: '兩個 PTE 分屬兩份 page table，這裡並排畫只是為了比較。' })
-.aside('<p>父行程的頁若被 <code>pin_user_pages()</code> 釘住（裝置正在 DMA），不能共用：否則父寫入時換了頁，裝置還在寫舊頁。這時 <code>copy_present_page()</code> 當場複製一份給子行程。<code>copy_page_range()</code> 另外用 <code>write_protect_seq</code> 讓不拿鎖的 GUP-fast 知道 fork 正在改權限。</p>', { kind: 'deep' })
+.fig({ type: 'table', id: 'frame', title: 'fork 前後的一個匿名頁', cols: ['', 'fork 之前', 'fork 之後'], rows: [
+    { id: 'f-pp', cells: ['父 PTE', '可寫', '唯讀'], cls: 'hot' },
+    { id: 'f-cp', cells: ['子 PTE', '（沒有）', '唯讀，同一頁'] },
+    { id: 'f-pg', cells: ['實體頁', 'mapcount 1、獨占', 'mapcount 2、不獨占'] } ] })
+.aside('<p><code>copy_page_range()</code> 另外用 <code>write_protect_seq</code> 讓不拿鎖的 GUP-fast 知道 fork 正在改權限。</p>', { kind: 'deep' })
 .conclude('<b>手法：改權限的一方要負責讓舊的快取失效。</b>寫保護之後不 flush TLB，父行程還能偷偷寫進共用的頁。',
   { proof: '實測：fork 後子行程第 0 頁的 frame 編號與父相同（<code>pagemap</code>）。', cite: [MMAP, 'flush_tlb_mm(oldmm);'] })
+
+.section('被裝置釘住的頁當場複製', {
+  goal: 'kernel 或裝置正在用的那個實體頁，fork 之後仍然屬於父行程。',
+  problem: 'driver 用 <code>pin_user_pages()</code> 拿到實體頁讓裝置做 DMA。如果 fork 後父子共用這頁，父行程下一次寫入會換到新頁，裝置卻還在寫舊頁。資料就「不見」了。' })
+.p('<code>copy_present_ptes()</code> 嘗試共用匿名頁。可能被 pin 住時這個嘗試失敗，改成馬上複製給子行程：')
+.code({ file: MEM, fn: 'copy_present_ptes(struct vm_area_struct *dst_vma, struct vm_area_struct *src_vma,', from: 'if (unlikely(folio_try_dup_anon_rmap_pte(folio, page, dst_vma, src_vma))) {', to: 'return err ? err : 1;', title: 'copy_present_ptes()（節錄：pin 住的頁）', focus: {
+    t: 'if (unlikely(folio_try_dup_anon_rmap_pte(folio, page, dst_vma, src_vma))) {', c: 'err = copy_present_page(dst_vma, src_vma, dst_pte, src_pte,' } })
+.p('寫 driver 時的規則：要長期讓硬體存取的 user 頁，用 <code>pin_user_pages()</code>（搭配 <code>FOLL_LONGTERM</code>），放的時候用 <code>unpin_user_pages()</code>。<code>get_user_pages()</code> 只加普通參考，fork 的這個判斷認不出來。')
+.conclude('<b>手法：分清楚「有人指著它」和「有人要靠它的位址不變」</b>，兩者用不同的計數方式。',
+  { proof: '實測：一頁註冊成 io_uring 固定緩衝區後 fork，子行程拿到<b>不同</b>的 frame，父行程的 frame 不變。', cite: [['Documentation/core-api/pin_user_pages.rst', 'FOLL_PIN and FOLL_LONGTERM are flags that can be passed to the get_user_pages'], [MEM, 'Page may be pinned, we have to copy.']] })
 
 .section('寫入時才決定複製還是直接用', {
   goal: '寫的一方拿到自己的可寫頁，另一方的內容不變。',
@@ -62,7 +74,7 @@ P.chapter({ series: __dirname + '/series.json', n: 3 })
 .code({ file: MEM, fn: 'static vm_fault_t handle_pte_fault(struct vm_fault *vmf)', from: 'if (vmf->flags & (FAULT_FLAG_WRITE|FAULT_FLAG_UNSHARE)) {', to: 'return do_wp_page(vmf);', title: 'handle_pte_fault()（節錄）', focus: { wp: 'return do_wp_page(vmf);' } })
 .code({ file: MEM, fn: 'static vm_fault_t do_wp_page(struct vm_fault *vmf)', from: 'if (folio && folio_test_anon(folio) &&', to: 'return wp_page_copy(vmf);', title: 'do_wp_page()（節錄：private 映射）', focus: {
     reuse: '(PageAnonExclusive(vmf->page) || wp_can_reuse_anon_folio(folio, vma))) {', r: 'wp_page_reuse(vmf, folio);', copy: 'return wp_page_copy(vmf);' }, skip: [['if (unlikely(unshare)) {', 'return 0;']] })
-.p('獨占的頁直接改回可寫。不獨占就看參考計數：只剩自己在用也可以重用。否則進 <code>wp_page_copy()</code>。它先在<b>不拿 PTE lock</b> 的情況下配頁、複製，拿回鎖後確認 PTE 沒被別人改過：')
+.p('這段開頭的條件要求 <code>folio_test_anon()</code>，所以<b>重用只適用匿名頁</b>：獨占就直接改回可寫；不獨占但參考計數顯示只剩自己，也能重用。private 檔案映射的頁（page cache）和 zero page 即使沒有別的行程在用，也一定要複製，否則會改到檔案快取或全系統共用的零頁。要複製就進 <code>wp_page_copy()</code>。它先在<b>不拿 PTE lock</b> 的情況下配頁、複製，拿回鎖後確認 PTE 沒被別人改過：')
 .code({ file: MEM, fn: 'static vm_fault_t wp_page_copy(struct vm_fault *vmf)', from: 'vmf->pte = pte_offset_map_lock(mm, vmf->pmd, vmf->address, &vmf->ptl);', to: 'ptep_clear_flush(vma, vmf->address, vmf->pte);', title: 'wp_page_copy()（節錄：換 PTE）', skip: [['if (old_folio) {', 'inc_mm_counter(mm, MM_ANONPAGES);'], ['flush_cache_page(vma, vmf->address, pte_pfn(vmf->orig_pte));', 'entry = maybe_mkwrite(pte_mkdirty(entry), vma);']], focus: {
     lock: 'vmf->pte = pte_offset_map_lock(mm, vmf->pmd, vmf->address, &vmf->ptl);', same: 'if (likely(vmf->pte && pte_same(ptep_get(vmf->pte), vmf->orig_pte))) {', clr: 'ptep_clear_flush(vma, vmf->address, vmf->pte);' } })
 .p('舊 PTE 先清掉並 flush TLB，才寫新的。否則同一行程的其他 thread 可能一邊讀舊頁、一邊讀新頁。', { walk: { href: CODEVIZ, label: '逐步看：fork 到第一次寫入' } })
@@ -71,7 +83,7 @@ P.chapter({ series: __dirname + '/series.json', n: 3 })
   { proof: '實測：子行程寫 10 頁，minor fault 10 次；子退出後父寫一頁，fault 1 次而 frame 不變（重用）。', cite: [MEM, 'Re-check the pte - we dropped the lock'] })
 
 .verify('<p><code>apps/ch04-lab/cow.c</code> 配 256 頁匿名記憶體（寫過）和 256 頁 private 檔案映射（只讀過），fork 後用 <code>/proc/self/pagemap</code> 比對：</p>' +
-  '<pre>ch04 parent before fork: anon present=256 file present=256\nch04 child  after fork:  anon present=256 file present=0\nch04 child  page0 same frame as parent: 1\nch04 child  wrote 10 pages: minor faults=10\nch04 child  page0 same frame as parent: 0, reads \'B\'\nch04 parent page0 frame unchanged: 1, reads \'A\'\nch04 parent writes after child exit: minor faults=1, same frame=1</pre>' +
+  '<pre>ch04 parent before fork: anon present=256 file present=256\nch04 child  after fork:  anon present=256 file present=0\nch04 child  page0 same frame as parent: 1\nch04 child  wrote 10 pages: minor faults=10\nch04 child  page0 same frame as parent: 0, reads \'B\'\nch04 parent page0 frame unchanged: 1, reads \'A\'\nch04 parent writes after child exit: minor faults=1, same frame=1\nch04 pinned page: child same frame as parent: 0, child reads \'P\'\nch04 pinned page: parent frame unchanged: 1</pre>' +
   '<p>對照總目標：fork 後同一個 frame（共用）；寫入後子換到新 frame，父的內容不變；沒有第二個使用者時，寫入只改權限。</p>')
 .next('位址空間有了。每個 task 還有一塊自己的記憶體是 user 看不到的：kernel stack。下回看它多大、放在哪、爆掉會怎樣。')
 .emit();

@@ -15,24 +15,28 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
 .p('很多教材寫「8 KB」。arm64 的基準是 <code>1 &lt;&lt; 14</code>，也就是 16 KiB；開 KASAN 再加一倍：')
 .code({ file: MEMH, fn: '#define MIN_THREAD_SHIFT', end: '#define THREAD_ALIGN', title: 'arm64 的 stack 大小與對齊', focus: {
     min: '#define MIN_THREAD_SHIFT	(14 + KASAN_THREAD_SHIFT)', size: '#define THREAD_SIZE		(UL(1) << THREAD_SHIFT)', align: '#define THREAD_ALIGN		(2 * THREAD_SIZE)' } })
-.p(`起點對齊到 <b>32 KiB</b>（大小的兩倍）。stack 佔 ${r('g-stk', '前 16 KiB')}，所以合法位址的 bit 14 一定是 0。往下掉出 stack，bit 14 就變成 1。`)
+.p(`起點對齊到 <b>32 KiB</b>（大小的兩倍）。stack 佔 ${r('g-stk', '前 16 KiB')}，所以合法位址的 bit 14 一定是 0。往下掉出 stack（16 KiB 以內），bit 14 就變成 1。`)
 .fig({ type: 'memory', id: 'align', title: '對齊到 2 倍大小之後（左邊是低位址）', regions: [
-    { id: 'g-guard', label: 'guard 區', sub: '沒有映射；bit 14 = 1', w: 3, cls: 'bad' },
+    { id: 'g-guard', label: '下面：沒映射', sub: '前一區的 guard 或空隙', w: 3, cls: 'bad' },
     { id: 'g-stk', label: 'kernel stack 16 KiB', sub: 'bit 14 = 0', w: 6, cls: 'hot' },
-    { id: 'g-next', label: '別的配置', w: 3, cls: 'dim' } ],
+    { id: 'g-next', label: '本區 guard', sub: '4 KiB', w: 2, cls: 'bad' } ],
   ptrs: [ { id: 'g-base', label: 'tsk->stack', at: 'g-stk' }, { id: 'g-top', label: '初始 sp', at: 'g-stk:end' } ],
-  caption: 'stack 由高位址往低位址長。guard 區的寬度是示意。' })
+  caption: 'stack 由高位址往低位址長，overflow 往左走。寬度是示意。' })
 .conclude('stack 大小固定 16 KiB，對齊 32 KiB。',
   { proof: 'module 印出 <code>THREAD_SIZE=16384 THREAD_ALIGN=32768</code>。' })
 
 .section('從 vmalloc 區配置，順便得到 guard', {
-  goal: 'stack 兩側有沒映射的位址，越界存取會立刻 fault。',
+  goal: 'stack 上下緊鄰的位址沒有映射，越界一點就 fault。',
   problem: '直接配實體連續的頁，越界只會悄悄寫進鄰居。而 fork 很頻繁，需要連續的多頁在記憶體碎片化時也可能配不到。' })
-.p('<code>CONFIG_VMAP_STACK</code> 讓 stack 從 vmalloc 區配：實體頁可以分散，虛擬位址連續，區塊之間有沒映射的洞。vmalloc 比較慢，所以先問每個 CPU 的小快取：')
+.p('<code>CONFIG_VMAP_STACK</code> 讓 stack 從 vmalloc 區配：實體頁可以分散，虛擬位址連續。vmalloc 比較慢，所以先問每個 CPU 的小快取：')
 .code({ file: FORK, fn: ALLOC, near: 333, from: 'vm_area = alloc_thread_stack_node_from_cache(tsk, node);', to: 'tsk->stack = stack;', toNear: 355, title: 'alloc_thread_stack_node()（節錄：快取命中）', skip: [['if (memcg_charge_kernel_stack(vm_area)) {', 'return -ENOMEM;']], focus: {
     c: 'vm_area = alloc_thread_stack_node_from_cache(tsk, node);', clr: 'clear_pages(vm_area->addr, vm_area->nr_pages);' } })
 .p('重用的 stack 要<b>清零</b>：裡面留著上一個 task 的資料。沒命中才走 <code>__vmalloc_node()</code>：')
 .code({ file: FORK, fn: ALLOC, near: 333, from: 'stack = __vmalloc_node(THREAD_SIZE, THREAD_ALIGN,', to: 'node, __builtin_return_address(0));', title: 'alloc_thread_stack_node()（節錄：vmalloc）', focus: { v: 'stack = __vmalloc_node(THREAD_SIZE, THREAD_ALIGN,' } })
+.p('guard 頁在哪一端？vmalloc 把多出的一頁加在每個區塊的<b>高位址端</b>：')
+.code({ file: 'mm/vmalloc.c', fn: 'struct vm_struct *__get_vm_area_node(unsigned long size,', from: 'if (!(flags & VM_NO_GUARD))', to: 'size += PAGE_SIZE;', title: '__get_vm_area_node()（節錄）', focus: { g: 'size += PAGE_SIZE;' } })
+.p('stack 往低位址長，所以 overflow 撞到的<b>不是自己的 guard</b>，而是下面那一區尾端的 guard，或一段還沒配置的空隙。原始碼註解說「你的 top guard 是別人的 bottom guard」，因此 vmalloc 不准省掉它。', { cite: ['mm/vmalloc.c', "Your top guard is someone else's bottom guard."] })
+.p('保證沒映射的只有<b>一頁</b>。一個超過 4 KiB 的 frame 可能整個跳過它，寫進更下面的別人的記憶體而不 fault。這是不能在 kernel stack 放大陣列的另一個理由。')
 .p('task 死掉時，stack 不能當場釋放：它正在上面跑。要等下一個 task 在 <code>finish_task_switch()</code> 裡替它放掉。放的時候先試著塞回快取：')
 .code({ file: FORK, fn: 'static bool try_release_thread_stack_to_cache(struct vm_struct *vm_area)', from: 'for (i = 0; i < NR_CACHED_STACKS; i++) {', fromNear: 265, to: 'return true;', title: 'try_release_thread_stack_to_cache()（節錄）', focus: { x: 'if (this_cpu_try_cmpxchg(cached_stacks[i], &tmp, vm_area))' } })
 .p('每個 CPU 最多留 <code>NR_CACHED_STACKS</code>（2）個。用 per-CPU 的 cmpxchg，不需要鎖。')
@@ -61,8 +65,19 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
 .conclude('<b>手法：錯誤處理路徑要有自己保證可用的資源</b>（備用 stack），不能依賴出錯的那一份。',
   { proof: '實測：遞迴的 module 觸發 <code>Insufficient stack space to handle exception!</code>，<code>FAR 0xffff80008347ff08</code> 在 task stack 下界 <code>0xffff800083480000</code> 之下。' })
 
+.section('讀別人的 stack 之前確認它還在', {
+  goal: '走訪另一個 task 的 stack 時，不會讀到已經釋放或被別人重用的記憶體。',
+  problem: 'stack 在 task 最後一次切換後就放掉，但 <code>task_struct</code> 可能還有人拿著參考。第 1 回的 <code>get_task_struct()</code> 保不住 stack。' })
+.p('<code>task_struct</code> 另有一個 <code>stack_refcount</code>。歸零代表 stack 已經或即將放掉，這時拿不到：')
+.code({ file: 'include/linux/sched/task_stack.h', fn: 'static inline void *try_get_task_stack(struct task_struct *tsk)', near: 68, focus: { inc: 'return refcount_inc_not_zero(&tsk->stack_refcount) ?' } })
+.p('用法固定：<code>try_get_task_stack()</code> 回 <code>NULL</code> 就放棄，成功的話讀完呼叫 <code>put_task_stack()</code>。kernel 自己印別人的 call trace 時也這樣做：')
+.code({ file: 'kernel/stacktrace.c', fn: 'unsigned int stack_trace_save_tsk(struct task_struct *tsk, unsigned long *store,', near: 140, title: 'stack_trace_save_tsk()', focus: { get: 'if (!try_get_task_stack(tsk))', put: 'put_task_stack(tsk);' } })
+.p('觀察 stack 的方法：<code>/proc/&lt;pid&gt;/stack</code> 看睡著的 task 停在哪條呼叫鏈；<code>CONFIG_DEBUG_STACK_USAGE</code> 讓 task 退出時回報用掉最多的深度（<code>B1</code> 沒開）。')
+.conclude('<b>手法：同一個物件裡生命期不同的部分，各給一個參考計數。</b>',
+  { proof: '未確認：在 <code>B2</code>（KASAN）讀一個剛退出的 task 的 stack 可驗證；本章沒有跑。' })
+
 .verify('<p><code>apps/ch04-stack</code> 是一個 module。執行：</p><pre>tools/module.sh apps/ch04-stack b1\ntools/vm.sh env MODS=apps/ch04-stack/stk.ko TEST=apps/ch04-stack/run.sh tools/qemu.sh b1</pre>' +
-  '<pre>ch04 THREAD_SIZE=16384 THREAD_ALIGN=32768\nch04 current=ffff0000041ed140 &amp;current-&gt;thread_info=ffff0000041ed140 same=1\nch04 sp=ffff8000834fba60 stack=ffff8000834f8000 bit14 of sp=0\nch04 kthread 1: vm area size=20480 pages=4 mm=0\nInsufficient stack space to handle exception!\nESR: 0x0000000096000047 -- DABT (current EL)\nFAR: 0xffff80008347ff08\nTask stack:     [0xffff800083480000..0xffff800083484000]\nKernel panic - not syncing: kernel stack overflow</pre>' +
-  '<p>對照總目標：4 頁共 16 KiB，vm area 是 20480 位元組，多出的一頁是沒映射的 guard。爆掉時 <code>FAR</code> 落在下界之下，kernel 印得出完整訊息。（位址每次執行不同。）</p>')
+  '<p><code>run.sh</code> 載入 module 三次。下面第一段來自第一次（正常）載入，第二段來自最後一次（<code>overflow=1</code>），所以兩段的位址不相干：</p><pre>ch04 THREAD_SIZE=16384 THREAD_ALIGN=32768\nch04 current=ffff0000041ed140 &amp;current-&gt;thread_info=ffff0000041ed140 same=1\nch04 sp=ffff8000834fba60 stack=ffff8000834f8000 bit14 of sp=0\nch04 kthread 1: vm area size=20480 pages=4 mm=0</pre><pre>Insufficient stack space to handle exception!\nESR: 0x0000000096000047 -- DABT (current EL)\nFAR: 0xffff80008347ff08\nTask stack:     [0xffff800083480000..0xffff800083484000]\nKernel panic - not syncing: kernel stack overflow</pre>' +
+  '<p>對照總目標：4 頁共 16 KiB，vm area 是 20480 位元組，多出的一頁是高位址端的 guard。爆掉時 <code>FAR</code> 落在下界之下，kernel 印得出完整訊息。（位址每次執行不同。）</p>')
 .next('每個 task 有自己的 stack 了。下回看 CPU 怎麼從一個 task 的 stack 換到另一個的。')
 .emit();

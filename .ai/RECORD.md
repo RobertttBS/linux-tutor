@@ -82,6 +82,10 @@ Verification: 不適用。
   Outcome: Ch2 完成（5 回、3 圖解頁、lab），審查 4 個 P1 已修。
   Verification: build.js、check.js 0 fail；verify/run.sh ch02-* ok。
 
+- Date: 2026-12-25
+  Outcome: Ch3、Ch4 完成，審查 P1 已修。Ch1 待審查。
+  Verification: build.js、check.js 0 fail；verify/run.sh ch03-*、ch04-* ok。
+
 ## Constraints and conventions
 
 - Constraint: 原始碼樹只讀；push 或公開前先問使用者。
@@ -112,6 +116,10 @@ Verification: 不適用。
 ## 等使用者處理
 
 無。
+
+## 已知偏差
+
+- Ch2–Ch4 每回閱讀估計 6–11 分鐘，低於 SPEC §3 的 15–20 分鐘。Ch7 起要求 12–20 分鐘。要拉長就逐章加節。
 
 ## Resolved debug summaries
 
