@@ -21,8 +21,8 @@ P.chapter({ series, n: 4 })
     { id: 'c-done', label: 'kthreadd_done', sub: 'PID 1 在這裡等', kind: 'note', col: 1, row: 3 },
     { id: 'c-idle', label: 'PID 0 進 idle 迴圈', kind: 'ok', col: 2, row: 3 } ],
   edges: [ { from: 'c-boot', to: 'c-init', kind: 'call', route: 'hv' }, { from: 'c-boot', to: 'c-kt', kind: 'call', route: 'hv' }, { from: 'c-init', to: 'c-done', kind: 'pass' }, { from: 'c-boot', to: 'c-idle', kind: 'pass' } ] })
-.p('<code>complete()</code> 之前 <code>kernel_init</code> 就可能已經開始跑。它第一件事之後是 <code>wait_for_completion(&amp;kthreadd_done)</code>，所以先跑到也沒關係。',
-  { cite: [MAIN, 'wait_for_completion(&kthreadd_done);'] })
+.p('<code>complete()</code> 之前 <code>kernel_init</code> 就可能已經開始跑。它先呼叫 <code>init_userspace_fs()</code>，接著 <code>wait_for_completion(&amp;kthreadd_done)</code>。需要 kthreadd 的工作都在這個等待之後，所以先跑到也沒關係。',
+  { cite: [[MAIN, 'init_userspace_fs();'], [MAIN, 'wait_for_completion(&kthreadd_done);']] })
 .p('兩個 clone 的差別在 <code>.kthread</code>。<code>kernel_init</code> 用的 <code>kernel_clone_args</code> <b>沒有</b>設它，所以 PID 1 沒有 <code>PF_KTHREAD</code>，之後才能 <code>exec</code> 成 user process。<code>kernel_thread()</code> 會設 <code>.kthread = 1</code>。',
   { cite: [['kernel/fork.c', 'p->flags &= ~PF_KTHREAD;'], ['kernel/fork.c', 'p->flags |= PF_KTHREAD;']] })
 .conclude('<b>手法：兩邊互相依賴時，固定建立順序，再用 completion 擋住先跑的那一方。</b>',
@@ -46,8 +46,8 @@ P.chapter({ series, n: 4 })
 .section('叫醒其他 CPU', {
   goal: '第二顆 CPU 開著 MMU、有自己的 stack 和 idle task，加入排程。',
   problem: '其他 CPU 在開機時停在韌體裡。它們醒來時跟開機 CPU 一開始一樣：MMU 關閉，而且沒有 stack。開機 CPU 必須事先把「stack 在哪」放在它找得到的地方。' })
-.p('PID 1 的 <code>kernel_init_freeable()</code> 呼叫 <code>smp_init()</code>。它先替每顆 CPU <code>fork_idle()</code> 一個 idle task，再一顆顆帶起來。在用 PSCI（arm64 的電源管理韌體介面）的機器上，叫醒就是一次韌體呼叫，參數是進入點的<b>實體位址</b>。',
-  { cite: ['kernel/smpboot.c', 'tsk = fork_idle(cpu);'] })
+.p('PID 1 的 <code>kernel_init_freeable()</code> 呼叫 <code>smp_init()</code>。它先替開機 CPU 以外的每顆 CPU <code>fork_idle()</code> 一個 idle task（開機 CPU 的 idle 就是 <code>init_task</code>），再一顆顆帶起來。在用 PSCI（arm64 的電源管理韌體介面）的機器上，叫醒就是一次韌體呼叫，參數是進入點的<b>實體位址</b>。',
+  { cite: [['kernel/smpboot.c', 'tsk = fork_idle(cpu);'], ['kernel/smpboot.c', 'if (cpu != boot_cpu)']] })
 .code({ file: 'arch/arm64/kernel/smp.c', fn: 'int __cpu_up(unsigned int cpu, struct task_struct *idle)', to: 'msecs_to_jiffies(5000));', title: '__cpu_up()（前半）',
   focus: { d: { has: 'secondary_data.task = idle;', refs: ['s-data'] }, b: { has: 'ret = boot_secondary(cpu, idle);', refs: ['s-psci'] }, w: { has: 'wait_for_completion_timeout(&cpu_running,', refs: ['s-done'] } } })
 .code({ file: 'arch/arm64/kernel/psci.c', fn: 'static int cpu_psci_cpu_boot(unsigned int cpu)', focus: { pa: { has: 'phys_addr_t pa_secondary_entry = __pa_symbol(secondary_entry);', refs: ['s-psci'] } } })
@@ -59,7 +59,7 @@ P.chapter({ series, n: 4 })
     { id: 's-sec', label: 'secondary_entry', sub: 'CPU1，MMU 關', kind: 'code', col: 3, row: 2 },
     { id: 's-done', label: 'complete(&cpu_running)', sub: 'CPU1 上線後通知', kind: 'ok', col: 2, row: 3 } ],
   edges: [ { from: 's-psci', to: 's-sec', kind: 'call', label: '叫醒' }, { from: 's-data', to: 's-sec', kind: 'data', route: 'hv' }, { from: 's-sec', to: 's-done', kind: 'call', route: 'vh' } ] })
-.aside('<p>開機 CPU 用 <code>wait_for_completion_timeout</code> 等 5 秒。失敗時讀狀態值分辨原因，例如「不支援這個 page size」。這個值是那顆 CPU 在 MMU 關閉時寫進記憶體的。</p><p>新 CPU 上線後在 <code>secondary_start_kernel()</code> 註冊自己，最後也進 <code>cpu_startup_entry()</code>。</p>', { kind: 'deep' })
+.aside('<p>開機 CPU 用 <code>wait_for_completion_timeout</code> 等 5 秒。失敗時先讀 <code>secondary_data.status</code>，這是新 CPU 開了 MMU 之後寫的。它仍是初始值時，才讀 <code>__early_cpu_boot_status</code>。後者是 MMU 關閉時寫的，只有兩種原因：不支援這個 page size，或不支援 52-bit VA。</p><p>新 CPU 上線後在 <code>secondary_start_kernel()</code> 註冊自己，最後也進 <code>cpu_startup_entry()</code>。</p>', { kind: 'deep' })
 .conclude('<b>手法：先在開機 CPU 上把資源備好，再叫醒對方</b>；新 CPU 不需要配置任何東西。',
   { proof: 'CPU1 停在 <code>secondary_entry</code>：<code>pc=0x4261c5b0</code>、<code>SCTLR.M=0</code>；到 <code>secondary_start_kernel</code> 時 <code>comm=swapper/1</code>，<code>current</code> 等於開機 CPU 放在 <code>secondary_data.task</code> 的指標。' })
 

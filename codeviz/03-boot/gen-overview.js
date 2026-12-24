@@ -34,7 +34,7 @@ T.anchors({
   irq: ['sk', 1188, 'local_irq_enable();'],
   clone: ['ri', 767, 'pid = kernel_clone(&init_args);'],
   kt: ['ri', 780, 'pid = kernel_thread(kthreadd, NULL, NULL, CLONE_FS | CLONE_FILES);'],
-  idle: ['ri', 802, 'cpu_startup_entry(CPUHP_ONLINE);'],
+  idle: ['ri', 800, 'schedule_preempt_disabled();'],
   early: ['kf', 1735, 'do_pre_smp_initcalls();'],
   smp: ['kf', 1738, 'smp_init();'],
   cup: ['cu', 126, 'ret = boot_secondary(cpu, idle);'],
@@ -83,7 +83,7 @@ step('clone', '<code>rest_init()</code> 用 <code>kernel_clone</code> 建 PID 1�
   { short: '建 PID 1', simple: '生出第一號工作，它以後會變成使用者程式。', active: ['mk1'], focus: ['t1'], vals: { t1: 'kernel_init', t0: '建 task' }, lane: 0 });
 step('kt', '再建 <code>kthreadd</code>（PID 2），然後 <code>complete(&amp;kthreadd_done)</code>。PID 1 在這之前會等。',
   { short: '建 kthreadd', simple: '生出專門幫忙建背景工作的第二號工作。', active: ['mk2'], focus: ['t2', 't1'], vals: { t2: 'kthreadd', t1: '等 kthreadd' }, lane: 0 });
-step('idle', '<code>cpu_startup_entry()</code>：<code>init_task</code> 進入 idle 迴圈，之後排到 PID 1。',
+step('idle', '<code>init_task</code> 先用 <code>schedule_preempt_disabled()</code> 讓出 CPU，PID 1 得以執行。它再被排到時，進 <code>cpu_startup_entry()</code> 的 idle 迴圈。',
   { short: '變 idle', simple: '開機流程退位，沒事做時才輪到它。', set: { cur: 'PID 1' }, vals: { t0: 'idle 迴圈', t1: '執行中' }, focus: ['t0', 'cpu0.cur'], lane: 0 });
 T.phase('⑤ PID 1 完成初始化');
 step('early', 'PID 1 先跑 <code>early_initcall</code>（此時仍只有一顆 CPU）。',

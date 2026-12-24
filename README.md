@@ -7,3 +7,4 @@
 | 章 | 連載 | 逐步圖解 |
 |---|---|---|
 | Ch2 kernel 的資料結構 | [連載](codestory/02-data-structures/index.html) | [圖解](codeviz/02-data-structures/intro.html) |
+| Ch3 開機 | [連載](codestory/03-boot/index.html) | [圖解](codeviz/03-boot/intro.html) |

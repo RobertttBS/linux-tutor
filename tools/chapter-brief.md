@@ -32,6 +32,7 @@
 - 開機：`tools/vm.sh tools/qemu.sh <build>`（互動 shell；自動化用 `TEST=`）。module：`tools/module.sh apps/<dir> [build]`。
   使用者空間程式在 VM 用 `gcc -static` 編（`tools/vm.sh gcc -static -o ... ...`）。VM 裡缺工具可以 `sudo apt-get install`。
   QEMU 參數可接在 build ID 後面（例如網卡、`-M virt,virtualization=on -cpu max`）。
+- 截圖放 scratchpad 下你自己的子目錄（各 agent 共用 scratchpad）。流程圖的 `hook` 節點要加角標時用 `badge: 'eBPF'`。
 - 截圖：`"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --headless=new --hide-scrollbars --window-size=1300,3000 --screenshot=<scratchpad>/x.png "file://<絕對路徑>.html?only=s1"`。
   每一回至少看一次桌機寬度，每章抽一回看手機寬度（500px）。檢查：標籤沒截斷、箭頭不壓節點、元素不重疊。
 

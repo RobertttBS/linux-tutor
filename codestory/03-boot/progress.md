@@ -23,3 +23,4 @@
 
 ## 剩下
 - 主 agent：審查（`chapter-review`）、README 連結、commit。
+2026-12-25：審查 2 個 P1 與 P2 已修。本章完成。

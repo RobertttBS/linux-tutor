@@ -9,6 +9,10 @@ thbreak free_initmem
 continue
 printf "ch03 free_initmem: pid=%d system_state=%d init_size=%ldK\n", ((struct task_struct *)$SP_EL0)->pid, system_state, ((long)&__init_end - (long)&__init_begin)/1024
 printf "ch03 __init addresses: start_kernel=%d kernel_init=%d rest_init=%d\n", (char*)&start_kernel >= __init_begin && (char*)&start_kernel < __init_end, (char*)&kernel_init >= __init_begin && (char*)&kernel_init < __init_end, (char*)&rest_init >= __init_begin && (char*)&rest_init < __init_end
-thbreak kernel_execve
+hbreak kernel_execve
 continue
+# usermode helper 也會呼叫 kernel_execve，只取 PID 1 那一次
+while ((struct task_struct *)$SP_EL0)->pid != 1
+  continue
+end
 printf "ch03 kernel_execve(%s) pid=%d comm=%s system_state=%d\n", kernel_filename, ((struct task_struct *)$SP_EL0)->pid, ((struct task_struct *)$SP_EL0)->comm, system_state

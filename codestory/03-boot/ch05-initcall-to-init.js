@@ -51,11 +51,14 @@ P.chapter({ series, n: 5 })
 .p('<code>kernel_init()</code> 在 <code>kernel_init_freeable()</code> 返回後收尾。第一步是等非同步的初始化：')
 .code({ file: MAIN, fn: 'static int __ref kernel_init(void *unused)', from: 'async_synchronize_full();', to: 'system_state = SYSTEM_RUNNING;', title: 'kernel_init()（節錄：收尾）', focus: { w: { has: 'async_synchronize_full();', refs: ['f-wait'] }, fr: { has: 'free_initmem();', refs: ['f-free'] }, ro: { has: 'mark_readonly();', refs: ['f-ro'] } } })
 .fig({ type: 'flow', id: 'f', nodes: [
-    { id: 'f-wait', label: '等 async 初始化', sub: '之後沒人再用 __init', kind: 'note', col: 1, row: 1 },
+    { id: 'f-wait', label: '等 async 工作', sub: '一般 domain 的', kind: 'note', col: 1, row: 1 },
     { id: 'f-free', label: 'free_initmem', sub: '4416K 還回去', kind: 'mem', col: 2, row: 1 },
     { id: 'f-ro', label: 'mark_readonly', sub: 'rodata 改唯讀', kind: 'ok', col: 3, row: 1 } ],
   edges: [ { from: 'f-wait', to: 'f-free', kind: 'pass' }, { from: 'f-free', to: 'f-ro', kind: 'pass' } ] })
-.p('<code>async_synchronize_full()</code> 不可省：<code>__init</code> 函式可以丟工作到背景（解 initramfs 就是一例）。如果先釋放記憶體，背景工作會執行到已經釋放的頁。')
+.p('<code>async_synchronize_full()</code> 不可省：<code>__init</code> 函式可以用 <code>async_schedule()</code> 把工作丟到背景。如果先釋放記憶體，背景工作會執行到已經釋放的頁。',
+  { cite: [MAIN, '/* need to finish all async __init code before freeing the memory */'] })
+.p('它<b>只等有登記的 domain</b>。解 initramfs 用的是 <code>ASYNC_DOMAIN_EXCLUSIVE</code>，不在其中。等它的是前面 <code>kernel_init_freeable()</code> 裡的 <code>wait_for_initramfs()</code>。自己開 exclusive domain 時，也要自己同步。',
+  { cite: [['init/initramfs.c', 'static ASYNC_DOMAIN_EXCLUSIVE(initramfs_domain);'], ['include/linux/async.h', 'this domain does not participate in async_synchronize_full'], [MAIN, 'wait_for_initramfs();'], ['kernel/async.c', 'if (domain->registered)']] })
 .p('<code>__ro_after_init</code> 的變數就在 rodata 這一段。開機時可寫，<code>mark_readonly()</code> 之後寫入會 fault。開機後不再改的函式指標和設定值都應該標它。',
   { cite: ['include/linux/cache.h', '#define __ro_after_init __section(".data..ro_after_init")'] })
 .aside('<p>arm64 的 <code>free_initmem()</code> 還會 <code>vunmap_range()</code> 掉 <code>__init</code> 的虛擬範圍，但保留位址區域不讓 module 用。所以誤呼叫 <code>__init</code> 函式會當場 fault，不會默默執行到別人的內容。</p>', { kind: 'deep' })
@@ -66,8 +69,15 @@ P.chapter({ series, n: 5 })
   goal: 'PID 1 不換 PID，開始在 EL0 執行 <code>/init</code>。',
   problem: '課本說 init process 是被「建立」的。這裡 PID 1 早就存在，只是在 kernel 裡跑。需要的是把它的位址空間換成使用者程式，並讓它「返回」到 user mode，雖然它從來沒有從 user mode 進來過。' })
 .p('<code>kernel_init()</code> 依固定順序找一個能執行的程式：')
-.code({ file: MAIN, fn: 'static int __ref kernel_init(void *unused)', from: 'if (ramdisk_execute_command) {', to: 'if (execute_command) {', title: 'kernel_init()（節錄：找 init）', focus: { rd: 'ret = run_init_process(ramdisk_execute_command);', ret: 'return 0;' } })
-.code({ file: MAIN, fn: 'static int __ref kernel_init(void *unused)', from: 'if (!try_to_run_init_process("/sbin/init") ||', to: '"See Linux Documentation/admin-guide/init.rst for guidance.");', focus: { s: 'if (!try_to_run_init_process("/sbin/init") ||' } })
+.code({ file: MAIN, fn: 'static int __ref kernel_init(void *unused)', from: 'if (ramdisk_execute_command) {', to: '"See Linux Documentation/admin-guide/init.rst for guidance.");', title: 'kernel_init()（節錄：找 init）',
+  skip: [['* We try each of these until one succeeds.', 'trying to recover a really broken machine.']],
+  focus: { rd: 'ret = run_init_process(ramdisk_execute_command);', ex: 'panic("Requested init %s failed (error %d).",', df: 'ret = run_init_process(CONFIG_DEFAULT_INIT);', s: 'if (!try_to_run_init_process("/sbin/init") ||', p: 'panic("No working init found.  Try passing init= option to kernel. "' } })
+.fig({ type: 'table', id: 'ord', cols: ['順序', '來源', '失敗時'], rows: [
+    { cells: ['1', '<code>rdinit=</code>，預設 <code>/init</code>（initramfs）', '印錯誤，往下試'] },
+    { cells: ['2', '<code>init=</code> 參數', '<b>直接 panic</b>，不往下試'] },
+    { cells: ['3', '<code>CONFIG_DEFAULT_INIT</code>（<code>B1</code> 是空字串）', '印錯誤，往下試'] },
+    { cells: ['4', '<code>/sbin/init</code>、<code>/etc/init</code>、<code>/bin/init</code>、<code>/bin/sh</code>', '全部失敗就 panic'] } ],
+  caption: '任何一個成功就停。' })
 .p('<code>run_init_process()</code> 呼叫 <code>kernel_execve()</code>。execve 成功時，它把新的 PC 和 PSTATE（EL0）寫進這個 task kernel stack 頂端的 <code>pt_regs</code>，然後<b>照常返回</b>。',
   { cite: [['arch/arm64/include/asm/processor.h', 'start_thread_common(regs, pc, PSR_MODE_EL0t);'], ['fs/exec.c', 'if (WARN_ON_ONCE(current->flags & PF_KTHREAD))']] })
 .p('返回的地方是第一次被排到時走的 <code>ret_from_fork</code>。它呼叫完函式後接著走一般的「回到 user」路徑：')
@@ -81,7 +91,7 @@ P.chapter({ series, n: 5 })
   edges: [ { from: 'x-rf', to: 'x-ki', kind: 'call' }, { from: 'x-ki', to: 'x-ex', kind: 'call' }, { from: 'x-ex', to: 'x-user', kind: 'pass', label: 'return 0', route: 'vh' } ] })
 .aside('<p>PID 1 沒有 <code>PF_KTHREAD</code>（上回），所以能通過 <code>kernel_execve</code> 開頭的檢查。kernel thread 走同一個 <code>ret_from_fork</code>，但它們的函式通常是無窮迴圈，不會走到後面。</p>', { kind: 'deep' })
 .conclude('<b>手法：讓第一次進 user 和平常返回 user 走同一條路</b>，不寫特例。',
-  { proof: '停在 <code>kernel_execve</code>：<code>/init</code>、<code>pid=1</code>、<code>comm=swapper/0</code>、<code>system_state=3</code>（<code>SYSTEM_RUNNING</code>）。開機後 <code>/proc/1/comm</code> 是 <code>init</code>，<code>PPid: 0</code>。' })
+  { proof: '<code>free_initmem</code> 之後，PID 1 停在 <code>kernel_execve</code>（usermode helper 的呼叫不算）：<code>/init</code>、<code>pid=1</code>、<code>comm=swapper/0</code>、<code>system_state=3</code>（<code>SYSTEM_RUNNING</code>）。開機後 <code>/proc/1/comm</code> 是 <code>init</code>，<code>PPid: 0</code>。' })
 
 .verify('<p><code>verify/run.sh ch03-initcall-b1</code>：</p><pre>ch03 early=42 pure=9 core=162 postcore=58 arch=140 subsys=212 fs=66 rootfs=1 device=1164 late=109\nch03 first early initcall addr=0xffff800082433f20\nch03 free_initmem: pid=1 system_state=2 init_size=4416K\nch03 __init addresses: start_kernel=1 kernel_init=0 rest_init=0\nch03 kernel_execve(/init) pid=1 comm=swapper/0 system_state=3</pre><p>同一個 PID 1 做完收尾（<code>system_state=2</code>，<code>SYSTEM_FREEING_INITMEM</code>），再執行 <code>/init</code>。開機到此結束。</p>')
 .emit();

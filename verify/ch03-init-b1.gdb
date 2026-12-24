@@ -23,3 +23,7 @@ thbreak rest_init
 continue
 show "rest_init"
 printf "ch03 current=%s pid=%d\n", ((struct task_struct *)$SP_EL0)->comm, ((struct task_struct *)$SP_EL0)->pid
+printf "ch03 rest_init gfp_allowed_mask=0x%x __GFP_DIRECT_RECLAIM=%d\n", (unsigned)gfp_allowed_mask, (gfp_allowed_mask & 0x400) != 0
+thbreak do_pre_smp_initcalls
+continue
+printf "ch03 early initcalls: pid=%d system_state=%d gfp_allowed_mask=0x%x\n", ((struct task_struct *)$SP_EL0)->pid, system_state, (unsigned)gfp_allowed_mask

@@ -63,6 +63,23 @@ P.chapter({ series, n: 3 })
 .conclude('<b>手法：順序相依不用文件說明，用 <code>WARN</code> 在現場檢查。</b>',
   { proof: '<code>sched_init</code>、<code>init_IRQ</code> 入口時中斷遮住（<code>IRQ_masked=1</code>）；<code>console_init</code> 入口時 <code>IRQ_masked=0</code>。' })
 
+.section('讓早期程式知道能不能睡眠', {
+  goal: '看到一段開機期的程式，能說出它可不可以睡眠、<code>GFP_KERNEL</code> 實際拿到什麼。',
+  problem: '課本的規則是「中斷處理裡不能睡，其他地方可以」。開機時不成立：<code>start_kernel()</code> 跑在 idle task 上，沒有別的 task 可以換。可是它和它呼叫的通用程式碼會用到 <code>GFP_KERNEL</code> 這種「可以睡」的配置。' })
+.p('kernel 用兩個全域狀態處理。第一個是配置遮罩 <code>gfp_allowed_mask</code>。開機時它拿掉回收、I/O、檔案系統三類旗標，所有配置請求都先跟它做 AND。')
+.code({ file: 'mm/internal.h', fn: '#define GFP_BOOT_MASK', end: '#define GFP_BOOT_MASK', focus: { m: '#define GFP_BOOT_MASK' } })
+.p('所以此時寫 <code>GFP_KERNEL</code> 不會睡，也不會回收記憶體。記憶體不夠就直接失敗。限制到 PID 1 的 <code>kernel_init_freeable()</code> 第一步才解除：')
+.code({ file: MAIN, fn: 'static noinline void __init kernel_init_freeable(void)', near: 1716, from: '/* Now the scheduler is fully set up', to: 'gfp_allowed_mask = __GFP_BITS_MASK;', focus: { g: 'gfp_allowed_mask = __GFP_BITS_MASK;' } })
+.p('第二個是 <code>system_state</code>。<code>might_sleep()</code> 的檢查在 <code>SYSTEM_BOOTING</code> 期間直接返回。<b>也就是說，這段期間睡錯了不會有警告。</b><code>rest_init()</code> 把狀態推到 <code>SYSTEM_SCHEDULING</code> 之後，檢查才生效。',
+  { cite: [['kernel/sched/core.c', 'system_state == SYSTEM_BOOTING || system_state > SYSTEM_RUNNING ||'], [MAIN, 'system_state = SYSTEM_SCHEDULING;']] })
+.fig({ type: 'table', id: 'sl', cols: ['你的程式在哪裡跑', '能睡嗎', '<code>GFP_KERNEL</code> 能回收嗎'], rows: [
+    { cells: ['<code>start_kernel()</code> 直到 <code>rest_init()</code>', '不能（而且不會警告）', '不能'] },
+    { cells: ['<code>early_initcall</code> 到 <code>late_initcall</code>（PID 1）', '能', '能'] },
+    { cells: ['driver 的 <code>module_init</code>、多數 probe', '能（持 spinlock 或關中斷時除外）', '能'] } ] })
+.aside('<p><b>寫程式時的結論。</b>寫 initcall 或 driver 初始化時，照一般 process context 的規則即可。要在 <code>start_kernel()</code> 裡加程式時，不要呼叫任何可能睡眠的函式（<code>mutex_lock()</code> 碰到競爭、<code>msleep()</code>、<code>wait_for_completion()</code>）。</p>', { kind: 'warn' })
+.conclude('<b>手法：用一個全域遮罩暫時收窄能力</b>，通用程式不用為開機期另寫一份。',
+  { proof: '停在 <code>rest_init</code>：<code>gfp_allowed_mask=0xfff33f</code>，<code>__GFP_DIRECT_RECLAIM</code> 被拿掉。停在 <code>do_pre_smp_initcalls</code>：<code>pid=1</code>、<code>system_state=1</code>、<code>gfp_allowed_mask=0xffffff</code>。' })
+
 .section('讓開機訊息即使印得早也不會遺失', {
   goal: '最早的 <code>pr_notice</code> 也能出現在序列埠上。',
   problem: '<code>start_kernel()</code> 第一批訊息（版本字串）印出時，console driver 還沒初始化。訊息不能丟。而且當機常發生在 console 好之前，這時需要另一條路。' })
@@ -76,8 +93,8 @@ P.chapter({ series, n: 3 })
     { cells: ['PL011 probe 之後', '沒有 <code>earlycon</code>：先重播 buffer。之後即時送出'] } ] })
 .aside('<p>開機卡住、畫面什麼都沒有時，先在命令列加 <code>earlycon</code>。QEMU virt 的 device tree 指出了預設序列埠，所以不用填位址。加 <code>ignore_loglevel</code> 可以看到 <code>pr_debug</code> 以外的所有訊息。</p>', { kind: 'note' })
 .conclude('<b>手法：把「產生訊息」和「輸出裝置」解耦</b>，早期的訊息先存起來。',
-  { proof: '加 <code>earlycon</code> 開機：log 出現 <code>printk: legacy bootconsole [pl11] enabled</code>，0.53 秒出現 <code>console [ttyAMA0] enabled</code>，接著 <code>bootconsole [pl11] disabled</code>。' })
+  { proof: '加 <code>earlycon</code> 開機：log 出現 <code>printk: legacy bootconsole [pl11] enabled</code>，之後出現 <code>console [ttyAMA0] enabled</code>，接著 <code>bootconsole [pl11] disabled</code>。' })
 
-.verify('<p><code>verify/run.sh ch03-init-b1</code>：</p><pre>ch03 setup_arch   IRQ_masked=1 slab_state=0 system_state=0\nch03 memblock.memory.cnt=0 reserved.cnt=0\nch03 mm_core_init IRQ_masked=1 slab_state=0 system_state=0\nch03 memblock.memory.cnt=1 base=0x40000000 size=0x40000000 reserved.cnt=25\nch03 sched_init   IRQ_masked=1 slab_state=2 system_state=0\nch03 init_IRQ     IRQ_masked=1 slab_state=2 system_state=0\nch03 console_init IRQ_masked=0 slab_state=2 system_state=0\nch03 rest_init    IRQ_masked=0 slab_state=2 system_state=0\nch03 current=swapper/0 pid=0</pre><p>三件事依序可用：記憶體（<code>slab_state</code> 0 變 2）、中斷（<code>IRQ_masked</code> 1 變 0）、console。但 <code>system_state</code> 一直是 0（<code>SYSTEM_BOOTING</code>），也仍然只有 PID 0。</p>')
+.verify('<p><code>verify/run.sh ch03-init-b1</code>：</p><pre>ch03 setup_arch   IRQ_masked=1 slab_state=0 system_state=0\nch03 memblock.memory.cnt=0 reserved.cnt=0\nch03 mm_core_init IRQ_masked=1 slab_state=0 system_state=0\nch03 memblock.memory.cnt=1 base=0x40000000 size=0x40000000 reserved.cnt=25\nch03 sched_init   IRQ_masked=1 slab_state=2 system_state=0\nch03 init_IRQ     IRQ_masked=1 slab_state=2 system_state=0\nch03 console_init IRQ_masked=0 slab_state=2 system_state=0\nch03 rest_init    IRQ_masked=0 slab_state=2 system_state=0\nch03 current=swapper/0 pid=0\nch03 rest_init gfp_allowed_mask=0xfff33f __GFP_DIRECT_RECLAIM=0\nch03 early initcalls: pid=1 system_state=1 gfp_allowed_mask=0xffffff</pre><p>三件事依序可用：記憶體（<code>slab_state</code> 0 變 2）、中斷（<code>IRQ_masked</code> 1 變 0）、console。但到 <code>rest_init</code> 為止 <code>system_state</code> 一直是 0（<code>SYSTEM_BOOTING</code>），也仍然只有 PID 0。</p>')
 .next('子系統的骨架好了，系統卻還只有一條執行流。下回看它怎麼分出 PID 1、kthreadd，並叫醒第二顆 CPU。')
 .emit();
