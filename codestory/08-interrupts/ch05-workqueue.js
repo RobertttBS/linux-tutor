@@ -1,0 +1,115 @@
+'use strict';
+const { P, series, r } = require('./common.js');
+const WQ = 'kernel/workqueue.c';
+const WQH = 'include/linux/workqueue.h';
+const DOC = 'Documentation/core-api/workqueue.rst';
+const CORE = 'kernel/sched/core.c';
+
+P.chapter({ series, n: 5 })
+.recall('前面四回的工具：hardirq、softirq、irq thread。irq thread 能睡，但它綁在一條中斷上。檔案系統、驅動、記憶體管理到處都需要「換到 process context 晚點做」，不能每處建一個 thread。')
+
+.section('用共用的 thread 池執行任意函式', {
+  goal: '任何子系統丟一個函式出去就好，thread 的數量由 kernel 管。',
+  problem: '每個子系統自己建 thread，上百個 thread 大多在睡。只建一個全域 thread，又會讓一個睡很久的工作卡住全部。需要一批共用的 thread，數量隨「有沒有人卡住」增減。' })
+.p('使用者只看得到兩樣東西：<code>work_struct</code>（嵌進自己的結構，跟 Ch2 的節點一樣）和 workqueue。背後執行的是 <code>worker_pool</code>：每顆 CPU 兩個（一般與 highpri），裡面是 <code>kworker</code> thread。')
+.fig({ type: 'flow', id: 'arch', title: '從 work item 到 kworker', nodes: [
+    { id: 'a-w', label: 'work_struct', sub: '你的函式指標', kind: 'mem', col: 1, row: 1 },
+    { id: 'a-wq', label: 'workqueue', sub: '屬性：旗標、max_active', kind: 'note', col: 1, row: 2 },
+    { id: 'a-pool', label: 'worker_pool', sub: '每 CPU 共用的清單', kind: 'mem', col: 1, row: 3 },
+    { id: 'a-k', label: 'kworker', sub: '真正執行的 thread', kind: 'code', col: 1, row: 4 } ],
+  edges: [ { from: 'a-w', to: 'a-wq', kind: 'data', label: 'queue_work' }, { from: 'a-wq', to: 'a-pool', kind: 'data' }, { from: 'a-pool', to: 'a-k', kind: 'call' } ],
+  caption: 'workqueue 本身不擁有 thread。多個 workqueue 的工作排進同一個 pool。' })
+.p('workqueue 是「這批工作的規矩」，pool 是「誰來做」。這個分離就是 cmwq（Concurrency Managed Workqueue）。常用的系統 workqueue 有 <code>system_percpu_wq</code>（<code>schedule_work()</code> 用它）、<code>system_dfl_wq</code>（不綁 CPU）、<code>system_bh_wq</code>。')
+.conclude('workqueue 把「工作」和「執行它的 thread」解耦：thread 按 CPU 共用，數量動態。',
+  { proof: 'module 在 <code>system_percpu_wq</code> 排 4 個會睡的工作，得到 <code>workers=4</code>，而 module 沒有建任何 thread。', cite: [WQ, 'This is the generic async execution mechanism.  Work items as are'] })
+
+.section('重複排同一個工作只算一次', {
+  goal: '中斷 handler 可以無腦呼叫 queue_work()，不會重複入列，也不需要自己加鎖。',
+  problem: '事件來得比處理快。同一個 work_struct 只有一個串列節點，掛兩次會弄壞串列。呼叫端可能在任何脈絡、任何 CPU 上。' })
+.code({ file: WQ, fn: 'bool queue_work_on(int cpu, struct workqueue_struct *wq,', focus: {
+    irq: 'local_irq_save(irq_flags);', tas: { has: 'if (!test_and_set_bit(WORK_STRUCT_PENDING_BIT, work_data_bits(work)) &&', refs: ['pd-set'] }, q: { has: '__queue_work(cpu, wq, work);', refs: ['pd-q'] } } })
+.p('<code>PENDING</code> bit 是這個 work 的所有權。搶到的人才能把它掛進串列；沒搶到代表它已經在排隊，直接回 <code>false</code>。關中斷是為了不讓「搶到了但還沒掛上去」的狀態被本 CPU 的中斷看到。')
+.p('入列時還要守一條保證：<b>同一個 work item 不會同時在兩顆 CPU 上執行</b>（non-reentrancy）。')
+.code({ file: WQ, fn: 'static void __queue_work(int cpu, struct workqueue_struct *wq,', from: 'last_pool = get_work_pool(work);', to: 'raw_spin_lock(&pool->lock);', title: '__queue_work() 選 pool（節錄）', focus: {
+    last: 'last_pool = get_work_pool(work);', find: { has: 'worker = find_worker_executing_work(last_pool, work);', refs: ['pd-run'] }, use: { has: 'pool = pwq->pool;', near: 2501 } } })
+.fig({ type: 'flow', id: 'pd', title: 'PENDING 的生命週期', nodes: [
+    { id: 'pd-set', label: '設 PENDING', sub: '失敗就是已在排隊', kind: 'code', col: 1, row: 1 },
+    { id: 'pd-q', label: '掛到 pool 清單', sub: '等 worker', kind: 'mem', col: 1, row: 2 },
+    { id: 'pd-run', label: '開始執行前清掉', sub: '之後可以再排', kind: 'code', col: 1, row: 3 } ],
+  edges: [ { from: 'pd-set', to: 'pd-q', kind: 'pass' }, { from: 'pd-q', to: 'pd-run', kind: 'pass' } ] })
+.p('<code>process_one_work()</code> 在<b>呼叫函式之前</b>清 PENDING。所以函式執行中又有事件，<code>queue_work()</code> 會成功，跑完再跑一次。跟 irq thread 的 <code>RUNTHREAD</code> 一樣：呼叫次數會合併，函式要把手上累積的事全做完。這時如果新的排入點在別顆 CPU，上面那段會把它送回正在執行的那個 pool。')
+.code({ file: WQ, fn: 'static void process_one_work(struct worker *worker, struct work_struct *work)', from: 'set_work_pool_and_clear_pending(work, pool->id, pool_offq_flags(pool));', to: 'worker->current_func(work);', title: 'process_one_work()：清 PENDING 到呼叫（節錄）', focus: {
+    clr: 'set_work_pool_and_clear_pending(work, pool->id, pool_offq_flags(pool));', un: 'raw_spin_unlock_irq(&pool->lock);', call: 'worker->current_func(work);' },
+  skip: [['* Strictly speaking we should mark the invariant state', 'these locks.'], ['lock_map_acquire(pwq->wq->lockdep_map);', 'lock_map_acquire(&lockdep_map);']] })
+.p('函式呼叫之後 kernel 不再碰 <code>work</code>，所以<b>函式裡可以直接 <code>kfree</code> 包住它的結構</b>。反過來，只要它還可能在排隊或執行，你就不能釋放。')
+.conclude('<code>PENDING</code> bit 讓重複排入變成無害的 no-op；執行前清掉，事件不遺失。',
+  { proof: '<code>ch08 queue_work twice: first=1 second=0</code>。', cite: [WQ, 'If @work was previously on a different pool, it might still be'] })
+
+.section('只在沒人在跑的時候多叫一個', {
+  goal: '一顆 CPU 上盡量只有一個 worker 在忙，但有人睡著時工作不會停住。',
+  problem: 'worker 太多，同一顆 CPU 上互相搶、cache 互踩。太少，一個 worker 去等磁碟，後面全卡住。pool 需要知道 worker「現在是在跑還是睡了」，這件事只有排程器知道。' })
+.p('所以排程器直接掛鉤。任何 worker 進 <code>schedule()</code> 前會通知 workqueue：')
+.code({ file: CORE, fn: 'static inline void sched_submit_work(struct task_struct *tsk)', from: 'task_flags = tsk->flags;', to: 'io_wq_worker_sleeping(tsk);', title: 'sched_submit_work()（節錄）', focus: { wq: 'wq_worker_sleeping(tsk);' } })
+.code({ file: WQ, fn: 'void wq_worker_sleeping(struct task_struct *task)', from: 'pool->nr_running--;', to: 'raw_spin_unlock_irq(&pool->lock);', toNear: 1555, title: 'wq_worker_sleeping() 結尾（節錄）', focus: {
+    dec: { has: 'pool->nr_running--;', refs: ['cm-sleep'] }, kick: { has: 'if (kick_pool(pool))', refs: ['cm-kick'] } } })
+.p('<code>kick_pool()</code> 只在一個條件下叫醒 idle worker：清單非空，而且沒有任何人在跑。')
+.code({ file: WQ, fn: 'static bool need_more_worker(struct worker_pool *pool)', focus: { c: 'return !list_empty(&pool->worklist) && !pool->nr_running;' } })
+.fig({ type: 'flow', id: 'cm', title: 'nr_running 控制併發', nodes: [
+    { id: 'cm-run', label: '一個 worker 在跑', sub: 'nr_running = 1', kind: 'code', col: 1, row: 1 },
+    { id: 'cm-sleep', label: '它去睡', sub: 'nr_running = 0', kind: 'code', col: 1, row: 2 },
+    { id: 'cm-kick', label: '清單非空就叫下一個', sub: 'CPU 不閒著', kind: 'ok', col: 1, row: 3 } ],
+  edges: [ { from: 'cm-run', to: 'cm-sleep', kind: 'pass', label: 'mutex、I/O' }, { from: 'cm-sleep', to: 'cm-kick', kind: 'call' } ] })
+.p('反面：worker 一直忙算、不睡，<code>nr_running</code> 一直是 1，後面的工作就排隊。為了不讓一個 hog 卡住整個 pool，scheduler tick 會檢查：')
+.code({ file: WQ, fn: 'void wq_worker_tick(struct task_struct *task)', from: 'if ((worker->flags & WORKER_NOT_RUNNING) || READ_ONCE(worker->sleeping) ||', to: 'if (kick_pool(pool))', title: 'wq_worker_tick()：CPU_INTENSIVE 自動偵測（節錄）', focus: {
+    th: 'wq_cpu_intensive_thresh_us * NSEC_PER_USEC)', set: 'worker_set_flags(worker, WORKER_CPU_INTENSIVE);', kick: 'if (kick_pool(pool))' } })
+.p('超過門檻的 worker 被標成 <code>CPU_INTENSIVE</code>，從併發計數拿掉，下一個工作就能開始。門檻預設 10 ms，但開機時依 BogoMIPS 放大，最多 1 秒。這台 TCG 虛擬機量到的是 1000000 µs。')
+.fig({ type: 'table', id: 'm', title: '4 個工作排在 CPU 1，各 100 ms（B1 實測）', cols: ['做什麼', '門檻 1 s', '門檻 10 ms'], rows: [
+    { cells: ['per-CPU，睡覺', '4 個 worker，約 100 ms', '4 個 worker，約 100 ms'] },
+    { cells: ['per-CPU，忙算', '<b>1 個 worker，約 400 ms</b>', '4 個 worker，約 200 ms'] },
+    { cells: ['unbound，忙算', '4 個 worker，約 100 ms', '4 個 worker，約 100 ms'] } ],
+  caption: '忙算用「看時鐘轉 100 ms」實作，所以分時的 worker 會同時到期。總時間不代表做完的運算量。' })
+.p('讀法：睡覺的工作靠併發管理並行。忙算的工作在同一顆 CPU 上被串起來，除非超過門檻。unbound 的 pool 不做併發管理（它的 worker 不計入 <code>nr_running</code>），交給排程器分散到各 CPU。')
+.p('<b>寫 work 函式的規則</b>：長時間忙算的放 unbound 的 workqueue。不要假設同一個 per-CPU workqueue 上的兩個工作「一定不會重疊」——一個睡著或跑太久，下一個就開始了。需要互斥就用鎖。')
+.aside('<p>記憶體回收路徑上的 workqueue 要加 <code>WQ_MEM_RECLAIM</code>。建 worker 本身要配置記憶體；記憶體吃緊時可能建不出來，而能釋放記憶體的工作正排在後面。有這個旗標的 workqueue 多養一個 <code>rescuer</code> thread。<code>maybe_create_worker()</code> 超過時限還建不出 worker，timer 就向它求救（<code>send_mayday()</code>）。</p>', { kind: 'deep' })
+.conclude('<b>手法：讓排程器回報睡與醒</b>，pool 就能用一個計數器把併發壓在剛好夠用。',
+  { proof: '忙算的 4 個工作：<code>workers=1 … total~400ms</code>；門檻改 10000 後 <code>workers=4 … total~200ms</code>。', cite: [DOC, 'whenever an active worker wakes up or sleeps and keeps track of the'] })
+
+.section('需要快又不需要睡的改用 BH', {
+  goal: '舊的 tasklet 使用者有一個沿用 workqueue API 的替代品。',
+  problem: 'kworker 要經過排程器，延遲比 softirq 高。但 tasklet 的 API 有生命週期的缺陷，不想再用。' })
+.p('<code>WQ_BH</code> 的 workqueue 不用 thread，work 函式在排入那顆 CPU 的 softirq 脈絡執行：')
+.code({ file: WQH, fn: 'enum wq_flags {', from: 'WQ_BH\t\t\t= 1 << 0,', to: 'WQ_UNBOUND\t\t= 1 << 1,', title: 'wq_flags（節錄）', focus: { bh: 'WQ_BH\t\t\t= 1 << 0,' } })
+.p('它掛在既有的 TASKLET 和 HI 向量上：第 3 回向量表裡的 <code>tasklet_action()</code>，第一行就是 <code>workqueue_softirq_action(false)</code>。預算和 <code>handle_softirqs()</code> 同款：最多 10 次或 2 ms。')
+.code({ file: 'kernel/softirq.c', fn: 'static __latent_entropy void tasklet_action(void)', focus: { bh: 'workqueue_softirq_action(false);' } })
+.p('實測從硬中斷排一個 <code>system_bh_wq</code> 的工作：')
+.p('<code>ch08 bh work: comm=swapper/0 preempt_count=0x101 hardirq=0 softirq=1 irqs_off=0 on_task_stack=0</code>')
+.p('跟 tasklet 一樣的脈絡。<b>看到 work 函式不代表可以睡</b>：要查它排在哪個 workqueue。')
+.conclude('<code>WQ_BH</code> 給你 workqueue 的 API 和 softirq 的脈絡，不能睡。',
+  { proof: '<code>softirq=1 comm=swapper/0</code>。', cite: [DOC, 'BH work items cannot sleep. All other features such as delayed queueing,'] })
+
+.section('收尾時保證沒有人還在用', {
+  goal: 'driver 移除時，所有延後的工作都不會再碰到已經釋放的記憶體。',
+  problem: '延遲執行的另一面是：你返回了，事情還沒發生。中斷、thread、softirq、work 都可能在 <code>kfree</code> 之後才跑，結果是偶發的 use-after-free。' })
+.p('每種機制有自己的「取消並等完」。<code>cancel_work_sync()</code> 取消排隊中的、等執行中的結束：')
+.code({ file: WQ, fn: 'bool cancel_work_sync(struct work_struct *work)', focus: { c: { has: 'return __cancel_work_sync(work, 0);', refs: ['td-work'] } } })
+.p('順序要從<b>事件來源往下游</b>拆。先停源頭，下游才不會在你等完之後又被排入：')
+.fig({ type: 'table', id: 'td', title: '拆除順序', cols: ['順序', '呼叫', '保證'], rows: [
+    { cells: ['1', '在裝置暫存器關掉中斷', '不再產生新事件'] },
+    { id: 'td-irq', cells: ['2', '<code>free_irq()</code>', 'handler 和 irq thread 都跑完'] },
+    { cells: ['3', '<code>timer_shutdown_sync()</code>', 'timer 不會再啟動'] },
+    { id: 'td-work', cells: ['4', '<code>cancel_work_sync()</code> 或 <code>disable_work_sync()</code>', 'work 不在排隊也不在執行；disable 版本連之後的排入也擋掉'] },
+    { cells: ['5', '<code>destroy_workqueue()</code>、<code>kfree()</code>', '可以安全釋放'] } ] })
+.p('<code>_sync</code> 的函式會睡著等，不能在 atomic 脈絡呼叫。也不要在持有「work 函式也會拿的鎖」時呼叫，否則兩邊互等。')
+.p('最後是選擇表。從上往下問，第一個合適的就用：')
+.fig({ type: 'table', id: 'sel', title: '工作該放哪裡', cols: ['需求', '用什麼'], rows: [
+    { cells: ['幾微秒、只清硬體狀態', 'hard handler 直接做'] },
+    { cells: ['裝置中斷的主要處理，可能要睡', '<code>request_threaded_irq()</code>'] },
+    { cells: ['偶爾需要 process context', '<code>schedule_work()</code> 或自己的 workqueue'] },
+    { cells: ['不能睡但要很快、量不大', '<code>WQ_BH</code> workqueue'] },
+    { cells: ['網路收包、區塊完成', '用子系統給的機制（NAPI、blk-mq），它們底下是 softirq'] },
+    { cells: ['要自己控制排程政策、長期執行', '<code>kthread_worker</code> 或自己的 kthread'] } ] })
+.conclude('延後執行的每一條路都有對應的同步取消；拆除時由源頭往下游停。',
+  { proof: '未確認：本章沒有重現拆除順序錯誤。用 <code>B2</code>（KASAN）寫一個先 <code>kfree</code> 後取消的 module 可以看到報告。', cite: [WQ, 'Cancel @work and wait for its execution to finish. This function can be used'] })
+
+.verify('<p>參數 <code>ch08=wq,bhwq</code>（節錄）：</p><pre>== cpu_intensive_thresh_us=1000000\nch08 wq percpu, sleeping:      workers=4 overlapped=3 total~100ms\nch08 wq percpu, busy:          workers=1 overlapped=0 total~400ms\nch08 wq unbound, busy:         workers=4 overlapped=3 total~100ms\nch08 queue_work twice: first=1 second=0\nch08 bh work: comm=swapper/0 preempt_count=0x101 hardirq=0 softirq=1 irqs_off=0 on_task_stack=0</pre><p>對照本回目標：worker 數隨「工作睡不睡」改變；重複排入回 0；BH workqueue 的函式在 softirq 脈絡。</p><p>線上觀察用 <code>cat /proc/&lt;kworker pid&gt;/stack</code> 看卡在哪個函式，<code>tools/workqueue/wq_monitor.py</code> 看各 workqueue 的統計，tracepoint <code>workqueue:workqueue_queue_work</code> 看是誰排的。</p>')
+.emit();
