@@ -12,15 +12,15 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
   goal: 'hash table 有幾萬個串列頭，每個頭只花 8 位元組。',
   problem: '課本的 chaining hash table 是「一個陣列，每格接一條串列」。kernel 的 inode 快取有上萬格，多數格子很短或是空的。如果每格放一個 <code>list_head</code>，多出來的 <code>prev</code> 只為了找尾端，而 hash bucket 幾乎用不到尾端。' })
 .p('kernel 另外做了一對型別。<b>頭和節點不是同一個型別</b>：')
-.code({ file: 'include/linux/types.h', fn: 'struct hlist_head {', focus: { h: { has: 'struct hlist_node *first;', refs: ['t-head'] } } })
-.code({ file: 'include/linux/types.h', fn: 'struct hlist_node {', focus: { n: { has: 'struct hlist_node *next, **pprev;', refs: ['t-node'] } } })
-.p(`${r('t-head', '頭')}只有 <code>first</code>。${r('t-node', '節點')}有 <code>next</code> 和 <code>pprev</code>；<code>pprev</code> 是下一節的主角。靜態大小的表可以直接用 <code>DEFINE_HASHTABLE</code> 宣告，它就是一個 <code>hlist_head</code> 陣列：`)
+.code({ file: 'include/linux/types.h', fn: 'struct hlist_head {', focus: { h: { has: 'struct hlist_node *first;', refs: ['t-hl'] } } })
+.code({ file: 'include/linux/types.h', fn: 'struct hlist_node {', focus: { n: { has: 'struct hlist_node *next, **pprev;', refs: ['t-hl'] } } })
+.p(`${r('t-hl', '頭')}只有 <code>first</code>。${r('t-hl', '節點')}有 <code>next</code> 和 <code>pprev</code>；<code>pprev</code> 是下一節的主角。靜態大小的表可以直接用 <code>DEFINE_HASHTABLE</code> 宣告，它就是一個 <code>hlist_head</code> 陣列：`)
 .code({ file: 'include/linux/hashtable.h', fn: '#define DEFINE_HASHTABLE(name, bits)', end: '{ [0 ... ((1 << (bits)) - 1)] = HLIST_HEAD_INIT }',
   focus: { arr: 'struct hlist_head name[1 << (bits)] =' } })
 .fig({ type: 'table', id: 'sizes', title: '一個頭佔多少（B1，arm64）', cols: ['型別', '頭', '節點', '65536 個頭'], rows: [
-  { id: 't-head', cells: ['<code>hlist_head</code> / <code>hlist_node</code>', '8', '16', '512 KiB'], cls: 'ok' },
-  { id: 't-node', cells: ['<code>list_head</code>', '16', '16', '1 MiB'] } ], caption: '節點一樣大。省下的全在頭。最後一欄是乘法。' })
-.conclude(`省掉一個指向尾端的指標，${r('t-head', 'bucket 頭')}從 16 位元組變 8 位元組。`,
+  { id: 't-hl', cells: ['<code>hlist_head</code> / <code>hlist_node</code>', '8', '16', '512 KiB'], cls: 'ok' },
+  { id: 't-list', cells: ['<code>list_head</code>', '16', '16', '1 MiB'] } ], caption: '節點一樣大。省下的全在頭。最後一欄是乘法。' })
+.conclude(`省掉一個指向尾端的指標，${r('t-hl', 'bucket 頭')}從 16 位元組變 8 位元組。`,
   { proof: 'GDB：<code>sizeof(struct hlist_head)=8</code>、<code>sizeof(struct list_head)=16</code>；開機訊息 <code>Inode-cache hash table entries: 65536 (order: 7, 524288 bytes)</code>。', cite: [LIST, 'too wasteful.'] })
 
 .section('讓刪除不必知道自己是不是第一個', {

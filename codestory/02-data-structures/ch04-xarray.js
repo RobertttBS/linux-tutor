@@ -29,8 +29,8 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
 .p('起點是一個很小的結構，只有鎖、旗標和一個根指標：')
 .code({ file: XH, fn: 'struct xarray {', focus: { head: 'void __rcu *	xa_head;' } })
 .p('<code>xa_head</code> 有三種可能：<code>NULL</code>（空）、唯一的 entry（只有索引 0 時，直接存物件指標）、指向 <code>xa_node</code>。', { cite: [XH, 'If the only non-NULL entry in the array is at index 0, @xa_head is that'] })
-.p('怎麼分辨指標和節點？<b>看低位</b>。節點指標的最低兩位被設成二進位 <code>10</code>：')
-.code({ file: XH, fn: 'static inline void *xa_mk_internal(unsigned long v)', focus: { m: 'return (void *)((v << 2) | 2);' } })
+.p('怎麼分辨指標和節點？<b>看低位</b>。節點位址對齊，低兩位本來是 00；存進樹裡時 OR 上 2，變成二進位 <code>10</code>：')
+.code({ file: XH, fn: 'static inline void *xa_mk_node(const struct xa_node *node)', focus: { m: 'return (void *)((unsigned long)node | 2);' } })
 .p('一般物件指標至少 4 byte 對齊，低兩位是 00。這跟上回的顏色是同一招。整數值也可以直接存（<code>xa_mk_value()</code>），不必配置物件。',
   { cite: ['Documentation/core-api/xarray.rst', 'Normal pointers may be stored in the XArray directly.  They must be 4-byte'] })
 .p('索引超過目前範圍時，<code>xas_expand()</code> 在舊根上面疊新節點：舊根變成新節點的第 0 格。')
@@ -63,7 +63,7 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
   problem: '讀原始碼會遇到 <code>i_pages</code>、<code>idr_find</code>、<code>radix_tree_lookup</code> 三種名字。' })
 .p('page cache 把每個檔案的頁放在 <code>address_space</code> 的 <code>i_pages</code>，索引是檔案內第幾頁：')
 .code({ file: 'include/linux/fs.h', fn: 'struct address_space {', from: 'struct address_space {', to: 'struct xarray		i_pages;', title: 'struct address_space（節錄）', focus: { p: 'struct xarray		i_pages;' } })
-.p('IDR 是「給我一個沒用過的整數 ID」的介面。它的本體也是這棵樹：')
+.p('IDR 是「給我一個沒用過的整數 ID」的舊介面，文件標為 deprecated，新程式改用 XArray。讀舊程式仍會遇到，它的本體也是這棵樹：', { cite: ['Documentation/core-api/idr.rst', 'The IDR interface is deprecated'] })
 .code({ file: 'include/linux/idr.h', fn: 'struct idr {', focus: { rt: 'struct radix_tree_root	idr_rt;' } })
 .p('而 <code>radix_tree_root</code> 現在只是 <code>xarray</code> 的別名：')
 .code({ file: 'include/linux/radix-tree.h', fn: '#define radix_tree_root		xarray', end: '#define radix_tree_root		xarray', focus: { a: '#define radix_tree_root		xarray' } })
@@ -71,7 +71,7 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
 .fig({ type: 'flow', id: 'who', title: '名字不同，本體相同', nodes: [
   { id: 'w-pc', label: 'page cache', sub: 'i_pages', kind: 'code', col: 1, row: 1 }, { id: 'w-idr', label: 'IDR', sub: 'PID 等', kind: 'code', col: 2, row: 1 }, { id: 'w-old', label: 'radix tree API', sub: '舊名', kind: 'note', col: 3, row: 1 }, { id: 'w-xa', label: 'struct xarray', kind: 'mem', col: 2, row: 2 } ],
   edges: [ { from: 'w-pc', to: 'w-xa', kind: 'data' }, { from: 'w-idr', to: 'w-xa', kind: 'data' }, { from: 'w-old', to: 'w-xa', kind: 'data' } ] })
-.conclude('新程式用整數查物件時用 XArray（配 ID 用 <code>xa_alloc</code> 或 IDR）；看到 <code>radix_tree_*</code> 就當它是同一棵樹。',
+.conclude('新程式用整數查物件時用 XArray（配 ID 用 <code>xa_alloc()</code>，不要在新程式用 IDR）；看到 <code>radix_tree_*</code> 就當它是同一棵樹。',
   { proof: 'GDB 手走 <code>init_pid_ns.idr</code>：<code>xa_head</code> 低兩位是 <code>2</code>，索引 1 走到 <code>struct pid</code> 的 <code>nr=1</code>。', cite: ['Documentation/core-api/xarray.rst', 'important user of the XArray is the page cache.'] })
 
 .verify('<p><code>verify/run.sh ch02-xarray-b1</code>：</p>' +

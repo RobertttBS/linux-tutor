@@ -15,14 +15,17 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
   problem: '一個 process 有許多不重疊的映射（VMA）。page fault 給你一個位址。紅黑樹每個節點只放一段，走十幾層，每層讀一個散在各處的物件。' })
 .p('maple tree 是 B-tree：一個節點放一排分界值和一排子指標。節點固定 256 位元組：')
 .code({ file: MH, fn: 'struct maple_range_64 {', focus: { piv: { has: 'unsigned long pivot[MAPLE_RANGE64_SLOTS - 1];', refs: ['m-p'] }, slot: { has: 'void __rcu *slot[MAPLE_RANGE64_SLOTS];', refs: ['m-s'] } } })
-.p('16 個 <code>slot</code>、15 個 <code>pivot</code>。<b><code>pivot[i]</code> 是 <code>slot[i]</code> 那一段的最後一個索引（包含）</b>。查找就是在節點裡找第一個大於等於目標的 pivot：')
+.p('這是葉節點常用的格式：16 個 <code>slot</code>、15 個 <code>pivot</code>。<b><code>pivot[i]</code> 是 <code>slot[i]</code> 那一段的最後一個索引（包含）</b>。')
+.p('<code>mm_mt</code> 開了 <code>MT_FLAGS_ALLOC_RANGE</code>，它的非葉節點是另一種格式。只有 10 格，多一排 <code>gap[]</code>：記每個子樹裡最大的空洞。', { cite: ['include/linux/mm_types.h', '#define MM_MT_FLAGS'] })
+.code({ file: MH, fn: 'struct maple_arange_64 {', focus: { g: 'unsigned long gap[MAPLE_ARANGE64_SLOTS];' } })
+.p('兩種格式都有 <code>pivot</code> 和 <code>slot</code>，查找走同一個迴圈：在節點裡找第一個大於等於目標的 pivot。')
 .code({ file: MC, fn: 'static inline void *mtree_lookup_walk(struct ma_state *mas)', from: 'do {', to: '} while (!ma_is_leaf(type));', toNear: 3010,
   focus: { scan: 'if (pivots[offset] >= mas->index)', next: 'next = mt_slot(mas->tree, slots, offset);' } })
 .fig({ type: 'memory', id: 'mn', title: '一個葉節點（示意值）', regions: [
   { id: 'm-p', label: 'pivot', sub: '0x0fff, 0x1fff, 0x3fff …', w: 6, cls: 'info' }, { id: 'm-s', label: 'slot', sub: 'NULL, VMA A, NULL, VMA B …', w: 6, cls: 'data' } ],
   caption: '空洞也佔一格（NULL）。所以區間不相鄰時，格子用得比較快。' })
-.conclude('<b>手法：把比較用的值集中放在一個小節點裡</b>，一次 cache 存取能排除很多段。',
-  { proof: 'module：<code>sizeof(struct maple_node)=256</code>。1024 個相鄰的單點區間，樹高 <code>3</code>；同樣資料的 rbtree 深度 <code>18</code>。' })
+.conclude('<b>手法：把比較用的值集中放在一個小節點裡</b>，讀一個節點就能在十到十六段裡分出方向。',
+  { proof: 'module：<code>sizeof(struct maple_node)=256</code>，在 arm64 佔 4 條 64 B 的 cache line（葉節點的 <code>parent</code> 和 <code>pivot</code> 在前 2 條）。1024 個相鄰的單點區間，樹高 <code>3</code>；同樣資料的 rbtree 深度 <code>18</code>。' })
 
 .section('知道 VMA 樹為什麼換掉舊結構', {
   goal: '你能說出舊做法要維護哪些東西，以及換成一棵樹換到什麼。',
@@ -30,10 +33,12 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
 .p('現在只有一個欄位：')
 .code({ file: 'include/linux/mm_types.h', fn: 'struct mm_struct {', from: 'struct maple_tree mm_mt;', to: 'struct maple_tree mm_mt;', focus: { mt: 'struct maple_tree mm_mt;' } })
 .p(`引入它的 <a href="${URL}">commit 54a611b6</a> 說明：maple tree 是 RCU-safe 的區間 B-tree，分支數非葉節點 10、葉節點 16，樹比紅黑樹矮，cache miss 較少。第一個使用者是 VMA，取代原本的 augmented rbtree、VMA 快取和串列，長期目標是減少 <code>mmap_lock</code> 爭用。`)
+.p('舊的 augmented rbtree 是第 3 回那一招：每個節點的摘要 <code>rb_subtree_gap</code> 記子樹裡最大的空洞，讓 <code>mmap()</code> 找空閒位址時能剪枝（見 <a href="https://github.com/torvalds/linux/blob/v6.0/include/linux/mm_types.h">v6.0 的 mm_types.h</a>）。現在這個摘要就是 <code>gap[]</code>，找空位呼叫 <code>mas_empty_area()</code>：', { cite: ['Documentation/core-api/maple_tree.rst', 'mas_empty_area() searches for a gap'] })
+.code({ file: 'mm/vma.h', fn: 'static inline int vma_iter_area_lowest(struct vma_iterator *vmi, unsigned long min,', focus: { e: 'return mas_empty_area(&vmi->mas, min, max - 1, size);' } })
 .p('走訪 VMA 用 iterator，不再沿串列走：')
 .code({ file: 'include/linux/mm.h', fn: '#define for_each_vma(__vmi, __vma)', end: 'while (((__vma) = vma_next(&(__vmi))) != NULL)', focus: { n: 'while (((__vma) = vma_next(&(__vmi))) != NULL)' } })
-.fig({ type: 'table', id: 'cmp', title: '舊和新（依 commit message）', cols: ['需要', '以前', '現在'], rows: [
-  { cells: ['用位址找', 'augmented rbtree 加 VMA 快取', 'maple tree'] }, { cells: ['照順序走', '串列', '同一棵樹的 iterator'] }, { cells: ['改動時要同步', '多個結構', '一棵樹'], cls: 'ok' } ] })
+.fig({ type: 'table', id: 'cmp', title: '舊和新', cols: ['需要', '以前', '現在'], rows: [
+  { cells: ['用位址找', 'augmented rbtree 加 VMA 快取', 'maple tree'] }, { cells: ['找空位（<code>mmap()</code>）', 'augmented rbtree 的 <code>rb_subtree_gap</code>', '<code>maple_arange_64</code> 的 <code>gap[]</code>'] }, { cells: ['照順序走', '串列', '同一棵樹的 iterator'] }, { cells: ['改動時要同步', '多個結構', '一棵樹'], cls: 'ok' } ] })
 .conclude('<b>手法：一個結構能回答全部查詢，就不必讓多個結構保持一致。</b>',
   { proof: 'module 走訪 <code>insmod</code> 行程的 <code>mm_mt</code>：<code>count=8 map_count=8 mt_height=1</code>，8 個 VMA 全在一個節點裡。' })
 
@@ -45,7 +50,7 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
   focus: { rcu: 'rcu_read_lock();', walk: 'vma = mas_walk(&mas);', lk: 'vma = vma_start_read(mm, vma);' } })
 .p('RCU 下走樹，找到 VMA 後鎖它自己。鎖到之後再檢查位址還在範圍內，因為中間 VMA 可能被改過：')
 .code({ file: 'mm/mmap_lock.c', fn: 'struct vm_area_struct *lock_vma_under_rcu(struct mm_struct *mm,', from: '/* Check if the vma we locked is the right one. */', to: 'return vma;', focus: { c: 'if (unlikely(address < vma->vm_start || address >= vma->vm_end)) {' } })
-.p('任一步失敗就回傳 <code>NULL</code>，呼叫者改走拿 <code>mmap_lock</code> 的舊路徑。', { cite: ['arch/arm64/mm/fault.c', 'vma = lock_vma_under_rcu(mm, addr);'] })
+.p('<code>vma_start_read()</code> 回 <code>-EAGAIN</code> 代表這個 VMA 剛被換掉，函式 <code>goto retry</code> 重走樹。其他失敗回傳 <code>NULL</code>，呼叫者改走拿 <code>mmap_lock</code> 的舊路徑。', { cite: ['arch/arm64/mm/fault.c', 'vma = lock_vma_under_rcu(mm, addr);'] })
 .p('讀者不拿鎖，節點可能正被換掉。maple tree 的規定是：拿掉的節點把 <code>parent</code> 指向自己，讀者讀完就檢查這個標記：')
 .code({ file: MC, fn: 'static __always_inline bool ma_dead_node(const struct maple_node *node)', focus: { rmb: 'smp_rmb();', eq: 'return (parent == node);' } })
 .fig({ type: 'chain', id: 'flt', items: [ { id: 'f1', fn: 'rcu_read_lock()', depth: 0 }, { id: 'f2', fn: 'mas_walk()', depth: 1, note: '遇到死節點就重走' }, { id: 'f3', fn: 'vma_start_read()', depth: 1, note: '只鎖這一段', cls: 'hot' }, { id: 'f4', fn: 'rcu_read_unlock()', depth: 0 }, { id: 'f5', fn: '檢查 vm_start / vm_end', depth: 0, cls: 'hot' } ] })

@@ -45,7 +45,7 @@ P.chapter({ series: __dirname + '/series.json', n: 1 })
 .p('節點位址減掉這個偏移，就是物件開頭。這個巨集叫 <code>container_of</code>：')
 .code({ file: 'include/linux/container_of.h', fn: '#define container_of(ptr, type, member) ({', from: '#define container_of(ptr, type, member) ({', to: '(type *)((void *)(ptr) - offsetof(type, member)); })',
   focus: { check: 'static_assert(__same_type(*(ptr), typeof_member(type, member)) ||', math: '(type *)((void *)(ptr) - offsetof(type, member)); })' } })
-.p(`<code>offsetof(type, member)</code> 是編譯期常數，所以整個動作在執行時只是<b>一次減法</b>。<code>static_assert</code> 那一行補上型別檢查：傳錯成員，編譯就失敗。這是 C 沒有泛型時的替代品。`)
+.p(`<code>offsetof(type, member)</code> 是編譯期常數，所以整個動作在執行時只是<b>一次減法</b>。<code>static_assert</code> 那一行補上型別檢查：指標型別和成員型別不同，編譯就失敗。它<b>只比型別</b>：<code>tasks</code>、<code>children</code>、<code>sibling</code> 都是 <code>list_head</code>，成員名寫錯成另一個，編譯照樣通過。`)
 .p('串列用的 <code>list_entry()</code> 就是它換個名字，走訪巨集再包一層：')
 .code({ file: LIST, fn: '#define list_for_each_entry(pos, head, member)', end: 'pos = list_next_entry(pos, member))',
   focus: { first: 'for (pos = list_first_entry(head, typeof(*pos), member);', stop: '!list_entry_is_head(pos, head, member);' } })
