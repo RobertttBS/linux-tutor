@@ -22,7 +22,7 @@
 |---|---|---|---|
 | `B1` | `kernel/b1.config` | 全部章節 | 已驗證（2026-12-25） |
 | `B2` | `kernel/b2.config` | 除錯章節（KASAN、lockdep） | 已驗證（2026-12-25） |
-| `B3` | `kernel/b3.config` | MGLRU、BPF、網路、KVM、cgroup | 尚未編譯 |
+| `B3` | `kernel/b3.config` | MGLRU、BPF、網路、KVM、cgroup | 已驗證（2026-12-25） |
 
 ```bash
 tools/build.sh b1                          # 編譯
