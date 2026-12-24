@@ -483,3 +483,349 @@
   - `Documentation/dev-tools/kasan.rst`
   - `Documentation/admin-guide/bug-hunting.rst`
 - CW 候選：kprobe 命中：BRK 例外、pre handler、執行 out-of-line 原指令、第二個 BRK、返回原流程（detail 頁）
+
+## 第六部：網路
+
+### Ch18 網路收發路徑 — `B3`
+- 問題：網卡每秒收進上百萬個封包，核心怎麼不被中斷淹沒，又讓同一套 stack 接上各種裝置？
+- 內容：
+  - `sk_buff`：metadata 與資料分離，`head`/`data`/`tail`/`end`、headroom，逐層剝 header 只移指標
+  - 非線性資料：`skb_shared_info` 的 `frags`、`frag_list`、`dataref`，clone 與 copy 的差別
+  - `net_device` 與 `net_device_ops`：driver 註冊、多 TX/RX queue、控制路徑的鎖
+  - NAPI：硬中斷只排程，`net_rx_action` 依 budget 輪詢；`virtnet_poll` 是真實範例；threaded NAPI
+  - GRO：`dev_gro_receive` 依 flow 合併封包，再交給協定層一次
+  - TX：`__dev_queue_xmit`、qdisc、`ndo_start_xmit`，完成回收與 queue stop/wake
+  - 多核分流：RSS、RPS、per-CPU backlog（`netif_rx` 路徑）
+- 課本差異：課本把封包收送畫成「中斷一次、逐層複製 header」。Linux 用中斷加輪詢、只移指標、合併封包、多佇列分散到多核。
+- ⚠ 修正：「NAPI poll 一定在 softirq 執行」改為每個 NAPI 可改用自己的 kthread（threaded NAPI），部分 driver 直接啟用，依據 `net/core/dev.c:8176`、`include/linux/netdevice.h:438`、`net/core/dev.c:7560`。
+- ⚠ 修正 2：「netdev 的控制操作都由 `rtnl_lock` 保護」改為「ops locked」的 driver 在 netdev instance lock 之下執行，依據 `Documentation/networking/netdevices.rst:341`。
+- ⚠ 修正 3：「一個 `sk_buff` 的資料是一塊連續緩衝區」改為資料可分散在 `frags[]` 與 `frag_list`，依據 `include/linux/skbuff.h:600`。
+- 檔案：
+  - `include/linux/skbuff.h`
+  - `net/core/skbuff.c`
+  - `include/linux/netdevice.h`
+  - `include/net/netdev_lock.h`
+  - `net/core/dev.c`
+  - `net/core/gro.c`
+  - `net/core/hotdata.c`
+  - `net/ipv4/af_inet.c`
+  - `net/ipv4/tcp_offload.c`
+  - `net/sched/sch_generic.c`
+  - `drivers/net/virtio_net.c`
+  - `Documentation/networking/napi.rst`
+  - `Documentation/networking/scaling.rst`
+  - `Documentation/networking/skbuff.rst`
+  - `Documentation/networking/netdevices.rst`
+  - `Documentation/networking/segmentation-offloads.rst`
+- CW 候選：一個封包從 virtio_net 中斷、`virtnet_poll`、GRO 到 `ip_rcv`，每步標出執行脈絡與 `skb->data` 位置（detail 頁）。
+
+### Ch19 TCP/IP 與 socket — `B3`
+- 問題：softirq 和使用者 thread 同時操作同一條連線，網路快慢與記憶體多寡又一直變，TCP 怎麼保持正確並撐得住？
+- 內容：
+  - `socket`、`sock`、`proto` 的分層，以及收到的封包怎麼查到 socket（`__inet_lookup_established`、listener）
+  - socket lock 的兩半：spinlock 加 owner 旗標；owner 持有時封包進 backlog，`release_sock` 時處理
+  - 收路徑：`tcp_v4_rcv`、`tcp_rcv_established` 快速路徑、receive queue 與 out-of-order queue
+  - 送路徑：`tcp_sendmsg_locked`、`tcp_write_xmit`、cwnd 與 rwnd、pacing、TCP Small Queues
+  - 擁塞控制框架：`tcp_congestion_ops`，CUBIC 與 BBR 兩種接法，BPF `struct_ops`
+  - 記憶體壓力：`sk_forward_alloc`、`tcp_mem` 三段門檻、memcg 記帳、collapse 與 prune
+- 課本差異：課本講三向交握、sliding window、AIMD。Linux 的工程重點是鎖的分工、佇列上限、可抽換的擁塞控制，以及全系統記憶體不足時誰先被限制。
+- ⚠ 修正：「socket 被使用者鎖住時，新封包就等鎖」改為 softirq 不等待，封包放進 backlog，上限約為 2 倍 `sk_rcvbuf` 加半個 `sk_sndbuf` 加 64KB，超過就丟棄，依據 `net/ipv4/tcp_ipv4.c:2062`、`net/ipv4/tcp_ipv4.c:2301`。
+- ⚠ 修正 2：「擁塞控制模組只負責算 cwnd 成長，減窗由 TCP 核心做」改為有 `cong_control` 的模組（例如 BBR）接手全部行為，依據 `net/ipv4/tcp_input.c:3903`、`net/ipv4/tcp_bbr.c:1156`。
+- ⚠ 修正 3：「`tcp_mem` 的單位是 byte」改為單位是 page，依據 `Documentation/networking/ip-sysctl.rst:668`。
+- ⚠ 修正 4：「Linux 預設是 Reno」改為 Kconfig 的預設是 cubic，依據 `net/ipv4/Kconfig:754`。
+- ⚠ 修正 5：「所有 socket 都受 `tcp_mem` 全域上限管」改為 `net.core.bypass_prot_mem` 開啟後建立的 socket 可略過全域記帳，只受 memcg 限制，依據 `net/core/sock.c:2348`、`net/core/sock.c:3438`。
+- 檔案：
+  - `net/socket.c`
+  - `include/net/sock.h`
+  - `net/core/sock.c`
+  - `net/core/stream.c`
+  - `net/ipv4/inet_hashtables.c`
+  - `net/ipv4/inet_connection_sock.c`
+  - `net/ipv4/tcp.c`
+  - `net/ipv4/tcp_ipv4.c`
+  - `net/ipv4/tcp_input.c`
+  - `net/ipv4/tcp_output.c`
+  - `net/ipv4/tcp_timer.c`
+  - `include/net/tcp.h`
+  - `net/ipv4/tcp_cong.c`
+  - `net/ipv4/tcp_cubic.c`
+  - `net/ipv4/tcp_bbr.c`
+  - `net/ipv4/bpf_tcp_ca.c`
+  - `net/ipv4/Kconfig`
+  - `Documentation/networking/ip-sysctl.rst`
+  - `Documentation/admin-guide/sysctl/net.rst`
+- CW 候選：使用者在 `recv` 中持有 socket 時新 segment 抵達：backlog、`release_sock`、ACK 送出（detail 頁）。
+
+### Ch20 XDP 與 AF_XDP — `B3`
+- 問題：完整的 stack 對每個封包太貴。怎麼在 driver 裡就決定丟棄、轉送或交給 user space，又不把整張網卡交出去？
+- 內容：
+  - XDP 掛點與 `xdp_buff`：`XDP_DROP`/`PASS`/`TX`/`REDIRECT`，native 與 generic 模式
+  - redirect 兩階段：`xdp_do_redirect` 排入批次，NAPI 結束前 `xdp_do_flush`；devmap、cpumap、xskmap
+  - driver 實作：`virtio_net`、`veth` 的 XDP，page_pool 回收
+  - mlx5 真實路徑：completion EQ 到 `mlx5e_napi_poll`、`mlx5e_poll_rx_cq`、`mlx5e_xdp_handle`、XDP SQ、AF_XDP 專用 RQ、RX metadata kfunc
+  - AF_XDP：UMEM 與四個 ring、copy 與 zero-copy、`need_wakeup`
+  - 驗證方式分三類（寫進該章開頭）：
+    - 可在 QEMU 用 `virtio_net` 實測：native XDP、AF_XDP copy 模式；zero-copy 需要 QEMU 裝置開 `iommu_platform=on`（未確認，以 `XDP_OPTIONS_ZEROCOPY` 查實際模式）
+    - 可用 `veth` 實測：native XDP、redirect、generic XDP；`veth` 沒有 AF_XDP zero-copy
+    - 只能讀碼：所有 mlx5 路徑（QEMU 沒有 mlx5 硬體），包含硬體 RX metadata、striding RQ、XSK zero-copy 的實際行為。`CONFIG_MLX5_CORE_EN` 只能驗證編得過
+- 課本差異：課本的封包處理是「driver 收、核心 stack 處理、socket 給 user」。XDP 讓驗證過的程式插在 driver 收包迴圈裡，AF_XDP 讓 user space 與 driver 共用緩衝區，同時保留核心 driver。
+- ⚠ 修正：「XDP 一定在配置 `sk_buff` 之前執行」改為只有 native 模式如此；generic XDP 在 `__netif_receive_skb_core` 裡處理已經建好的 skb，依據 `net/core/dev.c:6259`。
+- ⚠ 修正 2：「driver 宣告 `NETDEV_XDP_ACT_XSK_ZEROCOPY` 就一定能 zero-copy」改為 `virtio_net` 另需 virtqueue 使用 DMA API，否則 pool enable 回 `-EINVAL`，依據 `drivers/net/virtio_net.c:6898`、`drivers/net/virtio_net.c:5988`、`include/linux/virtio_config.h:289`。
+- ⚠ 修正 3：「`veth` 支援完整 XDP 功能」改為沒有 AF_XDP zero-copy，且 `ndo_xdp_xmit` 要對端掛了 XDP 程式或開 GRO 才宣告，依據 `drivers/net/veth.c:1320`。
+- 檔案：
+  - `include/net/xdp.h`
+  - `net/core/xdp.c`
+  - `net/core/filter.c`
+  - `net/core/dev.c`
+  - `kernel/bpf/devmap.c`
+  - `kernel/bpf/cpumap.c`
+  - `net/xdp/xsk.c`
+  - `net/xdp/xsk_buff_pool.c`
+  - `net/xdp/xsk_queue.h`
+  - `net/xdp/xskmap.c`
+  - `include/net/xdp_sock_drv.h`
+  - `drivers/net/virtio_net.c`
+  - `drivers/net/veth.c`
+  - `include/linux/virtio_config.h`
+  - `drivers/net/ethernet/mellanox/mlx5/core/eq.c`
+  - `drivers/net/ethernet/mellanox/mlx5/core/en_main.c`
+  - `drivers/net/ethernet/mellanox/mlx5/core/en_txrx.c`
+  - `drivers/net/ethernet/mellanox/mlx5/core/en_rx.c`
+  - `drivers/net/ethernet/mellanox/mlx5/core/en/xdp.c`
+  - `drivers/net/ethernet/mellanox/mlx5/core/en/xsk/rx.c`
+  - `drivers/net/ethernet/mellanox/mlx5/core/en/xsk/tx.c`
+  - `drivers/net/ethernet/mellanox/mlx5/core/en/xsk/pool.c`
+  - `tools/testing/selftests/bpf/xskxceiver.c`
+  - `Documentation/networking/af_xdp.rst`
+  - `Documentation/networking/xdp-rx-metadata.rst`
+  - `Documentation/networking/page_pool.rst`
+- CW 候選：AF_XDP copy 模式收一個封包：fill ring、XDP redirect 到 xskmap、複製進 UMEM、RX ring、歸還 frame（detail 頁）。
+
+## 第七部：可程式化與非同步
+
+### Ch21 eBPF — `B3`
+- 問題：讓 user space 把程式載入核心執行，怎麼保證它不當機、不越界、跑得完，而且夠快、換版本還能用？
+- 內容：
+  - `bpf()` 系統呼叫：program type、attach、fd 生命週期、helper 與 kfunc
+  - verifier：`check_cfg`、逐路徑模擬暫存器狀態、range 追蹤、state pruning 與 precision
+  - 迴圈與上限：bounded loop、指令數與 stack 限制
+  - JIT：arm64 的 `bpf_int_jit_compile`，`convert_ctx_accesses` 與其他改寫
+  - map：`bpf_map_ops`、hash、array、per-CPU、ringbuf
+  - BTF 與 CO-RE：libbpf 在載入時依目標核心的 BTF 改寫欄位偏移
+- 課本差異：課本的保護靠硬體特權層與位址空間。eBPF 程式在核心特權層執行，安全靠載入前的靜態檢查。
+- ⚠ 修正：「BPF 程式最多 4096 條指令」改為 4096 只限沒有 `CAP_BPF` 的載入者，否則上限是 1,000,000，依據 `kernel/bpf/syscall.c:3014`。
+- ⚠ 修正 2：「verifier 不准迴圈」改為有 `bpf_capable` 時接受 back-edge，再由路徑模擬確認會結束；沒有權限才直接拒絕，依據 `kernel/bpf/cfg.c:142`。
+- ⚠ 修正 3：「BPF stack 固定 512 bytes」改為支援大 frame 的 JIT（arm64 有）可給到 `MAX_BPF_STACK_JIT`（2048），interpreter 與其他 JIT 維持 512；額度條件見 `bpf_prog_stack_limit()`，依據 `include/linux/filter.h:105`、`arch/arm64/net/bpf_jit_comp.c:2600`。
+- ⚠ 修正 4：「CO-RE 重定位是核心做的」改為一般由 user space 的 libbpf 做；同一份 `relo_core.c` 也編進核心供 light skeleton 使用，依據 `kernel/bpf/relo_core.c:2`、`kernel/bpf/btf.c:10716`。
+- 檔案：
+  - `kernel/bpf/syscall.c`
+  - `kernel/bpf/verifier.c`
+  - `kernel/bpf/cfg.c`
+  - `kernel/bpf/states.c`
+  - `kernel/bpf/backtrack.c`
+  - `kernel/bpf/liveness.c`
+  - `kernel/bpf/fixups.c`
+  - `kernel/bpf/core.c`
+  - `kernel/bpf/hashtab.c`
+  - `kernel/bpf/arraymap.c`
+  - `kernel/bpf/ringbuf.c`
+  - `kernel/bpf/btf.c`
+  - `kernel/bpf/relo_core.c`
+  - `kernel/bpf/Kconfig`
+  - `arch/arm64/net/bpf_jit_comp.c`
+  - `include/linux/bpf.h`
+  - `include/linux/bpf_verifier.h`
+  - `include/linux/filter.h`
+  - `tools/lib/bpf/libbpf.c`
+  - `tools/lib/bpf/relo_core.c`
+  - `Documentation/bpf/verifier.rst`
+  - `Documentation/bpf/kfuncs.rst`
+  - `Documentation/bpf/llvm_reloc.rst`
+  - `Documentation/bpf/ringbuf.rst`
+- CW 候選：verifier 走一段「先檢查封包邊界再讀取」的 XDP 程式，逐指令看暫存器型別與 range，拿掉檢查後在哪一步拒絕（detail 頁）。
+
+### Ch22 io_uring 與非同步 I/O — `B3`
+- 問題：每個 I/O 一次 system call 加一次阻塞 thread 太貴。怎麼批次提交、非同步完成，又沿用原本的同步檔案與 socket 程式碼？
+- 內容：
+  - 舊方案的限制：blocking I/O 加 thread pool、epoll 只通知 readiness、Linux AIO（`fs/aio.c`）
+  - SQ/CQ 共享記憶體 ring：`io_uring_setup`、`io_uring_enter`、記憶體序
+  - 提交路徑：`io_submit_sqes`、先 nonblocking 直接做、poll 重試、最後交給 io-wq
+  - 完成路徑：task_work、`DEFER_TASKRUN`、CQ overflow
+  - 省成本的機制：SQPOLL、IOPOLL、registered files/buffers、linked SQE、multishot
+  - 邊界與安全：`io_uring_disabled`、`uring_cmd`、zero-copy 網路收送
+- 課本差異：課本分 synchronous 與 asynchronous I/O 兩類，非同步由中斷通知。Linux 用一組共享 ring 統一多種操作，而且很多「非同步」請求其實在提交當下就完成。
+- ⚠ 修正：「io_uring 就是把請求丟給核心 thread 做」改為先在提交者脈絡 nonblocking 執行，回 `-EAGAIN` 才掛 poll，不能 poll 才進 io-wq，依據 `io_uring/io_uring.c:1803`、`io_uring/io_uring.c:1777`。
+- ⚠ 修正 2：「開 SQPOLL 後完全不用 system call」改為 SQ thread 閒置超過 `sq_thread_idle` 會睡眠並設 `IORING_SQ_NEED_WAKEUP`，應用程式要再呼叫 `io_uring_enter`，依據 `io_uring/sqpoll.c:410`。
+- ⚠ 修正 3：「CQ 滿了，完成事件就丟掉」改為先放進核心的 overflow list；只有連 overflow entry 都配置不到才丟棄並累加 `cq_overflow`，依據 `io_uring/io_uring.c:702`、`io_uring/io_uring.c:710`。
+- 檔案：
+  - `include/uapi/linux/io_uring.h`
+  - `include/linux/io_uring_types.h`
+  - `io_uring/io_uring.c`
+  - `io_uring/opdef.c`
+  - `io_uring/rw.c`
+  - `io_uring/poll.c`
+  - `io_uring/io-wq.c`
+  - `io_uring/sqpoll.c`
+  - `io_uring/tw.c`
+  - `io_uring/wait.c`
+  - `io_uring/rsrc.c`
+  - `io_uring/kbuf.c`
+  - `io_uring/net.c`
+  - `io_uring/zcrx.c`
+  - `fs/aio.c`
+  - `tools/include/io_uring/mini_liburing.h`
+  - `Documentation/admin-guide/sysctl/kernel.rst`
+  - `Documentation/networking/iou-zcrx.rst`
+- CW 候選：同一個 `read` SQE 在 page cache 命中與未命中兩條路徑，從提交到 CQE（detail 頁）。
+
+## 第八部：隔離與虛擬化
+
+### Ch23 cgroup、namespace 與容器 — `B3`
+- 問題：同一個核心上的多組行程，怎麼各自看到自己的系統、又不能吃掉別人的資源？
+- 內容：
+  - namespace：`nsproxy`、`clone`/`unshare`/`setns`，PID、mount、net、user 的行為差異
+  - user namespace 與 capability：uid 對映，非特權容器的基礎
+  - cgroup v2：單一階層、`cgroup`/`css_set`/`cgroup_subsys_state`、cgroupfs 介面
+  - CPU controller：`cpu.weight` 與 `cpu.max` 節流
+  - memory controller：charge、`memory.high` 節流、`memory.max` 回收與 memcg OOM
+  - 容器組裝：namespace、cgroup、rootfs（overlayfs、`pivot_root`）、seccomp
+- 課本差異：課本用虛擬機講隔離。容器沒有獨立核心，是多個彼此獨立的核心機制組合；核心裡沒有「container」這個物件。
+- ⚠ 修正：「所有 namespace 都記在 `nsproxy`」改為 user namespace 在 `cred`，自己的 PID namespace 由 `task_active_pid_ns` 取得，`nsproxy` 只記子行程要用的 PID namespace，依據 `include/linux/cred.h:143`、`include/linux/nsproxy.h:20`。
+- ⚠ 修正 2：「超過 `memory.high` 會 OOM」改為配置者在返回 user 前做回收並受延遲節流；OOM killer 由 hard limit 路徑觸發，依據 `mm/memcontrol.c:2905`、`mm/memcontrol.c:2824`。
+- ⚠ 修正 3：「`cpu.max` 用完配額就立刻把整個 group 從 runqueue 拿掉」改為逐 task 節流：task 在返回 user 前的 task_work 裡才 dequeue，依據 `kernel/sched/fair.c:6895`、`kernel/sched/fair.c:6930`。
+- ⚠ 修正 4：「任何 cgroup 都能同時放行程和子群組控制器」改為 v2 的非 root domain cgroup 開了 `subtree_control` 就不能放行程（thread root 例外），依據 `kernel/cgroup/cgroup.c:2925`。
+- 檔案：
+  - `include/linux/nsproxy.h`
+  - `include/linux/cred.h`
+  - `kernel/nsproxy.c`
+  - `kernel/fork.c`
+  - `kernel/pid_namespace.c`
+  - `kernel/user_namespace.c`
+  - `fs/namespace.c`
+  - `net/core/net_namespace.c`
+  - `include/linux/cgroup-defs.h`
+  - `kernel/cgroup/cgroup.c`
+  - `kernel/sched/core.c`
+  - `kernel/sched/fair.c`
+  - `mm/memcontrol.c`
+  - `kernel/seccomp.c`
+  - `fs/overlayfs/super.c`
+  - `Documentation/admin-guide/cgroup-v2.rst`
+  - `Documentation/admin-guide/namespaces/index.rst`
+  - `Documentation/filesystems/overlayfs.rst`
+  - `Documentation/filesystems/sharedsubtree.rst`
+  - `Documentation/userspace-api/seccomp_filter.rst`
+- CW 候選：一次 page charge 超過 `memory.max`：回收、重試、memcg OOM 選出受害者（detail 頁）。
+
+### Ch24 虛擬化（KVM、virtio）— `B3`
+- 問題：讓一個沒改過的核心在行程裡執行，哪些指令由硬體直接跑、哪些要退出來模擬，I/O 又怎麼不要每個暫存器存取都退出？
+- 內容：
+  - KVM API：`/dev/kvm`、VM fd、vCPU fd、memory slot、`KVM_RUN`
+  - arm64 的 EL2：VHE 與 nVHE 的 world switch
+  - exit 處理：`handle_exit`、哪些在核心內處理、哪些回 user space
+  - stage-2 page table 與 guest abort
+  - 中斷與時間：vGIC、arch timer
+  - virtio：split virtqueue（desc、avail、used）、通知抑制、guest driver；ioeventfd、irqfd、vhost
+  - 實驗環境：在 QEMU TCG 裡跑巢狀 KVM，需要 `-M virt,virtualization=on`；`cortex-a57` 只能走 nVHE，VHE 需換 `-cpu`（皆未確認，寫章前先實測 `/dev/kvm`）。測試程式用自寫的最小 KVM user program
+- 課本差異：課本講 trap-and-emulate 與 shadow page table。arm64 有硬體虛擬化與兩階段位址轉換，效能重點是減少 exit，以及用半虛擬化裝置取代模擬真實硬體。
+- ⚠ 修正：「每次 VM exit 都回到 QEMU」改為 `KVM_RUN` 在核心裡迴圈，`handle_exit` 能處理就直接再進 guest，依據 `arch/arm64/kvm/arm.c:1439`、`arch/arm64/kvm/arm.c:1589`。
+- ⚠ 修正 2：「guest 存取 MMIO 一定由 user space 模擬」改為先交給核心的 `KVM_MMIO_BUS`，沒有人認領才設 `KVM_EXIT_MMIO`，依據 `arch/arm64/kvm/mmio.c:232`、`arch/arm64/kvm/mmio.c:260`。
+- 檔案：
+  - `virt/kvm/kvm_main.c`
+  - `virt/kvm/eventfd.c`
+  - `arch/arm64/kvm/arm.c`
+  - `arch/arm64/kvm/handle_exit.c`
+  - `arch/arm64/kvm/mmu.c`
+  - `arch/arm64/kvm/mmio.c`
+  - `arch/arm64/kvm/hyp/vhe/switch.c`
+  - `arch/arm64/kvm/hyp/nvhe/switch.c`
+  - `arch/arm64/kvm/hyp/entry.S`
+  - `arch/arm64/kvm/hyp/hyp-entry.S`
+  - `arch/arm64/kvm/vgic/vgic.c`
+  - `arch/arm64/kvm/arch_timer.c`
+  - `include/uapi/linux/virtio_ring.h`
+  - `drivers/virtio/virtio_ring.c`
+  - `drivers/virtio/virtio.c`
+  - `drivers/virtio/virtio_mmio.c`
+  - `drivers/vhost/vhost.c`
+  - `drivers/vhost/net.c`
+  - `Documentation/virt/kvm/api.rst`
+  - `Documentation/driver-api/virtio/virtio.rst`
+- CW 候選：virtio 送一個 buffer：填 desc、更新 avail、kick、host 處理、used、中斷（detail 頁）。
+
+## 第九部：開發實務
+
+### Ch25 kernel 開發流程 — `B3`
+- 問題：沒有中央的 pull request 網頁，幾千人怎麼把修改審查、測試、合併進同一棵樹？
+- 內容：
+  - 樹與週期：merge window、rc、linux-next、subsystem tree、stable
+  - 找人：`MAINTAINERS`、`get_maintainer.pl`、mailing list 與 lore
+  - 寫 patch：切分、commit message、`Signed-off-by`/`Fixes`/`Reviewed-by`、cover letter
+  - 寄送與回覆：`git format-patch`、`git send-email`、`b4`、interleaved reply、改版與 changelog
+  - 送出前檢查：`checkpatch.pl`、編譯警告、sparse、submit checklist
+  - 測試：KUnit（`kunit.py`、in-kernel suite）、kselftest
+  - git history 調查：`log -S`、`blame`；教材原始碼是 shallow clone，練習要在自建的小 git repo 或另外 fetch 的歷史上做
+  - 邊界：實驗只寄給自己或本機 `format-patch`，不寄到公開 list
+- 課本差異：作業系統課不教協作流程。Linux 以 email 與分層 maintainer 運作，commit message 是長期的設計文件。
+- ⚠ 修正：「kernel 程式每行最多 80 字元，`checkpatch.pl` 會擋」改為 80 是偏好值，`checkpatch.pl` 預設上限是 100，依據 `Documentation/process/coding-style.rst:104`、`scripts/checkpatch.pl:63`。
+- ⚠ 修正 2：「review 有意見就馬上寄下一版」改為 netdev 要求兩次寄送至少隔 24 小時（各子系統規矩不同），依據 `Documentation/process/maintainer-netdev.rst:15`。
+- ⚠ 修正 3：「用 AI 協助寫的 patch 可讓工具加 `Signed-off-by`」改為 AI agent 不得加，只有人能簽 DCO，依據 `Documentation/process/coding-assistants.rst:34`。
+- 檔案：
+  - `MAINTAINERS`
+  - `scripts/get_maintainer.pl`
+  - `scripts/checkpatch.pl`
+  - `Documentation/process/development-process.rst`
+  - `Documentation/process/2.Process.rst`
+  - `Documentation/process/submitting-patches.rst`
+  - `Documentation/process/coding-style.rst`
+  - `Documentation/process/submit-checklist.rst`
+  - `Documentation/process/email-clients.rst`
+  - `Documentation/process/maintainer-netdev.rst`
+  - `Documentation/process/stable-kernel-rules.rst`
+  - `Documentation/process/coding-assistants.rst`
+  - `Documentation/dev-tools/testing-overview.rst`
+  - `Documentation/dev-tools/kselftest.rst`
+  - `Documentation/dev-tools/kunit/start.rst`
+  - `tools/testing/kunit/kunit.py`
+  - `tools/testing/selftests/Makefile`
+  - `tools/testing/selftests/kselftest_harness.h`
+  - `lib/kunit/test.c`
+  - `lib/tests/list-test.c`
+- CW 候選：一個 bug fix 從本機 commit 到進入 mainline 與 stable 的每一站與加上的 tag。
+
+### Ch26 實戰除錯案例 — `B2`
+- 問題：拿到一個當掉、記憶體寫壞、偶爾卡死或「以前是好的」的問題，實際上一步一步怎麼查到那一行？
+- 內容（案例都用自寫的有 bug module，放 `apps/ch26-*`）：
+  - 案例一 oops：NULL dereference，讀 `pc`、`lr`、call trace、`Code:`，用 `faddr2line`、`decode_stacktrace.sh`、GDB 對到原始碼
+  - 案例二 KASAN：use-after-free 與 out-of-bounds，讀 allocated/freed stack 與 shadow 位元組
+  - 案例三 lockdep：AB-BA 順序與在 atomic context 睡眠，讀 splat
+  - 案例四 ftrace：沒有當掉但行為不對，用 function_graph、tracepoint、filter 找出多呼叫或漏呼叫
+  - 案例五 bisect：腳本在原始碼樹之外建立小 git repo（module 加十幾個 commit，其中一個引入 bug），寫 `git bisect run` 腳本：編 module、開 QEMU、看 log 回傳結果；示範 `skip`
+  - 收尾：寫 regression test 與 fix 的 commit message
+- 課本差異：課本的除錯停在 debugger 單步執行。核心常只有一次當掉時的 log，工具要事先開好，重現與二分是主要手段。
+- ⚠ 修正：「oops 就等於整台當機」改為 process context 的 oops 預設只殺掉當前 task；在中斷脈絡或開了 `panic_on_oops` 才 panic，依據 `arch/arm64/kernel/traps.c:226`、`arch/arm64/kernel/traps.c:234`。
+- ⚠ 修正 2：「KASAN 會回報每一次錯誤存取」改為預設只報第一次，要 `kasan_multi_shot`，依據 `mm/kasan/report.c:133`。
+- ⚠ 修正 3：「lockdep 沒再報就代表沒有其他鎖問題」改為第一次回報後就關閉檢查，kernel oops 造成的 taint 也會關閉它，修完要重開機再驗，依據 `kernel/locking/lockdep.c:2059`、`kernel/panic.c:957`。
+- 檔案：
+  - `arch/arm64/kernel/traps.c`
+  - `arch/arm64/mm/fault.c`
+  - `kernel/panic.c`
+  - `lib/bug.c`
+  - `lib/list_debug.c`
+  - `mm/kasan/report.c`
+  - `mm/kasan/generic.c`
+  - `mm/kasan/quarantine.c`
+  - `kernel/locking/lockdep.c`
+  - `lib/debug_locks.c`
+  - `kernel/module/kallsyms.c`
+  - `scripts/decode_stacktrace.sh`
+  - `scripts/faddr2line`
+  - `scripts/gdb/linux/symbols.py`
+  - `Documentation/admin-guide/bug-hunting.rst`
+  - `Documentation/admin-guide/bug-bisect.rst`
+  - `Documentation/admin-guide/tainted-kernels.rst`
+  - `Documentation/dev-tools/kasan.rst`
+  - `Documentation/locking/lockdep-design.rst`
+  - `Documentation/trace/ftrace.rst`
+- CW 候選：KASAN use-after-free：配置、釋放、進 quarantine、非法讀取、shadow 檢查、報告各欄位的來源（detail 頁）。
+
