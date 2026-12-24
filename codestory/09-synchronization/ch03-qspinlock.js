@@ -6,11 +6,6 @@ const G = 'include/asm-generic/qspinlock.h';
 const Q = 'kernel/locking/qspinlock.c';
 const QH = 'kernel/locking/qspinlock.h';
 const WALK = 'codeviz 的逐步頁面';
-const word = (tail, pend, lck, note, name) => ({ name, note, regions: [
-  { id: 'q-tail', label: 'tail', sub: tail, w: 8, cls: tail === '0' ? 'dim' : 'hot' },
-  { id: 'q-pend', label: 'pending', sub: pend, w: 4, cls: pend === '0' ? 'dim' : 'meta' },
-  { id: 'q-lock', label: 'locked', sub: lck, w: 4, cls: lck === '0' ? 'dim' : 'data' } ] });
-
 P.chapter({ series: C.series, n: 3 })
 .recall('上回說到，release 寫入配 acquire 讀取，就能把資料安全地交給另一顆 CPU。現在用它做一把很多 CPU 搶的鎖。')
 
@@ -20,14 +15,18 @@ P.chapter({ series: C.series, n: 3 })
 .p('kernel 的 spinlock 在 arm64 上是 <b>qspinlock</b>（queued spinlock）。整把鎖是一個 32 位元的值，用 union 切成幾塊：')
 .code({ file: T, fn: 'typedef struct qspinlock {', from: 'typedef struct qspinlock {', to: '} arch_spinlock_t;', skip: [['#else', '#endif', 30]], title: 'arch_spinlock_t（節錄：little-endian）', focus: {
     val: { has: 'atomic_t val;', refs: ['q-tail', 'q-pend', 'q-lock'] }, lk: { has: 'u8	locked;', refs: ['q-lock'] }, pd: { has: 'u8	pending;', refs: ['q-pend'] }, tl: { has: 'u16	tail;', refs: ['q-tail'], near: 30 } } })
-.fig({ type: 'memory', id: 'w', title: '鎖字的三欄（高位在左）', states: [
-  word('0', '0', '0', '沒人持有：值是 0x000000。', '空'),
-  word('0', '0', '1', '一個持有者：0x000001。', '持有'),
-  word('0', '1', '1', '一個持有者加一個「下一位」：0x000101。', '持有+pending'),
-  word('cpu 2', '1', '1', '再來一個，開始排隊：0x0c0101。', '有佇列') ] })
-.p(`${r('q-lock', 'locked')} 佔 bit 0–7。${r('q-pend', 'pending')} 佔 bit 8–15。${r('q-tail', 'tail')} 佔 bit 16–31：低 2 bit 是「第幾個節點」，其餘是 <b>CPU 編號加 1</b>（0 要留給「沒有佇列」）。`)
+.fig({ type: 'struct', id: 'w', name: '鎖字的三欄（高位在上）', fields: [
+    { id: 'q-tail', name: 'tail', type: 'bit 16–31', note: '隊尾是誰', cls: 'hot' },
+    { id: 'q-pend', name: 'pending', type: 'bit 8–15', note: '有下一位在等', cls: 'meta' },
+    { id: 'q-lock', name: 'locked', type: 'bit 0–7', note: '有人持有', cls: 'data' } ] })
+.fig({ type: 'table', id: 'wv', cols: ['狀況', 'tail', 'pending', 'locked', '整個字'], rows: [
+    { cells: ['空', '0', '0', '0', '<code>0x000000</code>'] },
+    { cells: ['持有', '0', '0', '1', '<code>0x000001</code>'] },
+    { cells: ['持有 + 下一位', '0', '1', '1', '<code>0x000101</code>'] },
+    { cells: ['開始排隊', 'CPU2', '1', '1', '<code>0x0c0101</code>'] } ] })
+.p(`${r('q-lock', 'locked')} 佔 bit 0–7。${r('q-pend', 'pending')} 佔 bit 8–15。${r('q-tail', 'tail')} 佔 bit 16–31：低 2 bit 是「第幾個節點」，其餘 14 bit 是 <b>CPU 編號加 1</b>（0 要留給「沒有佇列」）。這是 <code>CONFIG_NR_CPUS</code> 小於 16K 的版面。`)
 .aside('<p>只需要 1 bit 的 pending 給整個位元組，是為了能用普通的 byte 寫入清掉它。<code>CONFIG_NR_CPUS</code> 到 16K 以上時，pending 縮成 1 bit，tail 讓出空間。</p>', { kind: 'deep' })
-.conclude('<b>鎖本身不存指標。</b>隊尾用「CPU 編號 + 巢狀層數」編成 18 bit，整把鎖仍是 4 位元組。',
+.conclude('<b>鎖本身不存指標。</b>隊尾用「CPU 編號 + 巢狀層數」編成 16 bit，整把鎖仍是 4 位元組。',
   { proof: '<code>sizeof(raw_spinlock_t)</code> 在 B1 是 4（<code>verify/run.sh ch09-size-b1</code>）；B2 因為多了除錯欄位是 64。' })
 
 .section('讓沒人搶時只花一次原子操作', {
@@ -42,7 +41,7 @@ P.chapter({ series: C.series, n: 3 })
     { id: 'p1', label: 'CPU0 臨界區', col: 1, row: 1, kind: 'mem' }, { id: 'p2', label: 'release：locked = 0', col: 1, row: 2, kind: 'code' },
     { id: 'p3', label: 'acquire：拿到鎖', col: 2, row: 2, kind: 'code' }, { id: 'p4', label: 'CPU1 臨界區', col: 2, row: 3, kind: 'mem' } ],
   edges: [ { from: 'p1', to: 'p2', kind: 'pass' }, { from: 'p2', to: 'p3', kind: 'data' }, { from: 'p3', to: 'p4', kind: 'pass' } ] })
-.aside('<p>常見錯法：以為「unlock 加 lock」等於完整屏障。它只保證同一把鎖的持有者之間看得到彼此的臨界區。要讓沒拿這把鎖的第三顆 CPU 也看到同樣順序，kernel 另有 <code>smp_mb__after_unlock_lock()</code> 這類工具。</p>', { kind: 'deep' })
+.aside('<p>常見錯法：以為「unlock 加 lock」等於完整屏障。LKMM 保證前一個臨界區排在後一個之前，寫→寫的順序連沒拿鎖的 CPU 也看得到（同一顆 CPU 上換一把鎖也成立，見 <code>tools/memory-model/litmus-tests/MP+unlocklockonceonce+fencermbonceonce.litmus</code>）。它<b>不保證寫→讀</b>。需要完整屏障時，kernel 有 <code>smp_mb__after_unlock_lock()</code>。</p>', { kind: 'deep' })
 .conclude('快路徑是一次 <code>cmpxchg_acquire</code>，解鎖是一次 byte 的 release 寫入。',
   { proof: '量測中只有一個持有者時鎖字是 <code>0x000001</code>，全部放掉後是 <code>0x000000</code>。' })
 
@@ -78,7 +77,7 @@ P.chapter({ series: C.series, n: 3 })
     { id: 'n-b', label: 'CPU3 節點', sub: '盯自己的 locked', col: 2, row: 2, kind: 'mem' } ],
   edges: [ { from: 'n-a', to: 'n-b', kind: 'data', label: 'next', id: 'n-next' }, { from: 'n-word', to: 'n-b', kind: 'pass', route: 'hv', label: 'tail' } ] })
 .aside('<p><code>idx</code> 超過 3 時（例如巢狀 NMI），退回直接對鎖字 <code>trylock</code> 迴圈。<code>barrier()</code> 是為了讓 <code>count++</code> 一定先於節點初始化，避免中斷搶到同一個節點。初始化完還會再 <code>trylock</code> 一次：碰了一條可能很冷的 cache line，鎖也許已經空了。</p>', { kind: 'deep' })
-.conclude('<b>手法：讓每個等待者在自己的 per-CPU 變數上等。</b>放鎖時只有下一位的 cache line 被打擾。',
+.conclude('<b>手法：讓每個等待者在自己的 per-CPU 變數上等。</b>交棒時只打擾下一位的 cache line。',
   { proof: 'CPU2、CPU3 依序加入後量到 <code>0x0c0101</code>（<code>tail_cpu=2</code>）再變 <code>0x100101</code>（<code>tail_cpu=3</code>）。' })
 
 .section('讓隊首接手並叫醒下一位', {
@@ -96,6 +95,29 @@ P.chapter({ series: C.series, n: 3 })
   edges: [ { from: 'n-h', to: 'n-only', kind: 'pass' }, { from: 'n-h', to: 'n-more', kind: 'pass', route: 'hv' }, { from: 'n-more', to: 'n-b2', kind: 'pass' } ] })
 .p('注意<b>交棒發生在拿到鎖的當下</b>，不是放鎖的時候。所以 <code>unlock</code> 只要寫一個位元組，不需要知道佇列存在；持有者在臨界區裡時，節點已經還回去了。')
 .p('整段程式的不變量：pending 那一位排在佇列所有人之前；佇列裡只有隊首看鎖字。')
+.p('最後把整回收成一張狀態圖。三元組是 <code>(tail, pending, locked)</code>，<code>n</code> 代表佇列非空，<code>x</code> 代表 0 或 1。圖上的編號對到下表。')
+.fig({ type: 'flow', id: 'states', title: '鎖字的狀態與轉移', nodes: [
+    { id: 'z000', label: '(0,0,0)', sub: '空', col: 1, row: 1, kind: 'ok' },
+    { id: 'z001', label: '(0,0,1)', sub: '有持有者', col: 2, row: 1, kind: 'mem' },
+    { id: 'z011', label: '(0,1,1)', sub: '加一位 pending', col: 3, row: 2, kind: 'mem' },
+    { id: 'z010', label: '(0,1,0)', sub: '交接中', col: 2, row: 2, kind: 'mem' },
+    { id: 'zq', label: '(n,1,1)', sub: '開始排隊', col: 3, row: 3, kind: 'code' },
+    { id: 'zq0', label: '(n,0,0)', sub: '輪到隊首', col: 2, row: 3, kind: 'code' },
+    { id: 'zq1', label: '(n,0,1)', sub: '隊首持有', col: 1, row: 3, kind: 'code' },
+    { id: 'zend', label: '(0,0,1)', sub: '佇列清空', col: 2, row: 4, kind: 'mem' } ],
+  edges: [ { from: 'z000', to: 'z001', kind: 'data', label: '①⑤' }, { from: 'z001', to: 'z011', kind: 'data', label: '②', route: 'hv' }, { from: 'z011', to: 'z010', kind: 'data', label: '③' }, { from: 'z010', to: 'z001', kind: 'data', label: '④' },
+    { from: 'z011', to: 'zq', kind: 'call', label: '⑥' }, { from: 'zq', to: 'zq0', kind: 'call', label: '③④⑤' }, { from: 'zq0', to: 'zq1', kind: 'call', label: '⑧' }, { from: 'zq0', to: 'zend', kind: 'call', label: '⑦' } ],
+  caption: '①⑤ 那條線：① 往右（拿鎖），⑤ 往左（放鎖）。' })
+.fig({ type: 'table', id: 'trans', cols: ['#', '誰寫', '指令', 'ordering'], rows: [
+    { cells: ['①', '第一位', '<code>atomic_try_cmpxchg_acquire()</code>', 'acquire'] },
+    { cells: ['②', '第二位', '<code>atomic_fetch_or_acquire()</code>', 'acquire'] },
+    { cells: ['③', '持有者', '<code>smp_store_release(&amp;lock-&gt;locked, 0)</code>', 'release'] },
+    { cells: ['④', 'pending 那位', '<code>WRITE_ONCE(lock-&gt;locked_pending, 1)</code>', '寫本身無；acquire 來自前面的等待'] },
+    { cells: ['⑤', '持有者', '同 ③', 'release'] },
+    { cells: ['⑥', '第三位以後', '<code>xchg_relaxed(&amp;lock-&gt;tail)</code>', '無；之前有 <code>smp_wmb()</code>'] },
+    { cells: ['⑦', '隊首（後面沒人）', '<code>atomic_try_cmpxchg_relaxed()</code>', '無；acquire 來自前面的等待'] },
+    { cells: ['⑧', '隊首（後面有人）', '<code>WRITE_ONCE(lock-&gt;locked, 1)</code>', '同 ⑦'] } ],
+  caption: '⑥ 在任何「pending 或 tail 非零」的狀態都可能發生，圖上只畫一處。<code>(n,0,1)</code> 放鎖（release）回到 <code>(n,0,0)</code>。撤銷誤設的 pending 沒有畫。' })
 .conclude('隊首拿鎖後就把「隊首」身分交出去，<b>解鎖端完全不必知道有沒有人排隊</b>。',
   { proof: '放鎖後依序由 CPU1、CPU2、CPU3 取得。CPU3 取得時鎖字是 <code>0x000001</code>（tail 已清）。' })
 

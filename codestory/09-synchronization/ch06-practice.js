@@ -45,8 +45,8 @@ P.chapter({ series: C.series, n: 6 })
     { id: 'pk-n', cells: ['只改一個整數', '<code>atomic_t</code> / <code>refcount_t</code>', '不需要鎖'] } ],
   caption: '讀多寫少另有 RCU（下一章）。' })
 .p('硬規則是巢狀方向：<b>睡眠鎖裡可以拿忙等鎖，反過來不行</b>。持 spinlock 時呼叫可能睡的函式，B2 會立刻抱怨。實驗的 <code>sleep</code> 情境（持 spinlock 拿 mutex）：')
-.p('<pre>BUG: sleeping function called from invalid context at kernel/locking/mutex.c:623\nin_atomic(): 1, irqs_disabled(): 0, non_block: 0, pid: 78, name: insmod\npreempt_count: 1, expected: 0</pre>')
-.p('這是 <code>CONFIG_DEBUG_ATOMIC_SLEEP</code> 的 <code>might_sleep()</code> 檢查：<code>preempt_count</code> 是 1 而不是 0。這次沒有真的睡（mutex 沒人搶），但只要有競爭就會在 spinlock 裡排程。')
+.p('<pre>BUG: sleeping function called from invalid context at kernel/locking/mutex.c:623\nin_atomic(): 1, irqs_disabled(): 0, non_block: 0, pid: 78, name: insmod\npreempt_count: 1, expected: 0\n...\n[ BUG: Invalid wait context ]\ninsmod/78 is trying to lock:\n... (lock_a){....}-{4:4}, at: ld_init+0x11c/0xf68 [ld]\ncontext-{5:5}\n #0: ... (normal){+.+.}-{3:3}, at: ld_init+0x110/0xf68 [ld]</pre>')
+.p('這是 <code>CONFIG_DEBUG_ATOMIC_SLEEP</code> 的 <code>might_sleep()</code> 檢查：<code>preempt_count</code> 是 1 而不是 0。這次沒有真的睡（mutex 沒人搶），但只要有競爭就會在 spinlock 裡排程。<code>PROVE_RAW_LOCK_NESTING</code> 也同時回報 <code>Invalid wait context</code>。這一個不是「只有 RT 才壞」，在非 RT 核心上一樣是 bug。')
 .aside('<p><code>semaphore</code> 沒有 owner，RT 無法做優先權繼承，一般新程式不需要它。等「某事完成」用 <code>completion</code>。</p>', { kind: 'deep' })
 .conclude('先問<b>誰會碰</b>、<b>臨界區會不會睡</b>，再選鎖。',
   { proof: '持 spinlock 拿 mutex 回報 <code>sleeping function called from invalid context</code>，<code>preempt_count: 1</code>。', cite: [DOC, 'Sleeping lock types cannot nest inside CPU local and spinning lock types.'] })
@@ -87,7 +87,7 @@ P.chapter({ series: C.series, n: 6 })
 .p('<pre>[ BUG: Invalid wait context ]\ninsmod/77 is trying to lock:\n... (normal){....}-{3:3}, at: ld_init+0xe0/0xf68 [ld]\ncontext-{5:5}\n #0: ... (raw){+.+.}-{2:2}, at: ld_init+0xd8/0xf68 [ld]\n\n[ BUG: Invalid wait context ]\n... (stat_lock){....}-{3:3}, at: stat_irq+0x20/0x40 [ld]\ncontext-{2:2}</pre>')
 .p('<code>{3:3}</code> 是想拿的鎖的等級。第一份裡手上的 <code>{2:2}</code> 把允許值壓到 2；第二份裡 hardirq 情境本身就是 2。3 大於 2，所以回報。')
 .aside('<p>第一次寫「hardirq 和 process 都拿同一把 <code>spinlock_t</code>」的實驗時，B2 回報的是這個 wait context 錯誤，不是 inconsistent lock state：hard IRQ 裡本來就不該拿 <code>spinlock_t</code>。非中斷執行緒化的 handler 要用 <code>raw_spinlock_t</code>；一般 driver 的 handler 在 RT 上會被移到執行緒裡跑，所以用 <code>spinlock_t</code> 沒問題。</p>', { kind: 'deep' })
-.conclude('<b>看到 <code>Invalid wait context</code> 就是 RT 上會睡在不能睡的地方</b>，即使你的核心沒開 RT。',
+.conclude('<b>看到 <code>Invalid wait context</code> 就代表這個巢狀至少在 RT 上是錯的</b>，即使你的核心沒開 RT。像 <code>sleep</code> 情境那樣拿 <code>mutex</code> 的，非 RT 上也是錯的。',
   { proof: '兩個情境都回報 <code>{3:3}</code> 的鎖不能在 <code>{2:2}</code> 的限制下取得。', cite: [DOC, 'Lockdep will complain if these constraints are violated, both in'] })
 
 .section('把「哪把鎖保護什麼」寫成可以檢查的宣告', {

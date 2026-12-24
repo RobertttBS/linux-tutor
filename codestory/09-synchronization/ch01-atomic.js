@@ -43,7 +43,7 @@ P.chapter({ series: C.series, n: 1 })
 .p('這段只是一個巨集模板。<code>add</code>、<code>sub</code>、<code>and</code>、<code>or</code> 各展開一次，所以看起來像 <code>" #asm_op "</code>。')
 .aside('<p><code>prfm pstl1strm</code> 是預取提示：「這條 cache line 我馬上要寫」。它只影響效能。</p><p>LL/SC 迴圈的前進保證是個麻煩：很多顆 CPU 同時做時，可能一直有人被打斷。<code>Documentation/atomic_t.txt</code> 的 FORWARD PROGRESS 一節討論了這件事，特別是用 LL/SC 拼出來的 <code>cmpxchg()</code> 迴圈。</p>', { kind: 'deep' })
 .conclude('<b>手法：樂觀地做，提交時檢查有沒有衝突，有就重做。</b>同一個想法會在 <code>try_cmpxchg</code> 迴圈、seqlock 再出現。',
-  { proof: '開機映像裡 <code>ihold()</code> 的舊版路徑就是這三步：<code>ldxr</code>、<code>add</code>、<code>stlxr</code>、<code>cbnz</code> 回跳（<code>gdb vmlinux</code> 反組譯 <code>ihold</code>）。', cite: [DOC, 'FORWARD PROGRESS'] })
+  { proof: '開機映像裡 <code>ihold()</code> 的舊版路徑就是這個迴圈，四條指令：<code>ldxr</code>、<code>add</code>、<code>stlxr</code>、<code>cbnz</code> 回跳（<code>gdb vmlinux</code> 反組譯 <code>ihold</code>）。', cite: [DOC, 'FORWARD PROGRESS'] })
 
 .section('讓同一份核心在新舊 CPU 上各用最好的指令', {
   goal: '一個核心映像，開機後在有 LSE 的 CPU 上自動改用單指令版本，而且執行時不多做判斷。',

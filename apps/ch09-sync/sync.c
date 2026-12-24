@@ -205,7 +205,8 @@ static int m_holder(void *arg)
 	w = m_begin();
 	mutex_lock(&m);
 	smp_store_release(&m_go, 1);
-	mdelay(100);
+	/* 只等 2 ms。忙等越久，越可能碰到 need_resched() 而改去睡 */
+	mdelay(2);
 	m_show("A owner running", w);
 	mutex_unlock(&m);
 	join(w);

@@ -37,7 +37,7 @@ P.chapter({ series: C.series, n: 5 })
 .p('實驗 module 在<b>同一個執行緒</b>先走 A→B，放掉，再走 B→A。報告的重點段落：')
 .p('<pre>WARNING: possible circular locking dependency detected\ninsmod/77 is trying to acquire lock:\n... (lock_a){+.+.}-{4:4}, at: path_ba+0x3c/0x70 [ld]\nbut task is already holding lock:\n... (lock_b){+.+.}-{4:4}, at: path_ba+0x30/0x70 [ld]\nwhich lock already depends on the new lock.\n\n       CPU0                    CPU1\n       ----                    ----\n  lock(lock_b);\n                               lock(lock_a);\n                               lock(lock_b);\n  lock(lock_a);\n\n *** DEADLOCK ***\n\nch09 lockdep path_ba done</pre>')
 .p('讀法：先看「trying to acquire」和「already holding」，這是你現在犯的事。接著的 dependency chain 列出<b>以前</b>是誰建立了反方向的邊（堆疊裡有 <code>path_ab</code>）。CPU0/CPU1 表是它幫你構造的觸發情境。最後一行證明程式沒有卡住。')
-.aside('<p>同一類鎖遞迴（<code>check_deadlock()</code>）是更簡單的情況：堆疊裡已經有同類別就直接回報。<code>trylock</code> 不加相依邊，因為拿不到會返回，不形成等待。</p>', { kind: 'deep' })
+.aside('<p>同一類鎖遞迴（<code>check_deadlock()</code>）是更簡單的情況：堆疊裡已經有同類別就直接回報。用 <code>trylock</code> <b>新拿</b>的那把鎖不加相依邊，因為拿不到會返回，不形成等待。但已經用 <code>trylock</code> 拿在手上的鎖，之後再阻塞地拿別的鎖，邊照樣會加（<code>check_prevs_add()</code>）。</p>', { kind: 'deep' })
 .conclude('<b>手法：把「時間上的交錯」換成「圖上的環」。</b>觸發條件從極少見的交錯，變成兩條路徑各執行一次。',
   { proof: '單一執行緒跑完兩條路徑，沒有死結（印出 <code>path_ba done</code>），仍回報 circular dependency。', cite: [DOC, 'Multi-lock dependency rules:'] })
 

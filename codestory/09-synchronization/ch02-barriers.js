@@ -64,11 +64,11 @@ P.chapter({ series: C.series, n: 2 })
 .code({ file: BAR, fn: '#define __smp_mb()', end: '#define __smp_wmb()	dmb(ishst)', title: 'arm64 SMP 屏障', focus: { mb: { has: '#define __smp_mb()	dmb(ish)', refs: ['b-mb'] }, rmb: { has: '#define __smp_rmb()	dmb(ishld)', refs: ['b-rmb'] }, wmb: { has: '#define __smp_wmb()	dmb(ishst)', refs: ['b-wmb'] } } })
 .fig({ type: 'table', id: 'bars', cols: ['kernel API', 'arm64', '擋什麼'], rows: [
     { id: 'b-mb', cells: ['<code>smp_mb()</code>', '<code>dmb ish</code>', '前面任何存取 vs 後面任何存取（含寫→讀）'] },
-    { id: 'b-rmb', cells: ['<code>smp_rmb()</code>', '<code>dmb ishld</code>', '前面的讀 vs 後面的存取'] },
+    { id: 'b-rmb', cells: ['<code>smp_rmb()</code>', '<code>dmb ishld</code>', '前面的讀 vs 後面的讀'] },
     { id: 'b-wmb', cells: ['<code>smp_wmb()</code>', '<code>dmb ishst</code>', '寫 vs 寫'] },
     { cells: ['<code>smp_store_release()</code>', '<code>stlr</code>', '之前的存取不能越過它往後'] },
     { cells: ['<code>smp_load_acquire()</code>', '<code>ldar</code>', '之後的存取不能越過它往前'] } ],
-  caption: '<code>ish</code> 是 inner shareable：範圍是同一套 OS 管的所有 CPU。和裝置打交道用另一組 <code>dma_*</code>、<code>mb()</code>。' })
+  caption: '右欄是 kernel API 的保證。<code>dmb ishld</code> 在硬體上還擋讀→寫，但 <code>smp_rmb()</code> 沒有承諾，不可依賴。<code>ish</code> 是 inner shareable：範圍是同一套 OS 管的所有 CPU。和裝置打交道用另一組 <code>dma_*</code>、<code>mb()</code>。' })
 .p('典型的 SB 就是睡眠和喚醒：睡的一方「寫自己的狀態，再檢查條件」，喚醒方「寫條件，再檢查對方狀態」。兩邊都需要完整屏障，否則兩邊都看到舊值，喚醒就丟了。所以 <code>set_current_state()</code> 附帶 <code>smp_mb()</code>。')
 .aside('<p>還有兩種不用屏障指令的順序：<b>address dependency</b>（用讀到的指標去解參考），和 <b>control dependency</b>（依讀到的值決定要不要寫）。後者只保證「讀→寫」，不保證「讀→讀」，而且編譯器看不懂它，很容易被最佳化掉。用之前讀 <code>memory-barriers.txt</code> 的 CONTROL DEPENDENCIES。</p>', { kind: 'deep' })
 .conclude('「先寫我的、再讀你的」這種互相檢查，<b>兩邊都要 <code>smp_mb()</code></b>。acquire/release 不夠。',
