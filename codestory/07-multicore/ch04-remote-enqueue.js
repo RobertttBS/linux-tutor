@@ -37,6 +37,7 @@ P.chapter({ series, n: 4 })
 .section('讓目標 CPU 自己入隊', {
   goal: 'CPU1 在中斷裡把串列上的 task 全部放進自己的隊伍。',
   problem: 'IPI 到了。CPU1 要處理串列上的每一個 task，而且要在它們的舊 CPU 完全放手之後。' })
+.p('「放手」在正常流程裡已經成立：喚醒者交給 wakelist 之前，不是等過 <code>on_cpu=0</code>，就是交給正在跑它的那顆 CPU 自己，而該 CPU 要切換完、開中斷後才收得到 IPI。所以迴圈裡的 <code>on_cpu</code> 等待和 CPU 編號修正都包在 <code>WARN_ON_ONCE</code> 裡，是防禦路徑，走到就代表有 bug。', { cite: [CORE, 'if (WARN_ON_ONCE(p->on_cpu))'] })
 .code({ file: CORE, fn: 'void sched_ttwu_pending(void *arg)',
   focus: { lk: 'rq_lock_irqsave(rq, &rf);', loop: 'llist_for_each_entry_safe(p, t, llist, wake_entry.llist) {', oc: 'smp_cond_load_acquire(&p->on_cpu, !VAL);', act: 'ttwu_do_activate(rq, p, p->sched_remote_wakeup ? WF_MIGRATED : 0, &rf);', clr: 'WRITE_ONCE(rq->ttwu_pending, 0);' } })
 .p('拿一次自己的鎖，處理一整批。迴圈用 <code>_safe</code> 版本，因為入隊後那個節點隨時可能被重用。<code>ttwu_pending</code> <b>最後</b>才清：先清的話，有一小段時間 <code>nr_running=0</code> 又沒有 pending，別的 CPU 會以為它閒著，把更多 task 堆過來。', { cite: [CORE, 'Must be after enqueueing at least once task such that'] })
@@ -55,14 +56,14 @@ P.chapter({ series, n: 4 })
 .p('新來的類別比較高就直接搶；同類別交給類別自己判斷（fair 類比 deadline，Ch6）。決定要搶時走到 <code>__resched_curr()</code>：')
 .code({ file: CORE, fn: 'static void __resched_curr(struct rq *rq, int tif)', from: 'if (cpu == smp_processor_id()) {', to: 'trace_sched_wake_idle_without_ipi(cpu);',
   focus: { loc: 'set_ti_thread_flag(cti, tif);', rem: 'need_ipi = set_nr_and_not_polling(cti, tif);', ipi: 'smp_send_reschedule(cpu);' }, title: '__resched_curr()（節錄）' })
-.p('做法是在<b>對方正在跑的 task</b> 的 <code>thread_info</code> flags 上設 <code>TIF_NEED_RESCHED</code>。同一顆 CPU 就只設旗標；別顆要再送 reschedule IPI，逼它進一次中斷。arm64 沒有定義 <code>TIF_POLLING_NRFLAG</code>，所以遠端一律要 IPI。', { cite: [CORE, '#ifdef TIF_POLLING_NRFLAG'] })
+.p('做法是在<b>對方正在跑的 task</b> 的 <code>thread_info</code> flags 上設旗標。同一顆 CPU 就只設旗標。別顆 CPU 要看設的是哪一個：<code>TIF_NEED_RESCHED</code> 會送 reschedule IPI，逼它進一次中斷；<code>TIF_NEED_RESCHED_LAZY</code> 只設旗標，<b>不送 IPI</b>，等對方下一次 tick 或回 user space 時處理（idle task 例外，會升級成 <code>TIF_NEED_RESCHED</code>）。arm64 沒有定義 <code>TIF_POLLING_NRFLAG</code>，不能靠對方輪詢旗標省掉 IPI。', { cite: [CORE, 'if (is_idle_task(curr) && tif == TIF_NEED_RESCHED_LAZY)'] })
 .p('這個 IPI 的處理函式幾乎什麼都不做，只把旗標併進 <code>preempt_count</code>。真正的切換發生在中斷返回時的 preemption 檢查。', { cite: ['include/linux/sched.h', 'preempt_fold_need_resched();'] })
-.aside('<p>上一節的 <code>sched_ttwu_pending()</code> 本身就在 CPU1 上跑，所以它裡面的 <code>resched_curr()</code> 走本地分支，不會再發第二個 IPI。一次遠端喚醒因此只有一種 IPI：走 wakelist 時是 function call，直接入隊時是 reschedule。</p>', { kind: 'note', title: '兩種 IPI 只會出現一種' })
+.aside('<p>上一節的 <code>sched_ttwu_pending()</code> 本身就在 CPU1 上跑，所以它裡面的 <code>resched_curr()</code> 走本地分支，不會再發第二個 IPI。一次遠端喚醒因此只有一種 IPI：走 wakelist 時是 function call，直接入隊且需要立即搶占時是 reschedule；只設 lazy 旗標時沒有 IPI。</p>', { kind: 'note', title: '兩種 IPI 只會出現一種' })
 .p('中斷返回到 kernel 模式時，檢查 <code>preempt_count</code> 為 0 且 <code>need_resched()</code>，就直接在返回途中呼叫排程器：')
 .code({ file: 'kernel/entry/common.c', fn: 'void irqentry_exit_cond_resched(void)', focus: { c: 'if (!preempt_count()) {', r: 'preempt_schedule_irq();' } })
 .p('所以 <code>preempt_disable()</code> 或持有 spinlock 的程式碼不會被 IPI 打斷切走；旗標留著，等 <code>preempt_count</code> 歸零時再處理。Ch6 講的 full／lazy preemption 決定的是「設哪一個旗標」。')
-.aside('<p>改這一段要守的三件事。一，<code>resched_curr()</code> 必須持有那條 rq 的鎖（函式開頭有 <code>lockdep_assert_rq_held</code>），否則 <code>rq-&gt;curr</code> 可能在你設旗標時換掉。二，不要自己呼叫 <code>smp_send_reschedule()</code> 而不設旗標：IPI 處理函式什麼都不做，對方不會換人。三，不要假設 IPI 一定送出：旗標已經設過就直接返回。</p>', { kind: 'warn', title: '改這段前要知道' })
-.conclude('<b>手法：遠端只設旗標和敲門，切換永遠由本地 CPU 在安全點自己做。</b>',
+.aside('<p>改這一段要守的三件事。一，<code>resched_curr()</code> 必須持有那條 rq 的鎖（函式開頭有 <code>lockdep_assert_rq_held</code>），否則 <code>rq-&gt;curr</code> 可能在你設旗標時換掉。二，不要自己呼叫 <code>smp_send_reschedule()</code> 而不設旗標：IPI 處理函式什麼都不做，對方不會換人。三，不要假設 IPI 一定送出：旗標已經設過就直接返回，lazy 旗標也不送。</p>', { kind: 'warn', title: '改這段前要知道' })
+.conclude('<b>手法：遠端只設旗標（急的才敲門），切換永遠由本地 CPU 在安全點自己做。</b>',
   { proof: '關掉 <code>TTWU_QUEUE</code> 後，CPU1 的 reschedule IPI 從 0 變成 199（200 次喚醒）。' })
 
 .section('讓睡著的 CPU 醒來後真的換人', {

@@ -123,7 +123,7 @@
         "a": "A 還在隊伍上，只要把狀態改回 TASK_RUNNING。不用搬 CPU，也不用重新入隊。"
       },
       "status": "written",
-      "minutes": 12,
+      "minutes": 13,
       "conclusions": [
         "手法：雙方都「先寫自己的旗標，再讀對方的」，各插一個 full barrier，至少一方看得到另一方。",
         "手法：先不拿鎖猜一次，拿鎖後確認；猜對的話，整個喚醒只碰一條 rq。",
@@ -140,13 +140,13 @@
       "done": "你能依序說出 select_task_rq_fair() 的候選，以及它什麼時候放棄搜尋。",
       "predict": {
         "q": "被叫醒的 task 上次在 CPU3 跑，叫醒它的人在 CPU0。機器有 128 顆 CPU。要把 128 顆都比一遍嗎？",
-        "a": "不比。喚醒太頻繁，全掃描的成本高過好處。先在 CPU0 和 CPU3 之間選一邊，再只在那一邊共享 LLC 的 CPU 裡找閒的，而且掃描顆數有上限。"
+        "a": "不比。喚醒太頻繁，全掃描的成本高過好處。先在 CPU0 和 CPU3 之間選一邊，再只在那一邊共享 LLC 的 CPU 裡找閒的，而且掃描顆數通常有上限（SMT 上找整顆閒核心時例外）。"
       },
       "status": "written",
-      "minutes": 12,
+      "minutes": 13,
       "conclusions": [
         "手法：通用的限制放在呼叫回呼的外層檢查，回呼只管偏好。",
-        "手法：遲滯（hysteresis）：要改變現狀必須超過一個門檻，避免 task 在兩顆之間來回跳。",
+        "手法：在比較式裡用固定百分比偏壓表達偏好：這裡偏向喚醒者那顆，換取生產者和消費者共用 cache。防止一對多把 task 全吸過來的是前面的 wake_wide()。",
         "手法：由便宜到貴排好候選，命中就停；附近沒有就接受忙的那顆，交給 load balance 之後補救。",
         "手法：慢路徑算好預算，快路徑只讀預算。",
         "手法：依「現在搬移有多便宜」決定願意花多少搜尋成本。"
@@ -163,12 +163,12 @@
         "a": "把 task 掛到 CPU1 的一條無鎖串列上，再發中斷叫醒它。CPU1 在中斷裡自己拿自己的鎖入隊，它的 rq 資料留在自己的 cache。"
       },
       "status": "written",
-      "minutes": 12,
+      "minutes": 13,
       "conclusions": [
         "手法：把工作送到資料所在的 CPU 做，而不是把資料搬來自己這裡。",
         "手法：lockless list 加上「空變非空才通知」，多個生產者的通知自動合併。",
         "手法：批次處理，一把鎖的取得攤在多個工作上。",
-        "手法：遠端只設旗標和敲門，切換永遠由本地 CPU 在安全點自己做。",
+        "手法：遠端只設旗標（急的才敲門），切換永遠由本地 CPU 在安全點自己做。",
         "喚醒延遲包含 IPI、離開 idle、入隊、挑選四段；量延遲時要知道自己量到哪幾段。"
       ]
     },
@@ -183,7 +183,7 @@
         "a": "看每個 task 過去有多少比例的時間在跑，而且越近的紀錄權重越大。Linux 用幾何衰減累加，叫 PELT。"
       },
       "status": "written",
-      "minutes": 12,
+      "minutes": 13,
       "conclusions": [
         "手法：把「多忙」和「多重要」分開量：util 不看 nice，load 看。",
         "手法：選衰減率讓半衰期是 2 的冪，乘法就退化成移位加小表。",
@@ -203,7 +203,7 @@
         "a": "成本是 CPU 數的平方，而且大家會同時去搶同一個最忙的 rq。Linux 把 CPU 分層，每層只選一顆代表出手，越遠的層間隔越長。"
       },
       "status": "written",
-      "minutes": 13,
+      "minutes": 14,
       "conclusions": [
         "手法：把拓撲資訊翻成一組參數掛在樹上，平衡演算法本身不用認識硬體。",
         "手法：讓有空的人做事，並用自己量到的成本決定值不值得做。",
@@ -216,7 +216,7 @@
   ],
   "lab": {
     "title": "關掉 TTWU_QUEUE，看 IPI 換種類",
-    "html": "<p><code>apps/ch07-lab/wake.c</code> 把 waker 綁在 CPU0、sleeper 綁在 CPU1，每 5 ms 叫醒一次，共 200 次。先猜：CPU1 收到的是哪一種 IPI？把 <code>/sys/kernel/debug/sched/features</code> 寫入 <code>NO_TTWU_QUEUE</code> 以後，次數怎麼變？</p><pre>apps/ch07-lab/lab.sh</pre><p>它會用 <code>B1</code> 開 4 顆 CPU，跑完 <code>run.sh</code> 後自動關機。同一支腳本也印出 domain、ftrace、PELT 和搬移的結果。想自己換拓撲，看第 6 回。</p>",
+    "html": "<p><code>apps/ch07-lab/wake.c</code> 把 waker 綁在 CPU0、sleeper 綁在 CPU1，每 5 ms 叫醒一次，共 200 次。先猜：CPU1 收到的是哪一種 IPI？把 <code>/sys/kernel/debug/sched/features</code> 寫入 <code>NO_TTWU_QUEUE</code> 以後，次數怎麼變？</p><pre>apps/ch07-lab/lab.sh</pre><p>它會用 <code>B1</code> 開 4 顆 CPU，跑完 <code>run.sh</code> 後自動關機。同一支腳本也印出 domain、ftrace、PELT 和搬移的結果。想換拓撲，把 QEMU 參數接在後面，例如 <code>apps/ch07-lab/lab.sh -smp 4,clusters=2,cores=2</code>（出現 CLS 層），或 <code>apps/ch07-lab/lab.sh -cpu max -smp 4,cores=2,threads=2</code>（出現 SMT 層），看輸出的 <code>== domains</code>。</p>",
     "answer": "<pre>== TTWU_QUEUE (default)\nwakeups=200  CPU1 Rescheduling IPI +0  Function call IPI +207\n== NO_TTWU_QUEUE\nwakeups=200  CPU1 Rescheduling IPI +199  Function call IPI +3</pre><p>預設走 wakelist：task 掛到 CPU1 的串列上，送的是 function call IPI。關掉以後，CPU0 自己拿 CPU1 的 rq 鎖入隊，再送 reschedule IPI。多出或少掉的幾次是別的活動，每次開機略有不同。</p>"
   }
 }

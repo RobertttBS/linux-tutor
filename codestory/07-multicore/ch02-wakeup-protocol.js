@@ -12,7 +12,8 @@ P.chapter({ series, n: 2 })
 .code({ file: CORE, fn: ' * Consider @p being inside a wait loop:', end: ' *   __set_current_state(TASK_RUNNING);', title: '等待迴圈的標準寫法（原始碼註解）',
   focus: { s: ' *      set_current_state(TASK_UNINTERRUPTIBLE);', c: ' *      if (CONDITION)', sch: ' *      schedule();' } })
 .p('先宣告「我要睡了」，<b>再</b>檢查條件，條件不成立才 <code>schedule()</code>。<code>set_current_state()</code> 內含 memory barrier，保證宣告在檢查之前被其他 CPU 看到。', { cite: ['include/linux/sched.h', 'set_current_state() includes a barrier so that the write of current->__state'] })
-.p('喚醒的一方進 <code>try_to_wake_up()</code> 後，先拿 <code>p-&gt;pi_lock</code>，補上對應的 barrier，再比狀態：')
+.p('有一條更短的路：<code>p == current</code>（例如中斷處理常式叫醒剛被它打斷、已宣告要睡的 task）。此時 task 一定還在本 CPU 的隊伍上，只比 mask 就把狀態改回 <code>TASK_RUNNING</code>，不拿 <code>pi_lock</code> 也不拿 rq 鎖。', { cite: [CORE, "We're waking current, this means 'p->on_rq' and 'task_cpu(p)"] })
+.p('其他情況，喚醒的一方進 <code>try_to_wake_up()</code> 後，先拿 <code>p-&gt;pi_lock</code>，補上對應的 barrier，再比狀態：')
 .code({ file: CORE, fn: TTWU, from: 'scoped_guard (raw_spinlock_irqsave, &p->pi_lock) {', to: 'trace_sched_waking(p);', toNear: 4401, title: 'try_to_wake_up()（節錄）',
   focus: { mb: 'smp_mb__after_spinlock();', m: { has: 'if (!ttwu_state_match(p, state, &success))', near: 4398 } } })
 .p('<code>state</code> 是一個 bit mask。呼叫者用 <code>wake_up_process()</code> 時傳的是 <code>TASK_NORMAL</code>（可中斷和不可中斷睡眠都叫）。mask 對不上就直接離開，回傳 0。所以重複叫醒、叫醒一個沒在睡的 task，都是安全的空操作。', { cite: [CORE, 'return try_to_wake_up(p, TASK_NORMAL, 0);'] })
@@ -26,6 +27,7 @@ P.chapter({ series, n: 2 })
 .p('<code>try_to_wake_up()</code> 讀 <code>on_rq</code>，非零就走捷徑：')
 .code({ file: CORE, fn: TTWU, from: 'smp_rmb();', fromNear: 4425, to: 'if (READ_ONCE(p->on_rq) && ttwu_runnable(p, wake_flags))', title: 'try_to_wake_up()（節錄）',
   focus: { r: 'smp_rmb();', f: 'if (READ_ONCE(p->on_rq) && ttwu_runnable(p, wake_flags))' } })
+.p('<code>smp_rmb()</code> 保證先讀 <code>__state</code>、後讀 <code>on_rq</code>。順序反過來，可能拿到睡前的舊 <code>on_rq=0</code> 配上新的睡眠狀態，誤以為 task 已經出隊，接著在等 <code>on_cpu</code> 那一步卡住。它和 <code>__schedule()</code> 裡「拿 rq 鎖後的 <code>smp_mb__after_spinlock()</code>」配對。', { cite: [CORE, 'Ensure we load p->on_rq _after_ p->state'] })
 .p('<code>ttwu_runnable()</code> 拿 task 所在那條 rq 的鎖，跟 <code>__schedule()</code> 互斥，然後再確認一次：')
 .code({ file: CORE, fn: 'static int ttwu_runnable(struct task_struct *p, int wake_flags)',
   focus: { lk: 'ACQUIRE(__task_rq_lock, guard)(p);', q: 'if (!task_on_rq_queued(p))', d: 'if (p->se.sched_delayed)', oc: 'if (!task_on_cpu(rq, p)) {', w: 'ttwu_do_wakeup(p);' } })
@@ -49,6 +51,15 @@ P.chapter({ series, n: 2 })
 .code({ file: CORE, fn: TTWU, from: 'WRITE_ONCE(p->__state, TASK_WAKING);', to: 'smp_cond_load_acquire(&p->on_cpu, !VAL);',
   focus: { wk: { has: 'WRITE_ONCE(p->__state, TASK_WAKING);', refs: ['s2'] }, q: { has: 'ttwu_queue_wakelist(p, task_cpu(p), wake_flags))', refs: ['s3'] }, w: { has: 'smp_cond_load_acquire(&p->on_cpu, !VAL);', refs: ['s4'] } } })
 .p(`三件事。第一，狀態改成 ${r('s2', '<code>TASK_WAKING</code>')}：之後其他喚醒者的 mask 對不上，只有我繼續。第二，如果舊 CPU 還沒放手，先試 ${r('s3', '把 task 交給舊 CPU 自己排')}（第 4 回），喚醒者不用等。第三，交不出去才 ${r('s4', '原地空轉')}，等 <code>on_cpu</code> 變 0。`)
+.p('第二步讀 <code>on_cpu</code> 用 <code>smp_load_acquire()</code>，保證之後讀到的 <code>task_cpu(p)</code> 不會比它舊：如果看到 <code>on_cpu=1</code>，拿到的 CPU 編號就是正在跑它的那顆，交接才不會送錯地方。', { cite: [CORE, 'Ensure we load task_cpu(p) after p->on_cpu:'] })
+.p('把整個交握排成時間表。CPU A 是 task 原本在跑的那顆，CPU B 是喚醒者：')
+.fig({ type: 'table', id: 'ord', cols: ['順序', 'CPU A（task 這邊）寫', 'CPU B（喚醒者）讀寫', '靠什麼配對'], rows: [
+    { id: 'o0', cells: ['0 切進來', '拿 rq 鎖 + <code>smp_mb__after_spinlock()</code>，之後 <code>on_cpu=1</code>', '<code>smp_load_acquire(&amp;p-&gt;on_cpu)</code> 後才讀 <code>task_cpu</code>', '讓 B 看到 <code>on_cpu=1</code> 時也看到正確的 CPU'] },
+    { id: 'o1', cells: ['1 宣告要睡', '<code>__state</code>=睡眠（<code>set_current_state</code>，full barrier），再讀條件', '寫條件；拿 <code>pi_lock</code> + <code>smp_mb__after_spinlock()</code>，讀 <code>__state</code>', '兩邊都「先寫自己的，再讀對方的」'] },
+    { id: 'o2', cells: ['2 出隊', '拿 rq 鎖 + <code>smp_mb__after_spinlock()</code>；<code>smp_store_release(&amp;p-&gt;on_rq, 0)</code>', '<code>smp_rmb()</code> 後讀 <code>on_rq</code>；讀到 0 再 <code>smp_acquire__after_ctrl_dep()</code>', '<code>__state</code> 先於 <code>on_rq</code> 被讀；看到出隊就看到出隊前的寫入'] },
+    { id: 'o3', cells: ['3 接手', '（不再看自己的 <code>__state</code>）', '<code>__state=TASK_WAKING</code>', '<code>pi_lock</code> 擋住其他喚醒者'] },
+    { id: 'o4', cells: ['4 放手', '<code>finish_task()</code>：<code>smp_store_release(&amp;prev-&gt;on_cpu, 0)</code>', '<code>smp_cond_load_acquire(&amp;p-&gt;on_cpu, !VAL)</code>', 'release / acquire：暫存器存完才看得到 0'] } ],
+  caption: '步驟 2 到 4 在真實系統上會和喚醒端交錯，表格列的是每一對讀寫的依賴，不是固定的全域順序。' })
 .fig({ type: 'queue', id: 'tl', slots: [
     { id: 's1', label: '__state=睡眠', idx: '舊' }, { id: 's2', label: 'TASK_WAKING', cls: 'hot' }, { id: 's3', label: '交給舊 CPU？', cls: 'info' }, { id: 's4', label: '等 on_cpu=0', cls: 'info' }, { id: 's5', label: 'TASK_RUNNING', cls: 'ok' } ],
   caption: '喚醒端看到的 __state 與動作順序。' })

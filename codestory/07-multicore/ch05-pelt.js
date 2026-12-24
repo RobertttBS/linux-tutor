@@ -12,9 +12,10 @@ P.chapter({ series, n: 5 })
 .code({ file: 'include/linux/sched.h', fn: 'struct sched_avg {', focus: { t: 'u64				last_update_time;', ls: { has: 'u64				load_sum;', refs: ['r-load'] }, rs: { has: 'u64				runnable_sum;', refs: ['r-run'] }, us: { has: 'u32				util_sum;', refs: ['r-util'] }, est: 'unsigned int			util_est;' } })
 .fig({ type: 'table', id: 'three', cols: ['平均', '量的是', '誰用'], rows: [
     { id: 'r-load', cells: ['<code>load_avg</code>', '可執行時間比例 × weight（nice）', 'load balance 比較負載'] },
-    { id: 'r-run', cells: ['<code>runnable_avg</code>', '可執行（含排隊）的比例，上限 1024', '看出有沒有 task 在排隊'] },
+    { id: 'r-run', cells: ['<code>runnable_avg</code>', '可執行（含排隊）的比例。task 上限 1024；<code>cfs_rq</code> 按可執行 task 數累加，可到約 N×1024', '看出有沒有 task 在排隊'] },
     { id: 'r-util', cells: ['<code>util_avg</code>', '真的在跑的比例，上限 1024', '需要多少 CPU capacity、調頻'] } ] })
 .p('<code>_sum</code> 是累加值，<code>_avg</code> 是換算後的結果。1024 代表一顆最強的 CPU 全速的量（<code>SCHED_CAPACITY_SCALE</code>）。', { cite: ['include/linux/sched.h', 'util_avg = running% * SCHED_CAPACITY_SCALE'] })
+.p('<code>runnable_avg</code> 在 <code>cfs_rq</code> 上可以超過 1024，因為累加時傳的是 <code>h_nr_runnable</code>。load balance 的 <code>group_is_overloaded()</code> 就靠 <code>group_runnable</code> 超過 capacity 的門檻發現「很多 task 在排隊」，單看上限 1024 的 util 看不出來。', { cite: [PELT, 'cfs_rq->h_nr_runnable,'] })
 .conclude('<b>手法：把「多忙」和「多重要」分開量</b>：util 不看 nice，load 看。',
   { proof: 'GDB 讀到 <code>sizeof(struct sched_avg)=64</code>，剛好一條 cache line。' })
 
@@ -54,13 +55,14 @@ P.chapter({ series, n: 5 })
 .p('除數是 <code>PELT_MIN_DIVIDER + period_contrib</code>，也就是 <code>LOAD_AVG_MAX - 1024 + 目前這格已經過的量</code>：跟著當下的最大可能值走。', { cite: ['kernel/sched/pelt.h', 'return PELT_MIN_DIVIDER + avg->period_contrib;'] })
 .p('<code>load</code> 參數：task 傳 weight，<code>cfs_rq</code> 傳 1（weight 已經在累加時乘進去了）。')
 .p('還有一個容易忽略的前提：時間是 <code>rq_clock_pelt</code>，不是牆上時間。在比較弱或降頻的 CPU 上，同樣 1 ms 做的事比較少，kernel 把經過時間按 capacity 和頻率縮小後才累加。這樣 util 代表「工作量」，搬到另一種 CPU 上仍然可比。', { cite: ['kernel/sched/pelt.h', 'delta = cap_scale(delta, arch_scale_cpu_capacity(cpu_of(rq)));'] })
-.aside('<p>半衰期 32 ms 代表：一個一直在跑的新 task，<code>util_avg</code> 要約 32 ms 才到一半；睡 32 ms 掉一半。想讓排程器更快反應的需求（手機、遊戲）靠 <code>util_est</code> 和 uclamp 補，而不是改 <code>y</code>。</p>', { kind: 'deep', title: '進階（可跳過）：反應速度' })
+.aside('<p>半衰期 32 ms 代表：一個原本是 0 的訊號開始一直跑，約 32 ms 到一半；睡 32 ms 掉一半。新 fork 的 fair task 不從 0 起：<code>post_init_entity_util_avg()</code> 依 <code>cfs_rq</code> 現況推估初值，上限是這顆 CPU 剩餘 capacity 的一半。想讓排程器更快反應的需求（手機、遊戲）靠 <code>util_est</code> 和 uclamp 補，而不是改 <code>y</code>。</p>', { kind: 'deep', title: '進階（可跳過）：反應速度' })
 .conclude('<b>手法：定義訊號時先固定它的單位和上限</b>（0–1024、與頻率無關），使用者才能寫門檻。',
-  { proof: 'lab 的 <code>duty</code> 程式：忙 25% 量到 <code>util_avg</code> 約 300–335，50% 約 420–540，100% 是 1023–1024。前兩項在 TCG 上每次開機不同。' })
+  { proof: 'lab 的 <code>duty</code> 程式：忙 25% 在幾次開機量到 <code>util_avg</code> 約 280–335，50% 約 420–540，100% 是 1023–1024。前兩項在 TCG 上每次開機不同。' })
 
 .section('搬家時把自己的份量帶走', {
   goal: 'task 換 CPU 後，舊 cfs_rq 扣掉它，新 cfs_rq 立刻加上它。',
   problem: '<code>cfs_rq</code> 的平均是上面所有實體的總和，包含睡著的。task 搬走後不處理，舊 CPU 要等衰減很久才顯得空，新 CPU 則顯得比實際閒，下一個 task 又被放過去。喚醒端此時沒拿舊 rq 的鎖，不能直接改舊 <code>cfs_rq</code>。' })
+.p('搬移分兩種。持著舊 rq 鎖搬（load balance）時，先把 <code>on_rq</code> 設成 <code>TASK_ON_RQ_MIGRATING</code> 再出隊，<code>dequeue_entity()</code> 當場用 <code>DO_DETACH</code> 把份量扣掉，不經過待扣區。喚醒端沒有舊 rq 的鎖，才需要下面這條延後扣除的路。', { cite: [FAIR, 'action |= DO_DETACH;'] })
 .p('上一回的 <code>set_task_cpu()</code> 會呼叫類別的回呼：')
 .code({ file: FAIR, fn: 'static void migrate_task_rq_fair(struct task_struct *p, int new_cpu)', focus: { c: 'if (!task_on_rq_migrating(p)) {', rm: { has: 'remove_entity_load_avg(se);', refs: ['m1'] }, z: { has: 'se->avg.last_update_time = 0;', refs: ['m3'] } } })
 .code({ file: FAIR, fn: 'static void remove_entity_load_avg(struct sched_entity *se)', focus: { l: 'raw_spin_lock_irqsave(&cfs_rq->removed.lock, flags);', u: 'cfs_rq->removed.util_avg	+= se->avg.util_avg;' } })

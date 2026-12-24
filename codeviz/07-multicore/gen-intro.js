@@ -13,5 +13,5 @@ c('接手', '對方用自己的鎖把任務排進自己的隊伍。', '<code>sch
 c('考考你 1', '誰動手入隊很重要。', '為什麼不讓喚醒者直接改目標的隊伍？', { focus: ['rq'] },
   { ask: '直接改會多花什麼？', answer: '目標 CPU 的鎖和隊伍的 cache line 會被拉到喚醒者那邊，之後又要拉回去。' });
 c('考考你 2', '下一頁看完整路徑。', '目標 CPU 正忙且和喚醒者共享 cache 時，kernel 選另一種做法。', { focus: ['list'] },
-  { ask: '那種情況誰入隊？', answer: '喚醒者自己拿目標的 rq 鎖入隊，需要搶占時送 reschedule IPI。', link: { href: 'overview.html', label: '下一頁：完整路徑' } });
+  { ask: '那種情況誰入隊？', answer: '喚醒者自己拿目標的 rq 鎖入隊，需要立即搶占時送 reschedule IPI。', link: { href: 'overview.html', label: '下一頁：完整路徑' } });
 T.emit(path.join(__dirname, 'intro.html'));

@@ -32,8 +32,8 @@ P.chapter({ series, n: 3 })
 .p('兩邊都沒結論時，比加權負載：')
 .code({ file: FAIR, fn: 'wake_affine_weight(struct sched_domain *sd, struct task_struct *p,', from: 'this_eff_load = cpu_load(cpu_rq(this_cpu));', to: 'return this_eff_load < prev_eff_load ? this_cpu : nr_cpumask_bits;', title: 'wake_affine_weight()（節錄）',
   focus: { add: 'this_eff_load += task_load;', cap: 'this_eff_load *= capacity_of(prev_cpu);', bias: 'prev_eff_load *= 100 + (sd->imbalance_pct - 100) / 2;' } })
-.p('想成：搬過來後 <code>this_cpu</code> 的負載，對比搬走後 <code>prev_cpu</code> 的負載。交叉乘上對方的 capacity，避免除法。<code>prev</code> 那邊多乘一個偏壓（<code>imbalance_pct</code> 117 時是 108），等於「差距要夠大才搬」。')
-.conclude('<b>手法：遲滯（hysteresis）：要改變現狀必須超過一個門檻</b>，避免 task 在兩顆之間來回跳。',
+.p('想成：搬過來後 <code>this_cpu</code> 的負載，對比搬走後 <code>prev_cpu</code> 的負載，<code>this</code> 較小就搬。交叉乘上對方的 capacity，避免除法。注意偏壓乘在哪一邊：<code>this</code> 乘 100，<code>prev</code> 乘 108（<code>imbalance_pct</code> 117 時）。放大 <code>prev</code> 讓條件更容易成立，所以這是<b>偏向喚醒者</b>：capacity 相同時，<code>this</code> 即使比 <code>prev</code> 高出約 8% 以內，仍然把 task 拉過來。它不是「差距夠大才搬」的門檻。', { cite: [FAIR, 'prev_eff_load *= 100 + (sd->imbalance_pct - 100) / 2;'] })
+.conclude('<b>手法：在比較式裡用固定百分比偏壓表達偏好</b>：這裡偏向喚醒者那顆，換取生產者和消費者共用 cache。防止一對多把 task 全吸過來的是前面的 <code>wake_wide()</code>。',
   { proof: 'debugfs 讀到 <code>B1</code> 上 MC domain 的 <code>imbalance_pct=117</code>。' })
 
 .section('在同一個 LLC 裡找一顆閒 CPU', {
@@ -47,7 +47,7 @@ P.chapter({ series, n: 3 })
 .fig({ type: 'flow', id: 'cands', title: '快速路徑的候選順序', nodes: [
     { id: 'c1', label: 'target', sub: 'wake_affine 選的', kind: 'code', col: 0, row: 0 },
     { id: 'c2', label: 'prev / recent', sub: '上次用過的', kind: 'code', col: 0, row: 1 },
-    { id: 'c3', label: '掃 sd_llc', sub: '有次數上限', kind: 'code', col: 0, row: 2 },
+    { id: 'c3', label: '掃 sd_llc', sub: '通常有上限', kind: 'code', col: 0, row: 2 },
     { id: 'c4', label: '回傳 target', sub: '忙也認了', kind: 'note', col: 0, row: 3 } ],
   edges: [ { from: 'c1', to: 'c2', kind: 'pass', label: '忙' }, { from: 'c2', to: 'c3', kind: 'pass', label: '忙' }, { from: 'c3', to: 'c4', kind: 'pass', label: '沒找到' } ] })
 .code({ file: FAIR, fn: 'static int select_idle_core(struct task_struct *p, int core, struct cpumask *cpus, int *idle_cpu)',
@@ -62,7 +62,7 @@ P.chapter({ series, n: 3 })
   problem: 'LLC 有幾十顆 CPU 時，掃一遍要讀幾十條別人的 cache line。系統越忙，找到閒 CPU 的機率越低，卻剛好是喚醒最頻繁的時候。' })
 .code({ file: FAIR, fn: 'static int select_idle_cpu(struct task_struct *p, struct sched_domain *sd, bool has_idle_core, int target)', from: 'if (sched_feat(SIS_UTIL) && sd->shared) {', to: 'return -1;', toNear: 8905, title: 'select_idle_cpu()（節錄）',
   focus: { nr: 'nr = READ_ONCE(sd->shared->nr_idle_scan) + 1;', z: 'if (nr == 1)' } })
-.p('<code>nr_idle_scan</code> 是整個 LLC 共享的一個數字。它不在喚醒時算，而是 load balance 掃統計時順便依利用率更新；喚醒路徑只讀一次。掃描迴圈裡每看一顆就 <code>--nr</code>。', { cite: [FAIR, 'if (--nr <= 0)', 8921] })
+.p('<code>nr_idle_scan</code> 是整個 LLC 共享的一個數字。它不在喚醒時算，而是 load balance 掃統計時順便依利用率更新；喚醒路徑只讀一次。找單顆閒 CPU 時，掃描迴圈每看一顆就 <code>--nr</code>，用完就放棄。<code>has_idle_core</code> 為真時走另一個分支，找整顆閒核心，<b>不扣 <code>nr</code></b>，可能掃完整個 mask（<code>nr_idle_scan=0</code> 的直接放棄仍然有效）。', { cite: [FAIR, 'if (--nr <= 0)', 8921] })
 .conclude('<b>手法：慢路徑算好預算，快路徑只讀預算</b>。',
   { proof: '<code>/sys/kernel/debug/sched/features</code> 列出 <code>SIS_UTIL</code> 是開的。' })
 
@@ -78,6 +78,6 @@ P.chapter({ series, n: 3 })
 .conclude('<b>手法：依「現在搬移有多便宜」決定願意花多少搜尋成本。</b>',
   { proof: '未確認：EAS 路徑需要非對稱 capacity 的 device tree，這一回沒有量。' })
 
-.verify('<p>用 QEMU 開 4 顆 CPU，跑 <code>verify/run.sh ch07-select-b1</code>：停在開機後前三次喚醒放置，檢查回傳的 CPU。某一次的完整輸出（哪個 task、哪顆 CPU 每次開機會不同）：</p><pre>wake rcu_preempt: prev=cpu1 waker=cpu2 flags=0x8 -&gt; cpu1\nwake kworker/u16:4: prev=cpu1 waker=cpu2 flags=0x18 -&gt; cpu1\nwake rcu_preempt: prev=cpu1 waker=cpu1 flags=0x8 -&gt; cpu0</pre><p><code>0x8</code> 是 <code>WF_TTWU</code>，<code>0x18</code> 多了 <code>WF_SYNC</code>。固定不變、寫進 expected 的部分是三次回傳的 CPU 都在允許範圍內。對照總目標：第三次顯示起點和結果都可以離開 <code>prev</code>。</p>')
+.verify('<p>用 QEMU 開 4 顆 CPU，跑 <code>verify/run.sh ch07-select-b1</code>：停在開機後前三次喚醒放置，檢查回傳的 CPU。某一次的完整輸出（哪個 task、哪顆 CPU 每次開機會不同）：</p><pre>wake rcu_preempt: prev=cpu1 waker=cpu2 flags=0x8 -&gt; cpu1\nwake kworker/u16:4: prev=cpu1 waker=cpu2 flags=0x18 -&gt; cpu1\nwake rcu_preempt: prev=cpu1 waker=cpu1 flags=0x8 -&gt; cpu0</pre><p><code>0x8</code> 是 <code>WF_TTWU</code>，<code>0x18</code> 多了 <code>WF_SYNC</code>。固定不變、寫進 expected 的部分是三次回傳的 CPU 都在允許範圍內。第三次喚醒者就在 <code>prev</code>（cpu1）上，所以起點只能是 cpu1；結果是 cpu0，是起點之後在同一個 LLC 裡的挑選讓它離開了 <code>prev</code>。</p>')
 .next('CPU 選好了，例如 CPU1，而你現在在 CPU0。下回看 task 怎麼送過去，以及 CPU1 怎麼知道該換人。')
 .emit();

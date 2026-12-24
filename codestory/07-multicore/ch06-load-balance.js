@@ -59,7 +59,7 @@ P.chapter({ series, n: 6 })
   focus: { k: 'if (kthread_is_per_cpu(p))', a: 'if (!cpumask_test_cpu(env->dst_cpu, p->cpus_ptr)) {' } })
 .code({ file: FAIR, fn: 'int can_migrate_task(struct task_struct *p, struct lb_env *env)', from: 'if (task_on_cpu(env->src_rq, p) ||', to: 'return 0;', toNear: 11270, skip: [['degrades = migrate_degrades_locality(p, env);', 'hot = degrades > 0;']], title: 'can_migrate_task()（節錄：軟性限制）',
   focus: { run: 'if (task_on_cpu(env->src_rq, p) ||', hot: 'if (!hot || env->sd->nr_balance_failed > env->sd->cache_nice_tries) {' } })
-.p('正在跑的不能搬。「cache 熱」的定義很簡單：距離上次執行不到 <code>migration_cost</code>（預設 0.5 ms）就算熱，熱的不搬；<b>但連續失敗超過 <code>cache_nice_tries</code> 次就不再客氣</b>。略過的部分處理 NUMA 和 LLC 偏好。', { cite: [FAIR, 'return delta < (s64)sysctl_sched_migration_cost;'] })
+.p('正在跑的不能搬。「cache 熱」的定義很簡單：距離上次執行不到 <code>migration_cost</code>（預設 0.5 ms）就算熱，熱的不搬。例外：SMT 層（<code>SD_SHARE_CPUCAPACITY</code>）的兄弟 thread 共享 cache，一律不算熱；開著 NUMA balancing 且搬移會改變記憶體局部性時，用局部性的判斷取代時間判斷（變差算熱，變好不算）。<b>但連續失敗超過 <code>cache_nice_tries</code> 次就不再客氣</b>。略過的部分處理 NUMA 和 LLC 偏好。', { cite: [FAIR, 'return delta < (s64)sysctl_sched_migration_cost;'] })
 .conclude('<b>手法：硬限制永遠擋，軟偏好在失敗多次後讓步</b>，系統不會卡在不平衡。',
   { proof: '驗收中第一個被搬的 task：<code>p-&gt;on_cpu=0</code>，目標在 <code>cpus_ptr</code> 裡。' })
 

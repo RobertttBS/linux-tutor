@@ -45,7 +45,7 @@ P.chapter({ series, n: 1 })
 .section('讓 task 記住自己在哪顆 CPU', {
   goal: '任何人拿到一個 task，都能找到它所在的 rq；搬移時這個對應只在固定的地方改。',
   problem: '隊伍分開以後，「這個 task 在哪條隊伍」就成了一個會變的狀態。改它的地方如果散在各處，統計值（每條 rq 的負載）就對不起來。' })
-.p('task 記著自己的 CPU 編號，<code>task_cpu(p)</code> 讀它，<code>task_rq(p)</code> 由它換算出 rq。改編號只走 <code>set_task_cpu()</code>：')
+.p('task 記著自己的 CPU 編號，<code>task_cpu(p)</code> 讀它，<code>task_rq(p)</code> 由它換算出 rq。已經上過隊伍的 task 改編號走 <code>set_task_cpu()</code>（例外：新 task 在 <code>wake_up_new_task()</code> 還沒初始化完，直接用 <code>__set_task_cpu()</code>，跳過類別回呼）：')
 .code({ file: CORE, fn: 'void set_task_cpu(struct task_struct *p, unsigned int new_cpu)', from: 'trace_sched_migrate_task(p, new_cpu);', to: '__set_task_cpu(p, new_cpu);',
   focus: { tp: 'trace_sched_migrate_task(p, new_cpu);', cb: 'p->sched_class->migrate_task_rq(p, new_cpu);', nm: 'p->se.nr_migrations++;', set: '__set_task_cpu(p, new_cpu);' } })
 .p('它做三件事：發 tracepoint、讓排程類別在<b>舊</b> CPU 上結帳（fair 類要把負載統計帶走，第 5 回）、最後寫新編號。順序不能換，因為回呼裡還要用舊的 <code>task_cpu(p)</code> 找舊的 <code>cfs_rq</code>。')

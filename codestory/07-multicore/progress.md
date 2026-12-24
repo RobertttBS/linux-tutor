@@ -15,3 +15,4 @@
 - 第 3 回：EAS 路徑未量。
 - 第 5 回：pelt tracepoint 更新時機、removed load 前後值未量。
 - 第 6 回：should_we_balance 的 ftrace 未量。
+2026-12-25：審查 4 個 P1 與 P2 已修。本章完成。
