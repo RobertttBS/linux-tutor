@@ -63,6 +63,11 @@
   - `include/linux/maple_tree.h`
   - `lib/maple_tree.c`
   - `include/linux/mm_types.h`
+  - `include/linux/hashtable.h`
+  - `include/linux/timerqueue_types.h`
+  - `mm/mmap_lock.c`
+  - `mm/filemap.c`
+  - `mm/mmap.c`
   - `Documentation/core-api/rbtree.rst`
   - `Documentation/core-api/xarray.rst`
   - `Documentation/core-api/maple_tree.rst`

@@ -8,7 +8,7 @@
 - 它在區分大小寫的磁碟映像 `~/LinuxStudy/linux-src.sparseimage` 裡。掛載方式：`tools/vm.sh`。
 - 原因：macOS 預設磁碟不分大小寫，kernel 有只差大小寫的檔名。`~/Desktop/linux` 是另一份，教材不引用它。
 - Mac 和 VM 看到同一個路徑。原始碼樹只讀不寫。
-- shallow clone 沒有歷史。需要引用 commit message 時，查 `https://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git`，或在 `/Volumes/LinuxSrc` 另外 fetch。
+- shallow clone 沒有歷史。需要引用 commit message 時，查 `https://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git`，或在 `/Volumes/LinuxSrc` 另外 fetch。git.kernel.org 擋自動抓取（403）時改看 GitHub 的 `torvalds/linux` 同一個 commit，並在頁面標明是轉述。
 - 換版本前必須先問使用者。換版本後：記錄新 commit、對所有章節跑 `check.js`、修正過期頁面。
 
 ## 2. Build 設定

@@ -103,7 +103,14 @@
         "q": "一個有幾百萬個 bucket 的 hash table，多數 bucket 是空的。雙向串列頭的兩個指標，哪一個可以省？省了以後刪除節點會遇到什麼問題？",
         "a": "省掉指向尾端的指標。問題是第一個節點前面沒有「節點」，只有 bucket 頭。解法是節點不記前一個節點，改記「指向我的那個指標」的位址。"
       },
-      "status": "planned"
+      "status": "written",
+      "minutes": 8,
+      "conclusions": [
+        "省掉一個指向尾端的指標，bucket 頭從 16 位元組變 8 位元組。",
+        "手法：存「要改寫的指標的位址」，頭和節點就能用同一段程式處理。",
+        "手法：先問哪個操作根本用不到，再拿掉支援它的欄位。",
+        "常見錯法：用 hlist_del() 之後拿 hlist_unhashed() 判斷；要重複判斷或重新插入，用 hlist_del_init()。"
+      ]
     },
     {
       "n": 3,
@@ -115,19 +122,33 @@
         "q": "紅黑樹每個節點要記一個顏色。kernel 不想為 1 個 bit 多花記憶體，顏色可以藏在哪裡？",
         "a": "藏在 parent 指標的最低位。節點位址一定對齊，最低幾個 bit 永遠是 0，可以借來用。"
       },
-      "status": "planned"
+      "status": "written",
+      "minutes": 9,
+      "conclusions": [
+        "手法：函式庫只做跟型別無關的部分（旋轉、變色），跟型別有關的部分（比較）用 inline 讓使用者填。",
+        "手法：利用對齊，把旗標藏在指標的低位（bit 0 放顏色）。",
+        "手法：常問的答案就快取起來，在每個改動點同步更新。",
+        "手法：把「子樹裡有沒有」變成節點上的一個欄位，讓搜尋可以剪掉整棵子樹。"
+      ]
     },
     {
       "n": 4,
       "slug": "xarray",
       "title": "用整數當索引找物件",
-      "goal": "讓稀疏的整數索引查到物件，讀的一方不用拿鎖。",
+      "goal": "讓整數索引查到物件，讀的一方不用拿鎖。",
       "done": "你能解釋 XArray 怎麼依索引一層層往下走，以及 page cache 和 IDR 為什麼用它。",
       "predict": {
         "q": "索引範圍是 0 到 2^64，但實際只用到幾千個。用陣列太浪費，用 hash table 又沒有順序。還能怎麼做？",
         "a": "用多層陣列：索引每幾個 bit 決定一層的位置，沒用到的子樹不配置。這叫 radix tree，Linux 現在的介面叫 XArray。"
       },
-      "status": "planned"
+      "status": "written",
+      "minutes": 8,
+      "conclusions": [
+        "索引的每 6 bit 是一層的格子號碼，查找是「移位、遮罩、讀一格」的重複。",
+        "手法：高度隨最大索引長；長高只是在頂端加節點，舊資料原地不動。",
+        "手法：RCU 找到物件後，「拿 reference，再驗證一次」。",
+        "新程式用整數查物件時用 XArray（配 ID 用 xa_alloc 或 IDR）；看到 radix_tree_* 就當它是同一棵樹。"
+      ]
     },
     {
       "n": 5,
@@ -139,7 +160,20 @@
         "q": "一個 process 有幾百段不重疊的記憶體映射。page fault 時要用一個位址找到那一段。紅黑樹做得到，為什麼還要換？",
         "a": "紅黑樹每走一層就讀一個散落各處的物件，cache miss 多，而且旋轉時不好讓讀的一方不拿鎖。一個節點放很多區間的 B-tree 兩者都比較好。"
       },
-      "status": "planned"
+      "status": "written",
+      "minutes": 8,
+      "conclusions": [
+        "手法：把比較用的值集中放在一個小節點裡，一次 cache 存取能排除很多段。",
+        "手法：一個結構能回答全部查詢，就不必讓多個結構保持一致。",
+        "手法：先樂觀地查、鎖小的、再驗證；失敗就退回大鎖。",
+        "常見錯法：以為 find_vma() 回傳非 NULL 就代表 addr 合法。",
+        "先看查詢型態和併發需求，再看複雜度。"
+      ]
     }
-  ]
+  ],
+  "lab": {
+    "title": "同一批鍵，三種樹的形狀",
+    "html": "<p>module <code>apps/ch02-lab</code> 把 <code>n</code> 個鍵依序放進 rbtree、XArray、maple tree，印出各自的高度。先猜：把鍵的間距 <code>stride</code> 從 1 改成 4096，哪幾棵樹的形狀會變？</p><pre>tools/module.sh apps/ch02-lab b1\ntools/vm.sh env MODS=apps/ch02-lab/lab.ko TEST=apps/ch02-lab/run.sh tools/qemu.sh b1</pre><p>想看別的組合，改 <code>apps/ch02-lab/run.sh</code> 裡的 <code>n=</code>、<code>stride=</code>。</p>",
+    "answer": "<pre>n=1024 stride=1:    rbtree depth=18   xarray levels=2 nodes=17     maple height=3\nn=1024 stride=4096: rbtree depth=18   xarray levels=4 nodes=2065   maple height=4</pre><p>rbtree 只比大小，間距無關。XArray 用索引的 bit 當路線，稀疏時節點暴增（2065 × 576 B，約 1.1 MiB）。maple tree 存區間，空洞也佔格子，所以多一層，但遠比 XArray 平緩。</p>"
+  }
 }
