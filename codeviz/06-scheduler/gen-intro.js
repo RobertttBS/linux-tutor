@@ -1,0 +1,15 @@
+'use strict';
+const path = require('path');
+const { trace, VARIANT } = require('./project');
+const T = trace({ kind: 'intro', title: 'EEVDF：欠誰的，先還誰', gist: '多拿的人先等，其餘的按到期日排。', variant: VARIANT, scale: '概念圖，不含真實數值' });
+T.panel({ id: 'map', type: 'diagram', title: '一顆 CPU 的 runqueue', layout: require('./layout') });
+const c = (s, simple, text, focus, o = {}) => T.step(null, text, { exec: 'concept', short: s, simple, ...o, P: { map: { focus } } });
+c('隊伍', '想跑的 task 排在同一顆 CPU 的隊伍裡。', '每顆 CPU 有一個 runqueue。一般 task 放在 <code>rq-&gt;cfs</code> 的紅黑樹 <code>tasks_timeline</code>。', ['tree']);
+c('虛擬時間', '每個 task 有自己的錶，權重大的走得慢。', '<code>vruntime</code> 增加量 = 實際時間 × 1024 / 權重。', ['curr']);
+c('平均值', '大家的錶取加權平均，當作公平線。', '公平線是 <code>V</code>。<code>cfs_rq</code> 用兩個累加器維護它。', ['cfs']);
+c('合格', '走在公平線後面的人才能被挑。', '<code>v ≤ V</code> 叫 eligible。V − v 叫 lag，正的代表 kernel 欠它。', ['cfs']);
+c('到期日', '合格的人裡面，到期日最早的先跑。', '<code>deadline = vruntime + slice × 1024 / 權重</code>，走到就發新的。', ['pick']);
+c('場上的人', '正在跑的 task 不在樹裡。', '它記在 <code>cfs_rq-&gt;curr</code>。挑選時要另外比一次，算 V 時也要加上它。', ['curr']);
+c('考考你 1', '權重大的人為什麼常被挑？', '想想到期日怎麼算。', ['pick'], { ask: '同樣的 slice，權重 3121 和 335 的 task，虛擬到期日誰遠？', answer: '335 的遠，因為 slice × 1024 / 權重 比較大。' });
+c('考考你 2', '下一頁看完整路徑。', '看一輪 tick 到換人。', ['cpu'], { ask: '到期日最早的 task 一定被挑嗎？', answer: '不一定。它要先合格。', link: { href: 'overview.html', label: '下一頁：完整路徑' } });
+T.emit(path.join(__dirname, 'intro.html'));

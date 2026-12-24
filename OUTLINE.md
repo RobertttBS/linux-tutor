@@ -163,11 +163,11 @@
   - `pick_eevdf`：以 deadline 排序的 augmented rbtree，用子樹 `min_vruntime` 剪枝
   - 睡眠與喚醒的公平性：`PLACE_LAG`、`DELAY_DEQUEUE`、`RUN_TO_PARITY`
   - preemption：`TIF_NEED_RESCHED` 與 `TIF_NEED_RESCHED_LAZY`，lazy、full、`PREEMPT_RT`
-  - cgroup 權重、deadline server（保障 fair/ext 不被 RT 餓死）、`sched_ext`
+  - cgroup 權重（`cgroup_mode` 預設 `concur`，group 權重會乘上 min(task 數, CPU 數)）、deadline server（保障 fair/ext 不被 RT 餓死）、`sched_ext`
 - 課本差異：課本比較單一演算法（RR、MLFQ、priority）。Linux 是多個 policy 依固定優先序疊起來，主流的 fair class 用有理論依據的 EEVDF，再加上大量為延遲與 cache 做的啟發式調整。
 - ⚠ 修正：「CFS 用 vruntime 排序 rbtree、挑最左邊」改為樹按 virtual deadline 排序，挑的是 eligible 之中 deadline 最早者，依據 `kernel/sched/fair.c:567`。
 - ⚠ 修正 2：「cgroup 是每層一棵樹、逐層往下挑」改為只有 task entity 進入 `rq->cfs` 這一棵樹，group 階層折算成 task 的有效權重 `h_load`，依據 `kernel/sched/fair.c:1020`、`kernel/sched/fair.c:4975`。
-- ⚠ 修正 3：「preemption 有 none/voluntary/full 三種」改為 arm64 有 `ARCH_HAS_PREEMPT_LAZY`，None 與 Voluntary 因 Kconfig 相依而選不到，只剩 full 與 lazy（預設），`PREEMPT_RT` 是另外的開關，依據 `kernel/Kconfig.preempt:19`、`kernel/Kconfig.preempt:25`、`kernel/Kconfig.preempt:40`、`arch/arm64/Kconfig:44`。
+- ⚠ 修正 3：「preemption 有 none/voluntary/full 三種」改為 arm64 有 `ARCH_HAS_PREEMPT_LAZY`，None 與 Voluntary 因 Kconfig 相依而選不到，只剩 full 與 lazy，`PREEMPT_RT` 是另外的開關；Kconfig 選單預設是 lazy，但 arm64 `defconfig` 寫 `CONFIG_PREEMPT=y`，所以 `B1`、`B2` 是 full（開機參數 `preempt=lazy` 可換），依據 `kernel/Kconfig.preempt:19`、`kernel/Kconfig.preempt:25`、`kernel/Kconfig.preempt:40`、`arch/arm64/Kconfig:44`。
 - 檔案：
   - `kernel/sched/core.c`
   - `kernel/sched/fair.c`

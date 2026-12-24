@@ -1,0 +1,88 @@
+'use strict';
+const path = require('path');
+const S = require('../../tools/code-story/scripts/story-lib.js');
+const P = S.project({ root: '/Volumes/LinuxSrc/linux', config: path.resolve(__dirname, '../../builds/b1/.config') });
+const r = (id, t) => `<span data-ref="${id}">${t}</span>`;
+const F = 'kernel/sched/fair.c';
+
+P.chapter({ series: __dirname + '/series.json', n: 3 })
+.recall('每個 fair task 有 <code>vruntime</code>（用了多少）和 <code>deadline</code>（何時到期）。<code>V</code> 是加權平均，<code>v ≤ V</code> 的 task 合格。規則是：<b>合格者中 deadline 最早的先跑</b>。')
+
+.section('用到期日當排序鍵', {
+  goal: '樹的左邊永遠是最早到期的人。',
+  problem: '很多資料會告訴你「CFS 按 vruntime 排紅黑樹、挑最左邊」。現在有兩個鍵：合格與否看 vruntime，先後看 deadline。樹只能按一個鍵排。要按哪個？' })
+.p('按 <b>deadline</b> 排。插入時的比較函式只看 deadline：')
+.code({ file: F, fn: 'static inline bool entity_before(const struct sched_entity *a,', focus: { cmp: 'return vruntime_cmp(a->deadline, "<", b->deadline);' } })
+.p('整個系統的 fair task 都在<b>同一棵</b>樹上：<code>rq-&gt;cfs.tasks_timeline</code>，一顆 CPU 一棵。cgroup 不另外長樹（第 6 回）。<code>rb_add_augmented_cached()</code> 還會記住最左節點，取最早到期者是 O(1)。')
+.aside('<p>舊資料常寫「cgroup 是每層一棵樹、逐層往下挑」。7.4 的 <code>__enqueue_entity()</code> 有兩個 <code>WARN_ON_ONCE</code>：<code>cfs_rq</code> 必須是 <code>rq-&gt;cfs</code>，放進來的必須是 task。</p>', { kind: 'deep' })
+.conclude('<b>樹的順序給「最早到期」，另一個條件「合格」要靠樹上的額外資訊。</b>',
+  { proof: '<code>verify/run.sh ch06-pick-b1</code>：樹的中序走訪按 deadline 遞增，輸出 <code>1</code>。', cite: [F, 'WARN_ON_ONCE(&rq_of(cfs_rq)->cfs != cfs_rq);', 1020] })
+
+.section('讓整棵不合格的子樹一次跳過', {
+  goal: '從樹根就能知道某棵子樹裡有沒有合格的人。',
+  problem: 'deadline 最早的可能不合格。從左往右一個個檢查最壞要 O(n)。合格的條件是 vruntime ≤ V，樹上能多存什麼，讓我們不用進子樹就知道答案？' })
+.p('每個節點多存一個欄位 <code>min_vruntime</code>：<b>以它為根的子樹中最小的 vruntime</b>。子樹的最小值都大於 V，裡面就沒有合格者。')
+.p('插入、刪除、旋轉時要保持這個值正確。kernel 的 augmented rbtree 讓使用者用巨集宣告「怎麼從子節點算出自己的值」，旋轉時自動呼叫。這是第 2 章看過的手法，這裡一次維護三個值：')
+.code({ file: F, fn: 'RB_DECLARE_CALLBACKS(static, min_vruntime_cb,', end: 'RB_AUG(slice, max_slice, max));', title: 'fair.c：三個子樹摘要', focus: {
+    mv: 'RB_AUG(vruntime, min_vruntime, __min_vruntime),', ms: 'RB_AUG(slice, min_slice, min),', xs: 'RB_AUG(slice, max_slice, max));' } })
+.code({ file: F, fn: 'static void __enqueue_entity(struct cfs_rq *cfs_rq, struct sched_entity *se)', from: 'sum_w_vruntime_add(cfs_rq, se);', to: '__entity_less, &min_vruntime_cb);', title: '__enqueue_entity()（節錄）', focus: {
+    sum: 'sum_w_vruntime_add(cfs_rq, se);', init: 'se->min_vruntime = se->vruntime;', add: 'rb_add_augmented_cached(&se->run_node, &cfs_rq->tasks_timeline,' } })
+.p('<code>min_slice</code> 和 <code>max_slice</code> 給第 4 回用。')
+.conclude('<b>手法：在樹節點上存「子樹的摘要」，把範圍查詢變成剪枝。</b>',
+  { proof: '<code>verify/run.sh ch06-pick-b1</code>：每個節點的 <code>min_vruntime</code> 等於子樹最小值，輸出 <code>1</code>。' })
+
+.section('沿著樹往下走一次就找到', {
+  goal: '在 O(log n) 內找到合格者中 deadline 最早的。',
+  problem: '有了排序鍵和子樹最小值。在每個節點上，應該往左、停下、還是往右？' })
+.p('答案是固定的優先順序：左子樹有合格者就往左（左邊 deadline 更早）。否則看自己合格不合格。都不行才往右。')
+.code({ file: F, fn: 'static struct sched_entity *pick_eevdf(struct cfs_rq *cfs_rq, bool protect)', from: '/* Pick the leftmost entity if it\'s eligible */', to: 'best = curr;', title: 'pick_eevdf()（節錄：搜尋）', focus: {
+    first: { has: 'if (se && entity_eligible(cfs_rq, se)) {', refs: ['t-c'] }, left: { has: 'if (left && vruntime_eligible(cfs_rq,', refs: ['t-c'] }, self: { has: 'if (entity_eligible(cfs_rq, se)) {', refs: ['t-b'] }, right: { has: 'node = node->rb_right;', refs: ['t-a'] }, curr: 'if (!best || (curr && entity_before(curr, best)))' } })
+.p('用一次實測的樹來走。<code>V = 3.352</code>（時間以第一次快照的最小值為 0，單位 ms）：')
+.fig({ type: 'flow', id: 'tree', nodes: [
+    { id: 't-b', label: 'hog-b（根）', sub: 'd=5.02 v=1.18 min=1.18', kind: 'ok', col: 1, row: 0 },
+    { id: 't-c', label: 'hog-c（左）', sub: 'd=3.88 v=3.42 min=3.42', kind: 'bad', col: 0, row: 1 },
+    { id: 't-a', label: 'hog-a（右）', sub: 'd=5.26 v=3.86 min=3.86', kind: 'bad', col: 2, row: 1 } ],
+  edges: [ { from: 't-b', to: 't-c', kind: 'pass' }, { from: 't-b', to: 't-a', kind: 'pass' } ],
+  caption: '紅色不合格（v > 3.352）。最左的 hog-c 到期最早但不合格；左子樹 min=3.42 > V，整棵跳過；根合格，停。' })
+.p('最後一行很重要：<b>正在跑的 <code>curr</code> 不在樹裡</b>。樹上找到最佳者後，要跟 <code>curr</code> 比一次。函式開頭把不合格的 <code>curr</code> 設成 <code>NULL</code>，讓它不參加。')
+.aside('<p>只有一個 task 時（<code>h_nr_queued == 1</code>），函式直接回傳它，連合格檢查都省掉。</p>', { kind: 'deep' })
+.conclude('<b>手法：讓一棵樹同時回答兩個條件</b>：一個用排序，一個用子樹摘要。',
+  { proof: 'GDB 快照 40 次，逐次用「合格者中 deadline 最小」重算，40 次都與 kernel 挑的 task 相同。' })
+
+.section('把剛挑中的 task 從樹上拿下來', {
+  goal: '正在跑的 task 不在樹裡，換下來再放回去。',
+  problem: '正在跑的 task 的 vruntime 一直在變。留在樹上，每次更新都要動累加器和子樹摘要。' })
+.code({ file: F, fn: 'static void set_next_task_fair(struct rq *rq, struct task_struct *p, enum snt_e type)', from: 'clear_buddies(cfs_rq, se);', to: '__dequeue_entity(cfs_rq, se);', title: 'set_next_task_fair()（節錄：拿下來）', focus: { d: '__dequeue_entity(cfs_rq, se);' } })
+.code({ file: F, fn: 'static void put_prev_task_fair(struct rq *rq, struct task_struct *prev, struct task_struct *next)', from: '/* Put \'current\' back into the tree. */', to: '__enqueue_entity(cfs_rq, se);', title: 'put_prev_task_fair()（節錄：放回去）', focus: { e: '__enqueue_entity(cfs_rq, se);', n: 'cfs_rq->curr = NULL;' } })
+.p('所以讀 <code>cfs_rq</code> 時要分清楚：<code>on_rq == 1</code> 只代表「算在 runqueue 上」，不代表在樹裡。<code>curr</code> 的節點就在樹外。')
+.aside('<p>看程式還會遇到 <code>cfs_rq-&gt;h_curr</code>。它是每一層 cgroup 的「目前 entity」，供記帳用；<code>rq-&gt;cfs.curr</code> 則是正在跑的 task entity。</p>', { kind: 'deep' })
+.conclude('改這裡時守的不變量：<b>樹 + <code>curr</code> = 全部可挑的 entity</b>，漏掉任何一邊都會算錯 V。',
+  { proof: '原始碼：<code>ineligible_vruntime()</code> 上方的推導寫明 <code>curr</code> 不在 <code>sum_weight</code> 裡；<code>verify/run.sh ch06-pick-b1</code> 第三行輸出 <code>1</code>。', cite: [F, 'When v_j happens to be curr, then'] })
+
+.section('讓目前的 task 把這次的份跑完', {
+  goal: '目前的 task 不會一被更早的 deadline 追過就被換掉。',
+  problem: '每次喚醒都重新挑，兩個 task 的 deadline 很接近時會來回切換。切換要清 cache、TLB。需要一段保護期。' })
+.p('挑中時設一條界線 <code>vprot</code>（<code>RUN_TO_PARITY</code> 功能）。vruntime 還沒到界線、而且仍合格，<code>pick_eevdf()</code> 直接回傳 <code>curr</code>：')
+.code({ file: F, fn: 'static struct sched_entity *pick_eevdf(struct cfs_rq *cfs_rq, bool protect)', from: 'if (curr && (!curr->on_rq || !entity_eligible(cfs_rq, curr)))', to: 'return curr;', toNear: 1176, title: 'pick_eevdf()（節錄：保護期）', focus: { drop: 'curr = NULL;', p: 'if (curr && protect && protect_slice(curr))' } })
+.code({ file: F, fn: 'static inline void set_protect_slice(struct cfs_rq *cfs_rq, struct sched_entity *se)', from: 'u64 slice = normalized_sysctl_sched_base_slice;', to: 'se->vprot = vprot;', title: 'set_protect_slice()（節錄）', focus: { d: 'u64 vprot = se->deadline;', min: 'slice = cfs_rq_min_slice(cfs_rq);', sh: 'if (slice != se->slice) {' } })
+.p('大家 slice 相同時，<code>vprot</code> 就是自己的 <code>deadline</code>。樹上有人要求更短的 slice，保護期縮短（第 4 回）。')
+.p('還有一個限制在時間這端。這台機器上 <code>HRTICK</code> 功能是關的，slice 用完只在下一個 tick（HZ=250，每 4 ms）才被發現。所以快照裡 <code>hog-c</code> 一段跑 2.5 到 4 ms，超過 1.4 ms 的 slice。')
+.aside('<p><code>HRTICK</code> 預設值由 <code>CONFIG_HRTIMER_REARM_DEFERRED</code> 決定；arm64 的 <code>B1</code> 沒有它。長期比例不受影響：超支的部分反映在 <code>vruntime</code> 上，下次自然少跑。</p>', { kind: 'deep' })
+.conclude('<b>手法：用一段可預期的保護期換掉抖動，超支用帳本追回。</b>',
+  { proof: '開機後 <code>cat /sys/kernel/debug/sched/features</code> 列出 <code>RUN_TO_PARITY</code> 和 <code>NO_HRTICK</code>。', cite: ['kernel/sched/features.h', 'SCHED_FEAT(HRTICK, false)'] })
+
+.section('讓跑太久的 task 被請下來', {
+  goal: '目前的 task 用完要求或失去保護時，系統立起重排旗標。',
+  problem: '挑選只在 schedule() 時發生。一個不睡覺的 task，誰來發現它該讓了？' })
+.p('每個 tick（和其他需要最新帳的時刻）呼叫 <code>update_curr()</code>：加 vruntime、必要時發新 deadline，再判斷要不要重排：')
+.code({ file: F, fn: 'static void update_curr(struct cfs_rq *cfs_rq)', from: 'curr->vruntime += calc_delta_fair(delta_exec, curr);', to: 'resched_curr_lazy(rq);', title: 'update_curr()（節錄）', focus: { v: 'curr->vruntime += calc_delta_fair(delta_exec, curr);', dl: 'resched = update_deadline(cfs_rq, curr);', srv: 'dl_server_update(&rq->fair_server, delta_exec);', one: 'if (cfs_rq->h_nr_queued == 1)', go: 'if (resched || !protect_slice(curr)) {' } })
+.p('兩個條件任一成立就要求：這張到期日走完了（<code>resched</code>），或保護期過了。只有一個 task 時直接返回，沒人可換。這裡只立旗標，挑誰由下一次 <code>pick_eevdf()</code> 決定，挑到自己也可以。')
+.p('所以快照裡有些挑選挑中的還是原來那個（<code>SNT_REPICK</code>）：旗標起了，重挑的結果沒變。')
+.conclude('<b>手法：記帳和「該不該換」放在同一個點更新，挑選另外做。</b>',
+  { proof: '40 次快照中有多次挑中原本的 <code>curr</code>（例如第 4 次挑 <code>hog-c</code>，它仍合格且 deadline 最早）。', cite: [F, 'if (resched || !protect_slice(curr)) {'] })
+
+.verify('<p><code>verify/run.sh ch06-pick-b1</code> 在第一次樹上加上 curr 至少有 3 個 entity 的挑選停下：</p>' +
+  '<pre>ch06 rbtree in-order is sorted by deadline: 1\nch06 every node: min_vruntime == min of its subtree: 1\nch06 sum_weight == sum of tree entity weights (curr not counted): 1</pre>' +
+  '<p><code>apps/ch06-lab/trace.sh</code> 的 40 次快照裡，第 5、16、28 次出現「deadline 最早者不合格而被跳過」。手算上圖就是總目標。逐步畫面：<a href="../../codeviz/06-scheduler/eevdf.html">圖解頁</a>。</p>')
+.next('現在只考慮三個永遠在跑的 task。真實的 task 會睡覺和醒來。下回看帳怎麼保存。')
+.emit();
