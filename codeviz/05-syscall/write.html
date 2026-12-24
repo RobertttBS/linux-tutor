@@ -1,0 +1,1067 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Code Walkthrough</title>
+<style>
+:root{
+  --bg:#f6f7f9; --panel:#fff; --ink:#1c2330; --mute:#6b7585; --line:#dfe3ea;
+  --accent:#2f6fdd; --accent-soft:#e3edff;
+  --good:#e8f5ec; --good-ink:#1d6b3a; --moved:#dbe8ff; --moved-ink:#1b4fae;
+  --need:#fff0cf; --need-ink:#8a5a00; --ff:#eceef2; --ff-ink:#8f98a6;
+  --bad:#fde3e3; --bad-ink:#b3261e; --pool:#efe4fb; --pool-ink:#6a2fb0;
+  --code-bg:#fbfbfd; --active:#fff3bf; --chg:#ffd43b;
+  --box:#fbfcfe; --box2:#f1f4f9;
+  --code-f:#e6efff; --code-s:#6f97de; --hw-f:#f1ebdd; --hw-s:#9a8556; --mem-f:#e4f4f2; --mem-s:#3a978f;
+  --reg-f:#ffffff; --reg-s:#7b8597; --bus-f:#eceff3; --ptr:#4a5566;
+  --k-call:#56606f; --k-mem:#0f7f86; --k-mmio:#2f6fdd; --k-cfg:#2e8540; --k-dma:#8a3ffc; --k-irq:#d9480f; --k-sig:#7a8494;
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+  --bg:#12151b; --panel:#1b2029; --ink:#e4e8ef; --mute:#93a0b3; --line:#2c3441;
+  --accent:#6ea3ff; --accent-soft:#1f2f4d;
+  --good:#16321f; --good-ink:#8fdba8; --moved:#1b3157; --moved-ink:#9ec2ff;
+  --need:#3d2f0c; --need-ink:#ffd27a; --ff:#242a34; --ff-ink:#6f7a8a;
+  --bad:#42191a; --bad-ink:#ff9d97; --pool:#2f2147; --pool-ink:#cfa8ff;
+  --code-bg:#161a21; --active:#4a3f12; --chg:#b8860b;
+  --box:#1f2530; --box2:#242b37;
+  --code-f:#1c2b47; --code-s:#5b86d2; --hw-f:#2d281d; --hw-s:#a8925f; --mem-f:#132e2c; --mem-s:#4fb3a9;
+  --reg-f:#1b2029; --reg-s:#6c7890; --bus-f:#232831; --ptr:#a9b4c4;
+  --k-call:#a3adbd; --k-mem:#4fc3c9; --k-mmio:#6ea3ff; --k-cfg:#6fcf80; --k-dma:#b892ff; --k-irq:#ff8a5c; --k-sig:#8f99a8;
+}}
+:root[data-theme="dark"]{
+  --bg:#12151b; --panel:#1b2029; --ink:#e4e8ef; --mute:#93a0b3; --line:#2c3441;
+  --accent:#6ea3ff; --accent-soft:#1f2f4d;
+  --good:#16321f; --good-ink:#8fdba8; --moved:#1b3157; --moved-ink:#9ec2ff;
+  --need:#3d2f0c; --need-ink:#ffd27a; --ff:#242a34; --ff-ink:#6f7a8a;
+  --bad:#42191a; --bad-ink:#ff9d97; --pool:#2f2147; --pool-ink:#cfa8ff;
+  --code-bg:#161a21; --active:#4a3f12; --chg:#b8860b;
+  --box:#1f2530; --box2:#242b37;
+  --code-f:#1c2b47; --code-s:#5b86d2; --hw-f:#2d281d; --hw-s:#a8925f; --mem-f:#132e2c; --mem-s:#4fb3a9;
+  --reg-f:#1b2029; --reg-s:#6c7890; --bus-f:#232831; --ptr:#a9b4c4;
+  --k-call:#a3adbd; --k-mem:#4fc3c9; --k-mmio:#6ea3ff; --k-cfg:#6fcf80; --k-dma:#b892ff; --k-irq:#ff8a5c; --k-sig:#8f99a8;
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 "Segoe UI","Microsoft JhengHei",system-ui,sans-serif;display:flex;flex-direction:column}
+code,.mono{font-family:Consolas,"Cascadia Mono",monospace}
+code{background:var(--accent-soft);border-radius:3px;padding:0 3px;font-size:.92em}
+header{padding:10px 16px 6px;border-bottom:1px solid var(--line);background:var(--panel)}
+h1{margin:0;font-size:18px;display:inline}
+header a.up{margin-right:10px;font-size:13px;color:var(--accent);text-decoration:none}
+.kindb{display:inline-block;font-size:13px;font-weight:600;border:1px solid var(--line);color:var(--mute);border-radius:3px;padding:0 6px;margin-left:8px;vertical-align:3px}
+.stamp{color:var(--mute);font-size:13px;margin-top:2px}
+.stamp b{color:var(--ink);font-weight:600}
+.warn{color:var(--need-ink)}
+details.stamp summary{cursor:pointer}
+.phases{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.phases button{border:1px solid var(--line);background:transparent;color:var(--mute);border-radius:999px;padding:2px 10px;font:inherit;font-size:13px;cursor:pointer}
+.phases button.on{background:var(--accent);border-color:var(--accent);color:#fff}
+main{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr);gap:12px;padding:12px 16px}
+main.haspic{grid-template-columns:minmax(320px,40%) minmax(0,1fr)}
+main:not(.haspic) #right{display:none}
+main.nocode #codeWrap{display:none}
+/* left column: the explanation and the lane strip on top, the code fills the rest and keeps at least 40% */
+#left{display:flex;flex-direction:column;gap:12px;min-height:0;min-width:0}
+#left>#say{flex:0 1 auto;min-height:0;overflow:auto}
+#left>#lanesWrap{flex-shrink:0}
+#left>#codeWrap{flex:1 1 0;min-height:40%}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:8px;min-height:0;min-width:0}
+.panel h2{margin:0;padding:6px 10px;font-size:13px;font-weight:600;color:var(--mute);border-bottom:1px solid var(--line)}
+#codeWrap{display:flex;flex-direction:column}
+#code{flex:1;overflow:auto;background:var(--code-bg);font:13px/1.55 Consolas,"Cascadia Mono",monospace;border-radius:0 0 8px 8px}
+.ln{display:flex;white-space:pre;padding-right:12px}
+.ln a{flex:0 0 52px;text-align:right;padding-right:10px;color:var(--mute);text-decoration:none;user-select:none}
+.ln a:hover{color:var(--accent);text-decoration:underline}
+.ln.off{opacity:.35}
+.ln.act{background:var(--active);box-shadow:inset 3px 0 0 var(--accent)}
+.gap{color:var(--mute);padding:2px 0 2px 62px;font-size:13px;border-top:1px dashed var(--line);border-bottom:1px dashed var(--line);margin:2px 0}
+#right{display:flex;flex-direction:column;gap:12px;min-height:0;min-width:0;overflow:auto}
+#right>*{flex-shrink:0}
+#say{padding:12px 14px;font-size:15px;border-left:4px solid var(--accent)}
+#say .ph{font-size:13px;color:var(--accent);font-weight:600;display:block;margin-bottom:2px}
+.bdg{display:inline-block;font-size:13px;font-weight:600;border-radius:3px;padding:0 6px;margin-left:8px;vertical-align:1px}
+.bdg.run{background:var(--good);color:var(--good-ink)} .bdg.model{background:var(--pool);color:var(--pool-ink)}
+.bdg.narr{background:var(--need);color:var(--need-ink)} .bdg.concept{background:var(--ff);color:var(--ink)}
+.bdg.lane{background:var(--accent-soft);color:var(--accent)}
+#say.ask{border-left-color:var(--need-ink);background:var(--need)}
+#say .hint{display:block;margin-top:6px;font-size:13px;color:var(--mute)}
+#say .acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+#say a.drill{display:inline-block;padding:4px 12px;border-radius:6px;background:var(--accent);color:#fff;text-decoration:none;font-size:13px}
+#say .pend{display:inline-block;padding:3px 10px;border-radius:6px;border:1px dashed var(--mute);color:var(--mute);font-size:13px}
+#say details.qa{margin-top:8px;font-size:13px}
+#say details.qa summary{cursor:pointer;color:var(--need-ink)}
+#gist{margin:6px 0 2px;font-size:14px;color:var(--ink)}
+#gist b{color:var(--accent);font-size:13px;margin-right:6px}
+#say .simple{font-size:16px;font-weight:600;line-height:1.5;margin:2px 0 6px}
+#say .analogy{font-size:13px;margin:0 0 8px;padding:6px 10px;border-radius:6px;background:var(--ff)}
+#say .analogy b{font-size:13px;color:var(--mute);margin-right:6px}
+#say .analogy .lim{display:block;margin-top:2px;color:var(--mute)}
+#say .l2{border-top:1px dashed var(--line);padding-top:6px}
+#say details.more>summary,#say details.deep>summary{cursor:pointer;font-size:13px;color:var(--accent);margin-top:6px}
+#say details.deep>div{margin-top:4px;padding:6px 10px;border-left:3px solid var(--line);font-size:14px}
+#say .cite{margin-top:6px;font-size:13px;color:var(--mute);font-family:var(--mono,monospace)}
+.depth{display:inline-flex;border:1px solid var(--line);border-radius:6px;overflow:hidden}
+.depth button{border:0;border-radius:0;padding:3px 9px;font-size:13px;background:var(--panel);color:var(--mute)}
+.depth button.on{background:var(--accent);color:#fff}
+.ans{margin-top:8px;padding:8px 10px;border-radius:6px;background:var(--good);color:var(--ink);font-size:14px;border-left:4px solid var(--good-ink)}
+.ans b.h{color:var(--good-ink);display:block;font-size:13px}
+#lanes{padding:8px 10px;display:flex}
+#laneNames{flex:0 0 auto}
+#laneStrip{flex:1;min-width:0;overflow-x:auto}
+#lanes svg{display:block}
+#lanes text{font:13px "Segoe UI","Microsoft JhengHei",sans-serif;fill:var(--mute)}
+#lanes .cur text{fill:var(--ink);font-weight:600}
+#diag{display:flex;flex-direction:column;gap:12px}
+.dwrap{overflow-x:auto;padding:8px 10px 4px}
+.dwrap svg{display:block;width:100%;min-width:600px;height:auto}
+.dlegend{display:flex;flex-wrap:wrap;gap:4px 14px;padding:0 10px 8px;font-size:13px;color:var(--mute)}
+.dlegend span{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
+svg.dg text{font-family:"Segoe UI","Microsoft JhengHei",sans-serif;fill:var(--ink)}
+svg.dg .bx rect.f{fill:var(--box);stroke:var(--line);stroke-width:1.5}
+svg.dg .bx.d1 rect.f,svg.dg .bx.d3 rect.f{fill:var(--box2)}
+svg.dg .bx.focus rect.f{stroke:var(--accent);stroke-width:2.5;fill:var(--accent-soft)}
+svg.dg .bx text.lb{font-size:13px;font-weight:600}
+svg.dg .bx.par text.lb{fill:var(--mute)}
+svg.dg text.val{font:13px Consolas,"Cascadia Mono",monospace;fill:var(--accent)}
+svg.dg rect.vbg{fill:transparent}
+svg.dg rect.vbg.chg{animation:vfl .9s}
+@keyframes vfl{0%{fill:var(--chg)}100%{fill:transparent}}
+svg.dg path.seg{stroke:var(--line);stroke-width:1}
+svg.dg path.seg.home{fill:var(--box)} svg.dg path.seg.good{fill:var(--good)} svg.dg path.seg.moved{fill:var(--moved)}
+svg.dg path.seg.need{fill:var(--need)} svg.dg path.seg.ff{fill:var(--ff)} svg.dg path.seg.bad{fill:var(--bad)} svg.dg path.seg.pool{fill:var(--pool)}
+svg.dg path.seg.hw{stroke:var(--accent);stroke-width:2.5}
+svg.dg path.seg.hr{stroke:var(--accent);stroke-width:2.5;stroke-dasharray:4 3}
+svg.dg path.seg.chg{animation:sfl .9s}
+@keyframes sfl{0%{stroke:var(--chg);stroke-width:6}100%{}}
+svg.dg text.st{font-size:13px;text-anchor:middle;fill:var(--ink)}
+svg.dg text.st.good{fill:var(--good-ink)} svg.dg text.st.moved{fill:var(--moved-ink);font-weight:700} svg.dg text.st.need{fill:var(--need-ink)}
+svg.dg text.st.ff{fill:var(--ff-ink)} svg.dg text.st.bad{fill:var(--bad-ink)} svg.dg text.st.pool{fill:var(--pool-ink)}
+svg.dg text.si{font-size:13px;text-anchor:middle;fill:var(--mute)}
+svg.dg text.ptr{font-size:13px;font-weight:700;text-anchor:middle;fill:var(--accent)}
+svg.dg text.ptr.chg{animation:pfl .9s}
+@keyframes pfl{0%{fill:var(--k-irq)}100%{}}
+svg.dg line.tick{stroke:var(--accent);stroke-width:1.5}
+svg.dg circle.rf{fill:none;stroke:var(--accent);stroke-width:2.5}
+svg.dg text.rl{font-size:13px;font-weight:600;text-anchor:middle}
+svg.dg text.rp{font:13px Consolas,monospace;text-anchor:middle;fill:var(--mute)}
+svg.dg .lk{fill:none;stroke-linecap:round;stroke-linejoin:round}
+svg.dg .lk.idle{opacity:.38}
+svg.dg .lk.dim{opacity:.12}
+svg.dg .ghost{opacity:.32}
+svg.dg .k-call{stroke:var(--k-call)} svg.dg .k-mem{stroke:var(--k-mem)} svg.dg .k-mmio{stroke:var(--k-mmio)} svg.dg .k-cfg{stroke:var(--k-cfg)}
+svg.dg .k-dma{stroke:var(--k-dma)} svg.dg .k-irq{stroke:var(--k-irq)} svg.dg .k-sig{stroke:var(--k-sig)}
+svg.dg marker path{stroke:none}
+svg.dg .m-call{fill:var(--k-call)} svg.dg .m-mem{fill:var(--k-mem)} svg.dg .m-mmio{fill:var(--k-mmio)} svg.dg .m-cfg{fill:var(--k-cfg)}
+svg.dg .m-dma{fill:var(--k-dma)} svg.dg .m-irq{fill:var(--k-irq)} svg.dg .m-sig{fill:var(--k-sig)}
+svg.dg rect.llb{fill:var(--panel);stroke-width:1.2}
+svg.dg text.llt{font-size:13px;font-weight:600;text-anchor:middle}
+/* element kinds: shape + fill + icon say what a box IS */
+svg.dg .bx.bk-group rect.f{fill:none;stroke:var(--mute);stroke-width:1.3;stroke-dasharray:7 5}
+svg.dg .bx.bk-code rect.f{fill:var(--code-f);stroke:var(--code-s)}
+svg.dg .bx.bk-hw rect.f{fill:var(--hw-f);stroke:var(--hw-s);stroke-width:2}
+svg.dg .bx.bk-hw line.pin{stroke:var(--hw-s);stroke-width:2}
+svg.dg .bx.bk-mem rect.f{fill:var(--mem-f);stroke:var(--mem-s)}
+svg.dg .bx.bk-mem line.stripe{stroke:var(--mem-s);stroke-width:1;opacity:.22}
+svg.dg .bx.bk-regs rect.f,svg.dg .bx.bk-struct rect.f{fill:var(--reg-f);stroke:var(--reg-s)}
+svg.dg .bx.bk-bus rect.f{fill:var(--bus-f);stroke:none}
+svg.dg .bx.bk-bus line.rail{stroke:var(--mute);stroke-width:3}
+svg.dg .bx.focus.k-group rect.f{fill:none}
+svg.dg .bx.focus rect.f{stroke:var(--accent)!important;stroke-width:2.5!important}
+svg.dg .ico{fill:none;stroke-width:1.4}
+svg.dg .ico.bk-code{stroke:var(--code-s)} svg.dg .ico.bk-hw{stroke:var(--hw-s)} svg.dg .ico.bk-mem{stroke:var(--mem-s)}
+svg.dg .ico.bk-regs,svg.dg .ico.bk-struct{stroke:var(--reg-s)} svg.dg .ico.bk-bus{stroke:var(--mute)} svg.dg .ico.bk-group{stroke:var(--mute)}
+svg.dg text.ict{font:700 13px Consolas,monospace}
+svg.dg text.ict.bk-code{fill:var(--code-s)} svg.dg text.ict.bk-struct{fill:var(--reg-s)}
+svg.dg line.fsep{stroke:var(--line);stroke-width:1}
+svg.dg rect.fr{fill:transparent}
+svg.dg rect.fr.good{fill:var(--good)} svg.dg rect.fr.moved{fill:var(--moved)} svg.dg rect.fr.need{fill:var(--need)} svg.dg rect.fr.ff{fill:var(--ff)}
+svg.dg rect.fr.bad{fill:var(--bad)} svg.dg rect.fr.pool{fill:var(--pool)}
+svg.dg rect.fr.hw{stroke:var(--accent);stroke-width:2} svg.dg rect.fr.hr{stroke:var(--accent);stroke-width:2;stroke-dasharray:4 3}
+svg.dg rect.fr.focus{stroke:var(--accent);stroke-width:2.5}
+svg.dg rect.fr.chg{animation:vfl .9s}
+svg.dg text.fo{font:13px Consolas,monospace;fill:var(--mute)}
+svg.dg text.fn{font-size:13px}
+svg.dg text.fv{font:13px Consolas,monospace;fill:var(--accent)}
+svg.dg text.fgap{font-size:13px;fill:var(--mute);font-style:italic}
+/* ds panel: arrays, memory layouts, nodes and pointers */
+svg.dg rect.dc{fill:var(--panel);stroke:var(--reg-s);stroke-width:1.2}
+svg.dg rect.dc.home{fill:var(--panel)} svg.dg rect.dc.good{fill:var(--good)} svg.dg rect.dc.moved{fill:var(--moved)} svg.dg rect.dc.need{fill:var(--need)}
+svg.dg rect.dc.ff{fill:var(--ff)} svg.dg rect.dc.bad{fill:var(--bad)} svg.dg rect.dc.pool{fill:var(--pool)}
+svg.dg rect.dc.hw{stroke:var(--accent);stroke-width:2.5} svg.dg rect.dc.hr{stroke:var(--accent);stroke-width:2.5;stroke-dasharray:4 3}
+svg.dg rect.dc.ghostc{fill:none;stroke-dasharray:3 3;opacity:.6}
+svg.dg rect.dc.chg{animation:sfl .9s}
+svg.dg text.ct{font:13px Consolas,monospace;text-anchor:middle;fill:var(--ink)}
+svg.dg text.ct.good{fill:var(--good-ink)} svg.dg text.ct.moved{fill:var(--moved-ink);font-weight:700} svg.dg text.ct.need{fill:var(--need-ink)}
+svg.dg text.ct.ff{fill:var(--ff-ink)} svg.dg text.ct.bad{fill:var(--bad-ink)} svg.dg text.ct.pool{fill:var(--pool-ink)}
+svg.dg text.ci{font:13px Consolas,monospace;text-anchor:middle;fill:var(--mute)}
+svg.dg text.il{font-size:13px;font-weight:600;fill:var(--mute)}
+svg.dg rect.nd{fill:var(--reg-f);stroke:var(--reg-s);stroke-width:1.3}
+svg.dg rect.nd.good{fill:var(--good)} svg.dg rect.nd.moved{fill:var(--moved)} svg.dg rect.nd.need{fill:var(--need)} svg.dg rect.nd.ff{fill:var(--ff)}
+svg.dg rect.nd.bad{fill:var(--bad)} svg.dg rect.nd.pool{fill:var(--pool)}
+svg.dg rect.nd.hw,svg.dg rect.nd.focus{stroke:var(--accent);stroke-width:2.5} svg.dg rect.nd.hr{stroke:var(--accent);stroke-width:2.5;stroke-dasharray:4 3}
+svg.dg rect.nd.nw{animation:sfl 1.2s}
+svg.dg rect.nh{fill:var(--box2)}
+svg.dg text.nt{font-size:13px;font-weight:600}
+svg.dg rect.grp{fill:none;stroke:var(--mem-s);stroke-width:1.3}
+svg.dg text.gl{font:italic 13px "Segoe UI","Microsoft JhengHei",sans-serif;fill:var(--mem-s)}
+svg.dg circle.dot{fill:var(--ptr)}
+svg.dg text.nul{font:13px Consolas,monospace;fill:var(--mute)}
+svg.dg path.pe{fill:none;stroke:var(--ptr);stroke-width:1.5}
+svg.dg path.pe.chg{stroke:var(--k-irq);stroke-width:2.6}
+svg.dg marker path.mp{fill:var(--ptr)} svg.dg marker path.mpc{fill:var(--k-irq)}
+svg.dg rect.vb{fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.2}
+svg.dg rect.vb.chg{animation:vfl .9s}
+svg.dg text.vn{font:600 13px Consolas,monospace;fill:var(--accent)}
+svg.dg rect.mrow{stroke:var(--mem-s);stroke-width:1.2;fill:var(--mem-f)}
+svg.dg rect.mrow.good{fill:var(--good)} svg.dg rect.mrow.moved{fill:var(--moved)} svg.dg rect.mrow.need{fill:var(--need)} svg.dg rect.mrow.ff{fill:var(--ff)}
+svg.dg rect.mrow.bad{fill:var(--bad)} svg.dg rect.mrow.pool{fill:var(--pool)}
+svg.dg rect.mrow.hw,svg.dg rect.mrow.focus{stroke:var(--accent);stroke-width:2.5} svg.dg rect.mrow.hr{stroke:var(--accent);stroke-width:2.5;stroke-dasharray:4 3}
+svg.dg rect.mrow.chg{animation:sfl .9s}
+svg.dg path.zig{fill:none;stroke:var(--mem-s);stroke-width:1.2}
+svg.dg rect.ifoc{fill:none;stroke:var(--accent);stroke-width:2;stroke-dasharray:6 4}
+#tablesBox>summary{cursor:pointer;padding:6px 10px;font-size:13px;font-weight:600;color:var(--mute)}
+#tablesBox[open]>summary{border-bottom:1px solid var(--line);margin-bottom:10px}
+#tablesBox.plain>summary{display:none}
+#tablesBox.panel.plain{background:none;border:none}
+#grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(340px,100%),1fr));gap:12px}
+#tablesBox:not(.plain) #grid{padding:0 10px 10px}
+#grid .wide{grid-column:1/-1}
+.pad{padding:10px;overflow-x:auto}
+table.g{border-collapse:separate;border-spacing:3px;font:13px Consolas,monospace}
+table.g th{font-weight:600;color:var(--mute);font-size:13px;padding:0 4px;text-align:center;white-space:nowrap}
+table.g th.rl{text-align:right}
+table.g td{position:relative;min-width:44px;height:26px;padding:0 6px;text-align:center;border-radius:4px;border:2px solid transparent;transition:background .25s;white-space:nowrap}
+td.good{background:var(--good);color:var(--good-ink)}
+td.moved{background:var(--moved);color:var(--moved-ink);font-weight:700}
+td.need{background:var(--need);color:var(--need-ink)}
+td.ff{background:var(--ff);color:var(--ff-ink)}
+td.bad{background:var(--bad);color:var(--bad-ink)}
+td.pool{background:var(--pool);color:var(--pool-ink)}
+td.home{color:var(--mute)}
+td.hw{border-color:var(--accent)}
+td.hr{border-color:var(--accent);border-style:dashed}
+td.chg{animation:fl .7s}
+@keyframes fl{0%{box-shadow:0 0 0 4px var(--chg)}100%{box-shadow:0 0 0 0 transparent}}
+.tag{position:absolute;top:-7px;right:-4px;font:700 13px/1 "Segoe UI",sans-serif;padding:2px 4px;border-radius:3px;color:#fff;background:#d9480f}
+.zone{font:13px "Segoe UI","Microsoft JhengHei",sans-serif;color:var(--mute);padding-left:6px;white-space:nowrap;background:none!important;text-align:left!important}
+.legend{font-size:13px;color:var(--mute);margin-top:8px}
+.dleg2{padding:0 10px 8px;margin:0}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:2px 12px;font:13px Consolas,monospace}
+.wide .kv{grid-template-columns:auto 1fr auto 1fr}
+.kv .k{color:var(--mute)} .kv .c{background:var(--active);border-radius:3px;padding:0 4px}
+footer{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 16px;border-top:1px solid var(--line);background:var(--panel)}
+footer button{border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:6px;padding:5px 12px;font:inherit;cursor:pointer}
+footer button:hover{border-color:var(--accent)}
+footer button.pri{background:var(--accent);border-color:var(--accent);color:#fff}
+footer input[type=range]{flex:1;min-width:80px;accent-color:var(--accent)}
+#count{font:13px Consolas,monospace;color:var(--mute);min-width:70px;text-align:right}
+label.tg{font-size:13px;color:var(--mute);display:flex;align-items:center;gap:4px;white-space:nowrap}
+@media (max-width:900px){
+  main,main.haspic{grid-template-columns:minmax(0,1fr);overflow:auto}
+  #left>#say{overflow:visible} #left>#codeWrap{flex:none;min-height:0}
+  #code{max-height:260px} body{height:auto}
+  .wide .kv{grid-template-columns:auto 1fr}
+}
+@media (max-width:520px){
+  header,main,footer{padding-left:16px;padding-right:16px}
+  footer button{padding:5px 8px}
+  #bPlay{display:none}
+}
+/* diagrams keep a readable minimum width and scroll sideways; say so where they overflow */
+@media (max-width:640px){
+  #diag .panel>h2::after{content:'（圖可左右滑動）';font-weight:400;color:var(--mute);margin-left:4px}
+}
+@media (prefers-reduced-motion: reduce){
+  *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition:none!important;scroll-behavior:auto!important}
+}
+</style>
+</head>
+<body>
+<header>
+  <span id="up"></span><h1 id="title"></h1><span class="kindb" id="kind"></span>
+  <details class="stamp" id="stamp"></details>
+  <div id="gist" hidden></div>
+  <div class="phases" id="phases"></div>
+</header>
+<main id="main">
+  <section id="left">
+    <div class="panel" id="say"></div>
+    <div class="panel" id="lanesWrap" hidden><h2>誰在做事（每一點 = 一步，可點擊跳轉）</h2><div id="lanes"><div id="laneNames"></div><div id="laneStrip"></div></div></div>
+    <section class="panel" id="codeWrap"><h2 id="codeTitle"></h2><div id="code"></div></section>
+  </section>
+  <section id="right">
+    <div id="diag"></div>
+    <details id="tablesBox" open><summary>資料表（數值細節，可收合）</summary><div id="grid"></div></details>
+  </section>
+</main>
+<footer>
+  <button id="bFirst" title="Home">⏮</button>
+  <button id="bPrev" title="←">◀ 上一步</button>
+  <button id="bNext" class="pri" title="→">下一步 ▶</button>
+  <button id="bPlay" title="Space">▶ 播放</button>
+  <input type="range" id="slider" min="0" value="0">
+  <span id="count"></span>
+  <span class="depth" id="depth" hidden title="淺：只看一句話　中：一句話＋機制　深：全部展開（按 D 切換）"><button data-d="1">淺</button><button data-d="2">中</button><button data-d="3">深</button></span>
+  <label class="tg"><input type="checkbox" id="predict"> 預測模式</label>
+</footer>
+<script>
+const D = {"v":3,"kind":"detail","title":"一次 write()：從 svc 到 eret","lanes":null,"panels":[{"id":"map","type":"diagram","title":"誰在做事","layout":{"boxes":[{"id":"user","label":"user 程式（EL0）","kind":"code","at":[0,0],"span":[3,1.8],"value":true},{"id":"cpu","label":"CPU 例外硬體","kind":"hw","at":[4.5,0],"span":[3,1.8],"value":true},{"id":"vec","label":"vectors（VBAR_EL1）","kind":"code","at":[9,0],"span":[3,1.8],"value":true},{"id":"entry","label":"entry.S：存／還原","kind":"code","at":[9,3.2],"span":[3,1.8],"value":true},{"id":"stack","label":"task 的 kernel stack","kind":"mem","at":[4.5,3.2],"span":[3,1.8],"value":true},{"id":"table","label":"sys_call_table[]","kind":"mem","at":[4.5,6.4],"span":[3,1.8],"value":true},{"id":"c","label":"C handler（el0_svc）","kind":"code","at":[9,6.4],"span":[3,1.8],"value":true},{"id":"fn","label":"sys_write()","kind":"code","at":[9,9.6],"span":[3,1.8],"value":true},{"id":"ubuf","label":"user 緩衝區 buf","kind":"mem","at":[4.5,9.6],"span":[3,1.8],"value":true}],"links":[{"id":"svc","from":"user","to":"cpu","kind":"signal","label":"svc"},{"id":"jump","from":"cpu","to":"vec","kind":"signal","label":"跳轉"},{"id":"br","from":"vec","to":"entry","kind":"call","label":"b"},{"id":"save","from":"entry","to":"stack","kind":"mem-w","label":"存","off":0.25},{"id":"load","from":"entry","to":"stack","kind":"mem-r","label":"讀回","off":0.75},{"id":"toc","from":"entry","to":"c","kind":"call","label":"bl"},{"id":"look","from":"c","to":"table","kind":"mem-r","label":"查表"},{"id":"call","from":"c","to":"fn","kind":"call","label":"blr"},{"id":"rd","from":"fn","to":"ubuf","kind":"mem-r","label":"讀"},{"id":"eret","from":"cpu","to":"user","kind":"signal","label":"eret"}]},"show":["user","cpu","vec","entry","stack","table","c","fn","ubuf","svc","jump","br","save","load","toc","look","call","rd","eret"]},{"id":"mem","type":"ds","title":"kernel stack 頂端的 pt_regs（共 336 bytes）"},{"id":"cpu","type":"kv","title":"CPU 暫存器","wide":true}],"fns":{"vectors":{"name":"vectors","file":"arch/arm64/kernel/entry.S","abs":"/Volumes/LinuxSrc/linux/arch/arm64/kernel/entry.S","lines":{"529":"SYM_CODE_START(vectors)","530":"    kernel_ventry    1, t, 64, sync        // Synchronous EL1t","531":"    kernel_ventry    1, t, 64, irq        // IRQ EL1t","532":"    kernel_ventry    1, t, 64, fiq        // FIQ EL1t","533":"    kernel_ventry    1, t, 64, error        // Error EL1t","534":"","535":"    kernel_ventry    1, h, 64, sync        // Synchronous EL1h","536":"    kernel_ventry    1, h, 64, irq        // IRQ EL1h","537":"    kernel_ventry    1, h, 64, fiq        // FIQ EL1h","538":"    kernel_ventry    1, h, 64, error        // Error EL1h","539":"","540":"    kernel_ventry    0, t, 64, sync        // Synchronous 64-bit EL0","541":"    kernel_ventry    0, t, 64, irq        // IRQ 64-bit EL0","542":"    kernel_ventry    0, t, 64, fiq        // FIQ 64-bit EL0","543":"    kernel_ventry    0, t, 64, error        // Error 64-bit EL0","544":"","545":"    kernel_ventry    0, t, 32, sync        // Synchronous 32-bit EL0","546":"    kernel_ventry    0, t, 32, irq        // IRQ 32-bit EL0","547":"    kernel_ventry    0, t, 32, fiq        // FIQ 32-bit EL0","548":"    kernel_ventry    0, t, 32, error        // Error 32-bit EL0","549":"SYM_CODE_END(vectors)"},"off":[]},"ventry":{"name":"kernel_ventry 巨集","file":"arch/arm64/kernel/entry.S","abs":"/Volumes/LinuxSrc/linux/arch/arm64/kernel/entry.S","lines":{"39":"    .macro kernel_ventry, el:req, ht:req, regsize:req, label:req","40":"    .align 7","41":".Lventry_start\\@:","42":"    .if    \\el == 0","43":"    /*","44":"     * This must be the first instruction of the EL0 vector entries. It is","45":"     * skipped by the trampoline vectors, to trigger the cleanup.","46":"     */","47":"    b    .Lskip_tramp_vectors_cleanup\\@","48":"    .if    \\regsize == 64","49":"    mrs    x30, tpidrro_el0","50":"    msr    tpidrro_el0, xzr","51":"    .else","52":"    mov    x30, xzr","53":"    .endif","54":".Lskip_tramp_vectors_cleanup\\@:","55":"    .endif","56":"","57":"    sub    sp, sp, #PT_REGS_SIZE","58":"    /*","59":"     * Test whether the SP has overflowed, without corrupting a GPR.","60":"     * Task and IRQ stacks are aligned so that SP & (1 \u003c\u003c THREAD_SHIFT)","61":"     * should always be zero.","62":"     */","63":"    add    sp, sp, x0            // sp' = sp + x0","64":"    sub    x0, sp, x0            // x0' = sp' - x0 = (sp + x0) - x0 = sp","65":"    tbnz    x0, #THREAD_SHIFT, 0f","66":"    sub    x0, sp, x0            // x0'' = sp' - x0' = (sp + x0) - sp = x0","67":"    sub    sp, sp, x0            // sp'' = sp' - x0 = (sp + x0) - x0 = sp","68":"    b    el\\el\\ht\\()_\\regsize\\()_\\label"},"off":[]},"kentry":{"name":"kernel_entry 巨集","file":"arch/arm64/kernel/entry.S","abs":"/Volumes/LinuxSrc/linux/arch/arm64/kernel/entry.S","lines":{"208":"    .macro    kernel_entry, el, regsize = 64","209":"    .if    \\el == 0","210":"    alternative_insn nop, SET_PSTATE_DIT(1), ARM64_HAS_DIT","211":"    .endif","212":"    .if    \\regsize == 32","213":"    mov    w0, w0                // zero upper 32 bits of x0","214":"    .endif","215":"    stp    x0, x1, [sp, #16 * 0]","216":"    stp    x2, x3, [sp, #16 * 1]","217":"    stp    x4, x5, [sp, #16 * 2]","218":"    stp    x6, x7, [sp, #16 * 3]","219":"    stp    x8, x9, [sp, #16 * 4]","220":"    stp    x10, x11, [sp, #16 * 5]","221":"    stp    x12, x13, [sp, #16 * 6]","222":"    stp    x14, x15, [sp, #16 * 7]","223":"    stp    x16, x17, [sp, #16 * 8]","224":"    stp    x18, x19, [sp, #16 * 9]","225":"    stp    x20, x21, [sp, #16 * 10]","226":"    stp    x22, x23, [sp, #16 * 11]","227":"    stp    x24, x25, [sp, #16 * 12]","228":"    stp    x26, x27, [sp, #16 * 13]","229":"    stp    x28, x29, [sp, #16 * 14]","230":"","231":"    .if    \\el == 0","232":"    clear_gp_regs","233":"    mrs    x21, sp_el0","234":"    ldr_this_cpu    tsk, __entry_task, x20","235":"    msr    sp_el0, tsk","236":"","237":"    /*","238":"     * Ensure MDSCR_EL1.SS is clear, since we can unmask debug exceptions","239":"     * when scheduling.","240":"     */","241":"    ldr    x19, [tsk, #TSK_TI_FLAGS]","242":"    disable_step_tsk x19, x20","243":"","244":"    /* Check for asynchronous tag check faults in user space */","245":"    ldr    x0, [tsk, THREAD_SCTLR_USER]","246":"    check_mte_async_tcf x22, x23, x0","247":"","248":"#ifdef CONFIG_ARM64_PTR_AUTH","249":"alternative_if ARM64_HAS_ADDRESS_AUTH","250":"    /*","251":"     * Enable IA for in-kernel PAC if the task had it disabled. Although","252":"     * this could be implemented with an unconditional MRS which would avoid","253":"     * a load, this was measured to be slower on Cortex-A75 and Cortex-A76.","254":"     *","255":"     * Install the kernel IA key only if IA was enabled in the task. If IA","256":"     * was disabled on kernel exit then we would have left the kernel IA","257":"     * installed so there is no need to install it again.","258":"     */","259":"    tbz    x0, SCTLR_ELx_ENIA_SHIFT, 1f","260":"    __ptrauth_keys_install_kernel_nosync tsk, x20, x22, x23","261":"    b    2f","262":"1:","263":"    mrs    x0, sctlr_el1","264":"    orr    x0, x0, SCTLR_ELx_ENIA","265":"    msr    sctlr_el1, x0","266":"2:","267":"alternative_else_nop_endif","268":"#endif","269":"","270":"    apply_ssbd 1, x22, x23","271":"","272":"    mte_set_kernel_gcr x22, x23","273":"","274":"    /*","275":"     * Any non-self-synchronizing system register updates required for","276":"     * kernel entry should be placed before this point.","277":"     */","278":"alternative_if ARM64_MTE","279":"    isb","280":"    b    1f","281":"alternative_else_nop_endif","282":"alternative_if ARM64_HAS_ADDRESS_AUTH","283":"    isb","284":"alternative_else_nop_endif","285":"1:","286":"","287":"    scs_load_current_base","288":"    .else","289":"    add    x21, sp, #PT_REGS_SIZE","290":"    get_current_task tsk","291":"    pcpu_gprs_entry    tsk, sp, x0","292":"    .endif /* \\el == 0 */","293":"    mrs    x22, elr_el1","294":"    mrs    x23, spsr_el1","295":"    stp    lr, x21, [sp, #S_LR]","296":"","297":"    /*","298":"     * Create a metadata frame record. The unwinder will use this to","299":"     * identify and unwind exception boundaries.","300":"     */","301":"    stp    xzr, xzr, [sp, #S_STACKFRAME]","302":"    .if \\el == 0","303":"    mov    x0, #FRAME_META_TYPE_FINAL","304":"    .else","305":"    mov    x0, #FRAME_META_TYPE_PT_REGS","306":"    .endif","307":"    str    x0, [sp, #S_STACKFRAME_TYPE]","308":"    add    x29, sp, #S_STACKFRAME","309":"","310":"#ifdef CONFIG_ARM64_SW_TTBR0_PAN","311":"alternative_if_not ARM64_HAS_PAN","312":"    bl    __swpan_entry_el\\el","313":"alternative_else_nop_endif","314":"#endif","315":"","316":"    stp    x22, x23, [sp, #S_PC]","317":"","318":"    /* Not in a syscall by default (el0_svc overwrites for real syscall) */","319":"    .if    \\el == 0","320":"    mov    w21, #NO_SYSCALL","321":"    str    w21, [sp, #S_SYSCALLNO]","322":"    .endif","323":"","324":"#ifdef CONFIG_ARM64_PSEUDO_NMI","325":"alternative_if_not ARM64_HAS_GIC_PRIO_MASKING"},"off":[311,312,313,325]},"eh":{"name":"entry_handler 巨集","file":"arch/arm64/kernel/entry.S","abs":"/Volumes/LinuxSrc/linux/arch/arm64/kernel/entry.S","lines":{"580":"    .macro entry_handler el:req, ht:req, regsize:req, label:req","581":"SYM_CODE_START_LOCAL(el\\el\\ht\\()_\\regsize\\()_\\label)","582":"    kernel_entry \\el, \\regsize","583":"    mov    x0, sp","584":"    bl    el\\el\\ht\\()_\\regsize\\()_\\label\\()_handler","585":"    .if \\el == 0","586":"    b    ret_to_user","587":"    .else","588":"    b    ret_to_kernel","589":"    .endif","590":"SYM_CODE_END(el\\el\\ht\\()_\\regsize\\()_\\label)"},"off":[]},"kexit":{"name":"kernel_exit 巨集","file":"arch/arm64/kernel/entry.S","abs":"/Volumes/LinuxSrc/linux/arch/arm64/kernel/entry.S","lines":{"347":"    .macro    kernel_exit, el","348":"    .if    \\el != 0","349":"    pcpu_gprs_exit    tsk, sp, x0","350":"    .endif","351":"","352":"#ifdef CONFIG_ARM64_PSEUDO_NMI","353":"alternative_if_not ARM64_HAS_GIC_PRIO_MASKING","354":"    b    .Lskip_pmr_restore\\@","355":"alternative_else_nop_endif","356":"","357":"    ldr    w20, [sp, #S_PMR]","358":"    msr_s    SYS_ICC_PMR_EL1, x20","359":"","360":"    /* Ensure priority change is seen by redistributor */","361":"alternative_if_not ARM64_HAS_GIC_PRIO_RELAXED_SYNC","362":"    dsb    sy","363":"alternative_else_nop_endif","364":"","365":".Lskip_pmr_restore\\@:","366":"#endif","367":"","368":"    ldp    x21, x22, [sp, #S_PC]        // load ELR, SPSR","369":"","370":"#ifdef CONFIG_ARM64_SW_TTBR0_PAN","371":"alternative_if_not ARM64_HAS_PAN","372":"    bl    __swpan_exit_el\\el","373":"alternative_else_nop_endif","374":"#endif","375":"","376":"    .if    \\el == 0","377":"    ldr    x23, [sp, #S_SP]        // load return stack pointer","378":"    msr    sp_el0, x23","379":"    tst    x22, #PSR_MODE32_BIT        // native task?","380":"    b.eq    3f","381":"","382":"#ifdef CONFIG_ARM64_ERRATUM_845719","383":"alternative_if ARM64_WORKAROUND_845719","384":"#ifdef CONFIG_PID_IN_CONTEXTIDR","385":"    mrs    x29, contextidr_el1","386":"    msr    contextidr_el1, x29","387":"#else","388":"    msr contextidr_el1, xzr","389":"#endif","390":"alternative_else_nop_endif","391":"#endif","392":"3:","393":"    /* Ignore asynchronous tag check faults in the uaccess routines */","394":"    ldr    x0, [tsk, THREAD_SCTLR_USER]","395":"    clear_mte_async_tcf x0","396":"","397":"#ifdef CONFIG_ARM64_PTR_AUTH","398":"alternative_if ARM64_HAS_ADDRESS_AUTH","399":"    /*","400":"     * IA was enabled for in-kernel PAC. Disable it now if needed, or","401":"     * alternatively install the user's IA. All other per-task keys and","402":"     * SCTLR bits were updated on task switch.","403":"     *","404":"     * No kernel C function calls after this.","405":"     */","406":"    tbz    x0, SCTLR_ELx_ENIA_SHIFT, 1f","407":"    __ptrauth_keys_install_user tsk, x0, x1, x2","408":"    b    2f","409":"1:","410":"    mrs    x0, sctlr_el1","411":"    bic    x0, x0, SCTLR_ELx_ENIA","412":"    msr    sctlr_el1, x0","413":"2:","414":"alternative_else_nop_endif","415":"#endif","416":"","417":"    mte_set_user_gcr tsk, x0, x1","418":"","419":"    apply_ssbd 0, x0, x1","420":"    .endif","421":"","422":"    msr    elr_el1, x21            // set up the return data","423":"    msr    spsr_el1, x22","424":"    ldp    x0, x1, [sp, #16 * 0]","425":"    ldp    x2, x3, [sp, #16 * 1]","426":"    ldp    x4, x5, [sp, #16 * 2]","427":"    ldp    x6, x7, [sp, #16 * 3]","428":"    ldp    x8, x9, [sp, #16 * 4]","429":"    ldp    x10, x11, [sp, #16 * 5]","430":"    ldp    x12, x13, [sp, #16 * 6]","431":"    ldp    x14, x15, [sp, #16 * 7]","432":"    ldp    x16, x17, [sp, #16 * 8]","433":"    ldp    x18, x19, [sp, #16 * 9]","434":"    ldp    x20, x21, [sp, #16 * 10]","435":"    ldp    x22, x23, [sp, #16 * 11]","436":"    ldp    x24, x25, [sp, #16 * 12]","437":"    ldp    x26, x27, [sp, #16 * 13]","438":"    ldp    x28, x29, [sp, #16 * 14]","439":"","440":"    .if    \\el == 0","441":"#ifdef CONFIG_UNMAP_KERNEL_AT_EL0","442":"    alternative_insn \"b .L_skip_tramp_exit_\\@\", nop, ARM64_UNMAP_KERNEL_AT_EL0","443":"","444":"    msr    far_el1, x29","445":"","446":"    ldr_this_cpu    x30, this_cpu_vector, x29","447":"    tramp_alias    x29, tramp_exit","448":"    msr        vbar_el1, x30        // install vector table","449":"    ldr        lr, [sp, #S_LR]        // restore x30","450":"    add        sp, sp, #PT_REGS_SIZE    // restore sp","451":"    br        x29","452":"","453":".L_skip_tramp_exit_\\@:","454":"#endif","455":"    .endif","456":"","457":"    ldr    lr, [sp, #S_LR]","458":"    add    sp, sp, #PT_REGS_SIZE        // restore sp","459":"","460":"    .if \\el == 0","461":"    /* This must be after the last explicit memory access */","462":"alternative_if ARM64_WORKAROUND_SPECULATIVE_UNPRIV_LOAD","463":"    tlbi    vale1, xzr","464":"    dsb    nsh","465":"alternative_else_nop_endif","466":"    .else","467":"    /* Ensure any device/NC reads complete */","468":"    alternative_insn nop, \"dmb sy\", ARM64_WORKAROUND_1508412","469":"    .endif","470":"","471":"    eret"},"off":[353,354,355,356,357,358,359,360,361,362,363,364,365,371,372,373,385,386]},"rtu":{"name":"ret_to_user","file":"arch/arm64/kernel/entry.S","abs":"/Volumes/LinuxSrc/linux/arch/arm64/kernel/entry.S","lines":{"620":"SYM_CODE_START_LOCAL(ret_to_user)","621":"    ldr    x19, [tsk, #TSK_TI_FLAGS]    // re-check for single-step","622":"    enable_step_tsk x19, x2","623":"#ifdef CONFIG_KSTACK_ERASE","624":"    bl    stackleak_erase_on_task_stack","625":"#endif","626":"    kernel_exit 0","627":"SYM_CODE_END(ret_to_user)"},"off":[624]},"sync":{"name":"el0t_64_sync_handler()","file":"arch/arm64/kernel/entry-common.c","abs":"/Volumes/LinuxSrc/linux/arch/arm64/kernel/entry-common.c","lines":{"810":"asmlinkage void noinstr el0t_64_sync_handler(struct pt_regs *regs)","811":"{","812":"    unsigned long esr = read_sysreg(esr_el1);","813":"","814":"    switch (ESR_ELx_EC(esr)) {","815":"    case ESR_ELx_EC_SVC64:","816":"        el0_svc(regs);","817":"        break;","818":"    case ESR_ELx_EC_DABT_LOW:","819":"        el0_da(regs, esr);","820":"        break;","821":"    case ESR_ELx_EC_IABT_LOW:","822":"        el0_ia(regs, esr);","823":"        break;","824":"    case ESR_ELx_EC_FP_ASIMD:","825":"        el0_fpsimd_acc(regs, esr);","826":"        break;","827":"    case ESR_ELx_EC_SVE:","828":"        el0_sve_acc(regs, esr);","829":"        break;","830":"    case ESR_ELx_EC_SME:","831":"        el0_sme_acc(regs, esr);","832":"        break;","833":"    case ESR_ELx_EC_FP_EXC64:","834":"        el0_fpsimd_exc(regs, esr);","835":"        break;","836":"    case ESR_ELx_EC_SYS64:","837":"    case ESR_ELx_EC_WFx:","838":"        el0_sys(regs, esr);","839":"        break;","840":"    case ESR_ELx_EC_SP_ALIGN:","841":"        el0_sp(regs, esr);","842":"        break;","843":"    case ESR_ELx_EC_PC_ALIGN:","844":"        el0_pc(regs, esr);","845":"        break;","846":"    case ESR_ELx_EC_UNKNOWN:","847":"        el0_undef(regs, esr);","848":"        break;","849":"    case ESR_ELx_EC_BTI:","850":"        el0_bti(regs);","851":"        break;","852":"    case ESR_ELx_EC_MOPS:","853":"        el0_mops(regs, esr);","854":"        break;","855":"    case ESR_ELx_EC_GCS:","856":"        el0_gcs(regs, esr);","857":"        break;","858":"    case ESR_ELx_EC_BREAKPT_LOW:","859":"        el0_breakpt(regs, esr);","860":"        break;","861":"    case ESR_ELx_EC_SOFTSTP_LOW:","862":"        el0_softstp(regs, esr);","863":"        break;","864":"    case ESR_ELx_EC_WATCHPT_LOW:","865":"        el0_watchpt(regs, esr);","866":"        break;","867":"    case ESR_ELx_EC_BRK64:","868":"        el0_brk64(regs, esr);","869":"        break;","870":"    case ESR_ELx_EC_FPAC:","871":"        el0_fpac(regs, esr);","872":"        break;","873":"    default:","874":"        el0_inv(regs, esr);","875":"    }","876":"}"},"off":[]},"svc":{"name":"el0_svc()","file":"arch/arm64/kernel/entry-common.c","abs":"/Volumes/LinuxSrc/linux/arch/arm64/kernel/entry-common.c","lines":{"791":"static void noinstr el0_svc(struct pt_regs *regs)","792":"{","793":"    arm64_syscall_enter_from_user_mode(regs);","794":"    cortex_a76_erratum_1463225_svc_handler();","795":"    fpsimd_syscall_enter();","796":"    local_daif_restore(DAIF_PROCCTX);","797":"    do_el0_svc(regs);","798":"    arm64_syscall_exit_to_user_mode(regs);","799":"    fpsimd_syscall_exit();","800":"}"},"off":[]},"exitc":{"name":"arm64_syscall_exit_to_user_mode()","file":"arch/arm64/kernel/entry-common.c","abs":"/Volumes/LinuxSrc/linux/arch/arm64/kernel/entry-common.c","lines":{"144":"static __always_inline void arm64_syscall_exit_to_user_mode(struct pt_regs *regs)","145":"{","146":"    local_irq_disable();","147":"    syscall_exit_to_user_mode_prepare(regs);","148":"    local_daif_mask();","149":"    sme_exit_to_user_mode();","150":"    mte_check_tfsr_exit();","151":"    exit_to_user_mode();","152":"}"},"off":[]},"common":{"name":"el0_svc_common()","file":"arch/arm64/kernel/syscall.c","abs":"/Volumes/LinuxSrc/linux/arch/arm64/kernel/syscall.c","lines":{"62":"static void el0_svc_common(struct pt_regs *regs, int scno, int sc_nr,","63":"               const syscall_fn_t syscall_table[])","64":"{","65":"    unsigned long flags = read_thread_flags();","66":"","67":"    regs->orig_x0 = regs->regs[0];","68":"    regs->syscallno = scno;","69":"","70":"    /*","71":"     * BTI note:","72":"     * The architecture does not guarantee that SPSR.BTYPE is zero","73":"     * on taking an SVC, so we could return to userspace with a","74":"     * non-zero BTYPE after the syscall.","75":"     *","76":"     * This shouldn't matter except when userspace is explicitly","77":"     * doing something stupid, such as setting PROT_BTI on a page","78":"     * that lacks conforming BTI/PACIxSP instructions, falling","79":"     * through from one executable page to another with differing","80":"     * PROT_BTI, or messing with BTYPE via ptrace: in such cases,","81":"     * userspace should not be surprised if a SIGILL occurs on","82":"     * syscall return.","83":"     *","84":"     * So, don't touch regs->pstate & PSR_BTYPE_MASK here.","85":"     * (Similarly for HVC and SMC elsewhere.)","86":"     */","87":"","88":"    if (unlikely(flags & _TIF_MTE_ASYNC_FAULT)) {","89":"        /*","90":"         * Process the asynchronous tag check fault before the actual","91":"         * syscall. do_notify_resume() will send a signal to userspace","92":"         * before the syscall is restarted.","93":"         */","94":"        syscall_set_return_value(current, regs, -ERESTARTNOINTR, 0);","95":"        return;","96":"    }","97":"","98":"    if (has_syscall_work(flags)) {","99":"        /*","100":"         * The de-facto standard way to skip a system call using ptrace","101":"         * is to set the system call to -1 (NO_SYSCALL) and set x0 to a","102":"         * suitable error code for consumption by userspace. However,","103":"         * this cannot be distinguished from a user-issued syscall(-1)","104":"         * and so we must set x0 to -ENOSYS here in case the tracer doesn't","105":"         * issue the skip and we fall into trace_exit with x0 preserved.","106":"         *","107":"         * This is slightly odd because it also means that if a tracer","108":"         * sets the system call number to -1 but does not initialise x0,","109":"         * then x0 will be preserved for all system calls apart from a","110":"         * user-issued syscall(-1). However, requesting a skip and not","111":"         * setting the return value is unlikely to do anything sensible","112":"         * anyway.","113":"         */","114":"        if (scno == NO_SYSCALL)","115":"            syscall_set_return_value(current, regs, -ENOSYS, 0);","116":"        scno = syscall_trace_enter(regs);","117":"        if (scno == NO_SYSCALL)","118":"            goto trace_exit;","119":"    }","120":"","121":"    invoke_syscall(regs, scno, sc_nr, syscall_table);","122":"","123":"    /*","124":"     * The tracing status may have changed under our feet, so we have to","125":"     * check again. However, if we were tracing entry, then we always trace","126":"     * exit regardless, as the old entry assembly did.","127":"     */","128":"    if (!has_syscall_work(flags) && !IS_ENABLED(CONFIG_DEBUG_RSEQ)) {","129":"        flags = read_thread_flags();","130":"        if (!has_syscall_work(flags) && !(flags & _TIF_SINGLESTEP))","131":"            return;","132":"    }","133":"","134":"trace_exit:","135":"    syscall_trace_exit(regs);","136":"}"},"off":[]},"invoke":{"name":"invoke_syscall()","file":"arch/arm64/kernel/syscall.c","abs":"/Volumes/LinuxSrc/linux/arch/arm64/kernel/syscall.c","lines":{"38":"static void invoke_syscall(struct pt_regs *regs, unsigned int scno,","39":"               unsigned int sc_nr,","40":"               const syscall_fn_t syscall_table[])","41":"{","42":"    long ret;","43":"","44":"    add_random_kstack_offset();","45":"","46":"    if (likely(scno \u003c sc_nr)) {","47":"        syscall_fn_t syscall_fn;","48":"        syscall_fn = syscall_table[array_index_nospec(scno, sc_nr)];","49":"        ret = __invoke_syscall(regs, syscall_fn);","50":"    } else {","51":"        ret = do_ni_syscall(regs, scno);","52":"    }","53":"","54":"    syscall_set_return_value(current, regs, 0, ret);","55":"}"},"off":[]},"write":{"name":"sys_write()","file":"fs/read_write.c","abs":"/Volumes/LinuxSrc/linux/fs/read_write.c","lines":{"727":"SYSCALL_DEFINE3(write, unsigned int, fd, const char __user *, buf,","728":"        size_t, count)","729":"{","730":"    return ksys_write(fd, buf, count);","731":"}"},"off":[]},"ksys":{"name":"ksys_write()","file":"fs/read_write.c","abs":"/Volumes/LinuxSrc/linux/fs/read_write.c","lines":{"708":"ssize_t ksys_write(unsigned int fd, const char __user *buf, size_t count)","709":"{","710":"    CLASS(fd_pos, f)(fd);","711":"    ssize_t ret = -EBADF;","712":"","713":"    if (!fd_empty(f)) {","714":"        loff_t pos, *ppos = file_ppos(fd_file(f));","715":"        if (ppos) {","716":"            pos = *ppos;","717":"            ppos = &pos;","718":"        }","719":"        ret = vfs_write(fd_file(f), buf, count, ppos);","720":"        if (ret >= 0 && ppos)","721":"            fd_file(f)->f_pos = pos;","722":"    }","723":"","724":"    return ret;","725":"}"},"off":[]}},"steps":[{"ph":"① 硬體：svc","fn":"vectors","line":540,"text":"\u003ccode>write(1, buf, 6)\u003c/code> 的系統呼叫號碼 64 放在 \u003ccode>x8\u003c/code>，參數在 \u003ccode>x0\u003c/code>–\u003ccode>x2\u003c/code>。執行 \u003ccode>svc #0\u003c/code>：CPU 把下一條指令位址存進 \u003ccode>ELR_EL1\u003c/code>、PSTATE 存進 \u003ccode>SPSR_EL1\u003c/code>、原因存進 \u003ccode>ESR_EL1\u003c/code>，升到 EL1，遮住中斷，換用 \u003ccode>SP_EL1\u003c/code>。","exec":"model","short":"svc","simple":"使用者程式發出請求，CPU 記下回程資訊並升高權限。","deep":"硬體沒有存任何通用暫存器。量到 \u003ccode>ELR_EL1=0x4155a4\u003c/code>、\u003ccode>SPSR_EL1=0x20000000\u003c/code>、\u003ccode>ESR_EL1=0x56000000\u003c/code>（EC=0x15）。","P":{"map":{"active":["svc"],"focus":["cpu"],"values":{"user":"停住","cpu":"EL1","vec":"—","entry":"—","stack":"pt_regs 未寫","table":"—","c":"—","fn":"—","ubuf":"6 bytes"}},"mem":{"items":[{"id":"s","shape":"memory","label":"位移（byte）","rows":[{"id":"r0","at":0,"size":8,"label":"regs[0]（x0）","val":"舊內容","cls":"ff"},{"id":"r1","at":8,"size":8,"label":"regs[1]（x1）","val":"舊內容","cls":"ff"},{"id":"r2","at":16,"size":8,"label":"regs[2]（x2）","val":"舊內容","cls":"ff"},{"id":"mid","at":24,"size":40,"label":"regs[3..7]","val":"","cls":"home"},{"id":"r8","at":64,"size":8,"label":"regs[8]（x8）","val":"舊內容","cls":"ff"},{"id":"mid2","at":72,"size":176,"label":"regs[9..30]","val":"","cls":"home"},{"id":"sp","at":248,"size":8,"label":"sp","val":"舊內容","cls":"ff"},{"id":"pc","at":256,"size":8,"label":"pc","val":"舊內容","cls":"ff"},{"id":"pstate","at":264,"size":8,"label":"pstate","val":"舊內容","cls":"ff"},{"id":"orig","at":272,"size":8,"label":"orig_x0","val":"舊內容","cls":"ff"},{"id":"nr","at":280,"size":4,"label":"syscallno","val":"舊內容","cls":"ff"},{"id":"rest","at":284,"size":52,"label":"其他欄位","val":"","cls":"home"},{"id":"top","at":336,"size":16,"label":"stack 頂端（超出 pt_regs）","val":"","cls":"ff"}],"ptrs":{"SP_EL1":336}}],"focus":["s/top"]},"cpu":{"EL":"EL1","DAIF":"遮住","SP":"SP_EL1＝stack 頂端","SP_EL0":"user sp","ELR_EL1":"0x4155a4","SPSR_EL1":"0x20000000","ESR_EL1":"0x56000000","x0":"1","x1":"buf","x2":"6","x8":"64","PC":"VBAR_EL1+0x400"}}},{"ph":"② 進入：存暫存器","fn":"ventry","line":57,"text":"PC 在 \u003ccode>vectors+0x400\u003c/code> 這一格（EL0、64-bit、同步例外）。第一件事是 \u003ccode>sp -= 336\u003c/code>，預留一份 \u003ccode>pt_regs\u003c/code>。","exec":"run","short":"留空間","simple":"先在 kernel 自己的 stack 上挖一塊空間。","P":{"map":{"active":["jump"],"focus":["vec"],"values":{"user":"停住","cpu":"EL1","vec":"0x400 那一格","entry":"—","stack":"pt_regs 未寫","table":"—","c":"—","fn":"—","ubuf":"6 bytes"}},"mem":{"items":[{"id":"s","shape":"memory","label":"位移（byte）","rows":[{"id":"r0","at":0,"size":8,"label":"regs[0]（x0）","val":"舊內容","cls":"ff"},{"id":"r1","at":8,"size":8,"label":"regs[1]（x1）","val":"舊內容","cls":"ff"},{"id":"r2","at":16,"size":8,"label":"regs[2]（x2）","val":"舊內容","cls":"ff"},{"id":"mid","at":24,"size":40,"label":"regs[3..7]","val":"","cls":"home"},{"id":"r8","at":64,"size":8,"label":"regs[8]（x8）","val":"舊內容","cls":"ff"},{"id":"mid2","at":72,"size":176,"label":"regs[9..30]","val":"","cls":"home"},{"id":"sp","at":248,"size":8,"label":"sp","val":"舊內容","cls":"ff"},{"id":"pc","at":256,"size":8,"label":"pc","val":"舊內容","cls":"ff"},{"id":"pstate","at":264,"size":8,"label":"pstate","val":"舊內容","cls":"ff"},{"id":"orig","at":272,"size":8,"label":"orig_x0","val":"舊內容","cls":"ff"},{"id":"nr","at":280,"size":4,"label":"syscallno","val":"舊內容","cls":"ff"},{"id":"rest","at":284,"size":52,"label":"其他欄位","val":"","cls":"home"},{"id":"top","at":336,"size":16,"label":"stack 頂端（超出 pt_regs）","val":"","cls":"ff"}],"ptrs":{"SP_EL1":0}}],"focus":[]},"cpu":{"EL":"EL1","DAIF":"遮住","SP":"pt_regs 開頭","SP_EL0":"user sp","ELR_EL1":"0x4155a4","SPSR_EL1":"0x20000000","ESR_EL1":"0x56000000","x0":"1","x1":"buf","x2":"6","x8":"64","PC":"VBAR_EL1+0x400"}}},{"ph":"② 進入：存暫存器","fn":"ventry","line":65,"text":"\u003ccode>tbnz\u003c/code> 檢查 \u003ccode>sp\u003c/code> 的 bit 14。合法的 stack 上它是 0，所以往下跳到 \u003ccode>el0t_64_sync\u003c/code>。","exec":"run","ask":"為什麼檢查一個 bit 就能知道 stack 有沒有溢位？","answer":"stack 大小 16 KiB、對齊 32 KiB。範圍內位址的 bit 14 是 0，往下掉出去就變 1。","short":"查溢位","simple":"確認空間沒有超出 stack。","cite":[{"file":"arch/arm64/include/asm/memory.h","abs":"/Volumes/LinuxSrc/linux/arch/arm64/include/asm/memory.h","has":"#define THREAD_ALIGN","line":138,"approx":null}],"P":{"map":{"active":[],"focus":["vec"],"values":{"user":"停住","cpu":"EL1","vec":"0x400 那一格","entry":"—","stack":"pt_regs 未寫","table":"—","c":"—","fn":"—","ubuf":"6 bytes"}},"mem":{"items":[{"id":"s","shape":"memory","label":"位移（byte）","rows":[{"id":"r0","at":0,"size":8,"label":"regs[0]（x0）","val":"舊內容","cls":"ff"},{"id":"r1","at":8,"size":8,"label":"regs[1]（x1）","val":"舊內容","cls":"ff"},{"id":"r2","at":16,"size":8,"label":"regs[2]（x2）","val":"舊內容","cls":"ff"},{"id":"mid","at":24,"size":40,"label":"regs[3..7]","val":"","cls":"home"},{"id":"r8","at":64,"size":8,"label":"regs[8]（x8）","val":"舊內容","cls":"ff"},{"id":"mid2","at":72,"size":176,"label":"regs[9..30]","val":"","cls":"home"},{"id":"sp","at":248,"size":8,"label":"sp","val":"舊內容","cls":"ff"},{"id":"pc","at":256,"size":8,"label":"pc","val":"舊內容","cls":"ff"},{"id":"pstate","at":264,"size":8,"label":"pstate","val":"舊內容","cls":"ff"},{"id":"orig","at":272,"size":8,"label":"orig_x0","val":"舊內容","cls":"ff"},{"id":"nr","at":280,"size":4,"label":"syscallno","val":"舊內容","cls":"ff"},{"id":"rest","at":284,"size":52,"label":"其他欄位","val":"","cls":"home"},{"id":"top","at":336,"size":16,"label":"stack 頂端（超出 pt_regs）","val":"","cls":"ff"}],"ptrs":{"SP_EL1":0}}],"focus":[]},"cpu":{"EL":"EL1","DAIF":"遮住","SP":"pt_regs 開頭","SP_EL0":"user sp","ELR_EL1":"0x4155a4","SPSR_EL1":"0x20000000","ESR_EL1":"0x56000000","x0":"1","x1":"buf","x2":"6","x8":"64","PC":"VBAR_EL1+0x400"}}},{"ph":"② 進入：存暫存器","fn":"kentry","line":215,"text":"\u003ccode>kernel_entry 0\u003c/code> 用一串 \u003ccode>stp\u003c/code> 把 \u003ccode>x0\u003c/code>–\u003ccode>x29\u003c/code> 寫進 \u003ccode>pt_regs\u003c/code>。","exec":"run","short":"存 GPR","simple":"把使用者的暫存器抄下來。","P":{"map":{"active":["br","save"],"focus":["stack"],"values":{"user":"停住","cpu":"EL1","vec":"—","entry":"kernel_entry","stack":"pt_regs 有效","table":"—","c":"—","fn":"—","ubuf":"6 bytes"}},"mem":{"items":[{"id":"s","shape":"memory","label":"位移（byte）","rows":[{"id":"r0","at":0,"size":8,"label":"regs[0]（x0）","val":"1","cls":"good"},{"id":"r1","at":8,"size":8,"label":"regs[1]（x1）","val":"buf","cls":"good"},{"id":"r2","at":16,"size":8,"label":"regs[2]（x2）","val":"6","cls":"good"},{"id":"mid","at":24,"size":40,"label":"regs[3..7]","val":"","cls":"home"},{"id":"r8","at":64,"size":8,"label":"regs[8]（x8）","val":"64","cls":"good"},{"id":"mid2","at":72,"size":176,"label":"regs[9..30]","val":"","cls":"home"},{"id":"sp","at":248,"size":8,"label":"sp","val":"舊內容","cls":"ff"},{"id":"pc","at":256,"size":8,"label":"pc","val":"舊內容","cls":"ff"},{"id":"pstate","at":264,"size":8,"label":"pstate","val":"舊內容","cls":"ff"},{"id":"orig","at":272,"size":8,"label":"orig_x0","val":"舊內容","cls":"ff"},{"id":"nr","at":280,"size":4,"label":"syscallno","val":"舊內容","cls":"ff"},{"id":"rest","at":284,"size":52,"label":"其他欄位","val":"","cls":"home"},{"id":"top","at":336,"size":16,"label":"stack 頂端（超出 pt_regs）","val":"","cls":"ff"}],"ptrs":{"SP_EL1":0}}],"focus":["s/r0","s/r1","s/r2","s/r8"]},"cpu":{"EL":"EL1","DAIF":"遮住","SP":"pt_regs 開頭","SP_EL0":"user sp","ELR_EL1":"0x4155a4","SPSR_EL1":"0x20000000","ESR_EL1":"0x56000000","x0":"1","x1":"buf","x2":"6","x8":"64","PC":"VBAR_EL1+0x400"}}},{"ph":"② 進入：存暫存器","fn":"kentry","line":232,"text":"存完之後 \u003ccode>clear_gp_regs\u003c/code> 把 \u003ccode>x0\u003c/code>–\u003ccode>x29\u003c/code> 清成 0。之後要參數只能從 \u003ccode>pt_regs\u003c/code> 讀。","exec":"run","short":"清 GPR","simple":"抄完就把暫存器清乾淨。","P":{"map":{"active":[],"focus":["entry"],"values":{"user":"停住","cpu":"EL1","vec":"—","entry":"清暫存器","stack":"pt_regs 有效","table":"—","c":"—","fn":"—","ubuf":"6 bytes"}},"mem":{"items":[{"id":"s","shape":"memory","label":"位移（byte）","rows":[{"id":"r0","at":0,"size":8,"label":"regs[0]（x0）","val":"1","cls":"good"},{"id":"r1","at":8,"size":8,"label":"regs[1]（x1）","val":"buf","cls":"good"},{"id":"r2","at":16,"size":8,"label":"regs[2]（x2）","val":"6","cls":"good"},{"id":"mid","at":24,"size":40,"label":"regs[3..7]","val":"","cls":"home"},{"id":"r8","at":64,"size":8,"label":"regs[8]（x8）","val":"64","cls":"good"},{"id":"mid2","at":72,"size":176,"label":"regs[9..30]","val":"","cls":"home"},{"id":"sp","at":248,"size":8,"label":"sp","val":"舊內容","cls":"ff"},{"id":"pc","at":256,"size":8,"label":"pc","val":"舊內容","cls":"ff"},{"id":"pstate","at":264,"size":8,"label":"pstate","val":"舊內容","cls":"ff"},{"id":"orig","at":272,"size":8,"label":"orig_x0","val":"舊內容","cls":"ff"},{"id":"nr","at":280,"size":4,"label":"syscallno","val":"舊內容","cls":"ff"},{"id":"rest","at":284,"size":52,"label":"其他欄位","val":"","cls":"home"},{"id":"top","at":336,"size":16,"label":"stack 頂端（超出 pt_regs）","val":"","cls":"ff"}],"ptrs":{"SP_EL1":0}}],"focus":[]},"cpu":{"EL":"EL1","DAIF":"遮住","SP":"pt_regs 開頭","SP_EL0":"user sp","ELR_EL1":"0x4155a4","SPSR_EL1":"0x20000000","ESR_EL1":"0x56000000","x0":"0（已清）","x1":"0（已清）","x2":"0（已清）","x8":"0（已清）","PC":"VBAR_EL1+0x400"}}},{"ph":"② 進入：存暫存器","fn":"kentry","line":235,"text":"EL1 用不到 \u003ccode>SP_EL0\u003c/code>：先把 user sp 讀到 \u003ccode>x21\u003c/code>，再把 \u003ccode>current\u003c/code> 寫進 \u003ccode>SP_EL0\u003c/code>。","exec":"run","short":"裝 current","simple":"借一個閒置的暫存器記住目前是哪個任務。","deep":"量到進入 C 之後 \u003ccode>SP_EL0\u003c/code> 就是目前任務的 \u003ccode>task_struct\u003c/code>。","P":{"map":{"active":[],"focus":["entry"],"values":{"user":"停住","cpu":"EL1","vec":"—","entry":"裝 current","stack":"pt_regs 有效","table":"—","c":"—","fn":"—","ubuf":"6 bytes"}},"mem":{"items":[{"id":"s","shape":"memory","label":"位移（byte）","rows":[{"id":"r0","at":0,"size":8,"label":"regs[0]（x0）","val":"1","cls":"good"},{"id":"r1","at":8,"size":8,"label":"regs[1]（x1）","val":"buf","cls":"good"},{"id":"r2","at":16,"size":8,"label":"regs[2]（x2）","val":"6","cls":"good"},{"id":"mid","at":24,"size":40,"label":"regs[3..7]","val":"","cls":"home"},{"id":"r8","at":64,"size":8,"label":"regs[8]（x8）","val":"64","cls":"good"},{"id":"mid2","at":72,"size":176,"label":"regs[9..30]","val":"","cls":"home"},{"id":"sp","at":248,"size":8,"label":"sp","val":"舊內容","cls":"ff"},{"id":"pc","at":256,"size":8,"label":"pc","val":"舊內容","cls":"ff"},{"id":"pstate","at":264,"size":8,"label":"pstate","val":"舊內容","cls":"ff"},{"id":"orig","at":272,"size":8,"label":"orig_x0","val":"舊內容","cls":"ff"},{"id":"nr","at":280,"size":4,"label":"syscallno","val":"舊內容","cls":"ff"},{"id":"rest","at":284,"size":52,"label":"其他欄位","val":"","cls":"home"},{"id":"top","at":336,"size":16,"label":"stack 頂端（超出 pt_regs）","val":"","cls":"ff"}],"ptrs":{"SP_EL1":0}}],"focus":[]},"cpu":{"EL":"EL1","DAIF":"遮住","SP":"pt_regs 開頭","SP_EL0":"current（task_struct）","ELR_EL1":"0x4155a4","SPSR_EL1":"0x20000000","ESR_EL1":"0x56000000","x0":"0（已清）","x1":"0（已清）","x2":"0（已清）","x8":"0（已清）","PC":"VBAR_EL1+0x400"}}},{"ph":"② 進入：存暫存器","fn":"kentry","line":295,"text":"\u003ccode>x21\u003c/code>（user sp）和 \u003ccode>lr\u003c/code> 寫進 \u003ccode>pt_regs\u003c/code>。","exec":"run","short":"存 sp","simple":"使用者的 stack 位置也抄下來。","P":{"map":{"active":["save"],"focus":["stack"],"values":{"user":"停住","cpu":"EL1","vec":"—","entry":"存 sp","stack":"pt_regs 有效","table":"—","c":"—","fn":"—","ubuf":"6 bytes"}},"mem":{"items":[{"id":"s","shape":"memory","label":"位移（byte）","rows":[{"id":"r0","at":0,"size":8,"label":"regs[0]（x0）","val":"1","cls":"good"},{"id":"r1","at":8,"size":8,"label":"regs[1]（x1）","val":"buf","cls":"good"},{"id":"r2","at":16,"size":8,"label":"regs[2]（x2）","val":"6","cls":"good"},{"id":"mid","at":24,"size":40,"label":"regs[3..7]","val":"","cls":"home"},{"id":"r8","at":64,"size":8,"label":"regs[8]（x8）","val":"64","cls":"good"},{"id":"mid2","at":72,"size":176,"label":"regs[9..30]","val":"","cls":"home"},{"id":"sp","at":248,"size":8,"label":"sp","val":"user sp","cls":"good"},{"id":"pc","at":256,"size":8,"label":"pc","val":"0x4155a4","cls":"good"},{"id":"pstate","at":264,"size":8,"label":"pstate","val":"0x20000000","cls":"good"},{"id":"orig","at":272,"size":8,"label":"orig_x0","val":"舊內容","cls":"ff"},{"id":"nr","at":280,"size":4,"label":"syscallno","val":"舊內容","cls":"ff"},{"id":"rest","at":284,"size":52,"label":"其他欄位","val":"","cls":"home"},{"id":"top","at":336,"size":16,"label":"stack 頂端（超出 pt_regs）","val":"","cls":"ff"}],"ptrs":{"SP_EL1":0}}],"focus":["s/sp"]},"cpu":{"EL":"EL1","DAIF":"遮住","SP":"pt_regs 開頭","SP_EL0":"current（task_struct）","ELR_EL1":"0x4155a4","SPSR_EL1":"0x20000000","ESR_EL1":"0x56000000","x0":"0（已清）","x1":"0（已清）","x2":"0（已清）","x8":"0（已清）","PC":"VBAR_EL1+0x400"}}},{"ph":"② 進入：存暫存器","fn":"kentry","line":316,"text":"\u003ccode>ELR_EL1\u003c/code> 和 \u003ccode>SPSR_EL1\u003c/code> 寫進 \u003ccode>regs->pc\u003c/code>、\u003ccode>regs->pstate\u003c/code>。系統暫存器只有一份，之後再來一個例外就會蓋掉。","exec":"run","short":"存 pc","simple":"回程資訊也要搬到 stack 上。","P":{"map":{"active":["save"],"focus":["stack"],"values":{"user":"停住","cpu":"EL1","vec":"—","entry":"存 ELR/SPSR","stack":"pt_regs 有效","table":"—","c":"—","fn":"—","ubuf":"6 bytes"}},"mem":{"items":[{"id":"s","shape":"memory","label":"位移（byte）","rows":[{"id":"r0","at":0,"size":8,"label":"regs[0]（x0）","val":"1","cls":"good"},{"id":"r1","at":8,"size":8,"label":"regs[1]（x1）","val":"buf","cls":"good"},{"id":"r2","at":16,"size":8,"label":"regs[2]（x2）","val":"6","cls":"good"},{"id":"mid","at":24,"size":40,"label":"regs[3..7]","val":"","cls":"home"},{"id":"r8","at":64,"size":8,"label":"regs[8]（x8）","val":"64","cls":"good"},{"id":"mid2","at":72,"size":176,"label":"regs[9..30]","val":"","cls":"home"},{"id":"sp","at":248,"size":8,"label":"sp","val":"user sp","cls":"good"},{"id":"pc","at":256,"size":8,"label":"pc","val":"0x4155a4","cls":"good"},{"id":"pstate","at":264,"size":8,"label":"pstate","val":"0x20000000","cls":"good"},{"id":"orig","at":272,"size":8,"label":"orig_x0","val":"舊內容","cls":"ff"},{"id":"nr","at":280,"size":4,"label":"syscallno","val":"舊內容","cls":"ff"},{"id":"rest","at":284,"size":52,"label":"其他欄位","val":"","cls":"home"},{"id":"top","at":336,"size":16,"label":"stack 頂端（超出 pt_regs）","val":"","cls":"ff"}],"ptrs":{"SP_EL1":0}}],"focus":["s/pc","s/pstate"]},"cpu":{"EL":"EL1","DAIF":"遮住","SP":"pt_regs 開頭","SP_EL0":"current（task_struct）","ELR_EL1":"0x4155a4","SPSR_EL1":"0x20000000","ESR_EL1":"0x56000000","x0":"0（已清）","x1":"0（已清）","x2":"0（已清）","x8":"0（已清）","PC":"VBAR_EL1+0x400"}}},{"ph":"② 進入：存暫存器","fn":"kentry","line":321,"text":"\u003ccode>syscallno\u003c/code> 先填 \u003ccode>NO_SYSCALL\u003c/code>（-1）。是系統呼叫的話，後面才改。","exec":"run","short":"預設 -1","simple":"先假設這不是系統呼叫。","P":{"map":{"active":["save"],"focus":["stack"],"values":{"user":"停住","cpu":"EL1","vec":"—","entry":"填 -1","stack":"pt_regs 有效","table":"—","c":"—","fn":"—","ubuf":"6 bytes"}},"mem":{"items":[{"id":"s","shape":"memory","label":"位移（byte）","rows":[{"id":"r0","at":0,"size":8,"label":"regs[0]（x0）","val":"1","cls":"good"},{"id":"r1","at":8,"size":8,"label":"regs[1]（x1）","val":"buf","cls":"good"},{"id":"r2","at":16,"size":8,"label":"regs[2]（x2）","val":"6","cls":"good"},{"id":"mid","at":24,"size":40,"label":"regs[3..7]","val":"","cls":"home"},{"id":"r8","at":64,"size":8,"label":"regs[8]（x8）","val":"64","cls":"good"},{"id":"mid2","at":72,"size":176,"label":"regs[9..30]","val":"","cls":"home"},{"id":"sp","at":248,"size":8,"label":"sp","val":"user sp","cls":"good"},{"id":"pc","at":256,"size":8,"label":"pc","val":"0x4155a4","cls":"good"},{"id":"pstate","at":264,"size":8,"label":"pstate","val":"0x20000000","cls":"good"},{"id":"orig","at":272,"size":8,"label":"orig_x0","val":"舊內容","cls":"ff"},{"id":"nr","at":280,"size":4,"label":"syscallno","val":"-1","cls":"good"},{"id":"rest","at":284,"size":52,"label":"其他欄位","val":"","cls":"home"},{"id":"top","at":336,"size":16,"label":"stack 頂端（超出 pt_regs）","val":"","cls":"ff"}],"ptrs":{"SP_EL1":0}}],"focus":["s/nr"]},"cpu":{"EL":"EL1","DAIF":"遮住","SP":"pt_regs 開頭","SP_EL0":"current（task_struct）","ELR_EL1":"0x4155a4","SPSR_EL1":"0x20000000","ESR_EL1":"0x56000000","x0":"0（已清）","x1":"0（已清）","x2":"0（已清）","x8":"0（已清）","PC":"VBAR_EL1+0x400"}}},{"ph":"② 進入：存暫存器","fn":"eh","line":583,"text":"\u003ccode>x0 = sp\u003c/code>，呼叫 \u003ccode>el0t_64_sync_handler(regs)\u003c/code>。組語到此為止。","exec":"run","short":"進 C","simple":"把存好的那塊交給 C 程式。","P":{"map":{"active":["toc"],"focus":["c"],"values":{"user":"停住","cpu":"EL1","vec":"—","entry":"—","stack":"pt_regs 有效","table":"—","c":"regs","fn":"—","ubuf":"6 bytes"}},"mem":{"items":[{"id":"s","shape":"memory","label":"位移（byte）","rows":[{"id":"r0","at":0,"size":8,"label":"regs[0]（x0）","val":"1","cls":"good"},{"id":"r1","at":8,"size":8,"label":"regs[1]（x1）","val":"buf","cls":"good"},{"id":"r2","at":16,"size":8,"label":"regs[2]（x2）","val":"6","cls":"good"},{"id":"mid","at":24,"size":40,"label":"regs[3..7]","val":"","cls":"home"},{"id":"r8","at":64,"size":8,"label":"regs[8]（x8）","val":"64","cls":"good"},{"id":"mid2","at":72,"size":176,"label":"regs[9..30]","val":"","cls":"home"},{"id":"sp","at":248,"size":8,"label":"sp","val":"user sp","cls":"good"},{"id":"pc","at":256,"size":8,"label":"pc","val":"0x4155a4","cls":"good"},{"id":"pstate","at":264,"size":8,"label":"pstate","val":"0x20000000","cls":"good"},{"id":"orig","at":272,"size":8,"label":"orig_x0","val":"舊內容","cls":"ff"},{"id":"nr","at":280,"size":4,"label":"syscallno","val":"-1","cls":"good"},{"id":"rest","at":284,"size":52,"label":"其他欄位","val":"","cls":"home"},{"id":"top","at":336,"size":16,"label":"stack 頂端（超出 pt_regs）","val":"","cls":"ff"}],"ptrs":{"SP_EL1":0}}],"focus":[]},"cpu":{"EL":"EL1","DAIF":"遮住","SP":"pt_regs 開頭","SP_EL0":"current（task_struct）","ELR_EL1":"0x4155a4","SPSR_EL1":"0x20000000","ESR_EL1":"0x56000000","x0":"regs（= sp）","x1":"0（已清）","x2":"0（已清）","x8":"0（已清）","PC":"kernel 的 C 程式"}}},{"ph":"③ C：分派與執行","fn":"sync","line":812,"text":"讀 \u003ccode>ESR_EL1\u003c/code>，取 EC 欄位。","exec":"run","short":"讀原因","simple":"看是什麼原因進來的。","P":{"map":{"active":[],"focus":["c"],"values":{"user":"停住","cpu":"EL1","vec":"—","entry":"—","stack":"pt_regs 有效","table":"—","c":"EC=0x15","fn":"—","ubuf":"6 bytes"}},"mem":{"items":[{"id":"s","shape":"memory","label":"位移（byte）","rows":[{"id":"r0","at":0,"size":8,"label":"regs[0]（x0）","val":"1","cls":"good"},{"id":"r1","at":8,"size":8,"label":"regs[1]（x1）","val":"buf","cls":"good"},{"id":"r2","at":16,"size":8,"label":"regs[2]（x2）","val":"6","cls":"good"},{"id":"mid","at":24,"size":40,"label":"regs[3..7]","val":"","cls":"home"},{"id":"r8","at":64,"size":8,"label":"regs[8]（x8）","val":"64","cls":"good"},{"id":"mid2","at":72,"size":176,"label":"regs[9..30]","val":"","cls":"home"},{"id":"sp","at":248,"size":8,"label":"sp","val":"user sp","cls":"good"},{"id":"pc","at":256,"size":8,"label":"pc","val":"0x4155a4","cls":"good"},{"id":"pstate","at":264,"size":8,"label":"pstate","val":"0x20000000","cls":"good"},{"id":"orig","at":272,"size":8,"label":"orig_x0","val":"舊內容","cls":"ff"},{"id":"nr","at":280,"size":4,"label":"syscallno","val":"-1","cls":"good"},{"id":"rest","at":284,"size":52,"label":"其他欄位","val":"","cls":"home"},{"id":"top","at":336,"size":16,"label":"stack 頂端（超出 pt_regs）","val":"","cls":"ff"}],"ptrs":{"SP_EL1":0}}],"focus":[]},"cpu":{"EL":"EL1","DAIF":"遮住","SP":"pt_regs 開頭","SP_EL0":"current（task_struct）","ELR_EL1":"0x4155a4","SPSR_EL1":"0x20000000","ESR_EL1":"0x56000000","x0":"regs（= sp）","x1":"0（已清）","x2":"0（已清）","x8":"0（已清）","PC":"kernel 的 C 程式"}}},{"ph":"③ C：分派與執行","fn":"sync","line":816,"text":"EC 是 \u003ccode>0x15\u003c/code>（64-bit SVC）：進 \u003ccode>el0_svc()\u003c/code>。page fault 會走同一個入口、不同的 case。","exec":"run","short":"SVC","simple":"是系統呼叫，走系統呼叫那條路。","P":{"map":{"active":[],"focus":["c"],"values":{"user":"停住","cpu":"EL1","vec":"—","entry":"—","stack":"pt_regs 有效","table":"—","c":"el0_svc","fn":"—","ubuf":"6 bytes"}},"mem":{"items":[{"id":"s","shape":"memory","label":"位移（byte）","rows":[{"id":"r0","at":0,"size":8,"label":"regs[0]（x0）","val":"1","cls":"good"},{"id":"r1","at":8,"size":8,"label":"regs[1]（x1）","val":"buf","cls":"good"},{"id":"r2","at":16,"size":8,"label":"regs[2]（x2）","val":"6","cls":"good"},{"id":"mid","at":24,"size":40,"label":"regs[3..7]","val":"","cls":"home"},{"id":"r8","at":64,"size":8,"label":"regs[8]（x8）","val":"64","cls":"good"},{"id":"mid2","at":72,"size":176,"label":"regs[9..30]","val":"","cls":"home"},{"id":"sp","at":248,"size":8,"label":"sp","val":"user sp","cls":"good"},{"id":"pc","at":256,"size":8,"label":"pc","val":"0x4155a4","cls":"good"},{"id":"pstate","at":264,"size":8,"label":"pstate","val":"0x20000000","cls":"good"},{"id":"orig","at":272,"size":8,"label":"orig_x0","val":"舊內容","cls":"ff"},{"id":"nr","at":280,"size":4,"label":"syscallno","val":"-1","cls":"good"},{"id":"rest","at":284,"size":52,"label":"其他欄位","val":"","cls":"home"},{"id":"top","at":336,"size":16,"label":"stack 頂端（超出 pt_regs）","val":"","cls":"ff"}],"ptrs":{"SP_EL1":0}}],"focus":[]},"cpu":{"EL":"EL1","DAIF":"遮住","SP":"pt_regs 開頭","SP_EL0":"current（task_struct）","ELR_EL1":"0x4155a4","SPSR_EL1":"0x20000000","ESR_EL1":"0x56000000","x0":"regs（= sp）","x1":"0（已清）","x2":"0（已清）","x8":"0（已清）","PC":"kernel 的 C 程式"}}},{"ph":"③ C：分派與執行","fn":"svc","line":793,"text":"\u003ccode>enter_from_user_mode\u003c/code> 先告訴 lockdep、context tracking 和 tracing：現在在 kernel 了。","exec":"run","short":"記帳","simple":"先讓 kernel 內部的記錄知道狀態改了。","P":{"map":{"active":[],"focus":["c"],"values":{"user":"停住","cpu":"EL1","vec":"—","entry":"—","stack":"pt_regs 有效","table":"—","c":"記帳","fn":"—","ubuf":"6 bytes"}},"mem":{"items":[{"id":"s","shape":"memory","label":"位移（byte）","rows":[{"id":"r0","at":0,"size":8,"label":"regs[0]（x0）","val":"1","cls":"good"},{"id":"r1","at":8,"size":8,"label":"regs[1]（x1）","val":"buf","cls":"good"},{"id":"r2","at":16,"size":8,"label":"regs[2]（x2）","val":"6","cls":"good"},{"id":"mid","at":24,"size":40,"label":"regs[3..7]","val":"","cls":"home"},{"id":"r8","at":64,"size":8,"label":"regs[8]（x8）","val":"64","cls":"good"},{"id":"mid2","at":72,"size":176,"label":"regs[9..30]","val":"","cls":"home"},{"id":"sp","at":248,"size":8,"label":"sp","val":"user sp","cls":"good"},{"id":"pc","at":256,"size":8,"label":"pc","val":"0x4155a4","cls":"good"},{"id":"pstate","at":264,"size":8,"label":"pstate","val":"0x20000000","cls":"good"},{"id":"orig","at":272,"size":8,"label":"orig_x0","val":"舊內容","cls":"ff"},{"id":"nr","at":280,"size":4,"label":"syscallno","val":"-1","cls":"good"},{"id":"rest","at":284,"size":52,"label":"其他欄位","val":"","cls":"home"},{"id":"top","at":336,"size":16,"label":"stack 頂端（超出 pt_regs）","val":"","cls":"ff"}],"ptrs":{"SP_EL1":0}}],"focus":[]},"cpu":{"EL":"EL1","DAIF":"遮住","SP":"pt_regs 開頭","SP_EL0":"current（task_struct）","ELR_EL1":"0x4155a4","SPSR_EL1":"0x20000000","ESR_EL1":"0x56000000","x0":"regs（= sp）","x1":"0（已清）","x2":"0（已清）","x8":"0（已清）","PC":"kernel 的 C 程式"}}},{"ph":"③ C：分派與執行","fn":"svc","line":796,"text":"記帳完成才打開中斷。從這裡起這段可以被中斷、被 preempt。","exec":"run","short":"開中斷","simple":"狀態記好了，重新允許中斷。","P":{"map":{"active":[],"focus":["cpu"],"values":{"user":"停住","cpu":"EL1","vec":"—","entry":"—","stack":"pt_regs 有效","table":"—","c":"可被打斷","fn":"—","ubuf":"6 bytes"}},"mem":{"items":[{"id":"s","shape":"memory","label":"位移（byte）","rows":[{"id":"r0","at":0,"size":8,"label":"regs[0]（x0）","val":"1","cls":"good"},{"id":"r1","at":8,"size":8,"label":"regs[1]（x1）","val":"buf","cls":"good"},{"id":"r2","at":16,"size":8,"label":"regs[2]（x2）","val":"6","cls":"good"},{"id":"mid","at":24,"size":40,"label":"regs[3..7]","val":"","cls":"home"},{"id":"r8","at":64,"size":8,"label":"regs[8]（x8）","val":"64","cls":"good"},{"id":"mid2","at":72,"size":176,"label":"regs[9..30]","val":"","cls":"home"},{"id":"sp","at":248,"size":8,"label":"sp","val":"user sp","cls":"good"},{"id":"pc","at":256,"size":8,"label":"pc","val":"0x4155a4","cls":"good"},{"id":"pstate","at":264,"size":8,"label":"pstate","val":"0x20000000","cls":"good"},{"id":"orig","at":272,"size":8,"label":"orig_x0","val":"舊內容","cls":"ff"},{"id":"nr","at":280,"size":4,"label":"syscallno","val":"-1","cls":"good"},{"id":"rest","at":284,"size":52,"label":"其他欄位","val":"","cls":"home"},{"id":"top","at":336,"size":16,"label":"stack 頂端（超出 pt_regs）","val":"","cls":"ff"}],"ptrs":{"SP_EL1":0}}],"focus":[]},"cpu":{"EL":"EL1","DAIF":"中斷開著","SP":"pt_regs 開頭","SP_EL0":"current（task_struct）","ELR_EL1":"0x4155a4","SPSR_EL1":"0x20000000","ESR_EL1":"0x56000000","x0":"regs（= sp）","x1":"0（已清）","x2":"0（已清）","x8":"0（已清）","PC":"kernel 的 C 程式"}}},{"ph":"③ C：分派與執行","fn":"common","line":67,"text":"\u003ccode>orig_x0 = regs[0]\u003c/code>、\u003ccode>syscallno = regs[8]\u003c/code>。\u003ccode>regs[0]\u003c/code> 等一下要放回傳值，第一個參數得另存一份給 restart 用。","exec":"run","short":"orig_x0","simple":"回傳值會蓋掉第一個參數，所以先備份。","P":{"map":{"active":[],"focus":["stack"],"values":{"user":"停住","cpu":"EL1","vec":"—","entry":"—","stack":"pt_regs 有效","table":"—","c":"nr=64","fn":"—","ubuf":"6 bytes"}},"mem":{"items":[{"id":"s","shape":"memory","label":"位移（byte）","rows":[{"id":"r0","at":0,"size":8,"label":"regs[0]（x0）","val":"1","cls":"good"},{"id":"r1","at":8,"size":8,"label":"regs[1]（x1）","val":"buf","cls":"good"},{"id":"r2","at":16,"size":8,"label":"regs[2]（x2）","val":"6","cls":"good"},{"id":"mid","at":24,"size":40,"label":"regs[3..7]","val":"","cls":"home"},{"id":"r8","at":64,"size":8,"label":"regs[8]（x8）","val":"64","cls":"good"},{"id":"mid2","at":72,"size":176,"label":"regs[9..30]","val":"","cls":"home"},{"id":"sp","at":248,"size":8,"label":"sp","val":"user sp","cls":"good"},{"id":"pc","at":256,"size":8,"label":"pc","val":"0x4155a4","cls":"good"},{"id":"pstate","at":264,"size":8,"label":"pstate","val":"0x20000000","cls":"good"},{"id":"orig","at":272,"size":8,"label":"orig_x0","val":"1","cls":"good"},{"id":"nr","at":280,"size":4,"label":"syscallno","val":"64","cls":"good"},{"id":"rest","at":284,"size":52,"label":"其他欄位","val":"","cls":"home"},{"id":"top","at":336,"size":16,"label":"stack 頂端（超出 pt_regs）","val":"","cls":"ff"}],"ptrs":{"SP_EL1":0}}],"focus":["s/orig","s/nr"]},"cpu":{"EL":"EL1","DAIF":"中斷開著","SP":"pt_regs 開頭","SP_EL0":"current（task_struct）","ELR_EL1":"0x4155a4","SPSR_EL1":"0x20000000","ESR_EL1":"0x56000000","x0":"regs（= sp）","x1":"0（已清）","x2":"0（已清）","x8":"0（已清）","PC":"kernel 的 C 程式"}}},{"ph":"③ C：分派與執行","fn":"common","line":98,"text":"看 thread flags 有沒有 \u003ccode>_TIF_SYSCALL_WORK\u003c/code>（seccomp、ptrace、audit、tracepoint）。本例沒有，直接分派。","exec":"run","short":"查旗標","simple":"沒有人要旁聽這次請求。","P":{"map":{"active":[],"focus":["c"],"values":{"user":"停住","cpu":"EL1","vec":"—","entry":"—","stack":"pt_regs 有效","table":"—","c":"flags 乾淨","fn":"—","ubuf":"6 bytes"}},"mem":{"items":[{"id":"s","shape":"memory","label":"位移（byte）","rows":[{"id":"r0","at":0,"size":8,"label":"regs[0]（x0）","val":"1","cls":"good"},{"id":"r1","at":8,"size":8,"label":"regs[1]（x1）","val":"buf","cls":"good"},{"id":"r2","at":16,"size":8,"label":"regs[2]（x2）","val":"6","cls":"good"},{"id":"mid","at":24,"size":40,"label":"regs[3..7]","val":"","cls":"home"},{"id":"r8","at":64,"size":8,"label":"regs[8]（x8）","val":"64","cls":"good"},{"id":"mid2","at":72,"size":176,"label":"regs[9..30]","val":"","cls":"home"},{"id":"sp","at":248,"size":8,"label":"sp","val":"user sp","cls":"good"},{"id":"pc","at":256,"size":8,"label":"pc","val":"0x4155a4","cls":"good"},{"id":"pstate","at":264,"size":8,"label":"pstate","val":"0x20000000","cls":"good"},{"id":"orig","at":272,"size":8,"label":"orig_x0","val":"1","cls":"good"},{"id":"nr","at":280,"size":4,"label":"syscallno","val":"64","cls":"good"},{"id":"rest","at":284,"size":52,"label":"其他欄位","val":"","cls":"home"},{"id":"top","at":336,"size":16,"label":"stack 頂端（超出 pt_regs）","val":"","cls":"ff"}],"ptrs":{"SP_EL1":0}}],"focus":[]},"cpu":{"EL":"EL1","DAIF":"中斷開著","SP":"pt_regs 開頭","SP_EL0":"current（task_struct）","ELR_EL1":"0x4155a4","SPSR_EL1":"0x20000000","ESR_EL1":"0x56000000","x0":"regs（= sp）","x1":"0（已清）","x2":"0（已清）","x8":"0（已清）","PC":"kernel 的 C 程式"}}},{"ph":"③ C：分派與執行","fn":"invoke","line":48,"text":"64 小於表的大小，用 \u003ccode>array_index_nospec()\u003c/code> 夾住索引後取出函式指標，呼叫它。","exec":"run","ask":"已經有 \u003ccode>scno &lt; sc_nr\u003c/code> 的 \u003ccode>if\u003c/code>，為什麼還要 \u003ccode>array_index_nospec\u003c/code>？","answer":"CPU 可能在比較完成前就推測執行，用超界的號碼去讀表。它用資料相依把推測中的索引也壓回範圍內。","short":"查表","simple":"用號碼查出要執行的函式。","deep":"B1 上表有 473 項，\u003ccode>sys_call_table[64]\u003c/code> 是 \u003ccode>__arm64_sys_write\u003c/code>。","P":{"map":{"active":["look","call"],"focus":["table"],"values":{"user":"停住","cpu":"EL1","vec":"—","entry":"—","stack":"pt_regs 有效","table":"[64]","c":"nr=64","fn":"進入","ubuf":"6 bytes"}},"mem":{"items":[{"id":"s","shape":"memory","label":"位移（byte）","rows":[{"id":"r0","at":0,"size":8,"label":"regs[0]（x0）","val":"1","cls":"good"},{"id":"r1","at":8,"size":8,"label":"regs[1]（x1）","val":"buf","cls":"good"},{"id":"r2","at":16,"size":8,"label":"regs[2]（x2）","val":"6","cls":"good"},{"id":"mid","at":24,"size":40,"label":"regs[3..7]","val":"","cls":"home"},{"id":"r8","at":64,"size":8,"label":"regs[8]（x8）","val":"64","cls":"good"},{"id":"mid2","at":72,"size":176,"label":"regs[9..30]","val":"","cls":"home"},{"id":"sp","at":248,"size":8,"label":"sp","val":"user sp","cls":"good"},{"id":"pc","at":256,"size":8,"label":"pc","val":"0x4155a4","cls":"good"},{"id":"pstate","at":264,"size":8,"label":"pstate","val":"0x20000000","cls":"good"},{"id":"orig","at":272,"size":8,"label":"orig_x0","val":"1","cls":"good"},{"id":"nr","at":280,"size":4,"label":"syscallno","val":"64","cls":"good"},{"id":"rest","at":284,"size":52,"label":"其他欄位","val":"","cls":"home"},{"id":"top","at":336,"size":16,"label":"stack 頂端（超出 pt_regs）","val":"","cls":"ff"}],"ptrs":{"SP_EL1":0}}],"focus":[]},"cpu":{"EL":"EL1","DAIF":"中斷開著","SP":"pt_regs 開頭","SP_EL0":"current（task_struct）","ELR_EL1":"0x4155a4","SPSR_EL1":"0x20000000","ESR_EL1":"0x56000000","x0":"regs（= sp）","x1":"0（已清）","x2":"0（已清）","x8":"0（已清）","PC":"kernel 的 C 程式"}}},{"ph":"③ C：分派與執行","fn":"write","line":730,"text":"wrapper 從 \u003ccode>pt_regs\u003c/code> 取參數：\u003ccode>fd\u003c/code> 讀 \u003ccode>orig_x0\u003c/code>，\u003ccode>buf\u003c/code> 和 \u003ccode>count\u003c/code> 讀 \u003ccode>regs[1]\u003c/code>、\u003ccode>regs[2]\u003c/code>。","exec":"run","short":"取參數","simple":"參數從剛才抄下的那份讀。","cite":[{"file":"arch/arm64/include/asm/syscall_wrapper.h","abs":"/Volumes/LinuxSrc/linux/arch/arm64/include/asm/syscall_wrapper.h","has":"define SC_ARM64_REGS_TO_ARGS","line":49,"approx":49}],"P":{"map":{"active":[],"focus":["fn","stack"],"values":{"user":"停住","cpu":"EL1","vec":"—","entry":"—","stack":"pt_regs 有效","table":"—","c":"—","fn":"fd=1 count=6","ubuf":"6 bytes"}},"mem":{"items":[{"id":"s","shape":"memory","label":"位移（byte）","rows":[{"id":"r0","at":0,"size":8,"label":"regs[0]（x0）","val":"1","cls":"good"},{"id":"r1","at":8,"size":8,"label":"regs[1]（x1）","val":"buf","cls":"good"},{"id":"r2","at":16,"size":8,"label":"regs[2]（x2）","val":"6","cls":"good"},{"id":"mid","at":24,"size":40,"label":"regs[3..7]","val":"","cls":"home"},{"id":"r8","at":64,"size":8,"label":"regs[8]（x8）","val":"64","cls":"good"},{"id":"mid2","at":72,"size":176,"label":"regs[9..30]","val":"","cls":"home"},{"id":"sp","at":248,"size":8,"label":"sp","val":"user sp","cls":"good"},{"id":"pc","at":256,"size":8,"label":"pc","val":"0x4155a4","cls":"good"},{"id":"pstate","at":264,"size":8,"label":"pstate","val":"0x20000000","cls":"good"},{"id":"orig","at":272,"size":8,"label":"orig_x0","val":"1","cls":"good"},{"id":"nr","at":280,"size":4,"label":"syscallno","val":"64","cls":"good"},{"id":"rest","at":284,"size":52,"label":"其他欄位","val":"","cls":"home"},{"id":"top","at":336,"size":16,"label":"stack 頂端（超出 pt_regs）","val":"","cls":"ff"}],"ptrs":{"SP_EL1":0}}],"focus":["s/orig","s/r1","s/r2"]},"cpu":{"EL":"EL1","DAIF":"中斷開著","SP":"pt_regs 開頭","SP_EL0":"current（task_struct）","ELR_EL1":"0x4155a4","SPSR_EL1":"0x20000000","ESR_EL1":"0x56000000","x0":"regs（= sp）","x1":"0（已清）","x2":"0（已清）","x8":"0（已清）","PC":"kernel 的 C 程式"}}},{"ph":"③ C：分派與執行","fn":"ksys","line":719,"text":"\u003ccode>ksys_write()\u003c/code> 找到 fd 1 的 \u003ccode>struct file\u003c/code>，交給 \u003ccode>vfs_write()\u003c/code>。真正讀 \u003ccode>buf\u003c/code> 的是檔案的實作，用 \u003ccode>copy_from_user()\u003c/code> 這一族。","exec":"narr","short":"寫出","simple":"找到目標檔案，把使用者的資料讀進來寫出去。","P":{"map":{"active":["rd"],"focus":["fn","ubuf"],"values":{"user":"停住","cpu":"EL1","vec":"—","entry":"—","stack":"pt_regs 有效","table":"—","c":"—","fn":"vfs_write","ubuf":"6 bytes"}},"mem":{"items":[{"id":"s","shape":"memory","label":"位移（byte）","rows":[{"id":"r0","at":0,"size":8,"label":"regs[0]（x0）","val":"1","cls":"good"},{"id":"r1","at":8,"size":8,"label":"regs[1]（x1）","val":"buf","cls":"good"},{"id":"r2","at":16,"size":8,"label":"regs[2]（x2）","val":"6","cls":"good"},{"id":"mid","at":24,"size":40,"label":"regs[3..7]","val":"","cls":"home"},{"id":"r8","at":64,"size":8,"label":"regs[8]（x8）","val":"64","cls":"good"},{"id":"mid2","at":72,"size":176,"label":"regs[9..30]","val":"","cls":"home"},{"id":"sp","at":248,"size":8,"label":"sp","val":"user sp","cls":"good"},{"id":"pc","at":256,"size":8,"label":"pc","val":"0x4155a4","cls":"good"},{"id":"pstate","at":264,"size":8,"label":"pstate","val":"0x20000000","cls":"good"},{"id":"orig","at":272,"size":8,"label":"orig_x0","val":"1","cls":"good"},{"id":"nr","at":280,"size":4,"label":"syscallno","val":"64","cls":"good"},{"id":"rest","at":284,"size":52,"label":"其他欄位","val":"","cls":"home"},{"id":"top","at":336,"size":16,"label":"stack 頂端（超出 pt_regs）","val":"","cls":"ff"}],"ptrs":{"SP_EL1":0}}],"focus":[]},"cpu":{"EL":"EL1","DAIF":"中斷開著","SP":"pt_regs 開頭","SP_EL0":"current（task_struct）","ELR_EL1":"0x4155a4","SPSR_EL1":"0x20000000","ESR_EL1":"0x56000000","x0":"regs（= sp）","x1":"0（已清）","x2":"0（已清）","x8":"0（已清）","PC":"kernel 的 C 程式"}}},{"ph":"③ C：分派與執行","fn":"invoke","line":54,"text":"回傳值 6 寫進 \u003ccode>regs->regs[0]\u003c/code>。不是寫 CPU 的 \u003ccode>x0\u003c/code>。","exec":"run","short":"回傳值","simple":"結果寫回抄下的那份暫存器裡。","P":{"map":{"active":[],"focus":["stack"],"values":{"user":"停住","cpu":"EL1","vec":"—","entry":"—","stack":"pt_regs 有效","table":"—","c":"ret=6","fn":"—","ubuf":"6 bytes"}},"mem":{"items":[{"id":"s","shape":"memory","label":"位移（byte）","rows":[{"id":"r0","at":0,"size":8,"label":"regs[0]（x0）","val":"6","cls":"good"},{"id":"r1","at":8,"size":8,"label":"regs[1]（x1）","val":"buf","cls":"good"},{"id":"r2","at":16,"size":8,"label":"regs[2]（x2）","val":"6","cls":"good"},{"id":"mid","at":24,"size":40,"label":"regs[3..7]","val":"","cls":"home"},{"id":"r8","at":64,"size":8,"label":"regs[8]（x8）","val":"64","cls":"good"},{"id":"mid2","at":72,"size":176,"label":"regs[9..30]","val":"","cls":"home"},{"id":"sp","at":248,"size":8,"label":"sp","val":"user sp","cls":"good"},{"id":"pc","at":256,"size":8,"label":"pc","val":"0x4155a4","cls":"good"},{"id":"pstate","at":264,"size":8,"label":"pstate","val":"0x20000000","cls":"good"},{"id":"orig","at":272,"size":8,"label":"orig_x0","val":"1","cls":"good"},{"id":"nr","at":280,"size":4,"label":"syscallno","val":"64","cls":"good"},{"id":"rest","at":284,"size":52,"label":"其他欄位","val":"","cls":"home"},{"id":"top","at":336,"size":16,"label":"stack 頂端（超出 pt_regs）","val":"","cls":"ff"}],"ptrs":{"SP_EL1":0}}],"focus":["s/r0"]},"cpu":{"EL":"EL1","DAIF":"中斷開著","SP":"pt_regs 開頭","SP_EL0":"current（task_struct）","ELR_EL1":"0x4155a4","SPSR_EL1":"0x20000000","ESR_EL1":"0x56000000","x0":"regs（= sp）","x1":"0（已清）","x2":"0（已清）","x8":"0（已清）","PC":"kernel 的 C 程式"}}},{"ph":"④ 返回","fn":"exitc","line":146,"text":"回 user 前先關中斷，接著檢查 thread flags。有 signal 或 reschedule 就在這裡處理，再重查一次。本例沒有。","exec":"run","short":"查待辦","simple":"走之前看有沒有待辦事項。","P":{"map":{"active":[],"focus":["c"],"values":{"user":"停住","cpu":"EL1","vec":"—","entry":"—","stack":"pt_regs 有效","table":"—","c":"無待辦","fn":"—","ubuf":"6 bytes"}},"mem":{"items":[{"id":"s","shape":"memory","label":"位移（byte）","rows":[{"id":"r0","at":0,"size":8,"label":"regs[0]（x0）","val":"6","cls":"good"},{"id":"r1","at":8,"size":8,"label":"regs[1]（x1）","val":"buf","cls":"good"},{"id":"r2","at":16,"size":8,"label":"regs[2]（x2）","val":"6","cls":"good"},{"id":"mid","at":24,"size":40,"label":"regs[3..7]","val":"","cls":"home"},{"id":"r8","at":64,"size":8,"label":"regs[8]（x8）","val":"64","cls":"good"},{"id":"mid2","at":72,"size":176,"label":"regs[9..30]","val":"","cls":"home"},{"id":"sp","at":248,"size":8,"label":"sp","val":"user sp","cls":"good"},{"id":"pc","at":256,"size":8,"label":"pc","val":"0x4155a4","cls":"good"},{"id":"pstate","at":264,"size":8,"label":"pstate","val":"0x20000000","cls":"good"},{"id":"orig","at":272,"size":8,"label":"orig_x0","val":"1","cls":"good"},{"id":"nr","at":280,"size":4,"label":"syscallno","val":"64","cls":"good"},{"id":"rest","at":284,"size":52,"label":"其他欄位","val":"","cls":"home"},{"id":"top","at":336,"size":16,"label":"stack 頂端（超出 pt_regs）","val":"","cls":"ff"}],"ptrs":{"SP_EL1":0}}],"focus":[]},"cpu":{"EL":"EL1","DAIF":"遮住","SP":"pt_regs 開頭","SP_EL0":"current（task_struct）","ELR_EL1":"0x4155a4","SPSR_EL1":"0x20000000","ESR_EL1":"0x56000000","x0":"regs（= sp）","x1":"0（已清）","x2":"0（已清）","x8":"0（已清）","PC":"kernel 的 C 程式"}}},{"ph":"④ 返回","fn":"exitc","line":148,"text":"遮住全部例外，做最後的狀態切換。之後不能再呼叫一般 C 函式。","exec":"run","short":"全遮","simple":"最後一段不准任何打擾。","P":{"map":{"active":[],"focus":["cpu"],"values":{"user":"停住","cpu":"EL1","vec":"—","entry":"—","stack":"pt_regs 有效","table":"—","c":"返回組語","fn":"—","ubuf":"6 bytes"}},"mem":{"items":[{"id":"s","shape":"memory","label":"位移（byte）","rows":[{"id":"r0","at":0,"size":8,"label":"regs[0]（x0）","val":"6","cls":"good"},{"id":"r1","at":8,"size":8,"label":"regs[1]（x1）","val":"buf","cls":"good"},{"id":"r2","at":16,"size":8,"label":"regs[2]（x2）","val":"6","cls":"good"},{"id":"mid","at":24,"size":40,"label":"regs[3..7]","val":"","cls":"home"},{"id":"r8","at":64,"size":8,"label":"regs[8]（x8）","val":"64","cls":"good"},{"id":"mid2","at":72,"size":176,"label":"regs[9..30]","val":"","cls":"home"},{"id":"sp","at":248,"size":8,"label":"sp","val":"user sp","cls":"good"},{"id":"pc","at":256,"size":8,"label":"pc","val":"0x4155a4","cls":"good"},{"id":"pstate","at":264,"size":8,"label":"pstate","val":"0x20000000","cls":"good"},{"id":"orig","at":272,"size":8,"label":"orig_x0","val":"1","cls":"good"},{"id":"nr","at":280,"size":4,"label":"syscallno","val":"64","cls":"good"},{"id":"rest","at":284,"size":52,"label":"其他欄位","val":"","cls":"home"},{"id":"top","at":336,"size":16,"label":"stack 頂端（超出 pt_regs）","val":"","cls":"ff"}],"ptrs":{"SP_EL1":0}}],"focus":[]},"cpu":{"EL":"EL1","DAIF":"遮住","SP":"pt_regs 開頭","SP_EL0":"current（task_struct）","ELR_EL1":"0x4155a4","SPSR_EL1":"0x20000000","ESR_EL1":"0x56000000","x0":"regs（= sp）","x1":"0（已清）","x2":"0（已清）","x8":"0（已清）","PC":"kernel 的 C 程式"}}},{"ph":"④ 返回","fn":"rtu","line":626,"text":"C 函式返回到組語的 \u003ccode>ret_to_user\u003c/code>，執行 \u003ccode>kernel_exit 0\u003c/code>。","exec":"run","short":"ret_to_user","simple":"回到組語，開始還原。","P":{"map":{"active":[],"focus":["entry"],"values":{"user":"停住","cpu":"EL1","vec":"—","entry":"kernel_exit","stack":"pt_regs 有效","table":"—","c":"—","fn":"—","ubuf":"6 bytes"}},"mem":{"items":[{"id":"s","shape":"memory","label":"位移（byte）","rows":[{"id":"r0","at":0,"size":8,"label":"regs[0]（x0）","val":"6","cls":"good"},{"id":"r1","at":8,"size":8,"label":"regs[1]（x1）","val":"buf","cls":"good"},{"id":"r2","at":16,"size":8,"label":"regs[2]（x2）","val":"6","cls":"good"},{"id":"mid","at":24,"size":40,"label":"regs[3..7]","val":"","cls":"home"},{"id":"r8","at":64,"size":8,"label":"regs[8]（x8）","val":"64","cls":"good"},{"id":"mid2","at":72,"size":176,"label":"regs[9..30]","val":"","cls":"home"},{"id":"sp","at":248,"size":8,"label":"sp","val":"user sp","cls":"good"},{"id":"pc","at":256,"size":8,"label":"pc","val":"0x4155a4","cls":"good"},{"id":"pstate","at":264,"size":8,"label":"pstate","val":"0x20000000","cls":"good"},{"id":"orig","at":272,"size":8,"label":"orig_x0","val":"1","cls":"good"},{"id":"nr","at":280,"size":4,"label":"syscallno","val":"64","cls":"good"},{"id":"rest","at":284,"size":52,"label":"其他欄位","val":"","cls":"home"},{"id":"top","at":336,"size":16,"label":"stack 頂端（超出 pt_regs）","val":"","cls":"ff"}],"ptrs":{"SP_EL1":0}}],"focus":[]},"cpu":{"EL":"EL1","DAIF":"遮住","SP":"pt_regs 開頭","SP_EL0":"current（task_struct）","ELR_EL1":"0x4155a4","SPSR_EL1":"0x20000000","ESR_EL1":"0x56000000","x0":"regs（= sp）","x1":"0（已清）","x2":"0（已清）","x8":"0（已清）","PC":"kernel 的 C 程式"}}},{"ph":"④ 返回","fn":"kexit","line":378,"text":"\u003ccode>SP_EL0\u003c/code> 改回 \u003ccode>regs->sp\u003c/code>。從這一刻起不能再用 \u003ccode>current\u003c/code>。","exec":"run","short":"還 sp","simple":"把使用者的 stack 位置裝回去。","P":{"map":{"active":["load"],"focus":["stack"],"values":{"user":"停住","cpu":"EL1","vec":"—","entry":"還原","stack":"pt_regs 有效","table":"—","c":"—","fn":"—","ubuf":"6 bytes"}},"mem":{"items":[{"id":"s","shape":"memory","label":"位移（byte）","rows":[{"id":"r0","at":0,"size":8,"label":"regs[0]（x0）","val":"6","cls":"good"},{"id":"r1","at":8,"size":8,"label":"regs[1]（x1）","val":"buf","cls":"good"},{"id":"r2","at":16,"size":8,"label":"regs[2]（x2）","val":"6","cls":"good"},{"id":"mid","at":24,"size":40,"label":"regs[3..7]","val":"","cls":"home"},{"id":"r8","at":64,"size":8,"label":"regs[8]（x8）","val":"64","cls":"good"},{"id":"mid2","at":72,"size":176,"label":"regs[9..30]","val":"","cls":"home"},{"id":"sp","at":248,"size":8,"label":"sp","val":"user sp","cls":"good"},{"id":"pc","at":256,"size":8,"label":"pc","val":"0x4155a4","cls":"good"},{"id":"pstate","at":264,"size":8,"label":"pstate","val":"0x20000000","cls":"good"},{"id":"orig","at":272,"size":8,"label":"orig_x0","val":"1","cls":"good"},{"id":"nr","at":280,"size":4,"label":"syscallno","val":"64","cls":"good"},{"id":"rest","at":284,"size":52,"label":"其他欄位","val":"","cls":"home"},{"id":"top","at":336,"size":16,"label":"stack 頂端（超出 pt_regs）","val":"","cls":"ff"}],"ptrs":{"SP_EL1":0}}],"focus":["s/sp"]},"cpu":{"EL":"EL1","DAIF":"遮住","SP":"pt_regs 開頭","SP_EL0":"user sp","ELR_EL1":"0x4155a4","SPSR_EL1":"0x20000000","ESR_EL1":"0x56000000","x0":"regs（= sp）","x1":"0（已清）","x2":"0（已清）","x8":"0（已清）","PC":"kernel 的 C 程式"}}},{"ph":"④ 返回","fn":"kexit","line":422,"text":"\u003ccode>regs->pc\u003c/code>、\u003ccode>regs->pstate\u003c/code> 寫回 \u003ccode>ELR_EL1\u003c/code>、\u003ccode>SPSR_EL1\u003c/code>。signal 之類要改返回點，改的就是 \u003ccode>pt_regs\u003c/code>。","exec":"run","short":"裝回程","simple":"回程資訊放回硬體看得到的地方。","P":{"map":{"active":["load"],"focus":["stack"],"values":{"user":"停住","cpu":"EL1","vec":"—","entry":"還原","stack":"pt_regs 有效","table":"—","c":"—","fn":"—","ubuf":"6 bytes"}},"mem":{"items":[{"id":"s","shape":"memory","label":"位移（byte）","rows":[{"id":"r0","at":0,"size":8,"label":"regs[0]（x0）","val":"6","cls":"good"},{"id":"r1","at":8,"size":8,"label":"regs[1]（x1）","val":"buf","cls":"good"},{"id":"r2","at":16,"size":8,"label":"regs[2]（x2）","val":"6","cls":"good"},{"id":"mid","at":24,"size":40,"label":"regs[3..7]","val":"","cls":"home"},{"id":"r8","at":64,"size":8,"label":"regs[8]（x8）","val":"64","cls":"good"},{"id":"mid2","at":72,"size":176,"label":"regs[9..30]","val":"","cls":"home"},{"id":"sp","at":248,"size":8,"label":"sp","val":"user sp","cls":"good"},{"id":"pc","at":256,"size":8,"label":"pc","val":"0x4155a4","cls":"good"},{"id":"pstate","at":264,"size":8,"label":"pstate","val":"0x20000000","cls":"good"},{"id":"orig","at":272,"size":8,"label":"orig_x0","val":"1","cls":"good"},{"id":"nr","at":280,"size":4,"label":"syscallno","val":"64","cls":"good"},{"id":"rest","at":284,"size":52,"label":"其他欄位","val":"","cls":"home"},{"id":"top","at":336,"size":16,"label":"stack 頂端（超出 pt_regs）","val":"","cls":"ff"}],"ptrs":{"SP_EL1":0}}],"focus":["s/pc","s/pstate"]},"cpu":{"EL":"EL1","DAIF":"遮住","SP":"pt_regs 開頭","SP_EL0":"user sp","ELR_EL1":"0x4155a4","SPSR_EL1":"0x20000000","ESR_EL1":"0x56000000","x0":"regs（= sp）","x1":"0（已清）","x2":"0（已清）","x8":"0（已清）","PC":"kernel 的 C 程式"}}},{"ph":"④ 返回","fn":"kexit","line":424,"text":"\u003ccode>ldp\u003c/code> 把暫存器載回 CPU。\u003ccode>x0\u003c/code> 拿到的是剛才寫的 6。","exec":"run","short":"還 GPR","simple":"暫存器原樣放回，只有結果那格不同。","P":{"map":{"active":["load"],"focus":["stack"],"values":{"user":"停住","cpu":"EL1","vec":"—","entry":"還原","stack":"pt_regs 有效","table":"—","c":"—","fn":"—","ubuf":"6 bytes"}},"mem":{"items":[{"id":"s","shape":"memory","label":"位移（byte）","rows":[{"id":"r0","at":0,"size":8,"label":"regs[0]（x0）","val":"6","cls":"good"},{"id":"r1","at":8,"size":8,"label":"regs[1]（x1）","val":"buf","cls":"good"},{"id":"r2","at":16,"size":8,"label":"regs[2]（x2）","val":"6","cls":"good"},{"id":"mid","at":24,"size":40,"label":"regs[3..7]","val":"","cls":"home"},{"id":"r8","at":64,"size":8,"label":"regs[8]（x8）","val":"64","cls":"good"},{"id":"mid2","at":72,"size":176,"label":"regs[9..30]","val":"","cls":"home"},{"id":"sp","at":248,"size":8,"label":"sp","val":"user sp","cls":"good"},{"id":"pc","at":256,"size":8,"label":"pc","val":"0x4155a4","cls":"good"},{"id":"pstate","at":264,"size":8,"label":"pstate","val":"0x20000000","cls":"good"},{"id":"orig","at":272,"size":8,"label":"orig_x0","val":"1","cls":"good"},{"id":"nr","at":280,"size":4,"label":"syscallno","val":"64","cls":"good"},{"id":"rest","at":284,"size":52,"label":"其他欄位","val":"","cls":"home"},{"id":"top","at":336,"size":16,"label":"stack 頂端（超出 pt_regs）","val":"","cls":"ff"}],"ptrs":{"SP_EL1":0}}],"focus":["s/r0","s/r1","s/r2","s/r8"]},"cpu":{"EL":"EL1","DAIF":"遮住","SP":"pt_regs 開頭","SP_EL0":"user sp","ELR_EL1":"0x4155a4","SPSR_EL1":"0x20000000","ESR_EL1":"0x56000000","x0":"6","x1":"buf","x2":"6","x8":"64","PC":"kernel 的 C 程式"}}},{"ph":"④ 返回","fn":"kexit","line":458,"text":"\u003ccode>sp += 336\u003c/code>。\u003ccode>pt_regs\u003c/code> 的內容還在記憶體裡，但已經不算數。","exec":"run","short":"收空間","simple":"把挖的空間收回。","P":{"map":{"active":[],"focus":["stack"],"values":{"user":"停住","cpu":"EL1","vec":"—","entry":"收 stack","stack":"pt_regs 有效","table":"—","c":"—","fn":"—","ubuf":"6 bytes"}},"mem":{"items":[{"id":"s","shape":"memory","label":"位移（byte）","rows":[{"id":"r0","at":0,"size":8,"label":"regs[0]（x0）","val":"6","cls":"good"},{"id":"r1","at":8,"size":8,"label":"regs[1]（x1）","val":"buf","cls":"good"},{"id":"r2","at":16,"size":8,"label":"regs[2]（x2）","val":"6","cls":"good"},{"id":"mid","at":24,"size":40,"label":"regs[3..7]","val":"","cls":"home"},{"id":"r8","at":64,"size":8,"label":"regs[8]（x8）","val":"64","cls":"good"},{"id":"mid2","at":72,"size":176,"label":"regs[9..30]","val":"","cls":"home"},{"id":"sp","at":248,"size":8,"label":"sp","val":"user sp","cls":"good"},{"id":"pc","at":256,"size":8,"label":"pc","val":"0x4155a4","cls":"good"},{"id":"pstate","at":264,"size":8,"label":"pstate","val":"0x20000000","cls":"good"},{"id":"orig","at":272,"size":8,"label":"orig_x0","val":"1","cls":"good"},{"id":"nr","at":280,"size":4,"label":"syscallno","val":"64","cls":"good"},{"id":"rest","at":284,"size":52,"label":"其他欄位","val":"","cls":"home"},{"id":"top","at":336,"size":16,"label":"stack 頂端（超出 pt_regs）","val":"","cls":"ff"}],"ptrs":{"SP_EL1":336}}],"focus":["s/top"]},"cpu":{"EL":"EL1","DAIF":"遮住","SP":"SP_EL1＝stack 頂端","SP_EL0":"user sp","ELR_EL1":"0x4155a4","SPSR_EL1":"0x20000000","ESR_EL1":"0x56000000","x0":"6","x1":"buf","x2":"6","x8":"64","PC":"kernel 的 C 程式"}}},{"ph":"④ 返回","fn":"kexit","line":471,"text":"\u003ccode>eret\u003c/code>：PC 取 \u003ccode>ELR_EL1\u003c/code>，PSTATE 取 \u003ccode>SPSR_EL1\u003c/code>。回到 EL0，接著執行 \u003ccode>svc\u003c/code> 的下一條指令。","exec":"model","short":"eret","simple":"降回原權限，從停下的地方繼續。","deep":"量到 \u003ccode>eret\u003c/code> 之後 \u003ccode>pc=0x4155a4\u003c/code>、\u003ccode>PSTATE=0x20000000\u003c/code>，和進入時一樣。","P":{"map":{"active":["eret"],"focus":["user"],"values":{"user":"執行中","cpu":"EL0","vec":"—","entry":"—","stack":"pt_regs 有效","table":"—","c":"—","fn":"—","ubuf":"6 bytes"}},"mem":{"items":[{"id":"s","shape":"memory","label":"位移（byte）","rows":[{"id":"r0","at":0,"size":8,"label":"regs[0]（x0）","val":"6","cls":"good"},{"id":"r1","at":8,"size":8,"label":"regs[1]（x1）","val":"buf","cls":"good"},{"id":"r2","at":16,"size":8,"label":"regs[2]（x2）","val":"6","cls":"good"},{"id":"mid","at":24,"size":40,"label":"regs[3..7]","val":"","cls":"home"},{"id":"r8","at":64,"size":8,"label":"regs[8]（x8）","val":"64","cls":"good"},{"id":"mid2","at":72,"size":176,"label":"regs[9..30]","val":"","cls":"home"},{"id":"sp","at":248,"size":8,"label":"sp","val":"user sp","cls":"good"},{"id":"pc","at":256,"size":8,"label":"pc","val":"0x4155a4","cls":"good"},{"id":"pstate","at":264,"size":8,"label":"pstate","val":"0x20000000","cls":"good"},{"id":"orig","at":272,"size":8,"label":"orig_x0","val":"1","cls":"good"},{"id":"nr","at":280,"size":4,"label":"syscallno","val":"64","cls":"good"},{"id":"rest","at":284,"size":52,"label":"其他欄位","val":"","cls":"home"},{"id":"top","at":336,"size":16,"label":"stack 頂端（超出 pt_regs）","val":"","cls":"ff"}],"ptrs":{}}],"focus":[]},"cpu":{"EL":"EL0","DAIF":"中斷開著","SP":"user sp","SP_EL0":"user sp","ELR_EL1":"0x4155a4","SPSR_EL1":"0x20000000","ESR_EL1":"0x56000000","x0":"6","x1":"buf","x2":"6","x8":"64","PC":"0x4155a4"}}}],"meta":{"encoding":"utf8","branch":"HEAD","commit":"87b69755cfd3","sha":"87b69755cfd30f028f8f8822a7f1ea88036f7d88","dirty":[],"generated":"2026-12-25 05:30","variant":"Linux 7.4（87b69755cfd3），arm64，build B1","scale":"write(1, buf, 6)。pt_regs 的位置用離它開頭的 byte 數表示。假設寫入成功、沒有待辦工作。","gist":"CPU 只換權限和位置；kernel 把使用者的暫存器存到自己的 stack，做完事再原樣放回去。","model":"Arm ARM 的 exception entry／ERET 行為（ELR_EL1、SPSR_EL1、ESR_EL1、換用 SP_EL1）；數值對照 B1 上的 GDB 量測 verify/ch05-entry-b1、ch05-dispatch-b1","notes":["不走 seccomp、ptrace、signal、reschedule。","B1 在這台機器上 VBAR_EL1 指向 vectors，不走 KPTI trampoline。","kernel 位址不固定寫出；fd 背後的檔案實作不展開。"],"up":{"href":"overview.html","label":"回完整路徑"},"files":["arch/arm64/kernel/entry.S","arch/arm64/kernel/entry-common.c","arch/arm64/kernel/syscall.c","fs/read_write.c"],"config":{"path":"/Users/robert/Desktop/linux-tutor/builds/b1/.config","hash":"fb5e04752e0cf64f"},"count":{"run":25,"model":2,"narr":1,"concept":0}}};
+const S = D.steps, M = D.meta;
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const store = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} } };
+let cur = 0, timer = null, shownFn = null;
+const revealed = new Set();
+const EXEC = {
+  run: ['實跑', '這一步的狀態由移植版程式實際跑出來'],
+  model: ['規格模型', '狀態由 generator 依規格或硬體行為計算，不是原始碼的移植（依據見頁首）'],
+  narr: ['敘述', '這一步只有行號錨點經過驗證，狀態是敘述'],
+  concept: ['概念', '觀念介紹，這一步沒有對應的程式碼'],
+};
+const KINDN = { intro: '入門', overview: '總覽', detail: '細節' };
+
+// 線上讀者連到 GitHub 上固定 commit 的檔案；從本機開檔時連到 VS Code。build 產物與 module 沒有線上來源。
+function srcHref(file, abs, sha, n) {
+  if (location.protocol === 'file:') return `vscode://file/${encodeURI(abs)}:${n}`;
+  if (!file.startsWith('apps/') && /^[0-9a-f]{40}$/.test(sha || '')) return `https://github.com/torvalds/linux/blob/${sha}/${encodeURI(file)}#L${n}`;
+  return null;
+}
+const lineLink = (F, n) => { const h = srcHref(F.file, F.abs, M.sha, n); return h ? `<a href="${h}" title="開啟原始碼">${n}</a>` : `<a>${n}</a>`; };
+document.title = D.title;
+$('title').textContent = D.title;
+$('kind').textContent = KINDN[D.kind || 'detail'];
+const topic = (location.pathname.match(/\/codeviz\/([^/]+)\//) || [])[1];
+$('up').innerHTML = (M.up ? `<a class="up" href="${esc(M.up.href)}">← ${esc(M.up.label)}</a> ` : '') + (topic ? `<a class="up" href="../../codestory/${topic}/index.html">本章連載</a>` : '');
+const cnt = M.count || { run: S.filter(s => s.exec === 'run').length, narr: S.filter(s => s.exec !== 'run').length };
+$('stamp').innerHTML =
+  `<summary>${esc(M.branch)} @ ${esc(M.commit)} · ${Object.keys(EXEC).filter(k => cnt[k]).map(k => `${EXEC[k][0]} ${cnt[k]}`).join(' · ')} · <span class="warn">${esc(M.scale)}</span></summary>` +
+  (M.files.length ? `<b>${esc(M.files.join('、'))}</b>` : '') +
+  (M.dirty.length ? ` <span class="warn">（有未提交修改：${esc(M.dirty.join('; '))}）</span>` : '') +
+  `<br>產生於 ${esc(M.generated)}<br>變體：${esc(M.variant)}` +
+  (M.config ? `<br>Kconfig：${esc(M.config.path)}（sha1 ${esc(M.config.hash)}）` : '') +
+  (M.model ? `<br>規格模型依據：${esc(M.model)}` : '') +
+  M.notes.map(n => `<br>${esc(n)}`).join('');
+
+if (M.gist) { $('gist').hidden = false; $('gist').innerHTML = `<b>一句話</b>${M.gist}`; }
+const LAYERED = S.some(s => s.simple);
+let depth = Math.min(3, Math.max(1, +store.get('cw.depth') || 2));
+if (LAYERED) $('depth').hidden = false;
+function setDepth(d) { depth = d; store.set('cw.depth', String(d)); [...$('depth').children].forEach(b => b.classList.toggle('on', +b.dataset.d === d)); render(); }
+$('depth').onclick = e => { const b = e.target.closest('button'); if (b) setDepth(+b.dataset.d); };
+// layer 1 (simple + analogy) always; layer 2 (text) open from 中; layer 3 (deep) open at 深
+function layered(s) {
+  if (!s.simple) return s.text;
+  let h = `<div class="simple">${s.simple}</div>`;
+  if (s.analogy) h += `<div class="analogy"><b>類比</b>${s.analogy.text}<span class="lim">不像的地方：${s.analogy.limit}</span></div>`;
+  const cite = s.cite ? `<div class="cite">出處：${s.cite.map(c => `<span title="${esc(c.has)}">${esc(c.file)}:${c.line}</span>`).join('、')}</div>` : '';
+  const deep = s.deep ? `<details class="deep"${depth >= 3 ? ' open' : ''}><summary>深入</summary><div>${s.deep}${cite}</div></details>` : cite;
+  if (depth <= 1) return h + `<details class="more"><summary>多一點：真名與機制</summary><div class="l2">${s.text}${deep}</div></details>`;
+  return h + `<div class="l2">${s.text}</div>` + deep;
+}
+
+const phases = [...new Set(S.map(s => s.ph))];
+$('phases').innerHTML = phases.map((p, i) => `<button data-i="${i}">${esc(p)}</button>`).join('');
+$('phases').onclick = e => { const b = e.target.closest('button'); if (b) go(S.findIndex(s => s.ph === phases[+b.dataset.i])); };
+$('slider').max = S.length - 1;
+
+// ---------------- panels ----------------
+const DP = D.panels.filter(p => p.type === 'diagram' || p.type === 'ds'), TP = D.panels.filter(p => p.type !== 'diagram' && p.type !== 'ds');
+$('diag').innerHTML = DP.map(p => `<div class="panel"><h2>${esc(p.title || '')}</h2><div class="dwrap" id="p_${p.id}"></div><div class="dlegend" id="lg_${p.id}"></div>${p.legend ? `<div class="legend dleg2">${p.legend}</div>` : ''}</div>`).join('');
+$('grid').innerHTML = TP.map(p =>
+  `<div class="panel${p.wide ? ' wide' : ''}"><h2>${esc(p.title)}</h2><div class="pad"><div id="p_${p.id}"></div>${p.legend ? `<div class="legend">${p.legend}</div>` : ''}</div></div>`).join('');
+const tb = $('tablesBox');
+if (!TP.length) tb.hidden = true;
+else if (!DP.length) tb.classList.add('plain');
+else {
+  tb.classList.add('panel');
+  if (store.get('cw.tablesOpen') === '0') tb.open = false;
+  tb.addEventListener('toggle', () => store.set('cw.tablesOpen', tb.open ? '1' : '0'));
+}
+if (DP.length) $('main').classList.add('hasdiag');
+if (DP.length || TP.length) $('main').classList.add('haspic');
+
+function showCode(fn, line) {
+  const F = D.fns[fn], box = $('code');
+  if (shownFn !== fn) {
+    const off = new Set(F.off); let last = null, h = '';
+    for (const k of Object.keys(F.lines)) {
+      const n = +k;
+      if (last !== null && n !== last + 1) h += `<div class="gap">⋯ 略過 ${n - last - 1} 行</div>`;
+      h += `<div class="ln${off.has(n) ? ' off' : ''}" data-n="${n}">${lineLink(F, n)}<span>${esc(F.lines[k])}</span></div>`;
+      last = n;
+    }
+    box.innerHTML = h; shownFn = fn;
+    $('codeTitle').textContent = `${F.name}  —  ${F.file}（灰色 = 這個設定下不會編譯）`;
+  }
+  box.querySelectorAll('.act').forEach(e => e.classList.remove('act'));
+  const el = box.querySelector(`[data-n="${line}"]`);
+  if (el) { el.classList.add('act'); box.scrollTop = el.offsetTop - box.offsetTop - box.clientHeight / 2 + 10; }
+}
+
+// cell = [text, cls, tag] ; cls may include 'hw' (written this step) / 'hr' (read this step)
+function renderGrid(p, d, pd, showHl) {
+  if (!d) { $('p_' + p.id).innerHTML = '<span class="legend">（這一步還沒用到）</span>'; return; }
+  let h = '<table class="g">';
+  if (d.cols) h += '<tr><th></th>' + d.cols.map(c => `<th>${esc(c)}</th>`).join('') + '</tr>';
+  d.rows.forEach((row, r) => {
+    h += `<tr><th class="rl">${esc(row.h || '')}</th>`;
+    row.c.forEach((cell, c) => {
+      if (!cell) { h += '<td class="home"></td>'; return; }
+      let [t, cls = '', tag] = cell;
+      if (!showHl) cls = cls.replace(/\bh[wr]\b/g, '');
+      const pc = pd && pd.rows[r] && pd.rows[r].c[c];
+      if (showHl && pd && (!pc || pc[0] !== t)) cls += ' chg';
+      h += `<td class="${cls}">${tag ? `<span class="tag">${esc(tag)}</span>` : ''}${esc(t)}</td>`;
+    });
+    if (row.z) h += `<td class="zone">${esc(row.z)}</td>`;
+    h += '</tr>';
+  });
+  $('p_' + p.id).innerHTML = h + '</table>';
+}
+function renderKv(p, d, pd, showHl) {
+  $('p_' + p.id).innerHTML = '<div class="kv">' + Object.entries(d || {}).map(([k, v]) => {
+    const ch = showHl && pd && pd[k] !== v;
+    return `<span class="k">${esc(k)}</span><span><span class="${ch ? 'c' : ''}">${esc(v)}</span></span>`;
+  }).join('') + '</div>';
+}
+
+// ---------------- diagram ----------------
+// Layout is a coarse grid (12 columns at the top level); children are placed in their parent's inner area,
+// in units of the parent's own span. The viewer computes every coordinate; generators never give pixels.
+const CW = 72, RH = 46, HEAD = 20, PADX = 6, PADB = 6, INSET = 3;
+const KIND = {
+  'call':   { g: 'call', t: '函式呼叫', w: 1.6, d: '' },
+  'mem-r':  { g: 'mem', t: 'CPU 讀 RAM', w: 2, d: '' },
+  'mem-w':  { g: 'mem', t: 'CPU 寫 RAM', w: 2, d: '' },
+  'mmio-r': { g: 'mmio', t: 'MMIO 讀', w: 3.4, d: '' },
+  'mmio-w': { g: 'mmio', t: 'MMIO 寫', w: 3.4, d: '' },
+  'cfg-r':  { g: 'cfg', t: 'config 讀', w: 2.6, d: '0.5 5' },
+  'cfg-w':  { g: 'cfg', t: 'config 寫', w: 2.6, d: '0.5 5' },
+  'dma-r':  { g: 'dma', t: 'DMA 讀', w: 2.6, d: '9 5' },
+  'dma-w':  { g: 'dma', t: 'DMA 寫', w: 2.6, d: '9 5' },
+  'irq':    { g: 'irq', t: '⚡ 中斷', w: 2.6, d: '12 4 2 4' },
+  'signal': { g: 'sig', t: '通知', w: 1.6, d: '4 4' },
+};
+const GROUPN = { call: '函式呼叫', mem: 'CPU 讀寫 RAM', mmio: 'MMIO 讀寫（CPU → 裝置暫存器）', cfg: 'config 讀寫', dma: 'DMA（裝置 → 主機 RAM）', irq: '中斷', sig: '其他通知' };
+const tw = (s, fs) => { let w = 0; for (const ch of String(s)) w += /[⺀-￿]/.test(ch) ? fs : fs * 0.58; return w; };
+
+function geom(p) {
+  if (p._g) return p._g;
+  const vis = new Set(p.show), el = {}, kids = {};
+  for (const b of p.layout.boxes || []) el[b.id] = { t: 'box', e: b };
+  for (const r of p.layout.rings || []) el[r.id] = { t: 'ring', e: r };
+  for (const id in el) { const par = el[id].e.parent; if (par) (kids[par] = kids[par] || []).push(id); }
+  const R = {};
+  const place = (id, ox, oy, ux, uy, depth) => {
+    const { t, e } = el[id], span = e.span || [3, 3];
+    const x = ox + e.at[0] * ux, y = oy + e.at[1] * uy, w = span[0] * ux, h = span[1] * uy;
+    const r = { x: x + INSET, y: y + INSET, w: w - 2 * INSET, h: h - 2 * INSET, depth, t };
+    R[id] = r;
+    if (t === 'ring') {
+      r.cx = r.x + r.w / 2; r.cy = r.y + r.h / 2; r.R = Math.max(18, Math.min(r.w, r.h) / 2 - 15); r.r0 = r.R * 0.52;
+      r.bx = { x: r.cx - r.R - 2, y: r.cy - r.R - 2, w: 2 * r.R + 4, h: 2 * r.R + 4 };
+    } else r.bx = r;
+    r.par = !!(kids[id] && kids[id].length);
+    if (e.fields) {
+      const n = e.fields.reduce((a, f) => a + (f.gap != null ? 0.7 : 1), 0), rh = Math.max(13, Math.min(20, (r.h - HEAD - 4) / n));
+      let fy = r.y + HEAD; r.rows = [];
+      for (const f of e.fields) {
+        const fh = f.gap != null ? rh * 0.7 : rh;
+        r.rows.push({ f, y: fy, h: fh });
+        if (f.id) { const q = { x: r.x, y: fy, w: r.w, h: fh, depth: depth + 1, t: 'field' }; q.bx = q; R[id + '.' + f.id] = q; }
+        fy += fh;
+      }
+    }
+    if (kids[id]) {
+      const ix = r.x + PADX, iy = r.y + HEAD, iw = r.w - 2 * PADX, ih = r.h - HEAD - PADB;
+      for (const k of kids[id]) place(k, ix, iy, iw / span[0], ih / span[1], depth + 1);
+    }
+  };
+  for (const id in el) if (!el[id].e.parent) place(id, 0, 0, CW, RH, 0);
+  let H = 0; for (const id in R) H = Math.max(H, R[id].y + R[id].h);
+  // links: group by unordered endpoint pair so parallel links spread out
+  const links = (p.layout.links || []).filter(l => vis.has(l.id));
+  const pair = {}; links.forEach(l => { const k = [l.from, l.to].sort().join('|'); (pair[k] = pair[k] || []).push(l.id); });
+  const paths = {};
+  for (const l of links) {
+    const A = R[l.from].bx, B = R[l.to].bx, grp = pair[[l.from, l.to].sort().join('|')];
+    const f = l.off != null ? l.off : (grp.indexOf(l.id) + 1) / (grp.length + 1);
+    const hgap = A.x + A.w <= B.x || B.x + B.w <= A.x, vgap = A.y + A.h <= B.y || B.y + B.h <= A.y;
+    const right = B.x >= A.x + A.w, down = B.y >= A.y + A.h;
+    let pts;
+    if (hgap && !vgap) {
+      const lo = Math.max(A.y, B.y), hi = Math.min(A.y + A.h, B.y + B.h), y = lo + (hi - lo) * f;
+      pts = [[right ? A.x + A.w : A.x, y], [right ? B.x : B.x + B.w, y]];
+    } else if (vgap && !hgap) {
+      const lo = Math.max(A.x, B.x), hi = Math.min(A.x + A.w, B.x + B.w), x = lo + (hi - lo) * f;
+      pts = [[x, down ? A.y + A.h : A.y], [x, down ? B.y : B.y + B.h]];
+    } else if (hgap && vgap) {
+      const ft = l.offTo != null ? l.offTo : 0.5, fa = l.off != null ? l.off : 0.5;
+      if ((l.route || 'hv') === 'hv') {
+        const y = A.y + A.h * fa, x = B.x + B.w * ft;
+        pts = [[right ? A.x + A.w : A.x, y], [x, y], [x, down ? B.y : B.y + B.h]];
+      } else {
+        const x = A.x + A.w * fa, y = B.y + B.h * ft;
+        pts = [[x, down ? A.y + A.h : A.y], [x, y], [right ? B.x : B.x + B.w, y]];
+      }
+    } else pts = [[A.x + A.w / 2, A.y + A.h / 2], [B.x + B.w / 2, B.y + B.h / 2]];
+    // label point: middle of the longest segment
+    let best = 0, li = 0;
+    for (let i = 0; i + 1 < pts.length; i++) { const d = Math.abs(pts[i + 1][0] - pts[i][0]) + Math.abs(pts[i + 1][1] - pts[i][1]); if (d > best) { best = d; li = i; } }
+    // parallel links: stack their labels so both stay readable when both are active
+    const horiz = pts[li][1] === pts[li + 1][1], dk = (grp.indexOf(l.id) - (grp.length - 1) / 2) * 22;
+    paths[l.id] = { pts, lx: (pts[li][0] + pts[li + 1][0]) / 2 + (horiz ? 0 : dk * 4), ly: (pts[li][1] + pts[li + 1][1]) / 2 + (horiz ? dk : 0) };
+    H = Math.max(H, ...pts.map(q => q[1]));
+  }
+  const W = 12 * CW;
+  return (p._g = { el, R, vis, links, paths, W, H: H + 6 });
+}
+
+const arc = (cx, cy, r, a) => [cx + r * Math.cos(a), cy + r * Math.sin(a)];
+function seg(cx, cy, r0, r1, a0, a1) {
+  const large = a1 - a0 > Math.PI ? 1 : 0, p = arc(cx, cy, r1, a0), q = arc(cx, cy, r1, a1), s = arc(cx, cy, r0, a1), t = arc(cx, cy, r0, a0);
+  return `M${p}A${r1},${r1} 0 ${large} 1 ${q}L${s}A${r0},${r0} 0 ${large} 0 ${t}Z`;
+}
+
+// element kinds: what a box IS. Shape, fill and icon carry it, so the map reads before any label is read.
+const BOXK = {
+  code:   { rx: 12, t: '會執行的程式（driver、kernel、韌體）' },
+  hw:     { rx: 2,  t: '硬體引擎（控制器、DMA、狀態機）' },
+  mem:    { rx: 0,  t: '記憶體 / 位址空間' },
+  regs:   { rx: 0,  t: '暫存器（偏移 · 名稱 · 值）' },
+  struct: { rx: 5,  t: 'C struct（欄位 · 值）' },
+  bus:    { rx: 3,  t: '匯流排 / 連線' },
+  group:  { rx: 10, t: '實體邊界（一顆晶片、一台機器）' },
+};
+function icon(k, x, y) {   // 13×11 glyph whose baseline is y
+  const c = `ico bk-${k}`;
+  switch (k) {
+    case 'code': return `<text class="ict bk-code" x="${x}" y="${y}">&lt;/&gt;</text>`;
+    case 'struct': return `<text class="ict bk-struct" x="${x + 1}" y="${y}">{ }</text>`;
+    case 'hw': return `<path class="${c}" d="M${x + 3},${y - 9}h7v8h-7zM${x},${y - 7}h3M${x},${y - 3}h3M${x + 10},${y - 7}h3M${x + 10},${y - 3}h3"/>`;
+    case 'mem': return `<path class="${c}" d="M${x},${y - 10}h12v10h-12zM${x},${y - 6.7}h12M${x},${y - 3.3}h12"/>`;
+    case 'regs': return `<path class="${c}" d="M${x},${y - 10}h12v10h-12zM${x},${y - 5}h12M${x + 4},${y - 10}v10"/>`;
+    case 'bus': return `<path class="${c}" d="M${x},${y - 8}h13M${x},${y - 2}h13"/>`;
+    case 'group': return `<path class="${c}" stroke-dasharray="2 2" d="M${x},${y - 10}h12v10h-12z"/>`;
+  }
+  return '';
+}
+const ICW = k => (k === 'code' || k === 'struct' ? 27 : k ? 17 : 0);
+const vtext = v => (Array.isArray(v) ? v[0] : v);
+function drawBox(id, r, e, gh, vals, pv, foc, showHl) {
+  const k = e.kind || '', K = BOXK[k], head = r.par || !!e.fields, iw = ICW(k);
+  const dflt = gh ? null : typeof e.value === 'string' ? e.value : e.value ? '—' : null;
+  const v = !gh && id in vals ? vtext(vals[id]) : dflt;
+  const chg = pv && v != null && vtext(id in (pv.values || {}) ? pv.values[id] : dflt) !== v;
+  let h = `<g class="bx d${r.depth}${k ? ' bk-' + k : ''}${foc.has(id) ? ' focus' : ''}${head ? ' par' : ''}"><rect class="f" x="${r.x}" y="${r.y}" width="${r.w}" height="${r.h}" rx="${K ? K.rx : 6}"/>`;
+  if (k === 'hw') for (let x = r.x + 10; x < r.x + r.w - 6; x += 14) h += `<line class="pin" x1="${x}" y1="${r.y - 3}" x2="${x}" y2="${r.y}"/><line class="pin" x1="${x}" y1="${r.y + r.h}" x2="${x}" y2="${r.y + r.h + 3}"/>`;
+  if (k === 'bus') h += r.h >= r.w
+    ? `<line class="rail" x1="${r.x + 1.5}" y1="${r.y}" x2="${r.x + 1.5}" y2="${r.y + r.h}"/><line class="rail" x1="${r.x + r.w - 1.5}" y1="${r.y}" x2="${r.x + r.w - 1.5}" y2="${r.y + r.h}"/>`
+    : `<line class="rail" x1="${r.x}" y1="${r.y + 1.5}" x2="${r.x + r.w}" y2="${r.y + 1.5}"/><line class="rail" x1="${r.x}" y1="${r.y + r.h - 1.5}" x2="${r.x + r.w}" y2="${r.y + r.h - 1.5}"/>`;
+  if (k === 'mem' && !e.fields) for (let y = r.y + (head ? HEAD + 4 : 6); y < r.y + r.h - 3; y += 9) h += `<line class="stripe" x1="${r.x + 1}" y1="${y}" x2="${r.x + r.w - 1}" y2="${y}"/>`;
+  if (head) {
+    h += icon(k, r.x + 7, r.y + 15) + `<text class="lb" x="${r.x + 7 + iw}" y="${r.y + 15}">${esc(e.label)}</text>`;
+    if (v != null) { const vw = tw(v, 13) + 8; h += `<rect class="vbg${chg ? ' chg' : ''}" x="${r.x + r.w - 6 - vw}" y="${r.y + 2}" width="${vw}" height="18" rx="3"/><text class="val" text-anchor="end" x="${r.x + r.w - 10}" y="${r.y + 15}">${esc(v)}</text>`; }
+  } else {
+    const cx = r.x + r.w / 2, fs = Math.max(9, Math.min(13, (r.w - 10 - iw) / Math.max(1, tw(e.label, 1))));
+    const ly = v != null ? r.y + r.h / 2 - 3 : r.y + r.h / 2 + 4, x0 = cx - (tw(e.label, fs) + iw) / 2;
+    h += icon(k, x0, ly) + `<text class="lb" x="${x0 + iw}" y="${ly}" style="font-size:${fs.toFixed(1)}px">${esc(e.label)}</text>`;
+    if (v != null) { const vf = Math.max(8, Math.min(13, (r.w - 10) / Math.max(1, tw(v, 1)))), vw = Math.min(r.w - 4, tw(v, vf) + 8); h += `<rect class="vbg${chg ? ' chg' : ''}" x="${cx - vw / 2}" y="${ly + 2}" width="${vw}" height="18" rx="3"/><text class="val" text-anchor="middle" x="${cx}" y="${ly + 15}" style="font-size:${vf}px">${esc(v)}</text>`; }
+  }
+  if (r.rows) {
+    const ow = Math.max(0, ...e.fields.filter(f => f.off).map(f => tw(f.off, 13) + 8));
+    r.rows.forEach((row, i) => {
+      const f = row.f, ty = row.y + row.h / 2 + 4;
+      if (i) h += `<line class="fsep" x1="${r.x + 1}" y1="${row.y}" x2="${r.x + r.w - 1}" y2="${row.y}"${f.gap != null ? ' stroke-dasharray="3 3"' : ''}/>`;
+      if (f.gap != null) { h += `<text class="fgap" x="${r.x + 8}" y="${ty - 1}">⋯ ${esc(f.gap)}</text>`; return; }
+      const fid = id + '.' + f.id, fv = gh ? null : vals[fid];
+      let t = fv == null ? '' : String(vtext(fv)), cls = Array.isArray(fv) && fv[1] ? fv[1] : '';
+      if (!showHl) cls = cls.replace(/\bh[wr]\b/g, '');
+      const pvv = pv && pv.values && pv.values[fid], fchg = pv && String(pvv == null ? '' : vtext(pvv)) !== t;
+      h += `<rect class="fr ${cls}${foc.has(fid) ? ' focus' : ''}${fchg ? ' chg' : ''}" x="${r.x + 2}" y="${row.y + 1}" width="${r.w - 4}" height="${row.h - 2}" rx="2"/>`;
+      const fsz = 13;
+      if (f.off) h += `<text class="fo" x="${r.x + 6}" y="${ty}" style="font-size:${fsz}px">${esc(f.off)}</text>`;
+      h += `<text class="fn" x="${r.x + 6 + ow}" y="${ty}" style="font-size:${fsz}px">${esc(f.name)}</text>`;
+      if (t) h += `<text class="fv" text-anchor="end" x="${r.x + r.w - 7}" y="${ty}" style="font-size:${fsz}px">${esc(t)}</text>`;
+    });
+  }
+  return h + '</g>';
+}
+
+function renderDiagram(p, d, pd, showHl) {
+  const G = geom(p), d0 = d || {}, pv = (showHl && pd) || null;
+  const act = new Set(d0.active || []), foc = new Set(d0.focus || []), vals = d0.values || {}, lab = d0.label || {}, rings = d0.rings || {};
+  let h = `<svg class="dg" viewBox="0 0 ${G.W} ${G.H}" style="max-width:${Math.round(G.W * 1.2)}px" role="img"><defs>`;
+  for (const g of Object.keys(GROUPN)) h += `<marker id="m_${p.id}_${g}" viewBox="0 0 10 10" refX="8.5" refY="5" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="11" orient="auto-start-reverse"><path class="m-${g}" d="M0,0.5L10,5L0,9.5z"/></marker>`;
+  h += '</defs>';
+  // boxes and rings, parents first; elements outside this panel's `show` are drawn as faint ghosts so the map keeps its shape
+  const ids = Object.keys(G.R).filter(id => G.R[id].t !== 'field').sort((a, b) => G.R[a].depth - G.R[b].depth);
+  for (const id of ids) {
+    const r = G.R[id], e = G.el[id].e, gh = !G.vis.has(id);
+    if (gh) h += '<g class="ghost">';
+    if (r.t === 'box') {
+      h += drawBox(id, r, e, gh, vals, pv, foc, showHl);
+    } else {
+      const rs = (!gh && rings[id]) || {}, prs = pv && pv.rings && pv.rings[id], n = e.size, cells = rs.cells || new Array(n).fill(null);
+      const step = 2 * Math.PI / n, gap = Math.min(0.04, step * 0.08);
+      for (let i = 0; i < n; i++) {
+        const c = cells[i]; let [t, cls = 'home'] = c || ['', 'home'];
+        if (!showHl) cls = cls.replace(/\bh[wr]\b/g, '');
+        const pc = prs && prs.cells && prs.cells[i];
+        const chg = prs && ((pc ? pc[0] : '') !== t);
+        const a0 = -Math.PI / 2 + i * step + gap, a1 = a0 + step - 2 * gap, am = (a0 + a1) / 2;
+        h += `<path class="seg ${cls}${chg ? ' chg' : ''}" d="${seg(r.cx, r.cy, r.r0, r.R, a0, a1)}"/>`;
+        const [tx, ty] = arc(r.cx, r.cy, (r.r0 + r.R) / 2 + 2, am), [ix, iy] = arc(r.cx, r.cy, r.r0 + 6, am);
+        if (t) h += `<text class="st ${cls.split(' ')[0]}" x="${tx}" y="${ty + 4}">${esc(t)}</text>`;
+        if (r.R - r.r0 > 26) h += `<text class="si" x="${ix}" y="${iy + 3}">${i}</text>`;
+      }
+      // pointers outside the ring
+      const at = {};
+      for (const [nm, v] of Object.entries(rs.ptrs || {})) (at[v] = at[v] || []).push(nm);
+      for (const [i, nms] of Object.entries(at)) {
+        const am = -Math.PI / 2 + (+i + 0.5) * step, [ax, ay] = arc(r.cx, r.cy, r.R + 1, am), [bx, by] = arc(r.cx, r.cy, r.R + 5, am), [px, py] = arc(r.cx, r.cy, r.R + 12, am);
+        const moved = prs && nms.some(nm => (prs.ptrs || {})[nm] !== +i);
+        h += `<line class="tick" x1="${ax}" y1="${ay}" x2="${bx}" y2="${by}"/><text class="ptr${moved ? ' chg' : ''}" x="${px}" y="${py + 4}">${esc(nms.join(' '))}</text>`;
+      }
+      if (foc.has(id)) h += `<circle class="rf" cx="${r.cx}" cy="${r.cy}" r="${r.R + 3}"/>`;
+      h += `<text class="rl" x="${r.cx}" y="${r.cy + (rs.phase != null ? -2 : 4)}">${esc(e.label)}</text>`;
+      if (rs.phase != null) {
+        const chg = prs && prs.phase !== rs.phase;
+        h += `<rect class="vbg${chg ? ' chg' : ''}" x="${r.cx - 32}" y="${r.cy + 2}" width="64" height="17" rx="3"/><text class="rp" x="${r.cx}" y="${r.cy + 14}">phase ${esc(rs.phase)}</text>`;
+      }
+    }
+    if (gh) h += '</g>';
+  }
+  // links: inactive first, active on top, labels last
+  const anyAct = act.size > 0, order = [...G.links].sort((a, b) => act.has(a.id) - act.has(b.id));
+  const pend = [];
+  for (const l of order) {
+    const K = KIND[l.kind], P = G.paths[l.id], on = act.has(l.id);
+    const cls = `lk k-${K.g} ${on ? 'on' : anyAct ? 'dim' : 'idle'}`;
+    h += `<polyline class="${cls}" points="${P.pts.map(q => q.join(',')).join(' ')}" stroke-width="${on ? K.w + 0.8 : K.w}"${K.d ? ` stroke-dasharray="${K.d}"` : ''} marker-end="url(#m_${p.id}_${K.g})"><title>${esc(K.t + (l.label ? '：' + l.label : ''))}</title></polyline>`;
+    if (on) {
+      const extra = lab[l.id] != null ? lab[l.id] : l.label;
+      pend.push({ K, P, texts: extra ? [K.t + ' · ' + extra, String(extra)] : [K.t] });
+    }
+  }
+  const host = $('p_' + p.id); host.innerHTML = h + '</svg>';
+  // Labels go on last, where they cover the least text: try points along the link, a small shift, and the text without the kind.
+  const svg = host.querySelector('svg'), taken = [...svg.querySelectorAll('text')].map(t => t.getBBox()).filter(b => b.width);
+  let labels = '';
+  for (const { K, P, texts } of pend) {
+    let best = null;
+    texts.forEach((t, ti) => {
+      const w = tw(t, 13) + 12;
+      const at = [[P.lx, P.ly, 0]];
+      for (let i = 0; i + 1 < P.pts.length; i++) for (const f of [0.5, 0.35, 0.65, 0.2, 0.8]) at.push([P.pts[i][0] + (P.pts[i + 1][0] - P.pts[i][0]) * f, P.pts[i][1] + (P.pts[i + 1][1] - P.pts[i][1]) * f, 5 + 20 * Math.abs(f - 0.5)]);
+      for (const [cx, cy, c0] of at) for (const dy of [0, -12, 12, -22, 22]) for (const dx of [0, -w / 4, w / 4, -w / 2, w / 2]) {
+        const x = Math.max(1, Math.min(G.W - w - 1, cx + dx - w / 2)), y = Math.max(1, Math.min(G.H - 20, cy + dy - 10));
+        let c = c0 + ti * 30 + Math.abs(dy) + Math.abs(dx) / 3;
+        for (const b of taken) c += 5 * Math.max(0, Math.min(x + w, b.x + b.width) - Math.max(x, b.x)) * Math.max(0, Math.min(y + 19, b.y + b.height) - Math.max(y, b.y));
+        if (!best || c < best.c) best = { c, x, y, w, t };
+      }
+    });
+    taken.push({ x: best.x, y: best.y, width: best.w, height: 19 });
+    labels += `<rect class="llb k-${K.g}" x="${best.x}" y="${best.y}" width="${best.w}" height="19" rx="9"/><text class="llt" x="${best.x + best.w / 2}" y="${best.y + 14}">${esc(best.t)}</text>`;
+  }
+  svg.insertAdjacentHTML('beforeend', labels);
+}
+function renderDiagramLegend(p) {
+  const G = geom(p), seen = [];
+  for (const l of G.links) { const g = KIND[l.kind].g; if (!seen.includes(g)) seen.push(g); }
+  const kinds = Object.keys(BOXK).filter(k => (p.layout.boxes || []).some(b => b.kind === k));
+  $('lg_' + p.id).innerHTML = kinds.map(k => `<span><svg class="dg" width="${k === 'code' || k === 'struct' ? 26 : 16}" height="15" style="min-width:0">${icon(k, 1, 13)}</svg>${esc(BOXK[k].t)}</span>`).join('') +
+    (kinds.length ? '<span style="flex-basis:100%;height:0"></span>' : '') + seen.map(g => {
+    const k = Object.values(KIND).find(x => x.g === g);
+    return `<span><svg class="dg" width="30" height="10" style="min-width:0"><line class="lk k-${g}" x1="2" y1="5" x2="28" y2="5" stroke-width="${k.w}"${k.d ? ` stroke-dasharray="${k.d}"` : ''}/></svg>${esc(GROUPN[g])}</span>`;
+  }).join('') + (seen.length ? '<span>箭頭 = 由誰發起</span>' : '');
+}
+DP.filter(p => p.type === 'diagram').forEach(renderDiagramLegend);
+
+// ---------------- ds panel: data-structure shapes ----------------
+// A snapshot is { items: [array | memory | nodes], focus }. Every item is laid out automatically, per step, from its
+// content; items flow left to right. Pointers start at the field that holds them (a dot) and end on what they point
+// to — on an embedded part of a struct (e.g. a list_head) when that is what the pointer really holds.
+const DSW = 864, NFH = 19, NTH = 21, NGH = 16, VARH = 22;
+const hexs = v => (v < 0 ? '-0x' + (-v).toString(16).toUpperCase() : '0x' + v.toString(16).toUpperCase());
+const bytes = n => (n >= 1024 * 1024 && n % (1024 * 1024) === 0 ? n / 1048576 + ' MiB' : n >= 1024 && n % 1024 === 0 ? n / 1024 + ' KiB' : n + ' B');
+const clsOf = (c, showHl) => (showHl ? c || '' : (c || '').replace(/\bh[wr]\b/g, '')).trim();
+const prevItem = (pd, id) => pd && (pd.items || []).find(x => x.id === id);
+let edgeMk = '';
+
+function dsArray(it, pit, foc, showHl) {
+  const n = it.cells.length, cw = Math.max(38, ...it.cells.map(c => (c ? tw(c[0], 13) + 14 : 0)));
+  const ptrs = it.ptrs || {}, pp = (pit && pit.ptrs) || {}, at = {};
+  for (const [nm, i] of Object.entries(ptrs)) (at[i] = at[i] || []).push(nm);
+  const lo = Math.min(0, ...Object.values(ptrs)), hi = Math.max(n - 1, ...Object.values(ptrs));
+  const ox = (-lo) * cw, ch = 30, iy = 12, cy = 16, hasP = Object.keys(ptrs).length;
+  const w = (hi - lo + 1) * cw + 2, hgt = cy + ch + (hasP ? 16 + 14 * Math.max(...Object.values(at).map(a => a.length)) : 2);
+  const draw = (X, Y) => {
+    let h = '';
+    const labels = Array.isArray(it.index) ? it.index : null;
+    for (let i = lo; i <= hi; i++) {
+      const x = X + ox + i * cw;
+      if (i < 0 || i >= n) { h += `<rect class="dc ghostc" x="${x + 1}" y="${Y + cy}" width="${cw - 2}" height="${ch}" rx="3"/>`; continue; }
+      const c = it.cells[i], [t, cl] = c || ['', 'home'], pc = pit && pit.cells && pit.cells[i];
+      const chg = pit && showHl && (pc ? pc[0] : '') !== (c ? t : '');
+      const k = clsOf(cl || 'home', showHl);
+      h += `<rect class="dc ${k}${chg ? ' chg' : ''}" x="${x + 1}" y="${Y + cy}" width="${cw - 2}" height="${ch}" rx="3"/>`;
+      if (t !== '') h += `<text class="ct ${k.split(' ')[0]}" x="${x + cw / 2}" y="${Y + cy + 19}">${esc(t)}</text>`;
+      if (it.index !== false) h += `<text class="ci" x="${x + cw / 2}" y="${Y + iy}">${esc(labels ? labels[i] ?? '' : i)}</text>`;
+    }
+    for (const [i, nms] of Object.entries(at)) {
+      const x = X + ox + (+i) * cw + cw / 2, y0 = Y + cy + ch;
+      nms.forEach((nm, j) => {
+        const moved = pit && showHl && pp[nm] !== +i, ty = y0 + 26 + j * 14;
+        if (j === 0) h += `<path class="pe${moved ? ' chg' : ''}" d="M${x},${ty - 11}V${y0 + 3}" marker-end="url(#${edgeMk}${moved ? 'c' : ''})"/>`;
+        h += `<text class="vn${moved ? ' chg' : ''}" text-anchor="middle" x="${x}" y="${ty}">${esc(nm)}</text>`;
+      });
+    }
+    if (foc.has(it.id)) h += `<rect class="ifoc" x="${X - 4}" y="${Y + cy - 4}" width="${w + 6}" height="${ch + 8}" rx="5"/>`;
+    return h;
+  };
+  return { w, h: hgt, draw };
+}
+
+function dsMemory(it, pit, foc, showHl) {
+  const rows = it.rows, sizes = rows.filter(r => r.size > 0).map(r => r.size), mn = Math.min(...sizes);
+  const base = it.base, addr = r => (base != null ? hexs(base + r.at) : '+' + hexs(r.at));
+  const aw = Math.max(...rows.filter(r => !('gap' in r)).map(r => tw(addr(r), 13))) + 10;
+  const bw = Math.max(170, ...rows.map(r => ('gap' in r ? tw(r.gap || '', 13) + 30 : tw(r.label || '', 13) + (r.val != null ? tw(String(r.val), 13) + 18 : 0) + (r.size ? tw(bytes(r.size), 13) + 18 : 0) + 20)));
+  let y = 0;
+  const geo = rows.map(r => {
+    const hh = 'gap' in r ? 30 : 22 + (r.size && sizes.length > 1 ? Math.min(26, Math.log2(r.size / mn) * 4) : 0);
+    const g = { r, y, h: hh }; y += hh; return g;
+  });
+  const ptrs = Object.entries(it.ptrs || {}), pp = (pit && pit.ptrs) || {};
+  const pw = ptrs.length ? Math.max(...ptrs.map(([n]) => tw(n, 13))) + 70 : 0;
+  const w = aw + bw + pw, hgt = y + 2;
+  const draw = (X, Y) => {
+    let h = '';
+    geo.forEach(({ r, y: ry, h: rh }, i) => {
+      const x = X + aw, yy = Y + ry;
+      if ('gap' in r) {
+        let z = `M${x},${yy + 2}`; for (let k = 0; k <= 10; k++) z += `L${x + (bw * k) / 10},${yy + 2 + (k % 2 ? 4 : 0)}`;
+        let z2 = `M${x},${yy + rh - 6}`; for (let k = 0; k <= 10; k++) z2 += `L${x + (bw * k) / 10},${yy + rh - 6 + (k % 2 ? 4 : 0)}`;
+        h += `<path class="zig" d="${z}"/><path class="zig" d="${z2}"/><text class="fgap" text-anchor="middle" x="${x + bw / 2}" y="${yy + rh / 2 + 4}">⋯ ${esc(r.gap || '')}</text>`;
+        return;
+      }
+      const prow = pit && (pit.rows || []).find(q => (r.id ? q.id === r.id : q.at === r.at) && !('gap' in q));
+      const chg = pit && showHl && (!prow || String(prow.val ?? '') !== String(r.val ?? '') || prow.label !== r.label);
+      const k = clsOf(r.cls, showHl);
+      h += `<rect class="mrow ${k}${r.id && foc.has(it.id + '/' + r.id) ? ' focus' : ''}${chg ? ' chg' : ''}" x="${x}" y="${yy}" width="${bw}" height="${rh}"/>`;
+      h += `<text class="fo" text-anchor="end" x="${x - 6}" y="${yy + 14}">${esc(addr(r))}</text>`;
+      h += `<text class="fn" x="${x + 8}" y="${yy + rh / 2 + 4}">${esc(r.label || '')}</text>`;
+      let rx = x + bw - 7;
+      if (r.size) { h += `<text class="fo" text-anchor="end" x="${rx}" y="${yy + rh / 2 + 4}">${esc(bytes(r.size))}</text>`; rx -= tw(bytes(r.size), 13) + 10; }
+      if (r.val != null) h += `<text class="fv" text-anchor="end" x="${rx}" y="${yy + rh / 2 + 4}">${esc(r.val)}</text>`;
+    });
+    // pointers into the layout: from a label on the right to the byte they hold
+    ptrs.forEach(([nm, a], j) => {
+      const moved = pit && showHl && pp[nm] !== a;
+      const lx = X + aw + bw + 52, row = a == null ? null : geo.find(g => !('gap' in g.r) && a >= (base ?? 0) + g.r.at && a < (base ?? 0) + g.r.at + (g.r.size || 1)) ||
+        geo.filter(g => !('gap' in g.r) && (base ?? 0) + g.r.at <= a).pop();
+      const ly = row ? Y + row.y + Math.min(row.h - 5, 6 + ((a - (base ?? 0) - row.r.at) / (row.r.size || 1)) * row.h) : Y + 10 + j * 22;
+      const vw = tw(nm, 13) + 12;
+      h += `<rect class="vb${moved ? ' chg' : ''}" x="${lx}" y="${ly - 11}" width="${vw}" height="${VARH - 2}" rx="4"/><text class="vn" x="${lx + 6}" y="${ly + 3}">${esc(nm)}</text>`;
+      if (row) h += `<path class="pe${moved ? ' chg' : ''}" d="M${lx},${ly}H${X + aw + bw + 3}" marker-end="url(#${edgeMk}${moved ? 'c' : ''})"/>`;
+      else h += `<text class="nul" x="${lx + vw + 6}" y="${ly + 3}">= NULL</text>`;
+    });
+    if (foc.has(it.id)) h += `<rect class="ifoc" x="${X + aw - 4}" y="${Y - 4}" width="${bw + 8}" height="${hgt + 6}" rx="5"/>`;
+    return h;
+  };
+  return { w, h: hgt, draw };
+}
+
+function dsNodes(it, pit, foc, showHl, legendFlags) {
+  const nodes = it.nodes, byId = {}, pn = {};
+  for (const n of (pit && pit.nodes) || []) pn[n.id] = n;
+  // node boxes: title, then fields; "g.x" fields are grouped under an embedded-struct header g
+  for (const n of nodes) {
+    const rows = [];
+    if (n.title) rows.push({ t: 'title' });
+    let g = null;
+    for (const f of n.fields || []) {
+      const d = f[0].indexOf('.'), fg = d > 0 ? f[0].slice(0, d) : null;
+      if (fg && fg !== g) rows.push({ t: 'g', g: fg });
+      g = fg;
+      rows.push({ t: 'f', f, g: fg, name: fg ? f[0].slice(d + 1) : f[0] });
+    }
+    const nameW = Math.max(0, ...rows.filter(r => r.t === 'f').map(r => tw(r.name, 13) + (r.g ? 10 : 0)));
+    const valW = Math.max(14, ...rows.filter(r => r.t === 'f' && !(r.f[1] && typeof r.f[1] === 'object')).map(r => tw(String(r.f[1] ?? ''), 13)));
+    const w = Math.max(70, n.title ? tw(n.title, 13) + 16 : 0, 10 + nameW + 14 + valW + 10, ...rows.filter(r => r.t === 'g').map(r => tw(r.g, 13) + 24));
+    let y = 0;
+    for (const r of rows) { r.y = y; r.h = r.t === 'title' ? NTH : r.t === 'g' ? NGH : NFH; y += r.h; }
+    const groups = {};
+    for (const r of rows) if (r.g) { const G = groups[r.g] || (groups[r.g] = { y0: Infinity, y1: 0 }); G.y0 = Math.min(G.y0, r.y); G.y1 = Math.max(G.y1, r.y + r.h); }
+    byId[n.id] = { n, rows, w, h: y + 3, groups, nameW };
+  }
+  const isRef = f => f[1] !== null && typeof f[1] === 'object';
+  const tgtNode = t => (t == null ? null : t.split('.')[0]);
+  const vars = Object.entries(it.vars || {});
+  // ---- placement ----
+  const start = (it.start && byId[it.start] ? it.start : null) || vars.map(([, t]) => tgtNode(t)).find(t => t && byId[t]) || (nodes[0] && nodes[0].id);
+  const pos = {}; let W = 0, Hn = 0;
+  const topY = vars.length ? VARH + 26 : 0;
+  if (it.layout === 'tree') {
+    const kidF = it.children ? new Set(it.children) : null, placed = new Set();
+    const kids = id => (byId[id].n.fields || []).filter(f => isRef(f) && (!kidF || kidF.has(f[0])) && f[1].ref).map(f => tgtNode(f[1].ref)).filter(k => byId[k]);
+    const levelH = [];
+    const size = (id, dep) => {
+      placed.add(id);
+      levelH[dep] = Math.max(levelH[dep] || 0, byId[id].h);
+      const ks = kids(id).filter(k => !placed.has(k)); byId[id].ks = ks;
+      const sw = ks.reduce((a, k) => a + size(k, dep + 1) + 22, -22);
+      return (byId[id].sw = Math.max(byId[id].w, sw));
+    };
+    const put = (id, x0, dep) => {
+      const B = byId[id], ys = topY + levelH.slice(0, dep).reduce((a, b) => a + b + 44, 0);
+      pos[id] = { x: x0 + (B.sw - B.w) / 2, y: ys };
+      let x = x0 + (B.sw - B.ks.reduce((a, k) => a + byId[k].sw + 22, -22)) / 2;
+      for (const k of B.ks) { put(k, x, dep + 1); x += byId[k].sw + 22; }
+    };
+    let x = 0;
+    for (const id of [start, ...nodes.map(n => n.id)]) if (id && !placed.has(id)) { size(id, 0); put(id, x, 0); x += byId[id].sw + 34; }
+  } else if (it.layout === 'graph') {
+    const layer = {}, q = [];
+    const roots = [...vars.map(([, t]) => tgtNode(t)), ...nodes.map(n => n.id)].filter(id => id && byId[id]);
+    for (const r of roots) {
+      if (r in layer) continue;
+      layer[r] = 0; q.push(r);
+      while (q.length) { const id = q.shift(); for (const f of byId[id].n.fields || []) if (isRef(f) && f[1].ref) { const t = tgtNode(f[1].ref); if (byId[t] && !(t in layer)) { layer[t] = layer[id] + 1; q.push(t); } } }
+    }
+    const cols = [];
+    for (const n of nodes) (cols[layer[n.id]] = cols[layer[n.id]] || []).push(n.id);
+    let x = 0;
+    for (const col of cols) {
+      if (!col) continue;
+      let y = topY; const cw = Math.max(...col.map(id => byId[id].w));
+      for (const id of col) { pos[id] = { x, y }; y += byId[id].h + 26; }
+      x += cw + 64;
+    }
+  } else { // list: follow the "next" field from where the first variable points, then everything not reached
+    const nextName = it.next || null;
+    const nextOf = id => { const fs = (byId[id].n.fields || []).filter(isRef); const f = nextName ? fs.find(f => f[0] === nextName) : fs.find(f => /(^|\.)next$/.test(f[0])) || fs[0]; return f && f[1].ref ? tgtNode(f[1].ref) : null; };
+    const order = [];
+    for (let id = start; id && byId[id] && !order.includes(id); id = nextOf(id)) order.push(id);
+    for (const n of nodes) if (!order.includes(n.id)) order.push(n.id);
+    let x = 0;
+    for (const id of order) { pos[id] = { x, y: topY }; x += byId[id].w + 58; }
+  }
+  for (const id in pos) { W = Math.max(W, pos[id].x + byId[id].w); Hn = Math.max(Hn, pos[id].y + byId[id].h); }
+  // ---- edges ----
+  const rectOf = t => {
+    const [nid, g] = t.split('.'), B = byId[nid], P = pos[nid];
+    if (g && B.groups[g]) return { x: P.x + 3, y: P.y + B.groups[g].y0, w: B.w - 6, h: B.groups[g].y1 - B.groups[g].y0, node: nid, g };
+    return { x: P.x, y: P.y, w: B.w, h: B.h, node: nid };
+  };
+  const edges = [];
+  for (const n of nodes) {
+    const B = byId[n.id], P = pos[n.id];
+    for (const r of B.rows) {
+      if (r.t !== 'f' || !isRef(r.f)) continue;
+      const pf = pn[n.id] && (pn[n.id].fields || []).find(f => f[0] === r.f[0]);
+      const chg = pit && showHl && (!pf || JSON.stringify(pf[1]) !== JSON.stringify(r.f[1]));
+      const sx = P.x + B.w - 12, sy = P.y + r.y + r.h / 2;
+      if (r.f[1].ref == null) { edges.push({ nul: true, sx, sy }); continue; }
+      if (r.f[1].ref.includes('.')) legendFlags.embed = true;
+      edges.push({ sx, sy, src: { x: P.x, y: P.y, w: B.w, h: B.h, id: n.id }, T: rectOf(r.f[1].ref), chg });
+    }
+  }
+  let lane = 0;
+  const back = edges.filter(e => !e.nul && !(e.T.node === e.src.id) && !(e.T.y >= e.src.y + e.src.h + 8) && !(e.T.x >= e.src.x + e.src.w - 2));
+  back.sort((a, b) => Math.abs(a.sx - a.T.x) - Math.abs(b.sx - b.T.x)).forEach(e => { e.lane = lane++; });
+  const laneY = k => Hn + 16 + k * 11;
+  const Htot = Hn + (lane ? 16 + lane * 11 : 4);
+  const path = e => {
+    const { sx, sy, src, T } = e;
+    if (T.node === src.id) { // points into its own node (an empty list_head points at itself)
+      const ex = T.x + T.w, ey = T.y + Math.min(9, T.h / 2) + (T.g ? 4 : 0);
+      return `M${sx},${sy}C${src.x + src.w + 34},${sy} ${ex + 34},${ey - 22} ${ex + 2},${ey}`;
+    }
+    if (T.y >= src.y + src.h + 8) { const ex = T.x + T.w / 2; return `M${sx},${sy}C${sx},${sy + 50} ${ex},${T.y - 46} ${ex},${T.y - 2}`; }
+    const ey = T.y + Math.min(10, T.h / 2);
+    if (T.x >= src.x + src.w - 2) { const ex = T.x - 2, m = (ex - sx) / 2; return `M${sx},${sy}C${sx + m},${sy} ${ex - m},${ey} ${ex},${ey}`; }
+    const ly = laneY(e.lane), tn = pos[T.node], tr = tn.x + byId[T.node].w, ex = T.x + T.w + 2, eyb = T.y + T.h - Math.min(7, T.h / 3), rx = src.x + src.w + 12, lx = tr + 13;
+    return `M${sx},${sy}H${rx - 6}Q${rx},${sy} ${rx},${sy + 6}V${ly - 6}Q${rx},${ly} ${rx - 6},${ly}H${lx + 6}Q${lx},${ly} ${lx},${ly - 6}V${eyb + 6}Q${lx},${eyb} ${lx - 6},${eyb}H${ex}`;
+  };
+  // variables: a box above what they point at
+  const vpos = [];
+  let vlast = -Infinity;
+  const vord = vars.map(([nm, t]) => {
+    const tn = tgtNode(t), vw = tw(nm, 13) + 22, emb = !!(t && t.includes('.') && pos[tn]);
+    return { nm, t, w: vw, emb, want: t && pos[tn] ? (emb ? rectOf(t).x - 18 - vw / 2 : pos[tn].x) : Infinity };
+  }).sort((a, b) => a.want - b.want);
+  for (const v of vord) {
+    let x = v.want === Infinity ? Math.max(W + 20, vlast + 8) : Math.max(v.want, vlast + 8, 0);
+    vlast = x + v.w; vpos.push({ ...v, x }); W = Math.max(W, x + v.w + (v.t ? 0 : 50));
+  }
+  const pv = (pit && pit.vars) || {};
+  const draw = (X, Y) => {
+    let h = '';
+    for (const n of nodes) {
+      const B = byId[n.id], P = pos[n.id], x = X + P.x, y = Y + P.y, isNew = pit && showHl && !pn[n.id];
+      h += `<rect class="nd ${clsOf(n.cls, showHl)}${foc.has(it.id + '/' + n.id) ? ' focus' : ''}${isNew ? ' nw' : ''}" x="${x}" y="${y}" width="${B.w}" height="${B.h}" rx="4"/>`;
+      for (const [g, G] of Object.entries(B.groups)) h += `<rect class="grp" x="${x + 3}" y="${y + G.y0}" width="${B.w - 6}" height="${G.y1 - G.y0 + 1}" rx="3"/>`;
+      for (const r of B.rows) {
+        const ty = y + r.y + r.h / 2 + 4;
+        if (r.t === 'title') { h += `<rect class="nh" x="${x + 1}" y="${y + 1}" width="${B.w - 2}" height="${NTH - 1}" rx="3"/><text class="nt" x="${x + 7}" y="${ty}">${esc(B.n.title)}</text>`; continue; }
+        if (r.t === 'g') { h += `<text class="gl" x="${x + 8}" y="${ty - 1}">${esc(r.g)}</text>`; continue; }
+        const pf = pn[n.id] && (pn[n.id].fields || []).find(f => f[0] === r.f[0]);
+        const chg = pit && showHl && pn[n.id] && (!pf || JSON.stringify(pf[1]) !== JSON.stringify(r.f[1]));
+        const k = clsOf(r.f[2], showHl);
+        if (k || chg) h += `<rect class="fr ${k}${chg ? ' chg' : ''}" x="${x + 4}" y="${y + r.y + 1}" width="${B.w - 8}" height="${r.h - 2}" rx="2"/>`;
+        h += `<text class="fn" x="${x + 7 + (r.g ? 10 : 0)}" y="${ty}">${esc(r.name)}</text>`;
+        if (isRef(r.f)) {
+          if (r.f[1].ref == null) h += `<text class="nul" text-anchor="end" x="${x + B.w - 7}" y="${ty}">∅</text>`;
+          else h += `<circle class="dot" cx="${x + B.w - 12}" cy="${y + r.y + r.h / 2}" r="3.2"/>`;
+        } else h += `<text class="fv" text-anchor="end" x="${x + B.w - 7}" y="${ty}">${esc(r.f[1] ?? '')}</text>`;
+      }
+    }
+    for (const e of edges) if (!e.nul) {
+      const p = path(e).replace(/(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/g, (m, a, b) => `${+a + X},${+b + Y}`)
+        .replace(/([HV])(-?\d+(?:\.\d+)?)/g, (m, c, v) => c + (+v + (c === 'H' ? X : Y)));
+      h += `<path class="pe${e.chg ? ' chg' : ''}" d="${p}" marker-end="url(#${edgeMk}${e.chg ? 'c' : ''})"/>`;
+    }
+    for (const v of vpos) {
+      const chg = pit && showHl && pv[v.nm] !== v.t, x = X + v.x, y = Y;
+      h += `<rect class="vb${chg ? ' chg' : ''}" x="${x}" y="${y}" width="${v.w}" height="${VARH}" rx="4"/><text class="vn" x="${x + 7}" y="${y + 15}">${esc(v.nm)}</text>`;
+      if (v.t == null) { h += `<text class="nul" x="${x + v.w + 5}" y="${y + 15}">= NULL</text>`; legendFlags.nul = true; continue; }
+      const T = rectOf(v.t), sx = x + Math.min(12, v.w / 2);
+      let d;
+      if (v.emb) { const ey = Y + T.y + T.h / 2, ex = X + T.x - 2, cx = X + T.x - 18; d = `M${cx},${y + VARH}V${ey - 8}Q${cx},${ey} ${cx + 8},${ey}H${ex}`; }
+      else { const ex = Math.min(Math.max(sx, X + T.x + 10), X + T.x + T.w - 10), ey = Y + T.y; d = `M${sx},${y + VARH}C${sx},${y + VARH + 14} ${ex},${ey - 14} ${ex},${ey - 2}`; }
+      h += `<path class="pe${chg ? ' chg' : ''}" d="${d}" marker-end="url(#${edgeMk}${chg ? 'c' : ''})"/>`;
+    }
+    if (edges.some(e => e.nul)) legendFlags.nul = true;
+    if (foc.has(it.id)) h += `<rect class="ifoc" x="${X - 5}" y="${Y - 5}" width="${W + 10}" height="${Htot + 10}" rx="6"/>`;
+    return h;
+  };
+  return { w: W, h: Htot, draw };
+}
+
+function renderDs(p, d, pd, showHl) {
+  const box = $('p_' + p.id);
+  if (!d) { box.innerHTML = '<span class="legend">（這一步還沒用到）</span>'; $('lg_' + p.id).innerHTML = ''; return; }
+  edgeMk = 'mk_' + p.id;
+  const foc = new Set(d.focus || []), flags = {}, pdd = showHl ? pd : null;
+  const lays = d.items.map(it => {
+    const pit = prevItem(pdd, it.id);
+    const L = it.shape === 'array' ? dsArray(it, pit, foc, showHl) : it.shape === 'memory' ? dsMemory(it, pit, foc, showHl) : dsNodes(it, pit, foc, showHl, flags);
+    return { it, L };
+  });
+  // flow the items left to right, wrapping at the panel width
+  let x = 0, y = 0, rowH = 0, W = DSW; const at = [];
+  for (const { it, L } of lays) {
+    const lh = it.label ? 20 : 0, w = Math.max(L.w, it.label ? tw(it.label, 13) : 0) + 16;   // never let a title run into the next item
+    if (x > 0 && x + w > DSW) { x = 0; y += rowH + 22; rowH = 0; }
+    at.push({ x: x + 8, y: y + lh + 8, lx: x + 8, ly: y + 14 }); x += w + 26; rowH = Math.max(rowH, L.h + lh + 16); W = Math.max(W, x);
+  }
+  const H = y + rowH + 4;
+  let h = `<svg class="dg" viewBox="0 0 ${W} ${H}" style="max-width:${Math.round(W * 1.2)}px" role="img"><defs>` +
+    `<marker id="${edgeMk}" viewBox="0 0 10 10" refX="8.5" refY="5" markerUnits="userSpaceOnUse" markerWidth="9" markerHeight="9" orient="auto-start-reverse"><path class="mp" d="M0,0.5L10,5L0,9.5z"/></marker>` +
+    `<marker id="${edgeMk}c" viewBox="0 0 10 10" refX="8.5" refY="5" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" orient="auto-start-reverse"><path class="mpc" d="M0,0.5L10,5L0,9.5z"/></marker></defs>`;
+  lays.forEach(({ it, L }, i) => {
+    if (it.label) h += `<text class="il" x="${at[i].lx}" y="${at[i].ly}">${esc(it.label)}</text>`;
+    h += L.draw(at[i].x, at[i].y);
+  });
+  box.innerHTML = h + '</svg>';
+  const lg = ['<span>● → 指標（從存放它的欄位出發）</span>'];
+  if (flags.embed) lg.push('<span>箭頭停在 struct 中間的框 = 指向內嵌成員（例如 list_head），要用 container_of 才回到外層 struct</span>');
+  if (flags.nul) lg.push('<span>∅ / NULL = 空指標</span>');
+  lg.push('<span>紅色箭頭 / 閃動 = 這一步改變的</span>');
+  $('lg_' + p.id).innerHTML = d.items.some(it => it.shape === 'nodes' || it.ptrs) ? lg.join('') : '';
+}
+
+function renderLanes() {
+  if (!D.lanes) return;
+  $('lanesWrap').hidden = false;
+  const rh = 26, H = D.lanes.length * rh + 8, y = l => l * rh + rh / 2 + 4;
+  let hn = `<svg width="110" height="${H}">`;
+  D.lanes.forEach((name, l) => { hn += `<g class="${S[cur].lane === l ? 'cur' : ''}"><text x="0" y="${y(l) + 4}">${esc(name)}</text></g>`; });
+  $('laneNames').innerHTML = hn + '</svg>';
+  const nsv = $('laneNames').firstChild;
+  let nw = 110; try { nw = Math.min(220, Math.ceil(nsv.getBBox().width) + 8); } catch (e) {}
+  nsv.setAttribute('width', nw);
+  const avail = $('lanes').clientWidth - 20 - nw;
+  const n = S.length, lw = 6, cw = Math.max(14, Math.min(46, Math.floor(((avail > 100 ? avail : 760) - lw - 10) / n))), W = lw + n * cw + 10;
+  const x = i => lw + i * cw + cw / 2;
+  const cs = getComputedStyle(document.documentElement), ac = cs.getPropertyValue('--accent').trim(), ln = cs.getPropertyValue('--line').trim(), mu = cs.getPropertyValue('--mute').trim();
+  let h = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">`;
+  D.lanes.forEach((name, l) => { h += `<line x1="${lw}" y1="${y(l)}" x2="${W}" y2="${y(l)}" stroke="${ln}" stroke-width="1"/>`; });
+  const pts = (a, b) => S.slice(a, b + 1).map((s, i) => `${x(a + i)},${y(s.lane)}`).join(' ');
+  h += `<polyline points="${pts(0, cur)}" fill="none" stroke="${ac}" stroke-width="2"/>`;
+  if (cur < n - 1) h += `<polyline points="${pts(cur, n - 1)}" fill="none" stroke="${mu}" stroke-width="1" stroke-dasharray="3 3" opacity=".5"/>`;
+  S.forEach((s, i) => {
+    const on = i <= cur;
+    h += `<circle data-i="${i}" cx="${x(i)}" cy="${y(s.lane)}" r="${i === cur ? 7 : 4}" fill="${on ? ac : 'var(--panel)'}" stroke="${on ? ac : mu}" stroke-width="1.5" style="cursor:pointer"><title>${i + 1}. ${esc(s.short || s.ph)}</title></circle>`;
+  });
+  $('laneStrip').innerHTML = h + '</svg>';
+  $('laneStrip').scrollLeft = Math.max(0, x(cur) - $('laneStrip').clientWidth / 2);
+}
+let lanesT; addEventListener('resize', () => { clearTimeout(lanesT); lanesT = setTimeout(renderLanes, 100); });
+$('lanes').onclick = e => { const c = e.target.closest('circle'); if (c) go(+c.dataset.i); };
+
+const isPending = i => $('predict').checked && S[i].ask && !revealed.has(i) && i > 0;
+function render() {
+  const s = S[cur];
+  const pending = isPending(cur);
+  const st = pending ? S[cur - 1] : s, prev = pending ? null : S[cur - 1];
+  $('main').classList.toggle('nocode', !s.fn);
+  const say = $('say');
+  say.className = 'panel' + (pending ? ' ask' : '');
+  say.scrollTop = 0;
+  const ex = EXEC[s.exec] || EXEC.narr;
+  const bdg = (D.lanes && s.lane != null ? `<span class="bdg lane">${esc(D.lanes[s.lane])}</span>` : '') +
+    `<span class="bdg ${esc(s.exec)}" title="${esc(ex[1])}">${ex[0]}</span>`;
+  let body;
+  if (pending) body = `先想一下：${esc(s.ask)}<span class="hint">按「下一步」或 → 揭曉</span>`;
+  else {
+    body = layered(s);
+    if (s.ask) body += $('predict').checked
+      ? `<div class="ans"><b class="h">解答：${esc(s.ask)}</b>${s.answer}</div>`
+      : `<details class="qa"><summary>想一想：${esc(s.ask)}</summary><div class="ans">${s.answer}</div></details>`;
+    const acts = [];
+    if (s.link) acts.push(`<a class="drill" href="${esc(s.link.href)}">${esc(s.link.label)} →</a>`);
+    if (s.drill) acts.push(s.drill.href ? `<a class="drill" href="${esc(s.drill.href)}">展開：${esc(s.drill.label)} →</a>`
+      : `<span class="pend" title="這一步有細節頁可以做，但還沒產生">可展開：請 agent 展開「${esc(s.drill.label)}」</span>`);
+    if (acts.length) body += `<div class="acts">${acts.join('')}</div>`;
+  }
+  say.innerHTML = `<span class="ph">${esc(s.ph)}${bdg}</span>` + body;
+  for (const p of D.panels) (p.type === 'kv' ? renderKv : p.type === 'diagram' ? renderDiagram : p.type === 'ds' ? renderDs : renderGrid)(p, st.P[p.id], prev && prev.P[p.id], !pending);
+  renderLanes();
+  if (s.fn) showCode(s.fn, s.line); // 說明和泳道排完，程式碼框的高度才確定
+  $('slider').value = cur;
+  $('count').textContent = `${cur + 1} / ${S.length}`;
+  const pi = phases.indexOf(s.ph);
+  [...$('phases').children].forEach((b, i) => b.classList.toggle('on', i === pi));
+}
+function go(i) { cur = Math.max(0, Math.min(S.length - 1, i)); render(); try { history.replaceState(null, '', '#' + (cur + 1)); } catch (e) {} }
+function next() {
+  if (isPending(cur)) { revealed.add(cur); render(); return; }
+  if (cur === S.length - 1) stop(); else go(cur + 1);
+}
+function stop() { clearInterval(timer); timer = null; $('bPlay').textContent = '▶ 播放'; }
+function play() { if (timer) return stop(); $('bPlay').textContent = '⏸ 暫停'; timer = setInterval(next, 1600); }
+
+$('bFirst').onclick = () => go(0);
+$('bPrev').onclick = () => go(cur - 1);
+$('bNext').onclick = next;
+$('bPlay').onclick = play;
+$('slider').oninput = e => go(+e.target.value);
+$('predict').onchange = () => { revealed.clear(); render(); };
+addEventListener('keydown', e => {
+  if (e.target.tagName === 'INPUT' && e.target.type !== 'range' && e.target.type !== 'checkbox') return;
+  if (e.key === 'ArrowRight') { next(); e.preventDefault(); }
+  else if (e.key === 'ArrowLeft') { go(cur - 1); e.preventDefault(); }
+  else if (e.key === 'Home') go(0);
+  else if (e.key === 'End') go(S.length - 1);
+  else if (e.key === ' ') { play(); e.preventDefault(); }
+  else if ((e.key === 'd' || e.key === 'D') && LAYERED) setDepth(depth % 3 + 1);
+});
+[...$('depth').children].forEach(b => b.classList.toggle('on', +b.dataset.d === depth));
+go((parseInt(location.hash.slice(1), 10) || 1) - 1);
+</script>
+</body>
+</html>
