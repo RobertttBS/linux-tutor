@@ -29,6 +29,7 @@
 ## 工具
 - 建置與檢查：`node tools/code-story/scripts/build.js codestory/<章>`、`node tools/code-walkthrough/scripts/build.js codeviz/<章>`。兩者都要 0 fail，warn 要處理或在回報裡說明。
 - 量測：`verify/run.sh <名稱>`（可多人同時跑）。`UPDATE=1` 存 expected 前先看輸出合理。
+- 編出來的執行檔不要留在 `apps/`（主 agent 會 commit 整個資料夾）。`.ko` 兩個 build 寫到同一路徑，換 build 前重編。
 - 開機：`tools/vm.sh tools/qemu.sh <build>`（互動 shell；自動化用 `TEST=`）。module：`tools/module.sh apps/<dir> [build]`。
   使用者空間程式在 VM 用 `gcc -static` 編（`tools/vm.sh gcc -static -o ... ...`）。VM 裡缺工具可以 `sudo apt-get install`。
   QEMU 參數可接在 build ID 後面（例如網卡、`-M virt,virtualization=on -cpu max`）。
