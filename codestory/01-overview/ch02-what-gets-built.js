@@ -43,12 +43,11 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
 .code({ file: 'fs/ext4/Makefile', fn: 'obj-$(CONFIG_EXT4_FS) += ext4.o', end: 'ext4-$(CONFIG_EXT4_FS_SECURITY)		+= xattr_security.o', focus: {
     obj: 'obj-$(CONFIG_EXT4_FS) += ext4.o', acl: 'ext4-$(CONFIG_EXT4_FS_POSIX_ACL)	+= acl.o' } })
 .p('<code>CONFIG_EXT4_FS=y</code> 時第一行變成 <code>obj-y += ext4.o</code>。<code>ext4.o</code> 由 <code>ext4-y</code> 清單裡的檔案組成。沒開的選項讓清單名變成 <code>ext4-</code>，沒人讀這個清單，檔案就不編。')
-.fig({ type: 'flow', id: 'kb', title: '一個選項的兩條輸出', nodes: [
-    { id: 'k', label: 'Kconfig', sub: '選項與相依', kind: 'note', col: 1, row: 1, span: 2 },
-    { id: 'c', label: '.config', sub: '你的選擇', kind: 'mem', col: 1, row: 2, span: 2 },
-    { id: 'mk', label: 'auto.conf', sub: 'make 讀：編哪些檔', kind: 'mem', col: 1, row: 3 },
-    { id: 'h', label: 'autoconf.h', sub: 'C 讀：開哪些分支', kind: 'mem', col: 2, row: 3 } ],
-  edges: [ { from: 'k', to: 'c', kind: 'data' }, { from: 'c', to: 'mk', kind: 'data' }, { from: 'c', to: 'h', kind: 'data' } ] })
+.fig({ type: 'chain', id: 'kb', title: '一個選項的兩條輸出', items: [
+  { id: 'k', fn: 'Kconfig', depth: 0, note: '選項與相依' },
+  { id: 'c', fn: '.config', depth: 1, note: '你的選擇' },
+  { id: 'mk', fn: 'auto.conf', depth: 2, note: 'make 讀：編哪些檔' },
+  { id: 'h', fn: 'autoconf.h', depth: 2, note: 'C 讀：開哪些分支' } ] })
 .aside('<p>原始碼註解和文件都提醒：<code>select</code> 不檢查被選者的相依，亂用會產生不合法的組合。新增選項時，優先用 <code>depends on</code>。</p>', { kind: 'deep' })
 .conclude('<b>手法：把「要不要」做成資料</b>，Makefile 只寫 <code>obj-$(CONFIG_X) += x.o</code>。新增 driver 時不用改任何中央清單。',
   { proof: '<code>apps/ch01-lab/kbuild.sh</code>：<code>fs/ext4</code> 有 60 個 <code>.c</code>，B1 只有 35 個 <code>.o</code>。<code>acl.o</code> 在（<code>POSIX_ACL=y</code>），<code>verity.o</code> 不在（<code>FS_VERITY</code> 沒開）。', cite: ['Documentation/kbuild/kconfig-language.rst', 'select should be used with care. select will force'] })
@@ -91,11 +90,10 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
 .p('<code>python3 scripts/clang-tools/gen_compile_commands.py -d ~/build/b1 -o /tmp/compile_commands.json</code>')
 .p('要問「這個函式在映像裡的哪一行」，可以直接問 <code>vmlinux</code>。它有除錯資訊時：')
 .p('<code>gdb -batch -ex "info line ext4_file_read_iter" ~/build/b1/vmlinux</code>')
-.fig({ type: 'flow', id: 'tool', title: '兩份從 build 得到的索引', nodes: [
-    { id: 'bd', label: 'build 目錄', sub: '.cmd 與 vmlinux', kind: 'mem', col: 1, row: 1, span: 2 },
-    { id: 'cc', label: 'compile_commands', sub: '每個 .c 的編譯指令', kind: 'note', col: 1, row: 2 },
-    { id: 'dw', label: 'DWARF', sub: '位址對應原始碼行', kind: 'note', col: 2, row: 2 } ],
-  edges: [ { from: 'bd', to: 'cc', kind: 'data' }, { from: 'bd', to: 'dw', kind: 'data' } ] })
+.fig({ type: 'chain', id: 'tool', title: '兩份從 build 得到的索引', items: [
+  { id: 'bd', fn: 'build 目錄', depth: 0, note: '.cmd 與 vmlinux' },
+  { id: 'cc', fn: 'compile_commands', depth: 1, note: '每個 .c 的編譯指令' },
+  { id: 'dw', fn: 'DWARF', depth: 1, note: '位址對應原始碼行' } ] })
 .aside('<p>被 inline 的函式不一定有自己的位址。<code>info line</code> 查不到時，改查呼叫者，或用 <code>scripts/faddr2line</code> 把 oops 裡的 <code>函式+偏移</code> 轉回行號。</p>', { kind: 'deep' })
 .conclude('<b>讀原始碼的索引應該由 build 產生</b>，不是由整棵樹猜。',
   { proof: '本機實測：<code>compile_commands.json</code> 有 4479 筆，其中 <code>fs/ext4/</code> 35 筆，和上面的 <code>.o</code> 數一致。<code>info line</code> 回答 <code>fs/ext4/file.c</code> 第 135 行附近。' })

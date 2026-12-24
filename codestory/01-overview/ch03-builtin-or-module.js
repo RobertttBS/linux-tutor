@@ -73,7 +73,7 @@ P.chapter({ series: __dirname + '/series.json', n: 3 })
 .p('另一道限制是符號。module 只能用核心明確 export 的函式。<code>EXPORT_SYMBOL_GPL</code> 的那些還要求 module 宣告 GPL 相容授權：')
 .code({ file: MAIN, fn: 'if (!fsa->gplok && (sym_flags & KSYM_FLAG_GPL_ONLY))', end: 'if (!fsa->gplok && (sym_flags & KSYM_FLAG_GPL_ONLY))', focus: { g: 'if (!fsa->gplok && (sym_flags & KSYM_FLAG_GPL_ONLY))' } })
 .p('核心<b>不保證</b>這些 export 的介面在版本之間穩定。樹外的 module 要跟著每個版本修。樹裡的 driver 由改介面的人一起改。')
-.conclude('module 的門檻是兩個：version magic 要一致，用到的符號要有 export 而且授權相符。',
+.conclude('B1 上 module 的門檻是兩個（開啟 <code>MODVERSIONS</code> 或模組簽章的設定會多檢查）：version magic 要一致，用到的符號要有 export 而且授權相符。',
   { proof: '把 <code>.ko</code> 裡的 <code>7.4.0</code> 改成 <code>7.4.9</code> 再 <code>insmod</code>。dmesg 印 <code>version magic \'7.4.9 SMP preempt mod_unload aarch64\' should be \'7.4.0 SMP preempt mod_unload aarch64\'</code>，insmod 回報 <code>invalid module format</code>。', cite: ['Documentation/process/stable-api-nonsense.rst', 'You think you want a stable kernel interface'] })
 
 .section('讓失敗的初始化不留下殘骸', {
@@ -99,7 +99,7 @@ P.chapter({ series: __dirname + '/series.json', n: 3 })
 .p('<code>__init</code> 只是一個屬性：把函式放到 <code>.init.text</code> 這個 section。linker script 把所有 init section 排在 <code>__init_begin</code> 和 <code>__init_end</code> 之間。開機尾聲整段釋放：')
 .code({ file: 'init/main.c', fn: 'static int __ref kernel_init(void *unused)', from: 'async_synchronize_full();', to: 'mark_readonly();', title: 'kernel_init()（節錄）',
   focus: { sync: 'async_synchronize_full();', free: 'free_initmem();', ro: 'mark_readonly();' } })
-.p('順序很重要。先等所有非同步的初始化做完，再釋放。不然某個工作可能正在執行即將消失的程式。釋放之後才把核心的程式和唯讀資料改成唯讀。')
+.p('順序很重要。先等所有非同步的初始化做完，再釋放。不然某個工作可能正在執行即將消失的程式。kernel 的程式區段從開機早期就映射成唯讀、可執行。最後的 <code>mark_readonly()</code> 改的是 rodata（含 <code>__ro_after_init</code>）和 <code>_text</code> 到 <code>_stext</code> 這一段。第 5 回改寫指令時，面對的就是唯讀的程式區段。', { cite: ['arch/arm64/kernel/pi/map_kernel.c', 'pgprot_t text_prot = PAGE_KERNEL_ROX;'] })
 .p('module 走同樣的路：<code>do_init_module()</code> 成功後，把 module 的 init 區段排入延後釋放。')
 .p('這給你兩條不變量。')
 .fig({ type: 'table', id: 'initrule', cols: ['不能做', '為什麼'], rows: [

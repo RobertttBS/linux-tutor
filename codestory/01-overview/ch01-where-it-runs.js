@@ -46,12 +46,9 @@ P.chapter({ series: __dirname + '/series.json', n: 1 })
   focus: { stub: 'adr_l	x0, __hyp_stub_vectors', vbar: 'msr	vbar_el2, x0' },
   note: '<code>vbar_el2</code> 是 EL2 的向量表位址。之後在 EL1 執行 <code>hvc</code> 指令，就會進到這張表。' })
 .p('降下去之前回傳 <code>BOOT_CPU_MODE_EL2</code>。C 這邊把每顆 CPU 的模式記在 <code>__boot_cpu_mode</code>，之後用它回答「我們有沒有 EL2 可用」。')
-.fig({ type: 'flow', id: 'fork', title: '開機時的權限層', nodes: [
-    { id: 'n-in', label: 'bootloader 交棒', sub: 'EL1 或 EL2', kind: 'hw', col: 1, row: 1, span: 2 },
-    { id: 'n-el1', label: '原本在 EL1', sub: '留在 EL1', kind: 'code', col: 1, row: 2 },
-    { id: 'n-el2', label: '原本在 EL2', sub: '裝 stub，先降到 EL1', kind: 'code', col: 2, row: 2 },
-    { id: 'n-fin', label: 'finalise_el2', sub: '能用 VHE 就升回 EL2', kind: 'note', col: 2, row: 3 } ],
-  edges: [ { from: 'n-in', to: 'n-el1', kind: 'pass' }, { from: 'n-in', to: 'n-el2', kind: 'pass' }, { from: 'n-el2', to: 'n-fin', kind: 'call' } ] })
+.fig({ type: 'table', id: 'fork', title: '開機時的權限層', cols: ['bootloader 交棒時', 'kernel 早期做什麼', '之後'], rows: [
+  { id: 'n-el1', cells: ['EL1', '留在 EL1', '一直在 EL1'] },
+  { id: 'n-el2', cells: ['EL2', '裝 hyp stub，先降到 EL1', '能用 VHE 就由 <code>finalise_el2</code> 升回 EL2'] } ] })
 .conclude('開機一律先整理出一個 EL1 環境，另外用 <code>__boot_cpu_mode</code> 記住 EL2 可不可用。',
   { proof: 'QEMU 預設機型：<code>__boot_cpu_mode = 0xe11,0xe11</code>（EL1）。加 <code>-M virt,virtualization=on</code>：<code>0xe12,0xe12</code>（EL2）。' })
 
@@ -73,10 +70,22 @@ P.chapter({ series: __dirname + '/series.json', n: 1 })
   { id: 't1', cells: ['（預設，<code>-cpu cortex-a57</code>）', 'EL1', '<b>EL1</b>', '<code>HYP mode not available</code>'] },
   { id: 't2', cells: ['<code>-M virt,virtualization=on</code>', 'EL2', '<b>EL1</b>（a57 沒有 VHE）', '<code>Hyp nVHE mode initialized</code>'] },
   { id: 't3', cells: ['<code>-M virt,virtualization=on -cpu max</code>', 'EL2', '<b>EL2</b>', '<code>VHE mode initialized</code>'], cls: 'hot' } ] })
+.p('把有 VHE、從 EL2 開機的路徑按時間排開。「MMU」指當時所在那一層的位址轉換。')
+.fig({ type: 'chain', id: 'tl', title: 'EL2 → EL1 → EL2（-cpu max，預設命令列）', items: [
+  { id: 'tl-b', fn: 'primary_entry', depth: 0, note: '1. EL2｜MMU 關｜向量：kernel 還沒設' },
+  { id: 'tl-s', fn: 'init_el2', depth: 0, note: '2. EL2｜關｜EL2 裝 hyp stub' },
+  { id: 'tl-c', fn: '__cpu_setup', depth: 0, note: '3. <b>EL1</b>｜關｜EL1 未設' },
+  { id: 'tl-m', fn: '__enable_mmu', depth: 0, note: '4. EL1｜開｜EL1 未設' },
+  { id: 'tl-p', fn: '__primary_switched', depth: 0, note: '5. EL1｜開｜EL1 裝 vectors' },
+  { id: 'tl-h', fn: '__finalise_el2', depth: 0, note: '6. <b>EL2</b>｜關｜經 stub 進來' },
+  { id: 'tl-v', fn: 'enter_vhe', depth: 0, note: '7. EL2｜關→開｜EL2 用 vectors' },
+  { id: 'tl-k', fn: 'start_kernel()', depth: 0, note: '8. <b>EL2</b>｜開｜EL2 用 vectors', cls: 'hot' } ] })
+.p('每一列依序是 EL、MMU、向量表。第 1 步的 MMU 關閉是 <code>booting.rst</code> 的要求。第 3 步用 <code>eret</code> 降到 EL1，第 6 步用 <code>hvc</code> 回到 EL2。stub 指 <code>__hyp_stub_vectors</code>。')
+.aside('<p>第 6 步先設定 <code>HCR_EL2</code> 開啟 VHE。之後寫 <code>vbar_el1</code> 這個名字，實際寫到的是 EL2 的暫存器。原本 EL1 的值要用 <code>vbar_el12</code> 這類名字讀。</p>', { kind: 'deep' })
 .aside('<p>寫 arch 相關程式時不要假設 kernel 在 EL1。用 <code>is_kernel_in_hyp_mode()</code>（讀 <code>CurrentEL</code>）或 <code>has_vhe()</code> 判斷。開機訊息 <code>CPU: All CPU(s) started at EL2</code> 說的是<b>進入點</b>，不是 kernel 現在的位置。中間那一列就是例子。</p>', { kind: 'warn' })
 .aside('<p>升級只在 kernel 支援 VHE 的路徑上做。另有 <code>hVHE</code> 覆寫：只讓 hypervisor 用 VHE 格式，kernel 留在 EL1。上面略過的那一段就在檢查它。</p>', { kind: 'deep' })
-.conclude('<b>kernel 在哪一層是開機時決定的</b>：有 VHE 在 EL2，否則在 EL1。課本的「kernel = EL1」只對一部分機器成立。',
-  { proof: 'GDB 讀 <code>$cpsr</code> 的 EL 欄位，停在 <code>vfs_read</code> 時：三種設定依序是 1、1、2（<code>verify/run.sh ch01-el-b1 ch01-el-virt-b1 ch01-el-vhe-b1</code>）。' })
+.conclude('<b>kernel 在哪一層是開機時決定的</b>。預設情況：從 EL2 開機且 CPU 有 VHE，kernel 在 EL2；否則在 EL1。命令列 <code>kvm-arm.mode=nvhe</code> 可以讓允許的 CPU 留在 EL1。課本的「kernel = EL1」只對一部分機器成立。',
+  { cite: ['arch/arm64/kernel/pi/idreg-override.c', '"kvm_arm.mode=nvhe",'], proof: 'GDB 讀 <code>$cpsr</code> 的 EL 欄位，停在 <code>vfs_read</code> 時：三種設定依序是 1、1、2（<code>verify/run.sh ch01-el-b1 ch01-el-virt-b1 ch01-el-vhe-b1</code>）。' })
 
 .section('讓使用者給的值先被檢查才能用', {
   goal: '知道 <code>read(fd, buf, n)</code> 的三個參數怎麼進到 kernel，以及為什麼不能直接用。',
@@ -94,7 +103,7 @@ P.chapter({ series: __dirname + '/series.json', n: 1 })
 .p('所以它有一條硬規則。這幾個函式開頭都呼叫 <code>might_fault()</code>，意思是「這裡可能睡眠」：')
 .code({ file: 'include/linux/uaccess.h', fn: '_inline_copy_to_user(void __user *to, const void *from, unsigned long n)', focus: { mf: 'might_fault();', ok: 'if (access_ok(to, n)) {' } })
 .p('回傳值是<b>沒有複製成功的位元組數</b>，不是錯誤碼。慣用寫法是 <code>if (copy_to_user(...)) return -EFAULT;</code>。持有 spinlock 或在中斷處理裡不能呼叫它。')
-.aside('<p>arm64 還用硬體擋住 kernel 意外讀寫使用者記憶體（PAN）。合法的存取函式暫時打開，做完再關上。那段程式用 <code>ALTERNATIVE</code> 寫成：開機時依 CPU 能力把指令換掉。第 5 回會看到類似的改寫。</p>', { kind: 'deep' })
+.aside('<p>arm64 可以用硬體擋住 kernel 意外讀寫使用者記憶體（PAN）。一般的 <code>copy_to_user()</code>、<code>get_user()</code> 不關掉它。它們用 <code>sttr</code>、<code>ldtr</code> 指令，以使用者權限存取（<code>arch/arm64/lib/copy_to_user.S</code>、<code>asm/uaccess.h</code>）。只有少數走 <code>uaccess_enable_privileged()</code> 的存取（例如 futex）暫時關掉 PAN。<code>uaccess_ttbr0_enable()</code> 只服務軟體模擬的 PAN，B1 沒開。本教材的 <code>cortex-a57</code> VM 沒有 PAN。</p>', { kind: 'deep' })
 .conclude('<b>手法：邊界上只檢查一次，並用型別標出「還沒被信任」的指標。</b>任何來自使用者的長度、索引、指標都要先過檢查。',
   { proof: 'GDB 停在 <code>__arm64_sys_read</code>：<code>x8=63</code>（<code>__NR_read</code>）、<code>x0=10</code>、<code>x2=1023</code>，EL=1（<code>verify/run.sh ch01-syscall-b1</code>）。' })
 

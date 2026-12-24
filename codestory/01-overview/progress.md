@@ -15,3 +15,6 @@
 - 回5：CFI build 上 static_call 的指令（沒有 CFI build）。
 
 - codeviz/01-overview：intro.html、overview.html（build ok）。截圖已看。
+
+- 審查修正完成：PAN、text 唯讀時機、def_chr_fops、module 門檻限 B1、jump_label 空函式、VHE 預設條件、回 1 時間軸、四張 flow 圖改 table/chain。build/check/verify 通過。
+2026-12-25：審查 2 個 P1 與 P2 已修。本章完成。

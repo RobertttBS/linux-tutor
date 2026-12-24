@@ -36,13 +36,12 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
 .p('<code>inode-&gt;i_fop</code> 又是誰填的？是建立 inode 的那一方。例如裝置節點和 FIFO 由共用函式處理：')
 .code({ title: 'init_special_inode()（節錄）', file: 'fs/inode.c', fn: 'void init_special_inode(struct inode *inode, umode_t mode, dev_t rdev)', to: 'inode->i_fop = &pipefifo_fops;', focus: {
     chr: 'inode->i_fop = &def_chr_fops;', fifo: 'inode->i_fop = &pipefifo_fops;' } })
-.p('字元裝置多一次換手。<code>def_chr_fops</code> 只有 <code>open</code>，它依裝置號碼找到真正的 driver，再用 <code>replace_fops()</code> 把 <code>f_op</code> 換掉。所以<b><code>open</code> 之後的 <code>f_op</code> 不一定等於 <code>i_fop</code></b>。')
-.fig({ type: 'flow', id: 'fl', title: 'f_op 的來源', nodes: [
-    { id: 'fsn', label: '檔案系統', sub: '建 inode 時填 i_fop', kind: 'code', col: 1, row: 1 },
-    { id: 'ino', label: 'inode', sub: 'i_fop', kind: 'mem', col: 1, row: 2 },
-    { id: 'fil', label: 'struct file', sub: 'f_op', kind: 'mem', col: 1, row: 3 },
-    { id: 'op', label: 'open()', sub: '可能 replace_fops', kind: 'code', col: 2, row: 3 } ],
-  edges: [ { from: 'fsn', to: 'ino', kind: 'data' }, { from: 'ino', to: 'fil', kind: 'data', label: 'open 時抄' }, { from: 'op', to: 'fil', kind: 'data' } ] })
+.p('字元裝置多一次換手。<code>def_chr_fops</code> 只有兩個成員：<code>.llseek = noop_llseek</code> 和 <code>.open</code>。這個 <code>open</code> 依裝置號碼找到真正的 driver，再用 <code>replace_fops()</code> 把 <code>f_op</code> 換掉。所以<b><code>open</code> 之後的 <code>f_op</code> 不一定等於 <code>i_fop</code></b>。')
+.fig({ type: 'chain', id: 'fl', title: 'f_op 的來源', items: [
+  { id: 'fsn', fn: '檔案系統', depth: 0, note: '建 inode 時填 i_fop' },
+  { id: 'ino', fn: 'inode->i_fop', depth: 1, note: 'open 時抄給 file' },
+  { id: 'fil', fn: 'file->f_op', depth: 2, note: '之後呼叫都走它' },
+  { id: 'op', fn: 'open() 裡的 replace_fops()', depth: 3, note: '可能把 f_op 換掉' } ] })
 .conclude('<b>追函式指標分兩步：找指派點，再找指派的值。</b>搜 <code>f_op =</code>、<code>i_fop =</code>、<code>replace_fops</code>。',
   { proof: '第一次 <code>vfs_read</code> 時 <code>file->f_op == file->f_inode->i_fop</code> 為 1，而且等於 <code>&amp;shmem_file_operations</code>。讀的是 initramfs 裡的 <code>/init</code>。', cite: ['fs/char_dev.c', 'replace_fops(filp, fops);'] })
 

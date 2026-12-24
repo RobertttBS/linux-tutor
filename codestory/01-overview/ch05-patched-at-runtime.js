@@ -110,6 +110,7 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
 .p('每個分支點已經在 <code>__jump_table</code> 留了紀錄。開機早期 <code>jump_label_init()</code> 把整張表依 key 排序，讓每個 key 記住自己第一筆的位置：')
 .code({ file: 'kernel/jump_label.c', fn: 'void __init jump_label_init(void)', title: 'jump_label_init()（節錄）', from: 'jump_label_sort_entries(iter_start, iter_stop);', to: 'static_key_initialized = true;',
   focus: { sort: 'jump_label_sort_entries(iter_start, iter_stop);', nop: 'arch_jump_label_transform_static(iter, JUMP_LABEL_NOP);', done: 'static_key_initialized = true;' } })
+.p('迴圈裡的 <code>arch_jump_label_transform_static()</code> 在 arm64 是空函式。arm64 沒有覆寫它，用的是通用檔案裡 <code>#ifndef</code> 的預設版本。', { cite: ['kernel/jump_label.c', '#ifndef arch_jump_label_transform_static'] })
 .p('打開時從 key 記住的位置往後走，遇到別的 key 就停。成本跟這個 key 的使用點數目成正比，不是跟整張表成正比。')
 .p('<code>static_key_initialized</code> 之前呼叫開關函式，會觸發 <code>WARN</code>。<b>不變量：static key 在 <code>jump_label_init()</code> 之後才能切換。</b><code>start_kernel()</code> 很早就呼叫它。只有非常早期的 arch 程式要在意這件事。')
 .p('只在開機時設定、之後不變的 key，用 <code>DEFINE_STATIC_KEY_FALSE_RO()</code> 宣告。它放進開機後唯讀的區域，避免被意外改寫。')
