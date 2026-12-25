@@ -4,7 +4,7 @@ const { trace, VARIANT } = require('./project');
 const T = trace({ kind: 'overview', title: '一次跨 CPU 喚醒，從 try_to_wake_up 到換人',
   gist: '喚醒者挑好目標，把任務交過去再敲門，目標自己放進隊伍並換人。',
   lanes: ['CPU0（喚醒者）', 'CPU1（目標）'], variant: VARIANT, scale: '敘述用，box 上的值是示意', up: { href: 'intro.html', label: '回入門' },
-  notes: ['只走「task 已經出隊、目標 CPU 閒著、走 wakelist」這一條。', '不含 ttwu_runnable 捷徑、直接拿鎖入隊和 reschedule IPI（見 code-story 第 2、4 回）。'] });
+  notes: ['只走「task 已經出隊、目標 CPU 閒著、走 wakelist」這一條。', '目標在 idle 裡輪詢旗標時，只設旗標、不送 IPI；這裡畫的是要送 IPI 的情況。', '不含 ttwu_runnable 捷徑、直接拿鎖入隊和 reschedule IPI（見 code-story 第 2、4 回）。'] });
 const C = 'kernel/sched/core.c';
 T.fn('ttwu', { file: C, name: 'try_to_wake_up()', start: 4354 });
 T.fn('wl', { file: C, name: '__ttwu_queue_wakelist()', start: 4053 });
@@ -24,6 +24,7 @@ T.anchors({
   add: ['smp', 493, 'if (llist_add(node, &per_cpu(call_single_queue, cpu)))'],
   ipi: ['smp', 494, 'send_call_function_single_ipi(cpu);'],
   lock: ['pend', 4004, 'rq_lock_irqsave(rq, &rf);'],
+  clr: ['pend', 4027, 'WRITE_ONCE(rq->ttwu_pending, 0);'],
   activate: ['act', 3927, 'activate_task(rq, p, en_flags);'],
   run: ['act', 3930, 'ttwu_do_wakeup(p);'],
   flag: ['resched', 1245, 'set_ti_thread_flag(cti, tif);'],
@@ -48,12 +49,15 @@ v.list = 'task.wake_entry';
 s('add', '<code>llist_add()</code> 把 task 的節點推上 CPU1 的無鎖串列。', { short: '掛串列', simple: '把任務放進對方的收件匣。' }, { active: ['push'], focus: ['list'] });
 s('ipi', '串列原本是空的，所以由我送 IPI。', { short: '送 IPI', simple: '收件匣原本是空的，所以敲一下門。', ask: '串列原本不是空的時，還要再敲門嗎？', answer: '不用。第一個放的人已經送過 IPI。' }, { active: ['send'], focus: ['ipi'] });
 T.phase('③ 目標 CPU 接手');
-s('lock', 'CPU1 在中斷裡進 <code>sched_ttwu_pending()</code>，拿自己的 rq 鎖。', { lane: 1, short: '收件', simple: '目標自己打開收件匣。' }, { active: ['irq', 'drain'], focus: ['target'] });
-v['task.onrq'] = '1'; v['rq.nr'] = '1'; v.list = '空';
+v.list = '空';
+s('lock', 'CPU1 在中斷裡先把整條串列取下來，再進 <code>sched_ttwu_pending()</code>，拿自己的 rq 鎖。', { lane: 1, short: '收件', simple: '目標自己打開收件匣。' }, { active: ['irq', 'drain'], focus: ['target'] });
+v['task.onrq'] = '1'; v['rq.nr'] = '1';
 s('activate', '<code>activate_task()</code> 把 task 放進 CPU1 的隊伍。', { lane: 1, short: '入隊', simple: '目標自己把任務排進隊伍。' }, { active: ['enq'], focus: ['rq.nr'] });
 s('flag', '<code>wakeup_preempt()</code> 發現該搶 idle，走到 <code>__resched_curr()</code>，在本地設 <code>TIF_NEED_RESCHED</code>。', { lane: 1, short: '要換人', simple: '立一個旗子：該換人了。', deep: '<code>ttwu_do_activate()</code> 裡 <code>wakeup_preempt()</code> 在這裡已經跑過。因為在目標 CPU 上，走本地分支，不送第二個 IPI。', cite: [C, 'wakeup_preempt(rq, p, wake_flags);', 3928] }, { focus: ['rq.curr'] });
 v['task.st'] = 'TASK_RUNNING';
 s('run', '狀態改成 <code>TASK_RUNNING</code>。', { lane: 1, short: '可執行', simple: '任務正式變成可執行。' }, { focus: ['task.st'] });
-v['rq.pend'] = '0'; v['rq.curr'] = 'task';
+v['rq.pend'] = '0';
+s('clr', '全部放進隊伍後，才把 <code>ttwu_pending</code> 清回 0，再放掉 rq 鎖。', { lane: 1, short: '拔旗子', simple: '東西都收好了，拔掉「有東西要來」的旗子。' }, { focus: ['rq.pend'] });
+v['rq.curr'] = 'task';
 s('sched', 'idle 迴圈看到旗標後離開，呼叫 <code>schedule_idle()</code>，CPU1 換到這個 task。', { lane: 1, short: '換人', simple: '閒著的 CPU 放下空轉，開始跑它。' }, { focus: ['target', 'rq.curr'] });
 T.emit(path.join(__dirname, 'overview.html'));
