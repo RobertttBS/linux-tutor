@@ -162,7 +162,7 @@ P.chapter({ series: __dirname + '/series.json', n: 6 })
     { cells: ['一般核心（<code>B1</code> 這類）也通過', '除錯選項改變時序與佈局'] },
     { cells: ['能說出被破壞的條件和修法如何恢復它', '否則可能只是改了時序'] } ] })
 .conclude('<b>修正的證據是：原本會失敗的實驗現在不失敗，而且你能解釋原因。</b>',
-  { proof: 'Ch9 的 lockdep lab 就是這個形式：這裡的出錯情境有 splat、<code>debug_locks: 0</code>。', cite: [['kernel/panic.c', 'panic("%s: panic_on_warn set ...\\n", origin);'], ['kernel/locking/lockdep.c', 'pr_warn("WARNING: possible circular locking dependency detected\\n");']] })
+  { proof: '本章的回收範例只做了出錯情境：有 splat、<code>debug_locks: 0</code>（<code>output-reclaim-b2.txt</code>）。修好後的對照沒有跑。', cite: [['kernel/panic.c', 'panic("%s: panic_on_warn set ...\\n", origin);'], ['kernel/locking/lockdep.c', 'pr_warn("WARNING: possible circular locking dependency detected\\n");']] })
 
 .verify('<p>跑 <code>apps/ch17-lockdep</code>（完整輸出 <code>output-reclaim-b2.txt</code>、<code>output-assert-b2.txt</code>、<code>output-stuck-b2.txt</code>）：</p><pre>tools/module.sh apps/ch17-lockdep b2\ntools/vm.sh env MODS=apps/ch17-lockdep/dbg.ko \\\n  TEST=apps/ch17-lockdep/run.sh \\\n  tools/qemu.sh b2 \\\n  -append "console=ttyAMA0 nokaslr panic=-1 ch17=reclaim"\n# ch17= 可換 assert、stuck</pre>' +
  '<pre>ch17 shrink path done\nch17 insert GFP_NOFS done\nWARNING: possible circular locking dependency detected\nch17 insert GFP_KERNEL done\n debug_locks:                             0</pre><pre>ch17 locked call done\nWARNING: dbg.c:43 at add_locked+0x68/0xa0 [dbg], CPU#0: insmod/72\nch17 unlocked call done\n debug_locks:                             1</pre>')
