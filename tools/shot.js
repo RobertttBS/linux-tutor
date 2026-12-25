@@ -86,6 +86,13 @@ const PROBE = `(()=>{
     const T=[...svg.querySelectorAll('text')].filter(t=>t.textContent.trim()&&vis(t)).map(t=>({t:t.textContent.trim(),r:t.getBoundingClientRect()}));
     for(const a of T)if(/.…$/.test(a.t))out.push('SVG 文字被截斷：'+a.t);
     for(let i=0;i<T.length;i++)for(let j=i+1;j<T.length;j++){const a=T[i].r,b=T[j].r,w=Math.min(a.right,b.right)-Math.max(a.left,b.left),h=Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top);if(w>3&&h>Math.min(a.height,b.height)*0.35)out.push('SVG 文字重疊：'+T[i].t+' × '+T[j].t)}}
+  for(const svg of document.querySelectorAll('svg.dg')){if(!vis(svg))continue;
+    const T=[...svg.querySelectorAll('text:not(.llt)')].filter(t=>t.textContent.trim()&&vis(t)).map(t=>({t:t.textContent.trim(),r:t.getBoundingClientRect()}));
+    for(const p of svg.querySelectorAll('path.pe,polyline.lk:not(.dim)')){const m=p.getScreenCTM(),L=p.getTotalLength(),hit=new Map();
+      for(let d=0;d<=L;d+=2){const q=p.getPointAtLength(d).matrixTransform(m);for(const a of T)if(q.x>a.r.left&&q.x<a.r.right&&q.y>a.r.top+3&&q.y<a.r.bottom-3)hit.set(a,(hit.get(a)||0)+1)}
+      for(const [a] of hit)out.push('線穿過文字：'+a.t+' ← '+p.getAttribute('class'))}
+    if(!svg.closest('.dlegend')){const t=svg.querySelector('text.lb,text.fn,text.ct,text.ci'),m=svg.getScreenCTM();if(t){const f=parseFloat(getComputedStyle(t).fontSize)*m.a;if(f<11)out.push('字太小：'+f.toFixed(0)+'px')}}
+    const w=svg.closest('.dwrap');if(w&&w.scrollWidth>w.clientWidth+1){const c=w.getBoundingClientRect();for(const e of svg.querySelectorAll('.bx.focus')){const r=e.getBoundingClientRect();if(r.right>c.right+2||r.left<c.left-2)out.push('重點方塊在畫面外：'+e.textContent.trim().slice(0,24))}}}
   return out})()`;
 
 function parse(argv, defs) {

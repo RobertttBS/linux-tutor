@@ -58,7 +58,7 @@ details.stamp summary{cursor:pointer}
 .phases button{border:1px solid var(--line);background:transparent;color:var(--mute);border-radius:999px;padding:2px 10px;font:inherit;font-size:13px;cursor:pointer}
 .phases button.on{background:var(--accent);border-color:var(--accent);color:#fff}
 main{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr);gap:12px;padding:12px 16px}
-main.haspic{grid-template-columns:minmax(320px,40%) minmax(0,1fr)}
+main.haspic{grid-template-columns:minmax(320px,34%) minmax(0,1fr)}
 main:not(.haspic) #right{display:none}
 main.nocode #codeWrap{display:none}
 /* left column: the explanation and the lane strip on top, the code fills the rest and keeps at least 40% */
@@ -306,7 +306,7 @@ label.tg{font-size:13px;color:var(--mute);display:flex;align-items:center;gap:4p
   <label class="tg"><input type="checkbox" id="predict"> 預測模式</label>
 </footer>
 <script>
-const D = {"v":3,"kind":"intro","title":"函式指標讀檔：先認角色","lanes":null,"panels":[{"id":"map","type":"diagram","title":"誰在跟誰講話","layout":{"boxes":[{"id":"app","label":"user 程式 (EL0)","kind":"code","at":[0,0],"span":[3,1.2]},{"id":"entry","label":"system call 入口","kind":"code","at":[0,2],"span":[3,1.2]},{"id":"vfs","label":"VFS：vfs_read","kind":"code","at":[0,4],"span":[3,1.6],"value":true},{"id":"file","label":"struct file","kind":"struct","at":[3.6,1],"span":[3.6,2.4],"fields":[{"id":"f_op","name":"f_op","off":null},{"id":"f_inode","name":"f_inode","off":null},{"id":"f_pos","name":"f_pos","off":null}]},{"id":"inode","label":"struct inode","kind":"struct","at":[3.6,6.4],"span":[3.6,1.8],"fields":[{"id":"i_fop","name":"i_fop","off":null},{"id":"i_mode","name":"i_mode","off":null}]},{"id":"fops","label":"file_operations","kind":"struct","at":[7.8,1],"span":[4.2,2.4],"fields":[{"id":"read","name":"read","off":null},{"id":"read_iter","name":"read_iter","off":null},{"id":"owner","name":"owner","off":null}]},{"id":"shmem","label":"檔案系統 (tmpfs)","kind":"code","at":[8.4,4.4],"span":[3.4,1.6],"value":true}],"links":[{"id":"svc","from":"app","to":"entry","kind":"call","label":"svc"},{"id":"call","from":"entry","to":"vfs","kind":"call"},{"id":"getf","from":"vfs","to":"file","kind":"mem-r"},{"id":"fop","from":"file","to":"fops","kind":"mem-r","label":"f_op"},{"id":"copy","from":"file","to":"inode","kind":"mem-r","label":"抄 i_fop"},{"id":"set","from":"shmem","to":"inode","kind":"mem-w","label":"填 i_fop"},{"id":"jump","from":"vfs","to":"shmem","kind":"call","label":"read_iter"}]},"show":["app","entry","vfs","file","inode","fops","shmem","svc","call","getf","fop","copy","set","jump","file.f_op","file.f_inode","file.f_pos","inode.i_fop","inode.i_mode","fops.read","fops.read_iter","fops.owner"]}],"fns":{},"steps":[{"ph":"","fn":null,"line":null,"text":"\u003ccode>read()\u003c/code> 是使用者程式發出的 system call。它只帶一個編號 fd、一塊 buffer 和長度。","exec":"concept","short":"使用者","simple":"程式只說：從這個編號讀一些資料給我。","P":{"map":{"active":["svc"],"focus":["app"],"values":{}}}},{"ph":"","fn":null,"line":null,"text":"核心的入口把請求交給 VFS（virtual file system，虛擬檔案系統層）。VFS 不認得任何具體的檔案系統。","exec":"concept","short":"VFS","simple":"中間有一層只處理「檔案」這個共同概念。","P":{"map":{"active":["call"],"focus":["vfs"],"values":{}}}},{"ph":"","fn":null,"line":null,"text":"每次開啟檔案會建立一個 \u003ccode>struct file\u003c/code>。它有一個欄位 \u003ccode>f_op\u003c/code>。","exec":"concept","short":"struct file","simple":"每次開檔都有一張紀錄，上面寫著要用哪一張函式表。","P":{"map":{"active":["getf"],"focus":["file"],"values":{"file.f_op":"?"}}}},{"ph":"","fn":null,"line":null,"text":"函式表的型別是 \u003ccode>struct file_operations\u003c/code>：每個欄位是一個函式指標。","exec":"concept","short":"函式表","simple":"表上每一格指向一個做事的函式。","P":{"map":{"active":["fop"],"focus":["fops"],"values":{"fops.read_iter":"指向某函式"}}}},{"ph":"","fn":null,"line":null,"text":"inode 代表磁碟或記憶體上的檔案本身。它的 \u003ccode>i_fop\u003c/code> 由建立它的檔案系統填好。","exec":"concept","short":"inode","simple":"檔案本身也帶著一份表的位置，打開時抄過去。","P":{"map":{"active":["set","copy"],"focus":["inode"],"values":{"inode.i_fop":"某張表"}}}},{"ph":"","fn":null,"line":null,"text":"tmpfs、ext4、proc 各有自己的表。VFS 的程式只寫一次。","exec":"concept","ask":"VFS 要怎麼知道這個檔案屬於哪個檔案系統？","answer":"它不需要知道。圖上 \u003ccode>f_op\u003c/code> 指向的表已經決定了函式。","short":"多種實作","simple":"換一種檔案系統，只換表，共同層不用改。","P":{"map":{"active":["jump"],"focus":["shmem"],"values":{}}}},{"ph":"","fn":null,"line":null,"text":"接下來用一個實例走一次。","exec":"concept","ask":"同一個行程開了兩個不同檔案系統的檔案，兩次 read() 在 VFS 裡走的程式一樣嗎？","answer":"走到間接呼叫之前都一樣；分岔點是圖上的 \u003ccode>read_iter\u003c/code> 那一條箭頭。","link":{"href":"overview.html#1","label":"下一頁：實際走一次"},"short":"下一步","simple":"現在沿著指標走一遍。","P":{"map":{"active":[],"focus":["fops"],"values":{}}}}],"meta":{"encoding":"utf8","branch":"HEAD","commit":"87b69755cfd3","sha":"87b69755cfd30f028f8f8822a7f1ea88036f7d88","dirty":[],"generated":"2026-12-25 05:37","variant":"Linux 7.4（87b69755cfd3），arm64，build B1","scale":"只畫讀檔需要的角色。","gist":"檔案系統登記一張函式表，每次讀檔都照著表上的指標走。","model":null,"notes":[],"up":null,"files":[],"config":{"path":"/Users/robert/Desktop/linux-tutor/builds/b1/.config","hash":"fb5e04752e0cf64f"},"count":{"run":0,"model":0,"narr":0,"concept":7}}};
+const D = {"v":3,"kind":"intro","title":"函式指標讀檔：先認角色","lanes":null,"panels":[{"id":"map","type":"diagram","title":"誰在跟誰講話","layout":{"boxes":[{"id":"app","label":"user 程式 (EL0)","kind":"code","at":[0,0],"span":[3,1.2]},{"id":"entry","label":"system call 入口","kind":"code","at":[0,2],"span":[3,1.2]},{"id":"vfs","label":"VFS：vfs_read","kind":"code","at":[0,4],"span":[3,1.6],"value":true},{"id":"file","label":"struct file","kind":"struct","at":[3.6,1],"span":[3.6,2.4],"fields":[{"id":"f_op","name":"f_op","off":null},{"id":"f_inode","name":"f_inode","off":null},{"id":"f_pos","name":"f_pos","off":null}]},{"id":"inode","label":"struct inode","kind":"struct","at":[3.6,6.4],"span":[3.6,1.8],"fields":[{"id":"i_fop","name":"i_fop","off":null},{"id":"i_mode","name":"i_mode","off":null}]},{"id":"fops","label":"file_operations","kind":"struct","at":[7.8,1],"span":[4.2,2.4],"fields":[{"id":"read","name":"read","off":null},{"id":"read_iter","name":"read_iter","off":null},{"id":"owner","name":"owner","off":null}]},{"id":"shmem","label":"檔案系統 (tmpfs)","kind":"code","at":[8.4,4.4],"span":[3.4,1.6],"value":true}],"links":[{"id":"svc","from":"app","to":"entry","kind":"call","label":"svc"},{"id":"call","from":"entry","to":"vfs","kind":"call"},{"id":"getf","from":"vfs","to":"file","kind":"mem-r"},{"id":"fop","from":"file","to":"fops","kind":"mem-r","label":"f_op"},{"id":"copy","from":"file","to":"inode","kind":"mem-r","label":"抄 i_fop"},{"id":"set","from":"shmem","to":"inode","kind":"mem-w","label":"填 i_fop"},{"id":"jump","from":"vfs","to":"shmem","kind":"call","label":"read_iter"}]},"show":["app","entry","vfs","file","inode","fops","shmem","svc","call","getf","fop","copy","set","jump","file.f_op","file.f_inode","file.f_pos","inode.i_fop","inode.i_mode","fops.read","fops.read_iter","fops.owner"]}],"fns":{},"steps":[{"ph":"","fn":null,"line":null,"text":"\u003ccode>read()\u003c/code> 是使用者程式發出的 system call。它只帶一個編號 fd、一塊 buffer 和長度。","exec":"concept","short":"使用者","simple":"程式只說：從這個編號讀一些資料給我。","P":{"map":{"active":["svc"],"focus":["app"],"values":{}}}},{"ph":"","fn":null,"line":null,"text":"核心的入口把請求交給 VFS（virtual file system，虛擬檔案系統層）。VFS 不認得任何具體的檔案系統。","exec":"concept","short":"VFS","simple":"中間有一層只處理「檔案」這個共同概念。","P":{"map":{"active":["call"],"focus":["vfs"],"values":{}}}},{"ph":"","fn":null,"line":null,"text":"每次開啟檔案會建立一個 \u003ccode>struct file\u003c/code>。它有一個欄位 \u003ccode>f_op\u003c/code>。","exec":"concept","short":"struct file","simple":"每次開檔都有一張紀錄，上面寫著要用哪一張函式表。","P":{"map":{"active":["getf"],"focus":["file"],"values":{"file.f_op":"?"}}}},{"ph":"","fn":null,"line":null,"text":"函式表的型別是 \u003ccode>struct file_operations\u003c/code>：每個欄位是一個函式指標。","exec":"concept","short":"函式表","simple":"表上每一格指向一個做事的函式。","P":{"map":{"active":["fop"],"focus":["fops"],"values":{"fops.read_iter":"指向某函式"}}}},{"ph":"","fn":null,"line":null,"text":"inode 代表磁碟或記憶體上的檔案本身。它的 \u003ccode>i_fop\u003c/code> 由建立它的檔案系統填好。","exec":"concept","short":"inode","simple":"檔案本身也帶著一份表的位置，打開時抄過去。","P":{"map":{"active":["set","copy"],"focus":["inode"],"values":{"inode.i_fop":"某張表"}}}},{"ph":"","fn":null,"line":null,"text":"tmpfs、ext4、proc 各有自己的表。VFS 的程式只寫一次。","exec":"concept","ask":"VFS 要怎麼知道這個檔案屬於哪個檔案系統？","answer":"它不需要知道。圖上 \u003ccode>f_op\u003c/code> 指向的表已經決定了函式。","short":"多種實作","simple":"換一種檔案系統，只換表，共同層不用改。","P":{"map":{"active":["jump"],"focus":["shmem"],"values":{}}}},{"ph":"","fn":null,"line":null,"text":"接下來用一個實例走一次。","exec":"concept","ask":"同一個行程開了兩個不同檔案系統的檔案，兩次 read() 在 VFS 裡走的程式一樣嗎？","answer":"走到間接呼叫之前都一樣；分岔點是圖上的 \u003ccode>read_iter\u003c/code> 那一條箭頭。","link":{"href":"overview.html#1","label":"下一頁：實際走一次"},"short":"下一步","simple":"現在沿著指標走一遍。","P":{"map":{"active":[],"focus":["fops"],"values":{}}}}],"meta":{"encoding":"utf8","branch":"HEAD","commit":"87b69755cfd3","sha":"87b69755cfd30f028f8f8822a7f1ea88036f7d88","dirty":[],"generated":"2026-12-25 13:33","variant":"Linux 7.4（87b69755cfd3），arm64，build B1","scale":"只畫讀檔需要的角色。","gist":"檔案系統登記一張函式表，每次讀檔都照著表上的指標走。","model":null,"notes":[],"up":null,"files":[],"config":{"path":"/Users/robert/Desktop/linux-tutor/builds/b1/.config","hash":"fb5e04752e0cf64f"},"count":{"run":0,"model":0,"narr":0,"concept":7}}};
 const S = D.steps, M = D.meta;
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -360,7 +360,7 @@ function layered(s) {
   return h + `<div class="l2">${s.text}</div>` + deep;
 }
 
-const phases = [...new Set(S.map(s => s.ph))];
+const phases = [...new Set(S.map(s => s.ph))].filter(Boolean);
 $('phases').innerHTML = phases.map((p, i) => `<button data-i="${i}">${esc(p)}</button>`).join('');
 $('phases').onclick = e => { const b = e.target.closest('button'); if (b) go(S.findIndex(s => s.ph === phases[+b.dataset.i])); };
 $('slider').max = S.length - 1;
@@ -514,7 +514,7 @@ function geom(p) {
     paths[l.id] = { pts, lx: (pts[li][0] + pts[li + 1][0]) / 2 + (horiz ? 0 : dk * 4), ly: (pts[li][1] + pts[li + 1][1]) / 2 + (horiz ? dk : 0) };
     H = Math.max(H, ...pts.map(q => q[1]));
   }
-  const W = 12 * CW;
+  const W = Math.min(12 * CW, Math.max(8 * CW, ...Object.values(R).map(r => r.x + r.w + INSET)));
   return (p._g = { el, R, vis, links, paths, W, H: H + 6 });
 }
 
@@ -592,7 +592,7 @@ function drawBox(id, r, e, gh, vals, pv, foc, showHl) {
 function renderDiagram(p, d, pd, showHl) {
   const G = geom(p), d0 = d || {}, pv = (showHl && pd) || null;
   const act = new Set(d0.active || []), foc = new Set(d0.focus || []), vals = d0.values || {}, lab = d0.label || {}, rings = d0.rings || {};
-  let h = `<svg class="dg" viewBox="0 0 ${G.W} ${G.H}" style="max-width:${Math.round(G.W * 1.2)}px" role="img"><defs>`;
+  let h = `<svg class="dg" viewBox="0 0 ${G.W} ${G.H}" style="min-width:${Math.round(Math.max(Math.min(600, G.W), G.W * 0.85))}px;max-width:${Math.round(G.W * 1.2)}px" role="img"><defs>`;
   for (const g of Object.keys(GROUPN)) h += `<marker id="m_${p.id}_${g}" viewBox="0 0 10 10" refX="8.5" refY="5" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="11" orient="auto-start-reverse"><path class="m-${g}" d="M0,0.5L10,5L0,9.5z"/></marker>`;
   h += '</defs>';
   // boxes and rings, parents first; elements outside this panel's `show` are drawn as faint ghosts so the map keeps its shape
@@ -666,6 +666,11 @@ function renderDiagram(p, d, pd, showHl) {
     labels += `<rect class="llb k-${K.g}" x="${best.x}" y="${best.y}" width="${best.w}" height="19" rx="9"/><text class="llt" x="${best.x + best.w / 2}" y="${best.y + 14}">${esc(best.t)}</text>`;
   }
   svg.insertAdjacentHTML('beforeend', labels);
+  // 窄螢幕：把這一步的重點捲進畫面
+  if (host.scrollWidth > host.clientWidth) {
+    const k = svg.clientWidth / G.W, xs = [...[...foc].map(id => G.R[id]).filter(Boolean).flatMap(r => [r.x, r.x + r.w]), ...pend.flatMap(({ P }) => P.pts.map(q => q[0]))];
+    if (xs.length) { const a = Math.min(...xs) * k, b = Math.max(...xs) * k; host.scrollLeft = b - a > host.clientWidth ? a - 8 : (a + b - host.clientWidth) / 2 + 10; }
+  }
 }
 function renderDiagramLegend(p) {
   const G = geom(p), seen = [];
@@ -776,10 +781,15 @@ function dsMemory(it, pit, foc, showHl) {
 
 function dsNodes(it, pit, foc, showHl, legendFlags) {
   const nodes = it.nodes, byId = {}, pn = {};
+  // tree：指向非根節點的變數畫成節點頂端的一列，不拉長箭頭穿過上層節點
+  const allV = Object.entries(it.vars || {}), nid0 = t => (t == null ? null : t.split('.')[0]), has = id => nodes.some(n => n.id === id);
+  const st0 = (has(it.start) ? it.start : null) || allV.map(([, t]) => nid0(t)).find(has) || (nodes[0] && nodes[0].id);
+  const onNode = ([, t]) => it.layout === 'tree' && t != null && has(nid0(t)) && nid0(t) !== st0;
   for (const n of (pit && pit.nodes) || []) pn[n.id] = n;
   // node boxes: title, then fields; "g.x" fields are grouped under an embedded-struct header g
   for (const n of nodes) {
     const rows = [];
+    for (const v of allV) if (onNode(v) && nid0(v[1]) === n.id) rows.push({ t: 'var', nm: v[0], to: v[1] });
     if (n.title) rows.push({ t: 'title' });
     let g = null;
     for (const f of n.fields || []) {
@@ -790,16 +800,19 @@ function dsNodes(it, pit, foc, showHl, legendFlags) {
     }
     const nameW = Math.max(0, ...rows.filter(r => r.t === 'f').map(r => tw(r.name, 13) + (r.g ? 10 : 0)));
     const valW = Math.max(14, ...rows.filter(r => r.t === 'f' && !(r.f[1] && typeof r.f[1] === 'object')).map(r => tw(String(r.f[1] ?? ''), 13)));
-    const w = Math.max(70, n.title ? tw(n.title, 13) + 16 : 0, 10 + nameW + 14 + valW + 10, ...rows.filter(r => r.t === 'g').map(r => tw(r.g, 13) + 24));
+    // 每個指標欄位的圓點往左錯開，線往下走時不會壓到下面欄位的值
+    let below = 0; for (const r of [...rows].reverse()) if (r.t === 'f' && r.f[1] !== null && typeof r.f[1] === 'object') { r.dx = it.layout === 'tree' ? 12 + 14 * below : 12; below++; }
+    const dotW = Math.max(0, ...rows.map(r => (r.dx || 0) - 12));
+    const w = Math.max(70, ...rows.filter(r => r.t === 'var').map(r => tw(r.nm, 13) + 16), n.title ? tw(n.title, 13) + 16 : 0, 10 + nameW + 14 + Math.max(valW, dotW + 6) + 10, ...rows.filter(r => r.t === 'g').map(r => tw(r.g, 13) + 24));
     let y = 0;
-    for (const r of rows) { r.y = y; r.h = r.t === 'title' ? NTH : r.t === 'g' ? NGH : NFH; y += r.h; }
+    for (const r of rows) { r.y = y; r.h = r.t === 'title' || r.t === 'var' ? NTH : r.t === 'g' ? NGH : NFH; y += r.h; }
     const groups = {};
     for (const r of rows) if (r.g) { const G = groups[r.g] || (groups[r.g] = { y0: Infinity, y1: 0 }); G.y0 = Math.min(G.y0, r.y); G.y1 = Math.max(G.y1, r.y + r.h); }
     byId[n.id] = { n, rows, w, h: y + 3, groups, nameW };
   }
   const isRef = f => f[1] !== null && typeof f[1] === 'object';
   const tgtNode = t => (t == null ? null : t.split('.')[0]);
-  const vars = Object.entries(it.vars || {});
+  const vars = allV.filter(v => !onNode(v));
   // ---- placement ----
   const start = (it.start && byId[it.start] ? it.start : null) || vars.map(([, t]) => tgtNode(t)).find(t => t && byId[t]) || (nodes[0] && nodes[0].id);
   const pos = {}; let W = 0, Hn = 0;
@@ -863,7 +876,7 @@ function dsNodes(it, pit, foc, showHl, legendFlags) {
       if (r.t !== 'f' || !isRef(r.f)) continue;
       const pf = pn[n.id] && (pn[n.id].fields || []).find(f => f[0] === r.f[0]);
       const chg = pit && showHl && (!pf || JSON.stringify(pf[1]) !== JSON.stringify(r.f[1]));
-      const sx = P.x + B.w - 12, sy = P.y + r.y + r.h / 2;
+      const sx = P.x + B.w - r.dx, sy = P.y + r.y + r.h / 2;
       if (r.f[1].ref == null) { edges.push({ nul: true, sx, sy }); continue; }
       if (r.f[1].ref.includes('.')) legendFlags.embed = true;
       edges.push({ sx, sy, src: { x: P.x, y: P.y, w: B.w, h: B.h, id: n.id }, T: rectOf(r.f[1].ref), chg });
@@ -880,7 +893,7 @@ function dsNodes(it, pit, foc, showHl, legendFlags) {
       const ex = T.x + T.w, ey = T.y + Math.min(9, T.h / 2) + (T.g ? 4 : 0);
       return `M${sx},${sy}C${src.x + src.w + 34},${sy} ${ex + 34},${ey - 22} ${ex + 2},${ey}`;
     }
-    if (T.y >= src.y + src.h + 8) { const ex = T.x + T.w / 2; return `M${sx},${sy}C${sx},${sy + 50} ${ex},${T.y - 46} ${ex},${T.y - 2}`; }
+    if (T.y >= src.y + src.h + 8) { const ex = T.x + T.w / 2, by = src.y + src.h; return `M${sx},${sy}V${by}C${sx},${by + 26} ${ex},${T.y - 28} ${ex},${T.y - 2}`; }
     const ey = T.y + Math.min(10, T.h / 2);
     if (T.x >= src.x + src.w - 2) { const ex = T.x - 2, m = (ex - sx) / 2; return `M${sx},${sy}C${sx + m},${sy} ${ex - m},${ey} ${ex},${ey}`; }
     const ly = laneY(e.lane), tn = pos[T.node], tr = tn.x + byId[T.node].w, ex = T.x + T.w + 2, eyb = T.y + T.h - Math.min(7, T.h / 3), rx = src.x + src.w + 12, lx = tr + 13;
@@ -906,7 +919,8 @@ function dsNodes(it, pit, foc, showHl, legendFlags) {
       for (const [g, G] of Object.entries(B.groups)) h += `<rect class="grp" x="${x + 3}" y="${y + G.y0}" width="${B.w - 6}" height="${G.y1 - G.y0 + 1}" rx="3"/>`;
       for (const r of B.rows) {
         const ty = y + r.y + r.h / 2 + 4;
-        if (r.t === 'title') { h += `<rect class="nh" x="${x + 1}" y="${y + 1}" width="${B.w - 2}" height="${NTH - 1}" rx="3"/><text class="nt" x="${x + 7}" y="${ty}">${esc(B.n.title)}</text>`; continue; }
+        if (r.t === 'var') { const c = pit && showHl && ((pit.vars || {})[r.nm] !== r.to); h += `<rect class="vb${c ? ' chg' : ''}" x="${x}" y="${y + r.y}" width="${B.w}" height="${NTH}" rx="4"/><text class="vn" x="${x + 7}" y="${ty}">${esc(r.nm)}</text>`; continue; }
+        if (r.t === 'title') { h += `<rect class="nh" x="${x + 1}" y="${y + r.y + 1}" width="${B.w - 2}" height="${NTH - 1}" rx="3"/><text class="nt" x="${x + 7}" y="${ty}">${esc(B.n.title)}</text>`; continue; }
         if (r.t === 'g') { h += `<text class="gl" x="${x + 8}" y="${ty - 1}">${esc(r.g)}</text>`; continue; }
         const pf = pn[n.id] && (pn[n.id].fields || []).find(f => f[0] === r.f[0]);
         const chg = pit && showHl && pn[n.id] && (!pf || JSON.stringify(pf[1]) !== JSON.stringify(r.f[1]));
@@ -915,7 +929,7 @@ function dsNodes(it, pit, foc, showHl, legendFlags) {
         h += `<text class="fn" x="${x + 7 + (r.g ? 10 : 0)}" y="${ty}">${esc(r.name)}</text>`;
         if (isRef(r.f)) {
           if (r.f[1].ref == null) h += `<text class="nul" text-anchor="end" x="${x + B.w - 7}" y="${ty}">∅</text>`;
-          else h += `<circle class="dot" cx="${x + B.w - 12}" cy="${y + r.y + r.h / 2}" r="3.2"/>`;
+          else h += `<circle class="dot" cx="${x + B.w - r.dx}" cy="${y + r.y + r.h / 2}" r="3.2"/>`;
         } else h += `<text class="fv" text-anchor="end" x="${x + B.w - 7}" y="${ty}">${esc(r.f[1] ?? '')}</text>`;
       }
     }
@@ -952,14 +966,14 @@ function renderDs(p, d, pd, showHl) {
     return { it, L };
   });
   // flow the items left to right, wrapping at the panel width
-  let x = 0, y = 0, rowH = 0, W = DSW; const at = [];
+  let x = 0, y = 0, rowH = 0, W = 600; const at = [];
   for (const { it, L } of lays) {
     const lh = it.label ? 20 : 0, w = Math.max(L.w, it.label ? tw(it.label, 13) : 0) + 16;   // never let a title run into the next item
     if (x > 0 && x + w > DSW) { x = 0; y += rowH + 22; rowH = 0; }
     at.push({ x: x + 8, y: y + lh + 8, lx: x + 8, ly: y + 14 }); x += w + 26; rowH = Math.max(rowH, L.h + lh + 16); W = Math.max(W, x);
   }
   const H = y + rowH + 4;
-  let h = `<svg class="dg" viewBox="0 0 ${W} ${H}" style="max-width:${Math.round(W * 1.2)}px" role="img"><defs>` +
+  let h = `<svg class="dg" viewBox="0 0 ${W} ${H}" style="min-width:${Math.round(Math.max(Math.min(600, W), W * 0.85))}px;max-width:${Math.round(W * 1.2)}px" role="img"><defs>` +
     `<marker id="${edgeMk}" viewBox="0 0 10 10" refX="8.5" refY="5" markerUnits="userSpaceOnUse" markerWidth="9" markerHeight="9" orient="auto-start-reverse"><path class="mp" d="M0,0.5L10,5L0,9.5z"/></marker>` +
     `<marker id="${edgeMk}c" viewBox="0 0 10 10" refX="8.5" refY="5" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" orient="auto-start-reverse"><path class="mpc" d="M0,0.5L10,5L0,9.5z"/></marker></defs>`;
   lays.forEach(({ it, L }, i) => {
