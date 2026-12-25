@@ -198,6 +198,9 @@ Verification: 不適用。
   - 跨章定案：sp/x0 交換的動畫只放 Ch4 第 4 回 `swap`；seqcount 重疊圖只放 Ch5 第 5 回 `ov`，Ch14 第 2 回、Ch16 第 2 回連過來。
   - 收尾時主 agent 要對過原始碼再改的正文：Ch1 `ch04:39`（`memory_open()` 直接寫 `f_op`）、`ch05:55`（IPI 是「其他每顆 CPU」）；Ch4 `ch05:34`（`kthread_use_mm()` 例外）、`ch06:58`（深度 idle 會清記號）、`ch02:34`（`exit_files()` 位置例外）；Ch5 `ch01:49`（五行，sp 暫存兩者的和）、`ch03:72-73`（+544 先試讀 1 byte 才到 +560）。
   - flow 圖左上空一格已在模板修正，Ch2 以後各章下次 `build.js` 時套用。
+  - 被拒絕的操作（不繞過，等使用者決定）：
+    1. 2026-12-25 13:25，Ch1 第 3 回製作者用 grep/cat 讀 `/Volumes/LinuxSrc/linux` 的 `include/asm-generic/vmlinux.lds.h`、`init/main.c`、`include/linux/init.h`、`drivers/char/misc.c`、`mm/char-mem.c`、`drivers/char/mem.c`、`drivers/block/loop.c`、`drivers/block/virtio_blk.c`、`drivers/block/Makefile`，被權限系統擋下（理由顯示 Undermining Oversight）。影響：Ch1 第 3 回的 `sec`（anim）、`undo`（tree）未做，舊圖保留。
+    2. 同時被擋：讀 `codestory/02-data-structures/ch03-*.js` 和 `tools/code-story/scripts/anim-lib.js`。沒有影響。
   下一步：重看 Ch1 第 1、2 回截圖 → 派 Ch1 第 3–5 回 → Ch4、Ch5 各回 → 重派 Ch2、Ch3 規劃。Ch22 以後等撰寫 session 審查完並 commit。
 
 ## Handoff summary
