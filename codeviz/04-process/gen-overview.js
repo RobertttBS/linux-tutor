@@ -37,6 +37,6 @@ s('need', '每段 VMA 問一次：fault 補得回來嗎？補得回來就跳過�
 s('wrp', '要抄的匿名頁：父子的 PTE 都改唯讀，指向同一頁。', { short: '共用唯讀', simple: '父行程自己也不能直接寫了。', drill: { page: 'cow.html', short: '唯讀 A', label: 'PTE 權限' }, P: { map: { active: ['wrp', 'setc'], focus: ['ppt', 'cpt'] } } });
 s('flush', '清掉父行程的 TLB，舊的可寫翻譯失效。', { short: 'flush', simple: '清掉舊的翻譯快取，唯讀才真的生效。', drill: { page: 'cow.html', short: 'flush', label: 'TLB flush' }, P: { map: { active: ['flush'], focus: ['tlb'] } } });
 T.phase('③ 執行與寫入');
-s('wake', '子任務放進 runqueue。它第一次執行從 <code>ret_from_fork</code> 回到 user。', { lane: 1, short: '啟動', simple: '子任務開始可以被排程。', P: { map: { focus: ['cmm'] } } });
+s('wake', '子任務放進 runqueue。它第一次執行從 <code>ret_from_fork</code> 回到使用者空間。', { lane: 1, short: '啟動', simple: '子任務開始可以被排程。', P: { map: { focus: ['cmm'] } } });
 s('wp', '任一方寫唯讀頁就 fault。頁還有別人用就複製，只剩自己就改回可寫。', { lane: 1, short: '寫入', simple: '寫到唯讀頁，kernel 接手判斷。', drill: { page: 'cow.html', short: '子寫 A', label: '寫入 fault' }, P: { map: { active: ['cp', 'newpte'], focus: ['fault', 'ram'] } } });
 T.emit(path.join(__dirname, 'overview.html'));

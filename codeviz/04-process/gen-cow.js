@@ -45,7 +45,7 @@ T.anchors({
   clear: A('copy', MEM, 4077, 'ptep_clear_flush(vma, vmf->address, vmf->pte);'),
   install: A('copy', MEM, 4077, 'set_pte_at(mm, vmf->address, vmf->pte, entry);'),
   unmap: A('copy', MEM, 4077, 'folio_remove_rmap_pte(old_folio, vmf->page, vma);'),
-  put: A('copy', MEM, 4077, 'folio_put(old_folio);'),
+  put: A('copy', MEM, 4216, 'folio_put(old_folio);'),
   moved: A('reuse', MEM, 4413, 'folio_move_anon_rmap(folio, vma);'),
   reusecall: A('wp', MEM, 4480, 'wp_page_reuse(vmf, folio);'),
 });
@@ -90,7 +90,7 @@ for (let i = 0; i < 2; i++) {
   st('get', `頁 ${k}：<code>folio_get()</code>，引用計數 ${F[k].ref - 1} → ${F[k].ref}。`, { short: `ref ${k}`, simple: '這頁多一個使用者。' }, { act: ['ref'], focus: ['ram'] });
   F[k].excl = false; F[k].map++;
   st('excl', `<code>folio_try_dup_anon_rmap_pte()</code>：清掉 ${k} 的 <code>PageAnonExclusive</code>，mapcount → ${F[k].map}。`,
-    { short: `共用 ${k}`, simple: '這頁不再是某一方獨占的。', deep: '如果父行程的頁可能被 pin 住，這裡回傳 <code>-EBUSY</code>，改走 <code>copy_present_page()</code> 當場複製。', cite: [MEM, 'Page may be pinned, we have to copy.'] }, { act: ['ref'], focus: ['ram'] });
+    { short: `共用 ${k}`, simple: '這頁不再是某一方獨佔的。', deep: '如果父行程的頁可能被 pin 住，這裡回傳 <code>-EBUSY</code>，改走 <code>copy_present_page()</code> 當場複製。', cite: [MEM, 'Page may be pinned, we have to copy.'] }, { act: ['ref'], focus: ['ram'] });
   P[i].w = false;
   st('wrp', `父的 PTE 原本可寫，且這是 COW 映射：<code>wrprotect_ptes()</code> 把<b>父</b>的 PTE 改唯讀。`,
     { short: `唯讀 ${k}`, simple: '父行程自己也不能直接寫了。' }, { act: ['wrp'], focus: ['ppt'], tlb: '可能還有舊的 RW' });
@@ -105,7 +105,7 @@ st('flush', '解鎖父行程之前 <code>flush_tlb_mm(oldmm)</code>。父行程�
   { short: 'flush', simple: '清掉舊的翻譯快取，唯讀才真的生效。', cite: [MMAP, 'flush_tlb_mm(oldmm);'] }, { act: ['flush'], focus: ['tlb'], tlb: '已清' });
 
 T.phase('③ 子行程寫 A');
-st('wpcheck', '子寫 anon0：PTE 存在但不可寫，<code>handle_pte_fault()</code> 進 <code>do_wp_page()</code>。A 不是獨占的，要問能不能重用。',
+st('wpcheck', '子寫 anon0：PTE 存在但不可寫，<code>handle_pte_fault()</code> 進 <code>do_wp_page()</code>。A 不是獨佔的，要問能不能重用。',
   { short: '子寫 A', simple: '寫到唯讀頁，kernel 接手判斷。' }, { act: ['rd'], focus: ['cpt', 'ram'] });
 st('refchk', `<code>wp_can_reuse_anon_folio()</code>：A 的引用計數是 ${F.A.ref}，大於 1，回傳 <code>false</code>。`,
   { short: '不能重用', simple: '還有別人在用，不能直接改。' }, { act: ['rd'], focus: ['ram'] });
@@ -118,13 +118,13 @@ st('same', '拿回 PTE lock，用 <code>pte_same()</code> 確認 PTE 跟 fault �
 C[0] = null;
 st('clear', '先把子的舊 PTE 清掉並 flush TLB。', { short: '清舊', simple: '先撤掉舊的對應。' }, { act: ['newpte'], focus: ['cpt'], tlb: '已清' });
 F.N.map = 1; F.N.excl = true; C[0] = { p: 'N', w: true };
-st('install', '新頁登記為子行程獨占，寫入可寫、dirty 的 PTE。', { short: '裝新', simple: '裝上自己的可寫新頁。' }, { act: ['newpte'], focus: ['cpt', 'ram'] });
+st('install', '新頁登記為子行程獨佔，寫入可寫、dirty 的 PTE。', { short: '裝新', simple: '裝上自己的可寫新頁。' }, { act: ['newpte'], focus: ['cpt', 'ram'] });
 F.A.map--;
 st('unmap', `換完 PTE 之後才移除舊頁的對應：A 的 mapcount → ${F.A.map}。順序反過來，父行程可能判定「只剩我」而重用 A，子行程的舊翻譯卻還指著它。`,
   { short: '拆舊', simple: '新對應裝好後才放掉舊的。',
     deep: `這是原始碼註解給的順序理由。本例是小頁，重用判斷看 ref 不看 mapcount，而此時 ref 還是 ${F.A.ref}（下一步才放），所以即使父行程現在 fault 也不會重用。大 folio 的重用判斷會比較 mapcount 和 ref，兩個數的更新順序就有關係。`, cite: [[MEM, 'Only after switching the pte to the new page may'], [MEM, 'if (folio_large_mapcount(folio) != folio_ref_count(folio))', 4350]] }, { focus: ['ram'] });
 F.A.ref -= 2;
-st('put', `放掉兩個參考（舊 mapping 的和剛才暫拿的）：A 的計數 → ${F.A.ref}。`, { short: '放參考', simple: '舊頁只剩父行程在用。' }, { act: ['ref'], focus: ['ram'] });
+st('put', `放掉兩個參考（舊 mapping 的和剛才暫拿的）：A 的計數 → ${F.A.ref}。`, { short: '放參考', simple: '舊頁只剩父行程在用。' }, { act: ['putref'], focus: ['ram'] });
 
 T.phase('④ 父行程寫 A');
 st('wpcheck', '父寫 anon0：父的 PTE 還是唯讀，一樣 fault。A 沒有 exclusive 記號（fork 時清掉了）。',
