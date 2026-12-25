@@ -1,6 +1,6 @@
 'use strict';
 const { P, r, series } = require('./common');
-const DD = 'drivers/base/dd.c', PF = 'drivers/base/platform.c';
+const DD = 'drivers/base/dd.c', PF = 'drivers/base/platform.c', CORE = 'drivers/base/core.c';
 
 P.chapter({ series, n: 4 })
 .recall('上回說到，match 成功後兩條路都呼叫 <code>driver_probe_device()</code>。這回看它到「綁好了」之間做了什麼。')
@@ -75,15 +75,17 @@ P.chapter({ series, n: 4 })
   { proof: '實驗 <code>order</code>：<code>ch15 sup probe</code> 之後立刻出現 <code>ch15 con probe enter</code>，沒有任何人手動重試。' })
 
 .section('移除時先拆消費者再拆自己', {
-  goal: '解除綁定時，依賴你的裝置先停下來，你才拆硬體。',
+  goal: '解除綁定時，用 device link 登記過相依的消費者先停下來，你才拆硬體。',
   problem: '供應者被拔掉時，消費者還在用它（例如用它的 GPIO 或時鐘）。直接拆會讓消費者存取到沒有的東西。' })
 .code({ file: DD, fn: 'static void __device_release_driver(struct device *dev, struct device *parent)', title: '__device_release_driver()（節錄）', from: 'while (device_links_busy(dev)) {', to: 'device_links_driver_cleanup(dev);', skip: [['if (dev->driver != drv) {', 'return;']], focus: {
   busy: 'while (device_links_busy(dev)) {', unb: 'device_links_unbind_consumers(dev);', sys: 'driver_sysfs_remove(dev);', rm: 'device_remove(dev);', cl: 'device_unbind_cleanup(dev);' } })
+.p('<b>不是所有依賴你的裝置都會被解除</b>。<code>device_links_unbind_consumers()</code> 只處理 device link，而且要兩個條件：link 受管理（<code>DL_FLAG_MANAGED</code>），且不是 <code>SYNC_STATE_ONLY</code>。其餘跳過。', { cite: [CORE, 'if (!device_link_test(link, DL_FLAG_MANAGED) ||', 1660] })
+.p('反例：<code>gpio-keys</code> 用 <code>pl061</code> 的 GPIO。實測 unbind <code>pl061</code> 後，<code>gpio-keys</code> 仍然 bound（<code>apps/ch15-lab/output-proxy-b1.txt</code>）。它們之間只有 <code>fw_devlink</code> 的代理 link（第 5 回）。要讓消費者連帶解除，driver 呼叫 <code>device_link_add(consumer, supplier, flags)</code>，不要帶 <code>DL_FLAG_STATELESS</code>。', { cite: [CORE, 'if (!(flags & DL_FLAG_STATELESS))', 826] })
 .p('拆消費者要先放掉自己的鎖，因為消費者的解除會拿別的裝置鎖。重新上鎖後要檢查 <code>dev-&gt;driver</code> 是否已經被別的執行緒換掉。')
 .p('<code>device_remove()</code> 先移除 sysfs 屬性（會等正在執行的 show），再呼叫 <code>bus-&gt;remove</code>，沒有才呼叫 <code>drv-&gt;remove</code>。之後 <code>device_unbind_cleanup()</code> 倒序釋放 devm。platform driver 的 <code>remove</code> 回傳型別是 <code>void</code>：<b>移除不能失敗</b>。', { cite: [['drivers/base/dd.c', 'device_remove_groups(dev, dev->driver->dev_groups);'], ['include/linux/platform_device.h', 'void (*remove)(struct platform_device *);']] })
 .p('實驗 <code>order</code> 只對供應者下 unbind：')
 .p('<pre>$ echo tutor-sup &gt; .../tutor-sup/unbind\nch15 con remove\nch15 con release step 3\nch15 con release step 2\nch15 con release step 1\nch15 sup remove</pre>')
-.conclude('<b>手法：依相依圖反向拆除，且移除路徑不允許失敗</b>。',
+.conclude('<b>手法：依受管理的 device link 反向拆除，且移除路徑不回傳錯誤</b>。',
   { proof: '上面的 log：消費者的 <code>remove</code> 和三項釋放都在 <code>ch15 sup remove</code> 之前（<code>apps/ch15-lab/output-order-b1.txt</code>）。' })
 
 .verify('<p>總目標是「失敗回到原狀」。實驗 <code>fail</code> 之後裝置沒有 <code>driver</code>、devm 清空、可以再試。重跑：</p><pre>tools/module.sh apps/ch15-lab b1\ntools/vm.sh apps/ch15-lab/lab.sh fail\ntools/vm.sh apps/ch15-lab/lab.sh order\nverify/run.sh ch15-devres-b1</pre>')

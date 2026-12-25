@@ -51,7 +51,7 @@ P.chapter({ series, n: 6 })
 .p('清理順序跟宣告相反。第二次呼叫 <code>b</code> 被 <code>return_ptr</code> 交出去，只清 <code>a</code>。')
 .p('<code>guard(mutex)(&amp;lock)</code> 持鎖到<b>範圍</b>結束，<code>scoped_guard</code> 只包住後面的區塊：')
 .code({ file: 'drivers/base/core.c', fn: 'static void fw_devlink_link_device(struct device *dev)', focus: { g: 'guard(mutex)(&fwnode_link_lock);' } })
-.aside('<p>宣告順序就是清理的反序。<code>cleanup.h</code> 開頭舉的例子：把 <code>__free</code> 變數宣告在函式最上面、<code>guard</code> 之後，出錯時 <code>__free</code> 的清理<b>在解鎖之後</b>才跑，但它需要持鎖。建議把 <code>__free</code> 變數的宣告和賦值寫在一起。同一份文件也要求：同一個函式裡<b>不要混用 <code>goto</code> 和 cleanup</b>。</p><p>子系統偏好不同。<code>Documentation/process/maintainer-netdev.rst</code> 說 netdev 不鼓勵直接用 <code>__free()</code>，超過 20 行的函式不鼓勵 <code>guard()</code>。送 patch 前先看該子系統的慣例。</p>', { kind: 'warn' })
+.aside('<p>宣告順序就是清理的反序。<code>cleanup.h</code> 開頭舉的反例：函式最上面先宣告 <code>struct object *obj __free(remove_free) = NULL;</code>，<b>之後</b>才寫 <code>guard(mutex)(&amp;lock);</code>。清理反序執行，所以出錯時先解鎖，<code>remove_free()</code> 後跑，而它需要持鎖。</p><p>正確寫法是先拿鎖，再把宣告和賦值寫成一句：</p><pre>guard(mutex)(&amp;lock);\nstruct object *obj __free(remove_free) = alloc_add();</pre><p>同一份文件也要求：同一個函式裡<b>不要混用 <code>goto</code> 和 cleanup</b>。</p><p>子系統偏好不同。<code>Documentation/process/maintainer-netdev.rst</code> 說 netdev 不鼓勵直接用 <code>__free()</code>，超過 20 行的函式不鼓勵 <code>guard()</code>。送 patch 前先看該子系統的慣例。</p>', { kind: 'warn' })
 .conclude('<b>手法：讓編譯器替每個離開路徑插入歸還</b>；但引用交出去時要明確說一聲。',
   { proof: '實驗 <code>life</code> 的 log：<code>cleanup b</code> 先於 <code>cleanup a</code>（<code>apps/ch15-lab/output-life-b1.txt</code>）。', cite: [CL, 'reverse order of definition (last defined, first cleanup)'] })
 

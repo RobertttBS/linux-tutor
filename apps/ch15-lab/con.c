@@ -28,7 +28,9 @@ static int con_step(struct device *dev, long n)
 	return 0;
 }
 
-/* 找供應者。還沒 bind 就要求稍後重試。 */
+/* 找供應者。還沒設 drvdata 就要求稍後重試。
+ * 教學簡化：drvdata 非 NULL 不等於供應者已 bind 完成。
+ */
 static int con_get_supplier(struct device *dev)
 {
 	struct device_node *np __free(device_node) =

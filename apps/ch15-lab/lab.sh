@@ -1,6 +1,6 @@
 #!/bin/sh
 # 在 VM 裡執行：tools/vm.sh apps/ch15-lab/lab.sh <情境> [build]
-# 情境：tree match order fail off timeout sysfs life uaf uaf-fixed。uaf 用 b2（KASAN）。
+# 情境：tree match order fail off timeout sysfs life proxy uaf uaf-fixed。uaf 用 b2（KASAN）。
 # 先編 module：tools/module.sh apps/ch15-lab b1（換 build 要重編）
 cd "$(dirname "$0")/../.." || exit 1
 s=${1:?情境}; id=${2:-b1}

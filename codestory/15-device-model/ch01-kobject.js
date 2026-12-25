@@ -42,7 +42,8 @@ P.chapter({ series, n: 1 })
 .p('<code>device_add()</code> 裡真正建立目錄的是 <code>kobject_add()</code>，它走到 <code>kobject_add_internal()</code>：')
 .code({ file: KO, fn: 'static int kobject_add_internal(struct kobject *kobj)', from: 'parent = kobject_get(kobj->parent);', to: 'kobj->state_in_sysfs = 1;', focus: {
   get: 'parent = kobject_get(kobj->parent);', join: 'kobj_kset_join(kobj);', dir: 'error = create_dir(kobj);', put: 'kobject_put(parent);' } })
-.p('<b>子物件持有上層的引用</b>，所以上層不會比下層早死。建目錄失敗就把引用還回去。<code>create_dir()</code> 除了建目錄，還會建立 <code>ktype</code> 的預設屬性群組。', { cite: [KO, 'error = sysfs_create_groups(kobj, ktype->default_groups);'] })
+.p('<b>登記期間，子物件持有上層的引用</b>。所以 child 還沒被 <code>device_del()</code> 之前，上層不會先死。建目錄失敗就把引用還回去。<code>create_dir()</code> 除了建目錄，還會建立 <code>ktype</code> 的預設屬性群組。', { cite: [KO, 'error = sysfs_create_groups(kobj, ktype->default_groups);'] })
+.p('這個保證<b>到移除為止</b>。<code>kobject_del()</code> 會 put 上層並清掉 <code>kobj-&gt;parent</code>，<code>device_del()</code> 也會 <code>put_device(parent)</code>。之後就算有人握著 child 的引用，上層也可能已經釋放。移除後還要用上層，就自己 <code>get_device(parent)</code>，用完 <code>put_device()</code>。', { cite: [[KO, 'kobj->parent = NULL;', 609], [CORE, 'cleanup_glue_dir(dev, glue_dir);', 3988]] })
 .p('<code>device_add()</code> 接下來的順序很講究：建屬性、掛上 bus、送 <code>KOBJ_ADD</code> 事件、建 device link，最後才嘗試配對 driver。')
 .fig({ type: 'flow', id: 'add', title: 'device_add() 的主要順序', nodes: [
   { id: 'a1', label: 'kobject_add', sub: '目錄出現', kind: 'code', col: 1, row: 1 },

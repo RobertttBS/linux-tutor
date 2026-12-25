@@ -81,6 +81,6 @@ P.chapter({ series, n: 3 })
 .conclude('<b>手法：讓可擴充的部分用宣告式的表格描述自己</b>，一份表同時給核心比對和給使用者空間查找。',
   { proof: '實驗 <code>match</code>（<code>apps/ch15-lab/output-match-b1.txt</code>）的 <code>MODALIAS</code> 和 <code>alias=of:N*T*Ctutor,con</code> 對得上。' })
 
-.verify('<p>總目標是「誰先出現都能配上」。實驗 <code>order</code> 先 <code>insmod con.ko</code>（裝置早已存在）再 <code>insmod sup.ko</code>，兩個都從 driver 端掃到裝置。開機量測 <code>ch15-probe-b1</code> 則是裝置出現時掃 driver。兩條路都走到 <code>really_probe()</code>。</p><pre>verify/run.sh ch15-probe-b1\ntools/vm.sh apps/ch15-lab/lab.sh match\ntools/vm.sh apps/ch15-lab/lab.sh order</pre>')
+.verify('<p>總目標是「誰先出現都能配上」。實驗 <code>order</code> 先 <code>insmod con.ko</code>（裝置早已存在）再 <code>insmod sup.ko</code>，兩個都從 driver 端掃到裝置。開機量測 <code>ch15-probe-b1</code> 則是裝置出現時掃 driver。兩條路都走到 <code>really_probe()</code>。</p><pre>verify/run.sh ch15-probe-b1\ntools/module.sh apps/ch15-lab b1\ntools/vm.sh apps/ch15-lab/lab.sh match\ntools/vm.sh apps/ch15-lab/lab.sh order</pre>')
 .next('配上了，但還沒 bind。下回拆開 <code>really_probe()</code>：它做了哪些準備、失敗時怎麼退。')
 .emit();

@@ -7,7 +7,7 @@
 
 ## 量測
 - `tools/module.sh apps/ch15-lab b1|b2`（換 build 要重編，跑完刪 .ko）。
-- `tools/vm.sh apps/ch15-lab/lab.sh <tree|match|order|fail|off|timeout|sysfs|life|uaf|uaf-fixed> [b1|b2]`。
+- `tools/vm.sh apps/ch15-lab/lab.sh <tree|match|order|fail|off|timeout|sysfs|life|proxy|uaf|uaf-fixed> [b1|b2]`。
 - 輸出存在 apps/ch15-lab/output-*.txt。uaf 與 uaf-fixed 用 b2。
 
 ## 未確認
@@ -17,4 +17,5 @@
 - mtd 對 of_platform_populate 傳 NULL 是否刻意（第 2 回）。
 
 ## 剩下
-- 主 agent 審查。
+- 審查意見（P1 四項、P2、device link 對照表）已修，待複審。
+2026-12-25：審查 4 個 P1 與 P2 已修。本章完成。

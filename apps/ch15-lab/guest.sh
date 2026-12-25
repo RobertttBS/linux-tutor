@@ -69,6 +69,16 @@ timeout)
 life)
   run insmod /life.ko
   ;;
+proxy)
+  K=/sys/devices/platform/gpio-keys
+  r() { echo "\$ $*"; "$@" 2>&1; }
+  r ls /sys/class/devlink
+  r readlink $K/driver
+  echo '$ echo 9030000.pl061 > /sys/bus/amba/drivers/pl061_gpio/unbind'
+  echo 9030000.pl061 > /sys/bus/amba/drivers/pl061_gpio/unbind; echo "rc=$?"
+  r readlink /sys/bus/amba/devices/9030000.pl061/driver
+  r readlink $K/driver
+  ;;
 uaf)
   insmod /uaf.ko
   dmesg | sed 's/^\[[^]]*\] //' | sed -n '/ch15 uaf unregister/,/ch15 uaf done/p' | sed '/^The buggy address belongs to/,/^Memory state/d' | grep -v '^ ffff\|^>ffff\|\^$' | head -100

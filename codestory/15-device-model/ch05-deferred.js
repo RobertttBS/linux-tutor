@@ -8,8 +8,9 @@ P.chapter({ series, n: 5 })
 .section('讓缺東西的 driver 說晚點再來', {
   goal: 'probe 拿不到時鐘、GPIO 或別的裝置時，有一個不算失敗的回法。',
   problem: 'UART 要時鐘，按鍵要 GPIO 控制器。driver 的初始化順序由連結順序和 module 載入時間決定，跟硬體相依無關。與其讓每個人寫對順序，不如允許「現在還不行」。' })
-.p('實驗的消費者 <code>con.c</code> 自己找供應者。找不到，或供應者還沒 bind，就回 <code>-EPROBE_DEFER</code>：')
-.p('<pre>np = of_parse_phandle(dev-&gt;of_node, "resets", 0);\nsup = of_find_device_by_node(np);      /* 拿一個引用 */\nif (!sup)\n    return -EPROBE_DEFER;\nmagic = platform_get_drvdata(sup);\nput_device(&amp;sup-&gt;dev);\nif (!magic)\n    return dev_err_probe(dev, -EPROBE_DEFER, "supplier has no drvdata\\n");</pre>')
+.p('實驗的消費者 <code>con.c</code> 自己找供應者。找不到，或供應者還沒設好 <code>drvdata</code>，就回 <code>-EPROBE_DEFER</code>：')
+.p('<pre>struct device_node *np __free(device_node) =\n    of_parse_phandle(dev-&gt;of_node, "resets", 0);\nstruct platform_device *sup;\nint *magic;\n...\nsup = of_find_device_by_node(np);      /* 拿一個引用 */\nif (!sup)\n    return -EPROBE_DEFER;\nmagic = platform_get_drvdata(sup);\nput_device(&amp;sup-&gt;dev);\nif (!magic)\n    return dev_err_probe(dev, -EPROBE_DEFER, "supplier has no drvdata\\n");</pre>')
+.aside('<p>這是教學簡化。<code>drvdata</code> 非 <code>NULL</code> 只代表供應者的 probe 已經設過它，不代表供應者 bind 完成：那個 probe 之後仍可能失敗。這裡也沒有擋住供應者同時被解除。正式的 driver 用子系統的 get API 取資源，需要解除順序時再用 <code>device_link_add()</code>（第 4 回）。</p>', { kind: 'warn' })
 .p('<code>dev_err_probe()</code> 對 <code>-EPROBE_DEFER</code> 特別處理：不印錯誤，只把理由記在裝置上。之後 <code>/sys/kernel/debug/devices_deferred</code> 就能看到為什麼卡住。', { cite: [CORE, 'device_set_deferred_probe_reason(dev, &vaf);'] })
 .p('<code>driver_probe_device()</code> 收到正值或負值的 <code>EPROBE_DEFER</code> 都會處理。負值來自 core（供應者未就緒），正值來自 driver 的 probe（被取過負號）：')
 .code({ file: DD, fn: 'static int driver_probe_device(const struct device_driver *drv, struct device *dev)', focus: { cnt: 'int trigger_count = atomic_read(&deferred_trigger_count);', df: 'if (ret == -EPROBE_DEFER || ret == EPROBE_DEFER) {', add: 'driver_deferred_probe_add(dev);', race: 'if (trigger_count != atomic_read(&deferred_trigger_count) &&' } })
@@ -39,7 +40,7 @@ P.chapter({ series, n: 5 })
 .p('<code>late_initcall</code> 除了打開重試，還啟動一個倒數。有 module 支援的核心預設 10 秒（<code>deferred_probe_timeout=</code> 可改）：')
 .code({ file: DD, fn: 'static int deferred_probe_initcall(void)', from: 'driver_deferred_probe_enable = true;', to: 'return 0;', focus: { a: 'driver_deferred_probe_enable = true;', done: 'initcalls_done = true;', to: 'schedule_delayed_work(&deferred_probe_timeout_work,' } })
 .code({ file: DD, fn: 'static void deferred_probe_timeout_work_func(struct work_struct *work)', focus: { drv: 'fw_devlink_drivers_done();', zero: 'driver_deferred_probe_timeout = 0;', warn: 'dev_warn(p->device, "deferred probe pending: %s", p->deferred_probe_reason ?: "(reason unknown)\\n");' } })
-.p('超時做三件事。超時之前，每次有 driver 註冊，倒數會重設。放鬆那些「供應者根本沒有 driver 能配」的推斷相依。再重試一次。把仍在清單上的裝置印成警告。', { cite: ['drivers/base/driver.c', 'deferred_probe_extend_timeout();'] })
+.p('超時之前，每次有 driver 註冊，倒數會重設。超時後做三件事。放鬆那些「供應者根本沒有 driver 能配」的推斷相依。再重試一次。把仍在清單上的裝置印成警告。', { cite: ['drivers/base/driver.c', 'deferred_probe_extend_timeout();'] })
 .p('實驗 <code>timeout</code> 用預設值。開機後睡 15 秒，不載入供應者，直接 <code>insmod con.ko</code>。跟 5 秒內就載入的情況比：')
 .fig({ type: 'table', id: 'to', title: '同一個 insmod con.ko', cols: ['條件', 'probe 有沒有被呼叫', '原因'], rows: [
   { cells: ['超時前（timeout=300）', '沒有', 'core 在 <code>device_links_check_suppliers()</code> 就擋掉'] }, { cells: ['超時後（預設 10 秒）', '<b>有</b>，回 <code>-517</code>', '那條 link 已放鬆，輪到 driver 自己判斷'] } ] })
@@ -58,7 +59,7 @@ P.chapter({ series, n: 5 })
 .code({ file: CORE, fn: 'static void fw_devlink_link_device(struct device *dev)', focus: { parse: 'fw_devlink_parse_fwtree(fwnode);', lock: 'guard(mutex)(&fwnode_link_lock);', c: '__fw_devlink_link_to_consumers(dev);', s: '__fw_devlink_link_to_suppliers(dev, fwnode);' } })
 .fig({ type: 'struct', id: 'dl', name: 'struct device_link（節錄）', fields: [ { id: 'l-sup', name: 'supplier', type: 'device *', note: 'tutor-sup' }, { id: 'l-con', name: 'consumer', type: 'device *', note: 'tutor-con' }, { id: 'l-st', name: 'status', type: 'device_link_state', note: 'dormant → available → consumer_probe → active', cls: 'hot' }, { id: 'l-fl', name: 'flags', type: 'u32', note: 'MANAGED、INFERRED、SYNC_STATE_ONLY …' } ] })
 .p('狀態跟著兩邊的 driver 走。兩邊都沒有 driver 是 <code>dormant</code>。供應者綁好是 <code>available</code>。消費者綁定中是 <code>consumer_probe</code>，綁好是 <code>active</code>。', { cite: ['include/linux/device.h', '* @DL_STATE_DORMANT: None of the supplier/consumer drivers is present.'] })
-.p('板子描述可能有迴圈（兩個裝置互相指向）。照做會兩邊都永遠等對方。<code>fw_devlink</code> 偵測迴圈，把圈裡的 link 降級成只用於電源順序，不擋 probe。', { cite: [CORE, 'if (__fw_devlink_relax_cycles(link->consumer, sup_handle)) {'] })
+.p('板子描述可能有迴圈（兩個裝置互相指向）。照做會兩邊都永遠等對方。<code>fw_devlink</code> 偵測迴圈，把圈裡由它推斷的 link 降級成 <code>SYNC_STATE_ONLY</code>（另加 <code>CYCLE</code> 旗標）。這種 link 只延後供應者的 <code>sync_state</code>：不擋 probe，也不排睡眠順序。', { cite: [[CORE, 'fw_devlink=permissive just between the devices in the cycle'], [CORE, 'if (device_link_flag_is_sync_state_only(link->flags))', 473], ['drivers/base/power/main.c', '!device_link_flag_is_sync_state_only(link->flags))', 297]] })
 .aside('<p><code>fw_devlink=off|permissive|on|rpm</code> 控制行為，<code>rpm</code> 是預設。除錯相依問題時，先用 <code>fw_devlink=off</code> 或 <code>permissive</code> 分辨問題是 driver 自己的 defer，還是推斷出來的 link。<code>fw_devlink.strict</code> 則把選用相依也當必要。</p>', { kind: 'note' })
 .conclude('<b>手法：從已經存在的描述推出相依圖</b>，而不是要求每個 driver 再宣告一次。',
   { proof: '<code>ls /sys/class/devlink/</code> 有 <code>platform:tutor-sup--platform:tutor-con</code>，開機時 <code>status=dormant</code>；沒有任何 driver 呼叫 <code>device_link_add()</code>。', cite: [CORE, 'if (con != sup_dev && !device_link_add(con, sup_dev, flags)) {'] })
@@ -74,7 +75,14 @@ P.chapter({ series, n: 5 })
   { cells: ['<code>con probe enter</code>', '沒出現', '出現'] }, { cells: ['<code>devices_deferred</code> 理由', '<code>platform: supplier tutor-sup not ready</code>', '<code>tutor-con: supplier has no drvdata</code>'] }, { cells: ['<code>insmod sup.ko</code> 之後', '<code>con</code> 自動 probe 成功', '<code>con</code> 自動 probe 成功'] } ] })
 .p('但<b>不是每條 link 都擋 probe</b>。開機時的真實例子是 <code>gpio-keys</code>：它的 <code>gpios</code> 寫在子節點 <code>poweroff</code> 裡，而這個子節點沒有自己的裝置。<code>fw_devlink</code> 只好替父裝置建一條「代理」link。看建立時怎麼決定旗標：')
 .code({ file: CORE, fn: 'static int fw_devlink_create_devlink(struct device *con,', title: 'fw_devlink_create_devlink()（節錄）', from: 'if (con->fwnode == link->consumer)', to: 'flags = FW_DEVLINK_FLAGS_PERMISSIVE;', focus: { own: 'if (con->fwnode == link->consumer)', perm: 'flags = FW_DEVLINK_FLAGS_PERMISSIVE;' } })
-.p('代理 link 拿到 <code>PERMISSIVE</code>，裡面含 <code>SYNC_STATE_ONLY</code>。上面的檢查迴圈遇到這個旗標<b>不會因為供應者沒好而擋下</b>。它只用來延後供應者的 <code>sync_state</code>。GDB 在 <code>gpio-keys</code> 綁定完成時讀到 <code>flags=0x1c0</code>，正是 <code>INFERRED | SYNC_STATE_ONLY | MANAGED</code>。所以 <code>gpio-keys</code> 的順序仍靠它自己取 GPIO 時可能回 <code>-EPROBE_DEFER</code> 來保證。', { cite: [['drivers/base/core.c', '#define FW_DEVLINK_FLAGS_PERMISSIVE'], ['include/linux/device.h', '#define DL_FLAG_SYNC_STATE_ONLY']] })
+.p('代理 link 拿到 <code>PERMISSIVE</code>，裡面含 <code>SYNC_STATE_ONLY</code>。上面的檢查迴圈遇到這個旗標<b>不會因為供應者沒好而擋下</b>。它只用來延後供應者的 <code>sync_state</code>。消費者綁好後，這條 link 就被刪掉。GDB 在 <code>gpio-keys</code> 走到 <code>driver_bound()</code>、link 還沒刪時讀到 <code>flags=0x1c0</code>，正是 <code>INFERRED | SYNC_STATE_ONLY | MANAGED</code>。所以 <code>gpio-keys</code> 的順序仍靠它自己取 GPIO 時可能回 <code>-EPROBE_DEFER</code> 來保證。', { cite: [['drivers/base/core.c', '#define FW_DEVLINK_FLAGS_PERMISSIVE'], ['include/linux/device.h', '#define DL_FLAG_SYNC_STATE_ONLY']] })
+.p('三種 link 和「沒有 link」的差別：')
+.fig({ type: 'table', id: 'kinds', title: 'device link 種類對照', cols: ['種類', '供應者沒綁時擋 probe', '解除供應者時連帶解除消費者', '依相依排睡眠順序'], rows: [
+  { cells: ['受管理的一般 link（<code>device_link_add()</code> 預設、<code>fw_devlink=on</code>／<code>rpm</code>）', '擋', '會', '會'] },
+  { cells: ['<code>SYNC_STATE_ONLY</code>（代理 link、迴圈降級、<code>permissive</code>）', '不擋', '不會', '不會'] },
+  { cells: ['<code>DL_FLAG_STATELESS</code>（自己 <code>device_link_del()</code>）', '不擋', '不會', '會'] },
+  { cells: ['沒有 link', '不擋', '不會', '不會（父子順序照舊）'] } ] })
+.p('表裡的「擋」指 core 在 probe 前檢查。超時或 best effort 會放鬆推斷出來的 link。沒被擋時，driver 仍可以自己回 <code>-EPROBE_DEFER</code>。', { cite: [[CORE, 'if (!device_link_test(link, DL_FLAG_MANAGED) ||', 1660], [CORE, 'device_reorder_to_tail(consumer, NULL);', 991], [CORE, 'if (!(flags & DL_FLAG_STATELESS))', 826]] })
 .p('<code>/sys/…/waiting_for_supplier</code> 顯示的是還沒轉成 device link 的 <code>fwnode_link</code>。實驗裡一開始就是 <code>0</code>，因為供應者裝置已存在，link 早已轉換。所以<b>看相依要看 <code>/sys/class/devlink/</code> 和 <code>devices_deferred</code></b>，不要只看這個值。', { cite: [CORE, 'val = !!fwnode_links_check_suppliers(dev->fwnode);'] })
 .conclude('<b>手法：能事先檢查的前提就事先檢查</b>，讓失敗不進入使用者的程式碼。',
   { proof: '實驗 <code>order</code> 的 <code>insmod con.ko</code> 沒有印出 <code>con probe enter</code>（<code>apps/ch15-lab/output-order-b1.txt</code>）。' })
