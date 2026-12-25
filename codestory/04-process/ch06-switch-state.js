@@ -129,7 +129,7 @@ P.chapter({ series: __dirname + '/series.json', n: 6 })
     { id: 'f2', cells: ['A → B → A', 'B', '載 A'] },
     { id: 'f3', cells: ['A 搬到另一顆 CPU', '別人的，或 A 的舊值', '載 A'] } ] })
 .p('注意：判斷依據是「誰的值在暫存器裡」，<b>跟 task 有沒有用浮點無關</b>。')
-.aside('<p>進 system call 時還有一步：<code>fpsimd_syscall_enter()</code>。syscall ABI 規定 SVE 的延伸部分不保留，所以 kernel 可以丟掉，切換時只存 FP/SIMD 那部分。本章用的 cortex-a57 沒有 SVE，這條路沒跑到。</p>', { kind: 'deep' })
+.aside('<p>進系統呼叫時還有一步：<code>fpsimd_syscall_enter()</code>。系統呼叫 ABI 規定 SVE 的延伸部分不保留，所以 kernel 可以丟掉，切換時只存 FP/SIMD 那部分。本章用的 cortex-a57 沒有 SVE，這條路沒跑到。</p>', { kind: 'deep' })
 .conclude('<b>手法：快取加上「所有權」記號。</b>兩邊都記下對方，兩者一致才算命中。',
   { proof: '實測：100 次 <code>usleep</code>（200 次切換）重載 0 次；兩個行程在同一顆 CPU 用 pipe 互傳 1000 次（2000 次切換）重載 2000 次。', cite: [FP, 'we no longer have to restore the next FPSIMD state right'] })
 

@@ -21,7 +21,7 @@ P.chapter({ series, n: 6 })
   edges: { a0: { from: 'v', to: 'o0', label: '加上' }, a1: { from: 'v', to: 'o1', label: '加上' }, e0: { from: 'o0', to: 'c0', label: '得到' }, e1: { from: 'o1', to: 'c1', label: '得到' } }, hot: ['o0', 'o1'],
   caption: '兩份相差 0x24000 = 147456 位元組，剛好等於兩個 offset 的差。' })
 .p('程式裡只有一個變數位址，換 CPU 只要換 offset。')
-.p('模組裡的 <code>DEFINE_PER_CPU</code> 用第一塊區域裡預留的空間；執行期用 <code>alloc_percpu()</code> 配置的，走同一套「基底加 offset」。讀別顆 CPU 的那份用 <code>per_cpu_ptr(&amp;var, cpu)</code>，彙總統計就是迴圈加起來。', { cite: ['include/linux/percpu.h', '#define alloc_percpu(type)'] })
+.p('module 裡的 <code>DEFINE_PER_CPU</code> 用第一塊區域裡預留的空間；執行期用 <code>alloc_percpu()</code> 配置的，走同一套「基底加 offset」。讀別顆 CPU 的那份用 <code>per_cpu_ptr(&amp;var, cpu)</code>，彙總統計就是迴圈加起來。', { cite: ['include/linux/percpu.h', '#define alloc_percpu(type)'] })
 .code({ file: DEFS, fn: '#define per_cpu_ptr(ptr, cpu)', near: 232, end: 'SHIFT_PERCPU_PTR((ptr), per_cpu_offset((cpu)));', focus: { s: 'SHIFT_PERCPU_PTR((ptr), per_cpu_offset((cpu)));' }, title: 'per_cpu_ptr()（節錄）' })
 .conclude('<b>手法：同一份版面複製 N 份，用一個 offset 暫存器切換</b>。', { proof: '<code>mode=percpu</code>：兩顆 CPU 的 offset 是 <code>ffff7fffbd614000</code> 與 <code>ffff7fffbd638000</code>，各自的計數加起來才是總數。' })
 

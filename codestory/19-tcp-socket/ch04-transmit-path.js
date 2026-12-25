@@ -144,5 +144,5 @@ P.chapter({ series, n: 4 })
   { proof: 'lab 在 25% 重排時 <code>RetransSegs=337</code>；小 <code>tcp_mem</code> 那一組 <code>TCPTimeouts=64</code>。', cite: ['include/net/tcp.h', 'define TCP_RTO_MIN'] })
 
 .verify('<p>跑 <code>verify/run.sh ch19-rxtx-b3</code> 的送出部分：</p><pre>ch19 write_xmit cwnd=10 ssthresh=2147483647 mss=32741 packets_out=0\n    snd_wnd=65483\nch19 write_xmit pacing_status=0 pacing_shift=10 limit_output=4194304\n    gso_max_segs=65535\nch19 write_xmit bt tcp_write_xmit &lt;- __tcp_push_pending_frames &lt;-\n    tcp_push &lt;- tcp_sendmsg_locked\nch19 tcp_wfree bt tcp_wfree &lt;- skb_orphan &lt;- loopback_xmit &lt;-\n    __netdev_start_xmit</pre><p>第一次送出時，佇列是從 <code>write()</code> 一路推下來的。限制值是起點：cwnd 10 個封包、視窗 65483 bytes。<code>mss</code> 很大，是因為 loopback 的 MTU 是 65536。</p>')
-.next('cwnd 這一關的數字是誰決定的？下一回看擁塞控制模組。')
+.next('cwnd 這一關的數字是誰決定的？下一回看擁塞控制 module。')
 .emit();

@@ -117,6 +117,7 @@ main.nocode #codeWrap{display:none}
 .dwrap svg{display:block;width:100%;min-width:600px;height:auto}
 .dlegend{display:flex;flex-wrap:wrap;gap:4px 14px;padding:0 10px 8px;font-size:13px;color:var(--mute)}
 .dlegend span{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
+@media (max-width:640px){.dlegend span{white-space:normal}}
 svg.dg text{font-family:"Segoe UI","Microsoft JhengHei",sans-serif;fill:var(--ink)}
 svg.dg .bx rect.f{fill:var(--box);stroke:var(--line);stroke-width:1.5}
 svg.dg .bx.d1 rect.f,svg.dg .bx.d3 rect.f{fill:var(--box2)}
@@ -306,7 +307,7 @@ label.tg{font-size:13px;color:var(--mute);display:flex;align-items:center;gap:4p
   <label class="tg"><input type="checkbox" id="predict"> 預測模式</label>
 </footer>
 <script>
-const D = {"v":3,"kind":"intro","title":"抓 use-after-free 的五個角色","lanes":null,"panels":[{"id":"map","type":"diagram","title":"角色","layout":{"boxes":[{"id":"mod","label":"notes module","kind":"code","at":[0,0],"span":[3,3.4],"value":true},{"id":"glob","label":"全域指標","kind":"struct","at":[0,4.2],"span":[2.5,2],"fields":[{"id":"last","name":"last","off":""}]},{"id":"obj","label":"note 物件（kmalloc-64）","kind":"mem","at":[4,0],"span":[4,5],"fields":[{"id":"o0","name":"node","off":"+0"},{"id":"o16","name":"text","off":"+16"},{"id":"o24","name":"opens","off":"+24"},{"id":"o28","name":"name","off":"+28"}]},{"id":"sh","label":"shadow（1 格管 8 bytes）","kind":"mem","at":[4,6],"span":[4,3],"fields":[{"id":"s0","name":"+0","off":"[0]"},{"id":"s3","name":"+24","off":"[3]"},{"id":"s6","name":"+48","off":"[6]"}]},{"id":"meta","label":"KASAN 紀錄","kind":"struct","at":[9,0],"span":[3,3],"fields":[{"id":"at","name":"alloc_track","off":""},{"id":"ft","name":"free_track","off":""}]},{"id":"qua","label":"quarantine","kind":"mem","at":[9,3.8],"span":[3,2],"fields":[{"id":"q","name":"佇列","off":""}]},{"id":"rep","label":"回報","kind":"struct","at":[9,6.6],"span":[3,3],"fields":[{"id":"bt","name":"類型","off":""},{"id":"loc","name":"位置","off":""}]}],"links":[{"id":"call","from":"mod","to":"obj","kind":"mem-w","label":"讀寫","off":0.2},{"id":"ptr","from":"glob","to":"obj","kind":"mem-r","label":"指向","off":0.12},{"id":"chk","from":"mod","to":"sh","kind":"mem-r","label":"檢查","route":"vh","off":0.94},{"id":"poison","from":"obj","to":"sh","kind":"mem-w","label":"標記"},{"id":"rec","from":"obj","to":"meta","kind":"mem-w","label":"記錄","off":0.2},{"id":"hold","from":"obj","to":"qua","kind":"call","label":"扣住","off":0.08},{"id":"fill","from":"sh","to":"rep","kind":"call","label":"判讀","off":0.7}]},"show":["mod","glob","obj","sh","meta","qua","rep","call","ptr","chk","poison","rec","hold","fill","glob.last","obj.o0","obj.o16","obj.o24","obj.o28","sh.s0","sh.s3","sh.s6","meta.at","meta.ft","qua.q","rep.bt","rep.loc"]}],"fns":{},"steps":[{"ph":"","fn":null,"line":null,"text":"案例是 \u003ccode>struct note\u003c/code>，放在 \u003ccode>kmalloc-64\u003c/code> 的一格。","exec":"concept","short":"物件","simple":"程式向系統要一塊記憶體，用完還回去。","P":{"map":{"focus":["mod"],"active":["call"]}}},{"ph":"","fn":null,"line":null,"text":"全域變數 \u003ccode>last\u003c/code> 沒有被清掉。這就是 use-after-free 的前提。","exec":"concept","short":"舊指標","simple":"還回去之後，別處可能還留著它的位址。","P":{"map":{"focus":["glob"],"active":["ptr"]}}},{"ph":"","fn":null,"line":null,"text":"generic KASAN：8 bytes 對 1 個影子位元組。編譯器在讀寫前插入查表。","exec":"concept","short":"影子表","simple":"另一張小表記著每一段能不能碰。","P":{"map":{"focus":["sh"],"active":["chk","poison"]}}},{"ph":"","fn":null,"line":null,"text":"回報的 \u003ccode>Allocated by\u003c/code>、\u003ccode>Freed by\u003c/code> 不是事後推理，是當時存的。","exec":"concept","short":"經歷紀錄","simple":"配置和釋放時各記一次是誰做的。","P":{"map":{"focus":["meta"],"active":["rec"]}}},{"ph":"","fn":null,"line":null,"text":"延後重用，舊指標才有機會在影子還是「已釋放」時被抓到。","exec":"concept","short":"扣住佇列","simple":"剛還回來的記憶體先不借出去。","P":{"map":{"focus":["qua"],"active":["hold"]}}},{"ph":"","fn":null,"line":null,"text":"類型來自影子值，經歷來自紀錄。","exec":"concept","ask":"如果沒有扣住佇列，影子表還抓得到這次讀取嗎？","answer":"重用之後影子又變成可讀，就抓不到了；重用之前仍抓得到。","link":{"href":"overview.html","label":"下一頁：整條路徑"},"short":"回報","simple":"查表不過就把手上的資料印出來。","P":{"map":{"focus":["rep"],"active":["fill"]}}}],"meta":{"encoding":"utf8","branch":"HEAD","commit":"87b69755cfd3","sha":"87b69755cfd30f028f8f8822a7f1ea88036f7d88","dirty":[],"generated":"2026-12-25 14:44","variant":"Linux 7.4（87b69755cfd3），arm64，build B2；案例 module apps/ch26-kasan","scale":"概念頁","gist":"另外開一張小表記哪些位元組能碰，每次讀寫前先查表。","model":null,"notes":[],"up":null,"files":[],"config":{"path":"/Users/robert/Desktop/linux-tutor/builds/b2/.config","hash":"61c805552db4d3ef"},"count":{"run":0,"model":0,"narr":0,"concept":6}}};
+const D = {"v":3,"kind":"intro","title":"抓 use-after-free 的五個角色","lanes":null,"panels":[{"id":"map","type":"diagram","title":"角色","layout":{"boxes":[{"id":"mod","label":"notes module","kind":"code","at":[0,0],"span":[3,3.4],"value":true},{"id":"glob","label":"全域指標","kind":"struct","at":[0,4.2],"span":[2.5,2],"fields":[{"id":"last","name":"last","off":""}]},{"id":"obj","label":"note 物件（kmalloc-64）","kind":"mem","at":[4,0],"span":[4,5],"fields":[{"id":"o0","name":"node","off":"+0"},{"id":"o16","name":"text","off":"+16"},{"id":"o24","name":"opens","off":"+24"},{"id":"o28","name":"name","off":"+28"}]},{"id":"sh","label":"shadow（1 格管 8 bytes）","kind":"mem","at":[4,6],"span":[4,3],"fields":[{"id":"s0","name":"+0","off":"[0]"},{"id":"s3","name":"+24","off":"[3]"},{"id":"s6","name":"+48","off":"[6]"}]},{"id":"meta","label":"KASAN 紀錄","kind":"struct","at":[9,0],"span":[3,3],"fields":[{"id":"at","name":"alloc_track","off":""},{"id":"ft","name":"free_track","off":""}]},{"id":"qua","label":"quarantine","kind":"mem","at":[9,3.8],"span":[3,2],"fields":[{"id":"q","name":"佇列","off":""}]},{"id":"rep","label":"回報","kind":"struct","at":[9,6.6],"span":[3,3],"fields":[{"id":"bt","name":"類型","off":""},{"id":"loc","name":"位置","off":""}]}],"links":[{"id":"call","from":"mod","to":"obj","kind":"mem-w","label":"讀寫","off":0.2},{"id":"ptr","from":"glob","to":"obj","kind":"mem-r","label":"指向","off":0.12},{"id":"chk","from":"mod","to":"sh","kind":"mem-r","label":"檢查","route":"vh","off":0.94},{"id":"poison","from":"obj","to":"sh","kind":"mem-w","label":"標記"},{"id":"rec","from":"obj","to":"meta","kind":"mem-w","label":"記錄","off":0.2},{"id":"hold","from":"obj","to":"qua","kind":"call","label":"扣住","off":0.08},{"id":"fill","from":"sh","to":"rep","kind":"call","label":"判讀","off":0.7}]},"show":["mod","glob","obj","sh","meta","qua","rep","call","ptr","chk","poison","rec","hold","fill","glob.last","obj.o0","obj.o16","obj.o24","obj.o28","sh.s0","sh.s3","sh.s6","meta.at","meta.ft","qua.q","rep.bt","rep.loc"]}],"fns":{},"steps":[{"ph":"","fn":null,"line":null,"text":"案例是 \u003ccode>struct note\u003c/code>，放在 \u003ccode>kmalloc-64\u003c/code> 的一格。","exec":"concept","short":"物件","simple":"程式向系統要一塊記憶體，用完還回去。","P":{"map":{"focus":["mod"],"active":["call"]}}},{"ph":"","fn":null,"line":null,"text":"全域變數 \u003ccode>last\u003c/code> 沒有被清掉。這就是 use-after-free 的前提。","exec":"concept","short":"舊指標","simple":"還回去之後，別處可能還留著它的位址。","P":{"map":{"focus":["glob"],"active":["ptr"]}}},{"ph":"","fn":null,"line":null,"text":"generic KASAN：8 bytes 對 1 個影子位元組。編譯器在讀寫前插入查表。","exec":"concept","short":"影子表","simple":"另一張小表記著每一段能不能碰。","P":{"map":{"focus":["sh"],"active":["chk","poison"]}}},{"ph":"","fn":null,"line":null,"text":"回報的 \u003ccode>Allocated by\u003c/code>、\u003ccode>Freed by\u003c/code> 不是事後推理，是當時存的。","exec":"concept","short":"經歷紀錄","simple":"配置和釋放時各記一次是誰做的。","P":{"map":{"focus":["meta"],"active":["rec"]}}},{"ph":"","fn":null,"line":null,"text":"延後重用，舊指標才有機會在影子還是「已釋放」時被抓到。","exec":"concept","short":"扣住佇列","simple":"剛還回來的記憶體先不借出去。","P":{"map":{"focus":["qua"],"active":["hold"]}}},{"ph":"","fn":null,"line":null,"text":"類型來自影子值，經歷來自紀錄。","exec":"concept","ask":"如果沒有扣住佇列，影子表還抓得到這次讀取嗎？","answer":"重用之後影子又變成可讀，就抓不到了；重用之前仍抓得到。","link":{"href":"overview.html","label":"下一頁：整條路徑"},"short":"回報","simple":"查表不過就把手上的資料印出來。","P":{"map":{"focus":["rep"],"active":["fill"]}}}],"meta":{"encoding":"utf8","branch":"HEAD","commit":"87b69755cfd3","sha":"87b69755cfd30f028f8f8822a7f1ea88036f7d88","dirty":[],"generated":"2026-12-25 18:38","variant":"Linux 7.4（87b69755cfd3），arm64，build B2；案例 module apps/ch26-kasan","scale":"概念頁","gist":"另外開一張小表記哪些位元組能碰，每次讀寫前先查表。","model":null,"notes":[],"up":null,"files":[],"config":{"path":"/Users/robert/Desktop/linux-tutor/builds/b2/.config","hash":"61c805552db4d3ef"},"count":{"run":0,"model":0,"narr":0,"concept":6}}};
 const S = D.steps, M = D.meta;
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -444,6 +445,7 @@ const KIND = {
   'signal': { g: 'sig', t: '通知', w: 1.6, d: '4 4' },
 };
 const GROUPN = { call: '函式呼叫', mem: 'CPU 讀寫 RAM', mmio: 'MMIO 讀寫（CPU → 裝置暫存器）', cfg: 'config 讀寫', dma: 'DMA（裝置 → 主機 RAM）', irq: '中斷', sig: '其他通知' };
+const lw = (s, fs) => { let w = 0; for (const ch of String(s)) w += /[⺀-￿]/.test(ch) ? fs : fs * (/[A-Z]/.test(ch) ? 0.7 : 0.58); return w; };   // box labels are not monospace
 const tw = (s, fs) => { let w = 0; for (const ch of String(s)) w += /[⺀-￿]/.test(ch) ? fs : fs * 0.58; return w; };
 
 function geom(p) {
@@ -564,8 +566,8 @@ function drawBox(id, r, e, gh, vals, pv, foc, showHl) {
     h += icon(k, r.x + 7, r.y + 15) + `<text class="lb" x="${r.x + 7 + iw}" y="${r.y + 15}">${esc(e.label)}</text>`;
     if (v != null) { const vw = tw(v, 13) + 8; h += `<rect class="vbg${chg ? ' chg' : ''}" x="${r.x + r.w - 6 - vw}" y="${r.y + 2}" width="${vw}" height="18" rx="3"/><text class="val" text-anchor="end" x="${r.x + r.w - 10}" y="${r.y + 15}">${esc(v)}</text>`; }
   } else {
-    const cx = r.x + r.w / 2, fs = Math.max(9, Math.min(13, (r.w - 10 - iw) / Math.max(1, tw(e.label, 1))));
-    const ly = v != null ? r.y + r.h / 2 - 3 : r.y + r.h / 2 + 4, x0 = cx - (tw(e.label, fs) + iw) / 2;
+    const cx = r.x + r.w / 2, fs = Math.max(9, Math.min(13, (r.w - 10 - iw) / Math.max(1, lw(e.label, 1))));
+    const ly = v != null ? r.y + r.h / 2 - 3 : r.y + r.h / 2 + 4, x0 = cx - (lw(e.label, fs) + iw) / 2;
     h += icon(k, x0, ly) + `<text class="lb" x="${x0 + iw}" y="${ly}" style="font-size:${fs.toFixed(1)}px">${esc(e.label)}</text>`;
     if (v != null) { const vf = Math.max(8, Math.min(13, (r.w - 10) / Math.max(1, tw(v, 1)))), vw = Math.min(r.w - 4, tw(v, vf) + 8); h += `<rect class="vbg${chg ? ' chg' : ''}" x="${cx - vw / 2}" y="${ly + 2}" width="${vw}" height="18" rx="3"/><text class="val" text-anchor="middle" x="${cx}" y="${ly + 15}" style="font-size:${vf}px">${esc(v)}</text>`; }
   }
@@ -684,7 +686,7 @@ function renderDiagram(p, d, pd, showHl) {
         const room = Math.max(0, V - (b - a)), l = a - lo, r = hi - b;
         if (l <= r) { const g = Math.min(l, room); a -= g; b += Math.min(r, room - g); } else { const g = Math.min(r, room); b += g; a -= Math.min(l, room - g); }
       }
-      host.scrollLeft = b - a > V + 1 ? a : (a + b - W) / 2 + 10;
+      host.scrollLeft = b - a > W ? a : (a + b - W) / 2 + 10;
     }
   }
 }
@@ -997,6 +999,16 @@ function renderDs(p, d, pd, showHl) {
     h += L.draw(at[i].x, at[i].y);
   });
   box.innerHTML = h + '</svg>';
+  // 窄螢幕：把這一步改到的欄位捲進畫面
+  if (box.scrollWidth > box.clientWidth) {
+    const pick = q => [...box.querySelectorAll(q)].map(e => e.getBoundingClientRect()).filter(r => r.width || r.height);
+    let rs = pick('.chg,.hw'); if (!rs.length) rs = pick('.hr'); if (!rs.length) rs = pick('.focus');
+    if (rs.length) {
+      const o = box.getBoundingClientRect().left - box.scrollLeft, W = box.clientWidth;
+      const a = Math.min(...rs.map(r => r.left)) - o, b = Math.max(...rs.map(r => r.right)) - o;
+      box.scrollLeft = b - a > W - 16 ? a - 8 : (a + b - W) / 2;
+    }
+  }
   const lg = ['<span>● → 指標（從存放它的欄位出發）</span>'];
   if (flags.embed) lg.push('<span>箭頭停在 struct 中間的框 = 指向內嵌成員（例如 list_head），要用 container_of 才回到外層 struct</span>');
   if (flags.nul) lg.push('<span>∅ / NULL = 空指標</span>');

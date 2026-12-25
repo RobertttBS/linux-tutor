@@ -7,18 +7,18 @@ const VG = 'arch/arm64/kvm/vgic/vgic.c', V3 = 'arch/arm64/kvm/vgic/vgic-v3.c', E
   VF = 'arch/arm64/kvm/vgic/vgic-irqfd.c', AT = 'arch/arm64/kvm/arch_timer.c', ARM = 'arch/arm64/kvm/arm.c', KM = 'virt/kvm/kvm_main.c';
 
 P.chapter({ series: __dirname + '/series.json', n: 5 })
-.recall('<p>前兩回：guest 的存取會退出，KVM 在核心裡能收掉的就收掉；記憶體用 stage-2 接上。</p><p>方向反過來的事還沒處理：裝置和時間要怎麼<b>打斷</b> guest？</p>')
+.recall('<p>前兩回：guest 的存取會退出，KVM 在 kernel 裡能收掉的就收掉；記憶體用 stage-2 接上。</p><p>方向反過來的事還沒處理：裝置和時間要怎麼<b>打斷</b> guest？</p>')
 
 .section('讓硬體替 guest 收中斷', {
   goal: 'guest 收下並結束一個中斷，不必退出。',
   problem: '純軟體模擬 interrupt controller 時，guest 讀「哪個中斷」、寫「處理完了」都要 trap。一個中斷至少退出兩次。網路卡一秒幾十萬個中斷，全花在進出上。' })
 .p('GICv3 的虛擬化支援提供一組 <b>list register</b>（LR，<code>ICH_LR&lt;n&gt;_EL2</code>）。hypervisor 在 LR 裡寫好「虛擬中斷號、狀態、優先權」。guest 的 CPU interface 暫存器由硬體直接回應 LR 的內容。guest 做 acknowledge 和 EOI，硬體改 LR 的狀態，不退出。')
-.p('KVM 維護的 <b>vGIC</b> 分兩半：CPU interface 靠硬體 LR；distributor 和 redistributor（設定哪個中斷開著、送給誰）是 MMIO，由核心模擬，走上回的 <code>KVM_MMIO_BUS</code>。')
+.p('KVM 維護的 <b>vGIC</b> 分兩半：CPU interface 靠硬體 LR；distributor 和 redistributor（設定哪個中斷開著、送給誰）是 MMIO，由 kernel 模擬，走上回的 <code>KVM_MMIO_BUS</code>。')
 .fig({ type: 'table', id: 'split', cols: ['guest 做的事', '誰處理', '退出嗎'], rows: [
-    { cells: ['設定 distributor／redistributor', '核心的 vgic MMIO 模擬', '退出到核心'] },
+    { cells: ['設定 distributor／redistributor', 'kernel 的 vgic MMIO 模擬', '退出到 kernel'] },
     { cells: ['讀 IAR、寫 EOI', '硬體依 LR 回應', '不退出'], cls: 'ok' } ] })
 .conclude('<b>手法：把高頻路徑交給硬體，低頻設定用 trap 模擬</b>。',
-  { proof: 'lab 的 <code>irqfd</code> 情境核心內 MMIO 6 次（GIC 設定等），guest 收下中斷後沒有為 acknowledge 回 user。', cite: [VG, 'static void vgic_flush_lr_state(struct kvm_vcpu *vcpu)'] })
+  { proof: 'lab 的 <code>irqfd</code> 情境 kernel 內 MMIO 6 次（GIC 設定等），guest 收下中斷後沒有為 acknowledge 回 user。', cite: [VG, 'static void vgic_flush_lr_state(struct kvm_vcpu *vcpu)'] })
 
 .section('先記下中斷發生了', {
   goal: '任何 context 都能說「這個虛擬中斷起來了」。',
@@ -35,7 +35,7 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
   problem: '要同時保護「這個中斷的狀態」和「某個 vCPU 的串列」，有兩把鎖。鎖的順序規定先拿串列鎖再拿中斷鎖，可是要先看中斷才知道目標是誰。' })
 .code({ file: VG, fn: 'bool vgic_queue_irq_unlock(struct kvm *kvm, struct vgic_irq *irq,', from: 'raw_spin_lock_irqsave(&vcpu->arch.vgic_cpu.ap_list_lock, flags);', to: 'irq->vcpu = vcpu;', near: 481, toNear: 512, title: 'vgic_queue_irq_unlock()（節錄：換鎖後重查）',
   focus: { u: 'raw_spin_lock_irqsave(&vcpu->arch.vgic_cpu.ap_list_lock, flags);', r: 'if (unlikely(irq->vcpu || vcpu != vgic_target_oracle(irq))) {', a: 'list_add_tail(&irq->ap_list, &vcpu->arch.vgic_cpu.ap_list_head);' } })
-.p('做法：放掉中斷鎖，照順序重拿兩把，<b>重新檢查</b>目標有沒有變。變了就全放掉重來。這是核心裡解「鎖順序和查找順序相反」的常見招式。')
+.p('做法：放掉中斷鎖，照順序重拿兩把，<b>重新檢查</b>目標有沒有變。變了就全放掉重來。這是 kernel 裡解「鎖順序和查找順序相反」的常見招式。')
 .p('掛上之後 <code>kvm_make_request(KVM_REQ_IRQ_PENDING)</code> 加 <code>kvm_vcpu_kick()</code>：在睡就叫醒，在 guest 裡就送 IPI 逼它退出。中斷已經在串列上時也照樣 kick。')
 .aside('<p><code>vgic.c</code> 開頭的註解列出整套鎖順序：<code>kvm-&gt;lock</code>、<code>vcpu-&gt;mutex</code>、<code>config_lock</code>、ITS 的鎖，最後是 <code>ap_list_lock</code>、<code>irq_lock</code>。改 vGIC 前先讀它，開 <code>CONFIG_PROVE_LOCKING</code> 跑。</p>', { kind: 'deep' })
 .conclude('<b>手法：放鎖、按順序重拿、重查條件</b>。',
@@ -53,8 +53,8 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
   { proof: '<code>ch24-irq-b3</code> 量到 <code>LR0: vINTID=32 pending=1 group1=1</code>。', cite: [[VG, 'void kvm_vgic_sync_hwstate(struct kvm_vcpu *vcpu)'], [V3, 'irq->on_lr = true;']] })
 
 .section('寫一個檔案就拉一條中斷線', {
-  goal: '裝置模型（另一個 thread 或核心裡的 vhost）不經過 vCPU thread 就送出中斷。',
-  problem: '每次送中斷都 <code>ioctl(KVM_IRQ_LINE)</code>，是一次 system call 加上一次 user／kernel 切換。vhost 本來就在核心裡，沒有 VM fd 可以下 ioctl。' })
+  goal: '裝置模型（另一個 thread 或 kernel 裡的 vhost）不經過 vCPU thread 就送出中斷。',
+  problem: '每次送中斷都 <code>ioctl(KVM_IRQ_LINE)</code>，是一次系統呼叫加上一次 user／kernel 切換。vhost 本來就在 kernel 裡，沒有 VM fd 可以下 ioctl。' })
 .p('<code>KVM_IRQFD</code> 把一個 eventfd 綁到 guest 的一個中斷號。之後 <code>eventfd_signal</code> 就等於注入。KVM 把自己掛在 eventfd 的 wait queue 上，被喚醒時在喚醒者的 context 執行：')
 .code({ file: EF, fn: 'irqfd_wakeup(wait_queue_entry_t *wait, unsigned mode, int sync, void *key)', from: 'idx = srcu_read_lock(&kvm->irq_srcu);', to: 'srcu_read_unlock(&kvm->irq_srcu, idx);', toNear: 243, title: 'irqfd_wakeup()（節錄）', skip: [['/*', '*/', 228, 233]],
   focus: { seq: 'seq = read_seqcount_begin(&irqfd->irq_entry_sc);', a: 'kvm_arch_set_irq_inatomic(&irq, kvm,', w: 'schedule_work(&irqfd->inject);' } })

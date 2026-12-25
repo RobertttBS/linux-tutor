@@ -122,7 +122,7 @@ P.chapter({ series, n: 4 })
   un: 'raw_spin_unlock_irqrestore(&cpu_base->lock, flags);', fn: 'restart = fn(timer);', re: 'if (restart == HRTIMER_RESTART && !timer->is_queued)' }, title: '__run_hrtimer()（節錄）' })
 .fig({ type: 'table', id: 'mode', cols: ['模式', 'callback 在哪', '能做什麼'], rows: [
   { cells: ['預設（非 RT）', '硬中斷', '短、不能睡、只能拿 irq-safe 的鎖'] }, { cells: ['<code>…_SOFT</code>', 'HRTIMER_SOFTIRQ', '可以較長，仍不能睡'] },
-  { cells: ['PREEMPT_RT 上未標 <code>HARD</code>', 'softirq 執行緒', '原始碼自動改成 SOFT'] } ] })
+  { cells: ['PREEMPT_RT 上未標 <code>HARD</code>', 'softirq thread', '原始碼自動改成 SOFT'] } ] })
 .conclude('<b>手法：週期定時以上一次的期限為基準往後推。</b>需要睡眠的工作交給 kthread 或 workqueue。',
   { proof: '實測 <code>test=hr</code>：一般模式 <code>hardirq=1</code>，<code>REL_PINNED_SOFT</code> 印 <code>softirq=1 hardirq=0</code>。', cite: [F, 'if (IS_ENABLED(CONFIG_PREEMPT_RT) && !(mode & HRTIMER_MODE_HARD))'] })
 

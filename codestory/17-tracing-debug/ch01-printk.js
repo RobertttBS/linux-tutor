@@ -10,7 +10,7 @@ P.chapter({ series: __dirname + '/series.json', n: 1 })
 
 .section('把記下訊息和送出訊息分開', {
   goal: '呼叫 printk() 的人很快回來，而且不會因為 console 正被別人佔著而卡死。',
-  problem: '課本的輸出是一個函式：格式化字串，寫到裝置。核心裡這樣做很危險。serial port 一個字元一個字元送，很慢。呼叫者可能正關著中斷、握著 spinlock，甚至在 NMI 裡打斷了握有 console 鎖的人。如果 printk() 非要拿到 console 不可，它自己就會是當機原因。' })
+  problem: '課本的輸出是一個函式：格式化字串，寫到裝置。kernel 裡這樣做很危險。serial port 一個字元一個字元送，很慢。呼叫者可能正關著中斷、握著 spinlock，甚至在 NMI 裡打斷了握有 console 鎖的人。如果 printk() 非要拿到 console 不可，它自己就會是當機原因。' })
 .p('<code>printk()</code> 最後走到 <code>vprintk_emit()</code>。它分兩段：先<b>存</b>（<code>vprintk_store()</code>），再決定<b>誰來印</b>：')
 .code({ file: PK, fn: 'asmlinkage int vprintk_emit(', from: 'printk_get_console_flush_type(&ft);', to: 'return printed_len;', skip: [['/* If called from the scheduler', 'ft.legacy_direct = false;']], toNear: 2489, title: 'vprintk_emit()（節錄）',
   focus: { store: 'printed_len = vprintk_store(facility, level, dev_info, fmt, args);', atomic: 'nbcon_atomic_flush_pending();', off: 'nbcon_kthreads_wake();', direct: 'if (console_trylock_spinning())', defer: 'defer_console_output();' } })
@@ -36,7 +36,7 @@ P.chapter({ series: __dirname + '/series.json', n: 1 })
   { proof: '<code>ps</code> 看得到一個 <code>[pr/ttyAMA0]</code> kernel thread（PID 34），它就是送這個 console 的人。', cite: ['kernel/printk/nbcon.c', 'static int nbcon_kthread_func(void *__console)'] })
 
 .section('讓多個寫者同時寫進同一個環', {
-  goal: '任何 CPU、任何情境都能寫入紀錄，不拿任何 lock。',
+  goal: '任何 CPU、任何脈絡都能寫入紀錄，不拿任何 lock。',
   problem: '一個 buffer、很多寫者，直覺做法是一把 spinlock。但 NMI 可能打斷正握著那把鎖的同一顆 CPU，結果自己等自己。需要一種寫法：被打斷、被巢狀呼叫都安全。' })
 .p('buffer 由<b>兩個環</b>組成：descriptor 環放每則紀錄的中繼資料和狀態，text 環放字串本身。寫一則紀錄分三步：保留空間、填內容、提交。狀態放在一個原子變數裡，和紀錄 ID 合在一起用 compare-and-swap 改。')
 .fig({ type: 'table', id: 'st', title: 'descriptor 的四個狀態', cols: ['狀態', '意思', '讀者看得到嗎'], rows: [
@@ -86,7 +86,7 @@ P.chapter({ series: __dirname + '/series.json', n: 1 })
 
 .section('讓印得慢的裝置不拖住任何人', {
   goal: '平常由專屬 thread 慢慢印；出大事時改由出事的 CPU 自己馬上印。',
-  problem: '交給 thread 印，一般情況很好。但核心正在當掉時，排程器可能已經不能用，那個 thread 永遠輪不到。兩種需求相反：平常要非同步，出事要同步。' })
+  problem: '交給 thread 印，一般情況很好。但 kernel 正在當掉時，排程器可能已經不能用，那個 thread 永遠輪不到。兩種需求相反：平常要非同步，出事要同步。' })
 .p('Linux 把新式的 console 叫 <code>nbcon</code>（no big console lock）。選哪條路看目前的<b>優先權</b>：')
 .code({ file: IN, fn: 'static inline void printk_get_console_flush_type(', from: 'switch (nbcon_get_default_prio()) {', to: 'case NBCON_PRIO_EMERGENCY:', title: 'printk_get_console_flush_type()（節錄：NORMAL 分支）',
   focus: { n: 'case NBCON_PRIO_NORMAL:', off: 'ft->nbcon_offload = true;', at: 'ft->nbcon_atomic = true;', leg: 'ft->legacy_direct = true;' } })
@@ -112,7 +112,7 @@ P.chapter({ series: __dirname + '/series.json', n: 1 })
     d1: { shape: 'bar', x: 84, y: 230, w: 246, h: 28, label: '停住，不插手', tone: 'mute' } },
   edges: {}, hot: ['a2', 'c2'] })
 .p('有 CPU 正在處理 WARN 或 oops 時，thread 會故意停住，免得一則訊息印到一半被優先權更高的人搶走 console。panic 也是由呼叫者直接寫硬體，優先權最高，必要時還會強行接管 console。')
-.p('<code>ttyAMA0</code> 在這個版本就是 nbcon console：driver 提供兩個寫入函式，一個給 thread 用（<code>write_thread</code>），一個給緊急情況用（<code>write_atomic</code>）。介面的註解要求緊急版本能在任何情境被呼叫（含 NMI），不能用任何 lock。', { cite: ['include/linux/console.h', 'The callback can be called from any context (including NMI).'] })
+.p('<code>ttyAMA0</code> 在這個版本就是 nbcon console：driver 提供兩個寫入函式，一個給 thread 用（<code>write_thread</code>），一個給緊急情況用（<code>write_atomic</code>）。介面的註解要求緊急版本能在任何脈絡被呼叫（含 NMI），不能用任何 lock。', { cite: ['include/linux/console.h', 'The callback can be called from any context (including NMI).'] })
 .aside('<p>舊式（legacy）console 仍用全域的 <code>console_lock</code>，由呼叫 printk() 的人代印。<code>console_trylock_spinning()</code> 讓下一個呼叫者接棒，避免一個倒楣的 CPU 永遠在印別人的訊息。</p>', { kind: 'deep' })
 .conclude('<b>手法：同一件事準備兩條路</b>：平時走便宜的非同步路，故障時走不依賴排程器的同步路。',
   { proof: '<code>/proc/consoles</code> 顯示 <code>ttyAMA0 -W- (EC Np a)</code>，<code>N</code> 是 <code>CON_NBCON</code>。GDB 看到它的 <code>write_atomic</code> 和 <code>write_thread</code> 都非 0、thread 已建立。', cite: ['fs/proc/consoles.c', '{ CON_NBCON,'] })
@@ -124,7 +124,7 @@ P.chapter({ series: __dirname + '/series.json', n: 1 })
 .code({ file: PK, fn: 'static bool suppress_message_printing(int level)', focus: { c: 'return (level >= console_loglevel && !ignore_loglevel);' } })
 .p('這個過濾<b>只影響 console</b>。訊息照樣進 buffer，<code>dmesg</code> 讀得到。第二種情況更徹底：<code>pr_debug()</code> 在沒開 <code>CONFIG_DYNAMIC_DEBUG</code>、原始檔也沒定義 <code>DEBUG</code> 時，整行不產生呼叫：')
 .code({ file: 'include/linux/printk.h', fn: '#define no_printk(fmt, ...)', end: '})', focus: { dead: 'if (0)', call: '_printk(fmt, ##__VA_ARGS__);' } })
-.p('<code>if (0)</code> 讓編譯器仍檢查格式字串和參數型別，但產不出任何指令。<code>B1</code> 沒開 dynamic debug，所以它的 <code>pr_debug()</code> 在任何 loglevel 下都不會出現。開了 dynamic debug 的核心則是編進去、預設關閉，可在執行期逐行打開。')
+.p('<code>if (0)</code> 讓編譯器仍檢查格式字串和參數型別，但產不出任何指令。<code>B1</code> 沒開 dynamic debug，所以它的 <code>pr_debug()</code> 在任何 loglevel 下都不會出現。開了 dynamic debug 的 kernel 則是編進去、預設關閉，可在執行期逐行打開。')
 .fig({ type: 'table', id: 'why', title: '看不到訊息時的排查順序', cols: ['檢查', '怎麼看', '怎麼修'], rows: [
     { cells: ['console 過濾', '<code>dmesg</code> 有，螢幕沒有', '開機加 <code>ignore_loglevel</code> 或 <code>loglevel=8</code>，或 <code>dmesg -n 8</code>'] },
     { cells: ['被編掉', '<code>dmesg</code> 也沒有，是 <code>pr_debug</code>', '開 <code>CONFIG_DYNAMIC_DEBUG</code>，或在該檔 <code>#define DEBUG</code>'] },
@@ -153,5 +153,5 @@ P.chapter({ series: __dirname + '/series.json', n: 1 })
   '<pre>ch17 log err\nch17 log warn\nch17 log info\nch17 ratelimited i=0 … i=9      (共 10 行，迴圈跑了 100 次)\nch17 cont part1 part2</pre>' +
   '<pre>ch17 console_printk current=7 default=4 minimum=1 boot_default=7\nch17 log_buf_len=131072 desc_count=4096 text_ring=131072\nch17 console ttyAMA0 flags=0x117 CON_NBCON=1 write_atomic=1 write_thread=1 kthread=1</pre>' +
   '<p><code>log debug</code> 沒有出現（被編掉）。<code>pr_cont()</code> 接在同一行。沒指定等級的訊息用 <code>default=4</code>。</p>')
-.next('你現在能留下訊息了。但最重要的訊息不是你寫的，是核心當掉時自己寫的那一大段。下一回把它逐行讀懂。')
+.next('你現在能留下訊息了。但最重要的訊息不是你寫的，是 kernel 當掉時自己寫的那一大段。下一回把它逐行讀懂。')
 .emit();

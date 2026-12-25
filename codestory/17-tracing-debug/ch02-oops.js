@@ -14,7 +14,7 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
 .recall('<p>上回看到訊息怎麼寫進 ring buffer，以及 WARN、oops 會把 console 升到緊急模式。這回看它們印出來的內容是怎麼產生的、每一行代表什麼。</p>')
 
 .section('讓「不該發生」的檢查幾乎不花空間和時間', {
-  goal: '幾萬個斷言散在核心裡，平常只花一次條件判斷，觸發時能說出在哪一行。',
+  goal: '幾萬個斷言散在 kernel 裡，平常只花一次條件判斷，觸發時能說出在哪一行。',
   problem: '每個斷言都寫一段「呼叫 printk，帶檔名、行號」，程式碼會變大，熱路徑的指令快取也被佔掉。斷言幾乎永遠不觸發，這些指令是白放的。' })
 .p('arm64 的做法是：觸發時只執行<b>一條</b> <code>brk</code> 指令（軟體斷點）。檔名、行號、旗標放在另一個區段 <code>__bug_table</code>，平常不會被讀到：')
 .code({ file: 'arch/arm64/include/asm/asm-bug.h', fn: '#define ASM_BUG_FLAGS(flags)', end: 'brk	BUG_BRK_IMM', focus: { ent: '__BUG_ENTRY(flags)				\\', brk: { has: 'brk	BUG_BRK_IMM', near: 46 } } })
@@ -42,7 +42,7 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
 .section('讓非法的記憶體存取也走到同一個出口', {
   goal: '解參考壞指標時，訊息先說「是哪一類錯」，再走跟 BUG 一樣的流程。',
   problem: 'NULL、野指標、寫到唯讀區，硬體回報的都是同一類 data abort。有些是可預期的（copy_from_user 碰到壞的使用者位址），不能一律當成當機。' })
-.p('kernel 態的 page fault 解不開時到 <code>__do_kernel_fault()</code>。它先給「預期中的失敗」一條出路，剩下的才分類：')
+.p('kernel 態的缺頁解不開時到 <code>__do_kernel_fault()</code>。它先給「預期中的失敗」一條出路，剩下的才分類：')
 .code({ file: FA, fn: 'static void __do_kernel_fault(unsigned long addr, unsigned long esr,', from: 'if (!is_el1_instruction_abort(esr) && fixup_exception(regs, esr))', to: 'die_kernel_fault(msg, addr, esr, regs);', toNear: 464,
   skip: [['if (is_spurious_el1_translation_fault(addr, esr, regs)) {', 'return;'], ['if (efi_runtime_fixup_exception(regs, msg))', 'return;', 460]],
   title: '__do_kernel_fault()（節錄）',
@@ -58,13 +58,13 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
   { proof: '<code>mode=null</code> 印出 <code>NULL pointer dereference at virtual address 0000000000000008</code>、<code>WnR = 0</code>；<code>value</code> 在 <code>struct box</code> 的偏移正是 8。', cite: [FA, 'msg = "NULL pointer dereference";'] })
 
 .section('在印現場之後決定機器能不能繼續', {
-  goal: '一次印齊現場，標記核心「已經不可信」，再決定殺掉一個 task 還是整台停下。',
-  problem: '核心壞在某個 process 的系統呼叫裡時，殺掉它，其他工作還能收尾、log 還能存下來。壞在中斷裡就沒有「可以殺掉的人」。這個決定要寫在一個地方。' })
+  goal: '一次印齊現場，標記 kernel「已經不可信」，再決定殺掉一個 task 還是整台停下。',
+  problem: 'kernel 壞在某個 process 的系統呼叫裡時，殺掉它，其他工作還能收尾、log 還能存下來。壞在中斷裡就沒有「可以殺掉的人」。這個決定要寫在一個地方。' })
 .p('所有 oops 匯集到 <code>die()</code>：')
 .code({ file: TR, fn: 'void die(const char *str, struct pt_regs *regs, long err)', focus: { lock: 'raw_spin_lock_irqsave(&die_lock, flags);', enter: 'oops_enter();', taint: 'add_taint(TAINT_DIE, LOCKDEP_NOW_UNRELIABLE);', irq: 'if (in_interrupt())', pan: 'if (panic_on_oops)', dead: 'make_task_dead(SIGSEGV);' } })
 .p('<code>die_lock</code> 讓兩顆 CPU 同時當掉時不會把輸出絞在一起。<code>oops_enter()</code> 做的事影響你之後能拿到什麼：')
 .code({ file: 'kernel/panic.c', fn: 'void oops_enter(void)', focus: { tr: 'tracing_off();', ld: 'debug_locks_off();' } })
-.p('它<b>停掉 ftrace</b>，讓 ring buffer 保留當掉前的軌跡，不被當掉後的動作沖掉。也<b>關掉 lockdep</b>。之後 <code>__die()</code> 依序印 <code>Internal error</code>、模組清單、暫存器、<code>Code:</code>。')
+.p('它<b>停掉 ftrace</b>，讓 ring buffer 保留當掉前的軌跡，不被當掉後的動作沖掉。也<b>關掉 lockdep</b>。之後 <code>__die()</code> 依序印 <code>Internal error</code>、module 清單、暫存器、<code>Code:</code>。')
 .fig({ type: 'flow', id: 'fate', title: 'die() 的結局', nodes: [
     { id: 'i', label: '在中斷裡？', kind: 'note', col: 1, row: 1 },
     { id: 'p1', label: 'panic', sub: 'Fatal exception in interrupt', kind: 'bad', col: 2, row: 1 },
@@ -72,11 +72,11 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
     { id: 'p2', label: 'panic', sub: 'Fatal exception', kind: 'bad', col: 2, row: 2 },
     { id: 'k', label: '只殺當前 task', sub: '其他繼續跑', kind: 'ok', col: 1, row: 3 } ],
   edges: [ { from: 'i', to: 'p1', kind: 'pass', label: '是' }, { from: 'i', to: 'o', kind: 'pass', label: '否' }, { from: 'o', to: 'p2', kind: 'pass', label: '是' }, { from: 'o', to: 'k', kind: 'pass', label: '否' } ] })
-.aside('<p>taint 是一組位元，記錄「這個核心發生過什麼」：<code>D</code> 當過、<code>W</code> 警告過、<code>O</code> 載過樹外模組、<code>B</code> 碰過壞記憶體。它印在 <code>Tainted:</code> 行。看別人的 bug report 時先看它：帶 <code>D</code> 表示這不是第一個 oops。</p>', { kind: 'deep', title: '進階（可跳過）：Tainted 那一行怎麼讀' })
+.aside('<p>taint 是一組位元，記錄「這個 kernel 發生過什麼」：<code>D</code> 當過、<code>W</code> 警告過、<code>O</code> 載過樹外 module、<code>B</code> 碰過壞記憶體。它印在 <code>Tainted:</code> 行。看別人的 bug report 時先看它：帶 <code>D</code> 表示這不是第一個 oops。</p>', { kind: 'deep', title: '進階（可跳過）：Tainted 那一行怎麼讀' })
 .conclude('預設（沒開 <code>panic_on_oops</code>）下，process context 的 oops <b>只殺掉當前 task</b>。例外：出事的是 idle task 或 init（PID 1），或 oops 累計次數達到 <code>kernel.oops_limit</code>（預設 10000），也會 panic。機器還活著不代表沒事。',
   { proof: '<code>mode=null</code> 之後 <code>insmod</code> 回傳 139（<code>SIGSEGV</code>），shell 繼續執行下一行；<code>tainted=4224</code>，即 <code>D</code>（128）加 <code>O</code>（4096）。', cite: ['kernel/panic.c', 'TAINT_FLAG(DIE,'] })
 
-.section('從當下的暫存器找回呼叫路徑', {
+.section('從當下的暫存器找 callback 叫路徑', {
   goal: '知道 Call trace 是怎麼拼出來的，以及它什麼時候會少一層。',
   problem: '出事時只有一組暫存器和一條 stack。stack 上混著區域變數和舊資料，不能把看起來像位址的值都當成呼叫者。需要一條可靠的鏈。' })
 .p('arm64 的函式開頭把舊的 <code>x29</code>（frame pointer）和 <code>x30</code>（返回位址）成對存到 stack，再讓 <code>x29</code> 指向它。這一對叫 frame record，彼此串成鏈表：')
@@ -122,7 +122,7 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
 .p('換算需要<b>跟當掉時完全相同</b>的那份帶除錯資訊的 <code>vmlinux</code> 或 <code>.ko</code>。原始碼樹裡兩支腳本：')
 .fig({ type: 'table', id: 'tools', title: '兩支 decode 腳本', cols: ['腳本', '輸入', '用途'], rows: [
     { cells: ['<code>scripts/faddr2line</code>', '一個物件檔和 <code>func+0x8/0x18</code>', '查單一位置，含內聯鏈'] },
-    { cells: ['<code>scripts/decode_stacktrace.sh</code>', 'vmlinux、原始碼路徑、模組目錄；log 從 stdin', '整段 log 一次解，也反組譯 <code>Code:</code>'] } ] })
+    { cells: ['<code>scripts/decode_stacktrace.sh</code>', 'vmlinux、原始碼路徑、module 目錄；log 從 stdin', '整段 log 一次解，也反組譯 <code>Code:</code>'] } ] })
 .p('<code>Code:</code> 行是出錯指令和它前面四條，括號內是 <code>pc</code> 指的那一條：')
 .code({ file: TR, fn: 'void dump_kernel_instr(unsigned long kaddr)', from: 'for (i = -4; i < 1; i++) {', to: 'printk(KERN_EMERG "Code: %s\\n", str);', title: 'dump_kernel_instr()（節錄）', focus: { loop: 'for (i = -4; i < 1; i++) {', paren: 'p += sprintf(p, i == 0 ? "(%08x) " : "%08x ", val);' } })
 .p('這五個字是從記憶體<b>當下</b>讀的。它和磁碟上的 <code>vmlinux</code> 不一定一樣：函式入口可能被 ftrace 改過、分支點可能被 static key 改過（第 3 回）。對不起來時，先想到這件事，再懷疑拿錯檔。另外，出錯指令靠近函式開頭時，前面的字可能不是指令：<code>mode=leaf</code> 印出 <code>814e2528 ffff8000 aa1e03e9 d503201f (f9400400)</code>，前兩個字是函式前面那 8 位元組的 <code>ftrace_ops</code> 指標（第 3 回）。')
@@ -156,5 +156,5 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
  '<pre>tools/module.sh apps/ch17-oops b1\ntools/vm.sh env MODS=apps/ch17-oops/oops.ko \\\n  TEST=apps/ch17-oops/run.sh \\\n  tools/qemu.sh b1 \\\n  -append "console=ttyAMA0 nokaslr panic=-1 ch17=leaf"</pre>' +
  '<pre>WARNING: oops.c:66 at oops_init+0xdc/0xf98 [oops], CPU#1: insmod/75\nUnable to handle kernel NULL pointer dereference at virtual address 0000000000000008\nInternal error: Oops: 0000000096000006 [#1]  SMP\npc : box_value+0x8/0x18 [oops]\nlr : box_sum+0x18/0x48 [oops]\nkernel BUG at oops.c:82!</pre>' +
  '<p><code>warn</code> 的三次 <code>WARN_ON_ONCE()</code> 只印一次報告，但三次回傳值都是 true。行號和位址會隨你的編譯器而不同。</p>')
-.next('oops 是事後的快照。要知道「怎麼走到這裡的」，需要在執行時留下軌跡。下一回看 ftrace 怎麼讓每個函式都可以被追蹤，又不拖慢沒在追蹤的核心。')
+.next('oops 是事後的快照。要知道「怎麼走到這裡的」，需要在執行時留下軌跡。下一回看 ftrace 怎麼讓每個函式都可以被追蹤，又不拖慢沒在追蹤的 kernel。')
 .emit();

@@ -27,7 +27,7 @@ P.chapter({ series, n: 6 })
 .p('<b>RPS</b>（Receive Packet Steering）是軟體版的 RSS。GRO 把封包交給協定層之前，查一下該去哪顆 CPU：')
 .code({ file: D, fn: 'void netif_receive_skb_list_internal(struct list_head *head)', from: 'if (static_branch_unlikely(&rps_needed)) {', to: '__netif_receive_skb_list(head);', title: 'netif_receive_skb_list_internal()（節錄）',
   focus: { sw: 'if (static_branch_unlikely(&rps_needed)) {', get: 'int cpu = get_rps_cpu(skb->dev, skb, &rflow);', q: 'enqueue_to_backlog(skb, cpu, &rflow->last_qtail);', rest: '__netif_receive_skb_list(head);' } })
-.p('沒人設定 RPS 時，<code>static_branch_unlikely</code> 讓這段幾乎零成本。要分的從清單拿掉、丟給別人；其他照原路走。<code>get_rps_cpu()</code> 的核心：')
+.p('沒人設定 RPS 時，<code>static_branch_unlikely</code> 讓這段幾乎零成本。要分的從清單拿掉、丟給別人；其他照原路走。<code>get_rps_cpu()</code> 的 kernel：')
 .code({ file: D, fn: 'static int get_rps_cpu(struct net_device *dev, struct sk_buff *skb,', from: 'hash = skb_get_hash(skb);', to: 'if (!hash)', title: 'get_rps_cpu()：算 flow hash（節錄）', focus: { h: 'hash = skb_get_hash(skb);' } })
 .code({ file: D, fn: 'static int get_rps_cpu(struct net_device *dev, struct sk_buff *skb,', from: 'if (map) {', to: 'goto done;', toNear: 5455, title: 'get_rps_cpu()：查 CPU 表（節錄）', focus: { pick: 'tcpu = map->cpus[reciprocal_scale(hash, map->len)];', on: 'if (cpu_online(tcpu)) {' } })
 .p('CPU 清單來自 <code>/sys/class/net/eth0/queues/rx-0/rps_cpus</code>（bitmap）。預設是 0，關閉。hash 優先用網卡提供的，沒有才用軟體算。')
@@ -121,13 +121,13 @@ P.chapter({ series, n: 6 })
 
 .section('讓軟體裝置也能安全地往上送', {
   goal: 'loopback、veth 這類沒有中斷的裝置，封包仍由 softirq 依序處理。',
-  problem: '<code>lo</code> 的「傳送」就是另一邊的「接收」。如果在送的呼叫堆疊裡直接往上跑協定層，回覆又送出、又收到，堆疊會越疊越深。' })
+  problem: '<code>lo</code> 的「傳送」就是另一邊的「接收」。如果在送的呼叫 stack 裡直接往上跑協定層，回覆又送出、又收到，stack 會越疊越深。' })
 .p('<code>loopback_xmit()</code> 不直接上送，而是丟進目前 CPU 的 backlog：')
 .code({ file: 'drivers/net/loopback.c', fn: 'static netdev_tx_t loopback_xmit(struct sk_buff *skb,', from: 'skb_orphan(skb);', to: 'if (likely(__netif_rx(skb) == NET_RX_SUCCESS))',
   focus: { o: 'skb_orphan(skb);', t: 'reason = eth_type_trans_careful(skb, dev);', rx: 'if (likely(__netif_rx(skb) == NET_RX_SUCCESS))' } })
 .p('<code>netif_rx()</code> 和 <code>__netif_rx()</code> 走的就是上一節的 <code>enqueue_to_backlog()</code>。兩者差別：<code>__netif_rx()</code> 要求呼叫者已經在中斷或 softirq 裡，<code>netif_rx()</code> 自己處理 BH。', { cite: ['net/core/dev.c', 'bool need_bh_off = !(hardirq_count() | softirq_count());'] })
 .fig({ type: 'table', id: 'which', title: '往上送 skb 要用哪個函式', cols: ['你是', '用'], rows: [
-  { cells: ['NAPI poll 裡的網卡 driver', 'napi_gro_receive()'] }, { cells: ['softirq 裡、不要 GRO', 'netif_receive_skb()'] }, { cells: ['軟體裝置、非 NAPI 的情境', 'netif_rx()（經 backlog，多一次排隊）'] } ] })
+  { cells: ['NAPI poll 裡的網卡 driver', 'napi_gro_receive()'] }, { cells: ['softirq 裡、不要 GRO', 'netif_receive_skb()'] }, { cells: ['軟體裝置、非 NAPI 的脈絡', 'netif_rx()（經 backlog，多一次排隊）'] } ] })
 .conclude('<b>手法：用佇列切斷遞迴。</b>新的網卡 driver 用 NAPI，不用 <code>netif_rx()</code>。',
   { proof: 'ftrace 一個 <code>ping 127.0.0.1</code>：<code>loopback_xmit → __netif_rx → enqueue_to_backlog → process_backlog → __netif_receive_skb</code>。', cite: ['net/core/dev.c', 'Modern NIC'] })
 
@@ -147,7 +147,7 @@ P.chapter({ series, n: 6 })
 .p('backlog 有上限 <code>netdev_max_backlog</code>（預設 1000）。佇列過半時，<b>flow limit</b>（要另外開）會先丟大流量那幾條，保護小流量。', { cite: ['net/core/hotdata.c', '.max_backlog = 1000,'] })
 .code({ file: D, fn: 'static int enqueue_to_backlog(struct sk_buff *skb, int cpu,', from: 'cpu_backlog_drop:', to: 'return NET_RX_DROP;', title: 'enqueue_to_backlog()：丟棄路徑', focus: { r: 'reason = SKB_DROP_REASON_CPU_BACKLOG;', c: 'numa_drop_add(&sd->drop_counters, 1);', f: 'kfree_skb_reason(skb, reason);' } })
 .fig({ type: 'table', id: 'where', title: '收包路徑上的計數器', cols: ['看哪裡', '表示'], rows: [
-  { cells: ['ethtool -S 的 drops', '裝置或 driver 丟'] }, { cells: ['/proc/net/dev 的 drop', 'driver 丟的，加上核心丟的（backlog 滿、沒有協定接手）'] }, { cells: ['softnet_stat 第 2 欄', 'backlog 滿'] }, { cells: ['softnet_stat 第 3 欄', 'net_rx_action 用完 budget 或時間（不是丟包）'] }, { cells: ['skb:kfree_skb 的 reason', '協定層丟的原因'] } ] })
+  { cells: ['ethtool -S 的 drops', '裝置或 driver 丟'] }, { cells: ['/proc/net/dev 的 drop', 'driver 丟的，加上 kernel 丟的（backlog 滿、沒有協定接手）'] }, { cells: ['softnet_stat 第 2 欄', 'backlog 滿'] }, { cells: ['softnet_stat 第 3 欄', 'net_rx_action 用完 budget 或時間（不是丟包）'] }, { cells: ['skb:kfree_skb 的 reason', '協定層丟的原因'] } ] })
 .p('<code>softnet_stat</code> 一行一顆 CPU，欄位是十六進位。第 1 欄是處理過的數量。', { cite: [['net/core/net-procfs.c', 'READ_ONCE(sd->time_squeeze), 0,'], ['net/core/dev.c', 'dev_core_stats_rx_dropped_inc(skb->dev);', 5659], ['net/core/dev.c', 'dev_core_stats_rx_dropped_inc(skb->dev);', 6427]] })
 .conclude('<b>手法：每個丟棄點都有自己的計數器和原因碼。</b>自己加丟棄路徑時照做。',
   { proof: '本章所有量測中，兩顆 CPU 的 <code>softnet_stat</code> 第 2 欄都是 <code>00000000</code>。' })

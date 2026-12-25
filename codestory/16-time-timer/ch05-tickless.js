@@ -126,7 +126,7 @@ P.chapter({ series, n: 5 })
 
 .section('讓忙著的 CPU 也能停 tick', {
   goal: '知道 NO_HZ_FULL 想解決什麼、有什麼代價。本 build 沒有開。',
-  problem: 'HPC 和即時應用只跑一個執行緒，每 4 ms 被打斷一次仍是干擾。可是忙碌的 CPU 需要 tick 做排程、POSIX CPU timer、perf。' })
+  problem: 'HPC 和即時應用只跑一個 thread，每 4 ms 被打斷一次仍是干擾。可是忙碌的 CPU 需要 tick 做排程、POSIX CPU timer、perf。' })
 .p('NO_HZ_FULL 用<b>相依遮罩</b>回答「現在能不能停」。四個層級各一個：全系統、CPU、task、process：')
 .code({ file: TS, fn: 'static bool can_stop_full_tick(int cpu, struct tick_sched *ts)', from: 'static bool can_stop_full_tick(int cpu, struct tick_sched *ts)', to: 'if (check_tick_dependency(&current->signal->tick_dep_mask))', title: 'can_stop_full_tick()（節錄；本 build 沒有編進去，整段反灰）' })
 .p('需要 tick 的子系統用 <code>tick_nohz_dep_set*()</code> 掛上相依。在 <code>nohz_full=</code> 清單上的 CPU，RCU callback 移到別處處理。排程器的 tick 改由 workqueue 以約 1 Hz 遠端代跑（<code>sched_tick_remote()</code>）。', { cite: [['kernel/sched/core.c', 'Run the remote tick once per second (1Hz). This arbitrary'], ['Documentation/admin-guide/kernel-parameters.txt', 'will have their RCU callbacks offloaded,']] })

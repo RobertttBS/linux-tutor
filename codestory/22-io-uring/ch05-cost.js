@@ -18,15 +18,15 @@ P.chapter({ series, n: 5 })
 .code({ file: CORE, fn: 'inline struct file *io_file_get_fixed(struct io_kiocb *req, int fd,', focus: { lk: 'io_ring_submit_lock(ctx, issue_flags);', look: 'node = io_rsrc_node_lookup(&ctx->file_table.data, fd);', ref: 'node->refs++;' } })
 .p('<code>node->refs++</code> 不是原子操作。它靠 <code>uring_lock</code> 保護，而提交時本來就持著這把鎖。<b>這就是省下來的部分</b>。引用歸零才真的 <code>fput()</code>：')
 .code({ file: 'io_uring/rsrc.h', fn: 'static inline void io_put_rsrc_node(struct io_ring_ctx *ctx, struct io_rsrc_node *node)', focus: { la: 'lockdep_assert_held(&ctx->uring_lock);', dec: 'if (!--node->refs)' } })
-.p('所以「取消註冊」或更新某一格時，還在飛的請求繼續握著舊節點，舊檔案到最後一個使用者做完才放掉。固定緩衝區用 <code>READ_FIXED</code>／<code>WRITE_FIXED</code>，核心只檢查位址落在登記範圍內：')
+.p('所以「取消註冊」或更新某一格時，還在飛的請求繼續握著舊節點，舊檔案到最後一個使用者做完才放掉。固定緩衝區用 <code>READ_FIXED</code>／<code>WRITE_FIXED</code>，kernel 只檢查位址落在登記範圍內：')
 .code({ file: RSRC, fn: 'static int io_import_fixed(struct io_kiocb *req,', from: 'ret = validate_fixed_range(buf_addr, len, imu);', to: 'return -EFAULT;', toNear: 1322, title: 'io_import_fixed()（開頭）', focus: { v: 'ret = validate_fixed_range(buf_addr, len, imu);', d: 'if (!(imu->dir & (1 << ddir)))' } })
 .aside('<p>登記的緩衝區一直 pin 著，不能 swap，也不容易被搬移（compaction、NUMA balancing）。非特權使用者的 pin 量記在 <code>RLIMIT_MEMLOCK</code> 上。關閉 ring 時 <code>io_ring_ctx_wait_and_kill()</code> 會立刻解除註冊。</p>', { kind: 'deep' })
 .conclude('<b>手法：把每次都一樣的查找和 pin 提前做一次</b>，熱路徑只剩索引和非原子計數。代價是記憶體一直佔著。',
   { proof: '<code>run.sh fixed</code>：登記後 <code>close(fd)</code>，用索引 0 讀仍回 4096；超出登記範圍回 <code>res=-14</code>；用原本的 fd 回 <code>res=-9</code>。', cite: [RSRC, 'int io_sqe_files_register(struct io_ring_ctx *ctx, void __user *arg,'] })
 
-.section('讓一個核心 thread 盯著提交圈', {
-  goal: '提交不需要 system call。',
-  problem: '批次再大，每批還是要一次 <code>io_uring_enter</code>。開了多種硬體漏洞緩解的機器上，進出核心不便宜。可以讓核心那邊自己來看 <code>sq.tail</code>，但沒事做時不能一直燒 CPU。' })
+.section('讓一個 kernel thread 盯著提交圈', {
+  goal: '提交不需要系統呼叫。',
+  problem: '批次再大，每批還是要一次 <code>io_uring_enter</code>。開了多種硬體漏洞緩解的機器上，進出 kernel 不便宜。可以讓 kernel 那邊自己來看 <code>sq.tail</code>，但沒事做時不能一直燒 CPU。' })
 .p('<code>IORING_SETUP_SQPOLL</code> 建一個 <code>iou-sqp-&lt;pid&gt;</code> thread。它迴圈檢查每個掛上來的 ring，有東西就呼叫同一個 <code>io_submit_sqes()</code>：')
 .code({ file: SQP, fn: 'static int __io_sq_thread(struct io_ring_ctx *ctx, struct io_sq_data *sqd,', from: 'if (to_submit || !list_empty(&ctx->iopoll_list)) {', to: 'mutex_unlock(&ctx->uring_lock);', title: '__io_sq_thread()（節錄）',
   focus: { cred: 'creds = override_creds(ctx->sq_creds);', poll: 'io_do_iopoll(ctx, true);', sub: 'ret = io_submit_sqes(ctx, to_submit);' } })
@@ -53,25 +53,25 @@ P.chapter({ series, n: 5 })
     c: { shape: 'text', x: 116, y: 174, label: '有', size: 14, tone: 'ok' }, c1: { shape: 'text', x: 272, y: 174, label: '沒有', size: 14, tone: 'red' }, c2: { shape: 'text', x: 350, y: 174, label: '有', size: 14, tone: 'ok' },
     r: { shape: 'text', x: 6, y: 242, label: '所以寫完 tail，要再看一次旗標。', size: 14, anchor: 'start' } },
   edges: {}, hot: ['a3', 'b1', 'c1'] })
-.p('圖裡的旗標是 <code>NEED_WAKEUP</code>。寫完 tail 看到它是 1，就呼叫 <code>enter(SQ_WAKEUP)</code>；是 0 就不用進核心。難的是「正要睡」的那一瞬間：')
-.p('先立旗標、放完整屏障、<b>再看一次</b> tail。使用者那邊要對稱：寫完 tail、完整屏障、再看旗標。兩邊少任何一個屏障，就可能「使用者沒看到旗標、核心沒看到 tail」，請求沒人做。release/acquire 不夠，因為這是「我寫 A 讀 B、你寫 B 讀 A」的情形。Ch9 第 2 回的 <code>sb</code> 圖演過這種情形。')
+.p('圖裡的旗標是 <code>NEED_WAKEUP</code>。寫完 tail 看到它是 1，就呼叫 <code>enter(SQ_WAKEUP)</code>；是 0 就不用進 kernel。難的是「正要睡」的那一瞬間：')
+.p('先立旗標、放完整屏障、<b>再看一次</b> tail。使用者那邊要對稱：寫完 tail、完整屏障、再看旗標。兩邊少任何一個屏障，就可能「使用者沒看到旗標、kernel 沒看到 tail」，請求沒人做。release/acquire 不夠，因為這是「我寫 A 讀 B、你寫 B 讀 A」的情形。Ch9 第 2 回的 <code>sb</code> 圖演過這種情形。')
 .fig({ type: 'table', id: 'dekker', title: '兩邊的對稱寫法', cols: ['步驟', '使用者', 'SQ thread'], rows: [
     { cells: ['1. 寫', '<code>sq.tail</code>', '<code>NEED_WAKEUP</code>'] },
     { cells: ['2. 屏障', '完整屏障', '<code>smp_mb__after_atomic()</code>'] },
     { cells: ['3. 讀', '<code>NEED_WAKEUP</code>，有就 <code>enter(SQ_WAKEUP)</code>', '<code>sq.tail</code>，有東西就不睡'] } ] })
-.conclude('SQPOLL 只在持續忙碌時省掉 system call。<b>旗標不能不看。</b>代價是一顆在忙時滿載的 CPU。',
+.conclude('SQPOLL 只在持續忙碌時省掉系統呼叫。<b>旗標不能不看。</b>代價是一顆在忙時滿載的 CPU。',
   { proof: '<code>run.sh sqpoll</code>：閒置 500 ms 後 <code>NEED_WAKEUP=1</code>；只寫 tail，200 ms 後 CQ 仍是 0 筆；<code>enter(SQ_WAKEUP)</code> 之後 1 筆。GDB 量到 <code>io_submit_sqes</code> 在 <code>iou-sqp</code> thread 裡執行。', cite: [SQP, 'ctx->sq_thread_idle = HZ;'] })
 
 .section('用輪詢代替中斷收磁碟完成', {
   goal: '極低延遲的裝置上，省掉完成中斷。',
   problem: '高速 NVMe 的一次讀取是微秒等級。中斷的進出、喚醒、排程加起來佔很大比例。如果 CPU 本來就打算等，不如直接問裝置「好了沒」。' })
-.p('<code>IORING_SETUP_IOPOLL</code> 的 ring 只接受直接 I/O，且檔案要有 <code>->iopoll</code>。請求帶 <code>IOCB_HIPRI</code> 送下去，完成靠應用程式進核心時去撈：')
+.p('<code>IORING_SETUP_IOPOLL</code> 的 ring 只接受直接 I/O，且檔案要有 <code>->iopoll</code>。請求帶 <code>IOCB_HIPRI</code> 送下去，完成靠應用程式進 kernel 時去撈：')
 .code({ file: RW, fn: 'int io_do_iopoll(struct io_ring_ctx *ctx, bool force_nonspin)', from: 'list_for_each_entry(req, &ctx->iopoll_list, iopoll_node) {', to: 'ret = io_uring_classic_poll(req, &iob, poll_flags);', title: 'io_do_iopoll()（節錄）',
   focus: { loop: 'list_for_each_entry(req, &ctx->iopoll_list, iopoll_node) {', done: 'if (READ_ONCE(req->iopoll_completed))', p: 'ret = io_uring_classic_poll(req, &iob, poll_flags);' } })
 .p('block 裝置要有 poll queue 才行。沒有的話，帶 <code>REQ_POLLED</code> 的 bio 直接以「不支援」結束：')
 .code({ file: 'block/blk-core.c', fn: 'static void __submit_bio(struct bio *bio)', from: 'if ((bio->bi_opf & REQ_POLLED) &&', to: 'bio_endio_status(bio, BLK_STS_NOTSUPP);', title: '__submit_bio()（節錄）' })
 .p('注意這個錯誤出現在 <b>CQE 的 <code>res</code></b>，不是 setup 或 enter。IOPOLL ring 上的非 I/O 操作（沒標 <code>.iopoll</code>）則在提交時回 <code>-EINVAL</code>。')
-.aside('<p>NVMe 用模組參數 <code>nvme.poll_queues</code>、virtio-blk 用 <code>virtio_blk.poll_queues</code> 開 poll queue。<code>IORING_SETUP_HYBRID_IOPOLL</code> 先睡一小段再開始輪詢，省 CPU。IOPOLL 和 SQPOLL 可以一起開，輪詢改由 SQ thread 做。</p>', { kind: 'deep' })
+.aside('<p>NVMe 用 module 參數 <code>nvme.poll_queues</code>、virtio-blk 用 <code>virtio_blk.poll_queues</code> 開 poll queue。<code>IORING_SETUP_HYBRID_IOPOLL</code> 先睡一小段再開始輪詢，省 CPU。IOPOLL 和 SQPOLL 可以一起開，輪詢改由 SQ thread 做。</p>', { kind: 'deep' })
 .conclude('IOPOLL 把「誰通知誰」反過來。<b>需要裝置和驅動配合</b>，而且 CPU 在等的時候不能做別的事。本章不量效能：QEMU 的數字沒有意義。',
   { proof: '<code>run.sh iopoll</code>：<code>iopoll: user_data=1 res=-95</code>（<code>EOPNOTSUPP</code>）。<code>POLLQ=1 run.sh iopoll</code>：<code>res=4096</code>。', cite: [RW, 'if (!(kiocb->ki_flags & IOCB_DIRECT) || !file->f_op->iopoll)'] })
 
@@ -103,17 +103,17 @@ P.chapter({ series, n: 5 })
 .section('讓一個請求持續產生結果', {
   goal: '一個 accept 或 recv 的 SQE，每來一個事件出一個 CQE。',
   problem: '伺服器的接收是「做完馬上再交一個一模一樣的」。每次重交要付一次準備和掛 poll 的成本。另外，一萬個閒置連線如果各自先給一個緩衝區，大部分記憶體在空等。' })
-.p('兩個機制一起解決。<b>multishot</b>：請求做完不結束，CQE 帶 <code>IORING_CQE_F_MORE</code> 表示後面還有。<b>provided buffer ring</b>：應用程式另外登記一圈緩衝區，資料<b>到了</b>核心才挑一個：')
+.p('兩個機制一起解決。<b>multishot</b>：請求做完不結束，CQE 帶 <code>IORING_CQE_F_MORE</code> 表示後面還有。<b>provided buffer ring</b>：應用程式另外登記一圈緩衝區，資料<b>到了</b>kernel 才挑一個：')
 .code({ file: KB, fn: 'static struct io_br_sel io_ring_buffer_select(struct io_kiocb *req, size_t *len,', from: 'tail = smp_load_acquire(&br->tail);', to: 'req->buf_index = READ_ONCE(buf->bid);',
   focus: { t: 'tail = smp_load_acquire(&br->tail);', e: 'if (unlikely(tail == head))', ok: 'if (unlikely(!access_ok(sel.addr, *len))) {', bid: 'req->buf_index = READ_ONCE(buf->bid);' } })
-.p('這又是一個共享的圈：應用程式寫 <code>tail</code>，核心推進自己的 <code>head</code>。挑中的緩衝區編號放在 <code>cqe.flags</code> 高 16 位。收完一次，multishot 這樣決定要不要繼續：')
+.p('這又是一個共享的圈：應用程式寫 <code>tail</code>，kernel 推進自己的 <code>head</code>。挑中的緩衝區編號放在 <code>cqe.flags</code> 高 16 位。收完一次，multishot 這樣決定要不要繼續：')
 .code({ file: NET, fn: 'static inline bool io_recv_finish(struct io_kiocb *req,', from: 'if ((req->flags & REQ_F_APOLL_MULTISHOT) && !mshot_finished &&', to: 'return false;', toNear: 937, title: 'io_recv_finish()（節錄）',
   focus: { post: 'io_req_post_cqe(req, sel->val, cflags | IORING_CQE_F_MORE)) {', cap: 'if (sr->nr_multishot_loops++ < MULTISHOT_MAX_RETRY &&' } })
 .p('<code>MULTISHOT_MAX_RETRY</code>（32）讓一個很忙的 socket 不能獨佔 task_work。緩衝區用完時，請求以 <code>-ENOBUFS</code> 結束，<b>沒有 <code>F_MORE</code></b>。應用程式要補緩衝區、重新交。')
 .p('下圖把整個過程走一遍。看請求什麼時候還在，什麼時候結束。')
 .fig({ type: 'anim', id: 'br', title: '交一次，收很多次，直到緩衝區用完',
   alt: '一個 recv 請求收到兩則訊息，各用掉一個緩衝區，CQE 都標「還有」。緩衝區用完時請求結束，應用程式補回緩衝區後還要重新交',
-  width: 390, height: 250, legend: '假設圈裡只有 2 個緩衝區。剛交時核心也會先挑一次，沒資料就放回，圖中省略。程式碼節錄自 2 個函式；第 1、8 步是應用程式的動作，沒有重點行。',
+  width: 390, height: 250, legend: '假設圈裡只有 2 個緩衝區。剛交時 kernel 也會先挑一次，沒資料就放回，圖中省略。程式碼節錄自 2 個函式；第 1、8 步是應用程式的動作，沒有重點行。',
   code: { cite: 'io_uring/net.c',
     lines: ['// 挑：io_recv_buf_select()', '*sel = io_buffer_select(req, …);', 'if (!sel->addr)', '    return -ENOBUFS;', '// 收完或失敗：io_recv_finish()', 'cflags |= io_put_kbuf(req, …);', 'if (… && !mshot_finished &&', '    io_req_post_cqe(… F_MORE)) {', '    … return …;  // 請求還在', '}', 'io_req_set_res(req, sel->val, cflags);'],
     src: [[], '*sel = io_buffer_select(req, &len, sr->buf_group, issue_flags);', null, null, [], 'cflags |= io_put_kbuf(req, consumed, sel->buf_list);', 'if ((req->flags & REQ_F_APOLL_MULTISHOT) && !mshot_finished &&', 'io_req_post_cqe(req, sel->val, cflags | IORING_CQE_F_MORE)) {', ['return false;', 'return true;'], null, null] },
@@ -127,20 +127,20 @@ P.chapter({ series, n: 5 })
   edges: { p0: { from: 'rq', to: 'b0' } }, hidden: ['p0'],
   steps: [
     { say: '應用程式交一個 recv，圈裡放了兩個空的緩衝區。請求等訊息，等的時候不佔緩衝區。', hot: ['rq', 'b0', 'b1'] },
-    { say: '第 1 則訊息到了。核心這時才從 head 那格挑緩衝區：0 號。', line: 1, set: { rq: { sub: '收第 1 則' }, ms: { sub: '第 1 則' }, b0: { sub: '挑中' } }, show: ['p0'], hot: ['p0', 'b0'] },
+    { say: '第 1 則訊息到了。kernel 這時才從 head 那格挑緩衝區：0 號。', line: 1, set: { rq: { sub: '收第 1 則' }, ms: { sub: '第 1 則' }, b0: { sub: '挑中' } }, show: ['p0'], hot: ['p0', 'b0'] },
     { say: '資料收進 0 號，head 往前一格。這個緩衝區用掉了。', line: 5, set: { ms: { sub: '沒有訊息' }, b0: { sub: '第 1 則', tone: 'warn' }, hd: { label: 'head = 1' } }, hide: ['p0'], hot: ['b0', 'hd'] },
     { say: '寫一個 CQE，帶 F_MORE，意思是「後面還有」。請求沒有結束，繼續等。', line: 7, set: { c1: { label: '用了 0 號，還有' }, rq: { sub: '等訊息' } }, hot: ['c1', 'rq'] },
     { say: '第 2 則照同樣的步驟，用掉 1 號，再寫一個 CQE。應用程式沒有重新交請求。', line: 7, set: { b1: { sub: '第 2 則', tone: 'warn' }, hd: { label: 'head = 2' }, c2: { label: '用了 1 號，還有' } }, hot: ['b1', 'hd', 'c2'] },
-    { say: '收完一則，核心不等通知就再試一次。試讀前要先挑緩衝區，但 head 已經等於 tail，挑不到，回傳 -ENOBUFS。', line: 3, set: { rq: { sub: '挑不到緩衝區' } }, hot: ['rq', 'hd', 'tl'] },
+    { say: '收完一則，kernel 不等通知就再試一次。試讀前要先挑緩衝區，但 head 已經等於 tail，挑不到，回傳 -ENOBUFS。', line: 3, set: { rq: { sub: '挑不到緩衝區' } }, hot: ['rq', 'hd', 'tl'] },
     { say: '出錯時 mshot_finished 成立，不走 F_MORE 那段。最後一個 CQE 沒有「還有」，請求結束。', line: 10, set: { c3: { label: '-ENOBUFS，沒有「還有」', tone: 'red' }, rq: { sub: '結束', tone: 'mute' } }, hot: ['c3', 'rq'] },
     { say: '應用程式用完資料，把兩個緩衝區放回圈裡、推 tail。請求還是結束的，要再交一個 recv。', set: { b0: { sub: '空的', tone: 'ok' }, b1: { sub: '空的', tone: 'ok' }, tl: { label: 'tail = 4' } }, hot: ['b0', 'b1', 'tl'] } ] })
-.p('所以補緩衝區和重新交是兩件事，少一件都收不到。本節量測用 Unix datagram socket 和 4 個緩衝區：第 4 次 send 用掉最後一個，核心馬上又去挑，所以同時多一個 <code>-105</code>（<code>ENOBUFS</code>）的 CQE。')
+.p('所以補緩衝區和重新交是兩件事，少一件都收不到。本節量測用 Unix datagram socket 和 4 個緩衝區：第 4 次 send 用掉最後一個，kernel 馬上又去挑，所以同時多一個 <code>-105</code>（<code>ENOBUFS</code>）的 CQE。')
 .conclude('<b>手法：把「重新提交」和「事先配緩衝區」都拿掉。</b>處理 CQE 的程式一定要看 <code>F_MORE</code>：沒有就是這個請求結束了。',
   { proof: '<code>run.sh mshot</code>：1 個 SQE，4 次 send 得到 4 個 <code>MORE=1</code> 的 CQE（bid 0～3）；第 4 次同時多一個 <code>res=-105</code>（<code>ENOBUFS</code>）、<code>MORE=0</code>。', cite: [NET, 'mshot_finished = ret <= 0;'] })
 
 .section('從外面看出一個 ring 在做什麼', {
   goal: '服務變慢或卡住時，不改程式就知道請求停在哪。',
-  problem: '這些省法都減少了 system call。<code>strace</code> 因此幾乎看不到東西：提交是寫記憶體，SQPOLL 模式下連 <code>enter</code> 都沒有。需要別的觀察點。' })
+  problem: '這些省法都減少了系統呼叫。<code>strace</code> 因此幾乎看不到東西：提交是寫記憶體，SQPOLL 模式下連 <code>enter</code> 都沒有。需要別的觀察點。' })
 .p('第一個是 <code>/proc/&lt;pid&gt;/fdinfo/&lt;ring fd&gt;</code>。它列出 SQ／CQ 的 index、還沒收的 CQE、SQ thread 的 CPU 時間、登記的檔案和緩衝區，以及下面兩段：')
 .code({ file: 'io_uring/fdinfo.c', fn: 'static void __io_uring_show_fdinfo(struct io_ring_ctx *ctx, struct seq_file *m)', from: 'seq_puts(m, "PollList:\\n");', to: 'seq_puts(m, "CqOverflowList:\\n");', title: '__io_uring_show_fdinfo()（節錄）',
   focus: { pl: 'seq_puts(m, "PollList:\\n");', op: 'seq_printf(m, "  op=%d, task_works=%d\\n", req->opcode,' } })
@@ -156,5 +156,5 @@ P.chapter({ series, n: 5 })
   { proof: '<code>run.sh overflow</code>：<code>SqTail: 20</code>、<code>CqTail: 8</code>、<code>CqOverflowList</code> 從 <code>user_data=9</code> 開始。<code>run.sh cancel</code>：<code>PollList</code> 有 <code>op=22, task_works=0</code>（22 是 <code>IORING_OP_READ</code>）。', cite: ['io_uring/fdinfo.c', 'if (mutex_trylock(&ctx->uring_lock)) {'] })
 
 .verify('<p><code>apps/ch22-lab/run.sh fixed sqpoll link mshot iopoll</code>（節錄）：</p><pre>fixed file + fixed buf: user_data=1 res=4096\n閒置 500 ms 後 NEED_WAKEUP=1\n只寫 tail、不叫醒，200 ms 後 CQ 裡有 0 筆\nsoft: user_data=2 res=-125\n第 4 次 send 之後收到：res=-105 flags=0x0 MORE=0\niopoll: user_data=1 res=-95</pre><p>對照目標：五種省法各拿掉一項固定成本，各帶一個使用者一定要處理的條件：記憶體常駐、喚醒旗標、裝置要有 poll queue、短讀寫斷鏈、<code>F_MORE</code> 與緩衝區用完。</p>')
-.next('機制講完了。最後一回換個角度：這個介面能做的事幾乎等於整個 system call 表，誰來管它？')
+.next('機制講完了。最後一回換個角度：這個介面能做的事幾乎等於整個系統呼叫表，誰來管它？')
 .emit();

@@ -52,7 +52,7 @@ P.chapter({ series, n: 3 })
 .p('<code>__napi_poll()</code> 用回傳值判斷要不要再來：')
 .code({ file: D, fn: 'static int __napi_poll(struct napi_struct *n, bool *repoll)', from: 'work = n->poll(n, weight);', to: 'if (likely(work < weight))', title: '__napi_poll()（節錄）',
   focus: { poll: 'work = n->poll(n, weight);', over: 'if (unlikely(work > weight))', less: 'if (likely(work < weight))' } })
-.p('<b>這是 driver 和核心之間的契約</b>。回傳值小於 budget：driver 已經自己呼叫過 <code>napi_complete_done()</code> 放掉所有權。回傳值等於 budget：所有權還在，核心會再叫一次，driver <b>不可以</b>開中斷。', { cite: ['Documentation/networking/napi.rst', 'the poll method should return exactly ``budget``. In that case,'] })
+.p('<b>這是 driver 和 kernel 之間的契約</b>。回傳值小於 budget：driver 已經自己呼叫過 <code>napi_complete_done()</code> 放掉所有權。回傳值等於 budget：所有權還在，kernel 會再叫一次，driver <b>不可以</b>開中斷。', { cite: ['Documentation/networking/napi.rst', 'the poll method should return exactly ``budget``. In that case,'] })
 .conclude('<b>手法：批次處理加上限。用回傳值交代「做完了沒」。</b>常見錯法：回傳值等於 budget 卻又呼叫了 <code>napi_complete_done()</code>。',
   { proof: '下載 16 MiB：<code>rx_packets=11496</code>，RX napi 被 poll 982 次，<code>work</code> 加總正好 11496。沒有任何一次用滿 64（<code>work64=0</code>）。' })
 

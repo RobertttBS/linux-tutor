@@ -98,7 +98,7 @@ P.chapter({ series: __dirname + '/series.json', n: 1 })
 .section('用引用計數保證一塊只還一次', {
   goal: '一塊記憶體只在沒有任何人使用時回到配置器，而且帶著乾淨的狀態。',
   problem: '同一個 page 可能同時被 page table、I/O、驅動程式使用。任何一方提早還回去，配置器就會把它發給下一個人，兩邊互相踩資料。這種 bug 爆炸的地方離出錯的地方很遠。' })
-.p('每個 page 有一個 <code>_refcount</code>。<code>put_page()</code> 之類的函式減到 0 才真的釋放。核心還準備了一道<b>狀態檢查</b>，有開啟時，在還回配置器前執行：')
+.p('每個 page 有一個 <code>_refcount</code>。<code>put_page()</code> 之類的函式減到 0 才真的釋放。kernel 還準備了一道<b>狀態檢查</b>，有開啟時，在還回配置器前執行：')
 .code({ file: 'mm/page_alloc.c', fn: 'static inline bool page_expected_state(struct page *page,', focus: { m: 'if (unlikely(atomic_read(&page->_mapcount) != -1))', a: 'page_ref_count(page) |', c: '(page->flags.f & check_flags)))' } })
 .p('仍被映射、<code>mapping</code> 不是 NULL、引用計數不是 0、殘留旗標，任何一項不符就視為壞頁：印出 <code>BUG: Bad page state</code>，並且<b>故意不放回空閒串列</b>。寧可漏掉一頁，也不把有問題的頁再發出去。')
 .p('這道檢查<b>預設不做</b>。以下任何一項開了才做：<code>CONFIG_DEBUG_VM</code>、開機參數 <code>check_pages=1</code>、<code>init_on_alloc</code>、<code>init_on_free</code>，或啟用 page poisoning、debug_pagealloc（只編進 kernel 不算）。本教材用的 B1、B2、B3 都沒開，所以引用計數減到 0 就直接回配置器。')
@@ -113,7 +113,7 @@ P.chapter({ series: __dirname + '/series.json', n: 1 })
 
 .section('替每個 zone 畫三條水位線', {
   goal: '在記憶體真的用光之前就開始動作，並留一份給不能等的人。',
-  problem: '課本的配置器在空閒清單空了的時候回失敗。核心不能這樣：回收記憶體本身要配置記憶體（例如把資料寫到磁碟），中斷裡也要配置。等用光才處理就來不及了。' })
+  problem: '課本的配置器在空閒清單空了的時候回失敗。kernel 不能這樣：回收記憶體本身要配置記憶體（例如把資料寫到磁碟），中斷裡也要配置。等用光才處理就來不及了。' })
 .p('每個 zone 記三條線，用「還剩幾頁空閒」比較：')
 .code({ file: 'include/linux/mmzone.h', fn: 'struct zone {', title: 'struct zone（節錄：前半）', from: 'struct zone {', to: 'long lowmem_reserve[MAX_NR_ZONES];',
   focus: { wm: 'unsigned long _watermark[NR_WMARK];', boost: 'unsigned long watermark_boost;', high: 'unsigned long nr_reserved_highatomic;', low: 'long lowmem_reserve[MAX_NR_ZONES];' } })

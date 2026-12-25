@@ -147,5 +147,5 @@ P.chapter({ series, n: 2 })
   { proof: '未確認：本章沒有實際製造中斷風暴。要看的話，在 module 用 level SPI 並讓 handler 回 <code>IRQ_NONE</code>。', cite: [SPUR, 'irq %d: nobody cared (try booting with the'] })
 
 .verify('<p>module 走一遍完整路徑（指令見本章實驗，參數 <code>ch08=hard</code>）：</p><pre>ch08 map: hwirq=232 -&gt; virq=22 chip=GICv3 flow=handle_fasteoi_irq domain=:intc@8000000-1\nch08 handler: comm=swapper/0 preempt_count=0x1000001 hardirq=1 softirq=0 irqs_off=1 on_task_stack=0\nch08 handler: in GIC: active=1 pending=0\nch08 after: active=0 pending=0</pre><p><code>/proc/interrupts</code> 裡同一台機器的兩種中斷長這樣：timer 是 <code>11: … GICv3 27 Level arch_timer</code>，左邊 11 是 virq、27 是 hwirq。同一個欄位在 MSI 中斷上顯示 <code>ITS-PCI-MSIX-…</code>，那是另一個 domain 的號碼。</p>')
-.next('現在 handler 跑起來了，但它在中斷關閉下執行。收一個網路封包要走完整個協定堆疊，不能這樣做。下一回看 softirq。')
+.next('現在 handler 跑起來了，但它在中斷關閉下執行。收一個網路封包要走完整個協定 stack，不能這樣做。下一回看 softirq。')
 .emit();

@@ -114,10 +114,10 @@ C.chapter(2)
 .p('檢查不過時 helper 只回錯誤，<code>data</code> 不動。尾端用 <code>bpf_xdp_adjust_tail()</code>：')
 .code({ title: 'BPF_CALL_2(bpf_xdp_adjust_tail)（節錄）', file: C.FILTER, fn: 'BPF_CALL_2(bpf_xdp_adjust_tail, struct xdp_buff *, xdp, int, offset)', from: '/* Notice that xdp_data_hard_end have reserved some tailroom */', to: 'xdp->data_end = data_end;',
   focus: { hi: 'if (unlikely(data_end > data_hard_end))', lo: 'if (unlikely(data_end < xdp->data + ETH_HLEN))', zero: 'memset(xdp->data_end, 0, offset);' } })
-.p('往後長出來的部分要清零。那塊記憶體可能留著別的封包或核心資料。兩個 helper 都保證至少剩一個 Ethernet header。')
+.p('往後長出來的部分要清零。那塊記憶體可能留著別的封包或 kernel 資料。兩個 helper 都保證至少剩一個 Ethernet header。')
 .p('helper 回來後，程式先前取得的封包指標全部失效。verifier 知道哪些 helper 會改封包，要求重新讀 <code>ctx-&gt;data</code> 並重做邊界檢查。')
 .conclude('headroom 與 tailroom 的保證，就是這兩個 helper 能成功的額度。失敗回 <code>-EINVAL</code>，程式要檢查。', { proof: '讀碼依據如上；lab 沒有量這兩個 helper。', cite: [C.FILTER, 'bool bpf_helper_changes_pkt_data(enum bpf_func_id func_id)'] })
 
 .verify('<p><code>apps/ch20-lab/run.sh veth</code> 的 D 組：</p><pre>ch20 D XDP_TX 對端沒程式  程式看到 100，veth0 收到 0\nch20     trace xdp_bulk_tx: ifindex=3 action=TX sent=0 drops=1 err=-6\nch20 D XDP_TX 對端掛 PASS  程式看到 100，veth0 收到 100\nch20     trace xdp_bulk_tx: ifindex=3 action=TX sent=1 drops=0 err=0</pre><p>兩次程式都跑了 100 次。差別完全在接收端。除錯順序：先看程式有沒有跑（map 計數），再看 <code>events/xdp/</code> 底下的 tracepoint。</p><p><b>怎麼觀察。</b>出問題時依這個順序看：</p><ul><li>程式有沒有跑：自己放的 map 計數器。</li><li>程式回了什麼之後發生什麼事：<code>ethtool -S</code>。veth 有 <code>xdp_packets</code>、<code>xdp_drops</code>、<code>xdp_tx</code>、<code>xdp_tx_errors</code>、<code>xdp_redirect</code>。virtio_net 有 <code>xdp_drops</code>、<code>xdp_redirects</code>、<code>xdp_tx_drops</code>。名稱由各 driver 自訂，不能假設一樣。</li><li>異常動作和送出失敗：<code>events/xdp/xdp_exception</code> 和 <code>xdp_bulk_tx</code>。</li></ul><p><b>寫 driver 時的常見錯誤</b>：<code>XDP_TX</code> 轉 <code>xdp_frame</code> 失敗後沒歸還 buffer；把 <code>allow_direct=true</code> 用在不屬於目前 NAPI 的 pool；調整指標後仍用舊的 <code>len</code> 建 skb。</p>')
-.next('<code>XDP_TX</code> 只能從原路回去。要送到別的裝置、別的 CPU 或 user space，需要 redirect。')
+.next('<code>XDP_TX</code> 只能從原路回去。要送到別的裝置、別的 CPU 或使用者空間，需要 redirect。')
 .emit();

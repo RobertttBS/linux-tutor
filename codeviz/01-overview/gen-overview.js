@@ -7,7 +7,7 @@ const T = trace({
   kind: 'overview',
   title: '從 read() 一路找到檔案系統的函式',
   gist: '檔案系統先把自己的函式表放到檔案上，之後讀檔只要照著指標呼叫。',
-  lanes: ['user', '核心共同層', '檔案系統'],
+  lanes: ['user', 'kernel 共同層', '檔案系統'],
   variant: 'Linux 7.4（87b69755cfd3），arm64，build B1',
   scale: '格子裡的值是示意。實例是 initramfs 上的 /init（tmpfs）。',
   notes: ['不含權限檢查、LSM、fsnotify、page cache 內部。', '字元裝置的 open 會用 replace_fops() 換掉 f_op，這裡不展開。'],
@@ -44,7 +44,7 @@ T.step('copy', '<code>do_dentry_open()</code> 把 <code>i_fop</code> 抄進新�
   P: P(['copy'], ['file.f_op'], { 'file.f_op': '&shmem_file_operations' }) });
 T.phase('③ read');
 T.step('tbl', '使用者執行 <code>svc</code>。<code>invoke_syscall()</code> 用號碼查 <code>sys_call_table</code>，跳到 <code>__arm64_sys_read</code>。', {
-  lane: 1, exec: 'narr', short: '進 kernel', simple: '讀檔請求從唯一的入口進到核心。',
+  lane: 1, exec: 'narr', short: '進 kernel', simple: '讀檔請求從唯一的入口進到 kernel。',
   P: P(['svc', 'call'], ['entry'], { vfs: '等待' }) });
 T.step('fd', '<code>ksys_read()</code> 用 fd 查到 <code>struct file</code>，再呼叫 <code>vfs_read()</code>。', {
   lane: 1, exec: 'narr', short: '找到 file', simple: '用編號找到剛才打開時建立的紀錄。',

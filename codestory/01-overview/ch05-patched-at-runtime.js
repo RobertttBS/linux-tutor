@@ -7,7 +7,7 @@ const JL = 'include/linux/jump_label.h';
 const AJL = 'arch/arm64/include/asm/jump_label.h';
 
 P.chapter({ series: __dirname + '/series.json', n: 5 })
-.recall('上回的間接呼叫在執行時讀一個指標。這回的機制更進一步：它直接改寫核心自己的指令。')
+.recall('上回的間接呼叫在執行時讀一個指標。這回的機制更進一步：它直接改寫 kernel 自己的指令。')
 
 .section('讓關閉中的功能幾乎不花成本', {
   goal: '很少打開的檢查，在關閉時不用讀任何變數。',
@@ -46,7 +46,7 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
 
 .section('讓打開開關的人負擔全部代價', {
   goal: '執行中安全地把所有分支點改掉。',
-  problem: '一個 key 可能被上百個地方用。打開它時，每一處的指令都要改，而且其他 CPU 可能正在執行那些指令。核心的程式區段平常還是唯讀的。' })
+  problem: '一個 key 可能被上百個地方用。打開它時，每一處的指令都要改，而且其他 CPU 可能正在執行那些指令。kernel 的程式區段平常還是唯讀的。' })
 .p('<code>static_branch_enable()</code> 先鎖住 CPU hotplug，再拿一個 mutex：')
 .code({ file: 'kernel/jump_label.c', fn: 'void static_key_enable_cpuslocked(struct static_key *key)', focus: { lock: 'jump_label_lock();', upd: 'jump_label_update(key);' } })
 .p('<code>jump_label_lock()</code> 是 <code>mutex_lock()</code>，可能睡眠。<b>所以不能在中斷處理或持有 spinlock 時切換 static key。</b>接著依 <code>__jump_table</code> 逐筆改寫：')
@@ -98,7 +98,7 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
 .p('使用 static key 的 patch，審查時常看這幾點：')
 .fig({ type: 'table', id: 'mist', title: '常見錯法', cols: ['錯法', '後果', '改法'], rows: [
   { cells: ['在持有 spinlock 時 <code>static_branch_enable()</code>', '裡面拿 mutex，可能睡眠', '移到可睡眠的地方，或用 work 延後'] },
-  { cells: ['用 static key 表示每個裝置、每個 task 的狀態', 'key 是全核心一份的指令，一改大家一起改', '用一般欄位；key 只表示「有沒有任何人用」'] },
+  { cells: ['用 static key 表示每個裝置、每個 task 的狀態', 'key 是全 kernel 一份的指令，一改大家一起改', '用一般欄位；key 只表示「有沒有任何人用」'] },
   { cells: ['每秒切換很多次', '每次都打擾全部 CPU', '用一般變數或 <code>READ_ONCE()</code>'] },
   { cells: ['打開後立刻假設別的 CPU 已經走新路徑完成設定', '開關只換指令，不替你的資料做同步', '先發布資料（含必要的同步），再打開 key'] } ] })
 .p('想在執行中看開關狀態：讀 key 的 <code>enabled</code> 欄位（上面 GDB 的做法），或在 module 裡印 <code>static_key_count()</code>。想確認指令：在 GDB 對分支位置用 <code>x/i</code>。')
@@ -152,21 +152,21 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
 .fig({ type: 'table', id: 'cnt', cols: ['操作', 'static_key_count()'], rows: [
   { cells: ['<code>inc</code>、<code>inc</code>、<code>dec</code>', '1（仍然打開）'] },
   { cells: ['再 <code>dec</code> 之後：<code>enable</code>、<code>enable</code>、<code>disable</code>', '0（關閉）'] } ] })
-.p('實際核心用例是 cgroup BPF：每掛上一支程式 <code>static_branch_inc</code>，拿下時 <code>static_branch_dec</code>。沒有任何程式時，網路路徑上的分支是 <code>nop</code>。')
+.p('實際 kernel 用例是 cgroup BPF：每掛上一支程式 <code>static_branch_inc</code>，拿下時 <code>static_branch_dec</code>。沒有任何程式時，網路路徑上的分支是 <code>nop</code>。')
 .conclude('<b>手法：有多個使用者就計數</b>，讓「最後一個人關燈」由機制保證。',
   { proof: '<code>ch01 inc inc dec: count=1</code>、<code>ch01 enable enable disable: count=0</code>。', cite: ['kernel/bpf/cgroup.c', 'static_branch_inc(&cgroup_bpf_enabled_key[atype]);', 1117] })
 
 .section('讓其他改寫指令的機制不嚇到你', {
   goal: '看到反組譯和原始碼對不上時，知道還有誰會改指令。',
   problem: '上面的 <code>demo()</code> 開頭有兩個 <code>nop</code>，原始碼裡沒有任何對應。如果你對映像做反組譯，再看執行中的記憶體，也可能不同。' })
-.p('arm64 打開 ftrace 時，編譯器在每個函式開頭留兩條 <code>nop</code>（<code>B1</code> 另在入口前多放兩條當資料欄位，見 Ch17 第 3 回）。開機時核心改寫第一條，打開追蹤時改寫第二條：')
+.p('arm64 打開 ftrace 時，編譯器在每個函式開頭留兩條 <code>nop</code>（<code>B1</code> 另在入口前多放兩條當資料欄位，見 Ch17 第 3 回）。開機時 kernel 改寫第一條，打開追蹤時改寫第二條：')
 .code({ file: 'arch/arm64/kernel/ftrace.c', fn: '* | Compiled | Disabled   | Enabled    |', end: '* | NOP      | NOP        | BL <entry> |', title: '原始碼註解裡的對照表' })
 .p('<code>MOV X9, LR</code> 是把返回位址先存起來，之後打開追蹤只要把一條 <code>nop</code> 換成 <code>bl</code>。用 <code>vfs_read</code> 比對映像和記憶體：')
 .fig({ type: 'table', id: 'ft', cols: ['看哪裡', 'vfs_read 前兩條指令'], rows: [
   { cells: ['<code>objdump</code> 看 <code>vmlinux</code> 檔案', '<code>nop</code>、<code>nop</code>'] },
   { cells: ['GDB 看執行中的記憶體', '<code>mov x9, x30</code>、<code>nop</code>'], cls: 'hot' } ] })
 .p('所以同一台機器上至少有三種開機後改指令的機制：ftrace 的函式入口、static key 的分支、以及開機時依 CPU 能力替換的 <code>ALTERNATIVE</code>。除錯時，<b>以執行中的記憶體為準</b>，不要只看 <code>vmlinux</code>。')
-.aside('<p>自己寫的程式要改核心指令時，用現成的介面（static key、ftrace、kprobes），不要直接寫記憶體。核心程式區段是唯讀映射的。</p>', { kind: 'warn' })
+.aside('<p>自己寫的程式要改 kernel 指令時，用現成的介面（static key、ftrace、kprobes），不要直接寫記憶體。kernel 程式區段是唯讀映射的。</p>', { kind: 'warn' })
 .conclude('原始碼、映像、記憶體是三個版本。<b>差異來自有紀錄的改寫機制</b>，每一種都查得到。',
   { proof: '<code>verify/run.sh ch01-ftrace-b1</code>：<code>vfs_read+0 = aa1e03e9</code>（<code>mov x9, x30</code>），<code>+4 = d503201f</code>（<code>nop</code>）；<code>objdump</code> 兩條都是 <code>d503201f</code>。' })
 

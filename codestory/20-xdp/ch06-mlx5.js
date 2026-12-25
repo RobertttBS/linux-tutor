@@ -48,7 +48,7 @@ C.chapter(6)
 .p('分開的好處：每個佇列只有一個生產者情境。poll 的順序是先回收一般 TX 和兩個 XDP SQ 的送出完成，再收包；<code>xsksq</code> 的完成在收包之後回收：')
 .code({ file: TXRX, fn: 'int mlx5e_napi_poll(struct napi_struct *napi, int budget)', from: 'if (c->xdp) {', to: 'busy |= work_done == budget;',
   focus: { a: 'busy |= mlx5e_poll_xdpsq_cq(&c->rq_xdpsq.cq);', x: 'work_done += mlx5e_poll_rx_cq(&xskrq->cq, budget);', n: 'work_done += mlx5e_poll_rx_cq(&rq->cq, budget - work_done);' } })
-.p('XSK 的 RQ 先收，一般 RQ 用剩下的 budget。之後補兩邊的 RX ring；忙就回報用滿 budget 讓核心再排一次；不忙才 <code>napi_complete_done()</code>（中斷改綁到別顆 CPU 時例外），然後重新 arm 各個 CQ 的中斷（<code>rq_xdpsq</code> 的 CQ 除外，它靠每次 poll 順便回收）。')
+.p('XSK 的 RQ 先收，一般 RQ 用剩下的 budget。之後補兩邊的 RX ring；忙就回報用滿 budget 讓 kernel 再排一次；不忙才 <code>napi_complete_done()</code>（中斷改綁到別顆 CPU 時例外），然後重新 arm 各個 CQ 的中斷（<code>rq_xdpsq</code> 的 CQ 除外，它靠每次 poll 順便回收）。')
 .conclude('<b>budget 只算 RX</b>；TX 和 XDP 完成的回收不佔，但能讓 poll 回報「還很忙」。', { proof: HW, cite: [TXRX, 'mlx5e_cq_arm(&rq->cq);'] })
 
 .section('從 CQE 走到 XDP 程式和它的結果', {
@@ -85,7 +85,7 @@ C.chapter(6)
 .p('收包端的 buffer 是 <code>xdp_buff</code> 本身，不用自己填指標：')
 .code({ file: XRX, fn: 'struct sk_buff *mlx5e_xsk_skb_from_cqe_linear(struct mlx5e_rq *rq,', from: 'mxbuf->cqe = cqe;', to: 'return mlx5e_xsk_construct_skb(rq, &mxbuf->xdp);',
   focus: { sz: 'xsk_buff_set_size(&mxbuf->xdp, cqe_bcnt);', run: 'if (likely(prog && mlx5e_xdp_handle(rq, prog, mxbuf))) {', pass: 'return mlx5e_xsk_construct_skb(rq, &mxbuf->xdp);' } })
-.p('need_wakeup 的旗標在每次 poll 裡依佇列狀態設定。順序很重要：<b>先設旗標，再取東西</b>，否則 user 剛放進去、核心又沒看到、也沒要求喚醒，就卡住：')
+.p('need_wakeup 的旗標在每次 poll 裡依佇列狀態設定。順序很重要：<b>先設旗標，再取東西</b>，否則 user 剛放進去、kernel 又沒看到、也沒要求喚醒，就卡住：')
 .code({ file: TXRX, fn: 'static bool mlx5e_napi_xsk_post(struct mlx5e_xdpsq *xsksq, struct mlx5e_rq *xskrq)', from: 'if (need_wakeup && xsksq->pc == xsksq->cc)', to: 'xsk_set_rx_need_wakeup(xskrq->xsk_pool);', toNear: 129,
   focus: { set: 'xsk_set_tx_need_wakeup(xsksq->xsk_pool);', tx: 'busy_xsk |= mlx5e_xsk_tx(xsksq, MLX5E_TX_XSK_POLL_BUDGET);', rx: 'if (need_wakeup && !mlx5e_rqwq_get_cur_sz(xskrq))' } })
 .aside('<p>striding RQ（一個 WQE 收多個封包）和 XSK 的組合走另一組函式（<code>mlx5e_xsk_alloc_rx_mpwqe</code>），需要重寫裝置的位址映射（UMR）。本回只跟線性 buffer 的路徑。</p>', { kind: 'deep' })

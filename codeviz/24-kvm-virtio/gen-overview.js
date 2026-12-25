@@ -29,7 +29,7 @@ s('add', '發布', '把要求寫進共享記憶體，索引加一。', 'driver �
 v.drv = '敲門';
 s('kick', '敲門', '需要時才叫對方。', '<code>virtqueue_kick_prepare()</code> 回傳要敲，鎖外呼叫 <code>virtqueue_notify()</code>，寫 MMIO。', ['drv', 'kvm'], ['kick'], { drill: { page: 'vq.html', short: '要敲嗎', label: '通知門檻怎麼算' } });
 v.kvm = 'eventfd';
-s('io', '收下', '核心收下敲門，guest 立刻繼續跑。', '有掛 <code>ioeventfd</code> 時，KVM 只做 <code>eventfd_signal</code>，不回 user space。', ['kvm'], ['ev']);
+s('io', '收下', 'kernel 收下敲門，guest 立刻繼續跑。', '有掛 <code>ioeventfd</code> 時，KVM 只做 <code>eventfd_signal</code>，不回使用者空間。', ['kvm'], ['ev']);
 v.dev = '處理中';
 s('get', '取要求', '裝置從共享記憶體讀出要求。', '裝置端讀 available ring 拿 head，再順著 descriptor 找到資料位置。', ['dev', 'avail', 'desc'], ['rda', 'rdd'], { drill: { page: 'vq.html', short: '讀 head', label: '裝置端的步驟' } });
 v.dev = '完成';

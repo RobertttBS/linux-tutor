@@ -9,11 +9,11 @@ const L = (x, y, label, o = {}) => T(x, y, label, { anchor: 'start', ...o });
 const B = (x, y, w, h, label, o = {}) => ({ shape: 'box', x, y, w, h, ...(label ? { label } : {}), ...o });
 
 P.chapter({ series: __dirname + '/series.json', n: 5 })
-.recall('上回說到，配置器的單位是頁。可是核心最常配置的是幾十到幾千位元組的物件。一頁只放一個 <code>task_struct</code> 或一個 64 位元組的節點，浪費太大。')
+.recall('上回說到，配置器的單位是頁。可是 kernel 最常配置的是幾十到幾千位元組的物件。一頁只放一個 <code>task_struct</code> 或一個 64 位元組的節點，浪費太大。')
 
 .section('把整頁切成同一種大小的格子', {
   goal: '同一種物件放在同一批頁裡，配置和釋放都不用找合適的洞。',
-  problem: '通用的 <code>malloc</code> 要處理任意大小，需要維護空洞清單、合併鄰居、面對碎片化。核心的物件大小種類有限、生滅頻繁，不需要那麼複雜。' })
+  problem: '通用的 <code>malloc</code> 要處理任意大小，需要維護空洞清單、合併鄰居、面對碎片化。kernel 的物件大小種類有限、生滅頻繁，不需要那麼複雜。' })
 .p('Linux 的做法（<b>SLUB</b>）：每一種物件有一個 <code>kmem_cache</code>；它向 buddy 拿一小塊頁，切成固定大小的格子，這塊頁叫 <b>slab</b>。slab 的描述子不另外配置，直接借用第一頁的 <code>struct page</code>：')
 .code({ file: 'mm/slab.h', fn: 'struct slab {', focus: { c: 'struct kmem_cache *slab_cache;', l: 'struct list_head slab_list;', f: 'struct freelist_counters;' } })
 .p('空閒的格子不需要額外的串列。<b>指向下一個空格的指標，就放在空格自己裡面</b>，位置是 <code>s-&gt;offset</code>：')

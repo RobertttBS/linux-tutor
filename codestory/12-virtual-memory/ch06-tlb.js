@@ -8,7 +8,7 @@ const GT = 'include/asm-generic/tlb.h';
 const R = 'mm/rmap.c';
 
 P.chapter({ series: C.series, n: 6 })
-.recall('上回說到，回收時逐一清掉 PTE。這一章多次寫過「改 PTE 之後要失效 TLB」。最後一回看失效怎麼做，以及核心怎麼少做。')
+.recall('上回說到，回收時逐一清掉 PTE。這一章多次寫過「改 PTE 之後要失效 TLB」。最後一回看失效怎麼做，以及 kernel 怎麼少做。')
 
 .section('讓切換行程不必清空快取', {
   goal: '不同位址空間的翻譯可以同時留在 TLB 裡。',
@@ -47,22 +47,22 @@ P.chapter({ series: C.series, n: 6 })
     { say: 'CPU1 下次換行程之前才清。就算換上的是 D，3 號的舊翻譯也已經不在了。', line: 11, set: { c1: { label: 'CPU1 要換行程', sub: '先清空了 TLB', tone: 'ok' }, m1: { label: '清過了', tone: 'ok' } }, hot: ['c1', 'm1'] } ] })
 .p('任何 CPU 要用到重發的號碼，都得先切換行程，而換世代後第一次切換行程時一定先清 TLB。所以不必打斷正在跑的 CPU。')
 .p('GDB 在反查實驗裡順便讀了五個行程的 <code>context.id</code> 低 16 位元：32、42、44、46、48。父子各有自己的號碼。')
-.aside('<p>B1 開了 <code>CONFIG_UNMAP_KERNEL_AT_EL0</code>（KPTI）。開著時 ASID 成對配發：一個給 user、一個給核心，可用數量減半。所以程式裡的失效指令常常有兩條（<code>__tlbi_user</code> 那一條）。</p>', { kind: 'deep' })
+.aside('<p>B1 開了 <code>CONFIG_UNMAP_KERNEL_AT_EL0</code>（KPTI）。開著時 ASID 成對配發：一個給 user、一個給 kernel，可用數量減半。所以程式裡的失效指令常常有兩條（<code>__tlbi_user</code> 那一條）。</p>', { kind: 'deep' })
 .conclude('<b>手法：世代號碼加延後清除</b>，讓回收代號不需要同步打斷所有人。', { proof: 'B1 量到 <code>asid_bits=16</code>（<code>ch12-fault-b1</code>），五個行程 ASID 各不相同。', cite: [CTX, 'We\'re out of ASIDs, so increment the global generation count'] })
 
 .section('讓別的 CPU 一起丟掉舊翻譯', {
   goal: '函式返回時，任何 CPU 都不再用舊翻譯。',
-  problem: '同一個行程的執行緒可能在別顆 CPU 上跑，TLB 裡有舊翻譯。常見的教科書答案是送 IPI 叫對方清（TLB shootdown）。' })
+  problem: '同一個行程的 thread 可能在別顆 CPU 上跑，TLB 裡有舊翻譯。常見的教科書答案是送 IPI 叫對方清（TLB shootdown）。' })
 .p('arm64 的 TLB 指令帶 <code>IS</code>（inner shareable）後綴時，<b>硬體自己廣播</b>給其他 CPU：')
 .code({ file: T, fn: 'static inline void flush_tlb_mm(struct mm_struct *mm)', focus: {
     pre: { has: 'dsb(ishst);', refs: ['t-1'] }, err: 'if (alternative_has_cap_unlikely(ARM64_WORKAROUND_NXP_ERR050104)) {', op: { has: '__tlbi(aside1is, asid);', refs: ['t-2'] }, us: '__tlbi_user(aside1is, asid);', sync: { has: '__tlbi_sync_s1ish(mm);', refs: ['t-3'] }, nt: 'mmu_notifier_arch_invalidate_secondary_tlbs(mm, 0, -1UL);' } })
 .p('三段式是固定格式：')
 .fig({ type: 'table', id: 'seq', cols: ['指令', '作用'], rows: [
     { id: 't-1', cells: ['dsb ishst', '先讓 PTE 的寫入對所有 CPU 可見'] }, { id: 't-2', cells: ['tlbi …is', '廣播失效'] }, { id: 't-3', cells: ['dsb ish', '等所有 CPU 做完失效'] } ] })
-.p('第一個 <code>dsb</code> 不能省：硬體 page table walker 可能在你的新 PTE 寫入生效前就把舊的又抓回 TLB。量一下「不送 IPI」：一條執行緒釘在 CPU1 一直讀某頁，另一條在 CPU0 做 10000 次「收回寫入權限再放回」：')
+.p('第一個 <code>dsb</code> 不能省：硬體 page table walker 可能在你的新 PTE 寫入生效前就把舊的又抓回 TLB。量一下「不送 IPI」：一條 thread 釘在 CPU1 一直讀某頁，另一條在 CPU0 做 10000 次「收回寫入權限再放回」：')
 .p('<pre>ch12 tlb 10000 次降權（另一顆 CPU 正在讀同一頁）：IPI 增加 25</pre>')
 .p('25 次是系統其他活動的背景值（每次跑不同）。如果每次降權都送一個 IPI，會看到接近 10000。')
-.aside('<p>有兩個例外看得到原始碼裡。NXP erratum 050104 的機器改成清整個 TLB（<code>vmalle1is</code>）。有些 erratum 要重送一次 TLBI（<code>__repeat_tlbi_sync</code>）。「一般路徑不送 IPI」不等於「核心從不因記憶體管理送 IPI」。</p>', { kind: 'deep' })
+.aside('<p>有兩個例外看得到原始碼裡。NXP erratum 050104 的機器改成清整個 TLB（<code>vmalle1is</code>）。有些 erratum 要重送一次 TLBI（<code>__repeat_tlbi_sync</code>）。「一般路徑不送 IPI」不等於「kernel 從不因記憶體管理送 IPI」。</p>', { kind: 'deep' })
 .conclude('<b>arm64 用硬體廣播加 barrier 取代 shootdown IPI。</b>代價是 <code>dsb ish</code> 要等全系統回應。', { proof: '10000 次降權，IPI 只增加 25。', cite: [T, 'Ensure the TLB invalidation has completed'] })
 
 .section('只清該清的範圍', {
@@ -93,14 +93,14 @@ P.chapter({ series: C.series, n: 6 })
 .code({ file: 'mm/mmu_gather.c', fn: 'void tlb_finish_mmu(struct mmu_gather *tlb)', from: 'if (mm_tlb_flush_nested(tlb->mm)) {', to: 'dec_tlb_flush_pending(tlb->mm);',
   skip: C.comments('mm/mmu_gather.c', 'if (mm_tlb_flush_nested(tlb->mm)) {', 'dec_tlb_flush_pending(tlb->mm);', 525), title: 'tlb_finish_mmu()（節錄）', focus: {
     nest: 'if (mm_tlb_flush_nested(tlb->mm)) {', fl: { has: 'tlb_flush_mmu(tlb);', refs: ['early-d2'] }, dec: 'dec_tlb_flush_pending(tlb->mm);' } })
-.p('<code>mm_tlb_flush_nested()</code> 處理一種競爭：兩個執行緒在同一段範圍各自批次拆映射，其中一個看到 PTE 已經空了就不記錄範圍。這時保守地清整個 ASID。arm64 的 <code>tlb_flush()</code> 把累積的資訊轉成上一節的旗標：')
+.p('<code>mm_tlb_flush_nested()</code> 處理一種競爭：兩個 thread 在同一段範圍各自批次拆映射，其中一個看到 PTE 已經空了就不記錄範圍。這時保守地清整個 ASID。arm64 的 <code>tlb_flush()</code> 把累積的資訊轉成上一節的旗標：')
 .code({ file: AT, fn: 'static inline void tlb_flush(struct mmu_gather *tlb)', focus: {
     f: { has: 'tlbf_t flags = (tlb->freed_tables || tlb->unshared_tables) ?', refs: ['early-d2'] }, full: 'if (tlb->fullmm) {', rng: { has: '__flush_tlb_range(&vma, tlb->start, tlb->end, stride,', refs: ['early-d2'] } } })
 .p('<code>freed_tables</code> 決定要不要連 walk cache 一起清。整個位址空間在銷毀（<code>fullmm</code>，行程 exit）時，只拆 PTE 不必清：ASID 要等下一次世代輪替清完 TLB 才會重用。')
 .p('比較兩種順序：看「舊翻譯還能寫」和「配給別人」這兩段有沒有重疊。')
 .fig({ type: 'timeline', id: 'early', title: '先釋放再失效，會寫到別人的頁',
   alt: '先釋放再失效：CPU1 的舊翻譯還在時，頁已經給了別人。先失效再釋放：舊翻譯消失後頁才給別人',
-  width: 390, height: 346, legend: '不按比例。CPU0 做 munmap，CPU1 跑同一個行程的另一個執行緒。上半是假設，沒有實測。',
+  width: 390, height: 346, legend: '不按比例。CPU0 做 munmap，CPU1 跑同一個行程的另一個 thread。上半是假設，沒有實測。',
   items: {
     h1: { shape: 'text', x: 12, y: 16, label: '假設先釋放', size: 15, anchor: 'start' },
     l1: { shape: 'text', x: 12, y: 46, label: 'CPU0', size: 14, anchor: 'start' },
@@ -135,7 +135,7 @@ P.chapter({ series: C.series, n: 6 })
 .p('<code>shrink_folio_list()</code> 傳 <code>TTU_BATCH_FLUSH</code>。arm64 的作法很直接：每頁照樣廣播 TLBI，但<b>不等</b>；最後一個 <code>dsb</code> 把前面全部等掉：')
 .code({ file: T, fn: 'static inline void arch_tlbbatch_add_pending(struct arch_tlbflush_unmap_batch *batch,', focus: { n: { has: 'TLBF_NOWALKCACHE | TLBF_NOSYNC);', refs: ['bt-b1'] } } })
 .code({ file: T, fn: 'static inline void arch_tlbbatch_flush(struct arch_tlbflush_unmap_batch *batch)', focus: { s: { has: '__tlbi_sync_s1ish_batch();', refs: ['bt-x'] } } })
-.p('在等到之前，PTE 已經清了、舊翻譯可能還活著。核心怎麼保證這段窗口安全？兩條規則。第一，釋放頁之前一定先 <code>try_to_unmap_flush()</code>（<code>shrink_folio_list()</code> 裡每次 <code>free_unref_folios</code> 前都有）。第二，可能依賴「PTE 空了就沒人能存取」的路徑（<code>mprotect</code>、<code>munmap</code>）拿到 <code>ptl</code> 後先問一句：')
+.p('在等到之前，PTE 已經清了、舊翻譯可能還活著。kernel 怎麼保證這段窗口安全？兩條規則。第一，釋放頁之前一定先 <code>try_to_unmap_flush()</code>（<code>shrink_folio_list()</code> 裡每次 <code>free_unref_folios</code> 前都有）。第二，可能依賴「PTE 空了就沒人能存取」的路徑（<code>mprotect</code>、<code>munmap</code>）拿到 <code>ptl</code> 後先問一句：')
 .code({ file: R, fn: 'void flush_tlb_batched_pending(struct mm_struct *mm)', skip: C.comments(R, 'void flush_tlb_batched_pending(struct mm_struct *mm)', 'atomic_set(&mm->tlb_flush_batch_flushed, pending);', 796), focus: {
     cmp: { has: 'if (pending == flushed)', refs: ['bt-g'] }, fl: { has: 'flush_tlb_mm(mm);', refs: ['bt-g'] } } })
 .p('看「等」出現幾次，以及等完之前哪一段還不安全：')
@@ -159,7 +159,7 @@ P.chapter({ series: C.series, n: 6 })
     f2: { shape: 'bar', x: 220, y: 130, w: 54, h: 28, label: '釋放', tone: 'ok' },
     l: { shape: 'text', x: 12, y: 176, label: '這段時間，舊翻譯可能還在', size: 14, anchor: 'start' },
     win: { shape: 'bar', x: 12, y: 205, w: 206, h: 28, label: '還不能當作安全', tone: 'red' },
-    l2: { shape: 'text', x: 12, y: 244, label: '這時另一個執行緒做 munmap：不等批次', size: 14, anchor: 'start' },
+    l2: { shape: 'text', x: 12, y: 244, label: '這時另一個 thread 做 munmap：不等批次', size: 14, anchor: 'start' },
     g: { shape: 'bar', x: 64, y: 273, w: 116, h: 28, label: '自己先清 TLB', tone: 'accent' } },
   edges: {}, hot: ['x', 'win', 'g'] })
 .p('三頁共用一次等待。代價是中間那段窗口：這時插進來的 <code>munmap</code> 不能相信空的 PTE，要自己先清一次。')

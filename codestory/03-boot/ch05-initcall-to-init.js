@@ -53,7 +53,7 @@ P.chapter({ series, n: 5 })
 
 .section('讓初始化依相依順序分批執行', {
   goal: '需要別人的子系統一定在別人之後初始化。',
-  problem: '一張表解決了「找得到」，沒解決順序。driver 要先有匯流排，匯流排要先有核心子系統。同時，有些事必須在其他 CPU 醒來之前做完。' })
+  problem: '一張表解決了「找得到」，沒解決順序。driver 要先有匯流排，匯流排要先有 kernel 子系統。同時，有些事必須在其他 CPU 醒來之前做完。' })
 .p('順序用<b>層級</b>表示。層級越前越早跑。同一層裡只由連結順序決定。',
   { cite: ['Documentation/kbuild/makefiles.rst', 'Link order is significant, because certain functions'] })
 .code({ file: INIT, fn: '#define early_initcall(fn)		__define_initcall(fn, early)', from: '#define early_initcall(fn)		__define_initcall(fn, early)', to: '#define late_initcall_sync(fn)		__define_initcall(fn, 7s)', end: '#define late_initcall_sync(fn)', focus: { c: '#define core_initcall(fn)		__define_initcall(fn, 1)', d: '#define device_initcall(fn)		__define_initcall(fn, 6)', r: '#define rootfs_initcall(fn)		__define_initcall(fn, rootfs)' }, title: 'initcall 層級' })

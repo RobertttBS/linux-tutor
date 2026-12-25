@@ -33,7 +33,7 @@ S('miss', '沒命中', '快取沒有，就連後面幾頁一起讀。', 'XArray 
 S('insert', '掛上', '新內容先放進試用那堆。', '<code>filemap_add_folio()</code> 記帳、插進 XArray，再交給 <code>folio_add_lru()</code>。', P(['lru'], ['folio', 'in']), '掛上');
 S('mark', '弄髒', '寫入只在記憶體做記號。', '寫入把 folio 弄髒，<code>__folio_mark_dirty()</code> 在 XArray 上打 <code>PAGECACHE_TAG_DIRTY</code>。', P(['ins'], ['xa', 'folio']));
 S('wb', '寫回', '專人在背景把它寫下去。', 'flusher 的 <code>wb_do_writeback()</code> 依理由挑 inode 寫出。', P(['wb'], ['disk']));
-S('wake', '缺記憶體', '空頁太少，背景執行緒起來收。', 'kswapd 的 <code>balance_pgdat()</code> 回收到某個 zone 回到 high 水位。cgroup 超限時則由行程自己回收。', P(['scan'], ['rc']));
+S('wake', '缺記憶體', '空頁太少，背景 thread 起來收。', 'kswapd 的 <code>balance_pgdat()</code> 回收到某個 zone 回到 high 水位。cgroup 超限時則由行程自己回收。', P(['scan'], ['rc']));
 S('refs', '過關', '拿下來的候選，剛用過的放回去。', '<code>shrink_folio_list()</code> 逐一檢查鎖、writeback、參照、映射、dirty。', P(['scan'], ['in', 'folio']));
 S('swap', 'anon 換出', '沒有檔案可退的，先給它一個座位。', 'anon folio 先 <code>folio_alloc_swap()</code> 分一個槽，unmap 後寫出。', P(['wb'], ['disk']));
 S('freeze', '移出', '確定沒人用，原位留一張紙條。', '<code>__remove_mapping()</code> 把引用計數凍到 0，格子換成 shadow。', P(['drop'], ['xa']), '凍結');

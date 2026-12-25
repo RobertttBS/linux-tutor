@@ -9,10 +9,10 @@ const ENTRY = 'arch/arm64/kvm/hyp/entry.S', VEC = 'arch/arm64/kvm/hyp/hyp-entry.
 P.chapter({ series: __dirname + '/series.json', n: 2 })
 .recall('<p>上回用四樣東西組出一台機器：VM fd、vCPU fd、memory slot、<code>struct kvm_run</code>。<code>KVM_RUN</code> 一呼叫，guest 的指令就在真的 CPU 上跑。</p><p>這回看「換人」的那一刻。一顆 CPU 只有一套暫存器，host 和 guest 要怎麼輪流用？</p>')
 
-.section('給 hypervisor 一個比兩邊核心都高的位置', {
+.section('給 hypervisor 一個比兩邊 kernel 都高的位置', {
   goal: 'guest kernel 在它原本的特權層執行，而危險的動作仍然由 host 決定。',
   problem: '課本的做法是把 guest kernel 降到使用者權限，特權指令觸發 trap，再一條一條模擬。這要求所有敏感指令都會 trap，而且每次系統呼叫都要繞一圈。硬體能不能直接多給一層？' })
-.p('arm64 在 EL0（使用者）、EL1（核心）之上還有 <b>EL2</b>。guest 的 kernel 照常在 EL1。EL2 用一個暫存器 <code>HCR_EL2</code> 決定哪些事要擋下來交給 EL2。進 guest 時用的預設值：')
+.p('arm64 在 EL0（使用者）、EL1（kernel）之上還有 <b>EL2</b>。guest 的 kernel 照常在 EL1。EL2 用一個暫存器 <code>HCR_EL2</code> 決定哪些事要擋下來交給 EL2。進 guest 時用的預設值：')
 .code({ file: 'arch/arm64/include/asm/kvm_arm.h', fn: '#define HCR_GUEST_FLAGS', end: 'HCR_EL2_FMO | HCR_EL2_IMO | HCR_EL2_PTW', focus: { vm: 'HCR_EL2_TSC | HCR_EL2_TSW | HCR_EL2_TWE | HCR_EL2_TWI | HCR_EL2_VM', irq: 'HCR_EL2_FMO | HCR_EL2_IMO' } })
 .p('<code>VM</code> 打開第二層位址轉換（第 4 回）。<code>IMO</code>、<code>FMO</code> 讓實體中斷一律進 EL2，guest 擋不住。<code>TWI</code>、<code>TWE</code> 擋 <code>WFI</code>、<code>WFE</code>。<code>TSC</code> 擋 <code>SMC</code>。沒被擋的指令，guest 直接執行，沒有任何模擬。')
 .fig({ type: 'flow', id: 'el', title: '兩種配置：host 放在哪一層', nodes: [
@@ -39,15 +39,15 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
 
 .section('把昂貴的切換挪到很少發生的時刻', {
   goal: '每一次進出 guest 只換非換不可的暫存器。',
-  problem: 'host 和 guest 各有一套 EL1 系統暫存器、第二層頁表、timer、中斷控制器狀態。每次退出都全部換掉很慢。但多數退出只是處理一下就回去，host 的 user 程式根本沒機會跑。' })
-.p('KVM 分兩層：<b><code>vcpu_load</code> / <code>vcpu_put</code></b> 在 vCPU thread 放上或離開實體 CPU 時做；<b>world switch</b> 在每次進出 guest 時做。VHE 下 guest 的 EL1 系統暫存器和第二層頁表可以在 load 時就裝好，因為 host 在 EL2 用的是另一套：')
+  problem: 'host 和 guest 各有一套 EL1 系統暫存器、第二層 page table、timer、中斷控制器狀態。每次退出都全部換掉很慢。但多數退出只是處理一下就回去，host 的 user 程式根本沒機會跑。' })
+.p('KVM 分兩層：<b><code>vcpu_load</code> / <code>vcpu_put</code></b> 在 vCPU thread 放上或離開實體 CPU 時做；<b>world switch</b> 在每次進出 guest 時做。VHE 下 guest 的 EL1 系統暫存器和第二層 page table 可以在 load 時就裝好，因為 host 在 EL2 用的是另一套：')
 .code({ file: VSW, fn: 'void kvm_vcpu_load_vhe(struct kvm_vcpu *vcpu)', focus: { sys: '__vcpu_load_switch_sysregs(vcpu);', s2: '__load_stage2(vcpu->arch.hw_mmu);' } })
 .p('nVHE 做不到：host kernel 也在 EL1，暫存器只有一套。所以它在每次進出時完整地存取：')
 .code({ file: NSW, fn: 'int __kvm_vcpu_run(struct kvm_vcpu *vcpu)', from: 'mmu = kern_hyp_va(vcpu->arch.hw_mmu);', to: '__deactivate_traps(vcpu);', title: 'nVHE __kvm_vcpu_run()（節錄：中段）', skip: [['__hyp_vgic_restore_state(vcpu);', '__debug_switch_to_guest(vcpu);']],
   focus: { s2: '__load_stage2(mmu);', en: 'exit_code = __guest_enter(vcpu);', sv: '__sysreg_save_state_nvhe(guest_ctxt);' } })
 .fig({ type: 'table', id: 'cost', title: '什麼時候換什麼', cols: ['狀態', 'VHE', 'nVHE'], rows: [
     { cells: ['guest 的 EL1 系統暫存器', 'vcpu_load / put', '每次進出'] },
-    { cells: ['stage-2 頁表（VTTBR_EL2）', 'vcpu_load', '每次進入裝上，退出換回 host'] },
+    { cells: ['stage-2 page table（VTTBR_EL2）', 'vcpu_load', '每次進入裝上，退出換回 host'] },
     { cells: ['HCR_EL2 與例外向量', '每次進出', '每次進出'] },
     { cells: ['一般暫存器', '每次進出', '每次進出'] } ] })
 .p('浮點和向量暫存器更晚：先設 trap，guest 第一次用到時才換（lazy FP）。那次 trap 在 EL2 端就處理掉，直接回 guest。')
@@ -103,5 +103,5 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
 .verify('<p>兩種 CPU 各跑一次量測（<code>verify/run.sh ch24-world-b3 ch24-nvhe-b3</code>）：</p>' +
   '<pre>ch24 vhe kvm_arch_vcpu_ioctl_run  EL2 TGE=1 VM=0 vttbr_set=0 vbar=vectors\nch24 vhe __guest_enter            EL2 TGE=0 VM=1 vttbr_set=1 vbar=__kvm_hyp_vector\nch24 vhe __guest_exit             EL2 TGE=0 VM=1 vttbr_set=1 vbar=__kvm_hyp_vector\nch24 vhe handle_exit              EL2 TGE=1 VM=0 vttbr_set=1 vbar=vectors\nch24 nvhe kvm_arch_vcpu_ioctl_run EL1\nch24 nvhe handle_exit EL1</pre>' +
   '<p>對照目標：進 guest 前換掉了 <code>HCR_EL2</code> 和向量表，出來後換回來。VHE 全程在 EL2；nVHE 的 host 在 EL1。</p>')
-.next('CPU 回到 host 了，手上只有一個原因碼。下回看 KVM 怎麼決定：自己收掉再進去，還是回 user space。')
+.next('CPU 回到 host 了，手上只有一個原因碼。下回看 KVM 怎麼決定：自己收掉再進去，還是回使用者空間。')
 .emit();

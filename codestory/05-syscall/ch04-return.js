@@ -31,14 +31,14 @@ P.chapter({ series, n: 4 })
   { proof: 'lab 實測：seccomp filter 讓 <code>syscall(SYS_clock_gettime)</code> 回 <code>Operation not permitted</code>。' })
 
 .section('把所有待辦集中在唯一的出口', {
-  goal: '不管從系統呼叫、page fault 還是中斷回 user，待辦事項都在同一處做完。',
-  problem: '有些事只能在「即將回 user」時做：送訊號要改 user 的堆疊、換 CPU 要在不持任何 lock 時。事件可能在任何時刻發生。送的一方不能直接動別人的現場。' })
+  goal: '不管從系統呼叫、缺頁還是中斷回 user，待辦事項都在同一處做完。',
+  problem: '有些事只能在「即將回 user」時做：送訊號要改 user 的 stack、換 CPU 要在不持任何 lock 時。事件可能在任何時刻發生。送的一方不能直接動別人的現場。' })
 .p('做法是兩段式。送的一方設旗標。例如送訊號：<code>signal_wake_up_state()</code> 設 <code>TIF_SIGPENDING</code>，對方若在睡就叫醒，若正在別的 CPU 跑就送 IPI，逼它進一次 kernel：')
 .code({ file: 'kernel/signal.c', fn: 'void signal_wake_up_state(struct task_struct *t, unsigned int state)', focus: { f: 'set_tsk_thread_flag(t, TIF_SIGPENDING);', w: 'if (!wake_up_state(t, state | TASK_INTERRUPTIBLE))', k: 'kick_process(t);' } })
 .p('收的一方在出口檢查旗標：')
 .code({ file: C, fn: 'static __always_inline void arm64_syscall_exit_to_user_mode(struct pt_regs *regs)', focus: {
   off: 'local_irq_disable();', prep: 'syscall_exit_to_user_mode_prepare(regs);', mask: 'local_daif_mask();', out: 'exit_to_user_mode();' } })
-.p('中斷和 page fault 用的 <code>arm64_exit_to_user_mode()</code> 長得幾乎一樣。兩者都會走到通用的迴圈 <code>exit_to_user_mode_loop()</code>。')
+.p('中斷和缺頁用的 <code>arm64_exit_to_user_mode()</code> 長得幾乎一樣。兩者都會走到通用的迴圈 <code>exit_to_user_mode_loop()</code>。')
 .p('先<b>關中斷再讀旗標</b>是關鍵。若讀完「沒事」之後、返回之前中斷還開著，一個訊號可能剛好插進來，process 就帶著未處理的訊號回 user，直到下次進 kernel 才發現。關著中斷讀，IPI 會掛著，等 <code>eret</code> 後立刻觸發。', { walk: { href: '../../codeviz/05-syscall/write.html', label: '逐步看：一次 write() 從 svc 到 eret' } })
 .p('下圖比較兩種順序。訊號都在「讀完旗標、還沒返回」時到達，看 IPI 什麼時候被處理。')
 .fig({ type: 'timeline', id: 'lost',
@@ -69,18 +69,18 @@ P.chapter({ series, n: 4 })
 
 .section('一輪一輪清掉旗標', {
   goal: '回 user 的那一刻，沒有任何待辦旗標是舊的。',
-  problem: '處理待辦需要開中斷、可能睡覺（送訊號要寫 user 堆疊）。處理期間又可能有新事件。只檢查一次一定漏。' })
+  problem: '處理待辦需要開中斷、可能睡覺（送訊號要寫 user stack）。處理期間又可能有新事件。只檢查一次一定漏。' })
 .code({ file: G, fn: 'static __always_inline unsigned long __exit_to_user_mode_loop(struct pt_regs *regs,', skip: [['/*', '*/', 45, 48], ['if (ti_work & _TIF_UPROBE)', 'klp_update_patch_state(current);'], ['/*', '*/', 75, 79]], focus: {
   w: 'while (ti_work & EXIT_TO_USER_MODE_WORK_LOOP) {', on: 'local_irq_enable();', rs: { has: 'schedule();', refs: ['b-rs'] }, sg: { has: 'arch_do_signal_or_restart(regs);', refs: ['b-sg'] }, nr: { has: 'resume_user_mode_work(regs);', refs: ['b-nr'] }, again: 'ti_work = read_thread_flags();' } })
 .fig({ type: 'table', id: 'bits', title: 'arm64 的旗標（本回會用到的）', cols: ['bit', '旗標', '出口做什麼'], rows: [
   { id: 'b-sg', cells: ['0', '<code>SIGPENDING</code>', '送訊號'] },
   { id: 'b-rs', cells: ['1、2', '<code>NEED_RESCHED</code>（<code>_LAZY</code>）', '<code>schedule()</code>'] },
-  { id: 'b-nr', cells: ['3', '<code>NOTIFY_RESUME</code>', 'task_work、rseq 等回呼'] },
+  { id: 'b-nr', cells: ['3', '<code>NOTIFY_RESUME</code>', 'task_work、rseq 等 callback'] },
   { id: 'b-fp', cells: ['4', '<code>FOREIGN_FPSTATE</code>', '重新載入浮點暫存器'] } ] })
 .p('<code>0x18</code> 就是 bit 3 加 bit 4。bit 4 表示這顆 CPU 上的浮點暫存器內容不是目前任務的。context switch 不載入，也不靠 trap：回 user 前在出口呼叫 <code>fpsimd_restore_current_state()</code> 裝回去。')
 .p('迴圈尾端「關中斷、再讀旗標」，跟上一節的理由相同。讀到 0 才離開，離開時中斷是關的。')
 .aside('<p><code>NEED_RESCHED</code> 在出口處理只是其中一個搶佔點。<code>B1</code> 是 <code>CONFIG_PREEMPT=y</code>，kernel 裡被中斷打斷時也可能換掉（第 6 章）。</p>', { kind: 'deep' })
-.p('迴圈裡各項的順序不需要很講究，因為任何一項又產生新工作，下一輪都會接住。例如送訊號的過程中寫 user 堆疊而 page fault、睡了一覺，期間 <code>NEED_RESCHED</code> 被設起，下一輪就會 <code>schedule()</code>。')
+.p('迴圈裡各項的順序不需要很講究，因為任何一項又產生新工作，下一輪都會接住。例如送訊號的過程中寫 user stack 而缺頁、睡了一覺，期間 <code>NEED_RESCHED</code> 被設起，下一輪就會 <code>schedule()</code>。')
 .p('想在執行中的系統上觀察出口做了什麼：tracefs 的 <code>sched:sched_switch</code> 能看到切換，<code>signal:signal_deliver</code> 能看到訊號在哪個時間點交給 process（未在本教材的環境跑過）。')
 .conclude('<b>手法：「處理、再檢查」的迴圈配上關中斷的最後一次檢查</b>，沒有漏掉事件的空窗。',
   { proof: '第二次停下：<code>ti_work=0x8</code>，只剩 <code>NOTIFY_RESUME</code>。' })
@@ -92,11 +92,11 @@ P.chapter({ series, n: 4 })
 .code({ file: SIG, fn: 'void arch_do_signal_or_restart(struct pt_regs *regs)', from: 'continue_addr = regs->pc;', to: 'handle_signal(&ksig, regs);', title: 'arch_do_signal_or_restart()（節錄）', skip: [['/*', '*/', 1632, 1635], ['/*', '*/', 1647, 1650]], focus: {
   rv: 'retval = regs->regs[0];', f: 'forget_syscall(regs);', x0: { has: 'regs->regs[0] = regs->orig_x0;', refs: ['sig-x0'] }, pc: { has: 'regs->pc = restart_addr;', refs: ['sig-pc'] }, intr: 'syscall_set_return_value(current, regs, -EINTR, 0);' } })
 .p('它<b>先假設要重做</b>：<code>x0</code> 還原成 <code>orig_x0</code>，<code>pc</code> 往回 4，指向 <code>svc</code> 本身。取出訊號後發現 handler 沒設 <code>SA_RESTART</code>，再改回 <code>-EINTR</code> 和原本的 pc。')
-.p('接著 <code>handle_signal()</code> 在 user 堆疊上寫一個訊號框（保存目前的 <code>pt_regs</code>），再把 <code>pc</code> 改成 handler 位址。<code>eret</code> 就「回」到 handler。handler 返回時走 <code>rt_sigreturn</code> 系統呼叫，把存的現場裝回來。')
+.p('接著 <code>handle_signal()</code> 在 user stack 上寫一個訊號框（保存目前的 <code>pt_regs</code>），再把 <code>pc</code> 改成 handler 位址。<code>eret</code> 就「回」到 handler。handler 返回時走 <code>rt_sigreturn</code> 系統呼叫，把存的現場裝回來。')
 .p('下圖走完有 <code>SA_RESTART</code> 的情況。看 <code>pc</code> 每一步指到哪裡，以及倒回後的現場寄放在哪裡。')
 .fig({ type: 'anim', id: 'sig',
   title: '先跑 handler，再重做同一個 read()',
-  alt: 'pt_regs 的 pc 先倒回 svc，抄一份到 user 堆疊的訊號框，再改指 handler；handler 結束後訊號框裝回 pt_regs，CPU 重新執行 svc',
+  alt: 'pt_regs 的 pc 先倒回 svc，抄一份到 user stack 的訊號框，再改指 handler；handler 結束後訊號框裝回 pt_regs，CPU 重新執行 svc',
   width: 390, height: 330,
   legend: 'pt_regs 只畫 pc 和 x0；訊號框還存了其他暫存器、訊號遮罩和浮點狀態。例子是 read(fd, …) 睡在空的 pipe，handler 設了 SA_RESTART。程式碼取自不同函式，「…」是省略。',
   code: { cite: 'arch/arm64/kernel/signal.c', lines: [
@@ -120,7 +120,7 @@ P.chapter({ series, n: 4 })
     nx: { shape: 'box', x: 306, y: 104, w: 136, h: 40, label: 'svc 的下一條', tone: 'accent' },
     h: { shape: 'box', x: 306, y: 166, w: 136, h: 40, label: 'handler', tone: 'accent' },
     stk: { shape: 'box', x: 195, y: 280, w: 370, h: 76 },
-    st: { shape: 'text', x: 290, y: 280, label: 'user 堆疊', size: 14 },
+    st: { shape: 'text', x: 290, y: 280, label: 'user stack', size: 14 },
     sf: { shape: 'box', x: 100, y: 280, w: 164, h: 54, label: '訊號框', sub: 'pc＝svc，x0＝fd', tone: 'ok' } },
   edges: { 'pc-svc': { from: 'pc', to: 'svc' }, 'pc-nx': { from: 'pc', to: 'nx' }, 'pc-h': { from: 'pc', to: 'h' },
     'regs-sf': { from: 'regs', to: 'sf', label: '抄一份' }, 'sf-regs': { from: 'sf', to: 'regs', label: '裝回' } },
@@ -130,7 +130,7 @@ P.chapter({ series, n: 4 })
     { say: '訊號叫醒它，它回 -ERESTARTSYS（-512），寫進 x0。出口讀到這個值，user 不會看到。', line: 0, set: { x0: { sub: '-512', tone: 'red' } }, hot: ['x0'] },
     { say: '出口先假設要重做：x0 還原成 fd，取自進門時另外留的 orig_x0。', line: 1, set: { x0: { sub: 'fd', tone: 'plain' } }, hot: ['x0'] },
     { say: 'pc 減 4，倒回 svc 本身。現在的現場等於「還沒呼叫 read()」。', line: 2, set: { pc: { sub: 'svc' } }, show: ['pc-svc'], hide: ['pc-nx'], hot: ['pc', 'pc-svc'] },
-    { say: 'handler 設了 SA_RESTART，維持重做。kernel 把這份現場抄到 user 堆疊，叫訊號框。', line: 3, show: ['sf', 'regs-sf'], hot: ['sf', 'regs-sf'] },
+    { say: 'handler 設了 SA_RESTART，維持重做。kernel 把這份現場抄到 user stack，叫訊號框。', line: 3, show: ['sf', 'regs-sf'], hot: ['sf', 'regs-sf'] },
     { say: '現場有備份了，才改 pt_regs：pc 換成 handler，x0 換成訊號編號。回 user 就會執行 handler。', line: 4,
       set: { pc: { sub: 'handler', tone: 'warn' }, x0: { sub: '訊號編號', tone: 'warn' } }, show: ['pc-h'], hide: ['pc-svc', 'regs-sf'], hot: ['pc', 'pc-h'] },
     { say: 'handler 結束，發出系統呼叫 rt_sigreturn。kernel 把訊號框裝回 pt_regs。', line: 5,
@@ -138,7 +138,7 @@ P.chapter({ series, n: 4 })
     { say: '回到 user，CPU 再執行一次 svc，重新進 kernel。現場跟第 1 步一樣，read() 從頭來過。',
       set: { pc: { sub: 'svc 的下一條' } }, show: ['pc-nx'], hide: ['pc-svc', 'sf-regs', 'sf'], hot: ['svc', 'pc-nx'] } ],
 })
-.p('kernel 從頭到尾只改了 <code>pt_regs</code>，還有 user 堆疊上的那份備份。訊號框裡存的是<b>已經倒回</b>的 <code>pc</code>，所以 handler 一結束，<code>svc</code> 就自動重做。handler 自己不必呼叫 <code>rt_sigreturn</code>：它返回時會跳到 C library 或 vDSO 準備的一小段程式，由那段程式發出。')
+.p('kernel 從頭到尾只改了 <code>pt_regs</code>，還有 user stack 上的那份備份。訊號框裡存的是<b>已經倒回</b>的 <code>pc</code>，所以 handler 一結束，<code>svc</code> 就自動重做。handler 自己不必呼叫 <code>rt_sigreturn</code>：它返回時會跳到 C library 或 vDSO 準備的一小段程式，由那段程式發出。')
 .aside('<p><b>寫會睡覺的 driver 時的規則。</b><code>wait_event_interruptible()</code> 回非 0 時，把 <code>-ERESTARTSYS</code> 往上傳，不要自己改成 <code>-EINTR</code>，否則 <code>SA_RESTART</code> 失效。已經做了一部分（例如讀到幾個位元組）就回那個數字，不要回錯誤：重做會讓資料重複或遺失。</p>', { kind: 'warn' })
 .conclude('<b>手法：重做系統呼叫不需要任何特殊機制，把存好的 pc 往回一條指令就行。</b>',
   { proof: 'lab 實測：沒有 <code>SA_RESTART</code> → <code>read -&gt; -1 Interrupted system call</code>；有 → <code>read -&gt; 1</code>。' , cite: ['Documentation/kernel-hacking/hacking.rst', '``-ERESTARTSYS`` error. The system call entry code will switch back to'] })
@@ -148,7 +148,7 @@ P.chapter({ series, n: 4 })
   problem: '現在要做第 1 回的反向操作。順序有限制：還原通用暫存器之後就沒有空暫存器可用了，所以要用暫存器才能做的事必須先做。' })
 .code({ file: E, fn: 'SYM_CODE_START_LOCAL(ret_to_user)', end: 'SYM_CODE_END(ret_to_user)', title: 'ret_to_user', focus: { k: 'kernel_exit 0' } })
 .code({ file: E, fn: '.macro	kernel_exit, el', end: 'SYM_CODE_START_LOCAL(__swpan_entry_el1)', from: 'ldr	x23, [sp, #S_SP]', to: 'msr	sp_el0, x23', title: 'kernel_exit（節錄：還原 user sp）', focus: { a: { has: 'msr	sp_el0, x23', refs: ['q-sp'] } } })
-.p('<code>SP_EL0</code> 換回 user 的堆疊指標，<code>current</code> 從這裡開始不能用了。')
+.p('<code>SP_EL0</code> 換回 user 的 stack 指標，<code>current</code> 從這裡開始不能用了。')
 .p('往下幾行有一句註解「No kernel C function calls after this」。它在 <code>CONFIG_ARM64_PTR_AUTH</code> 區塊，理由是另一件事：這裡把指標驗證的 IA 金鑰換成 user 的，或停用。<code>B1</code> 的 kernel C 函式用 kernel 金鑰簽章和驗證返回位址，換掉金鑰後就不能再呼叫。這段只在有 address authentication 的 CPU 上生效。', { cite: ['arch/arm64/kernel/entry.S', 'No kernel C function calls after this.'] })
 .p('最後：')
 .code({ file: E, fn: '.macro	kernel_exit, el', end: 'SYM_CODE_START_LOCAL(__swpan_entry_el1)', from: 'msr	elr_el1, x21			// set up the return data', to: 'ldp	x28, x29, [sp, #16 * 14]', skip: [['ldp	x4, x5, [sp, #16 * 2]', 'ldp	x26, x27, [sp, #16 * 13]']], title: 'kernel_exit（節錄：裝回現場）', focus: { pc: { has: 'msr	elr_el1, x21', refs: ['q-pc'] }, ps: { has: 'msr	spsr_el1, x22', refs: ['q-ps'] }, x: { has: 'ldp	x0, x1, [sp, #16 * 0]', refs: ['q-x'] } } })

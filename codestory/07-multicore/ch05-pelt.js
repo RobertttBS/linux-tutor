@@ -113,7 +113,7 @@ P.chapter({ series, n: 5 })
   goal: 'task 換 CPU 後，舊 cfs_rq 扣掉它，新 cfs_rq 立刻加上它。',
   problem: '<code>cfs_rq</code> 的平均是上面所有實體的總和，包含睡著的。task 搬走後不處理，舊 CPU 要等衰減很久才顯得空，新 CPU 則顯得比實際閒，下一個 task 又被放過去。喚醒端此時沒拿舊 rq 的鎖，不能直接改舊 <code>cfs_rq</code>。' })
 .p('搬移分兩種。持著舊 rq 鎖搬（load balance）時，先把 <code>on_rq</code> 設成 <code>TASK_ON_RQ_MIGRATING</code> 再出隊，<code>dequeue_entity()</code> 當場用 <code>DO_DETACH</code> 把份量扣掉，不經過待扣區。喚醒端沒有舊 rq 的鎖，才需要下面這條延後扣除的路。', { cite: [FAIR, 'action |= DO_DETACH;'] })
-.p('第 1 回的 <code>set_task_cpu()</code> 會呼叫類別的回呼：')
+.p('第 1 回的 <code>set_task_cpu()</code> 會呼叫類別的 callback：')
 .code({ file: FAIR, fn: 'static void migrate_task_rq_fair(struct task_struct *p, int new_cpu)', focus: { c: 'if (!task_on_rq_migrating(p)) {', rm: { has: 'remove_entity_load_avg(se);', refs: ['mv-rm'] }, z: { has: 'se->avg.last_update_time = 0;', refs: ['mv-ts'] } } })
 .code({ file: FAIR, fn: 'static void remove_entity_load_avg(struct sched_entity *se)', focus: { l: 'raw_spin_lock_irqsave(&cfs_rq->removed.lock, flags);', u: 'cfs_rq->removed.util_avg	+= se->avg.util_avg;' } })
 .p(`不拿舊 rq 鎖，只把數字記到 ${r('mv-rm', '<code>removed</code> 這個待扣區')}（自己有一把小鎖）。舊 CPU 下次 <code>update_cfs_rq_load_avg()</code> 時${r('mv-s0', '一次扣掉')}。${r('mv-ts', '<code>last_update_time = 0</code>')} 是給新 CPU 的記號：入隊時看到 0，就用 <code>attach_entity_load_avg()</code> 把這個 task 的平均加進新的 <code>cfs_rq</code>。`, { cite: [FAIR, 'attach_entity_load_avg(cfs_rq, se);', 6035] })

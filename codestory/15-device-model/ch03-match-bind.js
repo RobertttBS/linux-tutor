@@ -64,7 +64,7 @@ P.chapter({ series, n: 3 })
   width: 390, height: 322,
   legend: '不按比例，畫的是兩邊剛好同時來。登記是把自己掛上 bus 的清單。',
   items: {
-    h1: { shape: 'text', x: 6, y: 16, label: '核心的做法：先登記，再掃', size: 14, anchor: 'start' },
+    h1: { shape: 'text', x: 6, y: 16, label: 'kernel 的做法：先登記，再掃', size: 14, anchor: 'start' },
     l1: { shape: 'text', x: 6, y: 48, label: '裝置', size: 14, anchor: 'start' },
     a1: { shape: 'bar', x: 58, y: 48, w: 54, h: 28, label: '登記', tone: 'plain' },
     a2: { shape: 'bar', x: 176, y: 48, w: 94, h: 28, label: '掃到 driver', tone: 'ok' },
@@ -86,7 +86,7 @@ P.chapter({ series, n: 3 })
 .p('只要有一邊先掃再登記，就可能兩邊都漏掉。這和 Ch7 第 2 回的「先檢查再宣告」是同一類錯誤。兩邊都掃到時，裝置鎖讓它們排隊，後到的看到已經有 driver 就放棄。')
 .p('掃裝置的函式跟上一節幾乎對稱，但有兩點不同。第一，錯誤一律吞掉回 <code>0</code>，因為這個 driver 配不上這顆裝置不代表配不上下一顆。第二，它拿鎖的位置在迴圈裡：')
 .code({ file: DD, fn: 'static int __driver_attach(struct device *dev, void *data)', from: '__device_driver_lock(dev, dev->parent);', fromNear: 1300, to: 'return 0;', toNear: 1312, focus: { l: '__device_driver_lock(dev, dev->parent);', p: 'driver_probe_device(drv, dev);' } })
-.p('<code>__device_driver_lock</code> 在裝置類型要求時（<code>need_parent_lock</code>，例如 USB 介面）先鎖 parent 再鎖裝置。非同步 probe 的 driver 走另一條分支：記下 <code>async_driver</code> 後丟給 async 執行緒。', { cite: [DD, 'if (dev->type && dev->type->need_parent_lock && parent)', 1044] })
+.p('<code>__device_driver_lock</code> 在裝置類型要求時（<code>need_parent_lock</code>，例如 USB 介面）先鎖 parent 再鎖裝置。非同步 probe 的 driver 走另一條分支：記下 <code>async_driver</code> 後丟給 async thread。', { cite: [DD, 'if (dev->type && dev->type->need_parent_lock && parent)', 1044] })
 .p('兩個方向最後都呼叫 <code>driver_probe_device()</code>，下一回拆開它。')
 .aside('<p>手動介面走同一套：寫 <code>/sys/bus/platform/drivers/X/bind</code> 呼叫 <code>device_driver_attach()</code>，寫 <code>unbind</code> 呼叫 <code>device_driver_detach()</code>。除錯時用它重跑 probe，不必重開機。</p>', { kind: 'note' })
 .conclude('<b>手法：兩個註冊方向各掃對方一次，「先公開自己再掃描」保證不漏</b>。',
@@ -108,8 +108,8 @@ P.chapter({ series, n: 3 })
 
 .section('讓對的驅動自動被載入', {
   goal: '裝置出現後，使用者空間知道要載入哪個 <code>.ko</code>。',
-  problem: 'driver 是 module 時，core 裡根本沒有它的程式。核心要把「我是什麼」告訴使用者空間，而 module 檔要能反查「我支援什麼」。' })
-.p('兩邊用同一種字串對上。裝置這邊，bus 的 <code>uevent</code> 回呼把 <code>MODALIAS</code> 放進事件：')
+  problem: 'driver 是 module 時，core 裡根本沒有它的程式。kernel 要把「我是什麼」告訴使用者空間，而 module 檔要能反查「我支援什麼」。' })
+.p('兩邊用同一種字串對上。裝置這邊，bus 的 <code>uevent</code> callback 把 <code>MODALIAS</code> 放進事件：')
 .code({ file: PF, fn: 'static int platform_uevent(const struct device *dev', focus: { of: 'rc = of_device_uevent_modalias(dev, env);', pf: 'add_uevent_var(env, "MODALIAS=%s%s", PLATFORM_MODULE_PREFIX, pdev->name);' } })
 .p('module 這邊，<code>MODULE_DEVICE_TABLE(of, …)</code> 讓建置工具把表轉成 <code>alias</code> 寫進 <code>.ko</code>。實驗 <code>match</code> 印出兩邊：')
 .p('<pre>$ cat /sys/bus/platform/devices/tutor-con/uevent\nOF_NAME=tutor-con\nOF_FULLNAME=/tutor-con\nOF_COMPATIBLE_0=tutor,con\nOF_COMPATIBLE_N=1\nMODALIAS=of:Ntutor-conT(null)Ctutor,con\n$ tr \'\\0\' \'\\n\' &lt;/con.ko | grep ^alias=\nalias=of:N*T*Ctutor,conC*\nalias=of:N*T*Ctutor,con</pre>')
@@ -136,7 +136,7 @@ P.chapter({ series, n: 3 })
   },
   edges: { a: { from: 'n1', to: 'n2' }, b: { from: 't1', to: 't2' }, d: { from: 'c1', to: 'c2' } }, hot: ['d'] })
 .p('對上型號就知道要載入哪個 <code>.ko</code>。載入之後，driver 註冊，再照第 3 節的路掃到這個裝置。')
-.conclude('<b>手法：讓可擴充的部分用宣告式的表格描述自己</b>，一份表同時給核心比對和給使用者空間查找。',
+.conclude('<b>手法：讓可擴充的部分用宣告式的表格描述自己</b>，一份表同時給 kernel 比對和給使用者空間查找。',
   { proof: '實驗 <code>match</code>（<code>apps/ch15-lab/output-match-b1.txt</code>）的 <code>MODALIAS</code> 和 <code>alias=of:N*T*Ctutor,con</code> 對得上。' })
 
 .verify('<p>總目標是「誰先出現都能配上」。實驗 <code>order</code> 先 <code>insmod con.ko</code>（裝置早已存在）再 <code>insmod sup.ko</code>，兩個都從 driver 端掃到裝置。開機量測 <code>ch15-probe-b1</code> 則是裝置出現時掃 driver。兩條路都走到 <code>really_probe()</code>。</p><pre>verify/run.sh ch15-probe-b1\ntools/module.sh apps/ch15-lab b1\ntools/vm.sh apps/ch15-lab/lab.sh match\ntools/vm.sh apps/ch15-lab/lab.sh order</pre>')

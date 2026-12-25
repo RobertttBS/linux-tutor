@@ -21,7 +21,7 @@ P.chapter({ series: __dirname + '/series.json', n: 3 })
 .conclude('<b>手法：已經有一份正確的結構時，整棵複製再改內容，比重新建構便宜。</b>',
   { proof: '原始碼的註解：「Use __mt_dup() to efficiently build an identical maple tree」。', cite: [MMAP, 'Use __mt_dup() to efficiently build an identical maple tree.'] })
 
-.section('跳過 page fault 補得回來的部分', {
+.section('跳過缺頁補得回來的部分', {
   goal: '整段都能靠 fault 重建的 VMA，不抄它的 page table。',
   problem: '常見的說法是「fork 複製整份 page table」。但讀自檔案、又沒被寫過的頁，子行程之後 fault 一次就能從 page cache 拿回來。哪些非複製不可？' })
 .p('每個 VMA 進 <code>copy_page_range()</code> 時，第一件事是問 <code>vma_needs_copy()</code>：')
@@ -130,7 +130,7 @@ P.chapter({ series: __dirname + '/series.json', n: 3 })
     'set_pte_at(mm, vmf->address, vmf->pte, entry);',
     'wp_page_reuse(vmf, folio);' ] },
   items: {
-    pt: { shape: 'text', x: 72, y: 22, label: '頁表項（PTE）', size: 14 },
+    pt: { shape: 'text', x: 82, y: 22, label: 'page table 項（PTE）', size: 14 },
     ft: { shape: 'text', x: 300, y: 22, label: '實體頁', size: 14 },
     pp: { shape: 'box', x: 72, y: 80, w: 120, h: 54, label: '父 PTE', sub: 'RW', tone: 'ok' },
     cp: { shape: 'box', x: 72, y: 200, w: 120, h: 54, label: '子 PTE', sub: 'RO', tone: 'warn' },
@@ -142,7 +142,7 @@ P.chapter({ series: __dirname + '/series.json', n: 3 })
     { say: 'fork 之前，只有父行程指向頁 A，可以直接寫。' },
     { say: 'fork 不複製頁 A。它先把父 PTE 改成唯讀。', line: 0, set: { pp: { sub: 'RO', tone: 'warn' } }, hot: ['pp'] },
     { say: '子行程拿到一份同樣唯讀的 PTE，兩邊共用頁 A。讀取不會觸發 fault。', line: 1, show: ['cp', 'cp-A'], hot: ['cp-A'] },
-    { say: '子行程寫入，權限不符，觸發 page fault。kernel 配置頁 B，並把 A 的內容複製過去。', line: 2, show: ['B'], hot: ['B'] },
+    { say: '子行程寫入，權限不符，觸發缺頁。kernel 配置頁 B，並把 A 的內容複製過去。', line: 2, show: ['B'], hot: ['B'] },
     { say: '子 PTE 改指頁 B，並且可寫。回到使用者空間重做剛才的寫入。', line: 3, show: ['cp-B'], hide: ['cp-A'],
       set: { cp: { sub: 'RW', tone: 'ok' }, B: { sub: '內容：子寫的' } }, hot: ['cp-B'] },
     { say: '父行程後來也寫入。頁 A 已經沒有別人在用，所以不複製，直接改回可寫，再寫進頁 A。', line: 4,

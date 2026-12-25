@@ -6,7 +6,7 @@ P.chapter({ series, n: 2 })
 .section('只等換指標之前就開始的讀者', {
   goal: '寫者知道要等哪些人，而且這個集合不會一直長大。',
   problem: '如果寫者等到「目前沒有任何讀者」，在忙碌的系統上這一刻可能永遠不來，因為新讀者一直進場。但新讀者拿到的是新指標，根本不需要等它們。' })
-.p('RCU 的定義是：<b>grace period（寬限期）是一段時間，長到所有在它開始之前就已經在臨界區裡的讀者都離開了。</b>之後才開始的讀者不算。')
+.p('RCU 的定義是：<b> 寬限期（寬限期）是一段時間，長到所有在它開始之前就已經在臨界區裡的讀者都離開了。</b>之後才開始的讀者不算。')
 .p('下圖有三個讀者。看寫者等了誰、沒等誰。')
 .fig({ type: 'anim', id: 'gp',
   title: '寬限期只等「換指標之前就在讀」的人',
@@ -162,18 +162,18 @@ P.chapter({ series, n: 2 })
 .conclude('<b>手法：用單調遞增的序號代表「世代」</b>，等待者只存一個目標值。', { proof: '第 3 回 GDB 量到寬限期開始時 <code>gp_seq &amp; 3 == 1</code>。', cite: ['kernel/rcu/rcu.h', 'This function returns the earliest value of the grace-period sequence number'] })
 
 .section('只要 kfree 的話不用寫 callback', {
-  goal: '最常見的回收寫成一行，而且模組卸載時不留下懸空的 callback。',
-  problem: '多數 callback 只做 <code>container_of</code> 加 <code>kfree</code>。每個使用者都寫一遍很囉唆。而且 callback 是函式指標：模組卸載後，還沒執行的 callback 會跳進已經消失的程式碼。' })
+  goal: '最常見的回收寫成一行，而且 module 卸載時不留下懸空的 callback。',
+  problem: '多數 callback 只做 <code>container_of</code> 加 <code>kfree</code>。每個使用者都寫一遍很囉唆。而且 callback 是函式指標：module 卸載後，還沒執行的 callback 會跳進已經消失的程式碼。' })
 .p('<code>kfree_rcu(ptr, rcu_member)</code> 只要告訴它 <code>rcu_head</code> 欄位叫什麼。它不帶函式指標，記下的是物件位址，所以可以成批釋放。', { cite: [UPD, 'define kfree_rcu(ptr, rhf) kvfree_rcu_arg_2(ptr, rhf)'] })
 .code({ file: UPD, fn: '#define kvfree_rcu_arg_2(ptr, kvrhf)', end: 'kvfree_call_rcu(___head, (void *) (___p));', focus: { chk: 'BUILD_BUG_ON(offsetof(typeof(*(ptr)), kvrhf) >= 4096);', call: 'kvfree_call_rcu(___head, (void *) (___p));' }, title: 'kfree_rcu() 展開（節錄）' })
-.p('用 <code>call_rcu()</code> 的模組，卸載時要<b>先擋掉新的 <code>call_rcu()</code></b>（停掉會登記的 thread、timer、中斷來源），再呼叫 <code>rcu_barrier()</code>，等<b>已經排隊的 callback 全部跑完</b>。<code>synchronize_rcu()</code> 不夠：寬限期結束不代表 callback 執行過了。', { cite: ['Documentation/RCU/rcubarrier.rst', 'does **not** imply synchronize_rcu()'] })
+.p('用 <code>call_rcu()</code> 的 module，卸載時要<b>先擋掉新的 <code>call_rcu()</code></b>（停掉會登記的 thread、timer、中斷來源），再呼叫 <code>rcu_barrier()</code>，等<b>已經排隊的 callback 全部跑完</b>。<code>synchronize_rcu()</code> 不夠：寬限期結束不代表 callback 執行過了。', { cite: ['Documentation/RCU/rcubarrier.rst', 'does **not** imply synchronize_rcu()'] })
 .fig({ type: 'table', id: 'pick', title: '怎麼選', cols: ['情境', '用', '注意'], rows: [
   { cells: ['可以睡、更新很少', '<code>synchronize_rcu()</code> 後自己清理', '最好讀，自帶流量控制'] },
   { cells: ['只是要釋放記憶體', '<code>kfree_rcu()</code>', '記憶體可能晚很久才真的還回去'] },
   { cells: ['不能睡、清理不只 kfree', '<code>call_rcu()</code>', 'callback 在 softirq；卸載要 <code>rcu_barrier()</code>'] },
   { cells: ['清理本身會睡', '<code>queue_rcu_work()</code>', '寬限期後在 workqueue 執行'] } ] })
 .aside('<p>B1 開了 <code>CONFIG_KVFREE_RCU_BATCHED</code>。<code>kvfree_call_rcu()</code> 先試著把物件放進 SLUB 的 per-CPU sheaf；不行就記到一個指標陣列，最久過 <code>5 * HZ</code> 才處理一批。所以看到 <code>kfree_rcu()</code> 過的記憶體還占著，不一定是洩漏。</p>', { kind: 'deep', title: '進階（可跳過）：kfree_rcu 的批次' })
-.conclude('<b>手法：把最常見的 callback 變成資料（一個位址）</b>，就能批次處理。', { proof: '<code>mode=async</code>：<code>kfree_rcu returned after 0 ms</code>；<code>rmmod</code> 時模組的 exit 先呼叫 <code>rcu_barrier()</code>，沒有任何警告。' })
+.conclude('<b>手法：把最常見的 callback 變成資料（一個位址）</b>，就能批次處理。', { proof: '<code>mode=async</code>：<code>kfree_rcu returned after 0 ms</code>；<code>rmmod</code> 時 module 的 exit 先呼叫 <code>rcu_barrier()</code>，沒有任何警告。' })
 
 .verify('<p><code>apps/ch10-lab/lab.sh b1</code> 的兩段輸出：</p><pre>ch10 reader: got val=1\nch10 writer: published val=2\nch10 reader: still val=1, unlock\nch10 writer: kfree old after 200 ms\n\nch10 writer: call_rcu returned after 0 ms\nch10 writer: kfree_rcu returned after 0 ms\nch10 reader: still val=1, unlock\nch10 callback: softirq=1 cpu=0, 208 ms after call_rcu</pre><p>對照總目標：寫者沒有任何讀者名單，兩種寫法都等到讀者離開才回收。callback 跑在哪顆 CPU、晚幾毫秒，每次不同。</p>')
 .next('這裡一直說「寬限期過了」。是誰在數？幾千顆 CPU 各自記的旗標怎麼彙整成一個答案，又不讓大家搶同一把鎖？下一回看 Tree RCU。')

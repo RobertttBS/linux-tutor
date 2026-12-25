@@ -12,9 +12,9 @@ P.chapter({ series, n: 5 })
   goal: '知道什麼 bug 用 KUnit 測，什麼用 kselftest。',
   problem: '有的錯在一個內部函式裡，使用者空間根本呼叫不到。有的錯在系統呼叫的行為上，要開 process、開檔案才看得到。一種框架很難兩邊都方便。' })
 .fig({ type: 'table', id: 'pick', title: '兩個主要框架', cols: ['', 'KUnit', 'kselftest'], rows: [
-    { cells: ['跑在哪', 'kernel 裡', 'user space 的程式或腳本'] },
-    { cells: ['看得到什麼', '內部函式和結構（white box）', 'syscall、<code>/proc</code>、<code>/sys</code> 等公開介面'] },
-    { cells: ['適合', '一個函式、一條錯誤路徑', '整個功能；新 syscall 都應該附'] },
+    { cells: ['跑在哪', 'kernel 裡', '使用者空間的程式或腳本'] },
+    { cells: ['看得到什麼', '內部函式和結構（white box）', '系統呼叫、<code>/proc</code>、<code>/sys</code> 等公開介面'] },
+    { cells: ['適合', '一個函式、一條錯誤路徑', '整個功能；新系統呼叫都應該附'] },
     { cells: ['程式放哪', '跟著子系統（例 <code>lib/tests/</code>）', '<code>tools/testing/selftests/</code>'] } ],
   caption: '依 Documentation/dev-tools/testing-overview.rst。' })
 .p('我們的 bug 在一個純計算的函式，用 KUnit。KASAN、lockdep 這類除錯功能不是「會通過」的測試，但可以開著跑上面兩種。',
@@ -82,7 +82,7 @@ Internal error: Oops: 0000000096000046 [#1]  SMP
 .aside('<p>oops 並非沒有代價。死掉的 thread 可能還拿著鎖、留著沒釋放的記憶體；後面的 case 照跑，但結果未必可信。而且 <code>panic_on_oops</code> 開著時整台會停。跑完本例，<code>/proc/sys/kernel/tainted</code> 是 266368，包含 out-of-tree module、oops、test 三個旗標。</p>', { kind: 'warn', title: '能繼續，不代表乾淨' })
 .p('case 本體之後，清理（suite 的 <code>exit</code> 和 <code>kunit_kmalloc()</code> 這類受管資源）在<b>另一條</b> thread 做。用 GDB 在開機時數：<code>B3</code> 內建的 list 測試有 39+18+8 = 65 個 case，到 <code>/init</code> 之前一共起了 130 條。',
   { cite: [KT, 'kunit_try_catch_init(try_catch,', 594] })
-.conclude('<b>手法：把可能失敗的工作放在可以丟棄的執行緒上</b>。',
+.conclude('<b>手法：把可能失敗的工作放在可以丟棄的 thread 上</b>。',
   { proof: 'GDB（<code>verify/run.sh ch25-kunit-b3</code>）：<code>comm=kunit_try_catch</code>、<code>threads created before init=130</code>。', cite: [TC, 'kunit_try_catch_thread'] })
 
 .section('不重編 kernel 就取得結果', {
@@ -111,12 +111,12 @@ Testing complete. Ran 1 tests: passed: 1`))
 
 .section('跑一組 kselftest 並讀懂它怎麼隔離', {
   goal: '編出 <code>core</code> 這組測試，在 QEMU 的 <code>B3</code> 上跑完。',
-  problem: 'syscall 的行為要從 user space 測。一個 case 改了自己的 fd table 或 crash，不能影響下一個。' })
+  problem: '系統呼叫的行為要從使用者空間測。一個 case 改了自己的 fd table 或 crash，不能影響下一個。' })
 .p('harness 的 <code>TEST(名稱) { ... }</code> 巨集定義一個函式，並用 constructor 在 <code>main()</code> 之前把它登記起來。執行時每個 case <b>fork 一個子行程</b>：')
 .code({ file: H, fn: 'static void __run_test(struct __fixture_metadata *f,', from: 'child = fork();', to: '__wait_for_test(t);', title: '__run_test()（節錄）',
   focus: { f: 'child = fork();', run: 't->fn(t, variant);', x: '_exit(t->exit_code);', w: '__wait_for_test(t);' } })
-.p('子行程跑測試本體、用結束碼回報。父行程用 <code>pidfd</code> 加 <code>poll()</code> 等，預設上限 30 秒。跟 KUnit 同一個想法，換成 user space 的隔離單位。', { cite: [H, '#define TEST_TIMEOUT_DEFAULT 30'] })
-.p('編譯要先產生給 user space 用的 kernel header。原始碼只讀，所以全部指到自己的目錄：')
+.p('子行程跑測試本體、用結束碼回報。父行程用 <code>pidfd</code> 加 <code>poll()</code> 等，預設上限 30 秒。跟 KUnit 同一個想法，換成使用者空間的隔離單位。', { cite: [H, '#define TEST_TIMEOUT_DEFAULT 30'] })
+.p('編譯要先產生給使用者空間用的 kernel header。原始碼只讀，所以全部指到自己的目錄：')
 .p(pre(`
 $ make -C $K O=$HOME/ch25-w/hdr ARCH=arm64 headers
 $ make -C $K/tools/testing/selftests O=$HOME/ch25-w/hdr ARCH=arm64 \\
@@ -141,7 +141,7 @@ ok 1 global.core_close_range
 ...
 # PASSED: 22 / 22 tests passed.
 # Totals: pass:22 fail:0 xfail:0 xpass:0 skip:0 error:0`))
-.p('<code>-t core_close_range</code> 只跑一個。結果還有 <code>SKIP</code>：核心沒開某個功能時，測試要跳過而不是失敗。看到 <code>skip:</code> 不是 0 時，先查為什麼。',
+.p('<code>-t core_close_range</code> 只跑一個。結果還有 <code>SKIP</code>：kernel 沒開某個功能時，測試要跳過而不是失敗。看到 <code>skip:</code> 不是 0 時，先查為什麼。',
   { cite: ['Documentation/dev-tools/kselftest.rst', "Don't cause the top-level \"make run_tests\" to fail if your feature is"] })
 .conclude('<b>手法：每個測試一個乾淨的隔離單位</b>，一個失敗不污染下一個。',
   { proof: '<code>close_range_test</code> 22/22、<code>unshare_test</code> 1/1，兩支 exit 0。' })

@@ -92,7 +92,7 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
 
 .section('把搬不動的記憶體關在同一區', {
   goal: '即使總空閒量很多，也盡量保住完整的大塊。',
-  problem: '有些頁搬得走：使用者行程的匿名頁可以複製到別處再改 page table。有些搬不走：核心用 <code>kmalloc</code> 拿的記憶體，到處都有指標指著它。一個搬不走的頁落在 2 MiB 的區塊中間，那 2 MiB 就永遠併不回去。這叫外部碎片化。' })
+  problem: '有些頁搬得走：使用者行程的匿名頁可以複製到別處再改 page table。有些搬不走：kernel 用 <code>kmalloc</code> 拿的記憶體，到處都有指標指著它。一個搬不走的頁落在 2 MiB 的區塊中間，那 2 MiB 就永遠併不回去。這叫外部碎片化。' })
 .p('Linux 把記憶體按 <code>pageblock</code>（B1 是 order 9，2 MiB）分區，每一區標一種 <b>migratetype</b>，空閒串列也分開。下圖兩列的「固定」一樣多，看散開和集中各毀掉幾塊：')
 .fig(FRAG)
 .p('搬不走的頁沒有變少，只是集中了，就多保住一塊完整的 2 MiB。型別有這幾種：')
@@ -101,7 +101,7 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
 .code({ file: PH, fn: 'static inline int gfp_migratetype(const gfp_t gfp_flags)', from: '/* Group based on mobility */', to: 'return (__force unsigned long)', title: 'gfp_migratetype()（節錄）', focus: { ret: 'return (__force unsigned long)' } })
 .p('自己的型別沒貨時，才借別人的。借的順序有一張表：')
 .code({ file: PA, fn: 'static int fallbacks[MIGRATE_PCPTYPES][MIGRATE_PCPTYPES - 1] = {', focus: { u: '[MIGRATE_UNMOVABLE]   = {', m: '[MIGRATE_MOVABLE]     = {', r: '[MIGRATE_RECLAIMABLE] = {' } })
-.p('借法分兩種，危害不同。<b>claim</b>：把整個 pageblock 改成自己的型別。<b>steal</b>：只拿一塊，區塊型別不變。核心先試 claim，因為 steal 會把搬不動的頁灑進可搬的區塊。')
+.p('借法分兩種，危害不同。<b>claim</b>：把整個 pageblock 改成自己的型別。<b>steal</b>：只拿一塊，區塊型別不變。kernel 先試 claim，因為 steal 會把搬不動的頁灑進可搬的區塊。')
 .code({ file: PA, fn: '__rmqueue(struct zone *zone, unsigned int order, int migratetype,', from: 'switch (*mode) {', to: 'return NULL;', title: '__rmqueue()（節錄：依碎片化風險由低到高嘗試）', skip: [['if (alloc_flags & ALLOC_CMA) {', '*mode = RMQUEUE_CMA;']],
   focus: { n: 'page = __rmqueue_smallest(zone, order, migratetype);', c: 'page = __rmqueue_claim(zone, order, migratetype, alloc_flags);', s: 'page = __rmqueue_steal(zone, order, migratetype);' } })
 .p('找到的空塊本身已經有一個 pageblock 那麼大時，claim 直接改型別，不看比例。比它小的才看比例：區塊裡「空的加上相容的」頁達到一半，整區才改型別。')

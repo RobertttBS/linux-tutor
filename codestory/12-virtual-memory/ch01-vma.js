@@ -9,16 +9,16 @@ const DOC = 'Documentation/mm/process_addrs.rst';
 
 P.chapter({ series: C.series, n: 1 })
 
-.section('讓核心記得哪些位址是合法的', {
-  goal: '對任一個使用者位址，核心能回答：它屬於哪一段、可以怎麼用、內容從哪裡來。',
+.section('讓 kernel 記得哪些位址是合法的', {
+  goal: '對任一個使用者位址，kernel 能回答：它屬於哪一段、可以怎麼用、內容從哪裡來。',
   problem: '課本的行程有 code、data、heap、stack 幾段，再加一張 page table。可是 page table 只能記「已經有實體頁」的翻譯。一段剛 <code>mmap</code> 的 1 GiB 記憶體一個頁都沒有，page table 是空的。合法性一定得記在別的地方。' })
-.p('每個位址空間有一個 <code>struct mm_struct</code>。同一行程的所有執行緒共用它。這一章會一直回到下面幾個欄位：')
+.p('每個位址空間有一個 <code>struct mm_struct</code>。同一行程的所有 thread 共用它。這一章會一直回到下面幾個欄位：')
 .code({ file: MT, fn: 'struct mm_struct {', from: 'struct maple_tree mm_mt;', to: 'struct rw_semaphore mmap_lock;', title: 'struct mm_struct（節錄）',
   skip: [['unsigned long mmap_base;', '#endif', 1232, 1239], ...C.comments(MT, 'struct maple_tree mm_mt;', 'struct rw_semaphore mmap_lock;', 1231), ['#ifdef CONFIG_MEMBARRIER', '#endif', 1242, 1251], ['/* MM CID related storage */', 'atomic_long_t pgtables_bytes;', 1264, 1270]],
   focus: { mt: { has: 'struct maple_tree mm_mt;', refs: ['mm-vma'] }, pgd: { has: 'pgd_t * pgd;', refs: ['mm-p0'] }, cnt: { has: 'int map_count;', refs: ['mm-vma'] }, lk: 'struct rw_semaphore mmap_lock;' } })
 .p(`${r('mm-vma', '<code>mm_mt</code>')} 是一棵 maple tree，裝著所有 VMA（virtual memory area，一段屬性相同的虛擬位址）。${r('mm-p0', '<code>pgd</code>')} 是 page table 的根，硬體查的是它。兩者記的東西不同：<b>VMA 記「應該是什麼」，page table 記「現在是什麼」。</b>`)
 .p('看後面四頁：PTE 同樣是空的，結果卻不一樣。')
-.fig({ type: 'tree', id: 'mm', title: '同樣是空的 PTE，要看 VMA 才知道合不合法', alt: '五個頁的位址，前四頁在 VMA 裡。第一頁已有 PTE，直接用；二到四頁 PTE 是空的但在 VMA 裡，碰到就補一頁；第五頁不在 VMA 裡，收到 SIGSEGV', width: 390, height: 312, legend: '只畫 5 頁。假設存取種類符合 VMA 的權限，而且第 5 頁不在堆疊下方（堆疊可以往下長）。', hot: ['a1', 'a2', 'a3', 'a4'], caption: 'page table 沒有翻譯，就會缺頁。這時才去查 VMA，決定補一頁還是送 SIGSEGV。',
+.fig({ type: 'tree', id: 'mm', title: '同樣是空的 PTE，要看 VMA 才知道合不合法', alt: '五個頁的位址，前四頁在 VMA 裡。第一頁已有 PTE，直接用；二到四頁 PTE 是空的但在 VMA 裡，碰到就補一頁；第五頁不在 VMA 裡，收到 SIGSEGV', width: 390, height: 312, legend: '只畫 5 頁。假設存取種類符合 VMA 的權限，而且第 5 頁不在 stack 下方（stack 可以往下長）。', hot: ['a1', 'a2', 'a3', 'a4'], caption: 'page table 沒有翻譯，就會缺頁。這時才去查 VMA，決定補一頁還是送 SIGSEGV。',
   items: {
     l1: { shape: 'text', x: 12, y: 16, label: 'VMA：這段位址應該是什麼', size: 14, anchor: 'start' },
     vma: { shape: 'bar', x: 12, y: 44, w: 288, h: 32, label: '可讀可寫，內容是全零', tone: 'accent' },
@@ -34,7 +34,7 @@ P.chapter({ series: C.series, n: 1 })
     r1: { shape: 'box', x: 193, y: 242, w: 214, h: 60, label: '缺頁', tone: 'accent', sub: '碰到哪一頁，補哪一頁' },
     r4: { shape: 'box', x: 343, y: 242, w: 66, h: 60, label: '收到', sub: 'SIGSEGV', tone: 'red' } },
   edges: { a0: { from: 'p0', to: 'r0' }, a1: { from: 'p1', to: 'r1' }, a2: { from: 'p2', to: 'r1' }, a3: { from: 'p3', to: 'r1' }, a4: { from: 'p4', to: 'r4' } } })
-.aside('<p>課本和舊書會說 VMA 用「串列加紅黑樹」管理。這棵樹在 7.4 是 maple tree，串列已經拿掉。maple tree 本身在 Ch2 第 5 回講過。</p><p><code>mm_struct</code> 有兩個引用計數。<code>mm_users</code> 是「有幾個人在用這個位址空間」。<code>mm_count</code> 是「這個結構還能不能釋放」。核心執行緒借用別人的 page table 時只加後者。</p>', { kind: 'deep' })
+.aside('<p>課本和舊書會說 VMA 用「串列加紅黑樹」管理。這棵樹在 7.4 是 maple tree，串列已經拿掉。maple tree 本身在 Ch2 第 5 回講過。</p><p><code>mm_struct</code> 有兩個引用計數。<code>mm_users</code> 是「有幾個人在用這個位址空間」。<code>mm_count</code> 是「這個結構還能不能釋放」。kernel thread 借用別人的 page table 時只加後者。</p>', { kind: 'deep' })
 .conclude('合法性記在 VMA 樹裡，不在 page table 裡。', { proof: '下面第三節量到：有 64 頁大小的合法區間，RSS 是 0 kB。' })
 
 .section('讓一段區間帶著自己的規則', {
@@ -46,7 +46,7 @@ P.chapter({ series: C.series, n: 1 })
 .p(`分成四類看。${r('v-range', '範圍')}是 <code>[vm_start, vm_end)</code>，左閉右開。${r('v-prot', '權限')}有兩份：<code>vm_flags</code> 是意圖（<code>VM_READ</code>、<code>VM_WRITE</code>、<code>VM_SHARED</code>），<code>vm_page_prot</code> 是寫 PTE 時用的硬體位元。${r('v-src', '來源')}是 <code>vm_ops</code> 加 <code>vm_file</code>。${r('v-anon', '反查')}用的 <code>anon_vma</code> 到第 5 回再講。`)
 .p('來源決定缺頁走哪條路。判斷「是不是匿名記憶體」的方法很直接：')
 .code({ file: 'include/linux/mm.h', fn: 'static inline bool vma_is_anonymous(', focus: { a: 'return !vma->vm_ops;' } })
-.p('沒有 <code>vm_ops</code> 就是匿名記憶體，缺頁時核心自己給零頁。有 <code>vm_ops</code> 就呼叫它的 callback 拿頁。driver 做 <code>mmap</code> 支援時，填的就是這個表。')
+.p('沒有 <code>vm_ops</code> 就是匿名記憶體，缺頁時 kernel 自己給零頁。有 <code>vm_ops</code> 就呼叫它的 callback 拿頁。driver 做 <code>mmap</code> 支援時，填的就是這個表。')
 .fig({ type: 'table', id: 'vf', cols: ['類別', '欄位', '缺頁時回答什麼'], rows: [
     { id: 'v-range', cells: ['範圍', 'vm_start、vm_end、vm_mm', '這個位址歸不歸我'] },
     { id: 'v-prot', cells: ['權限', 'vm_flags、vm_page_prot', '這種存取合不合法，PTE 要設哪些位元'] },
@@ -102,12 +102,12 @@ P.chapter({ series: C.series, n: 1 })
     d3: { shape: 'bar', x: 195, y: 256, w: 179, h: 28, label: 'rw-p', tone: 'accent' } },
   edges: {} })
 .p('最後一列的兩邊權限相同，但中間隔著洞，位址不相鄰，所以不能併。')
-.p('對寫 kernel code 的人，這裡的後果是：<b>VMA 指標不能跨過放鎖保存</b>。放掉鎖之後，別的執行緒可以把它切開、併掉、釋放。重新拿鎖就要重新查。')
+.p('對寫 kernel code 的人，這裡的後果是：<b>VMA 指標不能跨過放鎖保存</b>。放掉鎖之後，別的 thread 可以把它切開、併掉、釋放。重新拿鎖就要重新查。')
 .aside('<p>VMA 數量有上限。<code>mm/util.c</code> 的 <code>sysctl_max_map_count</code> 預設是 <code>DEFAULT_MAX_MAP_COUNT</code>（<code>USHRT_MAX</code> 減一個保留量）。大量交錯的 <code>mprotect</code> 會撞到它，得到 <code>ENOMEM</code>。</p>', { kind: 'deep' })
 .conclude('<b>手法：維持「一個物件內部屬性一致」的不變量，靠切割和合併，不靠在物件裡記例外清單。</b>', { proof: 'VMA 數依序是 1、3、1、2。', cite: ['mm/util.c', 'int sysctl_max_map_count __read_mostly = DEFAULT_MAX_MAP_COUNT;'] })
 
 .section('讓改帳的人和查帳的人不打架', {
-  goal: '有執行緒在改 VMA 時，其他執行緒不會看到改一半的區間。',
+  goal: '有 thread 在改 VMA 時，其他 thread 不會看到改一半的區間。',
   problem: '查 VMA 的人很多（每次缺頁），改 VMA 的人少（<code>mmap</code>、<code>munmap</code>、<code>mprotect</code>）。全部用一把鎖很簡單，但一個慢的 <code>mmap</code> 會擋住所有缺頁。' })
 .p('寫的一方要拿兩層鎖。第一層是整個位址空間的 <code>mmap_lock</code> 寫鎖，拿到時順便把一個序號加一（下圖叫它「總號」）：')
 .code({ file: LK, fn: 'static inline void mmap_write_lock(struct mm_struct *mm)', focus: { d: { has: 'down_write(&mm->mmap_lock);', refs: ['wl-mm'] }, s: { has: 'mm_lock_seqcount_begin(mm);', refs: ['wl-mm'] } } })
@@ -142,5 +142,5 @@ P.chapter({ series: C.series, n: 1 })
 .conclude('<b>手法：用一個世代序號批次解鎖。</b>上鎖逐一，解鎖一次，沒有「忘了解哪一個」的問題。', { proof: '<code>vma_end_write_all()</code> 只做 <code>mm_lock_seqcount_end()</code>，沒有走訪 VMA（序號繞回時除外）。', cite: [DOC, 'automatically when the mmap write lock is released'] })
 
 .verify('<p>跑 <code>tools/vm.sh apps/ch12-lab/run.sh vma</code>：</p><pre>ch12 vma after mmap: [0..256 rw-p] count=1\nch12 vma rss after mmap = 0 kB, size = 256 kB\nch12 vma after mprotect: [0..64 rw-p] [64..128 r--p] [128..256 rw-p] count=3\nch12 vma mprotect back: [0..256 rw-p] count=1\nch12 vma after munmap: [0..64 rw-p] [128..256 rw-p] count=2</pre><p>第 2 行對應「mmap 只記帳」。第 3 到 5 行對應切割、合併、挖洞。</p>')
-.next('帳記好了，實體頁一個都沒給。下回看第一次存取時發生什麼：CPU 丟出例外，核心要在很多執行緒同時 fault 的情況下找到正確的 VMA。')
+.next('帳記好了，實體頁一個都沒給。下回看第一次存取時發生什麼：CPU 丟出例外，kernel 要在很多 thread 同時 fault 的情況下找到正確的 VMA。')
 .emit();

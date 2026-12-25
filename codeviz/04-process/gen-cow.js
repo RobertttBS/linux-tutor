@@ -79,9 +79,9 @@ st('mtdup', '<code>dup_mmap()</code> 用 <code>__mt_dup()</code> 複製整棵 ma
   { short: '複製樹', simple: '先把位址區間的目錄整份複製。' }, (cvma = '樹的形狀已複製', { act: ['dupvma'], focus: ['cmm'] }));
 cvma = 'anon（新 VMA）'; C = [null, null, null];
 st('call', '第一個 VMA：配一個新的 <code>vm_area_struct</code>、接上 anon_vma，然後呼叫 <code>copy_page_range()</code>。',
-  { short: 'anon VMA', simple: '逐段處理，每段問要不要複製頁表。' }, { focus: ['cmm'] });
+  { short: 'anon VMA', simple: '逐段處理，每段問要不要複製 page table。' }, { focus: ['cmm'] });
 st('anon', '這段有 anon rmap，裡面的匿名頁沒有別的來源可以重建，回傳 <code>true</code>。',
-  { short: '要複製', simple: '匿名記憶體的頁表一定要複製。', ask: '匿名 VMA 的 page table 可不可以不複製，讓子行程 fault？', answer: '不行。匿名頁沒有檔案可以重讀。子行程的 PTE 如果是空的，fault 只會得到一頁全 0。' }, { focus: ['fork'] });
+  { short: '要複製', simple: '匿名記憶體的 page table 一定要複製。', ask: '匿名 VMA 的 page table 可不可以不複製，讓子行程 fault？', answer: '不行。匿名頁沒有檔案可以重讀。子行程的 PTE 如果是空的，fault 只會得到一頁全 0。' }, { focus: ['fork'] });
 
 T.phase('② fork：逐頁共用');
 for (let i = 0; i < 2; i++) {
@@ -95,12 +95,12 @@ for (let i = 0; i < 2; i++) {
   st('wrp', `父的 PTE 原本可寫，且這是 COW 映射：<code>wrprotect_ptes()</code> 把<b>父</b>的 PTE 改唯讀。`,
     { short: `唯讀 ${k}`, simple: '父行程自己也不能直接寫了。' }, { act: ['wrp'], focus: ['ppt'], tlb: '可能還有舊的 RW' });
   C[i] = { p: k, w: false };
-  st('setc', `把同一個唯讀值寫進子的 PTE。子和父指向同一個實體頁 ${k}。`, { short: `填 ${k}`, simple: '子行程的頁表指向同一頁。' }, { act: ['setc'], focus: ['cpt'], tlb: '可能還有舊的 RW' });
+  st('setc', `把同一個唯讀值寫進子的 PTE。子和父指向同一個實體頁 ${k}。`, { short: `填 ${k}`, simple: '子行程的 page table 指向同一頁。' }, { act: ['setc'], focus: ['cpt'], tlb: '可能還有舊的 RW' });
 }
 cvma = 'anon、file';
 st('call', '第二個 VMA：private 檔案映射。一樣複製 VMA，然後呼叫 <code>copy_page_range()</code>。', { short: 'file VMA', simple: '換下一段。' }, { focus: ['cmm'], tlb: '可能還有舊的 RW' });
 st('no', '這段沒有 anon rmap，也沒有 <code>VM_COPY_ON_FORK</code> 旗標：回傳 <code>false</code>。子的 PTE 留空，F 的引用計數不變。',
-  { short: '跳過', simple: '能從檔案讀回來的就不複製。', ask: '子行程第一次讀 file0 會發生什麼？', answer: '它的 PTE 是空的，會 page fault，再從 page cache 找到 F 填上。F 的計數在那時才增加。' }, { focus: ['fork'], tlb: '可能還有舊的 RW' });
+  { short: '跳過', simple: '能從檔案讀回來的就不複製。', ask: '子行程第一次讀 file0 會發生什麼？', answer: '它的 PTE 是空的，會缺頁，再從 page cache 找到 F 填上。F 的計數在那時才增加。' }, { focus: ['fork'], tlb: '可能還有舊的 RW' });
 st('flush', '解鎖父行程之前 <code>flush_tlb_mm(oldmm)</code>。父行程的舊「可寫」翻譯失效。',
   { short: 'flush', simple: '清掉舊的翻譯快取，唯讀才真的生效。', cite: [MMAP, 'flush_tlb_mm(oldmm);'] }, { act: ['flush'], focus: ['tlb'], tlb: '已清' });
 
@@ -128,7 +128,7 @@ st('put', `放掉兩個參考（舊 mapping 的和剛才暫拿的）：A 的計�
 
 T.phase('④ 父行程寫 A');
 st('wpcheck', '父寫 anon0：父的 PTE 還是唯讀，一樣 fault。A 沒有 exclusive 記號（fork 時清掉了）。',
-  { short: '父寫 A', simple: '另一方的頁表還是唯讀。' }, { act: ['rd'], focus: ['ppt', 'ram'] });
+  { short: '父寫 A', simple: '另一方的 page table 還是唯讀。' }, { act: ['rd'], focus: ['ppt', 'ram'] });
 st('moved', `引用計數是 ${F.A.ref}，沒有別人在用。把 A 的 anon rmap 移到父的 VMA。`,
   { short: '可重用', simple: '只剩自己在用，不必複製。', ask: '這次父行程會複製嗎？', answer: `不會。A 的 ref 是 ${F.A.ref}。` }, { act: ['rd'], focus: ['ram'] });
 F.A.excl = true; P[0].w = true;

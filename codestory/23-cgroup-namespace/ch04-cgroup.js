@@ -9,14 +9,14 @@ chapter(4)
   goal: '知道 cgroup、控制器、控制器狀態三個東西各是什麼。',
   problem: '限制一個行程容易，在 <code>task_struct</code> 放個欄位就好。容器要的是「這整群，包括以後生出來的，一共只能用這麼多」。群組還要能巢狀：機器分給服務，服務再分給工作。' })
 .p('<b>cgroup</b> 是一棵樹上的節點。cgroup v2 整個系統只有一棵樹，掛成 <code>cgroup2</code> 檔案系統：<code>mkdir</code> 建節點，寫 <code>cgroup.procs</code> 搬行程。')
-.p('<b>控制器</b>（subsystem）是管一種資源的模組：cpu、memory、pids、io。每個控制器在每個啟用它的 cgroup 上有自己的狀態物件。共同的開頭是 <code>struct cgroup_subsys_state</code>（下面叫 css）：')
+.p('<b>控制器</b>（subsystem）是管一種資源的 module：cpu、memory、pids、io。每個控制器在每個啟用它的 cgroup 上有自己的狀態物件。共同的開頭是 <code>struct cgroup_subsys_state</code>（下面叫 css）：')
 .code({ file: DEF, fn: 'struct cgroup_subsys_state {', from: 'struct cgroup *cgroup;', to: 'struct percpu_ref refcnt;', focus: { c: { has: 'struct cgroup *cgroup;', refs: ['cg'] }, ss: 'struct cgroup_subsys *ss;', ref: 'struct percpu_ref refcnt;' } })
 .p('控制器把 css 嵌在自己的大結構開頭附近，用 Ch2 的 <code>container_of</code> 走回去。記憶體控制器的是 <code>struct mem_cgroup</code>，CPU 的是 <code>struct task_group</code>。引用計數用 <code>percpu_ref</code>：平常各 CPU 加自己的計數，不搶同一條 cache line，要銷毀時才切成一般的原子計數。')
 .fig({ type: 'flow', id: 'obj', title: '一個 cgroup 和它的控制器狀態', nodes: [
   { id: 'cg', label: 'struct cgroup', sub: '樹上的節點', kind: 'mem', col: 2, row: 1 }, { id: 'mc', label: 'mem_cgroup', sub: '內含 css', kind: 'mem', col: 1, row: 2 },
   { id: 'tg', label: 'task_group', sub: '內含 css', kind: 'mem', col: 2, row: 2 }, { id: 'pc', label: 'pids_cgroup', sub: '內含 css', kind: 'mem', col: 3, row: 2 } ],
   edges: [ { from: 'cg', to: 'mc', kind: 'data', label: 'subsys[]' }, { from: 'cg', to: 'tg', kind: 'data' }, { from: 'cg', to: 'pc', kind: 'data' } ] })
-.conclude('<b>手法：框架定義一個小的共同結構，各模組嵌進自己的物件</b>，框架管樹和生命週期，模組管資源語意。', { proof: '<code>cg</code> 項目：<code>root subtree_control: cpu memory pids</code>，子節點的 <code>cgroup.controllers</code> 同樣三個。', cite: [DEF, 'struct cgroup_subsys_state {'] })
+.conclude('<b>手法：框架定義一個小的共同結構，各 module 嵌進自己的物件</b>，框架管樹和生命週期，module 管資源語意。', { proof: '<code>cg</code> 項目：<code>root subtree_control: cpu memory pids</code>，子節點的 <code>cgroup.controllers</code> 同樣三個。', cite: [DEF, 'struct cgroup_subsys_state {'] })
 
 .section('讓幾千個行程共用同一組指標', {
   goal: '<code>task_struct</code> 只用一個指標就能找到每個控制器的狀態。',
@@ -78,11 +78,11 @@ chapter(4)
   skip: [['* If the source or destination cgroup is frozen,', 'to_cset->dfl_cgrp);']], focus: { m: 'css_set_move_task(task, from_cset, to_cset, true);', p: 'put_css_set_locked(from_cset);' } })
 .p('需要的 <code>css_set</code> 在提交前就先找好或配好（preload），提交段裡不配置記憶體。')
 .aside('<p>記憶體控制器搬行程時<b>不搬已經記帳的頁</b>（v2）。先前配置的頁仍記在原本的 cgroup。所以容器啟動的正確順序是先把行程放進 cgroup，再讓它配置記憶體。</p>', { kind: 'warn' })
-.conclude('<b>手法：跨多個模組的狀態改動，用 can／cancel／commit 三個回呼。</b>', { proof: '未確認：寫一個 task 先配 24 MiB 再搬進新 cgroup，看新 cgroup 的 <code>memory.current</code> 是否接近 0。', cite: [DOC, 'Migrating a process across cgroups is a relatively expensive operation'] })
+.conclude('<b>手法：跨多個 module 的狀態改動，用 can／cancel／commit 三個 callback。</b>', { proof: '未確認：寫一個 task 先配 24 MiB 再搬進新 cgroup，看新 cgroup 的 <code>memory.current</code> 是否接近 0。', cite: [DOC, 'Migrating a process across cgroups is a relatively expensive operation'] })
 
 .section('讓刪掉的群組能真的消失', {
   goal: '<code>rmdir</code> 之後，不會因為它留下的資源而永遠占著記憶體。',
-  problem: '<code>rmdir</code> 要求 cgroup 裡沒有活的行程。但它配過的東西還在：讀過的檔案留在 page cache，核心物件還活著，各 CPU 上可能有人正拿著 css 的引用。' })
+  problem: '<code>rmdir</code> 要求 cgroup 裡沒有活的行程。但它配過的東西還在：讀過的檔案留在 page cache，kernel 物件還活著，各 CPU 上可能有人正拿著 css 的引用。' })
 .p('刪除分幾段，每段等一種人離開。<code>percpu_ref_kill_and_confirm()</code> 讓各 CPU 都看到「已死」，之後 <code>tryget_online</code> 會失敗。再經一個 RCU 寬限期後呼叫控制器的 <code>css_offline</code>。最後引用歸零才 <code>css_free</code>。')
 .fig({ type: 'flow', id: 'die', title: '一個 css 的下場', nodes: [
   { id: 'k', label: 'kill', sub: '不再發新引用', kind: 'code', col: 1, row: 1 }, { id: 'o', label: 'css_offline', sub: '把資源交給父層', kind: 'hook', col: 2, row: 1 },

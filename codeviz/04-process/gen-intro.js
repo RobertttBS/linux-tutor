@@ -6,7 +6,7 @@ const T = trace({ kind: 'intro', title: 'fork：誰被複製，誰被共用',
 T.panel({ id: 'map', type: 'diagram', title: '角色', layout: require('./layout') });
 const c = (s, simple, text, map, o) => T.step(null, text, { exec: 'concept', short: s, simple, ...o, P: { map } });
 c('位址空間', '每個行程有一份位址區間的目錄。', '<code>mm_struct</code> 持有一棵存 VMA 的 maple tree。VMA 說明哪段位址合法、能不能寫、背後是什麼。', { focus: ['pmm'] });
-c('page table', '頁表把虛擬位址對到實體頁，還記錄能不能寫。', '目錄是「應該怎樣」，page table 是「目前硬體看到的樣子」。page table 可以是空的，存取時 fault 再填。', { focus: ['ppt', 'ram'] });
+c('page table', 'page table 把虛擬位址對到實體頁，還記錄能不能寫。', '目錄是「應該怎樣」，page table 是「目前硬體看到的樣子」。page table 可以是空的，存取時 fault 再填。', { focus: ['ppt', 'ram'] });
 c('TLB', 'CPU 會快取翻譯結果。', '改了 PTE 的權限之後，必須讓 TLB 裡的舊內容失效。', { focus: ['tlb'] });
 c('fork', '建立子行程時複製目錄，不複製資料頁。', '<code>dup_mmap()</code> 複製 VMA，需要的部分複製 page table 並改唯讀。', { active: ['dupvma', 'wrp', 'setc'], focus: ['fork'] });
 c('寫入', '誰先寫，誰付複製的代價。', '寫唯讀的 COW 頁會 fault，<code>do_wp_page()</code> 決定複製或重用。', { active: ['cp', 'newpte'], focus: ['fault'] });

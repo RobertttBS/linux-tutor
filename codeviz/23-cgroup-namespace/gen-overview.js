@@ -3,7 +3,7 @@ const path = require('path');
 const { trace, code, VARIANT } = require('./project');
 const T = trace({ kind: 'overview', title: '一頁記憶體怎麼記到 cgroup 帳上',
   gist: '配到一頁之後要先記帳；記不進去就回收，還不行就在這一組裡挑行程終止。',
-  lanes: ['配置的行程', '回收與 OOM'], variant: VARIANT, scale: '示意值，非實測。', notes: ['只走匿名頁 page fault。page cache、slab、kmem 也會記帳，入口不同。'] });
+  lanes: ['配置的行程', '回收與 OOM'], variant: VARIANT, scale: '示意值，非實測。', notes: ['只走匿名頁缺頁。page cache、slab、kmem 也會記帳，入口不同。'] });
 const M = 'mm/memcontrol.c';
 code(T, {
   fault: ['mm/memory.c', 'static inline struct folio *folio_prealloc(struct mm_struct *src_mm,', 'folio_prealloc()'],
@@ -27,7 +27,7 @@ const P = (focus, active = [], values = {}) => ({ map: { focus, active, values }
 const st = (a, lane, short, simple, text, P_, extra) => T.step(a, text, Object.assign({ exec: 'narr', lane, short, simple, P: P_ }, extra));
 const drill = s => ({ page: 'charge.html', short: s, label: '逐步走一次' });
 T.phase('① 記帳');
-st('f', 0, '缺頁', '行程第一次碰一頁記憶體，核心配好一頁後先記帳。', '匿名頁缺頁要一個 4 KiB 頁時，<code>folio_prealloc()</code> 配到 folio 就呼叫 <code>mem_cgroup_charge()</code>。失敗就放掉這個 folio。（大頁走另一條配置路徑，一樣要記帳。）', P(['task'], ['call']));
+st('f', 0, '缺頁', '行程第一次碰一頁記憶體，kernel 配好一頁後先記帳。', '匿名頁缺頁要一個 4 KiB 頁時，<code>folio_prealloc()</code> 配到 folio 就呼叫 <code>mem_cgroup_charge()</code>。失敗就放掉這個 folio。（大頁走另一條配置路徑，一樣要記帳。）', P(['task'], ['call']));
 st('c', 0, '找帳本', '帳記在這個行程所屬的那一組。', '<code>charge_memcg()</code> 把記憶體控制器的狀態交給 <code>try_charge_memcg()</code>；root 組不記。', P(['try'], ['call']));
 st('s', 0, '預支', '手邊有預支的額度就直接用。', '<code>consume_stock()</code> 命中就結束，不碰任何全域計數。', P(['stock'], ['take']), { drill: drill('第一次') });
 st('p', 0, '加計數', '沒有預支就往計數器上加，每一層都要過。', '<code>page_counter_try_charge()</code> 沿父指標一路加，任一層超過 <code>max</code> 就退回。', P(['cg', 'top'], ['add', 'up'], { cg: 'usage+64 ≤ max' }));

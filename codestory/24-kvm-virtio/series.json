@@ -29,7 +29,7 @@
       {
         "id": "exit",
         "label": "exit 處理",
-        "sub": "誰能在核心裡收掉",
+        "sub": "誰能在 kernel 裡收掉",
         "kind": "code",
         "col": 3,
         "row": 1,
@@ -97,9 +97,9 @@
       "slug": "kvm-api",
       "title": "一個行程就是一台機器",
       "goal": "用 ioctl 組出一台只有記憶體和一顆 CPU 的虛擬機，讓它執行並印出字元。",
-      "done": "你能說出 VM fd、vCPU fd、memory slot、kvm_run 各管什麼，以及 guest 的一次裝置存取怎麼回到 user space。",
+      "done": "你能說出 VM fd、vCPU fd、memory slot、kvm_run 各管什麼，以及 guest 的一次裝置存取怎麼回到使用者空間。",
       "predict": {
-        "q": "guest 的「實體記憶體」放在哪裡？是核心另外保留一塊，還是別的東西？",
+        "q": "guest 的「實體記憶體」放在哪裡？是 kernel 另外保留一塊，還是別的東西？",
         "a": "就是 user 行程自己 mmap 的一段記憶體。user 告訴 KVM「guest 實體位址這一段，對應我這個虛擬位址那一段」，KVM 到 guest 真的碰到時才去找 page。"
       },
       "status": "written",
@@ -136,19 +136,19 @@
     {
       "n": 3,
       "slug": "exit-handling",
-      "title": "能在核心收掉就不要回 user space",
+      "title": "能在 kernel 收掉就不要回使用者空間",
       "goal": "讓每一次 guest 退出走到最短的處理路徑。",
       "done": "你能從 ESR 的原因碼追到 handler，並說出 MMIO、WFI、kick 各在哪一層收掉。",
       "predict": {
-        "q": "guest 寫一個裝置暫存器 1000 次。每次都回到 user space 要切換很多次。有沒有辦法一次都不回去，裝置程式還是知道 guest 寫了？",
-        "a": "有。先跟核心登記「這個位址被寫就把 eventfd 加一」。核心收下寫入、加計數、直接讓 guest 繼續。這叫 ioeventfd。"
+        "q": "guest 寫一個裝置暫存器 1000 次。每次都回到使用者空間要切換很多次。有沒有辦法一次都不回去，裝置程式還是知道 guest 寫了？",
+        "a": "有。先跟 kernel 登記「這個位址被寫就把 eventfd 加一」。kernel 收下寫入、加計數、直接讓 guest 繼續。這叫 ioeventfd。"
       },
       "status": "written",
       "minutes": 13,
       "conclusions": [
-        "KVM_RUN 在核心裡迴圈；handle_exit 回正值就直接再進 guest。",
+        "KVM_RUN 在 kernel 裡迴圈；handle_exit 回正值就直接再進 guest。",
         "手法：用以硬體原因碼為索引的函式指標表派工，預設值填滿整張表。",
-        "MMIO 先交給核心的 I/O bus，沒人認領才回 user space。",
+        "MMIO 先交給 kernel 的 I/O bus，沒人認領才回使用者空間。",
         "手法：先記「要做什麼」的旗標，在唯一的出口套用，多個處理路徑不各自改暫存器。",
         "手法：把「只需要通知」的寫入轉成 eventfd，生產者不等消費者。",
         "手法：短等就忙等，長等才睡；睡不睡由 guest 的 WFI 決定。",
@@ -168,12 +168,12 @@
       "status": "written",
       "minutes": 14,
       "conclusions": [
-        "stage-2 把「guest 的實體記憶體」變成另一層虛擬記憶體，guest 的頁表操作不必攔。",
+        "stage-2 把「guest 的實體記憶體」變成另一層虛擬記憶體，guest 的 page table 操作不必攔。",
         "用 memslot 查 IPA：查得到是記憶體，查不到的一般 load／store 是 MMIO。",
         "slot 外的存取只有一般 load／store 算 MMIO，其他注入錯誤或忽略。",
         "手法：借用行程既有的缺頁機制；拿鎖前先把會用到的記憶體備好。",
         "手法：序號加進行中計數的樂觀重試，不在拿頁時持鎖。",
-        "手法：用頁表權限當寫入偵測器，需要時寫保護、fault 時記錄、再放行。",
+        "手法：用 page table 權限當寫入偵測器，需要時寫保護、fault 時記錄、再放行。",
         "stage-2 的映射大小跟著 host 的 backing 走；VMM 的記憶體配置決定 guest 的缺頁成本。"
       ]
     },
@@ -185,7 +185,7 @@
       "done": "你能從寫 eventfd 追到 GIC 的 list register，並說出 virtual timer 為什麼不必每次存取都退出。",
       "predict": {
         "q": "host 想讓 guest 收到中斷。guest 正在另一顆 CPU 上跑，寫記憶體它看不到。該怎麼辦？",
-        "a": "先把中斷記在核心的資料結構裡，再用 IPI 把那顆 CPU 踢出 guest。下次進 guest 之前，把中斷寫進 GIC 的 list register，硬體就會讓 guest 收到。"
+        "a": "先把中斷記在 kernel 的資料結構裡，再用 IPI 把那顆 CPU 踢出 guest。下次進 guest 之前，把中斷寫進 GIC 的 list register，硬體就會讓 guest 收到。"
       },
       "status": "written",
       "minutes": 13,
@@ -226,6 +226,6 @@
   "lab": {
     "title": "一個旗標讓 512 次退出變 1 次",
     "html": "<p><code>apps/ch24-lab/kvmlab.c</code> 的 <code>fault</code> 情境讓 guest 寫 512 個 4K page，寫兩遍。<code>huge</code> 情境是同一段 guest 程式，只差 host 端一行 <code>madvise</code>：<code>MADV_HUGEPAGE</code> 或 <code>MADV_NOHUGEPAGE</code>。先猜兩個情境各有幾次 stage-2 fault，第二遍又是幾次。</p><pre>apps/ch24-lab/build.sh\napps/ch24-lab/run.sh fault huge</pre><p>再改一個地方：把 <code>kvmlab.c</code> 裡 <code>ioevent</code> 情境的 <code>KVM_IOEVENTFD</code> 拿掉（或直接跑 <code>noioevent</code>），看 1000 次 doorbell 走到哪裡。</p><pre>apps/ch24-lab/run.sh noioevent ioevent</pre>",
-    "answer": "<pre>ch24 [fault]\nch24   pass 1: stage-2 faults on 512 pages = 512\nch24   pass 2: stage-2 faults on 512 pages = 0\nch24 [huge]\nch24   pass 1: stage-2 faults on 512 pages = 1\nch24   pass 2: stage-2 faults on 512 pages = 0\nch24 [noioevent]\nch24   1000 doorbells: mmio_exit_kernel +0, mmio_exit_user +1000, eventfd count 0\nch24 [ioevent]\nch24   1000 doorbells: mmio_exit_kernel +1000, mmio_exit_user +0, eventfd count 1000</pre><p>第一遍每個 4K page 一次；第二遍映射已經在了。huge 情境裡 host 給的是一塊 2 MiB page，KVM 建一個 block 映射就蓋住全部 512 個。這依賴 host 配得到 huge page。ioeventfd 沒有減少「退出 guest」的次數，減少的是「回到 user space」的次數。</p>"
+    "answer": "<pre>ch24 [fault]\nch24   pass 1: stage-2 faults on 512 pages = 512\nch24   pass 2: stage-2 faults on 512 pages = 0\nch24 [huge]\nch24   pass 1: stage-2 faults on 512 pages = 1\nch24   pass 2: stage-2 faults on 512 pages = 0\nch24 [noioevent]\nch24   1000 doorbells: mmio_exit_kernel +0, mmio_exit_user +1000, eventfd count 0\nch24 [ioevent]\nch24   1000 doorbells: mmio_exit_kernel +1000, mmio_exit_user +0, eventfd count 1000</pre><p>第一遍每個 4K page 一次；第二遍映射已經在了。huge 情境裡 host 給的是一塊 2 MiB page，KVM 建一個 block 映射就蓋住全部 512 個。這依賴 host 配得到 huge page。ioeventfd 沒有減少「退出 guest」的次數，減少的是「回到使用者空間」的次數。</p>"
   }
 }

@@ -30,7 +30,7 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
 .p('編譯器在每次讀寫前插入檢查。邏輯是這樣（1 位元組版本）：')
 .code({ file: GE, fn: 'static __always_inline bool memory_is_poisoned_1(const void *addr)', focus: { r: 's8 shadow_value = *(s8 *)kasan_mem_to_shadow(addr);', z: 'if (unlikely(shadow_value)) {', last: 'return unlikely(last_accessible_byte >= shadow_value);' } })
 .p('<code>s8</code> 是<b>有號</b>的：<code>0xfc</code> 這類毒值是負數，「位元組序號 ≥ 負數」永遠成立，所以同一個比較同時處理了「部分可用」和「完全不可用」。')
-.p('用模組直接讀 shadow，看 <code>kmalloc(100)</code> 前後。下圖取尾端三格，看影子怎麼決定放行或報錯：')
+.p('用 module 直接讀 shadow，看 <code>kmalloc(100)</code> 前後。下圖取尾端三格，看影子怎麼決定放行或報錯：')
 .fig({ type: 'tree', id: 'obj', title: '一格 8 個位元組，影子記著前幾個能碰',
   alt: 'kmalloc(100) 的尾端三格。88 到 95 的影子是 00，96 到 103 是 04，104 到 111 是 fc。寫 p[99] 放行，寫 p[100] 和 p[104] 報錯',
   width: 390, height: 318, legend: '只畫尾端三格：前面 0～87 的影子都是 00，後面到 127 都是 fc。灰色是整格都不能碰的 redzone。序號從 0 算起，fc 當成有號數是 −4。',
@@ -43,7 +43,7 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
   edges: { a: { from: 'm0', to: 's0' }, b: { from: 'm1', to: 's1' }, c: { from: 'm2', to: 's2' } }, hot: ['s1'] })
 .p('影子是 <code>00</code> 時直接放行，不必比序號。')
 .conclude('<b>手法：另開一份縮小的影子資料描述本體</b>。1/8 的記憶體換到位元組等級的精確度。',
-  { proof: '模組讀到 <code>fc 00 00 … 00 04 fc fc fc fc</code>（從 <code>p-8</code> 起每 8 位元組一個值）。寫 <code>p[99]</code> 沒事，寫 <code>p[100]</code> 立刻回報 <code>slab-out-of-bounds</code>。', cite: [DOC, 'Generic KASAN dedicates 1/8th of kernel memory to its shadow memory (16TB'] })
+  { proof: 'module 讀到 <code>fc 00 00 … 00 04 fc fc fc fc</code>（從 <code>p-8</code> 起每 8 位元組一個值）。寫 <code>p[99]</code> 沒事，寫 <code>p[100]</code> 立刻回報 <code>slab-out-of-bounds</code>。', cite: [DOC, 'Generic KASAN dedicates 1/8th of kernel memory to its shadow memory (16TB'] })
 
 .section('讓釋放後的記憶體暫時不被重用', {
   goal: '釋放後的使用抓得到，而且報告說得出是誰釋放的。',
@@ -64,7 +64,7 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
 .p('扣住越久，抓到的機會越大；實際追一個 use-after-free 的過程在 Ch26 第 2 回。')
 .p('配置紀錄放在 KASAN 把格子放大後多出來的 <b>metadata</b> 裡，釋放紀錄通常就寫在已釋放的物件本身（call stack 內容存在另一個共用的 stack depot）。所以 <code>B2</code> 上每個 slab 物件都比 <code>B1</code> 佔更多記憶體，佈局也不同。這是「加了除錯選項 bug 就消失」的原因之一。')
 .conclude('<b>手法：延後重用，讓錯誤有時間被看見</b>。quarantine 有上限，間隔太久的 use-after-free 仍可能漏掉。',
-  { proof: '同一個模組 free 後立刻再 <code>kmalloc</code>：<code>B1</code> 拿到<b>同一個位址</b>（<code>same address after free+alloc: 1</code>），<code>B2</code> 是 <code>0</code>；<code>B2</code> 再讀舊指標回報 <code>slab-use-after-free</code>。', cite: [DOC, 'Generic KASAN is the only mode that delays the reuse of freed objects via'] })
+  { proof: '同一個 module free 後立刻再 <code>kmalloc</code>：<code>B1</code> 拿到<b>同一個位址</b>（<code>same address after free+alloc: 1</code>），<code>B2</code> 是 <code>0</code>；<code>B2</code> 再讀舊指標回報 <code>slab-use-after-free</code>。', cite: [DOC, 'Generic KASAN is the only mode that delays the reuse of freed objects via'] })
 
 .section('從報告的四個區塊讀出兇手', {
   goal: '一份報告看一遍，就知道哪行犯錯、物件是誰配的、誰放的。',
@@ -80,7 +80,7 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
 .code({ file: 'mm/kasan/report.c', fn: 'static void end_report(unsigned long *flags, const void *addr, bool is_write)', from: 'if (!test_bit(KASAN_BIT_MULTI_SHOT, &kasan_flags))', to: 'add_taint(TAINT_BAD_PAGE, LOCKDEP_NOW_UNRELIABLE);', title: 'end_report()（節錄）', focus: { w: 'check_panic_on_warn("KASAN");', t: 'add_taint(TAINT_BAD_PAGE, LOCKDEP_NOW_UNRELIABLE);' } })
 .aside('<p>要每次都報，開機加 <code>kasan_multi_shot</code>。要第一次就停機收 crash dump，用 <code>kasan.fault=panic</code>。同時要驗 lockdep 的路徑，先修掉 KASAN 報的問題再重開機。</p>', { kind: 'deep' })
 .conclude('讀報告的順序：<b>類型 → 犯錯點 → Freed by → Allocated by → 偏移</b>。只修第一份，重開機再跑。',
-  { proof: '模組對已釋放物件讀兩次，<code>dmesg</code> 只有一份 <code>BUG: KASAN</code>；<code>tainted=4128</code> = <code>B</code>（32）+ <code>O</code>（4096），並出現 <code>Disabling lock debugging due to kernel taint</code>。', cite: ['mm/kasan/report.c', '* Used to avoid reporting more than one KASAN bug unless kasan_multi_shot'] })
+  { proof: 'module 對已釋放物件讀兩次，<code>dmesg</code> 只有一份 <code>BUG: KASAN</code>；<code>tainted=4128</code> = <code>B</code>（32）+ <code>O</code>（4096），並出現 <code>Disabling lock debugging due to kernel taint</code>。', cite: ['mm/kasan/report.c', '* Used to avoid reporting more than one KASAN bug unless kasan_multi_shot'] })
 
 .section('知道哪些存取根本沒有被檢查', {
   goal: '沒有報告時，先想清楚犯錯的那次存取有沒有經過檢查。',
@@ -95,9 +95,9 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
     { cells: ['越界剛好落在另一個合法物件', '超過 redzone，shadow 是 00', '較難；看資料損毀型態'] },
     { cells: ['結構內欄位互相覆寫', '整個物件都是合法的', 'code review、<code>CONFIG_UBSAN_BOUNDS</code>'] },
     { cells: ['釋放很久後才使用', '已離開 quarantine 並重新配出', 'KFENCE 抽樣、重現時縮短距離'] } ] })
-.aside('<p>插入檢查有兩種形式。<code>CONFIG_KASAN_OUTLINE</code> 呼叫 <code>__asan_load*()</code>；<code>CONFIG_KASAN_INLINE</code> 把 shadow 比較直接展開在呼叫處，核心較大但較快。<code>B2</code> 是 inline，所以報告的 stack 裡看到的是 <code>__asan_report_store1_noabort</code>（只在比較失敗時呼叫）。</p>', { kind: 'deep' })
+.aside('<p>插入檢查有兩種形式。<code>CONFIG_KASAN_OUTLINE</code> 呼叫 <code>__asan_load*()</code>；<code>CONFIG_KASAN_INLINE</code> 把 shadow 比較直接展開在呼叫處，kernel 較大但較快。<code>B2</code> 是 inline，所以報告的 stack 裡看到的是 <code>__asan_report_store1_noabort</code>（只在比較失敗時呼叫）。</p>', { kind: 'deep' })
 .conclude('<b>工具的覆蓋範圍是它的一部分規格</b>。下結論「沒有記憶體錯誤」之前，確認那段程式碼有被插入檢查。',
-  { proof: '模組的 <code>poke()</code> 是一般 C 函式，寫入被抓到。作為對照，讀 shadow 的函式標了 <code>__no_sanitize_address</code>，它讀 shadow 記憶體不會被檢查。組語路徑的漏報本章沒有做實驗，未確認：可寫一段 inline assembly 做越界寫入比較。', cite: [DOC, 'generic ``noinstr`` one.'] })
+  { proof: 'module 的 <code>poke()</code> 是一般 C 函式，寫入被抓到。作為對照，讀 shadow 的函式標了 <code>__no_sanitize_address</code>，它讀 shadow 記憶體不會被檢查。組語路徑的漏報本章沒有做實驗，未確認：可寫一段 inline assembly 做越界寫入比較。', cite: [DOC, 'generic ``noinstr`` one.'] })
 
 .section('改成抽樣，讓檢查能常開', {
   goal: '在出貨的機器上也能偶爾抓到記憶體錯誤，幾乎不影響效能。',
@@ -118,7 +118,7 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
 .p('靠右放時要往下對齊 128，物件占 3968～4067，所以 <code>p[100]</code>～<code>p[127]</code> 落在右側 canary，也要到 <code>kfree</code> 才報。')
 .p('頁中沒被用到的位元組先填上固定的 <b>canary</b> 樣式。物件兩側都有：靠右放時，右邊仍可能因對齊剩下一段。所以同一類越界有兩種報告：<code>out-of-bounds write</code>（當場）或 <code>memory corruption</code>（<code>kfree</code> 時）。fault 的處理接在第 2 回的 <code>__do_kernel_fault()</code> 裡，報完解除保護、讓程式繼續跑。')
 .conclude('<b>手法：用抽樣換取常開</b>。單機抓到的機率低，靠長時間和大量機器累積。',
-  { proof: '模組連續 <code>kmalloc(100)</code> 並寫 <code>p[128]</code>：第 3 個抽中的物件 offset 是 3968，回報 <code>out-of-bounds write … 128B right of kfence-#235</code>；其餘 offset 0 的回報 <code>memory corruption</code>。', cite: ['Documentation/dev-tools/kfence.rst', 'performance overhead. Compared to KASAN, KFENCE trades performance for'] })
+  { proof: 'module 連續 <code>kmalloc(100)</code> 並寫 <code>p[128]</code>：第 3 個抽中的物件 offset 是 3968，回報 <code>out-of-bounds write … 128B right of kfence-#235</code>；其餘 offset 0 的回報 <code>memory corruption</code>。', cite: ['Documentation/dev-tools/kfence.rst', 'performance overhead. Compared to KASAN, KFENCE trades performance for'] })
 
 .section('看出抽樣工具什麼時候其實沒在抽', {
   goal: '沒有報告時，能分辨是沒有 bug，還是 KFENCE 根本沒有格子可用。',
@@ -127,10 +127,10 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
 .fig({ type: 'table', id: 'st', title: '同一個測試，兩種間隔', cols: ['', 'interval=1', 'interval=100'], rows: [
     { cells: ['載入前 currently allocated', '255（滿）', '47'] },
     { cells: ['skipped allocations (capacity)', '206 → 1398', '0'] },
-    { cells: ['模組抽中的次數', '0（三次開機有兩次）', '4（三次開機三次）'] } ] })
+    { cells: ['module 抽中的次數', '0（三次開機有兩次）', '4（三次開機三次）'] } ] })
 .code({ file: KF, fn: 'static void *kfence_guarded_alloc(struct kmem_cache *cache, size_t size, gfp_t gfp,', from: 'if (!meta) {', to: 'return NULL;', title: 'kfence_guarded_alloc()（節錄：沒有空格子）', focus: { c: 'atomic_long_inc(&counters[KFENCE_COUNTER_SKIP_CAPACITY]);' } })
 .fig({ type: 'table', id: 'pick', title: '怎麼選', cols: ['情境', '用'], rows: [
-    { cells: ['開發、CI、能重現的 bug', 'KASAN（另外的除錯核心）'], cls: 'ok' },
+    { cells: ['開發、CI、能重現的 bug', 'KASAN（另外的除錯 kernel）'], cls: 'ok' },
     { cells: ['正式環境、偶發、重現不出來', 'KFENCE 常開，收集報告'] },
     { cells: ['未初始化的讀取', 'KMSAN（KASAN、KFENCE 都不抓）。arm64 不支援 KMSAN，要在 x86_64 或 s390 上重現'] },
     { cells: ['資料競爭', 'KCSAN'] } ] })

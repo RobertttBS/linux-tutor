@@ -2,7 +2,7 @@
   "title": "Ch18 網路收發路徑",
   "subtitle": "每秒上百萬個封包，怎麼不被中斷淹沒，又讓同一套 stack 接上各種裝置",
   "gist": "封包只搬指標、不搬資料；中斷只叫人，工作用輪詢成批做；收的時候先併包，送的時候先排隊；最後把工作分給多顆 CPU。",
-  "intro": "<p>課本的模型是：網卡收到封包，發一次中斷，核心一層層把資料複製上去。這一章看 Linux 實際怎麼做。例子是 QEMU 的 <code>virtio_net</code> 網卡，它的 driver 短、路徑完整。版本是 Linux 7.4、arm64。</p><p>TCP 的狀態機和 socket 是下一章的事。這一章停在「IP 層拿到封包」和「封包交給網卡」。</p>",
+  "intro": "<p>課本的模型是：網卡收到封包，發一次中斷，kernel 一層層把資料複製上去。這一章看 Linux 實際怎麼做。例子是 QEMU 的 <code>virtio_net</code> 網卡，它的 driver 短、路徑完整。版本是 Linux 7.4、arm64。</p><p>TCP 的狀態機和 socket 是下一章的事。這一章停在「IP 層拿到封包」和「封包交給網卡」。</p>",
   "variant": "Linux 7.4（87b69755cfd3），arm64，build B3：CONFIG_VIRTIO_NET、CONFIG_RPS、CONFIG_BQL、CONFIG_NET_SCHED 開啟，HZ=250；CONFIG_PREEMPT_RT、CONFIG_DEBUG_NET 未開。QEMU TCG，2 vCPU，user 模式網路。",
   "map": {
     "type": "flow",
@@ -112,7 +112,7 @@
         "a": "配置時先讓資料起點往後退，前面留一段空位（headroom）。每加一層 header，就把資料起點往前移，寫進空位。收的時候反過來，起點往後移。"
       },
       "status": "written",
-      "minutes": 13,
+      "minutes": 14,
       "conclusions": [
         "描述和資料分開放。手法：把「常改的描述」和「可能被很多人看的內容」放在不同物件。",
         "加 header 是 data -= n; len += n;。手法：配置時就替之後的層預留空間，之後的操作就不會失敗、也不用複製。",

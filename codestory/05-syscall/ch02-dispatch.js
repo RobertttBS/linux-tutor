@@ -8,13 +8,13 @@ P.chapter({ series, n: 2 })
 
 .section('找出這次進來的原因', {
   goal: '同一個 sync 入口收到的各種例外，分到各自的處理函式。',
-  problem: 'user 來的 sync 例外不只系統呼叫：page fault、第一次用 SVE 指令、不合法指令、breakpoint 全走同一格向量。向量表只分到「sync」，細分要靠另一個資訊。' })
+  problem: 'user 來的 sync 例外不只系統呼叫：缺頁、第一次用 SVE 指令、不合法指令、breakpoint 全走同一格向量。向量表只分到「sync」，細分要靠另一個資訊。' })
 .p('硬體把原因寫在 <code>ESR_EL1</code>。最高的幾個 bit 叫 <b>EC</b>（Exception Class）。C 函式讀出來做 <code>switch</code>：')
 .code({ file: C, fn: 'asmlinkage void noinstr el0t_64_sync_handler(struct pt_regs *regs)', skip: [['case ESR_ELx_EC_SVE:', 'el0_bti(regs);']], focus: {
   esr: 'unsigned long esr = read_sysreg(esr_el1);', svc: { has: 'case ESR_ELx_EC_SVC64:', refs: ['e-svc'] }, da: { has: 'case ESR_ELx_EC_DABT_LOW:', refs: ['e-da'] }, fp: { has: 'case ESR_ELx_EC_FP_ASIMD:', refs: ['e-fp'] }, def: 'el0_inv(regs, esr);' } })
 .fig({ type: 'table', id: 'ec', cols: ['EC', '意思', '處理'], rows: [
   { id: 'e-svc', cells: ['<code>SVC64</code>（<code>0x15</code>）', 'user 執行了 <code>svc</code>', '系統呼叫'], cls: 'hot' },
-  { id: 'e-da', cells: ['<code>DABT_LOW</code>', 'user 讀寫資料時 fault', 'page fault（<code>do_mem_abort</code>）'] },
+  { id: 'e-da', cells: ['<code>DABT_LOW</code>', 'user 讀寫資料時 fault', '缺頁（<code>do_mem_abort</code>）'] },
   { id: 'e-ia', cells: ['<code>IABT_LOW</code>', 'user 取指令時 fault', '同上'] },
   { id: 'e-fp', cells: ['<code>FP_ASIMD</code>', '存取浮點暫存器被擋下', '正常不會發生：<code>do_fpsimd_acc()</code> 走到是 <code>BUG()</code>'] },
   { id: 'e-un', cells: ['<code>UNKNOWN</code>', '不認得的指令', '通常送 <code>SIGILL</code>'] } ],
@@ -27,7 +27,7 @@ P.chapter({ series, n: 2 })
 
 .section('讓 kernel 知道自己已經離開 user', {
   goal: '除錯與追蹤機制的狀態跟上實際情況，之後才打開中斷、呼叫一般的 C 程式。',
-  problem: 'kernel 裡有幾套系統在追蹤「這顆 CPU 現在在做什麼」：lockdep 記中斷開關、RCU 要知道 CPU 是不是在 user space、tracing 記事件。硬體切到 EL1 時它們不會自動知道。在更新完之前呼叫會用到這些系統的程式，結果是錯的。' })
+  problem: 'kernel 裡有幾套系統在追蹤「這顆 CPU 現在在做什麼」：lockdep 記中斷開關、RCU 要知道 CPU 是不是在使用者空間、tracing 記事件。硬體切到 EL1 時它們不會自動知道。在更新完之前呼叫會用到這些系統的程式，結果是錯的。' })
 .p('svc 這一支很短，順序就是重點：')
 .code({ file: C, fn: 'static void noinstr el0_svc(struct pt_regs *regs)', focus: {
   in: { has: 'arm64_syscall_enter_from_user_mode(regs);', refs: ['win-t1', 'win-k1'] }, irq: { has: 'local_daif_restore(DAIF_PROCCTX);', refs: ['win-t2', 'win-k2'] }, run: { has: 'do_el0_svc(regs);', refs: ['win-i2'] }, out: { has: 'arm64_syscall_exit_to_user_mode(regs);', refs: ['win-t3', 'win-k3', 'win-t4', 'win-k4'] } } })
@@ -118,7 +118,7 @@ P.chapter({ series, n: 2 })
   { id: 'n-and', fn: 'and w1, w1, w0', depth: 0, note: '索引被遮罩', cls: 'hot' },
   { id: 'n-ld', fn: 'ldr x1, [x2, x1, lsl #3] ; blr x1', depth: 0, note: '取函式指標並呼叫' } ] })
 .p('上面的指令是 <code>B1</code> 的 <code>invoke_syscall</code> 實際反組譯出來的。<code>0x1d9</code> 是 473，表的項數。')
-.p('<code>add_random_kstack_offset()</code> 讓每次系統呼叫的堆疊深度隨機偏移。<code>B1</code> 編進了這個功能但預設關閉（開機參數 <code>randomize_kstack_offset=on</code> 才開）。')
+.p('<code>add_random_kstack_offset()</code> 讓每次系統呼叫的 stack 深度隨機偏移。<code>B1</code> 編進了這個功能但預設關閉（開機參數 <code>randomize_kstack_offset=on</code> 才開）。')
 .aside('<p>表本身是編譯期產生的。先把每一格填成 <code>__arm64_sys_ni_syscall</code>，再用產生的標頭檔覆蓋有實作的號碼。沒實作的號碼因此不需要任何判斷。</p>', { kind: 'deep' })
 .code({ file: 'arch/arm64/kernel/sys.c', fn: 'const syscall_fn_t sys_call_table[__NR_syscalls] = {', end: '};', title: 'sys_call_table' })
 .conclude('<b>手法：凡是拿不可信的值當陣列索引，檢查之後再用 <code>array_index_nospec()</code> 夾一次。</b>寫 driver 的 ioctl 也一樣。',

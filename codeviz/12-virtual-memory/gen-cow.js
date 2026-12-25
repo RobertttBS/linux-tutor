@@ -77,7 +77,7 @@ st('excl', 1, '判斷', '子行程要寫：這張頁能直接給它嗎？', `假
 F1.ref++;
 st('hold', 1, '抓住舊頁', '放開鎖之前先抓住舊頁，免得它被釋放。', `<code>folio_get()</code>：refcount 變 ${F1.ref}。之後放掉 page table lock，才能做會睡的配置。`, { active: ['m1'], focus: ['f1.ref'] });
 Object.assign(F2, { used: true, ref: 1, map: 0, ex: 0, data: F1.data });
-st('cpy', 1, '配頁並複製', '配一張新頁，把內容抄過去。', '配置 F2 並 <code>__wp_page_copy_user()</code>。這時子的 PTE 仍指向 F1，其他執行緒照常讀得到。', { active: ['m2'], focus: ['f2.data'] });
+st('cpy', 1, '配頁並複製', '配一張新頁，把內容抄過去。', '配置 F2 並 <code>__wp_page_copy_user()</code>。這時子的 PTE 仍指向 F1，其他 thread 照常讀得到。', { active: ['m2'], focus: ['f2.data'] });
 pt1.pfn = null; tlb[1] = null;
 st('clr', 1, '先清再失效', '先把舊條目拿掉，讓所有 CPU 忘記舊翻譯。', '重新拿 <code>ptl</code>、確認 PTE 沒變之後 <code>ptep_clear_flush()</code>。PTE 暫時是空的。', { active: ['w1', 'i1'], focus: ['pt1.pfn', 't1.e'] },
   { deep: '直接覆寫成新 PFN 的話，不同 CPU 可能同時看到舊頁和新頁。這個順序叫 break-before-make。', cite: ['mm/memory.c', 'that left a window where the new PTE could be loaded into'] });

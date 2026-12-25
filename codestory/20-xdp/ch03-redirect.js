@@ -15,7 +15,7 @@ C.chapter(3)
 .recall('<p>driver 依回傳值處理 buffer。要非同步送出時，描述資訊寫進 headroom，成為 <code>xdp_frame</code>。</p>')
 
 .section('讓 helper 只記下目標，不動封包', {
-  goal: '程式指定目的地，實際搬動交給程式返回後的核心碼。',
+  goal: '程式指定目的地，實際搬動交給程式返回後的 kernel 碼。',
   problem: 'helper 在程式<b>執行中</b>被呼叫。程式之後還可能改封包，也可能最後回傳 <code>XDP_DROP</code>。在 helper 裡就送出是錯的。目標要暫存在哪裡，才不用拿鎖？' })
 .p('<code>bpf_redirect_map()</code> 轉給各 map 型別的 <code>map_redirect</code>，最後都到同一段共用碼：')
 .code({ file: FH, fn: 'static __always_inline long __bpf_xdp_redirect_map(struct bpf_map *map, u64 index,', from: 'ri = bpf_net_ctx_get_ri();', to: 'ri->map_type = map->map_type;',
@@ -64,11 +64,11 @@ C.chapter(3)
 
 .section('在 NAPI 結束前把批次送完', {
   goal: '沒有任何 frame 或 map 指標活過這一輪 poll。',
-  problem: 'bq 裡存著 frame；<code>ri</code> 和 bq 裡存著從 map 查到的目標指標。user space 可以隨時刪掉 map 裡的項目。核心碼沒有自己呼叫 <code>rcu_read_lock()</code>，這些指標憑什麼還有效？' })
+  problem: 'bq 裡存著 frame；<code>ri</code> 和 bq 裡存著從 map 查到的目標指標。使用者空間可以隨時刪掉 map 裡的項目。kernel 碼沒有自己呼叫 <code>rcu_read_lock()</code>，這些指標憑什麼還有效？' })
 .p('靠順序。driver <b>必須</b>在 <code>napi_complete_done()</code> 之前呼叫 <code>xdp_do_flush()</code>：')
 .code({ title: 'virtnet_poll（節錄）', file: VIO, fn: 'static int virtnet_poll(struct napi_struct *napi, int budget)', from: 'received = virtnet_receive(rq, budget, &xdp_xmit);', to: 'napi_complete = virtqueue_napi_complete(napi, rq->vq, received);',
   focus: { flush: 'xdp_do_flush();', done: 'napi_complete = virtqueue_napi_complete(napi, rq->vq, received);' } })
-.p('整個「查 map → 排入 → flush」都在同一次 poll、同一段 <code>local_bh_disable()</code> 裡。map 端刪除項目時要等 RCU grace period，所以指標在 flush 完成前不會被釋放。這個約定寫在 <code>filter.c</code> 的註解裡：')
+.p('整個「查 map → 排入 → flush」都在同一次 poll、同一段 <code>local_bh_disable()</code> 裡。map 端刪除項目時要等 RCU 寬限期，所以指標在 flush 完成前不會被釋放。這個約定寫在 <code>filter.c</code> 的註解裡：')
 .code({ file: FILTER, fn: 'void xdp_do_flush(void)', focus: { get: 'bpf_net_ctx_get_all_used_flush_lists(&lh_map, &lh_dev, &lh_xsk);', d: '__dev_flush(lh_dev);', c: '__cpu_map_flush(lh_map);', x: '__xsk_map_flush(lh_xsk);' } })
 .p('下圖比較 flush 放在 poll 裡和拖到 poll 之後，看舊項目什麼時候釋放：')
 .fig({ type: 'timeline', id: 'safe', title: 'flush 在 poll 裡做完，指標就不會過期',
@@ -122,5 +122,5 @@ C.chapter(3)
 .conclude('generic redirect 是相容性路徑，不能拿來推論 native 的行為或效能。', { proof: '讀碼依據如上；lab 只量了 native redirect。', cite: [DEV, 'bypass the qdisc layer and the', 5868] })
 
 .verify('<p>實測 E、F 組（<code>veth1</code> redirect 到 <code>veth2</code>，封包從對端 <code>veth3</code> 出來）：</p><pre>ch20 E redirect veth3 沒程式  程式看到 100，veth3 收到 0\nch20     trace xdp_redirect_err: … to_ifindex=6 err=-95 …\nch20 E redirect veth3 掛 PASS  程式看到 100，veth3 收到 100\nch20 F live frames 40 個  ret=0 程式看到 40，veth3 收到 40\nch20     trace xdp_devmap_xmit: … sent=16 …\nch20     trace xdp_devmap_xmit: … sent=16 …\nch20     trace xdp_devmap_xmit: … sent=8 …</pre><p>E 組一般送包時每次 flush 只有 1 個（<code>sent=1</code>），因為每送一個就觸發一次 NAPI。F 組用 <code>BPF_F_TEST_XDP_LIVE_FRAMES</code> 讓 40 個 frame 在同一段迴圈裡 redirect，批次才看得出來。批次大小取決於一次 poll 收到多少。</p><p><b>怎麼觀察。</b>redirect 失敗不會回報給程式，因為程式早就返回了。只能靠 tracepoint：</p><ul><li><code>xdp_redirect_err</code>：排入階段失敗，<code>err</code> 欄位說原因（<code>-95</code> 是目標不支援）。</li><li><code>xdp_devmap_xmit</code>：flush 時實際送出幾個、丟幾個。</li><li><code>xdp_cpumap_enqueue</code> 和 <code>xdp_cpumap_kthread</code>：跨 CPU 前後各一筆。</li></ul><p>成功的 <code>xdp_redirect</code> 只表示「排進去了」，不表示送到了。兩個 tracepoint 要一起看。</p>')
-.next('devmap 和 cpumap 都留在核心裡。第三種 map 是 xskmap：目標是一個 user space 的 socket。')
+.next('devmap 和 cpumap 都留在 kernel 裡。第三種 map 是 xskmap：目標是一個使用者空間的 socket。')
 .emit();

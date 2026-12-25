@@ -9,16 +9,16 @@ P.chapter({ series, n: 6 })
 .recall('上回說到，程式翻成機器碼，可以快速執行。可是暫存器和 stack 每次都從頭開始。要累積統計、要把事件交出去，資料得放在程式外面。')
 
 .section('用同一組介面裝各種資料結構', {
-  goal: '程式和 user space 用固定的操作存取 map，實作可以是任何結構。',
+  goal: '程式和使用者空間用固定的操作存取 map，實作可以是任何結構。',
   problem: '需要的結構很多：陣列、hash、per-CPU、佇列、環形緩衝。每一種都寫一套系統呼叫和 helper 是不可維護的。' })
 .p('每個 map 型別實作一張 <code>struct bpf_map_ops</code>。系統呼叫和 helper 都經過它：')
 .code({ file: 'include/linux/bpf.h', fn: 'struct bpf_map_ops {', from: '/* funcs callable from userspace and from eBPF programs */', to: 'void *(*map_lookup_percpu_elem)(struct bpf_map *map, void *key, u32 cpu);', title: 'struct bpf_map_ops（節錄）',
   focus: { l: 'void *(*map_lookup_elem)(struct bpf_map *map, void *key);', u: 'long (*map_update_elem)(struct bpf_map *map, void *key, void *value, u64 flags);' } })
 .p('注意 <code>lookup</code> 回傳的是<b>指向儲存區內部的指標</b>，不是複製品。程式直接讀寫它。這很快，但讓併發責任落在程式身上。')
-.p('程式裡的 map fd 只在載入時有意義。verifier 把它換成 map 的核心位址，並替 map 加一個引用，記進程式的 <code>used_maps</code>：')
+.p('程式裡的 map fd 只在載入時有意義。verifier 把它換成 map 的 kernel 位址，並替 map 加一個引用，記進程式的 <code>used_maps</code>：')
 .code({ file: V, fn: 'static int __add_used_map(struct bpf_verifier_env *env, struct bpf_map *map)', from: 'bpf_map_inc(map);', to: 'env->used_maps[env->used_map_cnt++] = map;', title: '__add_used_map()（節錄）', focus: { i: 'bpf_map_inc(map);' } })
 .fig({ type: 'flow', id: 'own', title: '誰握著 map', nodes: [
-    { id: 'u', label: 'user space 的 map fd', kind: 'note', col: 1, row: 1 },
+    { id: 'u', label: '使用者空間的 map fd', kind: 'note', col: 1, row: 1 },
     { id: 'p', label: 'prog->aux->used_maps', kind: 'mem', col: 2, row: 1 },
     { id: 'm', label: 'struct bpf_map', sub: 'refcnt', kind: 'mem', col: 1, row: 2, span: 2 } ],
   edges: [ { from: 'u', to: 'm', kind: 'data' }, { from: 'p', to: 'm', kind: 'data' } ],
@@ -34,7 +34,7 @@ P.chapter({ series, n: 6 })
 .p('統計常用 per-CPU 版本。每顆 CPU 一份，回傳自己那份：')
 .code({ file: AM, fn: 'static void *percpu_array_map_lookup_elem(struct bpf_map *map, void *key)', focus: { t: 'return this_cpu_ptr(array->pptrs[index & array->index_mask]);' } })
 .p('BPF 程式執行時不會換 CPU（<code>bpf_prog_run()</code> 開頭有 <code>cant_migrate()</code>），所以拿到的是自己那顆 CPU 的格子。但<b>不會換 CPU 不等於不會被插隊</b>。B3 是 <code>CONFIG_PREEMPT=y</code>。在 process context 跑的程式（例如 cgroup 掛載點只用 <code>rcu_read_lock_dont_migrate()</code>，以及 sleepable 程式）可以被搶佔。另一個 task 在同一顆 CPU 跑同一支程式，<code>*v += 1</code> 的讀改寫就可能互相蓋掉。中斷裡的程式用同一個 map 也一樣。加一的讀、加、寫中間被插隊會少算一次，見 Ch10 第 6 回。')
-.p('所以只有確定同一顆 CPU 上沒有人能插進這段讀改寫時，才用普通的 <code>+=</code>。不確定、可搶佔或 sleepable 時，用 <code>__sync_fetch_and_add()</code>。格子仍是每顆 CPU 一份，原子操作幾乎沒有跨 CPU 爭用。user space 讀它時拿到一個陣列，一顆 CPU 一格，自己加總。')
+.p('所以只有確定同一顆 CPU 上沒有人能插進這段讀改寫時，才用普通的 <code>+=</code>。不確定、可搶佔或 sleepable 時，用 <code>__sync_fetch_and_add()</code>。格子仍是每顆 CPU 一份，原子操作幾乎沒有跨 CPU 爭用。使用者空間讀它時拿到一個陣列，一顆 CPU 一格，自己加總。')
 .conclude('<b>手法：常寫、少讀的計數器用 per-CPU，讀的時候才彙總</b>（Ch10 的 per-CPU）。',
   { proof: '<code>run.sh maps</code>：執行 3 次後 <code>percpu cpu0=3</code>、<code>cpu1=0</code>。', cite: ['include/linux/filter.h', 'cant_migrate();', 796] })
 
@@ -97,8 +97,8 @@ P.chapter({ series, n: 6 })
 .conclude('lookup 回傳的指標<b>不會 fault</b>，但不保證仍屬於你查的那個 key。',
   { proof: '原始碼。重用的時序本章未實測：兩支程式分別跑在兩顆 CPU 上反覆刪插可確認。', cite: ['kernel/bpf/memalloc.c', '__llist_add(llnode, &c->free_llist);', 878] })
 
-.section('讓事件依序交給 user space，不複製兩次', {
-  goal: '程式產生變長事件，user space 依序讀到。',
+.section('讓事件依序交給使用者空間，不複製兩次', {
+  goal: '程式產生變長事件，使用者空間依序讀到。',
   problem: '每顆 CPU 一個緩衝區的舊做法浪費記憶體，事件順序也亂。先寫到 stack 再整包複製又多一次拷貝。' })
 .p('<code>BPF_MAP_TYPE_RINGBUF</code> 是所有 CPU 共用的一個環。介面分兩步：<code>reserve</code> 拿到環內的指標，填資料，再 <code>submit</code>。')
 .code({ file: RB, fn: 'static void *__bpf_ringbuf_reserve(struct bpf_ringbuf *rb, u64 size)', from: 'if (raw_res_spin_lock_irqsave(&rb->spinlock, flags))', to: 'return (void *)hdr + BPF_RINGBUF_HDR_SZ;',
@@ -137,23 +137,23 @@ P.chapter({ series, n: 6 })
 .conclude('<b>手法：鎖只管「劃地盤」，寫入和發布用旗標加記憶體順序。</b>',
   { proof: '<code>ch21-maps-b3</code>：reserve 後 <code>producer_pos=16 hdr-&gt;len=0x80000008</code>，commit 後 <code>hdr-&gt;len=0x8</code>。', cite: [RB, 'xchg(&hdr->len, new_len);'] })
 
-.section('讓讀者直接讀核心的緩衝區，又改不壞它', {
-  goal: 'user space 不靠系統呼叫就能讀事件，而且破壞不了核心的寫入位置。',
-  problem: '每讀一筆就做一次系統呼叫太貴。把緩衝區 mmap 出去就省掉了。但若使用者能改 <code>producer_pos</code> 或 header，核心的分配邏輯會被操縱。' })
+.section('讓讀者直接讀 kernel 的緩衝區，又改不壞它', {
+  goal: '使用者空間不靠系統呼叫就能讀事件，而且破壞不了 kernel 的寫入位置。',
+  problem: '每讀一筆就做一次系統呼叫太貴。把緩衝區 mmap 出去就省掉了。但若使用者能改 <code>producer_pos</code> 或 header，kernel 的分配邏輯會被操縱。' })
 .p('所以兩個位置放在不同的頁，可以給不同權限。可寫映射只准第一頁：')
 .code({ file: RB, fn: 'static int ringbuf_map_mmap_kern(struct bpf_map *map, struct vm_area_struct *vma)', focus: { w: 'if (vma->vm_flags & VM_WRITE) {', one: 'if (vma->vm_pgoff != 0 || vma->vm_end - vma->vm_start != PAGE_SIZE)' } })
-.p('第一頁只有 <code>consumer_pos</code>。其他頁唯讀。user space 就算亂改 <code>consumer_pos</code>，最多讓自己收不到資料或讀到舊資料。')
+.p('第一頁只有 <code>consumer_pos</code>。其他頁唯讀。使用者空間就算亂改 <code>consumer_pos</code>，最多讓自己收不到資料或讀到舊資料。')
 .p('libbpf 的消費迴圈是這個協定的另一半：')
 .code({ file: 'tools/lib/bpf/ringbuf.c', fn: 'static int64_t ringbuf_process_ring(struct ring *r, size_t n)', from: 'prod_pos = smp_load_acquire(r->producer_pos);', to: 'cons_pos += roundup_len(len);', title: 'ringbuf_process_ring()（節錄）',
   focus: { p: 'prod_pos = smp_load_acquire(r->producer_pos);', l: 'len = smp_load_acquire(len_ptr);', b: 'if (len & BPF_RINGBUF_BUSY_BIT)' } })
-.p('兩個 <code>acquire</code> 各配核心的一個釋放端。讀 <code>producer_pos</code> 配 <code>smp_store_release(&amp;rb-&gt;producer_pos, …)</code>。讀 <code>len</code> 配 <code>xchg(&amp;hdr-&gt;len, …)</code>：看到 BUSY 清掉時，資料一定寫完了。')
+.p('兩個 <code>acquire</code> 各配 kernel 的一個釋放端。讀 <code>producer_pos</code> 配 <code>smp_store_release(&amp;rb-&gt;producer_pos, …)</code>。讀 <code>len</code> 配 <code>xchg(&amp;hdr-&gt;len, …)</code>：看到 BUSY 清掉時，資料一定寫完了。')
 .p('下圖看兩件事：哪一頁能寫，以及跨過緩衝區尾端的記錄為什麼不用分兩段讀。')
 .fig({ type: 'tree', id: 'mm', title: '只有一頁能寫，資料頁接了兩次',
-  alt: 'user space 看到四頁：可寫的 consumer_pos、唯讀的 producer_pos、唯讀的資料、同一頁資料再接一次。一筆記錄的前半在資料頁尾端、後半在開頭，在 user space 的位址上卻相連',
+  alt: '使用者空間看到四頁：可寫的 consumer_pos、唯讀的 producer_pos、唯讀的資料、同一頁資料再接一次。一筆記錄的前半在資料頁尾端、後半在開頭，在使用者空間的位址上卻相連',
   width: 390, height: 344,
-  legend: '畫的是資料只有 1 頁的 ringbuf，不按比例。綠色是 user space 可以寫的，其他都唯讀。黃色是同一筆記錄。',
+  legend: '畫的是資料只有 1 頁的 ringbuf，不按比例。綠色是使用者空間可以寫的，其他都唯讀。黃色是同一筆記錄。',
   items: {
-    h1: { shape: 'text', x: 100, y: 16, label: 'user space 的位址', size: 13 },
+    h1: { shape: 'text', x: 100, y: 16, label: '使用者空間的位址', size: 13 },
     h2: { shape: 'text', x: 312, y: 16, label: '實際的頁', size: 13 },
     u0: { shape: 'box', x: 100, y: 56, w: 180, h: 48, label: 'consumer_pos', sub: '可以讀寫', tone: 'ok' },
     u1: { shape: 'box', x: 100, y: 114, w: 180, h: 48, label: 'producer_pos', sub: '唯讀' },
@@ -172,7 +172,7 @@ P.chapter({ series, n: 6 })
     f: { shape: 'text', x: 10, y: 330, label: '前半在頁尾、後半在頁首，讀起來卻連在一起。', size: 13, anchor: 'start' } },
   edges: { a: { from: 'u0', to: 'k0' }, b: { from: 'u1', to: 'k1' }, c: { from: 'u2', to: 'kt' }, d: { from: 'u3', to: 'kt' } },
   hot: ['r1', 'r2'] })
-.p('資料頁在虛擬位址上映射兩次，核心自己的位址也一樣。所以跨尾端的記錄，兩邊都可以當成連續的一段來讀寫。')
+.p('資料頁在虛擬位址上映射兩次，kernel 自己的位址也一樣。所以跨尾端的記錄，兩邊都可以當成連續的一段來讀寫。')
 .conclude('<b>手法：用頁權限劃出信任邊界</b>，讀寫端各只能改自己的位置。',
   { proof: '<code>lab.c</code> 只用一個可寫頁（consumer）加唯讀映射就讀出三筆記錄。', cite: [RB, 'smp_store_release(&rb->producer_pos, new_prod_pos);'] })
 

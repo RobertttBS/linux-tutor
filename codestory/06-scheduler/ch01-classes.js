@@ -10,7 +10,7 @@ P.chapter({ series: __dirname + '/series.json', n: 1 })
 .section('把不同的需求分開處理', {
   goal: '每一種排程需求有自己的資料結構和挑選規則，彼此不用比大小。',
   problem: '課本一次只講一種演算法：RR、priority、MLFQ。真實系統裡，音訊要在期限內跑到，編譯只要分得公平，沒事做時要有人讓 CPU 睡覺。一條公式很難同時滿足。我們需要什麼介面，讓多套演算法共存？' })
-.p('Linux 的答案是 <code>struct sched_class</code>：一張函式指標表。每一類排程器實作自己的 <code>enqueue_task</code>、<code>dequeue_task</code>、<code>pick_task</code>、<code>task_tick</code>。核心程式只透過這張表呼叫。fair class（一般行程用的那一類）的表長這樣：')
+.p('Linux 的答案是 <code>struct sched_class</code>：一張函式指標表。每一類排程器實作自己的 <code>enqueue_task</code>、<code>dequeue_task</code>、<code>pick_task</code>、<code>task_tick</code>。kernel 程式只透過這張表呼叫。fair class（一般行程用的那一類）的表長這樣：')
 .code({ file: 'kernel/sched/fair.c', fn: 'DEFINE_SCHED_CLASS(fair) = {', from: 'DEFINE_SCHED_CLASS(fair) = {', to: '.task_tick		= task_tick_fair,', title: 'fair_sched_class（節錄）', focus: {
     enq: '.enqueue_task		= enqueue_task_fair,', pick: '.pick_task		= pick_task_fair,', tick: '.task_tick		= task_tick_fair,' } })
 .p('一共有六個類別。每個 task 有一個 <code>p-&gt;sched_class</code> 指向其中一個，換 policy（<code>sched_setscheduler()</code>）就是換這個指標。')
@@ -22,7 +22,7 @@ P.chapter({ series: __dirname + '/series.json', n: 1 })
     { id: 'c-ext', cells: ['5', 'ext', 'BPF 排程器（第 6 回）', '由 BPF 程式決定'] },
     { id: 'c-idle', cells: ['6', 'idle', '每顆 CPU 的 idle task', '永遠是它'] } ] })
 .aside('<p><code>SCHED_IDLE</code> policy 跟 idle class 是兩回事。前者是 fair class 裡權重很小的 task，仍會跑。後者是沒有任何 task 可跑時的佔位者。</p>', { kind: 'warn' })
-.conclude('<b>手法：用一張函式指標表當外掛介面</b>，新的排程策略不用改核心迴圈。',
+.conclude('<b>手法：用一張函式指標表當外掛介面</b>，新的排程策略不用改 kernel 迴圈。',
   { proof: '7.4 有 <code>DEFINE_SCHED_CLASS</code> 定義的 stop、dl、rt、fair、ext、idle 六個類別；<code>B1</code> 沒有開 ext，vmlinux 裡剩五個。', cite: [[H, '#define DEFINE_SCHED_CLASS(name)']] })
 
 .section('讓優先序就是記憶體位址順序', {
@@ -145,7 +145,7 @@ P.chapter({ series: __dirname + '/series.json', n: 1 })
 
 .section('認清每個類別都在同一把鎖下工作', {
   goal: '改任何一個排程類別時，知道呼叫者已經替你拿了什麼鎖、切換路徑怎麼把它們串起來。',
-  problem: '函式指標表很好外掛，但 runqueue 是多顆 CPU 共同讀寫的資料。每個回呼能假設什麼？' })
+  problem: '函式指標表很好外掛，但 runqueue 是多顆 CPU 共同讀寫的資料。每個 callback 能假設什麼？' })
 .p('<code>__schedule()</code> 先拿目前 CPU 的 runqueue lock（<code>rq_lock</code>），之後整段挑選和切換都在鎖裡，中斷關著。要睡覺的 task 先移出，再挑下一個：')
 .code({ file: CORE, fn: 'static void __sched notrace __schedule(int sched_mode)', from: '} else if (!preempt && prev_state) {', to: 'next = pick_next_task(rq, &rf);', title: '__schedule()（節錄）', focus: { b: { has: 'try_to_block_task(rq, prev, &prev_state,', refs: ['s-b'] }, p: { has: 'next = pick_next_task(rq, &rf);', refs: ['s-p'] } } })
 .fig({ type: 'chain', id: 's', items: [
@@ -154,7 +154,7 @@ P.chapter({ series: __dirname + '/series.json', n: 1 })
     { id: 's-p', fn: 'pick_next_task()', depth: 0, note: '各類別的 pick_task', cls: 'hot' },
     { id: 's-c', fn: 'context_switch()', depth: 0, note: '鎖交給下一個 task 放' } ] })
 .p('注意 <code>preempt</code> 這個參數：被搶佔時（<code>SM_PREEMPT</code>）即使 <code>__state</code> 不是 0 也不移出。task 可能剛把自己標成睡眠、還沒檢查條件就被搶走。')
-.aside('<p>寫類別回呼時的規則：<code>enqueue_task</code>、<code>dequeue_task</code>、<code>pick_task</code> 進來時 rq lock 已經拿著，不能睡眠。要碰別顆 CPU 的 rq，得照固定順序拿兩把鎖。<code>lockdep_assert_rq_held()</code> 是檢查手段，開 <code>CONFIG_LOCKDEP</code> 的 build 會抓到。</p>', { kind: 'warn' })
+.aside('<p>寫類別 callback 時的規則：<code>enqueue_task</code>、<code>dequeue_task</code>、<code>pick_task</code> 進來時 rq lock 已經拿著，不能睡眠。要碰別顆 CPU 的 rq，得照固定順序拿兩把鎖。<code>lockdep_assert_rq_held()</code> 是檢查手段，開 <code>CONFIG_LOCKDEP</code> 的 build 會抓到。</p>', { kind: 'warn' })
 .conclude('<b>手法：用一把 per-CPU 鎖保護整個排程決策</b>，每個類別不必自己同步。',
   { proof: '<code>__resched_curr()</code> 開頭是 <code>lockdep_assert_rq_held(rq);</code>。', cite: [[CORE, 'rq_lock(rq, &rf);', 7300], [CORE, 'lockdep_assert_rq_held(rq);', 1229]] })
 

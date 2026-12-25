@@ -3,17 +3,17 @@ const { r, chapter } = require('./_common');
 const NSH = 'include/linux/nsproxy.h', NSC = 'kernel/nsproxy.c', FORK = 'kernel/fork.c', PID = 'kernel/pid.c', PIDH = 'include/linux/pid.h', PNS = 'kernel/pid_namespace.c';
 
 chapter(1)
-.section('找出容器在核心裡是什麼', {
+.section('找出容器在 kernel 裡是什麼', {
   goal: '知道要到哪些結構裡找「這個行程看到的世界」。',
-  problem: '課本用虛擬機講隔離：每個客戶機有自己的核心。容器沒有自己的核心。那麼「這個容器」在核心裡是哪個結構？' })
-.p('答案是<b>沒有這個結構</b>。核心只提供幾種互相獨立的「名稱空間」(namespace)。一個 namespace 是某一類全域名稱的一份獨立版本，例如主機名稱、掛載表、網路介面、PID。行程指到哪一份，就看到哪一份。指標大多集中在 <code>struct nsproxy</code>：')
+  problem: '課本用虛擬機講隔離：每個客戶機有自己的 kernel。容器沒有自己的 kernel。那麼「這個容器」在 kernel 裡是哪個結構？' })
+.p('答案是<b>沒有這個結構</b>。kernel 只提供幾種互相獨立的「名稱空間」(namespace)。一個 namespace 是某一類全域名稱的一份獨立版本，例如主機名稱、掛載表、網路介面、PID。行程指到哪一份，就看到哪一份。指標大多集中在 <code>struct nsproxy</code>：')
 .code({ file: NSH, fn: 'struct nsproxy {', focus: {
   uts: { has: 'struct uts_namespace *uts_ns;', refs: ['t-uts'] }, ipc: { has: 'struct ipc_namespace *ipc_ns;', refs: ['t-ipc'] },
   mnt: { has: 'struct mnt_namespace *mnt_ns;', refs: ['t-mnt'] }, pid: { has: 'struct pid_namespace *pid_ns_for_children;', refs: ['t-pid'] },
   net: { has: 'struct net 	     *net_ns;', refs: ['t-net'] }, cg: { has: 'struct cgroup_namespace *cgroup_ns;', refs: ['t-cg'] },
   cnt: 'refcount_t count;' } })
 .p('<code>task_struct</code> 只有一個指標 <code>nsproxy</code>。所有 namespace 都相同的 task 共用同一個 <code>nsproxy</code>，<code>count</code> 記有幾個 task 在用。只要有一種要換，就複製一份新的 <code>nsproxy</code>。')
-.p('有兩個例外，寫核心程式時常踩到：<b>user namespace 在 <code>struct cred</code></b>（第 3 回），<b>自己所在的 PID namespace 不在 <code>nsproxy</code></b>，<code>nsproxy</code> 記的只是「子行程要用哪一個」。')
+.p('有兩個例外，寫 kernel 程式時常踩到：<b>user namespace 在 <code>struct cred</code></b>（第 3 回），<b>自己所在的 PID namespace 不在 <code>nsproxy</code></b>，<code>nsproxy</code> 記的只是「子行程要用哪一個」。')
 .fig({ type: 'table', id: 't', title: '八種 namespace 記在哪裡', cols: ['種類', '隔離什麼', '取得方式'], rows: [
   { id: 't-uts', cells: ['UTS', '主機名稱、domain name', '<code>nsproxy-&gt;uts_ns</code>'] },
   { id: 't-ipc', cells: ['IPC', 'System V IPC、POSIX message queue', '<code>nsproxy-&gt;ipc_ns</code>'] },
@@ -98,5 +98,5 @@ chapter(1)
 .conclude('<b>手法：改自己的狀態時分成「可能失敗的準備」和「不會失敗的提交」</b>。', { proof: '<code>verify/ch23-ns-b3</code>：<code>switch_task_namespaces ← commit_nsset ← __do_sys_setns</code>，只有 <code>uts_ns</code> 換了，<code>net_ns</code>、<code>mnt_ns</code> 不變，主機名稱從 <code>(none)</code> 變成 <code>box</code>。' })
 
 .verify('<p>跑 <code>apps/ch23-lab/run.sh ns pidns</code>。重點輸出：</p><pre>child : getpid=1 getppid=0 hostname=box\nchild : interfaces in /proc/net/dev=1\nparent: hostname=(none) /tmp/only-in-child: ENOENT\nparent: setns(uts)=ok hostname=box\nfirst child: kill(1, SIGKILL) from inside=ok\nfirst child: still alive, now exits\nparent: fork after init died=ENOMEM</pre><p>子行程有自己的主機名稱和 PID 1，父行程的主機名稱沒變。<code>getppid=0</code> 是因為父行程在新 PID namespace 裡沒有號碼。</p>')
-.next('子行程的 <code>/proc/net/dev</code> 只剩一個介面，它掛的 tmpfs 父行程看不到。下回看掛載表和網路堆疊是怎麼複製一份的，以及什麼時候隔離沒有你想的那麼乾淨。')
+.next('子行程的 <code>/proc/net/dev</code> 只剩一個介面，它掛的 tmpfs 父行程看不到。下回看掛載表和網路 stack 是怎麼複製一份的，以及什麼時候隔離沒有你想的那麼乾淨。')
 .emit();

@@ -28,8 +28,8 @@ P.chapter({ series, n: 4 })
   { proof: '原始碼的常數：<code>GRO_HASH_BUCKETS</code> 是 8，<code>MAX_GRO_SKBS</code> 是 8。超過時最舊的先送出。', cite: ['net/core/gro.c', '#define MAX_GRO_SKBS 8'] })
 
 .section('讓每層協定自己決定能不能併', {
-  goal: '核心的 GRO 骨架不認識 IP 或 TCP，各層只回答自己那一層的 header 能不能併。',
-  problem: '「能併」的條件完全看協定：IP 要比位址，TCP 要看序號是否剛好接上。寫在同一個函式裡，每加一個協定就要改核心路徑。' })
+  goal: 'kernel 的 GRO 骨架不認識 IP 或 TCP，各層只回答自己那一層的 header 能不能併。',
+  problem: '「能併」的條件完全看協定：IP 要比位址，TCP 要看序號是否剛好接上。寫在同一個函式裡，每加一個協定就要改 kernel 路徑。' })
 .p('每個協定註冊一組 <code>gro_receive</code>／<code>gro_complete</code> callback。<code>dev_gro_receive()</code> 依 <code>skb-&gt;protocol</code> 找到 L3 的那個，由它再往上呼叫 L4：')
 .code({ walk: W, file: G, fn: 'static enum gro_result dev_gro_receive(struct gro_node *gro,', from: 'gro_list_prepare(&gro_list->list, skb);', to: 'found_ptype:', title: 'dev_gro_receive()：找協定',
   focus: { it: 'list_for_each_entry_rcu(ptype, head, list) {', m: 'if (ptype->type == type && ptype->callbacks.gro_receive)', no: { has: 'goto normal;', near: 521 } } })
@@ -159,7 +159,7 @@ P.chapter({ series, n: 4 })
 .code({ file: D, fn: 'static inline void __netif_receive_skb_list_ptype(struct list_head *head,', from: 'if (pt_prev->list_func != NULL)', to: 'pt_prev->func(skb, skb->dev, pt_prev, orig_dev);', title: '__netif_receive_skb_list_ptype()（節錄）',
   focus: { list: 'ip_list_rcv, head, pt_prev, orig_dev);', one: 'pt_prev->func(skb, skb->dev, pt_prev, orig_dev);' } })
 .p('想看丟在哪一關，順序就是查找順序。tcpdump 在很前面，所以「tcpdump 看得到、socket 收不到」代表問題在它之後。', { cite: ['net/core/dev.c', 'list_for_each_entry_rcu(ptype, &dev_net_rcu(skb->dev)->ptype_all,'] })
-.fig({ type: 'chain', id: 'up', title: '量到的呼叫堆疊（上到下是呼叫者到被呼叫者）', items: [
+.fig({ type: 'chain', id: 'up', title: '量到的呼叫 stack（上到下是呼叫者到被呼叫者）', items: [
   { id: 'u1', fn: 'virtnet_poll()', depth: 0 }, { id: 'u2', fn: 'napi_complete_done()', depth: 1 }, { id: 'u3', fn: 'gro_normal_list()', depth: 2 }, { id: 'u4', fn: 'netif_receive_skb_list_internal()', depth: 3 }, { id: 'u5', fn: '__netif_receive_skb_list_core()', depth: 4 }, { id: 'u6', fn: 'ip_list_rcv()', depth: 5 }, { id: 'u7', fn: 'ip_rcv_finish_core()', depth: 6, cls: 'hot' } ] })
 .conclude('<b>手法：用串列傳一批物件，讓每一層的程式碼 cache 只熱一次。</b>',
   { proof: 'GDB 的 backtrace：<code>ip_rcv_finish_core &lt;- ... &lt;- gro_normal_list &lt;- gro_flush_normal &lt;- napi_complete_done &lt;- virtqueue_napi_complete &lt;- virtnet_poll</code>。整條路在同一個 softirq 裡。' })

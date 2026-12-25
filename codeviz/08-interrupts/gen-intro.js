@@ -9,7 +9,7 @@ c('控制器', '中斷控制器記住誰舉手，決定通知哪顆 CPU。', 'GI
 c('借用', 'CPU 暫停手上的程式，跳去處理。', '這段叫 hardirq：中斷關著、不能睡、借用被打斷 task 的身分。', ['cpu']);
 c('分派', '軟體用號碼找到這條線的處理流程。', '<code>irq_desc</code> 上的 flow handler 是 <code>handle_fasteoi_irq()</code>。', ['flow', 'desc']);
 c('快回應', '第一段程式只做最急的確認。', 'driver 的 primary handler 回 <code>IRQ_HANDLED</code> 或 <code>IRQ_WAKE_THREAD</code>。', ['prim']);
-c('慢工作', '費時的部分交給一個可以睡覺的執行緒。', 'irq thread 是 <code>SCHED_FIFO</code> 的 kernel thread。', ['thr']);
+c('慢工作', '費時的部分交給一個可以睡覺的 thread。', 'irq thread 是 <code>SCHED_FIFO</code> 的 kernel thread。', ['thr']);
 c('考考你 1', '為什麼不在第一段就做完？', '想想第一段執行時系統的狀態。', ['cpu'], { ask: '在 primary handler 裡讀一個很慢的感測器，會發生什麼事？', answer: '這顆 CPU 的中斷一直關著，其他事件都得等；如果讀取會睡，kernel 會出錯。' });
 c('考考你 2', '下一頁看完整路徑。', '注意中斷線什麼時候被遮住、什麼時候解開。', ['gic.enabled'], { ask: 'thread 做完之前，裝置再舉手會怎樣？', answer: '控制器記下 pending，但因為 enabled=0，不通知 CPU。', link: { href: 'overview.html', label: '下一頁：完整路徑' } });
 T.emit(path.join(__dirname, 'intro.html'));

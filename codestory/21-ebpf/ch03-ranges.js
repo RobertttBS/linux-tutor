@@ -13,7 +13,7 @@ P.chapter({ series, n: 3 })
 .p('verifier 同時保存兩種描述。第一種是<b>逐 bit</b> 的：<code>struct tnum</code>。')
 .code({ file: 'include/linux/tnum.h', fn: 'struct tnum {', focus: { v: 'u64 value;', m: 'u64 mask;' } })
 .p('<code>mask</code> 為 1 的 bit 是未知。為 0 的 bit，值就是 <code>value</code> 那一格。<code>x &amp; 8</code> 之後是「只有 bit 3 未知」，可能值只有 0 和 8。')
-.p('第二種是<b>區間</b>。這一版核心用「環狀的弧」表示：')
+.p('第二種是<b>區間</b>。這一版 kernel 用「環狀的弧」表示：')
 .code({ file: 'include/linux/cnum.h', fn: 'struct cnum64 {', focus: { b: 'u64 base;', s: 'u64 size;' } })
 .p('把 2^64 個值排成一圈，<code>base</code> 是起點，<code>size</code> 是順時針延伸多少。一段弧可以同時表示無號區間和有號區間（例如 -1 到 1 是一段跨過 0 的弧）。很多舊資料寫 <code>umin/umax/smin/smax</code> 四個欄位；這版改成 64 bit 和 32 bit 各一段弧，四個值由它算出。')
 .fig({ type: 'struct', id: 'reg', name: 'struct bpf_reg_state（節錄）', fields: [
@@ -131,7 +131,7 @@ P.chapter({ series, n: 3 })
     { name: '清理後', note: 'r2 變 NOT_INIT，只剩要緊的值', regions: [ { id: 'r1', label: 'r1 = 5', w: 3, cls: 'hot' }, { id: 'r2', label: 'r2: not init', w: 4, cls: 'dim' }, { id: 'r6', label: 'r0', w: 3 } ] } ],
   caption: '示意。舊狀態裡 NOT_INIT 的暫存器，regsafe() 一律放行。' })
 .conclude('<b>手法：比較快取鍵之前，先把不影響結果的部分正規化掉。</b>',
-  { proof: '原始碼：<code>regsafe()</code> 對 <code>rold-&gt;type == NOT_INIT</code> 回 <code>true</code>。清理對 processed insns 的影響未量測：需要改核心才能關掉。', cite: [ST, 'if (rold->type == NOT_INIT)'] })
+  { proof: '原始碼：<code>regsafe()</code> 對 <code>rold-&gt;type == NOT_INIT</code> 回 <code>true</code>。清理對 processed insns 的影響未量測：需要改 kernel 才能關掉。', cite: [ST, 'if (rold->type == NOT_INIT)'] })
 
 .section('只對影響安全的數字斤斤計較', {
   goal: '多數數值當成「不重要」以便合併；重要的那些事後補記。',

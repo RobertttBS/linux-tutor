@@ -8,13 +8,13 @@ const JIT = 'arch/arm64/net/bpf_jit_comp.c';
 P.chapter({ series, n: 5 })
 .recall('上回說到，程式通過了驗證。verifier 在過程中也記下了每條指令的指標型別。這些紀錄現在用來改寫指令，最後翻成機器碼。')
 
-.section('把給使用者看的結構換成核心的結構', {
-  goal: '程式用穩定的虛擬欄位寫，執行時讀的是真正的核心欄位。',
-  problem: 'XDP 程式寫 <code>ctx-&gt;rx_queue_index</code>。<code>ctx</code> 的型別 <code>struct xdp_md</code> 是 UAPI，要永遠不變。核心內部傳的是 <code>struct xdp_buff</code>，隨時可以改版。' })
+.section('把給使用者看的結構換成 kernel 的結構', {
+  goal: '程式用穩定的虛擬欄位寫，執行時讀的是真正的 kernel 欄位。',
+  problem: 'XDP 程式寫 <code>ctx-&gt;rx_queue_index</code>。<code>ctx</code> 的型別 <code>struct xdp_md</code> 是 UAPI，要永遠不變。kernel 內部傳的是 <code>struct xdp_buff</code>，隨時可以改版。' })
 .p('<code>bpf_convert_ctx_accesses()</code> 走過每條指令。verifier 記著「這條讀的是 context」的話，就呼叫該 program type 的 <code>convert_ctx_access</code>，把一條指令換成若干條：')
 .code({ file: FL, fn: 'static u32 xdp_convert_ctx_access(enum bpf_access_type type,', from: 'case offsetof(struct xdp_md, data):', to: 'case offsetof(struct xdp_md, data_meta):',
   focus: { d: 'offsetof(struct xdp_buff, data));' }, title: 'xdp_convert_ctx_access()（節錄）' })
-.p('<code>rx_queue_index</code> 更遠：核心裡它在 <code>xdp_buff-&gt;rxq-&gt;queue_index</code>，所以一條 load 變兩條。上半是程式寫的，下半是核心改寫後真正讀的地方：')
+.p('<code>rx_queue_index</code> 更遠：kernel 裡它在 <code>xdp_buff-&gt;rxq-&gt;queue_index</code>，所以一條 load 變兩條。上半是程式寫的，下半是 kernel 改寫後真正讀的地方：')
 .fig({ type: 'tree', id: 'ctx', title: '程式看到的結構不存在，一次讀取變成兩次',
   alt: '程式以為 ctx 指向 xdp_md，讀偏移 16 的 rx_queue_index。實際上 r1 指向 xdp_buff，先讀偏移 32 的 rxq，再到 xdp_rxq_info 讀偏移 8 的 queue_index',
   width: 390, height: 356, legend: '灰色的 xdp_md 只是一份格式，記憶體裡沒有這個物件。+ 後面是欄位的偏移，xdp_buff 和 xdp_rxq_info 的數字是本 build 的值。',
@@ -24,7 +24,7 @@ P.chapter({ series, n: 5 })
     md: { shape: 'box', x: 274, y: 72, w: 210, h: 76, tone: 'mute' },
     mt: { shape: 'text', x: 274, y: 48, label: 'struct xdp_md', size: 13 },
     mf: { shape: 'box', x: 274, y: 82, w: 190, h: 36, label: '+16 rx_queue_index', tone: 'mute' },
-    h2: { shape: 'text', x: 8, y: 142, label: '核心改寫後', size: 14, anchor: 'start', tone: 'ok' },
+    h2: { shape: 'text', x: 8, y: 142, label: 'kernel 改寫後', size: 14, anchor: 'start', tone: 'ok' },
     r: { shape: 'box', x: 54, y: 204, w: 84, h: 44, label: 'r1', sub: '就是 ctx' },
     xb: { shape: 'box', x: 274, y: 194, w: 210, h: 82 },
     xt: { shape: 'text', x: 274, y: 168, label: 'struct xdp_buff', size: 13 },
@@ -34,21 +34,21 @@ P.chapter({ series, n: 5 })
     rf: { shape: 'box', x: 274, y: 292, w: 190, h: 36, label: '+8 queue_index', tone: 'ok' } },
   edges: { a: { from: 'c', to: 'mf', label: '讀 1 次' }, b: { from: 'r', to: 'xf', label: '第 1 次' }, d: { from: 'xf', to: 'rf', label: '第 2 次' } }, hot: ['xf', 'rf'] })
 .p('用 <code>bpftool prog dump xlated</code> 看得到這兩次讀取：')
-.fig({ type: 'table', id: 'xl', title: 'count 程式的改寫（xlated）', cols: ['原始意思', '核心改成'], rows: [
+.fig({ type: 'table', id: 'xl', title: 'count 程式的改寫（xlated）', cols: ['原始意思', 'kernel 改成'], rows: [
     { cells: ['讀 <code>ctx-&gt;rx_queue_index</code>（UAPI offset 16）', '<code>r1 = *(u64 *)(r1 +32)</code> 然後 <code>r1 = *(u32 *)(r1 +8)</code>'], cls: 'hot' },
-    { cells: ['載入 map fd', '<code>r1 = map[id:1]</code>（實際是 map 的核心位址）'] },
+    { cells: ['載入 map fd', '<code>r1 = map[id:1]</code>（實際是 map 的 kernel 位址）'] },
     { cells: ['呼叫 <code>bpf_map_lookup_elem</code>', '展開成下一節的幾條指令'], cls: 'hot' } ] })
-.p('改指令會讓跳躍偏移、行號表、子程式起點全部移位。所有改寫都經過 <code>bpf_patch_insn_data()</code>，它負責調整。在核心寫改寫 pass 時不要直接搬指令陣列。')
+.p('改指令會讓跳躍偏移、行號表、子程式起點全部移位。所有改寫都經過 <code>bpf_patch_insn_data()</code>，它負責調整。在 kernel 寫改寫 pass 時不要直接搬指令陣列。')
 .conclude('<b>手法：對外的介面和內部的結構分開，用載入時的改寫接起來。</b>執行期沒有轉接層成本。',
   { proof: 'xlated 第 0、1 條就是 <code>(79) r1 = *(u64 *)(r1 +32)</code>、<code>(61) r1 = *(u32 *)(r1 +8)</code>。', cite: [FX, 'int bpf_convert_ctx_accesses(struct bpf_verifier_env *env)'] })
 
-.section('讓可能會 fault 的讀取不會弄垮核心', {
-  goal: '追蹤程式沿指標讀核心結構，指標壞掉時得到 0，而不是 oops。',
+.section('讓可能會 fault 的讀取不會弄垮 kernel', {
+  goal: '追蹤程式沿指標讀 kernel 結構，指標壞掉時得到 0，而不是 oops。',
   problem: '有 BTF 型別的指標（例如 <code>task-&gt;mm-&gt;exe_file</code>）可以直接用 <code>-&gt;</code> 讀。型別對了，但中間某一層可能是 NULL 或已經釋放。這不是靜態能完全排除的。' })
 .p('verifier 對「解參考可能 fault」的指標型別做一個改寫：把一般的 load 換成 <code>BPF_PROBE_MEM</code>。')
 .code({ file: FX, fn: 'int bpf_convert_ctx_accesses(struct bpf_verifier_env *env)', from: 'if (bpf_is_ptr_to_mem_or_btf_id(ptr_type) &&', to: 'env->prog->aux->num_exentries++;', toNear: 1163, title: 'bpf_convert_ctx_accesses() 的 default 分支（節錄）',
   focus: { p: 'insn->code = BPF_LDX | BPF_PROBE_MEM |', e: { has: 'env->prog->aux->num_exentries++;', near: 1163 } } })
-.p('<code>num_exentries</code> 是給 JIT 的數量：它要在機器碼旁邊產生一張 exception table，每個危險的 load 一筆。fault 時核心查表、把目的暫存器清 0、跳到下一條。查表後改返回位址的過程，見 Ch5 第 3 回的動畫。')
+.p('<code>num_exentries</code> 是給 JIT 的數量：它要在機器碼旁邊產生一張 exception table，每個危險的 load 一筆。fault 時 kernel 查表、把目的暫存器清 0、跳到下一條。查表後改返回位址的過程，見 Ch5 第 3 回的動畫。')
 .p('另一個由 verifier 插入的指令是 <code>BPF_ST_NOSPEC</code>。它擋住 CPU 在推測執行時越過邊界檢查（Spectre）。arm64 的 JIT 把它翻成一個 speculation barrier：')
 .code({ file: JIT, fn: 'static int build_insn(const struct bpf_verifier_env *env, const struct bpf_insn *insn,', near: 1440, from: 'case BPF_ST | BPF_NOSPEC:', to: 'emit(A64_ISB, ctx);',
   title: 'build_insn() 的 BPF_NOSPEC（節錄）', focus: { sb: 'emit(A64_SB, ctx);', fb: 'emit(A64_DSB_NSH, ctx);' } })
@@ -145,21 +145,21 @@ P.chapter({ series, n: 5 })
 .conclude('執行時 <code>bpf_prog_run()</code> 直接呼叫 <code>prog-&gt;bpf_func</code>。沒有解譯迴圈。',
   { proof: 'GDB <code>verify/run.sh ch21-jit-b3</code>：<code>len=19 jited_len=184 stack_depth=8</code>，46 條指令逐條列在 expected。', cite: ['include/linux/filter.h', 'ret = dfunc(ctx, prog->insnsi, prog->bpf_func);', 802] })
 
-.section('讓機器碼像一般核心函式一樣被呼叫', {
-  goal: '進出 BPF 程式不破壞核心的呼叫慣例，也能被追蹤和串接。',
-  problem: 'BPF 的暫存器對到 callee-saved 暫存器，核心的呼叫者期望它們不變。freplace 之類的功能還要在程式入口動手腳。' })
+.section('讓機器碼像一般 kernel 函式一樣被呼叫', {
+  goal: '進出 BPF 程式不破壞 kernel 的呼叫慣例，也能被追蹤和串接。',
+  problem: 'BPF 的暫存器對到 callee-saved 暫存器，kernel 的呼叫者期望它們不變。freplace 之類的功能還要在程式入口動手腳。' })
 .p('prologue 做的事依序是：kCFI 雜湊、BTI 標記、保留一個 <code>nop</code>、簽 LR、存 FP/LR 和用到的 callee-saved 暫存器、配置 BPF stack。前兩項看組態：<code>CONFIG_CFI</code> 和 <code>CONFIG_ARM64_BTI_KERNEL</code> 開了才會發出指令。B3 兩個都沒開，只有 <code>CONFIG_ARM64_PTR_AUTH_KERNEL=y</code>，所以 dump 裡看得到 PAC，看不到 <code>bti</code>。')
 .code({ file: JIT, fn: 'static int build_prologue(struct jit_ctx *ctx, bool ebpf_from_cbpf)', from: 'emit_kcfi(is_main_prog ? cfi_bpf_hash : cfi_bpf_subprog_hash, ctx);', to: 'emit(A64_PUSH(A64_FP, A64_LR, A64_SP), ctx);',
   focus: { bti: 'emit_bti(A64_BTI_JC, ctx);', nop: 'emit(A64_NOP, ctx);', sign: 'emit(A64_PACIASP, ctx);', push: 'emit(A64_PUSH(A64_FP, A64_LR, A64_SP), ctx);' }, title: 'build_prologue()（節錄）' })
 .p('對照 <code>count</code> 的前幾條：<code>mov x9, x30</code>、<code>nop</code>、<code>paciasp</code>、<code>stp x29, x30, [sp, #-16]!</code>。<code>nop</code> 是預留的 patch 點。結尾的 <code>autiasp</code> 驗證 LR 簽章。')
 .fig({ type: 'chain', id: 'call', items: [
     { id: 'c1', fn: 'bpf_prog_run()', depth: 0 }, { id: 'c2', fn: 'bpf_prog_xxx_count  (prologue)', depth: 1, cls: 'hot' }, { id: 'c3', fn: '函式本體', depth: 2 }, { id: 'c4', fn: 'epilogue: x8 → x0, ret', depth: 1 } ] })
-.conclude('JIT 出來的程式遵守核心的函式慣例：有框架指標，保護指令（本 build 只有 PAC）跟著核心組態走。',
+.conclude('JIT 出來的程式遵守 kernel 的函式慣例：有框架指標，保護指令（本 build 只有 PAC）跟著 kernel 組態走。',
   { proof: 'expected 的第 0～9 條與 36～42 條。', cite: [JIT, 'emit(A64_MOV(1, A64_R(0), r0), ctx);'] })
 
 .section('讓機器碼改不動、猜不中、查得到名字', {
   goal: '產生出來的程式碼不能被隨意改寫，除錯時看得出是哪支程式。',
-  problem: 'JIT 是「在核心裡生出新的可執行碼」。攻擊者最想要的就是這個。另外，堆疊回溯裡出現一段沒有符號的位址，沒人查得出來源。' })
+  problem: 'JIT 是「在 kernel 裡生出新的可執行碼」。攻擊者最想要的就是這個。另外，stack 回溯裡出現一段沒有符號的位址，沒人查得出來源。' })
 .p('多支小程式共用大頁面（prog pack），節省 iTLB。頁面是 read-only + executable。沒用到的部分填滿會立刻 fault 的指令：')
 .code({ file: JIT, fn: 'static void jit_fill_hole(void *area, unsigned int size)', focus: { f: '*ptr++ = cpu_to_le32(AARCH64_BREAK_FAULT);' } })
 .p('所以跳進空隙是當場 oops，不是執行到上一支程式的殘碼。寫入只能走 <code>bpf_arch_text_copy()</code>。')
@@ -167,7 +167,7 @@ P.chapter({ series, n: 5 })
 .fig({ type: 'memory', id: 'pack', title: '一個 prog pack（示意）', regions: [
     { id: 'p1', label: 'prog A', w: 3, cls: 'ok' }, { id: 'h1', label: 'BRK', sub: '填洞', w: 1, cls: 'bad' }, { id: 'p2', label: 'count', sub: '184 byte', w: 3, cls: 'hot' }, { id: 'h2', label: 'BRK …', w: 5, cls: 'bad' } ],
   caption: '整頁是 RX。分配單位是 64 byte 的 chunk。' })
-.conclude('<b>手法：W^X。</b>先在可寫緩衝區生好，一次複製到唯讀可執行區；之後只有核心能透過專用介面改。',
+.conclude('<b>手法：W^X。</b>先在可寫緩衝區生好，一次複製到唯讀可執行區；之後只有 kernel 能透過專用介面改。',
   { proof: '原始碼。<code>bpftool prog show name count</code> 印出 <code>tag 97f5644f5ac7c461</code>。kallsyms 裡的符號本章未查：在 guest 裡 <code>grep bpf_prog_ /proc/kallsyms</code> 可確認。', cite: ['kernel/bpf/core.c', 'ptr = bpf_arch_text_copy(ro_header, rw_header, rw_header->size);'] })
 
 .verify('<p><code>bpftool prog show</code>：<code>xlated 152B  jited 184B</code>。19 條虛擬指令（152 byte）變成 46 條 arm64 指令（184 byte）。</p><pre>ch21 jited: len=19 jited_len=184 stack_depth=8\n10  ldr x0, [x0, #32]\n19  ldr w8, [x1]\n20  cmp x8, #0x4\n30  ldxr x0, [x8]\n32  stlxr w12, x11, [x8]\n42  ret</pre><p>改寫和翻譯後的指令，每一段都能對回原始 C 的一行。</p>')

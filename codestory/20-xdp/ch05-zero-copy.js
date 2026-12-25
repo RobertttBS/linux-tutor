@@ -4,11 +4,11 @@ const { r, XDPC, XSK, POOL, VIO, XDP_H } = C;
 const DRV = 'include/net/xdp_sock_drv.h';
 
 C.chapter(5)
-.recall('<p>copy 模式：網卡寫進 driver 的 buffer，XDP redirect 到 xskmap，核心複製進 fill ring 給的 chunk。</p>')
+.recall('<p>copy 模式：網卡寫進 driver 的 buffer，XDP redirect 到 xskmap，kernel 複製進 fill ring 給的 chunk。</p>')
 
 .section('讓 driver 直接向 fill ring 要收包 buffer', {
   goal: '網卡 DMA 的目的地本身就是 UMEM 的 chunk，redirect 時只寫一筆 RX descriptor。',
-  problem: '複製的原因是網卡事先被交付的是 driver 自己的頁。要省掉它，driver 補 RX ring 時就得拿 user 的 chunk。chunk 是 user space 的位址，driver 要的是 <code>xdp_buff</code> 和 DMA 位址。' })
+  problem: '複製的原因是網卡事先被交付的是 driver 自己的頁。要省掉它，driver 補 RX ring 時就得拿 user 的 chunk。chunk 是使用者空間的位址，driver 要的是 <code>xdp_buff</code> 和 DMA 位址。' })
 .p('<code>struct xsk_buff_pool</code> 是轉接層。bind 時為每個 chunk 預建一個 <code>xdp_buff_xsk</code>（裡面包一個 <code>xdp_buff</code>），並對整個 UMEM 做一次 DMA map。driver 用這個介面：')
 .code({ file: POOL, fn: 'struct xdp_buff *xp_alloc(struct xsk_buff_pool *pool)', from: 'if (!pool->free_list_cnt) {', to: 'return &xskb->xdp;',
   focus: { fq: 'xskb = __xp_alloc(pool);', data: 'xskb->xdp.data = xskb->xdp.data_hard_start + XDP_PACKET_HEADROOM;', sync: 'xp_dma_sync_for_device(pool, xskb->dma, pool->frame_len);' } })
@@ -82,7 +82,7 @@ C.chapter(5)
 
 .section('搞清楚實際拿到哪一種模式', {
   goal: 'bind 之後知道自己是 copy 還是 zero-copy，以及失敗時的原因。',
-  problem: 'driver 宣告了 <code>NETDEV_XDP_ACT_XSK_ZEROCOPY</code>，不代表這台機器的這個佇列做得到。user space 要怎麼知道？' })
+  problem: 'driver 宣告了 <code>NETDEV_XDP_ACT_XSK_ZEROCOPY</code>，不代表這台機器的這個佇列做得到。使用者空間要怎麼知道？' })
 .p('<code>xp_assign_dev()</code> 是決定點。注意結尾的退路：')
 .code({ title: 'xp_assign_dev（節錄）', file: POOL, fn: 'int xp_assign_dev(struct xsk_buff_pool *pool,', from: 'if (force_copy)', to: 'err = 0; /* fallback to copy mode */',
   skip: [['if (mbuf) {', 'err = -EBUSY;'], ['pool->umem->zc = true;', 'xp_disable_drv_zc(pool);']],
@@ -98,11 +98,11 @@ C.chapter(5)
 .code({ title: 'virtnet_xsk_pool_enable（節錄）', file: VIO, fn: 'static int virtnet_xsk_pool_enable(struct net_device *dev,', from: 'hdr_dma = virtqueue_map_single_attrs(sq->vq, &xsk_hdr, vi->hdr_len,', to: 'err = -ENOMEM;', toNear: 6000, focus: { map: 'hdr_dma = virtqueue_map_single_attrs(sq->vq, &xsk_hdr, vi->hdr_len,' } })
 .code({ file: 'drivers/virtio/virtio_ring.c', fn: 'dma_addr_t virtqueue_map_single_attrs(const struct virtqueue *_vq, void *ptr,', from: 'if (!vq->use_map_api) {', to: 'return DMA_MAPPING_ERROR;',
   focus: { v: 'is_vmalloc_addr(ptr),', err: 'return DMA_MAPPING_ERROR;' } })
-.p('<code>xsk_hdr</code> 是 <code>static</code> 變數，住在核心映像裡。<b>arm64 的核心映像位址落在 vmalloc 區間</b>（<code>KIMAGE_VADDR</code> 等於 <code>MODULES_END</code>，也就是 <code>VMALLOC_START</code>）。所以<b>當 <code>virtio_net</code> 編進核心時</b>（本章 B3 是 <code>CONFIG_VIRTIO_NET=y</code>），這個檢查一定成立。')
-.p('把 arm64 的核心位址由低到高排開，看同一個 <code>xsk_hdr</code> 在兩種編法下各落在哪一段：')
-.fig({ type: 'tree', id: 'kimg', title: '編進核心的 static 變數，位址落在 vmalloc 區間裡',
-  alt: 'arm64 核心位址由低到高是線性映射、module 區、vmalloc 區。核心映像放在 vmalloc 區，所以編進核心的 xsk_hdr 會被當成 vmalloc 位址拒絕',
-  width: 390, height: 352, legend: '上面是低位址，高度不按比例。「=y」是編進核心，「=m」是編成 module，「檢查」指 is_vmalloc_addr()。畫的是沒開 KASLR 的情形（本章 B3）；「=m」那格是推論，沒有跑。',
+.p('<code>xsk_hdr</code> 是 <code>static</code> 變數，住在 kernel 映像裡。<b>arm64 的 kernel 映像位址落在 vmalloc 區間</b>（<code>KIMAGE_VADDR</code> 等於 <code>MODULES_END</code>，也就是 <code>VMALLOC_START</code>）。所以<b>當 <code>virtio_net</code> 編進 kernel 時</b>（本章 B3 是 <code>CONFIG_VIRTIO_NET=y</code>），這個檢查一定成立。')
+.p('把 arm64 的 kernel 位址由低到高排開，看同一個 <code>xsk_hdr</code> 在兩種編法下各落在哪一段：')
+.fig({ type: 'tree', id: 'kimg', title: '編進 kernel 的 static 變數，位址落在 vmalloc 區間裡',
+  alt: 'arm64 kernel位址由低到高是線性映射、module 區、vmalloc 區。kernel 映像放在 vmalloc 區，所以編進 kernel 的 xsk_hdr 會被當成 vmalloc 位址拒絕',
+  width: 390, height: 352, legend: '上面是低位址，高度不按比例。「=y」是編進 kernel，「=m」是編成 module，「檢查」指 is_vmalloc_addr()。畫的是沒開 KASLR 的情形（本章 B3）；「=m」那格是推論，沒有跑。',
   items: {
     lo: { shape: 'box', x: 260, y: 58, w: 244, h: 92 }, mo: { shape: 'box', x: 260, y: 160, w: 244, h: 92 }, vo: { shape: 'box', x: 260, y: 276, w: 244, h: 118 },
     a: { shape: 'text', x: 6, y: 22, size: 12, anchor: 'start', label: 'PAGE_OFFSET' }, lt: { shape: 'text', x: 146, y: 26, size: 13, anchor: 'start', label: '線性映射' },
@@ -110,18 +110,18 @@ C.chapter(5)
     b: { shape: 'text', x: 6, y: 124, size: 12, anchor: 'start', label: 'MODULES_VADDR' }, mt: { shape: 'text', x: 146, y: 128, size: 13, anchor: 'start', label: 'module 區' },
     m: { shape: 'box', x: 260, y: 174, w: 224, h: 48, label: 'xsk_hdr（=m）', sub: '檢查擋不到，但頁會算錯', tone: 'warn' },
     c: { shape: 'text', x: 6, y: 226, size: 12, anchor: 'start', label: 'VMALLOC_START' }, c2: { shape: 'text', x: 6, y: 246, size: 12, anchor: 'start', label: '＝ KIMAGE_VADDR' },
-    vt: { shape: 'text', x: 146, y: 230, size: 13, anchor: 'start', label: 'vmalloc 區，核心映像也在這' },
+    vt: { shape: 'text', x: 146, y: 230, size: 13, anchor: 'start', label: 'vmalloc 區，kernel 映像也在這' },
     y: { shape: 'box', x: 260, y: 276, w: 224, h: 56, label: 'xsk_hdr（=y）', sub: '被當成 vmalloc，拒絕', tone: 'red' },
     vv: { shape: 'text', x: 146, y: 320, size: 12, anchor: 'start', label: '再高的位址給 vmalloc() 用' } },
   edges: {}, hot: ['y'] })
-.p('<code>is_vmalloc_addr()</code> 只比位址範圍，分不出核心映像和 <code>vmalloc()</code> 配來的記憶體。核心映像的起點定義成 <code>MODULES_END</code>，和 <code>VMALLOC_START</code> 是同一個值：')
+.p('<code>is_vmalloc_addr()</code> 只比位址範圍，分不出 kernel 映像和 <code>vmalloc()</code> 配來的記憶體。kernel 映像的起點定義成 <code>MODULES_END</code>，和 <code>VMALLOC_START</code> 是同一個值：')
 .code({ file: 'arch/arm64/include/asm/memory.h', fn: '#define KIMAGE_VADDR', end: '#define KIMAGE_VADDR' })
-.aside('<p>由此推論：arm64 上 <code>virtio_net</code> 編進核心、網卡又走 DMA API 時，AF_XDP zero-copy 啟用不了。本章只驗證了 QEMU 的 <code>virtio-net-pci</code>。</p><p><code>CONFIG_VIRTIO_NET=m</code> 不會更好。沒開 KASLR 時（本章 B3）， <code>xsk_hdr</code> 在 module 區（<code>MODULES_VADDR</code> 到 <code>MODULES_END</code>），位址低於 <code>VMALLOC_START</code>，<code>is_vmalloc_addr()</code> 回 false，檢查擋不到。但 module 位址也不在線性映射裡，接下來的 <code>virt_to_page()</code> 會算出錯的頁。推論：bind 可能成功，裝置卻從錯的記憶體讀 header。開了 KASLR（arm64 <code>defconfig</code> 的預設），核心映像和 module 會一起搬進 vmalloc 區中間，=m 也會被這個檢查拒絕。=m 的實際 bind 沒有跑。</p><p>其他架構的位址配置不同，未確認。上游是否已修正，未確認：查 <code>drivers/net/virtio_net.c</code> 裡 <code>xsk_hdr</code> 之後的 commit。</p><p><b>教訓：不要對 <code>static</code> 變數做 DMA map。</b>要給裝置讀的資料用 <code>kmalloc()</code> 配置。</p>', { kind: 'warn' })
+.aside('<p>由此推論：arm64 上 <code>virtio_net</code> 編進 kernel、網卡又走 DMA API 時，AF_XDP zero-copy 啟用不了。本章只驗證了 QEMU 的 <code>virtio-net-pci</code>。</p><p><code>CONFIG_VIRTIO_NET=m</code> 不會更好。沒開 KASLR 時（本章 B3）， <code>xsk_hdr</code> 在 module 區（<code>MODULES_VADDR</code> 到 <code>MODULES_END</code>），位址低於 <code>VMALLOC_START</code>，<code>is_vmalloc_addr()</code> 回 false，檢查擋不到。但 module 位址也不在線性映射裡，接下來的 <code>virt_to_page()</code> 會算出錯的頁。推論：bind 可能成功，裝置卻從錯的記憶體讀 header。開了 KASLR（arm64 <code>defconfig</code> 的預設），kernel 映像和 module 會一起搬進 vmalloc 區中間，=m 也會被這個檢查拒絕。=m 的實際 bind 沒有跑。</p><p>其他架構的位址配置不同，未確認。上游是否已修正，未確認：查 <code>drivers/net/virtio_net.c</code> 裡 <code>xsk_hdr</code> 之後的 commit。</p><p><b>教訓：不要對 <code>static</code> 變數做 DMA map。</b>要給裝置讀的資料用 <code>kmalloc()</code> 配置。</p>', { kind: 'warn' })
 .conclude('<b>不要從 feature 旗標推論模式，要查 <code>XDP_OPTIONS</code></b>；開發時用 <code>XDP_ZEROCOPY</code> 讓失敗浮出來。', { proof: '<code>verify/ch20-zc-b3</code>：<code>flags=0xc</code>、<code>use_map_api=1 ptr 在 kernel image 裡=1</code>、回傳 <code>0xffffffffffffffff</code>。', cite: [VIO, 'static struct virtio_net_common_hdr xsk_hdr;'] })
 
 .section('知道 zero-copy 模式下其他動作的代價', {
   goal: '同一個佇列上沒被 redirect 到 socket 的封包，走的是比一般模式更貴的路。',
-  problem: 'ring 裡全是 UMEM 的 chunk。程式對某個封包回 <code>XDP_PASS</code> 或 <code>XDP_TX</code>，但這塊記憶體 user space 看得到也改得到，不能交給 stack 或長時間佔住。' })
+  problem: 'ring 裡全是 UMEM 的 chunk。程式對某個封包回 <code>XDP_PASS</code> 或 <code>XDP_TX</code>，但這塊記憶體使用者空間看得到也改得到，不能交給 stack 或長時間佔住。' })
 .p('答案是複製。<code>XDP_PASS</code> 時配一個新的 skb 抄過去：')
 .code({ file: VIO, fn: 'static struct sk_buff *xsk_construct_skb(struct receive_queue *rq,', from: 'size = xdp->data_end - xdp->data_hard_start;', to: 'xsk_buff_free(xdp);', toNear: 1130,
   focus: { alloc: 'skb = napi_alloc_skb(&rq->napi, size);', cp: 'memcpy(__skb_put(skb, size), xdp->data_meta, size);', free: 'xsk_buff_free(xdp);' } })
@@ -144,7 +144,7 @@ C.chapter(5)
 .section('只在對方睡著時才叫醒', {
   goal: 'user 和 driver 都忙的時候不做任何系統呼叫，任一方停下來時另一方知道要叫它。',
   problem: 'fill ring 空了，driver 停止輪詢。user 之後補了 chunk，driver 不會知道。每次補完都呼叫一次系統呼叫又把省下的成本花回去。' })
-.p('driver 把「我需要叫醒」寫在共享的 ring 旗標裡，核心另存一份私有的快取避免重複寫：')
+.p('driver 把「我需要叫醒」寫在共享的 ring 旗標裡，kernel 另存一份私有的快取避免重複寫：')
 .code({ file: XSK, fn: 'void xsk_set_rx_need_wakeup(struct xsk_buff_pool *pool)', focus: { c: 'if (READ_ONCE(pool->cached_rx_need_wakeup))', f: 'pool->fq->ring->flags |= XDP_RING_NEED_WAKEUP;' } })
 .p('收的方向旗標放在 fill ring，因為 user 補的是 fill ring。送的方向放在每個 socket 的 TX ring，因為 user 放的是 TX ring。')
 .p('user 端的基本寫法是：補完 ring，看旗標，有設就呼叫。收用 <code>poll()</code> 或 <code>recvfrom()</code>，送用 <code>sendto()</code>。')

@@ -6,10 +6,10 @@ P.chapter({ series, n: 5 })
 .recall('上回說到：PREEMPT_RCU 讓讀者可以被搶佔，但仍然不准自願睡覺。因為寬限期是全系統共用的，一個睡著的讀者會拖住所有人。')
 .section('讓睡覺的代價只落在同一群使用者身上', {
   goal: '每個子系統有自己的寬限期，讀者睡多久都不影響別的子系統。',
-  problem: '走訪通知鏈時 callback 可能配置記憶體；KVM 走訪記憶體配置表時可能發生 page fault。這些讀者非睡不可。要允許它們，寬限期就不能是全系統的。' })
+  problem: '走訪通知鏈時 callback 可能配置記憶體；KVM 走訪記憶體配置表時可能發生缺頁。這些讀者非睡不可。要允許它們，寬限期就不能是全系統的。' })
 .p('SRCU（sleepable RCU）要你先宣告一個 <code>struct srcu_struct</code>。它定義一個 <b>domain</b>：讀者和寫者都指名這個物件，<code>synchronize_srcu(&amp;ss)</code> 只等 <code>ss</code> 的讀者。', { cite: ['Documentation/RCU/checklist.rst', 'is what makes sleeping read-side critical sections tolerable'] })
 .code({ file: 'kernel/notifier.c', fn: 'int srcu_notifier_call_chain(struct srcu_notifier_head *nh,', focus: { l: 'idx = srcu_read_lock(&nh->srcu);', c: 'ret = notifier_call_chain(&nh->head, val, v, -1, NULL);', u: 'srcu_read_unlock(&nh->srcu, idx);' }, title: '真實使用者：可以睡的通知鏈' })
-.p('跟 RCU 讀端有兩個看得見的差別：要傳 domain；<code>srcu_read_lock()</code> <b>回傳一個 index</b>，解鎖時要原樣傳回。這個 index 就是整套設計的核心。')
+.p('跟 RCU 讀端有兩個看得見的差別：要傳 domain；<code>srcu_read_lock()</code> <b>回傳一個 index</b>，解鎖時要原樣傳回。這個 index 就是整套設計的 kernel。')
 .p('自己使用時的寫法。讀端用 <code>srcu_dereference(gp, &amp;ss)</code> 或 <code>list_for_each_entry_srcu()</code>，它們讓 lockdep 檢查「你在<b>這個</b> domain 的臨界區裡」。寫端照樣用 <code>rcu_assign_pointer()</code> 發布，只是改呼叫 <code>synchronize_srcu(&amp;ss)</code> 或 <code>call_srcu(&amp;ss, ...)</code>：', { cite: ['include/linux/rculist.h', '#define list_for_each_entry_srcu(pos, head, member, cond)'] })
 .fig({ type: 'table', id: 'api', title: '兩套 API 對照', cols: ['RCU', 'SRCU'], rows: [
   { cells: ['<code>rcu_read_lock()</code> / <code>rcu_read_unlock()</code>', '<code>idx = srcu_read_lock(&amp;ss)</code> / <code>srcu_read_unlock(&amp;ss, idx)</code>，或 <code>guard(srcu)(&amp;ss)</code>'] },
@@ -135,7 +135,7 @@ P.chapter({ series, n: 5 })
 .code({ file: SRCU, fn: 'void cleanup_srcu_struct(struct srcu_struct *ssp)', from: 'if (WARN_ON(!delay))', to: 'return; /* Forgot srcu_barrier(), so just leak it! */',
   skip: [['irq_work_sync(&sup->irq_work);', 'flush_work(&sdp->work);']], title: 'cleanup_srcu_struct() 的防呆（節錄）',
   focus: { r: { has: 'if (WARN_ON(srcu_readers_active(ssp)))', refs: ['k-r'] }, b: { has: 'return; /* Forgot srcu_barrier(), so just leak it! */', refs: ['k-b'] } } })
-.fig({ type: 'table', id: 'leak', cols: ['發現', '核心的反應'], rows: [
+.fig({ type: 'table', id: 'leak', cols: ['發現', 'kernel 的反應'], rows: [
   { id: 'k-r', cells: ['還有讀者', '<code>WARN_ON</code> 後直接返回，不釋放'] },
   { id: 'k-b', cells: ['還有 callback（忘了 <code>srcu_barrier()</code>）', '同上'] } ] })
 .conclude('<b>手法：清理時發現狀態不對，就警告並洩漏，不冒險釋放</b>。一次洩漏遠比一次 use-after-free 好查。', { proof: '未確認（執行期）：實驗 module 用 <code>DEFINE_STATIC_SRCU</code>，沒有走手動清理。查法是改用 <code>init_srcu_struct()</code>，在讀者還沒離開時呼叫 cleanup。' })

@@ -7,7 +7,7 @@ const T = trace({ kind: 'detail', title: 'IRQF_ONESHOT：thread 做完之前，�
   gist: '硬中斷先把線遮住並叫醒 thread，thread 做完才解開，期間的新事件在控制器裡等。',
   variant: VARIANT + '，GICv3 EOImode 0（沒有 EL2）', scale: '一條 edge SPI、一個 action、thread 忙的時候裝置再觸發一次；時間軸省略毫秒',
   model: 'GIC 的 pending／active／enabled 轉換依 Arm GICv3 架構（Arm IHI 0069）的狀態機：讀 IAR 時 pending 變 active，EOIR 解除 active，disable 期間 pending 保留',
-  notes: ['情境與 apps/ch08-lab 的 test=thread oneshot=1 相同。', '不含共用線、affinity 搬移、強制執行緒化。', 'CPU 之間的競爭（INPROGRESS 等待）這條時間線沒有發生。'],
+  notes: ['情境與 apps/ch08-lab 的 test=thread oneshot=1 相同。', '不含共用線、affinity 搬移、強制 thread 化。', 'CPU 之間的競爭（INPROGRESS 等待）這條時間線沒有發生。'],
   up: { href: 'overview.html', label: '回完整路徑' } });
 setup(T, setup.F, {
   iar: ['iar', 'irqnr = gic_read_iar();'],

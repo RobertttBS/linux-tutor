@@ -74,7 +74,7 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
   { proof: '第一次 <code>vfs_read</code> 時 <code>file->f_op == file->f_inode->i_fop</code> 為 1，而且等於 <code>&amp;shmem_file_operations</code>。讀的是 initramfs 裡的 <code>/init</code>。', cite: ['fs/char_dev.c', 'replace_fops(filp, fops);'] })
 
 .section('列出所有實作並一次確認', {
-  goal: '手上有候選清單，並用執行中的核心指出是哪一個。',
+  goal: '手上有候選清單，並用執行中的 kernel 指出是哪一個。',
   problem: '只讀原始碼時，一個欄位可能有幾百個實作。你需要知道這個檔案實際用哪一個，不能猜。' })
 .p('實例的寫法很固定，可以直接搜：')
 .p('<code>git grep -n "struct file_operations .* = {"</code>')
@@ -83,7 +83,7 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
 .p('<code>/dev/zero</code> 同時填了兩個欄位：')
 .code({ title: 'zero_fops（節錄）', file: 'mm/char-mem.c', fn: 'static const struct file_operations zero_fops = {', to: '.read		= read_zero,', focus: { it: '.read_iter	= read_iter_zero,', rd: '.read		= read_zero,' } })
 .p('<code>vfs_read()</code> 先看 <code>read</code>，所以一般 <code>read()</code> 走 <code>read_zero</code>。其他只用 <code>read_iter</code> 的路徑走另一個。<b>同一個檔案，兩個入口可能是兩個函式。</b>改其中一個時要看另一個。')
-.p('確認答案最快的方法是讓核心自己印。<code>%ps</code> 把位址印成符號名（<code>apps/ch01-lab/ch01fops.c</code>）：')
+.p('確認答案最快的方法是讓 kernel 自己印。<code>%ps</code> 把位址印成符號名（<code>apps/ch01-lab/ch01fops.c</code>）：')
 .fig({ type: 'table', id: 'out', title: 'insmod ch01fops.ko 的輸出', cols: ['路徑', 'f_op', 'read', 'read_iter'], rows: [
   { cells: ['<code>/init</code>', '<code>shmem_file_operations</code>', 'NULL', '<code>shmem_file_read_iter</code>'] },
   { cells: ['<code>/proc/version</code>', '<code>proc_iter_file_ops</code>', 'NULL', '<code>proc_reg_read_iter</code>'] },
@@ -113,9 +113,9 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
 .conclude('<b>手法：用一個呼叫端拒絕模糊的組合</b>，而不是猜該用哪一個。',
   { proof: '<code>ch01 /dev/zero kernel_read=-22</code>；<code>/init</code>、<code>/proc/version</code>、<code>/proc/uptime</code> 都是 4。' })
 
-.section('看一次核心實際走過哪些函式', {
+.section('看一次 kernel 實際走過哪些函式', {
   goal: '不讀任何原始碼，就看到一次 <code>read()</code> 的完整呼叫路徑。',
-  problem: '候選太多時，逐一比對很慢。要是能讓核心自己列出它呼叫了誰，就能反過來從答案讀起。' })
+  problem: '候選太多時，逐一比對很慢。要是能讓 kernel 自己列出它呼叫了誰，就能反過來從答案讀起。' })
 .p('<code>function_graph</code> tracer 記錄每個函式的進入和離開。在 VM 裡設定成只追 <code>vfs_read</code> 底下、只追目前的 shell，然後讀一次 <code>/proc/version</code>：')
 .p('<code>echo vfs_read &gt; set_graph_function</code>、<code>echo function_graph &gt; current_tracer</code>（完整指令在 <code>apps/ch01-lab/graph.sh</code>）')
 .p('由上往下是 trace 裡的呼叫順序。看每個箭頭旁邊：經過哪個指標，又是誰填的：')
@@ -148,7 +148,7 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
 
 .section('讓同樣的追法用在別的表上', {
   goal: '遇到任何 <code>_ops</code> 結構都能照同一套步驟走。',
-  problem: '核心幾乎每一層都用函式指標表接下一層。有時指標不是從欄位直接呼叫，而是被<b>當成參數傳進去</b>，呼叫點上看不到欄位名稱。' })
+  problem: 'kernel 幾乎每一層都用函式指標表接下一層。有時指標不是從欄位直接呼叫，而是被<b>當成參數傳進去</b>，呼叫點上看不到欄位名稱。' })
 .p('常見的表：')
 .fig({ type: 'table', id: 'ops', cols: ['結構', '管什麼', '指派的地方常在'], rows: [
   { cells: ['<code>file_operations</code>', '一個開啟的檔案', '<code>inode-&gt;i_fop</code>'] },

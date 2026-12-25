@@ -50,7 +50,7 @@ P.chapter({ series: __dirname + '/series.json', n: 6 })
   edges: {}, hot: ['Bb', 'C'] })
 .p('左邊的虛線是 <code>memalloc_nofs_save()</code>，右邊是 <code>memalloc_nofs_restore()</code>。中間的配置不管藏在多深的函式裡，都不用改。')
 .aside('<p>文件建議：標出「哪一段不能重入」，並寫一行原因，勝過到處寫 <code>GFP_NOFS</code>。自己新寫的程式不要直接用 <code>GFP_NOFS</code>/<code>GFP_NOIO</code>。</p>', { kind: 'deep' })
-.conclude('<b>手法：把限制掛在執行緒上，讓它自動傳到所有被呼叫者</b>，而不是改每個參數。',
+.conclude('<b>手法：把限制掛在 thread 上，讓它自動傳到所有被呼叫者</b>，而不是改每個參數。',
   { proof: '<code>__alloc_frozen_pages_noprof()</code> 在開始時呼叫 <code>gfp = current_gfp_context(gfp);</code>。', cite: ['mm/page_alloc.c', 'gfp = current_gfp_context(gfp);', 5507] })
 
 .section('按大小和連續性需求選 API', {
@@ -111,7 +111,7 @@ P.chapter({ series: __dirname + '/series.json', n: 6 })
     { say: '放回庫存後，接著叫醒乙。乙要從頭再試一次。', line: 7, set: { b: { sub: '醒來重試', tone: 'plain' } }, hot: ['b'] },
     { say: '一般配置還是失敗，但是庫存有了。乙拿到同一份，輪到它寫。', line: 2, set: { E: { x: 206, y: 256, w: 60 }, b: { sub: '拿到了', tone: 'accent' } }, hot: ['E', 'b'] } ] })
 .p('庫存沒有變多，但是用的人會歸還並叫醒等待者，所以隊伍一直前進。睡著的那一行在 <code>mempool_alloc_from_pool()</code> 裡面，醒來之後才走到 <code>goto repeat_alloc</code>。乙睡著前其實試了兩輪：第一輪旗標很弱，第二輪才把回收和 I/O 加回來。睡著的人最多 5 秒也會自己醒來，再試一次。')
-.aside('<p>保證前進的前提是「用掉的元素一定會在有限時間內還回來」。如果一個路徑需要同一個池兩個元素才能完成第一個，多個執行緒互等就卡死。block 層和檔案系統用這個手法時，池的大小是按這個前提算的。</p>', { kind: 'warn' })
+.aside('<p>保證前進的前提是「用掉的元素一定會在有限時間內還回來」。如果一個路徑需要同一個池兩個元素才能完成第一個，多個 thread 互等就卡死。block 層和檔案系統用這個手法時，池的大小是按這個前提算的。</p>', { kind: 'warn' })
 .conclude('<b>手法：用固定預留量換「保證前進」</b>，前提是呼叫端能睡、元素一定會歸還。',
   { proof: '未確認：本章沒有實測 mempool 耗盡。可開 <code>CONFIG_FAULT_INJECTION</code> 的 <code>fail_mempool_alloc</code> 強迫走庫存。', cite: ['mm/mempool.c', 'Wait for someone else to return an element to @pool, but wake'] })
 
@@ -130,7 +130,7 @@ P.chapter({ series: __dirname + '/series.json', n: 6 })
 .conclude('<b>手法：讓中繼資料可以由位址推出</b>，釋放介面就不必讓呼叫端記帳。',
   { proof: 'module <code>mode=api</code> 對 <code>kmalloc</code>、<code>vmalloc</code>、<code>kvmalloc</code> 的結果一律用 <code>kvfree()</code>，沒有任何告警。', cite: ['mm/slub.c', '/* kmalloc_nolock() doesn\'t support large kmalloc */'] })
 
-.section('用除錯核心抓出寫錯的旗標', {
+.section('用除錯 kernel 抓出寫錯的旗標', {
   goal: '在沒有發生死結的那一次，就抓到會死結的寫法。',
   problem: '錯的旗標平常完全正常。只有記憶體剛好吃緊、剛好走到回收、剛好回收到同一把鎖時才出事。靠測試幾乎碰不到。' })
 .p('兩個檢查點掛在每次配置的入口，和回收有沒有真的發生無關：')

@@ -52,7 +52,7 @@ P.chapter({ series, n: 3 })
   focus: { lk: 'lockdep_assert_held(&p->pi_lock);', one: 'if (p->nr_cpus_allowed > 1 && !is_migration_disabled(p)) {', cls: 'cpu = p->sched_class->select_task_rq(p, cpu, *wake_flags);', any: 'cpu = cpumask_any(p->cpus_ptr);', fb: 'cpu = select_fallback_rq(task_cpu(p), p);' } })
 .p('只能在一顆 CPU 上跑的 task 根本不問排程類別。挑完再檢查一次 <code>is_cpu_allowed()</code>，不合格就走 fallback。這讓類別的實作可以偷懶回傳任何候選。')
 .p('fallback 一層層放寬：同一個 NUMA node、任何允許且 online 的 CPU、放寬 cpuset、最後強制改 affinity。最後兩步會改掉使用者的設定，user process 會在 dmesg 看到 <code>no longer affine to cpu</code>。', { cite: [CORE, 'process %d (%s) no longer affine to cpu%d'] })
-.conclude('<b>手法：通用的限制放在呼叫回呼的外層檢查</b>，回呼只管偏好。',
+.conclude('<b>手法：通用的限制放在呼叫 callback 的外層檢查</b>，callback 只管偏好。',
   { proof: '驗收的 GDB 對三次喚醒檢查回傳的 CPU 都在 <code>p-&gt;cpus_ptr</code> 裡（值為 1）。' })
 
 .section('在喚醒者和原位之間選一邊', {

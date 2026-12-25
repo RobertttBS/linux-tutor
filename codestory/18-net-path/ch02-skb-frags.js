@@ -115,7 +115,7 @@ P.chapter({ series, n: 2 })
   { proof: 'module 對 clone 呼叫 <code>skb_cow_head(clone, 32)</code>：<code>ret=0 new_head=1</code>。之後 page 的 reference 是 3：原本的 1、舊緩衝區的 frag、新緩衝區的 frag。' })
 
 .section('讓記帳反映實際佔用的記憶體', {
-  goal: '不論資料怎麼分散，核心都知道一個 skb 綁住了多少記憶體，socket 的上限才擋得住。',
+  goal: '不論資料怎麼分散，kernel 都知道一個 skb 綁住了多少記憶體，socket 的上限才擋得住。',
   problem: '一個只裝 1 位元組的封包，可能讓一整個 page 不能釋放。如果緩衝區上限按 <code>len</code> 算，對方用大量小封包就能讓你吃掉遠超過上限的記憶體。' })
 .p('<code>sk_buff</code> 有兩個長度。<code>len</code> 是資料有多長。<code>truesize</code> 是<b>這個 skb 綁住了多少記憶體</b>，包括描述塊、整個緩衝區和掛上去的 page fragment。加 frag 的函式同時改三個數字：')
 .code({ file: H, fn: 'static inline void skb_add_rx_frag_netmem(', focus: { l: 'skb->len += size;', d: 'skb->data_len += size;', t: { has: 'skb->truesize += truesize;', refs: ['ts-ts'] } } })

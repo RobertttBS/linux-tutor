@@ -11,7 +11,7 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
 
 .section('定下大小和對齊', {
   goal: '每個 task 有固定大小的 kernel stack，位址安排讓 overflow 容易偵測。',
-  problem: 'kernel stack 不能像 user stack 一樣需要時長大：處理 page fault 本身就要用 stack。它得先配好，每個 thread 一份，所以不能太大。爆掉會蓋到別人的記憶體。' })
+  problem: 'kernel stack 不能像 user stack 一樣需要時長大：處理缺頁本身就要用 stack。它得先配好，每個 thread 一份，所以不能太大。爆掉會蓋到別人的記憶體。' })
 .p('很多教材寫「8 KB」。arm64 的基準是 <code>1 &lt;&lt; 14</code>，也就是 16 KiB；開 KASAN 再加一倍：')
 .code({ file: MEMH, fn: '#define MIN_THREAD_SHIFT', end: '#define THREAD_ALIGN', title: 'arm64 的 stack 大小與對齊', focus: {
     min: '#define MIN_THREAD_SHIFT	(14 + KASAN_THREAD_SHIFT)', size: '#define THREAD_SIZE		(UL(1) << THREAD_SHIFT)', align: '#define THREAD_ALIGN		(2 * THREAD_SIZE)' } })

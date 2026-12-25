@@ -12,7 +12,7 @@ P.chapter({ series, n: 6 })
 
 .section('決定誰可以建立 ring', {
   goal: '管理者能把整個介面關掉，或只開給特定群組。',
-  problem: 'io_uring 是一大塊在核心裡解析使用者共享記憶體的程式，能做的操作很多。不需要它的系統，不該為它的漏洞承擔風險。' })
+  problem: 'io_uring 是一大塊在 kernel 裡解析使用者共享記憶體的程式，能做的操作很多。不需要它的系統，不該為它的漏洞承擔風險。' })
 .p('<code>kernel.io_uring_disabled</code> 在 <code>io_uring_setup()</code> 一開始檢查：')
 .code({ file: CORE, fn: 'static inline int io_uring_allowed(void)', focus: { two: 'if (disabled == 2)', adm: 'if (disabled == 0 || capable(CAP_SYS_ADMIN))', grp: 'if (!in_group_p(io_uring_group))', lsm: 'return security_uring_allowed();' } })
 .fig({ type: 'table', id: 'dis', title: '三個值', cols: ['值', '誰能建立新的 ring'], rows: [
@@ -26,7 +26,7 @@ P.chapter({ series, n: 6 })
 
 .section('限制一個 ring 能做的操作', {
   goal: '沙箱裡的程式可以用 io_uring，但只能用允許的那幾種操作。',
-  problem: '沙箱常用 seccomp 過濾 system call。seccomp 看的是進入 system call 時的編號和參數。SQE 裡的 <code>IORING_OP_OPENAT</code> 是共享記憶體裡的資料，執行它的時候沒有任何 <code>openat</code> system call 發生。' })
+  problem: '沙箱常用 seccomp 過濾系統呼叫。seccomp 看的是進入系統呼叫時的編號和參數。SQE 裡的 <code>IORING_OP_OPENAT</code> 是共享記憶體裡的資料，執行它的時候沒有任何 <code>openat</code> 系統呼叫發生。' })
 .p('實驗直接看結果。行程裝上 seccomp，讓 <code>openat()</code> 回 <code>EPERM</code>。同一個行程再用 SQE 開同一個檔案：')
 .fig({ type: 'table', id: 'sc', title: '量到的結果', cols: ['限制', '<code>openat()</code>', '<code>IORING_OP_OPENAT</code>'], rows: [
     { cells: ['只有 seccomp', 'EPERM', '成功，拿到 fd'] },
@@ -53,13 +53,13 @@ P.chapter({ series, n: 6 })
 .code({ file: CORE, fn: 'static __cold int io_uring_create(struct io_ctx_config *config)', from: 'if (current->io_uring_restrict)', to: 'io_ctx_restriction_clone(ctx, current->io_uring_restrict);', title: 'io_uring_create()（節錄）' })
 .p('task 層的限制照 seccomp 的規矩：要有 <code>no_new_privs</code> 或 <code>CAP_SYS_ADMIN</code>。除了白名單，還可以掛 BPF 程式依 SQE 內容決定（<code>CONFIG_IO_URING_BPF</code>）：')
 .code({ file: 'io_uring/bpf_filter.c', fn: 'int __io_uring_run_bpf_filters(struct io_bpf_filter __rcu **filters,', from: 'do {', to: '} while (filter);', title: '__io_uring_run_bpf_filters()（節錄）', focus: { run: 'ret = bpf_prog_run_pin_on_cpu(filter->prog, &bpf_ctx);', deny: { has: 'return -EACCES;', near: 86 } } })
-.aside('<p>另外兩個閘門和身分有關。SQ thread 與 io-wq 用建立者或提交者的 <code>creds</code> 執行，不是核心 thread 的全權。<code>IORING_REGISTER_PERSONALITY</code> 可以登記另一組 creds 讓個別 SQE 指定，用之前過 <code>security_uring_override_creds()</code>。LSM 另有 <code>security_uring_sqpoll()</code>、<code>security_uring_cmd()</code>；開檔這類操作內部仍走 VFS 的 LSM 檢查點。</p>', { kind: 'deep' })
-.conclude('<b>seccomp 管不到 SQE。</b>只擋 <code>io_uring_setup</code> 不夠：裝 seccomp 前建好的 ring、繼承來的 ring fd 仍可用。<code>io_uring_enter</code> 和 <code>io_uring_register</code> 也要擋；SQPOLL 的 ring 連 <code>enter</code> 都不必呼叫就能提交。或者用 io_uring 自己的限制。（<code>SCM_RIGHTS</code> 傳不了 ring fd，核心會拒絕。）',
+.aside('<p>另外兩個閘門和身分有關。SQ thread 與 io-wq 用建立者或提交者的 <code>creds</code> 執行，不是 kernel thread 的全權。<code>IORING_REGISTER_PERSONALITY</code> 可以登記另一組 creds 讓個別 SQE 指定，用之前過 <code>security_uring_override_creds()</code>。LSM 另有 <code>security_uring_sqpoll()</code>、<code>security_uring_cmd()</code>；開檔這類操作內部仍走 VFS 的 LSM 檢查點。</p>', { kind: 'deep' })
+.conclude('<b>seccomp 管不到 SQE。</b>只擋 <code>io_uring_setup</code> 不夠：裝 seccomp 前建好的 ring、繼承來的 ring fd 仍可用。<code>io_uring_enter</code> 和 <code>io_uring_register</code> 也要擋；SQPOLL 的 ring 連 <code>enter</code> 都不必呼叫就能提交。或者用 io_uring 自己的限制。（<code>SCM_RIGHTS</code> 傳不了 ring fd，kernel 會拒絕。）',
   { proof: '<code>run.sh seccomp</code>：<code>只有 seccomp: IORING_OP_OPENAT -&gt; res=4（拿到 fd）</code>；<code>加上 io_uring 限制: … res=-13（Permission denied）</code>。', cite: [REG, 'Similar to seccomp, disallow setting a filter if task_no_new_privs', 248] })
 
 .section('讓驅動用同一條路收自己的命令', {
   goal: '裝置特有的非同步命令不必新增 opcode，也不必走 ioctl。',
-  problem: 'NVMe passthrough、使用者空間 block 裝置、socket 選項，各有自己的命令。<code>ioctl()</code> 是同步的。每種都加一個 opcode，核心的 io_uring 就得認識所有驅動。' })
+  problem: 'NVMe passthrough、使用者空間 block 裝置、socket 選項，各有自己的命令。<code>ioctl()</code> 是同步的。每種都加一個 opcode，kernel 的 io_uring 就得認識所有驅動。' })
 .p('<code>IORING_OP_URING_CMD</code> 把命令交給目標檔案的 <code>->uring_cmd</code>：')
 .code({ file: UC, fn: 'int io_uring_cmd(struct io_kiocb *req, unsigned int issue_flags)', from: 'if (!file->f_op->uring_cmd)', to: 'return ret;', toNear: 266, title: 'io_uring_cmd()（節錄）',
   skip: [['if (ctx->flags & IORING_SETUP_SQE128 ||', 'if (io_is_compat(ctx))']],
@@ -74,10 +74,10 @@ P.chapter({ series, n: 6 })
   problem: '一般 <code>send()</code> 把資料抄進 skb，返回後緩衝區就能改。zero-copy 讓網卡直接讀使用者的頁。「送出的請求做完」和「頁沒人用了」是兩個時刻，中間可能隔著重傳和對方的 ACK。' })
 .p('<code>IORING_OP_SEND_ZC</code> 在 prep 時就多配一個「通知」請求：')
 .code({ file: NET, fn: 'int io_send_zc_prep(struct io_kiocb *req, const struct io_uring_sqe *sqe)', from: 'notif = zc->notif = io_alloc_notif(ctx);', to: 'notif->cqe.flags = IORING_CQE_F_NOTIF;', title: 'io_send_zc_prep()（節錄）' })
-.p('網路堆疊每個引用這些頁的 skb 放掉時呼叫回呼。引用歸零才把通知送進 CQ：')
+.p('網路 stack 每個引用這些頁的 skb 放掉時呼叫 callback。引用歸零才把通知送進 CQ：')
 .code({ file: NOTIF, fn: 'void io_tx_ubuf_complete(struct sk_buff *skb, struct ubuf_info *uarg,', focus: { cp: 'else if (!success && !nd->zc_copied)', ref: 'if (!refcount_dec_and_test(&uarg->refcnt))', tw: '__io_req_task_work_add(notif, tw_flags);' } })
 .p('一個 SQE 因此有兩個 CQE。看第 1 個 CQE 到的時候，誰還指著緩衝區：')
-.fig({ type: 'timeline', id: 'zc', title: '請求做完了，緩衝區還在網路堆疊手上',
+.fig({ type: 'timeline', id: 'zc', title: '請求做完了，緩衝區還在網路 stack 手上',
   alt: '請求做完時出第一個 CQE，兩個封包還引用著緩衝區。兩個都收到 ACK 釋放後，引用歸零，才出第二個 CQE，緩衝區可以重用',
   width: 390, height: 270, legend: '假設資料切成兩個封包、第 2 個要重傳，而且真的沒有複製。引用數 3 是請求 1 個，加上封包各 1 個。時間不按比例。',
   items: {
@@ -114,7 +114,7 @@ P.chapter({ series, n: 6 })
 
 .section('改這個子系統前要記住的事', {
   goal: '新增或修改一個 opcode 時，知道要碰哪裡、守哪些不變量。',
-  problem: 'io_uring 的同一段 <code>issue</code> 程式可能在三種 context 執行：提交者的 system call、task_work、io-wq worker。假設錯一種，就是難重現的 bug。' })
+  problem: 'io_uring 的同一段 <code>issue</code> 程式可能在三種 context 執行：提交者的系統呼叫、task_work、io-wq worker。假設錯一種，就是難重現的 bug。' })
 .fig({ type: 'table', id: 'add', title: '新增 opcode 要碰的地方', cols: ['位置', '內容'], rows: [
     { cells: ['<code>include/uapi/linux/io_uring.h</code>', '在 <code>enum io_uring_op</code> 尾端加編號'] },
     { cells: ['新的 <code>.c</code> 檔', '<code>prep</code>（解析、檢查保留欄位）、<code>issue</code>'] },
@@ -128,7 +128,7 @@ P.chapter({ series, n: 6 })
     { cells: ['指向使用者記憶體的描述資料在 <code>prep</code> 抄進來', '<code>enter</code> 返回後使用者改掉，重試讀到垃圾'] },
     { cells: ['配置的狀態在 <code>cleanup</code> 釋放', '取消路徑漏記憶體'] },
     { cells: ['長時間掛著的要能被取消找到', '行程退不出去'] } ] })
-.p('測試不只在核心樹裡。MAINTAINERS 的 <code>IO_URING</code> 條目列出 liburing 的 git 樹，上游的回歸測試在那裡。改完跑它，再開 <code>CONFIG_KASAN</code>、<code>CONFIG_PROVE_LOCKING</code> 跑一次。修補寄到 <code>io-uring@vger.kernel.org</code>。')
+.p('測試不只在 kernel 樹裡。MAINTAINERS 的 <code>IO_URING</code> 條目列出 liburing 的 git 樹，上游的回歸測試在那裡。改完跑它，再開 <code>CONFIG_KASAN</code>、<code>CONFIG_PROVE_LOCKING</code> 跑一次。修補寄到 <code>io-uring@vger.kernel.org</code>。')
 .conclude('<b>一段 issue 程式要在三種 context 下都正確。</b>review 時先問：這裡現在持什麼鎖、能不能睡、<code>current</code> 是誰。',
   { proof: '<code>run.sh paths</code> 的 trace 看得到 <code>complete</code> 分別發生在 <code>uring-212</code> 和 <code>iou-wrk-212-213</code>。', cite: ['MAINTAINERS', 'git://git.kernel.org/pub/scm/linux/kernel/git/axboe/liburing.git'] })
 

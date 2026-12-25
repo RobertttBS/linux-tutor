@@ -33,7 +33,7 @@ s('cmm', '依旗標逐項複製或共享資源。<code>fork</code> 沒有 <code>
 T.phase('② 複製位址空間');
 s('dmm', '建一個新的 <code>mm_struct</code>。', { short: '新 mm', simple: '子行程要有自己的位址空間。', P: { map: { focus: ['cmm'], values: { cmm: '新的、空的' } } } });
 s('mt', '整棵 VMA 樹照抄。', { short: '抄目錄', simple: '先把位址區間的目錄整份複製。', drill: { page: 'cow.html', short: '複製樹', label: 'fork 與寫入 fault' }, P: { map: { active: ['dupvma'], focus: ['cmm'] } } });
-s('need', '每段 VMA 問一次：fault 補得回來嗎？補得回來就跳過。', { short: '挑著抄', simple: '匿名記憶體的頁表一定要複製。', drill: { page: 'cow.html', short: '要複製', label: '哪些要複製' }, P: { map: { focus: ['fork'] } } });
+s('need', '每段 VMA 問一次：fault 補得回來嗎？補得回來就跳過。', { short: '挑著抄', simple: '匿名記憶體的 page table 一定要複製。', drill: { page: 'cow.html', short: '要複製', label: '哪些要複製' }, P: { map: { focus: ['fork'] } } });
 s('wrp', '要抄的匿名頁：父子的 PTE 都改唯讀，指向同一頁。', { short: '共用唯讀', simple: '父行程自己也不能直接寫了。', drill: { page: 'cow.html', short: '唯讀 A', label: 'PTE 權限' }, P: { map: { active: ['wrp', 'setc'], focus: ['ppt', 'cpt'] } } });
 s('flush', '清掉父行程的 TLB，舊的可寫翻譯失效。', { short: 'flush', simple: '清掉舊的翻譯快取，唯讀才真的生效。', drill: { page: 'cow.html', short: 'flush', label: 'TLB flush' }, P: { map: { active: ['flush'], focus: ['tlb'] } } });
 T.phase('③ 執行與寫入');

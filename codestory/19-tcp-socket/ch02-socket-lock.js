@@ -8,7 +8,7 @@ P.chapter({ series, n: 2 })
 
 .section('用一把分成兩半的鎖滿足兩種使用者', {
   goal: 'thread 可以長時間持有 socket 而且能睡；softirq 只用很短的時間，永遠不睡。',
-  problem: 'spinlock 持有者不能睡，但 <code>recv()</code> 要把資料複製到 user space，可能 page fault。mutex 可以睡，但 softirq 不能拿會睡的鎖。兩種鎖單獨用都不行。' })
+  problem: 'spinlock 持有者不能睡，但 <code>recv()</code> 要把資料複製到使用者空間，可能缺頁。mutex 可以睡，但 softirq 不能拿會睡的鎖。兩種鎖單獨用都不行。' })
 .p('<code>socket_lock_t</code> 把它們合起來：一個 spinlock、一個 <code>owned</code> 旗標、一個 wait queue。')
 .code({ file: 'include/net/sock.h', fn: 'typedef struct {', from: 'typedef struct {', to: 'wait_queue_head_t	wq;', title: 'socket_lock_t（節錄）', focus: { o: { has: 'int		owned;', refs: ['two-own'] }, s: { has: 'spinlock_t	slock;', refs: ['two-s2'] }, w: { has: 'wait_queue_head_t	wq;', refs: ['two-wq'] } } })
 .p('thread 用 <code>lock_sock()</code>。它拿 spinlock 只是為了改 <code>owned</code>，設好就放掉：')

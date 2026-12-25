@@ -32,19 +32,19 @@ P.chapter({ series: C.series, n: 3 })
 
 .section('看 PTE 的狀態決定走哪一支', {
   goal: '四類情況各走各的函式：沒有 PTE、PTE 不在記憶體、PTE 不能寫、只差一個位元。',
-  problem: '同樣是「缺頁」，原因差很多：從沒映射過、被換出去了、唯讀但想寫、或只是硬體要核心幫忙設存取位元。處理成本差幾個數量級。' })
+  problem: '同樣是「缺頁」，原因差很多：從沒映射過、被換出去了、唯讀但想寫、或只是硬體要 kernel 幫忙設存取位元。處理成本差幾個數量級。' })
 .code({ file: M, fn: 'static vm_fault_t handle_pte_fault(struct vm_fault *vmf)', from: 'if (!vmf->pte)', to: 'entry = pte_mkyoung(entry);',
   skip: [['if (pte_protnone(vmf->orig_pte) && vma_is_accessible(vmf->vma)) {', 'return do_numa_page(vmf);', 6697, 6712], ['}', '}', 6710, 6712]], title: 'handle_pte_fault()（節錄：分派）', focus: {
     miss: { has: 'return do_pte_missing(vmf);', refs: ['d-miss'] }, swap: { has: 'return do_swap_page(vmf);', refs: ['d-swap'] }, lock: { has: 'spin_lock(vmf->ptl);', refs: ['d-lock'] }, same: { has: 'if (unlikely(!pte_same(ptep_get(vmf->pte), entry))) {', refs: ['d-lock'] }, wp: { has: 'return do_wp_page(vmf);', refs: ['d-wp'] } } })
 .p('沒有 PTE 時再看一件事：VMA 有沒有 <code>vm_ops</code>。')
 .code({ file: M, fn: 'static vm_fault_t do_pte_missing(struct vm_fault *vmf)', focus: { a: { has: 'return do_anonymous_page(vmf);', refs: ['d-anon'] }, f: { has: 'return do_fault(vmf);', refs: ['d-file'] } } })
-.p('注意順序：走到分派之前，PTE 是<b>沒上鎖</b>讀進 <code>orig_pte</code> 的。同一個行程的兩個執行緒可能同時為同一頁缺頁。所以每一支在動手前都要拿 page table lock（<code>ptl</code>），再比一次 PTE 有沒有變。變了就放棄，當作別人做完了。')
-.p('看下圖兩個執行緒各自什麼時候看 PTE。第一次看都是空的，第二次看才分出先後：')
-.fig({ type: 'timeline', id: 'race', title: '拿到鎖再看一次，才知道別人已經補好了', alt: '兩個執行緒同時看到空的 PTE，各自備好一頁；先拿到鎖的裝上，後拿到的發現 PTE 變了，丟掉自己那頁',
-  width: 390, height: 246, legend: '不按比例。兩個執行緒同時寫同一個匿名頁，假設各備一張 4 KiB 的頁。鎖是 page table lock。',
+.p('注意順序：走到分派之前，PTE 是<b>沒上鎖</b>讀進 <code>orig_pte</code> 的。同一個行程的兩個 thread 可能同時為同一頁缺頁。所以每一支在動手前都要拿 page table lock（<code>ptl</code>），再比一次 PTE 有沒有變。變了就放棄，當作別人做完了。')
+.p('看下圖兩個 thread 各自什麼時候看 PTE。第一次看都是空的，第二次看才分出先後：')
+.fig({ type: 'timeline', id: 'race', title: '拿到鎖再看一次，才知道別人已經補好了', alt: '兩個 thread 同時看到空的 PTE，各自備好一頁；先拿到鎖的裝上，後拿到的發現 PTE 變了，丟掉自己那頁',
+  width: 390, height: 246, legend: '不按比例。兩個 thread 同時寫同一個匿名頁，假設各備一張 4 KiB 的頁。鎖是 page table lock。',
   items: { l1: L(16, '那一格 PTE'), p0: bar(12, 42, 212, '空', 'mute'), p1: bar(224, 42, 154, '指向頁 1', 'ok'),
-    l2: L(84, '執行緒 1'), a1: bar(12, 110, 62, '看到空', 'plain'), a2: bar(76, 110, 88, '備好頁 1', 'plain'), a3: bar(166, 110, 82, '拿鎖，裝上', 'ok'),
-    l3: L(152, '執行緒 2'), b1: bar(24, 178, 62, '看到空', 'plain'), b2: bar(88, 178, 92, '備好頁 2', 'plain'), b3: bar(182, 178, 66, '等鎖', 'mute'), b4: bar(250, 178, 128, '再看：變了', 'warn'),
+    l2: L(84, 'thread 1'), a1: bar(12, 110, 62, '看到空', 'plain'), a2: bar(76, 110, 88, '備好頁 1', 'plain'), a3: bar(166, 110, 82, '拿鎖，裝上', 'ok'),
+    l3: L(152, 'thread 2'), b1: bar(24, 178, 62, '看到空', 'plain'), b2: bar(88, 178, 92, '備好頁 2', 'plain'), b3: bar(182, 178, 66, '等鎖', 'mute'), b4: bar(250, 178, 128, '再看：變了', 'warn'),
     n: T(378, 220, '丟掉頁 2，回去重跑指令', { anchor: 'end', tone: 'warn' }) },
   edges: {}, hot: ['p1', 'b4'] })
 .p('先備頁再拿鎖，是因為配置可能要睡，而拿著這把鎖不能睡。代價是偶爾白備一頁。')
@@ -99,7 +99,7 @@ P.chapter({ series: C.series, n: 3 })
   edges: [ { from: 'o-en', to: 'o-fit', kind: 'pass' }, { from: 'o-fit', to: 'o-free', kind: 'pass' }, { from: 'o-free', to: 'o-alloc', kind: 'pass' } ] })
 .p('<pre>ch12 fault anon write, MADV_HUGEPAGE  faults=2    rss=4096 kB anon=4096 kB</pre>')
 .p('同樣寫 4 MiB，fault 從 1024 次變 2 次。代價是只寫 1 個 byte 也會拿到一整個大頁。')
-.aside('<p>B1 的 THP 是 <code>always</code>，小一號的 mTHP 大小預設沒啟用（可在 <code>/sys/kernel/mm/transparent_hugepage/hugepages-*kB/enabled</code> 打開）。寫核心程式時不要假設「一個使用者位址對到一個 4 KiB 的頁」，要用 folio API。</p><p>未確認：啟用 64 KiB mTHP 後本程式的 fault 次數。確認法：<code>echo always &gt; .../hugepages-64kB/enabled</code> 後重跑 <code>fault</code> 測試。</p>', { kind: 'deep' })
+.aside('<p>B1 的 THP 是 <code>always</code>，小一號的 mTHP 大小預設沒啟用（可在 <code>/sys/kernel/mm/transparent_hugepage/hugepages-*kB/enabled</code> 打開）。寫 kernel 程式時不要假設「一個使用者位址對到一個 4 KiB 的頁」，要用 folio API。</p><p>未確認：啟用 64 KiB mTHP 後本程式的 fault 次數。確認法：<code>echo always &gt; .../hugepages-64kB/enabled</code> 後重跑 <code>fault</code> 測試。</p>', { kind: 'deep' })
 .conclude('<b>手法：批次化。</b>把固定成本（進出例外、拿鎖）攤到多個頁上，用記憶體浪費換。', { proof: '4 MiB 寫入：4 KiB 頁 1024 次 fault，<code>MADV_HUGEPAGE</code> 2 次。' })
 
 .section('檔案的頁分三種情況給', {
@@ -123,7 +123,7 @@ P.chapter({ series: C.series, n: 3 })
 .section('把換出去的頁接回來', {
   goal: '被換出的頁在下一次存取時回到原位，內容不變。',
   problem: 'PTE 不在記憶體但也不是空的。需要記得內容在哪裡。而且同一張換出的頁可能被多個行程引用，不能各讀一份。' })
-.p('換出時，核心把 PTE 改寫成一個 <b>swap entry</b>：硬體看是無效的，軟體看得出它在哪個 swap 裝置的第幾格。<code>do_swap_page()</code> 做的事依序是：')
+.p('換出時，kernel 把 PTE 改寫成一個 <b>swap entry</b>：硬體看是無效的，軟體看得出它在哪個 swap 裝置的第幾格。<code>do_swap_page()</code> 做的事依序是：')
 .code({ file: M, fn: 'vm_fault_t do_swap_page(struct vm_fault *vmf)', from: 'if (!pte_unmap_same(vmf))', to: 'if (softleaf_is_migration(entry)) {', title: 'do_swap_page()（節錄：先分辨是哪一種非 present）', focus: {
     s: { has: 'if (!pte_unmap_same(vmf))', refs: ['sw-1'] }, d: { has: 'entry = softleaf_from_pte(vmf->orig_pte);', refs: ['sw-1'] }, m: 'if (unlikely(!softleaf_is_swap(entry))) {' } })
 .p('非 present 的 PTE 不一定是 swap。頁正在搬移（migration）時也用同一招，fault 的人就在那裡等。真的是 swap 時，先找 <b>swap cache</b>（已讀回或還沒寫完的頁），找不到才發 I/O，順便預讀鄰近的格子。最後：')
@@ -137,8 +137,8 @@ P.chapter({ series: C.series, n: 3 })
 .p('<pre>ch12 swap after pageout:  present=0 swapped=1 swap_type=0 rss=0 kB swap=256 kB\nch12 swap SwapCached:          204 kB\nch12 swap read back: ok=1 minflt=64 majflt=0 rss=256 kB swap=0 kB\nch12 swap SwapCached:           52 kB\nch12 swap round2 read back: ok=1 minflt=56 majflt=8</pre>')
 .p('第一次讀回全是 minor：頁雖然從 page table 拆掉了，寫回期間仍在 swap cache，拿回來不用 I/O。第二輪有 8 次 major、56 次 minor。這符合一次 I/O 預讀 8 頁（<code>page_cluster</code> 是 3）、其餘在 swap cache 命中。', { cite: ['mm/swap_state.c', 'page_cluster = 3;'] })
 .aside('<p>第一次讀回時 <code>SwapCached</code> 是 204 kB，不是整整 256 kB，但 major 仍是 0。未確認原因。確認法：在 <code>swap_cluster_readahead()</code> 和 <code>swapin_readahead()</code> 下斷點，看第一輪有沒有發 I/O。</p>', { kind: 'deep' })
-.conclude('<b>手法：非 present 的 PTE 是核心的免費儲存格</b>，可以放「這頁去哪了」。', { proof: '<code>MADV_PAGEOUT</code> 後 <code>pagemap</code> 顯示 <code>present=0 swapped=1</code>；第二輪讀回 <code>majflt=8</code>。' })
+.conclude('<b>手法：非 present 的 PTE 是 kernel 的免費儲存格</b>，可以放「這頁去哪了」。', { proof: '<code>MADV_PAGEOUT</code> 後 <code>pagemap</code> 顯示 <code>present=0 swapped=1</code>；第二輪讀回 <code>majflt=8</code>。' })
 
 .verify('<p><code>tools/vm.sh apps/ch12-lab/run.sh fault path swap</code>。匿名（讀、寫）、檔案（讀、私有寫、共享寫）、swap 三大類都有實測輸出。改這些路徑時要守的不變量：<b>改 PTE 前拿 <code>ptl</code>、拿到後比對 <code>orig_pte</code>；持有 <code>ptl</code> 時不能睡。</b></p>')
-.next('零頁、fork、檔案私有映射都留下同一種東西：present 但唯讀的 PTE。下回看有人寫它時，核心怎麼決定複製還是沿用。')
+.next('零頁、fork、檔案私有映射都留下同一種東西：present 但唯讀的 PTE。下回看有人寫它時，kernel 怎麼決定複製還是沿用。')
 .emit();

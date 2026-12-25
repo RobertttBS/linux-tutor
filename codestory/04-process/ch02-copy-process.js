@@ -15,7 +15,7 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
 .p('整個結構先照抄，再把不能共享的欄位改掉。<code>fork()</code>、<code>clone()</code>、<code>kernel_thread()</code> 最後都走 <code>kernel_clone()</code>，它呼叫 <code>copy_process()</code>，第一步是 <code>dup_task_struct()</code>：')
 .code({ file: FORK, fn: 'static struct task_struct *dup_task_struct(', to: 'setup_thread_stack(tsk, orig);', title: 'dup_task_struct()（節錄：前半）', focus: {
     a: 'tsk = alloc_task_struct_node(node);', c: 'err = arch_dup_task_struct(tsk, orig);', s: 'err = alloc_thread_stack_node(tsk, node);' } })
-.p('arm64 的 <code>arch_dup_task_struct()</code> 核心是一行結構指派。它在複製之前先把父行程還留在 FP/SIMD 暫存器裡的值存回記憶體，否則子行程抄到舊值：')
+.p('arm64 的 <code>arch_dup_task_struct()</code> kernel 是一行結構指派。它在複製之前先把父行程還留在 FP/SIMD 暫存器裡的值存回記憶體，否則子行程抄到舊值：')
 .code({ file: PROC, fn: 'int arch_dup_task_struct(struct task_struct *dst, struct task_struct *src)', to: 'dst->thread.sve_state = NULL;', title: 'arch_dup_task_struct()（節錄：前半）', focus: {
     save: 'fpsimd_save_and_flush_current_state();', copy: '*dst = *src;', fix: 'dst->thread.sve_state = NULL;' } })
 .p('照抄之後，<code>sve_state</code> 這類指標指著父行程的緩衝區，必須清掉。<b>這是「照抄再修正」的代價：每多一個指標欄位，就要想它該不該清。</b>')
@@ -109,7 +109,7 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
   { proof: '原始碼：喚醒前 <code>__state</code> 是 <code>TASK_NEW</code>；<code>wake_up_new_task()</code> 第一件事是設成 <code>TASK_RUNNING</code>。', cite: [['kernel/sched/core.c', 'WRITE_ONCE(p->__state, TASK_RUNNING);', 5047], ['kernel/fork.c', 'Do this prior waking up the new thread']] })
 
 .section('安排子 task 第一次從哪裡開始', {
-  goal: '子行程第一次被排到時回到 user space，<code>fork()</code> 的回傳值是 0。',
+  goal: '子行程第一次被排到時回到使用者空間，<code>fork()</code> 的回傳值是 0。',
   problem: '子 task 從來沒有執行過，沒有「上次停下來的地方」。context switch 只會從存檔的暫存器繼續。那麼存檔要填什麼？' })
 .p('<code>copy_thread()</code> 偽造兩份存檔。一份是回 user 用的 <code>pt_regs</code>（放在 kernel stack 頂端），一份是 context switch 用的 <code>cpu_context</code>：')
 .code({ file: PROC, fn: 'int copy_thread(struct task_struct *p, const struct kernel_clone_args *args)', from: 'if (likely(!args->fn)) {', to: 'childregs->regs[0] = 0;', title: 'copy_thread()（節錄：user task 分支）', focus: {

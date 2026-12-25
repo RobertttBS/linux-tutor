@@ -3,14 +3,14 @@
 const path = require('path');
 const { trace, code, VARIANT } = require('./project');
 const T = trace({ kind: 'detail', title: 'copy 模式收三個封包：第三個沒有 chunk 可用',
-  gist: '核心向 fill ring 要一塊空位、把封包抄進去、整批做完才告訴 user space。',
+  gist: 'kernel 向 fill ring 要一塊空位、把封包抄進去、整批做完才告訴使用者空間。',
   variant: VARIANT,
   scale: 'ring 4 格、UMEM 4 個 chunk、fill ring 開始時只放了 2 個位址。封包長度 60。三個封包在同一次 NAPI poll 裡。',
-  model: '網卡 DMA 與 user space 的讀寫照 Documentation/networking/af_xdp.rst 與 apps/ch20-lab/xsklab.c 的做法模擬；核心端的索引照 net/xdp/xsk_queue.h 移植。',
+  model: '網卡 DMA 與使用者空間的讀寫照 Documentation/networking/af_xdp.rst 與 apps/ch20-lab/xsklab.c 的做法模擬；kernel 端的索引照 net/xdp/xsk_queue.h 移植。',
   notes: ['只走單一 buffer（沒有 frags）。', '不畫 XDP 程式內部與 xskmap 查找。', 'chunk 內偏移 256 是 XDP headroom。'],
   up: { href: 'overview.html', label: '回總覽' } });
 code(T, {
-  umain: ['apps/ch20-lab/xsklab.c', 'int main(', 'xsklab 的 main()（user space）'],
+  umain: ['apps/ch20-lab/xsklab.c', 'int main(', 'xsklab 的 main()（使用者空間）'],
   submit_hw: ['drivers/net/virtio_net.c', 'static int virtnet_rq_submit(struct receive_queue *rq, char *buf,', 'virtnet_rq_submit()'],
   handler: ['drivers/net/virtio_net.c', 'static int virtnet_xdp_handler(struct bpf_prog *xdp_prog, struct xdp_buff *xdp,', 'virtnet_xdp_handler()', 1600],
   redir: ['net/xdp/xsk.c', 'int __xsk_map_redirect(struct xdp_sock *xs, struct xdp_buff *xdp)', '__xsk_map_redirect()'],
@@ -72,21 +72,21 @@ function snap(active, focus = []) {
   chunk.forEach((v, i) => { values['umem.c' + i] = v; });
   return { map: { active, focus, values, rings: {
       fq: { cells: cells(fq, c => 'c' + c), ptrs: ptrs(fq) }, rx: { cells: cells(rx, d => 'c' + d.chunk), ptrs: ptrs(rx) } } },
-    idx: { 'fq.producer（user 寫）': fq.producer, 'fq.consumer（核心公布）': fq.consumer, 'fq.cached_prod（核心私有）': fq.cachedProd, 'fq.cached_cons（核心私有）': fq.cachedCons,
-      'rx.producer（核心公布）': rx.producer, 'rx.cached_prod（核心私有）': rx.cachedProd, 'rx.consumer（user 寫）': rx.consumer,
+    idx: { 'fq.producer（user 寫）': fq.producer, 'fq.consumer（kernel 公布）': fq.consumer, 'fq.cached_prod（kernel 私有）': fq.cachedProd, 'fq.cached_cons（kernel 私有）': fq.cachedCons,
+      'rx.producer（kernel 公布）': rx.producer, 'rx.cached_prod（kernel 私有）': rx.cachedProd, 'rx.consumer（user 寫）': rx.consumer,
       rx_dropped: stat.rx_dropped, 'fq 的 queue_empty_descs': stat.queue_empty_descs } };
 }
 const step = (a, exec, short, simple, text, P, extra) => T.step(a, text, Object.assign({ exec, short, simple, P }, extra));
 
-step('ufill', 'model', '起點', 'user 先交出兩塊空位。', 'user space 已把 chunk 0、1 的偏移放進 fill ring，producer=2。核心私有的兩個快取都還是 0。', snap(['appf'], ['fq']));
+step('ufill', 'model', '起點', 'user 先交出兩塊空位。', '使用者空間已把 chunk 0、1 的偏移放進 fill ring，producer=2。kernel 私有的兩個快取都還是 0。', snap(['appf'], ['fq']));
 page = '封包 A';
 step('hw', 'model', '收到 A', '網卡把封包寫進 driver 自己的頁。', '下面這行是 driver 事先把自己的頁交給網卡。copy 模式下網卡完全不知道 UMEM。封包 A 進了 page pool 的頁。', snap(['dma'], ['page']));
 prog = '回傳 XDP_REDIRECT';
 step('run', 'narr', '跑程式', '程式決定把它交給這個 socket。', '<code>virtnet_xdp_handler()</code> 執行程式。<code>bpf_redirect_map()</code> 查 xskmap，只記下目標。', snap(['run'], ['xdp']));
 xsk = '檢查通過';
 step('check', 'narr', '檢查', '先確認這個 socket 收得了。', '<code>xdp_do_redirect()</code> 走到 <code>xsk_rcv()</code>。它檢查 socket 已 bind、封包的裝置和佇列符合、長度放得進一個 chunk。', snap(['redir'], ['xsk']), { cite: [['net/xdp/xsk.c', 'if (!xsk_dev_queue_valid(xs, xdp->rxq))']] });
-const a = allocFq(); chunk[a] = '核心';
-step('peek', 'run', '取 chunk', '向 fill ring 要一塊空位。', '<code>cached_prod == cached_cons</code>，快取用完。<code>xskq_cons_get_entries()</code> 重新讀 producer=2，拿到 chunk 0，<code>cached_cons</code> 變 1。<code>fq.consumer</code> 還是 0。', snap(['fqr'], ['fq', 'umem.c0']), { ask: '取走了一個位址，user 看到的 fq.consumer 變了嗎？', answer: '沒有。只動核心私有的 cached_cons。畫面上 fq.consumer 仍是 0。' });
+const a = allocFq(); chunk[a] = 'kernel';
+step('peek', 'run', '取 chunk', '向 fill ring 要一塊空位。', '<code>cached_prod == cached_cons</code>，快取用完。<code>xskq_cons_get_entries()</code> 重新讀 producer=2，拿到 chunk 0，<code>cached_cons</code> 變 1。<code>fq.consumer</code> 還是 0。', snap(['fqr'], ['fq', 'umem.c0']), { ask: '取走了一個位址，user 看到的 fq.consumer 變了嗎？', answer: '沒有。只動 kernel 私有的 cached_cons。畫面上 fq.consumer 仍是 0。' });
 chunk[a] = 'A';
 step('cp', 'run', '複製', '把封包抄進那塊空位。', '<code>memcpy()</code> 從 <code>data_meta</code> 抄到 chunk 的資料位置。這就是 copy 模式多出的成本。', snap(['copy'], ['umem.c0', 'page']));
 reserveDesc(a, 60);

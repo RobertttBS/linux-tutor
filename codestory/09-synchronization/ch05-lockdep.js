@@ -26,7 +26,7 @@ P.chapter({ series: C.series, n: 5 })
 .section('記下誰在誰之後，出現環就回報', {
   goal: '不需要兩條路徑真的同時跑，只要各跑過一次就抓到 AB-BA。',
   problem: '死結要兩顆 CPU 在很窄的時間窗交錯才發生。測試跑幾百萬次都可能碰不到。可是規則錯誤本身每次執行都存在。' })
-.p('每個 task 有一個「目前拿著的鎖」堆疊。拿新鎖時，對堆疊裡的前一把 <code>prev</code> 和新鎖 <code>next</code> 加一條邊 <code>prev → next</code>。加之前先檢查：<b>從 <code>next</code> 出發能不能走回 <code>prev</code></b>？能的話就有環。')
+.p('每個 task 有一個「目前拿著的鎖」stack。拿新鎖時，對 stack 裡的前一把 <code>prev</code> 和新鎖 <code>next</code> 加一條邊 <code>prev → next</code>。加之前先檢查：<b>從 <code>next</code> 出發能不能走回 <code>prev</code></b>？能的話就有環。')
 .code({ file: LD, fn: 'check_prev_add(struct task_struct *curr, struct held_lock *prev,', from: 'ret = check_noncircular(next, prev, trace);', to: 'if (!check_irq_usage(curr, prev, next))', title: 'check_prev_add()（節錄：加邊之前）', focus: {
     c: { has: 'ret = check_noncircular(next, prev, trace);', refs: ['ring-w', 'ring-A', 'ring-B'] }, i: 'if (!check_irq_usage(curr, prev, next))' } })
 .p('<code>check_noncircular()</code> 對相依圖做廣度優先搜尋。通過之後才把邊寫進兩個類別的串列。')
@@ -40,7 +40,7 @@ P.chapter({ series: C.series, n: 5 })
     'if (unlikely(bfs_error(ret) || ret == BFS_RMATCH))',
     '    return 0;',
     'ret = add_lock_to_list(hlock_class(next), hlock_class(prev),'] },
-  legend: 'A、B 是 lock_a、lock_b 的類別，從頭到尾只有一個執行緒。程式碼的 prev 是手上的鎖，next 是想拿的鎖。省略同類遞迴、中斷的檢查，以及反方向的 locks_before。',
+  legend: 'A、B 是 lock_a、lock_b 的類別，從頭到尾只有一個 thread。程式碼的 prev 是手上的鎖，next 是想拿的鎖。省略同類遞迴、中斷的檢查，以及反方向的 locks_before。',
   items: {
     s: { shape: 'box', x: 66, y: 117, w: 112, h: 114 },
     sn: { shape: 'text', x: 66, y: 20, label: '手上的鎖', size: 14 },
@@ -69,13 +69,13 @@ P.chapter({ series: C.series, n: 5 })
       set: { h2: { label: '想拿 A', tone: 'warn' } }, show: ['w', 'B-w', 'w-A'], hot: ['A'] },
     { say: '走得到。加上虛線就繞成一圈，所以回報，虛線不加進去。這時沒有人卡住。', line: 1,
       set: { A: { tone: 'red' }, B: { tone: 'red' }, w: { tone: 'red' }, res: { label: '回報：可能死結' } }, hot: ['A-B', 'B-w', 'w-A'] }] })
-.p('記下來的線屬於類別，全系統共用，放鎖或換執行緒都不會消失。所以兩條路徑不必同時跑，各走過一次就夠。回報發生在真的去拿 A 之前，印完之後程式照樣往下拿鎖。')
-.p('實驗 module 在<b>同一個執行緒</b>先走 A→B，放掉，再走 B→A。報告的重點段落：')
+.p('記下來的線屬於類別，全系統共用，放鎖或換 thread 都不會消失。所以兩條路徑不必同時跑，各走過一次就夠。回報發生在真的去拿 A 之前，印完之後程式照樣往下拿鎖。')
+.p('實驗 module 在<b>同一個 thread</b>先走 A→B，放掉，再走 B→A。報告的重點段落：')
 .p('<pre>WARNING: possible circular locking dependency detected\ninsmod/77 is trying to acquire lock:\n... (lock_a){+.+.}-{4:4}, at: path_ba+0x3c/0x70 [ld]\nbut task is already holding lock:\n... (lock_b){+.+.}-{4:4}, at: path_ba+0x30/0x70 [ld]\nwhich lock already depends on the new lock.\n\n       CPU0                    CPU1\n       ----                    ----\n  lock(lock_b);\n                               lock(lock_a);\n                               lock(lock_b);\n  lock(lock_a);\n\n *** DEADLOCK ***\n\nch09 lockdep path_ba done</pre>')
-.p('讀法：先看「trying to acquire」和「already holding」，這是你現在犯的事。接著的 dependency chain 列出<b>以前</b>是誰建立了反方向的邊（堆疊裡有 <code>path_ab</code>）。CPU0/CPU1 表是它幫你構造的觸發情境。最後一行證明程式沒有卡住。')
-.aside('<p>同一類鎖遞迴（<code>check_deadlock()</code>）是更簡單的情況：堆疊裡已經有同類別就直接回報。用 <code>trylock</code> <b>新拿</b>的那把鎖不加相依邊，因為拿不到會返回，不形成等待。但已經用 <code>trylock</code> 拿在手上的鎖，之後再阻塞地拿別的鎖，邊照樣會加（<code>check_prevs_add()</code>）。</p>', { kind: 'deep' })
+.p('讀法：先看「trying to acquire」和「already holding」，這是你現在犯的事。接著的 dependency chain 列出<b>以前</b>是誰建立了反方向的邊（stack 裡有 <code>path_ab</code>）。CPU0/CPU1 表是它幫你構造的觸發情境。最後一行證明程式沒有卡住。')
+.aside('<p>同一類鎖遞迴（<code>check_deadlock()</code>）是更簡單的情況：stack 裡已經有同類別就直接回報。用 <code>trylock</code> <b>新拿</b>的那把鎖不加相依邊，因為拿不到會返回，不形成等待。但已經用 <code>trylock</code> 拿在手上的鎖，之後再阻塞地拿別的鎖，邊照樣會加（<code>check_prevs_add()</code>）。</p>', { kind: 'deep' })
 .conclude('<b>手法：把「時間上的交錯」換成「圖上的環」。</b>觸發條件從極少見的交錯，變成兩條路徑各執行一次。',
-  { proof: '單一執行緒跑完兩條路徑，沒有死結（印出 <code>path_ba done</code>），仍回報 circular dependency。', cite: [DOC, 'Multi-lock dependency rules:'] })
+  { proof: '單一 thread 跑完兩條路徑，沒有死結（印出 <code>path_ba done</code>），仍回報 circular dependency。', cite: [DOC, 'Multi-lock dependency rules:'] })
 
 .section('檢查中斷會不會打斷持鎖的自己', {
   goal: '只用一把鎖也能死結的情況，一樣提早抓到。',
@@ -96,12 +96,12 @@ P.chapter({ series: C.series, n: 5 })
 
 .section('讓檢查便宜到開機就能一直跑', {
   goal: '每次拿鎖都要檢查，但不能每次都搜尋圖。',
-  problem: '上面的圖搜尋很貴。核心每秒拿鎖無數次，不快取就完全不能用。' })
-.p('同樣的「拿鎖順序」會重複出現。lockdep 為目前堆疊算一個 64 位元雜湊（chain key），只有<b>第一次</b>看到的鏈才做完整檢查：')
+  problem: '上面的圖搜尋很貴。kernel 每秒拿鎖無數次，不快取就完全不能用。' })
+.p('同樣的「拿鎖順序」會重複出現。lockdep 為目前 stack 算一個 64 位元雜湊（chain key），只有<b>第一次</b>看到的鏈才做完整檢查：')
 .code({ file: LD, fn: 'static int validate_chain(struct task_struct *curr,', skip: C.comments(LD, 'static int validate_chain(struct task_struct *curr,', 'return 1;', 3905), focus: {
     cache: { has: 'lookup_chain_cache_add(curr, hlock, chain_key)) {', refs: ['h-hit'] }, self: 'int ret = check_deadlock(curr, hlock);', prevs: { has: 'if (!check_prevs_add(curr, hlock))', refs: ['h-full'] } } })
 .fig({ type: 'flow', id: 'hash', nodes: [
-    { id: 'h-key', label: '目前堆疊的 chain key', col: 1, row: 1, kind: 'mem' }, { id: 'h-hit', label: '查過了？', col: 1, row: 2, kind: 'note' },
+    { id: 'h-key', label: '目前 stack 的 chain key', col: 1, row: 1, kind: 'mem' }, { id: 'h-hit', label: '查過了？', col: 1, row: 2, kind: 'note' },
     { id: 'h-ret', label: '直接放行', col: 2, row: 2, kind: 'ok' }, { id: 'h-full', label: '拿 graph_lock，搜尋、加邊', col: 1, row: 3, kind: 'code' } ],
   edges: [ { from: 'h-key', to: 'h-hit', kind: 'pass' }, { from: 'h-hit', to: 'h-ret', kind: 'pass', label: '是' }, { from: 'h-hit', to: 'h-full', kind: 'pass', label: '否' } ] })
 .p('快取命中時不拿任何鎖。即使如此，lockdep 仍明顯拖慢系統、把鎖結構撐大，所以它是除錯 build 的選項，不在發行版開。')
@@ -117,12 +117,12 @@ P.chapter({ series: C.series, n: 5 })
 .p('所以開機過程中有別人先觸發一個 splat，你的 patch 就沒被檢查到。測試前看一眼 <code>/proc/lockdep_stats</code> 的 <code>debug_locks</code>，必須是 1。')
 .fig({ type: 'table', id: 'blind', cols: ['看得到', '看不到'], rows: [
     { cells: ['跑過的路徑上的鎖順序', '沒執行到的路徑（錯誤處理最常見）'] },
-    { cells: ['中斷情境與鎖的組合', '你用 <code>trylock</code> 迴圈、bit 自旋等自製的等待'] },
+    { cells: ['中斷脈絡與鎖的組合', '你用 <code>trylock</code> 迴圈、bit 自旋等自製的等待'] },
     { cells: ['類別之間的順序', '同類實例間自己定的順序（要用 subclass / nest_lock 標註）'] } ] })
 .p('第二，要主動用它。函式假設呼叫者持有某把鎖時，寫 <code>lockdep_assert_held(&amp;lock)</code>。它在一般 build 不花任何成本，在 B2 這類 build 會在違規時告警，也是給讀程式的人的文件。')
-.conclude('<b>送 patch 前用 lockdep 核心把你改過的路徑（含錯誤路徑）跑過，並確認 <code>debug_locks</code> 還是 1。</b>',
+.conclude('<b>送 patch 前用 lockdep kernel 把你改過的路徑（含錯誤路徑）跑過，並確認 <code>debug_locks</code> 還是 1。</b>',
   { proof: '每個情境跑完 <code>/proc/lockdep_stats</code> 的 <code>debug_locks</code> 由 1 變 0。' })
 
 .verify('<p>跑本章的 lab（B2）。四個情境各開機一次，完整輸出在 <code>apps/ch09-lockdep/output-*.txt</code>。其中 <code>abba</code>、<code>irq</code> 對應本回：</p><pre>abba: WARNING: possible circular locking dependency detected     debug_locks: 0\nirq:  WARNING: inconsistent lock state                          debug_locks: 0</pre><p>兩個情境都沒有真的死結，程式都跑到 <code>ch09 lockdep end</code>。</p>')
-.next('知道底層怎麼運作，最後回到寫程式的人：今天要加一把鎖，選哪種、怎麼寫才不漏解鎖、在即時核心上會不會壞。')
+.next('知道底層怎麼運作，最後回到寫程式的人：今天要加一把鎖，選哪種、怎麼寫才不漏解鎖、在即時 kernel 上會不會壞。')
 .emit();

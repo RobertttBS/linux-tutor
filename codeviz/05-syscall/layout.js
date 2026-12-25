@@ -1,5 +1,5 @@
 'use strict';
-// 共用地圖：user、CPU 例外硬體、entry 組語、C handler、syscall、task 的 kernel stack
+// 共用地圖：user、CPU 例外硬體、entry 組語、C handler、系統呼叫、task 的 kernel stack
 module.exports = {
   boxes: [
     { id: 'user', label: 'user 程式（EL0）', kind: 'code', at: [0, 0], span: [3, 1.8], value: true },

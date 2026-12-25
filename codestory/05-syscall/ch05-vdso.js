@@ -88,7 +88,7 @@ P.chapter({ series, n: 5 })
 .conclude('<b>手法：讀多寫少又不能擋寫者時，用序號讓讀者自己驗證、重試。</b>',
   { proof: 'GDB 在 <code>update_vsyscall</code> 一次前後：<code>seq</code> 由偶數加 2，<code>cycle_last</code> 前進。' })
 
-.section('在 user space 把時間算完', {
+.section('在使用者空間把時間算完', {
   goal: '一次 <code>clock_gettime(CLOCK_MONOTONIC)</code> 只靠記憶體讀取和一個暫存器讀取。',
   problem: '資料頁裡的基準時間是上次 tick 時的。要得到「現在」，得知道之後又過了多久。必須有一個 user 能直接讀、且持續前進的計數器。' })
 .p('arm64 有 <code>CNTVCT_EL0</code>，一個 EL0 可讀的計數暫存器。高解析度時鐘的讀法：')
@@ -114,14 +114,14 @@ P.chapter({ series, n: 5 })
   try: 'ok = __cvdso_clock_gettime_common(vd, clock, ts);', fb: 'return clock_gettime_fallback(clock, ts);' } })
 .p('<code>__cvdso_clock_gettime_common()</code> 用 bit mask 判斷：高解析度和 coarse 類在 user 算，其他回 <code>false</code>。退路就是一般的 <code>svc #0</code>，x8 放 <code>__NR_clock_gettime</code>：')
 .code({ file: 'arch/arm64/include/asm/vdso/gettimeofday.h', fn: 'long clock_gettime_fallback(clockid_t _clkid, struct __kernel_timespec *_ts)', focus: { nr: 'register long nr asm("x8") = __NR_clock_gettime;', svc: '"       svc #0\\n"' } })
-.fig({ type: 'table', id: 'ids', cols: ['clock ID', '誰算', 'seccomp 擋掉 syscall 時'], rows: [
+.fig({ type: 'table', id: 'ids', cols: ['clock ID', '誰算', 'seccomp 擋掉系統呼叫時'], rows: [
   { cells: ['<code>MONOTONIC</code>、<code>REALTIME</code>', 'vDSO（讀計數器）', '照常'], cls: 'ok' },
   { cells: ['<code>*_COARSE</code>', 'vDSO（只讀基準，不讀計數器）', '照常'], cls: 'ok' },
   { cells: ['<code>PROCESS_CPUTIME_ID</code>', 'kernel', '失敗'], cls: 'bad' } ] })
-.p('這帶來觀測上的後果：<code>strace</code> 看不到走 vDSO 的 <code>clock_gettime</code>，seccomp 也管不到。把它當 syscall 來追蹤或限制會漏掉。')
+.p('這帶來觀測上的後果：<code>strace</code> 看不到走 vDSO 的 <code>clock_gettime</code>，seccomp 也管不到。把它當系統呼叫來追蹤或限制會漏掉。')
 .p('這裡還藏著一個相容性承諾：新 kernel 換掉資料頁格式沒關係，因為讀它的程式跟 kernel 一起出貨。user 只依賴函式簽名。')
 .conclude('<b>手法：快路徑只處理自己確定能答對的情況，其餘交回完整路徑。</b>',
   { proof: 'lab 實測：filter 擋掉 <code>clock_gettime</code> 後，<code>MONOTONIC</code>、<code>MONOTONIC_COARSE</code> 仍 <code>ok</code>，<code>PROCESS_CPUTIME_ID</code> 回 <code>Operation not permitted</code>。' })
 
-.verify('<p><code>apps/ch05-lab/lab.sh</code> 的 <code>vdso</code> 程式：</p><pre>vdso syscall(SYS_clock_gettime, MONOTONIC)        -&gt; Operation not permitted\nvdso clock_gettime(MONOTONIC)                     -&gt; ok\nvdso clock_gettime(MONOTONIC_COARSE)              -&gt; ok\nvdso clock_gettime(PROCESS_CPUTIME_ID)            -&gt; Operation not permitted</pre><p><code>verify/run.sh ch05-vdso-b1</code>：</p><pre>ch05 before: seq even=1 clock_mode=1 mult=134217728 shift=23\nch05 sizeof(struct vdso_clock)=224 CNTFRQ=62500000 Hz, ns per cycle=16\nch05 after: seq - before = 2, cycle_last advanced 1</pre><p>對照總目標：syscall 被擋住，libc 的呼叫照樣成功，所以它確實沒進 kernel。</p>')
+.verify('<p><code>apps/ch05-lab/lab.sh</code> 的 <code>vdso</code> 程式：</p><pre>vdso syscall(SYS_clock_gettime, MONOTONIC)        -&gt; Operation not permitted\nvdso clock_gettime(MONOTONIC)                     -&gt; ok\nvdso clock_gettime(MONOTONIC_COARSE)              -&gt; ok\nvdso clock_gettime(PROCESS_CPUTIME_ID)            -&gt; Operation not permitted</pre><p><code>verify/run.sh ch05-vdso-b1</code>：</p><pre>ch05 before: seq even=1 clock_mode=1 mult=134217728 shift=23\nch05 sizeof(struct vdso_clock)=224 CNTFRQ=62500000 Hz, ns per cycle=16\nch05 after: seq - before = 2, cycle_last advanced 1</pre><p>對照總目標：系統呼叫被擋住，libc 的呼叫照樣成功，所以它確實沒進 kernel。</p>')
 .emit();

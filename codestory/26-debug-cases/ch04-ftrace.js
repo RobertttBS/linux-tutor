@@ -45,7 +45,7 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
     { id: 'put', label: 'batch_put', sub: '歸還', kind: 'ok', col: 2, row: 4 } ],
   edges: [ { from: 'get', to: 'early', kind: 'drop', label: '漏掉歸還', route: 'hv' }, { from: 'get', to: 'commit', kind: 'call', route: 'hv' }, { from: 'commit', to: 'extra', kind: 'call' }, { from: 'extra', to: 'put', kind: 'call', route: 'vh' } ] })
 .p('漏呼叫是一個<b>提早 return</b>：配置之後、歸還之前離開。多呼叫是兩層都以為自己負責 flush。')
-.aside('<p>函式很多的子系統裡，改用 <code>set_graph_function</code> 指定根函式，就只記它底下的呼叫。已經知道模組名時，<code>:mod:</code> 是最快的起點。</p>', { kind: 'deep' })
+.aside('<p>函式很多的子系統裡，改用 <code>set_graph_function</code> 指定根函式，就只記它底下的呼叫。已經知道 module 名時，<code>:mod:</code> 是最快的起點。</p>', { kind: 'deep' })
 .conclude('<b>拿好的請求當對照組</b>，差異直接指到分支。',
   { proof: '<code>s 64</code> 的樹有 2 個 <code>batch_flush</code>；<code>w 0</code> 的樹沒有 <code>batch_put</code>；GDB 在固定工作量跑完時數到 <code>batch_handle=10 batch_flush=6 batch_put=8</code>。' })
 
@@ -65,7 +65,7 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
 
 .section('用配置事件抓出沒歸還的那幾塊', {
   goal: '列出「配置了、沒有釋放」的物件，並知道現成的洩漏偵測器這次沒幫上忙。',
-  problem: '函式追蹤看的是呼叫，不是物件。同一個函式借了很多塊，哪一塊沒還？核心的 slab 配置有現成的 tracepoint，可以逐筆對帳。' })
+  problem: '函式追蹤看的是呼叫，不是物件。同一個函式借了很多塊，哪一塊沒還？kernel 的 slab 配置有現成的 tracepoint，可以逐筆對帳。' })
 .p('<code>kmem:kmalloc</code> 和 <code>kmem:kfree</code> 事件都帶呼叫點 <code>call_site</code> 和指標 <code>ptr</code>。整機的配置太多，用 filter 只留本 module 的兩個呼叫點。<code>.function</code> 後綴讓一個位址跟「整個函式的範圍」比較：')
 .p('<pre>echo \'call_site.function == batch_get\' &gt; events/kmem/kmalloc/filter\necho \'call_site.function == batch_put\' &gt; events/kmem/kfree/filter\necho 1 &gt; events/kmem/kmalloc/enable\necho 1 &gt; events/kmem/kfree/enable\nfor op in "w 64" "w 0" "s 64" "w 0"; do echo "$op" &gt; req; done</pre>')
 .p('<pre>kmalloc: call_site=batch_get+0x44 ptr=0000000029d1dce2 bytes_req=192 bytes_alloc=256\nkfree:   call_site=batch_put+0x2c ptr=0000000029d1dce2\nkmalloc: call_site=batch_get+0x44 ptr=00000000de8f817e\nkmalloc: call_site=batch_get+0x44 ptr=00000000b558e6ff\nkfree:   call_site=batch_put+0x2c ptr=00000000b558e6ff\nkmalloc: call_site=batch_get+0x44 ptr=00000000267be986</pre>')

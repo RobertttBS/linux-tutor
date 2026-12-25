@@ -1,11 +1,11 @@
 'use strict';
-// 共用地圖：上排兩個行程與核心，中排各自的 TLB 與 page table，下排實體頁框
+// 共用地圖：上排兩個行程與 kernel，中排各自的 TLB 與 page table，下排實體頁框
 const pte = [['', 'pfn', 'pfn'], ['', '可寫', 'w']];
 const frame = [['', 'mapcount', 'map'], ['', 'refcount', 'ref'], ['', 'exclusive', 'ex'], ['', '內容', 'data']];
 module.exports = {
   boxes: [
     { id: 'p', label: '父行程（CPU0）', kind: 'code', at: [0, 0], span: [3, 1.6], value: true },
-    { id: 'k', label: '核心 fork / fault', kind: 'code', at: [4.5, 0], span: [3, 1.6], value: true },
+    { id: 'k', label: 'kernel fork / fault', kind: 'code', at: [4.5, 0], span: [3, 1.6], value: true },
     { id: 'c', label: '子行程（CPU1）', kind: 'code', at: [9, 0], span: [3, 1.6], value: true },
     { id: 't0', label: 'CPU0 的 TLB', kind: 'mem', at: [0, 2.8], span: [3, 1.6], fields: [['', '這頁', 'e']] },
     { id: 't1', label: 'CPU1 的 TLB', kind: 'mem', at: [9, 2.8], span: [3, 1.6], fields: [['', '這頁', 'e']] },

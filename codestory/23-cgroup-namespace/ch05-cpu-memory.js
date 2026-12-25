@@ -23,7 +23,7 @@ chapter(5)
 .code({ title: 'throttle_cfs_rq()（後半）', file: FAIR, fn: 'static bool throttle_cfs_rq(struct cfs_rq *cfs_rq)', near: 7151, from: 'list_add_tail_rcu(&cfs_rq->throttled_list,', to: 'task_throttle_setup_work(rq->donor);',
   focus: { l: 'list_add_tail_rcu(&cfs_rq->throttled_list,', w: 'walk_tg_tree_from(cfs_rq->tg, tg_throttle_down, tg_nop, (void *)rq);', s: 'cfs_rq->throttled = 1;', tw: 'task_throttle_setup_work(rq->donor);' } })
 .p('同組的其他 task 不在這裡處理。它們之後被挑上 CPU 時，<code>set_next_task_fair()</code> 那條路徑發現帳上透支，才替它掛同樣的 task work。')
-.p('task work 是「這個 task 下次要回使用者空間前幫我跑一下」的回呼。回使用者空間時，它手上不會有任何 kernel 鎖。')
+.p('task work 是「這個 task 下次要回使用者空間前幫我跑一下」的 callback。回使用者空間時，它手上不會有任何 kernel 鎖。')
 .conclude('<b>手法：在任意位置偵測超額，在安全點執行懲罰。</b>', { proof: '<code>verify/ch23-cpu-b3</code>：<code>throttle_cfs_rq ← __account_cfs_rq_runtime</code>，懲罰稍後由 <code>throttle_cfs_rq_work ← task_work_run ← resume_user_mode_work</code> 執行。', cite: [FAIR, 'throttled context at exit to userspace is still preserved.'] })
 
 .section('讓被節流的 task 離開 runqueue 等下一期', {
@@ -40,7 +40,7 @@ chapter(5)
 
 .section('讓每一頁記在它所有祖先的帳上', {
   goal: '任何一層的記憶體上限都管得到底下全部，而且配置很頻繁也不塞車。',
-  problem: '每次 page fault 都要記帳。上限可以設在任何一層。所有 CPU 同時對同幾個原子計數做加法，cache line 會彈來彈去。' })
+  problem: '每次缺頁都要記帳。上限可以設在任何一層。所有 CPU 同時對同幾個原子計數做加法，cache line 會彈來彈去。' })
 .p('計數器是 <code>struct page_counter</code>，每層一個，用指標串到父層。charge 沿鏈往上加，任何一層超過 <code>max</code> 就把已加的退回：')
 .code({ file: PC, fn: 'bool page_counter_try_charge(struct page_counter *counter,', title: 'page_counter_try_charge()（節錄）', from: 'for (c = counter; c; c = c->parent) {', to: 'goto failed;',
   focus: { loop: 'for (c = counter; c; c = c->parent) {', add: 'new = atomic_long_add_return(nr_pages, &c->usage);', chk: 'if (new > c->max) {', sub: 'atomic_long_sub(nr_pages, &c->usage);' } })
@@ -59,7 +59,7 @@ chapter(5)
 .p('真正的處理在回使用者空間前，和上一節的 CPU 節流是同一個出口：')
 .code({ file: RUM, fn: 'static inline void resume_user_mode_work(struct pt_regs *regs)', from: 'if (unlikely(task_work_pending(current)))', to: 'mem_cgroup_handle_over_high(GFP_KERNEL);',
   skip: [['#ifdef CONFIG_KEYS_REQUEST_CACHE', '#endif']], focus: { tw: 'task_work_run();', mc: 'mem_cgroup_handle_over_high(GFP_KERNEL);' } })
-.p('欠太多（超過 64 頁）而且這次配置允許睡眠時，也會當場處理一次，避免一個很長的 syscall 超用太多。<code>__mem_cgroup_handle_over_high()</code> 先回收，回收壓不下去才睡。睡多久跟超額比例的<b>平方</b>成正比，上限 2 秒：')
+.p('欠太多（超過 64 頁）而且這次配置允許睡眠時，也會當場處理一次，避免一個很長的系統呼叫超用太多。<code>__mem_cgroup_handle_over_high()</code> 先回收，回收壓不下去才睡。睡多久跟超額比例的<b>平方</b>成正比，上限 2 秒：')
 .code({ file: MC, fn: 'static unsigned long calculate_high_delay(unsigned int nr_pages,', from: 'penalty_jiffies = max_overage * max_overage * HZ;', to: 'return penalty_jiffies * nr_pages / MEMCG_CHARGE_BATCH;',
   skip: [['* Factor in the task', '*/']], focus: { sq: 'penalty_jiffies = max_overage * max_overage * HZ;', sz: 'return penalty_jiffies * nr_pages / MEMCG_CHARGE_BATCH;' } })
 .conclude('<b><code>memory.high</code> 是煞車，不觸發 OOM killer。</b>超出很多時行程幾乎停住，但仍在前進。', { proof: '<code>mem</code> 項目：同樣碰 24 MiB（沒有 swap，收不掉），沒設上限 32 ms，<code>high=16M</code> 時 8195 ms（QEMU 的時間只看量級），<code>high=85 oom=0</code>。', cite: ['Documentation/admin-guide/cgroup-v2.rst', 'Going over the high limit never invokes the OOM killer'] })
@@ -82,7 +82,7 @@ chapter(5)
   problem: 'Ch13 的 OOM killer 掃整台機器。cgroup 超限時別的組是無辜的。另外，一個服務常常由好幾個行程組成，只殺一個會留下半死的狀態。' })
 .p('<code>struct oom_control</code> 帶著 <code>memcg</code> 時，掃描只走這棵子樹：')
 .code({ file: OOM, fn: 'static void select_bad_process(struct oom_control *oc)', focus: { m: 'mem_cgroup_scan_tasks(oc->memcg, oom_evaluate_task, oc);', all: 'for_each_process(p)' } })
-.p('分數是 RSS 加 swap 加頁表的頁數，再用 <code>oom_score_adj</code> 調整（基準是這次的 <code>totalpages</code>，memcg OOM 時取自上限）。選定之後看 <code>memory.oom.group</code>：')
+.p('分數是 RSS 加 swap 加 page table 的頁數，再用 <code>oom_score_adj</code> 調整（基準是這次的 <code>totalpages</code>，memcg OOM 時取自上限）。選定之後看 <code>memory.oom.group</code>：')
 .code({ title: 'oom_kill_process()（後半）', file: OOM, fn: 'static void oom_kill_process(struct oom_control *oc, const char *message)', from: 'oom_group = mem_cgroup_get_oom_group(victim, oc->memcg);', to: 'mem_cgroup_put(oom_group);',
   focus: { g: 'oom_group = mem_cgroup_get_oom_group(victim, oc->memcg);', v: '__oom_kill_process(victim, message);', all: 'mem_cgroup_scan_tasks(oom_group, oom_kill_memcg_member,' } })
 .p('整組一起殺時，<code>oom_score_adj</code> 是 -1000 的行程仍然放過。')

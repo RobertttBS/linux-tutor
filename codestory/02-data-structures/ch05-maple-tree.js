@@ -12,7 +12,7 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
 
 .section('讓一個節點管很多段區間', {
   goal: '用一個位址走幾個節點就找到包住它的區間。',
-  problem: '一個 process 有許多不重疊的映射（VMA）。page fault 給你一個位址。紅黑樹每個節點只放一段，走十幾層，每層讀一個散在各處的物件。' })
+  problem: '一個 process 有許多不重疊的映射（VMA）。缺頁給你一個位址。紅黑樹每個節點只放一段，走十幾層，每層讀一個散在各處的物件。' })
 .p('maple tree 是 B-tree：一個節點放一排分界值和一排子指標。節點固定 256 位元組：')
 .code({ file: MH, fn: 'struct maple_range_64 {', focus: { piv: { has: 'unsigned long pivot[MAPLE_RANGE64_SLOTS - 1];', refs: ['mn-p1'] }, slot: { has: 'void __rcu *slot[MAPLE_RANGE64_SLOTS];', refs: ['mn-s1'] } } })
 .p('這是葉節點常用的格式：16 個 <code>slot</code>、15 個 <code>pivot</code>。<b><code>pivot[i]</code> 是 <code>slot[i]</code> 那一段的最後一個索引（包含）</b>。')
@@ -68,8 +68,8 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
 .conclude('<b>手法：一個結構能回答全部查詢，就不必讓多個結構保持一致。</b>',
   { proof: 'module 走訪 <code>insmod</code> 行程的 <code>mm_mt</code>：<code>count=8 map_count=8 mt_height=1</code>，8 個 VMA 全在一個節點裡。' })
 
-.section('讓 page fault 不搶整個位址空間的鎖', {
-  goal: '多條 thread 同時 page fault，只鎖各自的 VMA。',
+.section('讓缺頁不搶整個位址空間的鎖', {
+  goal: '多條 thread 同時缺頁，只鎖各自的 VMA。',
   problem: '<code>mmap_lock</code> 是整個 <code>mm</code> 一把。讀鎖雖然能共享，計數仍要在多核之間搬 cache line，而且一個 <code>mmap()</code> 的寫鎖會擋住所有 fault。' })
 .p('arm64 的 fault handler 先試不拿 <code>mmap_lock</code> 的路徑：')
 .code({ file: 'mm/mmap_lock.c', fn: 'struct vm_area_struct *lock_vma_under_rcu(struct mm_struct *mm,', from: 'retry:', to: 'vma = vma_start_read(mm, vma);',

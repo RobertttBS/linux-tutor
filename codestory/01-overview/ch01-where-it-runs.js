@@ -11,16 +11,16 @@ P.chapter({ series: __dirname + '/series.json', n: 1 })
 
 .section('讓 user 程式只能從一個門進來', {
   goal: '知道 <code>read()</code> 從使用者程式走到檔案系統共同層，中間經過哪些函式。',
-  problem: '課本說：system call 是一個 trap，kernel 查一張表再呼叫對應的函式。這張表在哪裡？在 7.4 的原始碼裡，從 trap 到表之間又有幾層？' })
+  problem: '課本說：系統呼叫是一個 trap，kernel 查一張表再呼叫對應的函式。這張表在哪裡？在 7.4 的原始碼裡，從 trap 到表之間又有幾層？' })
 .p('arm64 把權限分成 exception level（EL）。EL0 是使用者程式，數字越大權限越高。使用者程式執行 <code>svc</code> 指令時，CPU 跳到 kernel 設定好的例外向量。C 程式接手的第一個函式先讀 <code>esr_el1</code>，看進來的原因：')
 .code({ title: 'el0t_64_sync_handler()（節錄）', file: 'arch/arm64/kernel/entry-common.c', fn: 'asmlinkage void noinstr el0t_64_sync_handler(struct pt_regs *regs)', to: 'el0_da(regs, esr);',
   focus: { esr: 'unsigned long esr = read_sysreg(esr_el1);', svc: 'el0_svc(regs);' },
-  note: '名字裡的 <code>el0t_64_sync</code>：來自 EL0、64 位元、同步例外。page fault 也走這個函式，只是原因碼不同。' })
-.p('system call 號碼放在暫存器 <code>x8</code>。幾層函式之後，它被當成陣列索引：')
+  note: '名字裡的 <code>el0t_64_sync</code>：來自 EL0、64 位元、同步例外。缺頁也走這個函式，只是原因碼不同。' })
+.p('系統呼叫號碼放在暫存器 <code>x8</code>。幾層函式之後，它被當成陣列索引：')
 .code({ file: SYS, fn: 'static void invoke_syscall(struct pt_regs *regs, unsigned int scno,', focus: {
     chk: 'if (likely(scno < sc_nr)) {', idx: 'syscall_fn = syscall_table[array_index_nospec(scno, sc_nr)];', call: 'ret = __invoke_syscall(regs, syscall_fn);' } })
 .p('先檢查號碼在範圍內，再用 <code>array_index_nospec()</code> 取值。後者讓 CPU 在猜測執行時也不能讀到陣列外面。<b>來自使用者的數字要先檢查再用</b>，你自己寫 ioctl 時也一樣。')
-.p('表本身是一個函式指標陣列。先全部填「沒有這個 system call」，再用 include 進來的清單逐一覆蓋：')
+.p('表本身是一個函式指標陣列。先全部填「沒有這個系統呼叫」，再用 include 進來的清單逐一覆蓋：')
 .code({ file: 'arch/arm64/kernel/sys.c', fn: 'const syscall_fn_t sys_call_table[__NR_syscalls] = {', focus: {
     all: '[0 ... __NR_syscalls - 1] = __arm64_sys_ni_syscall,', inc: '#include <asm/syscall_table_64.h>' } })
 .fig({ type: 'chain', id: 'bt', title: 'read() 進來的實際呼叫鏈（GDB backtrace）', items: [
@@ -30,8 +30,8 @@ P.chapter({ series: __dirname + '/series.json', n: 1 })
   { id: 'b3', fn: '__arm64_sys_read()', file: 'read_write.c', depth: 3, note: 'SYSCALL_DEFINE3(read) 產生' },
   { id: 'b4', fn: 'ksys_read()', file: 'read_write.c', depth: 4 },
   { id: 'b5', fn: 'vfs_read()', file: 'read_write.c', depth: 5, cls: 'hot', note: '從這裡開始與架構無關（第 4 回）' } ] })
-.aside('<p>你在原始碼裡找不到 <code>__arm64_sys_read</code> 這幾個字。它由 <code>SYSCALL_DEFINE3(read, …)</code> 展開產生。找某個 system call 的實作時，搜 <code>SYSCALL_DEFINE</code> 加名稱。</p>', { kind: 'note' })
-.conclude('system call 的門只有一個：例外向量。號碼經過範圍檢查後索引 <code>sys_call_table</code>，之後才進入跨架構的程式。',
+.aside('<p>你在原始碼裡找不到 <code>__arm64_sys_read</code> 這幾個字。它由 <code>SYSCALL_DEFINE3(read, …)</code> 展開產生。找某個系統呼叫的實作時，搜 <code>SYSCALL_DEFINE</code> 加名稱。</p>', { kind: 'note' })
+.conclude('系統呼叫的門只有一個：例外向量。號碼經過範圍檢查後索引 <code>sys_call_table</code>，之後才進入跨架構的程式。',
   { proof: 'GDB 停在 <code>vfs_read</code>，backtrace 由內到外是 <code>vfs_read ← ksys_read ← __arm64_sys_read ← invoke_syscall ← do_el0_svc ← el0_svc ← el0t_64_sync_handler ← el0t_64_sync</code>（<code>verify/run.sh ch01-read-b1</code>，中間的 inline 層省略）。' })
 
 .section('讓開機時不管在哪一層都走到一致的起點', {
@@ -52,7 +52,7 @@ P.chapter({ series: __dirname + '/series.json', n: 1 })
 .conclude('開機一律先整理出一個 EL1 環境，另外用 <code>__boot_cpu_mode</code> 記住 EL2 可不可用。',
   { proof: 'QEMU 預設機型：<code>__boot_cpu_mode = 0xe11,0xe11</code>（EL1）。加 <code>-M virt,virtualization=on</code>：<code>0xe12,0xe12</code>（EL2）。' })
 
-.section('讓能力夠的 CPU 把整個核心留在最高層', {
+.section('讓能力夠的 CPU 把整個 kernel 留在最高層', {
   goal: 'CPU 支援 VHE 時，kernel 本身跑在 EL2。',
   problem: '如果 kernel 在 EL1、KVM 的一部分在 EL2，每次進出虛擬機都要跨層切換。VHE（Virtualization Host Extensions）讓 EL2 能直接當一般作業系統的 kernel 層用。那就該搬上去。' })
 .p('<code>init_kernel_el()</code> 之後，MMU 開好，<code>__primary_switched</code> 在進 <code>start_kernel()</code> 之前呼叫 <code>finalise_el2</code>：')
@@ -75,7 +75,7 @@ P.chapter({ series: __dirname + '/series.json', n: 1 })
   title: '先在 EL1 設好環境，再整套搬上 EL2（-cpu max，預設命令列）',
   alt: '開機的 CPU 從 EL2 降到 EL1，在 EL1 打開 MMU、裝好向量表，再經由留在 EL2 的 stub 回到 EL2，並把 EL1 的設定搬上去',
   width: 390, height: 296,
-  legend: '只畫開機的那顆 CPU，並假設韌體交棒時 MMU 是關的（EFI 開機時可能是開的）。省略一起搬的頁表位址等暫存器，和程式碼行尾的註解。CPU 沒有 VHE 時沒有第 7 步：stub 回傳錯誤，CPU 回到 EL1 繼續開機。',
+  legend: '只畫開機的那顆 CPU，並假設韌體交棒時 MMU 是關的（EFI 開機時可能是開的）。省略一起搬的 page table 位址等暫存器，和程式碼行尾的註解。CPU 沒有 VHE 時沒有第 7 步：stub 回傳錯誤，CPU 回到 EL1 繼續開機。',
   code: { cite: 'arch/arm64/kernel/head.S', lines: [
     'mrs	x1, CurrentEL',
     'msr	vbar_el2, x0',
@@ -129,7 +129,7 @@ P.chapter({ series: __dirname + '/series.json', n: 1 })
     mode: 'if (!(file->f_mode & FMODE_READ))', acc: 'if (unlikely(!access_ok(buf, count)))', cap: 'if (count > MAX_RW_COUNT)' } })
 .p('型別上的 <code>__user</code> 是給靜態分析工具 sparse 看的記號：這個指標不能直接解參考。<code>access_ok()</code> 只檢查整段範圍在不在使用者位址空間：')
 .code({ file: 'include/asm-generic/access_ok.h', fn: 'static inline int __access_ok(const void __user *ptr, unsigned long size)', focus: { lim: 'unsigned long limit = TASK_SIZE_MAX;' } })
-.p('它<b>不</b>保證那些頁存在。真正的複製要用 <code>copy_to_user()</code> 或 <code>copy_from_user()</code>。複製途中可能 page fault，handler 可能要從磁碟讀頁。')
+.p('它<b>不</b>保證那些頁存在。真正的複製要用 <code>copy_to_user()</code> 或 <code>copy_from_user()</code>。複製途中可能缺頁，handler 可能要從磁碟讀頁。')
 .p('所以它有一條硬規則。這幾個函式開頭都呼叫 <code>might_fault()</code>，意思是「這裡可能睡眠」：')
 .code({ file: 'include/linux/uaccess.h', fn: '_inline_copy_to_user(void __user *to, const void *from, unsigned long n)', focus: { mf: 'might_fault();', ok: 'if (access_ok(to, n)) {' } })
 .p('回傳值是<b>沒有複製成功的位元組數</b>，不是錯誤碼。慣用寫法是 <code>if (copy_to_user(...)) return -EFAULT;</code>。持有 spinlock 或在中斷處理裡不能呼叫它。')
@@ -172,9 +172,9 @@ P.chapter({ series: __dirname + '/series.json', n: 1 })
   edges: {} })
 .p('所以只要讀這兩格，就知道全機是否一致，不必記錄每一顆 CPU。能不能用 EL2，就看兩格是不是都是 EL2：')
 .code({ file: 'arch/arm64/include/asm/virt.h', fn: 'static inline bool is_hyp_mode_available(void)', focus: { both: 'return (__boot_cpu_mode[0] == BOOT_CPU_MODE_EL2 &&' } })
-.p('次要 CPU 全部上線後，<code>smp_cpus_done()</code> 印出結論。不一致時不當機，只是警告並把核心標成不合規格（taint）：')
+.p('次要 CPU 全部上線後，<code>smp_cpus_done()</code> 印出結論。不一致時不當機，只是警告並把 kernel 標成不合規格（taint）：')
 .code({ file: 'arch/arm64/kernel/smp.c', fn: 'static void __init hyp_mode_check(void)', focus: { ok: 'pr_info("CPU: All CPU(s) started at EL2\\n");', bad: '"CPU: CPUs started in inconsistent modes");' } })
-.p('這是一個常見的核心寫法：<b>韌體或硬體違反約定時，降級服務並留下紀錄</b>，而不是默默假設對的。移植到新板子時，先在開機訊息找這一行。')
+.p('這是一個常見的 kernel 寫法：<b>韌體或硬體違反約定時，降級服務並留下紀錄</b>，而不是默默假設對的。移植到新板子時，先在開機訊息找這一行。')
 .conclude('「能不能用 EL2」是全機一起的屬性。任一顆 CPU 不同，就當成不能用。',
   { proof: '開機訊息：預設機型印 <code>CPU: All CPU(s) started at EL1</code>；<code>virtualization=on</code> 印 <code>started at EL2</code>。不一致的情況在 QEMU 未重現（未確認：需要一個讓部分 CPU 從 EL1 進入的韌體）。' })
 

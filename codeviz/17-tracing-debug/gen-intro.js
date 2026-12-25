@@ -2,11 +2,11 @@
 const path = require('path');
 const { trace, VARIANT } = require('./project');
 const T = trace({ kind: 'intro', title: 'kprobe 的六個角色',
-  gist: '核心程式不能直接插一段進去，只能換掉一條指令，讓處理器自己跳出來。',
+  gist: 'kernel 程式不能直接插一段進去，只能換掉一條指令，讓處理器自己跳出來。',
   variant: VARIANT, scale: '概念頁' });
 T.panel({ id: 'map', type: 'diagram', title: '角色', layout: require('./layout') });
 const s = (short, simple, text, hl, o = {}) => T.step(null, text, { exec: 'concept', short, simple, ...o, P: { map: hl } });
-s('被探的指令', '每條指令固定佔四個位元組，可以整條換掉。', '核心程式碼是唯讀的。換指令要透過另一個可寫的映射。', { focus: ['text'] });
+s('被探的指令', '每條指令固定佔四個位元組，可以整條換掉。', 'kernel 程式碼是唯讀的。換指令要透過另一個可寫的映射。', { focus: ['text'] });
 s('斷點', '斷點是一條會讓處理器跳出來的指令。', 'arm64 是 <code>brk #imm</code>。立即數用來分辨是誰放的。', { focus: ['text.i1', 'exc'], active: ['patch'] });
 s('slot', '被換掉的指令搬到別處執行。', '原地已經放了斷點，原指令要有地方跑。這就是 out-of-line。', { focus: ['slot'], active: ['fill'] });
 s('例外框', '跳出來時，回去的位置存在記憶體裡，可以改。', '改例外框的 pc，返回時就去別的地方。', { focus: ['cpu'], active: ['setpc'] });

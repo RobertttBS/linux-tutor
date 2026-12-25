@@ -8,7 +8,7 @@ const FM = 'mm/filemap.c';
 const T = trace({
   kind: 'detail',
   title: '一個 read SQE：page cache 命中與未命中',
-  gist: '先不睡地試一次；資料還沒到就掛一個解鎖回呼，資料到了再讀一次。',
+  gist: '先不睡地試一次；資料還沒到就掛一個解鎖 callback，資料到了再讀一次。',
   lanes: ['提交的 thread', '磁碟完成'],
   variant: VARIANT + '；ring 用預設旗標（沒有 SQPOLL、IOPOLL、DEFER_TASKRUN）',
   scale: '一次讀 4096 byte、只跨一個 4 KiB folio；SQ／CQ 畫成 4 格。',
@@ -91,7 +91,7 @@ function readOnce(label) {
     s.ret = 4096; s.rw = 'ret=4096';
     st('first', `page cache 查到 uptodate 的 folio，<code>filemap_read()</code> 直接把 4096 byte 複製到使用者緩衝區。`, {
       short: label + '：複製', simple: '資料已經在記憶體，直接抄給應用程式。', hl: { active: ['look'], focus: ['pc'] },
-      ask: 'folio 已經是 uptodate。這個請求需要任何回呼、task_work 或另一個 thread 嗎？',
+      ask: 'folio 已經是 uptodate。這個請求需要任何 callback、task_work 或另一個 thread 嗎？',
       answer: '不需要。<code>ret</code> 等於要求的 4096，<code>__io_read()</code> 直接往回傳。' });
     return true;
   }
@@ -110,7 +110,7 @@ function complete(label) {
 function submit(label) {
   s.sqe = true; s.sqT = 1; s.user = 'tail=1';
   st('take', `應用程式填好一個 <code>IORING_OP_READ</code>、推 <code>sq.tail</code>，呼叫 <code>io_uring_enter</code>。<code>io_submit_sqes()</code> 取出這個 SQE，裝進 <code>io_kiocb</code>。`, {
-    short: label + '：取 SQE', simple: '核心從提交環拿走一件工作。', hl: { active: ['fill', 'take'] } });
+    short: label + '：取 SQE', simple: 'kernel 從提交環拿走一件工作。', hl: { active: ['fill', 'take'] } });
   s.sqe = false; s.sqH = 1; s.core = 'issue';
   st('issue', `<code>io_queue_sqe()</code> 帶 <code>IO_URING_F_NONBLOCK | IO_URING_F_COMPLETE_DEFER</code> 呼叫 opcode 的 <code>issue</code>，對 READ 就是 <code>io_read()</code>。`, {
     short: label + '：issue', simple: '提交的人自己先做一次。', hl: { active: ['issue'] } });
@@ -138,16 +138,16 @@ st('retry', `一般檔案不能 poll。<code>__io_read()</code> 把 <code>ret</c
   deep: '條件：沒有 <code>IOCB_DIRECT</code>／<code>IOCB_HIPRI</code>、檔案不能 poll、<code>fop_flags</code> 有 <code>FOP_BUFFER_RASYNC</code>。ext4 有宣告。不成立時回 <code>-EAGAIN</code>，改走 io-wq。',
   cite: [RW, '!(req->file->f_op->fop_flags & FOP_BUFFER_RASYNC))'] });
 s.flags = ['IOCB_WAITQ']; s.ret = 0; s.rw = 'WAITQ';
-st('setw', `設 <code>IOCB_WAITQ</code>、清 <code>IOCB_NOWAIT</code>，把等待項目的回呼設成 <code>io_async_buf_func</code>。`, {
-  short: '換成回呼模式', simple: '改成：讀不到就留下聯絡方式。', hl: { focus: ['rw'] } });
+st('setw', `設 <code>IOCB_WAITQ</code>、清 <code>IOCB_NOWAIT</code>，把等待項目的 callback 設成 <code>io_async_buf_func</code>。`, {
+  short: '換成 callback 模式', simple: '改成：讀不到就留下聯絡方式。', hl: { focus: ['rw'] } });
 s.reads++;
 s.waiters = ['io_async_buf_func（本請求）']; s.wake = '已掛上';
 st('add', `同一次 issue 裡再讀一次。又碰到鎖住的 folio，這次 <code>__folio_lock_async()</code> 把等待項目掛進 folio 的 waitqueue。`, {
-  short: '掛回呼', simple: '在那一頁上掛一張「好了叫我」。', hl: { active: ['arm'], focus: ['pc'] } });
+  short: '掛 callback', simple: '在那一頁上掛一張「好了叫我」。', hl: { active: ['arm'], focus: ['pc'] } });
 s.ret = '-EIOCBQUEUED';
 st('queued', `掛好後再 <code>folio_trylock()</code> 一次。仍鎖著，回 <code>-EIOCBQUEUED</code>。`, {
   short: 'EIOCBQUEUED', simple: '確認還沒好，可以放心離開。', hl: { focus: ['wake'] },
-  deep: '若這次 trylock 成功，表示在掛上去之前就解鎖了：拿掉等待項目、直接往下讀，回呼不會被呼叫。' });
+  deep: '若這次 trylock 成功，表示在掛上去之前就解鎖了：拿掉等待項目、直接往下讀，callback 不會被呼叫。' });
 s.rw = '交出'; s.core = 'enter 返回';
 st('skip', `<code>io_read</code> 回 <code>IOU_ISSUE_SKIP_COMPLETE</code>：現在不要寫 CQE。提交迴圈繼續下一個 SQE，<code>enter</code> 返回時 CQ 是空的。`, {
   short: '先返回', simple: '應用程式立刻拿回控制權。', hl: { focus: ['user'] },
@@ -155,9 +155,9 @@ st('skip', `<code>io_read</code> 回 <code>IOU_ISSUE_SKIP_COMPLETE</code>：現�
   answer: '沒有。只剩 folio 的 waitqueue 上一個項目。' });
 s.folio = { up: true, locked: false }; s.disk = '完成'; s.waiters = []; s.tw = ['R']; s.flags = []; s.wake = '執行';
 st('wake', `磁碟讀完，folio 標成 uptodate 並解鎖，喚醒等待者。<code>io_async_buf_func()</code> 在完成中斷那一側執行，清掉 <code>IOCB_WAITQ</code>，只把請求排成 task_work。`, {
-  lane: 1, exec: 'model', short: '解鎖回呼', simple: '資料到了，只留一張待辦給原本的人。', hl: { active: ['irq', 'queue'], focus: ['tw'] },
-  ask: '回呼裡為什麼不直接把資料複製給應用程式？',
-  answer: '回呼不在提交者的 context（量到 <code>in_task=0</code>），沒有它的位址空間。圖上只有 task_work 清單多了一項。' });
+  lane: 1, exec: 'model', short: '解鎖 callback', simple: '資料到了，只留一張待辦給原本的人。', hl: { active: ['irq', 'queue'], focus: ['tw'] },
+  ask: 'callback 裡為什麼不直接把資料複製給應用程式？',
+  answer: 'callback 不在提交者的 context（量到 <code>in_task=0</code>），沒有它的位址空間。圖上只有 task_work 清單多了一項。' });
 s.tw = []; s.core = '重新提交'; s.wake = '';
 st('again', `提交的 thread 回使用者空間前跑 task_work：<code>io_req_task_submit()</code> 再呼叫 <code>io_queue_sqe()</code>，整個 issue 重來。`, {
   short: '重新提交', simple: '原本的人把同一件工作再做一次。', hl: { active: ['run', 'issue'] } });

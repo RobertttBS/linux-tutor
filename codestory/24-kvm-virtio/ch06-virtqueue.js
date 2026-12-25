@@ -7,7 +7,7 @@ const VR = 'drivers/virtio/virtio_ring.c', VM = 'drivers/virtio/virtio_mmio.c', 
   VH = 'drivers/vhost/vhost.c', NET = 'drivers/vhost/net.c', UH = 'include/uapi/linux/virtio_ring.h', KH = 'include/linux/virtio_ring.h';
 
 P.chapter({ series: __dirname + '/series.json', n: 6 })
-.recall('<p>工具齊了：MMIO 會退出；<code>ioeventfd</code> 讓寫入在核心裡變成敲門；<code>irqfd</code> 把敲門變成 guest 中斷；guest 記憶體在 host 行程裡直接讀得到。</p><p>這回把它們組成一個 I/O 裝置。</p>')
+.recall('<p>工具齊了：MMIO 會退出；<code>ioeventfd</code> 讓寫入在 kernel 裡變成敲門；<code>irqfd</code> 把敲門變成 guest 中斷；guest 記憶體在 host 行程裡直接讀得到。</p><p>這回把它們組成一個 I/O 裝置。</p>')
 
 .section('用共享記憶體取代暫存器對話', {
   goal: '一個 I/O 要求只需要少數幾次退出，和要求的大小、數量脫鉤。',
@@ -78,22 +78,22 @@ P.chapter({ series: __dirname + '/series.json', n: 6 })
   { proof: '<code>ch24-vq-b3</code>：<code>kick_prepare: event=1</code>，判斷走 <code>avail_event</code> 那一支。要不要敲看裝置當下處理到哪裡，兩種結果都可能：<code>avail_event</code> 等於舊索引就敲；停在更舊的值就不敲。這個值和時序有關，量測不斷言它。', cite: [[VM, 'writel(vq->index, vm_dev->base + VIRTIO_MMIO_QUEUE_NOTIFY);'], [BL, 'if (notify)']] })
 
 .section('決定裝置端放在哪裡', {
-  goal: '敲門之後由誰處理環：VMM 行程，或直接在 host 核心。',
-  problem: '裝置邏輯放在 QEMU 裡最有彈性。但每個封包要退出、切到 QEMU、QEMU 再呼叫 system call 回核心。' })
+  goal: '敲門之後由誰處理環：VMM 行程，或直接在 host kernel。',
+  problem: '裝置邏輯放在 QEMU 裡最有彈性。但每個封包要退出、切到 QEMU、QEMU 再呼叫系統呼叫回 kernel。' })
 .p('同一套環，兩個實作點：')
 .fig({ type: 'flow', id: 'where', title: '敲門送到哪裡', nodes: [
     { id: 'g', label: 'guest driver', sub: '寫 QUEUE_NOTIFY', col: 1, row: 1 },
     { id: 'k', label: 'KVM', sub: 'KVM_MMIO_BUS', col: 2, row: 1 },
     { id: 'q', label: 'QEMU', sub: '裝置模型', col: 3, row: 1 },
-    { id: 'v', label: 'vhost thread', sub: '核心內讀環', col: 3, row: 2 } ],
+    { id: 'v', label: 'vhost thread', sub: 'kernel 內讀環', col: 3, row: 2 } ],
   edges: [ { from: 'g', to: 'k', kind: 'call', label: '退出' }, { from: 'k', to: 'q', kind: 'data', label: 'eventfd' }, { from: 'k', to: 'v', kind: 'data', label: 'eventfd' } ] })
-.p('<b>vhost</b> 把 data path 搬進核心。VMM 只做設定：<code>VHOST_SET_VRING_KICK</code> 給一個 eventfd（接 <code>ioeventfd</code>），<code>VHOST_SET_VRING_CALL</code> 給另一個（接 <code>irqfd</code>）。之後 guest 敲門、vhost 處理、送中斷，都不經過 QEMU。')
-.p('本章的 lab 只跑 QEMU 版的 virtio-blk。B3 的 <code>CONFIG_VHOST_NET=m</code> 但沒有建模組，vhost 這節是讀原始碼，未實測。')
+.p('<b>vhost</b> 把 data path 搬進 kernel。VMM 只做設定：<code>VHOST_SET_VRING_KICK</code> 給一個 eventfd（接 <code>ioeventfd</code>），<code>VHOST_SET_VRING_CALL</code> 給另一個（接 <code>irqfd</code>）。之後 guest 敲門、vhost 處理、送中斷，都不經過 QEMU。')
+.p('本章的 lab 只跑 QEMU 版的 virtio-blk。B3 的 <code>CONFIG_VHOST_NET=m</code> 但沒有建 module，vhost 這節是讀原始碼，未實測。')
 .code({ file: NET, fn: 'static void handle_tx(struct vhost_net *net)', from: 'vhost_disable_notify(&net->dev, vq);', to: 'handle_tx_copy(net, sock);', title: 'handle_tx()（節錄）', focus: { d: 'vhost_disable_notify(&net->dev, vq);', h: 'handle_tx_copy(net, sock);' } })
 .p('收工前重新開通知，再看一次有沒有漏掉的：')
 .code({ file: NET, fn: 'static void handle_tx_copy(struct vhost_net *net, struct socket *sock)', from: 'if (head == vq->num) {', to: 'break;', near: 802, toNear: 815, title: 'handle_tx_copy()（節錄：環空了）', focus: { e: '} else if (unlikely(vhost_enable_notify(&net->dev,', c: 'continue;' } })
 .conclude('環的格式是介面；誰在另一端讀它可以換，guest 不用改。',
-  { proof: '未確認：建 <code>vhost_net</code> 模組，用 <code>-netdev tap,vhost=on</code> 開機，對 <code>handle_tx</code> 下斷點。', cite: [[VH, 'case VHOST_SET_VRING_KICK:'], [VH, 'case VHOST_SET_VRING_CALL:']] })
+  { proof: '未確認：建 <code>vhost_net</code> module，用 <code>-netdev tap,vhost=on</code> 開機，對 <code>handle_tx</code> 下斷點。', cite: [[VH, 'case VHOST_SET_VRING_KICK:'], [VH, 'case VHOST_SET_VRING_CALL:']] })
 
 .section('收回做完的格子', {
   goal: 'guest 在中斷裡取回完成的要求，不讀到半成品，也不被壞掉的裝置弄當機。',
@@ -110,7 +110,7 @@ P.chapter({ series: __dirname + '/series.json', n: 6 })
 .code({ file: BL, fn: 'static void virtblk_done(struct virtqueue *vq)', from: 'do {', to: '} while (!virtqueue_enable_cb(vq));', title: 'virtblk_done()（節錄）', focus: { d: 'virtqueue_disable_cb(vq);', g: 'while ((vbr = virtqueue_get_buf(vblk->vqs[qid].vq, &len)) != NULL) {', e: '} while (!virtqueue_enable_cb(vq));' } })
 .p('<code>virtqueue_enable_cb()</code> 先公布門檻，再查一次環。查到新的就回傳 false，繞回去收：')
 .code({ file: VR, fn: 'bool virtqueue_enable_cb(struct virtqueue *_vq)', from: 'unsigned int last_used_idx = virtqueue_enable_cb_prepare(_vq);', to: 'return !virtqueue_poll(_vq, last_used_idx);', title: 'virtqueue_enable_cb()', focus: { p: 'unsigned int last_used_idx = virtqueue_enable_cb_prepare(_vq);', c: 'return !virtqueue_poll(_vq, last_used_idx);' } })
-.p('這和「決定裝置端放在哪裡」那一節 vhost 的 <code>enable_notify</code> 後重查是同一個招式，兩個方向都要。和核心裡「設定 <code>TASK_INTERRUPTIBLE</code> 後再查條件」也是同一類。')
+.p('這和「決定裝置端放在哪裡」那一節 vhost 的 <code>enable_notify</code> 後重查是同一個招式，兩個方向都要。和 kernel 裡「設定 <code>TASK_INTERRUPTIBLE</code> 後再查條件」也是同一類。')
 .fig({ type: 'table', id: 'lost', title: '少了重查會怎樣', cols: ['guest', 'host'], rows: [
     { cells: ['讀到環空了', ''] },
     { cells: ['', '放一筆 used；看到通知關著，不送'] },

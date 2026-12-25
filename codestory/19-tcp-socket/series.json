@@ -121,7 +121,7 @@
       "goal": "讓收封包的 softirq 和呼叫 recv 的 thread 安全地改同一個 sock。",
       "done": "你能解釋 owned 旗標、spinlock、backlog 各管什麼，以及 release_sock() 為什麼不只是放鎖。",
       "predict": {
-        "q": "thread 正在 recv()，把 1 MiB 資料複製到 user space，中途可能 page fault 而睡著。這時同一條連線的下一個封包進了 softirq。softirq 能等它嗎？封包去哪裡？",
+        "q": "thread 正在 recv()，把 1 MiB 資料複製到使用者空間，中途可能缺頁而睡著。這時同一條連線的下一個封包進了 softirq。softirq 能等它嗎？封包去哪裡？",
         "a": "softirq 不能等。它把封包掛到這個 socket 的 backlog 串列就走。持有 socket 的 thread 放鎖時，自己把這些封包處理掉。"
       },
       "status": "written",
@@ -137,7 +137,7 @@
       "n": 3,
       "slug": "receive-path",
       "title": "從 segment 到 read()",
-      "goal": "讓收到的 bytes 依序到達 user space，亂序和重複的也處理掉。",
+      "goal": "讓收到的 bytes 依序到達使用者空間，亂序和重複的也處理掉。",
       "done": "你能說出快速路徑省掉哪些檢查、什麼情況會掉出去、亂序的資料放在哪裡、ACK 什麼時候送。",
       "predict": {
         "q": "大量下載時，幾乎每個封包都剛好是下一個該收的。課本的接收端要檢查十幾件事。怎麼讓「一切正常」的封包只花很少的指令？",
@@ -181,13 +181,13 @@
       "done": "你能寫出一個擁塞控制至少要填哪幾個欄位，並說出 CUBIC 和 BBR 接法的差別。",
       "predict": {
         "q": "CUBIC 用丟包當訊號，BBR 量頻寬和延遲。兩者想控制的東西不一樣。同一個介面怎麼容得下兩種？",
-        "a": "介面給兩種進入點。一種只在可以長窗時問模組，丟包後的減窗由 TCP 核心做（模組自己仍可減，例如 Vegas）。另一種每個 ACK 都交給模組，cwnd 和送出速率都由它定。"
+        "a": "介面給兩種進入點。一種只在可以長窗時問 module，丟包後的減窗由 TCP kernel 做（module 自己仍可減，例如 Vegas）。另一種每個 ACK 都交給 module，cwnd 和送出速率都由它定。"
       },
       "status": "written",
       "minutes": 16,
       "conclusions": [
         "手法：介面只要求「少數必填＋其他選填」，讓簡單的實作能很短。",
-        "手法：把「何時」放在框架，把「多少」放在模組。",
+        "手法：把「何時」放在框架，把「多少」放在 module。",
         "手法：用固定點整數做三次函數，因為一般的 kernel 程式碼不用浮點。",
         "手法：給「想全部自己來」的使用者一個單一入口，框架只保留安全底線。",
         "手法：在宿主物件裡預留固定大小的私有區，用 BUILD_BUG_ON 守住。",

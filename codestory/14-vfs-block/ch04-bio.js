@@ -18,7 +18,7 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
 .recall('冷讀 1 MiB 時，<code>ext4</code> 送出 46 個 <code>bio</code>，其中只有 4 個是檔案資料。每個 <code>bio</code> 帶著裝置、sector、記憶體和完成函式。這回跟著它走進 block 層。')
 
 .section('用一個物件描述任何一段 I/O', {
-  goal: '檔案系統、swap、raw 裝置讀寫、堆疊裝置用同一種描述交給下層。',
+  goal: '檔案系統、swap、raw 裝置讀寫、stack 裝置用同一種描述交給下層。',
   problem: '課本的磁碟介面是「讀第 N 個區塊到緩衝區」。實際的 I/O 常常磁碟位置連續，記憶體卻散在許多頁。而且下層可能要切割、重導到別的裝置、部分完成。' })
 .code({ file: 'include/linux/blk_types.h', fn: 'struct bio {', from: 'struct bio {', to: 'bio_end_io_t		*bi_end_io;', title: 'struct bio（節錄：前半）',
   focus: { dev: 'struct block_device	*bi_bdev;', op: 'blk_opf_t		bi_opf;', vec: 'struct bio_vec		*bi_io_vec;', it: 'struct bvec_iter	bi_iter;', end: 'bio_end_io_t		*bi_end_io;' } })
@@ -34,7 +34,7 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
 .conclude('<code>bio</code> = 一段連續的磁碟位置 + 一串記憶體片段 + 完成時呼叫誰。',
   { proof: 'GDB 停在開機時第一個 <code>blk_mq_submit_bio</code>（掃分割表）：<code>op=0 sector=0 size=4096 vcnt=1</code>。', cite: ['include/linux/bvec.h', 'Current device address in 512 byte sectors.'] })
 
-.section('讓堆疊裝置不會無限遞迴', {
+.section('讓 stack 裝置不會無限遞迴', {
   goal: 'dm、md 這類裝置把 bio 轉給下層時，kernel stack 深度不隨層數增加。',
   problem: '邏輯磁區、RAID、加密都是「虛擬裝置」，收到 bio 後改寫再送給下一層。直接函式呼叫的話，疊三層就是三層遞迴，再加上檔案系統和記憶體回收，stack 會爆。' })
 .p('<code>current->bio_list</code> 就是解法。如果目前這個 task 已經在送 bio，新的 bio 只放進清單，回到最外層迴圈再處理：')

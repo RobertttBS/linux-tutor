@@ -2,7 +2,7 @@
   "title": "Ch13 page cache、回收與 OOM",
   "subtitle": "空閒記憶體幾乎都拿去當快取，需要時丟誰、怎麼丟、丟不出來怎麼辦",
   "gist": "記憶體先拿去當快取；不夠時挑最不可能再用的丟掉或寫出去；真的丟不出來，才殺行程。",
-  "intro": "<p>上一章的 page fault 處理到「配一個頁、填好、掛進 page table」。這一章接著問：檔案的內容放在哪裡，寫入何時落到磁碟，記憶體滿了誰被趕走。版本是 Linux 7.4、arm64。多數實驗在一個 64 MiB 上限的 cgroup 裡做，數字才看得清楚。cgroup 本身留給 Ch23。</p>",
+  "intro": "<p>上一章的缺頁處理到「配一個頁、填好、掛進 page table」。這一章接著問：檔案的內容放在哪裡，寫入何時落到磁碟，記憶體滿了誰被趕走。版本是 Linux 7.4、arm64。多數實驗在一個 64 MiB 上限的 cgroup 裡做，數字才看得清楚。cgroup 本身留給 Ch23。</p>",
   "variant": "Linux 7.4（87b69755cfd3），arm64 4 KiB page，build B1：CONFIG_LRU_GEN 未開、CONFIG_SWAP=y、CONFIG_ZSWAP 未開、CONFIG_MEMCG=y。MGLRU 的對照用 build B3（CONFIG_LRU_GEN=y、CONFIG_LRU_GEN_ENABLED=y）。",
   "map": {
     "type": "flow",
@@ -100,7 +100,7 @@
       "done": "你能從一個 (檔案, 頁號) 走到記憶體裡的 folio，並說出查找、插入、讀取和 file fault 各走哪個函式。",
       "predict": {
         "q": "程式只用 pread 讀一個檔案開頭的 1 個位元組。page cache 裡會多幾頁？",
-        "a": "不只一頁。預設會順手多讀後面幾頁（readahead）。本回的實測是 4 頁；用 posix_fadvise 告訴核心「我是隨機存取」之後才是 1 頁。"
+        "a": "不只一頁。預設會順手多讀後面幾頁（readahead）。本回的實測是 4 頁；用 posix_fadvise 告訴 kernel「我是隨機存取」之後才是 1 頁。"
       },
       "status": "written",
       "minutes": 16,
@@ -147,7 +147,7 @@
       "minutes": 13,
       "conclusions": [
         "手法：把政策收進一個參數結構。三個入口共用掃描和釋放的程式，行為差異全在 scan_control。",
-        "手法：兩條水位做遲滯，低的叫醒、高的停止。生產和消費分在兩個執行緒。",
+        "手法：兩條水位做遲滯，低的叫醒、高的停止。生產和消費分在兩個 thread。",
         "手法：指數退讓的反向版。不知道要做多少，就從 1/4096 開始，每次加倍，夠了就停。",
         "手法：在資源「歸屬」的那一點檢查上限，超限者自己回收。",
         "手法：候選清單先摘下來，鎖外逐一試；任何一關不確定就放棄這個候選者。",

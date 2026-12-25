@@ -131,7 +131,7 @@ st('arg', '<code>x0 = sp</code>，呼叫 <code>el0t_64_sync_handler(regs)</code>
 
 T.phase('③ C：分派與執行');
 st('esr', '讀 <code>ESR_EL1</code>，取 EC 欄位。', { short: '讀原因', simple: '看是什麼原因進來的。' }, { focus: ['c'], c: 'EC=0x15' });
-st('tosvc', 'EC 是 <code>0x15</code>（64-bit SVC）：進 <code>el0_svc()</code>。page fault 會走同一個入口、不同的 case。', { short: 'SVC', simple: '是系統呼叫，走系統呼叫那條路。' }, { focus: ['c'], c: 'el0_svc' });
+st('tosvc', 'EC 是 <code>0x15</code>（64-bit SVC）：進 <code>el0_svc()</code>。缺頁會走同一個入口、不同的 case。', { short: 'SVC', simple: '是系統呼叫，走系統呼叫那條路。' }, { focus: ['c'], c: 'el0_svc' });
 st('enter', '<code>enter_from_user_mode</code> 先告訴 lockdep、context tracking 和 tracing：現在在 kernel 了。', { short: '記帳', simple: '先讓 kernel 內部的記錄知道狀態改了。' }, { focus: ['c'], c: '記帳' });
 cpu.DAIF = '中斷開著';
 st('daif', '記帳完成才打開中斷。從這裡起這段可以被中斷、被 preempt。', { short: '開中斷', simple: '狀態記好了，重新允許中斷。' }, { focus: ['cpu'], c: '可被打斷' });

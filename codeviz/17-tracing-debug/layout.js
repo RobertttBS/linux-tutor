@@ -2,7 +2,7 @@
 // 共用地圖：左邊是被探的函式和 out-of-line 的 slot，中間是例外處理，右邊是探針的 handler
 module.exports = {
   boxes: [
-    { id: 'text', label: '核心程式碼（唯讀）', kind: 'mem', at: [0, 0], span: [4, 3], fields: [['+0', '第 1 條指令', 'i0'], ['+4', '第 2 條指令', 'i1']] },
+    { id: 'text', label: 'kernel 程式碼（唯讀）', kind: 'mem', at: [0, 0], span: [4, 3], fields: [['+0', '第 1 條指令', 'i0'], ['+4', '第 2 條指令', 'i1']] },
     { id: 'cpu', label: 'CPU 暫存器（例外框）', kind: 'regs', at: [0, 4.4], span: [4, 3], fields: [['', 'pc', 'pc'], ['', 'DAIF', 'daif']] },
     { id: 'slot', label: 'slot（另一頁可執行記憶體）', kind: 'mem', at: [0, 8.8], span: [4, 3], fields: [['[0]', '原指令', 's0'], ['[1]', '第二個斷點', 's1']] },
     { id: 'exc', label: '例外處理與註冊程式', kind: 'code', at: [5.4, 0], span: [2.8, 7.4], value: true },

@@ -6,10 +6,10 @@ module.exports = {
     { id: 'drv', label: 'driver 的 NAPI poll', kind: 'code', at: [3.8, 0], span: [3, 1.4], value: true },
     { id: 'xdp', label: 'XDP 程式', kind: 'code', at: [8, 0], span: [3, 1.4], value: true },
     { id: 'page', label: '收包頁（page pool）', kind: 'mem', at: [0, 2.8], span: [2.8, 1.6], value: true },
-    { id: 'xsk', label: 'AF_XDP 核心端', kind: 'code', at: [8, 2.8], span: [3, 1.6], value: true },
+    { id: 'xsk', label: 'AF_XDP kernel 端', kind: 'code', at: [8, 2.8], span: [3, 1.6], value: true },
     { id: 'umem', label: 'UMEM（4 個 chunk）', kind: 'struct', at: [0, 5.8], span: [3, 3.4],
       fields: [['0x0000', 'chunk 0', 'c0'], ['0x1000', 'chunk 1', 'c1'], ['0x2000', 'chunk 2', 'c2'], ['0x3000', 'chunk 3', 'c3']] },
-    { id: 'app', label: 'user space 程式', kind: 'code', at: [3.8, 9.6], span: [7.2, 1.4], value: true },
+    { id: 'app', label: '使用者空間程式', kind: 'code', at: [3.8, 9.6], span: [7.2, 1.4], value: true },
   ],
   rings: [
     { id: 'fq', label: 'fill ring', at: [3.8, 5.6], span: [3, 3], size: 4 },

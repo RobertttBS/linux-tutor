@@ -43,7 +43,7 @@ P.chapter({ series: __dirname + '/series.json', n: 1 })
   { id: 'ko', label: 'tally.ko', sub: 'DWARF', kind: 'mem', col: 2, row: 1 },
   { id: 'vm', label: 'vmlinux', sub: 'DWARF', kind: 'mem', col: 2, row: 2 },
   { id: 'src', label: '檔案:行', sub: '含 inline 鏈', kind: 'ok', col: 3, row: 1 } ],
-  edges: [ { from: 'log', to: 'ko', kind: 'data' }, { from: 'ko', to: 'src', kind: 'data', label: 'module 的行' }, { from: 'vm', to: 'src', kind: 'data', label: '核心的行', route: 'hv' } ],
+  edges: [ { from: 'log', to: 'ko', kind: 'data' }, { from: 'ko', to: 'src', kind: 'data', label: 'module 的行' }, { from: 'vm', to: 'src', kind: 'data', label: 'kernel 的行', route: 'hv' } ],
   caption: '重編過一次，偏移就可能對到別的指令。出貨或送測的每一版都要留下 vmlinux 和 .ko。' })
 .aside('<p>call trace 裡 <code>(P)</code> 表示這一層的位址直接取自例外當下的 <code>pt_regs</code>，不是從 stack 回溯出來的。arm64 的其他標記有 <code>(C)</code>（取自呼叫者）、<code>(T)</code>（取自睡眠中 task 的存檔）、<code>F</code>（經 ftrace graph 還原）、<code>K</code>（經 kretprobe 還原）。x86 紀錄裡常見的 <code>?</code> 前綴，arm64 不印。</p>', { kind: 'deep' })
 .conclude('<b>偏移加上同一次 build 的除錯資訊，才等於一行原始碼</b>。inline 的函式要看 <code>(inlined by)</code> 鏈。',

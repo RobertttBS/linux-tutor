@@ -5,12 +5,12 @@ const OFP = 'drivers/of/platform.c', OFD = 'drivers/of/device.c';
 P.chapter({ series, n: 2 })
 .recall('上回說到，每個裝置物件都嵌著一個 <code>kobject</code>，它負責引用計數和 sysfs 目錄。但物件要先有人建。這回看開機時誰建了它們。')
 
-.section('讓核心拿到一份硬體清單', {
-  goal: '開機一開始，核心手上有一棵描述板子上硬體的樹。',
-  problem: 'PCI 和 USB 可以掃描匯流排，問裝置「你是誰」。SoC 上接在記憶體匯流排的 UART、GPIO 做不到。它在哪個位址、用哪條中斷線，只能由外部告訴核心。把這些寫死在 C 裡，換一塊板子就要改核心。' })
-.p('arm64 的解法是 <b>device tree</b>：一份跟核心分開的硬體描述，開機時由韌體交給核心（這裡是 QEMU 產生的）。用 <code>dtc</code> 把 <code>virt</code> 板的描述反編譯，PL061 GPIO 和接在它上面的按鍵長這樣：')
+.section('讓 kernel 拿到一份硬體清單', {
+  goal: '開機一開始，kernel 手上有一棵描述板子上硬體的樹。',
+  problem: 'PCI 和 USB 可以掃描匯流排，問裝置「你是誰」。SoC 上接在記憶體匯流排的 UART、GPIO 做不到。它在哪個位址、用哪條中斷線，只能由外部告訴 kernel。把這些寫死在 C 裡，換一塊板子就要改 kernel。' })
+.p('arm64 的解法是 <b>device tree</b>：一份跟 kernel 分開的硬體描述，開機時由韌體交給 kernel（這裡是 QEMU 產生的）。用 <code>dtc</code> 把 <code>virt</code> 板的描述反編譯，PL061 GPIO 和接在它上面的按鍵長這樣：')
 .p('<pre>apb-pclk {\n    phandle = &lt;0x8000&gt;;\n    compatible = "fixed-clock";  ...\n};\npl061@9030000 {\n    phandle = &lt;0x8005&gt;;\n    compatible = "arm,pl061", "arm,primecell";\n    reg = &lt;0x00 0x9030000 0x00 0x1000&gt;;\n    interrupts = &lt;0x00 0x07 0x04&gt;;\n    clocks = &lt;0x8000&gt;;\n    gpio-controller;\n};\ngpio-keys {\n    compatible = "gpio-keys";\n    poweroff { gpios = &lt;0x8005 0x03 0x00&gt;; linux,code = &lt;0x74&gt;; };\n};</pre>')
-.p('節點名是位置，屬性是事實。<code>compatible</code> 是一串型號字串，從最特定排到最通用，用來找 driver。<code>reg</code> 是位址範圍。<code>phandle</code> 是節點的編號，<code>gpios = &lt;0x8005 …&gt;</code> 就是「我用編號 0x8005 那個節點的第 3 支腳」。核心後面會用這種指向推斷相依關係。')
+.p('節點名是位置，屬性是事實。<code>compatible</code> 是一串型號字串，從最特定排到最通用，用來找 driver。<code>reg</code> 是位址範圍。<code>phandle</code> 是節點的編號，<code>gpios = &lt;0x8005 …&gt;</code> 就是「我用編號 0x8005 那個節點的第 3 支腳」。kernel 後面會用這種指向推斷相依關係。')
 .p('開機早期，arm64 的 <code>setup_arch()</code> 把這份二進位資料展開成 <code>struct device_node</code> 組成的樹：')
 .code({ file: 'include/linux/of.h', fn: 'struct device_node {', focus: { n: 'const char *name;', ph: 'phandle phandle;', pr: { has: 'struct	property *properties;', refs: ['dt-gp'] }, tree: 'struct	device_node *parent;' } })
 .p('看兩種箭頭的方向：實線照樹的上下層，虛線照屬性裡的編號。')
@@ -20,9 +20,9 @@ P.chapter({ series, n: 2 })
     ck: { shape: 'box', x: 48, y: 116, w: 88, h: 48, label: 'apb-pclk', sub: '時鐘' }, pl: { shape: 'box', x: 200, y: 116, w: 84, h: 48, label: 'pl061', sub: 'GPIO', tone: 'accent' }, keys: { shape: 'box', x: 338, y: 116, w: 96, h: 48, label: 'gpio-keys', sub: '按鍵' },
     pw: { shape: 'box', x: 338, y: 226, w: 96, h: 48, label: 'poweroff', sub: '電源鍵' } },
   edges: { r1: { from: 'root', to: 'ck' }, r2: { from: 'root', to: 'pl' }, r3: { from: 'root', to: 'keys' }, r4: { from: 'keys', to: 'pw' }, cl: { from: 'pl', to: 'ck', label: 'clocks', dashed: true }, gp: { from: 'pw', to: 'pl', label: 'gpios', dashed: true } }, hot: ['cl', 'gp'] })
-.p('每個節點都帶著一串屬性（名字 → 位元組），虛線就寫在裡面。第 5 回會看到，核心讀這種屬性來推斷誰依賴誰。')
+.p('每個節點都帶著一串屬性（名字 → 位元組），虛線就寫在裡面。第 5 回會看到，kernel 讀這種屬性來推斷誰依賴誰。')
 .p('這棵樹<b>只是資料</b>。此時還沒有任何 <code>struct device</code>，也沒有 driver 被呼叫。', { cite: ['arch/arm64/kernel/setup.c', 'unflatten_device_tree();'] })
-.conclude('<b>手法：把「板子長怎樣」從程式碼移到資料</b>。同一個核心映像能跑在不同板子上。',
+.conclude('<b>手法：把「板子長怎樣」從程式碼移到資料</b>。同一個 kernel 映像能跑在不同板子上。',
   { proof: '用 <code>qemu-system-aarch64 -M virt,dumpdtb=v.dtb</code> 匯出再 <code>dtc -I dtb -O dts</code>，能讀到上面的節點。', cite: ['include/linux/of.h', 'struct device_node {'] })
 
 .section('決定哪些節點要變成裝置', {
@@ -39,7 +39,7 @@ P.chapter({ series, n: 2 })
 .p('PL011、PL061、PL031 的 <code>compatible</code> 含 <code>arm,primecell</code>，所以建的是 <b>amba</b> 裝置，掛在 amba bus 上，不是 platform device。')
 .p('把四個真實的節點代進去。每個節點先問有沒有 <code>compatible</code>，再問是不是簡單匯流排。看各自建了什麼、有沒有往下走：')
 .fig({ type: 'tree', id: 'fate', title: '走到的節點都問同樣的問題，結果各不相同', alt: 'memory 沒有 compatible 不建裝置，pl061 建 amba 裝置，gpio-keys 建 platform 裝置但不往下走，platform-bus 建裝置並往下走',
-  width: 390, height: 350, legend: '灰色是核心在這一輪不建裝置的節點。虛線箭頭表示沒有往下走。',
+  width: 390, height: 350, legend: '灰色是 kernel 在這一輪不建裝置的節點。虛線箭頭表示沒有往下走。',
   items: { root: { shape: 'box', x: 195, y: 20, w: 80, h: 34, label: '/' },
     mem: { shape: 'box', x: 42, y: 126, w: 76, h: 46, label: 'memory', sub: '沒有型號', tone: 'mute' }, pl: { shape: 'box', x: 124, y: 126, w: 80, h: 46, label: 'pl061', sub: 'primecell', tone: 'accent' }, keys: { shape: 'box', x: 216, y: 126, w: 92, h: 46, label: 'gpio-keys', sub: '有型號', tone: 'ok' }, bus: { shape: 'box', x: 326, y: 126, w: 120, h: 46, label: 'platform-bus', sub: 'simple-bus', tone: 'ok' },
     a1: { shape: 'text', x: 42, y: 164, label: '不建', size: 14 }, a2: { shape: 'text', x: 124, y: 164, label: 'amba 裝置', size: 14 }, a3: { shape: 'text', x: 216, y: 164, label: '建裝置', size: 14 }, a4: { shape: 'text', x: 326, y: 164, label: '建裝置', size: 14 },
@@ -73,12 +73,12 @@ P.chapter({ series, n: 2 })
 .p('位址和名字已經在裝置裡。型號和中斷要用時，才順著 <code>of_node</code> 回節點查。')
 .p('<code>of_device_add()</code> 最後呼叫 <code>device_add()</code>，就回到上一回的流程。')
 .aside('<p>中斷號不在建立時算。<code>platform_get_irq()</code> 在 driver 呼叫時才從 <code>of_node</code> 轉換，所以中斷控制器還沒好時可以回 <code>-EPROBE_DEFER</code>（第 5 回）。</p>', { kind: 'deep' })
-.conclude('<b>手法：邊界上一次把外部格式轉成核心物件</b>，下游只看統一的 <code>resource</code> 和 <code>of_node</code>。',
+.conclude('<b>手法：邊界上一次把外部格式轉成 kernel 物件</b>，下游只看統一的 <code>resource</code> 和 <code>of_node</code>。',
   { proof: '量測 <code>ch15-probe-b1</code> 中 virtio 裝置名依序是 <code>a000000.virtio_mmio</code> 到 <code>a003e00.virtio_mmio</code>。', cite: [OFD, 'void of_device_make_bus_id(struct device *dev)'] })
 
 .section('讓同一個節點只建一次裝置', {
   goal: '多條路徑都走訪同一棵樹時，不會建出兩個裝置。',
-  problem: '走訪樹的不只開機 initcall。某些 driver 也會呼叫 <code>of_platform_populate()</code> 展開子節點。模組重載、overlay 更新也可能重走。需要一個記號。' })
+  problem: '走訪樹的不只開機 initcall。某些 driver 也會呼叫 <code>of_platform_populate()</code> 展開子節點。module 重載、overlay 更新也可能重走。需要一個記號。' })
 .p('<code>device_node._flags</code> 裡有兩個記號。<code>OF_POPULATED</code> 表示這個節點已經建過裝置。<code>OF_POPULATED_BUS</code> 表示子節點已經展開過。')
 .p('前面程式的 <code>of_node_test_and_set_flag(np, OF_POPULATED)</code> 一步完成「檢查加設定」。建立失敗要清掉記號，之後才能重試：')
 .code({ file: OFP, fn: 'static struct platform_device *of_platform_device_create_pdata(', from: 'err_clear_flag:', to: 'return NULL;', toNear: 190, focus: { clr: 'of_node_clear_flag(np, OF_POPULATED);' } })
@@ -90,11 +90,11 @@ P.chapter({ series, n: 2 })
   { proof: 'GDB 計到 83 次呼叫：第一輪 42 次，第二輪 41 次（<code>platform-bus</code> 因 <code>OF_POPULATED_BUS</code> 在更早處回傳）。', cite: [OFP, 'of_node_test_and_set_flag(np, OF_POPULATED))'] })
 
 .section('替實驗板加兩個假裝置', {
-  goal: '不改核心、不改板子，就能讓 <code>virt</code> 多出一對有相依關係的裝置。',
+  goal: '不改 kernel、不改板子，就能讓 <code>virt</code> 多出一對有相依關係的裝置。',
   problem: '後面幾回要觀察「誰依賴誰」。真實的 GPIO 和按鍵在開機時一下就跑完了，沒辦法停下來看。需要自己能控制載入時機的裝置。' })
 .p('把 <code>virt</code> 的 device tree 匯出成文字，接上這一段再編回去，開機時用 <code>-dtb</code> 指定（<code>apps/ch15-lab/mkdtb.sh</code>）：')
 .p('<pre>/ {\n    tutor_sup: tutor-sup {\n        compatible = "tutor,sup";\n        #reset-cells = &lt;0&gt;;\n    };\n    tutor-con {\n        compatible = "tutor,con";\n        resets = &lt;&amp;tutor_sup&gt;;\n    };\n};</pre>')
-.p('兩個節點直接在根下、有 <code>compatible</code>，所以開機就會建出 <code>tutor-sup</code> 和 <code>tutor-con</code> 兩個 platform device。此時核心裡<b>沒有任何 driver</b>認得它們。<code>resets</code> 這個屬性名只是借用：它是核心認得的供應者屬性之一，<code>fw_devlink</code> 會據此建立相依（第 5 回）。', { cite: ['drivers/of/property.c', 'DEFINE_SIMPLE_PROP(resets, "resets", "#reset-cells")'] })
+.p('兩個節點直接在根下、有 <code>compatible</code>，所以開機就會建出 <code>tutor-sup</code> 和 <code>tutor-con</code> 兩個 platform device。此時 kernel 裡<b>沒有任何 driver</b>認得它們。<code>resets</code> 這個屬性名只是借用：它是 kernel 認得的供應者屬性之一，<code>fw_devlink</code> 會據此建立相依（第 5 回）。', { cite: ['drivers/of/property.c', 'DEFINE_SIMPLE_PROP(resets, "resets", "#reset-cells")'] })
 .conclude('改 device tree 就能新增裝置，driver 之後再用 module 載入。',
   { proof: '開機後 <code>ls /sys/bus/platform/devices/</code> 下有 <code>tutor-sup</code>、<code>tutor-con</code>；<code>readlink</code> 指向 <code>/sys/devices/platform/…</code>（實驗 <code>tree</code>）。' })
 

@@ -11,7 +11,7 @@ P.chapter({ series, n: 4 })
 .section('只在有權限時允許往回跳', {
   goal: '迴圈可以寫，但「能寫迴圈」不是人人都有的權利。',
   problem: '最簡單的保證是禁止往回跳：程式長度就是執行上限。早期的 BPF 就是這樣。代價是連 <code>for (i = 0; i < 16; i++)</code> 都要靠編譯器展開。' })
-.p('<code>bpf_check_cfg()</code> 的 DFS 遇到指向「還在堆疊上的節點」的邊，就是 back-edge：')
+.p('<code>bpf_check_cfg()</code> 的 DFS 遇到指向「還在 stack 上的節點」的邊，就是 back-edge：')
 .code({ file: CFG, fn: 'static int push_insn(int t, int w, int e, struct bpf_verifier_env *env)', from: '} else if ((insn_state[w] & 0xF0) == DISCOVERED) {', to: '} else if (insn_state[w] == EXPLORED) {',
   focus: { cap: 'if (env->bpf_capable)', msg: 'verbose(env, "back-edge from insn %d to %d\\n", t, w);' }, title: 'push_insn() 的 back-edge 分支（節錄）' })
 .p('有 <code>CAP_BPF</code> 時接受。這一關只檢查圖的形狀。「會不會結束」留給後面的模擬判斷。沒有權限才在這裡直接拒絕。所以「verifier 不准迴圈」這句話只對無特權程式成立。')
@@ -62,7 +62,7 @@ P.chapter({ series, n: 4 })
 .p('如果每一圈值都在變，這個檢查抓不到。實驗的 <code>unbounded</code> 是一個沒有上界的迴圈，最後撞到另一個上限：待走的分支太多。')
 .code({ file: V, fn: 'static struct bpf_verifier_state *push_stack(struct bpf_verifier_env *env,', near: 1900, from: 'if (env->stack_size > BPF_COMPLEXITY_LIMIT_JMP_SEQ) {', to: 'return ERR_PTR(-E2BIG);', toNear: 1925, title: 'push_stack()（節錄）',
   focus: { c: 'if (env->stack_size > BPF_COMPLEXITY_LIMIT_JMP_SEQ) {' } })
-.p('每個「另一邊還沒走」的分支都排進一個堆疊。上限 8192。迴圈每一圈多排一個，所以在指令預算用完之前就先爆了。')
+.p('每個「另一邊還沒走」的分支都排進一個 stack。上限 8192。迴圈每一圈多排一個，所以在指令預算用完之前就先爆了。')
 .conclude('拒絕的訊息告訴你撞到哪一道牆：<code>infinite loop detected</code>、<code>sequence of N jumps is too complex</code>、<code>BPF program is too large</code>。',
   { proof: '<code>unbounded</code>：<code>The sequence of 8193 jumps is too complex.</code>，此時 <code>processed 114678 insns</code>。<code>infinite loop detected</code> 本章未實測：寫一個值不變的迴圈可確認。', cite: [V, 'verbose(env, "The sequence of %d jumps is too complex.\\n",'] })
 
@@ -112,14 +112,14 @@ P.chapter({ series, n: 4 })
 .conclude('<b>手法：能推出封閉形式就不要逐步模擬。</b>代價是分析器變複雜，而且寫法稍微不同就退回慢路徑。',
   { proof: '<code>linear</code>，100 圈和一百萬圈都是 <code>processed 9 insns</code>。GDB <code>verify/run.sh ch21-loop-b3</code>：<code>widen: header=2 min_header_count=1000000 max_header_count=1000000</code>。' })
 
-.section('圈數不知道時，把終止交給核心保證', {
+.section('圈數不知道時，把終止交給 kernel 保證', {
   goal: '走訪長度執行期才知道的東西，verifier 仍能收斂。',
-  problem: '圈數來自封包、來自走訪核心資料結構，SCEV 算不出上限。但我們知道一件事：某些走訪<b>一定會走完</b>。讓核心函式背書，verifier 就不用自己證明終止。' })
+  problem: '圈數來自封包、來自走訪 kernel 資料結構，SCEV 算不出上限。但我們知道一件事：某些走訪<b>一定會走完</b>。讓 kernel 函式背書，verifier 就不用自己證明終止。' })
 .p('這叫 open-coded iterator。程式呼叫三個 kfunc：<code>_new</code>、<code>_next</code>、<code>_destroy</code>。<code>_next</code> 最後一定回 NULL。verifier 依賴的合約寫在原始碼註解裡：')
 .code({ file: V, fn: 'static int process_iter_next_call(struct bpf_verifier_env *env, int insn_idx,', from: 'if (cur_iter->iter.state == BPF_ITER_STATE_ACTIVE) {', to: 'cur_iter->iter.state = BPF_ITER_STATE_DRAINED;', near: 8994,
   title: 'process_iter_next_call()（節錄）',
   focus: { q: 'queued_st = push_stack(env, insn_idx + 1, insn_idx, false);', a: 'queued_iter->iter.state = BPF_ITER_STATE_ACTIVE;', w: 'widen_imprecise_scalars(env, prev_st, queued_st);', d: 'cur_iter->iter.state = BPF_ITER_STATE_DRAINED;' } })
-.p('每次遇到 <code>_next</code>，狀態分成兩個。目前這個當作「回了 NULL」，走向出口。另一個排進堆疊，當作「還有元素」，深度加一。回到 <code>_next</code> 時如果狀態收斂，就停。')
+.p('每次遇到 <code>_next</code>，狀態分成兩個。目前這個當作「回了 NULL」，走向出口。另一個排進 stack，當作「還有元素」，深度加一。回到 <code>_next</code> 時如果狀態收斂，就停。')
 .p('收斂靠 <code>widen_imprecise_scalars()</code>：和上一圈比，沒被標 precise 又變了的純量，直接放寬成未知。所以迴圈裡的 <code>i++</code> 不會讓每圈都不同。代價寫在註解裡：第一圈造出的值，第二圈才拿來當索引的寫法，安全但會被拒絕。')
 .p('用一個只做 <code>i++</code> 的迴圈看它怎麼收斂：')
 .fig({ type: 'tree', id: 'iter', title: '不知道幾圈，也能在第四次停下來',
@@ -148,7 +148,7 @@ P.chapter({ series, n: 4 })
 
 .section('限制每個程式能用多少 stack', {
   goal: '載入時就知道最壞情況的 stack 用量。',
-  problem: '核心堆疊只有十幾 KB。BPF 程式可能在中斷、在很深的呼叫鏈底部執行。執行期沒有辦法「長出更多堆疊」。' })
+  problem: 'kernel stack 只有十幾 KB。BPF 程式可能在中斷、在很深的呼叫鏈底部執行。執行期沒有辦法「長出更多 stack」。' })
 .p('verifier 追蹤每個子程式用到的最深位置，沿呼叫圖加總。上限由這個函式決定：')
 .code({ file: 'include/linux/bpf_verifier.h', fn: 'static inline u32 bpf_prog_stack_limit(const struct bpf_prog *prog)', focus: { j: 'bpf_jit_supports_large_stack() && bpf_jit_supports_subprog_tailcalls())', big: 'return MAX_BPF_STACK_JIT;', sm: 'return MAX_BPF_STACK;' } })
 .p('<code>MAX_BPF_STACK</code> 是 512，<code>MAX_BPF_STACK_JIT</code> 是 2048。大上限只給會 JIT、而且 JIT 支援大 frame 的程式。arm64 支援。直譯器用固定 512 的陣列。')
@@ -157,10 +157,10 @@ P.chapter({ series, n: 4 })
     { cells: ['0（走直譯器）', '512', '<code>invalid write to stack R1 off=-768 size=768</code>'], cls: 'bad' } ],
   caption: '同一個 .o 檔。clang 要加 -mllvm -bpf-stack-size=1024 才肯編出超過 512 的 frame。' })
 .p('呼叫深度另有上限 <code>MAX_CALL_FRAMES</code>（16）。遞迴直接拒絕。')
-.aside('<p>還有一個例外：會從資料路徑內部再次進入的程式（<code>bpf_prog_reenters_datapath()</code>），即使 JIT 支援也只給 512。有些追蹤類程式在 JIT 支援時改用 per-CPU 的私有 stack，避免吃掉核心堆疊。</p>', { kind: 'deep', })
+.aside('<p>還有一個例外：會從資料路徑內部再次進入的程式（<code>bpf_prog_reenters_datapath()</code>），即使 JIT 支援也只給 512。有些追蹤類程式在 JIT 支援時改用 per-CPU 的私有 stack，避免吃掉 kernel stack。</p>', { kind: 'deep', })
 .conclude('stack 上限是「執行環境給的」，不是指令集固定的。同一支程式可能因為 JIT 開關而載入失敗。',
   { proof: '<code>run.sh stack</code> 的兩次結果如上表。', cite: [V, 'env->stack_limit = bpf_prog_stack_limit(env->prog);'] })
 
 .verify('<p><code>apps/ch21-lab/run.sh loop stack</code>（節錄）：</p><pre>loop.bpf.o    bounded  : processed 403 insns      成功\nloopbig.bpf.o bounded  : processed 1000001 insns  太大\nloop.bpf.o    linear   : processed 9 insns        成功\nloopbig.bpf.o linear   : processed 9 insns        成功\nloop.bpf.o    unbounded: sequence of 8193 jumps   太複雜\nstack768 (jit=1) 成功；(jit=0) invalid write to stack</pre><p>三種結局都可以從迴圈的寫法預測。</p>')
-.next('程式通過了。但它還是虛擬指令，裡面的 context 欄位和 helper 編號都還是抽象的。下回看核心怎麼改寫並翻成 arm64。')
+.next('程式通過了。但它還是虛擬指令，裡面的 context 欄位和 helper 編號都還是抽象的。下回看 kernel 怎麼改寫並翻成 arm64。')
 .emit();

@@ -13,7 +13,7 @@ P.chapter({ series: C.series, n: 1 })
 .section('先看到更新真的掉了', {
   goal: '親眼看到兩顆以上的 CPU 用 <code>x++</code> 改同一個變數會少算。',
   problem: '課本說 <code>x++</code> 是「讀、加、寫」三步，會交錯。這句話要看到數字才知道有多嚴重。我們讓 4 顆 CPU 各加一百萬次，用三種寫法各做一遍。' })
-.p('實驗 module 是 <code>apps/ch09-sync</code>。三種寫法的核心各是一行：')
+.p('實驗 module 是 <code>apps/ch09-sync</code>。三種寫法的 kernel 各是一行：')
 .p('<pre>WRITE_ONCE(plain, READ_ONCE(plain) + 1);            // 普通的讀、加、寫\natomic_inc(&amp;atom);                                 // atomic\nspin_lock(&amp;cnt_lock); locked_cnt++; spin_unlock(&amp;cnt_lock);   // 鎖</pre>')
 .p('<code>READ_ONCE</code>/<code>WRITE_ONCE</code> 只保證編譯器真的各做一次載入和儲存。它們<b>不</b>讓三步變成一步。執行指令與輸出：')
 .p('<pre>tools/module.sh apps/ch09-sync b1\ntools/vm.sh env MODS=apps/ch09-sync/sync.ko TEST=apps/ch09-sync/run.sh SMP=4 tools/qemu.sh b1\n\nch09 count plain=1960930 expect=4000000\nch09 count atomic=4000000 expect=4000000\nch09 count spinlock=400000 expect=400000</pre>')
@@ -66,8 +66,8 @@ P.chapter({ series: C.series, n: 1 })
 .conclude('<b>手法：樂觀地做，提交時檢查有沒有衝突，有就重做。</b>同一個想法會在 <code>try_cmpxchg</code> 迴圈、seqlock 再出現。',
   { proof: '開機映像裡 <code>ihold()</code> 的舊版路徑就是這個迴圈，四條指令：<code>ldxr</code>、<code>add</code>、<code>stlxr</code>、<code>cbnz</code> 回跳（<code>gdb vmlinux</code> 反組譯 <code>ihold</code>）。', cite: [DOC, 'FORWARD PROGRESS'] })
 
-.section('讓同一份核心在新舊 CPU 上各用最好的指令', {
-  goal: '一個核心映像，開機後在有 LSE 的 CPU 上自動改用單指令版本，而且執行時不多做判斷。',
+.section('讓同一份 kernel 在新舊 CPU 上各用最好的指令', {
+  goal: '一個 kernel 映像，開機後在有 LSE 的 CPU 上自動改用單指令版本，而且執行時不多做判斷。',
   problem: 'ARMv8.1 加了 LSE 指令，例如 <code>ldadd</code> 一條指令完成讀加寫。舊 CPU 沒有它，執行到就是非法指令。發行版只想出一個映像。每次 atomic 都查一個全域變數又太貴。' })
 .p('兩個版本都編進去。上層函式長這樣：')
 .code({ file: LSE, fn: '#define __lse_ll_sc_body(op, ...)', end: '})',
@@ -144,7 +144,7 @@ P.chapter({ series: C.series, n: 1 })
   edges: {}, hot: ['b2'] })
 .p('注意兩個細節。第一，讀只在迴圈外做一次：<code>try_cmpxchg</code> 失敗時<b>自己把目前值寫回 <code>c</code></b>。第二，條件判斷在迴圈<b>裡面</b>，每次都用最新的值判斷。寫成「先檢查、再 <code>atomic_add</code>」就錯了，檢查和加之間別人可以插進來。')
 .p('順序保證照上一節：<code>cmpxchg</code> 成功時完整排序，<b>失敗時沒有任何保證</b>。所以不能靠一次失敗的 <code>cmpxchg</code> 去「看到別人先前寫的資料」。')
-.aside('<p>真正編進核心的版本可能是架構自己的實作；這裡挑通用版，因為它最容易讀。這個「讀、算、try_cmpxchg」的形狀在 mutex（下面第 4 回的 <code>__mutex_trylock_common</code>）和 <code>__mutex_handoff</code> 都會再看到。</p>', { kind: 'deep' })
+.aside('<p>真正編進 kernel 的版本可能是架構自己的實作；這裡挑通用版，因為它最容易讀。這個「讀、算、try_cmpxchg」的形狀在 mutex（下面第 4 回的 <code>__mutex_trylock_common</code>）和 <code>__mutex_handoff</code> 都會再看到。</p>', { kind: 'deep' })
 .conclude('<b>手法：讀舊值、算新值、用 <code>try_cmpxchg</code> 提交，條件放在迴圈裡。</b>整個狀態要塞得進一個字。',
   { proof: '通用版 <code>raw_atomic_fetch_add_unless()</code> 的迴圈本體只有條件判斷和一個 <code>raw_atomic_try_cmpxchg</code>。', cite: ['Documentation/atomic_t.txt', 'bool atomic_try_cmpxchg(atomic_t *ptr, int *oldp, int new)', 180] })
 

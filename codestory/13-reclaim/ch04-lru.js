@@ -15,7 +15,7 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
 
 .section('讓只用一次的資料先走', {
   goal: '掃過一次大檔案，不會把常用資料全擠出去。',
-  problem: '課本比較 FIFO、LRU、Clock 的命中率。真正的 LRU 要在<b>每次存取</b>時把頁移到串列頭：讀寫記憶體是硬體指令，核心根本看不到。就算看得到，幾百萬頁搶一把串列鎖也做不起。而且純 LRU 遇到一次性的大掃描會全軍覆沒。' })
+  problem: '課本比較 FIFO、LRU、Clock 的命中率。真正的 LRU 要在<b>每次存取</b>時把頁移到串列頭：讀寫記憶體是硬體指令，kernel 根本看不到。就算看得到，幾百萬頁搶一把串列鎖也做不起。而且純 LRU 遇到一次性的大掃描會全軍覆沒。' })
 .p('Linux 把頁分成兩條串列：<b>inactive</b>（試用中）和 <b>active</b>（證明過自己）。新進快取的頁放 inactive。回收只從 inactive 尾端摘。檔案頁和 anon 頁各一對，共四條，另有一條 unevictable。')
 .p('看圖時先找頭和尾：頁從哪一端進來，又從哪一端被拿走。')
 .fig({ type: 'tree', id: 'lists', title: '再次被用才搬到 active，回收只從 inactive 尾端拿', alt: '新頁進 inactive 頭，再次被用搬到 active 頭，inactive 太短時 active 尾端搬回 inactive 頭，回收從 inactive 尾端拿走',
@@ -31,7 +31,7 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
 
 .section('第二次被用才升級', {
   goal: '分辨「讀過一次」和「真的常用」。',
-  problem: '存取有兩種。透過 <code>read()</code> 的，核心看得到，因為要經過它。透過 mmap 的位址直接讀寫的，核心看不到，只有硬體在 PTE 上留下一個 accessed 位元。' })
+  problem: '存取有兩種。透過 <code>read()</code> 的，kernel 看得到，因為要經過它。透過 mmap 的位址直接讀寫的，kernel 看不到，只有硬體在 PTE 上留下一個 accessed 位元。' })
 .p('<code>read()</code> 這邊，每次呼叫 <code>folio_mark_accessed()</code>。它用兩個旗標數到二：')
 .code({ file: 'mm/folio.c', fn: 'void folio_mark_accessed(struct folio *folio)', focus: {
     gen: 'if (lru_gen_enabled()) {',
@@ -51,7 +51,7 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
 .p('第二列沒有升級。原因在第 1 回看過：同一個開啟檔案連續讀同一個 folio，<code>filemap_read()</code> 不再呼叫 <code>folio_mark_accessed()</code>。用一次一小塊的方式讀檔，不會讓每頁都被當成熱資料。')
 .aside('<p><code>MADV_COLD</code> 是使用者空間主動降級，順便清掉參照紀錄；降級時設 workingset。<code>posix_fadvise(DONTNEED)</code> 則直接嘗試丟掉乾淨的頁。知道自己存取模式的程式可以幫回收的忙。</p>', { kind: 'note' })
 .conclude('<b>手法：用次數門檻過濾一次性存取。</b>軟體看得到的存取當場記；看不到的，等要淘汰時才去收硬體留下的位元。',
-  { proof: '上表是模組 <code>apps/ch13-lab/mm13probe.c</code> 直接讀 folio 旗標的輸出。', cite: [VS, 'folio_set_referenced(folio);', 1020] })
+  { proof: '上表是 module <code>apps/ch13-lab/mm13probe.c</code> 直接讀 folio 旗標的輸出。', cite: [VS, 'folio_set_referenced(folio);', 1020] })
 
 .section('只在有需要時降級', {
   goal: '常用資料留在 active，但 active 不能佔滿整個記憶體。',
@@ -114,7 +114,7 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
 .section('換一種分代的做法', {
   goal: '知道遇到 CONFIG_LRU_GEN 的機器時，哪些前面的結論不能套用。',
   problem: '傳統做法要靠反向映射一頁一頁查 PTE，映射多時很貴；兩條串列也只能表達兩種新舊。' })
-.p('<b>MGLRU</b> 是另一套實作，由 <code>CONFIG_LRU_GEN</code> 編入。是否預設啟用看 <code>CONFIG_LRU_GEN_ENABLED</code>。兩個都沒有 <code>default y</code>，arm64 defconfig 也沒開。所以「新核心一律用 MGLRU」是錯的；發行版常自己打開。執行期看 <code>/sys/kernel/mm/lru_gen/enabled</code>。')
+.p('<b>MGLRU</b> 是另一套實作，由 <code>CONFIG_LRU_GEN</code> 編入。是否預設啟用看 <code>CONFIG_LRU_GEN_ENABLED</code>。兩個都沒有 <code>default y</code>，arm64 defconfig 也沒開。所以「新 kernel 一律用 MGLRU」是錯的；發行版常自己打開。執行期看 <code>/sys/kernel/mm/lru_gen/enabled</code>。')
 .fig({ type: 'table', id: 'mg', title: '差在哪裡', cols: ['', '傳統', 'MGLRU'], rows: [
     { cells: ['分類', 'active / inactive', '最多 4 個世代（generation）'] },
     { cells: ['找 PTE 的 accessed 位元', '淘汰時查反向映射', '定期走訪行程的 page table，加上淘汰時看鄰居'] },

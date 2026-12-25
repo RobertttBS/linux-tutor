@@ -1,7 +1,7 @@
 {
   "title": "Ch15 device model 與 driver",
-  "subtitle": "核心怎麼知道有哪些硬體、該用哪個 driver、依什麼順序起來、怎麼收乾淨",
-  "gist": "裝置和驅動各自登記，核心負責配對、排順序、記下拿過的資源，拆的時候倒著還。",
+  "subtitle": "kernel 怎麼知道有哪些硬體、該用哪個 driver、依什麼順序起來、怎麼收乾淨",
+  "gist": "裝置和驅動各自登記，kernel 負責配對、排順序、記下拿過的資源，拆的時候倒著還。",
   "intro": "<p>這一章看 Linux 的 device model。例子有兩組。一組是 QEMU <code>virt</code> 板子開機時的真實裝置（UART、GPIO、按鍵、virtio）。另一組是本章自己寫的兩個 module：供應者 <code>tutor-sup</code> 和依賴它的消費者 <code>tutor-con</code>，用兩個自己加的 device tree 節點描述。版本是 Linux 7.4、arm64。</p>",
   "variant": "Linux 7.4（87b69755cfd3），arm64，build B1（另用 B2 跑 KASAN 實驗）；QEMU 10.2 virt",
   "map": {
@@ -101,7 +101,7 @@
       "done": "你能說出 device_unregister() 之後記憶體何時才釋放，以及讀 sysfs 檔案的人和移除裝置的人怎麼互不踩到。",
       "predict": {
         "q": "driver 呼叫 device_unregister() 之後，另一段程式還拿著指向這個 device 的指標。這時可以 kfree 嗎？不行的話，誰來 kfree？",
-        "a": "不行。物件帶著引用計數。unregister 只是從系統的清單和 sysfs 拿掉。最後一個持有者放掉引用時，核心呼叫物件自己登記的 release 函式，由它 kfree。"
+        "a": "不行。物件帶著引用計數。unregister 只是從系統的清單和 sysfs 拿掉。最後一個持有者放掉引用時，kernel 呼叫物件自己登記的 release 函式，由它 kfree。"
       },
       "status": "written",
       "minutes": 16,
@@ -117,18 +117,18 @@
       "n": 2,
       "slug": "dt-to-device",
       "title": "從硬體描述長出裝置",
-      "goal": "讓 device tree 裡的節點變成核心認得的裝置物件。",
+      "goal": "讓 device tree 裡的節點變成 kernel 認得的裝置物件。",
       "done": "你能說出哪些節點會變成 platform device、名字和位址資源從哪來、哪些節點會被跳過。",
       "predict": {
-        "q": "arm64 板子上的 UART 沒有辦法自己宣告「我在這裡」。核心怎麼知道要替它建一個裝置？",
-        "a": "開機韌體（或 QEMU）交給核心一棵 device tree。核心在 initcall 階段走過這棵樹，替有 compatible 屬性的節點建立裝置物件。"
+        "q": "arm64 板子上的 UART 沒有辦法自己宣告「我在這裡」。kernel 怎麼知道要替它建一個裝置？",
+        "a": "開機韌體（或 QEMU）交給 kernel 一棵 device tree。kernel 在 initcall 階段走過這棵樹，替有 compatible 屬性的節點建立裝置物件。"
       },
       "status": "written",
-      "minutes": 14,
+      "minutes": 15,
       "conclusions": [
-        "手法：把「板子長怎樣」從程式碼移到資料。同一個核心映像能跑在不同板子上。",
+        "手法：把「板子長怎樣」從程式碼移到資料。同一個 kernel 映像能跑在不同板子上。",
         "手法：列舉責任分層。core 只列舉它能安全理解的節點，其餘交給擁有那條匯流排的 driver。",
-        "手法：邊界上一次把外部格式轉成核心物件，下游只看統一的 resource 和 of_node。",
+        "手法：邊界上一次把外部格式轉成 kernel 物件，下游只看統一的 resource 和 of_node。",
         "手法：讓「建立」可重入，用節點上的旗標做冪等判斷，失敗時把旗標還回去。",
         "改 device tree 就能新增裝置，driver 之後再用 module 載入。"
       ]
@@ -150,7 +150,7 @@
         "手法：用回傳值的正負編碼兩種失敗：「這個不行，換下一個」和「現在不能配，停」。",
         "手法：兩個註冊方向各掃對方一次，「先公開自己再掃描」保證不漏。",
         "手法：比對規則有明確優先序，並且用分數在同一張表裡選最特定的一筆。",
-        "手法：讓可擴充的部分用宣告式的表格描述自己，一份表同時給核心比對和給使用者空間查找。"
+        "手法：讓可擴充的部分用宣告式的表格描述自己，一份表同時給 kernel 比對和給使用者空間查找。"
       ]
     },
     {
@@ -160,7 +160,7 @@
       "goal": "把一次 bind 做完，任何一步失敗都回到 bind 之前的狀態。",
       "done": "你能畫出 really_probe() 的步驟和失敗時的退路，並寫出錯誤碼回傳後 core 會做什麼。",
       "predict": {
-        "q": "課本說「核心呼叫 driver 的 probe」。platform driver 的 probe 函式參數是 platform_device，core 手上只有通用的 device。中間誰做轉換？",
+        "q": "課本說「kernel 呼叫 driver 的 probe」。platform driver 的 probe 函式參數是 platform_device，core 手上只有通用的 device。中間誰做轉換？",
         "a": "bus。platform bus 自己有一個 probe，core 先呼叫它。它把通用 device 轉成 platform_device，做完 bus 共通的準備，才呼叫 driver 的 probe。"
       },
       "status": "written",
@@ -182,7 +182,7 @@
       "done": "你能解釋 -EPROBE_DEFER 的裝置什麼時候被重試，以及 fw_devlink 在什麼情況能讓 probe 連呼叫都不呼叫、什麼情況不能。",
       "predict": {
         "q": "GPIO 按鍵要等 GPIO 控制器的驅動起來才能運作，但兩個驅動的載入順序不固定。按鍵的 probe 先跑了怎麼辦？",
-        "a": "回傳 -EPROBE_DEFER。core 把它記在清單上，之後有任何裝置 bind 成功就全部重試。核心也能先從 device tree 讀出相依關係，很多情況下供應者沒好就根本不呼叫 probe；但有例外。"
+        "a": "回傳 -EPROBE_DEFER。core 把它記在清單上，之後有任何裝置 bind 成功就全部重試。kernel 也能先從 device tree 讀出相依關係，很多情況下供應者沒好就根本不呼叫 probe；但有例外。"
       },
       "status": "written",
       "minutes": 18,
@@ -218,6 +218,6 @@
   "lab": {
     "title": "忘了取消的定期工作：兩個 build 看到的差別",
     "html": "<p>module <code>apps/ch15-lab/uaf.c</code> 在 probe 用 <code>devm_kzalloc</code> 配一塊記憶體，裡面放一個 500 ms 後執行的 <code>delayed_work</code>。預設（<code>fixed=0</code>）沒有人取消它。module 載入時馬上把裝置 unregister。</p><p>先猜：在沒有除錯選項的 <code>B1</code> 上，會 panic、印警告，還是看起來一切正常？</p><pre>tools/module.sh apps/ch15-lab b1\ntools/vm.sh apps/ch15-lab/lab.sh uaf b1\ntools/module.sh apps/ch15-lab b2\ntools/vm.sh apps/ch15-lab/lab.sh uaf b2\ntools/vm.sh apps/ch15-lab/lab.sh uaf-fixed b2</pre><p>換 build 一定要重編 module。跑完把 <code>apps/ch15-lab/*.ko</code> 刪掉。</p>",
-    "answer": "<p><code>B1</code> 什麼都不抱怨：</p><pre>ch15 uaf unregister device (fixed=0)\nch15 uaf poll count=1\nch15 uaf done</pre><p>work 函式在記憶體釋放之後照樣執行，讀到的還是舊內容，連 <code>count=1</code> 都對。</p><p><code>B2</code>（KASAN）當場抓到（節錄；位址每次不同）：</p><pre>BUG: KASAN: slab-use-after-free in __run_timer_base+0x964/0x988\nWrite of size 8 ...\n  __run_timer_base  run_timer_softirq  handle_softirqs ...\nAllocated by task 76:\n  devm_kmalloc  uaf_probe [uaf]  platform_probe  really_probe ...\nFreed by task 76:\n  kfree  dr_node_free  release_nodes  devres_release_all  device_unbind_cleanup ...</pre><p>抓到的地方不在你的 driver 裡，而在 timer 核心：<code>delayed_work</code> 裡的 timer 還掛在 timer wheel 上，到期時核心要改寫它。<code>Freed by</code> 那疊直接指出是 devm 在 unbind 時放掉的。<code>fixed=1</code> 用 <code>devm_delayed_work_autocancel()</code>，取消動作排在釋放記憶體之前執行，<code>B2</code> 上只剩兩行 <code>ch15</code> 訊息。</p>"
+    "answer": "<p><code>B1</code> 什麼都不抱怨：</p><pre>ch15 uaf unregister device (fixed=0)\nch15 uaf poll count=1\nch15 uaf done</pre><p>work 函式在記憶體釋放之後照樣執行，讀到的還是舊內容，連 <code>count=1</code> 都對。</p><p><code>B2</code>（KASAN）當場抓到（節錄；位址每次不同）：</p><pre>BUG: KASAN: slab-use-after-free in __run_timer_base+0x964/0x988\nWrite of size 8 ...\n  __run_timer_base  run_timer_softirq  handle_softirqs ...\nAllocated by task 76:\n  devm_kmalloc  uaf_probe [uaf]  platform_probe  really_probe ...\nFreed by task 76:\n  kfree  dr_node_free  release_nodes  devres_release_all  device_unbind_cleanup ...</pre><p>抓到的地方不在你的 driver 裡，而在 timer kernel：<code>delayed_work</code> 裡的 timer 還掛在 timer wheel 上，到期時 kernel 要改寫它。<code>Freed by</code> 那疊直接指出是 devm 在 unbind 時放掉的。<code>fixed=1</code> 用 <code>devm_delayed_work_autocancel()</code>，取消動作排在釋放記憶體之前執行，<code>B2</code> 上只剩兩行 <code>ch15</code> 訊息。</p>"
   }
 }

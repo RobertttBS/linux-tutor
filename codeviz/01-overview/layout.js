@@ -2,7 +2,7 @@
 module.exports = {
   boxes: [
     { id: 'app', label: 'user 程式 (EL0)', kind: 'code', at: [0, 0], span: [3, 1.2] },
-    { id: 'entry', label: 'system call 入口', kind: 'code', at: [0, 2], span: [3, 1.2] },
+    { id: 'entry', label: '系統呼叫入口', kind: 'code', at: [0, 2], span: [3, 1.2] },
     { id: 'vfs', label: 'VFS：vfs_read', kind: 'code', at: [0, 4], span: [3, 1.6], value: true },
     { id: 'file', label: 'struct file', kind: 'struct', at: [3.6, 1], span: [3.6, 2.4], fields: ['f_op', 'f_inode', 'f_pos'] },
     { id: 'inode', label: 'struct inode', kind: 'struct', at: [3.6, 6.4], span: [3.6, 1.8], fields: ['i_fop', 'i_mode'] },

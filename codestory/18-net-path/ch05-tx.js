@@ -27,7 +27,7 @@ P.chapter({ series, n: 5 })
 .section('讓控制操作彼此不打架', {
   goal: '知道改介面設定時 driver 的函式是在哪把鎖底下被呼叫。',
   problem: '開關介面、改 MTU、改佇列數會同時從多個使用者程式來。資料路徑又不能為此加鎖。' })
-.p('歷史上全部用一把全域的 <code>rtnl_lock</code>。現在不完全是了：有些 driver 是「ops locked」，改用每個裝置自己的 instance lock。核心用一個 helper 選：')
+.p('歷史上全部用一把全域的 <code>rtnl_lock</code>。現在不完全是了：有些 driver 是「ops locked」，改用每個裝置自己的 instance lock。kernel 用一個 helper 選：')
 .code({ file: 'include/net/netdev_lock.h', fn: 'static inline bool netdev_need_ops_lock(const struct net_device *dev)', focus: { r: 'bool ret = dev->request_ops_lock || !!dev->queue_mgmt_ops;' } })
 .code({ file: 'include/net/netdev_lock.h', fn: 'static inline void netdev_lock_ops_compat(struct net_device *dev)', focus: { l: 'netdev_lock(dev);', r: 'rtnl_lock();' } })
 .p('driver 主動要求（<code>request_ops_lock</code>）、實作佇列管理或 shaper，就走 instance lock。其他照舊走 rtnl。<code>virtio_net</code> 三者都沒有。', { cite: ['Documentation/networking/netdevices.rst', 'For device drivers that implement shaping or queue management APIs, all control'] })
@@ -88,7 +88,7 @@ P.chapter({ series, n: 5 })
   focus: { stop: 'tx_may_stop(vi, dev, sq);', k: 'kick = use_napi ? __netdev_tx_sent_queue(txq, skb->len, xmit_more) :', n: 'if (virtqueue_kick_prepare(sq->vq) && virtqueue_notify(sq->vq)) {' } })
 .p('<code>netdev_xmit_more()</code> 為真表示後面馬上還有封包，這次不敲。<code>__netdev_tx_sent_queue()</code> 同時把位元組數記給 BQL，回傳要不要敲。')
 .p('例外：<code>xmit_more</code> 為真但佇列已經停了，仍然要敲。後面不會再有封包來幫忙敲，裝置不知道有工作，就不會完成，佇列也不會被叫醒。所以條件是 <code>!xmit_more || netif_xmit_stopped(txq)</code>；BQL 版本在 <code>__netdev_tx_sent_queue()</code> 裡做同樣的事。', { cite: [['drivers/net/virtio_net.c', '!xmit_more || netif_xmit_stopped(txq);', 3435], ['include/linux/netdevice.h', 'return netif_tx_queue_stopped(dev_queue);', 3989]] })
-.p('回傳值只有兩種正常意義。<code>NETDEV_TX_OK</code>：skb 歸 driver 了（即使丟掉也回這個）。<code>NETDEV_TX_BUSY</code>：沒收，核心重排。後者視為錯誤路徑：driver 應該在 ring 快滿時<b>事先停佇列</b>。', { cite: ['Documentation/networking/driver.rst', 'The ndo_start_xmit method must not return NETDEV_TX_BUSY under'] })
+.p('回傳值只有兩種正常意義。<code>NETDEV_TX_OK</code>：skb 歸 driver 了（即使丟掉也回這個）。<code>NETDEV_TX_BUSY</code>：沒收，kernel 重排。後者視為錯誤路徑：driver 應該在 ring 快滿時<b>事先停佇列</b>。', { cite: ['Documentation/networking/driver.rst', 'The ndo_start_xmit method must not return NETDEV_TX_BUSY under'] })
 .conclude('<b>手法：能合併的通知就合併（<code>xmit_more</code>），但佇列停了一定要敲。</b>',
   { proof: '上傳量測：<code>start_xmit</code> 7302 次，<code>tx0_kicks=4593</code>。' })
 

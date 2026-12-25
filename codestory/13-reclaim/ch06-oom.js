@@ -85,7 +85,7 @@ P.chapter({ series: __dirname + '/series.json', n: 6 })
   problem: 'SIGKILL 只是請求。退出過程本身可能需要配置記憶體；受害者也可能正卡在一把鎖上，而拿著鎖的人正在等記憶體。' })
 .code({ file: OK, fn: 'static void __oom_kill_process(struct task_struct *victim, const char *message)', title: '__oom_kill_process()（節錄：先送訊號、再給特權）', from: 'do_send_sig_info(SIGKILL, SEND_SIG_PRIV, victim, PIDTYPE_TGID);', to: 'mark_oom_victim(victim);', focus: {
     kill: 'do_send_sig_info(SIGKILL, SEND_SIG_PRIV, victim, PIDTYPE_TGID);', mark: 'mark_oom_victim(victim);' } })
-.p('<code>mark_oom_victim()</code> 讓受害者配置時可以動用保留記憶體，好讓它走完退出。順序是註解要求的：先送 SIGKILL，再給特權。接著 <code>__oom_kill_process()</code> 呼叫 <code>queue_oom_reaper()</code>，排一個 2 秒後的計時器給 <b>oom_reaper</b> 執行緒。')
+.p('<code>mark_oom_victim()</code> 讓受害者配置時可以動用保留記憶體，好讓它走完退出。順序是註解要求的：先送 SIGKILL，再給特權。接著 <code>__oom_kill_process()</code> 呼叫 <code>queue_oom_reaper()</code>，排一個 2 秒後的計時器給 <b>oom_reaper</b> thread。')
 .p('如果 2 秒後受害者還沒放掉記憶體，reaper 不等它，直接拆掉它的 anon 和 private 映射。拿不到 <code>mmap_lock</code> 就重試幾次後放棄。無論成敗都設 <code>MMF_OOM_SKIP</code>，下次 OOM 不再考慮它，可以選別人。')
 .p('在那之前，<code>oom_evaluate_task()</code> 看到一個還沒設 <code>MMF_OOM_SKIP</code> 的受害者，就中止挑選：上一個還沒死完，不再殺。')
 .code({ file: OK, fn: 'static int oom_evaluate_task(struct task_struct *task, void *arg)', title: 'oom_evaluate_task()（節錄）', from: 'if (!is_sysrq_oom(oc) && tsk_is_oom_victim(task)) {', to: 'goto abort;', focus: {
@@ -99,7 +99,7 @@ P.chapter({ series: __dirname + '/series.json', n: 6 })
 .section('知道為什麼 malloc 成功了還會被殺', {
   goal: '理解 OOM 為什麼發生在「寫入的時候」，以及能在哪一步事先擋下。',
   problem: '程式檢查了 <code>malloc</code> 的回傳值，仍然在寫那塊記憶體時被 SIGKILL。錯誤沒有任何地方可以接。' })
-.p('<code>mmap</code>、<code>brk</code> 只建立 VMA（Ch12）。實體頁在第一次碰到時才配。核心在建立映射時做的只是<b>記帳式的檢查</b>：')
+.p('<code>mmap</code>、<code>brk</code> 只建立 VMA（Ch12）。實體頁在第一次碰到時才配。kernel 在建立映射時做的只是<b>記帳式的檢查</b>：')
 .code({ file: 'mm/util.c', fn: 'int __vm_enough_memory(const struct mm_struct *mm, long pages, int cap_sys_admin)', title: '__vm_enough_memory()（節錄：三種政策）', from: 'vm_acct_memory(pages);', to: 'allowed = vm_commit_limit();', focus: {
     always: 'if (sysctl_overcommit_memory == OVERCOMMIT_ALWAYS)', guess: 'if (sysctl_overcommit_memory == OVERCOMMIT_GUESS) {', one: 'if (pages > totalram_pages() + total_swap_pages)' } })
 .fig({ type: 'table', id: 'oc', title: 'vm.overcommit_memory', cols: ['值', '行為'], rows: [

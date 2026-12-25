@@ -24,12 +24,12 @@ P.chapter({ series: __dirname + '/series.json', n: 3 })
 .conclude('<b>現場只能證明「這一次」在等什麼</b>。要抓的是規則被違反，不是等它撞上。',
   { proof: '<code>B1</code> 並行跑後兩個 pid 都是 <code>State: D</code>；同一台上 <code>deposit</code>、<code>audit</code> 依序跑則正常結束，沒有任何訊息。' })
 
-.section('不必撞車就讓核心指出順序錯誤', {
+.section('不必撞車就讓 kernel 指出順序錯誤', {
   goal: '依序各跑一次，就拿到一份指名兩把鎖和兩條路徑的回報。',
   problem: '依序執行永遠不會死結。需要一個工具記住「拿 A 時又拿了 B」，之後看到相反的方向就喊。' })
 .p('<code>B2</code> 開了 <code>CONFIG_PROVE_LOCKING</code>。<code>deposit</code> 跑完，記下邊 <code>account_lock → audit_lock</code>。接著跑 <code>audit</code>，它拿第二把鎖的那一刻：')
 .p('<pre>WARNING: possible circular locking dependency detected\ntest/71 is trying to acquire lock:\n… (account_lock){+.+.}-{4:4}, at: do_audit+0x48/0x78 [ledger]\nbut task is already holding lock:\n… (audit_lock){+.+.}-{4:4}, at: do_audit+0x34/0x78 [ledger]\nwhich lock already depends on the new lock.\nthe existing dependency chain (in reverse order) is:\n-&gt; #1 (audit_lock){+.+.}-{4:4}:  … mutex_lock_nested / do_deposit+0x4c / cmd_write\n-&gt; #0 (account_lock){+.+.}-{4:4}: … mutex_lock_nested / do_audit+0x48 / cmd_write\nPossible unsafe locking scenario:\n       CPU0                    CPU1\n  lock(audit_lock);\n                               lock(account_lock);\n                               lock(audit_lock);\n  lock(account_lock);\n *** DEADLOCK ***\nlocks held by test/71: 2\n  #0: … (sb_writers#4) at: vfs_write\n  #1: … (audit_lock) at: do_audit+0x34/0x78 [ledger]</pre>')
-.p('由上往下讀四段。<b>第一段</b>是現在想拿什麼、手上有什麼。<b>第二段</b>是核心早就知道的反向依賴。<code>#1</code> 的 stack 是關鍵：它指出<b>另一條路徑</b> <code>do_deposit</code>，那次早就跑完了。<b>第三段</b>是假想的兩顆 CPU 時序。<b>第四段</b>是目前持有的鎖；<code>sb_writers</code> 是 <code>write()</code> 路徑拿的，跟本案無關。')
+.p('由上往下讀四段。<b>第一段</b>是現在想拿什麼、手上有什麼。<b>第二段</b>是 kernel 早就知道的反向依賴。<code>#1</code> 的 stack 是關鍵：它指出<b>另一條路徑</b> <code>do_deposit</code>，那次早就跑完了。<b>第三段</b>是假想的兩顆 CPU 時序。<b>第四段</b>是目前持有的鎖；<code>sb_writers</code> 是 <code>write()</code> 路徑拿的，跟本案無關。')
 .fig({ type: 'table', id: 'read', title: '讀 splat 要抄下的東西', cols: ['段落', '本例', '用途'] , rows: [
   { cells: ['trying to acquire', '<code>account_lock</code> 於 <code>do_audit+0x48</code>', '新邊的終點'] },
   { cells: ['already holding', '<code>audit_lock</code> 於 <code>do_audit+0x34</code>', '新邊的起點'] },

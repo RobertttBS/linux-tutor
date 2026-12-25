@@ -9,7 +9,7 @@ module.exports = {
     { id: 'ppt', label: '父的 page table', kind: 'mem', at: [0, 5.5], span: [3.8, 2], value: true },
     { id: 'ram', label: '實體頁（folio）', kind: 'mem', at: [4.1, 5.5], span: [3.8, 2], value: true },
     { id: 'cpt', label: '子的 page table', kind: 'mem', at: [8.2, 5.5], span: [3.8, 2], value: true },
-    { id: 'fault', label: 'page fault 路徑（do_wp_page）', kind: 'code', at: [0, 8.7], span: [12, 1.5] },
+    { id: 'fault', label: '缺頁路徑（do_wp_page）', kind: 'code', at: [0, 8.7], span: [12, 1.5] },
   ],
   links: [
     { id: 'dupvma', from: 'fork', to: 'cmm', kind: 'mem-w', label: '複製 VMA 樹' },

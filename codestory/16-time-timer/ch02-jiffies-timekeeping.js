@@ -55,7 +55,7 @@ P.chapter({ series, n: 2 })
     r1: L(12, 174, '直接比：2 > 254 不成立，以為期限還沒到', { tone: 'red' }), r2: L(12, 202, '期限 − 現在：254 − 2 = 252'), r3: L(12, 226, '當成有號數：252 − 256 = −4'), r4: L(12, 250, '負的，表示期限已經過了，過了 4 格', { tone: 'ok' }) },
   edges: { a: { from: 't', to: 'c254' }, b: { from: 'n', to: 'c2' } }, hot: ['c254', 'c2'] })
 .p('差值就是「隔了幾格」。計數器有沒有在中間繞回，不影響它。')
-.p('核心還故意讓繞回很早發生，好讓錯誤寫法在開機幾分鐘內就爆掉：')
+.p('kernel 還故意讓繞回很早發生，好讓錯誤寫法在開機幾分鐘內就爆掉：')
 .code({ file: 'include/linux/jiffies.h', fn: '#define INITIAL_JIFFIES', from: '#define INITIAL_JIFFIES', to: '#define INITIAL_JIFFIES', focus: { i: '#define INITIAL_JIFFIES' }, title: 'INITIAL_JIFFIES', end: '#define INITIAL_JIFFIES' })
 .p('<code>-300*HZ</code> 轉成 32 位元無號數：低 32 位元在開機 5 分鐘後繞回。會因此出錯的是 32 位元機器，或在 64 位元上把 jiffies 截成 32 位元的程式。本 build 是 arm64，完整的 <code>jiffies</code> 不會在那時繞回。')
 .fig({ type: 'table', id: 'wrap', cols: ['寫法', '繞回前後', '可以嗎'], rows: [

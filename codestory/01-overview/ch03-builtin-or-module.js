@@ -12,7 +12,7 @@ P.chapter({ series: __dirname + '/series.json', n: 3 })
 
 .section('讓同一行宣告在兩種編法下做不同的事', {
   goal: 'driver 作者只寫一行 <code>module_init(fn)</code>，不用管自己會被怎麼編。',
-  problem: '課本把核心分成兩種：monolithic 把服務全部放進 kernel，microkernel 把服務放到使用者空間。Linux 選前者，但不想每加一個 driver 就重編整個核心。同一行程式要有兩種意思。' })
+  problem: '課本把 kernel 分成兩種：monolithic 把服務全部放進 kernel，microkernel 把服務放到使用者空間。Linux 選前者，但不想每加一個 driver 就重編整個 kernel。同一行程式要有兩種意思。' })
 .p('答案是前處理器。<code>module_init</code> 有兩個定義，由 <code>MODULE</code> 有沒有定義來選。第一個給內建用：')
 .code({ title: 'module.h（節錄：MODULE 沒定義的分支）', file: MOD, fn: '#ifndef MODULE', near: 80, end: '#define module_exit(x)	__exitcall(x);', focus: { i: '#define module_init(x)	__initcall(x);', e: '#define module_exit(x)	__exitcall(x);' },
   note: '內建時 <code>module_exit</code> 的函式不會被呼叫：編進 vmlinux 的 driver 不能卸載。' })
@@ -45,10 +45,10 @@ P.chapter({ series: __dirname + '/series.json', n: 3 })
 .conclude('<b>手法：讓 linker 收集清單</b>。每個檔案自己登記，中央迴圈只認得起點和終點。',
   { proof: 'B1 的表有 1963 項，level 6 有 1164 項。<code>System.map</code> 有 <code>__initcall__kmod_loop__716_2241_loop_init6</code>。GDB 停在 <code>loop_init</code>，呼叫者依序是 <code>do_one_initcall</code>、<code>do_initcall_level</code>、<code>do_initcalls</code>。' })
 
-.section('讓執行中的核心接上新的程式', {
-  goal: '<code>insmod</code> 之後，module 的初始化函式在核心裡執行。',
-  problem: '開機那個迴圈早就跑完了。這次要在執行中把 <code>.ko</code> 讀進核心、配置記憶體、把它對核心符號的引用接上，最後呼叫 <code>init_module</code>。' })
-.p('<code>insmod</code> 用 <code>finit_module</code> system call 交出檔案。<code>load_module()</code> 做完配置和重定位後，呼叫這個函式：')
+.section('讓執行中的 kernel 接上新的程式', {
+  goal: '<code>insmod</code> 之後，module 的初始化函式在 kernel 裡執行。',
+  problem: '開機那個迴圈早就跑完了。這次要在執行中把 <code>.ko</code> 讀進 kernel、配置記憶體、把它對 kernel 符號的引用接上，最後呼叫 <code>init_module</code>。' })
+.p('<code>insmod</code> 用 <code>finit_module</code> 系統呼叫交出檔案。<code>load_module()</code> 做完配置和重定位後，呼叫這個函式：')
 .code({ file: MAIN, fn: 'static noinline int do_init_module(struct module *mod)', from: '/* Start the module */', to: 'mod->state = MODULE_STATE_LIVE;',
   focus: { init: 'ret = do_one_initcall(mod->init);', fail: 'if (ret < 0) {', live: 'mod->state = MODULE_STATE_LIVE;' } })
 .p('呼叫端和內建時是同一個 <code>do_one_initcall()</code>。它還會檢查你的函式有沒有改壞 preempt 計數或忘記開中斷。<code>init</code> 回傳負的 errno，module 就整個退掉。所以<b>失敗路徑要自己把已經註冊的東西撤銷</b>，因為 <code>module_exit</code> 不會被呼叫。')
@@ -68,23 +68,23 @@ P.chapter({ series: __dirname + '/series.json', n: 3 })
   edges: { 'a1-a2': { from: 'a1', to: 'a2' }, 'b1-b2': { from: 'b1', to: 'b2' }, 'b2-b3': { from: 'b2', to: 'b3' }, 'b3-b4': { from: 'b3', to: 'b4' },
     'a2-one': { from: 'a2', to: 'one' }, 'b4-one': { from: 'b4', to: 'one' }, 'one-fn': { from: 'one', to: 'fn' } },
   hot: ['one'],
-  legend: '右路省略 idempotent_init_module()。load_module() 可能被編譯器併進呼叫者，所以實際的呼叫堆疊不一定看得到它。' })
-.p('兩條路從不同的地方取得函式，會合之後呼叫 init 的過程一樣。module 的 init 傳回負值時，核心會把這個 module 退掉。用一個小 module 看實際情況（<code>apps/ch01-lab/ch01who.c</code>）：它在 init 裡印出 <code>CurrentEL=1</code>，和核心同一層。')
-.p('module 不是另一個 process。它和核心同一個權限層、同一個位址空間。它的一個野指標就能弄壞整台機器。這是 monolithic 和 microkernel 的實際差別：<b>module 只分開了「何時載入」，沒有分開「誰能碰誰」</b>。')
+  legend: '右路省略 idempotent_init_module()。load_module() 可能被編譯器併進呼叫者，所以實際的呼叫 stack 不一定看得到它。' })
+.p('兩條路從不同的地方取得函式，會合之後呼叫 init 的過程一樣。module 的 init 傳回負值時，kernel 會把這個 module 退掉。用一個小 module 看實際情況（<code>apps/ch01-lab/ch01who.c</code>）：它在 init 裡印出 <code>CurrentEL=1</code>，和 kernel 同一層。')
+.p('module 不是另一個 process。它和 kernel 同一個權限層、同一個位址空間。它的一個野指標就能弄壞整台機器。這是 monolithic 和 microkernel 的實際差別：<b>module 只分開了「何時載入」，沒有分開「誰能碰誰」</b>。')
 .aside('<p><code>__init</code> 標記的函式放在 <code>.init.text</code>，init 成功後記憶體會釋放。不要讓執行期還會走到的程式指向它。建置時的 <code>modpost</code> 會檢查 section mismatch。</p>', { kind: 'warn' })
 .conclude('內建和 module 最後都經過 <code>do_one_initcall()</code>。差別只在誰找到函式、何時呼叫。',
-  { proof: '<code>insmod ch01who.ko</code> 的輸出：<code>ch01 CurrentEL=1</code>、<code>caller of init: do_one_initcall+0x5c</code>，堆疊往上是 <code>do_init_module</code>、<code>init_module_from_file</code>。' })
+  { proof: '<code>insmod ch01who.ko</code> 的輸出：<code>ch01 CurrentEL=1</code>、<code>caller of init: do_one_initcall+0x5c</code>，stack 往上是 <code>do_init_module</code>、<code>init_module_from_file</code>。' })
 
 .section('讓對不上的 module 進不來', {
   goal: '用別的版本或設定編出來的 module 會被拒絕。',
-  problem: 'module 直接用核心的結構和函式。上回看到，結構的欄位會隨 <code>.config</code> 增減。偏移對不上時，module 會寫到錯的欄位。這必須在載入時擋下。' })
+  problem: 'module 直接用 kernel 的結構和函式。上回看到，結構的欄位會隨 <code>.config</code> 增減。偏移對不上時，module 會寫到錯的欄位。這必須在載入時擋下。' })
 .p('<code>.ko</code> 裡帶著一個描述字串（version magic）。載入時比對：')
 .code({ file: MAIN, fn: 'static int check_modinfo(struct module *mod, struct load_info *info, int flags)', from: '} else if (!same_magic(modmagic, vermagic, info->index.vers)) {', to: 'return -ENOEXEC;', toNear: 2672,
   focus: { m: 'pr_err("%s: version magic \'%s\' should be \'%s\'\\n",' } })
-.p('另一道限制是符號。module 只能用核心明確 export 的函式。<code>EXPORT_SYMBOL_GPL</code> 的那些還要求 module 宣告 GPL 相容授權：')
+.p('另一道限制是符號。module 只能用 kernel 明確 export 的函式。<code>EXPORT_SYMBOL_GPL</code> 的那些還要求 module 宣告 GPL 相容授權：')
 .code({ file: MAIN, fn: 'if (!fsa->gplok && (sym_flags & KSYM_FLAG_GPL_ONLY))', end: 'if (!fsa->gplok && (sym_flags & KSYM_FLAG_GPL_ONLY))', focus: { g: 'if (!fsa->gplok && (sym_flags & KSYM_FLAG_GPL_ONLY))' } })
-.p('核心<b>不保證</b>這些 export 的介面在版本之間穩定。樹外的 module 要跟著每個版本修。樹裡的 driver 由改介面的人一起改。')
-.conclude('B1 上 module 的門檻是兩個（開啟 <code>MODVERSIONS</code> 或模組簽章的設定會多檢查）：version magic 要一致，用到的符號要有 export 而且授權相符。',
+.p('kernel<b>不保證</b>這些 export 的介面在版本之間穩定。樹外的 module 要跟著每個版本修。樹裡的 driver 由改介面的人一起改。')
+.conclude('B1 上 module 的門檻是兩個（開啟 <code>MODVERSIONS</code> 或 module 簽章的設定會多檢查）：version magic 要一致，用到的符號要有 export 而且授權相符。',
   { proof: '把 <code>.ko</code> 裡的 <code>7.4.0</code> 改成 <code>7.4.9</code> 再 <code>insmod</code>。dmesg 印 <code>version magic \'7.4.9 SMP preempt mod_unload aarch64\' should be \'7.4.0 SMP preempt mod_unload aarch64\'</code>，insmod 回報 <code>invalid module format</code>。', cite: ['Documentation/process/stable-api-nonsense.rst', 'You think you want a stable kernel interface'] })
 
 .section('讓失敗的初始化不留下殘骸', {
@@ -93,8 +93,8 @@ P.chapter({ series: __dirname + '/series.json', n: 3 })
 .p('看一個真的 driver：loop 裝置的 <code>loop_init()</code>。它先登記 misc 裝置，再登記區塊裝置號：')
 .code({ file: 'drivers/block/loop.c', fn: 'static int __init loop_init(void)', from: 'err = misc_register(&loop_misc);', to: 'return err;', toNear: 2207, near: 2150,
   focus: { m: 'err = misc_register(&loop_misc);', b: 'if (__register_blkdev(LOOP_MAJOR, "loop", loop_probe)) {', g: 'goto misc_out;', u: 'misc_deregister(&loop_misc);' } })
-.p('失敗時用 <code>goto</code> 跳到對應的清理標籤。標籤排列順序<b>和登記順序相反</b>，所以跳到任何一個，之後自然掉進更早的清理。這是整個核心的慣用法。')
-.p('核心端收到負值後，整個 module 被移除。<code>module_exit</code> 不會跑：')
+.p('失敗時用 <code>goto</code> 跳到對應的清理標籤。標籤排列順序<b>和登記順序相反</b>，所以跳到任何一個，之後自然掉進更早的清理。這是整個 kernel 的慣用法。')
+.p('kernel 端收到負值後，整個 module 被移除。<code>module_exit</code> 不會跑：')
 .fig({ type: 'table', id: 'fail', title: 'insmod ch01fail.ko（init 回傳 -ENODEV）', cols: ['觀察', '結果'], rows: [
   { cells: ['dmesg', '<code>ch01 fail: init returns -ENODEV</code>'] },
   { cells: ['<code>insmod</code> 的結束碼', '19（<code>ENODEV</code>）'] },

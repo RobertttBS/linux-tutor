@@ -56,8 +56,8 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
   { proof: '上表：<code>tools/vm.sh apps/ch13-lab/run.sh b1 wpath</code>。實驗 <code>dirty</code>：寫完 32 MiB 的當下 <code>cachestat</code> 回 <code>cache=8192 dirty=8192</code>，磁碟寫出量 <code>pgpgout +0 KiB</code>。' })
 
 .section('連透過指標寫的也抓得到', {
-  goal: '行程用 mmap 直接寫記憶體，核心一樣知道那頁髒了。',
-  problem: 'mmap 之後的寫入是一道普通的 store 指令，不進核心。寫回清掉 dirty 之後，行程再寫同一個位址，硬體照常完成，核心完全不知道。那份新資料可能永遠不會寫下去。' })
+  goal: '行程用 mmap 直接寫記憶體，kernel 一樣知道那頁髒了。',
+  problem: 'mmap 之後的寫入是一道普通的 store 指令，不進 kernel。寫回清掉 dirty 之後，行程再寫同一個位址，硬體照常完成，kernel 完全不知道。那份新資料可能永遠不會寫下去。' })
 .p('答案是借用缺頁。需要追蹤髒頁的檔案系統（ext4 是；tmpfs 不需要），共享可寫的檔案頁<b>乾淨時在 page table 裡是唯讀的</b>。第一次寫觸發缺頁，缺頁處理弄髒 folio、改成可寫。寫回之前再把它改回唯讀：')
 .code({ file: PW, fn: 'bool folio_clear_dirty_for_io(struct folio *folio)', title: 'folio_clear_dirty_for_io()（節錄）', from: 'if (mapping && mapping_can_writeback(mapping)) {', to: 'if (folio_test_clear_dirty(folio)) {', focus: {
     mk: { has: 'if (folio_mkclean(folio))', refs: ['mk-pte'] },
@@ -69,21 +69,21 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
     d: 'dirtied = folio_mark_dirty(folio);', t: 'balance_dirty_pages_ratelimited(mapping);' } })
 .p('注意最後一行：<b>mmap 寫入也要過節流點</b>。否則用 mmap 就能繞過限制。')
 .p('一步一步看 PTE 的權限什麼時候放開、什麼時候收走：')
-.fig({ type: 'anim', id: 'mk', title: '寫回前收走寫入權限，下次寫就會缺頁', alt: '唯讀的頁被寫會缺頁，核心標髒並開放寫入，之後再寫不通知；寫回前改回唯讀，下一次寫又會缺頁',
+.fig({ type: 'anim', id: 'mk', title: '寫回前收走寫入權限，下次寫就會缺頁', alt: '唯讀的頁被寫會缺頁，kernel 標髒並開放寫入，之後再寫不通知；寫回前改回唯讀，下一次寫又會缺頁',
   width: 390, height: 250, legend: '假設 PTE 一開始就在，而且是唯讀。只畫一個行程映射這頁。',
   code: { cite: 'mm/page-writeback.c', lines: ['if (folio_mkclean(folio))', '    folio_mark_dirty(folio);', 'if (folio_test_clear_dirty(folio)) {'] },
-  items: { app: B(54, 50, 96, 56, '行程', { sub: '還沒寫' }), pte: B(195, 50, 96, 56, 'PTE', { sub: '唯讀' }), k: B(336, 50, 96, 56, '核心', { sub: '沒事' }),
+  items: { app: B(54, 50, 96, 56, '行程', { sub: '還沒寫' }), pte: B(195, 50, 96, 56, 'PTE', { sub: '唯讀' }), k: B(336, 50, 96, 56, 'kernel', { sub: '沒事' }),
     pg: B(125, 180, 170, 60, '快取頁：v1', { sub: '乾淨', tone: 'ok' }), dk: B(320, 180, 120, 60, '磁碟：v1') },
   edges: { w: { from: 'app', to: 'pte' }, f: { from: 'pte', to: 'k', }, m: { from: 'pte', to: 'pg' }, io: { from: 'pg', to: 'dk' } }, hidden: ['w', 'f', 'io'],
   steps: [
     { say: '頁和磁碟內容一樣。PTE 刻意設成唯讀，讀沒問題，寫會被擋。', hot: ['pte'] },
-    { say: '行程寫這頁。PTE 不准寫，CPU 觸發缺頁，核心因此知道有人要寫。', set: { app: { sub: '寫 v2' }, k: { sub: '收到缺頁', tone: 'accent' } }, show: ['w', 'f'], hot: ['w', 'f'] },
-    { say: '核心先把頁記成髒的，再把 PTE 改成可寫。', set: { pg: { sub: '髒', tone: 'warn' }, pte: { sub: '可寫', tone: 'warn' }, k: { sub: '已記下' } }, hide: ['f'], hot: ['pg', 'pte'] },
-    { say: '寫入重做成功。接著再寫 v3，PTE 准寫，不會缺頁，核心也不需要知道。', set: { app: { sub: '寫 v2、v3' }, pg: { label: '快取頁：v3' }, k: { sub: '沒收到通知', tone: 'plain' } }, hot: ['w', 'pg'] },
-    { say: '要寫回了。核心先把 PTE 改回唯讀，以後的寫都會被擋。', line: 0, set: { pte: { sub: '唯讀', tone: 'plain' }, app: { sub: '沒在寫' }, k: { sub: '準備寫回' } }, hide: ['w'], hot: ['pte'] },
+    { say: '行程寫這頁。PTE 不准寫，CPU 觸發缺頁，kernel 因此知道有人要寫。', set: { app: { sub: '寫 v2' }, k: { sub: '收到缺頁', tone: 'accent' } }, show: ['w', 'f'], hot: ['w', 'f'] },
+    { say: 'kernel 先把頁記成髒的，再把 PTE 改成可寫。', set: { pg: { sub: '髒', tone: 'warn' }, pte: { sub: '可寫', tone: 'warn' }, k: { sub: '已記下' } }, hide: ['f'], hot: ['pg', 'pte'] },
+    { say: '寫入重做成功。接著再寫 v3，PTE 准寫，不會缺頁，kernel 也不需要知道。', set: { app: { sub: '寫 v2、v3' }, pg: { label: '快取頁：v3' }, k: { sub: '沒收到通知', tone: 'plain' } }, hot: ['w', 'pg'] },
+    { say: '要寫回了。kernel 先把 PTE 改回唯讀，以後的寫都會被擋。', line: 0, set: { pte: { sub: '唯讀', tone: 'plain' }, app: { sub: '沒在寫' }, k: { sub: '準備寫回' } }, hide: ['w'], hot: ['pte'] },
     { say: '真的有 PTE 被改，表示先前開放過寫入。把這件事補記成 folio 的髒，下一步再一起清。', line: 1, hot: ['pg'] },
     { say: '權限收走之後，才清掉 dirty 旗標，把 v3 寫到磁碟。寫完後兩邊又一樣了。', line: 2, set: { dk: { label: '磁碟：v3' }, pg: { sub: '乾淨', tone: 'ok' } }, show: ['io'], hot: ['io', 'dk'] },
-    { say: '行程又要寫 v4。PTE 是唯讀，再缺頁一次，核心又知道了。', set: { app: { sub: '寫 v4' }, k: { sub: '收到缺頁', tone: 'accent' } }, show: ['w', 'f'], hide: ['io'], hot: ['w', 'f'] } ] })
+    { say: '行程又要寫 v4。PTE 是唯讀，再缺頁一次，kernel 又知道了。', set: { app: { sub: '寫 v4' }, k: { sub: '收到缺頁', tone: 'accent' } }, show: ['w', 'f'], hide: ['io'], hot: ['w', 'f'] } ] })
 .p('實驗量到其中兩步：第 4 步的寫 <code>faults=0</code>，第 8 步的寫 <code>faults=1</code>。')
 .conclude('<b>手法：硬體不會通知你的事，用權限位元讓它缺頁。</b>乾淨的頁先設唯讀，第一次寫就是通知。',
   { proof: '實驗 <code>fault</code>：第一次寫之後再寫 <code>faults=0</code>；<code>msync(MS_SYNC)</code> 之後再寫 <code>faults=1</code>；接著再寫 <code>faults=0</code>。', cite: [PW, 'if (folio_mkclean(folio))'] })
@@ -106,7 +106,7 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
     more: 'list_splice_init(&wb->b_more_io, &wb->b_io);',
     exp: 'moved = move_expired_inodes(&wb->b_dirty, &wb->b_io, dirtied_before);' } })
 .p('<code>b_more_io</code> 放的是「這一輪額度用完、還有髒頁」的 inode。它們下一次直接併回 <code>b_io</code>，不必再等到期。額度的目的是公平：一個大檔案不能讓其他檔案永遠排不到。')
-.p('寫回的工作單位是 inode，順序大致是「誰先髒誰先寫」。實際送出 I/O 的是檔案系統的 <code>-&gt;writepages()</code>；核心只決定何時、寫誰、寫多少。')
+.p('寫回的工作單位是 inode，順序大致是「誰先髒誰先寫」。實際送出 I/O 的是檔案系統的 <code>-&gt;writepages()</code>；kernel 只決定何時、寫誰、寫多少。')
 .aside('<p>定期寫回不是資料安全的保證。要保證落盤，呼叫 <code>fsync()</code>。上面的時間只限制「正常運作時資料在記憶體停多久」。</p>', { kind: 'note' })
 .conclude('<b>手法：把「何時」做成可調的兩個參數（多久醒一次、多舊才寫），讓短命資料有機會在寫出前就被刪掉或改寫。</b>',
   { proof: '<code>verify/ch13-reclaim-b1</code>：<code>writeback_centisecs=500 expire_centisecs=3000</code>。' })

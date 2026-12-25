@@ -78,7 +78,7 @@ T.phase('② 第一次例外');
 cpu.pc = 'F+0';
 st('take', 1, '撞到斷點', '某顆處理器跑到那個位置。', 'CPU 執行到 <code>F+0</code>，取到的是 <code>brk #0x4</code>，不是原指令。', { active: ['fetch'], focus: ['cpu.pc', 'text.i0'] }, { exec: 'model' });
 take(); exc.v = 'EC=BRK64';
-st('entry', 2, '進例外', '處理器停下來，把現場存起來再進核心的處理程式。', '硬體把 pc、PSTATE 存起來，遮掉中斷。<code>el1_brk64()</code> 呼叫 <code>do_el1_brk64()</code>。例外框的 pc 指向 <code>brk</code> 本身。', { active: ['trap'], focus: ['exc'] }, { exec: 'model' });
+st('entry', 2, '進例外', '處理器停下來，把現場存起來再進 kernel 的處理程式。', '硬體把 pc、PSTATE 存起來，遮掉中斷。<code>el1_brk64()</code> 呼叫 <code>do_el1_brk64()</code>。例外框的 pc 指向 <code>brk</code> 本身。', { active: ['trap'], focus: ['exc'] }, { exec: 'model' });
 exc.v = '編號 0x4 → kprobe';
 st('disp', 2, '依編號分派', '斷點指令帶一個編號，處理程式靠它知道是誰放的。', '<code>esr_brk_comment(esr)</code> 取出 <code>brk</code> 的立即數：0x4 交給 <code>kprobe_brk_handler()</code>。BUG、KASAN、kgdb 用別的編號。', { focus: ['exc'] });
 st('find', 2, '查探針', '用出事的位址查出是哪一根探針。', '<code>get_kprobe(F+0)</code> 在 hash 表裡找到 <code>p</code>。', { focus: ['exc', 'text.i0'] });

@@ -18,7 +18,7 @@ P.chapter({ series: __dirname + '/series.json', n: 1 })
     inv: { has: 'struct rw_semaphore	invalidate_lock;', refs: ['as-lock'] },
     nr: { has: 'unsigned long		nrpages;', refs: ['as-nr'] },
     ops: { has: 'const struct address_space_operations *a_ops;', refs: ['as-ops'] } } })
-.p(`這幾行就是整個機制的骨架：${r('as-host', '<code>host</code>')} 指回 inode；${r('as-pages', '<code>i_pages</code>')} 是頁號到內容的對照；${r('as-nr', '<code>nrpages</code>')} 是目前快取了幾頁；${r('as-ops', '<code>a_ops</code>')} 是檔案系統填的回呼表，「怎麼把磁碟內容讀進來、怎麼寫回去」都從這裡進去。`)
+.p(`這幾行就是整個機制的骨架：${r('as-host', '<code>host</code>')} 指回 inode；${r('as-pages', '<code>i_pages</code>')} 是頁號到內容的對照；${r('as-nr', '<code>nrpages</code>')} 是目前快取了幾頁；${r('as-ops', '<code>a_ops</code>')} 是檔案系統填的 callback 表，「怎麼把磁碟內容讀進來、怎麼寫回去」都從這裡進去。`)
 .p('XArray 的每一格有三種可能。空的，表示沒快取。指向一個 <code>folio</code>（一頁或一組連續的頁，Ch11），表示內容在記憶體。第三種是一個<b>不是指標的整數</b>，叫 shadow entry：這頁被回收過，格子裡留了一點紀錄（第 4 回）。')
 .fig({ type: 'struct', id: 'as', structs: [
     { name: 'struct address_space（inode 一份）', fields: [
@@ -100,7 +100,7 @@ P.chapter({ series: __dirname + '/series.json', n: 1 })
 
 .section('讀一個位元組時多讀幾頁', {
   goal: 'read() 從快取拿到資料；不在快取時，順便把接下來可能要的也讀進來。',
-  problem: '磁碟一次 I/O 的固定成本遠高於多傳幾頁。可是核心不知道你接下來要讀哪裡，猜錯就是浪費記憶體和頻寬。' })
+  problem: '磁碟一次 I/O 的固定成本遠高於多傳幾頁。可是 kernel 不知道你接下來要讀哪裡，猜錯就是浪費記憶體和頻寬。' })
 .p('<code>read()</code> 到了 <code>filemap_read()</code>。它用迴圈做兩件事：拿一批 folio，複製到使用者緩衝區。拿 folio 的部分是：')
 .code({ file: FM, title: 'filemap_get_pages()（節錄）', fn: 'static int filemap_get_pages(struct kiocb *iocb, size_t count,', from: 'filemap_get_read_batch(mapping, index, last_index - 1, fbatch);', to: 'trace_mm_filemap_get_pages(mapping, index, last_index - 1);',
   focus: {
@@ -136,7 +136,7 @@ P.chapter({ series: __dirname + '/series.json', n: 1 })
     { say: '讀者要第 0 頁。快取是空的，只能等磁碟。', line: 0, hot: ['r0'] },
     { say: '既然要等，就一次讀 4 頁進來，並在第 1 頁留一個記號。', line: 1, set: paint(0, 3, 'ok'), show: ['w1', 'n1', 'm1'], hot: ['n1', 'm1'] },
     { say: '讀者讀到第 1 頁。命中，不用等，而且踩到記號。', line: 3, set: { r: { x: 60 } }, show: ['r1'], hide: ['r0'], hot: ['r1', 'm1'] },
-    { say: '記號的意思是「該讀下一批了」。核心送出後面 8 頁的讀取，新記號放在第 4 頁。', line: 4, set: paint(4, 11, 'accent'), show: ['w2', 'n2', 'm2'], hide: ['m1'], hot: ['n2', 'm2'] },
+    { say: '記號的意思是「該讀下一批了」。kernel 送出後面 8 頁的讀取，新記號放在第 4 頁。', line: 4, set: paint(4, 11, 'accent'), show: ['w2', 'n2', 'm2'], hide: ['m1'], hot: ['n2', 'm2'] },
     { say: '讀者繼續讀第 2、3 頁，都在快取，不用等。磁碟同時在讀第二批。', set: { r: { x: 120 } }, show: ['r3'], hide: ['r1'], hot: ['r3'] },
     { say: '讀者用完第一批之前，第二批就讀好了。', set: paint(4, 11, 'ok'), hot: ['n2'] },
     { say: '讀者走到第 4 頁，不用等，又踩到記號，再去讀下一批。', line: 3, set: { r: { x: 150 } }, show: ['r4'], hide: ['r3'], hot: ['r4', 'm2'] } ] })

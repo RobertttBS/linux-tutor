@@ -18,7 +18,7 @@ P.chapter({ series: C.series, n: 2 })
 .fig({ type: 'table', id: 'tests', cols: ['測試', 'CPU0', 'CPU1', '循序一致時不可能'], rows: [
     { id: 't-mp', cells: ['MP', '<code>x=1; y=1;</code>', '<code>r0=y; r1=x;</code>', '<code>r0=1, r1=0</code>（看到旗子卻沒看到資料）'] },
     { id: 't-sb', cells: ['SB', '<code>x=1; r0=y;</code>', '<code>y=1; r1=x;</code>', '<code>r0=0, r1=0</code>（兩邊都沒看到對方）'] } ] })
-.p('QEMU 是軟體模擬，不能拿來看記憶體序。所以 <code>apps/ch09-litmus</code> 是使用者空間程式，直接在 VM 裡的實體 arm64 核心上跑，每種寫法 200 萬次：')
+.p('QEMU 是軟體模擬，不能拿來看記憶體序。所以 <code>apps/ch09-litmus</code> 是使用者空間程式，直接在 VM 裡的實體 arm64 kernel上跑，每種寫法 200 萬次：')
 .p('<pre>gcc -O2 -static -pthread -o litmus apps/ch09-litmus/litmus.c && ./litmus\n\nSB  只有 compiler barrier  r0=0 r1=0 : 5 / 2000000\nSB  中間加 dmb ish        r0=0 r1=0 : 0 / 2000000\nMP  只有 compiler barrier  r0=1 r1=0 : 2 / 2000000\nMP  release / acquire        r0=1 r1=0 : 0 / 2000000</pre>')
 .p(`${r('t-sb', 'SB')} 出現了 5 次，${r('t-mp', 'MP')} 出現了 2 次。`)
 .aside('<p>次數很小而且每次不同。同一台機器連跑三次，另外兩次是 SB 0 次和 1 次，MP 都是 0 次。這正是這類 bug 難抓的原因：測 600 萬次沒事，不代表正確。</p><p>加了屏障那兩列的 0 是「沒觀察到」，不是證明。證明要靠本回最後的模型檢查。</p>', { kind: 'warn' })
@@ -27,7 +27,7 @@ P.chapter({ series: C.series, n: 2 })
 
 .section('先管住編譯器', {
   goal: '讓編譯器真的照你寫的次數和順序去存取共享變數。',
-  problem: '還沒輪到 CPU，編譯器就可能先動手：把迴圈裡的載入提到迴圈外、把兩次寫合併、把一次寫拆兩次。單執行緒下這些都合法。' })
+  problem: '還沒輪到 CPU，編譯器就可能先動手：把迴圈裡的載入提到迴圈外、把兩次寫合併、把一次寫拆兩次。單 thread 下這些都合法。' })
 .p('kernel 有兩個工具。<code>barrier()</code> 是一行空的 inline assembly，告訴編譯器「記憶體可能全變了」：')
 .code({ file: 'include/linux/compiler.h', fn: '/* Optimization barrier */', end: '# define barrier() __asm__ __volatile__("": : :"memory")', title: 'barrier()（節錄）', focus: { b: '# define barrier() __asm__ __volatile__("": : :"memory")' } })
 .p('它<b>不產生任何指令</b>，CPU 照樣可以亂序。另一個工具只針對單一變數：')
@@ -136,11 +136,11 @@ P.chapter({ series: C.series, n: 2 })
 
 .section('讓等待的 CPU 停下來而不是狂讀', {
   goal: '一顆 CPU 等另一顆改某個變數時，不要一直發出載入。',
-  problem: '<code>while (!READ_ONCE(flag)) ;</code> 是正確的，但很浪費：它不停地讀同一個位置。鎖的等待迴圈遍布整個核心，需要一個統一又省的寫法。' })
+  problem: '<code>while (!READ_ONCE(flag)) ;</code> 是正確的，但很浪費：它不停地讀同一個位置。鎖的等待迴圈遍布整個 kernel，需要一個統一又省的寫法。' })
 .p('kernel 把它包成 <code>smp_cond_load_acquire(ptr, cond)</code>：一直讀到條件成立，成立的那次讀取帶 acquire。條件裡用 <code>VAL</code> 代表剛讀到的值。arm64 有自己的版本：')
 .code({ file: BAR, fn: '#define smp_cond_load_acquire(ptr, cond_expr)', title: 'smp_cond_load_acquire()（節錄）', focus: {
     ld: 'VAL = smp_load_acquire(__PTR);', c: 'if (cond_expr)', w: { has: '__cmpwait_relaxed(__PTR, VAL);', refs: ['w-wfe'] } } })
-.p('條件不成立時呼叫 <code>__cmpwait_relaxed()</code>。它的核心是這幾條指令：')
+.p('條件不成立時呼叫 <code>__cmpwait_relaxed()</code>。它的 kernel 是這幾條指令：')
 .code({ file: 'arch/arm64/include/asm/cmpxchg.h', fn: '#define __CMPWAIT_CASE(w, sfx, sz)', near: 213, end: ': [val] "r" (val));', title: '__cmpwait 巨集（節錄）', focus: {
     lx: { has: 'ldxr', refs: ['w-ld'] }, cmp: 'cbnz', wfe: { has: '"	wfe\\n"', refs: ['w-wfe'], near: 225 } } })
 .fig({ type: 'flow', id: 'wfe', nodes: [
@@ -163,7 +163,7 @@ P.chapter({ series: C.series, n: 2 })
 .p('<code>exists</code> 寫的是「壞結果」。<code>herd7</code> 回答它有沒有任何一種合法執行能達到。實跑 kernel 附的四個測試（herd7 7.58，<code>apps/ch09-litmus/herd7-output.txt</code>）：')
 .p('<pre>cd tools/memory-model\nherd7 -conf linux-kernel.cfg litmus-tests/SB+poonceonces.litmus\n\nObservation SB+poonceonces Sometimes 1 3\nObservation SB+fencembonceonces Never 0 3\nObservation MP+poonceonces Sometimes 1 3\nObservation MP+pooncerelease+poacquireonce Never 0 3</pre>')
 .p('<code>Sometimes 1 3</code> 的意思是：4 種合法結果裡有 1 種是壞的。<code>Never</code> 是模型層級的保證。四列和前面實機量測的方向一致。')
-.aside('<p>Ubuntu 的 <code>herdtools7</code> 套件少了模型函式庫（找不到 <code>stdlib.cat</code>）。本章另外抓 herdtools7 7.58 的原始碼，用 <code>herd7 -set-libdir &lt;原始碼&gt;/herd/libdir</code> 指過去。</p><p>litmus 只能處理很小的程式。實務是把你的協定縮成 2～4 個執行緒、每個幾行，再檢查那個骨架。</p>', { kind: 'deep' })
+.aside('<p>Ubuntu 的 <code>herdtools7</code> 套件少了模型函式庫（找不到 <code>stdlib.cat</code>）。本章另外抓 herdtools7 7.58 的原始碼，用 <code>herd7 -set-libdir &lt;原始碼&gt;/herd/libdir</code> 指過去。</p><p>litmus 只能處理很小的程式。實務是把你的協定縮成 2～4 個 thread、每個幾行，再檢查那個骨架。</p>', { kind: 'deep' })
 .conclude('<b>手法：把無鎖協定縮成 litmus test，跟 patch 一起給 reviewer。</b>',
   { proof: '<code>MP+pooncerelease+poacquireonce</code> 回報 <code>Never</code>，<code>SB+poonceonces</code> 回報 <code>Sometimes</code>。', cite: ['tools/memory-model/README', 'This directory contains the memory consistency model'] })
 

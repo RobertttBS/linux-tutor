@@ -22,7 +22,7 @@ P.chapter({ series: C.series, n: 4 })
 .p('<code>dup_mmap()</code> 在父行程的 mmap 寫鎖下做事。先一次複製整棵 VMA 樹，再逐個 VMA 處理：')
 .code({ file: MMAP, fn: '__latent_entropy int dup_mmap(struct mm_struct *mm, struct mm_struct *oldmm)', from: 'retval = __mt_dup(&oldmm->mm_mt, &mm->mm_mt, GFP_KERNEL);', to: 'retval = vma_start_write_killable(mpnt);', title: 'dup_mmap()（節錄：複製樹、鎖住父 VMA）', focus: {
     mt: { has: 'retval = __mt_dup(&oldmm->mm_mt, &mm->mm_mt, GFP_KERNEL);', refs: ['k-mt'] }, w: { has: 'retval = vma_start_write_killable(mpnt);', refs: ['k-lock'] } } })
-.p(`第 2 回的 per-VMA lock 在這裡有意義：${r('k-lock', '父行程的每個 VMA 都上寫鎖')}，其他執行緒的缺頁不能在複製到一半時改 page table。`)
+.p(`第 2 回的 per-VMA lock 在這裡有意義：${r('k-lock', '父行程的每個 VMA 都上寫鎖')}，其他 thread 的缺頁不能在複製到一半時改 page table。`)
 .code({ file: MMAP, fn: '__latent_entropy int dup_mmap(struct mm_struct *mm, struct mm_struct *oldmm)', from: '} else if (anon_vma_fork(tmp, mpnt))', to: 'retval = copy_page_range(tmp, mpnt);',
   skip: [...C.comments(MMAP, '} else if (anon_vma_fork(tmp, mpnt))', 'retval = copy_page_range(tmp, mpnt);', 1774), ['if (vma_is_hugetlb(tmp))', 'hugetlb_dup_vma_private(tmp);', 1784, 1785], ['mm->map_count++;', 'i_mmap_unlock_write(mapping);', 1792, 1810]],
   title: 'dup_mmap()（節錄：每個 VMA）', focus: { av: { has: '} else if (anon_vma_fork(tmp, mpnt))', refs: ['k-av'] }, ins: { has: 'vma_iter_bulk_store(&vmi, tmp);', refs: ['k-mt'] }, pt: { has: 'retval = copy_page_range(tmp, mpnt);', refs: ['k-pt'] } } })
@@ -34,7 +34,7 @@ P.chapter({ series: C.series, n: 4 })
 .conclude('<code>fork</code> 複製的是 VMA 和 page table，不是頁的內容。', { proof: '子行程 fork 後讀到的 PFN 和父行程相同：<code>A pfn=0x42a5a mapcount=2</code>（<code>apps/ch12-lab</code> 的 <code>cow</code>；PFN 每次開機不同）。', cite: [M, 'if (!vma_needs_copy(dst_vma, src_vma))'] })
 
 .section('讓父子兩邊都寫不下去', {
-  goal: '之後任一方寫這些私有的共用頁，硬體一定先通知核心。',
+  goal: '之後任一方寫這些私有的共用頁，硬體一定先通知 kernel。',
   problem: '兩個 page table 指向同一張頁。只把子行程設唯讀不夠，父行程寫了子行程就看得到。' })
 .code({ file: M, fn: 'static __always_inline void __copy_present_ptes(struct vm_area_struct *dst_vma,', from: 'writable = pte_write(pte);', to: 'set_ptes(dst_vma->vm_mm, addr, dst_pte, pte, nr);',
   skip: [...C.comments(M, 'writable = pte_write(pte);', 'set_ptes(dst_vma->vm_mm, addr, dst_pte, pte, nr);', 1138), ['if (!userfaultfd_protected(dst_vma)) {', '}', 1146, 1152]],
@@ -52,7 +52,7 @@ P.chapter({ series: C.series, n: 4 })
 
 .section('記住哪一頁確定只有自己在用', {
   goal: '寫入時能便宜地知道這頁是不是獨占的。',
-  problem: '寫 fault 時要判斷「別人還在用嗎」。數引用次數很容易錯：除了 PTE，DMA、swap cache、LRU 批次都拿引用。核心需要一個比計數更可靠的旗標。' })
+  problem: '寫 fault 時要判斷「別人還在用嗎」。數引用次數很容易錯：除了 PTE，DMA、swap cache、LRU 批次都拿引用。kernel 需要一個比計數更可靠的旗標。' })
 .p('匿名頁有一個旗標 <code>PageAnonExclusive</code>：<b>只要它是 1，這頁確定只屬於這一個映射，寫入直接沿用</b>。新配置的匿名頁是 1。<code>fork</code> 把它清掉：')
 .code({ file: RH, fn: 'static __always_inline int __folio_try_dup_anon_rmap(struct folio *folio,', from: 'maybe_pinned = likely(!folio_is_device_private(folio)) &&', to: 'atomic_inc(&folio->_mapcount);',
   skip: [...C.comments(RH, 'maybe_pinned = likely(!folio_is_device_private(folio)) &&', 'atomic_inc(&folio->_mapcount);', 0)], title: '__folio_try_dup_anon_rmap()（節錄）', focus: {
@@ -103,16 +103,16 @@ P.chapter({ series: C.series, n: 4 })
 .p('兩個細節。用 <code>cmpxchg</code> 迴圈寫，是因為硬體可能同時在同一個 PTE 上設 access 和 dirty 位元。失效帶 <code>TLBF_NOBROADCAST</code>：<b>只清自己這顆 CPU</b>。別顆 CPU 若還快取著唯讀翻譯，寫入時會再 fault 一次，發現 PTE 已經可寫，清掉舊翻譯就結束。')
 .p('看 CPU1 那一列：沒有人通知它，它會付出什麼代價。')
 .fig({ type: 'timeline', id: 'loose', title: '舊的唯讀翻譯留著，最壞是多 fault 一次', alt: 'CPU0 把 PTE 改成可寫，只清自己的 TLB；CPU1 留著唯讀的舊翻譯，寫入時多 fault 一次，清掉後改用可寫的翻譯',
-  width: 390, height: 268, legend: '不按比例。RO＝唯讀，RW＝可寫。CPU1 跑同一個行程的另一個執行緒，它的情況是依程式碼推演，沒有實測。',
+  width: 390, height: 268, legend: '不按比例。RO＝唯讀，RW＝可寫。CPU1 跑同一個行程的另一個 thread，它的情況是依程式碼推演，沒有實測。',
   items: { v: V(110, 130, 204), v2: V(236, 130, 204), t: T(110, 16, 'CPU0 改 PTE'), t2: T(236, 16, 'CPU1 寫入'), l1: L(46, 'PTE'), p1: bar(12, 70, 98, 'RO', 'warn'), p2: bar(110, 70, 268, 'RW', 'ok'),
     l2: L(110, 'CPU0 的 TLB'), a1: bar(12, 134, 98, 'RO', 'warn'), a2: bar(118, 134, 260, '清掉，重新讀到 RW', 'ok'),
     l3: L(174, 'CPU1 的 TLB'), b1: bar(12, 200, 224, '沒人通知，還是 RO', 'warn'), b2: bar(236, 200, 60, 'fault', 'accent'), b3: bar(296, 200, 82, 'RW', 'ok'), n: T(378, 246, 'PTE 早就可寫，清掉舊翻譯就好', { anchor: 'end' }) },
   edges: {}, hot: ['b2'] })
 .p('Ch4 第 3 回的 TLB 是反方向：那裡收緊權限，留著可寫的舊翻譯就會寫到共用的頁，所以一定要先 flush。')
-.conclude('<b>手法：依錯誤的後果分級。</b>放寬權限可以偷懶（最壞多一次 fault），收緊權限必須確實廣播。', { proof: '沿用的寫入量到 <code>parent write C: faults=1 same_pfn=1</code>。「遠端 CPU 多 fault 一次」未確認：在 <code>fix_spurious_fault()</code> 下斷點，跑兩個執行緒輪流寫。', cite: ['arch/arm64/mm/fault.c', 'flush_tlb_fix_spurious_fault().'] })
+.conclude('<b>手法：依錯誤的後果分級。</b>放寬權限可以偷懶（最壞多一次 fault），收緊權限必須確實廣播。', { proof: '沿用的寫入量到 <code>parent write C: faults=1 same_pfn=1</code>。「遠端 CPU 多 fault 一次」未確認：在 <code>fix_spurious_fault()</code> 下斷點，跑兩個 thread 輪流寫。', cite: ['arch/arm64/mm/fault.c', 'flush_tlb_fix_spurious_fault().'] })
 
 .section('換頁時不讓任何 CPU 看到兩個版本', {
-  goal: '同一行程的其他執行緒永遠看到一致的內容。',
+  goal: '同一行程的其他 thread 永遠看到一致的內容。',
   problem: '複製版的流程是配置、複製、換 PTE。複製沒有拿 <code>ptl</code>（會睡）。而且同一行程的另一顆 CPU 可能 TLB 裡還是舊頁。直接覆寫 PTE 會有一段時間新舊並存。' })
 .code({ file: M, fn: 'static vm_fault_t wp_page_copy(struct vm_fault *vmf)', from: 'vmf->pte = pte_offset_map_lock(mm, vmf->pmd, vmf->address, &vmf->ptl);', to: 'folio_remove_rmap_pte(old_folio, vmf->page, vma);',
   skip: [...C.comments(M, 'vmf->pte = pte_offset_map_lock(mm, vmf->pmd, vmf->address, &vmf->ptl);', 'folio_remove_rmap_pte(old_folio, vmf->page, vma);', 4134), ['if (old_folio) {', 'flush_cache_page(vma, vmf->address, pte_pfn(vmf->orig_pte));', 4136, 4147], ['if (unlikely(unshare)) {', '} else {', 4151, 4162]],
@@ -120,7 +120,7 @@ P.chapter({ series: C.series, n: 4 })
     lk: 'vmf->pte = pte_offset_map_lock(mm, vmf->pmd, vmf->address, &vmf->ptl);', same: 'if (likely(vmf->pte && pte_same(ptep_get(vmf->pte), vmf->orig_pte))) {', clr: { has: 'ptep_clear_flush(vma, vmf->address, vmf->pte);', refs: ['ord-d2'] }, rm: 'folio_add_new_anon_rmap(new_folio, vma, vmf->address, RMAP_EXCLUSIVE);', set: { has: 'set_pte_at(mm, vmf->address, vmf->pte, entry);', refs: ['ord-d3'] }, old: { has: 'folio_remove_rmap_pte(old_folio, vmf->page, vma);', refs: ['ord-g2'] } } })
 .p('先看上半：直接蓋掉 PTE 會出什麼事。再看下半多出來的那段「空」。')
 .fig({ type: 'timeline', id: 'ord', title: '先讓大家都看不到，再給新的', alt: '直接蓋掉 PTE，會有一段時間 CPU0 用新頁而 CPU1 用舊頁；先清空 PTE 並失效 TLB 再裝新頁，就沒有這段時間；舊頁最後才放手',
-  width: 390, height: 392, legend: '不按比例，兩顆 CPU 跑同一個行程的兩個執行緒。CPU0、CPU1 兩列是各自 TLB 裡的翻譯。沒有翻譯時存取會 fault，等 page table lock 放開才繼續。',
+  width: 390, height: 392, legend: '不按比例，兩顆 CPU 跑同一個行程的兩個 thread。CPU0、CPU1 兩列是各自 TLB 裡的翻譯。沒有翻譯時存取會 fault，等 page table lock 放開才繼續。',
   items: { h1: L(16, '假設直接蓋掉', { size: 15 }), l1: L(46, 'PTE'), a1: bar(72, 46, 100, '舊頁', 'warn'), a2: bar(172, 46, 206, '新頁', 'ok'),
     l2: L(82, 'CPU0'), b1: bar(72, 82, 110, '舊頁', 'warn'), b2: bar(182, 82, 196, '新頁', 'ok'), l3: L(118, 'CPU1'), c1: bar(72, 118, 216, '舊頁', 'red'), c2: bar(288, 118, 90, '新頁', 'ok'), w: T(235, 148, '同時有兩個版本', { tone: 'red' }),
     h2: L(188, '實際', { size: 15 }), l4: L(218, 'PTE'), d1: bar(72, 218, 100, '舊頁', 'warn'), d2: bar(172, 218, 104, '空', 'mute'), d3: bar(276, 218, 102, '新頁', 'ok'),
@@ -128,8 +128,8 @@ P.chapter({ series: C.series, n: 4 })
     l6: L(290, 'CPU1'), f1: bar(72, 290, 130, '舊頁', 'warn'), f2: bar(202, 290, 82, '沒有', 'mute'), f3: bar(284, 290, 94, '新頁', 'ok'),
     l7: L(330, '舊頁'), g1: bar(72, 330, 240, '還算這個行程在用', 'accent'), g2: bar(312, 330, 66, '放手', 'mute'), n: T(378, 366, '放手之後，別的行程才可能沿用舊頁', { anchor: 'end' }) },
   edges: {}, hot: ['w', 'd2'] })
-.p('圖沒畫最前面的檢查：拿到 <code>ptl</code> 後要再比一次 PTE，變了就放棄，道理和第 3 回兩個執行緒補同一頁相同。')
-.p('先清成「空」的做法叫 <b>break-before-make</b>：先讓舊翻譯徹底消失，再放新的。「放手」有兩步：裝好新 PTE 後減舊頁的 mapcount，放開 <code>ptl</code> 後再放掉舊頁的引用。最後才放手的理由寫在原始碼的註解裡：舊頁的映射數如果太早減掉，共享它的另一個行程會以為只剩自己而直接寫入，這個行程還沒換走的執行緒就讀到別人的寫入。')
+.p('圖沒畫最前面的檢查：拿到 <code>ptl</code> 後要再比一次 PTE，變了就放棄，道理和第 3 回兩個 thread 補同一頁相同。')
+.p('先清成「空」的做法叫 <b>break-before-make</b>：先讓舊翻譯徹底消失，再放新的。「放手」有兩步：裝好新 PTE 後減舊頁的 mapcount，放開 <code>ptl</code> 後再放掉舊頁的引用。最後才放手的理由寫在原始碼的註解裡：舊頁的映射數如果太早減掉，共享它的另一個行程會以為只剩自己而直接寫入，這個行程還沒換走的 thread 就讀到別人的寫入。')
 .aside('<p>中間還有 <code>mmu_notifier_range_invalidate</code> 那一對呼叫。KVM、IOMMU 這類「次級 MMU」靠它知道要丟掉自己那份翻譯（Ch24 會用到）。</p>', { kind: 'deep' })
 .conclude('<b>手法：換指標時，先撤掉舊的、確認沒人看得到，再放新的，最後才回收舊的。</b>', { proof: 'function tracer 看到順序 <code>do_wp_page vma_alloc_folio_noprof ptep_clear_flush folio_add_new_anon_rmap</code>。', cite: [M, 'Clear the pte entry and flush it first, before updating the'] })
 

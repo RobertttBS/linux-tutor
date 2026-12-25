@@ -11,7 +11,7 @@ P.chapter({ series, n: 4 })
 
 .section('先擋掉不該開始的情況', {
   goal: '只在裝置還活著、沒人佔用、而且初始化完成時才進入 probe。',
-  problem: '配對可能從好幾個執行緒同時發生：裝置加入、driver 註冊、deferred 重試、使用者寫 bind。等拿到鎖時，裝置可能已經被拔掉，或已經有 driver。' })
+  problem: '配對可能從好幾個 thread 同時發生：裝置加入、driver 註冊、deferred 重試、使用者寫 bind。等拿到鎖時，裝置可能已經被拔掉，或已經有 driver。' })
 .code({ file: DD, fn: 'static int __driver_probe_device(const struct device_driver *drv, struct device *dev)', title: '__driver_probe_device()（節錄）', skip: [['/*', '*/'], ['if (initcall_debug)', 'ret = really_probe_debug(dev, drv);']], focus: {
   dead: 'if (dev->p->dead || !device_is_registered(dev))', busy: 'if (dev->driver)', ready: 'if (!dev_ready_to_probe(dev))', can: 'dev_set_can_match(dev);',
   par: 'pm_runtime_get_sync(dev->parent);', go: 'ret = really_probe(dev, drv);' } })
@@ -60,7 +60,7 @@ P.chapter({ series, n: 4 })
   problem: '失敗可能發生在任一步，每一步要退的東西不同。手寫一堆 <code>if</code> 很容易漏。driver 自己拿的資源也要一起退。' })
 .p('<code>really_probe()</code> 用傳統的 <code>goto</code> 階梯，標籤順序就是準備步驟的相反順序：')
 .code({ file: DD, fn: 'static int really_probe(struct device *dev, const struct device_driver *drv)', title: 'really_probe()（節錄）', from: 'dev_sysfs_state_synced_failed:', to: 'return ret;', focus: { rm: { has: 'device_remove(dev);', near: 764, refs: ['ladder-u1'] }, sys: { has: 'driver_sysfs_remove(dev);', near: 766, refs: ['ladder-u2'] }, dma: { has: 'dev->bus->dma_cleanup(dev);', near: 770, refs: ['ladder-u3'] }, lk: { has: 'device_links_no_driver(dev);', near: 772 }, cl: { has: 'device_unbind_cleanup(dev);', near: 773 } } })
-.p('<code>probe</code> 成功後，核心還會建 driver 要求的 sysfs 屬性檔，這是第 7 步。把準備和退路並排。看每一步失敗時，箭頭從右邊哪一格進去：')
+.p('<code>probe</code> 成功後，kernel 還會建 driver 要求的 sysfs 屬性檔，這是第 7 步。把準備和退路並排。看每一步失敗時，箭頭從右邊哪一格進去：')
 .fig({ type: 'tree', id: 'ladder', title: '做到哪一步失敗，就從那一步往回退', alt: '左邊七個步驟由上往下做，右邊四個還原動作由下往上做，第 2 到第 7 步失敗時各接到對應的還原動作',
   width: 390, height: 386, legend: '向右的箭頭是「這一步失敗」，粗的是 probe 失敗走的路。省略通知、device link 與電源管理。',
   items: { h1: T(98, 16, '做：由上往下'), h2: T(312, 16, '退：由下往上'),
@@ -92,7 +92,7 @@ P.chapter({ series, n: 4 })
   busy: 'while (device_links_busy(dev)) {', unb: 'device_links_unbind_consumers(dev);', sys: 'driver_sysfs_remove(dev);', rm: 'device_remove(dev);', cl: 'device_unbind_cleanup(dev);' } })
 .p('<b>不是所有依賴你的裝置都會被解除</b>。<code>device_links_unbind_consumers()</code> 只處理 device link，而且要兩個條件：link 受管理（<code>DL_FLAG_MANAGED</code>），且不是 <code>SYNC_STATE_ONLY</code>。其餘跳過。', { cite: [CORE, 'if (!device_link_test(link, DL_FLAG_MANAGED) ||', 1660] })
 .p('反例：<code>gpio-keys</code> 用 <code>pl061</code> 的 GPIO。實測 unbind <code>pl061</code> 後，<code>gpio-keys</code> 仍然 bound（<code>apps/ch15-lab/output-proxy-b1.txt</code>）。它們之間原本只有 <code>fw_devlink</code> 的代理 link，<code>gpio-keys</code> 綁好後就刪了（第 5 回）。要讓消費者連帶解除，driver 呼叫 <code>device_link_add(consumer, supplier, flags)</code>，不要帶 <code>DL_FLAG_STATELESS</code>。', { cite: [CORE, 'if (!(flags & DL_FLAG_STATELESS))', 826] })
-.p('拆消費者要先放掉自己的鎖，因為消費者的解除會拿別的裝置鎖。重新上鎖後要檢查 <code>dev-&gt;driver</code> 是否已經被別的執行緒換掉。')
+.p('拆消費者要先放掉自己的鎖，因為消費者的解除會拿別的裝置鎖。重新上鎖後要檢查 <code>dev-&gt;driver</code> 是否已經被別的 thread 換掉。')
 .p('以 <code>tutor-sup</code>（供應者）和 <code>tutor-con</code>（消費者）為例。看兩把鎖各在什麼時候被拿著，以及誰先被拆。link 的狀態第 5 回才細講，這裡只看它是不是 active：')
 .fig({ type: 'anim', id: 'unb', title: '拆供應者之前，先把消費者拆掉', alt: '解除 sup 時先放開 sup 的鎖，把消費者 con 解除並倒著還三項資源，再拿回鎖、重新檢查，才拆 sup',
   width: 390, height: 262, legend: '依實驗 order，con 有三筆 devm。灰色是已經還掉或已經解除。程式碼只列拆 sup 的這一層（註解是教材加的），省略電源管理、sysfs、DMA 和通知。',

@@ -15,7 +15,7 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
 .section('先叫背景幫忙，自己再試一次', {
   goal: '最便宜的辦法是讓別人回收，呼叫端不用停下來。',
   problem: '快速路徑失敗不代表沒記憶體了，只代表跌到 <code>low</code> 以下。如果立刻自己回收，每個呼叫者都付出幾毫秒。何況很多呼叫者根本不能睡。' })
-.p('慢路徑的第一步是喚醒每個 node 的回收執行緒 <b>kswapd</b>，然後把水位放寬到 <code>min</code> 再試一次：')
+.p('慢路徑的第一步是喚醒每個 node 的回收 thread <b>kswapd</b>，然後把水位放寬到 <code>min</code> 再試一次：')
 .code({ file: PA, fn: '__alloc_pages_slowpath(gfp_t gfp_mask, unsigned int order,', from: 'retry:\n'.trim(), to: 'goto got_pg;', title: '__alloc_pages_slowpath()（節錄：retry 開頭）',
   focus: { w: 'wake_all_kswapds(order, gfp_mask, ac);', t: 'page = get_page_from_freelist(gfp_mask, order, alloc_flags, ac);' } })
 .p('這次的 <code>alloc_flags</code> 已經由 <code>alloc_flags_slowpath()</code> 重算（第 3 回）。能不能叫醒 kswapd，取決於旗標有沒有 <code>__GFP_KSWAPD_RECLAIM</code>。')
@@ -27,7 +27,7 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
     v: { shape: 'vline', x: 104, y: 90, h: 130 }, t1: T(104, 172, '叫醒'), t2: T(310, 152, '回到 high') }, edges: {}, hot: ['a3', 'k2'] })
 .p('沒有等。回收和呼叫端的下一次嘗試同時進行，呼叫端不用等回收做完。')
 .aside('<p><code>low</code> 到 <code>high</code> 的差距是遲滯：kswapd 一醒就回收到 <code>high</code> 才睡，不會在 <code>low</code> 附近反覆醒睡。</p>', { kind: 'deep' })
-.conclude('<b>手法：把回收丟給背景執行緒，用遲滯避免抖動</b>；同步回收是最後手段。',
+.conclude('<b>手法：把回收丟給背景 thread，用遲滯避免抖動</b>；同步回收是最後手段。',
   { proof: '驗收的記憶體耗盡實驗裡 <code>pageoutrun</code>（kswapd 進入一輪回收）加了 17。', cite: ['include/linux/gfp_types.h', '%__GFP_KSWAPD_RECLAIM indicates that the caller wants to wake kswapd when'] })
 
 .section('依呼叫端能不能睡決定要不要繼續', {
@@ -85,7 +85,7 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
 
 .section('決定什麼時候放棄', {
   goal: '重試有理由才重試，不能為了一個請求讓整台機器卡住。',
-  problem: '回收和 compaction 成果不穩定：這一輪沒拿到不代表下一輪拿不到。但無限重試會活鎖。大塊請求常常根本拿不到，小塊請求失敗卻會讓整個核心到處出錯。' })
+  problem: '回收和 compaction 成果不穩定：這一輪沒拿到不代表下一輪拿不到。但無限重試會活鎖。大塊請求常常根本拿不到，小塊請求失敗卻會讓整個 kernel 到處出錯。' })
 .p('這裡出現一條重要的經驗規則：<b>order 大於 3 的請求不硬撐</b>。')
 .code({ file: PA, fn: '__alloc_pages_slowpath(gfp_t gfp_mask, unsigned int order,', from: '/* Do not loop if specifically requested */', to: 'goto restart;', title: '__alloc_pages_slowpath()（節錄）', near: 4793,
   focus: { nr: 'if (gfp_mask & __GFP_NORETRY)', c: 'if (costly_order && (!can_compact ||' } })
@@ -106,7 +106,7 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
 
 .section('真的沒路了就挑一個行程殺掉', {
   goal: '系統不卡死，用犧牲一個行程換回記憶體。',
-  problem: '所有匿名記憶體都有人在用，沒有 swap 可以換出，回收拿不回東西。核心自己也要記憶體才能繼續運作。' })
+  problem: '所有匿名記憶體都有人在用，沒有 swap 可以換出，回收拿不回東西。kernel 自己也要記憶體才能繼續運作。' })
 .p('進 OOM 前有好幾道門：')
 .code({ file: PA, fn: '__alloc_pages_may_oom(gfp_t gfp_mask, unsigned int order,', from: 'if (!mutex_trylock(&oom_lock)) {', to: 'if (out_of_memory(&oc) ||', title: '__alloc_pages_may_oom()（節錄）', near: 4064, skip: [['*did_some_progress = 1;', 'return NULL;'], ['page = get_page_from_freelist((gfp_mask | __GFP_HARDWALL) &', 'if (current->flags & PF_DUMPCORE)']],
   focus: { l: 'if (!mutex_trylock(&oom_lock)) {', o: 'if (order > PAGE_ALLOC_COSTLY_ORDER)', r: 'if (gfp_mask & (__GFP_RETRY_MAYFAIL | __GFP_THISNODE))' } })
@@ -114,7 +114,7 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
 .code({ file: 'mm/oom_kill.c', fn: 'long oom_badness(struct task_struct *p, unsigned long totalpages)', from: 'points = get_mm_rss_sum(p->mm)', to: 'points += adj;', title: 'oom_badness()（節錄：計分）',
   focus: { p: 'points = get_mm_rss_sum(p->mm)', a: 'adj *= totalpages / OOM_SCORE_ADJ_MAX;', s: 'points += adj;' } })
 .fig({ type: 'struct', id: 'ob', name: '分數（單位：頁）', fields: [
-    { id: 'r', name: 'RSS', note: '常駐記憶體' }, { id: 's', name: 'swap entries', note: '換出去的' }, { id: 'p', name: 'page tables', note: '頁表本身' },
+    { id: 'r', name: 'RSS', note: '常駐記憶體' }, { id: 's', name: 'swap entries', note: '換出去的' }, { id: 'p', name: 'page tables', note: 'page table 本身' },
     { id: 'j', name: 'oom_score_adj', note: '使用者調整，-1000 代表不殺', cls: 'hot' } ] })
 .aside('<p>被選中的行程拿到 <code>ALLOC_OOM</code> 保留量，讓它能順利走完退出路徑。cgroup 有自己的 OOM，不走這條全域路徑。看到 OOM 訊息時，第一個要看的是 <code>gfp_mask</code> 和 <code>order</code>：order 1 到 3 的 OOM 可能是碎片化，不一定是總量不夠。</p>', { kind: 'deep' })
 .conclude('<b>手法：最後手段要可解釋、可調整</b>：固定的計分式、一把全域鎖避免同時殺好幾個。',
@@ -125,18 +125,18 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
   problem: '配置失敗常常遠在出事地點之外。driver 回了 <code>-ENOMEM</code>，使用者只看到功能不能用。需要配置器自己留下足夠的線索。' })
 .p('失敗路徑最後呼叫 <code>warn_alloc()</code>：')
 .code({ file: PA, fn: 'void warn_alloc(gfp_t gfp_mask, const nodemask_t *nodemask, const char *fmt, ...)', focus: { q: 'if ((gfp_mask & __GFP_NOWARN) ||', p: 'pr_warn("%s: %pV, mode:%#x(%pGg), nodemask=%*pbl",', d: 'dump_stack();', m: 'warn_alloc_show_mem(gfp_mask, nodemask);' } })
-.p('三個過濾條件：呼叫端說了 <code>__GFP_NOWARN</code>、十秒內已經印過、要 DMA 但沒有 DMA zone。通過就印行程名、order、完整的旗標名稱、呼叫堆疊、各 zone 的狀態。')
+.p('三個過濾條件：呼叫端說了 <code>__GFP_NOWARN</code>、十秒內已經印過、要 DMA 但沒有 DMA zone。通過就印行程名、order、完整的旗標名稱、呼叫 stack、各 zone 的狀態。')
 .fig({ type: 'table', id: 'rd', cols: ['訊息裡看到', '通常代表', '下一步'], rows: [
     { cells: ['order 0，<code>GFP_ATOMIC</code>', '保留量用完，回收追不上', '降低尖峰需求，或預先配好'] },
     { cells: ['order ≥ 4，free 很多', '碎片化', '改 order 0、<code>kvmalloc</code>，或早點配'] },
     { cells: ['order 0，<code>GFP_KERNEL</code>，接著 OOM', '真的不夠', '查誰在吃（<code>/proc/meminfo</code>、slabinfo）'] } ] })
 .aside('<p>不想讓預期中的失敗洗版，加 <code>__GFP_NOWARN</code>；<code>GFP_NOWAIT</code> 本身就帶了它。反過來，<code>__GFP_NOWARN</code> 不是修 bug 的方法：它只是讓你看不到。</p>', { kind: 'warn' })
-.conclude('<b>手法：失敗訊息要帶上呼叫端的條件</b>（order、旗標、堆疊、各區狀態），並限制頻率。',
+.conclude('<b>手法：失敗訊息要帶上呼叫端的條件</b>（order、旗標、stack、各區狀態），並限制頻率。',
   { proof: '耗盡實驗的 OOM 訊息同樣帶旗標名稱：<code>gfp_mask=0x140dca(GFP_HIGHUSER_MOVABLE|__GFP_ZERO|__GFP_COMP), order=0</code>。', cite: ['mm/page_alloc.c', '"page allocation failure: order:%u", order);'] })
 
 .verify('<p>在 <code>-m 256M</code> 的 VM 裡跑 <code>apps/ch11-lab/hog.c</code>：子行程不停 <code>malloc</code> 並寫入，父行程前後讀 <code>/proc/vmstat</code>。</p>' +
   '<pre>tools/vm.sh gcc -static -O1 -o apps/ch11-lab/hog apps/ch11-lab/hog.c\ntools/vm.sh env TEST=apps/ch11-lab/hog tools/qemu.sh b1 -m 256M</pre>' +
   '<pre>hog: touched 160 MiB\nhog: child killed by signal 9\nvmstat allocstall_movable +6\nvmstat pageoutrun         +17\nvmstat pgscan_kswapd      +0\nvmstat pgscan_direct      +0\nvmstat compact_stall      +0\nvmstat oom_kill           +1\ntest invoked oom-killer: gfp_mask=0x140dca(GFP_HIGHUSER_MOVABLE|__GFP_ZERO|__GFP_COMP), order=0\nOut of memory: Killed process 70 (test) total-vm:176496kB, anon-rss:174716kB</pre>' +
   '<p>對照目標：kswapd 醒過（17），呼叫端自己回收過（6 次），但掃到的頁是 0，因為匿名頁沒有 swap 就不能回收。最後 OOM killer 出手。數字每次略有不同。</p>')
-.next('整頁的配置講完了。多數核心配置是幾百位元組的物件，一頁給一個太浪費。下回看 SLUB。')
+.next('整頁的配置講完了。多數 kernel 配置是幾百位元組的物件，一頁給一個太浪費。下回看 SLUB。')
 .emit();

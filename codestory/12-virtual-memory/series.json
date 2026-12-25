@@ -1,8 +1,8 @@
 {
-  "title": "Ch12 虛擬記憶體與 page fault",
-  "subtitle": "一次記憶體存取缺頁之後，核心怎麼判斷、怎麼補、怎麼不卡住別人",
+  "title": "Ch12 虛擬記憶體與缺頁",
+  "subtitle": "一次記憶體存取缺頁之後，kernel 怎麼判斷、怎麼補、怎麼不卡住別人",
   "gist": "mmap 只記區間；頁等到用的時候才給；改了映射就讓 TLB 失效；要收回頁時從頁反查回去。",
-  "intro": "<p>課本的版本是「page table 加一個 page fault handler」。Linux 要多做三件事：讓很多執行緒同時 fault、盡量晚配置和晚複製、能從一張實體頁反查所有映射。本章照一塊記憶體的一生走：建立、第一次存取、fork、回收、失效。版本是 Linux 7.4、arm64。</p><p>實驗程式在 <code>apps/ch12-lab</code>。<code>tools/vm.sh apps/ch12-lab/run.sh</code> 重跑全部量測。</p>",
+  "intro": "<p>課本的版本是「page table 加一個缺頁 handler」。Linux 要多做三件事：讓很多 thread 同時 fault、盡量晚配置和晚複製、能從一張實體頁反查所有映射。本章照一塊記憶體的一生走：建立、第一次存取、fork、回收、失效。版本是 Linux 7.4、arm64。</p><p>實驗程式在 <code>apps/ch12-lab</code>。<code>tools/vm.sh apps/ch12-lab/run.sh</code> 重跑全部量測。</p>",
   "variant": "Linux 7.4（87b69755cfd3），arm64，build B1：4 KiB 頁，CONFIG_TRANSPARENT_HUGEPAGE=y（always），CONFIG_SWAP=y，沒有 USERFAULTFD、LRU_GEN。QEMU cortex-a57（ARMv8.0），2 顆 CPU。",
   "map": {
     "type": "flow",
@@ -116,10 +116,10 @@
       "n": 2,
       "slug": "fault-entry",
       "title": "只鎖一段就能處理 fault",
-      "goal": "讓同一行程的很多執行緒同時 fault，又不被別人的 mmap 拖住。",
+      "goal": "讓同一行程的很多 thread 同時 fault，又不被別人的 mmap 拖住。",
       "done": "你能從例外向量追到 handle_mm_fault，說出哪些 fault 走 per-VMA lock、哪些退回 mmap_lock。",
       "predict": {
-        "q": "執行緒 A 在 mmap 一塊新記憶體，拿著整個位址空間的寫鎖。執行緒 B 同時在另一塊舊記憶體上 page fault。B 必須等嗎？",
+        "q": "thread A 在 mmap 一塊新記憶體，拿著整個位址空間的寫鎖。thread B 同時在另一塊舊記憶體上缺頁。B 必須等嗎？",
         "a": "不必。B 只鎖它要的那一個 VMA。只有 A 正在改的 VMA 會讓 B 退回去排隊。"
       },
       "status": "written",
@@ -150,7 +150,7 @@
         "手法：讀和寫分開兌現。讀給共用的零頁，寫才付配置的錢。",
         "手法：批次化。把固定成本（進出例外、拿鎖）攤到多個頁上，用記憶體浪費換。",
         "私有和共享的差別不在 mmap 當下，在第一次寫入的那次 fault。",
-        "手法：非 present 的 PTE 是核心的免費儲存格，可以放「這頁去哪了」。"
+        "手法：非 present 的 PTE 是 kernel 的免費儲存格，可以放「這頁去哪了」。"
       ]
     },
     {
@@ -161,7 +161,7 @@
       "done": "你能預測 fork 後任一次寫入會複製還是沿用原頁，並說出判斷依據。",
       "predict": {
         "q": "fork 之後子行程寫了第 A 頁，拿到一份複本。接著父行程也寫第 A 頁。父行程那次寫入要複製嗎？",
-        "a": "不用。這時原頁只剩父行程一個人用。核心仍會 fault 一次，但只把寫入權限打開，沿用原頁。"
+        "a": "不用。這時原頁只剩父行程一個人用。kernel 仍會 fault 一次，但只把寫入權限打開，沿用原頁。"
       },
       "status": "written",
       "minutes": 15,
@@ -181,7 +181,7 @@
       "goal": "回收一張實體頁時，找出並拆掉每一個指向它的 PTE。",
       "done": "你能從一個 folio 走到所有映射它的 VMA，並說出 anon 和 file 兩條路的差別。",
       "predict": {
-        "q": "fork 出 4 個子行程後，一張匿名頁有 5 個 PTE 指著。核心要把它換出。它怎麼找到這 5 個 PTE？掃全部行程的 page table 嗎？",
+        "q": "fork 出 4 個子行程後，一張匿名頁有 5 個 PTE 指著。kernel 要把它換出。它怎麼找到這 5 個 PTE？掃全部行程的 page table 嗎？",
         "a": "不掃。folio 裡有一個指標指向 anon_vma，anon_vma 記著可能映射它的 VMA。位址用 VMA 起點和 folio 的 index 算出來。"
       },
       "status": "written",

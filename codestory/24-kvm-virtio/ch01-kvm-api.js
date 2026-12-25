@@ -17,7 +17,7 @@ P.chapter({ series: __dirname + '/series.json', n: 1 })
     { id: 'vcpu', label: 'vCPU fd', sub: 'KVM_RUN、暫存器', kind: 'hw', col: 1, row: 3 },
     { id: 'run', label: 'struct kvm_run', sub: 'mmap 出來的共享頁', kind: 'mem', col: 2, row: 3 } ],
   edges: [ { from: 'sys', to: 'vm', kind: 'call' }, { from: 'vm', to: 'vcpu', kind: 'call' }, { from: 'vcpu', to: 'run', kind: 'data', label: '退出原因' } ] })
-.p('vCPU 不是一個核心執行緒。它只是一份狀態。<b>是呼叫 <code>KVM_RUN</code> 的那個 user thread 在「扮演」這顆 CPU</b>。所以 guest 的 CPU 時間就是那個 thread 的 CPU 時間，排程器、cgroup、<code>taskset</code> 都直接適用。')
+.p('vCPU 不是一個 kernel thread。它只是一份狀態。<b>是呼叫 <code>KVM_RUN</code> 的那個 user thread 在「扮演」這顆 CPU</b>。所以 guest 的 CPU 時間就是那個 thread 的 CPU 時間，排程器、cgroup、<code>taskset</code> 都直接適用。')
 .p('vCPU 的 ioctl 進來時先過兩道檢查：')
 .code({ file: MAIN, fn: 'static long kvm_vcpu_ioctl(struct file *filp,', to: 'switch (ioctl) {', title: 'kvm_vcpu_ioctl()（前半）', from: 'if (vcpu->kvm->mm != current->mm || vcpu->kvm->vm_dead)',
   focus: { mm: 'if (vcpu->kvm->mm != current->mm || vcpu->kvm->vm_dead)', mtx: 'if (mutex_lock_killable(&vcpu->mutex))' } })
@@ -38,7 +38,7 @@ P.chapter({ series: __dirname + '/series.json', n: 1 })
   caption: '寬度只是示意。0x09000000 沒有任何 slot 涵蓋，guest 存取它就會退出。' })
 .p('<code>KVM_SET_USER_MEMORY_REGION</code> 只做登記和檢查：')
 .code({ file: MAIN, fn: 'static int kvm_set_memory_region(struct kvm *kvm,', from: '/* General sanity checks */', to: '/* We can read the guest memory with __xxx_user() later on. */', focus: { sz: 'if ((mem->memory_size & (PAGE_SIZE - 1)) ||', gpa: 'if (mem->guest_phys_addr & (PAGE_SIZE - 1))' } })
-.p('長度、guest 位址、user 位址都要對齊 host 的 page。這裡<b>不配置任何 page，也不建任何頁表</b>。page 到 guest 碰到時才找（第 4 回）。slot 之間在同一個位址空間裡不可以重疊。')
+.p('長度、guest 位址、user 位址都要對齊 host 的 page。這裡<b>不配置任何 page，也不建任何 page table</b>。page 到 guest 碰到時才找（第 4 回）。slot 之間在同一個位址空間裡不可以重疊。')
 .aside('<p>slot 表的讀者（處理 guest fault 的路徑）很多、寫者很少。KVM 用兩份表輪替：改好沒在用的那一份，換指標，再用 <code>synchronize_srcu</code> 等讀者離開。讀者只需要 <code>srcu_read_lock(&amp;kvm-&gt;srcu)</code>。改這裡的程式時要守的規矩：拿著 <code>kvm-&gt;srcu</code> 讀鎖時不可以再拿 <code>kvm-&gt;slots_lock</code>，否則和寫者互等。</p>', { kind: 'deep' })
 .conclude('guest 的實體記憶體就是 user 行程的一段虛擬記憶體，memory slot 只記對應關係。',
   { proof: 'lab 的 <code>mmap</code> 64 MiB 加上一個 slot 之後，guest 直接從 <code>0x40000000</code> 開始執行；<code>ch24-exit-b3</code> 量到第一次退出是指令抓取的 fault（EC=0x20），之後同一頁不再 fault。', cite: [[API, 'Slots may not overlap in guest physical address space.'], ['Documentation/virt/kvm/locking.rst', 'synchronize_srcu(&kvm->srcu)']] })
@@ -46,9 +46,9 @@ P.chapter({ series: __dirname + '/series.json', n: 1 })
 .section('用共享頁把退出原因交給 user', {
   goal: '<code>KVM_RUN</code> 回來時，user 知道為什麼回來，需要的資料也拿到了。',
   problem: 'ioctl 的回傳值只有一個整數。guest 可能因為很多原因停下來：存取裝置、要求關機、出錯。有些還要雙向傳資料，例如 guest 讀裝置時，user 要把值交回去。' })
-.p('每個 vCPU fd 可以 <code>mmap</code> 出一個 <code>struct kvm_run</code>。核心和 user 讀寫同一塊記憶體。實驗程式的主迴圈是這樣：')
+.p('每個 vCPU fd 可以 <code>mmap</code> 出一個 <code>struct kvm_run</code>。kernel 和 user 讀寫同一塊記憶體。實驗程式的主迴圈是這樣：')
 .code({ file: 'include/uapi/linux/kvm.h', fn: '/* KVM_EXIT_MMIO */', from: '/* KVM_EXIT_MMIO */', to: '} mmio;', end: '} mmio;', title: 'struct kvm_run 裡給 MMIO 用的欄位', focus: { a: '__u64 phys_addr;', w: '__u8  is_write;' } })
-.p(`讀裝置時的協定分兩步。第一步 <code>KVM_RUN</code> 回來，${r('k-user', 'user')} 看到 <code>is_write=0</code>，把值填進 <code>data</code>。第二步再呼叫一次 <code>KVM_RUN</code>，核心一進來先把值搬進 guest 的暫存器：`)
+.p(`讀裝置時的協定分兩步。第一步 <code>KVM_RUN</code> 回來，${r('k-user', 'user')} 看到 <code>is_write=0</code>，把值填進 <code>data</code>。第二步再呼叫一次 <code>KVM_RUN</code>，kernel 一進來先把值搬進 guest 的暫存器：`)
 .fig({ type: 'flow', id: 'proto', title: 'guest 讀一次裝置暫存器', nodes: [
     { id: 'k-guest', label: 'guest', sub: 'ldr w2, [x20, #0x28]', kind: 'hw', col: 1, row: 1 },
     { id: 'k-kern', label: 'KVM', sub: '沒人認領這個位址', kind: 'code', col: 1, row: 2 },

@@ -32,7 +32,7 @@ P.chapter({ series: C.series, n: 6 })
 .conclude('新程式優先考慮 <code>guard()</code> / <code>scoped_guard()</code>，但<b>跟著所在檔案和子系統的既有寫法</b>。',
   { proof: '<code>flush_itimer_signals()</code> 只有一行加鎖，沒有任何解鎖呼叫。', cite: ['Documentation/process/maintainer-netdev.rst', 'Use of ``guard()`` is discouraged within any function longer than 20 lines'] })
 
-.section('依執行情境挑鎖', {
+.section('依執行脈絡挑鎖', {
   goal: '看到「誰會存取這份資料」就能決定用什麼鎖。',
   problem: '課本只有一種互斥。kernel 有會睡的、忙等的、只關本地 CPU 的，選錯了不是死結就是違規。' })
 .fig({ type: 'table', id: 'pick', cols: ['誰會碰這份資料', '用什麼', '理由'], rows: [
@@ -46,12 +46,12 @@ P.chapter({ series: C.series, n: 6 })
   caption: '讀多寫少另有 RCU（下一章）。' })
 .p('硬規則是巢狀方向：<b>睡眠鎖裡可以拿忙等鎖，反過來不行</b>。持 spinlock 時呼叫可能睡的函式，B2 會立刻抱怨。實驗的 <code>sleep</code> 情境（持 spinlock 拿 mutex）：')
 .p('<pre>BUG: sleeping function called from invalid context at kernel/locking/mutex.c:623\nin_atomic(): 1, irqs_disabled(): 0, non_block: 0, pid: 78, name: insmod\npreempt_count: 1, expected: 0\n...\n[ BUG: Invalid wait context ]\ninsmod/78 is trying to lock:\n... (lock_a){....}-{4:4}, at: ld_init+0x11c/0xf68 [ld]\ncontext-{5:5}\n #0: ... (normal){+.+.}-{3:3}, at: ld_init+0x110/0xf68 [ld]</pre>')
-.p('這是 <code>CONFIG_DEBUG_ATOMIC_SLEEP</code> 的 <code>might_sleep()</code> 檢查：<code>preempt_count</code> 是 1 而不是 0。這次沒有真的睡（mutex 沒人搶），但只要有競爭就會在 spinlock 裡排程。<code>PROVE_RAW_LOCK_NESTING</code> 也同時回報 <code>Invalid wait context</code>。這一個不是「只有 RT 才壞」，在非 RT 核心上一樣是 bug。')
+.p('這是 <code>CONFIG_DEBUG_ATOMIC_SLEEP</code> 的 <code>might_sleep()</code> 檢查：<code>preempt_count</code> 是 1 而不是 0。這次沒有真的睡（mutex 沒人搶），但只要有競爭就會在 spinlock 裡排程。<code>PROVE_RAW_LOCK_NESTING</code> 也同時回報 <code>Invalid wait context</code>。這一個不是「只有 RT 才壞」，在非 RT kernel 上一樣是 bug。')
 .aside('<p><code>semaphore</code> 沒有 owner，RT 無法做優先權繼承，一般新程式不需要它。等「某事完成」用 <code>completion</code>。</p>', { kind: 'deep' })
 .conclude('先問<b>誰會碰</b>、<b>臨界區會不會睡</b>，再選鎖。',
   { proof: '持 spinlock 拿 mutex 回報 <code>sleeping function called from invalid context</code>，<code>preempt_count: 1</code>。', cite: [DOC, 'Sleeping lock types cannot nest inside CPU local and spinning lock types.'] })
 
-.section('讓同一份原始碼在即時核心上也成立', {
+.section('讓同一份原始碼在即時 kernel 上也成立', {
   goal: '知道 <code>spinlock_t</code> 在 <code>PREEMPT_RT</code> 上變成什麼，哪些假設會失效。',
   problem: '即時系統要求高優先權 task 能很快上 CPU。忙等而且關搶佔的臨界區越多，延遲越不可控。但改寫全部驅動不可能。' })
 .p('做法是<b>換掉型別的實作，不換原始碼</b>。同一個名字在兩種組態是兩個結構：')
@@ -61,14 +61,14 @@ P.chapter({ series: C.series, n: 6 })
 .code({ file: RT, fn: 'static __always_inline void __rt_spin_lock(spinlock_t *lock)', focus: { l: { has: 'rtlock_lock(&lock->lock);', refs: ['rt-r'] }, rcu: 'rcu_read_lock();', m: { has: 'migrate_disable();', refs: ['rt-r'] } } })
 .p('沒有 <code>preempt_disable()</code>。它仍做 <code>migrate_disable()</code>，所以持鎖期間留在同一顆 CPU，per-CPU 指標照樣有效。拿不到鎖時可能會睡。')
 .p('差別在有急事的時候。看下圖的虛線：高優先權的 task 醒來時，低優先權的 task 正拿著鎖。')
-.fig({ type: 'timeline', id: 'rtp', title: '即時核心上，持鎖的人也能馬上被換下',
-  alt: '同一顆 CPU 的時間軸。一般核心：高優先權的 task 醒來後，要等低優先權的 task 放鎖才能執行。PREEMPT_RT：高優先權的 task 醒來就執行，低優先權的 task 拿著鎖被換下，之後才繼續',
+.fig({ type: 'timeline', id: 'rtp', title: '即時 kernel 上，持鎖的人也能馬上被換下',
+  alt: '同一顆 CPU 的時間軸。一般 kernel：高優先權的 task 醒來後，要等低優先權的 task 放鎖才能執行。PREEMPT_RT：高優先權的 task 醒來就執行，低優先權的 task 拿著鎖被換下，之後才繼續',
   width: 390, height: 292,
-  legend: '不按比例，照原始碼推得，本章沒有實測 RT。兩個 task 在同一顆 CPU，鎖是 spinlock_t。高優先權的那個是即時 task，不需要這把鎖；上組是可搶佔的核心。',
+  legend: '不按比例，照原始碼推得，本章沒有實測 RT。兩個 task 在同一顆 CPU，鎖是 spinlock_t。高優先權的那個是即時 task，不需要這把鎖；上組是可搶佔的 kernel。',
   items: {
     v: { shape: 'vline', x: 142, y: 160, h: 248 },
     tv: { shape: 'text', x: 142, y: 18, label: '高優先權醒來', size: 14 },
-    g0: { shape: 'text', x: 12, y: 50, label: '一般核心', size: 15, anchor: 'start' },
+    g0: { shape: 'text', x: 12, y: 50, label: '一般 kernel', size: 15, anchor: 'start' },
     l0: { shape: 'text', x: 12, y: 80, label: '低優先權', size: 14, anchor: 'start' },
     h0: { shape: 'bar', x: 80, y: 80, w: 160, h: 28, label: '持鎖', tone: 'accent' },
     f0: { shape: 'text', x: 248, y: 80, label: '放鎖', size: 14, anchor: 'start' },
@@ -84,23 +84,23 @@ P.chapter({ series: C.series, n: 6 })
     k1: { shape: 'text', x: 12, y: 242, label: '高優先權', size: 14, anchor: 'start' },
     r1: { shape: 'bar', x: 142, y: 242, w: 90, h: 28, label: '執行', tone: 'ok' } },
   edges: {}, hot: ['w0', 'r1'] })
-.p(`一般核心拿著 spinlock 就不能換人，所以高優先權的 task ${r('rtp-w0', '要等')}到放鎖。RT 上可以${r('rtp-r1', '馬上執行')}，持鎖的 task ${r('rtp-p1', '拿著鎖停下')}。如果高優先權的 task 也要這把鎖，它會睡著等，並把優先權借給持鎖的 task，讓鎖早點放開。兩種核心的差別整理如下：`)
+.p(`一般 kernel 拿著 spinlock 就不能換人，所以高優先權的 task ${r('rtp-w0', '要等')}到放鎖。RT 上可以${r('rtp-r1', '馬上執行')}，持鎖的 task ${r('rtp-p1', '拿著鎖停下')}。如果高優先權的 task 也要這把鎖，它會睡著等，並把優先權借給持鎖的 task，讓鎖早點放開。兩種 kernel 的差別整理如下：`)
 .fig({ type: 'table', id: 'rt', cols: ['<code>spin_lock()</code> 的性質', '非 RT', 'RT'], rows: [
     { id: 'rt-n', cells: ['實作', '<code>raw_spinlock</code>（qspinlock）', '<code>rt_mutex</code>'] },
     { id: 'rt-r', cells: ['持鎖時', '不可搶佔', '可搶佔、不可遷移、可能睡'] },
     { cells: ['<code>_irqsave</code> 後綴', '關本地中斷', '<b>不</b>關中斷'] },
     { cells: ['<code>raw_spinlock_t</code>', '忙等', '一樣忙等'] } ] })
 .p('所以課本和常見說法「spinlock 一定忙等、不睡眠」在 RT 上不成立。只有 <code>raw_spinlock_t</code> 和 bit spinlock 保證忙等。')
-.aside('<p>RT 上的常見錯法，文件都有例子：<code>local_irq_disable()</code> 之後 <code>spin_lock()</code>（改用 <code>spin_lock_irq()</code>）；持 <code>raw_spinlock_t</code> 時 <code>kmalloc(GFP_ATOMIC)</code>；<code>get_cpu_ptr()</code> 關了搶佔後再拿 <code>spinlock_t</code>。</p><p>本章沒有建 PREEMPT_RT 的核心，RT 上的執行期行為未實測。</p>', { kind: 'deep' })
+.aside('<p>RT 上的常見錯法，文件都有例子：<code>local_irq_disable()</code> 之後 <code>spin_lock()</code>（改用 <code>spin_lock_irq()</code>）；持 <code>raw_spinlock_t</code> 時 <code>kmalloc(GFP_ATOMIC)</code>；<code>get_cpu_ptr()</code> 關了搶佔後再拿 <code>spinlock_t</code>。</p><p>本章沒有建 PREEMPT_RT 的 kernel，RT 上的執行期行為未實測。</p>', { kind: 'deep' })
 .conclude('<b>不要依賴「拿了 spinlock 就關了搶佔或中斷」</b>。需要那個性質時，明確說出來或用 <code>raw_spinlock_t</code>。',
-  { proof: 'RT 版 <code>__rt_spin_lock()</code> 除了開頭的除錯檢查，依序呼叫 <code>rtlock_lock</code>、<code>rcu_read_lock</code>、<code>migrate_disable</code>。未實機量測 RT 核心。', cite: [DOC, 'On a PREEMPT_RT kernel spinlock_t is mapped to a separate implementation'] })
+  { proof: 'RT 版 <code>__rt_spin_lock()</code> 除了開頭的除錯檢查，依序呼叫 <code>rtlock_lock</code>、<code>rcu_read_lock</code>、<code>migrate_disable</code>。未實機量測 RT kernel。', cite: [DOC, 'On a PREEMPT_RT kernel spinlock_t is mapped to a separate implementation'] })
 
-.section('在一般機器上抓出只有即時核心才會壞的寫法', {
-  goal: '不建 RT 核心，也讓違反 RT 規則的巢狀被回報。',
-  problem: '大多數開發者的測試核心沒開 RT。違規要等到 RT 使用者那邊才爆。' })
+.section('在一般機器上抓出只有即時 kernel 才會壞的寫法', {
+  goal: '不建 RT kernel，也讓違反 RT 規則的巢狀被回報。',
+  problem: '大多數開發者的測試 kernel 沒開 RT。違規要等到 RT 使用者那邊才爆。' })
 .p('lockdep 給每個鎖類別一個 <b>wait type</b>，代表「在 RT 上它屬於哪一級」：')
 .code({ file: LT, fn: 'enum lockdep_wait_type {', focus: { s: { has: 'LD_WAIT_SPIN,', refs: ['nest-r'] }, c: { has: 'LD_WAIT_CONFIG,', refs: ['nest-s'] }, sl: { has: 'LD_WAIT_SLEEP,', refs: ['nest-m'] } } })
-.p('拿新鎖時比較兩個數字：新鎖的等級不能高於目前情境允許的最大值。')
+.p('拿新鎖時比較兩個數字：新鎖的等級不能高於目前脈絡允許的最大值。')
 .code({ file: LD, fn: 'static int check_wait_context(struct task_struct *curr, struct held_lock *next)', from: 'curr_inner = task_wait_context(curr);', to: 'return print_lock_invalid_wait_context(curr, next);', title: 'check_wait_context()（節錄）', focus: {
     min: 'curr_inner = min(curr_inner, prev_inner);', cmp: 'if (next_outer > curr_inner)' } })
 .p('把鎖依等級由大到小排好，看箭頭往哪個方向是可以的：')
@@ -118,14 +118,14 @@ P.chapter({ series: C.series, n: 6 })
     s2: { shape: 'box', x: 295, y: 164, w: 150, h: 46, label: 'spinlock_t', sub: '等級 3', tone: 'plain' },
     r2: { shape: 'box', x: 295, y: 262, w: 150, h: 46, label: 'raw_spinlock_t', sub: '等級 2', tone: 'plain' } },
   edges: { 'm-s': { from: 'm', to: 's' }, 's-r': { from: 's', to: 'r' },
-    's2-m2': { from: 's2', to: 'm2', label: '一般核心也錯' }, 'r2-s2': { from: 'r2', to: 's2', label: 'RT 上才會壞' } },
+    's2-m2': { from: 's2', to: 'm2', label: '一般版也錯' }, 'r2-s2': { from: 'r2', to: 's2', label: 'RT 上才會壞' } },
   hot: ['s2-m2', 'r2-s2'] })
-.p(`所以手上的鎖是幾級，就只能再拿同級或更小的。${r('nest-r2-s2', '拿著 2 再拿 3')}是下面的 <code>wait</code> 情境，${r('nest-s2-m2', '拿著 3 再拿 4')}是第 2 節的 <code>sleep</code> 情境。圖上沒畫的：<code>rwlock_t</code>、<code>local_lock</code> 和 <code>spinlock_t</code> 同級；hard IRQ 就算沒拿鎖，也只能拿 2 以下（在 RT 上會移到執行緒跑的 handler 算 3）。`)
-.p('實驗的 <code>wait</code> 情境：持 <code>raw_spinlock</code> 拿 <code>spinlock_t</code>。<code>hardirq</code> 情境：在 hard irq_work 裡拿 <code>spinlock_t</code>。這台核心沒開 RT，兩個都不會卡住，但都被回報：')
+.p(`所以手上的鎖是幾級，就只能再拿同級或更小的。${r('nest-r2-s2', '拿著 2 再拿 3')}是下面的 <code>wait</code> 情境，${r('nest-s2-m2', '拿著 3 再拿 4')}是第 2 節的 <code>sleep</code> 情境。圖上沒畫的：<code>rwlock_t</code>、<code>local_lock</code> 和 <code>spinlock_t</code> 同級；hard IRQ 就算沒拿鎖，也只能拿 2 以下（在 RT 上會移到 thread 跑的 handler 算 3）。`)
+.p('實驗的 <code>wait</code> 情境：持 <code>raw_spinlock</code> 拿 <code>spinlock_t</code>。<code>hardirq</code> 情境：在 hard irq_work 裡拿 <code>spinlock_t</code>。這台 kernel 沒開 RT，兩個都不會卡住，但都被回報：')
 .p('<pre>[ BUG: Invalid wait context ]\ninsmod/77 is trying to lock:\n... (normal){....}-{3:3}, at: ld_init+0xe0/0xf68 [ld]\ncontext-{5:5}\n #0: ... (raw){+.+.}-{2:2}, at: ld_init+0xd8/0xf68 [ld]\n\n[ BUG: Invalid wait context ]\n... (stat_lock){....}-{3:3}, at: stat_irq+0x20/0x40 [ld]\ncontext-{2:2}</pre>')
-.p('<code>{3:3}</code> 是想拿的鎖的等級。第一份裡手上的 <code>{2:2}</code> 把允許值壓到 2；第二份裡 hardirq 情境本身就是 2。3 大於 2，所以回報。')
-.aside('<p>第一次寫「hardirq 和 process 都拿同一把 <code>spinlock_t</code>」的實驗時，B2 回報的是這個 wait context 錯誤，不是 inconsistent lock state：hard IRQ 裡本來就不該拿 <code>spinlock_t</code>。非中斷執行緒化的 handler 要用 <code>raw_spinlock_t</code>；一般 driver 的 handler 在 RT 上會被移到執行緒裡跑，所以用 <code>spinlock_t</code> 沒問題。</p>', { kind: 'deep' })
-.conclude('<b>看到 <code>Invalid wait context</code> 就代表這個巢狀至少在 RT 上是錯的</b>，即使你的核心沒開 RT。像 <code>sleep</code> 情境那樣拿 <code>mutex</code> 的，非 RT 上也是錯的。',
+.p('<code>{3:3}</code> 是想拿的鎖的等級。第一份裡手上的 <code>{2:2}</code> 把允許值壓到 2；第二份裡 hardirq 脈絡本身就是 2。3 大於 2，所以回報。')
+.aside('<p>第一次寫「hardirq 和 process 都拿同一把 <code>spinlock_t</code>」的實驗時，B2 回報的是這個 wait context 錯誤，不是 inconsistent lock state：hard IRQ 裡本來就不該拿 <code>spinlock_t</code>。非中斷 thread 化的 handler 要用 <code>raw_spinlock_t</code>；一般 driver 的 handler 在 RT 上會被移到 thread 裡跑，所以用 <code>spinlock_t</code> 沒問題。</p>', { kind: 'deep' })
+.conclude('<b>看到 <code>Invalid wait context</code> 就代表這個巢狀至少在 RT 上是錯的</b>，即使你的 kernel 沒開 RT。像 <code>sleep</code> 情境那樣拿 <code>mutex</code> 的，非 RT 上也是錯的。',
   { proof: '兩個情境都回報 <code>{3:3}</code> 的鎖不能在 <code>{2:2}</code> 的限制下取得。', cite: [DOC, 'Lockdep will complain if these constraints are violated, both in'] })
 
 .section('把「哪把鎖保護什麼」寫成可以檢查的宣告', {
@@ -144,5 +144,5 @@ P.chapter({ series: C.series, n: 6 })
 .conclude('<b>手法：把鎖和資料的關係寫在宣告上。</b>新增受鎖保護的欄位時加 <code>__guarded_by</code>，假設呼叫者持鎖的函式加 <code>lockdep_assert_held()</code>。',
   { proof: '<code>struct mutex</code> 的 <code>first_waiter</code> 宣告了 <code>__guarded_by(&amp;wait_lock)</code>。Clang 的告警輸出未實測。', cite: ['Documentation/dev-tools/context-analysis.rst', 'The feature requires Clang 23 or later.'] })
 
-.verify('<p>lab 的 <code>sleep</code>、<code>wait</code>、<code>hardirq</code> 三個情境（B2）各得到預期的報告。開發時的清單：</p><ol><li>測試核心開 <code>PROVE_LOCKING</code>、<code>PROVE_RAW_LOCK_NESTING</code>、<code>DEBUG_ATOMIC_SLEEP</code>。</li><li>跑過改動的每條路徑，包含錯誤路徑。</li><li><code>/proc/lockdep_stats</code> 的 <code>debug_locks</code> 仍是 1。</li><li>無鎖的部分：每個屏障有配對註解，必要時附 litmus test。</li></ol>')
+.verify('<p>lab 的 <code>sleep</code>、<code>wait</code>、<code>hardirq</code> 三個情境（B2）各得到預期的報告。開發時的清單：</p><ol><li>測試 kernel 開 <code>PROVE_LOCKING</code>、<code>PROVE_RAW_LOCK_NESTING</code>、<code>DEBUG_ATOMIC_SLEEP</code>。</li><li>跑過改動的每條路徑，包含錯誤路徑。</li><li><code>/proc/lockdep_stats</code> 的 <code>debug_locks</code> 仍是 1。</li><li>無鎖的部分：每個屏障有配對註解，必要時附 litmus test。</li></ol>')
 .emit();

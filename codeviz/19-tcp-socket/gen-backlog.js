@@ -57,10 +57,10 @@ const st = (a, text, o, map) => T.step(a, text, { exec: 'run', ...o, P: snap(map
 T.phase('① recv() 持有 socket');
 s.owned = 1; s.slock = '已放開';
 st('lock', '<code>tcp_recvmsg()</code> 先呼叫 <code>lock_sock()</code>：拿 <code>slock</code>，設 <code>owned=1</code>，再放開 <code>slock</code>。之後整段讀取期間這個 socket 都歸它。',
-  { lane: 0, short: '上鎖', simple: '讀資料的人先掛上「使用中」。', deep: '<code>owned</code> 表示有 process 在用；<code>slock</code> 是 spinlock，只在改狀態的短時間持有。所以持有期間可以睡覺、可以 page fault。' },
+  { lane: 0, short: '上鎖', simple: '讀資料的人先掛上「使用中」。', deep: '<code>owned</code> 表示有 process 在用；<code>slock</code> 是 spinlock，只在改狀態的短時間持有。所以持有期間可以睡覺、可以缺頁。' },
   { focus: ['lock', 'rapp'] });
 const A = s.rq.shift(); s.app += A.end - A.seq; s.copied_seq = A.end;
-st('copy', '複製 A 到使用者緩衝區。複製可能很久（要處理 page fault），這段時間仍持有 <code>owned</code>。圖上直接把 A 移出佇列（原始碼在複製後呼叫 <code>tcp_eat_recv_skb()</code>）。',
+st('copy', '複製 A 到使用者緩衝區。複製可能很久（要處理缺頁），這段時間仍持有 <code>owned</code>。圖上直接把 A 移出佇列（原始碼在複製後呼叫 <code>tcp_eat_recv_skb()</code>）。',
   { lane: 0, short: '複製 A', simple: '把第一塊資料搬給應用。' }, { active: ['copy'], focus: ['rq', 'rapp'] });
 
 T.phase('② softirq 撞上鎖');

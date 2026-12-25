@@ -1,6 +1,6 @@
 {
   "title": "Ch1 系統全貌與讀原始碼的方法",
-  "subtitle": "幾千萬行、設定可裁剪的核心，要從哪裡讀起",
+  "subtitle": "幾千萬行、設定可裁剪的 kernel，要從哪裡讀起",
   "gist": "先知道 kernel 在哪一層跑、哪些程式碼真的被編進來，再沿著函式指標和被改寫的指令找到實際執行的那一行。",
   "intro": "<p>這一章不深入任何子系統。它給你五個讀原始碼時一直會用到的判斷：現在在哪個權限層、這段程式有沒有進映像、它是開機啟動還是後來插入、這個函式指標指到誰、這個 <code>if</code> 執行時長什麼樣。貫穿的例子是一次 <code>read()</code>。版本是 Linux 7.4、arm64。</p>",
   "variant": "Linux 7.4（87b69755cfd3），arm64，build B1（kernel/b1.config），QEMU TCG",
@@ -97,7 +97,7 @@
       },
       "minutes": 15,
       "conclusions": [
-        "system call 的門只有一個：例外向量。號碼經過範圍檢查後索引 sys_call_table，之後才進入跨架構的程式。",
+        "系統呼叫的門只有一個：例外向量。號碼經過範圍檢查後索引 sys_call_table，之後才進入跨架構的程式。",
         "開機一律先整理出一個 EL1 環境，另外用 __boot_cpu_mode 記住 EL2 可不可用。",
         "kernel 在哪一層是開機時決定的。預設情況：從 EL2 開機且 CPU 有 VHE，kernel 在 EL2；否則在 EL1。命令列 kvm-arm.mode=nvhe 可以讓允許的 CPU 留在 EL1。課本的「kernel = EL1」只對一部分機器成立。",
         "手法：邊界上只檢查一次，並用型別標出「還沒被信任」的指標。任何來自使用者的長度、索引、指標都要先過檢查。",
@@ -129,7 +129,7 @@
       "slug": "builtin-or-module",
       "title": "內建或事後插入的同一份程式",
       "goal": "讓同一份 driver 程式碼能開機就啟動，也能在執行中插入。",
-      "done": "你能說出 module_init 在兩種編法下各展開成什麼，以及哪一段核心程式會呼叫它。",
+      "done": "你能說出 module_init 在兩種編法下各展開成什麼，以及哪一段 kernel 程式會呼叫它。",
       "status": "written",
       "predict": {
         "q": "driver 的最後一行是 module_init(loop_init)。編進 vmlinux 時沒有人會插入它，那誰呼叫 loop_init？",
@@ -140,7 +140,7 @@
         "手法：用一個巨集把「怎麼啟動」從 driver 裡拿掉，由建置方式決定。",
         "手法：讓 linker 收集清單。每個檔案自己登記，中央迴圈只認得起點和終點。",
         "內建和 module 最後都經過 do_one_initcall()。差別只在誰找到函式、何時呼叫。",
-        "B1 上 module 的門檻是兩個（開啟 MODVERSIONS 或模組簽章的設定會多檢查）：version magic 要一致，用到的符號要有 export 而且授權相符。",
+        "B1 上 module 的門檻是兩個（開啟 MODVERSIONS 或 module 簽章的設定會多檢查）：version magic 要一致，用到的符號要有 export 而且授權相符。",
         "手法：用反向排列的 goto 標籤清理，讓每一步失敗只有一條路。",
         "手法：按生命週期分區放，整區一起丟掉，不用一個一個追蹤。"
       ]
@@ -153,7 +153,7 @@
       "done": "你能從呼叫點找到型別、從指派點找到實例，並用一個 module 或 GDB 確認答案。",
       "status": "written",
       "predict": {
-        "q": "對一個檔案呼叫 read()，核心裡的 vfs_read 只寫著 file->f_op->read_iter。f_op 這個指標是什麼時候填進去的？",
+        "q": "對一個檔案呼叫 read()，kernel 裡的 vfs_read 只寫著 file->f_op->read_iter。f_op 這個指標是什麼時候填進去的？",
         "a": "在 open 的時候。open 把 inode 上的 file_operations 指標抄進 struct file。之後的 read 只照著指標走。"
       },
       "minutes": 13,

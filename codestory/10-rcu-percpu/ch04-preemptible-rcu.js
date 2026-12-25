@@ -43,7 +43,7 @@ P.chapter({ series, n: 4 })
     { say: '讀者離開臨界區，看到自己有記號，就把自己從串列摘下。', line: 3, set: { rd: { sub: '已離開', tone: 'plain' }, lst: { sub: '沒有', tone: 'mute' } }, hide: ['q'], hot: ['lst'] },
     { say: '格子清了，串列也空了。由這個讀者替葉節點往上回報。', line: 4, hot: ['bit', 'lst'] } ] })
 .p('先掛上串列，才記下「過了」，所以中間沒有兩邊都沒記到的空隙。最後兩步的程式在下一節。')
-.p('串列上的 task 不一定都擋住目前這個寬限期。寬限期開始<b>之後</b>才進臨界區的讀者不用等（這個排隊不精確，核心寧可多等，不會少等）。<code>rcu_preempt_ctxt_queue()</code> 用插入位置區分：', { cite: [PLUG, 'case RCU_GP_TASKS |                 RCU_GP_BLKD:'] })
+.p('串列上的 task 不一定都擋住目前這個寬限期。寬限期開始<b>之後</b>才進臨界區的讀者不用等（這個排隊不精確，kernel 寧可多等，不會少等）。<code>rcu_preempt_ctxt_queue()</code> 用插入位置區分：', { cite: [PLUG, 'case RCU_GP_TASKS |                 RCU_GP_BLKD:'] })
 .code({ file: PLUG, fn: 'static void rcu_preempt_ctxt_queue(struct rcu_node *rnp, struct rcu_data *rdp)', from: 'if (!rnp->gp_tasks && (blkd_state & RCU_GP_BLKD)) {', to: 'WRITE_ONCE(rnp->exp_tasks, &t->rcu_node_entry);', title: 'rcu_preempt_ctxt_queue() 的最後幾行',
   focus: { g: { has: 'WRITE_ONCE(rnp->gp_tasks, &t->rcu_node_entry);', refs: ['cut-gp', 'cut-g'] } } })
 .p(`${r('cut-gp', '<code>gp_tasks</code>')} 指向串列中第一個擋住本次寬限期的 task，從它到尾端都要等。新來而且不擋路的插在它前面。一個指標就切出兩群，不必在每個 task 上記寬限期編號。下圖看新來的讀者會插在哪裡：`)
@@ -84,7 +84,7 @@ P.chapter({ series, n: 4 })
 .p('實驗 module 故意在臨界區裡 <code>msleep()</code>：')
 .fig({ type: 'table', id: 'warn', cols: ['看到', '代表'], rows: [
   { cells: ['<code>Voluntary context switch within RCU read-side critical section!</code>', '臨界區裡睡了。B1 這種沒開除錯選項的組態就會印'] },
-  { cells: ['<code>nesting=1 blocked=1</code>', '核心沒有當掉，照樣把它掛起來等'] },
+  { cells: ['<code>nesting=1 blocked=1</code>', 'kernel 沒有當掉，照樣把它掛起來等'] },
   { cells: ['<code>synchronize_rcu took 211 ms</code>', '寬限期被整段睡眠時間拖住'] } ] })
 .p('同類錯誤不一定寫著 sleep。在臨界區裡呼叫 <code>kthread_create()</code> 也一樣：它內部要等新 thread 建好，是自願睡眠，同一個警告會跳出來。<b>會睡的不只 <code>msleep</code></b>：<code>mutex_lock</code>、<code>kmalloc(GFP_KERNEL)</code>、<code>copy_from_user</code>、任何等待 completion 的函式都是。開 <code>CONFIG_DEBUG_ATOMIC_SLEEP</code> 和 lockdep 能在「可能睡」的地方就抓到，不必等它真的睡。')
 .aside('<p>低優先權讀者被搶走後一直搶不到 CPU，寬限期也會卡住。<code>CONFIG_RCU_BOOST</code> 讓 RCU 幫它提升優先權。B1 沒開（它需要 <code>RCU_EXPERT</code>），real-time 系統才常用。</p>', { kind: 'deep', title: '進階（可跳過）：priority boosting' })

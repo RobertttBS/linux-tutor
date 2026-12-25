@@ -113,7 +113,7 @@ static void ch25_ring_one_left(struct kunit *test)\\
 git commit -a -s -m 'lib: ch25_ring: test a ring with one free slot' \\
     -m 'The existing cases cover an empty, a full and a wrapped ring, but not
 the last free slot, where an off-by-one shows up first. Add it.'`))
-.p('在 <code>B3</code> 上把改完的檔案編成模組載入，4 個 case 都過：<code>pass:4 fail:0 skip:0 total:4</code>。')
+.p('在 <code>B3</code> 上把改完的檔案編成 module 載入，4 個 case 都過：<code>pass:4 fail:0 skip:0 total:4</code>。')
 .p('<b>4. 產生 v2。</b>兩個 patch，所以用 <code>main..HEAD</code> 加 cover letter。range-diff 和整組的 changelog 放在 cover letter。')
 .p(pre(`
 git format-patch -v2 --cover-letter --range-diff=main..v1 --base=main -o v2out main..HEAD

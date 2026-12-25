@@ -64,7 +64,7 @@ P.chapter({ series, n: 6 })
 
 .section('把硬體拓撲變成幾層平衡範圍', {
   goal: '每顆 CPU 有一串由小到大的範圍，越裡面搬移越便宜。',
-  problem: '課本把所有 CPU 看成一樣。實際上，兩個 SMT thread 共用整顆核心；同 LLC 的核心之間搬 task 只丟 L1/L2；跨 NUMA node 搬，之後每次記憶體存取都變遠。一個門檻套用全部，不是搬太兇就是搬不動。' })
+  problem: '課本把所有 CPU 看成一樣。實際上，兩個 SMT thread 共用整顆核心；同 LLC 的 kernel 之間搬 task 只丟 L1/L2；跨 NUMA node 搬，之後每次記憶體存取都變遠。一個門檻套用全部，不是搬太兇就是搬不動。' })
 .p('架構層提供「哪些 CPU 跟我共享什麼」，排程器照這張表一層層建 <code>sched_domain</code>：')
 .code({ file: TOPO, fn: 'static struct sched_domain_topology_level default_topology[] = {', focus: { s: 'SDTL_INIT(tl_smt_mask, cpu_smt_flags, SMT),', c: 'SDTL_INIT(tl_cls_mask, cpu_cluster_flags, CLS),', m: 'SDTL_INIT(tl_mc_mask, cpu_core_flags, MC),', p: 'SDTL_INIT(tl_pkg_mask, NULL, PKG),' } })
 .p('四層由下往上：SMT、CLS（共享 L2 或 LLC tag 的 cluster）、MC（共享 LLC）、PKG。NUMA 層另外依節點距離加上去。每層的旗標再換算成行為：')

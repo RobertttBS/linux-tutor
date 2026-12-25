@@ -27,17 +27,17 @@ P.chapter({ series: __dirname + '/series.json', n: 3 })
     core: B(195, 236, 240, 48, '同一套回收程式', { sub: 'shrink_node()', tone: 'accent' }) },
   edges: { a1: { from: 'd1', to: 'w1' }, a2: { from: 'd2', to: 'w2' }, a3: { from: 'd3', to: 'w3' }, b1: { from: 'w1', to: 'core' }, b2: { from: 'w2', to: 'core' }, b3: { from: 'w3', to: 'core' } }, hot: [] })
 .p('三個入口最後都到 <code>shrink_node()</code>，它收 LRU 上的頁，也收 slab。走進去的函式不同：kswapd 跑 <code>balance_pgdat()</code>，配置者呼叫 <code>try_to_free_pages()</code>，超過 cgroup 上限的行程呼叫 <code>try_to_free_mem_cgroup_pages()</code>。')
-.p('後兩個入口是<b>同步</b>的：呼叫配置的那個行程停下來幫忙回收。差別在 <code>scan_control</code> 怎麼填。這個結構在堆疊上，把「這次回收可以做什麼、要收多少、收誰的」一路傳下去：')
+.p('後兩個入口是<b>同步</b>的：呼叫配置的那個行程停下來幫忙回收。差別在 <code>scan_control</code> 怎麼填。這個結構在 stack 上，把「這次回收可以做什麼、要收多少、收誰的」一路傳下去：')
 .code({ file: VS, fn: 'unsigned long try_to_free_mem_cgroup_pages(struct mem_cgroup *memcg,', near: 7019, title: 'try_to_free_mem_cgroup_pages() 的 scan_control', from: 'struct scan_control sc = {', to: '};', focus: {
     n: '.nr_to_reclaim = max(nr_pages, SWAP_CLUSTER_MAX),', tgt: '.target_mem_cgroup = memcg,', pr: '.priority = DEF_PRIORITY,', swap: '.may_swap = !!(reclaim_options & MEMCG_RECLAIM_MAY_SWAP),' } })
 .p('全機的 direct reclaim 用同樣的欄位，但沒有 <code>target_mem_cgroup</code>，<code>nr_to_reclaim</code> 是 <code>SWAP_CLUSTER_MAX</code>（32 頁）。<b>同步回收一次只收一小批</b>：夠讓這次配置過關就回去。')
 .conclude('<b>手法：把政策收進一個參數結構。</b>三個入口共用掃描和釋放的程式，行為差異全在 <code>scan_control</code>。',
   { proof: '實驗 <code>memcg</code>（上限 64 MiB，讀 256 MiB）：<code>pgscan_direct=49664 pgscan_kswapd=0</code>。這個 cgroup 的回收全部由讀檔行程自己做。' })
 
-.section('讓背景執行緒搶在前面回收', {
+.section('讓背景 thread 搶在前面回收', {
   goal: '一般的配置不必自己回收。',
   problem: '等到一頁都不剩才回收，每次配置都要先等回收。要提早做，但也不能一直做：回收掉的快取之後可能又要讀回來。' })
-.p('每個 zone 有三條水位（Ch11）。配置讓空頁掉到 low 以下時呼叫 <code>wakeup_kswapd()</code>，kswapd 一直回收到 <b>high</b> 才去睡。low 和 high 中間的距離就是遲滯區，避免它反覆睡醒。每個 node 一條 kswapd 執行緒。')
+.p('每個 zone 有三條水位（Ch11）。配置讓空頁掉到 low 以下時呼叫 <code>wakeup_kswapd()</code>，kswapd 一直回收到 <b>high</b> 才去睡。low 和 high 中間的距離就是遲滯區，避免它反覆睡醒。每個 node 一條 kswapd thread。')
 .p('水位的高低見 Ch11 第 1 回，這裡看 kswapd 何時醒、何時睡。折線是空頁數，由左到右是時間。')
 .fig({ type: 'timeline', id: 'wm', title: '同樣的空頁數，有時在收，有時在睡', alt: '空頁降到 low 以下才叫醒 kswapd，收到 high 以上才去睡。空頁在 low 和 high 之間時，下降途中 kswapd 在睡，回升途中 kswapd 在收',
   width: 390, height: 300, legend: '折線是示意，不是實測，也不按比例。三條線由上到下是本章機器 ZONE_DMA 的 8448、7040、5632 頁。',
@@ -55,7 +55,7 @@ P.chapter({ series: __dirname + '/series.json', n: 3 })
   focus: { bal: 'balanced = pgdat_balanced(pgdat, sc.order, highest_zoneidx);', out: 'goto out;', age: 'kswapd_age_node(pgdat, &sc);' } })
 .p('<code>pgdat_balanced()</code> 只要<b>任一個</b>可用的 zone 回到 high 就算平衡。連續很多次完全收不到東西，node 被標成 hopeless，kswapd 不再被叫醒，交給 direct reclaim 和 OOM。')
 .aside('<p>kswapd 自己在回收時也可能要配置記憶體（例如寫 swap 要建 bio）。它帶著 <code>PF_MEMALLOC</code>：可以動用 min 以下的保留；配置不夠時也<b>不會再進 direct reclaim</b>。所以回收路徑本身不會因此遞迴。</p><p><code>memalloc_noio_save()</code> 和 <code>memalloc_nofs_save()</code> 是另一回事。它們給<b>不在回收裡</b>、但握著 I/O 或檔案系統鎖的程式用。範圍內的配置仍可能做 direct reclaim，只是拿掉 <code>__GFP_IO</code> 或 <code>__GFP_FS</code>，讓回收不會回頭踩到你握著的鎖。</p>', { kind: 'deep' })
-.conclude('<b>手法：兩條水位做遲滯，低的叫醒、高的停止。</b>生產和消費分在兩個執行緒。',
+.conclude('<b>手法：兩條水位做遲滯，低的叫醒、高的停止。</b>生產和消費分在兩個 thread。',
   { proof: '<code>verify/ch13-reclaim-b1</code>：<code>zone DMA managed=245296 min=5632 low=7040 high=8448</code>，<code>min_free_kbytes=22528</code>。實驗 <code>global</code>（256 MiB 開機，讀 256 MiB）：<code>pageoutrun +28 pgscan_kswapd +13505 pgscan_direct +7042</code>。', cite: [VS, 'if (!nr_boost_reclaim && balanced)'] })
 
 .section('壓力越大掃得越多', {
@@ -113,7 +113,7 @@ P.chapter({ series: __dirname + '/series.json', n: 3 })
 .p('先凍引用、再看 dirty，順序不能反。註解列出反過來時的競爭：有人透過 GUP 拿著引用寫了資料、設 dirty、放引用；先看 dirty 再看引用會兩個都通過，資料就丟了。')
 .p('下圖上下兩組，「別人」做的事完全一樣，只有回收的檢查順序不同。')
 .fig({ type: 'timeline', id: 'fz', title: '先看引用，再看髒不髒，才不會丟掉剛寫的資料', alt: '先看髒不髒再看引用時，別人在兩次檢查中間寫入並放手，兩項都通過，資料丟失；先看引用時會發現有人還拿著，這次不收',
-  width: 390, height: 306, legend: '由左到右是時間，不按比例。「別人」是拿著引用、直接寫這塊記憶體的核心程式，例如用 get_user_pages() 拿到這頁的人。',
+  width: 390, height: 306, legend: '由左到右是時間，不按比例。「別人」是拿著引用、直接寫這塊記憶體的 kernel 程式，例如用 get_user_pages() 拿到這頁的人。',
   items: { t1: L(16, '錯：先看髒不髒'), l1: L(50, '回收'), l2: L(90, '別人'), a1: bar(50, 124, 50, '沒有髒'), a2: bar(292, 380, 50, '沒人拿著'),
     b1: bar(50, 128, 90, '拿著引用'), b2: bar(132, 228, 90, '寫入，標髒', 'warn'), b3: bar(232, 286, 90, '放手'), r1: L(124, '兩項都通過，丟掉。剛寫的資料不見了。', { tone: 'red' }),
     t2: L(172, '對：先看引用'), l3: L(206, '回收'), l4: L(246, '別人'), c1: bar(50, 128, 206, '有人拿著', 'ok'), c2: T(140, 206, '這次不收', { anchor: 'start', tone: 'ok' }),

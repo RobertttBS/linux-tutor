@@ -26,7 +26,7 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
 .section('回到使用者模式前看一次', {
   goal: '在跑 user 程式的 task 最遲在下一次進出 kernel 時讓出。',
   problem: 'user 程式不會自己檢查旗標。哪個點一定會經過，而且切換一定安全？' })
-.p('從 system call、中斷、例外回 user 之前。這時不持有任何 kernel 鎖。迴圈把兩種旗標<b>一視同仁</b>：')
+.p('從系統呼叫、中斷、例外回 user 之前。這時不持有任何 kernel 鎖。迴圈把兩種旗標<b>一視同仁</b>：')
 .code({ file: EC, fn: '__exit_to_user_mode_loop(struct pt_regs *regs,', from: 'while (ti_work & EXIT_TO_USER_MODE_WORK_LOOP) {', to: 'uprobe_notify_resume(regs);', title: '__exit_to_user_mode_loop()（節錄）', focus: { both: 'if (ti_work & (_TIF_NEED_RESCHED | _TIF_NEED_RESCHED_LAZY)) {', s: 'schedule();' } })
 .aside('<p><code>rseq_grant_slice_extension()</code> 讓登記過的 user 程式在特定條件下多跑一小段再讓出。這是 7.x 加的機制。</p>', { kind: 'deep' })
 .conclude('<b>對 user 程式，lazy 和立即沒有差別。差別只在 kernel 裡。</b>',
@@ -34,7 +34,7 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
 
 .section('在 kernel 裡也能被搶走', {
   goal: '一段很長的 kernel 程式執行中，高優先權的 task 能插進來。',
-  problem: '只在回 user 時檢查，一個很長的 system call 會讓即時 task 等很久。但 kernel 裡隨時切換會破壞 per-CPU 資料、讓拿著鎖的人睡著。怎麼知道「現在能不能切」？' })
+  problem: '只在回 user 時檢查，一個很長的系統呼叫會讓即時 task 等很久。但 kernel 裡隨時切換會破壞 per-CPU 資料、讓拿著鎖的人睡著。怎麼知道「現在能不能切」？' })
 .p('每個 task 有 <code>preempt_count</code>：拿 spinlock、關搶佔、進中斷都會加。0 才能切。arm64 把它和「不需要重排」旗標擺在同一個 64 位元字裡：')
 .code({ file: PH, fn: 'static inline void set_preempt_need_resched(void)', focus: { z: { has: 'current_thread_info()->preempt.need_resched = 0;', refs: ['pc-n3', 'pc-n4'] } } })
 .code({ file: PH, fn: 'static inline bool __preempt_count_dec_and_test(void)', focus: { dec: { has: '__preempt_count_sub(1);', refs: ['pc-dec', 'pc-c4'] }, chk: { has: 'return should_resched(0);', refs: ['pc-n4', 'pc-c4'] } } })

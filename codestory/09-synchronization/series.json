@@ -97,9 +97,9 @@
       "slug": "atomic",
       "title": "一條指令背後的兩套實作",
       "goal": "讓多顆 CPU 同時改一個整數時不掉任何一次更新。",
-      "done": "你能說出同一份核心在不同 CPU 上怎麼換掉 atomic 的指令，也知道哪些 atomic 操作附帶順序保證。",
+      "done": "你能說出同一份 kernel 在不同 CPU 上怎麼換掉 atomic 的指令，也知道哪些 atomic 操作附帶順序保證。",
       "predict": {
-        "q": "同一個核心映像要能在沒有 LSE 原子指令的舊 CPU 和有 LSE 的新 CPU 上開機。atomic_add() 要怎麼兩邊都快？",
+        "q": "同一個 kernel 映像要能在沒有 LSE 原子指令的舊 CPU 和有 LSE 的新 CPU 上開機。atomic_add() 要怎麼兩邊都快？",
         "a": "兩套指令都編進去，開機偵測到 LSE 之後直接改寫機器碼：原本跳去舊版的那條 branch 被換成 nop。執行時不再做任何判斷。"
       },
       "status": "written",
@@ -177,7 +177,7 @@
       "n": 5,
       "slug": "lockdep",
       "title": "死結還沒發生就回報",
-      "goal": "讓鎖順序和中斷情境的錯誤，只要各走到一次就被抓到，不必等到真的卡死。",
+      "goal": "讓鎖順序和中斷脈絡的錯誤，只要各走到一次就被抓到，不必等到真的卡死。",
       "done": "你能讀懂 lockdep 報告，知道它以什麼為單位記帳，以及它看不到什麼。",
       "predict": {
         "q": "兩條路徑用相反順序拿 A、B。測試時它們從來沒有同時跑。工具有辦法發現嗎？",
@@ -190,7 +190,7 @@
         "手法：把「時間上的交錯」換成「圖上的環」。觸發條件從極少見的交錯，變成兩條路徑各執行一次。",
         "中斷裡會拿的鎖，process context 一定要用 _irq/_irqsave 版本拿。",
         "手法：昂貴的驗證以「輸入的雜湊」快取，每種情況只付一次。",
-        "送 patch 前用 lockdep 核心把你改過的路徑（含錯誤路徑）跑過，並確認 debug_locks 還是 1。"
+        "送 patch 前用 lockdep kernel 把你改過的路徑（含錯誤路徑）跑過，並確認 debug_locks 還是 1。"
       ]
     },
     {
@@ -198,10 +198,10 @@
       "slug": "practice",
       "title": "今天寫程式怎麼選鎖",
       "goal": "讓你寫的加鎖程式在每條錯誤路徑都解鎖，並且在 PREEMPT_RT 上也成立。",
-      "done": "你能依執行情境挑鎖型別，使用 guard()，並讀懂「Invalid wait context」。",
+      "done": "你能依執行脈絡挑鎖型別，使用 guard()，並讀懂「Invalid wait context」。",
       "predict": {
         "q": "你的 kernel 沒開 PREEMPT_RT。有辦法在這台機器上抓出「只在 RT 上會壞」的鎖用法嗎？",
-        "a": "有。開 PROVE_RAW_LOCK_NESTING 後，lockdep 依鎖型別在 RT 上的性質檢查巢狀順序，在非 RT 核心上就回報。"
+        "a": "有。開 PROVE_RAW_LOCK_NESTING 後，lockdep 依鎖型別在 RT 上的性質檢查巢狀順序，在非 RT kernel 上就回報。"
       },
       "status": "written",
       "minutes": 15,
@@ -209,14 +209,14 @@
         "新程式優先考慮 guard() / scoped_guard()，但跟著所在檔案和子系統的既有寫法。",
         "先問誰會碰、臨界區會不會睡，再選鎖。",
         "不要依賴「拿了 spinlock 就關了搶佔或中斷」。需要那個性質時，明確說出來或用 raw_spinlock_t。",
-        "看到 Invalid wait context 就代表這個巢狀至少在 RT 上是錯的，即使你的核心沒開 RT。像 sleep 情境那樣拿 mutex 的，非 RT 上也是錯的。",
+        "看到 Invalid wait context 就代表這個巢狀至少在 RT 上是錯的，即使你的 kernel 沒開 RT。像 sleep 情境那樣拿 mutex 的，非 RT 上也是錯的。",
         "手法：把鎖和資料的關係寫在宣告上。新增受鎖保護的欄位時加 __guarded_by，假設呼叫者持鎖的函式加 lockdep_assert_held()。"
       ]
     }
   ],
   "lab": {
     "title": "讓 lockdep 抓到一個沒發生的死結",
-    "html": "<p>module <code>apps/ch09-lockdep</code> 在單一執行緒裡先拿 A 再拿 B，放掉之後先拿 B 再拿 A。它永遠不會卡住。先猜：B2 核心會不會抱怨？</p><pre>tools/module.sh apps/ch09-lockdep b2\ntools/vm.sh env MODS=apps/ch09-lockdep/ld.ko TEST=apps/ch09-lockdep/run.sh \\\n  tools/qemu.sh b2 -append \"console=ttyAMA0 nokaslr panic=-1 ch09=abba\"</pre><p>然後改一個地方：把 <code>ld.c</code> 的 <code>path_ba()</code> 改成跟 <code>path_ab()</code> 一樣先拿 <code>lock_a</code>，重編再跑一次。</p>",
+    "html": "<p>module <code>apps/ch09-lockdep</code> 在單一 thread 裡先拿 A 再拿 B，放掉之後先拿 B 再拿 A。它永遠不會卡住。先猜：B2 kernel會不會抱怨？</p><pre>tools/module.sh apps/ch09-lockdep b2\ntools/vm.sh env MODS=apps/ch09-lockdep/ld.ko TEST=apps/ch09-lockdep/run.sh \\\n  tools/qemu.sh b2 -append \"console=ttyAMA0 nokaslr panic=-1 ch09=abba\"</pre><p>然後改一個地方：把 <code>ld.c</code> 的 <code>path_ba()</code> 改成跟 <code>path_ab()</code> 一樣先拿 <code>lock_a</code>，重編再跑一次。</p>",
     "answer": "<p>原版（節錄）：</p><pre>WARNING: possible circular locking dependency detected\ninsmod/77 is trying to acquire lock:\n... (lock_a){+.+.}-{4:4}, at: path_ba+0x3c/0x70 [ld]\nbut task is already holding lock:\n... (lock_b){+.+.}-{4:4}, at: path_ba+0x30/0x70 [ld]\n...\nch09 lockdep path_ba done\nch09 lockdep end\n debug_locks:                             0</pre><p>程式跑完了，沒有死結，但 lockdep 已經回報。改成同順序後沒有任何 WARNING，最後一行是 <code>debug_locks: 1</code>。<code>0</code> 代表 lockdep 回報過一次後把自己關掉，之後的問題要重開機才看得到。</p>"
   }
 }

@@ -48,7 +48,7 @@ P.chapter({ series, n: 3 })
   { cells: ['<code>ldtr</code>', '成功', 'fault'], cls: 'ok' } ],
   caption: '假設頁已經映射，而且可讀。寫入的 str、sttr 同理。紅色那列什麼都碰得到，最危險；綠色是 copy_from_user() 用的。' })
 .p('所以 <code>copy_from_user()</code> 讀 user 那一側用 <code>ldtr</code>：三種裡只有它碰得到 user 頁，又碰不到 kernel 的頁。')
-.p('要注意你跑在哪顆 CPU 上。cortex-a57 是 ARMv8.0，<b>沒有 PAN</b>；<code>B1</code> 也沒開軟體模擬版（<code>CONFIG_ARM64_SW_TTBR0_PAN</code>）。同一個 kernel 用 <code>-cpu max</code> 開機，syscall 裡量到 <code>PSTATE.PAN = 1</code>。')
+.p('要注意你跑在哪顆 CPU 上。cortex-a57 是 ARMv8.0，<b>沒有 PAN</b>；<code>B1</code> 也沒開軟體模擬版（<code>CONFIG_ARM64_SW_TTBR0_PAN</code>）。同一個 kernel 用 <code>-cpu max</code> 開機，系統呼叫裡量到 <code>PSTATE.PAN = 1</code>。')
 .aside('<p>課本常說「<code>copy_from_user</code> 先關掉 PAN、用一般指令複製、再打開」。arm64 的 <code>copy_from_user</code> 不是這樣：它用非特權指令，PAN 一直開著。<code>uaccess_ttbr0_enable()</code> 只在軟體 PAN 模式下有作用。</p><p>CPU 支援 <code>FEAT_MOPS</code> 時，開機把開頭的分支改寫掉，整段複製用 <code>cpyfprt</code> 系列指令完成，名字裡的 <code>rt</code> 一樣表示讀端用非特權權限。<code>-cpu max</code> 量到的就是它。</p>', { kind: 'deep' })
 .conclude('複製常式本身只有 user 權限，檢查漏掉時硬體仍然擋得住。',
   { proof: '<code>B1</code> 上 fault 的那條指令反組譯是 <code>ldtr w3, [x1]</code>（<code>__arch_copy_from_user+220</code>）。' })
@@ -60,7 +60,7 @@ P.chapter({ series, n: 3 })
 .code({ file: 'arch/arm64/include/asm/asm-uaccess.h', fn: '.macro user_ldst l, inst, reg, addr, post_inc', end: '_asm_extable_uaccess	8888b, \\l;', focus: {
   i: { has: '8888:		\\inst		\\reg, [\\addr];', refs: ['fix-ins'] }, t: { has: '_asm_extable_uaccess	8888b, \\l;', refs: ['fix-key', 'fix-val'] } } })
 .p(`每筆有「哪一條指令」、「fault 了跳到哪裡」，再加 <code>type</code> 和 <code>data</code>。<code>type</code> 決定用哪個 handler，<code>data</code> 是給 handler 的參數，例如哪個暫存器放錯誤碼。${r('fix-ins', '指令本身')}沒有多任何成本，沒 fault 時表完全用不到。`)
-.p('fault 發生在 EL1，走向量表的 <code>1, h</code> 那一組，一路到 page fault handler。handler 先照正常 page fault 處理：找得到 VMA 就配頁、重做 <code>ldtr</code>。<b>user 緩衝區還沒配頁是正常情況，不是錯誤。</b>只有真的修不好才走到這裡：')
+.p('fault 發生在 EL1，走向量表的 <code>1, h</code> 那一組，一路到缺頁 handler。handler 先照正常缺頁處理：找得到 VMA 就配頁、重做 <code>ldtr</code>。<b>user 緩衝區還沒配頁是正常情況，不是錯誤。</b>只有真的修不好才走到這裡：')
 .code({ file: FAULT, fn: 'static void __do_kernel_fault(unsigned long addr, unsigned long esr,', from: 'const char *msg;', to: 'if (is_spurious_el1_translation_fault(addr, esr, regs)) {', title: '__do_kernel_fault()（節錄：第一件事）', focus: {
   fx: { has: 'if (!is_el1_instruction_abort(esr) && fixup_exception(regs, esr))', refs: ['fix-key'] } } })
 .code({ file: 'arch/arm64/mm/extable.c', fn: 'static bool ex_handler_uaccess_err_zero(const struct exception_table_entry *ex,', focus: {
@@ -96,7 +96,7 @@ P.chapter({ series, n: 3 })
     { say: 'CPU 執行 +220 的 ldtr，要讀 user 位址 0x10。那裡沒有映射，引發 fault。', hot: ['ins'] },
     { say: 'CPU 進入例外，把當時的 pc（+220）存起來。照這個值返回，會重做同一條 ldtr。',
       set: { cpu: { x: 210, y: 66 }, pc: { sub: '+220', tone: 'warn' }, h: { sub: '執行中' } }, show: ['pc-ins'], hot: ['pc'] },
-    { say: '先照一般 page fault 找 VMA。找得到就配頁，再返回 +220 重做。這次找不到，沒有頁可以配。',
+    { say: '先照一般缺頁找 VMA。找得到就配頁，再返回 +220 重做。這次找不到，沒有頁可以配。',
       set: { h: { sub: '找不到 VMA', tone: 'red' } }, hot: ['h'] },
     { say: '改用存的 pc（+220）查例外表。查到一筆：這條指令 fault 了，就跳到 +544。', line: 0,
       set: { key: { tone: 'warn' } }, hot: ['key'] },
@@ -115,7 +115,7 @@ P.chapter({ series, n: 3 })
 
 .section('讓沒登記的存取照樣爆炸', {
   goal: '修復只給宣告過要碰 user 的指令；其他 kernel 程式誤碰 user 或壞指標，仍然立刻 oops。',
-  problem: '如果任何 kernel fault 都能默默跳過，bug 就藏起來了。page fault handler 還可能去睡著等 lock；一個本來就有 bug 的位置若持著同一個 lock，會直接死結。' })
+  problem: '如果任何 kernel fault 都能默默跳過，bug 就藏起來了。缺頁 handler 還可能去睡著等 lock；一個本來就有 bug 的位置若持著同一個 lock，會直接死結。' })
 .p('PAN 之類的權限 fault 進到 <code>do_page_fault()</code> 時，先問這條指令有沒有資格碰 user：')
 .code({ file: FAULT, fn: 'static int __kprobes do_page_fault(unsigned long far, unsigned long esr,', from: 'if (is_ttbr0_addr(addr) && is_el1_permission_fault(addr, esr, regs)) {', to: '"access to user memory outside uaccess routines",', title: 'do_page_fault()（節錄）', focus: {
   a: 'if (!insn_may_access_user(regs->pc, esr))' } })
@@ -127,7 +127,7 @@ P.chapter({ series, n: 3 })
   { cells: ['直接解參考 user 指標', '沒有', '有 PAN：oops。沒有 PAN：頁已映射，或在 VMA 內還沒配頁但拿得到 <code>mmap_read_trylock</code>，都<b>默默成功</b>'], cls: 'bad' },
   { cells: ['NULL 或野指標', '沒有', 'oops'], cls: 'bad' } ] })
 .p('第三列是 review 時要抓的 bug。在沒有 PAN 的機器上它看起來能動。靜態檢查靠 sparse 的 <code>__user</code> 標記。')
-.aside('<p><b>寫 driver 碰 user 記憶體的規則。</b></p><ul><li>只能用 <code>copy_from_user()</code>、<code>get_user()</code> 這一族，並檢查回傳值；非 0 就回 <code>-EFAULT</code>。</li><li>它們可能睡覺（等 page fault 讀磁碟）。不能持 spinlock、不能在中斷裡呼叫。開 <code>CONFIG_DEBUG_ATOMIC_SLEEP</code> 時 <code>might_fault()</code> 會警告。</li><li>同一份 user 資料只複製一次，之後用 kernel 裡那一份。讀兩次（double fetch）時，另一個 thread 能在中間改掉長度欄位。</li><li>用 <code>_from_user</code> 前面帶兩個底線的版本，代表你保證已經做過 <code>access_ok()</code>。</li></ul>', { kind: 'warn' })
+.aside('<p><b>寫 driver 碰 user 記憶體的規則。</b></p><ul><li>只能用 <code>copy_from_user()</code>、<code>get_user()</code> 這一族，並檢查回傳值；非 0 就回 <code>-EFAULT</code>。</li><li>它們可能睡覺（等缺頁讀磁碟）。不能持 spinlock、不能在中斷裡呼叫。開 <code>CONFIG_DEBUG_ATOMIC_SLEEP</code> 時 <code>might_fault()</code> 會警告。</li><li>同一份 user 資料只複製一次，之後用 kernel 裡那一份。讀兩次（double fetch）時，另一個 thread 能在中間改掉長度欄位。</li><li>用 <code>_from_user</code> 前面帶兩個底線的版本，代表你保證已經做過 <code>access_ok()</code>。</li></ul>', { kind: 'warn' })
 .conclude('<b>手法：讓容錯是「逐條指令選擇加入」的</b>，其他地方維持快速失敗。',
   { proof: '原始碼：不在例外表的指令碰 user 頁面，走 <code>die_kernel_fault()</code>。' , cite: ['arch/arm64/mm/fault.c', '"access to user memory outside uaccess routines",'] })
 

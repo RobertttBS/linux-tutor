@@ -99,7 +99,7 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
 .p('過期只決定「輪到寫時從哪個開始」，不決定「什麼時候輪到寫」。下面是這幾個參數的預設值：')
 .fig({ type: 'table', id: 'dl', title: 'mq-deadline 的預設值', cols: ['參數', '值', '意義'], rows: [ { cells: ['<code>read_expire</code>', 'HZ/2', '讀請求的軟性期限'] }, { cells: ['<code>write_expire</code>', '5 HZ', '寫請求的軟性期限'] }, { cells: ['<code>fifo_batch</code>', '16', '一批照順序送幾個'] }, { cells: ['<code>writes_starved</code>', '2', '寫在等時，讀最多連選幾批'] } ] })
 .aside('<p>這些值在 <code>/sys/block/&lt;dev&gt;/queue/iosched/</code> 可調。改了只影響該裝置。原始碼註解寫明期限是軟性的（<code>these limits are SOFT</code>）。</p>', { kind: 'deep' })
-.conclude('排序是可換的模組；多佇列的裝置預設不用它，單佇列的預設用 <code>mq-deadline</code>。',
+.conclude('排序是可換的 module；多佇列的裝置預設不用它，單佇列的預設用 <code>mq-deadline</code>。',
   { proof: '1 個佇列：<code>scheduler=none [mq-deadline] kyber bfq</code>；4 個佇列：<code>scheduler=[none] mq-deadline kyber bfq</code>，<code>nr_requests</code> 從 256 變 1024。', cite: ['block/elevator.c', 'For single queue devices, default to using mq-deadline. If we'] })
 
 .section('讓裝置拒絕時請求不遺失', {
@@ -128,7 +128,7 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
 .p('有同一把鎖，「發現環滿」和「停佇列」對完成端來說是一步，重啟插不進去。整理成規則：')
 .fig({ type: 'table', id: 'ct', title: '寫 queue_rq 的規則', cols: ['狀況', '回傳', '還要做'], rows: [ { cells: ['收下', '<code>BLK_STS_OK</code>', '先 <code>blk_mq_start_request()</code>；<code>bd->last</code> 時敲門鈴'] }, { cells: ['暫時滿', '<code>BLK_STS_DEV_RESOURCE</code>', '停佇列，完成時重啟；兩邊拿同一把鎖'] }, { cells: ['缺記憶體', '<code>BLK_STS_RESOURCE</code>', '不停佇列，core 稍後重試'] }, { cells: ['硬錯誤', '其他值', 'core 結束請求'] } ] })
 .aside('<p><code>queue_rq</code> 在 <code>blk_mq_run_dispatch_ops()</code> 裡呼叫，多數情況拿著 RCU read lock，不能睡眠。要睡的 driver 必須設 <code>BLK_MQ_F_BLOCKING</code>。有 <code>->queue_rqs()</code> 時（virtio 有），plug 清空的批次可能走它而不經過 <code>queue_rq</code>。</p>', { kind: 'note' })
-.conclude('<b>手法：把「暫時失敗」和「永久失敗」用不同的回傳值分開，暫時的由核心排隊重送。</b>',
+.conclude('<b>手法：把「暫時失敗」和「永久失敗」用不同的回傳值分開，暫時的由 kernel 排隊重送。</b>',
   { proof: 'GDB 的 backtrace：<code>virtio_queue_rq</code> ← <code>blk_mq_dispatch_rq_list</code> ← <code>__blk_mq_do_dispatch_sched</code> ← ... ← <code>blk_mq_run_work_fn</code>（在 kworker 上）。', cite: ['include/linux/blk-mq.h', 'requests to hardware, it must define this function. In case of errors'] })
 
 .section('讓完成回到送出請求的那顆 CPU', {

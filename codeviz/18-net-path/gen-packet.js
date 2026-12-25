@@ -69,7 +69,7 @@ s.ctx = '硬中斷（in_hardirq=1）';
 st('done', '裝置已經用 DMA 把 virtio header 和 frame 寫進事先給它的緩衝區，然後發中斷。handler <code>skb_recv_done()</code> 只做一件事：排程這個佇列的 NAPI。此時還沒有 <code>sk_buff</code>。',
   { lane: 0, short: '中斷', simple: '網卡寫好資料，敲一下 CPU。', deep: '裝置寫的起點是緩衝區開頭：前 12 B 是 virtio 的 header，Ethernet frame 從第 12 B 開始。' },
   { active: ['dma', 'int'], focus: ['irq'], values: { buf: 'header + frame 590 B' } });
-st('off', '<code>napi_schedule_prep()</code> 搶到 <code>SCHED</code> 之後，關掉這個佇列的回呼，掛上本 CPU 的 <code>poll_list</code>，舉起 <code>NET_RX_SOFTIRQ</code>。',
+st('off', '<code>napi_schedule_prep()</code> 搶到 <code>SCHED</code> 之後，關掉這個佇列的 callback，掛上本 CPU 的 <code>poll_list</code>，舉起 <code>NET_RX_SOFTIRQ</code>。',
   { lane: 0, short: '關中斷', simple: '暫時叫網卡別再敲，工作排隊。', ask: '這時 skb 的 data 指到哪裡？', answer: '還沒有 skb。中斷處理完全不碰封包內容，所以畫面上只有緩衝區。' },
   { active: ['sched'], focus: ['irq'], values: { buf: 'header + frame 590 B', irq: 'SCHED 已設' } });
 
@@ -110,6 +110,6 @@ st('core', '<code>__netif_receive_skb_core()</code> 依目前的 <code>data</cod
   { active: ['toip'], focus: ['core'], values: { core: '0x0800' } });
 st('ipc', '整串封包走的是 <code>ip_list_rcv()</code>（單一封包版是 <code>ip_rcv()</code>），兩者都呼叫 <code>ip_rcv_core()</code> 檢查 header，並依 <code>ihl</code> 再算一次 <code>transport_header</code>（仍是 46）。<code>data</code> 仍指著 IP header。',
   { lane: 1, short: 'IP 層', simple: '網路層驗過標頭，記下下一層位置。', deep: '剝掉 IP header 要到 <code>ip_local_deliver_finish()</code> 的 <code>__skb_pull()</code>，在 netfilter 和路由之後。', cite: [I, '__skb_pull(skb, skb_network_header_len(skb));'],
-    ask: '到這裡，封包資料一共被複製了幾次（guest 核心裡）？', answer: '0 次。data 從 12 移到 26，位元組一直在原來的緩衝區。' },
+    ask: '到這裡，封包資料一共被複製了幾次（guest kernel 裡）？', answer: '0 次。data 從 12 移到 26，位元組一直在原來的緩衝區。' },
   { active: ['toip'], focus: ['ip'], values: { ip: 'data=network=26' } });
 T.emit(require('path').join(__dirname, 'packet.html'));

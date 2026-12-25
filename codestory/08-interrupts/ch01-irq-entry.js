@@ -88,7 +88,7 @@ P.chapter({ series, n: 1 })
 
 .section('換到專用的 stack 再跑 handler', {
   goal: 'handler 的呼叫鏈再深，也不會壓壞被打斷 task 的 stack。',
-  problem: '每個 task 的 kernel stack 在 arm64 上只有 16 KiB 左右（Ch4）。中斷可能落在呼叫鏈最深的地方。如果 handler 直接往下長，加上 softirq 裡的網路堆疊，很容易超出。' })
+  problem: '每個 task 的 kernel stack 在 arm64 上只有 16 KiB 左右（Ch4）。中斷可能落在呼叫鏈最深的地方。如果 handler 直接往下長，加上 softirq 裡的網路 stack，很容易超出。' })
 .p('每顆 CPU 在開機時另外配一塊 IRQ stack，位址記在 per-CPU 變數 <code>irq_stack_ptr</code>：')
 .code({ file: IRQ, fn: 'static int __init init_irq_stacks(void)', focus: { alloc: 'p = arch_alloc_vmap_stack(IRQ_STACK_SIZE, early_cpu_to_node(cpu));', save: 'per_cpu(irq_stack_ptr, cpu) = p;' } })
 .p('用 <code>vmap</code> 配置的好處是兩側有沒映射的 guard page：溢位會當場 fault，不會默默踩壞別人。切換的判斷很短：')

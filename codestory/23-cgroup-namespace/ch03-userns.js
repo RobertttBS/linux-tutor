@@ -34,7 +34,7 @@ chapter(3)
 
 .section('讓其他 namespace 認得自己的主人', {
   goal: '一般使用者一次建好 user、mount、network、UTS namespace，而且對後三者有權限。',
-  problem: '上表顯示能力要和資源的擁有者對得上。如果其他 namespace 在 user namespace 之前建立，它們的擁有者就是初始 namespace，新的 root 管不到。一次呼叫帶多個 flag 時，順序由核心決定。' })
+  problem: '上表顯示能力要和資源的擁有者對得上。如果其他 namespace 在 user namespace 之前建立，它們的擁有者就是初始 namespace，新的 root 管不到。一次呼叫帶多個 flag 時，順序由 kernel 決定。' })
 .p('<code>unshare()</code> 先建 user namespace 的 cred，再把它傳給其他種類：')
 .code({ title: 'ksys_unshare()（節錄）', file: 'kernel/fork.c', fn: 'int ksys_unshare(unsigned long unshare_flags)', from: 'err = unshare_userns(unshare_flags, &new_cred);', to: 'goto bad_unshare_cleanup_cred;',
   focus: { u: { has: 'err = unshare_userns(unshare_flags, &new_cred);', refs: ['o-u'] }, n: { has: 'err = unshare_nsproxy_namespaces(unshare_flags, &new_nsproxy,', refs: ['o-n'] }, c: 'new_cred, new_fs);' } })
@@ -46,10 +46,10 @@ chapter(3)
 .p('<code>clone()</code> 是一樣的順序：<code>copy_process()</code> 先做 <code>copy_creds()</code>，後做 <code>copy_namespaces()</code>。')
 .p('每個 namespace 建立時把擁有者存下來，例如 <code>copy_net_ns()</code> 的 <code>preinit_net(net, user_ns)</code>。檔案介面的擁有者也跟著它走：')
 .code({ file: 'net/core/net_namespace.c', fn: 'void net_ns_get_ownership(const struct net *net, kuid_t *uid, kgid_t *gid)', from: 'kuid_t ns_root_uid = make_kuid(net->user_ns, 0);', to: '*uid = ns_root_uid;', focus: { m: 'kuid_t ns_root_uid = make_kuid(net->user_ns, 0);' } })
-.p('也就是「這個網路堆疊的 sysfs 節點，屬於它主人那個 namespace 的 uid 0」。寫新的 per-net 介面時，檔案擁有者和權限檢查要用同一個 <code>net-&gt;user_ns</code>。')
+.p('也就是「這個網路 stack 的 sysfs 節點，屬於它主人那個 namespace 的 uid 0」。寫新的 per-net 介面時，檔案擁有者和權限檢查要用同一個 <code>net-&gt;user_ns</code>。')
 .conclude('<b>手法：資源在建立時記下擁有者，之後的檢查都問資源，不問呼叫者在哪裡。</b>', { proof: '<code>verify/ch23-user-b3</code>：unshare(NEWUTS) 之後 <code>target_ns-&gt;level=1</code>，新的 UTS namespace 屬於新的 user namespace，<code>cap_capable</code> 回 0。' })
 
-.section('讓寫核心程式的人問對問題', {
+.section('讓寫 kernel 程式的人問對問題', {
   goal: '分辨什麼時候用 <code>capable()</code>、什麼時候用 <code>ns_capable()</code>。',
   problem: '既有的程式碼到處是 <code>capable(CAP_X)</code>。改成對每個 namespace 生效會開出漏洞，不改又讓容器裡的功能不能用。' })
 .code({ file: CK, fn: 'bool capable(int cap)', focus: { a: 'return ns_capable(&init_user_ns, cap);' } })
@@ -63,7 +63,7 @@ chapter(3)
 .section('讓檔案擁有者在裡外看起來不同', {
   goal: '用 user namespace 的容器，裡面的 uid 0 在主機上是一個沒有特權的 uid。',
   problem: 'capability 有範圍了，但檔案權限比的是 uid。容器裡的 uid 0 如果就是主機的 uid 0，它能讀寫主機上所有 root 的檔案，前面的努力全白費。' })
-.p('核心內部只用一種 uid：<code>kuid_t</code>，永遠是初始 namespace 的號碼。namespace 的 uid 只在跨過使用者空間邊界時換算。換算表是 <code>uid_map</code>，一行三個數字：裡面的起點、外面的起點、長度。')
+.p('kernel 內部只用一種 uid：<code>kuid_t</code>，永遠是初始 namespace 的號碼。namespace 的 uid 只在跨過使用者空間邊界時換算。換算表是 <code>uid_map</code>，一行三個數字：裡面的起點、外面的起點、長度。')
 .code({ file: UN, fn: 'kuid_t make_kuid(struct user_namespace *ns, uid_t uid)', focus: { a: 'return KUIDT_INIT(map_id_down(&ns->uid_map, uid));' } })
 .p('<code>make_kuid()</code> 是進來的方向，<code>from_kuid()</code> 是出去的方向。查不到對應時，進來回 <code>INVALID_UID</code>；出去用 <code>from_kuid_munged()</code> 會回 overflow uid 65534（<code>nobody</code>）。')
 .p('<code>kuid_t</code> 是一個只包一個整數的結構，不是整數別名。這樣把使用者給的 <code>uid_t</code> 直接拿去比較會編不過。')
@@ -80,7 +80,7 @@ chapter(3)
 .p('沒有特權的路只有一條：<b>一行、長度 1、對應到自己的 euid</b>，而且開檔者的 euid 要等於這個 namespace 的 <code>owner</code>（建立者）。要對應一段範圍，必須在父 namespace 有 <code>CAP_SETUID</code>。常見的做法是靠 setuid 的輔助程式 <code>newuidmap</code> 做這件事。')
 .p('<code>gid_map</code> 還多一個條件：要先把 <code>/proc/&lt;pid&gt;/setgroups</code> 寫成 <code>deny</code>。man page <code>user_namespaces(7)</code> 說明這是一個安全問題：像 <code>rwx---rwx</code> 這種權限會拒絕某群組的成員，能呼叫 <code>setgroups()</code> 丟掉群組就能繞過它。')
 .p('注意檢查用的是 <code>file-&gt;f_cred</code>，也就是<b>開檔當時</b>的身分，不是寫入當時。否則可以開好檔案，交給有特權的行程幫忙寫。這是所有 <code>/proc</code>、<code>/sys</code> 寫入介面的通則。')
-.aside('<p>user namespace 讓一般使用者能走到很多原本只有 root 走得到的核心路徑（掛載、netfilter 設定等）。有些發行版因此另外限制它，例如 Ubuntu 的 AppArmor 設定 <code>kernel.apparmor_restrict_unprivileged_userns</code>。在那樣的機器上直接跑這支程式，<code>uid_map</code> 會寫不進去。</p>', { kind: 'note' })
+.aside('<p>user namespace 讓一般使用者能走到很多原本只有 root 走得到的 kernel 路徑（掛載、netfilter 設定等）。有些發行版因此另外限制它，例如 Ubuntu 的 AppArmor 設定 <code>kernel.apparmor_restrict_unprivileged_userns</code>。在那樣的機器上直接跑這支程式，<code>uid_map</code> 會寫不進去。</p>', { kind: 'note' })
 .conclude('<b>手法：寫一次就不可變的設定，讀端可以免鎖；權限看開檔者。</b>', { proof: '<code>user</code> 項目：寫 <code>0 0 1</code> 回 <code>EPERM</code>；<code>0 1000 1</code> 成功；再寫一次 <code>EPERM</code>；<code>setgroups</code> 沒設 <code>deny</code> 前寫 <code>gid_map</code> 回 <code>EPERM</code>。', cite: [UN, 'Only allow one successful write to the map'] })
 
 .verify('<p><code>apps/ch23-lab/run.sh user</code>：</p><pre>unshare(NEWUSER) as uid 1000=ok\nunmapped: uid=65534 gid=65534 CapEff:\t000001ffffffffff\nsethostname (UTS ns still owned by init userns)=EPERM\nunshare(NEWUTS)=ok sethostname=ok\nmapped: uid=0 gid=0 CapEff:\t000001ffffffffff\nmknod char device=EPERM\nnew file owner seen inside=0</pre><p>這個行程在裡面是 uid 0，能管自己建的 namespace，對主機仍是 uid 1000。</p>')

@@ -117,6 +117,7 @@ main.nocode #codeWrap{display:none}
 .dwrap svg{display:block;width:100%;min-width:600px;height:auto}
 .dlegend{display:flex;flex-wrap:wrap;gap:4px 14px;padding:0 10px 8px;font-size:13px;color:var(--mute)}
 .dlegend span{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
+@media (max-width:640px){.dlegend span{white-space:normal}}
 svg.dg text{font-family:"Segoe UI","Microsoft JhengHei",sans-serif;fill:var(--ink)}
 svg.dg .bx rect.f{fill:var(--box);stroke:var(--line);stroke-width:1.5}
 svg.dg .bx.d1 rect.f,svg.dg .bx.d3 rect.f{fill:var(--box2)}
@@ -306,7 +307,7 @@ label.tg{font-size:13px;color:var(--mute);display:flex;align-items:center;gap:4p
   <label class="tg"><input type="checkbox" id="predict"> 預測模式</label>
 </footer>
 <script>
-const D = {"v":3,"kind":"intro","title":"kprobe 的六個角色","lanes":null,"panels":[{"id":"map","type":"diagram","title":"角色","layout":{"boxes":[{"id":"text","label":"核心程式碼（唯讀）","kind":"mem","at":[0,0],"span":[4,3],"fields":[{"id":"i0","name":"第 1 條指令","off":"+0"},{"id":"i1","name":"第 2 條指令","off":"+4"}]},{"id":"cpu","label":"CPU 暫存器（例外框）","kind":"regs","at":[0,4.4],"span":[4,3],"fields":[{"id":"pc","name":"pc","off":""},{"id":"daif","name":"DAIF","off":""}]},{"id":"slot","label":"slot（另一頁可執行記憶體）","kind":"mem","at":[0,8.8],"span":[4,3],"fields":[{"id":"s0","name":"原指令","off":"[0]"},{"id":"s1","name":"第二個斷點","off":"[1]"}]},{"id":"exc","label":"例外處理與註冊程式","kind":"code","at":[5.4,0],"span":[2.8,7.4],"value":true},{"id":"user","label":"你的 handler","kind":"code","at":[9.2,0],"span":[2.8,3],"value":true},{"id":"kcb","label":"每 CPU 探針狀態","kind":"struct","at":[9.2,4],"span":[2.8,3.4],"fields":[{"id":"cur","name":"current","off":""},{"id":"st","name":"status","off":""},{"id":"saved","name":"saved","off":""}]}],"links":[{"id":"patch","from":"exc","to":"text","kind":"mem-w","label":"改指令"},{"id":"trap","from":"cpu","to":"exc","kind":"signal","label":"同步例外","off":0.3},{"id":"setpc","from":"exc","to":"cpu","kind":"mem-w","label":"改返回位址","off":0.75},{"id":"fill","from":"exc","to":"slot","kind":"mem-w","label":"填 slot","route":"vh","off":0.5,"offTo":0.5},{"id":"call","from":"exc","to":"user","kind":"call","label":"呼叫"},{"id":"state","from":"exc","to":"kcb","kind":"mem-w","label":"記狀態"},{"id":"fetch","from":"cpu","to":"text","kind":"mem-r","label":"取指令"},{"id":"run","from":"cpu","to":"slot","kind":"mem-r","label":"取指令"}]},"show":["text","cpu","slot","exc","user","kcb","patch","trap","setpc","fill","call","state","fetch","run","text.i0","text.i1","cpu.pc","cpu.daif","slot.s0","slot.s1","kcb.cur","kcb.st","kcb.saved"]}],"fns":{},"steps":[{"ph":"","fn":null,"line":null,"text":"核心程式碼是唯讀的。換指令要透過另一個可寫的映射。","exec":"concept","short":"被探的指令","simple":"每條指令固定佔四個位元組，可以整條換掉。","P":{"map":{"focus":["text"]}}},{"ph":"","fn":null,"line":null,"text":"arm64 是 \u003ccode>brk #imm\u003c/code>。立即數用來分辨是誰放的。","exec":"concept","short":"斷點","simple":"斷點是一條會讓處理器跳出來的指令。","P":{"map":{"focus":["text.i1","exc"],"active":["patch"]}}},{"ph":"","fn":null,"line":null,"text":"原地已經放了斷點，原指令要有地方跑。這就是 out-of-line。","exec":"concept","short":"slot","simple":"被換掉的指令搬到別處執行。","P":{"map":{"focus":["slot"],"active":["fill"]}}},{"ph":"","fn":null,"line":null,"text":"改例外框的 pc，返回時就去別的地方。","exec":"concept","short":"例外框","simple":"跳出來時，回去的位置存在記憶體裡，可以改。","P":{"map":{"focus":["cpu"],"active":["setpc"]}}},{"ph":"","fn":null,"line":null,"text":"\u003ccode>current_kprobe\u003c/code> 與 \u003ccode>kprobe_status\u003c/code>。所以中途不能換 CPU。","exec":"concept","short":"每 CPU 狀態","simple":"每顆處理器各自記著正在處理哪一根探針。","P":{"map":{"focus":["kcb"],"active":["state"]}}},{"ph":"","fn":null,"line":null,"text":"不可睡眠，盡量不印訊息。","exec":"concept","short":"你的函式","simple":"你寫的函式在例外裡被呼叫。","P":{"map":{"focus":["user"],"active":["call"]}}},{"ph":"","fn":null,"line":null,"text":"整套機制都從這個限制推出來。","exec":"concept","ask":"一次命中需要幾次例外？（原指令用 slot 執行時）","answer":"兩次：原地的 \u003ccode>brk\u003c/code> 一次，slot 後面的 \u003ccode>brk\u003c/code> 一次。","link":{"href":"overview.html","label":"下一頁：整條路徑"},"short":"自我檢查","simple":"原地只放得下一條指令。","P":{"map":{"focus":["text","slot"]}}}],"meta":{"encoding":"utf8","branch":"HEAD","commit":"87b69755cfd3","sha":"87b69755cfd30f028f8f8822a7f1ea88036f7d88","dirty":[],"generated":"2026-12-25 13:33","variant":"Linux 7.4（87b69755cfd3），arm64，build B3","scale":"概念頁","gist":"核心程式不能直接插一段進去，只能換掉一條指令，讓處理器自己跳出來。","model":null,"notes":[],"up":null,"files":[],"config":{"path":"/Users/robert/Desktop/linux-tutor/builds/b3/.config","hash":"11bfbc94145caa1a"},"count":{"run":0,"model":0,"narr":0,"concept":7}}};
+const D = {"v":3,"kind":"intro","title":"kprobe 的六個角色","lanes":null,"panels":[{"id":"map","type":"diagram","title":"角色","layout":{"boxes":[{"id":"text","label":"kernel 程式碼（唯讀）","kind":"mem","at":[0,0],"span":[4,3],"fields":[{"id":"i0","name":"第 1 條指令","off":"+0"},{"id":"i1","name":"第 2 條指令","off":"+4"}]},{"id":"cpu","label":"CPU 暫存器（例外框）","kind":"regs","at":[0,4.4],"span":[4,3],"fields":[{"id":"pc","name":"pc","off":""},{"id":"daif","name":"DAIF","off":""}]},{"id":"slot","label":"slot（另一頁可執行記憶體）","kind":"mem","at":[0,8.8],"span":[4,3],"fields":[{"id":"s0","name":"原指令","off":"[0]"},{"id":"s1","name":"第二個斷點","off":"[1]"}]},{"id":"exc","label":"例外處理與註冊程式","kind":"code","at":[5.4,0],"span":[2.8,7.4],"value":true},{"id":"user","label":"你的 handler","kind":"code","at":[9.2,0],"span":[2.8,3],"value":true},{"id":"kcb","label":"每 CPU 探針狀態","kind":"struct","at":[9.2,4],"span":[2.8,3.4],"fields":[{"id":"cur","name":"current","off":""},{"id":"st","name":"status","off":""},{"id":"saved","name":"saved","off":""}]}],"links":[{"id":"patch","from":"exc","to":"text","kind":"mem-w","label":"改指令"},{"id":"trap","from":"cpu","to":"exc","kind":"signal","label":"同步例外","off":0.3},{"id":"setpc","from":"exc","to":"cpu","kind":"mem-w","label":"改返回位址","off":0.75},{"id":"fill","from":"exc","to":"slot","kind":"mem-w","label":"填 slot","route":"vh","off":0.5,"offTo":0.5},{"id":"call","from":"exc","to":"user","kind":"call","label":"呼叫"},{"id":"state","from":"exc","to":"kcb","kind":"mem-w","label":"記狀態"},{"id":"fetch","from":"cpu","to":"text","kind":"mem-r","label":"取指令"},{"id":"run","from":"cpu","to":"slot","kind":"mem-r","label":"取指令"}]},"show":["text","cpu","slot","exc","user","kcb","patch","trap","setpc","fill","call","state","fetch","run","text.i0","text.i1","cpu.pc","cpu.daif","slot.s0","slot.s1","kcb.cur","kcb.st","kcb.saved"]}],"fns":{},"steps":[{"ph":"","fn":null,"line":null,"text":"kernel 程式碼是唯讀的。換指令要透過另一個可寫的映射。","exec":"concept","short":"被探的指令","simple":"每條指令固定佔四個位元組，可以整條換掉。","P":{"map":{"focus":["text"]}}},{"ph":"","fn":null,"line":null,"text":"arm64 是 \u003ccode>brk #imm\u003c/code>。立即數用來分辨是誰放的。","exec":"concept","short":"斷點","simple":"斷點是一條會讓處理器跳出來的指令。","P":{"map":{"focus":["text.i1","exc"],"active":["patch"]}}},{"ph":"","fn":null,"line":null,"text":"原地已經放了斷點，原指令要有地方跑。這就是 out-of-line。","exec":"concept","short":"slot","simple":"被換掉的指令搬到別處執行。","P":{"map":{"focus":["slot"],"active":["fill"]}}},{"ph":"","fn":null,"line":null,"text":"改例外框的 pc，返回時就去別的地方。","exec":"concept","short":"例外框","simple":"跳出來時，回去的位置存在記憶體裡，可以改。","P":{"map":{"focus":["cpu"],"active":["setpc"]}}},{"ph":"","fn":null,"line":null,"text":"\u003ccode>current_kprobe\u003c/code> 與 \u003ccode>kprobe_status\u003c/code>。所以中途不能換 CPU。","exec":"concept","short":"每 CPU 狀態","simple":"每顆處理器各自記著正在處理哪一根探針。","P":{"map":{"focus":["kcb"],"active":["state"]}}},{"ph":"","fn":null,"line":null,"text":"不可睡眠，盡量不印訊息。","exec":"concept","short":"你的函式","simple":"你寫的函式在例外裡被呼叫。","P":{"map":{"focus":["user"],"active":["call"]}}},{"ph":"","fn":null,"line":null,"text":"整套機制都從這個限制推出來。","exec":"concept","ask":"一次命中需要幾次例外？（原指令用 slot 執行時）","answer":"兩次：原地的 \u003ccode>brk\u003c/code> 一次，slot 後面的 \u003ccode>brk\u003c/code> 一次。","link":{"href":"overview.html","label":"下一頁：整條路徑"},"short":"自我檢查","simple":"原地只放得下一條指令。","P":{"map":{"focus":["text","slot"]}}}],"meta":{"encoding":"utf8","branch":"HEAD","commit":"87b69755cfd3","sha":"87b69755cfd30f028f8f8822a7f1ea88036f7d88","dirty":[],"generated":"2026-12-25 18:38","variant":"Linux 7.4（87b69755cfd3），arm64，build B3","scale":"概念頁","gist":"kernel 程式不能直接插一段進去，只能換掉一條指令，讓處理器自己跳出來。","model":null,"notes":[],"up":null,"files":[],"config":{"path":"/Users/robert/Desktop/linux-tutor/builds/b3/.config","hash":"11bfbc94145caa1a"},"count":{"run":0,"model":0,"narr":0,"concept":7}}};
 const S = D.steps, M = D.meta;
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -444,6 +445,7 @@ const KIND = {
   'signal': { g: 'sig', t: '通知', w: 1.6, d: '4 4' },
 };
 const GROUPN = { call: '函式呼叫', mem: 'CPU 讀寫 RAM', mmio: 'MMIO 讀寫（CPU → 裝置暫存器）', cfg: 'config 讀寫', dma: 'DMA（裝置 → 主機 RAM）', irq: '中斷', sig: '其他通知' };
+const lw = (s, fs) => { let w = 0; for (const ch of String(s)) w += /[⺀-￿]/.test(ch) ? fs : fs * (/[A-Z]/.test(ch) ? 0.7 : 0.58); return w; };   // box labels are not monospace
 const tw = (s, fs) => { let w = 0; for (const ch of String(s)) w += /[⺀-￿]/.test(ch) ? fs : fs * 0.58; return w; };
 
 function geom(p) {
@@ -564,8 +566,8 @@ function drawBox(id, r, e, gh, vals, pv, foc, showHl) {
     h += icon(k, r.x + 7, r.y + 15) + `<text class="lb" x="${r.x + 7 + iw}" y="${r.y + 15}">${esc(e.label)}</text>`;
     if (v != null) { const vw = tw(v, 13) + 8; h += `<rect class="vbg${chg ? ' chg' : ''}" x="${r.x + r.w - 6 - vw}" y="${r.y + 2}" width="${vw}" height="18" rx="3"/><text class="val" text-anchor="end" x="${r.x + r.w - 10}" y="${r.y + 15}">${esc(v)}</text>`; }
   } else {
-    const cx = r.x + r.w / 2, fs = Math.max(9, Math.min(13, (r.w - 10 - iw) / Math.max(1, tw(e.label, 1))));
-    const ly = v != null ? r.y + r.h / 2 - 3 : r.y + r.h / 2 + 4, x0 = cx - (tw(e.label, fs) + iw) / 2;
+    const cx = r.x + r.w / 2, fs = Math.max(9, Math.min(13, (r.w - 10 - iw) / Math.max(1, lw(e.label, 1))));
+    const ly = v != null ? r.y + r.h / 2 - 3 : r.y + r.h / 2 + 4, x0 = cx - (lw(e.label, fs) + iw) / 2;
     h += icon(k, x0, ly) + `<text class="lb" x="${x0 + iw}" y="${ly}" style="font-size:${fs.toFixed(1)}px">${esc(e.label)}</text>`;
     if (v != null) { const vf = Math.max(8, Math.min(13, (r.w - 10) / Math.max(1, tw(v, 1)))), vw = Math.min(r.w - 4, tw(v, vf) + 8); h += `<rect class="vbg${chg ? ' chg' : ''}" x="${cx - vw / 2}" y="${ly + 2}" width="${vw}" height="18" rx="3"/><text class="val" text-anchor="middle" x="${cx}" y="${ly + 15}" style="font-size:${vf}px">${esc(v)}</text>`; }
   }
@@ -642,15 +644,17 @@ function renderDiagram(p, d, pd, showHl) {
     h += `<polyline class="${cls}" points="${P.pts.map(q => q.join(',')).join(' ')}" stroke-width="${on ? K.w + 0.8 : K.w}"${K.d ? ` stroke-dasharray="${K.d}"` : ''} marker-end="url(#m_${p.id}_${K.g})"><title>${esc(K.t + (l.label ? '：' + l.label : ''))}</title></polyline>`;
     if (on) {
       const extra = lab[l.id] != null ? lab[l.id] : l.label;
-      pend.push({ K, P, texts: extra ? [K.t + ' · ' + extra, String(extra)] : [K.t] });
+      pend.push({ K, P, texts: !extra || K.t.endsWith(String(extra)) ? [K.t] : [K.t + ' · ' + extra, String(extra)] });
     }
   }
   const host = $('p_' + p.id); host.innerHTML = h + '</svg>';
   // Labels go on last, where they cover the least text: try points along the link, a small shift, and the text without the kind.
-  const svg = host.querySelector('svg'), taken = [...svg.querySelectorAll('text')].map(t => t.getBBox()).filter(b => b.width);
+  const svg = host.querySelector('svg'), labX = [], taken = [...svg.querySelectorAll('text')].map(t => t.getBBox()).filter(b => b.width);
+  const frames = ids.map(id => G.R[id]).filter(b => b.t === 'box');
   let labels = '';
   for (const { K, P, texts } of pend) {
     let best = null;
+    const tip = P.pts[P.pts.length - 1], tail = P.pts[0];
     texts.forEach((t, ti) => {
       const w = tw(t, 13) + 12;
       const at = [[P.lx, P.ly, 0]];
@@ -659,17 +663,31 @@ function renderDiagram(p, d, pd, showHl) {
         const x = Math.max(1, Math.min(G.W - w - 1, cx + dx - w / 2)), y = Math.max(1, Math.min(G.H - 20, cy + dy - 10));
         let c = c0 + ti * 30 + Math.abs(dy) + Math.abs(dx) / 3;
         for (const b of taken) c += 5 * Math.max(0, Math.min(x + w, b.x + b.width) - Math.max(x, b.x)) * Math.max(0, Math.min(y + 19, b.y + b.height) - Math.max(y, b.y));
+        // 標籤不壓住方塊外框，也不蓋住箭頭的兩端
+        for (const b of frames) if (x < b.x + b.w && x + w > b.x && y < b.y + b.h && y + 19 > b.y && !(x >= b.x && y >= b.y && x + w <= b.x + b.w && y + 19 <= b.y + b.h)) c += 18;
+        for (const [q, m, k] of [[tip, 12, 40], [tail, 3, 10]]) if (q[0] > x - m && q[0] < x + w + m && q[1] > y - m && q[1] < y + 19 + m) c += k;
         if (!best || c < best.c) best = { c, x, y, w, t };
       }
     });
     taken.push({ x: best.x, y: best.y, width: best.w, height: 19 });
+    labX.push(best.x, best.x + best.w);
     labels += `<rect class="llb k-${K.g}" x="${best.x}" y="${best.y}" width="${best.w}" height="19" rx="9"/><text class="llt" x="${best.x + best.w / 2}" y="${best.y + 14}">${esc(best.t)}</text>`;
   }
   svg.insertAdjacentHTML('beforeend', labels);
   // 窄螢幕：把這一步的重點捲進畫面
   if (host.scrollWidth > host.clientWidth) {
-    const k = svg.clientWidth / G.W, xs = [...[...foc].map(id => G.R[id]).filter(Boolean).flatMap(r => [r.x, r.x + r.w]), ...pend.flatMap(({ P }) => P.pts.map(q => q[0]))];
-    if (xs.length) { const a = Math.min(...xs) * k, b = Math.max(...xs) * k; host.scrollLeft = b - a > host.clientWidth ? a - 8 : (a + b - host.clientWidth) / 2 + 10; }
+    const k = svg.clientWidth / G.W, fx = [...foc].map(id => G.R[id]).filter(Boolean).flatMap(r => [r.x, r.x + r.w]);
+    const xs = [...fx, ...labX, ...pend.flatMap(({ P }) => P.pts.map(q => q[0]))], W = host.clientWidth, V = W - 16; // V：兩側各留 8px
+    if (xs.length) {
+      const lo = Math.min(...xs) * k, hi = Math.max(...xs) * k;
+      let a = lo, b = hi;
+      if (hi - lo > V) { // 放不下時，先保住重點方塊，剩下的空間給缺得少的那一側
+        if (fx.length) { a = Math.min(...fx) * k; b = Math.max(...fx) * k; }
+        const room = Math.max(0, V - (b - a)), l = a - lo, r = hi - b;
+        if (l <= r) { const g = Math.min(l, room); a -= g; b += Math.min(r, room - g); } else { const g = Math.min(r, room); b += g; a -= Math.min(l, room - g); }
+      }
+      host.scrollLeft = b - a > W ? a : (a + b - W) / 2 + 10;
+    }
   }
 }
 function renderDiagramLegend(p) {
@@ -981,6 +999,16 @@ function renderDs(p, d, pd, showHl) {
     h += L.draw(at[i].x, at[i].y);
   });
   box.innerHTML = h + '</svg>';
+  // 窄螢幕：把這一步改到的欄位捲進畫面
+  if (box.scrollWidth > box.clientWidth) {
+    const pick = q => [...box.querySelectorAll(q)].map(e => e.getBoundingClientRect()).filter(r => r.width || r.height);
+    let rs = pick('.chg,.hw'); if (!rs.length) rs = pick('.hr'); if (!rs.length) rs = pick('.focus');
+    if (rs.length) {
+      const o = box.getBoundingClientRect().left - box.scrollLeft, W = box.clientWidth;
+      const a = Math.min(...rs.map(r => r.left)) - o, b = Math.max(...rs.map(r => r.right)) - o;
+      box.scrollLeft = b - a > W - 16 ? a - 8 : (a + b - W) / 2;
+    }
+  }
   const lg = ['<span>● → 指標（從存放它的欄位出發）</span>'];
   if (flags.embed) lg.push('<span>箭頭停在 struct 中間的框 = 指向內嵌成員（例如 list_head），要用 container_of 才回到外層 struct</span>');
   if (flags.nul) lg.push('<span>∅ / NULL = 空指標</span>');

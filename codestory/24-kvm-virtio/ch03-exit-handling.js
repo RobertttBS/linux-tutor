@@ -8,9 +8,9 @@ const ARM = 'arch/arm64/kvm/arm.c', HE = 'arch/arm64/kvm/handle_exit.c', MMIO = 
 P.chapter({ series: __dirname + '/series.json', n: 3 })
 .recall('<p>上回：<code>__guest_enter()</code> 像一個很久才回傳的函式，回傳值說明為什麼離開 guest。</p><p>課本說「trap 之後由 hypervisor 模擬」。真正的問題是：<b>由哪一層模擬</b>。每往外一層就貴一些。這回沿著由內到外的順序走。</p>')
 
-.section('讓能在核心解決的事留在核心', {
+.section('讓能在 kernel 解決的事留在 kernel', {
   goal: '一次 <code>KVM_RUN</code> 裡可以進出 guest 很多次，user 只在真的需要時才被叫回來。',
-  problem: '常見的說法是「每次 VM exit 都回到 QEMU」。回一次 user space 要走完整的系統呼叫返回路徑，再 ioctl 一次回來。guest 的頁面錯誤、timer、中斷都很頻繁。' })
+  problem: '常見的說法是「每次 VM exit 都回到 QEMU」。回一次使用者空間要走完整的系統呼叫返回路徑，再 ioctl 一次回來。guest 的頁面錯誤、timer、中斷都很頻繁。' })
 .p('<code>KVM_RUN</code> 的主體是一個 <code>while (ret &gt; 0)</code> 迴圈。最後一步是 <code>handle_exit()</code>：')
 .code({ file: ARM, fn: 'int kvm_arch_vcpu_ioctl_run(struct kvm_vcpu *vcpu)', from: 'ret = 1;', to: 'ret = check_vcpu_requests(vcpu);', title: '迴圈的開頭（前半）', focus: { w: 'while (ret > 0) {', x: 'ret = kvm_xfer_to_guest_mode_handle_work(vcpu);', q: 'ret = check_vcpu_requests(vcpu);' } })
 .p('回傳值的約定是整個 exit 處理的骨架：')
@@ -20,7 +20,7 @@ P.chapter({ series: __dirname + '/series.json', n: 3 })
     { cells: ['小於 0', '錯誤', '回 user，ioctl 回傳錯誤'], cls: 'bad' } ] })
 .code({ file: HE, fn: 'int handle_exit(struct kvm_vcpu *vcpu, int exception_index)', from: 'switch (exception_index) {', to: 'case ARM_EXCEPTION_HYP_GONE:', title: 'handle_exit()（節錄：前半）', focus: { irq: 'case ARM_EXCEPTION_IRQ:', trap: 'return handle_trap_exceptions(vcpu);' } })
 .p('<code>IRQ</code> 那一行直接回 1：中斷在開中斷的瞬間已經由 host 的中斷處理收走了，KVM 沒有事可做。只有 <code>TRAP</code> 需要看原因。')
-.conclude('<b><code>KVM_RUN</code> 在核心裡迴圈</b>；<code>handle_exit</code> 回正值就直接再進 guest。',
+.conclude('<b><code>KVM_RUN</code> 在 kernel 裡迴圈</b>；<code>handle_exit</code> 回正值就直接再進 guest。',
   { proof: '<code>run.sh mmio</code>：<code>exits</code> 多於 <code>KVM_RUN</code> 回傳的 5 次（多出的包含第一次指令抓取的 stage-2 fault）。', cite: [ARM, 'while (ret > 0) {'] })
 
 .section('用原因碼查表派工', {
@@ -34,17 +34,17 @@ P.chapter({ series: __dirname + '/series.json', n: 3 })
   { proof: '<code>ch24-exit-b3</code> 在 mmio 情境量到的序列：<code>EC=0x20</code>（指令 abort，回 1）、四個 <code>EC=0x24</code>（資料 abort，回 0，<code>exit_reason=6</code> 即 MMIO）、<code>EC=0x16</code>（HVC，回 0，<code>exit_reason=24</code> 即 SYSTEM_EVENT）。' })
 
 .section('讓沒有記憶體的位址變成裝置', {
-  goal: 'guest 對某個位址的 load/store，被解讀成裝置操作，先問核心裡的裝置，沒人認領才回 user。',
+  goal: 'guest 對某個位址的 load/store，被解讀成裝置操作，先問 kernel 裡的裝置，沒人認領才回 user。',
   problem: 'guest 只是執行了一條 <code>str</code>。沒有 slot 涵蓋那個位址。KVM 得從硬體給的資訊知道：寫還是讀、幾個 byte、哪個暫存器，然後找人處理。' })
-.p('硬體在 ESR 裡附了指令的摘要（syndrome）。<code>io_mem_abort()</code> 用它解出方向、長度、暫存器，再查核心的 <code>KVM_MMIO_BUS</code>：')
+.p('硬體在 ESR 裡附了指令的摘要（syndrome）。<code>io_mem_abort()</code> 用它解出方向、長度、暫存器，再查 kernel 的 <code>KVM_MMIO_BUS</code>：')
 .code({ file: MMIO, fn: 'int io_mem_abort(struct kvm_vcpu *vcpu, phys_addr_t fault_ipa)', from: 'is_write = kvm_vcpu_dabt_iswrite(vcpu);', to: '/* Now prepare kvm_run for the potential return to userland. */', title: 'io_mem_abort()（節錄）',
   focus: { w: 'ret = kvm_io_bus_write(vcpu, KVM_MMIO_BUS, fault_ipa, len,' } })
 .p('沒有人認領時，才填 <code>run-&gt;mmio</code> 回傳 0：')
 .code({ file: MMIO, fn: 'int io_mem_abort(struct kvm_vcpu *vcpu, phys_addr_t fault_ipa)', from: 'if (!ret) {', to: 'return 0;', toNear: 241, title: 'io_mem_abort()（節錄：分岔）',
   focus: { k: 'vcpu->stat.mmio_exit_kernel++;', u: 'run->exit_reason	= KVM_EXIT_MMIO;' } })
 .aside('<p>有些指令不提供 syndrome（例如帶位址回寫的 load/store pair）。那時 <code>kvm_vcpu_dabt_isvalid()</code> 為假，KVM 無法模擬，回 <code>-ENOSYS</code>，或在 user 事先要求時回 <code>KVM_EXIT_ARM_NISV</code>。這是寫 guest 驅動時要用 <code>writel()</code> 之類的存取函式、不能任意寫組語的原因之一。</p>', { kind: 'deep' })
-.conclude('MMIO 先交給核心的 I/O bus，沒人認領才回 user space。',
-  { proof: '<code>run.sh irqfd</code> 的 guest 對 GIC distributor／redistributor 暫存器做 6 次存取，印出 <code>mmio kernel 6</code>；那些位址由核心的 vGIC 認領。', cite: [MMIO, 'ret = kvm_io_bus_read(vcpu, KVM_MMIO_BUS, fault_ipa, len,'] })
+.conclude('MMIO 先交給 kernel 的 I/O bus，沒人認領才回使用者空間。',
+  { proof: '<code>run.sh irqfd</code> 的 guest 對 GIC distributor／redistributor 暫存器做 6 次存取，印出 <code>mmio kernel 6</code>；那些位址由 kernel 的 vGIC 認領。', cite: [MMIO, 'ret = kvm_io_bus_read(vcpu, KVM_MMIO_BUS, fault_ipa, len,'] })
 
 .section('讓模擬過的指令只生效一次', {
   goal: '回到 guest 時，PC 停在正確的地方：模擬完的指令跳過，沒完成的指令重做。',
@@ -70,11 +70,11 @@ P.chapter({ series: __dirname + '/series.json', n: 3 })
   problem: '裝置的 doorbell 只是「有事了」，不需要回傳值。回到 user 再進來，vCPU 這段時間什麼都不能做。' })
 .p('<code>KVM_IOEVENTFD</code> 在 I/O bus 上掛一個只做一件事的假裝置：')
 .code({ file: EV, fn: 'ioeventfd_write(struct kvm_vcpu *vcpu, struct kvm_io_device *this, gpa_t addr,', focus: { s: 'eventfd_signal(p->eventfd);', r: 'return 0;' } })
-.p('位址、長度和（可選的）寫入值都符合就對 eventfd 加一，回 0 表示「認領了」。另一個 thread 或另一個核心執行緒 <code>read()</code> 或 <code>poll()</code> 這個 eventfd，就在別的 CPU 上開始處理。<b>vCPU 立刻回 guest。</b>')
+.p('位址、長度和（可選的）寫入值都符合就對 eventfd 加一，回 0 表示「認領了」。另一個 thread 或另一個 kernel thread <code>read()</code> 或 <code>poll()</code> 這個 eventfd，就在別的 CPU 上開始處理。<b>vCPU 立刻回 guest。</b>')
 .fig({ type: 'flow', id: 'ioe', title: '同一個 str，兩條路', nodes: [
     { id: 'g', label: 'guest str', sub: 'doorbell', kind: 'hw', col: 1, row: 1 },
     { id: 'b', label: 'KVM_MMIO_BUS', sub: '有人認領？', kind: 'note', col: 2, row: 1 },
-    { id: 'e', label: 'eventfd +1', sub: '留在核心', kind: 'ok', col: 2, row: 2 },
+    { id: 'e', label: 'eventfd +1', sub: '留在 kernel', kind: 'ok', col: 2, row: 2 },
     { id: 'u', label: 'KVM_EXIT_MMIO', sub: '回 user', kind: 'bad', col: 3, row: 1 } ],
   edges: [ { from: 'g', to: 'b', kind: 'call' }, { from: 'b', to: 'e', kind: 'pass', label: '有' }, { from: 'b', to: 'u', kind: 'drop', label: '沒有' } ] })
 .aside('<p>bus 的讀者在 <code>KVM_RUN</code> 路徑上，拿 <code>kvm-&gt;srcu</code> 讀鎖。註冊新裝置時（<code>kvm_io_bus_register_dev()</code>）複製一份新的陣列再換指標。所以熱路徑不拿 mutex。</p>', { kind: 'deep' })
@@ -86,7 +86,7 @@ P.chapter({ series: __dirname + '/series.json', n: 3 })
   problem: 'guest 的 idle 迴圈執行 <code>WFI</code>。在實機上它讓 CPU 省電。虛擬機裡若讓它直接睡，這顆實體 CPU 上的其他 task 就卡住了。' })
 .code({ file: HE, fn: 'int kvm_handle_wfx(struct kvm_vcpu *vcpu)', from: 'if (esr & ESR_ELx_WFx_ISS_WFE) {', to: 'kvm_vcpu_wfi(vcpu);', title: 'kvm_handle_wfx()（節錄）',
   focus: { wfe: 'kvm_vcpu_on_spin(vcpu, vcpu_mode_priv(vcpu));', wfi: 'kvm_vcpu_wfi(vcpu);' } })
-.p('<code>WFE</code> 常是在等鎖，KVM 把時間讓給別的 vCPU。<code>WFI</code> 是真的沒事，走 <code>kvm_vcpu_wfi()</code>，最後讓 vCPU thread 睡著。睡之前核心可能先忙等一小段（halt polling）：中斷很快就到時，省掉睡眠和喚醒的成本。忙等多久依最近的睡眠長短自動調整，也可能是 0。')
+.p('<code>WFE</code> 常是在等鎖，KVM 把時間讓給別的 vCPU。<code>WFI</code> 是真的沒事，走 <code>kvm_vcpu_wfi()</code>，最後讓 vCPU thread 睡著。睡之前 kernel 可能先忙等一小段（halt polling）：中斷很快就到時，省掉睡眠和喚醒的成本。忙等多久依最近的睡眠長短自動調整，也可能是 0。')
 .code({ file: KM, fn: 'void kvm_vcpu_halt(struct kvm_vcpu *vcpu)', from: 'start = cur = poll_end = ktime_get();', to: 'waited = kvm_vcpu_block(vcpu);', title: 'kvm_vcpu_halt()（節錄）', focus: { p: 'if (kvm_vcpu_check_block(vcpu) < 0)', b: 'waited = kvm_vcpu_block(vcpu);' } })
 .conclude('<b>手法：短等就忙等，長等才睡</b>；睡不睡由 guest 的 <code>WFI</code> 決定。',
   { proof: '<code>run.sh timer</code> 印 <code>wfi 1</code>：guest 的一次 <code>WFI</code> 被擋下，由 KVM 代為等待。', cite: [KM, 'vcpu->stat.generic.halt_wait_ns +='] })
@@ -105,6 +105,6 @@ P.chapter({ series: __dirname + '/series.json', n: 3 })
 
 .verify('<p><code>verify/run.sh ch24-exit-b3</code> 與 lab：</p>' +
   '<pre>ch24 trap EC=0x20 handle_exit=1\nch24 trap EC=0x24 handle_exit=0 exit_reason=6\nch24 trap EC=0x24 handle_exit=0 exit_reason=6\nch24 trap EC=0x24 handle_exit=0 exit_reason=6\nch24 trap EC=0x24 handle_exit=0 exit_reason=6\nch24 trap EC=0x16 handle_exit=0 exit_reason=24\nch24   1000 doorbells: mmio_exit_kernel +1000, mmio_exit_user +0, eventfd count 1000</pre>' +
-  '<p>對照目標：第一個 trap 在核心收掉（回 1）。沒有認領者的 MMIO 和關機要求回 user（回 0）。有 ioeventfd 時，1000 次寫入一次都沒回 user。</p>')
+  '<p>對照目標：第一個 trap 在 kernel 收掉（回 1）。沒有認領者的 MMIO 和關機要求回 user（回 0）。有 ioeventfd 時，1000 次寫入一次都沒回 user。</p>')
 .next('第一個 trap（EC=0x20）是 guest 抓第一條指令時記憶體還沒接上。下回看 KVM 怎麼接。')
 .emit();

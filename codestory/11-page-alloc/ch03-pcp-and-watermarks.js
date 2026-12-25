@@ -18,11 +18,11 @@ for (let i = 0; i < 15; i++) seqItems['f' + i] = seg(i * 63, 63, 'warn', '63');
 const M = 166, W = 212;
 
 P.chapter({ series: __dirname + '/series.json', n: 3 })
-.recall('上回說到，buddy 能切能併，但它的串列由每個 zone 一把 <code>zone-&gt;lock</code> 保護。核心配置單頁的頻率極高：page fault、slab 補貨、網路收包都在要。')
+.recall('上回說到，buddy 能切能併，但它的串列由每個 zone 一把 <code>zone-&gt;lock</code> 保護。kernel 配置單頁的頻率極高：缺頁、slab 補貨、網路收包都在要。')
 
 .section('讓單頁配置不碰全機的鎖', {
   goal: '多數的小配置只動自己這顆 CPU 的資料。',
-  problem: '64 顆 CPU 同時 page fault，全部排隊等同一把 <code>zone-&gt;lock</code>，鎖的 cache line 在 CPU 之間彈來彈去。buddy 的演算法沒問題，問題在共享。' })
+  problem: '64 顆 CPU 同時缺頁，全部排隊等同一把 <code>zone-&gt;lock</code>，鎖的 cache line 在 CPU 之間彈來彈去。buddy 的演算法沒問題，問題在共享。' })
 .p('解法是在每個 zone 前面，給每顆 CPU 一個小倉庫 <code>per_cpu_pages</code>（以下稱 pcp）：')
 .code({ file: 'include/linux/mmzone.h', fn: 'struct per_cpu_pages {', focus: { lock: { has: 'spinlock_t lock;', refs: ['f-lock'] }, count: { has: 'int count;', refs: ['f-count'] }, high: { has: 'int high;', refs: ['f-high'] }, batch: { has: 'int batch;', refs: ['f-batch'] }, lists: { has: 'struct list_head lists[NR_PCP_LISTS];', refs: ['f-lists'] } } })
 .fig({ type: 'struct', id: 'pcp', name: 'per_cpu_pages（每個 zone × 每顆 CPU）', fields: [
@@ -42,7 +42,7 @@ P.chapter({ series: __dirname + '/series.json', n: 3 })
   problem: '倉庫只有本 CPU 用，直覺是關中斷就安全。但關中斷有成本，這又是最熱的路徑。不關中斷的話：程式拿著 <code>pcp-&gt;lock</code> 時來了中斷，中斷處理常式也要配置，再拿同一把鎖就永遠等不到。' })
 .p('答案是<b>只試不等</b>。拿不到鎖就當快速路徑不存在：')
 .code({ file: PA, fn: '#define pcp_spin_trylock(ptr)						\\', from: '#define pcp_spin_trylock(ptr)', to: '_ret = NULL;', end: '})', title: 'pcp_spin_trylock()（節錄）', focus: { pin: 'pcpu_task_pin();', this: '_ret = this_cpu_ptr(ptr);', try: 'if (!spin_trylock(&_ret->lock)) {', unpin: 'pcpu_task_unpin();', nul: '_ret = NULL;' } })
-.p('<code>pcpu_task_pin()</code> 在非 RT 核心是 <code>preempt_disable()</code>：先確保自己不會被搬到別顆 CPU，才能放心取「這顆 CPU 的」倉庫。整個函式沒有 <code>local_irq_save</code>。')
+.p('<code>pcpu_task_pin()</code> 在非 RT kernel 是 <code>preempt_disable()</code>：先確保自己不會被搬到別顆 CPU，才能放心取「這顆 CPU 的」倉庫。整個函式沒有 <code>local_irq_save</code>。')
 .code({ file: PA, fn: 'static struct page *rmqueue_pcplist(struct zone *preferred_zone,', from: 'pcp = pcp_spin_trylock(zone->per_cpu_pageset);', to: 'pcp_spin_unlock(pcp);', title: 'rmqueue_pcplist()（節錄）',
   focus: { t: 'pcp = pcp_spin_trylock(zone->per_cpu_pageset);', nul: 'return NULL;', fc: 'pcp->free_count >>= 1;', sel: 'list = &pcp->lists[order_to_pindex(migratetype, order)];', call: 'page = __rmqueue_pcplist(zone, order, migratetype, alloc_flags, pcp, list);' } })
 .p('回傳 <code>NULL</code> 之後，呼叫者接著走 buddy，那邊用的是關中斷的鎖：')
@@ -70,14 +70,14 @@ P.chapter({ series: __dirname + '/series.json', n: 3 })
     p1: { shape: 'bar', x: 84, y: 144, w: 276, h: 28, label: 'task 拿著', tone: 'accent' },
     z1: { shape: 'bar', x: 222, y: 188, w: 86, h: 28, label: '中斷拿著', tone: 'ok' } },
   edges: {}, hot: ['i1'] })
-.p('改走 buddy 時，等 <code>zone-&gt;lock</code> 為什麼沒問題？在非 RT 核心，<code>spin_lock_irqsave</code> 讓拿著它的 CPU 不進中斷。所以中斷裡等這把鎖時，拿著它的一定是別顆 CPU，等一下就會放。兩條路合起來是這樣：')
+.p('改走 buddy 時，等 <code>zone-&gt;lock</code> 為什麼沒問題？在非 RT kernel，<code>spin_lock_irqsave</code> 讓拿著它的 CPU 不進中斷。所以中斷裡等這把鎖時，拿著它的一定是別顆 CPU，等一下就會放。兩條路合起來是這樣：')
 .fig({ type: 'flow', id: 'two', title: '兩條取貨路', nodes: [
     { id: 'a', label: 'rmqueue()', kind: 'code', col: 1, row: 2 },
     { id: 'p', label: 'trylock pcp', sub: '不關中斷', kind: 'code', col: 2, row: 1 },
     { id: 'z', label: 'zone->lock', sub: '關中斷、進 buddy', kind: 'code', col: 2, row: 3 },
     { id: 'o', label: '拿到頁', kind: 'ok', col: 3, row: 2 } ],
   edges: [ { from: 'a', to: 'p', kind: 'call', label: 'order ≤ 3' }, { from: 'a', to: 'z', kind: 'call', label: '大 order' }, { from: 'p', to: 'z', kind: 'back', label: '拿不到' }, { from: 'p', to: 'o', kind: 'data' }, { from: 'z', to: 'o', kind: 'data' } ] })
-.aside('<p>舊版核心和很多文章寫「pcp 靠關中斷保護」。現在不是。寫在中斷或 NMI 附近的程式時，不能假設 pcp 一定拿得到。<code>CONFIG_PREEMPT_RT</code> 下 pin 改用 <code>migrate_disable()</code>，配置器仍可被高優先權的行程搶佔。</p>', { kind: 'deep' })
+.aside('<p>舊版 kernel 和很多文章寫「pcp 靠關中斷保護」。現在不是。寫在中斷或 NMI 附近的程式時，不能假設 pcp 一定拿得到。<code>CONFIG_PREEMPT_RT</code> 下 pin 改用 <code>migrate_disable()</code>，配置器仍可被高優先權的行程搶佔。</p>', { kind: 'deep' })
 .conclude('<b>手法：可重入問題用 trylock 加一條備用路徑解決</b>，熱路徑不付關中斷的代價。',
   { proof: '原始碼的 <code>pcp_spin_trylock</code> 只有 pin 和 <code>spin_trylock</code>；<code>zone-&gt;lock</code> 用 <code>spin_lock_irqsave</code>。拿鎖失敗的次數未量測。', cite: [PA, 'spin_trylock may fail due to a parallel drain or IRQ reentrancy.', 3390] })
 

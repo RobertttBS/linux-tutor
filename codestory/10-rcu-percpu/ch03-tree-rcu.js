@@ -123,7 +123,7 @@ P.chapter({ series, n: 3 })
 .conclude('<b>手法：用只增不減的狀態計數讓別人替你作證</b>，睡著的人不必醒來。', { proof: '未確認（執行期）：本回沒有單獨抓到代報的事件。查法是開 <code>rcu:rcu_fqs</code> tracepoint，找 <code>dti</code>。' })
 
 .section('寬限期卡住時指出是誰', {
-  goal: '寬限期太久時，核心自己印出還沒回報的 CPU 和 task。',
+  goal: '寬限期太久時，kernel 自己印出還沒回報的 CPU 和 task。',
   problem: '一個讀者空轉、或一顆 CPU 關中斷打轉，所有等寬限期的人都停住，記憶體也收不回。症狀通常出現在別處：某個寫者 hang、OOM。要能從樹裡直接找出是哪個 bit 沒清。' })
 .p('每顆 CPU 的 tick 會順便檢查時間（<code>check_cpu_stall()</code>，在 <code>rcu_pending()</code> 裡）。超時而且自己的 bit 還在，就印自己的 stack；是別人的 bit，等一下再幫它印。', { cite: [TREE, 'check_cpu_stall(rdp);', 3920] })
 .code({ file: 'kernel/rcu/tree_stall.h', fn: 'static void check_cpu_stall(struct rcu_data *rdp)', from: 'self_detected = READ_ONCE(rnp->qsmask) & rdp->grpmask;', to: 'cmpxchg(&rcu_state.jiffies_stall, js, jn) == js) {', title: 'check_cpu_stall()（節錄）',

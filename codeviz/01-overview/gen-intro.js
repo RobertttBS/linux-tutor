@@ -13,9 +13,9 @@ const T = trace({
 T.panel({ id: 'map', type: 'diagram', title: '誰在跟誰講話', layout });
 const snap = (active, focus, values) => ({ map: { active, focus, values } });
 
-T.step(null, '<code>read()</code> 是使用者程式發出的 system call。它只帶一個編號 fd、一塊 buffer 和長度。', {
+T.step(null, '<code>read()</code> 是使用者程式發出的系統呼叫。它只帶一個編號 fd、一塊 buffer 和長度。', {
   exec: 'concept', short: '使用者', simple: '程式只說：從這個編號讀一些資料給我。', P: snap(['svc'], ['app'], {}) });
-T.step(null, '核心的入口把請求交給 VFS（virtual file system，虛擬檔案系統層）。VFS 不認得任何具體的檔案系統。', {
+T.step(null, 'kernel 的入口把請求交給 VFS（virtual file system，虛擬檔案系統層）。VFS 不認得任何具體的檔案系統。', {
   exec: 'concept', short: 'VFS', simple: '中間有一層只處理「檔案」這個共同概念。', P: snap(['call'], ['vfs'], {}) });
 T.step(null, '每次開啟檔案會建立一個 <code>struct file</code>。它有一個欄位 <code>f_op</code>。', {
   exec: 'concept', short: 'struct file', simple: '每次開檔都有一張紀錄，上面寫著要用哪一張函式表。', P: snap(['getf'], ['file'], { 'file.f_op': '?' }) });

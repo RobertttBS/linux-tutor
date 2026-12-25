@@ -42,7 +42,7 @@ s('oncpu', '等舊 CPU 清掉 <code>on_cpu</code>，確定它不再用這個 tas
 T.phase('② 挑 CPU 並交接');
 s('sel', '<code>select_task_rq()</code> 依排程類別挑 CPU。這次挑到 CPU1。', { short: '挑 CPU', simple: '決定要放到哪顆 CPU。' }, { active: ['ask'], focus: ['sel'] });
 v['task.cpu'] = '1';
-s('set', '和原本不同，<code>set_task_cpu()</code> 把歸屬改到 CPU1。', { short: '改歸屬', simple: '把任務登記到新的 CPU。', deep: '回呼 <code>migrate_task_rq</code> 先讓舊 <code>cfs_rq</code> 記下要扣掉的負載。', cite: [C, 'p->sched_class->migrate_task_rq(p, new_cpu);'] }, { focus: ['task.cpu'] });
+s('set', '和原本不同，<code>set_task_cpu()</code> 把歸屬改到 CPU1。', { short: '改歸屬', simple: '把任務登記到新的 CPU。', deep: 'callback <code>migrate_task_rq</code> 先讓舊 <code>cfs_rq</code> 記下要扣掉的負載。', cite: [C, 'p->sched_class->migrate_task_rq(p, new_cpu);'] }, { focus: ['task.cpu'] });
 v['rq.pend'] = '1';
 s('pend', 'CPU1 閒著，走 wakelist。先設 <code>ttwu_pending</code>。', { short: '標記待收', simple: '先在對方那裡插旗：有東西要來了。' }, { focus: ['rq.pend'] });
 v.list = 'task.wake_entry';

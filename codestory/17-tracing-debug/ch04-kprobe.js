@@ -19,14 +19,14 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
   focus: { bl: 'within_kprobe_blacklist((unsigned long) p->addr) ||', jl: 'jump_label_text_reserved(p->addr, p->addr) ||', bug: 'find_bug((unsigned long)p->addr) ||' } })
 .p('拒絕的理由都是「這裡已經有人在管」或「探到這裡會遞迴」：例外入口和 <code>NOKPROBE_SYMBOL()</code> 標記的函式（黑名單）、static key 要改寫的指令、<code>WARN</code>／<code>BUG</code> 的 <code>brk</code>。另一條在更前面：ftrace 要改寫的那條指令。')
 .code({ file: KP, fn: 'static int check_ftrace_location(struct kprobe *p)', focus: { loc: 'if (ftrace_location(addr) == addr) {', inv: 'return -EINVAL;' } })
-.p('arm64 沒有 <code>KPROBES_ON_FTRACE</code>，所以探「ftrace 的那條指令」直接失敗。用自己的模組函式試四個偏移：')
+.p('arm64 沒有 <code>KPROBES_ON_FTRACE</code>，所以探「ftrace 的那條指令」直接失敗。用自己的 module 函式試四個偏移：')
 .fig({ type: 'table', id: 'off', title: '在 kp_target 上註冊', cols: ['偏移', '原本的指令', '結果'], rows: [
     { id: 'o0', cells: ['+0', '<code>aa1e03e9</code>（mov x9, x30）', '成功'], cls: 'ok' },
     { id: 'o4', cells: ['+4', '<code>d503201f</code>（ftrace 的 NOP）', '<code>-22</code>（EINVAL）'], cls: 'bad' },
     { id: 'o8', cells: ['+8', '<code>8b000400</code>（add）', '成功'], cls: 'ok' },
     { id: 'o12', cells: ['+12', '<code>91000400</code>（add 立即數）', '成功'], cls: 'ok' } ] })
 .aside('<p>函式名字要在 kallsyms 找得到。被內聯掉的函式沒有自己的位址，掛不上去；被編譯器改名成 <code>foo.isra.0</code> 之類的也要用新名字。掛之前查 <code>/proc/kallsyms</code>。</p>', { kind: 'warn', title: '常見卡點' })
-.conclude('kprobe 幾乎哪裡都能掛，<b>但核心明確維護一份「不能掛」的條件</b>。寫例外入口或除錯基礎設施的函式要標 <code>NOKPROBE_SYMBOL()</code>。',
+.conclude('kprobe 幾乎哪裡都能掛，<b>但 kernel 明確維護一份「不能掛」的條件</b>。寫例外入口或除錯基礎設施的函式要標 <code>NOKPROBE_SYMBOL()</code>。',
   { proof: '<code>register off=0 ret=0</code>、<code>off=4 ret=-22</code>、<code>off=8 ret=0</code>。', cite: [DOC, 'Kprobes checks the given probe address against the blacklist and'] })
 
 .section('斷點留著，原指令搬到別處執行', {
@@ -35,7 +35,7 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
 .p('先看斷點拿掉的那段時間，CPU 1 會遇到什麼：')
 .fig({ type: 'timeline', id: 'miss', title: '斷點拿掉的那一刻，別的 CPU 就溜過去了',
   alt: '假設命中後換回原指令，CPU 1 在這段時間執行同一處，不會進例外，事件就漏掉。實際上斷點一直留著，兩顆 CPU 都會命中',
-  width: 390, height: 324, legend: '上半是假設的做法，核心沒有這樣做。不按比例。',
+  width: 390, height: 324, legend: '上半是假設的做法，kernel 沒有這樣做。不按比例。',
   items: {
     h1: { shape: 'text', x: 8, y: 18, size: 14, anchor: 'start', label: '假設：命中後把原指令換回去' },
     a0: { shape: 'text', x: 8, y: 54, size: 14, anchor: 'start', label: '探點' },
@@ -82,7 +82,7 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
 .p('以分支指令 <code>b</code> 為例，看它搬家後跳到哪裡：')
 .fig({ type: 'tree', id: 'rel', title: '「往前跳 0x40」搬家後就跳錯地方',
   alt: 'b 指令記的是距離。在探點執行會跳到 F+0x40；假設抄到 slot 執行，會跳到 S+0x40，那裡不是要去的程式',
-  width: 390, height: 210, legend: 'F 是探點位址，S 是 slot 位址，0x40 是舉例。下排是假設，核心不會把分支指令放進 slot。',
+  width: 390, height: 210, legend: 'F 是探點位址，S 是 slot 位址，0x40 是舉例。下排是假設，kernel 不會把分支指令放進 slot。',
   items: {
     h1: { shape: 'text', x: 8, y: 18, size: 14, anchor: 'start', label: '在探點執行' },
     a: { shape: 'box', x: 90, y: 62, w: 160, h: 48, label: 'b +0x40', sub: '位址 F' },
@@ -114,7 +114,7 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
     { id: 'e', label: '下一條指令', sub: '探點+4', kind: 'ok', col: 1, row: 3 } ],
   edges: [ { from: 'a', to: 'b', kind: 'call', label: '例外 1' }, { from: 'b', to: 'c', kind: 'pass' }, { from: 'c', to: 'd', kind: 'call', label: '例外 2' }, { from: 'd', to: 'e', kind: 'pass', label: 'post_handler 後' } ] })
 .p('handler 跑在例外裡，搶佔是關的。文件列的規則：<b>不可睡眠</b>（不拿 mutex、不做 I/O），也<b>避免 printk</b>，改用 <code>trace_printk()</code>，否則可能在被探的程式握著 console 相關的鎖時死結。handler 自己又踩到探針時不再遞迴呼叫，只把 <code>nmissed</code> 加一。', { walk: { href: '../../codeviz/17-tracing-debug/kprobe-hit.html', label: '逐步看：兩次例外各改了什麼' } })
-.aside('<p>本章的測試模組在 <code>pre_handler</code> 裡用了 <code>pr_info()</code>，而且只印第一次，是為了示範。真正的探針照上面的規則寫。</p>', { kind: 'note' })
+.aside('<p>本章的測試 module 在 <code>pre_handler</code> 裡用了 <code>pr_info()</code>，而且只印第一次，是為了示範。真正的探針照上面的規則寫。</p>', { kind: 'note' })
 .conclude('一次 kprobe 命中是<b>兩次例外</b>（模擬的指令是一次）。handler 的限制等同 atomic context。',
   { proof: '<code>pre: pc=kp_target+0x0 x0=13 irqs_disabled=1 preemptible=0</code>、<code>post: pc=kp_target+0x4</code>。GDB 停在兩個 handler，<code>ESR</code> 的 comment 依序是 <code>0x4</code>、<code>0x6</code>。', cite: [DOC, 'Furthermore, probe handlers should avoid calling printk() or pr_*().'] })
 
@@ -151,7 +151,7 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
     t2: { shape: 'text', x: 4, y: 214, size: 14, anchor: 'start', label: '換的時候，CPU 1 只在原地等，不會跑到那條指令。', tone: 'ok' } },
   edges: {}, hot: ['a2', 'b3'] })
 .p('沒有 CPU 會在換到一半時執行那條指令，代價是每顆 CPU 都要停下手上的工作。')
-.aside('<p>移除時 <code>unregister_kprobe()</code> 還要等 RCU grace period，確定沒有 CPU 還在 handler 或 slot 裡，才能釋放。模組卸載前必須先 unregister。</p>', { kind: 'deep' })
+.aside('<p>移除時 <code>unregister_kprobe()</code> 還要等 RCU 寬限期，確定沒有 CPU 還在 handler 或 slot 裡，才能釋放。module 卸載前必須先 unregister。</p>', { kind: 'deep' })
 .conclude('<b>手法：改得了的範圍越廣，同步成本越高</b>。註冊 kprobe 一次叫停全機，別在熱路徑上反覆註冊。',
   { proof: '<code>removed: +0=aa1e03e9 +4=d503201f +8=8b000400</code>：移除後指令與註冊前完全相同。', cite: ['arch/arm64/kernel/patching.c', 'return stop_machine_cpuslocked(aarch64_insn_patch_text_cb, &patch,'] })
 
@@ -161,18 +161,18 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
 .p('<code>fprobe</code> 直接疊在 ftrace 上：入口就是上一回的 <code>bl</code>，返回用 function graph 的機制攔。沒有 <code>exit_handler</code> 的只掛入口；有的話走這條：')
 .code({ file: FP, fn: 'static int fprobe_fgraph_entry(struct ftrace_graph_ent *trace,', near: 536, from: 'ret_ip = ftrace_regs_get_return_address(fregs);', to: 'return used != 0;', skip: [['data_size = fp->entry_data_size;', 'data = NULL;'], ['/* Terminate the list', '*(u64 *)&fgraph_data[used] = 0;']], title: 'fprobe_fgraph_entry()（節錄：呼叫 entry_handler）',
   focus: { h: 'ret = __fprobe_handler(func, ret_ip, fp, fregs, data);', keep: 'if (!ret && fp->exit_handler) {', use: 'return used != 0;' } })
-.p('入口和出口之間要傳的資料（例如參數）放在 <code>entry_data_size</code> 宣告的空間，由核心替每次呼叫保留。<code>entry_handler</code> 回傳 0 才會呼叫 <code>exit_handler</code>，回傳非 0 是取消這次的返回回呼。容易混淆的是上面這個 <code>fprobe_fgraph_entry()</code> 自己的回傳值：它是給 function graph 機制看的，方向相反。')
+.p('入口和出口之間要傳的資料（例如參數）放在 <code>entry_data_size</code> 宣告的空間，由 kernel 替每次呼叫保留。<code>entry_handler</code> 回傳 0 才會呼叫 <code>exit_handler</code>，回傳非 0 是取消這次的返回 callback。容易混淆的是上面這個 <code>fprobe_fgraph_entry()</code> 自己的回傳值：它是給 function graph 機制看的，方向相反。')
 .fig({ type: 'table', id: 'rv', title: '兩層回傳值，意思相反', cols: ['誰回傳', '回 0', '回非 0'], rows: [
     { cells: ['fprobe 的 <code>entry_handler</code>（你寫的）', '會呼叫 <code>exit_handler</code>', '取消 <code>exit_handler</code>'] },
-    { cells: ['function graph 的 entry 回呼（<code>fprobe_fgraph_entry</code>）', '不攔這次返回', '攔返回'] } ] })
-.p('<code>entry_handler</code> 取消返回回呼時不計入 <code>nmissed</code>。', { cite: ['Documentation/trace/fprobe.rst', 'will be cancelled.'] })
+    { cells: ['function graph 的 entry callback（<code>fprobe_fgraph_entry</code>）', '不攔這次返回', '攔返回'] } ] })
+.p('<code>entry_handler</code> 取消返回 callback 時不計入 <code>nmissed</code>。', { cite: ['Documentation/trace/fprobe.rst', 'will be cancelled.'] })
 .fig({ type: 'table', id: 'vs', title: '怎麼選', cols: ['', 'tracepoint', 'fprobe', 'kprobe'], rows: [
     { cells: ['能放哪裡', '作者挑的點', '可 ftrace 的函式進出', '幾乎任意指令'] },
     { cells: ['命中機制', 'b 到冷區', 'bl 到 ftrace 跳板', '兩次 brk 例外'] },
     { cells: ['裝卸成本', '改分支點', '改函式入口', 'stop_machine'] },
     { cells: ['拿到什麼', '整理好的欄位', '參數、返回值', '全部暫存器'] } ] })
 .p('這張表也是選擇順序：<b>能用 tracepoint 就用它</b>，函式層級用 fprobe，只有需要函式中間的狀態才用 kprobe。eBPF 程式掛的也是這幾種點（第二輪 eBPF 章）。')
-.aside('<p>不想寫模組時，tracefs 的 <code>kprobe_events</code> 和 <code>dynamic_events</code>（fprobe 用 <code>f:</code> 開頭的行）可以直接用文字定義探針並抓參數。開機參數 <code>kprobe_event=</code> 能在開機早期就掛上。</p>', { kind: 'deep' })
+.aside('<p>不想寫 module 時，tracefs 的 <code>kprobe_events</code> 和 <code>dynamic_events</code>（fprobe 用 <code>f:</code> 開頭的行）可以直接用文字定義探針並抓參數。開機參數 <code>kprobe_event=</code> 能在開機早期就掛上。</p>', { kind: 'deep' })
 .conclude('fprobe 用 ftrace 的入口取代例外，<b>函式層級的觀察選它</b>。',
   { proof: '同一個函式上 fprobe 生效時第二條指令是 <code>9515cca3</code>（<code>bl</code>），第一、三條不變；<code>fprobe exit: arg=13 ret=40</code>。', cite: ['Documentation/trace/fprobe.rst', 'instrumentation for multiple functions with single handler. This document'] })
 

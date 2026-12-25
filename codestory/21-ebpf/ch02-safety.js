@@ -6,12 +6,12 @@ const CFG = 'kernel/bpf/cfg.c';
 const W = { href: '../../codeviz/21-ebpf/verifier.html', label: '逐步看：verifier 逐條走 ok_check，再走拿掉檢查的版本' };
 
 P.chapter({ series, n: 2 })
-.recall('上回說到，程式的指令和 program type 都交進核心了。<code>bpf_prog_load()</code> 在給出 fd 之前呼叫 <code>bpf_check()</code>。它就是 verifier。')
+.recall('上回說到，程式的指令和 program type 都交進 kernel 了。<code>bpf_prog_load()</code> 在給出 fd 之前呼叫 <code>bpf_check()</code>。它就是 verifier。')
 
 .section('先確認控制流是一張走得完的圖', {
   goal: '在模擬任何一條指令之前，確定每條指令都走得到，跳躍都落在程式裡。',
   problem: '後面要沿著跳躍一路模擬。跳到程式外面、跳到 16 byte 指令的後半段、或有永遠走不到的指令，分析器的前提就不成立。' })
-.p('<code>bpf_check_cfg()</code> 用自己的堆疊做 DFS（核心堆疊很小，不能用遞迴）。走完之後逐條檢查：')
+.p('<code>bpf_check_cfg()</code> 用自己的 stack 做 DFS（kernel stack 很小，不能用遞迴）。走完之後逐條檢查：')
 .code({ file: CFG, fn: 'int bpf_check_cfg(struct bpf_verifier_env *env)', from: 'for (i = 0; i < insn_cnt; i++) {', to: 'ret = 0; /* cfg looks good */',
   skip: [['bpf_diag_program_structure(', 'program entry point.", i);', 740, 743], ['bpf_diag_program_structure(', 'i);', 750, 754]],
   focus: { un: 'if (insn_state[i] != EXPLORED) {', mid: 'if (insn_state[i + 1] != 0) {' }, title: 'bpf_check_cfg()（節錄）' })
@@ -97,13 +97,13 @@ P.chapter({ series, n: 2 })
     { cells: ['沒檢查，讀 <code>p[12]</code>', '12 + 1 &gt; 0', '<code>off=12 size=1, R1(…r=0)</code>'], cls: 'bad' },
     { cells: ['檢查 14，讀 <code>p[14]</code>', '14 + 1 &gt; 14', '<code>off=14 size=1, R2(…r=14)</code>'], cls: 'bad' } ] })
 .p('錯誤 log 很直接。下面是 <code>off_by_one</code> 的前幾行：')
-.p('<code>5: (71) r1 = *(u8 *)(r2 +0)</code><br><code>invalid access to packet, off=14 size=1, R2(id=0,off=14,r=14)</code><br>這個版本的核心後面還會附上分類（<code>Memory Safety</code>）、原因、原始碼行，和一條「Causal path」列出 R2 在哪幾條指令變成現在的值。先看第一行的 <code>off</code>、<code>size</code>、<code>r</code> 三個數字就夠了。')
+.p('<code>5: (71) r1 = *(u8 *)(r2 +0)</code><br><code>invalid access to packet, off=14 size=1, R2(id=0,off=14,r=14)</code><br>這個版本的 kernel 後面還會附上分類（<code>Memory Safety</code>）、原因、原始碼行，和一條「Causal path」列出 R2 在哪幾條指令變成現在的值。先看第一行的 <code>off</code>、<code>size</code>、<code>r</code> 三個數字就夠了。')
 .conclude('<b>手法：把「安全」化成一條能對每次存取重複套用的不等式。</b>',
   { proof: '<code>apps/ch21-lab/run.sh verify</code>：<code>ok_check</code> 載入成功，<code>no_check</code> 和 <code>off_by_one</code> 得到 <code>Permission denied</code>。', cite: [V, 'verbose(env, "invalid access to packet, off=%d size=%d, %s(id=%d,off=%d,r=%d)\\n",'] })
 
 .section('逼程式處理每一個可能的失敗和每一份借來的資源', {
   goal: '沒判斷 NULL 就解參考、借了不還，都在載入時被拒絕。',
-  problem: '<code>bpf_map_lookup_elem()</code> 查不到時回 NULL。kfunc 拿到的 task 引用要還。核心程式沒有例外處理，這些錯誤一旦發生就是 oops 或洩漏。' })
+  problem: '<code>bpf_map_lookup_elem()</code> 查不到時回 NULL。kfunc 拿到的 task 引用要還。kernel 程式沒有例外處理，這些錯誤一旦發生就是 oops 或洩漏。' })
 .p('helper 回傳「可能是 NULL」的指標時，verifier 給它 <code>map_value_or_null</code> 這種型別。這種型別不能解參考。直到遇到和 0 的比較，才分成兩邊：')
 .code({ file: V, fn: 'static void mark_ptr_or_null_regs(struct bpf_verifier_state *vstate, u32 regno,', focus: { ref: 'WARN_ON_ONCE(__release_reference_nomark(vstate, id));', all: 'mark_ptr_or_null_reg(state, reg, id, is_null);' } })
 .p('同樣靠 <code>id</code>：複製到別的暫存器的指標一起升級。NULL 那一邊還順便把引用記錄刪掉，因為沒拿到東西就不用還。')
@@ -156,7 +156,7 @@ P.chapter({ series, n: 2 })
 .p('哪些 helper 會搬，寫在一個清單函式裡：')
 .code({ file: 'net/core/filter.c', fn: 'bool bpf_helper_changes_pkt_data(enum bpf_func_id func_id)', from: 'switch (func_id) {', to: 'case BPF_FUNC_skb_vlan_push:', title: 'bpf_helper_changes_pkt_data()（節錄）',
   focus: { p: 'case BPF_FUNC_skb_pull_data:' } })
-.p('如果你在核心加一個會動到封包緩衝區的 helper 或 kfunc，<b>忘了登記就是一個 use-after-free 的洞</b>。程式拿舊指標讀寫，verifier 認為它仍然合法。子程式也一樣：<code>bpf_check_cfg()</code> 沿呼叫圖把「會改封包」往上傳給呼叫者。')
+.p('如果你在 kernel 加一個會動到封包緩衝區的 helper 或 kfunc，<b>忘了登記就是一個 use-after-free 的洞</b>。程式拿舊指標讀寫，verifier 認為它仍然合法。子程式也一樣：<code>bpf_check_cfg()</code> 沿呼叫圖把「會改封包」往上傳給呼叫者。')
 .conclude('指標失效不是執行期檢查，是型別系統把那些暫存器改成不能拿來讀寫記憶體。重新讀 <code>ctx-&gt;data</code> 並重做邊界檢查才能繼續。',
   { proof: '未確認：XDP 程式在 <code>bpf_xdp_adjust_head()</code> 之後沿用舊的 <code>data</code> 指標，預期被拒絕。在 <code>verif.bpf.c</code> 加一支即可確認。', cite: [CFG, 'static void mark_subprog_changes_pkt_data(struct bpf_verifier_env *env, int off)'] })
 

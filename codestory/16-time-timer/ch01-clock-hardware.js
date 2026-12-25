@@ -49,13 +49,13 @@ const lvl = { type: 'anim', id: 'lvl', title: '先遮住，寫好下一個比較
 P.chapter({ series, n: 1 })
 
 .section('把「現在幾點」和「到時叫我」分開', {
-  goal: '核心裡有兩個獨立的抽象：一個只負責讀時間，一個只負責排中斷。',
-  problem: '課本只有一個「timer」：它週期性中斷，核心在中斷裡把時間加一。這樣時間的解析度等於中斷週期。想要奈秒級時間，又想讓 CPU 睡著時不被中斷，兩件事就得拆開。' })
+  goal: 'kernel 裡有兩個獨立的抽象：一個只負責讀時間，一個只負責排中斷。',
+  problem: '課本只有一個「timer」：它週期性中斷，kernel 在中斷裡把時間加一。這樣時間的解析度等於中斷週期。想要奈秒級時間，又想讓 CPU 睡著時不被中斷，兩件事就得拆開。' })
 .p('硬體只需要提供兩個能力。第一個是一個<b>一直往上數、不會停</b>的計數器。第二個是一個<b>到了指定值就發中斷</b>的比較器。Linux 給它們各一個結構：<code>struct clocksource</code> 和 <code>struct clock_event_device</code>。')
 .p('arm64 的 generic timer 兩個都有。讀時間那一半很短：')
 .code({ file: ARCH, fn: 'static struct clocksource clocksource_counter = {', focus: {
   rating: '.rating	= 400,', read: '.read	= arch_counter_read,' } })
-.p(`${r('cs', 'clocksource')} 的核心就是一個 <code>read()</code> 回傳目前計數。排中斷那一半是每顆 CPU 一份的 <code>clock_event_device</code>：`)
+.p(`${r('cs', 'clocksource')} 的 kernel 就是一個 <code>read()</code> 回傳目前計數。排中斷那一半是每顆 CPU 一份的 <code>clock_event_device</code>：`)
 .code({ file: ARCH, fn: 'static void __arch_timer_setup(struct clock_event_device *clk)', from: 'clk->features = CLOCK_EVT_FEAT_ONESHOT;', to: 'clockevents_config_and_register(clk, arch_timer_rate, 0xf, max_delta);',
   focus: { one: 'clk->features = CLOCK_EVT_FEAT_ONESHOT;', name: 'clk->name = "arch_sys_timer";', cpu: 'clk->cpumask = cpumask_of(smp_processor_id());', sne: 'clk->set_next_event = sne;' },
   skip: [['switch (arch_timer_uses_ppi) {', 'BUG();']], title: '__arch_timer_setup()（節錄）' })
@@ -114,7 +114,7 @@ P.chapter({ series, n: 1 })
 .fig({ type: 'chain', id: 'irq', items: [
   { id: 'i1', fn: 'arch_timer_handler_virt()', depth: 0 }, { id: 'i2', fn: 'timer_handler()', depth: 1, note: '遮住中斷' },
   { id: 'i3', fn: 'evt->event_handler', depth: 2, note: '函式指標', cls: 'hot' }, { id: 'i4', fn: 'hrtimer_interrupt()', depth: 3, note: '高精度模式下' } ] })
-.aside('<p>有些 SoC 的 CPU 進入深度睡眠時，本地 timer 也跟著停。這種裝置會帶 <code>CLOCK_EVT_FEAT_C3STOP</code>，核心要另外找一個不會停的裝置代發中斷（tick broadcast，<code>kernel/time/tick-broadcast.c</code>）。寫 cpuidle 或 timer 驅動時要注意這個旗標。</p>', { kind: 'deep' })
+.aside('<p>有些 SoC 的 CPU 進入深度睡眠時，本地 timer 也跟著停。這種裝置會帶 <code>CLOCK_EVT_FEAT_C3STOP</code>，kernel 要另外找一個不會停的裝置代發中斷（tick broadcast，<code>kernel/time/tick-broadcast.c</code>）。寫 cpuidle 或 timer 驅動時要注意這個旗標。</p>', { kind: 'deep' })
 .conclude('<b>手法：中斷源用函式指標接上層</b>，開機中途切換模式不必改驅動。',
   { proof: 'GDB：CPU 0 的 <code>event_handler</code> 是 <code>hrtimer_interrupt</code>；在該函式停下時 <code>dev-&gt;name</code> 是 <code>arch_sys_timer</code>。' })
 
@@ -136,8 +136,8 @@ P.chapter({ series, n: 1 })
   { proof: 'dmesg：<code>arch_sys_counter: mask: 0x1ffffffffffffff max_cycles: 0x1cd42e208c, max_idle_ns: 881590405314 ns</code>（約 14.7 分鐘）。', cite: ['kernel/time/clocksource.c', 'max_nsecs >>= 1;'] })
 
 .section('讓不同板子挑到最好的硬體', {
-  goal: '多個時間硬體同時存在時，核心自動選一個，使用者也能改。',
-  problem: 'x86 上同時有 TSC、HPET、ACPI PM timer，品質差很多。arm SoC 上也可能有不只一個。核心不能寫死。' })
+  goal: '多個時間硬體同時存在時，kernel 自動選一個，使用者也能改。',
+  problem: 'x86 上同時有 TSC、HPET、ACPI PM timer，品質差很多。arm SoC 上也可能有不只一個。kernel 不能寫死。' })
 .p('每個 clocksource 帶一個 <code>rating</code>。清單依 rating 由高到低排，選第一個合格的：')
 .code({ file: 'kernel/time/clocksource.c', fn: 'static struct clocksource *clocksource_find_best(bool oneshot, bool skipcur)', focus: {
   loop: 'list_for_each_entry(cs, &clocksource_list, list) {', hres: 'if (oneshot && !(cs->flags & CLOCK_SOURCE_VALID_FOR_HRES))', win: 'return cs;' } })

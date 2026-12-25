@@ -121,7 +121,7 @@ P.chapter({ series: __dirname + '/series.json', n: 6 })
 .section('讓排程政策能在執行時換掉', {
   goal: '用 BPF 程式實作排程器，寫錯時系統自己退回。',
   problem: '改 fair.c 要重編、重開機，出錯會當機。不同工作負載想要不同策略。要讓外部程式決定，又不能讓它毀掉系統。' })
-.p('<code>sched_ext</code> 是優先序在 fair 之下的類別。BPF 程式填一張 <code>struct sched_ext_ops</code> 回呼表（用 <code>struct_ops</code> 機制）。預設載入後接管所有一般 task，也能只接管標成 <code>SCHED_EXT</code> 的。')
+.p('<code>sched_ext</code> 是優先序在 fair 之下的類別。BPF 程式填一張 <code>struct sched_ext_ops</code> callback 表（用 <code>struct_ops</code> 機制）。預設載入後接管所有一般 task，也能只接管標成 <code>SCHED_EXT</code> 的。')
 .code({ file: H, fn: 'static inline const struct sched_class *next_active_class(const struct sched_class *class)', focus: { inc: 'class++;', ret: 'return class;' }, note: '灰色部分 B1 沒有編譯進去。' })
 .p('全部接管時跳過 fair，沒載入時跳過 ext。兩個判斷都用 static key，不載入 BPF 排程器就幾乎沒有成本。安全網：有錯誤、或某個可跑 task 太久沒跑到（watchdog），就中止 BPF 排程器，task 全部回到 fair。')
 .conclude('<b>手法：可插拔策略要配一個不依賴插件的退路。</b>',

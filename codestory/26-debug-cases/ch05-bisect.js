@@ -27,12 +27,12 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
 .code({ file: T, fn: 'if ! make -C "$kb" M="$w"', end: 'grep -q \'ringlog-test: PASS\' "$w/boot.log"', title: 'test.sh（節錄：判定）', focus: { s: 'exit 125', b: 'grep -qE \'BUG:|WARNING:|Internal error\' "$w/boot.log" && exit 1', n: 'grep -q \'ringlog-test: done\' "$w/boot.log" || exit 255' } })
 .fig({ type: 'table', id: 'rc', title: '結束碼的意思', cols: ['結束碼', 'git 的反應', '本例什麼時候'], rows: [
   { cells: ['0', 'good', '看到 PASS'] },
-  { cells: ['1–127（125 除外）', 'bad', '看到 FAIL，或核心自己報錯'] },
+  { cells: ['1–127（125 除外）', 'bad', '看到 FAIL，或 kernel 自己報錯'] },
   { cells: ['125', '跳過這個版本', 'module 編不起來'], cls: 'hot' },
   { cells: ['128 以上', '整個 bisect 中止', 'kernel build 不在、測試沒跑完'], cls: 'bad' } ] })
 .p('126 和 127 也算 bad（見 <code>man git-bisect</code> 的 <code>Bisect run</code> 一節）。shell 用它們表示「找到了檔案但不能執行」和「找不到指令」，所以腳本裡打錯一個指令名，就可能把好版本判成壞的。')
 .p('卡死要另外想。本例的版本若開機後卡住，<code>timeout 120</code> 殺掉 QEMU，紀錄沒有 <code>done</code> 也沒有 <code>BUG:</code>，腳本回 255，bisect 中止。這是刻意的：腳本分不出是 kernel 卡死還是環境出事，寧可停下來讓人看紀錄。如果你追的症狀<b>就是</b>卡死，要改腳本：確認開機成功（例如先印一行開始標記），之後逾時回 1。')
-.p('順序也有講究。先看有沒有 <code>BUG:</code>：核心 panic 的紀錄沒有 <code>done</code>，但它是明確的 bad。之後才用 <code>done</code> 判斷環境。用 <code>B2</code> 跑，是讓「沒改變輸出、但踩壞記憶體」的版本也能被判成 bad。')
+.p('順序也有講究。先看有沒有 <code>BUG:</code>：kernel panic 的紀錄沒有 <code>done</code>，但它是明確的 bad。之後才用 <code>done</code> 判斷環境。用 <code>B2</code> 跑，是讓「沒改變輸出、但踩壞記憶體」的版本也能被判成 bad。')
 .p('<code>test.sh</code> 要放在 repo <b>外面</b>。bisect 一直 checkout 舊版本，放在裡面的腳本會跟著變回舊版，或根本不存在。')
 .conclude('<b>0 好、1 壞、125 跳過、128 以上中止</b>。腳本要能分辨「產品壞了」和「我壞了」。',
   { proof: '讓腳本直接 <code>exit 255</code>，git 印 <code>error: bisect run failed: exit code 255 … is &lt; 0 or &gt;= 128</code> 後停止。', cite: ['Documentation/admin-guide/bug-bisect.rst', 'bisection a later change resolves. In such cases run ``git bisect skip`` and'] })
@@ -66,7 +66,7 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
   { cells: ['<code>seq &amp; 5</code>', '0', '1', '0', '1', '4', '5', '4', '5'], cls: 'bad' } ] })
 .p('<code>5</code> 的二進位是 <code>101</code>，中間那一位永遠被遮掉，格子 2、3 從來沒被寫。前面 <code>fd07d30</code> 把容量從 8 改成 6，單獨看完全正確。<b>兩個各自合理的改動合起來才壞</b>。bisect 指的是後者，因為行為在那裡改變。')
 .p('所以拿到答案後不要直接 <code>git revert</code>。要先說出被打破的假設。這裡有兩個方向：把 <code>ring_slot()</code> 改回取餘數；或把容量改回 2 的次方，那會推翻一個刻意的省記憶體決定。如果堅持用遮罩，應該加 <code>BUILD_BUG_ON(!is_power_of_2(RING_SIZE))</code>，讓下一次改容量的人在編譯時就知道。')
-.aside('<p>在 kernel 樹上做 bisect 方法相同，一步貴很多：每個版本要編核心、開機。先用 <code>make localmodconfig</code> 之類的方式縮小 config，並用 <code>git bisect log</code> 留下紀錄，走錯時可以 <code>git bisect replay</code> 回到錯之前。問題不是每次都重現時，一個版本要跑多次才能判 good。</p>', { kind: 'deep' })
+.aside('<p>在 kernel 樹上做 bisect 方法相同，一步貴很多：每個版本要編 kernel、開機。先用 <code>make localmodconfig</code> 之類的方式縮小 config，並用 <code>git bisect log</code> 留下紀錄，走錯時可以 <code>git bisect replay</code> 回到錯之前。問題不是每次都重現時，一個版本要跑多次才能判 good。</p>', { kind: 'deep' })
 .conclude('<b>bisect 回答「哪裡開始不同」，不回答「誰寫錯」</b>。原因要自己讀。',
   { proof: '<code>v1.0</code> 到 <code>7def265</code> 之間的測試版本全部 PASS，從 <code>7f3303c</code> 起 FAIL。', cite: ['Documentation/admin-guide/bug-bisect.rst', 'consider to be working and broken, which Git calls \'good\' and \'bad\'::'] })
 
@@ -86,7 +86,7 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
 
 .section('判錯一步時不必從頭來', {
   goal: '能回到錯誤發生之前，只重做後面的步驟。',
-  problem: '十幾步的 bisect，每步要編核心和開機。做到第八步才發現第六步判錯了。' })
+  problem: '十幾步的 bisect，每步要編 kernel 和開機。做到第八步才發現第六步判錯了。' })
 .p('<code>git bisect log</code> 把每一步的判定寫成指令。存成檔案、刪掉錯的那幾行、再 <code>replay</code>：')
 .p('<pre>$ git bisect log | grep -v \'^#\' &gt; log\ngit bisect start \'main\' \'v1.0\'\ngit bisect skip 8f6a344…\ngit bisect good 1bdc6d4…\ngit bisect bad  03ad73e…\ngit bisect bad  7f3303c…      &lt;- 假設從這裡開始不信\ngit bisect good 7def265…\n$ head -n -2 log &gt; log2; git bisect replay log2\n…\nBisecting: 1 revision left to test after this (roughly 1 step)\n[7f3303c…] ringlog: use a mask instead of modulo in ring_slot()</pre>')
 .p('replay 之後停在還沒判定的版本，重測這一個就好。這份 log 也該附在 bug 回報裡，別人能檢查你的每一步。16 個 commit 大約 4 步；步數隨 commit 數的對數成長，幾千個 commit 也只要十幾步。')

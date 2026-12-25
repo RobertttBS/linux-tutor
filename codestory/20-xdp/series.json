@@ -1,8 +1,8 @@
 {
   "title": "Ch20 XDP 與 AF_XDP",
   "subtitle": "在 driver 裡就決定封包命運，又不把整張網卡交出去",
-  "gist": "在建立 sk_buff 之前先跑一段驗證過的程式：丟掉、送回、轉走，或直接放進 user space 跟核心共用的緩衝區。",
-  "intro": "<p>完整的 network stack 要為每個封包配置 <code>sk_buff</code>、跑協定層、放進 socket。丟棄攻擊流量或做負載平衡時，這些工作大多白做。XDP 把一段 eBPF 程式插在 driver 的收包迴圈裡。AF_XDP 再讓 user space 和 driver 共用緩衝區。</p><p>本章的內容分三種驗證方式，讀的時候請分清楚：</p><ul><li><b>在 QEMU 的 <code>virtio_net</code> 上實跑</b>：native XDP、AF_XDP copy 模式，以及 zero-copy 的 bind 結果。</li><li><b>在 <code>veth</code> 上實跑</b>：native 和 generic XDP、<code>XDP_TX</code>、redirect、cpumap、RX metadata kfunc。</li><li><b>只讀原始碼，未在硬體上執行</b>：所有 mlx5 路徑。QEMU 沒有 mlx5 硬體。zero-copy 的收送也只讀了碼，原因在第 5 回。</li></ul><p><code>sk_buff</code>、NAPI、GRO 是 Ch18 的內容，本章直接使用。eBPF verifier 是 Ch21 的內容。版本是 Linux 7.4、arm64。</p>",
+  "gist": "在建立 sk_buff 之前先跑一段驗證過的程式：丟掉、送回、轉走，或直接放進使用者空間跟 kernel 共用的緩衝區。",
+  "intro": "<p>完整的 network stack 要為每個封包配置 <code>sk_buff</code>、跑協定層、放進 socket。丟棄攻擊流量或做負載平衡時，這些工作大多白做。XDP 把一段 eBPF 程式插在 driver 的收包迴圈裡。AF_XDP 再讓使用者空間和 driver 共用緩衝區。</p><p>本章的內容分三種驗證方式，讀的時候請分清楚：</p><ul><li><b>在 QEMU 的 <code>virtio_net</code> 上實跑</b>：native XDP、AF_XDP copy 模式，以及 zero-copy 的 bind 結果。</li><li><b>在 <code>veth</code> 上實跑</b>：native 和 generic XDP、<code>XDP_TX</code>、redirect、cpumap、RX metadata kfunc。</li><li><b>只讀原始碼，未在硬體上執行</b>：所有 mlx5 路徑。QEMU 沒有 mlx5 硬體。zero-copy 的收送也只讀了碼，原因在第 5 回。</li></ul><p><code>sk_buff</code>、NAPI、GRO 是 Ch18 的內容，本章直接使用。eBPF verifier 是 Ch21 的內容。版本是 Linux 7.4、arm64。</p>",
   "variant": "Linux 7.4（87b69755cfd3），arm64，build B3：CONFIG_XDP_SOCKETS、CONFIG_VIRTIO_NET、CONFIG_VETH、CONFIG_PAGE_POOL、CONFIG_MLX5_CORE_EN 開啟；CONFIG_PREEMPT_RT、CONFIG_DEBUG_NET 未開。QEMU TCG，2 vCPU，1 GiB。",
   "map": {
     "type": "flow",
@@ -117,7 +117,7 @@
         "XDP 的輸入是四個指標加一個佇列資訊，不含任何協定狀態。",
         "改 XDP driver 時的規則：每條失敗路徑都要收回 buffer，而且要留下可觀察的紀錄（tracepoint 或統計）。",
         "只有 native 模式在 sk_buff 之前執行。generic 模式跑在 stack 入口。",
-        "手法：讀側靠執行環境（softirq）提供 RCU 保護，寫側換指標後等一個 grace period。",
+        "手法：讀側靠執行環境（softirq）提供 RCU 保護，寫側換指標後等一個寬限期。",
         "常見錯誤：只檢查一次固定長度，之後用變動的 offset 讀下一層 header。每一次用新的 offset 都要重新跟 data_end 比。"
       ]
     },
@@ -164,17 +164,17 @@
     {
       "n": 4,
       "slug": "af-xdp",
-      "title": "跟 user space 共用緩衝區",
-      "goal": "讓封包不經過 socket buffer 就到 user space，收送都只搬 descriptor。",
+      "title": "跟使用者空間共用緩衝區",
+      "goal": "讓封包不經過 socket buffer 就到使用者空間，收送都只搬 descriptor。",
       "done": "你能說出四個 ring 誰生產誰消費，並跟著一個封包走完 copy 模式的收和送。",
       "predict": {
-        "q": "user space 和核心共用一塊緩衝區。要幾個 ring 才能在不加鎖的情況下完成收和送？",
+        "q": "使用者空間和 kernel 共用一塊緩衝區。要幾個 ring 才能在不加鎖的情況下完成收和送？",
         "a": "四個。收和送各要兩個方向：交出空 buffer（fill）、拿回收到的（rx）、交出要送的（tx）、拿回送完的（completion）。每個 ring 只有一個生產者和一個消費者。"
       },
       "status": "written",
       "minutes": 15,
       "conclusions": [
-        "buffer 的所有權跟著 descriptor 走：放進 fill 或 TX 之後，user space 不該再碰，直到它從 RX 或 CQ 回來。",
+        "buffer 的所有權跟著 descriptor 走：放進 fill 或 TX 之後，使用者空間不該再碰，直到它從 RX 或 CQ 回來。",
         "手法：單生產者單消費者 ring 加 acquire/release，再把兩端索引分到不同 cache line。",
         "一個（裝置、佇列）對一組 fill/completion ring。多佇列就各開 socket。",
         "copy 模式是「一次複製、批次公布」。fill ring 供不上時靜默丟包，只有 XDP_STATISTICS 看得到。",
@@ -188,11 +188,11 @@
       "goal": "拿掉收包時的那一次複製，並知道什麼條件下拿不掉。",
       "done": "你能列出 zero-copy 的條件，並解釋本章的 QEMU 環境為什麼 bind 失敗。",
       "predict": {
-        "q": "driver 宣告支援 zero-copy。user space 不加任何旗標 bind，一定會拿到 zero-copy 嗎？",
-        "a": "不一定。driver 拒絕時核心默默退回 copy 模式。要用 getsockopt(XDP_OPTIONS) 查，或用 XDP_ZEROCOPY 旗標讓它直接失敗。"
+        "q": "driver 宣告支援 zero-copy。使用者空間不加任何旗標 bind，一定會拿到 zero-copy 嗎？",
+        "a": "不一定。driver 拒絕時 kernel 默默退回 copy 模式。要用 getsockopt(XDP_OPTIONS) 查，或用 XDP_ZEROCOPY 旗標讓它直接失敗。"
       },
       "status": "written",
-      "minutes": 16,
+      "minutes": 17,
       "conclusions": [
         "zero-copy 把 fill ring 變成網卡的 buffer 來源。user 不補 fill ring，網卡就沒有地方收。",
         "改 buffer 來源前先停佇列、重置硬體 ring、收回所有舊 buffer。",
@@ -226,6 +226,6 @@
   "lab": {
     "title": "不把 frame 還回 fill ring 會怎樣",
     "html": "<p><code>apps/ch20-lab/xsklab.c</code> 的 RX 端每收一個 reply，就把那塊 chunk 放回 fill ring。總共送 40 個 ARP request，RX 用的 chunk 有 16 塊。先猜：拿掉「放回去」那一步，會收到幾個？<code>XDP_STATISTICS</code> 的哪個欄位會增加？</p><pre>apps/ch20-lab/build.sh\napps/ch20-lab/run.sh copy\napps/ch20-lab/run.sh norefill</pre><p>VM 缺工具時先裝：<code>sudo apt-get install -y clang libbpf-dev libelf-dev zlib1g-dev libzstd-dev</code>。</p><p>想再多試一組：<code>apps/ch20-lab/run.sh zc</code> 和 <code>apps/ch20-lab/run.sh zc iommu</code>，比較兩次的 errno。</p>",
-    "answer": "<pre>ch20 送 40 收 40  rx_dropped=0 rx_ring_full=0 fill_ring_empty=0\nch20 送 40 收 16（不補 fill ring）  rx_dropped=24 rx_ring_full=0 fill_ring_empty=24</pre><p>16 塊 chunk 用完後，核心拿不到地方放資料。之後的 24 個 reply 被丟掉，<code>rx_dropped</code> 和 <code>rx_fill_ring_empty_descs</code> 各加 24。沒有任何系統呼叫回報錯誤，只能靠統計看出來。</p>"
+    "answer": "<pre>ch20 送 40 收 40  rx_dropped=0 rx_ring_full=0 fill_ring_empty=0\nch20 送 40 收 16（不補 fill ring）  rx_dropped=24 rx_ring_full=0 fill_ring_empty=24</pre><p>16 塊 chunk 用完後，kernel 拿不到地方放資料。之後的 24 個 reply 被丟掉，<code>rx_dropped</code> 和 <code>rx_fill_ring_empty_descs</code> 各加 24。沒有任何系統呼叫回報錯誤，只能靠統計看出來。</p>"
   }
 }

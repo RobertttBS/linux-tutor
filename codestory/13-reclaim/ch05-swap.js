@@ -51,7 +51,7 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
 .p('<code>try_to_unmap()</code>（Ch12 的反向映射）走訪每個 PTE。對有 swap 座位的 anon folio：')
 .code({ file: 'mm/rmap.c', fn: 'static bool ttu_anon_swapbacked_folio(struct vm_area_struct *vma,', focus: {
     dup: 'if (folio_dup_swap(folio, page) < 0)', a: 'dec_mm_counter(mm, MM_ANONPAGES);', s: 'inc_mm_counter(mm, MM_SWAPENTS);', set: 'set_pte_at(mm, address, ptep,' } })
-.p('PTE 的 valid 位元是 0，其餘位元裝著 <code>swp_entry_t</code>。硬體看到 invalid 就缺頁；核心看到內容就知道是哪一槽。每多一個這樣的 PTE，槽的使用次數加 1。行程的帳從 RSS 移到 swap。')
+.p('PTE 的 valid 位元是 0，其餘位元裝著 <code>swp_entry_t</code>。硬體看到 invalid 就缺頁；kernel 看到內容就知道是哪一槽。每多一個這樣的 PTE，槽的使用次數加 1。行程的帳從 RSS 移到 swap。')
 .p('全部 unmap 完，<code>pageout()</code> 才呼叫 <code>swap_writeout()</code>：')
 .code({ file: 'mm/page_io.c', fn: 'int swap_writeout(struct swap_io_ctx *ctx, struct folio *folio)', title: 'swap_writeout()（節錄：三種不寫裝置的情況和寫出）', from: 'if (folio_free_swap(folio))', to: '__swap_writeout(ctx, folio);',
   skip: [['rcu_read_lock();', 'rcu_read_unlock();', ]],
@@ -107,7 +107,7 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
 .p('換入之後要不要順手放掉 swap cache，也是一個取捨：')
 .code({ file: 'mm/memory.c', fn: 'static inline bool should_try_to_free_swap(struct swap_info_struct *si,', focus: {
     fast: 'if (data_race(si->flags & SWP_SYNCHRONOUS_IO))', full: 'if (mem_cgroup_swap_full(folio) || (vma->vm_flags & VM_LOCKED) ||', wr: 'return (fault_flags & FAULT_FLAG_WRITE) && exclusive;' } })
-.p('留著：下次回收不必重寫（內容沒變時）。放掉：省 swap 空間。快的裝置、swap 用掉一半以上（核心就當成快滿）、頁被 mlock、或馬上要寫（裝置上那份會過期）時放掉。')
+.p('留著：下次回收不必重寫（內容沒變時）。放掉：省 swap 空間。快的裝置、swap 用掉一半以上（kernel 就當成快滿）、頁被 mlock、或馬上要寫（裝置上那份會過期）時放掉。')
 .aside('<p>寫會碰 swap entry 的程式（自己走 page table 的那種）要記得：非 present 的 PTE 可能是 swap、migration、poison 等不同種類。先用 <code>softleaf_from_pte()</code> 分型，不要直接當成 swap。複製一個 swap PTE 要加次數，清掉要減次數。</p>', { kind: 'warn' })
 .conclude('<b>手法：兩種持有者分開記（次數與型別），兩邊都歸零才釋放。</b>',
   { proof: '原始碼。fork 後父子共用槽的次數變化沒有量，未確認：查法是在 <code>swap</code> 測試裡換出後 <code>fork()</code>，比較 <code>SwapFree</code> 在父子各自讀回前後的值。', cite: ['mm/swap_state.c', 'if (!folio_swapped) {'] })

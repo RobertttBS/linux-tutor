@@ -100,14 +100,14 @@ P.chapter({ series, n: 6 })
 
 .section('抓出漏掉取消的延遲工作', {
   goal: 'devm 放掉記憶體之前，沒有任何東西還指向它。',
-  problem: '自動歸還只管清單上的東西。排出去的 <code>delayed_work</code>、註冊到別的子系統的回呼、其他執行緒持有的指標都不在清單上。' })
+  problem: '自動歸還只管清單上的東西。排出去的 <code>delayed_work</code>、註冊到別的子系統的 callback、其他 thread 持有的指標都不在清單上。' })
 .p('<code>uaf.c</code> 的 probe 只有這幾行。<code>fixed=0</code> 時沒有人取消工作：')
 .p('<pre>priv = devm_kzalloc(&amp;pdev-&gt;dev, sizeof(*priv), GFP_KERNEL);\nif (fixed)\n    devm_delayed_work_autocancel(&amp;pdev-&gt;dev, &amp;priv-&gt;poll, uaf_poll);\nelse\n    INIT_DELAYED_WORK(&amp;priv-&gt;poll, uaf_poll);\nschedule_delayed_work(&amp;priv-&gt;poll, msecs_to_jiffies(500));</pre>')
 .code({ file: 'include/linux/devm-helpers.h', fn: 'static inline int devm_delayed_work_autocancel(struct device *dev', focus: { init: 'INIT_DELAYED_WORK(w, worker);', add: 'return devm_add_action(dev, devm_delayed_work_drop, w);' } })
 .p('取消動作<b>在配置記憶體之後登記</b>，所以解除時先取消（<code>cancel_delayed_work_sync</code> 會等正在跑的 work 結束），才釋放記憶體。')
 .p('在 <code>B1</code> 上漏掉取消什麼都不會說。在 <code>B2</code> 上 KASAN 指出三個位置：')
 .p('<pre>BUG: KASAN: slab-use-after-free in __run_timer_base+0x964/0x988\nWrite of size 8 ...\nCall trace: ... __run_timer_base  run_timer_softirq  handle_softirqs ...\nAllocated by task 76:  devm_kmalloc  uaf_probe  platform_probe  really_probe\nFreed by task 76:      kfree  dr_node_free  release_nodes  devres_release_all\n                       device_unbind_cleanup  platform_device_unregister</pre>')
-.p('讀法：第一段是<b>誰在踩</b>（timer 核心，因為 timer 還在 wheel 上），第二段是這塊記憶體<b>是誰配的</b>，第三段是<b>誰放掉的</b>。第三段是 <code>devres_release_all</code> 就知道是 devm 釋放、driver 還留著指向它的東西。')
+.p('讀法：第一段是<b>誰在踩</b>（timer kernel，因為 timer 還在 wheel 上），第二段是這塊記憶體<b>是誰配的</b>，第三段是<b>誰放掉的</b>。第三段是 <code>devres_release_all</code> 就知道是 devm 釋放、driver 還留著指向它的東西。')
 .p('對照兩種情形，看 <code>priv</code> 釋放的時候，timer 是不是還掛著：')
 .fig({ type: 'timeline', id: 'uaf', title: '記憶體先走，timer 還在等', alt: '沒有取消時，unbind 放掉 priv，500 毫秒後 timer 到期寫進已釋放的記憶體；有登記取消時，先取消 timer 再釋放 priv',
   width: 390, height: 306, legend: '不按比例。delayed_work 裡有一個 timer，到期才排 work；它就放在 priv 裡面，所以 priv 釋放後，timer 自己也在已釋放的記憶體上。',
@@ -138,7 +138,7 @@ P.chapter({ series, n: 6 })
 .p('差別只在清單上有沒有「取消」這一筆：有，倒著還時就會先執行它，再釋放 <code>priv</code>。')
 .p('改 driver 時的檢查清單：')
 .fig({ type: 'table', id: 'rules', title: '解除前必須停掉的東西', cols: ['來源', '怎麼收'], rows: [
-  { cells: ['中斷', '<code>devm_request_irq</code>，但注意它跟手動清理的相對順序'] }, { cells: ['work、delayed_work、timer', '<code>devm_delayed_work_autocancel</code> 或自己掛 action，且<b>登記在中斷之前</b>，讓它在中斷釋放之後才執行'] }, { cells: ['註冊到子系統的回呼', '用該子系統的 <code>devm_*_register</code>，或在 <code>remove</code> 反註冊'] }, { cells: ['被使用者空間打開的檔案', '引用計數保命，不能靠 devm'] } ] })
+  { cells: ['中斷', '<code>devm_request_irq</code>，但注意它跟手動清理的相對順序'] }, { cells: ['work、delayed_work、timer', '<code>devm_delayed_work_autocancel</code> 或自己掛 action，且<b>登記在中斷之前</b>，讓它在中斷釋放之後才執行'] }, { cells: ['註冊到子系統的 callback', '用該子系統的 <code>devm_*_register</code>，或在 <code>remove</code> 反註冊'] }, { cells: ['被使用者空間打開的檔案', '引用計數保命，不能靠 devm'] } ] })
 .p('<code>devm-helpers.h</code> 的檔頭註解指出混用的典型坑：中斷用 devm，工作佇列在 <code>remove</code> 手動清。<code>remove</code> 跑完到中斷真的被釋放之間，中斷還能再排一個沒人取消的 work。', { cite: ['include/linux/devm-helpers.h', 'Thus mixing devm and manual resource management can easily cause problems'] })
 .conclude('<b>手法：一個 driver 裡，清理要嘛全走 devm，要嘛明確知道兩者的先後</b>；改完用 KASAN 跑一次 unbind。',
   { proof: '<code>tools/vm.sh apps/ch15-lab/lab.sh uaf b2</code> 印出上面的 KASAN 報告；<code>uaf-fixed b2</code> 只有 <code>ch15</code> 的訊息，沒有 <code>BUG:</code>（<code>apps/ch15-lab/output-uaf-fixed-b2.txt</code>）。' })

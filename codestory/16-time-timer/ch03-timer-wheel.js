@@ -97,7 +97,7 @@ P.chapter({ series, n: 3 })
 
 .section('把到期工作挪出硬中斷', {
   goal: 'tick 中斷裡只做一次比較；callback 在 softirq 執行，執行時不持有 base 的鎖。',
-  problem: '一次可能有很多支到期，callback 的長短核心管不了。在硬中斷裡跑會拖住所有中斷。callback 又常常要重新排自己，拿著鎖呼叫就死結。' })
+  problem: '一次可能有很多支到期，callback 的長短 kernel 管不了。在硬中斷裡跑會拖住所有中斷。callback 又常常要重新排自己，拿著鎖呼叫就死結。' })
 .p('每個 tick，<code>run_local_timers()</code> 只比較 <code>jiffies</code> 和 <code>next_expiry</code>，有到期才舉起 <code>TIMER_SOFTIRQ</code>。實際執行在這裡：')
 .code({ file: F, fn: 'static void expire_timers(struct timer_base *base, struct hlist_head *head)', focus: {
   run: 'base->running_timer = timer;', det: 'detach_timer(timer, true);', irqsafe: 'if (timer->flags & TIMER_IRQSAFE) {', un: 'raw_spin_unlock_irq(&base->lock);', call: { has: 'call_timer_fn(timer, fn, baseclk);', near: 1800 }, re: { has: 'raw_spin_lock_irq(&base->lock);', near: 1801 } } })
@@ -116,7 +116,7 @@ P.chapter({ series, n: 3 })
 .p('比較兩種拆法，物件被釋放時 callback 跑完了沒有：')
 .fig({ type: 'timeline', id: 'gone', title: '拿掉不等於停下，要等 callback 跑完才能釋放',
   alt: '兩組時間軸。timer_delete 馬上返回，kfree 之後 CPU 1 的 callback 還在用物件；timer_shutdown_sync 等 callback 跑完才返回，之後 kfree 是安全的',
-  width: 390, height: 300, legend: '不按比例。拆除開始時，callback 已經在 CPU 1 上執行。畫的是一般核心；RT 核心改成睡著等。',
+  width: 390, height: 300, legend: '不按比例。拆除開始時，callback 已經在 CPU 1 上執行。畫的是一般 kernel；RT kernel 改成睡著等。',
   items: {
     t1: L(6, 16, '錯：用 timer_delete()'), l1: L(6, 50, 'CPU 1'), a: bar(56, 236, 50, 'callback 用著物件', 'accent'), a2: bar(236, 384, 50, '已經放掉，還在用', 'red'),
     l2: L(6, 92, 'CPU 0'), b: bar(110, 176, 92, 'delete'), b2: bar(180, 236, 92, 'kfree', 'red'), r1: L(6, 126, 'delete 只管串列，馬上回來。物件被放掉了。', { tone: 'red' }),
@@ -126,7 +126,7 @@ P.chapter({ series, n: 3 })
 .p('<code>timer_delete_sync()</code> 也會等，差在它不擋之後的重新排入：')
 .fig({ type: 'table', id: 'del', cols: ['函式', '等 callback 跑完', '擋住重新排入'], rows: [
   { cells: ['<code>timer_delete()</code>', '否', '否'] }, { cells: ['<code>timer_delete_sync()</code>', '是', '否'] }, { cells: ['<code>timer_shutdown_sync()</code>', '是', '是'], cls: 'ok' } ] })
-.p('使用 <code>_sync</code> 版本有兩條規則。第一，不能持有 callback 也要拿的鎖，否則互等。第二，不能在硬中斷裡呼叫，除非 timer 帶 <code>TIMER_IRQSAFE</code>。開 <code>CONFIG_LOCKDEP</code> 時，核心用一個假的鎖把「持鎖呼叫 sync」和「callback 裡拿那把鎖」連起來，讓 lockdep 能報錯。')
+.p('使用 <code>_sync</code> 版本有兩條規則。第一，不能持有 callback 也要拿的鎖，否則互等。第二，不能在硬中斷裡呼叫，除非 timer 帶 <code>TIMER_IRQSAFE</code>。開 <code>CONFIG_LOCKDEP</code> 時，kernel 用一個假的鎖把「持鎖呼叫 sync」和「callback 裡拿那把鎖」連起來，讓 lockdep 能報錯。')
 .aside('<p>為什麼連「跟這支 timer 無關」的鎖也可能出事：你持有一把鎖 L 等 callback 結束；callback 那顆 CPU 被中斷打斷，中斷處理要拿 L；中斷不返回，callback 就不會結束。原始碼在 <code>timer_delete_sync()</code> 的註解畫了這張時序。這和 Ch8 第 3 回那張死結圖是同一類問題：等鎖的人打斷了別人，被打斷的人就沒機會往下走；只是那裡一顆 CPU 就會卡住，這裡是兩顆 CPU 互等。</p>', { kind: 'deep' })
 .conclude('<b>手法：拆除分三步想：拿掉、等執行中的、擋住新的。</b>物件要釋放就用 <code>timer_shutdown_sync()</code>。',
   { proof: '<code>apps/ch16-lab</code> 每支 timer 用完都呼叫 <code>timer_shutdown_sync()</code> 再卸載。', cite: [F, 'otherwise this function is meaningless. It must not be called from'] })
