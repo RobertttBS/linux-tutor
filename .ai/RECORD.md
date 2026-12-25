@@ -35,7 +35,7 @@ Current blocking issue: 無
 - [x] 搬架構、改掉 Zephyr 字樣、圖轉文字、動畫控制、進度標記的程式
 - [x] 測試、審題關卡、文件
 - [x] Ch2 第 1 回範本（題庫、審題、注入、CLI 走完一堂課）
-- [ ] 26 章題庫。完成的章：2、3、5、8、22、25
+- [ ] 26 章題庫。完成的章：1、2、3、5、8、22、25
 - [ ] 全部頁面 1440、390 檢查；模擬學生試用；pm-review；PARITY 逐項驗收；完工前再看 Zephyr 有沒有新改動
 
 決定（都可以改）：
@@ -49,6 +49,8 @@ Current blocking issue: 無
 - 整體進度放 `codestory/index.html`，不放 README，因為 GitHub 的 README 不能跑 script。
 
 發現的教材問題（不改正文，只記錄）：
+- 13-5 第 1 節表格（少條件）：「全機回收且 file 頁快沒了 → 只掃 anon」，還要 inactive anon 夠多才成立（`mm/vmscan.c` 2551–2561）。
+- 10-5 第 6 節（少條件，審題者查）：「Tree SRCU 一開始沒有樹」預設只適用於少於 128 顆 CPU（`kernel/rcu/srcutree.c` 2463–2470）。
 - **1-1 第 5 節（少條件）**：「不一致時不當機，只是警告」只適用於 CPU 沒有 VHE、kernel 在 EL1。有 VHE 而各 CPU 進入層不一致時，照原始碼會 panic（`arch/arm64/kernel/cpufeature.c` 2481–2484、3595–3602；沒有實測）。
 - 1-4 第 1 節（可更精確）：沒有 read 函式時，`-EINVAL` 其實更早在 `FMODE_CAN_READ` 檢查就回傳（`fs/read_write.c:540`）。
 - 2-5 第 2 節（不是錯，不夠完整）：找空位只寫 `mas_empty_area()`，原始碼另有由高往低找的 `mas_empty_area_rev()`（`mm/vma.h:689`）。

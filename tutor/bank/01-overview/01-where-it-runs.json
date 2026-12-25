@@ -1,0 +1,467 @@
+{
+  "page": "codestory/01-overview/01-where-it-runs.html",
+  "title": "kernel 在哪一層跑",
+  "vocab": ["Linux", "kernel", "arm64", "exception level", "EL0", "EL1", "EL2", "svc", "hvc", "eret", "系統呼叫", "例外向量", "sys_call_table", "vfs_read", "hyp stub", "VHE", "KVM", "hypervisor", "finalise_el2", "access_ok", "copy_to_user", "__user", "spinlock", "bootloader", "韌體"],
+  "sections": [
+    {
+      "n": 1,
+      "title": "讓 user 程式只能從一個門進來",
+      "probe": {
+        "id": "s1-probe",
+        "q": "系統呼叫和缺頁都會讓 CPU 從使用者程式進到 kernel。你覺得剛進來的時候，kernel 怎麼知道這次是哪一種？",
+        "options": [
+          {
+            "text": "看使用者程式事先傳進來的一個參數",
+            "level": "misconception",
+            "reply": "缺頁的時候，程式沒有打算進 kernel，也就沒有機會傳參數。往下看是誰留下這個資訊。"
+          },
+          {
+            "text": "CPU 會記下進來的原因，kernel 去讀",
+            "level": "solid",
+            "reply": "對。往下讀時留意：知道是系統呼叫之後，kernel 還需要知道什麼？"
+          },
+          {
+            "text": "兩種各走不同的入口，不必再分辨",
+            "level": "partial",
+            "reply": "入口確實有分，例如從哪一層進來。但這兩種走的是同一個函式。往下看它第一步讀了什麼。"
+          },
+          {
+            "text": "不確定",
+            "level": "unsure",
+            "reply": "先想一個問題：缺頁發生的那一刻，最清楚原因的是使用者程式、kernel，還是 CPU？"
+          }
+        ],
+        "evidence": ["C 程式接手的第一個函式先讀 esr_el1，看進來的原因", "缺頁也走這個函式，只是原因碼不同。"]
+      },
+      "confirm": [
+        {
+          "id": "s1-c1",
+          "q": "使用者程式把 x8 設成一個比 `sys_call_table` 長度還大的號碼，再執行 svc。kernel 會怎麼處理？",
+          "options": [
+            {
+              "text": "CPU 發現號碼不對，svc 進不了 kernel",
+              "misconception": "以為 CPU 認得系統呼叫的號碼",
+              "why": "號碼的意義是 kernel 定的，CPU 不檢查它。svc 照樣進 kernel，由 `invoke_syscall()` 判斷。"
+            },
+            {
+              "text": "照號碼去表裡取，拿到表外的內容",
+              "misconception": "以為 kernel 直接拿使用者的數字當索引",
+              "why": "取值之前有一個 if，先比較號碼和表的長度。超出範圍就不會走到取值那一行。"
+            },
+            {
+              "text": "先比較長度，不查表，改走另一條路",
+              "correct": true,
+              "why": "號碼沒有小於表的長度，所以走 else，由 `do_ni_syscall()` 處理。使用者給的數字要先檢查，才能當索引。"
+            },
+            {
+              "text": "把號碼縮到範圍內，執行最後一個呼叫",
+              "misconception": "把範圍檢查想成自動修正號碼",
+              "why": "超出範圍時走的是 else，不會挑一個別的系統呼叫來執行。那樣程式會做出沒有要求的事。"
+            }
+          ],
+          "evidence": ["先檢查號碼在範圍內，再用 array_index_nospec() 取值。", "if (likely(scno < sc_nr)) {", "ret = do_ni_syscall(regs, scno);"]
+        },
+        {
+          "id": "s1-c2",
+          "q": "某個號碼小於 `sys_call_table` 的長度，但 include 進來的清單沒有覆蓋到那一格。使用者程式用這個號碼執行 svc，會怎樣？",
+          "options": [
+            {
+              "text": "範圍檢查就把它擋下，不會去查表",
+              "misconception": "以為範圍檢查知道哪些號碼真的有人用",
+              "why": "檢查只比較號碼和表的長度。這個號碼比長度小，所以會通過。"
+            },
+            {
+              "text": "查表取到空指標，kernel 當場出錯",
+              "misconception": "以為沒寫到的格子就是空的",
+              "why": "整張表先填過一次，所以沒被覆蓋的格子裡也有一個可以呼叫的函式。"
+            },
+            {
+              "text": "往後找到下一個有內容的格子來執行",
+              "misconception": "以為查表會跳過沒有用到的格子",
+              "why": "查表就是拿號碼當索引取一格，沒有往後尋找的動作。"
+            },
+            {
+              "text": "通過檢查，呼叫到預先填好的那個函式",
+              "correct": true,
+              "why": "號碼在範圍內，所以會查表。那一格還留著最早填的 `__arm64_sys_ni_syscall`，意思是沒有這個系統呼叫。"
+            }
+          ],
+          "evidence": ["先全部填「沒有這個系統呼叫」，再用 include 進來的清單逐一覆蓋", "if (likely(scno < sc_nr)) {", "[0 ... __NR_syscalls - 1] = __arm64_sys_ni_syscall,"]
+        }
+      ],
+      "reteach": "想像一個只有一扇門的服務台。你不能走進辦公室找人，只能在門口交出一張號碼單。櫃台先看號碼有沒有超過最大號，再翻開對照表，看這個號碼歸誰處理。號碼和對照表是兩個步驟，要分開想。比喻到這裡為止：真正的對照表是一個函式指標陣列，查表只是取一格。",
+      "deeper": {
+        "q": "檢查過範圍之後，為什麼取值時還要用 `array_index_nospec()`？",
+        "a": "因為 CPU 會猜測執行：if 的結果還沒確定，就可能先往下取值。`array_index_nospec()` 讓 CPU 在猜測時也不能讀到陣列外面。"
+      }
+    },
+    {
+      "n": 2,
+      "title": "讓開機時不管在哪一層都走到一致的起點",
+      "probe": {
+        "id": "s2-probe",
+        "q": "bootloader 交棒時，CPU 可能停在 EL1，也可能停在 EL2。你覺得 kernel 最早的那段程式該怎麼應付？",
+        "options": [
+          {
+            "text": "直接當作 EL2，文件建議的就是它",
+            "level": "misconception",
+            "reply": "建議不等於保證，文件兩種都允許。往下讀時想：猜錯的時候，第一個出問題的會是什麼？"
+          },
+          {
+            "text": "編兩個映像，兩種進入方式各配一個",
+            "level": "partial",
+            "reply": "這樣能應付，但每台機器都得挑對映像。往下看同一個映像怎麼自己分辨。"
+          },
+          {
+            "text": "先讀出目前在哪一層，再分頭處理",
+            "level": "solid",
+            "reply": "對。往下讀時留意：兩條路做完之後，CPU 停在哪一層？"
+          },
+          {
+            "text": "不確定",
+            "level": "unsure",
+            "reply": "先想一個問題：CPU 有沒有辦法告訴程式「我現在在哪一層」？往下看第一條指令。"
+          }
+        ],
+        "evidence": ["mrs    x1, CurrentEL"]
+      },
+      "confirm": [
+        {
+          "id": "s2-c1",
+          "q": "韌體讓 CPU 停在 EL2。`init_kernel_el()` 剛做完，`finalise_el2` 還沒執行。這時 CPU 在哪一層？kernel 還有沒有辦法回到 EL2？",
+          "options": [
+            {
+              "text": "在 EL1，可以靠留在 EL2 的 stub 回去",
+              "correct": true,
+              "why": "降下去之前，先在 EL2 裝了一張小向量表。之後執行 hvc，CPU 就會進到那張表。"
+            },
+            {
+              "text": "在 EL1，已經放棄 EL2，回不去了",
+              "misconception": "以為降到 EL1 就失去 EL2",
+              "why": "離開前特地裝了 hyp stub，就是為了之後能回去。hvc 是回去的入口。"
+            },
+            {
+              "text": "還在 EL2，這個函式只記錄不切換",
+              "misconception": "以為 init_kernel_el 只是讀出目前的層",
+              "why": "它不只讀 CurrentEL。EL2 那條路的最後是 eret，會讓 CPU 降到 EL1。"
+            },
+            {
+              "text": "還在 EL2，要等 MMU 打開後才會降下去",
+              "misconception": "把切換權限層和打開 MMU 的順序弄反",
+              "why": "降層在 `init_kernel_el()` 裡就做完了，那時 kernel 還沒打開 EL1 的 MMU。"
+            }
+          ],
+          "evidence": ["它在 EL2 裝一張很小的向量表（hyp stub），然後假裝「從 EL1 來的例外要返回」，用 eret 降到 EL1", "之後在 EL1 執行 hvc 指令，就會進到這張表。"]
+        },
+        {
+          "id": "s2-c2",
+          "q": "另一台機器的 CPU 硬體有 EL2，但韌體把 CPU 停在 EL1 才交棒。kernel 開機後想自己裝 EL2 的向量表，做得到嗎？",
+          "options": [
+            {
+              "text": "可以，用 eret 就能從 EL1 升到 EL2",
+              "misconception": "以為 eret 可以去任何一層",
+              "why": "eret 是「從例外返回」，只能回到同一層或權限更低的層，不能拿來往上升。"
+            },
+            {
+              "text": "不行，kernel 從頭就沒拿到 EL2",
+              "correct": true,
+              "why": "要進 EL2，得有人先在 EL2 裝好入口。韌體交棒時已經在 EL1，kernel 沒有機會裝。"
+            },
+            {
+              "text": "可以，執行 hvc 就會進到 kernel 的 stub",
+              "misconception": "以為每次開機都會裝 hyp stub",
+              "why": "hyp stub 只在從 EL2 進來的那條路上安裝。這台機器走的是 EL1 那條路，沒有裝。"
+            },
+            {
+              "text": "可以，在 EL1 直接寫 `vbar_el2` 就好",
+              "misconception": "以為低層能設定高層的暫存器",
+              "why": "`vbar_el2` 是 EL2 的向量表位址，權限比 EL1 高。沒有 VHE 或虛擬化的特別安排時，EL1 不能直接改它。"
+            }
+          ],
+          "evidence": ["原本在 EL1：設定好暫存器，回傳 BOOT_CPU_MODE_EL1。這台機器上 kernel 碰不到 EL2。"]
+        }
+      ],
+      "reteach": "把 EL2 想成樓上的房間，門只能從樓上打開。住在樓上的人下樓前，先在樓上留一個管理員，之後按電鈴，管理員就會開門。所以判斷時只問一件事：離開樓上之前，有沒有機會留人？比喻到這裡為止：這個管理員不是另一個程式在執行，只是一張向量表，有人執行 hvc 時才會用到。",
+      "deeper": {
+        "q": "從 EL2 進來的 CPU 降到 EL1 之前，還要回傳 BOOT_CPU_MODE_EL2。只看目前在哪一層，為什麼不夠？",
+        "a": "因為降下去之後，兩種機器的 CPU 都在 EL1，看起來一樣。要知道 EL2 能不能用，就得把進來時的那一層記下來。"
+      }
+    },
+    {
+      "n": 3,
+      "title": "讓能力夠的 CPU 把整個 kernel 留在最高層",
+      "probe": {
+        "id": "s3-probe",
+        "q": "假設 kernel 在 EL1，KVM 有一部分必須在 EL2。每次進出虛擬機時，這種分工會帶來什麼麻煩？",
+        "options": [
+          {
+            "text": "每次都要在兩層之間切換",
+            "level": "solid",
+            "reply": "對。往下讀時留意：要搬到 EL2，得先滿足哪些條件？"
+          },
+          {
+            "text": "沒有麻煩，就是一般的函式呼叫",
+            "level": "misconception",
+            "reply": "在同一層裡才是一般的呼叫。這裡兩段程式在不同的權限層，想想從一層到另一層要經過什麼。"
+          },
+          {
+            "text": "EL1 的 kernel 少了一些需要的權限",
+            "level": "partial",
+            "reply": "權限不同是對的。再往下想：需要那些權限時，CPU 得做什麼動作？"
+          },
+          {
+            "text": "不確定",
+            "level": "unsure",
+            "reply": "先回想上一節：CPU 從 EL1 到 EL2 要執行哪一條指令？每次進出虛擬機都做一次，會怎樣？"
+          }
+        ],
+        "evidence": ["如果 kernel 在 EL1、KVM 的一部分在 EL2，每次進出虛擬機都要跨層切換。"]
+      },
+      "confirm": [
+        {
+          "id": "s3-c1",
+          "q": "一台機器的 CPU 支援 VHE，但韌體交棒時 CPU 在 EL1。命令列沒有相關參數。進到 `start_kernel()` 時，kernel 在哪一層？",
+          "options": [
+            {
+              "text": "EL2，因為 CPU 有 VHE 就會升上去",
+              "misconception": "以為只要 CPU 有 VHE 就夠了",
+              "why": "VHE 只是其中一個條件。`finalise_el2` 一開始先比較開機時的層，這台機器在這裡就跳走了。"
+            },
+            {
+              "text": "EL2，`finalise_el2` 用 hvc 帶它上去",
+              "misconception": "以為 finalise_el2 每次都會執行 hvc",
+              "why": "hvc 前面有兩個判斷。第一個就是「開機時要在 EL2」，不成立就直接返回。"
+            },
+            {
+              "text": "EL1，要等 KVM 啟動時才會升上去",
+              "misconception": "以為 VHE 的切換由 KVM 啟動時觸發",
+              "why": "切換發生在 `start_kernel()` 之前的 `finalise_el2`，不是等 KVM 啟動。"
+            },
+            {
+              "text": "EL1，因為開機時 CPU 不在 EL2",
+              "correct": true,
+              "why": "`finalise_el2` 要求開機時在 EL2。條件不成立就直接返回，所以 CPU 留在 EL1。"
+            }
+          ],
+          "evidence": ["finalise_el2 只在兩個條件都成立時動作：開機時在 EL2，而且現在在 EL1。"]
+        },
+        {
+          "id": "s3-c2",
+          "q": "開機訊息印出 `CPU: All CPU(s) started at EL2`。這台機器的 CPU 沒有 VHE。系統開好之後，kernel 執行在哪一層？",
+          "options": [
+            {
+              "text": "EL2，開機訊息已經寫明了",
+              "misconception": "把進入點當成 kernel 現在的位置",
+              "why": "這行訊息說的是 CPU 進入 kernel 時的層。之後 kernel 先降到 EL1，能不能回去要看 CPU。"
+            },
+            {
+              "text": "EL1，stub 檢查後沒有把它留在 EL2",
+              "correct": true,
+              "why": "CPU 從 EL2 進來，先降到 EL1。`finalise_el2` 進到 stub 後發現沒有 VHE，就放棄並回到 EL1。"
+            },
+            {
+              "text": "EL2，沒有 VHE 只會讓 KVM 不能用",
+              "misconception": "以為 VHE 只影響 KVM，不影響 kernel 的位置",
+              "why": "VHE 決定 EL2 能不能直接當一般 kernel 的層。沒有它，kernel 留在 EL1，KVM 則用另一種模式。"
+            },
+            {
+              "text": "EL1，不管哪種 CPU，kernel 都留在 EL1",
+              "misconception": "以為 kernel 固定在 EL1，和 CPU 無關",
+              "why": "從 EL2 進來而且有 VHE 的 CPU，預設會讓 kernel 留在 EL2。這台在 EL1，是因為 CPU 沒有 VHE。"
+            }
+          ],
+          "evidence": ["開機訊息 CPU: All CPU(s) started at EL2 說的是進入點，不是 kernel 現在的位置。", "stub 裡先確認 CPU 真的有 VHE，沒有就放棄。"]
+        }
+      ],
+      "reteach": "把它想成兩道關卡。第一道看「當初從哪裡進來」，第二道看「CPU 有沒有這項能力」。兩道都過，kernel 才搬到 EL2。每次遇到新機器，把兩道關卡分開檢查，不要只看其中一個。比喻到這裡為止：命令列參數也能改變結果，那是第三個因素。",
+      "deeper": {
+        "q": "有 VHE 的 CPU 本來就從 EL2 進來，為什麼還要先降到 EL1，再升回去？",
+        "a": "因為這樣不管有沒有 VHE，都能用同一段程式在 EL1 設好環境。有 VHE 的 CPU 最後才把設定搬到 EL2。"
+      }
+    },
+    {
+      "n": 4,
+      "title": "讓使用者給的值先被檢查才能用",
+      "probe": {
+        "id": "s4-probe",
+        "q": "使用者程式呼叫 `read(fd, buf, n)`，卻把 buf 填成 kernel 某塊資料的位址。如果 kernel 不檢查就往 buf 寫，會怎樣？",
+        "options": [
+          {
+            "text": "CPU 會擋下，因為位址是使用者給的",
+            "level": "misconception",
+            "reply": "執行寫入的是 kernel。用一般的寫入指令時，CPU 看的是當時的權限，不知道這個數字是誰給的。往下看誰負責分辨。"
+          },
+          {
+            "text": "kernel 的資料會被檔案內容蓋掉",
+            "level": "solid",
+            "reply": "對，kernel 等於替使用者做了他自己做不到的事。往下讀時留意：檢查到底檢查了什麼，沒檢查什麼？"
+          },
+          {
+            "text": "會出錯，但只影響那個程式自己",
+            "level": "partial",
+            "reply": "會出事是對的。再想想：那塊資料是整個 kernel 在用，還是只有那個程式在用？"
+          },
+          {
+            "text": "不確定",
+            "level": "unsure",
+            "reply": "先想一個問題：真正執行寫入的是使用者程式，還是 kernel？兩者能寫的範圍一樣嗎？"
+          }
+        ],
+        "evidence": ["壞的或惡意的程式可以放任何數字，包括指向 kernel 資料的位址。"]
+      },
+      "confirm": [
+        {
+          "id": "s4-c1",
+          "q": "buf 是一個使用者位址，整段都在使用者位址空間的範圍內，但程式從來沒有映射過那裡。`vfs_read()` 裡的 `access_ok()` 會給出什麼結果？",
+          "options": [
+            {
+              "text": "不通過，因為那裡沒有對應的頁",
+              "misconception": "以為 access_ok 會查那些頁存不存在",
+              "why": "`access_ok()` 只拿位址和長度做比較，沒有去查頁。"
+            },
+            {
+              "text": "不通過，`__user` 指標要先轉型",
+              "misconception": "把 __user 當成執行時的檢查",
+              "why": "`__user` 是給 sparse 看的記號，執行時不會影響 `access_ok()` 的結果。"
+            },
+            {
+              "text": "通過，它只看範圍，不管頁在不在",
+              "correct": true,
+              "why": "整段都落在使用者位址空間，比較就成立。頁有沒有映射，這一步看不出來。"
+            },
+            {
+              "text": "通過，並且先替程式配好那些頁",
+              "misconception": "以為 access_ok 會順便準備記憶體",
+              "why": "它只做兩個比較就回傳，沒有配置任何東西。"
+            }
+          ],
+          "evidence": ["access_ok() 只檢查整段範圍在不在使用者位址空間", "它不保證那些頁存在。"]
+        },
+        {
+          "id": "s4-c2",
+          "q": "driver 的一段程式先用 `access_ok()` 確認了使用者的 buf，再拿 spinlock，然後在鎖裡呼叫 `copy_to_user()`。這樣寫可以嗎？",
+          "options": [
+            {
+              "text": "可以，檢查過了，複製時就不會缺頁",
+              "misconception": "以為通過 access_ok 就代表頁都在記憶體裡",
+              "why": "`access_ok()` 只看範圍。那些頁可能還沒映射，或還在磁碟上，複製時照樣會缺頁。"
+            },
+            {
+              "text": "可以，缺頁時 kernel 會先放開這把鎖",
+              "misconception": "以為 kernel 會替你處理手上的鎖",
+              "why": "缺頁處理不會幫你放開 spinlock。拿著鎖去等磁碟，就是這條規則要避免的事。"
+            },
+            {
+              "text": "不行，拿到鎖之後檢查結果就失效",
+              "misconception": "以為要重新檢查範圍才安全",
+              "why": "範圍不會因為拿鎖而改變。真正的問題是複製途中可能發生的事。"
+            },
+            {
+              "text": "不行，複製途中仍可能缺頁而睡眠",
+              "correct": true,
+              "why": "範圍正確不代表頁在記憶體裡。缺頁時可能要從磁碟讀頁，會睡眠，所以不能拿著 spinlock 做。"
+            }
+          ],
+          "evidence": ["它不保證那些頁存在。", "複製途中可能缺頁，handler 可能要從磁碟讀頁。", "持有 spinlock 或在中斷處理裡不能呼叫它。"]
+        }
+      ],
+      "reteach": "把 `access_ok()` 想成看地址是不是在這個城市裡。地址在城市裡，不代表那裡真的有房子，也不代表有人在家。這些要等真的上門才知道。所以「地址合格」和「東西送得到」是兩個問題，要分開問。比喻到這裡為止：kernel 上門時如果沒有頁，有時還能當場補上。",
+      "deeper": {
+        "q": "`copy_to_user()` 回傳 100，代表什麼？能直接把它當成錯誤碼回傳嗎？",
+        "a": "代表還有 100 個位元組沒有複製成功。它不是錯誤碼，所以慣用寫法是：回傳值不是 0，就回傳 `-EFAULT`。"
+      }
+    },
+    {
+      "n": 5,
+      "title": "讓所有 CPU 對權限層有一致的答案",
+      "probe": {
+        "id": "s5-probe",
+        "q": "機器有很多顆 CPU。kernel 只想知道「是不是每一顆都從同一層進來」。你覺得最少要記下什麼？",
+        "options": [
+          {
+            "text": "每一顆 CPU 各記一筆進入的層",
+            "level": "partial",
+            "reply": "這樣一定問得出答案，只是記得比需要的多。往下看 kernel 用了幾格。"
+          },
+          {
+            "text": "只記開機那顆，其他的會跟它一樣",
+            "level": "misconception",
+            "reply": "正常的韌體會做到一致，但這裡要防的就是不一致。往下看 kernel 怎麼發現。"
+          },
+          {
+            "text": "每一種層記一格，寫下有沒有人來過",
+            "level": "solid",
+            "reply": "方向對了。往下讀時留意：這兩格的初值填了什麼，為什麼這樣填？"
+          },
+          {
+            "text": "不確定",
+            "level": "unsure",
+            "reply": "先想一個問題：你要的答案是「一不一樣」，不是「哪一顆不一樣」。這樣需要知道每顆 CPU 的編號嗎？"
+          }
+        ],
+        "evidence": ["所以只要讀這兩格，就知道全機是否一致，不必記錄每一顆 CPU。"]
+      },
+      "confirm": [
+        {
+          "id": "s5-c1",
+          "q": "四顆 CPU 都已上線，沒有啟用 KVM 的 protected mode。三顆從 EL2 進來，一顆從 EL1 進來。`__boot_cpu_mode` 兩格和結論是什麼？",
+          "options": [
+            {
+              "text": "第 0 格 EL1，第 1 格 EL2，EL2 不可用",
+              "correct": true,
+              "why": "兩種 CPU 各寫了自己的那一格，兩格不相等。只要有一顆不同，全機就當成不能用 EL2。"
+            },
+            {
+              "text": "第 0 格 EL2，第 1 格 EL2，EL2 可以用",
+              "misconception": "以為多數 CPU 相同就算數",
+              "why": "從 EL1 來的那顆會把第 0 格改成 EL1。這裡沒有投票，一顆不同就不算一致。"
+            },
+            {
+              "text": "第 0 格 EL2，第 1 格 EL1，EL2 不可用",
+              "misconception": "把還沒有人寫過的初值當成最後的結果",
+              "why": "這是初值。兩種 CPU 都來過之後，兩格都被改寫了。"
+            },
+            {
+              "text": "第 0 格 EL1，第 1 格 EL1，EL2 不可用",
+              "misconception": "以為有一顆從 EL1 進來，就會蓋掉所有的紀錄",
+              "why": "從 EL1 來的 CPU 只寫第 0 格。第 1 格由從 EL2 來的 CPU 寫成 EL2。"
+            }
+          ],
+          "evidence": ["進 EL1 的 CPU 寫第 0 格，進 EL2 的寫第 1 格", "任一顆 CPU 不同，就當成不能用。", "兩種都有時，EL2 也當成不可用。"]
+        },
+        {
+          "id": "s5-c2",
+          "q": "八顆 CPU 都上線並寫過 `__boot_cpu_mode`。現在兩格讀出來都是 EL2 的代碼。關於這八顆 CPU，可以推出什麼？",
+          "options": [
+            {
+              "text": "至少一顆從 EL2 進來，其他的不能確定",
+              "misconception": "以為兩格只能說明有人來過，不能說明沒有人來過",
+              "why": "第 0 格也有資訊。只要有一顆從 EL1 進來，它就不會還是 EL2 的代碼。"
+            },
+            {
+              "text": "有兩顆從 EL2 進來，每格記一顆",
+              "misconception": "把兩格當成兩顆 CPU 的紀錄",
+              "why": "格子是依「從哪一層進來」分的，不是依 CPU 編號分的。同一格可以被很多顆寫。"
+            },
+            {
+              "text": "八顆都從 EL2 進來，沒有例外",
+              "correct": true,
+              "why": "第 0 格的初值是 EL2，只有從 EL1 來的 CPU 會改它。它沒變，表示沒有人從 EL1 進來。"
+            },
+            {
+              "text": "曾有 CPU 從 EL1 進來，後來被蓋掉",
+              "misconception": "以為後來的 CPU 會蓋掉前面不同層的紀錄",
+              "why": "從 EL2 來的 CPU 只寫第 1 格，蓋不到第 0 格。EL1 的紀錄一旦寫下，就會留著。"
+            }
+          ],
+          "evidence": ["兩格的初值分別是 EL2 和 EL1 的代碼。所有 CPU 都寫過之後，兩格相等才代表大家一樣", "進 EL1 的 CPU 寫第 0 格，進 EL2 的寫第 1 格"]
+        }
+      ],
+      "reteach": "想像門口有兩塊牌子，一塊給從前門來的人翻，一塊給從後門來的人翻。每個人只翻自己那一塊，翻過就不會翻回來。最後不用問每個人，看哪塊牌子被翻過就知道。判斷時先問：這一格是誰會寫的？它和初值一樣嗎？比喻到這裡為止：真正的格子存的是層的代碼，不是翻或沒翻。",
+      "deeper": {
+        "q": "發現 CPU 從不同的層進來時，kernel 為什麼只警告，不停機？",
+        "a": "不能用 EL2 時，受影響的是 hypervisor，一般的 kernel 功能還能在 EL1 執行。所以它降級服務，印出警告並標記 taint，讓人之後查得到。這說的是 kernel 在 EL1 執行的機器。"
+      }
+    }
+  ]
+}
