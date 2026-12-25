@@ -1,0 +1,642 @@
+{
+  "page": "codestory/22-io-uring/05-cost.html",
+  "title": "把每個請求的固定成本再省掉",
+  "vocab": [
+    "Linux",
+    "kernel",
+    "io_uring",
+    "io_uring_enter",
+    "fd",
+    "close",
+    "pin",
+    "IOSQE_FIXED_FILE",
+    "READ_FIXED",
+    "SQPOLL",
+    "SQ thread",
+    "iou-sqp",
+    "sq.tail",
+    "NEED_WAKEUP",
+    "SQ_WAKEUP",
+    "記憶體屏障",
+    "IOPOLL",
+    "NVMe",
+    "poll queue",
+    "直接 I/O",
+    "-EOPNOTSUPP",
+    "IO_LINK",
+    "IO_HARDLINK",
+    "-ECANCELED",
+    "fsync",
+    "multishot",
+    "F_MORE",
+    "provided buffer ring",
+    "-ENOBUFS",
+    "recv",
+    "accept",
+    "fdinfo",
+    "PollList",
+    "tracepoint",
+    "strace",
+    "mutex_trylock"
+  ],
+  "sections": [
+    {
+      "n": 1,
+      "title": "把檔案和緩衝區先登記好",
+      "probe": {
+        "id": "s1-probe",
+        "q": "一個多 thread 的程式，用同一個 fd 交了一百萬次讀取，每次 SQE 都寫這個 fd。kernel 處理每個請求時，會重複做什麼？",
+        "options": [
+          {
+            "text": "什麼都不重複，第一次查過就記住了",
+            "level": "misconception",
+            "reply": "kernel 不能這樣假設，因為 fd 隨時可能被關掉或換成別的檔案。往下看怎麼明確告訴它「這個會一直用」。"
+          },
+          {
+            "text": "每次都把 fd 換成檔案，拿引用再放掉",
+            "level": "solid",
+            "reply": "對，同樣的事做了一百萬次。往下讀時留意：拿引用這一步，在多 thread 時貴在哪裡？"
+          },
+          {
+            "text": "每次查一次表，但查表很快，不用管",
+            "level": "partial",
+            "reply": "查表本身確實不貴。往下看除了查表以外，還有哪一步會讓多個 CPU 互相干擾。"
+          },
+          {
+            "text": "不確定",
+            "level": "unsure",
+            "reply": "先想一想：SQE 裡只有一個整數 fd。kernel 要真的讀檔案，手上得先有什麼？"
+          }
+        ],
+        "evidence": [
+          "每個請求要把 fd 換成 struct file * 並拿引用，做完放掉。"
+        ]
+      },
+      "confirm": [
+        {
+          "id": "s1-c1",
+          "q": "應用程式把一個檔案登記到 ring 的第 0 格，接著呼叫 close() 關掉原本的 fd。之後用 IOSQE_FIXED_FILE 和索引 0 交一個讀取，結果會怎樣？",
+          "options": [
+            {
+              "text": "失敗，因為 close() 已經關掉檔案",
+              "misconception": "以為 close() 會讓檔案馬上消失",
+              "why": "close() 只放掉 fd 那一份引用。登記時，ring 的表也握著一份。"
+            },
+            {
+              "text": "失敗，因為 fd 0 是標準輸入",
+              "misconception": "把登記表的索引當成 fd",
+              "why": "加了 `IOSQE_FIXED_FILE`，fd 欄位的意思就變成表的索引，不再查行程的 fd 表。"
+            },
+            {
+              "text": "成功，因為 kernel 會重新打開檔案",
+              "misconception": "以為登記的是檔名",
+              "why": "登記時記下的是檔案物件，不是路徑。這裡沒有重新打開的動作。"
+            },
+            {
+              "text": "成功，因為 ring 的表還握著檔案",
+              "correct": true,
+              "why": "登記之後，ring 的表自己握著檔案。關掉 fd 不影響用索引去讀。"
+            }
+          ],
+          "evidence": [
+            "登記後 close(fd)，用索引 0 讀仍回 4096",
+            "加 IOSQE_FIXED_FILE，fd 欄位就是表的索引。"
+          ]
+        },
+        {
+          "id": "s1-c2",
+          "q": "登記表第 0 格是舊檔案。用索引 0 交了三個讀取，都還在等磁碟。接著把第 0 格換成新檔案，再用索引 0 交兩個讀取。這五個讀取各讀到哪個檔案？",
+          "options": [
+            {
+              "text": "前三個讀舊檔案，後兩個讀新檔案",
+              "correct": true,
+              "why": "前三個交出時就握住舊的節點，換格子不影響它們。後兩個查表時看到的是新檔案。"
+            },
+            {
+              "text": "五個都讀新檔案，因為索引是同一個",
+              "misconception": "以為請求每次要用時才去查表",
+              "why": "查表在交出請求時就做了。在飛的請求握著當時查到的節點，不會再查一次。"
+            },
+            {
+              "text": "前三個失敗，後兩個讀新檔案",
+              "misconception": "以為換掉格子會取消在飛的請求",
+              "why": "更新格子不會動到在飛的請求。舊檔案要到最後一個使用者做完才放掉。"
+            },
+            {
+              "text": "五個都讀舊檔案，全部做完才會換",
+              "misconception": "以為更新要等舊請求全部結束才生效",
+              "why": "格子馬上就換了，後來交的請求查到的是新的節點。只有舊檔案的釋放會延後。"
+            }
+          ],
+          "evidence": [
+            "還在飛的請求繼續握著舊節點，舊檔案到最後一個使用者做完才放掉。"
+          ]
+        }
+      ],
+      "reteach": "想像公司把常用的文件夾放在共用架上，每格有編號。大家說「拿第 0 格」就好，不用每次去總務登記借用。拿走文件夾的人手上就有那一份，跟架子之後放什麼無關。比喻到這裡為止：kernel 記的是還有幾個請求在用，數到零才真的放掉檔案。",
+      "deeper": {
+        "q": "登記時的計數為什麼不用原子操作，就能省成本？",
+        "a": "它由 `uring_lock` 保護，而提交時本來就拿著這把鎖。多個 CPU 不必為了檔案的引用計數搶同一條 cache line。"
+      }
+    },
+    {
+      "n": 2,
+      "title": "讓一個 kernel thread 盯著提交圈",
+      "probe": {
+        "id": "s2-probe",
+        "q": "有一個 kernel thread 專門一直看 sq.tail 有沒有前進。應用程式很久都沒有交新的請求。讓它一直看下去，代價是什麼？",
+        "options": [
+          {
+            "text": "一個 CPU 會一直被它佔用",
+            "level": "solid",
+            "reply": "對，沒事做時也在用 CPU。往下讀時想：如果讓它去睡，又會多出什麼問題？"
+          },
+          {
+            "text": "沒有代價，只是讀一個變數而已",
+            "level": "misconception",
+            "reply": "讀一次很便宜，但它是不停地讀。往下看 kernel 會讓它看多久。"
+          },
+          {
+            "text": "比較耗電，但別的程式不受影響",
+            "level": "partial",
+            "reply": "耗電是真的。但那個 CPU 的時間也被它用掉了，別的程式能用的變少。往下看它閒置時怎麼辦。"
+          },
+          {
+            "text": "不確定",
+            "level": "unsure",
+            "reply": "先想一想：一個不停重複檢查的迴圈，會不會讓出 CPU？"
+          }
+        ],
+        "evidence": [
+          "但沒事做時不能一直燒 CPU。"
+        ]
+      },
+      "confirm": [
+        {
+          "id": "s2-c1",
+          "q": "開了 SQPOLL。應用程式把順序寫反：先讀旗標，看到是 0，才寫 tail，然後不呼叫 enter。SQ thread 剛好在這兩步之間立起旗標、看過 tail，就去睡了。結果如何？",
+          "options": [
+            {
+              "text": "SQ thread 會馬上醒來，因為 tail 變了",
+              "misconception": "以為寫共享記憶體會叫醒睡著的 thread",
+              "why": "寫記憶體不會叫醒任何人。睡著的 thread 要有人呼叫 enter 才會醒。"
+            },
+            {
+              "text": "請求留在 SQ，沒有人去處理它",
+              "correct": true,
+              "why": "應用程式看到的是舊的旗標，以為不用叫醒。SQ thread 看 tail 時，新的請求還沒公開。兩邊都錯過了。"
+            },
+            {
+              "text": "請求照常完成，只是多花一點時間",
+              "misconception": "以為 SQ thread 會定時醒來檢查",
+              "why": "它睡下去後，不會因為時間到就自己回來看 tail。"
+            },
+            {
+              "text": "應用程式會收到錯誤，知道要重交",
+              "misconception": "以為漏掉請求時 kernel 會發現",
+              "why": "kernel 沒看到這個請求，沒辦法回報任何錯誤。"
+            }
+          ],
+          "evidence": [
+            "寫完 tail 看到它是 1，就呼叫 enter(SQ_WAKEUP)",
+            "就可能「使用者沒看到旗標、kernel 沒看到 tail」，請求沒人做。"
+          ]
+        },
+        {
+          "id": "s2-c2",
+          "q": "這次應用程式的寫法正確：先寫 tail，完整屏障，再讀旗標。但 SQ thread 被改成先看最後一次 tail，再立旗標，然後睡。應用程式在什麼時候交請求會漏掉？",
+          "options": [
+            {
+              "text": "在它看 tail 之前，就已經寫好 tail",
+              "misconception": "以為只要它準備睡就會漏掉",
+              "why": "它看 tail 時會發現有新的請求，就不會去睡。"
+            },
+            {
+              "text": "在它立起旗標之後，才寫 tail 並讀旗標",
+              "misconception": "以為睡著之後交的請求一定會漏",
+              "why": "這時應用程式會看到旗標是 1，於是呼叫 enter 叫醒它。"
+            },
+            {
+              "text": "在它看完 tail、立旗標之前，寫 tail 並讀旗標",
+              "correct": true,
+              "why": "它已經看過 tail，不會再看。應用程式讀到的旗標還是 0，也不會叫醒它。請求就沒人做。"
+            },
+            {
+              "text": "任何時候都不會漏，因為應用程式沒寫錯",
+              "misconception": "以為只要有一邊順序正確就夠了",
+              "why": "兩邊都要先寫自己的、再讀對方的。只有一邊對，仍然會留下空窗。"
+            }
+          ],
+          "evidence": [
+            "先立旗標、放完整屏障、再看一次 tail。使用者那邊要對稱：寫完 tail、完整屏障、再看旗標。"
+          ]
+        }
+      ],
+      "reteach": "想像兩個人約好互相留言。要出門的人先在門上貼「我出去了」，再回頭看桌上有沒有新紙條。留紙條的人先放紙條，再看門上有沒有貼。這樣至少有一個人會看到對方留的東西。比喻到這裡為止：CPU 可能把「先放、再看」的順序調換，所以中間還要放完整屏障。",
+      "deeper": {
+        "q": "這裡為什麼用 release 和 acquire 還不夠？",
+        "a": "兩邊都是「寫自己的，再讀對方的」。release 和 acquire 不能阻止後面的讀跑到前面的寫之前，要用完整屏障才行。"
+      }
+    },
+    {
+      "n": 3,
+      "title": "用輪詢代替中斷收磁碟完成",
+      "probe": {
+        "id": "s3-probe",
+        "q": "一個磁碟讀取只要幾微秒。一種做法是 thread 睡著，由中斷叫醒。另一種是 thread 不睡，一直問裝置「好了沒」。怎麼比較這兩種做法？",
+        "options": [
+          {
+            "text": "睡著等比較好，不會浪費 CPU",
+            "level": "misconception",
+            "reply": "等很久的時候是這樣。往下讀時想：如果中斷加上喚醒的時間，和讀取本身差不多長呢？"
+          },
+          {
+            "text": "一直問比較快，而且沒有壞處",
+            "level": "partial",
+            "reply": "比較快是有可能的。但想一想：問的這段時間，這個 CPU 還能做別的事嗎？"
+          },
+          {
+            "text": "一直問省掉中斷和喚醒，但佔住 CPU",
+            "level": "solid",
+            "reply": "對，有得也有失。往下讀時留意：裝置和驅動要先準備好什麼，才能這樣問？"
+          },
+          {
+            "text": "不確定",
+            "level": "unsure",
+            "reply": "先把時間列出來：讀取幾微秒，再加上中斷進出、喚醒、排程，哪一段佔得多？"
+          }
+        ],
+        "evidence": [
+          "中斷的進出、喚醒、排程加起來佔很大比例。",
+          "而且 CPU 在等的時候不能做別的事。"
+        ]
+      },
+      "confirm": [
+        {
+          "id": "s3-c1",
+          "q": "ring 開了 IOPOLL。檔案支援 iopoll，用的是直接 I/O，但底下的磁碟沒有設定 poll queue。應用程式會在哪裡看到錯誤？",
+          "options": [
+            {
+              "text": "建立 ring 時，io_uring_setup() 就失敗",
+              "misconception": "以為建立 ring 時會檢查磁碟",
+              "why": "建立 ring 時還不知道之後要讀哪個檔案，沒辦法檢查磁碟。"
+            },
+            {
+              "text": "提交時，io_uring_enter() 回傳錯誤",
+              "misconception": "以為裝置的錯誤會從系統呼叫回傳",
+              "why": "提交這一步還看不出磁碟有沒有 poll queue，要送到 block 層才知道。"
+            },
+            {
+              "text": "看不到錯誤，會自動改用中斷完成",
+              "misconception": "以為不支援時會退回一般做法",
+              "why": "錯誤是看得到的，只是要找對地方。送到 block 層之後，會明確回報「不支援」。"
+            },
+            {
+              "text": "收結果時，在那個請求的 CQE 裡",
+              "correct": true,
+              "why": "帶 `REQ_POLLED` 的 bio 被以「不支援」結束，結果寫進 CQE 的 `res`。"
+            }
+          ],
+          "evidence": [
+            "注意這個錯誤出現在 CQE 的 res，不是 setup 或 enter。"
+          ]
+        },
+        {
+          "id": "s3-c2",
+          "q": "同樣的環境，磁碟沒有 poll queue。應用程式在 IOPOLL 的 ring 上一次交 4 個直接 I/O 讀取，參數都合法，再把結果收回來。它會看到什麼？",
+          "options": [
+            {
+              "text": "enter 回 4，四個 CQE 都是 -EOPNOTSUPP",
+              "correct": true,
+              "why": "四個都通過提交時的檢查，所以交出 4 個。之後每個都在 block 層以「不支援」結束，各有自己的 CQE。"
+            },
+            {
+              "text": "enter 回 -EOPNOTSUPP，沒有任何 CQE",
+              "misconception": "以為裝置不支援，整批都交不出去",
+              "why": "裝置的錯誤屬於個別請求，不會變成 enter 的回傳值。"
+            },
+            {
+              "text": "enter 回 1，只有第一個有 CQE",
+              "misconception": "把提交時檢查不過的行為套到這裡",
+              "why": "遇到檢查不過的請求才會停下來。這四個都通過檢查，是執行後才失敗。"
+            },
+            {
+              "text": "enter 回 4，四個 CQE 都是讀到的長度",
+              "misconception": "以為沒有 poll queue 時會改用中斷",
+              "why": "沒有這種退路。讀取沒有真的執行，不會有讀到的長度。"
+            }
+          ],
+          "evidence": [
+            "沒有的話，帶 REQ_POLLED 的 bio 直接以「不支援」結束",
+            "注意這個錯誤出現在 CQE 的 res，不是 setup 或 enter。"
+          ]
+        }
+      ],
+      "reteach": "想像你在網站下單，頁面顯示「訂單已送出」。之後倉庫才發現沒辦法出貨，另外寄一封信告訴你。送出成功和出貨成功是兩件事，要看信才知道。比喻到這裡為止：倉庫的信可能隔很久才到，磁碟的「不支援」很快就會知道。",
+      "deeper": {
+        "q": "在 IOPOLL 的 ring 上交一個不能輪詢的操作，例如沒標 `.iopoll` 的非 I/O 操作，會怎樣？",
+        "a": "提交檢查時就不過，這個請求的結果是 `-EINVAL`。這和磁碟沒有 poll queue 不同，那是送到 block 層才發現的。"
+      }
+    },
+    {
+      "n": 4,
+      "title": "把有先後關係的請求串起來",
+      "probe": {
+        "id": "s4-probe",
+        "q": "同一批交出兩個請求，先是寫入，再來是 fsync，都沒有加任何旗標。fsync 會等前面的寫入做完才開始嗎？",
+        "options": [
+          {
+            "text": "會，同一批會照放進去的順序做完",
+            "level": "misconception",
+            "reply": "放的順序只決定誰先開始嘗試。往下讀時想：第一個要等的時候，第二個會停下來嗎？"
+          },
+          {
+            "text": "不保證，要另外告訴 kernel 有先後",
+            "level": "solid",
+            "reply": "對。往下讀時留意：如果前一個沒有做好，後一個還要不要做？"
+          },
+          {
+            "text": "不保證，只能等寫入完成再交 fsync",
+            "level": "partial",
+            "reply": "這樣做是對的，但每一步都要多跑一趟。往下看能不能一次交出去，又保住順序。"
+          },
+          {
+            "text": "不確定",
+            "level": "unsure",
+            "reply": "先想一想：寫入交給別的 thread 去做時，kernel 會不會停下來等它，才處理下一個？"
+          }
+        ],
+        "evidence": [
+          "同一批 SQE 之間沒有順序保證。"
+        ]
+      },
+      "confirm": [
+        {
+          "id": "s4-c1",
+          "q": "一個寫入加了 IOSQE_IO_LINK，後面接著 fsync。寫入要求 8192 byte，結果只寫了 4096 byte。fsync 會怎樣？",
+          "options": [
+            {
+              "text": "照常執行，因為寫入沒有回錯誤碼",
+              "misconception": "以為只有負的結果才算失敗",
+              "why": "讀寫的結果和要求的長度不同，就會標記為失敗，不是只看有沒有錯誤碼。"
+            },
+            {
+              "text": "先等 kernel 補寫剩下的，再執行",
+              "misconception": "以為 kernel 會自動把寫入補滿才往下走",
+              "why": "這個寫入已經結束，CQE 就是 4096。要不要補寫由應用程式決定。"
+            },
+            {
+              "text": "不會執行，結果是 -ECANCELED",
+              "correct": true,
+              "why": "短寫入也算失敗。IO_LINK 是成功才繼續，所以後面的 fsync 被取消。"
+            },
+            {
+              "text": "照常執行，但只處理寫好的那一半",
+              "misconception": "以為前一個的長度會傳給下一個",
+              "why": "鏈只管順序，不傳資料，也不傳長度。"
+            }
+          ],
+          "evidence": [
+            "讀寫的結果不等於要求的長度，就標記為失敗",
+            "IO_LINK 是「成功才繼續」，短讀寫也算不成功。"
+          ]
+        },
+        {
+          "id": "s4-c2",
+          "q": "四個讀取用 IO_LINK 串成一條鏈，每個都要求 4096 byte。第一個讀滿，第二個只讀到 1000 byte。四個 CQE 會是什麼？",
+          "options": [
+            {
+              "text": "四個都執行，第二個的結果是 1000",
+              "misconception": "以為短讀取不影響後面的請求",
+              "why": "1000 不等於要求的 4096，第二個被標記為失敗，後面不會再執行。"
+            },
+            {
+              "text": "4096、1000，後面兩個都是 -ECANCELED",
+              "correct": true,
+              "why": "第二個算失敗，但它的結果仍然照實回報。後面整串都被取消。"
+            },
+            {
+              "text": "四個都是 -ECANCELED，整條鏈退回",
+              "misconception": "以為鏈是全部成功或全部取消",
+              "why": "已經做完的不會退回。第一個和第二個的結果照實回報。"
+            },
+            {
+              "text": "4096、1000、-ECANCELED，第四個照常執行",
+              "misconception": "以為失敗只影響緊接著的下一個",
+              "why": "取消會一路傳到鏈的最後，第四個也不會執行。"
+            }
+          ],
+          "evidence": [
+            "前一個失敗時，後面整串以 -ECANCELED 結束。",
+            "讀寫的結果不等於要求的長度，就標記為失敗"
+          ]
+        }
+      ],
+      "reteach": "想像一張有先後的待辦單，上面寫著「上一項確實完成，才做下一項」。上一項只做了一半，就不算完成，負責的人會停手，並告訴你哪些沒做。比喻到這裡為止：這張單子只管先後，前一項得到的數字，不會自動填到下一項。",
+      "deeper": {
+        "q": "如果希望前一個短讀了，後面也照樣執行，該用什麼？",
+        "a": "用 IO_HARDLINK。它保留先後順序，但前一個沒有成功時，下一個還是會執行。"
+      }
+    },
+    {
+      "n": 5,
+      "title": "讓一個請求持續產生結果",
+      "probe": {
+        "id": "s5-probe",
+        "q": "一台伺服器有一萬個連線，大部分時間都沒有資料。每個連線都先交一個 recv，並各附上 4 KB 的緩衝區。這樣記憶體會怎麼用？",
+        "options": [
+          {
+            "text": "沒收到資料之前，緩衝區不算佔用",
+            "level": "misconception",
+            "reply": "緩衝區已經交給 kernel，應用程式就不能拿去做別的事。往下讀時想：能不能晚一點才給？"
+          },
+          {
+            "text": "會佔，把緩衝區改成 1 KB 就解決了",
+            "level": "partial",
+            "reply": "會少佔一些，但還是跟連線數一起增加，大的訊息也放不下。往下看另一種給法。"
+          },
+          {
+            "text": "約 40 MB 先被佔住，大部分在空等",
+            "level": "solid",
+            "reply": "對，佔用的量跟連線數走，不是跟資料量走。往下讀時留意：緩衝區可以晚到什麼時候才給？"
+          },
+          {
+            "text": "不確定",
+            "level": "unsure",
+            "reply": "先算一下：一萬個連線乘以 4 KB 是多少？其中有幾個正在收資料？"
+          }
+        ],
+        "evidence": [
+          "一萬個閒置連線如果各自先給一個緩衝區，大部分記憶體在空等。"
+        ]
+      },
+      "confirm": [
+        {
+          "id": "s5-c1",
+          "q": "一個 multishot recv 因為緩衝區用完，以 -ENOBUFS 結束了。應用程式把用過的緩衝區放回圈裡，也推了 tail，但沒有做別的事。之後又來一則訊息，會怎樣？",
+          "options": [
+            {
+              "text": "收不到，因為已經沒有 recv 請求在等",
+              "correct": true,
+              "why": "補緩衝區不會讓結束的請求活過來。要再交一個 recv，才會有人來收。"
+            },
+            {
+              "text": "收得到，kernel 看到新的 tail 會繼續",
+              "misconception": "以為請求只是暫停，補了緩衝區就會恢復",
+              "why": "這個請求已經結束，不是暫停。推 tail 只表示又有緩衝區可以用。"
+            },
+            {
+              "text": "收得到，但要等應用程式呼叫 enter",
+              "misconception": "以為進一次 kernel 就會接著收",
+              "why": "呼叫 enter 不會重新啟動結束的請求。裡面沒有新的 SQE，就沒有事可做。"
+            },
+            {
+              "text": "收不到，而且這個連線已經被關閉",
+              "misconception": "把請求結束當成連線結束",
+              "why": "結束的只是這個請求。連線還在，訊息會留在 socket 裡。"
+            }
+          ],
+          "evidence": [
+            "請求還是結束的，要再交一個 recv。",
+            "所以補緩衝區和重新交是兩件事，少一件都收不到。"
+          ]
+        },
+        {
+          "id": "s5-c2",
+          "q": "一個 multishot recv 陸續產生三個 CQE，res 都是 512。前兩個帶 IORING_CQE_F_MORE，第三個沒有帶。第三個 CQE 代表什麼？",
+          "options": [
+            {
+              "text": "資料不完整，這 512 byte 不能用",
+              "misconception": "把 F_MORE 當成資料是否有效的記號",
+              "why": "資料有沒有收到要看 `res`。這裡是 512，資料可以用。"
+            },
+            {
+              "text": "對方已經關閉連線，不會再有資料",
+              "misconception": "把 F_MORE 當成連線的狀態",
+              "why": "F_MORE 說的是這個請求，不是連線。"
+            },
+            {
+              "text": "緩衝區快用完了，但還會繼續收",
+              "misconception": "以為沒帶 F_MORE 只是提醒",
+              "why": "沒帶就是不會再有結果了，不是提醒。"
+            },
+            {
+              "text": "資料可以用，但要再收就得重新交請求",
+              "correct": true,
+              "why": "`res` 是 512，資料已經收到。沒有 F_MORE，表示這個請求到此結束。"
+            }
+          ],
+          "evidence": [
+            "請求做完不結束，CQE 帶 IORING_CQE_F_MORE 表示後面還有。",
+            "處理 CQE 的程式一定要看 F_MORE：沒有就是這個請求結束了。"
+          ]
+        }
+      ],
+      "reteach": "想像訂報紙。訂一次，每天都會送來，不用天天打電話。但訂閱期滿之後，你把信箱清得再乾淨，也不會有新報紙，要重新訂才行。比喻到這裡為止：訂報紙有固定期限，multishot 則是遇到緩衝區用完這類情況才結束。",
+      "deeper": {
+        "q": "provided buffer ring 和前面的 SQ、CQ 有什麼相同的地方？",
+        "a": "它也是一個共享的圈。應用程式放好緩衝區再推 tail，kernel 推進自己的 head。每個 index 仍然只有一邊會寫。"
+      }
+    },
+    {
+      "n": 6,
+      "title": "從外面看出一個 ring 在做什麼",
+      "probe": {
+        "id": "s6-probe",
+        "q": "你用 strace 看一個開了 SQPOLL 的服務，幾乎看不到任何系統呼叫。這代表它沒有在做 I/O 嗎？",
+        "options": [
+          {
+            "text": "對，沒有系統呼叫就沒有 I/O",
+            "level": "misconception",
+            "reply": "平常可以這樣看，但這裡提交不一定要進 kernel。往下讀時想：那要從哪裡觀察？"
+          },
+          {
+            "text": "不一定，提交可以只寫共享記憶體",
+            "level": "solid",
+            "reply": "對，strace 看不到寫記憶體。往下讀時留意：有哪兩個觀察點可以代替它？"
+          },
+          {
+            "text": "不一定，等它呼叫 enter 就看得到了",
+            "level": "partial",
+            "reply": "一般模式是這樣。但在這個模式下，持續忙碌時可能一直都不呼叫。往下看其他觀察點。"
+          },
+          {
+            "text": "不確定",
+            "level": "unsure",
+            "reply": "先回想第 2 節：開了 SQPOLL 之後，應用程式交請求時做了哪些動作？"
+          }
+        ],
+        "evidence": [
+          "提交是寫記憶體，SQPOLL 模式下連 enter 都沒有。"
+        ]
+      },
+      "confirm": [
+        {
+          "id": "s6-c1",
+          "q": "你去讀一個 ring 的 fdinfo，裡面本來該有 SQ、CQ 和 PollList 的內容，這次卻是空白的。最合理的解讀是什麼？",
+          "options": [
+            {
+              "text": "ring 裡目前沒有任何請求",
+              "misconception": "把空白當成沒有請求",
+              "why": "沒有請求時，還是會印出 SQ 和 CQ 的 index 這些欄位，不會整個空白。"
+            },
+            {
+              "text": "這個 ring 已經被關閉了",
+              "misconception": "以為 ring 關閉後會留下空白的檔案",
+              "why": "ring 的 fd 還在，才讀得到它的 fdinfo。"
+            },
+            {
+              "text": "剛好沒拿到鎖，要再讀一次",
+              "correct": true,
+              "why": "印內容前要用 `mutex_trylock` 拿 `uring_lock`。拿不到就什麼都不印，再讀一次就好。"
+            },
+            {
+              "text": "程式沒開 tracepoint，所以沒資料",
+              "misconception": "把 fdinfo 和 tracepoint 當成同一個來源",
+              "why": "這是兩個不同的觀察點。fdinfo 不需要先開 tracepoint。"
+            }
+          ],
+          "evidence": [
+            "用 mutex_trylock：拿不到就什麼都不印。空白輸出不代表 ring 是空的。"
+          ]
+        },
+        {
+          "id": "s6-c2",
+          "q": "你每秒讀一次某個 ring 的 fdinfo，共 10 次。其中 7 次的 PollList 都列出一個 READ，另外 3 次整個空白。比較合理的判斷是什麼？",
+          "options": [
+            {
+              "text": "讀取一直在等資料，那 3 次沒有拿到鎖",
+              "correct": true,
+              "why": "空白只表示那一刻鎖被別人拿著，不能當成證據。每次讀得到時它都在，很可能是對端一直沒送資料。"
+            },
+            {
+              "text": "讀取做完過 3 次，每次又重新交出",
+              "misconception": "以為空白表示那一刻沒有請求",
+              "why": "如果只是沒有請求，SQ 和 CQ 的 index 還是會印出來。整個空白是別的原因。"
+            },
+            {
+              "text": "ring 太忙，那 3 次的請求被丟掉了",
+              "misconception": "以為看不到就是遺失",
+              "why": "讀 fdinfo 只是觀察。看不到內容，不會影響請求本身。"
+            },
+            {
+              "text": "讀取有 3 秒改到 worker 上執行",
+              "misconception": "以為換了執行的地方就會整個空白",
+              "why": "就算請求不在 PollList 裡，其他欄位還是會印出來，不會整個空白。"
+            }
+          ],
+          "evidence": [
+            "PollList 是掛在 poll 上等事件的請求。",
+            "拿不到就什麼都不印。空白輸出不代表 ring 是空的。",
+            "PollList 一直在 | 對端沒送資料"
+          ]
+        }
+      ],
+      "reteach": "想像你打電話問店家庫存，對方正忙，沒有人接。沒人接只代表這一刻問不到，不代表架上沒有貨。換個時間再打就好。比喻到這裡為止：電話沒人接你會聽到鈴聲，fdinfo 拿不到鎖時只給你空白，不會說明原因。",
+      "deeper": {
+        "q": "ps 裡看到這個行程有很多 iou-wrk 開頭的 thread，代表什麼？",
+        "a": "很多請求走了最慢的路。可以查是不是 ext4 的 buffered 寫入、fsync，或檔案不支援 NOWAIT。"
+      }
+    }
+  ]
+}

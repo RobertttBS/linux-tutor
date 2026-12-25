@@ -1,0 +1,542 @@
+{
+  "page": "codestory/22-io-uring/06-boundary.html",
+  "title": "這個介面的邊界與風險",
+  "vocab": [
+    "Linux",
+    "kernel",
+    "io_uring",
+    "io_uring_setup",
+    "io_uring_enter",
+    "io_uring_disabled",
+    "sysctl",
+    "CAP_SYS_ADMIN",
+    "LSM",
+    "seccomp",
+    "openat",
+    "OPENAT",
+    "白名單",
+    "SQPOLL",
+    "SQ thread",
+    "SQE",
+    "CQE",
+    "uring_cmd",
+    "ioctl",
+    "NVMe passthrough",
+    "ublk",
+    "NONBLOCK",
+    "-EAGAIN",
+    "-EIOCBQUEUED",
+    "io_uring_cmd_done",
+    "zero-copy",
+    "SEND_ZC",
+    "F_MORE",
+    "F_NOTIF",
+    "skb",
+    "ACK",
+    "opcode",
+    "prep",
+    "issue",
+    "uring_lock",
+    "io-wq",
+    "task_work"
+  ],
+  "sections": [
+    {
+      "n": 1,
+      "title": "決定誰可以建立 ring",
+      "probe": {
+        "id": "s1-probe",
+        "q": "一台伺服器上的程式都沒有用 io_uring。管理者仍然想把整個介面關掉。最主要的理由是什麼？",
+        "options": [
+          {
+            "text": "關掉之後，其他的 I/O 會變快",
+            "level": "misconception",
+            "reply": "沒有人用時，它幾乎不影響別的 I/O。往下讀時想：正常的程式不用，那誰可能會去用它？"
+          },
+          {
+            "text": "它有漏洞時，攻擊者可以主動去用",
+            "level": "solid",
+            "reply": "對，程式不用不代表攻擊者不能用。往下讀時留意：這個開關是在哪一個時間點檢查？"
+          },
+          {
+            "text": "避免有人寫程式時不小心用錯",
+            "level": "partial",
+            "reply": "多少有一點幫助，但不是主要的。往下看：這個介面在 kernel 裡做的是哪一類危險的工作？"
+          },
+          {
+            "text": "不確定",
+            "level": "unsure",
+            "reply": "先想一想：一段程式就算你沒用到，只要任何行程都能呼叫它，會有什麼風險？"
+          }
+        ],
+        "evidence": [
+          "不需要它的系統，不該為它的漏洞承擔風險。"
+        ]
+      },
+      "confirm": [
+        {
+          "id": "s1-c1",
+          "q": "一個服務在執行中，早就建好了 ring。管理者發現漏洞，把 kernel.io_uring_disabled 改成 2。這個服務的 ring 會怎樣？",
+          "options": [
+            {
+              "text": "下一次呼叫 io_uring_enter() 時失敗",
+              "misconception": "以為每次使用都會檢查這個開關",
+              "why": "開關只在 `io_uring_setup()` 裡檢查，enter 不會看它。"
+            },
+            {
+              "text": "kernel 會把它關閉，請求全部取消",
+              "misconception": "以為改 sysctl 會去清掉現有的 ring",
+              "why": "改 sysctl 只是改一個值，不會去找已經建好的 ring。"
+            },
+            {
+              "text": "除非有 CAP_SYS_ADMIN，不然不能再用",
+              "misconception": "把設成 1 的規則套到現有的 ring",
+              "why": "權限也是在建立時檢查。設成 2 時，就算有這個權限也不能建立新的。"
+            },
+            {
+              "text": "照常可以用，要重新啟動服務才會停",
+              "correct": true,
+              "why": "這個值只管建立。已經建好的 ring 繼續能用，所以要止血還得重啟行程。"
+            }
+          ],
+          "evidence": [
+            "它只管建立。已經建好的 ring 繼續能用。要在事件中止血，改 sysctl 不夠，還得重啟行程。"
+          ]
+        },
+        {
+          "id": "s1-c2",
+          "q": "開關設成 1。一個服務用 root 啟動，建好一個 ring，再換成一般使用者身分，而且不在允許的群組裡。它接著用舊的 ring 交請求，也想再建一個新的。結果如何？",
+          "options": [
+            {
+              "text": "舊的可以用，新的建不起來",
+              "correct": true,
+              "why": "舊的建立時有權限，之後不再檢查。建新的時候會用現在的身分檢查，所以失敗。"
+            },
+            {
+              "text": "舊的不能用，新的也建不起來",
+              "misconception": "以為換身分後，舊的 ring 會重新檢查",
+              "why": "使用已經建好的 ring，不會再看這個開關。"
+            },
+            {
+              "text": "舊的可以用，新的也建得起來",
+              "misconception": "以為曾經有過權限就一直算數",
+              "why": "建立時看的是當下的身分。現在既沒有 CAP_SYS_ADMIN，也不在群組裡。"
+            },
+            {
+              "text": "舊的不能用，新的反而建得起來",
+              "misconception": "把檢查的時機想反了",
+              "why": "檢查發生在建立的時候，不是在使用的時候。"
+            }
+          ],
+          "evidence": [
+            "CAP_SYS_ADMIN，或 kernel.io_uring_group 的成員",
+            "它只管建立。已經建好的 ring 繼續能用。"
+          ]
+        }
+      ],
+      "reteach": "想像大樓換了門禁規定，門口的警衛從今天起不讓某些人進來。可是已經在樓裡的人不會因此被請出去。要讓他們離開，得另外處理。比喻到這裡為止：這裡的門口就是 io_uring_setup()，樓裡的人就是已經建好的 ring。",
+      "deeper": {
+        "q": "通過這個開關之後，建立 ring 還有別的關卡嗎？",
+        "a": "還有 LSM。`io_uring_allowed()` 最後會呼叫 `security_uring_allowed()`，它也可以拒絕。"
+      }
+    },
+    {
+      "n": 2,
+      "title": "限制一個 ring 能做的操作",
+      "probe": {
+        "id": "s2-probe",
+        "q": "沙箱用 seccomp 過濾一個行程能做的事。seccomp 在什麼時候檢查？它看得到什麼？",
+        "options": [
+          {
+            "text": "kernel 每次打開檔案時，看得到檔名",
+            "level": "misconception",
+            "reply": "那比較像 LSM 的位置。seccomp 站在更前面的地方。往下讀時留意它站在哪一關。"
+          },
+          {
+            "text": "進入系統呼叫時，看得到編號和參數",
+            "level": "solid",
+            "reply": "對。往下讀時想：如果要做的事不寫在參數裡，而是寫在共享記憶體，它看得到嗎？"
+          },
+          {
+            "text": "進入系統呼叫時，也會讀指標指的內容",
+            "level": "partial",
+            "reply": "時機對了。但它看到的只是參數的值，不會順著指標去讀。往下想這對 SQE 代表什麼。"
+          },
+          {
+            "text": "不確定",
+            "level": "unsure",
+            "reply": "先想一想：行程要請 kernel 做事，通常得先經過哪一道門？"
+          }
+        ],
+        "evidence": [
+          "seccomp 看的是進入系統呼叫時的編號和參數。"
+        ]
+      },
+      "confirm": [
+        {
+          "id": "s2-c1",
+          "q": "行程已有一個 SQPOLL 的 ring，SQ thread 醒著。之後才裝 seccomp，禁止 openat 和 io_uring_setup，沒設 io_uring 自己的限制。還能用這個 ring 開檔嗎？",
+          "options": [
+            {
+              "text": "不能，禁了 setup 就不能再用 io_uring",
+              "misconception": "以為擋住建立，就擋住了使用",
+              "why": "ring 早就建好了，不必再呼叫 setup。"
+            },
+            {
+              "text": "不能，SQ thread 執行時會被 seccomp 擋",
+              "misconception": "以為執行 SQE 時會再經過一次 seccomp",
+              "why": "執行 SQE 裡的開檔，沒有任何 openat 系統呼叫發生，seccomp 沒有機會檢查。"
+            },
+            {
+              "text": "能，只要寫共享記憶體，不用系統呼叫",
+              "correct": true,
+              "why": "寫好 SQE 再推 tail，醒著的 SQ thread 就會拿去做。整個過程沒有經過 seccomp。"
+            },
+            {
+              "text": "能，但一定要先呼叫一次 io_uring_enter",
+              "misconception": "以為提交都要靠系統呼叫",
+              "why": "SQ thread 醒著時會自己看 tail，連 enter 都不必呼叫。"
+            }
+          ],
+          "evidence": [
+            "裝 seccomp 前建好的 ring、繼承來的 ring fd 仍可用。",
+            "SQPOLL 的 ring 連 enter 都不必呼叫就能提交。",
+            "執行它的時候沒有任何 openat 系統呼叫發生。"
+          ]
+        },
+        {
+          "id": "s2-c2",
+          "q": "你要設計一個沙箱：行程可以自己建 ring，用 io_uring 讀已經打開的檔案，但不管用哪條路都不能開新檔案。該怎麼設？",
+          "options": [
+            {
+              "text": "seccomp 禁開檔，io_uring 白名單只准讀取",
+              "correct": true,
+              "why": "直接開檔由 seccomp 擋。寫在 SQE 裡的開檔，由 io_uring 自己的白名單在讀 SQE 時擋。"
+            },
+            {
+              "text": "seccomp 禁開檔，也禁 io_uring_setup",
+              "misconception": "以為能擋住開檔的設定就符合需求",
+              "why": "這樣確實開不了檔，但行程也沒辦法自己建 ring，用不了 io_uring 讀檔。"
+            },
+            {
+              "text": "seccomp 禁開檔，再檢查 enter 的參數",
+              "misconception": "以為 enter 的參數看得出要做什麼",
+              "why": "enter 的參數只有個數和旗標這類資訊。要做的操作寫在 SQE 裡，seccomp 看不到。"
+            },
+            {
+              "text": "只設 io_uring 白名單，准讀取就好",
+              "misconception": "以為 io_uring 的限制也管一般系統呼叫",
+              "why": "白名單只管 SQE。行程還是可以直接呼叫 openat 開檔。"
+            }
+          ],
+          "evidence": [
+            "seccomp 只看到 io_uring_enter，要讀了 SQE 才知道是開檔。",
+            "seccomp + io_uring 限制（只准 NOP） | EPERM | -13（EACCES）"
+          ]
+        }
+      ],
+      "reteach": "想像公司門口的警衛只檢查「你要去哪個部門」。你說要去收發室，警衛就放行。至於你交給收發室的信封裡寫了什麼，警衛沒有拆開看。比喻到這裡為止：真實的情況更麻煩，有的 ring 連門口都不必經過，就能把信封交進去。",
+      "deeper": {
+        "q": "對整個 task 設的 io_uring 限制，會影響到哪些 ring？",
+        "a": "之後這個 task 建的每個 ring 都會繼承，fork 出的子行程也會複製一份。設定時要有 no_new_privs 或 CAP_SYS_ADMIN。"
+      }
+    },
+    {
+      "n": 3,
+      "title": "讓驅動用同一條路收自己的命令",
+      "probe": {
+        "id": "s3-probe",
+        "q": "每一種裝置都有自己的特殊命令。如果每個命令都在 io_uring 裡加一個專用的 opcode，會有什麼問題？",
+        "options": [
+          {
+            "text": "io_uring 得認識所有驅動的細節",
+            "level": "solid",
+            "reply": "對，兩邊會綁在一起。往下讀時留意：怎樣讓 io_uring 只負責轉交，不用懂命令的意思？"
+          },
+          {
+            "text": "沒有問題，opcode 要加幾個都可以",
+            "level": "misconception",
+            "reply": "數量不是重點。往下讀時想：每加一個，io_uring 的程式就要多懂一件什麼事？"
+          },
+          {
+            "text": "只是編號會變多，其他沒有影響",
+            "level": "partial",
+            "reply": "編號變多是真的。但每個編號背後都要有解析和執行的程式。往下看這些程式應該放在哪裡。"
+          },
+          {
+            "text": "不確定",
+            "level": "unsure",
+            "reply": "先想一想：NVMe 磁碟和 socket 的命令格式不同。誰最清楚自己的格式？"
+          }
+        ],
+        "evidence": [
+          "每種都加一個 opcode，kernel 的 io_uring 就得認識所有驅動。"
+        ]
+      },
+      "confirm": [
+        {
+          "id": "s3-c1",
+          "q": "驅動的 ->uring_cmd 被呼叫，帶著 NONBLOCK。它已經成功把命令送給硬體，硬體做完後會發中斷通知。這個函式現在應該怎麼返回？",
+          "options": [
+            {
+              "text": "睡著等中斷，拿到結果後再返回",
+              "misconception": "以為要有結果才能返回",
+              "why": "帶著 NONBLOCK 時不准睡。睡下去會卡住提交的 thread。"
+            },
+            {
+              "text": "回 -EIOCBQUEUED，中斷來了再回報完成",
+              "correct": true,
+              "why": "這個值表示「已經收下，晚點完成」。硬體做完後，驅動再呼叫 `io_uring_cmd_done()`。"
+            },
+            {
+              "text": "回 -EAGAIN，因為現在還沒有結果",
+              "misconception": "把「還沒做完」當成「現在做不到」",
+              "why": "命令已經送出去了，不是現在做不到。這兩種情況要用不同的值來表示。"
+            },
+            {
+              "text": "回 0，讓應用程式自己再去查結果",
+              "misconception": "以為送出命令就等於做完",
+              "why": "回 0 表示命令已經成功做完，應用程式會收到一個過早的完成事件。"
+            }
+          ],
+          "evidence": [
+            "issue_flags 帶 NONBLOCK 時不准睡，做不到就回 -EAGAIN。要晚點完成就回 -EIOCBQUEUED，之後呼叫 io_uring_cmd_done()。"
+          ]
+        },
+        {
+          "id": "s3-c2",
+          "q": "一個有 bug 的驅動，帶著 NONBLOCK 時已經把命令送給硬體，卻回傳 -EAGAIN。應用程式沒有要求 NOWAIT。最可能造成什麼後果？",
+          "options": [
+            {
+              "text": "應用程式馬上收到 -EAGAIN，再自己重交",
+              "misconception": "以為驅動回的值會直接變成結果",
+              "why": "應用程式沒有要求 NOWAIT 時，io_uring 會自己安排再執行，不會直接回報給應用程式。"
+            },
+            {
+              "text": "沒有影響，和回 -EIOCBQUEUED 一樣",
+              "misconception": "以為兩個值都只是表示「還沒好」",
+              "why": "兩個值的意思不同。一個是「還沒做，請再來一次」，另一個是「已經在做，等我通知」。"
+            },
+            {
+              "text": "請求從此消失，應用程式收不到 CQE",
+              "misconception": "以為驅動出錯時，請求會被丟掉",
+              "why": "io_uring 仍然握著這個請求，而且會再處理它，不會丟掉。"
+            },
+            {
+              "text": "io_uring 再執行一次，硬體收到兩次命令",
+              "correct": true,
+              "why": "`-EAGAIN` 的意思是「這次沒做成」，所以之後會重新呼叫驅動。命令其實已經送過，就重複了。"
+            }
+          ],
+          "evidence": [
+            "做不到就回 -EAGAIN。要晚點完成就回 -EIOCBQUEUED",
+            "ioucmd->flags |= IORING_URING_CMD_REISSUE;"
+          ]
+        }
+      ],
+      "reteach": "想像你向櫃台遞件。櫃員有兩種不同的回答：「已經收件，辦好會通知你」，或是「現在沒辦法收」。這兩句話聽起來都是「還沒好」，但你接下來該做的事完全不同。比喻到這裡為止：在這裡聽回答的是 io_uring，不是應用程式。",
+      "deeper": {
+        "q": "io_uring 怎麼知道一個檔案能不能收這種命令？",
+        "a": "看檔案的 `f_op` 有沒有 `uring_cmd`。沒有就回 `-EOPNOTSUPP`。io_uring 不解讀命令內容，那是驅動的工作。"
+      }
+    },
+    {
+      "n": 4,
+      "title": "網路送收不複製時，多一個完成事件",
+      "probe": {
+        "id": "s4-probe",
+        "q": "用一般的 send() 送 4 KB 資料，沒有開任何 zero-copy。send() 成功返回之後，馬上改掉原本的緩衝區，會影響送出去的內容嗎？",
+        "options": [
+          {
+            "text": "會，要等對方收到之後才能改",
+            "level": "misconception",
+            "reply": "一般的 send() 不用等對方。往下讀時想：它返回之前，先對資料做了什麼？"
+          },
+          {
+            "text": "不會，資料已經抄進 kernel 了",
+            "level": "solid",
+            "reply": "對，抄一份讓兩邊分開。往下讀時想：如果為了省時間不抄，這件事還成立嗎？"
+          },
+          {
+            "text": "不會，返回時資料已經送到網路上了",
+            "level": "partial",
+            "reply": "結論對，但理由不對。返回時資料可能還在 kernel 裡排隊。往下看是什麼讓你可以放心改。"
+          },
+          {
+            "text": "不確定",
+            "level": "unsure",
+            "reply": "先想一想：封包萬一遺失，要重新傳一次。那時 kernel 從哪裡拿資料？"
+          }
+        ],
+        "evidence": [
+          "一般 send() 把資料抄進 skb，返回後緩衝區就能改。"
+        ]
+      },
+      "confirm": [
+        {
+          "id": "s4-c1",
+          "q": "用 SEND_ZC 送 4096 byte。收到第一個 CQE，res 是 4096，帶著 F_MORE。第二個 CQE 還沒來。現在可以改寫緩衝區嗎？",
+          "options": [
+            {
+              "text": "可以，res 是 4096，資料已經送完了",
+              "misconception": "把「請求做完」當成「緩衝區沒人用」",
+              "why": "`res` 只說送出了多少。封包可能還在等 ACK，要重傳時還會讀緩衝區。"
+            },
+            {
+              "text": "可以，資料已經抄了一份到 skb 裡",
+              "misconception": "把一般 send() 的行為套到 zero-copy",
+              "why": "zero-copy 就是不先抄一份，讓網卡直接讀使用者的頁。"
+            },
+            {
+              "text": "不行，要等帶 F_NOTIF 的 CQE 到達",
+              "correct": true,
+              "why": "網路 stack 可能還指著這塊緩衝區。引用歸零後才會送出帶 F_NOTIF 的 CQE。"
+            },
+            {
+              "text": "不行，要等對方的程式讀走資料",
+              "misconception": "以為要等到對方的應用程式處理完",
+              "why": "kernel 等的是自己這邊不再引用這些頁，和對方的程式什麼時候讀沒有關係。"
+            }
+          ],
+          "evidence": [
+            "請求做完時出第一個 CQE，兩個封包還引用著緩衝區。",
+            "收到它才能重用緩衝區。"
+          ]
+        },
+        {
+          "id": "s4-c2",
+          "q": "另一次 SEND_ZC，第一個 CQE 的 res 是負的錯誤碼，但也帶著 F_MORE。應用程式該怎麼處理這塊緩衝區？",
+          "options": [
+            {
+              "text": "先不要動，等帶 F_NOTIF 的 CQE",
+              "correct": true,
+              "why": "有 F_MORE 就表示還有一個通知會來。失敗不代表網路 stack 已經放掉所有的頁。"
+            },
+            {
+              "text": "馬上重用，因為這次沒有送出去",
+              "misconception": "以為失敗就代表沒有人用過緩衝區",
+              "why": "失敗前可能已經有一部分交給網路 stack。要看旗標，不能只看 `res`。"
+            },
+            {
+              "text": "馬上重用，錯誤之後不會有通知",
+              "misconception": "以為出錯的請求只會有一個 CQE",
+              "why": "沒有 F_MORE 時才是這樣。這裡明明帶著 F_MORE。"
+            },
+            {
+              "text": "不能再用，這塊緩衝區要直接丟棄",
+              "misconception": "以為出錯之後緩衝區就壞了",
+              "why": "緩衝區沒有壞，只是現在還不知道有沒有人在用。"
+            }
+          ],
+          "evidence": [
+            "失敗的送出仍可能帶 F_MORE，所以 res 是錯誤時也要看旗標。"
+          ]
+        }
+      ],
+      "reteach": "想像你把原稿借給印刷廠，沒有給影本。印刷廠說「已經開始印了」，不代表原稿可以拿回來改，因為印壞了還要照原稿重印。等他們說「原稿用完了」才行。比喻到這裡為止：印刷廠會把原稿還你，而緩衝區一直都在你的記憶體裡，只是約定先不要改。",
+      "deeper": {
+        "q": "用了 zero-copy，資料就真的一次都沒有複製嗎？",
+        "a": "不一定。loopback 這類路徑會在交給接收端之前把頁複製掉。可以用 `IORING_SEND_ZC_REPORT_USAGE` 讓通知回報有沒有複製。"
+      }
+    },
+    {
+      "n": 5,
+      "title": "改這個子系統前要記住的事",
+      "probe": {
+        "id": "s5-probe",
+        "q": "你替一個新的 opcode 寫了 issue 函式。它每次都是由提交請求的那個 thread，在系統呼叫裡執行嗎？",
+        "options": [
+          {
+            "text": "是，請求是誰交的，就由誰執行",
+            "level": "misconception",
+            "reply": "常常是，但不是每次。先回想第 3 回：做不完的請求最後可能交給誰？"
+          },
+          {
+            "text": "不一定，但執行時的條件都一樣",
+            "level": "partial",
+            "reply": "前半句對了。後半句先存疑：往下讀時注意，每個地方手上拿的鎖是不是都相同。"
+          },
+          {
+            "text": "不一定，也可能由 worker 執行",
+            "level": "solid",
+            "reply": "對。往下讀時留意：換了執行的地方，有哪些原本成立的假設會不成立？"
+          },
+          {
+            "text": "不確定",
+            "level": "unsure",
+            "reply": "先回想一下：提交當下做不完，又沒有通知可用的請求，後來是由誰執行的？"
+          }
+        ],
+        "evidence": [
+          "io_uring 的同一段 issue 程式可能在四種地方執行：提交者的系統呼叫、SQ thread（開 SQPOLL 時）、task_work、io-wq worker。"
+        ]
+      },
+      "confirm": [
+        {
+          "id": "s5-c1",
+          "q": "你的 issue 函式會改一張由 uring_lock 保護的表。你沒有拿鎖，理由是「提交時已經拿著」。這個函式在哪種情況下會出問題？",
+          "options": [
+            {
+              "text": "在提交的系統呼叫裡，第一次執行時",
+              "misconception": "以為提交路徑沒有拿鎖",
+              "why": "這正是理由成立的情況。整批提交都在這把鎖底下。"
+            },
+            {
+              "text": "在 io-wq 的 worker 上執行時",
+              "correct": true,
+              "why": "worker 執行時沒有拿著這把鎖，旗標會帶 `IO_URING_F_UNLOCKED`。這時就和提交路徑互相競爭。"
+            },
+            {
+              "text": "在 SQ thread 上，替應用程式提交時",
+              "misconception": "以為換了 thread 就沒有鎖",
+              "why": "SQ thread 也是先拿這把鎖，才呼叫同一個提交函式。"
+            },
+            {
+              "text": "在 task_work 裡，重新執行請求時",
+              "misconception": "以為離開提交路徑就沒有鎖",
+              "why": "跑 task_work 的清單時，會先拿好那個 ring 的鎖，再處理請求。"
+            }
+          ],
+          "evidence": [
+            "IO_URING_F_UNLOCKED 時自己拿 uring_lock（io_ring_submit_lock） | io-wq 上和提交路徑競爭"
+          ]
+        },
+        {
+          "id": "s5-c2",
+          "q": "為了修正上面的競爭，有人在 issue 函式開頭改成每次都直接用 mutex_lock() 拿 uring_lock。提交路徑呼叫這個函式時，本來就拿著這把鎖。會發生什麼事？",
+          "options": [
+            {
+              "text": "一切正常，只是每次多付一點成本",
+              "misconception": "以為同一個 thread 可以重複拿同一把 mutex",
+              "why": "kernel 的 mutex 不能重複拿。已經拿著又再拿，就會一直等下去。"
+            },
+            {
+              "text": "worker 會卡住，提交路徑則正常",
+              "misconception": "把兩邊的情況記反了",
+              "why": "worker 執行時手上沒有這把鎖，所以在那裡拿鎖是正常的。"
+            },
+            {
+              "text": "競爭還在，因為 worker 拿到的是另一把鎖",
+              "misconception": "以為 worker 有自己的一份鎖",
+              "why": "同一個 ring 只有一把 `uring_lock`。worker 拿的是同一把，那一邊確實修好了。"
+            },
+            {
+              "text": "提交路徑會卡住，自己等自己放鎖",
+              "correct": true,
+              "why": "這把鎖已經在自己手上，再拿一次就等不到人放。要看旗標決定，才需要拿時再拿。"
+            }
+          ],
+          "evidence": [
+            "IO_URING_F_UNLOCKED 時自己拿 uring_lock（io_ring_submit_lock）",
+            "review 時先問：這裡現在持什麼鎖、能不能睡、current 是誰。"
+          ]
+        }
+      ],
+      "reteach": "想像一份工作說明寫著「進倉庫拿東西」，但沒寫倉庫門現在是開是關。平常組長先開好門才叫你去，換成夜班時門是鎖著的。同一份說明，要先看當時的情況才知道該怎麼做。比喻到這裡為止：在 kernel 裡，旗標會明白告訴你現在有沒有拿著鎖。",
+      "deeper": {
+        "q": "issue 函式在帶著 NONBLOCK 時還是睡了，開 SQPOLL 的 ring 會怎樣？",
+        "a": "SQ thread 會跟著停住。它可能同時照顧好幾個 ring，所以受影響的不只是這一個請求。"
+      }
+    }
+  ]
+}
