@@ -21,7 +21,6 @@
 
 共同事項
 - 原始碼 v7.4，build B1。圖寬 390。
-- 七張圖有草稿：`/private/tmp/claude-501/s/454076585182/scratchpad/plan/02-figs.js`（`module.exports` 的鍵就是圖 id）。已通過 `shot.js fig` 的檢查，可直接拿來改。
 - 指標指向「框裡的小格」時不要加外框：箭頭會被外框截斷，看不出指到哪一格。
 - 取代舊圖時，舊 id 的 `refs`、`r()`、`state:` 都要改掉，否則 `emit()` 失敗。
 - 不要重做 `codeviz/02-data-structures/augmented-insert.html`（插入與旋轉時摘要怎麼變）。
