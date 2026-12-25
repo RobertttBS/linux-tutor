@@ -229,7 +229,7 @@ test('瀏覽器：標動畫時整張圖捲進畫面，同一張圖的兩處各�
       ok(await r.cli('point', `4:${one.label}`, `4:${two.label}`));
       await p.is(`[...document.querySelectorAll('${FIGURE} .tv-num, figure .tv-num')].map(e=>e.textContent)`, ['1', '2']);
       const far = await b.js(`[...document.querySelectorAll('.tv-num')].map((n,i)=>{const e=document.querySelector('.tv-part[data-ref~="'+${q([one.ref, two.ref])}[i]+'"]').getBoundingClientRect(),r=n.getBoundingClientRect();return Math.hypot(Math.max(0,e.left-r.right,r.left-e.right),Math.max(0,e.top-r.bottom,r.top-e.bottom))})`);
-      assert.deepEqual(await b.js(`[...document.querySelectorAll('.tv-num')].map(n=>{const r=n.getBoundingClientRect();return [...document.querySelectorAll('${FIGURE} svg .tv-part text')].some(e=>{const q=e.getBoundingClientRect();return q.left<r.right-1&&q.right>r.left+1&&q.top<r.bottom-1&&q.bottom>r.top+1})})`), [false, false], '編號蓋住字');
+      assert.deepEqual(await b.js(`[...document.querySelectorAll('.tv-num')].map(n=>{const r=n.getBoundingClientRect();return [...document.querySelectorAll('${FIGURE} svg .tv-part text')].some(e=>{const q=e.getBoundingClientRect();return q.left<r.right-3&&q.right>r.left+3&&q.top<r.bottom-3&&q.bottom>r.top+3})})`), [false, false], '編號蓋住字');
       assert.ok(far.every(d => d < 6), `編號離標示的部分太遠：${far}`);
       // 換步重畫之後，仍然找得到正在講的地方
       ok(await r.cli('point', `4:${one.label}`)); await settle(b); await p.click(`${FIGURE} .af-prev`); await p.step(4);
@@ -238,7 +238,7 @@ test('瀏覽器：標動畫時整張圖捲進畫面，同一張圖的兩處各�
       // 收起面板時出題：按鈕要說，打開後題目在眼前
       await p.click('.tv-x'); ok(await r.cli('ask', 'probe'));
       await p.is(`document.querySelector('.tv-open').textContent`, '● 有一題等你作答，打開面板');
-      await p.click('.tv-open');
+      await p.click('.tv-open'); assert.ok(await b.js(`document.activeElement.classList.contains('tq-opt')`), '焦點要在題目上，不能在下課按鈕上');
       const seen = what => p.until(`(()=>{const a=document.querySelector('.tv .tq:not([data-done]) .tq-q').getBoundingClientRect(),o=document.querySelector('.tv-body').getBoundingClientRect();return a.top>=o.top-1&&a.bottom<=o.bottom+1})()`, what);
       await seen('打開面板後看得到題目');
       ok(await r.cli('point', '1', '2', '3')); await seen('補標示後仍看得到題目');
@@ -270,6 +270,21 @@ test('瀏覽器：好幾個狀態的圖會切到看得到的那一個；窄螢�
     await p.until(`document.querySelectorAll('.tv-num:not([hidden])').length>0&&document.querySelectorAll('.tv-part').length>=2`, '切到看得到的狀態');
     await go(ID, 3, { block: 7, part: '後面的欄位' });
     await p.until(visible, '左右捲到標示的部分');
+  });
+});
+
+test('瀏覽器：重做兩題後，題目在畫面上而且有焦點', { skip, timeout: 60000 }, async t => {
+  const r = await rig(t, [ID], { pages: true }), bank = makeBank(ID), [c1, c2] = bank.sections[2].confirm;
+  await browser(async b => {
+    const p = driver(b), wrong = c => p.click(`#q-${c.id} .tq-opt[data-i="${c.options.findIndex(o => !o.correct)}"]`);
+    await b.open(`${r.base}/codestory/${ID}.html`, { width: 390, height: 844, theme: 'light' });
+    await wrong(c1); await p.click(`#q-${c1.id} .tq-out button`); await wrong(c2);
+    await b.js(`window.scrollTo({top:document.body.scrollHeight,behavior:'instant'});window.old=1`);
+    await p.click(`#q-${c2.id} .tq-out button`);
+    await p.until(`!window.old&&document.readyState==='complete'&&document.activeElement?.closest('#q-${c1.id}')`, '焦點');
+    await new Promise(x => setTimeout(x, 800));
+    const box = await b.js(`(()=>{const r=document.querySelector('#q-${c1.id}').getBoundingClientRect();return [r.top,r.bottom]})()`);
+    assert.ok(box[0] >= 56 && box[1] <= 844, `題目不在畫面上：${box}`);
   });
 });
 

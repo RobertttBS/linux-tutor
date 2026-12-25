@@ -20,7 +20,8 @@ let fail = 0, warn = 0;
 const F = m => { fail++; console.log('  FAIL ' + m); };
 const W = m => { warn++; console.log('  warn ' + m); };
 const cache = {};
-const lines = abs => (cache[abs] ??= fs.existsSync(abs) ? fs.readFileSync(abs, 'utf8').split(/\r?\n/).map(l => l.replace(/\t/g, '    ')) : null);
+const real = p => path.resolve(__dirname, '..', '..', '..', p); // apps/ 存的是相對路徑
+const lines = abs => (cache[abs] ??= fs.existsSync(real(abs)) ? fs.readFileSync(real(abs), 'utf8').split(/\r?\n/).map(l => l.replace(/\t/g, '    ')) : null);
 
 // Balance of #if/#endif and braces over the lines a block shows (skipped gaps are not shown, so a skip that eats an #if leaves an orphan).
 const PARTIAL = /前半|後半|節錄|片段|開頭|只列/;

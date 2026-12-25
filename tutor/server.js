@@ -14,7 +14,7 @@ const { buildSetup } = require('./lib/prompt');
 const { mintToken, liveUrl } = require('./lib/gemini');
 const { saveNote, saveTranscript, unfinished } = require('./lib/note');
 const { loadConfig, COURSE } = require('./lib/config');
-const { readProgress, readMarks, setMark, clearMarks, suggest, resumeAt } = require('./lib/progress');
+const { readProgress, readMarks, setMark, clearMarks, suggest, resumeAt, resumeFrom } = require('./lib/progress');
 
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.md': 'text/markdown; charset=utf-8' };
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -117,16 +117,17 @@ function createServer(cfg) {
       // 先存再清狀態：存檔失敗時，這堂課要能照常繼續
       const seen = () => readProgress({ dir: cfg.notesDir }).find(p => p.lesson.id === x.lesson.bank.id);
       let before; // 進度檔壞掉時照樣存筆記
-      try { before = new Set([...(seen()?.sections || [])].filter(([, s]) => s === 'passed').map(([n]) => n)); } catch (e) { console.error(e.message); }
+      try { before = seen()?.sections; } catch (e) { console.error(e.message); }
       const file = saveNote({ dir: cfg.notesDir, lesson: x.lesson, page: x.page, before, summary: args.summary, takeaways: Array.isArray(args.takeaways) ? args.takeaways : [] });
       x.lesson.pending = null;
       if (x.remote) x.lastPoint = null;
       const open = unfinished(x.lesson, before);
-      // resume：下次從哪一節接著上
       x.lesson.ended = { file: path.basename(file), wip: open.length > 0, ...(open.length && { resume: resumeAt(open), review_only: open.every(r => r.status === 'review') }) };
       console.log(`筆記已存：${file}`);
       // 這堂課確認過的節，以這次的結果為準，確認之前在頁面上標的不再算；確認之後自己改的要留著。筆記已經存好，這裡失敗不影響下課
       try { clearMarks(cfg.notesDir, x.lesson.bank.id, m => new Date(m.at) <= x.graded.get(m.n)); } catch (e) { console.error(e.message); }
+      // resume：下次從哪一節接著上。和 progress 用同一份資料算，說法才會一致
+      try { const p = seen(); if (p?.left.length) Object.assign(x.lesson.ended, { resume: resumeFrom(p), review_only: p.left.every(l => l.status === 'review') }); } catch (e) { console.error(e.message); }
       if (prevPending) cancelWaiters(x.lesson.id, prevPending);
     }
     // 道別在存筆記之後才說，所以每次都用最新的內容重寫這堂課自己的逐字稿

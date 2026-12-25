@@ -113,7 +113,7 @@ h1{margin:0;font-size:28px;line-height:1.3}
 .c li{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:0 16px;align-items:center}
 .c li+li{border-top:1px solid var(--line)}
 @media(max-width:760px){h1{font-size:24px} .c{padding:12px 14px} .c li{grid-template-columns:minmax(0,1fr);padding:4px 0 8px} .c li .tp-row{padding-left:46px}}
-@media print{.top,.jump{display:none}}
+@media print{.top,.jump{display:none} body{background:#fff} :root,:root[data-theme="dark"],:root:not([data-theme="light"])${tokens(repo).match(/\{[^}]*\}/)[0]}}
 </style>
 </head>
 <body>

@@ -64,7 +64,8 @@ function checkPage(file) {
   // same encoding as the generator used; pages built before it was recorded were read as latin1
   const enc = D.meta.encoding || 'latin1';
   const srcCache = {};
-  const srcLines = abs => (srcCache[abs] ??= fs.existsSync(abs) ? fs.readFileSync(abs, enc).split(/\r?\n/) : null);
+  const real = p => path.resolve(__dirname, '..', '..', '..', p); // apps/ 存的是相對路徑
+  const srcLines = abs => (srcCache[abs] ??= fs.existsSync(real(abs)) ? fs.readFileSync(real(abs), enc).split(/\r?\n/) : null);
   let cites = 0;
 
   D.steps.forEach((s, i) => {
@@ -121,8 +122,8 @@ function checkPage(file) {
 
   let stale = 0, checked = 0;
   for (const F of Object.values(D.fns)) {
-    if (!fs.existsSync(F.abs)) { warns.push(`source not found, staleness not checked: ${F.abs}`); continue; }
-    const cur = fs.readFileSync(F.abs, enc).split(/\r?\n/);
+    if (!fs.existsSync(real(F.abs))) { warns.push(`source not found, staleness not checked: ${F.abs}`); continue; }
+    const cur = fs.readFileSync(real(F.abs), enc).split(/\r?\n/);
     for (const [n, text] of Object.entries(F.lines)) {
       checked++;
       if ((cur[n - 1] || '').replace(/\t/g, '    ') !== text) { if (stale++ < 3) errs.push(`stale: ${F.file}:${n} no longer matches the page`); }

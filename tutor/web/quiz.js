@@ -97,7 +97,7 @@ function build(s, sec, next) {
     box2.querySelectorAll('.tq-opt')[r].classList.add('ok');
     out(box2).innerHTML = `<div class="tq-fb no">${wrong(o)}</div><div class="tq-fb"><p><b>答案是 ${KEYS[r]}。</b>${fmt(q2.options[r].why)}</p></div><a class="tq-btn" href="#s${s.n}">回到本節開頭再看一次</a> <button type="button" class="tq-btn">重做這兩題</button> ${go}`;
     // 進度先留著「待複習」，重做答對才會變成「學過」
-    out(box2).querySelector('button').addEventListener('click', () => { delete saved[q1.id]; delete saved[q2.id]; save(); location.hash = `#q-${q1.id}`; try { sessionStorage.setItem('tutor:focus', `q-${q1.id}`); } catch (e) { /* 只是少了焦點 */ } location.reload(); });
+    out(box2).querySelector('button').addEventListener('click', () => { delete saved[q1.id]; delete saved[q2.id]; save(); location.hash = `#q-${q1.id}`; try { sessionStorage.setItem('tutor:focus', `q-${q1.id}`); } catch (e) { /* 只是少了焦點 */ } history.scrollRestoration = 'manual'; location.reload(); });
   }
   if (pickOf(q1) != null) {
     show1(pickOf(q1));
@@ -138,7 +138,13 @@ if (active.length) { summary(); P.onChange(summary); }
 try { // 重做題目要重新載入頁面，鍵盤的位置要回到那一題
   const id = sessionStorage.getItem('tutor:focus');
   sessionStorage.removeItem('tutor:focus');
-  if (id) document.getElementById(id)?.querySelector('.tq-opt')?.focus({ preventScroll: true });
+  const box = id && document.getElementById(id);
+  if (box) {
+    box.querySelector('.tq-opt').focus({ preventScroll: true });
+    // 圖和字型載完後高度還會變，載完再捲一次
+    const show = () => box.scrollIntoView({ block: 'center', behavior: 'instant' });
+    show(); addEventListener('load', () => { show(); setTimeout(() => { history.scrollRestoration = 'auto'; }, 0); });
+  }
 } catch (e) { /* 瀏覽器不給用 sessionStorage */ }
 
 // 語音家教只在自己電腦上：公開網站的網址不是 localhost，這一段完全不會執行

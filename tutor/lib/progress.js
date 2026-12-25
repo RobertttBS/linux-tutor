@@ -137,4 +137,4 @@ function suggest(progress, active, repo) {
   return out.slice(0, 2);
 }
 
-module.exports = { MARKS, readMarks, setMark, clearMarks, parseNote, readProgress, suggest, resumeAt, leftText };
+module.exports = { MARKS, readMarks, setMark, clearMarks, parseNote, readProgress, suggest, resumeAt, resumeFrom, leftText };

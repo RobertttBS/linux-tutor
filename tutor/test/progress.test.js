@@ -311,3 +311,18 @@ test('下課說的「接著上」和下次開場的建議是同一節', async t 
   assert.equal(end, '2-4 3');
   assert.ok((await r.cli('progress')).stdout.includes(`start ${end}\n`));
 });
+
+test('以前待複習、這次沒重上的節：下課、progress 和頁面說同一節；換回同一回會提醒接著上', async t => {
+  const r = await rig(t, [A]);
+  await r.cli('start', '2-4'); await answer(r, (await r.replay())[0].lesson.id, 1, false); await r.cli('end');
+  await r.cli('start', '2-4'); await r.cli('goto', '2');
+  const end = (await r.cli('end')).stdout, at = end.match(/start 2-4 (\d)/)[1];
+  assert.equal(at, '2');
+  assert.match((await r.cli('progress')).stdout, new RegExp(`start 2-4 ${at}\n`));
+  assert.deepEqual((await (await fetch(`${r.base}/api/tutor/progress`)).json()).next, { bank: A, n: 2 });
+  const text = r.notes().map(f => fs.readFileSync(path.join(r.notesDir, f), 'utf8')).find(x => /以前兩題確認題都沒過/.test(x));
+  assert.ok(text, '以前待複習的節仍寫成複習'); assert.doesNotMatch(text, /補上第 1 節/);
+  const back = (await r.cli('start', '2-4')).stdout;
+  assert.match(back, /以前上過這一回：.*goto 2/);
+  assert.match((await r.cli('ask', 'confirm')).stderr, /claude\.js ask probe/);
+});

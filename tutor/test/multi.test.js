@@ -189,11 +189,11 @@ test('上完一回會印下一回：同章、跨章、最後一回', async t => 
     await tool('submit_answer', { question_id: q.question_id, choice: 'ABC'[(last + 1) % 3] });
     assert.deepEqual(ok(await r.cli('next')).trim().split('\n'), ['這是最後一節。', want]);
     const end = ok(await r.cli('end')).trim().split('\n');
-    assert.equal(end.length, 2); assert.match(end[0], /^筆記已存：.*\.md$/); assert.equal(end[1], want);
+    assert.equal(end.length, 3); assert.match(end[0], /^筆記已存：.*\.md$/); assert.match(end[1], new RegExp(`start ${code} 1$`)); assert.equal(end[2], want); // 前面的節沒上過，和 progress 一樣說出來
   }
 });
 
-test('沒走完就下課：提示從哪一節接著上，不算這堂課範圍以外的節', async t => {
+test('沒走完就下課：提示從哪一節接著上，先接這堂課的範圍', async t => {
   const r = await rig(t, [A, B]);
   ok(await r.cli('start', '2-4', '2')); ok(await r.cli('ask', 'probe'));
   const out = ok(await r.cli('end')).trim().split('\n');

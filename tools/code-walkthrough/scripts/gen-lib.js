@@ -339,7 +339,7 @@ function project(cfg) {
     if (!fileCache[rel]) {
       const abs = absOf(rel);
       const lines = fs.readFileSync(abs, ENC).split(/\r?\n/);
-      fileCache[rel] = { rel, abs: abs.replace(/\\/g, '/'), lines, off: ppInactive(lines) };
+      fileCache[rel] = { rel, abs: rel.startsWith('apps/') ? rel : abs.replace(/\\/g, '/'), lines, off: ppInactive(lines) };
     }
     return fileCache[rel];
   }

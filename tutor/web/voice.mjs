@@ -58,7 +58,8 @@ function reflow(cls, on) {
 // 講解同步標示：找出目前這一段或那幾行，必要時捲到可見範圍內
 const norm = s => String(s).replace(/`/g, '').replace(/\s+/g, ' ').trim();
 const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
-const viewBounds = () => ({ top: 64, bottom: innerWidth < 900 && !panel.hidden ? panel.getBoundingClientRect().top : innerHeight });
+const viewBounds = () => ({ top: (document.querySelector('.top')?.offsetHeight || 56) + 8, // 手機上標題列可能折成兩行
+  bottom: innerWidth < 900 && !panel.hidden ? panel.getBoundingClientRect().top : innerHeight });
 const GAP = 20; // 外框和編號要的空間
 /** 要露出的範圍：圖要整張入鏡；放不下時，動畫至少要看得到步數和畫面，再放不下就貼齊上緣 */
 function frameOf(el) {
@@ -78,7 +79,7 @@ function sideBox(el) {
   for (let p = fig && el !== fig ? el.parentElement : null; p && p !== fig; p = p.parentElement) if (p.scrollWidth > p.clientWidth + 1 && /auto|scroll/.test(getComputedStyle(p).overflowX)) return p;
   return null;
 }
-const sideOut = el => { const b = sideBox(el); if (!b) return 0; const r = el.getBoundingClientRect(), o = b.getBoundingClientRect(); return r.left < o.left || r.right > o.right ? r.left + r.width / 2 - (o.left + o.width / 2) : 0; };
+const sideOut = el => { const b = sideBox(el); if (!b) return 0; const r = el.getBoundingClientRect(), o = b.getBoundingClientRect(); return r.width <= o.width && (r.left < o.left || r.right > o.right) ? r.left + r.width / 2 - (o.left + o.width / 2) : 0; };
 const inView = el => { if (Math.abs(sideOut(el)) > 1) return false; const f = frameOf(el), from = f.y - f.top; return f.h <= f.room ? from >= -GAP && from + f.h <= f.room + GAP : from >= -GAP && from <= f.room / 4; };
 const scrollToEl = el => { const side = sideOut(el); if (side) sideBox(el).scrollLeft += side; const f = frameOf(el); window.scrollBy({ top: f.y - f.top - Math.max(0, f.room - f.h) / 4, behavior: reduced() ? 'instant' : 'smooth' }); };
 let nowEl = null, focus = null, userScrollAt = 0, backRaf = 0;
@@ -138,10 +139,11 @@ function placeBadge(badge, fig, part) {
   const taken = [...fig.querySelectorAll('.tv-num')].filter(e => e !== badge && !e.hidden && e.style.left).map(e => e.getBoundingClientRect());
   const walk = document.createTreeWalker(fig, NodeFilter.SHOW_TEXT), range = document.createRange();
   for (let n; (n = walk.nextNode());) if (n.data.trim() && !n.parentElement.closest('.tv-num, defs')) { range.selectNodeContents(n); taken.push(...range.getClientRects()); }
-  const mid = r.top + r.height / 2 - S / 2, cx = r.left + r.width / 2 - S / 2, L = r.left - S / 2, R = r.right - S / 2, T = r.top - S / 2, B = r.bottom - S / 2;
-  // 只有字的放在字旁邊。有外框的貼在自己的框線上，放到旁邊會看成隔壁那一格的
+  const mid = r.top + r.height / 2 - S / 2, L = r.left - S / 2, T = r.top - S / 2, B = r.bottom - S / 2;
+  const along = y => Array.from({ length: Math.max(0, Math.floor((r.width - S) / 6)) }, (_, i) => [r.left + 2 + i * 6, y]);
+  // 只有字的放在字旁邊。表格的列放在自己那一列裡；有外框的貼在自己的框線上，不放右上角，那裡也是右邊那一格的左上角
   const framed = box.tagName !== 'text' && (!(box instanceof SVGElement) || box.querySelector('rect, circle, path, polygon'));
-  const spots = (framed ? [[L, T], [R, T], [L, B], [R, B], [cx, T - 6], [cx, B + 6], [L, mid]] : [[r.left - S - 4, mid], [r.right + 4, mid], [cx, r.top - S - 2], [cx, r.bottom + 2]])
+  const spots = (box.tagName === 'TR' ? [[L, mid], ...along(mid)] : framed ? [[L, T], ...along(T), [L, B], ...along(B), [L, mid], [r.left - S - 2, mid]] : [[r.left - S - 4, mid], [r.right + 4, mid], [r.left + r.width / 2 - S / 2, r.top - S - 2], [r.left + r.width / 2 - S / 2, r.bottom + 2]])
     .map(([x, y]) => [Math.min(Math.max(x, o.left - 10, 2), innerWidth - S - 2), y]);
   const hit = ([x, y]) => taken.reduce((a, t) => a + Math.max(0, Math.min(x + S, t.right) - Math.max(x, t.left)) * Math.max(0, Math.min(y + S, t.bottom) - Math.max(y, t.top)), 0);
   const [x, y] = spots.reduce((a, c) => (hit(c) < hit(a) - 1 ? c : a));
@@ -424,7 +426,7 @@ btn.stop.addEventListener('click', () => {
   client.stop().catch(e => (client.id ? note(e.message, 'err') : client.fail(e.message)));
 });
 say.addEventListener('submit', ev => { ev.preventDefault(); const i = say.querySelector('input'); const t = i.value.trim(); if (t) client.type(t); i.value = ''; });
-opener.addEventListener('click', () => { panel.hidden = false; opener.hidden = true; reflow('tv-on', true); scheduleBack(); showCard(); ([...panel.querySelectorAll('.tv-ft button')].find(b => b.offsetParent) || $('.tv-x')).focus(); });
+opener.addEventListener('click', () => { panel.hidden = false; opener.hidden = true; reflow('tv-on', true); scheduleBack(); showCard(); (isClaude ? card?.el.querySelector('.tq-opt:not(:disabled)') || $('.tv-x') : [...panel.querySelectorAll('.tv-ft button')].find(b => b.offsetParent) || $('.tv-x')).focus({ preventScroll: true }); }); // Claude 版的第一個按鈕是下課，焦點放那裡會誤按
 $('.tv-x').addEventListener('click', () => { panel.hidden = true; opener.hidden = false; reflow('tv-on', false); scheduleBack(); opener.focus(); });
 
 if (isClaude) {
@@ -454,7 +456,7 @@ if (isClaude) {
     syncClaudeControls();
     reflow('tv-live', false); // 正文的題目放回來
     note(info?.file ? `筆記已存：${info.file}` : '已結束。');
-    if (info?.wip) note(info.review_only ? `還有待複習的節，下次從第 ${info.resume} 節複習。` : `還沒上完，下次從第 ${info.resume} 節接著上。`);
+    if (info?.resume) note(info.review_only ? `還有待複習的節，下次從第 ${info.resume} 節複習。` : `還沒上完，下次從第 ${info.resume} 節接著上。`);
   };
   const setClaudeSection = (sec, instant) => {
     if (!sec) return;

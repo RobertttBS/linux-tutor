@@ -5,7 +5,7 @@ const { loadConfig, COURSE } = require('./lib/config');
 const { loadBank, lessonNo, listLessons, resolveLesson, nextLesson, lessonCode, lessonName } = require('./lib/bank');
 const { loadPage, sectionText, pointTarget } = require('./lib/page');
 
-const { readProgress, suggest, leftText } = require('./lib/progress');
+const { readProgress, suggest, leftText, resumeFrom } = require('./lib/progress');
 
 const { port, notesDir } = loadConfig();
 const BASE = `http://127.0.0.1:${port}`;
@@ -30,7 +30,7 @@ const UPCOMING_NOTE = '（給家教）這一節的下一題。出題時才唸；
 const KNOWN_CMDS = new Set(['progress', 'list', 'start', 'point', 'ask', 'wait', 'answer', 'next', 'goto', 'end', 'defer', 'status']);
 
 /** 服務的錯誤訊息用的是工具名稱，這裡換成指令 */
-const asCli = s => String(s).replace('用 skip=true', '用 next --skip').replace(/呼叫 (\w+)/g, (m, t) => (CMD_OF[t] ? `執行 node tutor/claude.js ${CMD_OF[t]}` : m));
+const asCli = s => String(s).replace(/用 kind=(probe|confirm) 出\S*?題/, '執行 node tutor/claude.js ask $1').replace('用 skip=true', '用 next --skip').replace(/呼叫 (\w+)/g, (m, t) => (CMD_OF[t] ? `執行 node tutor/claude.js ${CMD_OF[t]}` : m));
 const CMD_OF = { next_section: 'next', end_session: 'end', show_question: 'ask', defer_topic: 'defer' };
 
 function die(msg) {
@@ -163,10 +163,11 @@ function fmtTime(iso) {
   return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 }
 
+/** 以前的紀錄。進度檔壞掉時當成沒有，上課照常 */
+function progressOf(bank) { try { return readProgress({ dir: notesDir }).find(p => p.lesson.id === bank); } catch { return undefined; } }
 /** 這堂課的狀態，加上以前學過的節 */
 function fmtRecords(records = [], bank) {
-  let before; // 進度檔壞掉時，照樣印這堂課的
-  try { before = readProgress({ dir: notesDir }).find(p => p.lesson.id === bank)?.sections; } catch { /* 忽略 */ }
+  const before = progressOf(bank)?.sections;
   return records.map(r => {
     const old = ['open', 'skipped'].includes(r.status) && ['passed', 'review'].includes(before?.get(r.n)) ? before.get(r.n) : null;
     return `${r.n}:${old ? `${STATUS_LABEL[old]}（以前）` : STATUS_LABEL[r.status] || r.status}`;
@@ -343,6 +344,10 @@ async function main([cmd, ...args]) {
       console.log(`開始：${nameOf(bankId)}`);
       console.log(`頁面：http://localhost:${port}/${bank.page}?tutor=claude`);
       console.log(`課堂 ID：${snap.id}`);
+      if (section == null) {
+        const p = progressOf(bankId);
+        if (p?.left.length && resumeFrom(p) !== 1) console.log(`（給家教，不要唸）以前上過這一回：${leftText(p.left)}。使用者要接著上，就先執行 node tutor/claude.js goto ${resumeFrom(p)}；要從頭來才用下面第 1 節。`);
+      }
       console.log('---');
       printSection(bankId, snap.section.n);
       printUpcoming(snap);
@@ -499,8 +504,8 @@ async function main([cmd, ...args]) {
       if (takeaways.length) toolArgs.takeaways = takeaways;
       const { result } = await post('tool', { id: lesson.id, name: 'end_session', args: toolArgs });
       if (result?.error) die(result.error);
-      console.log(`筆記已存：${result.file}${result.review_only ? '（還有待複習的節）' : result.wip ? '（還沒走完，標成 wip）' : ''}`);
-      if (result.wip) console.log(`${result.review_only ? '每一節都上過了，要複習就' : '這一回還沒走完，要接著上就'}執行 node tutor/claude.js start ${lessonCode(lessonNo(lesson.bank))} ${result.resume}`);
+      console.log(`筆記已存：${result.file}${result.wip && result.review_only ? '（還有待複習的節）' : result.wip ? '（還沒走完，標成 wip）' : ''}`);
+      if (result.resume) console.log(`${result.review_only ? '每一節都上過了，要複習就' : '這一回還沒走完，要接著上就'}執行 node tutor/claude.js start ${lessonCode(lessonNo(lesson.bank))} ${result.resume}`);
       printNext(lesson.bank);
       break;
     }
