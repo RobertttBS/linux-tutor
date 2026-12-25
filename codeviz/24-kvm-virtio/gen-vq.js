@@ -7,7 +7,7 @@ const T = trace({ kind: 'detail', title: '一個 4 KiB 讀要求走一趟 split 
   variant: VARIANT, lanes: ['guest driver', '裝置端'],
   scale: 'ring 4 格（lab 實機是 1024）。一個讀要求：標頭 16、資料 4096、狀態 1 bytes。雙方都協商了 INDIRECT_DESC 和 EVENT_IDX。',
   model: '裝置端照 drivers/vhost/vhost.c 移植。lab 實際用 QEMU 的 virtio-blk，不是 vhost；它照同一份 virtio 規格操作環。磁碟 I/O 本身不模擬。',
-  notes: ['不畫 DMA 對映、packed ring、IN_ORDER。', '收回路徑的索引從 0 開始。'],
+  notes: ['不畫 DMA 映射、packed ring、IN_ORDER。', '收回路徑的索引從 0 開始。'],
   up: { href: 'overview.html', label: '回總覽' } });
 const VR = 'drivers/virtio/virtio_ring.c', VH = 'drivers/vhost/vhost.c';
 code(T, {
@@ -150,7 +150,7 @@ st('rmb', 'rmb', 0, '看到索引後才讀內容。', '<code>virtio_rmb()</code>
 const u = sh.used[g.last_used % N];
 st('uid', '讀結果', 0, '讀回代號和長度。', `<code>id = ${u.id}</code>，<code>len = ${u.len}</code>。driver 用 <code>id</code> 查私有的 <code>desc_state[]</code>。`, { focus: ['used'], active: ['rdu'] });
 ring[u.id] = null; ind[0] = ind[1] = ind[2] = null; g.num_free++; g.free_head = u.id; box.desc = '已歸還';
-st('det', '歸還', 0, '格子放回空閒清單。', `<code>detach_buf_split()</code> 解除對映、釋放間接表。<code>num_free = ${g.num_free}</code>，<code>free_head = ${g.free_head}</code>。`, { focus: ['desc'] });
+st('det', '歸還', 0, '格子放回空閒清單。', `<code>detach_buf_split()</code> 解除映射、釋放間接表。<code>num_free = ${g.num_free}</code>，<code>free_head = ${g.free_head}</code>。`, { focus: ['desc'] });
 g.last_used++;
 st('linc', 'last_used', 0, '記下收到哪裡。', `<code>last_used_idx = ${g.last_used}</code>。中斷仍關著，不更新 <code>used_event</code>。`, { focus: ['used'] });
 g.no_intr = 0; sh.used_event = g.last_used; box.drv = '重開中斷';

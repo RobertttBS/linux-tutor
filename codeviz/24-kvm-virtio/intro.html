@@ -117,6 +117,7 @@ main.nocode #codeWrap{display:none}
 .dwrap svg{display:block;width:100%;min-width:600px;height:auto}
 .dlegend{display:flex;flex-wrap:wrap;gap:4px 14px;padding:0 10px 8px;font-size:13px;color:var(--mute)}
 .dlegend span{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
+@media (max-width:640px){.dlegend span{white-space:normal}}
 svg.dg text{font-family:"Segoe UI","Microsoft JhengHei",sans-serif;fill:var(--ink)}
 svg.dg .bx rect.f{fill:var(--box);stroke:var(--line);stroke-width:1.5}
 svg.dg .bx.d1 rect.f,svg.dg .bx.d3 rect.f{fill:var(--box2)}
@@ -306,7 +307,7 @@ label.tg{font-size:13px;color:var(--mute);display:flex;align-items:center;gap:4p
   <label class="tg"><input type="checkbox" id="predict"> 預測模式</label>
 </footer>
 <script>
-const D = {"v":3,"kind":"intro","title":"virtio：先建立畫面","lanes":null,"panels":[{"id":"map","type":"diagram","title":"角色","layout":{"boxes":[{"id":"drv","label":"driver","kind":"code","at":[1.55,0],"span":[1.2,11.2],"value":true},{"id":"kvm","label":"KVM","kind":"code","at":[3.25,0],"span":[1.5,1.4],"value":true},{"id":"dev","label":"裝置端","kind":"code","at":[5.25,0],"span":[1.2,11.2],"value":true},{"id":"desc","label":"desc 表","kind":"mem","at":[3.25,2.1],"span":[1.5,1.5],"value":true},{"id":"vgic","label":"vGIC","kind":"hw","at":[3.25,9.8],"span":[1.5,1.4],"value":true}],"rings":[{"id":"avail","label":"avail","at":[3.1,4],"span":[1.8,2.6],"size":4},{"id":"used","label":"used","at":[3.1,7],"span":[1.8,2.6],"size":4}],"links":[{"id":"fill","from":"drv","to":"desc","kind":"mem-w","label":"填格子"},{"id":"pub","from":"drv","to":"avail","kind":"mem-w","label":"發布"},{"id":"kick","from":"drv","to":"kvm","kind":"mmio-w","label":"敲門"},{"id":"ev","from":"kvm","to":"dev","kind":"signal","label":"eventfd"},{"id":"rda","from":"dev","to":"avail","kind":"mem-r","label":"讀 head"},{"id":"rdd","from":"dev","to":"desc","kind":"mem-r","label":"讀描述"},{"id":"wu","from":"dev","to":"used","kind":"mem-w","label":"寫完成"},{"id":"sig","from":"dev","to":"vgic","kind":"signal","label":"irqfd"},{"id":"irq","from":"vgic","to":"drv","kind":"irq","label":"中斷"},{"id":"rdu","from":"drv","to":"used","kind":"mem-r","label":"收回"}]},"show":["drv","kvm","dev","desc","vgic","avail","used","fill","pub","kick","ev","rda","rdd","wu","sig","irq","rdu"]}],"fns":{},"steps":[{"ph":"","fn":null,"line":null,"text":"guest 裡的 \u003cb>virtio driver\u003c/b> 是提出的一方。\u003cb>裝置端\u003c/b>在 host：QEMU 的裝置模型，或核心裡的 vhost。","exec":"concept","short":"兩端","simple":"一邊提出要求，一邊完成要求。","P":{"map":{"focus":["drv","dev"],"active":[],"values":{}}}},{"ph":"","fn":null,"line":null,"text":"\u003cb>descriptor\u003c/b> 記位址、長度、能不能寫。多段用 \u003ccode>next\u003c/code> 串起來。資料本身不搬。","exec":"concept","short":"描述","simple":"要求寫成「哪幾段記憶體」。","P":{"map":{"focus":["desc"],"active":["fill"],"values":{}}}},{"ph":"","fn":null,"line":null,"text":"\u003cb>available ring\u003c/b>：driver 寫，裝置讀。","exec":"concept","short":"待辦","simple":"待辦清單只有提出的一方能寫。","P":{"map":{"focus":["avail"],"active":["pub"],"values":{}}}},{"ph":"","fn":null,"line":null,"text":"\u003cb>used ring\u003c/b>：裝置寫，driver 讀。","exec":"concept","ask":"兩個環為什麼不用鎖？","answer":"每個欄位只有一個寫者。只需要 barrier 保證「內容先於索引」。","short":"完成","simple":"完成清單只有另一方能寫。","P":{"map":{"focus":["used"],"active":["wu"],"values":{}}}},{"ph":"","fn":null,"line":null,"text":"driver 寫 MMIO 敲門；裝置做完用中斷回報。雙方都可以說「暫時別叫我」。","exec":"concept","ask":"通知為什麼值得省？","answer":"在虛擬機裡，敲門是一次退出，中斷要注入並讓 guest 處理。","link":{"href":"overview.html","label":"下一頁：跟著一個要求走"},"short":"通知","simple":"敲門和中斷是僅有的兩次打擾。","P":{"map":{"focus":["kvm","vgic"],"active":["kick","irq"],"values":{}}}}],"meta":{"encoding":"utf8","branch":"HEAD","commit":"87b69755cfd3","sha":"87b69755cfd30f028f8f8822a7f1ea88036f7d88","dirty":[],"generated":"2026-12-25 13:42","variant":"Linux 7.4（87b69755cfd3），arm64，build B3（CONFIG_KVM、CONFIG_VIRTIO_BLK、CONFIG_VIRTIO_MMIO 開啟）","scale":"概念頁，沒有數值。","gist":"guest 和裝置用幾塊共享記憶體交換工作，不靠一個一個暫存器對話。","model":null,"notes":["只講 split virtqueue。"],"up":null,"files":[],"config":{"path":"/Users/robert/Desktop/linux-tutor/builds/b3/.config","hash":"11bfbc94145caa1a"},"count":{"run":0,"model":0,"narr":0,"concept":5}}};
+const D = {"v":3,"kind":"intro","title":"virtio：先建立畫面","lanes":null,"panels":[{"id":"map","type":"diagram","title":"角色","layout":{"boxes":[{"id":"drv","label":"driver","kind":"code","at":[1.55,0],"span":[1.2,11.2],"value":true},{"id":"kvm","label":"KVM","kind":"code","at":[3.25,0],"span":[1.5,1.4],"value":true},{"id":"dev","label":"裝置端","kind":"code","at":[5.25,0],"span":[1.2,11.2],"value":true},{"id":"desc","label":"desc 表","kind":"mem","at":[3.25,2.1],"span":[1.5,1.5],"value":true},{"id":"vgic","label":"vGIC","kind":"hw","at":[3.25,9.8],"span":[1.5,1.4],"value":true}],"rings":[{"id":"avail","label":"avail","at":[3.1,4],"span":[1.8,2.6],"size":4},{"id":"used","label":"used","at":[3.1,7],"span":[1.8,2.6],"size":4}],"links":[{"id":"fill","from":"drv","to":"desc","kind":"mem-w","label":"填格子"},{"id":"pub","from":"drv","to":"avail","kind":"mem-w","label":"發布"},{"id":"kick","from":"drv","to":"kvm","kind":"mmio-w","label":"敲門"},{"id":"ev","from":"kvm","to":"dev","kind":"signal","label":"eventfd"},{"id":"rda","from":"dev","to":"avail","kind":"mem-r","label":"讀 head"},{"id":"rdd","from":"dev","to":"desc","kind":"mem-r","label":"讀描述"},{"id":"wu","from":"dev","to":"used","kind":"mem-w","label":"寫完成"},{"id":"sig","from":"dev","to":"vgic","kind":"signal","label":"irqfd"},{"id":"irq","from":"vgic","to":"drv","kind":"irq","label":"中斷"},{"id":"rdu","from":"drv","to":"used","kind":"mem-r","label":"收回"}]},"show":["drv","kvm","dev","desc","vgic","avail","used","fill","pub","kick","ev","rda","rdd","wu","sig","irq","rdu"]}],"fns":{},"steps":[{"ph":"","fn":null,"line":null,"text":"guest 裡的 \u003cb>virtio driver\u003c/b> 是提出的一方。\u003cb>裝置端\u003c/b>在 host：QEMU 的裝置模型，或核心裡的 vhost。","exec":"concept","short":"兩端","simple":"一邊提出要求，一邊完成要求。","P":{"map":{"focus":["drv","dev"],"active":[],"values":{}}}},{"ph":"","fn":null,"line":null,"text":"\u003cb>descriptor\u003c/b> 記位址、長度、能不能寫。多段用 \u003ccode>next\u003c/code> 串起來。資料本身不搬。","exec":"concept","short":"描述","simple":"要求寫成「哪幾段記憶體」。","P":{"map":{"focus":["desc"],"active":["fill"],"values":{}}}},{"ph":"","fn":null,"line":null,"text":"\u003cb>available ring\u003c/b>：driver 寫，裝置讀。","exec":"concept","short":"待辦","simple":"待辦清單只有提出的一方能寫。","P":{"map":{"focus":["avail"],"active":["pub"],"values":{}}}},{"ph":"","fn":null,"line":null,"text":"\u003cb>used ring\u003c/b>：裝置寫，driver 讀。","exec":"concept","ask":"兩個環為什麼不用鎖？","answer":"每個欄位只有一個寫者。只需要 barrier 保證「內容先於索引」。","short":"完成","simple":"完成清單只有另一方能寫。","P":{"map":{"focus":["used"],"active":["wu"],"values":{}}}},{"ph":"","fn":null,"line":null,"text":"driver 寫 MMIO 敲門；裝置做完用中斷回報。雙方都可以說「暫時別叫我」。","exec":"concept","ask":"通知為什麼值得省？","answer":"在虛擬機裡，敲門是一次退出，中斷要注入並讓 guest 處理。","link":{"href":"overview.html","label":"下一頁：跟著一個要求走"},"short":"通知","simple":"敲門和中斷是僅有的兩次打擾。","P":{"map":{"focus":["kvm","vgic"],"active":["kick","irq"],"values":{}}}}],"meta":{"encoding":"utf8","branch":"HEAD","commit":"87b69755cfd3","sha":"87b69755cfd30f028f8f8822a7f1ea88036f7d88","dirty":[],"generated":"2026-12-25 18:28","variant":"Linux 7.4（87b69755cfd3），arm64，build B3（CONFIG_KVM、CONFIG_VIRTIO_BLK、CONFIG_VIRTIO_MMIO 開啟）","scale":"概念頁，沒有數值。","gist":"guest 和裝置用幾塊共享記憶體交換工作，不靠一個一個暫存器對話。","model":null,"notes":["只講 split virtqueue。"],"up":null,"files":[],"config":{"path":"/Users/robert/Desktop/linux-tutor/builds/b3/.config","hash":"11bfbc94145caa1a"},"count":{"run":0,"model":0,"narr":0,"concept":5}}};
 const S = D.steps, M = D.meta;
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -444,6 +445,7 @@ const KIND = {
   'signal': { g: 'sig', t: '通知', w: 1.6, d: '4 4' },
 };
 const GROUPN = { call: '函式呼叫', mem: 'CPU 讀寫 RAM', mmio: 'MMIO 讀寫（CPU → 裝置暫存器）', cfg: 'config 讀寫', dma: 'DMA（裝置 → 主機 RAM）', irq: '中斷', sig: '其他通知' };
+const lw = (s, fs) => { let w = 0; for (const ch of String(s)) w += /[⺀-￿]/.test(ch) ? fs : fs * (/[A-Z]/.test(ch) ? 0.7 : 0.58); return w; };   // box labels are not monospace
 const tw = (s, fs) => { let w = 0; for (const ch of String(s)) w += /[⺀-￿]/.test(ch) ? fs : fs * 0.58; return w; };
 
 function geom(p) {
@@ -564,8 +566,8 @@ function drawBox(id, r, e, gh, vals, pv, foc, showHl) {
     h += icon(k, r.x + 7, r.y + 15) + `<text class="lb" x="${r.x + 7 + iw}" y="${r.y + 15}">${esc(e.label)}</text>`;
     if (v != null) { const vw = tw(v, 13) + 8; h += `<rect class="vbg${chg ? ' chg' : ''}" x="${r.x + r.w - 6 - vw}" y="${r.y + 2}" width="${vw}" height="18" rx="3"/><text class="val" text-anchor="end" x="${r.x + r.w - 10}" y="${r.y + 15}">${esc(v)}</text>`; }
   } else {
-    const cx = r.x + r.w / 2, fs = Math.max(9, Math.min(13, (r.w - 10 - iw) / Math.max(1, tw(e.label, 1))));
-    const ly = v != null ? r.y + r.h / 2 - 3 : r.y + r.h / 2 + 4, x0 = cx - (tw(e.label, fs) + iw) / 2;
+    const cx = r.x + r.w / 2, fs = Math.max(9, Math.min(13, (r.w - 10 - iw) / Math.max(1, lw(e.label, 1))));
+    const ly = v != null ? r.y + r.h / 2 - 3 : r.y + r.h / 2 + 4, x0 = cx - (lw(e.label, fs) + iw) / 2;
     h += icon(k, x0, ly) + `<text class="lb" x="${x0 + iw}" y="${ly}" style="font-size:${fs.toFixed(1)}px">${esc(e.label)}</text>`;
     if (v != null) { const vf = Math.max(8, Math.min(13, (r.w - 10) / Math.max(1, tw(v, 1)))), vw = Math.min(r.w - 4, tw(v, vf) + 8); h += `<rect class="vbg${chg ? ' chg' : ''}" x="${cx - vw / 2}" y="${ly + 2}" width="${vw}" height="18" rx="3"/><text class="val" text-anchor="middle" x="${cx}" y="${ly + 15}" style="font-size:${vf}px">${esc(v)}</text>`; }
   }
@@ -642,15 +644,17 @@ function renderDiagram(p, d, pd, showHl) {
     h += `<polyline class="${cls}" points="${P.pts.map(q => q.join(',')).join(' ')}" stroke-width="${on ? K.w + 0.8 : K.w}"${K.d ? ` stroke-dasharray="${K.d}"` : ''} marker-end="url(#m_${p.id}_${K.g})"><title>${esc(K.t + (l.label ? '：' + l.label : ''))}</title></polyline>`;
     if (on) {
       const extra = lab[l.id] != null ? lab[l.id] : l.label;
-      pend.push({ K, P, texts: extra ? [K.t + ' · ' + extra, String(extra)] : [K.t] });
+      pend.push({ K, P, texts: !extra || K.t.endsWith(String(extra)) ? [K.t] : [K.t + ' · ' + extra, String(extra)] });
     }
   }
   const host = $('p_' + p.id); host.innerHTML = h + '</svg>';
   // Labels go on last, where they cover the least text: try points along the link, a small shift, and the text without the kind.
-  const svg = host.querySelector('svg'), taken = [...svg.querySelectorAll('text')].map(t => t.getBBox()).filter(b => b.width);
+  const svg = host.querySelector('svg'), labX = [], taken = [...svg.querySelectorAll('text')].map(t => t.getBBox()).filter(b => b.width);
+  const frames = ids.map(id => G.R[id]).filter(b => b.t === 'box');
   let labels = '';
   for (const { K, P, texts } of pend) {
     let best = null;
+    const tip = P.pts[P.pts.length - 1], tail = P.pts[0];
     texts.forEach((t, ti) => {
       const w = tw(t, 13) + 12;
       const at = [[P.lx, P.ly, 0]];
@@ -659,17 +663,31 @@ function renderDiagram(p, d, pd, showHl) {
         const x = Math.max(1, Math.min(G.W - w - 1, cx + dx - w / 2)), y = Math.max(1, Math.min(G.H - 20, cy + dy - 10));
         let c = c0 + ti * 30 + Math.abs(dy) + Math.abs(dx) / 3;
         for (const b of taken) c += 5 * Math.max(0, Math.min(x + w, b.x + b.width) - Math.max(x, b.x)) * Math.max(0, Math.min(y + 19, b.y + b.height) - Math.max(y, b.y));
+        // 標籤不壓住方塊外框，也不蓋住箭頭的兩端
+        for (const b of frames) if (x < b.x + b.w && x + w > b.x && y < b.y + b.h && y + 19 > b.y && !(x >= b.x && y >= b.y && x + w <= b.x + b.w && y + 19 <= b.y + b.h)) c += 18;
+        for (const [q, m, k] of [[tip, 12, 40], [tail, 3, 10]]) if (q[0] > x - m && q[0] < x + w + m && q[1] > y - m && q[1] < y + 19 + m) c += k;
         if (!best || c < best.c) best = { c, x, y, w, t };
       }
     });
     taken.push({ x: best.x, y: best.y, width: best.w, height: 19 });
+    labX.push(best.x, best.x + best.w);
     labels += `<rect class="llb k-${K.g}" x="${best.x}" y="${best.y}" width="${best.w}" height="19" rx="9"/><text class="llt" x="${best.x + best.w / 2}" y="${best.y + 14}">${esc(best.t)}</text>`;
   }
   svg.insertAdjacentHTML('beforeend', labels);
   // 窄螢幕：把這一步的重點捲進畫面
   if (host.scrollWidth > host.clientWidth) {
-    const k = svg.clientWidth / G.W, xs = [...[...foc].map(id => G.R[id]).filter(Boolean).flatMap(r => [r.x, r.x + r.w]), ...pend.flatMap(({ P }) => P.pts.map(q => q[0]))];
-    if (xs.length) { const a = Math.min(...xs) * k, b = Math.max(...xs) * k; host.scrollLeft = b - a > host.clientWidth ? a - 8 : (a + b - host.clientWidth) / 2 + 10; }
+    const k = svg.clientWidth / G.W, fx = [...foc].map(id => G.R[id]).filter(Boolean).flatMap(r => [r.x, r.x + r.w]);
+    const xs = [...fx, ...labX, ...pend.flatMap(({ P }) => P.pts.map(q => q[0]))], W = host.clientWidth, V = W - 16; // V：兩側各留 8px
+    if (xs.length) {
+      const lo = Math.min(...xs) * k, hi = Math.max(...xs) * k;
+      let a = lo, b = hi;
+      if (hi - lo > V) { // 放不下時，先保住重點方塊，剩下的空間給缺得少的那一側
+        if (fx.length) { a = Math.min(...fx) * k; b = Math.max(...fx) * k; }
+        const room = Math.max(0, V - (b - a)), l = a - lo, r = hi - b;
+        if (l <= r) { const g = Math.min(l, room); a -= g; b += Math.min(r, room - g); } else { const g = Math.min(r, room); b += g; a -= Math.min(l, room - g); }
+      }
+      host.scrollLeft = b - a > W ? a : (a + b - W) / 2 + 10;
+    }
   }
 }
 function renderDiagramLegend(p) {
@@ -981,6 +999,16 @@ function renderDs(p, d, pd, showHl) {
     h += L.draw(at[i].x, at[i].y);
   });
   box.innerHTML = h + '</svg>';
+  // 窄螢幕：把這一步改到的欄位捲進畫面
+  if (box.scrollWidth > box.clientWidth) {
+    const pick = q => [...box.querySelectorAll(q)].map(e => e.getBoundingClientRect()).filter(r => r.width || r.height);
+    let rs = pick('.chg,.hw'); if (!rs.length) rs = pick('.hr'); if (!rs.length) rs = pick('.focus');
+    if (rs.length) {
+      const o = box.getBoundingClientRect().left - box.scrollLeft, W = box.clientWidth;
+      const a = Math.min(...rs.map(r => r.left)) - o, b = Math.max(...rs.map(r => r.right)) - o;
+      box.scrollLeft = b - a > W - 16 ? a - 8 : (a + b - W) / 2;
+    }
+  }
   const lg = ['<span>● → 指標（從存放它的欄位出發）</span>'];
   if (flags.embed) lg.push('<span>箭頭停在 struct 中間的框 = 指向內嵌成員（例如 list_head），要用 container_of 才回到外層 struct</span>');
   if (flags.nul) lg.push('<span>∅ / NULL = 空指標</span>');

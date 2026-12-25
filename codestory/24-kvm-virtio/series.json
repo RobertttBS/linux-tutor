@@ -163,7 +163,7 @@
       "done": "你能沿著 guest abort 走到 stage-2 map，並說出 host 把 page 收走時，怎麼避免接上舊的 page。",
       "predict": {
         "q": "guest 依序寫 512 個不同的 4K page。這會造成幾次退出？如果換一種 host 記憶體配置，能不能變成 1 次？",
-        "a": "用 4K page 是 512 次。host 那段記憶體若是 2 MiB 的 huge page，KVM 可以一次建 2 MiB 的對映，只要 1 次。"
+        "a": "用 4K page 是 512 次。host 那段記憶體若是 2 MiB 的 huge page，KVM 可以一次建 2 MiB 的映射，只要 1 次。"
       },
       "status": "written",
       "minutes": 14,
@@ -174,7 +174,7 @@
         "手法：借用行程既有的缺頁機制；拿鎖前先把會用到的記憶體備好。",
         "手法：序號加進行中計數的樂觀重試，不在拿頁時持鎖。",
         "手法：用頁表權限當寫入偵測器，需要時寫保護、fault 時記錄、再放行。",
-        "stage-2 的對映大小跟著 host 的 backing 走；VMM 的記憶體配置決定 guest 的缺頁成本。"
+        "stage-2 的映射大小跟著 host 的 backing 走；VMM 的記憶體配置決定 guest 的缺頁成本。"
       ]
     },
     {
@@ -226,6 +226,6 @@
   "lab": {
     "title": "一個旗標讓 512 次退出變 1 次",
     "html": "<p><code>apps/ch24-lab/kvmlab.c</code> 的 <code>fault</code> 情境讓 guest 寫 512 個 4K page，寫兩遍。<code>huge</code> 情境是同一段 guest 程式，只差 host 端一行 <code>madvise</code>：<code>MADV_HUGEPAGE</code> 或 <code>MADV_NOHUGEPAGE</code>。先猜兩個情境各有幾次 stage-2 fault，第二遍又是幾次。</p><pre>apps/ch24-lab/build.sh\napps/ch24-lab/run.sh fault huge</pre><p>再改一個地方：把 <code>kvmlab.c</code> 裡 <code>ioevent</code> 情境的 <code>KVM_IOEVENTFD</code> 拿掉（或直接跑 <code>noioevent</code>），看 1000 次 doorbell 走到哪裡。</p><pre>apps/ch24-lab/run.sh noioevent ioevent</pre>",
-    "answer": "<pre>ch24 [fault]\nch24   pass 1: stage-2 faults on 512 pages = 512\nch24   pass 2: stage-2 faults on 512 pages = 0\nch24 [huge]\nch24   pass 1: stage-2 faults on 512 pages = 1\nch24   pass 2: stage-2 faults on 512 pages = 0\nch24 [noioevent]\nch24   1000 doorbells: mmio_exit_kernel +0, mmio_exit_user +1000, eventfd count 0\nch24 [ioevent]\nch24   1000 doorbells: mmio_exit_kernel +1000, mmio_exit_user +0, eventfd count 1000</pre><p>第一遍每個 4K page 一次；第二遍對映已經在了。huge 情境裡 host 給的是一塊 2 MiB page，KVM 建一個 block 對映就蓋住全部 512 個。這依賴 host 配得到 huge page。ioeventfd 沒有減少「退出 guest」的次數，減少的是「回到 user space」的次數。</p>"
+    "answer": "<pre>ch24 [fault]\nch24   pass 1: stage-2 faults on 512 pages = 512\nch24   pass 2: stage-2 faults on 512 pages = 0\nch24 [huge]\nch24   pass 1: stage-2 faults on 512 pages = 1\nch24   pass 2: stage-2 faults on 512 pages = 0\nch24 [noioevent]\nch24   1000 doorbells: mmio_exit_kernel +0, mmio_exit_user +1000, eventfd count 0\nch24 [ioevent]\nch24   1000 doorbells: mmio_exit_kernel +1000, mmio_exit_user +0, eventfd count 1000</pre><p>第一遍每個 4K page 一次；第二遍映射已經在了。huge 情境裡 host 給的是一塊 2 MiB page，KVM 建一個 block 映射就蓋住全部 512 個。這依賴 host 配得到 huge page。ioeventfd 沒有減少「退出 guest」的次數，減少的是「回到 user space」的次數。</p>"
   }
 }

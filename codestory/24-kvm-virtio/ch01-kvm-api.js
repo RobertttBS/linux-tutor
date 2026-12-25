@@ -7,7 +7,7 @@ const MAIN = 'virt/kvm/kvm_main.c', API = 'Documentation/virt/kvm/api.rst';
 
 P.chapter({ series: __dirname + '/series.json', n: 1 })
 
-.section('把一台機器拆成幾個檔案描述符', {
+.section('把一台機器拆成幾個檔案描述子', {
   goal: '手上有一個代表虛擬機的東西、一個代表它的 CPU 的東西，而且生命期由一般的檔案規則管理。',
   problem: '課本把 hypervisor 畫成一層獨立的軟體，虛擬機是它管的物件。Linux 已經有行程、記憶體管理、排程器。再寫一套很浪費。要怎麼讓「虛擬機」直接用上這些東西？' })
 .p('KVM 是 kernel 裡的一個子系統，對外只有一個裝置檔 <code>/dev/kvm</code> 和一組 ioctl。開它拿到系統層的 fd。在它上面建 VM 拿到 <b>VM fd</b>。在 VM fd 上建 CPU 拿到 <b>vCPU fd</b>。')

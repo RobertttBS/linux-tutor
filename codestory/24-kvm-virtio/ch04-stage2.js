@@ -25,7 +25,7 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
 
 .section('從故障位址找到它屬於誰', {
   goal: '知道這個 IPA 是缺頁的記憶體、是裝置，還是 guest 犯的錯。',
-  problem: 'stage-2 沒有對映就會 abort。原因可能是記憶體還沒接、唯讀頁被寫、或那根本是裝置位址。三種要走三條路。' })
+  problem: 'stage-2 沒有映射就會 abort。原因可能是記憶體還沒接、唯讀頁被寫、或那根本是裝置位址。三種要走三條路。' })
 .code({ file: MMU, fn: 'int kvm_handle_guest_abort(struct kvm_vcpu *vcpu)', from: 'gfn = ipa >> PAGE_SHIFT;', to: 'if (kvm_is_error_hva(hva) || (write_fault && !writable)) {', title: 'kvm_handle_guest_abort()（節錄）', focus: { g: 'gfn = ipa >> PAGE_SHIFT;', m: 'memslot = gfn_to_memslot(kvm, gfn);', h: 'hva = gfn_to_hva_memslot_prot(memslot, gfn, &writable);' } })
 .p('IPA 換成頁號（gfn），查 slot，得到 user 位址（hva）。查不到（或寫到唯讀 slot）就走上回的 MMIO 路徑。查得到才是「補記憶體」：')
 .code({ file: MMU, fn: 'int kvm_handle_guest_abort(struct kvm_vcpu *vcpu)', from: 'if (esr_fsc_is_access_flag_fault(esr)) {', to: 'ret = kvm->arch.vm_s2_ops->vm_mem_abort(&s2fd);', title: 'kvm_handle_guest_abort()（節錄：後半）', focus: { af: 'handle_access_fault(vcpu, fault_ipa);', v: 'ret = kvm->arch.vm_s2_ops->vm_mem_abort(&s2fd);' } })
@@ -53,7 +53,7 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
 .section('用 host 的記憶體管理拿到實體頁', {
   goal: '得到一個實體頁框，swap、COW、huge page 全部照 host 的規則運作。',
   problem: 'guest 記憶體是 user 的匿名頁。它可能還沒配置、被換出、或是 fork 後的 COW 頁。KVM 不該自己處理這些。' })
-.p('<code>user_mem_abort()</code> 只有三步：拿頁、算權限、建對映。')
+.p('<code>user_mem_abort()</code> 只有三步：拿頁、算權限、建映射。')
 .code({ file: MMU, fn: 'static int user_mem_abort(const struct kvm_s2_fault_desc *s2fd,', from: 'ret = kvm_s2_fault_pin_pfn(s2fd, &s2vi);', to: 'return kvm_s2_fault_map(s2fd, &s2vi, prot, memcache, result);', title: 'user_mem_abort()（後半）', skip: [['if (ret == -EHWPOISON) {', 'if (ret != 1)']],
   focus: { p: 'ret = kvm_s2_fault_pin_pfn(s2fd, &s2vi);', c: 'ret = kvm_s2_fault_compute_prot(s2fd, &s2vi, &prot);', m: 'return kvm_s2_fault_map(s2fd, &s2vi, prot, memcache, result);' } })
 .p('拿頁的那一步呼叫 <code>__kvm_faultin_pfn()</code>，等於替 guest 在 host 上做一次缺頁。<b>KVM 不自己配置 guest 記憶體</b>。stage-2 頁表本身要用的頁，先在不持鎖時從 memcache 預先裝滿（<code>topup_mmu_memcache()</code>），之後持鎖時不必再配置。')
@@ -79,7 +79,7 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
 .fig({ type: 'table', id: 'inv', title: '三類 host 資訊各靠什麼保護', cols: ['資訊', '何時讀', '靠什麼'], rows: [
     { cells: ['VMA、由它算的頁大小、<code>vm_flags</code>', '記 <code>mmu_seq</code> 之前', '讀的當下持 <code>mmap_read_lock</code>；放鎖後靠序號檢查'] },
     { cells: ['pfn（<code>__kvm_faultin_pfn()</code>）', '記序號之後、不持鎖', '持 <code>mmu_lock</code> 後的序號檢查'] },
-    { cells: ['host 頁表的對映大小（<code>transparent_hugepage_adjust()</code>）', '檢查通過之後', '一直持著 <code>mmu_lock</code>'] } ] })
+    { cells: ['host 頁表的映射大小（<code>transparent_hugepage_adjust()</code>）', '檢查通過之後', '一直持著 <code>mmu_lock</code>'] } ] })
 .aside('<p><code>kvm_fault_lock()</code> 在一般模式拿讀鎖，多個 vCPU 的缺頁可以並行。所以 stage-2 的更新要能處理別人同時改同一格（walker 回 <code>-EAGAIN</code>）。收回端拿寫鎖。pKVM 模式缺頁端也拿寫鎖。</p>', { kind: 'deep' })
 .conclude('<b>手法：序號加進行中計數的樂觀重試</b>，不在拿頁時持鎖。',
   { proof: '未確認：可在 lab 裡對 guest 記憶體呼叫 <code>madvise(MADV_DONTNEED)</code> 再看 <code>kvm_guest_fault</code> 是否再次出現。本章未實測這個競態。', cite: [[MMU, 'if (mmu_invalidate_retry(kvm, s2vi->mmu_seq))'], [MMU, 's2vi->mmu_seq = kvm->mmu_invalidate_seq;']] })
@@ -87,21 +87,21 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
 .section('用權限位元記住誰被寫過', {
   goal: 'host 能知道 guest 寫了哪些頁，或讓某些頁唯讀，不需要 guest 配合。',
   problem: 'live migration 要一邊跑 guest 一邊複製記憶體，之後只重傳改過的頁。host 看不到 guest 的 stage-1。哪裡可以看到寫入？' })
-.p('stage-2 的每一格有自己的讀、寫、執行權限。建對映時由 <code>kvm_s2_fault_compute_prot()</code> 決定：')
+.p('stage-2 的每一格有自己的讀、寫、執行權限。建映射時由 <code>kvm_s2_fault_compute_prot()</code> 決定：')
 .code({ file: MMU, fn: 'static int kvm_s2_fault_compute_prot(const struct kvm_s2_fault_desc *s2fd,', from: '*prot = KVM_PGTABLE_PROT_R;', to: '*prot |= KVM_PGTABLE_PROT_X;', toNear: 2114, title: 'kvm_s2_fault_compute_prot()（節錄）',
   focus: { r: '*prot = KVM_PGTABLE_PROT_R;', w: '*prot |= KVM_PGTABLE_PROT_W;', x: 'if (kvm_s2_fault_is_exec(s2fd))' } })
 .p('寫權限有條件：host 那一頁可寫，<b>而且</b>（沒有開 dirty logging，或這次本來就是寫入）。開了 logging 時，讀觸發的缺頁只給讀權限。之後第一次寫會再 fault 一次（permission fault），那時記一筆 dirty，再放寬權限。')
-.p('打開 logging 時，既有的對映要先全部改成唯讀。例外：user 開了 <code>KVM_DIRTY_LOG_INITIALLY_SET</code> 時不在這一步做，改由之後的 <code>KVM_CLEAR_DIRTY_LOG</code> 分批寫保護。一般情況：')
+.p('打開 logging 時，既有的映射要先全部改成唯讀。例外：user 開了 <code>KVM_DIRTY_LOG_INITIALLY_SET</code> 時不在這一步做，改由之後的 <code>KVM_CLEAR_DIRTY_LOG</code> 分批寫保護。一般情況：')
 .code({ file: MMU, fn: 'static void kvm_mmu_wp_memory_region(struct kvm *kvm, int slot)', from: 'write_lock(&kvm->mmu_lock);', to: 'kvm_flush_remote_tlbs_memslot(kvm, memslot);', focus: { wp: 'kvm_stage2_wp_range(&kvm->arch.mmu, start, end);', tlb: 'kvm_flush_remote_tlbs_memslot(kvm, memslot);' } })
 .p('順序不能反：<b>先改頁表，再刷 TLB</b>。其他 CPU 的 TLB 裡可能還有可寫的舊項目，沒刷掉，之後的寫入就不會被記到。')
-.p('<code>user_mem_abort()</code> 尾端把成功寫入對映的頁記成 dirty：')
+.p('<code>user_mem_abort()</code> 尾端把成功寫入映射的頁記成 dirty：')
 .code({ file: MMU, fn: 'static int kvm_s2_fault_map(const struct kvm_s2_fault_desc *s2fd,', from: '/* Mark the page dirty only if the fault is handled successfully. */', to: 'gpa_to_gfn(canonical_ipa));', focus: { d: 'mark_page_dirty_in_slot(kvm, s2fd->memslot,' } })
 .conclude('<b>手法：用頁表權限當寫入偵測器</b>，需要時寫保護、fault 時記錄、再放行。',
   { proof: '未確認：可在 lab 加 <code>KVM_MEM_LOG_DIRTY_PAGES</code> 和 <code>KVM_GET_DIRTY_LOG</code> 驗證；本章未實測。', cite: [[MMU, 'if (new->flags & KVM_MEM_LOG_DIRTY_PAGES) {'], ['Documentation/virt/kvm/api.rst', '4.8 KVM_GET_DIRTY_LOG']] })
 
 .section('讓一次故障蓋住很多頁', {
   goal: 'host 用大頁時，guest 一次缺頁就接上整塊。',
-  problem: '4K 對映一次只蓋 4 KiB。guest 用 1 GiB 記憶體要缺頁 26 萬次，stage-2 頁表也很大。' })
+  problem: '4K 映射一次只蓋 4 KiB。guest 用 1 GiB 記憶體要缺頁 26 萬次，stage-2 頁表也很大。' })
 .p('KVM 看 host VMA 的頁大小，決定 stage-2 能用多大：')
 .code({ file: MMU, fn: 'static short kvm_s2_resolve_vma_size(const struct kvm_s2_fault_desc *s2fd,', from: 'if (memslot_is_logging(s2fd->memslot)) {', to: 'case PUD_SHIFT:', title: 'kvm_s2_resolve_vma_size()（節錄）', focus: { log: 's2vi->max_map_size = PAGE_SIZE;', shift: 'vma_shift = get_vma_page_shift(vma);' } })
 .p('開了 dirty logging（migration 用）就一律 4K，才能逐頁追蹤哪些被寫。另外，一般 VMA 背後若是 THP，<code>transparent_hugepage_adjust()</code> 會放大到 PMD。兩者都要求 IPA 和 host 位址在大頁內的偏移一致，否則退回 4K。')
@@ -109,7 +109,7 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
     { cells: ['<code>MADV_NOHUGEPAGE</code>', '0x1000', '512'] },
     { cells: ['<code>MADV_HUGEPAGE</code>', '0x200000', '1'], cls: 'ok' } ] })
 .aside('<p>2 MiB 的前提是配得到 huge page。記憶體碎片化時 THP 會退回 4K，fault 數就變多。slot 的 <code>userspace_addr</code> 與 <code>guest_phys_addr</code> 在 2 MiB 內不對齊時也只能用 4K，lab 特地把 <code>mmap</code> 的結果對齊 2 MiB。</p>', { kind: 'warn' })
-.conclude('stage-2 的對映大小跟著 host 的 backing 走；VMM 的記憶體配置決定 guest 的缺頁成本。',
+.conclude('stage-2 的映射大小跟著 host 的 backing 走；VMM 的記憶體配置決定 guest 的缺頁成本。',
   { proof: '<code>ch24-s2-b3</code> 量到 <code>size=0x1000</code>；<code>ch24-huge-b3</code> 量到 <code>ipa=0x42000000 size=0x200000</code>。lab 印 512 對 1。', cite: [MMU, 'if (mapping_size == PAGE_SIZE && s2vi->max_map_size != PAGE_SIZE) {'] })
 
 .verify('<p><code>verify/run.sh ch24-s2-b3 ch24-huge-b3</code> 與 <code>apps/ch24-lab/run.sh fault huge</code>：</p>' +

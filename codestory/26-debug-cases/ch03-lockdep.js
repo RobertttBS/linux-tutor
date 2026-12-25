@@ -36,7 +36,7 @@ P.chapter({ series: __dirname + '/series.json', n: 3 })
   { cells: ['<code>#1</code> 的 stack', '<code>do_deposit</code>', '舊的反向邊是誰建立的'] } ] })
 .p('回報來自建立新邊之前的圖搜尋。<code>check_prev_add()</code> 先問「從要拿的鎖出發，走得回手上的鎖嗎」：')
 .code({ file: L, fn: 'check_prev_add(struct task_struct *curr, struct held_lock *prev,', from: '* Prove that the new <prev> -> <next> dependency would not', to: 'return 0;', toNear: 3211, title: 'check_prev_add()（節錄）', focus: { p: 'ret = check_noncircular(next, prev, trace);' } })
-.p('圖上的節點是<b>鎖類別</b>，不是個別的鎖。同一個初始化位置的所有鎖算一類。所以一千個帳戶物件各有一把 <code>lock</code> 時，跑過一次就涵蓋全部。反過來，同類的兩把鎖巢狀取得需要另外標註（Ch9、Ch17）。')
+.p('圖上的節點是<b>鎖類別</b>，不是個別的鎖。同一個初始化位置的所有鎖算一類。所以一千個帳戶物件各有一把 <code>lock</code> 時，跑過一次就涵蓋全部。反過來，同類的兩把鎖巢狀取得需要另外標註（Ch9 第 5 回）。')
 .conclude('<b>splat 裡「舊的那條」stack 和「現在這條」一樣重要</b>。修法是讓兩條路用同一個順序。',
   { proof: 'verify：<code>circular: acquiring=account_lock holding=audit_lock debug_locks=1</code>。', cite: [L, 'ret = check_noncircular(next, prev, trace);'] })
 
