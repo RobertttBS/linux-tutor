@@ -103,7 +103,7 @@
         "a": "不是。預設整次開機只回報第一個錯誤。要加開機參數 kasan_multi_shot，或修掉第一個、重開機再跑。"
       },
       "status": "written",
-      "minutes": 12,
+      "minutes": 13,
       "conclusions": [
         "先把「偶爾」換成一串固定的指令。用到已釋放記憶體的症狀，要在「釋放」和「使用」之間放一次同大小的配置才看得到。",
         "類型、函式、讀寫與大小，是回報裡要先抄下來的四樣。slab 的 bucket 會把小越界藏起來，byte 精度的檢查看得到。",
@@ -123,11 +123,11 @@
         "a": "會。它記的是取得順序，不需要真的撞在一起。第二條路徑一拿第二把鎖，圖上就出現環。"
       },
       "status": "written",
-      "minutes": 12,
+      "minutes": 15,
       "conclusions": [
         "現場只能證明「這一次」在等什麼。要抓的是規則被違反，不是等它撞上。",
         "splat 裡「舊的那條」stack 和「現在這條」一樣重要。修法是讓兩條路用同一個順序。",
-        "手法：鎖內只搬指標，鎖外做慢事。回報的行號是檢查點，往下找第一個自己的函式。",
+        "手法：鎖內只搬指標，鎖外做慢事；拆鎖前先列出它保護的每一個欄位。回報的行號是檢查點，往下找第一個自己的函式。",
         "一次開機只信第一份 lockdep 回報。修完重開機，確認 debug_locks: 1，才能說沒有回報。"
       ]
     },
@@ -142,7 +142,7 @@
         "a": "只追 flush 這個函式，並打開 func_stack_trace。每次呼叫都印出當時的 call stack，兩條路徑一比就知道。"
       },
       "status": "written",
-      "minutes": 14,
+      "minutes": 15,
       "conclusions": [
         "先寫下不變量，再量。「慢」和「一直長」要換成兩個可比較的數字。",
         "先看清單，再解讀 trace。inline 和被併掉的函式不會出現。",
@@ -162,7 +162,7 @@
         "a": "git 把它當成 bad，往更早的方向找，最後指向一個無辜的 commit。編不起來要回傳 125，表示跳過。"
       },
       "status": "written",
-      "minutes": 13,
+      "minutes": 14,
       "conclusions": [
         "測約定，不測實作；每次都印一個「我跑完了」的標記。",
         "0 好、1 壞、125 跳過、128 以上中止。腳本要能分辨「產品壞了」和「我壞了」。",
@@ -196,6 +196,6 @@
   "lab": {
     "title": "自己查一次",
     "html": "<p><code>apps/ch26-lab/build.sh</code> 把四個案例 module 編好，做出開機映像。<code>shell</code> 映像開機後停在 shell，module 在根目錄。先不要看回裡的答案，挑一個 <code>insmod</code>，從症狀開始查。</p><pre>apps/ch26-lab/build.sh\ntools/vm.sh tools/qemu.sh b2 -initrd /var/tmp/linux-tutor-ch26-shell-b2.cpio\n# 在 VM 的 shell 裡\nmount -t debugfs none /sys/kernel/debug\ninsmod /notes.ko\nN=/sys/kernel/debug/notes/cmd\necho 'add alice hi' &gt; $N\necho 'open alice' &gt; $N\necho 'del alice' &gt; $N\ncat /sys/kernel/debug/notes/last</pre><p>動手前先猜：第一份 KASAN 回報會是哪一個錯誤？</p>",
-    "answer": "<p>第一份是 <code>add</code> 那一行的 <code>slab-out-of-bounds</code>：<code>\"hi\"</code> 配置 2 位元組，卻複製 3 位元組。之後的 use-after-free 不會回報。要看到它，在 QEMU 的 <code>-append</code> 加上 <code>kasan_multi_shot</code>：</p><pre>tools/vm.sh tools/qemu.sh b2 -initrd /var/tmp/linux-tutor-ch26-shell-b2.cpio \\\n  -append 'console=ttyAMA0 nokaslr panic=-1 kasan_multi_shot'</pre>"
+    "answer": "<p>第一份是 <code>add</code> 那一行的 <code>slab-out-of-bounds</code>：<code>\"hi\"</code> 配置 2 位元組，卻複製 3 位元組。之後的 use-after-free 不會回報。要看到它，在 QEMU 的 <code>-append</code> 加上 <code>kasan_multi_shot</code>。<code>B2</code> 也開著抽樣偵測器 KFENCE；偶爾它會先抽中物件，回報變成 <code>BUG: KFENCE</code>。要固定結果就再加 <code>kfence.sample_interval=0</code>：</p><pre>tools/vm.sh tools/qemu.sh b2 -initrd /var/tmp/linux-tutor-ch26-shell-b2.cpio \\\n  -append 'console=ttyAMA0 nokaslr panic=-1 kasan_multi_shot kfence.sample_interval=0'</pre>"
   }
 }

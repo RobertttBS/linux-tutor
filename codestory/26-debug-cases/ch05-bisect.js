@@ -27,9 +27,11 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
 .code({ file: T, fn: 'if ! make -C "$kb" M="$w"', end: 'grep -q \'ringlog-test: PASS\' "$w/boot.log"', title: 'test.sh（節錄：判定）', focus: { s: 'exit 125', b: 'grep -qE \'BUG:|WARNING:|Internal error\' "$w/boot.log" && exit 1', n: 'grep -q \'ringlog-test: done\' "$w/boot.log" || exit 255' } })
 .fig({ type: 'table', id: 'rc', title: '結束碼的意思', cols: ['結束碼', 'git 的反應', '本例什麼時候'], rows: [
   { cells: ['0', 'good', '看到 PASS'] },
-  { cells: ['1–124', 'bad', '看到 FAIL，或核心自己報錯'] },
+  { cells: ['1–127（125 除外）', 'bad', '看到 FAIL，或核心自己報錯'] },
   { cells: ['125', '跳過這個版本', 'module 編不起來'], cls: 'hot' },
   { cells: ['128 以上', '整個 bisect 中止', 'kernel build 不在、測試沒跑完'], cls: 'bad' } ] })
+.p('126 和 127 也算 bad（見 <code>man git-bisect</code> 的 <code>Bisect run</code> 一節）。shell 用它們表示「找到了檔案但不能執行」和「找不到指令」，所以腳本裡打錯一個指令名，就可能把好版本判成壞的。')
+.p('卡死要另外想。本例的版本若開機後卡住，<code>timeout 120</code> 殺掉 QEMU，紀錄沒有 <code>done</code> 也沒有 <code>BUG:</code>，腳本回 255，bisect 中止。這是刻意的：腳本分不出是 kernel 卡死還是環境出事，寧可停下來讓人看紀錄。如果你追的症狀<b>就是</b>卡死，要改腳本：確認開機成功（例如先印一行開始標記），之後逾時回 1。')
 .p('順序也有講究。先看有沒有 <code>BUG:</code>：核心 panic 的紀錄沒有 <code>done</code>，但它是明確的 bad。之後才用 <code>done</code> 判斷環境。用 <code>B2</code> 跑，是讓「沒改變輸出、但踩壞記憶體」的版本也能被判成 bad。')
 .p('<code>test.sh</code> 要放在 repo <b>外面</b>。bisect 一直 checkout 舊版本，放在裡面的腳本會跟著變回舊版，或根本不存在。')
 .conclude('<b>0 好、1 壞、125 跳過、128 以上中止</b>。腳本要能分辨「產品壞了」和「我壞了」。',

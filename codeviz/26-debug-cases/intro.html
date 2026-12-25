@@ -306,7 +306,7 @@ label.tg{font-size:13px;color:var(--mute);display:flex;align-items:center;gap:4p
   <label class="tg"><input type="checkbox" id="predict"> 預測模式</label>
 </footer>
 <script>
-const D = {"v":3,"kind":"intro","title":"抓 use-after-free 的五個角色","lanes":null,"panels":[{"id":"map","type":"diagram","title":"角色","layout":{"boxes":[{"id":"mod","label":"notes module","kind":"code","at":[0,0],"span":[3,3.4],"value":true},{"id":"glob","label":"全域指標","kind":"struct","at":[0,4.2],"span":[2.5,2],"fields":[{"id":"last","name":"last","off":""}]},{"id":"obj","label":"note 物件（kmalloc-64）","kind":"mem","at":[4,0],"span":[4,5],"fields":[{"id":"o0","name":"node","off":"+0"},{"id":"o16","name":"text","off":"+16"},{"id":"o24","name":"opens","off":"+24"},{"id":"o28","name":"name","off":"+28"}]},{"id":"sh","label":"shadow（1 格管 8 bytes）","kind":"mem","at":[4,6],"span":[4,3],"fields":[{"id":"s0","name":"+0","off":"[0]"},{"id":"s3","name":"+24","off":"[3]"},{"id":"s6","name":"+48","off":"[6]"}]},{"id":"meta","label":"KASAN 紀錄","kind":"struct","at":[9,0],"span":[3,3],"fields":[{"id":"at","name":"alloc_track","off":""},{"id":"ft","name":"free_track","off":""}]},{"id":"qua","label":"quarantine","kind":"mem","at":[9,3.8],"span":[3,2],"fields":[{"id":"q","name":"佇列","off":""}]},{"id":"rep","label":"回報","kind":"struct","at":[9,6.6],"span":[3,3],"fields":[{"id":"bt","name":"類型","off":""},{"id":"loc","name":"位置","off":""}]}],"links":[{"id":"call","from":"mod","to":"obj","kind":"mem-w","label":"讀寫","off":0.2},{"id":"ptr","from":"glob","to":"obj","kind":"mem-r","label":"指向","off":0.12},{"id":"chk","from":"mod","to":"sh","kind":"mem-r","label":"檢查","route":"vh","off":0.94},{"id":"poison","from":"obj","to":"sh","kind":"mem-w","label":"標記"},{"id":"rec","from":"obj","to":"meta","kind":"mem-w","label":"記錄","off":0.2},{"id":"hold","from":"obj","to":"qua","kind":"call","label":"扣住","off":0.08},{"id":"fill","from":"sh","to":"rep","kind":"call","label":"判讀","off":0.7}]},"show":["mod","glob","obj","sh","meta","qua","rep","call","ptr","chk","poison","rec","hold","fill","glob.last","obj.o0","obj.o16","obj.o24","obj.o28","sh.s0","sh.s3","sh.s6","meta.at","meta.ft","qua.q","rep.bt","rep.loc"]}],"fns":{},"steps":[{"ph":"","fn":null,"line":null,"text":"案例是 \u003ccode>struct note\u003c/code>，放在 \u003ccode>kmalloc-64\u003c/code> 的一格。","exec":"concept","short":"物件","simple":"程式向系統要一塊記憶體，用完還回去。","P":{"map":{"focus":["mod","obj"],"active":["call"]}}},{"ph":"","fn":null,"line":null,"text":"全域變數 \u003ccode>last\u003c/code> 沒有被清掉。這就是 use-after-free 的前提。","exec":"concept","short":"舊指標","simple":"還回去之後，別處可能還留著它的位址。","P":{"map":{"focus":["glob"],"active":["ptr"]}}},{"ph":"","fn":null,"line":null,"text":"generic KASAN：8 bytes 對 1 個影子位元組。編譯器在讀寫前插入查表。","exec":"concept","short":"影子表","simple":"另一張小表記著每一段能不能碰。","P":{"map":{"focus":["sh"],"active":["chk","poison"]}}},{"ph":"","fn":null,"line":null,"text":"回報的 \u003ccode>Allocated by\u003c/code>、\u003ccode>Freed by\u003c/code> 不是事後推理，是當時存的。","exec":"concept","short":"經歷紀錄","simple":"配置和釋放時各記一次是誰做的。","P":{"map":{"focus":["meta"],"active":["rec"]}}},{"ph":"","fn":null,"line":null,"text":"延後重用，舊指標才有機會在影子還是「已釋放」時被抓到。","exec":"concept","short":"扣住佇列","simple":"剛還回來的記憶體先不借出去。","P":{"map":{"focus":["qua"],"active":["hold"]}}},{"ph":"","fn":null,"line":null,"text":"類型來自影子值，經歷來自紀錄。","exec":"concept","ask":"如果沒有扣住佇列，影子表還抓得到這次讀取嗎？","answer":"重用之後影子又變成可讀，就抓不到了；重用之前仍抓得到。","link":{"href":"overview.html","label":"下一頁：整條路徑"},"short":"回報","simple":"查表不過就把手上的資料印出來。","P":{"map":{"focus":["rep"],"active":["fill"]}}}],"meta":{"encoding":"utf8","branch":"HEAD","commit":"87b69755cfd3","sha":"87b69755cfd30f028f8f8822a7f1ea88036f7d88","dirty":[],"generated":"2026-12-25 14:04","variant":"Linux 7.4（87b69755cfd3），arm64，build B2；案例 module apps/ch26-kasan","scale":"概念頁","gist":"另外開一張小表記哪些位元組能碰，每次讀寫前先查表。","model":null,"notes":[],"up":null,"files":[],"config":{"path":"/Users/robert/Desktop/linux-tutor/builds/b2/.config","hash":"61c805552db4d3ef"},"count":{"run":0,"model":0,"narr":0,"concept":6}}};
+const D = {"v":3,"kind":"intro","title":"抓 use-after-free 的五個角色","lanes":null,"panels":[{"id":"map","type":"diagram","title":"角色","layout":{"boxes":[{"id":"mod","label":"notes module","kind":"code","at":[0,0],"span":[3,3.4],"value":true},{"id":"glob","label":"全域指標","kind":"struct","at":[0,4.2],"span":[2.5,2],"fields":[{"id":"last","name":"last","off":""}]},{"id":"obj","label":"note 物件（kmalloc-64）","kind":"mem","at":[4,0],"span":[4,5],"fields":[{"id":"o0","name":"node","off":"+0"},{"id":"o16","name":"text","off":"+16"},{"id":"o24","name":"opens","off":"+24"},{"id":"o28","name":"name","off":"+28"}]},{"id":"sh","label":"shadow（1 格管 8 bytes）","kind":"mem","at":[4,6],"span":[4,3],"fields":[{"id":"s0","name":"+0","off":"[0]"},{"id":"s3","name":"+24","off":"[3]"},{"id":"s6","name":"+48","off":"[6]"}]},{"id":"meta","label":"KASAN 紀錄","kind":"struct","at":[9,0],"span":[3,3],"fields":[{"id":"at","name":"alloc_track","off":""},{"id":"ft","name":"free_track","off":""}]},{"id":"qua","label":"quarantine","kind":"mem","at":[9,3.8],"span":[3,2],"fields":[{"id":"q","name":"佇列","off":""}]},{"id":"rep","label":"回報","kind":"struct","at":[9,6.6],"span":[3,3],"fields":[{"id":"bt","name":"類型","off":""},{"id":"loc","name":"位置","off":""}]}],"links":[{"id":"call","from":"mod","to":"obj","kind":"mem-w","label":"讀寫","off":0.2},{"id":"ptr","from":"glob","to":"obj","kind":"mem-r","label":"指向","off":0.12},{"id":"chk","from":"mod","to":"sh","kind":"mem-r","label":"檢查","route":"vh","off":0.94},{"id":"poison","from":"obj","to":"sh","kind":"mem-w","label":"標記"},{"id":"rec","from":"obj","to":"meta","kind":"mem-w","label":"記錄","off":0.2},{"id":"hold","from":"obj","to":"qua","kind":"call","label":"扣住","off":0.08},{"id":"fill","from":"sh","to":"rep","kind":"call","label":"判讀","off":0.7}]},"show":["mod","glob","obj","sh","meta","qua","rep","call","ptr","chk","poison","rec","hold","fill","glob.last","obj.o0","obj.o16","obj.o24","obj.o28","sh.s0","sh.s3","sh.s6","meta.at","meta.ft","qua.q","rep.bt","rep.loc"]}],"fns":{},"steps":[{"ph":"","fn":null,"line":null,"text":"案例是 \u003ccode>struct note\u003c/code>，放在 \u003ccode>kmalloc-64\u003c/code> 的一格。","exec":"concept","short":"物件","simple":"程式向系統要一塊記憶體，用完還回去。","P":{"map":{"focus":["mod"],"active":["call"]}}},{"ph":"","fn":null,"line":null,"text":"全域變數 \u003ccode>last\u003c/code> 沒有被清掉。這就是 use-after-free 的前提。","exec":"concept","short":"舊指標","simple":"還回去之後，別處可能還留著它的位址。","P":{"map":{"focus":["glob"],"active":["ptr"]}}},{"ph":"","fn":null,"line":null,"text":"generic KASAN：8 bytes 對 1 個影子位元組。編譯器在讀寫前插入查表。","exec":"concept","short":"影子表","simple":"另一張小表記著每一段能不能碰。","P":{"map":{"focus":["sh"],"active":["chk","poison"]}}},{"ph":"","fn":null,"line":null,"text":"回報的 \u003ccode>Allocated by\u003c/code>、\u003ccode>Freed by\u003c/code> 不是事後推理，是當時存的。","exec":"concept","short":"經歷紀錄","simple":"配置和釋放時各記一次是誰做的。","P":{"map":{"focus":["meta"],"active":["rec"]}}},{"ph":"","fn":null,"line":null,"text":"延後重用，舊指標才有機會在影子還是「已釋放」時被抓到。","exec":"concept","short":"扣住佇列","simple":"剛還回來的記憶體先不借出去。","P":{"map":{"focus":["qua"],"active":["hold"]}}},{"ph":"","fn":null,"line":null,"text":"類型來自影子值，經歷來自紀錄。","exec":"concept","ask":"如果沒有扣住佇列，影子表還抓得到這次讀取嗎？","answer":"重用之後影子又變成可讀，就抓不到了；重用之前仍抓得到。","link":{"href":"overview.html","label":"下一頁：整條路徑"},"short":"回報","simple":"查表不過就把手上的資料印出來。","P":{"map":{"focus":["rep"],"active":["fill"]}}}],"meta":{"encoding":"utf8","branch":"HEAD","commit":"87b69755cfd3","sha":"87b69755cfd30f028f8f8822a7f1ea88036f7d88","dirty":[],"generated":"2026-12-25 14:44","variant":"Linux 7.4（87b69755cfd3），arm64，build B2；案例 module apps/ch26-kasan","scale":"概念頁","gist":"另外開一張小表記哪些位元組能碰，每次讀寫前先查表。","model":null,"notes":[],"up":null,"files":[],"config":{"path":"/Users/robert/Desktop/linux-tutor/builds/b2/.config","hash":"61c805552db4d3ef"},"count":{"run":0,"model":0,"narr":0,"concept":6}}};
 const S = D.steps, M = D.meta;
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -642,15 +642,17 @@ function renderDiagram(p, d, pd, showHl) {
     h += `<polyline class="${cls}" points="${P.pts.map(q => q.join(',')).join(' ')}" stroke-width="${on ? K.w + 0.8 : K.w}"${K.d ? ` stroke-dasharray="${K.d}"` : ''} marker-end="url(#m_${p.id}_${K.g})"><title>${esc(K.t + (l.label ? '：' + l.label : ''))}</title></polyline>`;
     if (on) {
       const extra = lab[l.id] != null ? lab[l.id] : l.label;
-      pend.push({ K, P, texts: extra ? [K.t + ' · ' + extra, String(extra)] : [K.t] });
+      pend.push({ K, P, texts: !extra || K.t.endsWith(String(extra)) ? [K.t] : [K.t + ' · ' + extra, String(extra)] });
     }
   }
   const host = $('p_' + p.id); host.innerHTML = h + '</svg>';
   // Labels go on last, where they cover the least text: try points along the link, a small shift, and the text without the kind.
-  const svg = host.querySelector('svg'), taken = [...svg.querySelectorAll('text')].map(t => t.getBBox()).filter(b => b.width);
+  const svg = host.querySelector('svg'), labX = [], taken = [...svg.querySelectorAll('text')].map(t => t.getBBox()).filter(b => b.width);
+  const frames = ids.map(id => G.R[id]).filter(b => b.t === 'box');
   let labels = '';
   for (const { K, P, texts } of pend) {
     let best = null;
+    const tip = P.pts[P.pts.length - 1], tail = P.pts[0];
     texts.forEach((t, ti) => {
       const w = tw(t, 13) + 12;
       const at = [[P.lx, P.ly, 0]];
@@ -659,17 +661,31 @@ function renderDiagram(p, d, pd, showHl) {
         const x = Math.max(1, Math.min(G.W - w - 1, cx + dx - w / 2)), y = Math.max(1, Math.min(G.H - 20, cy + dy - 10));
         let c = c0 + ti * 30 + Math.abs(dy) + Math.abs(dx) / 3;
         for (const b of taken) c += 5 * Math.max(0, Math.min(x + w, b.x + b.width) - Math.max(x, b.x)) * Math.max(0, Math.min(y + 19, b.y + b.height) - Math.max(y, b.y));
+        // 標籤不壓住方塊外框，也不蓋住箭頭的兩端
+        for (const b of frames) if (x < b.x + b.w && x + w > b.x && y < b.y + b.h && y + 19 > b.y && !(x >= b.x && y >= b.y && x + w <= b.x + b.w && y + 19 <= b.y + b.h)) c += 18;
+        for (const [q, m, k] of [[tip, 12, 40], [tail, 3, 10]]) if (q[0] > x - m && q[0] < x + w + m && q[1] > y - m && q[1] < y + 19 + m) c += k;
         if (!best || c < best.c) best = { c, x, y, w, t };
       }
     });
     taken.push({ x: best.x, y: best.y, width: best.w, height: 19 });
+    labX.push(best.x, best.x + best.w);
     labels += `<rect class="llb k-${K.g}" x="${best.x}" y="${best.y}" width="${best.w}" height="19" rx="9"/><text class="llt" x="${best.x + best.w / 2}" y="${best.y + 14}">${esc(best.t)}</text>`;
   }
   svg.insertAdjacentHTML('beforeend', labels);
   // 窄螢幕：把這一步的重點捲進畫面
   if (host.scrollWidth > host.clientWidth) {
-    const k = svg.clientWidth / G.W, xs = [...[...foc].map(id => G.R[id]).filter(Boolean).flatMap(r => [r.x, r.x + r.w]), ...pend.flatMap(({ P }) => P.pts.map(q => q[0]))];
-    if (xs.length) { const a = Math.min(...xs) * k, b = Math.max(...xs) * k; host.scrollLeft = b - a > host.clientWidth ? a - 8 : (a + b - host.clientWidth) / 2 + 10; }
+    const k = svg.clientWidth / G.W, fx = [...foc].map(id => G.R[id]).filter(Boolean).flatMap(r => [r.x, r.x + r.w]);
+    const xs = [...fx, ...labX, ...pend.flatMap(({ P }) => P.pts.map(q => q[0]))], W = host.clientWidth, V = W - 16; // V：兩側各留 8px
+    if (xs.length) {
+      const lo = Math.min(...xs) * k, hi = Math.max(...xs) * k;
+      let a = lo, b = hi;
+      if (hi - lo > V) { // 放不下時，先保住重點方塊，剩下的空間給缺得少的那一側
+        if (fx.length) { a = Math.min(...fx) * k; b = Math.max(...fx) * k; }
+        const room = Math.max(0, V - (b - a)), l = a - lo, r = hi - b;
+        if (l <= r) { const g = Math.min(l, room); a -= g; b += Math.min(r, room - g); } else { const g = Math.min(r, room); b += g; a -= Math.min(l, room - g); }
+      }
+      host.scrollLeft = b - a > V + 1 ? a : (a + b - W) / 2 + 10;
+    }
   }
 }
 function renderDiagramLegend(p) {

@@ -68,6 +68,25 @@ lockdep)
 		done
 	fi
 	;;
+race)
+	# 4 個 shell 迴圈同時 queue、flush：測 last_line 在併發下有沒有被釋放兩次
+	insmod /ledger.ko; L=$D/ledger/cmd
+	for w in 1 2 3 4; do
+		(i=0; while [ $i -lt 500 ]; do echo queue > $L; echo flush > $L; i=$((i+1)); done) &
+	done
+	wait
+	say "workers done"
+	say "KASAN reports: $(dmesg | grep -c 'BUG: KASAN')"
+	say "double-free reports: $(dmesg | grep -c 'KASAN: double-free')"
+	say "BUG lines: $(dmesg | grep -c 'BUG:')"
+	locks
+	;;
+ftrace-s0)
+	# 長度 0 的同步寫入
+	insmod /batch.ko; B=$D/batch/req
+	for i in 1 2; do echo "s 0" > $B; done
+	cat $D/batch/stats
+	;;
 lockdep2)
 	# 只跑另一組鎖：第一個報告修掉（或沒觸發）之後，第二個錯誤才看得到
 	insmod /ledger.ko; L=$D/ledger/cmd

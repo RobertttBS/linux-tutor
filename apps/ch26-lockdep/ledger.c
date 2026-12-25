@@ -9,6 +9,7 @@
  *   rotate    換紀錄檔（另一組兩把鎖）
  * 參數 delay_ms：拿到第一把鎖後先睡一下，讓死結容易發生。
  * make FIX=y 編出修好的版本。
+ * make FIX=y NAIVE=y 編出「只把迴圈搬到鎖外」的錯誤修法，用來重現它的 double free。
  */
 #include <linux/module.h>
 #include <linux/debugfs.h>
@@ -92,8 +93,19 @@ static noinline void do_rotate(void)
 /* 看起來只是格式化一行字，裡面其實會配置記憶體 */
 static noinline void record_line(long amount)
 {
+#if defined(FIXED) && !defined(NAIVE)
+	char *line = kasprintf(GFP_KERNEL, "amount=%ld", amount);
+
+	if (!line)
+		return;
+	spin_lock(&pending_lock);
+	swap(last_line, line);		/* last_line 仍由 pending_lock 保護 */
+	spin_unlock(&pending_lock);
+	kfree(line);			/* 換出來的舊值，只有自己拿得到 */
+#else
 	kfree(last_line);
 	last_line = kasprintf(GFP_KERNEL, "amount=%ld", amount);
+#endif
 }
 
 static noinline void do_flush(void)

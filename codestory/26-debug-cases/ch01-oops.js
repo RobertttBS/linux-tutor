@@ -23,7 +23,7 @@ P.chapter({ series: __dirname + '/series.json', n: 1 })
   { cells: ['<code>Comm</code>、<code>PID</code>', '<code>cat</code>、78', '誰走進來的。這裡是 process context'] },
   { cells: ['<code>Tainted</code>', '<code>O</code>', '載入過 tree 外的 module；沒有 <code>D</code>、<code>W</code>、<code>B</code>，之前沒出過事'] },
   { cells: ['<code>pc</code>', '<code>show_show+0x88</code> <code>[tally]</code>', '出錯的指令在哪個函式、哪個 module'] } ] })
-.aside('<p>「oops 就是整台當機」不對。<code>die()</code> 只在兩種情況 panic：出錯時在中斷脈絡，或開了 <code>panic_on_oops</code>。其他情況只用 <code>make_task_dead()</code> 結束目前的 task，所以 shell 收到的是 <code>Segmentation fault</code>，結束碼 139。同一個映像加開機參數 <code>oops=panic</code> 重跑，紀錄停在 <code>Kernel panic - not syncing: Oops: Fatal exception</code>。</p>', { kind: 'note' })
+.aside('<p>「oops 就是整台當機」不對。<code>die()</code> 自己在兩種情況 panic：出錯時在中斷脈絡，或開了 <code>panic_on_oops</code>。其他情況交給 <code>make_task_dead()</code> 結束目前的 task。它裡面還有幾種會 panic：目前是 idle task，或累計 oops 次數到了 <code>kernel.oops_limit</code>。被結束的若是 init，<code>do_exit()</code> 也會 panic。都不是的話，只有這個 task 死掉，所以 shell 收到的是 <code>Segmentation fault</code>，結束碼 139。同一個映像加開機參數 <code>oops=panic</code> 重跑，紀錄停在 <code>Kernel panic - not syncing: Oops: Fatal exception</code>。</p>', { kind: 'note' })
 .code({ file: T, fn: 'void die(const char *str, struct pt_regs *regs, long err)', from: 'add_taint(TAINT_DIE, LOCKDEP_NOW_UNRELIABLE);', to: 'make_task_dead(SIGSEGV);', title: 'die()（節錄：oops 之後的三種下場）', focus: { t: 'add_taint(TAINT_DIE, LOCKDEP_NOW_UNRELIABLE);', i: 'if (in_interrupt())', p: 'if (panic_on_oops)', m: 'make_task_dead(SIGSEGV);' } })
 .conclude('<b>先讀分類、序號、task 和 taint</b>，再看任何 stack。開了 KASAN 時，NULL 解參考會以影子位址的形式出現。',
   { proof: '<code>verify/run.sh ch26-oops-b2</code>：<code>fault msg=\'paging request\' addr=dfff800000000002 comm=cat</code>。<code>B1</code> 同一步驟印 <code>NULL pointer dereference … 0000000000000010</code>。', cite: [T, 'if (panic_on_oops)'] })
@@ -45,7 +45,7 @@ P.chapter({ series: __dirname + '/series.json', n: 1 })
   { id: 'src', label: '檔案:行', sub: '含 inline 鏈', kind: 'ok', col: 3, row: 1 } ],
   edges: [ { from: 'log', to: 'ko', kind: 'data' }, { from: 'ko', to: 'src', kind: 'data', label: 'module 的行' }, { from: 'vm', to: 'src', kind: 'data', label: '核心的行', route: 'hv' } ],
   caption: '重編過一次，偏移就可能對到別的指令。出貨或送測的每一版都要留下 vmlinux 和 .ko。' })
-.aside('<p>call trace 裡 <code>(P)</code> 表示這一層的位址直接取自例外當下的 <code>pt_regs</code>，不是從 stack 回溯出來的。<code>?</code> 開頭或其他標記的可信度要另外看。</p>', { kind: 'deep' })
+.aside('<p>call trace 裡 <code>(P)</code> 表示這一層的位址直接取自例外當下的 <code>pt_regs</code>，不是從 stack 回溯出來的。arm64 的其他標記有 <code>(C)</code>（取自呼叫者）、<code>(T)</code>（取自睡眠中 task 的存檔）、<code>F</code>（經 ftrace graph 還原）、<code>K</code>（經 kretprobe 還原）。x86 紀錄裡常見的 <code>?</code> 前綴，arm64 不印。</p>', { kind: 'deep' })
 .conclude('<b>偏移加上同一次 build 的除錯資訊，才等於一行原始碼</b>。inline 的函式要看 <code>(inlined by)</code> 鏈。',
   { proof: '<code>faddr2line</code>、<code>decode_stacktrace.sh</code>、<code>gdb list</code> 三者都指到 <code>tally.c:121</code>。', cite: ['scripts/faddr2line', 'If the address is part of an inlined function, the full inline call chain is'] })
 

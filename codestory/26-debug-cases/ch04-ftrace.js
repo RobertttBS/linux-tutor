@@ -10,7 +10,7 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
 .section('把不對勁寫成一條算式', {
   goal: '有一個固定工作量，和「正確時應該是多少」的預期值。',
   problem: '回報是「同步寫入比預期慢，而且跑久了記憶體一直長」。兩個形容詞都不能測。<code>batch</code> 有四個計數器：請求數、同步請求數、flush 次數、未歸還的 buffer 數。先決定它們之間<b>應該</b>有什麼關係。' })
-.p('規格很簡單：每個請求借一塊 buffer、用完歸還；同步請求（<code>s</code>）flush 一次，一般請求（<code>w</code>）不 flush。所以任何時候都要 <code>flushes == sync</code>、<code>outstanding == 0</code>。工作量固定為 5 個 <code>w 64</code>、3 個 <code>s 64</code>、2 個 <code>w 0</code>（長度 0 的寫入）：')
+.p('規格很簡單：每個請求借一塊 buffer、用完歸還；同步請求（<code>s</code>）flush 一次，長度 0 也一樣，一般請求（<code>w</code>）不 flush。所以任何時候都要 <code>flushes == sync</code>、<code>outstanding == 0</code>。工作量固定為 5 個 <code>w 64</code>、3 個 <code>s 64</code>、2 個 <code>w 0</code>（長度 0 的寫入）：')
 .p('<pre>== workload: 5 x \'w 64\', 3 x \'s 64\', 2 x \'w 0\'\nreqs=10 sync=3 flushes=6 outstanding=2</pre>')
 .p('兩條算式都不成立：<code>flushes</code> 是 <code>sync</code> 的兩倍，<code>outstanding</code> 是 2。而 2 剛好等於 <code>w 0</code> 的個數，這是一條線索，還不是證據。')
 .conclude('<b>先寫下不變量，再量</b>。「慢」和「一直長」要換成兩個可比較的數字。',
@@ -36,7 +36,7 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
 .p('<pre>echo \':mod:batch\' &gt; set_ftrace_filter\necho function_graph &gt; current_tracer\necho 0 &gt; options/funcgraph-duration\necho "w 64" &gt; req; echo "s 64" &gt; req; echo "w 0" &gt; req\ncat trace</pre>')
 .p('<pre>w 64                    s 64                          w 0\nreq_write() {           req_write() {                 req_write() {\n  batch_handle() {        batch_handle() {              batch_handle() {\n    batch_get();            batch_get();                  batch_get();\n    batch_fill();           batch_fill();               }\n    batch_commit();         batch_commit() {          }\n    batch_put();              batch_flush();\n  }                         }                             (沒有 batch_put)\n}                           batch_flush();   &lt;- 多一次\n                            batch_put();\n                          }\n                        }</pre>')
 .p('（三棵樹在真正的輸出裡是上下排列，這裡併排。）中間那棵有兩次 <code>batch_flush</code>：一次在 <code>batch_commit</code> 裡，一次直接在 <code>batch_handle</code> 裡。右邊那棵只有 <code>batch_get</code>，沒有 <code>batch_put</code>。兩個症狀各對到一棵樹。')
-.code({ file: M, fn: 'static noinline int batch_handle(', from: '#else', to: '#endif', title: 'batch_handle()（案例程式，節錄：原版那一支）', focus: { z: { has: 'if (!len)', near: 75 }, r: { has: 'return 0;', near: 76 }, c: { has: 'batch_commit(op_is_sync(op));', near: 78 }, f: { has: 'batch_flush();', near: 80 } } })
+.code({ file: M, fn: 'static noinline int batch_handle(', from: '#else', to: '#endif', title: 'batch_handle()（案例程式，節錄：原版那一支）', focus: { z: { has: 'if (!len)', near: 72 }, r: { has: 'return 0;', near: 73 }, c: { has: 'batch_commit(op_is_sync(op));', near: 75 }, f: { has: 'batch_flush();', near: 77 } } })
 .fig({ type: 'flow', id: 'paths', title: 'batch_handle 的三條路', nodes: [
     { id: 'get', label: 'batch_get', sub: '借 buffer', kind: 'code', col: 2, row: 1 },
     { id: 'early', label: 'return 0', sub: 'len 為 0', kind: 'bad', col: 3, row: 2 },
@@ -47,13 +47,14 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
 .p('漏呼叫是一個<b>提早 return</b>：配置之後、歸還之前離開。多呼叫是兩層都以為自己負責 flush。')
 .aside('<p>函式很多的子系統裡，改用 <code>set_graph_function</code> 指定根函式，就只記它底下的呼叫。已經知道模組名時，<code>:mod:</code> 是最快的起點。</p>', { kind: 'deep' })
 .conclude('<b>拿好的請求當對照組</b>，差異直接指到分支。',
-  { proof: '<code>s 64</code> 的樹有 2 個 <code>batch_flush</code>；<code>w 0</code> 的樹沒有 <code>batch_put</code>；GDB 在跑完整個腳本時數到 <code>batch_handle=18 batch_flush=12 batch_put=13</code>。' })
+  { proof: '<code>s 64</code> 的樹有 2 個 <code>batch_flush</code>；<code>w 0</code> 的樹沒有 <code>batch_put</code>；GDB 在固定工作量跑完時數到 <code>batch_handle=10 batch_flush=6 batch_put=8</code>。' })
 
 .section('找出多出來那次呼叫是誰發的', {
   goal: '不知道呼叫樹時，也能從被呼叫端反查呼叫者。',
   problem: '上一節靠的是整棵樹。真實情況常常相反：你只知道某個函式被呼叫太多次，而呼叫它的地方有十幾個。' })
 .p('只追被呼叫的那個函式，打開 <code>func_stack_trace</code>，每次呼叫都印出當時的 stack。文件提醒要先設好 filter，不然整台機器每個函式都印 stack：')
-.p('<pre>echo batch_flush &gt; set_ftrace_filter\necho function &gt; current_tracer\necho 1 &gt; options/func_stack_trace\necho "s 64" &gt; req</pre>')
+.p('<pre>echo batch_flush &gt; set_ftrace_filter\necho function &gt; current_tracer\necho 1 &gt; options/func_stack_trace\necho "s 64" &gt; req\ncat trace\necho 0 &gt; options/func_stack_trace\necho nop &gt; current_tracer</pre>')
+.p('看完一定要把 <code>func_stack_trace</code> 寫回 0。它是獨立的選項，換 tracer 或清 filter 不會替你關。filter 一清空，下次開 <code>function</code> tracer 就是整台機器每個函式都印 stack。')
 .p('<pre>batch_flush &lt;-batch_commit\n =&gt; batch_flush =&gt; batch_commit =&gt; batch_handle =&gt; req_write =&gt; full_proxy_write =&gt; vfs_write …\nbatch_flush &lt;-batch_handle\n =&gt; batch_flush =&gt; batch_handle =&gt; req_write =&gt; full_proxy_write =&gt; vfs_write …</pre>')
 .p('一個同步請求、兩個呼叫者。第二個就是多出來的那次。')
 .p('如果要看<b>參數</b>，ftrace 的函式追蹤給不了，要用 kprobe event。<code>B2</code> 沒開 <code>CONFIG_KPROBES</code>，換 <code>B3</code>：')
@@ -76,6 +77,6 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
 .conclude('<b>工具沒報不等於沒有洩漏</b>。已知呼叫點時，直接對帳最可靠。',
   { proof: '四筆 <code>kmalloc</code> 只有兩筆有 <code>kfree</code>；kmemleak 四次掃描都是 <code>suspects: 0</code>。', cite: ['Documentation/dev-tools/kmemleak.rst', 'To keep the algorithm simple, kmemleak scans for values pointing to any'] })
 
-.verify('<p><code>verify/run.sh ch26-ftrace-b2</code> 用 <code>add-symbol-file</code> 把 <code>batch.ko</code> 的符號載到 module 的實際位址，在三個函式下中斷點數次數：</p><pre>ch26 module=batch num_ftrace_callsites=12\nch26 batch_handle=18 batch_flush=12 batch_put=13</pre><p>18 個請求裡 6 個同步，應該 flush 6 次、歸還 18 次；實際 12 次和 13 次。修正版（提早 return 前先歸還、拿掉第二次 flush）跑原本的工作量：<code>reqs=10 sync=3 flushes=3 outstanding=0</code>。</p>')
+.verify('<p><code>verify/run.sh ch26-ftrace-b2</code> 用 <code>add-symbol-file</code> 把 <code>batch.ko</code> 的符號載到 module 的實際位址，在三個函式下中斷點數次數：</p><pre>ch26 module=batch num_ftrace_callsites=12\nch26 batch_handle=10 batch_flush=6 batch_put=8</pre><p>計數停在工作量結束、第一次讀 <code>stats</code> 時。10 個請求裡 3 個同步，應該 flush 3 次、歸還 10 次；實際 6 次和 8 次。修正版跑原本的工作量：<code>reqs=10 sync=3 flushes=3 outstanding=0</code>。修正版拿掉提早 return（長度 0 只跳過 <code>batch_fill</code>）和第二次 flush。只在提早 return 前補歸還是不夠的：<code>s 0</code> 會算進 <code>sync</code> 卻沒有 flush。所以另跑兩次 <code>s 0</code>：原版 <code>reqs=2 sync=2 flushes=0 outstanding=2</code>，修正版 <code>reqs=2 sync=2 flushes=2 outstanding=0</code>。</p>')
 .next('到這裡都是「讀現在的程式找 bug」。如果只知道上個版本是好的，可以反過來：讓機器找出是哪次改動。')
 .emit();

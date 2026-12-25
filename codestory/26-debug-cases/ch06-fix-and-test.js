@@ -30,10 +30,11 @@ P.chapter({ series: __dirname + '/series.json', n: 6 })
 .p('B 通過了測試，仍然是差的選擇。測試檢查的是「對外行為」，它不知道容量為什麼是 6。<b>測試只能淘汰錯的，選哪一個要看原因</b>。前面四個案例也有對應的誘人改法：')
 .fig({ type: 'table', id: 'tempt', title: '看起來能讓回報消失的改法', cols: ['案例', '誘人的改法', '問題'], rows: [
   { cells: ['oops', '<code>show</code> 裡補 NULL 檢查', '「在串列上就有 stats」仍然不成立'] },
-  { cells: ['KASAN', '固定 <code>kmalloc(64)</code>', '長一點的文字照樣越界'] },
+  { cells: ['KASAN', '只把 <code>memcpy</code> 的長度改成 <code>len</code>', '字串少了結尾 <code>\\0</code>，之後用 <code>%s</code> 印它會讀過頭'] },
   { cells: ['lockdep 睡眠', '改用 <code>GFP_ATOMIC</code>', '鎖持有時間沒變，配置失敗要處理'] },
+  { cells: ['lockdep 睡眠', '只把迴圈搬到鎖外', '<code>last_line</code> 失去保護，併發時 double free（第三回實跑過）'], cls: 'bad' },
   { cells: ['ftrace', '讀 stats 時把 flush 次數除以 2', '多做的 flush 還在'] } ] })
-.p('上表四個改法沒有實際跑過，是設計上的判斷。共同的檢查是一句話：<b>我能不能說出哪個前提被打破，以及這個改動怎麼讓它重新成立？</b>')
+.p('上表只有「只把迴圈搬到鎖外」實際跑過，其他是設計上的判斷。共同的檢查是一句話：<b>我能不能說出哪個前提被打破，以及這個改動怎麼讓它重新成立？</b>')
 .conclude('<b>手法：先寫一句「被打破的不變量」，再選讓它重新成立、而且不依賴巧合的改法</b>。',
   { proof: '<code>apps/ch26-bisect/candidates.sh</code>：A、B 結束碼 0，C 結束碼 1。' })
 
@@ -66,8 +67,11 @@ P.chapter({ series: __dirname + '/series.json', n: 6 })
   { cells: ['oops', '<code>cat</code> 被殺，下一個指令卡住', '印 <code>rx 0</code>、<code>tx 1</code>，<code>debug_locks: 1</code>'] },
   { cells: ['KASAN', '1 份回報（<code>multi_shot</code> 下 16 份）', '0 份，<code>cat last</code> 印 <code>(none)</code>'] },
   { cells: ['lockdep', '循環依賴與睡眠回報', '0 份，<code>debug_locks: 1</code> 到結束'] },
+  { cells: ['lockdep（併發）', '只搬迴圈的改法：KASAN <code>double-free</code> 1 份', '4 個迴圈各 500 次 <code>queue</code>、<code>flush</code>：0 份'] },
   { cells: ['ftrace', '<code>flushes=6 outstanding=2</code>', '<code>flushes=3 outstanding=0</code>'] },
+  { cells: ['ftrace（<code>s 0</code> 兩次）', '<code>sync=2 flushes=0 outstanding=2</code>', '<code>sync=2 flushes=2 outstanding=0</code>'] },
   { cells: ['bisect', '<code>bad=5</code>', '<code>bad=0</code>'] } ] })
+.p('修正本身也會帶進新 bug，所以測試要跑到修正<b>改變的條件</b>。拆了鎖就加併發負載；改了 <code>len == 0</code> 的路徑就加 <code>s 0</code>。單一行程的腳本抓不到前者。')
 .p('注意「修之後」那欄的每一格都不是「沒事發生」，而是一個正面的值。')
 .conclude('<b>修正的證據是一組前後對照</b>，不是一次沒出事。',
   { proof: '各目錄的 <code>output-*.txt</code> 是兩邊的原始輸出。', cite: ['lib/debug_locks.c', 'int debug_locks_off(void)'] })

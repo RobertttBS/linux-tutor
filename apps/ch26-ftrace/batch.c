@@ -65,12 +65,9 @@ static noinline int batch_handle(char op, unsigned int len)
 	if (op_is_sync(op))
 		sync_reqs++;
 #ifdef FIXED
-	if (!len) {
-		batch_put(buf);
-		return 0;
-	}
-	batch_fill(buf, len);
-	batch_commit(op_is_sync(op));
+	if (len)
+		batch_fill(buf, len);
+	batch_commit(op_is_sync(op));	/* 長度 0 的同步請求也要 flush */
 #else
 	if (!len)
 		return 0;

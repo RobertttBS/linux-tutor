@@ -6,7 +6,7 @@ const T = trace({ kind: 'detail', title: 'use-after-free：從配置到回報的
   lanes: ['module', 'allocator 與 KASAN', '回報'], variant: VARIANT,
   scale: '只看一個 note 物件（48 bytes，放在 kmalloc-64）。實際位址不畫，shadow 只畫這個物件的 8 格。',
   model: '依原始碼移植的 shadow 狀態機。編譯器插入的 inline 檢查不在原始碼裡，依 build 產出的回報（__asan_report_load4_noabort）推定。',
-  notes: ['情境假設 OOB 已修掉，或開機加了 kasan_multi_shot；否則第一份回報會是 add 的越界，這份不會印。', '不畫 text 那塊 kmalloc、KASAN tag 模式、SLUB 的 per-CPU 快取。', '實際輸出在 apps/ch26-kasan/output-kasan-multi-b2.txt。'],
+  notes: ['情境假設 OOB 已修掉，或開機加了 kasan_multi_shot；否則第一份回報會是 add 的越界，這份不會印。', '假設這個物件沒被 KFENCE 抽中（抽中時由 KFENCE 檢查，不走這裡的 shadow）。', '不畫 text 那塊 kmalloc、KASAN tag 模式、SLUB 的 per-CPU 快取。', '實際輸出在 apps/ch26-kasan/output-kasan-multi-b2.txt。'],
   up: { href: 'overview.html', label: '回總覽' } });
 const C = 'mm/kasan/common.c', G = 'mm/kasan/generic.c', R = 'mm/kasan/report.c', RG = 'mm/kasan/report_generic.c', Q = 'mm/kasan/quarantine.c', N = 'apps/ch26-kasan/notes.c';
 T.fn('add', { file: N, name: 'note_add()', start: 38 });
@@ -61,9 +61,8 @@ const snap = (hl = {}) => ({
   map: { active: hl.active || [], focus: hl.focus || [], values: {
     'mod': hl.mod || '—', 'glob.last': last, 'obj.o0': owner, 'obj.o16': '', 'obj.o24': access === 24 ? '讀 4' : '', 'obj.o28': '',
     'sh.s0': hex(shadow[0]), 'sh.s3': hex(shadow[3]), 'sh.s6': hex(shadow[6]), 'meta.at': alloc, 'meta.ft': freed, 'qua.q': q, 'rep.bt': bt, 'rep.loc': loc } },
-  sh: { cols: ['0', '1', '2', '3', '4', '5', '6', '7'], rows: [
-    { h: 'offset', c: [0, 8, 16, 24, 32, 40, 48, 56].map(n => [String(n), 'home']) },
-    { h: 'shadow', c: shadow.map((v, i) => [hex(v), access !== null && i === Math.floor(access / 8) ? 'need' : (v === null ? 'home' : v >= 0x80 ? 'moved' : 'home')]) } ] },
+  sh: { cols: ['shadow'], rows: shadow.map((v, i) => (
+    { h: '+' + i * 8, c: [[hex(v), access !== null && i === Math.floor(access / 8) ? 'need' : (v === null ? 'home' : v >= 0x80 ? 'moved' : 'home')]] })) },
   st: { 'last': last, 'alloc_track': alloc, 'free_track': freed, 'quarantine': q, 'KASAN 已回報過': reported ? '是' : '否' },
 });
 const st = (a, lane, short, simple, text, hl, o = {}) => T.step(a, text, { lane, short, simple, exec: 'run', ...o, P: snap(hl) });
@@ -72,7 +71,7 @@ const NK = 'alice';
 T.phase('① 配置');
 st('alloc', 0, '要一塊記憶體', '程式要一塊放得下一則筆記的記憶體。', '<code>note_add()</code> 配置 <code>struct note</code>，大小 48 bytes，落在 <code>kmalloc-64</code>。', { mod: 'note_add', active: ['call'] });
 unpoison(48); owner = NK;
-st('unp', 1, '標出可用範圍', '影子表記下前 48 格可用，剩下的是禁區。', 'KASAN 把要求的 48 bytes 設為可存取，對齊後的剩餘部分寫 <code>KASAN_SLAB_REDZONE</code>（<code>fc</code>）。', { active: ['poison'], focus: ['sh.s0', 'sh.s6'] }, { cite: [C, 'The redzone has byte-level precision for the generic mode.', 392] });
+st('unp', 1, '標出可用範圍', '影子表記下前 48 bytes 可用，剩下的是禁區。', '配置時整個物件已先設為可存取。反白這一行再把要求的 48 bytes 之後寫成 <code>KASAN_SLAB_REDZONE</code>（<code>fc</code>），所以只剩前 6 格是 <code>00</code>。', { active: ['poison'], focus: ['sh.s0', 'sh.s6'] }, { cite: [C, 'The redzone has byte-level precision for the generic mode.', 392] });
 alloc = 'note_add';
 st('asave', 1, '記下誰配置的', '順手記下是誰、在哪裡要走這塊記憶體。', '<code>kasan_save_alloc_info()</code> 存下配置當時的 stack。之後回報的 <code>Allocated by</code> 就是它。', { active: ['rec'], focus: ['meta.at'] });
 last = NK;

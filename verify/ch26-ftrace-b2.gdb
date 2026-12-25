@@ -1,6 +1,7 @@
 # build: b2
 # qemu: -initrd /var/tmp/linux-tutor-ch26-ftrace-b2.cpio
-# 案例四：在 module 的函式上下中斷點，數跑完整個腳本時各被呼叫幾次
+# 案例四：在 module 的函式上下中斷點，數固定工作量（10 個請求）裡各被呼叫幾次。
+# 停在第一次讀 stats：不等腳本後段（kmemleak 要睡 24 秒），慢的機器也不會超過 run.sh 的時限
 set print address off
 set $handle = 0
 set $flush = 0
@@ -27,6 +28,6 @@ commands
   set $put = $put + 1
   continue
 end
-tbreak kernel_power_off
+tbreak stats_show
 continue
 printf "ch26 batch_handle=%d batch_flush=%d batch_put=%d\n", $handle, $flush, $put

@@ -11,3 +11,4 @@
 
 ## 未確認
 - ftrace 案例裡 kmemleak 掃 4 次沒報出洩漏的原因。查法：對 lab 映像用 kmemleak=scan 多掃幾次，或在 mm/kmemleak.c 的 scan_block 追是誰還指著物件。
+2026-12-25：審查 4 個 P1 與 P2 已修。本章完成。

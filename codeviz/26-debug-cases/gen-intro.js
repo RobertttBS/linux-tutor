@@ -6,7 +6,7 @@ const T = trace({ kind: 'intro', title: '抓 use-after-free 的五個角色',
   variant: VARIANT, scale: '概念頁' });
 T.panel({ id: 'map', type: 'diagram', title: '角色', layout: require('./layout') });
 const s = (short, simple, text, hl, o = {}) => T.step(null, text, { exec: 'concept', short, simple, ...o, P: { map: hl } });
-s('物件', '程式向系統要一塊記憶體，用完還回去。', '案例是 <code>struct note</code>，放在 <code>kmalloc-64</code> 的一格。', { focus: ['mod', 'obj'], active: ['call'] });
+s('物件', '程式向系統要一塊記憶體，用完還回去。', '案例是 <code>struct note</code>，放在 <code>kmalloc-64</code> 的一格。', { focus: ['mod'], active: ['call'] });
 s('舊指標', '還回去之後，別處可能還留著它的位址。', '全域變數 <code>last</code> 沒有被清掉。這就是 use-after-free 的前提。', { focus: ['glob'], active: ['ptr'] });
 s('影子表', '另一張小表記著每一段能不能碰。', 'generic KASAN：8 bytes 對 1 個影子位元組。編譯器在讀寫前插入查表。', { focus: ['sh'], active: ['chk', 'poison'] });
 s('經歷紀錄', '配置和釋放時各記一次是誰做的。', '回報的 <code>Allocated by</code>、<code>Freed by</code> 不是事後推理，是當時存的。', { focus: ['meta'], active: ['rec'] });

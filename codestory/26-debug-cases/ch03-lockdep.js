@@ -15,7 +15,7 @@ P.chapter({ series: __dirname + '/series.json', n: 3 })
 .p('<pre>pid 84 State: D (disk sleep)\n  do_deposit+0x3c/0x80 [ledger]\n  cmd_write+0x98/0x2d8 [ledger]\npid 85 State: D (disk sleep)\n  do_audit+0x3c/0x70 [ledger]\n  cmd_write+0x114/0x2d8 [ledger]</pre>')
 .p('<code>D</code> 是不可中斷睡眠，訊號叫不醒它，所以 <code>kill -9</code> 沒用。兩邊都停在自己函式裡的某個 <code>mutex_lock()</code>。這告訴你「在等鎖」，沒告訴你「誰握著什麼」。')
 .code({ file: M, fn: 'static noinline void do_deposit(', from: 'mutex_lock(&account_lock);', to: 'mutex_lock(&audit_lock);', title: 'do_deposit()（案例程式，節錄）', focus: { a: 'mutex_lock(&account_lock);', b: 'mutex_lock(&audit_lock);' } })
-.code({ file: M, fn: 'static noinline void do_audit(', from: '#else', to: '#endif', title: 'do_audit()（案例程式，節錄：原版那一支）', focus: { a: { has: 'mutex_lock(&audit_lock);', near: 60 }, b: { has: 'mutex_lock(&account_lock);', near: 62 } } })
+.code({ file: M, fn: 'static noinline void do_audit(', from: '#else', to: '#endif', title: 'do_audit()（案例程式，節錄：原版那一支）', focus: { a: { has: 'mutex_lock(&audit_lock);', near: 61 }, b: { has: 'mutex_lock(&account_lock);', near: 63 } } })
 .fig({ type: 'flow', id: 'abba', title: '兩個 task 各拿一把，等另一把', nodes: [
     { id: 'd', label: 'deposit', sub: '握 account_lock', kind: 'code', col: 1, row: 1 },
     { id: 'a', label: 'audit', sub: '握 audit_lock', kind: 'code', col: 2, row: 2 } ],
@@ -45,16 +45,35 @@ P.chapter({ series: __dirname + '/series.json', n: 3 })
   problem: '第二個指令組合：<code>queue</code> 排一筆紀錄，<code>flush</code> 把它寫出。<code>B1</code> 上完全正常。<code>B2</code> 上跑一次就出現另一種回報。' })
 .p('<pre>BUG: sleeping function called from invalid context at include/linux/sched/mm.h:322\nin_atomic(): 1, irqs_disabled(): 0, non_block: 0, pid: 71, name: test\npreempt_count: 1, expected: 0\nlocks held by test/71: 2\n  #1: … (pending_lock){+.+.}-{3:3}, at: do_flush+0x2c/0x208 [ledger]\nCall trace: … __might_sleep / __kmalloc_node_track_caller_noprof / kvasprintf / kasprintf\n  record_line+0x44 [ledger] / do_flush+0xfc [ledger] / cmd_write …</pre>')
 .p('第一行的檔名和行號是<b>檢查點</b>的位置，不是 bug 的位置。bug 要從 call trace 往下找第一個你的函式：<code>record_line</code>，它被 <code>do_flush</code> 呼叫。<code>preempt_count: 1</code> 表示現在不能被排走。<code>locks held</code> 告訴你是哪把鎖造成的。')
-.code({ file: M, fn: 'static noinline void do_flush(', from: '#else', to: '#endif', title: 'do_flush()（案例程式，節錄：原版那一支）', focus: { l: { has: 'spin_lock(&pending_lock);', near: 114 }, r: { has: 'record_line(p->amount);', near: 117 }, u: { has: 'spin_unlock(&pending_lock);', near: 120 } } })
-.code({ file: M, fn: 'static noinline void record_line(', title: 'record_line()（案例程式）', focus: { k: 'last_line = kasprintf(GFP_KERNEL, "amount=%ld", amount);' } })
+.code({ file: M, fn: 'static noinline void do_flush(', from: '#else', to: '#endif', title: 'do_flush()（案例程式，節錄：原版那一支）', focus: { l: { has: 'spin_lock(&pending_lock);', near: 126 }, r: { has: 'record_line(p->amount);', near: 129 }, u: { has: 'spin_unlock(&pending_lock);', near: 132 } } })
+.code({ file: M, fn: 'static noinline void record_line(', from: '#else', to: '#endif', title: 'record_line()（案例程式，節錄：原版那一支）', focus: { k: 'last_line = kasprintf(GFP_KERNEL, "amount=%ld", amount);' } })
 .p('<code>record_line</code> 看起來只是格式化字串。<code>GFP_KERNEL</code> 卻表示「記憶體不夠時可以睡著去回收」。檢查不等真的睡著才觸發。配置函式一進來就呼叫 <code>might_alloc()</code>：')
 .code({ file: 'include/linux/sched/mm.h', fn: 'static inline void might_alloc(gfp_t gfp_mask)', focus: { s: 'might_sleep_if(gfpflags_allow_blocking(gfp_mask));' } })
-.p('所以每次走到都會抓到，不用等記憶體真的吃緊。修法有兩種：改 <code>GFP_ATOMIC</code>，或把配置移出鎖外。本例的做法是先用 <code>list_splice_init()</code> 把整批搬到區域串列，解鎖後再慢慢處理。<code>GFP_ATOMIC</code> 配置失敗機率高很多，是沒有其他辦法時才用。')
-.fig({ type: 'table', id: 'splice', title: '修法：鎖只保護串列本身', cols: ['步驟', '持有 pending_lock', '可以睡嗎'], rows: [
+.p('所以每次走到都會抓到，不用等記憶體真的吃緊。修法有兩種：改 <code>GFP_ATOMIC</code>，或把配置移出鎖外。<code>GFP_ATOMIC</code> 配置失敗機率高很多，是沒有其他辦法時才用。本例移出鎖外。')
+.p('第一個想到的改法：用 <code>list_splice_init()</code> 把整批搬到區域串列，解鎖後逐筆呼叫<b>原本的</b> <code>record_line()</code>。睡眠回報消失，單一行程的測試也通過。但它是錯的。拆鎖之前要先回答：<b>這把鎖原本還保護了什麼？</b>看鎖內碰過的每一個資料，不只看鎖的名字。')
+.fig({ type: 'table', id: 'owns', title: 'ledger：每把鎖實際保護的欄位（原版）', cols: ['鎖', '保護的資料', '怎麼看出來'], rows: [
+  { cells: ['<code>account_lock</code>＋<code>audit_lock</code>', '<code>balance</code>、<code>audited</code>', '<code>do_deposit()</code>、<code>do_audit()</code> 在兩把鎖內讀寫'] },
+  { cells: ['<code>cfg_lock</code>＋<code>log_lock</code>', '<code>cfg_gen</code>、<code>log_gen</code>', '<code>do_reload()</code>、<code>do_rotate()</code>'] },
+  { cells: ['<code>pending_lock</code>', '<code>pending_list</code>', '名字和 <code>do_queue()</code> 都看得出來'] },
+  { cells: ['<code>pending_lock</code>', '<code>last_line</code>', '沒寫在任何地方。只因為 <code>record_line()</code> 恰好在鎖內被呼叫'], cls: 'hot' } ] })
+.p('迴圈搬出去後，兩個同時跑的 <code>flush</code> 各有自己的 <code>batch</code>，卻共用 <code>last_line</code>：')
+.fig({ type: 'table', id: 'race', title: '只搬迴圈：兩個 flush 的時間軸', cols: ['時間', 'flush A', 'flush B', 'last_line'], rows: [
+  { cells: ['1', '<code>kfree(last_line)</code>，釋放 X', '', '仍指向 X'] },
+  { cells: ['2', '', '<code>kfree(last_line)</code>，再釋放 X', 'double free'], cls: 'bad' },
+  { cells: ['3', '<code>kasprintf()</code>，存入 Y', '', 'Y'] },
+  { cells: ['4', '', '<code>kasprintf()</code>，存入 Z', 'Z；Y 沒人指著，洩漏'], cls: 'bad' } ] })
+.p('這不是推論。<code>make FIX=y NAIVE=y</code> 編出這個版本，在 <code>B2</code> 用 4 個 shell 迴圈同時 <code>queue</code>、<code>flush</code>：')
+.p('<pre>BUG: KASAN: double-free in record_line+0x2c/0x60 [ledger]\n== KASAN reports: 1\n== double-free reports: 1</pre>')
+.p('修法是兩件事一起做。慢的配置在鎖外做，結果放區域變數。共享指標仍在鎖內交換。換出來的舊值只剩自己拿得到，鎖外釋放：')
+.code({ file: M, fn: 'static noinline void record_line(', from: 'char *line = kasprintf', to: 'kfree(line);', title: 'record_line()（案例程式，節錄：修正版那一支）', focus: { a: 'char *line = kasprintf', s: 'swap(last_line, line);', f: { has: 'kfree(line);', near: 104 } } })
+.fig({ type: 'table', id: 'splice', title: '修法：每一步持不持鎖', cols: ['步驟', '持有 pending_lock', '可以睡嗎'], rows: [
   { cells: ['<code>list_splice_init(&amp;pending_list, &amp;batch)</code>', '是', '否；只改幾個指標'] },
-  { cells: ['逐筆 <code>record_line()</code>、<code>kfree()</code>', '否', '是'], cls: 'ok' } ] })
-.conclude('<b>手法：鎖內只搬指標，鎖外做慢事</b>。回報的行號是檢查點，往下找第一個自己的函式。',
-  { proof: '只跑 <code>queue</code>、<code>flush</code> 的映像印出上面的回報，列出 <code>pending_lock</code>；修正版沒有任何 <code>BUG:</code>。' })
+  { cells: ['<code>kasprintf()</code> 到區域變數', '否', '是'], cls: 'ok' },
+  { cells: ['<code>swap(last_line, line)</code>', '是', '否；只換指標'] },
+  { cells: ['<code>kfree(line)</code>（舊值）、<code>kfree(p)</code>', '否', '是'], cls: 'ok' } ] })
+.p('兩個 flush 併發時，最後留在 <code>last_line</code> 的是後交換的那一行，不保證是金額佇列裡的最後一筆。本例只要求指標不壞。若順序也是約定，需要再用一把 mutex 讓整個 flush 序列化。')
+.conclude('<b>手法：鎖內只搬指標，鎖外做慢事；拆鎖前先列出它保護的每一個欄位</b>。回報的行號是檢查點，往下找第一個自己的函式。',
+  { proof: '只跑 <code>queue</code>、<code>flush</code> 的映像印出睡眠回報。併發映像：只搬迴圈的版本 1 份 <code>double-free</code>；交換指標的版本 0 份 KASAN 回報。' })
 
 .section('知道 lockdep 什麼時候已經閉嘴', {
   goal: '不把「沒有回報」誤認成「沒有問題」。',

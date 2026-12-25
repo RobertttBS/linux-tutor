@@ -54,11 +54,12 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
 
 .section('讓被蓋住的第二個錯誤現形', {
   goal: '一次開機看到全部回報，並拿到 use-after-free 的配置與釋放紀錄。',
-  problem: '原本要找的 use-after-free 呢？同一次開機裡 <code>cat last</code> 沒有任何回報，<code>KASAN reports: 1</code>。更奇怪的是它印出 <code>name=alice</code>、<code>text=</code> 是空的。' })
+  problem: '原本要找的 use-after-free 呢？同一次開機裡 <code>cat last</code> 沒有任何 KASAN 回報，<code>KASAN reports: 1</code>。更奇怪的是它印出 <code>name=alice</code>、<code>text=</code> 是空的。' })
 .p('KASAN 預設整次開機只回報第一個錯誤：')
 .code({ file: R, fn: 'static bool report_enabled(void)', focus: { m: 'if (test_bit(KASAN_BIT_MULTI_SHOT, &kasan_flags))', once: 'return !test_and_set_bit(KASAN_BIT_REPORTED, &kasan_flags);' } })
 .p('另外兩個怪現象也來自 KASAN。<code>alice</code> 還在，是因為 KASAN 把剛釋放的物件先放進 <b>quarantine</b>，延後重用。<code>text</code> 這次是空的。原因是被回報的那一次 <code>memcpy</code> <b>整個沒有執行</b>，緩衝區留著 <code>kmalloc()</code> 給的舊內容，換一次開機可能是亂碼：')
 .code({ file: 'mm/kasan/shadow.c', fn: 'void *__asan_memcpy(void *dest, const void *src, ssize_t len)', focus: { c: '!kasan_check_range(dest, len, true, _RET_IP_))', r: 'return NULL;' } })
+.p('不過這份輸出並非完全安靜。<code>cat last</code> 那裡有一份 <code>BUG: KFENCE: use-after-free read in last_show+0x6c</code>。KFENCE 是另一套偵測器，<code>B2</code> 也開著。它只抽樣一小部分配置（預設每 100 ms 一個），被抽中的物件放在專用頁面，由它自己檢查。抽不抽得中看時機，所以這次有，下次可能沒有。它不受 KASAN「只報第一份」的限制。要排除它的干擾，開機加 <code>kfence.sample_interval=0</code>。', { cite: [['Documentation/dev-tools/kfence.rst', 'Kernel Electric-Fence (KFENCE) is a low-overhead sampling-based memory safety'], ['Documentation/dev-tools/kfence.rst', 'the kernel boot parameter ``kfence.sample_interval``']] })
 .p('<b>開了工具的 build，行為會和原本不同</b>。不要拿它的程式輸出當成 bug 的症狀，只看它的回報。')
 .p('加開機參數 <code>kasan_multi_shot</code> 重跑，回報變成 16 份：三個 <code>add</code> 各一次越界，加上 <code>cat last</code> 讀 freed 物件的好幾次。第一份 use-after-free 是：')
 .p('<pre>BUG: KASAN: slab-use-after-free in last_show+0x110/0x120 [notes]\nRead of size 4 at addr ffff000011cbb998 by task cat/78\nAllocated by task 71:\n  __kmalloc_cache_noprof / note_add+0x64 [notes] / cmd_write …\nFreed by task 71:\n  kfree / note_del+0xf4 [notes] / cmd_write …\nThe buggy address is located 24 bytes inside of\n freed 64-byte region [ffff000011cbb980, ffff000011cbb9c0)\nMemory state: &gt;ffff000011cbb980: fa fb fb fb fb fb fb fb fc fc …</pre>')
