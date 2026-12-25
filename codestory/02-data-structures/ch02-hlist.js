@@ -72,7 +72,7 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
   problem: '省記憶體一定有代價。頭只有 <code>first</code>，節點的 <code>pprev</code> 只能用來改寫，不能方便地走回上一個物件。' })
 .p('一個具體的使用者：kernel 用 UID 找 <code>user_struct</code>，表有 128 格。查找就是走一條 bucket：')
 .code({ file: 'kernel/user.c', fn: 'static struct user_struct *uid_hash_find(', focus: { walk: 'hlist_for_each_entry(user, hashent, uidhash_node) {', ref: 'refcount_inc(&user->__count);' } })
-.p('走訪巨集的停止條件是 <code>NULL</code>，不像 <code>list_head</code> 走回頭。找到後先加 refcount 才回傳，否則別人可能在你用之前把它釋放。這張表用 <code>uidhash_lock</code> 保護，呼叫者必須先拿鎖。',
+.p('走訪巨集的停止條件是 <code>NULL</code>，不像 <code>list_head</code> 走回頭。找到後先加引用計數 才回傳，否則別人可能在你用之前把它釋放。這張表用 <code>uidhash_lock</code> 保護，呼叫者必須先拿鎖。',
   { cite: [['kernel/user.c', 'These routines must be called with the uidhash spinlock held!'], [LIST, '#define hlist_for_each_entry(pos, head, member)']] })
 .fig({ type: 'table', id: 'lost', title: '放棄的東西', cols: ['想做的事', 'list_head', 'hlist'], rows: [
   { cells: ['插在開頭', 'O(1)', 'O(1)'] }, { cells: ['拿著節點刪除', 'O(1)', 'O(1)'] },

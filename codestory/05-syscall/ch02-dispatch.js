@@ -20,7 +20,7 @@ P.chapter({ series, n: 2 })
   { id: 'e-un', cells: ['<code>UNKNOWN</code>', '不認得的指令', '通常送 <code>SIGILL</code>'] } ],
   caption: '中斷（IRQ）不在這裡：它走向量表的另一格，沒有 EC 可看。' })
 .p('<code>switch</code> 的每一支都自己呼叫「進入」和「離開」函式。好處是每種例外能在進出之間插入自己要的步驟，例如位址是 kernel 位址時先做分支預測的防護。')
-.aside('<p>arm64 不靠 trap 載入一般的浮點暫存器（FP/ASIMD）。context switch 只設 <code>TIF_FOREIGN_FPSTATE</code>，任務回 user 時看到旗標就載入（第 4 回）。所以 <code>FP_ASIMD</code> 這一支在支援浮點的機器上不該被走到。「用到才開」的是 SVE 和 SME：第一次使用時觸發例外，走 <code>el0_sve_acc</code>、<code>el0_sme_acc</code>。</p>', { kind: 'deep' })
+.aside('<p>arm64 不靠 trap 載入一般的浮點暫存器（FP/ASIMD）。context switch 換入時不載入，只設 <code>TIF_FOREIGN_FPSTATE</code>，任務回 user 時看到旗標就載入（第 4 回）。所以 <code>FP_ASIMD</code> 這一支在支援浮點的機器上不該被走到。「用到才開」的是 SVE 和 SME：第一次使用時觸發例外，走 <code>el0_sve_acc</code>、<code>el0_sme_acc</code>。</p>', { kind: 'deep' })
 .p('依據是 <code>do_fpsimd_acc()</code> 的註解。', { cite: ['arch/arm64/kernel/fpsimd.c', 'When FPSIMD is enabled, we should never take a trap unless something'] })
 .conclude('向量表分「哪一類」，<code>ESR_EL1</code> 的 EC 分「哪一種」。',
   { proof: '<code>write</code> 進來時 <code>ESR_EL1 = 0x56000000</code>，EC = <code>0x15</code>。' })

@@ -152,7 +152,7 @@ st('retv', '回傳值 6 寫進 <code>regs->regs[0]</code>。不是寫 CPU 的 <c
 T.phase('④ 返回');
 cpu.DAIF = '遮住';
 st('irqoff', '回 user 前先關中斷，接著檢查 thread flags。有 signal 或 reschedule 就在這裡處理，再重查一次。本例沒有。', { short: '查待辦', simple: '走之前看有沒有待辦事項。' }, { focus: ['c'], c: '無待辦' });
-st('mask', '遮住全部例外，做最後的狀態切換。之後不能再呼叫一般 C 函式。', { short: '全遮', simple: '最後一段不准任何打擾。' }, { focus: ['cpu'], c: '返回組語' });
+st('mask', '遮住全部例外，做最後的狀態切換。這段做完後，不能再呼叫一般 kernel 程式，也不能再觸發例外。', { short: '全遮', simple: '最後一段不准任何打擾。' }, { focus: ['cpu'], c: '返回組語' });
 st('rtu', 'C 函式返回到組語的 <code>ret_to_user</code>，執行 <code>kernel_exit 0</code>。', { short: 'ret_to_user', simple: '回到組語，開始還原。' }, { focus: ['entry'], entry: 'kernel_exit' });
 cpu.SP_EL0 = 'user sp';
 st('usp', '<code>SP_EL0</code> 改回 <code>regs->sp</code>。從這一刻起不能再用 <code>current</code>。', { short: '還 sp', simple: '把使用者的 stack 位置裝回去。' }, { act: ['load'], focus: ['stack'], entry: '還原', cells: ['sp'] });

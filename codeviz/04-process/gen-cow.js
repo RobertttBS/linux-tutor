@@ -4,7 +4,7 @@ const { trace, VARIANT } = require('./project');
 const MMAP = 'mm/mmap.c', MEM = 'mm/memory.c', RMAP = 'include/linux/rmap.h';
 const T = trace({ kind: 'detail', title: 'fork 到第一次寫入：VMA、PTE 權限、folio 參照',
   gist: '複製目錄、共用資料頁並改成唯讀，誰先寫誰自己複製一份。',
-  variant: VARIANT, scale: '匿名 VMA 2 頁（A、B），private 檔案 VMA 1 頁（F）。全部是 4 KiB 小頁。folio 的參考計數只算本例的 mapping 和路徑上暫時拿的參考。',
+  variant: VARIANT, scale: '匿名 VMA 2 頁（A、B），private 檔案 VMA 1 頁（F）。全部是 4 KiB 小頁。folio 的引用計數只算本例的 mapping 和路徑上暫時拿的參考。',
   notes: ['不含 THP、swap、KSM、userfaultfd、被 pin 住的頁。', '假設匿名頁已經在 LRU 上，不算 per-CPU LRU 快取的參考。'],
   up: { href: 'overview.html', label: '回完整路徑' } });
 T.fn('dup', { file: MMAP, name: 'dup_mmap()', start: 1708 });
@@ -87,7 +87,7 @@ T.phase('② fork：逐頁共用');
 for (let i = 0; i < 2; i++) {
   const k = P[i].p;
   F[k].ref++;
-  st('get', `頁 ${k}：<code>folio_get()</code>，參考計數 ${F[k].ref - 1} → ${F[k].ref}。`, { short: `ref ${k}`, simple: '這頁多一個使用者。' }, { act: ['ref'], focus: ['ram'] });
+  st('get', `頁 ${k}：<code>folio_get()</code>，引用計數 ${F[k].ref - 1} → ${F[k].ref}。`, { short: `ref ${k}`, simple: '這頁多一個使用者。' }, { act: ['ref'], focus: ['ram'] });
   F[k].excl = false; F[k].map++;
   st('excl', `<code>folio_try_dup_anon_rmap_pte()</code>：清掉 ${k} 的 <code>PageAnonExclusive</code>，mapcount → ${F[k].map}。`,
     { short: `共用 ${k}`, simple: '這頁不再是某一方獨占的。', deep: '如果父行程的頁可能被 pin 住，這裡回傳 <code>-EBUSY</code>，改走 <code>copy_present_page()</code> 當場複製。', cite: [MEM, 'Page may be pinned, we have to copy.'] }, { act: ['ref'], focus: ['ram'] });
@@ -99,7 +99,7 @@ for (let i = 0; i < 2; i++) {
 }
 cvma = 'anon、file';
 st('call', '第二個 VMA：private 檔案映射。一樣複製 VMA，然後呼叫 <code>copy_page_range()</code>。', { short: 'file VMA', simple: '換下一段。' }, { focus: ['cmm'], tlb: '可能還有舊的 RW' });
-st('no', '這段沒有 anon rmap，也沒有 <code>VM_COPY_ON_FORK</code> 旗標：回傳 <code>false</code>。子的 PTE 留空，F 的參考計數不變。',
+st('no', '這段沒有 anon rmap，也沒有 <code>VM_COPY_ON_FORK</code> 旗標：回傳 <code>false</code>。子的 PTE 留空，F 的引用計數不變。',
   { short: '跳過', simple: '能從檔案讀回來的就不複製。', ask: '子行程第一次讀 file0 會發生什麼？', answer: '它的 PTE 是空的，會 page fault，再從 page cache 找到 F 填上。F 的計數在那時才增加。' }, { focus: ['fork'], tlb: '可能還有舊的 RW' });
 st('flush', '解鎖父行程之前 <code>flush_tlb_mm(oldmm)</code>。父行程的舊「可寫」翻譯失效。',
   { short: 'flush', simple: '清掉舊的翻譯快取，唯讀才真的生效。', cite: [MMAP, 'flush_tlb_mm(oldmm);'] }, { act: ['flush'], focus: ['tlb'], tlb: '已清' });
@@ -107,7 +107,7 @@ st('flush', '解鎖父行程之前 <code>flush_tlb_mm(oldmm)</code>。父行程�
 T.phase('③ 子行程寫 A');
 st('wpcheck', '子寫 anon0：PTE 存在但不可寫，<code>handle_pte_fault()</code> 進 <code>do_wp_page()</code>。A 不是獨占的，要問能不能重用。',
   { short: '子寫 A', simple: '寫到唯讀頁，kernel 接手判斷。' }, { act: ['rd'], focus: ['cpt', 'ram'] });
-st('refchk', `<code>wp_can_reuse_anon_folio()</code>：A 的參考計數是 ${F.A.ref}，大於 1，回傳 <code>false</code>。`,
+st('refchk', `<code>wp_can_reuse_anon_folio()</code>：A 的引用計數是 ${F.A.ref}，大於 1，回傳 <code>false</code>。`,
   { short: '不能重用', simple: '還有別人在用，不能直接改。' }, { act: ['rd'], focus: ['ram'] });
 F.A.ref++;
 st('toCopy', `<code>do_wp_page()</code> 先多拿一個參考（→ ${F.A.ref}），放掉 PTE lock，進 <code>wp_page_copy()</code>。`,
@@ -129,7 +129,7 @@ st('put', `放掉兩個參考（舊 mapping 的和剛才暫拿的）：A 的計�
 T.phase('④ 父行程寫 A');
 st('wpcheck', '父寫 anon0：父的 PTE 還是唯讀，一樣 fault。A 沒有 exclusive 記號（fork 時清掉了）。',
   { short: '父寫 A', simple: '另一方的頁表還是唯讀。' }, { act: ['rd'], focus: ['ppt', 'ram'] });
-st('moved', `參考計數是 ${F.A.ref}，沒有別人在用。把 A 的 anon rmap 移到父的 VMA。`,
+st('moved', `引用計數是 ${F.A.ref}，沒有別人在用。把 A 的 anon rmap 移到父的 VMA。`,
   { short: '可重用', simple: '只剩自己在用，不必複製。', ask: '這次父行程會複製嗎？', answer: `不會。A 的 ref 是 ${F.A.ref}。` }, { act: ['rd'], focus: ['ram'] });
 F.A.excl = true; P[0].w = true;
 st('reusecall', '設回 exclusive，<code>wp_page_reuse()</code> 只把 PTE 改成可寫。', { short: '改權限', simple: '只改權限就能繼續寫。' }, { act: ['pw'], focus: ['ppt'] });

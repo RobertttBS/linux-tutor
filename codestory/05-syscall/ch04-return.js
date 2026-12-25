@@ -149,7 +149,7 @@ P.chapter({ series, n: 4 })
 .code({ file: E, fn: 'SYM_CODE_START_LOCAL(ret_to_user)', end: 'SYM_CODE_END(ret_to_user)', title: 'ret_to_user', focus: { k: 'kernel_exit 0' } })
 .code({ file: E, fn: '.macro	kernel_exit, el', end: 'SYM_CODE_START_LOCAL(__swpan_entry_el1)', from: 'ldr	x23, [sp, #S_SP]', to: 'msr	sp_el0, x23', title: 'kernel_exit（節錄：還原 user sp）', focus: { a: { has: 'msr	sp_el0, x23', refs: ['q-sp'] } } })
 .p('<code>SP_EL0</code> 換回 user 的堆疊指標，<code>current</code> 從這裡開始不能用了。')
-.p('往下幾行有一句註解「No kernel C function calls after this」。它在 <code>CONFIG_ARM64_PTR_AUTH</code> 區塊，理由是另一件事：這裡把指標驗證的 IA 金鑰換成 user 的。<code>B1</code> 的 kernel C 函式用 kernel 金鑰簽章和驗證返回位址，換掉金鑰後就不能再呼叫。這段只在有 address authentication 的 CPU 上生效。', { cite: ['arch/arm64/kernel/entry.S', 'No kernel C function calls after this.'] })
+.p('往下幾行有一句註解「No kernel C function calls after this」。它在 <code>CONFIG_ARM64_PTR_AUTH</code> 區塊，理由是另一件事：這裡把指標驗證的 IA 金鑰換成 user 的，或停用。<code>B1</code> 的 kernel C 函式用 kernel 金鑰簽章和驗證返回位址，換掉金鑰後就不能再呼叫。這段只在有 address authentication 的 CPU 上生效。', { cite: ['arch/arm64/kernel/entry.S', 'No kernel C function calls after this.'] })
 .p('最後：')
 .code({ file: E, fn: '.macro	kernel_exit, el', end: 'SYM_CODE_START_LOCAL(__swpan_entry_el1)', from: 'msr	elr_el1, x21			// set up the return data', to: 'ldp	x28, x29, [sp, #16 * 14]', skip: [['ldp	x4, x5, [sp, #16 * 2]', 'ldp	x26, x27, [sp, #16 * 13]']], title: 'kernel_exit（節錄：裝回現場）', focus: { pc: { has: 'msr	elr_el1, x21', refs: ['q-pc'] }, ps: { has: 'msr	spsr_el1, x22', refs: ['q-ps'] }, x: { has: 'ldp	x0, x1, [sp, #16 * 0]', refs: ['q-x'] } } })
 .fig({ type: 'struct', id: 'ex', name: 'eret 之前', fields: [

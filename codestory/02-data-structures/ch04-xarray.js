@@ -138,7 +138,7 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
 .p('RCU 只保證節點記憶體還在，不保證<b>物件</b>還在原處。page cache 是 XArray 最大的使用者，它的查找多做兩步：')
 .code({ file: 'mm/filemap.c', fn: 'void *filemap_get_entry(struct address_space *mapping, pgoff_t index)', from: 'rcu_read_lock();', to: 'out:',
   focus: { get: 'if (!folio_try_get(folio))', chk: 'if (unlikely(folio != xas_reload(&xas))) {' } })
-.p('先試著加 refcount（<code>folio_try_get</code>，已經歸零就失敗）。再重讀同一格，確認還是同一個 folio。任一步失敗就重來。')
+.p('先試著加引用計數（<code>folio_try_get</code>，已經歸零就失敗）。再重讀同一格，確認還是同一個 folio。任一步失敗就重來。')
 .fig({ type: 'chain', id: 'steps', items: [ { id: 's1', fn: 'rcu_read_lock()', depth: 0 }, { id: 's2', fn: 'xas_load()', depth: 1, note: '找到 folio' }, { id: 's3', fn: 'folio_try_get()', depth: 1, note: '拿 reference，可能失敗', cls: 'hot' }, { id: 's4', fn: 'xas_reload()', depth: 1, note: '再讀一次，要相同', cls: 'hot' }, { id: 's5', fn: 'rcu_read_unlock()', depth: 0 } ] })
 .aside('<p><b>鎖的規則：</b><code>xa_load()</code> 這類讀取用 RCU；<code>xa_store()</code>、<code>xa_erase()</code> 自己拿 <code>xa_lock</code>；<code>__xa_store()</code> 這類雙底線版本假設呼叫者已經拿著。中斷也會改陣列時，要用 <code>_irq</code> 或 <code>_bh</code> 版本。</p>', { kind: 'warn' })
 .conclude('<b>手法：RCU 找到物件後，「拿 reference，再驗證一次」</b>。',
