@@ -6,6 +6,33 @@ const r = (id, t) => `<span data-ref="${id}">${t}</span>`;
 const PA = 'mm/page_alloc.c';
 const PH = 'mm/page_alloc.h';
 
+// 圖的資料
+const T = (x, y, label, o = {}) => ({ shape: 'text', x, y, label, size: 14, ...o });
+const L = (x, y, label, o = {}) => T(x, y, label, { anchor: 'start', ...o });
+const B = (x, y, w, h, label, o = {}) => ({ shape: 'box', x, y, w, h, ...(label ? { label } : {}), ...o });
+const TONE = { 固定: 'red', 給: 'accent', 空: 'ok', 用: 'plain' };
+const row = (pre, xs, y, w, h, labs) => Object.fromEntries(labs.map((l, i) => [pre + i, B(xs[i], y, w, h, l, { tone: TONE[l] })]));
+const X8 = [31, 77, 123, 169, 221, 267, 313, 359], XL = [35, 77, 119, 161], XR = [229, 271, 313, 355];
+const BUD = { type: 'tree', id: 'bud', title: '隔壁不一定是 buddy', alt: '四塊 16 頁兩兩配對併成 32 頁，再併成 64 頁；0x10 和 0x20 相鄰但不同對',
+  width: 390, height: 300, legend: '格子裡的數字是開頭的 pfn，寫相對值。綠色是 0x10 往上併的那一組。只畫到 64 頁，還能繼續往上併。',
+  items: { l4: L(8, 18, '16 頁'), no: T(195, 18, '相鄰，不能併', { tone: 'red' }),
+    a: B(52, 62, 84, 52, '0x00', { sub: 'buddy 0x10', tone: 'ok' }), b: B(144, 62, 84, 52, '0x10', { sub: 'buddy 0x00', tone: 'ok' }), c: B(246, 62, 84, 52, '0x20', { sub: 'buddy 0x30' }), d: B(338, 62, 84, 52, '0x30', { sub: 'buddy 0x20' }),
+    l5: L(8, 124, '32 頁'), ab: B(98, 166, 176, 52, '0x00', { sub: 'buddy 0x20', tone: 'ok' }), cd: B(292, 166, 176, 52, '0x20', { sub: 'buddy 0x00' }),
+    l6: L(8, 228, '64 頁'), all: B(195, 268, 370, 48, '0x00', { sub: 'buddy 0x40' }) },
+  edges: { e1: { from: 'a', to: 'ab' }, e2: { from: 'b', to: 'ab' }, e3: { from: 'c', to: 'cd' }, e4: { from: 'd', to: 'cd' }, e5: { from: 'ab', to: 'all' }, e6: { from: 'cd', to: 'all' } }, hot: ['no', 'b', 'c'] };
+const FRAG = { type: 'tree', id: 'frag', title: '一頁搬不走，整塊都拼不回來', alt: '不分區時兩塊各有一格固定的頁，都不完整；分區後固定的頁集中在左塊，右塊完整',
+  width: 390, height: 270, legend: '一大框是一個 2 MiB 的 pageblock，一格代表很多頁。「固定」是裡面有搬不走的頁。可搬的頁當作已經搬走，畫成空。',
+  items: { t1: L(8, 18, '不分區：散在兩塊'), F1: B(100, 66, 186, 56), F2: B(290, 66, 186, 56), ...row('x', X8, 66, 42, 40, ['空', '固定', '空', '空', '空', '空', '固定', '空']), v1: T(195, 114, '兩塊都不完整', { tone: 'red' }),
+    t2: L(8, 154, '分區：集中在一塊'), G1: B(100, 202, 186, 56), G2: B(290, 202, 186, 56), ...row('y', X8, 202, 42, 40, ['固定', '固定', '空', '空', '空', '空', '空', '空']), v2: T(290, 250, '這塊完整，可以給 2 MiB', { tone: 'ok' }) },
+  edges: {}, hot: ['v1', 'v2'] };
+const FB = { type: 'tree', id: 'fb', title: '借整塊，下次就不用再借', alt: '左邊 claim 把整塊改成不可搬區，剩下的空頁也歸過來；右邊 steal 只拿一格，區的類型不變',
+  width: 390, height: 300, legend: '一大框是一個 pageblock，一格代表很多頁，假設這次是不可搬的請求，剛好要一格。「用」是使用中的可搬的頁，「給」是交給這次請求的頁。',
+  items: { h1: T(98, 16, '空的達一半：claim'), h2: T(292, 16, '不到一半：steal'),
+    n1: T(98, 44, '可搬區'), P: B(98, 84, 180, 54), ...row('a', XL, 84, 38, 38, ['空', '用', '空', '空']), n2: T(292, 44, '可搬區'), Q: B(292, 84, 180, 54), ...row('b', XR, 84, 38, 38, ['空', '用', '用', '用']),
+    R: B(98, 192, 180, 54), ...row('c', XL, 192, 38, 38, ['給', '用', '空', '空']), n3: T(98, 238, '改成不可搬區', { tone: 'ok' }), S: B(292, 192, 180, 54), ...row('d', XR, 192, 38, 38, ['給', '用', '用', '用']), n4: T(292, 238, '還是可搬區', { tone: 'red' }),
+    v1: T(98, 272, '剩下的空頁也歸過來'), v2: T(292, 272, '混進搬不走的頁') },
+  edges: { e1: { from: 'P', to: 'R' }, e2: { from: 'Q', to: 'S' } }, hot: ['n3', 'n4'] };
+
 P.chapter({ series: __dirname + '/series.json', n: 2 })
 .recall('上回說到，每個 page frame 有一個 <code>struct page</code>，frame 分在 node 和 zone 裡，每個 zone 有三條水位線。現在要在一個 zone 裡挑出空的 frame，而且常常要一次挑很多個連續的。')
 
@@ -53,12 +80,10 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
 .p('合併的主迴圈就是把這兩件事重複做：')
 .code({ file: PA, fn: 'static inline void __free_one_page(struct page *page,', from: 'while (order < MAX_PAGE_ORDER) {', to: 'set_buddy_order(page, order);', title: '__free_one_page()（節錄：合併迴圈）', skip: [['if (unlikely(order >= pageblock_order)) {', 'goto done_merging;', undefined, 1010], ['if (page_is_guard(buddy)) {', '__del_page_from_free_list(buddy, zone, order, buddy_mt);'], ['if (unlikely(buddy_mt != migratetype)) {', 'change_pageblock_range(buddy, order, migratetype);']],
   focus: { find: 'buddy = find_buddy_page_pfn(page, pfn, order, &buddy_pfn);', done: 'goto done_merging;', comb: 'combined_pfn = buddy_pfn & pfn;', up: 'order++;', set: 'set_buddy_order(page, order);' } })
-.p(`<code>buddy_pfn &amp; pfn</code> 取兩者中較小的那個，就是併起來之後的開頭。併完的 order 加一，回到迴圈再找下一層的 buddy。例子：`)
-.fig({ type: 'table', id: 'ex', cols: ['這一輪手上', 'order', 'buddy = pfn ^ (1&lt;&lt;order)', '併起來的開頭'], rows: [
-    { id: 'e1', cells: ['pfn 0x10（16 頁）', '4', '0x10 ^ 0x10 = 0x00', '0x00'] },
-    { id: 'e2', cells: ['pfn 0x00（32 頁）', '5', '0x00 ^ 0x20 = 0x20', '0x00'] },
-    { id: 'e3', cells: ['pfn 0x00（64 頁）', '6', '0x00 ^ 0x40 = 0x40', '0x00'] } ],
-  caption: 'pfn 寫相對值。任一輪 buddy 不是空的就停在那一層。' })
+.p(`<code>buddy_pfn &amp; pfn</code> 取兩者中較小的那個，就是併起來之後的開頭。併完的 order 加一，回到迴圈再找下一層的 buddy。`)
+.p('下圖是四塊連續的 16 頁。看中間的 0x10 和 0x20：它們緊鄰，卻各自要跟另一邊的那塊併。')
+.fig(BUD)
+.p('拿 0x10 驗算。buddy 是 <code>0x10 ^ 0x10 = 0x00</code>，併起來的開頭是 <code>0x10 &amp; 0x00 = 0x00</code>。所以每一層只有一塊能跟我併。那一塊不是空的，或已經被切小了，就停在這一層。')
 .aside('<p>注意合併的前提是 <code>zone-&gt;lock</code> 已經拿著（<code>free_one_page()</code> 負責拿）。在 <code>__free_one_page()</code> 裡加任何可能睡眠的事都是 bug。合併超過 pageblock 大小時，還要確認兩邊的 migratetype 可以混在一起（<code>migratetype_is_mergeable</code>），否則隔離區和保留區的帳會亂掉。</p>', { kind: 'warn' })
 .p('互動版本：', { walk: { href: '../../codeviz/11-page-alloc/buddy.html', label: '逐步看一次切分與合併' } })
 .aside('<p>兩個細節。第一，<code>buddy_merge_likely()</code> 如果發現「更高一層的 buddy 也是空的」，把這塊掛到串列尾端，讓它晚一點被拿走，等鄰居也還回來就能併兩層。第二，<code>compaction_capture()</code> 讓正在做 compaction 的行程可以直接截走剛好合併出的塊，不讓別人搶走。</p>', { kind: 'deep' })
@@ -68,7 +93,9 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
 .section('把搬不動的記憶體關在同一區', {
   goal: '即使總空閒量很多，也盡量保住完整的大塊。',
   problem: '有些頁搬得走：使用者行程的匿名頁可以複製到別處再改 page table。有些搬不走：核心用 <code>kmalloc</code> 拿的記憶體，到處都有指標指著它。一個搬不走的頁落在 2 MiB 的區塊中間，那 2 MiB 就永遠併不回去。這叫外部碎片化。' })
-.p('Linux 把記憶體按 <code>pageblock</code>（B1 是 order 9，2 MiB）分區，每一區標一種 <b>migratetype</b>，空閒串列也分開：')
+.p('Linux 把記憶體按 <code>pageblock</code>（B1 是 order 9，2 MiB）分區，每一區標一種 <b>migratetype</b>，空閒串列也分開。下圖兩列的「固定」一樣多，看散開和集中各毀掉幾塊：')
+.fig(FRAG)
+.p('搬不走的頁沒有變少，只是集中了，就多保住一塊完整的 2 MiB。型別有這幾種：')
 .code({ file: 'include/linux/mmzone.h', fn: 'enum migratetype {', from: 'enum migratetype {', to: 'MIGRATE_HIGHATOMIC = MIGRATE_PCPTYPES,', title: 'enum migratetype（節錄：前半）', focus: { u: 'MIGRATE_UNMOVABLE,', m: 'MIGRATE_MOVABLE,', r: 'MIGRATE_RECLAIMABLE,' } })
 .p('呼叫端的旗標決定型別。轉換是兩個位元的移位：')
 .code({ file: PH, fn: 'static inline int gfp_migratetype(const gfp_t gfp_flags)', from: '/* Group based on mobility */', to: 'return (__force unsigned long)', title: 'gfp_migratetype()（節錄）', focus: { ret: 'return (__force unsigned long)' } })
@@ -77,14 +104,11 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
 .p('借法分兩種，危害不同。<b>claim</b>：把整個 pageblock 改成自己的型別。<b>steal</b>：只拿一塊，區塊型別不變。核心先試 claim，因為 steal 會把搬不動的頁灑進可搬的區塊。')
 .code({ file: PA, fn: '__rmqueue(struct zone *zone, unsigned int order, int migratetype,', from: 'switch (*mode) {', to: 'return NULL;', title: '__rmqueue()（節錄：依碎片化風險由低到高嘗試）', skip: [['if (alloc_flags & ALLOC_CMA) {', '*mode = RMQUEUE_CMA;']],
   focus: { n: 'page = __rmqueue_smallest(zone, order, migratetype);', c: 'page = __rmqueue_claim(zone, order, migratetype, alloc_flags);', s: 'page = __rmqueue_steal(zone, order, migratetype);' } })
-.p('claim 成功與否看比例：區塊裡「空的加上相容的」頁達到一半，整區才改型別。')
+.p('找到的空塊本身已經有一個 pageblock 那麼大時，claim 直接改型別，不看比例。比它小的才看比例：區塊裡「空的加上相容的」頁達到一半，整區才改型別。')
 .code({ file: PA, fn: 'try_to_claim_block(struct zone *zone, struct page *page,', from: 'if (free_pages + alike_pages >= (1 << (pageblock_order-1)) ||', to: 'return __rmqueue_smallest(zone, order, start_type);', title: 'try_to_claim_block()（節錄）', focus: { half: 'if (free_pages + alike_pages >= (1 << (pageblock_order-1)) ||', mv: '__move_freepages_block(zone, start_pfn, block_type, start_type);' } })
-.fig({ type: 'flow', id: 'fb', title: '一個 UNMOVABLE 請求怎麼找貨', nodes: [
-    { id: 'own', label: 'UNMOVABLE 串列', sub: '自己的區', kind: 'mem', col: 1, row: 1 },
-    { id: 'cl', label: 'claim 整區', sub: '從大塊開始找', kind: 'code', col: 2, row: 1 },
-    { id: 'st', label: 'steal 一塊', sub: '最後手段', kind: 'bad', col: 3, row: 1 } ],
-  edges: [ { from: 'own', to: 'cl', kind: 'call', label: '沒貨' }, { from: 'cl', to: 'st', kind: 'call', label: '不成' } ],
-  caption: '快速路徑還會帶 ALLOC_NOFRAGMENT，先禁止小塊的借用，把所有本地 zone 看過一輪再放寬。' })
+.p('下圖是一個不可搬的請求：自己的串列沒貨，可回收區也沒貨，只能向可搬區借。先試左邊的 claim，不成才用右邊的 steal。')
+.fig(FB)
+.p('左邊下次再要，自己的串列就有貨。右邊下次又得借，而且那塊可搬區從此拼不回完整的 2 MiB，除非搬不走的頁自己被釋放。所以從 <code>ZONE_NORMAL</code> 開始找的請求，快速路徑還會帶 <code>ALLOC_NOFRAGMENT</code>：先禁止小塊的借用，把所有本地 zone 看過一輪再放寬。B1 只有 ZONE_DMA 有頁，不會走到這一條。')
 .aside('<p><code>MIGRATE_HIGHATOMIC</code> 是給不能睡的高 order 配置預留的區塊。<code>MIGRATE_CMA</code> 是開機時劃給 DMA 大塊的區域，平常只借給可搬的配置，需要時把它們搬走。<code>MIGRATE_ISOLATE</code> 用在熱拔除和 <code>alloc_contig</code>。</p><p>常見的觀察方法：<code>/proc/pagetypeinfo</code> 看每種型別有多少塊；tracepoint <code>mm_page_alloc_extfrag</code> 在每次借用別型別時觸發。</p>', { kind: 'deep' })
 .conclude('<b>手法：把生命週期和可搬性相近的物件放在一起</b>，讓碎片化只發生在本來就搬不走的區域。',
   { proof: 'GDB 讀到 <code>MIGRATE_PCPTYPES=3 MIGRATE_TYPES=6</code>（CMA 與 ISOLATE 有開）。借用的次數未量測：要看可 <code>echo 1 &gt; /sys/kernel/tracing/events/kmem/mm_page_alloc_extfrag/enable</code>。', cite: [PA, 'fragmentations if they fell back to allocating from a movable block'] })

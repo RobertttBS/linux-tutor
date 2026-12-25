@@ -204,13 +204,438 @@ svg g.go{cursor:pointer}
   .hero h1{font-size:26px} .ix-hero h1{font-size:28px}
   .pn{grid-template-columns:1fr}
 }
-@media (max-width:640px){ .tbl th{min-width:4.5em} figure.fig .body{overflow-x:auto} figure.fig svg{width:auto;min-width:680px} }
+figure.fig .fx-swipe{display:none;font-size:13px;color:var(--mute)}
+@media (max-width:640px){ figure.fig .fx-swipe{display:inline} figure.fig{padding-left:7px;padding-right:7px;margin-left:-12px;margin-right:-12px} .tbl th{min-width:4.5em} figure.fig .body{overflow-x:auto} figure.fig svg{width:auto;min-width:680px} }
 @media print{ .top,nav.toc{display:none} .wrap{display:block} body{background:#fff} }
 @media (prefers-reduced-motion: reduce){
   html{scroll-behavior:auto}
   svg [data-ref]{transition:none}
 }
 /* anim / tree / timeline：播放器樣式只在用到的頁面內嵌，外觀沿用本頁的 token */
+/* anim-figure player styles. Host vars (--panel --ink --mute --line --accent --active --chg) win when defined. */
+:root {
+  --af-bg: #f6f7f9;
+  --af-panel: #ffffff;
+  --af-ink: #1c2330;
+  --af-mute: #545e6e;
+  --af-line: #dfe3ea;
+  --af-accent: #174699;
+  --af-accent-stroke: #2f6fdd;
+  --af-active: #fff3bf;
+  --af-chg: #8f6000;
+  --af-plain-fill: #f8f9fb;
+  --af-plain-stroke: #9aa4b4;
+  --af-accent-fill: #edf3fe;
+  --af-ok-fill: #ebf7ef;
+  --af-ok-stroke: #257a44;
+  --af-ok-ink: #196134;
+  --af-warn-fill: #fff7df;
+  --af-warn-stroke: #a06a00;
+  --af-warn-ink: #7a5200;
+  --af-red-fill: #c23030;
+  --af-red-stroke: #8e1f1f;
+  --af-red-ink: #ffffff;
+  --af-red-text: #a32626;
+  --af-blk-fill: #2b3340;
+  --af-blk-stroke: #1c2330;
+  --af-blk-ink: #ffffff;
+  --af-mute-fill: #f1f3f6;
+  --af-mute-stroke: #7a8494;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --af-bg: #12151b;
+    --af-panel: #1b2029;
+    --af-ink: #e4e8ef;
+    --af-mute: #9aa7ba;
+    --af-line: #2c3441;
+    --af-accent: #a8c9ff;
+    --af-accent-stroke: #6ea3ff;
+    --af-active: #3d3510;
+    --af-chg: #e8b931;
+    --af-plain-fill: #232a35;
+    --af-plain-stroke: #586477;
+    --af-accent-fill: #1b2b4a;
+    --af-ok-fill: #173124;
+    --af-ok-stroke: #4ac97a;
+    --af-ok-ink: #8de0ad;
+    --af-warn-fill: #382c10;
+    --af-warn-stroke: #e0ac22;
+    --af-warn-ink: #f7d26a;
+    --af-red-fill: #b82d2d;
+    --af-red-stroke: #e57070;
+    --af-red-ink: #ffffff;
+    --af-red-text: #ff9d9d;
+    --af-blk-fill: #090c10;
+    --af-blk-stroke: #6e7b91;
+    --af-blk-ink: #f2f5fa;
+    --af-mute-fill: #1e242e;
+    --af-mute-stroke: #6c788b;
+  }
+}
+
+:root[data-theme="dark"] {
+  --af-bg: #12151b;
+  --af-panel: #1b2029;
+  --af-ink: #e4e8ef;
+  --af-mute: #9aa7ba;
+  --af-line: #2c3441;
+  --af-accent: #a8c9ff;
+  --af-accent-stroke: #6ea3ff;
+  --af-active: #3d3510;
+  --af-chg: #e8b931;
+  --af-plain-fill: #232a35;
+  --af-plain-stroke: #586477;
+  --af-accent-fill: #1b2b4a;
+  --af-ok-fill: #173124;
+  --af-ok-stroke: #4ac97a;
+  --af-ok-ink: #8de0ad;
+  --af-warn-fill: #382c10;
+  --af-warn-stroke: #e0ac22;
+  --af-warn-ink: #f7d26a;
+  --af-red-fill: #b82d2d;
+  --af-red-stroke: #e57070;
+  --af-red-ink: #ffffff;
+  --af-red-text: #ff9d9d;
+  --af-blk-fill: #090c10;
+  --af-blk-stroke: #6e7b91;
+  --af-blk-ink: #f2f5fa;
+  --af-mute-fill: #1e242e;
+  --af-mute-stroke: #6c788b;
+}
+
+.af-fig {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 16px;
+  background: var(--panel, var(--af-panel));
+  color: var(--ink, var(--af-ink));
+  border: 1px solid var(--line, var(--af-line));
+  border-radius: 10px;
+  font: 16px/1.6 system-ui, "PingFang TC", "Noto Sans TC", sans-serif;
+  overflow-x: hidden;
+}
+
+.af-fig:focus-visible {
+  outline: 2px solid var(--accent, var(--af-accent-stroke));
+  outline-offset: 2px;
+}
+
+.af-title {
+  margin: 0 0 10px;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.af-stage {
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.af-svg {
+  display: block;
+  margin: 0 auto;
+  width: 100%;
+  height: auto;
+  font-family: system-ui, "PingFang TC", "Noto Sans TC", sans-serif;
+}
+
+.af-legend {
+  margin: 8px 0 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--mute, var(--af-mute));
+}
+
+.af-code-wrap {
+  margin: 10px 0 0;
+  border: 1px solid var(--line, var(--af-line));
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.af-cite {
+  padding: 3px 10px;
+  font: 12px/1.4 ui-monospace, Menlo, Consolas, monospace;
+  color: var(--mute, var(--af-mute));
+  border-bottom: 1px solid var(--line, var(--af-line));
+  background: var(--af-plain-fill);
+}
+
+.af-code {
+  margin: 0;
+  padding: 4px 0;
+  font: 13px/1.65 ui-monospace, Menlo, Consolas, monospace;
+  overflow-x: auto;
+  max-width: 100%;
+}
+
+.af-line {
+  display: block;
+  width: max-content;
+  min-width: 100%;
+  box-sizing: border-box;
+  padding: 0 10px;
+  border-left: 3px solid transparent;
+  white-space: pre;
+}
+
+.af-line.af-on {
+  background: var(--active, var(--af-active));
+  border-left-color: var(--chg, var(--af-chg));
+  font-weight: 600;
+}
+
+.af-cap {
+  display: grid;
+  margin: 10px 0 8px;
+  line-height: 1.65;
+}
+
+.af-cap > span {
+  grid-area: 1 / 1;
+}
+
+.af-cap-sizer {
+  visibility: hidden;
+}
+
+.af-cap-live {
+  visibility: visible;
+}
+
+.af-ctrl {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.af-btn {
+  font: inherit;
+  font-size: 14px;
+  color: var(--ink, var(--af-ink));
+  background: transparent;
+  border: 1px solid var(--line, var(--af-line));
+  border-radius: 6px;
+  padding: 4px 14px;
+  cursor: pointer;
+}
+
+.af-btn:hover:not(:disabled) {
+  border-color: var(--mute, var(--af-mute));
+}
+
+.af-btn:focus-visible {
+  outline: 2px solid var(--accent, var(--af-accent-stroke));
+  outline-offset: 2px;
+}
+
+.af-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.af-count {
+  margin-left: 4px;
+  font-size: 14px;
+  color: var(--mute, var(--af-mute));
+  font-variant-numeric: tabular-nums;
+}
+
+/* SVG shapes and tones */
+.af-arr {
+  fill: var(--mute, var(--af-mute));
+}
+
+.af-arr-hot {
+  fill: var(--chg, var(--af-chg));
+}
+
+.af-edge line {
+  stroke: var(--mute, var(--af-mute));
+  stroke-width: 2;
+}
+
+.af-edge.af-dashed line {
+  stroke-dasharray: 6 4;
+}
+
+.af-edge.af-hot line {
+  stroke: var(--chg, var(--af-chg));
+  stroke-width: 4;
+}
+
+.af-edge-label {
+  font-size: 13px;
+  font-weight: 600;
+  fill: var(--ink, var(--af-ink));
+  paint-order: stroke fill;
+  stroke: var(--panel, var(--af-panel));
+  stroke-width: 5px;
+  stroke-linejoin: round;
+}
+
+.af-edge-label.af-hot {
+  font-weight: 700;
+}
+
+.af-body {
+  stroke-width: 2;
+}
+
+.af-label {
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.af-sub {
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.af-bar-label {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.af-free-text {
+  font-weight: 600;
+  fill: var(--ink, var(--af-ink));
+}
+.af-tone-accent .af-free-text { fill: var(--af-accent); }
+.af-tone-ok .af-free-text { fill: var(--af-ok-ink); }
+.af-tone-warn .af-free-text { fill: var(--af-warn-ink); }
+.af-tone-red .af-free-text { fill: var(--af-red-text); }
+.af-tone-mute .af-free-text { fill: var(--af-mute-ink, var(--mute)); }
+
+.af-hot-ring {
+  fill: none;
+  stroke: var(--chg, var(--af-chg));
+  stroke-width: 2;
+  stroke-dasharray: 4 3;
+}
+
+.af-text-hot {
+  fill: var(--active, var(--af-active));
+  stroke: var(--chg, var(--af-chg));
+  stroke-width: 2;
+}
+
+.af-item.af-hot .af-body {
+  stroke: var(--chg, var(--af-chg));
+  stroke-width: 3.5;
+}
+
+.af-shape-vline .af-body {
+  stroke: var(--mute, var(--af-mute));
+  stroke-width: 2;
+  stroke-dasharray: 5 4;
+}
+
+.af-shape-vline.af-hot .af-body {
+  stroke: var(--chg, var(--af-chg));
+  stroke-width: 4;
+  stroke-dasharray: none;
+}
+
+/* Tones */
+.af-tone-plain .af-body {
+  fill: var(--af-plain-fill);
+  stroke: var(--af-plain-stroke);
+}
+.af-tone-plain .af-label,
+.af-tone-plain .af-sub,
+.af-tone-plain .af-bar-label {
+  fill: var(--ink, var(--af-ink));
+}
+
+.af-tone-accent .af-body {
+  fill: var(--af-accent-fill);
+  stroke: var(--af-accent-stroke);
+}
+.af-tone-accent .af-label,
+.af-tone-accent .af-sub,
+.af-tone-accent .af-bar-label {
+  fill: var(--af-accent);
+}
+
+.af-tone-ok .af-body {
+  fill: var(--af-ok-fill);
+  stroke: var(--af-ok-stroke);
+}
+.af-tone-ok .af-label,
+.af-tone-ok .af-sub,
+.af-tone-ok .af-bar-label {
+  fill: var(--af-ok-ink);
+}
+
+.af-tone-warn .af-body {
+  fill: var(--af-warn-fill);
+  stroke: var(--af-warn-stroke);
+}
+.af-tone-warn .af-label,
+.af-tone-warn .af-sub,
+.af-tone-warn .af-bar-label {
+  fill: var(--af-warn-ink);
+}
+
+.af-tone-red .af-body {
+  fill: var(--af-red-fill);
+  stroke: var(--af-red-stroke);
+}
+.af-tone-red .af-label,
+.af-tone-red .af-sub,
+.af-tone-red .af-bar-label {
+  fill: var(--af-red-ink);
+}
+
+.af-tone-black .af-body {
+  fill: var(--af-blk-fill);
+  stroke: var(--af-blk-stroke);
+}
+.af-tone-black .af-label,
+.af-tone-black .af-sub,
+.af-tone-black .af-bar-label {
+  fill: var(--af-blk-ink);
+}
+
+.af-tone-mute .af-body {
+  fill: var(--af-mute-fill);
+  stroke: var(--af-mute-stroke);
+  stroke-dasharray: 5 4;
+}
+.af-tone-mute .af-label,
+.af-tone-mute .af-sub,
+.af-tone-mute .af-bar-label {
+  fill: var(--mute, var(--af-mute));
+}
+
+/* 手機：長程式碼行自動換行，重點不會被切掉 */
+@media (max-width: 520px) {
+  .af-code {
+    font-size: 12px;
+  }
+  .af-line {
+    width: auto;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    padding-left: 26px;
+    text-indent: -16px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .af-fig, .af-fig * {
+    transition: none !important;
+    animation: none !important;
+  }
+}
 
 figure.fig .af-fig{max-width:none;overflow:visible;padding:0;border:0;background:none;--mute:var(--ink2);--chg:var(--need-ink)}
 figure.fig .af-svg{width:100%;overflow:visible}
@@ -223,9 +648,731 @@ figure.fig .af-next{border-color:var(--accent);color:var(--accent)}
 <body>
 <div class="top"><a id="home" href="index.html">⌂</a><span id="crumb"></span><span class="sp"></span><button id="theme" type="button" title="切換深淺色">◐</button></div>
 <div class="wrap" id="wrap"></div>
-<script></script>
+<script>/* 從 ~/.claude/skills/anim-figure 複製後修改；本專案以這份為準。
+   差異：mount(host, spec, {ref, onDraw}) 讓圖上的元素能跟正文互相點亮；沒有 steps 的 spec 畫成靜態圖，不顯示按鈕；
+   最後一步的播放鈕寫「重播」。
+   anim-figure player: classic script defining global AnimFigure = { mount }.
+   Also loadable in Node via require() for { stateAt, frameAt }. */
+(function (root) {
+  'use strict';
+
+  var SVG_NS = 'http://www.w3.org/2000/svg';
+  var TRANSITION_MS = 700;
+  // The line stops at the arrowhead's base, so a thick line never covers the tip.
+  var HEAD = 11, HEAD_HOT = 17, TIP_GAP = 2;
+  var figSeq = 0;
+
+  var SHAPE_DEFAULTS = {
+    circle: { r: 26, tone: 'plain' },
+    box: { w: 120, h: 44, tone: 'plain' },
+    tri: { w: 64, h: 54, tone: 'plain' },
+    bar: { w: 1, h: 24, tone: 'plain' },
+    vline: { h: 40, tone: 'plain' },
+    text: { size: 16, anchor: 'middle', tone: 'plain' },
+  };
+
+  function isWide(cp) {
+    return (
+      (cp >= 0x1100 && cp <= 0x115f) ||
+      (cp >= 0x2e80 && cp <= 0x303e) ||
+      (cp >= 0x3040 && cp <= 0xa4cf) ||
+      (cp >= 0xac00 && cp <= 0xd7a3) ||
+      (cp >= 0xf900 && cp <= 0xfaff) ||
+      (cp >= 0xfe10 && cp <= 0xfe6f) ||
+      (cp >= 0xff00 && cp <= 0xff60) ||
+      (cp >= 0xffe0 && cp <= 0xffe6) ||
+      (cp >= 0x20000 && cp <= 0x2fffd) ||
+      (cp >= 0x30000 && cp <= 0x3fffd)
+    );
+  }
+
+  function estTextWidth(text, size) {
+    var w = 0;
+    var s = String(text || '');
+    for (var i = 0; i < s.length; ) {
+      var cp = s.codePointAt(i);
+      w += isWide(cp) ? size : size * 0.58;
+      i += cp > 0xffff ? 2 : 1;
+    }
+    return w;
+  }
+
+  function clamp(v, lo, hi) {
+    return v < lo ? lo : v > hi ? hi : v;
+  }
+
+  function mix(a, b, k) {
+    return a + (b - a) * k;
+  }
+
+  function holdMs(say) {
+    return Math.max(1800, 90 * String(say || '').length);
+  }
+
+  function itemBox(it) {
+    var x = it.x, y = it.y;
+    if (it.shape === 'circle') {
+      var r = it.r;
+      return { x1: x - r, y1: y - r, x2: x + r, y2: y + r, cx: x, cy: y };
+    }
+    if (it.shape === 'box' || it.shape === 'tri') {
+      var hw = it.w / 2, hh = it.h / 2;
+      return { x1: x - hw, y1: y - hh, x2: x + hw, y2: y + hh, cx: x, cy: y };
+    }
+    if (it.shape === 'bar') {
+      var bh = it.h / 2;
+      return { x1: x, y1: y - bh, x2: x + it.w, y2: y + bh, cx: x + it.w / 2, cy: y };
+    }
+    if (it.shape === 'vline') {
+      var vh = it.h / 2;
+      return { x1: x, y1: y - vh, x2: x, y2: y + vh, cx: x, cy: y };
+    }
+    // text
+    var sz = it.size || 16;
+    var tw = estTextWidth(it.label, sz);
+    var anchor = it.anchor || 'middle';
+    var x1 = anchor === 'start' ? x : anchor === 'end' ? x - tw : x - tw / 2;
+    return {
+      x1: x1,
+      y1: y - sz * 0.5,
+      x2: x1 + tw,
+      y2: y + sz * 0.5,
+      cx: x1 + tw / 2,
+      cy: y,
+    };
+  }
+
+  // Ray from (cx, cy) along unit vector (dx, dy) against triangle edges.
+  function triBorder(it, dx, dy) {
+    var cx = it.x, cy = it.y, hw = it.w / 2, hh = it.h / 2;
+    var pts = [
+      [cx, cy - hh],
+      [cx + hw, cy + hh],
+      [cx - hw, cy + hh],
+    ];
+    var best = Infinity;
+    for (var i = 0; i < 3; i++) {
+      var p1 = pts[i], p2 = pts[(i + 1) % 3];
+      var sx = p2[0] - p1[0], sy = p2[1] - p1[1];
+      var denom = dx * sy - dy * sx;
+      if (Math.abs(denom) < 1e-9) continue;
+      var qx = p1[0] - cx, qy = p1[1] - cy;
+      var t = (qx * sy - qy * sx) / denom;
+      var u = (qx * dy - qy * dx) / denom;
+      if (t > 0 && u >= -1e-6 && u <= 1 + 1e-6 && t < best) best = t;
+    }
+    return isFinite(best) ? [cx + dx * best, cy + dy * best] : [cx, cy];
+  }
+
+  function boxBorder(b, dx, dy, pad) {
+    var hw = Math.max(0, (b.x2 - b.x1) / 2) + (pad || 0);
+    var hh = Math.max(0, (b.y2 - b.y1) / 2) + (pad || 0);
+    var tx = Math.abs(dx) > 1e-9 ? hw / Math.abs(dx) : Infinity;
+    var ty = Math.abs(dy) > 1e-9 ? hh / Math.abs(dy) : Infinity;
+    var t = Math.min(tx, ty);
+    if (!isFinite(t)) return [b.cx, b.cy];
+    return [b.cx + dx * t, b.cy + dy * t];
+  }
+
+  function borderPoint(it, dx, dy) {
+    if (it.shape === 'circle') {
+      return [it.x + dx * it.r, it.y + dy * it.r];
+    }
+    if (it.shape === 'tri') {
+      return triBorder(it, dx, dy);
+    }
+    var pad = it.shape === 'text' ? 2 : 0;
+    return boxBorder(itemBox(it), dx, dy, pad);
+  }
+
+  function stateAt(spec, stepIndex) {
+    var steps = spec.steps || [];
+    var idx = clamp(Math.floor(stepIndex), 0, Math.max(0, steps.length - 1));
+    var items = {};
+    var id;
+    for (id in spec.items) {
+      if (!Object.prototype.hasOwnProperty.call(spec.items, id)) continue;
+      var raw = spec.items[id];
+      var def = SHAPE_DEFAULTS[raw.shape] || {};
+      var it = {};
+      var k;
+      for (k in def) it[k] = def[k];
+      for (k in raw) {
+        if (Object.prototype.hasOwnProperty.call(raw, k)) it[k] = raw[k];
+      }
+      items[id] = it;
+    }
+
+    var hidden = Object.create(null);
+    if (Array.isArray(spec.hidden)) {
+      for (var h = 0; h < spec.hidden.length; h++) hidden[spec.hidden[h]] = true;
+    }
+
+    for (var s = 0; s <= idx; s++) {
+      var st = steps[s] || {};
+      if (st.set) {
+        for (id in st.set) {
+          if (!Object.prototype.hasOwnProperty.call(st.set, id) || !items[id]) continue;
+          var patch = st.set[id];
+          for (var p in patch) {
+            if (Object.prototype.hasOwnProperty.call(patch, p)) items[id][p] = patch[p];
+          }
+        }
+      }
+      if (Array.isArray(st.show)) {
+        for (var si = 0; si < st.show.length; si++) delete hidden[st.show[si]];
+      }
+      if (Array.isArray(st.hide)) {
+        for (var hi = 0; hi < st.hide.length; hi++) hidden[st.hide[hi]] = true;
+      }
+    }
+
+    for (id in items) items[id].visible = !hidden[id];
+
+    var edges = {};
+    if (spec.edges) {
+      for (id in spec.edges) {
+        if (!Object.prototype.hasOwnProperty.call(spec.edges, id)) continue;
+        var e = spec.edges[id];
+        var fromIt = items[e.from];
+        var toIt = items[e.to];
+        edges[id] = {
+          from: e.from,
+          to: e.to,
+          label: e.label,
+          dashed: !!e.dashed,
+          visible: !hidden[id] && !!(fromIt && fromIt.visible) && !!(toIt && toIt.visible),
+        };
+      }
+    }
+
+    var curStep = steps[idx] || {};
+    var hot = Array.isArray(curStep.hot) ? curStep.hot.slice() : [];
+    return {
+      step: idx,
+      say: curStep.say || '',
+      line: typeof curStep.line === 'number' ? curStep.line : null,
+      hot: hot,
+      items: items,
+      edges: edges,
+    };
+  }
+
+  var NUM_FIELDS = { x: 1, y: 1, w: 1, h: 1, r: 1, size: 1 };
+
+  function frameAt(spec, t) {
+    var steps = spec.steps || [];
+    var last = Math.max(0, steps.length - 1);
+    var ct = clamp(t, 0, last);
+    var i = Math.floor(ct);
+    var j = Math.min(i + 1, last);
+    var q = ct - i;
+    var k = q * q * (3 - 2 * q); // smoothstep
+
+    var a = stateAt(spec, i);
+    var b = stateAt(spec, j);
+    var cur = k < 0.5 ? a : b;
+    var hotSet = Object.create(null);
+    for (var hi = 0; hi < cur.hot.length; hi++) hotSet[cur.hot[hi]] = true;
+
+    var items = {};
+    var id;
+    for (id in a.items) {
+      var ai = a.items[id], bi = b.items[id], ci = k < 0.5 ? ai : bi;
+      var out = {};
+      var key;
+      for (key in ci) {
+        if (key === 'visible') continue;
+        if (NUM_FIELDS[key] && typeof ai[key] === 'number' && typeof bi[key] === 'number') {
+          out[key] = mix(ai[key], bi[key], k);
+        } else {
+          out[key] = ci[key];
+        }
+      }
+      out.opacity = mix(ai.visible ? 1 : 0, bi.visible ? 1 : 0, k);
+      out.visible = out.opacity > 0;
+      out.hot = !!hotSet[id];
+      items[id] = out;
+    }
+
+    var edges = {};
+    for (id in a.edges) {
+      var ae = a.edges[id], be = b.edges[id];
+      var op = mix(ae.visible ? 1 : 0, be.visible ? 1 : 0, k);
+      edges[id] = {
+        from: ae.from,
+        to: ae.to,
+        label: ae.label,
+        dashed: ae.dashed,
+        opacity: op,
+        visible: op > 0,
+        hot: !!hotSet[id],
+      };
+    }
+
+    return {
+      t: ct,
+      k: k,
+      step: cur.step,
+      say: cur.say,
+      line: cur.line,
+      hot: cur.hot,
+      items: items,
+      edges: edges,
+    };
+  }
+
+  function svgEl(tag, attrs, text) {
+    var node = document.createElementNS(SVG_NS, tag);
+    if (attrs) {
+      for (var k in attrs) {
+        if (attrs[k] !== undefined && attrs[k] !== null) {
+          node.setAttribute(k, String(attrs[k]));
+        }
+      }
+    }
+    if (text !== undefined && text !== null) node.textContent = String(text);
+    return node;
+  }
+
+  function htmlEl(tag, cls, text) {
+    var node = document.createElement(tag);
+    if (cls) node.className = cls;
+    if (text !== undefined && text !== null) node.textContent = String(text);
+    return node;
+  }
+
+  // 箭頭兩端與標籤中心。標籤離線的距離看方向：水平線留半個字高，垂直線留半個字寬。
+  function edgeGeom(edge, items) {
+    if (!edge.visible) return null;
+    var fIt = items[edge.from], tIt = items[edge.to];
+    if (!fIt || !tIt) return null;
+    var fb = itemBox(fIt), tb = itemBox(tIt);
+    var vx = tb.cx - fb.cx, vy = tb.cy - fb.cy;
+    var dist = Math.hypot(vx, vy);
+    if (dist < 1e-3) return null;
+    var dx = vx / dist, dy = vy / dist;
+    var p1 = borderPoint(fIt, dx, dy);
+    var p2 = borderPoint(tIt, -dx, -dy);
+    var back = (edge.hot ? HEAD_HOT : HEAD) + TIP_GAP;
+    var ex = p2[0] - dx * back;
+    var ey = p2[1] - dy * back;
+    if ((ex - p1[0]) * dx + (ey - p1[1]) * dy < 2) {
+      ex = p2[0];
+      ey = p2[1];
+    }
+    var nx = -dy, ny = dx;
+    if (ny > 0.1 || (Math.abs(ny) <= 0.1 && nx < 0)) {
+      nx = -nx;
+      ny = -ny;
+    }
+    var off = Math.abs(ny) * 12 + Math.abs(nx) * (estTextWidth(edge.label, 13) / 2 + 6);
+    return { p1: p1, ex: ex, ey: ey, lx: (p1[0] + ex) / 2 + nx * off, ly: (p1[1] + ey) / 2 + ny * off };
+  }
+
+  function renderEdge(edge, items, uid) {
+    var m = edgeGeom(edge, items);
+    if (!m) return null;
+    var p1 = m.p1, ex = m.ex, ey = m.ey;
+    var g = svgEl('g', {
+      class: 'af-edge' + (edge.hot ? ' af-hot' : '') + (edge.dashed ? ' af-dashed' : ''),
+      opacity: edge.opacity < 1 ? edge.opacity.toFixed(3) : undefined,
+    });
+    var markerId = uid + (edge.hot ? '-arr-hot' : '-arr');
+    g.appendChild(svgEl('line', {
+      x1: p1[0].toFixed(2),
+      y1: p1[1].toFixed(2),
+      x2: ex.toFixed(2),
+      y2: ey.toFixed(2),
+      'marker-end': 'url(#' + markerId + ')',
+    }));
+    if (edge.label) {
+      g.appendChild(svgEl('text', {
+        class: 'af-edge-label' + (edge.hot ? ' af-hot' : ''),
+        x: m.lx.toFixed(2),
+        y: m.ly.toFixed(2),
+        'text-anchor': 'middle',
+        'dominant-baseline': 'central',
+      }, edge.label));
+    }
+    return g;
+  }
+
+  function triPoints(x, y, hw, hh) {
+    return (
+      x.toFixed(2) + ',' + (y - hh).toFixed(2) + ' ' +
+      (x + hw).toFixed(2) + ',' + (y + hh).toFixed(2) + ' ' +
+      (x - hw).toFixed(2) + ',' + (y + hh).toFixed(2)
+    );
+  }
+
+  function renderItem(it) {
+    if (!it.visible) return null;
+    var tone = it.tone || 'plain';
+    var cls = 'af-item af-shape-' + it.shape + ' af-tone-' + tone + (it.hot ? ' af-hot' : '');
+    var g = svgEl('g', {
+      class: cls,
+      opacity: it.opacity < 1 ? it.opacity.toFixed(3) : undefined,
+    });
+    var x = it.x, y = it.y;
+
+    if (it.shape === 'circle') {
+      var r = it.r;
+      if (it.hot) {
+        g.appendChild(svgEl('circle', { class: 'af-hot-ring', cx: x, cy: y, r: r + 5 }));
+      }
+      g.appendChild(svgEl('circle', { class: 'af-body', cx: x, cy: y, r: r }));
+      if (it.label) {
+        g.appendChild(svgEl('text', {
+          class: 'af-label', x: x, y: it.sub ? y - 7 : y,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.label));
+      }
+      if (it.sub) {
+        g.appendChild(svgEl('text', {
+          class: 'af-sub', x: x, y: y + 10,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.sub));
+      }
+    } else if (it.shape === 'box') {
+      var hw = it.w / 2, hh = it.h / 2;
+      if (it.hot) {
+        g.appendChild(svgEl('rect', {
+          class: 'af-hot-ring', x: x - hw - 4.5, y: y - hh - 4.5,
+          width: it.w + 9, height: it.h + 9, rx: 10,
+        }));
+      }
+      g.appendChild(svgEl('rect', {
+        class: 'af-body', x: x - hw, y: y - hh, width: it.w, height: it.h, rx: 7,
+      }));
+      if (it.label) {
+        g.appendChild(svgEl('text', {
+          class: 'af-label', x: x, y: it.sub ? y - 9 : y,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.label));
+      }
+      if (it.sub) {
+        g.appendChild(svgEl('text', {
+          class: 'af-sub', x: x, y: y + 11,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.sub));
+      }
+    } else if (it.shape === 'tri') {
+      var thw = it.w / 2, thh = it.h / 2;
+      if (it.hot) {
+        g.appendChild(svgEl('polygon', {
+          class: 'af-hot-ring',
+          points: triPoints(x, y, thw + 6, thh + 6),
+        }));
+      }
+      g.appendChild(svgEl('polygon', {
+        class: 'af-body', points: triPoints(x, y, thw, thh),
+      }));
+      if (it.label) {
+        g.appendChild(svgEl('text', {
+          class: 'af-label', x: x, y: y + it.h * 0.16,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.label));
+      }
+    } else if (it.shape === 'bar') {
+      var bh = it.h / 2;
+      if (it.hot) {
+        g.appendChild(svgEl('rect', {
+          class: 'af-hot-ring', x: x - 3.5, y: y - bh - 3.5,
+          width: it.w + 7, height: it.h + 7, rx: 7,
+        }));
+      }
+      g.appendChild(svgEl('rect', {
+        class: 'af-body', x: x, y: y - bh, width: it.w, height: it.h, rx: 4,
+      }));
+      if (it.label) {
+        g.appendChild(svgEl('text', {
+          class: 'af-bar-label', x: x + it.w / 2, y: y,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.label));
+      }
+    } else if (it.shape === 'vline') {
+      var vh = it.h / 2;
+      g.appendChild(svgEl('line', {
+        class: 'af-body', x1: x, y1: y - vh, x2: x, y2: y + vh,
+      }));
+      if (it.label) {
+        g.appendChild(svgEl('text', {
+          class: 'af-sub', x: x, y: y - vh - 10,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.label));
+      }
+    } else if (it.shape === 'text') {
+      var sz = it.size || 16;
+      if (it.hot) {
+        var b = itemBox(it);
+        g.appendChild(svgEl('rect', {
+          class: 'af-text-hot',
+          x: b.x1 - 6, y: b.y1 - 4,
+          width: (b.x2 - b.x1) + 12, height: (b.y2 - b.y1) + 8, rx: 5,
+        }));
+      }
+      g.appendChild(svgEl('text', {
+        class: 'af-free-text',
+        x: x, y: y,
+        'font-size': sz,
+        'text-anchor': it.anchor || 'middle',
+        'dominant-baseline': 'central',
+      }, it.label || ''));
+    }
+    return g;
+  }
+
+  function mount(host, spec, opt) {
+    opt = opt || {};
+    var isStatic = !spec.steps;
+    if (isStatic) spec = Object.assign({}, spec, { steps: [{ say: '', hot: spec.hot || [] }] });
+    var uid = 'af-' + (++figSeq);
+    var steps = spec.steps || [];
+    var last = Math.max(0, steps.length - 1);
+    var still = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    host.classList.add('af-fig');
+    if (!isStatic) host.setAttribute('tabindex', '0');
+    host.setAttribute('role', 'region');
+    host.setAttribute('aria-label', spec.title || spec.alt || '');
+    host.replaceChildren();
+
+    if (spec.title) {
+      host.appendChild(htmlEl('h2', 'af-title', spec.title));
+    }
+
+    var stage = htmlEl('div', 'af-stage');
+    var svg = svgEl('svg', {
+      class: 'af-svg',
+      viewBox: '-6 -6 ' + (spec.width + 12) + ' ' + (spec.height + 12),   // 留 6 給靠邊物件的強調外框
+      role: 'img',
+      'aria-label': spec.alt || '',
+    });
+    svg.style.minWidth = (spec.width * 0.8) + 'px';
+    svg.style.maxWidth = (spec.width * 1.4) + 'px';
+
+    var defs = svgEl('defs');
+    function makeMarker(id, cls, size) {
+      var m = svgEl('marker', {
+        id: id,
+        viewBox: '0 0 10 10',
+        refX: '0',
+        refY: '5',
+        markerWidth: size,
+        markerHeight: size,
+        markerUnits: 'userSpaceOnUse',
+        orient: 'auto',
+      });
+      m.appendChild(svgEl('path', { d: 'M0 1 L10 5 L0 9 Z', class: cls }));
+      return m;
+    }
+    defs.appendChild(makeMarker(uid + '-arr', 'af-arr', HEAD));
+    defs.appendChild(makeMarker(uid + '-arr-hot', 'af-arr-hot', HEAD_HOT));
+    svg.appendChild(defs);
+
+    var scene = svgEl('g', { class: 'af-scene' });
+    svg.appendChild(scene);
+    stage.appendChild(svg);
+    host.appendChild(stage);
+
+    if (spec.legend) {
+      host.appendChild(htmlEl('p', 'af-legend', spec.legend));
+    }
+
+    var lineEls = [];
+    if (spec.code && Array.isArray(spec.code.lines) && spec.code.lines.length) {
+      var codeWrap = htmlEl('div', 'af-code-wrap');
+      if (spec.code.cite) {
+        codeWrap.appendChild(htmlEl('div', 'af-cite', spec.code.cite));
+      }
+      var pre = htmlEl('pre', 'af-code');
+      for (var li = 0; li < spec.code.lines.length; li++) {
+        var ln = htmlEl('span', 'af-line', (spec.code.lines[li] || ' ').replace(/([^\t]*)\t/g, function (m, a) { return a + '        '.slice(a.length % 8); }));
+        lineEls.push(ln);
+        pre.appendChild(ln);
+      }
+      codeWrap.appendChild(pre);
+      host.appendChild(codeWrap);
+    }
+
+    // Reserve height for longest caption using stacked CSS grid cells.
+    var cap = htmlEl('div', 'af-cap');
+    for (var ci = 0; ci < steps.length; ci++) {
+      var sizer = htmlEl('span', 'af-cap-sizer', steps[ci].say || '');
+      sizer.setAttribute('aria-hidden', 'true');
+      cap.appendChild(sizer);
+    }
+    var capLive = htmlEl('span', 'af-cap-live', '');
+    capLive.setAttribute('aria-live', 'polite');
+    cap.appendChild(capLive);
+    if (!isStatic) host.appendChild(cap);
+
+    var ctrl = htmlEl('div', 'af-ctrl');
+    var prevBtn = htmlEl('button', 'af-btn af-prev', '上一步');
+    prevBtn.type = 'button';
+    var nextBtn = htmlEl('button', 'af-btn af-next', '下一步');
+    nextBtn.type = 'button';
+    var playBtn = htmlEl('button', 'af-btn af-play', '播放');
+    playBtn.type = 'button';
+    var countEl = htmlEl('span', 'af-count', '1 / ' + steps.length);
+    ctrl.appendChild(prevBtn);
+    ctrl.appendChild(nextBtn);
+    ctrl.appendChild(playBtn);
+    ctrl.appendChild(countEl);
+    if (!isStatic) host.appendChild(ctrl);
+
+    var at = 0;
+    var curT = 0;
+    var run = 0;
+    var rafId = 0;
+    var timer = 0;
+    var playing = false;
+
+    function draw(t) {
+      var fr = frameAt(spec, t);
+      curT = fr.t;
+      var nodes = [];
+      var id, node;
+      function addItem(k) {
+        var n = renderItem(fr.items[k]);
+        if (n) { if (opt.ref) n.setAttribute('data-ref', opt.ref + k); nodes.push(n); }
+      }
+      // 沒有 label 的 box 是外框：最先畫，箭頭才不會被它蓋住。其餘物件畫在箭頭上面，蓋住接點。
+      function isFrame(it) { return it.shape === 'box' && !it.label; }
+      for (id in fr.items) if (isFrame(fr.items[id])) addItem(id);
+      for (id in fr.edges) {
+        node = renderEdge(fr.edges[id], fr.items, uid);
+        if (node) { if (opt.ref) node.setAttribute('data-ref', opt.ref + id); nodes.push(node); }
+      }
+      for (id in fr.items) if (!isFrame(fr.items[id])) addItem(id);
+      scene.replaceChildren.apply(scene, nodes);
+
+      for (var m = 0; m < lineEls.length; m++) {
+        lineEls[m].classList.toggle('af-on', fr.line === m);
+      }
+      if (capLive.textContent !== fr.say) capLive.textContent = fr.say;
+      countEl.textContent = (fr.step + 1) + ' / ' + steps.length;
+      prevBtn.disabled = fr.step <= 0;
+      nextBtn.disabled = fr.step >= last;
+      if (!playing) playBtn.textContent = fr.step >= last ? '重播' : '播放';
+      if (opt.onDraw) opt.onDraw();
+    }
+
+    function cancelAnim() {
+      run++;
+      if (rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+    }
+
+    function stop() {
+      playing = false;
+      if (timer) {
+        clearTimeout(timer);
+        timer = 0;
+      }
+      playBtn.textContent = at >= last ? '重播' : '播放';
+    }
+
+    function go(to, onDone) {
+      var target = clamp(to, 0, last);
+      var from = curT;
+      cancelAnim();
+      var myRun = run;
+      at = target;
+      if (still || target < from || target === from) {
+        draw(target);
+        if (onDone) onDone();
+        return;
+      }
+      var t0 = performance.now();
+      function tick(now) {
+        if (myRun !== run) return;
+        var p = clamp((now - t0) / TRANSITION_MS, 0, 1);
+        draw(p < 1 ? mix(from, target, p) : target);
+        if (p < 1) {
+          rafId = requestAnimationFrame(tick);
+        } else {
+          rafId = 0;
+          if (onDone) onDone();
+        }
+      }
+      rafId = requestAnimationFrame(tick);
+    }
+
+    function scheduleNext() {
+      if (!playing) return;
+      if (at >= last) {
+        stop();
+        return;
+      }
+      timer = setTimeout(function () {
+        timer = 0;
+        if (!playing) return;
+        go(at + 1, scheduleNext);
+      }, holdMs(steps[at].say));
+    }
+
+    prevBtn.addEventListener('click', function () {
+      stop();
+      go(Math.max(0, at - 1));
+    });
+    nextBtn.addEventListener('click', function () {
+      stop();
+      go(Math.min(last, at + 1));
+    });
+    playBtn.addEventListener('click', function () {
+      if (playing) {
+        stop();
+        return;
+      }
+      playing = true;
+      playBtn.textContent = '暫停';
+      if (at >= last) {
+        go(0, scheduleNext);
+      } else {
+        go(at + 1, scheduleNext);
+      }
+    });
+    host.addEventListener('keydown', function (e) {
+      if (e.altKey || e.ctrlKey || e.metaKey) return;
+      if (!host.contains(document.activeElement)) return;
+      if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        stop();
+        go(Math.max(0, at - 1));
+      } else if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        stop();
+        go(Math.min(last, at + 1));
+      }
+    });
+
+    draw(0);
+
+    return {
+      seek: function (t) {
+        stop();
+        cancelAnim();
+        var ct = clamp(Number(t) || 0, 0, last);
+        at = Math.round(ct);
+        draw(ct);
+      },
+      steps: steps.length,
+    };
+  }
+
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = { stateAt: stateAt, frameAt: frameAt, estTextWidth: estTextWidth, itemBox: itemBox, edgeGeom: edgeGeom, mount: mount };
+  } else {
+    root.AnimFigure = { mount: mount };
+  }
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+</script>
 <script>
-const D = {"v":1,"kind":"chapter","nav":{"prev":{"title":"Ch10 RCU 與 per-CPU","href":"../10-rcu-percpu/index.html"},"next":{"title":"Ch12 虛擬記憶體與 page fault","href":"../12-virtual-memory/index.html"},"viz":[{"title":"buddy 配置器：先建立畫面","href":"../../codeviz/11-page-alloc/intro.html"},{"title":"一次配置和釋放經過哪些地方","href":"../../codeviz/11-page-alloc/overview.html"},{"title":"buddy：一頁怎麼切出來，又怎麼併回去","href":"../../codeviz/11-page-alloc/buddy.html"}]},"lab":null,"series":{"title":"Ch11 實體記憶體配置","subtitle":"不能睡、不能失敗、多核競爭，配置器怎麼同時滿足","count":6},"n":1,"title":"實體記憶體先要有戶口","predict":{"q":"1 GiB 記憶體、4 KiB page，一共約 26 萬個 page frame。核心替每個 frame 準備一份描述。這份描述大概多大？總共吃掉多少記憶體？","a":"64 位元組。26 萬乘 64 約 16 MiB，大約是總記憶體的 1.6%。所以每個欄位都斤斤計較，同一塊空間在不同用途下有不同意義。"},"goal":"讓核心能回答任何一個 page frame 屬於誰、在哪個 zone、現在是什麼狀態。","done":"你能從一個 struct page 走到它的 zone，說出 folio 多保證了什麼，並看懂 zone 的三條水位。","question":null,"recall":null,"next":"戶口建好了。下一個問題：26 萬個 frame 裡，怎麼快速找出「連續 16 個空的」？下回看 buddy。","verify":"\u003cp>跑 \u003ccode>verify/run.sh ch11-zone-b1\u003c/code>（GDB）和 module 的 \u003ccode>mode=zones\u003c/code>：\u003c/p>\u003cpre>ch11 sizeof page=64 folio=256 free_area=104 NR_PAGE_ORDERS=11\nch11 MIGRATE_PCPTYPES=3 MIGRATE_TYPES=6 NR_PCP_LISTS=14\nch11 zone DMA start_pfn=0x40000 _watermark min=5632 low=7040 high=8448\u003c/pre>\u003cp>對照目標：frame 的描述（64 位元組）、所屬 zone（\u003ccode>DMA\u003c/code>，起始 pfn \u003ccode>0x40000\u003c/code>）、狀態（水位）都查得到。任何時候也可以在 VM 裡看 \u003ccode>/proc/zoneinfo\u003c/code>，不用 GDB。\u003c/p>","verifyFig":null,"sections":[{"title":"用兩層分組描述整台機器的記憶體","goal":"任何一塊實體記憶體，都能說出它離哪顆 CPU 近、裝置能不能用它。","problem":"課本把實體記憶體畫成一排大小相同的 frame，配置器從裡面挑一個空的。真實機器上這排 frame 不是等價的：有些接在別的 CPU socket 上，存取比較慢；有些裝置只能對低位址做 DMA。配置器要先知道這些差別，才能挑對。","lead":null,"blocks":[{"type":"p","html":"Linux 用兩層分組。第一層是 \u003cb>node\u003c/b>：存取延遲相同的一塊記憶體，型別是 \u003ccode>pg_data_t\u003c/code>（\u003ccode>struct pglist_data\u003c/code>）。沒有 NUMA 的機器就是一個 node。第二層是 node 裡的 \u003cb>zone\u003c/b>：按「位址範圍能拿來做什麼」切。"},{"type":"code","file":"include/linux/mmzone.h","abs":"/Volumes/LinuxSrc/linux/include/linux/mmzone.h","title":"struct pglist_data（節錄）","start":1487,"end":1623,"lines":[{"n":1487,"t":"typedef struct pglist_data {","off":false},{"n":1488,"t":"    /*","off":false},{"n":1489,"t":"     * node_zones contains just the zones for THIS node. Not all of the","off":false},{"n":1490,"t":"     * zones may be populated, but it is the full list. It is referenced by","off":false},{"n":1491,"t":"     * this node's node_zonelists as well as other node's node_zonelists.","off":false},{"n":1492,"t":"     */","off":false},{"n":1493,"t":"    struct zone node_zones[MAX_NR_ZONES];","off":false,"k":"z","refs":[],"state":null},{"n":1494,"t":"","off":false},{"n":1495,"t":"    /*","off":false},{"n":1496,"t":"     * node_zonelists contains references to all zones in all nodes.","off":false},{"n":1497,"t":"     * Generally the first zones will be references to this node's","off":false},{"n":1498,"t":"     * node_zones.","off":false},{"n":1499,"t":"     */","off":false},{"n":1500,"t":"    struct zonelist node_zonelists[MAX_ZONELISTS];","off":false,"k":"l","refs":[],"state":null},{"n":1501,"t":"","off":false},{"n":1502,"t":"    int nr_zones; /* number of populated zones in this node */","off":false}],"focus":{"z":1493,"l":1500},"note":null},{"type":"p","html":"第一行是這個 node 自己的 zone。第二行 \u003cspan data-ref=\"zl\">\u003ccode>node_zonelists\u003c/code>\u003c/span> 是一張\u003cb>備援順序表\u003c/b>：想要的 zone 沒貨時，下一個找誰。配置器不在執行時判斷 NUMA 距離，只照表走。"},{"type":"fig","fig":{"type":"flow","id":"tree","title":"node、zone、page 的關係","nodes":[{"id":"node","label":"node 0（pg_data_t）","sub":"B1 只有這一個","kind":"mem","col":2,"row":1},{"id":"zdma","label":"zone DMA","sub":"約 958 MiB","kind":"mem","col":1,"row":2},{"id":"znorm","label":"zone Normal","sub":"空的","kind":"note","col":2,"row":2},{"id":"zmov","label":"zone Movable","sub":"空的","kind":"note","col":3,"row":2},{"id":"zl","label":"zonelist","sub":"備援順序","kind":"note","col":3,"row":1},{"id":"pg","label":"struct page 陣列","sub":"managed 245332 頁","kind":"mem","col":1,"row":3}],"edges":[{"from":"node","to":"zdma","kind":"data"},{"from":"node","to":"znorm","kind":"data"},{"from":"node","to":"zmov","kind":"data"},{"from":"node","to":"zl","kind":"data"},{"from":"zdma","to":"pg","kind":"data"}],"caption":"B1 有 1 GiB 記憶體，全部落在 arm64 的 ZONE_DMA 範圍裡，所以其他 zone 是空的。換一台大機器，分布完全不同。"}},{"type":"aside","kind":"deep","html":"\u003cp>\u003ccode>ZONE_DMA\u003c/code>、\u003ccode>ZONE_DMA32\u003c/code> 給定址能力受限的裝置。\u003ccode>ZONE_NORMAL\u003c/code> 是一般記憶體。\u003ccode>ZONE_MOVABLE\u003c/code> 只放可搬移的配置，讓記憶體熱拔除和大塊配置做得到。寫 driver 時不要自己挑 zone：DMA 用途走 \u003ccode>dma_alloc_coherent()\u003c/code> 那一系列 API。\u003c/p>","limit":null,"title":null},{"type":"conclude","html":"實體記憶體先分 node（距離），再分 zone（用途限制）；配置時照預先排好的 zonelist 找。","proof":"B1 上 module 印出 \u003ccode>zone[0] DMA start_pfn=0x40000 managed=245332\u003c/code>，\u003ccode>DMA32\u003c/code>、\u003ccode>Normal\u003c/code>、\u003ccode>Movable\u003c/code> 的 \u003ccode>managed=0\u003c/code>。","cite":[{"file":"Documentation/core-api/memory-allocation.rst","abs":"/Volumes/LinuxSrc/linux/Documentation/core-api/memory-allocation.rst","has":"And even with hardware with restrictions it is preferable to use","line":93,"approx":null}]}]},{"title":"用 64 位元組記住每一個 frame 的狀態","goal":"給一個 page frame 編號，立刻拿到它的描述；描述本身不能太大。","problem":"配置器、page cache、匿名記憶體、slab 都要在 frame 上記東西：在哪條串列、有幾個人用、屬於哪個檔案。每個子系統各自開一張表太慢也太浪費。全塞進一個結構，又會隨 frame 數量放大：1 GiB 就有 26 萬個。","lead":null,"blocks":[{"type":"p","html":"答案是每個 frame 一個 \u003ccode>struct page\u003c/code>，排成一個大陣列。arm64 開了 \u003ccode>SPARSEMEM_VMEMMAP\u003c/code>，這個陣列在虛擬位址上是連續的，所以換算只是一次加法或減法："},{"type":"code","file":"include/asm-generic/memory_model.h","abs":"/Volumes/LinuxSrc/linux/include/asm-generic/memory_model.h","title":"#define __pfn_to_page(pfn)\t(vmemmap + (pfn))","start":46,"end":47,"lines":[{"n":46,"t":"#define __pfn_to_page(pfn)    (vmemmap + (pfn))","off":false,"k":"a","refs":[],"state":null},{"n":47,"t":"#define __page_to_pfn(page)    (unsigned long)((page) - vmemmap)","off":false,"k":"b","refs":[],"state":null}],"focus":{"a":46,"b":47},"note":null},{"type":"p","html":"\u003ccode>pfn\u003c/code> 是 page frame number，也就是實體位址除以 4096。大小靠 \u003cb>union\u003c/b> 壓住：同一塊位元組，frame 在做不同工作時有不同的意義。"},{"type":"code","file":"include/linux/mm_types.h","abs":"/Volumes/LinuxSrc/linux/include/linux/mm_types.h","title":"struct page（節錄）","start":80,"end":223,"lines":[{"n":80,"t":"struct page {","off":false},{"n":81,"t":"    memdesc_flags_t flags;        /* Atomic flags, some possibly","off":false,"k":"flags","refs":[],"state":null},{"n":82,"t":"                     * updated asynchronously */","off":false},{"n":83,"t":"    /*","off":false},{"n":84,"t":"     * Five words (20/40 bytes) are available in this union.","off":false},{"n":85,"t":"     * WARNING: bit 0 of the first word is used for PageTail(). That","off":false},{"n":86,"t":"     * means the other users of this union MUST NOT use the bit to","off":false},{"n":87,"t":"     * avoid collision and false-positive PageTail().","off":false},{"n":88,"t":"     */","off":false},{"n":89,"t":"    union {","off":false},{"n":90,"t":"        struct {    /* Page cache and anonymous pages */","off":false},{"n":91,"t":"            /**","off":false},{"n":92,"t":"             * @lru: Pageout list, eg. active_list protected by","off":false},{"n":93,"t":"             * lruvec->lru_lock.  Sometimes used as a generic list","off":false},{"n":94,"t":"             * by the page owner.","off":false},{"n":95,"t":"             */","off":false},{"n":96,"t":"            union {","off":false},{"n":97,"t":"                struct list_head lru;","off":false,"k":"lru","refs":[],"state":null},{"n":98,"t":"","off":false},{"n":99,"t":"                /* Or, free page */","off":false},{"n":100,"t":"                struct list_head buddy_list;","off":false,"k":"buddy","refs":["f-list"],"state":null},{"n":101,"t":"                struct list_head pcp_list;","off":false,"k":"pcp","refs":["f-list"],"state":null},{"n":102,"t":"                struct llist_node pcp_llist;","off":false},{"n":103,"t":"            };","off":false},{"n":104,"t":"            struct address_space *mapping;","off":false},{"n":105,"t":"            union {","off":false},{"n":106,"t":"                pgoff_t __folio_index;        /* Our offset within mapping. */","off":false},{"n":107,"t":"                unsigned long share;    /* share count for fsdax */","off":false},{"n":108,"t":"            };","off":false},{"n":109,"t":"            /**","off":false},{"gap":6},{"n":116,"t":"            unsigned long private;","off":false,"k":"priv","refs":["f-priv"],"state":null}],"focus":{"flags":81,"lru":97,"buddy":100,"pcp":101,"priv":116},"note":null},{"type":"p","html":"同一個 \u003cspan data-ref=\"f-list\">串列節點\u003c/span>：frame 在 page cache 時叫 \u003ccode>lru\u003c/code>，空閒時叫 \u003ccode>buddy_list\u003c/code>，躺在 CPU 快取裡叫 \u003ccode>pcp_list\u003c/code>。\u003cspan data-ref=\"f-priv\">\u003ccode>private\u003c/code>\u003c/span> 在空閒時記這一塊的 order。"},{"type":"fig","fig":{"type":"struct","id":"sp","name":"struct page（同一塊空間的三種讀法）","fields":[{"id":"f-flags","name":"flags","type":"unsigned long","note":"狀態位元；高位元還藏了 node、zone、section"},{"id":"f-list","name":"lru / buddy_list / pcp_list","type":"list_head","note":"目前掛在哪一種串列","cls":"hot"},{"id":"f-map","name":"mapping","type":"pointer","note":"page cache 或匿名頁：屬於誰"},{"id":"f-priv","name":"private","type":"unsigned long","note":"空閒時：order","cls":"meta"},{"gap":"…型別標記、reference count"}]}},{"type":"aside","kind":"deep","html":"\u003cp>\u003ccode>flags\u003c/code> 的高位元放 zone 和 node 編號，所以 \u003ccode>page_zone(page)\u003c/code> 不用查表。\u003ccode>struct page\u003c/code> 的其他讀法還有 page_pool（網路收包）、compound page 的尾頁、\u003ccode>ZONE_DEVICE\u003c/code>。這種層層 union 很難維護，社群正在把各用途拆成自己的型別（slab 已經用 \u003ccode>struct slab\u003c/code>，檔案和匿名頁用 \u003ccode>struct folio\u003c/code>）。\u003c/p>","limit":null,"title":null},{"type":"conclude","html":"\u003cb>手法：固定大小的描述子放在一個陣列裡，用位址算術互相換算；用 union 讓不同生命階段共用欄位。\u003c/b>","proof":"B1 上 \u003ccode>sizeof(struct page)=64\u003c/code>。光是 245332 個 managed frame 就約 15 MiB。","cite":[{"file":"include/linux/mm_types.h","abs":"/Volumes/LinuxSrc/linux/include/linux/mm_types.h","has":"Five words (20/40 bytes) are available in this union.","line":84,"approx":null}]}]},{"title":"用 folio 表達「這是一整塊的開頭」","goal":"函式拿到參數就知道它是一整塊記憶體，不是某塊中間的一頁。","problem":"一次配置 16 個連續 page，會有 16 個 \u003ccode>struct page\u003c/code>。函式收到其中一個 \u003ccode>struct page *\u003c/code> 時，不知道它是開頭還是中間。每個函式都先「找回開頭」很浪費，忘了找就是 bug。","lead":null,"blocks":[{"type":"p","html":"多頁的塊可以組成 \u003cb>compound page\u003c/b>：第一個叫 head page，其餘是 tail page。tail 用第一個字的 bit 0 當記號，其他位元指回 head："},{"type":"code","file":"mm/page_alloc.c","abs":"/Volumes/LinuxSrc/linux/mm/page_alloc.c","title":"void __prep_compound_page(struct page *page, unsigned int order)","start":688,"end":697,"lines":[{"n":688,"t":"void __prep_compound_page(struct page *page, unsigned int order)","off":false},{"n":689,"t":"{","off":false},{"n":690,"t":"    int i;","off":false},{"n":691,"t":"    int nr_pages = 1 \u003c\u003c order;","off":false},{"n":692,"t":"","off":false},{"n":693,"t":"    for (i = 1; i \u003c nr_pages; i++)","off":false},{"n":694,"t":"        prep_compound_tail(page + i, page, order);","off":false,"k":"loop","refs":[],"state":null},{"n":695,"t":"","off":false},{"n":696,"t":"    prep_compound_head(page, order);","off":false,"k":"head","refs":[],"state":null},{"n":697,"t":"}","off":false}],"focus":{"loop":694,"head":696},"note":null},{"type":"p","html":"\u003ccode>struct folio\u003c/code> 是一個型別上的保證：它\u003cb>一定不是 tail page\u003c/b>。大小是二的次方、至少一頁、位址按自己的大小對齊。"},{"type":"code","file":"include/linux/mm_types.h","abs":"/Volumes/LinuxSrc/linux/include/linux/mm_types.h","title":"struct folio（節錄）","start":404,"end":510,"lines":[{"n":434,"t":"            atomic_t _mapcount;","off":false,"k":"m","refs":[],"state":null},{"n":435,"t":"            atomic_t _refcount;","off":false,"k":"ref","refs":[],"state":null},{"n":436,"t":"#ifdef CONFIG_MEMCG","off":false},{"n":437,"t":"            unsigned long memcg_data;","off":false},{"n":438,"t":"#elif defined(CONFIG_SLAB_OBJ_EXT)","off":false},{"n":439,"t":"            unsigned long _unused_slab_obj_exts;","off":true},{"n":440,"t":"#endif","off":false},{"n":441,"t":"#if defined(WANT_PAGE_VIRTUAL)","off":false},{"n":442,"t":"            void *virtual;","off":false},{"n":443,"t":"#endif","off":false},{"n":444,"t":"#ifdef LAST_CPUPID_NOT_IN_PAGE_FLAGS","off":false},{"n":445,"t":"            int _last_cpupid;","off":false},{"n":446,"t":"#endif","off":false},{"n":447,"t":"    /* private: the union with struct page is transitional */","off":false},{"n":448,"t":"        };","off":false},{"n":449,"t":"        struct page page;","off":false,"k":"p","refs":[],"state":null}],"focus":{"m":434,"ref":435,"p":449},"note":null},{"type":"p","html":"前面那些欄位的排法和 \u003ccode>struct page\u003c/code> 一模一樣，兩者用 union 疊在一起。所以 folio 不佔額外記憶體，它只是\u003cb>同一塊資料換一個型別名字\u003c/b>。"},{"type":"fig","fig":{"type":"memory","id":"fol","title":"order-2 的 folio：4 個 struct page","regions":[{"id":"h","label":"page[0]","sub":"head = folio","w":4,"cls":"hot"},{"id":"t1","label":"page[1]","sub":"tail","w":3,"cls":"meta"},{"id":"t2","label":"page[2]","sub":"tail","w":3,"cls":"dim"},{"id":"t3","label":"page[3]","sub":"tail","w":3,"cls":"dim"}],"ptrs":[{"id":"ptail","label":"手上的 struct page *","at":"t2"}],"spans":[{"id":"sp1","label":"struct folio 的欄位鋪在 4 個 struct page 上","from":"h","to":"t3","side":"bottom"}],"caption":"大塊需要的額外欄位（例如 _large_mapcount）借用後面 tail page 的位置。"}},{"type":"aside","kind":"deep","html":"\u003cp>寫新程式碼時：處理 page cache 或匿名記憶體，用 folio API（\u003ccode>folio_alloc()\u003c/code>、\u003ccode>folio_put()\u003c/code>、\u003ccode>page_folio()\u003c/code>）。只需要一塊裸記憶體的 driver 用 \u003ccode>alloc_pages()\u003c/code> 就好。\u003c/p>","limit":null,"title":null},{"type":"conclude","html":"\u003cb>手法：把「呼叫端保證過的事」寫進型別\u003c/b>，讓編譯器代替註解和執行期檢查。","proof":"B1 上 \u003ccode>sizeof(struct folio)=256\u003c/code>，剛好 4 個 \u003ccode>struct page\u003c/code>；它不另外配置。","cite":[{"file":"include/linux/mm_types.h","abs":"/Volumes/LinuxSrc/linux/include/linux/mm_types.h","has":"A folio is a physically, virtually and logically contiguous set","line":396,"approx":null}]}]},{"title":"讓呼叫端用旗標決定能去哪些 zone","goal":"一個配置請求在進配置器時，就算好能找哪些 zone、屬於哪一類。","problem":"裝置只能定址 32 位元時，拿到高位址的記憶體就是錯的。但呼叫端不該知道 zone 的邊界在哪。它只能說「我的限制是什麼」。","lead":null,"blocks":[{"type":"p","html":"限制寫在 \u003ccode>gfp_t\u003c/code> 旗標裡。每個請求進來時，配置器先把它翻譯成一組參數："},{"type":"code","file":"mm/page_alloc.c","abs":"/Volumes/LinuxSrc/linux/mm/page_alloc.c","title":"prepare_alloc_pages()（節錄：前半）","start":5143,"end":5189,"lines":[{"n":5148,"t":"    ac->highest_zoneidx = gfp_zone(gfp_mask);","off":false,"k":"z","refs":[],"state":null},{"n":5149,"t":"    ac->zonelist = node_zonelist(preferred_nid, gfp_mask);","off":false,"k":"l","refs":["f-zl"],"state":null},{"n":5150,"t":"    ac->nodemask = nodemask;","off":false,"k":"n","refs":[],"state":null},{"n":5151,"t":"    ac->migratetype = gfp_migratetype(gfp_mask);","off":false,"k":"m","refs":[],"state":null}],"focus":{"z":5148,"l":5149,"n":5150,"m":5151},"note":null},{"type":"p","html":"第一行算出「最高能用到哪個 zone」。注意是\u003cb>上限\u003c/b>：要 \u003ccode>ZONE_NORMAL\u003c/code> 的請求也可以退到更低的 zone，反過來不行。第二行選備援表。最後一行從旗標推出 migratetype，回 2 會用到。"},{"type":"code","file":"include/linux/gfp.h","abs":"/Volumes/LinuxSrc/linux/include/linux/gfp.h","title":"static inline enum zone_type gfp_zone(gfp_t flags)","start":130,"end":139,"lines":[{"n":130,"t":"static inline enum zone_type gfp_zone(gfp_t flags)","off":false},{"n":131,"t":"{","off":false},{"n":132,"t":"    enum zone_type z;","off":false},{"n":133,"t":"    int bit = (__force int) (flags & GFP_ZONEMASK);","off":false},{"n":134,"t":"","off":false},{"n":135,"t":"    z = (GFP_ZONE_TABLE >> (bit * GFP_ZONES_SHIFT)) &","off":false,"k":"t","refs":[],"state":null},{"n":136,"t":"                     ((1 \u003c\u003c GFP_ZONES_SHIFT) - 1);","off":false},{"n":137,"t":"    VM_BUG_ON((GFP_ZONE_BAD >> bit) & 1);","off":false},{"n":138,"t":"    return z;","off":false},{"n":139,"t":"}","off":false}],"focus":{"t":135},"note":null},{"type":"p","html":"這是一張壓在整數裡的查找表：低 4 個旗標位元當索引，右移後取出 zone 編號。沒有任何分支。"},{"type":"fig","fig":{"type":"flow","id":"ac","title":"旗標翻譯成配置參數","nodes":[{"id":"g","label":"gfp_t","sub":"呼叫端的限制","kind":"note","col":1,"row":2},{"id":"hz","label":"highest_zoneidx","sub":"最高可用 zone","kind":"mem","col":2,"row":1},{"id":"f-zl","label":"zonelist","sub":"找的順序","kind":"mem","col":2,"row":2},{"id":"mt","label":"migratetype","sub":"可不可搬","kind":"mem","col":2,"row":3}],"edges":[{"from":"g","to":"hz","kind":"data"},{"from":"g","to":"f-zl","kind":"data"},{"from":"g","to":"mt","kind":"data"}]}},{"type":"aside","kind":"deep","html":"\u003cp>翻譯完的結果存在 \u003ccode>struct alloc_context\u003c/code>，後面的快速路徑和慢路徑都讀它。\u003ccode>prepare_alloc_pages()\u003c/code> 裡還呼叫 \u003ccode>might_alloc()\u003c/code>（回 6 的除錯檢查就掛在這裡）和錯誤注入的 \u003ccode>should_fail_alloc_page()\u003c/code>。\u003c/p>","limit":null,"title":null},{"type":"conclude","html":"\u003cb>手法：呼叫端只宣告限制，配置器把它一次翻譯成內部參數\u003c/b>，之後的路徑不再回頭解讀旗標。","proof":"B1 的四個 zone 只有 \u003ccode>DMA\u003c/code> 有頁，所以任何 zone 修飾旗標在這台機器上最後都落到同一個 zone（回 1 開頭的量測）。","cite":[{"file":"include/linux/gfp.h","abs":"/Volumes/LinuxSrc/linux/include/linux/gfp.h","has":"VM_BUG_ON((GFP_ZONE_BAD >> bit) & 1);","line":137,"approx":null}]}]},{"title":"用引用計數保證一塊只還一次","goal":"一塊記憶體只在沒有任何人使用時回到配置器，而且帶著乾淨的狀態。","problem":"同一個 page 可能同時被 page table、I/O、驅動程式使用。任何一方提早還回去，配置器就會把它發給下一個人，兩邊互相踩資料。這種 bug 爆炸的地方離出錯的地方很遠。","lead":null,"blocks":[{"type":"p","html":"每個 page 有一個 \u003ccode>_refcount\u003c/code>。\u003ccode>put_page()\u003c/code> 之類的函式減到 0 才真的釋放。還回配置器前，再檢查一次狀態："},{"type":"code","file":"mm/page_alloc.c","abs":"/Volumes/LinuxSrc/linux/mm/page_alloc.c","title":"static inline bool page_expected_state(struct page *page, …)","start":1030,"end":1046,"lines":[{"n":1030,"t":"static inline bool page_expected_state(struct page *page,","off":false},{"n":1031,"t":"                    unsigned long check_flags)","off":false},{"n":1032,"t":"{","off":false},{"n":1033,"t":"    if (unlikely(atomic_read(&page->_mapcount) != -1))","off":false,"k":"m","refs":[],"state":null},{"n":1034,"t":"        return false;","off":false},{"n":1035,"t":"","off":false},{"n":1036,"t":"    if (unlikely((unsigned long)page->mapping |","off":false},{"n":1037,"t":"            page_ref_count(page) |","off":false,"k":"a","refs":[],"state":null},{"n":1038,"t":"#ifdef CONFIG_MEMCG","off":false},{"n":1039,"t":"            page->memcg_data |","off":false},{"n":1040,"t":"#endif","off":false},{"n":1041,"t":"            page_pool_page_is_pp(page) |","off":false},{"n":1042,"t":"            (page->flags.f & check_flags)))","off":false,"k":"c","refs":[],"state":null},{"n":1043,"t":"        return false;","off":false},{"n":1044,"t":"","off":false},{"n":1045,"t":"    return true;","off":false},{"n":1046,"t":"}","off":false}],"focus":{"m":1033,"a":1037,"c":1042},"note":null},{"type":"p","html":"仍被映射、\u003ccode>mapping\u003c/code> 不是 NULL、引用計數不是 0、殘留旗標，任何一項不符就視為壞頁：印出 \u003ccode>BUG: Bad page state\u003c/code>，並且\u003cb>故意不放回空閒串列\u003c/b>。寧可漏掉一頁，也不把有問題的頁再發出去。"},{"type":"fig","fig":{"type":"flow","id":"ref","title":"一塊記憶體的生命週期","nodes":[{"id":"a","label":"alloc_pages()","sub":"refcount = 1","kind":"code","col":1,"row":1},{"id":"u","label":"get_page / put_page","sub":"多個使用者","kind":"code","col":2,"row":1},{"id":"z","label":"refcount = 0","sub":"最後一個放手","kind":"note","col":3,"row":1},{"id":"ck","label":"狀態檢查","sub":"free_pages_prepare()","kind":"code","col":3,"row":2},{"id":"ok","label":"回配置器","kind":"ok","col":2,"row":2},{"id":"bad","label":"Bad page state","sub":"扣住不放","kind":"bad","col":3,"row":3}],"edges":[{"from":"a","to":"u","kind":"call"},{"from":"u","to":"z","kind":"call"},{"from":"z","to":"ck","kind":"call"},{"from":"ck","to":"ok","kind":"call"},{"from":"ck","to":"bad","kind":"drop"}]}},{"type":"aside","kind":"deep","html":"\u003cp>看到 \u003ccode>Bad page state\u003c/code> 時，訊息裡的原因字串（\u003ccode>page_bad_reason()\u003c/code> 產生的）就是線索：\u003ccode>nonzero _refcount\u003c/code> 代表有人多拿沒還或重複釋放，\u003ccode>nonzero mapcount\u003c/code> 代表還掛在某個 page table 上。開 \u003ccode>CONFIG_PAGE_OWNER\u003c/code> 可以看到這頁是誰配置的。\u003c/p>","limit":null,"title":null},{"type":"conclude","html":"\u003cb>改碰 page 的程式時要守的不變量：\u003ccode>alloc_pages()\u003c/code> 和釋放成對，多一個使用者就多拿一個引用。\u003c/b>","proof":"未確認：B1 上沒有故意觸發壞頁。要觸發可寫 module 對同一塊呼叫兩次 \u003ccode>__free_pages()\u003c/code>，在開 \u003ccode>CONFIG_DEBUG_VM\u003c/code> 的 build 上看訊息。","cite":[{"file":"mm/page_alloc.c","abs":"/Volumes/LinuxSrc/linux/mm/page_alloc.c","has":"bad_reason = \"nonzero _refcount\";","line":1057,"approx":null}]}]},{"title":"替每個 zone 畫三條水位線","goal":"在記憶體真的用光之前就開始動作，並留一份給不能等的人。","problem":"課本的配置器在空閒清單空了的時候回失敗。核心不能這樣：回收記憶體本身要配置記憶體（例如把資料寫到磁碟），中斷裡也要配置。等用光才處理就來不及了。","lead":null,"blocks":[{"type":"p","html":"每個 zone 記三條線，用「還剩幾頁空閒」比較："},{"type":"code","file":"include/linux/mmzone.h","abs":"/Volumes/LinuxSrc/linux/include/linux/mmzone.h","title":"struct zone（節錄：前半）","start":955,"end":1173,"lines":[{"n":955,"t":"struct zone {","off":false},{"n":956,"t":"    /* Read-mostly fields */","off":false},{"n":957,"t":"","off":false},{"n":958,"t":"    /* zone watermarks, access with *_wmark_pages(zone) macros */","off":false},{"n":959,"t":"    unsigned long _watermark[NR_WMARK];","off":false,"k":"wm","refs":[],"state":null},{"n":960,"t":"    unsigned long watermark_boost;","off":false,"k":"boost","refs":[],"state":null},{"n":961,"t":"","off":false},{"n":962,"t":"    unsigned long nr_reserved_highatomic;","off":false,"k":"high","refs":[],"state":null},{"n":963,"t":"    unsigned long nr_free_highatomic;","off":false},{"n":964,"t":"","off":false},{"n":965,"t":"    /*","off":false},{"n":966,"t":"     * We don't know if the memory that we're going to allocate will be","off":false},{"n":967,"t":"     * freeable or/and it will be released eventually, so to avoid totally","off":false},{"n":968,"t":"     * wasting several GB of ram we must reserve some of the lower zone","off":false},{"n":969,"t":"     * memory (otherwise we risk to run OOM on the lower zones despite","off":false},{"n":970,"t":"     * there being tons of freeable ram on the higher zones).  This array is","off":false},{"n":971,"t":"     * recalculated at runtime if the sysctl_lowmem_reserve_ratio sysctl","off":false},{"n":972,"t":"     * changes.","off":false},{"n":973,"t":"     */","off":false},{"n":974,"t":"    long lowmem_reserve[MAX_NR_ZONES];","off":false,"k":"low","refs":[],"state":null}],"focus":{"wm":959,"boost":960,"high":962,"low":974},"note":null},{"type":"p","html":"\u003ccode>_watermark[]\u003c/code> 有四格：\u003ccode>min\u003c/code>、\u003ccode>low\u003c/code>、\u003ccode>high\u003c/code> 和 \u003ccode>promo\u003c/code>。\u003ccode>promo\u003c/code> 給分層記憶體的頁面升級用，本章只看前三條。實際比較時還會加上 \u003ccode>watermark_boost\u003c/code>，在碎片化惡化時暫時抬高。"},{"type":"fig","fig":{"type":"table","id":"wm","cols":["空閒頁數","發生什麼","B1 的值（頁）"],"rows":[{"id":"wh","cells":["高於 \u003ccode>high\u003c/code>","kswapd 睡覺","8448"]},{"id":"wl","cells":["低於 \u003ccode>low\u003c/code>","喚醒 kswapd 在背景回收","7040"]},{"id":"wn","cells":["低於 \u003ccode>min\u003c/code>","一般呼叫者要自己回收；只有特定呼叫者能繼續拿","5632"],"cls":"hot"}]}},{"type":"p","html":"\u003ccode>min\u003c/code> 以下那一段就是保留量。誰能拿、拿多深，回 3 會用實測回答。"},{"type":"aside","kind":"deep","html":"\u003cp>\u003ccode>lowmem_reserve[]\u003c/code> 解決另一個問題：可以用高位 zone 的請求，不要把低位 zone 吃光，低位 zone 留給只能用它的人。\u003ccode>nr_reserved_highatomic\u003c/code> 是留給不能睡的高 order 配置的整塊保留區。\u003c/p>","limit":null,"title":null},{"type":"conclude","html":"\u003cb>手法：用水位把「用光」這個懸崖，改成三段漸進的反應。\u003c/b>","proof":"GDB 讀到 \u003ccode>_watermark min=5632 low=7040 high=8448\u003c/code>（\u003ccode>verify/run.sh ch11-zone-b1\u003c/code>）。","cite":[{"file":"include/linux/mmzone.h","abs":"/Volumes/LinuxSrc/linux/include/linux/mmzone.h","has":"return z->_watermark[w] + z->watermark_boost;","line":1193,"approx":null}]}]}],"minutes":14,"prev":null,"nextCh":{"n":2,"title":"二的次方：切開和併回去","href":"02-buddy.html","ready":true},"toc":[{"n":1,"title":"實體記憶體先要有戶口","href":"01-describe-memory.html"},{"n":2,"title":"二的次方：切開和併回去","href":"02-buddy.html"},{"n":3,"title":"每顆 CPU 自己的小倉庫","href":"03-pcp-and-watermarks.html"},{"n":4,"title":"記憶體不夠時的升級順序","href":"04-slowpath.html"},{"n":5,"title":"小物件：兩個指標陣列","href":"05-slub-sheaves.html"},{"n":6,"title":"告訴配置器你能忍受什麼","href":"06-gfp-and-api.html"}],"meta":{"branch":"HEAD","commit":"87b69755cfd3","sha":"87b69755cfd30f028f8f8822a7f1ea88036f7d88","dirty":[],"generated":"2026-12-25 09:47","config":{"path":"/Users/robert/Desktop/linux-tutor/builds/b1/.config","hash":"fb5e04752e0cf64f"},"files":["include/linux/mmzone.h","include/asm-generic/memory_model.h","include/linux/mm_types.h","mm/page_alloc.c","include/linux/gfp.h"],"variant":"Linux 7.4（87b69755cfd3），arm64 4 KiB page，build B1：CONFIG_NUMA、CONFIG_COMPACTION、CONFIG_CMA、CONFIG_MEMCG 開啟；SLAB_FREELIST_RANDOM、SLAB_FREELIST_HARDENED、KMALLOC_PARTITION_CACHES 未開","root":"/Volumes/LinuxSrc/linux"}};
+const D = {"v":1,"kind":"chapter","nav":{"prev":{"title":"Ch10 RCU 與 per-CPU","href":"../10-rcu-percpu/index.html"},"next":{"title":"Ch12 虛擬記憶體與 page fault","href":"../12-virtual-memory/index.html"},"viz":[{"title":"buddy 配置器：先建立畫面","href":"../../codeviz/11-page-alloc/intro.html"},{"title":"一次配置和釋放經過哪些地方","href":"../../codeviz/11-page-alloc/overview.html"},{"title":"buddy：一頁怎麼切出來，又怎麼併回去","href":"../../codeviz/11-page-alloc/buddy.html"}]},"lab":null,"series":{"title":"Ch11 實體記憶體配置","subtitle":"不能睡、不能失敗、多核競爭，配置器怎麼同時滿足","count":6},"n":1,"title":"實體記憶體先要有戶口","predict":{"q":"1 GiB 記憶體、4 KiB page，一共約 26 萬個 page frame。核心替每個 frame 準備一份描述。這份描述大概多大？總共吃掉多少記憶體？","a":"64 位元組。26 萬乘 64 約 16 MiB，大約是總記憶體的 1.6%。所以每個欄位都斤斤計較，同一塊空間在不同用途下有不同意義。"},"goal":"讓核心能回答任何一個 page frame 屬於誰、在哪個 zone、現在是什麼狀態。","done":"你能從一個 struct page 走到它的 zone，說出 folio 多保證了什麼，並看懂 zone 的三條水位。","question":null,"recall":null,"next":"戶口建好了。下一個問題：26 萬個 frame 裡，怎麼快速找出「連續 16 個空的」？下回看 buddy。","verify":"\u003cp>跑 \u003ccode>verify/run.sh ch11-zone-b1\u003c/code>（GDB）和 module 的 \u003ccode>mode=zones\u003c/code>：\u003c/p>\u003cpre>ch11 sizeof page=64 folio=256 free_area=104 NR_PAGE_ORDERS=11\nch11 MIGRATE_PCPTYPES=3 MIGRATE_TYPES=6 NR_PCP_LISTS=14\nch11 zone DMA start_pfn=0x40000 _watermark min=5632 low=7040 high=8448\u003c/pre>\u003cp>對照目標：frame 的描述（64 位元組）、所屬 zone（\u003ccode>DMA\u003c/code>，起始 pfn \u003ccode>0x40000\u003c/code>）、狀態（水位）都查得到。任何時候也可以在 VM 裡看 \u003ccode>/proc/zoneinfo\u003c/code>，不用 GDB。\u003c/p>","verifyFig":null,"sections":[{"title":"用兩層分組描述整台機器的記憶體","goal":"任何一塊實體記憶體，都能說出它離哪顆 CPU 近、裝置能不能用它。","problem":"課本把實體記憶體畫成一排大小相同的 frame，配置器從裡面挑一個空的。真實機器上這排 frame 不是等價的：有些接在別的 CPU socket 上，存取比較慢；有些裝置只能對低位址做 DMA。配置器要先知道這些差別，才能挑對。","lead":null,"blocks":[{"type":"p","html":"Linux 用兩層分組。第一層是 \u003cb>node\u003c/b>：存取延遲相同的一塊記憶體，型別是 \u003ccode>pg_data_t\u003c/code>（\u003ccode>struct pglist_data\u003c/code>）。沒有 NUMA 的機器就是一個 node。第二層是 node 裡的 \u003cb>zone\u003c/b>：按「位址範圍能拿來做什麼」切。"},{"type":"code","file":"include/linux/mmzone.h","abs":"/Volumes/LinuxSrc/linux/include/linux/mmzone.h","title":"struct pglist_data（節錄）","start":1487,"end":1623,"lines":[{"n":1487,"t":"typedef struct pglist_data {","off":false},{"n":1488,"t":"    /*","off":false},{"n":1489,"t":"     * node_zones contains just the zones for THIS node. Not all of the","off":false},{"n":1490,"t":"     * zones may be populated, but it is the full list. It is referenced by","off":false},{"n":1491,"t":"     * this node's node_zonelists as well as other node's node_zonelists.","off":false},{"n":1492,"t":"     */","off":false},{"n":1493,"t":"    struct zone node_zones[MAX_NR_ZONES];","off":false,"k":"z","refs":[],"state":null},{"n":1494,"t":"","off":false},{"n":1495,"t":"    /*","off":false},{"n":1496,"t":"     * node_zonelists contains references to all zones in all nodes.","off":false},{"n":1497,"t":"     * Generally the first zones will be references to this node's","off":false},{"n":1498,"t":"     * node_zones.","off":false},{"n":1499,"t":"     */","off":false},{"n":1500,"t":"    struct zonelist node_zonelists[MAX_ZONELISTS];","off":false,"k":"l","refs":[],"state":null},{"n":1501,"t":"","off":false},{"n":1502,"t":"    int nr_zones; /* number of populated zones in this node */","off":false}],"focus":{"z":1493,"l":1500},"note":null},{"type":"p","html":"第一行是這個 node 自己的 zone。第二行 \u003cspan data-ref=\"zl\">\u003ccode>node_zonelists\u003c/code>\u003c/span> 是一張\u003cb>備援順序表\u003c/b>：想要的 zone 沒貨時，下一個找誰。配置器不在執行時判斷 NUMA 距離，只照表走。"},{"type":"fig","fig":{"type":"flow","id":"tree","title":"node、zone、page 的關係","nodes":[{"id":"node","label":"node 0（pg_data_t）","sub":"B1 只有這一個","kind":"mem","col":2,"row":1},{"id":"zdma","label":"zone DMA","sub":"約 958 MiB","kind":"mem","col":1,"row":2},{"id":"znorm","label":"zone Normal","sub":"空的","kind":"note","col":2,"row":2},{"id":"zmov","label":"zone Movable","sub":"空的","kind":"note","col":3,"row":2},{"id":"zl","label":"zonelist","sub":"備援順序","kind":"note","col":3,"row":1},{"id":"pg","label":"struct page 陣列","sub":"managed 245332 頁","kind":"mem","col":1,"row":3}],"edges":[{"from":"node","to":"zdma","kind":"data"},{"from":"node","to":"znorm","kind":"data"},{"from":"node","to":"zmov","kind":"data"},{"from":"node","to":"zl","kind":"data"},{"from":"zdma","to":"pg","kind":"data"}],"caption":"B1 有 1 GiB 記憶體，全部落在 arm64 的 ZONE_DMA 範圍裡，所以其他 zone 是空的。換一台大機器，分布完全不同。"}},{"type":"aside","kind":"deep","html":"\u003cp>\u003ccode>ZONE_DMA\u003c/code>、\u003ccode>ZONE_DMA32\u003c/code> 給定址能力受限的裝置。\u003ccode>ZONE_NORMAL\u003c/code> 是一般記憶體。\u003ccode>ZONE_MOVABLE\u003c/code> 只放可搬移的配置，讓記憶體熱拔除和大塊配置做得到。寫 driver 時不要自己挑 zone：DMA 用途走 \u003ccode>dma_alloc_coherent()\u003c/code> 那一系列 API。\u003c/p>","limit":null,"title":null},{"type":"conclude","html":"實體記憶體先分 node（距離），再分 zone（用途限制）；配置時照預先排好的 zonelist 找。","proof":"B1 上 module 印出 \u003ccode>zone[0] DMA start_pfn=0x40000 managed=245332\u003c/code>，\u003ccode>DMA32\u003c/code>、\u003ccode>Normal\u003c/code>、\u003ccode>Movable\u003c/code> 的 \u003ccode>managed=0\u003c/code>。","cite":[{"file":"Documentation/core-api/memory-allocation.rst","abs":"/Volumes/LinuxSrc/linux/Documentation/core-api/memory-allocation.rst","has":"And even with hardware with restrictions it is preferable to use","line":93,"approx":null}]}]},{"title":"用 64 位元組記住每一個 frame 的狀態","goal":"給一個 page frame 編號，立刻拿到它的描述；描述本身不能太大。","problem":"配置器、page cache、匿名記憶體、slab 都要在 frame 上記東西：在哪條串列、有幾個人用、屬於哪個檔案。每個子系統各自開一張表太慢也太浪費。全塞進一個結構，又會隨 frame 數量放大：1 GiB 就有 26 萬個。","lead":null,"blocks":[{"type":"p","html":"答案是每個 frame 一個 \u003ccode>struct page\u003c/code>，排成一個大陣列。arm64 開了 \u003ccode>SPARSEMEM_VMEMMAP\u003c/code>，這個陣列在虛擬位址上是連續的，所以換算只是一次加法或減法："},{"type":"code","file":"include/asm-generic/memory_model.h","abs":"/Volumes/LinuxSrc/linux/include/asm-generic/memory_model.h","title":"#define __pfn_to_page(pfn)\t(vmemmap + (pfn))","start":46,"end":47,"lines":[{"n":46,"t":"#define __pfn_to_page(pfn)    (vmemmap + (pfn))","off":false,"k":"a","refs":[],"state":null},{"n":47,"t":"#define __page_to_pfn(page)    (unsigned long)((page) - vmemmap)","off":false,"k":"b","refs":[],"state":null}],"focus":{"a":46,"b":47},"note":null},{"type":"p","html":"\u003ccode>pfn\u003c/code> 是 page frame number，也就是實體位址除以 4096。大小靠 \u003cb>union\u003c/b> 壓住：同一塊位元組，frame 在做不同工作時有不同的意義。"},{"type":"code","file":"include/linux/mm_types.h","abs":"/Volumes/LinuxSrc/linux/include/linux/mm_types.h","title":"struct page（節錄）","start":80,"end":223,"lines":[{"n":80,"t":"struct page {","off":false},{"n":81,"t":"    memdesc_flags_t flags;        /* Atomic flags, some possibly","off":false,"k":"flags","refs":[],"state":null},{"n":82,"t":"                     * updated asynchronously */","off":false},{"n":83,"t":"    /*","off":false},{"n":84,"t":"     * Five words (20/40 bytes) are available in this union.","off":false},{"n":85,"t":"     * WARNING: bit 0 of the first word is used for PageTail(). That","off":false},{"n":86,"t":"     * means the other users of this union MUST NOT use the bit to","off":false},{"n":87,"t":"     * avoid collision and false-positive PageTail().","off":false},{"n":88,"t":"     */","off":false},{"n":89,"t":"    union {","off":false},{"n":90,"t":"        struct {    /* Page cache and anonymous pages */","off":false},{"n":91,"t":"            /**","off":false},{"n":92,"t":"             * @lru: Pageout list, eg. active_list protected by","off":false},{"n":93,"t":"             * lruvec->lru_lock.  Sometimes used as a generic list","off":false},{"n":94,"t":"             * by the page owner.","off":false},{"n":95,"t":"             */","off":false},{"n":96,"t":"            union {","off":false},{"n":97,"t":"                struct list_head lru;","off":false,"k":"lru","refs":[],"state":null},{"n":98,"t":"","off":false},{"n":99,"t":"                /* Or, free page */","off":false},{"n":100,"t":"                struct list_head buddy_list;","off":false,"k":"buddy","refs":["sp-b1"],"state":null},{"n":101,"t":"                struct list_head pcp_list;","off":false,"k":"pcp","refs":["sp-b1"],"state":null},{"n":102,"t":"                struct llist_node pcp_llist;","off":false},{"n":103,"t":"            };","off":false},{"n":104,"t":"            struct address_space *mapping;","off":false},{"n":105,"t":"            union {","off":false},{"n":106,"t":"                pgoff_t __folio_index;        /* Our offset within mapping. */","off":false},{"n":107,"t":"                unsigned long share;    /* share count for fsdax */","off":false},{"n":108,"t":"            };","off":false},{"n":109,"t":"            /**","off":false},{"gap":6},{"n":116,"t":"            unsigned long private;","off":false,"k":"priv","refs":["sp-b3"],"state":null}],"focus":{"flags":81,"lru":97,"buddy":100,"pcp":101,"priv":116},"note":null},{"type":"p","html":"同一個 \u003cspan data-ref=\"sp-b1\">串列節點\u003c/span>：frame 在 page cache 時叫 \u003ccode>lru\u003c/code>，空閒時叫 \u003ccode>buddy_list\u003c/code>，躺在 CPU 快取裡叫 \u003ccode>pcp_list\u003c/code>。\u003cspan data-ref=\"sp-b3\">\u003ccode>private\u003c/code>\u003c/span> 在空閒時記這一塊的 order。"},{"type":"p","html":"直著看下圖：同一欄永遠是同一段位元組，換一列就換一個意思。"},{"type":"fig","fig":{"type":"tree","id":"sp","title":"同一格，換了工作就換意思","alt":"三列是檔案頁、空閒塊的開頭、尾頁。同一欄是同一段位元組，三列的意思不同","width":390,"height":262,"legend":"struct page 共 64 位元組，只畫其中三段，寬度不按比例。灰色的格子和本回無關。「尾頁」是一大塊裡開頭以外的頁。","items":{"h1":{"shape":"text","x":118,"y":18,"label":"位元組 8–23","size":14},"h2":{"shape":"text","x":229,"y":18,"label":"24–31","size":14},"h3":{"shape":"text","x":336,"y":18,"label":"40–47","size":14},"r1":{"shape":"text","x":6,"y":66,"label":"檔案頁","size":14,"anchor":"start"},"a1":{"shape":"box","x":118,"y":66,"w":102,"h":56,"label":"lru","sub":"在哪條串列"},"a2":{"shape":"box","x":229,"y":66,"w":92,"h":56,"label":"mapping","sub":"屬於哪個檔"},"a3":{"shape":"box","x":336,"y":66,"w":88,"h":56,"label":"private","sub":"檔案系統用"},"r2":{"shape":"text","x":6,"y":140,"label":"空閒塊","size":14,"anchor":"start"},"b1":{"shape":"box","x":118,"y":140,"w":102,"h":56,"label":"buddy_list","sub":"同大小的空塊","tone":"ok"},"b2":{"shape":"box","x":229,"y":140,"w":92,"h":56,"label":"沒用到","tone":"mute"},"b3":{"shape":"box","x":336,"y":140,"w":88,"h":56,"label":"private","sub":"記 order","tone":"ok"},"r3":{"shape":"text","x":6,"y":214,"label":"尾頁","size":14,"anchor":"start"},"c1":{"shape":"box","x":118,"y":214,"w":102,"h":56,"label":"開頭在哪","sub":"只用前半格","tone":"accent"},"c2":{"shape":"box","x":229,"y":214,"w":92,"h":56,"label":"略","tone":"mute"},"c3":{"shape":"box","x":336,"y":214,"w":88,"h":56,"label":"略","tone":"mute"}},"edges":{},"hot":["a1","b1","c1"]}},{"type":"p","html":"所以同一段空間可以輪流給不同工作用，\u003ccode>struct page\u003c/code> 不必為每種工作各留一份。空閒塊只有開頭那一頁記 order。放在 CPU 快取時，第一格改叫 \u003ccode>pcp_list\u003c/code>。\u003cb>尾頁\u003c/b>是一大塊裡開頭以外的頁，下一節會講。\u003ccode>flags\u003c/code> 在最前面 8 位元組，不和別人共用。"},{"type":"aside","kind":"deep","html":"\u003cp>\u003ccode>flags\u003c/code> 的高位元放 zone 和 node 編號，所以 \u003ccode>page_zone(page)\u003c/code> 不用查表。\u003ccode>struct page\u003c/code> 的其他讀法還有 page_pool（網路收包）、compound page 的尾頁、\u003ccode>ZONE_DEVICE\u003c/code>。這種層層 union 很難維護，社群正在把各用途拆成自己的型別（slab 已經用 \u003ccode>struct slab\u003c/code>，檔案和匿名頁用 \u003ccode>struct folio\u003c/code>）。\u003c/p>","limit":null,"title":null},{"type":"conclude","html":"\u003cb>手法：固定大小的描述子放在一個陣列裡，用位址算術互相換算；用 union 讓不同生命階段共用欄位。\u003c/b>","proof":"B1 上 \u003ccode>sizeof(struct page)=64\u003c/code>。光是 245332 個 managed frame 就約 15 MiB。","cite":[{"file":"include/linux/mm_types.h","abs":"/Volumes/LinuxSrc/linux/include/linux/mm_types.h","has":"Five words (20/40 bytes) are available in this union.","line":84,"approx":null}]}]},{"title":"用 folio 表達「這是一整塊的開頭」","goal":"函式拿到參數就知道它是一整塊記憶體，不是某塊中間的一頁。","problem":"一次配置 16 個連續 page，會有 16 個 \u003ccode>struct page\u003c/code>。函式收到其中一個 \u003ccode>struct page *\u003c/code> 時，不知道它是開頭還是中間。每個函式都先「找回開頭」很浪費，忘了找就是 bug。","lead":null,"blocks":[{"type":"p","html":"多頁的塊可以組成 \u003cb>compound page\u003c/b>：第一個叫 head page，其餘是 tail page。tail 用第一個字的 bit 0 當記號，其他位元指回 head："},{"type":"code","file":"mm/page_alloc.c","abs":"/Volumes/LinuxSrc/linux/mm/page_alloc.c","title":"void __prep_compound_page(struct page *page, unsigned int order)","start":688,"end":697,"lines":[{"n":688,"t":"void __prep_compound_page(struct page *page, unsigned int order)","off":false},{"n":689,"t":"{","off":false},{"n":690,"t":"    int i;","off":false},{"n":691,"t":"    int nr_pages = 1 \u003c\u003c order;","off":false},{"n":692,"t":"","off":false},{"n":693,"t":"    for (i = 1; i \u003c nr_pages; i++)","off":false},{"n":694,"t":"        prep_compound_tail(page + i, page, order);","off":false,"k":"loop","refs":[],"state":null},{"n":695,"t":"","off":false},{"n":696,"t":"    prep_compound_head(page, order);","off":false,"k":"head","refs":[],"state":null},{"n":697,"t":"}","off":false}],"focus":{"loop":694,"head":696},"note":null},{"type":"p","html":"\u003ccode>struct folio\u003c/code> 是一個型別上的保證：它\u003cb>一定不是 tail page\u003c/b>。大小是二的次方、至少一頁、位址按自己的大小對齊。"},{"type":"code","file":"include/linux/mm_types.h","abs":"/Volumes/LinuxSrc/linux/include/linux/mm_types.h","title":"struct folio（節錄）","start":404,"end":510,"lines":[{"n":434,"t":"            atomic_t _mapcount;","off":false,"k":"m","refs":[],"state":null},{"n":435,"t":"            atomic_t _refcount;","off":false,"k":"ref","refs":[],"state":null},{"n":436,"t":"#ifdef CONFIG_MEMCG","off":false},{"n":437,"t":"            unsigned long memcg_data;","off":false},{"n":438,"t":"#elif defined(CONFIG_SLAB_OBJ_EXT)","off":false},{"n":439,"t":"            unsigned long _unused_slab_obj_exts;","off":true},{"n":440,"t":"#endif","off":false},{"n":441,"t":"#if defined(WANT_PAGE_VIRTUAL)","off":false},{"n":442,"t":"            void *virtual;","off":false},{"n":443,"t":"#endif","off":false},{"n":444,"t":"#ifdef LAST_CPUPID_NOT_IN_PAGE_FLAGS","off":false},{"n":445,"t":"            int _last_cpupid;","off":false},{"n":446,"t":"#endif","off":false},{"n":447,"t":"    /* private: the union with struct page is transitional */","off":false},{"n":448,"t":"        };","off":false},{"n":449,"t":"        struct page page;","off":false,"k":"p","refs":[],"state":null}],"focus":{"m":434,"ref":435,"p":449},"note":null},{"type":"p","html":"前面那些欄位的排法和 \u003ccode>struct page\u003c/code> 一模一樣，兩者用 union 疊在一起。所以 folio 不佔額外記憶體，它只是\u003cb>同一塊資料換一個型別名字\u003c/b>。"},{"type":"p","html":"下圖是 order-2 的一塊，共 4 個 \u003ccode>struct page\u003c/code>。比較兩個指標各要走幾步才到開頭："},{"type":"fig","fig":{"type":"tree","id":"fol","title":"拿到中間一頁，也找得回開頭","alt":"三個尾頁都指回開頭頁。folio 指標指向開頭頁，page 指標指向中間的尾頁","width":390,"height":300,"legend":"四個 struct page 在陣列裡是連續的。為了畫箭頭，把開頭移到上面。","items":{"fp":{"shape":"box","x":80,"y":40,"w":120,"h":44,"label":"folio 指標","tone":"ok"},"h":{"shape":"box","x":270,"y":40,"w":150,"h":52,"label":"page[0]","sub":"開頭","tone":"ok"},"t1":{"shape":"box","x":70,"y":160,"w":104,"h":52,"label":"page[1]","sub":"尾頁"},"t2":{"shape":"box","x":195,"y":160,"w":104,"h":52,"label":"page[2]","sub":"尾頁","tone":"warn"},"t3":{"shape":"box","x":320,"y":160,"w":104,"h":52,"label":"page[3]","sub":"尾頁"},"pp":{"shape":"box","x":195,"y":262,"w":150,"h":44,"label":"page 指標","tone":"warn"}},"edges":{"f":{"from":"fp","to":"h"},"e1":{"from":"t1","to":"h"},"e2":{"from":"t2","to":"h"},"e3":{"from":"t3","to":"h","label":"指回開頭"},"p":{"from":"pp","to":"t2"}},"hot":["f","p","e2"]}},{"type":"p","html":"\u003ccode>struct page *\u003c/code> 可能指到中間，要先跟著尾頁走回開頭。\u003ccode>struct folio *\u003c/code> 一定指在開頭。大塊需要的額外欄位（例如 \u003ccode>_large_mapcount\u003c/code>）借用後面尾頁的位置，所以 \u003ccode>struct folio\u003c/code> 鋪在 4 個 \u003ccode>struct page\u003c/code> 上。"},{"type":"aside","kind":"deep","html":"\u003cp>寫新程式碼時：處理 page cache 或匿名記憶體，用 folio API（\u003ccode>folio_alloc()\u003c/code>、\u003ccode>folio_put()\u003c/code>、\u003ccode>page_folio()\u003c/code>）。只需要一塊裸記憶體的 driver 用 \u003ccode>alloc_pages()\u003c/code> 就好。\u003c/p>","limit":null,"title":null},{"type":"conclude","html":"\u003cb>手法：把「呼叫端保證過的事」寫進型別\u003c/b>，讓編譯器代替註解和執行期檢查。","proof":"B1 上 \u003ccode>sizeof(struct folio)=256\u003c/code>，剛好 4 個 \u003ccode>struct page\u003c/code>；它不另外配置。","cite":[{"file":"include/linux/mm_types.h","abs":"/Volumes/LinuxSrc/linux/include/linux/mm_types.h","has":"A folio is a physically, virtually and logically contiguous set","line":396,"approx":null}]}]},{"title":"讓呼叫端用旗標決定能去哪些 zone","goal":"一個配置請求在進配置器時，就算好能找哪些 zone、屬於哪一類。","problem":"裝置只能定址 32 位元時，拿到高位址的記憶體就是錯的。但呼叫端不該知道 zone 的邊界在哪。它只能說「我的限制是什麼」。","lead":null,"blocks":[{"type":"p","html":"限制寫在 \u003ccode>gfp_t\u003c/code> 旗標裡。每個請求進來時，配置器先把它翻譯成一組參數："},{"type":"code","file":"mm/page_alloc.c","abs":"/Volumes/LinuxSrc/linux/mm/page_alloc.c","title":"prepare_alloc_pages()（節錄：前半）","start":5143,"end":5189,"lines":[{"n":5148,"t":"    ac->highest_zoneidx = gfp_zone(gfp_mask);","off":false,"k":"z","refs":[],"state":null},{"n":5149,"t":"    ac->zonelist = node_zonelist(preferred_nid, gfp_mask);","off":false,"k":"l","refs":["f-zl"],"state":null},{"n":5150,"t":"    ac->nodemask = nodemask;","off":false,"k":"n","refs":[],"state":null},{"n":5151,"t":"    ac->migratetype = gfp_migratetype(gfp_mask);","off":false,"k":"m","refs":[],"state":null}],"focus":{"z":5148,"l":5149,"n":5150,"m":5151},"note":null},{"type":"p","html":"第一行算出「最高能用到哪個 zone」。注意是\u003cb>上限\u003c/b>：要 \u003ccode>ZONE_NORMAL\u003c/code> 的請求也可以退到更低的 zone，反過來不行。第二行選備援表。最後一行從旗標推出 migratetype，第 2 回會用到。"},{"type":"code","file":"include/linux/gfp.h","abs":"/Volumes/LinuxSrc/linux/include/linux/gfp.h","title":"static inline enum zone_type gfp_zone(gfp_t flags)","start":130,"end":139,"lines":[{"n":130,"t":"static inline enum zone_type gfp_zone(gfp_t flags)","off":false},{"n":131,"t":"{","off":false},{"n":132,"t":"    enum zone_type z;","off":false},{"n":133,"t":"    int bit = (__force int) (flags & GFP_ZONEMASK);","off":false},{"n":134,"t":"","off":false},{"n":135,"t":"    z = (GFP_ZONE_TABLE >> (bit * GFP_ZONES_SHIFT)) &","off":false,"k":"t","refs":[],"state":null},{"n":136,"t":"                     ((1 \u003c\u003c GFP_ZONES_SHIFT) - 1);","off":false},{"n":137,"t":"    VM_BUG_ON((GFP_ZONE_BAD >> bit) & 1);","off":false},{"n":138,"t":"    return z;","off":false},{"n":139,"t":"}","off":false}],"focus":{"t":135},"note":null},{"type":"p","html":"這是一張壓在整數裡的查找表：低 4 個旗標位元當索引，右移後取出 zone 編號。沒有任何分支。"},{"type":"fig","fig":{"type":"flow","id":"ac","title":"旗標翻譯成配置參數","nodes":[{"id":"g","label":"gfp_t","sub":"呼叫端的限制","kind":"note","col":1,"row":2},{"id":"hz","label":"highest_zoneidx","sub":"最高可用 zone","kind":"mem","col":2,"row":1},{"id":"f-zl","label":"zonelist","sub":"找的順序","kind":"mem","col":2,"row":2},{"id":"mt","label":"migratetype","sub":"可不可搬","kind":"mem","col":2,"row":3}],"edges":[{"from":"g","to":"hz","kind":"data"},{"from":"g","to":"f-zl","kind":"data"},{"from":"g","to":"mt","kind":"data"}]}},{"type":"aside","kind":"deep","html":"\u003cp>翻譯完的結果存在 \u003ccode>struct alloc_context\u003c/code>，後面的快速路徑和慢路徑都讀它。\u003ccode>prepare_alloc_pages()\u003c/code> 裡還呼叫 \u003ccode>might_alloc()\u003c/code>（第 6 回的除錯檢查就掛在這裡）和錯誤注入的 \u003ccode>should_fail_alloc_page()\u003c/code>。\u003c/p>","limit":null,"title":null},{"type":"conclude","html":"\u003cb>手法：呼叫端只宣告限制，配置器把它一次翻譯成內部參數\u003c/b>，之後的路徑不再回頭解讀旗標。","proof":"B1 的四個 zone 只有 \u003ccode>DMA\u003c/code> 有頁，所以任何 zone 修飾旗標在這台機器上最後都落到同一個 zone（第 1 回開頭的量測）。","cite":[{"file":"include/linux/gfp.h","abs":"/Volumes/LinuxSrc/linux/include/linux/gfp.h","has":"VM_BUG_ON((GFP_ZONE_BAD >> bit) & 1);","line":137,"approx":null}]}]},{"title":"用引用計數保證一塊只還一次","goal":"一塊記憶體只在沒有任何人使用時回到配置器，而且帶著乾淨的狀態。","problem":"同一個 page 可能同時被 page table、I/O、驅動程式使用。任何一方提早還回去，配置器就會把它發給下一個人，兩邊互相踩資料。這種 bug 爆炸的地方離出錯的地方很遠。","lead":null,"blocks":[{"type":"p","html":"每個 page 有一個 \u003ccode>_refcount\u003c/code>。\u003ccode>put_page()\u003c/code> 之類的函式減到 0 才真的釋放。核心還準備了一道\u003cb>狀態檢查\u003c/b>，有開啟時，在還回配置器前執行："},{"type":"code","file":"mm/page_alloc.c","abs":"/Volumes/LinuxSrc/linux/mm/page_alloc.c","title":"static inline bool page_expected_state(struct page *page, …)","start":1030,"end":1046,"lines":[{"n":1030,"t":"static inline bool page_expected_state(struct page *page,","off":false},{"n":1031,"t":"                    unsigned long check_flags)","off":false},{"n":1032,"t":"{","off":false},{"n":1033,"t":"    if (unlikely(atomic_read(&page->_mapcount) != -1))","off":false,"k":"m","refs":[],"state":null},{"n":1034,"t":"        return false;","off":false},{"n":1035,"t":"","off":false},{"n":1036,"t":"    if (unlikely((unsigned long)page->mapping |","off":false},{"n":1037,"t":"            page_ref_count(page) |","off":false,"k":"a","refs":[],"state":null},{"n":1038,"t":"#ifdef CONFIG_MEMCG","off":false},{"n":1039,"t":"            page->memcg_data |","off":false},{"n":1040,"t":"#endif","off":false},{"n":1041,"t":"            page_pool_page_is_pp(page) |","off":false},{"n":1042,"t":"            (page->flags.f & check_flags)))","off":false,"k":"c","refs":[],"state":null},{"n":1043,"t":"        return false;","off":false},{"n":1044,"t":"","off":false},{"n":1045,"t":"    return true;","off":false},{"n":1046,"t":"}","off":false}],"focus":{"m":1033,"a":1037,"c":1042},"note":null},{"type":"p","html":"仍被映射、\u003ccode>mapping\u003c/code> 不是 NULL、引用計數不是 0、殘留旗標，任何一項不符就視為壞頁：印出 \u003ccode>BUG: Bad page state\u003c/code>，並且\u003cb>故意不放回空閒串列\u003c/b>。寧可漏掉一頁，也不把有問題的頁再發出去。"},{"type":"p","html":"這道檢查\u003cb>預設不做\u003c/b>。以下任何一項開了才做：\u003ccode>CONFIG_DEBUG_VM\u003c/code>、開機參數 \u003ccode>check_pages=1\u003c/code>、\u003ccode>init_on_alloc\u003c/code>、\u003ccode>init_on_free\u003c/code>，或啟用 page poisoning、debug_pagealloc（只編進 kernel 不算）。本教材用的 B1、B2、B3 都沒開，所以引用計數減到 0 就直接回配置器。"},{"type":"fig","fig":{"type":"tree","id":"ref","title":"一塊記憶體的生命週期","alt":"配置、多人使用、引用歸 0。檢查沒開就直接回配置器；檢查有開才核對狀態，相符回配置器，不符就扣住","width":390,"height":410,"legend":"「檢查」是頁狀態檢查，預設沒開。","items":{"a":{"shape":"box","x":105,"y":34,"w":180,"h":50,"label":"alloc_pages()","sub":"引用 1"},"u":{"shape":"box","x":105,"y":118,"w":180,"h":50,"label":"get / put_page","sub":"多個使用者"},"z":{"shape":"box","x":105,"y":202,"w":180,"h":50,"label":"引用歸 0","sub":"最後一個放手"},"ck":{"shape":"box","x":105,"y":290,"w":180,"h":50,"label":"核對狀態","tone":"accent"},"ok":{"shape":"box","x":326,"y":202,"w":116,"h":50,"label":"回配置器","tone":"ok"},"bad":{"shape":"box","x":105,"y":376,"w":180,"h":50,"label":"Bad page state","sub":"扣住不放","tone":"red"}},"edges":{"au":{"from":"a","to":"u"},"uz":{"from":"u","to":"z"},"zo":{"from":"z","to":"ok","label":"沒開"},"zc":{"from":"z","to":"ck","label":"檢查有開"},"co":{"from":"ck","to":"ok","label":"相符"},"cb":{"from":"ck","to":"bad","label":"不符"}}}},{"type":"aside","kind":"deep","html":"\u003cp>看到 \u003ccode>Bad page state\u003c/code> 時，訊息裡的原因字串（\u003ccode>page_bad_reason()\u003c/code> 產生的）就是線索：\u003ccode>nonzero _refcount\u003c/code> 代表有人多拿沒還或重複釋放，\u003ccode>nonzero mapcount\u003c/code> 代表還掛在某個 page table 上。開 \u003ccode>CONFIG_PAGE_OWNER\u003c/code> 可以看到這頁是誰配置的。\u003c/p>","limit":null,"title":null},{"type":"conclude","html":"\u003cb>改碰 page 的程式時要守的不變量：\u003ccode>alloc_pages()\u003c/code> 和釋放成對，多一個使用者就多拿一個引用。\u003c/b>","proof":"未確認：B1 上沒有故意觸發壞頁。可以試的做法（未驗證）：用 \u003ccode>check_pages=1\u003c/code> 開機，寫 module 配一頁、把 \u003ccode>mapping\u003c/code> 填成非 NULL、最低位是 0 的值（例如 \u003ccode>(void *)0x1000\u003c/code>）再釋放，看有沒有 \u003ccode>Bad page state\u003c/code>。","cite":[{"file":"mm/page_alloc.c","abs":"/Volumes/LinuxSrc/linux/mm/page_alloc.c","has":"bad_reason = \"non-NULL mapping\";","line":1055,"approx":null}]}]},{"title":"替每個 zone 畫三條水位線","goal":"在記憶體真的用光之前就開始動作，並留一份給不能等的人。","problem":"課本的配置器在空閒清單空了的時候回失敗。核心不能這樣：回收記憶體本身要配置記憶體（例如把資料寫到磁碟），中斷裡也要配置。等用光才處理就來不及了。","lead":null,"blocks":[{"type":"p","html":"每個 zone 記三條線，用「還剩幾頁空閒」比較："},{"type":"code","file":"include/linux/mmzone.h","abs":"/Volumes/LinuxSrc/linux/include/linux/mmzone.h","title":"struct zone（節錄：前半）","start":955,"end":1173,"lines":[{"n":955,"t":"struct zone {","off":false},{"n":956,"t":"    /* Read-mostly fields */","off":false},{"n":957,"t":"","off":false},{"n":958,"t":"    /* zone watermarks, access with *_wmark_pages(zone) macros */","off":false},{"n":959,"t":"    unsigned long _watermark[NR_WMARK];","off":false,"k":"wm","refs":[],"state":null},{"n":960,"t":"    unsigned long watermark_boost;","off":false,"k":"boost","refs":[],"state":null},{"n":961,"t":"","off":false},{"n":962,"t":"    unsigned long nr_reserved_highatomic;","off":false,"k":"high","refs":[],"state":null},{"n":963,"t":"    unsigned long nr_free_highatomic;","off":false},{"n":964,"t":"","off":false},{"n":965,"t":"    /*","off":false},{"n":966,"t":"     * We don't know if the memory that we're going to allocate will be","off":false},{"n":967,"t":"     * freeable or/and it will be released eventually, so to avoid totally","off":false},{"n":968,"t":"     * wasting several GB of ram we must reserve some of the lower zone","off":false},{"n":969,"t":"     * memory (otherwise we risk to run OOM on the lower zones despite","off":false},{"n":970,"t":"     * there being tons of freeable ram on the higher zones).  This array is","off":false},{"n":971,"t":"     * recalculated at runtime if the sysctl_lowmem_reserve_ratio sysctl","off":false},{"n":972,"t":"     * changes.","off":false},{"n":973,"t":"     */","off":false},{"n":974,"t":"    long lowmem_reserve[MAX_NR_ZONES];","off":false,"k":"low","refs":[],"state":null}],"focus":{"wm":959,"boost":960,"high":962,"low":974},"note":null},{"type":"p","html":"\u003ccode>_watermark[]\u003c/code> 有四格：\u003ccode>min\u003c/code>、\u003ccode>low\u003c/code>、\u003ccode>high\u003c/code> 和 \u003ccode>promo\u003c/code>。\u003ccode>promo\u003c/code> 給分層記憶體的頁面升級用，本章只看前三條。實際比較時還會加上 \u003ccode>watermark_boost\u003c/code>，在碎片化惡化時暫時抬高。"},{"type":"p","html":"由上往下看下圖：空閒頁越少，反應越重。"},{"type":"fig","fig":{"type":"tree","id":"wm","title":"還沒用光，就先分段反應","alt":"由上到下四段：高於 high、low 到 high、min 到 low、低於 min，各有不同反應","width":390,"height":300,"legend":"越往下，空閒頁越少。高度不按比例，數字是 B1 的頁數。省略 watermark_boost。","items":{"a":{"shape":"box","x":152,"y":40,"w":100,"h":56,"label":"充足","tone":"ok"},"b":{"shape":"box","x":152,"y":112,"w":100,"h":56,"label":"偏低"},"c":{"shape":"box","x":152,"y":184,"w":100,"h":56,"label":"不足","tone":"warn"},"d":{"shape":"box","x":152,"y":256,"w":100,"h":56,"label":"保留量","tone":"red"},"lh":{"shape":"text","x":8,"y":76,"label":"high 8448","size":14,"anchor":"start"},"gh":{"shape":"bar","x":92,"y":76,"w":290,"h":2,"tone":"plain"},"gl":{"shape":"bar","x":92,"y":148,"w":290,"h":2,"tone":"plain"},"gm":{"shape":"bar","x":92,"y":220,"w":290,"h":2,"tone":"plain"},"ll":{"shape":"text","x":8,"y":148,"label":"low 7040","size":14,"anchor":"start"},"lm":{"shape":"text","x":8,"y":220,"label":"min 5632","size":14,"anchor":"start"},"a1":{"shape":"text","x":216,"y":40,"label":"kswapd 睡覺","size":14,"anchor":"start"},"b1":{"shape":"text","x":216,"y":102,"label":"醒著的 kswapd 繼續收","size":14,"anchor":"start"},"b2":{"shape":"text","x":216,"y":124,"label":"睡著的不會被叫醒","size":14,"anchor":"start"},"c1":{"shape":"text","x":216,"y":174,"label":"叫醒 kswapd","size":14,"anchor":"start"},"c2":{"shape":"text","x":216,"y":196,"label":"一般配置還拿得到","size":14,"anchor":"start"},"d1":{"shape":"text","x":216,"y":246,"label":"一般配置要自己回收","size":14,"anchor":"start"},"d2":{"shape":"text","x":216,"y":268,"label":"特定呼叫者能再往下拿","size":14,"anchor":"start"}},"edges":{},"hot":["c","d"]}},{"type":"p","html":"在「不足」那一段，快速路徑會失敗。慢路徑叫醒 kswapd，再把水位放寬到 \u003ccode>min\u003c/code>，所以一般配置還拿得到（第 4 回）。\u003ccode>low\u003c/code> 到 \u003ccode>high\u003c/code> 之間，kswapd 做什麼要看它原本是醒的還是睡的，原因在 \u003ca href=\"../13-reclaim/03-reclaim-triggers.html\">Ch13 第 3 回\u003c/a>。"},{"type":"p","html":"\u003ccode>min\u003c/code> 以下那一段就是保留量。誰能拿、拿多深，第 3 回會用實測回答。"},{"type":"aside","kind":"deep","html":"\u003cp>\u003ccode>lowmem_reserve[]\u003c/code> 解決另一個問題：可以用高位 zone 的請求，不要把低位 zone 吃光，低位 zone 留給只能用它的人。\u003ccode>nr_reserved_highatomic\u003c/code> 是留給不能睡的高 order 配置的整塊保留區。\u003c/p>","limit":null,"title":null},{"type":"conclude","html":"\u003cb>手法：用水位把「用光」這個懸崖，改成三段漸進的反應。\u003c/b>","proof":"GDB 讀到 \u003ccode>_watermark min=5632 low=7040 high=8448\u003c/code>（\u003ccode>verify/run.sh ch11-zone-b1\u003c/code>）。","cite":[{"file":"include/linux/mmzone.h","abs":"/Volumes/LinuxSrc/linux/include/linux/mmzone.h","has":"return z->_watermark[w] + z->watermark_boost;","line":1193,"approx":null}]}]}],"minutes":16,"prev":null,"nextCh":{"n":2,"title":"二的次方：切開和併回去","href":"02-buddy.html","ready":true},"toc":[{"n":1,"title":"實體記憶體先要有戶口","href":"01-describe-memory.html"},{"n":2,"title":"二的次方：切開和併回去","href":"02-buddy.html"},{"n":3,"title":"每顆 CPU 自己的小倉庫","href":"03-pcp-and-watermarks.html"},{"n":4,"title":"記憶體不夠時的升級順序","href":"04-slowpath.html"},{"n":5,"title":"小物件：兩個指標陣列","href":"05-slub-sheaves.html"},{"n":6,"title":"告訴配置器你能忍受什麼","href":"06-gfp-and-api.html"}],"meta":{"branch":"HEAD","commit":"87b69755cfd3","sha":"87b69755cfd30f028f8f8822a7f1ea88036f7d88","dirty":[],"generated":"2026-12-25 14:30","config":{"path":"/Users/robert/Desktop/linux-tutor/builds/b1/.config","hash":"fb5e04752e0cf64f"},"files":["include/linux/mmzone.h","include/asm-generic/memory_model.h","include/linux/mm_types.h","mm/page_alloc.c","include/linux/gfp.h"],"variant":"Linux 7.4（87b69755cfd3），arm64 4 KiB page，build B1：CONFIG_NUMA、CONFIG_COMPACTION、CONFIG_CMA、CONFIG_MEMCG 開啟；SLAB_FREELIST_RANDOM、SLAB_FREELIST_HARDENED、KMALLOC_PARTITION_CACHES 未開","root":"/Volumes/LinuxSrc/linux"}};
 /*__END__*/
 (function () {
 'use strict';
@@ -340,7 +1487,10 @@ function drawMemory(f, host, stateName) {
 }
 
 function drawFlow(f, host, ctx) {
-  const nodes = f.nodes, cols = Math.max(...nodes.map(n => n.col)) + 1, rows = Math.max(...nodes.map(n => n.row)) + 1;
+  // 有些圖的 col/row 從 1 開始：減掉最小值，左邊和上面才不會空一格
+  const c0 = Math.min(...f.nodes.map(n => n.col)), r0 = Math.min(...f.nodes.map(n => n.row));
+  const nodes = f.nodes.map(n => ({ ...n, col: n.col - c0, row: n.row - r0 }));
+  const cols = Math.max(...nodes.map(n => n.col + (n.span || 1))), rows = Math.max(...nodes.map(n => n.row)) + 1;
   const W = 820, padX = 12, nw = Math.min(f.nodeW || 168, (W - padX * 2) / cols - 22), nh = f.nodeH || 54, rowH = nh + (f.gapY || 46);
   const colW = (W - padX * 2) / cols, H = rows * rowH - (f.gapY || 46) + 24;
   // a node is as wide as its label needs (up to its column span), centred in its cell
@@ -438,7 +1588,7 @@ const FIGS = {}; // id -> {f, host, sel}
 function figure(f, ctx) {
   const box = document.createElement('figure'); box.className = 'fig'; box.id = 'fig-' + f.id; box.dataset.ref = f.id;
   const states = f.type === 'memory' && f.states && f.states.length > 1 ? f.states : null;
-  box.innerHTML = `<div class="ft">${f.title ? `<span class="t">${esc(f.title)}</span>` : ''}${states ? `<div class="tabs">${states.map((s, i) => `<button type="button" data-st="${esc(s.name)}" class="${i ? '' : 'on'}">${esc(s.name)}</button>`).join('')}</div>` : ''}${f.hint !== false && (states || f.type === 'flow' || f.type === 'memory') ? '<span class="fx-hint">滑過程式碼或虛線字，圖上會亮</span>' : ''}</div><div class="body"></div>${f.type === 'memory' ? '<p class="stnote"></p>' : ''}${f.caption ? `<figcaption>${f.caption}</figcaption>` : ''}`;
+  box.innerHTML = `<div class="ft">${f.title ? `<span class="t">${esc(f.title)}</span>` : ''}${['flow', 'memory', 'queue'].includes(f.type) ? '<span class="fx-swipe">可左右滑動</span>' : ''}${states ? `<div class="tabs">${states.map((s, i) => `<button type="button" data-st="${esc(s.name)}" class="${i ? '' : 'on'}">${esc(s.name)}</button>`).join('')}</div>` : ''}${f.hint !== false && (states || f.type === 'flow' || f.type === 'memory') ? '<span class="fx-hint">滑過程式碼或虛線字，圖上會亮</span>' : ''}</div><div class="body"></div>${f.type === 'memory' ? '<p class="stnote"></p>' : ''}${f.caption ? `<figcaption>${f.caption}</figcaption>` : ''}`;
   const host = $('.body', box);
   const rec = FIGS[f.id] = { f, host, box, sel: states ? states[0].name : null };
   rec.show = name => {

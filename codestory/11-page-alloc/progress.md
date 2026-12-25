@@ -241,3 +241,9 @@
   - r4：order 大於 3 又帶 `__GFP_NORETRY`（沒帶 `__GFP_THISNODE`）時，連一輪回收都不做。
   - r6：大小不超過一頁時，kmalloc 失敗就回 NULL，不改用 vmalloc。
 - 用詞（跨章審查）：「回 N」改「第 N 回」（ch01:76,85,87,118、ch03:83、ch04:16,44,52,59、ch06:88）；「搶占」改「搶佔」（ch03:44、ch05:33）；「死鎖」改「死結」（ch03:29、ch04:29、ch06:13,30,33,101,106,112）。行號會移動，用文字找。`series.json:150` 由主 agent 改。
+
+#### 補圖結果（2026-12-25）
+- 完成 18 張：sp、fol、wm、bud、frag、fb、re、seq、res、k、cp（動畫）、g、slabmem、pcsfig、barnf（動畫）、scope、mp（動畫）、dd。`ref` 由 flow 改成 tree，並標明檢查預設沒開。
+- 事實審查：沒有 P1。新手審查：1 個 P1（`mp` 的程式碼節錄讀起來像「拿到了才睡」），已把睡的那一行移進 `if` 裡並註明所屬函式。P2 已處理。
+- 正文修正：頁狀態檢查預設不做；大 order 加 NORETRY 連一輪回收都不做；停止回收重試的條件；`kvmalloc` 不超過一頁不改用 vmalloc；換 spare 不碰的是「共用的鎖」。
+- 未驗證：觸發 Bad page state 的實驗做法；claim 與 steal；mempool 耗盡。

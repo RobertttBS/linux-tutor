@@ -204,13 +204,438 @@ svg g.go{cursor:pointer}
   .hero h1{font-size:26px} .ix-hero h1{font-size:28px}
   .pn{grid-template-columns:1fr}
 }
-@media (max-width:640px){ .tbl th{min-width:4.5em} figure.fig .body{overflow-x:auto} figure.fig svg{width:auto;min-width:680px} }
+figure.fig .fx-swipe{display:none;font-size:13px;color:var(--mute)}
+@media (max-width:640px){ figure.fig .fx-swipe{display:inline} figure.fig{padding-left:7px;padding-right:7px;margin-left:-12px;margin-right:-12px} .tbl th{min-width:4.5em} figure.fig .body{overflow-x:auto} figure.fig svg{width:auto;min-width:680px} }
 @media print{ .top,nav.toc{display:none} .wrap{display:block} body{background:#fff} }
 @media (prefers-reduced-motion: reduce){
   html{scroll-behavior:auto}
   svg [data-ref]{transition:none}
 }
 /* anim / tree / timeline：播放器樣式只在用到的頁面內嵌，外觀沿用本頁的 token */
+/* anim-figure player styles. Host vars (--panel --ink --mute --line --accent --active --chg) win when defined. */
+:root {
+  --af-bg: #f6f7f9;
+  --af-panel: #ffffff;
+  --af-ink: #1c2330;
+  --af-mute: #545e6e;
+  --af-line: #dfe3ea;
+  --af-accent: #174699;
+  --af-accent-stroke: #2f6fdd;
+  --af-active: #fff3bf;
+  --af-chg: #8f6000;
+  --af-plain-fill: #f8f9fb;
+  --af-plain-stroke: #9aa4b4;
+  --af-accent-fill: #edf3fe;
+  --af-ok-fill: #ebf7ef;
+  --af-ok-stroke: #257a44;
+  --af-ok-ink: #196134;
+  --af-warn-fill: #fff7df;
+  --af-warn-stroke: #a06a00;
+  --af-warn-ink: #7a5200;
+  --af-red-fill: #c23030;
+  --af-red-stroke: #8e1f1f;
+  --af-red-ink: #ffffff;
+  --af-red-text: #a32626;
+  --af-blk-fill: #2b3340;
+  --af-blk-stroke: #1c2330;
+  --af-blk-ink: #ffffff;
+  --af-mute-fill: #f1f3f6;
+  --af-mute-stroke: #7a8494;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --af-bg: #12151b;
+    --af-panel: #1b2029;
+    --af-ink: #e4e8ef;
+    --af-mute: #9aa7ba;
+    --af-line: #2c3441;
+    --af-accent: #a8c9ff;
+    --af-accent-stroke: #6ea3ff;
+    --af-active: #3d3510;
+    --af-chg: #e8b931;
+    --af-plain-fill: #232a35;
+    --af-plain-stroke: #586477;
+    --af-accent-fill: #1b2b4a;
+    --af-ok-fill: #173124;
+    --af-ok-stroke: #4ac97a;
+    --af-ok-ink: #8de0ad;
+    --af-warn-fill: #382c10;
+    --af-warn-stroke: #e0ac22;
+    --af-warn-ink: #f7d26a;
+    --af-red-fill: #b82d2d;
+    --af-red-stroke: #e57070;
+    --af-red-ink: #ffffff;
+    --af-red-text: #ff9d9d;
+    --af-blk-fill: #090c10;
+    --af-blk-stroke: #6e7b91;
+    --af-blk-ink: #f2f5fa;
+    --af-mute-fill: #1e242e;
+    --af-mute-stroke: #6c788b;
+  }
+}
+
+:root[data-theme="dark"] {
+  --af-bg: #12151b;
+  --af-panel: #1b2029;
+  --af-ink: #e4e8ef;
+  --af-mute: #9aa7ba;
+  --af-line: #2c3441;
+  --af-accent: #a8c9ff;
+  --af-accent-stroke: #6ea3ff;
+  --af-active: #3d3510;
+  --af-chg: #e8b931;
+  --af-plain-fill: #232a35;
+  --af-plain-stroke: #586477;
+  --af-accent-fill: #1b2b4a;
+  --af-ok-fill: #173124;
+  --af-ok-stroke: #4ac97a;
+  --af-ok-ink: #8de0ad;
+  --af-warn-fill: #382c10;
+  --af-warn-stroke: #e0ac22;
+  --af-warn-ink: #f7d26a;
+  --af-red-fill: #b82d2d;
+  --af-red-stroke: #e57070;
+  --af-red-ink: #ffffff;
+  --af-red-text: #ff9d9d;
+  --af-blk-fill: #090c10;
+  --af-blk-stroke: #6e7b91;
+  --af-blk-ink: #f2f5fa;
+  --af-mute-fill: #1e242e;
+  --af-mute-stroke: #6c788b;
+}
+
+.af-fig {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 16px;
+  background: var(--panel, var(--af-panel));
+  color: var(--ink, var(--af-ink));
+  border: 1px solid var(--line, var(--af-line));
+  border-radius: 10px;
+  font: 16px/1.6 system-ui, "PingFang TC", "Noto Sans TC", sans-serif;
+  overflow-x: hidden;
+}
+
+.af-fig:focus-visible {
+  outline: 2px solid var(--accent, var(--af-accent-stroke));
+  outline-offset: 2px;
+}
+
+.af-title {
+  margin: 0 0 10px;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.af-stage {
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.af-svg {
+  display: block;
+  margin: 0 auto;
+  width: 100%;
+  height: auto;
+  font-family: system-ui, "PingFang TC", "Noto Sans TC", sans-serif;
+}
+
+.af-legend {
+  margin: 8px 0 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--mute, var(--af-mute));
+}
+
+.af-code-wrap {
+  margin: 10px 0 0;
+  border: 1px solid var(--line, var(--af-line));
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.af-cite {
+  padding: 3px 10px;
+  font: 12px/1.4 ui-monospace, Menlo, Consolas, monospace;
+  color: var(--mute, var(--af-mute));
+  border-bottom: 1px solid var(--line, var(--af-line));
+  background: var(--af-plain-fill);
+}
+
+.af-code {
+  margin: 0;
+  padding: 4px 0;
+  font: 13px/1.65 ui-monospace, Menlo, Consolas, monospace;
+  overflow-x: auto;
+  max-width: 100%;
+}
+
+.af-line {
+  display: block;
+  width: max-content;
+  min-width: 100%;
+  box-sizing: border-box;
+  padding: 0 10px;
+  border-left: 3px solid transparent;
+  white-space: pre;
+}
+
+.af-line.af-on {
+  background: var(--active, var(--af-active));
+  border-left-color: var(--chg, var(--af-chg));
+  font-weight: 600;
+}
+
+.af-cap {
+  display: grid;
+  margin: 10px 0 8px;
+  line-height: 1.65;
+}
+
+.af-cap > span {
+  grid-area: 1 / 1;
+}
+
+.af-cap-sizer {
+  visibility: hidden;
+}
+
+.af-cap-live {
+  visibility: visible;
+}
+
+.af-ctrl {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.af-btn {
+  font: inherit;
+  font-size: 14px;
+  color: var(--ink, var(--af-ink));
+  background: transparent;
+  border: 1px solid var(--line, var(--af-line));
+  border-radius: 6px;
+  padding: 4px 14px;
+  cursor: pointer;
+}
+
+.af-btn:hover:not(:disabled) {
+  border-color: var(--mute, var(--af-mute));
+}
+
+.af-btn:focus-visible {
+  outline: 2px solid var(--accent, var(--af-accent-stroke));
+  outline-offset: 2px;
+}
+
+.af-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.af-count {
+  margin-left: 4px;
+  font-size: 14px;
+  color: var(--mute, var(--af-mute));
+  font-variant-numeric: tabular-nums;
+}
+
+/* SVG shapes and tones */
+.af-arr {
+  fill: var(--mute, var(--af-mute));
+}
+
+.af-arr-hot {
+  fill: var(--chg, var(--af-chg));
+}
+
+.af-edge line {
+  stroke: var(--mute, var(--af-mute));
+  stroke-width: 2;
+}
+
+.af-edge.af-dashed line {
+  stroke-dasharray: 6 4;
+}
+
+.af-edge.af-hot line {
+  stroke: var(--chg, var(--af-chg));
+  stroke-width: 4;
+}
+
+.af-edge-label {
+  font-size: 13px;
+  font-weight: 600;
+  fill: var(--ink, var(--af-ink));
+  paint-order: stroke fill;
+  stroke: var(--panel, var(--af-panel));
+  stroke-width: 5px;
+  stroke-linejoin: round;
+}
+
+.af-edge-label.af-hot {
+  font-weight: 700;
+}
+
+.af-body {
+  stroke-width: 2;
+}
+
+.af-label {
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.af-sub {
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.af-bar-label {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.af-free-text {
+  font-weight: 600;
+  fill: var(--ink, var(--af-ink));
+}
+.af-tone-accent .af-free-text { fill: var(--af-accent); }
+.af-tone-ok .af-free-text { fill: var(--af-ok-ink); }
+.af-tone-warn .af-free-text { fill: var(--af-warn-ink); }
+.af-tone-red .af-free-text { fill: var(--af-red-text); }
+.af-tone-mute .af-free-text { fill: var(--af-mute-ink, var(--mute)); }
+
+.af-hot-ring {
+  fill: none;
+  stroke: var(--chg, var(--af-chg));
+  stroke-width: 2;
+  stroke-dasharray: 4 3;
+}
+
+.af-text-hot {
+  fill: var(--active, var(--af-active));
+  stroke: var(--chg, var(--af-chg));
+  stroke-width: 2;
+}
+
+.af-item.af-hot .af-body {
+  stroke: var(--chg, var(--af-chg));
+  stroke-width: 3.5;
+}
+
+.af-shape-vline .af-body {
+  stroke: var(--mute, var(--af-mute));
+  stroke-width: 2;
+  stroke-dasharray: 5 4;
+}
+
+.af-shape-vline.af-hot .af-body {
+  stroke: var(--chg, var(--af-chg));
+  stroke-width: 4;
+  stroke-dasharray: none;
+}
+
+/* Tones */
+.af-tone-plain .af-body {
+  fill: var(--af-plain-fill);
+  stroke: var(--af-plain-stroke);
+}
+.af-tone-plain .af-label,
+.af-tone-plain .af-sub,
+.af-tone-plain .af-bar-label {
+  fill: var(--ink, var(--af-ink));
+}
+
+.af-tone-accent .af-body {
+  fill: var(--af-accent-fill);
+  stroke: var(--af-accent-stroke);
+}
+.af-tone-accent .af-label,
+.af-tone-accent .af-sub,
+.af-tone-accent .af-bar-label {
+  fill: var(--af-accent);
+}
+
+.af-tone-ok .af-body {
+  fill: var(--af-ok-fill);
+  stroke: var(--af-ok-stroke);
+}
+.af-tone-ok .af-label,
+.af-tone-ok .af-sub,
+.af-tone-ok .af-bar-label {
+  fill: var(--af-ok-ink);
+}
+
+.af-tone-warn .af-body {
+  fill: var(--af-warn-fill);
+  stroke: var(--af-warn-stroke);
+}
+.af-tone-warn .af-label,
+.af-tone-warn .af-sub,
+.af-tone-warn .af-bar-label {
+  fill: var(--af-warn-ink);
+}
+
+.af-tone-red .af-body {
+  fill: var(--af-red-fill);
+  stroke: var(--af-red-stroke);
+}
+.af-tone-red .af-label,
+.af-tone-red .af-sub,
+.af-tone-red .af-bar-label {
+  fill: var(--af-red-ink);
+}
+
+.af-tone-black .af-body {
+  fill: var(--af-blk-fill);
+  stroke: var(--af-blk-stroke);
+}
+.af-tone-black .af-label,
+.af-tone-black .af-sub,
+.af-tone-black .af-bar-label {
+  fill: var(--af-blk-ink);
+}
+
+.af-tone-mute .af-body {
+  fill: var(--af-mute-fill);
+  stroke: var(--af-mute-stroke);
+  stroke-dasharray: 5 4;
+}
+.af-tone-mute .af-label,
+.af-tone-mute .af-sub,
+.af-tone-mute .af-bar-label {
+  fill: var(--mute, var(--af-mute));
+}
+
+/* 手機：長程式碼行自動換行，重點不會被切掉 */
+@media (max-width: 520px) {
+  .af-code {
+    font-size: 12px;
+  }
+  .af-line {
+    width: auto;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    padding-left: 26px;
+    text-indent: -16px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .af-fig, .af-fig * {
+    transition: none !important;
+    animation: none !important;
+  }
+}
 
 figure.fig .af-fig{max-width:none;overflow:visible;padding:0;border:0;background:none;--mute:var(--ink2);--chg:var(--need-ink)}
 figure.fig .af-svg{width:100%;overflow:visible}
@@ -223,9 +648,731 @@ figure.fig .af-next{border-color:var(--accent);color:var(--accent)}
 <body>
 <div class="top"><a id="home" href="index.html">⌂</a><span id="crumb"></span><span class="sp"></span><button id="theme" type="button" title="切換深淺色">◐</button></div>
 <div class="wrap" id="wrap"></div>
-<script></script>
+<script>/* 從 ~/.claude/skills/anim-figure 複製後修改；本專案以這份為準。
+   差異：mount(host, spec, {ref, onDraw}) 讓圖上的元素能跟正文互相點亮；沒有 steps 的 spec 畫成靜態圖，不顯示按鈕；
+   最後一步的播放鈕寫「重播」。
+   anim-figure player: classic script defining global AnimFigure = { mount }.
+   Also loadable in Node via require() for { stateAt, frameAt }. */
+(function (root) {
+  'use strict';
+
+  var SVG_NS = 'http://www.w3.org/2000/svg';
+  var TRANSITION_MS = 700;
+  // The line stops at the arrowhead's base, so a thick line never covers the tip.
+  var HEAD = 11, HEAD_HOT = 17, TIP_GAP = 2;
+  var figSeq = 0;
+
+  var SHAPE_DEFAULTS = {
+    circle: { r: 26, tone: 'plain' },
+    box: { w: 120, h: 44, tone: 'plain' },
+    tri: { w: 64, h: 54, tone: 'plain' },
+    bar: { w: 1, h: 24, tone: 'plain' },
+    vline: { h: 40, tone: 'plain' },
+    text: { size: 16, anchor: 'middle', tone: 'plain' },
+  };
+
+  function isWide(cp) {
+    return (
+      (cp >= 0x1100 && cp <= 0x115f) ||
+      (cp >= 0x2e80 && cp <= 0x303e) ||
+      (cp >= 0x3040 && cp <= 0xa4cf) ||
+      (cp >= 0xac00 && cp <= 0xd7a3) ||
+      (cp >= 0xf900 && cp <= 0xfaff) ||
+      (cp >= 0xfe10 && cp <= 0xfe6f) ||
+      (cp >= 0xff00 && cp <= 0xff60) ||
+      (cp >= 0xffe0 && cp <= 0xffe6) ||
+      (cp >= 0x20000 && cp <= 0x2fffd) ||
+      (cp >= 0x30000 && cp <= 0x3fffd)
+    );
+  }
+
+  function estTextWidth(text, size) {
+    var w = 0;
+    var s = String(text || '');
+    for (var i = 0; i < s.length; ) {
+      var cp = s.codePointAt(i);
+      w += isWide(cp) ? size : size * 0.58;
+      i += cp > 0xffff ? 2 : 1;
+    }
+    return w;
+  }
+
+  function clamp(v, lo, hi) {
+    return v < lo ? lo : v > hi ? hi : v;
+  }
+
+  function mix(a, b, k) {
+    return a + (b - a) * k;
+  }
+
+  function holdMs(say) {
+    return Math.max(1800, 90 * String(say || '').length);
+  }
+
+  function itemBox(it) {
+    var x = it.x, y = it.y;
+    if (it.shape === 'circle') {
+      var r = it.r;
+      return { x1: x - r, y1: y - r, x2: x + r, y2: y + r, cx: x, cy: y };
+    }
+    if (it.shape === 'box' || it.shape === 'tri') {
+      var hw = it.w / 2, hh = it.h / 2;
+      return { x1: x - hw, y1: y - hh, x2: x + hw, y2: y + hh, cx: x, cy: y };
+    }
+    if (it.shape === 'bar') {
+      var bh = it.h / 2;
+      return { x1: x, y1: y - bh, x2: x + it.w, y2: y + bh, cx: x + it.w / 2, cy: y };
+    }
+    if (it.shape === 'vline') {
+      var vh = it.h / 2;
+      return { x1: x, y1: y - vh, x2: x, y2: y + vh, cx: x, cy: y };
+    }
+    // text
+    var sz = it.size || 16;
+    var tw = estTextWidth(it.label, sz);
+    var anchor = it.anchor || 'middle';
+    var x1 = anchor === 'start' ? x : anchor === 'end' ? x - tw : x - tw / 2;
+    return {
+      x1: x1,
+      y1: y - sz * 0.5,
+      x2: x1 + tw,
+      y2: y + sz * 0.5,
+      cx: x1 + tw / 2,
+      cy: y,
+    };
+  }
+
+  // Ray from (cx, cy) along unit vector (dx, dy) against triangle edges.
+  function triBorder(it, dx, dy) {
+    var cx = it.x, cy = it.y, hw = it.w / 2, hh = it.h / 2;
+    var pts = [
+      [cx, cy - hh],
+      [cx + hw, cy + hh],
+      [cx - hw, cy + hh],
+    ];
+    var best = Infinity;
+    for (var i = 0; i < 3; i++) {
+      var p1 = pts[i], p2 = pts[(i + 1) % 3];
+      var sx = p2[0] - p1[0], sy = p2[1] - p1[1];
+      var denom = dx * sy - dy * sx;
+      if (Math.abs(denom) < 1e-9) continue;
+      var qx = p1[0] - cx, qy = p1[1] - cy;
+      var t = (qx * sy - qy * sx) / denom;
+      var u = (qx * dy - qy * dx) / denom;
+      if (t > 0 && u >= -1e-6 && u <= 1 + 1e-6 && t < best) best = t;
+    }
+    return isFinite(best) ? [cx + dx * best, cy + dy * best] : [cx, cy];
+  }
+
+  function boxBorder(b, dx, dy, pad) {
+    var hw = Math.max(0, (b.x2 - b.x1) / 2) + (pad || 0);
+    var hh = Math.max(0, (b.y2 - b.y1) / 2) + (pad || 0);
+    var tx = Math.abs(dx) > 1e-9 ? hw / Math.abs(dx) : Infinity;
+    var ty = Math.abs(dy) > 1e-9 ? hh / Math.abs(dy) : Infinity;
+    var t = Math.min(tx, ty);
+    if (!isFinite(t)) return [b.cx, b.cy];
+    return [b.cx + dx * t, b.cy + dy * t];
+  }
+
+  function borderPoint(it, dx, dy) {
+    if (it.shape === 'circle') {
+      return [it.x + dx * it.r, it.y + dy * it.r];
+    }
+    if (it.shape === 'tri') {
+      return triBorder(it, dx, dy);
+    }
+    var pad = it.shape === 'text' ? 2 : 0;
+    return boxBorder(itemBox(it), dx, dy, pad);
+  }
+
+  function stateAt(spec, stepIndex) {
+    var steps = spec.steps || [];
+    var idx = clamp(Math.floor(stepIndex), 0, Math.max(0, steps.length - 1));
+    var items = {};
+    var id;
+    for (id in spec.items) {
+      if (!Object.prototype.hasOwnProperty.call(spec.items, id)) continue;
+      var raw = spec.items[id];
+      var def = SHAPE_DEFAULTS[raw.shape] || {};
+      var it = {};
+      var k;
+      for (k in def) it[k] = def[k];
+      for (k in raw) {
+        if (Object.prototype.hasOwnProperty.call(raw, k)) it[k] = raw[k];
+      }
+      items[id] = it;
+    }
+
+    var hidden = Object.create(null);
+    if (Array.isArray(spec.hidden)) {
+      for (var h = 0; h < spec.hidden.length; h++) hidden[spec.hidden[h]] = true;
+    }
+
+    for (var s = 0; s <= idx; s++) {
+      var st = steps[s] || {};
+      if (st.set) {
+        for (id in st.set) {
+          if (!Object.prototype.hasOwnProperty.call(st.set, id) || !items[id]) continue;
+          var patch = st.set[id];
+          for (var p in patch) {
+            if (Object.prototype.hasOwnProperty.call(patch, p)) items[id][p] = patch[p];
+          }
+        }
+      }
+      if (Array.isArray(st.show)) {
+        for (var si = 0; si < st.show.length; si++) delete hidden[st.show[si]];
+      }
+      if (Array.isArray(st.hide)) {
+        for (var hi = 0; hi < st.hide.length; hi++) hidden[st.hide[hi]] = true;
+      }
+    }
+
+    for (id in items) items[id].visible = !hidden[id];
+
+    var edges = {};
+    if (spec.edges) {
+      for (id in spec.edges) {
+        if (!Object.prototype.hasOwnProperty.call(spec.edges, id)) continue;
+        var e = spec.edges[id];
+        var fromIt = items[e.from];
+        var toIt = items[e.to];
+        edges[id] = {
+          from: e.from,
+          to: e.to,
+          label: e.label,
+          dashed: !!e.dashed,
+          visible: !hidden[id] && !!(fromIt && fromIt.visible) && !!(toIt && toIt.visible),
+        };
+      }
+    }
+
+    var curStep = steps[idx] || {};
+    var hot = Array.isArray(curStep.hot) ? curStep.hot.slice() : [];
+    return {
+      step: idx,
+      say: curStep.say || '',
+      line: typeof curStep.line === 'number' ? curStep.line : null,
+      hot: hot,
+      items: items,
+      edges: edges,
+    };
+  }
+
+  var NUM_FIELDS = { x: 1, y: 1, w: 1, h: 1, r: 1, size: 1 };
+
+  function frameAt(spec, t) {
+    var steps = spec.steps || [];
+    var last = Math.max(0, steps.length - 1);
+    var ct = clamp(t, 0, last);
+    var i = Math.floor(ct);
+    var j = Math.min(i + 1, last);
+    var q = ct - i;
+    var k = q * q * (3 - 2 * q); // smoothstep
+
+    var a = stateAt(spec, i);
+    var b = stateAt(spec, j);
+    var cur = k < 0.5 ? a : b;
+    var hotSet = Object.create(null);
+    for (var hi = 0; hi < cur.hot.length; hi++) hotSet[cur.hot[hi]] = true;
+
+    var items = {};
+    var id;
+    for (id in a.items) {
+      var ai = a.items[id], bi = b.items[id], ci = k < 0.5 ? ai : bi;
+      var out = {};
+      var key;
+      for (key in ci) {
+        if (key === 'visible') continue;
+        if (NUM_FIELDS[key] && typeof ai[key] === 'number' && typeof bi[key] === 'number') {
+          out[key] = mix(ai[key], bi[key], k);
+        } else {
+          out[key] = ci[key];
+        }
+      }
+      out.opacity = mix(ai.visible ? 1 : 0, bi.visible ? 1 : 0, k);
+      out.visible = out.opacity > 0;
+      out.hot = !!hotSet[id];
+      items[id] = out;
+    }
+
+    var edges = {};
+    for (id in a.edges) {
+      var ae = a.edges[id], be = b.edges[id];
+      var op = mix(ae.visible ? 1 : 0, be.visible ? 1 : 0, k);
+      edges[id] = {
+        from: ae.from,
+        to: ae.to,
+        label: ae.label,
+        dashed: ae.dashed,
+        opacity: op,
+        visible: op > 0,
+        hot: !!hotSet[id],
+      };
+    }
+
+    return {
+      t: ct,
+      k: k,
+      step: cur.step,
+      say: cur.say,
+      line: cur.line,
+      hot: cur.hot,
+      items: items,
+      edges: edges,
+    };
+  }
+
+  function svgEl(tag, attrs, text) {
+    var node = document.createElementNS(SVG_NS, tag);
+    if (attrs) {
+      for (var k in attrs) {
+        if (attrs[k] !== undefined && attrs[k] !== null) {
+          node.setAttribute(k, String(attrs[k]));
+        }
+      }
+    }
+    if (text !== undefined && text !== null) node.textContent = String(text);
+    return node;
+  }
+
+  function htmlEl(tag, cls, text) {
+    var node = document.createElement(tag);
+    if (cls) node.className = cls;
+    if (text !== undefined && text !== null) node.textContent = String(text);
+    return node;
+  }
+
+  // 箭頭兩端與標籤中心。標籤離線的距離看方向：水平線留半個字高，垂直線留半個字寬。
+  function edgeGeom(edge, items) {
+    if (!edge.visible) return null;
+    var fIt = items[edge.from], tIt = items[edge.to];
+    if (!fIt || !tIt) return null;
+    var fb = itemBox(fIt), tb = itemBox(tIt);
+    var vx = tb.cx - fb.cx, vy = tb.cy - fb.cy;
+    var dist = Math.hypot(vx, vy);
+    if (dist < 1e-3) return null;
+    var dx = vx / dist, dy = vy / dist;
+    var p1 = borderPoint(fIt, dx, dy);
+    var p2 = borderPoint(tIt, -dx, -dy);
+    var back = (edge.hot ? HEAD_HOT : HEAD) + TIP_GAP;
+    var ex = p2[0] - dx * back;
+    var ey = p2[1] - dy * back;
+    if ((ex - p1[0]) * dx + (ey - p1[1]) * dy < 2) {
+      ex = p2[0];
+      ey = p2[1];
+    }
+    var nx = -dy, ny = dx;
+    if (ny > 0.1 || (Math.abs(ny) <= 0.1 && nx < 0)) {
+      nx = -nx;
+      ny = -ny;
+    }
+    var off = Math.abs(ny) * 12 + Math.abs(nx) * (estTextWidth(edge.label, 13) / 2 + 6);
+    return { p1: p1, ex: ex, ey: ey, lx: (p1[0] + ex) / 2 + nx * off, ly: (p1[1] + ey) / 2 + ny * off };
+  }
+
+  function renderEdge(edge, items, uid) {
+    var m = edgeGeom(edge, items);
+    if (!m) return null;
+    var p1 = m.p1, ex = m.ex, ey = m.ey;
+    var g = svgEl('g', {
+      class: 'af-edge' + (edge.hot ? ' af-hot' : '') + (edge.dashed ? ' af-dashed' : ''),
+      opacity: edge.opacity < 1 ? edge.opacity.toFixed(3) : undefined,
+    });
+    var markerId = uid + (edge.hot ? '-arr-hot' : '-arr');
+    g.appendChild(svgEl('line', {
+      x1: p1[0].toFixed(2),
+      y1: p1[1].toFixed(2),
+      x2: ex.toFixed(2),
+      y2: ey.toFixed(2),
+      'marker-end': 'url(#' + markerId + ')',
+    }));
+    if (edge.label) {
+      g.appendChild(svgEl('text', {
+        class: 'af-edge-label' + (edge.hot ? ' af-hot' : ''),
+        x: m.lx.toFixed(2),
+        y: m.ly.toFixed(2),
+        'text-anchor': 'middle',
+        'dominant-baseline': 'central',
+      }, edge.label));
+    }
+    return g;
+  }
+
+  function triPoints(x, y, hw, hh) {
+    return (
+      x.toFixed(2) + ',' + (y - hh).toFixed(2) + ' ' +
+      (x + hw).toFixed(2) + ',' + (y + hh).toFixed(2) + ' ' +
+      (x - hw).toFixed(2) + ',' + (y + hh).toFixed(2)
+    );
+  }
+
+  function renderItem(it) {
+    if (!it.visible) return null;
+    var tone = it.tone || 'plain';
+    var cls = 'af-item af-shape-' + it.shape + ' af-tone-' + tone + (it.hot ? ' af-hot' : '');
+    var g = svgEl('g', {
+      class: cls,
+      opacity: it.opacity < 1 ? it.opacity.toFixed(3) : undefined,
+    });
+    var x = it.x, y = it.y;
+
+    if (it.shape === 'circle') {
+      var r = it.r;
+      if (it.hot) {
+        g.appendChild(svgEl('circle', { class: 'af-hot-ring', cx: x, cy: y, r: r + 5 }));
+      }
+      g.appendChild(svgEl('circle', { class: 'af-body', cx: x, cy: y, r: r }));
+      if (it.label) {
+        g.appendChild(svgEl('text', {
+          class: 'af-label', x: x, y: it.sub ? y - 7 : y,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.label));
+      }
+      if (it.sub) {
+        g.appendChild(svgEl('text', {
+          class: 'af-sub', x: x, y: y + 10,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.sub));
+      }
+    } else if (it.shape === 'box') {
+      var hw = it.w / 2, hh = it.h / 2;
+      if (it.hot) {
+        g.appendChild(svgEl('rect', {
+          class: 'af-hot-ring', x: x - hw - 4.5, y: y - hh - 4.5,
+          width: it.w + 9, height: it.h + 9, rx: 10,
+        }));
+      }
+      g.appendChild(svgEl('rect', {
+        class: 'af-body', x: x - hw, y: y - hh, width: it.w, height: it.h, rx: 7,
+      }));
+      if (it.label) {
+        g.appendChild(svgEl('text', {
+          class: 'af-label', x: x, y: it.sub ? y - 9 : y,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.label));
+      }
+      if (it.sub) {
+        g.appendChild(svgEl('text', {
+          class: 'af-sub', x: x, y: y + 11,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.sub));
+      }
+    } else if (it.shape === 'tri') {
+      var thw = it.w / 2, thh = it.h / 2;
+      if (it.hot) {
+        g.appendChild(svgEl('polygon', {
+          class: 'af-hot-ring',
+          points: triPoints(x, y, thw + 6, thh + 6),
+        }));
+      }
+      g.appendChild(svgEl('polygon', {
+        class: 'af-body', points: triPoints(x, y, thw, thh),
+      }));
+      if (it.label) {
+        g.appendChild(svgEl('text', {
+          class: 'af-label', x: x, y: y + it.h * 0.16,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.label));
+      }
+    } else if (it.shape === 'bar') {
+      var bh = it.h / 2;
+      if (it.hot) {
+        g.appendChild(svgEl('rect', {
+          class: 'af-hot-ring', x: x - 3.5, y: y - bh - 3.5,
+          width: it.w + 7, height: it.h + 7, rx: 7,
+        }));
+      }
+      g.appendChild(svgEl('rect', {
+        class: 'af-body', x: x, y: y - bh, width: it.w, height: it.h, rx: 4,
+      }));
+      if (it.label) {
+        g.appendChild(svgEl('text', {
+          class: 'af-bar-label', x: x + it.w / 2, y: y,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.label));
+      }
+    } else if (it.shape === 'vline') {
+      var vh = it.h / 2;
+      g.appendChild(svgEl('line', {
+        class: 'af-body', x1: x, y1: y - vh, x2: x, y2: y + vh,
+      }));
+      if (it.label) {
+        g.appendChild(svgEl('text', {
+          class: 'af-sub', x: x, y: y - vh - 10,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.label));
+      }
+    } else if (it.shape === 'text') {
+      var sz = it.size || 16;
+      if (it.hot) {
+        var b = itemBox(it);
+        g.appendChild(svgEl('rect', {
+          class: 'af-text-hot',
+          x: b.x1 - 6, y: b.y1 - 4,
+          width: (b.x2 - b.x1) + 12, height: (b.y2 - b.y1) + 8, rx: 5,
+        }));
+      }
+      g.appendChild(svgEl('text', {
+        class: 'af-free-text',
+        x: x, y: y,
+        'font-size': sz,
+        'text-anchor': it.anchor || 'middle',
+        'dominant-baseline': 'central',
+      }, it.label || ''));
+    }
+    return g;
+  }
+
+  function mount(host, spec, opt) {
+    opt = opt || {};
+    var isStatic = !spec.steps;
+    if (isStatic) spec = Object.assign({}, spec, { steps: [{ say: '', hot: spec.hot || [] }] });
+    var uid = 'af-' + (++figSeq);
+    var steps = spec.steps || [];
+    var last = Math.max(0, steps.length - 1);
+    var still = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    host.classList.add('af-fig');
+    if (!isStatic) host.setAttribute('tabindex', '0');
+    host.setAttribute('role', 'region');
+    host.setAttribute('aria-label', spec.title || spec.alt || '');
+    host.replaceChildren();
+
+    if (spec.title) {
+      host.appendChild(htmlEl('h2', 'af-title', spec.title));
+    }
+
+    var stage = htmlEl('div', 'af-stage');
+    var svg = svgEl('svg', {
+      class: 'af-svg',
+      viewBox: '-6 -6 ' + (spec.width + 12) + ' ' + (spec.height + 12),   // 留 6 給靠邊物件的強調外框
+      role: 'img',
+      'aria-label': spec.alt || '',
+    });
+    svg.style.minWidth = (spec.width * 0.8) + 'px';
+    svg.style.maxWidth = (spec.width * 1.4) + 'px';
+
+    var defs = svgEl('defs');
+    function makeMarker(id, cls, size) {
+      var m = svgEl('marker', {
+        id: id,
+        viewBox: '0 0 10 10',
+        refX: '0',
+        refY: '5',
+        markerWidth: size,
+        markerHeight: size,
+        markerUnits: 'userSpaceOnUse',
+        orient: 'auto',
+      });
+      m.appendChild(svgEl('path', { d: 'M0 1 L10 5 L0 9 Z', class: cls }));
+      return m;
+    }
+    defs.appendChild(makeMarker(uid + '-arr', 'af-arr', HEAD));
+    defs.appendChild(makeMarker(uid + '-arr-hot', 'af-arr-hot', HEAD_HOT));
+    svg.appendChild(defs);
+
+    var scene = svgEl('g', { class: 'af-scene' });
+    svg.appendChild(scene);
+    stage.appendChild(svg);
+    host.appendChild(stage);
+
+    if (spec.legend) {
+      host.appendChild(htmlEl('p', 'af-legend', spec.legend));
+    }
+
+    var lineEls = [];
+    if (spec.code && Array.isArray(spec.code.lines) && spec.code.lines.length) {
+      var codeWrap = htmlEl('div', 'af-code-wrap');
+      if (spec.code.cite) {
+        codeWrap.appendChild(htmlEl('div', 'af-cite', spec.code.cite));
+      }
+      var pre = htmlEl('pre', 'af-code');
+      for (var li = 0; li < spec.code.lines.length; li++) {
+        var ln = htmlEl('span', 'af-line', (spec.code.lines[li] || ' ').replace(/([^\t]*)\t/g, function (m, a) { return a + '        '.slice(a.length % 8); }));
+        lineEls.push(ln);
+        pre.appendChild(ln);
+      }
+      codeWrap.appendChild(pre);
+      host.appendChild(codeWrap);
+    }
+
+    // Reserve height for longest caption using stacked CSS grid cells.
+    var cap = htmlEl('div', 'af-cap');
+    for (var ci = 0; ci < steps.length; ci++) {
+      var sizer = htmlEl('span', 'af-cap-sizer', steps[ci].say || '');
+      sizer.setAttribute('aria-hidden', 'true');
+      cap.appendChild(sizer);
+    }
+    var capLive = htmlEl('span', 'af-cap-live', '');
+    capLive.setAttribute('aria-live', 'polite');
+    cap.appendChild(capLive);
+    if (!isStatic) host.appendChild(cap);
+
+    var ctrl = htmlEl('div', 'af-ctrl');
+    var prevBtn = htmlEl('button', 'af-btn af-prev', '上一步');
+    prevBtn.type = 'button';
+    var nextBtn = htmlEl('button', 'af-btn af-next', '下一步');
+    nextBtn.type = 'button';
+    var playBtn = htmlEl('button', 'af-btn af-play', '播放');
+    playBtn.type = 'button';
+    var countEl = htmlEl('span', 'af-count', '1 / ' + steps.length);
+    ctrl.appendChild(prevBtn);
+    ctrl.appendChild(nextBtn);
+    ctrl.appendChild(playBtn);
+    ctrl.appendChild(countEl);
+    if (!isStatic) host.appendChild(ctrl);
+
+    var at = 0;
+    var curT = 0;
+    var run = 0;
+    var rafId = 0;
+    var timer = 0;
+    var playing = false;
+
+    function draw(t) {
+      var fr = frameAt(spec, t);
+      curT = fr.t;
+      var nodes = [];
+      var id, node;
+      function addItem(k) {
+        var n = renderItem(fr.items[k]);
+        if (n) { if (opt.ref) n.setAttribute('data-ref', opt.ref + k); nodes.push(n); }
+      }
+      // 沒有 label 的 box 是外框：最先畫，箭頭才不會被它蓋住。其餘物件畫在箭頭上面，蓋住接點。
+      function isFrame(it) { return it.shape === 'box' && !it.label; }
+      for (id in fr.items) if (isFrame(fr.items[id])) addItem(id);
+      for (id in fr.edges) {
+        node = renderEdge(fr.edges[id], fr.items, uid);
+        if (node) { if (opt.ref) node.setAttribute('data-ref', opt.ref + id); nodes.push(node); }
+      }
+      for (id in fr.items) if (!isFrame(fr.items[id])) addItem(id);
+      scene.replaceChildren.apply(scene, nodes);
+
+      for (var m = 0; m < lineEls.length; m++) {
+        lineEls[m].classList.toggle('af-on', fr.line === m);
+      }
+      if (capLive.textContent !== fr.say) capLive.textContent = fr.say;
+      countEl.textContent = (fr.step + 1) + ' / ' + steps.length;
+      prevBtn.disabled = fr.step <= 0;
+      nextBtn.disabled = fr.step >= last;
+      if (!playing) playBtn.textContent = fr.step >= last ? '重播' : '播放';
+      if (opt.onDraw) opt.onDraw();
+    }
+
+    function cancelAnim() {
+      run++;
+      if (rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+    }
+
+    function stop() {
+      playing = false;
+      if (timer) {
+        clearTimeout(timer);
+        timer = 0;
+      }
+      playBtn.textContent = at >= last ? '重播' : '播放';
+    }
+
+    function go(to, onDone) {
+      var target = clamp(to, 0, last);
+      var from = curT;
+      cancelAnim();
+      var myRun = run;
+      at = target;
+      if (still || target < from || target === from) {
+        draw(target);
+        if (onDone) onDone();
+        return;
+      }
+      var t0 = performance.now();
+      function tick(now) {
+        if (myRun !== run) return;
+        var p = clamp((now - t0) / TRANSITION_MS, 0, 1);
+        draw(p < 1 ? mix(from, target, p) : target);
+        if (p < 1) {
+          rafId = requestAnimationFrame(tick);
+        } else {
+          rafId = 0;
+          if (onDone) onDone();
+        }
+      }
+      rafId = requestAnimationFrame(tick);
+    }
+
+    function scheduleNext() {
+      if (!playing) return;
+      if (at >= last) {
+        stop();
+        return;
+      }
+      timer = setTimeout(function () {
+        timer = 0;
+        if (!playing) return;
+        go(at + 1, scheduleNext);
+      }, holdMs(steps[at].say));
+    }
+
+    prevBtn.addEventListener('click', function () {
+      stop();
+      go(Math.max(0, at - 1));
+    });
+    nextBtn.addEventListener('click', function () {
+      stop();
+      go(Math.min(last, at + 1));
+    });
+    playBtn.addEventListener('click', function () {
+      if (playing) {
+        stop();
+        return;
+      }
+      playing = true;
+      playBtn.textContent = '暫停';
+      if (at >= last) {
+        go(0, scheduleNext);
+      } else {
+        go(at + 1, scheduleNext);
+      }
+    });
+    host.addEventListener('keydown', function (e) {
+      if (e.altKey || e.ctrlKey || e.metaKey) return;
+      if (!host.contains(document.activeElement)) return;
+      if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        stop();
+        go(Math.max(0, at - 1));
+      } else if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        stop();
+        go(Math.min(last, at + 1));
+      }
+    });
+
+    draw(0);
+
+    return {
+      seek: function (t) {
+        stop();
+        cancelAnim();
+        var ct = clamp(Number(t) || 0, 0, last);
+        at = Math.round(ct);
+        draw(ct);
+      },
+      steps: steps.length,
+    };
+  }
+
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = { stateAt: stateAt, frameAt: frameAt, estTextWidth: estTextWidth, itemBox: itemBox, edgeGeom: edgeGeom, mount: mount };
+  } else {
+    root.AnimFigure = { mount: mount };
+  }
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+</script>
 <script>
-const D = {"v":1,"kind":"chapter","nav":{"prev":{"title":"Ch10 RCU 與 per-CPU","href":"../10-rcu-percpu/index.html"},"next":{"title":"Ch12 虛擬記憶體與 page fault","href":"../12-virtual-memory/index.html"},"viz":[{"title":"buddy 配置器：先建立畫面","href":"../../codeviz/11-page-alloc/intro.html"},{"title":"一次配置和釋放經過哪些地方","href":"../../codeviz/11-page-alloc/overview.html"},{"title":"buddy：一頁怎麼切出來，又怎麼併回去","href":"../../codeviz/11-page-alloc/buddy.html"}]},"lab":{"title":"一個開機參數，讓快取層消失","html":"\u003cp>module \u003ccode>apps/ch11-lab\u003c/code> 建一個 256 位元組的 cache，配置 1000 個物件，印出它們佔了幾個 slab，再讀 \u003ccode>/sys/kernel/slab/ch11_obj/\u003c/code>。先照原樣跑一次，再加上開機參數 \u003ccode>slab_debug=FZ,ch11_obj\u003c/code>（一致性檢查加紅區）跑一次。先猜：哪幾個數字會變？\u003c/p>\u003cpre>tools/module.sh apps/ch11-lab b1\ntools/vm.sh env MODS=apps/ch11-lab/mm11.ko TEST=apps/ch11-lab/slub.sh tools/qemu.sh b1\ntools/vm.sh env MODS=apps/ch11-lab/mm11.ko TEST=apps/ch11-lab/slub.sh tools/qemu.sh b1 \\\n  -append \"console=ttyAMA0 nokaslr panic=-1 slab_debug=FZ,ch11_obj\"\u003c/pre>\u003cp>第一行的 \u003ccode>modpost ... undefined!\u003c/code> 警告可以忽略。\u003c/p>","answer":"\u003cpre>                         原樣     slab_debug=FZ\n1000 個物件佔的 slab      63           72\n相鄰兩個物件的位址差     -256         280\nslab_size                256          280\nobjs_per_slab             16           14\nsheaf_capacity            28            0\u003c/pre>\u003cp>除錯旗標在每個物件後面加紅區和中繼資料，所以每個 slab 少放兩個。更重要的是 \u003ccode>sheaf_capacity\u003c/code> 變成 0：除錯中的 cache 不用 sheaf，每次配置和釋放都走有檢查的慢路徑。位址差從負變正，是因為原本物件是從 sheaf 陣列尾端往前拿的。\u003c/p>\u003cp>這也提醒一件事：開了 \u003ccode>slab_debug\u003c/code> 之後，某個 race 不見了，不代表它修好了。\u003c/p>"},"series":{"title":"Ch11 實體記憶體配置","subtitle":"不能睡、不能失敗、多核競爭，配置器怎麼同時滿足","count":6},"n":6,"title":"告訴配置器你能忍受什麼","predict":{"q":"持有 spinlock 時呼叫 kmalloc(64, GFP_KERNEL)。在一般的 kernel 上會發生什麼？","a":"多半什麼都沒發生，指標照樣回來。只有記憶體吃緊、真的要睡的那一次才出事。所以要靠除錯 kernel 去抓。"},"goal":"讓你看著呼叫端的環境就能選對旗標和 API。","done":"你能說出五種常用 GFP 各自少了哪些位元，知道 scope API 怎麼用，並能用 B2 抓出兩種常見錯法。","question":null,"recall":"上回說到，SLUB 把小物件的配置做成從陣列取指標。整條路上，配置器的每個決定（能不能睡、能拿多深、重試多久）都看呼叫端給的 \u003ccode>gfp_t\u003c/code>。這回換你站在呼叫端。","next":null,"verify":"\u003cp>\u003ccode>apps/ch11-lab/debug.sh\u003c/code> 依序跑 module 的三個錯誤 mode：\u003ccode>atomic_sleep\u003c/code>（spinlock 中 \u003ccode>GFP_KERNEL\u003c/code>）、\u003ccode>reclaim_loop\u003c/code>（模擬回收路徑和配置路徑互鎖）、\u003ccode>uaf\u003c/code>（\u003ccode>kfree\u003c/code> 之後讀）。\u003c/p>\u003cpre>tools/module.sh apps/ch11-lab b2\ntools/vm.sh env SMP=1 MODS=apps/ch11-lab/mm11.ko TEST=apps/ch11-lab/debug.sh tools/qemu.sh b2\u003c/pre>\u003cp>B2 上的輸出（節錄；行程號和位址每次不同）：\u003c/p>\u003cpre>BUG: sleeping function called from invalid context at include/linux/sched/mm.h:322\nin_atomic(): 1, irqs_disabled(): 0\n #0: (my_spin){+.+.}-{3:3}, at: mm11_init\n\nWARNING: possible circular locking dependency detected\ninsmod is trying to acquire lock: (my_mutex), at: mm11_init\nbut task is already holding lock: (fs_reclaim), at: mm11_init\n\nBUG: KASAN: slab-use-after-free in mm11_init\nRead of size 1 at addr ... \nAllocated by task ... / Freed by task ...\n which belongs to the cache kmalloc-64 of size 64\u003c/pre>\u003cp>B1 上同樣三個 mode 只印出 \u003ccode>returned a pointer\u003c/code>、\u003ccode>reclaim_loop done\u003c/code>、\u003ccode>uaf read done\u003c/code>。對照目標：宣告的環境和實際不符，是靠除錯 kernel 在\u003cb>沒有出事的那一次\u003c/b>抓到的。提交任何碰鎖或配置的 patch 之前，用這樣的 build 跑過。\u003c/p>","verifyFig":null,"sections":[{"title":"看懂五個常用旗標各少了什麼","goal":"看到任何一個 \u003ccode>GFP_*\u003c/code>，就知道它放棄了哪些能力。","problem":"旗標有二十幾個位元，名字看起來像優先權。用錯的後果很不對稱：太寬鬆會死鎖，太嚴會在壓力下失敗。","lead":null,"blocks":[{"type":"p","html":"常用的幾個其實是少數位元的組合。定義就在一起："},{"type":"code","file":"include/linux/gfp_types.h","abs":"/Volumes/LinuxSrc/linux/include/linux/gfp_types.h","title":"#define GFP_ATOMIC\t(__GFP_HIGH|__GFP_KSWAPD_RECLAIM)","start":370,"end":375,"lines":[{"n":370,"t":"#define GFP_ATOMIC    (__GFP_HIGH|__GFP_KSWAPD_RECLAIM)","off":false,"k":"a","refs":[],"state":null},{"n":371,"t":"#define GFP_KERNEL    (__GFP_RECLAIM | __GFP_IO | __GFP_FS)","off":false,"k":"k","refs":[],"state":null},{"n":372,"t":"#define GFP_KERNEL_ACCOUNT (GFP_KERNEL | __GFP_ACCOUNT)","off":false},{"n":373,"t":"#define GFP_NOWAIT    (__GFP_KSWAPD_RECLAIM | __GFP_NOWARN)","off":false,"k":"nw","refs":[],"state":null},{"n":374,"t":"#define GFP_NOIO    (__GFP_RECLAIM)","off":false,"k":"io","refs":[],"state":null},{"n":375,"t":"#define GFP_NOFS    (__GFP_RECLAIM | __GFP_IO)","off":false,"k":"fs","refs":[],"state":null}],"focus":{"a":370,"k":371,"nw":373,"io":374,"fs":375},"note":null},{"type":"fig","fig":{"type":"table","id":"flags","cols":["旗標","kswapd","direct reclaim","I/O","檔案系統","保留量"],"rows":[{"cells":["\u003ccode>GFP_KERNEL\u003c/code>","可","可","可","可","一般"]},{"cells":["\u003ccode>GFP_NOFS\u003c/code>","可","可","可","否","一般"]},{"cells":["\u003ccode>GFP_NOIO\u003c/code>","可","可","否","否","一般"]},{"cells":["\u003ccode>GFP_NOWAIT\u003c/code>","可","否","—","—","一般，且不印警告"]},{"cells":["\u003ccode>GFP_ATOMIC\u003c/code>","可","否","—","—","可動用保留"],"cls":"hot"}]}},{"type":"p","html":"選法只要問兩件事：現在能不能睡？睡著做回收會不會回到我自己？能睡就用 \u003ccode>GFP_KERNEL\u003c/code>。不能睡先考慮 \u003ccode>GFP_NOWAIT\u003c/code>，真的不能失敗且有道理才用 \u003ccode>GFP_ATOMIC\u003c/code>。"},{"type":"aside","kind":"deep","html":"\u003cp>\u003ccode>GFP_ATOMIC\u003c/code> 和 \u003ccode>GFP_NOWAIT\u003c/code> 都不支援 NMI；在 \u003ccode>PREEMPT_RT\u003c/code> 下，持有 \u003ccode>raw_spin_lock\u003c/code> 或 \u003ccode>preempt_disable()\u003c/code> 的區段也不支援。NMI 和類似環境用 \u003ccode>kmalloc_nolock()\u003c/code>。使用者空間觸發的配置要加 \u003ccode>__GFP_ACCOUNT\u003c/code>（\u003ccode>GFP_KERNEL_ACCOUNT\u003c/code>），算到該 cgroup。\u003c/p>","limit":null,"title":null},{"type":"conclude","html":"\u003cb>GFP 是呼叫端對環境的宣告，不是重要性的等級。\u003c/b>","proof":"\u003ccode>GFP_ATOMIC\u003c/code> 只有 \u003ccode>__GFP_HIGH|__GFP_KSWAPD_RECLAIM\u003c/code>，沒有 \u003ccode>__GFP_DIRECT_RECLAIM\u003c/code>。","cite":[{"file":"include/linux/gfp_types.h","abs":"/Volumes/LinuxSrc/linux/include/linux/gfp_types.h","has":"GFP_ATOMIC users can not sleep and need the allocation to succeed","line":306,"approx":null}]}]},{"title":"用範圍標記取代逐一修改旗標","goal":"持有檔案系統鎖的整段程式，裡面所有配置自動變成 NOFS。","problem":"檔案系統拿著自己的鎖時，回收可能回頭呼叫同一個檔案系統寫出資料，要拿同一把鎖，死鎖。問題是這段程式呼叫了很深的函式，每個配置點都要改旗標，而且其中很多是別人寫的。","lead":null,"blocks":[{"type":"p","html":"解法是在行程上掛一個旗標，配置器入口自動套用："},{"type":"code","file":"include/linux/sched/mm.h","abs":"/Volumes/LinuxSrc/linux/include/linux/sched/mm.h","title":"static inline gfp_t current_gfp_context(gfp_t flags)","start":248,"end":266,"lines":[{"n":248,"t":"static inline gfp_t current_gfp_context(gfp_t flags)","off":false},{"n":249,"t":"{","off":false},{"n":250,"t":"    unsigned int pflags = READ_ONCE(current->flags);","off":false},{"n":251,"t":"","off":false},{"n":252,"t":"    if (unlikely(pflags & (PF_MEMALLOC_NOIO | PF_MEMALLOC_NOFS | PF_MEMALLOC_PIN))) {","off":false},{"n":253,"t":"        /*","off":false},{"n":254,"t":"         * NOIO implies both NOIO and NOFS and it is a weaker context","off":false},{"n":255,"t":"         * so always make sure it makes precedence","off":false},{"n":256,"t":"         */","off":false},{"n":257,"t":"        if (pflags & PF_MEMALLOC_NOIO)","off":false},{"n":258,"t":"            flags &= ~(__GFP_IO | __GFP_FS);","off":false,"k":"io","refs":[],"state":null},{"n":259,"t":"        else if (pflags & PF_MEMALLOC_NOFS)","off":false},{"n":260,"t":"            flags &= ~__GFP_FS;","off":false,"k":"fs","refs":[],"state":null},{"n":261,"t":"","off":false},{"n":262,"t":"        if (pflags & PF_MEMALLOC_PIN)","off":false},{"n":263,"t":"            flags &= ~__GFP_MOVABLE;","off":false},{"n":264,"t":"    }","off":false},{"n":265,"t":"    return flags;","off":false},{"n":266,"t":"}","off":false}],"focus":{"io":258,"fs":260},"note":null},{"type":"p","html":"用法是成對的 save/restore。save 回傳的是這次新設上去的位元（原本就有的不算），restore 只清掉這些，所以可以巢狀。要注意：\u003ccode>NOFS\u003c/code> 解得開死鎖的前提，是回收端看到沒有 \u003ccode>__GFP_FS\u003c/code> 就不去碰那把鎖。檔案系統的回收端有做這個檢查。"},{"type":"code","file":"include/linux/sched/mm.h","abs":"/Volumes/LinuxSrc/linux/include/linux/sched/mm.h","title":"static inline unsigned memalloc_flags_save(unsigned flags)","start":332,"end":337,"lines":[{"n":332,"t":"static inline unsigned memalloc_flags_save(unsigned flags)","off":false},{"n":333,"t":"{","off":false},{"n":334,"t":"    unsigned oldflags = ~current->flags & flags;","off":false,"k":"o","refs":[],"state":null},{"n":335,"t":"    current->flags |= flags;","off":false,"k":"s","refs":[],"state":null},{"n":336,"t":"    return oldflags;","off":false},{"n":337,"t":"}","off":false}],"focus":{"o":334,"s":335},"note":null},{"type":"fig","fig":{"type":"flow","id":"scope","title":"範圍裡的每次配置都被降級","nodes":[{"id":"a","label":"nofs_save()","sub":"memalloc_ 開頭","kind":"code","col":1,"row":1},{"id":"b","label":"深處的 kmalloc","sub":"GFP_KERNEL 沒改","kind":"code","col":2,"row":1},{"id":"c","label":"current_gfp_context()","sub":"拿掉 __GFP_FS","kind":"note","col":2,"row":2},{"id":"d","label":"nofs_restore()","sub":"memalloc_ 開頭","kind":"code","col":3,"row":1}],"edges":[{"from":"a","to":"b","kind":"call"},{"from":"b","to":"c","kind":"call"},{"from":"b","to":"d","kind":"call"}]}},{"type":"aside","kind":"deep","html":"\u003cp>文件建議：標出「哪一段不能重入」，並寫一行原因，勝過到處寫 \u003ccode>GFP_NOFS\u003c/code>。自己新寫的程式不要直接用 \u003ccode>GFP_NOFS\u003c/code>/\u003ccode>GFP_NOIO\u003c/code>。\u003c/p>","limit":null,"title":null},{"type":"conclude","html":"\u003cb>手法：把限制掛在執行緒上，讓它自動傳到所有被呼叫者\u003c/b>，而不是改每個參數。","proof":"\u003ccode>__alloc_frozen_pages_noprof()\u003c/code> 在開始時呼叫 \u003ccode>gfp = current_gfp_context(gfp);\u003c/code>。","cite":[{"file":"mm/page_alloc.c","abs":"/Volumes/LinuxSrc/linux/mm/page_alloc.c","has":"gfp = current_gfp_context(gfp);","line":5487,"approx":5507}]}]},{"title":"按大小和連續性需求選 API","goal":"一眼決定用 kmalloc、slab cache、vmalloc、kvmalloc 還是直接要頁。","problem":"四種介面背後成本差很多：\u003ccode>kmalloc\u003c/code> 快而且實體連續，但大塊容易失敗；\u003ccode>vmalloc\u003c/code> 大塊容易成功，但要建 page table。","lead":null,"blocks":[{"type":"p","html":"\u003ccode>kmalloc\u003c/code> 按大小分一組預建的 cache；超過 cache 上限（8 KiB）直接向 buddy 要："},{"type":"code","file":"include/linux/slab.h","abs":"/Volumes/LinuxSrc/linux/include/linux/slab.h","title":"static __always_inline __alloc_size(1) void *_kmalloc_noprof(size_t size, gfp_t flags, kmalloc_token_t token)","start":982,"end":996,"lines":[{"n":982,"t":"static __always_inline __alloc_size(1) void *_kmalloc_noprof(size_t size, gfp_t flags, kmalloc_token_t token)","off":false},{"n":983,"t":"{","off":false},{"n":984,"t":"    if (__builtin_constant_p(size) && size) {","off":false,"k":"c","refs":[],"state":null},{"n":985,"t":"        unsigned int index;","off":false},{"n":986,"t":"","off":false},{"n":987,"t":"        if (size > KMALLOC_MAX_CACHE_SIZE)","off":false},{"n":988,"t":"            return __kmalloc_large_noprof(size, flags);","off":false,"k":"l","refs":[],"state":null},{"n":989,"t":"","off":false},{"n":990,"t":"        index = kmalloc_index(size);","off":false,"k":"idx","refs":[],"state":null},{"n":991,"t":"        return __kmalloc_cache_noprof(","off":false},{"n":992,"t":"                kmalloc_caches[kmalloc_type(flags, token)][index],","off":false},{"n":993,"t":"                flags, size);","off":false},{"n":994,"t":"    }","off":false},{"n":995,"t":"    return __kmalloc_noprof(PASS_TOKEN_PARAMS(size, token), flags);","off":false},{"n":996,"t":"}","off":false}],"focus":{"c":984,"l":988,"idx":990},"note":null},{"type":"p","html":"大小是常數時，編譯器直接選好 cache，執行期連查表都省了。要配置一個物件，新程式碼用型別化的寫法，旗標省略就是 \u003ccode>GFP_KERNEL\u003c/code>："},{"type":"code","file":"include/linux/slab.h","abs":"/Volumes/LinuxSrc/linux/include/linux/slab.h","title":"#define __alloc_objs(KMALLOC, GFP, TYPE, COUNT)","start":1087,"end":1091,"lines":[{"n":1087,"t":"#define __alloc_objs(KMALLOC, GFP, TYPE, COUNT)                \\","off":false},{"n":1088,"t":"({                                    \\","off":false},{"n":1089,"t":"    const size_t __obj_size = size_mul(sizeof(TYPE), COUNT);    \\","off":false,"k":"s","refs":[],"state":null},{"n":1090,"t":"    (TYPE *)KMALLOC(__obj_size, GFP);                \\","off":false,"k":"c","refs":[],"state":null},{"n":1091,"t":"})","off":false}],"focus":{"s":1089,"c":1090},"note":null},{"type":"p","html":"\u003ccode>size_mul()\u003c/code> 讓乘法溢位飽和而不是繞回小數字。回傳值有正確型別，不用自己寫 \u003ccode>sizeof\u003c/code>。"},{"type":"p","html":"\u003ccode>kvmalloc\u003c/code> 先試 kmalloc，失敗才 vmalloc。重點在它對第一次嘗試做的調整："},{"type":"code","file":"mm/slub.c","abs":"/Volumes/LinuxSrc/linux/mm/slub.c","title":"static gfp_t kmalloc_gfp_adjust(gfp_t flags, size_t size)","start":7104,"end":7126,"lines":[{"n":7104,"t":"static gfp_t kmalloc_gfp_adjust(gfp_t flags, size_t size)","off":false},{"n":7105,"t":"{","off":false},{"n":7106,"t":"    /*","off":false},{"n":7107,"t":"     * We want to attempt a large physically contiguous block first because","off":false},{"n":7108,"t":"     * it is less likely to fragment multiple larger blocks and therefore","off":false},{"n":7109,"t":"     * contribute to a long term fragmentation less than vmalloc fallback.","off":false},{"n":7110,"t":"     * However make sure that larger requests are not too disruptive - i.e.","off":false},{"n":7111,"t":"     * do not direct reclaim unless physically continuous memory is preferred","off":false},{"n":7112,"t":"     * (__GFP_RETRY_MAYFAIL mode). We still kick in kswapd/kcompactd to","off":false},{"n":7113,"t":"     * start working in the background","off":false},{"n":7114,"t":"     */","off":false},{"n":7115,"t":"    if (size > PAGE_SIZE) {","off":false},{"n":7116,"t":"        flags |= __GFP_NOWARN;","off":false,"k":"w","refs":[],"state":null},{"n":7117,"t":"","off":false},{"n":7118,"t":"        if (!(flags & __GFP_RETRY_MAYFAIL))","off":false},{"n":7119,"t":"            flags &= ~__GFP_DIRECT_RECLAIM;","off":false,"k":"d","refs":[],"state":null},{"n":7120,"t":"","off":false},{"n":7121,"t":"        /* nofail semantic is implemented by the vmalloc fallback */","off":false},{"n":7122,"t":"        flags &= ~__GFP_NOFAIL;","off":false},{"n":7123,"t":"    }","off":false},{"n":7124,"t":"","off":false},{"n":7125,"t":"    return flags;","off":false},{"n":7126,"t":"}","off":false}],"focus":{"w":7116,"d":7119},"note":null},{"type":"p","html":"大塊時第一次不做 direct reclaim：有後備方案就不值得花力氣。"},{"type":"fig","fig":{"type":"table","id":"api","cols":["需要","用什麼","注意"],"rows":[{"cells":["小物件、buffer","\u003ccode>kzalloc_obj()\u003c/code>、\u003ccode>kzalloc()\u003c/code>","實體連續"]},{"cells":["很多同型物件、要 ctor 或 RCU 型別安全","\u003ccode>kmem_cache_create()\u003c/code>","清理時先還完物件"]},{"cells":["可能很大、不需實體連續","\u003ccode>kvmalloc()\u003c/code> + \u003ccode>kvfree()\u003c/code>","別用在 spinlock 內"]},{"cells":["大、只在行程環境","\u003ccode>vmalloc()\u003c/code>","\u003ccode>vfree()\u003c/code> 可能睡"]},{"cells":["整頁、要自己映射或做 DMA","\u003ccode>alloc_pages()\u003c/code>、DMA API","DMA 用 \u003ccode>dma_alloc_*\u003c/code>"]},{"cells":["不能失敗、可以睡","\u003ccode>mempool\u003c/code>","庫存空了就睡著等"]},{"cells":["不能睡","事先配好；或 \u003ccode>mempool\u003c/code> 並處理 NULL","沒有「一定成功」的介面"],"cls":"hot"}]}},{"type":"aside","kind":"warn","html":"\u003cp>\u003ccode>vfree()\u003c/code> 在中斷裡被呼叫時改走 \u003ccode>vfree_atomic()\u003c/code> 延後處理。\u003ccode>vmalloc\u003c/code> 現在會先嘗試大 order 的頁，拿得到就是連續的，但\u003cb>介面不保證\u003c/b>。把 \u003ccode>vmalloc\u003c/code> 的位址拿去做 DMA 或 \u003ccode>virt_to_phys()\u003c/code> 是錯的。\u003c/p>","limit":null,"title":null},{"type":"conclude","html":"\u003cb>手法：給呼叫端按需求分級的介面，並提供「先便宜再昂貴」的組合版\u003c/b>（\u003ccode>kvmalloc\u003c/code>）。","proof":"module \u003ccode>mode=api\u003c/code>：\u003ccode>kmalloc(100)\u003c/code> 實得 128；\u003ccode>kmalloc(8193)\u003c/code> 實得 16384；\u003ccode>kmalloc(8M)\u003c/code> 回 NULL，\u003ccode>kvmalloc(8M)\u003c/code> 成功。","cite":[{"file":"Documentation/core-api/memory-allocation.rst","abs":"/Volumes/LinuxSrc/linux/Documentation/core-api/memory-allocation.rst","has":"If you are not sure whether the allocation size is too large for","line":179,"approx":null}]}]},{"title":"給不能失敗的路徑事先留一池","goal":"回收路徑上的配置，在記憶體耗盡時仍然前進得了。","problem":"把髒頁寫回磁碟要配置 I/O 請求結構。如果這時配置失敗，就無法寫出、無法回收、更沒有記憶體。\u003ccode>__GFP_NOFAIL\u003c/code> 只會原地重試，解不開這個環。","lead":null,"blocks":[{"type":"p","html":"\u003cb>mempool\u003c/b> 在平常就配好一批元素放著。要用時先走一般配置，失敗才動用庫存。保證只在旗標帶 \u003ccode>__GFP_DIRECT_RECLAIM\u003c/code>（能睡）時成立；不能睡時庫存空了就回 \u003ccode>NULL\u003c/code>，呼叫端要處理："},{"type":"code","file":"mm/mempool.c","abs":"/Volumes/LinuxSrc/linux/mm/mempool.c","title":"mempool_alloc()（節錄）","start":558,"end":595,"lines":[{"n":566,"t":"repeat_alloc:","off":false},{"gap":5},{"n":572,"t":"        element = pool->alloc(gfp_temp, pool->pool_data);","off":false,"k":"a","refs":[],"state":null},{"n":573,"t":"    }","off":false},{"n":574,"t":"","off":false},{"n":575,"t":"    if (unlikely(!element)) {","off":false},{"n":576,"t":"        /*","off":false},{"n":577,"t":"         * Try to allocate an element from the pool.","off":false},{"n":578,"t":"         *","off":false},{"n":579,"t":"         * The first pass won't have __GFP_DIRECT_RECLAIM and won't","off":false},{"n":580,"t":"         * sleep in mempool_alloc_from_pool.  Retry the allocation","off":false},{"n":581,"t":"         * with all flags set in that case.","off":false},{"n":582,"t":"         */","off":false},{"n":583,"t":"        if (!mempool_alloc_from_pool(pool, &element, 1, 0, gfp_temp)) {","off":false,"k":"p","refs":[],"state":null},{"n":584,"t":"            if (gfp_temp != gfp_mask) {","off":false},{"n":585,"t":"                gfp_temp = gfp_mask;","off":false},{"n":586,"t":"                goto repeat_alloc;","off":false},{"n":587,"t":"            }","off":false},{"n":588,"t":"            if (gfp_mask & __GFP_DIRECT_RECLAIM) {","off":false,"k":"w","refs":[],"state":null},{"n":589,"t":"                goto repeat_alloc;","off":false},{"n":590,"t":"            }","off":false},{"n":591,"t":"        }","off":false},{"n":592,"t":"    }","off":false},{"n":593,"t":"","off":false},{"n":594,"t":"    return element;","off":false}],"focus":{"a":572,"p":583,"w":588},"note":null},{"type":"p","html":"第一次嘗試的旗標刻意很弱，拿掉回收和 I/O，也禁止動保留量："},{"type":"code","file":"mm/mempool.c","abs":"/Volumes/LinuxSrc/linux/mm/mempool.c","title":"static inline gfp_t mempool_adjust_gfp(gfp_t *gfp_mask)","start":480,"end":484,"lines":[{"n":480,"t":"static inline gfp_t mempool_adjust_gfp(gfp_t *gfp_mask)","off":false},{"n":481,"t":"{","off":false},{"n":482,"t":"    *gfp_mask |= __GFP_NOMEMALLOC | __GFP_NORETRY | __GFP_NOWARN;","off":false,"k":"a","refs":[],"state":null},{"n":483,"t":"    return *gfp_mask & ~(__GFP_DIRECT_RECLAIM | __GFP_IO);","off":false,"k":"b","refs":[],"state":null},{"n":484,"t":"}","off":false}],"focus":{"a":482,"b":483},"note":null},{"type":"fig","fig":{"type":"flow","id":"mp","title":"mempool 的三層","nodes":[{"id":"n","label":"一般配置（輕量）","sub":"失敗才往右","kind":"code","col":1,"row":1},{"id":"p","label":"庫存","sub":"固定數量","kind":"mem","col":2,"row":1},{"id":"w","label":"睡著等別人還","sub":"醒來重新配置","kind":"note","col":3,"row":1}],"edges":[{"from":"n","to":"p","kind":"call"},{"from":"p","to":"w","kind":"call"}]}},{"type":"aside","kind":"warn","html":"\u003cp>保證前進的前提是「用掉的元素一定會在有限時間內還回來」。如果一個路徑需要同一個池兩個元素才能完成第一個，多個執行緒互等就卡死。block 層和檔案系統用這個手法時，池的大小是按這個前提算的。\u003c/p>","limit":null,"title":null},{"type":"conclude","html":"\u003cb>手法：用固定預留量換「保證前進」\u003c/b>，前提是呼叫端能睡、元素一定會歸還。","proof":"未確認：本章沒有實測 mempool 耗盡。可開 \u003ccode>CONFIG_FAULT_INJECTION\u003c/code> 的 \u003ccode>fail_mempool_alloc\u003c/code> 強迫走庫存。","cite":[{"file":"mm/mempool.c","abs":"/Volumes/LinuxSrc/linux/mm/mempool.c","has":"Wait for someone else to return an element to @pool, but wake","line":458,"approx":null}]}]},{"title":"讓釋放端只靠位址就找到歸屬","goal":"\u003ccode>kfree()\u003c/code> 只收一個指標，也能還到正確的地方。","problem":"\u003ccode>kfree()\u003c/code> 不收大小，也不收 cache。物件可能來自 SLUB，也可能是超過 8 KiB、直接向 buddy 要的整頁。位址本身要能回答這個問題。","lead":null,"blocks":[{"type":"p","html":"答案就是回 1 的戶口：位址換成 \u003ccode>struct page\u003c/code>，看它是不是 slab。"},{"type":"code","file":"mm/slub.c","abs":"/Volumes/LinuxSrc/linux/mm/slub.c","title":"void kfree(const void *object)","start":6909,"end":6931,"lines":[{"n":6909,"t":"void kfree(const void *object)","off":false},{"n":6910,"t":"{","off":false},{"n":6911,"t":"    struct page *page;","off":false},{"n":6912,"t":"    struct slab *slab;","off":false},{"n":6913,"t":"    struct kmem_cache *s;","off":false},{"n":6914,"t":"    void *x = (void *)object;","off":false},{"n":6915,"t":"","off":false},{"n":6916,"t":"    trace_kfree(_RET_IP_, object);","off":false},{"n":6917,"t":"","off":false},{"n":6918,"t":"    if (unlikely(ZERO_OR_NULL_PTR(object)))","off":false,"k":"z","refs":[],"state":null},{"n":6919,"t":"        return;","off":false},{"n":6920,"t":"","off":false},{"n":6921,"t":"    page = virt_to_page(object);","off":false,"k":"pg","refs":[],"state":null},{"n":6922,"t":"    slab = page_slab(page);","off":false,"k":"sl","refs":[],"state":null},{"n":6923,"t":"    if (!slab) {","off":false},{"n":6924,"t":"        /* kmalloc_nolock() doesn't support large kmalloc */","off":false},{"n":6925,"t":"        free_large_kmalloc(page, (void *)object);","off":false,"k":"big","refs":[],"state":null},{"n":6926,"t":"        return;","off":false},{"n":6927,"t":"    }","off":false},{"n":6928,"t":"","off":false},{"n":6929,"t":"    s = slab->slab_cache;","off":false},{"n":6930,"t":"    slab_free(s, slab, x, _RET_IP_);","off":false,"k":"f","refs":[],"state":null},{"n":6931,"t":"}","off":false}],"focus":{"z":6918,"pg":6921,"sl":6922,"big":6925,"f":6930},"note":null},{"type":"p","html":"\u003ccode>NULL\u003c/code> 直接返回，所以錯誤路徑不用先判斷。是 slab 就從 \u003ccode>slab-&gt;slab_cache\u003c/code> 得到 cache；不是就當大塊 \u003ccode>kmalloc\u003c/code> 釋放。"},{"type":"fig","fig":{"type":"table","id":"pair","cols":["用什麼配的","用什麼還","錯用的結果"],"rows":[{"cells":["\u003ccode>kmalloc\u003c/code>、\u003ccode>kmem_cache_alloc\u003c/code>","\u003ccode>kfree\u003c/code> / \u003ccode>kvfree\u003c/code>；cache 物件慣用 \u003ccode>kmem_cache_free\u003c/code>","—"]},{"cells":["\u003ccode>vmalloc\u003c/code>","\u003ccode>vfree\u003c/code> / \u003ccode>kvfree\u003c/code>","用 \u003ccode>kfree\u003c/code> 會找錯歸屬"],"cls":"hot"},{"cells":["\u003ccode>kvmalloc\u003c/code>","\u003ccode>kvfree\u003c/code>","同上"]},{"cells":["\u003ccode>alloc_pages\u003c/code>","\u003ccode>__free_pages\u003c/code>（同一個 order）","order 不同會留下或多還頁"]}]}},{"type":"aside","kind":"deep","html":"\u003cp>錯誤路徑的常見寫法是 \u003ccode>goto\u003c/code> 依配置的反順序釋放；新程式碼也可以用 \u003ccode>__free(kfree)\u003c/code> 這類 scope 清理標記，讓變數離開作用域時自動釋放。重複釋放和用完還讀，用 B2 的 KASAN 抓（見下一節）。\u003c/p>","limit":null,"title":null},{"type":"conclude","html":"\u003cb>手法：讓中繼資料可以由位址推出\u003c/b>，釋放介面就不必讓呼叫端記帳。","proof":"module \u003ccode>mode=api\u003c/code> 對 \u003ccode>kmalloc\u003c/code>、\u003ccode>vmalloc\u003c/code>、\u003ccode>kvmalloc\u003c/code> 的結果一律用 \u003ccode>kvfree()\u003c/code>，沒有任何告警。","cite":[{"file":"mm/slub.c","abs":"/Volumes/LinuxSrc/linux/mm/slub.c","has":"/* kmalloc_nolock() doesn't support large kmalloc */","line":6924,"approx":null}]}]},{"title":"用除錯核心抓出寫錯的旗標","goal":"在沒有發生死鎖的那一次，就抓到會死鎖的寫法。","problem":"錯的旗標平常完全正常。只有記憶體剛好吃緊、剛好走到回收、剛好回收到同一把鎖時才出事。靠測試幾乎碰不到。","lead":null,"blocks":[{"type":"p","html":"兩個檢查點掛在每次配置的入口，和回收有沒有真的發生無關："},{"type":"code","file":"include/linux/sched/mm.h","abs":"/Volumes/LinuxSrc/linux/include/linux/sched/mm.h","title":"static inline void might_alloc(gfp_t gfp_mask)","start":314,"end":323,"lines":[{"n":314,"t":"static inline void might_alloc(gfp_t gfp_mask)","off":false},{"n":315,"t":"{","off":false},{"n":316,"t":"    fs_reclaim_acquire(gfp_mask);","off":false,"k":"a","refs":[],"state":null},{"n":317,"t":"    fs_reclaim_release(gfp_mask);","off":false,"k":"r","refs":[],"state":null},{"n":318,"t":"","off":false},{"n":319,"t":"    if (current->flags & PF_MEMALLOC)","off":false},{"n":320,"t":"        return;","off":false},{"n":321,"t":"","off":false},{"n":322,"t":"    might_sleep_if(gfpflags_allow_blocking(gfp_mask));","off":false,"k":"s","refs":[],"state":null},{"n":323,"t":"}","off":false}],"focus":{"a":316,"r":317,"s":322},"note":null},{"type":"p","html":"第一個向 lockdep 假裝「這裡會拿 \u003ccode>fs_reclaim\u003c/code> 這把虛擬鎖」，於是任何「回收時會拿的鎖」和「配置時手上的鎖」之間的循環都看得到。第二個在不能睡的環境配置可睡記憶體時告警。"},{"type":"fig","fig":{"type":"flow","id":"dd","title":"lockdep 推出的死鎖環","nodes":[{"id":"m","label":"my_mutex","kind":"mem","col":1,"row":1},{"id":"f","label":"fs_reclaim","sub":"虛擬鎖","kind":"note","col":3,"row":1},{"id":"a","label":"路徑 A","sub":"持 mutex 時 kmalloc","kind":"code","col":2,"row":1},{"id":"b","label":"路徑 B","sub":"回收中拿 mutex","kind":"code","col":2,"row":2}],"edges":[{"from":"m","to":"a","kind":"data"},{"from":"a","to":"f","kind":"call","label":"回收"},{"from":"f","to":"b","kind":"call"},{"from":"b","to":"m","kind":"back","label":"要 mutex"}]}},{"type":"aside","kind":"warn","html":"\u003cp>修法不是改用 \u003ccode>GFP_ATOMIC\u003c/code>（那只是把死鎖換成偶發失敗）。通常是：在拿鎖前先配好；或讓回收端改用 trylock，或檢查 \u003ccode>sc-&gt;gfp_mask\u003c/code> 後放棄。\u003ccode>memalloc_nofs_save()\u003c/code> 單獨用不夠：它讓 lockdep 安靜，但直接回收仍會呼叫 shrinker，回收端不檢查旗標的話死鎖還在。\u003ccode>memalloc_noreclaim_save()\u003c/code> 也不是修法：範圍內的配置不看水位、能吃光保留量。\u003c/p>","limit":null,"title":null},{"type":"conclude","html":"\u003cb>手法：讓檢查對「可能發生」的路徑生效\u003c/b>，不必真的走到。寫 driver 時用除錯 kernel 跑一次錯誤路徑。","proof":"B2 上兩個錯法都被抓到，B1 上一個字都沒有（見驗收）。","cite":[{"file":"include/linux/sched/mm.h","abs":"/Volumes/LinuxSrc/linux/include/linux/sched/mm.h","has":"Similar to might_sleep() and other annotations, this can be used in functions","line":310,"approx":null}]}]}],"minutes":14,"prev":{"n":5,"title":"小物件：兩個指標陣列","href":"05-slub-sheaves.html","ready":true},"nextCh":null,"toc":[{"n":1,"title":"實體記憶體先要有戶口","href":"01-describe-memory.html"},{"n":2,"title":"二的次方：切開和併回去","href":"02-buddy.html"},{"n":3,"title":"每顆 CPU 自己的小倉庫","href":"03-pcp-and-watermarks.html"},{"n":4,"title":"記憶體不夠時的升級順序","href":"04-slowpath.html"},{"n":5,"title":"小物件：兩個指標陣列","href":"05-slub-sheaves.html"},{"n":6,"title":"告訴配置器你能忍受什麼","href":"06-gfp-and-api.html"}],"meta":{"branch":"HEAD","commit":"87b69755cfd3","sha":"87b69755cfd30f028f8f8822a7f1ea88036f7d88","dirty":[],"generated":"2026-12-25 09:47","config":{"path":"/Users/robert/Desktop/linux-tutor/builds/b1/.config","hash":"fb5e04752e0cf64f"},"files":["include/linux/gfp_types.h","include/linux/sched/mm.h","include/linux/slab.h","mm/slub.c","mm/mempool.c"],"variant":"Linux 7.4（87b69755cfd3），arm64 4 KiB page，build B1：CONFIG_NUMA、CONFIG_COMPACTION、CONFIG_CMA、CONFIG_MEMCG 開啟；SLAB_FREELIST_RANDOM、SLAB_FREELIST_HARDENED、KMALLOC_PARTITION_CACHES 未開","root":"/Volumes/LinuxSrc/linux"}};
+const D = {"v":1,"kind":"chapter","nav":{"prev":{"title":"Ch10 RCU 與 per-CPU","href":"../10-rcu-percpu/index.html"},"next":{"title":"Ch12 虛擬記憶體與 page fault","href":"../12-virtual-memory/index.html"},"viz":[{"title":"buddy 配置器：先建立畫面","href":"../../codeviz/11-page-alloc/intro.html"},{"title":"一次配置和釋放經過哪些地方","href":"../../codeviz/11-page-alloc/overview.html"},{"title":"buddy：一頁怎麼切出來，又怎麼併回去","href":"../../codeviz/11-page-alloc/buddy.html"}]},"lab":{"title":"一個開機參數，讓快取層消失","html":"\u003cp>module \u003ccode>apps/ch11-lab\u003c/code> 建一個 256 位元組的 cache，配置 1000 個物件，印出它們佔了幾個 slab，再讀 \u003ccode>/sys/kernel/slab/ch11_obj/\u003c/code>。先照原樣跑一次，再加上開機參數 \u003ccode>slab_debug=FZ,ch11_obj\u003c/code>（一致性檢查加紅區）跑一次。先猜：哪幾個數字會變？\u003c/p>\u003cpre>tools/module.sh apps/ch11-lab b1\ntools/vm.sh env MODS=apps/ch11-lab/mm11.ko TEST=apps/ch11-lab/slub.sh tools/qemu.sh b1\ntools/vm.sh env MODS=apps/ch11-lab/mm11.ko TEST=apps/ch11-lab/slub.sh tools/qemu.sh b1 \\\n  -append \"console=ttyAMA0 nokaslr panic=-1 slab_debug=FZ,ch11_obj\"\u003c/pre>\u003cp>第一行的 \u003ccode>modpost ... undefined!\u003c/code> 警告可以忽略。\u003c/p>","answer":"\u003cpre>                         原樣     slab_debug=FZ\n1000 個物件佔的 slab      63           72\n相鄰兩個物件的位址差     -256         280\nslab_size                256          280\nobjs_per_slab             16           14\nsheaf_capacity            28            0\u003c/pre>\u003cp>除錯旗標在每個物件後面加紅區和中繼資料，所以每個 slab 少放兩個。更重要的是 \u003ccode>sheaf_capacity\u003c/code> 變成 0：除錯中的 cache 不用 sheaf，每次配置和釋放都走有檢查的慢路徑。位址差從負變正，是因為原本物件是從 sheaf 陣列尾端往前拿的。\u003c/p>\u003cp>這也提醒一件事：開了 \u003ccode>slab_debug\u003c/code> 之後，某個 race 不見了，不代表它修好了。\u003c/p>"},"series":{"title":"Ch11 實體記憶體配置","subtitle":"不能睡、不能失敗、多核競爭，配置器怎麼同時滿足","count":6},"n":6,"title":"告訴配置器你能忍受什麼","predict":{"q":"持有 spinlock 時呼叫 kmalloc(64, GFP_KERNEL)。在一般的 kernel 上會發生什麼？","a":"多半什麼都沒發生，指標照樣回來。只有記憶體吃緊、真的要睡的那一次才出事。所以要靠除錯 kernel 去抓。"},"goal":"讓你看著呼叫端的環境就能選對旗標和 API。","done":"你能說出五種常用 GFP 各自少了哪些位元，知道 scope API 怎麼用，並能用 B2 抓出兩種常見錯法。","question":null,"recall":"上回說到，SLUB 把小物件的配置做成從陣列取指標。整條路上，配置器的每個決定（能不能睡、能拿多深、重試多久）都看呼叫端給的 \u003ccode>gfp_t\u003c/code>。這回換你站在呼叫端。","next":null,"verify":"\u003cp>\u003ccode>apps/ch11-lab/debug.sh\u003c/code> 依序跑 module 的三個錯誤 mode：\u003ccode>atomic_sleep\u003c/code>（spinlock 中 \u003ccode>GFP_KERNEL\u003c/code>）、\u003ccode>reclaim_loop\u003c/code>（模擬回收路徑和配置路徑互鎖）、\u003ccode>uaf\u003c/code>（\u003ccode>kfree\u003c/code> 之後讀）。\u003c/p>\u003cpre>tools/module.sh apps/ch11-lab b2\ntools/vm.sh env SMP=1 MODS=apps/ch11-lab/mm11.ko TEST=apps/ch11-lab/debug.sh tools/qemu.sh b2\u003c/pre>\u003cp>B2 上的輸出（節錄；行程號和位址每次不同）：\u003c/p>\u003cpre>BUG: sleeping function called from invalid context at include/linux/sched/mm.h:322\nin_atomic(): 1, irqs_disabled(): 0\n #0: (my_spin){+.+.}-{3:3}, at: mm11_init\n\nWARNING: possible circular locking dependency detected\ninsmod is trying to acquire lock: (my_mutex), at: mm11_init\nbut task is already holding lock: (fs_reclaim), at: mm11_init\n\nBUG: KASAN: slab-use-after-free in mm11_init\nRead of size 1 at addr ... \nAllocated by task ... / Freed by task ...\n which belongs to the cache kmalloc-64 of size 64\u003c/pre>\u003cp>B1 上同樣三個 mode 只印出 \u003ccode>returned a pointer\u003c/code>、\u003ccode>reclaim_loop done\u003c/code>、\u003ccode>uaf read done\u003c/code>。對照目標：宣告的環境和實際不符，是靠除錯 kernel 在\u003cb>沒有出事的那一次\u003c/b>抓到的。提交任何碰鎖或配置的 patch 之前，用這樣的 build 跑過。\u003c/p>","verifyFig":null,"sections":[{"title":"看懂五個常用旗標各少了什麼","goal":"看到任何一個 \u003ccode>GFP_*\u003c/code>，就知道它放棄了哪些能力。","problem":"旗標有二十幾個位元，名字看起來像優先權。用錯的後果很不對稱：太寬鬆會死結，太嚴會在壓力下失敗。","lead":null,"blocks":[{"type":"p","html":"常用的幾個其實是少數位元的組合。定義就在一起："},{"type":"code","file":"include/linux/gfp_types.h","abs":"/Volumes/LinuxSrc/linux/include/linux/gfp_types.h","title":"#define GFP_ATOMIC\t(__GFP_HIGH|__GFP_KSWAPD_RECLAIM)","start":370,"end":375,"lines":[{"n":370,"t":"#define GFP_ATOMIC    (__GFP_HIGH|__GFP_KSWAPD_RECLAIM)","off":false,"k":"a","refs":[],"state":null},{"n":371,"t":"#define GFP_KERNEL    (__GFP_RECLAIM | __GFP_IO | __GFP_FS)","off":false,"k":"k","refs":[],"state":null},{"n":372,"t":"#define GFP_KERNEL_ACCOUNT (GFP_KERNEL | __GFP_ACCOUNT)","off":false},{"n":373,"t":"#define GFP_NOWAIT    (__GFP_KSWAPD_RECLAIM | __GFP_NOWARN)","off":false,"k":"nw","refs":[],"state":null},{"n":374,"t":"#define GFP_NOIO    (__GFP_RECLAIM)","off":false,"k":"io","refs":[],"state":null},{"n":375,"t":"#define GFP_NOFS    (__GFP_RECLAIM | __GFP_IO)","off":false,"k":"fs","refs":[],"state":null}],"focus":{"a":370,"k":371,"nw":373,"io":374,"fs":375},"note":null},{"type":"fig","fig":{"type":"table","id":"flags","cols":["旗標","kswapd","direct reclaim","I/O","檔案系統","保留量"],"rows":[{"cells":["\u003ccode>GFP_KERNEL\u003c/code>","可","可","可","可","一般"]},{"cells":["\u003ccode>GFP_NOFS\u003c/code>","可","可","可","否","一般"]},{"cells":["\u003ccode>GFP_NOIO\u003c/code>","可","可","否","否","一般"]},{"cells":["\u003ccode>GFP_NOWAIT\u003c/code>","可","否","—","—","一般，且不印警告"]},{"cells":["\u003ccode>GFP_ATOMIC\u003c/code>","可","否","—","—","可動用保留"],"cls":"hot"}]}},{"type":"p","html":"選法只要問兩件事：現在能不能睡？睡著做回收會不會回到我自己？能睡就用 \u003ccode>GFP_KERNEL\u003c/code>。不能睡先考慮 \u003ccode>GFP_NOWAIT\u003c/code>，真的不能失敗且有道理才用 \u003ccode>GFP_ATOMIC\u003c/code>。"},{"type":"aside","kind":"deep","html":"\u003cp>\u003ccode>GFP_ATOMIC\u003c/code> 和 \u003ccode>GFP_NOWAIT\u003c/code> 都不支援 NMI；在 \u003ccode>PREEMPT_RT\u003c/code> 下，持有 \u003ccode>raw_spin_lock\u003c/code> 或 \u003ccode>preempt_disable()\u003c/code> 的區段也不支援。NMI 和類似環境用 \u003ccode>kmalloc_nolock()\u003c/code>。使用者空間觸發的配置要加 \u003ccode>__GFP_ACCOUNT\u003c/code>（\u003ccode>GFP_KERNEL_ACCOUNT\u003c/code>），算到該 cgroup。\u003c/p>","limit":null,"title":null},{"type":"conclude","html":"\u003cb>GFP 是呼叫端對環境的宣告，不是重要性的等級。\u003c/b>","proof":"\u003ccode>GFP_ATOMIC\u003c/code> 只有 \u003ccode>__GFP_HIGH|__GFP_KSWAPD_RECLAIM\u003c/code>，沒有 \u003ccode>__GFP_DIRECT_RECLAIM\u003c/code>。","cite":[{"file":"include/linux/gfp_types.h","abs":"/Volumes/LinuxSrc/linux/include/linux/gfp_types.h","has":"GFP_ATOMIC users can not sleep and need the allocation to succeed","line":306,"approx":null}]}]},{"title":"用範圍標記取代逐一修改旗標","goal":"持有檔案系統鎖的整段程式，裡面所有配置自動變成 NOFS。","problem":"檔案系統拿著自己的鎖時，回收可能回頭呼叫同一個檔案系統寫出資料，要拿同一把鎖，死結。問題是這段程式呼叫了很深的函式，每個配置點都要改旗標，而且其中很多是別人寫的。","lead":null,"blocks":[{"type":"p","html":"解法是在行程上掛一個旗標，配置器入口自動套用："},{"type":"code","file":"include/linux/sched/mm.h","abs":"/Volumes/LinuxSrc/linux/include/linux/sched/mm.h","title":"static inline gfp_t current_gfp_context(gfp_t flags)","start":248,"end":266,"lines":[{"n":248,"t":"static inline gfp_t current_gfp_context(gfp_t flags)","off":false},{"n":249,"t":"{","off":false},{"n":250,"t":"    unsigned int pflags = READ_ONCE(current->flags);","off":false},{"n":251,"t":"","off":false},{"n":252,"t":"    if (unlikely(pflags & (PF_MEMALLOC_NOIO | PF_MEMALLOC_NOFS | PF_MEMALLOC_PIN))) {","off":false},{"n":253,"t":"        /*","off":false},{"n":254,"t":"         * NOIO implies both NOIO and NOFS and it is a weaker context","off":false},{"n":255,"t":"         * so always make sure it makes precedence","off":false},{"n":256,"t":"         */","off":false},{"n":257,"t":"        if (pflags & PF_MEMALLOC_NOIO)","off":false},{"n":258,"t":"            flags &= ~(__GFP_IO | __GFP_FS);","off":false,"k":"io","refs":[],"state":null},{"n":259,"t":"        else if (pflags & PF_MEMALLOC_NOFS)","off":false},{"n":260,"t":"            flags &= ~__GFP_FS;","off":false,"k":"fs","refs":[],"state":null},{"n":261,"t":"","off":false},{"n":262,"t":"        if (pflags & PF_MEMALLOC_PIN)","off":false},{"n":263,"t":"            flags &= ~__GFP_MOVABLE;","off":false},{"n":264,"t":"    }","off":false},{"n":265,"t":"    return flags;","off":false},{"n":266,"t":"}","off":false}],"focus":{"io":258,"fs":260},"note":null},{"type":"p","html":"用法是成對的 save/restore。save 回傳的是這次新設上去的位元（原本就有的不算），restore 只清掉這些，所以可以巢狀。要注意：\u003ccode>NOFS\u003c/code> 解得開死結的前提，是回收端看到沒有 \u003ccode>__GFP_FS\u003c/code> 就不去碰那把鎖。檔案系統的回收端有做這個檢查。"},{"type":"code","file":"include/linux/sched/mm.h","abs":"/Volumes/LinuxSrc/linux/include/linux/sched/mm.h","title":"static inline unsigned memalloc_flags_save(unsigned flags)","start":332,"end":337,"lines":[{"n":332,"t":"static inline unsigned memalloc_flags_save(unsigned flags)","off":false},{"n":333,"t":"{","off":false},{"n":334,"t":"    unsigned oldflags = ~current->flags & flags;","off":false,"k":"o","refs":[],"state":null},{"n":335,"t":"    current->flags |= flags;","off":false,"k":"s","refs":[],"state":null},{"n":336,"t":"    return oldflags;","off":false},{"n":337,"t":"}","off":false}],"focus":{"o":334,"s":335},"note":null},{"type":"p","html":"下圖由左到右是同一個 task 的四次配置。看中間兩次：呼叫端寫的一樣，配置器實際用的卻不同。"},{"type":"fig","fig":{"type":"timeline","id":"scope","title":"標記開著的期間，這個 task 的配置都拿掉 FS","alt":"save 到 restore 之間的兩次配置都被拿掉 FS，範圍外的兩次不變","width":390,"height":218,"legend":"時間往右，不按比例。FS 是「可以呼叫檔案系統」那一項，也就是 __GFP_FS。","items":{"l1":{"shape":"text","x":8,"y":16,"label":"這個 task 的 NOFS 標記","size":14,"anchor":"start"},"m":{"shape":"bar","x":98,"y":42,"w":195,"h":28,"label":"開著","tone":"accent"},"l2":{"shape":"text","x":8,"y":84,"label":"寫的旗標","size":14,"anchor":"start"},"a":{"shape":"bar","x":4,"y":110,"w":88,"h":28,"label":"GFP_KERNEL","tone":"plain"},"b":{"shape":"bar","x":103,"y":110,"w":90,"h":28,"label":"GFP_KERNEL","tone":"plain"},"c":{"shape":"bar","x":198,"y":110,"w":90,"h":28,"label":"GFP_KERNEL","tone":"plain"},"d":{"shape":"bar","x":298,"y":110,"w":88,"h":28,"label":"GFP_KERNEL","tone":"plain"},"l3":{"shape":"text","x":8,"y":152,"label":"實際用的","size":14,"anchor":"start"},"A":{"shape":"bar","x":4,"y":178,"w":88,"h":28,"label":"不變","tone":"ok"},"Bb":{"shape":"bar","x":103,"y":178,"w":90,"h":28,"label":"拿掉 FS","tone":"warn"},"C":{"shape":"bar","x":198,"y":178,"w":90,"h":28,"label":"拿掉 FS","tone":"warn"},"D":{"shape":"bar","x":298,"y":178,"w":88,"h":28,"label":"不變","tone":"ok"},"v1":{"shape":"vline","x":98,"y":113,"h":170},"v2":{"shape":"vline","x":293,"y":113,"h":170},"s1":{"shape":"text","x":98,"y":208,"label":"save","size":14},"s2":{"shape":"text","x":293,"y":208,"label":"restore","size":14}},"edges":{},"hot":["Bb","C"]}},{"type":"p","html":"左邊的虛線是 \u003ccode>memalloc_nofs_save()\u003c/code>，右邊是 \u003ccode>memalloc_nofs_restore()\u003c/code>。中間的配置不管藏在多深的函式裡，都不用改。"},{"type":"aside","kind":"deep","html":"\u003cp>文件建議：標出「哪一段不能重入」，並寫一行原因，勝過到處寫 \u003ccode>GFP_NOFS\u003c/code>。自己新寫的程式不要直接用 \u003ccode>GFP_NOFS\u003c/code>/\u003ccode>GFP_NOIO\u003c/code>。\u003c/p>","limit":null,"title":null},{"type":"conclude","html":"\u003cb>手法：把限制掛在執行緒上，讓它自動傳到所有被呼叫者\u003c/b>，而不是改每個參數。","proof":"\u003ccode>__alloc_frozen_pages_noprof()\u003c/code> 在開始時呼叫 \u003ccode>gfp = current_gfp_context(gfp);\u003c/code>。","cite":[{"file":"mm/page_alloc.c","abs":"/Volumes/LinuxSrc/linux/mm/page_alloc.c","has":"gfp = current_gfp_context(gfp);","line":5487,"approx":5507}]}]},{"title":"按大小和連續性需求選 API","goal":"一眼決定用 kmalloc、slab cache、vmalloc、kvmalloc 還是直接要頁。","problem":"四種介面背後成本差很多：\u003ccode>kmalloc\u003c/code> 快而且實體連續，但大塊容易失敗；\u003ccode>vmalloc\u003c/code> 大塊容易成功，但要建 page table。","lead":null,"blocks":[{"type":"p","html":"\u003ccode>kmalloc\u003c/code> 按大小分一組預建的 cache；超過 cache 上限（8 KiB）直接向 buddy 要："},{"type":"code","file":"include/linux/slab.h","abs":"/Volumes/LinuxSrc/linux/include/linux/slab.h","title":"static __always_inline __alloc_size(1) void *_kmalloc_noprof(size_t size, gfp_t flags, kmalloc_token_t token)","start":982,"end":996,"lines":[{"n":982,"t":"static __always_inline __alloc_size(1) void *_kmalloc_noprof(size_t size, gfp_t flags, kmalloc_token_t token)","off":false},{"n":983,"t":"{","off":false},{"n":984,"t":"    if (__builtin_constant_p(size) && size) {","off":false,"k":"c","refs":[],"state":null},{"n":985,"t":"        unsigned int index;","off":false},{"n":986,"t":"","off":false},{"n":987,"t":"        if (size > KMALLOC_MAX_CACHE_SIZE)","off":false},{"n":988,"t":"            return __kmalloc_large_noprof(size, flags);","off":false,"k":"l","refs":[],"state":null},{"n":989,"t":"","off":false},{"n":990,"t":"        index = kmalloc_index(size);","off":false,"k":"idx","refs":[],"state":null},{"n":991,"t":"        return __kmalloc_cache_noprof(","off":false},{"n":992,"t":"                kmalloc_caches[kmalloc_type(flags, token)][index],","off":false},{"n":993,"t":"                flags, size);","off":false},{"n":994,"t":"    }","off":false},{"n":995,"t":"    return __kmalloc_noprof(PASS_TOKEN_PARAMS(size, token), flags);","off":false},{"n":996,"t":"}","off":false}],"focus":{"c":984,"l":988,"idx":990},"note":null},{"type":"p","html":"大小是常數時，編譯器直接選好 cache，執行期連查表都省了。要配置一個物件，新程式碼用型別化的寫法，旗標省略就是 \u003ccode>GFP_KERNEL\u003c/code>："},{"type":"code","file":"include/linux/slab.h","abs":"/Volumes/LinuxSrc/linux/include/linux/slab.h","title":"#define __alloc_objs(KMALLOC, GFP, TYPE, COUNT)","start":1087,"end":1091,"lines":[{"n":1087,"t":"#define __alloc_objs(KMALLOC, GFP, TYPE, COUNT)                \\","off":false},{"n":1088,"t":"({                                    \\","off":false},{"n":1089,"t":"    const size_t __obj_size = size_mul(sizeof(TYPE), COUNT);    \\","off":false,"k":"s","refs":[],"state":null},{"n":1090,"t":"    (TYPE *)KMALLOC(__obj_size, GFP);                \\","off":false,"k":"c","refs":[],"state":null},{"n":1091,"t":"})","off":false}],"focus":{"s":1089,"c":1090},"note":null},{"type":"p","html":"\u003ccode>size_mul()\u003c/code> 讓乘法溢位飽和而不是繞回小數字。回傳值有正確型別，不用自己寫 \u003ccode>sizeof\u003c/code>。"},{"type":"p","html":"\u003ccode>kvmalloc\u003c/code> 先試 kmalloc，失敗才 vmalloc。大小不超過一頁時，失敗就回 \u003ccode>NULL\u003c/code>，不改用 vmalloc。重點在它對第一次嘗試做的調整："},{"type":"code","file":"mm/slub.c","abs":"/Volumes/LinuxSrc/linux/mm/slub.c","title":"static gfp_t kmalloc_gfp_adjust(gfp_t flags, size_t size)","start":7104,"end":7126,"lines":[{"n":7104,"t":"static gfp_t kmalloc_gfp_adjust(gfp_t flags, size_t size)","off":false},{"n":7105,"t":"{","off":false},{"n":7106,"t":"    /*","off":false},{"n":7107,"t":"     * We want to attempt a large physically contiguous block first because","off":false},{"n":7108,"t":"     * it is less likely to fragment multiple larger blocks and therefore","off":false},{"n":7109,"t":"     * contribute to a long term fragmentation less than vmalloc fallback.","off":false},{"n":7110,"t":"     * However make sure that larger requests are not too disruptive - i.e.","off":false},{"n":7111,"t":"     * do not direct reclaim unless physically continuous memory is preferred","off":false},{"n":7112,"t":"     * (__GFP_RETRY_MAYFAIL mode). We still kick in kswapd/kcompactd to","off":false},{"n":7113,"t":"     * start working in the background","off":false},{"n":7114,"t":"     */","off":false},{"n":7115,"t":"    if (size > PAGE_SIZE) {","off":false},{"n":7116,"t":"        flags |= __GFP_NOWARN;","off":false,"k":"w","refs":[],"state":null},{"n":7117,"t":"","off":false},{"n":7118,"t":"        if (!(flags & __GFP_RETRY_MAYFAIL))","off":false},{"n":7119,"t":"            flags &= ~__GFP_DIRECT_RECLAIM;","off":false,"k":"d","refs":[],"state":null},{"n":7120,"t":"","off":false},{"n":7121,"t":"        /* nofail semantic is implemented by the vmalloc fallback */","off":false},{"n":7122,"t":"        flags &= ~__GFP_NOFAIL;","off":false},{"n":7123,"t":"    }","off":false},{"n":7124,"t":"","off":false},{"n":7125,"t":"    return flags;","off":false},{"n":7126,"t":"}","off":false}],"focus":{"w":7116,"d":7119},"note":null},{"type":"p","html":"大塊時第一次不做 direct reclaim，除非帶 \u003ccode>__GFP_RETRY_MAYFAIL\u003c/code>：有後備方案就不值得花力氣。"},{"type":"fig","fig":{"type":"table","id":"api","cols":["需要","用什麼","注意"],"rows":[{"cells":["小物件、buffer","\u003ccode>kzalloc_obj()\u003c/code>、\u003ccode>kzalloc()\u003c/code>","實體連續"]},{"cells":["很多同型物件、要 ctor 或 RCU 型別安全","\u003ccode>kmem_cache_create()\u003c/code>","清理時先還完物件"]},{"cells":["可能很大、不需實體連續","\u003ccode>kvmalloc()\u003c/code> + \u003ccode>kvfree()\u003c/code>","別用在 spinlock 內"]},{"cells":["大、只在行程環境","\u003ccode>vmalloc()\u003c/code>","\u003ccode>vfree()\u003c/code> 可能睡"]},{"cells":["整頁、要自己映射或做 DMA","\u003ccode>alloc_pages()\u003c/code>、DMA API","DMA 用 \u003ccode>dma_alloc_*\u003c/code>"]},{"cells":["不能失敗、可以睡","\u003ccode>mempool\u003c/code>","庫存空了就睡著等"]},{"cells":["不能睡","事先配好；或 \u003ccode>mempool\u003c/code> 並處理 NULL","沒有「一定成功」的介面"],"cls":"hot"}]}},{"type":"aside","kind":"warn","html":"\u003cp>\u003ccode>vfree()\u003c/code> 在中斷裡被呼叫時改走 \u003ccode>vfree_atomic()\u003c/code> 延後處理。\u003ccode>vmalloc\u003c/code> 現在會先嘗試大 order 的頁，拿得到就是連續的，但\u003cb>介面不保證\u003c/b>。把 \u003ccode>vmalloc\u003c/code> 的位址拿去做 DMA 或 \u003ccode>virt_to_phys()\u003c/code> 是錯的。\u003c/p>","limit":null,"title":null},{"type":"conclude","html":"\u003cb>手法：給呼叫端按需求分級的介面，並提供「先便宜再昂貴」的組合版\u003c/b>（\u003ccode>kvmalloc\u003c/code>）。","proof":"module \u003ccode>mode=api\u003c/code>：\u003ccode>kmalloc(100)\u003c/code> 實得 128；\u003ccode>kmalloc(8193)\u003c/code> 實得 16384；\u003ccode>kmalloc(8M)\u003c/code> 回 NULL，\u003ccode>kvmalloc(8M)\u003c/code> 成功。","cite":[{"file":"Documentation/core-api/memory-allocation.rst","abs":"/Volumes/LinuxSrc/linux/Documentation/core-api/memory-allocation.rst","has":"If you are not sure whether the allocation size is too large for","line":179,"approx":null}]}]},{"title":"給不能失敗的路徑事先留一池","goal":"回收路徑上的配置，在記憶體耗盡時仍然前進得了。","problem":"把髒頁寫回磁碟要配置 I/O 請求結構。如果這時配置失敗，就無法寫出、無法回收、更沒有記憶體。\u003ccode>__GFP_NOFAIL\u003c/code> 只會原地重試，解不開這個環。","lead":null,"blocks":[{"type":"p","html":"\u003cb>mempool\u003c/b> 在平常就配好一批元素放著。要用時先走一般配置，失敗才動用庫存。保證只在旗標帶 \u003ccode>__GFP_DIRECT_RECLAIM\u003c/code>（能睡）時成立；不能睡時庫存空了就回 \u003ccode>NULL\u003c/code>，呼叫端要處理："},{"type":"code","file":"mm/mempool.c","abs":"/Volumes/LinuxSrc/linux/mm/mempool.c","title":"mempool_alloc()（節錄）","start":558,"end":595,"lines":[{"n":566,"t":"repeat_alloc:","off":false},{"gap":5},{"n":572,"t":"        element = pool->alloc(gfp_temp, pool->pool_data);","off":false,"k":"a","refs":[],"state":null},{"n":573,"t":"    }","off":false},{"n":574,"t":"","off":false},{"n":575,"t":"    if (unlikely(!element)) {","off":false},{"n":576,"t":"        /*","off":false},{"n":577,"t":"         * Try to allocate an element from the pool.","off":false},{"n":578,"t":"         *","off":false},{"n":579,"t":"         * The first pass won't have __GFP_DIRECT_RECLAIM and won't","off":false},{"n":580,"t":"         * sleep in mempool_alloc_from_pool.  Retry the allocation","off":false},{"n":581,"t":"         * with all flags set in that case.","off":false},{"n":582,"t":"         */","off":false},{"n":583,"t":"        if (!mempool_alloc_from_pool(pool, &element, 1, 0, gfp_temp)) {","off":false,"k":"p","refs":[],"state":null},{"n":584,"t":"            if (gfp_temp != gfp_mask) {","off":false},{"n":585,"t":"                gfp_temp = gfp_mask;","off":false},{"n":586,"t":"                goto repeat_alloc;","off":false},{"n":587,"t":"            }","off":false},{"n":588,"t":"            if (gfp_mask & __GFP_DIRECT_RECLAIM) {","off":false,"k":"w","refs":[],"state":null},{"n":589,"t":"                goto repeat_alloc;","off":false},{"n":590,"t":"            }","off":false},{"n":591,"t":"        }","off":false},{"n":592,"t":"    }","off":false},{"n":593,"t":"","off":false},{"n":594,"t":"    return element;","off":false}],"focus":{"a":572,"p":583,"w":588},"note":null},{"type":"p","html":"第一次嘗試的旗標刻意很弱，拿掉回收和 I/O，也禁止動保留量："},{"type":"code","file":"mm/mempool.c","abs":"/Volumes/LinuxSrc/linux/mm/mempool.c","title":"static inline gfp_t mempool_adjust_gfp(gfp_t *gfp_mask)","start":480,"end":484,"lines":[{"n":480,"t":"static inline gfp_t mempool_adjust_gfp(gfp_t *gfp_mask)","off":false},{"n":481,"t":"{","off":false},{"n":482,"t":"    *gfp_mask |= __GFP_NOMEMALLOC | __GFP_NORETRY | __GFP_NOWARN;","off":false,"k":"a","refs":[],"state":null},{"n":483,"t":"    return *gfp_mask & ~(__GFP_DIRECT_RECLAIM | __GFP_IO);","off":false,"k":"b","refs":[],"state":null},{"n":484,"t":"}","off":false}],"focus":{"a":482,"b":483},"note":null},{"type":"p","html":"下圖的庫存只有一份，卻有兩個人要用。看那一份怎麼輪流。"},{"type":"fig","fig":{"type":"anim","id":"mp","title":"只有一份庫存，也能一直往前走","alt":"記憶體用光時甲拿庫存寫出髒頁，寫完歸還並叫醒乙，乙再用同一份","width":390,"height":310,"legend":"庫存量畫成 1，並假設一般配置一直失敗。程式碼節錄自 3 個函式：睡的那一行在 mempool_alloc_from_pool() 裡，最後兩行是歸還的人執行。","code":{"cite":"mm/mempool.c","lines":["repeat_alloc:","element = pool->alloc(gfp_temp, …);","if (!mempool_alloc_from_pool(…)) {","    io_schedule_timeout(5 * HZ); // 在上面的函式裡","    goto repeat_alloc;","}","add_element(pool, elems[freed++]); // 歸還的人","wake_up(&pool->wait);"],"src":[null,"element = pool->alloc(gfp_temp, pool->pool_data);","if (!mempool_alloc_from_pool(pool, &element, 1, 0, gfp_temp)) {","io_schedule_timeout(5 * HZ);",null,null,"add_element(pool, elems[freed++]);",null],"abs":"/Volumes/LinuxSrc/linux/mm/mempool.c"},"items":{"gen":{"shape":"box","x":90,"y":36,"w":160,"h":46,"label":"一般配置：沒貨","tone":"red"},"pool":{"shape":"box","x":300,"y":60,"w":164,"h":96},"tp":{"shape":"text","x":226,"y":28,"label":"庫存","size":14,"anchor":"start"},"E":{"shape":"box","x":300,"y":72,"w":70,"h":44,"label":"1 份","tone":"ok"},"a":{"shape":"box","x":90,"y":160,"w":160,"h":54,"label":"甲","sub":"要寫髒頁"},"b":{"shape":"box","x":90,"y":256,"w":160,"h":54,"label":"乙","sub":"要寫髒頁"},"dk":{"shape":"box","x":314,"y":208,"w":140,"h":54,"label":"磁碟","sub":"閒著"}},"edges":{"ag":{"from":"a","to":"gen"}},"hidden":["ag"],"steps":[{"say":"記憶體用光了。甲和乙都要寫出髒頁，寫完才有頁可以回收。寫之前要先有一個請求結構。"},{"say":"甲先走一般配置，失敗。","line":1,"show":["ag"],"hot":["gen","ag"]},{"say":"甲改從庫存拿走那一份請求結構。庫存空了。","line":2,"set":{"E":{"x":206,"y":160,"w":60}},"hide":["ag"],"hot":["E"]},{"say":"甲用它把髒頁送去磁碟。","set":{"a":{"sub":"寫出中","tone":"accent"},"dk":{"sub":"正在寫甲的頁","tone":"accent"}},"hot":["dk"]},{"say":"乙也要一個。一般配置失敗，庫存也空了，乙睡著等。","line":3,"set":{"b":{"sub":"睡著等","tone":"mute"}},"hot":["b"]},{"say":"甲寫完，那一頁可以回收了。請求結構放回庫存。","line":6,"set":{"E":{"x":300,"y":72,"w":70},"a":{"sub":"寫完了","tone":"ok"},"dk":{"sub":"閒著","tone":"plain"}},"hot":["E"]},{"say":"放回庫存後，接著叫醒乙。乙要從頭再試一次。","line":7,"set":{"b":{"sub":"醒來重試","tone":"plain"}},"hot":["b"]},{"say":"一般配置還是失敗，但是庫存有了。乙拿到同一份，輪到它寫。","line":2,"set":{"E":{"x":206,"y":256,"w":60},"b":{"sub":"拿到了","tone":"accent"}},"hot":["E","b"]}]}},{"type":"p","html":"庫存沒有變多，但是用的人會歸還並叫醒等待者，所以隊伍一直前進。睡著的那一行在 \u003ccode>mempool_alloc_from_pool()\u003c/code> 裡面，醒來之後才走到 \u003ccode>goto repeat_alloc\u003c/code>。乙睡著前其實試了兩輪：第一輪旗標很弱，第二輪才把回收和 I/O 加回來。睡著的人最多 5 秒也會自己醒來，再試一次。"},{"type":"aside","kind":"warn","html":"\u003cp>保證前進的前提是「用掉的元素一定會在有限時間內還回來」。如果一個路徑需要同一個池兩個元素才能完成第一個，多個執行緒互等就卡死。block 層和檔案系統用這個手法時，池的大小是按這個前提算的。\u003c/p>","limit":null,"title":null},{"type":"conclude","html":"\u003cb>手法：用固定預留量換「保證前進」\u003c/b>，前提是呼叫端能睡、元素一定會歸還。","proof":"未確認：本章沒有實測 mempool 耗盡。可開 \u003ccode>CONFIG_FAULT_INJECTION\u003c/code> 的 \u003ccode>fail_mempool_alloc\u003c/code> 強迫走庫存。","cite":[{"file":"mm/mempool.c","abs":"/Volumes/LinuxSrc/linux/mm/mempool.c","has":"Wait for someone else to return an element to @pool, but wake","line":458,"approx":null}]}]},{"title":"讓釋放端只靠位址就找到歸屬","goal":"\u003ccode>kfree()\u003c/code> 只收一個指標，也能還到正確的地方。","problem":"\u003ccode>kfree()\u003c/code> 不收大小，也不收 cache。物件可能來自 SLUB，也可能是超過 8 KiB、直接向 buddy 要的整頁。位址本身要能回答這個問題。","lead":null,"blocks":[{"type":"p","html":"答案就是第 1 回的戶口：位址換成 \u003ccode>struct page\u003c/code>，看它是不是 slab。"},{"type":"code","file":"mm/slub.c","abs":"/Volumes/LinuxSrc/linux/mm/slub.c","title":"void kfree(const void *object)","start":6909,"end":6931,"lines":[{"n":6909,"t":"void kfree(const void *object)","off":false},{"n":6910,"t":"{","off":false},{"n":6911,"t":"    struct page *page;","off":false},{"n":6912,"t":"    struct slab *slab;","off":false},{"n":6913,"t":"    struct kmem_cache *s;","off":false},{"n":6914,"t":"    void *x = (void *)object;","off":false},{"n":6915,"t":"","off":false},{"n":6916,"t":"    trace_kfree(_RET_IP_, object);","off":false},{"n":6917,"t":"","off":false},{"n":6918,"t":"    if (unlikely(ZERO_OR_NULL_PTR(object)))","off":false,"k":"z","refs":[],"state":null},{"n":6919,"t":"        return;","off":false},{"n":6920,"t":"","off":false},{"n":6921,"t":"    page = virt_to_page(object);","off":false,"k":"pg","refs":[],"state":null},{"n":6922,"t":"    slab = page_slab(page);","off":false,"k":"sl","refs":[],"state":null},{"n":6923,"t":"    if (!slab) {","off":false},{"n":6924,"t":"        /* kmalloc_nolock() doesn't support large kmalloc */","off":false},{"n":6925,"t":"        free_large_kmalloc(page, (void *)object);","off":false,"k":"big","refs":[],"state":null},{"n":6926,"t":"        return;","off":false},{"n":6927,"t":"    }","off":false},{"n":6928,"t":"","off":false},{"n":6929,"t":"    s = slab->slab_cache;","off":false},{"n":6930,"t":"    slab_free(s, slab, x, _RET_IP_);","off":false,"k":"f","refs":[],"state":null},{"n":6931,"t":"}","off":false}],"focus":{"z":6918,"pg":6921,"sl":6922,"big":6925,"f":6930},"note":null},{"type":"p","html":"\u003ccode>NULL\u003c/code> 直接返回，所以錯誤路徑不用先判斷。是 slab 就從 \u003ccode>slab-&gt;slab_cache\u003c/code> 得到 cache；不是就當大塊 \u003ccode>kmalloc\u003c/code> 釋放。"},{"type":"fig","fig":{"type":"table","id":"pair","cols":["用什麼配的","用什麼還","錯用的結果"],"rows":[{"cells":["\u003ccode>kmalloc\u003c/code>、\u003ccode>kmem_cache_alloc\u003c/code>","\u003ccode>kfree\u003c/code> / \u003ccode>kvfree\u003c/code>；cache 物件慣用 \u003ccode>kmem_cache_free\u003c/code>","—"]},{"cells":["\u003ccode>vmalloc\u003c/code>","\u003ccode>vfree\u003c/code> / \u003ccode>kvfree\u003c/code>","用 \u003ccode>kfree\u003c/code> 會找錯歸屬"],"cls":"hot"},{"cells":["\u003ccode>kvmalloc\u003c/code>","\u003ccode>kvfree\u003c/code>","同上"]},{"cells":["\u003ccode>alloc_pages\u003c/code>","\u003ccode>__free_pages\u003c/code>（同一個 order）","order 不同會留下或多還頁"]}]}},{"type":"aside","kind":"deep","html":"\u003cp>錯誤路徑的常見寫法是 \u003ccode>goto\u003c/code> 依配置的反順序釋放；新程式碼也可以用 \u003ccode>__free(kfree)\u003c/code> 這類 scope 清理標記，讓變數離開作用域時自動釋放。重複釋放和用完還讀，用 B2 的 KASAN 抓（見下一節）。\u003c/p>","limit":null,"title":null},{"type":"conclude","html":"\u003cb>手法：讓中繼資料可以由位址推出\u003c/b>，釋放介面就不必讓呼叫端記帳。","proof":"module \u003ccode>mode=api\u003c/code> 對 \u003ccode>kmalloc\u003c/code>、\u003ccode>vmalloc\u003c/code>、\u003ccode>kvmalloc\u003c/code> 的結果一律用 \u003ccode>kvfree()\u003c/code>，沒有任何告警。","cite":[{"file":"mm/slub.c","abs":"/Volumes/LinuxSrc/linux/mm/slub.c","has":"/* kmalloc_nolock() doesn't support large kmalloc */","line":6924,"approx":null}]}]},{"title":"用除錯核心抓出寫錯的旗標","goal":"在沒有發生死結的那一次，就抓到會死結的寫法。","problem":"錯的旗標平常完全正常。只有記憶體剛好吃緊、剛好走到回收、剛好回收到同一把鎖時才出事。靠測試幾乎碰不到。","lead":null,"blocks":[{"type":"p","html":"兩個檢查點掛在每次配置的入口，和回收有沒有真的發生無關："},{"type":"code","file":"include/linux/sched/mm.h","abs":"/Volumes/LinuxSrc/linux/include/linux/sched/mm.h","title":"static inline void might_alloc(gfp_t gfp_mask)","start":314,"end":323,"lines":[{"n":314,"t":"static inline void might_alloc(gfp_t gfp_mask)","off":false},{"n":315,"t":"{","off":false},{"n":316,"t":"    fs_reclaim_acquire(gfp_mask);","off":false,"k":"a","refs":[],"state":null},{"n":317,"t":"    fs_reclaim_release(gfp_mask);","off":false,"k":"r","refs":[],"state":null},{"n":318,"t":"","off":false},{"n":319,"t":"    if (current->flags & PF_MEMALLOC)","off":false},{"n":320,"t":"        return;","off":false},{"n":321,"t":"","off":false},{"n":322,"t":"    might_sleep_if(gfpflags_allow_blocking(gfp_mask));","off":false,"k":"s","refs":[],"state":null},{"n":323,"t":"}","off":false}],"focus":{"a":316,"r":317,"s":322},"note":null},{"type":"p","html":"第一個向 lockdep 假裝「這裡會拿 \u003ccode>fs_reclaim\u003c/code> 這把虛擬鎖」，於是任何「回收時會拿的鎖」和「配置時手上的鎖」之間的循環都看得到。第二個在不能睡的環境配置可睡記憶體時告警。"},{"type":"p","html":"下圖把「正在回收」當成一把鎖。從 \u003ccode>my_mutex\u003c/code> 開始，沿著箭頭走一圈。"},{"type":"fig","fig":{"type":"tree","id":"dd","title":"沿著箭頭走會回到原點","alt":"my_mutex 在路徑 A 手上，路徑 A 要等 fs_reclaim，fs_reclaim 在路徑 B 手上，路徑 B 要等 my_mutex","width":390,"height":340,"legend":"fs_reclaim 是只給 lockdep 看的虛擬鎖，代表「正在回收」。兩條路徑不必同時發生，各走過一次就推得出這個環。","items":{"m":{"shape":"box","x":195,"y":36,"w":130,"h":46,"label":"my_mutex","tone":"warn"},"a":{"shape":"box","x":80,"y":165,"w":140,"h":54,"label":"路徑 A","sub":"拿著 mutex 配置"},"b":{"shape":"box","x":310,"y":165,"w":140,"h":54,"label":"路徑 B","sub":"回收中要 mutex"},"f":{"shape":"box","x":195,"y":300,"w":150,"h":54,"label":"fs_reclaim","sub":"虛擬鎖","tone":"accent"}},"edges":{"ma":{"from":"m","to":"a","label":"在它手上"},"af":{"from":"a","to":"f","label":"要等"},"fb":{"from":"f","to":"b","label":"在它手上"},"bm":{"from":"b","to":"m","label":"要等"}},"hot":["bm"]}},{"type":"p","html":"配置的人在等回收，回收的人在等配置的人手上的鎖，誰都走不下去。真的出事時，兩條路徑可以是同一個 task：它在配置時自己去回收，結果要拿自己手上的 \u003ccode>my_mutex\u003c/code>。lockdep 怎麼記下順序、怎麼找到環，見 \u003ca href=\"../09-synchronization/05-lockdep.html\">Ch9 第 5 回\u003c/a>。"},{"type":"aside","kind":"warn","html":"\u003cp>修法不是改用 \u003ccode>GFP_ATOMIC\u003c/code>（那只是把死結換成偶發失敗）。通常是：在拿鎖前先配好；或讓回收端改用 trylock，或檢查 \u003ccode>sc-&gt;gfp_mask\u003c/code> 後放棄。\u003ccode>memalloc_nofs_save()\u003c/code> 單獨用不夠：它讓 lockdep 安靜，但直接回收仍會呼叫 shrinker，回收端不檢查旗標的話死結還在。\u003ccode>memalloc_noreclaim_save()\u003c/code> 也不是修法：範圍內的配置不看水位、能吃光保留量。\u003c/p>","limit":null,"title":null},{"type":"conclude","html":"\u003cb>手法：讓檢查對「可能發生」的路徑生效\u003c/b>，不必真的走到。寫 driver 時用除錯 kernel 跑一次錯誤路徑。","proof":"B2 上兩個錯法都被抓到，B1 上一個字都沒有（見驗收）。","cite":[{"file":"include/linux/sched/mm.h","abs":"/Volumes/LinuxSrc/linux/include/linux/sched/mm.h","has":"Similar to might_sleep() and other annotations, this can be used in functions","line":310,"approx":null}]}]}],"minutes":15,"prev":{"n":5,"title":"小物件：兩個指標陣列","href":"05-slub-sheaves.html","ready":true},"nextCh":null,"toc":[{"n":1,"title":"實體記憶體先要有戶口","href":"01-describe-memory.html"},{"n":2,"title":"二的次方：切開和併回去","href":"02-buddy.html"},{"n":3,"title":"每顆 CPU 自己的小倉庫","href":"03-pcp-and-watermarks.html"},{"n":4,"title":"記憶體不夠時的升級順序","href":"04-slowpath.html"},{"n":5,"title":"小物件：兩個指標陣列","href":"05-slub-sheaves.html"},{"n":6,"title":"告訴配置器你能忍受什麼","href":"06-gfp-and-api.html"}],"meta":{"branch":"HEAD","commit":"87b69755cfd3","sha":"87b69755cfd30f028f8f8822a7f1ea88036f7d88","dirty":[],"generated":"2026-12-25 14:31","config":{"path":"/Users/robert/Desktop/linux-tutor/builds/b1/.config","hash":"fb5e04752e0cf64f"},"files":["include/linux/gfp_types.h","include/linux/sched/mm.h","include/linux/slab.h","mm/slub.c","mm/mempool.c"],"variant":"Linux 7.4（87b69755cfd3），arm64 4 KiB page，build B1：CONFIG_NUMA、CONFIG_COMPACTION、CONFIG_CMA、CONFIG_MEMCG 開啟；SLAB_FREELIST_RANDOM、SLAB_FREELIST_HARDENED、KMALLOC_PARTITION_CACHES 未開","root":"/Volumes/LinuxSrc/linux"}};
 /*__END__*/
 (function () {
 'use strict';
@@ -340,7 +1487,10 @@ function drawMemory(f, host, stateName) {
 }
 
 function drawFlow(f, host, ctx) {
-  const nodes = f.nodes, cols = Math.max(...nodes.map(n => n.col)) + 1, rows = Math.max(...nodes.map(n => n.row)) + 1;
+  // 有些圖的 col/row 從 1 開始：減掉最小值，左邊和上面才不會空一格
+  const c0 = Math.min(...f.nodes.map(n => n.col)), r0 = Math.min(...f.nodes.map(n => n.row));
+  const nodes = f.nodes.map(n => ({ ...n, col: n.col - c0, row: n.row - r0 }));
+  const cols = Math.max(...nodes.map(n => n.col + (n.span || 1))), rows = Math.max(...nodes.map(n => n.row)) + 1;
   const W = 820, padX = 12, nw = Math.min(f.nodeW || 168, (W - padX * 2) / cols - 22), nh = f.nodeH || 54, rowH = nh + (f.gapY || 46);
   const colW = (W - padX * 2) / cols, H = rows * rowH - (f.gapY || 46) + 24;
   // a node is as wide as its label needs (up to its column span), centred in its cell
@@ -438,7 +1588,7 @@ const FIGS = {}; // id -> {f, host, sel}
 function figure(f, ctx) {
   const box = document.createElement('figure'); box.className = 'fig'; box.id = 'fig-' + f.id; box.dataset.ref = f.id;
   const states = f.type === 'memory' && f.states && f.states.length > 1 ? f.states : null;
-  box.innerHTML = `<div class="ft">${f.title ? `<span class="t">${esc(f.title)}</span>` : ''}${states ? `<div class="tabs">${states.map((s, i) => `<button type="button" data-st="${esc(s.name)}" class="${i ? '' : 'on'}">${esc(s.name)}</button>`).join('')}</div>` : ''}${f.hint !== false && (states || f.type === 'flow' || f.type === 'memory') ? '<span class="fx-hint">滑過程式碼或虛線字，圖上會亮</span>' : ''}</div><div class="body"></div>${f.type === 'memory' ? '<p class="stnote"></p>' : ''}${f.caption ? `<figcaption>${f.caption}</figcaption>` : ''}`;
+  box.innerHTML = `<div class="ft">${f.title ? `<span class="t">${esc(f.title)}</span>` : ''}${['flow', 'memory', 'queue'].includes(f.type) ? '<span class="fx-swipe">可左右滑動</span>' : ''}${states ? `<div class="tabs">${states.map((s, i) => `<button type="button" data-st="${esc(s.name)}" class="${i ? '' : 'on'}">${esc(s.name)}</button>`).join('')}</div>` : ''}${f.hint !== false && (states || f.type === 'flow' || f.type === 'memory') ? '<span class="fx-hint">滑過程式碼或虛線字，圖上會亮</span>' : ''}</div><div class="body"></div>${f.type === 'memory' ? '<p class="stnote"></p>' : ''}${f.caption ? `<figcaption>${f.caption}</figcaption>` : ''}`;
   const host = $('.body', box);
   const rec = FIGS[f.id] = { f, host, box, sel: states ? states[0].name : null };
   rec.show = name => {

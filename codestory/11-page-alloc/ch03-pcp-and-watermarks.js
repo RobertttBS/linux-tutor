@@ -5,6 +5,18 @@ const P = S.project({ root: '/Volumes/LinuxSrc/linux', config: path.resolve(__di
 const r = (id, t) => `<span data-ref="${id}">${t}</span>`;
 const PA = 'mm/page_alloc.c';
 
+// 圖 seq：945 頁 = 374 px：每頁 374/945，每段右邊留 2 px 空隙
+const X0 = 8, K = 374 / 945, seg = (from, n, tone, label) => ({ shape: 'bar', x: X0 + from * K, y: tone === 'ok' ? 52 : 134, w: n * K - 2, h: 28, tone, ...(label ? { label } : {}) });
+const seqItems = {
+  l1: { shape: 'text', x: 8, y: 18, label: '每次加倍（實測）：拿鎖 4 次', size: 14, anchor: 'start' },
+  l2: { shape: 'text', x: 8, y: 100, label: '固定 63 頁（假設）：拿鎖 15 次', size: 14, anchor: 'start' } };
+let at = 0;
+[63, 126, 252, 504].forEach((n, i) => { seqItems['g' + i] = seg(at, n, 'ok', String(n)); at += n; });
+for (let i = 0; i < 15; i++) seqItems['f' + i] = seg(i * 63, 63, 'warn', '63');
+
+// 圖 res：min = 5632 頁 = 212 px
+const M = 166, W = 212;
+
 P.chapter({ series: __dirname + '/series.json', n: 3 })
 .recall('上回說到，buddy 能切能併，但它的串列由每個 zone 一把 <code>zone-&gt;lock</code> 保護。核心配置單頁的頻率極高：page fault、slab 補貨、網路收包都在要。')
 
@@ -26,7 +38,7 @@ P.chapter({ series: __dirname + '/series.json', n: 3 })
   { proof: 'GDB 讀到 <code>NR_PCP_LISTS=14</code>；module 讀到 <code>pcp batch=63</code>。', cite: ['include/linux/mmzone.h', '#define NR_LOWORDER_PCP_LISTS (MIGRATE_PCPTYPES * (PAGE_ALLOC_COSTLY_ORDER + 1))'] })
 
 .section('在不關中斷的情況下安全地取貨', {
-  goal: '中斷打斷了正在操作倉庫的程式，中斷裡的配置也不會死鎖。',
+  goal: '中斷打斷了正在操作倉庫的程式，中斷裡的配置也不會死結。',
   problem: '倉庫只有本 CPU 用，直覺是關中斷就安全。但關中斷有成本，這又是最熱的路徑。不關中斷的話：程式拿著 <code>pcp-&gt;lock</code> 時來了中斷，中斷處理常式也要配置，再拿同一把鎖就永遠等不到。' })
 .p('答案是<b>只試不等</b>。拿不到鎖就當快速路徑不存在：')
 .code({ file: PA, fn: '#define pcp_spin_trylock(ptr)						\\', from: '#define pcp_spin_trylock(ptr)', to: '_ret = NULL;', end: '})', title: 'pcp_spin_trylock()（節錄）', focus: { pin: 'pcpu_task_pin();', this: '_ret = this_cpu_ptr(ptr);', try: 'if (!spin_trylock(&_ret->lock)) {', unpin: 'pcpu_task_unpin();', nul: '_ret = NULL;' } })
@@ -35,13 +47,37 @@ P.chapter({ series: __dirname + '/series.json', n: 3 })
   focus: { t: 'pcp = pcp_spin_trylock(zone->per_cpu_pageset);', nul: 'return NULL;', fc: 'pcp->free_count >>= 1;', sel: 'list = &pcp->lists[order_to_pindex(migratetype, order)];', call: 'page = __rmqueue_pcplist(zone, order, migratetype, alloc_flags, pcp, list);' } })
 .p('回傳 <code>NULL</code> 之後，呼叫者接著走 buddy，那邊用的是關中斷的鎖：')
 .code({ file: PA, fn: 'struct page *rmqueue(struct zone *preferred_zone,', focus: { p: 'if (likely(pcp_allowed_order(order))) {', pcp: 'page = rmqueue_pcplist(preferred_zone, zone, order,', b: 'page = rmqueue_buddy(preferred_zone, zone, order, alloc_flags,' }, from: 'if (likely(pcp_allowed_order(order))) {', to: 'out:' , title: 'rmqueue()（節錄：兩條路）' })
+.p('看下圖的 pcp 鎖那一列：中斷來了又走，鎖一直在 task 手上。如果中斷是「等」而不是「試」，task 就沒有機會放鎖，變成 Ch8 第 3 回畫過的死結：')
+.fig({ type: 'timeline', id: 're',
+  title: '中斷試一次拿不到，就改走 buddy',
+  alt: '同一顆 CPU 的時間軸。task 拿著 pcp 鎖時被中斷；中斷試 pcp 鎖失敗，改拿 zone 鎖從 buddy 取頁，然後返回；task 接著跑，放掉 pcp 鎖',
+  width: 390, height: 222,
+  legend: '不按比例，四列都是同一顆 CPU。灰色那段是沒有在跑。假設 zone 鎖沒有別顆 CPU 在用；有的話，中斷只要等對方放鎖。',
+  items: {
+    v1: { shape: 'vline', x: 134, y: 119, h: 178 },
+    v2: { shape: 'vline', x: 318, y: 119, h: 178 },
+    t1: { shape: 'text', x: 134, y: 16, label: '中斷來了', size: 14 },
+    t2: { shape: 'text', x: 318, y: 16, label: '中斷返回', size: 14 },
+    l1: { shape: 'text', x: 6, y: 52, label: 'task', anchor: 'start', size: 14 },
+    l2: { shape: 'text', x: 6, y: 96, label: '中斷', anchor: 'start', size: 14 },
+    l3: { shape: 'text', x: 6, y: 144, label: 'pcp 鎖', anchor: 'start', size: 14 },
+    l4: { shape: 'text', x: 6, y: 188, label: 'zone 鎖', anchor: 'start', size: 14 },
+    a1: { shape: 'bar', x: 64, y: 52, w: 70, h: 28, label: '取頁中', tone: 'accent' },
+    a2: { shape: 'bar', x: 134, y: 52, w: 184, h: 28, label: '停住', tone: 'mute' },
+    a3: { shape: 'bar', x: 318, y: 52, w: 66, h: 28, label: '取完', tone: 'accent' },
+    i1: { shape: 'bar', x: 134, y: 96, w: 78, h: 28, label: '試鎖失敗', tone: 'red' },
+    i2: { shape: 'bar', x: 212, y: 96, w: 106, h: 28, label: '從 buddy 取頁', tone: 'ok' },
+    p1: { shape: 'bar', x: 84, y: 144, w: 276, h: 28, label: 'task 拿著', tone: 'accent' },
+    z1: { shape: 'bar', x: 222, y: 188, w: 86, h: 28, label: '中斷拿著', tone: 'ok' } },
+  edges: {}, hot: ['i1'] })
+.p('改走 buddy 時，等 <code>zone-&gt;lock</code> 為什麼沒問題？在非 RT 核心，<code>spin_lock_irqsave</code> 讓拿著它的 CPU 不進中斷。所以中斷裡等這把鎖時，拿著它的一定是別顆 CPU，等一下就會放。兩條路合起來是這樣：')
 .fig({ type: 'flow', id: 'two', title: '兩條取貨路', nodes: [
     { id: 'a', label: 'rmqueue()', kind: 'code', col: 1, row: 2 },
     { id: 'p', label: 'trylock pcp', sub: '不關中斷', kind: 'code', col: 2, row: 1 },
     { id: 'z', label: 'zone->lock', sub: '關中斷、進 buddy', kind: 'code', col: 2, row: 3 },
     { id: 'o', label: '拿到頁', kind: 'ok', col: 3, row: 2 } ],
   edges: [ { from: 'a', to: 'p', kind: 'call', label: 'order ≤ 3' }, { from: 'a', to: 'z', kind: 'call', label: '大 order' }, { from: 'p', to: 'z', kind: 'back', label: '拿不到' }, { from: 'p', to: 'o', kind: 'data' }, { from: 'z', to: 'o', kind: 'data' } ] })
-.aside('<p>舊版核心和很多文章寫「pcp 靠關中斷保護」。現在不是。寫在中斷或 NMI 附近的程式時，不能假設 pcp 一定拿得到。<code>CONFIG_PREEMPT_RT</code> 下 pin 改用 <code>migrate_disable()</code>，配置器仍可被高優先權的行程搶占。</p>', { kind: 'deep' })
+.aside('<p>舊版核心和很多文章寫「pcp 靠關中斷保護」。現在不是。寫在中斷或 NMI 附近的程式時，不能假設 pcp 一定拿得到。<code>CONFIG_PREEMPT_RT</code> 下 pin 改用 <code>migrate_disable()</code>，配置器仍可被高優先權的行程搶佔。</p>', { kind: 'deep' })
 .conclude('<b>手法：可重入問題用 trylock 加一條備用路徑解決</b>，熱路徑不付關中斷的代價。',
   { proof: '原始碼的 <code>pcp_spin_trylock</code> 只有 pin 和 <code>spin_trylock</code>；<code>zone-&gt;lock</code> 用 <code>spin_lock_irqsave</code>。拿鎖失敗的次數未量測。', cite: [PA, 'spin_trylock may fail due to a parallel drain or IRQ reentrancy.', 3390] })
 
@@ -57,10 +93,13 @@ P.chapter({ series: __dirname + '/series.json', n: 3 })
 .p('退貨的方向對稱。超過 <code>high</code> 就分批交還 buddy：')
 .code({ file: PA, fn: 'static bool free_frozen_page_commit(struct zone *zone,', from: 'high = nr_pcp_high(pcp, zone, batch, free_high);', to: 'free_pcppages_bulk(zone, to_free_batched, pcp, pindex);', title: 'free_frozen_page_commit()（節錄）',
   focus: { h: 'if (pcp->count < high)', w: 'while (to_free > 0 && pcp->count > 0) {', b: 'free_pcppages_bulk(zone, to_free_batched, pcp, pindex);' } })
-.fig({ type: 'table', id: 'seq', cols: ['第幾次配置觸發進貨', 'count 進貨後', '這一批進了多少頁'], rows: [
-    { id: 's1', cells: ['#187', '2374 → 2436', '63'] }, { id: 's2', cells: ['#250', '2374 → 2499', '126'] },
-    { id: 's3', cells: ['#376', '2374 → 2625', '252'] }, { id: 's4', cells: ['#628', '2374 → 2877', '504'] } ],
-  caption: 'count 是所有串列的總和。count 的增加量加 1（觸發進貨的那一頁馬上被拿走），就是這次的進貨量。' })
+.p('加倍省下多少次鎖？比較兩列的格子數：')
+.fig({ type: 'timeline', id: 'seq', title: '一次多搬一些，就少拿幾次鎖',
+  alt: '同樣搬 945 頁。每次加倍是 63、126、252、504 四批，拿 4 次鎖；固定每次 63 頁要 15 批，拿 15 次鎖',
+  width: 390, height: 160,
+  legend: '一格是拿一次 zone->lock 搬進來的一批，格子裡是頁數。寬度按頁數比例，不是時間。兩列都是 945 頁。',
+  items: seqItems, edges: {} })
+.p('上列是 module 量到的，四次進貨發生在第 187、250、376、628 次配置。進貨量是 <code>count</code>（所有串列的總和）的增加量加 1，例如 2374 → 2436 是 63 頁，因為觸發進貨的那一頁馬上被拿走。加倍有上限，<code>alloc_factor</code> 在 B1 最多加到 5（<code>CONFIG_PCP_BATCH_SCALE_MAX</code>）。')
 .aside('<p>開頭 187 次沒有進貨，是因為倉庫裡本來就有存貨。交還時一次只處理一批，中間放掉 <code>pcp-&gt;lock</code> 再重拿，避免鎖佔太久；重拿後發現被搬到別顆 CPU 就放棄。非本地 node 的倉庫會在閒置時清空（<code>drain_zone_pages()</code>）。</p>', { kind: 'deep' })
 .conclude('<b>手法：批量隨行為自適應</b>，連續要就加倍，一釋放就收斂。',
   { proof: 'module <code>mode=pcp</code> 量到四次進貨的間隔是 63、126、252、504 頁，每次加倍。', cite: [PA, 'subsequent allocation of order-0 pages without any freeing.'] })
@@ -80,7 +119,7 @@ P.chapter({ series: __dirname + '/series.json', n: 3 })
     { id: 'r', label: 'rmqueue()', sub: 'pcp 或 buddy', kind: 'code', col: 3, row: 1 },
     { id: 's', label: 'slowpath', sub: '整輪沒有', kind: 'bad', col: 2, row: 2 } ],
   edges: [ { from: 'l', to: 'w', kind: 'call' }, { from: 'w', to: 'r', kind: 'pass', label: '過' }, { from: 'w', to: 's', kind: 'drop', label: '整輪都不過' } ] })
-.aside('<p>進迴圈前還有兩個調整。<code>ALLOC_NOFRAGMENT</code> 讓第一輪只用自己型別的區塊，整輪失敗才放寬。<code>spread_dirty_pages</code> 讓打算寫入的 page cache 頁分散到各 node。入口處還做 <code>current_gfp_context()</code>，回 6 會講。</p>', { kind: 'deep' })
+.aside('<p>進迴圈前還有兩個調整。<code>ALLOC_NOFRAGMENT</code> 讓第一輪只用自己型別的區塊，整輪失敗才放寬。<code>spread_dirty_pages</code> 讓打算寫入的 page cache 頁分散到各 node。入口處還做 <code>current_gfp_context()</code>，第 6 回會講。</p>', { kind: 'deep' })
 .conclude('<b>手法：先用保守的條件試一次便宜的路，失敗才花成本算精確的參數。</b>',
   { proof: 'B1 只有一個有頁的 zone，所以整輪只看一個 zone；驗收的兩種配置都走這個迴圈。', cite: [PA, 'The fast path uses conservative alloc_flags to succeed only until'] })
 
@@ -94,12 +133,27 @@ P.chapter({ series: __dirname + '/series.json', n: 3 })
 .code({ file: PA, fn: 'alloc_flags_slowpath(gfp_t gfp_mask, unsigned int order)', from: 'if (gfp_mask & __GFP_HIGH)', to: 'alloc_flags |= alloc_flags_nonblocking(gfp_mask, order);', title: 'alloc_flags_slowpath()（節錄：前半）', focus: { h: 'alloc_flags |= ALLOC_MIN_RESERVE;', k: 'alloc_flags |= ALLOC_KSWAPD;', nb: 'alloc_flags |= alloc_flags_nonblocking(gfp_mask, order);' } })
 .p('還有更深的一層。<code>PF_MEMALLOC</code>（正在回收記憶體的行程）和 <code>__GFP_MEMALLOC</code> 完全不看水位：')
 .code({ file: PA, fn: 'static inline int __gfp_pfmemalloc_flags(gfp_t gfp_mask)', focus: { no: 'if (unlikely(gfp_mask & __GFP_NOMEMALLOC))', mem: 'if (gfp_mask & __GFP_MEMALLOC)', pf: { has: 'if (current->flags & PF_MEMALLOC)', near: 4625 }, oom: 'return ALLOC_OOM;' } })
-.fig({ type: 'memory', id: 'res', title: '一個 zone 的空閒頁，由低到高', regions: [
-    { id: 'none', label: '保留（PF_MEMALLOC）', sub: '到 0', w: 3, cls: 'bad' },
-    { id: 'atom', label: 'GFP_ATOMIC', sub: '到 3/8 min', w: 3, cls: 'hot' },
-    { id: 'oom', label: 'OOM 受害者', sub: '到 1/2 min', w: 3, cls: 'meta' },
-    { id: 'high', label: '一般配置', sub: '停在 min', w: 8, cls: 'ok' } ],
-  ptrs: [ { id: 'pmin', label: 'min', at: 'high' } ], caption: '左邊是最後的存貨。每一段標的是那一類呼叫者最低能拿到哪裡。寬度只是示意。' })
+.p('把四種人放在一起比。長條伸得越右邊，停手時剩下的空閒頁越少：')
+.fig({ type: 'tree', id: 'res', title: '不同的人，停手的地方不同',
+  alt: '四種呼叫者能把空閒頁用到剩多少：一般配置剩 min 5632 頁，OOM 受害者剩一半 2816 頁，GFP_ATOMIC 剩八分之三 2112 頁，回收中的行程可以用到 0',
+  width: 390, height: 222,
+  legend: 'min 到 0 按比例，min 以上不按比例。數字是 B1 的 min = 5632 頁。省略 lowmem_reserve 和 watermark_boost。',
+  items: {
+    h0: { shape: 'text', x: 6, y: 18, label: '右端是停手處', size: 14, anchor: 'start' },
+    hm: { shape: 'text', x: M, y: 18, label: 'min', size: 14 },
+    hz: { shape: 'text', x: M + W, y: 18, label: '0', size: 14 },
+    v: { shape: 'vline', x: M, y: 122, h: 184 },
+    n1: { shape: 'text', x: 6, y: 54, label: '一般配置', size: 14, anchor: 'start' },
+    b1: { shape: 'bar', x: 112, y: 54, w: M - 112, h: 28, tone: 'ok' },
+    e1: { shape: 'text', x: M + 8, y: 54, label: '剩 5632 就停', size: 14, anchor: 'start' },
+    n2: { shape: 'text', x: 6, y: 100, label: 'OOM 受害者', size: 14, anchor: 'start' },
+    b2: { shape: 'bar', x: 112, y: 100, w: M - 112 + W / 2, h: 28, label: '剩 2816（1/2）', tone: 'warn' },
+    n3: { shape: 'text', x: 6, y: 146, label: 'GFP_ATOMIC', size: 14, anchor: 'start' },
+    b3: { shape: 'bar', x: 112, y: 146, w: M - 112 + W * 5 / 8, h: 28, label: '剩 2112（3/8）', tone: 'accent' },
+    n4: { shape: 'text', x: 6, y: 192, label: '回收中的行程', size: 14, anchor: 'start' },
+    b4: { shape: 'bar', x: 112, y: 192, w: M - 112 + W, h: 28, label: '可以用到 0', tone: 'red' } },
+  edges: {}, hot: ['b3'] })
+.p('四條都從左邊開始，所以保留量不是切成幾段分給不同的人，只是各自停手的地方不同。3/8 的算法是先砍一半，再砍掉剩下的四分之一：5632 → 2816 → 2112。')
 .conclude('<b>手法：保留量分層開放，越不能失敗、越能幫忙還記憶體的人拿得越深。</b>',
   { proof: '下面的 驗收 量到 <code>GFP_NOWAIT</code> 停在 99% of min，<code>GFP_ATOMIC</code> 接著拿到只剩約 3/8 min，也就是比 <code>NOWAIT</code> 多拿約 5/8 個 <code>min</code>。', cite: [PA, '__GFP_HIGH allows access to 50% of the min reserve as well'] })
 

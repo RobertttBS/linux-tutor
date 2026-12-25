@@ -3,6 +3,10 @@ const path = require('path');
 const S = require('../../tools/code-story/scripts/story-lib.js');
 const P = S.project({ root: '/Volumes/LinuxSrc/linux', config: path.resolve(__dirname, '../../builds/b1/.config'), encoding: 'utf8' });
 const SL = 'mm/slub.c';
+// 圖的座標小工具：T 置中文字、L 靠左文字、B 方塊
+const T = (x, y, label, o = {}) => ({ shape: 'text', x, y, label, size: 14, ...o });
+const L = (x, y, label, o = {}) => T(x, y, label, { anchor: 'start', ...o });
+const B = (x, y, w, h, label, o = {}) => ({ shape: 'box', x, y, w, h, ...(label ? { label } : {}), ...o });
 
 P.chapter({ series: __dirname + '/series.json', n: 5 })
 .recall('上回說到，配置器的單位是頁。可是核心最常配置的是幾十到幾千位元組的物件。一頁只放一個 <code>task_struct</code> 或一個 64 位元組的節點，浪費太大。')
@@ -14,26 +18,34 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
 .code({ file: 'mm/slab.h', fn: 'struct slab {', focus: { c: 'struct kmem_cache *slab_cache;', l: 'struct list_head slab_list;', f: 'struct freelist_counters;' } })
 .p('空閒的格子不需要額外的串列。<b>指向下一個空格的指標，就放在空格自己裡面</b>，位置是 <code>s-&gt;offset</code>：')
 .code({ file: SL, fn: 'static inline void set_freepointer(struct kmem_cache *s, void *object, void *fp)', focus: { a: 'unsigned long freeptr_addr = (unsigned long)object + s->offset;', w: '*(freeptr_t *)freeptr_addr = freelist_ptr_encode(s, fp, freeptr_addr);' } })
-.fig({ type: 'memory', id: 'slabmem', title: '一個 slab（kmalloc-256，16 格）', regions: [
-    { id: 'o0', label: '使用中', w: 3, cls: 'data' }, { id: 'o1', label: '空', sub: '內含 next', w: 3, cls: 'dim' }, { id: 'o2', label: '使用中', w: 3, cls: 'data' }, { id: 'o3', label: '空', sub: 'next=NULL', w: 3, cls: 'dim' }, { id: 'rest', label: '共 16 格', w: 4, cls: 'info' } ],
-  ptrs: [ { id: 'fl', label: 'slab->freelist', at: 'o1' } ], caption: '空格串成單向串列。用過的格子裡沒有任何配置器資料。' })
+.p('看綠色的空格：每一格裡都記著下一個空格在哪裡。')
+.fig({ type: 'tree', id: 'slabmem', title: '空格自己記著下一個空格', alt: 'freelist 指向第一個空格，空格裡的指標依序指向下一個空格，最後是 NULL',
+  width: 390, height: 190, legend: '一個 slab 只畫 5 格，kmalloc-256 實際是 16 格。空格的先後是舉例，不一定照位址。',
+  items: { fl: B(117, 34, 110, 38, 'freelist', { tone: 'accent' }), F: B(195, 120, 382, 76), a: B(39, 120, 50, 52, '使用'), b: B(117, 120, 50, 52, '空', { sub: 'next', tone: 'ok' }), c: B(195, 120, 50, 52, '空', { sub: 'next', tone: 'ok' }), d: B(273, 120, 50, 52, '空', { sub: 'NULL', tone: 'ok' }), e: B(351, 120, 50, 52, '使用'), t: T(195, 176, '一個 slab') },
+  edges: { h: { from: 'fl', to: 'b' }, n1: { from: 'b', to: 'c' }, n2: { from: 'c', to: 'd' } }, hot: ['n1', 'n2'] })
+.p('從 slab 拿一格時，拿走第一個空格，再把 <code>freelist</code> 改成它裡面記的位址。圖中把 next 畫在格子裡，實際通常放在格子中間，不在開頭。格子發出去之後，這個位置就歸使用者寫。')
 .aside('<p>把指標放在物件中間（<code>offset = object_size / 2</code>）是為了避開緊鄰物件的小幅越界覆寫。<code>CONFIG_SLAB_FREELIST_HARDENED</code> 會把指標和隨機數做 XOR（<code>freelist_ptr_encode</code>），B1 沒開。大小相近的 cache 會被合併（<code>/proc/slabinfo</code> 上看不到你的名字）；要獨立觀察就用 <code>SLAB_NO_MERGE</code>。</p>', { kind: 'deep' })
 .conclude('<b>手法：固定大小加上侵入式空閒串列</b>，配置和釋放是取和放串列頭，沒有外部碎片。',
   { proof: 'GDB 讀到 <code>kmalloc-256 size=256 order=0 objs=16</code>（<code>verify/run.sh ch11-slub-b1</code>）。', cite: ['mm/slab.h', 'struct slab {'] })
 
 .section('讓熱路徑只是陣列的取和放', {
-  goal: '多數配置不讀任何 slab，也不碰任何鎖。',
+  goal: '多數配置不讀任何 slab，也不碰共用的鎖。',
   problem: '直接操作 <code>slab-&gt;freelist</code> 要原子指令，而且會讀到那個 slab 的 cache line。多顆 CPU 同時配置同一種物件，又回到爭用的老問題。' })
 .p('每顆 CPU 為每個 cache 準備兩個<b>物件指標陣列</b>，叫 <b>sheaf</b>：')
-.code({ file: SL, fn: 'struct slub_percpu_sheaves {', focus: { l: 'local_trylock_t lock;', m: { has: 'struct slab_sheaf *main; /* never NULL when unlocked */', refs: ['ps-m'] }, s: { has: 'struct slab_sheaf *spare; /* empty or full, may be NULL */', refs: ['ps-s'] }, r: 'struct slab_sheaf *rcu_free; /* for batching kfree_rcu() */' } })
+.code({ file: SL, fn: 'struct slub_percpu_sheaves {', focus: { l: 'local_trylock_t lock;', m: { has: 'struct slab_sheaf *main; /* never NULL when unlocked */', refs: ['pcsfig-M'] }, s: 'struct slab_sheaf *spare; /* empty or full, may be NULL */', r: 'struct slab_sheaf *rcu_free; /* for batching kfree_rcu() */' } })
 .code({ file: SL, fn: 'struct slab_sheaf {', from: 'struct kmem_cache *cache;', to: 'void *objects[];', title: 'struct slab_sheaf（節錄）', focus: { n: 'unsigned int size;', o: 'void *objects[];' } })
 .p('配置就是從 <code>main</code> 尾端拿一個指標：')
 .code({ file: SL, fn: 'void *alloc_from_pcs(struct kmem_cache *s, gfp_t gfp, unsigned int alloc_flags, int node)', from: 'if (!local_trylock(&s->cpu_sheaves->lock))', to: 'local_unlock(&s->cpu_sheaves->lock);\n'.trim(), toNear: 4913, title: 'alloc_from_pcs()（節錄）', skip: [['if (unlikely(node_requested)) {', 'return NULL;', 4890, 4905]],
   focus: { l: 'if (!local_trylock(&s->cpu_sheaves->lock))', e: 'if (unlikely(pcs->main->size == 0)) {', take: 'object = pcs->main->objects[pcs->main->size - 1];', dec: 'pcs->main->size--;' } })
-.p('又是 <code>trylock</code>，理由和 pcp 一樣。非 RT 下 <code>local_trylock</code> 只關搶占，不做原子操作。')
-.fig({ type: 'memory', id: 'pcsfig', title: '一顆 CPU 的兩個 sheaf（kmalloc-256，容量 28）', regions: [
-    { id: 'ps-m', label: 'main', sub: 'LIFO', w: 6, cls: 'hot' }, { id: 'ps-s', label: 'spare', sub: '全滿或全空', w: 6, cls: 'meta' } ],
-  ptrs: [ { id: 'top', label: 'main->size', at: 'ps-m:end' } ], caption: '配置從尾端減，釋放從尾端加。' })
+.p('又是 <code>trylock</code>，理由和 pcp 一樣。非 RT 下 <code>local_trylock</code> 只關搶佔，不做原子操作。')
+.p('看箭頭：<code>main</code> 裡只有位址，物件沒有搬進陣列。')
+.fig({ type: 'tree', id: 'pcsfig', title: '陣列裡放的是位址，物件還在 slab 裡', alt: 'main 陣列的三個指標分別指向兩個 slab 裡的物件',
+  width: 390, height: 270, legend: '只畫 main，容量畫成 4（kmalloc-256 是 28）。每個 slab 只畫 3 格。',
+  items: { M: B(195, 64, 300, 64), lm: L(46, 18, 'main（這顆 CPU）'), p0: B(90, 64, 60, 44, '指標'), p1: B(160, 64, 60, 44, '指標'), p2: B(230, 64, 60, 44, '指標', { tone: 'accent' }), p3: B(300, 64, 60, 44, '空', { tone: 'mute' }),
+    SA: B(98, 200, 176, 60), a0: B(42, 200, 50, 40, '可拿', { tone: 'ok' }), a1: B(98, 200, 50, 40, '使用'), a2: B(154, 200, 50, 40, '可拿', { tone: 'ok' }),
+    SB: B(292, 200, 176, 60), b0: B(236, 200, 50, 40, '使用'), b1: B(292, 200, 50, 40, '可拿', { tone: 'accent' }), b2: B(348, 200, 50, 40, '使用'), ta: T(98, 250, 'slab 甲'), tb: T(292, 250, 'slab 乙') },
+  edges: { e0: { from: 'p0', to: 'a0' }, e1: { from: 'p1', to: 'a2' }, e2: { from: 'p2', to: 'b1', label: '下次拿這個' } }, hot: ['p2', 'e2'] })
+.p('配置從右端拿，釋放也從右端放。對 slab 來說，這些「可拿」的格子已經算是發出去了，不在它的 <code>freelist</code> 上。')
 .p('釋放是鏡像操作，<code>free_to_pcs()</code> 把指標放回 <code>objects[size++]</code>。所以剛 free 的物件下一次就被拿走，它還在 cache 裡。')
 .aside('<p>遠端 node 的物件不進 sheaf（<code>can_free_to_pcs()</code>），直接還回它的 slab，避免本地快取裡混進慢的記憶體。<code>kfree_rcu()</code> 用第三個 <code>rcu_free</code> sheaf 收集一批，一次交給 RCU。</p>', { kind: 'deep' })
 .conclude('<b>手法：把「空閒物件」的快取從串列換成指標陣列</b>，取放不用讀物件本身。',
@@ -47,14 +59,26 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
 .p('<code>main</code> 空了時，按代價順序找貨：')
 .code({ file: SL, fn: '__pcs_replace_empty_main(struct kmem_cache *s, struct slub_percpu_sheaves *pcs,', from: 'if (pcs->spare && pcs->spare->size > 0) {', to: 'stat(s, BARN_GET_FAIL);', title: '__pcs_replace_empty_main()（節錄）',
   focus: { sp: 'swap(pcs->main, pcs->spare);', b: 'full = barn_replace_empty_sheaf(barn, pcs->main, allow_spin);' } })
-.p('順序是：換 <code>spare</code>（不碰任何鎖），向 barn 換一個滿的（拿 <code>barn-&gt;lock</code>，一次換一整批），都不行才向 slab 補。')
-.fig({ type: 'flow', id: 'barnf', title: '物件的四層', nodes: [
-    { id: 'm', label: 'main sheaf', sub: '每 CPU', kind: 'mem', col: 1, row: 1 },
-    { id: 's', label: 'spare sheaf', sub: '每 CPU', kind: 'mem', col: 1, row: 2 },
-    { id: 'b', label: 'barn', sub: '每 node，有鎖', kind: 'mem', col: 2, row: 2 },
-    { id: 'p', label: 'partial slab', sub: 'list_lock', kind: 'mem', col: 3, row: 2 },
-    { id: 'n', label: '新 slab', sub: 'buddy', kind: 'stack', col: 3, row: 3 } ],
-  edges: [ { from: 'm', to: 's', kind: 'back', label: '空了' }, { from: 's', to: 'b', kind: 'call' }, { from: 'b', to: 'p', kind: 'call' }, { from: 'p', to: 'n', kind: 'call' } ] })
+.p('順序是：換 <code>spare</code>（不碰共用的鎖），向 barn 換一個滿的（拿 <code>barn-&gt;lock</code>，一次換一整批），都不行才向 slab 補。')
+.p('逐步看 <code>main</code> 空掉之後，換進來的是什麼。')
+.fig({ type: 'anim', id: 'barnf', title: '空了就換整個陣列，不是一個一個補', alt: 'main 用完先和 spare 對調，再和 barn 換一個滿的，都沒有才從 slab 補一整批',
+  width: 390, height: 372, legend: '陣列容量畫成 4（kmalloc-256 是 28），數字是裡面有幾個物件。三種補法由上往下試，成功就停；省略補貨失敗後的處理。程式碼節錄自 2 個函式。',
+  code: { cite: 'mm/slub.c', lines: ['pcs->main->size--;', 'swap(pcs->main, pcs->spare);', 'full = barn_replace_empty_sheaf(barn, …', 'if (refill_sheaf(s, empty, …)) {', '    return NULL;', 'pcs->spare = pcs->main;', 'pcs->main = full;'],
+    src: [null, null, 'full = barn_replace_empty_sheaf(barn, pcs->main, allow_spin);', 'if (refill_sheaf(s, empty, gfp | __GFP_NOMEMALLOC | __GFP_NOWARN)) {', null, null, null] },
+  items: { cpu: B(100, 118, 180, 164), bn: B(295, 118, 176, 164), tc: L(12, 20, '這顆 CPU'), tb: L(210, 20, 'barn（同 node 共用）'),
+    lm: L(18, 80, 'main'), ls: L(18, 160, 'spare'), S1: B(128, 80, 100, 48, '0', { tone: 'mute' }), S2: B(128, 160, 100, 48, '4', { tone: 'ok' }), S3: B(295, 80, 100, 48, '4', { tone: 'ok' }),
+    sl: B(128, 342, 230, 48, '半滿的 slab', { sub: '不夠再開新的' }) },
+  edges: { r: { from: 'sl', to: 'S1' } }, hidden: ['r'],
+  steps: [
+    { say: 'main 剛用完，spare 是滿的，barn 裡還有一個滿的陣列。這時又要配置一個物件。', hot: ['S1'] },
+    { say: 'main 和 spare 兩個指標對調，滿的那個變成 main。沒有碰共用的鎖。', line: 1, set: { S1: { y: 160 }, S2: { y: 80 } }, hot: ['S2'] },
+    { say: '這 4 個也配置完，main 又空了。這次 spare 也是空的。', line: 0, set: { S2: { label: '0', tone: 'mute' } }, hot: ['S2'] },
+    { say: '拿一次 barn 的鎖：交出空的，換回滿的。一次就換到 4 個物件。', line: 2, set: { S2: { x: 295 }, S3: { x: 128 } }, hot: ['S3', 'S2'] },
+    { say: '又用完了。spare 是空的，barn 裡也沒有滿的。', line: 0, set: { S3: { label: '0', tone: 'mute' } }, hot: ['S3'] },
+    { say: '拿出空的 spare，從半滿的 slab 收集空格，填滿一整批。這要拿整個 node 共用的串列鎖，還要改 slab，最貴。', line: 3, set: { S1: { y: 250, label: '4', tone: 'ok' } }, show: ['r'], hot: ['S1', 'r'] },
+    { say: '原本空的 main 改當 spare。', line: 5, set: { S3: { y: 160 } }, hide: ['r'], hot: ['S3'] },
+    { say: '填好的裝成 main。接下來又是從陣列拿。', line: 6, set: { S1: { y: 80 } }, hot: ['S1'] } ] })
+.p('半滿的 slab 也不夠時，才向 buddy 要新的頁，下一節會講。釋放時方向相反：<code>main</code> 滿了，就換一個空的進來。')
 .aside('<p>barn 最多各放 10 個滿的和空的 sheaf（<code>MAX_FULL_SHEAVES</code>、<code>MAX_EMPTY_SHEAVES</code>）。超過就把物件直接還回 slab。這讓單向流動的 cache 不會無限堆積。</p>', { kind: 'deep' })
 .conclude('<b>手法：跨 CPU 交換「整個容器」而不是單一物件</b>，拿一次鎖換一批。',
   { proof: '未確認 barn 的命中率：開 <code>CONFIG_SLUB_STATS</code> 後讀 <code>/sys/kernel/slab/&lt;name&gt;/barn_get</code>。', cite: [SL, 'This lock protects the operations on per-NUMA-node barn.'] })
