@@ -33,7 +33,28 @@ P.chapter({ series, n: 5 })
 .p('它用建立 ring 的人的 <code>creds</code> 執行，權限不會變大。閒置超過 <code>sq_thread_idle</code>（沒指定是 1 秒）就準備睡。睡之前的順序很講究：')
 .code({ file: SQP, fn: 'static int io_sq_thread(void *data)', from: 'bool needs_sched = true;', to: 'if (io_sqring_entries(ctx)) {', title: 'io_sq_thread()（節錄：睡前）',
   focus: { flag: 'atomic_or(IORING_SQ_NEED_WAKEUP,', mb: 'smp_mb__after_atomic();', chk: 'if (io_sqring_entries(ctx)) {' } })
-.p('先立旗標、放完整屏障、<b>再看一次</b> tail。使用者那邊要對稱：寫完 tail、完整屏障、再看旗標。兩邊少任何一個屏障，就可能「使用者沒看到旗標、核心沒看到 tail」，請求沒人做。release/acquire 不夠，因為這是「我寫 A 讀 B、你寫 B 讀 A」的情形。')
+.p('先看睡著以後會怎樣。下圖做三個動作：醒著時寫 tail、睡著時寫 tail、呼叫 <code>enter</code>。看最下面一列有沒有 CQE。')
+.fig({ type: 'timeline', id: 'idle', title: '它睡著以後，只寫 tail 沒有人看到',
+  alt: 'SQ thread 醒著時，寫 tail 就會被處理。閒置太久，它立起旗標去睡，這時寫 tail 沒有反應，要呼叫 enter 叫醒它才會處理',
+  width: 390, height: 262, legend: '橫軸是時間，不按比例。灰色是睡著，這段沒有人看 tail。實測設定閒置 100 ms 就睡，睡著後只寫 tail，過了 200 ms 還是沒有 CQE。',
+  items: {
+    v1: { shape: 'vline', x: 100, y: 124, h: 188 }, n1: { shape: 'text', x: 100, y: 16, label: '寫 tail', size: 14 },
+    v2: { shape: 'vline', x: 230, y: 124, h: 188 }, n2: { shape: 'text', x: 230, y: 16, label: '寫 tail', size: 14 },
+    v3: { shape: 'vline', x: 314, y: 124, h: 188 }, n3: { shape: 'text', x: 322, y: 16, label: 'enter 叫醒', size: 14 },
+    l1: { shape: 'text', x: 6, y: 54, label: 'SQ', size: 14, anchor: 'start' }, l1b: { shape: 'text', x: 6, y: 72, label: 'thread', size: 14, anchor: 'start' },
+    a: { shape: 'bar', x: 58, y: 62, w: 40, h: 28, label: '看' }, a1: { shape: 'bar', x: 102, y: 62, w: 24, h: 28, label: '做', tone: 'ok' },
+    a2: { shape: 'bar', x: 128, y: 62, w: 50, h: 28, label: '再看' }, a3: { shape: 'bar', x: 180, y: 62, w: 132, h: 28, tone: 'mute' },
+    a3l: { shape: 'text', x: 272, y: 62, label: '睡著', size: 14 }, a4: { shape: 'bar', x: 316, y: 62, w: 68, h: 28, label: '醒來做', tone: 'ok' },
+    l2: { shape: 'text', x: 6, y: 118, label: '旗標', size: 14, anchor: 'start' },
+    b: { shape: 'bar', x: 58, y: 118, w: 120, h: 28 }, bl: { shape: 'text', x: 140, y: 118, label: '0', size: 14 },
+    b1: { shape: 'bar', x: 180, y: 118, w: 132, h: 28, tone: 'warn' }, b1l: { shape: 'text', x: 272, y: 118, label: '要叫醒我', size: 14 },
+    b2: { shape: 'bar', x: 316, y: 118, w: 68, h: 28, label: '0' },
+    l3: { shape: 'text', x: 6, y: 174, label: 'CQE', size: 14, anchor: 'start' },
+    c: { shape: 'text', x: 116, y: 174, label: '有', size: 14, tone: 'ok' }, c1: { shape: 'text', x: 272, y: 174, label: '沒有', size: 14, tone: 'red' }, c2: { shape: 'text', x: 350, y: 174, label: '有', size: 14, tone: 'ok' },
+    r: { shape: 'text', x: 6, y: 242, label: '所以寫完 tail，要再看一次旗標。', size: 14, anchor: 'start' } },
+  edges: {}, hot: ['a3', 'b1', 'c1'] })
+.p('圖裡的旗標是 <code>NEED_WAKEUP</code>。寫完 tail 看到它是 1，就呼叫 <code>enter(SQ_WAKEUP)</code>；是 0 就不用進核心。難的是「正要睡」的那一瞬間：')
+.p('先立旗標、放完整屏障、<b>再看一次</b> tail。使用者那邊要對稱：寫完 tail、完整屏障、再看旗標。兩邊少任何一個屏障，就可能「使用者沒看到旗標、核心沒看到 tail」，請求沒人做。release/acquire 不夠，因為這是「我寫 A 讀 B、你寫 B 讀 A」的情形。Ch9 第 2 回的 <code>sb</code> 圖演過這種情形。')
 .fig({ type: 'table', id: 'dekker', title: '兩邊的對稱寫法', cols: ['步驟', '使用者', 'SQ thread'], rows: [
     { cells: ['1. 寫', '<code>sq.tail</code>', '<code>NEED_WAKEUP</code>'] },
     { cells: ['2. 屏障', '完整屏障', '<code>smp_mb__after_atomic()</code>'] },
@@ -61,11 +82,19 @@ P.chapter({ series, n: 5 })
 .code({ file: CORE, fn: 'static inline int io_submit_sqe(struct io_ring_ctx *ctx, struct io_kiocb *req,', from: 'if (unlikely(link->head)) {', to: 'goto fallback;', title: 'io_submit_sqe()（節錄：組鏈）',
   focus: { add: 'link->last->link = req;', more: 'if (req->flags & IO_REQ_LINK_FLAGS)', fl: 'req = link->head;' } })
 .p('前一個完成、回收時，<code>io_queue_next()</code> 把下一個排成 task_work。前一個<b>失敗</b>時，後面整串以 <code>-ECANCELED</code> 結束。')
-.fig({ type: 'table', id: 'lnk', title: '短讀算不算失敗（量到的結果）', cols: ['情況', '鏈的第 2 個'], rows: [
-    { cells: ['讀滿 4096', '照常執行'] },
-    { cells: ['只讀到 10 byte，<code>IO_LINK</code>', '<code>-ECANCELED</code>（-125），第 3 個也是'] },
-    { cells: ['只讀到 10 byte，<code>IO_HARDLINK</code>', '照常執行'] } ],
-  caption: '讀寫的結果不等於要求的長度，就標記為失敗。' })
+.p('下圖比較三條鏈。看第一個只讀到 10 byte 時，後面的請求怎麼了。')
+.fig({ type: 'tree', id: 'lnk', title: '讀不滿也算失敗，後面整串取消',
+  alt: '讀滿時下一個照常執行。只讀到 10 byte 時，IO_LINK 後面兩個都被取消，IO_HARDLINK 的下一個照常執行',
+  width: 390, height: 290, legend: '三種情形都是實測，每次要求讀 4096 byte。箭頭是鏈的順序。灰色是沒有執行，CQE 的結果是 -125（ECANCELED）。',
+  items: {
+    t1: { shape: 'text', x: 12, y: 18, label: 'IO_LINK，讀滿', size: 14, anchor: 'start' },
+    a0: { shape: 'box', x: 65, y: 58, w: 104, h: 52, label: '讀取', sub: '4096', tone: 'ok' }, a1: { shape: 'box', x: 195, y: 58, w: 104, h: 52, label: '第 2 個', sub: '執行了', tone: 'ok' },
+    t2: { shape: 'text', x: 12, y: 114, label: 'IO_LINK，只讀到 10', size: 14, anchor: 'start' },
+    b0: { shape: 'box', x: 65, y: 154, w: 104, h: 52, label: '讀取', sub: '10，算失敗', tone: 'red' }, b1: { shape: 'box', x: 195, y: 154, w: 104, h: 52, label: '第 2 個', sub: '取消 -125', tone: 'mute' }, b2: { shape: 'box', x: 325, y: 154, w: 104, h: 52, label: '第 3 個', sub: '取消 -125', tone: 'mute' },
+    t3: { shape: 'text', x: 12, y: 210, label: 'IO_HARDLINK，只讀到 10', size: 14, anchor: 'start' },
+    c0: { shape: 'box', x: 65, y: 250, w: 104, h: 52, label: '讀取', sub: '10，算失敗', tone: 'red' }, c1: { shape: 'box', x: 195, y: 250, w: 104, h: 52, label: '第 2 個', sub: '執行了', tone: 'ok' } },
+  edges: { x: { from: 'a0', to: 'a1' }, y: { from: 'b0', to: 'b1' }, y2: { from: 'b1', to: 'b2' }, z: { from: 'c0', to: 'c1' } }, hot: ['b1', 'b2', 'c1'] })
+.p('讀寫的結果不等於要求的長度，就標記為失敗：')
 .code({ file: RW, fn: 'static void __io_complete_rw_common(struct io_kiocb *req, long res)', focus: { eq: 'if (res == req->cqe.res)', f: 'req_set_fail(req);' } })
 .p('鏈只保證<b>順序</b>，不傳資料。讀到的長度不會自動變成下一個寫入的長度。')
 .conclude('<code>IO_LINK</code> 是「成功才繼續」，短讀寫也算不成功。<b>需要無論如何都做時用 <code>IO_HARDLINK</code></b>。',
@@ -81,10 +110,31 @@ P.chapter({ series, n: 5 })
 .code({ file: NET, fn: 'static inline bool io_recv_finish(struct io_kiocb *req,', from: 'if ((req->flags & REQ_F_APOLL_MULTISHOT) && !mshot_finished &&', to: 'return false;', toNear: 937, title: 'io_recv_finish()（節錄）',
   focus: { post: 'io_req_post_cqe(req, sel->val, cflags | IORING_CQE_F_MORE)) {', cap: 'if (sr->nr_multishot_loops++ < MULTISHOT_MAX_RETRY &&' } })
 .p('<code>MULTISHOT_MAX_RETRY</code>（32）讓一個很忙的 socket 不能獨佔 task_work。緩衝區用完時，請求以 <code>-ENOBUFS</code> 結束，<b>沒有 <code>F_MORE</code></b>。應用程式要補緩衝區、重新交。')
-.fig({ type: 'queue', id: 'br', title: '4 個緩衝區的圈', ring: true, slots: [
-    { id: 'b0', label: 'bid 0 已用', cls: 'hot', idx: 0 }, { id: 'b1', label: 'bid 1 已用', cls: 'hot', idx: 1 }, { id: 'b2', label: 'bid 2 可用', cls: 'ok', idx: 2 }, { id: 'b3', label: 'bid 3 可用', cls: 'ok', idx: 3 } ],
-  ptrs: [ { id: 'bh', label: 'head（核心）', at: 2 }, { id: 'bt', label: 'tail = 4', at: 0 } ],
-  caption: '收了兩則訊息後。用完的緩衝區要應用程式放回圈裡、再推 tail。' })
+.p('下圖把整個過程走一遍。看請求什麼時候還在，什麼時候結束。')
+.fig({ type: 'anim', id: 'br', title: '交一次，收很多次，直到緩衝區用完',
+  alt: '一個 recv 請求收到兩則訊息，各用掉一個緩衝區，CQE 都標「還有」。緩衝區用完時請求結束，應用程式補回緩衝區後還要重新交',
+  width: 390, height: 250, legend: '假設圈裡只有 2 個緩衝區。剛交時核心也會先挑一次，沒資料就放回，圖中省略。程式碼節錄自 2 個函式；第 1、8 步是應用程式的動作，沒有重點行。',
+  code: { cite: 'io_uring/net.c',
+    lines: ['// 挑：io_recv_buf_select()', '*sel = io_buffer_select(req, …);', 'if (!sel->addr)', '    return -ENOBUFS;', '// 收完或失敗：io_recv_finish()', 'cflags |= io_put_kbuf(req, …);', 'if (… && !mshot_finished &&', '    io_req_post_cqe(… F_MORE)) {', '    … return …;  // 請求還在', '}', 'io_req_set_res(req, sel->val, cflags);'],
+    src: [[], '*sel = io_buffer_select(req, &len, sr->buf_group, issue_flags);', null, null, [], 'cflags |= io_put_kbuf(req, consumed, sel->buf_list);', 'if ((req->flags & REQ_F_APOLL_MULTISHOT) && !mshot_finished &&', 'io_req_post_cqe(req, sel->val, cflags | IORING_CQE_F_MORE)) {', ['return false;', 'return true;'], null, null] },
+  items: {
+    rq: { shape: 'box', x: 88, y: 34, w: 160, h: 52, label: 'recv 請求', sub: '等訊息', tone: 'accent' }, ms: { shape: 'box', x: 300, y: 34, w: 160, h: 52, label: 'socket', sub: '沒有訊息' },
+    l1: { shape: 'text', x: 8, y: 118, label: '緩衝區', size: 14, anchor: 'start' },
+    b0: { shape: 'box', x: 120, y: 118, w: 96, h: 46, label: '0 號', sub: '空的', tone: 'ok' }, b1: { shape: 'box', x: 224, y: 118, w: 96, h: 46, label: '1 號', sub: '空的', tone: 'ok' },
+    hd: { shape: 'text', x: 288, y: 108, label: 'head = 0', size: 14, anchor: 'start' }, tl: { shape: 'text', x: 288, y: 130, label: 'tail = 2', size: 14, anchor: 'start' },
+    l2: { shape: 'text', x: 8, y: 174, label: 'CQE', size: 14, anchor: 'start' },
+    c1: { shape: 'text', x: 72, y: 174, label: '—', size: 14, anchor: 'start' }, c2: { shape: 'text', x: 72, y: 202, label: '—', size: 14, anchor: 'start' }, c3: { shape: 'text', x: 72, y: 230, label: '—', size: 14, anchor: 'start' } },
+  edges: { p0: { from: 'rq', to: 'b0' } }, hidden: ['p0'],
+  steps: [
+    { say: '應用程式交一個 recv，圈裡放了兩個空的緩衝區。請求等訊息，等的時候不佔緩衝區。', hot: ['rq', 'b0', 'b1'] },
+    { say: '第 1 則訊息到了。核心這時才從 head 那格挑緩衝區：0 號。', line: 1, set: { rq: { sub: '收第 1 則' }, ms: { sub: '第 1 則' }, b0: { sub: '挑中' } }, show: ['p0'], hot: ['p0', 'b0'] },
+    { say: '資料收進 0 號，head 往前一格。這個緩衝區用掉了。', line: 5, set: { ms: { sub: '沒有訊息' }, b0: { sub: '第 1 則', tone: 'warn' }, hd: { label: 'head = 1' } }, hide: ['p0'], hot: ['b0', 'hd'] },
+    { say: '寫一個 CQE，帶 F_MORE，意思是「後面還有」。請求沒有結束，繼續等。', line: 7, set: { c1: { label: '用了 0 號，還有' }, rq: { sub: '等訊息' } }, hot: ['c1', 'rq'] },
+    { say: '第 2 則照同樣的步驟，用掉 1 號，再寫一個 CQE。應用程式沒有重新交請求。', line: 7, set: { b1: { sub: '第 2 則', tone: 'warn' }, hd: { label: 'head = 2' }, c2: { label: '用了 1 號，還有' } }, hot: ['b1', 'hd', 'c2'] },
+    { say: '收完一則，核心不等通知就再試一次。試讀前要先挑緩衝區，但 head 已經等於 tail，挑不到，回傳 -ENOBUFS。', line: 3, set: { rq: { sub: '挑不到緩衝區' } }, hot: ['rq', 'hd', 'tl'] },
+    { say: '出錯時 mshot_finished 成立，不走 F_MORE 那段。最後一個 CQE 沒有「還有」，請求結束。', line: 10, set: { c3: { label: '-ENOBUFS，沒有「還有」', tone: 'red' }, rq: { sub: '結束', tone: 'mute' } }, hot: ['c3', 'rq'] },
+    { say: '應用程式用完資料，把兩個緩衝區放回圈裡、推 tail。請求還是結束的，要再交一個 recv。', set: { b0: { sub: '空的', tone: 'ok' }, b1: { sub: '空的', tone: 'ok' }, tl: { label: 'tail = 4' } }, hot: ['b0', 'b1', 'tl'] } ] })
+.p('所以補緩衝區和重新交是兩件事，少一件都收不到。本節量測用 Unix datagram socket 和 4 個緩衝區：第 4 次 send 用掉最後一個，核心馬上又去挑，所以同時多一個 <code>-105</code>（<code>ENOBUFS</code>）的 CQE。')
 .conclude('<b>手法：把「重新提交」和「事先配緩衝區」都拿掉。</b>處理 CQE 的程式一定要看 <code>F_MORE</code>：沒有就是這個請求結束了。',
   { proof: '<code>run.sh mshot</code>：1 個 SQE，4 次 send 得到 4 個 <code>MORE=1</code> 的 CQE（bid 0～3）；第 4 次同時多一個 <code>res=-105</code>（<code>ENOBUFS</code>）、<code>MORE=0</code>。', cite: [NET, 'mshot_finished = ret <= 0;'] })
 

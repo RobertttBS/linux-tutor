@@ -31,6 +31,22 @@ P.chapter({ series, n: 6 })
 .fig({ type: 'table', id: 'sc', title: '量到的結果', cols: ['限制', '<code>openat()</code>', '<code>IORING_OP_OPENAT</code>'], rows: [
     { cells: ['只有 seccomp', 'EPERM', '成功，拿到 fd'] },
     { cells: ['seccomp + io_uring 限制（只准 NOP）', 'EPERM', '-13（EACCES）'] } ] })
+.p('把兩條路畫在一起。看哪一關才讀得到 <code>OPENAT</code>：')
+.fig({ type: 'tree', id: 'gate', title: 'seccomp 站在門口，看不到 SQE 裡寫什麼',
+  alt: '左邊直接呼叫 openat，被 seccomp 擋下。右邊把開檔寫進 SQE，seccomp 只看到 io_uring_enter 就放行，要靠 io_uring 自己的限制才擋得住',
+  width: 390, height: 382, legend: '黃色是被擋下。設定和本節實驗相同：seccomp 只禁止 openat，io_uring 的限制只准 NOP。',
+  items: {
+    a: { shape: 'box', x: 98, y: 34, w: 170, h: 48, label: 'openat()' },
+    b: { shape: 'box', x: 290, y: 34, w: 176, h: 48, label: 'io_uring_enter()', sub: 'SQE 裡寫 OPENAT' },
+    f: { shape: 'box', x: 195, y: 146, w: 378, h: 116 },
+    ft: { shape: 'text', x: 16, y: 188, label: 'seccomp：看編號和參數', size: 14, anchor: 'start' },
+    a1: { shape: 'box', x: 98, y: 128, w: 160, h: 52, label: '編號是 openat', sub: '擋下，EPERM', tone: 'warn' },
+    b1: { shape: 'box', x: 290, y: 128, w: 160, h: 52, label: '編號是 enter', sub: '放行', tone: 'ok' },
+    b2: { shape: 'box', x: 290, y: 250, w: 184, h: 56, label: 'io_uring 讀 SQE', sub: '這裡才看到 OPENAT', tone: 'accent' },
+    no: { shape: 'box', x: 98, y: 346, w: 170, h: 48, label: '有設限制：擋下', sub: 'EACCES', tone: 'warn' },
+    v: { shape: 'box', x: 290, y: 346, w: 184, h: 48, label: '沒設限制：拿到 fd' } },
+  edges: { x: { from: 'a', to: 'a1' }, y: { from: 'b', to: 'b1' }, z: { from: 'b1', to: 'b2' }, w: { from: 'b2', to: 'v' }, q: { from: 'b2', to: 'no' } }, hot: ['b1', 'b2'] })
+.p('seccomp 只看到 <code>io_uring_enter</code>，要讀了 SQE 才知道是開檔。')
 .p('所以 io_uring 有自己的限制機制。檢查在提交路徑的 <code>io_init_req()</code>：')
 .code({ file: CORE, fn: 'static int io_init_req(struct io_ring_ctx *ctx, struct io_kiocb *req,', from: 'if (!io_check_restriction(&ctx->restrictions, req->opcode,', to: 'return io_init_fail_req(req, -EACCES);', toNear: 1926, title: 'io_init_req()（節錄）' })
 .p('限制可以設在兩個層次。單一 ring：用 <code>IORING_SETUP_R_DISABLED</code> 建立，登記白名單，再啟用。整個 task：<code>io_uring_register()</code> 的 fd 給 -1，之後它建的每個 ring 都繼承，<code>fork</code> 出的子行程也複製一份。')
@@ -60,10 +76,37 @@ P.chapter({ series, n: 6 })
 .code({ file: NET, fn: 'int io_send_zc_prep(struct io_kiocb *req, const struct io_uring_sqe *sqe)', from: 'notif = zc->notif = io_alloc_notif(ctx);', to: 'notif->cqe.flags = IORING_CQE_F_NOTIF;', title: 'io_send_zc_prep()（節錄）' })
 .p('網路堆疊每個引用這些頁的 skb 放掉時呼叫回呼。引用歸零才把通知送進 CQ：')
 .code({ file: NOTIF, fn: 'void io_tx_ubuf_complete(struct sk_buff *skb, struct ubuf_info *uarg,', focus: { cp: 'else if (!success && !nd->zc_copied)', ref: 'if (!refcount_dec_and_test(&uarg->refcnt))', tw: '__io_req_task_work_add(notif, tw_flags);' } })
-.fig({ type: 'table', id: 'zc', title: '一個 SQE，兩個 CQE', cols: ['第幾個', 'flags', 'res', '意思'], rows: [
-    { cells: ['1', '<code>F_MORE</code>', '送出的位元組數', '請求做完；緩衝區<b>還不能改</b>'] },
-    { cells: ['2', '<code>F_NOTIF</code>', '0 或 <code>ZC_COPIED</code>', '緩衝區可以重用'] } ] })
-.p('要不要等第二個事件，看第一個 CQE 的 <code>F_MORE</code>。<b>沒有 <code>F_MORE</code> 就不會有 <code>F_NOTIF</code></b>，例如 prep 就被拒絕的請求。失敗的送出仍可能帶 <code>F_MORE</code>，所以 <code>res</code> 是錯誤時也要看旗標。')
+.p('一個 SQE 因此有兩個 CQE。看第 1 個 CQE 到的時候，誰還指著緩衝區：')
+.fig({ type: 'timeline', id: 'zc', title: '請求做完了，緩衝區還在網路堆疊手上',
+  alt: '請求做完時出第一個 CQE，兩個封包還引用著緩衝區。兩個都收到 ACK 釋放後，引用歸零，才出第二個 CQE，緩衝區可以重用',
+  width: 390, height: 270, legend: '假設資料切成兩個封包、第 2 個要重傳，而且真的沒有複製。引用數 3 是請求 1 個，加上封包各 1 個。時間不按比例。',
+  items: {
+    v1: { shape: 'vline', x: 140, y: 138, h: 206 },
+    n1: { shape: 'text', x: 140, y: 18, label: '第 1 個 CQE', size: 14 },
+    v2: { shape: 'vline', x: 304, y: 138, h: 206 },
+    n2: { shape: 'text', x: 304, y: 18, label: '第 2 個 CQE', size: 14 },
+    l1: { shape: 'text', x: 6, y: 56, label: '請求', size: 14, anchor: 'start' },
+    a: { shape: 'bar', x: 66, y: 56, w: 70, h: 28, label: '送出', tone: 'accent' },
+    l2: { shape: 'text', x: 6, y: 96, label: '封包 1', size: 14, anchor: 'start' },
+    b: { shape: 'bar', x: 90, y: 96, w: 130, h: 28, tone: 'plain' },
+    bl: { shape: 'text', x: 182, y: 96, label: '等 ACK', size: 14 },
+    l3: { shape: 'text', x: 6, y: 136, label: '封包 2', size: 14, anchor: 'start' },
+    c: { shape: 'bar', x: 110, y: 136, w: 190, h: 28, tone: 'plain' },
+    cl: { shape: 'text', x: 222, y: 136, label: '重傳，再等 ACK', size: 14 },
+    l4: { shape: 'text', x: 6, y: 176, label: '引用數', size: 14, anchor: 'start' },
+    r3: { shape: 'text', x: 122, y: 176, label: '3', size: 14 },
+    r2: { shape: 'text', x: 182, y: 176, label: '2', size: 14 },
+    r1: { shape: 'text', x: 262, y: 176, label: '1', size: 14 },
+    r0: { shape: 'text', x: 344, y: 176, label: '0', size: 14, tone: 'ok' },
+    l5: { shape: 'text', x: 6, y: 216, label: '緩衝區', size: 14, anchor: 'start' },
+    d: { shape: 'bar', x: 66, y: 216, w: 234, h: 28, tone: 'warn' },
+    dl: { shape: 'text', x: 222, y: 216, label: '不能改', size: 14 },
+    d2: { shape: 'bar', x: 308, y: 216, w: 76, h: 28, label: '可以重用', tone: 'ok' },
+    f1: { shape: 'text', x: 140, y: 256, label: 'F_MORE：還有一個', size: 14 },
+    f2: { shape: 'text', x: 314, y: 256, label: 'F_NOTIF：沒人用了', size: 14 } },
+  edges: {}, hot: ['d', 'd2'] })
+.p('第 1 個 CQE 的 <code>res</code> 是送出的位元組數。第 2 個的 <code>res</code> 是 0 或 <code>IORING_NOTIF_USAGE_ZC_COPIED</code>，收到它才能重用緩衝區。')
+.p('要不要等第二個事件，看第一個 CQE 的 <code>F_MORE</code>。<b>沒有 <code>F_MORE</code> 就不會有 <code>F_NOTIF</code></b>，例如配通知之前就被拒絕的請求。失敗的送出仍可能帶 <code>F_MORE</code>，所以 <code>res</code> 是錯誤時也要看旗標。')
 .p('zero-copy 不保證真的沒複製。loopback 這類路徑會在交給接收端之前把使用者的頁複製掉。用 <code>IORING_SEND_ZC_REPORT_USAGE</code> 可以讓通知回報。')
 .aside('<p>接收方向是 <code>zcrx</code>（<code>IORING_OP_RECV_ZC</code>）：網卡要能把 header 和 payload 分開、用 flow steering 把指定連線導到專用佇列；payload 直接進登記好的使用者記憶體，header 照常走 TCP stack。ring 必須是 <code>DEFER_TASKRUN</code> 加 32 byte CQE，登記要 <code>CAP_NET_ADMIN</code>。QEMU 的 virtio-net 在本章沒有驗證過能否設定，所以沒有實測。</p>', { kind: 'deep' })
 .conclude('<b>zero-copy 把「做完」拆成兩個事件。</b>沒收到 <code>F_NOTIF</code> 就改緩衝區，送出去的資料可能是改過的。',

@@ -32,14 +32,21 @@ P.chapter({ series, n: 1 })
 .p('接著核心配置兩塊記憶體，之後由使用者 <code>mmap</code> 那個 fd 看到同樣的頁：')
 .code({ file: CORE, fn: 'static __cold int io_allocate_scq_urings(struct io_ring_ctx *ctx,', from: 'ret = io_create_region(NULL, &ctx->ring_region, &rd, IORING_OFF_CQ_RING);', to: 'ctx->sq_sqes = io_region_get_ptr(&ctx->sq_region);',
   focus: { rg: 'ret = io_create_region(NULL, &ctx->ring_region, &rd, IORING_OFF_CQ_RING);', ar: 'ctx->sq_array = (u32 *)((char *)rings + rl->sq_array_offset);', sq: 'ret = io_create_region(NULL, &ctx->sq_region, &rd, IORING_OFF_SQES);' } })
-.fig({ type: 'memory', id: 'mem', title: '兩個 region（示意，寬度不照比例）', regions: [
-    { id: 'hd', label: 'io_rings 表頭', sub: 'head/tail/flags', w: 3, cls: 'head' },
-    { id: 'cq', label: 'cqes[]', sub: '每格 16 B', w: 5, cls: 'data' },
-    { id: 'arr', label: 'sq_array[]', sub: 'u32', w: 2, cls: 'meta' },
-    { id: 'gap', label: '另一個 region', w: 1, cls: 'dim' },
-    { id: 'sqe', label: 'sqes[]', sub: '每格 64 B', w: 6, cls: 'hot' } ],
-  ptrs: [ { id: 'p0', label: 'mmap 偏移 0', at: 'hd' }, { id: 'p1', label: 'IORING_OFF_SQES', at: 'sqe' } ],
-  caption: 'ring region 放表頭、CQE 和索引陣列；SQE 陣列自己一塊。' })
+.p('兩塊各放什麼、兩邊各從哪裡看到，畫成圖是這樣：')
+.fig({ type: 'tree', id: 'mem', title: '核心配兩塊，兩邊看的是同一份',
+  alt: '第 1 塊從位移 0 開始放表頭，64 放 16 格 CQE，320 放 8 格索引；第 2 塊放 8 格 SQE。應用程式用 mmap，核心用指標，指到同樣的記憶體',
+  width: 390, height: 330, legend: '位移和格數是實測：要 8 格 SQ，CQ 是兩倍 16 格。高度不按比例。右邊兩個是核心 ctx 裡的指標。',
+  items: {
+    hu: { shape: 'text', x: 52, y: 18, label: '應用程式', size: 14 }, hm: { shape: 'text', x: 200, y: 18, label: '同一份記憶體', size: 14 }, hk: { shape: 'text', x: 342, y: 18, label: '核心', size: 14 },
+    f1: { shape: 'box', x: 200, y: 120, w: 164, h: 172 },
+    h: { shape: 'box', x: 200, y: 64, w: 148, h: 44, label: '表頭', sub: '位移 0：head、tail', tone: 'warn' },
+    cq: { shape: 'box', x: 200, y: 118, w: 148, h: 48, label: 'CQE 16 格', sub: '位移 64，每格 16 B' },
+    ar: { shape: 'box', x: 200, y: 174, w: 148, h: 48, label: '索引 8 格', sub: '位移 320，每格 4 B' },
+    f2: { shape: 'box', x: 200, y: 266, w: 164, h: 76 }, sq: { shape: 'box', x: 200, y: 266, w: 148, h: 52, label: 'SQE 8 格', sub: '每格 64 B' },
+    u1: { shape: 'box', x: 52, y: 120, w: 88, h: 48, label: 'mmap', sub: '第 1 塊', tone: 'accent' }, u2: { shape: 'box', x: 52, y: 266, w: 88, h: 48, label: 'mmap', sub: '第 2 塊', tone: 'accent' },
+    k1: { shape: 'box', x: 342, y: 120, w: 84, h: 48, label: 'rings' }, k2: { shape: 'box', x: 342, y: 266, w: 84, h: 48, label: 'sq_sqes' } },
+  edges: { a: { from: 'u1', to: 'f1' }, b: { from: 'u2', to: 'f2' }, c: { from: 'k1', to: 'f1' }, d: { from: 'k2', to: 'f2' } }, hot: ['f1', 'f2'] })
+.p('應用程式對同一個 fd 做兩次 <code>mmap</code>。偏移 0 拿到表頭、CQE 和索引陣列，偏移 <code>IORING_OFF_SQES</code> 拿到 SQE 陣列。任何一邊寫進去，另一邊不用複製就看得到。')
 .p('使用者端不寫死任何偏移。核心在 <code>params</code> 裡回報每個欄位在哪，也回報自己支援哪些功能（<code>features</code>）。結構的版面因此可以改，舊程式照樣能跑。')
 .aside('<p><code>IORING_SETUP_NO_MMAP</code> 反過來：記憶體由應用程式提供，核心 pin 住。<code>IORING_OFF_SQ_RING</code> 和 <code>IORING_OFF_CQ_RING</code> 兩個偏移都對到同一個 ring region，<code>features</code> 裡的 <code>IORING_FEAT_SINGLE_MMAP</code> 告訴使用者一次 mmap 就夠。</p>', { kind: 'deep' })
 .conclude('<b>手法：把版面資訊當回傳值</b>。共享記憶體的 ABI 只固定「怎麼查偏移」，不固定偏移本身。',
@@ -50,6 +57,21 @@ P.chapter({ series, n: 1 })
   problem: '使用者 thread 和核心可能在不同 CPU 上同時跑。CPU 和編譯器都會重排記憶體存取。如果新的 tail 比 SQE 的內容先被看到，核心會讀到上一輪的舊請求。使用者和核心之間又沒有共用的鎖。' })
 .p('每個 ring 是一對 <code>head</code> 和 <code>tail</code>。兩者一直往上加，取格子時才用 mask。<b>每個 index 只有一邊會寫</b>：')
 .code({ file: TYPES, fn: 'struct io_rings {', from: 'struct io_uring		sq, cq;', to: 'atomic_t		sq_flags;', focus: { x: 'struct io_uring		sq, cq;', m: 'u32			sq_ring_mask, cq_ring_mask;', f: 'atomic_t		sq_flags;' } })
+.p('index 一直往上加，不繞回 0。原因看這張圖：放好 8 個請求之後，進核心之前和回來以後，<code>head</code> 和 <code>tail</code> 都對到第 0 格。')
+.fig({ type: 'tree', id: 'wrap', title: 'head 和 tail 指同一格，相減才知道滿還是空',
+  alt: '8 格的 SQ。tail 是 8、head 是 0 時，兩者都對到第 0 格，相減是 8，全滿。head 也變成 8 時，兩者還是對到第 0 格，相減是 0，全空',
+  width: 390, height: 262, legend: '數字是本回實測。黃色是核心還沒拿走的格子，灰色是空的。取格子時才用 mask：8 & 7 = 0。',
+  items: {
+    t1: { shape: 'text', x: 12, y: 18, label: '寫完 sq.tail，還沒進核心', size: 14, anchor: 'start' },
+    a0: { shape: 'box', x: 33, y: 52, w: 40, h: 34, label: '0', tone: 'warn' }, a1: { shape: 'box', x: 79, y: 52, w: 40, h: 34, label: '1', tone: 'warn' }, a2: { shape: 'box', x: 125, y: 52, w: 40, h: 34, label: '2', tone: 'warn' }, a3: { shape: 'box', x: 171, y: 52, w: 40, h: 34, label: '3', tone: 'warn' },
+    a4: { shape: 'box', x: 217, y: 52, w: 40, h: 34, label: '4', tone: 'warn' }, a5: { shape: 'box', x: 263, y: 52, w: 40, h: 34, label: '5', tone: 'warn' }, a6: { shape: 'box', x: 309, y: 52, w: 40, h: 34, label: '6', tone: 'warn' }, a7: { shape: 'box', x: 355, y: 52, w: 40, h: 34, label: '7', tone: 'warn' },
+    p1: { shape: 'text', x: 12, y: 86, label: '↑ head = 0，tail = 8，都對到第 0 格', size: 14, anchor: 'start' }, r1: { shape: 'text', x: 12, y: 112, label: '8 − 0 = 8，全滿', size: 14, anchor: 'start', tone: 'ok' },
+    t2: { shape: 'text', x: 12, y: 154, label: 'enter 回來以後', size: 14, anchor: 'start' },
+    b0: { shape: 'box', x: 33, y: 188, w: 40, h: 34, label: '0', tone: 'mute' }, b1: { shape: 'box', x: 79, y: 188, w: 40, h: 34, label: '1', tone: 'mute' }, b2: { shape: 'box', x: 125, y: 188, w: 40, h: 34, label: '2', tone: 'mute' }, b3: { shape: 'box', x: 171, y: 188, w: 40, h: 34, label: '3', tone: 'mute' },
+    b4: { shape: 'box', x: 217, y: 188, w: 40, h: 34, label: '4', tone: 'mute' }, b5: { shape: 'box', x: 263, y: 188, w: 40, h: 34, label: '5', tone: 'mute' }, b6: { shape: 'box', x: 309, y: 188, w: 40, h: 34, label: '6', tone: 'mute' }, b7: { shape: 'box', x: 355, y: 188, w: 40, h: 34, label: '7', tone: 'mute' },
+    p2: { shape: 'text', x: 12, y: 222, label: '↑ head = 8，tail = 8，都對到第 0 格', size: 14, anchor: 'start' }, r2: { shape: 'text', x: 12, y: 248, label: '8 − 8 = 0，全空', size: 14, anchor: 'start', tone: 'ok' } },
+  edges: {}, hot: ['a0', 'b0'] })
+.p('如果先 mask 再存，兩種情況存下來的都是 0 和 0，分不出滿和空。所以共享區放的是沒 mask 的值。AF_XDP 的 ring 用同一個辦法，見 Ch20 第 4 回。')
 .fig({ type: 'table', id: 'own', title: '誰寫哪個 index', cols: ['欄位', '寫的人', '讀的人', '寫的方式'], rows: [
     { id: 'sqt', cells: ['<code>sq.tail</code>', '使用者', '核心', 'store-release：SQE 內容先寫完'] },
     { id: 'sqh', cells: ['<code>sq.head</code>', '核心', '使用者', 'store-release：核心已讀完 SQE'] },
@@ -59,6 +81,7 @@ P.chapter({ series, n: 1 })
 .p('核心讀 SQ tail 用 acquire，寫 CQ tail 用 release：')
 .code({ file: 'io_uring/io_uring.h', fn: 'static inline unsigned int __io_sqring_entries(struct io_ring_ctx *ctx)', focus: { acq: 'entries = smp_load_acquire(&rings->sq.tail) - ctx->cached_sq_head;', mn: 'return min(entries, ctx->sq_entries);' } })
 .code({ file: 'io_uring/io_uring.h', fn: 'static inline void io_commit_cqring(struct io_ring_ctx *ctx)', focus: { rel: 'smp_store_release(&ctx->rings->cq.tail, ctx->cached_cq_tail);' } })
+.p('順序顛倒時對方會讀到什麼，Ch10 第 1 回有圖：同樣是內容先寫好，再公開。')
 .p('注意兩件事。第一，核心自己記一份 <code>cached_sq_head</code> 和 <code>cached_cq_tail</code>，做完一批才寫回共享區一次。第二，<code>min()</code> 那一行：使用者寫的 tail 不可信。亂寫一個大數字，核心最多處理 <code>sq_entries</code> 個。')
 .aside('<p>同一個道理讓 <code>io_uring.c</code> 開頭的註解要求：從共享記憶體讀的每個值都用 <code>READ_ONCE()</code>。編譯器否則可能讀兩次。第一次拿來檢查、第二次拿來用，使用者在中間改掉，檢查就白做了。這叫 double fetch。</p>', { kind: 'note' })
 .conclude('<b>手法：單一寫入者的 index 加上 release/acquire</b>，換掉跨特權層的鎖。改這裡的程式時，守兩條：共享值只讀一次；用來當索引前先夾範圍。',
@@ -72,10 +95,17 @@ P.chapter({ series, n: 1 })
   focus: { c: 'unsigned head = ctx->cached_sq_head++ & mask;', a: 'head = READ_ONCE(ctx->sq_array[head]);', chk: 'if (unlikely(head >= ctx->sq_entries)) {', ns: 'head = array_index_nospec(head, ctx->sq_entries);' } })
 .p('超出範圍的索引不會讓核心出錯。核心把 <code>sq_dropped</code> 加一，停止這一批。<code>array_index_nospec</code> 再擋一次 CPU 推測執行時的越界讀取。')
 .p('大多數程式其實讓 <code>sq_array[i] = i</code>，這層間接沒有用處。新的 setup 旗標 <code>IORING_SETUP_NO_SQARRAY</code> 把它拿掉。')
-.fig({ type: 'queue', id: 'q', title: '兩層：索引圈和 SQE 陣列', ring: true, slots: [
-    { id: 's0', label: '→ sqe 2', cls: 'data', idx: 0 }, { id: 's1', label: '→ sqe 0', cls: 'data', idx: 1 }, { id: 's2', label: '空', cls: 'dim', idx: 2 }, { id: 's3', label: '空', cls: 'dim', idx: 3 } ],
-  ptrs: [ { id: 'h', label: 'head', at: 0 }, { id: 't', label: 'tail', at: 2 } ],
-  caption: '示意：核心會先做 sqe 2，再做 sqe 0。' })
+.p('有 <code>sq_array</code> 時，兩層的關係是這樣。看第 1 格 SQE 還沒填完，會不會擋到別人：')
+.fig({ type: 'tree', id: 'q', title: '圈裡放的是索引，沒填完的那格不會擋路',
+  alt: '索引圈第 0 格寫 2，指到 SQE 第 2 格；第 1 格寫 0，指到 SQE 第 0 格。SQE 第 1 格還沒填完，沒有人指它',
+  width: 390, height: 262, legend: '示意，只畫 4 格。灰色是還沒用到的格子。head 是下一個要交的，tail 是下一個要放的位置。',
+  items: {
+    t1: { shape: 'text', x: 12, y: 18, label: '索引圈：照這個順序交', size: 14, anchor: 'start' }, hd: { shape: 'text', x: 60, y: 48, label: 'head', size: 13 }, tl: { shape: 'text', x: 240, y: 48, label: 'tail', size: 13 },
+    a0: { shape: 'box', x: 60, y: 80, w: 80, h: 40, label: '2', tone: 'accent' }, a1: { shape: 'box', x: 150, y: 80, w: 80, h: 40, label: '0', tone: 'accent' }, a2: { shape: 'box', x: 240, y: 80, w: 80, h: 40, label: '', tone: 'mute' }, a3: { shape: 'box', x: 330, y: 80, w: 80, h: 40, label: '', tone: 'mute' },
+    s0: { shape: 'box', x: 60, y: 190, w: 80, h: 48, label: '第 0 格', sub: '填好了', tone: 'ok' }, s1: { shape: 'box', x: 150, y: 190, w: 80, h: 48, label: '第 1 格', sub: '還在填', tone: 'warn' }, s2: { shape: 'box', x: 240, y: 190, w: 80, h: 48, label: '第 2 格', sub: '填好了', tone: 'ok' }, s3: { shape: 'box', x: 330, y: 190, w: 80, h: 48, label: '第 3 格', tone: 'mute' },
+    t2: { shape: 'text', x: 12, y: 240, label: 'SQE 陣列：照填的人方便', size: 14, anchor: 'start' } },
+  edges: { x: { from: 'a0', to: 's2' }, y: { from: 'a1', to: 's0' } }, hot: ['x', 'y'] })
+.p('核心先做第 2 格，再做第 0 格。第 1 格沒有人指，填多久都不影響這兩個。')
 .conclude('SQ 是一圈「索引」，SQE 是另一個陣列。<b>填寫順序由使用者決定，提交順序由索引圈決定。</b>',
   { proof: '<code>verify/run.sh ch22-rings-b3</code>：<code>sizeof(io_uring_sqe)=64 sizeof(io_uring_cqe)=16</code>，8 格 SQ 配 16 格 CQ。', cite: [CORE, 'WRITE_ONCE(ctx->rings->sq_dropped,'] })
 

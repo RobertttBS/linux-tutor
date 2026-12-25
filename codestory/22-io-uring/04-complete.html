@@ -204,13 +204,438 @@ svg g.go{cursor:pointer}
   .hero h1{font-size:26px} .ix-hero h1{font-size:28px}
   .pn{grid-template-columns:1fr}
 }
-@media (max-width:640px){ .tbl th{min-width:4.5em} figure.fig .body{overflow-x:auto} figure.fig svg{width:auto;min-width:680px} }
+figure.fig .fx-swipe{display:none;font-size:13px;color:var(--mute)}
+@media (max-width:640px){ figure.fig .fx-swipe{display:inline} figure.fig{padding-left:7px;padding-right:7px;margin-left:-12px;margin-right:-12px} .tbl th{min-width:4.5em} figure.fig .body{overflow-x:auto} figure.fig svg{width:auto;min-width:680px} }
 @media print{ .top,nav.toc{display:none} .wrap{display:block} body{background:#fff} }
 @media (prefers-reduced-motion: reduce){
   html{scroll-behavior:auto}
   svg [data-ref]{transition:none}
 }
 /* anim / tree / timeline：播放器樣式只在用到的頁面內嵌，外觀沿用本頁的 token */
+/* anim-figure player styles. Host vars (--panel --ink --mute --line --accent --active --chg) win when defined. */
+:root {
+  --af-bg: #f6f7f9;
+  --af-panel: #ffffff;
+  --af-ink: #1c2330;
+  --af-mute: #545e6e;
+  --af-line: #dfe3ea;
+  --af-accent: #174699;
+  --af-accent-stroke: #2f6fdd;
+  --af-active: #fff3bf;
+  --af-chg: #8f6000;
+  --af-plain-fill: #f8f9fb;
+  --af-plain-stroke: #9aa4b4;
+  --af-accent-fill: #edf3fe;
+  --af-ok-fill: #ebf7ef;
+  --af-ok-stroke: #257a44;
+  --af-ok-ink: #196134;
+  --af-warn-fill: #fff7df;
+  --af-warn-stroke: #a06a00;
+  --af-warn-ink: #7a5200;
+  --af-red-fill: #c23030;
+  --af-red-stroke: #8e1f1f;
+  --af-red-ink: #ffffff;
+  --af-red-text: #a32626;
+  --af-blk-fill: #2b3340;
+  --af-blk-stroke: #1c2330;
+  --af-blk-ink: #ffffff;
+  --af-mute-fill: #f1f3f6;
+  --af-mute-stroke: #7a8494;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --af-bg: #12151b;
+    --af-panel: #1b2029;
+    --af-ink: #e4e8ef;
+    --af-mute: #9aa7ba;
+    --af-line: #2c3441;
+    --af-accent: #a8c9ff;
+    --af-accent-stroke: #6ea3ff;
+    --af-active: #3d3510;
+    --af-chg: #e8b931;
+    --af-plain-fill: #232a35;
+    --af-plain-stroke: #586477;
+    --af-accent-fill: #1b2b4a;
+    --af-ok-fill: #173124;
+    --af-ok-stroke: #4ac97a;
+    --af-ok-ink: #8de0ad;
+    --af-warn-fill: #382c10;
+    --af-warn-stroke: #e0ac22;
+    --af-warn-ink: #f7d26a;
+    --af-red-fill: #b82d2d;
+    --af-red-stroke: #e57070;
+    --af-red-ink: #ffffff;
+    --af-red-text: #ff9d9d;
+    --af-blk-fill: #090c10;
+    --af-blk-stroke: #6e7b91;
+    --af-blk-ink: #f2f5fa;
+    --af-mute-fill: #1e242e;
+    --af-mute-stroke: #6c788b;
+  }
+}
+
+:root[data-theme="dark"] {
+  --af-bg: #12151b;
+  --af-panel: #1b2029;
+  --af-ink: #e4e8ef;
+  --af-mute: #9aa7ba;
+  --af-line: #2c3441;
+  --af-accent: #a8c9ff;
+  --af-accent-stroke: #6ea3ff;
+  --af-active: #3d3510;
+  --af-chg: #e8b931;
+  --af-plain-fill: #232a35;
+  --af-plain-stroke: #586477;
+  --af-accent-fill: #1b2b4a;
+  --af-ok-fill: #173124;
+  --af-ok-stroke: #4ac97a;
+  --af-ok-ink: #8de0ad;
+  --af-warn-fill: #382c10;
+  --af-warn-stroke: #e0ac22;
+  --af-warn-ink: #f7d26a;
+  --af-red-fill: #b82d2d;
+  --af-red-stroke: #e57070;
+  --af-red-ink: #ffffff;
+  --af-red-text: #ff9d9d;
+  --af-blk-fill: #090c10;
+  --af-blk-stroke: #6e7b91;
+  --af-blk-ink: #f2f5fa;
+  --af-mute-fill: #1e242e;
+  --af-mute-stroke: #6c788b;
+}
+
+.af-fig {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 16px;
+  background: var(--panel, var(--af-panel));
+  color: var(--ink, var(--af-ink));
+  border: 1px solid var(--line, var(--af-line));
+  border-radius: 10px;
+  font: 16px/1.6 system-ui, "PingFang TC", "Noto Sans TC", sans-serif;
+  overflow-x: hidden;
+}
+
+.af-fig:focus-visible {
+  outline: 2px solid var(--accent, var(--af-accent-stroke));
+  outline-offset: 2px;
+}
+
+.af-title {
+  margin: 0 0 10px;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.af-stage {
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.af-svg {
+  display: block;
+  margin: 0 auto;
+  width: 100%;
+  height: auto;
+  font-family: system-ui, "PingFang TC", "Noto Sans TC", sans-serif;
+}
+
+.af-legend {
+  margin: 8px 0 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--mute, var(--af-mute));
+}
+
+.af-code-wrap {
+  margin: 10px 0 0;
+  border: 1px solid var(--line, var(--af-line));
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.af-cite {
+  padding: 3px 10px;
+  font: 12px/1.4 ui-monospace, Menlo, Consolas, monospace;
+  color: var(--mute, var(--af-mute));
+  border-bottom: 1px solid var(--line, var(--af-line));
+  background: var(--af-plain-fill);
+}
+
+.af-code {
+  margin: 0;
+  padding: 4px 0;
+  font: 13px/1.65 ui-monospace, Menlo, Consolas, monospace;
+  overflow-x: auto;
+  max-width: 100%;
+}
+
+.af-line {
+  display: block;
+  width: max-content;
+  min-width: 100%;
+  box-sizing: border-box;
+  padding: 0 10px;
+  border-left: 3px solid transparent;
+  white-space: pre;
+}
+
+.af-line.af-on {
+  background: var(--active, var(--af-active));
+  border-left-color: var(--chg, var(--af-chg));
+  font-weight: 600;
+}
+
+.af-cap {
+  display: grid;
+  margin: 10px 0 8px;
+  line-height: 1.65;
+}
+
+.af-cap > span {
+  grid-area: 1 / 1;
+}
+
+.af-cap-sizer {
+  visibility: hidden;
+}
+
+.af-cap-live {
+  visibility: visible;
+}
+
+.af-ctrl {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.af-btn {
+  font: inherit;
+  font-size: 14px;
+  color: var(--ink, var(--af-ink));
+  background: transparent;
+  border: 1px solid var(--line, var(--af-line));
+  border-radius: 6px;
+  padding: 4px 14px;
+  cursor: pointer;
+}
+
+.af-btn:hover:not(:disabled) {
+  border-color: var(--mute, var(--af-mute));
+}
+
+.af-btn:focus-visible {
+  outline: 2px solid var(--accent, var(--af-accent-stroke));
+  outline-offset: 2px;
+}
+
+.af-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.af-count {
+  margin-left: 4px;
+  font-size: 14px;
+  color: var(--mute, var(--af-mute));
+  font-variant-numeric: tabular-nums;
+}
+
+/* SVG shapes and tones */
+.af-arr {
+  fill: var(--mute, var(--af-mute));
+}
+
+.af-arr-hot {
+  fill: var(--chg, var(--af-chg));
+}
+
+.af-edge line {
+  stroke: var(--mute, var(--af-mute));
+  stroke-width: 2;
+}
+
+.af-edge.af-dashed line {
+  stroke-dasharray: 6 4;
+}
+
+.af-edge.af-hot line {
+  stroke: var(--chg, var(--af-chg));
+  stroke-width: 4;
+}
+
+.af-edge-label {
+  font-size: 13px;
+  font-weight: 600;
+  fill: var(--ink, var(--af-ink));
+  paint-order: stroke fill;
+  stroke: var(--panel, var(--af-panel));
+  stroke-width: 5px;
+  stroke-linejoin: round;
+}
+
+.af-edge-label.af-hot {
+  font-weight: 700;
+}
+
+.af-body {
+  stroke-width: 2;
+}
+
+.af-label {
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.af-sub {
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.af-bar-label {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.af-free-text {
+  font-weight: 600;
+  fill: var(--ink, var(--af-ink));
+}
+.af-tone-accent .af-free-text { fill: var(--af-accent); }
+.af-tone-ok .af-free-text { fill: var(--af-ok-ink); }
+.af-tone-warn .af-free-text { fill: var(--af-warn-ink); }
+.af-tone-red .af-free-text { fill: var(--af-red-text); }
+.af-tone-mute .af-free-text { fill: var(--mute, var(--af-mute)); }
+
+.af-hot-ring {
+  fill: none;
+  stroke: var(--chg, var(--af-chg));
+  stroke-width: 2;
+  stroke-dasharray: 4 3;
+}
+
+.af-text-hot {
+  fill: var(--active, var(--af-active));
+  stroke: var(--chg, var(--af-chg));
+  stroke-width: 2;
+}
+
+.af-item.af-hot .af-body {
+  stroke: var(--chg, var(--af-chg));
+  stroke-width: 3.5;
+}
+
+.af-shape-vline .af-body {
+  stroke: var(--mute, var(--af-mute));
+  stroke-width: 2;
+  stroke-dasharray: 5 4;
+}
+
+.af-shape-vline.af-hot .af-body {
+  stroke: var(--chg, var(--af-chg));
+  stroke-width: 4;
+  stroke-dasharray: none;
+}
+
+/* Tones */
+.af-tone-plain .af-body {
+  fill: var(--af-plain-fill);
+  stroke: var(--af-plain-stroke);
+}
+.af-tone-plain .af-label,
+.af-tone-plain .af-sub,
+.af-tone-plain .af-bar-label {
+  fill: var(--ink, var(--af-ink));
+}
+
+.af-tone-accent .af-body {
+  fill: var(--af-accent-fill);
+  stroke: var(--af-accent-stroke);
+}
+.af-tone-accent .af-label,
+.af-tone-accent .af-sub,
+.af-tone-accent .af-bar-label {
+  fill: var(--af-accent);
+}
+
+.af-tone-ok .af-body {
+  fill: var(--af-ok-fill);
+  stroke: var(--af-ok-stroke);
+}
+.af-tone-ok .af-label,
+.af-tone-ok .af-sub,
+.af-tone-ok .af-bar-label {
+  fill: var(--af-ok-ink);
+}
+
+.af-tone-warn .af-body {
+  fill: var(--af-warn-fill);
+  stroke: var(--af-warn-stroke);
+}
+.af-tone-warn .af-label,
+.af-tone-warn .af-sub,
+.af-tone-warn .af-bar-label {
+  fill: var(--af-warn-ink);
+}
+
+.af-tone-red .af-body {
+  fill: var(--af-red-fill);
+  stroke: var(--af-red-stroke);
+}
+.af-tone-red .af-label,
+.af-tone-red .af-sub,
+.af-tone-red .af-bar-label {
+  fill: var(--af-red-ink);
+}
+
+.af-tone-black .af-body {
+  fill: var(--af-blk-fill);
+  stroke: var(--af-blk-stroke);
+}
+.af-tone-black .af-label,
+.af-tone-black .af-sub,
+.af-tone-black .af-bar-label {
+  fill: var(--af-blk-ink);
+}
+
+.af-tone-mute .af-body {
+  fill: var(--af-mute-fill);
+  stroke: var(--af-mute-stroke);
+  stroke-dasharray: 5 4;
+}
+.af-tone-mute .af-label,
+.af-tone-mute .af-sub,
+.af-tone-mute .af-bar-label {
+  fill: var(--mute, var(--af-mute));
+}
+
+/* 手機：長程式碼行自動換行，重點不會被切掉 */
+@media (max-width: 520px) {
+  .af-code {
+    font-size: 12px;
+  }
+  .af-line {
+    width: auto;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    padding-left: 26px;
+    text-indent: -16px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .af-fig, .af-fig * {
+    transition: none !important;
+    animation: none !important;
+  }
+}
 
 figure.fig .af-fig{max-width:none;overflow:visible;padding:0;border:0;background:none;--mute:var(--ink2);--chg:var(--need-ink)}
 figure.fig .af-svg{width:100%;overflow:visible}
@@ -223,9 +648,731 @@ figure.fig .af-next{border-color:var(--accent);color:var(--accent)}
 <body>
 <div class="top"><a id="home" href="index.html">⌂</a><span id="crumb"></span><span class="sp"></span><button id="theme" type="button" title="切換深淺色">◐</button></div>
 <div class="wrap" id="wrap"></div>
-<script></script>
+<script>/* 從 ~/.claude/skills/anim-figure 複製後修改；本專案以這份為準。
+   差異：mount(host, spec, {ref, onDraw}) 讓圖上的元素能跟正文互相點亮；沒有 steps 的 spec 畫成靜態圖，不顯示按鈕；
+   最後一步的播放鈕寫「重播」。
+   anim-figure player: classic script defining global AnimFigure = { mount }.
+   Also loadable in Node via require() for { stateAt, frameAt }. */
+(function (root) {
+  'use strict';
+
+  var SVG_NS = 'http://www.w3.org/2000/svg';
+  var TRANSITION_MS = 700;
+  // The line stops at the arrowhead's base, so a thick line never covers the tip.
+  var HEAD = 11, HEAD_HOT = 17, TIP_GAP = 2;
+  var figSeq = 0;
+
+  var SHAPE_DEFAULTS = {
+    circle: { r: 26, tone: 'plain' },
+    box: { w: 120, h: 44, tone: 'plain' },
+    tri: { w: 64, h: 54, tone: 'plain' },
+    bar: { w: 1, h: 24, tone: 'plain' },
+    vline: { h: 40, tone: 'plain' },
+    text: { size: 16, anchor: 'middle', tone: 'plain' },
+  };
+
+  function isWide(cp) {
+    return (
+      (cp >= 0x1100 && cp <= 0x115f) ||
+      (cp >= 0x2e80 && cp <= 0x303e) ||
+      (cp >= 0x3040 && cp <= 0xa4cf) ||
+      (cp >= 0xac00 && cp <= 0xd7a3) ||
+      (cp >= 0xf900 && cp <= 0xfaff) ||
+      (cp >= 0xfe10 && cp <= 0xfe6f) ||
+      (cp >= 0xff00 && cp <= 0xff60) ||
+      (cp >= 0xffe0 && cp <= 0xffe6) ||
+      (cp >= 0x20000 && cp <= 0x2fffd) ||
+      (cp >= 0x30000 && cp <= 0x3fffd)
+    );
+  }
+
+  function estTextWidth(text, size) {
+    var w = 0;
+    var s = String(text || '');
+    for (var i = 0; i < s.length; ) {
+      var cp = s.codePointAt(i);
+      w += isWide(cp) ? size : size * 0.58;
+      i += cp > 0xffff ? 2 : 1;
+    }
+    return w;
+  }
+
+  function clamp(v, lo, hi) {
+    return v < lo ? lo : v > hi ? hi : v;
+  }
+
+  function mix(a, b, k) {
+    return a + (b - a) * k;
+  }
+
+  function holdMs(say) {
+    return Math.max(1800, 90 * String(say || '').length);
+  }
+
+  function itemBox(it) {
+    var x = it.x, y = it.y;
+    if (it.shape === 'circle') {
+      var r = it.r;
+      return { x1: x - r, y1: y - r, x2: x + r, y2: y + r, cx: x, cy: y };
+    }
+    if (it.shape === 'box' || it.shape === 'tri') {
+      var hw = it.w / 2, hh = it.h / 2;
+      return { x1: x - hw, y1: y - hh, x2: x + hw, y2: y + hh, cx: x, cy: y };
+    }
+    if (it.shape === 'bar') {
+      var bh = it.h / 2;
+      return { x1: x, y1: y - bh, x2: x + it.w, y2: y + bh, cx: x + it.w / 2, cy: y };
+    }
+    if (it.shape === 'vline') {
+      var vh = it.h / 2;
+      return { x1: x, y1: y - vh, x2: x, y2: y + vh, cx: x, cy: y };
+    }
+    // text
+    var sz = it.size || 16;
+    var tw = estTextWidth(it.label, sz);
+    var anchor = it.anchor || 'middle';
+    var x1 = anchor === 'start' ? x : anchor === 'end' ? x - tw : x - tw / 2;
+    return {
+      x1: x1,
+      y1: y - sz * 0.5,
+      x2: x1 + tw,
+      y2: y + sz * 0.5,
+      cx: x1 + tw / 2,
+      cy: y,
+    };
+  }
+
+  // Ray from (cx, cy) along unit vector (dx, dy) against triangle edges.
+  function triBorder(it, dx, dy) {
+    var cx = it.x, cy = it.y, hw = it.w / 2, hh = it.h / 2;
+    var pts = [
+      [cx, cy - hh],
+      [cx + hw, cy + hh],
+      [cx - hw, cy + hh],
+    ];
+    var best = Infinity;
+    for (var i = 0; i < 3; i++) {
+      var p1 = pts[i], p2 = pts[(i + 1) % 3];
+      var sx = p2[0] - p1[0], sy = p2[1] - p1[1];
+      var denom = dx * sy - dy * sx;
+      if (Math.abs(denom) < 1e-9) continue;
+      var qx = p1[0] - cx, qy = p1[1] - cy;
+      var t = (qx * sy - qy * sx) / denom;
+      var u = (qx * dy - qy * dx) / denom;
+      if (t > 0 && u >= -1e-6 && u <= 1 + 1e-6 && t < best) best = t;
+    }
+    return isFinite(best) ? [cx + dx * best, cy + dy * best] : [cx, cy];
+  }
+
+  function boxBorder(b, dx, dy, pad) {
+    var hw = Math.max(0, (b.x2 - b.x1) / 2) + (pad || 0);
+    var hh = Math.max(0, (b.y2 - b.y1) / 2) + (pad || 0);
+    var tx = Math.abs(dx) > 1e-9 ? hw / Math.abs(dx) : Infinity;
+    var ty = Math.abs(dy) > 1e-9 ? hh / Math.abs(dy) : Infinity;
+    var t = Math.min(tx, ty);
+    if (!isFinite(t)) return [b.cx, b.cy];
+    return [b.cx + dx * t, b.cy + dy * t];
+  }
+
+  function borderPoint(it, dx, dy) {
+    if (it.shape === 'circle') {
+      return [it.x + dx * it.r, it.y + dy * it.r];
+    }
+    if (it.shape === 'tri') {
+      return triBorder(it, dx, dy);
+    }
+    var pad = it.shape === 'text' ? 2 : 0;
+    return boxBorder(itemBox(it), dx, dy, pad);
+  }
+
+  function stateAt(spec, stepIndex) {
+    var steps = spec.steps || [];
+    var idx = clamp(Math.floor(stepIndex), 0, Math.max(0, steps.length - 1));
+    var items = {};
+    var id;
+    for (id in spec.items) {
+      if (!Object.prototype.hasOwnProperty.call(spec.items, id)) continue;
+      var raw = spec.items[id];
+      var def = SHAPE_DEFAULTS[raw.shape] || {};
+      var it = {};
+      var k;
+      for (k in def) it[k] = def[k];
+      for (k in raw) {
+        if (Object.prototype.hasOwnProperty.call(raw, k)) it[k] = raw[k];
+      }
+      items[id] = it;
+    }
+
+    var hidden = Object.create(null);
+    if (Array.isArray(spec.hidden)) {
+      for (var h = 0; h < spec.hidden.length; h++) hidden[spec.hidden[h]] = true;
+    }
+
+    for (var s = 0; s <= idx; s++) {
+      var st = steps[s] || {};
+      if (st.set) {
+        for (id in st.set) {
+          if (!Object.prototype.hasOwnProperty.call(st.set, id) || !items[id]) continue;
+          var patch = st.set[id];
+          for (var p in patch) {
+            if (Object.prototype.hasOwnProperty.call(patch, p)) items[id][p] = patch[p];
+          }
+        }
+      }
+      if (Array.isArray(st.show)) {
+        for (var si = 0; si < st.show.length; si++) delete hidden[st.show[si]];
+      }
+      if (Array.isArray(st.hide)) {
+        for (var hi = 0; hi < st.hide.length; hi++) hidden[st.hide[hi]] = true;
+      }
+    }
+
+    for (id in items) items[id].visible = !hidden[id];
+
+    var edges = {};
+    if (spec.edges) {
+      for (id in spec.edges) {
+        if (!Object.prototype.hasOwnProperty.call(spec.edges, id)) continue;
+        var e = spec.edges[id];
+        var fromIt = items[e.from];
+        var toIt = items[e.to];
+        edges[id] = {
+          from: e.from,
+          to: e.to,
+          label: e.label,
+          dashed: !!e.dashed,
+          visible: !hidden[id] && !!(fromIt && fromIt.visible) && !!(toIt && toIt.visible),
+        };
+      }
+    }
+
+    var curStep = steps[idx] || {};
+    var hot = Array.isArray(curStep.hot) ? curStep.hot.slice() : [];
+    return {
+      step: idx,
+      say: curStep.say || '',
+      line: typeof curStep.line === 'number' ? curStep.line : null,
+      hot: hot,
+      items: items,
+      edges: edges,
+    };
+  }
+
+  var NUM_FIELDS = { x: 1, y: 1, w: 1, h: 1, r: 1, size: 1 };
+
+  function frameAt(spec, t) {
+    var steps = spec.steps || [];
+    var last = Math.max(0, steps.length - 1);
+    var ct = clamp(t, 0, last);
+    var i = Math.floor(ct);
+    var j = Math.min(i + 1, last);
+    var q = ct - i;
+    var k = q * q * (3 - 2 * q); // smoothstep
+
+    var a = stateAt(spec, i);
+    var b = stateAt(spec, j);
+    var cur = k < 0.5 ? a : b;
+    var hotSet = Object.create(null);
+    for (var hi = 0; hi < cur.hot.length; hi++) hotSet[cur.hot[hi]] = true;
+
+    var items = {};
+    var id;
+    for (id in a.items) {
+      var ai = a.items[id], bi = b.items[id], ci = k < 0.5 ? ai : bi;
+      var out = {};
+      var key;
+      for (key in ci) {
+        if (key === 'visible') continue;
+        if (NUM_FIELDS[key] && typeof ai[key] === 'number' && typeof bi[key] === 'number') {
+          out[key] = mix(ai[key], bi[key], k);
+        } else {
+          out[key] = ci[key];
+        }
+      }
+      out.opacity = mix(ai.visible ? 1 : 0, bi.visible ? 1 : 0, k);
+      out.visible = out.opacity > 0;
+      out.hot = !!hotSet[id];
+      items[id] = out;
+    }
+
+    var edges = {};
+    for (id in a.edges) {
+      var ae = a.edges[id], be = b.edges[id];
+      var op = mix(ae.visible ? 1 : 0, be.visible ? 1 : 0, k);
+      edges[id] = {
+        from: ae.from,
+        to: ae.to,
+        label: ae.label,
+        dashed: ae.dashed,
+        opacity: op,
+        visible: op > 0,
+        hot: !!hotSet[id],
+      };
+    }
+
+    return {
+      t: ct,
+      k: k,
+      step: cur.step,
+      say: cur.say,
+      line: cur.line,
+      hot: cur.hot,
+      items: items,
+      edges: edges,
+    };
+  }
+
+  function svgEl(tag, attrs, text) {
+    var node = document.createElementNS(SVG_NS, tag);
+    if (attrs) {
+      for (var k in attrs) {
+        if (attrs[k] !== undefined && attrs[k] !== null) {
+          node.setAttribute(k, String(attrs[k]));
+        }
+      }
+    }
+    if (text !== undefined && text !== null) node.textContent = String(text);
+    return node;
+  }
+
+  function htmlEl(tag, cls, text) {
+    var node = document.createElement(tag);
+    if (cls) node.className = cls;
+    if (text !== undefined && text !== null) node.textContent = String(text);
+    return node;
+  }
+
+  // 箭頭兩端與標籤中心。標籤離線的距離看方向：水平線留半個字高，垂直線留半個字寬。
+  function edgeGeom(edge, items) {
+    if (!edge.visible) return null;
+    var fIt = items[edge.from], tIt = items[edge.to];
+    if (!fIt || !tIt) return null;
+    var fb = itemBox(fIt), tb = itemBox(tIt);
+    var vx = tb.cx - fb.cx, vy = tb.cy - fb.cy;
+    var dist = Math.hypot(vx, vy);
+    if (dist < 1e-3) return null;
+    var dx = vx / dist, dy = vy / dist;
+    var p1 = borderPoint(fIt, dx, dy);
+    var p2 = borderPoint(tIt, -dx, -dy);
+    var back = (edge.hot ? HEAD_HOT : HEAD) + TIP_GAP;
+    var ex = p2[0] - dx * back;
+    var ey = p2[1] - dy * back;
+    if ((ex - p1[0]) * dx + (ey - p1[1]) * dy < 2) {
+      ex = p2[0];
+      ey = p2[1];
+    }
+    var nx = -dy, ny = dx;
+    if (ny > 0.1 || (Math.abs(ny) <= 0.1 && nx < 0)) {
+      nx = -nx;
+      ny = -ny;
+    }
+    var off = Math.abs(ny) * 12 + Math.abs(nx) * (estTextWidth(edge.label, 13) / 2 + 6);
+    return { p1: p1, ex: ex, ey: ey, lx: (p1[0] + ex) / 2 + nx * off, ly: (p1[1] + ey) / 2 + ny * off };
+  }
+
+  function renderEdge(edge, items, uid) {
+    var m = edgeGeom(edge, items);
+    if (!m) return null;
+    var p1 = m.p1, ex = m.ex, ey = m.ey;
+    var g = svgEl('g', {
+      class: 'af-edge' + (edge.hot ? ' af-hot' : '') + (edge.dashed ? ' af-dashed' : ''),
+      opacity: edge.opacity < 1 ? edge.opacity.toFixed(3) : undefined,
+    });
+    var markerId = uid + (edge.hot ? '-arr-hot' : '-arr');
+    g.appendChild(svgEl('line', {
+      x1: p1[0].toFixed(2),
+      y1: p1[1].toFixed(2),
+      x2: ex.toFixed(2),
+      y2: ey.toFixed(2),
+      'marker-end': 'url(#' + markerId + ')',
+    }));
+    if (edge.label) {
+      g.appendChild(svgEl('text', {
+        class: 'af-edge-label' + (edge.hot ? ' af-hot' : ''),
+        x: m.lx.toFixed(2),
+        y: m.ly.toFixed(2),
+        'text-anchor': 'middle',
+        'dominant-baseline': 'central',
+      }, edge.label));
+    }
+    return g;
+  }
+
+  function triPoints(x, y, hw, hh) {
+    return (
+      x.toFixed(2) + ',' + (y - hh).toFixed(2) + ' ' +
+      (x + hw).toFixed(2) + ',' + (y + hh).toFixed(2) + ' ' +
+      (x - hw).toFixed(2) + ',' + (y + hh).toFixed(2)
+    );
+  }
+
+  function renderItem(it) {
+    if (!it.visible) return null;
+    var tone = it.tone || 'plain';
+    var cls = 'af-item af-shape-' + it.shape + ' af-tone-' + tone + (it.hot ? ' af-hot' : '');
+    var g = svgEl('g', {
+      class: cls,
+      opacity: it.opacity < 1 ? it.opacity.toFixed(3) : undefined,
+    });
+    var x = it.x, y = it.y;
+
+    if (it.shape === 'circle') {
+      var r = it.r;
+      if (it.hot) {
+        g.appendChild(svgEl('circle', { class: 'af-hot-ring', cx: x, cy: y, r: r + 5 }));
+      }
+      g.appendChild(svgEl('circle', { class: 'af-body', cx: x, cy: y, r: r }));
+      if (it.label) {
+        g.appendChild(svgEl('text', {
+          class: 'af-label', x: x, y: it.sub ? y - 7 : y,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.label));
+      }
+      if (it.sub) {
+        g.appendChild(svgEl('text', {
+          class: 'af-sub', x: x, y: y + 10,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.sub));
+      }
+    } else if (it.shape === 'box') {
+      var hw = it.w / 2, hh = it.h / 2;
+      if (it.hot) {
+        g.appendChild(svgEl('rect', {
+          class: 'af-hot-ring', x: x - hw - 4.5, y: y - hh - 4.5,
+          width: it.w + 9, height: it.h + 9, rx: 10,
+        }));
+      }
+      g.appendChild(svgEl('rect', {
+        class: 'af-body', x: x - hw, y: y - hh, width: it.w, height: it.h, rx: 7,
+      }));
+      if (it.label) {
+        g.appendChild(svgEl('text', {
+          class: 'af-label', x: x, y: it.sub ? y - 9 : y,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.label));
+      }
+      if (it.sub) {
+        g.appendChild(svgEl('text', {
+          class: 'af-sub', x: x, y: y + 11,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.sub));
+      }
+    } else if (it.shape === 'tri') {
+      var thw = it.w / 2, thh = it.h / 2;
+      if (it.hot) {
+        g.appendChild(svgEl('polygon', {
+          class: 'af-hot-ring',
+          points: triPoints(x, y, thw + 6, thh + 6),
+        }));
+      }
+      g.appendChild(svgEl('polygon', {
+        class: 'af-body', points: triPoints(x, y, thw, thh),
+      }));
+      if (it.label) {
+        g.appendChild(svgEl('text', {
+          class: 'af-label', x: x, y: y + it.h * 0.16,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.label));
+      }
+    } else if (it.shape === 'bar') {
+      var bh = it.h / 2;
+      if (it.hot) {
+        g.appendChild(svgEl('rect', {
+          class: 'af-hot-ring', x: x - 3.5, y: y - bh - 3.5,
+          width: it.w + 7, height: it.h + 7, rx: 7,
+        }));
+      }
+      g.appendChild(svgEl('rect', {
+        class: 'af-body', x: x, y: y - bh, width: it.w, height: it.h, rx: 4,
+      }));
+      if (it.label) {
+        g.appendChild(svgEl('text', {
+          class: 'af-bar-label', x: x + it.w / 2, y: y,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.label));
+      }
+    } else if (it.shape === 'vline') {
+      var vh = it.h / 2;
+      g.appendChild(svgEl('line', {
+        class: 'af-body', x1: x, y1: y - vh, x2: x, y2: y + vh,
+      }));
+      if (it.label) {
+        g.appendChild(svgEl('text', {
+          class: 'af-sub', x: x, y: y - vh - 10,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.label));
+      }
+    } else if (it.shape === 'text') {
+      var sz = it.size || 16;
+      if (it.hot) {
+        var b = itemBox(it);
+        g.appendChild(svgEl('rect', {
+          class: 'af-text-hot',
+          x: b.x1 - 6, y: b.y1 - 4,
+          width: (b.x2 - b.x1) + 12, height: (b.y2 - b.y1) + 8, rx: 5,
+        }));
+      }
+      g.appendChild(svgEl('text', {
+        class: 'af-free-text',
+        x: x, y: y,
+        'font-size': sz,
+        'text-anchor': it.anchor || 'middle',
+        'dominant-baseline': 'central',
+      }, it.label || ''));
+    }
+    return g;
+  }
+
+  function mount(host, spec, opt) {
+    opt = opt || {};
+    var isStatic = !spec.steps;
+    if (isStatic) spec = Object.assign({}, spec, { steps: [{ say: '', hot: spec.hot || [] }] });
+    var uid = 'af-' + (++figSeq);
+    var steps = spec.steps || [];
+    var last = Math.max(0, steps.length - 1);
+    var still = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    host.classList.add('af-fig');
+    if (!isStatic) host.setAttribute('tabindex', '0');
+    host.setAttribute('role', 'region');
+    host.setAttribute('aria-label', spec.title || spec.alt || '');
+    host.replaceChildren();
+
+    if (spec.title) {
+      host.appendChild(htmlEl('h2', 'af-title', spec.title));
+    }
+
+    var stage = htmlEl('div', 'af-stage');
+    var svg = svgEl('svg', {
+      class: 'af-svg',
+      viewBox: '-6 -6 ' + (spec.width + 12) + ' ' + (spec.height + 12),   // 留 6 給靠邊物件的強調外框
+      role: 'img',
+      'aria-label': spec.alt || '',
+    });
+    svg.style.minWidth = (spec.width * 0.8) + 'px';
+    svg.style.maxWidth = (spec.width * 1.4) + 'px';
+
+    var defs = svgEl('defs');
+    function makeMarker(id, cls, size) {
+      var m = svgEl('marker', {
+        id: id,
+        viewBox: '0 0 10 10',
+        refX: '0',
+        refY: '5',
+        markerWidth: size,
+        markerHeight: size,
+        markerUnits: 'userSpaceOnUse',
+        orient: 'auto',
+      });
+      m.appendChild(svgEl('path', { d: 'M0 1 L10 5 L0 9 Z', class: cls }));
+      return m;
+    }
+    defs.appendChild(makeMarker(uid + '-arr', 'af-arr', HEAD));
+    defs.appendChild(makeMarker(uid + '-arr-hot', 'af-arr-hot', HEAD_HOT));
+    svg.appendChild(defs);
+
+    var scene = svgEl('g', { class: 'af-scene' });
+    svg.appendChild(scene);
+    stage.appendChild(svg);
+    host.appendChild(stage);
+
+    if (spec.legend) {
+      host.appendChild(htmlEl('p', 'af-legend', spec.legend));
+    }
+
+    var lineEls = [];
+    if (spec.code && Array.isArray(spec.code.lines) && spec.code.lines.length) {
+      var codeWrap = htmlEl('div', 'af-code-wrap');
+      if (spec.code.cite) {
+        codeWrap.appendChild(htmlEl('div', 'af-cite', spec.code.cite));
+      }
+      var pre = htmlEl('pre', 'af-code');
+      for (var li = 0; li < spec.code.lines.length; li++) {
+        var ln = htmlEl('span', 'af-line', (spec.code.lines[li] || ' ').replace(/([^\t]*)\t/g, function (m, a) { return a + '        '.slice(a.length % 8); }));
+        lineEls.push(ln);
+        pre.appendChild(ln);
+      }
+      codeWrap.appendChild(pre);
+      host.appendChild(codeWrap);
+    }
+
+    // Reserve height for longest caption using stacked CSS grid cells.
+    var cap = htmlEl('div', 'af-cap');
+    for (var ci = 0; ci < steps.length; ci++) {
+      var sizer = htmlEl('span', 'af-cap-sizer', steps[ci].say || '');
+      sizer.setAttribute('aria-hidden', 'true');
+      cap.appendChild(sizer);
+    }
+    var capLive = htmlEl('span', 'af-cap-live', '');
+    capLive.setAttribute('aria-live', 'polite');
+    cap.appendChild(capLive);
+    if (!isStatic) host.appendChild(cap);
+
+    var ctrl = htmlEl('div', 'af-ctrl');
+    var prevBtn = htmlEl('button', 'af-btn af-prev', '上一步');
+    prevBtn.type = 'button';
+    var nextBtn = htmlEl('button', 'af-btn af-next', '下一步');
+    nextBtn.type = 'button';
+    var playBtn = htmlEl('button', 'af-btn af-play', '播放');
+    playBtn.type = 'button';
+    var countEl = htmlEl('span', 'af-count', '1 / ' + steps.length);
+    ctrl.appendChild(prevBtn);
+    ctrl.appendChild(nextBtn);
+    ctrl.appendChild(playBtn);
+    ctrl.appendChild(countEl);
+    if (!isStatic) host.appendChild(ctrl);
+
+    var at = 0;
+    var curT = 0;
+    var run = 0;
+    var rafId = 0;
+    var timer = 0;
+    var playing = false;
+
+    function draw(t) {
+      var fr = frameAt(spec, t);
+      curT = fr.t;
+      var nodes = [];
+      var id, node;
+      function addItem(k) {
+        var n = renderItem(fr.items[k]);
+        if (n) { if (opt.ref) n.setAttribute('data-ref', opt.ref + k); nodes.push(n); }
+      }
+      // 沒有 label 的 box 是外框：最先畫，箭頭才不會被它蓋住。其餘物件畫在箭頭上面，蓋住接點。
+      function isFrame(it) { return it.shape === 'box' && !it.label; }
+      for (id in fr.items) if (isFrame(fr.items[id])) addItem(id);
+      for (id in fr.edges) {
+        node = renderEdge(fr.edges[id], fr.items, uid);
+        if (node) { if (opt.ref) node.setAttribute('data-ref', opt.ref + id); nodes.push(node); }
+      }
+      for (id in fr.items) if (!isFrame(fr.items[id])) addItem(id);
+      scene.replaceChildren.apply(scene, nodes);
+
+      for (var m = 0; m < lineEls.length; m++) {
+        lineEls[m].classList.toggle('af-on', fr.line === m);
+      }
+      if (capLive.textContent !== fr.say) capLive.textContent = fr.say;
+      countEl.textContent = (fr.step + 1) + ' / ' + steps.length;
+      prevBtn.disabled = fr.step <= 0;
+      nextBtn.disabled = fr.step >= last;
+      if (!playing) playBtn.textContent = fr.step >= last ? '重播' : '播放';
+      if (opt.onDraw) opt.onDraw();
+    }
+
+    function cancelAnim() {
+      run++;
+      if (rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+    }
+
+    function stop() {
+      playing = false;
+      if (timer) {
+        clearTimeout(timer);
+        timer = 0;
+      }
+      playBtn.textContent = at >= last ? '重播' : '播放';
+    }
+
+    function go(to, onDone) {
+      var target = clamp(to, 0, last);
+      var from = curT;
+      cancelAnim();
+      var myRun = run;
+      at = target;
+      if (still || target < from || target === from) {
+        draw(target);
+        if (onDone) onDone();
+        return;
+      }
+      var t0 = performance.now();
+      function tick(now) {
+        if (myRun !== run) return;
+        var p = clamp((now - t0) / TRANSITION_MS, 0, 1);
+        draw(p < 1 ? mix(from, target, p) : target);
+        if (p < 1) {
+          rafId = requestAnimationFrame(tick);
+        } else {
+          rafId = 0;
+          if (onDone) onDone();
+        }
+      }
+      rafId = requestAnimationFrame(tick);
+    }
+
+    function scheduleNext() {
+      if (!playing) return;
+      if (at >= last) {
+        stop();
+        return;
+      }
+      timer = setTimeout(function () {
+        timer = 0;
+        if (!playing) return;
+        go(at + 1, scheduleNext);
+      }, holdMs(steps[at].say));
+    }
+
+    prevBtn.addEventListener('click', function () {
+      stop();
+      go(Math.max(0, at - 1));
+    });
+    nextBtn.addEventListener('click', function () {
+      stop();
+      go(Math.min(last, at + 1));
+    });
+    playBtn.addEventListener('click', function () {
+      if (playing) {
+        stop();
+        return;
+      }
+      playing = true;
+      playBtn.textContent = '暫停';
+      if (at >= last) {
+        go(0, scheduleNext);
+      } else {
+        go(at + 1, scheduleNext);
+      }
+    });
+    host.addEventListener('keydown', function (e) {
+      if (e.altKey || e.ctrlKey || e.metaKey) return;
+      if (!host.contains(document.activeElement)) return;
+      if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        stop();
+        go(Math.max(0, at - 1));
+      } else if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        stop();
+        go(Math.min(last, at + 1));
+      }
+    });
+
+    draw(0);
+
+    return {
+      seek: function (t) {
+        stop();
+        cancelAnim();
+        var ct = clamp(Number(t) || 0, 0, last);
+        at = Math.round(ct);
+        draw(ct);
+      },
+      steps: steps.length,
+    };
+  }
+
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = { stateAt: stateAt, frameAt: frameAt, estTextWidth: estTextWidth, itemBox: itemBox, edgeGeom: edgeGeom, mount: mount };
+  } else {
+    root.AnimFigure = { mount: mount };
+  }
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+</script>
 <script>
-const D = {"v":1,"kind":"chapter","nav":{"prev":{"title":"Ch21 eBPF","href":"../21-ebpf/index.html"},"next":{"title":"Ch23 cgroup、namespace 與容器","href":"../23-cgroup-namespace/index.html"},"viz":[{"title":"io_uring 的角色","href":"../../codeviz/22-io-uring/intro.html"},{"title":"io_uring 一個請求的全程","href":"../../codeviz/22-io-uring/overview.html"},{"title":"一個 read SQE：page cache 命中與未命中","href":"../../codeviz/22-io-uring/detail.html"}]},"lab":null,"series":{"title":"Ch22 io_uring 與非同步 I/O","subtitle":"批次提交、非同步完成，沿用原本同步的檔案和 socket 程式碼","count":6},"n":4,"title":"把結果送回 CQ","predict":{"q":"CQ 只有 8 格，你一口氣交了 20 個請求又不收。第 9 個以後的結果去哪裡？","a":"在核心裡排隊（overflow list）。等你收走一些、再進核心時補進 CQ。只有連排隊用的記憶體都配不到才丟，並累加 cq_overflow。"},"goal":"讓完成事件在正確的 context 寫進 CQ，而且 CQ 滿了也不默默丟掉。","done":"你能解釋 task_work、DEFER_TASKRUN 的差別，以及 overflow list 怎麼補回 CQ。","question":null,"recall":"上回說到：做不完的請求有三條路。page 解鎖回呼和 poll 喚醒都只把請求排回原本的 task；io-wq 在 worker 上做完。這回看完成事件怎麼進 CQ。","next":"到這裡一個請求的一生講完了。但每個請求還是要付 system call、查 fd、pin 使用者記憶體的錢。下回看怎麼省。","verify":"\u003cp>\u003ccode>verify/run.sh ch22-defer-b3 ch22-overflow-b3\u003c/code>：\u003c/p>\u003cpre>ch22 io_req_normal_work_add in_task=1 來自 io_poll_wake &lt;- anon_pipe_write\nch22 tctx_task_work 來自 task_work_run &lt;- exit_to_user_mode_loop\nch22 io_req_local_work_add in_task=1 來自 io_poll_wake &lt;- anon_pipe_write\nch22 __io_run_local_work 來自 __arm64_sys_io_uring_enter\nch22 io_cqring_add_overflow 第 1 次 ud=9 ocqe 配到=1 cq.tail=8\nch22 io_cqring_add_overflow 第 12 次 ud=20 ocqe 配到=1 cq.tail=8\nch22 overflow 總次數=12\u003c/pre>\u003cp>對照目標：收尾在提交 thread 上執行，時機由 ring 的模式決定；第 9 個起的完成事件排隊，沒有丟。丟棄的那條路（配置失敗）本章沒有實測。\u003c/p>","verifyFig":null,"sections":[{"title":"把收尾工作送回提交的 thread","goal":"在中斷或別的 thread 上發現「可以做了」時，收尾動作仍在提交者身上執行。","problem":"喚醒回呼跑在別人的 context。那裡不能睡、不能碰提交者的位址空間、拿不到 \u003ccode>uring_lock\u003c/code>。可是重新 issue 要複製資料到使用者緩衝區，寫 CQE 要持鎖。需要一個「請你有空時跑一下這個函式」的機制。","lead":null,"blocks":[{"type":"p","html":"這個機制叫 \u003cb>task_work\u003c/b>：掛在某個 task 身上的待辦清單，它下次從核心回使用者空間前會跑完。io_uring 沒有為每個請求掛一次。它把請求放進自己的清單，清單從空變成非空時才掛一次："},{"type":"code","file":"io_uring/tw.c","abs":"/Volumes/LinuxSrc/linux/io_uring/tw.c","title":"void io_req_normal_work_add(struct io_kiocb *req)","start":242,"end":271,"lines":[{"n":251,"t":"    if (!mpscq_push(&tctx->task_list, &req->io_task_work.node))","off":false,"k":"push","refs":[],"state":null},{"n":252,"t":"        return;","off":false},{"n":253,"t":"","off":false},{"n":254,"t":"    /*","off":false},{"n":255,"t":"     * Doesn't need to use ->rings_rcu, as resizing isn't supported for","off":false},{"n":256,"t":"     * !DEFER_TASKRUN.","off":false},{"n":257,"t":"     */","off":false},{"n":258,"t":"    if (ctx->flags & IORING_SETUP_TASKRUN_FLAG)","off":false},{"n":259,"t":"        atomic_or(IORING_SQ_TASKRUN, &ctx->rings->sq_flags);","off":false,"k":"fl","refs":[],"state":null},{"n":260,"t":"","off":false},{"n":261,"t":"    /* SQPOLL doesn't need the task_work added, it'll run it itself */","off":false},{"n":262,"t":"    if (ctx->flags & IORING_SETUP_SQPOLL) {","off":false},{"n":263,"t":"        __set_notify_signal(tctx->task);","off":false,"k":"sqp","refs":[],"state":null},{"n":264,"t":"        return;","off":false},{"n":265,"t":"    }","off":false},{"n":266,"t":"","off":false},{"n":267,"t":"    if (likely(!task_work_add(tctx->task, &tctx->task_work, ctx->notify_method)))","off":false,"k":"add","refs":[],"state":null},{"n":268,"t":"        return;","off":false},{"n":269,"t":"","off":false},{"n":270,"t":"    io_fallback_tw(tctx);","off":false}],"focus":{"push":251,"fl":259,"sqp":263,"add":267},"note":null},{"type":"p","html":"\u003ccode>mpscq\u003c/code> 是多生產者、單消費者的無鎖佇列。一百個完成事件幾乎同時到，只有第一個付 \u003ccode>task_work_add()\u003c/code> 的成本。\u003ccode>notify_method\u003c/code> 決定怎麼催對方：預設 \u003ccode>TWA_SIGNAL\u003c/code>，對方在使用者空間跑的話會收到跨 CPU 中斷，立刻進核心。"},{"type":"p","html":"跑清單時按 ring 分組，同一個 ring 只鎖一次，最後一起 flush："},{"type":"code","file":"io_uring/tw.c","abs":"/Volumes/LinuxSrc/linux/io_uring/tw.c","title":"tctx_task_work_run()（節錄）","start":63,"end":125,"lines":[{"n":88,"t":"        req = container_of(node, struct io_kiocb, io_task_work.node);","off":false},{"n":89,"t":"        if (req->ctx != ctx) {","off":false,"k":"g","refs":[],"state":null},{"n":90,"t":"            ctx_flush_and_put(ctx, ts);","off":false},{"n":91,"t":"            ctx = req->ctx;","off":false},{"n":92,"t":"            mutex_lock(&ctx->uring_lock);","off":false,"k":"lk","refs":[],"state":null},{"n":93,"t":"            percpu_ref_get(&ctx->refs);","off":false},{"n":94,"t":"            ts.cancel = io_should_terminate_tw(ctx);","off":false,"k":"c","refs":[],"state":null},{"n":95,"t":"        }","off":false},{"n":96,"t":"        INDIRECT_CALL_2(req->io_task_work.func,","off":false,"k":"call","refs":[],"state":null},{"n":97,"t":"                io_poll_task_func, io_req_rw_complete,","off":false},{"n":98,"t":"                (struct io_tw_req){req}, ts);","off":false}],"focus":{"g":89,"lk":92,"c":94,"call":96},"note":null},{"type":"p","html":"每個請求自帶下一步要呼叫的函式 \u003ccode>io_task_work.func\u003c/code>：重新提交、poll 檢查、寫完成。\u003ccode>ts.cancel\u003c/code> 在行程正在結束時為真，各函式要改走取消。"},{"type":"conclude","html":"\u003cb>手法：把收尾工作轉交給擁有資源的 thread，並在轉交處做批次\u003c/b>。寫新的完成路徑時，不要在回呼裡直接寫 CQE。","proof":"\u003ccode>verify/run.sh ch22-defer-b3\u003c/code>（預設 ring）：\u003ccode>io_req_normal_work_add … 來自 io_poll_wake &lt;- anon_pipe_write\u003c/code>，接著 \u003ccode>tctx_task_work 來自 task_work_run &lt;- exit_to_user_mode_loop\u003c/code>。","cite":[{"file":"io_uring/tw.c","abs":"/Volumes/LinuxSrc/linux/io_uring/tw.c","has":"mpscq_push(&tctx->task_list, &req->io_task_work.node)","line":251,"approx":null}]}]},{"title":"讓應用程式決定收尾的時機","goal":"收尾只在應用程式準備好收結果時執行，不在任意時刻打斷它。","problem":"預設方式下，事件一到就用中斷把提交 thread 拉進核心。它可能正在使用者空間算東西。打斷一次要付切換成本，而且每次只處理到一兩個事件，批次的好處沒了。","lead":null,"blocks":[{"type":"p","html":"setup 時給 \u003ccode>IORING_SETUP_SINGLE_ISSUER | IORING_SETUP_DEFER_TASKRUN\u003c/code>。請求改放在 ring 自己的 \u003ccode>work_list\u003c/code>，不掛 task_work："},{"type":"code","file":"io_uring/tw.h","abs":"/Volumes/LinuxSrc/linux/io_uring/tw.h","title":"static inline void __io_req_task_work_add(struct io_kiocb *req, unsigned flags)","start":40,"end":46,"lines":[{"n":40,"t":"static inline void __io_req_task_work_add(struct io_kiocb *req, unsigned flags)","off":false},{"n":41,"t":"{","off":false},{"n":42,"t":"    if (req->ctx->flags & IORING_SETUP_DEFER_TASKRUN)","off":false,"k":"d","refs":[],"state":null},{"n":43,"t":"        io_req_local_work_add(req, flags);","off":false,"k":"l","refs":[],"state":null},{"n":44,"t":"    else","off":false},{"n":45,"t":"        io_req_normal_work_add(req);","off":false,"k":"n","refs":[],"state":null},{"n":46,"t":"}","off":false}],"focus":{"d":42,"l":43,"n":45},"note":null},{"type":"p","html":"清單只在提交者帶 \u003ccode>IORING_ENTER_GETEVENTS\u003c/code> 進核心（或在那裡睡醒）時處理。提交者正睡著等 N 個事件時，新增端看呼叫者有沒有帶 \u003ccode>IOU_F_TWQ_LAZY_WAKE\u003c/code>："},{"type":"code","file":"io_uring/tw.c","abs":"/Volumes/LinuxSrc/linux/io_uring/tw.c","title":"io_req_local_work_add()（後半）","start":182,"end":240,"lines":[{"n":217,"t":"    nr_wait = atomic_read(&ctx->cq_wait_nr);","off":false},{"n":218,"t":"    if (nr_wait \u003c= 0)","off":false,"k":"none","refs":[],"state":null},{"n":219,"t":"        return;","off":false},{"n":220,"t":"    if (flags & IOU_F_TWQ_LAZY_WAKE) {","off":false},{"n":221,"t":"        /*","off":false},{"n":222,"t":"         * ->cq_wait_nr counts down the number of lazy adds, once it","off":false},{"n":223,"t":"         * hits zero we're good to wake the waiter. A producer that","off":false},{"n":224,"t":"         * gets delayed between pushing its entry and getting here","off":false},{"n":225,"t":"         * may count down a later wait cycle. That's OK, it'll be an","off":false},{"n":226,"t":"         * early wake, not a lost one.","off":false},{"n":227,"t":"         */","off":false},{"n":228,"t":"        if (!atomic_dec_and_test(&ctx->cq_wait_nr))","off":false,"k":"lazy","refs":[],"state":null},{"n":229,"t":"            return;","off":false},{"n":230,"t":"    } else if (atomic_xchg(&ctx->cq_wait_nr, IO_CQ_WAKE_INIT) \u003c= 0) {","off":false},{"n":231,"t":"        /*","off":false},{"n":232,"t":"         * Potentially raced with lazy add, claim the wake. A value","off":false},{"n":233,"t":"         * \u003c= 0 means a lazy add hit zero or another forced add","off":false},{"n":234,"t":"         * claimed IO_CQ_WAKE_INIT. Either way, the wake up for this","off":false},{"n":235,"t":"         * wait cycle has already been done.","off":false},{"n":236,"t":"         */","off":false},{"n":237,"t":"        return;","off":false},{"n":238,"t":"    }","off":false},{"n":239,"t":"    wake_up_state(ctx->submitter_task, TASK_INTERRUPTIBLE);","off":false,"k":"wake","refs":[],"state":null}],"focus":{"none":218,"lazy":228,"wake":239},"note":null},{"type":"p","html":"帶旗標的只把計數減一。等 8 個、8 個都帶旗標時，第 8 個才喚醒。這叫 lazy wake。沒帶旗標的立即喚醒。帶旗標的有 poll 喚醒、直接 I/O 完成（\u003ccode>io_complete_rw()\u003c/code>）和 zero-copy 通知。buffered 未命中的解鎖回呼走 \u003ccode>io_req_task_queue()\u003c/code>，旗標是 0，一到就喚醒。有 link 的請求、標了 \u003ccode>REQ_F_POLL_NO_LAZY\u003c/code> 的 poll 也不套用。"},{"type":"fig","fig":{"type":"table","id":"mode","title":"兩種模式","cols":["","預設","DEFER_TASKRUN"],"rows":[{"cells":["請求放哪","每個 task 的清單","每個 ring 的清單"]},{"cells":["何時執行","下次返回使用者前","\u003ccode>enter(GETEVENTS)\u003c/code> 時"]},{"cells":["不呼叫 enter 時 CQ 會長嗎","會","不會"]},{"cells":["限制","無","只有指定的那個 thread（通常是建立者）能交和收"]}],"caption":"自己實作事件迴圈、用 DEFER_TASKRUN 時，只輪詢 cq.tail 會永遠等不到。"}},{"type":"aside","kind":"deep","html":"\u003cp>中間路線是 \u003ccode>IORING_SETUP_COOP_TASKRUN\u003c/code>：仍用 task_work，但不發跨 CPU 中斷（\u003ccode>TWA_SIGNAL_NO_IPI\u003c/code>）。加 \u003ccode>IORING_SETUP_TASKRUN_FLAG\u003c/code> 時，核心在 \u003ccode>sq_flags\u003c/code> 設 \u003ccode>IORING_SQ_TASKRUN\u003c/code>，告訴使用者「進來一下」。io_uring fd 本身被 \u003ccode>epoll\u003c/code> 時，有待處理的 local work 也回報 \u003ccode>EPOLLIN\u003c/code>。\u003c/p>","limit":null,"title":null},{"type":"conclude","html":"\u003cb>手法：讓消費者決定何時處理\u003c/b>，換到批次和不被打斷。代價寫進 API：單一提交者。","proof":"\u003ccode>run.sh defer\u003c/code>：預設 ring 在 \u003ccode>write()\u003c/code> 回來後、不呼叫 enter，CQ 裡有 1 筆；DEFER_TASKRUN 是 0 筆，\u003ccode>enter(0,0,GETEVENTS)\u003c/code> 之後有 1 筆。","cite":[{"file":"io_uring/io_uring.c","abs":"/Volumes/LinuxSrc/linux/io_uring/io_uring.c","has":"DEFER_TASKRUN we require the completion task to be the same as","line":3089,"approx":null}]}]},{"title":"等到夠多的結果再醒來","goal":"提交者睡著，直到 CQ 有指定數量的事件、逾時或有信號。","problem":"忙等浪費 CPU。一有事件就醒又回到逐個處理。還要處理「睡下去之前事件剛好到了」的空窗。","lead":null,"blocks":[{"type":"p","html":"\u003ccode>io_cqring_wait()\u003c/code> 算出目標 \u003ccode>cq_tail = head + min_events\u003c/code>，然後在迴圈裡睡。睡前檢查："},{"type":"code","file":"io_uring/wait.c","abs":"/Volumes/LinuxSrc/linux/io_uring/wait.c","title":"static inline int io_cqring_wait_schedule(struct io_ring_ctx *ctx, …)","start":192,"end":209,"lines":[{"n":192,"t":"static inline int io_cqring_wait_schedule(struct io_ring_ctx *ctx,","off":false},{"n":193,"t":"                      struct io_wait_queue *iowq,","off":false},{"n":194,"t":"                      struct ext_arg *ext_arg,","off":false},{"n":195,"t":"                      ktime_t start_time)","off":false},{"n":196,"t":"{","off":false},{"n":197,"t":"    if (unlikely(READ_ONCE(ctx->check_cq)))","off":false,"k":"ov","refs":[],"state":null},{"n":198,"t":"        return 1;","off":false},{"n":199,"t":"    if (unlikely(io_local_work_pending(ctx)))","off":false,"k":"lw","refs":[],"state":null},{"n":200,"t":"        return 1;","off":false},{"n":201,"t":"    if (unlikely(task_work_pending(current)))","off":false,"k":"tw","refs":[],"state":null},{"n":202,"t":"        return 1;","off":false},{"n":203,"t":"    if (unlikely(task_sigpending(current)))","off":false,"k":"sig","refs":[],"state":null},{"n":204,"t":"        return -EINTR;","off":false},{"n":205,"t":"    if (unlikely(io_should_wake(iowq)))","off":false,"k":"done","refs":[],"state":null},{"n":206,"t":"        return 0;","off":false},{"n":207,"t":"","off":false},{"n":208,"t":"    return __io_cqring_wait_schedule(ctx, iowq, ext_arg, start_time);","off":false},{"n":209,"t":"}","off":false}],"focus":{"ov":197,"lw":199,"tw":201,"sig":203,"done":205},"note":null},{"type":"p","html":"順序很重要：呼叫者先把自己標成睡眠狀態（或登記 \u003ccode>cq_wait_nr\u003c/code>），才做這些檢查。事件如果在檢查後到，喚醒端看得到登記，會把它叫起來。這是 \u003ca href=\"../09-synchronization/index.html\">Ch9\u003c/a> 的「先掛號，再看條件」。"},{"type":"p","html":"睡醒後自己跑 local work 和 task_work，再檢查一次。返回值只看 CQ 是否為空："},{"type":"code","file":"io_uring/wait.c","abs":"/Volumes/LinuxSrc/linux/io_uring/wait.c","title":"io_cqring_wait()（結尾）","start":215,"end":358,"lines":[{"n":356,"t":"    guard(rcu)();","off":false},{"n":357,"t":"    return READ_ONCE(io_get_rings(ctx)->cq.head) == READ_ONCE(io_get_rings(ctx)->cq.tail) ? ret : 0;","off":false}],"focus":{},"note":null},{"type":"p","html":"所以逾時或信號發生時，只要 CQ 裡有東西就回 0。應用程式不能假設「回 0 就代表收到 \u003ccode>min_complete\u003c/code> 個」。要自己數。"},{"type":"aside","kind":"deep","html":"\u003cp>\u003ccode>IORING_ENTER_EXT_ARG\u003c/code> 傳逾時時間和信號遮罩；\u003ccode>min_wait_usec\u003c/code> 表示「至少先等這麼久湊批次」。\u003ccode>in_iowait\u003c/code> 會在還有 I/O 在飛時設起來，影響 CPU 頻率調節；不想要就給 \u003ccode>IORING_ENTER_NO_IOWAIT\u003c/code>。\u003c/p>","limit":null,"title":null},{"type":"conclude","html":"\u003cb>手法：等「數量」而不是等「事件」，並讓喚醒端知道缺幾個。\u003c/b>","proof":"\u003ccode>run.sh paths\u003c/code> 的 B、D：trace 出現 \u003ccode>io_uring_cqring_wait\u003c/code>，之後才有 \u003ccode>complete\u003c/code>。","cite":[{"file":"io_uring/wait.c","abs":"/Volumes/LinuxSrc/linux/io_uring/wait.c","has":"application must reap them itself, as they reside on the shared cq ring","line":213,"approx":null}]}]},{"title":"CQ 滿的時候把結果先收在核心","goal":"使用者收得慢時，完成事件排隊，順序不亂，最後補進 CQ。","problem":"CQ 大小固定。同時在飛的請求沒有硬上限。核心不能蓋掉使用者還沒讀的格子，也不能卡住完成路徑等使用者。","lead":null,"blocks":[{"type":"p","html":"寫 CQE 要不到空格時，配置一個 \u003ccode>io_overflow_cqe\u003c/code> 串到 \u003ccode>cq_overflow_list\u003c/code>："},{"type":"code","file":"io_uring/io_uring.c","abs":"/Volumes/LinuxSrc/linux/io_uring/io_uring.c","title":"static __cold bool io_cqring_add_overflow(struct io_ring_ctx *ctx, …)","start":688,"end":712,"lines":[{"n":693,"t":"    if (!ocqe) {","off":false},{"n":694,"t":"        struct io_rings *r = ctx->rings;","off":false},{"n":695,"t":"","off":false},{"n":696,"t":"        /*","off":false},{"n":697,"t":"         * If we're in ring overflow flush mode, or in task cancel mode,","off":false},{"n":698,"t":"         * or cannot allocate an overflow entry, then we need to drop it","off":false},{"n":699,"t":"         * on the floor.","off":false},{"n":700,"t":"         */","off":false},{"n":701,"t":"        WRITE_ONCE(r->cq_overflow, READ_ONCE(r->cq_overflow) + 1);","off":false,"k":"drop","refs":[],"state":null},{"n":702,"t":"        set_bit(IO_CHECK_CQ_DROPPED_BIT, &ctx->check_cq);","off":false},{"n":703,"t":"        return false;","off":false},{"n":704,"t":"    }","off":false},{"n":705,"t":"    if (list_empty(&ctx->cq_overflow_list)) {","off":false},{"n":706,"t":"        set_bit(IO_CHECK_CQ_OVERFLOW_BIT, &ctx->check_cq);","off":false,"k":"bit","refs":[],"state":null},{"n":707,"t":"        atomic_or(IORING_SQ_CQ_OVERFLOW, &ctx->rings->sq_flags);","off":false,"k":"flag","refs":[],"state":null},{"n":708,"t":"","off":false},{"n":709,"t":"    }","off":false},{"n":710,"t":"    list_add_tail(&ocqe->list, &ctx->cq_overflow_list);","off":false,"k":"add","refs":[],"state":null}],"focus":{"drop":701,"bit":706,"flag":707,"add":710},"note":null},{"type":"p","html":"只有\u003cb>連排隊用的記憶體都配不到\u003c/b>才真的丟，並累加 \u003ccode>cq_overflow\u003c/code>。丟過之後，之後某次\u003cb>需要睡下去\u003c/b>、返回時 CQ 仍是空的等待才回 \u003ccode>-EBADR\u003c/code>。CQ 裡的事件已達 \u003ccode>min_complete\u003c/code> 時直接回 0，不檢查。同一次呼叫有提交時，返回值是提交數。所以要可靠偵測，讀環裡的 \u003ccode>cq_overflow\u003c/code> 計數。"},{"type":"p","html":"順序靠一條規則：overflow list 非空時，新的完成不准插隊："},{"type":"code","file":"io_uring/io_uring.c","abs":"/Volumes/LinuxSrc/linux/io_uring/io_uring.c","title":"io_cqe_cache_refill()（節錄）","start":780,"end":830,"lines":[{"n":791,"t":"    if (!overflow && (ctx->check_cq & BIT(IO_CHECK_CQ_OVERFLOW_BIT)))","off":false},{"n":792,"t":"        return false;","off":false}],"focus":{},"note":null},{"type":"p","html":"補寫發生在使用者下次帶 \u003ccode>GETEVENTS\u003c/code> 進核心時："},{"type":"code","file":"io_uring/io_uring.c","abs":"/Volumes/LinuxSrc/linux/io_uring/io_uring.c","title":"__io_cqring_overflow_flush()（前半）","start":575,"end":630,"lines":[{"n":580,"t":"    if (!dying && __io_cqring_events(ctx) == ctx->cq_entries)","off":false,"k":"full","refs":[],"state":null},{"n":581,"t":"        return;","off":false},{"n":582,"t":"","off":false},{"n":583,"t":"    io_cq_lock(ctx);","off":false},{"n":584,"t":"    while (!list_empty(&ctx->cq_overflow_list)) {","off":false},{"n":585,"t":"        size_t cqe_size = sizeof(struct io_uring_cqe);","off":false},{"n":586,"t":"        struct io_uring_cqe *cqe;","off":false},{"n":587,"t":"        struct io_overflow_cqe *ocqe;","off":false},{"n":588,"t":"        bool is_cqe32 = false;","off":false},{"n":589,"t":"","off":false},{"n":590,"t":"        ocqe = list_first_entry(&ctx->cq_overflow_list,","off":false,"k":"one","refs":[],"state":null},{"n":591,"t":"                    struct io_overflow_cqe, list);","off":false},{"n":592,"t":"        if (ocqe->cqe.flags & IORING_CQE_F_32 ||","off":false},{"n":593,"t":"            ctx->flags & IORING_SETUP_CQE32) {","off":false},{"n":594,"t":"            is_cqe32 = true;","off":false},{"n":595,"t":"            cqe_size \u003c\u003c= 1;","off":false},{"n":596,"t":"        }","off":false},{"n":597,"t":"        if (ctx->flags & IORING_SETUP_CQE32)","off":false},{"n":598,"t":"            is_cqe32 = false;","off":false},{"n":599,"t":"","off":false},{"n":600,"t":"        if (!dying) {","off":false},{"n":601,"t":"            if (!io_get_cqe_overflow(ctx, &cqe, true, is_cqe32))","off":false,"k":"get","refs":[],"state":null},{"n":602,"t":"                break;","off":false},{"n":603,"t":"            memcpy(cqe, &ocqe->cqe, cqe_size);","off":false,"k":"cp","refs":[],"state":null},{"n":604,"t":"        }","off":false},{"n":605,"t":"        list_del(&ocqe->list);","off":false},{"n":606,"t":"        kfree(ocqe);","off":false}],"focus":{"full":580,"one":590,"get":601,"cp":603},"note":null},{"type":"fig","fig":{"type":"memory","id":"ovf","title":"CQ 8 格、交 20 個（量到的數字）","states":[{"name":"交完，沒收","note":"12 個排在核心","regions":[{"id":"cq","label":"CQ：1～8","w":4,"cls":"hot"},{"id":"ov","label":"overflow list：9～20","w":6,"cls":"meta"}]},{"name":"收走 8 個後進核心","note":"補進 8 個","regions":[{"id":"cq","label":"CQ：9～16","w":4,"cls":"hot"},{"id":"ov","label":"剩 17～20","w":3,"cls":"meta"}]},{"name":"再收、再進核心","note":"清空，旗標清掉","regions":[{"id":"cq","label":"CQ：17～20","w":4,"cls":"ok"},{"id":"ov","label":"空","w":2,"cls":"free"}]}]}},{"type":"aside","kind":"deep","html":"\u003cp>\u003ccode>features\u003c/code> 裡的 \u003ccode>IORING_FEAT_NODROP\u003c/code> 就是指這套排隊行為。overflow 的記憶體用 \u003ccode>__GFP_ACCOUNT\u003c/code> 配置，算在行程的 cgroup 上。它沒有數量上限，所以「靠 overflow 撐著」不是設計方法：應用程式要自己限制在飛的請求數。\u003c/p>","limit":null,"title":null},{"type":"conclude","html":"CQ 滿不等於丟事件。\u003cb>看到 \u003ccode>sq_flags\u003c/code> 裡的 \u003ccode>IORING_SQ_CQ_OVERFLOW\u003c/code>，先收 CQE，再呼叫 \u003ccode>enter(GETEVENTS)\u003c/code>。\u003c/b>","proof":"\u003ccode>run.sh overflow\u003c/code>：交 20 個不收，CQ 裡 8 筆、旗標 1、\u003ccode>cq_overflow=0\u003c/code>；最後收到 20 筆、順序 1..20。GDB：\u003ccode>io_cqring_add_overflow\u003c/code> 共 12 次。","cite":[{"file":"include/uapi/linux/io_uring.h","abs":"/Volumes/LinuxSrc/linux/include/uapi/linux/io_uring.h","has":"IORING_SQ_CQ_OVERFLOW","line":578,"approx":null}]}]},{"title":"讓已經交出去的請求收得回來","goal":"能取消一個還在等的請求，而且取消和完成同時發生時不出錯。","problem":"讀一個永遠沒資料的 socket，請求會永遠掛著。行程要結束、連線要關閉時，得把它收回來。難點是請求「現在在哪」不固定：可能在 io-wq 佇列、掛在 poll、在計時器裡、在等磁碟，或正好在完成。","lead":null,"blocks":[{"type":"p","html":"\u003ccode>IORING_OP_ASYNC_CANCEL\u003c/code> 用 \u003ccode>user_data\u003c/code>（或 fd、opcode）指認目標。\u003ccode>io_try_cancel()\u003c/code> 只找五個地方："},{"type":"code","file":"io_uring/cancel.c","abs":"/Volumes/LinuxSrc/linux/io_uring/cancel.c","title":"int io_try_cancel(struct io_uring_task *tctx, struct io_cancel_data *cd, …)","start":114,"end":149,"lines":[{"n":122,"t":"    ret = io_async_cancel_one(tctx, cd);","off":false,"k":"wq","refs":[],"state":null},{"n":123,"t":"    /*","off":false},{"n":124,"t":"     * Fall-through even for -EALREADY, as we may have poll armed","off":false},{"n":125,"t":"     * that need unarming.","off":false},{"n":126,"t":"     */","off":false},{"n":127,"t":"    if (!ret)","off":false},{"n":128,"t":"        return 0;","off":false},{"n":129,"t":"    if (ret == -EALREADY)","off":false},{"n":130,"t":"        cd->running = true;","off":false,"k":"run","refs":[],"state":null},{"n":131,"t":"","off":false},{"n":132,"t":"    ret = io_poll_cancel(ctx, cd, issue_flags);","off":false,"k":"poll","refs":[],"state":null},{"n":133,"t":"    if (ret != -ENOENT)","off":false},{"n":134,"t":"        return ret;","off":false},{"n":135,"t":"","off":false},{"n":136,"t":"    ret = io_waitid_cancel(ctx, cd, issue_flags);","off":false,"k":"wi","refs":[],"state":null},{"n":137,"t":"    if (ret != -ENOENT)","off":false},{"n":138,"t":"        return ret;","off":false},{"n":139,"t":"","off":false},{"n":140,"t":"    ret = io_futex_cancel(ctx, cd, issue_flags);","off":false,"k":"fx","refs":[],"state":null},{"n":141,"t":"    if (ret != -ENOENT)","off":false},{"n":142,"t":"        return ret;","off":false},{"n":143,"t":"","off":false},{"n":144,"t":"    spin_lock(&ctx->completion_lock);","off":false},{"n":145,"t":"    if (!(cd->flags & IORING_ASYNC_CANCEL_FD))","off":false},{"n":146,"t":"        ret = io_timeout_cancel(ctx, cd);","off":false,"k":"to","refs":[],"state":null}],"focus":{"wq":122,"run":130,"poll":132,"wi":136,"fx":140,"to":146},"note":null},{"type":"fig","fig":{"type":"table","id":"cres","title":"取消請求自己的結果","cols":["res","意思"],"rows":[{"cells":["0","找到而且收回了。目標另外產生一個 \u003ccode>-ECANCELED\u003c/code> 的 CQE"]},{"cells":["\u003ccode>-ENOENT\u003c/code>","那五個地方都沒有。可能不存在、已經做完，\u003cb>也可能還在等磁碟\u003c/b>或排在 task_work 裡"]},{"cells":["\u003ccode>-EALREADY\u003c/code>","正在 worker 上跑。送了信號，不保證停得下來"]}]}},{"type":"p","html":"清單上沒有「等磁碟」。等 folio 解鎖的 buffered 讀取、已送到裝置的直接 I/O，都不在這五個地方。取消回 \u003ccode>-ENOENT\u003c/code>，讀取之後照常完成，照常寫使用者緩衝區。"},{"type":"p","html":"所以\u003cb>\u003ccode>-ENOENT\u003c/code> 不代表目標結束了\u003c/b>。緩衝區只能以\u003cb>目標自己的\u003c/b> CQE 為準才釋放或重用。看到取消的 \u003ccode>-ENOENT\u003c/code> 就釋放，核心稍後寫進已釋放的記憶體，就是 use-after-free。linked timeout 也走 \u003ccode>io_try_cancel()\u003c/code>，一樣切不斷磁碟 I/O。"},{"type":"fig","fig":{"type":"table","id":"paths","title":"等待中的請求：怎麼被叫醒、能不能取消","cols":["路徑","誰叫醒（DEFER_TASKRUN 是否 lazy）","可否取消","取消的 res"],"rows":[{"cells":["掛 poll（pipe、socket）","\u003ccode>io_poll_wake\u003c/code>（lazy；link、\u003ccode>EPOLLEXCLUSIVE\u003c/code> 除外）","可","0；目標 \u003ccode>-ECANCELED\u003c/code>"]},{"cells":["buffered 未命中","\u003ccode>io_async_buf_func\u003c/code>（立即）","不可","\u003ccode>-ENOENT\u003c/code>"]},{"cells":["直接 I/O 在裝置上","\u003ccode>io_complete_rw\u003c/code>（lazy；link 除外）","不可","\u003ccode>-ENOENT\u003c/code>"]},{"cells":["io-wq 排隊中","worker 空出來就做","可","0；目標 \u003ccode>-ECANCELED\u003c/code>"]},{"cells":["io-wq 執行中","worker 自己","不保證","\u003ccode>-EALREADY\u003c/code>"]},{"cells":["timeout、futex、waitid","計時器或喚醒者","可","0"]}],"caption":"這張表是不帶 IORING_ASYNC_CANCEL_ALL／ANY 的情形；帶了之後 res 是取消的個數。"}},{"type":"aside","kind":"deep","html":"\u003cp>限時等待用 linked timeout：在請求後面接 \u003ccode>IORING_OP_LINK_TIMEOUT\u003c/code>。兩者互相解除：請求先做完就取消計時器，計時器先到就取消請求。實作在 \u003ccode>io_uring/timeout.c\u003c/code>。關閉 ring 或行程結束時，\u003ccode>io_uring_try_cancel_requests()\u003c/code> 迴圈取消全部，再等不可取消的做完（\u003ccode>io_ring_exit_work()\u003c/code>）。\u003c/p>","limit":null,"title":null},{"type":"conclude","html":"\u003cb>手法：非同步物件要先想好怎麼收回\u003c/b>。新增一種會長時間掛著的請求，就要能在取消路徑上找到它。","proof":"\u003ccode>run.sh cancel\u003c/code>：取消空 pipe 的讀取，得到 \u003ccode>user_data=1 res=-125\u003c/code> 和 \u003ccode>user_data=2 res=0\u003c/code>；取消不存在的 99 得到 \u003ccode>res=-2\u003c/code>。取消等磁碟中的 buffered 讀取也得到 \u003ccode>res=-2\u003c/code>，之後讀取照常完成 \u003ccode>res=4096\u003c/code>。","cite":[{"file":"io_uring/cancel.c","abs":"/Volumes/LinuxSrc/linux/io_uring/cancel.c","has":"Fall-through even for -EALREADY, as we may have poll armed","line":124,"approx":null}]}]}],"minutes":14,"prev":{"n":3,"title":"不能馬上做完時的三條路","href":"03-eagain.html","ready":true},"nextCh":{"n":5,"title":"把每個請求的固定成本再省掉","href":"05-cost.html","ready":true},"toc":[{"n":1,"title":"用兩個共享的圈交工作和收結果","href":"01-shared-ring.html"},{"n":2,"title":"提交當下就先做一次","href":"02-submit.html"},{"n":3,"title":"不能馬上做完時的三條路","href":"03-eagain.html"},{"n":4,"title":"把結果送回 CQ","href":"04-complete.html"},{"n":5,"title":"把每個請求的固定成本再省掉","href":"05-cost.html"},{"n":6,"title":"這個介面的邊界與風險","href":"06-boundary.html"}],"meta":{"branch":"HEAD","commit":"87b69755cfd3","sha":"87b69755cfd30f028f8f8822a7f1ea88036f7d88","dirty":[],"generated":"2026-12-25 13:24","config":{"path":"/Users/robert/Desktop/linux-tutor/builds/b3/.config","hash":"11bfbc94145caa1a"},"files":["io_uring/tw.c","io_uring/tw.h","io_uring/wait.c","io_uring/io_uring.c","io_uring/cancel.c"],"variant":"Linux 7.4（87b69755cfd3），arm64，build B3：CONFIG_IO_URING=y、CONFIG_IO_WQ=y、CONFIG_AIO=y、CONFIG_IO_URING_BPF=y、CONFIG_IO_URING_ZCRX=y、CONFIG_PREEMPT=y；QEMU TCG、2 核","root":"/Volumes/LinuxSrc/linux"}};
+const D = {"v":1,"kind":"chapter","nav":{"prev":{"title":"Ch21 eBPF","href":"../21-ebpf/index.html"},"next":{"title":"Ch23 cgroup、namespace 與容器","href":"../23-cgroup-namespace/index.html"},"viz":[{"title":"io_uring 的角色","href":"../../codeviz/22-io-uring/intro.html"},{"title":"io_uring 一個請求的全程","href":"../../codeviz/22-io-uring/overview.html"},{"title":"一個 read SQE：page cache 命中與未命中","href":"../../codeviz/22-io-uring/detail.html"}]},"lab":null,"series":{"title":"Ch22 io_uring 與非同步 I/O","subtitle":"批次提交、非同步完成，沿用原本同步的檔案和 socket 程式碼","count":6},"n":4,"title":"把結果送回 CQ","predict":{"q":"CQ 只有 8 格，你一口氣交了 20 個請求又不收。第 9 個以後的結果去哪裡？","a":"在核心裡排隊（overflow list）。等你收走一些、再進核心時補進 CQ。只有連排隊用的記憶體都配不到才丟，並累加 cq_overflow。"},"goal":"讓完成事件在正確的 context 寫進 CQ，而且 CQ 滿了也不默默丟掉。","done":"你能解釋 task_work、DEFER_TASKRUN 的差別，以及 overflow list 怎麼補回 CQ。","question":null,"recall":"上回說到：做不完的請求有三條路。page 解鎖回呼和 poll 喚醒都只把請求排回原本的 task；io-wq 在 worker 上做完。這回看完成事件怎麼進 CQ。","next":"到這裡一個請求的一生講完了。但每個請求還是要付 system call、查 fd、pin 使用者記憶體的錢。下回看怎麼省。","verify":"\u003cp>\u003ccode>verify/run.sh ch22-defer-b3 ch22-overflow-b3\u003c/code>：\u003c/p>\u003cpre>ch22 io_req_normal_work_add in_task=1 來自 io_poll_wake &lt;- anon_pipe_write\nch22 tctx_task_work 來自 task_work_run &lt;- exit_to_user_mode_loop\nch22 io_req_local_work_add in_task=1 來自 io_poll_wake &lt;- anon_pipe_write\nch22 __io_run_local_work 來自 __arm64_sys_io_uring_enter\nch22 io_cqring_add_overflow 第 1 次 ud=9 ocqe 配到=1 cq.tail=8\nch22 io_cqring_add_overflow 第 12 次 ud=20 ocqe 配到=1 cq.tail=8\nch22 overflow 總次數=12\u003c/pre>\u003cp>對照目標：收尾在提交 thread 上執行，時機由 ring 的模式決定；第 9 個起的完成事件排隊，沒有丟。丟棄的那條路（配置失敗）本章沒有實測。\u003c/p>","verifyFig":null,"sections":[{"title":"把收尾工作送回提交的 thread","goal":"在中斷或別的 thread 上發現「可以做了」時，收尾動作仍在提交者身上執行。","problem":"喚醒回呼跑在別人的 context。那裡不能睡、不能碰提交者的位址空間、拿不到 \u003ccode>uring_lock\u003c/code>。可是重新 issue 要複製資料到使用者緩衝區，寫 CQE 要持鎖。需要一個「請你有空時跑一下這個函式」的機制。","lead":null,"blocks":[{"type":"p","html":"這個機制叫 \u003cb>task_work\u003c/b>：掛在某個 task 身上的待辦清單，它下次從核心回使用者空間前會跑完。io_uring 沒有為每個請求掛一次。它把請求放進自己的清單，清單從空變成非空時才掛一次："},{"type":"code","file":"io_uring/tw.c","abs":"/Volumes/LinuxSrc/linux/io_uring/tw.c","title":"void io_req_normal_work_add(struct io_kiocb *req)","start":242,"end":271,"lines":[{"n":251,"t":"    if (!mpscq_push(&tctx->task_list, &req->io_task_work.node))","off":false,"k":"push","refs":[],"state":null},{"n":252,"t":"        return;","off":false},{"n":253,"t":"","off":false},{"n":254,"t":"    /*","off":false},{"n":255,"t":"     * Doesn't need to use ->rings_rcu, as resizing isn't supported for","off":false},{"n":256,"t":"     * !DEFER_TASKRUN.","off":false},{"n":257,"t":"     */","off":false},{"n":258,"t":"    if (ctx->flags & IORING_SETUP_TASKRUN_FLAG)","off":false},{"n":259,"t":"        atomic_or(IORING_SQ_TASKRUN, &ctx->rings->sq_flags);","off":false,"k":"fl","refs":[],"state":null},{"n":260,"t":"","off":false},{"n":261,"t":"    /* SQPOLL doesn't need the task_work added, it'll run it itself */","off":false},{"n":262,"t":"    if (ctx->flags & IORING_SETUP_SQPOLL) {","off":false},{"n":263,"t":"        __set_notify_signal(tctx->task);","off":false,"k":"sqp","refs":[],"state":null},{"n":264,"t":"        return;","off":false},{"n":265,"t":"    }","off":false},{"n":266,"t":"","off":false},{"n":267,"t":"    if (likely(!task_work_add(tctx->task, &tctx->task_work, ctx->notify_method)))","off":false,"k":"add","refs":[],"state":null},{"n":268,"t":"        return;","off":false},{"n":269,"t":"","off":false},{"n":270,"t":"    io_fallback_tw(tctx);","off":false}],"focus":{"push":251,"fl":259,"sqp":263,"add":267},"note":null},{"type":"p","html":"\u003ccode>mpscq\u003c/code> 是多生產者、單消費者的無鎖佇列。一百個完成事件幾乎同時到，只有第一個付 \u003ccode>task_work_add()\u003c/code> 的成本。\u003ccode>notify_method\u003c/code> 決定怎麼催對方：預設 \u003ccode>TWA_SIGNAL\u003c/code>，對方在使用者空間跑的話會收到跨 CPU 中斷，立刻進核心。"},{"type":"p","html":"跑清單時按 ring 分組，同一個 ring 只鎖一次，最後一起 flush："},{"type":"code","file":"io_uring/tw.c","abs":"/Volumes/LinuxSrc/linux/io_uring/tw.c","title":"tctx_task_work_run()（節錄）","start":63,"end":125,"lines":[{"n":88,"t":"        req = container_of(node, struct io_kiocb, io_task_work.node);","off":false},{"n":89,"t":"        if (req->ctx != ctx) {","off":false,"k":"g","refs":[],"state":null},{"n":90,"t":"            ctx_flush_and_put(ctx, ts);","off":false},{"n":91,"t":"            ctx = req->ctx;","off":false},{"n":92,"t":"            mutex_lock(&ctx->uring_lock);","off":false,"k":"lk","refs":[],"state":null},{"n":93,"t":"            percpu_ref_get(&ctx->refs);","off":false},{"n":94,"t":"            ts.cancel = io_should_terminate_tw(ctx);","off":false,"k":"c","refs":[],"state":null},{"n":95,"t":"        }","off":false},{"n":96,"t":"        INDIRECT_CALL_2(req->io_task_work.func,","off":false,"k":"call","refs":[],"state":null},{"n":97,"t":"                io_poll_task_func, io_req_rw_complete,","off":false},{"n":98,"t":"                (struct io_tw_req){req}, ts);","off":false}],"focus":{"g":89,"lk":92,"c":94,"call":96},"note":null},{"type":"p","html":"每個請求自帶下一步要呼叫的函式 \u003ccode>io_task_work.func\u003c/code>：重新提交、poll 檢查、寫完成。\u003ccode>ts.cancel\u003c/code> 在行程正在結束時為真，各函式要改走取消。"},{"type":"conclude","html":"\u003cb>手法：把收尾工作轉交給擁有資源的 thread，並在轉交處做批次\u003c/b>。寫新的完成路徑時，不要在回呼裡直接寫 CQE。","proof":"\u003ccode>verify/run.sh ch22-defer-b3\u003c/code>（預設 ring）：\u003ccode>io_req_normal_work_add … 來自 io_poll_wake &lt;- anon_pipe_write\u003c/code>，接著 \u003ccode>tctx_task_work 來自 task_work_run &lt;- exit_to_user_mode_loop\u003c/code>。","cite":[{"file":"io_uring/tw.c","abs":"/Volumes/LinuxSrc/linux/io_uring/tw.c","has":"mpscq_push(&tctx->task_list, &req->io_task_work.node)","line":251,"approx":null}]}]},{"title":"讓應用程式決定收尾的時機","goal":"收尾只在應用程式準備好收結果時執行，不在任意時刻打斷它。","problem":"預設方式下，事件一到就用中斷把提交 thread 拉進核心。它可能正在使用者空間算東西。打斷一次要付切換成本，而且每次只處理到一兩個事件，批次的好處沒了。","lead":null,"blocks":[{"type":"p","html":"setup 時給 \u003ccode>IORING_SETUP_SINGLE_ISSUER | IORING_SETUP_DEFER_TASKRUN\u003c/code>。請求改放在 ring 自己的 \u003ccode>work_list\u003c/code>，不掛 task_work："},{"type":"code","file":"io_uring/tw.h","abs":"/Volumes/LinuxSrc/linux/io_uring/tw.h","title":"static inline void __io_req_task_work_add(struct io_kiocb *req, unsigned flags)","start":40,"end":46,"lines":[{"n":40,"t":"static inline void __io_req_task_work_add(struct io_kiocb *req, unsigned flags)","off":false},{"n":41,"t":"{","off":false},{"n":42,"t":"    if (req->ctx->flags & IORING_SETUP_DEFER_TASKRUN)","off":false,"k":"d","refs":[],"state":null},{"n":43,"t":"        io_req_local_work_add(req, flags);","off":false,"k":"l","refs":[],"state":null},{"n":44,"t":"    else","off":false},{"n":45,"t":"        io_req_normal_work_add(req);","off":false,"k":"n","refs":[],"state":null},{"n":46,"t":"}","off":false}],"focus":{"d":42,"l":43,"n":45},"note":null},{"type":"p","html":"清單只在提交者帶 \u003ccode>IORING_ENTER_GETEVENTS\u003c/code> 進核心（或在那裡睡醒）時處理。提交者正睡著等 N 個事件時，新增端看呼叫者有沒有帶 \u003ccode>IOU_F_TWQ_LAZY_WAKE\u003c/code>："},{"type":"code","file":"io_uring/tw.c","abs":"/Volumes/LinuxSrc/linux/io_uring/tw.c","title":"io_req_local_work_add()（後半）","start":182,"end":240,"lines":[{"n":217,"t":"    nr_wait = atomic_read(&ctx->cq_wait_nr);","off":false},{"n":218,"t":"    if (nr_wait \u003c= 0)","off":false,"k":"none","refs":[],"state":null},{"n":219,"t":"        return;","off":false},{"n":220,"t":"    if (flags & IOU_F_TWQ_LAZY_WAKE) {","off":false},{"n":221,"t":"        /*","off":false},{"n":222,"t":"         * ->cq_wait_nr counts down the number of lazy adds, once it","off":false},{"n":223,"t":"         * hits zero we're good to wake the waiter. A producer that","off":false},{"n":224,"t":"         * gets delayed between pushing its entry and getting here","off":false},{"n":225,"t":"         * may count down a later wait cycle. That's OK, it'll be an","off":false},{"n":226,"t":"         * early wake, not a lost one.","off":false},{"n":227,"t":"         */","off":false},{"n":228,"t":"        if (!atomic_dec_and_test(&ctx->cq_wait_nr))","off":false,"k":"lazy","refs":[],"state":null},{"n":229,"t":"            return;","off":false},{"n":230,"t":"    } else if (atomic_xchg(&ctx->cq_wait_nr, IO_CQ_WAKE_INIT) \u003c= 0) {","off":false},{"n":231,"t":"        /*","off":false},{"n":232,"t":"         * Potentially raced with lazy add, claim the wake. A value","off":false},{"n":233,"t":"         * \u003c= 0 means a lazy add hit zero or another forced add","off":false},{"n":234,"t":"         * claimed IO_CQ_WAKE_INIT. Either way, the wake up for this","off":false},{"n":235,"t":"         * wait cycle has already been done.","off":false},{"n":236,"t":"         */","off":false},{"n":237,"t":"        return;","off":false},{"n":238,"t":"    }","off":false},{"n":239,"t":"    wake_up_state(ctx->submitter_task, TASK_INTERRUPTIBLE);","off":false,"k":"wake","refs":[],"state":null}],"focus":{"none":218,"lazy":228,"wake":239},"note":null},{"type":"p","html":"帶旗標的只把計數減一。等 8 個、8 個都帶旗標時，第 8 個才喚醒。這叫 lazy wake。沒帶旗標的立即喚醒。帶旗標的有 poll 喚醒、直接 I/O 完成（\u003ccode>io_complete_rw()\u003c/code>）和 zero-copy 通知。buffered 未命中的解鎖回呼走 \u003ccode>io_req_task_queue()\u003c/code>，旗標是 0，一到就喚醒。有 link 的請求、標了 \u003ccode>REQ_F_POLL_NO_LAZY\u003c/code> 的 poll 也不套用。"},{"type":"p","html":"比較兩種模式醒幾次。圖裡的「還缺」就是 \u003ccode>cq_wait_nr\u003c/code> 這個計數："},{"type":"fig","fig":{"type":"timeline","id":"lazy","title":"假設要等 3 個：第 3 個到，才叫醒一次","alt":"三個事件先後到達。預設模式每到一個就醒一次，共三次。DEFER_TASKRUN 的計數從 3 數到 0，第三個到才叫醒，一次收尾三個","width":390,"height":262,"legend":"示意，不按比例。灰色是睡著，黃色和綠色是醒著。三個事件都是 poll 喚醒，都帶 lazy 旗標，間隔夠長。","items":{"e":{"shape":"text","x":6,"y":18,"label":"事件到","size":14,"anchor":"start"},"e1":{"shape":"text","x":120,"y":18,"label":"1","size":14},"e2":{"shape":"text","x":204,"y":18,"label":"2","size":14},"e3":{"shape":"text","x":288,"y":18,"label":"3","size":14},"v1":{"shape":"vline","x":120,"y":62,"h":60},"v2":{"shape":"vline","x":204,"y":62,"h":60},"v3":{"shape":"vline","x":288,"y":62,"h":60},"t1":{"shape":"text","x":6,"y":48,"label":"預設","size":14,"anchor":"start"},"a0":{"shape":"bar","x":40,"y":78,"w":78,"h":28,"label":"睡","tone":"mute"},"a1":{"shape":"bar","x":122,"y":78,"w":32,"h":28,"label":"醒","tone":"warn"},"a2":{"shape":"bar","x":156,"y":78,"w":46,"h":28,"label":"睡","tone":"mute"},"a3":{"shape":"bar","x":206,"y":78,"w":32,"h":28,"label":"醒","tone":"warn"},"a4":{"shape":"bar","x":240,"y":78,"w":46,"h":28,"label":"睡","tone":"mute"},"a5":{"shape":"bar","x":290,"y":78,"w":94,"h":28,"label":"醒，收齊返回","tone":"warn"},"r1":{"shape":"text","x":40,"y":110,"label":"醒三次，每次收尾一個","size":14,"anchor":"start"},"w1":{"shape":"vline","x":120,"y":196,"h":60},"w2":{"shape":"vline","x":204,"y":196,"h":60},"w3":{"shape":"vline","x":288,"y":196,"h":60},"t2":{"shape":"text","x":6,"y":150,"label":"DEFER_TASKRUN","size":14,"anchor":"start"},"b0":{"shape":"bar","x":40,"y":180,"w":246,"h":28,"label":"一直睡","tone":"mute"},"b1":{"shape":"bar","x":290,"y":180,"w":94,"h":28,"label":"醒，收尾 3 個","tone":"ok"},"c":{"shape":"text","x":6,"y":216,"label":"還缺","size":14,"anchor":"start"},"c3":{"shape":"text","x":80,"y":216,"label":"3","size":14},"c2":{"shape":"text","x":162,"y":216,"label":"2","size":14},"c1":{"shape":"text","x":246,"y":216,"label":"1","size":14},"c0":{"shape":"text","x":336,"y":216,"label":"0，叫醒","size":14,"tone":"ok"},"r2":{"shape":"text","x":40,"y":246,"label":"只醒一次，三個一起收尾","size":14,"anchor":"start"}},"edges":{},"hot":["b1","c0"]}},{"type":"p","html":"圖裡三個都帶 lazy 旗標。只要來一個沒帶的，不管還缺幾個，都立即叫醒。"},{"type":"fig","fig":{"type":"table","id":"mode","title":"兩種模式","cols":["","預設","DEFER_TASKRUN"],"rows":[{"cells":["請求放哪","每個 task 的清單","每個 ring 的清單"]},{"cells":["何時執行","下次返回使用者前","\u003ccode>enter(GETEVENTS)\u003c/code> 時"]},{"cells":["不呼叫 enter 時 CQ 會長嗎","會","不會"]},{"cells":["限制","無","只有指定的那個 thread（通常是建立者）能交和收"]}],"caption":"自己實作事件迴圈、用 DEFER_TASKRUN 時，只輪詢 cq.tail 會永遠等不到。"}},{"type":"aside","kind":"deep","html":"\u003cp>中間路線是 \u003ccode>IORING_SETUP_COOP_TASKRUN\u003c/code>：仍用 task_work，但不發跨 CPU 中斷（\u003ccode>TWA_SIGNAL_NO_IPI\u003c/code>）。加 \u003ccode>IORING_SETUP_TASKRUN_FLAG\u003c/code> 時，核心在 \u003ccode>sq_flags\u003c/code> 設 \u003ccode>IORING_SQ_TASKRUN\u003c/code>，告訴使用者「進來一下」。io_uring fd 本身被 \u003ccode>epoll\u003c/code> 時，有待處理的 local work 也回報 \u003ccode>EPOLLIN\u003c/code>。\u003c/p>","limit":null,"title":null},{"type":"conclude","html":"\u003cb>手法：讓消費者決定何時處理\u003c/b>，換到批次和不被打斷。代價寫進 API：單一提交者。","proof":"\u003ccode>run.sh defer\u003c/code>：預設 ring 在 \u003ccode>write()\u003c/code> 回來後、不呼叫 enter，CQ 裡有 1 筆；DEFER_TASKRUN 是 0 筆，\u003ccode>enter(0,0,GETEVENTS)\u003c/code> 之後有 1 筆。","cite":[{"file":"io_uring/io_uring.c","abs":"/Volumes/LinuxSrc/linux/io_uring/io_uring.c","has":"DEFER_TASKRUN we require the completion task to be the same as","line":3089,"approx":null}]}]},{"title":"等到夠多的結果再醒來","goal":"提交者睡著，直到 CQ 有指定數量的事件、逾時或有信號。","problem":"忙等浪費 CPU。一有事件就醒又回到逐個處理。還要處理「睡下去之前事件剛好到了」的空窗。","lead":null,"blocks":[{"type":"p","html":"\u003ccode>io_cqring_wait()\u003c/code> 算出目標 \u003ccode>cq_tail = head + min_events\u003c/code>，然後在迴圈裡睡。睡前檢查："},{"type":"code","file":"io_uring/wait.c","abs":"/Volumes/LinuxSrc/linux/io_uring/wait.c","title":"static inline int io_cqring_wait_schedule(struct io_ring_ctx *ctx, …)","start":192,"end":209,"lines":[{"n":192,"t":"static inline int io_cqring_wait_schedule(struct io_ring_ctx *ctx,","off":false},{"n":193,"t":"                      struct io_wait_queue *iowq,","off":false},{"n":194,"t":"                      struct ext_arg *ext_arg,","off":false},{"n":195,"t":"                      ktime_t start_time)","off":false},{"n":196,"t":"{","off":false},{"n":197,"t":"    if (unlikely(READ_ONCE(ctx->check_cq)))","off":false,"k":"ov","refs":[],"state":null},{"n":198,"t":"        return 1;","off":false},{"n":199,"t":"    if (unlikely(io_local_work_pending(ctx)))","off":false,"k":"lw","refs":[],"state":null},{"n":200,"t":"        return 1;","off":false},{"n":201,"t":"    if (unlikely(task_work_pending(current)))","off":false,"k":"tw","refs":[],"state":null},{"n":202,"t":"        return 1;","off":false},{"n":203,"t":"    if (unlikely(task_sigpending(current)))","off":false,"k":"sig","refs":[],"state":null},{"n":204,"t":"        return -EINTR;","off":false},{"n":205,"t":"    if (unlikely(io_should_wake(iowq)))","off":false,"k":"done","refs":[],"state":null},{"n":206,"t":"        return 0;","off":false},{"n":207,"t":"","off":false},{"n":208,"t":"    return __io_cqring_wait_schedule(ctx, iowq, ext_arg, start_time);","off":false},{"n":209,"t":"}","off":false}],"focus":{"ov":197,"lw":199,"tw":201,"sig":203,"done":205},"note":null},{"type":"p","html":"順序很重要：呼叫者先把自己標成睡眠狀態（或登記 \u003ccode>cq_wait_nr\u003c/code>），才做這些檢查。事件如果在檢查後到，喚醒端看得到登記，會把它叫起來。這是 \u003ca href=\"../07-multicore/02-wakeup-protocol.html\">Ch7 第 2 回\u003c/a>的「先宣告，再檢查」，屏障見 \u003ca href=\"../09-synchronization/02-barriers.html\">Ch9 第 2 回\u003c/a>。"},{"type":"p","html":"睡醒後自己跑 local work 和 task_work，再檢查一次。返回值只看 CQ 是否為空："},{"type":"code","file":"io_uring/wait.c","abs":"/Volumes/LinuxSrc/linux/io_uring/wait.c","title":"io_cqring_wait()（結尾）","start":215,"end":358,"lines":[{"n":356,"t":"    guard(rcu)();","off":false},{"n":357,"t":"    return READ_ONCE(io_get_rings(ctx)->cq.head) == READ_ONCE(io_get_rings(ctx)->cq.tail) ? ret : 0;","off":false}],"focus":{},"note":null},{"type":"p","html":"所以逾時或信號發生時，只要 CQ 裡有東西就回 0。應用程式不能假設「回 0 就代表收到 \u003ccode>min_complete\u003c/code> 個」。要自己數。"},{"type":"aside","kind":"deep","html":"\u003cp>\u003ccode>IORING_ENTER_EXT_ARG\u003c/code> 傳逾時時間和信號遮罩；\u003ccode>min_wait_usec\u003c/code> 表示「至少先等這麼久湊批次」。\u003ccode>in_iowait\u003c/code> 會在還有 I/O 在飛時設起來，影響 CPU 頻率調節；不想要就給 \u003ccode>IORING_ENTER_NO_IOWAIT\u003c/code>。\u003c/p>","limit":null,"title":null},{"type":"conclude","html":"\u003cb>手法：等「數量」而不是等「事件」，並讓喚醒端知道缺幾個。\u003c/b>","proof":"\u003ccode>run.sh paths\u003c/code> 的 B、D：trace 出現 \u003ccode>io_uring_cqring_wait\u003c/code>，之後才有 \u003ccode>complete\u003c/code>。","cite":[{"file":"io_uring/wait.c","abs":"/Volumes/LinuxSrc/linux/io_uring/wait.c","has":"application must reap them itself, as they reside on the shared cq ring","line":213,"approx":null}]}]},{"title":"CQ 滿的時候把結果先收在核心","goal":"使用者收得慢時，完成事件排隊，順序不亂，最後補進 CQ。","problem":"CQ 大小固定。同時在飛的請求沒有硬上限。核心不能蓋掉使用者還沒讀的格子，也不能卡住完成路徑等使用者。","lead":null,"blocks":[{"type":"p","html":"寫 CQE 要不到空格時，配置一個 \u003ccode>io_overflow_cqe\u003c/code> 串到 \u003ccode>cq_overflow_list\u003c/code>："},{"type":"code","file":"io_uring/io_uring.c","abs":"/Volumes/LinuxSrc/linux/io_uring/io_uring.c","title":"static __cold bool io_cqring_add_overflow(struct io_ring_ctx *ctx, …)","start":688,"end":712,"lines":[{"n":693,"t":"    if (!ocqe) {","off":false},{"n":694,"t":"        struct io_rings *r = ctx->rings;","off":false},{"n":695,"t":"","off":false},{"n":696,"t":"        /*","off":false},{"n":697,"t":"         * If we're in ring overflow flush mode, or in task cancel mode,","off":false},{"n":698,"t":"         * or cannot allocate an overflow entry, then we need to drop it","off":false},{"n":699,"t":"         * on the floor.","off":false},{"n":700,"t":"         */","off":false},{"n":701,"t":"        WRITE_ONCE(r->cq_overflow, READ_ONCE(r->cq_overflow) + 1);","off":false,"k":"drop","refs":[],"state":null},{"n":702,"t":"        set_bit(IO_CHECK_CQ_DROPPED_BIT, &ctx->check_cq);","off":false},{"n":703,"t":"        return false;","off":false},{"n":704,"t":"    }","off":false},{"n":705,"t":"    if (list_empty(&ctx->cq_overflow_list)) {","off":false},{"n":706,"t":"        set_bit(IO_CHECK_CQ_OVERFLOW_BIT, &ctx->check_cq);","off":false,"k":"bit","refs":[],"state":null},{"n":707,"t":"        atomic_or(IORING_SQ_CQ_OVERFLOW, &ctx->rings->sq_flags);","off":false,"k":"flag","refs":[],"state":null},{"n":708,"t":"","off":false},{"n":709,"t":"    }","off":false},{"n":710,"t":"    list_add_tail(&ocqe->list, &ctx->cq_overflow_list);","off":false,"k":"add","refs":[],"state":null}],"focus":{"drop":701,"bit":706,"flag":707,"add":710},"note":null},{"type":"p","html":"只有\u003cb>連排隊用的記憶體都配不到\u003c/b>才真的丟，並累加 \u003ccode>cq_overflow\u003c/code>。丟過之後，之後某次\u003cb>需要睡下去\u003c/b>、返回時 CQ 仍是空的等待才回 \u003ccode>-EBADR\u003c/code>。CQ 裡的事件已達 \u003ccode>min_complete\u003c/code> 時直接回 0，不檢查。同一次呼叫有提交時，返回值是提交數。所以要可靠偵測，讀環裡的 \u003ccode>cq_overflow\u003c/code> 計數。"},{"type":"p","html":"順序靠一條規則：overflow list 非空時，新的完成不准插隊："},{"type":"code","file":"io_uring/io_uring.c","abs":"/Volumes/LinuxSrc/linux/io_uring/io_uring.c","title":"io_cqe_cache_refill()（節錄）","start":780,"end":830,"lines":[{"n":791,"t":"    if (!overflow && (ctx->check_cq & BIT(IO_CHECK_CQ_OVERFLOW_BIT)))","off":false},{"n":792,"t":"        return false;","off":false}],"focus":{},"note":null},{"type":"p","html":"補寫發生在使用者下次帶 \u003ccode>GETEVENTS\u003c/code> 進核心時："},{"type":"code","file":"io_uring/io_uring.c","abs":"/Volumes/LinuxSrc/linux/io_uring/io_uring.c","title":"__io_cqring_overflow_flush()（前半）","start":575,"end":630,"lines":[{"n":580,"t":"    if (!dying && __io_cqring_events(ctx) == ctx->cq_entries)","off":false,"k":"full","refs":[],"state":null},{"n":581,"t":"        return;","off":false},{"n":582,"t":"","off":false},{"n":583,"t":"    io_cq_lock(ctx);","off":false},{"n":584,"t":"    while (!list_empty(&ctx->cq_overflow_list)) {","off":false},{"n":585,"t":"        size_t cqe_size = sizeof(struct io_uring_cqe);","off":false},{"n":586,"t":"        struct io_uring_cqe *cqe;","off":false},{"n":587,"t":"        struct io_overflow_cqe *ocqe;","off":false},{"n":588,"t":"        bool is_cqe32 = false;","off":false},{"n":589,"t":"","off":false},{"n":590,"t":"        ocqe = list_first_entry(&ctx->cq_overflow_list,","off":false,"k":"one","refs":[],"state":null},{"n":591,"t":"                    struct io_overflow_cqe, list);","off":false},{"n":592,"t":"        if (ocqe->cqe.flags & IORING_CQE_F_32 ||","off":false},{"n":593,"t":"            ctx->flags & IORING_SETUP_CQE32) {","off":false},{"n":594,"t":"            is_cqe32 = true;","off":false},{"n":595,"t":"            cqe_size \u003c\u003c= 1;","off":false},{"n":596,"t":"        }","off":false},{"n":597,"t":"        if (ctx->flags & IORING_SETUP_CQE32)","off":false},{"n":598,"t":"            is_cqe32 = false;","off":false},{"n":599,"t":"","off":false},{"n":600,"t":"        if (!dying) {","off":false},{"n":601,"t":"            if (!io_get_cqe_overflow(ctx, &cqe, true, is_cqe32))","off":false,"k":"get","refs":[],"state":null},{"n":602,"t":"                break;","off":false},{"n":603,"t":"            memcpy(cqe, &ocqe->cqe, cqe_size);","off":false,"k":"cp","refs":[],"state":null},{"n":604,"t":"        }","off":false},{"n":605,"t":"        list_del(&ocqe->list);","off":false},{"n":606,"t":"        kfree(ocqe);","off":false}],"focus":{"full":580,"one":590,"get":601,"cp":603},"note":null},{"type":"p","html":"看第 6 個結果：CQ 已經有空格，它還是得排在 5 後面。"},{"type":"fig","fig":{"type":"anim","id":"ovf","title":"有人在排隊，後來的就不能插隊","alt":"CQ 四格都滿，第 5 個結果排進核心的清單。應用程式收走兩個後，第 6 個仍排在 5 後面。帶 GETEVENTS 進核心時，5、6 依序補進 CQ","width":390,"height":216,"legend":"CQ 縮成 4 格舉例。程式碼節錄自 3 個函式，「…」是縮短的地方，也省略了「CQ 又滿就停」和 ring 關閉時的處理。第 1、4 步不是這幾行做的，第 8 步的 atomic_andnot() 沒列出，所以沒有重點行。","code":{"cite":"io_uring/io_uring.c","lines":["// io_cqe_cache_refill()：找空格","if (!overflow && (ctx->check_cq & …))","    return false;","// io_cqring_add_overflow()：排隊","if (list_empty(&…overflow_list)) {","    atomic_or(…_CQ_OVERFLOW, …);","}","list_add_tail(&ocqe->list, …);","// __io_cqring_overflow_flush()：補寫","while (!list_empty(&…overflow_list)) {","    memcpy(cqe, &ocqe->cqe, cqe_size);","}"],"src":[[],"if (!overflow && (ctx->check_cq & BIT(IO_CHECK_CQ_OVERFLOW_BIT)))",null,[],"if (list_empty(&ctx->cq_overflow_list)) {","atomic_or(IORING_SQ_CQ_OVERFLOW, &ctx->rings->sq_flags);",null,"list_add_tail(&ocqe->list, &ctx->cq_overflow_list);",[],"while (!list_empty(&ctx->cq_overflow_list)) {",null,null],"abs":"/Volumes/LinuxSrc/linux/io_uring/io_uring.c"},"items":{"l1":{"shape":"text","x":6,"y":34,"label":"CQ","size":14,"anchor":"start"},"s0":{"shape":"box","x":116,"y":34,"w":64,"h":44},"s1":{"shape":"box","x":188,"y":34,"w":64,"h":44},"s2":{"shape":"box","x":260,"y":34,"w":64,"h":44},"s3":{"shape":"box","x":332,"y":34,"w":64,"h":44},"l2":{"shape":"text","x":6,"y":104,"label":"核心清單","size":14,"anchor":"start"},"o0":{"shape":"box","x":116,"y":104,"w":64,"h":44},"o1":{"shape":"box","x":188,"y":104,"w":64,"h":44},"l3":{"shape":"text","x":332,"y":71,"label":"剛做完","size":14},"n1":{"shape":"box","x":116,"y":34,"w":50,"h":32,"label":"1","tone":"accent"},"n2":{"shape":"box","x":188,"y":34,"w":50,"h":32,"label":"2","tone":"accent"},"n3":{"shape":"box","x":260,"y":34,"w":50,"h":32,"label":"3","tone":"accent"},"n4":{"shape":"box","x":332,"y":34,"w":50,"h":32,"label":"4","tone":"accent"},"n5":{"shape":"box","x":332,"y":104,"w":50,"h":32,"label":"5","tone":"warn"},"n6":{"shape":"box","x":332,"y":104,"w":50,"h":32,"label":"6","tone":"warn"},"fl":{"shape":"box","x":195,"y":178,"w":250,"h":40,"label":"旗標：沒有人排隊"}},"edges":{},"hidden":["n6"],"steps":[{"say":"CQ 四格都是還沒收的結果。第 5 個請求剛做完，沒有空格可寫。","hot":["n5"]},{"say":"清單本來是空的，所以核心先記下「有人在排隊」：自己看的 check_cq 和應用程式看的 sq_flags 各記一份。","line":5,"set":{"fl":{"label":"旗標：有人在排隊","tone":"warn"}},"hot":["fl"]},{"say":"5 排進核心的清單，沒有丟。","line":7,"set":{"n5":{"x":116}},"hide":["l3"],"hot":["n5"]},{"say":"應用程式從 CQ 收走 1 和 2，空出兩格。它只動共享記憶體，沒有呼叫 enter，5 還在排。","hide":["n1","n2"],"hot":["s0","s1"]},{"say":"第 6 個做完。CQ 有空格，但 check_cq 記著有人在排隊，不給它寫。","line":2,"show":["n6","l3"],"hot":["n6"]},{"say":"6 也排進清單，接在 5 後面。","line":7,"set":{"n6":{"x":188}},"hide":["l3"],"hot":["n6"]},{"say":"帶 GETEVENTS 呼叫 enter，先 5 後 6 補進 CQ（overflow 是 true，不會被擋）。CQ 是一圈，應用程式接著讀 3、4、5、6。","line":10,"set":{"n5":{"y":34,"tone":"ok"},"n6":{"y":34,"tone":"ok"}},"hot":["n5","n6"]},{"say":"清單空了，旗標放下。之後的結果又可以直接寫進 CQ。","set":{"fl":{"label":"旗標：沒有人排隊","tone":"plain"}},"hot":["fl"]}]}},{"type":"p","html":"實測是 CQ 8 格、交 20 個：先看到 1～8，9～20 排在核心；收走 8 個後進核心，補進 9～16；再收、再進核心，補進 17～20，清單空了，旗標清掉。"},{"type":"aside","kind":"deep","html":"\u003cp>\u003ccode>features\u003c/code> 裡的 \u003ccode>IORING_FEAT_NODROP\u003c/code> 就是指這套排隊行為。overflow 的記憶體用 \u003ccode>__GFP_ACCOUNT\u003c/code> 配置，算在行程的 cgroup 上。它沒有數量上限，所以「靠 overflow 撐著」不是設計方法：應用程式要自己限制在飛的請求數。\u003c/p>","limit":null,"title":null},{"type":"conclude","html":"CQ 滿不等於丟事件。\u003cb>看到 \u003ccode>sq_flags\u003c/code> 裡的 \u003ccode>IORING_SQ_CQ_OVERFLOW\u003c/code>，先收 CQE，再呼叫 \u003ccode>enter(GETEVENTS)\u003c/code>。\u003c/b>","proof":"\u003ccode>run.sh overflow\u003c/code>：交 20 個不收，CQ 裡 8 筆、旗標 1、\u003ccode>cq_overflow=0\u003c/code>；最後收到 20 筆、順序 1..20。GDB：\u003ccode>io_cqring_add_overflow\u003c/code> 共 12 次。","cite":[{"file":"include/uapi/linux/io_uring.h","abs":"/Volumes/LinuxSrc/linux/include/uapi/linux/io_uring.h","has":"IORING_SQ_CQ_OVERFLOW","line":578,"approx":null}]}]},{"title":"讓已經交出去的請求收得回來","goal":"能取消一個還在等的請求，而且取消和完成同時發生時不出錯。","problem":"讀一個永遠沒資料的 socket，請求會永遠掛著。行程要結束、連線要關閉時，得把它收回來。難點是請求「現在在哪」不固定：可能在 io-wq 佇列、掛在 poll、在計時器裡、在等磁碟，或正好在完成。","lead":null,"blocks":[{"type":"p","html":"\u003ccode>IORING_OP_ASYNC_CANCEL\u003c/code> 用 \u003ccode>user_data\u003c/code>（或 fd、opcode）指認目標。\u003ccode>io_try_cancel()\u003c/code> 只找五個地方："},{"type":"code","file":"io_uring/cancel.c","abs":"/Volumes/LinuxSrc/linux/io_uring/cancel.c","title":"int io_try_cancel(struct io_uring_task *tctx, struct io_cancel_data *cd, …)","start":114,"end":149,"lines":[{"n":122,"t":"    ret = io_async_cancel_one(tctx, cd);","off":false,"k":"wq","refs":[],"state":null},{"n":123,"t":"    /*","off":false},{"n":124,"t":"     * Fall-through even for -EALREADY, as we may have poll armed","off":false},{"n":125,"t":"     * that need unarming.","off":false},{"n":126,"t":"     */","off":false},{"n":127,"t":"    if (!ret)","off":false},{"n":128,"t":"        return 0;","off":false},{"n":129,"t":"    if (ret == -EALREADY)","off":false},{"n":130,"t":"        cd->running = true;","off":false,"k":"run","refs":[],"state":null},{"n":131,"t":"","off":false},{"n":132,"t":"    ret = io_poll_cancel(ctx, cd, issue_flags);","off":false,"k":"poll","refs":[],"state":null},{"n":133,"t":"    if (ret != -ENOENT)","off":false},{"n":134,"t":"        return ret;","off":false},{"n":135,"t":"","off":false},{"n":136,"t":"    ret = io_waitid_cancel(ctx, cd, issue_flags);","off":false,"k":"wi","refs":[],"state":null},{"n":137,"t":"    if (ret != -ENOENT)","off":false},{"n":138,"t":"        return ret;","off":false},{"n":139,"t":"","off":false},{"n":140,"t":"    ret = io_futex_cancel(ctx, cd, issue_flags);","off":false,"k":"fx","refs":[],"state":null},{"n":141,"t":"    if (ret != -ENOENT)","off":false},{"n":142,"t":"        return ret;","off":false},{"n":143,"t":"","off":false},{"n":144,"t":"    spin_lock(&ctx->completion_lock);","off":false},{"n":145,"t":"    if (!(cd->flags & IORING_ASYNC_CANCEL_FD))","off":false},{"n":146,"t":"        ret = io_timeout_cancel(ctx, cd);","off":false,"k":"to","refs":[],"state":null}],"focus":{"wq":122,"run":130,"poll":132,"wi":136,"fx":140,"to":146},"note":null},{"type":"fig","fig":{"type":"table","id":"cres","title":"取消請求自己的結果","cols":["res","意思"],"rows":[{"cells":["0（futex、waitid 是 1）","找到而且收回了。目標另外產生一個 \u003ccode>-ECANCELED\u003c/code> 的 CQE"]},{"cells":["\u003ccode>-ENOENT\u003c/code>","那五個地方都沒有。可能不存在、已經做完，\u003cb>也可能還在等磁碟\u003c/b>或排在 task_work 裡"]},{"cells":["\u003ccode>-EALREADY\u003c/code>","正在 worker 上跑。送了信號，不保證停得下來"]}]}},{"type":"p","html":"清單上沒有「等磁碟」。等 folio 解鎖的 buffered 讀取、已送到裝置的直接 I/O，都不在這五個地方。取消回 \u003ccode>-ENOENT\u003c/code>，讀取之後照常完成，照常寫使用者緩衝區。"},{"type":"p","html":"所以\u003cb>\u003ccode>-ENOENT\u003c/code> 不代表目標結束了\u003c/b>。緩衝區只能以\u003cb>目標自己的\u003c/b> CQE 為準才釋放或重用。看到取消的 \u003ccode>-ENOENT\u003c/code> 就釋放，核心稍後寫進已釋放的記憶體，就是 use-after-free。linked timeout 也走 \u003ccode>io_try_cancel()\u003c/code>，一樣切不斷磁碟 I/O。"},{"type":"p","html":"比較兩種釋放時機，讀取本身的過程完全一樣："},{"type":"fig","fig":{"type":"timeline","id":"free","title":"「找不到」不等於「做完了」","alt":"取消回找不到時，讀取還在等磁碟。假設這時就釋放緩衝區，核心稍後寫入資料，會蓋掉別人的東西。等到讀取自己的 CQE 才釋放就沒事","width":390,"height":292,"legend":"不按比例。取消回 -ENOENT、讀取之後照常完成是實測；上半的提早釋放是假設。紅色是出錯的地方。","items":{"n1":{"shape":"text","x":146,"y":18,"label":"取消回 -ENOENT","size":13},"n2":{"shape":"text","x":316,"y":18,"label":"讀取的 CQE","size":13},"v1":{"shape":"vline","x":146,"y":105,"h":70},"v2":{"shape":"vline","x":316,"y":86,"h":108},"v3":{"shape":"vline","x":146,"y":231,"h":70},"v4":{"shape":"vline","x":316,"y":231,"h":70},"t1":{"shape":"text","x":6,"y":52,"label":"假設：看到「找不到」就釋放","size":14,"anchor":"start"},"l1":{"shape":"text","x":6,"y":86,"label":"讀取","size":14,"anchor":"start"},"a1":{"shape":"bar","x":58,"y":86,"w":170,"h":28,"label":"等磁碟","tone":"accent"},"a2":{"shape":"bar","x":232,"y":86,"w":80,"h":28,"label":"寫入資料","tone":"red"},"l2":{"shape":"text","x":6,"y":124,"label":"緩衝區","size":14,"anchor":"start"},"b1":{"shape":"bar","x":58,"y":124,"w":84,"h":28,"label":"讀取專用"},"b2":{"shape":"bar","x":150,"y":124,"w":234,"h":28,"label":"已釋放，改放別的資料","tone":"warn"},"t2":{"shape":"text","x":6,"y":178,"label":"正確：等讀取自己的 CQE","size":14,"anchor":"start"},"l3":{"shape":"text","x":6,"y":212,"label":"讀取","size":14,"anchor":"start"},"c1":{"shape":"bar","x":58,"y":212,"w":170,"h":28,"label":"等磁碟","tone":"accent"},"c2":{"shape":"bar","x":232,"y":212,"w":80,"h":28,"label":"寫入資料","tone":"ok"},"l4":{"shape":"text","x":6,"y":250,"label":"緩衝區","size":14,"anchor":"start"},"d1":{"shape":"bar","x":58,"y":250,"w":254,"h":28,"label":"讀取專用"},"d2":{"shape":"bar","x":320,"y":250,"w":64,"h":28,"label":"可釋放","tone":"ok"}},"edges":{},"hot":["a2","d2"]}},{"type":"p","html":"應用程式用 \u003ccode>user_data\u003c/code> 分辨兩個 CQE：取消的那個只說「找不到」，讀取的那個才表示核心不再碰緩衝區。"},{"type":"fig","fig":{"type":"table","id":"paths","title":"等待中的請求：怎麼被叫醒、能不能取消","cols":["路徑","誰叫醒（DEFER_TASKRUN 是否 lazy）","可否取消","取消的 res"],"rows":[{"cells":["掛 poll（pipe、socket）","\u003ccode>io_poll_wake\u003c/code>（lazy；link、\u003ccode>EPOLLEXCLUSIVE\u003c/code> 除外）","可","0；目標 \u003ccode>-ECANCELED\u003c/code>"]},{"cells":["buffered 未命中","\u003ccode>io_async_buf_func\u003c/code>（立即）","不可","\u003ccode>-ENOENT\u003c/code>"]},{"cells":["直接 I/O 在裝置上","\u003ccode>io_complete_rw\u003c/code>（lazy；link 除外）","不可","\u003ccode>-ENOENT\u003c/code>"]},{"cells":["io-wq 排隊中","worker 空出來就做","可","0；目標 \u003ccode>-ECANCELED\u003c/code>"]},{"cells":["io-wq 執行中","worker 自己","不保證","\u003ccode>-EALREADY\u003c/code>"]},{"cells":["timeout","計時器","可","0"]},{"cells":["futex、waitid","喚醒者","可","1（收回的個數）"]}],"caption":"這張表是不帶 IORING_ASYNC_CANCEL_ALL／ANY 的情形；帶了之後 res 是取消的個數。futex、waitid 不帶也回個數，所以判斷成功要看 res >= 0。"}},{"type":"aside","kind":"deep","html":"\u003cp>限時等待用 linked timeout：在請求後面接 \u003ccode>IORING_OP_LINK_TIMEOUT\u003c/code>。兩者互相解除：請求先做完就取消計時器，計時器先到就取消請求。實作在 \u003ccode>io_uring/timeout.c\u003c/code>。關閉 ring 或行程結束時，\u003ccode>io_uring_try_cancel_requests()\u003c/code> 迴圈取消全部，再等不可取消的做完（\u003ccode>io_ring_exit_work()\u003c/code>）。\u003c/p>","limit":null,"title":null},{"type":"conclude","html":"\u003cb>手法：非同步物件要先想好怎麼收回\u003c/b>。新增一種會長時間掛著的請求，就要能在取消路徑上找到它。","proof":"\u003ccode>run.sh cancel\u003c/code>：取消空 pipe 的讀取，得到 \u003ccode>user_data=1 res=-125\u003c/code> 和 \u003ccode>user_data=2 res=0\u003c/code>；取消不存在的 99 得到 \u003ccode>res=-2\u003c/code>。取消等磁碟中的 buffered 讀取也得到 \u003ccode>res=-2\u003c/code>，之後讀取照常完成 \u003ccode>res=4096\u003c/code>。","cite":[{"file":"io_uring/cancel.c","abs":"/Volumes/LinuxSrc/linux/io_uring/cancel.c","has":"Fall-through even for -EALREADY, as we may have poll armed","line":124,"approx":null}]}]}],"minutes":15,"prev":{"n":3,"title":"不能馬上做完時的三條路","href":"03-eagain.html","ready":true},"nextCh":{"n":5,"title":"把每個請求的固定成本再省掉","href":"05-cost.html","ready":true},"toc":[{"n":1,"title":"用兩個共享的圈交工作和收結果","href":"01-shared-ring.html"},{"n":2,"title":"提交當下就先做一次","href":"02-submit.html"},{"n":3,"title":"不能馬上做完時的三條路","href":"03-eagain.html"},{"n":4,"title":"把結果送回 CQ","href":"04-complete.html"},{"n":5,"title":"把每個請求的固定成本再省掉","href":"05-cost.html"},{"n":6,"title":"這個介面的邊界與風險","href":"06-boundary.html"}],"meta":{"branch":"HEAD","commit":"87b69755cfd3","sha":"87b69755cfd30f028f8f8822a7f1ea88036f7d88","dirty":[],"generated":"2026-12-25 18:37","config":{"path":"/Users/robert/Desktop/linux-tutor/builds/b3/.config","hash":"11bfbc94145caa1a"},"files":["io_uring/tw.c","io_uring/tw.h","io_uring/wait.c","io_uring/io_uring.c","io_uring/cancel.c"],"variant":"Linux 7.4（87b69755cfd3），arm64，build B3：CONFIG_IO_URING=y、CONFIG_IO_WQ=y、CONFIG_AIO=y、CONFIG_IO_URING_BPF=y、CONFIG_IO_URING_ZCRX=y、CONFIG_PREEMPT=y；QEMU TCG、2 核","root":"/Volumes/LinuxSrc/linux"}};
 /*__END__*/
 (function () {
 'use strict';
@@ -441,7 +1588,7 @@ const FIGS = {}; // id -> {f, host, sel}
 function figure(f, ctx) {
   const box = document.createElement('figure'); box.className = 'fig'; box.id = 'fig-' + f.id; box.dataset.ref = f.id;
   const states = f.type === 'memory' && f.states && f.states.length > 1 ? f.states : null;
-  box.innerHTML = `<div class="ft">${f.title ? `<span class="t">${esc(f.title)}</span>` : ''}${states ? `<div class="tabs">${states.map((s, i) => `<button type="button" data-st="${esc(s.name)}" class="${i ? '' : 'on'}">${esc(s.name)}</button>`).join('')}</div>` : ''}${f.hint !== false && (states || f.type === 'flow' || f.type === 'memory') ? '<span class="fx-hint">滑過程式碼或虛線字，圖上會亮</span>' : ''}</div><div class="body"></div>${f.type === 'memory' ? '<p class="stnote"></p>' : ''}${f.caption ? `<figcaption>${f.caption}</figcaption>` : ''}`;
+  box.innerHTML = `<div class="ft">${f.title ? `<span class="t">${esc(f.title)}</span>` : ''}${['flow', 'memory', 'queue'].includes(f.type) ? '<span class="fx-swipe">可左右滑動</span>' : ''}${states ? `<div class="tabs">${states.map((s, i) => `<button type="button" data-st="${esc(s.name)}" class="${i ? '' : 'on'}">${esc(s.name)}</button>`).join('')}</div>` : ''}${f.hint !== false && (states || f.type === 'flow' || f.type === 'memory') ? '<span class="fx-hint">滑過程式碼或虛線字，圖上會亮</span>' : ''}</div><div class="body"></div>${f.type === 'memory' ? '<p class="stnote"></p>' : ''}${f.caption ? `<figcaption>${f.caption}</figcaption>` : ''}`;
   const host = $('.body', box);
   const rec = FIGS[f.id] = { f, host, box, sel: states ? states[0].name : null };
   rec.show = name => {

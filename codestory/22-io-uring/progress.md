@@ -212,3 +212,10 @@ ref：全章沒有 `r()`、`refs:`、`data-state`，**沒有任何 ref 要改**�
 - 做 17 張：第 1 回 mem、wrap、q；第 2 回 enter、fetch、batch（動畫）；第 3 回 pick、own（動畫）、lane；第 4 回 lazy、ovf（動畫）、free；第 5 回 idle、lnk、br（動畫）；第 6 回 gate、zc。選做的 `ctx` 表不做：第 2、3 回正文已分別講過三種環境。
 - 第 1 回 `wrap` 和 Ch20 第 4 回 `idx` 都講「相減分滿和空」。保留 `wrap`（這裡的重點是不能先 mask 再存），圖後加一句引用 Ch20 第 4 回。
 - 正文修正兩處採用，由該回製作者改。
+
+### 補圖結果（2026-12-25）
+- 17 張圖：動畫 batch、own、ovf、br；其餘是靜態圖。取代 `mem`、`q`、`enter`、`batch`、`three`、`ovf`、`lnk`、`br`、`zc`。沒有刪掉新圖。
+- 事實審查：新圖 0 個 P1；舊表 `paths`、`cres` 有 1 個 P1 已修（取消 futex、waitid 成功時 `res` 是 1，不是 0）；5 個 P2 已處理。
+- 新手審查：0 個 P1，7 個 P2；沒改的是 `br` 第 5 步把第 2 則訊息合成一步（前三步已拆開演過，受 8 步上限）。
+- 和計畫不同：`pick` 先問能不能 poll、再問 buffered 讀；fsync 直接交 io-wq，不會先試。
+- 未驗證：futex、waitid 取消回 1、`own` 的競爭、`enter` 回 6、`lazy` 醒三次、`zc` 引用數 3→0，都是讀碼結論。

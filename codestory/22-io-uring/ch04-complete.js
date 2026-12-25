@@ -32,6 +32,24 @@ P.chapter({ series, n: 4 })
 .code({ file: TW, fn: 'void io_req_local_work_add(struct io_kiocb *req, unsigned flags)', from: 'nr_wait = atomic_read(&ctx->cq_wait_nr);', to: 'wake_up_state(ctx->submitter_task, TASK_INTERRUPTIBLE);', title: 'io_req_local_work_add()（後半）',
   focus: { none: 'if (nr_wait <= 0)', lazy: 'if (!atomic_dec_and_test(&ctx->cq_wait_nr))', wake: 'wake_up_state(ctx->submitter_task, TASK_INTERRUPTIBLE);' } })
 .p('帶旗標的只把計數減一。等 8 個、8 個都帶旗標時，第 8 個才喚醒。這叫 lazy wake。沒帶旗標的立即喚醒。帶旗標的有 poll 喚醒、直接 I/O 完成（<code>io_complete_rw()</code>）和 zero-copy 通知。buffered 未命中的解鎖回呼走 <code>io_req_task_queue()</code>，旗標是 0，一到就喚醒。有 link 的請求、標了 <code>REQ_F_POLL_NO_LAZY</code> 的 poll 也不套用。')
+.p('比較兩種模式醒幾次。圖裡的「還缺」就是 <code>cq_wait_nr</code> 這個計數：')
+.fig({ type: 'timeline', id: 'lazy', title: '假設要等 3 個：第 3 個到，才叫醒一次',
+  alt: '三個事件先後到達。預設模式每到一個就醒一次，共三次。DEFER_TASKRUN 的計數從 3 數到 0，第三個到才叫醒，一次收尾三個',
+  width: 390, height: 262, legend: '示意，不按比例。灰色是睡著，黃色和綠色是醒著。三個事件都是 poll 喚醒，都帶 lazy 旗標，間隔夠長。',
+  items: {
+    e: { shape: 'text', x: 6, y: 18, label: '事件到', size: 14, anchor: 'start' }, e1: { shape: 'text', x: 120, y: 18, label: '1', size: 14 }, e2: { shape: 'text', x: 204, y: 18, label: '2', size: 14 }, e3: { shape: 'text', x: 288, y: 18, label: '3', size: 14 },
+    v1: { shape: 'vline', x: 120, y: 62, h: 60 }, v2: { shape: 'vline', x: 204, y: 62, h: 60 }, v3: { shape: 'vline', x: 288, y: 62, h: 60 },
+    t1: { shape: 'text', x: 6, y: 48, label: '預設', size: 14, anchor: 'start' },
+    a0: { shape: 'bar', x: 40, y: 78, w: 78, h: 28, label: '睡', tone: 'mute' }, a1: { shape: 'bar', x: 122, y: 78, w: 32, h: 28, label: '醒', tone: 'warn' }, a2: { shape: 'bar', x: 156, y: 78, w: 46, h: 28, label: '睡', tone: 'mute' },
+    a3: { shape: 'bar', x: 206, y: 78, w: 32, h: 28, label: '醒', tone: 'warn' }, a4: { shape: 'bar', x: 240, y: 78, w: 46, h: 28, label: '睡', tone: 'mute' }, a5: { shape: 'bar', x: 290, y: 78, w: 94, h: 28, label: '醒，收齊返回', tone: 'warn' },
+    r1: { shape: 'text', x: 40, y: 110, label: '醒三次，每次收尾一個', size: 14, anchor: 'start' },
+    w1: { shape: 'vline', x: 120, y: 196, h: 60 }, w2: { shape: 'vline', x: 204, y: 196, h: 60 }, w3: { shape: 'vline', x: 288, y: 196, h: 60 },
+    t2: { shape: 'text', x: 6, y: 150, label: 'DEFER_TASKRUN', size: 14, anchor: 'start' },
+    b0: { shape: 'bar', x: 40, y: 180, w: 246, h: 28, label: '一直睡', tone: 'mute' }, b1: { shape: 'bar', x: 290, y: 180, w: 94, h: 28, label: '醒，收尾 3 個', tone: 'ok' },
+    c: { shape: 'text', x: 6, y: 216, label: '還缺', size: 14, anchor: 'start' }, c3: { shape: 'text', x: 80, y: 216, label: '3', size: 14 }, c2: { shape: 'text', x: 162, y: 216, label: '2', size: 14 }, c1: { shape: 'text', x: 246, y: 216, label: '1', size: 14 }, c0: { shape: 'text', x: 336, y: 216, label: '0，叫醒', size: 14, tone: 'ok' },
+    r2: { shape: 'text', x: 40, y: 246, label: '只醒一次，三個一起收尾', size: 14, anchor: 'start' } },
+  edges: {}, hot: ['b1', 'c0'] })
+.p('圖裡三個都帶 lazy 旗標。只要來一個沒帶的，不管還缺幾個，都立即叫醒。')
 .fig({ type: 'table', id: 'mode', title: '兩種模式', cols: ['', '預設', 'DEFER_TASKRUN'], rows: [
     { cells: ['請求放哪', '每個 task 的清單', '每個 ring 的清單'] },
     { cells: ['何時執行', '下次返回使用者前', '<code>enter(GETEVENTS)</code> 時'] },
@@ -47,7 +65,7 @@ P.chapter({ series, n: 4 })
   problem: '忙等浪費 CPU。一有事件就醒又回到逐個處理。還要處理「睡下去之前事件剛好到了」的空窗。' })
 .p('<code>io_cqring_wait()</code> 算出目標 <code>cq_tail = head + min_events</code>，然後在迴圈裡睡。睡前檢查：')
 .code({ file: WAIT, fn: 'static inline int io_cqring_wait_schedule(struct io_ring_ctx *ctx,', focus: { ov: 'if (unlikely(READ_ONCE(ctx->check_cq)))', lw: 'if (unlikely(io_local_work_pending(ctx)))', tw: 'if (unlikely(task_work_pending(current)))', sig: 'if (unlikely(task_sigpending(current)))', done: 'if (unlikely(io_should_wake(iowq)))' } })
-.p('順序很重要：呼叫者先把自己標成睡眠狀態（或登記 <code>cq_wait_nr</code>），才做這些檢查。事件如果在檢查後到，喚醒端看得到登記，會把它叫起來。這是 Ch9 的「先掛號，再看條件」。')
+.p('順序很重要：呼叫者先把自己標成睡眠狀態（或登記 <code>cq_wait_nr</code>），才做這些檢查。事件如果在檢查後到，喚醒端看得到登記，會把它叫起來。這是 Ch7 第 2 回的「先宣告，再檢查」，屏障見 Ch9 第 2 回。')
 .p('睡醒後自己跑 local work 和 task_work，再檢查一次。返回值只看 CQ 是否為空：')
 .code({ file: WAIT, fn: 'int io_cqring_wait(struct io_ring_ctx *ctx, int min_events, u32 flags,', from: 'guard(rcu)();', to: 'return READ_ONCE(io_get_rings(ctx)->cq.head)', title: 'io_cqring_wait()（結尾）' })
 .p('所以逾時或信號發生時，只要 CQ 裡有東西就回 0。應用程式不能假設「回 0 就代表收到 <code>min_complete</code> 個」。要自己數。')
@@ -67,10 +85,30 @@ P.chapter({ series, n: 4 })
 .p('補寫發生在使用者下次帶 <code>GETEVENTS</code> 進核心時：')
 .code({ file: CORE, fn: 'static void __io_cqring_overflow_flush(struct io_ring_ctx *ctx, bool dying)', from: 'if (!dying && __io_cqring_events(ctx) == ctx->cq_entries)', to: 'kfree(ocqe);', title: '__io_cqring_overflow_flush()（前半）',
   focus: { full: 'if (!dying && __io_cqring_events(ctx) == ctx->cq_entries)', one: 'ocqe = list_first_entry(&ctx->cq_overflow_list,', get: 'if (!io_get_cqe_overflow(ctx, &cqe, true, is_cqe32))', cp: 'memcpy(cqe, &ocqe->cqe, cqe_size);' } })
-.fig({ type: 'memory', id: 'ovf', title: 'CQ 8 格、交 20 個（量到的數字）', states: [
-    { name: '交完，沒收', note: '12 個排在核心', regions: [ { id: 'cq', label: 'CQ：1～8', w: 4, cls: 'hot' }, { id: 'ov', label: 'overflow list：9～20', w: 6, cls: 'meta' } ] },
-    { name: '收走 8 個後進核心', note: '補進 8 個', regions: [ { id: 'cq', label: 'CQ：9～16', w: 4, cls: 'hot' }, { id: 'ov', label: '剩 17～20', w: 3, cls: 'meta' } ] },
-    { name: '再收、再進核心', note: '清空，旗標清掉', regions: [ { id: 'cq', label: 'CQ：17～20', w: 4, cls: 'ok' }, { id: 'ov', label: '空', w: 2, cls: 'free' } ] } ] })
+.p('看第 6 個結果：CQ 已經有空格，它還是得排在 5 後面。')
+.fig({ type: 'anim', id: 'ovf', title: '有人在排隊，後來的就不能插隊',
+  alt: 'CQ 四格都滿，第 5 個結果排進核心的清單。應用程式收走兩個後，第 6 個仍排在 5 後面。帶 GETEVENTS 進核心時，5、6 依序補進 CQ',
+  width: 390, height: 216, legend: 'CQ 縮成 4 格舉例。程式碼節錄自 3 個函式，「…」是縮短的地方，也省略了「CQ 又滿就停」和 ring 關閉時的處理。第 1、4 步不是這幾行做的，第 8 步的 atomic_andnot() 沒列出，所以沒有重點行。',
+  code: { cite: 'io_uring/io_uring.c', lines: [ '// io_cqe_cache_refill()：找空格', 'if (!overflow && (ctx->check_cq & …))', '    return false;', '// io_cqring_add_overflow()：排隊', 'if (list_empty(&…overflow_list)) {', '    atomic_or(…_CQ_OVERFLOW, …);', '}', 'list_add_tail(&ocqe->list, …);', '// __io_cqring_overflow_flush()：補寫', 'while (!list_empty(&…overflow_list)) {', '    memcpy(cqe, &ocqe->cqe, cqe_size);', '}' ],
+    src: [ [], 'if (!overflow && (ctx->check_cq & BIT(IO_CHECK_CQ_OVERFLOW_BIT)))', null, [], 'if (list_empty(&ctx->cq_overflow_list)) {', 'atomic_or(IORING_SQ_CQ_OVERFLOW, &ctx->rings->sq_flags);', null, 'list_add_tail(&ocqe->list, &ctx->cq_overflow_list);', [], 'while (!list_empty(&ctx->cq_overflow_list)) {', null, null ] },
+  items: {
+    l1: { shape: 'text', x: 6, y: 34, label: 'CQ', size: 14, anchor: 'start' }, s0: { shape: 'box', x: 116, y: 34, w: 64, h: 44 }, s1: { shape: 'box', x: 188, y: 34, w: 64, h: 44 }, s2: { shape: 'box', x: 260, y: 34, w: 64, h: 44 }, s3: { shape: 'box', x: 332, y: 34, w: 64, h: 44 },
+    l2: { shape: 'text', x: 6, y: 104, label: '核心清單', size: 14, anchor: 'start' }, o0: { shape: 'box', x: 116, y: 104, w: 64, h: 44 }, o1: { shape: 'box', x: 188, y: 104, w: 64, h: 44 },
+    l3: { shape: 'text', x: 332, y: 71, label: '剛做完', size: 14 },
+    n1: { shape: 'box', x: 116, y: 34, w: 50, h: 32, label: '1', tone: 'accent' }, n2: { shape: 'box', x: 188, y: 34, w: 50, h: 32, label: '2', tone: 'accent' }, n3: { shape: 'box', x: 260, y: 34, w: 50, h: 32, label: '3', tone: 'accent' }, n4: { shape: 'box', x: 332, y: 34, w: 50, h: 32, label: '4', tone: 'accent' },
+    n5: { shape: 'box', x: 332, y: 104, w: 50, h: 32, label: '5', tone: 'warn' }, n6: { shape: 'box', x: 332, y: 104, w: 50, h: 32, label: '6', tone: 'warn' },
+    fl: { shape: 'box', x: 195, y: 178, w: 250, h: 40, label: '旗標：沒有人排隊' } },
+  edges: {}, hidden: [ 'n6' ],
+  steps: [
+    { say: 'CQ 四格都是還沒收的結果。第 5 個請求剛做完，沒有空格可寫。', hot: [ 'n5' ] },
+    { say: '清單本來是空的，所以核心先記下「有人在排隊」：自己看的 check_cq 和應用程式看的 sq_flags 各記一份。', line: 5, set: { fl: { label: '旗標：有人在排隊', tone: 'warn' } }, hot: [ 'fl' ] },
+    { say: '5 排進核心的清單，沒有丟。', line: 7, set: { n5: { x: 116 } }, hide: [ 'l3' ], hot: [ 'n5' ] },
+    { say: '應用程式從 CQ 收走 1 和 2，空出兩格。它只動共享記憶體，沒有呼叫 enter，5 還在排。', hide: [ 'n1', 'n2' ], hot: [ 's0', 's1' ] },
+    { say: '第 6 個做完。CQ 有空格，但 check_cq 記著有人在排隊，不給它寫。', line: 2, show: [ 'n6', 'l3' ], hot: [ 'n6' ] },
+    { say: '6 也排進清單，接在 5 後面。', line: 7, set: { n6: { x: 188 } }, hide: [ 'l3' ], hot: [ 'n6' ] },
+    { say: '帶 GETEVENTS 呼叫 enter，先 5 後 6 補進 CQ（overflow 是 true，不會被擋）。CQ 是一圈，應用程式接著讀 3、4、5、6。', line: 10, set: { n5: { y: 34, tone: 'ok' }, n6: { y: 34, tone: 'ok' } }, hot: [ 'n5', 'n6' ] },
+    { say: '清單空了，旗標放下。之後的結果又可以直接寫進 CQ。', set: { fl: { label: '旗標：沒有人排隊', tone: 'plain' } }, hot: [ 'fl' ] } ] })
+.p('實測是 CQ 8 格、交 20 個：先看到 1～8，9～20 排在核心；收走 8 個後進核心，補進 9～16；再收、再進核心，補進 17～20，清單空了，旗標清掉。')
 .aside('<p><code>features</code> 裡的 <code>IORING_FEAT_NODROP</code> 就是指這套排隊行為。overflow 的記憶體用 <code>__GFP_ACCOUNT</code> 配置，算在行程的 cgroup 上。它沒有數量上限，所以「靠 overflow 撐著」不是設計方法：應用程式要自己限制在飛的請求數。</p>', { kind: 'deep' })
 .conclude('CQ 滿不等於丟事件。<b>看到 <code>sq_flags</code> 裡的 <code>IORING_SQ_CQ_OVERFLOW</code>，先收 CQE，再呼叫 <code>enter(GETEVENTS)</code>。</b>',
   { proof: '<code>run.sh overflow</code>：交 20 個不收，CQ 裡 8 筆、旗標 1、<code>cq_overflow=0</code>；最後收到 20 筆、順序 1..20。GDB：<code>io_cqring_add_overflow</code> 共 12 次。', cite: [UAPI, 'IORING_SQ_CQ_OVERFLOW'] })
@@ -82,19 +120,35 @@ P.chapter({ series, n: 4 })
 .code({ file: 'io_uring/cancel.c', fn: 'int io_try_cancel(struct io_uring_task *tctx, struct io_cancel_data *cd,', from: 'ret = io_async_cancel_one(tctx, cd);', to: 'ret = io_timeout_cancel(ctx, cd);',
   focus: { wq: 'ret = io_async_cancel_one(tctx, cd);', run: 'cd->running = true;', poll: 'ret = io_poll_cancel(ctx, cd, issue_flags);', wi: 'ret = io_waitid_cancel(ctx, cd, issue_flags);', fx: 'ret = io_futex_cancel(ctx, cd, issue_flags);', to: 'ret = io_timeout_cancel(ctx, cd);' } })
 .fig({ type: 'table', id: 'cres', title: '取消請求自己的結果', cols: ['res', '意思'], rows: [
-    { cells: ['0', '找到而且收回了。目標另外產生一個 <code>-ECANCELED</code> 的 CQE'] },
+    { cells: ['0（futex、waitid 是 1）', '找到而且收回了。目標另外產生一個 <code>-ECANCELED</code> 的 CQE'] },
     { cells: ['<code>-ENOENT</code>', '那五個地方都沒有。可能不存在、已經做完，<b>也可能還在等磁碟</b>或排在 task_work 裡'] },
     { cells: ['<code>-EALREADY</code>', '正在 worker 上跑。送了信號，不保證停得下來'] } ] })
 .p('清單上沒有「等磁碟」。等 folio 解鎖的 buffered 讀取、已送到裝置的直接 I/O，都不在這五個地方。取消回 <code>-ENOENT</code>，讀取之後照常完成，照常寫使用者緩衝區。')
 .p('所以<b><code>-ENOENT</code> 不代表目標結束了</b>。緩衝區只能以<b>目標自己的</b> CQE 為準才釋放或重用。看到取消的 <code>-ENOENT</code> 就釋放，核心稍後寫進已釋放的記憶體，就是 use-after-free。linked timeout 也走 <code>io_try_cancel()</code>，一樣切不斷磁碟 I/O。')
+.p('比較兩種釋放時機，讀取本身的過程完全一樣：')
+.fig({ type: 'timeline', id: 'free', title: '「找不到」不等於「做完了」',
+  alt: '取消回找不到時，讀取還在等磁碟。假設這時就釋放緩衝區，核心稍後寫入資料，會蓋掉別人的東西。等到讀取自己的 CQE 才釋放就沒事',
+  width: 390, height: 292, legend: '不按比例。取消回 -ENOENT、讀取之後照常完成是實測；上半的提早釋放是假設。紅色是出錯的地方。',
+  items: {
+    n1: { shape: 'text', x: 146, y: 18, label: '取消回 -ENOENT', size: 13 }, n2: { shape: 'text', x: 316, y: 18, label: '讀取的 CQE', size: 13 },
+    v1: { shape: 'vline', x: 146, y: 105, h: 70 }, v2: { shape: 'vline', x: 316, y: 86, h: 108 }, v3: { shape: 'vline', x: 146, y: 231, h: 70 }, v4: { shape: 'vline', x: 316, y: 231, h: 70 },
+    t1: { shape: 'text', x: 6, y: 52, label: '假設：看到「找不到」就釋放', size: 14, anchor: 'start' },
+    l1: { shape: 'text', x: 6, y: 86, label: '讀取', size: 14, anchor: 'start' }, a1: { shape: 'bar', x: 58, y: 86, w: 170, h: 28, label: '等磁碟', tone: 'accent' }, a2: { shape: 'bar', x: 232, y: 86, w: 80, h: 28, label: '寫入資料', tone: 'red' },
+    l2: { shape: 'text', x: 6, y: 124, label: '緩衝區', size: 14, anchor: 'start' }, b1: { shape: 'bar', x: 58, y: 124, w: 84, h: 28, label: '讀取專用' }, b2: { shape: 'bar', x: 150, y: 124, w: 234, h: 28, label: '已釋放，改放別的資料', tone: 'warn' },
+    t2: { shape: 'text', x: 6, y: 178, label: '正確：等讀取自己的 CQE', size: 14, anchor: 'start' },
+    l3: { shape: 'text', x: 6, y: 212, label: '讀取', size: 14, anchor: 'start' }, c1: { shape: 'bar', x: 58, y: 212, w: 170, h: 28, label: '等磁碟', tone: 'accent' }, c2: { shape: 'bar', x: 232, y: 212, w: 80, h: 28, label: '寫入資料', tone: 'ok' },
+    l4: { shape: 'text', x: 6, y: 250, label: '緩衝區', size: 14, anchor: 'start' }, d1: { shape: 'bar', x: 58, y: 250, w: 254, h: 28, label: '讀取專用' }, d2: { shape: 'bar', x: 320, y: 250, w: 64, h: 28, label: '可釋放', tone: 'ok' } },
+  edges: {}, hot: ['a2', 'd2'] })
+.p('應用程式用 <code>user_data</code> 分辨兩個 CQE：取消的那個只說「找不到」，讀取的那個才表示核心不再碰緩衝區。')
 .fig({ type: 'table', id: 'paths', title: '等待中的請求：怎麼被叫醒、能不能取消', cols: ['路徑', '誰叫醒（DEFER_TASKRUN 是否 lazy）', '可否取消', '取消的 res'], rows: [
     { cells: ['掛 poll（pipe、socket）', '<code>io_poll_wake</code>（lazy；link、<code>EPOLLEXCLUSIVE</code> 除外）', '可', '0；目標 <code>-ECANCELED</code>'] },
     { cells: ['buffered 未命中', '<code>io_async_buf_func</code>（立即）', '不可', '<code>-ENOENT</code>'] },
     { cells: ['直接 I/O 在裝置上', '<code>io_complete_rw</code>（lazy；link 除外）', '不可', '<code>-ENOENT</code>'] },
     { cells: ['io-wq 排隊中', 'worker 空出來就做', '可', '0；目標 <code>-ECANCELED</code>'] },
     { cells: ['io-wq 執行中', 'worker 自己', '不保證', '<code>-EALREADY</code>'] },
-    { cells: ['timeout、futex、waitid', '計時器或喚醒者', '可', '0'] } ],
-  caption: '這張表是不帶 IORING_ASYNC_CANCEL_ALL／ANY 的情形；帶了之後 res 是取消的個數。' })
+    { cells: ['timeout', '計時器', '可', '0'] },
+    { cells: ['futex、waitid', '喚醒者', '可', '1（收回的個數）'] } ],
+  caption: '這張表是不帶 IORING_ASYNC_CANCEL_ALL／ANY 的情形；帶了之後 res 是取消的個數。futex、waitid 不帶也回個數，所以判斷成功要看 res >= 0。' })
 .aside('<p>限時等待用 linked timeout：在請求後面接 <code>IORING_OP_LINK_TIMEOUT</code>。兩者互相解除：請求先做完就取消計時器，計時器先到就取消請求。實作在 <code>io_uring/timeout.c</code>。關閉 ring 或行程結束時，<code>io_uring_try_cancel_requests()</code> 迴圈取消全部，再等不可取消的做完（<code>io_ring_exit_work()</code>）。</p>', { kind: 'deep' })
 .conclude('<b>手法：非同步物件要先想好怎麼收回</b>。新增一種會長時間掛著的請求，就要能在取消路徑上找到它。',
   { proof: '<code>run.sh cancel</code>：取消空 pipe 的讀取，得到 <code>user_data=1 res=-125</code> 和 <code>user_data=2 res=0</code>；取消不存在的 99 得到 <code>res=-2</code>。取消等磁碟中的 buffered 讀取也得到 <code>res=-2</code>，之後讀取照常完成 <code>res=4096</code>。', cite: ['io_uring/cancel.c', 'Fall-through even for -EALREADY, as we may have poll armed'] })

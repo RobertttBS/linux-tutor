@@ -104,7 +104,7 @@
         "a": "寫進記憶體不會叫核心來看。要嘛用 system call 通知它，要嘛讓一個核心 thread 一直看著（SQPOLL，第 5 回）。"
       },
       "status": "written",
-      "minutes": 12,
+      "minutes": 14,
       "conclusions": [
         "缺的是一個同時滿足三件事的介面：任何操作都能交、交的時候不睡、結果用完成事件回報。",
         "手法：把版面資訊當回傳值。共享記憶體的 ABI 只固定「怎麼查偏移」，不固定偏移本身。",
@@ -124,7 +124,7 @@
         "a": "零個。核心在呼叫者自己身上用「不准睡」的方式直接讀，讀完就寫 CQE。"
       },
       "status": "written",
-      "minutes": 12,
+      "minutes": 13,
       "conclusions": [
         "提交和等待合在一次呼叫。回傳值是交出的 SQE 數，不是完成數；少於要求時不會進入等待。",
         "手法：把不可信的輸入在邊界一次抄成核心物件。改 prep 函式時，每個欄位讀一次；之後只用核心裡的副本。",
@@ -144,7 +144,7 @@
         "a": "不是。ext4 這類檔案系統支援在 folio 的等待佇列掛一個回呼。磁碟讀完、folio 解鎖時，回呼把請求排回原本的 thread 再讀一次。"
       },
       "status": "written",
-      "minutes": 13,
+      "minutes": 15,
       "conclusions": [
         "手法：依能力分層退讓。能用通知的就不佔 thread；thread 只留給沒有別的辦法的操作。",
         "手法：喚醒回呼只轉交，不做事；誰能動物件用一個原子計數決定。",
@@ -163,7 +163,7 @@
         "a": "在核心裡排隊（overflow list）。等你收走一些、再進核心時補進 CQ。只有連排隊用的記憶體都配不到才丟，並累加 cq_overflow。"
       },
       "status": "written",
-      "minutes": 14,
+      "minutes": 15,
       "conclusions": [
         "手法：把收尾工作轉交給擁有資源的 thread，並在轉交處做批次。寫新的完成路徑時，不要在回呼裡直接寫 CQE。",
         "手法：讓消費者決定何時處理，換到批次和不被打斷。代價寫進 API：單一提交者。",
@@ -183,7 +183,7 @@
         "a": "不是。SQ thread 閒置超過設定時間會睡著，並在共享記憶體放旗標。應用程式看到旗標要呼叫 io_uring_enter 叫醒它。"
       },
       "status": "written",
-      "minutes": 13,
+      "minutes": 14,
       "conclusions": [
         "手法：把每次都一樣的查找和 pin 提前做一次，熱路徑只剩索引和非原子計數。代價是記憶體一直佔著。",
         "SQPOLL 只在持續忙碌時省掉 system call。旗標不能不看。代價是一顆在忙時滿載的 CPU。",
@@ -204,7 +204,7 @@
         "a": "能。seccomp 攔的是 system call 進入點。IORING_OP_OPENAT 不經過那裡。要擋就得禁 io_uring 本身，或用 io_uring 自己的限制機制。"
       },
       "status": "written",
-      "minutes": 12,
+      "minutes": 13,
       "conclusions": [
         "全域開關只擋新的 ring。",
         "seccomp 管不到 SQE。只擋 io_uring_setup 不夠：裝 seccomp 前建好的 ring、繼承來的 ring fd 仍可用。io_uring_enter 和 io_uring_register 也要擋；SQPOLL 的 ring 連 enter 都不必呼叫就能提交。或者用 io_uring 自己的限制。（SCM_RIGHTS 傳不了 ring fd，核心會拒絕。）",
