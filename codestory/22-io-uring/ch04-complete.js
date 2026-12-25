@@ -28,10 +28,10 @@ P.chapter({ series, n: 4 })
   problem: '預設方式下，事件一到就用中斷把提交 thread 拉進核心。它可能正在使用者空間算東西。打斷一次要付切換成本，而且每次只處理到一兩個事件，批次的好處沒了。' })
 .p('setup 時給 <code>IORING_SETUP_SINGLE_ISSUER | IORING_SETUP_DEFER_TASKRUN</code>。請求改放在 ring 自己的 <code>work_list</code>，不掛 task_work：')
 .code({ file: 'io_uring/tw.h', fn: 'static inline void __io_req_task_work_add(struct io_kiocb *req, unsigned flags)', focus: { d: 'if (req->ctx->flags & IORING_SETUP_DEFER_TASKRUN)', l: 'io_req_local_work_add(req, flags);', n: 'io_req_normal_work_add(req);' } })
-.p('清單只在提交者帶 <code>IORING_ENTER_GETEVENTS</code> 進核心（或在那裡睡醒）時處理。提交者正睡著等 N 個事件時，新增端還會數：')
+.p('清單只在提交者帶 <code>IORING_ENTER_GETEVENTS</code> 進核心（或在那裡睡醒）時處理。提交者正睡著等 N 個事件時，新增端看呼叫者有沒有帶 <code>IOU_F_TWQ_LAZY_WAKE</code>：')
 .code({ file: TW, fn: 'void io_req_local_work_add(struct io_kiocb *req, unsigned flags)', from: 'nr_wait = atomic_read(&ctx->cq_wait_nr);', to: 'wake_up_state(ctx->submitter_task, TASK_INTERRUPTIBLE);', title: 'io_req_local_work_add()（後半）',
   focus: { none: 'if (nr_wait <= 0)', lazy: 'if (!atomic_dec_and_test(&ctx->cq_wait_nr))', wake: 'wake_up_state(ctx->submitter_task, TASK_INTERRUPTIBLE);' } })
-.p('等 8 個的話，前 7 個只把計數減一，第 8 個才喚醒。這叫 lazy wake。有 link 的請求、宣告 <code>REQ_F_POLL_NO_LAZY</code> 的請求不套用。')
+.p('帶旗標的只把計數減一。等 8 個、8 個都帶旗標時，第 8 個才喚醒。這叫 lazy wake。沒帶旗標的立即喚醒。帶旗標的有 poll 喚醒、直接 I/O 完成（<code>io_complete_rw()</code>）和 zero-copy 通知。buffered 未命中的解鎖回呼走 <code>io_req_task_queue()</code>，旗標是 0，一到就喚醒。有 link 的請求、標了 <code>REQ_F_POLL_NO_LAZY</code> 的 poll 也不套用。')
 .fig({ type: 'table', id: 'mode', title: '兩種模式', cols: ['', '預設', 'DEFER_TASKRUN'], rows: [
     { cells: ['請求放哪', '每個 task 的清單', '每個 ring 的清單'] },
     { cells: ['何時執行', '下次返回使用者前', '<code>enter(GETEVENTS)</code> 時'] },
@@ -61,7 +61,7 @@ P.chapter({ series, n: 4 })
 .p('寫 CQE 要不到空格時，配置一個 <code>io_overflow_cqe</code> 串到 <code>cq_overflow_list</code>：')
 .code({ file: CORE, fn: 'static __cold bool io_cqring_add_overflow(struct io_ring_ctx *ctx,', from: 'if (!ocqe) {', to: 'list_add_tail(&ocqe->list, &ctx->cq_overflow_list);',
   focus: { drop: 'WRITE_ONCE(r->cq_overflow, READ_ONCE(r->cq_overflow) + 1);', bit: 'set_bit(IO_CHECK_CQ_OVERFLOW_BIT, &ctx->check_cq);', flag: 'atomic_or(IORING_SQ_CQ_OVERFLOW, &ctx->rings->sq_flags);', add: 'list_add_tail(&ocqe->list, &ctx->cq_overflow_list);' } })
-.p('只有<b>連排隊用的記憶體都配不到</b>才真的丟，並累加 <code>cq_overflow</code>。丟過之後，下一次等待回 <code>-EBADR</code>，讓應用程式知道帳對不起來了。')
+.p('只有<b>連排隊用的記憶體都配不到</b>才真的丟，並累加 <code>cq_overflow</code>。丟過之後，之後某次<b>需要睡下去</b>、返回時 CQ 仍是空的等待才回 <code>-EBADR</code>。CQ 裡的事件已達 <code>min_complete</code> 時直接回 0，不檢查。同一次呼叫有提交時，返回值是提交數。所以要可靠偵測，讀環裡的 <code>cq_overflow</code> 計數。')
 .p('順序靠一條規則：overflow list 非空時，新的完成不准插隊：')
 .code({ file: CORE, fn: 'bool io_cqe_cache_refill(struct io_ring_ctx *ctx, bool overflow, bool cqe32)', from: 'if (!overflow && (ctx->check_cq & BIT(IO_CHECK_CQ_OVERFLOW_BIT)))', to: 'return false;', toNear: 796, title: 'io_cqe_cache_refill()（節錄）' })
 .p('補寫發生在使用者下次帶 <code>GETEVENTS</code> 進核心時：')
@@ -77,18 +77,27 @@ P.chapter({ series, n: 4 })
 
 .section('讓已經交出去的請求收得回來', {
   goal: '能取消一個還在等的請求，而且取消和完成同時發生時不出錯。',
-  problem: '讀一個永遠沒資料的 socket，請求會永遠掛著。行程要結束、連線要關閉時，得把它收回來。難點是請求「現在在哪」不固定：可能在 io-wq 佇列、掛在 poll、在計時器裡，或正好在完成。' })
-.p('<code>IORING_OP_ASYNC_CANCEL</code> 用 <code>user_data</code>（或 fd、opcode）指認目標。<code>io_try_cancel()</code> 把請求可能待的地方一個一個找過去：')
+  problem: '讀一個永遠沒資料的 socket，請求會永遠掛著。行程要結束、連線要關閉時，得把它收回來。難點是請求「現在在哪」不固定：可能在 io-wq 佇列、掛在 poll、在計時器裡、在等磁碟，或正好在完成。' })
+.p('<code>IORING_OP_ASYNC_CANCEL</code> 用 <code>user_data</code>（或 fd、opcode）指認目標。<code>io_try_cancel()</code> 只找五個地方：')
 .code({ file: 'io_uring/cancel.c', fn: 'int io_try_cancel(struct io_uring_task *tctx, struct io_cancel_data *cd,', from: 'ret = io_async_cancel_one(tctx, cd);', to: 'ret = io_timeout_cancel(ctx, cd);',
   focus: { wq: 'ret = io_async_cancel_one(tctx, cd);', run: 'cd->running = true;', poll: 'ret = io_poll_cancel(ctx, cd, issue_flags);', wi: 'ret = io_waitid_cancel(ctx, cd, issue_flags);', fx: 'ret = io_futex_cancel(ctx, cd, issue_flags);', to: 'ret = io_timeout_cancel(ctx, cd);' } })
 .fig({ type: 'table', id: 'cres', title: '取消請求自己的結果', cols: ['res', '意思'], rows: [
     { cells: ['0', '找到而且收回了。目標另外產生一個 <code>-ECANCELED</code> 的 CQE'] },
-    { cells: ['<code>-ENOENT</code>', '找不到：沒這個請求，或已經做完'] },
+    { cells: ['<code>-ENOENT</code>', '那五個地方都沒有。可能不存在、已經做完，<b>也可能還在等磁碟</b>或排在 task_work 裡'] },
     { cells: ['<code>-EALREADY</code>', '正在 worker 上跑。送了信號，不保證停得下來'] } ] })
-.p('兩個 CQE 都要收。目標請求的緩衝區要等到<b>它自己的</b> CQE 出現才能釋放，不是取消請求的 CQE。磁碟 I/O 一旦送到裝置就收不回來，只能等。')
+.p('清單上沒有「等磁碟」。等 folio 解鎖的 buffered 讀取、已送到裝置的直接 I/O，都不在這五個地方。取消回 <code>-ENOENT</code>，讀取之後照常完成，照常寫使用者緩衝區。')
+.p('所以<b><code>-ENOENT</code> 不代表目標結束了</b>。緩衝區只能以<b>目標自己的</b> CQE 為準才釋放或重用。看到取消的 <code>-ENOENT</code> 就釋放，核心稍後寫進已釋放的記憶體，就是 use-after-free。linked timeout 也走 <code>io_try_cancel()</code>，一樣切不斷磁碟 I/O。')
+.fig({ type: 'table', id: 'paths', title: '等待中的請求：怎麼被叫醒、能不能取消', cols: ['路徑', '誰叫醒（DEFER_TASKRUN 是否 lazy）', '可否取消', '取消的 res'], rows: [
+    { cells: ['掛 poll（pipe、socket）', '<code>io_poll_wake</code>（lazy；link、<code>EPOLLEXCLUSIVE</code> 除外）', '可', '0；目標 <code>-ECANCELED</code>'] },
+    { cells: ['buffered 未命中', '<code>io_async_buf_func</code>（立即）', '不可', '<code>-ENOENT</code>'] },
+    { cells: ['直接 I/O 在裝置上', '<code>io_complete_rw</code>（lazy；link 除外）', '不可', '<code>-ENOENT</code>'] },
+    { cells: ['io-wq 排隊中', 'worker 空出來就做', '可', '0；目標 <code>-ECANCELED</code>'] },
+    { cells: ['io-wq 執行中', 'worker 自己', '不保證', '<code>-EALREADY</code>'] },
+    { cells: ['timeout、futex、waitid', '計時器或喚醒者', '可', '0'] } ],
+  caption: '這張表是不帶 IORING_ASYNC_CANCEL_ALL／ANY 的情形；帶了之後 res 是取消的個數。' })
 .aside('<p>限時等待用 linked timeout：在請求後面接 <code>IORING_OP_LINK_TIMEOUT</code>。兩者互相解除：請求先做完就取消計時器，計時器先到就取消請求。實作在 <code>io_uring/timeout.c</code>。關閉 ring 或行程結束時，<code>io_uring_try_cancel_requests()</code> 迴圈取消全部，再等不可取消的做完（<code>io_ring_exit_work()</code>）。</p>', { kind: 'deep' })
 .conclude('<b>手法：非同步物件要先想好怎麼收回</b>。新增一種會長時間掛著的請求，就要能在取消路徑上找到它。',
-  { proof: '<code>run.sh cancel</code>：取消空 pipe 的讀取，得到 <code>user_data=1 res=-125</code> 和 <code>user_data=2 res=0</code>；取消不存在的 99 得到 <code>res=-2</code>。', cite: ['io_uring/cancel.c', 'Fall-through even for -EALREADY, as we may have poll armed'] })
+  { proof: '<code>run.sh cancel</code>：取消空 pipe 的讀取，得到 <code>user_data=1 res=-125</code> 和 <code>user_data=2 res=0</code>；取消不存在的 99 得到 <code>res=-2</code>。取消等磁碟中的 buffered 讀取也得到 <code>res=-2</code>，之後讀取照常完成 <code>res=4096</code>。', cite: ['io_uring/cancel.c', 'Fall-through even for -EALREADY, as we may have poll armed'] })
 
 .verify('<p><code>verify/run.sh ch22-defer-b3 ch22-overflow-b3</code>：</p><pre>ch22 io_req_normal_work_add in_task=1 來自 io_poll_wake &lt;- anon_pipe_write\nch22 tctx_task_work 來自 task_work_run &lt;- exit_to_user_mode_loop\nch22 io_req_local_work_add in_task=1 來自 io_poll_wake &lt;- anon_pipe_write\nch22 __io_run_local_work 來自 __arm64_sys_io_uring_enter\nch22 io_cqring_add_overflow 第 1 次 ud=9 ocqe 配到=1 cq.tail=8\nch22 io_cqring_add_overflow 第 12 次 ud=20 ocqe 配到=1 cq.tail=8\nch22 overflow 總次數=12</pre><p>對照目標：收尾在提交 thread 上執行，時機由 ring 的模式決定；第 9 個起的完成事件排隊，沒有丟。丟棄的那條路（配置失敗）本章沒有實測。</p>')
 .next('到這裡一個請求的一生講完了。但每個請求還是要付 system call、查 fd、pin 使用者記憶體的錢。下回看怎麼省。')

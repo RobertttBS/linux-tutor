@@ -195,6 +195,34 @@ static void use_disk_budget(void)
 	close(fd);
 }
 
+static void do_cancel(void)
+{
+	struct ring r;
+	int pfd[2];
+	if (pipe(pfd)) DIE("pipe");
+	ring_init(&r, 8, 0);
+	get_sqe(&r, IORING_OP_READ, pfd[0], buf, 64, -1, 1);
+	submit(&r, 0, 0);
+	fdinfo(r.fd);
+	get_sqe(&r, IORING_OP_ASYNC_CANCEL, -1, (void *)1UL /* 要取消的 user_data */, 0, 0, 2);
+	submit(&r, 2, 0);
+	wait_print(&r, "cancel", 2);
+	get_sqe(&r, IORING_OP_ASYNC_CANCEL, -1, (void *)99UL, 0, 0, 3);
+	submit(&r, 1, 0);
+	wait_print(&r, "不存在的", 1);
+
+	/* 正在等磁碟的 buffered 讀取：取消找不到它 */
+	int fd = open(FILE_PATH, O_RDONLY);
+	if (fd < 0) DIE(FILE_PATH);
+	drop_cache();
+	use_disk_budget();
+	get_sqe(&r, IORING_OP_READ, fd, buf, 4096, 0, 4);
+	submit(&r, 0, 0);
+	get_sqe(&r, IORING_OP_ASYNC_CANCEL, -1, (void *)4UL, 0, 0, 5);
+	submit(&r, 2, 0);
+	wait_print(&r, "等磁碟中", 2);
+}
+
 /* ---- 項目 ---- */
 static void do_rings(void)
 {
@@ -302,23 +330,6 @@ static void do_defer(void)
 		trace_stop();
 		close(r.fd); close(pfd[0]); close(pfd[1]);
 	}
-}
-
-static void do_cancel(void)
-{
-	struct ring r;
-	int pfd[2];
-	if (pipe(pfd)) DIE("pipe");
-	ring_init(&r, 8, 0);
-	get_sqe(&r, IORING_OP_READ, pfd[0], buf, 64, -1, 1);
-	submit(&r, 0, 0);
-	fdinfo(r.fd);
-	get_sqe(&r, IORING_OP_ASYNC_CANCEL, -1, (void *)1UL /* 要取消的 user_data */, 0, 0, 2);
-	submit(&r, 2, 0);
-	wait_print(&r, "cancel", 2);
-	get_sqe(&r, IORING_OP_ASYNC_CANCEL, -1, (void *)99UL, 0, 0, 3);
-	submit(&r, 1, 0);
-	wait_print(&r, "不存在的", 1);
 }
 
 static void do_overflow(void)

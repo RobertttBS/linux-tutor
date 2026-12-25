@@ -38,7 +38,7 @@ P.chapter({ series, n: 6 })
 .p('task 層的限制照 seccomp 的規矩：要有 <code>no_new_privs</code> 或 <code>CAP_SYS_ADMIN</code>。除了白名單，還可以掛 BPF 程式依 SQE 內容決定（<code>CONFIG_IO_URING_BPF</code>）：')
 .code({ file: 'io_uring/bpf_filter.c', fn: 'int __io_uring_run_bpf_filters(struct io_bpf_filter __rcu **filters,', from: 'do {', to: '} while (filter);', title: '__io_uring_run_bpf_filters()（節錄）', focus: { run: 'ret = bpf_prog_run_pin_on_cpu(filter->prog, &bpf_ctx);', deny: { has: 'return -EACCES;', near: 86 } } })
 .aside('<p>另外兩個閘門和身分有關。SQ thread 與 io-wq 用建立者或提交者的 <code>creds</code> 執行，不是核心 thread 的全權。<code>IORING_REGISTER_PERSONALITY</code> 可以登記另一組 creds 讓個別 SQE 指定，用之前過 <code>security_uring_override_creds()</code>。LSM 另有 <code>security_uring_sqpoll()</code>、<code>security_uring_cmd()</code>；開檔這類操作內部仍走 VFS 的 LSM 檢查點。</p>', { kind: 'deep' })
-.conclude('<b>seccomp 管不到 SQE。</b>容器要嘛在 seccomp 擋掉 <code>io_uring_setup</code>，要嘛用 io_uring 自己的限制。寫沙箱時兩個都要檢查。',
+.conclude('<b>seccomp 管不到 SQE。</b>只擋 <code>io_uring_setup</code> 不夠：裝 seccomp 前建好的 ring、繼承來的 ring fd 仍可用。<code>io_uring_enter</code> 和 <code>io_uring_register</code> 也要擋；SQPOLL 的 ring 連 <code>enter</code> 都不必呼叫就能提交。或者用 io_uring 自己的限制。（<code>SCM_RIGHTS</code> 傳不了 ring fd，核心會拒絕。）',
   { proof: '<code>run.sh seccomp</code>：<code>只有 seccomp: IORING_OP_OPENAT -&gt; res=4（拿到 fd）</code>；<code>加上 io_uring 限制: … res=-13（Permission denied）</code>。', cite: [REG, 'Similar to seccomp, disallow setting a filter if task_no_new_privs', 248] })
 
 .section('讓驅動用同一條路收自己的命令', {
@@ -51,7 +51,7 @@ P.chapter({ series, n: 6 })
 .p('驅動要遵守和其他 opcode 一樣的約定。<code>issue_flags</code> 帶 <code>NONBLOCK</code> 時不准睡，做不到就回 <code>-EAGAIN</code>。要晚點完成就回 <code>-EIOCBQUEUED</code>，之後呼叫 <code>io_uring_cmd_done()</code>。socket 層就用它做 <code>getsockopt</code>／<code>setsockopt</code>；<code>ublk</code> 用它在使用者空間實作 block 裝置。')
 .aside('<p><code>SQE128</code> 讓命令有更多空間放參數，<code>CQE32</code> 讓結果多 16 byte。<code>uring_cmd</code> 是每個驅動自己解析使用者資料的地方，<code>sqe</code> 仍在共享記憶體，要用 <code>READ_ONCE</code>，需要跨過一次 issue 的值要先抄下來。</p>', { kind: 'deep' })
 .conclude('<b>手法：提供一個有固定約定的通道</b>，語意留給驅動。約定比命令本身重要。',
-  { proof: '未確認：本章沒有跑 <code>uring_cmd</code>。<code>run.sh</code> 可加一個 socket 上的 <code>SOCKET_URING_OP_SIOCOUTQ</code> 驗證。', cite: ['net/socket.c', '.uring_cmd =    io_uring_cmd_sock,'] })
+  { proof: '未確認：本章沒有跑 <code>uring_cmd</code>。確認方法：在 socket 上送 <code>SOCKET_URING_OP_SIOCOUTQ</code> 並讀 CQE。', cite: ['net/socket.c', '.uring_cmd =    io_uring_cmd_sock,'] })
 
 .section('網路送收不複製時，多一個完成事件', {
   goal: '知道 zero-copy 傳送的緩衝區什麼時候才能重用。',
@@ -63,6 +63,7 @@ P.chapter({ series, n: 6 })
 .fig({ type: 'table', id: 'zc', title: '一個 SQE，兩個 CQE', cols: ['第幾個', 'flags', 'res', '意思'], rows: [
     { cells: ['1', '<code>F_MORE</code>', '送出的位元組數', '請求做完；緩衝區<b>還不能改</b>'] },
     { cells: ['2', '<code>F_NOTIF</code>', '0 或 <code>ZC_COPIED</code>', '緩衝區可以重用'] } ] })
+.p('要不要等第二個事件，看第一個 CQE 的 <code>F_MORE</code>。<b>沒有 <code>F_MORE</code> 就不會有 <code>F_NOTIF</code></b>，例如 prep 就被拒絕的請求。失敗的送出仍可能帶 <code>F_MORE</code>，所以 <code>res</code> 是錯誤時也要看旗標。')
 .p('zero-copy 不保證真的沒複製。loopback 這類路徑會在交給接收端之前把使用者的頁複製掉。用 <code>IORING_SEND_ZC_REPORT_USAGE</code> 可以讓通知回報。')
 .aside('<p>接收方向是 <code>zcrx</code>（<code>IORING_OP_RECV_ZC</code>）：網卡要能把 header 和 payload 分開、用 flow steering 把指定連線導到專用佇列；payload 直接進登記好的使用者記憶體，header 照常走 TCP stack。ring 必須是 <code>DEFER_TASKRUN</code> 加 32 byte CQE，登記要 <code>CAP_NET_ADMIN</code>。QEMU 的 virtio-net 在本章沒有驗證過能否設定，所以沒有實測。</p>', { kind: 'deep' })
 .conclude('<b>zero-copy 把「做完」拆成兩個事件。</b>沒收到 <code>F_NOTIF</code> 就改緩衝區，送出去的資料可能是改過的。',

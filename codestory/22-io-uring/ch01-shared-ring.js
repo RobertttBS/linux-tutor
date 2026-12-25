@@ -55,7 +55,7 @@ P.chapter({ series, n: 1 })
     { id: 'sqh', cells: ['<code>sq.head</code>', '核心', '使用者', 'store-release：核心已讀完 SQE'] },
     { id: 'cqt', cells: ['<code>cq.tail</code>', '核心', '使用者', 'store-release：CQE 內容先寫完'] },
     { id: 'cqh', cells: ['<code>cq.head</code>', '使用者', '核心', 'store-release：使用者已讀完 CQE'] } ],
-  caption: 'release 寫配 acquire 讀。兩邊都遵守，格子的內容才會跟著 index 一起被看到。' })
+  caption: 'SQ 的兩個 index 和 cq.tail 用 release 寫配 acquire 讀。例外是核心讀 cq.head：READ_ONCE 加 control dependency（看到有空位才寫 CQE），不是 acquire。' })
 .p('核心讀 SQ tail 用 acquire，寫 CQ tail 用 release：')
 .code({ file: 'io_uring/io_uring.h', fn: 'static inline unsigned int __io_sqring_entries(struct io_ring_ctx *ctx)', focus: { acq: 'entries = smp_load_acquire(&rings->sq.tail) - ctx->cached_sq_head;', mn: 'return min(entries, ctx->sq_entries);' } })
 .code({ file: 'io_uring/io_uring.h', fn: 'static inline void io_commit_cqring(struct io_ring_ctx *ctx)', focus: { rel: 'smp_store_release(&ctx->rings->cq.tail, ctx->cached_cq_tail);' } })

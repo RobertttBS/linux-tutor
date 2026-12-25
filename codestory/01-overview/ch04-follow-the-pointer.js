@@ -36,12 +36,40 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
 .p('<code>inode-&gt;i_fop</code> 又是誰填的？是建立 inode 的那一方。例如裝置節點和 FIFO 由共用函式處理：')
 .code({ title: 'init_special_inode()（節錄）', file: 'fs/inode.c', fn: 'void init_special_inode(struct inode *inode, umode_t mode, dev_t rdev)', to: 'inode->i_fop = &pipefifo_fops;', focus: {
     chr: 'inode->i_fop = &def_chr_fops;', fifo: 'inode->i_fop = &pipefifo_fops;' } })
-.p('字元裝置多一次換手。<code>def_chr_fops</code> 只有兩個成員：<code>.llseek = noop_llseek</code> 和 <code>.open</code>。這個 <code>open</code> 依裝置號碼找到真正的 driver，再用 <code>replace_fops()</code> 把 <code>f_op</code> 換掉。所以<b><code>open</code> 之後的 <code>f_op</code> 不一定等於 <code>i_fop</code></b>。')
-.fig({ type: 'chain', id: 'fl', title: 'f_op 的來源', items: [
-  { id: 'fsn', fn: '檔案系統', depth: 0, note: '建 inode 時填 i_fop' },
-  { id: 'ino', fn: 'inode->i_fop', depth: 1, note: 'open 時抄給 file' },
-  { id: 'fil', fn: 'file->f_op', depth: 2, note: '之後呼叫都走它' },
-  { id: 'op', fn: 'open() 裡的 replace_fops()', depth: 3, note: '可能把 f_op 換掉' } ] })
+.p('字元裝置多一次換手。<code>def_chr_fops</code> 只有兩個成員：<code>.llseek = noop_llseek</code> 和 <code>.open</code>。這個 <code>open</code> 依裝置號碼找到真正的 driver，再用 <code>replace_fops()</code> 把 <code>f_op</code> 換掉。driver 自己的 <code>open</code> 還可以再換一次：<code>/dev/zero</code> 的 <code>memory_open()</code> 不用 <code>replace_fops()</code>，直接寫 <code>filp-&gt;f_op</code>。所以<b><code>open</code> 之後的 <code>f_op</code> 不一定等於 <code>i_fop</code></b>。')
+.p('以 <code>/dev/zero</code> 為例，看它的 <code>f_op</code> 換了幾次，<code>i_fop</code> 有沒有跟著變：')
+.fig({ type: 'anim', id: 'hop',
+  title: 'f_op 換了兩次，i_fop 一直沒變',
+  alt: '開 /dev/zero 時，struct file 的 f_op 依序指向 def_chr_fops、memory_fops、zero_fops；inode 的 i_fop 始終指向 def_chr_fops',
+  width: 390, height: 316,
+  legend: '右邊三張表各只寫一個欄位。三行程式碼都在 chrdev_open() 裡，其他步驟的程式在別的檔案。省略參考計數、鎖和安全檢查。只登記一張表的 driver 不會有第 5 步；主號 1 由好幾個裝置共用，才要再用次號選一次。',
+  code: { cite: 'fs/char_dev.c', lines: [
+    'fops = fops_get(p->ops);',
+    'replace_fops(filp, fops);',
+    'ret = filp->f_op->open(inode, filp);' ] },
+  items: {
+    lt: { shape: 'text', x: 60, y: 18, label: '誰拿著指標', size: 14 },
+    rt: { shape: 'text', x: 304, y: 18, label: '操作表', size: 14 },
+    ino: { shape: 'box', x: 60, y: 66, w: 112, h: 54, label: 'inode', sub: '/dev/zero' },
+    fil: { shape: 'box', x: 60, y: 166, w: 112, h: 54, label: 'struct file', sub: '這次開檔' },
+    chr: { shape: 'box', x: 304, y: 66, w: 166, h: 54, label: 'def_chr_fops', sub: 'open = chrdev_open' },
+    mem: { shape: 'box', x: 304, y: 166, w: 166, h: 54, label: 'memory_fops', sub: 'open = memory_open' },
+    zero: { shape: 'box', x: 304, y: 266, w: 166, h: 54, label: 'zero_fops', sub: 'read = read_zero' } },
+  edges: {
+    'ino-chr': { from: 'ino', to: 'chr', label: 'i_fop' },
+    'fil-chr': { from: 'fil', to: 'chr', label: 'f_op' },
+    'fil-mem': { from: 'fil', to: 'mem', label: 'f_op' },
+    'fil-zero': { from: 'fil', to: 'zero', label: 'f_op' } },
+  hidden: ['fil', 'fil-chr', 'fil-mem', 'fil-zero'],
+  steps: [
+    { say: '建立裝置節點的 inode 時，init_special_inode() 讓 i_fop 指向字元裝置共用的表。', hot: ['ino-chr'] },
+    { say: 'open() 建立 struct file。do_dentry_open() 把 i_fop 抄進 f_op，兩者指向同一張表。', show: ['fil', 'fil-chr'], hot: ['fil-chr'] },
+    { say: '接著呼叫表裡的 open，也就是 chrdev_open()。它用主號 1 找到登記過的 memory_fops。f_op 還沒變。', line: 0, hot: ['mem'] },
+    { say: 'replace_fops() 把 f_op 換成 memory_fops。inode 的 i_fop 不動。', line: 1, hide: ['fil-chr'], show: ['fil-mem'], hot: ['fil-mem'] },
+    { say: '再呼叫新表的 open，也就是 memory_open()。它用次號 5 查到 zero_fops，直接寫進 f_op。', line: 2, hide: ['fil-mem'], show: ['fil-zero'], hot: ['fil-zero'] },
+    { say: '之後 read() 走 f_op，叫到 read_zero()。i_fop 仍指向第一張表，從它找不到 read_zero()。', set: { zero: { tone: 'ok' } }, hot: ['zero'] } ],
+})
+.p('只從 <code>i_fop</code> 找，會停在 <code>def_chr_fops</code>，找不到 <code>read_zero()</code>。要再看每一層 <code>open</code> 做了什麼。下面實測的 <code>/init</code> 是一般檔案，沒有這幾次換手，<code>f_op</code> 就等於 <code>i_fop</code>。')
 .conclude('<b>追函式指標分兩步：找指派點，再找指派的值。</b>搜 <code>f_op =</code>、<code>i_fop =</code>、<code>replace_fops</code>。',
   { proof: '第一次 <code>vfs_read</code> 時 <code>file->f_op == file->f_inode->i_fop</code> 為 1，而且等於 <code>&amp;shmem_file_operations</code>。讀的是 initramfs 裡的 <code>/init</code>。', cite: ['fs/char_dev.c', 'replace_fops(filp, fops);'] })
 
@@ -90,11 +118,29 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
   problem: '候選太多時，逐一比對很慢。要是能讓核心自己列出它呼叫了誰，就能反過來從答案讀起。' })
 .p('<code>function_graph</code> tracer 記錄每個函式的進入和離開。在 VM 裡設定成只追 <code>vfs_read</code> 底下、只追目前的 shell，然後讀一次 <code>/proc/version</code>：')
 .p('<code>echo vfs_read &gt; set_graph_function</code>、<code>echo function_graph &gt; current_tracer</code>（完整指令在 <code>apps/ch01-lab/graph.sh</code>）')
-.fig({ type: 'chain', id: 'graph', title: 'trace 檔的內容（節錄）', items: [
-  { id: 'g0', fn: 'vfs_read()', depth: 0 },
-  { id: 'g1', fn: 'proc_reg_read_iter()', depth: 1, note: '轉接層' },
-  { id: 'g2', fn: 'seq_read_iter()', depth: 2, note: 'proc_ops 指向的那一層' },
-  { id: 'g3', fn: 'version_proc_show()', depth: 3, cls: 'hot', note: '真正產生內容' } ] })
+.p('由上往下是 trace 裡的呼叫順序。看每個箭頭旁邊：經過哪個指標，又是誰填的：')
+.fig({ type: 'tree', id: 'graph',
+  title: '讀一次 /proc/version，要跳三個函式指標',
+  alt: '由上往下四個函式：vfs_read、proc_reg_read_iter、seq_read_iter、version_proc_show。三個箭頭各經過一個函式指標，旁邊寫出指標名稱和誰填的',
+  width: 390, height: 388,
+  legend: '四個函式名稱來自 trace；指標和填的人是讀原始碼補上的，trace 不會列出。第一跳省略中間的 new_sync_read()；proc_get_inode() 填的是 i_fop，open 時抄進 f_op。前兩跳填的是「指向整張表」的指標，第三跳填的是 show 這個欄位；proc_version_init() 先登記好 version_proc_show，open 時才抄進去。',
+  items: {
+    g0: { shape: 'box', x: 102, y: 28, w: 196, h: 40, label: 'vfs_read()' },
+    g0n: { shape: 'text', x: 210, y: 28, label: '起點', size: 14, anchor: 'start' },
+    p1: { shape: 'text', x: 116, y: 72, label: 'f_op->read_iter', size: 15, anchor: 'start' },
+    w1: { shape: 'text', x: 116, y: 94, label: '建 inode 時 proc_get_inode() 填', size: 13, anchor: 'start' },
+    g1: { shape: 'box', x: 102, y: 138, w: 196, h: 40, label: 'proc_reg_read_iter()' },
+    g1n: { shape: 'text', x: 210, y: 138, label: '/proc 的轉接層', size: 14, anchor: 'start' },
+    p2: { shape: 'text', x: 116, y: 182, label: 'proc_ops->proc_read_iter', size: 15, anchor: 'start' },
+    w2: { shape: 'text', x: 116, y: 204, label: '登記時 proc_create_single_data() 填', size: 13, anchor: 'start' },
+    g2: { shape: 'box', x: 102, y: 248, w: 196, h: 40, label: 'seq_read_iter()' },
+    g2n: { shape: 'text', x: 210, y: 248, label: 'seq_file 框架', size: 14, anchor: 'start' },
+    p3: { shape: 'text', x: 116, y: 292, label: 'm->op->show', size: 15, anchor: 'start' },
+    w3: { shape: 'text', x: 116, y: 314, label: 'open 時 single_open() 填', size: 13, anchor: 'start' },
+    g3: { shape: 'box', x: 102, y: 358, w: 196, h: 40, label: 'version_proc_show()', tone: 'ok' },
+    g3n: { shape: 'text', x: 210, y: 358, label: '真正產生內容', size: 14, anchor: 'start' } },
+  edges: { 'g0-g1': { from: 'g0', to: 'g1' }, 'g1-g2': { from: 'g1', to: 'g2' }, 'g2-g3': { from: 'g2', to: 'g3' } },
+  hot: ['g0-g1', 'g1-g2', 'g2-g3'] })
 .p('結果比靜態追蹤多找到一層：<code>version_proc_show</code> 是 <code>seq_file</code> 框架透過又一個指標呼叫的。<b>先用 tracer 拿到路徑，再回頭讀每一層是在哪裡接上的</b>，通常比從上往下猜快。')
 .aside('<p>tracer 只看得到沒被 inline、且有 ftrace 進入點的函式。看不到的函式不代表沒執行。第 5 回會看到它是怎麼掛進每個函式開頭的。</p>', { kind: 'warn' })
 .conclude('不確定指標指誰時，<b>跑一次並記錄</b>，比讀完所有實作可靠。',
