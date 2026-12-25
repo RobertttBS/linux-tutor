@@ -196,7 +196,7 @@ test('瀏覽器：標動畫時整張圖捲進畫面，同一張圖的兩處各�
   const r = await rig(t, [ID], { pages: true });
   const settle = async b => { for (let last, same = 0; same < 4;) { const y = await b.js('scrollY'); same = y === last ? same + 1 : 0; last = y; await new Promise(x => setTimeout(x, 100)); } return b.js(FRAME); };
   const framed = (v, what) => {
-    const see = JSON.stringify(v), room = v.bottom - v.top - 24;
+    const see = JSON.stringify(v), room = v.bottom - v.top - 40;
     if (v.fig.h <= room) return assert.ok(v.fig.top >= v.top && v.fig.bottom <= v.bottom, `${what}：圖沒有整張露出 ${see}`);
     assert.ok(v.label.top >= v.top && v.label.bottom < v.bottom, `${what}：看不到步數 ${see}`);
     if (v.stage.bottom - v.label.top <= room) assert.ok(v.stage.bottom <= v.bottom, `${what}：畫面被切掉 ${see}`);
@@ -228,11 +228,48 @@ test('瀏覽器：標動畫時整張圖捲進畫面，同一張圖的兩處各�
       const [one, two] = figParts(FIG).filter(x => stepsShowing(FIG, [x]).includes(5)).slice(0, 2);
       ok(await r.cli('point', `4:${one.label}`, `4:${two.label}`));
       await p.is(`[...document.querySelectorAll('${FIGURE} .tv-num, figure .tv-num')].map(e=>e.textContent)`, ['1', '2']);
-      const far = await b.js(`[...document.querySelectorAll('.tv-num')].map((n,i)=>{const e=document.querySelector('.tv-part[data-ref~="'+${q([one.ref, two.ref])}[i]+'"]').getBoundingClientRect(),r=n.getBoundingClientRect();return Math.hypot(r.left-e.left,r.top-e.top)})`);
+      const far = await b.js(`[...document.querySelectorAll('.tv-num')].map((n,i)=>{const e=document.querySelector('.tv-part[data-ref~="'+${q([one.ref, two.ref])}[i]+'"]').getBoundingClientRect(),r=n.getBoundingClientRect();return Math.hypot(Math.max(0,e.left-r.right,r.left-e.right),Math.max(0,e.top-r.bottom,r.top-e.bottom))})`);
       assert.deepEqual(await b.js(`[...document.querySelectorAll('.tv-num')].map(n=>{const r=n.getBoundingClientRect();return [...document.querySelectorAll('${FIGURE} svg .tv-part text')].some(e=>{const q=e.getBoundingClientRect();return q.left<r.right-1&&q.right>r.left+1&&q.top<r.bottom-1&&q.bottom>r.top+1})})`), [false, false], '編號蓋住字');
-      assert.ok(far.every(d => d < 40), `編號離標示的部分太遠：${far}`);
+      assert.ok(far.every(d => d < 6), `編號離標示的部分太遠：${far}`);
+      // 換步重畫之後，仍然找得到正在講的地方
+      ok(await r.cli('point', `4:${one.label}`)); await settle(b); await p.click(`${FIGURE} .af-prev`); await p.step(4);
+      await b.js(`window.scrollBy({top:3,behavior:'instant'})`); await settle(b); await p.is(`document.querySelector('.tv-back').hidden`, true, '圖還在畫面上，不該出現按鈕');
       ok(await r.cli('point', '1')); await p.is(`document.querySelectorAll('.tv-num,.tv-step').length`, 0);
+      // 收起面板時出題：按鈕要說，打開後題目在眼前
+      await p.click('.tv-x'); ok(await r.cli('ask', 'probe'));
+      await p.is(`document.querySelector('.tv-open').textContent`, '● 有一題等你作答，打開面板');
+      await p.click('.tv-open');
+      const seen = what => p.until(`(()=>{const a=document.querySelector('.tv .tq:not([data-done]) .tq-q').getBoundingClientRect(),o=document.querySelector('.tv-body').getBoundingClientRect();return a.top>=o.top-1&&a.bottom<=o.bottom+1})()`, what);
+      await seen('打開面板後看得到題目');
+      ok(await r.cli('point', '1', '2', '3')); await seen('補標示後仍看得到題目');
+      // 捲面板不算捲走正文
+      await b.js(`window.scrollTo({top:document.body.scrollHeight,behavior:'instant'});document.querySelector('.tv-body').dispatchEvent(new WheelEvent('wheel',{bubbles:true}))`);
+      ok(await r.cli('point', '1')); await settle(b); await p.is(`document.querySelector('.tv-back').hidden`, true, '應該自己捲過去');
+      // 下課後，正文的題目放回來；重新整理也在
+      const shown = `[...document.querySelectorAll('article .tq')].filter(e=>e.offsetParent).length>0`;
+      assert.equal(await b.js(shown), false); ok(await r.cli('end')); await p.until(shown, '下課後正文的題目');
+      await b.open(`${r.base}/codestory/${ID}.html?tutor=claude`, { width, height: 844, theme: 'light' });
+      await p.until(`document.querySelector('.tv-st')?.textContent==='已結束'`); await p.until(shown, '重新整理後正文的題目');
     });
+  });
+});
+
+test('瀏覽器：好幾個狀態的圖會切到看得到的那一個；窄螢幕會左右捲', { skip, timeout: 60000 }, async t => {
+  const M = '11-slub/02-buddy';
+  const { pageIds } = require('../lib/bank'), id = pageIds().find(x => x.startsWith('11-') && /\/02-/.test(x)) || M;
+  const r = await rig(t, [id, ID], { pages: true });
+  await browser(async b => {
+    const p = driver(b), go = async (bank, section, ...points) => {
+      const lesson = (await r.post('start', { bank, section, remote: true })).body.id;
+      await b.open(`${r.base}/codestory/${bank}.html?tutor=claude`, { width: 390, height: 844, theme: 'light' });
+      await p.until(`document.querySelector('.tv-st')?.textContent==='上課中'`);
+      const { result } = (await r.post('tool', { id: lesson, name: 'point_at', args: { points } })).body; assert.equal(result.error, undefined);
+    };
+    const visible = `[...document.querySelectorAll('.tv-part')].some(e=>{const a=e.getBoundingClientRect();return a.width&&a.left>=0&&a.right<=innerWidth})`;
+    await go(id, 2, { block: 5, part: 'order 4' }, { block: 5, part: 'order 6' });
+    await p.until(`document.querySelectorAll('.tv-num:not([hidden])').length>0&&document.querySelectorAll('.tv-part').length>=2`, '切到看得到的狀態');
+    await go(ID, 3, { block: 7, part: '後面的欄位' });
+    await p.until(visible, '左右捲到標示的部分');
   });
 });
 

@@ -98,7 +98,7 @@ export class LiveClient {
 
   get listening() { return this.duplex || !this.speaker.playing(); }
   /** 按「我要插話」：這一輪剩下的話不再播，馬上開始聽 */
-  hush() { this.log('按了插話'); this.touch(); this.pointSeq++; this.hushed = true; this.speaker.clear(); }
+  hush() { this.log('按了插話'); this.touch(); this.pointSeq++; this.hushed = this.busy; this.speaker.clear(); } // 這一輪已經說完時，不能吃掉下一輪
 
   content(c) {
     if (this.hushed) { if (c.interrupted || c.turnComplete) this.hushed = false; else c = { ...c, modelTurn: null, outputTranscription: null }; }

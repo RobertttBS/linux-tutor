@@ -64,7 +64,7 @@ Claude Code 和 Antigravity 共用這份流程。由你直接和使用者對話�
    - 有 `reader_view`：使用者自己把動畫停在某一步。先從他看的那一步講起，再接到 `pointed` 的地方。
    - 沒有 `pointed`：開口前最多跑一次 `point`。
    - 工作清單、筆記、紀錄都等說完再更新。
-   - `cancelled` 或 `already_delivered`：不要回應。換節、下課時它會自己結束，不用重跑，也不用停掉它。
+   - `cancelled` 或 `already_delivered`：不要回應；只有附了 `next_step`（使用者在頁面按了結束）時照它做。換節、下課時它會自己結束，不用重跑，也不用停掉它。
    - `waiting`：15 分鐘沒有作答。問使用者要不要繼續，要的話在背景執行 `node tutor/claude.js wait`。
    - 指令失敗：題目沒有出現。照錯誤訊息處理，並告訴使用者先不用作答。
 4. 沒有 `next_question` 代表這一節結束了。執行 `next`，再在背景執行 `ask probe --wait`，然後開口：

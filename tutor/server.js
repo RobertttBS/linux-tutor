@@ -169,7 +169,7 @@ function createServer(cfg) {
         }
         if (target.step) {
           // 讀者剛自己操作過就不換步，頁面改成顯示按鈕
-          if (seen?.reader && Date.now() - seen.at < (seen.playing ? PLAY_LOST_MS : READER_HOLD_MS)) target.held = seen.step;
+          if (seen?.reader && !(seen.step === target.step && !seen.playing) && Date.now() - seen.at < (seen.playing ? PLAY_LOST_MS : READER_HOLD_MS)) target.held = seen.step;
           else plans.push([key, { step: target.until || target.step }]);
         }
         return target;
@@ -188,6 +188,7 @@ function createServer(cfg) {
           }
           return target;
         });
+        if (a.points.some((p, i) => targets[i].step && a.points.some((q, k) => k < i && q.block === p.block && targets[k].step))) throw new ToolError('同一張動畫一次只能停在一步。要講一小段，就給範圍，例如 4:2-4');
         return done({ target: targets[0], targets });
       }
       const target = locate(a);
@@ -212,12 +213,15 @@ function createServer(cfg) {
   function prepareReply(x, result, snap) {
     if (!x.remote || result.already_answered) return result;
     // 這一節沒有下一題時，家教會先換到下一節再開口，標了也會馬上被清掉
-    const points = snap.upcoming ? evidencePoints(x.page.sections[x.lesson.section.n - 1], x.lesson.evidenceAfter(result)) : [];
+    const reader = readerView(x);
+    let points = snap.upcoming ? evidencePoints(x.page.sections[x.lesson.section.n - 1], x.lesson.evidenceAfter(result)) : [];
+    // 讀者正在看的動畫放第一個，畫面才不會捲離他看的地方
+    if (points.length && reader) points = [...reader.filter(v => !points.some(p => p.block === v.block)).map(v => ({ block: v.block })), ...points].slice(0, 3);
     if (points.length) {
       x.lastPoint = { ...TOOL.point_at(x, { points }), auto: true };
       broadcast(x, 'tool', 'point_at', x.lastPoint, snap);
+      points = points.map((p, i) => ({ ...p, ...(x.lastPoint.targets[i].held && { held: x.lastPoint.targets[i].held }) }));
     }
-    const reader = readerView(x);
     return { ...result, ...(points.length && { pointed: points }), ...(reader && { reader_view: reader }), ...(snap.upcoming && { next_question: snap.upcoming }) };
   }
 
@@ -246,13 +250,14 @@ function createServer(cfg) {
       const err = checkBank(bank, page);
       if (err.length) throw new HttpError(409, `題庫和頁面對不上，請先執行 node tutor/check.js：${err[0]}`);
       const lesson = new Lesson({ id: crypto.randomUUID(), bank, start: Number(section), remote: remote === true });
-      // 新課堂確定開得成，才結束舊的。換到另一回時一律存筆記
+      // 新課堂確定開得成，才結束舊的。換到另一回時，上過的部分存成筆記
       const prev = activeRemote;
       let previous;
       if (remote === true && prev && !prev.lesson.ended && (prev.lesson.bank.id !== id || hasActivity(prev))) {
-        const endRes = endLesson(prev);
+        // 開錯回又馬上換走的，沒有東西可記，不留下空的筆記
+        const endRes = hasActivity(prev) ? endLesson(prev) : (prev.lesson.ended = {});
         broadcast(prev, 'tool', 'end_session', endRes, prev.lesson.snapshot());
-        previous = { bank: prev.lesson.bank.id, file: endRes.file };
+        if (endRes.file) previous = { bank: prev.lesson.bank.id, file: endRes.file };
       }
       const x = { lesson, page, transcript: [], remote: remote === true, lastPoint: null, anims: new Map(), graded: new Map(), results: new Map(), answeredAt: new Map(), delivered: new Set() };
       lessons.set(lesson.id, x);
@@ -354,6 +359,7 @@ function createServer(cfg) {
       const x = find(id);
       const wasEnded = !!x.lesson.ended;
       const result = endLesson(x);
+      if (!wasEnded) x.lesson.ended.by_reader = true; // 家教要知道是使用者按了結束
       const snap = x.lesson.snapshot();
       if (x.remote && !wasEnded) broadcast(x, 'tool', 'end_session', result, snap);
       return { result, lesson: snap };
@@ -442,7 +448,7 @@ function createServer(cfg) {
     } catch (e) {
       const status = e instanceof ToolError ? 409 : e instanceof URIError ? 400 : e.status || 500;
       if (status === 500) console.error(e);
-      if (!res.headersSent) json(status, { error: status === 500 ? '服務發生錯誤，請看終端機' : e.message }); else res.end();
+      if (!res.headersSent) json(status, { error: status === 500 && !e.expose ? '服務發生錯誤，請看終端機' : e.message }); else res.end();
     }
   });
   /** 服務要關掉了：正在上的課先存成筆記，不然整堂都會不見 */

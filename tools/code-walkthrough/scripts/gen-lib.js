@@ -316,7 +316,8 @@ function project(cfg) {
     if (!fs.existsSync(abs)) throw new Error(`project({config}): ${abs} does not exist`);
     const c = parseConfig(abs);
     FLAGS = c.known; UNDEF = c.undef;
-    CONFIG = { path: abs.replace(/\\/g, '/'), hash: sha1(abs) };
+    const repo = path.resolve(__dirname, '..', '..', '..') + path.sep; // 頁面會公開，不寫出這台電腦的路徑
+    CONFIG = { path: (abs.startsWith(repo) ? abs.slice(repo.length) : abs).replace(/\\/g, '/'), hash: sha1(abs) };
   }
   for (const [n, v] of Object.entries(cfg.flags || {})) { FLAGS[n] = v; UNDEF.delete(n); }
 

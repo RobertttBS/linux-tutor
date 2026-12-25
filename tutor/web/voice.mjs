@@ -9,9 +9,9 @@ const api = async (name, body) => {
   const r = await fetch(`/api/tutor/${name}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
     .catch(() => { throw new Error('連不上本機服務。請確認 node tutor/server.js 還在跑，再試一次。'); });
   const j = await r.json().catch(() => ({}));
-  if (r.status === 404 && client?.id && body.id === client.id) { // 服務重開過，這堂課接不回去，要重新開始
+  if (r.status === 404 && client && body.id === client.id) { // 服務重開過，這堂課接不回去，要重新開始
     client.id = null;
-    throw new Error('本機服務重新啟動過，這堂課已經結束。選好從哪一節開始，再按「開始」。');
+    throw new Error('本機服務重新啟動過，這堂課已經結束。服務正常關閉時，上課筆記會先存好。選好從哪一節開始，再按「開始」。');
   }
   if (!r.ok) throw new Error(j.error || `本機服務回應 ${r.status}`);
   return j;
@@ -41,7 +41,8 @@ const note = (text, cls = 'sys') => { const p = line(cls, ''); p.textContent = t
 let talk = null; // 字幕是一小段一小段來的，同一個人說的接在同一行
 const caption = (who, text) => {
   if (!talk || talk.who !== who) talk = { who, p: line(who === 'me' ? 'me' : 'ai', '') };
-  talk.p.textContent = (talk.p.textContent + text).replace(/<[a-z_/][^>]*>/gi, ''); // 模型偶爾漏出內部標記
+  talk.p.textContent += text;
+  if (who !== 'me') talk.p.textContent = talk.p.textContent.replace(/<[a-z_/][^>]*>/gi, ''); // 模型偶爾漏出內部標記
   body.scrollTop = body.scrollHeight;
 };
 
@@ -58,7 +59,7 @@ function reflow(cls, on) {
 const norm = s => String(s).replace(/`/g, '').replace(/\s+/g, ' ').trim();
 const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const viewBounds = () => ({ top: 64, bottom: innerWidth < 900 && !panel.hidden ? panel.getBoundingClientRect().top : innerHeight });
-const GAP = 12; // 外框和編號要的空間
+const GAP = 20; // 外框和編號要的空間
 /** 要露出的範圍：圖要整張入鏡；放不下時，動畫至少要看得到步數和畫面，再放不下就貼齊上緣 */
 function frameOf(el) {
   const { top, bottom } = viewBounds(), room = bottom - top - 2 * GAP;
@@ -71,10 +72,19 @@ function frameOf(el) {
   if (stage) return span(fig.querySelector('.tv-step, .tv-hold') || stage, stage);
   return el === fig ? whole : span(el, el); // 很高的圖只標一部分：露出那一部分
 }
-const inView = el => { const f = frameOf(el), from = f.y - f.top; return f.h <= f.room ? from >= -GAP && from + f.h <= f.room + GAP : from >= -GAP && from <= f.room / 4; };
-const scrollToEl = el => { const f = frameOf(el); window.scrollBy({ top: f.y - f.top - Math.max(0, f.room - f.h) / 4, behavior: reduced() ? 'instant' : 'smooth' }); };
-let nowEl = null, focusEl = null, userScrollAt = 0, backRaf = 0;
-function updateBack() { backRaf = 0; back.hidden = !(nowEl && focusEl && !inView(focusEl)); }
+/** 窄螢幕的圖可以左右捲：外層可捲的框，沒有就是 null */
+function sideBox(el) {
+  const fig = el.closest('figure.fig');
+  for (let p = fig && el !== fig ? el.parentElement : null; p && p !== fig; p = p.parentElement) if (p.scrollWidth > p.clientWidth + 1 && /auto|scroll/.test(getComputedStyle(p).overflowX)) return p;
+  return null;
+}
+const sideOut = el => { const b = sideBox(el); if (!b) return 0; const r = el.getBoundingClientRect(), o = b.getBoundingClientRect(); return r.left < o.left || r.right > o.right ? r.left + r.width / 2 - (o.left + o.width / 2) : 0; };
+const inView = el => { if (Math.abs(sideOut(el)) > 1) return false; const f = frameOf(el), from = f.y - f.top; return f.h <= f.room ? from >= -GAP && from + f.h <= f.room + GAP : from >= -GAP && from <= f.room / 4; };
+const scrollToEl = el => { const side = sideOut(el); if (side) sideBox(el).scrollLeft += side; const f = frameOf(el); window.scrollBy({ top: f.y - f.top - Math.max(0, f.room - f.h) / 4, behavior: reduced() ? 'instant' : 'smooth' }); };
+let nowEl = null, focus = null, userScrollAt = 0, backRaf = 0;
+// 動畫重畫後，原本標的那個元素已經不在頁面上，所以每次用的時候再查
+const focusNow = () => { const e = focus && focus(); return e && e.isConnected ? e : nowEl; };
+function updateBack() { backRaf = 0; back.hidden = !(nowEl && !inView(focusNow())); }
 function scheduleBack() { if (!backRaf) backRaf = requestAnimationFrame(updateBack); }
 const CIRCLED = ['①', '②', '③'];
 const POINT_TYPE_LABEL = { p: '段落', code: '程式碼', fig: '圖表', aside: '補充', conclude: '結果' };
@@ -114,18 +124,35 @@ function showStep(host, t) {
   };
   const free = !af.playing() && Date.now() - (reader.get(host) || 0) >= HOLD_MS;
   const label = stepLabel(t.until > t.step ? `${t.step}–${t.until}` : t.step);
-  if (free || af.at() === t.step) { host.before(label); return walk(t.step); }
+  if (free || (af.at() === t.step && !af.playing())) { host.before(label); return walk(t.step); }
   const b = document.createElement('button');
   b.type = 'button'; b.className = 'tq-btn tv-hold'; b.dataset.step = t.step; b.textContent = `跳到家教講的第 ${t.step} 步`;
-  b.addEventListener('click', () => { b.replaceWith(label); reader.delete(host); stepRun = run; walk(t.step); report(host.closest('figure.fig'), t.until || t.step, { follow: true }); if (focusEl && !inView(focusEl)) scrollToEl(focusEl); });
+  b.addEventListener('click', () => { b.replaceWith(label); reader.delete(host); stepRun = run; walk(t.step); report(host.closest('figure.fig'), t.until || t.step, { follow: true }); if (nowEl && !inView(focusNow())) scrollToEl(focusNow()); });
   host.before(b);
+}
+/** 把編號放在標示的旁邊，避開圖上的字和其他編號 */
+function placeBadge(badge, fig, part) {
+  const box = part.matches('.af-shape-vline') ? part.querySelector('text') || part : part; // 直線很長，以它的字為準
+  const r = box.getBoundingClientRect(), o = fig.getBoundingClientRect(), S = 22, side = sideBox(part), b = side && side.getBoundingClientRect();
+  if (b && (r.right <= b.left || r.left >= b.right)) { badge.hidden = true; return; } // 捲到外面了
+  const taken = [...fig.querySelectorAll('.tv-num')].filter(e => e !== badge && !e.hidden && e.style.left).map(e => e.getBoundingClientRect());
+  const walk = document.createTreeWalker(fig, NodeFilter.SHOW_TEXT), range = document.createRange();
+  for (let n; (n = walk.nextNode());) if (n.data.trim() && !n.parentElement.closest('.tv-num, defs')) { range.selectNodeContents(n); taken.push(...range.getClientRects()); }
+  const mid = r.top + r.height / 2 - S / 2, cx = r.left + r.width / 2 - S / 2, L = r.left - S / 2, R = r.right - S / 2, T = r.top - S / 2, B = r.bottom - S / 2;
+  // 只有字的放在字旁邊。有外框的貼在自己的框線上，放到旁邊會看成隔壁那一格的
+  const framed = box.tagName !== 'text' && (!(box instanceof SVGElement) || box.querySelector('rect, circle, path, polygon'));
+  const spots = (framed ? [[L, T], [R, T], [L, B], [R, B], [cx, T - 6], [cx, B + 6], [L, mid]] : [[r.left - S - 4, mid], [r.right + 4, mid], [cx, r.top - S - 2], [cx, r.bottom + 2]])
+    .map(([x, y]) => [Math.min(Math.max(x, o.left - 10, 2), innerWidth - S - 2), y]);
+  const hit = ([x, y]) => taken.reduce((a, t) => a + Math.max(0, Math.min(x + S, t.right) - Math.max(x, t.left)) * Math.max(0, Math.min(y + S, t.bottom) - Math.max(y, t.top)), 0);
+  const [x, y] = spots.reduce((a, c) => (hit(c) < hit(a) - 1 ? c : a));
+  badge.style.left = `${x - o.left}px`; badge.style.top = `${y - o.top}px`;
 }
 /** 標出圖上的某個部分。動畫每一格都重畫，所以重畫後要再標一次。num 是同時標好幾處時的編號 */
 function showParts(el, parts, num) {
-  let badge = null;
+  let badge = null, first = null;
   if (num) { badge = document.createElement('span'); badge.className = 'tv-num'; badge.textContent = num; el.classList.add('tv-nums'); el.append(badge); }
   const mark = () => {
-    let first = null;
+    first = null;
     for (const p of parts) {
       if (p.ref) el.querySelectorAll('[data-ref]').forEach(e => { if (e.dataset.ref.split(/\s+/).includes(p.ref)) { e.classList.add('tv-part'); first = first || e; } });
       else if (p.row != null) { const e = el.querySelectorAll('tbody tr')[p.row]; e?.classList.add('tv-part'); first = first || e; }
@@ -133,16 +160,17 @@ function showParts(el, parts, num) {
     }
     if (!badge) return;
     badge.hidden = !first; // 這一步圖上沒有它
-    if (!first) return;
-    // 小的部分把編號放在左邊，才不會蓋住它的字或上面的字；大的放在左上角
-    const r = first.getBoundingClientRect(), o = el.getBoundingClientRect(), small = r.height < 60;
-    badge.style.left = `${Math.max(-10, r.left - o.left - (small ? 26 : 11))}px`;
-    badge.style.top = `${r.top - o.top + (small ? r.height / 2 - 11 : -11)}px`;
+    if (first) placeBadge(badge, el, first);
   };
   mark();
+  // 圖有好幾個狀態（切之前、切完）時，先切到看得到它的那一個
+  const tabs = [...el.querySelectorAll('.tabs button')];
+  if (!first && tabs.length && !el.querySelector('.tv-part')) { const on = tabs.find(b => b.classList.contains('on')); if (!tabs.some(b => { b.click(); mark(); return first; })) { on?.click(); mark(); } }
   if (badge) badges.push(mark);
   const scene = el.querySelector('.af-scene');
-  if (scene) { partWatch = partWatch || new MutationObserver(() => partWatch.marks.forEach(f => f())); (partWatch.marks = partWatch.marks || []).push(mark); partWatch.observe(scene, { childList: true }); }
+  const redrawn = scene || (tabs.length && el.querySelector('.body'));
+  if (redrawn) { partWatch = partWatch || new MutationObserver(() => partWatch.marks.forEach(f => f())); (partWatch.marks = partWatch.marks || []).push(mark); partWatch.observe(redrawn, { childList: true }); }
+  return () => first || el;
 }
 let badges = [];
 addEventListener('resize', () => badges.forEach(f => f()), { passive: true });
@@ -158,7 +186,7 @@ function clearPoint() {
   document.querySelectorAll('.tv-line').forEach(e => e.classList.remove('tv-line'));
   document.querySelectorAll('[data-tv-mark]').forEach(e => delete e.dataset.tvMark);
   document.querySelectorAll('.tv-jumps').forEach(e => e.remove());
-  nowEl = focusEl = null; scheduleBack();
+  nowEl = focus = null; scheduleBack();
 }
 function findTarget(sec, t) {
   if (!t) return null;
@@ -183,7 +211,7 @@ function pointAt(targetOrList) {
     if (!el) continue;
     el.classList.add('tv-now');
     if (el.tagName === 'DETAILS' && !el.open) el.open = true;
-    let focus = el;
+    let at = () => el;
     let markEl = target.type === 'code' ? (el.querySelector('.hd') || el) : el;
     if (target.lines && target.type === 'code') {
       const [lo, hi] = target.lines;
@@ -192,16 +220,16 @@ function pointAt(targetOrList) {
         return n >= lo && n <= hi;
       });
       hit.forEach(ln => ln.classList.add('tv-line'));
-      if (hit.length) { focus = hit[0]; markEl = hit[0]; }
+      if (hit.length) { at = () => hit[0]; markEl = hit[0]; }
     }
     const numbered = multi && target.parts && target.type === 'fig'; // 編號直接放在那個部分旁邊
-    if (target.parts) { showParts(el, target.parts, numbered && String(i + 1)); focus = el.querySelector('.tv-part') || el; }
-    if (target.step) showStep(el.querySelector('.af-fig'), target);
+    if (target.step) showStep(el.querySelector('.af-fig'), target); // 先換步，才標得到那一步的東西
+    if (target.parts) at = showParts(el, target.parts, numbered && String(i + 1));
     if (multi && !numbered) {
       const mark = String(i + 1); // 圓底由 CSS 畫，① 縮在圓底裡會看不清楚
       markEl.dataset.tvMark = markEl.dataset.tvMark ? `${markEl.dataset.tvMark} ${mark}` : mark;
     }
-    resolved.push({ target, el, focus, i });
+    resolved.push({ target, el, at, i });
   }
   if (!resolved.length) return;
   if (multi) {
@@ -215,27 +243,30 @@ function pointAt(targetOrList) {
       b.className = 'tq-btn tv-jump';
       b.textContent = pointLabel(item.target, item.i);
       b.addEventListener('click', () => {
-        nowEl = item.el; focusEl = item.focus;
-        scrollToEl(item.focus);
+        nowEl = item.el; focus = item.at;
+        scrollToEl(focusNow());
         back.hidden = true;
       });
       bar.append(b);
     }
-    body.append(bar);
-    body.scrollTop = body.scrollHeight;
+    if (card) { card.el.before(bar); showCard(); } // 等作答時，題目要留在眼前
+    else { body.append(bar); body.scrollTop = body.scrollHeight; }
   }
-  nowEl = resolved[0].el; focusEl = resolved[0].focus;
-  if (Date.now() - userScrollAt >= 6000 && !inView(focusEl)) scrollToEl(focusEl);
+  nowEl = resolved[0].el; focus = resolved[0].at;
+  if (Date.now() - userScrollAt >= 6000 && !inView(focusNow())) scrollToEl(focusNow());
   scheduleBack();
 }
 const SCROLL_KEYS = new Set(['PageUp', 'PageDown', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ' ', 'Home', 'End']);
-const markScroll = () => { if (Date.now() - userScrollAt > 1000) client?.log('讀者捲動頁面'); userScrollAt = Date.now(); };
+const markScroll = ev => {
+  if (ev?.target?.closest?.('.tv')) return; // 捲面板不算捲走正文
+  if (Date.now() - userScrollAt > 1000) client?.log('讀者捲動頁面'); userScrollAt = Date.now(); };
 addEventListener('wheel', markScroll, { passive: true });
 addEventListener('touchmove', markScroll, { passive: true });
-addEventListener('keydown', ev => { if (ev.target?.tagName !== 'INPUT' && SCROLL_KEYS.has(ev.key)) markScroll(); });
+addEventListener('keydown', ev => { if (ev.target?.tagName !== 'INPUT' && SCROLL_KEYS.has(ev.key) && !(ev.key === ' ' && ev.target?.closest?.('button, summary'))) markScroll(ev); });
+addEventListener('click', ev => { if (ev.target?.closest?.('a[href^="#"]')) markScroll(ev); }); // 從目錄跳到別節
 addEventListener('scroll', scheduleBack, { passive: true });
 addEventListener('resize', scheduleBack, { passive: true });
-back.addEventListener('click', () => { if (focusEl) scrollToEl(focusEl); back.hidden = true; });
+back.addEventListener('click', () => { if (nowEl) scrollToEl(focusNow()); back.hidden = true; });
 
 let card = null, where = null, claudeLessonId = null;
 let finishClaudeLesson = null;
@@ -258,6 +289,7 @@ function dismissCard() {
   }
   card = null;
 }
+const showCard = () => { if (card) body.scrollTop += card.el.getBoundingClientRect().top - body.getBoundingClientRect().top - 8; }; // 從題目開頭看起
 function showQuestion(q) {
   if ((card && card.q.question_id === q.question_id) || body.querySelector(`[data-qid="${q.question_id}"]`)) return;
   if (isClaude && card) dismissCard();
@@ -281,8 +313,7 @@ function showQuestion(q) {
       note(e.message, 'err'); if (!el.dataset.done) el.querySelectorAll('.tq-opt').forEach(x => { x.disabled = false; });
     }
   }));
-  body.append(el); body.scrollTop += el.getBoundingClientRect().top - body.getBoundingClientRect().top - 8; // 從題目開頭看起
-  card = { q, el };
+  body.append(el); card = { q, el }; showCard();
 }
 function showGrade(r) {
   if (!card || card.q.question_id !== r.question_id) return;
@@ -322,8 +353,9 @@ function render({ state, detail }) {
   // 面板收起時課還在進行，按鈕要看得出麥克風有沒有開
   opener.textContent = { live: '● 上課中，打開面板', connecting: '家教連線中', paused: '家教已暫停，打開面板', error: '家教出了問題，打開面板' }[state] || '語音家教';
   if (state === 'error') {
-    clearPoint(); note(detail, 'err');
+    clearPoint();
     if (!client?.id) { dismissCard(); P.endLive(); if (where) pick.value = where; }
+    note(detail, 'err');
   }
   if (state === 'paused' || state === 'error') mic.release(); // 暫停時不佔用麥克風
 }
@@ -355,7 +387,7 @@ const handlers = {
     if (where === l.section.n) return;
     where = l.section.n; talk = null; clearPoint();
     note(`第 ${l.section.n} 節：${l.section.title}`);
-    document.getElementById('s' + l.section.n)?.scrollIntoView({ behavior: 'smooth' });
+    document.getElementById('s' + l.section.n)?.scrollIntoView({ behavior: reduced() ? 'instant' : 'smooth' });
   },
   question: showQuestion, graded: showGrade, section() { card = null; }, point: pointAt,
   me: t => caption('me', t), tutor: t => caption('ai', t), turn() { talk = null; },
@@ -392,7 +424,7 @@ btn.stop.addEventListener('click', () => {
   client.stop().catch(e => (client.id ? note(e.message, 'err') : client.fail(e.message)));
 });
 say.addEventListener('submit', ev => { ev.preventDefault(); const i = say.querySelector('input'); const t = i.value.trim(); if (t) client.type(t); i.value = ''; });
-opener.addEventListener('click', () => { panel.hidden = false; opener.hidden = true; reflow('tv-on', true); scheduleBack(); ([...panel.querySelectorAll('.tv-ft button')].find(b => b.offsetParent) || $('.tv-x')).focus(); });
+opener.addEventListener('click', () => { panel.hidden = false; opener.hidden = true; reflow('tv-on', true); scheduleBack(); showCard(); ([...panel.querySelectorAll('.tv-ft button')].find(b => b.offsetParent) || $('.tv-x')).focus(); });
 $('.tv-x').addEventListener('click', () => { panel.hidden = true; opener.hidden = false; reflow('tv-on', false); scheduleBack(); opener.focus(); });
 
 if (isClaude) {
@@ -420,7 +452,9 @@ if (isClaude) {
     dismissCard();
     st.textContent = '已結束';
     syncClaudeControls();
+    reflow('tv-live', false); // 正文的題目放回來
     note(info?.file ? `筆記已存：${info.file}` : '已結束。');
+    if (info?.wip) note(info.review_only ? `還有待複習的節，下次從第 ${info.resume} 節複習。` : `還沒上完，下次從第 ${info.resume} 節接著上。`);
   };
   const setClaudeSection = (sec, instant) => {
     if (!sec) return;
@@ -446,6 +480,12 @@ if (isClaude) {
     a.href = href; a.textContent = ev.title || ev.page;
     body.scrollTop = body.scrollHeight;
   };
+  // 面板收起時，按鈕要看得出有題目在等、或已經斷線
+  new MutationObserver(() => {
+    const t = st.textContent, bad = /中斷/.test(t);
+    st.classList.toggle('err', bad);
+    opener.textContent = bad ? `${t.split('，')[0]}，打開面板` : claudeEnded ? '已下課，打開面板' : movedText ? `${movedText}，打開面板` : card ? '● 有一題等你作答，打開面板' : claudeLessonId ? '● 上課中，打開面板' : '語音上課';
+  }).observe(st, { childList: true, characterData: true, subtree: true });
   const es = new EventSource('/api/tutor/events');
   es.addEventListener('open', () => {
     if (claudeEnded) st.textContent = '已結束';
@@ -459,7 +499,8 @@ if (isClaude) {
     let ev;
     try { ev = JSON.parse(e.data); } catch { return; }
     if (ev.type === 'idle') { // 服務重開過，原本的課已經不在
-      if (claudeLessonId && !claudeEnded) { finishClaudeLesson(); st.textContent = '課堂已中斷'; note('本機服務重新啟動過，這堂課已經結束。請對家教說「開始學習」接著上。', 'err'); }
+      if (claudeLessonId && !claudeEnded) { finishClaudeLesson(); st.textContent = '課堂已中斷'; note('本機服務重新啟動過，這堂課已經結束。服務正常關閉時，上課筆記會先存好。請對家教說「開始學習」接著上。', 'err'); }
+      else if (!claudeLessonId && !body.childElementCount) note('還沒有開始上課。請對 Claude Code 或 Antigravity 說「開始學習」。');
       return;
     }
     if (ev.bank && ev.bank !== bank) { if (ev.type === 'start') showElsewhere(ev); return; }
@@ -471,7 +512,7 @@ if (isClaude) {
       claudeLessonId = l.id; claudeEnded = false;
       syncClaudeControls();
     }
-    if (claudeLessonId) reflow('tv-live', true);
+    if (claudeLessonId && !l?.ended) reflow('tv-live', true);
     if (l?.records && !l.ended) P.setLive(bank, l.records);
     if (ev.type === 'start') {
       setClaudeSection(l?.section, !!ev.replay);
@@ -504,7 +545,7 @@ if (isClaude) {
   opener.click();
 } else {
   navigator.mediaDevices?.addEventListener('devicechange', setDuplex);
-  addEventListener('beforeunload', ev => { if (client && ['connecting', 'live', 'paused'].includes(client.state)) ev.preventDefault(); }); // 離開會丟掉還沒存的筆記
+  addEventListener('beforeunload', ev => { if (client && (['connecting', 'live', 'paused'].includes(client.state) || (client.state === 'error' && client.id))) ev.preventDefault(); }); // 離開會丟掉還沒存的筆記
   render({ state: 'idle' });
   if (status.mock) note('示範模式：假的模型，只有字幕，沒有聲音。用來試出題和作答的流程。');
   else if (!status.hasKey) { btn.start.disabled = true; $('.tv-st').textContent = '還不能開始'; note('還沒有金鑰。請把 tutor/.env.example 複製成 tutor/.env，填好後重新啟動服務。', 'err'); }

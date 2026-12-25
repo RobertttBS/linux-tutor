@@ -94,6 +94,7 @@ async function startMock(opts = {}) {
       }
       if (/停|記錄|先到這|save|wrap/i.test(text)) { speak('（示範）好，今天先到這裡。'); return call('end_session', { summary: '（示範）中途停下。', takeaways: [] }); }
       const k = text.trim().toUpperCase();
+      if (q && /不確定|不知道/.test(text)) return call('submit_answer', { question_id: q, choice: 'unsure' });
       if (q && /^[A-D]$/.test(k)) return call('submit_answer', { question_id: q, choice: k });
       speak('（示範）我聽到了。你可以回答 A 到 D，或說「先到這裡」。'); turn();
     };

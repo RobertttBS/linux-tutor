@@ -193,10 +193,14 @@ test('用喇叭時，家教講話期間只送靜音；戴耳機或按插話就�
   assert.equal(await sent(), 'EjRW');
   r.speaker.busy = true; assert.equal(await sent(), 'AAAA');
   r.client.duplex = true; assert.equal(await sent(), 'EjRW'); r.client.duplex = false;
+  c.speak('講到一半'); await new Promise(x => setTimeout(x, 20));
   const n = r.speaker.played; r.client.hush(); r.speaker.busy = false;
   c.speak('剩下的話'); await new Promise(x => setTimeout(x, 20));
   assert.equal(r.speaker.played, n); assert.equal(await sent(), 'EjRW');
   c.turn(); c.speak('下一輪'); await new Promise(x => setTimeout(x, 20)); assert.equal(r.speaker.played, n + 1);
+  // 這一輪已經說完、只剩餘音時按插話，下一輪照常播
+  c.turn(); await new Promise(x => setTimeout(x, 20)); r.client.hush();
+  c.speak('再下一輪'); await new Promise(x => setTimeout(x, 20)); assert.equal(r.speaker.played, n + 2);
 });
 
 test('只標示沒開口就結束時，會請家教接著講', async t => {

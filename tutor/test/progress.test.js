@@ -286,3 +286,28 @@ test('CLI：上課中的 progress 列出各節狀態；接續到確認完的節�
   const again = (await r.cli('ask', 'confirm')).stderr;
   assert.match(again, /claude\.js next/); assert.doesNotMatch(again, /next_section/);
 });
+
+test('複習一節：以前學過的節標出來，全部學過就請家教下課；使用者按了結束，等待中的指令會知道', async t => {
+  const r = await rig(t, [A]), { sections } = require('./fixture').makeBank(A);
+  for (const s of sections) await r.post('mark', { bank: A, n: s.n, status: s.n === 2 ? 'review' : 'passed', by: 'manual' });
+  await r.cli('start', '2-4', '2');
+  assert.match((await r.cli('status')).stdout, /1:學過（以前）|2:待複習（以前）/);
+  const id = (await r.replay())[0].lesson.id;
+  await r.post('tool', { id, name: 'show_question', args: { kind: 'confirm', skip_probe: true } });
+  const o = sections[1].confirm[0].options, i = o.findIndex(x => x.correct);
+  const out = JSON.parse((await r.cli('answer', 'ABC'[i], o[i].text)).stdout);
+  assert.match(out.next_step, /每一節都學過了.*claude\.js end/); assert.doesNotMatch(out.directive, /next_section/);
+
+  await r.cli('goto', '3');
+  const waiting = r.called('wait'), wait = r.cli('ask', 'probe', '--wait'); await waiting;
+  await r.post('end', { id });
+  assert.match(JSON.parse((await wait).stdout).next_step, /使用者在頁面按了「結束並存筆記」/);
+});
+
+test('下課說的「接著上」和下次開場的建議是同一節', async t => {
+  const r = await rig(t, [A]);
+  await r.cli('start', '2-4', '3'); await r.cli('ask', 'probe');
+  const end = (await r.cli('end')).stdout.match(/start (2-4 \d)/)[1];
+  assert.equal(end, '2-4 3');
+  assert.ok((await r.cli('progress')).stdout.includes(`start ${end}\n`));
+});

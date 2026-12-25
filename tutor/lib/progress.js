@@ -15,7 +15,7 @@ function readMarks(dir) {
   try { text = fs.readFileSync(path.join(dir, MARKS), 'utf8'); } catch (e) { if (e.code === 'ENOENT') return {}; throw e; }
   let marks;
   try { marks = JSON.parse(text); } catch { /* 下面一起報錯 */ }
-  if (!marks || typeof marks !== 'object' || Array.isArray(marks)) throw new Error(`${path.join(dir, MARKS)} 不是正確的 JSON，請修好或移走它`);
+  if (!marks || typeof marks !== 'object' || Array.isArray(marks)) throw Object.assign(new Error(`${path.join(dir, MARKS)} 不是正確的 JSON，請修好或移走它`), { expose: true });
   return marks;
 }
 function writeMarks(dir, marks) {
@@ -84,7 +84,7 @@ function readProgress({ dir, repo }) {
     // 以前通過或待複習的，不因為後來跳過或沒上到就退回
     for (const [n, s] of sections) if (!(['passed', 'review'].includes(x.sections.get(n)) && (s === 'open' || s === 'skipped'))) x.sections.set(n, s);
     for (const n of ticked) x.ticked.set(n, mtime);
-    x.at = at;
+    x.at = at; x.from = Math.min(...sections.keys()); // 最近一堂課從哪一節開始
     out.delete(page); out.set(page, x);
   }
   // 頁面上標的。下課時會清掉這堂課確認過的節，所以留下來的都比筆記新；只有之後在筆記打勾的例外
@@ -104,7 +104,7 @@ function readProgress({ dir, repo }) {
     .filter(x => x.noted || [...x.sections.values()].some(s => s !== 'open')).map(x => {
       const left = [];
       for (let n = 1; n <= x.total; n++) if (x.sections.get(n) !== 'passed') left.push({ n, status: x.sections.get(n) || 'open' });
-      return { lesson: x.lesson, at: x.at, total: x.total, sections: x.sections, left };
+      return { lesson: x.lesson, at: x.at, from: x.from || 1, total: x.total, sections: x.sections, left };
     });
 }
 const leftText = left => Object.keys(LABEL).map(s => [s, left.filter(x => x.status === s).map(x => x.n)]).filter(([, ns]) => ns.length)
@@ -113,12 +113,15 @@ const leftText = left => Object.keys(LABEL).map(s => [s, left.filter(x => x.stat
 /** 下次從哪一節接著上：先上還沒上過的，都上過了才回去複習 */
 const resumeAt = left => (left.find(x => x.status !== 'review') || left[0])?.n;
 
+/** 和下課時說的一致：先接最近那堂課的範圍，都好了才回頭補前面的 */
+const resumeFrom = p => resumeAt(p.left.filter(x => x.n >= p.from)) ?? resumeAt(p.left);
+
 /** 最多 2 個建議。active 是還沒下課的那一堂：{ bank, section } */
 function suggest(progress, active, repo) {
   const all = listLessons(repo), done = new Set(progress.filter(p => !p.left.length).map(p => p.lesson.id));
   const out = [], used = new Set();
   const add = (lesson, what, n) => { if (lesson && !used.has(lesson.id)) { used.add(lesson.id); out.push({ text: `${what}：${lessonName(lesson)}`, args: `${lessonCode(lesson)}${n ? ` ${n}` : ''}`, id: lesson.id, n: n || 1 }); } };
-  const makeUp = p => add(p.lesson, leftText(p.left), resumeAt(p.left));
+  const makeUp = p => add(p.lesson, leftText(p.left), resumeFrom(p));
   const activeLesson = active && all.find(l => l.id === active.bank);
   if (activeLesson) add(activeLesson, `還沒下課，接續第 ${active.section} 節`);
   if (activeLesson) Object.assign(out[0], { n: active.section });

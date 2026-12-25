@@ -48,7 +48,7 @@ function renderNote({ lesson, page, summary, takeaways = [], before, now = new D
     if (!r.probe && !r.confirm.length) continue;
     L.push(`## ${r.n}. ${r.title}`, '', conclusion(page.sections[r.n - 1]), '');
     if (r.probe) L.push(`- **一開始的想法**：${r.probe.text}`);
-    r.confirm.forEach((c, i) => L.push(`- **確認題 ${i + 1}**：${c.question}`, `  - 我選「${c.text}」，${c.correct ? '答對。' : `沒答對${c.misconception ? `。誤解：${c.misconception}` : ''}。`}`));
+    r.confirm.forEach((c, i) => L.push(`- **確認題 ${i + 1}**：${c.question}`, `  - 我選「${c.text}」，${c.correct ? '答對。' : !c.choice ? '看了講解。' : `沒答對${c.misconception ? `。誤解：${c.misconception}` : ''}。`}`));
     L.push('');
   }
   return L.join('\n').replace(/\n{3,}/g, '\n\n').trimEnd() + '\n';

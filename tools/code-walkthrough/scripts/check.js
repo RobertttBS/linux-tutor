@@ -131,8 +131,9 @@ function checkPage(file) {
   if (stale > 3) errs.push(`stale: ${stale} embedded source lines differ in total — regenerate the page`);
   const C = D.meta.config;
   if (C) {
-    if (!fs.existsSync(C.path)) warns.push(`.config not found, greying not re-checked: ${C.path}`);
-    else if (sha1(C.path) !== C.hash) errs.push(`stale: ${C.path} changed since the page was generated — regenerate (greyed #if blocks may differ)`);
+    const cfgPath = path.resolve(__dirname, '..', '..', '..', C.path);
+    if (!fs.existsSync(cfgPath)) warns.push(`.config not found, greying not re-checked: ${C.path}`);
+    else if (sha1(cfgPath) !== C.hash) errs.push(`stale: ${C.path} changed since the page was generated — regenerate (greyed #if blocks may differ)`);
   }
 
   const cnt = D.meta.count || { run: D.steps.filter(s => s.exec === 'run').length };

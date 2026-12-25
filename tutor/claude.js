@@ -15,7 +15,7 @@ const POINT_USAGE = `用法：node tutor/claude.js point <區塊>[:<位置>] …
   程式碼：3:65 或 3:65-70（行號）
   動畫：4:3（停在第 3 步）、4:2-4（從第 2 步自動走到第 4 步）、4:+（下一步）、4:-（上一步）
   其他圖：5:ring_tail（標出圖上有這個字的部分）`;
-const STATUS_LABEL = { open: '未完成', passed: '通過', review: '待複習', skipped: '跳過' };
+const STATUS_LABEL = { open: '未完成', passed: '學過', review: '待複習', skipped: '跳過' };
 const CIRCLED = ['①', '②', '③'];
 const TYPE_LABEL = { p: '段落', code: '程式碼', fig: '圖表', aside: '補充', conclude: '結果' };
 const WAIT_LIMIT_MS = 15 * 60 * 1000;
@@ -25,6 +25,7 @@ const ASK_NEXT = '（給家教，不要唸）下一步：在背景執行 node tu
 const CONFIRM_NEXT = '先在背景執行 node tutor/claude.js ask confirm --wait，再開口。同一輪講完重點，最後唸 next_question 的題目。不要另外問問題，也不要停下來問「清楚嗎」。';
 const SECTION_NEXT = '執行 node tutor/claude.js next，再在背景執行 node tutor/claude.js ask probe --wait，然後開口：先回應這一題，再帶到新的一節和它的探底題。不要另外問問題。';
 const LAST_NEXT = '這是最後一節。執行 node tutor/claude.js end 存筆記，再回應這一題並收尾。';
+const ALL_NEXT = '這一回的每一節都學過了，不用再往下。執行 node tutor/claude.js end 存筆記，再回應這一題並收尾。使用者說還想看別節時，才用 start 開那一節。';
 const UPCOMING_NOTE = '（給家教）這一節的下一題。出題時才唸；在那之前不要說出題目，也不要暗示答案。';
 const KNOWN_CMDS = new Set(['progress', 'list', 'start', 'point', 'ask', 'wait', 'answer', 'next', 'goto', 'end', 'defer', 'status']);
 
@@ -162,8 +163,14 @@ function fmtTime(iso) {
   return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 }
 
-function fmtRecords(records = []) {
-  return records.map(r => `${r.n}:${STATUS_LABEL[r.status] || r.status}`).join('  ');
+/** 這堂課的狀態，加上以前學過的節 */
+function fmtRecords(records = [], bank) {
+  let before; // 進度檔壞掉時，照樣印這堂課的
+  try { before = readProgress({ dir: notesDir }).find(p => p.lesson.id === bank)?.sections; } catch { /* 忽略 */ }
+  return records.map(r => {
+    const old = ['open', 'skipped'].includes(r.status) && ['passed', 'review'].includes(before?.get(r.n)) ? before.get(r.n) : null;
+    return `${r.n}:${old ? `${STATUS_LABEL[old]}（以前）` : STATUS_LABEL[r.status] || r.status}`;
+  }).join('  ');
 }
 
 function printQuestion(q, write = console.log) {
@@ -191,12 +198,19 @@ function animHint(bankId, n, pointed) {
   const k = blocks.findIndex(b => b.type === 'fig' && b.fig.type === 'anim') + 1;
   return k ? `想用動畫講時，開口前可以改跑一次 node tutor/claude.js point ${k}:<步>。` : '';
 }
+/** 這一回是不是每一節都學過了（以前的也算） */
+async function allPassed(bank) {
+  const j = await fetch(`${BASE}/api/tutor/progress`).then(r => r.json()).catch(() => ({}));
+  return loadBank(bank).sections.every(s => j.progress?.[bank]?.[s.n] === 'passed');
+}
 /** 作答結果加上「現在該做什麼」 */
-function printAnswer(result, { bank, section }) {
+async function printAnswer(result, { bank, section }) {
   const last = section.n === loadBank(bank).sections.length;
   const { pointed, reader_view, ...rest } = result;
-  const marks = pointed?.map((p, i) => (pointed.length > 1 ? CIRCLED[i] : '') + pointName(p));
-  const todo = rest.next_question ? CONFIRM_NEXT : last ? LAST_NEXT : SECTION_NEXT;
+  const all = !last && !rest.next_question && await allPassed(bank);
+  if (all && rest.directive) rest.directive = rest.directive.replace('接著呼叫 next_section。', '');
+  const marks = pointed?.map((p, i) => (pointed.length > 1 ? CIRCLED[i] : '') + pointName(p) + (p.held ? `（畫面沒有跳，讀者停在第 ${p.held} 步；可以請他按「跳到家教講的第 ${p.step} 步」）` : ''));
+  const todo = rest.next_question ? CONFIRM_NEXT : last ? LAST_NEXT : all ? ALL_NEXT : SECTION_NEXT;
   const next_step = `使用者正在等你開口。${marks ? `頁面已經標好 ${marks.join('、')}，不用再跑 point。${animHint(bank, section.n, pointed)}` : rest.next_question ? '開口前最多先跑一次 point。' : ''}${todo}`;
   console.log(JSON.stringify({ ...rest, ...(marks && { pointed: marks }), ...(reader_view && { reader_view: `${readerText(reader_view)}。先從他看的那一步講起。` }), ...(rest.next_question && { next_question_note: UPCOMING_NOTE }), next_step }, null, 2));
 }
@@ -209,6 +223,10 @@ async function waitAnswer(lesson, question_id) {
     if (remain <= 0) return console.log(JSON.stringify({ waiting: true }, null, 2));
     const result = await post('wait', { id, question_id, timeout_ms: Math.min(90000, Math.max(1, remain)) });
     if (result.waiting) continue;
+    if (result.cancelled) {
+      const now = await readReplay();
+      if (now?.id === id && now.ended?.by_reader) result.next_step = `使用者在頁面按了「結束並存筆記」，筆記已存：${now.ended.file}。用一句話收尾，再問要不要接著上。`;
+    }
     if (result.cancelled || result.already_delivered) return console.log(JSON.stringify(result, null, 2));
     return printAnswer(result, lesson);
   }
@@ -228,7 +246,7 @@ async function printProgress() {
   const replay = up ? await readReplay() : null;
   const active = replay && !replay.ended ? { bank: replay.bank, section: replay.section.n } : null;
   const progress = readProgress({ dir: notesDir });
-  if (active) console.log(`正在上：${nameOf(replay.bank)}，目前第 ${replay.section.n} 節。各節狀態：${fmtRecords(replay.records)}`);
+  if (active) console.log(`正在上：${nameOf(replay.bank)}，目前第 ${replay.section.n} 節。各節狀態：${fmtRecords(replay.records, replay.bank)}`);
   if (!progress.length) { if (!active) console.log('還沒有學習紀錄，這是第一次上課，或之前沒有下課存筆記。'); }
   else {
     console.log(`有紀錄的有 ${progress.length} 回，其中 ${progress.filter(p => !p.left.length).length} 回全部完成。最近的在前：`);
@@ -291,7 +309,7 @@ async function main([cmd, ...args]) {
         console.log(`接續 ${fmtTime(existing.started_at)} 開始的課堂（ID：${existing.id}）`);
         console.log(`這堂課：${nameOf(bankId)}`);
         console.log(`頁面：http://localhost:${port}/${bank.page}?tutor=claude`);
-        console.log(`各節狀態：${fmtRecords(existing.records)}`);
+        console.log(`各節狀態：${fmtRecords(existing.records, bankId)}`);
         if (section != null) {
           const { result, lesson } = await post('tool', { id: existing.id, name: 'goto_section', args: { section } });
           if (result?.error) die(result.error);
@@ -427,7 +445,7 @@ async function main([cmd, ...args]) {
       }
       const { result } = await post('tool', { id: lesson.id, name: 'submit_answer', args: { question_id: lesson.pending.question_id, choice } });
       if (result?.error) die(result.error);
-      printAnswer(result, lesson);
+      await printAnswer(result, lesson);
       break;
     }
     case 'next': {
@@ -510,7 +528,7 @@ async function main([cmd, ...args]) {
       console.log(`課堂 ID：${lesson.id}`);
       console.log(`這堂課：${nameOf(lesson.bank)}`);
       console.log(`目前：第 ${lesson.section.n} 節「${lesson.section.title}」`);
-      console.log(`各節狀態：${fmtRecords(lesson.records)}`);
+      console.log(`各節狀態：${fmtRecords(lesson.records, lesson.bank)}`);
       if (lesson.pending) {
         console.log('等待中的題目：');
         printQuestion(lesson.pending);

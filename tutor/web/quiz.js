@@ -97,7 +97,7 @@ function build(s, sec, next) {
     box2.querySelectorAll('.tq-opt')[r].classList.add('ok');
     out(box2).innerHTML = `<div class="tq-fb no">${wrong(o)}</div><div class="tq-fb"><p><b>答案是 ${KEYS[r]}。</b>${fmt(q2.options[r].why)}</p></div><a class="tq-btn" href="#s${s.n}">回到本節開頭再看一次</a> <button type="button" class="tq-btn">重做這兩題</button> ${go}`;
     // 進度先留著「待複習」，重做答對才會變成「學過」
-    out(box2).querySelector('button').addEventListener('click', () => { delete saved[q1.id]; delete saved[q2.id]; save(); location.hash = `#q-${q1.id}`; location.reload(); });
+    out(box2).querySelector('button').addEventListener('click', () => { delete saved[q1.id]; delete saved[q2.id]; save(); location.hash = `#q-${q1.id}`; try { sessionStorage.setItem('tutor:focus', `q-${q1.id}`); } catch (e) { /* 只是少了焦點 */ } location.reload(); });
   }
   if (pickOf(q1) != null) {
     show1(pickOf(q1));
@@ -115,8 +115,8 @@ function summary() {
   if (!recap) return;
   recap.querySelector('.tq-sum')?.remove();
   const pass = st.filter(x => x === 'passed').length;
-  const list = k => active.filter((_, i) => st[i] === k).map(({ s }) => `<a href="#s${s.n}">${s.n}. ${esc(s.title)}</a>`).join('、');
-  const el = node(`<div class="tq-sum"><p><b>${pass} / ${st.length} 節學過</b></p>${st.includes('review') ? `<p>待複習：${list('review')}</p>` : ''}${st.includes('open') ? `<p>沒學過：${list('open')}</p>` : ''}<p><a class="tq-btn" href="${ROOT}codestory/index.html">看全書進度</a> <button type="button" class="tq-btn quiet">清除這一回的作答</button></p></div>`);
+  const list = k => active.filter((_, i) => st[i] === k).map(({ s }) => `<li><a href="#s${s.n}">${s.n}. ${esc(s.title)}</a></li>`).join('');
+  const el = node(`<div class="tq-sum"><p><b>${pass} / ${st.length} 節學過</b></p>${st.includes('review') ? `<p>待複習：</p><ul>${list('review')}</ul>` : ''}${st.includes('open') ? `<p>沒學過：</p><ul>${list('open')}</ul>` : ''}<p><a class="tq-btn" href="${ROOT}codestory/index.html">看全書進度</a> <button type="button" class="tq-btn quiet">清除這一回的作答</button></p></div>`);
   el.querySelector('button').addEventListener('click', ev => {
     const b = ev.currentTarget; // 清掉就回不來，所以要按第二次才清
     if (!b.dataset.sure) { b.dataset.sure = '1'; b.textContent = '確定清除？再按一次'; setTimeout(() => { delete b.dataset.sure; b.textContent = '清除這一回的作答'; }, 5000); return; }
@@ -135,6 +135,11 @@ for (const s of bank.sections) {
 }
 active.forEach(({ s, sec }, i) => build(s, sec, active[i + 1] && active[i + 1].s));
 if (active.length) { summary(); P.onChange(summary); }
+try { // 重做題目要重新載入頁面，鍵盤的位置要回到那一題
+  const id = sessionStorage.getItem('tutor:focus');
+  sessionStorage.removeItem('tutor:focus');
+  if (id) document.getElementById(id)?.querySelector('.tq-opt')?.focus({ preventScroll: true });
+} catch (e) { /* 瀏覽器不給用 sessionStorage */ }
 
 // 語音家教只在自己電腦上：公開網站的網址不是 localhost，這一段完全不會執行
 if (['localhost', '127.0.0.1'].includes(location.hostname)) {

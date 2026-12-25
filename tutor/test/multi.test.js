@@ -166,7 +166,10 @@ test('API：previous 只在存了舊課堂時出現；非 remote 課堂不影響
   assert.equal(s1.previous, undefined);
   assert.equal((await r.post('start', { bank: C })).body.previous, undefined);
   assert.equal((await current(r)).id, s1.id);
-  const s2 = (await r.post('start', { bank: C, remote: true })).body; // 沒有作答也要存
+  const s0 = (await r.post('start', { bank: C, remote: true })).body; // 開錯回馬上換走，不留空的筆記
+  assert.equal(s0.previous, undefined); assert.deepEqual(r.notes(), []);
+  await r.post('start', { bank: A, remote: true }); await r.post('tool', { id: (await current(r)).id, name: 'show_question', args: { kind: 'probe' } });
+  const s2 = (await r.post('start', { bank: C, remote: true })).body; // 出過題就要存
   assert.deepEqual(s2.previous, { bank: A, file: r.notes()[0] });
   await r.post('end', { id: s2.id });
   assert.equal((await r.post('start', { bank: A, remote: true })).body.previous, undefined);

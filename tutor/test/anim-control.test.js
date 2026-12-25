@@ -155,7 +155,7 @@ test('依據是動畫旁白時，作答後自動停在那一步；讀者剛操�
     if (view) await r.post('viewing', { id, fig: FIG.id, step: view });
     await r.post('tool', { id, name: 'show_question', args: { kind: 'probe' } });
     const { result } = (await r.post('tool', { id, name: 'submit_answer', args: { question_id: 's2-probe', choice: 'A' } })).body;
-    assert.deepEqual(result.pointed, [{ block: 4, step: 4 }]);
+    assert.deepEqual(result.pointed, [{ block: 4, step: 4, ...(view && { held: view }) }]);
     return { result, point: (await r.replay()).find(e => e.name === 'point_at').result };
   };
   const a = await run();
@@ -180,6 +180,10 @@ test('CLI：point 的每種寫法、錯誤說明，以及讀者自己操作時�
   await point('4:5'); assert.match(await bad('4:+'), /最後一步/);
   await point('4:1'); assert.match(await bad('4:-'), /第 1 步/);
 
+  assert.match(await bad('4:2', '4:4'), /同一張動畫一次只能停在一步/);
+  // 讀者剛好停在要講的那一步：不算搶畫面，之後的「下一步」從那裡接著走
+  await r.post('viewing', { id, fig: FIG.id, step: 2 });
+  assert.match(await point('4:2-4'), /^已標示〔4〕（第 2–4 步）/); assert.match(await point('4:+'), /第 5 步/);
   await r.post('viewing', { id, fig: FIG.id, step: 2 });
   assert.match(await point('4:5'), /讀者正在自己操作〔4〕的動畫（停在第 2 步），畫面沒有跳。.*「跳到家教講的第 5 步」/);
   assert.match(ok(await r.cli('status')), /讀者自己把〔4〕的動畫停在第 2 步/);
