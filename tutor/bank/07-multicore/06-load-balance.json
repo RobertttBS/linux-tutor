@@ -1,0 +1,635 @@
+{
+  "page": "codestory/07-multicore/06-load-balance.html",
+  "title": "照硬體拓撲分層搬移",
+  "vocab": [
+    "Linux",
+    "kernel",
+    "load balance",
+    "sched_domain",
+    "sched_group",
+    "SMT",
+    "CLS",
+    "MC",
+    "PKG",
+    "NUMA",
+    "LLC",
+    "imbalance_pct",
+    "cache_nice_tries",
+    "new idle",
+    "nohz idle",
+    "tick",
+    "softirq",
+    "avg_idle",
+    "should_we_balance",
+    "can_migrate_task",
+    "migration_cost",
+    "nr_balance_failed",
+    "active balance",
+    "stopper",
+    "detach_tasks",
+    "attach_tasks",
+    "TASK_ON_RQ_MIGRATING",
+    "affinity",
+    "static key",
+    "cache",
+    "拓撲",
+    "小組",
+    "偏好",
+    "佔比"
+  ],
+  "sections": [
+    {
+      "n": 1,
+      "title": "把硬體拓撲變成幾層平衡範圍",
+      "probe": {
+        "id": "s1-probe",
+        "q": "一顆實體核心有兩個 thread，在 Linux 裡算成兩顆 CPU。一個 task 從其中一顆搬到另一顆，原本留在 cache 裡的資料還用得到嗎？",
+        "options": [
+          {
+            "text": "用不到，換了 CPU 就要全部重新載入",
+            "level": "misconception",
+            "reply": "換到別顆核心時，確實有些要重新載入。往下讀時看，這兩個 thread 之間共用了什麼？"
+          },
+          {
+            "text": "還用得到，兩個 thread 共用核心的 cache",
+            "level": "solid",
+            "reply": "對。往下讀時留意：如果搬到更遠的地方，情況會怎麼變？kernel 又怎麼表達這種差別？"
+          },
+          {
+            "text": "只剩最後一級的還在，L1 和 L2 用不到",
+            "level": "partial",
+            "reply": "這是搬到同一塊 LLC 的另一顆核心時的情況。往下讀時比較一下，同一顆核心的兩個 thread 有什麼不同？"
+          },
+          {
+            "text": "不確定",
+            "level": "unsure",
+            "reply": "先想：cache 是跟著 thread，還是跟著實體核心？這兩個 thread 在同一顆核心裡。"
+          }
+        ],
+        "evidence": [
+          "兩個 SMT thread 共用整顆核心；同 LLC 的 CPU 之間搬 task 只丟 L1/L2",
+          "SMT 層門檻低（110）、cache_nice_tries=0：搬了沒損失。"
+        ]
+      },
+      "confirm": [
+        {
+          "id": "s1-c1",
+          "q": "一台機器有 8 顆 CPU，編號連續。每顆核心有 2 個 thread，每個 node 有 2 顆核心，共用一塊 LLC。沒有其他層。CPU0 在 MC 這一層做平衡時，比較的是什麼？",
+          "options": [
+            {
+              "text": "CPU0 和 CPU1",
+              "misconception": "把 SMT 層的比較當成 MC 層的",
+              "why": "這是最裡面那一層的比較。MC 層的範圍更大，比的東西也不同。"
+            },
+            {
+              "text": "CPU0–3 和 CPU4–7",
+              "misconception": "把 NUMA 層的比較當成 MC 層的",
+              "why": "CPU4–7 在另一個 node，不在 MC 這一層的範圍裡。"
+            },
+            {
+              "text": "CPU0–1 和 CPU2–3",
+              "correct": true,
+              "why": "MC 的範圍是 CPU0–3，裡面分成兩個小組，每組是一顆核心的兩個 thread。平衡比的是小組，不是單顆 CPU。"
+            },
+            {
+              "text": "CPU0、1、2、3 四顆各自比",
+              "misconception": "以為每層都是一顆一顆 CPU 互相比",
+              "why": "如果每層都看單顆 CPU，越外層成本就越高。這裡比較的單位會跟著變大。"
+            }
+          ],
+          "evidence": [
+            "SMT 比 0 和 1，MC 比 0–1 和 2–3，NUMA 比 0–3 和 4–7"
+          ]
+        },
+        {
+          "id": "s1-c2",
+          "q": "另一台機器有 16 顆 CPU、2 個 NUMA node。每個 node 是一塊 LLC，有 4 顆核心，每顆核心 2 個 thread，編號連續。沒有其他層。CPU0 在 NUMA 層比較哪些小組？",
+          "options": [
+            {
+              "text": "CPU0–7 和 CPU8–15",
+              "correct": true,
+              "why": "小組通常就是下一層的範圍。NUMA 層的下一層是 MC，範圍是整個 node，也就是 8 顆。"
+            },
+            {
+              "text": "CPU0–3 和 CPU4–7",
+              "misconception": "把 8 顆 CPU 那張圖的答案直接搬過來",
+              "why": "在這台機器上，CPU0–7 都屬於同一個 node，不會是 NUMA 層的兩邊。"
+            },
+            {
+              "text": "八顆核心，每顆核心一組",
+              "misconception": "以為每一層都用核心當比較單位",
+              "why": "用核心當小組的是 MC 這一層。越往外，小組越大。"
+            },
+            {
+              "text": "十六顆 CPU，每顆自成一組",
+              "misconception": "以為越外層就要看越多顆 CPU",
+              "why": "如果這樣做，最外層的成本會最高。分層就是為了讓外層看得更少。"
+            }
+          ],
+          "evidence": [
+            "小組（sched_group）通常就是下一層的範圍，不是單顆 CPU。"
+          ]
+        }
+      ],
+      "reteach": "想像公司分配人力。小組長只比組內的兩個人，部門主管只比兩個小組，總經理只比兩個部門。每個層級都不會點名所有員工。比喻到這裡為止：公司層級是人訂的，這裡的每一層都是照硬體共享了什麼來建。",
+      "deeper": {
+        "q": "為什麼 NUMA 層的 `cache_nice_tries` 比 MC 層大？",
+        "a": "跨 node 搬移的代價比較高，所以要失敗更多次，才肯搬 cache 還熱的 task。MC 是 1，NUMA 是 2。"
+      }
+    },
+    {
+      "n": 2,
+      "title": "決定什麼時候去平衡",
+      "probe": {
+        "id": "s2-probe",
+        "q": "一顆 CPU 閒著，為了省電停掉了 tick。這時別顆 CPU 上排了很多 task。如果沒有別的安排，它會自己去做定時平衡嗎？",
+        "options": [
+          {
+            "text": "會，閒著的 CPU 一直在檢查別人",
+            "level": "misconception",
+            "reply": "閒著的 CPU 多半停在省電的指令上，沒有在執行檢查。往下讀時看，定時平衡是由什麼觸發的？"
+          },
+          {
+            "text": "會，只是 tick 停了會晚一點",
+            "level": "partial",
+            "reply": "你注意到 tick 有影響。往下讀時想一下，tick 停掉以後，還有什麼會叫它去檢查？"
+          },
+          {
+            "text": "不會，沒有東西觸發它去檢查",
+            "level": "solid",
+            "reply": "對。往下讀時數一數：除了定時平衡，kernel 還準備了哪些時機？"
+          },
+          {
+            "text": "不確定",
+            "level": "unsure",
+            "reply": "先想：定時的工作要靠什麼知道時間到了？這顆 CPU 把那個東西停掉了嗎？"
+          }
+        ],
+        "evidence": [
+          "停了 tick 的 CPU 不會自己平衡。"
+        ]
+      },
+      "confirm": [
+        {
+          "id": "s2-c1",
+          "q": "有別的 CPU 超載。CPU1 的隊伍剛空，準備進 idle。它平均每次閒置 20 µs，而最內層平衡記錄到的成本是 50 µs。它會先去拉 task 嗎？",
+          "options": [
+            {
+              "text": "會，因為有別的 CPU 超載就該幫忙",
+              "misconception": "以為只要有人超載就值得去拉",
+              "why": "別人忙不代表 CPU1 就划算。它平均多久會有新工作，平衡又要花多久？"
+            },
+            {
+              "text": "會，因為 CPU1 閒著，成本不算什麼",
+              "misconception": "以為閒置的 CPU 做什麼都不花成本",
+              "why": "CPU1 平均很快就會有新工作。平衡做到一半，新工作就得等它。"
+            },
+            {
+              "text": "不會，因為 idle 之前不能拿別人的鎖",
+              "misconception": "以為快要 idle 的 CPU 不准做平衡",
+              "why": "快要 idle 正是一種平衡時機。這次不做是因為成本。"
+            },
+            {
+              "text": "不會，做平衡的時間比平均閒置還長",
+              "correct": true,
+              "why": "平均只閒 20 µs，平衡要花 50 µs。還沒做完，自己的工作多半就來了，所以直接進 idle。"
+            }
+          ],
+          "evidence": [
+            "這顆平均閒置的時間比平衡本身的成本還短，就不做。"
+          ]
+        },
+        {
+          "id": "s2-c2",
+          "q": "CPU1 平均每次閒置 2 ms，最內層平衡記錄到的成本是 50 µs。但整個系統目前沒有任何 CPU 被標成超載。隊伍剛空時，它會去拉 task 嗎？",
+          "options": [
+            {
+              "text": "會，因為 2 ms 遠大於 50 µs",
+              "misconception": "以為時間夠用就會去做",
+              "why": "時間確實夠，但還有另一個條件：要有東西值得拉。"
+            },
+            {
+              "text": "會，但只看同一顆核心的另一個 thread",
+              "misconception": "以為沒有超載時會縮小範圍再試",
+              "why": "條件不成立時會直接跳過，不會改成小範圍的版本。"
+            },
+            {
+              "text": "不會，沒有人超載，去找也多半沒收穫",
+              "correct": true,
+              "why": "兩個條件要都過：有人超載，而且閒置時間夠長。沒有人超載，掃描的成本就白花了。"
+            },
+            {
+              "text": "不會，因為 2 ms 太長，該交給定時平衡",
+              "misconception": "以為閒置時間越長越不該去拉",
+              "why": "方向相反。平均閒得越久，越有本錢先做一次平衡。"
+            }
+          ],
+          "evidence": [
+            "沒有任何 CPU 超載，或這顆平均閒置的時間比平衡本身的成本還短，就不做。"
+          ]
+        }
+      ],
+      "reteach": "想像你手邊剛好空下來，考慮要不要去隔壁部門找事做。走過去問一圈也要花時間。如果你的空檔通常比這還短，人還沒問完，自己的工作就來了。比喻到這裡為止：人憑感覺判斷，kernel 用的是自己量到的平均閒置時間和平衡成本。",
+      "deeper": {
+        "q": "停掉 tick 的 idle CPU 不會自己做定時平衡，那誰來處理？",
+        "a": "忙的 CPU 在 tick 裡發現需要時，挑一顆 idle CPU 送 IPI，由它替所有停掉 tick 的 CPU 做。"
+      }
+    },
+    {
+      "n": 3,
+      "title": "每一層只讓一顆 CPU 出手",
+      "probe": {
+        "id": "s3-probe",
+        "q": "定時平衡時，好幾顆 CPU 同時去搶最忙那條 rq 的鎖。那條 rq 所屬的 CPU 自己會受到什麼影響？",
+        "options": [
+          {
+            "text": "不受影響，搶鎖的是別顆 CPU",
+            "level": "misconception",
+            "reply": "搶鎖的確實是別人，但鎖只有一把。往下讀時想一下，這顆 CPU 換 task 時要不要用到它？"
+          },
+          {
+            "text": "變快，越多顆來拉，工作就越快減少",
+            "level": "partial",
+            "reply": "拉走工作確實有幫助。但往下讀時想一下，這些 CPU 是在分工，還是在做同一件事？"
+          },
+          {
+            "text": "變慢，它要換 task 時也得等這把鎖",
+            "level": "solid",
+            "reply": "對，來幫忙的人反而擋到它。往下讀時留意：kernel 怎樣讓來搶的 CPU 變少？"
+          },
+          {
+            "text": "不確定",
+            "level": "unsure",
+            "reply": "先回想第 1 回：一顆 CPU 要挑下一個 task 時，得先拿哪一把鎖？"
+          }
+        ],
+        "evidence": [
+          "8 顆都去掃全域統計、搶同一條最忙的 rq 鎖，7 份是浪費。"
+        ]
+      },
+      "confirm": [
+        {
+          "id": "s3-c1",
+          "q": "沒有 SMT 的機器，本地小組是 CPU0 到 CPU7，都允許參與平衡。CPU0、1、2 正忙，CPU3 和 CPU5 閒著，其他都忙。定時平衡到期時，由哪一顆出手？",
+          "options": [
+            {
+              "text": "CPU0，因為編號最小",
+              "misconception": "以為代表固定是第一顆，不管閒不閒",
+              "why": "CPU0 正忙。規則會先找有沒有更適合出手的 CPU。"
+            },
+            {
+              "text": "CPU3，它是第一顆閒著的",
+              "correct": true,
+              "why": "依順序找第一顆閒著的 CPU，找到的就是代表。CPU5 也閒，但排在後面，算出來不是自己就不做。"
+            },
+            {
+              "text": "CPU3 和 CPU5，閒著的都出手",
+              "misconception": "以為閒著的 CPU 都會參加",
+              "why": "這樣又會有兩顆做同一件事。規則只選出一顆。"
+            },
+            {
+              "text": "先搶到鎖的那一顆",
+              "misconception": "以為代表是用搶的決定",
+              "why": "每顆 CPU 用同樣的規則各自算，就會得到同一個答案，不需要搶鎖。"
+            }
+          ],
+          "evidence": [
+            "group 裡第一顆 idle 的 CPU 出手，都忙就由第一顆代表。",
+            "用每顆 CPU 都能獨立算出同樣結果的規則選代表，不需要鎖或訊息。"
+          ]
+        },
+        {
+          "id": "s3-c2",
+          "q": "同樣是沒有 SMT 的機器，本地小組是 CPU0 到 CPU7，都允許參與平衡。這次 8 顆全都在忙，CPU6 的定時平衡先到期。CPU6 會怎麼做？",
+          "options": [
+            {
+              "text": "算出代表是 CPU0，自己這次不做",
+              "correct": true,
+              "why": "沒有閒著的 CPU，就由小組的第一顆代表。CPU6 自己就能算出這個結果，不必去問別人。"
+            },
+            {
+              "text": "自己做，因為它的時間最先到",
+              "misconception": "以為先到期的就有權出手",
+              "why": "時間到只代表可以檢查。還要通過選代表的規則，才會真的做。"
+            },
+            {
+              "text": "送 IPI 請 CPU0 立刻來做平衡",
+              "misconception": "以為選出代表後要通知對方",
+              "why": "這條規則的好處就是不用傳訊息。CPU0 輪到自己檢查時，會算出同樣的答案。"
+            },
+            {
+              "text": "這次沒有人做，要等有 CPU 閒下來",
+              "misconception": "以為沒有閒 CPU 就不做平衡",
+              "why": "全忙的時候也需要平衡，所以規則仍然會選出一顆代表。"
+            }
+          ],
+          "evidence": [
+            "都忙就由第一顆代表。",
+            "不是我就回傳 0"
+          ]
+        }
+      ],
+      "reteach": "想像一群人約好：垃圾滿了，由座位表上最前面、手邊沒事的人去倒。每個人看一眼就知道是不是自己，不用開會。這個約定要管用，還得先講好各種情況下算誰。比喻到這裡為止：人看到的情況相同，CPU 各自讀到的閒忙狀態可能差一點點，偶爾會有誤差。",
+      "deeper": {
+        "q": "快要進 idle 的 CPU 做平衡時，也要先算自己是不是代表嗎？",
+        "a": "不用。它是要替自己找工作，所以一律放行。但如果已經有 task 進來或正要進來，就放棄平衡，免得耽誤那個 task。"
+      }
+    },
+    {
+      "n": 4,
+      "title": "找出該拉誰、能不能拉",
+      "probe": {
+        "id": "s4-probe",
+        "q": "兩個小組各有 4 顆 CPU。一組有 6 個 task，多半跑一下就去睡。另一組有 4 個 task，全都一直在算。只比 task 個數，看得出哪一組比較忙嗎？",
+        "options": [
+          {
+            "text": "看不出，要看 task 實際用掉多少 CPU",
+            "level": "solid",
+            "reply": "對。往下讀時留意：kernel 判斷一組超載時，除了個數還看了什麼？"
+          },
+          {
+            "text": "看得出，task 比較多的那組比較忙",
+            "level": "misconception",
+            "reply": "個數多，看起來是比較忙。往下讀時想一下，跑一下就睡的 task 用掉多少 CPU？"
+          },
+          {
+            "text": "看不出，要看哪一組的優先權比較高",
+            "level": "partial",
+            "reply": "只看個數不夠，這點是對的。但優先權說的是重要程度。往下讀時看，還有哪些數字能反映忙碌？"
+          },
+          {
+            "text": "不確定",
+            "level": "unsure",
+            "reply": "先想：哪一組的 4 顆 CPU 幾乎沒有空下來？那一組的 task 比較多還是比較少？"
+          }
+        ],
+        "evidence": [
+          "超載的定義不是「task 比 CPU 多」而已：還要 util 或 runnable 超過 capacity 的門檻。"
+        ]
+      },
+      "confirm": [
+        {
+          "id": "s4-c1",
+          "q": "MC 層，容許失敗 1 次，目前失敗 0 次。甲在 CPU0 排隊，可以去 CPU1，0.2 ms 前才跑過。沒開 NUMA balancing，也沒有 LLC 偏好。CPU1 這次會搬走甲嗎？",
+          "options": [
+            {
+              "text": "會，因為甲沒有在跑，也准許去 CPU1",
+              "misconception": "以為通過硬性限制就會立刻搬",
+              "why": "這兩項都過了，但後面還有一項跟 cache 有關的檢查。"
+            },
+            {
+              "text": "會，因為 0.2 ms 已經夠久，cache 冷了",
+              "misconception": "把 cache 熱的時間門檻看得太短",
+              "why": "預設的門檻是 0.5 ms，0.2 ms 還沒有到。"
+            },
+            {
+              "text": "不會，因為在排隊的 task 都不能搬",
+              "misconception": "把正在執行的限制套到排隊的 task",
+              "why": "剛好相反，排隊中的 task 才是可以搬的對象，正在執行的不行。"
+            },
+            {
+              "text": "不會，它的 cache 還熱，這次先跳過",
+              "correct": true,
+              "why": "離上次執行不到 0.5 ms，就當成 cache 還熱。搬走要重新載入資料，所以先找別的 task。"
+            }
+          ],
+          "evidence": [
+            "距離上次執行不到 migration_cost（預設 0.5 ms）就算熱，熱的不搬。"
+          ]
+        },
+        {
+          "id": "s4-c2",
+          "q": "MC 層，容許失敗 1 次，已失敗 2 次。甲的 cache 還熱，可以去 CPU1；乙的 cache 已冷，但 affinity 不准去 CPU1。兩個都在 CPU0 排隊，沒有 LLC 偏好。CPU1 可以搬哪個？",
+          "options": [
+            {
+              "text": "只有乙，因為它的 cache 是冷的",
+              "misconception": "以為 cache 冷熱比 affinity 重要",
+              "why": "乙不准去 CPU1，這種限制不管 cache 冷熱都不能違反。"
+            },
+            {
+              "text": "兩個都可以，因為已經失敗太多次",
+              "misconception": "以為失敗次數夠多，所有限制都會放寬",
+              "why": "失敗次數只影響為了效能而設的限制，不會放寬使用者設定的 affinity。"
+            },
+            {
+              "text": "只有甲，因為失敗次數已超過門檻",
+              "correct": true,
+              "why": "cache 熱是軟性的偏好，失敗次數 2 超過 1 就讓步。乙被 affinity 擋住，那是硬性限制，不會讓步。"
+            },
+            {
+              "text": "兩個都不行，甲太熱，乙不准去",
+              "misconception": "以為 cache 熱是永遠不能搬的理由",
+              "why": "乙不能搬是對的。但甲只是搬了會變慢，不是搬了會出錯。"
+            }
+          ],
+          "evidence": [
+            "但連續失敗超過 cache_nice_tries 次就不再客氣。",
+            "手法：硬限制永遠擋，軟偏好在失敗多次後讓步，系統不會卡在不平衡。"
+          ]
+        }
+      ],
+      "reteach": "想像找人換班。有人沒有那個崗位的執照，有人只是剛坐下、還不想動。這兩種「不行」要分開看：一種是規定，一種是意願。先分清楚甲碰到的是哪一種。比喻到這裡為止：人會表達意願，kernel 只用上次執行的時間推測 cache 還熱不熱。",
+      "deeper": {
+        "q": "在 SMT 那一層，為什麼不管 task 多久前跑過，都不算 cache 熱？",
+        "a": "同一顆核心的兩個 thread 共用 cache。搬到旁邊的 thread，原本的 cache 內容還用得到，沒有損失。"
+      }
+    },
+    {
+      "n": 5,
+      "title": "拉過來，拉不動就請對方推",
+      "probe": {
+        "id": "s5-probe",
+        "q": "CPU0 上只有 T 可以搬，但 T 正在執行。CPU1 閒著，拿到了 CPU0 的 rq 鎖。它可以直接把 T 拉過來嗎？",
+        "options": [
+          {
+            "text": "可以，有 rq 鎖就能搬任何 task",
+            "level": "misconception",
+            "reply": "rq 鎖保護的是隊伍。往下讀時想一下，T 的暫存器和 stack 現在是誰在用？"
+          },
+          {
+            "text": "不行，T 還在 CPU0 上執行",
+            "level": "solid",
+            "reply": "對。往下讀時留意：誰有辦法讓 T 停下來？"
+          },
+          {
+            "text": "不行，要等 T 自己睡著才搬得走",
+            "level": "partial",
+            "reply": "現在搬不走是對的，但 T 可能一直算，不會睡。往下讀時看，還有什麼辦法讓它暫停執行？"
+          },
+          {
+            "text": "不確定",
+            "level": "unsure",
+            "reply": "先回想上一節：`can_migrate_task()` 看到正在執行的 task 會怎麼回答？"
+          }
+        ],
+        "evidence": [
+          "因為正在跑的 task 只有那顆 CPU 自己能放下。"
+        ]
+      },
+      "confirm": [
+        {
+          "id": "s5-c1",
+          "q": "T 准許去 CPU1，但它在 CPU0 上一直算。CPU1 閒著，卻一直拉不走它。失敗夠多次之後，kernel 用什麼辦法讓 T 變得可以搬？",
+          "options": [
+            {
+              "text": "CPU1 送 IPI，讓 T 自己呼叫搬移函式",
+              "misconception": "以為要由 T 自己的程式配合搬移",
+              "why": "T 是一般程式，不知道平衡的事，也不會配合。動手的是另一個 task。"
+            },
+            {
+              "text": "把 T 的狀態改成睡眠，再從 CPU1 叫醒",
+              "misconception": "以為搬移要借用睡眠和喚醒",
+              "why": "T 沒有在等任何東西，kernel 不會為了搬移讓它睡。它一直都是可執行的。"
+            },
+            {
+              "text": "CPU1 先提高自己的優先權，再拉一次",
+              "misconception": "以為拉不動是因為優先權不夠",
+              "why": "優先權決定誰先執行。T 正在執行這件事，不會因為 CPU1 的優先權而改變。"
+            },
+            {
+              "text": "CPU0 上跑一個最高優先權工作，把 T 擠下來",
+              "correct": true,
+              "why": "stopper 佔住 CPU0 之後，T 就從正在跑變成排隊。這時 T 沒有在執行，可以摘下來推給 CPU1。"
+            }
+          ],
+          "evidence": [
+            "在忙的 CPU 上排一個最高優先權的工作，它一跑起來，原本在跑的 task 就自然變成「沒在跑」，再推給閒的那顆。"
+          ]
+        },
+        {
+          "id": "s5-c2",
+          "q": "有人嫌 stopper 太慢，改成讓 CPU1 拿著 CPU0 的 rq 鎖，直接把正在執行的 T 移到 CPU1 的隊伍，並馬上開始跑它。這時 CPU0 沒有停下來。會出什麼問題？",
+          "options": [
+            {
+              "text": "兩顆 CPU 可能同時用 T 的 stack 執行",
+              "correct": true,
+              "why": "改隊伍不會讓 CPU0 停下 T，它的暫存器也還在 CPU0 裡，沒有存好。要由 CPU0 自己切換出去，T 才算放下。"
+            },
+            {
+              "text": "沒有問題，因為拿著 rq 鎖時 CPU0 會暫停",
+              "misconception": "以為拿著別人的 rq 鎖，就能停住那顆 CPU",
+              "why": "rq 鎖只擋住要改隊伍的人。CPU0 還是繼續執行 T 的指令。"
+            },
+            {
+              "text": "只是 T 的 cache 變冷，跑起來比較慢",
+              "misconception": "把正確性的問題當成效能問題",
+              "why": "搬到別顆 CPU 確實會少掉一些 cache 內容。但這裡有更嚴重的事：CPU0 還沒停下 T。"
+            },
+            {
+              "text": "CPU0 會馬上變成 idle，浪費一顆 CPU",
+              "misconception": "以為從隊伍移走，CPU 就會停止執行它",
+              "why": "CPU0 不會因為隊伍變了就立刻停下來，它還在執行 T。"
+            }
+          ],
+          "evidence": [
+            "因為正在跑的 task 只有那顆 CPU 自己能放下。",
+            "讓 T 停下來的是 CPU0 自己的 stopper。"
+          ]
+        }
+      ],
+      "reteach": "想像要把一位正在開車的司機調去另一輛車。在外面改派車單沒有用，他人還在駕駛座上，車還在走。得有人請這輛車先換手，他離開座位後才能調走。比喻到這裡為止：司機換車會自己帶著記憶，task 的執行狀態要由原本的 CPU 存進記憶體。",
+      "deeper": {
+        "q": "搬移時先放掉來源 rq 的鎖，才去拿目標 rq 的鎖。中間沒有鎖的時候，靠什麼擋住想改這個 task 的人？",
+        "a": "靠 `on_rq` 的值 TASK_ON_RQ_MIGRATING。`task_rq_lock()` 看到它就原地等，等搬完再重新確認 task 在哪條隊伍。"
+      }
+    },
+    {
+      "n": 6,
+      "title": "讓同一個行程的 task 聚在同一個 LLC",
+      "probe": {
+        "id": "s6-probe",
+        "q": "一個行程有兩個 thread，不停讀寫同一批資料。機器有兩塊 LLC，都還有空的 CPU。把兩個 thread 分到兩塊 LLC，會有什麼缺點？",
+        "options": [
+          {
+            "text": "沒有缺點，分得越開越平均",
+            "level": "misconception",
+            "reply": "從負載來看確實平均。往下讀時想一下，它們共用的那批資料會在哪裡？"
+          },
+          {
+            "text": "有，兩個 thread 沒辦法共用記憶體",
+            "level": "partial",
+            "reply": "它們還是能共用記憶體，結果也正確。往下讀時看，代價出現在哪裡？"
+          },
+          {
+            "text": "有，共用的資料會在兩塊 cache 間來回",
+            "level": "solid",
+            "reply": "對，攤平反而可能變慢。往下讀時留意：kernel 怎麼決定該聚在哪一塊 LLC？"
+          },
+          {
+            "text": "不確定",
+            "level": "unsure",
+            "reply": "先想：一個 thread 剛寫完的資料在哪塊 cache？另一個 thread 接著要讀時，得去哪裡拿？"
+          }
+        ],
+        "evidence": [
+          "攤到兩塊 LLC 以後，cache line 要在兩邊來回，攤平反而變慢。"
+        ]
+      },
+      "confirm": [
+        {
+          "id": "s6-c1",
+          "q": "CONFIG_SCHED_CACHE 開著，機器有兩塊 LLC。某行程目前偏好 LLC 0，那裡的執行佔比是 40。這次量到 LLC 1 的佔比是 70，是最高的。kernel 會把偏好換成 LLC 1 嗎？",
+          "options": [
+            {
+              "text": "會，因為 70 比 40 高",
+              "misconception": "以為只要比較高就會換偏好",
+              "why": "只看高低的話，數字稍微變動就會換來換去。這裡的門檻更嚴。"
+            },
+            {
+              "text": "不會，因為 70 沒有超過 40 的兩倍",
+              "correct": true,
+              "why": "要超過目前的兩倍，也就是大於 80 才換。70 還不夠，偏好留在 LLC 0，避免常常搬移。"
+            },
+            {
+              "text": "會，因為 70 已經超過一半",
+              "misconception": "以為佔比過半就會換",
+              "why": "條件比的是目前偏好那塊的佔比，不是固定的一半。"
+            },
+            {
+              "text": "不會，因為偏好選定後就不再改變",
+              "misconception": "以為偏好只在行程開始時選一次",
+              "why": "偏好還是會改，只是條件很嚴。"
+            }
+          ],
+          "evidence": [
+            "新的 LLC 佔比要超過目前的兩倍才換，註解說是為了穩定偏好、減少搬移。"
+          ]
+        },
+        {
+          "id": "s6-c2",
+          "q": "CONFIG_SCHED_CACHE 開著，機器有兩塊 LLC。另一個行程目前偏好 LLC 0，佔比是 30。這次量到 LLC 1 的佔比是 70，是最高的。kernel 會換偏好嗎？",
+          "options": [
+            {
+              "text": "不會，因為 70 沒有到 30 的三倍",
+              "misconception": "把門檻的倍數記錯",
+              "why": "70 確實不到 90，但門檻不是三倍。"
+            },
+            {
+              "text": "不會，因為要連續量到好幾次才換",
+              "misconception": "以為換偏好需要累積次數",
+              "why": "這裡的條件只比較這次量到的佔比，沒有要求連續幾次。"
+            },
+            {
+              "text": "會，因為 70 大於 30 的兩倍 60",
+              "correct": true,
+              "why": "30 的兩倍是 60，70 超過了，所以偏好換成 LLC 1。差距夠大時，換過去才值得付搬移的代價。"
+            },
+            {
+              "text": "會，因為兩邊相差 40，超過目前的 30",
+              "misconception": "把倍數的條件當成差值的條件",
+              "why": "條件用的是倍數，不是相差多少。"
+            }
+          ],
+          "evidence": [
+            "if (m_a_occ > (2 * curr_m_a_occ)) {"
+          ]
+        }
+      ],
+      "reteach": "想像一群同事常在同一家咖啡店開會。另一家店去的人稍微多一點時，他們不會馬上改地點，不然每週都在搬。要多到某個程度，才值得通知大家換地方。所以重點是先記住那個程度是多少。比喻到這裡為止：咖啡店坐滿了就進不去，目標 LLC 太滿時，kernel 會讓偏好讓位給一般平衡。",
+      "deeper": {
+        "q": "只有一塊 LLC 的機器，為什麼幾乎不用為這個功能付出成本？",
+        "a": "它用 static key 控制，只有硬體有多個 LLC 時才打開。沒打開時，這些檢查幾乎不花時間。"
+      }
+    }
+  ]
+}

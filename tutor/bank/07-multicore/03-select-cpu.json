@@ -1,0 +1,538 @@
+{
+  "page": "codestory/07-multicore/03-select-cpu.html",
+  "title": "挑一顆 CPU",
+  "vocab": [
+    "Linux",
+    "kernel",
+    "select_task_rq",
+    "affinity",
+    "sched_setaffinity",
+    "cpuset",
+    "migrate_disable",
+    "fallback",
+    "NUMA node",
+    "wake_affine",
+    "wake_wide",
+    "wakee_flips",
+    "select_idle_sibling",
+    "select_idle_cpu",
+    "nr_idle_scan",
+    "SIS_UTIL",
+    "has_idle_cores",
+    "LLC",
+    "SMT",
+    "cache",
+    "imbalance_pct",
+    "capacity",
+    "WF_SYNC",
+    "fork",
+    "exec",
+    "load balance",
+    "sched domain",
+    "排程類別",
+    "喚醒者",
+    "起點",
+    "閒置",
+    "偏壓"
+  ],
+  "sections": [
+    {
+      "n": 1,
+      "title": "先排除不准去的 CPU",
+      "probe": {
+        "id": "s1-probe",
+        "q": "使用者把一個 task 限制在 CPU0 到 CPU3。kernel 有好幾種排程類別，每種都有自己挑 CPU 的函式。你覺得「不准去的 CPU」該在哪裡檢查？",
+        "options": [
+          {
+            "text": "不用檢查，類別不會挑到不准的 CPU",
+            "level": "misconception",
+            "reply": "類別的程式可能會漏。往下讀時看，挑完 CPU 之後，外層多做了哪一步？"
+          },
+          {
+            "text": "在每個排程類別的函式裡各檢查一次",
+            "level": "partial",
+            "reply": "這樣做得到，但同樣的檢查要寫很多份。往下讀時想一下，漏掉一份會怎樣？"
+          },
+          {
+            "text": "在共同的外層統一檢查",
+            "level": "solid",
+            "reply": "對。往下讀時留意：如果檢查不合格，外層接著會怎麼做？"
+          },
+          {
+            "text": "不確定",
+            "level": "unsure",
+            "reply": "先想：如果以後又加了一種新的排程類別，你希望寫的人非得記住這項檢查嗎？"
+          }
+        ],
+        "evidence": [
+          "每個排程類別各自檢查一次，很容易漏。",
+          "手法：通用的限制放在呼叫 callback 的外層檢查，callback 只管偏好。"
+        ]
+      },
+      "confirm": [
+        {
+          "id": "s1-c1",
+          "q": "有人寫了一個排程類別，挑 CPU 的 callback 一律回傳 task 上次的 CPU，沒有檢查 affinity。某個可去多顆 CPU 的 task 睡著時，affinity 剛被改成不含那顆。叫醒它時會怎樣？",
+          "options": [
+            {
+              "text": "task 會跑在不准去的 CPU，直到下次搬移",
+              "misconception": "以為外層會照單全收 callback 的結果",
+              "why": "callback 回傳的只是候選。外層拿到之後，還會再確認一次。"
+            },
+            {
+              "text": "喚醒失敗，task 會繼續睡",
+              "misconception": "以為候選不合格就會取消喚醒",
+              "why": "task 還是得醒來。候選不合格時，外層會另外找一顆。"
+            },
+            {
+              "text": "外層發現不合格，改挑一顆允許的 CPU",
+              "correct": true,
+              "why": "外層用 `is_cpu_allowed()` 再查一次，不合格就走 fallback。所以類別的程式可以放心回傳任何候選。"
+            },
+            {
+              "text": "外層把 affinity 改回來，讓它回原位",
+              "misconception": "以為 kernel 會先更改使用者的設定",
+              "why": "fallback 會先在允許的 CPU 裡找。只有都找不到，最後才會放寬設定。"
+            }
+          ],
+          "evidence": [
+            "挑完再檢查一次 is_cpu_allowed()，不合格就走 fallback。這讓類別的實作可以偷懶回傳任何候選。"
+          ]
+        },
+        {
+          "id": "s1-c2",
+          "q": "甲是一般 task，被綁定只能在 CPU2 執行，CPU2 在線上而且正忙。CPU5 完全閒著，和 CPU2 共享 cache。叫醒甲時，它會被放到哪裡？",
+          "options": [
+            {
+              "text": "CPU2，而且不會去問排程類別的意見",
+              "correct": true,
+              "why": "只剩一顆可去時，外層直接用那一顆，不呼叫類別的函式。允許的範圍先決定，偏好才有得談。"
+            },
+            {
+              "text": "CPU5，因為它閒著而且共享 cache",
+              "misconception": "以為找閒 CPU 的偏好比限制優先",
+              "why": "閒置和共享 cache 都是偏好。CPU5 不在允許範圍內，不會被考慮。"
+            },
+            {
+              "text": "CPU2，因為類別比較後認為 CPU2 較好",
+              "misconception": "以為每次喚醒都會讓類別比較候選",
+              "why": "位置對了，理由不對。只有一顆可選時沒有什麼好比較，根本不問類別。"
+            },
+            {
+              "text": "先放 CPU5，等 CPU2 閒了再搬回來",
+              "misconception": "以為限制可以暫時不遵守",
+              "why": "綁定的 task 不會為了早點執行而先去別顆 CPU。它會在 CPU2 的隊伍上等。"
+            }
+          ],
+          "evidence": [
+            "只能在一顆 CPU 上跑的 task 根本不問排程類別。"
+          ]
+        }
+      ],
+      "reteach": "想像公司訂便當。每個部門可以推薦想吃的店，但總務會拿著合約店家清單核對，不在清單上的就換一家。部門只管口味，不必每次都記得查清單。比喻到這裡為止：總務換店不會改清單，而 kernel 的 fallback 走到最後幾步，真的會放寬原本的設定。",
+      "deeper": {
+        "q": "允許的 CPU 全部離線時，fallback 會怎麼做？",
+        "a": "一層層放寬：先看同一個 NUMA node，再看任何允許且 online 的 CPU，再放寬 cpuset，最後強制改 affinity。最後兩步會改掉使用者的設定。"
+      }
+    },
+    {
+      "n": 2,
+      "title": "在喚醒者和原位之間選一邊",
+      "probe": {
+        "id": "s2-probe",
+        "q": "T 上次在 CPU5 執行。現在 CPU0 剛寫好一筆資料，叫醒 T 去讀。只從 cache 來看，把 T 放在哪一邊比較有利？",
+        "options": [
+          {
+            "text": "只有 CPU5 有利，T 的 cache 都在那裡",
+            "level": "misconception",
+            "reply": "CPU5 確實可能留著 T 的舊資料。但 T 醒來第一件事是讀什麼？往下讀時想一下這筆資料在哪。"
+          },
+          {
+            "text": "兩邊各有好處，要看情況",
+            "level": "solid",
+            "reply": "對。往下讀時留意：kernel 在什麼情況下，根本不考慮拉到喚醒者身邊？"
+          },
+          {
+            "text": "只有 CPU0 有利，新資料在它的 cache",
+            "level": "partial",
+            "reply": "新資料確實在那裡。但 T 自己原本用的資料呢？往下讀時把兩邊都算進去。"
+          },
+          {
+            "text": "不確定",
+            "level": "unsure",
+            "reply": "先想兩件事：T 之前用過的資料可能還在誰的 cache？剛寫好的新資料又在誰的 cache？"
+          }
+        ],
+        "evidence": [
+          "task 上次那顆可能還留著它的 cache 內容；喚醒者那顆有剛寫好、等它去讀的資料。"
+        ]
+      },
+      "confirm": [
+        {
+          "id": "s2-c1",
+          "q": "前面的條件都沒結論，只能比負載。喚醒者那顆算出來是 106，上次那顆是 100，已調整過 T 的份量。兩顆 capacity 相同，不是 sync 喚醒，`imbalance_pct` 是 117。搜尋起點選哪一邊？",
+          "options": [
+            {
+              "text": "上次那顆，因為 100 小於 106",
+              "misconception": "以為直接比較兩個負載，沒有偏壓",
+              "why": "比較之前，兩邊還要各乘一個百分比。乘完以後大小關係會改變。"
+            },
+            {
+              "text": "上次那顆，因為 T 的舊資料可能在那裡",
+              "misconception": "以為 cache 的好處一律比負載優先",
+              "why": "題目已經走到比負載這一步，看的是比較式算出來的結果。"
+            },
+            {
+              "text": "喚醒者，因為比負載時一律選喚醒者",
+              "misconception": "把偏壓當成無條件優先",
+              "why": "偏壓只是讓喚醒者比較容易贏，還是要經過比較。"
+            },
+            {
+              "text": "喚醒者，因為 106 小於加權後的 108",
+              "correct": true,
+              "why": "上次那顆的 100 乘上 108%，變成 108。喚醒者這邊乘 100%，還是 106，所以比較小。"
+            }
+          ],
+          "evidence": [
+            "注意偏壓乘在哪一邊：this 乘 100，prev 乘 108（imbalance_pct 117 時）。",
+            "想成：搬過來後 this_cpu 的負載，對比搬走後 prev_cpu 的負載，this 較小就搬。"
+          ]
+        },
+        {
+          "id": "s2-c2",
+          "q": "又一次只能比負載。喚醒者那顆算出來是 220，上次那顆是 200，已調整過 T 的份量。兩顆 capacity 相同，不是 sync 喚醒，`imbalance_pct` 是 117。搜尋起點選哪一邊？",
+          "options": [
+            {
+              "text": "喚醒者，因為兩邊只差 20，差距很小",
+              "misconception": "以為偏壓是固定的差值，不是比例",
+              "why": "偏壓是用乘的。要看 220 和加權後的數字誰小，不是看差了多少。"
+            },
+            {
+              "text": "上次那顆，因為 220 沒有小於 216",
+              "correct": true,
+              "why": "200 乘上 108% 是 216。喚醒者的 220 比它大，條件不成立，起點就留在上次那顆。"
+            },
+            {
+              "text": "喚醒者，因為 220 小於加權後的 234",
+              "misconception": "把 117% 整個乘上去，沒有先折半",
+              "why": "偏壓是 100 加上超出部分的一半，也就是 108，不是 117。用 117 才會算出 234。"
+            },
+            {
+              "text": "兩邊都不選，改掃描整台機器",
+              "misconception": "以為比不出來就要擴大搜尋",
+              "why": "比較式每次都有結果：不選喚醒者，就用上次那顆。喚醒路徑不會因此掃描全機。"
+            }
+          ],
+          "evidence": [
+            "capacity 相同時，this 即使比 prev 高出約 8% 以內，仍然把 task 拉過來。",
+            "this 乘 100，prev 乘 108（imbalance_pct 117 時）"
+          ]
+        }
+      ],
+      "reteach": "想像兩家店比價，你比較想去離朋友近的那一家。你的規則是把另一家的價格先加上一點，不到一成，再來比。所以朋友這家貴一點點時，你還是會去；貴太多就不去了。比喻到這裡為止：價格是固定的，CPU 的負載則隨時在變，這裡只比叫醒的那一刻。",
+      "deeper": {
+        "q": "一個 dispatcher 輪流叫醒幾十個 worker。為什麼不該把每個 worker 都拉到它身邊？",
+        "a": "全部擠到同一塊 cache，那邊的 CPU 會過度擁擠，別處卻閒著。`wake_wide()` 看雙方換喚醒對象的次數，判定是一對多時就不做拉近。"
+      }
+    },
+    {
+      "n": 3,
+      "title": "在同一個 LLC 裡找一顆閒 CPU",
+      "probe": {
+        "id": "s3-probe",
+        "q": "T 的起點選在 CPU5，但 CPU5 正忙。另一塊 LLC 上有一顆閒著的 CPU2。如果把 T 放到 CPU2，會付出什麼代價？",
+        "options": [
+          {
+            "text": "T 留在原本 LLC 的 cache 內容用不到了",
+            "level": "solid",
+            "reply": "對。往下讀時留意：kernel 會為了避開這個代價，把搜尋範圍限制在哪裡？"
+          },
+          {
+            "text": "沒有代價，閒著的 CPU 就是最好的選擇",
+            "level": "misconception",
+            "reply": "能馬上執行確實是好處。往下讀時想一下，T 之前用過的資料在哪一塊 cache？"
+          },
+          {
+            "text": "要先等 CPU2 清空自己的 cache",
+            "level": "partial",
+            "reply": "代價確實和 cache 有關，但不需要清空。往下讀時想一下，是誰的資料要重新載入？"
+          },
+          {
+            "text": "不確定",
+            "level": "unsure",
+            "reply": "先想：LLC 是一群 CPU 共用的 cache。T 換到另一群之後，原本的資料還拿得到嗎？"
+          }
+        ],
+        "evidence": [
+          "掃整個機器太貴，而且跨 LLC 搬會丟掉 cache。"
+        ]
+      },
+      "confirm": [
+        {
+          "id": "s3-c1",
+          "q": "沒有 SMT 的機器，T 可以去任何 CPU，掃描上限也夠用。起點 CPU5 那塊 LLC 上的每一顆 CPU 都忙，另一塊 LLC 的 CPU2 閒著。這次喚醒，T 會被放到哪裡？",
+          "options": [
+            {
+              "text": "CPU2，因為它是唯一閒著的",
+              "misconception": "以為附近找不到時會擴大到別的 LLC",
+              "why": "喚醒的快速路徑只看起點那塊 LLC，不會去檢查 CPU2。"
+            },
+            {
+              "text": "CPU5，先排隊，不平均之後再補救",
+              "correct": true,
+              "why": "附近沒有閒的，就回傳起點。喚醒太頻繁，不值得每次找更遠；之後由 load balance 處理。"
+            },
+            {
+              "text": "同一塊 LLC 裡負載最輕的那一顆",
+              "misconception": "以為掃描時會比較誰的負載比較輕",
+              "why": "這個掃描只問「現在閒不閒」，不會把忙的 CPU 排名次。"
+            },
+            {
+              "text": "先不入隊，等 CPU5 那邊有人閒下來",
+              "misconception": "以為找不到閒 CPU 就會延後喚醒",
+              "why": "喚醒不會停在這裡等。task 要先放進某一條隊伍。"
+            }
+          ],
+          "evidence": [
+            "如果 CPU7 也忙，就回傳起點 CPU5：忙也認了，之後交給 load balance。"
+          ]
+        },
+        {
+          "id": "s3-c2",
+          "q": "沒有 SMT 的機器，T 可以去任何 CPU，掃描上限夠用。一塊 LLC 有 CPU4 到 CPU7。起點 CPU5 忙，更早用過的 CPU4 也忙。CPU6 剛閒下來，CPU7 已經閒了很久。T 會去哪？",
+          "options": [
+            {
+              "text": "CPU7，因為閒得比較久的優先",
+              "misconception": "以為掃描會比較誰閒得久",
+              "why": "掃描從起點的下一顆依序看，不會比較閒了多久。輪不到 CPU7，搜尋就結束了。"
+            },
+            {
+              "text": "CPU5，因為起點選好後就不再改",
+              "misconception": "把起點當成最後的結果",
+              "why": "起點只是開始找的位置。起點忙，就繼續試後面的候選。"
+            },
+            {
+              "text": "CPU4，因為 T 用過它，忙也值得等",
+              "misconception": "以為用過的 CPU 不管忙不忙都優先",
+              "why": "CPU4 是先試的候選，但要閒著才會選它。它正忙，就換下一個。"
+            },
+            {
+              "text": "CPU6，因為掃描時先遇到它，而且它閒著",
+              "correct": true,
+              "why": "便宜的候選都忙，就從起點的下一顆開始掃描。CPU6 閒著，掃描立刻停止。"
+            }
+          ],
+          "evidence": [
+            "所以它找的不是全機最閒的 CPU，而是起點附近第一顆閒的。",
+            "便宜的候選試完了，開始掃描 LLC B。從起點的下一顆 CPU6 看起"
+          ]
+        }
+      ],
+      "reteach": "想像在停車場找車位。你先看平常停的那格，再看以前停過的，都滿了才在這一層一格一格繞。你不會為了找一格車位，先跑遍其他樓層做比較。比喻到這裡為止：停車場滿了就停不進去，CPU 忙的時候，task 還是可以排進它的隊伍。",
+      "deeper": {
+        "q": "有 SMT 的機器上，為什麼會想找一整顆都閒著的實體核心？",
+        "a": "同一顆核心的兩個 thread 共用執行資源。整顆閒著時，task 不必和旁邊的 thread 分。`has_idle_cores` 就是提示有沒有這種核心。"
+      }
+    },
+    {
+      "n": 4,
+      "title": "讓掃描的成本跟收益成比例",
+      "probe": {
+        "id": "s4-probe",
+        "q": "一塊 LLC 有 64 顆 CPU，幾乎全都在忙。一次喚醒把 64 顆都看過一遍，看它們閒不閒。這次掃描的成本主要花在哪裡？",
+        "options": [
+          {
+            "text": "花在判斷，閒不閒要算 64 次",
+            "level": "misconception",
+            "reply": "判斷本身只是幾個指令，很快。往下讀時想一下：要判斷的資料，這時在誰的 cache 裡？"
+          },
+          {
+            "text": "花在等鎖，每看一顆就要拿它的 rq 鎖",
+            "level": "partial",
+            "reply": "成本確實來自別顆 CPU，但看一眼不用拿鎖。往下讀時看「問題」那一段，讀的是什麼？"
+          },
+          {
+            "text": "花在讀取，資料都在別顆 CPU 的 cache line",
+            "level": "solid",
+            "reply": "對。往下讀時留意：掃描前會先讀一個數字，它是用來限制什麼的？"
+          },
+          {
+            "text": "不確定",
+            "level": "unsure",
+            "reply": "先回想第 1 回：別顆 CPU 常寫的欄位，你去讀的時候會發生什麼事？"
+          }
+        ],
+        "evidence": [
+          "掃一遍要讀幾十條別人的 cache line"
+        ]
+      },
+      "confirm": [
+        {
+          "id": "s4-c1",
+          "q": "SIS_UTIL 開著，某塊 LLC 的 `nr_idle_scan` 是 0。其實裡面有一顆 CPU 剛剛閒下來。快速候選都忙，喚醒進到 `select_idle_cpu()`。它會怎麼做？",
+          "options": [
+            {
+              "text": "直接放棄掃描，不會發現那顆 CPU",
+              "correct": true,
+              "why": "數字是 0，代表預算是零，函式一開始就返回。偶爾錯過一顆閒的 CPU，是為了省成本而接受的結果。"
+            },
+            {
+              "text": "照樣掃一遍，因為 0 代表沒有上限",
+              "misconception": "把 0 當成「不限制」",
+              "why": "這裡的 0 是預算，意思是一顆也不看。"
+            },
+            {
+              "text": "先重算 `nr_idle_scan`，再決定要不要掃",
+              "misconception": "以為喚醒路徑會自己更新這個數字",
+              "why": "喚醒路徑只讀一次，不重算。重算要看過整塊 LLC，就失去省成本的意義了。"
+            },
+            {
+              "text": "只看起點旁邊的一顆，沒有就放棄",
+              "misconception": "以為預算是零時至少還會看一顆",
+              "why": "數字是 0 時，迴圈還沒開始就返回了，一顆都不看。"
+            }
+          ],
+          "evidence": [
+            "nr_idle_scan=0 的直接放棄仍然有效",
+            "喚醒路徑只讀一次",
+            "overloaded LLC is unlikely to have idle cpu/core"
+          ]
+        },
+        {
+          "id": "s4-c2",
+          "q": "沒有 SMT 的機器，SIS_UTIL 開著，`nr_idle_scan` 是 3。快速候選都忙，開始掃描。照掃描順序，前四顆都忙，第五顆閒著。結果如何？",
+          "options": [
+            {
+              "text": "找到第五顆，因為掃描遇到閒的才會停",
+              "misconception": "以為掃描只有找到閒 CPU 才會結束",
+              "why": "遇到閒的會停，預算用完也會停。這次是預算先用完。"
+            },
+            {
+              "text": "找到第五顆，因為 3 是要找到幾顆閒 CPU",
+              "misconception": "把預算當成要找到的閒 CPU 數量",
+              "why": "這個數字限制的是看幾顆，不是要找到幾顆。"
+            },
+            {
+              "text": "看完三顆就放棄，沒有找到第五顆",
+              "correct": true,
+              "why": "每看一顆就扣一次預算。看完三顆都忙，預算用完就返回，不會看到第五顆。"
+            },
+            {
+              "text": "看完三顆後補滿預算，再繼續往下看",
+              "misconception": "以為預算用完可以馬上再補",
+              "why": "喚醒路徑只讀一次預算，用完就結束，不會在途中補充。"
+            }
+          ],
+          "evidence": [
+            "找單顆閒 CPU 時，掃描迴圈每看一顆就 --nr，用完就放棄。"
+          ]
+        }
+      ],
+      "reteach": "想像出門買東西前，家人看過昨天的人潮，先告訴你最多逛幾家店。你到了街上只照這個數字走，不會停下來重新統計人潮。數字是別人事先算好的，所以你決定得很快。比喻到這裡為止：這個數字由 load balance 依整塊 LLC 的利用率更新，不是每次出門前才算。",
+      "deeper": {
+        "q": "`nr_idle_scan` 是誰算的？為什麼不在喚醒時算？",
+        "a": "load balance 掃統計時順便依利用率更新。喚醒很頻繁，要是每次都重看整塊 LLC 的利用率，省下的掃描成本又付出去了。"
+      }
+    },
+    {
+      "n": 5,
+      "title": "新的 task 才做全系統比較",
+      "probe": {
+        "id": "s5-probe",
+        "q": "下面兩個 task，哪一個搬到很遠的 CPU 損失比較小？一個剛 fork 出來，還沒執行過；另一個睡了一下，剛被叫醒。",
+        "options": [
+          {
+            "text": "剛被叫醒的，它本來就沒在執行",
+            "level": "misconception",
+            "reply": "沒在執行，不代表沒有東西留著。往下讀時想一下，它上次用過的資料在哪裡？"
+          },
+          {
+            "text": "剛 fork 出來的，它還沒有自己的 cache",
+            "level": "solid",
+            "reply": "對。往下讀時留意：還有哪個時機，搬移也同樣便宜？"
+          },
+          {
+            "text": "兩個一樣，都要重新選一顆 CPU",
+            "level": "partial",
+            "reply": "兩個確實都要選 CPU。往下讀時比較一下，換地方時各自會丟掉什麼？"
+          },
+          {
+            "text": "不確定",
+            "level": "unsure",
+            "reply": "先想：哪一個 task 有「上次的 CPU」？那裡可能還留著什麼？"
+          }
+        ],
+        "evidence": [
+          "新 fork 的 task 沒有 cache 可留，也沒有「上次的 CPU」。"
+        ]
+      },
+      "confirm": [
+        {
+          "id": "s5-c1",
+          "q": "一個行程呼叫 exec 換成新程式。kernel 趁這時花較多時間，一層層找最閒的 group。為什麼選在這個時機划算？",
+          "options": [
+            {
+              "text": "新程式一定比舊程式更耗 CPU",
+              "misconception": "以為 exec 代表接下來負載會變重",
+              "why": "kernel 在這時不知道新程式會多忙。它看的是現在搬移的代價。"
+            },
+            {
+              "text": "行程正在睡，搬移它不會影響執行",
+              "misconception": "把 exec 當成一次喚醒",
+              "why": "呼叫 exec 的行程正在執行，不是在睡。划算的原因在別的地方。"
+            },
+            {
+              "text": "exec 之後，行程就不能再換 CPU 了",
+              "misconception": "以為只有這一次機會能換 CPU",
+              "why": "之後的喚醒和 load balance 還是可以搬它，只是代價不同。"
+            },
+            {
+              "text": "舊的記憶體內容用不到了，搬走損失很小",
+              "correct": true,
+              "why": "換成新程式，舊的位址空間就不再用，cache 裡的舊內容也沒有價值。這時搬移很便宜，多花點時間找也值得。"
+            }
+          ],
+          "evidence": [
+            "手法：依「現在搬移有多便宜」決定願意花多少搜尋成本。",
+            "同樣是搬移最便宜的時候。這兩種時機值得看遠一點。"
+          ]
+        },
+        {
+          "id": "s5-c2",
+          "q": "有人想讓一般喚醒也走慢速路徑，每次都一層層找最閒的 group。某個 worker 每秒被叫醒幾千次，平常都回到同一塊 LLC。這個改動對它最可能有什麼影響？",
+          "options": [
+            {
+              "text": "更快，因為每次都能去最閒的 CPU",
+              "misconception": "以為只有排隊時間要算，漏掉搜尋和 cache",
+              "why": "worker 每次只做一點事，搜尋的時間和重新載入資料的時間，很容易超過省下的排隊時間。"
+            },
+            {
+              "text": "沒有差別，因為兩條路徑的成本相同",
+              "misconception": "以為找 CPU 的範圍不影響成本",
+              "why": "慢速路徑要看很多 group 的統計，成本比在一塊 LLC 裡找高得多。"
+            },
+            {
+              "text": "變慢，每次都付搜尋成本，還可能丟掉 cache",
+              "correct": true,
+              "why": "這個 worker 有 cache 可留，搬移並不便宜，喚醒次數又多。所以一般喚醒只值得花少量的搜尋成本。"
+            },
+            {
+              "text": "變慢，因為慢速路徑會讓 worker 重新 exec",
+              "misconception": "把慢速路徑和 exec 綁在一起",
+              "why": "慢速路徑只是一種挑 CPU 的方法。fork 和 exec 會用到它，但它不會引發 exec。"
+            }
+          ],
+          "evidence": [
+            "手法：依「現在搬移有多便宜」決定願意花多少搜尋成本。",
+            "喚醒走快速路徑，fork／exec 走 sched_balance_find_dst_cpu() 一層層找最閒的 group。"
+          ]
+        }
+      ],
+      "reteach": "想像找座位。剛進圖書館、手上什麼都還沒攤開的人，多走幾層樓找空位也不麻煩。要問的是：換位子時，你有多少東西得重新擺好？東西越少，就越值得走遠一點。比喻到這裡為止：人看得見自己有多少東西，kernel 則是用 fork、exec、喚醒這些時機來推估。",
+      "deeper": {
+        "q": "程式怎麼做到讓一般喚醒走快速路徑、fork 和 exec 走慢速路徑？",
+        "a": "sched domain 上有 SD_BALANCE_FORK 和 SD_BALANCE_EXEC 旗標，預設開著，而 SD_BALANCE_WAKE 預設沒開。一般喚醒找不到相符的旗標，就走快速路徑。"
+      }
+    }
+  ]
+}
