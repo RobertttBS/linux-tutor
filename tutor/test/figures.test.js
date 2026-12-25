@@ -126,3 +126,7 @@ test('動畫的每個部分至少有一步看得到；stepsShowing 依 show、hi
   assert.deepEqual([stepsShowing(f, [{ ref: 'a-x' }]), stepsShowing(f, [{ ref: 'a-y' }]), stepsShowing(f, [{ ref: 'a-x' }, { ref: 'a-y' }])], [[2, 3], [1, 2], [1, 2, 3]]);
   for (const { at, f: g } of ofType('anim')) for (const p of figParts(g)) assert.ok(stepsShowing(g, [p]).length, `${at}「${p.label}」每一步都看不到`);
 });
+
+test('上標轉成「的 N 次方」，不會和前面的數字黏在一起', () => {
+  assert.equal(strip('2<sup>21</sup> 頁'), '2 的 21 次方 頁');
+});

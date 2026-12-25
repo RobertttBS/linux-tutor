@@ -14,6 +14,8 @@ function extractData(html) {
 const ENT = { amp: '&', lt: '<', gt: '>', quot: '"', nbsp: ' ', '#39': "'" };
 function strip(html) {
   return String(html ?? '')
+    // 上標不能直接去掉標籤：2<sup>21</sup> 會變成 221
+    .replace(/<sup[^>]*>([\s\S]*?)<\/sup>/gi, ' 的 $1 次方')
     .replace(/<(\/p|\/li|br|\/div|\/tr)[^>]*>/g, '\n')
     .replace(/<[a-z/!][^>]*>/gi, '')
     .replace(/&(amp|lt|gt|quot|nbsp|#39);/g, (_, e) => ENT[e]);
