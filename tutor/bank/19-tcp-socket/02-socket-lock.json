@@ -1,0 +1,434 @@
+{
+  "page": "codestory/19-tcp-socket/02-socket-lock.html",
+  "title": "softirq 不能睡，使用者不能被打斷",
+  "vocab": [
+    "Linux",
+    "kernel",
+    "TCP",
+    "socket",
+    "softirq",
+    "thread",
+    "spinlock",
+    "mutex",
+    "lock_sock",
+    "release_sock",
+    "bh_lock_sock",
+    "sock_owned_by_user",
+    "slock",
+    "owned",
+    "wait queue",
+    "backlog",
+    "sk_rcvbuf",
+    "sk_sndbuf",
+    "receive queue",
+    "skb",
+    "delayed ACK",
+    "tcp_release_cb",
+    "TSQ",
+    "MSS",
+    "BH",
+    "KiB",
+    "reference"
+  ],
+  "sections": [
+    {
+      "n": 1,
+      "title": "用一把分成兩半的鎖滿足兩種使用者",
+      "probe": {
+        "id": "s1-probe",
+        "q": "softirq 要用的 socket 正有人持有。你覺得它為什麼不能睡著等？",
+        "options": [
+          {
+            "text": "它的優先權太低，睡著就醒不來",
+            "level": "misconception",
+            "reply": "問題不在優先權。往下讀時想一下：softirq 執行時，用的是誰的執行環境？"
+          },
+          {
+            "text": "它常借用別的 thread 執行，不能說睡就睡",
+            "level": "solid",
+            "reply": "對。往下讀時留意：thread 可以睡，softirq 不行，這一節怎麼同時照顧兩邊？"
+          },
+          {
+            "text": "它一睡，後面的封包就會等太久",
+            "level": "partial",
+            "reply": "等太久確實是代價，但還有更根本的原因。往下讀時留意：softirq 可以拿哪一種鎖？"
+          },
+          {
+            "text": "不確定",
+            "level": "unsure",
+            "reply": "先回想 softirq 是什麼時候跑起來的：它有沒有一個專屬的 thread，可以放心停下來？"
+          }
+        ],
+        "evidence": [
+          "softirq 不能拿會睡的鎖"
+        ]
+      },
+      "confirm": [
+        {
+          "id": "s1-c1",
+          "q": "甲 thread 用 `lock_sock()` 持有一個 socket，正在複製資料，途中缺頁而睡著。這時沒有封包到，也沒有別的 thread 要用這個 socket。它的鎖處於什麼狀態？",
+          "options": [
+            {
+              "text": "owned 是 1，slock 也被甲拿著",
+              "misconception": "以為持有 socket 就是一直拿著 spinlock",
+              "why": "拿著 spinlock 不能睡。甲設好 owned 之後，就把 slock 放開了。"
+            },
+            {
+              "text": "owned 是 1，slock 沒有人拿",
+              "correct": true,
+              "why": "甲拿 slock 只是為了把 owned 改成 1，改完就放開。所以它睡著也沒關係。"
+            },
+            {
+              "text": "owned 是 0，slock 被甲拿著",
+              "misconception": "把 owned 和 slock 的角色弄反",
+              "why": "剛好相反。長時間的持有記在 owned，slock 只在改旗標時拿一下。"
+            },
+            {
+              "text": "owned 是 0，slock 沒有人拿",
+              "misconception": "以為睡著時會自動放掉 socket",
+              "why": "這是沒有人持有 socket 的樣子。甲睡著時沒有放掉 socket。"
+            }
+          ],
+          "evidence": [
+            "「持有 socket」指的是 owned = 1，不是持有 spinlock。",
+            "持有期間 spinlock 是放開的、BH 是開的、可以睡。"
+          ]
+        },
+        {
+          "id": "s1-c2",
+          "q": "有人寫了一段 softirq 程式：用 `bh_lock_sock()` 拿到 slock 後，直接修改 receive queue，沒有檢查別的東西。這段程式有什麼問題？",
+          "options": [
+            {
+              "text": "沒問題，拿到 slock 就能獨佔",
+              "misconception": "以為拿到 spinlock 就等於持有整個 socket",
+              "why": "slock 只保護旗標和短暫的操作。socket 有沒有人持有，要另外看旗標。"
+            },
+            {
+              "text": "softirq 會睡在 wait queue 上",
+              "misconception": "以為 softirq 拿 slock 時可能睡著",
+              "why": "`bh_lock_sock()` 拿的是 spinlock，不會睡。睡在 wait queue 上的是等 owned 的 thread。"
+            },
+            {
+              "text": "拿著 slock 時不能改任何佇列",
+              "misconception": "以為 softirq 一律不能直接處理",
+              "why": "沒有人持有 socket 時，softirq 就是拿著 slock 直接處理封包。"
+            },
+            {
+              "text": "可能有 thread 正改到一半",
+              "correct": true,
+              "why": "thread 持有 socket 時 slock 是放開的，softirq 照樣拿得到。所以還要檢查 `sock_owned_by_user()`。"
+            }
+          ],
+          "evidence": [
+            "softirq context 要 bh_lock_sock() 而且自己檢查 sock_owned_by_user()。",
+            "持有期間 spinlock 是放開的"
+          ]
+        }
+      ],
+      "reteach": "想像一間會議室，門口有一塊「使用中」的牌子。要翻牌子得先站到門口，而門口一次只能站一個人。翻好牌子就進去，門口又空了，會議可以開很久。牌子是長時間的狀態，門口只是讓人安全地翻牌子。比喻到這裡為止：softirq 看到「使用中」不會站著等，它把封包留下就走。",
+      "deeper": {
+        "q": "同樣遇到 owned 是 1，另一個 thread 呼叫 `lock_sock()` 時會怎樣？",
+        "a": "它會睡在這把鎖的 wait queue 上。持有者放手時把 owned 改成 0，再叫醒它。thread 可以睡，所以能等；softirq 不能睡，所以改成留下封包就走。"
+      }
+    },
+    {
+      "n": 2,
+      "title": "讓 backlog 有上限，超過就丟",
+      "probe": {
+        "id": "s2-probe",
+        "q": "假設要你替 backlog 記用量，才知道它是不是太大。你會記什麼？",
+        "options": [
+          {
+            "text": "封包的個數",
+            "level": "partial",
+            "reply": "個數好算，但封包有大有小。往下讀時看一下：公式裡的單位是什麼？"
+          },
+          {
+            "text": "封包等了多久",
+            "level": "misconception",
+            "reply": "等待的時間看不出佔了多少空間。往下讀時想一下：封包一直堆，先用光的是什麼？"
+          },
+          {
+            "text": "封包佔用的記憶體",
+            "level": "solid",
+            "reply": "對。往下讀時留意：除了 backlog 自己，還有誰的用量也算進去？"
+          },
+          {
+            "text": "不確定",
+            "level": "unsure",
+            "reply": "先想一個問題：封包一直堆著沒人處理，這台機器會先缺什麼？"
+          }
+        ],
+        "evidence": [
+          "都要有用記憶體量算的上限。"
+        ]
+      },
+      "confirm": [
+        {
+          "id": "s2-c1",
+          "q": "socket 正被持有，backlog 的上限算出來是 300 KiB。receive queue 已用 110 KiB，backlog 已用 210 KiB。新到的一般封包不能併進尾端，結果是什麼？",
+          "options": [
+            {
+              "text": "收下，backlog 還沒有到上限",
+              "misconception": "以為上限只管 backlog 自己的用量",
+              "why": "比的不是只有 backlog。receive queue 已經用掉的也要算進去。"
+            },
+            {
+              "text": "收下，receive queue 還沒有到上限",
+              "misconception": "以為上限只管 receive queue 的用量",
+              "why": "receive queue 只是其中一部分，還要加上 backlog 的 210 KiB。"
+            },
+            {
+              "text": "丟掉，兩邊合計已經超過上限",
+              "correct": true,
+              "why": "比的是兩個用量的和：110 + 210 = 320，超過 300。softirq 不等，直接丟。"
+            },
+            {
+              "text": "先不丟，softirq 等持有者騰出空間",
+              "misconception": "以為 softirq 可以等 socket 有空位",
+              "why": "softirq 從來不等持有者。超過上限就丟，讓對端重傳。"
+            }
+          ],
+          "evidence": [
+            "sk_add_backlog() 比的是「backlog 已用量＋receive queue 已用量」。超過就丟掉封包，softirq 不等。"
+          ]
+        },
+        {
+          "id": "s2-c2",
+          "q": "另一個被持有的 socket，rcvbuf 100 KiB，sndbuf 40 KiB。receive queue 已用 90 KiB，backlog 已用 170 KiB。照這節的公式，不能合併的一般封包會怎樣？",
+          "options": [
+            {
+              "text": "丟掉，260 超過上限 100 KiB",
+              "misconception": "把 rcvbuf 直接當成 backlog 的上限",
+              "why": "100 KiB 是 rcvbuf 本身。backlog 的上限比它寬，是 2 倍 rcvbuf 再加上另外兩項。"
+            },
+            {
+              "text": "丟掉，260 超過上限 200 KiB",
+              "misconception": "以為上限只有 2 倍 rcvbuf",
+              "why": "200 KiB 只算了 2 倍 rcvbuf，漏了半個 sndbuf 和 64 KiB。"
+            },
+            {
+              "text": "丟掉，260 超過上限 220 KiB",
+              "misconception": "把固定多給的 64 KiB 忘掉",
+              "why": "220 KiB 是 2 倍 rcvbuf 加半個 sndbuf，還漏了最後的 64 KiB。"
+            },
+            {
+              "text": "收下，260 沒超過上限 284 KiB",
+              "correct": true,
+              "why": "上限是 200 + 20 + 64 = 284 KiB。已用量是 90 + 170 = 260 KiB，還沒超過。"
+            }
+          ],
+          "evidence": [
+            "上限約是 2 倍 sk_rcvbuf，加半個 sk_sndbuf，再加 64 KiB。sk_add_backlog() 比的是「backlog 已用量＋receive queue 已用量」。"
+          ]
+        }
+      ],
+      "reteach": "想像一家店，倉庫和門口的暫放區合用一個總量限制。貨車司機趕時間，不能等。每次卸貨前，先把倉庫和暫放區現有的量加起來，超過限制就把貨退回，之後再送一次。比喻到這裡為止：kernel 不會退貨或通知對方，只是丟掉；對端沒收到 ACK，才會重傳。",
+      "deeper": {
+        "q": "backlog 滿了就丟掉資料封包，為什麼 TCP 的資料不會因此缺一段？",
+        "a": "被丟的資料沒有被 ACK，對端會重傳。代價是吞吐變差，所以 `tcp_add_backlog()` 會先試著把新段併進尾端，節省空間。"
+      }
+    },
+    {
+      "n": 3,
+      "title": "讓持有者在放鎖前把欠的帳做完",
+      "probe": {
+        "id": "s3-probe",
+        "q": "同一條 TCP 連線的封包，為什麼最好照到達的順序處理？",
+        "options": [
+          {
+            "text": "順序一亂，TCP 會以為中間掉了封包",
+            "level": "solid",
+            "reply": "對。往下讀時留意：處理舊封包時又有新封包到，kernel 怎麼不讓它插隊？"
+          },
+          {
+            "text": "順序一亂，資料就再也排不回來",
+            "level": "partial",
+            "reply": "亂掉確實不好，但每段資料有序號，還排得回來。往下讀時想一下：那還會多出什麼代價？"
+          },
+          {
+            "text": "其實沒差，有序號就完全不受影響",
+            "level": "misconception",
+            "reply": "序號能把資料排好，但收的一方會先以為缺了一段。往下讀時留意：程式怎麼守住順序？"
+          },
+          {
+            "text": "不確定",
+            "level": "unsure",
+            "reply": "先想一個問題：第 3 段比第 2 段先處理，TCP 看到序號跳過一段，會怎麼想？"
+          }
+        ],
+        "evidence": [
+          "不會插隊。"
+        ]
+      },
+      "confirm": [
+        {
+          "id": "s3-c1",
+          "q": "持有者已經摘下封包 1 和 2，放開 slock 正在處理。封包 3 這時到了，softirq 拿到 slock，backlog 也沒超過上限。softirq 會怎麼處理封包 3？",
+          "options": [
+            {
+              "text": "掛進 backlog 就走，由持有者處理",
+              "correct": true,
+              "why": "owned 還是 1，代表 socket 仍有人持有。持有者回頭再看 backlog 時會拿到它。"
+            },
+            {
+              "text": "直接處理，因為 slock 已經放開了",
+              "misconception": "以為 slock 放開就代表 socket 沒有人持有",
+              "why": "slock 放開是為了讓 softirq 能進來掛封包。能不能直接處理，要看 owned。"
+            },
+            {
+              "text": "接到持有者手上那一串的尾端",
+              "misconception": "以為摘下來的串列還和 socket 連著",
+              "why": "那一串已經從 socket 上摘下來了，softirq 看不到它。"
+            },
+            {
+              "text": "丟掉，因為 backlog 正在清空",
+              "misconception": "以為清空 backlog 時不能再收封包",
+              "why": "清空期間照樣收封包，只要沒有超過上限。"
+            }
+          ],
+          "evidence": [
+            "這段期間 owned 仍是 1，所以 softirq 新收到的封包還是進 backlog，不會插隊。"
+          ]
+        },
+        {
+          "id": "s3-c2",
+          "q": "有人改了 `release_sock()`：先把 owned 設成 0，才放開 slock 去處理摘下的封包 1、2。處理封包 1 時，封包 3 在另一顆 CPU 到了。可能發生什麼事？",
+          "options": [
+            {
+              "text": "封包 3 進 backlog，順序不變",
+              "misconception": "以為有封包在處理，softirq 就會自動排隊",
+              "why": "softirq 是看 owned 決定要不要掛 backlog。owned 已經是 0，它不會掛。"
+            },
+            {
+              "text": "softirq 睡著，等封包 2 處理完",
+              "misconception": "以為 softirq 會等前面的封包處理完",
+              "why": "softirq 不能睡，也不會等持有者。"
+            },
+            {
+              "text": "softirq 直接處理 3，插到 2 前面",
+              "correct": true,
+              "why": "owned 是 0，softirq 以為沒人持有，就自己動手。這樣順序會亂，兩邊還會同時改 socket。"
+            },
+            {
+              "text": "封包 3 被丟掉，等對端重傳",
+              "misconception": "以為沒有持有者時封包會被丟掉",
+              "why": "上限沒有超過，也就沒有丟的理由。問題出在它太早被處理。"
+            }
+          ],
+          "evidence": [
+            "這段期間 owned 仍是 1，所以 softirq 新收到的封包還是進 backlog，不會插隊。",
+            "最後才把 owned 改成 0。從那時起，softirq 直接處理封包。"
+          ]
+        }
+      ],
+      "reteach": "想像櫃台人員下班前，把收件籃裡的信整疊拿到桌上處理。籃子空了，新來的信照樣投進籃子。桌上的處理完，再回頭看一次籃子，籃子空了才離開。這段時間，櫃台一直掛著「有人」的牌子。比喻到這裡為止：真的收件籃沒有上限，backlog 有，超過就會丟封包。",
+      "deeper": {
+        "q": "backlog 的長度為什麼到整個迴圈結束才歸零，而不是每摘一次就歸零？",
+        "a": "這樣處理過的量仍算在上限裡。對端一直灌，就會撞到上限而開始丟包，不再有新的進來，迴圈才會結束。"
+      }
+    },
+    {
+      "n": 4,
+      "title": "讓計時器和送出也能延後",
+      "probe": {
+        "id": "s4-probe",
+        "q": "重傳計時器到期時，剛好有 thread 持有 socket。計時器跑在 softirq 裡，手上也沒有封包可以掛進 backlog。你覺得它會怎麼做？",
+        "options": [
+          {
+            "text": "照樣執行，計時器不用管鎖",
+            "level": "misconception",
+            "reply": "持有者可能正改到一半，這時去動同一個 socket 很危險。往下讀時找一下：它怎麼留下訊息？"
+          },
+          {
+            "text": "過一小段時間後再試一次",
+            "level": "partial",
+            "reply": "真的有一種計時器這樣做。往下讀時看一下：重傳計時器用的是哪種辦法？"
+          },
+          {
+            "text": "留下記號，請持有者放手前補做",
+            "level": "solid",
+            "reply": "對。往下讀時留意：這個記號有多大？同樣的事發生很多次時會怎樣？"
+          },
+          {
+            "text": "不確定",
+            "level": "unsure",
+            "reply": "回想上一節：封包到的時候 socket 有人持有，最後是誰把工作做完的？計時器能不能也這樣？"
+          }
+        ],
+        "evidence": [
+          "它們沒有 skb 可以掛。"
+        ]
+      },
+      "confirm": [
+        {
+          "id": "s4-c1",
+          "q": "thread 持有 socket 期間，TX 完成後的「再次送出」被要求了 5 次，每次都碰到 owned 是 1。持有者中途沒有放鎖，也沒有清 backlog。放鎖時會補做幾次？",
+          "options": [
+            {
+              "text": "0 次，錯過的要求不會保留",
+              "misconception": "以為 softirq 做不了的事就消失了",
+              "why": "每次碰到 owned 是 1，都會確認 `TSQ_DEFERRED` 這個 bit 已經舉起來，所以工作不會遺失。"
+            },
+            {
+              "text": "1 次，5 次要求只留下一個記號",
+              "correct": true,
+              "why": "第一次舉起 bit，之後的四次看到它已經舉著。放鎖時看到 bit，就呼叫一次 `tcp_tsq_write()`。"
+            },
+            {
+              "text": "5 次，每次要求各排一個工作",
+              "misconception": "以為延後的工作會像封包那樣逐個排隊",
+              "why": "bit 只記「有沒有」，不記次數。"
+            },
+            {
+              "text": "5 次，每次要求各多拿一個 reference",
+              "misconception": "以為每次重複觸發都要多拿 reference",
+              "why": "只有把 bit 從 0 變成 1 的那次才 `sock_hold()`，所以 reference 也只多一個。"
+            }
+          ],
+          "evidence": [
+            "延後的工作用 bit 記，重複觸發自然合併。",
+            "一次把所有 bit 換成 0，再逐一補做"
+          ]
+        },
+        {
+          "id": "s4-c2",
+          "q": "另一個 socket 被持有期間，重傳計時器到期 1 次，delayed ACK 計時器到期 1 次，「再次送出」被要求 3 次。中途沒有放鎖也沒有清 backlog。放鎖時一共會呼叫幾次補做的函式？",
+          "options": [
+            {
+              "text": "1 次，全部合併成一件",
+              "misconception": "以為所有延後的工作共用一個記號",
+              "why": "不同種類的工作用不同的 bit，要做的事也不同，不能合成一件。"
+            },
+            {
+              "text": "5 次，每次觸發各做一次",
+              "misconception": "以為 bit 會記住觸發的次數",
+              "why": "「再次送出」的 3 次要求共用一個 bit，只會補做一次。"
+            },
+            {
+              "text": "3 次，每一種各做一次",
+              "correct": true,
+              "why": "三種工作各有一個 bit。同一種重複觸發會合併，不同種的分開做。"
+            },
+            {
+              "text": "2 次，只有計時器的會補做",
+              "misconception": "以為只有計時器的工作能延後",
+              "why": "「再次送出」也有自己的 bit，就是 `TSQ_DEFERRED`。"
+            }
+          ],
+          "evidence": [
+            "延後的工作用 bit 記，重複觸發自然合併。",
+            "TSQ_DEFERRED",
+            "WRITE_TIMER_DEFERRED",
+            "DELACK_TIMER_DEFERRED"
+          ]
+        }
+      ],
+      "reteach": "想像主管在開會，門口有一塊小白板，上面印好幾個項目，每項旁邊一個勾選框。同事來找他，就把對應的框打勾。框已經勾了，再來一次也還是一個勾。主管散會時看白板，把勾起來的項目做完。比喻到這裡為止：kernel 會先一次清掉所有的勾，再開始做事。",
+      "deeper": {
+        "q": "設定重傳計時器的 bit 時，為什麼要多拿一個 reference？",
+        "a": "因為工作要等到放鎖時才補做，在那之前 socket 不能消失。`tcp_release_cb()` 做完之後，再把這個 reference 放掉。"
+      }
+    }
+  ]
+}

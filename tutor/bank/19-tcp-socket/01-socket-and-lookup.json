@@ -1,0 +1,540 @@
+{
+  "page": "codestory/19-tcp-socket/01-socket-and-lookup.html",
+  "title": "一個 fd 和一個封包怎麼找到同一條連線",
+  "vocab": [
+    "Linux",
+    "kernel",
+    "TCP",
+    "UDP",
+    "VFS",
+    "fd",
+    "socket",
+    "struct sock",
+    "tcp_sock",
+    "inet_sock",
+    "request_sock",
+    "proto_ops",
+    "sk_prot",
+    "tcp_prot",
+    "sendmsg",
+    "inet_sendmsg",
+    "ehash",
+    "lhash2",
+    "bucket",
+    "RCU",
+    "refcount",
+    "nulls marker",
+    "listener",
+    "SO_REUSEPORT",
+    "backlog",
+    "accept",
+    "SYN",
+    "SYN-ACK",
+    "SYN cookie",
+    "SYN flood",
+    "四元組"
+  ],
+  "sections": [
+    {
+      "n": 1,
+      "title": "讓同一套系統呼叫服務每一種協定",
+      "probe": {
+        "id": "s1-probe",
+        "q": "同一個 `write()` 可以寫進 TCP socket，也可以寫進 Unix socket。你覺得 kernel 怎麼走到對的協定程式？",
+        "options": [
+          {
+            "text": "VFS 裡列出每種協定，逐一比對",
+            "level": "misconception",
+            "reply": "這樣每多一種協定就要改 VFS。往下讀時看一下：VFS 真正認得的是哪一種結構？"
+          },
+          {
+            "text": "物件上掛著函式表，照表呼叫",
+            "level": "solid",
+            "reply": "方向對了。往下讀時數一下：從 socket 層到 TCP，一共查了幾張表？"
+          },
+          {
+            "text": "每個 fd 直接記住協定的送出函式",
+            "level": "partial",
+            "reply": "「先記好函式」這個想法有用到。往下讀時留意：函式記在 fd 上，還是記在它後面的物件上？"
+          },
+          {
+            "text": "不確定",
+            "level": "unsure",
+            "reply": "先想一個小問題：VFS 只認得 `struct file`。要從它走到 TCP，中間得經過哪些物件？"
+          }
+        ],
+        "evidence": [
+          "VFS 只認得 struct file。",
+          "兩次函式指標"
+        ]
+      },
+      "confirm": [
+        {
+          "id": "s1-c1",
+          "q": "IPv4 的 TCP 和 UDP socket，送資料時都會走到同一個 `inet_sendmsg()`。它怎麼決定接下來呼叫哪個協定的送出函式？",
+          "options": [
+            {
+              "text": "查 `struct socket` 的 type 欄位再分支",
+              "misconception": "以為是用 socket 的種類寫一串判斷",
+              "why": "type 確實分得出 stream 和 datagram，但 `inet_sendmsg()` 沒有讀它。"
+            },
+            {
+              "text": "再查一次 `sock->ops` 裡的函式表",
+              "misconception": "把兩張函式表當成同一張",
+              "why": "`sock->ops` 是上一步用的表，就是它帶我們走到 `inet_sendmsg()`。"
+            },
+            {
+              "text": "查 `sk->sk_prot` 指向的函式表",
+              "correct": true,
+              "why": "`inet_sendmsg()` 讀出 `sk_prot`，再呼叫裡面的 sendmsg。TCP 的表是 `tcp_prot`。"
+            },
+            {
+              "text": "看 `struct file` 記著哪一種協定",
+              "misconception": "以為協定資訊存在 VFS 那一層",
+              "why": "`struct file` 是給 VFS 用的，這個函式沒有回頭去看它。"
+            }
+          ],
+          "evidence": [
+            "prot = READ_ONCE(sk->sk_prot);",
+            "第二次查 sk->sk_prot，TCP 的是 tcp_prot。"
+          ]
+        },
+        {
+          "id": "s1-c2",
+          "q": "你要替 IPv4 加一種新的傳輸協定。使用者操作 socket 的方式完全照舊，只有切段和重傳的做法不同。照這一節的分工，要換掉哪張表？",
+          "options": [
+            {
+              "text": "換 `proto`，沿用 `proto_ops`",
+              "correct": true,
+              "why": "切段和重傳是傳輸協定的行為，歸 `proto` 管。socket 的操作方式沒變，`proto_ops` 可以沿用。"
+            },
+            {
+              "text": "換 `proto_ops`，沿用 `proto`",
+              "misconception": "把兩張表的分工記反了",
+              "why": "`proto_ops` 管的是這個 address family 的 socket 怎麼操作，題目說這部分照舊。"
+            },
+            {
+              "text": "兩張都換，它們必須成對",
+              "misconception": "以為兩張表綁在一起，不能單獨換",
+              "why": "兩張表由不同的指標指著，可以分開換。TCP 和 UDP 就共用 `inet_sendmsg()`。"
+            },
+            {
+              "text": "都不換，在 VFS 加一個判斷",
+              "misconception": "以為新協定要由 VFS 認得",
+              "why": "VFS 只認得 `struct file`，不需要知道後面是哪種協定。"
+            }
+          ],
+          "evidence": [
+            "proto_ops 回答「這個 address family 的 socket 怎麼操作」，proto 回答「這個傳輸協定怎麼做」。"
+          ]
+        }
+      ],
+      "reteach": "想像一家餐廳。客人點餐的流程印在一張卡片上，每桌都照同一套流程。單子寫好之後，還要看這一桌歸哪個廚房，才知道菜怎麼做。走到 `inet_sendmsg()` 就像單子寫好了，接下來要找廚房。比喻到這裡為止：kernel 裡沒有人在傳單子，只是照指標找到函式再呼叫。",
+      "deeper": {
+        "q": "`INDIRECT_CALL_2` 先拿指標和兩個常見的函式比對。為什麼多比一次反而可能更快？",
+        "a": "比對成功就能直接呼叫，避開昂貴的間接跳躍。都比不中時，才照原來的方式用函式指標呼叫。"
+      }
+    },
+    {
+      "n": 2,
+      "title": "讓通用層和協定層共用同一塊記憶體",
+      "probe": {
+        "id": "s2-probe",
+        "q": "假設建立一條連線要分兩次配置記憶體。程式會多出什麼麻煩？",
+        "options": [
+          {
+            "text": "第二次可能失敗，要多寫一條處理路徑",
+            "level": "solid",
+            "reply": "對。往下讀時留意：如果只配置一次，兩邊的程式要怎麼各自找到自己的欄位？"
+          },
+          {
+            "text": "沒有麻煩，kernel 配置記憶體不會失敗",
+            "level": "misconception",
+            "reply": "kernel 配置記憶體也會失敗。往下讀時留意：這一節用什麼辦法少掉一種失敗的情況？"
+          },
+          {
+            "text": "只是慢一點，沒有別的差別",
+            "level": "partial",
+            "reply": "確實會慢一點。往下讀時再想一步：第一次成功、第二次失敗時，程式要做什麼？"
+          },
+          {
+            "text": "不確定",
+            "level": "unsure",
+            "reply": "先想一個問題：第一次配置成功了，第二次失敗，已經拿到的那塊記憶體該怎麼辦？"
+          }
+        ],
+        "evidence": [
+          "還多一條「其中一個配置失敗」的路徑"
+        ]
+      },
+      "confirm": [
+        {
+          "id": "s2-c1",
+          "q": "一條 TCP 連線的 `tcp_sock` 從位址 10000 開始（十進位）。通用層用 `struct sock *` 指著同一條連線，這個指標的值是多少？",
+          "options": [
+            {
+              "text": "11024，要跳過 `inet_sock`",
+              "misconception": "以為基底結構接在其他層的後面",
+              "why": "1024 是 `inet_sock` 這一層結束的位移。`struct sock` 在它的最前面，不是後面。"
+            },
+            {
+              "text": "11408，要跳過前面三層",
+              "misconception": "把 TCP 自己的欄位位置當成 `struct sock` 的位置",
+              "why": "1408 是 `tcp_sock` 自己的欄位開始的位移。題目問的是最裡面那層 `struct sock`。"
+            },
+            {
+              "text": "另一塊記憶體，看不出是多少",
+              "misconception": "以為每一層是分開配置的物件",
+              "why": "整條連線只配置了一塊記憶體，四層是一層包一層。"
+            },
+            {
+              "text": "10000，和 `tcp_sock` 相同",
+              "correct": true,
+              "why": "每一層的第一個欄位都是下一層，一路到 `struct sock`，所以開頭位址相同。"
+            }
+          ],
+          "evidence": [
+            "所以四個指標型別指向同一個位址，轉型不用算偏移。",
+            "四種型別的指標都是這個位址"
+          ]
+        },
+        {
+          "id": "s2-c2",
+          "q": "有人在 `tcp_sock` 最前面加了 8 bytes 的計數器，把 `inet_conn` 擠到第二個欄位。有段程式直接把 `struct sock *` 強制轉型成 `struct tcp_sock *`，會怎樣？",
+          "options": [
+            {
+              "text": "照常運作，只是物件多了 8 bytes",
+              "misconception": "以為欄位的先後順序不影響轉型",
+              "why": "物件確實變大了，但兩種指標的起點也不再相同。"
+            },
+            {
+              "text": "指標差了 8 bytes，讀到錯的欄位",
+              "correct": true,
+              "why": "`struct sock` 現在從位移 8 開始。強制轉型不改變位址，結果就指在真正開頭的後面。"
+            },
+            {
+              "text": "編譯器會在轉型時自動扣掉 8 bytes",
+              "misconception": "以為 C 的轉型會替你算偏移",
+              "why": "C 的指標強制轉型只換型別，位址不變。要扣偏移，得自己用 `container_of` 這類做法。"
+            },
+            {
+              "text": "配到的記憶體太小，尾端會被踩到",
+              "misconception": "以為配置大小是寫死的數字",
+              "why": "`.obj_size` 寫的是 `sizeof(struct tcp_sock)`，重新編譯後會跟著變大。"
+            }
+          ],
+          "evidence": [
+            "把父結構放在子結構的第一個欄位。",
+            "所以四個指標型別指向同一個位址，轉型不用算偏移。"
+          ]
+        }
+      ],
+      "reteach": "想像一份表格，第一頁是共用的基本資料，後面幾頁是 TCP 專用。櫃台只看第一頁，TCP 部門整份都看。兩邊拿到的是同一份表格，都從封面翻開。比喻到這裡為止：表格可以拆頁，`tcp_sock` 是一次配好的一整塊記憶體。",
+      "deeper": {
+        "q": "交握做到一半的連線，和已經建立的連線大小差很多。為什麼能放進同一張 hash table？",
+        "a": "它們的開頭都是 `struct sock_common`。查表時只比對這一段共同的欄位，所以同一段程式就能處理。"
+      }
+    },
+    {
+      "n": 3,
+      "title": "用四元組找到已建立的連線，而且不拿鎖",
+      "probe": {
+        "id": "s3-probe",
+        "q": "很多 CPU 同時在連線表裡查資料，而且都不拿鎖。你走到一半時，腳下的節點可能發生什麼事？",
+        "options": [
+          {
+            "text": "不會有事，RCU 保證它不變",
+            "level": "misconception",
+            "reply": "RCU 確實有保護，但這種物件的規則比較特別。往下讀時看一下：寬限期內，這塊記憶體能不能換主人？"
+          },
+          {
+            "text": "連線可能被移除，但內容還是舊的",
+            "level": "partial",
+            "reply": "移除確實會發生。往下讀時再想一步：移除之後，這塊記憶體還會一直保持舊內容嗎？"
+          },
+          {
+            "text": "記憶體可能已經變成另一條連線",
+            "level": "solid",
+            "reply": "對，這就是這一節要處理的麻煩。往下讀時數一下：程式用了幾道檢查？"
+          },
+          {
+            "text": "不確定",
+            "level": "unsure",
+            "reply": "先回想上一節的 `SLAB_TYPESAFE_BY_RCU`：物件被釋放後，那塊記憶體什麼時候可以重用？"
+          }
+        ],
+        "evidence": [
+          "你走到一半的節點，可能已經變成別的連線。"
+        ]
+      },
+      "confirm": [
+        {
+          "id": "s3-c1",
+          "q": "讀者從 3 號 bucket 出發，不拿鎖找一條連線。走到尾端還沒找到，而尾端記的編號是 7。為什麼要從頭再查一次？",
+          "options": [
+            {
+              "text": "它中途被帶到 7 號，3 號可能沒看完",
+              "correct": true,
+              "why": "腳下的節點被重用並掛到 7 號，讀者就跟著走過去了。3 號剩下的節點可能還沒看過。"
+            },
+            {
+              "text": "要找的連線已經從 3 號搬到了 7 號",
+              "misconception": "把被重用的節點當成要找的連線",
+              "why": "同一個四元組算出來的 bucket 相同，所以要回 3 號找。被搬走的是讀者踩著的那個節點。"
+            },
+            {
+              "text": "編號不同，代表 3 號串列已經空了",
+              "misconception": "以為尾端的編號是在記錄串列的狀態",
+              "why": "編號只說明這是哪一條串列的尾端，沒有說 3 號還剩多少節點。"
+            },
+            {
+              "text": "它沒有先拿 7 號的鎖，結果不能用",
+              "misconception": "以為讀者換串列時應該先拿鎖",
+              "why": "讀的一方本來就不拿鎖。拿 spinlock 的是插入和移除的一方。"
+            }
+          ],
+          "evidence": [
+            "走訪會跟著走到別的 bucket。",
+            "尾端的編號不是自己出發的 bucket，就重查。"
+          ]
+        },
+        {
+          "id": "s3-c2",
+          "q": "讀者從 12 號 bucket 出發，不拿鎖找一條連線。途中另一顆 CPU 從 12 號移走一個讀者還沒走到的節點。讀者走到尾端，編號是 12，沒找到。這次查找接著怎麼做？",
+          "options": [
+            {
+              "text": "從 12 號再查一次，因為串列被改過",
+              "misconception": "以為串列只要有人改過就要重查",
+              "why": "讀者不知道串列被改過，它只看尾端的編號。編號相同就不重查。"
+            },
+            {
+              "text": "拿 bucket 的鎖，再走一次來確認",
+              "misconception": "以為不拿鎖的結果都要再用鎖確認",
+              "why": "這個查找函式不拿鎖。寫入端才需要拿 bucket 的 spinlock。"
+            },
+            {
+              "text": "去節點被移到的那條串列接著找",
+              "misconception": "以為讀者會追蹤每個被移走的節點",
+              "why": "讀者沒有踩在那個節點上，也不知道它去了哪裡。"
+            },
+            {
+              "text": "接受這個結果，回報 ehash 裡沒有",
+              "correct": true,
+              "why": "尾端的編號就是出發的 bucket，代表沒有走錯串列，「沒找到」可以算數。"
+            }
+          ],
+          "evidence": [
+            "前兩道檢查守的是「找到的是不是它」，尾端的編號守的是「沒找到算不算數」。",
+            "if (get_nulls_value(node) != slot)"
+          ]
+        }
+      ],
+      "reteach": "想像你沿著一條步道找某個路牌，步道終點的牌子寫著步道編號。走到一半，腳下那段路被接到別的步道，你自己沒有感覺。到終點看到的編號和入口不同，你才知道走錯了，得回到入口重走。比喻到這裡為止：這個編號只能檢查有沒有走錯串列，不能確認找到的是不是對的連線。",
+      "deeper": {
+        "q": "找到四元組相符的節點，也成功把 reference count 加一。為什麼還要再比一次四元組？",
+        "a": "第一次比對時還沒有 reference，那塊記憶體可能在比對之後就換成別條連線。拿到 reference 之後再比，結果才可靠。不符就放掉，從頭查。"
+      }
+    },
+    {
+      "n": 4,
+      "title": "表裡沒有時，挑一個 listener",
+      "probe": {
+        "id": "s4-probe",
+        "q": "監聽中的 socket 還沒有連線對象。收到 SYN 時，可以拿封包裡的哪些值和它比對？",
+        "options": [
+          {
+            "text": "來源和目的，四個值都要相符",
+            "level": "misconception",
+            "reply": "監聽的 socket 還沒有對端，來源的兩個值沒有東西可以比。往下讀時看一下：剩下哪些值可以用？"
+          },
+          {
+            "text": "目的位址和目的 port",
+            "level": "solid",
+            "reply": "對。往下讀時留意：有的 socket 綁 0.0.0.0，這種情況要怎麼查？"
+          },
+          {
+            "text": "只有目的 port",
+            "level": "partial",
+            "reply": "port 確實是其中一個。往下讀時留意：同一台機器有好幾個 IP 時，還要看什麼？"
+          },
+          {
+            "text": "不確定",
+            "level": "unsure",
+            "reply": "先想一個問題：程式呼叫 `bind()` 和 `listen()` 之後，這個 socket 身上有哪些位址資料？"
+          }
+        ],
+        "evidence": [
+          "監聽的 socket 只有本地位址和 port，沒有對端。"
+        ]
+      },
+      "confirm": [
+        {
+          "id": "s4-c1",
+          "q": "甲 listener 綁 10.0.0.5:80，乙 listener 綁 0.0.0.0:80，兩個都設了 `SO_REUSEPORT` 才能並存。沒有 BPF 程式。送到 10.0.0.5:80 的 SYN 由誰收？",
+          "options": [
+            {
+              "text": "乙，因為它願意收任何位址",
+              "misconception": "以為範圍大的 listener 優先",
+              "why": "乙確實也能收，但輪到查萬用位址之前，查詢就結束了。"
+            },
+            {
+              "text": "用 hash 在甲和乙之間挑一個",
+              "misconception": "以為同一個 port 的 listener 都會一起分流",
+              "why": "hash 是在同一個 reuseport 群組裡挑。這兩個綁的位址不同，查的時候也分成兩次。"
+            },
+            {
+              "text": "甲，因為先查指定的本地位址",
+              "correct": true,
+              "why": "先用「10.0.0.5＋80」查，找到甲就停了。0.0.0.0 是下一次查詢才用的鍵。"
+            },
+            {
+              "text": "看誰先呼叫 `listen()`，先到先收",
+              "misconception": "以為先監聽的 socket 優先",
+              "why": "查詢依鍵的順序進行，和呼叫 `listen()` 的先後無關。"
+            }
+          ],
+          "evidence": [
+            "接著用「本地位址＋port」查 lhash2，再用 INADDR_ANY 查一次。",
+            "先查最精確的鍵，再逐步放寬。"
+          ]
+        },
+        {
+          "id": "s4-c2",
+          "q": "一條連線已經建立好，還在傳資料。這時同一個位址和 port 上開了 8 個 `SO_REUSEPORT` 的 listener。skb 上沒有預先指定 socket。這條連線的下一個資料 segment 會交給誰？",
+          "options": [
+            {
+              "text": "由群組用 hash 在 8 個裡面挑一個",
+              "misconception": "以為同一個 port 的每個封包都會分流",
+              "why": "hash 分流用在找 listener 的時候。這個 segment 還沒走到那一步就找到了。"
+            },
+            {
+              "text": "已經建立的那條連線的 socket",
+              "correct": true,
+              "why": "ehash 用完整的四元組查，排在 listener 前面。查到就直接回傳。"
+            },
+            {
+              "text": "8 個 listener 裡分數最高的那個",
+              "misconception": "以為每個封包都要先經過 listener",
+              "why": "分數只用來比較 listener。這裡在 ehash 就查到了，不會去算分數。"
+            },
+            {
+              "text": "原本的 listener，再由它轉給連線",
+              "misconception": "把 listener 當成連線的中繼站",
+              "why": "listener 不替已建立的連線轉交資料，查表直接得到那條連線。"
+            }
+          ],
+          "evidence": [
+            "先查最精確的鍵，再逐步放寬。",
+            "ehash：已建立、半開、TIME_WAIT",
+            "sk = __inet_lookup_established(net, saddr, sport,"
+          ]
+        }
+      ],
+      "reteach": "想像郵差送信。信封上如果寫著完整的姓名和門牌，就直接投進那個信箱。找不到這個人，才交給這棟樓的管理員。這棟樓沒有管理員，再交給整個社區的服務台。每次都從寫得最仔細的那一層開始找。比喻到這裡為止：kernel 找不到任何 socket 時，會回一個 RST。",
+      "deeper": {
+        "q": "從 ehash 查到的 socket 用完要 `sock_put()`，從 listener 路徑查到的卻不用。呼叫端怎麼分辨？",
+        "a": "看 `refcounted` 這個輸出參數。ehash 查到的帶一個 reference，listener 查到的不帶，只在目前的 RCU read-side 區段內安全。分錯了就會多放或少放一次。"
+      }
+    },
+    {
+      "n": 5,
+      "title": "讓交握做到一半的連線只花很少的記憶體",
+      "probe": {
+        "id": "s5-probe",
+        "q": "server 剛收到一個 SYN。這時它能確定封包裡的來源位址是真的嗎？",
+        "options": [
+          {
+            "text": "不能，要等對方回應才比較可信",
+            "level": "solid",
+            "reply": "對。往下讀時留意：等待回應的這段時間，kernel 手上留著什麼？"
+          },
+          {
+            "text": "能，假的來源在路上就會被擋掉",
+            "level": "misconception",
+            "reply": "有些網路會過濾，但 server 不能靠它。往下讀時算一下：每個假 SYN 會花掉多少記憶體？"
+          },
+          {
+            "text": "不能，之後也沒有辦法再確認",
+            "level": "partial",
+            "reply": "前半句對。往下讀時想一下：假的來源收不到 SYN-ACK，會少了哪個封包？"
+          },
+          {
+            "text": "不確定",
+            "level": "unsure",
+            "reply": "先想一個問題：寄信的人在信封上亂寫寄件地址，收信的人看得出來嗎？"
+          }
+        ],
+        "evidence": [
+          "任何人都能送 SYN，而且可以偽造來源。"
+        ]
+      },
+      "confirm": [
+        {
+          "id": "s5-c1",
+          "q": "server 收到 10 個不同連線的 SYN，其中 4 個完成了交握，程式只 `accept()` 了 1 個。佇列都沒滿，也沒用 SYN cookie。這時一共為它們配了幾個 `tcp_sock`？",
+          "options": [
+            {
+              "text": "10 個，每個 SYN 各配一個",
+              "misconception": "以為收到 SYN 就配完整的 socket",
+              "why": "收到 SYN 時只建 `request_sock`，大小是 320 bytes。"
+            },
+            {
+              "text": "1 個，`accept()` 時才會配",
+              "misconception": "以為 `accept()` 才建立連線",
+              "why": "`accept()` 是從佇列領走已經建好的 child，`tcp_sock` 在那之前就有了。"
+            },
+            {
+              "text": "5 個，交握和 `accept()` 各配一次",
+              "misconception": "以為 `accept()` 會再複製一個連線物件",
+              "why": "`accept()` 領走的就是交握完成時建的那一個，不會再配一個 `tcp_sock`。"
+            },
+            {
+              "text": "4 個，交握完成的各配一個",
+              "correct": true,
+              "why": "最後的 ACK 通過驗證時，才建出完整的 child socket。有 4 條走到這一步。"
+            }
+          ],
+          "evidence": [
+            "tcp_check_req() 驗證後建出完整的 child socket",
+            "交握完成才配，accept() 只是把它領走。"
+          ]
+        },
+        {
+          "id": "s5-c2",
+          "q": "server 收到 1000 個偽造的 SYN，都沒有 ACK。另外有 5 條真的連線完成交握，但程式還沒呼叫 `accept()`。佇列都沒滿，沒用 SYN cookie。這些連線用掉哪些物件？",
+          "options": [
+            {
+              "text": "5 個 `tcp_sock`，0 個 `struct socket`",
+              "correct": true,
+              "why": "完成交握的 5 條有 child。`struct socket` 和 file 要等 `accept()` 才配，現在還沒有。"
+            },
+            {
+              "text": "5 個 `tcp_sock`，5 個 `struct socket`",
+              "misconception": "以為兩個物件是同時配的",
+              "why": "`tcp_sock` 的數量對了。但現在還沒有 fd，child 是一個沒有 `struct socket` 的 sock。"
+            },
+            {
+              "text": "1005 個 `tcp_sock`，0 個 `struct socket`",
+              "misconception": "以為每個 SYN 都會得到完整的 `tcp_sock`",
+              "why": "偽造的 SYN 停在第一段，每個只花一個 `request_sock`。"
+            },
+            {
+              "text": "0 個 `tcp_sock`，0 個 `struct socket`",
+              "misconception": "以為 `accept()` 之前什麼都還沒建",
+              "why": "child 在交握完成時就建好了，而且已經能收資料，不用等 `accept()`。"
+            }
+          ],
+          "evidence": [
+            "struct socket 和 file 到 accept() 才配。在那之前，child 是一個沒有 fd 的 sock，但它已經能收資料。",
+            "假的來源停在第一段，只花 320 bytes。"
+          ]
+        }
+      ],
+      "reteach": "想像一家公司收履歷。寄來一封信，只先登記一行字。對方真的回覆了確認信，才開一個完整的檔案夾。寄假信的人不會回覆，所以只浪費一行登記。比喻到這裡為止：kernel 的登記是一個 `request_sock`，它在收到 ACK 之後還會留著，改當 accept queue 的節點。",
+      "deeper": {
+        "q": "半開的連線太多時，kernel 可以改用 SYN cookie。它把連線的資訊放在哪裡？",
+        "a": "編進 SYN-ACK 的序號，本地不存東西。真的對端會在 ACK 裡把這個值帶回來，kernel 再驗證它。如果 cookie 關掉，這種時候就直接丟掉 SYN。"
+      }
+    }
+  ]
+}
