@@ -212,6 +212,430 @@ figure.fig .fx-swipe{display:none;font-size:13px;color:var(--mute)}
   svg [data-ref]{transition:none}
 }
 /* anim / tree / timeline：播放器樣式只在用到的頁面內嵌，外觀沿用本頁的 token */
+/* anim-figure player styles. Host vars (--panel --ink --mute --line --accent --active --chg) win when defined. */
+:root {
+  --af-bg: #f6f7f9;
+  --af-panel: #ffffff;
+  --af-ink: #1c2330;
+  --af-mute: #545e6e;
+  --af-line: #dfe3ea;
+  --af-accent: #174699;
+  --af-accent-stroke: #2f6fdd;
+  --af-active: #fff3bf;
+  --af-chg: #8f6000;
+  --af-plain-fill: #f8f9fb;
+  --af-plain-stroke: #9aa4b4;
+  --af-accent-fill: #edf3fe;
+  --af-ok-fill: #ebf7ef;
+  --af-ok-stroke: #257a44;
+  --af-ok-ink: #196134;
+  --af-warn-fill: #fff7df;
+  --af-warn-stroke: #a06a00;
+  --af-warn-ink: #7a5200;
+  --af-red-fill: #c23030;
+  --af-red-stroke: #8e1f1f;
+  --af-red-ink: #ffffff;
+  --af-red-text: #a32626;
+  --af-blk-fill: #2b3340;
+  --af-blk-stroke: #1c2330;
+  --af-blk-ink: #ffffff;
+  --af-mute-fill: #f1f3f6;
+  --af-mute-stroke: #7a8494;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --af-bg: #12151b;
+    --af-panel: #1b2029;
+    --af-ink: #e4e8ef;
+    --af-mute: #9aa7ba;
+    --af-line: #2c3441;
+    --af-accent: #a8c9ff;
+    --af-accent-stroke: #6ea3ff;
+    --af-active: #3d3510;
+    --af-chg: #e8b931;
+    --af-plain-fill: #232a35;
+    --af-plain-stroke: #586477;
+    --af-accent-fill: #1b2b4a;
+    --af-ok-fill: #173124;
+    --af-ok-stroke: #4ac97a;
+    --af-ok-ink: #8de0ad;
+    --af-warn-fill: #382c10;
+    --af-warn-stroke: #e0ac22;
+    --af-warn-ink: #f7d26a;
+    --af-red-fill: #b82d2d;
+    --af-red-stroke: #e57070;
+    --af-red-ink: #ffffff;
+    --af-red-text: #ff9d9d;
+    --af-blk-fill: #090c10;
+    --af-blk-stroke: #6e7b91;
+    --af-blk-ink: #f2f5fa;
+    --af-mute-fill: #1e242e;
+    --af-mute-stroke: #6c788b;
+  }
+}
+
+:root[data-theme="dark"] {
+  --af-bg: #12151b;
+  --af-panel: #1b2029;
+  --af-ink: #e4e8ef;
+  --af-mute: #9aa7ba;
+  --af-line: #2c3441;
+  --af-accent: #a8c9ff;
+  --af-accent-stroke: #6ea3ff;
+  --af-active: #3d3510;
+  --af-chg: #e8b931;
+  --af-plain-fill: #232a35;
+  --af-plain-stroke: #586477;
+  --af-accent-fill: #1b2b4a;
+  --af-ok-fill: #173124;
+  --af-ok-stroke: #4ac97a;
+  --af-ok-ink: #8de0ad;
+  --af-warn-fill: #382c10;
+  --af-warn-stroke: #e0ac22;
+  --af-warn-ink: #f7d26a;
+  --af-red-fill: #b82d2d;
+  --af-red-stroke: #e57070;
+  --af-red-ink: #ffffff;
+  --af-red-text: #ff9d9d;
+  --af-blk-fill: #090c10;
+  --af-blk-stroke: #6e7b91;
+  --af-blk-ink: #f2f5fa;
+  --af-mute-fill: #1e242e;
+  --af-mute-stroke: #6c788b;
+}
+
+.af-fig {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 16px;
+  background: var(--panel, var(--af-panel));
+  color: var(--ink, var(--af-ink));
+  border: 1px solid var(--line, var(--af-line));
+  border-radius: 10px;
+  font: 16px/1.6 system-ui, "PingFang TC", "Noto Sans TC", sans-serif;
+  overflow-x: hidden;
+}
+
+.af-fig:focus-visible {
+  outline: 2px solid var(--accent, var(--af-accent-stroke));
+  outline-offset: 2px;
+}
+
+.af-title {
+  margin: 0 0 10px;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.af-stage {
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.af-svg {
+  display: block;
+  margin: 0 auto;
+  width: 100%;
+  height: auto;
+  font-family: system-ui, "PingFang TC", "Noto Sans TC", sans-serif;
+}
+
+.af-legend {
+  margin: 8px 0 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--mute, var(--af-mute));
+}
+
+.af-code-wrap {
+  margin: 10px 0 0;
+  border: 1px solid var(--line, var(--af-line));
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.af-cite {
+  padding: 3px 10px;
+  font: 12px/1.4 ui-monospace, Menlo, Consolas, monospace;
+  color: var(--mute, var(--af-mute));
+  border-bottom: 1px solid var(--line, var(--af-line));
+  background: var(--af-plain-fill);
+}
+
+.af-code {
+  margin: 0;
+  padding: 4px 0;
+  font: 13px/1.65 ui-monospace, Menlo, Consolas, monospace;
+  overflow-x: auto;
+  max-width: 100%;
+}
+
+.af-line {
+  display: block;
+  width: max-content;
+  min-width: 100%;
+  box-sizing: border-box;
+  padding: 0 10px;
+  border-left: 3px solid transparent;
+  white-space: pre;
+}
+
+.af-line.af-on {
+  background: var(--active, var(--af-active));
+  border-left-color: var(--chg, var(--af-chg));
+  font-weight: 600;
+}
+
+.af-cap {
+  display: grid;
+  margin: 10px 0 8px;
+  line-height: 1.65;
+}
+
+.af-cap > span {
+  grid-area: 1 / 1;
+}
+
+.af-cap-sizer {
+  visibility: hidden;
+}
+
+.af-cap-live {
+  visibility: visible;
+}
+
+.af-ctrl {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.af-btn {
+  font: inherit;
+  font-size: 14px;
+  color: var(--ink, var(--af-ink));
+  background: transparent;
+  border: 1px solid var(--line, var(--af-line));
+  border-radius: 6px;
+  padding: 4px 14px;
+  cursor: pointer;
+}
+
+.af-btn:hover:not(:disabled) {
+  border-color: var(--mute, var(--af-mute));
+}
+
+.af-btn:focus-visible {
+  outline: 2px solid var(--accent, var(--af-accent-stroke));
+  outline-offset: 2px;
+}
+
+.af-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.af-count {
+  margin-left: 4px;
+  font-size: 14px;
+  color: var(--mute, var(--af-mute));
+  font-variant-numeric: tabular-nums;
+}
+
+/* SVG shapes and tones */
+.af-arr {
+  fill: var(--mute, var(--af-mute));
+}
+
+.af-arr-hot {
+  fill: var(--chg, var(--af-chg));
+}
+
+.af-edge line {
+  stroke: var(--mute, var(--af-mute));
+  stroke-width: 2;
+}
+
+.af-edge.af-dashed line {
+  stroke-dasharray: 6 4;
+}
+
+.af-edge.af-hot line {
+  stroke: var(--chg, var(--af-chg));
+  stroke-width: 4;
+}
+
+.af-edge-label {
+  font-size: 13px;
+  font-weight: 600;
+  fill: var(--ink, var(--af-ink));
+  paint-order: stroke fill;
+  stroke: var(--panel, var(--af-panel));
+  stroke-width: 5px;
+  stroke-linejoin: round;
+}
+
+.af-edge-label.af-hot {
+  font-weight: 700;
+}
+
+.af-body {
+  stroke-width: 2;
+}
+
+.af-label {
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.af-sub {
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.af-bar-label {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.af-free-text {
+  font-weight: 600;
+  fill: var(--ink, var(--af-ink));
+}
+.af-tone-accent .af-free-text { fill: var(--af-accent); }
+.af-tone-ok .af-free-text { fill: var(--af-ok-ink); }
+.af-tone-warn .af-free-text { fill: var(--af-warn-ink); }
+.af-tone-red .af-free-text { fill: var(--af-red-text); }
+.af-tone-mute .af-free-text { fill: var(--mute, var(--af-mute)); }
+
+.af-hot-ring {
+  fill: none;
+  stroke: var(--chg, var(--af-chg));
+  stroke-width: 2;
+  stroke-dasharray: 4 3;
+}
+
+.af-text-hot {
+  fill: var(--active, var(--af-active));
+  stroke: var(--chg, var(--af-chg));
+  stroke-width: 2;
+}
+
+.af-item.af-hot .af-body {
+  stroke: var(--chg, var(--af-chg));
+  stroke-width: 3.5;
+}
+
+.af-shape-vline .af-body {
+  stroke: var(--mute, var(--af-mute));
+  stroke-width: 2;
+  stroke-dasharray: 5 4;
+}
+
+.af-shape-vline.af-hot .af-body {
+  stroke: var(--chg, var(--af-chg));
+  stroke-width: 4;
+  stroke-dasharray: none;
+}
+
+/* Tones */
+.af-tone-plain .af-body {
+  fill: var(--af-plain-fill);
+  stroke: var(--af-plain-stroke);
+}
+.af-tone-plain .af-label,
+.af-tone-plain .af-sub,
+.af-tone-plain .af-bar-label {
+  fill: var(--ink, var(--af-ink));
+}
+
+.af-tone-accent .af-body {
+  fill: var(--af-accent-fill);
+  stroke: var(--af-accent-stroke);
+}
+.af-tone-accent .af-label,
+.af-tone-accent .af-sub,
+.af-tone-accent .af-bar-label {
+  fill: var(--af-accent);
+}
+
+.af-tone-ok .af-body {
+  fill: var(--af-ok-fill);
+  stroke: var(--af-ok-stroke);
+}
+.af-tone-ok .af-label,
+.af-tone-ok .af-sub,
+.af-tone-ok .af-bar-label {
+  fill: var(--af-ok-ink);
+}
+
+.af-tone-warn .af-body {
+  fill: var(--af-warn-fill);
+  stroke: var(--af-warn-stroke);
+}
+.af-tone-warn .af-label,
+.af-tone-warn .af-sub,
+.af-tone-warn .af-bar-label {
+  fill: var(--af-warn-ink);
+}
+
+.af-tone-red .af-body {
+  fill: var(--af-red-fill);
+  stroke: var(--af-red-stroke);
+}
+.af-tone-red .af-label,
+.af-tone-red .af-sub,
+.af-tone-red .af-bar-label {
+  fill: var(--af-red-ink);
+}
+
+.af-tone-black .af-body {
+  fill: var(--af-blk-fill);
+  stroke: var(--af-blk-stroke);
+}
+.af-tone-black .af-label,
+.af-tone-black .af-sub,
+.af-tone-black .af-bar-label {
+  fill: var(--af-blk-ink);
+}
+
+.af-tone-mute .af-body {
+  fill: var(--af-mute-fill);
+  stroke: var(--af-mute-stroke);
+  stroke-dasharray: 5 4;
+}
+.af-tone-mute .af-label,
+.af-tone-mute .af-sub,
+.af-tone-mute .af-bar-label {
+  fill: var(--mute, var(--af-mute));
+}
+
+/* 手機：長程式碼行自動換行，重點不會被切掉 */
+@media (max-width: 520px) {
+  .af-code {
+    font-size: 12px;
+  }
+  .af-line {
+    width: auto;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    padding-left: 26px;
+    text-indent: -16px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .af-fig, .af-fig * {
+    transition: none !important;
+    animation: none !important;
+  }
+}
 
 figure.fig .af-fig{max-width:none;overflow:visible;padding:0;border:0;background:none;--mute:var(--ink2);--chg:var(--need-ink)}
 figure.fig .af-svg{width:100%;overflow:visible}
@@ -224,9 +648,731 @@ figure.fig .af-next{border-color:var(--accent);color:var(--accent)}
 <body>
 <div class="top"><a id="home" href="index.html">⌂</a><span id="crumb"></span><span class="sp"></span><button id="theme" type="button" title="切換深淺色">◐</button></div>
 <div class="wrap" id="wrap"></div>
-<script></script>
+<script>/* 從 ~/.claude/skills/anim-figure 複製後修改；本專案以這份為準。
+   差異：mount(host, spec, {ref, onDraw}) 讓圖上的元素能跟正文互相點亮；沒有 steps 的 spec 畫成靜態圖，不顯示按鈕；
+   最後一步的播放鈕寫「重播」。
+   anim-figure player: classic script defining global AnimFigure = { mount }.
+   Also loadable in Node via require() for { stateAt, frameAt }. */
+(function (root) {
+  'use strict';
+
+  var SVG_NS = 'http://www.w3.org/2000/svg';
+  var TRANSITION_MS = 700;
+  // The line stops at the arrowhead's base, so a thick line never covers the tip.
+  var HEAD = 11, HEAD_HOT = 17, TIP_GAP = 2;
+  var figSeq = 0;
+
+  var SHAPE_DEFAULTS = {
+    circle: { r: 26, tone: 'plain' },
+    box: { w: 120, h: 44, tone: 'plain' },
+    tri: { w: 64, h: 54, tone: 'plain' },
+    bar: { w: 1, h: 24, tone: 'plain' },
+    vline: { h: 40, tone: 'plain' },
+    text: { size: 16, anchor: 'middle', tone: 'plain' },
+  };
+
+  function isWide(cp) {
+    return (
+      (cp >= 0x1100 && cp <= 0x115f) ||
+      (cp >= 0x2e80 && cp <= 0x303e) ||
+      (cp >= 0x3040 && cp <= 0xa4cf) ||
+      (cp >= 0xac00 && cp <= 0xd7a3) ||
+      (cp >= 0xf900 && cp <= 0xfaff) ||
+      (cp >= 0xfe10 && cp <= 0xfe6f) ||
+      (cp >= 0xff00 && cp <= 0xff60) ||
+      (cp >= 0xffe0 && cp <= 0xffe6) ||
+      (cp >= 0x20000 && cp <= 0x2fffd) ||
+      (cp >= 0x30000 && cp <= 0x3fffd)
+    );
+  }
+
+  function estTextWidth(text, size) {
+    var w = 0;
+    var s = String(text || '');
+    for (var i = 0; i < s.length; ) {
+      var cp = s.codePointAt(i);
+      w += isWide(cp) ? size : size * 0.58;
+      i += cp > 0xffff ? 2 : 1;
+    }
+    return w;
+  }
+
+  function clamp(v, lo, hi) {
+    return v < lo ? lo : v > hi ? hi : v;
+  }
+
+  function mix(a, b, k) {
+    return a + (b - a) * k;
+  }
+
+  function holdMs(say) {
+    return Math.max(1800, 90 * String(say || '').length);
+  }
+
+  function itemBox(it) {
+    var x = it.x, y = it.y;
+    if (it.shape === 'circle') {
+      var r = it.r;
+      return { x1: x - r, y1: y - r, x2: x + r, y2: y + r, cx: x, cy: y };
+    }
+    if (it.shape === 'box' || it.shape === 'tri') {
+      var hw = it.w / 2, hh = it.h / 2;
+      return { x1: x - hw, y1: y - hh, x2: x + hw, y2: y + hh, cx: x, cy: y };
+    }
+    if (it.shape === 'bar') {
+      var bh = it.h / 2;
+      return { x1: x, y1: y - bh, x2: x + it.w, y2: y + bh, cx: x + it.w / 2, cy: y };
+    }
+    if (it.shape === 'vline') {
+      var vh = it.h / 2;
+      return { x1: x, y1: y - vh, x2: x, y2: y + vh, cx: x, cy: y };
+    }
+    // text
+    var sz = it.size || 16;
+    var tw = estTextWidth(it.label, sz);
+    var anchor = it.anchor || 'middle';
+    var x1 = anchor === 'start' ? x : anchor === 'end' ? x - tw : x - tw / 2;
+    return {
+      x1: x1,
+      y1: y - sz * 0.5,
+      x2: x1 + tw,
+      y2: y + sz * 0.5,
+      cx: x1 + tw / 2,
+      cy: y,
+    };
+  }
+
+  // Ray from (cx, cy) along unit vector (dx, dy) against triangle edges.
+  function triBorder(it, dx, dy) {
+    var cx = it.x, cy = it.y, hw = it.w / 2, hh = it.h / 2;
+    var pts = [
+      [cx, cy - hh],
+      [cx + hw, cy + hh],
+      [cx - hw, cy + hh],
+    ];
+    var best = Infinity;
+    for (var i = 0; i < 3; i++) {
+      var p1 = pts[i], p2 = pts[(i + 1) % 3];
+      var sx = p2[0] - p1[0], sy = p2[1] - p1[1];
+      var denom = dx * sy - dy * sx;
+      if (Math.abs(denom) < 1e-9) continue;
+      var qx = p1[0] - cx, qy = p1[1] - cy;
+      var t = (qx * sy - qy * sx) / denom;
+      var u = (qx * dy - qy * dx) / denom;
+      if (t > 0 && u >= -1e-6 && u <= 1 + 1e-6 && t < best) best = t;
+    }
+    return isFinite(best) ? [cx + dx * best, cy + dy * best] : [cx, cy];
+  }
+
+  function boxBorder(b, dx, dy, pad) {
+    var hw = Math.max(0, (b.x2 - b.x1) / 2) + (pad || 0);
+    var hh = Math.max(0, (b.y2 - b.y1) / 2) + (pad || 0);
+    var tx = Math.abs(dx) > 1e-9 ? hw / Math.abs(dx) : Infinity;
+    var ty = Math.abs(dy) > 1e-9 ? hh / Math.abs(dy) : Infinity;
+    var t = Math.min(tx, ty);
+    if (!isFinite(t)) return [b.cx, b.cy];
+    return [b.cx + dx * t, b.cy + dy * t];
+  }
+
+  function borderPoint(it, dx, dy) {
+    if (it.shape === 'circle') {
+      return [it.x + dx * it.r, it.y + dy * it.r];
+    }
+    if (it.shape === 'tri') {
+      return triBorder(it, dx, dy);
+    }
+    var pad = it.shape === 'text' ? 2 : 0;
+    return boxBorder(itemBox(it), dx, dy, pad);
+  }
+
+  function stateAt(spec, stepIndex) {
+    var steps = spec.steps || [];
+    var idx = clamp(Math.floor(stepIndex), 0, Math.max(0, steps.length - 1));
+    var items = {};
+    var id;
+    for (id in spec.items) {
+      if (!Object.prototype.hasOwnProperty.call(spec.items, id)) continue;
+      var raw = spec.items[id];
+      var def = SHAPE_DEFAULTS[raw.shape] || {};
+      var it = {};
+      var k;
+      for (k in def) it[k] = def[k];
+      for (k in raw) {
+        if (Object.prototype.hasOwnProperty.call(raw, k)) it[k] = raw[k];
+      }
+      items[id] = it;
+    }
+
+    var hidden = Object.create(null);
+    if (Array.isArray(spec.hidden)) {
+      for (var h = 0; h < spec.hidden.length; h++) hidden[spec.hidden[h]] = true;
+    }
+
+    for (var s = 0; s <= idx; s++) {
+      var st = steps[s] || {};
+      if (st.set) {
+        for (id in st.set) {
+          if (!Object.prototype.hasOwnProperty.call(st.set, id) || !items[id]) continue;
+          var patch = st.set[id];
+          for (var p in patch) {
+            if (Object.prototype.hasOwnProperty.call(patch, p)) items[id][p] = patch[p];
+          }
+        }
+      }
+      if (Array.isArray(st.show)) {
+        for (var si = 0; si < st.show.length; si++) delete hidden[st.show[si]];
+      }
+      if (Array.isArray(st.hide)) {
+        for (var hi = 0; hi < st.hide.length; hi++) hidden[st.hide[hi]] = true;
+      }
+    }
+
+    for (id in items) items[id].visible = !hidden[id];
+
+    var edges = {};
+    if (spec.edges) {
+      for (id in spec.edges) {
+        if (!Object.prototype.hasOwnProperty.call(spec.edges, id)) continue;
+        var e = spec.edges[id];
+        var fromIt = items[e.from];
+        var toIt = items[e.to];
+        edges[id] = {
+          from: e.from,
+          to: e.to,
+          label: e.label,
+          dashed: !!e.dashed,
+          visible: !hidden[id] && !!(fromIt && fromIt.visible) && !!(toIt && toIt.visible),
+        };
+      }
+    }
+
+    var curStep = steps[idx] || {};
+    var hot = Array.isArray(curStep.hot) ? curStep.hot.slice() : [];
+    return {
+      step: idx,
+      say: curStep.say || '',
+      line: typeof curStep.line === 'number' ? curStep.line : null,
+      hot: hot,
+      items: items,
+      edges: edges,
+    };
+  }
+
+  var NUM_FIELDS = { x: 1, y: 1, w: 1, h: 1, r: 1, size: 1 };
+
+  function frameAt(spec, t) {
+    var steps = spec.steps || [];
+    var last = Math.max(0, steps.length - 1);
+    var ct = clamp(t, 0, last);
+    var i = Math.floor(ct);
+    var j = Math.min(i + 1, last);
+    var q = ct - i;
+    var k = q * q * (3 - 2 * q); // smoothstep
+
+    var a = stateAt(spec, i);
+    var b = stateAt(spec, j);
+    var cur = k < 0.5 ? a : b;
+    var hotSet = Object.create(null);
+    for (var hi = 0; hi < cur.hot.length; hi++) hotSet[cur.hot[hi]] = true;
+
+    var items = {};
+    var id;
+    for (id in a.items) {
+      var ai = a.items[id], bi = b.items[id], ci = k < 0.5 ? ai : bi;
+      var out = {};
+      var key;
+      for (key in ci) {
+        if (key === 'visible') continue;
+        if (NUM_FIELDS[key] && typeof ai[key] === 'number' && typeof bi[key] === 'number') {
+          out[key] = mix(ai[key], bi[key], k);
+        } else {
+          out[key] = ci[key];
+        }
+      }
+      out.opacity = mix(ai.visible ? 1 : 0, bi.visible ? 1 : 0, k);
+      out.visible = out.opacity > 0;
+      out.hot = !!hotSet[id];
+      items[id] = out;
+    }
+
+    var edges = {};
+    for (id in a.edges) {
+      var ae = a.edges[id], be = b.edges[id];
+      var op = mix(ae.visible ? 1 : 0, be.visible ? 1 : 0, k);
+      edges[id] = {
+        from: ae.from,
+        to: ae.to,
+        label: ae.label,
+        dashed: ae.dashed,
+        opacity: op,
+        visible: op > 0,
+        hot: !!hotSet[id],
+      };
+    }
+
+    return {
+      t: ct,
+      k: k,
+      step: cur.step,
+      say: cur.say,
+      line: cur.line,
+      hot: cur.hot,
+      items: items,
+      edges: edges,
+    };
+  }
+
+  function svgEl(tag, attrs, text) {
+    var node = document.createElementNS(SVG_NS, tag);
+    if (attrs) {
+      for (var k in attrs) {
+        if (attrs[k] !== undefined && attrs[k] !== null) {
+          node.setAttribute(k, String(attrs[k]));
+        }
+      }
+    }
+    if (text !== undefined && text !== null) node.textContent = String(text);
+    return node;
+  }
+
+  function htmlEl(tag, cls, text) {
+    var node = document.createElement(tag);
+    if (cls) node.className = cls;
+    if (text !== undefined && text !== null) node.textContent = String(text);
+    return node;
+  }
+
+  // 箭頭兩端與標籤中心。標籤離線的距離看方向：水平線留半個字高，垂直線留半個字寬。
+  function edgeGeom(edge, items) {
+    if (!edge.visible) return null;
+    var fIt = items[edge.from], tIt = items[edge.to];
+    if (!fIt || !tIt) return null;
+    var fb = itemBox(fIt), tb = itemBox(tIt);
+    var vx = tb.cx - fb.cx, vy = tb.cy - fb.cy;
+    var dist = Math.hypot(vx, vy);
+    if (dist < 1e-3) return null;
+    var dx = vx / dist, dy = vy / dist;
+    var p1 = borderPoint(fIt, dx, dy);
+    var p2 = borderPoint(tIt, -dx, -dy);
+    var back = (edge.hot ? HEAD_HOT : HEAD) + TIP_GAP;
+    var ex = p2[0] - dx * back;
+    var ey = p2[1] - dy * back;
+    if ((ex - p1[0]) * dx + (ey - p1[1]) * dy < 2) {
+      ex = p2[0];
+      ey = p2[1];
+    }
+    var nx = -dy, ny = dx;
+    if (ny > 0.1 || (Math.abs(ny) <= 0.1 && nx < 0)) {
+      nx = -nx;
+      ny = -ny;
+    }
+    var off = Math.abs(ny) * 12 + Math.abs(nx) * (estTextWidth(edge.label, 13) / 2 + 6);
+    return { p1: p1, ex: ex, ey: ey, lx: (p1[0] + ex) / 2 + nx * off, ly: (p1[1] + ey) / 2 + ny * off };
+  }
+
+  function renderEdge(edge, items, uid) {
+    var m = edgeGeom(edge, items);
+    if (!m) return null;
+    var p1 = m.p1, ex = m.ex, ey = m.ey;
+    var g = svgEl('g', {
+      class: 'af-edge' + (edge.hot ? ' af-hot' : '') + (edge.dashed ? ' af-dashed' : ''),
+      opacity: edge.opacity < 1 ? edge.opacity.toFixed(3) : undefined,
+    });
+    var markerId = uid + (edge.hot ? '-arr-hot' : '-arr');
+    g.appendChild(svgEl('line', {
+      x1: p1[0].toFixed(2),
+      y1: p1[1].toFixed(2),
+      x2: ex.toFixed(2),
+      y2: ey.toFixed(2),
+      'marker-end': 'url(#' + markerId + ')',
+    }));
+    if (edge.label) {
+      g.appendChild(svgEl('text', {
+        class: 'af-edge-label' + (edge.hot ? ' af-hot' : ''),
+        x: m.lx.toFixed(2),
+        y: m.ly.toFixed(2),
+        'text-anchor': 'middle',
+        'dominant-baseline': 'central',
+      }, edge.label));
+    }
+    return g;
+  }
+
+  function triPoints(x, y, hw, hh) {
+    return (
+      x.toFixed(2) + ',' + (y - hh).toFixed(2) + ' ' +
+      (x + hw).toFixed(2) + ',' + (y + hh).toFixed(2) + ' ' +
+      (x - hw).toFixed(2) + ',' + (y + hh).toFixed(2)
+    );
+  }
+
+  function renderItem(it) {
+    if (!it.visible) return null;
+    var tone = it.tone || 'plain';
+    var cls = 'af-item af-shape-' + it.shape + ' af-tone-' + tone + (it.hot ? ' af-hot' : '');
+    var g = svgEl('g', {
+      class: cls,
+      opacity: it.opacity < 1 ? it.opacity.toFixed(3) : undefined,
+    });
+    var x = it.x, y = it.y;
+
+    if (it.shape === 'circle') {
+      var r = it.r;
+      if (it.hot) {
+        g.appendChild(svgEl('circle', { class: 'af-hot-ring', cx: x, cy: y, r: r + 5 }));
+      }
+      g.appendChild(svgEl('circle', { class: 'af-body', cx: x, cy: y, r: r }));
+      if (it.label) {
+        g.appendChild(svgEl('text', {
+          class: 'af-label', x: x, y: it.sub ? y - 7 : y,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.label));
+      }
+      if (it.sub) {
+        g.appendChild(svgEl('text', {
+          class: 'af-sub', x: x, y: y + 10,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.sub));
+      }
+    } else if (it.shape === 'box') {
+      var hw = it.w / 2, hh = it.h / 2;
+      if (it.hot) {
+        g.appendChild(svgEl('rect', {
+          class: 'af-hot-ring', x: x - hw - 4.5, y: y - hh - 4.5,
+          width: it.w + 9, height: it.h + 9, rx: 10,
+        }));
+      }
+      g.appendChild(svgEl('rect', {
+        class: 'af-body', x: x - hw, y: y - hh, width: it.w, height: it.h, rx: 7,
+      }));
+      if (it.label) {
+        g.appendChild(svgEl('text', {
+          class: 'af-label', x: x, y: it.sub ? y - 9 : y,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.label));
+      }
+      if (it.sub) {
+        g.appendChild(svgEl('text', {
+          class: 'af-sub', x: x, y: y + 11,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.sub));
+      }
+    } else if (it.shape === 'tri') {
+      var thw = it.w / 2, thh = it.h / 2;
+      if (it.hot) {
+        g.appendChild(svgEl('polygon', {
+          class: 'af-hot-ring',
+          points: triPoints(x, y, thw + 6, thh + 6),
+        }));
+      }
+      g.appendChild(svgEl('polygon', {
+        class: 'af-body', points: triPoints(x, y, thw, thh),
+      }));
+      if (it.label) {
+        g.appendChild(svgEl('text', {
+          class: 'af-label', x: x, y: y + it.h * 0.16,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.label));
+      }
+    } else if (it.shape === 'bar') {
+      var bh = it.h / 2;
+      if (it.hot) {
+        g.appendChild(svgEl('rect', {
+          class: 'af-hot-ring', x: x - 3.5, y: y - bh - 3.5,
+          width: it.w + 7, height: it.h + 7, rx: 7,
+        }));
+      }
+      g.appendChild(svgEl('rect', {
+        class: 'af-body', x: x, y: y - bh, width: it.w, height: it.h, rx: 4,
+      }));
+      if (it.label) {
+        g.appendChild(svgEl('text', {
+          class: 'af-bar-label', x: x + it.w / 2, y: y,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.label));
+      }
+    } else if (it.shape === 'vline') {
+      var vh = it.h / 2;
+      g.appendChild(svgEl('line', {
+        class: 'af-body', x1: x, y1: y - vh, x2: x, y2: y + vh,
+      }));
+      if (it.label) {
+        g.appendChild(svgEl('text', {
+          class: 'af-sub', x: x, y: y - vh - 10,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.label));
+      }
+    } else if (it.shape === 'text') {
+      var sz = it.size || 16;
+      if (it.hot) {
+        var b = itemBox(it);
+        g.appendChild(svgEl('rect', {
+          class: 'af-text-hot',
+          x: b.x1 - 6, y: b.y1 - 4,
+          width: (b.x2 - b.x1) + 12, height: (b.y2 - b.y1) + 8, rx: 5,
+        }));
+      }
+      g.appendChild(svgEl('text', {
+        class: 'af-free-text',
+        x: x, y: y,
+        'font-size': sz,
+        'text-anchor': it.anchor || 'middle',
+        'dominant-baseline': 'central',
+      }, it.label || ''));
+    }
+    return g;
+  }
+
+  function mount(host, spec, opt) {
+    opt = opt || {};
+    var isStatic = !spec.steps;
+    if (isStatic) spec = Object.assign({}, spec, { steps: [{ say: '', hot: spec.hot || [] }] });
+    var uid = 'af-' + (++figSeq);
+    var steps = spec.steps || [];
+    var last = Math.max(0, steps.length - 1);
+    var still = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    host.classList.add('af-fig');
+    if (!isStatic) host.setAttribute('tabindex', '0');
+    host.setAttribute('role', 'region');
+    host.setAttribute('aria-label', spec.title || spec.alt || '');
+    host.replaceChildren();
+
+    if (spec.title) {
+      host.appendChild(htmlEl('h2', 'af-title', spec.title));
+    }
+
+    var stage = htmlEl('div', 'af-stage');
+    var svg = svgEl('svg', {
+      class: 'af-svg',
+      viewBox: '-6 -6 ' + (spec.width + 12) + ' ' + (spec.height + 12),   // 留 6 給靠邊物件的強調外框
+      role: 'img',
+      'aria-label': spec.alt || '',
+    });
+    svg.style.minWidth = (spec.width * 0.8) + 'px';
+    svg.style.maxWidth = (spec.width * 1.4) + 'px';
+
+    var defs = svgEl('defs');
+    function makeMarker(id, cls, size) {
+      var m = svgEl('marker', {
+        id: id,
+        viewBox: '0 0 10 10',
+        refX: '0',
+        refY: '5',
+        markerWidth: size,
+        markerHeight: size,
+        markerUnits: 'userSpaceOnUse',
+        orient: 'auto',
+      });
+      m.appendChild(svgEl('path', { d: 'M0 1 L10 5 L0 9 Z', class: cls }));
+      return m;
+    }
+    defs.appendChild(makeMarker(uid + '-arr', 'af-arr', HEAD));
+    defs.appendChild(makeMarker(uid + '-arr-hot', 'af-arr-hot', HEAD_HOT));
+    svg.appendChild(defs);
+
+    var scene = svgEl('g', { class: 'af-scene' });
+    svg.appendChild(scene);
+    stage.appendChild(svg);
+    host.appendChild(stage);
+
+    if (spec.legend) {
+      host.appendChild(htmlEl('p', 'af-legend', spec.legend));
+    }
+
+    var lineEls = [];
+    if (spec.code && Array.isArray(spec.code.lines) && spec.code.lines.length) {
+      var codeWrap = htmlEl('div', 'af-code-wrap');
+      if (spec.code.cite) {
+        codeWrap.appendChild(htmlEl('div', 'af-cite', spec.code.cite));
+      }
+      var pre = htmlEl('pre', 'af-code');
+      for (var li = 0; li < spec.code.lines.length; li++) {
+        var ln = htmlEl('span', 'af-line', (spec.code.lines[li] || ' ').replace(/([^\t]*)\t/g, function (m, a) { return a + '        '.slice(a.length % 8); }));
+        lineEls.push(ln);
+        pre.appendChild(ln);
+      }
+      codeWrap.appendChild(pre);
+      host.appendChild(codeWrap);
+    }
+
+    // Reserve height for longest caption using stacked CSS grid cells.
+    var cap = htmlEl('div', 'af-cap');
+    for (var ci = 0; ci < steps.length; ci++) {
+      var sizer = htmlEl('span', 'af-cap-sizer', steps[ci].say || '');
+      sizer.setAttribute('aria-hidden', 'true');
+      cap.appendChild(sizer);
+    }
+    var capLive = htmlEl('span', 'af-cap-live', '');
+    capLive.setAttribute('aria-live', 'polite');
+    cap.appendChild(capLive);
+    if (!isStatic) host.appendChild(cap);
+
+    var ctrl = htmlEl('div', 'af-ctrl');
+    var prevBtn = htmlEl('button', 'af-btn af-prev', '上一步');
+    prevBtn.type = 'button';
+    var nextBtn = htmlEl('button', 'af-btn af-next', '下一步');
+    nextBtn.type = 'button';
+    var playBtn = htmlEl('button', 'af-btn af-play', '播放');
+    playBtn.type = 'button';
+    var countEl = htmlEl('span', 'af-count', '1 / ' + steps.length);
+    ctrl.appendChild(prevBtn);
+    ctrl.appendChild(nextBtn);
+    ctrl.appendChild(playBtn);
+    ctrl.appendChild(countEl);
+    if (!isStatic) host.appendChild(ctrl);
+
+    var at = 0;
+    var curT = 0;
+    var run = 0;
+    var rafId = 0;
+    var timer = 0;
+    var playing = false;
+
+    function draw(t) {
+      var fr = frameAt(spec, t);
+      curT = fr.t;
+      var nodes = [];
+      var id, node;
+      function addItem(k) {
+        var n = renderItem(fr.items[k]);
+        if (n) { if (opt.ref) n.setAttribute('data-ref', opt.ref + k); nodes.push(n); }
+      }
+      // 沒有 label 的 box 是外框：最先畫，箭頭才不會被它蓋住。其餘物件畫在箭頭上面，蓋住接點。
+      function isFrame(it) { return it.shape === 'box' && !it.label; }
+      for (id in fr.items) if (isFrame(fr.items[id])) addItem(id);
+      for (id in fr.edges) {
+        node = renderEdge(fr.edges[id], fr.items, uid);
+        if (node) { if (opt.ref) node.setAttribute('data-ref', opt.ref + id); nodes.push(node); }
+      }
+      for (id in fr.items) if (!isFrame(fr.items[id])) addItem(id);
+      scene.replaceChildren.apply(scene, nodes);
+
+      for (var m = 0; m < lineEls.length; m++) {
+        lineEls[m].classList.toggle('af-on', fr.line === m);
+      }
+      if (capLive.textContent !== fr.say) capLive.textContent = fr.say;
+      countEl.textContent = (fr.step + 1) + ' / ' + steps.length;
+      prevBtn.disabled = fr.step <= 0;
+      nextBtn.disabled = fr.step >= last;
+      if (!playing) playBtn.textContent = fr.step >= last ? '重播' : '播放';
+      if (opt.onDraw) opt.onDraw();
+    }
+
+    function cancelAnim() {
+      run++;
+      if (rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+    }
+
+    function stop() {
+      playing = false;
+      if (timer) {
+        clearTimeout(timer);
+        timer = 0;
+      }
+      playBtn.textContent = at >= last ? '重播' : '播放';
+    }
+
+    function go(to, onDone) {
+      var target = clamp(to, 0, last);
+      var from = curT;
+      cancelAnim();
+      var myRun = run;
+      at = target;
+      if (still || target < from || target === from) {
+        draw(target);
+        if (onDone) onDone();
+        return;
+      }
+      var t0 = performance.now();
+      function tick(now) {
+        if (myRun !== run) return;
+        var p = clamp((now - t0) / TRANSITION_MS, 0, 1);
+        draw(p < 1 ? mix(from, target, p) : target);
+        if (p < 1) {
+          rafId = requestAnimationFrame(tick);
+        } else {
+          rafId = 0;
+          if (onDone) onDone();
+        }
+      }
+      rafId = requestAnimationFrame(tick);
+    }
+
+    function scheduleNext() {
+      if (!playing) return;
+      if (at >= last) {
+        stop();
+        return;
+      }
+      timer = setTimeout(function () {
+        timer = 0;
+        if (!playing) return;
+        go(at + 1, scheduleNext);
+      }, holdMs(steps[at].say));
+    }
+
+    prevBtn.addEventListener('click', function () {
+      stop();
+      go(Math.max(0, at - 1));
+    });
+    nextBtn.addEventListener('click', function () {
+      stop();
+      go(Math.min(last, at + 1));
+    });
+    playBtn.addEventListener('click', function () {
+      if (playing) {
+        stop();
+        return;
+      }
+      playing = true;
+      playBtn.textContent = '暫停';
+      if (at >= last) {
+        go(0, scheduleNext);
+      } else {
+        go(at + 1, scheduleNext);
+      }
+    });
+    host.addEventListener('keydown', function (e) {
+      if (e.altKey || e.ctrlKey || e.metaKey) return;
+      if (!host.contains(document.activeElement)) return;
+      if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        stop();
+        go(Math.max(0, at - 1));
+      } else if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        stop();
+        go(Math.min(last, at + 1));
+      }
+    });
+
+    draw(0);
+
+    return {
+      seek: function (t) {
+        stop();
+        cancelAnim();
+        var ct = clamp(Number(t) || 0, 0, last);
+        at = Math.round(ct);
+        draw(ct);
+      },
+      steps: steps.length,
+    };
+  }
+
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = { stateAt: stateAt, frameAt: frameAt, estTextWidth: estTextWidth, itemBox: itemBox, edgeGeom: edgeGeom, mount: mount };
+  } else {
+    root.AnimFigure = { mount: mount };
+  }
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+</script>
 <script>
-const D = {"v":1,"kind":"chapter","nav":{"prev":{"title":"Ch23 cgroup、namespace 與容器","href":"../23-cgroup-namespace/index.html"},"next":{"title":"Ch25 kernel 開發流程","href":"../25-dev-process/index.html"},"viz":[{"title":"virtio：先建立畫面","href":"../../codeviz/24-kvm-virtio/intro.html"},{"title":"一個 virtio 要求：從 driver 到裝置再回來","href":"../../codeviz/24-kvm-virtio/overview.html"},{"title":"一個 4 KiB 讀要求走一趟 split virtqueue","href":"../../codeviz/24-kvm-virtio/vq.html"}]},"lab":null,"series":{"title":"Ch24 虛擬化：KVM 與 virtio","subtitle":"讓沒改過的機器碼在一個行程裡執行，並且盡量不要停下來","count":6},"n":4,"title":"guest 的記憶體碰到才給","predict":{"q":"guest 依序寫 512 個不同的 4K page。這會造成幾次退出？如果換一種 host 記憶體配置，能不能變成 1 次？","a":"用 4K page 是 512 次。host 那段記憶體若是 2 MiB 的 huge page，KVM 可以一次建 2 MiB 的映射，只要 1 次。"},"goal":"guest 第一次碰某個位址時，才把它接到 host 的實體 page。","done":"你能沿著 guest abort 走到 stage-2 map，並說出 host 把 page 收走時，怎麼避免接上舊的 page。","question":null,"recall":"\u003cp>上回：退出的原因在 \u003ccode>ESR_EL2\u003c/code>，查表派給 handler。guest 的第一次退出是指令抓取的 abort（EC=0x20）。\u003c/p>\u003cp>memory slot 只記了「這段 IPA 對應那段 user 位址」，一頁都沒接。這回接上它。\u003c/p>","next":"記憶體接好了。guest 還需要一樣東西：被打斷。下回看中斷和時間。","verify":"\u003cp>\u003ccode>verify/run.sh ch24-s2-b3 ch24-huge-b3\u003c/code> 與 \u003ccode>apps/ch24-lab/run.sh fault huge\u003c/code>：\u003c/p>\u003cpre>ch24 s2 map ipa=0x40000000 size=0x1000 R=1 W=1 X=1\nch24 s2 map ipa=0x42000000 size=0x1000 R=1 W=1 X=1\nch24 s2 map ipa=0x42001000 size=0x1000 R=1 W=1 X=1\nch24 s2 map ipa=0x40000000 size=0x200000 R=1 W=1 X=1\nch24 s2 map ipa=0x42000000 size=0x200000 R=1 W=1 X=1\nch24   pass 1: stage-2 faults on 512 pages = 512\nch24   pass 2: stage-2 faults on 512 pages = 0\nch24   pass 1: stage-2 faults on 512 pages = 1\u003c/pre>\u003cp>對照目標：頁在第一次碰到時才接上，第二遍不再退出；大頁讓一次 fault 蓋住 512 頁。\u003c/p>","verifyFig":null,"sections":[{"title":"讓 guest 以為自己擁有實體記憶體","goal":"guest 照常管理它的 page table，host 仍然完全控制每一頁實體記憶體落在哪裡。","problem":"guest kernel 自己會建 page table，把虛擬位址翻成它以為的實體位址。課本的做法是 \u003cb>shadow page table\u003c/b>：hypervisor 偷偷維護一份合併過的表，guest 每改一次 page table 就要攔下來同步。很複雜，退出也多。","lead":null,"blocks":[{"type":"p","html":"arm64 硬體提供兩階段轉換。\u003cb>stage-1\u003c/b> 由 guest 控制：guest 虛擬位址到 IPA（guest 以為的實體位址）。\u003cb>stage-2\u003c/b> 由 host 控制：IPA 到真正的實體位址。硬體查 TLB miss 時兩層都走。guest 改自己的 stage-1 不必退出。"},{"type":"fig","fig":{"type":"flow","id":"two","title":"一次記憶體存取的兩段翻譯","nodes":[{"id":"va","label":"guest VA","kind":"note","col":1,"row":1},{"id":"ipa","label":"IPA","sub":"guest 以為的實體位址","kind":"mem","col":2,"row":1},{"id":"pa","label":"host PA","kind":"mem","col":3,"row":1},{"id":"s1","label":"stage-1","sub":"guest 的 TTBR","kind":"note","col":1,"row":2},{"id":"s2","label":"stage-2","sub":"VTTBR_EL2","kind":"note","col":2,"row":2}],"edges":[{"from":"va","to":"ipa","kind":"data","label":"stage-1"},{"from":"ipa","to":"pa","kind":"data","label":"stage-2"}]}},{"type":"p","html":"lab 的 guest 根本沒開 MMU，所以它的位址就是 IPA。stage-2 還是照樣作用。"},{"type":"conclude","html":"\u003cb>stage-2 把「guest 的實體記憶體」變成另一層虛擬記憶體\u003c/b>，guest 的 page table 操作不必攔。","proof":"\u003ccode>ch24-world-b3\u003c/code>：進 guest 時 \u003ccode>HCR_EL2.VM=1\u003c/code>、\u003ccode>VTTBR_EL2\u003c/code> 非 0。","cite":[{"file":"arch/arm64/kvm/hyp/vhe/switch.c","abs":"/Volumes/LinuxSrc/linux/arch/arm64/kvm/hyp/vhe/switch.c","has":"__load_stage2(vcpu->arch.hw_mmu);","line":239,"approx":null}]}]},{"title":"從故障位址找到它屬於誰","goal":"知道這個 IPA 是缺頁的記憶體、是裝置，還是 guest 犯的錯。","problem":"stage-2 沒有映射就會 abort。原因可能是記憶體還沒接、唯讀頁被寫、或那根本是裝置位址。三種要走三條路。","lead":null,"blocks":[{"type":"code","file":"arch/arm64/kvm/mmu.c","abs":"/Volumes/LinuxSrc/linux/arch/arm64/kvm/mmu.c","title":"kvm_handle_guest_abort()（節錄）","start":2404,"end":2578,"lines":[{"n":2502,"t":"    gfn = ipa >> PAGE_SHIFT;","off":false,"k":"g","refs":[],"state":null},{"n":2503,"t":"    memslot = gfn_to_memslot(kvm, gfn);","off":false,"k":"m","refs":[],"state":null},{"n":2504,"t":"    hva = gfn_to_hva_memslot_prot(memslot, gfn, &writable);","off":false,"k":"h","refs":[],"state":null},{"n":2505,"t":"    write_fault = esr_abt_is_write_fault(esr);","off":false},{"n":2506,"t":"    if (kvm_is_error_hva(hva) || (write_fault && !writable)) {","off":false}],"focus":{"g":2502,"m":2503,"h":2504},"note":null},{"type":"p","html":"IPA 換成頁號（gfn），查 slot，得到 user 位址（hva）。查不到（或寫到唯讀 slot）就走上回的 MMIO 路徑。查得到才是「補記憶體」："},{"type":"code","file":"arch/arm64/kvm/mmu.c","abs":"/Volumes/LinuxSrc/linux/arch/arm64/kvm/mmu.c","title":"kvm_handle_guest_abort()（節錄：後半）","start":2404,"end":2578,"lines":[{"n":2553,"t":"    if (esr_fsc_is_access_flag_fault(esr)) {","off":false},{"n":2554,"t":"        handle_access_fault(vcpu, fault_ipa);","off":false,"k":"af","refs":[],"state":null},{"n":2555,"t":"        ret = 1;","off":false},{"n":2556,"t":"        goto out_unlock;","off":false},{"n":2557,"t":"    }","off":false},{"n":2558,"t":"","off":false},{"n":2559,"t":"    const struct kvm_s2_fault_desc s2fd = {","off":false},{"n":2560,"t":"        .vcpu        = vcpu,","off":false},{"n":2561,"t":"        .fault_ipa    = fault_ipa,","off":false},{"n":2562,"t":"        .nested        = nested,","off":false},{"n":2563,"t":"        .memslot    = memslot,","off":false},{"n":2564,"t":"        .hva        = hva,","off":false},{"n":2565,"t":"        .esr        = esr,","off":false},{"n":2566,"t":"        .mmu        = mmu,","off":false},{"n":2567,"t":"    };","off":false},{"n":2568,"t":"","off":false},{"n":2569,"t":"    ret = kvm->arch.vm_s2_ops->vm_mem_abort(&s2fd);","off":false,"k":"v","refs":[],"state":null}],"focus":{"af":2554,"v":2569},"note":null},{"type":"p","html":"access flag fault 只要把頁標回「最近用過」。其他走 \u003ccode>vm_mem_abort\u003c/code>，一般 VM 是 \u003ccode>user_mem_abort()\u003c/code>（用 guest_memfd 的 slot 走另一條）。"},{"type":"aside","kind":"deep","html":"\u003cp>為什麼 MMIO 判斷要在 \u003ccode>srcu_read_lock\u003c/code> 之下？因為 slot 表可能同時被另一個 thread 換掉。整個 fault 處理都在 \u003ccode>kvm-&gt;srcu\u003c/code> 讀臨界區裡。\u003c/p>","limit":null,"title":null},{"type":"conclude","html":"用 memslot 查 IPA：查得到是記憶體，查不到的一般 load／store 是 MMIO。","proof":"\u003ccode>ch24-s2-b3\u003c/code>：\u003ccode>0x40000000\u003c/code>、\u003ccode>0x42000000\u003c/code> 走到 stage-2 map；\u003ccode>0x09000000\u003c/code> 的存取在 \u003ccode>ch24-exit-b3\u003c/code> 走 MMIO（\u003ccode>exit_reason=6\u003c/code>）。","cite":[{"file":"arch/arm64/kvm/mmu.c","abs":"/Volumes/LinuxSrc/linux/arch/arm64/kvm/mmu.c","has":"if (kvm_slot_has_gmem(s2fd->memslot))","line":2294,"approx":null}]}]},{"title":"讓 guest 的錯誤回到 guest 身上","goal":"guest 亂存取時，壞掉的是 guest，host 和 VMM 不受影響。","problem":"查不到 slot 不一定是裝置。guest 可能跳到不存在的位址執行，或把 page table 指到 slot 外面。這些沒有辦法「模擬」。丟回 user 也沒用。","lead":null,"blocks":[{"type":"p","html":"\u003ccode>kvm_handle_guest_abort()\u003c/code> 在走 MMIO 之前先濾掉這幾種："},{"type":"code","file":"arch/arm64/kvm/mmu.c","abs":"/Volumes/LinuxSrc/linux/arch/arm64/kvm/mmu.c","title":"kvm_handle_guest_abort()（節錄：slot 外的存取）","start":2404,"end":2578,"lines":[{"n":2513,"t":"        if (is_iabt) {","off":false},{"n":2514,"t":"            ret = -ENOEXEC;","off":false,"k":"i","refs":[],"state":null},{"n":2515,"t":"            goto out;","off":false},{"n":2516,"t":"        }","off":false},{"n":2517,"t":"","off":false},{"n":2518,"t":"        if (esr_abt_is_s1ptw(esr)) {","off":false},{"n":2519,"t":"            ret = kvm_inject_sea_dabt(vcpu, kvm_vcpu_get_hfar(vcpu));","off":false,"k":"p","refs":[],"state":null},{"n":2520,"t":"            goto out_unlock;","off":false},{"n":2521,"t":"        }","off":false},{"n":2522,"t":"","off":false},{"n":2523,"t":"        /*","off":false},{"n":2524,"t":"         * Check for a cache maintenance operation. Since we","off":false},{"n":2525,"t":"         * ended-up here, we know it is outside of any memory","off":false},{"n":2526,"t":"         * slot. But we can't find out if that is for a device,","off":false},{"n":2527,"t":"         * or if the guest is just being stupid. The only thing","off":false},{"n":2528,"t":"         * we know for sure is that this range cannot be cached.","off":false},{"n":2529,"t":"         *","off":false},{"n":2530,"t":"         * So let's assume that the guest is just being","off":false},{"n":2531,"t":"         * cautious, and skip the instruction.","off":false},{"n":2532,"t":"         */","off":false},{"n":2533,"t":"        if (kvm_is_error_hva(hva) && esr_dabt_is_cm(esr)) {","off":false},{"n":2534,"t":"            kvm_incr_pc(vcpu);","off":false,"k":"c","refs":[],"state":null},{"n":2535,"t":"            ret = 1;","off":false},{"n":2536,"t":"            goto out_unlock;","off":false},{"n":2537,"t":"        }","off":false},{"n":2538,"t":"","off":false},{"n":2539,"t":"        /*","off":false},{"n":2540,"t":"         * The IPA is reported as [MAX:12], so we need to","off":false},{"n":2541,"t":"         * complement it with the bottom 12 bits from the","off":false},{"n":2542,"t":"         * faulting VA. This is always 12 bits, irrespective","off":false},{"n":2543,"t":"         * of the page size.","off":false},{"n":2544,"t":"         */","off":false},{"n":2545,"t":"        ipa |= FAR_TO_FIPA_OFFSET(kvm_vcpu_get_hfar(vcpu));","off":false}],"focus":{"i":2514,"p":2519,"c":2534},"note":null},{"type":"p","html":"指令抓取落在 slot 外：注入一個 external abort 給 guest。guest 的 stage-1 page table 走訪落在 slot 外（\u003ccode>S1PTW\u003c/code>）：同樣注入。對 slot 外做 cache 維護指令：直接跳過。剩下的才當成 MMIO。"},{"type":"p","html":"\u003cb>手法的重點是「誰的錯就回給誰」\u003c/b>。寫 VMM 時的推論：guest 出現 external abort，先檢查 memory slot 有沒有涵蓋 guest 以為有的記憶體。"},{"type":"fig","fig":{"type":"table","id":"outside","title":"slot 外的存取","cols":["情況","KVM 的處理"],"rows":[{"cells":["指令抓取","注入 abort 給 guest"],"cls":"bad"},{"cells":["stage-1 page table 走訪","注入 abort 給 guest"],"cls":"bad"},{"cells":["cache 維護指令","跳過"]},{"cells":["一般 load／store","當 MMIO"],"cls":"ok"}]}},{"type":"conclude","html":"slot 外的存取只有一般 load／store 算 MMIO，其他注入錯誤或忽略。","proof":"未確認：可改 guest 組語跳到 \u003ccode>0x50000000\u003c/code>，觀察它的 sync handler 回報的 \u003ccode>ESR\u003c/code>。lab 的 \u003ccode>REG_BAD\u003c/code> 會印出來。","cite":[{"file":"arch/arm64/kvm/mmu.c","abs":"/Volumes/LinuxSrc/linux/arch/arm64/kvm/mmu.c","has":"if (kvm_is_error_hva(hva) && esr_dabt_is_cm(esr)) {","line":2533,"approx":null}]}]},{"title":"用 host 的記憶體管理拿到實體頁","goal":"得到一個實體頁框，swap、COW、huge page 全部照 host 的規則運作。","problem":"guest 記憶體是 user 的匿名頁。它可能還沒配置、被換出、或是 fork 後的 COW 頁。KVM 不該自己處理這些。","lead":null,"blocks":[{"type":"p","html":"\u003ccode>user_mem_abort()\u003c/code> 只有三步：拿頁、算權限、建映射。"},{"type":"code","file":"arch/arm64/kvm/mmu.c","abs":"/Volumes/LinuxSrc/linux/arch/arm64/kvm/mmu.c","title":"user_mem_abort()（後半）","start":2242,"end":2286,"lines":[{"n":2268,"t":"    ret = kvm_s2_fault_pin_pfn(s2fd, &s2vi);","off":false,"k":"p","refs":[],"state":null},{"gap":8},{"n":2277,"t":"        return ret;","off":false},{"n":2278,"t":"","off":false},{"n":2279,"t":"    ret = kvm_s2_fault_compute_prot(s2fd, &s2vi, &prot);","off":false,"k":"c","refs":[],"state":null},{"n":2280,"t":"    if (ret) {","off":false},{"n":2281,"t":"        kvm_release_page_unused(s2vi.page);","off":false},{"n":2282,"t":"        return ret;","off":false},{"n":2283,"t":"    }","off":false},{"n":2284,"t":"","off":false},{"n":2285,"t":"    return kvm_s2_fault_map(s2fd, &s2vi, prot, memcache, result);","off":false,"k":"m","refs":[],"state":null}],"focus":{"p":2268,"c":2279,"m":2285},"note":null},{"type":"p","html":"拿頁的那一步呼叫 \u003ccode>__kvm_faultin_pfn()\u003c/code>，等於替 guest 在 host 上做一次缺頁。\u003cb>KVM 不自己配置 guest 記憶體\u003c/b>。stage-2 page table 本身要用的頁，先在不持鎖時從 memcache 預先裝滿（\u003ccode>topup_mmu_memcache()\u003c/code>），之後持鎖時不必再配置。"},{"type":"conclude","html":"\u003cb>手法：借用行程既有的缺頁機制\u003c/b>；拿鎖前先把會用到的記憶體備好。","proof":"\u003ccode>run.sh fault\u003c/code> 的第一遍 512 次 stage-2 fault，第二遍 0 次。","cite":[{"file":"arch/arm64/kvm/mmu.c","abs":"/Volumes/LinuxSrc/linux/arch/arm64/kvm/mmu.c","has":"s2vi->pfn = __kvm_faultin_pfn(s2fd->memslot, get_canonical_gfn(s2fd, s2vi),","line":2042,"approx":null}]}]},{"title":"不讓舊的實體頁被接回去","goal":"host 收走一頁的同時 guest 正在缺頁，guest 不會拿到已經釋放的頁。","problem":"拿頁時不能持著 \u003ccode>mmu_lock\u003c/code>（拿頁可能睡眠，例如 swap in）。拿到頁、到寫進 stage-2 之間有一段空窗。這時 host 把該頁 swap 出去或遷移，手上的 pfn 就是舊的。","lead":null,"blocks":[{"type":"p","html":"KVM 向 mm 註冊 \u003cb>mmu notifier\u003c/b>：host 要改動這段位址前先通知，改完再通知。通知之中："},{"type":"code","file":"virt/kvm/kvm_main.c","abs":"/Volumes/LinuxSrc/linux/virt/kvm/kvm_main.c","title":"invalidate 開始","start":675,"end":689,"lines":[{"n":677,"t":"    lockdep_assert_held_write(&kvm->mmu_lock);","off":false},{"n":678,"t":"    /*","off":false},{"n":679,"t":"     * The count increase must become visible at unlock time as no","off":false},{"n":680,"t":"     * spte can be established without taking the mmu_lock and","off":false},{"n":681,"t":"     * count is also read inside the mmu_lock critical section.","off":false},{"n":682,"t":"     */","off":false},{"n":683,"t":"    kvm->mmu_invalidate_in_progress++;","off":false,"k":"p","refs":[],"state":null}],"focus":{"p":683},"note":null},{"type":"code","file":"virt/kvm/kvm_main.c","abs":"/Volumes/LinuxSrc/linux/virt/kvm/kvm_main.c","title":"invalidate 結束","start":773,"end":797,"lines":[{"n":782,"t":"    kvm->mmu_invalidate_seq++;","off":false,"k":"s","refs":[],"state":null},{"n":783,"t":"    smp_wmb();","off":false,"k":"w","refs":[],"state":null},{"n":784,"t":"    /*","off":false},{"n":785,"t":"     * The above sequence increase must be visible before the","off":false},{"n":786,"t":"     * below count decrease, which is ensured by the smp_wmb above","off":false},{"n":787,"t":"     * in conjunction with the smp_rmb in mmu_invalidate_retry().","off":false},{"n":788,"t":"     */","off":false},{"n":789,"t":"    kvm->mmu_invalidate_in_progress--;","off":false,"k":"p","refs":[],"state":null}],"focus":{"s":782,"w":783,"p":789},"note":null},{"type":"p","html":"缺頁端在拿頁之前記下序號 \u003ccode>mmu_seq\u003c/code>（查完 VMA、還沒放 \u003ccode>mmap_read_lock\u003c/code> 時），持鎖準備寫入前檢查："},{"type":"code","file":"include/linux/kvm_host.h","abs":"/Volumes/LinuxSrc/linux/include/linux/kvm_host.h","title":"mmu_invalidate_retry()（節錄）","start":2177,"end":2197,"lines":[{"n":2179,"t":"    if (unlikely(kvm->mmu_invalidate_in_progress))","off":false,"k":"a","refs":[],"state":null},{"n":2180,"t":"        return 1;","off":false},{"n":2181,"t":"    /*","off":false},{"n":2182,"t":"     * Ensure the read of mmu_invalidate_in_progress happens before","off":false},{"n":2183,"t":"     * the read of mmu_invalidate_seq.  This interacts with the","off":false},{"n":2184,"t":"     * smp_wmb() in mmu_notifier_invalidate_range_end to make sure","off":false},{"n":2185,"t":"     * that the caller either sees the old (non-zero) value of","off":false},{"n":2186,"t":"     * mmu_invalidate_in_progress or the new (incremented) value of","off":false},{"n":2187,"t":"     * mmu_invalidate_seq.","off":false},{"n":2188,"t":"     *","off":false},{"n":2189,"t":"     * PowerPC Book3s HV KVM calls this under a per-page lock rather","off":false},{"n":2190,"t":"     * than under kvm->mmu_lock, for scalability, so can't rely on","off":false},{"n":2191,"t":"     * kvm->mmu_lock to keep things ordered.","off":false},{"n":2192,"t":"     */","off":false},{"n":2193,"t":"    smp_rmb();","off":false,"k":"b","refs":[],"state":null},{"n":2194,"t":"    if (kvm->mmu_invalidate_seq != mmu_seq)","off":false,"k":"c","refs":[],"state":null},{"n":2195,"t":"        return 1;","off":false},{"n":2196,"t":"    return 0;","off":false}],"focus":{"a":2179,"b":2193,"c":2194},"note":null},{"type":"fig","fig":{"type":"table","id":"race","title":"兩邊的步驟","cols":["缺頁端","host 收回端"],"rows":[{"cells":["查 VMA，記下 \u003ccode>mmu_seq\u003c/code>",""]},{"cells":["拿實體頁（可能睡眠）","invalidate_start：計數 +1，拆 stage-2"]},{"cells":["","改動 host page table、釋放舊頁"]},{"cells":["","invalidate_end：序號 +1，計數 -1"]},{"cells":["持 mmu_lock，檢查到序號變了",""],"cls":"bad"},{"cells":["放掉頁，回 guest 再 fault 一次",""],"cls":"ok"}]}},{"type":"p","html":"檢查失敗回 \u003ccode>-EAGAIN\u003c/code>，\u003ccode>kvm_s2_fault_map()\u003c/code> 轉成 0，guest 重做那條指令、重新 fault。\u003cb>改這段程式的不變量\u003c/b>：寫進 stage-2 的每項 host 資訊，從讀到它到寫完，中間的失效都要擋得住。現在的程式分三類："},{"type":"fig","fig":{"type":"table","id":"inv","title":"三類 host 資訊各靠什麼保護","cols":["資訊","何時讀","靠什麼"],"rows":[{"cells":["VMA、由它算的頁大小、\u003ccode>vm_flags\u003c/code>","記 \u003ccode>mmu_seq\u003c/code> 之前","讀的當下持 \u003ccode>mmap_read_lock\u003c/code>；放鎖後靠序號檢查"]},{"cells":["pfn（\u003ccode>__kvm_faultin_pfn()\u003c/code>）","記序號之後、不持鎖","持 \u003ccode>mmu_lock\u003c/code> 後的序號檢查"]},{"cells":["host page table 的映射大小（\u003ccode>transparent_hugepage_adjust()\u003c/code>）","檢查通過之後","一直持著 \u003ccode>mmu_lock\u003c/code>"]}]}},{"type":"aside","kind":"deep","html":"\u003cp>\u003ccode>kvm_fault_lock()\u003c/code> 在一般模式拿讀鎖，多個 vCPU 的缺頁可以並行。所以 stage-2 的更新要能處理別人同時改同一格（walker 回 \u003ccode>-EAGAIN\u003c/code>）。收回端拿寫鎖。pKVM 模式缺頁端也拿寫鎖。\u003c/p>","limit":null,"title":null},{"type":"conclude","html":"\u003cb>手法：序號加進行中計數的樂觀重試\u003c/b>，不在拿頁時持鎖。","proof":"未確認：可在 lab 裡對 guest 記憶體呼叫 \u003ccode>madvise(MADV_DONTNEED)\u003c/code> 再看 \u003ccode>kvm_guest_fault\u003c/code> 是否再次出現。本章未實測這個競態。","cite":[{"file":"arch/arm64/kvm/mmu.c","abs":"/Volumes/LinuxSrc/linux/arch/arm64/kvm/mmu.c","has":"if (mmu_invalidate_retry(kvm, s2vi->mmu_seq))","line":2164,"approx":null},{"file":"arch/arm64/kvm/mmu.c","abs":"/Volumes/LinuxSrc/linux/arch/arm64/kvm/mmu.c","has":"s2vi->mmu_seq = kvm->mmu_invalidate_seq;","line":2015,"approx":null}]}]},{"title":"用權限位元記住誰被寫過","goal":"host 能知道 guest 寫了哪些頁，或讓某些頁唯讀，不需要 guest 配合。","problem":"live migration 要一邊跑 guest 一邊複製記憶體，之後只重傳改過的頁。host 看不到 guest 的 stage-1。哪裡可以看到寫入？","lead":null,"blocks":[{"type":"p","html":"stage-2 的每一格有自己的讀、寫、執行權限。建映射時由 \u003ccode>kvm_s2_fault_compute_prot()\u003c/code> 決定："},{"type":"code","file":"arch/arm64/kvm/mmu.c","abs":"/Volumes/LinuxSrc/linux/arch/arm64/kvm/mmu.c","title":"kvm_s2_fault_compute_prot()（節錄）","start":2083,"end":2132,"lines":[{"n":2103,"t":"    *prot = KVM_PGTABLE_PROT_R;","off":false,"k":"r","refs":[],"state":null},{"n":2104,"t":"","off":false},{"n":2105,"t":"    if (s2vi->map_writable && (s2vi->device ||","off":false},{"n":2106,"t":"                   !memslot_is_logging(s2fd->memslot) ||","off":false},{"n":2107,"t":"                   kvm_s2_fault_is_write(s2fd)))","off":false},{"n":2108,"t":"        *prot |= KVM_PGTABLE_PROT_W;","off":false,"k":"w","refs":[],"state":null},{"n":2109,"t":"","off":false},{"n":2110,"t":"    if (s2fd->nested)","off":false},{"n":2111,"t":"        *prot = adjust_nested_fault_perms(s2fd->nested, *prot);","off":false},{"n":2112,"t":"","off":false},{"n":2113,"t":"    if (kvm_s2_fault_is_exec(s2fd))","off":false,"k":"x","refs":[],"state":null},{"n":2114,"t":"        *prot |= KVM_PGTABLE_PROT_X;","off":false}],"focus":{"r":2103,"w":2108,"x":2113},"note":null},{"type":"p","html":"寫權限有條件：host 那一頁可寫，\u003cb>而且\u003c/b>（沒有開 dirty logging，或這次本來就是寫入）。開了 logging 時，讀觸發的缺頁只給讀權限。之後第一次寫會再 fault 一次（permission fault），那時記一筆 dirty，再放寬權限。"},{"type":"p","html":"打開 logging 時，既有的映射要先全部改成唯讀。例外：user 開了 \u003ccode>KVM_DIRTY_LOG_INITIALLY_SET\u003c/code> 時不在這一步做，改由之後的 \u003ccode>KVM_CLEAR_DIRTY_LOG\u003c/code> 分批寫保護。一般情況："},{"type":"code","file":"arch/arm64/kvm/mmu.c","abs":"/Volumes/LinuxSrc/linux/arch/arm64/kvm/mmu.c","title":"static void kvm_mmu_wp_memory_region(struct kvm *kvm, int slot)","start":1355,"end":1372,"lines":[{"n":1367,"t":"    write_lock(&kvm->mmu_lock);","off":false},{"n":1368,"t":"    kvm_stage2_wp_range(&kvm->arch.mmu, start, end);","off":false,"k":"wp","refs":[],"state":null},{"n":1369,"t":"    kvm_nested_s2_wp(kvm);","off":false},{"n":1370,"t":"    write_unlock(&kvm->mmu_lock);","off":false},{"n":1371,"t":"    kvm_flush_remote_tlbs_memslot(kvm, memslot);","off":false,"k":"tlb","refs":[],"state":null}],"focus":{"wp":1368,"tlb":1371},"note":null},{"type":"p","html":"順序不能反：\u003cb>先改 page table，再刷 TLB\u003c/b>。其他 CPU 的 TLB 裡可能還有可寫的舊項目，沒刷掉，之後的寫入就不會被記到。"},{"type":"p","html":"\u003ccode>user_mem_abort()\u003c/code> 尾端把成功寫入映射的頁記成 dirty："},{"type":"code","file":"arch/arm64/kvm/mmu.c","abs":"/Volumes/LinuxSrc/linux/arch/arm64/kvm/mmu.c","title":"static int kvm_s2_fault_map(const struct kvm_s2_fault_desc *s2fd, …)","start":2134,"end":2240,"lines":[{"n":2228,"t":"    /* Mark the page dirty only if the fault is handled successfully. */","off":false},{"n":2229,"t":"    if (writable && !ret)","off":false},{"n":2230,"t":"        mark_page_dirty_in_slot(kvm, s2fd->memslot,","off":false,"k":"d","refs":[],"state":null},{"n":2231,"t":"                    gpa_to_gfn(canonical_ipa));","off":false}],"focus":{"d":2230},"note":null},{"type":"conclude","html":"\u003cb>手法：用 page table 權限當寫入偵測器\u003c/b>，需要時寫保護、fault 時記錄、再放行。","proof":"未確認：可在 lab 加 \u003ccode>KVM_MEM_LOG_DIRTY_PAGES\u003c/code> 和 \u003ccode>KVM_GET_DIRTY_LOG\u003c/code> 驗證；本章未實測。","cite":[{"file":"arch/arm64/kvm/mmu.c","abs":"/Volumes/LinuxSrc/linux/arch/arm64/kvm/mmu.c","has":"if (new->flags & KVM_MEM_LOG_DIRTY_PAGES) {","line":2870,"approx":null},{"file":"Documentation/virt/kvm/api.rst","abs":"/Volumes/LinuxSrc/linux/Documentation/virt/kvm/api.rst","has":"4.8 KVM_GET_DIRTY_LOG","line":354,"approx":null}]}]},{"title":"讓一次故障蓋住很多頁","goal":"host 用大頁時，guest 一次缺頁就接上整塊。","problem":"4K 映射一次只蓋 4 KiB。guest 用 1 GiB 記憶體要缺頁 26 萬次，stage-2 page table 也很大。","lead":null,"blocks":[{"type":"p","html":"KVM 看 host VMA 的頁大小，決定 stage-2 能用多大："},{"type":"code","file":"arch/arm64/kvm/mmu.c","abs":"/Volumes/LinuxSrc/linux/arch/arm64/kvm/mmu.c","title":"kvm_s2_resolve_vma_size()（節錄）","start":1912,"end":1976,"lines":[{"n":1918,"t":"    if (memslot_is_logging(s2fd->memslot)) {","off":false},{"n":1919,"t":"        s2vi->max_map_size = PAGE_SIZE;","off":false,"k":"log","refs":[],"state":null},{"n":1920,"t":"        vma_shift = PAGE_SHIFT;","off":false},{"n":1921,"t":"    } else {","off":false},{"n":1922,"t":"        s2vi->max_map_size = PUD_SIZE;","off":false},{"n":1923,"t":"        vma_shift = get_vma_page_shift(vma);","off":false,"k":"shift","refs":[],"state":null},{"n":1924,"t":"    }","off":false},{"n":1925,"t":"","off":false},{"n":1926,"t":"    switch (vma_shift) {","off":false},{"n":1927,"t":"#ifndef __PAGETABLE_PMD_FOLDED","off":false},{"n":1928,"t":"    case PUD_SHIFT:","off":false}],"focus":{"log":1919,"shift":1923},"note":null},{"type":"p","html":"開了 dirty logging（migration 用）就一律 4K，才能逐頁追蹤哪些被寫。另外，一般 VMA 背後若是 THP，\u003ccode>transparent_hugepage_adjust()\u003c/code> 會放大到 PMD。兩者都要求 IPA 和 host 位址在大頁內的偏移一致，否則退回 4K。"},{"type":"fig","fig":{"type":"table","id":"sz","title":"同一段 guest 程式，兩種 host 記憶體","cols":["host 端","一次 map 的大小","512 個 4K page 的 fault 數"],"rows":[{"cells":["\u003ccode>MADV_NOHUGEPAGE\u003c/code>","0x1000","512"]},{"cells":["\u003ccode>MADV_HUGEPAGE\u003c/code>","0x200000","1"],"cls":"ok"}]}},{"type":"aside","kind":"warn","html":"\u003cp>2 MiB 的前提是配得到 huge page。記憶體碎片化時 THP 會退回 4K，fault 數就變多。slot 的 \u003ccode>userspace_addr\u003c/code> 與 \u003ccode>guest_phys_addr\u003c/code> 在 2 MiB 內不對齊時也只能用 4K，lab 特地把 \u003ccode>mmap\u003c/code> 的結果對齊 2 MiB。\u003c/p>","limit":null,"title":null},{"type":"conclude","html":"stage-2 的映射大小跟著 host 的 backing 走；VMM 的記憶體配置決定 guest 的缺頁成本。","proof":"\u003ccode>ch24-s2-b3\u003c/code> 量到 \u003ccode>size=0x1000\u003c/code>；\u003ccode>ch24-huge-b3\u003c/code> 量到 \u003ccode>ipa=0x42000000 size=0x200000\u003c/code>。lab 印 512 對 1。","cite":[{"file":"arch/arm64/kvm/mmu.c","abs":"/Volumes/LinuxSrc/linux/arch/arm64/kvm/mmu.c","has":"if (mapping_size == PAGE_SIZE && s2vi->max_map_size != PAGE_SIZE) {","line":2178,"approx":null}]}]}],"minutes":14,"prev":{"n":3,"title":"能在 kernel 收掉就不要回使用者空間","href":"03-exit-handling.html","ready":true},"nextCh":{"n":5,"title":"把中斷送進 guest","href":"05-irq-timer.html","ready":true},"toc":[{"n":1,"title":"一個行程就是一台機器","href":"01-kvm-api.html"},{"n":2,"title":"在 EL2 換人上場","href":"02-world-switch.html"},{"n":3,"title":"能在 kernel 收掉就不要回使用者空間","href":"03-exit-handling.html"},{"n":4,"title":"guest 的記憶體碰到才給","href":"04-stage2.html"},{"n":5,"title":"把中斷送進 guest","href":"05-irq-timer.html"},{"n":6,"title":"用一塊共享記憶體做 I/O","href":"06-virtqueue.html"}],"meta":{"branch":"HEAD","commit":"87b69755cfd3","sha":"87b69755cfd30f028f8f8822a7f1ea88036f7d88","dirty":[],"generated":"2026-12-25 18:38","config":{"path":"/Users/robert/Desktop/linux-tutor/builds/b3/.config","hash":"11bfbc94145caa1a"},"files":["arch/arm64/kvm/mmu.c","virt/kvm/kvm_main.c","include/linux/kvm_host.h"],"variant":"Linux 7.4（87b69755cfd3），arm64，build B3：CONFIG_KVM=y、CONFIG_VIRTIO_MMIO=y、CONFIG_VIRTIO_BLK=y、CONFIG_VHOST_NET=m（module 沒有編出來，vhost 的部分只讀原始碼）","root":"/Volumes/LinuxSrc/linux"}};
+const D = {"v":1,"kind":"chapter","nav":{"prev":{"title":"Ch23 cgroup、namespace 與容器","href":"../23-cgroup-namespace/index.html"},"next":{"title":"Ch25 kernel 開發流程","href":"../25-dev-process/index.html"},"viz":[{"title":"virtio：先建立畫面","href":"../../codeviz/24-kvm-virtio/intro.html"},{"title":"一個 virtio 要求：從 driver 到裝置再回來","href":"../../codeviz/24-kvm-virtio/overview.html"},{"title":"一個 4 KiB 讀要求走一趟 split virtqueue","href":"../../codeviz/24-kvm-virtio/vq.html"}]},"lab":null,"series":{"title":"Ch24 虛擬化：KVM 與 virtio","subtitle":"讓沒改過的機器碼在一個行程裡執行，並且盡量不要停下來","count":6},"n":4,"title":"guest 的記憶體碰到才給","predict":{"q":"guest 依序寫 512 個不同的 4K page。這會造成幾次退出？如果換一種 host 記憶體配置，能不能變成 1 次？","a":"用 4K page 是 512 次。host 那段記憶體若是 2 MiB 的 huge page，KVM 可以一次建 2 MiB 的映射，只要 1 次。"},"goal":"guest 第一次碰某個位址時，才把它接到 host 的實體 page。","done":"你能沿著 guest abort 走到 stage-2 map，並說出 host 把 page 收走時，怎麼避免接上舊的 page。","question":null,"recall":"\u003cp>上回：退出的原因在 \u003ccode>ESR_EL2\u003c/code>，查表派給 handler。guest 的第一次退出是指令抓取的 abort（EC=0x20）。\u003c/p>\u003cp>memory slot 只記了「這段 IPA 對應那段 user 位址」，一頁都沒接。這回接上它。\u003c/p>","next":"記憶體接好了。guest 還需要一樣東西：被打斷。下回看中斷和時間。","verify":"\u003cp>\u003ccode>verify/run.sh ch24-s2-b3 ch24-huge-b3\u003c/code> 與 \u003ccode>apps/ch24-lab/run.sh fault huge\u003c/code>：\u003c/p>\u003cpre>ch24 s2 map ipa=0x40000000 size=0x1000 R=1 W=1 X=1\nch24 s2 map ipa=0x42000000 size=0x1000 R=1 W=1 X=1\nch24 s2 map ipa=0x42001000 size=0x1000 R=1 W=1 X=1\nch24 s2 map ipa=0x40000000 size=0x200000 R=1 W=1 X=1\nch24 s2 map ipa=0x42000000 size=0x200000 R=1 W=1 X=1\nch24   pass 1: stage-2 faults on 512 pages = 512\nch24   pass 2: stage-2 faults on 512 pages = 0\nch24   pass 1: stage-2 faults on 512 pages = 1\u003c/pre>\u003cp>對照目標：頁在第一次碰到時才接上，第二遍不再退出；大頁讓一次 fault 蓋住 512 頁。\u003c/p>","verifyFig":null,"sections":[{"title":"讓 guest 以為自己擁有實體記憶體","goal":"guest 照常管理它的 page table，host 仍然完全控制每一頁實體記憶體落在哪裡。","problem":"guest kernel 自己會建 page table，把虛擬位址翻成它以為的實體位址。課本的做法是 \u003cb>shadow page table\u003c/b>：hypervisor 偷偷維護一份合併過的表，guest 每改一次 page table 就要攔下來同步。很複雜，退出也多。","lead":null,"blocks":[{"type":"p","html":"arm64 硬體提供兩階段轉換。\u003cb>stage-1\u003c/b> 由 guest 控制：guest 虛擬位址到 IPA（guest 以為的實體位址）。\u003cb>stage-2\u003c/b> 由 host 控制：IPA 到真正的實體位址。硬體查 TLB miss 時兩層都走。guest 改自己的 stage-1 不必退出。"},{"type":"p","html":"看連續的兩個 IPA 頁落到哪裡，以及還沒接的那一頁："},{"type":"fig","fig":{"type":"tree","id":"two","title":"兩張表各管一段，guest 只改得到第一張","alt":"guest 的 page table 把虛擬頁翻成 IPA，host 的 stage-2 把 IPA 翻成真正的實體頁。連續的 IPA 可以落在不連續的實體頁，還沒接的 IPA 一碰就退出","width":390,"height":320,"legend":"IPA 是 guest 以為的實體位址，頁號是舉例。綠色由 guest 決定，藍色由 host 決定，灰色是還沒接上的頁。","items":{"h1":{"shape":"text","x":62,"y":18,"label":"guest 虛擬","size":14},"h2":{"shape":"text","x":195,"y":18,"label":"IPA","size":14},"h3":{"shape":"text","x":328,"y":18,"label":"真正的實體","size":14},"v0":{"shape":"box","x":62,"y":62,"w":92,"h":40,"label":"頁 A","tone":"ok"},"v1":{"shape":"box","x":62,"y":120,"w":92,"h":40,"label":"頁 B","tone":"ok"},"i0":{"shape":"box","x":195,"y":62,"w":92,"h":40,"label":"第 0 頁"},"i1":{"shape":"box","x":195,"y":120,"w":92,"h":40,"label":"第 1 頁"},"i2":{"shape":"box","x":195,"y":178,"w":92,"h":40,"label":"第 2 頁","tone":"mute"},"p0":{"shape":"box","x":328,"y":62,"w":92,"h":40,"label":"第 7 頁","tone":"accent"},"p1":{"shape":"box","x":328,"y":120,"w":92,"h":40,"label":"別人的"},"p2":{"shape":"box","x":328,"y":178,"w":92,"h":40,"label":"第 3 頁","tone":"accent"},"s1":{"shape":"box","x":114,"y":246,"w":150,"h":48,"label":"stage-1","sub":"guest 自己改","tone":"ok"},"s2":{"shape":"box","x":276,"y":246,"w":150,"h":48,"label":"stage-2","sub":"host 管","tone":"accent"},"n":{"shape":"text","x":195,"y":302,"label":"IPA 第 2 頁還沒接：碰到就退出，讓 KVM 接","size":14}},"edges":{"a":{"from":"v0","to":"i1"},"b":{"from":"v1","to":"i0"},"c":{"from":"i0","to":"p0"},"d":{"from":"i1","to":"p2"}},"hot":["c","d"]}},{"type":"p","html":"stage-1 的表由 guest 的 \u003ccode>TTBR\u003c/code> 指著，stage-2 的表由 \u003ccode>VTTBR_EL2\u003c/code> 指著。"},{"type":"p","html":"lab 的 guest 根本沒開 MMU，所以它的位址就是 IPA。stage-2 還是照樣作用。"},{"type":"conclude","html":"\u003cb>stage-2 把「guest 的實體記憶體」變成另一層虛擬記憶體\u003c/b>，guest 的 page table 操作不必攔。","proof":"\u003ccode>ch24-world-b3\u003c/code>：進 guest 時 \u003ccode>HCR_EL2.VM=1\u003c/code>、\u003ccode>VTTBR_EL2\u003c/code> 非 0。","cite":[{"file":"arch/arm64/kvm/hyp/vhe/switch.c","abs":"/Volumes/LinuxSrc/linux/arch/arm64/kvm/hyp/vhe/switch.c","has":"__load_stage2(vcpu->arch.hw_mmu);","line":239,"approx":null}]}]},{"title":"從故障位址找到它屬於誰","goal":"知道這個 IPA 是缺頁的記憶體、是裝置，還是 guest 犯的錯。","problem":"stage-2 沒有映射就會 abort。原因可能是記憶體還沒接、唯讀頁被寫、或那根本是裝置位址。三種要走三條路。","lead":null,"blocks":[{"type":"code","file":"arch/arm64/kvm/mmu.c","abs":"/Volumes/LinuxSrc/linux/arch/arm64/kvm/mmu.c","title":"kvm_handle_guest_abort()（節錄）","start":2404,"end":2578,"lines":[{"n":2502,"t":"    gfn = ipa >> PAGE_SHIFT;","off":false,"k":"g","refs":[],"state":null},{"n":2503,"t":"    memslot = gfn_to_memslot(kvm, gfn);","off":false,"k":"m","refs":[],"state":null},{"n":2504,"t":"    hva = gfn_to_hva_memslot_prot(memslot, gfn, &writable);","off":false,"k":"h","refs":[],"state":null},{"n":2505,"t":"    write_fault = esr_abt_is_write_fault(esr);","off":false},{"n":2506,"t":"    if (kvm_is_error_hva(hva) || (write_fault && !writable)) {","off":false}],"focus":{"g":2502,"m":2503,"h":2504},"note":null},{"type":"p","html":"IPA 換成頁號（gfn），查 slot，得到 user 位址（hva）。查不到（或寫到唯讀 slot）就走上回的 MMIO 路徑。查得到才是「補記憶體」："},{"type":"code","file":"arch/arm64/kvm/mmu.c","abs":"/Volumes/LinuxSrc/linux/arch/arm64/kvm/mmu.c","title":"kvm_handle_guest_abort()（節錄：後半）","start":2404,"end":2578,"lines":[{"n":2553,"t":"    if (esr_fsc_is_access_flag_fault(esr)) {","off":false},{"n":2554,"t":"        handle_access_fault(vcpu, fault_ipa);","off":false,"k":"af","refs":[],"state":null},{"n":2555,"t":"        ret = 1;","off":false},{"n":2556,"t":"        goto out_unlock;","off":false},{"n":2557,"t":"    }","off":false},{"n":2558,"t":"","off":false},{"n":2559,"t":"    const struct kvm_s2_fault_desc s2fd = {","off":false},{"n":2560,"t":"        .vcpu        = vcpu,","off":false},{"n":2561,"t":"        .fault_ipa    = fault_ipa,","off":false},{"n":2562,"t":"        .nested        = nested,","off":false},{"n":2563,"t":"        .memslot    = memslot,","off":false},{"n":2564,"t":"        .hva        = hva,","off":false},{"n":2565,"t":"        .esr        = esr,","off":false},{"n":2566,"t":"        .mmu        = mmu,","off":false},{"n":2567,"t":"    };","off":false},{"n":2568,"t":"","off":false},{"n":2569,"t":"    ret = kvm->arch.vm_s2_ops->vm_mem_abort(&s2fd);","off":false,"k":"v","refs":[],"state":null}],"focus":{"af":2554,"v":2569},"note":null},{"type":"p","html":"access flag fault 只要把頁標回「最近用過」。其他走 \u003ccode>vm_mem_abort\u003c/code>，一般 VM 是 \u003ccode>user_mem_abort()\u003c/code>（用 guest_memfd 的 slot 走另一條）。"},{"type":"aside","kind":"deep","html":"\u003cp>為什麼 MMIO 判斷要在 \u003ccode>srcu_read_lock\u003c/code> 之下？因為 slot 表可能同時被另一個 thread 換掉。整個 fault 處理都在 \u003ccode>kvm-&gt;srcu\u003c/code> 讀臨界區裡。\u003c/p>","limit":null,"title":null},{"type":"conclude","html":"用 memslot 查 IPA：查得到是記憶體，查不到的一般 load／store 是 MMIO。","proof":"\u003ccode>ch24-s2-b3\u003c/code>：\u003ccode>0x40000000\u003c/code>、\u003ccode>0x42000000\u003c/code> 走到 stage-2 map；\u003ccode>0x09000000\u003c/code> 的存取在 \u003ccode>ch24-exit-b3\u003c/code> 走 MMIO（\u003ccode>exit_reason=6\u003c/code>）。","cite":[{"file":"arch/arm64/kvm/mmu.c","abs":"/Volumes/LinuxSrc/linux/arch/arm64/kvm/mmu.c","has":"if (kvm_slot_has_gmem(s2fd->memslot))","line":2294,"approx":null}]}]},{"title":"讓 guest 的錯誤回到 guest 身上","goal":"guest 亂存取時，壞掉的是 guest，host 和 VMM 不受影響。","problem":"查不到 slot 不一定是裝置。guest 可能跳到不存在的位址執行，或把 page table 指到 slot 外面。這些沒有辦法「模擬」。丟回 user 也沒用。","lead":null,"blocks":[{"type":"p","html":"\u003ccode>kvm_handle_guest_abort()\u003c/code> 在走 MMIO 之前先濾掉這幾種："},{"type":"code","file":"arch/arm64/kvm/mmu.c","abs":"/Volumes/LinuxSrc/linux/arch/arm64/kvm/mmu.c","title":"kvm_handle_guest_abort()（節錄：slot 外的存取）","start":2404,"end":2578,"lines":[{"n":2513,"t":"        if (is_iabt) {","off":false},{"n":2514,"t":"            ret = -ENOEXEC;","off":false,"k":"i","refs":[],"state":null},{"n":2515,"t":"            goto out;","off":false},{"n":2516,"t":"        }","off":false},{"n":2517,"t":"","off":false},{"n":2518,"t":"        if (esr_abt_is_s1ptw(esr)) {","off":false},{"n":2519,"t":"            ret = kvm_inject_sea_dabt(vcpu, kvm_vcpu_get_hfar(vcpu));","off":false,"k":"p","refs":[],"state":null},{"n":2520,"t":"            goto out_unlock;","off":false},{"n":2521,"t":"        }","off":false},{"n":2522,"t":"","off":false},{"n":2523,"t":"        /*","off":false},{"n":2524,"t":"         * Check for a cache maintenance operation. Since we","off":false},{"n":2525,"t":"         * ended-up here, we know it is outside of any memory","off":false},{"n":2526,"t":"         * slot. But we can't find out if that is for a device,","off":false},{"n":2527,"t":"         * or if the guest is just being stupid. The only thing","off":false},{"n":2528,"t":"         * we know for sure is that this range cannot be cached.","off":false},{"n":2529,"t":"         *","off":false},{"n":2530,"t":"         * So let's assume that the guest is just being","off":false},{"n":2531,"t":"         * cautious, and skip the instruction.","off":false},{"n":2532,"t":"         */","off":false},{"n":2533,"t":"        if (kvm_is_error_hva(hva) && esr_dabt_is_cm(esr)) {","off":false},{"n":2534,"t":"            kvm_incr_pc(vcpu);","off":false,"k":"c","refs":[],"state":null},{"n":2535,"t":"            ret = 1;","off":false},{"n":2536,"t":"            goto out_unlock;","off":false},{"n":2537,"t":"        }","off":false},{"n":2538,"t":"","off":false},{"n":2539,"t":"        /*","off":false},{"n":2540,"t":"         * The IPA is reported as [MAX:12], so we need to","off":false},{"n":2541,"t":"         * complement it with the bottom 12 bits from the","off":false},{"n":2542,"t":"         * faulting VA. This is always 12 bits, irrespective","off":false},{"n":2543,"t":"         * of the page size.","off":false},{"n":2544,"t":"         */","off":false},{"n":2545,"t":"        ipa |= FAR_TO_FIPA_OFFSET(kvm_vcpu_get_hfar(vcpu));","off":false}],"focus":{"i":2514,"p":2519,"c":2534},"note":null},{"type":"p","html":"指令抓取落在 slot 外：注入一個 external abort 給 guest。guest 的 stage-1 page table 走訪落在 slot 外（\u003ccode>S1PTW\u003c/code>）：同樣注入。對 slot 外做 cache 維護指令：直接跳過。剩下的才當成 MMIO。"},{"type":"p","html":"\u003cb>手法的重點是「誰的錯就回給誰」\u003c/b>。寫 VMM 時的推論：guest 出現 external abort，先檢查 memory slot 有沒有涵蓋 guest 以為有的記憶體。"},{"type":"fig","fig":{"type":"table","id":"outside","title":"slot 外的存取","cols":["情況","KVM 的處理"],"rows":[{"cells":["指令抓取","注入 abort 給 guest"],"cls":"bad"},{"cells":["stage-1 page table 走訪","注入 abort 給 guest"],"cls":"bad"},{"cells":["cache 維護指令","跳過"]},{"cells":["一般 load／store","當 MMIO"],"cls":"ok"}]}},{"type":"conclude","html":"slot 外的存取只有一般 load／store 算 MMIO，其他注入錯誤或忽略。","proof":"未確認：可改 guest 組語跳到 \u003ccode>0x50000000\u003c/code>，觀察它的 sync handler 回報的 \u003ccode>ESR\u003c/code>。lab 的 \u003ccode>REG_BAD\u003c/code> 會印出來。","cite":[{"file":"arch/arm64/kvm/mmu.c","abs":"/Volumes/LinuxSrc/linux/arch/arm64/kvm/mmu.c","has":"if (kvm_is_error_hva(hva) && esr_dabt_is_cm(esr)) {","line":2533,"approx":null}]}]},{"title":"用 host 的記憶體管理拿到實體頁","goal":"得到一個實體頁框，swap、COW、huge page 全部照 host 的規則運作。","problem":"guest 記憶體是 user 的匿名頁。它可能還沒配置、被換出、或是 fork 後的 COW 頁。KVM 不該自己處理這些。","lead":null,"blocks":[{"type":"p","html":"\u003ccode>user_mem_abort()\u003c/code> 只有三步：拿頁、算權限、建映射。"},{"type":"code","file":"arch/arm64/kvm/mmu.c","abs":"/Volumes/LinuxSrc/linux/arch/arm64/kvm/mmu.c","title":"user_mem_abort()（後半）","start":2242,"end":2286,"lines":[{"n":2268,"t":"    ret = kvm_s2_fault_pin_pfn(s2fd, &s2vi);","off":false,"k":"p","refs":[],"state":null},{"gap":8},{"n":2277,"t":"        return ret;","off":false},{"n":2278,"t":"","off":false},{"n":2279,"t":"    ret = kvm_s2_fault_compute_prot(s2fd, &s2vi, &prot);","off":false,"k":"c","refs":[],"state":null},{"n":2280,"t":"    if (ret) {","off":false},{"n":2281,"t":"        kvm_release_page_unused(s2vi.page);","off":false},{"n":2282,"t":"        return ret;","off":false},{"n":2283,"t":"    }","off":false},{"n":2284,"t":"","off":false},{"n":2285,"t":"    return kvm_s2_fault_map(s2fd, &s2vi, prot, memcache, result);","off":false,"k":"m","refs":[],"state":null}],"focus":{"p":2268,"c":2279,"m":2285},"note":null},{"type":"p","html":"拿頁的那一步呼叫 \u003ccode>__kvm_faultin_pfn()\u003c/code>，等於替 guest 在 host 上做一次缺頁。\u003cb>KVM 不自己配置 guest 記憶體\u003c/b>。stage-2 page table 本身要用的頁，先在不持鎖時從 memcache 預先裝滿（\u003ccode>topup_mmu_memcache()\u003c/code>），之後持鎖時不必再配置。"},{"type":"conclude","html":"\u003cb>手法：借用行程既有的缺頁機制\u003c/b>；拿鎖前先把會用到的記憶體備好。","proof":"\u003ccode>run.sh fault\u003c/code> 的第一遍 512 次 stage-2 fault，第二遍 0 次。","cite":[{"file":"arch/arm64/kvm/mmu.c","abs":"/Volumes/LinuxSrc/linux/arch/arm64/kvm/mmu.c","has":"s2vi->pfn = __kvm_faultin_pfn(s2fd->memslot, get_canonical_gfn(s2fd, s2vi),","line":2042,"approx":null}]}]},{"title":"不讓舊的實體頁被接回去","goal":"host 收走一頁的同時 guest 正在缺頁，guest 不會接上 host 已經換掉的頁。","problem":"拿頁時不能持著 \u003ccode>mmu_lock\u003c/code>（拿頁可能睡眠，例如 swap in）。拿到頁、到寫進 stage-2 之間有一段空窗。這時 host 可能把這個位址改指到別的頁（例如 COW），或拆掉對應準備回收，手上的 pfn 就不能再接上。","lead":null,"blocks":[{"type":"p","html":"KVM 向 mm 註冊 \u003cb>mmu notifier\u003c/b>：host 要改動這段位址前先通知，改完再通知。通知之中："},{"type":"code","file":"virt/kvm/kvm_main.c","abs":"/Volumes/LinuxSrc/linux/virt/kvm/kvm_main.c","title":"invalidate 開始","start":675,"end":689,"lines":[{"n":677,"t":"    lockdep_assert_held_write(&kvm->mmu_lock);","off":false},{"n":678,"t":"    /*","off":false},{"n":679,"t":"     * The count increase must become visible at unlock time as no","off":false},{"n":680,"t":"     * spte can be established without taking the mmu_lock and","off":false},{"n":681,"t":"     * count is also read inside the mmu_lock critical section.","off":false},{"n":682,"t":"     */","off":false},{"n":683,"t":"    kvm->mmu_invalidate_in_progress++;","off":false,"k":"p","refs":[],"state":null}],"focus":{"p":683},"note":null},{"type":"code","file":"virt/kvm/kvm_main.c","abs":"/Volumes/LinuxSrc/linux/virt/kvm/kvm_main.c","title":"invalidate 結束","start":773,"end":797,"lines":[{"n":782,"t":"    kvm->mmu_invalidate_seq++;","off":false,"k":"s","refs":[],"state":null},{"n":783,"t":"    smp_wmb();","off":false,"k":"w","refs":[],"state":null},{"n":784,"t":"    /*","off":false},{"n":785,"t":"     * The above sequence increase must be visible before the","off":false},{"n":786,"t":"     * below count decrease, which is ensured by the smp_wmb above","off":false},{"n":787,"t":"     * in conjunction with the smp_rmb in mmu_invalidate_retry().","off":false},{"n":788,"t":"     */","off":false},{"n":789,"t":"    kvm->mmu_invalidate_in_progress--;","off":false,"k":"p","refs":[],"state":null}],"focus":{"s":782,"w":783,"p":789},"note":null},{"type":"p","html":"缺頁端在拿頁之前記下序號 \u003ccode>mmu_seq\u003c/code>（查完 VMA、還沒放 \u003ccode>mmap_read_lock\u003c/code> 時），持鎖準備寫入前檢查："},{"type":"code","file":"include/linux/kvm_host.h","abs":"/Volumes/LinuxSrc/linux/include/linux/kvm_host.h","title":"mmu_invalidate_retry()（節錄）","start":2177,"end":2197,"lines":[{"n":2179,"t":"    if (unlikely(kvm->mmu_invalidate_in_progress))","off":false,"k":"a","refs":[],"state":null},{"n":2180,"t":"        return 1;","off":false},{"n":2181,"t":"    /*","off":false},{"n":2182,"t":"     * Ensure the read of mmu_invalidate_in_progress happens before","off":false},{"n":2183,"t":"     * the read of mmu_invalidate_seq.  This interacts with the","off":false},{"n":2184,"t":"     * smp_wmb() in mmu_notifier_invalidate_range_end to make sure","off":false},{"n":2185,"t":"     * that the caller either sees the old (non-zero) value of","off":false},{"n":2186,"t":"     * mmu_invalidate_in_progress or the new (incremented) value of","off":false},{"n":2187,"t":"     * mmu_invalidate_seq.","off":false},{"n":2188,"t":"     *","off":false},{"n":2189,"t":"     * PowerPC Book3s HV KVM calls this under a per-page lock rather","off":false},{"n":2190,"t":"     * than under kvm->mmu_lock, for scalability, so can't rely on","off":false},{"n":2191,"t":"     * kvm->mmu_lock to keep things ordered.","off":false},{"n":2192,"t":"     */","off":false},{"n":2193,"t":"    smp_rmb();","off":false,"k":"b","refs":[],"state":null},{"n":2194,"t":"    if (kvm->mmu_invalidate_seq != mmu_seq)","off":false,"k":"c","refs":[],"state":null},{"n":2195,"t":"        return 1;","off":false},{"n":2196,"t":"    return 0;","off":false}],"focus":{"a":2179,"b":2193,"c":2194},"note":null},{"type":"p","html":"兩邊同時進行時，看缺頁端怎麼發現手上的頁過期了："},{"type":"fig","fig":{"type":"anim","id":"race","title":"拿頁時不上鎖，寫進去之前再對一次序號","alt":"缺頁端記下序號 5，拿到舊頁 A。host 同時換掉這一頁，把序號改成 6。缺頁端上鎖後發現序號不同，放掉 A。guest 再缺頁一次，拿到新頁 B，寫進 stage-2","width":390,"height":312,"legend":"假設 guest 在讀，host 因為 COW 換頁，序號是舉例；藍色是舊頁 A，綠色是新頁 B，黃色是 host 改過的值。第 3、4 步是 host 那邊的程式，不在節錄裡，所以沒有重點行。程式碼節錄自 3 個函式，有縮短；最後一行成功時也會執行，歸還拿頁時加的引用。","code":{"cite":"arch/arm64/kvm/mmu.c","lines":["// kvm_s2_fault_get_vma_info()","s2vi->mmu_seq = kvm->mmu_invalidate_seq;","// kvm_s2_fault_pin_pfn()","s2vi->pfn = __kvm_faultin_pfn(…);","// kvm_s2_fault_map()","kvm_fault_lock(kvm);","if (mmu_invalidate_retry(kvm, …))","    goto out_unlock;","// 這一格是空的，走建新映射這條","ret = …stage2_map(…);","out_unlock:","kvm_release_faultin_page(…);"],"src":[[],null,[],"s2vi->pfn = __kvm_faultin_pfn(s2fd->memslot, get_canonical_gfn(s2fd, s2vi),",[],null,"if (mmu_invalidate_retry(kvm, s2vi->mmu_seq))",null,[],"ret = KVM_PGT_FN(kvm_pgtable_stage2_map)(pgt, gfn_to_gpa(gfn), mapping_size,",null,"kvm_release_faultin_page(kvm, s2vi->page, !!ret, writable);"],"abs":"/Volumes/LinuxSrc/linux/arch/arm64/kvm/mmu.c"},"items":{"h1":{"shape":"text","x":98,"y":18,"label":"缺頁的 vCPU","size":14},"h2":{"shape":"text","x":292,"y":18,"label":"host 換掉這一頁","size":14},"my":{"shape":"box","x":98,"y":62,"w":170,"h":52,"label":"記下的序號：—"},"pg":{"shape":"box","x":98,"y":142,"w":170,"h":52,"label":"手上的頁：—","tone":"mute"},"s2":{"shape":"box","x":98,"y":250,"w":170,"h":52,"label":"stage-2 這一格","sub":"空的","tone":"mute"},"seq":{"shape":"box","x":292,"y":62,"w":170,"h":52,"label":"序號：5","sub":"每次換完加 1"},"cnt":{"shape":"box","x":292,"y":142,"w":170,"h":52,"label":"進行中：0","sub":"還沒換完的有幾個"},"pt":{"shape":"box","x":292,"y":250,"w":170,"h":52,"label":"host page table","sub":"指著 A","tone":"accent"}},"edges":{"r":{"from":"seq","to":"my"},"g":{"from":"pt","to":"pg"},"w":{"from":"pg","to":"s2"}},"hidden":["r","g","w"],"steps":[{"say":"guest 碰到沒接的頁。先記下現在的序號 5。","line":1,"set":{"my":{"label":"記下的序號：5"}},"show":["r"],"hot":["r","my"]},{"say":"從 host page table 拿到頁 A。這一步可能睡著，所以沒有拿 mmu_lock。","line":3,"set":{"pg":{"label":"手上的頁：A","tone":"accent"}},"show":["g"],"hide":["r"],"hot":["g","pg"]},{"say":"還沒寫進 stage-2，host 就來換頁：先把進行中加 1，再改指向新頁 B。手上的還是 A。","set":{"cnt":{"label":"進行中：1","tone":"warn"},"pt":{"sub":"指著 B","tone":"ok"}},"hide":["g"],"hot":["cnt","pt"]},{"say":"host 換完了：序號加 1，進行中減回 0。","set":{"seq":{"label":"序號：6","tone":"warn"},"cnt":{"label":"進行中：0","tone":"plain"}},"hot":["seq","cnt"]},{"say":"缺頁這邊上鎖，寫之前先比對序號：5 和 6 不同，不能寫。","line":6,"hot":["my","seq"]},{"say":"跳到 out_unlock，放掉 A。stage-2 這一格還是空的。","line":11,"set":{"pg":{"label":"手上的頁：—","tone":"mute"}},"hot":["pg"]},{"say":"guest 重做同一條指令，又缺頁，重演第 1、2 步：記下 6，拿到新頁 B。","line":3,"set":{"my":{"label":"記下的序號：6"},"pg":{"label":"手上的頁：B","tone":"ok"}},"show":["g"],"hot":["my","g","pg"]},{"say":"再上鎖比對：序號沒變，進行中是 0，才把 B 寫進 stage-2。","line":9,"set":{"s2":{"sub":"指著 B","tone":"ok"}},"show":["w"],"hide":["g"],"hot":["w","s2"]}]}},{"type":"p","html":"持鎖時如果「進行中」不是 0，也同樣放棄重來。圖中這一格本來就是空的；已經接上的格子，host 在 invalidate_start 時就會拆掉。"},{"type":"p","html":"檢查失敗回 \u003ccode>-EAGAIN\u003c/code>，\u003ccode>kvm_s2_fault_map()\u003c/code> 轉成 0，guest 重做那條指令、重新 fault。\u003cb>改這段程式的不變量\u003c/b>：寫進 stage-2 的每項 host 資訊，從讀到它到寫完，中間的失效都要擋得住。現在的程式分三類："},{"type":"fig","fig":{"type":"table","id":"inv","title":"三類 host 資訊各靠什麼保護","cols":["資訊","何時讀","靠什麼"],"rows":[{"cells":["VMA、由它算的頁大小、\u003ccode>vm_flags\u003c/code>","記 \u003ccode>mmu_seq\u003c/code> 之前","讀的當下持 \u003ccode>mmap_read_lock\u003c/code>；放鎖後靠序號檢查"]},{"cells":["pfn（\u003ccode>__kvm_faultin_pfn()\u003c/code>）","記序號之後、不持鎖","持 \u003ccode>mmu_lock\u003c/code> 後的序號檢查"]},{"cells":["host page table 的映射大小（\u003ccode>transparent_hugepage_adjust()\u003c/code>）","檢查通過之後","一直持著 \u003ccode>mmu_lock\u003c/code>"]}]}},{"type":"aside","kind":"deep","html":"\u003cp>\u003ccode>kvm_fault_lock()\u003c/code> 在一般模式拿讀鎖，多個 vCPU 的缺頁可以並行。所以 stage-2 的更新要能處理別人同時改同一格（walker 回 \u003ccode>-EAGAIN\u003c/code>）。收回端拿寫鎖。pKVM 模式缺頁端也拿寫鎖。\u003c/p>","limit":null,"title":null},{"type":"conclude","html":"\u003cb>手法：序號加進行中計數的樂觀重試\u003c/b>，不在拿頁時持鎖。","proof":"未確認：可在 lab 裡對 guest 記憶體呼叫 \u003ccode>madvise(MADV_DONTNEED)\u003c/code> 再看 \u003ccode>kvm_guest_fault\u003c/code> 是否再次出現。本章未實測這個競態。","cite":[{"file":"arch/arm64/kvm/mmu.c","abs":"/Volumes/LinuxSrc/linux/arch/arm64/kvm/mmu.c","has":"if (mmu_invalidate_retry(kvm, s2vi->mmu_seq))","line":2164,"approx":null},{"file":"arch/arm64/kvm/mmu.c","abs":"/Volumes/LinuxSrc/linux/arch/arm64/kvm/mmu.c","has":"s2vi->mmu_seq = kvm->mmu_invalidate_seq;","line":2015,"approx":null}]}]},{"title":"用權限位元記住誰被寫過","goal":"host 能知道 guest 寫了哪些頁，或讓某些頁唯讀，不需要 guest 配合。","problem":"live migration 要一邊跑 guest 一邊複製記憶體，之後只重傳改過的頁。host 看不到 guest 的 stage-1。哪裡可以看到寫入？","lead":null,"blocks":[{"type":"p","html":"stage-2 的每一格有自己的讀、寫、執行權限。建映射時由 \u003ccode>kvm_s2_fault_compute_prot()\u003c/code> 決定："},{"type":"code","file":"arch/arm64/kvm/mmu.c","abs":"/Volumes/LinuxSrc/linux/arch/arm64/kvm/mmu.c","title":"kvm_s2_fault_compute_prot()（節錄）","start":2083,"end":2132,"lines":[{"n":2103,"t":"    *prot = KVM_PGTABLE_PROT_R;","off":false,"k":"r","refs":[],"state":null},{"n":2104,"t":"","off":false},{"n":2105,"t":"    if (s2vi->map_writable && (s2vi->device ||","off":false},{"n":2106,"t":"                   !memslot_is_logging(s2fd->memslot) ||","off":false},{"n":2107,"t":"                   kvm_s2_fault_is_write(s2fd)))","off":false},{"n":2108,"t":"        *prot |= KVM_PGTABLE_PROT_W;","off":false,"k":"w","refs":[],"state":null},{"n":2109,"t":"","off":false},{"n":2110,"t":"    if (s2fd->nested)","off":false},{"n":2111,"t":"        *prot = adjust_nested_fault_perms(s2fd->nested, *prot);","off":false},{"n":2112,"t":"","off":false},{"n":2113,"t":"    if (kvm_s2_fault_is_exec(s2fd))","off":false,"k":"x","refs":[],"state":null},{"n":2114,"t":"        *prot |= KVM_PGTABLE_PROT_X;","off":false}],"focus":{"r":2103,"w":2108,"x":2113},"note":null},{"type":"p","html":"寫權限有條件：host 那一頁可寫，\u003cb>而且\u003c/b>（沒有開 dirty logging，或這次本來就是寫入）。開了 logging 時，讀觸發的缺頁只給讀權限。之後第一次寫會再 fault 一次（permission fault），那時記一筆 dirty，再放寬權限。檔案頁寫回前改成唯讀，用的是同一招，動畫見 \u003ca href=\"../13-reclaim/02-writeback.html\">Ch13 第 2 回\u003c/a>。"},{"type":"p","html":"打開 logging 時，既有的映射要先全部改成唯讀。例外：user 開了 \u003ccode>KVM_DIRTY_LOG_INITIALLY_SET\u003c/code> 時不在這一步做，改由之後的 \u003ccode>KVM_CLEAR_DIRTY_LOG\u003c/code> 分批寫保護。一般情況："},{"type":"code","file":"arch/arm64/kvm/mmu.c","abs":"/Volumes/LinuxSrc/linux/arch/arm64/kvm/mmu.c","title":"static void kvm_mmu_wp_memory_region(struct kvm *kvm, int slot)","start":1355,"end":1372,"lines":[{"n":1367,"t":"    write_lock(&kvm->mmu_lock);","off":false},{"n":1368,"t":"    kvm_stage2_wp_range(&kvm->arch.mmu, start, end);","off":false,"k":"wp","refs":[],"state":null},{"n":1369,"t":"    kvm_nested_s2_wp(kvm);","off":false},{"n":1370,"t":"    write_unlock(&kvm->mmu_lock);","off":false},{"n":1371,"t":"    kvm_flush_remote_tlbs_memslot(kvm, memslot);","off":false,"k":"tlb","refs":[],"state":null}],"focus":{"wp":1368,"tlb":1371},"note":null},{"type":"p","html":"順序不能反：\u003cb>先改 page table，再刷 TLB\u003c/b>。其他 CPU 的 TLB 裡可能還有可寫的舊項目，沒刷掉，之後的寫入就不會被記到。"},{"type":"p","html":"\u003ccode>user_mem_abort()\u003c/code> 尾端把成功寫入映射的頁記成 dirty："},{"type":"code","file":"arch/arm64/kvm/mmu.c","abs":"/Volumes/LinuxSrc/linux/arch/arm64/kvm/mmu.c","title":"static int kvm_s2_fault_map(const struct kvm_s2_fault_desc *s2fd, …)","start":2134,"end":2240,"lines":[{"n":2228,"t":"    /* Mark the page dirty only if the fault is handled successfully. */","off":false},{"n":2229,"t":"    if (writable && !ret)","off":false},{"n":2230,"t":"        mark_page_dirty_in_slot(kvm, s2fd->memslot,","off":false,"k":"d","refs":[],"state":null},{"n":2231,"t":"                    gpa_to_gfn(canonical_ipa));","off":false}],"focus":{"d":2230},"note":null},{"type":"conclude","html":"\u003cb>手法：用 page table 權限當寫入偵測器\u003c/b>，需要時寫保護、fault 時記錄、再放行。","proof":"未確認：可在 lab 加 \u003ccode>KVM_MEM_LOG_DIRTY_PAGES\u003c/code> 和 \u003ccode>KVM_GET_DIRTY_LOG\u003c/code> 驗證；本章未實測。","cite":[{"file":"arch/arm64/kvm/mmu.c","abs":"/Volumes/LinuxSrc/linux/arch/arm64/kvm/mmu.c","has":"if (new->flags & KVM_MEM_LOG_DIRTY_PAGES) {","line":2870,"approx":null},{"file":"Documentation/virt/kvm/api.rst","abs":"/Volumes/LinuxSrc/linux/Documentation/virt/kvm/api.rst","has":"4.8 KVM_GET_DIRTY_LOG","line":354,"approx":null}]}]},{"title":"讓一次故障蓋住很多頁","goal":"host 用大頁時，guest 一次缺頁就接上整塊。","problem":"4K 映射一次只蓋 4 KiB。guest 用 1 GiB 記憶體要缺頁 26 萬次，stage-2 page table 也很大。","lead":null,"blocks":[{"type":"p","html":"KVM 看 host VMA 的頁大小，決定 stage-2 能用多大："},{"type":"code","file":"arch/arm64/kvm/mmu.c","abs":"/Volumes/LinuxSrc/linux/arch/arm64/kvm/mmu.c","title":"kvm_s2_resolve_vma_size()（節錄）","start":1912,"end":1976,"lines":[{"n":1918,"t":"    if (memslot_is_logging(s2fd->memslot)) {","off":false},{"n":1919,"t":"        s2vi->max_map_size = PAGE_SIZE;","off":false,"k":"log","refs":[],"state":null},{"n":1920,"t":"        vma_shift = PAGE_SHIFT;","off":false},{"n":1921,"t":"    } else {","off":false},{"n":1922,"t":"        s2vi->max_map_size = PUD_SIZE;","off":false},{"n":1923,"t":"        vma_shift = get_vma_page_shift(vma);","off":false,"k":"shift","refs":[],"state":null},{"n":1924,"t":"    }","off":false},{"n":1925,"t":"","off":false},{"n":1926,"t":"    switch (vma_shift) {","off":false},{"n":1927,"t":"#ifndef __PAGETABLE_PMD_FOLDED","off":false},{"n":1928,"t":"    case PUD_SHIFT:","off":false}],"focus":{"log":1919,"shift":1923},"note":null},{"type":"p","html":"開了 dirty logging（migration 用）就一律 4K，才能逐頁追蹤哪些被寫。另外，一般 VMA 背後若是 THP，\u003ccode>transparent_hugepage_adjust()\u003c/code> 會放大到 PMD。兩者都要求 IPA 和 host 位址在大頁內的偏移一致，而且整塊都在同一個 slot 裡，否則退回 4K。"},{"type":"p","html":"為什麼偏移要一致？看 IPA 的一塊會落在幾張大頁上："},{"type":"fig","fig":{"type":"tree","id":"align","title":"兩邊的 2 MiB 邊界要對齊，才能一次接一整塊","alt":"偏移相同時，IPA 的一塊 2 MiB 剛好對到 host 的一張大頁。偏移不同時，IPA 的一塊橫跨 host 的兩張大頁，只能用 4K 一頁一頁接","width":390,"height":330,"legend":"每一格是 2 MiB（Z 只畫一部分）。host 那排是行程的虛擬位址，每格背後是一張大頁；相鄰兩張大頁的實體位址不保證相連。第 2 塊同樣跨 Y 和 Z，箭頭省略。","items":{"t1":{"shape":"text","x":6,"y":18,"label":"偏移相同：一塊接一張大頁","size":14,"anchor":"start"},"l1":{"shape":"text","x":6,"y":56,"label":"IPA","size":14,"anchor":"start"},"a0":{"shape":"box","x":140,"y":56,"w":112,"h":40,"label":"第 1 塊"},"a1":{"shape":"box","x":258,"y":56,"w":112,"h":40,"label":"第 2 塊"},"l2":{"shape":"text","x":6,"y":126,"label":"host","size":14,"anchor":"start"},"b0":{"shape":"box","x":140,"y":126,"w":112,"h":40,"label":"大頁 X","tone":"accent"},"b1":{"shape":"box","x":258,"y":126,"w":112,"h":40,"label":"大頁 Y","tone":"accent"},"t2":{"shape":"text","x":6,"y":184,"label":"偏移不同：一塊跨兩張大頁，只能用 4K","size":14,"anchor":"start"},"l3":{"shape":"text","x":6,"y":222,"label":"IPA","size":14,"anchor":"start"},"c0":{"shape":"box","x":168,"y":222,"w":112,"h":40,"label":"第 1 塊","tone":"warn"},"c1":{"shape":"box","x":286,"y":222,"w":112,"h":40,"label":"第 2 塊"},"l4":{"shape":"text","x":6,"y":292,"label":"host","size":14,"anchor":"start"},"d0":{"shape":"box","x":108,"y":292,"w":112,"h":40,"label":"大頁 X","tone":"accent"},"d1":{"shape":"box","x":226,"y":292,"w":112,"h":40,"label":"大頁 Y","tone":"accent"},"d2":{"shape":"box","x":335,"y":292,"w":94,"h":40,"label":"大頁 Z","tone":"accent"}},"edges":{"p":{"from":"a0","to":"b0"},"q":{"from":"a1","to":"b1"},"r":{"from":"c0","to":"d0"},"s":{"from":"c0","to":"d1"}},"hot":["r","s"]}},{"type":"p","html":"stage-2 的一格大映射只能指向一段連續的實體記憶體，跨兩張大頁就湊不出來。偏移一致時，差別量得出來："},{"type":"fig","fig":{"type":"table","id":"sz","title":"同一段 guest 程式，兩種 host 記憶體","cols":["host 端","一次 map 的大小","512 個 4K page 的 fault 數"],"rows":[{"cells":["\u003ccode>MADV_NOHUGEPAGE\u003c/code>","0x1000","512"]},{"cells":["\u003ccode>MADV_HUGEPAGE\u003c/code>","0x200000","1"],"cls":"ok"}]}},{"type":"aside","kind":"warn","html":"\u003cp>2 MiB 的前提是配得到 huge page。記憶體碎片化時 THP 會退回 4K，fault 數就變多。slot 的 \u003ccode>userspace_addr\u003c/code> 與 \u003ccode>guest_phys_addr\u003c/code> 在 2 MiB 內不對齊時也只能用 4K，lab 特地把 \u003ccode>mmap\u003c/code> 的結果對齊 2 MiB。\u003c/p>","limit":null,"title":null},{"type":"conclude","html":"stage-2 的映射大小跟著 host 的 backing 走；VMM 的記憶體配置決定 guest 的缺頁成本。","proof":"\u003ccode>ch24-s2-b3\u003c/code> 量到 \u003ccode>size=0x1000\u003c/code>；\u003ccode>ch24-huge-b3\u003c/code> 量到 \u003ccode>ipa=0x42000000 size=0x200000\u003c/code>。lab 印 512 對 1。","cite":[{"file":"arch/arm64/kvm/mmu.c","abs":"/Volumes/LinuxSrc/linux/arch/arm64/kvm/mmu.c","has":"if (mapping_size == PAGE_SIZE && s2vi->max_map_size != PAGE_SIZE) {","line":2178,"approx":null}]}]}],"minutes":15,"prev":{"n":3,"title":"能在 kernel 收掉就不要回使用者空間","href":"03-exit-handling.html","ready":true},"nextCh":{"n":5,"title":"把中斷送進 guest","href":"05-irq-timer.html","ready":true},"toc":[{"n":1,"title":"一個行程就是一台機器","href":"01-kvm-api.html"},{"n":2,"title":"在 EL2 換人上場","href":"02-world-switch.html"},{"n":3,"title":"能在 kernel 收掉就不要回使用者空間","href":"03-exit-handling.html"},{"n":4,"title":"guest 的記憶體碰到才給","href":"04-stage2.html"},{"n":5,"title":"把中斷送進 guest","href":"05-irq-timer.html"},{"n":6,"title":"用一塊共享記憶體做 I/O","href":"06-virtqueue.html"}],"meta":{"branch":"HEAD","commit":"87b69755cfd3","sha":"87b69755cfd30f028f8f8822a7f1ea88036f7d88","dirty":[],"generated":"2026-12-25 21:37","config":{"path":"/Users/robert/Desktop/linux-tutor/builds/b3/.config","hash":"11bfbc94145caa1a"},"files":["arch/arm64/kvm/mmu.c","virt/kvm/kvm_main.c","include/linux/kvm_host.h"],"variant":"Linux 7.4（87b69755cfd3），arm64，build B3：CONFIG_KVM=y、CONFIG_VIRTIO_MMIO=y、CONFIG_VIRTIO_BLK=y、CONFIG_VHOST_NET=m（module 沒有編出來，vhost 的部分只讀原始碼）","root":"/Volumes/LinuxSrc/linux"}};
 /*__END__*/
 (function () {
 'use strict';

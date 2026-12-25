@@ -4,6 +4,13 @@ const S = require('../../tools/code-story/scripts/story-lib.js');
 const P = S.project({ root: '/Volumes/LinuxSrc/linux', config: path.resolve(__dirname, '../../builds/b3/.config') });
 const r = (id, t) => `<span data-ref="${id}">${t}</span>`;
 const ARM = 'arch/arm64/kvm/arm.c', HE = 'arch/arm64/kvm/handle_exit.c', MMIO = 'arch/arm64/kvm/mmio.c', KM = 'virt/kvm/kvm_main.c', EV = 'virt/kvm/eventfd.c';
+// 圖用的簡寫
+const T = (x, y, label, o = {}) => ({ shape: 'text', x, y, label, size: 14, ...o });
+const L = (x, y, label, o = {}) => T(x, y, label, { anchor: 'start', ...o });
+const B = (x, y, w, h, label, o = {}) => ({ shape: 'box', x, y, w, h, label, ...o });
+const bar = (x1, x2, y, label, tone = 'plain') => ({ shape: 'bar', x: x1, y, w: x2 - x1, h: 28, label, tone });
+const V = (x, y, h) => ({ shape: 'vline', x, y, h });
+const E = (from, to) => ({ from, to });
 
 P.chapter({ series: __dirname + '/series.json', n: 3 })
 .recall('<p>上回：<code>__guest_enter()</code> 像一個很久才回傳的函式，回傳值說明為什麼離開 guest。</p><p>課本說「trap 之後由 hypervisor 模擬」。真正的問題是：<b>由哪一層模擬</b>。每往外一層就貴一些。這回沿著由內到外的順序走。</p>')
@@ -20,6 +27,16 @@ P.chapter({ series: __dirname + '/series.json', n: 3 })
     { cells: ['小於 0', '錯誤', '回 user，ioctl 回傳錯誤'], cls: 'bad' } ] })
 .code({ file: HE, fn: 'int handle_exit(struct kvm_vcpu *vcpu, int exception_index)', from: 'switch (exception_index) {', to: 'case ARM_EXCEPTION_HYP_GONE:', title: 'handle_exit()（節錄：前半）', focus: { irq: 'case ARM_EXCEPTION_IRQ:', trap: 'return handle_trap_exceptions(vcpu);' } })
 .p('<code>IRQ</code> 那一行直接回 1：中斷在開中斷的瞬間已經由 host 的中斷處理收走了，KVM 沒有事可做。只有 <code>TRAP</code> 需要看原因。')
+.p('<code>handle_exit()</code> 不是第一關。看下圖三種退出各走到哪一層：')
+.fig({ type: 'tree', id: 'layers', title: '退出後，能在哪一層處理完，就從那一層回去',
+  alt: '三種退出走到不同深度。guest 用浮點而暫存器還沒換，在 EL2 端換好就回去。碰到沒接的頁，到 KVM 接上就回去。寫沒人認領的裝置位址，要到 user 模擬完，再呼叫 KVM_RUN 才回去',
+  width: 390, height: 340, legend: '綠色是處理完的地方，接著就回 guest；越往下越貴。回 1 再進 guest，回 0 回 user。「EL2 端」指緊接在 guest 退出後的那段切換程式。',
+  items: { l0: L(4, 34, 'guest'), l1: L(4, 124, 'EL2 端'), l2: L(4, 214, 'KVM'), l3: L(4, 304, 'user'),
+    a0: B(106, 34, 92, 48, '用浮點', { sub: '還沒換' }), b0: B(210, 34, 92, 48, '碰到', { sub: '沒接的頁' }), c0: B(322, 34, 104, 48, '寫裝置', { sub: '沒人認領' }),
+    a1: B(106, 124, 92, 52, '換浮點', { sub: '暫存器', tone: 'ok' }), b1: B(210, 124, 92, 52, '往外交'), c1: B(322, 124, 104, 52, '往外交'),
+    b2: B(210, 214, 92, 52, '接上頁', { sub: '回 1', tone: 'ok' }), c2: B(322, 214, 104, 52, '填 kvm_run', { sub: '回 0' }), c3: B(322, 304, 104, 52, '模擬裝置', { sub: '再 KVM_RUN', tone: 'ok' }) },
+  edges: { a: E('a0', 'a1'), b: E('b0', 'b1'), b2x: E('b1', 'b2'), c: E('c0', 'c1'), c2x: E('c1', 'c2'), c3x: E('c2', 'c3') }, hot: ['a1', 'b2', 'c3'] })
+.p('第一關是 <code>fixup_guest_exit()</code>：浮點的 trap 由它呼叫的 <code>kvm_hyp_handle_fpsimd()</code> 處理，回 true 就直接再進 guest，不會到 <code>handle_exit()</code>。guest 的浮點值已經在 CPU 上時，用浮點不會 trap。')
 .conclude('<b><code>KVM_RUN</code> 在 kernel 裡迴圈</b>；<code>handle_exit</code> 回正值就直接再進 guest。',
   { proof: '<code>run.sh mmio</code>：<code>exits</code> 多於 <code>KVM_RUN</code> 回傳的 5 次（多出的包含第一次指令抓取的 stage-2 fault）。', cite: [ARM, 'while (ret > 0) {'] })
 
@@ -71,12 +88,16 @@ P.chapter({ series: __dirname + '/series.json', n: 3 })
 .p('<code>KVM_IOEVENTFD</code> 在 I/O bus 上掛一個只做一件事的假裝置：')
 .code({ file: EV, fn: 'ioeventfd_write(struct kvm_vcpu *vcpu, struct kvm_io_device *this, gpa_t addr,', focus: { s: 'eventfd_signal(p->eventfd);', r: 'return 0;' } })
 .p('位址、長度和（可選的）寫入值都符合就對 eventfd 加一，回 0 表示「認領了」。另一個 thread 或另一個 kernel thread <code>read()</code> 或 <code>poll()</code> 這個 eventfd，就在別的 CPU 上開始處理。<b>vCPU 立刻回 guest。</b>')
-.fig({ type: 'flow', id: 'ioe', title: '同一個 str，兩條路', nodes: [
-    { id: 'g', label: 'guest str', sub: 'doorbell', kind: 'hw', col: 1, row: 1 },
-    { id: 'b', label: 'KVM_MMIO_BUS', sub: '有人認領？', kind: 'note', col: 2, row: 1 },
-    { id: 'e', label: 'eventfd +1', sub: '留在 kernel', kind: 'ok', col: 2, row: 2 },
-    { id: 'u', label: 'KVM_EXIT_MMIO', sub: '回 user', kind: 'bad', col: 3, row: 1 } ],
-  edges: [ { from: 'g', to: 'b', kind: 'call' }, { from: 'b', to: 'e', kind: 'pass', label: '有' }, { from: 'b', to: 'u', kind: 'drop', label: '沒有' } ] })
+.p('下圖比較同一個 <code>str</code> 的兩條路，看 vCPU 離開 guest 多久：')
+.fig({ type: 'timeline', id: 'ioe', title: '敲門有人在 kernel 裡收，vCPU 就不必等裝置',
+  alt: '沒有 ioeventfd 時，vCPU 的 thread 要回 user 處理完裝置才能再進 guest。有 ioeventfd 時，它在 kernel 把 eventfd 加一就回 guest，裝置由另一個 thread 處理',
+  width: 390, height: 262, legend: '不按比例，兩種都會退出 guest 一次。黃色是退出和進入的路，灰色是睡著，+1 是把 eventfd 加一。上半假設 VMM 用 vCPU 的 thread 處理裝置。',
+  items: { v: V(120, 140, 232), n: T(120, 12, 'guest 敲門', { size: 13 }), t1: L(4, 44, '沒有 ioeventfd', { size: 13 }),
+    l1: L(4, 76, 'vCPU'), a: bar(50, 118, 76, 'guest', 'ok'), a1: bar(122, 184, 76, '回 user', 'warn'), a2: bar(186, 262, 76, '處理裝置', 'accent'), a3: bar(264, 316, 76, '再進去', 'warn'), a4: bar(318, 384, 76, 'guest', 'ok'),
+    t2: L(4, 128, '有 ioeventfd', { size: 13 }), l2: L(4, 160, 'vCPU'), b: bar(50, 118, 160, 'guest', 'ok'), b1: bar(122, 160, 160, '+1', 'warn'), b2: bar(162, 384, 160, 'guest 繼續跑', 'ok'),
+    l3: L(4, 200, '另一個 thread', { size: 13 }), c: bar(50, 160, 230, '', 'mute'), cl: T(86, 230, '睡著'), c2: bar(164, 262, 230, '處理裝置', 'accent') },
+  edges: {}, hot: ['b1', 'b2'] })
+.p('分岔點是 <code>KVM_MMIO_BUS</code>：有 ioeventfd 認領就走下半，沒有人認領就是上半的 <code>KVM_EXIT_MMIO</code>。')
 .aside('<p>bus 的讀者在 <code>KVM_RUN</code> 路徑上，拿 <code>kvm-&gt;srcu</code> 讀鎖。註冊新裝置時（<code>kvm_io_bus_register_dev()</code>）複製一份新的陣列再換指標。所以熱路徑不拿 mutex。</p>', { kind: 'deep' })
 .conclude('<b>手法：把「只需要通知」的寫入轉成 eventfd</b>，生產者不等消費者。',
   { proof: 'lab：<code>noioevent</code> 印 <code>mmio_exit_user +1000, eventfd count 0</code>；<code>ioevent</code> 印 <code>mmio_exit_kernel +1000, mmio_exit_user +0, eventfd count 1000</code>。', cite: [EV, 'kvm_io_bus_register_dev(kvm, bus_idx, p->addr, p->length,'] })
@@ -99,7 +120,17 @@ P.chapter({ series: __dirname + '/series.json', n: 3 })
   focus: { w: 'if (kvm_vcpu_wake_up(vcpu))', ipi: 'if (force || kvm_request_needs_ipi(vcpu, req)) {' } })
 .p('IPI 是一個實體中斷，<code>IMO</code> 讓它一定把 CPU 從 guest 拉出來。難處在時序：要求可能剛好落在「檢查完、還沒進去」的縫裡。所以進入端的順序固定：先寫 <code>IN_GUEST_MODE</code>（帶 memory barrier），<b>再</b>最後檢查一次 request：')
 .code({ file: ARM, fn: 'int kvm_arch_vcpu_ioctl_run(struct kvm_vcpu *vcpu)', from: 'smp_store_mb(vcpu->mode, IN_GUEST_MODE);', to: 'continue;', title: '進入前的最後檢查（節錄）', focus: { m: 'smp_store_mb(vcpu->mode, IN_GUEST_MODE);', c: 'if (ret <= 0 || kvm_vcpu_exit_request(vcpu, &ret)) {' } })
-.p('寫者先設 request 再讀 mode；讀者先寫 mode 再讀 request。兩邊都有 barrier，所以至少一邊看得到對方。中斷此時已經關閉，IPI 會保持 pending，進 guest 的瞬間就把它拉出來。')
+.p('寫者先設 request 再讀 mode；讀者先寫 mode 再讀 request。兩邊都有 barrier，所以至少一邊看得到對方。中斷此時已經關閉，IPI 會保持 pending，進 guest 的瞬間就把它拉出來。兩邊都沒有 barrier 時會怎麼漏掉，見 Ch9 第 2 回的 <code>sb</code> 圖。')
+.p('下圖畫最危險的時機：檢查剛做完，要求才到。')
+.fig({ type: 'timeline', id: 'kick', title: '檢查過了才來的要求，靠 IPI 把它拉出來',
+  alt: 'vCPU 的 CPU 關中斷、寫旗標、檢查沒有要求，接著準備進 guest。要求在檢查之後才到，另一顆 CPU 看到旗標就送 IPI。中斷關著，IPI 先等著，一進 guest 就生效，把 vCPU 拉出來。迴圈再檢查就看到要求',
+  width: 390, height: 284, legend: '不按比例，只畫要求落在縫裡的情形；灰色是中斷還關著，IPI 只能等。「旗標」是 mode = IN_GUEST_MODE；看的時候會順手改成「正在離開」，所以連續幾次要求只送一個 IPI。最後一刻若發現 IPI 在等，也可能沒進 guest 就返回。',
+  items: { v1: V(127, 134, 216), n: T(127, 14, '要求這時才到', { size: 13 }), t1: L(4, 44, '另一顆 CPU'), a: bar(130, 178, 72, '設要求', 'accent'), a1: bar(180, 228, 72, '看旗標', 'accent'), a2: bar(230, 260, 72, 'IPI', 'accent'),
+    t2: L(4, 114, 'vCPU 的 CPU'), b: bar(4, 56, 142, '寫旗標', 'accent'), b1: bar(58, 124, 142, '檢查：無'), b2: bar(130, 260, 142, '準備進 guest'), bg: bar(262, 318, 142, 'guest', 'ok'), b3: bar(320, 352, 142, '拉出', 'warn'), b4: bar(354, 388, 142, '看到', 'accent'),
+    l3: L(4, 184, '它的中斷'), c: bar(4, 226, 212, '', 'mute'), cl: T(72, 212, '關著'), c1: bar(228, 260, 212, '等著', 'mute'), c2: bar(262, 318, 212, '生效', 'warn'),
+    r: L(4, 260, '旗標先寫，對方才知道要送 IPI', { tone: 'ok' }) },
+  edges: {}, hot: ['a2', 'b3'] })
+.p('如果要求早一點到，最後那次檢查就會看到它，vCPU 不進 guest，直接回迴圈開頭。')
 .conclude('<b>手法：兩邊各自「先寫自己的旗標，再讀對方的」，中間放 full barrier</b>（Dekker 模式）。',
   { proof: '未確認：用兩顆 vCPU 加 ftrace 看 <code>kvm_exit</code> 與 IPI 的先後可以驗證；本章只核對原始碼和文件。', cite: [['Documentation/virt/kvm/vcpu-requests.rst', 'the check.  This is done by way of the Dekker memory barrier pattern'], [ARM, 'won\'t be taken into account until the next exit.']] })
 

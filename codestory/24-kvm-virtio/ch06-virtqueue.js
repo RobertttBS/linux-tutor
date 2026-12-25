@@ -6,6 +6,14 @@ const r = (id, t) => `<span data-ref="${id}">${t}</span>`;
 const VR = 'drivers/virtio/virtio_ring.c', VM = 'drivers/virtio/virtio_mmio.c', BL = 'drivers/block/virtio_blk.c',
   VH = 'drivers/vhost/vhost.c', NET = 'drivers/vhost/net.c', UH = 'include/uapi/linux/virtio_ring.h', KH = 'include/linux/virtio_ring.h';
 
+// 補圖用的小工具（座標是中心）
+const T = (x, y, label, o = {}) => ({ shape: 'text', x, y, label, size: 14, ...o });
+const L = (x, y, label, o = {}) => T(x, y, label, { anchor: 'start', ...o });
+const B = (x, y, w, h, label, o = {}) => ({ shape: 'box', x, y, w, h, label, ...o });
+const E = (from, to) => ({ from, to });
+// 編號 3–7 的一排格子，5 以後是這次新放的
+const cells = (p, y) => Object.fromEntries([3, 4, 5, 6, 7].map((n, i) => [p + n, B(46 + 74 * i, y, 66, 40, String(n), { tone: n >= 5 ? 'warn' : 'plain' })]));
+
 P.chapter({ series: __dirname + '/series.json', n: 6 })
 .recall('<p>工具齊了：MMIO 會退出；<code>ioeventfd</code> 讓寫入在 kernel 裡變成敲門；<code>irqfd</code> 把敲門變成 guest 中斷；guest 記憶體在 host 行程裡直接讀得到。</p><p>這回把它們組成一個 I/O 裝置。</p>')
 
@@ -44,12 +52,17 @@ P.chapter({ series: __dirname + '/series.json', n: 6 })
 .code({ file: VR, fn: 'static inline int virtqueue_add_split(struct vring_virtqueue *vq,', from: 'for (; n < (out_sgs + in_sgs); n++) {', to: 'total_in_len += len;', toNear: 772, title: 'virtqueue_add_split()（節錄：可寫段）',
   focus: { w: 'u16 flags = VRING_DESC_F_WRITE;', a: 'total_in_len += len;' } })
 .p('協商到 <code>INDIRECT_DESC</code> 時，整串放在另一張間接表，環裡只佔一格（<code>flags=4</code>）。佇列容量不會被長鏈吃掉。')
-.p('<code>ch24-vq-b3</code> 量到的一個讀要求：')
-.fig({ type: 'struct', id: 'chain', name: '一個 4 KiB 讀要求（head 只佔一格）', fields: [
-    { id: 'h', name: 'ring 的 head 格', type: 'desc', note: 'flags=4 (INDIRECT)，len=48' },
-    { id: 'i0', name: 'indirect[0]', type: '標頭', note: 'len=16，flags=1（NEXT）' },
-    { id: 'i1', name: 'indirect[1]', type: '資料', note: 'len=4096，flags=3（NEXT|WRITE）' },
-    { id: 'i2', name: 'indirect[2]', type: '狀態', note: 'len=1，flags=2（WRITE）' } ] })
+.p('下圖是 <code>ch24-vq-b3</code> 量到的一個讀要求。從 head 格出發，看裝置怎麼走到三段記憶體：')
+.fig({ type: 'tree', id: 'chain', title: 'descriptor table 只佔一格，照樣接到三段記憶體',
+  alt: 'descriptor table 的 head 格指到間接表。間接表的三格用 next 串起來，分別指到標頭、資料、狀態三段記憶體。標頭給裝置讀，資料和狀態由裝置寫',
+  width: 390, height: 290, legend: '向右的箭頭是格子裡的位址，向下的箭頭是 next。黃色由裝置寫。數字是實測的長度，單位 byte。',
+  items: { h1: T(62, 18, 'descriptor table', { size: 13 }), h2: T(190, 18, '間接表', { size: 13 }), h3: T(322, 18, '要求的三段記憶體', { size: 13 }),
+    hd: B(62, 70, 96, 52, 'head 格', { sub: 'INDIRECT', tone: 'accent' }),
+    i0: B(190, 70, 108, 52, '[0]', { sub: 'NEXT' }), i1: B(190, 140, 108, 52, '[1]', { sub: 'NEXT、WRITE' }), i2: B(190, 210, 108, 52, '[2]', { sub: 'WRITE' }),
+    m0: B(322, 70, 116, 52, '標頭 16', { sub: '裝置讀' }), m1: B(322, 140, 116, 52, '資料 4096', { sub: '裝置寫', tone: 'warn' }), m2: B(322, 210, 116, 52, '狀態 1', { sub: '裝置寫', tone: 'warn' }),
+    n: L(14, 266, '3 格 × 16 bytes = 48，就是 head 格的 len') },
+  edges: { a: E('hd', 'i0'), b: E('i0', 'm0'), c: E('i1', 'm1'), d: E('i2', 'm2'), e: E('i0', 'i1'), f: E('i1', 'i2') }, hot: ['hd', 'a'] })
+.p('量到的旗標是數字：head 格 <code>flags=4</code>（<code>INDIRECT</code>），間接表三格依序是 1（<code>NEXT</code>）、3（<code>NEXT|WRITE</code>）、2（<code>WRITE</code>）。')
 .conclude('鏈描述 scatter-gather，<code>WRITE</code> 旗標標出方向。',
   { proof: '上圖 3 段：3 × 16 bytes = 48，就是 head 格的 <code>len</code>。', cite: [[VR, 'VRING_DESC_F_INDIRECT, false);'], [UH, '#define VRING_DESC_F_INDIRECT']] })
 
@@ -69,24 +82,34 @@ P.chapter({ series: __dirname + '/series.json', n: 6 })
 .p('<code>EVENT_IDX</code> 讓對方寫下「到這個索引才需要叫我」。guest 的 <code>virtqueue_kick_prepare()</code> 看的就是它：')
 .code({ file: VR, fn: 'static bool virtqueue_kick_prepare_split(struct vring_virtqueue *vq)', from: 'virtio_mb(vq->weak_barriers);', to: 'VRING_USED_F_NO_NOTIFY));', toNear: 875, title: 'virtqueue_kick_prepare_split()（節錄）', focus: { mb: 'virtio_mb(vq->weak_barriers);', ev: 'needs_kick = vring_need_event(vring_read_split_avail_event(vq),', fl: 'VRING_USED_F_NO_NOTIFY));' } })
 .code({ file: UH, fn: 'static inline int vring_need_event(__u16 event_idx, __u16 new_idx, __u16 old)', from: 'return (__u16)(new_idx - event_idx - 1) < (__u16)(new_idx - old);', to: 'return (__u16)(new_idx - event_idx - 1) < (__u16)(new_idx - old);', title: 'vring_need_event()', focus: { r: 'return (__u16)(new_idx - event_idx - 1) < (__u16)(new_idx - old);' } })
-.p('意思是：對方指定的索引是否落在這次新增的範圍 <code>[old, new)</code> 裡。16 位元相減，繞回也正確。')
-.p('前面那個 <code>mb</code> 不是 <code>wmb</code>：這裡要「寫 <code>idx</code>」排在「讀 <code>avail_event</code>」之前。寫後讀的順序只有 full barrier 能保證。少了它，兩邊可能同時以為對方會處理，佇列就停住。')
+.p('意思是：對方指定的索引是否落在這次新增的範圍 <code>[old, new)</code> 裡。16 位元相減，繞回也正確。索引一直加、只看相減的結果，見 Ch20 第 4 回。')
+.p('兩排都是 guest 剛放完第 5、6、7 筆，只差對方寫下的門檻：')
+.fig({ type: 'tree', id: 'need', title: '對方等的那一筆，在這次新放的裡面才敲',
+  alt: '這次新放第 5、6、7 筆。上排對方在等第 5 筆，落在新放的範圍內，要敲。下排對方的門檻還停在第 3 筆，不在範圍內，表示它還沒收工，不敲',
+  width: 390, height: 300, legend: '編號是舉例的索引。黃色是這次新放的，也就是 [old, new) = [5, 8)。粗框是對方寫下的門檻 avail_event。',
+  items: { t1: L(13, 18, '對方在等第 5 筆'), ...cells('a', 58), p1: T(194, 98, '↑ 門檻 = 5'), r1: L(13, 126, '在新放的範圍內：它在等，敲門', { tone: 'ok' }),
+    t2: L(13, 172, '對方的門檻還停在第 3 筆'), ...cells('b', 212), p2: L(13, 252, '↑ 門檻 = 3'), r2: L(13, 282, '不在範圍內：它還沒收工，會自己掃到，不敲', { tone: 'ok' }) },
+  edges: {}, hot: ['a5', 'b3'] })
+.p('門檻也可能已經是 8：對方早一步把這三筆都收完了，同樣不用敲。')
+.p('前面那個 <code>mb</code> 不是 <code>wmb</code>：這裡要「寫 <code>idx</code>」排在「讀 <code>avail_event</code>」之前。寫後讀的順序只有 full barrier 能保證。少了它，兩邊可能同時以為對方會處理，佇列就停住。兩邊各寫一個、再讀另一個的過程，見 Ch9 第 2 回。')
 .p('driver 把「判斷」和「敲門」分開，敲門放在鎖外：')
 .code({ file: BL, fn: 'static blk_status_t virtio_queue_rq(struct blk_mq_hw_ctx *hctx,', from: 'if (bd->last && virtqueue_kick_prepare(vblk->vqs[qid].vq))', to: 'virtqueue_notify(vblk->vqs[qid].vq);', title: 'virtio_queue_rq()（節錄）', focus: { p: 'if (bd->last && virtqueue_kick_prepare(vblk->vqs[qid].vq))', n: 'virtqueue_notify(vblk->vqs[qid].vq);' } })
-.p('<code>bd-&gt;last</code> 讓一批要求只敲一次。敲門會退出到 host，拿著 spinlock 做會讓其他 vCPU 空轉更久。')
+.p('<code>bd-&gt;last</code> 讓一批要求只敲一次。敲門會退出到 host，拿著 spinlock 做會讓其他 vCPU 空轉更久。環滿了怎麼停、怎麼重新啟動，見 Ch14 第 5 回。')
 .conclude('<b>手法：雙方各自公布「我需要通知的門檻」</b>，加上批次。',
   { proof: '<code>ch24-vq-b3</code>：<code>kick_prepare: event=1</code>，判斷走 <code>avail_event</code> 那一支。要不要敲看裝置當下處理到哪裡，兩種結果都可能：<code>avail_event</code> 等於舊索引就敲；停在更舊的值就不敲。這個值和時序有關，量測不斷言它。', cite: [[VM, 'writel(vq->index, vm_dev->base + VIRTIO_MMIO_QUEUE_NOTIFY);'], [BL, 'if (notify)']] })
 
 .section('決定裝置端放在哪裡', {
   goal: '敲門之後由誰處理環：VMM 行程，或直接在 host kernel。',
   problem: '裝置邏輯放在 QEMU 裡最有彈性。但每個封包要退出、切到 QEMU、QEMU 再呼叫系統呼叫回 kernel。' })
-.p('同一套環，兩個實作點：')
-.fig({ type: 'flow', id: 'where', title: '敲門送到哪裡', nodes: [
-    { id: 'g', label: 'guest driver', sub: '寫 QUEUE_NOTIFY', col: 1, row: 1 },
-    { id: 'k', label: 'KVM', sub: 'KVM_MMIO_BUS', col: 2, row: 1 },
-    { id: 'q', label: 'QEMU', sub: '裝置模型', col: 3, row: 1 },
-    { id: 'v', label: 'vhost thread', sub: 'kernel 內讀環', col: 3, row: 2 } ],
-  edges: [ { from: 'g', to: 'k', kind: 'call', label: '退出' }, { from: 'k', to: 'q', kind: 'data', label: 'eventfd' }, { from: 'k', to: 'v', kind: 'data', label: 'eventfd' } ] })
+.p('同一套環，兩個實作點。以送封包為例，比較敲門之後兩條路各在哪裡讀環：')
+.fig({ type: 'tree', id: 'where', title: 'vhost 直接在 kernel 讀環，不用繞去 QEMU',
+  alt: 'guest 敲門後，KVM 對 eventfd 加一。左邊由 QEMU 的 thread 在使用者空間讀環，再用系統呼叫進 kernel 送出。右邊由 vhost 的 thread 在 kernel 讀環，用函式呼叫送出',
+  width: 390, height: 340, legend: '兩條路二選一，讀的是同一種環。綠色是 guest，黃色在使用者空間，其餘在 host kernel。只畫送出，沒畫做完後的中斷。',
+  items: { g: B(195, 32, 220, 44, 'guest 寫 QUEUE_NOTIFY', { tone: 'ok' }), k: B(195, 112, 220, 48, 'KVM', { sub: 'eventfd 加一', tone: 'accent' }),
+    q: B(98, 206, 172, 56, 'QEMU 的 thread', { sub: '在使用者空間讀環', tone: 'warn' }), v: B(292, 206, 172, 56, 'vhost 的 thread', { sub: '在 kernel 讀環', tone: 'accent' }),
+    n: B(195, 306, 366, 48, 'host 的網路 stack', { sub: '在 kernel' }), sc: L(48, 258, '系統呼叫', { size: 13 }), fc: L(290, 258, '函式呼叫', { size: 13 }) },
+  edges: { a: E('g', 'k'), b: E('k', 'q'), c: E('k', 'v'), d: E('q', 'n'), e: E('v', 'n') }, hot: ['c', 'v', 'e'] })
+.p('KVM 在 <code>KVM_MMIO_BUS</code> 上認出這次寫入，才替 eventfd 加一。右邊由 vhost 的 thread 執行 <code>handle_tx()</code>：讀環，再呼叫 socket 的 <code>sendmsg</code>，接 tap 時就是 <code>tun_sendmsg()</code>。')
 .p('<b>vhost</b> 把 data path 搬進 kernel。VMM 只做設定：<code>VHOST_SET_VRING_KICK</code> 給一個 eventfd（接 <code>ioeventfd</code>），<code>VHOST_SET_VRING_CALL</code> 給另一個（接 <code>irqfd</code>）。之後 guest 敲門、vhost 處理、送中斷，都不經過 QEMU。')
 .p('本章的 lab 只跑 QEMU 版的 virtio-blk。B3 的 <code>CONFIG_VHOST_NET=m</code> 但沒有建 module，vhost 這節是讀原始碼，未實測。')
 .code({ file: NET, fn: 'static void handle_tx(struct vhost_net *net)', from: 'vhost_disable_notify(&net->dev, vq);', to: 'handle_tx_copy(net, sock);', title: 'handle_tx()（節錄）', focus: { d: 'vhost_disable_notify(&net->dev, vq);', h: 'handle_tx_copy(net, sock);' } })
@@ -110,7 +133,7 @@ P.chapter({ series: __dirname + '/series.json', n: 6 })
 .code({ file: BL, fn: 'static void virtblk_done(struct virtqueue *vq)', from: 'do {', to: '} while (!virtqueue_enable_cb(vq));', title: 'virtblk_done()（節錄）', focus: { d: 'virtqueue_disable_cb(vq);', g: 'while ((vbr = virtqueue_get_buf(vblk->vqs[qid].vq, &len)) != NULL) {', e: '} while (!virtqueue_enable_cb(vq));' } })
 .p('<code>virtqueue_enable_cb()</code> 先公布門檻，再查一次環。查到新的就回傳 false，繞回去收：')
 .code({ file: VR, fn: 'bool virtqueue_enable_cb(struct virtqueue *_vq)', from: 'unsigned int last_used_idx = virtqueue_enable_cb_prepare(_vq);', to: 'return !virtqueue_poll(_vq, last_used_idx);', title: 'virtqueue_enable_cb()', focus: { p: 'unsigned int last_used_idx = virtqueue_enable_cb_prepare(_vq);', c: 'return !virtqueue_poll(_vq, last_used_idx);' } })
-.p('這和「決定裝置端放在哪裡」那一節 vhost 的 <code>enable_notify</code> 後重查是同一個招式，兩個方向都要。和 kernel 裡「設定 <code>TASK_INTERRUPTIBLE</code> 後再查條件」也是同一類。')
+.p('這和「決定裝置端放在哪裡」那一節 vhost 的 <code>enable_notify</code> 後重查是同一個招式，兩個方向都要。網路收包的收尾也一樣，見 Ch18 第 3 回。和 kernel 裡「設定 <code>TASK_INTERRUPTIBLE</code> 後再查條件」也是同一類。')
 .fig({ type: 'table', id: 'lost', title: '少了重查會怎樣', cols: ['guest', 'host'], rows: [
     { cells: ['讀到環空了', ''] },
     { cells: ['', '放一筆 used；看到通知關著，不送'] },

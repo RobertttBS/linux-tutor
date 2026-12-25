@@ -228,3 +228,9 @@ ref：全章只有一處 `r()`：`ch01-kvm-api.js:51` 的 `r('k-user', …)`，�
 - `proto` 的 PC 改成在第 7 步才變成「下一條」。
 - 正文修正三處都採用，由該回製作者改；`series.json` 由主 agent 改。
 - 行號以引文重新定位：全書用詞統一會改到正文。
+
+### 審查紀錄（補圖）
+- 事實審查：0 P1、5 P2，全部已改（VTTBR 的 cite、load／put 的時機、COW 取代 swap 的例子、大頁要在同一個 slot、看旗標會順手改旗標）。
+- 新手審查：2 P1 已修。race 的重點行改成比對序號，「放掉 A」另開一步；lr 分開「等空格」和「等 guest 收」，第 7 步只講移出串列。P2 已改。
+- 未驗證：race、kick、bg、lr 的時序只依原始碼；lr 的通知條件依 `vgic_v3_get_misr()`；where 的 QEMU 路徑沒讀 QEMU 原始碼；vhost 沒實測。
+

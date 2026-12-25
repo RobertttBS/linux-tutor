@@ -212,6 +212,430 @@ figure.fig .fx-swipe{display:none;font-size:13px;color:var(--mute)}
   svg [data-ref]{transition:none}
 }
 /* anim / tree / timeline：播放器樣式只在用到的頁面內嵌，外觀沿用本頁的 token */
+/* anim-figure player styles. Host vars (--panel --ink --mute --line --accent --active --chg) win when defined. */
+:root {
+  --af-bg: #f6f7f9;
+  --af-panel: #ffffff;
+  --af-ink: #1c2330;
+  --af-mute: #545e6e;
+  --af-line: #dfe3ea;
+  --af-accent: #174699;
+  --af-accent-stroke: #2f6fdd;
+  --af-active: #fff3bf;
+  --af-chg: #8f6000;
+  --af-plain-fill: #f8f9fb;
+  --af-plain-stroke: #9aa4b4;
+  --af-accent-fill: #edf3fe;
+  --af-ok-fill: #ebf7ef;
+  --af-ok-stroke: #257a44;
+  --af-ok-ink: #196134;
+  --af-warn-fill: #fff7df;
+  --af-warn-stroke: #a06a00;
+  --af-warn-ink: #7a5200;
+  --af-red-fill: #c23030;
+  --af-red-stroke: #8e1f1f;
+  --af-red-ink: #ffffff;
+  --af-red-text: #a32626;
+  --af-blk-fill: #2b3340;
+  --af-blk-stroke: #1c2330;
+  --af-blk-ink: #ffffff;
+  --af-mute-fill: #f1f3f6;
+  --af-mute-stroke: #7a8494;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --af-bg: #12151b;
+    --af-panel: #1b2029;
+    --af-ink: #e4e8ef;
+    --af-mute: #9aa7ba;
+    --af-line: #2c3441;
+    --af-accent: #a8c9ff;
+    --af-accent-stroke: #6ea3ff;
+    --af-active: #3d3510;
+    --af-chg: #e8b931;
+    --af-plain-fill: #232a35;
+    --af-plain-stroke: #586477;
+    --af-accent-fill: #1b2b4a;
+    --af-ok-fill: #173124;
+    --af-ok-stroke: #4ac97a;
+    --af-ok-ink: #8de0ad;
+    --af-warn-fill: #382c10;
+    --af-warn-stroke: #e0ac22;
+    --af-warn-ink: #f7d26a;
+    --af-red-fill: #b82d2d;
+    --af-red-stroke: #e57070;
+    --af-red-ink: #ffffff;
+    --af-red-text: #ff9d9d;
+    --af-blk-fill: #090c10;
+    --af-blk-stroke: #6e7b91;
+    --af-blk-ink: #f2f5fa;
+    --af-mute-fill: #1e242e;
+    --af-mute-stroke: #6c788b;
+  }
+}
+
+:root[data-theme="dark"] {
+  --af-bg: #12151b;
+  --af-panel: #1b2029;
+  --af-ink: #e4e8ef;
+  --af-mute: #9aa7ba;
+  --af-line: #2c3441;
+  --af-accent: #a8c9ff;
+  --af-accent-stroke: #6ea3ff;
+  --af-active: #3d3510;
+  --af-chg: #e8b931;
+  --af-plain-fill: #232a35;
+  --af-plain-stroke: #586477;
+  --af-accent-fill: #1b2b4a;
+  --af-ok-fill: #173124;
+  --af-ok-stroke: #4ac97a;
+  --af-ok-ink: #8de0ad;
+  --af-warn-fill: #382c10;
+  --af-warn-stroke: #e0ac22;
+  --af-warn-ink: #f7d26a;
+  --af-red-fill: #b82d2d;
+  --af-red-stroke: #e57070;
+  --af-red-ink: #ffffff;
+  --af-red-text: #ff9d9d;
+  --af-blk-fill: #090c10;
+  --af-blk-stroke: #6e7b91;
+  --af-blk-ink: #f2f5fa;
+  --af-mute-fill: #1e242e;
+  --af-mute-stroke: #6c788b;
+}
+
+.af-fig {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 16px;
+  background: var(--panel, var(--af-panel));
+  color: var(--ink, var(--af-ink));
+  border: 1px solid var(--line, var(--af-line));
+  border-radius: 10px;
+  font: 16px/1.6 system-ui, "PingFang TC", "Noto Sans TC", sans-serif;
+  overflow-x: hidden;
+}
+
+.af-fig:focus-visible {
+  outline: 2px solid var(--accent, var(--af-accent-stroke));
+  outline-offset: 2px;
+}
+
+.af-title {
+  margin: 0 0 10px;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.af-stage {
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.af-svg {
+  display: block;
+  margin: 0 auto;
+  width: 100%;
+  height: auto;
+  font-family: system-ui, "PingFang TC", "Noto Sans TC", sans-serif;
+}
+
+.af-legend {
+  margin: 8px 0 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--mute, var(--af-mute));
+}
+
+.af-code-wrap {
+  margin: 10px 0 0;
+  border: 1px solid var(--line, var(--af-line));
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.af-cite {
+  padding: 3px 10px;
+  font: 12px/1.4 ui-monospace, Menlo, Consolas, monospace;
+  color: var(--mute, var(--af-mute));
+  border-bottom: 1px solid var(--line, var(--af-line));
+  background: var(--af-plain-fill);
+}
+
+.af-code {
+  margin: 0;
+  padding: 4px 0;
+  font: 13px/1.65 ui-monospace, Menlo, Consolas, monospace;
+  overflow-x: auto;
+  max-width: 100%;
+}
+
+.af-line {
+  display: block;
+  width: max-content;
+  min-width: 100%;
+  box-sizing: border-box;
+  padding: 0 10px;
+  border-left: 3px solid transparent;
+  white-space: pre;
+}
+
+.af-line.af-on {
+  background: var(--active, var(--af-active));
+  border-left-color: var(--chg, var(--af-chg));
+  font-weight: 600;
+}
+
+.af-cap {
+  display: grid;
+  margin: 10px 0 8px;
+  line-height: 1.65;
+}
+
+.af-cap > span {
+  grid-area: 1 / 1;
+}
+
+.af-cap-sizer {
+  visibility: hidden;
+}
+
+.af-cap-live {
+  visibility: visible;
+}
+
+.af-ctrl {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.af-btn {
+  font: inherit;
+  font-size: 14px;
+  color: var(--ink, var(--af-ink));
+  background: transparent;
+  border: 1px solid var(--line, var(--af-line));
+  border-radius: 6px;
+  padding: 4px 14px;
+  cursor: pointer;
+}
+
+.af-btn:hover:not(:disabled) {
+  border-color: var(--mute, var(--af-mute));
+}
+
+.af-btn:focus-visible {
+  outline: 2px solid var(--accent, var(--af-accent-stroke));
+  outline-offset: 2px;
+}
+
+.af-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.af-count {
+  margin-left: 4px;
+  font-size: 14px;
+  color: var(--mute, var(--af-mute));
+  font-variant-numeric: tabular-nums;
+}
+
+/* SVG shapes and tones */
+.af-arr {
+  fill: var(--mute, var(--af-mute));
+}
+
+.af-arr-hot {
+  fill: var(--chg, var(--af-chg));
+}
+
+.af-edge line {
+  stroke: var(--mute, var(--af-mute));
+  stroke-width: 2;
+}
+
+.af-edge.af-dashed line {
+  stroke-dasharray: 6 4;
+}
+
+.af-edge.af-hot line {
+  stroke: var(--chg, var(--af-chg));
+  stroke-width: 4;
+}
+
+.af-edge-label {
+  font-size: 13px;
+  font-weight: 600;
+  fill: var(--ink, var(--af-ink));
+  paint-order: stroke fill;
+  stroke: var(--panel, var(--af-panel));
+  stroke-width: 5px;
+  stroke-linejoin: round;
+}
+
+.af-edge-label.af-hot {
+  font-weight: 700;
+}
+
+.af-body {
+  stroke-width: 2;
+}
+
+.af-label {
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.af-sub {
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.af-bar-label {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.af-free-text {
+  font-weight: 600;
+  fill: var(--ink, var(--af-ink));
+}
+.af-tone-accent .af-free-text { fill: var(--af-accent); }
+.af-tone-ok .af-free-text { fill: var(--af-ok-ink); }
+.af-tone-warn .af-free-text { fill: var(--af-warn-ink); }
+.af-tone-red .af-free-text { fill: var(--af-red-text); }
+.af-tone-mute .af-free-text { fill: var(--mute, var(--af-mute)); }
+
+.af-hot-ring {
+  fill: none;
+  stroke: var(--chg, var(--af-chg));
+  stroke-width: 2;
+  stroke-dasharray: 4 3;
+}
+
+.af-text-hot {
+  fill: var(--active, var(--af-active));
+  stroke: var(--chg, var(--af-chg));
+  stroke-width: 2;
+}
+
+.af-item.af-hot .af-body {
+  stroke: var(--chg, var(--af-chg));
+  stroke-width: 3.5;
+}
+
+.af-shape-vline .af-body {
+  stroke: var(--mute, var(--af-mute));
+  stroke-width: 2;
+  stroke-dasharray: 5 4;
+}
+
+.af-shape-vline.af-hot .af-body {
+  stroke: var(--chg, var(--af-chg));
+  stroke-width: 4;
+  stroke-dasharray: none;
+}
+
+/* Tones */
+.af-tone-plain .af-body {
+  fill: var(--af-plain-fill);
+  stroke: var(--af-plain-stroke);
+}
+.af-tone-plain .af-label,
+.af-tone-plain .af-sub,
+.af-tone-plain .af-bar-label {
+  fill: var(--ink, var(--af-ink));
+}
+
+.af-tone-accent .af-body {
+  fill: var(--af-accent-fill);
+  stroke: var(--af-accent-stroke);
+}
+.af-tone-accent .af-label,
+.af-tone-accent .af-sub,
+.af-tone-accent .af-bar-label {
+  fill: var(--af-accent);
+}
+
+.af-tone-ok .af-body {
+  fill: var(--af-ok-fill);
+  stroke: var(--af-ok-stroke);
+}
+.af-tone-ok .af-label,
+.af-tone-ok .af-sub,
+.af-tone-ok .af-bar-label {
+  fill: var(--af-ok-ink);
+}
+
+.af-tone-warn .af-body {
+  fill: var(--af-warn-fill);
+  stroke: var(--af-warn-stroke);
+}
+.af-tone-warn .af-label,
+.af-tone-warn .af-sub,
+.af-tone-warn .af-bar-label {
+  fill: var(--af-warn-ink);
+}
+
+.af-tone-red .af-body {
+  fill: var(--af-red-fill);
+  stroke: var(--af-red-stroke);
+}
+.af-tone-red .af-label,
+.af-tone-red .af-sub,
+.af-tone-red .af-bar-label {
+  fill: var(--af-red-ink);
+}
+
+.af-tone-black .af-body {
+  fill: var(--af-blk-fill);
+  stroke: var(--af-blk-stroke);
+}
+.af-tone-black .af-label,
+.af-tone-black .af-sub,
+.af-tone-black .af-bar-label {
+  fill: var(--af-blk-ink);
+}
+
+.af-tone-mute .af-body {
+  fill: var(--af-mute-fill);
+  stroke: var(--af-mute-stroke);
+  stroke-dasharray: 5 4;
+}
+.af-tone-mute .af-label,
+.af-tone-mute .af-sub,
+.af-tone-mute .af-bar-label {
+  fill: var(--mute, var(--af-mute));
+}
+
+/* 手機：長程式碼行自動換行，重點不會被切掉 */
+@media (max-width: 520px) {
+  .af-code {
+    font-size: 12px;
+  }
+  .af-line {
+    width: auto;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    padding-left: 26px;
+    text-indent: -16px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .af-fig, .af-fig * {
+    transition: none !important;
+    animation: none !important;
+  }
+}
 
 figure.fig .af-fig{max-width:none;overflow:visible;padding:0;border:0;background:none;--mute:var(--ink2);--chg:var(--need-ink)}
 figure.fig .af-svg{width:100%;overflow:visible}
@@ -224,9 +648,731 @@ figure.fig .af-next{border-color:var(--accent);color:var(--accent)}
 <body>
 <div class="top"><a id="home" href="index.html">⌂</a><span id="crumb"></span><span class="sp"></span><button id="theme" type="button" title="切換深淺色">◐</button></div>
 <div class="wrap" id="wrap"></div>
-<script></script>
+<script>/* 從 ~/.claude/skills/anim-figure 複製後修改；本專案以這份為準。
+   差異：mount(host, spec, {ref, onDraw}) 讓圖上的元素能跟正文互相點亮；沒有 steps 的 spec 畫成靜態圖，不顯示按鈕；
+   最後一步的播放鈕寫「重播」。
+   anim-figure player: classic script defining global AnimFigure = { mount }.
+   Also loadable in Node via require() for { stateAt, frameAt }. */
+(function (root) {
+  'use strict';
+
+  var SVG_NS = 'http://www.w3.org/2000/svg';
+  var TRANSITION_MS = 700;
+  // The line stops at the arrowhead's base, so a thick line never covers the tip.
+  var HEAD = 11, HEAD_HOT = 17, TIP_GAP = 2;
+  var figSeq = 0;
+
+  var SHAPE_DEFAULTS = {
+    circle: { r: 26, tone: 'plain' },
+    box: { w: 120, h: 44, tone: 'plain' },
+    tri: { w: 64, h: 54, tone: 'plain' },
+    bar: { w: 1, h: 24, tone: 'plain' },
+    vline: { h: 40, tone: 'plain' },
+    text: { size: 16, anchor: 'middle', tone: 'plain' },
+  };
+
+  function isWide(cp) {
+    return (
+      (cp >= 0x1100 && cp <= 0x115f) ||
+      (cp >= 0x2e80 && cp <= 0x303e) ||
+      (cp >= 0x3040 && cp <= 0xa4cf) ||
+      (cp >= 0xac00 && cp <= 0xd7a3) ||
+      (cp >= 0xf900 && cp <= 0xfaff) ||
+      (cp >= 0xfe10 && cp <= 0xfe6f) ||
+      (cp >= 0xff00 && cp <= 0xff60) ||
+      (cp >= 0xffe0 && cp <= 0xffe6) ||
+      (cp >= 0x20000 && cp <= 0x2fffd) ||
+      (cp >= 0x30000 && cp <= 0x3fffd)
+    );
+  }
+
+  function estTextWidth(text, size) {
+    var w = 0;
+    var s = String(text || '');
+    for (var i = 0; i < s.length; ) {
+      var cp = s.codePointAt(i);
+      w += isWide(cp) ? size : size * 0.58;
+      i += cp > 0xffff ? 2 : 1;
+    }
+    return w;
+  }
+
+  function clamp(v, lo, hi) {
+    return v < lo ? lo : v > hi ? hi : v;
+  }
+
+  function mix(a, b, k) {
+    return a + (b - a) * k;
+  }
+
+  function holdMs(say) {
+    return Math.max(1800, 90 * String(say || '').length);
+  }
+
+  function itemBox(it) {
+    var x = it.x, y = it.y;
+    if (it.shape === 'circle') {
+      var r = it.r;
+      return { x1: x - r, y1: y - r, x2: x + r, y2: y + r, cx: x, cy: y };
+    }
+    if (it.shape === 'box' || it.shape === 'tri') {
+      var hw = it.w / 2, hh = it.h / 2;
+      return { x1: x - hw, y1: y - hh, x2: x + hw, y2: y + hh, cx: x, cy: y };
+    }
+    if (it.shape === 'bar') {
+      var bh = it.h / 2;
+      return { x1: x, y1: y - bh, x2: x + it.w, y2: y + bh, cx: x + it.w / 2, cy: y };
+    }
+    if (it.shape === 'vline') {
+      var vh = it.h / 2;
+      return { x1: x, y1: y - vh, x2: x, y2: y + vh, cx: x, cy: y };
+    }
+    // text
+    var sz = it.size || 16;
+    var tw = estTextWidth(it.label, sz);
+    var anchor = it.anchor || 'middle';
+    var x1 = anchor === 'start' ? x : anchor === 'end' ? x - tw : x - tw / 2;
+    return {
+      x1: x1,
+      y1: y - sz * 0.5,
+      x2: x1 + tw,
+      y2: y + sz * 0.5,
+      cx: x1 + tw / 2,
+      cy: y,
+    };
+  }
+
+  // Ray from (cx, cy) along unit vector (dx, dy) against triangle edges.
+  function triBorder(it, dx, dy) {
+    var cx = it.x, cy = it.y, hw = it.w / 2, hh = it.h / 2;
+    var pts = [
+      [cx, cy - hh],
+      [cx + hw, cy + hh],
+      [cx - hw, cy + hh],
+    ];
+    var best = Infinity;
+    for (var i = 0; i < 3; i++) {
+      var p1 = pts[i], p2 = pts[(i + 1) % 3];
+      var sx = p2[0] - p1[0], sy = p2[1] - p1[1];
+      var denom = dx * sy - dy * sx;
+      if (Math.abs(denom) < 1e-9) continue;
+      var qx = p1[0] - cx, qy = p1[1] - cy;
+      var t = (qx * sy - qy * sx) / denom;
+      var u = (qx * dy - qy * dx) / denom;
+      if (t > 0 && u >= -1e-6 && u <= 1 + 1e-6 && t < best) best = t;
+    }
+    return isFinite(best) ? [cx + dx * best, cy + dy * best] : [cx, cy];
+  }
+
+  function boxBorder(b, dx, dy, pad) {
+    var hw = Math.max(0, (b.x2 - b.x1) / 2) + (pad || 0);
+    var hh = Math.max(0, (b.y2 - b.y1) / 2) + (pad || 0);
+    var tx = Math.abs(dx) > 1e-9 ? hw / Math.abs(dx) : Infinity;
+    var ty = Math.abs(dy) > 1e-9 ? hh / Math.abs(dy) : Infinity;
+    var t = Math.min(tx, ty);
+    if (!isFinite(t)) return [b.cx, b.cy];
+    return [b.cx + dx * t, b.cy + dy * t];
+  }
+
+  function borderPoint(it, dx, dy) {
+    if (it.shape === 'circle') {
+      return [it.x + dx * it.r, it.y + dy * it.r];
+    }
+    if (it.shape === 'tri') {
+      return triBorder(it, dx, dy);
+    }
+    var pad = it.shape === 'text' ? 2 : 0;
+    return boxBorder(itemBox(it), dx, dy, pad);
+  }
+
+  function stateAt(spec, stepIndex) {
+    var steps = spec.steps || [];
+    var idx = clamp(Math.floor(stepIndex), 0, Math.max(0, steps.length - 1));
+    var items = {};
+    var id;
+    for (id in spec.items) {
+      if (!Object.prototype.hasOwnProperty.call(spec.items, id)) continue;
+      var raw = spec.items[id];
+      var def = SHAPE_DEFAULTS[raw.shape] || {};
+      var it = {};
+      var k;
+      for (k in def) it[k] = def[k];
+      for (k in raw) {
+        if (Object.prototype.hasOwnProperty.call(raw, k)) it[k] = raw[k];
+      }
+      items[id] = it;
+    }
+
+    var hidden = Object.create(null);
+    if (Array.isArray(spec.hidden)) {
+      for (var h = 0; h < spec.hidden.length; h++) hidden[spec.hidden[h]] = true;
+    }
+
+    for (var s = 0; s <= idx; s++) {
+      var st = steps[s] || {};
+      if (st.set) {
+        for (id in st.set) {
+          if (!Object.prototype.hasOwnProperty.call(st.set, id) || !items[id]) continue;
+          var patch = st.set[id];
+          for (var p in patch) {
+            if (Object.prototype.hasOwnProperty.call(patch, p)) items[id][p] = patch[p];
+          }
+        }
+      }
+      if (Array.isArray(st.show)) {
+        for (var si = 0; si < st.show.length; si++) delete hidden[st.show[si]];
+      }
+      if (Array.isArray(st.hide)) {
+        for (var hi = 0; hi < st.hide.length; hi++) hidden[st.hide[hi]] = true;
+      }
+    }
+
+    for (id in items) items[id].visible = !hidden[id];
+
+    var edges = {};
+    if (spec.edges) {
+      for (id in spec.edges) {
+        if (!Object.prototype.hasOwnProperty.call(spec.edges, id)) continue;
+        var e = spec.edges[id];
+        var fromIt = items[e.from];
+        var toIt = items[e.to];
+        edges[id] = {
+          from: e.from,
+          to: e.to,
+          label: e.label,
+          dashed: !!e.dashed,
+          visible: !hidden[id] && !!(fromIt && fromIt.visible) && !!(toIt && toIt.visible),
+        };
+      }
+    }
+
+    var curStep = steps[idx] || {};
+    var hot = Array.isArray(curStep.hot) ? curStep.hot.slice() : [];
+    return {
+      step: idx,
+      say: curStep.say || '',
+      line: typeof curStep.line === 'number' ? curStep.line : null,
+      hot: hot,
+      items: items,
+      edges: edges,
+    };
+  }
+
+  var NUM_FIELDS = { x: 1, y: 1, w: 1, h: 1, r: 1, size: 1 };
+
+  function frameAt(spec, t) {
+    var steps = spec.steps || [];
+    var last = Math.max(0, steps.length - 1);
+    var ct = clamp(t, 0, last);
+    var i = Math.floor(ct);
+    var j = Math.min(i + 1, last);
+    var q = ct - i;
+    var k = q * q * (3 - 2 * q); // smoothstep
+
+    var a = stateAt(spec, i);
+    var b = stateAt(spec, j);
+    var cur = k < 0.5 ? a : b;
+    var hotSet = Object.create(null);
+    for (var hi = 0; hi < cur.hot.length; hi++) hotSet[cur.hot[hi]] = true;
+
+    var items = {};
+    var id;
+    for (id in a.items) {
+      var ai = a.items[id], bi = b.items[id], ci = k < 0.5 ? ai : bi;
+      var out = {};
+      var key;
+      for (key in ci) {
+        if (key === 'visible') continue;
+        if (NUM_FIELDS[key] && typeof ai[key] === 'number' && typeof bi[key] === 'number') {
+          out[key] = mix(ai[key], bi[key], k);
+        } else {
+          out[key] = ci[key];
+        }
+      }
+      out.opacity = mix(ai.visible ? 1 : 0, bi.visible ? 1 : 0, k);
+      out.visible = out.opacity > 0;
+      out.hot = !!hotSet[id];
+      items[id] = out;
+    }
+
+    var edges = {};
+    for (id in a.edges) {
+      var ae = a.edges[id], be = b.edges[id];
+      var op = mix(ae.visible ? 1 : 0, be.visible ? 1 : 0, k);
+      edges[id] = {
+        from: ae.from,
+        to: ae.to,
+        label: ae.label,
+        dashed: ae.dashed,
+        opacity: op,
+        visible: op > 0,
+        hot: !!hotSet[id],
+      };
+    }
+
+    return {
+      t: ct,
+      k: k,
+      step: cur.step,
+      say: cur.say,
+      line: cur.line,
+      hot: cur.hot,
+      items: items,
+      edges: edges,
+    };
+  }
+
+  function svgEl(tag, attrs, text) {
+    var node = document.createElementNS(SVG_NS, tag);
+    if (attrs) {
+      for (var k in attrs) {
+        if (attrs[k] !== undefined && attrs[k] !== null) {
+          node.setAttribute(k, String(attrs[k]));
+        }
+      }
+    }
+    if (text !== undefined && text !== null) node.textContent = String(text);
+    return node;
+  }
+
+  function htmlEl(tag, cls, text) {
+    var node = document.createElement(tag);
+    if (cls) node.className = cls;
+    if (text !== undefined && text !== null) node.textContent = String(text);
+    return node;
+  }
+
+  // 箭頭兩端與標籤中心。標籤離線的距離看方向：水平線留半個字高，垂直線留半個字寬。
+  function edgeGeom(edge, items) {
+    if (!edge.visible) return null;
+    var fIt = items[edge.from], tIt = items[edge.to];
+    if (!fIt || !tIt) return null;
+    var fb = itemBox(fIt), tb = itemBox(tIt);
+    var vx = tb.cx - fb.cx, vy = tb.cy - fb.cy;
+    var dist = Math.hypot(vx, vy);
+    if (dist < 1e-3) return null;
+    var dx = vx / dist, dy = vy / dist;
+    var p1 = borderPoint(fIt, dx, dy);
+    var p2 = borderPoint(tIt, -dx, -dy);
+    var back = (edge.hot ? HEAD_HOT : HEAD) + TIP_GAP;
+    var ex = p2[0] - dx * back;
+    var ey = p2[1] - dy * back;
+    if ((ex - p1[0]) * dx + (ey - p1[1]) * dy < 2) {
+      ex = p2[0];
+      ey = p2[1];
+    }
+    var nx = -dy, ny = dx;
+    if (ny > 0.1 || (Math.abs(ny) <= 0.1 && nx < 0)) {
+      nx = -nx;
+      ny = -ny;
+    }
+    var off = Math.abs(ny) * 12 + Math.abs(nx) * (estTextWidth(edge.label, 13) / 2 + 6);
+    return { p1: p1, ex: ex, ey: ey, lx: (p1[0] + ex) / 2 + nx * off, ly: (p1[1] + ey) / 2 + ny * off };
+  }
+
+  function renderEdge(edge, items, uid) {
+    var m = edgeGeom(edge, items);
+    if (!m) return null;
+    var p1 = m.p1, ex = m.ex, ey = m.ey;
+    var g = svgEl('g', {
+      class: 'af-edge' + (edge.hot ? ' af-hot' : '') + (edge.dashed ? ' af-dashed' : ''),
+      opacity: edge.opacity < 1 ? edge.opacity.toFixed(3) : undefined,
+    });
+    var markerId = uid + (edge.hot ? '-arr-hot' : '-arr');
+    g.appendChild(svgEl('line', {
+      x1: p1[0].toFixed(2),
+      y1: p1[1].toFixed(2),
+      x2: ex.toFixed(2),
+      y2: ey.toFixed(2),
+      'marker-end': 'url(#' + markerId + ')',
+    }));
+    if (edge.label) {
+      g.appendChild(svgEl('text', {
+        class: 'af-edge-label' + (edge.hot ? ' af-hot' : ''),
+        x: m.lx.toFixed(2),
+        y: m.ly.toFixed(2),
+        'text-anchor': 'middle',
+        'dominant-baseline': 'central',
+      }, edge.label));
+    }
+    return g;
+  }
+
+  function triPoints(x, y, hw, hh) {
+    return (
+      x.toFixed(2) + ',' + (y - hh).toFixed(2) + ' ' +
+      (x + hw).toFixed(2) + ',' + (y + hh).toFixed(2) + ' ' +
+      (x - hw).toFixed(2) + ',' + (y + hh).toFixed(2)
+    );
+  }
+
+  function renderItem(it) {
+    if (!it.visible) return null;
+    var tone = it.tone || 'plain';
+    var cls = 'af-item af-shape-' + it.shape + ' af-tone-' + tone + (it.hot ? ' af-hot' : '');
+    var g = svgEl('g', {
+      class: cls,
+      opacity: it.opacity < 1 ? it.opacity.toFixed(3) : undefined,
+    });
+    var x = it.x, y = it.y;
+
+    if (it.shape === 'circle') {
+      var r = it.r;
+      if (it.hot) {
+        g.appendChild(svgEl('circle', { class: 'af-hot-ring', cx: x, cy: y, r: r + 5 }));
+      }
+      g.appendChild(svgEl('circle', { class: 'af-body', cx: x, cy: y, r: r }));
+      if (it.label) {
+        g.appendChild(svgEl('text', {
+          class: 'af-label', x: x, y: it.sub ? y - 7 : y,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.label));
+      }
+      if (it.sub) {
+        g.appendChild(svgEl('text', {
+          class: 'af-sub', x: x, y: y + 10,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.sub));
+      }
+    } else if (it.shape === 'box') {
+      var hw = it.w / 2, hh = it.h / 2;
+      if (it.hot) {
+        g.appendChild(svgEl('rect', {
+          class: 'af-hot-ring', x: x - hw - 4.5, y: y - hh - 4.5,
+          width: it.w + 9, height: it.h + 9, rx: 10,
+        }));
+      }
+      g.appendChild(svgEl('rect', {
+        class: 'af-body', x: x - hw, y: y - hh, width: it.w, height: it.h, rx: 7,
+      }));
+      if (it.label) {
+        g.appendChild(svgEl('text', {
+          class: 'af-label', x: x, y: it.sub ? y - 9 : y,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.label));
+      }
+      if (it.sub) {
+        g.appendChild(svgEl('text', {
+          class: 'af-sub', x: x, y: y + 11,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.sub));
+      }
+    } else if (it.shape === 'tri') {
+      var thw = it.w / 2, thh = it.h / 2;
+      if (it.hot) {
+        g.appendChild(svgEl('polygon', {
+          class: 'af-hot-ring',
+          points: triPoints(x, y, thw + 6, thh + 6),
+        }));
+      }
+      g.appendChild(svgEl('polygon', {
+        class: 'af-body', points: triPoints(x, y, thw, thh),
+      }));
+      if (it.label) {
+        g.appendChild(svgEl('text', {
+          class: 'af-label', x: x, y: y + it.h * 0.16,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.label));
+      }
+    } else if (it.shape === 'bar') {
+      var bh = it.h / 2;
+      if (it.hot) {
+        g.appendChild(svgEl('rect', {
+          class: 'af-hot-ring', x: x - 3.5, y: y - bh - 3.5,
+          width: it.w + 7, height: it.h + 7, rx: 7,
+        }));
+      }
+      g.appendChild(svgEl('rect', {
+        class: 'af-body', x: x, y: y - bh, width: it.w, height: it.h, rx: 4,
+      }));
+      if (it.label) {
+        g.appendChild(svgEl('text', {
+          class: 'af-bar-label', x: x + it.w / 2, y: y,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.label));
+      }
+    } else if (it.shape === 'vline') {
+      var vh = it.h / 2;
+      g.appendChild(svgEl('line', {
+        class: 'af-body', x1: x, y1: y - vh, x2: x, y2: y + vh,
+      }));
+      if (it.label) {
+        g.appendChild(svgEl('text', {
+          class: 'af-sub', x: x, y: y - vh - 10,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.label));
+      }
+    } else if (it.shape === 'text') {
+      var sz = it.size || 16;
+      if (it.hot) {
+        var b = itemBox(it);
+        g.appendChild(svgEl('rect', {
+          class: 'af-text-hot',
+          x: b.x1 - 6, y: b.y1 - 4,
+          width: (b.x2 - b.x1) + 12, height: (b.y2 - b.y1) + 8, rx: 5,
+        }));
+      }
+      g.appendChild(svgEl('text', {
+        class: 'af-free-text',
+        x: x, y: y,
+        'font-size': sz,
+        'text-anchor': it.anchor || 'middle',
+        'dominant-baseline': 'central',
+      }, it.label || ''));
+    }
+    return g;
+  }
+
+  function mount(host, spec, opt) {
+    opt = opt || {};
+    var isStatic = !spec.steps;
+    if (isStatic) spec = Object.assign({}, spec, { steps: [{ say: '', hot: spec.hot || [] }] });
+    var uid = 'af-' + (++figSeq);
+    var steps = spec.steps || [];
+    var last = Math.max(0, steps.length - 1);
+    var still = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    host.classList.add('af-fig');
+    if (!isStatic) host.setAttribute('tabindex', '0');
+    host.setAttribute('role', 'region');
+    host.setAttribute('aria-label', spec.title || spec.alt || '');
+    host.replaceChildren();
+
+    if (spec.title) {
+      host.appendChild(htmlEl('h2', 'af-title', spec.title));
+    }
+
+    var stage = htmlEl('div', 'af-stage');
+    var svg = svgEl('svg', {
+      class: 'af-svg',
+      viewBox: '-6 -6 ' + (spec.width + 12) + ' ' + (spec.height + 12),   // 留 6 給靠邊物件的強調外框
+      role: 'img',
+      'aria-label': spec.alt || '',
+    });
+    svg.style.minWidth = (spec.width * 0.8) + 'px';
+    svg.style.maxWidth = (spec.width * 1.4) + 'px';
+
+    var defs = svgEl('defs');
+    function makeMarker(id, cls, size) {
+      var m = svgEl('marker', {
+        id: id,
+        viewBox: '0 0 10 10',
+        refX: '0',
+        refY: '5',
+        markerWidth: size,
+        markerHeight: size,
+        markerUnits: 'userSpaceOnUse',
+        orient: 'auto',
+      });
+      m.appendChild(svgEl('path', { d: 'M0 1 L10 5 L0 9 Z', class: cls }));
+      return m;
+    }
+    defs.appendChild(makeMarker(uid + '-arr', 'af-arr', HEAD));
+    defs.appendChild(makeMarker(uid + '-arr-hot', 'af-arr-hot', HEAD_HOT));
+    svg.appendChild(defs);
+
+    var scene = svgEl('g', { class: 'af-scene' });
+    svg.appendChild(scene);
+    stage.appendChild(svg);
+    host.appendChild(stage);
+
+    if (spec.legend) {
+      host.appendChild(htmlEl('p', 'af-legend', spec.legend));
+    }
+
+    var lineEls = [];
+    if (spec.code && Array.isArray(spec.code.lines) && spec.code.lines.length) {
+      var codeWrap = htmlEl('div', 'af-code-wrap');
+      if (spec.code.cite) {
+        codeWrap.appendChild(htmlEl('div', 'af-cite', spec.code.cite));
+      }
+      var pre = htmlEl('pre', 'af-code');
+      for (var li = 0; li < spec.code.lines.length; li++) {
+        var ln = htmlEl('span', 'af-line', (spec.code.lines[li] || ' ').replace(/([^\t]*)\t/g, function (m, a) { return a + '        '.slice(a.length % 8); }));
+        lineEls.push(ln);
+        pre.appendChild(ln);
+      }
+      codeWrap.appendChild(pre);
+      host.appendChild(codeWrap);
+    }
+
+    // Reserve height for longest caption using stacked CSS grid cells.
+    var cap = htmlEl('div', 'af-cap');
+    for (var ci = 0; ci < steps.length; ci++) {
+      var sizer = htmlEl('span', 'af-cap-sizer', steps[ci].say || '');
+      sizer.setAttribute('aria-hidden', 'true');
+      cap.appendChild(sizer);
+    }
+    var capLive = htmlEl('span', 'af-cap-live', '');
+    capLive.setAttribute('aria-live', 'polite');
+    cap.appendChild(capLive);
+    if (!isStatic) host.appendChild(cap);
+
+    var ctrl = htmlEl('div', 'af-ctrl');
+    var prevBtn = htmlEl('button', 'af-btn af-prev', '上一步');
+    prevBtn.type = 'button';
+    var nextBtn = htmlEl('button', 'af-btn af-next', '下一步');
+    nextBtn.type = 'button';
+    var playBtn = htmlEl('button', 'af-btn af-play', '播放');
+    playBtn.type = 'button';
+    var countEl = htmlEl('span', 'af-count', '1 / ' + steps.length);
+    ctrl.appendChild(prevBtn);
+    ctrl.appendChild(nextBtn);
+    ctrl.appendChild(playBtn);
+    ctrl.appendChild(countEl);
+    if (!isStatic) host.appendChild(ctrl);
+
+    var at = 0;
+    var curT = 0;
+    var run = 0;
+    var rafId = 0;
+    var timer = 0;
+    var playing = false;
+
+    function draw(t) {
+      var fr = frameAt(spec, t);
+      curT = fr.t;
+      var nodes = [];
+      var id, node;
+      function addItem(k) {
+        var n = renderItem(fr.items[k]);
+        if (n) { if (opt.ref) n.setAttribute('data-ref', opt.ref + k); nodes.push(n); }
+      }
+      // 沒有 label 的 box 是外框：最先畫，箭頭才不會被它蓋住。其餘物件畫在箭頭上面，蓋住接點。
+      function isFrame(it) { return it.shape === 'box' && !it.label; }
+      for (id in fr.items) if (isFrame(fr.items[id])) addItem(id);
+      for (id in fr.edges) {
+        node = renderEdge(fr.edges[id], fr.items, uid);
+        if (node) { if (opt.ref) node.setAttribute('data-ref', opt.ref + id); nodes.push(node); }
+      }
+      for (id in fr.items) if (!isFrame(fr.items[id])) addItem(id);
+      scene.replaceChildren.apply(scene, nodes);
+
+      for (var m = 0; m < lineEls.length; m++) {
+        lineEls[m].classList.toggle('af-on', fr.line === m);
+      }
+      if (capLive.textContent !== fr.say) capLive.textContent = fr.say;
+      countEl.textContent = (fr.step + 1) + ' / ' + steps.length;
+      prevBtn.disabled = fr.step <= 0;
+      nextBtn.disabled = fr.step >= last;
+      if (!playing) playBtn.textContent = fr.step >= last ? '重播' : '播放';
+      if (opt.onDraw) opt.onDraw();
+    }
+
+    function cancelAnim() {
+      run++;
+      if (rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+    }
+
+    function stop() {
+      playing = false;
+      if (timer) {
+        clearTimeout(timer);
+        timer = 0;
+      }
+      playBtn.textContent = at >= last ? '重播' : '播放';
+    }
+
+    function go(to, onDone) {
+      var target = clamp(to, 0, last);
+      var from = curT;
+      cancelAnim();
+      var myRun = run;
+      at = target;
+      if (still || target < from || target === from) {
+        draw(target);
+        if (onDone) onDone();
+        return;
+      }
+      var t0 = performance.now();
+      function tick(now) {
+        if (myRun !== run) return;
+        var p = clamp((now - t0) / TRANSITION_MS, 0, 1);
+        draw(p < 1 ? mix(from, target, p) : target);
+        if (p < 1) {
+          rafId = requestAnimationFrame(tick);
+        } else {
+          rafId = 0;
+          if (onDone) onDone();
+        }
+      }
+      rafId = requestAnimationFrame(tick);
+    }
+
+    function scheduleNext() {
+      if (!playing) return;
+      if (at >= last) {
+        stop();
+        return;
+      }
+      timer = setTimeout(function () {
+        timer = 0;
+        if (!playing) return;
+        go(at + 1, scheduleNext);
+      }, holdMs(steps[at].say));
+    }
+
+    prevBtn.addEventListener('click', function () {
+      stop();
+      go(Math.max(0, at - 1));
+    });
+    nextBtn.addEventListener('click', function () {
+      stop();
+      go(Math.min(last, at + 1));
+    });
+    playBtn.addEventListener('click', function () {
+      if (playing) {
+        stop();
+        return;
+      }
+      playing = true;
+      playBtn.textContent = '暫停';
+      if (at >= last) {
+        go(0, scheduleNext);
+      } else {
+        go(at + 1, scheduleNext);
+      }
+    });
+    host.addEventListener('keydown', function (e) {
+      if (e.altKey || e.ctrlKey || e.metaKey) return;
+      if (!host.contains(document.activeElement)) return;
+      if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        stop();
+        go(Math.max(0, at - 1));
+      } else if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        stop();
+        go(Math.min(last, at + 1));
+      }
+    });
+
+    draw(0);
+
+    return {
+      seek: function (t) {
+        stop();
+        cancelAnim();
+        var ct = clamp(Number(t) || 0, 0, last);
+        at = Math.round(ct);
+        draw(ct);
+      },
+      steps: steps.length,
+    };
+  }
+
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = { stateAt: stateAt, frameAt: frameAt, estTextWidth: estTextWidth, itemBox: itemBox, edgeGeom: edgeGeom, mount: mount };
+  } else {
+    root.AnimFigure = { mount: mount };
+  }
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+</script>
 <script>
-const D = {"v":1,"kind":"chapter","nav":{"prev":{"title":"Ch23 cgroup、namespace 與容器","href":"../23-cgroup-namespace/index.html"},"next":{"title":"Ch25 kernel 開發流程","href":"../25-dev-process/index.html"},"viz":[{"title":"virtio：先建立畫面","href":"../../codeviz/24-kvm-virtio/intro.html"},{"title":"一個 virtio 要求：從 driver 到裝置再回來","href":"../../codeviz/24-kvm-virtio/overview.html"},{"title":"一個 4 KiB 讀要求走一趟 split virtqueue","href":"../../codeviz/24-kvm-virtio/vq.html"}]},"lab":{"title":"一個旗標讓 512 次退出變 1 次","html":"\u003cp>\u003ccode>apps/ch24-lab/kvmlab.c\u003c/code> 的 \u003ccode>fault\u003c/code> 情境讓 guest 寫 512 個 4K page，寫兩遍。\u003ccode>huge\u003c/code> 情境是同一段 guest 程式，只差 host 端一行 \u003ccode>madvise\u003c/code>：\u003ccode>MADV_HUGEPAGE\u003c/code> 或 \u003ccode>MADV_NOHUGEPAGE\u003c/code>。先猜兩個情境各有幾次 stage-2 fault，第二遍又是幾次。\u003c/p>\u003cpre>apps/ch24-lab/build.sh\napps/ch24-lab/run.sh fault huge\u003c/pre>\u003cp>再改一個地方：把 \u003ccode>kvmlab.c\u003c/code> 裡 \u003ccode>ioevent\u003c/code> 情境的 \u003ccode>KVM_IOEVENTFD\u003c/code> 拿掉（或直接跑 \u003ccode>noioevent\u003c/code>），看 1000 次 doorbell 走到哪裡。\u003c/p>\u003cpre>apps/ch24-lab/run.sh noioevent ioevent\u003c/pre>","answer":"\u003cpre>ch24 [fault]\nch24   pass 1: stage-2 faults on 512 pages = 512\nch24   pass 2: stage-2 faults on 512 pages = 0\nch24 [huge]\nch24   pass 1: stage-2 faults on 512 pages = 1\nch24   pass 2: stage-2 faults on 512 pages = 0\nch24 [noioevent]\nch24   1000 doorbells: mmio_exit_kernel +0, mmio_exit_user +1000, eventfd count 0\nch24 [ioevent]\nch24   1000 doorbells: mmio_exit_kernel +1000, mmio_exit_user +0, eventfd count 1000\u003c/pre>\u003cp>第一遍每個 4K page 一次；第二遍映射已經在了。huge 情境裡 host 給的是一塊 2 MiB page，KVM 建一個 block 映射就蓋住全部 512 個。這依賴 host 配得到 huge page。ioeventfd 沒有減少「退出 guest」的次數，減少的是「回到使用者空間」的次數。\u003c/p>"},"series":{"title":"Ch24 虛擬化：KVM 與 virtio","subtitle":"讓沒改過的機器碼在一個行程裡執行，並且盡量不要停下來","count":6},"n":6,"title":"用一塊共享記憶體做 I/O","predict":{"q":"driver 和裝置共用一個 ring。driver 放好資料後一定要通知裝置嗎？","a":"不一定。裝置可以在共享記憶體裡寫「我處理到第幾個之後才需要你叫我」。driver 放進新的東西後先看這個值，裝置還在忙就不叫。"},"goal":"讓一筆 I/O 只需要一次通知和一次中斷，或更少。","done":"你能畫出 descriptor、avail、used 三塊各由誰寫，說出每個 barrier 保護什麼，以及通知怎麼被省掉。","question":null,"recall":"\u003cp>工具齊了：MMIO 會退出；\u003ccode>ioeventfd\u003c/code> 讓寫入在 kernel 裡變成敲門；\u003ccode>irqfd\u003c/code> 把敲門變成 guest 中斷；guest 記憶體在 host 行程裡直接讀得到。\u003c/p>\u003cp>這回把它們組成一個 I/O 裝置。\u003c/p>","next":"本章結束。你現在能順著一次 \u003ccode>KVM_RUN\u003c/code> 和一次 virtio 要求，走到每一個改狀態的地方。","verify":"\u003cp>\u003ccode>verify/run.sh ch24-vq-b3\u003c/code> 與 \u003ccode>apps/ch24-lab/run.sh virtio\u003c/code>：\u003c/p>\u003cpre>ch24 vq add: ring num=1024 total_sg=3 out_sgs=1 in_sgs=2\nch24 vq head desc: flags=4 len=48 (indirect=1)\nch24 vq   indirect[0]: len=16 flags=1 next=1\nch24 vq   indirect[1]: len=4096 flags=3 next=2\nch24 vq   indirect[2]: len=1 flags=2 next=-\nch24 vq avail: idx +1 ring[old]==head 1 num_free -1\nch24 vq kick_prepare: event=1\nch24 vq vring_interrupt: used-&gt;idx - last_used_idx = 1, used.id==head 1, used.len=4097\nch24 vq get_buf: num_free back 1, free_head==head 1, used_event==last_used_idx 0, avail.flags=0, shadow.NO_INTERRUPT=1\u003c/pre>\u003cp>對照目標：填格子、發布、敲門、完成、收回，每一步都在共享記憶體上看得到。\u003c/p>","verifyFig":null,"sections":[{"title":"用共享記憶體取代暫存器對話","goal":"一個 I/O 要求只需要少數幾次退出，和要求的大小、數量脫鉤。","problem":"模擬真實硬體時，driver 對暫存器一步一步讀寫。每一步都是一次 MMIO 退出。送一個封包可能退出十次。","lead":null,"blocks":[{"type":"p","html":"\u003cb>virtio\u003c/b> 換一種介面：要求寫在 guest 記憶體裡的環（\u003cb>virtqueue\u003c/b>），host 直接讀。暫存器只剩「敲一下」。guest 明知自己在虛擬機裡，這叫 paravirtualization。"},{"type":"p","html":"split virtqueue 有三塊，guest 配置，位址告訴裝置一次（virtio-mmio 是寫 \u003ccode>QUEUE_DESC\u003c/code>、\u003ccode>QUEUE_AVAIL\u003c/code>、\u003ccode>QUEUE_USED\u003c/code> 這組暫存器）："},{"type":"fig","fig":{"type":"table","id":"three","title":"三塊區域各由誰寫","cols":["區域","內容","寫的人","讀的人"],"rows":[{"cells":["descriptor table","每格：位址、長度、flags、next","guest","host"]},{"cells":["available ring","「這些 head 可以處理了」＋ \u003ccode>idx\u003c/code>","guest","host"]},{"cells":["used ring","「這些 head 做完了」＋長度＋ \u003ccode>idx\u003c/code>","host","guest"]}]}},{"type":"p","html":"每塊只有一邊寫。兩邊不需要鎖，只需要順序保證。"},{"type":"conclude","html":"\u003cb>手法：單一生產者的環，每個欄位只有一個寫者\u003c/b>。","proof":"lab 的 virtio 情境印出 \u003ccode>VERSION_1=1 INDIRECT_DESC=1 EVENT_IDX=1 RING_PACKED=0\u003c/code>，用的是 split ring。","cite":[{"file":"include/uapi/linux/virtio_ring.h","abs":"/Volumes/LinuxSrc/linux/include/uapi/linux/virtio_ring.h","has":"struct vring_desc {","line":104,"approx":null},{"file":"drivers/virtio/virtio_mmio.c","abs":"/Volumes/LinuxSrc/linux/drivers/virtio/virtio_mmio.c","has":"VIRTIO_MMIO_QUEUE_DESC_LOW","line":430,"approx":null}]}]},{"title":"先談好雙方會什麼","goal":"新 driver 配舊裝置、舊 driver 配新裝置，都能動。","problem":"上面的間接表、通知門檻都是後來加的。guest kernel 和裝置實作各自升級。寫死「對方一定支援」會壞掉。","lead":null,"blocks":[{"type":"p","html":"每個功能是一個 \u003cb>feature bit\u003c/b>。probe 時取交集："},{"type":"code","file":"drivers/virtio/virtio.c","abs":"/Volumes/LinuxSrc/linux/drivers/virtio/virtio.c","title":"virtio_dev_probe()（節錄：兩邊各自的清單）","start":272,"end":368,"lines":[{"n":284,"t":"    /* Figure out what features the device supports. */","off":false},{"n":285,"t":"    virtio_get_features(dev, device_features);","off":false,"k":"d","refs":[],"state":null},{"n":286,"t":"","off":false},{"n":287,"t":"    /* Figure out what features the driver supports. */","off":false},{"n":288,"t":"    virtio_features_zero(driver_features);","off":false},{"n":289,"t":"    for (i = 0; i \u003c drv->feature_table_size; i++) {","off":false},{"n":290,"t":"        unsigned int f = drv->feature_table[i];","off":false},{"n":291,"t":"        if (!WARN_ON_ONCE(f >= VIRTIO_FEATURES_BITS))","off":false},{"n":292,"t":"            virtio_features_set_bit(driver_features, f);","off":false,"k":"w","refs":[],"state":null}],"focus":{"d":285,"w":292},"note":null},{"type":"code","file":"drivers/virtio/virtio.c","abs":"/Volumes/LinuxSrc/linux/drivers/virtio/virtio.c","title":"virtio_dev_probe()（節錄：取交集）","start":272,"end":368,"lines":[{"n":307,"t":"    if (virtio_features_test_bit(device_features, VIRTIO_F_VERSION_1)) {","off":false},{"n":308,"t":"        for (i = 0; i \u003c VIRTIO_FEATURES_U64S; ++i)","off":false},{"n":309,"t":"            dev->features_array[i] = driver_features[i] &","off":false,"k":"a","refs":[],"state":null}],"focus":{"a":309},"note":null},{"type":"p","html":"寫回去之後，裝置要在 status 裡保留 \u003ccode>FEATURES_OK\u003c/code> 才算同意（\u003ccode>virtio_features_ok()\u003c/code>，1.0 以上的裝置）。任何一步失敗就設 \u003ccode>FAILED\u003c/code>。"},{"type":"fig","fig":{"type":"chain","id":"status","title":"status 依序加上的位元","items":[{"id":"s-a","fn":"ACKNOWLEDGE","depth":0,"note":"看到裝置了"},{"id":"s-d","fn":"DRIVER","depth":1,"note":"有 driver"},{"id":"s-f","fn":"FEATURES_OK","depth":2,"note":"功能談好"},{"id":"s-o","fn":"DRIVER_OK","depth":3,"note":"佇列建好，可以用"}]}},{"type":"p","html":"\u003cb>規則：feature 沒協商到就不能用那個行為\u003c/b>。加新功能時 driver 和裝置兩邊都要有「沒有這個 bit」的路徑。後面「只在對方需要時才敲門」一節的 \u003ccode>kick_prepare\u003c/code> 依 \u003ccode>vq-&gt;event\u003c/code> 分支，就是例子。"},{"type":"conclude","html":"相容性靠交集和明確確認，不靠版本號。","proof":"lab 的 virtio 情境印出裝置最後協商到的位元：\u003ccode>INDIRECT_DESC=1 EVENT_IDX=1 VERSION_1=1 ACCESS_PLATFORM=0 RING_PACKED=0\u003c/code>。","cite":[{"file":"drivers/virtio/virtio.c","abs":"/Volumes/LinuxSrc/linux/drivers/virtio/virtio.c","has":"static int virtio_features_ok(struct virtio_device *dev)","line":204,"approx":null},{"file":"drivers/virtio/virtio.c","abs":"/Volumes/LinuxSrc/linux/drivers/virtio/virtio.c","has":"virtio_add_status(dev, VIRTIO_CONFIG_S_FAILED);","line":365,"approx":365}]}]},{"title":"把一個要求描述成一串格子","goal":"一個要求由多段不連續的記憶體組成，裝置看得到每一段、知道哪些可寫。","problem":"一次讀磁碟要三段：要求標頭（host 讀）、資料 buffer（host 寫）、狀態 byte（host 寫）。它們不連續。","lead":null,"blocks":[{"type":"code","file":"include/uapi/linux/virtio_ring.h","abs":"/Volumes/LinuxSrc/linux/include/uapi/linux/virtio_ring.h","title":"struct vring_desc","start":104,"end":109,"lines":[{"n":104,"t":"struct vring_desc {","off":false},{"n":105,"t":"    __virtio64 addr;","off":false},{"n":106,"t":"    __virtio32 len;","off":false},{"n":107,"t":"    __virtio16 flags;","off":false,"k":"f","refs":[],"state":null},{"n":108,"t":"    __virtio16 next;","off":false,"k":"n","refs":[],"state":null},{"n":109,"t":"};","off":false}],"focus":{"f":107,"n":108},"note":null},{"type":"p","html":"\u003ccode>next\u003c/code> 串成鏈，\u003ccode>WRITE\u003c/code> 表示這段由裝置寫。\u003ccode>virtqueue_add_split()\u003c/code> 依序放可讀段、再放可寫段："},{"type":"code","file":"drivers/virtio/virtio_ring.c","abs":"/Volumes/LinuxSrc/linux/drivers/virtio/virtio_ring.c","title":"virtqueue_add_split()（節錄：可寫段）","start":654,"end":847,"lines":[{"n":746,"t":"    for (; n \u003c (out_sgs + in_sgs); n++) {","off":false},{"n":747,"t":"        for (sg = sgs[n]; sg; sg = sg_next(sg)) {","off":false},{"n":748,"t":"            dma_addr_t addr;","off":false},{"n":749,"t":"            u32 len;","off":false},{"n":750,"t":"            u16 flags = VRING_DESC_F_WRITE;","off":false,"k":"w","refs":[],"state":null},{"n":751,"t":"","off":false},{"n":752,"t":"            if (++sg_count != total_sg)","off":false},{"n":753,"t":"                flags |= VRING_DESC_F_NEXT;","off":false},{"n":754,"t":"","off":false},{"n":755,"t":"            if (vring_map_one_sg(vq, sg, DMA_FROM_DEVICE, &addr, &len,","off":false},{"n":756,"t":"                         premapped, attr))","off":false},{"n":757,"t":"                goto unmap_release;","off":false},{"n":758,"t":"","off":false},{"n":759,"t":"            /* Note that we trust indirect descriptor","off":false},{"n":760,"t":"             * table since it use stream DMA mapping.","off":false},{"n":761,"t":"             */","off":false},{"n":762,"t":"            i = virtqueue_add_desc_split(vq, desc, extra, i, addr,","off":false},{"n":763,"t":"                             len, flags, premapped);","off":false},{"n":764,"t":"            total_in_len += len;","off":false,"k":"a","refs":[],"state":null}],"focus":{"w":750,"a":764},"note":null},{"type":"p","html":"協商到 \u003ccode>INDIRECT_DESC\u003c/code> 時，整串放在另一張間接表，環裡只佔一格（\u003ccode>flags=4\u003c/code>）。佇列容量不會被長鏈吃掉。"},{"type":"p","html":"\u003ccode>ch24-vq-b3\u003c/code> 量到的一個讀要求："},{"type":"fig","fig":{"type":"struct","id":"chain","name":"一個 4 KiB 讀要求（head 只佔一格）","fields":[{"id":"h","name":"ring 的 head 格","type":"desc","note":"flags=4 (INDIRECT)，len=48"},{"id":"i0","name":"indirect[0]","type":"標頭","note":"len=16，flags=1（NEXT）"},{"id":"i1","name":"indirect[1]","type":"資料","note":"len=4096，flags=3（NEXT|WRITE）"},{"id":"i2","name":"indirect[2]","type":"狀態","note":"len=1，flags=2（WRITE）"}]}},{"type":"conclude","html":"鏈描述 scatter-gather，\u003ccode>WRITE\u003c/code> 旗標標出方向。","proof":"上圖 3 段：3 × 16 bytes = 48，就是 head 格的 \u003ccode>len\u003c/code>。","cite":[{"file":"drivers/virtio/virtio_ring.c","abs":"/Volumes/LinuxSrc/linux/drivers/virtio/virtio_ring.c","has":"VRING_DESC_F_INDIRECT, false);","line":780,"approx":null},{"file":"include/uapi/linux/virtio_ring.h","abs":"/Volumes/LinuxSrc/linux/include/uapi/linux/virtio_ring.h","has":"#define VRING_DESC_F_INDIRECT","line":42,"approx":null}]}]},{"title":"先填好內容再讓對方看見","goal":"host 一看到新的 \u003ccode>idx\u003c/code>，前面的 descriptor 一定已經寫好。","problem":"host 在另一顆 CPU 上隨時可能讀環。編譯器和 CPU 都可能讓 \u003ccode>idx\u003c/code> 的寫入比內容先被看到。","lead":null,"blocks":[{"type":"code","file":"drivers/virtio/virtio_ring.c","abs":"/Volumes/LinuxSrc/linux/drivers/virtio/virtio_ring.c","title":"virtqueue_add_split()（節錄：發布）","start":654,"end":847,"lines":[{"n":806,"t":"    avail = vq->split.avail_idx_shadow & (vq->split.vring.num - 1);","off":false},{"n":807,"t":"    vq->split.vring.avail->ring[avail] = cpu_to_virtio16(vq->vq.vdev, head);","off":false,"k":"r","refs":[],"state":null},{"n":808,"t":"","off":false},{"n":809,"t":"    /* Descriptors and available array need to be set before we expose the","off":false},{"n":810,"t":"     * new available array entries. */","off":false},{"n":811,"t":"    virtio_wmb(vq->weak_barriers);","off":false,"k":"w","refs":[],"state":null},{"n":812,"t":"    vq->split.avail_idx_shadow++;","off":false},{"n":813,"t":"    vq->split.vring.avail->idx = cpu_to_virtio16(vq->vq.vdev,","off":false,"k":"i","refs":[],"state":null},{"n":814,"t":"                        vq->split.avail_idx_shadow);","off":false},{"n":815,"t":"    vq->num_added++;","off":false}],"focus":{"r":807,"w":811,"i":813},"note":null},{"type":"p","html":"順序：填 desc → 寫 \u003ccode>ring[]\u003c/code> 格 → \u003ccode>wmb\u003c/code> → 寫 \u003ccode>idx\u003c/code>。讀的一方反過來：讀 \u003ccode>idx\u003c/code> → \u003ccode>rmb\u003c/code> → 讀內容。"},{"type":"code","file":"include/linux/virtio_ring.h","abs":"/Volumes/LinuxSrc/linux/include/linux/virtio_ring.h","title":"virtio_wmb()","start":42,"end":48,"lines":[{"n":44,"t":"    if (weak_barriers)","off":false},{"n":45,"t":"        virt_wmb();","off":false,"k":"s","refs":[],"state":null},{"n":46,"t":"    else","off":false},{"n":47,"t":"        dma_wmb();","off":false,"k":"d","refs":[],"state":null}],"focus":{"s":45,"d":47},"note":null},{"type":"aside","kind":"deep","html":"\u003cp>\u003ccode>weak_barriers\u003c/code> 表示對方是另一顆 CPU（虛擬機常見），用 \u003ccode>virt_*\u003c/code>。即使 guest 編成 UP kernel，\u003ccode>virt_*\u003c/code> 仍然產生 SMP barrier，因為 host 可能在別的 CPU。真硬體裝置用 \u003ccode>dma_*\u003c/code>。\u003c/p>","limit":null,"title":null},{"type":"conclude","html":"\u003cb>手法：寫內容、barrier、寫索引\u003c/b>；索引就是發布。","proof":"\u003ccode>ch24-vq-b3\u003c/code>：add 之後 \u003ccode>avail: idx +1 ring[old]==head 1 num_free -1\u003c/code>。","cite":[{"file":"drivers/virtio/virtio_ring.c","abs":"/Volumes/LinuxSrc/linux/drivers/virtio/virtio_ring.c","has":"virtio_wmb(vq->weak_barriers);","line":811,"approx":811}]}]},{"title":"只在對方需要時才敲門","goal":"對方正在忙著處理環時，不送通知。","problem":"通知是這條路上最貴的一步（guest 寫 MMIO 就退出）。host 已經在掃 \u003ccode>avail\u003c/code> 了，再敲沒有用。","lead":null,"blocks":[{"type":"p","html":"\u003ccode>EVENT_IDX\u003c/code> 讓對方寫下「到這個索引才需要叫我」。guest 的 \u003ccode>virtqueue_kick_prepare()\u003c/code> 看的就是它："},{"type":"code","file":"drivers/virtio/virtio_ring.c","abs":"/Volumes/LinuxSrc/linux/drivers/virtio/virtio_ring.c","title":"virtqueue_kick_prepare_split()（節錄）","start":849,"end":876,"lines":[{"n":857,"t":"    virtio_mb(vq->weak_barriers);","off":false,"k":"mb","refs":[],"state":null},{"n":858,"t":"","off":false},{"n":859,"t":"    old = vq->split.avail_idx_shadow - vq->num_added;","off":false},{"n":860,"t":"    new = vq->split.avail_idx_shadow;","off":false},{"n":861,"t":"    vq->num_added = 0;","off":false},{"n":862,"t":"","off":false},{"n":863,"t":"    LAST_ADD_TIME_CHECK(vq);","off":false},{"n":864,"t":"    LAST_ADD_TIME_INVALID(vq);","off":false},{"n":865,"t":"","off":false},{"n":866,"t":"    if (vq->event) {","off":false},{"n":867,"t":"        needs_kick = vring_need_event(vring_read_split_avail_event(vq),","off":false,"k":"ev","refs":[],"state":null},{"n":868,"t":"                          new, old);","off":false},{"n":869,"t":"    } else {","off":false},{"n":870,"t":"        needs_kick = !(vq->split.vring.used->flags &","off":false},{"n":871,"t":"                    cpu_to_virtio16(vq->vq.vdev,","off":false},{"n":872,"t":"                        VRING_USED_F_NO_NOTIFY));","off":false,"k":"fl","refs":[],"state":null}],"focus":{"mb":857,"ev":867,"fl":872},"note":null},{"type":"code","file":"include/uapi/linux/virtio_ring.h","abs":"/Volumes/LinuxSrc/linux/include/uapi/linux/virtio_ring.h","title":"vring_need_event()","start":219,"end":227,"lines":[{"n":226,"t":"    return (__u16)(new_idx - event_idx - 1) \u003c (__u16)(new_idx - old);","off":false,"k":"r","refs":[],"state":null}],"focus":{"r":226},"note":null},{"type":"p","html":"意思是：對方指定的索引是否落在這次新增的範圍 \u003ccode>[old, new)\u003c/code> 裡。16 位元相減，繞回也正確。"},{"type":"p","html":"前面那個 \u003ccode>mb\u003c/code> 不是 \u003ccode>wmb\u003c/code>：這裡要「寫 \u003ccode>idx\u003c/code>」排在「讀 \u003ccode>avail_event\u003c/code>」之前。寫後讀的順序只有 full barrier 能保證。少了它，兩邊可能同時以為對方會處理，佇列就停住。"},{"type":"p","html":"driver 把「判斷」和「敲門」分開，敲門放在鎖外："},{"type":"code","file":"drivers/block/virtio_blk.c","abs":"/Volumes/LinuxSrc/linux/drivers/block/virtio_blk.c","title":"virtio_queue_rq()（節錄）","start":433,"end":470,"lines":[{"n":463,"t":"    if (bd->last && virtqueue_kick_prepare(vblk->vqs[qid].vq))","off":false,"k":"p","refs":[],"state":null},{"n":464,"t":"        notify = true;","off":false},{"n":465,"t":"    spin_unlock_irqrestore(&vblk->vqs[qid].lock, flags);","off":false},{"n":466,"t":"","off":false},{"n":467,"t":"    if (notify)","off":false},{"n":468,"t":"        virtqueue_notify(vblk->vqs[qid].vq);","off":false,"k":"n","refs":[],"state":null}],"focus":{"p":463,"n":468},"note":null},{"type":"p","html":"\u003ccode>bd-&gt;last\u003c/code> 讓一批要求只敲一次。敲門會退出到 host，拿著 spinlock 做會讓其他 vCPU 空轉更久。"},{"type":"conclude","html":"\u003cb>手法：雙方各自公布「我需要通知的門檻」\u003c/b>，加上批次。","proof":"\u003ccode>ch24-vq-b3\u003c/code>：\u003ccode>kick_prepare: event=1\u003c/code>，判斷走 \u003ccode>avail_event\u003c/code> 那一支。要不要敲看裝置當下處理到哪裡，兩種結果都可能：\u003ccode>avail_event\u003c/code> 等於舊索引就敲；停在更舊的值就不敲。這個值和時序有關，量測不斷言它。","cite":[{"file":"drivers/virtio/virtio_mmio.c","abs":"/Volumes/LinuxSrc/linux/drivers/virtio/virtio_mmio.c","has":"writel(vq->index, vm_dev->base + VIRTIO_MMIO_QUEUE_NOTIFY);","line":280,"approx":null},{"file":"drivers/block/virtio_blk.c","abs":"/Volumes/LinuxSrc/linux/drivers/block/virtio_blk.c","has":"if (notify)","line":467,"approx":null}]}]},{"title":"決定裝置端放在哪裡","goal":"敲門之後由誰處理環：VMM 行程，或直接在 host kernel。","problem":"裝置邏輯放在 QEMU 裡最有彈性。但每個封包要退出、切到 QEMU、QEMU 再呼叫系統呼叫回 kernel。","lead":null,"blocks":[{"type":"p","html":"同一套環，兩個實作點："},{"type":"fig","fig":{"type":"flow","id":"where","title":"敲門送到哪裡","nodes":[{"id":"g","label":"guest driver","sub":"寫 QUEUE_NOTIFY","col":1,"row":1},{"id":"k","label":"KVM","sub":"KVM_MMIO_BUS","col":2,"row":1},{"id":"q","label":"QEMU","sub":"裝置模型","col":3,"row":1},{"id":"v","label":"vhost thread","sub":"kernel 內讀環","col":3,"row":2}],"edges":[{"from":"g","to":"k","kind":"call","label":"退出"},{"from":"k","to":"q","kind":"data","label":"eventfd"},{"from":"k","to":"v","kind":"data","label":"eventfd"}]}},{"type":"p","html":"\u003cb>vhost\u003c/b> 把 data path 搬進 kernel。VMM 只做設定：\u003ccode>VHOST_SET_VRING_KICK\u003c/code> 給一個 eventfd（接 \u003ccode>ioeventfd\u003c/code>），\u003ccode>VHOST_SET_VRING_CALL\u003c/code> 給另一個（接 \u003ccode>irqfd\u003c/code>）。之後 guest 敲門、vhost 處理、送中斷，都不經過 QEMU。"},{"type":"p","html":"本章的 lab 只跑 QEMU 版的 virtio-blk。B3 的 \u003ccode>CONFIG_VHOST_NET=m\u003c/code> 但沒有建 module，vhost 這節是讀原始碼，未實測。"},{"type":"code","file":"drivers/vhost/net.c","abs":"/Volumes/LinuxSrc/linux/drivers/vhost/net.c","title":"handle_tx()（節錄）","start":983,"end":1007,"lines":[{"n":997,"t":"    vhost_disable_notify(&net->dev, vq);","off":false,"k":"d","refs":[],"state":null},{"n":998,"t":"    vhost_net_disable_vq(net, vq);","off":false},{"n":999,"t":"","off":false},{"n":1000,"t":"    if (vhost_sock_zcopy(sock))","off":false},{"n":1001,"t":"        handle_tx_zerocopy(net, sock);","off":false},{"n":1002,"t":"    else","off":false},{"n":1003,"t":"        handle_tx_copy(net, sock);","off":false,"k":"h","refs":[],"state":null}],"focus":{"d":997,"h":1003},"note":null},{"type":"p","html":"收工前重新開通知，再看一次有沒有漏掉的："},{"type":"code","file":"drivers/vhost/net.c","abs":"/Volumes/LinuxSrc/linux/drivers/vhost/net.c","title":"handle_tx_copy()（節錄：環空了）","start":770,"end":871,"lines":[{"n":802,"t":"        if (head == vq->num) {","off":false},{"n":803,"t":"            /* Flush batched packets to handle pending RX","off":false},{"n":804,"t":"             * work (if busyloop_intr is set) and to avoid","off":false},{"n":805,"t":"             * unnecessary virtqueue kicks.","off":false},{"n":806,"t":"             */","off":false},{"n":807,"t":"            vhost_tx_batch(net, nvq, sock, &msg);","off":false},{"n":808,"t":"            if (unlikely(busyloop_intr)) {","off":false},{"n":809,"t":"                vhost_poll_queue(&vq->poll);","off":false},{"n":810,"t":"            } else if (unlikely(vhost_enable_notify(&net->dev,","off":false,"k":"e","refs":[],"state":null},{"n":811,"t":"                                vq))) {","off":false},{"n":812,"t":"                vhost_disable_notify(&net->dev, vq);","off":false},{"n":813,"t":"                continue;","off":false,"k":"c","refs":[],"state":null},{"n":814,"t":"            }","off":false},{"n":815,"t":"            break;","off":false}],"focus":{"e":810,"c":813},"note":null},{"type":"conclude","html":"環的格式是介面；誰在另一端讀它可以換，guest 不用改。","proof":"未確認：建 \u003ccode>vhost_net\u003c/code> module，用 \u003ccode>-netdev tap,vhost=on\u003c/code> 開機，對 \u003ccode>handle_tx\u003c/code> 下斷點。","cite":[{"file":"drivers/vhost/vhost.c","abs":"/Volumes/LinuxSrc/linux/drivers/vhost/vhost.c","has":"case VHOST_SET_VRING_KICK:","line":2269,"approx":null},{"file":"drivers/vhost/vhost.c","abs":"/Volumes/LinuxSrc/linux/drivers/vhost/vhost.c","has":"case VHOST_SET_VRING_CALL:","line":2285,"approx":null}]}]},{"title":"收回做完的格子","goal":"guest 在中斷裡取回完成的要求，不讀到半成品，也不被壞掉的裝置弄當機。","problem":"host 寫 \u003ccode>used\u003c/code> 環和 \u003ccode>used-&gt;idx\u003c/code>。guest 從中斷進來時要照順序讀，還要防對方給亂七八糟的值。","lead":null,"blocks":[{"type":"code","file":"drivers/virtio/virtio_ring.c","abs":"/Volumes/LinuxSrc/linux/drivers/virtio/virtio_ring.c","title":"virtqueue_get_buf_ctx_split()（節錄）","start":969,"end":1022,"lines":[{"n":991,"t":"    virtio_rmb(vq->weak_barriers);","off":false,"k":"r","refs":[],"state":null},{"n":992,"t":"","off":false},{"n":993,"t":"    last_used = (vq->last_used_idx & (vq->split.vring.num - 1));","off":false},{"n":994,"t":"    i = vring_read_split_used_id(vq, last_used);","off":false,"k":"id","refs":[],"state":null},{"n":995,"t":"    *len = vring_read_split_used_len(vq, last_used);","off":false},{"n":996,"t":"","off":false},{"n":997,"t":"    if (unlikely(i >= vq->split.vring.num)) {","off":false,"k":"chk","refs":[],"state":null},{"n":998,"t":"        BAD_RING(vq, \"id %u out of range\\n\", i);","off":false},{"n":999,"t":"        return NULL;","off":false},{"n":1000,"t":"    }","off":false},{"n":1001,"t":"    if (unlikely(!vq->split.desc_state[i].data)) {","off":false},{"n":1002,"t":"        BAD_RING(vq, \"id %u is not a head!\\n\", i);","off":false},{"n":1003,"t":"        return NULL;","off":false},{"n":1004,"t":"    }","off":false},{"n":1005,"t":"","off":false},{"n":1006,"t":"    /* detach_buf_split clears data, so grab it now. */","off":false},{"n":1007,"t":"    ret = vq->split.desc_state[i].data;","off":false},{"n":1008,"t":"    detach_buf_split(vq, i, ctx);","off":false,"k":"d","refs":[],"state":null},{"n":1009,"t":"    vq->last_used_idx++;","off":false}],"focus":{"r":991,"id":994,"chk":997,"d":1008},"note":null},{"type":"p","html":"\u003ccode>used\u003c/code> 的 \u003ccode>id\u003c/code> 是 head。driver 用它查自己的 \u003ccode>desc_state[]\u003c/code> 拿回當初的指標。指標\u003cb>不放在共享記憶體\u003c/b>，裝置改不到。超出範圍或不是 head 就 \u003ccode>BAD_RING\u003c/code>，整個佇列標成壞掉。"},{"type":"p","html":"中斷這端的鏈是：virtio-mmio 的 \u003ccode>vm_interrupt()\u003c/code> 讀並 ack 狀態，對每個佇列呼叫 \u003ccode>vring_interrupt()\u003c/code>，有新的 used 才呼叫 driver 的 callback。"},{"type":"conclude","html":"\u003cb>手法：共享區只放索引和位址，信任的狀態留在自己這邊\u003c/b>。","proof":"\u003ccode>ch24-vq-b3\u003c/code>：\u003ccode>used.id==head 1, used.len=4097\u003c/code>，4096 資料加 1 byte 狀態；之後 \u003ccode>num_free\u003c/code> 回原值。","cite":[{"file":"drivers/virtio/virtio_ring.c","abs":"/Volumes/LinuxSrc/linux/drivers/virtio/virtio_ring.c","has":"BAD_RING(vq, \"id %u is not a head!\\n\", i);","line":1002,"approx":null}]}]},{"title":"關掉通知再重開不漏掉任何一筆","goal":"處理完成佇列時不被重複打斷，結束後也沒有東西留在環裡沒人管。","problem":"「環看起來空了」和「重新開中斷」之間，host 剛好又放一筆。它看到中斷是關的，不送。這筆就卡住了。","lead":null,"blocks":[{"type":"code","file":"drivers/block/virtio_blk.c","abs":"/Volumes/LinuxSrc/linux/drivers/block/virtio_blk.c","title":"virtblk_done()（節錄）","start":357,"end":382,"lines":[{"n":367,"t":"    do {","off":false},{"n":368,"t":"        virtqueue_disable_cb(vq);","off":false,"k":"d","refs":[],"state":null},{"n":369,"t":"        while ((vbr = virtqueue_get_buf(vblk->vqs[qid].vq, &len)) != NULL) {","off":false,"k":"g","refs":[],"state":null},{"n":370,"t":"            struct request *req = blk_mq_rq_from_pdu(vbr);","off":false},{"n":371,"t":"","off":false},{"n":372,"t":"            if (likely(!blk_should_fake_timeout(req->q)))","off":false},{"n":373,"t":"                blk_mq_complete_request(req);","off":false},{"n":374,"t":"            req_done = true;","off":false},{"n":375,"t":"        }","off":false},{"n":376,"t":"    } while (!virtqueue_enable_cb(vq));","off":false,"k":"e","refs":[],"state":null}],"focus":{"d":368,"g":369,"e":376},"note":null},{"type":"p","html":"\u003ccode>virtqueue_enable_cb()\u003c/code> 先公布門檻，再查一次環。查到新的就回傳 false，繞回去收："},{"type":"code","file":"drivers/virtio/virtio_ring.c","abs":"/Volumes/LinuxSrc/linux/drivers/virtio/virtio_ring.c","title":"virtqueue_enable_cb()","start":3356,"end":3361,"lines":[{"n":3358,"t":"    unsigned int last_used_idx = virtqueue_enable_cb_prepare(_vq);","off":false,"k":"p","refs":[],"state":null},{"n":3359,"t":"","off":false},{"n":3360,"t":"    return !virtqueue_poll(_vq, last_used_idx);","off":false,"k":"c","refs":[],"state":null}],"focus":{"p":3358,"c":3360},"note":null},{"type":"p","html":"這和「決定裝置端放在哪裡」那一節 vhost 的 \u003ccode>enable_notify\u003c/code> 後重查是同一個招式，兩個方向都要。和 kernel 裡「設定 \u003ccode>TASK_INTERRUPTIBLE\u003c/code> 後再查條件」也是同一類。"},{"type":"fig","fig":{"type":"table","id":"lost","title":"少了重查會怎樣","cols":["guest","host"],"rows":[{"cells":["讀到環空了",""]},{"cells":["","放一筆 used；看到通知關著，不送"]},{"cells":["開通知，回傳",""],"cls":"bad"},{"cells":["沒有人會再叫它",""],"cls":"bad"}]}},{"type":"conclude","html":"\u003cb>手法：開通知之後一定要再查一次\u003c/b>。寫任何 virtio driver 都照這個迴圈。","proof":"\u003ccode>ch24-vq-b3\u003c/code>：收完後 \u003ccode>used_event==last_used_idx 0\u003c/code>、\u003ccode>avail.flags=0\u003c/code>。lab 100 次 \u003ccode>O_DIRECT\u003c/code> 讀收到 100 個中斷：逐筆讀時沒有可以合併的。","cite":[{"file":"drivers/virtio/virtio_ring.c","abs":"/Volumes/LinuxSrc/linux/drivers/virtio/virtio_ring.c","has":"return !virtqueue_poll(_vq, last_used_idx);","line":3360,"approx":null},{"file":"drivers/block/virtio_blk.c","abs":"/Volumes/LinuxSrc/linux/drivers/block/virtio_blk.c","has":"blk_mq_complete_request(req);","line":373,"approx":null}]}]}],"minutes":13,"prev":{"n":5,"title":"把中斷送進 guest","href":"05-irq-timer.html","ready":true},"nextCh":null,"toc":[{"n":1,"title":"一個行程就是一台機器","href":"01-kvm-api.html"},{"n":2,"title":"在 EL2 換人上場","href":"02-world-switch.html"},{"n":3,"title":"能在 kernel 收掉就不要回使用者空間","href":"03-exit-handling.html"},{"n":4,"title":"guest 的記憶體碰到才給","href":"04-stage2.html"},{"n":5,"title":"把中斷送進 guest","href":"05-irq-timer.html"},{"n":6,"title":"用一塊共享記憶體做 I/O","href":"06-virtqueue.html"}],"meta":{"branch":"HEAD","commit":"87b69755cfd3","sha":"87b69755cfd30f028f8f8822a7f1ea88036f7d88","dirty":[],"generated":"2026-12-25 18:38","config":{"path":"/Users/robert/Desktop/linux-tutor/builds/b3/.config","hash":"11bfbc94145caa1a"},"files":["drivers/virtio/virtio.c","include/uapi/linux/virtio_ring.h","drivers/virtio/virtio_ring.c","include/linux/virtio_ring.h","drivers/block/virtio_blk.c","drivers/vhost/net.c"],"variant":"Linux 7.4（87b69755cfd3），arm64，build B3：CONFIG_KVM=y、CONFIG_VIRTIO_MMIO=y、CONFIG_VIRTIO_BLK=y、CONFIG_VHOST_NET=m（module 沒有編出來，vhost 的部分只讀原始碼）","root":"/Volumes/LinuxSrc/linux"}};
+const D = {"v":1,"kind":"chapter","nav":{"prev":{"title":"Ch23 cgroup、namespace 與容器","href":"../23-cgroup-namespace/index.html"},"next":{"title":"Ch25 kernel 開發流程","href":"../25-dev-process/index.html"},"viz":[{"title":"virtio：先建立畫面","href":"../../codeviz/24-kvm-virtio/intro.html"},{"title":"一個 virtio 要求：從 driver 到裝置再回來","href":"../../codeviz/24-kvm-virtio/overview.html"},{"title":"一個 4 KiB 讀要求走一趟 split virtqueue","href":"../../codeviz/24-kvm-virtio/vq.html"}]},"lab":{"title":"一個旗標讓 512 次退出變 1 次","html":"\u003cp>\u003ccode>apps/ch24-lab/kvmlab.c\u003c/code> 的 \u003ccode>fault\u003c/code> 情境讓 guest 寫 512 個 4K page，寫兩遍。\u003ccode>huge\u003c/code> 情境是同一段 guest 程式，只差 host 端一行 \u003ccode>madvise\u003c/code>：\u003ccode>MADV_HUGEPAGE\u003c/code> 或 \u003ccode>MADV_NOHUGEPAGE\u003c/code>。先猜兩個情境各有幾次 stage-2 fault，第二遍又是幾次。\u003c/p>\u003cpre>apps/ch24-lab/build.sh\napps/ch24-lab/run.sh fault huge\u003c/pre>\u003cp>再改一個地方：把 \u003ccode>kvmlab.c\u003c/code> 裡 \u003ccode>ioevent\u003c/code> 情境的 \u003ccode>KVM_IOEVENTFD\u003c/code> 拿掉（或直接跑 \u003ccode>noioevent\u003c/code>），看 1000 次 doorbell 走到哪裡。\u003c/p>\u003cpre>apps/ch24-lab/run.sh noioevent ioevent\u003c/pre>","answer":"\u003cpre>ch24 [fault]\nch24   pass 1: stage-2 faults on 512 pages = 512\nch24   pass 2: stage-2 faults on 512 pages = 0\nch24 [huge]\nch24   pass 1: stage-2 faults on 512 pages = 1\nch24   pass 2: stage-2 faults on 512 pages = 0\nch24 [noioevent]\nch24   1000 doorbells: mmio_exit_kernel +0, mmio_exit_user +1000, eventfd count 0\nch24 [ioevent]\nch24   1000 doorbells: mmio_exit_kernel +1000, mmio_exit_user +0, eventfd count 1000\u003c/pre>\u003cp>第一遍每個 4K page 一次；第二遍映射已經在了。huge 情境裡 host 給的是一塊 2 MiB page，KVM 建一個 block 映射就蓋住全部 512 個。這依賴 host 配得到 huge page。ioeventfd 沒有減少「退出 guest」的次數，減少的是「回到使用者空間」的次數。\u003c/p>"},"series":{"title":"Ch24 虛擬化：KVM 與 virtio","subtitle":"讓沒改過的機器碼在一個行程裡執行，並且盡量不要停下來","count":6},"n":6,"title":"用一塊共享記憶體做 I/O","predict":{"q":"driver 和裝置共用一個 ring。driver 放好資料後一定要通知裝置嗎？","a":"不一定。裝置可以在共享記憶體裡寫「我處理到第幾個之後才需要你叫我」。driver 放進新的東西後先看這個值，裝置還在忙就不叫。"},"goal":"讓一筆 I/O 只需要一次通知和一次中斷，或更少。","done":"你能畫出 descriptor、avail、used 三塊各由誰寫，說出每個 barrier 保護什麼，以及通知怎麼被省掉。","question":null,"recall":"\u003cp>工具齊了：MMIO 會退出；\u003ccode>ioeventfd\u003c/code> 讓寫入在 kernel 裡變成敲門；\u003ccode>irqfd\u003c/code> 把敲門變成 guest 中斷；guest 記憶體在 host 行程裡直接讀得到。\u003c/p>\u003cp>這回把它們組成一個 I/O 裝置。\u003c/p>","next":"本章結束。你現在能順著一次 \u003ccode>KVM_RUN\u003c/code> 和一次 virtio 要求，走到每一個改狀態的地方。","verify":"\u003cp>\u003ccode>verify/run.sh ch24-vq-b3\u003c/code> 與 \u003ccode>apps/ch24-lab/run.sh virtio\u003c/code>：\u003c/p>\u003cpre>ch24 vq add: ring num=1024 total_sg=3 out_sgs=1 in_sgs=2\nch24 vq head desc: flags=4 len=48 (indirect=1)\nch24 vq   indirect[0]: len=16 flags=1 next=1\nch24 vq   indirect[1]: len=4096 flags=3 next=2\nch24 vq   indirect[2]: len=1 flags=2 next=-\nch24 vq avail: idx +1 ring[old]==head 1 num_free -1\nch24 vq kick_prepare: event=1\nch24 vq vring_interrupt: used-&gt;idx - last_used_idx = 1, used.id==head 1, used.len=4097\nch24 vq get_buf: num_free back 1, free_head==head 1, used_event==last_used_idx 0, avail.flags=0, shadow.NO_INTERRUPT=1\u003c/pre>\u003cp>對照目標：填格子、發布、敲門、完成、收回，每一步都在共享記憶體上看得到。\u003c/p>","verifyFig":null,"sections":[{"title":"用共享記憶體取代暫存器對話","goal":"一個 I/O 要求只需要少數幾次退出，和要求的大小、數量脫鉤。","problem":"模擬真實硬體時，driver 對暫存器一步一步讀寫。每一步都是一次 MMIO 退出。送一個封包可能退出十次。","lead":null,"blocks":[{"type":"p","html":"\u003cb>virtio\u003c/b> 換一種介面：要求寫在 guest 記憶體裡的環（\u003cb>virtqueue\u003c/b>），host 直接讀。暫存器只剩「敲一下」。guest 明知自己在虛擬機裡，這叫 paravirtualization。"},{"type":"p","html":"split virtqueue 有三塊，guest 配置，位址告訴裝置一次（virtio-mmio 是寫 \u003ccode>QUEUE_DESC\u003c/code>、\u003ccode>QUEUE_AVAIL\u003c/code>、\u003ccode>QUEUE_USED\u003c/code> 這組暫存器）："},{"type":"fig","fig":{"type":"table","id":"three","title":"三塊區域各由誰寫","cols":["區域","內容","寫的人","讀的人"],"rows":[{"cells":["descriptor table","每格：位址、長度、flags、next","guest","host"]},{"cells":["available ring","「這些 head 可以處理了」＋ \u003ccode>idx\u003c/code>","guest","host"]},{"cells":["used ring","「這些 head 做完了」＋長度＋ \u003ccode>idx\u003c/code>","host","guest"]}]}},{"type":"p","html":"每塊只有一邊寫。兩邊不需要鎖，只需要順序保證。"},{"type":"conclude","html":"\u003cb>手法：單一生產者的環，每個欄位只有一個寫者\u003c/b>。","proof":"lab 的 virtio 情境印出 \u003ccode>VERSION_1=1 INDIRECT_DESC=1 EVENT_IDX=1 RING_PACKED=0\u003c/code>，用的是 split ring。","cite":[{"file":"include/uapi/linux/virtio_ring.h","abs":"/Volumes/LinuxSrc/linux/include/uapi/linux/virtio_ring.h","has":"struct vring_desc {","line":104,"approx":null},{"file":"drivers/virtio/virtio_mmio.c","abs":"/Volumes/LinuxSrc/linux/drivers/virtio/virtio_mmio.c","has":"VIRTIO_MMIO_QUEUE_DESC_LOW","line":430,"approx":null}]}]},{"title":"先談好雙方會什麼","goal":"新 driver 配舊裝置、舊 driver 配新裝置，都能動。","problem":"上面的間接表、通知門檻都是後來加的。guest kernel 和裝置實作各自升級。寫死「對方一定支援」會壞掉。","lead":null,"blocks":[{"type":"p","html":"每個功能是一個 \u003cb>feature bit\u003c/b>。probe 時取交集："},{"type":"code","file":"drivers/virtio/virtio.c","abs":"/Volumes/LinuxSrc/linux/drivers/virtio/virtio.c","title":"virtio_dev_probe()（節錄：兩邊各自的清單）","start":272,"end":368,"lines":[{"n":284,"t":"    /* Figure out what features the device supports. */","off":false},{"n":285,"t":"    virtio_get_features(dev, device_features);","off":false,"k":"d","refs":[],"state":null},{"n":286,"t":"","off":false},{"n":287,"t":"    /* Figure out what features the driver supports. */","off":false},{"n":288,"t":"    virtio_features_zero(driver_features);","off":false},{"n":289,"t":"    for (i = 0; i \u003c drv->feature_table_size; i++) {","off":false},{"n":290,"t":"        unsigned int f = drv->feature_table[i];","off":false},{"n":291,"t":"        if (!WARN_ON_ONCE(f >= VIRTIO_FEATURES_BITS))","off":false},{"n":292,"t":"            virtio_features_set_bit(driver_features, f);","off":false,"k":"w","refs":[],"state":null}],"focus":{"d":285,"w":292},"note":null},{"type":"code","file":"drivers/virtio/virtio.c","abs":"/Volumes/LinuxSrc/linux/drivers/virtio/virtio.c","title":"virtio_dev_probe()（節錄：取交集）","start":272,"end":368,"lines":[{"n":307,"t":"    if (virtio_features_test_bit(device_features, VIRTIO_F_VERSION_1)) {","off":false},{"n":308,"t":"        for (i = 0; i \u003c VIRTIO_FEATURES_U64S; ++i)","off":false},{"n":309,"t":"            dev->features_array[i] = driver_features[i] &","off":false,"k":"a","refs":[],"state":null}],"focus":{"a":309},"note":null},{"type":"p","html":"寫回去之後，裝置要在 status 裡保留 \u003ccode>FEATURES_OK\u003c/code> 才算同意（\u003ccode>virtio_features_ok()\u003c/code>，1.0 以上的裝置）。任何一步失敗就設 \u003ccode>FAILED\u003c/code>。"},{"type":"fig","fig":{"type":"chain","id":"status","title":"status 依序加上的位元","items":[{"id":"s-a","fn":"ACKNOWLEDGE","depth":0,"note":"看到裝置了"},{"id":"s-d","fn":"DRIVER","depth":1,"note":"有 driver"},{"id":"s-f","fn":"FEATURES_OK","depth":2,"note":"功能談好"},{"id":"s-o","fn":"DRIVER_OK","depth":3,"note":"佇列建好，可以用"}]}},{"type":"p","html":"\u003cb>規則：feature 沒協商到就不能用那個行為\u003c/b>。加新功能時 driver 和裝置兩邊都要有「沒有這個 bit」的路徑。後面「只在對方需要時才敲門」一節的 \u003ccode>kick_prepare\u003c/code> 依 \u003ccode>vq-&gt;event\u003c/code> 分支，就是例子。"},{"type":"conclude","html":"相容性靠交集和明確確認，不靠版本號。","proof":"lab 的 virtio 情境印出裝置最後協商到的位元：\u003ccode>INDIRECT_DESC=1 EVENT_IDX=1 VERSION_1=1 ACCESS_PLATFORM=0 RING_PACKED=0\u003c/code>。","cite":[{"file":"drivers/virtio/virtio.c","abs":"/Volumes/LinuxSrc/linux/drivers/virtio/virtio.c","has":"static int virtio_features_ok(struct virtio_device *dev)","line":204,"approx":null},{"file":"drivers/virtio/virtio.c","abs":"/Volumes/LinuxSrc/linux/drivers/virtio/virtio.c","has":"virtio_add_status(dev, VIRTIO_CONFIG_S_FAILED);","line":365,"approx":365}]}]},{"title":"把一個要求描述成一串格子","goal":"一個要求由多段不連續的記憶體組成，裝置看得到每一段、知道哪些可寫。","problem":"一次讀磁碟要三段：要求標頭（host 讀）、資料 buffer（host 寫）、狀態 byte（host 寫）。它們不連續。","lead":null,"blocks":[{"type":"code","file":"include/uapi/linux/virtio_ring.h","abs":"/Volumes/LinuxSrc/linux/include/uapi/linux/virtio_ring.h","title":"struct vring_desc","start":104,"end":109,"lines":[{"n":104,"t":"struct vring_desc {","off":false},{"n":105,"t":"    __virtio64 addr;","off":false},{"n":106,"t":"    __virtio32 len;","off":false},{"n":107,"t":"    __virtio16 flags;","off":false,"k":"f","refs":[],"state":null},{"n":108,"t":"    __virtio16 next;","off":false,"k":"n","refs":[],"state":null},{"n":109,"t":"};","off":false}],"focus":{"f":107,"n":108},"note":null},{"type":"p","html":"\u003ccode>next\u003c/code> 串成鏈，\u003ccode>WRITE\u003c/code> 表示這段由裝置寫。\u003ccode>virtqueue_add_split()\u003c/code> 依序放可讀段、再放可寫段："},{"type":"code","file":"drivers/virtio/virtio_ring.c","abs":"/Volumes/LinuxSrc/linux/drivers/virtio/virtio_ring.c","title":"virtqueue_add_split()（節錄：可寫段）","start":654,"end":847,"lines":[{"n":746,"t":"    for (; n \u003c (out_sgs + in_sgs); n++) {","off":false},{"n":747,"t":"        for (sg = sgs[n]; sg; sg = sg_next(sg)) {","off":false},{"n":748,"t":"            dma_addr_t addr;","off":false},{"n":749,"t":"            u32 len;","off":false},{"n":750,"t":"            u16 flags = VRING_DESC_F_WRITE;","off":false,"k":"w","refs":[],"state":null},{"n":751,"t":"","off":false},{"n":752,"t":"            if (++sg_count != total_sg)","off":false},{"n":753,"t":"                flags |= VRING_DESC_F_NEXT;","off":false},{"n":754,"t":"","off":false},{"n":755,"t":"            if (vring_map_one_sg(vq, sg, DMA_FROM_DEVICE, &addr, &len,","off":false},{"n":756,"t":"                         premapped, attr))","off":false},{"n":757,"t":"                goto unmap_release;","off":false},{"n":758,"t":"","off":false},{"n":759,"t":"            /* Note that we trust indirect descriptor","off":false},{"n":760,"t":"             * table since it use stream DMA mapping.","off":false},{"n":761,"t":"             */","off":false},{"n":762,"t":"            i = virtqueue_add_desc_split(vq, desc, extra, i, addr,","off":false},{"n":763,"t":"                             len, flags, premapped);","off":false},{"n":764,"t":"            total_in_len += len;","off":false,"k":"a","refs":[],"state":null}],"focus":{"w":750,"a":764},"note":null},{"type":"p","html":"協商到 \u003ccode>INDIRECT_DESC\u003c/code> 時，整串放在另一張間接表，環裡只佔一格（\u003ccode>flags=4\u003c/code>）。佇列容量不會被長鏈吃掉。"},{"type":"p","html":"下圖是 \u003ccode>ch24-vq-b3\u003c/code> 量到的一個讀要求。從 head 格出發，看裝置怎麼走到三段記憶體："},{"type":"fig","fig":{"type":"tree","id":"chain","title":"descriptor table 只佔一格，照樣接到三段記憶體","alt":"descriptor table 的 head 格指到間接表。間接表的三格用 next 串起來，分別指到標頭、資料、狀態三段記憶體。標頭給裝置讀，資料和狀態由裝置寫","width":390,"height":290,"legend":"向右的箭頭是格子裡的位址，向下的箭頭是 next。黃色由裝置寫。數字是實測的長度，單位 byte。","items":{"h1":{"shape":"text","x":62,"y":18,"label":"descriptor table","size":13},"h2":{"shape":"text","x":190,"y":18,"label":"間接表","size":13},"h3":{"shape":"text","x":322,"y":18,"label":"要求的三段記憶體","size":13},"hd":{"shape":"box","x":62,"y":70,"w":96,"h":52,"label":"head 格","sub":"INDIRECT","tone":"accent"},"i0":{"shape":"box","x":190,"y":70,"w":108,"h":52,"label":"[0]","sub":"NEXT"},"i1":{"shape":"box","x":190,"y":140,"w":108,"h":52,"label":"[1]","sub":"NEXT、WRITE"},"i2":{"shape":"box","x":190,"y":210,"w":108,"h":52,"label":"[2]","sub":"WRITE"},"m0":{"shape":"box","x":322,"y":70,"w":116,"h":52,"label":"標頭 16","sub":"裝置讀"},"m1":{"shape":"box","x":322,"y":140,"w":116,"h":52,"label":"資料 4096","sub":"裝置寫","tone":"warn"},"m2":{"shape":"box","x":322,"y":210,"w":116,"h":52,"label":"狀態 1","sub":"裝置寫","tone":"warn"},"n":{"shape":"text","x":14,"y":266,"label":"3 格 × 16 bytes = 48，就是 head 格的 len","size":14,"anchor":"start"}},"edges":{"a":{"from":"hd","to":"i0"},"b":{"from":"i0","to":"m0"},"c":{"from":"i1","to":"m1"},"d":{"from":"i2","to":"m2"},"e":{"from":"i0","to":"i1"},"f":{"from":"i1","to":"i2"}},"hot":["hd","a"]}},{"type":"p","html":"量到的旗標是數字：head 格 \u003ccode>flags=4\u003c/code>（\u003ccode>INDIRECT\u003c/code>），間接表三格依序是 1（\u003ccode>NEXT\u003c/code>）、3（\u003ccode>NEXT|WRITE\u003c/code>）、2（\u003ccode>WRITE\u003c/code>）。"},{"type":"conclude","html":"鏈描述 scatter-gather，\u003ccode>WRITE\u003c/code> 旗標標出方向。","proof":"上圖 3 段：3 × 16 bytes = 48，就是 head 格的 \u003ccode>len\u003c/code>。","cite":[{"file":"drivers/virtio/virtio_ring.c","abs":"/Volumes/LinuxSrc/linux/drivers/virtio/virtio_ring.c","has":"VRING_DESC_F_INDIRECT, false);","line":780,"approx":null},{"file":"include/uapi/linux/virtio_ring.h","abs":"/Volumes/LinuxSrc/linux/include/uapi/linux/virtio_ring.h","has":"#define VRING_DESC_F_INDIRECT","line":42,"approx":null}]}]},{"title":"先填好內容再讓對方看見","goal":"host 一看到新的 \u003ccode>idx\u003c/code>，前面的 descriptor 一定已經寫好。","problem":"host 在另一顆 CPU 上隨時可能讀環。編譯器和 CPU 都可能讓 \u003ccode>idx\u003c/code> 的寫入比內容先被看到。","lead":null,"blocks":[{"type":"code","file":"drivers/virtio/virtio_ring.c","abs":"/Volumes/LinuxSrc/linux/drivers/virtio/virtio_ring.c","title":"virtqueue_add_split()（節錄：發布）","start":654,"end":847,"lines":[{"n":806,"t":"    avail = vq->split.avail_idx_shadow & (vq->split.vring.num - 1);","off":false},{"n":807,"t":"    vq->split.vring.avail->ring[avail] = cpu_to_virtio16(vq->vq.vdev, head);","off":false,"k":"r","refs":[],"state":null},{"n":808,"t":"","off":false},{"n":809,"t":"    /* Descriptors and available array need to be set before we expose the","off":false},{"n":810,"t":"     * new available array entries. */","off":false},{"n":811,"t":"    virtio_wmb(vq->weak_barriers);","off":false,"k":"w","refs":[],"state":null},{"n":812,"t":"    vq->split.avail_idx_shadow++;","off":false},{"n":813,"t":"    vq->split.vring.avail->idx = cpu_to_virtio16(vq->vq.vdev,","off":false,"k":"i","refs":[],"state":null},{"n":814,"t":"                        vq->split.avail_idx_shadow);","off":false},{"n":815,"t":"    vq->num_added++;","off":false}],"focus":{"r":807,"w":811,"i":813},"note":null},{"type":"p","html":"順序：填 desc → 寫 \u003ccode>ring[]\u003c/code> 格 → \u003ccode>wmb\u003c/code> → 寫 \u003ccode>idx\u003c/code>。讀的一方反過來：讀 \u003ccode>idx\u003c/code> → \u003ccode>rmb\u003c/code> → 讀內容。"},{"type":"code","file":"include/linux/virtio_ring.h","abs":"/Volumes/LinuxSrc/linux/include/linux/virtio_ring.h","title":"virtio_wmb()","start":42,"end":48,"lines":[{"n":44,"t":"    if (weak_barriers)","off":false},{"n":45,"t":"        virt_wmb();","off":false,"k":"s","refs":[],"state":null},{"n":46,"t":"    else","off":false},{"n":47,"t":"        dma_wmb();","off":false,"k":"d","refs":[],"state":null}],"focus":{"s":45,"d":47},"note":null},{"type":"aside","kind":"deep","html":"\u003cp>\u003ccode>weak_barriers\u003c/code> 表示對方是另一顆 CPU（虛擬機常見），用 \u003ccode>virt_*\u003c/code>。即使 guest 編成 UP kernel，\u003ccode>virt_*\u003c/code> 仍然產生 SMP barrier，因為 host 可能在別的 CPU。真硬體裝置用 \u003ccode>dma_*\u003c/code>。\u003c/p>","limit":null,"title":null},{"type":"conclude","html":"\u003cb>手法：寫內容、barrier、寫索引\u003c/b>；索引就是發布。","proof":"\u003ccode>ch24-vq-b3\u003c/code>：add 之後 \u003ccode>avail: idx +1 ring[old]==head 1 num_free -1\u003c/code>。","cite":[{"file":"drivers/virtio/virtio_ring.c","abs":"/Volumes/LinuxSrc/linux/drivers/virtio/virtio_ring.c","has":"virtio_wmb(vq->weak_barriers);","line":811,"approx":811}]}]},{"title":"只在對方需要時才敲門","goal":"對方正在忙著處理環時，不送通知。","problem":"通知是這條路上最貴的一步（guest 寫 MMIO 就退出）。host 已經在掃 \u003ccode>avail\u003c/code> 了，再敲沒有用。","lead":null,"blocks":[{"type":"p","html":"\u003ccode>EVENT_IDX\u003c/code> 讓對方寫下「到這個索引才需要叫我」。guest 的 \u003ccode>virtqueue_kick_prepare()\u003c/code> 看的就是它："},{"type":"code","file":"drivers/virtio/virtio_ring.c","abs":"/Volumes/LinuxSrc/linux/drivers/virtio/virtio_ring.c","title":"virtqueue_kick_prepare_split()（節錄）","start":849,"end":876,"lines":[{"n":857,"t":"    virtio_mb(vq->weak_barriers);","off":false,"k":"mb","refs":[],"state":null},{"n":858,"t":"","off":false},{"n":859,"t":"    old = vq->split.avail_idx_shadow - vq->num_added;","off":false},{"n":860,"t":"    new = vq->split.avail_idx_shadow;","off":false},{"n":861,"t":"    vq->num_added = 0;","off":false},{"n":862,"t":"","off":false},{"n":863,"t":"    LAST_ADD_TIME_CHECK(vq);","off":false},{"n":864,"t":"    LAST_ADD_TIME_INVALID(vq);","off":false},{"n":865,"t":"","off":false},{"n":866,"t":"    if (vq->event) {","off":false},{"n":867,"t":"        needs_kick = vring_need_event(vring_read_split_avail_event(vq),","off":false,"k":"ev","refs":[],"state":null},{"n":868,"t":"                          new, old);","off":false},{"n":869,"t":"    } else {","off":false},{"n":870,"t":"        needs_kick = !(vq->split.vring.used->flags &","off":false},{"n":871,"t":"                    cpu_to_virtio16(vq->vq.vdev,","off":false},{"n":872,"t":"                        VRING_USED_F_NO_NOTIFY));","off":false,"k":"fl","refs":[],"state":null}],"focus":{"mb":857,"ev":867,"fl":872},"note":null},{"type":"code","file":"include/uapi/linux/virtio_ring.h","abs":"/Volumes/LinuxSrc/linux/include/uapi/linux/virtio_ring.h","title":"vring_need_event()","start":219,"end":227,"lines":[{"n":226,"t":"    return (__u16)(new_idx - event_idx - 1) \u003c (__u16)(new_idx - old);","off":false,"k":"r","refs":[],"state":null}],"focus":{"r":226},"note":null},{"type":"p","html":"意思是：對方指定的索引是否落在這次新增的範圍 \u003ccode>[old, new)\u003c/code> 裡。16 位元相減，繞回也正確。索引一直加、只看相減的結果，見 \u003ca href=\"../20-xdp/04-af-xdp.html\">Ch20 第 4 回\u003c/a>。"},{"type":"p","html":"兩排都是 guest 剛放完第 5、6、7 筆，只差對方寫下的門檻："},{"type":"fig","fig":{"type":"tree","id":"need","title":"對方等的那一筆，在這次新放的裡面才敲","alt":"這次新放第 5、6、7 筆。上排對方在等第 5 筆，落在新放的範圍內，要敲。下排對方的門檻還停在第 3 筆，不在範圍內，表示它還沒收工，不敲","width":390,"height":300,"legend":"編號是舉例的索引。黃色是這次新放的，也就是 [old, new) = [5, 8)。粗框是對方寫下的門檻 avail_event。","items":{"t1":{"shape":"text","x":13,"y":18,"label":"對方在等第 5 筆","size":14,"anchor":"start"},"a3":{"shape":"box","x":46,"y":58,"w":66,"h":40,"label":"3","tone":"plain"},"a4":{"shape":"box","x":120,"y":58,"w":66,"h":40,"label":"4","tone":"plain"},"a5":{"shape":"box","x":194,"y":58,"w":66,"h":40,"label":"5","tone":"warn"},"a6":{"shape":"box","x":268,"y":58,"w":66,"h":40,"label":"6","tone":"warn"},"a7":{"shape":"box","x":342,"y":58,"w":66,"h":40,"label":"7","tone":"warn"},"p1":{"shape":"text","x":194,"y":98,"label":"↑ 門檻 = 5","size":14},"r1":{"shape":"text","x":13,"y":126,"label":"在新放的範圍內：它在等，敲門","size":14,"anchor":"start","tone":"ok"},"t2":{"shape":"text","x":13,"y":172,"label":"對方的門檻還停在第 3 筆","size":14,"anchor":"start"},"b3":{"shape":"box","x":46,"y":212,"w":66,"h":40,"label":"3","tone":"plain"},"b4":{"shape":"box","x":120,"y":212,"w":66,"h":40,"label":"4","tone":"plain"},"b5":{"shape":"box","x":194,"y":212,"w":66,"h":40,"label":"5","tone":"warn"},"b6":{"shape":"box","x":268,"y":212,"w":66,"h":40,"label":"6","tone":"warn"},"b7":{"shape":"box","x":342,"y":212,"w":66,"h":40,"label":"7","tone":"warn"},"p2":{"shape":"text","x":13,"y":252,"label":"↑ 門檻 = 3","size":14,"anchor":"start"},"r2":{"shape":"text","x":13,"y":282,"label":"不在範圍內：它還沒收工，會自己掃到，不敲","size":14,"anchor":"start","tone":"ok"}},"edges":{},"hot":["a5","b3"]}},{"type":"p","html":"門檻也可能已經是 8：對方早一步把這三筆都收完了，同樣不用敲。"},{"type":"p","html":"前面那個 \u003ccode>mb\u003c/code> 不是 \u003ccode>wmb\u003c/code>：這裡要「寫 \u003ccode>idx\u003c/code>」排在「讀 \u003ccode>avail_event\u003c/code>」之前。寫後讀的順序只有 full barrier 能保證。少了它，兩邊可能同時以為對方會處理，佇列就停住。兩邊各寫一個、再讀另一個的過程，見 \u003ca href=\"../09-synchronization/02-barriers.html\">Ch9 第 2 回\u003c/a>。"},{"type":"p","html":"driver 把「判斷」和「敲門」分開，敲門放在鎖外："},{"type":"code","file":"drivers/block/virtio_blk.c","abs":"/Volumes/LinuxSrc/linux/drivers/block/virtio_blk.c","title":"virtio_queue_rq()（節錄）","start":433,"end":470,"lines":[{"n":463,"t":"    if (bd->last && virtqueue_kick_prepare(vblk->vqs[qid].vq))","off":false,"k":"p","refs":[],"state":null},{"n":464,"t":"        notify = true;","off":false},{"n":465,"t":"    spin_unlock_irqrestore(&vblk->vqs[qid].lock, flags);","off":false},{"n":466,"t":"","off":false},{"n":467,"t":"    if (notify)","off":false},{"n":468,"t":"        virtqueue_notify(vblk->vqs[qid].vq);","off":false,"k":"n","refs":[],"state":null}],"focus":{"p":463,"n":468},"note":null},{"type":"p","html":"\u003ccode>bd-&gt;last\u003c/code> 讓一批要求只敲一次。敲門會退出到 host，拿著 spinlock 做會讓其他 vCPU 空轉更久。環滿了怎麼停、怎麼重新啟動，見 \u003ca href=\"../14-vfs-block/05-blk-mq.html\">Ch14 第 5 回\u003c/a>。"},{"type":"conclude","html":"\u003cb>手法：雙方各自公布「我需要通知的門檻」\u003c/b>，加上批次。","proof":"\u003ccode>ch24-vq-b3\u003c/code>：\u003ccode>kick_prepare: event=1\u003c/code>，判斷走 \u003ccode>avail_event\u003c/code> 那一支。要不要敲看裝置當下處理到哪裡，兩種結果都可能：\u003ccode>avail_event\u003c/code> 等於舊索引就敲；停在更舊的值就不敲。這個值和時序有關，量測不斷言它。","cite":[{"file":"drivers/virtio/virtio_mmio.c","abs":"/Volumes/LinuxSrc/linux/drivers/virtio/virtio_mmio.c","has":"writel(vq->index, vm_dev->base + VIRTIO_MMIO_QUEUE_NOTIFY);","line":280,"approx":null},{"file":"drivers/block/virtio_blk.c","abs":"/Volumes/LinuxSrc/linux/drivers/block/virtio_blk.c","has":"if (notify)","line":467,"approx":null}]}]},{"title":"決定裝置端放在哪裡","goal":"敲門之後由誰處理環：VMM 行程，或直接在 host kernel。","problem":"裝置邏輯放在 QEMU 裡最有彈性。但每個封包要退出、切到 QEMU、QEMU 再呼叫系統呼叫回 kernel。","lead":null,"blocks":[{"type":"p","html":"同一套環，兩個實作點。以送封包為例，比較敲門之後兩條路各在哪裡讀環："},{"type":"fig","fig":{"type":"tree","id":"where","title":"vhost 直接在 kernel 讀環，不用繞去 QEMU","alt":"guest 敲門後，KVM 對 eventfd 加一。左邊由 QEMU 的 thread 在使用者空間讀環，再用系統呼叫進 kernel 送出。右邊由 vhost 的 thread 在 kernel 讀環，用函式呼叫送出","width":390,"height":340,"legend":"兩條路二選一，讀的是同一種環。綠色是 guest，黃色在使用者空間，其餘在 host kernel。只畫送出，沒畫做完後的中斷。","items":{"g":{"shape":"box","x":195,"y":32,"w":220,"h":44,"label":"guest 寫 QUEUE_NOTIFY","tone":"ok"},"k":{"shape":"box","x":195,"y":112,"w":220,"h":48,"label":"KVM","sub":"eventfd 加一","tone":"accent"},"q":{"shape":"box","x":98,"y":206,"w":172,"h":56,"label":"QEMU 的 thread","sub":"在使用者空間讀環","tone":"warn"},"v":{"shape":"box","x":292,"y":206,"w":172,"h":56,"label":"vhost 的 thread","sub":"在 kernel 讀環","tone":"accent"},"n":{"shape":"box","x":195,"y":306,"w":366,"h":48,"label":"host 的網路 stack","sub":"在 kernel"},"sc":{"shape":"text","x":48,"y":258,"label":"系統呼叫","size":13,"anchor":"start"},"fc":{"shape":"text","x":290,"y":258,"label":"函式呼叫","size":13,"anchor":"start"}},"edges":{"a":{"from":"g","to":"k"},"b":{"from":"k","to":"q"},"c":{"from":"k","to":"v"},"d":{"from":"q","to":"n"},"e":{"from":"v","to":"n"}},"hot":["c","v","e"]}},{"type":"p","html":"KVM 在 \u003ccode>KVM_MMIO_BUS\u003c/code> 上認出這次寫入，才替 eventfd 加一。右邊由 vhost 的 thread 執行 \u003ccode>handle_tx()\u003c/code>：讀環，再呼叫 socket 的 \u003ccode>sendmsg\u003c/code>，接 tap 時就是 \u003ccode>tun_sendmsg()\u003c/code>。"},{"type":"p","html":"\u003cb>vhost\u003c/b> 把 data path 搬進 kernel。VMM 只做設定：\u003ccode>VHOST_SET_VRING_KICK\u003c/code> 給一個 eventfd（接 \u003ccode>ioeventfd\u003c/code>），\u003ccode>VHOST_SET_VRING_CALL\u003c/code> 給另一個（接 \u003ccode>irqfd\u003c/code>）。之後 guest 敲門、vhost 處理、送中斷，都不經過 QEMU。"},{"type":"p","html":"本章的 lab 只跑 QEMU 版的 virtio-blk。B3 的 \u003ccode>CONFIG_VHOST_NET=m\u003c/code> 但沒有建 module，vhost 這節是讀原始碼，未實測。"},{"type":"code","file":"drivers/vhost/net.c","abs":"/Volumes/LinuxSrc/linux/drivers/vhost/net.c","title":"handle_tx()（節錄）","start":983,"end":1007,"lines":[{"n":997,"t":"    vhost_disable_notify(&net->dev, vq);","off":false,"k":"d","refs":[],"state":null},{"n":998,"t":"    vhost_net_disable_vq(net, vq);","off":false},{"n":999,"t":"","off":false},{"n":1000,"t":"    if (vhost_sock_zcopy(sock))","off":false},{"n":1001,"t":"        handle_tx_zerocopy(net, sock);","off":false},{"n":1002,"t":"    else","off":false},{"n":1003,"t":"        handle_tx_copy(net, sock);","off":false,"k":"h","refs":[],"state":null}],"focus":{"d":997,"h":1003},"note":null},{"type":"p","html":"收工前重新開通知，再看一次有沒有漏掉的："},{"type":"code","file":"drivers/vhost/net.c","abs":"/Volumes/LinuxSrc/linux/drivers/vhost/net.c","title":"handle_tx_copy()（節錄：環空了）","start":770,"end":871,"lines":[{"n":802,"t":"        if (head == vq->num) {","off":false},{"n":803,"t":"            /* Flush batched packets to handle pending RX","off":false},{"n":804,"t":"             * work (if busyloop_intr is set) and to avoid","off":false},{"n":805,"t":"             * unnecessary virtqueue kicks.","off":false},{"n":806,"t":"             */","off":false},{"n":807,"t":"            vhost_tx_batch(net, nvq, sock, &msg);","off":false},{"n":808,"t":"            if (unlikely(busyloop_intr)) {","off":false},{"n":809,"t":"                vhost_poll_queue(&vq->poll);","off":false},{"n":810,"t":"            } else if (unlikely(vhost_enable_notify(&net->dev,","off":false,"k":"e","refs":[],"state":null},{"n":811,"t":"                                vq))) {","off":false},{"n":812,"t":"                vhost_disable_notify(&net->dev, vq);","off":false},{"n":813,"t":"                continue;","off":false,"k":"c","refs":[],"state":null},{"n":814,"t":"            }","off":false},{"n":815,"t":"            break;","off":false}],"focus":{"e":810,"c":813},"note":null},{"type":"conclude","html":"環的格式是介面；誰在另一端讀它可以換，guest 不用改。","proof":"未確認：建 \u003ccode>vhost_net\u003c/code> module，用 \u003ccode>-netdev tap,vhost=on\u003c/code> 開機，對 \u003ccode>handle_tx\u003c/code> 下斷點。","cite":[{"file":"drivers/vhost/vhost.c","abs":"/Volumes/LinuxSrc/linux/drivers/vhost/vhost.c","has":"case VHOST_SET_VRING_KICK:","line":2269,"approx":null},{"file":"drivers/vhost/vhost.c","abs":"/Volumes/LinuxSrc/linux/drivers/vhost/vhost.c","has":"case VHOST_SET_VRING_CALL:","line":2285,"approx":null}]}]},{"title":"收回做完的格子","goal":"guest 在中斷裡取回完成的要求，不讀到半成品，也不被壞掉的裝置弄當機。","problem":"host 寫 \u003ccode>used\u003c/code> 環和 \u003ccode>used-&gt;idx\u003c/code>。guest 從中斷進來時要照順序讀，還要防對方給亂七八糟的值。","lead":null,"blocks":[{"type":"code","file":"drivers/virtio/virtio_ring.c","abs":"/Volumes/LinuxSrc/linux/drivers/virtio/virtio_ring.c","title":"virtqueue_get_buf_ctx_split()（節錄）","start":969,"end":1022,"lines":[{"n":991,"t":"    virtio_rmb(vq->weak_barriers);","off":false,"k":"r","refs":[],"state":null},{"n":992,"t":"","off":false},{"n":993,"t":"    last_used = (vq->last_used_idx & (vq->split.vring.num - 1));","off":false},{"n":994,"t":"    i = vring_read_split_used_id(vq, last_used);","off":false,"k":"id","refs":[],"state":null},{"n":995,"t":"    *len = vring_read_split_used_len(vq, last_used);","off":false},{"n":996,"t":"","off":false},{"n":997,"t":"    if (unlikely(i >= vq->split.vring.num)) {","off":false,"k":"chk","refs":[],"state":null},{"n":998,"t":"        BAD_RING(vq, \"id %u out of range\\n\", i);","off":false},{"n":999,"t":"        return NULL;","off":false},{"n":1000,"t":"    }","off":false},{"n":1001,"t":"    if (unlikely(!vq->split.desc_state[i].data)) {","off":false},{"n":1002,"t":"        BAD_RING(vq, \"id %u is not a head!\\n\", i);","off":false},{"n":1003,"t":"        return NULL;","off":false},{"n":1004,"t":"    }","off":false},{"n":1005,"t":"","off":false},{"n":1006,"t":"    /* detach_buf_split clears data, so grab it now. */","off":false},{"n":1007,"t":"    ret = vq->split.desc_state[i].data;","off":false},{"n":1008,"t":"    detach_buf_split(vq, i, ctx);","off":false,"k":"d","refs":[],"state":null},{"n":1009,"t":"    vq->last_used_idx++;","off":false}],"focus":{"r":991,"id":994,"chk":997,"d":1008},"note":null},{"type":"p","html":"\u003ccode>used\u003c/code> 的 \u003ccode>id\u003c/code> 是 head。driver 用它查自己的 \u003ccode>desc_state[]\u003c/code> 拿回當初的指標。指標\u003cb>不放在共享記憶體\u003c/b>，裝置改不到。超出範圍或不是 head 就 \u003ccode>BAD_RING\u003c/code>，整個佇列標成壞掉。"},{"type":"p","html":"中斷這端的鏈是：virtio-mmio 的 \u003ccode>vm_interrupt()\u003c/code> 讀並 ack 狀態，對每個佇列呼叫 \u003ccode>vring_interrupt()\u003c/code>，有新的 used 才呼叫 driver 的 callback。"},{"type":"conclude","html":"\u003cb>手法：共享區只放索引和位址，信任的狀態留在自己這邊\u003c/b>。","proof":"\u003ccode>ch24-vq-b3\u003c/code>：\u003ccode>used.id==head 1, used.len=4097\u003c/code>，4096 資料加 1 byte 狀態；之後 \u003ccode>num_free\u003c/code> 回原值。","cite":[{"file":"drivers/virtio/virtio_ring.c","abs":"/Volumes/LinuxSrc/linux/drivers/virtio/virtio_ring.c","has":"BAD_RING(vq, \"id %u is not a head!\\n\", i);","line":1002,"approx":null}]}]},{"title":"關掉通知再重開不漏掉任何一筆","goal":"處理完成佇列時不被重複打斷，結束後也沒有東西留在環裡沒人管。","problem":"「環看起來空了」和「重新開中斷」之間，host 剛好又放一筆。它看到中斷是關的，不送。這筆就卡住了。","lead":null,"blocks":[{"type":"code","file":"drivers/block/virtio_blk.c","abs":"/Volumes/LinuxSrc/linux/drivers/block/virtio_blk.c","title":"virtblk_done()（節錄）","start":357,"end":382,"lines":[{"n":367,"t":"    do {","off":false},{"n":368,"t":"        virtqueue_disable_cb(vq);","off":false,"k":"d","refs":[],"state":null},{"n":369,"t":"        while ((vbr = virtqueue_get_buf(vblk->vqs[qid].vq, &len)) != NULL) {","off":false,"k":"g","refs":[],"state":null},{"n":370,"t":"            struct request *req = blk_mq_rq_from_pdu(vbr);","off":false},{"n":371,"t":"","off":false},{"n":372,"t":"            if (likely(!blk_should_fake_timeout(req->q)))","off":false},{"n":373,"t":"                blk_mq_complete_request(req);","off":false},{"n":374,"t":"            req_done = true;","off":false},{"n":375,"t":"        }","off":false},{"n":376,"t":"    } while (!virtqueue_enable_cb(vq));","off":false,"k":"e","refs":[],"state":null}],"focus":{"d":368,"g":369,"e":376},"note":null},{"type":"p","html":"\u003ccode>virtqueue_enable_cb()\u003c/code> 先公布門檻，再查一次環。查到新的就回傳 false，繞回去收："},{"type":"code","file":"drivers/virtio/virtio_ring.c","abs":"/Volumes/LinuxSrc/linux/drivers/virtio/virtio_ring.c","title":"virtqueue_enable_cb()","start":3356,"end":3361,"lines":[{"n":3358,"t":"    unsigned int last_used_idx = virtqueue_enable_cb_prepare(_vq);","off":false,"k":"p","refs":[],"state":null},{"n":3359,"t":"","off":false},{"n":3360,"t":"    return !virtqueue_poll(_vq, last_used_idx);","off":false,"k":"c","refs":[],"state":null}],"focus":{"p":3358,"c":3360},"note":null},{"type":"p","html":"這和「決定裝置端放在哪裡」那一節 vhost 的 \u003ccode>enable_notify\u003c/code> 後重查是同一個招式，兩個方向都要。網路收包的收尾也一樣，見 \u003ca href=\"../18-net-path/03-napi.html\">Ch18 第 3 回\u003c/a>。和 kernel 裡「設定 \u003ccode>TASK_INTERRUPTIBLE\u003c/code> 後再查條件」也是同一類。"},{"type":"fig","fig":{"type":"table","id":"lost","title":"少了重查會怎樣","cols":["guest","host"],"rows":[{"cells":["讀到環空了",""]},{"cells":["","放一筆 used；看到通知關著，不送"]},{"cells":["開通知，回傳",""],"cls":"bad"},{"cells":["沒有人會再叫它",""],"cls":"bad"}]}},{"type":"conclude","html":"\u003cb>手法：開通知之後一定要再查一次\u003c/b>。寫任何 virtio driver 都照這個迴圈。","proof":"\u003ccode>ch24-vq-b3\u003c/code>：收完後 \u003ccode>used_event==last_used_idx 0\u003c/code>、\u003ccode>avail.flags=0\u003c/code>。lab 100 次 \u003ccode>O_DIRECT\u003c/code> 讀收到 100 個中斷：逐筆讀時沒有可以合併的。","cite":[{"file":"drivers/virtio/virtio_ring.c","abs":"/Volumes/LinuxSrc/linux/drivers/virtio/virtio_ring.c","has":"return !virtqueue_poll(_vq, last_used_idx);","line":3360,"approx":null},{"file":"drivers/block/virtio_blk.c","abs":"/Volumes/LinuxSrc/linux/drivers/block/virtio_blk.c","has":"blk_mq_complete_request(req);","line":373,"approx":null}]}]}],"minutes":14,"prev":{"n":5,"title":"把中斷送進 guest","href":"05-irq-timer.html","ready":true},"nextCh":null,"toc":[{"n":1,"title":"一個行程就是一台機器","href":"01-kvm-api.html"},{"n":2,"title":"在 EL2 換人上場","href":"02-world-switch.html"},{"n":3,"title":"能在 kernel 收掉就不要回使用者空間","href":"03-exit-handling.html"},{"n":4,"title":"guest 的記憶體碰到才給","href":"04-stage2.html"},{"n":5,"title":"把中斷送進 guest","href":"05-irq-timer.html"},{"n":6,"title":"用一塊共享記憶體做 I/O","href":"06-virtqueue.html"}],"meta":{"branch":"HEAD","commit":"87b69755cfd3","sha":"87b69755cfd30f028f8f8822a7f1ea88036f7d88","dirty":[],"generated":"2026-12-25 21:37","config":{"path":"/Users/robert/Desktop/linux-tutor/builds/b3/.config","hash":"11bfbc94145caa1a"},"files":["drivers/virtio/virtio.c","include/uapi/linux/virtio_ring.h","drivers/virtio/virtio_ring.c","include/linux/virtio_ring.h","drivers/block/virtio_blk.c","drivers/vhost/net.c"],"variant":"Linux 7.4（87b69755cfd3），arm64，build B3：CONFIG_KVM=y、CONFIG_VIRTIO_MMIO=y、CONFIG_VIRTIO_BLK=y、CONFIG_VHOST_NET=m（module 沒有編出來，vhost 的部分只讀原始碼）","root":"/Volumes/LinuxSrc/linux"}};
 /*__END__*/
 (function () {
 'use strict';

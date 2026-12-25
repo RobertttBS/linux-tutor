@@ -4,6 +4,10 @@ const S = require('../../tools/code-story/scripts/story-lib.js');
 const P = S.project({ root: '/Volumes/LinuxSrc/linux', config: path.resolve(__dirname, '../../builds/b3/.config') });
 const r = (id, t) => `<span data-ref="${id}">${t}</span>`;
 const ARM = 'arch/arm64/kvm/arm.c', VSW = 'arch/arm64/kvm/hyp/vhe/switch.c', NSW = 'arch/arm64/kvm/hyp/nvhe/switch.c';
+const T = (x, y, label, o = {}) => ({ shape: 'text', x, y, label, size: 14, ...o });
+const L = (x, y, label, o = {}) => T(x, y, label, { anchor: 'start', ...o });
+const B = (x, y, w, h, label, o = {}) => ({ shape: 'box', x, y, w, h, ...(label ? { label } : {}), ...o });
+const bar = (x1, x2, y, label, tone = 'plain') => ({ shape: 'bar', x: x1, y, w: x2 - x1, h: 28, ...(label ? { label } : {}), tone });
 const ENTRY = 'arch/arm64/kvm/hyp/entry.S', VEC = 'arch/arm64/kvm/hyp/hyp-entry.S';
 
 P.chapter({ series: __dirname + '/series.json', n: 2 })
@@ -15,12 +19,15 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
 .p('arm64 在 EL0（使用者）、EL1（kernel）之上還有 <b>EL2</b>。guest 的 kernel 照常在 EL1。EL2 用一個暫存器 <code>HCR_EL2</code> 決定哪些事要擋下來交給 EL2。進 guest 時用的預設值：')
 .code({ file: 'arch/arm64/include/asm/kvm_arm.h', fn: '#define HCR_GUEST_FLAGS', end: 'HCR_EL2_FMO | HCR_EL2_IMO | HCR_EL2_PTW', focus: { vm: 'HCR_EL2_TSC | HCR_EL2_TSW | HCR_EL2_TWE | HCR_EL2_TWI | HCR_EL2_VM', irq: 'HCR_EL2_FMO | HCR_EL2_IMO' } })
 .p('<code>VM</code> 打開第二層位址轉換（第 4 回）。<code>IMO</code>、<code>FMO</code> 讓實體中斷一律進 EL2，guest 擋不住。<code>TWI</code>、<code>TWE</code> 擋 <code>WFI</code>、<code>WFE</code>。<code>TSC</code> 擋 <code>SMC</code>。沒被擋的指令，guest 直接執行，沒有任何模擬。')
-.fig({ type: 'flow', id: 'el', title: '兩種配置：host 放在哪一層', nodes: [
-    { id: 'v-el2', label: 'VHE：host kernel', sub: 'EL2', kind: 'code', col: 1, row: 1 },
-    { id: 'v-el1', label: 'VHE：guest', sub: 'EL1 / EL0', kind: 'hw', col: 1, row: 2 },
-    { id: 'n-el2', label: 'nVHE：一小段 hyp code', sub: 'EL2', kind: 'hook', badge: 'EL2', col: 2, row: 1 },
-    { id: 'n-el1', label: 'nVHE：host kernel 與 guest', sub: '輪流用 EL1', kind: 'code', col: 2, row: 2 } ],
-  edges: [ { from: 'v-el1', to: 'v-el2', kind: 'call', label: 'trap' }, { from: 'n-el1', to: 'n-el2', kind: 'call', label: 'HVC 或 trap' } ] })
+.p('host 自己放哪一層，有兩種配置。CPU 有 VHE 時，host 也住進 EL2；沒有時叫 nVHE，host 留在 EL1（下一節細講）。看 guest 觸發 trap 後，要走幾步才到 host：')
+.fig({ type: 'tree', id: 'el', title: 'VHE 的 host 住在 EL2；nVHE 的 host 和 guest 輪流用 EL1',
+  alt: '左邊 VHE：host kernel 在 EL2，guest kernel 在 EL1，trap 一步就到 host。右邊 nVHE：EL2 只有一小段程式，host kernel 和 guest kernel 都在 EL1，trap 要先進 EL2 再回到 EL1 的 host',
+  width: 390, height: 262, legend: '箭頭是 guest 觸發 trap 後回到 host 的路。藍色是 host，綠色是 guest，黃色是換人用的程式。host 自己的 user 程式也在 EL0，沒畫。',
+  items: { h1: T(130, 18, 'VHE'), h2: T(298, 18, 'nVHE'), l2: L(4, 62, 'EL2'), l1: L(4, 152, 'EL1'), l0: L(4, 232, 'EL0'),
+    a2: B(130, 62, 136, 52, 'host kernel', { sub: '整份 KVM 在這裡', tone: 'accent' }), a1: B(130, 152, 136, 48, 'guest kernel', { tone: 'ok' }), a0: B(130, 232, 136, 44, 'guest 程式', { tone: 'ok' }),
+    b2: B(298, 62, 168, 52, '一小段 EL2 程式', { sub: '換人用', tone: 'warn' }), b1: B(254, 152, 80, 48, 'host', { sub: 'kernel', tone: 'accent' }), b1g: B(342, 152, 80, 48, 'guest', { sub: 'kernel', tone: 'ok' }), b0: B(342, 232, 80, 44, '程式', { tone: 'ok' }) },
+  edges: { x: { from: 'a1', to: 'a2' }, y: { from: 'b1g', to: 'b2' }, z: { from: 'b2', to: 'b1' } }, hot: ['a2', 'b1', 'b1g'] })
+.p('兩種配置的 guest kernel 都在 EL1，擋它的開關都在 EL2。差別是 nVHE 的 host 也在 EL1，要進 guest 得先用 <code>HVC</code> 進 EL2。')
 .aside('<p><code>TWI</code>、<code>TWE</code> 不是永遠開著。每次把 vCPU 放上 CPU 時重新決定：預設政策下，這顆實體 CPU 只有一個可跑的 task 時可能不擋（<code>WFI</code> 還要再看 vGIC 的條件），讓 guest 直接睡。開機參數 <code>kvm-arm.wfi_trap_policy</code> 可以改。所以「guest 每次 idle 都會退出」不是保證。</p>', { kind: 'deep' })
 .conclude('<b>硬體多給一層 EL2 和一組「要擋什麼」的開關</b>，guest kernel 不需要修改，也不需要降權模擬。',
   { proof: 'GDB 在 <code>__guest_enter</code> 量到 <code>HCR_EL2.VM=1</code>、<code>TGE=0</code>；回到 <code>handle_exit</code> 時是 <code>VM=0</code>、<code>TGE=1</code>（<code>verify/run.sh ch24-world-b3</code>）。', cite: [[ARM, 'kvm_vcpu_should_clear_twi(vcpu))', 740], [ARM, 'early_param("kvm-arm.wfi_trap_policy"']] })
@@ -40,11 +47,23 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
 .section('把昂貴的切換挪到很少發生的時刻', {
   goal: '每一次進出 guest 只換非換不可的暫存器。',
   problem: 'host 和 guest 各有一套 EL1 系統暫存器、第二層 page table、timer、中斷控制器狀態。每次退出都全部換掉很慢。但多數退出只是處理一下就回去，host 的 user 程式根本沒機會跑。' })
-.p('KVM 分兩層：<b><code>vcpu_load</code> / <code>vcpu_put</code></b> 在 vCPU thread 放上或離開實體 CPU 時做；<b>world switch</b> 在每次進出 guest 時做。VHE 下 guest 的 EL1 系統暫存器和第二層 page table 可以在 load 時就裝好，因為 host 在 EL2 用的是另一套：')
+.p('KVM 分兩層：<b><code>vcpu_load</code> / <code>vcpu_put</code></b> 在 <code>KVM_RUN</code> 開始和返回時做，vCPU thread 被換下、換回 CPU 時也做；<b>world switch</b> 在每次進出 guest 時做。VHE 下 guest 的 EL1 系統暫存器和第二層 page table 可以在 load 時就裝好，因為 host 在 EL2 用的是另一套：')
 .code({ file: VSW, fn: 'void kvm_vcpu_load_vhe(struct kvm_vcpu *vcpu)', focus: { sys: '__vcpu_load_switch_sysregs(vcpu);', s2: '__load_stage2(vcpu->arch.hw_mmu);' } })
 .p('nVHE 做不到：host kernel 也在 EL1，暫存器只有一套。所以它在每次進出時完整地存取：')
 .code({ file: NSW, fn: 'int __kvm_vcpu_run(struct kvm_vcpu *vcpu)', from: 'mmu = kern_hyp_va(vcpu->arch.hw_mmu);', to: '__deactivate_traps(vcpu);', title: 'nVHE __kvm_vcpu_run()（節錄：中段）', skip: [['__hyp_vgic_restore_state(vcpu);', '__debug_switch_to_guest(vcpu);']],
   focus: { s2: '__load_stage2(mmu);', en: 'exit_code = __guest_enter(vcpu);', sv: '__sysreg_save_state_nvhe(guest_ctxt);' } })
+.p('把 vCPU 放上 CPU 一次、進出 guest 三次，兩種做法差在黃色出現幾次：')
+.fig({ type: 'timeline', id: 'layer', title: 'VHE 把貴的切換留在頭尾，nVHE 每次都做',
+  alt: 'VHE 在 load 時裝上貴的狀態，中間三次進出只換少量狀態，put 時才收回。nVHE 每次進和出都要換貴的狀態，三次進出共六次',
+  width: 390, height: 236, legend: '不按比例，假設三次退出都在 kernel 裡處理完，中間沒有離開 CPU。load、put 是 vCPU 放上、離開 CPU。黃色是貴的：EL1 系統暫存器和 stage-2 page table。灰色細條是每次都要換的少量狀態，nVHE 也要換，併在黃色裡。',
+  items: { t1: L(6, 18, 'VHE'), a0: bar(6, 62, 52, 'load', 'warn'),
+    ...Object.fromEntries([0, 1, 2].flatMap(i => [['s' + i, bar(66 + 86 * i, 74 + 86 * i, 52, '')], ['g' + i, bar(76 + 86 * i, 138 + 86 * i, 52, 'guest', 'ok')], ['x' + i, bar(140 + 86 * i, 148 + 86 * i, 52, '')]])),
+    a9: bar(326, 382, 52, 'put', 'warn'), r1: L(6, 88, '貴的只在頭尾，和進出幾次無關', { tone: 'ok' }),
+    t2: L(6, 134, 'nVHE'),
+    ...Object.fromEntries([0, 1, 2].flatMap(i => [['m' + i, bar(6 + 127 * i, 36 + 127 * i, 168, '換', 'warn')], ['h' + i, bar(38 + 127 * i, 96 + 127 * i, 168, 'guest', 'ok')], ['n' + i, bar(98 + 127 * i, 128 + 127 * i, 168, '換', 'warn')]])),
+    r2: L(6, 204, '進出三次，貴的就換六次') },
+  edges: {}, hot: ['a0', 'a9'] })
+.p('退出越頻繁，VHE 省得越多。但回 user 一次，就多一次 put 和 load。put 會收回 EL1 系統暫存器，stage-2 留著，等下次 load 再蓋掉。要查某個狀態在什麼時候換，看下表：')
 .fig({ type: 'table', id: 'cost', title: '什麼時候換什麼', cols: ['狀態', 'VHE', 'nVHE'], rows: [
     { cells: ['guest 的 EL1 系統暫存器', 'vcpu_load / put', '每次進出'] },
     { cells: ['stage-2 page table（VTTBR_EL2）', 'vcpu_load', '每次進入裝上，退出換回 host'] },
@@ -53,7 +72,7 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
 .p('浮點和向量暫存器更晚：先設 trap，guest 第一次用到時才換（lazy FP）。那次 trap 在 EL2 端就處理掉，直接回 guest。')
 .aside('<p><code>do { ... } while (fixup_guest_exit(...))</code> 就是「EL2 端自己收掉」的入口。回傳 true 代表不必回到 host kernel 的 C 程式，直接再 <code>__guest_enter</code>。FP、部分系統暫存器 trap 走這裡。在這裡加新的 handler 要守的規矩：執行環境不能睡眠；nVHE 下連一般 kernel 函式都不能呼叫。</p>', { kind: 'deep' })
 .conclude('<b>手法：把切換成本分層</b>，越常走的路徑換越少，貴的部分留到真的離開時。',
-  { proof: '<code>ch24-world-b3</code> 量到：第一次 <code>KVM_RUN</code> 前 <code>VTTBR_EL2</code> 是 0；退出到 <code>handle_exit</code> 時仍非 0，因為 VHE 到 put 時才換。', cite: [VSW, 'sysreg_save_guest_state_vhe(guest_ctxt);'] })
+  { proof: '<code>ch24-world-b3</code> 量到：第一次 <code>KVM_RUN</code> 前 <code>VTTBR_EL2</code> 是 0；退出到 <code>handle_exit</code> 時仍非 0，因為 VHE 只在 load 時裝上，退出時不清掉。', cite: [VSW, '__load_stage2(vcpu->arch.hw_mmu);'] })
 
 .section('跳進 guest 的那幾條指令', {
   goal: '暫存器換成 guest 的值，CPU 降到 EL1 開始執行。',
@@ -74,12 +93,26 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
 .code({ file: VEC, fn: 'el1_trap:', from: 'el1_trap:', to: 'b	__guest_exit', toNear: 91, end: 'el2_sync:', title: 'hyp 向量：把原因放進 x0，跳 __guest_exit',
   focus: { t: 'mov	x0, #ARM_EXCEPTION_TRAP', i: 'mov	x0, #ARM_EXCEPTION_IRQ', s: 'mov	x0, #ARM_EXCEPTION_EL1_SERROR' } })
 .p('<code>__guest_exit</code> 做進入的反向動作：存 guest 暫存器、還原 hyp 的 callee-saved 暫存器和返回位址、<code>ret</code>。<b>這個 <code>ret</code> 回到的就是當初呼叫 <code>__guest_enter()</code> 的下一行</b>。')
-.fig({ type: 'flow', id: 'rt', title: '一次進出', nodes: [
-    { id: 'c', label: '__kvm_vcpu_run_vhe', sub: '呼叫 __guest_enter', kind: 'code', col: 1, row: 1 },
-    { id: 'g', label: 'guest', sub: 'EL1 執行', kind: 'hw', col: 2, row: 1 },
-    { id: 'v', label: 'el1_sync / el1_irq', sub: '向量', kind: 'note', col: 2, row: 2 },
-    { id: 'x', label: '__guest_exit', sub: '存 guest，ret', kind: 'code', col: 1, row: 2 } ],
-  edges: [ { from: 'c', to: 'g', kind: 'call', label: 'eret' }, { from: 'g', to: 'v', kind: 'pass', label: 'trap' }, { from: 'v', to: 'x', kind: 'call' }, { from: 'x', to: 'c', kind: 'back', label: '回傳原因' } ] })
+.p('把進和出連起來看一次。注意 CPU 只有一套暫存器，換人前一定要先把現在這套存好：')
+.fig({ type: 'anim', id: 'rt', title: '進 guest 像呼叫一個很久才回傳的函式',
+  alt: 'CPU 只有一套暫存器。進去前把 host 的存進記憶體，載入 guest 的，eret 離開。guest 觸發 trap 後反過來做，最後 ret 回到呼叫的下一行',
+  width: 390, height: 268, legend: '藍色是 host，綠色是 guest；畫的是 VHE，x0–x17、sp_el0 和指標驗證的 key 沒畫。程式碼節錄自 2 個函式，有省略。第 1 步在 C 程式，第 5 步的向量在 hyp-entry.S，所以沒有重點行。',
+  code: { cite: ENTRY, lines: ['// __guest_enter', '// x1：host 那份，x29：guest 那份', 'save_callee_saved_regs x1 // host', '// …有中斷在等就直接返回，不往下', 'restore_callee_saved_regs x29', 'eret', '// __guest_exit', '// x1：guest 那份，x2：host 那份', 'save_callee_saved_regs x1 // guest', 'restore_callee_saved_regs x2', 'ret'],
+    src: [[], [], 'save_callee_saved_regs x1', [], null, null, [], [], 'save_callee_saved_regs x1', null, null] },
+  items: { cf: B(195, 74, 370, 100), ct: L(20, 40, 'CPU（只有一套暫存器）', { size: 13 }), at: B(104, 82, 160, 52, '__guest_enter()', { sub: '在 EL2', tone: 'accent' }), rg: B(286, 82, 160, 52, '暫存器：host', { tone: 'accent' }),
+    mt: L(20, 150, '記憶體', { size: 13 }), mh: B(104, 194, 160, 52, 'host 那份', { sub: '還沒存', tone: 'mute' }), mg: B(286, 194, 160, 52, 'guest 那份', { sub: '上次離開時的值', tone: 'ok' }),
+    ret: T(195, 250, 'C 程式：等 __guest_enter() 回傳') },
+  edges: { sh: { from: 'rg', to: 'mh' }, lg: { from: 'mg', to: 'rg' }, sg: { from: 'rg', to: 'mg' }, lh: { from: 'mh', to: 'rg' } }, hidden: ['sh', 'lg', 'sg', 'lh'],
+  steps: [
+    { say: 'C 程式呼叫 __guest_enter()。CPU 裡還是 host 的暫存器。', hot: ['at', 'rg'] },
+    { say: '先把 host 的暫存器存進記憶體，裡面有返回位址。', line: 2, set: { mh: { sub: '有返回位址', tone: 'accent' } }, show: ['sh'], hot: ['sh', 'mh'] },
+    { say: '再把 guest 的暫存器載入 CPU。', line: 4, set: { rg: { label: '暫存器：guest', tone: 'ok' } }, show: ['lg'], hide: ['sh'], hot: ['lg', 'rg'] },
+    { say: 'eret：CPU 降到 EL1，從 guest 的 PC 開始跑。C 程式還在等。', line: 5, set: { at: { label: 'guest kernel', sub: '在 EL1', tone: 'ok' } }, hide: ['lg'], hot: ['at', 'ret'] },
+    { say: 'guest 觸發 trap。CPU 跳到 KVM 在 EL2 的向量，暫存器還是 guest 的。', set: { at: { label: '向量 el1_sync', sub: '在 EL2', tone: 'accent' } }, hot: ['at'] },
+    { say: '向量跳到 __guest_exit，先存好 guest 的暫存器，下次進去要用。', line: 8, set: { at: { label: '__guest_exit' }, mg: { sub: '這次離開時的值' } }, show: ['sg'], hot: ['sg', 'mg'] },
+    { say: '載回 host 的暫存器，返回位址也回來了。', line: 9, set: { rg: { label: '暫存器：host', tone: 'accent' } }, show: ['lh'], hide: ['sg'], hot: ['lh', 'rg'] },
+    { say: 'ret 用這個返回位址，回到呼叫的下一行。回傳值是退出的原因。', line: 10, set: { at: { label: '呼叫的下一行' }, ret: { label: 'C 程式：拿到原因，例如 trap', tone: 'ok' } }, hide: ['lh'], hot: ['at', 'ret'] } ] })
+.p('VHE 的呼叫者是 <code>__kvm_vcpu_run_vhe()</code>。中斷走 <code>el1_irq</code>，之後的步驟相同，只是原因碼不同。C 程式只看到函式回傳了一個原因。')
 .conclude('<b>手法：把非同步的「例外」包成同步的「函式回傳」</b>，上層只要寫一個迴圈。',
   { proof: '<code>ch24-exit-b3</code> 的 mmio 情境裡，每次停在 <code>handle_exit</code> 時第二個參數都是 <code>__guest_enter()</code> 傳回來的原因碼。', cite: [ARM, 'ret = handle_exit(vcpu, ret);'] })
 

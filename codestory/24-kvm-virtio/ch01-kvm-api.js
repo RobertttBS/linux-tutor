@@ -10,13 +10,20 @@ P.chapter({ series: __dirname + '/series.json', n: 1 })
 .section('把一台機器拆成幾個檔案描述子', {
   goal: '手上有一個代表虛擬機的東西、一個代表它的 CPU 的東西，而且生命期由一般的檔案規則管理。',
   problem: '課本把 hypervisor 畫成一層獨立的軟體，虛擬機是它管的物件。Linux 已經有行程、記憶體管理、排程器。再寫一套很浪費。要怎麼讓「虛擬機」直接用上這些東西？' })
-.p('KVM 是 kernel 裡的一個子系統，對外只有一個裝置檔 <code>/dev/kvm</code> 和一組 ioctl。開它拿到系統層的 fd。在它上面建 VM 拿到 <b>VM fd</b>。在 VM fd 上建 CPU 拿到 <b>vCPU fd</b>。')
-.fig({ type: 'flow', id: 'fds', title: '三層 fd 和各自能做的事', nodes: [
-    { id: 'sys', label: '/dev/kvm', sub: 'KVM_CREATE_VM', kind: 'code', col: 1, row: 1 },
-    { id: 'vm', label: 'VM fd', sub: '記憶體、裝置、vCPU', kind: 'mem', col: 1, row: 2 },
-    { id: 'vcpu', label: 'vCPU fd', sub: 'KVM_RUN、暫存器', kind: 'hw', col: 1, row: 3 },
-    { id: 'run', label: 'struct kvm_run', sub: 'mmap 出來的共享頁', kind: 'mem', col: 2, row: 3 } ],
-  edges: [ { from: 'sys', to: 'vm', kind: 'call' }, { from: 'vm', to: 'vcpu', kind: 'call' }, { from: 'vcpu', to: 'run', kind: 'data', label: '退出原因' } ] })
+.p('KVM 是 kernel 裡的一個子系統，對外只有一個裝置檔 <code>/dev/kvm</code> 和一組 ioctl。開它拿到系統層的 fd。在它上面建 VM 拿到 <b>VM fd</b>。在 VM fd 上建 CPU 拿到 <b>vCPU fd</b>。看下圖最下面一排：是誰讓 vCPU 跑起來。')
+.fig({ type: 'tree', id: 'fds', title: 'vCPU 只是一份狀態，要有 thread 推它才會跑',
+  alt: '/dev/kvm 建出 VM fd，VM fd 建出兩個 vCPU fd，每個 vCPU fd 是一份暫存器。兩個 thread 各對自己的 vCPU fd 呼叫 KVM_RUN',
+  width: 390, height: 330, legend: '細箭頭：用框裡的 ioctl 建出下一層。粗箭頭：thread 推著 vCPU 跑。畫兩顆 vCPU 舉例，lab 只有一顆。',
+  items: {
+    k: { shape: 'box', x: 195, y: 34, w: 200, h: 48, label: '/dev/kvm', sub: 'KVM_CREATE_VM' },
+    vm: { shape: 'box', x: 195, y: 122, w: 200, h: 48, label: 'VM fd', sub: 'KVM_CREATE_VCPU', tone: 'accent' },
+    c0: { shape: 'box', x: 100, y: 212, w: 160, h: 48, label: 'vCPU 0 的 fd', sub: '一份暫存器', tone: 'accent' },
+    c1: { shape: 'box', x: 290, y: 212, w: 160, h: 48, label: 'vCPU 1 的 fd', sub: '一份暫存器', tone: 'accent' },
+    t0: { shape: 'box', x: 100, y: 300, w: 160, h: 48, label: 'thread A', sub: '呼叫 KVM_RUN' },
+    t1: { shape: 'box', x: 290, y: 300, w: 160, h: 48, label: 'thread B', sub: '呼叫 KVM_RUN' } },
+  edges: { a: { from: 'k', to: 'vm' }, b: { from: 'vm', to: 'c0' }, c: { from: 'vm', to: 'c1' }, d: { from: 't0', to: 'c0' }, e: { from: 't1', to: 'c1' } },
+  hot: ['d', 'e'] })
+.p('guest 的記憶體和虛擬裝置也掛在 VM fd 上，所有 vCPU 共用。')
 .p('vCPU 不是一個 kernel thread。它只是一份狀態。<b>是呼叫 <code>KVM_RUN</code> 的那個 user thread 在「扮演」這顆 CPU</b>。所以 guest 的 CPU 時間就是那個 thread 的 CPU 時間，排程器、cgroup、<code>taskset</code> 都直接適用。')
 .p('vCPU 的 ioctl 進來時先過兩道檢查：')
 .code({ file: MAIN, fn: 'static long kvm_vcpu_ioctl(struct file *filp,', to: 'switch (ioctl) {', title: 'kvm_vcpu_ioctl()（前半）', from: 'if (vcpu->kvm->mm != current->mm || vcpu->kvm->vm_dead)',
@@ -29,13 +36,19 @@ P.chapter({ series: __dirname + '/series.json', n: 1 })
 .section('用自己的一段記憶體當 guest 的實體記憶體', {
   goal: 'guest 看到一段從 <code>0x40000000</code> 開始的實體記憶體，內容是我們寫好的機器碼。',
   problem: 'guest 認為自己有實體記憶體。host 的實體記憶體歸 host 的配置器管，不能整塊交出去。user 程式手上只有虛擬位址。要用什麼方式描述「guest 的這段實體位址在哪裡」？' })
-.p('答案是一張表，每一列叫 <b>memory slot</b>：guest 實體位址（IPA）的起點、長度、對應的 user 虛擬位址。實驗程式做的事：')
-.fig({ type: 'memory', id: 'slot', title: 'memory slot 把兩個位址空間對起來', regions: [
-    { id: 'hole', label: 'IPA 0x09000000', sub: '沒有 slot：MMIO', w: 3, cls: 'bad' },
-    { id: 'gap', label: '空', w: 2, cls: 'dim' },
-    { id: 'ram', label: 'slot 0：0x40000000 起 64 MiB', sub: '→ user 的 mem', w: 8, cls: 'data' } ],
-  ptrs: [ { id: 'pc', label: 'guest PC 起點', at: 'ram' } ],
-  caption: '寬度只是示意。0x09000000 沒有任何 slot 涵蓋，guest 存取它就會退出。' })
+.p('答案是一張表，每一列叫 <b>memory slot</b>：guest 實體位址（IPA）的起點、長度、對應的 user 虛擬位址。下圖是實驗程式登記的那一列，看箭頭把哪兩段接起來：')
+.fig({ type: 'tree', id: 'slot', title: 'guest 的實體記憶體，就是行程裡的一段',
+  alt: '左邊是 guest 的實體位址，0x40000000 起的 64 MiB 由 slot 0 接到右邊行程 mmap 出來的 mem。0x09000000 沒有 slot，碰到就退出',
+  width: 390, height: 262, legend: '高度不按比例。位址和大小是 lab 的值。灰色：沒有 slot 涵蓋。',
+  items: {
+    h1: { shape: 'text', x: 100, y: 18, size: 14, label: 'guest 的實體位址' }, h2: { shape: 'text', x: 298, y: 18, size: 14, label: '行程的虛擬位址' },
+    g0: { shape: 'box', x: 100, y: 62, w: 172, h: 48, label: '0x09000000', sub: '沒有 slot', tone: 'mute' },
+    g1: { shape: 'box', x: 100, y: 162, w: 172, h: 100, label: 'slot 0：64 MiB', sub: '0x40000000 起', tone: 'accent' },
+    u0: { shape: 'box', x: 298, y: 62, w: 148, h: 48, label: '程式、stack' },
+    u1: { shape: 'box', x: 298, y: 162, w: 148, h: 100, label: 'mem：64 MiB', sub: '用 mmap 拿到的', tone: 'accent' },
+    n: { shape: 'text', x: 14, y: 246, size: 14, anchor: 'start', label: '碰到 0x09000000 就退出，當成裝置處理' } },
+  edges: { a: { from: 'g1', to: 'u1' } }, hot: ['a'] })
+.p('guest 的 PC 從 <code>0x40000000</code> 開始，所以它執行的第一條指令就放在 <code>mem</code> 的開頭。<code>0x09000000</code> 沒有 slot，KVM 把這種存取當成 <b>MMIO</b>（讀寫裝置暫存器）處理。')
 .p('<code>KVM_SET_USER_MEMORY_REGION</code> 只做登記和檢查：')
 .code({ file: MAIN, fn: 'static int kvm_set_memory_region(struct kvm *kvm,', from: '/* General sanity checks */', to: '/* We can read the guest memory with __xxx_user() later on. */', focus: { sz: 'if ((mem->memory_size & (PAGE_SIZE - 1)) ||', gpa: 'if (mem->guest_phys_addr & (PAGE_SIZE - 1))' } })
 .p('長度、guest 位址、user 位址都要對齊 host 的 page。這裡<b>不配置任何 page，也不建任何 page table</b>。page 到 guest 碰到時才找（第 4 回）。slot 之間在同一個位址空間裡不可以重疊。')
@@ -48,13 +61,31 @@ P.chapter({ series: __dirname + '/series.json', n: 1 })
   problem: 'ioctl 的回傳值只有一個整數。guest 可能因為很多原因停下來：存取裝置、要求關機、出錯。有些還要雙向傳資料，例如 guest 讀裝置時，user 要把值交回去。' })
 .p('每個 vCPU fd 可以 <code>mmap</code> 出一個 <code>struct kvm_run</code>。kernel 和 user 讀寫同一塊記憶體。實驗程式的主迴圈是這樣：')
 .code({ file: 'include/uapi/linux/kvm.h', fn: '/* KVM_EXIT_MMIO */', from: '/* KVM_EXIT_MMIO */', to: '} mmio;', end: '} mmio;', title: 'struct kvm_run 裡給 MMIO 用的欄位', focus: { a: '__u64 phys_addr;', w: '__u8  is_write;' } })
-.p(`讀裝置時的協定分兩步。第一步 <code>KVM_RUN</code> 回來，${r('k-user', 'user')} 看到 <code>is_write=0</code>，把值填進 <code>data</code>。第二步再呼叫一次 <code>KVM_RUN</code>，kernel 一進來先把值搬進 guest 的暫存器：`)
-.fig({ type: 'flow', id: 'proto', title: 'guest 讀一次裝置暫存器', nodes: [
-    { id: 'k-guest', label: 'guest', sub: 'ldr w2, [x20, #0x28]', kind: 'hw', col: 1, row: 1 },
-    { id: 'k-kern', label: 'KVM', sub: '沒人認領這個位址', kind: 'code', col: 1, row: 2 },
-    { id: 'k-user', label: 'user', sub: '填 run->mmio.data', kind: 'code', col: 2, row: 2 },
-    { id: 'k-done', label: '下一次 KVM_RUN', sub: '寫進 w2，PC 前進', kind: 'ok', col: 2, row: 1 } ],
-  edges: [ { from: 'k-guest', to: 'k-kern', kind: 'call' }, { from: 'k-kern', to: 'k-user', kind: 'data', label: 'EXIT_MMIO' }, { from: 'k-user', to: 'k-done', kind: 'call' }, { from: 'k-done', to: 'k-guest', kind: 'back', label: '繼續' } ] })
+.p(`讀裝置時的協定分兩步。第一步 <code>KVM_RUN</code> 回來，${r('proto-who', 'user')} 看到 <code>is_write=0</code>，把值填進 <code>data</code>。第二步再呼叫一次 <code>KVM_RUN</code>，kernel 一進來先把值搬進 guest 的暫存器。看下圖的 w2 和 PC 各在哪一步才變：`)
+.fig({ type: 'anim', id: 'proto', title: '一條讀取指令，要兩次 KVM_RUN 才做完',
+  alt: 'guest 讀裝置暫存器而退出。KVM 把位址寫進共享頁，KVM_RUN 返回。user 填好資料，再呼叫 KVM_RUN，資料才進 guest 的 w2，PC 才往前',
+  width: 390, height: 252, legend: '情境是 lab 的 mmio，程式碼節錄自 2 個函式，有縮短。程式碼的 data 是區域變數，值來自共享頁的 data。第 1、4、7、8 步在 guest、user 或別的函式裡，所以沒有重點行。',
+  code: { cite: 'arch/arm64/kvm/mmio.c',
+    lines: ['// io_mem_abort()：KVM 裡沒人認領', 'run->mmio.is_write	= is_write;', 'run->mmio.phys_addr	= fault_ipa;', 'run->mmio.len		= len;', 'run->exit_reason	= KVM_EXIT_MMIO;', 'return 0;',
+      '// kvm_handle_mmio_return()：下一次', 'if (!kvm_vcpu_dabt_iswrite(vcpu)) {', '    data = kvm_mmio_read_buf(…, len);', '    vcpu_set_reg(vcpu, …, data);', '}', 'kvm_incr_pc(vcpu);'],
+    src: [[], null, null, null, null, null, [], null, 'data = kvm_mmio_read_buf(run->mmio.data, len);', 'vcpu_set_reg(vcpu, kvm_vcpu_dabt_get_rd(vcpu), data);', null, null] },
+  items: {
+    g: { shape: 'box', x: 92, y: 83, w: 172, h: 158 }, gt: { shape: 'text', x: 92, y: 23, size: 14, label: 'guest 的 vCPU' },
+    pc: { shape: 'box', x: 92, y: 70, w: 152, h: 48, label: 'PC：ldr w2', sub: '這條讀取' }, w2: { shape: 'box', x: 92, y: 130, w: 152, h: 44, label: 'w2 = 舊值' },
+    f: { shape: 'box', x: 298, y: 83, w: 172, h: 158 }, ft: { shape: 'text', x: 298, y: 23, size: 14, label: '共享頁 kvm_run' },
+    ad: { shape: 'box', x: 298, y: 70, w: 152, h: 48, label: '位址：空', tone: 'mute' }, da: { shape: 'box', x: 298, y: 130, w: 152, h: 44, label: 'data：空', tone: 'mute' },
+    who: { shape: 'box', x: 195, y: 214, w: 330, h: 48, label: '正在執行：guest', sub: '第一次 KVM_RUN', tone: 'accent' } },
+  edges: { a: { from: 'pc', to: 'ad' }, d: { from: 'da', to: 'w2' } }, hidden: ['a', 'd'],
+  steps: [
+    { say: 'guest 執行一條讀取指令。0x09000028 沒有 slot，硬體查不到，於是退出。', hot: ['pc'] },
+    { say: 'KVM 把位址、長度、方向寫進共享頁。', line: 2, set: { who: { label: '正在執行：KVM' }, ad: { label: '0x09000028', sub: '讀 4 bytes', tone: 'warn' } }, show: ['a'], hot: ['a', 'ad'] },
+    { say: 'KVM_RUN 回到 user。這條讀取還沒做完：w2 還是舊值，PC 也沒動。', line: 5, set: { who: { label: '正在執行：user', sub: 'KVM_RUN 已返回' } }, hide: ['a'], hot: ['who'] },
+    { say: 'user 看到是讀取，把裝置的值填進 data。', set: { da: { label: "data：'!'", tone: 'ok' } }, hot: ['da'] },
+    { say: 'user 再呼叫一次 KVM_RUN。KVM 先把 data 搬進 w2。', line: 9, set: { who: { label: '正在執行：KVM', sub: '第二次 KVM_RUN' }, w2: { label: "w2 = '!'", tone: 'ok' } }, show: ['d'], hot: ['d', 'w2'] },
+    { say: 'KVM 記下「PC 要往前一條」。這時只設旗標，PC 還沒動。', line: 11, set: { pc: { sub: '已記下：要往前', tone: 'warn' } }, hide: ['d'], hot: ['pc'] },
+    { say: '進 guest 之前，KVM 看到旗標，才把 PC 改成下一條。', set: { pc: { label: 'PC：下一條', sub: 'ldr 做完了', tone: 'ok' } }, hot: ['pc'] },
+    { say: '進 guest，從下一條繼續。guest 不知道中間停過。', set: { who: { label: '正在執行：guest' } }, hot: ['who'] } ] })
+.p('第一次 <code>KVM_RUN</code> 只帶出「要讀哪裡」，第二次才收下答案。收下答案的是 <code>kvm_handle_mmio_return()</code>，它在 <code>KVM_RUN</code> 的開頭就被呼叫：')
 .code({ file: 'arch/arm64/kvm/arm.c', fn: 'int kvm_arch_vcpu_ioctl_run(struct kvm_vcpu *vcpu)', to: 'vcpu_load(vcpu);', title: 'kvm_arch_vcpu_ioctl_run()（前半）', focus: { m: 'ret = kvm_handle_mmio_return(vcpu);' } })
 .p('注意順序的意義：<b>guest 的那條 load 指令在退出時還沒完成</b>。user 如果沒有再呼叫 <code>KVM_RUN</code> 就去讀暫存器，看到的是舊值。migration 之類的程式要先讓未完成的 MMIO 收尾。文件要求再跑一次 <code>KVM_RUN</code>（可以設 <code>immediate_exit</code> 讓它不進 guest）。')
 .aside('<p>寫入不需要回傳值，但仍要等下一次 <code>KVM_RUN</code> 才把 guest 的 PC 往後移：<code>kvm_handle_mmio_return()</code> 尾端的 <code>kvm_incr_pc()</code> 讀寫都會走到。</p>', { kind: 'deep' })
