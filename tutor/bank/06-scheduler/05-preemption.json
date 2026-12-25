@@ -1,0 +1,636 @@
+{
+  "page": "codestory/06-scheduler/05-preemption.html",
+  "title": "決定要換，什麼時候真的換",
+  "vocab": [
+    "Linux",
+    "kernel",
+    "TIF_NEED_RESCHED",
+    "TIF_NEED_RESCHED_LAZY",
+    "lazy",
+    "full",
+    "preempt_count",
+    "preempt_enable",
+    "preempt_schedule",
+    "resched_curr",
+    "resched_curr_lazy",
+    "schedule",
+    "IPI",
+    "tick",
+    "spinlock",
+    "raw_spinlock",
+    "mutex",
+    "PREEMPT_RT",
+    "PREEMPT_DYNAMIC",
+    "cond_resched",
+    "smp_processor_id",
+    "per-CPU",
+    "ftrace",
+    "sched_waking",
+    "sched_switch",
+    "rseq",
+    "user",
+    "arm64",
+    "搶佔",
+    "旗標"
+  ],
+  "sections": [
+    {
+      "n": 1,
+      "title": "把要求記在目前 task 身上",
+      "probe": {
+        "id": "s1-probe",
+        "q": "CPU 1 正在跑一個 task。你猜 CPU 0 上的程式，能不能直接動手把它換成另一個 task？",
+        "options": [
+          {
+            "text": "可以，只要先拿到 CPU 1 的 runqueue lock",
+            "level": "partial",
+            "reply": "鎖能保護隊伍的資料，但暫存器裡的內容只有 CPU 1 自己拿得到。往下看 CPU 0 能做什麼。"
+          },
+          {
+            "text": "不行，CPU 1 的暫存器只有它自己能存",
+            "level": "solid",
+            "reply": "對，所以 CPU 0 頂多提出要求。往下讀時留意：要求寫在哪裡，什麼時候還要另外提醒對方？"
+          },
+          {
+            "text": "可以，所有 CPU 共用同一套暫存器",
+            "level": "misconception",
+            "reply": "每顆 CPU 有自己的一套暫存器，別顆 CPU 碰不到。往下看 CPU 0 能做什麼。"
+          },
+          {
+            "text": "不確定",
+            "level": "unsure",
+            "reply": "先想一個小問題：同事正在講電話，你能替他把話講完，再換你講嗎？"
+          }
+        ],
+        "evidence": [
+          "要把「待辦」存在哪裡、怎麼讓對方看到？",
+          "非同步的要求先記旗標，由被要求的一方在安全點執行。"
+        ]
+      },
+      "confirm": [
+        {
+          "id": "s1-c1",
+          "q": "CPU 1 正在跑一個一般 task，不是 idle task。CPU 0 呼叫 `__resched_curr()`，帶的是 lazy 那一種旗標。會發生什麼事？",
+          "options": [
+            {
+              "text": "立起旗標，再送 IPI 打斷 CPU 1",
+              "misconception": "以為對方在別顆 CPU 就都會送 IPI",
+              "why": "lazy 這一種不送 IPI。它的用意就是少打斷對方。"
+            },
+            {
+              "text": "不立旗標，要等 CPU 1 自己來詢問",
+              "misconception": "以為 lazy 代表先不留下要求",
+              "why": "旗標還是要立，不然 CPU 1 之後就不知道有人要求重排。"
+            },
+            {
+              "text": "立起旗標，但是不送 IPI 給 CPU 1",
+              "correct": true,
+              "why": "lazy 只在對方的 task 上留下旗標，不打斷它。CPU 1 之後走到會檢查的地方才處理。"
+            },
+            {
+              "text": "先記在 CPU 0，等到 tick 才轉交",
+              "misconception": "以為要求會先存在發出要求的那一邊",
+              "why": "旗標直接寫在 CPU 1 目前那個 task 的 thread_info 裡，不用轉交。"
+            }
+          ],
+          "evidence": [
+            "對方在別顆 CPU 時，只有「立即」那種才送 IPI；lazy 不打斷人家。",
+            "存在目前 task 的 thread_info->flags。"
+          ]
+        },
+        {
+          "id": "s1-c2",
+          "q": "CPU 1 正在跑一個一般 task。CPU 0 喚醒一個 RT task 放到 CPU 1，並對 CPU 1 發出「立即」那一種重排要求。會發生什麼事？",
+          "options": [
+            {
+              "text": "立旗標並送 IPI，CPU 1 到安全點自己換",
+              "correct": true,
+              "why": "立即這一種要讓對方盡快看到，所以多送一個 IPI。真正的切換仍由 CPU 1 在安全的地方執行。"
+            },
+            {
+              "text": "立旗標但不送 IPI，等 CPU 1 的 tick",
+              "misconception": "把 lazy 的做法套到立即要求上",
+              "why": "RT task 不能等那麼久。立即這一種會送 IPI，讓 CPU 1 馬上進一次中斷。"
+            },
+            {
+              "text": "送 IPI 但不立旗標，中斷裡當場切換",
+              "misconception": "以為 IPI 的處理函式會直接換人",
+              "why": "中斷處理中直接切換不安全。IPI 只是提醒，要求本身記在旗標裡。"
+            },
+            {
+              "text": "旗標立在 CPU 0 的 task 上，再送 IPI",
+              "misconception": "把發出要求的人和被要求的人弄反",
+              "why": "該讓出的是 CPU 1 上的 task，所以旗標立在它身上。"
+            }
+          ],
+          "evidence": [
+            "對方在別顆 CPU 時，只有「立即」那種才送 IPI；lazy 不打斷人家。",
+            "非同步的要求先記旗標，由被要求的一方在安全點執行。"
+          ]
+        }
+      ],
+      "reteach": "想像你要請同事讓出會議室。你在他門上貼一張字條，他忙完手邊的步驟就會看到。字條貼在他的門上，不是貼在你的門上。事情有急有緩，所以除了字條，有時還需要多做一個動作讓他早點看到。比喻到這裡為止：兩種旗標各自多做或少做什麼，請看這一節的對照表。",
+      "deeper": {
+        "q": "目標 CPU 正在跑 idle task 時，為什麼要把 lazy 改成立即？",
+        "a": "idle task 沒有工作要完成，不需要對它客氣。早點把它換下來，等待的 task 就能早點開始跑。"
+      }
+    },
+    {
+      "n": 2,
+      "title": "回到使用者模式前看一次",
+      "probe": {
+        "id": "s2-probe",
+        "q": "一個 user 程式一直在算數學，不做系統呼叫。你猜 kernel 平常靠什麼機會，重新拿到這顆 CPU 的控制權？",
+        "options": [
+          {
+            "text": "靠中斷，例如時鐘中斷會打斷它",
+            "level": "solid",
+            "reply": "對，中斷進來時就換成 kernel 執行。往下讀時留意：處理完之後，kernel 還會順便看什麼？"
+          },
+          {
+            "text": "拿不到，要等它自己做系統呼叫才行",
+            "level": "misconception",
+            "reply": "如果是這樣，一個無窮迴圈就能占住 CPU。硬體另外提供了打斷 user 程式的方法。"
+          },
+          {
+            "text": "靠它出錯，例如碰到還沒對應的記憶體",
+            "level": "partial",
+            "reply": "這種例外確實會進 kernel，但不一定會發生。再想想有什麼事會定期打斷它。"
+          },
+          {
+            "text": "不確定",
+            "level": "unsure",
+            "reply": "先想一個小問題：你寫了一個無窮迴圈的程式，電腦上其他程式為什麼還能動？"
+          }
+        ],
+        "evidence": [
+          "從系統呼叫、中斷、例外回 user 之前。"
+        ]
+      },
+      "confirm": [
+        {
+          "id": "s2-c1",
+          "q": "一個一般 task 在做很短的系統呼叫，途中被立起 lazy 旗標。它馬上就要回到 user，沒有用 rseq 延長時間。回去之前會換人嗎？",
+          "options": [
+            {
+              "text": "不會，lazy 要等下一個 tick 才算數",
+              "misconception": "以為 lazy 旗標只有 tick 會處理",
+              "why": "tick 是另一個會處理它的時機。這裡會先經過回 user 前的檢查。"
+            },
+            {
+              "text": "不會，要先升級成立即旗標才行",
+              "misconception": "以為只有立即旗標會讓人讓出",
+              "why": "在這個檢查點，兩種旗標寫在同一個 if 裡，不需要先升級。"
+            },
+            {
+              "text": "會，但要等 user 程式自己檢查旗標",
+              "misconception": "以為 user 程式會去看旗標",
+              "why": "user 程式不會檢查。檢查是 kernel 在回去之前做的。"
+            },
+            {
+              "text": "會，回 user 前兩種旗標都會檢查",
+              "correct": true,
+              "why": "迴圈把兩種旗標一視同仁，任一個成立就呼叫 `schedule()`。這時也不持有 kernel 鎖，很安全。"
+            }
+          ],
+          "evidence": [
+            "從系統呼叫、中斷、例外回 user 之前。這時不持有任何 kernel 鎖。迴圈把兩種旗標一視同仁"
+          ]
+        },
+        {
+          "id": "s2-c2",
+          "q": "一個 user 程式一直在算數學，完全不做系統呼叫，也沒有用 rseq。這時 tick 中斷進來，在中斷裡替它立起 lazy 旗標。它最快什麼時候讓出 CPU？",
+          "options": [
+            {
+              "text": "等它下一次做系統呼叫的時候",
+              "misconception": "以為只有系統呼叫會經過檢查點",
+              "why": "中斷也會打斷 user 程式，處理完同樣要回 user，也會經過檢查。"
+            },
+            {
+              "text": "這次中斷要返回 user 之前",
+              "correct": true,
+              "why": "中斷返回 user 也會走同一個檢查迴圈。旗標已經立起，回去之前就會呼叫 `schedule()`。"
+            },
+            {
+              "text": "在中斷處理函式裡面，立完就換",
+              "misconception": "把立旗標和切換當成同一步",
+              "why": "中斷處理函式只立旗標。切換要等處理完、準備回 user 的時候。"
+            },
+            {
+              "text": "等下一個 tick 把旗標升級之後",
+              "misconception": "把留在 kernel 裡的情況套到這裡",
+              "why": "升級是給一直沒回 user 的 task 用的。這次中斷一結束就要回 user 了。"
+            }
+          ],
+          "evidence": [
+            "從系統呼叫、中斷、例外回 user 之前。這時不持有任何 kernel 鎖。迴圈把兩種旗標一視同仁"
+          ]
+        }
+      ],
+      "reteach": "想像大樓只有一個出口，保全站在那裡看每個人的識別證。你自己不用記得去看有沒有貼紙，他會替你看。他看到識別證上貼了貼紙，不管哪種顏色，都請你先到旁邊等。比喻到這裡為止：真的離開大樓就結束了，而 task 之後還會被挑中，再回到 user。哪些情況會走到這個出口，請回頭看這一節的第一段。",
+      "deeper": {
+        "q": "為什麼回 user 之前是安全的切換點？",
+        "a": "這時 kernel 的工作已經做完，不持有任何 kernel 鎖。換到別的 task，不會有人因為等它手上的鎖而卡住。"
+      }
+    },
+    {
+      "n": 3,
+      "title": "在 kernel 裡也能被搶走",
+      "probe": {
+        "id": "s3-probe",
+        "q": "一段 kernel 程式做到一半，被換下，之後改在別顆 CPU 上接著跑。你猜哪一種資料最可能因此出錯？",
+        "options": [
+          {
+            "text": "它放在自己堆疊上的區域變數",
+            "level": "misconception",
+            "reply": "堆疊跟著 task 走，換到別顆 CPU 還是同一份。再想想哪種資料是跟著 CPU 走的。"
+          },
+          {
+            "text": "它剛讀出來的某個全域設定值",
+            "level": "partial",
+            "reply": "這個值可能變舊，不過就算不換 CPU 也會。再想想哪種資料是跟著 CPU 走的。"
+          },
+          {
+            "text": "它正在改的、每顆 CPU 各一份的資料",
+            "level": "solid",
+            "reply": "對，前半段和後半段會用到不同 CPU 的資料。往下讀時留意：kernel 用什麼數字記住「現在不能切」？"
+          },
+          {
+            "text": "不確定",
+            "level": "unsure",
+            "reply": "先想一個小問題：你在一號櫃台填表填到一半，被帶到二號櫃台，桌上的表格還是同一張嗎？"
+          }
+        ],
+        "evidence": [
+          "kernel 裡隨時切換會破壞 per-CPU 資料、讓拿著鎖的人睡著。"
+        ]
+      },
+      "confirm": [
+        {
+          "id": "s3-c1",
+          "q": "arm64，full 模式，不是 PREEMPT_RT。一個 task 在 kernel 裡拿著一把 spinlock，中斷開著，此時被立起立即旗標。最早什麼時候會換人？",
+          "options": [
+            {
+              "text": "旗標立起的那次中斷結束，要返回 kernel 時",
+              "misconception": "以為立即旗標不管手上有沒有鎖",
+              "why": "那時 preempt_count 不是 0，代表不能切，所以中斷返回時不會換人。"
+            },
+            {
+              "text": "放開這把 spinlock，計數回到 0 的時候",
+              "correct": true,
+              "why": "放鎖時計數減到 0，而且有人要求立即重排，整個字變成 0，就呼叫 `preempt_schedule()`。"
+            },
+            {
+              "text": "要等這個 task 做完系統呼叫，回到 user 前",
+              "misconception": "以為 kernel 裡面都不能被搶佔",
+              "why": "回 user 前是一個檢查點，但不是唯一的。kernel 裡也有會檢查的地方。"
+            },
+            {
+              "text": "要等下一個 tick 進來，再檢查一次的時候",
+              "misconception": "以為只有 tick 才會重新檢查旗標",
+              "why": "不用等 tick。`preempt_enable()` 這類動作在減計數時就會順便檢查。"
+            }
+          ],
+          "evidence": [
+            "每個 task 有 preempt_count：拿 spinlock、關搶佔、進中斷都會加。0 才能切。",
+            "preempt_enable() 把深度減 1，結果整個字是 0 就呼叫 preempt_schedule()。"
+          ]
+        },
+        {
+          "id": "s3-c2",
+          "q": "arm64，full 模式，不是 PREEMPT_RT。一個 task 在 kernel 裡先後拿了兩把 spinlock，立即旗標已經立起。它現在放開其中一把，會立刻換人嗎？",
+          "options": [
+            {
+              "text": "會，立即旗標已經立起",
+              "misconception": "以為有要求就會換，不看能不能切",
+              "why": "旗標只回答「要不要換」。能不能切，還要看計數。"
+            },
+            {
+              "text": "會，放鎖時計數就會歸零",
+              "misconception": "以為計數只有開和關兩種狀態",
+              "why": "每拿一把就加 1，兩把就是 2。放開一把只會減 1。"
+            },
+            {
+              "text": "不會，還剩一把，計數是 1",
+              "correct": true,
+              "why": "計數從 2 變成 1，還不是 0，整個字也不是 0。要等第二把也放開。"
+            },
+            {
+              "text": "不會，放鎖時不檢查旗標",
+              "misconception": "以為只有中斷返回時才會檢查",
+              "why": "放鎖減計數時就會檢查。這次不換，是因為減完之後還不是 0。"
+            }
+          ],
+          "evidence": [
+            "拿 spinlock、關搶佔、進中斷都會加。0 才能切。",
+            "count 大於 1 時和 1 一樣，不能切。"
+          ]
+        }
+      ],
+      "reteach": "想像房間門上掛著「請勿打擾」的牌子，門外來了一個很急的人。他看到牌子，就先不進去。裡面的人做完事、收起牌子時，會順便看一眼門外有沒有人在等，有就馬上讓他進來，不用等到下班，也不用等巡邏的人經過。比喻到這裡為止：kernel 不用另外走到門外看，兩件事記在同一個字裡。",
+      "deeper": {
+        "q": "為什麼 need_resched 要反過來存，用 0 表示「要換」？",
+        "a": "計數是 0 表示可以切。如果「要換」也用 0 表示，兩個條件都成立時，整個 64 位元字剛好等於 0，一次比較就能判斷。"
+      }
+    },
+    {
+      "n": 4,
+      "title": "讓一般 task 之間少打斷一點",
+      "probe": {
+        "id": "s4-probe",
+        "q": "一個一般 task 拿著 mutex，做到一半被另一個一般 task 搶走 CPU。你猜除了它自己，最可能還有誰會受影響？",
+        "options": [
+          {
+            "text": "沒有別人，被換下時 mutex 會自動放開",
+            "level": "misconception",
+            "reply": "被換下時 mutex 還在它手上，不會自動放開。往下看這會拖到誰。"
+          },
+          {
+            "text": "也在等這把 mutex 的 task，會一起被拖慢",
+            "level": "solid",
+            "reply": "對，拿鎖的人沒上場，等鎖的人也動不了。往下讀時留意：kernel 對哪一種 task 比較客氣，又客氣到什麼時候？"
+          },
+          {
+            "text": "同一顆 CPU 上所有的 task，都會變慢",
+            "level": "partial",
+            "reply": "切換有成本，但影響不大。再想想這個 task 手上拿著什麼，誰需要它。"
+          },
+          {
+            "text": "不確定",
+            "level": "unsure",
+            "reply": "先想一個小問題：有人拿著唯一的鑰匙，走到一半被叫去開會，誰會卡在門口？"
+          }
+        ],
+        "evidence": [
+          "一個拿著 mutex 的 task 常被同類打斷，別人搶同一把鎖時就要陪著等。"
+        ]
+      },
+      "confirm": [
+        {
+          "id": "s4-c1",
+          "q": "lazy 模式。一般 task 甲在 kernel 裡做很久的工作，沒拿 spinlock、沒關搶佔，也不會回 user。中斷喚醒一般 task 乙，並判定乙該搶。甲什麼時候會被換下？",
+          "options": [
+            {
+              "text": "這次中斷一結束，回到 kernel 之前",
+              "misconception": "把 full 模式的行為套到 lazy 模式",
+              "why": "lazy 模式立的是 lazy 旗標，中斷返回 kernel 時不看它。"
+            },
+            {
+              "text": "要等甲把整個系統呼叫做完才會換",
+              "misconception": "以為 lazy 旗標只在回 user 時處理",
+              "why": "回 user 是其中一個時機。甲一直不回去，還有另一個時機會先到。"
+            },
+            {
+              "text": "甲會一直跑，直到它自己去睡覺為止",
+              "misconception": "以為 lazy 的要求可以無限拖延",
+              "why": "lazy 有時限，不會一直拖下去。"
+            },
+            {
+              "text": "下一個 tick 把旗標升級成立即以後",
+              "correct": true,
+              "why": "tick 看到 lazy 旗標還在，就改立立即旗標。這次中斷返回 kernel 時，甲就會被換下。"
+            }
+          ],
+          "evidence": [
+            "lazy 不會無限拖延。下一個 tick 看到 lazy 旗標還在，就升級成立即",
+            "lazy 旗標在那裡不算數，要等 A 回 user，或等下一個 tick 升級旗標，看哪個先到。"
+          ]
+        },
+        {
+          "id": "s4-c2",
+          "q": "lazy 模式。一般 task 甲在 kernel 裡做很久的工作，沒拿 spinlock、沒關搶佔、中斷也開著。這次中斷喚醒的是一個 SCHED_FIFO task，綁在同一顆 CPU。甲什麼時候會被換下？",
+          "options": [
+            {
+              "text": "這次中斷結束，返回 kernel 之前就換",
+              "correct": true,
+              "why": "喚醒較高類別時立的是立即旗標，和模式無關。中斷返回 kernel 時看到它，就會換人。"
+            },
+            {
+              "text": "等下一個 tick，把旗標升級以後才換",
+              "misconception": "以為 lazy 模式下，所有重排要求都會延後",
+              "why": "延後的只有一般 task 之間的互搶。高類別喚醒時，用的是另一種旗標。"
+            },
+            {
+              "text": "甲要回到 user 之前，才會檢查並換人",
+              "misconception": "以為 lazy 模式的 kernel 程式都不能被搶佔",
+              "why": "lazy 模式的 kernel 程式仍然可以被搶佔，只是一般 task 之間比較客氣。"
+            },
+            {
+              "text": "甲的時間片用完時，才會換成 FIFO task",
+              "misconception": "以為跨類別時也要等時間片",
+              "why": "類別高的先跑，不用等一般 task 用完它的份。"
+            }
+          ],
+          "evidence": [
+            "RT/DL 喚醒搶 fair | 立刻 | 立刻 | 立刻",
+            "RT task 醒來搶 A 時，兩種模式都走第一列。"
+          ]
+        }
+      ],
+      "reteach": "想像辦公室有兩種便條紙，紅色和黃色。看到黃色的，可以先做完手上這一段，但主管每隔固定時間會巡一次，看到黃色的還貼著，就換成紅色的。這樣平常比較少被打斷，事情也不會無限拖下去。比喻到這裡為止：哪一種要求用哪個顏色，由排程類別和目前的模式決定。",
+      "deeper": {
+        "q": "開機時印出 full，但 Kconfig 選單的預設是 lazy。這兩件事矛盾嗎？",
+        "a": "不矛盾。選單預設只在沒有人指定時才有用。這個 build 以 defconfig 為底，裡面明寫了 CONFIG_PREEMPT=y，所以是 full。要看手上那份 .config，不能只看選單預設。"
+      }
+    },
+    {
+      "n": 5,
+      "title": "寫 kernel 迴圈時別靠舊招",
+      "probe": {
+        "id": "s5-probe",
+        "q": "你寫的驅動裡有一段很長的迴圈，平常測試都正常。你猜在哪種情況下，才最容易發現它擋住了別人？",
+        "options": [
+          {
+            "text": "有即時 task 在同一顆 CPU 上等著要跑時",
+            "level": "solid",
+            "reply": "對，平常沒有人急著要這顆 CPU，就看不出來。往下讀時留意：哪些寫法真的會擋住它？"
+          },
+          {
+            "text": "迴圈做完以後，檢查算出來的結果時",
+            "level": "misconception",
+            "reply": "擋住別人不會讓結果算錯，只會讓別人等比較久。往下看哪些寫法會擋住別人。"
+          },
+          {
+            "text": "整台機器的平均負載變得很高的時候",
+            "level": "partial",
+            "reply": "忙的時候確實比較容易遇到，但平均值看不出是誰在等。再想想誰最怕多等幾毫秒。"
+          },
+          {
+            "text": "不確定",
+            "level": "unsure",
+            "reply": "先想一個小問題：你把車停在消防通道上，什麼時候才會有人發現這是個問題？"
+          }
+        ],
+        "evidence": [
+          "臨界區要短；per-CPU 存取要明確保護。",
+          "迴圈能否讓出，靠的是上面的旗標機制"
+        ]
+      },
+      "confirm": [
+        {
+          "id": "s5-c1",
+          "q": "arm64，lazy 模式。某個驅動有一段長迴圈，不拿鎖、不關中斷，每圈呼叫一次 `cond_resched()`。如果把這個呼叫刪掉，讓出 CPU 的情況會怎麼變？",
+          "options": [
+            {
+              "text": "迴圈會一直占住 CPU，直到做完為止",
+              "misconception": "以為 kernel 迴圈要主動讓出，別人才進得來",
+              "why": "這個 kernel 可以搶佔。有立即要求，或 lazy 旗標被 tick 升級後，迴圈就會被換下。"
+            },
+            {
+              "text": "會變慢，因為要等迴圈回到 user 才讓出",
+              "misconception": "以為可搶佔的 kernel 仍然只在回 user 時換",
+              "why": "kernel 裡也有檢查點，例如中斷返回 kernel 時，不必等到回 user。"
+            },
+            {
+              "text": "幾乎沒差，本來就是靠旗標機制讓出",
+              "correct": true,
+              "why": "在 arm64 的這兩種模型裡，`_cond_resched()` 只回傳 0。真正讓迴圈讓出的，是旗標和檢查點。"
+            },
+            {
+              "text": "只有即時 task 進得來，一般的要等迴圈做完",
+              "misconception": "以為 lazy 模式會讓一般 task 無限等待",
+              "why": "一般 task 的要求最晚到下一個 tick 會升級成立即旗標，不用等迴圈做完。"
+            }
+          ],
+          "evidence": [
+            "_cond_resched() 回傳 0，什麼都不做。",
+            "迴圈能否讓出，靠的是上面的旗標機制"
+          ]
+        },
+        {
+          "id": "s5-c2",
+          "q": "arm64，不是 PREEMPT_RT。一段迴圈從頭到尾拿著同一把 spinlock，要跑 5 ms，害得同一顆 CPU 上的即時 task 等太久。哪一種改法真的有用？",
+          "options": [
+            {
+              "text": "在迴圈裡每一圈都加上 `cond_resched()`",
+              "misconception": "以為 cond_resched() 在拿著鎖時也能讓出",
+              "why": "它在這裡什麼都不做，而且拿著 spinlock 本來就不能切換。"
+            },
+            {
+              "text": "把工作切成小段，每段之間先放開鎖",
+              "correct": true,
+              "why": "放開鎖時計數回到 0，就有機會換人。臨界區變短，即時 task 等的時間也跟著變短。"
+            },
+            {
+              "text": "開機參數改成 full，讓重排要求都變立即",
+              "misconception": "以為 full 模式能搶走拿著 spinlock 的人",
+              "why": "旗標變成立即也沒用。拿著 spinlock 時計數不是 0，兩種模式都要等放開。"
+            },
+            {
+              "text": "把即時 task 的優先權再調高，讓它先跑",
+              "misconception": "以為優先權夠高，就能無視計數",
+              "why": "優先權決定該換成誰，不決定現在能不能切。鎖沒放開之前都不能切。"
+            }
+          ],
+          "evidence": [
+            "持 spinlock 或 preempt_disable() | 放開前不能搶 | 放開前不能搶",
+            "臨界區要短；per-CPU 存取要明確保護。"
+          ]
+        }
+      ],
+      "reteach": "想像你在單線道上開車，後面的救護車要過。平常它一鳴笛，你在下一個路口就會被引導讓開，不用自己每隔一段路停下來看。如果你正在一座窄橋上，鳴笛再大聲也讓不開。比喻到這裡為止：窄橋對應到迴圈的哪些情況，請回頭看這一節的表格。",
+      "deeper": {
+        "q": "在可搶佔的 kernel 程式裡，先讀 `smp_processor_id()`，下一行再用這個編號存取 per-CPU 資料，哪裡危險？",
+        "a": "兩行之間可能被換下，之後在另一顆 CPU 上繼續跑。編號就過期了，會改到別顆 CPU 的資料。可以用 `get_cpu()` 和 `put_cpu()` 包起來，中間就不會被換走。"
+      }
+    },
+    {
+      "n": 6,
+      "title": "用追蹤事件看一次喚醒到切換",
+      "probe": {
+        "id": "s6-probe",
+        "q": "想知道一個 task 醒來後等了多久才上場。如果用 GDB 把機器停下來，一步一步看，你覺得量到的時間可信嗎？",
+        "options": [
+          {
+            "text": "可信，停下來看得最清楚，也最準確",
+            "level": "misconception",
+            "reply": "看得清楚不代表時間準。每停一次，原本的先後和間隔就可能改變。往下看另一種方法。"
+          },
+          {
+            "text": "可信，只要停的次數不多就沒有影響",
+            "level": "partial",
+            "reply": "次數少，影響會小一點，但只要停過，那一段的時間就不能用了。往下看另一種方法。"
+          },
+          {
+            "text": "不可信，停下來就打亂了原本的節奏",
+            "level": "solid",
+            "reply": "對，要讓機器照常跑，同時留下紀錄。往下讀時留意：換人的紀錄裡，還藏著前一個 task 是怎麼被換下的。"
+          },
+          {
+            "text": "不確定",
+            "level": "unsure",
+            "reply": "先想一個小問題：要量一個人跑一百公尺多快，可以每跑十公尺就叫他停下來問話嗎？"
+          }
+        ],
+        "evidence": [
+          "ftrace 的 sched_waking 和 sched_switch 事件夠用。"
+        ]
+      },
+      "confirm": [
+        {
+          "id": "s6-c1",
+          "q": "對照這一節追蹤輸出的第二行：`sched_switch` 的 prev_comm 是 sh，prev_state 是 R，下一個是 sleep。照這一節的說明，sh 是怎麼被換下的？",
+          "options": [
+            {
+              "text": "它去睡覺了，正在等別的事件把它叫醒",
+              "misconception": "把 R 當成睡眠狀態",
+              "why": "R 代表仍然可以跑。它沒有要睡，只是把 CPU 讓給 sleep。"
+            },
+            {
+              "text": "它在 kernel 裡面執行到一半時被搶走了",
+              "misconception": "以為可以跑卻被換下，就是在 kernel 裡被搶",
+              "why": "在 kernel 裡被搶走時，狀態欄的寫法會和這一行不同。看看第三行。"
+            },
+            {
+              "text": "它的程式已經跑完，正在結束自己",
+              "misconception": "以為換下來就代表程式結束",
+              "why": "sh 跑的是空轉迴圈，第三行又換回它，可見它還沒結束。"
+            },
+            {
+              "text": "它在回 user 之前讓出，而且仍然可以跑",
+              "correct": true,
+              "why": "R 表示它仍然可跑。旗標立起後，它在回 user 前經由 `schedule()` 讓出。"
+            }
+          ],
+          "evidence": [
+            "第二行 sh 狀態是 R：它在回 user 前經由 schedule() 讓出。"
+          ]
+        },
+        {
+          "id": "s6-c2",
+          "q": "你懷疑某個驅動的 kthread 常常在 kernel 裡工作到一半被別人搶走。要在 `sched_switch` 的輸出裡找證據，應該找哪一種紀錄？",
+          "options": [
+            {
+              "text": "prev_comm 是它，狀態是 R 加上加號",
+              "correct": true,
+              "why": "prev 是被換下的那一個。加號表示它經由搶佔被換下，也就是在 kernel 裡工作到一半。"
+            },
+            {
+              "text": "next_comm 是它，前一個的狀態有加號",
+              "misconception": "把換上來和換下去的欄位弄反",
+              "why": "這種紀錄說的是別人被搶走，換成它上場。要看它被換下，得看 prev 那一邊。"
+            },
+            {
+              "text": "prev_comm 是它，狀態是沒有加號的 R",
+              "misconception": "把主動經過 schedule() 的情況當成被搶",
+              "why": "沒有加號，表示它是自己經由 `schedule()` 換下的，不是在 kernel 裡被搶走。"
+            },
+            {
+              "text": "next_comm 是它，前面還有一筆喚醒紀錄",
+              "misconception": "把量等待時間的方法套到這裡",
+              "why": "這樣找到的是它醒來後上場的過程，可以算等了多久，但看不出它怎麼被換下。"
+            }
+          ],
+          "evidence": [
+            "第三行 R+ 的加號表示經由搶佔（SM_PREEMPT）被換下：sleep 當時在 kernel 裡。"
+          ]
+        }
+      ],
+      "reteach": "想像一本會議室的交接紀錄。每一筆都寫著誰離開、誰進來，離開的人還要註記自己的狀態：事情還沒做完，或是在等人。被請出去的人，註記的寫法和自己走出來的人不一樣。看懂一筆紀錄，先分清誰離開、誰進來，再看離開那個人的註記。比喻到這裡為止：真正的寫法，請看追蹤輸出的第二行和第三行。",
+      "deeper": {
+        "q": "被搶佔的 task，`__state` 可能已經不是 RUNNING，為什麼追蹤事件仍然顯示成 R 加上加號？",
+        "a": "搶佔時不看 task 的狀態，也不會把它移出 runqueue，所以它仍然算可以跑。如果照 `__state` 印成睡眠，讀的人就會以為它是自己去睡的。"
+      }
+    }
+  ]
+}
