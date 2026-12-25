@@ -15,14 +15,26 @@ P.chapter({ series: C.series, n: 1 })
 .p('每個位址空間有一個 <code>struct mm_struct</code>。同一行程的所有執行緒共用它。這一章會一直回到下面幾個欄位：')
 .code({ file: MT, fn: 'struct mm_struct {', from: 'struct maple_tree mm_mt;', to: 'struct rw_semaphore mmap_lock;', title: 'struct mm_struct（節錄）',
   skip: [['unsigned long mmap_base;', '#endif', 1232, 1239], ...C.comments(MT, 'struct maple_tree mm_mt;', 'struct rw_semaphore mmap_lock;', 1231), ['#ifdef CONFIG_MEMBARRIER', '#endif', 1242, 1251], ['/* MM CID related storage */', 'atomic_long_t pgtables_bytes;', 1264, 1270]],
-  focus: { mt: { has: 'struct maple_tree mm_mt;', refs: ['f-mt'] }, pgd: { has: 'pgd_t * pgd;', refs: ['f-pgd'] }, cnt: { has: 'int map_count;', refs: ['f-mt'] }, lk: { has: 'struct rw_semaphore mmap_lock;', refs: ['f-lock'] } } })
-.p(`${r('f-mt', '<code>mm_mt</code>')} 是一棵 maple tree，裝著所有 VMA（virtual memory area，一段屬性相同的虛擬位址）。${r('f-pgd', '<code>pgd</code>')} 是 page table 的根，硬體查的是它。兩者記的東西不同：<b>VMA 記「應該是什麼」，page table 記「現在是什麼」。</b>`)
-.fig({ type: 'struct', id: 'mm', name: '一個位址空間的兩本帳', fields: [
-    { id: 'f-mt', name: 'mm_mt', type: 'maple_tree', note: '意圖：每段區間的權限和來源', cls: 'hot' },
-    { id: 'f-pgd', name: 'pgd', type: 'pgd_t *', note: '現況：硬體實際查的翻譯', cls: 'data' },
-    { id: 'f-lock', name: 'mmap_lock', type: 'rw_semaphore', note: '改「意圖」時要拿寫鎖', cls: 'meta' } ],
-  caption: 'page fault 就是這兩本帳對不上的時刻。' })
-.aside('<p>課本和舊書會說 VMA 用「串列加紅黑樹」管理。這棵樹在 7.4 是 maple tree，串列已經拿掉。maple tree 本身在 Ch2 第 5 回講過。</p><p><code>mm_struct</code> 有兩個參考計數。<code>mm_users</code> 是「有幾個人在用這個位址空間」。<code>mm_count</code> 是「這個結構還能不能釋放」。核心執行緒借用別人的 page table 時只加後者。</p>', { kind: 'deep' })
+  focus: { mt: { has: 'struct maple_tree mm_mt;', refs: ['mm-vma'] }, pgd: { has: 'pgd_t * pgd;', refs: ['mm-p0'] }, cnt: { has: 'int map_count;', refs: ['mm-vma'] }, lk: 'struct rw_semaphore mmap_lock;' } })
+.p(`${r('mm-vma', '<code>mm_mt</code>')} 是一棵 maple tree，裝著所有 VMA（virtual memory area，一段屬性相同的虛擬位址）。${r('mm-p0', '<code>pgd</code>')} 是 page table 的根，硬體查的是它。兩者記的東西不同：<b>VMA 記「應該是什麼」，page table 記「現在是什麼」。</b>`)
+.p('看後面四頁：PTE 同樣是空的，結果卻不一樣。')
+.fig({ type: 'tree', id: 'mm', title: '同樣是空的 PTE，要看 VMA 才知道合不合法', alt: '五個頁的位址，前四頁在 VMA 裡。第一頁已有 PTE，直接用；二到四頁 PTE 是空的但在 VMA 裡，碰到就補一頁；第五頁不在 VMA 裡，收到 SIGSEGV', width: 390, height: 312, legend: '只畫 5 頁。假設存取種類符合 VMA 的權限，而且第 5 頁不在堆疊下方（堆疊可以往下長）。', hot: ['a1', 'a2', 'a3', 'a4'], caption: 'page table 沒有翻譯，就會缺頁。這時才去查 VMA，決定補一頁還是送 SIGSEGV。',
+  items: {
+    l1: { shape: 'text', x: 12, y: 16, label: 'VMA：這段位址應該是什麼', size: 14, anchor: 'start' },
+    vma: { shape: 'bar', x: 12, y: 44, w: 288, h: 32, label: '可讀可寫，內容是全零', tone: 'accent' },
+    hole: { shape: 'bar', x: 308, y: 44, w: 70, h: 32, label: '沒有', tone: 'mute' },
+    l2: { shape: 'text', x: 12, y: 88, label: 'page table：現在有什麼', size: 14, anchor: 'start' },
+    p0: { shape: 'box', x: 45, y: 122, w: 66, h: 42, label: '有', tone: 'ok' },
+    p1: { shape: 'box', x: 119, y: 122, w: 66, h: 42, label: '空', tone: 'mute' },
+    p2: { shape: 'box', x: 193, y: 122, w: 66, h: 42, label: '空', tone: 'mute' },
+    p3: { shape: 'box', x: 267, y: 122, w: 66, h: 42, label: '空', tone: 'mute' },
+    p4: { shape: 'box', x: 343, y: 122, w: 66, h: 42, label: '空', tone: 'mute' },
+    l3: { shape: 'text', x: 12, y: 292, label: '最下面一排：程式這時存取的結果', size: 14, anchor: 'start' },
+    r0: { shape: 'box', x: 45, y: 242, w: 66, h: 60, label: '直接用', tone: 'ok' },
+    r1: { shape: 'box', x: 193, y: 242, w: 214, h: 60, label: '缺頁', tone: 'accent', sub: '碰到哪一頁，補哪一頁' },
+    r4: { shape: 'box', x: 343, y: 242, w: 66, h: 60, label: '收到', sub: 'SIGSEGV', tone: 'red' } },
+  edges: { a0: { from: 'p0', to: 'r0' }, a1: { from: 'p1', to: 'r1' }, a2: { from: 'p2', to: 'r1' }, a3: { from: 'p3', to: 'r1' }, a4: { from: 'p4', to: 'r4' } } })
+.aside('<p>課本和舊書會說 VMA 用「串列加紅黑樹」管理。這棵樹在 7.4 是 maple tree，串列已經拿掉。maple tree 本身在 Ch2 第 5 回講過。</p><p><code>mm_struct</code> 有兩個引用計數。<code>mm_users</code> 是「有幾個人在用這個位址空間」。<code>mm_count</code> 是「這個結構還能不能釋放」。核心執行緒借用別人的 page table 時只加後者。</p>', { kind: 'deep' })
 .conclude('合法性記在 VMA 樹裡，不在 page table 裡。', { proof: '下面第三節量到：有 64 頁大小的合法區間，RSS 是 0 kB。' })
 
 .section('讓一段區間帶著自己的規則', {
@@ -70,14 +82,26 @@ P.chapter({ series: C.series, n: 1 })
   problem: '<code>mprotect</code> 可能只改區間中間的 16 頁。一個 VMA 只有一份 <code>vm_flags</code>。反過來，程式反覆 <code>mmap</code> 相鄰小塊時，若每次都開新 VMA，樹會長得很快。' })
 .p('解法是「改之前切開，改完嘗試併回」。能不能併，先看兩邊是不是同一種東西：')
 .code({ file: VMA, fn: 'static inline bool is_mergeable_vma(struct vma_merge_struct *vmg, bool merge_next)', focus: {
-    pol: 'if (!mpol_equal(vmg->policy, vma_policy(vma)))', fl: { has: 'if (!vma_flags_empty(&diff))', refs: ['s-b'] }, file: 'if (vma->vm_file != vmg->file)', uf: 'if (!is_mergeable_vm_userfaultfd_ctx(vma, vmg->uffd_ctx))' } })
+    pol: 'if (!mpol_equal(vmg->policy, vma_policy(vma)))', fl: { has: 'if (!vma_flags_empty(&diff))', refs: ['split-b2'] }, file: 'if (vma->vm_file != vmg->file)', uf: 'if (!is_mergeable_vm_userfaultfd_ctx(vma, vmg->uffd_ctx))' } })
 .p('flags、檔案、NUMA policy、名字都要一樣。呼叫端另外檢查位址相鄰、檔案位移連續，以及 <code>anon_vma</code> 能否共用。實測同一塊區域的四個時刻：')
 .p('<pre>ch12 vma after mmap: [0..256 rw-p] count=1\nch12 vma after mprotect: [0..64 rw-p] [64..128 r--p] [128..256 rw-p] count=3\nch12 vma mprotect back: [0..256 rw-p] count=1\nch12 vma after munmap: [0..64 rw-p] [128..256 rw-p] count=2</pre>')
-.fig({ type: 'memory', id: 'split', title: '同一段 256 KiB 的 VMA 切分', states: [
-    { name: 'mmap', note: '一個 VMA。', regions: [ { id: 's-a', label: 'rw-p', sub: '0..256 KiB', w: 16, cls: 'data' } ], ptrs: [], spans: [] },
-    { name: 'mprotect 中段', note: '切成三個。中間那個的 flags 不同。', regions: [ { id: 's-a', label: 'rw-p', sub: '0..64', w: 4, cls: 'data' }, { id: 's-b', label: 'r--p', sub: '64..128', w: 4, cls: 'hot' }, { id: 's-c', label: 'rw-p', sub: '128..256', w: 8, cls: 'data' } ], ptrs: [], spans: [] },
-    { name: '改回 rw', note: 'flags 又一致，併成一個。', regions: [ { id: 's-a', label: 'rw-p', sub: '0..256 KiB', w: 16, cls: 'data' } ], ptrs: [], spans: [] },
-    { name: 'munmap 中段', note: '中間變成洞。兩邊不相鄰，不能併。', regions: [ { id: 's-a', label: 'rw-p', sub: '0..64', w: 4, cls: 'data' }, { id: 's-b', label: '洞', sub: '64..128', w: 4, cls: 'dim' }, { id: 's-c', label: 'rw-p', sub: '128..256', w: 8, cls: 'data' } ], ptrs: [], spans: [] } ] })
+.p('由上往下看，VMA 在哪裡切開，又在什麼時候併回：')
+.fig({ type: 'timeline', id: 'split', title: '權限不同就切開，又相同就併回', alt: '同一段 256 KiB 的四個時刻：一個 VMA、切成三個、併回一個、挖洞後剩兩個', width: 390, height: 284, legend: '寬度照大小，單位 KiB。四列由上往下是先後順序。', hot: ['b2', 'd2'],
+  items: {
+    l1: { shape: 'text', x: 12, y: 16, label: 'mmap：1 個 VMA', size: 14, anchor: 'start' },
+    a: { shape: 'bar', x: 16, y: 46, w: 358, h: 28, label: 'rw-p 0–256', tone: 'accent' },
+    l2: { shape: 'text', x: 12, y: 86, label: 'mprotect 中段：3 個', size: 14, anchor: 'start' },
+    b1: { shape: 'bar', x: 16, y: 116, w: 87.5, h: 28, label: 'rw-p', tone: 'accent' },
+    b2: { shape: 'bar', x: 105.5, y: 116, w: 87.5, h: 28, label: 'r--p', tone: 'warn' },
+    b3: { shape: 'bar', x: 195, y: 116, w: 179, h: 28, label: 'rw-p', tone: 'accent' },
+    l3: { shape: 'text', x: 12, y: 156, label: '改回 rw-p：1 個', size: 14, anchor: 'start' },
+    c: { shape: 'bar', x: 16, y: 186, w: 358, h: 28, label: 'rw-p 0–256', tone: 'accent' },
+    l4: { shape: 'text', x: 12, y: 226, label: 'munmap 中段：2 個', size: 14, anchor: 'start' },
+    d1: { shape: 'bar', x: 16, y: 256, w: 87.5, h: 28, label: 'rw-p', tone: 'accent' },
+    d2: { shape: 'bar', x: 105.5, y: 256, w: 87.5, h: 28, label: '洞', tone: 'mute' },
+    d3: { shape: 'bar', x: 195, y: 256, w: 179, h: 28, label: 'rw-p', tone: 'accent' } },
+  edges: {} })
+.p('最後一列的兩邊權限相同，但中間隔著洞，位址不相鄰，所以不能併。')
 .p('對寫 kernel code 的人，這裡的後果是：<b>VMA 指標不能跨過放鎖保存</b>。放掉鎖之後，別的執行緒可以把它切開、併掉、釋放。重新拿鎖就要重新查。')
 .aside('<p>VMA 數量有上限。<code>mm/util.c</code> 的 <code>sysctl_max_map_count</code> 預設是 <code>DEFAULT_MAX_MAP_COUNT</code>（<code>USHRT_MAX</code> 減一個保留量）。大量交錯的 <code>mprotect</code> 會撞到它，得到 <code>ENOMEM</code>。</p>', { kind: 'deep' })
 .conclude('<b>手法：維持「一個物件內部屬性一致」的不變量，靠切割和合併，不靠在物件裡記例外清單。</b>', { proof: 'VMA 數依序是 1、3、1、2。', cite: ['mm/util.c', 'int sysctl_max_map_count __read_mostly = DEFAULT_MAX_MAP_COUNT;'] })
@@ -85,17 +109,30 @@ P.chapter({ series: C.series, n: 1 })
 .section('讓改帳的人和查帳的人不打架', {
   goal: '有執行緒在改 VMA 時，其他執行緒不會看到改一半的區間。',
   problem: '查 VMA 的人很多（每次缺頁），改 VMA 的人少（<code>mmap</code>、<code>munmap</code>、<code>mprotect</code>）。全部用一把鎖很簡單，但一個慢的 <code>mmap</code> 會擋住所有缺頁。' })
-.p('寫的一方要拿兩層鎖。第一層是整個位址空間的 <code>mmap_lock</code> 寫鎖，拿到時順便把一個序號加一：')
-.code({ file: LK, fn: 'static inline void mmap_write_lock(struct mm_struct *mm)', focus: { d: { has: 'down_write(&mm->mmap_lock);', refs: ['w-1'] }, s: { has: 'mm_lock_seqcount_begin(mm);', refs: ['w-1'] } } })
+.p('寫的一方要拿兩層鎖。第一層是整個位址空間的 <code>mmap_lock</code> 寫鎖，拿到時順便把一個序號加一（下圖叫它「總號」）：')
+.code({ file: LK, fn: 'static inline void mmap_write_lock(struct mm_struct *mm)', focus: { d: { has: 'down_write(&mm->mmap_lock);', refs: ['wl-mm'] }, s: { has: 'mm_lock_seqcount_begin(mm);', refs: ['wl-mm'] } } })
 .p('第二層是「這一個 VMA」。改哪個 VMA，就先對它呼叫 <code>vma_start_write()</code>：它等手上的讀者離開，再把目前的序號抄進 <code>vma-&gt;vm_lock_seq</code>。上一節的 <code>__mmap_new_vma()</code> 在插進樹之前就做了這件事。')
 .p('解鎖時不用一個一個還。序號再加一次，所有 VMA 的 <code>vm_lock_seq</code> 就全部對不上，寫鎖同時失效：')
-.code({ file: LK, fn: 'static inline void vma_end_write_all(struct mm_struct *mm)', skip: C.comments(LK, 'static inline void vma_end_write_all(', '__mm_reset_vma_seqcounts(mm);', 582), focus: { e: { has: 'mm_lock_seqcount_end(mm);', refs: ['w-3'] } } })
-.fig({ type: 'table', id: 'wl', cols: ['時刻', 'mm_lock_seq', 'VMA X 的 vm_lock_seq', 'X 被寫鎖住？'], rows: [
-    { id: 'w-0', cells: ['平常', '6', '4（舊值）', '否'] },
-    { id: 'w-1', cells: ['mmap_write_lock', '7（奇數）', '4', '否'] },
-    { id: 'w-2', cells: ['vma_start_write(X)', '7', '7', '是'], cls: 'hot' },
-    { id: 'w-3', cells: ['mmap_write_unlock', '8', '7', '否'], cls: 'ok' } ] })
-.p('表裡的數字是示意。規則是：<b>兩個序號相等而且是奇數，代表寫鎖中</b>。第 2 回的缺頁路徑就靠這個比較，不碰 <code>mmap_lock</code> 就知道能不能用這個 VMA。')
+.code({ file: LK, fn: 'static inline void vma_end_write_all(struct mm_struct *mm)', skip: C.comments(LK, 'static inline void vma_end_write_all(', '__mm_reset_vma_seqcounts(mm);', 582), focus: { e: { has: 'mm_lock_seqcount_end(mm);', refs: ['wl-mm'] } } })
+.p('下圖看號碼怎麼變。「總號」是 <code>mm_lock_seq</code>，「記著」的是每個 VMA 的 <code>vm_lock_seq</code>：')
+.fig({ type: 'anim', id: 'wl', title: '解鎖時總號加一，所有 VMA 的寫鎖一起失效', alt: '寫者把總號變成奇數，把總號抄進要改的 VMA 表示鎖住；解鎖時總號再加一，抄過的號碼全部對不上', width: 390, height: 262, legend: '號碼是舉例。鎖住的條件是兩個號碼相等，而且是奇數。程式碼節錄自 3 個函式，省略等讀者離開。', code: { cite: 'include/linux/mmap_lock.h', lines: ['mm_lock_seqcount_begin(mm);', '__vma_start_write(vma, TASK_UNINTERRUPTIBLE);', 'mm_lock_seqcount_end(mm);'] }, hidden: ['cx', 'cy'],
+  items: {
+    mm: { shape: 'box', x: 195, y: 52, w: 210, h: 56, label: '總號 6', sub: '整個位址空間一個' },
+    X: { shape: 'box', x: 70, y: 176, w: 108, h: 56, label: 'VMA X', sub: '記著 5' },
+    Y: { shape: 'box', x: 195, y: 176, w: 108, h: 56, label: 'VMA Y', sub: '記著 3' },
+    Z: { shape: 'box', x: 320, y: 176, w: 108, h: 56, label: 'VMA Z', sub: '記著 5' },
+    sx: { shape: 'text', x: 70, y: 226, label: '可用', size: 14, tone: 'ok' },
+    sy: { shape: 'text', x: 195, y: 226, label: '可用', size: 14, tone: 'ok' },
+    sz: { shape: 'text', x: 320, y: 226, label: '可用', size: 14, tone: 'ok' } },
+  edges: { cx: { from: 'mm', to: 'X', label: '抄' }, cy: { from: 'mm', to: 'Y', label: '抄' } },
+  steps: [
+    { say: '平常總號是偶數。每個 VMA 記著自己上次被鎖時的號碼，都是舊的。' },
+    { say: '寫者拿到 mmap 寫鎖，總號加一變成 7。還沒有任何 VMA 記著 7，所以都沒鎖住。', line: 0, set: { mm: { label: '總號 7', tone: 'warn' } }, hot: ['mm'] },
+    { say: '寫者要改 X，把總號抄進 X。兩個號碼相等，X 鎖住了。', line: 1, show: ['cx'], set: { X: { sub: '記著 7', tone: 'warn' }, sx: { label: '鎖住', tone: 'red' } }, hot: ['X', 'cx'] },
+    { say: '也要改 Y，再抄一次。沒有要改的 Z 不用動，別人照樣可以用它。', line: 1, hide: ['cx'], show: ['cy'], set: { Y: { sub: '記著 7', tone: 'warn' }, sy: { label: '鎖住', tone: 'red' } }, hot: ['Y', 'cy'] },
+    { say: '解鎖這些 VMA 只做一件事：總號加一變成 8。X 和 Y 記著的 7 同時對不上，兩個都解鎖了。', line: 2, hide: ['cy'], set: { mm: { label: '總號 8', tone: 'plain' }, X: { tone: 'plain' }, Y: { tone: 'plain' }, sx: { label: '可用', tone: 'ok' }, sy: { label: '可用', tone: 'ok' } }, hot: ['mm', 'sx', 'sy'] },
+    { say: '下一個寫者拿鎖，總號變成 9。留在 X、Y 的 7 仍然對不上，不用清掉。', line: 0, set: { mm: { label: '總號 9', tone: 'warn' } }, hot: ['mm'] } ] })
+.p('規則是：<b>兩個號碼相等而且是奇數，代表寫鎖中</b>。第 2 回的缺頁路徑就靠這個比較，不碰 <code>mmap_lock</code> 就知道能不能用這個 VMA。')
 .p('改 VMA 相關程式時要守的規則，<code>Documentation/mm/process_addrs.rst</code> 列得很清楚：')
 .fig({ type: 'table', id: 'rule', cols: ['你想做什麼', '至少要拿'], rows: [
     { cells: ['讀 VMA 欄位', 'mmap 讀鎖，或 VMA 讀鎖，或 rmap 鎖'] },

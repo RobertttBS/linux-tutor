@@ -3,6 +3,12 @@ const C = require('./common.js');
 const P = C.P; const r = C.r;
 const M = 'mm/memory.c';
 const DOC = 'Documentation/mm/process_addrs.rst';
+// 圖用的小工具：文字、靠左標題、方塊、時間條、一排 PTE
+const T = (x, y, label, o = {}) => ({ shape: 'text', x, y, label, size: 14, ...o });
+const L = (y, label, o = {}) => T(12, y, label, { anchor: 'start', ...o });
+const B = (x, y, w, h, label, o = {}) => ({ shape: 'box', x, y, w, h, label, ...o });
+const bar = (x, y, w, label, tone) => ({ shape: 'bar', x, y, w, h: 28, label, tone });
+const ptes = (k, y, over = {}) => Object.fromEntries([1, 2, 3, 4].map(i => [k + i, B(52 + (i - 1) * 95, y, 84, 48, `PTE ${i}`, { sub: '唯讀', ...(over[i] || {}) })]));
 
 P.chapter({ series: C.series, n: 3 })
 .recall('上回說到，缺頁路徑找到 VMA、鎖住它、確認權限，然後呼叫 <code>handle_mm_fault()</code>。現在問題剩下一個：這個位址缺的到底是什麼？')
@@ -33,6 +39,16 @@ P.chapter({ series: C.series, n: 3 })
 .p('沒有 PTE 時再看一件事：VMA 有沒有 <code>vm_ops</code>。')
 .code({ file: M, fn: 'static vm_fault_t do_pte_missing(struct vm_fault *vmf)', focus: { a: { has: 'return do_anonymous_page(vmf);', refs: ['d-anon'] }, f: { has: 'return do_fault(vmf);', refs: ['d-file'] } } })
 .p('注意順序：走到分派之前，PTE 是<b>沒上鎖</b>讀進 <code>orig_pte</code> 的。同一個行程的兩個執行緒可能同時為同一頁缺頁。所以每一支在動手前都要拿 page table lock（<code>ptl</code>），再比一次 PTE 有沒有變。變了就放棄，當作別人做完了。')
+.p('看下圖兩個執行緒各自什麼時候看 PTE。第一次看都是空的，第二次看才分出先後：')
+.fig({ type: 'timeline', id: 'race', title: '拿到鎖再看一次，才知道別人已經補好了', alt: '兩個執行緒同時看到空的 PTE，各自備好一頁；先拿到鎖的裝上，後拿到的發現 PTE 變了，丟掉自己那頁',
+  width: 390, height: 246, legend: '不按比例。兩個執行緒同時寫同一個匿名頁，假設各備一張 4 KiB 的頁。鎖是 page table lock。',
+  items: { l1: L(16, '那一格 PTE'), p0: bar(12, 42, 212, '空', 'mute'), p1: bar(224, 42, 154, '指向頁 1', 'ok'),
+    l2: L(84, '執行緒 1'), a1: bar(12, 110, 62, '看到空', 'plain'), a2: bar(76, 110, 88, '備好頁 1', 'plain'), a3: bar(166, 110, 82, '拿鎖，裝上', 'ok'),
+    l3: L(152, '執行緒 2'), b1: bar(24, 178, 62, '看到空', 'plain'), b2: bar(88, 178, 92, '備好頁 2', 'plain'), b3: bar(182, 178, 66, '等鎖', 'mute'), b4: bar(250, 178, 128, '再看：變了', 'warn'),
+    n: T(378, 220, '丟掉頁 2，回去重跑指令', { anchor: 'end', tone: 'warn' }) },
+  edges: {}, hot: ['p1', 'b4'] })
+.p('先備頁再拿鎖，是因為配置可能要睡，而拿著這把鎖不能睡。代價是偶爾白備一頁。')
+.p('PTE 的樣子決定走哪個函式：')
 .fig({ type: 'table', id: 'disp', cols: ['PTE 的樣子', '走哪裡', '典型原因'], rows: [
     { id: 'd-miss', cells: ['空', 'do_pte_missing', '第一次碰'] },
     { id: 'd-anon', cells: ['空，匿名 VMA', 'do_anonymous_page', 'heap、stack、匿名 mmap'] },
@@ -48,16 +64,19 @@ P.chapter({ series: C.series, n: 3 })
   problem: '匿名記憶體的語意是「讀到全零」。很多程式配置大陣列、只讀或只寫一部分。每個 fault 都配置加清零很浪費。' })
 .code({ file: M, fn: 'static vm_fault_t do_anonymous_page(struct vm_fault *vmf)', near: 5550, from: '/* Use the zero-page for reads */', to: 'set_pte_at(vma->vm_mm, addr, vmf->pte, entry);',
   skip: [['ret = check_stable_address_space(vma->vm_mm);', 'entry = pte_mkuffd(entry);', 5573, 5590]], title: 'do_anonymous_page()（節錄：讀）', focus: {
-    r: { has: 'if (!(vmf->flags & FAULT_FLAG_WRITE) &&', refs: ['z-zero'] }, z: { has: 'entry = pte_mkspecial(pfn_pte(zero_pfn(vmf->address),', refs: ['z-zero'] }, lk: 'vmf->pte = pte_offset_map_lock(vma->vm_mm, vmf->pmd,', chk: 'if (vmf_pte_changed(vmf)) {' } })
+    r: { has: 'if (!(vmf->flags & FAULT_FLAG_WRITE) &&', refs: ['zero-z1'] }, z: { has: 'entry = pte_mkspecial(pfn_pte(zero_pfn(vmf->address),', refs: ['zero-z1'] }, lk: 'vmf->pte = pte_offset_map_lock(vma->vm_mm, vmf->pmd,', chk: 'if (vmf_pte_changed(vmf)) {' } })
 .code({ file: M, fn: 'static vm_fault_t do_anonymous_page(struct vm_fault *vmf)', near: 5550, from: 'ret = vmf_anon_prepare(vmf);', to: 'vmf_orig_pte_uffd_wp(vmf));',
   skip: C.comments(M, 'ret = vmf_anon_prepare(vmf);', 'vmf_orig_pte_uffd_wp(vmf));', 5601).concat([['ret = check_stable_address_space(vma->vm_mm);', 'return handle_userfault(vmf, VM_UFFD_MISSING);', 5631, 5640]]), title: 'do_anonymous_page()（節錄：寫）', focus: {
-    pre: { has: 'ret = vmf_anon_prepare(vmf);', refs: ['z-av'] }, al: { has: 'folio = alloc_anon_folio(vmf);', refs: ['z-new'] }, up: { has: '__folio_mark_uptodate(folio);', refs: ['z-new'] }, re: 'if (nr_pages == 1 && vmf_pte_changed(vmf)) {', map: { has: 'map_anon_folio_pte_pf(folio, vmf->pte, vma, addr,', refs: ['z-pte'] } } })
-.p(`順序很重要。${r('z-new', '先配置、清零')}，<b>之後</b>才拿 <code>ptl</code>，因為配置可能睡很久，spinlock 裡不能睡。拿到鎖再比一次。<code>__folio_mark_uptodate()</code> 裡的記憶體屏障保證：別顆 CPU 透過新 PTE 看到這一頁時，內容已經是零。`)
-.fig({ type: 'flow', id: 'zero', nodes: [
-    { id: 'z-zero', label: '零頁', sub: '全系統共用，唯讀', col: 1, row: 1, kind: 'mem' }, { id: 'z-av', label: '準備 anon_vma', sub: '反查用', col: 1, row: 2, kind: 'code' },
-    { id: 'z-new', label: '新 folio，清零', col: 2, row: 2, kind: 'mem' }, { id: 'z-pte', label: '裝 PTE + 建 rmap', col: 3, row: 2, kind: 'code' } ],
-  edges: [ { from: 'z-av', to: 'z-new', kind: 'pass' }, { from: 'z-new', to: 'z-pte', kind: 'pass' } ],
-  caption: '上排是讀，下排是寫。' })
+    pre: 'ret = vmf_anon_prepare(vmf);', al: { has: 'folio = alloc_anon_folio(vmf);', refs: ['zero-own'] }, up: { has: '__folio_mark_uptodate(folio);', refs: ['zero-own'] }, re: 'if (nr_pages == 1 && vmf_pte_changed(vmf)) {', map: { has: 'map_anon_folio_pte_pf(folio, vmf->pte, vma, addr,', refs: ['zero-w1'] } } })
+.p(`順序很重要。${r('zero-own', '先配置、清零')}，<b>之後</b>才拿 <code>ptl</code>，因為配置可能睡很久，spinlock 裡不能睡。拿到鎖再比一次。<code>__folio_mark_uptodate()</code> 裡的記憶體屏障保證：別顆 CPU 透過新 PTE 看到這一頁時，內容已經是零。`)
+.p('看下圖的箭頭：寫入前後，哪幾個 PTE 換了對象。')
+.fig({ type: 'tree', id: 'zero', title: '讀都指到同一張零頁，寫了才有自己的頁', alt: '上半：讀過四頁，四個 PTE 都唯讀，指向同一張零頁。下半：寫了第 1 頁之後，它的 PTE 改指新的頁而且可寫，其他三個不變',
+  width: 390, height: 392, legend: 'PTE 1 對應第 1 頁，依此類推，只畫 4 頁。假設沒有用 huge page。',
+  items: { h1: L(16, '四頁都讀過，還沒寫', { size: 15 }), ...ptes('r', 58), z1: B(195, 148, 370, 44, '零頁', { sub: '全系統共用一張', tone: 'accent' }),
+    h2: L(214, '再寫第 1 頁', { size: 15 }), ...ptes('w', 256, { 1: { sub: '可寫', tone: 'ok' } }),
+    own: B(58, 352, 96, 48, '新的頁', { sub: '先清零再裝上', tone: 'ok' }), z2: B(249, 352, 258, 48, '零頁', { sub: '內容沒有變', tone: 'accent' }) },
+  edges: { a1: { from: 'r1', to: 'z1' }, a2: { from: 'r2', to: 'z1' }, a3: { from: 'r3', to: 'z1' }, a4: { from: 'r4', to: 'z1' }, b1: { from: 'w1', to: 'own' }, b2: { from: 'w2', to: 'z2' }, b3: { from: 'w3', to: 'z2' }, b4: { from: 'w4', to: 'z2' } }, hot: ['b1', 'own'] })
+.p('只有寫到的那一頁換成自己的頁。圖下半的寫入走 <code>do_wp_page()</code>，因為 PTE 已經存在。沒讀過就直接寫，才走上面「節錄：寫」那段。')
 .p('實測 4 MiB 匿名區（關掉 huge page），先逐頁讀，再逐頁寫：')
 .p('<pre>ch12 fault anon read 1024 pages       faults=1024 rss=0 kB anon=0 kB\nch12 fault page0 zero=1 page1 zero=1 same_pfn=1\nch12 fault anon write 1024 pages      faults=1024 rss=4096 kB anon=4096 kB</pre>')
 .p('讀了 1024 頁，RSS 是 0，頭兩頁是同一個實體頁框，而且 <code>kpageflags</code> 標著零頁。寫入時 PTE 已存在而且唯讀，所以走的是 <code>do_wp_page</code>，不是上面這段的寫入路徑：')
@@ -113,6 +132,7 @@ P.chapter({ series: C.series, n: 3 })
     { id: 'sw-1', label: 'PTE：swap entry', sub: '裝置、格號', col: 1, row: 1, kind: 'mem' }, { id: 'sw-2', label: 'swap cache 有嗎', col: 2, row: 1, kind: 'note' },
     { id: 'sw-io', label: '讀磁碟 + 預讀', sub: 'major fault', col: 2, row: 2, kind: 'hw' }, { id: 'sw-3', label: '裝回 PTE', col: 3, row: 1, kind: 'ok' } ],
   edges: [ { from: 'sw-1', to: 'sw-2', kind: 'pass' }, { from: 'sw-2', to: 'sw-3', kind: 'pass', label: '有' }, { from: 'sw-2', to: 'sw-io', kind: 'drop', label: '無' }, { from: 'sw-io', to: 'sw-3', kind: 'pass' } ] })
+.p('完整過程見 Ch13 第 5 回。')
 .p('實測：寫 64 頁，用 <code>MADV_PAGEOUT</code> 換到一顆 virtio 磁碟，再讀回；然後重做一次。')
 .p('<pre>ch12 swap after pageout:  present=0 swapped=1 swap_type=0 rss=0 kB swap=256 kB\nch12 swap SwapCached:          204 kB\nch12 swap read back: ok=1 minflt=64 majflt=0 rss=256 kB swap=0 kB\nch12 swap SwapCached:           52 kB\nch12 swap round2 read back: ok=1 minflt=56 majflt=8</pre>')
 .p('第一次讀回全是 minor：頁雖然從 page table 拆掉了，寫回期間仍在 swap cache，拿回來不用 I/O。第二輪有 8 次 major、56 次 minor。這符合一次 I/O 預讀 8 頁（<code>page_cluster</code> 是 3）、其餘在 swap cache 命中。', { cite: ['mm/swap_state.c', 'page_cluster = 3;'] })

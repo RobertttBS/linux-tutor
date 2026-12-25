@@ -6,6 +6,12 @@ const EC = 'arch/arm64/kernel/entry-common.c';
 const ML = 'mm/mmap_lock.c';
 const M = 'mm/memory.c';
 const DOC = 'Documentation/mm/process_addrs.rst';
+// 補圖用的小工具
+const T = (x, y, label, o = {}) => ({ shape: 'text', x, y, label, size: 14, ...o });
+const L = (y, label, o = {}) => T(12, y, label, { anchor: 'start', ...o });
+const B = (x, y, w, h, label, o = {}) => ({ shape: 'box', x, y, w, h, ...(label ? { label } : {}), ...o });
+const bar = (x, y, w, label, tone, h = 28) => ({ shape: 'bar', x, y, w, h, label, tone });
+const E = (from, to) => ({ from, to });
 
 P.chapter({ series: C.series, n: 2 })
 .recall('上回說到，<code>mmap</code> 只在 <code>mm_mt</code> 裡記一筆 VMA，page table 還是空的。改 VMA 的人要拿 mmap 寫鎖，再對那個 VMA 上寫鎖。')
@@ -50,22 +56,32 @@ P.chapter({ series: C.series, n: 2 })
 .section('只鎖住出事的那一段', {
   goal: '多數使用者缺頁完全不碰 <code>mmap_lock</code>。',
   problem: '一個行程常有幾十到幾百個執行緒。課本的做法是缺頁時拿整個位址空間的讀鎖。讀鎖雖然可並行，但每次取放都在改同一個計數器，多核下會互相彈 cache line。而且只要有人等寫鎖，後面的讀者全部排隊。' })
+.p('先看換成每個 VMA 一把鎖以後，誰還要等。比較上下兩半的 B：')
+.fig({ type: 'timeline', id: 'par', title: '只有碰到同一個 VMA 的人才要等', alt: '只有一把大鎖時，別的執行緒缺頁要等改 VMA 的人做完；每個 VMA 另有一把鎖時，碰別的 VMA 的缺頁直接完成，只有碰正在改的 VMA 才等',
+  width: 390, height: 306, legend: '不按比例。A、B、C 是同一個行程的三個執行緒，X、Y 是兩個 VMA。假設補頁時下層沒有要求重試。',
+  items: { h1: L(16, '假設只有 mmap_lock 一把鎖', { size: 15 }), la: L(46, 'A'), a1: bar(40, 46, 210, '改 X，拿著 mmap 寫鎖', 'accent'), lb: L(84, 'B'), b1: bar(90, 84, 160, '缺頁在 Y：等', 'red'), b2: bar(252, 84, 80, '補頁', 'ok'),
+    h2: L(140, '實際：每個 VMA 另有一把鎖', { size: 15 }), lc: L(170, 'A'), c1: bar(40, 170, 210, '拿 mmap 寫鎖，再鎖 X', 'accent'), ld: L(208, 'B'), d1: bar(90, 208, 80, '補頁', 'ok'), dt: T(180, 208, '缺頁在 Y：不用等', { anchor: 'start', tone: 'ok' }),
+    le: L(246, 'C'), e1: bar(90, 246, 160, '缺頁在 X：等', 'red'), e2: bar(252, 246, 80, '補頁', 'ok'), n: L(286, 'C 鎖不到 X，改去排 mmap_lock。') },
+  edges: {}, hot: ['b1', 'd1'] })
+.p('A 改的是 X，所以碰 Y 的 B 不用等。下面看程式怎麼做到。')
 .p('來自 user mode 的 fault 先走捷徑（核心模式的直接跳到後面的慢路徑）：')
 .code({ file: F, fn: 'static int __kprobes do_page_fault(unsigned long far, unsigned long esr,', from: 'if (!(mm_flags & FAULT_FLAG_USER))', to: 'goto done;',
   skip: [['if (is_invalid_gcs_access(vma, esr)) {', 'goto bad_area;', 696, 701], ['if (fault_from_pkey(vma, mm_flags)) {', 'goto bad_area;', 711, 717]],
   title: 'do_page_fault()（節錄：per-VMA lock 路徑）', focus: {
-    k: 'goto lock_mmap;', lk: { has: 'vma = lock_vma_under_rcu(mm, addr);', refs: ['f-try'] }, chk: 'if (!(vma->vm_flags & vm_flags)) {',
-    h: { has: 'fault = handle_mm_fault(vma, addr, mm_flags | FAULT_FLAG_VMA_LOCK, regs);', refs: ['f-fill'] }, rt: { has: 'if (!(fault & VM_FAULT_RETRY)) {', refs: ['f-ok'] } } })
+    k: 'goto lock_mmap;', lk: { has: 'vma = lock_vma_under_rcu(mm, addr);', refs: ['fp-try'] }, chk: { has: 'if (!(vma->vm_flags & vm_flags)) {', refs: ['fp-perm'] },
+    h: { has: 'fault = handle_mm_fault(vma, addr, mm_flags | FAULT_FLAG_VMA_LOCK, regs);', refs: ['fp-fill'] }, rt: { has: 'if (!(fault & VM_FAULT_RETRY)) {', refs: ['fp-s5'] } } })
 .p('<code>FAULT_FLAG_VMA_LOCK</code> 告訴後面的每一層：「你現在只握著一個 VMA 的讀鎖」。下層遇到只靠這把鎖做不到的事，就放鎖回傳 <code>VM_FAULT_RETRY</code>。查鎖本身長這樣：')
 .code({ file: ML, fn: 'struct vm_area_struct *lock_vma_under_rcu(struct mm_struct *mm,', from: 'rcu_read_lock();', to: 'return vma;', toNear: 364,
   skip: C.comments(ML, 'rcu_read_lock();', 'return vma;', 330), title: 'lock_vma_under_rcu()（節錄）', focus: {
-    rcu: { has: 'rcu_read_lock();', refs: ['f-try'] }, walk: { has: 'vma = mas_walk(&mas);', refs: ['f-try'] }, get: { has: 'vma = vma_start_read(mm, vma);', refs: ['f-lock'] }, again: 'goto retry;', range: { has: 'if (unlikely(address < vma->vm_start || address >= vma->vm_end)) {', refs: ['f-chk'] } } })
+    rcu: { has: 'rcu_read_lock();', refs: ['fp-try'] }, walk: { has: 'vma = mas_walk(&mas);', refs: ['fp-try'] }, get: { has: 'vma = vma_start_read(mm, vma);', refs: ['fp-lock'] }, again: 'goto retry;', range: { has: 'if (unlikely(address < vma->vm_start || address >= vma->vm_end)) {', refs: ['fp-rng'] } } })
 .p('三步：在 RCU 保護下走 maple tree；對找到的 VMA 嘗試上讀鎖；<b>上鎖後重新檢查位址範圍</b>。第三步不能省。查到和鎖到之間，這個 VMA 可能被縮小過。')
-.fig({ type: 'flow', id: 'fp', nodes: [
-    { id: 'f-try', label: 'RCU 下查 maple tree', col: 1, row: 1, kind: 'code' }, { id: 'f-lock', label: '鎖這一個 VMA', col: 1, row: 2, kind: 'code' },
-    { id: 'f-chk', label: '範圍、權限再確認', col: 1, row: 3, kind: 'note' }, { id: 'f-fill', label: 'handle_mm_fault', col: 1, row: 4, kind: 'code' },
-    { id: 'f-ok', label: '完成', col: 1, row: 5, kind: 'ok' }, { id: 'f-slow', label: '退回 mmap_lock', sub: '查不到、鎖不到、RETRY', col: 2, row: 2, kind: 'bad' } ],
-  edges: [ { from: 'f-try', to: 'f-lock', kind: 'pass' }, { from: 'f-lock', to: 'f-chk', kind: 'pass' }, { from: 'f-chk', to: 'f-fill', kind: 'pass' }, { from: 'f-fill', to: 'f-ok', kind: 'pass' }, { from: 'f-lock', to: 'f-slow', kind: 'drop' }, { from: 'f-fill', to: 'f-slow', kind: 'drop', label: 'RETRY' } ] })
+.p('把整條快路徑畫在一起。看右邊：每一步不成時，去哪裡？')
+.fig({ type: 'tree', id: 'fp', title: '快路徑有四個地方會退回大鎖', alt: '查 VMA、鎖 VMA、確認範圍、補頁，這四步不成就退回拿 mmap_lock；權限不符則直接送訊號，不退回',
+  width: 390, height: 388, legend: '大鎖是 mmap_lock。只畫 user mode 的缺頁，另外兩種權限檢查沒有畫。鎖的時候發現 VMA 已被拆下，會先自己重查，不算退回。',
+  items: { try: B(100, 34, 176, 48, '找出 VMA', { sub: 'RCU 下查 maple tree' }), lock: B(100, 114, 176, 48, '鎖這一個 VMA'), rng: B(100, 194, 176, 48, '位址還在範圍內？'), perm: B(100, 274, 176, 48, '權限夠嗎？'), fill: B(100, 354, 176, 48, '補頁', { sub: '做完就結束', tone: 'ok' }),
+    s1: B(318, 34, 124, 48, '退回大鎖', { sub: '查不到', tone: 'warn' }), s2: B(318, 114, 124, 48, '退回大鎖', { sub: '鎖不到', tone: 'warn' }), s3: B(318, 194, 124, 48, '退回大鎖', { sub: '範圍變了', tone: 'warn' }), s4: B(318, 274, 124, 48, '送 SIGSEGV', { sub: '不退回', tone: 'red' }), s5: B(318, 354, 124, 48, '退回大鎖', { sub: '下層要求重試', tone: 'warn' }) },
+  edges: { a: E('try', 'lock'), b: E('lock', 'rng'), c: E('rng', 'perm'), d: E('perm', 'fill'), x1: E('try', 's1'), x2: E('lock', 's2'), x3: E('rng', 's3'), x4: E('perm', 's4'), x5: E('fill', 's5') }, hot: ['s1', 's2', 's3', 's5'] })
+.p('快路徑做不到時不硬撐，退回大鎖再從頭查一次 VMA。只有確定權限不符時才直接送訊號。')
 .p('用 function tracer 抓一次匿名頁寫入，整條路上沒有出現 <code>lock_mm_and_find_vma</code>：')
 .p('<pre>ch12 path anon write : lock_vma_under_rcu vma_alloc_folio_noprof folio_add_new_anon_rmap</pre>')
 .conclude('<b>手法：把一把大鎖拆成每個物件一把，查找改用 RCU，拿到鎖後重新驗證。</b>', { proof: 'B1 上 comm 為 <code>init</code> 的前 40 次 fault，超過 30 次帶著 <code>FAULT_FLAG_VMA_LOCK</code>，沒有一次帶著 <code>FAULT_FLAG_TRIED</code>（<code>ch12-fault-b1</code>）。這不代表沒有重試過：快路徑放鎖重來時，不是 major fault 就不設這個旗標。', cite: [DOC, 'This tries to'] })
@@ -86,7 +102,32 @@ P.chapter({ series: C.series, n: 2 })
     { id: 'q-4', cells: ['④ 加計數後', '序號是否寫鎖中', '寫者先到，退出'], cls: 'hot' } ] })
 .p('寫者那一邊，<code>__vma_start_write()</code> 先在 refcount 上加一個大旗標讓新讀者加不進來，再睡到舊讀者走光：')
 .code({ file: ML, fn: 'static int __vma_start_exclude_readers(struct vma_exclude_readers_state *ves)', from: 'if (!refcount_add_not_zero(VM_REFCNT_EXCLUDE_READERS_FLAG, &vma->vm_refcnt)) {', to: 'ves->state);',
-  title: '__vma_start_exclude_readers()（節錄）', focus: { flag: { has: 'if (!refcount_add_not_zero(VM_REFCNT_EXCLUDE_READERS_FLAG, &vma->vm_refcnt)) {', refs: ['q-2'] }, wait: 'err = rcuwait_wait_event(&vma->vm_mm->vma_writer_wait,' } })
+  title: '__vma_start_exclude_readers()（節錄）', focus: { flag: { has: 'if (!refcount_add_not_zero(VM_REFCNT_EXCLUDE_READERS_FLAG, &vma->vm_refcnt)) {', refs: ['q-2', 'door-sg'] }, wait: 'err = rcuwait_wait_event(&vma->vm_mm->vma_writer_wait,' } })
+.p('把兩邊放在一起看。圖裡的「總號」是第 1 回那個整個位址空間共用的序號，「記著」的是這個 VMA 的 <code>vm_lock_seq</code>。注意旗標拿掉以後，是什麼擋住讀者 C：')
+.fig({ type: 'anim', id: 'door', title: '寫者先用旗標擋人，等舊讀者走，再換成號碼擋人', alt: '寫者掛上旗標讓新讀者進不來，等舊讀者離開後抄下總號，拿掉旗標；之後的讀者加了計數才發現號碼相等，退出',
+  width: 390, height: 300, legend: '號碼是舉例，計數裡平常就有的 1 沒有算成讀者。第一個 return 是 VMA 已被拆下的情況。程式碼節錄自 3 個函式，有省略。',
+  code: { cite: 'mm/mmap_lock.c',
+    lines: ['if (!refcount_add_not_zero(…FLAG, …)) { // 寫者', '    return 0;', 'err = rcuwait_wait_event(…);', 'WRITE_ONCE(vma->vm_lock_seq, mm_lock_seq);', '__vma_end_exclude_readers(&ves);',
+      'if (!…limited_acquire(…)) { // 讀者', '    goto err;', 'if (…is_write_locked(vma_seq, mm_seq)) {', '    vma_refcount_put(vma);', '    goto err;'],
+    src: ['if (!refcount_add_not_zero(VM_REFCNT_EXCLUDE_READERS_FLAG, &vma->vm_refcnt)) {', null,
+      ['err = rcuwait_wait_event(&vma->vm_mm->vma_writer_wait,', 'refcount_read(&vma->vm_refcnt) == tgt_refcnt,', 'ves->state);'], null, null,
+      ['if (unlikely(!__refcount_inc_not_zero_limited_acquire(&vma->vm_refcnt, &oldcnt,', 'VM_REFCNT_LIMIT))) {'], null,
+      'if (unlikely(vma_seqcount_is_write_locked(vma_seq, mm_seq))) {', null, null] },
+  items: { w: B(76, 34, 128, 48, '寫者', { sub: '要改這個 VMA', tone: 'accent' }), mm: B(314, 34, 128, 48, '總號 7', { tone: 'warn' }),
+    fr: B(195, 158, 366, 124), lt: T(24, 114, '這個 VMA', { anchor: 'start' }), sg: T(366, 114, '沒有擋人', { anchor: 'end' }),
+    cnt: B(105, 172, 150, 56, '讀者 1 人'), seq: B(287, 172, 150, 56, '記著 5'),
+    A: B(105, 266, 150, 48, '讀者 A', { sub: '正在用', tone: 'ok' }), N: B(287, 266, 150, 48, '讀者 B', { sub: '進不來', tone: 'red' }) },
+  edges: {}, hidden: ['N'],
+  steps: [
+    { say: '讀者 A 正在用這個 VMA。寫者已經拿到 mmap 寫鎖，總號是 7。它還要等 A 離開才能改。' },
+    { say: '寫者先在計數上加一個大旗標，再睡著等。從現在起，新讀者加不了計數。', line: 0, set: { sg: { label: '旗標：不收新讀者', tone: 'red' }, w: { sub: '睡著等' } }, hot: ['sg'] },
+    { say: '讀者 B 想加計數。旗標讓計數超過上限，加不上去，只好改走 mmap_lock。讀者只會變少，寫者不會一直等下去。', line: 5, show: ['N'], hot: ['N', 'sg'] },
+    { say: 'A 用完，把計數減掉。它是最後一個讀者，所以叫醒寫者。', line: 2, hide: ['N'], set: { A: { tone: 'mute', sub: '離開了' }, cnt: { label: '讀者 0 人' }, w: { sub: '醒了' } }, hot: ['A', 'cnt'] },
+    { say: '寫者把總號 7 抄進 VMA。兩個號碼相等，表示鎖住。', line: 3, set: { seq: { label: '記著 7', tone: 'warn' } }, hot: ['seq', 'mm'] },
+    { say: '旗標可以拿掉了。接下來靠號碼擋人，寫者開始改 VMA。', line: 4, set: { sg: { label: '號碼相等：鎖住', tone: 'warn' }, w: { sub: '正在改' } }, hot: ['sg'] },
+    { say: '讀者 C 在還記著 5 時比過一次，以為沒鎖。現在加完計數再比，相等，就減回去，改走 mmap_lock。', line: 7, show: ['N'], set: { N: { label: '讀者 C', sub: '加完才發現' }, cnt: { label: '讀者 1 → 0' } }, hot: ['N', 'cnt', 'seq'] },
+    { say: '寫者放掉 mmap 寫鎖，總號變成 8。VMA 記著的 7 對不上，讀者又可以進來。', hide: ['N'], set: { mm: { label: '總號 8', tone: 'plain' }, w: { sub: '改完了', tone: 'mute' }, sg: { label: '沒有鎖住', tone: 'ok' }, seq: { tone: 'plain' }, cnt: { label: '讀者 0 人' } }, hot: ['mm', 'sg'] } ] })
+.p('加計數之前的那次比較只是省事。真正擋住 C 的，是加完之後的這一次。')
 .aside('<p>讀者可能「假失敗」：序號剛好撞上、或 VMA 正在換主人。原始碼註解寫得很清楚：允許偶爾誤報上鎖失敗（退回 <code>mmap_lock</code>），不允許誤報沒鎖。快路徑可以這樣設計，是因為後面永遠有一條正確的慢路徑。</p>', { kind: 'deep' })
 .conclude('<b>手法：快路徑允許假失敗、不允許假成功</b>，正確性交給慢路徑。', { proof: '<code>vm_refcnt</code> 在 VMA 偏移 128，自己佔一條 cache line；<code>vm_start</code> 在偏移 0（<code>ch12-tlbi-b1</code>）。', cite: [ML, 'locked result is possible if vma gets reused and attached to a'] })
 
@@ -102,6 +143,15 @@ P.chapter({ series: C.series, n: 2 })
   skip: C.comments(ML, 'vma = find_vma(mm, addr);', 'mmap_write_downgrade(mm);', 646), title: 'lock_mm_and_find_vma()（節錄）', focus: {
     fv: { has: 'if (likely(vma && (vma->vm_start <= addr)))', refs: ['s-1'] }, gd: { has: 'if (!vma || !(vma->vm_flags & VM_GROWSDOWN)) {', refs: ['s-2'] }, up: 'if (!upgrade_mmap_lock_carefully(mm, regs))', ex: { has: 'if (expand_stack_locked(vma, addr))', refs: ['s-2'] }, dn: 'mmap_write_downgrade(mm);' } })
 .p('<code>find_vma()</code> 回傳的是「<code>vm_end</code> 大於 addr 的第一個 VMA」，<b>不保證 addr 在裡面</b>。所以後面一定要比 <code>vm_start &lt;= addr</code>。這是寫 kernel code 的常見錯法。')
+.p('看乙和丙：位址都在洞裡，<code>find_vma()</code> 還是會回傳一個 VMA。')
+.fig({ type: 'tree', id: 'fv', title: 'find_vma 找的是「這裡或後面的第一個」', alt: '三個位址：甲在 VMA A 裡；乙在空洞裡，卻拿到後面的 VMA B；丙在堆疊下方的空洞，拿到堆疊，可以往下長',
+  width: 390, height: 268, legend: '位址由左往右變大，寬度不按比例。擴大堆疊另有大小上限和間隔檢查，沒有畫。',
+  items: { l: L(16, '上排是位址空間，箭頭指向 find_vma 回傳的 VMA'), A: bar(12, 48, 90, 'VMA A', 'accent', 34), h1: bar(106, 48, 74, '洞', 'mute', 34), Bv: bar(184, 48, 66, 'VMA B', 'accent', 34), h2: bar(254, 48, 56, '洞', 'mute', 34), S: bar(314, 48, 64, '堆疊', 'accent', 34),
+    p: B(57, 134, 90, 48, '位址甲', { sub: '落在 A 裡' }), q: B(156, 134, 90, 48, '位址乙', { sub: '落在洞裡', tone: 'warn' }), s: B(282, 134, 90, 48, '位址丙', { sub: '落在洞裡', tone: 'warn' }),
+    r1: B(57, 228, 96, 56, '在 A 裡', { sub: '可以用', tone: 'ok' }), r2: B(178, 228, 122, 56, '不在 B 裡', { sub: '普通 VMA：非法', tone: 'red' }), r3: B(316, 228, 128, 56, '不在堆疊裡', { sub: '可往下長：擴大', tone: 'ok' }) },
+  edges: { a: E('p', 'A'), b: E('q', 'Bv'), c: E('s', 'S'), d: E('p', 'r1'), e: E('q', 'r2'), f: E('s', 'r3') }, hot: ['b', 'c'] })
+.p('乙和丙都要比了起點，才知道位址不在回傳的 VMA 裡。接著看那個 VMA 能不能往下長，決定是非法還是擴大堆疊。')
+.p('整理三種會走到慢路徑的情況：')
 .fig({ type: 'table', id: 'slow', cols: ['情況', '為什麼快路徑不行', '實測路徑'], rows: [
     { id: 's-1', cells: ['核心寫使用者緩衝區', '快路徑只收 FAULT_FLAG_USER', 'lock_mm_and_find_vma …'] },
     { id: 's-2', cells: ['堆疊往下長', '位址在 vm_start 之下，RCU 查不到', 'lock_vma_under_rcu → lock_mm_and_find_vma …'] },

@@ -4,6 +4,11 @@ const P = C.P; const r = C.r;
 const R = 'mm/rmap.c';
 const RH = 'include/linux/rmap.h';
 const PF = 'include/linux/page-flags.h';
+// 補圖用：文字、方塊、一排頁號
+const T = (x, y, label, o = {}) => ({ shape: 'text', x, y, label, size: 14, ...o });
+const B = (x, y, w, h, label, o = {}) => ({ shape: 'box', x, y, w, h, ...(label ? { label } : {}), ...o });
+const cells = (k, y, from) => Object.fromEntries(Array.from({ length: 108 - from }, (_, i) => from + i).map(n =>
+  [k + n, { shape: 'bar', x: 14 + (n - 100) * 46, y, w: 42, h: 32, label: String(n), tone: n === 102 ? 'accent' : 'plain' }]));
 
 P.chapter({ series: C.series, n: 5 })
 .recall('上回說到，<code>fork</code> 讓父子的 page table 指向同一張匿名頁，寫入時再複製。現在反過來問：手上只有那張實體頁，誰在用它？')
@@ -27,16 +32,38 @@ P.chapter({ series: C.series, n: 5 })
   goal: 'fork 之後，從舊頁能找到父子兩邊，從子行程自己寫出的新頁只找子行程。',
   problem: '如果父子共用一個 <code>anon_vma</code>，子行程新寫的頁反查時也會走過父行程和所有兄弟。一個伺服器 fork 幾千個 worker，每次回收一頁都要走幾千個不相干的 VMA。' })
 .p('每個行程的 VMA 有自己的 <code>anon_vma</code>，同時<b>也掛在祖先的 <code>anon_vma</code> 上</b>。中間的連接物叫 <code>anon_vma_chain</code>：')
-.code({ file: RH, fn: 'struct anon_vma_chain {', focus: { v: { has: 'struct vm_area_struct *vma;', refs: ['c-avc'] }, a: { has: 'struct anon_vma *anon_vma;', refs: ['c-avc'] }, rb: { has: 'struct rb_node rb;', refs: ['c-avc'] } } })
+.code({ file: RH, fn: 'struct anon_vma_chain {', focus: { v: { has: 'struct vm_area_struct *vma;', refs: ['av-pc'] }, a: { has: 'struct anon_vma *anon_vma;', refs: ['av-pc'] }, rb: { has: 'struct rb_node rb;', refs: ['av-pc'] } } })
 .code({ file: R, fn: 'int anon_vma_fork(struct vm_area_struct *vma, struct vm_area_struct *pvma)', from: 'rc = anon_vma_clone(vma, pvma, VMA_OP_FORK);', to: 'anon_vma_unlock_write(anon_vma);',
   skip: [...C.comments(R, 'rc = anon_vma_clone(vma, pvma, VMA_OP_FORK);', 'anon_vma_unlock_write(anon_vma);', 409)], title: 'anon_vma_fork()（節錄）', focus: {
-    cl: { has: 'rc = anon_vma_clone(vma, pvma, VMA_OP_FORK);', refs: ['c-up'] }, root: { has: 'anon_vma->root = pvma->anon_vma->root;', refs: ['c-root'] }, own: { has: 'vma->anon_vma = anon_vma;', refs: ['c-own'] }, ins: { has: 'anon_rmap_tree_insert(avc, anon_vma);', refs: ['c-own'] } } })
-.p(`${r('c-up', '第一步把子 VMA 掛到父 VMA 所有的 anon_vma 上')}，讓「沒被複製過的舊頁」反查得到子行程。${r('c-own', '第二步給子行程一個自己的 anon_vma')}，之後它 COW 出來的新頁記在這裡。${r('c-root', '整棵樹的鎖只有一把')}：<code>root</code> 的 <code>rwsem</code>。`)
-.fig({ type: 'flow', id: 'av', nodes: [
-    { id: 'c-root', label: '父的 anon_vma', sub: 'root，持有鎖', col: 1, row: 1, kind: 'mem' }, { id: 'c-own', label: '子的 anon_vma', sub: 'parent = 父', col: 3, row: 1, kind: 'mem' },
-    { id: 'c-avc', label: 'anon_vma_chain', sub: '一組配對', col: 2, row: 1, kind: 'note' },
-    { id: 'c-pv', label: '父 VMA', col: 1, row: 2, kind: 'code' }, { id: 'c-up', label: '子 VMA', col: 3, row: 2, kind: 'code' } ],
-  edges: [ { from: 'c-root', to: 'c-pv', kind: 'pass' }, { from: 'c-root', to: 'c-up', kind: 'data', label: '舊頁找得到子' }, { from: 'c-own', to: 'c-up', kind: 'data', label: '子的新頁' } ] })
+    cl: { has: 'rc = anon_vma_clone(vma, pvma, VMA_OP_FORK);', refs: ['av-pc'] }, root: { has: 'anon_vma->root = pvma->anon_vma->root;', refs: ['av-pa'] }, own: { has: 'vma->anon_vma = anon_vma;', refs: ['av-ca'] }, ins: { has: 'anon_rmap_tree_insert(avc, anon_vma);', refs: ['av-cc'] } } })
+.p(`${r('av-pc', '第一步把子 VMA 掛到父 VMA 所有的 anon_vma 上')}，讓「沒被複製過的舊頁」反查得到子行程。${r('av-ca', '第二步給子行程一個自己的 anon_vma')}，之後它 COW 出來的新頁記在這裡。${r('av-pa', '整棵樹的鎖只有一把')}：<code>root</code> 的 <code>rwsem</code>。`)
+.p('看下圖從左邊的實體頁出發，沿著箭頭會走到哪幾個 VMA：')
+.fig({ type: 'anim', id: 'av', title: '舊頁找得到父子兩邊，新頁只找子',
+  alt: 'fork 時子 VMA 先掛到父的 anon_vma，再有自己的 anon_vma；子寫出的新頁記在子的 anon_vma，反查時不會走到父',
+  width: 390, height: 300, legend: 'anon_vma 到 VMA 的每一條線是一個 anon_vma_chain。只畫一個子行程，沒有沿用舊的 anon_vma。程式碼節錄自 4 個函式，有省略。',
+  code: { cite: 'mm/rmap.c', lines: [
+    'rc = anon_vma_clone(vma, pvma, VMA_OP_FORK);',
+    'if (rc || vma_has_anon_rmap(vma)) {',
+    '    return rc; // 出錯，或沿用了舊的',
+    'anon_rmap_tree_insert(avc, anon_vma);',
+    'WRITE_ONCE(folio->mapping, … anon_vma);',
+    'anon_rmap_tree_foreach(avc, anon_vma, …) {',
+    '    while (page_vma_mapped_walk(&pvmw)) {' ],
+  src: [null, null, 'return rc;', null, 'WRITE_ONCE(folio->mapping, (struct address_space *) anon_vma);', 'anon_rmap_tree_foreach(avc, anon_vma, pgoff_start, pgoff_end) {', null] },
+  items: { h1: T(56, 18, '實體頁'), h2: T(194, 18, 'anon_vma'), h3: T(332, 18, 'VMA'),
+    o: B(56, 82, 88, 56, '舊頁', { tone: 'accent' }), pa: B(194, 82, 104, 56, '父的'), pv: B(332, 82, 96, 56, '父 VMA'),
+    n: B(56, 226, 88, 56, '新頁', { sub: '子寫的', tone: 'ok' }), ca: B(194, 226, 104, 56, '子的'), cv: B(332, 226, 96, 56, '子 VMA') },
+  edges: { op: { from: 'o', to: 'pa' }, pp: { from: 'pa', to: 'pv' }, pc: { from: 'pa', to: 'cv' }, nc: { from: 'n', to: 'ca' }, cc: { from: 'ca', to: 'cv' } },
+  hidden: ['n', 'ca', 'cv', 'pc', 'nc', 'cc'],
+  steps: [
+    { say: 'fork 之前。舊頁記著父的 anon_vma，從它找得到父 VMA。', hot: ['op', 'pp'] },
+    { say: 'fork 出子 VMA，先把它掛到父的 anon_vma 上。舊頁記的東西不用改。', line: 0, show: ['cv', 'pc'], hot: ['cv', 'pc'] },
+    { say: '再給子 VMA 一個自己的 anon_vma。', line: 3, show: ['ca', 'cc'], hot: ['ca', 'cc'] },
+    { say: '假如這時要回收舊頁：從父的 anon_vma 出發，父子兩個 VMA 都走得到。', line: 5, hot: ['op', 'pp', 'pc'] },
+    { say: '假如沒有回收，而是子行程寫入：複製出新頁，新頁記著子的 anon_vma。', line: 4, show: ['n', 'nc'], hot: ['n', 'nc'] },
+    { say: '從舊頁還是走得到子 VMA。看了它的 PTE，才知道已經改指新頁，跳過。', line: 6, set: { cv: { sub: '不是舊頁', tone: 'mute' } }, hot: ['pc', 'cv'] },
+    { say: '要回收新頁：從子的 anon_vma 出發，只看子 VMA，不會走到父行程。', line: 5, set: { cv: { sub: '', tone: 'ok' } }, hot: ['nc', 'cc'] } ] })
+.p('掛在哪個 <code>anon_vma</code> 上，只代表「可能有映射」，真假要看 PTE。實際拆除時，最後一個映射拆掉就停，不一定把每個 VMA 都走完。')
 .aside('<p><code>anon_vma</code> 在第一次匿名缺頁時由 <code>__anon_vma_prepare()</code> 配置（第 3 回看到的那一步）。它會先試著沿用相鄰 VMA 的。<code>anon_vma_clone()</code> 裡還有重用舊 anon_vma 的邏輯，避免一直 fork 的程式讓階層無限長高。</p>', { kind: 'deep' })
 .conclude('<b>手法：多對多關係用獨立的「連接物件」表示</b>（這裡是 <code>anon_vma_chain</code>），兩邊各自用樹和串列走它。', { proof: '下面實測：5 個 VMA 各有自己的 <code>vma-&gt;anon_vma</code>，舊頁的 <code>mapping</code> 指向父行程那一個。', cite: [R, 'so rmap can find non-COWed pages in child processes.'] })
 
@@ -48,7 +75,17 @@ P.chapter({ series: C.series, n: 5 })
   title: 'rmap_walk_anon()（節錄）', focus: { off: 'pgoff_start = folio_pgoff(folio);', it: { has: 'anon_rmap_tree_foreach(avc, anon_vma, pgoff_start, pgoff_end) {', refs: ['i-anon'] }, ad: { has: 'const unsigned long address = vma_anon_address(vma, pgoff_start,', refs: ['i-addr'] }, one: { has: 'if (!rwc->rmap_one(folio, vma, address, rwc->arg))', refs: ['i-cb'] } } })
 .code({ file: R, fn: 'static void __rmap_walk_file(struct folio *folio, struct address_space *mapping,', near: 3080, from: 'mapping_rmap_tree_foreach(vma, mapping, pgoff_start, pgoff_end) {', to: 'if (!rwc->rmap_one(folio, vma, address, rwc->arg))', title: '__rmap_walk_file()（節錄）', focus: {
     it: { has: 'mapping_rmap_tree_foreach(vma, mapping, pgoff_start, pgoff_end) {', refs: ['i-file'] }, ad: { has: 'unsigned long address = vma_filebacked_address(vma, pgoff_start,', refs: ['i-addr'] } } })
-.p(`位址不存，用算的：${r('i-addr', '<code>address = vm_start + (folio 的位移 − VMA 起始位移) × PAGE_SIZE</code>')}。所以 <code>mremap</code> 搬走 VMA 時不用改任何 folio。<code>rmap_one</code> 是一個 ${r('i-cb', 'callback')}：回收、遷移、KSM、頁是否被存取過，共用同一套走訪。`)
+.p(`位址不存，用算的：${r('calc-ar', '<code>address = vm_start + (folio 的位移 − VMA 起始位移) × PAGE_SIZE</code>')}。所以 <code>mremap</code> 搬走 VMA 時不用改任何 folio。<code>rmap_one</code> 是一個 ${r('i-cb', 'callback')}：回收、遷移、KSM、頁是否被存取過，共用同一套走訪。`)
+.p('看下圖的第 102 頁，在起點不同的 VMA 裡各落在哪個位址：')
+.fig({ type: 'tree', id: 'calc', title: '位址是用「差幾頁」算出來的',
+  alt: '要找第 102 頁。甲和乙兩個 VMA 都從第 100 頁開始，各自的起點加兩頁就是位址；丙從第 104 頁開始，不會被走到',
+  width: 390, height: 332, legend: '每一格是一頁，大小 0x1000，格子裡是頁號。數字是舉例。三個 VMA 屬於不同行程，掛在同一個 anon_vma 上。',
+  items: { f: B(127, 24, 170, 36, '要找的頁：第 102 頁', { tone: 'accent' }),
+    la: T(14, 66, '甲：起點 0x64000', { anchor: 'start' }), ...cells('a', 94, 100), ar: T(14, 126, '0x64000 + 2 頁 = 0x66000', { anchor: 'start' }),
+    lb: T(14, 164, '乙：搬過家，起點 0x20000', { anchor: 'start' }), ...cells('b', 192, 100), br: T(14, 224, '0x20000 + 2 頁 = 0x22000', { anchor: 'start' }),
+    lc: T(14, 262, '丙：起點 0x68000', { anchor: 'start' }), ...cells('c', 290, 104), cr: T(14, 318, '沒有第 102 頁，不會走到', { anchor: 'start' }) },
+  edges: {}, hot: ['ar', 'br'] })
+.p('乙搬家後只有起點變了，第一格仍是第 100 頁，所以頁記的號碼不用改。匿名頁和檔案頁的算法相同，用的名稱不同：')
 .fig({ type: 'table', id: 'it', cols: ['', '匿名', '檔案'], rows: [
     { id: 'i-anon', cells: ['樹在哪', 'anon_vma->rb_root', '—'] }, { id: 'i-file', cells: ['樹在哪', '—', 'mapping->i_mmap'] },
     { id: 'i-addr', cells: ['位址', 'vma_anon_address', 'vma_filebacked_address'] }, { id: 'i-cb', cells: ['每個 VMA 做什麼', 'rwc->rmap_one', 'rwc->rmap_one'] } ] })
