@@ -3,7 +3,7 @@
 ## Current state
 
 Status: 26 章的正文、圖和圖解頁都完成，已全部 commit。2026-12-25 使用者同意後 push 到私人 repo `RobertttBS/linux-tutor`（origin/main）；之後的 push 仍要先問。
-Last meaningful update: 2026-12-25（全書補圖與圖解頁檢查完成）
+Last meaningful update: 2026-12-25（全書複審完成，P1 待修）
 Current milestone: 第一輪完成
 Current blocking issue: 無
 
@@ -73,6 +73,10 @@ Impact: Open TODOs。
 Verification: 不適用。
 
 ## Recent completed work
+
+- Date: 2026-12-25（全書複審，只審查不修改）
+  Outcome: 10 個 subagent 審完 26 章：11 章通過、15 章不通過，16 個 P1、121 個 P2。總表在 `reviews/2026-12-25/README.md`，每章一份 `chNN.md`。
+  Verification: 16 個 P1 由主 agent 對過頁面和原始碼，全部成立；P2 只抽查。check.js 26 章 0 fail。沒有開 VM，`verify/run.sh` 和 lab 沒有重跑。
 
 - Date: 2026-12-25
   Outcome: 任務結束自動清理。`tools/shot.js` 被中斷時原本會留下 Chrome 和設定檔，已修；`AGENTS.md` 加上任務完成時清理暫存的規則。
@@ -209,6 +213,8 @@ Verification: 不適用。
 
 ## Open TODOs
 
+- TODO（等使用者決定要不要修）: 依 `reviews/2026-12-25/README.md` 的「建議的修正順序」修 16 個 P1，再處理 P2。Ch25 的指令要在 VM 實跑。
+
 - 2026-12-25 21:35：全書中英術語已統一（commit 1126ab0），取代下一條的「`user space` 保留」。剩下的「核心」都指 CPU core。原目標沒有未完成項目。
 
 - 2026-12-25 晚：原目標完成。26 章的 P1 已由新的 subagent 複審並修正；跨章審查的錯誤引用與清單列出的術語已套用（Ch21 的 `user space` 保留，歸入中英混用那類）。剩下的補圖屬補圖 session。
@@ -225,6 +231,6 @@ Verification: 不適用。
 ## Handoff summary
 
 Read first: `tools/chapter-brief.md`、各章 `codestory/*/progress.md`。
-Current priority: 26 章和全書補圖都已完成。只剩 Open TODOs 裡等使用者決定的項目。
+Current priority: 26 章和全書補圖都已完成。2026-12-25 複審又找到 16 個 P1，還沒修，見 `reviews/2026-12-25/README.md`。只剩 Open TODOs 裡等使用者決定的項目。
 Do not repeat: 不要用 `~/Desktop/linux` 當原始碼；不要重寫 progress.md 標完成的回。
 Next action: 確認上面的 TODO。章節完成條件：SPEC §5，且經沒寫過它的 subagent 審查、P1 修完、README 有連結。
