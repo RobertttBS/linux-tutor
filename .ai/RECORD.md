@@ -216,6 +216,10 @@ Verification: 不適用。
   Trigger: Ch9、Ch13、Ch17 的實測。
   Mitigation: 依 `SPEC.md` §2 另開 build。
 
+## 2026-12-26：公開與 GitHub Pages（使用者決定）
+
+repo 改 public，Pages 用 main 根目錄。取代先前「只留本機」。之後 push main 會直接更新線上頁面，push 前仍要先問。
+
 ## 待跑實驗
 
 使用者說「跑實驗」時一次做完。目前沒有。

@@ -4,6 +4,10 @@
 
 全部章節見 [OUTLINE.md](OUTLINE.md)，沒驗證到的項目見 [UNCONFIRMED.md](UNCONFIRMED.md)，規則見 [SPEC.md](SPEC.md)。重開機後先執行 `tools/vm.sh`。
 
+線上閱讀：https://robertttbs.github.io/linux-tutor/
+
+頁面裡引用的 Linux kernel 原始碼（v7.4）版權屬原作者，授權是 GPL-2.0。
+
 ## 建議閱讀順序
 
 先讀共同基礎，再依興趣選一條路線。路線內照箭頭順序讀。
