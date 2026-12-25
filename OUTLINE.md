@@ -572,7 +572,7 @@
   - mlx5 真實路徑：completion EQ 到 `mlx5e_napi_poll`、`mlx5e_poll_rx_cq`、`mlx5e_xdp_handle`、XDP SQ、AF_XDP 專用 RQ、RX metadata kfunc
   - AF_XDP：UMEM 與四個 ring、copy 與 zero-copy、`need_wakeup`
   - 驗證方式分三類（寫進該章開頭）：
-    - 可在 QEMU 用 `virtio_net` 實測：native XDP、AF_XDP copy 模式；zero-copy 需要 QEMU 裝置開 `iommu_platform=on`（未確認，以 `XDP_OPTIONS_ZEROCOPY` 查實際模式）
+    - 可在 QEMU 用 `virtio_net` 實測：native XDP、AF_XDP copy 模式；zero-copy 在 v7.4 arm64 啟用不了：加 `iommu_platform=on` 後 `virtio_net` 對 static 變數 `xsk_hdr` 做 DMA map 被拒（WARN，errno=12），不加則 errno=22（2026-12-25 在 QEMU 實測）
     - 可用 `veth` 實測：native XDP、redirect、generic XDP；`veth` 沒有 AF_XDP zero-copy
     - 只能讀碼：所有 mlx5 路徑（QEMU 沒有 mlx5 硬體），包含硬體 RX metadata、striding RQ、XSK zero-copy 的實際行為。`CONFIG_MLX5_CORE_EN` 只能驗證編得過
 - 課本差異：課本的封包處理是「driver 收、核心 stack 處理、socket 給 user」。XDP 讓驗證過的程式插在 driver 收包迴圈裡，AF_XDP 讓 user space 與 driver 共用緩衝區，同時保留核心 driver。
