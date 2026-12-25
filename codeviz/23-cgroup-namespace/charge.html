@@ -1,0 +1,1067 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Code Walkthrough</title>
+<style>
+:root{
+  --bg:#f6f7f9; --panel:#fff; --ink:#1c2330; --mute:#6b7585; --line:#dfe3ea;
+  --accent:#2f6fdd; --accent-soft:#e3edff;
+  --good:#e8f5ec; --good-ink:#1d6b3a; --moved:#dbe8ff; --moved-ink:#1b4fae;
+  --need:#fff0cf; --need-ink:#8a5a00; --ff:#eceef2; --ff-ink:#8f98a6;
+  --bad:#fde3e3; --bad-ink:#b3261e; --pool:#efe4fb; --pool-ink:#6a2fb0;
+  --code-bg:#fbfbfd; --active:#fff3bf; --chg:#ffd43b;
+  --box:#fbfcfe; --box2:#f1f4f9;
+  --code-f:#e6efff; --code-s:#6f97de; --hw-f:#f1ebdd; --hw-s:#9a8556; --mem-f:#e4f4f2; --mem-s:#3a978f;
+  --reg-f:#ffffff; --reg-s:#7b8597; --bus-f:#eceff3; --ptr:#4a5566;
+  --k-call:#56606f; --k-mem:#0f7f86; --k-mmio:#2f6fdd; --k-cfg:#2e8540; --k-dma:#8a3ffc; --k-irq:#d9480f; --k-sig:#7a8494;
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+  --bg:#12151b; --panel:#1b2029; --ink:#e4e8ef; --mute:#93a0b3; --line:#2c3441;
+  --accent:#6ea3ff; --accent-soft:#1f2f4d;
+  --good:#16321f; --good-ink:#8fdba8; --moved:#1b3157; --moved-ink:#9ec2ff;
+  --need:#3d2f0c; --need-ink:#ffd27a; --ff:#242a34; --ff-ink:#6f7a8a;
+  --bad:#42191a; --bad-ink:#ff9d97; --pool:#2f2147; --pool-ink:#cfa8ff;
+  --code-bg:#161a21; --active:#4a3f12; --chg:#b8860b;
+  --box:#1f2530; --box2:#242b37;
+  --code-f:#1c2b47; --code-s:#5b86d2; --hw-f:#2d281d; --hw-s:#a8925f; --mem-f:#132e2c; --mem-s:#4fb3a9;
+  --reg-f:#1b2029; --reg-s:#6c7890; --bus-f:#232831; --ptr:#a9b4c4;
+  --k-call:#a3adbd; --k-mem:#4fc3c9; --k-mmio:#6ea3ff; --k-cfg:#6fcf80; --k-dma:#b892ff; --k-irq:#ff8a5c; --k-sig:#8f99a8;
+}}
+:root[data-theme="dark"]{
+  --bg:#12151b; --panel:#1b2029; --ink:#e4e8ef; --mute:#93a0b3; --line:#2c3441;
+  --accent:#6ea3ff; --accent-soft:#1f2f4d;
+  --good:#16321f; --good-ink:#8fdba8; --moved:#1b3157; --moved-ink:#9ec2ff;
+  --need:#3d2f0c; --need-ink:#ffd27a; --ff:#242a34; --ff-ink:#6f7a8a;
+  --bad:#42191a; --bad-ink:#ff9d97; --pool:#2f2147; --pool-ink:#cfa8ff;
+  --code-bg:#161a21; --active:#4a3f12; --chg:#b8860b;
+  --box:#1f2530; --box2:#242b37;
+  --code-f:#1c2b47; --code-s:#5b86d2; --hw-f:#2d281d; --hw-s:#a8925f; --mem-f:#132e2c; --mem-s:#4fb3a9;
+  --reg-f:#1b2029; --reg-s:#6c7890; --bus-f:#232831; --ptr:#a9b4c4;
+  --k-call:#a3adbd; --k-mem:#4fc3c9; --k-mmio:#6ea3ff; --k-cfg:#6fcf80; --k-dma:#b892ff; --k-irq:#ff8a5c; --k-sig:#8f99a8;
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 "Segoe UI","Microsoft JhengHei",system-ui,sans-serif;display:flex;flex-direction:column}
+code,.mono{font-family:Consolas,"Cascadia Mono",monospace}
+code{background:var(--accent-soft);border-radius:3px;padding:0 3px;font-size:.92em}
+header{padding:10px 16px 6px;border-bottom:1px solid var(--line);background:var(--panel)}
+h1{margin:0;font-size:18px;display:inline}
+header a.up{margin-right:10px;font-size:13px;color:var(--accent);text-decoration:none}
+.kindb{display:inline-block;font-size:13px;font-weight:600;border:1px solid var(--line);color:var(--mute);border-radius:3px;padding:0 6px;margin-left:8px;vertical-align:3px}
+.stamp{color:var(--mute);font-size:13px;margin-top:2px}
+.stamp b{color:var(--ink);font-weight:600}
+.warn{color:var(--need-ink)}
+details.stamp summary{cursor:pointer}
+.phases{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.phases button{border:1px solid var(--line);background:transparent;color:var(--mute);border-radius:999px;padding:2px 10px;font:inherit;font-size:13px;cursor:pointer}
+.phases button.on{background:var(--accent);border-color:var(--accent);color:#fff}
+main{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr);gap:12px;padding:12px 16px}
+main.haspic{grid-template-columns:minmax(320px,40%) minmax(0,1fr)}
+main:not(.haspic) #right{display:none}
+main.nocode #codeWrap{display:none}
+/* left column: the explanation and the lane strip on top, the code fills the rest and keeps at least 40% */
+#left{display:flex;flex-direction:column;gap:12px;min-height:0;min-width:0}
+#left>#say{flex:0 1 auto;min-height:0;overflow:auto}
+#left>#lanesWrap{flex-shrink:0}
+#left>#codeWrap{flex:1 1 0;min-height:40%}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:8px;min-height:0;min-width:0}
+.panel h2{margin:0;padding:6px 10px;font-size:13px;font-weight:600;color:var(--mute);border-bottom:1px solid var(--line)}
+#codeWrap{display:flex;flex-direction:column}
+#code{flex:1;overflow:auto;background:var(--code-bg);font:13px/1.55 Consolas,"Cascadia Mono",monospace;border-radius:0 0 8px 8px}
+.ln{display:flex;white-space:pre;padding-right:12px}
+.ln a{flex:0 0 52px;text-align:right;padding-right:10px;color:var(--mute);text-decoration:none;user-select:none}
+.ln a:hover{color:var(--accent);text-decoration:underline}
+.ln.off{opacity:.35}
+.ln.act{background:var(--active);box-shadow:inset 3px 0 0 var(--accent)}
+.gap{color:var(--mute);padding:2px 0 2px 62px;font-size:13px;border-top:1px dashed var(--line);border-bottom:1px dashed var(--line);margin:2px 0}
+#right{display:flex;flex-direction:column;gap:12px;min-height:0;min-width:0;overflow:auto}
+#right>*{flex-shrink:0}
+#say{padding:12px 14px;font-size:15px;border-left:4px solid var(--accent)}
+#say .ph{font-size:13px;color:var(--accent);font-weight:600;display:block;margin-bottom:2px}
+.bdg{display:inline-block;font-size:13px;font-weight:600;border-radius:3px;padding:0 6px;margin-left:8px;vertical-align:1px}
+.bdg.run{background:var(--good);color:var(--good-ink)} .bdg.model{background:var(--pool);color:var(--pool-ink)}
+.bdg.narr{background:var(--need);color:var(--need-ink)} .bdg.concept{background:var(--ff);color:var(--ink)}
+.bdg.lane{background:var(--accent-soft);color:var(--accent)}
+#say.ask{border-left-color:var(--need-ink);background:var(--need)}
+#say .hint{display:block;margin-top:6px;font-size:13px;color:var(--mute)}
+#say .acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+#say a.drill{display:inline-block;padding:4px 12px;border-radius:6px;background:var(--accent);color:#fff;text-decoration:none;font-size:13px}
+#say .pend{display:inline-block;padding:3px 10px;border-radius:6px;border:1px dashed var(--mute);color:var(--mute);font-size:13px}
+#say details.qa{margin-top:8px;font-size:13px}
+#say details.qa summary{cursor:pointer;color:var(--need-ink)}
+#gist{margin:6px 0 2px;font-size:14px;color:var(--ink)}
+#gist b{color:var(--accent);font-size:13px;margin-right:6px}
+#say .simple{font-size:16px;font-weight:600;line-height:1.5;margin:2px 0 6px}
+#say .analogy{font-size:13px;margin:0 0 8px;padding:6px 10px;border-radius:6px;background:var(--ff)}
+#say .analogy b{font-size:13px;color:var(--mute);margin-right:6px}
+#say .analogy .lim{display:block;margin-top:2px;color:var(--mute)}
+#say .l2{border-top:1px dashed var(--line);padding-top:6px}
+#say details.more>summary,#say details.deep>summary{cursor:pointer;font-size:13px;color:var(--accent);margin-top:6px}
+#say details.deep>div{margin-top:4px;padding:6px 10px;border-left:3px solid var(--line);font-size:14px}
+#say .cite{margin-top:6px;font-size:13px;color:var(--mute);font-family:var(--mono,monospace)}
+.depth{display:inline-flex;border:1px solid var(--line);border-radius:6px;overflow:hidden}
+.depth button{border:0;border-radius:0;padding:3px 9px;font-size:13px;background:var(--panel);color:var(--mute)}
+.depth button.on{background:var(--accent);color:#fff}
+.ans{margin-top:8px;padding:8px 10px;border-radius:6px;background:var(--good);color:var(--ink);font-size:14px;border-left:4px solid var(--good-ink)}
+.ans b.h{color:var(--good-ink);display:block;font-size:13px}
+#lanes{padding:8px 10px;display:flex}
+#laneNames{flex:0 0 auto}
+#laneStrip{flex:1;min-width:0;overflow-x:auto}
+#lanes svg{display:block}
+#lanes text{font:13px "Segoe UI","Microsoft JhengHei",sans-serif;fill:var(--mute)}
+#lanes .cur text{fill:var(--ink);font-weight:600}
+#diag{display:flex;flex-direction:column;gap:12px}
+.dwrap{overflow-x:auto;padding:8px 10px 4px}
+.dwrap svg{display:block;width:100%;min-width:600px;height:auto}
+.dlegend{display:flex;flex-wrap:wrap;gap:4px 14px;padding:0 10px 8px;font-size:13px;color:var(--mute)}
+.dlegend span{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
+svg.dg text{font-family:"Segoe UI","Microsoft JhengHei",sans-serif;fill:var(--ink)}
+svg.dg .bx rect.f{fill:var(--box);stroke:var(--line);stroke-width:1.5}
+svg.dg .bx.d1 rect.f,svg.dg .bx.d3 rect.f{fill:var(--box2)}
+svg.dg .bx.focus rect.f{stroke:var(--accent);stroke-width:2.5;fill:var(--accent-soft)}
+svg.dg .bx text.lb{font-size:13px;font-weight:600}
+svg.dg .bx.par text.lb{fill:var(--mute)}
+svg.dg text.val{font:13px Consolas,"Cascadia Mono",monospace;fill:var(--accent)}
+svg.dg rect.vbg{fill:transparent}
+svg.dg rect.vbg.chg{animation:vfl .9s}
+@keyframes vfl{0%{fill:var(--chg)}100%{fill:transparent}}
+svg.dg path.seg{stroke:var(--line);stroke-width:1}
+svg.dg path.seg.home{fill:var(--box)} svg.dg path.seg.good{fill:var(--good)} svg.dg path.seg.moved{fill:var(--moved)}
+svg.dg path.seg.need{fill:var(--need)} svg.dg path.seg.ff{fill:var(--ff)} svg.dg path.seg.bad{fill:var(--bad)} svg.dg path.seg.pool{fill:var(--pool)}
+svg.dg path.seg.hw{stroke:var(--accent);stroke-width:2.5}
+svg.dg path.seg.hr{stroke:var(--accent);stroke-width:2.5;stroke-dasharray:4 3}
+svg.dg path.seg.chg{animation:sfl .9s}
+@keyframes sfl{0%{stroke:var(--chg);stroke-width:6}100%{}}
+svg.dg text.st{font-size:13px;text-anchor:middle;fill:var(--ink)}
+svg.dg text.st.good{fill:var(--good-ink)} svg.dg text.st.moved{fill:var(--moved-ink);font-weight:700} svg.dg text.st.need{fill:var(--need-ink)}
+svg.dg text.st.ff{fill:var(--ff-ink)} svg.dg text.st.bad{fill:var(--bad-ink)} svg.dg text.st.pool{fill:var(--pool-ink)}
+svg.dg text.si{font-size:13px;text-anchor:middle;fill:var(--mute)}
+svg.dg text.ptr{font-size:13px;font-weight:700;text-anchor:middle;fill:var(--accent)}
+svg.dg text.ptr.chg{animation:pfl .9s}
+@keyframes pfl{0%{fill:var(--k-irq)}100%{}}
+svg.dg line.tick{stroke:var(--accent);stroke-width:1.5}
+svg.dg circle.rf{fill:none;stroke:var(--accent);stroke-width:2.5}
+svg.dg text.rl{font-size:13px;font-weight:600;text-anchor:middle}
+svg.dg text.rp{font:13px Consolas,monospace;text-anchor:middle;fill:var(--mute)}
+svg.dg .lk{fill:none;stroke-linecap:round;stroke-linejoin:round}
+svg.dg .lk.idle{opacity:.38}
+svg.dg .lk.dim{opacity:.12}
+svg.dg .ghost{opacity:.32}
+svg.dg .k-call{stroke:var(--k-call)} svg.dg .k-mem{stroke:var(--k-mem)} svg.dg .k-mmio{stroke:var(--k-mmio)} svg.dg .k-cfg{stroke:var(--k-cfg)}
+svg.dg .k-dma{stroke:var(--k-dma)} svg.dg .k-irq{stroke:var(--k-irq)} svg.dg .k-sig{stroke:var(--k-sig)}
+svg.dg marker path{stroke:none}
+svg.dg .m-call{fill:var(--k-call)} svg.dg .m-mem{fill:var(--k-mem)} svg.dg .m-mmio{fill:var(--k-mmio)} svg.dg .m-cfg{fill:var(--k-cfg)}
+svg.dg .m-dma{fill:var(--k-dma)} svg.dg .m-irq{fill:var(--k-irq)} svg.dg .m-sig{fill:var(--k-sig)}
+svg.dg rect.llb{fill:var(--panel);stroke-width:1.2}
+svg.dg text.llt{font-size:13px;font-weight:600;text-anchor:middle}
+/* element kinds: shape + fill + icon say what a box IS */
+svg.dg .bx.bk-group rect.f{fill:none;stroke:var(--mute);stroke-width:1.3;stroke-dasharray:7 5}
+svg.dg .bx.bk-code rect.f{fill:var(--code-f);stroke:var(--code-s)}
+svg.dg .bx.bk-hw rect.f{fill:var(--hw-f);stroke:var(--hw-s);stroke-width:2}
+svg.dg .bx.bk-hw line.pin{stroke:var(--hw-s);stroke-width:2}
+svg.dg .bx.bk-mem rect.f{fill:var(--mem-f);stroke:var(--mem-s)}
+svg.dg .bx.bk-mem line.stripe{stroke:var(--mem-s);stroke-width:1;opacity:.22}
+svg.dg .bx.bk-regs rect.f,svg.dg .bx.bk-struct rect.f{fill:var(--reg-f);stroke:var(--reg-s)}
+svg.dg .bx.bk-bus rect.f{fill:var(--bus-f);stroke:none}
+svg.dg .bx.bk-bus line.rail{stroke:var(--mute);stroke-width:3}
+svg.dg .bx.focus.k-group rect.f{fill:none}
+svg.dg .bx.focus rect.f{stroke:var(--accent)!important;stroke-width:2.5!important}
+svg.dg .ico{fill:none;stroke-width:1.4}
+svg.dg .ico.bk-code{stroke:var(--code-s)} svg.dg .ico.bk-hw{stroke:var(--hw-s)} svg.dg .ico.bk-mem{stroke:var(--mem-s)}
+svg.dg .ico.bk-regs,svg.dg .ico.bk-struct{stroke:var(--reg-s)} svg.dg .ico.bk-bus{stroke:var(--mute)} svg.dg .ico.bk-group{stroke:var(--mute)}
+svg.dg text.ict{font:700 13px Consolas,monospace}
+svg.dg text.ict.bk-code{fill:var(--code-s)} svg.dg text.ict.bk-struct{fill:var(--reg-s)}
+svg.dg line.fsep{stroke:var(--line);stroke-width:1}
+svg.dg rect.fr{fill:transparent}
+svg.dg rect.fr.good{fill:var(--good)} svg.dg rect.fr.moved{fill:var(--moved)} svg.dg rect.fr.need{fill:var(--need)} svg.dg rect.fr.ff{fill:var(--ff)}
+svg.dg rect.fr.bad{fill:var(--bad)} svg.dg rect.fr.pool{fill:var(--pool)}
+svg.dg rect.fr.hw{stroke:var(--accent);stroke-width:2} svg.dg rect.fr.hr{stroke:var(--accent);stroke-width:2;stroke-dasharray:4 3}
+svg.dg rect.fr.focus{stroke:var(--accent);stroke-width:2.5}
+svg.dg rect.fr.chg{animation:vfl .9s}
+svg.dg text.fo{font:13px Consolas,monospace;fill:var(--mute)}
+svg.dg text.fn{font-size:13px}
+svg.dg text.fv{font:13px Consolas,monospace;fill:var(--accent)}
+svg.dg text.fgap{font-size:13px;fill:var(--mute);font-style:italic}
+/* ds panel: arrays, memory layouts, nodes and pointers */
+svg.dg rect.dc{fill:var(--panel);stroke:var(--reg-s);stroke-width:1.2}
+svg.dg rect.dc.home{fill:var(--panel)} svg.dg rect.dc.good{fill:var(--good)} svg.dg rect.dc.moved{fill:var(--moved)} svg.dg rect.dc.need{fill:var(--need)}
+svg.dg rect.dc.ff{fill:var(--ff)} svg.dg rect.dc.bad{fill:var(--bad)} svg.dg rect.dc.pool{fill:var(--pool)}
+svg.dg rect.dc.hw{stroke:var(--accent);stroke-width:2.5} svg.dg rect.dc.hr{stroke:var(--accent);stroke-width:2.5;stroke-dasharray:4 3}
+svg.dg rect.dc.ghostc{fill:none;stroke-dasharray:3 3;opacity:.6}
+svg.dg rect.dc.chg{animation:sfl .9s}
+svg.dg text.ct{font:13px Consolas,monospace;text-anchor:middle;fill:var(--ink)}
+svg.dg text.ct.good{fill:var(--good-ink)} svg.dg text.ct.moved{fill:var(--moved-ink);font-weight:700} svg.dg text.ct.need{fill:var(--need-ink)}
+svg.dg text.ct.ff{fill:var(--ff-ink)} svg.dg text.ct.bad{fill:var(--bad-ink)} svg.dg text.ct.pool{fill:var(--pool-ink)}
+svg.dg text.ci{font:13px Consolas,monospace;text-anchor:middle;fill:var(--mute)}
+svg.dg text.il{font-size:13px;font-weight:600;fill:var(--mute)}
+svg.dg rect.nd{fill:var(--reg-f);stroke:var(--reg-s);stroke-width:1.3}
+svg.dg rect.nd.good{fill:var(--good)} svg.dg rect.nd.moved{fill:var(--moved)} svg.dg rect.nd.need{fill:var(--need)} svg.dg rect.nd.ff{fill:var(--ff)}
+svg.dg rect.nd.bad{fill:var(--bad)} svg.dg rect.nd.pool{fill:var(--pool)}
+svg.dg rect.nd.hw,svg.dg rect.nd.focus{stroke:var(--accent);stroke-width:2.5} svg.dg rect.nd.hr{stroke:var(--accent);stroke-width:2.5;stroke-dasharray:4 3}
+svg.dg rect.nd.nw{animation:sfl 1.2s}
+svg.dg rect.nh{fill:var(--box2)}
+svg.dg text.nt{font-size:13px;font-weight:600}
+svg.dg rect.grp{fill:none;stroke:var(--mem-s);stroke-width:1.3}
+svg.dg text.gl{font:italic 13px "Segoe UI","Microsoft JhengHei",sans-serif;fill:var(--mem-s)}
+svg.dg circle.dot{fill:var(--ptr)}
+svg.dg text.nul{font:13px Consolas,monospace;fill:var(--mute)}
+svg.dg path.pe{fill:none;stroke:var(--ptr);stroke-width:1.5}
+svg.dg path.pe.chg{stroke:var(--k-irq);stroke-width:2.6}
+svg.dg marker path.mp{fill:var(--ptr)} svg.dg marker path.mpc{fill:var(--k-irq)}
+svg.dg rect.vb{fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.2}
+svg.dg rect.vb.chg{animation:vfl .9s}
+svg.dg text.vn{font:600 13px Consolas,monospace;fill:var(--accent)}
+svg.dg rect.mrow{stroke:var(--mem-s);stroke-width:1.2;fill:var(--mem-f)}
+svg.dg rect.mrow.good{fill:var(--good)} svg.dg rect.mrow.moved{fill:var(--moved)} svg.dg rect.mrow.need{fill:var(--need)} svg.dg rect.mrow.ff{fill:var(--ff)}
+svg.dg rect.mrow.bad{fill:var(--bad)} svg.dg rect.mrow.pool{fill:var(--pool)}
+svg.dg rect.mrow.hw,svg.dg rect.mrow.focus{stroke:var(--accent);stroke-width:2.5} svg.dg rect.mrow.hr{stroke:var(--accent);stroke-width:2.5;stroke-dasharray:4 3}
+svg.dg rect.mrow.chg{animation:sfl .9s}
+svg.dg path.zig{fill:none;stroke:var(--mem-s);stroke-width:1.2}
+svg.dg rect.ifoc{fill:none;stroke:var(--accent);stroke-width:2;stroke-dasharray:6 4}
+#tablesBox>summary{cursor:pointer;padding:6px 10px;font-size:13px;font-weight:600;color:var(--mute)}
+#tablesBox[open]>summary{border-bottom:1px solid var(--line);margin-bottom:10px}
+#tablesBox.plain>summary{display:none}
+#tablesBox.panel.plain{background:none;border:none}
+#grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(340px,100%),1fr));gap:12px}
+#tablesBox:not(.plain) #grid{padding:0 10px 10px}
+#grid .wide{grid-column:1/-1}
+.pad{padding:10px;overflow-x:auto}
+table.g{border-collapse:separate;border-spacing:3px;font:13px Consolas,monospace}
+table.g th{font-weight:600;color:var(--mute);font-size:13px;padding:0 4px;text-align:center;white-space:nowrap}
+table.g th.rl{text-align:right}
+table.g td{position:relative;min-width:44px;height:26px;padding:0 6px;text-align:center;border-radius:4px;border:2px solid transparent;transition:background .25s;white-space:nowrap}
+td.good{background:var(--good);color:var(--good-ink)}
+td.moved{background:var(--moved);color:var(--moved-ink);font-weight:700}
+td.need{background:var(--need);color:var(--need-ink)}
+td.ff{background:var(--ff);color:var(--ff-ink)}
+td.bad{background:var(--bad);color:var(--bad-ink)}
+td.pool{background:var(--pool);color:var(--pool-ink)}
+td.home{color:var(--mute)}
+td.hw{border-color:var(--accent)}
+td.hr{border-color:var(--accent);border-style:dashed}
+td.chg{animation:fl .7s}
+@keyframes fl{0%{box-shadow:0 0 0 4px var(--chg)}100%{box-shadow:0 0 0 0 transparent}}
+.tag{position:absolute;top:-7px;right:-4px;font:700 13px/1 "Segoe UI",sans-serif;padding:2px 4px;border-radius:3px;color:#fff;background:#d9480f}
+.zone{font:13px "Segoe UI","Microsoft JhengHei",sans-serif;color:var(--mute);padding-left:6px;white-space:nowrap;background:none!important;text-align:left!important}
+.legend{font-size:13px;color:var(--mute);margin-top:8px}
+.dleg2{padding:0 10px 8px;margin:0}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:2px 12px;font:13px Consolas,monospace}
+.wide .kv{grid-template-columns:auto 1fr auto 1fr}
+.kv .k{color:var(--mute)} .kv .c{background:var(--active);border-radius:3px;padding:0 4px}
+footer{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 16px;border-top:1px solid var(--line);background:var(--panel)}
+footer button{border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:6px;padding:5px 12px;font:inherit;cursor:pointer}
+footer button:hover{border-color:var(--accent)}
+footer button.pri{background:var(--accent);border-color:var(--accent);color:#fff}
+footer input[type=range]{flex:1;min-width:80px;accent-color:var(--accent)}
+#count{font:13px Consolas,monospace;color:var(--mute);min-width:70px;text-align:right}
+label.tg{font-size:13px;color:var(--mute);display:flex;align-items:center;gap:4px;white-space:nowrap}
+@media (max-width:900px){
+  main,main.haspic{grid-template-columns:minmax(0,1fr);overflow:auto}
+  #left>#say{overflow:visible} #left>#codeWrap{flex:none;min-height:0}
+  #code{max-height:260px} body{height:auto}
+  .wide .kv{grid-template-columns:auto 1fr}
+}
+@media (max-width:520px){
+  header,main,footer{padding-left:16px;padding-right:16px}
+  footer button{padding:5px 8px}
+  #bPlay{display:none}
+}
+/* diagrams keep a readable minimum width and scroll sideways; say so where they overflow */
+@media (max-width:640px){
+  #diag .panel>h2::after{content:'（圖可左右滑動）';font-weight:400;color:var(--mute);margin-left:4px}
+}
+@media (prefers-reduced-motion: reduce){
+  *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition:none!important;scroll-behavior:auto!important}
+}
+</style>
+</head>
+<body>
+<header>
+  <span id="up"></span><h1 id="title"></h1><span class="kindb" id="kind"></span>
+  <details class="stamp" id="stamp"></details>
+  <div id="gist" hidden></div>
+  <div class="phases" id="phases"></div>
+</header>
+<main id="main">
+  <section id="left">
+    <div class="panel" id="say"></div>
+    <div class="panel" id="lanesWrap" hidden><h2>誰在做事（每一點 = 一步，可點擊跳轉）</h2><div id="lanes"><div id="laneNames"></div><div id="laneStrip"></div></div></div>
+    <section class="panel" id="codeWrap"><h2 id="codeTitle"></h2><div id="code"></div></section>
+  </section>
+  <section id="right">
+    <div id="diag"></div>
+    <details id="tablesBox" open><summary>資料表（數值細節，可收合）</summary><div id="grid"></div></details>
+  </section>
+</main>
+<footer>
+  <button id="bFirst" title="Home">⏮</button>
+  <button id="bPrev" title="←">◀ 上一步</button>
+  <button id="bNext" class="pri" title="→">下一步 ▶</button>
+  <button id="bPlay" title="Space">▶ 播放</button>
+  <input type="range" id="slider" min="0" value="0">
+  <span id="count"></span>
+  <span class="depth" id="depth" hidden title="淺：只看一句話　中：一句話＋機制　深：全部展開（按 D 切換）"><button data-d="1">淺</button><button data-d="2">中</button><button data-d="3">深</button></span>
+  <label class="tg"><input type="checkbox" id="predict"> 預測模式</label>
+</footer>
+<script>
+const D = {"v":3,"kind":"detail","title":"一次記帳超過 memory.max：回收、重試、memcg OOM","lanes":["記帳的行程","回收與 OOM"],"panels":[{"id":"map","type":"diagram","title":"誰記帳、帳在哪","layout":{"boxes":[{"id":"task","label":"配置中的行程 A","kind":"code","at":[0,0],"span":[3.4,1.6],"value":true},{"id":"try","label":"try_charge_memcg()","kind":"code","at":[4.3,0],"span":[3.4,1.6],"value":true},{"id":"rc","label":"這一組的回收","kind":"code","at":[8.6,0],"span":[3.4,1.6],"value":true},{"id":"stock","label":"本 CPU 的 stock","kind":"struct","at":[0,3],"span":[3.4,1.8],"value":true},{"id":"cg","label":"子 cgroup 的 page_counter","kind":"struct","at":[4.3,3],"span":[3.4,1.8],"value":true},{"id":"oom","label":"memcg OOM","kind":"code","at":[8.6,3.2],"span":[3.4,1.4],"value":true},{"id":"top","label":"父層的 page_counter","kind":"struct","at":[4.3,6.2],"span":[3.4,1.6],"value":true},{"id":"victim","label":"組內的行程 B","kind":"mem","at":[8.6,6.2],"span":[3.4,1.6],"value":true}],"links":[{"id":"call","from":"task","to":"try","kind":"call","label":"記帳"},{"id":"take","from":"try","to":"stock","kind":"mem-w","label":"扣預支","route":"vh","off":0.15},{"id":"add","from":"try","to":"cg","kind":"mem-w","label":"加 usage"},{"id":"up","from":"cg","to":"top","kind":"mem-w","label":"往父層加"},{"id":"reclaim","from":"try","to":"rc","kind":"call","label":"回收"},{"id":"ask","from":"try","to":"oom","kind":"call","label":"放棄回收","route":"vh","off":0.9},{"id":"kill","from":"oom","to":"victim","kind":"signal","label":"SIGKILL"}]},"show":["task","try","rc","stock","cg","oom","top","victim","call","take","add","up","reclaim","ask","kill"]},{"id":"cnt","type":"grid","title":"計數（頁）","wide":true},{"id":"vars","type":"kv","title":"try_charge_memcg 的區域變數"}],"fns":{"try":{"name":"try_charge_memcg()","file":"mm/memcontrol.c","abs":"/Volumes/LinuxSrc/linux/mm/memcontrol.c","lines":{"2708":"static int try_charge_memcg(struct mem_cgroup *memcg, gfp_t gfp_mask,","2709":"                unsigned int nr_pages)","2710":"{","2718":"    bool drained = false;","2719":"    bool raised_max_event = false;","2720":"    unsigned long pflags;","2721":"    bool allow_spinning = gfpflags_allow_spinning(gfp_mask);","2722":"    int ret = 0;","2723":"","2724":"retry:","2725":"    if (consume_stock(memcg, nr_pages))","2726":"        return ret;","2727":"","2728":"    if (!allow_spinning)","2729":"        /* Avoid the refill and flush of the older stock */","2730":"        batch = nr_pages;","2731":"","2732":"    reclaim_options = MEMCG_RECLAIM_MAY_SWAP;","2733":"    if (!do_memsw_account() ||","2734":"        page_counter_try_charge(&memcg->memsw, batch, &counter)) {","2735":"        if (page_counter_try_charge(&memcg->memory, batch, &counter))","2736":"            goto done_restock;","2737":"        if (do_memsw_account())","2738":"            page_counter_uncharge(&memcg->memsw, batch);","2739":"        mem_over_limit = mem_cgroup_from_counter(counter, memory);","2740":"    } else {","2741":"        mem_over_limit = mem_cgroup_from_counter(counter, memsw);","2742":"        reclaim_options &= ~MEMCG_RECLAIM_MAY_SWAP;","2743":"    }","2744":"","2745":"    if (batch > nr_pages) {","2746":"        batch = nr_pages;","2747":"        goto retry;","2748":"    }","2749":"","2750":"    /*","2751":"     * Prevent unbounded recursion when reclaim operations need to","2752":"     * allocate memory. This might exceed the limits temporarily,","2753":"     * but we prefer facilitating memory reclaim and getting back","2754":"     * under the limit over triggering OOM kills in these cases.","2755":"     */","2771":"     * considered fully reclaimed by the oom reaper and they shouldn't","2772":"     * contribute further charges.","2773":"     */","2774":"    if (tsk_is_oom_victim(current) &&","2775":"        mm_flags_test(MMF_OOM_SKIP, current->signal->oom_mm))","2776":"        goto nomem;","2777":"","2778":"    __memcg_memory_event(mem_over_limit, MEMCG_MAX, allow_spinning);","2779":"    raised_max_event = true;","2780":"","2781":"    psi_memstall_enter(&pflags);","2782":"    nr_reclaimed = try_to_free_mem_cgroup_pages(mem_over_limit, nr_pages,","2783":"                            gfp_mask, reclaim_options, NULL);","2784":"    psi_memstall_leave(&pflags);","2785":"","2786":"    if (mem_cgroup_margin(mem_over_limit) >= nr_pages)","2787":"        goto retry;","2788":"","2789":"    if (!drained) {","2790":"        drain_all_stock(mem_over_limit);","2791":"        drained = true;","2792":"        goto retry;","2793":"    }","2794":"","2795":"    if (gfp_mask & __GFP_NORETRY)","2796":"        goto nomem;","2797":"    /*","2798":"     * Even though the limit is exceeded at this point, reclaim","2799":"     * may have been able to free some pages.  Retry the charge","2800":"     * before killing the task.","2801":"     *","2802":"     * Only for regular pages, though: huge pages are rather","2803":"     * unlikely to succeed so close to the limit, and we fall back","2804":"     * to regular pages anyway in case of failure.","2805":"     */","2806":"    if (nr_reclaimed && nr_pages \u003c= (1 \u003c\u003c PAGE_ALLOC_COSTLY_ORDER))","2807":"        goto retry;","2808":"","2809":"    if (nr_retries--)","2810":"        goto retry;","2811":"","2812":"    if (gfp_mask & __GFP_RETRY_MAYFAIL)","2813":"        goto nomem;","2814":"","2815":"    /* Avoid endless loop for tasks bypassed by the oom killer */","2816":"    if (passed_oom && task_is_dying())","2817":"        goto nomem;","2818":"","2819":"    /*","2820":"     * keep retrying as long as the memcg oom killer is able to make","2821":"     * a forward progress or bypass the charge if the oom killer","2822":"     * couldn't make any progress.","2823":"     */","2824":"    if (mem_cgroup_oom(mem_over_limit, gfp_mask,","2825":"               get_order(nr_pages * PAGE_SIZE))) {","2826":"        passed_oom = true;","2827":"        nr_retries = MAX_RECLAIM_RETRIES;","2828":"        goto retry;","2829":"    }","2830":"nomem:","2831":"    /*","2832":"     * Memcg doesn't have a dedicated reserve for atomic","2833":"     * allocations. But like the global atomic pool, we need to","2834":"     * put the burden of reclaim on regular allocation requests","2835":"     * and let these go through as privileged allocations.","2836":"     */","2856":"    if (!raised_max_event)","2857":"        __memcg_memory_event(mem_over_limit, MEMCG_MAX, allow_spinning);","2858":"","2859":"    return ret;","2860":"","2861":"done_restock:","2862":"    if (batch > nr_pages)","2863":"        refill_stock(memcg, batch - nr_pages);","2864":"","2865":"    /*","2866":"     * If the hierarchy is above the normal consumption range, schedule","2867":"     * reclaim on returning to userland.  We can perform reclaim here","2868":"     * if __GFP_RECLAIM but let's always punt for simplicity and so that","2869":"     * GFP_KERNEL can consistently be used during reclaim.  @memcg is","2870":"     * not recorded as it most likely matches current's and won't","2871":"     * change in the meantime.  As high limit is checked again before","2872":"     * reclaim, the cost of mismatch is negligible."},"off":[]},"stock":{"name":"consume_stock()","file":"mm/memcontrol.c","abs":"/Volumes/LinuxSrc/linux/mm/memcontrol.c","lines":{"2159":"static bool consume_stock(struct mem_cgroup *memcg, unsigned int nr_pages)","2160":"{","2161":"    struct memcg_stock_pcp *stock;","2162":"    uint8_t stock_pages;","2163":"    bool ret = false;","2164":"    int i;","2165":"","2166":"    if (nr_pages > MEMCG_CHARGE_BATCH ||","2167":"        !local_trylock(&memcg_stock.lock))","2168":"        return ret;","2169":"","2170":"    stock = this_cpu_ptr(&memcg_stock);","2171":"","2172":"    for (i = 0; i \u003c NR_MEMCG_STOCK; ++i) {","2173":"        if (memcg != READ_ONCE(stock->cached[i]))","2174":"            continue;","2175":"","2176":"        stock_pages = READ_ONCE(stock->nr_pages[i]);","2177":"        if (stock_pages >= nr_pages) {","2178":"            stock_pages -= nr_pages;","2179":"            WRITE_ONCE(stock->nr_pages[i], stock_pages);","2180":"            if (!stock_pages) {","2181":"                WRITE_ONCE(stock->cached[i], NULL);","2182":"                css_put(&memcg->css);","2183":"            }","2184":"            ret = true;","2185":"        }","2186":"        break;","2187":"    }","2188":"","2189":"    local_unlock(&memcg_stock.lock);","2190":"","2191":"    return ret;","2192":"}"},"off":[]},"pc":{"name":"page_counter_try_charge()","file":"mm/page_counter.c","abs":"/Volumes/LinuxSrc/linux/mm/page_counter.c","lines":{"139":"bool page_counter_try_charge(struct page_counter *counter,","140":"                 unsigned long nr_pages,","141":"                 struct page_counter **fail)","142":"{","143":"    struct page_counter *c;","144":"    bool protection = track_protection(counter);","145":"    bool track_failcnt = counter->track_failcnt;","146":"","147":"    for (c = counter; c; c = c->parent) {","148":"        long new;","149":"        /*","150":"         * Charge speculatively to avoid an expensive CAS.  If","151":"         * a bigger charge fails, it might falsely lock out a","152":"         * racing smaller charge and send it into reclaim","153":"         * early, but the error is limited to the difference","154":"         * between the two sizes, which is less than 2M/4M in","155":"         * case of a THP locking out a regular page charge.","156":"         *","157":"         * The atomic_long_add_return() implies a full memory","158":"         * barrier between incrementing the count and reading","159":"         * the limit.  When racing with page_counter_set_max(),","160":"         * we either see the new limit or the setter sees the","161":"         * counter has changed and retries.","162":"         */","163":"        new = atomic_long_add_return(nr_pages, &c->usage);","164":"        if (new > c->max) {","165":"            atomic_long_sub(nr_pages, &c->usage);","166":"            /*","167":"             * This is racy, but we can live with some","168":"             * inaccuracy in the failcnt which is only used","169":"             * to report stats.","170":"             */","171":"            if (track_failcnt)","172":"                data_race(c->failcnt++);","173":"            *fail = c;","174":"            goto failed;","175":"        }","176":"        if (protection)","177":"            propagate_protected_usage(c, new);","178":"","179":"        /* see comment on page_counter_charge */","180":"        if (new > READ_ONCE(c->local_watermark)) {","181":"            WRITE_ONCE(c->local_watermark, new);","182":"            if (new > READ_ONCE(c->watermark))","183":"                WRITE_ONCE(c->watermark, new);","184":"        }","185":"    }","186":"    return true;","187":"","188":"failed:","189":"    for (c = counter; c != *fail; c = c->parent)","190":"        page_counter_cancel(c, nr_pages);","191":"","192":"    return false;","193":"}"},"off":[]},"oom":{"name":"mem_cgroup_oom()","file":"mm/memcontrol.c","abs":"/Volumes/LinuxSrc/linux/mm/memcontrol.c","lines":{"1989":"static bool mem_cgroup_oom(struct mem_cgroup *memcg, gfp_t mask, int order)","1990":"{","1991":"    bool locked, ret;","1992":"","1993":"    if (order > PAGE_ALLOC_COSTLY_ORDER)","1994":"        return false;","1995":"","1996":"    memcg_memory_event(memcg, MEMCG_OOM);","1997":"","1998":"    if (!memcg1_oom_prepare(memcg, &locked))","1999":"        return false;","2000":"","2001":"    ret = mem_cgroup_out_of_memory(memcg, mask, order);","2002":"","2003":"    memcg1_oom_finish(memcg, locked);","2004":"","2005":"    return ret;","2006":"}"},"off":[]}},"steps":[{"ph":"① 快路徑","fn":"try","line":2725,"text":"A 第一次記帳。\u003ccode>consume_stock()\u003c/code>：本 CPU 沒有庫存。","lane":0,"exec":"run","short":"第一次","simple":"行程要一頁，先問手邊有沒有預支的額度。","P":{"map":{"active":["call"],"focus":["try"],"values":{"task":"A 已用 0 頁","try":"batch=4","stock":"0 頁（別的 CPU：0）","cg":"usage 0 / max 8","top":"usage 0","rc":"可回收的檔案頁 0","oom":"oom=0","victim":"（已結束）"}},"cnt":{"cols":["子 usage","子 max","父 usage","本 CPU stock","別 CPU stock","max 事件"],"rows":[{"h":"值","c":[["0","home"],["8","home"],["0","home"],["0","home"],["0","home"],["0","home"]]}]},"vars":{"batch":4,"nr_retries":16,"drained":"false","passed_oom":"false","nr_reclaimed":"—"}}},{"ph":"① 快路徑","fn":"pc","line":163,"text":"\u003ccode>page_counter_try_charge()\u003c/code> 加 4 頁：子層 \u003ccode>usage=4\u003c/code>，父層 \u003ccode>usage=4\u003c/code>。","lane":0,"exec":"run","short":"第一次：記帳","simple":"帳記得進去，從自己這層一路加到最上層。","P":{"map":{"active":["add","up"],"focus":["cg","top"],"values":{"task":"A 已用 0 頁","try":"batch=4","stock":"0 頁（別的 CPU：0）","cg":"usage 4 / max 8","top":"usage 4","rc":"可回收的檔案頁 0","oom":"oom=0","victim":"（已結束）"}},"cnt":{"cols":["子 usage","子 max","父 usage","本 CPU stock","別 CPU stock","max 事件"],"rows":[{"h":"值","c":[["4","home hw"],["8","home"],["4","home hw"],["0","home"],["0","home"],["0","home"]]}]},"vars":{"batch":4,"nr_retries":16,"drained":"false","passed_oom":"false","nr_reclaimed":"—"}}},{"ph":"① 快路徑","fn":"try","line":2863,"text":"\u003ccode>refill_stock()\u003c/code>：多記的 3 頁放進本 CPU 的 stock。","lane":0,"exec":"run","short":"第一次：預支","simple":"多記的部分先留在手邊，下次直接用。","P":{"map":{"active":["take"],"focus":["stock"],"values":{"task":"A 已用 0 頁","try":"batch=4","stock":"3 頁（別的 CPU：0）","cg":"usage 4 / max 8","top":"usage 4","rc":"可回收的檔案頁 0","oom":"oom=0","victim":"（已結束）"}},"cnt":{"cols":["子 usage","子 max","父 usage","本 CPU stock","別 CPU stock","max 事件"],"rows":[{"h":"值","c":[["4","home"],["8","home"],["4","home"],["3","home hw"],["0","home"],["0","home"]]}]},"vars":{"batch":4,"nr_retries":16,"drained":"false","passed_oom":"false","nr_reclaimed":"—"}}},{"ph":"① 快路徑","fn":"try","line":2725,"text":"A 再記 1 頁。","lane":0,"exec":"run","short":"第二次","simple":"再要一頁，這次手邊有。","P":{"map":{"active":["call"],"focus":["try"],"values":{"task":"A 已用 1 頁","try":"batch=4","stock":"3 頁（別的 CPU：0）","cg":"usage 4 / max 8","top":"usage 4","rc":"可回收的檔案頁 0","oom":"oom=0","victim":"（已結束）"}},"cnt":{"cols":["子 usage","子 max","父 usage","本 CPU stock","別 CPU stock","max 事件"],"rows":[{"h":"值","c":[["4","home"],["8","home"],["4","home"],["3","home"],["0","home"],["0","home"]]}]},"vars":{"batch":4,"nr_retries":16,"drained":"false","passed_oom":"false","nr_reclaimed":"—"}}},{"ph":"① 快路徑","fn":"stock","line":2178,"text":"\u003ccode>consume_stock()\u003c/code> 命中，本 CPU 剩 2 頁。不改任何 \u003ccode>page_counter\u003c/code>。","lane":0,"exec":"run","short":"第二次：stock","simple":"手上還有預支的額度，直接扣，不碰全域計數。","P":{"map":{"active":["take"],"focus":["stock"],"values":{"task":"A 已用 1 頁","try":"batch=4","stock":"2 頁（別的 CPU：0）","cg":"usage 4 / max 8","top":"usage 4","rc":"可回收的檔案頁 0","oom":"oom=0","victim":"（已結束）"}},"cnt":{"cols":["子 usage","子 max","父 usage","本 CPU stock","別 CPU stock","max 事件"],"rows":[{"h":"值","c":[["4","home"],["8","home"],["4","home"],["2","home hw"],["0","home"],["0","home"]]}]},"vars":{"batch":4,"nr_retries":16,"drained":"false","passed_oom":"false","nr_reclaimed":"—"}}},{"ph":"② 超限但收得掉","fn":"try","line":2725,"text":"（情境跳接）\u003ccode>usage=8\u003c/code>：A 2 頁、B 3 頁、乾淨檔案快取 3 頁。A 再要 1 頁。","lane":0,"exec":"run","short":"收得掉","simple":"超限時先在這一組裡丟掉丟得掉的頁：這次裡面有丟得掉的檔案內容。","P":{"map":{"active":["call"],"focus":["try"],"values":{"task":"A 已用 2 頁","try":"batch=4","stock":"0 頁（別的 CPU：0）","cg":"usage 8 / max 8","top":"usage 8","rc":"可回收的檔案頁 3","oom":"oom=0","victim":"匿名頁 3"}},"cnt":{"cols":["子 usage","子 max","父 usage","本 CPU stock","別 CPU stock","max 事件"],"rows":[{"h":"值","c":[["8","bad"],["8","home"],["8","home"],["0","home"],["0","home"],["0","home"]]}]},"vars":{"batch":4,"nr_retries":16,"drained":"false","passed_oom":"false","nr_reclaimed":"—"}}},{"ph":"② 超限但收得掉","fn":"pc","line":165,"text":"子層 \u003ccode>usage=8\u003c/code> 再加 4 會超過 \u003ccode>max=8\u003c/code>：加完馬上減回去，\u003ccode>mem_over_limit\u003c/code> 是這一層。","lane":0,"exec":"run","short":"收得掉：超限","simple":"加上去就超過上限，立刻退回。","P":{"map":{"active":[],"focus":["cg"],"values":{"task":"A 已用 2 頁","try":"batch=4","stock":"0 頁（別的 CPU：0）","cg":"usage 8 / max 8","top":"usage 8","rc":"可回收的檔案頁 3","oom":"oom=0","victim":"匿名頁 3"}},"cnt":{"cols":["子 usage","子 max","父 usage","本 CPU stock","別 CPU stock","max 事件"],"rows":[{"h":"值","c":[["8","bad hw"],["8","home"],["8","home"],["0","home"],["0","home"],["0","home"]]}]},"vars":{"batch":4,"nr_retries":16,"drained":"false","passed_oom":"false","nr_reclaimed":"—"}}},{"ph":"② 超限但收得掉","fn":"try","line":2746,"text":"\u003ccode>batch\u003c/code> 大於實際需求，改成 1 頁，跳回 \u003ccode>retry\u003c/code>。","lane":0,"exec":"run","short":"收得掉：縮小","simple":"先別預支，只要真正需要的那一頁再試。","P":{"map":{"active":[],"focus":["try"],"values":{"task":"A 已用 2 頁","try":"batch=1","stock":"0 頁（別的 CPU：0）","cg":"usage 8 / max 8","top":"usage 8","rc":"可回收的檔案頁 3","oom":"oom=0","victim":"匿名頁 3"}},"cnt":{"cols":["子 usage","子 max","父 usage","本 CPU stock","別 CPU stock","max 事件"],"rows":[{"h":"值","c":[["8","bad"],["8","home"],["8","home"],["0","home"],["0","home"],["0","home"]]}]},"vars":{"batch":1,"nr_retries":16,"drained":"false","passed_oom":"false","nr_reclaimed":"—"}}},{"ph":"② 超限但收得掉","fn":"pc","line":165,"text":"子層 \u003ccode>usage=8\u003c/code> 再加 1 會超過 \u003ccode>max=8\u003c/code>：加完馬上減回去，\u003ccode>mem_over_limit\u003c/code> 是這一層。","lane":0,"exec":"run","short":"收得掉：超限","simple":"加上去就超過上限，立刻退回。","P":{"map":{"active":[],"focus":["cg"],"values":{"task":"A 已用 2 頁","try":"batch=1","stock":"0 頁（別的 CPU：0）","cg":"usage 8 / max 8","top":"usage 8","rc":"可回收的檔案頁 3","oom":"oom=0","victim":"匿名頁 3"}},"cnt":{"cols":["子 usage","子 max","父 usage","本 CPU stock","別 CPU stock","max 事件"],"rows":[{"h":"值","c":[["8","bad hw"],["8","home"],["8","home"],["0","home"],["0","home"],["0","home"]]}]},"vars":{"batch":1,"nr_retries":16,"drained":"false","passed_oom":"false","nr_reclaimed":"—"}}},{"ph":"② 超限但收得掉","fn":"try","line":2778,"text":"\u003ccode>MEMCG_MAX\u003c/code> 事件，\u003ccode>memory.events\u003c/code> 的 \u003ccode>max\u003c/code> 變成 1。","lane":0,"exec":"run","short":"收得掉：事件","simple":"記一筆「撞到上限」。","P":{"map":{"active":[],"focus":["cg"],"values":{"task":"A 已用 2 頁","try":"batch=1","stock":"0 頁（別的 CPU：0）","cg":"usage 8 / max 8","top":"usage 8","rc":"可回收的檔案頁 3","oom":"oom=0","victim":"匿名頁 3"}},"cnt":{"cols":["子 usage","子 max","父 usage","本 CPU stock","別 CPU stock","max 事件"],"rows":[{"h":"值","c":[["8","bad"],["8","home"],["8","home"],["0","home"],["0","home"],["1","home hw"]]}]},"vars":{"batch":1,"nr_retries":16,"drained":"false","passed_oom":"false","nr_reclaimed":"—"}}},{"ph":"② 超限但收得掉","fn":"try","line":2782,"text":"\u003ccode>try_to_free_mem_cgroup_pages()\u003c/code> 針對 \u003ccode>mem_over_limit\u003c/code> 回收，這次拿回 2 頁。","lane":1,"exec":"model","short":"收得掉：回收","simple":"只在這一組裡找可以丟的頁。","P":{"map":{"active":["reclaim"],"focus":["rc","cg"],"values":{"task":"A 已用 2 頁","try":"batch=1","stock":"0 頁（別的 CPU：0）","cg":"usage 6 / max 8","top":"usage 6","rc":"可回收的檔案頁 1","oom":"oom=0","victim":"匿名頁 3"}},"cnt":{"cols":["子 usage","子 max","父 usage","本 CPU stock","別 CPU stock","max 事件"],"rows":[{"h":"值","c":[["6","home hw"],["8","home"],["6","home"],["0","home"],["0","home"],["1","home"]]}]},"vars":{"batch":1,"nr_retries":16,"drained":"false","passed_oom":"false","nr_reclaimed":2}}},{"ph":"② 超限但收得掉","fn":"try","line":2786,"text":"\u003ccode>mem_cgroup_margin()\u003c/code> 是 2。夠了，跳回 \u003ccode>retry\u003c/code>。","lane":0,"exec":"run","ask":"回收拿回 2 頁之後，這次記帳會成功還是進 OOM？","answer":"成功。\u003ccode>margin\u003c/code> 是 2，不小於需要的 1 頁，回到 \u003ccode>retry\u003c/code> 就記得進去。","short":"收得掉：有空位?","simple":"看看現在塞不塞得下。","P":{"map":{"active":[],"focus":["cg"],"values":{"task":"A 已用 2 頁","try":"batch=1","stock":"0 頁（別的 CPU：0）","cg":"usage 6 / max 8","top":"usage 6","rc":"可回收的檔案頁 1","oom":"oom=0","victim":"匿名頁 3"}},"cnt":{"cols":["子 usage","子 max","父 usage","本 CPU stock","別 CPU stock","max 事件"],"rows":[{"h":"值","c":[["6","home"],["8","home"],["6","home"],["0","home"],["0","home"],["1","home"]]}]},"vars":{"batch":1,"nr_retries":16,"drained":"false","passed_oom":"false","nr_reclaimed":2}}},{"ph":"② 超限但收得掉","fn":"pc","line":163,"text":"\u003ccode>page_counter_try_charge()\u003c/code> 加 1 頁：子層 \u003ccode>usage=7\u003c/code>，父層 \u003ccode>usage=7\u003c/code>。","lane":0,"exec":"run","short":"收得掉：記帳","simple":"帳記得進去，從自己這層一路加到最上層。","P":{"map":{"active":["add","up"],"focus":["cg","top"],"values":{"task":"A 已用 2 頁","try":"batch=1","stock":"0 頁（別的 CPU：0）","cg":"usage 7 / max 8","top":"usage 7","rc":"可回收的檔案頁 1","oom":"oom=0","victim":"匿名頁 3"}},"cnt":{"cols":["子 usage","子 max","父 usage","本 CPU stock","別 CPU stock","max 事件"],"rows":[{"h":"值","c":[["7","home hw"],["8","home"],["7","home hw"],["0","home"],["0","home"],["1","home"]]}]},"vars":{"batch":1,"nr_retries":16,"drained":"false","passed_oom":"false","nr_reclaimed":2}}},{"ph":"③ 收不掉","fn":"try","line":2725,"text":"（情境跳接）\u003ccode>usage=8\u003c/code>：A 2 頁、B 4 頁，另一顆 CPU 的 stock 占 2 頁。沒有可回收的頁。","lane":0,"exec":"run","short":"預支占位","simple":"又用滿了，不過其中兩頁只是別的 CPU 預支沒用。","P":{"map":{"active":["call"],"focus":["try"],"values":{"task":"A 已用 2 頁","try":"batch=4","stock":"0 頁（別的 CPU：2）","cg":"usage 8 / max 8","top":"usage 8","rc":"可回收的檔案頁 0","oom":"oom=0","victim":"匿名頁 4"}},"cnt":{"cols":["子 usage","子 max","父 usage","本 CPU stock","別 CPU stock","max 事件"],"rows":[{"h":"值","c":[["8","bad"],["8","home"],["8","home"],["0","home"],["2","home"],["1","home"]]}]},"vars":{"batch":4,"nr_retries":16,"drained":"false","passed_oom":"false","nr_reclaimed":"—"}}},{"ph":"③ 收不掉","fn":"pc","line":165,"text":"子層 \u003ccode>usage=8\u003c/code> 再加 4 會超過 \u003ccode>max=8\u003c/code>：加完馬上減回去，\u003ccode>mem_over_limit\u003c/code> 是這一層。","lane":0,"exec":"run","short":"要回：超限","simple":"加上去就超過上限，立刻退回。","P":{"map":{"active":[],"focus":["cg"],"values":{"task":"A 已用 2 頁","try":"batch=4","stock":"0 頁（別的 CPU：2）","cg":"usage 8 / max 8","top":"usage 8","rc":"可回收的檔案頁 0","oom":"oom=0","victim":"匿名頁 4"}},"cnt":{"cols":["子 usage","子 max","父 usage","本 CPU stock","別 CPU stock","max 事件"],"rows":[{"h":"值","c":[["8","bad hw"],["8","home"],["8","home"],["0","home"],["2","home"],["1","home"]]}]},"vars":{"batch":4,"nr_retries":16,"drained":"false","passed_oom":"false","nr_reclaimed":"—"}}},{"ph":"③ 收不掉","fn":"try","line":2746,"text":"\u003ccode>batch\u003c/code> 大於實際需求，改成 1 頁，跳回 \u003ccode>retry\u003c/code>。","lane":0,"exec":"run","short":"要回：縮小","simple":"先別預支，只要真正需要的那一頁再試。","P":{"map":{"active":[],"focus":["try"],"values":{"task":"A 已用 2 頁","try":"batch=1","stock":"0 頁（別的 CPU：2）","cg":"usage 8 / max 8","top":"usage 8","rc":"可回收的檔案頁 0","oom":"oom=0","victim":"匿名頁 4"}},"cnt":{"cols":["子 usage","子 max","父 usage","本 CPU stock","別 CPU stock","max 事件"],"rows":[{"h":"值","c":[["8","bad"],["8","home"],["8","home"],["0","home"],["2","home"],["1","home"]]}]},"vars":{"batch":1,"nr_retries":16,"drained":"false","passed_oom":"false","nr_reclaimed":"—"}}},{"ph":"③ 收不掉","fn":"pc","line":165,"text":"子層 \u003ccode>usage=8\u003c/code> 再加 1 會超過 \u003ccode>max=8\u003c/code>：加完馬上減回去，\u003ccode>mem_over_limit\u003c/code> 是這一層。","lane":0,"exec":"run","short":"要回：超限","simple":"加上去就超過上限，立刻退回。","P":{"map":{"active":[],"focus":["cg"],"values":{"task":"A 已用 2 頁","try":"batch=1","stock":"0 頁（別的 CPU：2）","cg":"usage 8 / max 8","top":"usage 8","rc":"可回收的檔案頁 0","oom":"oom=0","victim":"匿名頁 4"}},"cnt":{"cols":["子 usage","子 max","父 usage","本 CPU stock","別 CPU stock","max 事件"],"rows":[{"h":"值","c":[["8","bad hw"],["8","home"],["8","home"],["0","home"],["2","home"],["1","home"]]}]},"vars":{"batch":1,"nr_retries":16,"drained":"false","passed_oom":"false","nr_reclaimed":"—"}}},{"ph":"③ 收不掉","fn":"try","line":2778,"text":"\u003ccode>MEMCG_MAX\u003c/code> 事件，\u003ccode>memory.events\u003c/code> 的 \u003ccode>max\u003c/code> 變成 2。","lane":0,"exec":"run","short":"要回：事件","simple":"記一筆「撞到上限」。","P":{"map":{"active":[],"focus":["cg"],"values":{"task":"A 已用 2 頁","try":"batch=1","stock":"0 頁（別的 CPU：2）","cg":"usage 8 / max 8","top":"usage 8","rc":"可回收的檔案頁 0","oom":"oom=0","victim":"匿名頁 4"}},"cnt":{"cols":["子 usage","子 max","父 usage","本 CPU stock","別 CPU stock","max 事件"],"rows":[{"h":"值","c":[["8","bad"],["8","home"],["8","home"],["0","home"],["2","home"],["2","home hw"]]}]},"vars":{"batch":1,"nr_retries":16,"drained":"false","passed_oom":"false","nr_reclaimed":"—"}}},{"ph":"③ 收不掉","fn":"try","line":2782,"text":"\u003ccode>try_to_free_mem_cgroup_pages()\u003c/code> 針對 \u003ccode>mem_over_limit\u003c/code> 回收，這次拿回 0 頁。","lane":1,"exec":"model","short":"要回：回收","simple":"只在這一組裡找可以丟的頁。","P":{"map":{"active":["reclaim"],"focus":["rc","cg"],"values":{"task":"A 已用 2 頁","try":"batch=1","stock":"0 頁（別的 CPU：2）","cg":"usage 8 / max 8","top":"usage 8","rc":"可回收的檔案頁 0","oom":"oom=0","victim":"匿名頁 4"}},"cnt":{"cols":["子 usage","子 max","父 usage","本 CPU stock","別 CPU stock","max 事件"],"rows":[{"h":"值","c":[["8","bad"],["8","home"],["8","home"],["0","home"],["2","home"],["2","home"]]}]},"vars":{"batch":1,"nr_retries":16,"drained":"false","passed_oom":"false","nr_reclaimed":0}}},{"ph":"③ 收不掉","fn":"try","line":2786,"text":"\u003ccode>mem_cgroup_margin()\u003c/code> 是 0。不夠。","lane":0,"exec":"run","short":"要回：有空位?","simple":"看看現在塞不塞得下。","P":{"map":{"active":[],"focus":["cg"],"values":{"task":"A 已用 2 頁","try":"batch=1","stock":"0 頁（別的 CPU：2）","cg":"usage 8 / max 8","top":"usage 8","rc":"可回收的檔案頁 0","oom":"oom=0","victim":"匿名頁 4"}},"cnt":{"cols":["子 usage","子 max","父 usage","本 CPU stock","別 CPU stock","max 事件"],"rows":[{"h":"值","c":[["8","bad"],["8","home"],["8","home"],["0","home"],["2","home"],["2","home"]]}]},"vars":{"batch":1,"nr_retries":16,"drained":"false","passed_oom":"false","nr_reclaimed":0}}},{"ph":"③ 收不掉","fn":"try","line":2790,"text":"\u003ccode>drain_all_stock()\u003c/code> 拿回 2 頁，\u003ccode>drained=true\u003c/code>，跳回 \u003ccode>retry\u003c/code>。","lane":1,"exec":"run","short":"要回：drain","simple":"把各 CPU 預支沒用完的額度要回來。","P":{"map":{"active":["add"],"focus":["cg","stock"],"values":{"task":"A 已用 2 頁","try":"batch=1","stock":"0 頁（別的 CPU：0）","cg":"usage 6 / max 8","top":"usage 6","rc":"可回收的檔案頁 0","oom":"oom=0","victim":"匿名頁 4"}},"cnt":{"cols":["子 usage","子 max","父 usage","本 CPU stock","別 CPU stock","max 事件"],"rows":[{"h":"值","c":[["6","home hw"],["8","home"],["6","home"],["0","home"],["0","home hw"],["2","home"]]}]},"vars":{"batch":1,"nr_retries":16,"drained":"true","passed_oom":"false","nr_reclaimed":0}}},{"ph":"③ 收不掉","fn":"pc","line":163,"text":"\u003ccode>page_counter_try_charge()\u003c/code> 加 1 頁：子層 \u003ccode>usage=7\u003c/code>，父層 \u003ccode>usage=7\u003c/code>。","lane":0,"exec":"run","short":"要回：記帳","simple":"帳記得進去，從自己這層一路加到最上層。","P":{"map":{"active":["add","up"],"focus":["cg","top"],"values":{"task":"A 已用 2 頁","try":"batch=1","stock":"0 頁（別的 CPU：0）","cg":"usage 7 / max 8","top":"usage 7","rc":"可回收的檔案頁 0","oom":"oom=0","victim":"匿名頁 4"}},"cnt":{"cols":["子 usage","子 max","父 usage","本 CPU stock","別 CPU stock","max 事件"],"rows":[{"h":"值","c":[["7","home hw"],["8","home"],["7","home hw"],["0","home"],["0","home"],["2","home"]]}]},"vars":{"batch":1,"nr_retries":16,"drained":"true","passed_oom":"false","nr_reclaimed":0}}},{"ph":"④ OOM","fn":"try","line":2725,"text":"（情境跳接）\u003ccode>usage=8\u003c/code>，全是匿名頁（沒有 swap）：A 3 頁、B 5 頁。A 再要 1 頁。","lane":0,"exec":"run","short":"OOM 情境","simple":"試了很多次都不行，才改請 OOM 處理：這次全是丟不掉的資料。","P":{"map":{"active":["call"],"focus":["try"],"values":{"task":"A 已用 3 頁","try":"batch=4","stock":"0 頁（別的 CPU：0）","cg":"usage 8 / max 8","top":"usage 8","rc":"可回收的檔案頁 0","oom":"oom=0","victim":"匿名頁 5"}},"cnt":{"cols":["子 usage","子 max","父 usage","本 CPU stock","別 CPU stock","max 事件"],"rows":[{"h":"值","c":[["8","bad"],["8","home"],["8","home"],["0","home"],["0","home"],["2","home"]]}]},"vars":{"batch":4,"nr_retries":16,"drained":"false","passed_oom":"false","nr_reclaimed":"—"}}},{"ph":"④ OOM","fn":"pc","line":165,"text":"子層 \u003ccode>usage=8\u003c/code> 再加 4 會超過 \u003ccode>max=8\u003c/code>：加完馬上減回去，\u003ccode>mem_over_limit\u003c/code> 是這一層。","lane":0,"exec":"run","short":"OOM：超限","simple":"加上去就超過上限，立刻退回。","P":{"map":{"active":[],"focus":["cg"],"values":{"task":"A 已用 3 頁","try":"batch=4","stock":"0 頁（別的 CPU：0）","cg":"usage 8 / max 8","top":"usage 8","rc":"可回收的檔案頁 0","oom":"oom=0","victim":"匿名頁 5"}},"cnt":{"cols":["子 usage","子 max","父 usage","本 CPU stock","別 CPU stock","max 事件"],"rows":[{"h":"值","c":[["8","bad hw"],["8","home"],["8","home"],["0","home"],["0","home"],["2","home"]]}]},"vars":{"batch":4,"nr_retries":16,"drained":"false","passed_oom":"false","nr_reclaimed":"—"}}},{"ph":"④ OOM","fn":"try","line":2746,"text":"\u003ccode>batch\u003c/code> 大於實際需求，改成 1 頁，跳回 \u003ccode>retry\u003c/code>。","lane":0,"exec":"run","short":"OOM：縮小","simple":"先別預支，只要真正需要的那一頁再試。","P":{"map":{"active":[],"focus":["try"],"values":{"task":"A 已用 3 頁","try":"batch=1","stock":"0 頁（別的 CPU：0）","cg":"usage 8 / max 8","top":"usage 8","rc":"可回收的檔案頁 0","oom":"oom=0","victim":"匿名頁 5"}},"cnt":{"cols":["子 usage","子 max","父 usage","本 CPU stock","別 CPU stock","max 事件"],"rows":[{"h":"值","c":[["8","bad"],["8","home"],["8","home"],["0","home"],["0","home"],["2","home"]]}]},"vars":{"batch":1,"nr_retries":16,"drained":"false","passed_oom":"false","nr_reclaimed":"—"}}},{"ph":"④ OOM","fn":"pc","line":165,"text":"子層 \u003ccode>usage=8\u003c/code> 再加 1 會超過 \u003ccode>max=8\u003c/code>：加完馬上減回去，\u003ccode>mem_over_limit\u003c/code> 是這一層。","lane":0,"exec":"run","short":"OOM：超限","simple":"加上去就超過上限，立刻退回。","P":{"map":{"active":[],"focus":["cg"],"values":{"task":"A 已用 3 頁","try":"batch=1","stock":"0 頁（別的 CPU：0）","cg":"usage 8 / max 8","top":"usage 8","rc":"可回收的檔案頁 0","oom":"oom=0","victim":"匿名頁 5"}},"cnt":{"cols":["子 usage","子 max","父 usage","本 CPU stock","別 CPU stock","max 事件"],"rows":[{"h":"值","c":[["8","bad hw"],["8","home"],["8","home"],["0","home"],["0","home"],["2","home"]]}]},"vars":{"batch":1,"nr_retries":16,"drained":"false","passed_oom":"false","nr_reclaimed":"—"}}},{"ph":"④ OOM","fn":"try","line":2778,"text":"\u003ccode>MEMCG_MAX\u003c/code> 事件，\u003ccode>memory.events\u003c/code> 的 \u003ccode>max\u003c/code> 變成 3。","lane":0,"exec":"run","short":"OOM：事件","simple":"記一筆「撞到上限」。","P":{"map":{"active":[],"focus":["cg"],"values":{"task":"A 已用 3 頁","try":"batch=1","stock":"0 頁（別的 CPU：0）","cg":"usage 8 / max 8","top":"usage 8","rc":"可回收的檔案頁 0","oom":"oom=0","victim":"匿名頁 5"}},"cnt":{"cols":["子 usage","子 max","父 usage","本 CPU stock","別 CPU stock","max 事件"],"rows":[{"h":"值","c":[["8","bad"],["8","home"],["8","home"],["0","home"],["0","home"],["3","home hw"]]}]},"vars":{"batch":1,"nr_retries":16,"drained":"false","passed_oom":"false","nr_reclaimed":"—"}}},{"ph":"④ OOM","fn":"try","line":2782,"text":"\u003ccode>try_to_free_mem_cgroup_pages()\u003c/code> 針對 \u003ccode>mem_over_limit\u003c/code> 回收，這次拿回 0 頁。","lane":1,"exec":"model","short":"OOM：回收","simple":"只在這一組裡找可以丟的頁。","P":{"map":{"active":["reclaim"],"focus":["rc","cg"],"values":{"task":"A 已用 3 頁","try":"batch=1","stock":"0 頁（別的 CPU：0）","cg":"usage 8 / max 8","top":"usage 8","rc":"可回收的檔案頁 0","oom":"oom=0","victim":"匿名頁 5"}},"cnt":{"cols":["子 usage","子 max","父 usage","本 CPU stock","別 CPU stock","max 事件"],"rows":[{"h":"值","c":[["8","bad"],["8","home"],["8","home"],["0","home"],["0","home"],["3","home"]]}]},"vars":{"batch":1,"nr_retries":16,"drained":"false","passed_oom":"false","nr_reclaimed":0}}},{"ph":"④ OOM","fn":"try","line":2786,"text":"\u003ccode>mem_cgroup_margin()\u003c/code> 是 0。不夠。","lane":0,"exec":"run","short":"OOM：有空位?","simple":"看看現在塞不塞得下。","P":{"map":{"active":[],"focus":["cg"],"values":{"task":"A 已用 3 頁","try":"batch=1","stock":"0 頁（別的 CPU：0）","cg":"usage 8 / max 8","top":"usage 8","rc":"可回收的檔案頁 0","oom":"oom=0","victim":"匿名頁 5"}},"cnt":{"cols":["子 usage","子 max","父 usage","本 CPU stock","別 CPU stock","max 事件"],"rows":[{"h":"值","c":[["8","bad"],["8","home"],["8","home"],["0","home"],["0","home"],["3","home"]]}]},"vars":{"batch":1,"nr_retries":16,"drained":"false","passed_oom":"false","nr_reclaimed":0}}},{"ph":"④ OOM","fn":"try","line":2790,"text":"\u003ccode>drain_all_stock()\u003c/code> 拿回 0 頁，\u003ccode>drained=true\u003c/code>，跳回 \u003ccode>retry\u003c/code>。","lane":1,"exec":"run","short":"OOM：drain","simple":"把各 CPU 預支沒用完的額度要回來。","P":{"map":{"active":["add"],"focus":["cg","stock"],"values":{"task":"A 已用 3 頁","try":"batch=1","stock":"0 頁（別的 CPU：0）","cg":"usage 8 / max 8","top":"usage 8","rc":"可回收的檔案頁 0","oom":"oom=0","victim":"匿名頁 5"}},"cnt":{"cols":["子 usage","子 max","父 usage","本 CPU stock","別 CPU stock","max 事件"],"rows":[{"h":"值","c":[["8","bad"],["8","home"],["8","home"],["0","home"],["0","home hw"],["3","home"]]}]},"vars":{"batch":1,"nr_retries":16,"drained":"true","passed_oom":"false","nr_reclaimed":0}}},{"ph":"④ OOM","fn":"pc","line":165,"text":"子層 \u003ccode>usage=8\u003c/code> 再加 1 會超過 \u003ccode>max=8\u003c/code>：加完馬上減回去，\u003ccode>mem_over_limit\u003c/code> 是這一層。","lane":0,"exec":"run","short":"OOM：超限","simple":"加上去就超過上限，立刻退回。","P":{"map":{"active":[],"focus":["cg"],"values":{"task":"A 已用 3 頁","try":"batch=1","stock":"0 頁（別的 CPU：0）","cg":"usage 8 / max 8","top":"usage 8","rc":"可回收的檔案頁 0","oom":"oom=0","victim":"匿名頁 5"}},"cnt":{"cols":["子 usage","子 max","父 usage","本 CPU stock","別 CPU stock","max 事件"],"rows":[{"h":"值","c":[["8","bad hw"],["8","home"],["8","home"],["0","home"],["0","home"],["3","home"]]}]},"vars":{"batch":1,"nr_retries":16,"drained":"true","passed_oom":"false","nr_reclaimed":0}}},{"ph":"④ OOM","fn":"try","line":2778,"text":"\u003ccode>MEMCG_MAX\u003c/code> 事件，\u003ccode>memory.events\u003c/code> 的 \u003ccode>max\u003c/code> 變成 4。","lane":0,"exec":"run","short":"OOM：事件","simple":"記一筆「撞到上限」。","P":{"map":{"active":[],"focus":["cg"],"values":{"task":"A 已用 3 頁","try":"batch=1","stock":"0 頁（別的 CPU：0）","cg":"usage 8 / max 8","top":"usage 8","rc":"可回收的檔案頁 0","oom":"oom=0","victim":"匿名頁 5"}},"cnt":{"cols":["子 usage","子 max","父 usage","本 CPU stock","別 CPU stock","max 事件"],"rows":[{"h":"值","c":[["8","bad"],["8","home"],["8","home"],["0","home"],["0","home"],["4","home hw"]]}]},"vars":{"batch":1,"nr_retries":16,"drained":"true","passed_oom":"false","nr_reclaimed":0}}},{"ph":"④ OOM","fn":"try","line":2782,"text":"\u003ccode>try_to_free_mem_cgroup_pages()\u003c/code> 針對 \u003ccode>mem_over_limit\u003c/code> 回收，這次拿回 0 頁。","lane":1,"exec":"model","short":"OOM：回收","simple":"只在這一組裡找可以丟的頁。","P":{"map":{"active":["reclaim"],"focus":["rc","cg"],"values":{"task":"A 已用 3 頁","try":"batch=1","stock":"0 頁（別的 CPU：0）","cg":"usage 8 / max 8","top":"usage 8","rc":"可回收的檔案頁 0","oom":"oom=0","victim":"匿名頁 5"}},"cnt":{"cols":["子 usage","子 max","父 usage","本 CPU stock","別 CPU stock","max 事件"],"rows":[{"h":"值","c":[["8","bad"],["8","home"],["8","home"],["0","home"],["0","home"],["4","home"]]}]},"vars":{"batch":1,"nr_retries":16,"drained":"true","passed_oom":"false","nr_reclaimed":0}}},{"ph":"④ OOM","fn":"try","line":2786,"text":"\u003ccode>mem_cgroup_margin()\u003c/code> 是 0。不夠。","lane":0,"exec":"run","short":"OOM：有空位?","simple":"看看現在塞不塞得下。","P":{"map":{"active":[],"focus":["cg"],"values":{"task":"A 已用 3 頁","try":"batch=1","stock":"0 頁（別的 CPU：0）","cg":"usage 8 / max 8","top":"usage 8","rc":"可回收的檔案頁 0","oom":"oom=0","victim":"匿名頁 5"}},"cnt":{"cols":["子 usage","子 max","父 usage","本 CPU stock","別 CPU stock","max 事件"],"rows":[{"h":"值","c":[["8","bad"],["8","home"],["8","home"],["0","home"],["0","home"],["4","home"]]}]},"vars":{"batch":1,"nr_retries":16,"drained":"true","passed_oom":"false","nr_reclaimed":0}}},{"ph":"④ OOM","fn":"try","line":2809,"text":"\u003ccode>nr_retries\u003c/code> 剩 15。之後同樣的一圈（超限、回收 0 頁、沒有空位）一直重複到歸零。","lane":0,"exec":"run","short":"OOM：扣次數","simple":"什麼都沒收到，扣一次重試額度再來。","deep":"\u003ccode>MAX_RECLAIM_RETRIES\u003c/code> 是 16。本頁中間 15 圈不逐步顯示，但移植的迴圈有實際執行。","cite":[{"file":"mm/internal.h","abs":"/Volumes/LinuxSrc/linux/mm/internal.h","has":"#define MAX_RECLAIM_RETRIES 16","line":728,"approx":null}],"P":{"map":{"active":[],"focus":["try"],"values":{"task":"A 已用 3 頁","try":"batch=1","stock":"0 頁（別的 CPU：0）","cg":"usage 8 / max 8","top":"usage 8","rc":"可回收的檔案頁 0","oom":"oom=0","victim":"匿名頁 5"}},"cnt":{"cols":["子 usage","子 max","父 usage","本 CPU stock","別 CPU stock","max 事件"],"rows":[{"h":"值","c":[["8","bad"],["8","home"],["8","home"],["0","home"],["0","home"],["4","home"]]}]},"vars":{"batch":1,"nr_retries":15,"drained":"true","passed_oom":"false","nr_reclaimed":0}}},{"ph":"④ OOM","fn":"try","line":2824,"text":"\u003ccode>nr_retries\u003c/code> 歸零，呼叫 \u003ccode>mem_cgroup_oom()\u003c/code>。此時 \u003ccode>max\u003c/code> 事件累積到 20。","lane":0,"exec":"run","ask":"接下來 OOM killer 會從整台機器挑行程嗎？","answer":"不會。傳進去的是 \u003ccode>mem_over_limit\u003c/code>，只掃這個 cgroup 子樹；圖上的父層和組外行程都不在範圍內。","short":"OOM：放棄回收","simple":"重試額度用完，改請 OOM 處理。","P":{"map":{"active":["ask"],"focus":["oom"],"values":{"task":"A 已用 3 頁","try":"batch=1","stock":"0 頁（別的 CPU：0）","cg":"usage 8 / max 8","top":"usage 8","rc":"可回收的檔案頁 0","oom":"oom=1","victim":"匿名頁 5"}},"cnt":{"cols":["子 usage","子 max","父 usage","本 CPU stock","別 CPU stock","max 事件"],"rows":[{"h":"值","c":[["8","bad"],["8","home"],["8","home"],["0","home"],["0","home"],["20","home"]]}]},"vars":{"batch":1,"nr_retries":0,"drained":"true","passed_oom":"false","nr_reclaimed":0}}},{"ph":"④ OOM","fn":"oom","line":2001,"text":"victim 是組內占用最多的 B。B 退出後歸還 5 頁，子層 \u003ccode>usage=3\u003c/code>。","lane":1,"exec":"model","short":"OOM：終止","simple":"在這一組裡挑最大的那個終止，它的頁還回來。","P":{"map":{"active":["kill"],"focus":["victim","cg"],"values":{"task":"A 已用 3 頁","try":"batch=1","stock":"0 頁（別的 CPU：0）","cg":"usage 3 / max 8","top":"usage 3","rc":"可回收的檔案頁 0","oom":"oom=1","victim":"（已結束）"}},"cnt":{"cols":["子 usage","子 max","父 usage","本 CPU stock","別 CPU stock","max 事件"],"rows":[{"h":"值","c":[["3","home hw"],["8","home"],["3","home"],["0","home"],["0","home"],["20","home"]]}]},"vars":{"batch":1,"nr_retries":0,"drained":"true","passed_oom":"false","nr_reclaimed":0}}},{"ph":"④ OOM","fn":"try","line":2827,"text":"\u003ccode>mem_cgroup_oom()\u003c/code> 回 true：\u003ccode>passed_oom=true\u003c/code>，\u003ccode>nr_retries\u003c/code> 重設為 16，跳回 \u003ccode>retry\u003c/code>。","lane":0,"exec":"run","short":"OOM：次數重設","simple":"有人被終止，重試額度重新算。","P":{"map":{"active":[],"focus":["try"],"values":{"task":"A 已用 3 頁","try":"batch=1","stock":"0 頁（別的 CPU：0）","cg":"usage 3 / max 8","top":"usage 3","rc":"可回收的檔案頁 0","oom":"oom=1","victim":"（已結束）"}},"cnt":{"cols":["子 usage","子 max","父 usage","本 CPU stock","別 CPU stock","max 事件"],"rows":[{"h":"值","c":[["3","home"],["8","home"],["3","home"],["0","home"],["0","home"],["20","home"]]}]},"vars":{"batch":1,"nr_retries":16,"drained":"true","passed_oom":"true","nr_reclaimed":0}}},{"ph":"④ OOM","fn":"pc","line":163,"text":"\u003ccode>page_counter_try_charge()\u003c/code> 加 1 頁：子層 \u003ccode>usage=4\u003c/code>，父層 \u003ccode>usage=4\u003c/code>。","lane":0,"exec":"run","short":"OOM：記帳","simple":"帳記得進去，從自己這層一路加到最上層。","P":{"map":{"active":["add","up"],"focus":["cg","top"],"values":{"task":"A 已用 3 頁","try":"batch=1","stock":"0 頁（別的 CPU：0）","cg":"usage 4 / max 8","top":"usage 4","rc":"可回收的檔案頁 0","oom":"oom=1","victim":"（已結束）"}},"cnt":{"cols":["子 usage","子 max","父 usage","本 CPU stock","別 CPU stock","max 事件"],"rows":[{"h":"值","c":[["4","home hw"],["8","home"],["4","home hw"],["0","home"],["0","home"],["20","home"]]}]},"vars":{"batch":1,"nr_retries":16,"drained":"true","passed_oom":"true","nr_reclaimed":0}}}],"meta":{"encoding":"utf8","branch":"HEAD","commit":"87b69755cfd3","sha":"87b69755cfd30f028f8f8822a7f1ea88036f7d88","dirty":[],"generated":"2026-12-25 09:38","variant":"Linux 7.4（87b69755cfd3），arm64，build B3","scale":"玩具數值：memory.max=8 頁、一次預支 4 頁（實際是 64）。每次只要 1 頁。","gist":"帳記不進去時，先想辦法騰出空間，全部試完才在這一組裡挑一個行程終止。","model":"回收收到幾頁、drain 拿回幾頁、victim 退出時歸還幾頁，是依 mm/memcontrol.c 的回傳約定虛構的輸入；流程分支是移植的。","notes":["只畫可以睡眠的一般配置（GFP_KERNEL，可盡力重試）。GFP_ATOMIC、__GFP_NOFAIL、PF_MEMALLOC 的分支不執行。","不畫 memsw、swap 與 memory.high 的處理。","假設 victim 在下一次重試前已經把頁還回來；真實情況可能要多繞幾圈。"],"up":{"href":"overview.html","label":"回總覽"},"files":["mm/memcontrol.c","mm/page_counter.c"],"config":{"path":"/Users/robert/Desktop/linux-tutor/builds/b3/.config","hash":"11bfbc94145caa1a"},"count":{"run":34,"model":5,"narr":0,"concept":0}}};
+const S = D.steps, M = D.meta;
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const store = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} } };
+let cur = 0, timer = null, shownFn = null;
+const revealed = new Set();
+const EXEC = {
+  run: ['實跑', '這一步的狀態由移植版程式實際跑出來'],
+  model: ['規格模型', '狀態由 generator 依規格或硬體行為計算，不是原始碼的移植（依據見頁首）'],
+  narr: ['敘述', '這一步只有行號錨點經過驗證，狀態是敘述'],
+  concept: ['概念', '觀念介紹，這一步沒有對應的程式碼'],
+};
+const KINDN = { intro: '入門', overview: '總覽', detail: '細節' };
+
+// 線上讀者連到 GitHub 上固定 commit 的檔案；從本機開檔時連到 VS Code。build 產物與 module 沒有線上來源。
+function srcHref(file, abs, sha, n) {
+  if (location.protocol === 'file:') return `vscode://file/${encodeURI(abs)}:${n}`;
+  if (!file.startsWith('apps/') && /^[0-9a-f]{40}$/.test(sha || '')) return `https://github.com/torvalds/linux/blob/${sha}/${encodeURI(file)}#L${n}`;
+  return null;
+}
+const lineLink = (F, n) => { const h = srcHref(F.file, F.abs, M.sha, n); return h ? `<a href="${h}" title="開啟原始碼">${n}</a>` : `<a>${n}</a>`; };
+document.title = D.title;
+$('title').textContent = D.title;
+$('kind').textContent = KINDN[D.kind || 'detail'];
+const topic = (location.pathname.match(/\/codeviz\/([^/]+)\//) || [])[1];
+$('up').innerHTML = (M.up ? `<a class="up" href="${esc(M.up.href)}">← ${esc(M.up.label)}</a> ` : '') + (topic ? `<a class="up" href="../../codestory/${topic}/index.html">本章連載</a>` : '');
+const cnt = M.count || { run: S.filter(s => s.exec === 'run').length, narr: S.filter(s => s.exec !== 'run').length };
+$('stamp').innerHTML =
+  `<summary>${esc(M.branch)} @ ${esc(M.commit)} · ${Object.keys(EXEC).filter(k => cnt[k]).map(k => `${EXEC[k][0]} ${cnt[k]}`).join(' · ')} · <span class="warn">${esc(M.scale)}</span></summary>` +
+  (M.files.length ? `<b>${esc(M.files.join('、'))}</b>` : '') +
+  (M.dirty.length ? ` <span class="warn">（有未提交修改：${esc(M.dirty.join('; '))}）</span>` : '') +
+  `<br>產生於 ${esc(M.generated)}<br>變體：${esc(M.variant)}` +
+  (M.config ? `<br>Kconfig：${esc(M.config.path)}（sha1 ${esc(M.config.hash)}）` : '') +
+  (M.model ? `<br>規格模型依據：${esc(M.model)}` : '') +
+  M.notes.map(n => `<br>${esc(n)}`).join('');
+
+if (M.gist) { $('gist').hidden = false; $('gist').innerHTML = `<b>一句話</b>${M.gist}`; }
+const LAYERED = S.some(s => s.simple);
+let depth = Math.min(3, Math.max(1, +store.get('cw.depth') || 2));
+if (LAYERED) $('depth').hidden = false;
+function setDepth(d) { depth = d; store.set('cw.depth', String(d)); [...$('depth').children].forEach(b => b.classList.toggle('on', +b.dataset.d === d)); render(); }
+$('depth').onclick = e => { const b = e.target.closest('button'); if (b) setDepth(+b.dataset.d); };
+// layer 1 (simple + analogy) always; layer 2 (text) open from 中; layer 3 (deep) open at 深
+function layered(s) {
+  if (!s.simple) return s.text;
+  let h = `<div class="simple">${s.simple}</div>`;
+  if (s.analogy) h += `<div class="analogy"><b>類比</b>${s.analogy.text}<span class="lim">不像的地方：${s.analogy.limit}</span></div>`;
+  const cite = s.cite ? `<div class="cite">出處：${s.cite.map(c => `<span title="${esc(c.has)}">${esc(c.file)}:${c.line}</span>`).join('、')}</div>` : '';
+  const deep = s.deep ? `<details class="deep"${depth >= 3 ? ' open' : ''}><summary>深入</summary><div>${s.deep}${cite}</div></details>` : cite;
+  if (depth <= 1) return h + `<details class="more"><summary>多一點：真名與機制</summary><div class="l2">${s.text}${deep}</div></details>`;
+  return h + `<div class="l2">${s.text}</div>` + deep;
+}
+
+const phases = [...new Set(S.map(s => s.ph))];
+$('phases').innerHTML = phases.map((p, i) => `<button data-i="${i}">${esc(p)}</button>`).join('');
+$('phases').onclick = e => { const b = e.target.closest('button'); if (b) go(S.findIndex(s => s.ph === phases[+b.dataset.i])); };
+$('slider').max = S.length - 1;
+
+// ---------------- panels ----------------
+const DP = D.panels.filter(p => p.type === 'diagram' || p.type === 'ds'), TP = D.panels.filter(p => p.type !== 'diagram' && p.type !== 'ds');
+$('diag').innerHTML = DP.map(p => `<div class="panel"><h2>${esc(p.title || '')}</h2><div class="dwrap" id="p_${p.id}"></div><div class="dlegend" id="lg_${p.id}"></div>${p.legend ? `<div class="legend dleg2">${p.legend}</div>` : ''}</div>`).join('');
+$('grid').innerHTML = TP.map(p =>
+  `<div class="panel${p.wide ? ' wide' : ''}"><h2>${esc(p.title)}</h2><div class="pad"><div id="p_${p.id}"></div>${p.legend ? `<div class="legend">${p.legend}</div>` : ''}</div></div>`).join('');
+const tb = $('tablesBox');
+if (!TP.length) tb.hidden = true;
+else if (!DP.length) tb.classList.add('plain');
+else {
+  tb.classList.add('panel');
+  if (store.get('cw.tablesOpen') === '0') tb.open = false;
+  tb.addEventListener('toggle', () => store.set('cw.tablesOpen', tb.open ? '1' : '0'));
+}
+if (DP.length) $('main').classList.add('hasdiag');
+if (DP.length || TP.length) $('main').classList.add('haspic');
+
+function showCode(fn, line) {
+  const F = D.fns[fn], box = $('code');
+  if (shownFn !== fn) {
+    const off = new Set(F.off); let last = null, h = '';
+    for (const k of Object.keys(F.lines)) {
+      const n = +k;
+      if (last !== null && n !== last + 1) h += `<div class="gap">⋯ 略過 ${n - last - 1} 行</div>`;
+      h += `<div class="ln${off.has(n) ? ' off' : ''}" data-n="${n}">${lineLink(F, n)}<span>${esc(F.lines[k])}</span></div>`;
+      last = n;
+    }
+    box.innerHTML = h; shownFn = fn;
+    $('codeTitle').textContent = `${F.name}  —  ${F.file}（灰色 = 這個設定下不會編譯）`;
+  }
+  box.querySelectorAll('.act').forEach(e => e.classList.remove('act'));
+  const el = box.querySelector(`[data-n="${line}"]`);
+  if (el) { el.classList.add('act'); box.scrollTop = el.offsetTop - box.offsetTop - box.clientHeight / 2 + 10; }
+}
+
+// cell = [text, cls, tag] ; cls may include 'hw' (written this step) / 'hr' (read this step)
+function renderGrid(p, d, pd, showHl) {
+  if (!d) { $('p_' + p.id).innerHTML = '<span class="legend">（這一步還沒用到）</span>'; return; }
+  let h = '<table class="g">';
+  if (d.cols) h += '<tr><th></th>' + d.cols.map(c => `<th>${esc(c)}</th>`).join('') + '</tr>';
+  d.rows.forEach((row, r) => {
+    h += `<tr><th class="rl">${esc(row.h || '')}</th>`;
+    row.c.forEach((cell, c) => {
+      if (!cell) { h += '<td class="home"></td>'; return; }
+      let [t, cls = '', tag] = cell;
+      if (!showHl) cls = cls.replace(/\bh[wr]\b/g, '');
+      const pc = pd && pd.rows[r] && pd.rows[r].c[c];
+      if (showHl && pd && (!pc || pc[0] !== t)) cls += ' chg';
+      h += `<td class="${cls}">${tag ? `<span class="tag">${esc(tag)}</span>` : ''}${esc(t)}</td>`;
+    });
+    if (row.z) h += `<td class="zone">${esc(row.z)}</td>`;
+    h += '</tr>';
+  });
+  $('p_' + p.id).innerHTML = h + '</table>';
+}
+function renderKv(p, d, pd, showHl) {
+  $('p_' + p.id).innerHTML = '<div class="kv">' + Object.entries(d || {}).map(([k, v]) => {
+    const ch = showHl && pd && pd[k] !== v;
+    return `<span class="k">${esc(k)}</span><span><span class="${ch ? 'c' : ''}">${esc(v)}</span></span>`;
+  }).join('') + '</div>';
+}
+
+// ---------------- diagram ----------------
+// Layout is a coarse grid (12 columns at the top level); children are placed in their parent's inner area,
+// in units of the parent's own span. The viewer computes every coordinate; generators never give pixels.
+const CW = 72, RH = 46, HEAD = 20, PADX = 6, PADB = 6, INSET = 3;
+const KIND = {
+  'call':   { g: 'call', t: '函式呼叫', w: 1.6, d: '' },
+  'mem-r':  { g: 'mem', t: 'CPU 讀 RAM', w: 2, d: '' },
+  'mem-w':  { g: 'mem', t: 'CPU 寫 RAM', w: 2, d: '' },
+  'mmio-r': { g: 'mmio', t: 'MMIO 讀', w: 3.4, d: '' },
+  'mmio-w': { g: 'mmio', t: 'MMIO 寫', w: 3.4, d: '' },
+  'cfg-r':  { g: 'cfg', t: 'config 讀', w: 2.6, d: '0.5 5' },
+  'cfg-w':  { g: 'cfg', t: 'config 寫', w: 2.6, d: '0.5 5' },
+  'dma-r':  { g: 'dma', t: 'DMA 讀', w: 2.6, d: '9 5' },
+  'dma-w':  { g: 'dma', t: 'DMA 寫', w: 2.6, d: '9 5' },
+  'irq':    { g: 'irq', t: '⚡ 中斷', w: 2.6, d: '12 4 2 4' },
+  'signal': { g: 'sig', t: '通知', w: 1.6, d: '4 4' },
+};
+const GROUPN = { call: '函式呼叫', mem: 'CPU 讀寫 RAM', mmio: 'MMIO 讀寫（CPU → 裝置暫存器）', cfg: 'config 讀寫', dma: 'DMA（裝置 → 主機 RAM）', irq: '中斷', sig: '其他通知' };
+const tw = (s, fs) => { let w = 0; for (const ch of String(s)) w += /[⺀-￿]/.test(ch) ? fs : fs * 0.58; return w; };
+
+function geom(p) {
+  if (p._g) return p._g;
+  const vis = new Set(p.show), el = {}, kids = {};
+  for (const b of p.layout.boxes || []) el[b.id] = { t: 'box', e: b };
+  for (const r of p.layout.rings || []) el[r.id] = { t: 'ring', e: r };
+  for (const id in el) { const par = el[id].e.parent; if (par) (kids[par] = kids[par] || []).push(id); }
+  const R = {};
+  const place = (id, ox, oy, ux, uy, depth) => {
+    const { t, e } = el[id], span = e.span || [3, 3];
+    const x = ox + e.at[0] * ux, y = oy + e.at[1] * uy, w = span[0] * ux, h = span[1] * uy;
+    const r = { x: x + INSET, y: y + INSET, w: w - 2 * INSET, h: h - 2 * INSET, depth, t };
+    R[id] = r;
+    if (t === 'ring') {
+      r.cx = r.x + r.w / 2; r.cy = r.y + r.h / 2; r.R = Math.max(18, Math.min(r.w, r.h) / 2 - 15); r.r0 = r.R * 0.52;
+      r.bx = { x: r.cx - r.R - 2, y: r.cy - r.R - 2, w: 2 * r.R + 4, h: 2 * r.R + 4 };
+    } else r.bx = r;
+    r.par = !!(kids[id] && kids[id].length);
+    if (e.fields) {
+      const n = e.fields.reduce((a, f) => a + (f.gap != null ? 0.7 : 1), 0), rh = Math.max(13, Math.min(20, (r.h - HEAD - 4) / n));
+      let fy = r.y + HEAD; r.rows = [];
+      for (const f of e.fields) {
+        const fh = f.gap != null ? rh * 0.7 : rh;
+        r.rows.push({ f, y: fy, h: fh });
+        if (f.id) { const q = { x: r.x, y: fy, w: r.w, h: fh, depth: depth + 1, t: 'field' }; q.bx = q; R[id + '.' + f.id] = q; }
+        fy += fh;
+      }
+    }
+    if (kids[id]) {
+      const ix = r.x + PADX, iy = r.y + HEAD, iw = r.w - 2 * PADX, ih = r.h - HEAD - PADB;
+      for (const k of kids[id]) place(k, ix, iy, iw / span[0], ih / span[1], depth + 1);
+    }
+  };
+  for (const id in el) if (!el[id].e.parent) place(id, 0, 0, CW, RH, 0);
+  let H = 0; for (const id in R) H = Math.max(H, R[id].y + R[id].h);
+  // links: group by unordered endpoint pair so parallel links spread out
+  const links = (p.layout.links || []).filter(l => vis.has(l.id));
+  const pair = {}; links.forEach(l => { const k = [l.from, l.to].sort().join('|'); (pair[k] = pair[k] || []).push(l.id); });
+  const paths = {};
+  for (const l of links) {
+    const A = R[l.from].bx, B = R[l.to].bx, grp = pair[[l.from, l.to].sort().join('|')];
+    const f = l.off != null ? l.off : (grp.indexOf(l.id) + 1) / (grp.length + 1);
+    const hgap = A.x + A.w <= B.x || B.x + B.w <= A.x, vgap = A.y + A.h <= B.y || B.y + B.h <= A.y;
+    const right = B.x >= A.x + A.w, down = B.y >= A.y + A.h;
+    let pts;
+    if (hgap && !vgap) {
+      const lo = Math.max(A.y, B.y), hi = Math.min(A.y + A.h, B.y + B.h), y = lo + (hi - lo) * f;
+      pts = [[right ? A.x + A.w : A.x, y], [right ? B.x : B.x + B.w, y]];
+    } else if (vgap && !hgap) {
+      const lo = Math.max(A.x, B.x), hi = Math.min(A.x + A.w, B.x + B.w), x = lo + (hi - lo) * f;
+      pts = [[x, down ? A.y + A.h : A.y], [x, down ? B.y : B.y + B.h]];
+    } else if (hgap && vgap) {
+      const ft = l.offTo != null ? l.offTo : 0.5, fa = l.off != null ? l.off : 0.5;
+      if ((l.route || 'hv') === 'hv') {
+        const y = A.y + A.h * fa, x = B.x + B.w * ft;
+        pts = [[right ? A.x + A.w : A.x, y], [x, y], [x, down ? B.y : B.y + B.h]];
+      } else {
+        const x = A.x + A.w * fa, y = B.y + B.h * ft;
+        pts = [[x, down ? A.y + A.h : A.y], [x, y], [right ? B.x : B.x + B.w, y]];
+      }
+    } else pts = [[A.x + A.w / 2, A.y + A.h / 2], [B.x + B.w / 2, B.y + B.h / 2]];
+    // label point: middle of the longest segment
+    let best = 0, li = 0;
+    for (let i = 0; i + 1 < pts.length; i++) { const d = Math.abs(pts[i + 1][0] - pts[i][0]) + Math.abs(pts[i + 1][1] - pts[i][1]); if (d > best) { best = d; li = i; } }
+    // parallel links: stack their labels so both stay readable when both are active
+    const horiz = pts[li][1] === pts[li + 1][1], dk = (grp.indexOf(l.id) - (grp.length - 1) / 2) * 22;
+    paths[l.id] = { pts, lx: (pts[li][0] + pts[li + 1][0]) / 2 + (horiz ? 0 : dk * 4), ly: (pts[li][1] + pts[li + 1][1]) / 2 + (horiz ? dk : 0) };
+    H = Math.max(H, ...pts.map(q => q[1]));
+  }
+  const W = 12 * CW;
+  return (p._g = { el, R, vis, links, paths, W, H: H + 6 });
+}
+
+const arc = (cx, cy, r, a) => [cx + r * Math.cos(a), cy + r * Math.sin(a)];
+function seg(cx, cy, r0, r1, a0, a1) {
+  const large = a1 - a0 > Math.PI ? 1 : 0, p = arc(cx, cy, r1, a0), q = arc(cx, cy, r1, a1), s = arc(cx, cy, r0, a1), t = arc(cx, cy, r0, a0);
+  return `M${p}A${r1},${r1} 0 ${large} 1 ${q}L${s}A${r0},${r0} 0 ${large} 0 ${t}Z`;
+}
+
+// element kinds: what a box IS. Shape, fill and icon carry it, so the map reads before any label is read.
+const BOXK = {
+  code:   { rx: 12, t: '會執行的程式（driver、kernel、韌體）' },
+  hw:     { rx: 2,  t: '硬體引擎（控制器、DMA、狀態機）' },
+  mem:    { rx: 0,  t: '記憶體 / 位址空間' },
+  regs:   { rx: 0,  t: '暫存器（偏移 · 名稱 · 值）' },
+  struct: { rx: 5,  t: 'C struct（欄位 · 值）' },
+  bus:    { rx: 3,  t: '匯流排 / 連線' },
+  group:  { rx: 10, t: '實體邊界（一顆晶片、一台機器）' },
+};
+function icon(k, x, y) {   // 13×11 glyph whose baseline is y
+  const c = `ico bk-${k}`;
+  switch (k) {
+    case 'code': return `<text class="ict bk-code" x="${x}" y="${y}">&lt;/&gt;</text>`;
+    case 'struct': return `<text class="ict bk-struct" x="${x + 1}" y="${y}">{ }</text>`;
+    case 'hw': return `<path class="${c}" d="M${x + 3},${y - 9}h7v8h-7zM${x},${y - 7}h3M${x},${y - 3}h3M${x + 10},${y - 7}h3M${x + 10},${y - 3}h3"/>`;
+    case 'mem': return `<path class="${c}" d="M${x},${y - 10}h12v10h-12zM${x},${y - 6.7}h12M${x},${y - 3.3}h12"/>`;
+    case 'regs': return `<path class="${c}" d="M${x},${y - 10}h12v10h-12zM${x},${y - 5}h12M${x + 4},${y - 10}v10"/>`;
+    case 'bus': return `<path class="${c}" d="M${x},${y - 8}h13M${x},${y - 2}h13"/>`;
+    case 'group': return `<path class="${c}" stroke-dasharray="2 2" d="M${x},${y - 10}h12v10h-12z"/>`;
+  }
+  return '';
+}
+const ICW = k => (k === 'code' || k === 'struct' ? 27 : k ? 17 : 0);
+const vtext = v => (Array.isArray(v) ? v[0] : v);
+function drawBox(id, r, e, gh, vals, pv, foc, showHl) {
+  const k = e.kind || '', K = BOXK[k], head = r.par || !!e.fields, iw = ICW(k);
+  const dflt = gh ? null : typeof e.value === 'string' ? e.value : e.value ? '—' : null;
+  const v = !gh && id in vals ? vtext(vals[id]) : dflt;
+  const chg = pv && v != null && vtext(id in (pv.values || {}) ? pv.values[id] : dflt) !== v;
+  let h = `<g class="bx d${r.depth}${k ? ' bk-' + k : ''}${foc.has(id) ? ' focus' : ''}${head ? ' par' : ''}"><rect class="f" x="${r.x}" y="${r.y}" width="${r.w}" height="${r.h}" rx="${K ? K.rx : 6}"/>`;
+  if (k === 'hw') for (let x = r.x + 10; x < r.x + r.w - 6; x += 14) h += `<line class="pin" x1="${x}" y1="${r.y - 3}" x2="${x}" y2="${r.y}"/><line class="pin" x1="${x}" y1="${r.y + r.h}" x2="${x}" y2="${r.y + r.h + 3}"/>`;
+  if (k === 'bus') h += r.h >= r.w
+    ? `<line class="rail" x1="${r.x + 1.5}" y1="${r.y}" x2="${r.x + 1.5}" y2="${r.y + r.h}"/><line class="rail" x1="${r.x + r.w - 1.5}" y1="${r.y}" x2="${r.x + r.w - 1.5}" y2="${r.y + r.h}"/>`
+    : `<line class="rail" x1="${r.x}" y1="${r.y + 1.5}" x2="${r.x + r.w}" y2="${r.y + 1.5}"/><line class="rail" x1="${r.x}" y1="${r.y + r.h - 1.5}" x2="${r.x + r.w}" y2="${r.y + r.h - 1.5}"/>`;
+  if (k === 'mem' && !e.fields) for (let y = r.y + (head ? HEAD + 4 : 6); y < r.y + r.h - 3; y += 9) h += `<line class="stripe" x1="${r.x + 1}" y1="${y}" x2="${r.x + r.w - 1}" y2="${y}"/>`;
+  if (head) {
+    h += icon(k, r.x + 7, r.y + 15) + `<text class="lb" x="${r.x + 7 + iw}" y="${r.y + 15}">${esc(e.label)}</text>`;
+    if (v != null) { const vw = tw(v, 13) + 8; h += `<rect class="vbg${chg ? ' chg' : ''}" x="${r.x + r.w - 6 - vw}" y="${r.y + 2}" width="${vw}" height="18" rx="3"/><text class="val" text-anchor="end" x="${r.x + r.w - 10}" y="${r.y + 15}">${esc(v)}</text>`; }
+  } else {
+    const cx = r.x + r.w / 2, fs = Math.max(9, Math.min(13, (r.w - 10 - iw) / Math.max(1, tw(e.label, 1))));
+    const ly = v != null ? r.y + r.h / 2 - 3 : r.y + r.h / 2 + 4, x0 = cx - (tw(e.label, fs) + iw) / 2;
+    h += icon(k, x0, ly) + `<text class="lb" x="${x0 + iw}" y="${ly}" style="font-size:${fs.toFixed(1)}px">${esc(e.label)}</text>`;
+    if (v != null) { const vf = Math.max(8, Math.min(13, (r.w - 10) / Math.max(1, tw(v, 1)))), vw = Math.min(r.w - 4, tw(v, vf) + 8); h += `<rect class="vbg${chg ? ' chg' : ''}" x="${cx - vw / 2}" y="${ly + 2}" width="${vw}" height="18" rx="3"/><text class="val" text-anchor="middle" x="${cx}" y="${ly + 15}" style="font-size:${vf}px">${esc(v)}</text>`; }
+  }
+  if (r.rows) {
+    const ow = Math.max(0, ...e.fields.filter(f => f.off).map(f => tw(f.off, 13) + 8));
+    r.rows.forEach((row, i) => {
+      const f = row.f, ty = row.y + row.h / 2 + 4;
+      if (i) h += `<line class="fsep" x1="${r.x + 1}" y1="${row.y}" x2="${r.x + r.w - 1}" y2="${row.y}"${f.gap != null ? ' stroke-dasharray="3 3"' : ''}/>`;
+      if (f.gap != null) { h += `<text class="fgap" x="${r.x + 8}" y="${ty - 1}">⋯ ${esc(f.gap)}</text>`; return; }
+      const fid = id + '.' + f.id, fv = gh ? null : vals[fid];
+      let t = fv == null ? '' : String(vtext(fv)), cls = Array.isArray(fv) && fv[1] ? fv[1] : '';
+      if (!showHl) cls = cls.replace(/\bh[wr]\b/g, '');
+      const pvv = pv && pv.values && pv.values[fid], fchg = pv && String(pvv == null ? '' : vtext(pvv)) !== t;
+      h += `<rect class="fr ${cls}${foc.has(fid) ? ' focus' : ''}${fchg ? ' chg' : ''}" x="${r.x + 2}" y="${row.y + 1}" width="${r.w - 4}" height="${row.h - 2}" rx="2"/>`;
+      const fsz = 13;
+      if (f.off) h += `<text class="fo" x="${r.x + 6}" y="${ty}" style="font-size:${fsz}px">${esc(f.off)}</text>`;
+      h += `<text class="fn" x="${r.x + 6 + ow}" y="${ty}" style="font-size:${fsz}px">${esc(f.name)}</text>`;
+      if (t) h += `<text class="fv" text-anchor="end" x="${r.x + r.w - 7}" y="${ty}" style="font-size:${fsz}px">${esc(t)}</text>`;
+    });
+  }
+  return h + '</g>';
+}
+
+function renderDiagram(p, d, pd, showHl) {
+  const G = geom(p), d0 = d || {}, pv = (showHl && pd) || null;
+  const act = new Set(d0.active || []), foc = new Set(d0.focus || []), vals = d0.values || {}, lab = d0.label || {}, rings = d0.rings || {};
+  let h = `<svg class="dg" viewBox="0 0 ${G.W} ${G.H}" style="max-width:${Math.round(G.W * 1.2)}px" role="img"><defs>`;
+  for (const g of Object.keys(GROUPN)) h += `<marker id="m_${p.id}_${g}" viewBox="0 0 10 10" refX="8.5" refY="5" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="11" orient="auto-start-reverse"><path class="m-${g}" d="M0,0.5L10,5L0,9.5z"/></marker>`;
+  h += '</defs>';
+  // boxes and rings, parents first; elements outside this panel's `show` are drawn as faint ghosts so the map keeps its shape
+  const ids = Object.keys(G.R).filter(id => G.R[id].t !== 'field').sort((a, b) => G.R[a].depth - G.R[b].depth);
+  for (const id of ids) {
+    const r = G.R[id], e = G.el[id].e, gh = !G.vis.has(id);
+    if (gh) h += '<g class="ghost">';
+    if (r.t === 'box') {
+      h += drawBox(id, r, e, gh, vals, pv, foc, showHl);
+    } else {
+      const rs = (!gh && rings[id]) || {}, prs = pv && pv.rings && pv.rings[id], n = e.size, cells = rs.cells || new Array(n).fill(null);
+      const step = 2 * Math.PI / n, gap = Math.min(0.04, step * 0.08);
+      for (let i = 0; i < n; i++) {
+        const c = cells[i]; let [t, cls = 'home'] = c || ['', 'home'];
+        if (!showHl) cls = cls.replace(/\bh[wr]\b/g, '');
+        const pc = prs && prs.cells && prs.cells[i];
+        const chg = prs && ((pc ? pc[0] : '') !== t);
+        const a0 = -Math.PI / 2 + i * step + gap, a1 = a0 + step - 2 * gap, am = (a0 + a1) / 2;
+        h += `<path class="seg ${cls}${chg ? ' chg' : ''}" d="${seg(r.cx, r.cy, r.r0, r.R, a0, a1)}"/>`;
+        const [tx, ty] = arc(r.cx, r.cy, (r.r0 + r.R) / 2 + 2, am), [ix, iy] = arc(r.cx, r.cy, r.r0 + 6, am);
+        if (t) h += `<text class="st ${cls.split(' ')[0]}" x="${tx}" y="${ty + 4}">${esc(t)}</text>`;
+        if (r.R - r.r0 > 26) h += `<text class="si" x="${ix}" y="${iy + 3}">${i}</text>`;
+      }
+      // pointers outside the ring
+      const at = {};
+      for (const [nm, v] of Object.entries(rs.ptrs || {})) (at[v] = at[v] || []).push(nm);
+      for (const [i, nms] of Object.entries(at)) {
+        const am = -Math.PI / 2 + (+i + 0.5) * step, [ax, ay] = arc(r.cx, r.cy, r.R + 1, am), [bx, by] = arc(r.cx, r.cy, r.R + 5, am), [px, py] = arc(r.cx, r.cy, r.R + 12, am);
+        const moved = prs && nms.some(nm => (prs.ptrs || {})[nm] !== +i);
+        h += `<line class="tick" x1="${ax}" y1="${ay}" x2="${bx}" y2="${by}"/><text class="ptr${moved ? ' chg' : ''}" x="${px}" y="${py + 4}">${esc(nms.join(' '))}</text>`;
+      }
+      if (foc.has(id)) h += `<circle class="rf" cx="${r.cx}" cy="${r.cy}" r="${r.R + 3}"/>`;
+      h += `<text class="rl" x="${r.cx}" y="${r.cy + (rs.phase != null ? -2 : 4)}">${esc(e.label)}</text>`;
+      if (rs.phase != null) {
+        const chg = prs && prs.phase !== rs.phase;
+        h += `<rect class="vbg${chg ? ' chg' : ''}" x="${r.cx - 32}" y="${r.cy + 2}" width="64" height="17" rx="3"/><text class="rp" x="${r.cx}" y="${r.cy + 14}">phase ${esc(rs.phase)}</text>`;
+      }
+    }
+    if (gh) h += '</g>';
+  }
+  // links: inactive first, active on top, labels last
+  const anyAct = act.size > 0, order = [...G.links].sort((a, b) => act.has(a.id) - act.has(b.id));
+  const pend = [];
+  for (const l of order) {
+    const K = KIND[l.kind], P = G.paths[l.id], on = act.has(l.id);
+    const cls = `lk k-${K.g} ${on ? 'on' : anyAct ? 'dim' : 'idle'}`;
+    h += `<polyline class="${cls}" points="${P.pts.map(q => q.join(',')).join(' ')}" stroke-width="${on ? K.w + 0.8 : K.w}"${K.d ? ` stroke-dasharray="${K.d}"` : ''} marker-end="url(#m_${p.id}_${K.g})"><title>${esc(K.t + (l.label ? '：' + l.label : ''))}</title></polyline>`;
+    if (on) {
+      const extra = lab[l.id] != null ? lab[l.id] : l.label;
+      pend.push({ K, P, texts: extra ? [K.t + ' · ' + extra, String(extra)] : [K.t] });
+    }
+  }
+  const host = $('p_' + p.id); host.innerHTML = h + '</svg>';
+  // Labels go on last, where they cover the least text: try points along the link, a small shift, and the text without the kind.
+  const svg = host.querySelector('svg'), taken = [...svg.querySelectorAll('text')].map(t => t.getBBox()).filter(b => b.width);
+  let labels = '';
+  for (const { K, P, texts } of pend) {
+    let best = null;
+    texts.forEach((t, ti) => {
+      const w = tw(t, 13) + 12;
+      const at = [[P.lx, P.ly, 0]];
+      for (let i = 0; i + 1 < P.pts.length; i++) for (const f of [0.5, 0.35, 0.65, 0.2, 0.8]) at.push([P.pts[i][0] + (P.pts[i + 1][0] - P.pts[i][0]) * f, P.pts[i][1] + (P.pts[i + 1][1] - P.pts[i][1]) * f, 5 + 20 * Math.abs(f - 0.5)]);
+      for (const [cx, cy, c0] of at) for (const dy of [0, -12, 12, -22, 22]) for (const dx of [0, -w / 4, w / 4, -w / 2, w / 2]) {
+        const x = Math.max(1, Math.min(G.W - w - 1, cx + dx - w / 2)), y = Math.max(1, Math.min(G.H - 20, cy + dy - 10));
+        let c = c0 + ti * 30 + Math.abs(dy) + Math.abs(dx) / 3;
+        for (const b of taken) c += 5 * Math.max(0, Math.min(x + w, b.x + b.width) - Math.max(x, b.x)) * Math.max(0, Math.min(y + 19, b.y + b.height) - Math.max(y, b.y));
+        if (!best || c < best.c) best = { c, x, y, w, t };
+      }
+    });
+    taken.push({ x: best.x, y: best.y, width: best.w, height: 19 });
+    labels += `<rect class="llb k-${K.g}" x="${best.x}" y="${best.y}" width="${best.w}" height="19" rx="9"/><text class="llt" x="${best.x + best.w / 2}" y="${best.y + 14}">${esc(best.t)}</text>`;
+  }
+  svg.insertAdjacentHTML('beforeend', labels);
+}
+function renderDiagramLegend(p) {
+  const G = geom(p), seen = [];
+  for (const l of G.links) { const g = KIND[l.kind].g; if (!seen.includes(g)) seen.push(g); }
+  const kinds = Object.keys(BOXK).filter(k => (p.layout.boxes || []).some(b => b.kind === k));
+  $('lg_' + p.id).innerHTML = kinds.map(k => `<span><svg class="dg" width="${k === 'code' || k === 'struct' ? 26 : 16}" height="15" style="min-width:0">${icon(k, 1, 13)}</svg>${esc(BOXK[k].t)}</span>`).join('') +
+    (kinds.length ? '<span style="flex-basis:100%;height:0"></span>' : '') + seen.map(g => {
+    const k = Object.values(KIND).find(x => x.g === g);
+    return `<span><svg class="dg" width="30" height="10" style="min-width:0"><line class="lk k-${g}" x1="2" y1="5" x2="28" y2="5" stroke-width="${k.w}"${k.d ? ` stroke-dasharray="${k.d}"` : ''}/></svg>${esc(GROUPN[g])}</span>`;
+  }).join('') + (seen.length ? '<span>箭頭 = 由誰發起</span>' : '');
+}
+DP.filter(p => p.type === 'diagram').forEach(renderDiagramLegend);
+
+// ---------------- ds panel: data-structure shapes ----------------
+// A snapshot is { items: [array | memory | nodes], focus }. Every item is laid out automatically, per step, from its
+// content; items flow left to right. Pointers start at the field that holds them (a dot) and end on what they point
+// to — on an embedded part of a struct (e.g. a list_head) when that is what the pointer really holds.
+const DSW = 864, NFH = 19, NTH = 21, NGH = 16, VARH = 22;
+const hexs = v => (v < 0 ? '-0x' + (-v).toString(16).toUpperCase() : '0x' + v.toString(16).toUpperCase());
+const bytes = n => (n >= 1024 * 1024 && n % (1024 * 1024) === 0 ? n / 1048576 + ' MiB' : n >= 1024 && n % 1024 === 0 ? n / 1024 + ' KiB' : n + ' B');
+const clsOf = (c, showHl) => (showHl ? c || '' : (c || '').replace(/\bh[wr]\b/g, '')).trim();
+const prevItem = (pd, id) => pd && (pd.items || []).find(x => x.id === id);
+let edgeMk = '';
+
+function dsArray(it, pit, foc, showHl) {
+  const n = it.cells.length, cw = Math.max(38, ...it.cells.map(c => (c ? tw(c[0], 13) + 14 : 0)));
+  const ptrs = it.ptrs || {}, pp = (pit && pit.ptrs) || {}, at = {};
+  for (const [nm, i] of Object.entries(ptrs)) (at[i] = at[i] || []).push(nm);
+  const lo = Math.min(0, ...Object.values(ptrs)), hi = Math.max(n - 1, ...Object.values(ptrs));
+  const ox = (-lo) * cw, ch = 30, iy = 12, cy = 16, hasP = Object.keys(ptrs).length;
+  const w = (hi - lo + 1) * cw + 2, hgt = cy + ch + (hasP ? 16 + 14 * Math.max(...Object.values(at).map(a => a.length)) : 2);
+  const draw = (X, Y) => {
+    let h = '';
+    const labels = Array.isArray(it.index) ? it.index : null;
+    for (let i = lo; i <= hi; i++) {
+      const x = X + ox + i * cw;
+      if (i < 0 || i >= n) { h += `<rect class="dc ghostc" x="${x + 1}" y="${Y + cy}" width="${cw - 2}" height="${ch}" rx="3"/>`; continue; }
+      const c = it.cells[i], [t, cl] = c || ['', 'home'], pc = pit && pit.cells && pit.cells[i];
+      const chg = pit && showHl && (pc ? pc[0] : '') !== (c ? t : '');
+      const k = clsOf(cl || 'home', showHl);
+      h += `<rect class="dc ${k}${chg ? ' chg' : ''}" x="${x + 1}" y="${Y + cy}" width="${cw - 2}" height="${ch}" rx="3"/>`;
+      if (t !== '') h += `<text class="ct ${k.split(' ')[0]}" x="${x + cw / 2}" y="${Y + cy + 19}">${esc(t)}</text>`;
+      if (it.index !== false) h += `<text class="ci" x="${x + cw / 2}" y="${Y + iy}">${esc(labels ? labels[i] ?? '' : i)}</text>`;
+    }
+    for (const [i, nms] of Object.entries(at)) {
+      const x = X + ox + (+i) * cw + cw / 2, y0 = Y + cy + ch;
+      nms.forEach((nm, j) => {
+        const moved = pit && showHl && pp[nm] !== +i, ty = y0 + 26 + j * 14;
+        if (j === 0) h += `<path class="pe${moved ? ' chg' : ''}" d="M${x},${ty - 11}V${y0 + 3}" marker-end="url(#${edgeMk}${moved ? 'c' : ''})"/>`;
+        h += `<text class="vn${moved ? ' chg' : ''}" text-anchor="middle" x="${x}" y="${ty}">${esc(nm)}</text>`;
+      });
+    }
+    if (foc.has(it.id)) h += `<rect class="ifoc" x="${X - 4}" y="${Y + cy - 4}" width="${w + 6}" height="${ch + 8}" rx="5"/>`;
+    return h;
+  };
+  return { w, h: hgt, draw };
+}
+
+function dsMemory(it, pit, foc, showHl) {
+  const rows = it.rows, sizes = rows.filter(r => r.size > 0).map(r => r.size), mn = Math.min(...sizes);
+  const base = it.base, addr = r => (base != null ? hexs(base + r.at) : '+' + hexs(r.at));
+  const aw = Math.max(...rows.filter(r => !('gap' in r)).map(r => tw(addr(r), 13))) + 10;
+  const bw = Math.max(170, ...rows.map(r => ('gap' in r ? tw(r.gap || '', 13) + 30 : tw(r.label || '', 13) + (r.val != null ? tw(String(r.val), 13) + 18 : 0) + (r.size ? tw(bytes(r.size), 13) + 18 : 0) + 20)));
+  let y = 0;
+  const geo = rows.map(r => {
+    const hh = 'gap' in r ? 30 : 22 + (r.size && sizes.length > 1 ? Math.min(26, Math.log2(r.size / mn) * 4) : 0);
+    const g = { r, y, h: hh }; y += hh; return g;
+  });
+  const ptrs = Object.entries(it.ptrs || {}), pp = (pit && pit.ptrs) || {};
+  const pw = ptrs.length ? Math.max(...ptrs.map(([n]) => tw(n, 13))) + 70 : 0;
+  const w = aw + bw + pw, hgt = y + 2;
+  const draw = (X, Y) => {
+    let h = '';
+    geo.forEach(({ r, y: ry, h: rh }, i) => {
+      const x = X + aw, yy = Y + ry;
+      if ('gap' in r) {
+        let z = `M${x},${yy + 2}`; for (let k = 0; k <= 10; k++) z += `L${x + (bw * k) / 10},${yy + 2 + (k % 2 ? 4 : 0)}`;
+        let z2 = `M${x},${yy + rh - 6}`; for (let k = 0; k <= 10; k++) z2 += `L${x + (bw * k) / 10},${yy + rh - 6 + (k % 2 ? 4 : 0)}`;
+        h += `<path class="zig" d="${z}"/><path class="zig" d="${z2}"/><text class="fgap" text-anchor="middle" x="${x + bw / 2}" y="${yy + rh / 2 + 4}">⋯ ${esc(r.gap || '')}</text>`;
+        return;
+      }
+      const prow = pit && (pit.rows || []).find(q => (r.id ? q.id === r.id : q.at === r.at) && !('gap' in q));
+      const chg = pit && showHl && (!prow || String(prow.val ?? '') !== String(r.val ?? '') || prow.label !== r.label);
+      const k = clsOf(r.cls, showHl);
+      h += `<rect class="mrow ${k}${r.id && foc.has(it.id + '/' + r.id) ? ' focus' : ''}${chg ? ' chg' : ''}" x="${x}" y="${yy}" width="${bw}" height="${rh}"/>`;
+      h += `<text class="fo" text-anchor="end" x="${x - 6}" y="${yy + 14}">${esc(addr(r))}</text>`;
+      h += `<text class="fn" x="${x + 8}" y="${yy + rh / 2 + 4}">${esc(r.label || '')}</text>`;
+      let rx = x + bw - 7;
+      if (r.size) { h += `<text class="fo" text-anchor="end" x="${rx}" y="${yy + rh / 2 + 4}">${esc(bytes(r.size))}</text>`; rx -= tw(bytes(r.size), 13) + 10; }
+      if (r.val != null) h += `<text class="fv" text-anchor="end" x="${rx}" y="${yy + rh / 2 + 4}">${esc(r.val)}</text>`;
+    });
+    // pointers into the layout: from a label on the right to the byte they hold
+    ptrs.forEach(([nm, a], j) => {
+      const moved = pit && showHl && pp[nm] !== a;
+      const lx = X + aw + bw + 52, row = a == null ? null : geo.find(g => !('gap' in g.r) && a >= (base ?? 0) + g.r.at && a < (base ?? 0) + g.r.at + (g.r.size || 1)) ||
+        geo.filter(g => !('gap' in g.r) && (base ?? 0) + g.r.at <= a).pop();
+      const ly = row ? Y + row.y + Math.min(row.h - 5, 6 + ((a - (base ?? 0) - row.r.at) / (row.r.size || 1)) * row.h) : Y + 10 + j * 22;
+      const vw = tw(nm, 13) + 12;
+      h += `<rect class="vb${moved ? ' chg' : ''}" x="${lx}" y="${ly - 11}" width="${vw}" height="${VARH - 2}" rx="4"/><text class="vn" x="${lx + 6}" y="${ly + 3}">${esc(nm)}</text>`;
+      if (row) h += `<path class="pe${moved ? ' chg' : ''}" d="M${lx},${ly}H${X + aw + bw + 3}" marker-end="url(#${edgeMk}${moved ? 'c' : ''})"/>`;
+      else h += `<text class="nul" x="${lx + vw + 6}" y="${ly + 3}">= NULL</text>`;
+    });
+    if (foc.has(it.id)) h += `<rect class="ifoc" x="${X + aw - 4}" y="${Y - 4}" width="${bw + 8}" height="${hgt + 6}" rx="5"/>`;
+    return h;
+  };
+  return { w, h: hgt, draw };
+}
+
+function dsNodes(it, pit, foc, showHl, legendFlags) {
+  const nodes = it.nodes, byId = {}, pn = {};
+  for (const n of (pit && pit.nodes) || []) pn[n.id] = n;
+  // node boxes: title, then fields; "g.x" fields are grouped under an embedded-struct header g
+  for (const n of nodes) {
+    const rows = [];
+    if (n.title) rows.push({ t: 'title' });
+    let g = null;
+    for (const f of n.fields || []) {
+      const d = f[0].indexOf('.'), fg = d > 0 ? f[0].slice(0, d) : null;
+      if (fg && fg !== g) rows.push({ t: 'g', g: fg });
+      g = fg;
+      rows.push({ t: 'f', f, g: fg, name: fg ? f[0].slice(d + 1) : f[0] });
+    }
+    const nameW = Math.max(0, ...rows.filter(r => r.t === 'f').map(r => tw(r.name, 13) + (r.g ? 10 : 0)));
+    const valW = Math.max(14, ...rows.filter(r => r.t === 'f' && !(r.f[1] && typeof r.f[1] === 'object')).map(r => tw(String(r.f[1] ?? ''), 13)));
+    const w = Math.max(70, n.title ? tw(n.title, 13) + 16 : 0, 10 + nameW + 14 + valW + 10, ...rows.filter(r => r.t === 'g').map(r => tw(r.g, 13) + 24));
+    let y = 0;
+    for (const r of rows) { r.y = y; r.h = r.t === 'title' ? NTH : r.t === 'g' ? NGH : NFH; y += r.h; }
+    const groups = {};
+    for (const r of rows) if (r.g) { const G = groups[r.g] || (groups[r.g] = { y0: Infinity, y1: 0 }); G.y0 = Math.min(G.y0, r.y); G.y1 = Math.max(G.y1, r.y + r.h); }
+    byId[n.id] = { n, rows, w, h: y + 3, groups, nameW };
+  }
+  const isRef = f => f[1] !== null && typeof f[1] === 'object';
+  const tgtNode = t => (t == null ? null : t.split('.')[0]);
+  const vars = Object.entries(it.vars || {});
+  // ---- placement ----
+  const start = (it.start && byId[it.start] ? it.start : null) || vars.map(([, t]) => tgtNode(t)).find(t => t && byId[t]) || (nodes[0] && nodes[0].id);
+  const pos = {}; let W = 0, Hn = 0;
+  const topY = vars.length ? VARH + 26 : 0;
+  if (it.layout === 'tree') {
+    const kidF = it.children ? new Set(it.children) : null, placed = new Set();
+    const kids = id => (byId[id].n.fields || []).filter(f => isRef(f) && (!kidF || kidF.has(f[0])) && f[1].ref).map(f => tgtNode(f[1].ref)).filter(k => byId[k]);
+    const levelH = [];
+    const size = (id, dep) => {
+      placed.add(id);
+      levelH[dep] = Math.max(levelH[dep] || 0, byId[id].h);
+      const ks = kids(id).filter(k => !placed.has(k)); byId[id].ks = ks;
+      const sw = ks.reduce((a, k) => a + size(k, dep + 1) + 22, -22);
+      return (byId[id].sw = Math.max(byId[id].w, sw));
+    };
+    const put = (id, x0, dep) => {
+      const B = byId[id], ys = topY + levelH.slice(0, dep).reduce((a, b) => a + b + 44, 0);
+      pos[id] = { x: x0 + (B.sw - B.w) / 2, y: ys };
+      let x = x0 + (B.sw - B.ks.reduce((a, k) => a + byId[k].sw + 22, -22)) / 2;
+      for (const k of B.ks) { put(k, x, dep + 1); x += byId[k].sw + 22; }
+    };
+    let x = 0;
+    for (const id of [start, ...nodes.map(n => n.id)]) if (id && !placed.has(id)) { size(id, 0); put(id, x, 0); x += byId[id].sw + 34; }
+  } else if (it.layout === 'graph') {
+    const layer = {}, q = [];
+    const roots = [...vars.map(([, t]) => tgtNode(t)), ...nodes.map(n => n.id)].filter(id => id && byId[id]);
+    for (const r of roots) {
+      if (r in layer) continue;
+      layer[r] = 0; q.push(r);
+      while (q.length) { const id = q.shift(); for (const f of byId[id].n.fields || []) if (isRef(f) && f[1].ref) { const t = tgtNode(f[1].ref); if (byId[t] && !(t in layer)) { layer[t] = layer[id] + 1; q.push(t); } } }
+    }
+    const cols = [];
+    for (const n of nodes) (cols[layer[n.id]] = cols[layer[n.id]] || []).push(n.id);
+    let x = 0;
+    for (const col of cols) {
+      if (!col) continue;
+      let y = topY; const cw = Math.max(...col.map(id => byId[id].w));
+      for (const id of col) { pos[id] = { x, y }; y += byId[id].h + 26; }
+      x += cw + 64;
+    }
+  } else { // list: follow the "next" field from where the first variable points, then everything not reached
+    const nextName = it.next || null;
+    const nextOf = id => { const fs = (byId[id].n.fields || []).filter(isRef); const f = nextName ? fs.find(f => f[0] === nextName) : fs.find(f => /(^|\.)next$/.test(f[0])) || fs[0]; return f && f[1].ref ? tgtNode(f[1].ref) : null; };
+    const order = [];
+    for (let id = start; id && byId[id] && !order.includes(id); id = nextOf(id)) order.push(id);
+    for (const n of nodes) if (!order.includes(n.id)) order.push(n.id);
+    let x = 0;
+    for (const id of order) { pos[id] = { x, y: topY }; x += byId[id].w + 58; }
+  }
+  for (const id in pos) { W = Math.max(W, pos[id].x + byId[id].w); Hn = Math.max(Hn, pos[id].y + byId[id].h); }
+  // ---- edges ----
+  const rectOf = t => {
+    const [nid, g] = t.split('.'), B = byId[nid], P = pos[nid];
+    if (g && B.groups[g]) return { x: P.x + 3, y: P.y + B.groups[g].y0, w: B.w - 6, h: B.groups[g].y1 - B.groups[g].y0, node: nid, g };
+    return { x: P.x, y: P.y, w: B.w, h: B.h, node: nid };
+  };
+  const edges = [];
+  for (const n of nodes) {
+    const B = byId[n.id], P = pos[n.id];
+    for (const r of B.rows) {
+      if (r.t !== 'f' || !isRef(r.f)) continue;
+      const pf = pn[n.id] && (pn[n.id].fields || []).find(f => f[0] === r.f[0]);
+      const chg = pit && showHl && (!pf || JSON.stringify(pf[1]) !== JSON.stringify(r.f[1]));
+      const sx = P.x + B.w - 12, sy = P.y + r.y + r.h / 2;
+      if (r.f[1].ref == null) { edges.push({ nul: true, sx, sy }); continue; }
+      if (r.f[1].ref.includes('.')) legendFlags.embed = true;
+      edges.push({ sx, sy, src: { x: P.x, y: P.y, w: B.w, h: B.h, id: n.id }, T: rectOf(r.f[1].ref), chg });
+    }
+  }
+  let lane = 0;
+  const back = edges.filter(e => !e.nul && !(e.T.node === e.src.id) && !(e.T.y >= e.src.y + e.src.h + 8) && !(e.T.x >= e.src.x + e.src.w - 2));
+  back.sort((a, b) => Math.abs(a.sx - a.T.x) - Math.abs(b.sx - b.T.x)).forEach(e => { e.lane = lane++; });
+  const laneY = k => Hn + 16 + k * 11;
+  const Htot = Hn + (lane ? 16 + lane * 11 : 4);
+  const path = e => {
+    const { sx, sy, src, T } = e;
+    if (T.node === src.id) { // points into its own node (an empty list_head points at itself)
+      const ex = T.x + T.w, ey = T.y + Math.min(9, T.h / 2) + (T.g ? 4 : 0);
+      return `M${sx},${sy}C${src.x + src.w + 34},${sy} ${ex + 34},${ey - 22} ${ex + 2},${ey}`;
+    }
+    if (T.y >= src.y + src.h + 8) { const ex = T.x + T.w / 2; return `M${sx},${sy}C${sx},${sy + 50} ${ex},${T.y - 46} ${ex},${T.y - 2}`; }
+    const ey = T.y + Math.min(10, T.h / 2);
+    if (T.x >= src.x + src.w - 2) { const ex = T.x - 2, m = (ex - sx) / 2; return `M${sx},${sy}C${sx + m},${sy} ${ex - m},${ey} ${ex},${ey}`; }
+    const ly = laneY(e.lane), tn = pos[T.node], tr = tn.x + byId[T.node].w, ex = T.x + T.w + 2, eyb = T.y + T.h - Math.min(7, T.h / 3), rx = src.x + src.w + 12, lx = tr + 13;
+    return `M${sx},${sy}H${rx - 6}Q${rx},${sy} ${rx},${sy + 6}V${ly - 6}Q${rx},${ly} ${rx - 6},${ly}H${lx + 6}Q${lx},${ly} ${lx},${ly - 6}V${eyb + 6}Q${lx},${eyb} ${lx - 6},${eyb}H${ex}`;
+  };
+  // variables: a box above what they point at
+  const vpos = [];
+  let vlast = -Infinity;
+  const vord = vars.map(([nm, t]) => {
+    const tn = tgtNode(t), vw = tw(nm, 13) + 22, emb = !!(t && t.includes('.') && pos[tn]);
+    return { nm, t, w: vw, emb, want: t && pos[tn] ? (emb ? rectOf(t).x - 18 - vw / 2 : pos[tn].x) : Infinity };
+  }).sort((a, b) => a.want - b.want);
+  for (const v of vord) {
+    let x = v.want === Infinity ? Math.max(W + 20, vlast + 8) : Math.max(v.want, vlast + 8, 0);
+    vlast = x + v.w; vpos.push({ ...v, x }); W = Math.max(W, x + v.w + (v.t ? 0 : 50));
+  }
+  const pv = (pit && pit.vars) || {};
+  const draw = (X, Y) => {
+    let h = '';
+    for (const n of nodes) {
+      const B = byId[n.id], P = pos[n.id], x = X + P.x, y = Y + P.y, isNew = pit && showHl && !pn[n.id];
+      h += `<rect class="nd ${clsOf(n.cls, showHl)}${foc.has(it.id + '/' + n.id) ? ' focus' : ''}${isNew ? ' nw' : ''}" x="${x}" y="${y}" width="${B.w}" height="${B.h}" rx="4"/>`;
+      for (const [g, G] of Object.entries(B.groups)) h += `<rect class="grp" x="${x + 3}" y="${y + G.y0}" width="${B.w - 6}" height="${G.y1 - G.y0 + 1}" rx="3"/>`;
+      for (const r of B.rows) {
+        const ty = y + r.y + r.h / 2 + 4;
+        if (r.t === 'title') { h += `<rect class="nh" x="${x + 1}" y="${y + 1}" width="${B.w - 2}" height="${NTH - 1}" rx="3"/><text class="nt" x="${x + 7}" y="${ty}">${esc(B.n.title)}</text>`; continue; }
+        if (r.t === 'g') { h += `<text class="gl" x="${x + 8}" y="${ty - 1}">${esc(r.g)}</text>`; continue; }
+        const pf = pn[n.id] && (pn[n.id].fields || []).find(f => f[0] === r.f[0]);
+        const chg = pit && showHl && pn[n.id] && (!pf || JSON.stringify(pf[1]) !== JSON.stringify(r.f[1]));
+        const k = clsOf(r.f[2], showHl);
+        if (k || chg) h += `<rect class="fr ${k}${chg ? ' chg' : ''}" x="${x + 4}" y="${y + r.y + 1}" width="${B.w - 8}" height="${r.h - 2}" rx="2"/>`;
+        h += `<text class="fn" x="${x + 7 + (r.g ? 10 : 0)}" y="${ty}">${esc(r.name)}</text>`;
+        if (isRef(r.f)) {
+          if (r.f[1].ref == null) h += `<text class="nul" text-anchor="end" x="${x + B.w - 7}" y="${ty}">∅</text>`;
+          else h += `<circle class="dot" cx="${x + B.w - 12}" cy="${y + r.y + r.h / 2}" r="3.2"/>`;
+        } else h += `<text class="fv" text-anchor="end" x="${x + B.w - 7}" y="${ty}">${esc(r.f[1] ?? '')}</text>`;
+      }
+    }
+    for (const e of edges) if (!e.nul) {
+      const p = path(e).replace(/(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/g, (m, a, b) => `${+a + X},${+b + Y}`)
+        .replace(/([HV])(-?\d+(?:\.\d+)?)/g, (m, c, v) => c + (+v + (c === 'H' ? X : Y)));
+      h += `<path class="pe${e.chg ? ' chg' : ''}" d="${p}" marker-end="url(#${edgeMk}${e.chg ? 'c' : ''})"/>`;
+    }
+    for (const v of vpos) {
+      const chg = pit && showHl && pv[v.nm] !== v.t, x = X + v.x, y = Y;
+      h += `<rect class="vb${chg ? ' chg' : ''}" x="${x}" y="${y}" width="${v.w}" height="${VARH}" rx="4"/><text class="vn" x="${x + 7}" y="${y + 15}">${esc(v.nm)}</text>`;
+      if (v.t == null) { h += `<text class="nul" x="${x + v.w + 5}" y="${y + 15}">= NULL</text>`; legendFlags.nul = true; continue; }
+      const T = rectOf(v.t), sx = x + Math.min(12, v.w / 2);
+      let d;
+      if (v.emb) { const ey = Y + T.y + T.h / 2, ex = X + T.x - 2, cx = X + T.x - 18; d = `M${cx},${y + VARH}V${ey - 8}Q${cx},${ey} ${cx + 8},${ey}H${ex}`; }
+      else { const ex = Math.min(Math.max(sx, X + T.x + 10), X + T.x + T.w - 10), ey = Y + T.y; d = `M${sx},${y + VARH}C${sx},${y + VARH + 14} ${ex},${ey - 14} ${ex},${ey - 2}`; }
+      h += `<path class="pe${chg ? ' chg' : ''}" d="${d}" marker-end="url(#${edgeMk}${chg ? 'c' : ''})"/>`;
+    }
+    if (edges.some(e => e.nul)) legendFlags.nul = true;
+    if (foc.has(it.id)) h += `<rect class="ifoc" x="${X - 5}" y="${Y - 5}" width="${W + 10}" height="${Htot + 10}" rx="6"/>`;
+    return h;
+  };
+  return { w: W, h: Htot, draw };
+}
+
+function renderDs(p, d, pd, showHl) {
+  const box = $('p_' + p.id);
+  if (!d) { box.innerHTML = '<span class="legend">（這一步還沒用到）</span>'; $('lg_' + p.id).innerHTML = ''; return; }
+  edgeMk = 'mk_' + p.id;
+  const foc = new Set(d.focus || []), flags = {}, pdd = showHl ? pd : null;
+  const lays = d.items.map(it => {
+    const pit = prevItem(pdd, it.id);
+    const L = it.shape === 'array' ? dsArray(it, pit, foc, showHl) : it.shape === 'memory' ? dsMemory(it, pit, foc, showHl) : dsNodes(it, pit, foc, showHl, flags);
+    return { it, L };
+  });
+  // flow the items left to right, wrapping at the panel width
+  let x = 0, y = 0, rowH = 0, W = DSW; const at = [];
+  for (const { it, L } of lays) {
+    const lh = it.label ? 20 : 0, w = Math.max(L.w, it.label ? tw(it.label, 13) : 0) + 16;   // never let a title run into the next item
+    if (x > 0 && x + w > DSW) { x = 0; y += rowH + 22; rowH = 0; }
+    at.push({ x: x + 8, y: y + lh + 8, lx: x + 8, ly: y + 14 }); x += w + 26; rowH = Math.max(rowH, L.h + lh + 16); W = Math.max(W, x);
+  }
+  const H = y + rowH + 4;
+  let h = `<svg class="dg" viewBox="0 0 ${W} ${H}" style="max-width:${Math.round(W * 1.2)}px" role="img"><defs>` +
+    `<marker id="${edgeMk}" viewBox="0 0 10 10" refX="8.5" refY="5" markerUnits="userSpaceOnUse" markerWidth="9" markerHeight="9" orient="auto-start-reverse"><path class="mp" d="M0,0.5L10,5L0,9.5z"/></marker>` +
+    `<marker id="${edgeMk}c" viewBox="0 0 10 10" refX="8.5" refY="5" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" orient="auto-start-reverse"><path class="mpc" d="M0,0.5L10,5L0,9.5z"/></marker></defs>`;
+  lays.forEach(({ it, L }, i) => {
+    if (it.label) h += `<text class="il" x="${at[i].lx}" y="${at[i].ly}">${esc(it.label)}</text>`;
+    h += L.draw(at[i].x, at[i].y);
+  });
+  box.innerHTML = h + '</svg>';
+  const lg = ['<span>● → 指標（從存放它的欄位出發）</span>'];
+  if (flags.embed) lg.push('<span>箭頭停在 struct 中間的框 = 指向內嵌成員（例如 list_head），要用 container_of 才回到外層 struct</span>');
+  if (flags.nul) lg.push('<span>∅ / NULL = 空指標</span>');
+  lg.push('<span>紅色箭頭 / 閃動 = 這一步改變的</span>');
+  $('lg_' + p.id).innerHTML = d.items.some(it => it.shape === 'nodes' || it.ptrs) ? lg.join('') : '';
+}
+
+function renderLanes() {
+  if (!D.lanes) return;
+  $('lanesWrap').hidden = false;
+  const rh = 26, H = D.lanes.length * rh + 8, y = l => l * rh + rh / 2 + 4;
+  let hn = `<svg width="110" height="${H}">`;
+  D.lanes.forEach((name, l) => { hn += `<g class="${S[cur].lane === l ? 'cur' : ''}"><text x="0" y="${y(l) + 4}">${esc(name)}</text></g>`; });
+  $('laneNames').innerHTML = hn + '</svg>';
+  const nsv = $('laneNames').firstChild;
+  let nw = 110; try { nw = Math.min(220, Math.ceil(nsv.getBBox().width) + 8); } catch (e) {}
+  nsv.setAttribute('width', nw);
+  const avail = $('lanes').clientWidth - 20 - nw;
+  const n = S.length, lw = 6, cw = Math.max(14, Math.min(46, Math.floor(((avail > 100 ? avail : 760) - lw - 10) / n))), W = lw + n * cw + 10;
+  const x = i => lw + i * cw + cw / 2;
+  const cs = getComputedStyle(document.documentElement), ac = cs.getPropertyValue('--accent').trim(), ln = cs.getPropertyValue('--line').trim(), mu = cs.getPropertyValue('--mute').trim();
+  let h = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">`;
+  D.lanes.forEach((name, l) => { h += `<line x1="${lw}" y1="${y(l)}" x2="${W}" y2="${y(l)}" stroke="${ln}" stroke-width="1"/>`; });
+  const pts = (a, b) => S.slice(a, b + 1).map((s, i) => `${x(a + i)},${y(s.lane)}`).join(' ');
+  h += `<polyline points="${pts(0, cur)}" fill="none" stroke="${ac}" stroke-width="2"/>`;
+  if (cur < n - 1) h += `<polyline points="${pts(cur, n - 1)}" fill="none" stroke="${mu}" stroke-width="1" stroke-dasharray="3 3" opacity=".5"/>`;
+  S.forEach((s, i) => {
+    const on = i <= cur;
+    h += `<circle data-i="${i}" cx="${x(i)}" cy="${y(s.lane)}" r="${i === cur ? 7 : 4}" fill="${on ? ac : 'var(--panel)'}" stroke="${on ? ac : mu}" stroke-width="1.5" style="cursor:pointer"><title>${i + 1}. ${esc(s.short || s.ph)}</title></circle>`;
+  });
+  $('laneStrip').innerHTML = h + '</svg>';
+  $('laneStrip').scrollLeft = Math.max(0, x(cur) - $('laneStrip').clientWidth / 2);
+}
+let lanesT; addEventListener('resize', () => { clearTimeout(lanesT); lanesT = setTimeout(renderLanes, 100); });
+$('lanes').onclick = e => { const c = e.target.closest('circle'); if (c) go(+c.dataset.i); };
+
+const isPending = i => $('predict').checked && S[i].ask && !revealed.has(i) && i > 0;
+function render() {
+  const s = S[cur];
+  const pending = isPending(cur);
+  const st = pending ? S[cur - 1] : s, prev = pending ? null : S[cur - 1];
+  $('main').classList.toggle('nocode', !s.fn);
+  const say = $('say');
+  say.className = 'panel' + (pending ? ' ask' : '');
+  say.scrollTop = 0;
+  const ex = EXEC[s.exec] || EXEC.narr;
+  const bdg = (D.lanes && s.lane != null ? `<span class="bdg lane">${esc(D.lanes[s.lane])}</span>` : '') +
+    `<span class="bdg ${esc(s.exec)}" title="${esc(ex[1])}">${ex[0]}</span>`;
+  let body;
+  if (pending) body = `先想一下：${esc(s.ask)}<span class="hint">按「下一步」或 → 揭曉</span>`;
+  else {
+    body = layered(s);
+    if (s.ask) body += $('predict').checked
+      ? `<div class="ans"><b class="h">解答：${esc(s.ask)}</b>${s.answer}</div>`
+      : `<details class="qa"><summary>想一想：${esc(s.ask)}</summary><div class="ans">${s.answer}</div></details>`;
+    const acts = [];
+    if (s.link) acts.push(`<a class="drill" href="${esc(s.link.href)}">${esc(s.link.label)} →</a>`);
+    if (s.drill) acts.push(s.drill.href ? `<a class="drill" href="${esc(s.drill.href)}">展開：${esc(s.drill.label)} →</a>`
+      : `<span class="pend" title="這一步有細節頁可以做，但還沒產生">可展開：請 agent 展開「${esc(s.drill.label)}」</span>`);
+    if (acts.length) body += `<div class="acts">${acts.join('')}</div>`;
+  }
+  say.innerHTML = `<span class="ph">${esc(s.ph)}${bdg}</span>` + body;
+  for (const p of D.panels) (p.type === 'kv' ? renderKv : p.type === 'diagram' ? renderDiagram : p.type === 'ds' ? renderDs : renderGrid)(p, st.P[p.id], prev && prev.P[p.id], !pending);
+  renderLanes();
+  if (s.fn) showCode(s.fn, s.line); // 說明和泳道排完，程式碼框的高度才確定
+  $('slider').value = cur;
+  $('count').textContent = `${cur + 1} / ${S.length}`;
+  const pi = phases.indexOf(s.ph);
+  [...$('phases').children].forEach((b, i) => b.classList.toggle('on', i === pi));
+}
+function go(i) { cur = Math.max(0, Math.min(S.length - 1, i)); render(); try { history.replaceState(null, '', '#' + (cur + 1)); } catch (e) {} }
+function next() {
+  if (isPending(cur)) { revealed.add(cur); render(); return; }
+  if (cur === S.length - 1) stop(); else go(cur + 1);
+}
+function stop() { clearInterval(timer); timer = null; $('bPlay').textContent = '▶ 播放'; }
+function play() { if (timer) return stop(); $('bPlay').textContent = '⏸ 暫停'; timer = setInterval(next, 1600); }
+
+$('bFirst').onclick = () => go(0);
+$('bPrev').onclick = () => go(cur - 1);
+$('bNext').onclick = next;
+$('bPlay').onclick = play;
+$('slider').oninput = e => go(+e.target.value);
+$('predict').onchange = () => { revealed.clear(); render(); };
+addEventListener('keydown', e => {
+  if (e.target.tagName === 'INPUT' && e.target.type !== 'range' && e.target.type !== 'checkbox') return;
+  if (e.key === 'ArrowRight') { next(); e.preventDefault(); }
+  else if (e.key === 'ArrowLeft') { go(cur - 1); e.preventDefault(); }
+  else if (e.key === 'Home') go(0);
+  else if (e.key === 'End') go(S.length - 1);
+  else if (e.key === ' ') { play(); e.preventDefault(); }
+  else if ((e.key === 'd' || e.key === 'D') && LAYERED) setDepth(depth % 3 + 1);
+});
+[...$('depth').children].forEach(b => b.classList.toggle('on', +b.dataset.d === depth));
+go((parseInt(location.hash.slice(1), 10) || 1) - 1);
+</script>
+</body>
+</html>

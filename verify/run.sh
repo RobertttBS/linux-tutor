@@ -9,8 +9,10 @@ if [ -z "$IN_VM" ]; then exec tools/vm.sh env IN_VM=1 UPDATE="$UPDATE" verify/ru
 [ $# -gt 0 ] || { echo "沒有任何量測"; exit 1; }
 tmp=$(mktemp -d); port=$((20000 + $$ % 20000)); rc=0   # 每次執行用不同的埠，多個 agent 可同時跑
 for n in "$@"; do
-  case $n in ch20-*) [ -f /var/tmp/linux-tutor-ch20-veth.cpio ] || apps/ch20-lab/build.sh >/dev/null || exit 1 ;; ch21-*) [ -f /var/tmp/linux-tutor-ch21-jit.cpio ] || apps/ch21-lab/build.sh >/dev/null || exit 1 ;; esac
   f=verify/$n.gdb; id=$(sed -n '1s/^# build: //p' "$f"); extra=$(sed -n '2s/^# qemu: //p' "$f")
+  # 量測要用 lab 做的映像時（-initrd /var/tmp/…），缺了就先跑該章的 build.sh
+  img=$(echo "$extra" | grep -o '/var/tmp/[^ ]*' | head -1)
+  [ -z "$img" ] || [ -f "$img" ] || apps/${n%%-*}-lab/build.sh >/dev/null || exit 1
   port=$((port+1))
   # shellcheck disable=SC2086
   tools/qemu.sh "$id" -S -gdb tcp:127.0.0.1:$port $extra </dev/null >"$tmp/$n.qemu" 2>&1 & q=$!
