@@ -39,14 +39,20 @@ P.chapter({ series: __dirname + '/series.json', n: 6 })
     base: { has: 'points = get_mm_rss_sum(p->mm) + get_mm_counter_sum(p->mm, MM_SWAPENTS) +', refs: ['sc-rss'] },
     pt: 'mm_pgtables_bytes(p->mm) / PAGE_SIZE;',
     adj: { has: 'adj *= totalpages / OOM_SCORE_ADJ_MAX;', refs: ['sc-adj'] } } })
-.p('分數單位是頁：常駐頁 + swap 出去的頁 + page table 頁，加上 <code>oom_score_adj</code> × <code>totalpages</code> / 1000。<code>totalpages</code> 是<b>這次 OOM 的範圍</b>：cgroup OOM 就是那個 cgroup 的上限。<code>oom_score_adj = -1000</code> 的行程、kernel thread、init 不參與。')
+.p('分數單位是頁：常駐頁 + swap 出去的頁 + page table 頁，加上 <code>oom_score_adj</code> × <code>totalpages</code> / 1000。<code>totalpages</code> 是<b>這次 OOM 的範圍</b>：cgroup OOM 是 <code>memory.max</code> 加上 <code>min(memory.swap.max, 全機 swap)</code>（swappiness 為 0 時不加；本實驗 <code>swap.max=0</code>）。<code>oom_score_adj = -1000</code> 的行程、kernel thread、init 不參與。')
 .fig({ type: 'table', id: 'sc', title: '64 MiB cgroup（totalpages = 16384），adj 那次的近似值', cols: ['行程', '自己佔的', 'adj 加分', '結果'], rows: [
     { id: 'sc-rss', cells: ['big（30 MiB）', '約 7900 頁', '0', '第二個被殺'] },
     { id: 'sc-adj', cells: ['small（8 MiB，adj 900）', '約 2200 頁', '900 × 16 = 14400 頁', '第一個被殺'], cls: 'hot' } ],
   caption: '「自己佔的」由 OOM log 的 anon-rss、shmem-rss、pgtables 換算。' })
-.aside('<p><code>/proc/&lt;pid&gt;/oom_score</code> 印的不是這個分數。它固定用全機的 RAM + swap 當分母，再平移縮放到 0–2000（<code>fs/proc/base.c</code>）。在 cgroup 裡調 adj 時，實際的效果比從那個數字看到的大。</p>', { kind: 'warn' })
+.aside('<p><code>/proc/&lt;pid&gt;/oom_score</code> 印的不是這個分數。它固定用全機的 RAM + swap 當分母，再平移縮放到 0–2000（<code>fs/proc/base.c</code>）。在這個刻度上，adj 換來的頁數以全機大小計算；cgroup OOM 實際只用 cgroup 大小計算。所以在小 cgroup 裡，<b>adj 的實際份量比 oom_score 看起來的小</b>。</p>', { kind: 'warn' })
+.fig({ type: 'table', id: 'two', title: '同一組行程，兩個分母各算一次（small 的 adj = 100）', cols: ['', 'oom_score（分母：全機約 245000 頁）', 'cgroup OOM（分母：16384 頁）'], rows: [
+    { cells: ['adj=100 換成', '100 × 245 = 24500 頁', '100 × 16 = 1600 頁'] },
+    { cells: ['big：約 7900 頁，adj 0', '688', '約 7900 頁'] },
+    { cells: ['small：約 2200 頁', '738（比較高）', '約 3800 頁（比較低）'] },
+    { cells: ['誰排第一', 'small', 'big，實際被殺的是它'], cls: 'hot' } ] })
+.p('實驗 <code>oomadj100</code> 就是這組：<code>oom_score</code> 是 small 738、big 688，被殺的卻是 big。')
 .conclude('<b>手法：分數以「能拿回多少」為主，政策用一個可加的偏移量表達。</b>',
-  { proof: '實驗 <code>oom</code>：<code>big oom_score=688</code>、<code>small oom_score=672</code>，第三個行程觸發後被殺的是 <code>big</code>。<code>oomadj</code>：small 設 900 後先被殺。', cite: ['fs/proc/base.c', 'points = (OOM_SCORE_ADJ_MAX +'] })
+  { proof: '實驗 <code>oom</code>：<code>big oom_score=688</code>、<code>small oom_score=672</code>，第三個行程觸發後被殺的是 <code>big</code>。<code>oomadj</code>：small 設 900 後先被殺。<code>oomadj100</code>：small 分數 738 高於 big 的 688，被殺的是 big。', cite: ['fs/proc/base.c', 'points = (OOM_SCORE_ADJ_MAX +'] })
 
 .section('殺掉之後確保記憶體真的回來', {
   goal: '受害者能走完退出；就算它卡住，它的記憶體也拿得回來。',
@@ -92,6 +98,6 @@ P.chapter({ series: __dirname + '/series.json', n: 6 })
 .conclude('<b>先看 constraint 分清是哪一種限制，再看誰佔得多。</b>',
   { proof: '兩段 log 是實驗原文（省略號處有刪節）。' })
 
-.verify('<pre>ch13 big    oom_score=688 oom_score_adj=0\nch13 small  oom_score=672 oom_score_adj=0\nch13 big    killed by signal 9\nch13 small  alive\nch13 third  alive\nch13 trace: mark_victim=1 wake_reaper=0\n---- oomadj\nch13 small  oom_score=1271 oom_score_adj=900\nch13 memory.events: oom=6 oom_kill=2</pre><p>對照總目標：記憶體丟不出來時，殺一個行程讓其他的繼續。<code>oomadj</code> 那次殺了 small 之後空間仍不夠 40 MiB，1 毫秒後又殺了 big。第二次誰死取決於當下誰最大，不同次執行可能是 third。<code>memory.events</code> 的 <code>oom</code> 次數每次不同。</p>')
+.verify('<pre>ch13 big    oom_score=688 oom_score_adj=0\nch13 small  oom_score=672 oom_score_adj=0\nch13 big    killed by signal 9\nch13 small  alive\nch13 third  alive\nch13 trace: mark_victim=1 wake_reaper=0\n---- oomadj\nch13 small  oom_score=1271 oom_score_adj=900\nch13 memory.events: oom=6 oom_kill=2</pre><p>對照總目標：記憶體丟不出來時，殺一個行程讓其他的繼續。<code>oomadj</code> 那次殺了 small 之後空間仍不夠 40 MiB，1 毫秒後又殺了 big。第二次誰死取決於當下誰最大，不同次執行可能是 third。</p><p><code>oom</code>（adj 都是 0）也可能連殺兩個。上面列的是只殺一個的輸出；另一批 4 次執行有 3 次殺了兩個，本頁作者的 5 次都只殺一個。可能和「第一個受害者的記憶體還沒退帳、下一次 OOM 已經開始」的空窗有關，但沒有驗證：<b>成因未確認</b>。查法是開 <code>events/oom</code> 並在兩次 kill 之間記 <code>memory.current</code>。<code>memory.events</code> 的 <code>oom</code> 次數每次不同。</p>')
 .next('這一章從「記憶體都拿去當快取」走到「丟不出來」。下一步可以看的方向：I/O 從檔案系統往下走（Ch14），以及 cgroup 怎麼做記帳與限制（Ch23）。')
 .emit();

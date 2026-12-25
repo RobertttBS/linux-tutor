@@ -126,11 +126,12 @@ P.chapter({ series: __dirname + '/series.json', n: 1 })
 .fig({ type: 'table', id: 'ft', title: '實驗 fault：對 16 MiB 的映射逐頁讀一次（4096 頁）', cols: ['情境', 'majflt', 'minflt'], rows: [
     { cells: ['快取是空的', '1', '255'] },
     { cells: ['再 mmap 一次（已在快取）', '0', '256'] },
-    { cells: ['快取是空的 + <code>MADV_RANDOM</code>', '4096', '0'] } ] })
-.p('前兩列都是 256 次 fault：4096 / 16。第一列只有第一次要做 I/O，之後 readahead 已經先讀好。第三列把預讀和周圍掛載都關掉後，每一頁都是一次 major fault。')
+    { cells: ['快取是空的 + <code>MADV_RANDOM</code>', '4096', '0'] },
+    { cells: ['已在快取 + <code>MADV_RANDOM</code>', '0', '256'] } ] })
+.p('前兩列都是 256 次 fault：4096 / 16。第一列只有第一次要做 I/O，之後 readahead 已經先讀好。<code>MADV_RANDOM</code> 只關掉預讀。fault-around 仍然開著（<code>should_fault_around()</code> 不看 <code>VM_RAND_READ</code>）。第三列是 4096 次 major fault，因為周圍的頁都還不在快取，沒有東西可掛。第四列快取是熱的，又回到 256 次 minor fault。')
 .aside('<p>寫入型的缺頁走另一條路。<code>MAP_PRIVATE</code> 的寫入把快取頁複製成 anon 頁（Ch12 的 COW）。<code>MAP_SHARED</code> 的寫入直接改快取頁，還要讓回寫知道它髒了（下回）。</p>', { kind: 'deep' })
 .conclude('read 和 mmap 只是同一棵 XArray 的兩個入口。<b>手法：要做慢事之前先放掉大鎖，做完整個重試。</b>',
-  { proof: '上表三列實測值（<code>tools/vm.sh apps/ch13-lab/run.sh b1 fault</code>）。', cite: [FM, 'return ret | VM_FAULT_RETRY;'] })
+  { proof: '上表四列實測值（<code>tools/vm.sh apps/ch13-lab/run.sh b1 fault</code>）。', cite: [FM, 'return ret | VM_FAULT_RETRY;'] })
 
 .verify('<pre>ch13 cold                   /mnt/mid   cache=0\nch13 after 1st read         /mnt/mid   cache=20480\nch13 1st read: pgpgin +81920 KiB, 2nd read: pgpgin +0 KiB\nch13 pread 1 byte: cache=4 pages\nch13 pread 1 byte, FADV_RANDOM: cache=1 pages</pre><p>對照總目標：第一次讀讓 80 MiB 全部進快取；第二次讀沒有任何磁碟讀取。<code>cache=</code> 來自 <code>cachestat(2)</code> 系統呼叫，它直接數一個檔案的 XArray 裡有幾頁、幾個髒頁、幾個 shadow。開發時查 page cache 狀態很好用。</p>')
 .next('讀的問題解決了。寫比較麻煩：<code>write()</code> 只改了記憶體，磁碟上還是舊的。誰負責寫下去、什麼時候寫、寫不完怎麼辦？')

@@ -12,3 +12,7 @@
 - oom_reaper 實際收記憶體的路徑；overcommit 三種模式的行為
 
 剩下：另派 subagent 審查（主 agent）。
+
+審查修正（已改、建置通過）：2.1 改貼 mark_buffer_dirty 並加三條路的表（lab mode wpath）；oom_score 與 cgroup 分母（mode oomadj100）；MADV_RANDOM 熱快取一列；其餘 P2。
+oom 測試有時連殺兩個，成因未確認。
+2026-12-25：審查 3 個 P1 與 P2 已修。本章完成。

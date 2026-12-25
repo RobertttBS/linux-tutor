@@ -126,6 +126,10 @@ Verification: 不適用。
   Outcome: Ch16 完成（審查 3 個 P1 已修）。已完成 Ch1–Ch12、Ch14–Ch16；Ch13 修審查意見；Ch17–Ch19 撰寫中。
   Verification: build.js、check.js 0 fail；verify/run.sh ch16-* ok。
 
+- Date: 2026-12-25
+  Outcome: Ch13 完成（審查 3 個 P1 已修）。已完成 Ch1–Ch16；Ch17 審查中；Ch18–Ch20 撰寫中。
+  Verification: build.js、check.js 0 fail；verify/run.sh ch13-* ok。
+
 ## Constraints and conventions
 
 - Constraint: 原始碼樹只讀；push 或公開前先問使用者。

@@ -42,7 +42,7 @@ P.chapter({ series: __dirname + '/series.json', n: 3 })
 .code({ file: VS, fn: 'static int balance_pgdat(pg_data_t *pgdat, int order, int highest_zoneidx)', title: 'balance_pgdat()（節錄：主迴圈的停止條件）', from: 'balanced = pgdat_balanced(pgdat, sc.order, highest_zoneidx);', to: 'kswapd_age_node(pgdat, &sc);',
   focus: { bal: 'balanced = pgdat_balanced(pgdat, sc.order, highest_zoneidx);', out: 'goto out;', age: 'kswapd_age_node(pgdat, &sc);' } })
 .p('<code>pgdat_balanced()</code> 只要<b>任一個</b>可用的 zone 回到 high 就算平衡。連續很多次完全收不到東西，node 被標成 hopeless，kswapd 不再被叫醒，交給 direct reclaim 和 OOM。')
-.aside('<p>kswapd 自己在回收時也要配置記憶體（例如寫 swap 要建 bio）。它帶著 <code>PF_MEMALLOC</code>，可以動用 min 以下的保留，而且不會遞迴進回收。寫「回收路徑上會被呼叫」的程式時，要知道這個旗標的存在：在那裡用 <code>GFP_KERNEL</code> 配置可能回頭進到你自己，這是 Ch11 的 <code>memalloc_noio_save()</code> 一類 API 要解的問題。</p>', { kind: 'deep' })
+.aside('<p>kswapd 自己在回收時也可能要配置記憶體（例如寫 swap 要建 bio）。它帶著 <code>PF_MEMALLOC</code>：可以動用 min 以下的保留；配置不夠時也<b>不會再進 direct reclaim</b>。所以回收路徑本身不會因此遞迴。</p><p><code>memalloc_noio_save()</code> 和 <code>memalloc_nofs_save()</code> 是另一回事。它們給<b>不在回收裡</b>、但握著 I/O 或檔案系統鎖的程式用。範圍內的配置仍可能做 direct reclaim，只是拿掉 <code>__GFP_IO</code> 或 <code>__GFP_FS</code>，讓回收不會回頭踩到你握著的鎖。</p>', { kind: 'deep' })
 .conclude('<b>手法：兩條水位做遲滯，低的叫醒、高的停止。</b>生產和消費分在兩個執行緒。',
   { proof: '<code>verify/ch13-reclaim-b1</code>：<code>zone DMA managed=245296 min=5632 low=7040 high=8448</code>，<code>min_free_kbytes=22528</code>。實驗 <code>global</code>（256 MiB 開機，讀 256 MiB）：<code>pageoutrun +28 pgscan_kswapd +13505 pgscan_direct +7042</code>。', cite: [VS, 'if (!nr_boost_reclaim && balanced)'] })
 

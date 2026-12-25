@@ -98,11 +98,11 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
 .fig({ type: 'table', id: 'mg', title: '差在哪裡', cols: ['', '傳統', 'MGLRU'], rows: [
     { cells: ['分類', 'active / inactive', '最多 4 個世代（generation）'] },
     { cells: ['找 PTE 的 accessed 位元', '淘汰時查反向映射', '定期走訪行程的 page table，加上淘汰時看鄰居'] },
-    { cells: ['fd 存取', '第二次升 active', '只增加參照次數（tier），不換世代'] },
+    { cells: ['fd 存取', '第二次升 active', '當下只加參照次數，不換世代；淘汰掃到時才決定要不要往較新的世代移'] },
     { cells: ['refault 之後的調整', 'refault distance 決定升不升', '依各 tier 的 refault 比例回授，決定保護哪些'] } ] })
 .p('fd 那一列是重點。文件說明的假設是：透過 file descriptor 的存取沒有時間局部性，除非 refault 顯示不是這樣。所以傳統 LRU 上「讀兩次就保住」的經驗不適用。')
 .code({ file: 'include/linux/mm_inline.h', title: 'lru_tier_from_refs()（節錄）', fn: 'static inline int lru_tier_from_refs(int refs, bool workingset)', from: 'static inline int lru_tier_from_refs(int refs, bool workingset)', to: 'return workingset ? MAX_NR_TIERS - 1 : order_base_2(refs);', toNear: 153 })
-.p('淘汰最老世代時，tier 高過門檻的 folio 往較新的世代移一格，其餘淘汰。門檻由回授迴路決定。回收的其他部分（<code>shrink_folio_list()</code>、shadow entry、writeback）兩套共用。')
+.p('淘汰掃到最老世代時，<code>sort_folio()</code> 有兩個「保護」條件，成立一個就往較新的世代移：tier 高過回授迴路定的門檻；或參照次數已記滿且帶 workingset（這一條不看 tier）。另外，已被 page table 走訪升到別代的、所在 zone 這次不收的，也不淘汰。回收的其他部分（<code>shrink_folio_list()</code>、shadow entry、writeback）兩套共用。')
 .conclude('<b>手法：把「升級」延後到淘汰的時候做</b>：平常只用原子操作改旗標，不搬串列、不搶鎖。',
   { proof: 'build B3（<code>lru_gen enabled=0x0001</code>）跑 <code>lru</code>：三輪熱檔都剩 0、<code>pgdeactivate +0</code>。<code>journey</code> 裡另一次 open 再讀，<code>refs</code> 從 1 變 2，<code>gen</code> 仍是 1、<code>active</code> 仍是 0。', cite: ['Documentation/mm/multigen_lru.rst', 'pattern unless outlying refaults have been observed.'] })
 

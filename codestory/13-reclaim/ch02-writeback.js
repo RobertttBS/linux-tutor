@@ -17,11 +17,18 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
 .code({ file: 'mm/filemap.c', fn: 'ssize_t generic_perform_write(struct kiocb *iocb, struct iov_iter *i)', title: 'generic_perform_write()（節錄：一輪寫入）', from: 'balance_dirty_pages_ratelimited(mapping);', to: 'status = a_ops->write_end(iocb, mapping, pos, bytes, copied,',
   skip: [['if (fatal_signal_pending(current)) {', 'break;', ], ['if (unlikely(pos > i_size_read(mapping->host)) &&', 'offset = offset_in_folio(folio, pos);']],
   focus: { th: 'balance_dirty_pages_ratelimited(mapping);', cp: 'copied = copy_folio_from_iter_atomic(folio, offset, bytes, i);', we: 'status = a_ops->write_end(iocb, mapping, pos, bytes, copied,' } })
-.p('第一行是節流點，第 6 節再看。複製完之後，<code>write_end</code> 會把 folio 弄髒。使用 buffer_head 的檔案系統（本回實驗的 ext4）走到 <code>block_dirty_folio()</code>：')
-.code({ file: 'fs/buffer.c', fn: 'bool block_dirty_folio(struct address_space *mapping, struct folio *folio)', from: 'newly_dirty = !folio_test_set_dirty(folio);', to: 'return newly_dirty;', focus: {
-    flag: { has: 'newly_dirty = !folio_test_set_dirty(folio);', refs: ['d-flag'] },
-    tree: { has: '__folio_mark_dirty(folio, mapping, 1);', refs: ['d-mark'] },
+.p('第一行是節流點，第 6 節再看。弄髒發生在 <code>write_end</code> 裡面。本回實驗的 ext4（預設 delalloc）走 <code>ext4_da_write_end()</code> → <code>block_write_end()</code> → <code>block_commit_write()</code>，對寫到的每個 buffer 呼叫 <code>mark_buffer_dirty()</code>：')
+.code({ file: 'fs/buffer.c', title: 'mark_buffer_dirty()（節錄）', fn: 'void mark_buffer_dirty(struct buffer_head *bh)', from: 'if (!test_set_buffer_dirty(bh)) {', to: '__mark_inode_dirty(mapping->host, I_DIRTY_PAGES);', focus: {
+    bh: 'if (!test_set_buffer_dirty(bh)) {',
+    flag: { has: 'if (!folio_test_set_dirty(folio)) {', refs: ['d-flag'] },
+    tree: { has: '__folio_mark_dirty(folio, mapping, 0);', refs: ['d-mark'] },
     inode: { has: '__mark_inode_dirty(mapping->host, I_DIRTY_PAGES);', refs: ['d-inode'] } } })
+.p('mmap 寫入從缺頁進來。ext4 的 <code>page_mkwrite</code> 同樣經 buffer_head 弄髒。之後缺頁路徑再呼叫 <code>folio_mark_dirty()</code>，它轉到 <code>-&gt;dirty_folio</code>（ext4 最後到 <code>block_dirty_folio()</code>）。在這個設定下，那時 folio 已經是髒的，不會重做。')
+.fig({ type: 'table', id: 'wpath', title: '兩條路誰先把 folio 弄髒（B1、ext4 delalloc，ftrace 實測）', cols: ['寫法', '呼叫到 __folio_mark_dirty() 的路'], rows: [
+    { cells: ['<code>write()</code>', '<code>ext4_da_write_end</code> → <code>block_write_end</code> → <code>block_commit_write</code> → <code>mark_buffer_dirty</code>'] },
+    { cells: ['mmap 寫，區塊已配置', '<code>ext4_page_mkwrite</code> → <code>block_page_mkwrite</code> → <code>block_commit_write</code> → <code>mark_buffer_dirty</code>'] },
+    { cells: ['mmap 寫，檔案的洞', '<code>ext4_page_mkwrite</code> → <code>block_page_mkwrite</code> → <code>__block_write_begin_int</code> → <code>mark_buffer_dirty</code>'] } ] })
+.p('<code>-&gt;dirty_folio</code> 是給「手上只有 folio」的人用的入口，例如拆掉一個髒 PTE 時。別的檔案系統或掛載選項走的路可能不同；要確認就像上表一樣追一次。')
 .p('只有「本來乾淨、現在變髒」的那一次才做後面兩步。<code>__folio_mark_dirty()</code> 在 XArray 上打一個 mark：')
 .code({ file: PW, fn: 'void __folio_mark_dirty(struct folio *folio, struct address_space *mapping,', focus: {
     lock: 'xa_lock_irqsave(&mapping->i_pages, flags);',
@@ -36,7 +43,7 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
 .p(`三層各回答一個問題。${r('d-inode', '串列')}讓寫回的人不必看乾淨的檔案。${r('d-mark', 'mark')}會往 XArray 的上層節點傳，整棵乾淨的子樹直接跳過。${r('d-flag', '旗標')}讓手上只有 folio 的人（例如回收）一看就知道。`)
 .aside('<p><code>folio_account_dirtied()</code> 同時加好幾個計數器：全機的 <code>NR_FILE_DIRTY</code>、這顆裝置的 <code>WB_RECLAIMABLE</code>、目前行程的 <code>nr_dirtied</code>。後面的門檻和節流都吃這些數字。新增一條「弄髒」的路徑時漏掉記帳，節流就失效。所以使用端呼叫 <code>folio_mark_dirty()</code>，不要只自己 <code>folio_set_dirty()</code>。</p>', { kind: 'warn' })
 .conclude('<b>手法：分層的「有沒有」標記。</b>每一層只回答下一層值不值得看。',
-  { proof: '實驗 <code>dirty</code>：寫完 32 MiB 的當下 <code>cachestat</code> 回 <code>cache=8192 dirty=8192</code>，磁碟寫出量 <code>pgpgout +0 KiB</code>。' })
+  { proof: '上表：<code>tools/vm.sh apps/ch13-lab/run.sh b1 wpath</code>。實驗 <code>dirty</code>：寫完 32 MiB 的當下 <code>cachestat</code> 回 <code>cache=8192 dirty=8192</code>，磁碟寫出量 <code>pgpgout +0 KiB</code>。' })
 
 .section('連透過指標寫的也抓得到', {
   goal: '行程用 mmap 直接寫記憶體，核心一樣知道那頁髒了。',
@@ -47,7 +54,7 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
     md: 'folio_mark_dirty(folio);',
     clr: { has: 'if (folio_test_clear_dirty(folio)) {', refs: ['mk-3'] } } })
 .p('<code>folio_mkclean()</code> 透過反向映射（Ch12）找到每個映射它的 PTE，改成唯讀並清掉 PTE 的 dirty 位元。如果有任何 PTE 是髒的，把這件事補記到 folio 上。然後才清 folio 的 dirty 旗標。之後的寫入一定再缺頁一次。')
-.p('缺頁這一端在 <code>fault_dirty_shared_page()</code>：')
+.p('缺頁這一端的收尾在 <code>fault_dirty_shared_page()</code>。ext4 在它之前的 <code>page_mkwrite</code> 就弄髒了（上一節），這裡的 <code>folio_mark_dirty()</code> 是給沒有這樣做的檔案系統：')
 .code({ file: 'mm/memory.c', fn: 'static vm_fault_t fault_dirty_shared_page(struct vm_fault *vmf)', title: 'fault_dirty_shared_page()（節錄）', from: 'dirtied = folio_mark_dirty(folio);', to: 'balance_dirty_pages_ratelimited(mapping);', focus: {
     d: 'dirtied = folio_mark_dirty(folio);', t: 'balance_dirty_pages_ratelimited(mapping);' } })
 .p('注意最後一行：<b>mmap 寫入也要過節流點</b>。否則用 mmap 就能繞過限制。')
@@ -125,7 +132,7 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
 .code({ file: PW, fn: 'static int balance_dirty_pages(struct bdi_writeback *wb,', title: 'balance_dirty_pages()（節錄：算出暫停時間並睡）', from: 'task_ratelimit = ((u64)dirty_ratelimit * sdtc->pos_ratio) >>', to: 'io_schedule_timeout(pause);',
   skip: [['if (pause < min_pause) {', 'break;', ], ['if (unlikely(pause > max_pause)) {', 'pause = max_pause;'], ['trace_balance_dirty_pages(wb,', 'start_time);']],
   focus: { rate: 'task_ratelimit = ((u64)dirty_ratelimit * sdtc->pos_ratio) >>', per: 'period = HZ * pages_dirtied / task_ratelimit;', sleep: 'io_schedule_timeout(pause);' } })
-.p('<code>dirty_ratelimit</code> 是這顆裝置目前撐得住的基本速率。<code>pos_ratio</code> 是修正係數：髒頁比目標多，係數小於 1；比目標少，大於 1。<b>暫停時間 = 剛弄髒的頁數 / 允許速率。</b>所以越接近上限睡越久，是連續的斜坡，不是一道牆。')
+.p('<code>dirty_ratelimit</code> 是這顆裝置目前撐得住的基本速率。<code>pos_ratio</code> 是修正係數：髒頁比目標多，係數小於 1；比目標少，大於 1。<b>基本週期 <code>period</code> = 剛弄髒的頁數 / 允許速率。</b>真正睡的 <code>pause</code> 還要扣掉上次暫停以來行程自己花掉的時間（think time）。扣完小於下限 <code>min_pause</code> 就這次不睡，大於 <code>max_pause</code> 就截到上限。所以越接近上限睡越久，是連續的斜坡，不是一道牆。')
 .fig({ type: 'memory', id: 'th', title: '實驗 throttle：dirty_bytes = 8 MiB、dirty_background_bytes = 4 MiB（單位：頁）', regions: [
     { id: 'th-a', label: '放行', sub: '0 – 1024', w: 5, cls: 'ok' },
     { id: 'th-b', label: '背景寫回中', sub: '1024 – 1536', w: 3, cls: 'ok' },

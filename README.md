@@ -21,3 +21,4 @@
 | Ch14 VFS 與 block 層 | [連載](codestory/14-vfs-block/index.html) | [圖解](codeviz/14-vfs-block/intro.html) |
 | Ch15 device model 與 driver | [連載](codestory/15-device-model/index.html) | [圖解](codeviz/15-device-model/intro.html) |
 | Ch16 時間與 timer | [連載](codestory/16-time-timer/index.html) | [圖解](codeviz/16-time-timer/intro.html) |
+| Ch13 page cache 與回收 | [連載](codestory/13-reclaim/index.html) | [圖解](codeviz/13-reclaim/intro.html) |

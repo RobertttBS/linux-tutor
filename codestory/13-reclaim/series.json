@@ -103,7 +103,7 @@
         "a": "不只一頁。預設會順手多讀後面幾頁（readahead）。本回的實測是 4 頁；用 posix_fadvise 告訴核心「我是隨機存取」之後才是 1 頁。"
       },
       "status": "written",
-      "minutes": 14,
+      "minutes": 15,
       "conclusions": [
         "手法：讓快取的鍵等於呼叫者手上已經有的東西。命中時完全不必知道資料在磁碟的哪裡。",
         "手法：先樂觀地拿引用，再驗證一次。寫的一方照常拿鎖，讀的一方只多一次比較。",
@@ -123,7 +123,7 @@
         "a": "不是。背景寫回除了看全機門檻，還看這顆磁碟分到的那一份。一顆剛開始寫的磁碟份額很小，所以幾秒內就寫掉大半。"
       },
       "status": "written",
-      "minutes": 15,
+      "minutes": 17,
       "conclusions": [
         "手法：分層的「有沒有」標記。每一層只回答下一層值不值得看。",
         "手法：硬體不會通知你的事，用權限位元讓它缺頁。乾淨的頁先設唯讀，第一次寫就是通知。",
@@ -205,7 +205,7 @@
         "a": "預設殺佔最多的那個（30 MiB），不是觸發 OOM 的第三個。把 8 MiB 那個的 oom_score_adj 設成 900，它會先被殺。"
       },
       "status": "written",
-      "minutes": 12,
+      "minutes": 13,
       "conclusions": [
         "手法：放棄的條件要同時看「最近有沒有進展」和「理論上夠不夠」。",
         "手法：trylock 加上鎖後重查。沒搶到的人不排隊殺人，搶到的人先確認問題還在。",
@@ -218,7 +218,7 @@
   ],
   "lab": {
     "title": "讀兩次的熱資料，什麼時候還是會被趕走",
-    "html": "<p><code>apps/ch13-lab</code> 在 64 MiB 上限的 cgroup 裡做三輪：熱檔 16 MiB 讀 1 次、讀 2 次、讀 2 次後再多讀另一個檔案的前 24 MiB。每一輪之後串流讀 256 MiB，再用 <code>cachestat()</code> 問熱檔還剩幾頁（總共 4096 頁）。</p><p>先猜三輪各剩幾頁。然後跑：</p><pre>tools/vm.sh apps/ch13-lab/run.sh b1 lru\ntools/vm.sh apps/ch13-lab/run.sh b3 lru    # MGLRU 的 kernel</pre><p>其他測試（<code>cache</code>、<code>fault</code>、<code>dirty</code>、<code>throttle</code>、<code>memcg</code>、<code>global</code>、<code>refault</code>、<code>swap</code>、<code>oom</code>、<code>oomadj</code>、<code>goom</code>）用同一支腳本。<code>journey</code> 需要先跑 <code>tools/module.sh apps/ch13-lab b1</code>。</p>",
+    "html": "<p><code>apps/ch13-lab</code> 在 64 MiB 上限的 cgroup 裡做三輪：熱檔 16 MiB 讀 1 次、讀 2 次、讀 2 次後再多讀另一個檔案的前 24 MiB。每一輪之後串流讀 256 MiB，再用 <code>cachestat()</code> 問熱檔還剩幾頁（總共 4096 頁）。</p><p>先猜三輪各剩幾頁。然後跑：</p><pre>tools/vm.sh apps/ch13-lab/run.sh b1 lru\ntools/vm.sh apps/ch13-lab/run.sh b3 lru    # MGLRU 的 kernel</pre><p>其他測試（<code>cache</code>、<code>fault</code>、<code>dirty</code>、<code>throttle</code>、<code>memcg</code>、<code>global</code>、<code>refault</code>、<code>swap</code>、<code>oom</code>、<code>oomadj</code>、<code>oomadj100</code>、<code>wpath</code>、<code>goom</code>）用同一支腳本。<code>journey</code> 需要先跑 <code>tools/module.sh apps/ch13-lab b1</code>。</p>",
     "answer": "<p>build B1（傳統 LRU）一次實測的輸出：</p><pre>[hot read once]  streaming 256M: pgdeactivate +0     hot cache=0\n[hot read twice] streaming 256M: pgdeactivate +4097  hot cache=1024\n[twice+filler]   streaming 256M: pgdeactivate +0     hot cache=4096</pre><p>讀 1 次：熱檔全在 inactive，被串流沖掉。讀 2 次：升到 active，但第一輪回收時整批又被降級（4097 頁），只剩 1024 頁。多讀 24 MiB 讓 inactive 比 active 長之後，一頁都沒掉。第 4 回解釋原因。</p><p>B3（MGLRU）三輪的 <code>cache=</code> 都是 0：只用 <code>read()</code> 讀兩次，不足以讓 folio 在這個串流下留下來。</p>"
   }
 }

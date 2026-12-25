@@ -183,6 +183,7 @@ static void t_fault(void)
 	touch_map("warm mmap", -1);
 	drop_caches();
 	touch_map("cold mmap MADV_RANDOM", MADV_RANDOM);
+	touch_map("warm mmap MADV_RANDOM", MADV_RANDOM);
 	touch_write();
 }
 
@@ -521,12 +522,47 @@ static void score(pid_t pid, const char *name)
 	printf("ch13 %-6s oom_score=%d oom_score_adj=%d\n", name, s, adj);
 }
 
+/* 誰呼叫了 __folio_mark_dirty：write()、mmap 寫已配置的區塊、mmap 寫 hole。 */
+static void wpath_one(const char *tag, const char *path, int use_mmap)
+{
+	int fd = open(path, O_RDWR | O_CREAT, 0644);
+	if (fd < 0 || ftruncate(fd, 4096)) die(path);
+	sync();
+	wr("/sys/kernel/tracing/trace", "");
+	wr("/sys/kernel/tracing/tracing_on", "1");
+	if (use_mmap) {
+		char *p = mmap(NULL, 4096, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
+		if (p == MAP_FAILED) die("mmap");
+		p[0] = 1;
+		munmap(p, 4096);
+	} else if (write(fd, "x", 1) != 1) die("write");
+	wr("/sys/kernel/tracing/tracing_on", "0");
+	close(fd);
+	printf("ch13 -- %s\n", tag);
+	fflush(stdout);
+	if (system("grep ' => ' /sys/kernel/tracing/trace | head -8 | sed 's/^/ch13 /; s/ (.*//'")) die("sh");
+}
+
+static void t_wpath(void)
+{
+	mount("none", "/sys/kernel/tracing", "tracefs", 0, NULL);
+	wr("/sys/kernel/tracing/tracing_on", "0");
+	wr("/sys/kernel/tracing/set_ftrace_filter", "__folio_mark_dirty");
+	wr("/sys/kernel/tracing/current_tracer", "function");
+	wr("/sys/kernel/tracing/options/func_stack_trace", "1");
+	wpath_one("write()", "/mnt/w", 0);
+	wpath_one("mmap, allocated block", "/mnt/j", 1);
+	wpath_one("mmap, hole", "/mnt/holefile", 1);
+	wr("/sys/kernel/tracing/options/func_stack_trace", "0");
+}
+
 static void t_oom(int adj)
 {
 	int r1, r2, r3, st;
 	mount("none", "/sys/kernel/tracing", "tracefs", 0, NULL);
 	wr("/sys/kernel/tracing/events/oom/mark_victim/enable", "1");
 	wr("/sys/kernel/tracing/events/oom/wake_reaper/enable", "1");
+	if (system("grep -E '^(MemTotal|SwapTotal)' /proc/meminfo | sed 's/^/ch13 /'")) die("sh");
 	enter_cgroup("64M", "0");
 	pid_t big = hog("big", 0, 30, &r1);
 	pid_t small = hog("small", adj, 8, &r2);
@@ -584,6 +620,8 @@ int main(int argc, char **argv)
 	else if (!strcmp(m, "swap")) t_swap();
 	else if (!strcmp(m, "oom")) t_oom(0);
 	else if (!strcmp(m, "oomadj")) t_oom(900);
+	else if (!strcmp(m, "oomadj100")) t_oom(100);
+	else if (!strcmp(m, "wpath")) t_wpath();
 	else if (!strcmp(m, "goom")) t_goom();
 	else { fprintf(stderr, "unknown mode %s\n", m); return 2; }
 	return 0;

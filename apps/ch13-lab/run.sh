@@ -20,7 +20,7 @@ dd if=/dev/urandom of="$tmp/root/j" bs=4096 count=1 status=none
 truncate -s 768M "$tmp/fs.img"
 mkfs.ext4 -q -F -d "$tmp/root" "$tmp/fs.img"
 
-[ $# -gt 0 ] || set -- cache fault dirty throttle memcg global lru refault journey swap oom oomadj goom
+[ $# -gt 0 ] || set -- cache fault wpath dirty throttle memcg global lru refault journey swap oom oomadj oomadj100 goom
 for t in "$@"; do
 	mem=; mods="$tmp/mm13"; slow=
 	[ "$t" = throttle ] && slow=",throttling.bps-write=8388608"	# 寫入限速 8 MiB/s
