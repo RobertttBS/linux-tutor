@@ -1,0 +1,637 @@
+{
+  "page": "codestory/23-cgroup-namespace/03-userns.html",
+  "title": "在自己的世界裡當 root",
+  "vocab": [
+    "Linux",
+    "kernel",
+    "user namespace",
+    "capability",
+    "CapEff",
+    "cap_effective",
+    "CAP_SYS_ADMIN",
+    "CAP_NET_ADMIN",
+    "CAP_SETUID",
+    "CAP_MKNOD",
+    "cred",
+    "capable",
+    "ns_capable",
+    "unshare",
+    "clone",
+    "root",
+    "uid",
+    "euid",
+    "kuid_t",
+    "make_kuid",
+    "from_kuid",
+    "uid_map",
+    "gid_map",
+    "setgroups",
+    "EPERM",
+    "nobody",
+    "newuidmap",
+    "level",
+    "父層",
+    "對應表",
+    "擁有者"
+  ],
+  "sections": [
+    {
+      "n": 1,
+      "title": "讓 capability 有適用範圍",
+      "probe": {
+        "id": "s1-probe",
+        "q": "假設 capability 的 bit 只要打開，就對整個系統有效。為了讓容器裡的人當 root，把這些 bit 全部打開。會有什麼問題？",
+        "options": [
+          {
+            "text": "他對主機也有了同樣的權力",
+            "level": "solid",
+            "reply": "對，問題就在這裡。往下讀時留意：kernel 給這些 bit 加上了什麼條件？"
+          },
+          {
+            "text": "沒問題，容器裡看不到主機的檔案",
+            "level": "misconception",
+            "reply": "看不到檔案，不代表動不到別的東西。想一下：設定網路、改系統時間，需要先看到檔案嗎？"
+          },
+          {
+            "text": "只要少開幾個危險的 bit 就好",
+            "level": "partial",
+            "reply": "這是真實的做法，能降低風險。但少開之後，容器裡的 root 就有事做不了。往下看另一條路。"
+          },
+          {
+            "text": "不確定",
+            "level": "unsure",
+            "reply": "先想一下：同一把鑰匙如果每扇門都能開，把它交給訪客會怎樣？"
+          }
+        ],
+        "evidence": [
+          "要讓容器裡的人當 root，這個 bit 必須只在某個範圍內有效。",
+          "範圍就是 user namespace。"
+        ]
+      },
+      "confirm": [
+        {
+          "id": "s1-c1",
+          "q": "一般使用者呼叫 `unshare(CLONE_NEWUSER)` 之後，行程的 capability 變成全滿。kernel 為什麼敢給全滿的集合？",
+          "options": [
+            {
+              "text": "每次使用時，還會再比對 uid 是不是 0",
+              "misconception": "把舊的 root 檢查當成最後一道防線",
+              "why": "檢查 capability 時，看的是 bit 和範圍，不會再補查 uid 是不是 0。"
+            },
+            {
+              "text": "這些 bit 是假的，只顯示給 `/proc` 看",
+              "misconception": "以為全滿只是顯示用，實際沒有作用",
+              "why": "它們是真的。在新的 user namespace 擁有的東西上，這些 bit 確實有效。"
+            },
+            {
+              "text": "能建立的數量有上限，影響不會太大",
+              "misconception": "把數量限制當成權力的限制",
+              "why": "數量上限防的是用掉太多資源。只要有一個行程有全系統的權力，就已經太多了。"
+            },
+            {
+              "text": "這些 bit 只對新的 namespace 和子孫有效",
+              "correct": true,
+              "why": "capability 是相對 `cred->user_ns` 的。bit 雖然全滿，範圍只到新建的 user namespace 和它的子孫。"
+            }
+          ],
+          "evidence": [
+            "全滿沒有問題，因為這些 bit 只對「這個 namespace 和它的子孫」有意義。"
+          ]
+        },
+        {
+          "id": "s1-c2",
+          "q": "一個容器用了自己的 user namespace，裡面的 root 有全滿的 capability。下面哪一件事，它的 capability 管得到？",
+          "options": [
+            {
+              "text": "調整主機原本那份網路的設定",
+              "misconception": "以為 capability 全滿就對主機有效",
+              "why": "主機的網路屬於初始 user namespace，不在這個容器的範圍裡。"
+            },
+            {
+              "text": "設定隔壁容器的網路，雙方巢狀深度相同",
+              "misconception": "以為深度相同就互相管得到",
+              "why": "隔壁容器有自己的 user namespace。它不是這個容器的子孫。"
+            },
+            {
+              "text": "設定它裡面再建的子容器的網路",
+              "correct": true,
+              "why": "子容器的 user namespace 是它的子孫，在範圍裡面。所以這些 bit 對子容器的網路有效。"
+            },
+            {
+              "text": "調整外層容器的網路，再套用到自己",
+              "misconception": "以為能力會往父層的方向延伸",
+              "why": "範圍只包含自己和子孫。外層是祖先，不在範圍裡。"
+            }
+          ],
+          "evidence": [
+            "cred 裡的 capability 集合是相對 cred->user_ns 的。",
+            "這些 bit 只對「這個 namespace 和它的子孫」有意義。"
+          ]
+        }
+      ],
+      "reteach": "想像一家公司的門禁卡。卡上「所有房間都能開」那一格打了勾，但卡上還印著一個部門名稱，勾選只在那個部門裡算數。看一張卡能開哪些門，要同時看勾選和部門名稱。比喻到這裡為止：部門是別人分配的，user namespace 一般使用者自己就能建。",
+      "deeper": {
+        "q": "被 chroot 的行程，為什麼不准建立 user namespace？",
+        "a": "它建好之後會拿到全滿的 capability，就可能靠新的權限逃出根目錄的限制。所以 `create_user_ns()` 先檢查，發現是這種行程就回 EPERM。"
+      }
+    },
+    {
+      "n": 2,
+      "title": "用一條往上走的迴圈決定准不准",
+      "probe": {
+        "id": "s2-probe",
+        "q": "user namespace 可以一層包一層。父層的管理者和子層的管理者，你覺得誰應該管得到誰？",
+        "options": [
+          {
+            "text": "互相管不到，每一層完全獨立",
+            "level": "misconception",
+            "reply": "這樣主機就管不動容器了。往下讀時想一下：主機的 root 要怎麼收拾子層的東西？"
+          },
+          {
+            "text": "父層管得到子層，但只限下面一層",
+            "level": "partial",
+            "reply": "方向對了。再想一下：隔兩層的時候，往下看迴圈會不會停在第一層。"
+          },
+          {
+            "text": "父層管得到子層，反過來不行",
+            "level": "solid",
+            "reply": "對。往下讀時留意：迴圈從哪一頭開始走，往哪個方向走？"
+          },
+          {
+            "text": "不確定",
+            "level": "unsure",
+            "reply": "先想一下：主機要能管容器，容器不該能管主機。這句話推廣到很多層會變成什麼？"
+          }
+        ],
+        "evidence": [
+          "父 namespace 的管理者應該管得到子 namespace，反過來不行。"
+        ]
+      },
+      "confirm": [
+        {
+          "id": "s2-c1",
+          "q": "行程在 level 2 的 user namespace，capability 全滿。它要改一個資源，資源的主人是它的父層，也就是 level 1。`cap_capable_helper()` 會怎麼結束？",
+          "options": [
+            {
+              "text": "從 level 1 走到 level 0，最後才拒絕",
+              "misconception": "以為要走到最頂層才能判定",
+              "why": "結果是拒絕沒錯，但不用走那麼遠。目標已經比行程那層高，再往上不會遇到行程。"
+            },
+            {
+              "text": "看行程自己的 bit，有打開就准",
+              "misconception": "以為 bit 有開就會通過",
+              "why": "要走到行程所在的那層，才會看 bit。這次不會走到那裡。"
+            },
+            {
+              "text": "從 level 1 往下走到 level 2，然後准",
+              "misconception": "以為迴圈會往子層的方向走",
+              "why": "迴圈只會走向父層，不會往下找。"
+            },
+            {
+              "text": "第一輪就拒絕，連 bit 都不用看",
+              "correct": true,
+              "why": "level 1 不是行程那層，而且比 level 2 高。往上走只會離得更遠，所以馬上回 EPERM。"
+            }
+          ],
+          "evidence": [
+            "從目標往父層走。",
+            "走到比自己高或一樣深卻還沒遇到，拒絕。"
+          ]
+        },
+        {
+          "id": "s2-c2",
+          "q": "主機下面有甲、乙兩個 level 1 的 user namespace。乙下面有丙，是 level 2，由另一個 uid 建立。行程在甲裡，capability 全滿，要改丙擁有的資源。結果是什麼？",
+          "options": [
+            {
+              "text": "准，丙比行程那層深",
+              "misconception": "以為比較深的 namespace 都管得到",
+              "why": "深不代表是子孫。丙的父層是乙，往上走不會經過甲。"
+            },
+            {
+              "text": "拒絕，走到乙時發現遇不到甲",
+              "correct": true,
+              "why": "從丙往上走到乙。乙和甲一樣深，但不是甲，所以拒絕。丙不是甲的子孫。"
+            },
+            {
+              "text": "准，走到主機後再往下找到甲",
+              "misconception": "以為迴圈到頂之後會轉往其他分支",
+              "why": "迴圈只往父層走，不會轉彎往下。而且走到乙就已經停了。"
+            },
+            {
+              "text": "拒絕，只要不在同一層就不准",
+              "misconception": "以為要在同一層才能通過",
+              "why": "不同層也可能准。如果丙是甲的子層，往上走就會遇到甲，再看 bit。"
+            }
+          ],
+          "evidence": [
+            "從目標往父層走。走到自己所在的那一層，看自己的 cap_effective。",
+            "走到比自己高或一樣深卻還沒遇到，拒絕。"
+          ]
+        }
+      ],
+      "reteach": "想像查族譜。要知道你是不是某個人的長輩，就從那個人開始，一代一代往上問父親是誰。問到的人就是你，才看你有沒有對應的權限。問到的人比你還老，就可以停了，因為再往上只會更老。比喻到這裡為止：族譜只看血緣，kernel 對建立者另外有一條直接通過的規則。",
+      "deeper": {
+        "q": "行程站在父層，它自己的 capability 是空的。它能管自己建立的子 user namespace 嗎？",
+        "a": "可以。如果目標或它的某個祖先，是這一層的直接子 namespace，而且由同一個 euid 建立，就直接通過，不看 `cap_effective`。"
+      }
+    },
+    {
+      "n": 3,
+      "title": "讓其他 namespace 認得自己的主人",
+      "probe": {
+        "id": "s3-probe",
+        "q": "一次 `unshare()` 同時要求新的 user namespace 和新的網路 namespace。程式裡兩個 flag 誰寫在前面，會影響結果嗎？",
+        "options": [
+          {
+            "text": "會，kernel 照 flag 寫的順序建立",
+            "level": "misconception",
+            "reply": "兩個 flag 用 OR 合成一個整數，寫的順序不會留下來。往下看 kernel 自己排的順序。"
+          },
+          {
+            "text": "不會，先建誰由 kernel 固定決定",
+            "level": "solid",
+            "reply": "對。往下讀時想一下：如果 kernel 把順序排反了，會出什麼問題？"
+          },
+          {
+            "text": "不會，因為這兩種 namespace 沒有關係",
+            "level": "partial",
+            "reply": "寫法確實不影響。但它們其實有關係，往下看每個網路 namespace 都會記下什麼。"
+          },
+          {
+            "text": "不確定",
+            "level": "unsure",
+            "reply": "先想一下：兩個 flag 合成一個整數之後，kernel 還看得出誰先寫嗎？"
+          }
+        ],
+        "evidence": [
+          "一次呼叫帶多個 flag 時，順序由 kernel 決定。",
+          "unshare() 先建 user namespace 的 cred，再把它傳給其他種類"
+        ]
+      },
+      "confirm": [
+        {
+          "id": "s3-c1",
+          "q": "主機的 root 先呼叫 `unshare(CLONE_NEWNET)`，成功後再呼叫 `unshare(CLONE_NEWUSER)`，現在 capability 全滿。它還能設定剛才建的網路嗎？",
+          "options": [
+            {
+              "text": "不能，這個網路的主人在它的上層",
+              "correct": true,
+              "why": "建網路時，行程還在主機的 user namespace，主人就記成那一個。行程後來進到 level 1，管不到 level 0 的東西。"
+            },
+            {
+              "text": "能，這個網路是它自己建的",
+              "misconception": "把建立的行程當成網路的主人",
+              "why": "記下的是當時的 user namespace，不是哪個行程建的。行程換了 user namespace，紀錄不會跟著變。"
+            },
+            {
+              "text": "能，因為 capability 是全滿的",
+              "misconception": "以為 bit 全滿就夠了",
+              "why": "bit 的範圍只到新的 user namespace 和子孫。這個網路的主人在範圍外面。"
+            },
+            {
+              "text": "不能，換 user namespace 時網路會被拆掉",
+              "misconception": "以為換 user namespace 會換掉網路",
+              "why": "只要求了新的 user namespace。行程還在同一個網路 namespace 裡，只是管不動它。"
+            }
+          ],
+          "evidence": [
+            "如果其他 namespace 在 user namespace 之前建立，它們的擁有者就是初始 namespace，新的 root 管不到。"
+          ]
+        },
+        {
+          "id": "s3-c2",
+          "q": "一般使用者分兩次呼叫：第一次只帶 `CLONE_NEWUSER`，第二次只帶 `CLONE_NEWNET`，兩次都成功。新的網路 namespace，主人是誰？",
+          "options": [
+            {
+              "text": "主機的 user namespace，因為分成兩次",
+              "misconception": "以為只有同一次呼叫才會認新的主人",
+              "why": "重點是建網路的時候人在哪裡，不是分幾次呼叫。"
+            },
+            {
+              "text": "沒有主人，要等設定網路時才決定",
+              "misconception": "以為主人是使用時才決定的",
+              "why": "主人在建立的當下就存進網路 namespace，不會等到之後。"
+            },
+            {
+              "text": "新的 user namespace，建立時就在裡面",
+              "correct": true,
+              "why": "第二次呼叫時，行程已經在新的 user namespace 裡。網路建立時就記下它，所以裡面的 root 能設定這個網路。"
+            },
+            {
+              "text": "呼叫者的 uid，和 user namespace 無關",
+              "misconception": "把 uid 當成網路 namespace 的主人",
+              "why": "記下的是 user namespace。uid 1000 可以建很多個 user namespace，只記 uid 分不出是哪一個。"
+            }
+          ],
+          "evidence": [
+            "每個 namespace 建立時把擁有者存下來",
+            "手法：資源在建立時記下擁有者，之後的檢查都問資源，不問呼叫者在哪裡。"
+          ]
+        }
+      ],
+      "reteach": "想像買房子登記。登記簿寫的是簽約那一刻你代表的公司。後來你換到別家公司，房子還是登記在原來那家名下，不會跟著你走。所以想讓新公司擁有房子，要先看清楚成立公司和簽約的先後。比喻到這裡為止：房子可以過戶，這一節講的擁有者是建立時就記好的。",
+      "deeper": {
+        "q": "網路 namespace 的 sysfs 檔案，擁有者應該是哪個 uid？",
+        "a": "是它主人那個 user namespace 裡的 uid 0。`net_ns_get_ownership()` 用 `make_kuid(net->user_ns, 0)` 換算，和權限檢查看的是同一個 user namespace。"
+      }
+    },
+    {
+      "n": 4,
+      "title": "讓寫 kernel 程式的人問對問題",
+      "probe": {
+        "id": "s4-probe",
+        "q": "kernel 裡有很多 `capable()` 檢查。為了讓容器好用，有人想全部改成「在自己的 user namespace 裡有這個 bit 就准」。你覺得如何？",
+        "options": [
+          {
+            "text": "不好，有些操作會影響到外面",
+            "level": "solid",
+            "reply": "對。往下讀時留意：要用什麼問題，分辨哪些可以改、哪些不行？"
+          },
+          {
+            "text": "很好，容器裡的 root 本來就是 root",
+            "level": "misconception",
+            "reply": "別忘了，一般使用者自己就能建 user namespace 當 root。往下讀時想一下：他會因此多出哪些能力？"
+          },
+          {
+            "text": "不好，全部都應該維持原樣",
+            "level": "partial",
+            "reply": "維持原樣確實安全。但容器裡的 root 就連自己的主機名稱都改不了。往下看怎麼取捨。"
+          },
+          {
+            "text": "不確定",
+            "level": "unsure",
+            "reply": "先想一下：改自己容器的主機名稱，和直接碰硬體，影響的範圍一樣嗎？"
+          }
+        ],
+        "evidence": [
+          "改成對每個 namespace 生效會開出漏洞，不改又讓容器裡的功能不能用。",
+          "只有當操作影響的範圍確定限於某個 namespace 擁有的物件，才能改成 ns_capable"
+        ]
+      },
+      "confirm": [
+        {
+          "id": "s4-c1",
+          "q": "假設下面四個操作現在都用 `capable()` 檢查。哪一個最適合改成 `ns_capable()`，讓 user namespace 裡的 root 也能做？",
+          "options": [
+            {
+              "text": "把一個新的 module 載入 kernel",
+              "misconception": "以為載入 module 只影響呼叫的人",
+              "why": "module 載入後，就在整台機器共用的 kernel 裡執行，影響不限於一個 namespace。"
+            },
+            {
+              "text": "直接讀寫機器上的實體記憶體",
+              "misconception": "以為記憶體也照 namespace 分開",
+              "why": "實體記憶體裡有所有行程和 kernel 的資料，不屬於任何一個 namespace。"
+            },
+            {
+              "text": "調整整台機器的系統時間",
+              "misconception": "以為每個容器都有自己的系統時間",
+              "why": "系統時間整台機器共用一份。改了它，主機和別的容器也會看到新的時間。"
+            },
+            {
+              "text": "修改某個網路 namespace 的路由表",
+              "correct": true,
+              "why": "路由表每個網路 namespace 各有一份。影響範圍只到那一份，所以可以問它的主人。"
+            }
+          ],
+          "evidence": [
+            "只有當操作影響的範圍確定限於某個 namespace 擁有的物件，才能改成 ns_capable(那個物件的擁有者, …)。",
+            "硬體不屬於任何 namespace，所以一定要問初始 user namespace。"
+          ]
+        },
+        {
+          "id": "s4-c2",
+          "q": "某個網路 module 有一張全機共用的表。有個 patch 把「調整表的大小」從 `capable()` 改成 `ns_capable()`，問的是網路 namespace 的主人。review 時該怎麼說？",
+          "options": [
+            {
+              "text": "不能收，容器裡的 root 會影響到所有人",
+              "correct": true,
+              "why": "表是全機共用的。任何人建一個 user namespace 和網路 namespace，就能調整大家都在用的表。"
+            },
+            {
+              "text": "可以收，參數傳的是網路的主人",
+              "misconception": "以為傳對了主人就代表安全",
+              "why": "主人是傳對了，但被影響的東西不是這個網路擁有的。要先看影響範圍，再決定問誰。"
+            },
+            {
+              "text": "不能收，主機的 root 會因此改不動",
+              "misconception": "以為改問子層之後，父層就沒有權限",
+              "why": "父層的能力對子孫有效，主機的 root 照樣能通過。問題在另一邊。"
+            },
+            {
+              "text": "可以收，一般使用者沒有這個 bit",
+              "misconception": "以為一般使用者拿不到這個 bit",
+              "why": "建立新的 user namespace 之後，他在裡面的 capability 就是全滿的。"
+            }
+          ],
+          "evidence": [
+            "呼叫者在自己建的 namespace 裡拿到這個能力後，能不能影響 namespace 外面的任何東西（全域記憶體、硬體、別人的檔案）。"
+          ]
+        }
+      ],
+      "reteach": "想像一棟公寓。住戶想換自己房裡的燈泡，自己決定就好。住戶想關掉整棟的總水閥，就要問大樓管理員，因為關了大家都沒水。判斷時不要問這個人在自己家裡是不是主人，要問這件事會影響到誰。比喻到這裡為止：公寓住戶人數固定，一般使用者卻可以隨時替自己建一個新的 user namespace。",
+      "deeper": {
+        "q": "沒有使用 user namespace 的容器，裡面的 root 會被 `capable()` 擋下來嗎？",
+        "a": "不一定。它的 uid 0 就是主機的 uid 0，`capable()` 會照它有的 capability 放行。要限制它，得靠丟掉 capability、seccomp 和 LSM。"
+      }
+    },
+    {
+      "n": 5,
+      "title": "讓檔案擁有者在裡外看起來不同",
+      "probe": {
+        "id": "s5-probe",
+        "q": "容器有自己的 user namespace。裡面的 uid 0 建了一個檔案。你覺得 kernel 內部記錄擁有者時，用的是哪一種號碼？",
+        "options": [
+          {
+            "text": "記容器裡的 0，顯示時再加註容器",
+            "level": "misconception",
+            "reply": "那麼主機的 0 和容器的 0 就分不開了。往下看 kernel 內部統一用哪一種號碼。"
+          },
+          {
+            "text": "兩個都記，看誰來問就給哪個",
+            "level": "partial",
+            "reply": "PID 確實是每層各記一個。uid 的做法不同，往下看它在什麼時候換算。"
+          },
+          {
+            "text": "只記初始 namespace 的號碼",
+            "level": "solid",
+            "reply": "對。往下讀時留意：換算發生在哪個時間點，查不到對應時又會怎樣？"
+          },
+          {
+            "text": "不確定",
+            "level": "unsure",
+            "reply": "先想一下：檔案權限要比對 uid。如果兩個人的號碼都是 0，kernel 要怎麼分辨？"
+          }
+        ],
+        "evidence": [
+          "kernel 內部只用一種 uid：kuid_t，永遠是初始 namespace 的號碼。"
+        ]
+      },
+      "confirm": [
+        {
+          "id": "s5-c1",
+          "q": "容器的 `uid_map` 只有一行：裡面從 0 開始，外面從 100000 開始，長度 65536。容器裡 uid 33 的行程建了一個檔案。在主機上看，擁有者是多少？",
+          "options": [
+            {
+              "text": "33",
+              "misconception": "以為裡面的號碼會原封不動寫進檔案",
+              "why": "33 是容器裡看到的號碼。進到 kernel 時就會依對應表換算。"
+            },
+            {
+              "text": "100033",
+              "correct": true,
+              "why": "33 離裡面的起點 33 個號碼，外面也從 100000 往後數 33，得到 100033。"
+            },
+            {
+              "text": "100000",
+              "misconception": "以為裡面所有的 uid 都對到同一個號碼",
+              "why": "100000 是裡面的 uid 0 對到的號碼。每個 uid 會各自往後移。"
+            },
+            {
+              "text": "65569",
+              "misconception": "把長度當成外面的起點",
+              "why": "65569 是 65536 加 33。65536 是這一行能對應幾個號碼，不是起點。"
+            }
+          ],
+          "evidence": [
+            "換算表是 uid_map，一行三個數字：裡面的起點、外面的起點、長度。"
+          ]
+        },
+        {
+          "id": "s5-c2",
+          "q": "容器的 `uid_map` 只有一行：裡面從 0 開始，外面從 200000 開始，長度 1000。主機上有個檔案，擁有者是 201500。在容器裡用 `ls -l` 看，擁有者會是多少？",
+          "options": [
+            {
+              "text": "1500",
+              "misconception": "以為只要減掉起點，不用管長度",
+              "why": "201500 減 200000 確實是 1500。但這一行只涵蓋 200000 到 200999，201500 在範圍外。"
+            },
+            {
+              "text": "201500",
+              "misconception": "以為查不到時會直接顯示主機的號碼",
+              "why": "查不到時不會把主機的號碼交出來，而是用一個固定的替代號碼。"
+            },
+            {
+              "text": "0",
+              "misconception": "以為查不到的擁有者都當成 root",
+              "why": "如果當成 0，裡面的人會誤以為檔案是自己的 root 擁有的。"
+            },
+            {
+              "text": "65534",
+              "correct": true,
+              "why": "這一行只涵蓋 200000 到 200999。201500 沒有對應，所以顯示替代號碼 65534，也就是 nobody。"
+            }
+          ],
+          "evidence": [
+            "一行三個數字：裡面的起點、外面的起點、長度。",
+            "查不到對應時，進來回 INVALID_UID；出去用 from_kuid_munged() 會回 overflow uid 65534（nobody）。"
+          ]
+        }
+      ],
+      "reteach": "想像公司的分機號碼。總機有一張對照表：分機從 0 開始，對到外線從某個號碼開始，總共有幾線。撥分機時，總機算出它是第幾線，再換成外線號碼。外面的電話打進來，也用同一張表反過來查。比喻到這裡為止：電話可以改號，`uid_map` 寫好之後就不能再改。",
+      "deeper": {
+        "q": "`kuid_t` 為什麼要包成一個結構，不直接用整數別名？",
+        "a": "這樣把使用者給的 `uid_t` 直接拿來和它比較，編譯就會失敗。編譯器會逼寫程式的人先換算。"
+      }
+    },
+    {
+      "n": 6,
+      "title": "防止有人替自己發明身分",
+      "probe": {
+        "id": "s6-probe",
+        "q": "新的 user namespace 建好後，要寫 `uid_map` 才有對應。你覺得這張表寫好之後，還能再改嗎？",
+        "options": [
+          {
+            "text": "能，隨時都可以重寫",
+            "level": "misconception",
+            "reply": "想一下：行程已經用某個身分開了檔案，對應表卻突然改了，會怎樣？往下看第一道規則。"
+          },
+          {
+            "text": "不能，只准寫一次",
+            "level": "solid",
+            "reply": "對。往下讀時留意：既然只能寫一次，誰有資格寫、能寫什麼？"
+          },
+          {
+            "text": "能，但只有特權行程可以重寫",
+            "level": "partial",
+            "reply": "權限確實有檢查。不過第一道規則和身分無關，往下看它是什麼。"
+          },
+          {
+            "text": "不確定",
+            "level": "unsure",
+            "reply": "先想一下：每次查 uid 都要讀這張表。如果它隨時會變，讀的人要付出什麼代價？"
+          }
+        ],
+        "evidence": [
+          "第一道規則是只准寫一次，之後 uid_map 不可變，讀者不用鎖"
+        ]
+      },
+      "confirm": [
+        {
+          "id": "s6-c1",
+          "q": "uid 1000 的一般使用者剛建好自己的 user namespace，還沒 exec，在父層沒有 `CAP_SETUID`。他替 `uid_map` 寫入 `0 1000 10`，想一次帶進 10 個號碼。結果是什麼？",
+          "options": [
+            {
+              "text": "成功，10 個號碼都能用",
+              "misconception": "以為起點是自己的 uid 就可以帶一整段",
+              "why": "後面的 1001 到 1009 是別人的 uid。如果准了，他就能用別人的身分存取檔案。"
+            },
+            {
+              "text": "只收第一個號碼，其餘自動忽略",
+              "misconception": "以為 kernel 會把不合規定的部分修掉",
+              "why": "kernel 不會替你改內容。不合規定，整次寫入就失敗。"
+            },
+            {
+              "text": "整次寫入被拒絕，回 EPERM",
+              "correct": true,
+              "why": "沒有特權時只能寫長度 1。要對應一段範圍，必須在父層有 `CAP_SETUID`，所以整次被拒絕。"
+            },
+            {
+              "text": "寫入成功，但多的號碼顯示 65534",
+              "misconception": "把查不到對應的顯示方式當成寫入的結果",
+              "why": "65534 是讀取時查不到才出現的。這次連表都沒有寫成。"
+            }
+          ],
+          "evidence": [
+            "第三道裡，沒有特權的路只有一條：一行、長度 1、對應到自己的 euid",
+            "要對應一段範圍，必須在父 namespace 有 CAP_SETUID。"
+          ]
+        },
+        {
+          "id": "s6-c2",
+          "q": "另一台機器上，uid 1500 的一般使用者剛建好 user namespace，還沒 exec，也沒有特權。系統沒有另外限制。哪一行寫進 `uid_map` 會成功？三個數字依序是裡面、外面、長度。",
+          "options": [
+            {
+              "text": "`7 1500 1`",
+              "correct": true,
+              "why": "長度是 1，外面對到自己的 1500，符合沒有特權的那條路。裡面要叫幾號，不影響這個判斷。"
+            },
+            {
+              "text": "`0 1501 1`",
+              "misconception": "以為長度是 1 就能對到別人的號碼",
+              "why": "外面的 1501 是另一個使用者，不是自己的 euid。"
+            },
+            {
+              "text": "`1500 0 1`",
+              "misconception": "把裡面和外面的位置弄反",
+              "why": "第二個數字才是外面的號碼。這行是要把主機的 root 帶進來，會被拒絕。"
+            },
+            {
+              "text": "`0 1500 2`",
+              "misconception": "以為起點是自己就能多帶一個",
+              "why": "長度 2 會把 1501 也帶進來。沒有特權時只能帶自己一個。"
+            }
+          ],
+          "evidence": [
+            "第三道裡，沒有特權的路只有一條：一行、長度 1、對應到自己的 euid，而且開檔者的 euid 要等於這個 namespace 的 owner（建立者）。"
+          ]
+        }
+      ],
+      "reteach": "想像參加化裝舞會，入口要登記「舞會上的名字」和「真實身分」。真實身分那一欄要拿證件對過。你沒有帶朋友的證件，就不能替他登記。只有主辦單位授權的人，才能一次登記一整團。比喻到這裡為止：舞會登記錯了可以重來，`uid_map` 只能成功寫入一次。",
+      "deeper": {
+        "q": "對應一段範圍時，為什麼除了寫入的行程，還要檢查開檔的人？",
+        "a": "如果只看寫入的行程，一般使用者就能先開好檔案，再騙有特權的行程替他寫。所以開檔時的身分記在 `file->f_cred`，兩個都要有 `CAP_SETUID`。"
+      }
+    }
+  ]
+}

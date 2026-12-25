@@ -1,0 +1,639 @@
+{
+  "page": "codestory/23-cgroup-namespace/02-mount-net.html",
+  "title": "掛載表和網路 stack 各一份",
+  "vocab": [
+    "Linux",
+    "kernel",
+    "namespace",
+    "mount namespace",
+    "net namespace",
+    "CLONE_NEWNS",
+    "unshare",
+    "superblock",
+    "tmpfs",
+    "shared",
+    "private",
+    "slave",
+    "peer group",
+    "umount",
+    "remount",
+    "MNT_LOCKED",
+    "nosuid",
+    "struct net",
+    "pernet_operations",
+    "module",
+    "loopback",
+    "veth",
+    "socket",
+    "kernel socket",
+    "RCU",
+    "rcu_barrier",
+    "workqueue",
+    "cleanup_net",
+    "掛載點",
+    "掛載表",
+    "傳播屬性",
+    "引用計數"
+  ],
+  "sections": [
+    {
+      "n": 1,
+      "title": "讓子行程有一份可以亂改的掛載表",
+      "probe": {
+        "id": "s1-probe",
+        "q": "子行程的工作目錄，指著掛載樹上的一個節點。現在 kernel 替它複製一整棵新的掛載樹。如果其他事都不做，工作目錄會指到哪裡？",
+        "options": [
+          {
+            "text": "自動指到新樹，因為路徑文字一樣",
+            "level": "misconception",
+            "reply": "工作目錄存的不是路徑文字，而是指標。往下看複製完之後還要多做哪一步。"
+          },
+          {
+            "text": "指到空的地方，因為舊樹被換掉了",
+            "level": "partial",
+            "reply": "你注意到指標會出問題，這很重要。不過舊樹還有父行程在用，並沒有消失。"
+          },
+          {
+            "text": "還是指到舊樹上原來的那個節點",
+            "level": "solid",
+            "reply": "對，指標不會自己搬家。往下讀時留意：kernel 用什麼方法把它換到新樹？"
+          },
+          {
+            "text": "不確定",
+            "level": "unsure",
+            "reply": "先想一下：你把一本通訊錄整本影印。原本夾在舊本裡的書籤，會自己跑到新本嗎？"
+          }
+        ],
+        "evidence": [
+          "複製完之後，走訪新舊兩棵樹，把子行程的 fs->root、fs->pwd 換到對應的新掛載點。"
+        ]
+      },
+      "confirm": [
+        {
+          "id": "s1-c1",
+          "q": "子行程有自己的 mount namespace，父子雙方都掛著同一個資料碟在 `/data`。子行程在 `/data` 裡新建一個檔案。父行程看得到嗎？",
+          "options": [
+            {
+              "text": "看不到，子行程寫在自己那份副本裡",
+              "misconception": "把複製掛載表當成複製檔案內容",
+              "why": "複製的只有掛載點。資料碟的內容只有一份，沒有副本可寫。"
+            },
+            {
+              "text": "看不到，要等子行程結束才會合併",
+              "misconception": "以為 namespace 結束時會把修改寫回去",
+              "why": "沒有合併這個步驟。從一開始，寫的就是同一個檔案系統。"
+            },
+            {
+              "text": "看得到，兩邊的掛載點指到同一份內容",
+              "correct": true,
+              "why": "mount namespace 隔開的是哪裡掛了什麼。`/data` 兩邊各有一個掛載點，背後是同一個資料碟。"
+            },
+            {
+              "text": "看得到，因為新檔案會傳播給父行程",
+              "misconception": "把掛載的傳播當成檔案的同步",
+              "why": "傳播講的是掛載和卸載。檔案看得到，是因為兩邊本來就在用同一個檔案系統。"
+            }
+          ],
+          "evidence": [
+            "檔案系統本身（superblock）不複製，新舊掛載點指著同一份內容。",
+            "在同一個檔案系統上建的檔案，雙方都看得到。"
+          ]
+        },
+        {
+          "id": "s1-c2",
+          "q": "父子各有自己的 mount namespace，而且兩邊的掛載和卸載互不傳播。資料碟在兩邊都掛在 `/data`。子行程卸載了自己的 `/data`。結果是什麼？",
+          "options": [
+            {
+              "text": "資料碟被關閉，父行程讀 `/data` 會出錯",
+              "misconception": "把卸載一個掛載點當成關閉檔案系統",
+              "why": "父行程的掛載點還指著資料碟，檔案系統還有人在用，不會關閉。"
+            },
+            {
+              "text": "父行程照常讀寫，子行程的 `/data` 不見了",
+              "correct": true,
+              "why": "卸載拿掉的是子行程自己那個掛載點。父行程的掛載點和資料碟都沒有動。"
+            },
+            {
+              "text": "兩邊都照常讀寫，卸載只是少一個計數",
+              "misconception": "以為卸載只會改計數，不影響自己的掛載表",
+              "why": "子行程的表裡少了這個掛載點，所以它在 `/data` 看不到資料碟了。"
+            },
+            {
+              "text": "父行程能讀不能寫，因為少了一個掛載點",
+              "misconception": "以為讀寫權限由掛載點的數量決定",
+              "why": "父行程的掛載點沒有變，能不能寫也就沒有變。"
+            }
+          ],
+          "evidence": [
+            "子行程在自己的 mount namespace 裡掛載和卸載，不改到父行程的表。",
+            "mount namespace 隔離的是「哪裡掛了什麼」，不是檔案內容。"
+          ]
+        }
+      ],
+      "reteach": "想像兩張影印的手繪地圖，上面都標著同一座圖書館。影印的是地圖，圖書館只有一座。有人照自己的地圖走進去，在架上放了一本新書。另一個人照他的地圖走進同一座圖書館，也會看到那本書。掛載表就是地圖，檔案系統就是圖書館。比喻到這裡為止：地圖只畫位置，掛載點還會記著唯讀這類設定。",
+      "deeper": {
+        "q": "父子有不同的 mount namespace。子行程在 `/tmp` 掛了自己的 tmpfs，再把檔案建在裡面，父行程看得到嗎？",
+        "a": "假設掛載不會傳回父行程，就看不到。這個 tmpfs 是新的檔案系統，父行程的掛載表裡沒有指到它的掛載點。"
+      }
+    },
+    {
+      "n": 2,
+      "title": "阻止掛載事件沿著傳播關係跑回主機",
+      "probe": {
+        "id": "s2-probe",
+        "q": "主機插了隨身碟，希望容器也看得到。容器自己掛的東西，則不希望跑回主機。你覺得 kernel 要把這種規則記在哪裡？",
+        "options": [
+          {
+            "text": "記在行程上，看它是不是容器裡的行程",
+            "level": "misconception",
+            "reply": "上一回提過，kernel 沒有容器這種結構。往下看這個規則實際跟著誰走。"
+          },
+          {
+            "text": "記在每個掛載點上，各自決定要不要傳",
+            "level": "solid",
+            "reply": "對。往下讀時留意：複製掛載樹的時候，這個屬性會變嗎？"
+          },
+          {
+            "text": "記在 mount namespace 上，整份用同一種規則",
+            "level": "partial",
+            "reply": "方向接近。再想一下：同一份掛載表裡，不同目錄能不能有不同規則？"
+          },
+          {
+            "text": "不確定",
+            "level": "unsure",
+            "reply": "先想一下：有些目錄要共享，有些不要。規則記在多細的單位上，才能分開設定？"
+          }
+        ],
+        "evidence": [
+          "每個掛載點有一個傳播屬性。"
+        ]
+      },
+      "confirm": [
+        {
+          "id": "s2-c1",
+          "q": "父的 `/mnt` 是 shared。子行程 `unshare(CLONE_NEWNS)` 後，把自己的 `/mnt` 改成 private。之後父行程在 `/mnt/usb` 掛上隨身碟。子行程看得到這次掛載嗎？",
+          "options": [
+            {
+              "text": "看得到，父那邊的 `/mnt` 還是 shared",
+              "misconception": "以為只要掛載的那一方是 shared 就會傳到",
+              "why": "父還是 shared，但只會傳給同一組的成員。子的掛載點已經不在那一組。"
+            },
+            {
+              "text": "看不到，子的 `/mnt` 已離開那一組",
+              "correct": true,
+              "why": "改成 private 之後就不傳也不收。父的掛載只會複製給還在同一組的成員。"
+            },
+            {
+              "text": "看得到，複製時兩邊在同一組",
+              "misconception": "以為複製當下的關係之後改不了",
+              "why": "剛複製完確實在同一組。但子行程後來改成 private，就離開了。"
+            },
+            {
+              "text": "看不到，`unshare()` 就已切斷關係",
+              "misconception": "把 CLONE_NEWNS 當成自動斷開傳播",
+              "why": "父子在同一個 user namespace 時，`unshare()` 會照抄傳播關係。切斷的是後來那次改成 private。"
+            }
+          ],
+          "evidence": [
+            "private 不傳也不收。"
+          ]
+        },
+        {
+          "id": "s2-c2",
+          "q": "一個容器有兩個需求：主機之後掛上的隨身碟，容器要看得到；容器自己掛的東西，不能傳回主機。主機的掛載點是 shared。容器那邊的掛載點該怎麼設？",
+          "options": [
+            {
+              "text": "維持 shared，和主機留在同一組",
+              "misconception": "以為 shared 只會由主機傳給容器",
+              "why": "shared 是雙向的。容器自己掛的東西也會傳回主機。"
+            },
+            {
+              "text": "改成 private，需要時再改回來",
+              "misconception": "以為 private 仍然收得到主機的掛載",
+              "why": "private 不傳也不收。隨身碟掛上的那一刻，容器就收不到。"
+            },
+            {
+              "text": "先維持 shared，掛完東西再改 private",
+              "misconception": "以為之後改屬性能收回已傳出的掛載",
+              "why": "掛的當下是 shared，東西就已經傳到主機了。之後再改也來不及。"
+            },
+            {
+              "text": "改成 slave，和主機維持單向關係",
+              "correct": true,
+              "why": "slave 只收不傳。主機的新掛載會進來，容器自己的掛載不會出去。"
+            }
+          ],
+          "evidence": [
+            "shared 的掛載點屬於一個 peer group，group 裡任何一個底下的掛載和卸載會複製到其他成員。private 不傳也不收。slave 只收不傳。"
+          ]
+        }
+      ],
+      "reteach": "想像一個群組信箱。成員寄的信，每個人都會收到一份。複製掛載表，就像用同一張名單再加一個成員，他預設也在群組裡。群組的關係不會因為名單變長就自動斷掉。比喻到這裡為止：信箱是人在寄信，掛載是 kernel 在當下替同組成員各複製一份。",
+      "deeper": {
+        "q": "什麼情況下，kernel 會自動避免把掛載傳回去？",
+        "a": "新的 mount namespace 屬於不同的 user namespace 時，複製時會加上 `CL_SLAVE`。所以沒有特權的人掛的東西，不會傳回原來那邊。"
+      }
+    },
+    {
+      "n": 3,
+      "title": "防止低權限者揭開蓋住的目錄",
+      "probe": {
+        "id": "s3-probe",
+        "q": "管理者在敏感目錄上掛一個空的 tmpfs，遮住裡面的檔案。你覺得這個做法要有效，最依賴哪件事？",
+        "options": [
+          {
+            "text": "一般使用者不能卸載這個 tmpfs",
+            "level": "solid",
+            "reply": "對。往下讀時想一下：一般使用者在自己的 user namespace 裡是 root，這件事還成立嗎？"
+          },
+          {
+            "text": "tmpfs 是空的，沒有東西可讀",
+            "level": "partial",
+            "reply": "空的 tmpfs 只是蓋子。再想一下：底下的檔案還在，要靠什麼才能一直擋著？"
+          },
+          {
+            "text": "底下的檔案已經跟著刪掉了",
+            "level": "misconception",
+            "reply": "檔案沒有被刪掉，只是被蓋住。往下讀時想一下：如果把蓋子拿掉，會看到什麼？"
+          },
+          {
+            "text": "不確定",
+            "level": "unsure",
+            "reply": "先想一下：在桌上鋪一塊布，布底下的東西還在。誰能掀開這塊布，會不會有差別？"
+          }
+        ],
+        "evidence": [
+          "管理者可能在敏感目錄上掛一個空的 tmpfs 遮住它。",
+          "如果能卸載那個 tmpfs，底下的東西就露出來了。"
+        ]
+      },
+      "confirm": [
+        {
+          "id": "s3-c1",
+          "q": "管理者用 tmpfs 蓋住 `/secret`。一般使用者建立自己的 user namespace 和 mount namespace，在裡面是 root，再單獨卸載繼承來的這個 tmpfs。結果是什麼？",
+          "options": [
+            {
+              "text": "成功，因為他在裡面是 root",
+              "misconception": "以為在 namespace 裡當 root，就能改繼承來的一切",
+              "why": "複製到別的 user namespace 時，kernel 已經替這些掛載點上了鎖。當 root 也不能單獨卸載。"
+            },
+            {
+              "text": "成功，但只露出空的目錄",
+              "misconception": "以為副本底下的檔案不會跟著來",
+              "why": "檔案系統是同一份，底下就是真正的 `/secret`。所以 kernel 不能讓他卸載成功。"
+            },
+            {
+              "text": "失敗，這個掛載點已經被鎖住",
+              "correct": true,
+              "why": "複製跨過 user namespace 時，`lock_mnt_tree()` 替它設了 `MNT_LOCKED`，不能單獨卸載。"
+            },
+            {
+              "text": "失敗，他在裡面什麼都不能卸",
+              "misconception": "以為上鎖是針對使用者，不是針對掛載點",
+              "why": "鎖記在繼承來的掛載點上。他自己後來掛的東西，還是可以卸載。"
+            }
+          ],
+          "evidence": [
+            "複製到別的 user namespace 時，lock_mnt_tree() 把整棵樹上鎖",
+            "MNT_LOCKED 的掛載點不能單獨卸載。"
+          ]
+        },
+        {
+          "id": "s3-c2",
+          "q": "一般使用者在自己的 user namespace 和 mount namespace 裡是 root。下面哪個操作會被那些鎖擋下來？",
+          "options": [
+            {
+              "text": "拿掉繼承來的掛載點上的 nosuid",
+              "correct": true,
+              "why": "複製時看到原本有 nosuid，就會設 `MNT_LOCK_NOSUID`。之後 remount 想拿掉它，會被拒絕。"
+            },
+            {
+              "text": "卸載自己剛掛上去的 tmpfs",
+              "misconception": "以為鎖住後，連自己掛的也不能卸載",
+              "why": "這個 tmpfs 是複製之後才掛的，沒有經過那次上鎖，可以卸載。"
+            },
+            {
+              "text": "把自己掛的唯讀 tmpfs 改成可寫",
+              "misconception": "以為唯讀的掛載點都會被鎖住",
+              "why": "只有複製時就已經唯讀的，才會被鎖。這個是他自己後來掛的。"
+            },
+            {
+              "text": "在繼承來的目錄上，再蓋一個 tmpfs",
+              "misconception": "把多蓋一層當成掀開遮蔽",
+              "why": "再蓋一層不會露出任何東西。鎖要防的是掀開，或放寬原本的限制。"
+            }
+          ],
+          "evidence": [
+            "MNT_LOCK_* 讓原本的 ro、nosuid、nodev、noexec 不能被 remount 拿掉。",
+            "卸自己掛的 tmpfs 成功。"
+          ]
+        }
+      ],
+      "reteach": "想像房東把房子租給你，牆上有個配電箱，房東先用鎖頭鎖上才交屋。你有大門鑰匙，在屋裡可以自由搬動自己帶來的家具，可是交屋前就鎖上的東西，不歸你開。比喻到這裡為止：房東能隨時回來開鎖，這裡的鎖是複製的那一刻由 kernel 設在副本上的。",
+      "deeper": {
+        "q": "為什麼整棵樹的根節點不用設 `MNT_LOCKED`？",
+        "a": "根節點一起卸載時，是整棵樹都丟掉，不會露出底下任何東西。要防的是只掀開其中一塊。"
+      }
+    },
+    {
+      "n": 4,
+      "title": "讓每個網路 stack 實例都有自己的全域狀態",
+      "probe": {
+        "id": "s4-probe",
+        "q": "網路 stack 由很多子系統拼成，有些是之後才載入的 module。新的網路 namespace 建立時，kernel 怎麼知道要初始化哪些子系統？",
+        "options": [
+          {
+            "text": "有一個函式，裡面寫好全部子系統",
+            "level": "misconception",
+            "reply": "內建的還勉強可行。可是之後才載入的 module，要怎麼寫進已經編譯好的函式？"
+          },
+          {
+            "text": "掃描已載入的 module，逐一猜測",
+            "level": "partial",
+            "reply": "你想到了 module，很好。不過有些子系統是內建的，不是 module。往下看它們共用什麼做法。"
+          },
+          {
+            "text": "子系統自己先登記，建立時照表執行",
+            "level": "solid",
+            "reply": "對。往下讀時想一下：如果登記得比較晚，已經存在的 namespace 怎麼辦？"
+          },
+          {
+            "text": "不確定",
+            "level": "unsure",
+            "reply": "先想一下：主辦人不認識所有表演者時，是自己列名單，還是讓表演者來報名？"
+          }
+        ],
+        "evidence": [
+          "逐一執行註冊過的初始化函式"
+        ]
+      },
+      "confirm": [
+        {
+          "id": "s4-c1",
+          "q": "核心開了 `CONFIG_NET_NS`。目前有主機和兩個容器，共 3 個網路 namespace。現在載入一個網路 module，它註冊了一個有 init 的 `pernet_operations`。這個 init 會跑幾次？",
+          "options": [
+            {
+              "text": "1 次，只替主機那一份跑",
+              "misconception": "以為 module 只初始化主機的網路",
+              "why": "只跑主機的話，兩個容器裡就沒有這個子系統的狀態可用。"
+            },
+            {
+              "text": "0 次，等下次建立 namespace 才跑",
+              "misconception": "以為註冊只對之後新建的 namespace 有效",
+              "why": "這樣已經存在的 3 個 namespace 都用不到它。註冊時會替它們補跑。"
+            },
+            {
+              "text": "2 次，只替容器那兩份補跑",
+              "misconception": "以為主機不算一個網路 namespace",
+              "why": "主機的網路也是一個 `struct net`，也要有自己的狀態。"
+            },
+            {
+              "text": "3 次，每個 namespace 各跑一次",
+              "correct": true,
+              "why": "註冊時，已經存在的每個 namespace 都會補跑一次 init，所以 module 晚載入也沒關係。"
+            }
+          ],
+          "evidence": [
+            "註冊時，已經存在的 namespace 也會各補跑一次 init，所以 module 晚載入也沒問題。"
+          ]
+        },
+        {
+          "id": "s4-c2",
+          "q": "核心開了 `CONFIG_NET_NS`。目前有 5 個網路 namespace，已註冊 20 個子系統，每個都有 init。現在再建立 1 個網路 namespace，而且全部成功。總共會多呼叫幾次 init？",
+          "options": [
+            {
+              "text": "1 次",
+              "misconception": "以為整個 namespace 只有一個總初始化函式",
+              "why": "`setup_net()` 會走過註冊清單，清單上每個子系統的 init 都要跑。"
+            },
+            {
+              "text": "20 次",
+              "correct": true,
+              "why": "新的 namespace 要把 20 個子系統各初始化一次。原來的 5 個早就做過，不用重跑。"
+            },
+            {
+              "text": "100 次",
+              "misconception": "以為舊的 namespace 也要重新初始化",
+              "why": "100 是 5 乘 20，也就是舊的那些格子。它們早就填好了，這次不用動。"
+            },
+            {
+              "text": "120 次",
+              "misconception": "以為新舊 namespace 會一起重跑一輪",
+              "why": "120 是 6 乘 20，把全部格子重跑一次。這次只需要補新的那一份。"
+            }
+          ],
+          "evidence": [
+            "list_for_each_entry(ops, &pernet_list, list) {",
+            "補一欄的是 setup_net()，補一列的是 __register_pernet_operations()。"
+          ]
+        }
+      ],
+      "reteach": "想像一張點名表：橫向是班級，縱向是科目，每一格代表某班的某科發過課本。學校來了新的班級，或開了新的科目，表上就會出現空格。要做的事，就是讓每一格都有發過。比喻到這裡為止：課本發完就沒事了，namespace 拆掉時，每一格還要呼叫 exit 收拾。",
+      "deeper": {
+        "q": "子系統的每個 namespace 都要一塊私有資料，它需要在 `struct net` 裡加欄位嗎？",
+        "a": "不用。註冊時給 `id` 和 `size`，`ops_init()` 會替每個 namespace 配一塊。之後用 `net_generic(net, id)` 取回。"
+      }
+    },
+    {
+      "n": 5,
+      "title": "讓網路 stack 活到沒人用它為止",
+      "probe": {
+        "id": "s5-probe",
+        "q": "有人把主機的一張實體網卡，搬進容器的網路 namespace。後來容器的行程全部結束，這個 namespace 要拆掉。網卡會去哪裡？",
+        "options": [
+          {
+            "text": "跟著 namespace 一起刪掉",
+            "level": "misconception",
+            "reply": "虛擬介面可以這樣。實體網卡插在機器上，往下看 kernel 怎麼處理它。"
+          },
+          {
+            "text": "搬回主機原本的網路 namespace",
+            "level": "solid",
+            "reply": "對。往下讀時對照一下：loopback 和 veth 的下場有什麼不同？"
+          },
+          {
+            "text": "留在原地，等下一個容器來用",
+            "level": "partial",
+            "reply": "硬體確實還在。但這個 namespace 要消失了，它不能再待在裡面。"
+          },
+          {
+            "text": "不確定",
+            "level": "unsure",
+            "reply": "先想一下：網卡還插在機器上。如果沒有任何 namespace 收留它，之後誰能用它？"
+          }
+        ],
+        "evidence": [
+          "實體網卡那一列在 default_device_exit_net()：硬體不能憑空刪掉。"
+        ]
+      },
+      "confirm": [
+        {
+          "id": "s5-c1",
+          "q": "某個子系統在 init 裡開了一個 kernel socket，並在 exit 裡關掉它。假設有人改成讓這個 kernel socket 也持有 net namespace 的引用。使用者都離開後會怎樣？",
+          "options": [
+            {
+              "text": "照常拆除，因為 exit 會關掉它",
+              "misconception": "以為 exit 不用等引用歸零就會被呼叫",
+              "why": "exit 確實會關掉它，但要先輪到 exit 執行。這個 socket 的引用還在，就輪不到。"
+            },
+            {
+              "text": "不會開始拆除，計數停在大於零",
+              "correct": true,
+              "why": "socket 等 exit 來關，exit 等計數歸零，計數又等 socket 放手。三件事繞成一圈，誰都動不了。"
+            },
+            {
+              "text": "提早拆除，socket 會用到已釋放的記憶體",
+              "misconception": "把多拿一個引用當成少拿一個",
+              "why": "多拿引用只會讓東西活得更久。少拿了，才有提早釋放的危險。"
+            },
+            {
+              "text": "socket 改由最後一個行程結束時關閉",
+              "misconception": "把 kernel socket 當成行程打開的 fd",
+              "why": "這是子系統自己開的 socket，不在任何行程的 fd 表裡，行程結束時不會關到它。"
+            }
+          ],
+          "evidence": [
+            "上半的圈裡，每一件事都在等另一件，所以沒有人能先動。",
+            "否則子系統在 init 裡開的 socket 會讓 namespace 永遠拆不掉。"
+          ]
+        },
+        {
+          "id": "s5-c2",
+          "q": "kernel 沒有改，kernel socket 照預設不持有 net namespace 的引用。某個子系統在 init 裡開了它，卻忘記在 exit 裡關掉。使用者都離開後會怎樣？",
+          "options": [
+            {
+              "text": "不會開始拆除，忘記關的 socket 擋住了",
+              "misconception": "以為任何沒關的 socket 都會讓 namespace 活著",
+              "why": "它沒有持有那種引用，所以計數照樣歸零，拆除會開始。"
+            },
+            {
+              "text": "拆除時 kernel 會自動替它關掉",
+              "misconception": "以為 kernel 會替子系統收拾所有 socket",
+              "why": "開它的子系統要自己負責關。這正是預設不持有引用的代價。"
+            },
+            {
+              "text": "socket 會搬回主機的網路 namespace",
+              "misconception": "把實體網卡的處理方式套到 socket",
+              "why": "會搬回去的是實體網卡。kernel socket 要由子系統在 exit 裡關。"
+            },
+            {
+              "text": "拆除會開始，但 `struct net` 收不回來",
+              "correct": true,
+              "why": "計數會歸零，exit 也會跑。但這個 socket 還扣著 `struct net` 的記憶體，沒有人關它，記憶體就漏了。"
+            }
+          ],
+          "evidence": [
+            "kernel socket 預設不持有，只讓 struct net 的記憶體暫時不被釋放（net_passive_inc）。",
+            "代價是子系統一定要在自己的 exit callback 裡關掉它。"
+          ]
+        }
+      ],
+      "reteach": "想像一間店，規定所有客人走光才打烊，打烊後由清潔員收尾。如果把清潔員也算成客人，他要等打烊才肯走，店又要等他走才打烊，兩邊就一直等下去。所以計算客人時，要把工作人員分開算。比喻到這裡為止：店打烊後明天還會開，namespace 拆掉就不會回來了。",
+      "deeper": {
+        "q": "使用者行程開的 socket 為什麼要持有引用？",
+        "a": "它的 fd 可能已經交給別的行程。就算原來的行程結束，只要 fd 還開著，就還有人要用這個網路 stack，所以不能拆。"
+      }
+    },
+    {
+      "n": 6,
+      "title": "把拆除網路 stack 的成本移到背景",
+      "probe": {
+        "id": "s6-probe",
+        "q": "容器的最後一個行程要結束了，kernel 想釋放它的網路 stack。你覺得 kernel 要怎麼確定，沒有別的 CPU 還在讀它？",
+        "options": [
+          {
+            "text": "先等已經開始的讀者都離開",
+            "level": "solid",
+            "reply": "對。往下讀時留意：這段等待如果由結束中的行程來做，會有什麼問題？"
+          },
+          {
+            "text": "看一眼每顆 CPU 現在在跑誰",
+            "level": "partial",
+            "reply": "會想到別的 CPU，方向很好。不過只看一眼不夠，往下看 kernel 要等什麼。"
+          },
+          {
+            "text": "行程都結束了，就沒有人會再讀",
+            "level": "misconception",
+            "reply": "處理封包的軟中斷不屬於容器的行程，可能還在別的 CPU 上讀。往下看釋放之前要等什麼。"
+          },
+          {
+            "text": "不確定",
+            "level": "unsure",
+            "reply": "先想一下：Ch10 講過 RCU。更新的人要釋放舊資料之前，得先等誰？"
+          }
+        ],
+        "evidence": [
+          "拆一個 net namespace 要拆掉所有介面、等所有 RCU 讀者離開。",
+          "最後 rcu_barrier() 等掛起的 RCU callback 跑完。"
+        ]
+      },
+      "confirm": [
+        {
+          "id": "s6-c1",
+          "q": "有 100 個網路 namespace 都已經放上清理串列，`cleanup_net()` 才開始執行，之後沒有新的加入。它最後那個等 RCU callback 的 `rcu_barrier()`，總共要做幾次？",
+          "options": [
+            {
+              "text": "100 次，每個 namespace 各等一次",
+              "misconception": "以為每個 namespace 要分開拆",
+              "why": "分開等的話，成本會跟著數量增加。它一開始就把整串領走，當成一批處理。"
+            },
+            {
+              "text": "0 次，放到背景後就不用等",
+              "misconception": "以為移到背景就能省掉等待",
+              "why": "只是換人等，等待還是要做。沒等完就釋放，可能有 callback 還在用它。"
+            },
+            {
+              "text": "1 次，整批一起等",
+              "correct": true,
+              "why": "`llist_del_all()` 一次領走整串，每個子系統的 exit 都對整批做完，最後一起等一次。"
+            },
+            {
+              "text": "每個子系統一次，和 namespace 數量無關",
+              "misconception": "以為每跑完一個子系統的 exit 就要等",
+              "why": "這次 `rcu_barrier()` 放在全部 exit 都做完之後，不是每個子系統做一次。"
+            }
+          ],
+          "evidence": [
+            "cleanup_net() 一次領走整串",
+            "再對整批呼叫各子系統的 exit，最後 rcu_barrier() 等掛起的 RCU callback 跑完。"
+          ]
+        },
+        {
+          "id": "s6-c2",
+          "q": "`cleanup_net()` 剛領走 30 個網路 namespace，正在拆。這時又有 5 個引用歸零，放上清理串列，之後就沒有了。全部拆完，最後那個 `rcu_barrier()` 總共做幾次？",
+          "options": [
+            {
+              "text": "2 次，前後兩批各一次",
+              "correct": true,
+              "why": "前 30 個領走時串列就清空了。後來的 5 個留在串列上，由下一次執行領走，再等一次。"
+            },
+            {
+              "text": "1 次，後來的會併入這一批",
+              "misconception": "以為執行到一半還會把新來的加進這批",
+              "why": "整串是在開頭一次領走的。之後才放上去的，不在這次的名單裡。"
+            },
+            {
+              "text": "6 次，後來的 5 個各等一次",
+              "misconception": "以為只有第一批能合在一起",
+              "why": "後來的 5 個也會被一次領走，合在一起只等一次。"
+            },
+            {
+              "text": "35 次，每個都要自己等",
+              "misconception": "以為每個 namespace 都要分開等",
+              "why": "這樣就沒有批次的好處了。同一批裡，不管幾個都只等一次。"
+            }
+          ],
+          "evidence": [
+            "net_kill_list = llist_del_all(&cleanup_list);",
+            "手法：批次延遲回收。先讓物件不可見，再一起付一次昂貴的等待。"
+          ]
+        }
+      ],
+      "reteach": "想像社區的回收車。住戶把東西放到回收點就能離開，不用等車。車子一到，就把當時回收點上的東西全部搬上車，跑一趟處理廠。跑一趟很貴，所以一趟載越多越划算。比喻到這裡為止：回收車照時間來，`cleanup_net()` 是有東西放上串列時才排進 workqueue。",
+      "deeper": {
+        "q": "為什麼要先把 namespace 從全域串列拿掉，才開始呼叫 exit？",
+        "a": "先拿掉，之後就沒有人能再從串列找到它。如果先拆，別人可能找到一個拆到一半的 namespace 來用。"
+      }
+    }
+  ]
+}

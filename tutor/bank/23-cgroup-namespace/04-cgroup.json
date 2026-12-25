@@ -1,0 +1,741 @@
+{
+  "page": "codestory/23-cgroup-namespace/04-cgroup.html",
+  "title": "把行程分組，讓控制器掛上去",
+  "vocab": [
+    "Linux",
+    "kernel",
+    "cgroup",
+    "cgroup v2",
+    "控制器",
+    "css",
+    "cgroup_subsys_state",
+    "css_set",
+    "subsys",
+    "mem_cgroup",
+    "task_group",
+    "memory",
+    "cpu",
+    "pids",
+    "io",
+    "task_struct",
+    "fork",
+    "can_fork",
+    "post_fork",
+    "can_attach",
+    "cancel_attach",
+    "subtree_control",
+    "cgroup.procs",
+    "threaded",
+    "domain controller",
+    "EBUSY",
+    "EAGAIN",
+    "rmdir",
+    "obj_cgroup",
+    "page cache",
+    "NUMA",
+    "cftype",
+    "kernfs",
+    "memory.max",
+    "container_of"
+  ],
+  "sections": [
+    {
+      "n": 1,
+      "title": "讓一群行程成為一個記帳單位",
+      "probe": {
+        "id": "s1-probe",
+        "q": "你限制一群行程總共只能用 1 GiB 記憶體。後來其中一個行程 fork 出子行程，你沒有做任何設定。你覺得子行程用的記憶體怎麼算？",
+        "options": [
+          {
+            "text": "不算，限制只管當時就在的行程",
+            "level": "misconception",
+            "reply": "這樣只要 fork 一次就能逃出限制。往下看「一群」是怎麼定義的。"
+          },
+          {
+            "text": "也算在這 1 GiB 裡",
+            "level": "solid",
+            "reply": "對。往下讀時想一下：一群要管很多種資源，這些紀錄要怎麼擺在一起？"
+          },
+          {
+            "text": "子行程另外有自己的 1 GiB",
+            "level": "partial",
+            "reply": "子行程確實也該受限制。但每 fork 一次就多 1 GiB，總量還管得住嗎？"
+          },
+          {
+            "text": "不確定",
+            "level": "unsure",
+            "reply": "先想一下：一家人共用一個手機流量方案。家裡多了一支手機，流量要算在哪裡？"
+          }
+        ],
+        "evidence": [
+          "容器要的是「這整群，包括以後生出來的，一共只能用這麼多」。",
+          "cgroup 是一棵樹上的節點。"
+        ]
+      },
+      "confirm": [
+        {
+          "id": "s1-c1",
+          "q": "框架呼叫記憶體控制器時，只交給它一個 css 的指標。記憶體控制器要怎麼找到自己的上限欄位？",
+          "options": [
+            {
+              "text": "直接讀 css，上限就放在 css 裡",
+              "misconception": "把共同的開頭當成裝了全部資料",
+              "why": "css 是各控制器共用的小結構，裡面沒有記憶體上限這種專屬欄位。"
+            },
+            {
+              "text": "順著 css 裡的指標，找到自己的大結構",
+              "misconception": "以為 css 裡存著指向大結構的指標",
+              "why": "css 裡沒有這種指標。手上的位址就夠用，不需要另外指過去。"
+            },
+            {
+              "text": "用 cgroup 的路徑名稱，去查一張表",
+              "misconception": "以為要靠名稱才能對應到控制器的資料",
+              "why": "不需要查表。手上的指標已經落在大結構裡面，算一下就到了。"
+            },
+            {
+              "text": "從 css 的位址，算回包住它的大結構",
+              "correct": true,
+              "why": "css 嵌在 `struct mem_cgroup` 裡面。用 `container_of` 從 css 走回去，就能讀到自己的欄位。"
+            }
+          ],
+          "evidence": [
+            "控制器把 css 嵌在自己的大結構開頭附近，用 Ch2 的 container_of 走回去。"
+          ]
+        },
+        {
+          "id": "s1-c2",
+          "q": "有人要在 kernel 裡新增一種控制器，它有 5 個專屬欄位。照現在的框架，這些欄位該放哪裡？",
+          "options": [
+            {
+              "text": "放進 `struct cgroup`，每種控制器加一段",
+              "misconception": "以為 cgroup 本身存著各種資源的資料",
+              "why": "這樣每加一種控制器，就要改一次 `struct cgroup`。沒啟用的 cgroup 也得付這些空間。"
+            },
+            {
+              "text": "放進自己的結構，並把 css 嵌在裡面",
+              "correct": true,
+              "why": "框架只認得 css。新控制器定義自己的大結構，欄位愛怎麼放都行，框架不用改。"
+            },
+            {
+              "text": "放進 css，讓框架能直接讀到",
+              "misconception": "以為框架需要認識專屬欄位",
+              "why": "css 是所有控制器共用的。加進去之後，每種控制器都會多出用不到的欄位。"
+            },
+            {
+              "text": "放進自己的結構，再教框架認得它",
+              "misconception": "以為框架要知道每種大結構的型別",
+              "why": "框架的指標都停在 css，不必認識各控制器的大結構。"
+            }
+          ],
+          "evidence": [
+            "箭頭都停在 css，所以框架不必認識各控制器的大結構。",
+            "框架定義一個小的共同結構，各子系統嵌進自己的物件，框架管樹和生命週期，子系統管資源語意。"
+          ]
+        }
+      ],
+      "reteach": "想像各種電器都裝上同一種插頭。牆上的插座只認插頭，不管後面接的是電扇還是烤箱。電器自己的按鈕和零件，都在插頭後面的機身上。拿著插頭，就能順著摸回自己的機身。比喻到這裡為止：插頭用一條線連著電器，css 沒有這條線，是靠固定的距離算回去。",
+      "deeper": {
+        "q": "css 的引用計數為什麼用 `percpu_ref`？",
+        "a": "平常各 CPU 加自己的計數，不用搶同一條 cache line。要銷毀時才切成一般的原子計數，確認有沒有歸零。"
+      }
+    },
+    {
+      "n": 2,
+      "title": "讓幾千個行程共用同一組指標",
+      "probe": {
+        "id": "s2-probe",
+        "q": "記憶體控制器每次替 task 記帳，都要先從 task 找到它那一組的狀態。你覺得這一步最該避免什麼？",
+        "options": [
+          {
+            "text": "拿一把全機共用的鎖",
+            "level": "solid",
+            "reply": "對。往下讀時留意：不拿這種鎖，靠什麼保證讀到的狀態還在？"
+          },
+          {
+            "text": "沒有先核對 cgroup 的路徑名稱",
+            "level": "misconception",
+            "reply": "路徑名稱是給人看的，比對字串也很慢。往下看 task 手上有什麼更直接的東西。"
+          },
+          {
+            "text": "多讀一次指標",
+            "level": "partial",
+            "reply": "多讀一次確實有成本，但很小。再想一下：幾百顆 CPU 同時記帳時，什麼會讓大家排隊？"
+          },
+          {
+            "text": "不確定",
+            "level": "unsure",
+            "reply": "先想一下：這一步每秒會做很多次，而且每顆 CPU 都在做。什麼事會讓它們互相等？"
+          }
+        ],
+        "evidence": [
+          "就是兩次解參考：task->cgroups->subsys[memory_cgrp_id]，用 RCU 保護。"
+        ]
+      },
+      "confirm": [
+        {
+          "id": "s2-c1",
+          "q": "三個 cgroup 都啟用了 memory，沒啟用 cpu。裡面分別有 100、50、50 個 task，沒有人正在搬動。只算這 200 個 task，它們共用幾個 css_set？",
+          "options": [
+            {
+              "text": "1 個，因為 CPU 都沿用同一份",
+              "misconception": "以為只要有一格相同就能共用",
+              "why": "CPU 那格相同，但記憶體那格三組各不同。整組指標都一樣，才能共用。"
+            },
+            {
+              "text": "200 個，每個 task 一個",
+              "misconception": "以為 css_set 是每個 task 自己的",
+              "why": "同一組的 task 組合完全相同，所以共用一個，再用計數記有幾個人在用。"
+            },
+            {
+              "text": "3 個，每種組合一個",
+              "correct": true,
+              "why": "同一個 cgroup 裡的 task 組合相同，共用一個。三個 cgroup 的記憶體狀態不同，所以有三種組合。"
+            },
+            {
+              "text": "6 個，每組的 memory 和 cpu 各一個",
+              "misconception": "以為每種控制器要一個 css_set",
+              "why": "一個 css_set 裡已經放了全部控制器的指標，不用按控制器分開。"
+            }
+          ],
+          "evidence": [
+            "相同組合的 task 指到同一個",
+            "C 的記憶體狀態不同，所以要另一個 css_set。"
+          ]
+        },
+        {
+          "id": "s2-c2",
+          "q": "cgroup a 和 cgroup b 裡都還有別的 task。現在把甲這個單一 thread 的行程從 a 搬到 b。kernel 怎麼更新甲用到的控制器狀態？",
+          "options": [
+            {
+              "text": "把甲指到 b 那邊已有的 css_set",
+              "correct": true,
+              "why": "b 裡的 task 已經在用同樣的組合，找到那一個就能直接用。只換甲自己的指標，別人不受影響。"
+            },
+            {
+              "text": "把甲那個 css_set 的指標改成 b 的",
+              "misconception": "以為可以直接修改 css_set 的內容",
+              "why": "a 裡的其他 task 也指著同一個 css_set。改了它，等於把大家一起搬走。"
+            },
+            {
+              "text": "替甲複製一份，再改成 b 的狀態",
+              "misconception": "以為換組合時都要新建一份",
+              "why": "相同的組合會先去 hash table 找。b 裡已經有人在用，找得到就不用新建。"
+            },
+            {
+              "text": "甲的 css_set 不變，只改 b 的名單",
+              "misconception": "以為所屬的組只記在名單上",
+              "why": "控制器是順著 task 的指標找狀態。指標沒換，甲的用量還是會記到 a。"
+            }
+          ],
+          "evidence": [
+            "subsys[] 建好後不改。要換組合時不是改它，而是找或建另一個 css_set，再把 task 指過去。"
+          ]
+        }
+      ],
+      "reteach": "想像餐廳的套餐。廚房不替每位客人抄一張完整的菜單，而是在單子上寫套餐編號，點一樣的人寫同一個編號。每種套餐的內容印好之後就固定了，因為很多人的單子都寫著它。比喻到這裡為止：餐廳的套餐種類是事先定好的，css_set 是需要時才建立。",
+      "deeper": {
+        "q": "熱路徑要從 task 找到它的記憶體控制器狀態，要經過幾次解參考？",
+        "a": "兩次。先從 `task->cgroups` 走到 css_set，再從 `subsys[]` 取出記憶體那一格。這段用 RCU 保護。"
+      }
+    },
+    {
+      "n": 3,
+      "title": "讓新行程一出生就在組裡",
+      "probe": {
+        "id": "s3-probe",
+        "q": "一個行程正在建立新的 thread。同一時間，管理程式把整個行程搬到另一個 cgroup。如果沒有任何鎖保護，可能發生什麼？",
+        "options": [
+          {
+            "text": "不會怎樣，新 thread 會自動跟上",
+            "level": "misconception",
+            "reply": "新 thread 記下的是當時的組。想一下：如果搬的人在那之後才動手，名單上有它嗎？"
+          },
+          {
+            "text": "搬行程會失敗，要重新再搬一次",
+            "level": "partial",
+            "reply": "有人確實得等。但沒有鎖的時候，沒有誰會發現出了問題，也就不會有人重試。"
+          },
+          {
+            "text": "新 thread 可能留在原來的組",
+            "level": "solid",
+            "reply": "對。往下讀時留意：哪一方拿讀鎖，哪一方拿寫鎖，為什麼這樣分？"
+          },
+          {
+            "text": "不確定",
+            "level": "unsure",
+            "reply": "先想一下：點名搬家時，有個人還沒寫上名單。等他寫上去時，大家已經走了，會怎樣？"
+          }
+        ],
+        "evidence": [
+          "假設沒有鎖，搬行程在建 thread 的中途發生，行程到了 B，新 thread 卻留在 A。"
+        ]
+      },
+      "confirm": [
+        {
+          "id": "s3-c1",
+          "q": "一個 cgroup 的 `pids.max` 是 3，裡面已經有 3 個行程，祖先都沒有更低的上限。其中一個再呼叫 `fork()`，留在同一組。會發生什麼事？",
+          "options": [
+            {
+              "text": "fork 會等到有行程結束才返回",
+              "misconception": "把行程數上限當成會排隊的資源",
+              "why": "pids 控制器不會讓人排隊等，超過就直接拒絕。"
+            },
+            {
+              "text": "子行程先出生，再被 SIGKILL 殺掉",
+              "misconception": "以為超過上限要靠事後殺掉行程",
+              "why": "超過上限時，這次 fork 直接失敗，不用事後再殺。"
+            },
+            {
+              "text": "fork 成功，多的那個記到父 cgroup",
+              "misconception": "以為超過的部分會往上一層記",
+              "why": "父 cgroup 不是用來放超額的。這一層超過上限，fork 就不成立。"
+            },
+            {
+              "text": "fork 回 EAGAIN，子行程不會出現",
+              "correct": true,
+              "why": "`pids_can_fork()` 發現超過上限就拒絕，`fork()` 把錯誤回給呼叫的人。"
+            }
+          ],
+          "evidence": [
+            "pids 控制器的拒絕就在 can_fork",
+            "超過上限的 fork 直接失敗。"
+          ]
+        },
+        {
+          "id": "s3-c2",
+          "q": "有人寫了一個新的控制器，額度不夠時要擋下 fork。他把額度檢查寫在 `cgroup_post_fork()` 那個階段。這樣有什麼問題？",
+          "options": [
+            {
+              "text": "沒問題，檢查失敗時 fork 照樣回錯誤",
+              "misconception": "以為每個階段都能讓 fork 失敗",
+              "why": "`cgroup_post_fork()` 這步規定不會失敗，沒有把錯誤交回去的路。"
+            },
+            {
+              "text": "有問題，這時還不知道子行程進哪一組",
+              "misconception": "以為組別要到 fork 完才決定",
+              "why": "要進哪個 css_set，在 `cgroup_can_fork()` 時就決定好了。"
+            },
+            {
+              "text": "有問題，子行程已公開，來不及拒絕",
+              "correct": true,
+              "why": "到了這一步，別人已經看得到子行程，沒辦法當作沒發生。能拒絕的檢查要放在 `cgroup_can_fork()`。"
+            },
+            {
+              "text": "有問題，父行程會跟著被搬到別組",
+              "misconception": "把 fork 的檢查和搬行程混在一起",
+              "why": "fork 不會搬動父行程。這裡的問題是檢查做得太晚。"
+            }
+          ],
+          "evidence": [
+            "cgroup_post_fork() 掛進 css_set 並放鎖，這步不會失敗。",
+            "手法：可拒絕的步驟全部放在「公開」之前，公開之後的步驟不准失敗。"
+          ]
+        }
+      ],
+      "reteach": "想像電影院的驗票口。座位滿了，入口的人會直接說沒有位子，你根本沒有進場。他也不會叫你在門口等別人離開。比喻到這裡為止：電影院拒絕的是想進場的人，這裡收到錯誤的是呼叫 `fork()` 的父行程。",
+      "deeper": {
+        "q": "fork 拿讀鎖，搬行程拿寫鎖。為什麼這樣分？",
+        "a": "fork 和 exit 很頻繁，搬行程很少。這種鎖的讀端幾乎免費，寫端很貴，所以把便宜的那一邊給常發生的事。"
+      }
+    },
+    {
+      "n": 4,
+      "title": "讓說不清的資源分配不能出現",
+      "probe": {
+        "id": "s4-probe",
+        "q": "一個行程有 8 個 thread，共用同一個位址空間。其中一個 thread 配了一塊記憶體。你覺得這筆記憶體的帳，記在哪裡比較合理？",
+        "options": [
+          {
+            "text": "記在配置的那個 thread 上",
+            "level": "misconception",
+            "reply": "這塊記憶體其他 thread 也能用。如果配置的 thread 先結束了，帳要算誰的？"
+          },
+          {
+            "text": "記在整個行程所屬的組上",
+            "level": "solid",
+            "reply": "對。往下讀時想一下：CPU 時間也只能這樣記嗎？"
+          },
+          {
+            "text": "平均分給 8 個 thread",
+            "level": "partial",
+            "reply": "你想到大家都能用，這很好。但誰用了多少，kernel 分不出來，平均也沒有依據。"
+          },
+          {
+            "text": "不確定",
+            "level": "unsure",
+            "reply": "先想一下：室友合住一間房，共用一個冰箱。電費比較適合算到人，還是算到房間？"
+          }
+        ],
+        "evidence": [
+          "記憶體這類控制器只能管整個行程，cpu 這類可以管到單一 thread，所以規則不同。"
+        ]
+      },
+      "confirm": [
+        {
+          "id": "s4-c1",
+          "q": "cgroup a 不是 root，裡面有行程，父層已經把 memory 開給它。你想把 memory 再往下開，寫 `+memory` 到 a 的 `cgroup.subtree_control`，得到 EBUSY。怎麼辦？",
+          "options": [
+            {
+              "text": "把 a 的 `memory.max` 調大，再寫一次",
+              "misconception": "把 EBUSY 當成記憶體不夠",
+              "why": "這次失敗和用量無關。原因是 a 裡面還住著行程。"
+            },
+            {
+              "text": "建一個子群組，把行程搬進去，再寫一次",
+              "correct": true,
+              "why": "行程搬到葉子之後，a 自己就沒有行程了。接下來都是群組和群組比，兩邊都有設定。"
+            },
+            {
+              "text": "先寫 `+pids`，成功後再寫 `+memory`",
+              "misconception": "以為先開一種控制器就能帶進另一種",
+              "why": "先開別的控制器，不會改變 a 裡住著行程這件事。之後寫 `+memory` 還是會被擋。"
+            },
+            {
+              "text": "改寫到子群組的 `cgroup.subtree_control`",
+              "misconception": "以為可以跳過 a，直接從下一層開始",
+              "why": "a 沒有把 memory 開下去，子群組就沒有 memory 可以再往下開。"
+            }
+          ],
+          "evidence": [
+            "行程搬到 a/leaf，再寫一次 | 成功"
+          ]
+        },
+        {
+          "id": "s4-c2",
+          "q": "一個普通的 cgroup 不是 root，裡面有行程，沒有子群組，也還沒往下開任何控制器。父層把 cpu、io、pids 都開給它了。下面哪一個寫入 `cgroup.subtree_control` 會被擋？",
+          "options": [
+            {
+              "text": "`+cpu`",
+              "misconception": "以為有行程就什麼控制器都不能開",
+              "why": "cpu 是 threaded controller，能處理行程和子群組之間的競爭，所以放行。"
+            },
+            {
+              "text": "`+pids`",
+              "misconception": "把 pids 當成只能管整個行程的控制器",
+              "why": "pids 也是 threaded controller。這個 cgroup 符合條件，寫入會成功。"
+            },
+            {
+              "text": "`+cpu +pids`",
+              "misconception": "以為一次開兩種就會被擋",
+              "why": "兩種都是 threaded controller，一起開的判斷方式也一樣，會放行。"
+            },
+            {
+              "text": "`+io`",
+              "correct": true,
+              "why": "io 是 domain controller，以整個行程為單位管資源。cgroup 裡有行程時，不能把它開給子群組。"
+            }
+          ],
+          "evidence": [
+            "domain controller（例如 memory、io）以整個行程為單位管資源。threaded controller（.threaded = true，例如 cpu、pids）能處理成員跟子群組的競爭。",
+            "非 root 的 cgroup，要把它開給子節點（寫 subtree_control），自己就不能有行程。"
+          ]
+        }
+      ],
+      "reteach": "想像公司編預算。總經理底下有幾個部門，每個部門都有預算表。如果還有兩個員工直接掛在總經理下面，沒有部門，他們的錢該從哪裡出就吵不完。辦法是替這兩個人也成立一個部門，之後就都是部門和部門比。比喻到這裡為止：公司可以特別通融，kernel 只對能處理這種競爭的控制器和 root 放行。",
+      "deeper": {
+        "q": "為什麼 memory 不能像 cpu 那樣，讓同一個行程的 thread 分在不同組？",
+        "a": "同一個行程的 thread 共用一個位址空間，記憶體是以整個位址空間記帳的。一頁被兩個 thread 用到時，沒辦法說它屬於哪一個 thread。"
+      }
+    },
+    {
+      "n": 5,
+      "title": "讓搬行程可以被每個控制器否決",
+      "probe": {
+        "id": "s5-probe",
+        "q": "cgroup v2 裡，一個行程有 8 個 thread。你把這個行程的 PID 寫進另一個 cgroup 的 `cgroup.procs`。有幾個 thread 會被搬過去？",
+        "options": [
+          {
+            "text": "全部 8 個",
+            "level": "solid",
+            "reply": "對。往下讀時想一下：好幾個 task、好幾種控制器，中間有一個不同意怎麼辦？"
+          },
+          {
+            "text": "只有主 thread，其他留在原來的組",
+            "level": "misconception",
+            "reply": "`cgroup.procs` 是以行程為單位。往下讀時留意：一次寫入會影響多少個 task？"
+          },
+          {
+            "text": "主 thread 先搬，其他等下次執行再搬",
+            "level": "partial",
+            "reply": "最後的結果接近，但沒有分批。往下看它們是在哪一段一起換過去的。"
+          },
+          {
+            "text": "不確定",
+            "level": "unsure",
+            "reply": "先想一下：上一節說 memory 以整個行程記帳。如果只搬一部分 thread，會遇到什麼問題？"
+          }
+        ],
+        "evidence": [
+          "一次寫入會搬整個行程的所有 thread。"
+        ]
+      },
+      "confirm": [
+        {
+          "id": "s5-c1",
+          "q": "搬一個行程時，框架依序問三個控制器的 `can_attach`。前兩個同意，第三個拒絕。接下來會怎樣？",
+          "options": [
+            {
+              "text": "前兩個換到新組，第三個留在舊組",
+              "misconception": "以為每個控制器各自決定要不要搬",
+              "why": "三個控制器共用一個 css_set 指標，不能一部分換、一部分不換。"
+            },
+            {
+              "text": "跳過第三個，其他照常搬過去",
+              "misconception": "把拒絕當成可以忽略的意見",
+              "why": "有一個控制器不接受，整次搬移就不成立。"
+            },
+            {
+              "text": "對前兩個呼叫 `cancel_attach`，誰都不搬",
+              "correct": true,
+              "why": "前兩個可能已經替這次搬移做了準備，所以要通知它們反悔。行程的指標還沒動過。"
+            },
+            {
+              "text": "先全部搬過去，再把整個行程搬回來",
+              "misconception": "以為要先做完才知道能不能做",
+              "why": "先問完才會搬。搬過去再搬回來，中間會有一段時間用到不合格的組。"
+            }
+          ],
+          "evidence": [
+            "先逐一問 can_attach，任何一個失敗就對問過的呼叫 cancel_attach。全部通過後，在 css_set_lock 下換指標"
+          ]
+        },
+        {
+          "id": "s5-c2",
+          "q": "你在寫一個控制器。每搬進一個行程，你都要配置一塊記憶體，而配置可能失敗。這個配置該放在哪裡？",
+          "options": [
+            {
+              "text": "放在 `can_attach`，失敗就拒絕這次搬移",
+              "correct": true,
+              "why": "這時指標還沒換，拒絕不會留下痕跡。如果是後面的控制器拒絕，再於 `cancel_attach` 釋放。"
+            },
+            {
+              "text": "放在換指標之後，失敗就把行程搬回去",
+              "misconception": "以為提交之後還能反悔",
+              "why": "提交之後沒有失敗的路。而且搬回去本身也可能失敗。"
+            },
+            {
+              "text": "放在換指標的迴圈裡，失敗就跳過那個 task",
+              "misconception": "以為可以只搬成功的那幾個",
+              "why": "這樣同一個行程的 thread 會被拆到兩組。這一段的約定是保證成功。"
+            },
+            {
+              "text": "放在 `cancel_attach`，等反悔時再配置",
+              "misconception": "把反悔用的步驟當成準備的步驟",
+              "why": "`cancel_attach` 是用來收回已經做的準備。搬移成功時，它根本不會被呼叫。"
+            }
+          ],
+          "evidence": [
+            "需要的 css_set 在提交前就先找好或配好（preload），提交段裡不配置記憶體。",
+            "手法：跨多個子系統的狀態改動，用 can／cancel／commit 三個 callback。"
+          ]
+        }
+      ],
+      "reteach": "想像幫一群朋友訂同一天的旅行。先逐一問每個人能不能去，答應的人會先請好假。有人說不行，就通知已經請假的人把假取消，行程不成立。所有人都答應，才一起付款。比喻到這裡為止：朋友可以改天再約，kernel 這次搬移就直接回報失敗。",
+      "deeper": {
+        "q": "提交時需要的 css_set，為什麼要先找好或配好？",
+        "a": "提交是拿著 `css_set_lock` 做的，而且約定不會失敗。配置記憶體可能失敗，所以要在提交之前先完成。"
+      }
+    },
+    {
+      "n": 6,
+      "title": "讓刪掉的群組能真的消失",
+      "probe": {
+        "id": "s6-probe",
+        "q": "一個 cgroup 裡的行程都結束了，也沒有子群組。但它讀過的檔案還有很多頁留在 page cache。這時 `rmdir` 會成功嗎？",
+        "options": [
+          {
+            "text": "不會，要先把這些頁清乾淨",
+            "level": "misconception",
+            "reply": "`rmdir` 看的是還有沒有活的行程。往下讀時留意：留下來的頁後來歸誰？"
+          },
+          {
+            "text": "會，而且這些頁會馬上被丟掉",
+            "level": "partial",
+            "reply": "會成功沒錯。但這些頁可能還有用，直接丟掉很可惜。往下看另一種處理方式。"
+          },
+          {
+            "text": "會，這些頁可以繼續留著",
+            "level": "solid",
+            "reply": "對。往下讀時想一下：頁上記著它屬於哪個組。組不在了，要怎麼辦？"
+          },
+          {
+            "text": "不確定",
+            "level": "unsure",
+            "reply": "先想一下：公司裁撤一個部門，部門買的書還在書架上。書要丟掉，還是換人管？"
+          }
+        ],
+        "evidence": [
+          "rmdir 要求 cgroup 裡沒有活的行程。但它配過的東西還在",
+          "留下來的 page cache 於是記在父層，之後照常回收。"
+        ]
+      },
+      "confirm": [
+        {
+          "id": "s6-c1",
+          "q": "cgroup a 已經沒有行程，留下 10000 頁 page cache。機器只有一個 NUMA 節點。`rmdir` a 之後，kernel 怎麼讓這些頁改歸父層？",
+          "options": [
+            {
+              "text": "逐一改寫 10000 頁，把歸屬改成父層",
+              "misconception": "以為每一頁都直接記著所屬的組",
+              "why": "頁上記的是中介物件。頁很多時，逐一改寫會很慢，kernel 避開了這件事。"
+            },
+            {
+              "text": "改中介的 `obj_cgroup`，讓它指到父層",
+              "correct": true,
+              "why": "每一頁都指到同一個中介物件。只要把它改指父層，全部的頁查起來就都屬於父層。"
+            },
+            {
+              "text": "等到回收某一頁時，才改那一頁的歸屬",
+              "misconception": "以為歸屬會拖到回收時才處理",
+              "why": "過繼在 offline 時就做完了。LRU 串列也已經接到父層。"
+            },
+            {
+              "text": "不改歸屬，讓這些頁一直屬於 a",
+              "misconception": "以為刪掉的組會一直保留到頁用完",
+              "why": "這樣只要還有一頁在，a 的記憶體就放不掉。過繼就是要避免這件事。"
+            }
+          ],
+          "evidence": [
+            "folio 上記的不是 mem_cgroup 指標，而是一個中介的 obj_cgroup，每個 NUMA 節點各有一個。",
+            "再把中介物件改指父層，不用逐頁改寫"
+          ]
+        },
+        {
+          "id": "s6-c2",
+          "q": "另一台機器有 2 個 NUMA 節點。cgroup b 在每個節點各留下 3000 頁 page cache，而且它從來沒有過子群組。刪掉 b 時，為了改這些頁的歸屬，要改幾個指標？",
+          "options": [
+            {
+              "text": "1 個",
+              "misconception": "以為整個組只有一個中介物件",
+              "why": "中介物件是每個 NUMA 節點各有一個，不是整個組共用一個。"
+            },
+            {
+              "text": "3000 個",
+              "misconception": "以為只要改其中一個節點的頁",
+              "why": "頁本身不用改。而且兩個節點都有頁，都要處理。"
+            },
+            {
+              "text": "2 個",
+              "correct": true,
+              "why": "每個 NUMA 節點有一個中介物件，各改一次。頁有幾張，不影響要改幾個指標。"
+            },
+            {
+              "text": "6000 個",
+              "misconception": "以為每一頁的歸屬都要改寫",
+              "why": "6000 是全部的頁數。頁指到中介物件，中介物件改了，頁就不用動。"
+            }
+          ],
+          "evidence": [
+            "folio 上記的不是 mem_cgroup 指標，而是一個中介的 obj_cgroup，每個 NUMA 節點各有一個。",
+            "手法：中介一層指標，讓大量物件的歸屬可以一次改掉。"
+          ]
+        }
+      ],
+      "reteach": "想像一棟大樓，每個信箱都貼著「信件轉交管理室」。住戶不用知道管理員是誰。管理員換人時，住戶的信箱都不用動，只要管理室換一塊名牌，信自然會到新的人手上。比喻到這裡為止：大樓的信箱是住戶自己貼的，頁上的指標是記帳時由 kernel 填好的。",
+      "deeper": {
+        "q": "`css_tryget_online()` 和 `css_get()` 有什麼不同？",
+        "a": "`css_tryget_online()` 在組已經宣告死亡後會失敗，所以能避免用到正在刪除的組。`css_get()` 只保證記憶體還在，不保證組還活著。"
+      }
+    },
+    {
+      "n": 7,
+      "title": "讓檔案介面跟著控制器自動長出來",
+      "probe": {
+        "id": "s7-probe",
+        "q": "你在 cgroup 目錄裡讀 `memory.max`。你覺得這個檔案的內容是從哪裡來的？",
+        "options": [
+          {
+            "text": "存在磁碟上，開機時載入",
+            "level": "misconception",
+            "reply": "重開機後 cgroup 會消失，磁碟上沒有它。往下看表裡登記了哪些函式。"
+          },
+          {
+            "text": "讀的當下，由 kernel 函式產生",
+            "level": "solid",
+            "reply": "對。往下讀時留意：這個函式是誰寫的，檔案又是誰建的？"
+          },
+          {
+            "text": "存在記憶體裡的一般檔案，像 tmpfs",
+            "level": "partial",
+            "reply": "不在磁碟上，這點對。但它也沒有存一份文字，往下看讀取時實際做了什麼。"
+          },
+          {
+            "text": "不確定",
+            "level": "unsure",
+            "reply": "先想一下：上限是控制器結構裡的一個數字。讀檔時，要怎麼把它變成文字？"
+          }
+        ],
+        "evidence": [
+          "控制器交一張 struct cftype 表：名字、旗標、讀寫函式。"
+        ]
+      },
+      "confirm": [
+        {
+          "id": "s7-c1",
+          "q": "你要替記憶體控制器新增一個叫 `foo` 的設定檔，讓它出現在每個非 root、有啟用 memory 的 cgroup 目錄裡。主要該寫什麼？",
+          "options": [
+            {
+              "text": "寫一段程式，在 `mkdir` 時走訪目錄建檔",
+              "misconception": "以為控制器要自己管理目錄裡的檔案",
+              "why": "新增一個設定檔不用自己走訪目錄。每種檔案都寫一段這樣的程式，很容易漏掉某些目錄。"
+            },
+            {
+              "text": "在控制器的表裡加一項，附上讀寫函式",
+              "correct": true,
+              "why": "表裡寫好名字、旗標、讀寫函式就夠了，不用另外寫建檔的程式。檔名前面還會自動加上控制器名稱。"
+            },
+            {
+              "text": "寫一個 user space 工具，負責建立這個檔案",
+              "misconception": "以為檔案由使用者空間建立",
+              "why": "這些檔案由 kernel 產生。使用者空間只負責讀和寫。"
+            },
+            {
+              "text": "在 `struct cgroup` 加欄位，框架會自動變成檔案",
+              "misconception": "以為框架會把欄位轉成檔案",
+              "why": "框架不會猜哪些欄位要公開，也不知道怎麼讀寫。要在表裡寫清楚。"
+            }
+          ],
+          "evidence": [
+            "框架在建 css 時照表建 kernfs 節點",
+            "檔名前面自動加控制器名稱。"
+          ]
+        },
+        {
+          "id": "s7-c2",
+          "q": "cgroup b 的父層還沒把 memory 開下去，b 的目錄裡沒有 `memory.max`。之後管理者在父層寫 `+memory` 成功，檔案就出現了。這是誰做的？",
+          "options": [
+            {
+              "text": "記憶體控制器收到通知，自己建立檔案",
+              "misconception": "以為每個控制器自己管檔案的出現和消失",
+              "why": "控制器只交出一張表。檔案的建立和移除由框架統一處理。"
+            },
+            {
+              "text": "檔案本來就在，只是先前被隱藏起來",
+              "misconception": "以為檔案一直存在，只是看不到",
+              "why": "啟用之前，b 沒有自己的記憶體狀態，也就沒有可以讀寫的對象。"
+            },
+            {
+              "text": "管理者的 shell 在寫入時順便建立",
+              "misconception": "把寫入設定當成建立檔案",
+              "why": "shell 只寫了一行文字到父層的設定檔，沒有碰 b 的目錄。"
+            },
+            {
+              "text": "框架替 b 建好 css，再照表建立檔案",
+              "correct": true,
+              "why": "啟用時，框架替 b 建立記憶體的 css，並依控制器的表建出檔案。停用時也由框架移除。"
+            }
+          ],
+          "evidence": [
+            "控制器啟用時要出現，停用時要消失。",
+            "框架在建 css 時照表建 kernfs 節點"
+          ]
+        }
+      ],
+      "reteach": "想像餐廳的菜單。要多賣一道菜，就在菜單上多寫一行：菜名、辣不辣、由哪位師傅做，不用為了一道菜改建廚房。新增 `foo` 也一樣，多寫一行，填好名字、旗標和讀寫函式。比喻到這裡為止：菜端上桌就定了，cgroup 的檔案每次讀都由函式重新產生內容。",
+      "deeper": {
+        "q": "容器呼叫 `unshare(CLONE_NEWCGROUP)` 之後，它的記憶體上限會改變嗎？",
+        "a": "不會。它只是把當下所在的 cgroup 當成自己看到的根，改變的是路徑怎麼顯示。原本的限制照樣有效。"
+      }
+    }
+  ]
+}
