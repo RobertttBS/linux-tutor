@@ -139,7 +139,7 @@ svg.dg text.st{font-size:13px;text-anchor:middle;fill:var(--ink)}
 svg.dg text.st.good{fill:var(--good-ink)} svg.dg text.st.moved{fill:var(--moved-ink);font-weight:700} svg.dg text.st.need{fill:var(--need-ink)}
 svg.dg text.st.ff{fill:var(--ff-ink)} svg.dg text.st.bad{fill:var(--bad-ink)} svg.dg text.st.pool{fill:var(--pool-ink)}
 svg.dg text.si{font-size:13px;text-anchor:middle;fill:var(--mute)}
-svg.dg text.ptr{font-size:13px;font-weight:700;text-anchor:middle;fill:var(--accent)}
+svg.dg text.ptr{font-size:13px;font-weight:700;text-anchor:middle;fill:var(--accent);paint-order:stroke;stroke:var(--panel);stroke-width:4px;stroke-linejoin:round}
 svg.dg text.ptr.chg{animation:pfl .9s}
 @keyframes pfl{0%{fill:var(--k-irq)}100%{}}
 svg.dg line.tick{stroke:var(--accent);stroke-width:1.5}
@@ -618,7 +618,8 @@ function renderDiagram(p, d, pd, showHl) {
         if (t) h += `<text class="st ${cls.split(' ')[0]}" x="${tx}" y="${ty + 4}">${esc(t)}</text>`;
         if (r.R - r.r0 > 26) h += `<text class="si" x="${ix}" y="${iy + 3}">${i}</text>`;
       }
-      // pointers outside the ring
+      if (foc.has(id)) h += `<circle class="rf" cx="${r.cx}" cy="${r.cy}" r="${r.R + 3}"/>`;
+      // pointers outside the ring（畫在重點外圈上面，字有底色描邊，才不會被外圈穿過）
       const at = {};
       for (const [nm, v] of Object.entries(rs.ptrs || {})) (at[v] = at[v] || []).push(nm);
       for (const [i, nms] of Object.entries(at)) {
@@ -626,7 +627,6 @@ function renderDiagram(p, d, pd, showHl) {
         const moved = prs && nms.some(nm => (prs.ptrs || {})[nm] !== +i);
         h += `<line class="tick" x1="${ax}" y1="${ay}" x2="${bx}" y2="${by}"/><text class="ptr${moved ? ' chg' : ''}" x="${px}" y="${py + 4}">${esc(nms.join(' '))}</text>`;
       }
-      if (foc.has(id)) h += `<circle class="rf" cx="${r.cx}" cy="${r.cy}" r="${r.R + 3}"/>`;
       h += `<text class="rl" x="${r.cx}" y="${r.cy + (rs.phase != null ? -2 : 4)}">${esc(e.label)}</text>`;
       if (rs.phase != null) {
         const chg = prs && prs.phase !== rs.phase;

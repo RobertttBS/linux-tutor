@@ -36,6 +36,6 @@ v.dev = '完成';
 s('used', '回報', '結果寫進另一個環。', '裝置寫 used ring 的 <code>id</code> 和 <code>len</code>，再更新 <code>used-&gt;idx</code>。', ['used'], ['wu']);
 v.vgic = 'pending';
 s('irq', '中斷', '需要時把中斷送進 guest。', '裝置寫 call eventfd。<code>irqfd_wakeup()</code> 直接注入虛擬中斷，不經 vCPU thread。', ['vgic'], ['sig', 'irq']);
-v.drv = '收回';
+v.drv = '收回'; v.vgic = '已送達';
 s('done', '收回', 'driver 取回結果，歸還格子。', '<code>virtblk_done()</code> 關掉通知、逐筆收、重開通知再查一次。', ['drv', 'used'], ['rdu'], { drill: { page: 'vq.html', short: '再查一次', label: '為什麼要再查' } });
 T.emit(path.join(__dirname, 'overview.html'));

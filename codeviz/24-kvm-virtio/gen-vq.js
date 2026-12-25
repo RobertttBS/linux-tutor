@@ -70,7 +70,7 @@ const box = { drv: '送出前', kvm: '—', dev: '睡著', desc: '全空', vgic:
 const flagName = f => [[F_NEXT, 'NEXT'], [F_WRITE, 'WRITE'], [F_INDIRECT, 'INDIRECT']].filter(x => f & x[0]).map(x => x[1]).join('|') || '0';
 const dcell = (x, cls) => x ? [`len=${x.len} ${flagName(x.flags)}${x.flags & F_NEXT ? ' →' + x.next : ''}`, cls || 'moved'] : ['—', 'home'];
 const snap = (hl = {}) => ({
-  map: { focus: hl.focus || [], active: hl.active || [], values: Object.assign({}, box),
+  map: { focus: hl.focus || [], active: hl.active || [], label: hl.label || {}, values: Object.assign({}, box),
     rings: {
       avail: { cells: sh.avail.map(v => v === null ? null : ['h' + v, 'good']), ptrs: { idx: sh.avail_idx % N, seen: d.last_avail % N } },
       used: { cells: sh.used.map(v => v === null ? null : ['h' + v.id, 'good']), ptrs: { idx: sh.used_idx % N, last: g.last_used % N } },
@@ -109,7 +109,7 @@ st('idx', 'avail idx', 0, '索引加一，要求正式發布。', `<code>avail-&
 st('kmb', 'mb', 0, '先讓索引寫出去，才去看對方要不要被叫。', '<code>virtio_mb()</code> 是 full barrier：寫 <code>idx</code> 之後才讀 <code>avail_event</code>。', { focus: ['drv'] });
 const nk = need(sh.avail_event, sh.avail_idx, sh.avail_idx - g.num_added); const oldk = sh.avail_idx - g.num_added; g.num_added = 0;
 box.drv = 'needs_kick=' + (nk ? 1 : 0);
-st('need', '要敲嗎', 0, '需要時才叫對方：這次跨過了它設的門檻。', `<code>vring_need_event(${sh.avail_event}, ${sh.avail_idx}, ${oldk})</code> = ${nk}。這裡假設裝置已經在等下一筆。實機兩種結果都可能，看裝置當下處理到哪裡；不敲時跳過下一步的寫入。`, { focus: ['drv', 'avail'] },
+st('need', '要敲嗎', 0, '需要時才叫對方：這次跨過了它設的門檻。', `<code>vring_need_event(${sh.avail_event}, ${sh.avail_idx}, ${oldk})</code> = ${nk}。這裡假設裝置已經在等下一筆。實機兩種結果都可能，看裝置當下處理到哪裡；不敲時跳過下一步的寫入。<code>avail_event</code> 由裝置寫，放在 used 環的尾端。`, { focus: ['drv', 'used'], active: ['rdu'], label: { rdu: 'avail_event' } },
   { ask: '裝置還在忙、avail_event 停在舊值時，下一個要求要敲嗎？', answer: `條件是 <code>(u16)(new - event - 1) &lt; (u16)(new - old)</code>。例如 event=0、old=1、new=2：左邊 1、右邊 1，不成立，不敲。` });
 box.kvm = 'MMIO 退出';
 st('wl', 'writel', 0, '敲門是寫一個裝置暫存器。', '<code>writel()</code> 寫 <code>QUEUE_NOTIFY</code>。在虛擬機裡這是一次退出；KVM 的 <code>ioeventfd</code> 可以在 kernel 裡把它變成 eventfd 訊號。', { focus: ['kvm'], active: ['kick'] },
@@ -117,7 +117,7 @@ st('wl', 'writel', 0, '敲門是寫一個裝置暫存器。', '<code>writel()</c
 
 T.phase('③ 裝置處理');
 box.kvm = 'eventfd_signal'; box.dev = '被叫醒'; d.avail_idx = sh.avail_idx;
-st('gidx', '讀 idx', 1, '裝置先看有沒有新的。', `讀到 <code>avail-&gt;idx = ${d.avail_idx}</code>，自己的 <code>last_avail_idx = ${d.last_avail}</code>，有新的。`, { focus: ['dev', 'avail'], active: ['ev', 'rda'] },
+st('gidx', '讀 idx', 1, '裝置先看有沒有新的。', `讀到 <code>avail-&gt;idx = ${d.avail_idx}</code>，自己的 <code>last_avail_idx = ${d.last_avail}</code>，有新的。`, { focus: ['dev', 'avail'], active: ['ev', 'rda'], label: { rda: '讀 idx' } },
   { deep: '讀到新索引之後要有 read barrier，才能讀 ring 格和 descriptor。' });
 const got = sh.avail[d.last_avail % N]; box.dev = 'head=' + got;
 st('ghead', '讀 head', 1, '裝置從共享記憶體讀出要求，先拿到代號。', `<code>avail-&gt;ring[${d.last_avail % N}]</code> = ${got}。`, { focus: ['avail'], active: ['rda'] });
@@ -154,8 +154,8 @@ st('det', '歸還', 0, '格子放回空閒清單。', `<code>detach_buf_split()<
 g.last_used++;
 st('linc', 'last_used', 0, '記下收到哪裡。', `<code>last_used_idx = ${g.last_used}</code>。中斷仍關著，不更新 <code>used_event</code>。`, { focus: ['used'] });
 g.no_intr = 0; sh.used_event = g.last_used; box.drv = '重開中斷';
-st('ev', '開中斷', 0, '收完了，重新設門檻。', `<code>used_event = ${sh.used_event}</code>：下一筆完成時要中斷。`, { focus: ['drv', 'used'] });
+st('ev', '開中斷', 0, '收完了，重新設門檻。', `<code>used_event = ${sh.used_event}</code>：下一筆完成時要中斷。它由 driver 寫，放在 avail 環的尾端。`, { focus: ['drv', 'avail'], active: ['pub'], label: { pub: 'used_event' } });
 box.drv = sh.used_idx !== g.last_used ? '還有，再收' : '完成';
-st('poll', '再查一次', 0, 'driver 取回結果後，重開通知再查一次。', `<code>virtqueue_poll()</code> 比較 <code>used-&gt;idx</code> 和 ${g.last_used}。相同，迴圈結束。`, { focus: ['used'] },
+st('poll', '再查一次', 0, 'driver 取回結果後，重開通知再查一次。', `<code>virtqueue_poll()</code> 比較 <code>used-&gt;idx</code> 和 ${g.last_used}。相同，迴圈結束。`, { focus: ['used'], active: ['rdu'], label: { rdu: '再讀 idx' } },
   { ask: '少了這次重查，什麼時序會讓要求永遠不完成？', answer: 'guest 看到環空之後、寫 <code>used_event</code> 之前，裝置發布一筆。裝置讀到舊門檻，判定不用中斷；guest 也不再看。' });
 T.emit(path.join(__dirname, 'vq.html'));
