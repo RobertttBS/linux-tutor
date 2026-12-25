@@ -292,3 +292,10 @@ codeviz 已逐步演過，這裡不重做：`charge.html` 演 `try_charge_memcg(
 - 兩個 P1 主 agent 已對過原始碼（`cgroup_post_fork()`、`ovl_do_copy_up()`），成立。第 6 回第 92–93 行改完後，要檢查表格第 4 列「為什麼先 clone 再 unshare」的理由還說得通。
 - 正文修正由該回製作者改；`series.json` 由主 agent 改。「占／佔」統一用「佔」。
 - 行號以引文重新定位：全書用詞統一會改到正文。
+- `fk` 內容更正（製作時發現計畫不成立）：寫 `cgroup.procs` 只搬一個行程的所有 thread，fork 出來的子行程不會跟著搬。改用「建 thread 途中搬行程」為例。看完會懂：建 thread 途中不讓人搬家，否則新 thread 留在原組，一個行程被拆在兩組。
+- `die`：LRU 那步列 `lru_gen_enabled()` 的兩條路，重點行放 MGLRU。
+
+### 審查紀錄（補圖）
+- 事實審查：0 P1、6 P2，全部已改（mix 的 threaded 例外、die 的 `css_tryget_online()`、th 第 5 步、pr 省略 `/ovl`、舊目錄 fd、「目標本身或祖先」）。
+- 新手審查：2 P1 已修。th 第 5 步寫明條件不成立、不 return；walk 說明 `cred_ns`，第 6 步改亮判斷那行。P2 多數已改；peer 拆成 8 步，紅色只留給出錯。
+- 未驗證：clone3 同時帶 `CLONE_INTO_CGROUP` 和 `CLONE_NEWCGROUP`、舊唯讀 fd 的 read／mmap、fk 的假設情形、die 的過繼，都只依原始碼；第 5 回 `max=49`、`current=14 MiB`、8195 ms 在 `verify/` 沒有存檔。

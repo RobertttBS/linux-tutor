@@ -1,6 +1,11 @@
 'use strict';
 const { r, chapter } = require('./_common');
 const CORE = 'kernel/sched/core.c', FAIR = 'kernel/sched/fair.c', SH = 'kernel/sched/sched.h', MC = 'mm/memcontrol.c', PC = 'mm/page_counter.c', OOM = 'mm/oom_kill.c', RUM = 'include/linux/resume_user_mode.h';
+const T = (x, y, label, o = {}) => ({ shape: 'text', x, y, label, size: 14, ...o });
+const L = (x, y, label, o = {}) => T(x, y, label, { anchor: 'start', ...o });
+const B = (x, y, w, h, label, o = {}) => ({ shape: 'box', x, y, w, h, ...(label ? { label } : {}), ...o });
+const bar = (x1, x2, y, label, tone = 'plain') => ({ shape: 'bar', x: x1, y, w: x2 - x1, h: 28, ...(label ? { label } : {}), tone });
+const E = (from, to) => ({ from, to });
 
 chapter(5)
 .recall('<p>行程經 <code>css_set</code> 指到各控制器的狀態。CPU 控制器的狀態是 <code>task_group</code>，記憶體的是 <code>mem_cgroup</code>。這回看它們怎麼擋人。</p>')
@@ -30,12 +35,30 @@ chapter(5)
   goal: 'task 不再被挑中，下一個週期自動回來。',
   problem: '記號掛好了。執行時情況可能已經變了：額度補回來了、task 換組了。真的要拿掉時，之後怎麼找回它？' })
 .code({ title: 'throttle_cfs_rq_work()（後半）', file: FAIR, fn: 'static void throttle_cfs_rq_work(struct callback_head *work)', from: 'scoped_guard(task_rq_lock, p) {', to: 'resched_curr(rq);',
-  focus: { c: 'if (p->sched_class != &fair_sched_class)', n: 'if (!cfs_rq->throttle_count)', dq: { has: 'dequeue_task_fair(rq, p, DEQUEUE_SLEEP | DEQUEUE_THROTTLE);', refs: ['q'] }, lm: { has: 'list_add(&p->throttle_node, &cfs_rq->throttled_limbo_list);', refs: ['lim'] }, t: 'p->throttled = true;' } })
+  focus: { c: 'if (p->sched_class != &fair_sched_class)', n: 'if (!cfs_rq->throttle_count)', dq: { has: 'dequeue_task_fair(rq, p, DEQUEUE_SLEEP | DEQUEUE_THROTTLE);', refs: ['th-q'] }, lm: { has: 'list_add(&p->throttle_node, &cfs_rq->throttled_limbo_list);', refs: ['th-lim'] }, t: 'p->throttled = true;' } })
 .p('拿到 rq lock 後<b>重新檢查</b>，不成立就當作沒事。成立才 dequeue，並放進這個 <code>cfs_rq</code> 的 limbo 清單。週期計時器補額度後，<code>distribute_cfs_runtime()</code> 解除節流，把清單上的 task 一個個 enqueue 回去。')
-.fig({ type: 'flow', id: 'th', title: '一個週期裡的一個 task', nodes: [
-  { id: 'q', label: '在 runqueue 上', kind: 'mem', col: 1, row: 1 }, { id: 'lim', label: 'throttled_limbo_list', sub: '不會被挑中', kind: 'mem', col: 3, row: 1 }, { id: 'tm', label: 'period timer', sub: '補 quota', kind: 'hw', col: 2, row: 2 } ],
-  edges: [ { from: 'q', to: 'lim', kind: 'drop', label: '回 user 前' }, { from: 'tm', to: 'lim', kind: 'call', label: '解除節流' } ] })
-.aside('<p>取捨：throttle 之後到 task 回到使用者空間之前，它仍在用 CPU，所以實際用量可能超過配額。超出的部分記成負的 <code>runtime_remaining</code>，之後的週期要先還。一個長時間不回 user 的 task（或 kthread，它永遠不回）不會被這條路徑停下。<code>task_throttle_setup_work()</code> 對 <code>PF_KTHREAD</code> 直接略過。</p>', { kind: 'note' })
+.p('把兩節連起來走一次。看額度用完的那一刻，和 task 真正停下的那一刻，中間隔了什麼：')
+.fig({ type: 'anim', id: 'th', title: '額度用完先掛記號，放掉鎖以後才停',
+  alt: 'task 在 kernel 裡拿著 mutex 時用完額度，只掛上記號，繼續跑到放鎖。要回使用者空間時才移出 runqueue，下一期補了額度再放回去',
+  width: 390, height: 262, legend: '只畫一顆 CPU 和一個 task，第 1 步是起點，沒有對應的程式碼。黃色是額度用完、倒欠，或停住。程式碼節錄自 5 個函式，有縮短，註解是另外加的。',
+  code: { cite: 'kernel/sched/fair.c', lines: ['// 每次記帳', 'cfs_rq->runtime_remaining -= …;', '// 用完，池子也領不到時', 'if (curr && curr->on_rq)', '    task_throttle_setup_work(…);', '// 回使用者空間前', 'if (!cfs_rq->throttle_count) return;', 'dequeue_task_fair(rq, p, …);', 'list_add(&p->throttle_node, …);', '// 下一期：還清了才放回', 'cfs_rq->runtime_remaining += runtime;', 'enqueue_task_fair(rq, p, …);'],
+    src: [[], 'cfs_rq->runtime_remaining -= delta_exec;', [], null, 'task_throttle_setup_work(rq->donor);', [], ['if (!cfs_rq->throttle_count)', 'return;'], 'dequeue_task_fair(rq, p, DEQUEUE_SLEEP | DEQUEUE_THROTTLE);', 'list_add(&p->throttle_node, &cfs_rq->throttled_limbo_list);', [], null, 'enqueue_task_fair(rq, p, ENQUEUE_WAKEUP);'] },
+  items: { as: L(8, 16, '假設：每期額度 20 ms'),
+    pool: B(100, 64, 180, 48, '全組的池子', { sub: '剩 0 ms' }), left: B(294, 64, 172, 48, '這顆 CPU 領到的', { sub: '剩 1 ms' }),
+    q: B(100, 174, 180, 92), qt: L(16, 114, 'runqueue'), lim: B(294, 174, 172, 92), lt: L(212, 114, '等下一期的清單'),
+    t: B(100, 174, 150, 56, 'task', { sub: '在 kernel 裡，拿著鎖', tone: 'accent' }), mk: T(195, 244, '記號：沒有') },
+  edges: {},
+  steps: [
+    { say: 'task 在 kernel 裡跑，手上有一把 mutex。這顆 CPU 只剩 1 ms，池子也空了。', hot: ['left', 'pool'] },
+    { say: '1 ms 用完，向池子要也要不到。', line: 1, set: { left: { sub: '剩 0 ms', tone: 'warn' } }, hot: ['left'] },
+    { say: '不把它拿下 runqueue，只掛一個記號：回使用者空間前再處理。', line: 4, set: { mk: { label: '記號：回去前要停', tone: 'warn' } }, hot: ['mk'] },
+    { say: '它繼續跑，直到放掉 mutex。多用的 2 ms 照樣記帳，變成負數。', line: 1, set: { t: { sub: '鎖放掉了' }, left: { sub: '欠 2 ms' } }, hot: ['left'] },
+    { say: '要回使用者空間了，再檢查一次：還在節流中（throttle_count 不是 0），所以不 return，往下把它停住。', line: 6, set: { t: { sub: '要回使用者空間' }, mk: { label: '再檢查：還在節流中' } }, hot: ['mk'] },
+    { say: '連續兩行：移出 runqueue，再放進清單。它不會再被挑中，手上也沒有 kernel 的鎖。', line: 8, set: { t: { x: 294, sub: '停住', tone: 'warn' }, mk: { label: '記號：已處理', tone: 'plain' } }, hot: ['t'] },
+    { say: '下一期開始，池子補 20 ms，先拿 2 ms 還掉欠的。', line: 10, set: { pool: { sub: '剩 18 ms', tone: 'ok' }, left: { sub: '還清了', tone: 'plain' } }, hot: ['pool', 'left'] },
+    { say: '把清單上的 task 放回 runqueue，又可以被挑中。', line: 11, set: { t: { x: 100, sub: '可以跑', tone: 'ok' } }, hot: ['t'] } ] })
+.p('圖裡「等下一期的清單」就是 <code>throttled_limbo_list</code>，補額度的是 period timer。所以超額在第 2 步就發現，處罰等到第 6 步才執行。')
+.aside('<p>取捨：throttle 之後到 task 回到使用者空間之前，它仍在用 CPU，所以實際用量可能超過配額。超出的部分記成負的 <code>runtime_remaining</code>，之後的週期要先還。一個長時間不回使用者空間的 task（或 kthread，它永遠不回）不會被這條路徑停下。<code>task_throttle_setup_work()</code> 對 <code>PF_KTHREAD</code> 直接略過。</p>', { kind: 'note' })
 .conclude('<b>手法：延後執行的動作，執行時要重新檢查前提。</b>', { proof: '<code>verify/ch23-cpu-b3</code>：解除節流時 <code>throttled=1 on_rq=0</code>。<code>cpu</code> 項目（20 ms／100 ms）：用掉約 20% 的一顆 CPU，<code>nr_periods=40 nr_throttled=40</code>。', cite: [FAIR, 'if (!cfs_rq->throttle_count)', 6920] })
 
 .section('讓每一頁記在它所有祖先的帳上', {
@@ -72,6 +95,15 @@ chapter(5)
   skip: [['* Even though the limit is exceeded', '*/'], ['* Only for regular pages', '*/']], focus: { rc: 'nr_reclaimed = try_to_free_mem_cgroup_pages(mem_over_limit, nr_pages,', m: 'if (mem_cgroup_margin(mem_over_limit) >= nr_pages)', d: 'drain_all_stock(mem_over_limit);', n: 'if (nr_retries--)' } })
 .p('重試次數是 16。用完了才呼叫 memcg OOM；殺到人之後次數重設，再試。不能睡的配置（沒有 <code>__GFP_DIRECT_RECLAIM</code>）根本走不到這裡，直接失敗；帶 <code>__GFP_NOFAIL</code> 或 <code>__GFP_HIGH</code> 的會<b>超額記帳</b>（<code>force:</code>），所以「永遠不超過」是對一般配置說的。')
 .p('回收怎麼挑頁見 <a href="../13-reclaim/03-reclaim-triggers.html">Ch13</a>。逐步走一次整條路徑在 <a href="../../codeviz/23-cgroup-namespace/charge.html">圖解頁</a>。')
+.p('把 <code>memory.high</code> 和 <code>memory.max</code> 放在一起，看處罰各發生在哪個時間點：')
+.fig({ type: 'timeline', id: 'hm', title: 'high 先給再罰，max 當場就擋',
+  alt: '超過 high 時照樣配到記憶體，回使用者空間前才回收和睡覺。撞到 max 時配不到，當場回收並重試，都不行就在組內殺行程',
+  width: 390, height: 280, legend: '以沒有 swap 的匿名頁為例，回收不到東西。由左到右是時間，長度不按比例。high 欠太多時，也會在 kernel 裡先處理一次。',
+  items: { v: { shape: 'vline', x: 196, y: 66, h: 44 }, vt: T(196, 32, '回使用者空間前', { size: 13 }),
+    t1: L(8, 14, '超過 high'), a1: bar(8, 96, 70, '配到了', 'ok'), a2: bar(98, 192, 70, '記下欠幾頁', 'warn'), a3: bar(200, 262, 70, '回收', 'accent'), a4: bar(264, 382, 70, '睡，最多 2 秒', 'warn'), r1: L(8, 108, '然後繼續跑：很慢，但活著', { tone: 'ok' }),
+    t2: L(8, 164, '撞到 max'), b1: bar(8, 96, 200, '配不到', 'warn'), b2: bar(98, 222, 200, '當場回收，重試', 'accent'), b3: bar(224, 382, 200, '收不掉：組內挑一個殺', 'red'), r2: L(8, 238, '整段都在 kernel 裡，還沒回使用者空間') },
+  edges: {}, hot: ['a4', 'b3'] })
+.p('high 先讓配置成功，處罰留到回使用者空間前。max 不讓這次配置成功，所以只能當場解決。撞到 max 也不一定會殺行程，要看超額的內容收不收得掉：')
 .fig({ type: 'table', id: 'mx', title: '同樣 max=16M，超額的內容不同', cols: ['超額的是什麼', 'memory.events', '結果'], rows: [
   { cells: ['讀 64 MiB 的檔案（page cache）', '<code>max=49 oom=0</code>', '讀完，<code>current=14 MiB</code>'], cls: 'ok' },
   { cells: ['碰 24 MiB 匿名頁，沒有 swap', '<code>max=36 oom=1 oom_kill=1</code>', '<code>SIGKILL</code>'], cls: 'bad' } ] })
@@ -86,6 +118,16 @@ chapter(5)
 .code({ title: 'oom_kill_process()（後半）', file: OOM, fn: 'static void oom_kill_process(struct oom_control *oc, const char *message)', from: 'oom_group = mem_cgroup_get_oom_group(victim, oc->memcg);', to: 'mem_cgroup_put(oom_group);',
   focus: { g: 'oom_group = mem_cgroup_get_oom_group(victim, oc->memcg);', v: '__oom_kill_process(victim, message);', all: 'mem_cgroup_scan_tasks(oom_group, oom_kill_memcg_member,' } })
 .p('整組一起殺時，<code>oom_score_adj</code> 是 -1000 的行程仍然放過。')
+.p('把掃描範圍和 <code>memory.oom.group</code> 放進同一張圖，看誰會死、誰不會：')
+.fig({ type: 'tree', id: 'scope', title: '誰撞到上限，就只在誰底下挑',
+  alt: 'a 撞到上限，只掃 a 底下的行程。b 的行程用得更多也不會被選。選中的行程所在群組設了一起死，同組的也會被殺',
+  width: 390, height: 344, legend: '假設各行程的 oom_score_adj 都是 0，用得最多的先被挑中。紅色是撞到上限的 cgroup 和被殺的行程，灰色不在掃描範圍內。a1 設了 oom.group = 1，意思是要死一起死。',
+  items: { as: L(8, 16, '假設：a 的 memory.max 是 16 MiB'), r: B(210, 54, 100, 40, 'root'), a: B(140, 122, 150, 48, 'cgroup a', { sub: '撞到 max', tone: 'red' }), b: B(328, 122, 108, 48, 'cgroup b', { sub: '沒有撞到', tone: 'mute' }),
+    a1: B(82, 202, 148, 48, 'a1', { sub: 'oom.group = 1', tone: 'warn' }), a2: B(212, 202, 88, 48, 'a2'),
+    p1: B(44, 282, 76, 48, 'P1', { sub: '9 MiB', tone: 'red' }), p2: B(126, 282, 76, 48, 'P2', { sub: '1 MiB', tone: 'red' }), p3: B(212, 282, 80, 48, 'P3', { sub: '6 MiB' }), p4: B(328, 282, 100, 48, 'P4', { sub: '50 MiB', tone: 'mute' }),
+    n: L(8, 328, '挑中 P1，P2 跟著一起死。P4 最大，但不在 a 底下') },
+  edges: { e1: E('r', 'a'), e2: E('r', 'b'), e3: E('a', 'a1'), e4: E('a', 'a2'), e5: E('a1', 'p1'), e6: E('a1', 'p2'), e7: E('a2', 'p3'), e8: E('b', 'p4') }, hot: ['a', 'p1', 'p2'] })
+.p('挑人的範圍由撞到上限的那一層決定，一起死的範圍由 <code>memory.oom.group</code> 決定。所以 P3 被掃描過，但沒有死。')
 .aside('<p>讀 <code>memory.events</code> 時注意 <code>oom_kill</code> 數的是「呼叫了幾次 kill」。開了 <code>oom.group</code> 之後，第一個受害者在整組掃描時又被算一次：下面實測兩個行程，計數是 3。</p>', { kind: 'warn' })
 .conclude('<b>手法：讓故障範圍跟資源範圍一致</b>，並讓使用者宣告「這幾個要一起死」。', { proof: '<code>mem</code> 項目的 <code>grp</code>：旁邊只在 <code>pause()</code> 的行程 <code>exit=137</code>，<code>oom_kill=3 oom_group_kill=1</code>。<code>verify/ch23-mem-b3</code>：<code>memcg=max totalpages=4096</code>。', cite: [OOM, 'static int oom_kill_memcg_member(struct task_struct *task, void *message)'] })
 

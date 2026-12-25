@@ -212,6 +212,430 @@ figure.fig .fx-swipe{display:none;font-size:13px;color:var(--mute)}
   svg [data-ref]{transition:none}
 }
 /* anim / tree / timeline：播放器樣式只在用到的頁面內嵌，外觀沿用本頁的 token */
+/* anim-figure player styles. Host vars (--panel --ink --mute --line --accent --active --chg) win when defined. */
+:root {
+  --af-bg: #f6f7f9;
+  --af-panel: #ffffff;
+  --af-ink: #1c2330;
+  --af-mute: #545e6e;
+  --af-line: #dfe3ea;
+  --af-accent: #174699;
+  --af-accent-stroke: #2f6fdd;
+  --af-active: #fff3bf;
+  --af-chg: #8f6000;
+  --af-plain-fill: #f8f9fb;
+  --af-plain-stroke: #9aa4b4;
+  --af-accent-fill: #edf3fe;
+  --af-ok-fill: #ebf7ef;
+  --af-ok-stroke: #257a44;
+  --af-ok-ink: #196134;
+  --af-warn-fill: #fff7df;
+  --af-warn-stroke: #a06a00;
+  --af-warn-ink: #7a5200;
+  --af-red-fill: #c23030;
+  --af-red-stroke: #8e1f1f;
+  --af-red-ink: #ffffff;
+  --af-red-text: #a32626;
+  --af-blk-fill: #2b3340;
+  --af-blk-stroke: #1c2330;
+  --af-blk-ink: #ffffff;
+  --af-mute-fill: #f1f3f6;
+  --af-mute-stroke: #7a8494;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --af-bg: #12151b;
+    --af-panel: #1b2029;
+    --af-ink: #e4e8ef;
+    --af-mute: #9aa7ba;
+    --af-line: #2c3441;
+    --af-accent: #a8c9ff;
+    --af-accent-stroke: #6ea3ff;
+    --af-active: #3d3510;
+    --af-chg: #e8b931;
+    --af-plain-fill: #232a35;
+    --af-plain-stroke: #586477;
+    --af-accent-fill: #1b2b4a;
+    --af-ok-fill: #173124;
+    --af-ok-stroke: #4ac97a;
+    --af-ok-ink: #8de0ad;
+    --af-warn-fill: #382c10;
+    --af-warn-stroke: #e0ac22;
+    --af-warn-ink: #f7d26a;
+    --af-red-fill: #b82d2d;
+    --af-red-stroke: #e57070;
+    --af-red-ink: #ffffff;
+    --af-red-text: #ff9d9d;
+    --af-blk-fill: #090c10;
+    --af-blk-stroke: #6e7b91;
+    --af-blk-ink: #f2f5fa;
+    --af-mute-fill: #1e242e;
+    --af-mute-stroke: #6c788b;
+  }
+}
+
+:root[data-theme="dark"] {
+  --af-bg: #12151b;
+  --af-panel: #1b2029;
+  --af-ink: #e4e8ef;
+  --af-mute: #9aa7ba;
+  --af-line: #2c3441;
+  --af-accent: #a8c9ff;
+  --af-accent-stroke: #6ea3ff;
+  --af-active: #3d3510;
+  --af-chg: #e8b931;
+  --af-plain-fill: #232a35;
+  --af-plain-stroke: #586477;
+  --af-accent-fill: #1b2b4a;
+  --af-ok-fill: #173124;
+  --af-ok-stroke: #4ac97a;
+  --af-ok-ink: #8de0ad;
+  --af-warn-fill: #382c10;
+  --af-warn-stroke: #e0ac22;
+  --af-warn-ink: #f7d26a;
+  --af-red-fill: #b82d2d;
+  --af-red-stroke: #e57070;
+  --af-red-ink: #ffffff;
+  --af-red-text: #ff9d9d;
+  --af-blk-fill: #090c10;
+  --af-blk-stroke: #6e7b91;
+  --af-blk-ink: #f2f5fa;
+  --af-mute-fill: #1e242e;
+  --af-mute-stroke: #6c788b;
+}
+
+.af-fig {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 16px;
+  background: var(--panel, var(--af-panel));
+  color: var(--ink, var(--af-ink));
+  border: 1px solid var(--line, var(--af-line));
+  border-radius: 10px;
+  font: 16px/1.6 system-ui, "PingFang TC", "Noto Sans TC", sans-serif;
+  overflow-x: hidden;
+}
+
+.af-fig:focus-visible {
+  outline: 2px solid var(--accent, var(--af-accent-stroke));
+  outline-offset: 2px;
+}
+
+.af-title {
+  margin: 0 0 10px;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.af-stage {
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.af-svg {
+  display: block;
+  margin: 0 auto;
+  width: 100%;
+  height: auto;
+  font-family: system-ui, "PingFang TC", "Noto Sans TC", sans-serif;
+}
+
+.af-legend {
+  margin: 8px 0 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--mute, var(--af-mute));
+}
+
+.af-code-wrap {
+  margin: 10px 0 0;
+  border: 1px solid var(--line, var(--af-line));
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.af-cite {
+  padding: 3px 10px;
+  font: 12px/1.4 ui-monospace, Menlo, Consolas, monospace;
+  color: var(--mute, var(--af-mute));
+  border-bottom: 1px solid var(--line, var(--af-line));
+  background: var(--af-plain-fill);
+}
+
+.af-code {
+  margin: 0;
+  padding: 4px 0;
+  font: 13px/1.65 ui-monospace, Menlo, Consolas, monospace;
+  overflow-x: auto;
+  max-width: 100%;
+}
+
+.af-line {
+  display: block;
+  width: max-content;
+  min-width: 100%;
+  box-sizing: border-box;
+  padding: 0 10px;
+  border-left: 3px solid transparent;
+  white-space: pre;
+}
+
+.af-line.af-on {
+  background: var(--active, var(--af-active));
+  border-left-color: var(--chg, var(--af-chg));
+  font-weight: 600;
+}
+
+.af-cap {
+  display: grid;
+  margin: 10px 0 8px;
+  line-height: 1.65;
+}
+
+.af-cap > span {
+  grid-area: 1 / 1;
+}
+
+.af-cap-sizer {
+  visibility: hidden;
+}
+
+.af-cap-live {
+  visibility: visible;
+}
+
+.af-ctrl {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.af-btn {
+  font: inherit;
+  font-size: 14px;
+  color: var(--ink, var(--af-ink));
+  background: transparent;
+  border: 1px solid var(--line, var(--af-line));
+  border-radius: 6px;
+  padding: 4px 14px;
+  cursor: pointer;
+}
+
+.af-btn:hover:not(:disabled) {
+  border-color: var(--mute, var(--af-mute));
+}
+
+.af-btn:focus-visible {
+  outline: 2px solid var(--accent, var(--af-accent-stroke));
+  outline-offset: 2px;
+}
+
+.af-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.af-count {
+  margin-left: 4px;
+  font-size: 14px;
+  color: var(--mute, var(--af-mute));
+  font-variant-numeric: tabular-nums;
+}
+
+/* SVG shapes and tones */
+.af-arr {
+  fill: var(--mute, var(--af-mute));
+}
+
+.af-arr-hot {
+  fill: var(--chg, var(--af-chg));
+}
+
+.af-edge line {
+  stroke: var(--mute, var(--af-mute));
+  stroke-width: 2;
+}
+
+.af-edge.af-dashed line {
+  stroke-dasharray: 6 4;
+}
+
+.af-edge.af-hot line {
+  stroke: var(--chg, var(--af-chg));
+  stroke-width: 4;
+}
+
+.af-edge-label {
+  font-size: 13px;
+  font-weight: 600;
+  fill: var(--ink, var(--af-ink));
+  paint-order: stroke fill;
+  stroke: var(--panel, var(--af-panel));
+  stroke-width: 5px;
+  stroke-linejoin: round;
+}
+
+.af-edge-label.af-hot {
+  font-weight: 700;
+}
+
+.af-body {
+  stroke-width: 2;
+}
+
+.af-label {
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.af-sub {
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.af-bar-label {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.af-free-text {
+  font-weight: 600;
+  fill: var(--ink, var(--af-ink));
+}
+.af-tone-accent .af-free-text { fill: var(--af-accent); }
+.af-tone-ok .af-free-text { fill: var(--af-ok-ink); }
+.af-tone-warn .af-free-text { fill: var(--af-warn-ink); }
+.af-tone-red .af-free-text { fill: var(--af-red-text); }
+.af-tone-mute .af-free-text { fill: var(--mute, var(--af-mute)); }
+
+.af-hot-ring {
+  fill: none;
+  stroke: var(--chg, var(--af-chg));
+  stroke-width: 2;
+  stroke-dasharray: 4 3;
+}
+
+.af-text-hot {
+  fill: var(--active, var(--af-active));
+  stroke: var(--chg, var(--af-chg));
+  stroke-width: 2;
+}
+
+.af-item.af-hot .af-body {
+  stroke: var(--chg, var(--af-chg));
+  stroke-width: 3.5;
+}
+
+.af-shape-vline .af-body {
+  stroke: var(--mute, var(--af-mute));
+  stroke-width: 2;
+  stroke-dasharray: 5 4;
+}
+
+.af-shape-vline.af-hot .af-body {
+  stroke: var(--chg, var(--af-chg));
+  stroke-width: 4;
+  stroke-dasharray: none;
+}
+
+/* Tones */
+.af-tone-plain .af-body {
+  fill: var(--af-plain-fill);
+  stroke: var(--af-plain-stroke);
+}
+.af-tone-plain .af-label,
+.af-tone-plain .af-sub,
+.af-tone-plain .af-bar-label {
+  fill: var(--ink, var(--af-ink));
+}
+
+.af-tone-accent .af-body {
+  fill: var(--af-accent-fill);
+  stroke: var(--af-accent-stroke);
+}
+.af-tone-accent .af-label,
+.af-tone-accent .af-sub,
+.af-tone-accent .af-bar-label {
+  fill: var(--af-accent);
+}
+
+.af-tone-ok .af-body {
+  fill: var(--af-ok-fill);
+  stroke: var(--af-ok-stroke);
+}
+.af-tone-ok .af-label,
+.af-tone-ok .af-sub,
+.af-tone-ok .af-bar-label {
+  fill: var(--af-ok-ink);
+}
+
+.af-tone-warn .af-body {
+  fill: var(--af-warn-fill);
+  stroke: var(--af-warn-stroke);
+}
+.af-tone-warn .af-label,
+.af-tone-warn .af-sub,
+.af-tone-warn .af-bar-label {
+  fill: var(--af-warn-ink);
+}
+
+.af-tone-red .af-body {
+  fill: var(--af-red-fill);
+  stroke: var(--af-red-stroke);
+}
+.af-tone-red .af-label,
+.af-tone-red .af-sub,
+.af-tone-red .af-bar-label {
+  fill: var(--af-red-ink);
+}
+
+.af-tone-black .af-body {
+  fill: var(--af-blk-fill);
+  stroke: var(--af-blk-stroke);
+}
+.af-tone-black .af-label,
+.af-tone-black .af-sub,
+.af-tone-black .af-bar-label {
+  fill: var(--af-blk-ink);
+}
+
+.af-tone-mute .af-body {
+  fill: var(--af-mute-fill);
+  stroke: var(--af-mute-stroke);
+  stroke-dasharray: 5 4;
+}
+.af-tone-mute .af-label,
+.af-tone-mute .af-sub,
+.af-tone-mute .af-bar-label {
+  fill: var(--mute, var(--af-mute));
+}
+
+/* 手機：長程式碼行自動換行，重點不會被切掉 */
+@media (max-width: 520px) {
+  .af-code {
+    font-size: 12px;
+  }
+  .af-line {
+    width: auto;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    padding-left: 26px;
+    text-indent: -16px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .af-fig, .af-fig * {
+    transition: none !important;
+    animation: none !important;
+  }
+}
 
 figure.fig .af-fig{max-width:none;overflow:visible;padding:0;border:0;background:none;--mute:var(--ink2);--chg:var(--need-ink)}
 figure.fig .af-svg{width:100%;overflow:visible}
@@ -224,9 +648,731 @@ figure.fig .af-next{border-color:var(--accent);color:var(--accent)}
 <body>
 <div class="top"><a id="home" href="index.html">⌂</a><span id="crumb"></span><span class="sp"></span><button id="theme" type="button" title="切換深淺色">◐</button></div>
 <div class="wrap" id="wrap"></div>
-<script></script>
+<script>/* 從 ~/.claude/skills/anim-figure 複製後修改；本專案以這份為準。
+   差異：mount(host, spec, {ref, onDraw}) 讓圖上的元素能跟正文互相點亮；沒有 steps 的 spec 畫成靜態圖，不顯示按鈕；
+   最後一步的播放鈕寫「重播」。
+   anim-figure player: classic script defining global AnimFigure = { mount }.
+   Also loadable in Node via require() for { stateAt, frameAt }. */
+(function (root) {
+  'use strict';
+
+  var SVG_NS = 'http://www.w3.org/2000/svg';
+  var TRANSITION_MS = 700;
+  // The line stops at the arrowhead's base, so a thick line never covers the tip.
+  var HEAD = 11, HEAD_HOT = 17, TIP_GAP = 2;
+  var figSeq = 0;
+
+  var SHAPE_DEFAULTS = {
+    circle: { r: 26, tone: 'plain' },
+    box: { w: 120, h: 44, tone: 'plain' },
+    tri: { w: 64, h: 54, tone: 'plain' },
+    bar: { w: 1, h: 24, tone: 'plain' },
+    vline: { h: 40, tone: 'plain' },
+    text: { size: 16, anchor: 'middle', tone: 'plain' },
+  };
+
+  function isWide(cp) {
+    return (
+      (cp >= 0x1100 && cp <= 0x115f) ||
+      (cp >= 0x2e80 && cp <= 0x303e) ||
+      (cp >= 0x3040 && cp <= 0xa4cf) ||
+      (cp >= 0xac00 && cp <= 0xd7a3) ||
+      (cp >= 0xf900 && cp <= 0xfaff) ||
+      (cp >= 0xfe10 && cp <= 0xfe6f) ||
+      (cp >= 0xff00 && cp <= 0xff60) ||
+      (cp >= 0xffe0 && cp <= 0xffe6) ||
+      (cp >= 0x20000 && cp <= 0x2fffd) ||
+      (cp >= 0x30000 && cp <= 0x3fffd)
+    );
+  }
+
+  function estTextWidth(text, size) {
+    var w = 0;
+    var s = String(text || '');
+    for (var i = 0; i < s.length; ) {
+      var cp = s.codePointAt(i);
+      w += isWide(cp) ? size : size * 0.58;
+      i += cp > 0xffff ? 2 : 1;
+    }
+    return w;
+  }
+
+  function clamp(v, lo, hi) {
+    return v < lo ? lo : v > hi ? hi : v;
+  }
+
+  function mix(a, b, k) {
+    return a + (b - a) * k;
+  }
+
+  function holdMs(say) {
+    return Math.max(1800, 90 * String(say || '').length);
+  }
+
+  function itemBox(it) {
+    var x = it.x, y = it.y;
+    if (it.shape === 'circle') {
+      var r = it.r;
+      return { x1: x - r, y1: y - r, x2: x + r, y2: y + r, cx: x, cy: y };
+    }
+    if (it.shape === 'box' || it.shape === 'tri') {
+      var hw = it.w / 2, hh = it.h / 2;
+      return { x1: x - hw, y1: y - hh, x2: x + hw, y2: y + hh, cx: x, cy: y };
+    }
+    if (it.shape === 'bar') {
+      var bh = it.h / 2;
+      return { x1: x, y1: y - bh, x2: x + it.w, y2: y + bh, cx: x + it.w / 2, cy: y };
+    }
+    if (it.shape === 'vline') {
+      var vh = it.h / 2;
+      return { x1: x, y1: y - vh, x2: x, y2: y + vh, cx: x, cy: y };
+    }
+    // text
+    var sz = it.size || 16;
+    var tw = estTextWidth(it.label, sz);
+    var anchor = it.anchor || 'middle';
+    var x1 = anchor === 'start' ? x : anchor === 'end' ? x - tw : x - tw / 2;
+    return {
+      x1: x1,
+      y1: y - sz * 0.5,
+      x2: x1 + tw,
+      y2: y + sz * 0.5,
+      cx: x1 + tw / 2,
+      cy: y,
+    };
+  }
+
+  // Ray from (cx, cy) along unit vector (dx, dy) against triangle edges.
+  function triBorder(it, dx, dy) {
+    var cx = it.x, cy = it.y, hw = it.w / 2, hh = it.h / 2;
+    var pts = [
+      [cx, cy - hh],
+      [cx + hw, cy + hh],
+      [cx - hw, cy + hh],
+    ];
+    var best = Infinity;
+    for (var i = 0; i < 3; i++) {
+      var p1 = pts[i], p2 = pts[(i + 1) % 3];
+      var sx = p2[0] - p1[0], sy = p2[1] - p1[1];
+      var denom = dx * sy - dy * sx;
+      if (Math.abs(denom) < 1e-9) continue;
+      var qx = p1[0] - cx, qy = p1[1] - cy;
+      var t = (qx * sy - qy * sx) / denom;
+      var u = (qx * dy - qy * dx) / denom;
+      if (t > 0 && u >= -1e-6 && u <= 1 + 1e-6 && t < best) best = t;
+    }
+    return isFinite(best) ? [cx + dx * best, cy + dy * best] : [cx, cy];
+  }
+
+  function boxBorder(b, dx, dy, pad) {
+    var hw = Math.max(0, (b.x2 - b.x1) / 2) + (pad || 0);
+    var hh = Math.max(0, (b.y2 - b.y1) / 2) + (pad || 0);
+    var tx = Math.abs(dx) > 1e-9 ? hw / Math.abs(dx) : Infinity;
+    var ty = Math.abs(dy) > 1e-9 ? hh / Math.abs(dy) : Infinity;
+    var t = Math.min(tx, ty);
+    if (!isFinite(t)) return [b.cx, b.cy];
+    return [b.cx + dx * t, b.cy + dy * t];
+  }
+
+  function borderPoint(it, dx, dy) {
+    if (it.shape === 'circle') {
+      return [it.x + dx * it.r, it.y + dy * it.r];
+    }
+    if (it.shape === 'tri') {
+      return triBorder(it, dx, dy);
+    }
+    var pad = it.shape === 'text' ? 2 : 0;
+    return boxBorder(itemBox(it), dx, dy, pad);
+  }
+
+  function stateAt(spec, stepIndex) {
+    var steps = spec.steps || [];
+    var idx = clamp(Math.floor(stepIndex), 0, Math.max(0, steps.length - 1));
+    var items = {};
+    var id;
+    for (id in spec.items) {
+      if (!Object.prototype.hasOwnProperty.call(spec.items, id)) continue;
+      var raw = spec.items[id];
+      var def = SHAPE_DEFAULTS[raw.shape] || {};
+      var it = {};
+      var k;
+      for (k in def) it[k] = def[k];
+      for (k in raw) {
+        if (Object.prototype.hasOwnProperty.call(raw, k)) it[k] = raw[k];
+      }
+      items[id] = it;
+    }
+
+    var hidden = Object.create(null);
+    if (Array.isArray(spec.hidden)) {
+      for (var h = 0; h < spec.hidden.length; h++) hidden[spec.hidden[h]] = true;
+    }
+
+    for (var s = 0; s <= idx; s++) {
+      var st = steps[s] || {};
+      if (st.set) {
+        for (id in st.set) {
+          if (!Object.prototype.hasOwnProperty.call(st.set, id) || !items[id]) continue;
+          var patch = st.set[id];
+          for (var p in patch) {
+            if (Object.prototype.hasOwnProperty.call(patch, p)) items[id][p] = patch[p];
+          }
+        }
+      }
+      if (Array.isArray(st.show)) {
+        for (var si = 0; si < st.show.length; si++) delete hidden[st.show[si]];
+      }
+      if (Array.isArray(st.hide)) {
+        for (var hi = 0; hi < st.hide.length; hi++) hidden[st.hide[hi]] = true;
+      }
+    }
+
+    for (id in items) items[id].visible = !hidden[id];
+
+    var edges = {};
+    if (spec.edges) {
+      for (id in spec.edges) {
+        if (!Object.prototype.hasOwnProperty.call(spec.edges, id)) continue;
+        var e = spec.edges[id];
+        var fromIt = items[e.from];
+        var toIt = items[e.to];
+        edges[id] = {
+          from: e.from,
+          to: e.to,
+          label: e.label,
+          dashed: !!e.dashed,
+          visible: !hidden[id] && !!(fromIt && fromIt.visible) && !!(toIt && toIt.visible),
+        };
+      }
+    }
+
+    var curStep = steps[idx] || {};
+    var hot = Array.isArray(curStep.hot) ? curStep.hot.slice() : [];
+    return {
+      step: idx,
+      say: curStep.say || '',
+      line: typeof curStep.line === 'number' ? curStep.line : null,
+      hot: hot,
+      items: items,
+      edges: edges,
+    };
+  }
+
+  var NUM_FIELDS = { x: 1, y: 1, w: 1, h: 1, r: 1, size: 1 };
+
+  function frameAt(spec, t) {
+    var steps = spec.steps || [];
+    var last = Math.max(0, steps.length - 1);
+    var ct = clamp(t, 0, last);
+    var i = Math.floor(ct);
+    var j = Math.min(i + 1, last);
+    var q = ct - i;
+    var k = q * q * (3 - 2 * q); // smoothstep
+
+    var a = stateAt(spec, i);
+    var b = stateAt(spec, j);
+    var cur = k < 0.5 ? a : b;
+    var hotSet = Object.create(null);
+    for (var hi = 0; hi < cur.hot.length; hi++) hotSet[cur.hot[hi]] = true;
+
+    var items = {};
+    var id;
+    for (id in a.items) {
+      var ai = a.items[id], bi = b.items[id], ci = k < 0.5 ? ai : bi;
+      var out = {};
+      var key;
+      for (key in ci) {
+        if (key === 'visible') continue;
+        if (NUM_FIELDS[key] && typeof ai[key] === 'number' && typeof bi[key] === 'number') {
+          out[key] = mix(ai[key], bi[key], k);
+        } else {
+          out[key] = ci[key];
+        }
+      }
+      out.opacity = mix(ai.visible ? 1 : 0, bi.visible ? 1 : 0, k);
+      out.visible = out.opacity > 0;
+      out.hot = !!hotSet[id];
+      items[id] = out;
+    }
+
+    var edges = {};
+    for (id in a.edges) {
+      var ae = a.edges[id], be = b.edges[id];
+      var op = mix(ae.visible ? 1 : 0, be.visible ? 1 : 0, k);
+      edges[id] = {
+        from: ae.from,
+        to: ae.to,
+        label: ae.label,
+        dashed: ae.dashed,
+        opacity: op,
+        visible: op > 0,
+        hot: !!hotSet[id],
+      };
+    }
+
+    return {
+      t: ct,
+      k: k,
+      step: cur.step,
+      say: cur.say,
+      line: cur.line,
+      hot: cur.hot,
+      items: items,
+      edges: edges,
+    };
+  }
+
+  function svgEl(tag, attrs, text) {
+    var node = document.createElementNS(SVG_NS, tag);
+    if (attrs) {
+      for (var k in attrs) {
+        if (attrs[k] !== undefined && attrs[k] !== null) {
+          node.setAttribute(k, String(attrs[k]));
+        }
+      }
+    }
+    if (text !== undefined && text !== null) node.textContent = String(text);
+    return node;
+  }
+
+  function htmlEl(tag, cls, text) {
+    var node = document.createElement(tag);
+    if (cls) node.className = cls;
+    if (text !== undefined && text !== null) node.textContent = String(text);
+    return node;
+  }
+
+  // 箭頭兩端與標籤中心。標籤離線的距離看方向：水平線留半個字高，垂直線留半個字寬。
+  function edgeGeom(edge, items) {
+    if (!edge.visible) return null;
+    var fIt = items[edge.from], tIt = items[edge.to];
+    if (!fIt || !tIt) return null;
+    var fb = itemBox(fIt), tb = itemBox(tIt);
+    var vx = tb.cx - fb.cx, vy = tb.cy - fb.cy;
+    var dist = Math.hypot(vx, vy);
+    if (dist < 1e-3) return null;
+    var dx = vx / dist, dy = vy / dist;
+    var p1 = borderPoint(fIt, dx, dy);
+    var p2 = borderPoint(tIt, -dx, -dy);
+    var back = (edge.hot ? HEAD_HOT : HEAD) + TIP_GAP;
+    var ex = p2[0] - dx * back;
+    var ey = p2[1] - dy * back;
+    if ((ex - p1[0]) * dx + (ey - p1[1]) * dy < 2) {
+      ex = p2[0];
+      ey = p2[1];
+    }
+    var nx = -dy, ny = dx;
+    if (ny > 0.1 || (Math.abs(ny) <= 0.1 && nx < 0)) {
+      nx = -nx;
+      ny = -ny;
+    }
+    var off = Math.abs(ny) * 12 + Math.abs(nx) * (estTextWidth(edge.label, 13) / 2 + 6);
+    return { p1: p1, ex: ex, ey: ey, lx: (p1[0] + ex) / 2 + nx * off, ly: (p1[1] + ey) / 2 + ny * off };
+  }
+
+  function renderEdge(edge, items, uid) {
+    var m = edgeGeom(edge, items);
+    if (!m) return null;
+    var p1 = m.p1, ex = m.ex, ey = m.ey;
+    var g = svgEl('g', {
+      class: 'af-edge' + (edge.hot ? ' af-hot' : '') + (edge.dashed ? ' af-dashed' : ''),
+      opacity: edge.opacity < 1 ? edge.opacity.toFixed(3) : undefined,
+    });
+    var markerId = uid + (edge.hot ? '-arr-hot' : '-arr');
+    g.appendChild(svgEl('line', {
+      x1: p1[0].toFixed(2),
+      y1: p1[1].toFixed(2),
+      x2: ex.toFixed(2),
+      y2: ey.toFixed(2),
+      'marker-end': 'url(#' + markerId + ')',
+    }));
+    if (edge.label) {
+      g.appendChild(svgEl('text', {
+        class: 'af-edge-label' + (edge.hot ? ' af-hot' : ''),
+        x: m.lx.toFixed(2),
+        y: m.ly.toFixed(2),
+        'text-anchor': 'middle',
+        'dominant-baseline': 'central',
+      }, edge.label));
+    }
+    return g;
+  }
+
+  function triPoints(x, y, hw, hh) {
+    return (
+      x.toFixed(2) + ',' + (y - hh).toFixed(2) + ' ' +
+      (x + hw).toFixed(2) + ',' + (y + hh).toFixed(2) + ' ' +
+      (x - hw).toFixed(2) + ',' + (y + hh).toFixed(2)
+    );
+  }
+
+  function renderItem(it) {
+    if (!it.visible) return null;
+    var tone = it.tone || 'plain';
+    var cls = 'af-item af-shape-' + it.shape + ' af-tone-' + tone + (it.hot ? ' af-hot' : '');
+    var g = svgEl('g', {
+      class: cls,
+      opacity: it.opacity < 1 ? it.opacity.toFixed(3) : undefined,
+    });
+    var x = it.x, y = it.y;
+
+    if (it.shape === 'circle') {
+      var r = it.r;
+      if (it.hot) {
+        g.appendChild(svgEl('circle', { class: 'af-hot-ring', cx: x, cy: y, r: r + 5 }));
+      }
+      g.appendChild(svgEl('circle', { class: 'af-body', cx: x, cy: y, r: r }));
+      if (it.label) {
+        g.appendChild(svgEl('text', {
+          class: 'af-label', x: x, y: it.sub ? y - 7 : y,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.label));
+      }
+      if (it.sub) {
+        g.appendChild(svgEl('text', {
+          class: 'af-sub', x: x, y: y + 10,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.sub));
+      }
+    } else if (it.shape === 'box') {
+      var hw = it.w / 2, hh = it.h / 2;
+      if (it.hot) {
+        g.appendChild(svgEl('rect', {
+          class: 'af-hot-ring', x: x - hw - 4.5, y: y - hh - 4.5,
+          width: it.w + 9, height: it.h + 9, rx: 10,
+        }));
+      }
+      g.appendChild(svgEl('rect', {
+        class: 'af-body', x: x - hw, y: y - hh, width: it.w, height: it.h, rx: 7,
+      }));
+      if (it.label) {
+        g.appendChild(svgEl('text', {
+          class: 'af-label', x: x, y: it.sub ? y - 9 : y,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.label));
+      }
+      if (it.sub) {
+        g.appendChild(svgEl('text', {
+          class: 'af-sub', x: x, y: y + 11,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.sub));
+      }
+    } else if (it.shape === 'tri') {
+      var thw = it.w / 2, thh = it.h / 2;
+      if (it.hot) {
+        g.appendChild(svgEl('polygon', {
+          class: 'af-hot-ring',
+          points: triPoints(x, y, thw + 6, thh + 6),
+        }));
+      }
+      g.appendChild(svgEl('polygon', {
+        class: 'af-body', points: triPoints(x, y, thw, thh),
+      }));
+      if (it.label) {
+        g.appendChild(svgEl('text', {
+          class: 'af-label', x: x, y: y + it.h * 0.16,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.label));
+      }
+    } else if (it.shape === 'bar') {
+      var bh = it.h / 2;
+      if (it.hot) {
+        g.appendChild(svgEl('rect', {
+          class: 'af-hot-ring', x: x - 3.5, y: y - bh - 3.5,
+          width: it.w + 7, height: it.h + 7, rx: 7,
+        }));
+      }
+      g.appendChild(svgEl('rect', {
+        class: 'af-body', x: x, y: y - bh, width: it.w, height: it.h, rx: 4,
+      }));
+      if (it.label) {
+        g.appendChild(svgEl('text', {
+          class: 'af-bar-label', x: x + it.w / 2, y: y,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.label));
+      }
+    } else if (it.shape === 'vline') {
+      var vh = it.h / 2;
+      g.appendChild(svgEl('line', {
+        class: 'af-body', x1: x, y1: y - vh, x2: x, y2: y + vh,
+      }));
+      if (it.label) {
+        g.appendChild(svgEl('text', {
+          class: 'af-sub', x: x, y: y - vh - 10,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.label));
+      }
+    } else if (it.shape === 'text') {
+      var sz = it.size || 16;
+      if (it.hot) {
+        var b = itemBox(it);
+        g.appendChild(svgEl('rect', {
+          class: 'af-text-hot',
+          x: b.x1 - 6, y: b.y1 - 4,
+          width: (b.x2 - b.x1) + 12, height: (b.y2 - b.y1) + 8, rx: 5,
+        }));
+      }
+      g.appendChild(svgEl('text', {
+        class: 'af-free-text',
+        x: x, y: y,
+        'font-size': sz,
+        'text-anchor': it.anchor || 'middle',
+        'dominant-baseline': 'central',
+      }, it.label || ''));
+    }
+    return g;
+  }
+
+  function mount(host, spec, opt) {
+    opt = opt || {};
+    var isStatic = !spec.steps;
+    if (isStatic) spec = Object.assign({}, spec, { steps: [{ say: '', hot: spec.hot || [] }] });
+    var uid = 'af-' + (++figSeq);
+    var steps = spec.steps || [];
+    var last = Math.max(0, steps.length - 1);
+    var still = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    host.classList.add('af-fig');
+    if (!isStatic) host.setAttribute('tabindex', '0');
+    host.setAttribute('role', 'region');
+    host.setAttribute('aria-label', spec.title || spec.alt || '');
+    host.replaceChildren();
+
+    if (spec.title) {
+      host.appendChild(htmlEl('h2', 'af-title', spec.title));
+    }
+
+    var stage = htmlEl('div', 'af-stage');
+    var svg = svgEl('svg', {
+      class: 'af-svg',
+      viewBox: '-6 -6 ' + (spec.width + 12) + ' ' + (spec.height + 12),   // 留 6 給靠邊物件的強調外框
+      role: 'img',
+      'aria-label': spec.alt || '',
+    });
+    svg.style.minWidth = (spec.width * 0.8) + 'px';
+    svg.style.maxWidth = (spec.width * 1.4) + 'px';
+
+    var defs = svgEl('defs');
+    function makeMarker(id, cls, size) {
+      var m = svgEl('marker', {
+        id: id,
+        viewBox: '0 0 10 10',
+        refX: '0',
+        refY: '5',
+        markerWidth: size,
+        markerHeight: size,
+        markerUnits: 'userSpaceOnUse',
+        orient: 'auto',
+      });
+      m.appendChild(svgEl('path', { d: 'M0 1 L10 5 L0 9 Z', class: cls }));
+      return m;
+    }
+    defs.appendChild(makeMarker(uid + '-arr', 'af-arr', HEAD));
+    defs.appendChild(makeMarker(uid + '-arr-hot', 'af-arr-hot', HEAD_HOT));
+    svg.appendChild(defs);
+
+    var scene = svgEl('g', { class: 'af-scene' });
+    svg.appendChild(scene);
+    stage.appendChild(svg);
+    host.appendChild(stage);
+
+    if (spec.legend) {
+      host.appendChild(htmlEl('p', 'af-legend', spec.legend));
+    }
+
+    var lineEls = [];
+    if (spec.code && Array.isArray(spec.code.lines) && spec.code.lines.length) {
+      var codeWrap = htmlEl('div', 'af-code-wrap');
+      if (spec.code.cite) {
+        codeWrap.appendChild(htmlEl('div', 'af-cite', spec.code.cite));
+      }
+      var pre = htmlEl('pre', 'af-code');
+      for (var li = 0; li < spec.code.lines.length; li++) {
+        var ln = htmlEl('span', 'af-line', (spec.code.lines[li] || ' ').replace(/([^\t]*)\t/g, function (m, a) { return a + '        '.slice(a.length % 8); }));
+        lineEls.push(ln);
+        pre.appendChild(ln);
+      }
+      codeWrap.appendChild(pre);
+      host.appendChild(codeWrap);
+    }
+
+    // Reserve height for longest caption using stacked CSS grid cells.
+    var cap = htmlEl('div', 'af-cap');
+    for (var ci = 0; ci < steps.length; ci++) {
+      var sizer = htmlEl('span', 'af-cap-sizer', steps[ci].say || '');
+      sizer.setAttribute('aria-hidden', 'true');
+      cap.appendChild(sizer);
+    }
+    var capLive = htmlEl('span', 'af-cap-live', '');
+    capLive.setAttribute('aria-live', 'polite');
+    cap.appendChild(capLive);
+    if (!isStatic) host.appendChild(cap);
+
+    var ctrl = htmlEl('div', 'af-ctrl');
+    var prevBtn = htmlEl('button', 'af-btn af-prev', '上一步');
+    prevBtn.type = 'button';
+    var nextBtn = htmlEl('button', 'af-btn af-next', '下一步');
+    nextBtn.type = 'button';
+    var playBtn = htmlEl('button', 'af-btn af-play', '播放');
+    playBtn.type = 'button';
+    var countEl = htmlEl('span', 'af-count', '1 / ' + steps.length);
+    ctrl.appendChild(prevBtn);
+    ctrl.appendChild(nextBtn);
+    ctrl.appendChild(playBtn);
+    ctrl.appendChild(countEl);
+    if (!isStatic) host.appendChild(ctrl);
+
+    var at = 0;
+    var curT = 0;
+    var run = 0;
+    var rafId = 0;
+    var timer = 0;
+    var playing = false;
+
+    function draw(t) {
+      var fr = frameAt(spec, t);
+      curT = fr.t;
+      var nodes = [];
+      var id, node;
+      function addItem(k) {
+        var n = renderItem(fr.items[k]);
+        if (n) { if (opt.ref) n.setAttribute('data-ref', opt.ref + k); nodes.push(n); }
+      }
+      // 沒有 label 的 box 是外框：最先畫，箭頭才不會被它蓋住。其餘物件畫在箭頭上面，蓋住接點。
+      function isFrame(it) { return it.shape === 'box' && !it.label; }
+      for (id in fr.items) if (isFrame(fr.items[id])) addItem(id);
+      for (id in fr.edges) {
+        node = renderEdge(fr.edges[id], fr.items, uid);
+        if (node) { if (opt.ref) node.setAttribute('data-ref', opt.ref + id); nodes.push(node); }
+      }
+      for (id in fr.items) if (!isFrame(fr.items[id])) addItem(id);
+      scene.replaceChildren.apply(scene, nodes);
+
+      for (var m = 0; m < lineEls.length; m++) {
+        lineEls[m].classList.toggle('af-on', fr.line === m);
+      }
+      if (capLive.textContent !== fr.say) capLive.textContent = fr.say;
+      countEl.textContent = (fr.step + 1) + ' / ' + steps.length;
+      prevBtn.disabled = fr.step <= 0;
+      nextBtn.disabled = fr.step >= last;
+      if (!playing) playBtn.textContent = fr.step >= last ? '重播' : '播放';
+      if (opt.onDraw) opt.onDraw();
+    }
+
+    function cancelAnim() {
+      run++;
+      if (rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+    }
+
+    function stop() {
+      playing = false;
+      if (timer) {
+        clearTimeout(timer);
+        timer = 0;
+      }
+      playBtn.textContent = at >= last ? '重播' : '播放';
+    }
+
+    function go(to, onDone) {
+      var target = clamp(to, 0, last);
+      var from = curT;
+      cancelAnim();
+      var myRun = run;
+      at = target;
+      if (still || target < from || target === from) {
+        draw(target);
+        if (onDone) onDone();
+        return;
+      }
+      var t0 = performance.now();
+      function tick(now) {
+        if (myRun !== run) return;
+        var p = clamp((now - t0) / TRANSITION_MS, 0, 1);
+        draw(p < 1 ? mix(from, target, p) : target);
+        if (p < 1) {
+          rafId = requestAnimationFrame(tick);
+        } else {
+          rafId = 0;
+          if (onDone) onDone();
+        }
+      }
+      rafId = requestAnimationFrame(tick);
+    }
+
+    function scheduleNext() {
+      if (!playing) return;
+      if (at >= last) {
+        stop();
+        return;
+      }
+      timer = setTimeout(function () {
+        timer = 0;
+        if (!playing) return;
+        go(at + 1, scheduleNext);
+      }, holdMs(steps[at].say));
+    }
+
+    prevBtn.addEventListener('click', function () {
+      stop();
+      go(Math.max(0, at - 1));
+    });
+    nextBtn.addEventListener('click', function () {
+      stop();
+      go(Math.min(last, at + 1));
+    });
+    playBtn.addEventListener('click', function () {
+      if (playing) {
+        stop();
+        return;
+      }
+      playing = true;
+      playBtn.textContent = '暫停';
+      if (at >= last) {
+        go(0, scheduleNext);
+      } else {
+        go(at + 1, scheduleNext);
+      }
+    });
+    host.addEventListener('keydown', function (e) {
+      if (e.altKey || e.ctrlKey || e.metaKey) return;
+      if (!host.contains(document.activeElement)) return;
+      if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        stop();
+        go(Math.max(0, at - 1));
+      } else if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        stop();
+        go(Math.min(last, at + 1));
+      }
+    });
+
+    draw(0);
+
+    return {
+      seek: function (t) {
+        stop();
+        cancelAnim();
+        var ct = clamp(Number(t) || 0, 0, last);
+        at = Math.round(ct);
+        draw(ct);
+      },
+      steps: steps.length,
+    };
+  }
+
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = { stateAt: stateAt, frameAt: frameAt, estTextWidth: estTextWidth, itemBox: itemBox, edgeGeom: edgeGeom, mount: mount };
+  } else {
+    root.AnimFigure = { mount: mount };
+  }
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+</script>
 <script>
-const D = {"v":1,"kind":"chapter","nav":{"prev":{"title":"Ch22 io_uring 與非同步 I/O","href":"../22-io-uring/index.html"},"next":{"title":"Ch24 虛擬化：KVM 與 virtio","href":"../24-kvm-virtio/index.html"},"viz":[{"title":"cgroup 記憶體上限：先建立畫面","href":"../../codeviz/23-cgroup-namespace/intro.html"},{"title":"一頁記憶體怎麼記到 cgroup 帳上","href":"../../codeviz/23-cgroup-namespace/overview.html"},{"title":"一次記帳超過 memory.max：回收、重試、memcg OOM","href":"../../codeviz/23-cgroup-namespace/charge.html"}]},"lab":null,"series":{"title":"Ch23 cgroup、namespace 與容器","subtitle":"kernel 裡沒有 container，只有幾個各自獨立的機制","count":6},"n":1,"title":"換一組指標，就換一個世界","predict":{"q":"父行程裡 PID 是 207 的子行程，在新的 PID namespace 裡是 1。kernel 要怎麼讓同一個行程有兩個號碼？","a":"一個 struct pid 裡放一個陣列，每一層 PID namespace 一格。誰來問，就回誰那一層的號碼。"},"goal":"讓一個子行程看到自己的主機名稱和自己的 PID 1，而系統其他部分不受影響。","done":"你能說出一個行程的各種 namespace 記在哪裡，clone、unshare、setns 各改了什麼，以及 PID namespace 為什麼跟別種不一樣。","question":null,"recall":null,"next":"子行程的 \u003ccode>/proc/net/dev\u003c/code> 只剩一個介面，它掛的 tmpfs 父行程看不到。下回看掛載表和網路 stack 是怎麼複製一份的，以及什麼時候隔離沒有你想的那麼乾淨。","verify":"\u003cp>跑 \u003ccode>apps/ch23-lab/run.sh ns pidns\u003c/code>。重點輸出：\u003c/p>\u003cpre>child : getpid=1 getppid=0 hostname=box\nchild : interfaces in /proc/net/dev=1\nparent: hostname=(none) /tmp/only-in-child: ENOENT\nparent: setns(uts)=ok hostname=box\nfirst child: kill(1, SIGKILL) from inside=ok\nfirst child: still alive, now exits\nparent: fork after init died=ENOMEM\u003c/pre>\u003cp>子行程有自己的主機名稱和 PID 1，父行程的主機名稱沒變。\u003ccode>getppid=0\u003c/code> 是因為父行程在新 PID namespace 裡沒有號碼。\u003c/p>","verifyFig":null,"sections":[{"title":"找出容器在 kernel 裡是什麼","goal":"知道要到哪些結構裡找「這個行程看到的世界」。","problem":"課本用虛擬機講隔離：每個客戶機有自己的 kernel。容器沒有自己的 kernel。那麼「這個容器」在 kernel 裡是哪個結構？","lead":null,"blocks":[{"type":"p","html":"答案是\u003cb>沒有這個結構\u003c/b>。kernel 只提供幾種互相獨立的「名稱空間」(namespace)。一個 namespace 是某一類全域名稱的一份獨立版本，例如主機名稱、掛載表、網路介面、PID。行程指到哪一份，就看到哪一份。指標大多集中在 \u003ccode>struct nsproxy\u003c/code>："},{"type":"code","file":"include/linux/nsproxy.h","abs":"/Volumes/LinuxSrc/linux/include/linux/nsproxy.h","title":"struct nsproxy","start":32,"end":42,"lines":[{"n":32,"t":"struct nsproxy {","off":false},{"n":33,"t":"    refcount_t count;","off":false,"k":"cnt","refs":[],"state":null},{"n":34,"t":"    struct uts_namespace *uts_ns;","off":false,"k":"uts","refs":["t-uts"],"state":null},{"n":35,"t":"    struct ipc_namespace *ipc_ns;","off":false,"k":"ipc","refs":["t-ipc"],"state":null},{"n":36,"t":"    struct mnt_namespace *mnt_ns;","off":false,"k":"mnt","refs":["t-mnt"],"state":null},{"n":37,"t":"    struct pid_namespace *pid_ns_for_children;","off":false,"k":"pid","refs":["t-pid"],"state":null},{"n":38,"t":"    struct net          *net_ns;","off":false,"k":"net","refs":["t-net"],"state":null},{"n":39,"t":"    struct time_namespace *time_ns;","off":false},{"n":40,"t":"    struct time_namespace *time_ns_for_children;","off":false},{"n":41,"t":"    struct cgroup_namespace *cgroup_ns;","off":false,"k":"cg","refs":["t-cg"],"state":null},{"n":42,"t":"};","off":false}],"focus":{"uts":34,"ipc":35,"mnt":36,"pid":37,"net":38,"cg":41,"cnt":33},"note":null},{"type":"p","html":"\u003ccode>task_struct\u003c/code> 只有一個指標 \u003ccode>nsproxy\u003c/code>。所有 namespace 都相同的 task 共用同一個 \u003ccode>nsproxy\u003c/code>，\u003ccode>count\u003c/code> 記有幾個 task 在用。只要有一種要換，就複製一份新的 \u003ccode>nsproxy\u003c/code>。"},{"type":"p","html":"有兩個例外，寫 kernel 程式時常踩到：\u003cb>user namespace 在 \u003ccode>struct cred\u003c/code>\u003c/b>（第 3 回），\u003cb>自己所在的 PID namespace 不在 \u003ccode>nsproxy\u003c/code>\u003c/b>，\u003ccode>nsproxy\u003c/code> 記的只是「子行程要用哪一個」。"},{"type":"fig","fig":{"type":"table","id":"t","title":"八種 namespace 記在哪裡","cols":["種類","隔離什麼","取得方式"],"rows":[{"id":"t-uts","cells":["UTS","主機名稱、domain name","\u003ccode>nsproxy-&gt;uts_ns\u003c/code>"]},{"id":"t-ipc","cells":["IPC","System V IPC、POSIX message queue","\u003ccode>nsproxy-&gt;ipc_ns\u003c/code>"]},{"id":"t-mnt","cells":["mount","掛載表","\u003ccode>nsproxy-&gt;mnt_ns\u003c/code>"]},{"id":"t-net","cells":["network","網路介面、路由、socket 表","\u003ccode>nsproxy-&gt;net_ns\u003c/code>"]},{"id":"t-cg","cells":["cgroup","看到的 cgroup 樹根","\u003ccode>nsproxy-&gt;cgroup_ns\u003c/code>"]},{"id":"t-time","cells":["time","monotonic 與 boottime 的偏移","\u003ccode>nsproxy-&gt;time_ns\u003c/code>"]},{"id":"t-pid","cells":["PID","行程號碼","自己的：\u003ccode>task_active_pid_ns()\u003c/code>；子行程的：\u003ccode>nsproxy-&gt;pid_ns_for_children\u003c/code>"],"cls":"hot"},{"id":"t-user","cells":["user","uid、gid、capability","\u003ccode>cred-&gt;user_ns\u003c/code>"],"cls":"hot"}]}},{"type":"aside","kind":"note","html":"\u003cp>讀 \u003ccode>nsproxy\u003c/code> 的鎖規則寫在同一個 header 的註解裡。讀\u003cb>自己的\u003c/b>直接解參考。讀\u003cb>別人的\u003c/b>要先 \u003ccode>task_lock()\u003c/code>，而且要檢查 \u003ccode>nsproxy\u003c/code> 是不是 NULL（那個 task 正在結束）。只有 task 自己可以改自己的 \u003ccode>nsproxy\u003c/code> 指標。寫新程式時，不要拿 \u003ccode>current-&gt;nsproxy\u003c/code> 當成「這個物件所屬的 namespace」：例如封包或 socket 的 net namespace 要從 \u003ccode>sock_net()\u003c/code>、\u003ccode>dev_net()\u003c/code> 拿，因為軟中斷裡的 \u003ccode>current\u003c/code> 是無關的 task。\u003c/p>","limit":null,"title":null},{"type":"conclude","html":"\u003cb>手法：把「一組很少變的全域指標」放進一個有引用計數的小物件\u003c/b>，大多數 fork 只加一次計數。","proof":"\u003ccode>apps/ch23-lab\u003c/code> 的 \u003ccode>ns\u003c/code> 項目：clone 帶四個 \u003ccode>CLONE_NEW*\u003c/code> 後，父子的 \u003ccode>/proc/&lt;pid&gt;/ns/\u003c/code> 裡 pid、mnt、uts、net 的號碼不同，ipc、user、cgroup 相同。","cite":[{"file":"include/linux/nsproxy.h","abs":"/Volumes/LinuxSrc/linux/include/linux/nsproxy.h","has":"The nsproxy is shared by tasks which share all namespaces.","line":28,"approx":null}]}]},{"title":"讓沒要求隔離的 fork 幾乎不花成本","goal":"\u003ccode>fork()\u003c/code> 一般情況只多一次引用計數，要隔離時才配置東西。","problem":"每次 \u003ccode>fork()\u003c/code>、每個新 thread 都會走到這裡。絕大多數不要新 namespace。要的時候又可能一次要好幾種，任何一種失敗都得把前面的收回來。","lead":null,"blocks":[{"type":"p","html":"入口是 \u003ccode>copy_process()\u003c/code> 呼叫的 \u003ccode>copy_namespaces()\u003c/code>："},{"type":"code","file":"kernel/nsproxy.c","abs":"/Volumes/LinuxSrc/linux/kernel/nsproxy.c","title":"copy_namespaces()（前半）","start":169,"end":205,"lines":[{"n":169,"t":"int copy_namespaces(u64 flags, struct task_struct *tsk)","off":false},{"n":170,"t":"{","off":false},{"n":171,"t":"    struct nsproxy *old_ns = tsk->nsproxy;","off":false},{"n":172,"t":"    struct user_namespace *user_ns = task_cred_xxx(tsk, user_ns);","off":false,"k":"uns","refs":[],"state":null},{"n":173,"t":"    struct nsproxy *new_ns;","off":false},{"n":174,"t":"","off":false},{"n":175,"t":"    if (likely(!(flags & (CLONE_NS_ALL & ~CLONE_NEWUSER)))) {","off":false,"k":"fast","refs":[],"state":null},{"n":176,"t":"        if ((flags & CLONE_VM) ||","off":false},{"n":177,"t":"            likely(old_ns->time_ns_for_children == old_ns->time_ns)) {","off":false},{"n":178,"t":"            get_nsproxy(old_ns);","off":false,"k":"share","refs":[],"state":null},{"n":179,"t":"            return 0;","off":false},{"n":180,"t":"        }","off":false},{"n":181,"t":"    } else if (!ns_capable(user_ns, CAP_SYS_ADMIN))","off":false,"k":"perm","refs":[],"state":null},{"n":182,"t":"        return -EPERM;","off":false}],"focus":{"uns":172,"fast":175,"share":178,"perm":181},"note":null},{"type":"p","html":"快路徑：除了 \u003ccode>CLONE_NEWUSER\u003c/code> 以外的 \u003ccode>CLONE_NEW*\u003c/code> 都沒給，就 \u003ccode>get_nsproxy()\u003c/code> 回傳。（另一個條件是 time namespace 沒有待生效的變更，或這次是共用記憶體的 thread。）"},{"type":"p","html":"要建新的 namespace 需要 \u003ccode>CAP_SYS_ADMIN\u003c/code>。注意檢查的對象是\u003cb>子行程\u003c/b> cred 的 user namespace。\u003ccode>copy_process()\u003c/code> 先做 \u003ccode>copy_creds()\u003c/code>，帶 \u003ccode>CLONE_NEWUSER\u003c/code> 時子行程已經在新的 user namespace 裡。所以一般使用者可以用一次 \u003ccode>clone(CLONE_NEWUSER | CLONE_NEWNET | …)\u003c/code> 通過這個檢查。"},{"type":"p","html":"需要配置時，\u003ccode>create_new_namespaces()\u003c/code> 對每一種呼叫自己的 \u003ccode>copy_*()\u003c/code>："},{"type":"code","file":"kernel/nsproxy.c","abs":"/Volumes/LinuxSrc/linux/kernel/nsproxy.c","title":"create_new_namespaces()（節錄）","start":88,"end":163,"lines":[{"n":99,"t":"    new_nsp->mnt_ns = copy_mnt_ns(flags, tsk->nsproxy->mnt_ns,","off":false,"k":"mnt","refs":[],"state":null},{"n":100,"t":"                      user_ns, new_fs);","off":false},{"n":101,"t":"    if (IS_ERR(new_nsp->mnt_ns)) {","off":false},{"n":102,"t":"        err = PTR_ERR(new_nsp->mnt_ns);","off":false},{"n":103,"t":"        goto out_ns;","off":false},{"n":104,"t":"    }","off":false},{"n":105,"t":"","off":false},{"n":106,"t":"    new_nsp->uts_ns = copy_utsname(flags, user_ns, tsk->nsproxy->uts_ns);","off":false,"k":"uts","refs":[],"state":null},{"n":107,"t":"    if (IS_ERR(new_nsp->uts_ns)) {","off":false},{"n":108,"t":"        err = PTR_ERR(new_nsp->uts_ns);","off":false},{"n":109,"t":"        goto out_uts;","off":false},{"n":110,"t":"    }","off":false},{"n":111,"t":"","off":false},{"n":112,"t":"    new_nsp->ipc_ns = copy_ipcs(flags, user_ns, tsk->nsproxy->ipc_ns);","off":false},{"n":113,"t":"    if (IS_ERR(new_nsp->ipc_ns)) {","off":false},{"n":114,"t":"        err = PTR_ERR(new_nsp->ipc_ns);","off":false},{"n":115,"t":"        goto out_ipc;","off":false},{"n":116,"t":"    }","off":false},{"n":117,"t":"","off":false},{"n":118,"t":"    new_nsp->pid_ns_for_children =","off":false},{"n":119,"t":"        copy_pid_ns(flags, user_ns, tsk->nsproxy->pid_ns_for_children);","off":false,"k":"pid","refs":[],"state":null},{"n":120,"t":"    if (IS_ERR(new_nsp->pid_ns_for_children)) {","off":false},{"n":121,"t":"        err = PTR_ERR(new_nsp->pid_ns_for_children);","off":false},{"n":122,"t":"        goto out_pid;","off":false}],"focus":{"mnt":99,"uts":106,"pid":119},"note":null},{"type":"p","html":"每個 \u003ccode>copy_*()\u003c/code> 的約定相同：沒有對應的 flag，就把舊的引用計數加一回傳；有 flag，就建一個新的。失敗時跳到一串倒序的 label，只放掉已經拿到的部分。"},{"type":"fig","fig":{"type":"flow","id":"u","title":"失敗時倒著退","nodes":[{"id":"a","label":"copy_mnt_ns","kind":"code","col":1,"row":1},{"id":"b","label":"copy_utsname","kind":"code","col":2,"row":1},{"id":"c","label":"copy_ipcs","kind":"code","col":3,"row":1},{"id":"d","label":"copy_pid_ns","kind":"code","col":4,"row":1},{"id":"x","label":"put_mnt_ns","kind":"bad","col":1,"row":2},{"id":"y","label":"put_uts_ns","kind":"bad","col":2,"row":2},{"id":"z","label":"put_ipc_ns","kind":"bad","col":3,"row":2}],"edges":[{"from":"a","to":"b","kind":"call"},{"from":"b","to":"c","kind":"call"},{"from":"c","to":"d","kind":"call"},{"from":"d","to":"z","kind":"drop","label":"失敗","route":"vh"},{"from":"z","to":"y","kind":"back"},{"from":"y","to":"x","kind":"back"}],"caption":"後面還有 cgroup、net、time，規則一樣。"}},{"type":"conclude","html":"\u003cb>手法：建構多個子物件時，每個都提供「共用舊的或建新的」同一種介面\u003c/b>，錯誤路徑就是倒序的 \u003ccode>put\u003c/code>。","proof":"\u003ccode>verify/ch23-ns-b3\u003c/code>：flags=\u003ccode>0x64020000\u003c/code> 時 \u003ccode>mnt_ns\u003c/code>、\u003ccode>uts_ns\u003c/code>、\u003ccode>pid_ns_for_children\u003c/code>、\u003ccode>net_ns\u003c/code> 是新指標，\u003ccode>ipc_ns\u003c/code>、\u003ccode>cgroup_ns\u003c/code> 和父行程相同。"}]},{"title":"讓同一個行程在每一層都有號碼","goal":"新 PID namespace 裡的第一個行程看到自己是 1，外層仍能用另一個號碼管它。","problem":"其他 namespace 是「換一份」就好。PID 不行：主機必須看得到容器裡的行程，才能送訊號、看 \u003ccode>/proc\u003c/code>。一個行程要同時有好幾個號碼。","lead":null,"blocks":[{"type":"p","html":"PID namespace 是一棵樹，子層的行程在每個祖先層都有號碼。\u003ccode>struct pid\u003c/code> 尾端是一個變長陣列，一層一格："},{"type":"code","file":"include/linux/pid.h","abs":"/Volumes/LinuxSrc/linux/include/linux/pid.h","title":"struct upid","start":56,"end":59,"lines":[{"n":56,"t":"struct upid {","off":false},{"n":57,"t":"    int nr;","off":false,"k":"nr","refs":[],"state":null},{"n":58,"t":"    struct pid_namespace *ns;","off":false,"k":"ns","refs":[],"state":null},{"n":59,"t":"};","off":false}],"focus":{"nr":57,"ns":58},"note":null},{"type":"code","file":"include/linux/pid.h","abs":"/Volumes/LinuxSrc/linux/include/linux/pid.h","title":"struct pid","start":61,"end":78,"lines":[{"n":61,"t":"struct pid {","off":false},{"n":62,"t":"    refcount_t count;","off":false},{"n":63,"t":"    unsigned int level;","off":false,"k":"lv","refs":[],"state":null},{"n":64,"t":"    spinlock_t lock;","off":false},{"n":65,"t":"    struct {","off":false},{"n":66,"t":"        u64 ino;","off":false},{"n":67,"t":"        struct rhash_head pidfs_hash;","off":false},{"n":68,"t":"        struct dentry *stashed;","off":false},{"n":69,"t":"        struct pidfs_attr *attr;","off":false},{"n":70,"t":"    };","off":false},{"n":71,"t":"    /* lists of tasks that use this pid */","off":false},{"n":72,"t":"    struct hlist_head tasks[PIDTYPE_MAX];","off":false,"k":"tasks","refs":[],"state":null},{"n":73,"t":"    struct hlist_head inodes;","off":false},{"n":74,"t":"    /* wait queue for pidfd notifications */","off":false},{"n":75,"t":"    wait_queue_head_t wait_pidfd;","off":false},{"n":76,"t":"    struct rcu_head rcu;","off":false},{"n":77,"t":"    struct upid numbers[];","off":false,"k":"nums","refs":["n0","n1"],"state":null},{"n":78,"t":"};","off":false}],"focus":{"lv":63,"tasks":72,"nums":77},"note":null},{"type":"p","html":"\u003ccode>alloc_pid()\u003c/code> 從最深的那一層往上走，每一層用那一層自己的 IDR（\u003ca href=\"../02-data-structures/index.html\">Ch2\u003c/a> 的整數到指標的對照表）配一個號碼："},{"type":"code","file":"kernel/pid.c","abs":"/Volumes/LinuxSrc/linux/kernel/pid.c","title":"alloc_pid()（節錄：配號迴圈）","start":159,"end":361,"lines":[{"n":236,"t":"    for (tmp = ns, i = ns->level; i >= 0;) {","off":false,"k":"loop","refs":[],"state":null},{"n":237,"t":"        int tid = set_tid[ns->level - i];","off":false},{"n":238,"t":"","off":false},{"gap":10},{"n":249,"t":"        } else {","off":false},{"n":250,"t":"            int pid_min = 1;","off":false},{"n":251,"t":"            /*","off":false},{"n":252,"t":"             * init really needs pid 1, but after reaching the","off":false},{"n":253,"t":"             * maximum wrap back to RESERVED_PIDS","off":false},{"n":254,"t":"             */","off":false},{"n":255,"t":"            if (idr_get_cursor(&tmp->idr) > RESERVED_PIDS)","off":false},{"n":256,"t":"                pid_min = RESERVED_PIDS;","off":false},{"n":257,"t":"","off":false},{"n":258,"t":"            /*","off":false},{"n":259,"t":"             * Store a null pointer so find_pid_ns does not find","off":false},{"n":260,"t":"             * a partially initialized PID (see below).","off":false},{"n":261,"t":"             */","off":false},{"n":262,"t":"            nr = idr_alloc_cyclic(&tmp->idr, NULL, pid_min,","off":false,"k":"alloc","refs":[],"state":null},{"n":263,"t":"                          pid_max[ns->level - i], GFP_ATOMIC);","off":false},{"n":264,"t":"            if (nr == -ENOSPC)","off":false},{"n":265,"t":"                nr = -EAGAIN;","off":false},{"n":266,"t":"        }","off":false},{"n":267,"t":"","off":false},{"gap":24},{"n":292,"t":"        }","off":false},{"n":293,"t":"","off":false},{"n":294,"t":"        pid->numbers[i].nr = nr;","off":false,"k":"set","refs":["n1"],"state":null},{"n":295,"t":"        pid->numbers[i].ns = tmp;","off":false},{"n":296,"t":"        i--;","off":false},{"n":297,"t":"        retried_preload = false;","off":false},{"n":298,"t":"","off":false},{"n":299,"t":"        /*","off":false},{"n":300,"t":"         * PID 1 (init) must be created first.","off":false},{"n":301,"t":"         */","off":false},{"n":302,"t":"        if (!READ_ONCE(tmp->child_reaper) && nr != 1) {","off":false,"k":"one","refs":[],"state":null},{"n":303,"t":"            retval = -EINVAL;","off":false},{"n":304,"t":"            goto out_free;","off":false},{"n":305,"t":"        }","off":false},{"n":306,"t":"","off":false},{"n":307,"t":"        tmp = tmp->parent;","off":false}],"focus":{"loop":236,"alloc":262,"set":294,"one":302},"note":null},{"type":"fig","fig":{"type":"memory","id":"pid","title":"新 namespace 第一個行程的 struct pid","regions":[{"id":"hd","label":"level=1 等欄位","w":5,"cls":"info"},{"id":"n0","label":"numbers[0]","sub":"nr=主機的號碼","w":3,"cls":"meta"},{"id":"n1","label":"numbers[1]","sub":"nr=1, ns=新的","w":3,"cls":"hot"}],"ptrs":[{"id":"p","label":"numbers[]","at":"n0"}],"caption":"陣列長度是 level+1。每一層有自己的 slab cache，大小剛好。"}},{"type":"p","html":"\u003ccode>child_reaper\u003c/code> 還沒設定的 namespace 只接受號碼 1：第一個進去的行程一定是它的 init。查號碼時走反方向，\u003ccode>pid_nr_ns(pid, ns)\u003c/code> 拿 \u003ccode>numbers[ns-&gt;level]\u003c/code>，而且要 \u003ccode>upid-&gt;ns == ns\u003c/code> 才算數，否則回 0（你看不到它）。"},{"type":"p","html":"所以一個行程「在」哪個 PID namespace，是由它的 \u003ccode>struct pid\u003c/code> 最深那一層決定："},{"type":"code","file":"kernel/pid.c","abs":"/Volumes/LinuxSrc/linux/kernel/pid.c","title":"struct pid_namespace *task_active_pid_ns(struct task_struct *tsk)","start":577,"end":580,"lines":[{"n":577,"t":"struct pid_namespace *task_active_pid_ns(struct task_struct *tsk)","off":false},{"n":578,"t":"{","off":false},{"n":579,"t":"    return ns_of_pid(task_pid(tsk));","off":false,"k":"a","refs":[],"state":null},{"n":580,"t":"}","off":false}],"focus":{"a":579},"note":null},{"type":"p","html":"PID 在建立時就定了，之後改不了。因此 \u003ccode>unshare(CLONE_NEWPID)\u003c/code> 只改 \u003ccode>pid_ns_for_children\u003c/code>：呼叫者的號碼不變，\u003cb>下一個 fork 出來的子行程\u003c/b>才是新 namespace 的 1 號。"},{"type":"conclude","html":"\u003cb>手法：一個物件要在多個層級有不同名字時，把各層名字放在物件尾端的陣列\u003c/b>，用層級當索引，查詢是 O(1)。","proof":"\u003ccode>verify/ch23-ns-b3\u003c/code>：\u003ccode>level=1\u003c/code>、\u003ccode>numbers[1].nr=1\u003c/code>、\u003ccode>numbers[0].nr\u003c/code> 大於 1。\u003ccode>pidns\u003c/code> 項目：\u003ccode>unshare(NEWPID)\u003c/code> 前後 \u003ccode>getpid\u003c/code> 都是同一個值，\u003ccode>ns/pid\u003c/code> 不變、\u003ccode>ns/pid_for_children\u003c/code> 換新，下一個子行程 \u003ccode>getpid=1\u003c/code>。"}]},{"title":"讓容器的 init 一死，裡面全部跟著消失","goal":"不留下沒人收屍、也沒人管得到的行程。","problem":"init 負責收養孤兒。一個 PID namespace 的 init 死了，裡面的行程沒有地方可以掛。另一方面，容器裡的程式不能隨手把自己的 init 殺掉。","lead":null,"blocks":[{"type":"p","html":"第二件事靠 \u003ccode>SIGNAL_UNKILLABLE\u003c/code>。\u003ccode>copy_process()\u003c/code> 發現新行程是某個 namespace 的第一號時，記下 \u003ccode>child_reaper\u003c/code> 並設這個旗標："},{"type":"code","file":"kernel/fork.c","abs":"/Volumes/LinuxSrc/linux/kernel/fork.c","title":"copy_process()（節錄）","start":2013,"end":2678,"lines":[{"n":2536,"t":"            if (is_child_reaper(pid)) {","off":false},{"n":2537,"t":"                struct pid_namespace *ns = ns_of_pid(pid);","off":false},{"n":2538,"t":"","off":false},{"n":2539,"t":"                ASSERT_EXCLUSIVE_WRITER(ns->child_reaper);","off":false},{"n":2540,"t":"                WRITE_ONCE(ns->child_reaper, p);","off":false,"k":"w","refs":[],"state":null},{"n":2541,"t":"                p->signal->flags |= SIGNAL_UNKILLABLE;","off":false,"k":"f","refs":[],"state":null}],"focus":{"w":2540,"f":2541},"note":null},{"type":"p","html":"訊號層看到這個旗標，就丟掉「還是預設處理方式」的訊號。例外是從祖先 namespace 來的 \u003ccode>SIGKILL\u003c/code> 和 \u003ccode>SIGSTOP\u003c/code>（程式裡的 \u003ccode>force\u003c/code>）："},{"type":"code","file":"kernel/signal.c","abs":"/Volumes/LinuxSrc/linux/kernel/signal.c","title":"static bool sig_task_ignored(struct task_struct *t, int sig, bool force)","start":84,"end":104,"lines":[{"n":84,"t":"static bool sig_task_ignored(struct task_struct *t, int sig, bool force)","off":false},{"n":85,"t":"{","off":false},{"n":86,"t":"    void __user *handler;","off":false},{"n":87,"t":"","off":false},{"n":88,"t":"    handler = sig_handler(t, sig);","off":false},{"n":89,"t":"","off":false},{"n":90,"t":"    /* SIGKILL and SIGSTOP may not be sent to the global init */","off":false},{"n":91,"t":"    if (unlikely(is_global_init(t) && sig_kernel_only(sig)))","off":false,"k":"g","refs":[],"state":null},{"n":92,"t":"        return true;","off":false},{"n":93,"t":"","off":false},{"n":94,"t":"    if (unlikely(t->signal->flags & SIGNAL_UNKILLABLE) &&","off":false,"k":"u","refs":[],"state":null},{"n":95,"t":"        handler == SIG_DFL && !(force && sig_kernel_only(sig)))","off":false,"k":"h","refs":[],"state":null},{"n":96,"t":"        return true;","off":false},{"n":97,"t":"","off":false},{"n":98,"t":"    /* Only allow kernel generated signals to this kthread */","off":false},{"n":99,"t":"    if (unlikely((t->flags & PF_KTHREAD) &&","off":false},{"n":100,"t":"             (handler == SIG_KTHREAD_KERNEL) && !force))","off":false},{"n":101,"t":"        return true;","off":false},{"n":102,"t":"","off":false},{"n":103,"t":"    return sig_handler_ignored(handler, sig);","off":false},{"n":104,"t":"}","off":false}],"focus":{"g":91,"u":94,"h":95},"note":null},{"type":"p","html":"所以容器裡 \u003ccode>kill(1, SIGKILL)\u003c/code> 回傳成功，但什麼事都不發生。主機對同一個行程 \u003ccode>kill -9\u003c/code> 則有效。"},{"type":"p","html":"init 真的結束時，\u003ccode>find_child_reaper()\u003c/code> 找不到同一個 thread group 裡的接班人，就呼叫 \u003ccode>zap_pid_ns_processes()\u003c/code>："},{"type":"code","file":"kernel/pid_namespace.c","abs":"/Volumes/LinuxSrc/linux/kernel/pid_namespace.c","title":"zap_pid_ns_processes()（節錄）","start":192,"end":284,"lines":[{"n":201,"t":"    disable_pid_allocation(pid_ns);","off":false,"k":"d","refs":[],"state":null},{"n":202,"t":"","off":false},{"n":203,"t":"    /*","off":false},{"gap":7},{"n":211,"t":"","off":false},{"n":212,"t":"    /*","off":false},{"n":213,"t":"     * The last thread in the cgroup-init thread group is terminating.","off":false},{"n":214,"t":"     * Find remaining pid_ts in the namespace, signal and wait for them","off":false},{"n":215,"t":"     * to exit.","off":false},{"n":216,"t":"     *","off":false},{"n":217,"t":"     * Note:  This signals each threads in the namespace - even those that","off":false},{"n":218,"t":"     *       belong to the same thread group, To avoid this, we would have","off":false},{"n":219,"t":"     *       to walk the entire tasklist looking a processes in this","off":false},{"n":220,"t":"     *       namespace, but that could be unnecessarily expensive if the","off":false},{"n":221,"t":"     *       pid namespace has just a few processes. Or we need to","off":false},{"n":222,"t":"     *       maintain a tasklist for each pid namespace.","off":false},{"n":223,"t":"     *","off":false},{"n":224,"t":"     */","off":false},{"n":225,"t":"    rcu_read_lock();","off":false},{"n":226,"t":"    read_lock(&tasklist_lock);","off":false},{"n":227,"t":"    nr = 2;","off":false},{"n":228,"t":"    idr_for_each_entry_continue(&pid_ns->idr, pid, nr) {","off":false},{"n":229,"t":"        task = pid_task(pid, PIDTYPE_PID);","off":false},{"n":230,"t":"        if (task && !__fatal_signal_pending(task))","off":false},{"n":231,"t":"            group_send_sig_info(SIGKILL, SEND_SIG_PRIV, task, PIDTYPE_MAX);","off":false,"k":"k","refs":[],"state":null},{"n":232,"t":"    }","off":false},{"n":233,"t":"    read_unlock(&tasklist_lock);","off":false},{"n":234,"t":"    rcu_read_unlock();","off":false},{"n":235,"t":"","off":false},{"n":236,"t":"    /*","off":false},{"n":237,"t":"     * Reap the EXIT_ZOMBIE children we had before we ignored SIGCHLD.","off":false},{"n":238,"t":"     * kernel_wait4() will also block until our children traced from the","off":false},{"n":239,"t":"     * parent namespace are detached and become EXIT_DEAD.","off":false},{"n":240,"t":"     */","off":false},{"n":241,"t":"    /* Task work must not busy-loop the reaper, see signal_pending(). */","off":false},{"n":242,"t":"    guard(no_notify_signal)();","off":false},{"n":243,"t":"    do {","off":false},{"n":244,"t":"        clear_thread_flag(TIF_SIGPENDING);","off":false},{"n":245,"t":"        rc = kernel_wait4(-1, NULL, __WALL, NULL);","off":false,"k":"w","refs":[],"state":null},{"n":246,"t":"    } while (rc != -ECHILD);","off":false}],"focus":{"d":201,"k":231,"w":245},"note":null},{"type":"p","html":"順序很重要：\u003cb>先禁止再配 PID\u003c/b>，再掃一遍送 \u003ccode>SIGKILL\u003c/code>，最後收屍並等計數歸零。先掃後禁的話，掃描期間 fork 出來的行程會漏掉。\u003ccode>copy_process()\u003c/code> 那一端也有對應檢查：拿到 \u003ccode>tasklist_lock\u003c/code> 後發現 \u003ccode>PIDNS_ADDING\u003c/code> 已經清掉，就讓 fork 失敗。"},{"type":"aside","kind":"deep","html":"\u003cp>fork 失敗回的是 \u003ccode>ENOMEM\u003c/code>，不是比較貼切的錯誤碼。原始碼註解說這是長年的行為，也寫在文件裡，改不了。這是「使用者看得到的錯誤碼屬於 ABI」的例子。\u003c/p>","limit":null,"title":null},{"type":"conclude","html":"\u003cb>手法：拆除一群物件時，先關入口，再清現有成員，最後等計數歸零\u003c/b>。","proof":"\u003ccode>verify/ch23-pidns-b3\u003c/code>：進 \u003ccode>zap_pid_ns_processes\u003c/code> 時 \u003ccode>level=1 pids=3\u003c/code>。\u003ccode>pidns\u003c/code> 項目：忽略 SIGTERM、睡 100 秒的孫行程在 init 結束後立刻消失，之後的 fork 回 \u003ccode>ENOMEM\u003c/code>。","cite":[{"file":"kernel/pid_namespace.c","abs":"/Volumes/LinuxSrc/linux/kernel/pid_namespace.c","has":"disable_pid_allocation(pid_ns);","line":201,"approx":null}]}]},{"title":"讓執行中的行程也能換世界","goal":"不必 fork 就能脫離或加入 namespace，失敗時完全不留痕跡。","problem":"\u003ccode>clone()\u003c/code> 改的是還沒跑的新 task，出錯就整個丟掉。\u003ccode>unshare()\u003c/code> 和 \u003ccode>setns()\u003c/code> 改的是正在跑的自己。改到一半失敗，行程就卡在新舊混合的狀態。","lead":null,"blocks":[{"type":"p","html":"兩者都分兩段。第一段把所有要換的東西準備在旁邊，這段可以失敗。第二段只換指標，不會失敗。\u003ccode>setns()\u003c/code> 的主幹："},{"type":"code","file":"kernel/nsproxy.c","abs":"/Volumes/LinuxSrc/linux/kernel/nsproxy.c","title":"SYSCALL_DEFINE2(setns, int, fd, int, flags)","start":575,"end":613,"lines":[{"n":598,"t":"    err = prepare_nsset(flags, &nsset);","off":false,"k":"p","refs":[],"state":null},{"n":599,"t":"    if (err)","off":false},{"n":600,"t":"        goto out;","off":false},{"n":601,"t":"","off":false},{"n":602,"t":"    if (proc_ns_file(fd_file(f)))","off":false},{"n":603,"t":"        err = validate_ns(&nsset, ns);","off":false,"k":"v1","refs":[],"state":null},{"n":604,"t":"    else","off":false},{"n":605,"t":"        err = validate_nsset(&nsset, pidfd_pid(fd_file(f)));","off":false,"k":"v2","refs":[],"state":null},{"n":606,"t":"    if (!err) {","off":false},{"n":607,"t":"        commit_nsset(&nsset);","off":false,"k":"c","refs":[],"state":null},{"n":608,"t":"        perf_event_namespaces(current);","off":false},{"n":609,"t":"    }","off":false},{"n":610,"t":"    put_nsset(&nsset);","off":false}],"focus":{"p":598,"v1":603,"v2":605,"c":607},"note":null},{"type":"p","html":"\u003ccode>fd\u003c/code> 有兩種。\u003ccode>/proc/&lt;pid&gt;/ns/uts\u003c/code> 這種檔案代表一個 namespace；pidfd 代表一個行程，\u003ccode>flags\u003c/code> 指定要跟它共用哪幾種，一次全換。\u003ccode>validate_ns()\u003c/code> 對每一種呼叫該類的 \u003ccode>install\u003c/code>，在那裡做權限檢查，裝進暫時的 \u003ccode>nsset\u003c/code>。"},{"type":"p","html":"最後換指標："},{"type":"code","file":"kernel/nsproxy.c","abs":"/Volumes/LinuxSrc/linux/kernel/nsproxy.c","title":"void switch_task_namespaces(struct task_struct *p, struct nsproxy *new)","start":245,"end":261,"lines":[{"n":245,"t":"void switch_task_namespaces(struct task_struct *p, struct nsproxy *new)","off":false},{"n":246,"t":"{","off":false},{"n":247,"t":"    struct nsproxy *ns;","off":false},{"n":248,"t":"","off":false},{"n":249,"t":"    might_sleep();","off":false},{"n":250,"t":"","off":false},{"n":251,"t":"    if (new)","off":false},{"n":252,"t":"        nsproxy_ns_active_get(new);","off":false},{"n":253,"t":"","off":false},{"n":254,"t":"    task_lock(p);","off":false,"k":"l","refs":[],"state":null},{"n":255,"t":"    ns = p->nsproxy;","off":false},{"n":256,"t":"    p->nsproxy = new;","off":false,"k":"s","refs":[],"state":null},{"n":257,"t":"    task_unlock(p);","off":false},{"n":258,"t":"","off":false},{"n":259,"t":"    if (ns)","off":false},{"n":260,"t":"        put_nsproxy(ns);","off":false,"k":"put","refs":[],"state":null},{"n":261,"t":"}","off":false}],"focus":{"l":254,"s":256,"put":260},"note":null},{"type":"p","html":"鎖只包住指標交換。舊的 \u003ccode>nsproxy\u003c/code> 在鎖外放掉，因為放掉最後一個引用可能牽動卸載整棵掛載樹，會睡眠。"},{"type":"fig","fig":{"type":"flow","id":"two","title":"先準備，全部成功才提交","nodes":[{"id":"pr","label":"prepare_nsset","sub":"複製一份 nsproxy","kind":"code","col":1,"row":1},{"id":"va","label":"validate","sub":"逐類 install","kind":"code","col":2,"row":1},{"id":"co","label":"commit_nsset","sub":"換指標","kind":"ok","col":3,"row":1},{"id":"no","label":"put_nsset","sub":"丟掉暫時物件","kind":"bad","col":2,"row":2}],"edges":[{"from":"pr","to":"va","kind":"call"},{"from":"va","to":"co","kind":"pass"},{"from":"va","to":"no","kind":"drop","label":"任一失敗"}]}},{"type":"conclude","html":"\u003cb>手法：改自己的狀態時分成「可能失敗的準備」和「不會失敗的提交」\u003c/b>。","proof":"\u003ccode>verify/ch23-ns-b3\u003c/code>：\u003ccode>switch_task_namespaces ← commit_nsset ← __do_sys_setns\u003c/code>，只有 \u003ccode>uts_ns\u003c/code> 換了，\u003ccode>net_ns\u003c/code>、\u003ccode>mnt_ns\u003c/code> 不變，主機名稱從 \u003ccode>(none)\u003c/code> 變成 \u003ccode>box\u003c/code>。"}]}],"minutes":14,"prev":null,"nextCh":{"n":2,"title":"掛載表和網路 stack 各一份","href":"02-mount-net.html","ready":true},"toc":[{"n":1,"title":"換一組指標，就換一個世界","href":"01-nsproxy.html"},{"n":2,"title":"掛載表和網路 stack 各一份","href":"02-mount-net.html"},{"n":3,"title":"在自己的世界裡當 root","href":"03-userns.html"},{"n":4,"title":"把行程分組，讓控制器掛上去","href":"04-cgroup.html"},{"n":5,"title":"限制能用多少 CPU 和記憶體","href":"05-cpu-memory.html"},{"n":6,"title":"把零件組成一個容器","href":"06-container.html"}],"meta":{"branch":"HEAD","commit":"87b69755cfd3","sha":"87b69755cfd30f028f8f8822a7f1ea88036f7d88","dirty":[],"generated":"2026-12-25 18:38","config":{"path":"/Users/robert/Desktop/linux-tutor/builds/b3/.config","hash":"11bfbc94145caa1a"},"files":["include/linux/nsproxy.h","kernel/nsproxy.c","include/linux/pid.h","kernel/pid.c","kernel/fork.c","kernel/signal.c","kernel/pid_namespace.c"],"variant":"Linux 7.4（87b69755cfd3），arm64，build B3：CGROUPS、MEMCG、CFS_BANDWIDTH、USER_NS、NET_NS、OVERLAY_FS、SECCOMP_FILTER 開；MEMCG_V1 沒開；PREEMPT=y；HZ=250","root":"/Volumes/LinuxSrc/linux"}};
+const D = {"v":1,"kind":"chapter","nav":{"prev":{"title":"Ch22 io_uring 與非同步 I/O","href":"../22-io-uring/index.html"},"next":{"title":"Ch24 虛擬化：KVM 與 virtio","href":"../24-kvm-virtio/index.html"},"viz":[{"title":"cgroup 記憶體上限：先建立畫面","href":"../../codeviz/23-cgroup-namespace/intro.html"},{"title":"一頁記憶體怎麼記到 cgroup 帳上","href":"../../codeviz/23-cgroup-namespace/overview.html"},{"title":"一次記帳超過 memory.max：回收、重試、memcg OOM","href":"../../codeviz/23-cgroup-namespace/charge.html"}]},"lab":null,"series":{"title":"Ch23 cgroup、namespace 與容器","subtitle":"kernel 裡沒有 container，只有幾個各自獨立的機制","count":6},"n":1,"title":"換一組指標，就換一個世界","predict":{"q":"父行程裡 PID 是 207 的子行程，在新的 PID namespace 裡是 1。kernel 要怎麼讓同一個行程有兩個號碼？","a":"一個 struct pid 裡放一個陣列，每一層 PID namespace 一格。誰來問，就回誰那一層的號碼。"},"goal":"讓一個子行程看到自己的主機名稱和自己的 PID 1，而系統其他部分不受影響。","done":"你能說出一個行程的各種 namespace 記在哪裡，clone、unshare、setns 各改了什麼，以及 PID namespace 為什麼跟別種不一樣。","question":null,"recall":null,"next":"子行程的 \u003ccode>/proc/net/dev\u003c/code> 只剩一個介面，它掛的 tmpfs 父行程看不到。下回看掛載表和網路 stack 是怎麼複製一份的，以及什麼時候隔離沒有你想的那麼乾淨。","verify":"\u003cp>跑 \u003ccode>apps/ch23-lab/run.sh ns pidns\u003c/code>。重點輸出：\u003c/p>\u003cpre>child : getpid=1 getppid=0 hostname=box\nchild : interfaces in /proc/net/dev=1\nparent: hostname=(none) /tmp/only-in-child: ENOENT\nparent: setns(uts)=ok hostname=box\nfirst child: kill(1, SIGKILL) from inside=ok\nfirst child: still alive, now exits\nparent: fork after init died=ENOMEM\u003c/pre>\u003cp>子行程有自己的主機名稱和 PID 1，父行程的主機名稱沒變。\u003ccode>getppid=0\u003c/code> 是因為父行程在新 PID namespace 裡沒有號碼。\u003c/p>","verifyFig":null,"sections":[{"title":"找出容器在 kernel 裡是什麼","goal":"知道要到哪些結構裡找「這個行程看到的世界」。","problem":"課本用虛擬機講隔離：每個客戶機有自己的 kernel。容器沒有自己的 kernel。那麼「這個容器」在 kernel 裡是哪個結構？","lead":null,"blocks":[{"type":"p","html":"答案是\u003cb>沒有這個結構\u003c/b>。kernel 只提供幾種互相獨立的「名稱空間」(namespace)。一個 namespace 是某一類全域名稱的一份獨立版本，例如主機名稱、掛載表、網路介面、PID。行程指到哪一份，就看到哪一份。指標大多集中在 \u003ccode>struct nsproxy\u003c/code>："},{"type":"code","file":"include/linux/nsproxy.h","abs":"/Volumes/LinuxSrc/linux/include/linux/nsproxy.h","title":"struct nsproxy","start":32,"end":42,"lines":[{"n":32,"t":"struct nsproxy {","off":false},{"n":33,"t":"    refcount_t count;","off":false,"k":"cnt","refs":[],"state":null},{"n":34,"t":"    struct uts_namespace *uts_ns;","off":false,"k":"uts","refs":["t-uts"],"state":null},{"n":35,"t":"    struct ipc_namespace *ipc_ns;","off":false,"k":"ipc","refs":["t-ipc"],"state":null},{"n":36,"t":"    struct mnt_namespace *mnt_ns;","off":false,"k":"mnt","refs":["t-mnt"],"state":null},{"n":37,"t":"    struct pid_namespace *pid_ns_for_children;","off":false,"k":"pid","refs":["t-pid"],"state":null},{"n":38,"t":"    struct net          *net_ns;","off":false,"k":"net","refs":["t-net"],"state":null},{"n":39,"t":"    struct time_namespace *time_ns;","off":false},{"n":40,"t":"    struct time_namespace *time_ns_for_children;","off":false},{"n":41,"t":"    struct cgroup_namespace *cgroup_ns;","off":false,"k":"cg","refs":["t-cg"],"state":null},{"n":42,"t":"};","off":false}],"focus":{"uts":34,"ipc":35,"mnt":36,"pid":37,"net":38,"cg":41,"cnt":33},"note":null},{"type":"p","html":"\u003ccode>task_struct\u003c/code> 只有一個指標 \u003ccode>nsproxy\u003c/code>。所有 namespace 都相同的 task 共用同一個 \u003ccode>nsproxy\u003c/code>，\u003ccode>count\u003c/code> 記有幾個 task 在用。只要有一種要換，就複製一份新的 \u003ccode>nsproxy\u003c/code>。"},{"type":"p","html":"下圖的 A、B 沒有要求隔離，C 只換了主機名稱。看 C 的 IPC 指標指到哪裡："},{"type":"fig","fig":{"type":"tree","id":"ref","title":"只換一種，其餘照樣共用","alt":"A 和 B 指到同一個 nsproxy，計數是 2。C 換了主機名稱，所以有自己的 nsproxy，但它的 IPC 指標仍指到和 A、B 相同的那一份","width":390,"height":290,"legend":"藍色是 C 和替它新建的東西，綠色是兩邊共用的。只畫主機名稱和 IPC 兩種指標，nsproxy 裡其他種類規則相同。","items":{"h1":{"shape":"text","x":42,"y":16,"label":"行程","size":14},"h2":{"shape":"text","x":170,"y":16,"label":"nsproxy","size":14},"h3":{"shape":"text","x":324,"y":16,"label":"namespace","size":14},"a":{"shape":"box","x":42,"y":60,"w":60,"h":40,"label":"A"},"b":{"shape":"box","x":42,"y":120,"w":60,"h":40,"label":"B"},"c":{"shape":"box","x":42,"y":226,"w":60,"h":40,"label":"C","tone":"accent"},"x":{"shape":"box","x":170,"y":90,"w":100,"h":52,"label":"甲","sub":"count = 2"},"y":{"shape":"box","x":170,"y":226,"w":100,"h":52,"label":"乙","sub":"count = 1","tone":"accent"},"u1":{"shape":"box","x":324,"y":60,"w":116,"h":48,"label":"主機名稱","sub":"原本的"},"i":{"shape":"box","x":324,"y":158,"w":116,"h":48,"label":"IPC","sub":"甲、乙都指到它","tone":"ok"},"u2":{"shape":"box","x":324,"y":256,"w":116,"h":48,"label":"主機名稱","sub":"C 新建的","tone":"accent"}},"edges":{"e1":{"from":"a","to":"x"},"e2":{"from":"b","to":"x"},"e3":{"from":"c","to":"y"},"e4":{"from":"x","to":"u1"},"e5":{"from":"x","to":"i"},"e6":{"from":"y","to":"i"},"e7":{"from":"y","to":"u2"}},"hot":["e5","e6"]}},{"type":"p","html":"C 多了一個 \u003ccode>nsproxy\u003c/code>，裡面只有主機名稱那一格不同。所以 C 和 A、B 的主機名稱互不影響，System V IPC 仍然互通。"},{"type":"p","html":"有兩個例外，寫 kernel 程式時常踩到：\u003cb>user namespace 在 \u003ccode>struct cred\u003c/code>\u003c/b>（第 3 回），\u003cb>自己所在的 PID namespace 不在 \u003ccode>nsproxy\u003c/code>\u003c/b>，\u003ccode>nsproxy\u003c/code> 記的只是「子行程要用哪一個」。"},{"type":"fig","fig":{"type":"table","id":"t","title":"八種 namespace 記在哪裡","cols":["種類","隔離什麼","取得方式"],"rows":[{"id":"t-uts","cells":["UTS","主機名稱、domain name","\u003ccode>nsproxy-&gt;uts_ns\u003c/code>"]},{"id":"t-ipc","cells":["IPC","System V IPC、POSIX message queue","\u003ccode>nsproxy-&gt;ipc_ns\u003c/code>"]},{"id":"t-mnt","cells":["mount","掛載表","\u003ccode>nsproxy-&gt;mnt_ns\u003c/code>"]},{"id":"t-net","cells":["network","網路介面、路由、socket 表","\u003ccode>nsproxy-&gt;net_ns\u003c/code>"]},{"id":"t-cg","cells":["cgroup","看到的 cgroup 樹根","\u003ccode>nsproxy-&gt;cgroup_ns\u003c/code>"]},{"id":"t-time","cells":["time","monotonic 與 boottime 的偏移","\u003ccode>nsproxy-&gt;time_ns\u003c/code>"]},{"id":"t-pid","cells":["PID","行程號碼","自己的：\u003ccode>task_active_pid_ns()\u003c/code>；子行程的：\u003ccode>nsproxy-&gt;pid_ns_for_children\u003c/code>"],"cls":"hot"},{"id":"t-user","cells":["user","uid、gid、capability","\u003ccode>cred-&gt;user_ns\u003c/code>"],"cls":"hot"}]}},{"type":"aside","kind":"note","html":"\u003cp>讀 \u003ccode>nsproxy\u003c/code> 的鎖規則寫在同一個 header 的註解裡。讀\u003cb>自己的\u003c/b>直接解參考。讀\u003cb>別人的\u003c/b>要先 \u003ccode>task_lock()\u003c/code>，而且要檢查 \u003ccode>nsproxy\u003c/code> 是不是 NULL（那個 task 正在結束）。只有 task 自己可以改自己的 \u003ccode>nsproxy\u003c/code> 指標。寫新程式時，不要拿 \u003ccode>current-&gt;nsproxy\u003c/code> 當成「這個物件所屬的 namespace」：例如封包或 socket 的 net namespace 要從 \u003ccode>sock_net()\u003c/code>、\u003ccode>dev_net()\u003c/code> 拿，因為軟中斷裡的 \u003ccode>current\u003c/code> 是無關的 task。\u003c/p>","limit":null,"title":null},{"type":"conclude","html":"\u003cb>手法：把「一組很少變的全域指標」放進一個有引用計數的小物件\u003c/b>，大多數 fork 只加一次計數。","proof":"\u003ccode>apps/ch23-lab\u003c/code> 的 \u003ccode>ns\u003c/code> 項目：clone 帶四個 \u003ccode>CLONE_NEW*\u003c/code> 後，父子的 \u003ccode>/proc/&lt;pid&gt;/ns/\u003c/code> 裡 pid、mnt、uts、net 的號碼不同，ipc、user、cgroup 相同。","cite":[{"file":"include/linux/nsproxy.h","abs":"/Volumes/LinuxSrc/linux/include/linux/nsproxy.h","has":"The nsproxy is shared by tasks which share all namespaces.","line":28,"approx":null}]}]},{"title":"讓沒要求隔離的 fork 幾乎不花成本","goal":"\u003ccode>fork()\u003c/code> 一般情況只多一次引用計數，要隔離時才配置東西。","problem":"每次 \u003ccode>fork()\u003c/code>、每個新 thread 都會走到這裡。絕大多數不要新 namespace。要的時候又可能一次要好幾種，任何一種失敗都得把前面的收回來。","lead":null,"blocks":[{"type":"p","html":"入口是 \u003ccode>copy_process()\u003c/code> 呼叫的 \u003ccode>copy_namespaces()\u003c/code>："},{"type":"code","file":"kernel/nsproxy.c","abs":"/Volumes/LinuxSrc/linux/kernel/nsproxy.c","title":"copy_namespaces()（前半）","start":169,"end":205,"lines":[{"n":169,"t":"int copy_namespaces(u64 flags, struct task_struct *tsk)","off":false},{"n":170,"t":"{","off":false},{"n":171,"t":"    struct nsproxy *old_ns = tsk->nsproxy;","off":false},{"n":172,"t":"    struct user_namespace *user_ns = task_cred_xxx(tsk, user_ns);","off":false,"k":"uns","refs":[],"state":null},{"n":173,"t":"    struct nsproxy *new_ns;","off":false},{"n":174,"t":"","off":false},{"n":175,"t":"    if (likely(!(flags & (CLONE_NS_ALL & ~CLONE_NEWUSER)))) {","off":false,"k":"fast","refs":[],"state":null},{"n":176,"t":"        if ((flags & CLONE_VM) ||","off":false},{"n":177,"t":"            likely(old_ns->time_ns_for_children == old_ns->time_ns)) {","off":false},{"n":178,"t":"            get_nsproxy(old_ns);","off":false,"k":"share","refs":[],"state":null},{"n":179,"t":"            return 0;","off":false},{"n":180,"t":"        }","off":false},{"n":181,"t":"    } else if (!ns_capable(user_ns, CAP_SYS_ADMIN))","off":false,"k":"perm","refs":[],"state":null},{"n":182,"t":"        return -EPERM;","off":false}],"focus":{"uns":172,"fast":175,"share":178,"perm":181},"note":null},{"type":"p","html":"快路徑：除了 \u003ccode>CLONE_NEWUSER\u003c/code> 以外的 \u003ccode>CLONE_NEW*\u003c/code> 都沒給，就 \u003ccode>get_nsproxy()\u003c/code> 回傳。（另一個條件是 time namespace 沒有待生效的變更，或這次是共用記憶體的 thread。）"},{"type":"p","html":"要建新的 namespace 需要 \u003ccode>CAP_SYS_ADMIN\u003c/code>。注意檢查的對象是\u003cb>子行程\u003c/b> cred 的 user namespace。\u003ccode>copy_process()\u003c/code> 先做 \u003ccode>copy_creds()\u003c/code>，帶 \u003ccode>CLONE_NEWUSER\u003c/code> 時子行程已經在新的 user namespace 裡。所以一般使用者可以用一次 \u003ccode>clone(CLONE_NEWUSER | CLONE_NEWNET | …)\u003c/code> 通過這個檢查。"},{"type":"p","html":"需要配置時，\u003ccode>create_new_namespaces()\u003c/code> 對每一種呼叫自己的 \u003ccode>copy_*()\u003c/code>："},{"type":"code","file":"kernel/nsproxy.c","abs":"/Volumes/LinuxSrc/linux/kernel/nsproxy.c","title":"create_new_namespaces()（節錄）","start":88,"end":163,"lines":[{"n":99,"t":"    new_nsp->mnt_ns = copy_mnt_ns(flags, tsk->nsproxy->mnt_ns,","off":false,"k":"mnt","refs":[],"state":null},{"n":100,"t":"                      user_ns, new_fs);","off":false},{"n":101,"t":"    if (IS_ERR(new_nsp->mnt_ns)) {","off":false},{"n":102,"t":"        err = PTR_ERR(new_nsp->mnt_ns);","off":false},{"n":103,"t":"        goto out_ns;","off":false},{"n":104,"t":"    }","off":false},{"n":105,"t":"","off":false},{"n":106,"t":"    new_nsp->uts_ns = copy_utsname(flags, user_ns, tsk->nsproxy->uts_ns);","off":false,"k":"uts","refs":[],"state":null},{"n":107,"t":"    if (IS_ERR(new_nsp->uts_ns)) {","off":false},{"n":108,"t":"        err = PTR_ERR(new_nsp->uts_ns);","off":false},{"n":109,"t":"        goto out_uts;","off":false},{"n":110,"t":"    }","off":false},{"n":111,"t":"","off":false},{"n":112,"t":"    new_nsp->ipc_ns = copy_ipcs(flags, user_ns, tsk->nsproxy->ipc_ns);","off":false},{"n":113,"t":"    if (IS_ERR(new_nsp->ipc_ns)) {","off":false},{"n":114,"t":"        err = PTR_ERR(new_nsp->ipc_ns);","off":false},{"n":115,"t":"        goto out_ipc;","off":false},{"n":116,"t":"    }","off":false},{"n":117,"t":"","off":false},{"n":118,"t":"    new_nsp->pid_ns_for_children =","off":false},{"n":119,"t":"        copy_pid_ns(flags, user_ns, tsk->nsproxy->pid_ns_for_children);","off":false,"k":"pid","refs":[],"state":null},{"n":120,"t":"    if (IS_ERR(new_nsp->pid_ns_for_children)) {","off":false},{"n":121,"t":"        err = PTR_ERR(new_nsp->pid_ns_for_children);","off":false},{"n":122,"t":"        goto out_pid;","off":false}],"focus":{"mnt":99,"uts":106,"pid":119},"note":null},{"type":"p","html":"每個 \u003ccode>copy_*()\u003c/code> 的約定相同：沒有對應的 flag，就把舊的引用計數加一回傳；有 flag，就建一個新的。失敗時跳到一串倒序的 label，只放掉已經拿到的部分。後面還有 cgroup、net、time，規則一樣。同樣的退法見 \u003ca href=\"../15-device-model/04-probe.html\">Ch15 第 4 回\u003c/a>。"},{"type":"conclude","html":"\u003cb>手法：建構多個子物件時，每個都提供「共用舊的或建新的」同一種介面\u003c/b>，錯誤路徑就是倒序的 \u003ccode>put\u003c/code>。","proof":"\u003ccode>verify/ch23-ns-b3\u003c/code>：flags=\u003ccode>0x64020000\u003c/code> 時 \u003ccode>mnt_ns\u003c/code>、\u003ccode>uts_ns\u003c/code>、\u003ccode>pid_ns_for_children\u003c/code>、\u003ccode>net_ns\u003c/code> 是新指標，\u003ccode>ipc_ns\u003c/code>、\u003ccode>cgroup_ns\u003c/code> 和父行程相同。"}]},{"title":"讓同一個行程在每一層都有號碼","goal":"新 PID namespace 裡的第一個行程看到自己是 1，外層仍能用另一個號碼管它。","problem":"其他 namespace 是「換一份」就好。PID 不行：主機必須看得到容器裡的行程，才能送訊號、看 \u003ccode>/proc\u003c/code>。一個行程要同時有好幾個號碼。","lead":null,"blocks":[{"type":"p","html":"PID namespace 是一棵樹，子層的行程在每個祖先層都有號碼。\u003ccode>struct pid\u003c/code> 尾端是一個變長陣列，一層一格："},{"type":"code","file":"include/linux/pid.h","abs":"/Volumes/LinuxSrc/linux/include/linux/pid.h","title":"struct upid","start":56,"end":59,"lines":[{"n":56,"t":"struct upid {","off":false},{"n":57,"t":"    int nr;","off":false,"k":"nr","refs":[],"state":null},{"n":58,"t":"    struct pid_namespace *ns;","off":false,"k":"ns","refs":[],"state":null},{"n":59,"t":"};","off":false}],"focus":{"nr":57,"ns":58},"note":null},{"type":"code","file":"include/linux/pid.h","abs":"/Volumes/LinuxSrc/linux/include/linux/pid.h","title":"struct pid","start":61,"end":78,"lines":[{"n":61,"t":"struct pid {","off":false},{"n":62,"t":"    refcount_t count;","off":false},{"n":63,"t":"    unsigned int level;","off":false,"k":"lv","refs":[],"state":null},{"n":64,"t":"    spinlock_t lock;","off":false},{"n":65,"t":"    struct {","off":false},{"n":66,"t":"        u64 ino;","off":false},{"n":67,"t":"        struct rhash_head pidfs_hash;","off":false},{"n":68,"t":"        struct dentry *stashed;","off":false},{"n":69,"t":"        struct pidfs_attr *attr;","off":false},{"n":70,"t":"    };","off":false},{"n":71,"t":"    /* lists of tasks that use this pid */","off":false},{"n":72,"t":"    struct hlist_head tasks[PIDTYPE_MAX];","off":false,"k":"tasks","refs":[],"state":null},{"n":73,"t":"    struct hlist_head inodes;","off":false},{"n":74,"t":"    /* wait queue for pidfd notifications */","off":false},{"n":75,"t":"    wait_queue_head_t wait_pidfd;","off":false},{"n":76,"t":"    struct rcu_head rcu;","off":false},{"n":77,"t":"    struct upid numbers[];","off":false,"k":"nums","refs":["pid-n0","pid-n1"],"state":null},{"n":78,"t":"};","off":false}],"focus":{"lv":63,"tasks":72,"nums":77},"note":null},{"type":"p","html":"\u003ccode>alloc_pid()\u003c/code> 從最深的那一層往上走，每一層用那一層自己的 IDR（\u003ca href=\"../02-data-structures/index.html\">Ch2\u003c/a> 的整數到指標的對照表）配一個號碼："},{"type":"code","file":"kernel/pid.c","abs":"/Volumes/LinuxSrc/linux/kernel/pid.c","title":"alloc_pid()（節錄：配號迴圈）","start":159,"end":361,"lines":[{"n":236,"t":"    for (tmp = ns, i = ns->level; i >= 0;) {","off":false,"k":"loop","refs":[],"state":null},{"n":237,"t":"        int tid = set_tid[ns->level - i];","off":false},{"n":238,"t":"","off":false},{"gap":10},{"n":249,"t":"        } else {","off":false},{"n":250,"t":"            int pid_min = 1;","off":false},{"n":251,"t":"            /*","off":false},{"n":252,"t":"             * init really needs pid 1, but after reaching the","off":false},{"n":253,"t":"             * maximum wrap back to RESERVED_PIDS","off":false},{"n":254,"t":"             */","off":false},{"n":255,"t":"            if (idr_get_cursor(&tmp->idr) > RESERVED_PIDS)","off":false},{"n":256,"t":"                pid_min = RESERVED_PIDS;","off":false},{"n":257,"t":"","off":false},{"n":258,"t":"            /*","off":false},{"n":259,"t":"             * Store a null pointer so find_pid_ns does not find","off":false},{"n":260,"t":"             * a partially initialized PID (see below).","off":false},{"n":261,"t":"             */","off":false},{"n":262,"t":"            nr = idr_alloc_cyclic(&tmp->idr, NULL, pid_min,","off":false,"k":"alloc","refs":[],"state":null},{"n":263,"t":"                          pid_max[ns->level - i], GFP_ATOMIC);","off":false},{"n":264,"t":"            if (nr == -ENOSPC)","off":false},{"n":265,"t":"                nr = -EAGAIN;","off":false},{"n":266,"t":"        }","off":false},{"n":267,"t":"","off":false},{"gap":24},{"n":292,"t":"        }","off":false},{"n":293,"t":"","off":false},{"n":294,"t":"        pid->numbers[i].nr = nr;","off":false,"k":"set","refs":["pid-n1"],"state":null},{"n":295,"t":"        pid->numbers[i].ns = tmp;","off":false},{"n":296,"t":"        i--;","off":false},{"n":297,"t":"        retried_preload = false;","off":false},{"n":298,"t":"","off":false},{"n":299,"t":"        /*","off":false},{"n":300,"t":"         * PID 1 (init) must be created first.","off":false},{"n":301,"t":"         */","off":false},{"n":302,"t":"        if (!READ_ONCE(tmp->child_reaper) && nr != 1) {","off":false,"k":"one","refs":[],"state":null},{"n":303,"t":"            retval = -EINVAL;","off":false},{"n":304,"t":"            goto out_free;","off":false},{"n":305,"t":"        }","off":false},{"n":306,"t":"","off":false},{"n":307,"t":"        tmp = tmp->parent;","off":false}],"focus":{"loop":236,"alloc":262,"set":294,"one":302},"note":null},{"type":"p","html":"下圖是新 namespace 的第一個行程。兩張對照表用不同的號碼，找到的是同一個東西："},{"type":"fig","fig":{"type":"tree","id":"pid","title":"一個行程、一個 struct pid，每一層一個號碼","alt":"主機的對照表用 207 找到這個 struct pid，新 namespace 的對照表用 1 找到同一個。裡面有兩格，第 0 格是主機的 207，第 1 格是新 namespace 的 1","width":390,"height":256,"legend":"207 是舉例。箭頭指到整個 struct pid，不是其中一格。藍色是新 namespace 那一層。","items":{"h1":{"shape":"text","x":66,"y":18,"label":"每層的對照表","size":14},"h2":{"shape":"text","x":286,"y":18,"label":"同一個 struct pid","size":14},"f":{"shape":"box","x":286,"y":128,"w":196,"h":184},"lv":{"shape":"box","x":286,"y":64,"w":176,"h":36,"label":"level = 1"},"n0":{"shape":"box","x":286,"y":122,"w":176,"h":52,"label":"numbers[0]：207","sub":"主機那一層"},"n1":{"shape":"box","x":286,"y":184,"w":176,"h":52,"label":"numbers[1]：1","sub":"新 namespace 那一層","tone":"accent"},"m0":{"shape":"box","x":66,"y":88,"w":120,"h":52,"label":"主機","sub":"查 207"},"m1":{"shape":"box","x":66,"y":168,"w":120,"h":52,"label":"新 namespace","sub":"查 1","tone":"accent"},"t":{"shape":"text","x":8,"y":240,"label":"從哪一層看，就得到那一層的號碼","size":14,"anchor":"start"}},"edges":{"a":{"from":"m0","to":"f"},"b":{"from":"m1","to":"f"}},"hot":["f"]}},{"type":"p","html":"陣列長度是 \u003ccode>level+1\u003c/code>。每種深度的 PID namespace 有自己的 slab cache，大小剛好。"},{"type":"p","html":"\u003ccode>child_reaper\u003c/code> 還沒設定的 namespace 只接受號碼 1：第一個進去的行程一定是它的 init。查號碼時走反方向，\u003ccode>pid_nr_ns(pid, ns)\u003c/code> 拿 \u003ccode>numbers[ns-&gt;level]\u003c/code>，而且要 \u003ccode>upid-&gt;ns == ns\u003c/code> 才算數，否則回 0（你看不到它）。"},{"type":"p","html":"所以一個行程「在」哪個 PID namespace，是由它的 \u003ccode>struct pid\u003c/code> 最深那一層決定："},{"type":"code","file":"kernel/pid.c","abs":"/Volumes/LinuxSrc/linux/kernel/pid.c","title":"struct pid_namespace *task_active_pid_ns(struct task_struct *tsk)","start":577,"end":580,"lines":[{"n":577,"t":"struct pid_namespace *task_active_pid_ns(struct task_struct *tsk)","off":false},{"n":578,"t":"{","off":false},{"n":579,"t":"    return ns_of_pid(task_pid(tsk));","off":false,"k":"a","refs":[],"state":null},{"n":580,"t":"}","off":false}],"focus":{"a":579},"note":null},{"type":"p","html":"PID 在建立時就定了，之後改不了。因此 \u003ccode>unshare(CLONE_NEWPID)\u003c/code> 只改 \u003ccode>pid_ns_for_children\u003c/code>：呼叫者的號碼不變，\u003cb>下一個 fork 出來的子行程\u003c/b>才是新 namespace 的 1 號。"},{"type":"conclude","html":"\u003cb>手法：一個物件要在多個層級有不同名字時，把各層名字放在物件尾端的陣列\u003c/b>，用層級當索引，查詢是 O(1)。","proof":"\u003ccode>verify/ch23-ns-b3\u003c/code>：\u003ccode>level=1\u003c/code>、\u003ccode>numbers[1].nr=1\u003c/code>、\u003ccode>numbers[0].nr\u003c/code> 大於 1。\u003ccode>pidns\u003c/code> 項目：\u003ccode>unshare(NEWPID)\u003c/code> 前後 \u003ccode>getpid\u003c/code> 都是同一個值，\u003ccode>ns/pid\u003c/code> 不變、\u003ccode>ns/pid_for_children\u003c/code> 換新，下一個子行程 \u003ccode>getpid=1\u003c/code>。"}]},{"title":"讓容器的 init 一死，裡面全部跟著消失","goal":"不留下沒人收屍、也沒人管得到的行程。","problem":"init 負責收養孤兒。一個 PID namespace 的 init 死了，裡面的行程沒有地方可以掛。另一方面，容器裡的程式不能隨手把自己的 init 殺掉。","lead":null,"blocks":[{"type":"p","html":"第二件事靠 \u003ccode>SIGNAL_UNKILLABLE\u003c/code>。\u003ccode>copy_process()\u003c/code> 發現新行程是某個 namespace 的第一號時，記下 \u003ccode>child_reaper\u003c/code> 並設這個旗標："},{"type":"code","file":"kernel/fork.c","abs":"/Volumes/LinuxSrc/linux/kernel/fork.c","title":"copy_process()（節錄）","start":2013,"end":2678,"lines":[{"n":2536,"t":"            if (is_child_reaper(pid)) {","off":false},{"n":2537,"t":"                struct pid_namespace *ns = ns_of_pid(pid);","off":false},{"n":2538,"t":"","off":false},{"n":2539,"t":"                ASSERT_EXCLUSIVE_WRITER(ns->child_reaper);","off":false},{"n":2540,"t":"                WRITE_ONCE(ns->child_reaper, p);","off":false,"k":"w","refs":[],"state":null},{"n":2541,"t":"                p->signal->flags |= SIGNAL_UNKILLABLE;","off":false,"k":"f","refs":[],"state":null}],"focus":{"w":2540,"f":2541},"note":null},{"type":"p","html":"訊號層看到這個旗標，就丟掉「還是預設處理方式」的訊號。例外是從祖先 namespace 來的 \u003ccode>SIGKILL\u003c/code> 和 \u003ccode>SIGSTOP\u003c/code>（程式裡的 \u003ccode>force\u003c/code>）："},{"type":"code","file":"kernel/signal.c","abs":"/Volumes/LinuxSrc/linux/kernel/signal.c","title":"static bool sig_task_ignored(struct task_struct *t, int sig, bool force)","start":84,"end":104,"lines":[{"n":84,"t":"static bool sig_task_ignored(struct task_struct *t, int sig, bool force)","off":false},{"n":85,"t":"{","off":false},{"n":86,"t":"    void __user *handler;","off":false},{"n":87,"t":"","off":false},{"n":88,"t":"    handler = sig_handler(t, sig);","off":false},{"n":89,"t":"","off":false},{"n":90,"t":"    /* SIGKILL and SIGSTOP may not be sent to the global init */","off":false},{"n":91,"t":"    if (unlikely(is_global_init(t) && sig_kernel_only(sig)))","off":false,"k":"g","refs":[],"state":null},{"n":92,"t":"        return true;","off":false},{"n":93,"t":"","off":false},{"n":94,"t":"    if (unlikely(t->signal->flags & SIGNAL_UNKILLABLE) &&","off":false,"k":"u","refs":[],"state":null},{"n":95,"t":"        handler == SIG_DFL && !(force && sig_kernel_only(sig)))","off":false,"k":"h","refs":[],"state":null},{"n":96,"t":"        return true;","off":false},{"n":97,"t":"","off":false},{"n":98,"t":"    /* Only allow kernel generated signals to this kthread */","off":false},{"n":99,"t":"    if (unlikely((t->flags & PF_KTHREAD) &&","off":false},{"n":100,"t":"             (handler == SIG_KTHREAD_KERNEL) && !force))","off":false},{"n":101,"t":"        return true;","off":false},{"n":102,"t":"","off":false},{"n":103,"t":"    return sig_handler_ignored(handler, sig);","off":false},{"n":104,"t":"}","off":false}],"focus":{"g":91,"u":94,"h":95},"note":null},{"type":"p","html":"所以容器裡 \u003ccode>kill(1, SIGKILL)\u003c/code> 回傳成功，但什麼事都不發生。主機對同一個行程 \u003ccode>kill -9\u003c/code> 則有效。"},{"type":"p","html":"init 真的結束時，\u003ccode>find_child_reaper()\u003c/code> 找不到同一個 thread group 裡的接班人，就呼叫 \u003ccode>zap_pid_ns_processes()\u003c/code>："},{"type":"code","file":"kernel/pid_namespace.c","abs":"/Volumes/LinuxSrc/linux/kernel/pid_namespace.c","title":"zap_pid_ns_processes()（節錄）","start":192,"end":284,"lines":[{"n":201,"t":"    disable_pid_allocation(pid_ns);","off":false,"k":"d","refs":[],"state":null},{"n":202,"t":"","off":false},{"n":203,"t":"    /*","off":false},{"gap":7},{"n":211,"t":"","off":false},{"n":212,"t":"    /*","off":false},{"n":213,"t":"     * The last thread in the cgroup-init thread group is terminating.","off":false},{"n":214,"t":"     * Find remaining pid_ts in the namespace, signal and wait for them","off":false},{"n":215,"t":"     * to exit.","off":false},{"n":216,"t":"     *","off":false},{"n":217,"t":"     * Note:  This signals each threads in the namespace - even those that","off":false},{"n":218,"t":"     *       belong to the same thread group, To avoid this, we would have","off":false},{"n":219,"t":"     *       to walk the entire tasklist looking a processes in this","off":false},{"n":220,"t":"     *       namespace, but that could be unnecessarily expensive if the","off":false},{"n":221,"t":"     *       pid namespace has just a few processes. Or we need to","off":false},{"n":222,"t":"     *       maintain a tasklist for each pid namespace.","off":false},{"n":223,"t":"     *","off":false},{"n":224,"t":"     */","off":false},{"n":225,"t":"    rcu_read_lock();","off":false},{"n":226,"t":"    read_lock(&tasklist_lock);","off":false},{"n":227,"t":"    nr = 2;","off":false},{"n":228,"t":"    idr_for_each_entry_continue(&pid_ns->idr, pid, nr) {","off":false},{"n":229,"t":"        task = pid_task(pid, PIDTYPE_PID);","off":false},{"n":230,"t":"        if (task && !__fatal_signal_pending(task))","off":false},{"n":231,"t":"            group_send_sig_info(SIGKILL, SEND_SIG_PRIV, task, PIDTYPE_MAX);","off":false,"k":"k","refs":[],"state":null},{"n":232,"t":"    }","off":false},{"n":233,"t":"    read_unlock(&tasklist_lock);","off":false},{"n":234,"t":"    rcu_read_unlock();","off":false},{"n":235,"t":"","off":false},{"n":236,"t":"    /*","off":false},{"n":237,"t":"     * Reap the EXIT_ZOMBIE children we had before we ignored SIGCHLD.","off":false},{"n":238,"t":"     * kernel_wait4() will also block until our children traced from the","off":false},{"n":239,"t":"     * parent namespace are detached and become EXIT_DEAD.","off":false},{"n":240,"t":"     */","off":false},{"n":241,"t":"    /* Task work must not busy-loop the reaper, see signal_pending(). */","off":false},{"n":242,"t":"    guard(no_notify_signal)();","off":false},{"n":243,"t":"    do {","off":false},{"n":244,"t":"        clear_thread_flag(TIF_SIGPENDING);","off":false},{"n":245,"t":"        rc = kernel_wait4(-1, NULL, __WALL, NULL);","off":false,"k":"w","refs":[],"state":null},{"n":246,"t":"    } while (rc != -ECHILD);","off":false}],"focus":{"d":201,"k":231,"w":245},"note":null},{"type":"p","html":"順序很重要：\u003cb>先禁止再配 PID\u003c/b>，再掃一遍送 \u003ccode>SIGKILL\u003c/code>，最後收屍並等計數歸零。先掃後禁的話，掃描期間 fork 出來的行程會漏掉。\u003ccode>copy_process()\u003c/code> 那一端也有對應檢查：拿到 \u003ccode>tasklist_lock\u003c/code> 後發現 \u003ccode>PIDNS_ADDING\u003c/code> 已經清掉，就讓 fork 失敗。"},{"type":"p","html":"下圖把這個順序走一遍。注意第 3 步：入口關上之後，還有人想 fork。"},{"type":"fig","fig":{"type":"anim","id":"zap","title":"先關入口，再清場，最後才走","alt":"容器的 init 要結束。先禁止配新號碼，這時 3 號想 fork 會失敗。再送 SIGKILL 給 2 號和 3 號，等它們都離開，init 才結束","width":390,"height":230,"legend":"第 1 步還沒進這個函式，第 3 步失敗在 alloc_pid()，所以都沒有亮行。假設 2、3 號是 init 的子行程，init 只有一個 thread，這時 init_pids 是 1。省略鎖和狀態設定。","code":{"cite":"kernel/pid_namespace.c","lines":["disable_pid_allocation(pid_ns);","idr_for_each_entry_continue(…) {","  if (task && …)","    group_send_sig_info(SIGKILL, …);","}","do {","  rc = kernel_wait4(-1, …);","} while (rc != -ECHILD);","for (;;) {","  if (… == init_pids)","    break;","  schedule(); }"],"src":[null,"idr_for_each_entry_continue(&pid_ns->idr, pid, nr) {","if (task && !__fatal_signal_pending(task))","group_send_sig_info(SIGKILL, SEND_SIG_PRIV, task, PIDTYPE_MAX);",null,null,"rc = kernel_wait4(-1, NULL, __WALL, NULL);",null,null,"if (pid_ns->pid_allocated == init_pids)",null,["schedule();","}"]],"abs":"/Volumes/LinuxSrc/linux/kernel/pid_namespace.c"},"items":{"f":{"shape":"box","x":195,"y":116,"w":370,"h":130},"nm":{"shape":"text","x":16,"y":24,"label":"這個 PID namespace","size":14,"anchor":"start"},"door":{"shape":"text","x":374,"y":24,"label":"入口：開","size":14,"anchor":"end","tone":"ok"},"p1":{"shape":"box","x":76,"y":112,"w":100,"h":56,"label":"1 號 init","sub":"要結束了","tone":"accent"},"p2":{"shape":"box","x":196,"y":112,"w":100,"h":56,"label":"2 號","sub":"執行中"},"p3":{"shape":"box","x":316,"y":112,"w":100,"h":56,"label":"3 號","sub":"執行中"},"n":{"shape":"text","x":195,"y":208,"label":"佔著號碼的行程：3 個","size":14}},"edges":{},"steps":[{"say":"容器的 init 要結束了，裡面還有 2 號和 3 號在跑。","hot":["p1"]},{"say":"第一件事是關入口。從現在起，這個 namespace 不再配新號碼。","line":0,"set":{"door":{"label":"入口：關","tone":"warn"}},"hot":["door"]},{"say":"3 號剛好在這時 fork。拿不到號碼，回 ENOMEM，不會多出漏網的行程。","set":{"p3":{"sub":"fork 失敗","tone":"red"}},"hot":["p3","door"]},{"say":"入口關了，名單不會再變長。從 2 號開始掃一遍，每個都送 SIGKILL。","line":3,"set":{"p2":{"sub":"收到 SIGKILL","tone":"warn"},"p3":{"sub":"收到 SIGKILL","tone":"warn"}},"hot":["p2","p3"]},{"say":"init 等在這裡，直到子行程都結束、收屍完畢，號碼也還回去。","line":6,"set":{"p2":{"sub":"已結束","tone":"mute"},"p3":{"sub":"已結束","tone":"mute"},"n":{"label":"佔著號碼的行程：1 個"}},"hot":["p2","p3","n"]},{"say":"只剩 init 自己佔著號碼，才跳出迴圈繼續結束。裡面不會留下別的行程。","line":10,"set":{"p1":{"sub":"可以走了","tone":"ok"}},"hot":["p1","n"]}]}},{"type":"p","html":"第 2 步和第 4 步對調就會出事：掃完之後 3 號才 fork 出來的行程，沒有人送 \u003ccode>SIGKILL\u003c/code> 給它。"},{"type":"aside","kind":"deep","html":"\u003cp>fork 失敗回的是 \u003ccode>ENOMEM\u003c/code>，不是比較貼切的錯誤碼。原始碼註解說這是長年的行為，也寫在文件裡，改不了。這是「使用者看得到的錯誤碼屬於 ABI」的例子。\u003c/p>","limit":null,"title":null},{"type":"conclude","html":"\u003cb>手法：拆除一群物件時，先關入口，再清現有成員，最後等計數歸零\u003c/b>。","proof":"\u003ccode>verify/ch23-pidns-b3\u003c/code>：進 \u003ccode>zap_pid_ns_processes\u003c/code> 時 \u003ccode>level=1 pids=3\u003c/code>。\u003ccode>pidns\u003c/code> 項目：忽略 SIGTERM、睡 100 秒的孫行程在 init 結束後立刻消失，之後的 fork 回 \u003ccode>ENOMEM\u003c/code>。","cite":[{"file":"kernel/pid_namespace.c","abs":"/Volumes/LinuxSrc/linux/kernel/pid_namespace.c","has":"disable_pid_allocation(pid_ns);","line":201,"approx":null}]}]},{"title":"讓執行中的行程也能換世界","goal":"不必 fork 就能脫離或加入 namespace，失敗時完全不留痕跡。","problem":"\u003ccode>clone()\u003c/code> 改的是還沒跑的新 task，出錯就整個丟掉。\u003ccode>unshare()\u003c/code> 和 \u003ccode>setns()\u003c/code> 改的是正在跑的自己。改到一半失敗，行程就卡在新舊混合的狀態。","lead":null,"blocks":[{"type":"p","html":"兩者都分兩段。第一段把所有要換的東西準備在旁邊，這段可以失敗。第二段只換指標，不會失敗。\u003ccode>setns()\u003c/code> 的主幹："},{"type":"code","file":"kernel/nsproxy.c","abs":"/Volumes/LinuxSrc/linux/kernel/nsproxy.c","title":"SYSCALL_DEFINE2(setns, int, fd, int, flags)","start":575,"end":613,"lines":[{"n":598,"t":"    err = prepare_nsset(flags, &nsset);","off":false,"k":"p","refs":[],"state":null},{"n":599,"t":"    if (err)","off":false},{"n":600,"t":"        goto out;","off":false},{"n":601,"t":"","off":false},{"n":602,"t":"    if (proc_ns_file(fd_file(f)))","off":false},{"n":603,"t":"        err = validate_ns(&nsset, ns);","off":false,"k":"v1","refs":[],"state":null},{"n":604,"t":"    else","off":false},{"n":605,"t":"        err = validate_nsset(&nsset, pidfd_pid(fd_file(f)));","off":false,"k":"v2","refs":[],"state":null},{"n":606,"t":"    if (!err) {","off":false},{"n":607,"t":"        commit_nsset(&nsset);","off":false,"k":"c","refs":[],"state":null},{"n":608,"t":"        perf_event_namespaces(current);","off":false},{"n":609,"t":"    }","off":false},{"n":610,"t":"    put_nsset(&nsset);","off":false}],"focus":{"p":598,"v1":603,"v2":605,"c":607},"note":null},{"type":"p","html":"\u003ccode>fd\u003c/code> 有兩種。\u003ccode>/proc/&lt;pid&gt;/ns/uts\u003c/code> 這種檔案代表一個 namespace；pidfd 代表一個行程，\u003ccode>flags\u003c/code> 指定要跟它共用哪幾種，一次全換。\u003ccode>validate_ns()\u003c/code> 對每一種呼叫該類的 \u003ccode>install\u003c/code>，在那裡做權限檢查，裝進暫時的 \u003ccode>nsset\u003c/code>。"},{"type":"p","html":"最後換指標："},{"type":"code","file":"kernel/nsproxy.c","abs":"/Volumes/LinuxSrc/linux/kernel/nsproxy.c","title":"void switch_task_namespaces(struct task_struct *p, struct nsproxy *new)","start":245,"end":261,"lines":[{"n":245,"t":"void switch_task_namespaces(struct task_struct *p, struct nsproxy *new)","off":false},{"n":246,"t":"{","off":false},{"n":247,"t":"    struct nsproxy *ns;","off":false},{"n":248,"t":"","off":false},{"n":249,"t":"    might_sleep();","off":false},{"n":250,"t":"","off":false},{"n":251,"t":"    if (new)","off":false},{"n":252,"t":"        nsproxy_ns_active_get(new);","off":false},{"n":253,"t":"","off":false},{"n":254,"t":"    task_lock(p);","off":false,"k":"l","refs":[],"state":null},{"n":255,"t":"    ns = p->nsproxy;","off":false},{"n":256,"t":"    p->nsproxy = new;","off":false,"k":"s","refs":[],"state":null},{"n":257,"t":"    task_unlock(p);","off":false},{"n":258,"t":"","off":false},{"n":259,"t":"    if (ns)","off":false},{"n":260,"t":"        put_nsproxy(ns);","off":false,"k":"put","refs":[],"state":null},{"n":261,"t":"}","off":false}],"focus":{"l":254,"s":256,"put":260},"note":null},{"type":"p","html":"鎖只包住指標交換。舊的 \u003ccode>nsproxy\u003c/code> 在鎖外放掉，因為放掉最後一個引用可能牽動卸載整棵掛載樹，會睡眠。"},{"type":"p","html":"下圖比較兩段各自動了什麼。看行程的指標在哪一段才移動："},{"type":"fig","fig":{"type":"tree","id":"two","title":"全部備妥之前，行程一直指著舊的那份","alt":"準備時行程仍指著舊的 nsproxy，草稿沒有人指。全部檢查通過後，行程的指標換到草稿，舊的那份計數減一","width":390,"height":330,"legend":"以 setns() 只加入另一個主機名稱 namespace 為例，box 是那個 namespace 的主機名稱。黃色是還沒生效，綠色是已生效，灰色是行程不再使用。","items":{"t1":{"shape":"text","x":8,"y":18,"label":"準備：可以失敗","size":14,"anchor":"start"},"a":{"shape":"box","x":60,"y":76,"w":96,"h":48,"label":"行程","sub":"nsproxy"},"o":{"shape":"box","x":282,"y":60,"w":190,"h":44,"label":"舊的 nsproxy","sub":"主機名稱：原本的"},"d":{"shape":"box","x":282,"y":118,"w":190,"h":44,"label":"草稿","sub":"主機名稱：box","tone":"warn"},"r":{"shape":"text","x":8,"y":160,"label":"任何一項不合格：丟掉草稿，行程沒有變","size":14,"anchor":"start","tone":"red"},"t2":{"shape":"text","x":8,"y":200,"label":"提交：只換指標，不會失敗","size":14,"anchor":"start"},"a2":{"shape":"box","x":60,"y":274,"w":96,"h":48,"label":"行程","sub":"nsproxy","tone":"ok"},"o2":{"shape":"box","x":282,"y":242,"w":190,"h":44,"label":"舊的 nsproxy","sub":"計數減 1","tone":"mute"},"d2":{"shape":"box","x":282,"y":300,"w":190,"h":44,"label":"原本的草稿","sub":"主機名稱：box","tone":"ok"}},"edges":{"e":{"from":"a","to":"o"},"e2":{"from":"a2","to":"d2"}},"hot":["e","e2"]}},{"type":"p","html":"對應的函式：\u003ccode>prepare_nsset()\u003c/code> 建草稿，\u003ccode>validate_ns()\u003c/code> 或 \u003ccode>validate_nsset()\u003c/code> 檢查，\u003ccode>commit_nsset()\u003c/code> 提交。任何一項失敗就只走 \u003ccode>put_nsset()\u003c/code>，丟掉草稿。"},{"type":"conclude","html":"\u003cb>手法：改自己的狀態時分成「可能失敗的準備」和「不會失敗的提交」\u003c/b>。","proof":"\u003ccode>verify/ch23-ns-b3\u003c/code>：\u003ccode>switch_task_namespaces ← commit_nsset ← __do_sys_setns\u003c/code>，只有 \u003ccode>uts_ns\u003c/code> 換了，\u003ccode>net_ns\u003c/code>、\u003ccode>mnt_ns\u003c/code> 不變，主機名稱從 \u003ccode>(none)\u003c/code> 變成 \u003ccode>box\u003c/code>。"}]}],"minutes":16,"prev":null,"nextCh":{"n":2,"title":"掛載表和網路 stack 各一份","href":"02-mount-net.html","ready":true},"toc":[{"n":1,"title":"換一組指標，就換一個世界","href":"01-nsproxy.html"},{"n":2,"title":"掛載表和網路 stack 各一份","href":"02-mount-net.html"},{"n":3,"title":"在自己的世界裡當 root","href":"03-userns.html"},{"n":4,"title":"把行程分組，讓控制器掛上去","href":"04-cgroup.html"},{"n":5,"title":"限制能用多少 CPU 和記憶體","href":"05-cpu-memory.html"},{"n":6,"title":"把零件組成一個容器","href":"06-container.html"}],"meta":{"branch":"HEAD","commit":"87b69755cfd3","sha":"87b69755cfd30f028f8f8822a7f1ea88036f7d88","dirty":[],"generated":"2026-12-25 21:46","config":{"path":"/Users/robert/Desktop/linux-tutor/builds/b3/.config","hash":"11bfbc94145caa1a"},"files":["include/linux/nsproxy.h","kernel/nsproxy.c","include/linux/pid.h","kernel/pid.c","kernel/fork.c","kernel/signal.c","kernel/pid_namespace.c"],"variant":"Linux 7.4（87b69755cfd3），arm64，build B3：CGROUPS、MEMCG、CFS_BANDWIDTH、USER_NS、NET_NS、OVERLAY_FS、SECCOMP_FILTER 開；MEMCG_V1 沒開；PREEMPT=y；HZ=250","root":"/Volumes/LinuxSrc/linux"}};
 /*__END__*/
 (function () {
 'use strict';

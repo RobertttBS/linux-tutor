@@ -13,6 +13,15 @@ chapter(1)
   net: { has: 'struct net 	     *net_ns;', refs: ['t-net'] }, cg: { has: 'struct cgroup_namespace *cgroup_ns;', refs: ['t-cg'] },
   cnt: 'refcount_t count;' } })
 .p('<code>task_struct</code> 只有一個指標 <code>nsproxy</code>。所有 namespace 都相同的 task 共用同一個 <code>nsproxy</code>，<code>count</code> 記有幾個 task 在用。只要有一種要換，就複製一份新的 <code>nsproxy</code>。')
+.p('下圖的 A、B 沒有要求隔離，C 只換了主機名稱。看 C 的 IPC 指標指到哪裡：')
+.fig({ type: 'tree', id: 'ref', title: '只換一種，其餘照樣共用', alt: 'A 和 B 指到同一個 nsproxy，計數是 2。C 換了主機名稱，所以有自己的 nsproxy，但它的 IPC 指標仍指到和 A、B 相同的那一份',
+  width: 390, height: 290, legend: '藍色是 C 和替它新建的東西，綠色是兩邊共用的。只畫主機名稱和 IPC 兩種指標，nsproxy 裡其他種類規則相同。',
+  items: { h1: { shape: 'text', x: 42, y: 16, label: '行程', size: 14 }, h2: { shape: 'text', x: 170, y: 16, label: 'nsproxy', size: 14 }, h3: { shape: 'text', x: 324, y: 16, label: 'namespace', size: 14 },
+    a: { shape: 'box', x: 42, y: 60, w: 60, h: 40, label: 'A' }, b: { shape: 'box', x: 42, y: 120, w: 60, h: 40, label: 'B' }, c: { shape: 'box', x: 42, y: 226, w: 60, h: 40, label: 'C', tone: 'accent' },
+    x: { shape: 'box', x: 170, y: 90, w: 100, h: 52, label: '甲', sub: 'count = 2' }, y: { shape: 'box', x: 170, y: 226, w: 100, h: 52, label: '乙', sub: 'count = 1', tone: 'accent' },
+    u1: { shape: 'box', x: 324, y: 60, w: 116, h: 48, label: '主機名稱', sub: '原本的' }, i: { shape: 'box', x: 324, y: 158, w: 116, h: 48, label: 'IPC', sub: '甲、乙都指到它', tone: 'ok' }, u2: { shape: 'box', x: 324, y: 256, w: 116, h: 48, label: '主機名稱', sub: 'C 新建的', tone: 'accent' } },
+  edges: { e1: { from: 'a', to: 'x' }, e2: { from: 'b', to: 'x' }, e3: { from: 'c', to: 'y' }, e4: { from: 'x', to: 'u1' }, e5: { from: 'x', to: 'i' }, e6: { from: 'y', to: 'i' }, e7: { from: 'y', to: 'u2' } }, hot: ['e5', 'e6'] })
+.p('C 多了一個 <code>nsproxy</code>，裡面只有主機名稱那一格不同。所以 C 和 A、B 的主機名稱互不影響，System V IPC 仍然互通。')
 .p('有兩個例外，寫 kernel 程式時常踩到：<b>user namespace 在 <code>struct cred</code></b>（第 3 回），<b>自己所在的 PID namespace 不在 <code>nsproxy</code></b>，<code>nsproxy</code> 記的只是「子行程要用哪一個」。')
 .fig({ type: 'table', id: 't', title: '八種 namespace 記在哪裡', cols: ['種類', '隔離什麼', '取得方式'], rows: [
   { id: 't-uts', cells: ['UTS', '主機名稱、domain name', '<code>nsproxy-&gt;uts_ns</code>'] },
@@ -37,14 +46,7 @@ chapter(1)
 .p('需要配置時，<code>create_new_namespaces()</code> 對每一種呼叫自己的 <code>copy_*()</code>：')
 .code({ file: NSC, fn: 'static struct nsproxy *create_new_namespaces(u64 flags,', title: 'create_new_namespaces()（節錄）', from: 'new_nsp->mnt_ns = copy_mnt_ns(flags, tsk->nsproxy->mnt_ns,', to: 'goto out_pid;', focus: {
   mnt: 'new_nsp->mnt_ns = copy_mnt_ns(flags, tsk->nsproxy->mnt_ns,', uts: 'new_nsp->uts_ns = copy_utsname(flags, user_ns, tsk->nsproxy->uts_ns);', pid: 'copy_pid_ns(flags, user_ns, tsk->nsproxy->pid_ns_for_children);' } })
-.p('每個 <code>copy_*()</code> 的約定相同：沒有對應的 flag，就把舊的引用計數加一回傳；有 flag，就建一個新的。失敗時跳到一串倒序的 label，只放掉已經拿到的部分。')
-.fig({ type: 'flow', id: 'u', title: '失敗時倒著退', nodes: [
-  { id: 'a', label: 'copy_mnt_ns', kind: 'code', col: 1, row: 1 }, { id: 'b', label: 'copy_utsname', kind: 'code', col: 2, row: 1 },
-  { id: 'c', label: 'copy_ipcs', kind: 'code', col: 3, row: 1 }, { id: 'd', label: 'copy_pid_ns', kind: 'code', col: 4, row: 1 },
-  { id: 'x', label: 'put_mnt_ns', kind: 'bad', col: 1, row: 2 }, { id: 'y', label: 'put_uts_ns', kind: 'bad', col: 2, row: 2 }, { id: 'z', label: 'put_ipc_ns', kind: 'bad', col: 3, row: 2 } ],
-  edges: [ { from: 'a', to: 'b', kind: 'call' }, { from: 'b', to: 'c', kind: 'call' }, { from: 'c', to: 'd', kind: 'call' },
-    { from: 'd', to: 'z', kind: 'drop', label: '失敗', route: 'vh' }, { from: 'z', to: 'y', kind: 'back' }, { from: 'y', to: 'x', kind: 'back' } ],
-  caption: '後面還有 cgroup、net、time，規則一樣。' })
+.p('每個 <code>copy_*()</code> 的約定相同：沒有對應的 flag，就把舊的引用計數加一回傳；有 flag，就建一個新的。失敗時跳到一串倒序的 label，只放掉已經拿到的部分。後面還有 cgroup、net、time，規則一樣。同樣的退法見 Ch15 第 4 回。')
 .conclude('<b>手法：建構多個子物件時，每個都提供「共用舊的或建新的」同一種介面</b>，錯誤路徑就是倒序的 <code>put</code>。', { proof: '<code>verify/ch23-ns-b3</code>：flags=<code>0x64020000</code> 時 <code>mnt_ns</code>、<code>uts_ns</code>、<code>pid_ns_for_children</code>、<code>net_ns</code> 是新指標，<code>ipc_ns</code>、<code>cgroup_ns</code> 和父行程相同。' })
 
 .section('讓同一個行程在每一層都有號碼', {
@@ -52,14 +54,21 @@ chapter(1)
   problem: '其他 namespace 是「換一份」就好。PID 不行：主機必須看得到容器裡的行程，才能送訊號、看 <code>/proc</code>。一個行程要同時有好幾個號碼。' })
 .p('PID namespace 是一棵樹，子層的行程在每個祖先層都有號碼。<code>struct pid</code> 尾端是一個變長陣列，一層一格：')
 .code({ file: PIDH, fn: 'struct upid {', focus: { nr: 'int nr;', ns: 'struct pid_namespace *ns;' } })
-.code({ file: PIDH, fn: 'struct pid {', focus: { lv: 'unsigned int level;', tasks: 'struct hlist_head tasks[PIDTYPE_MAX];', nums: { has: 'struct upid numbers[];', refs: ['n0', 'n1'] } } })
+.code({ file: PIDH, fn: 'struct pid {', focus: { lv: 'unsigned int level;', tasks: 'struct hlist_head tasks[PIDTYPE_MAX];', nums: { has: 'struct upid numbers[];', refs: ['pid-n0', 'pid-n1'] } } })
 .p('<code>alloc_pid()</code> 從最深的那一層往上走，每一層用那一層自己的 IDR（Ch2 的整數到指標的對照表）配一個號碼：')
 .code({ file: PID, fn: 'struct pid *alloc_pid(struct pid_namespace *ns, pid_t *arg_set_tid,', title: 'alloc_pid()（節錄：配號迴圈）', from: 'for (tmp = ns, i = ns->level; i >= 0;) {', to: 'tmp = tmp->parent;', toNear: 307,
   skip: [['if (tid) {', 'nr = -EEXIST;'], ['if (unlikely(nr < 0)) {', 'goto out_free;']], focus: {
-  loop: 'for (tmp = ns, i = ns->level; i >= 0;) {', alloc: 'nr = idr_alloc_cyclic(&tmp->idr, NULL, pid_min,', set: { has: 'pid->numbers[i].nr = nr;', refs: ['n1'] }, one: 'if (!READ_ONCE(tmp->child_reaper) && nr != 1) {' } })
-.fig({ type: 'memory', id: 'pid', title: '新 namespace 第一個行程的 struct pid', regions: [
-  { id: 'hd', label: 'level=1 等欄位', w: 5, cls: 'info' }, { id: 'n0', label: 'numbers[0]', sub: 'nr=主機的號碼', w: 3, cls: 'meta' }, { id: 'n1', label: 'numbers[1]', sub: 'nr=1, ns=新的', w: 3, cls: 'hot' } ],
-  ptrs: [ { id: 'p', label: 'numbers[]', at: 'n0' } ], caption: '陣列長度是 level+1。每一層有自己的 slab cache，大小剛好。' })
+  loop: 'for (tmp = ns, i = ns->level; i >= 0;) {', alloc: 'nr = idr_alloc_cyclic(&tmp->idr, NULL, pid_min,', set: { has: 'pid->numbers[i].nr = nr;', refs: ['pid-n1'] }, one: 'if (!READ_ONCE(tmp->child_reaper) && nr != 1) {' } })
+.p('下圖是新 namespace 的第一個行程。兩張對照表用不同的號碼，找到的是同一個東西：')
+.fig({ type: 'tree', id: 'pid', title: '一個行程、一個 struct pid，每一層一個號碼', alt: '主機的對照表用 207 找到這個 struct pid，新 namespace 的對照表用 1 找到同一個。裡面有兩格，第 0 格是主機的 207，第 1 格是新 namespace 的 1',
+  width: 390, height: 256, legend: '207 是舉例。箭頭指到整個 struct pid，不是其中一格。藍色是新 namespace 那一層。',
+  items: { h1: { shape: 'text', x: 66, y: 18, label: '每層的對照表', size: 14 }, h2: { shape: 'text', x: 286, y: 18, label: '同一個 struct pid', size: 14 },
+    f: { shape: 'box', x: 286, y: 128, w: 196, h: 184 }, lv: { shape: 'box', x: 286, y: 64, w: 176, h: 36, label: 'level = 1' },
+    n0: { shape: 'box', x: 286, y: 122, w: 176, h: 52, label: 'numbers[0]：207', sub: '主機那一層' }, n1: { shape: 'box', x: 286, y: 184, w: 176, h: 52, label: 'numbers[1]：1', sub: '新 namespace 那一層', tone: 'accent' },
+    m0: { shape: 'box', x: 66, y: 88, w: 120, h: 52, label: '主機', sub: '查 207' }, m1: { shape: 'box', x: 66, y: 168, w: 120, h: 52, label: '新 namespace', sub: '查 1', tone: 'accent' },
+    t: { shape: 'text', x: 8, y: 240, label: '從哪一層看，就得到那一層的號碼', size: 14, anchor: 'start' } },
+  edges: { a: { from: 'm0', to: 'f' }, b: { from: 'm1', to: 'f' } }, hot: ['f'] })
+.p('陣列長度是 <code>level+1</code>。每種深度的 PID namespace 有自己的 slab cache，大小剛好。')
 .p('<code>child_reaper</code> 還沒設定的 namespace 只接受號碼 1：第一個進去的行程一定是它的 init。查號碼時走反方向，<code>pid_nr_ns(pid, ns)</code> 拿 <code>numbers[ns-&gt;level]</code>，而且要 <code>upid-&gt;ns == ns</code> 才算數，否則回 0（你看不到它）。')
 .p('所以一個行程「在」哪個 PID namespace，是由它的 <code>struct pid</code> 最深那一層決定：')
 .code({ file: PID, fn: 'struct pid_namespace *task_active_pid_ns(struct task_struct *tsk)', focus: { a: 'return ns_of_pid(task_pid(tsk));' } })
@@ -78,6 +87,23 @@ chapter(1)
 .code({ title: 'zap_pid_ns_processes()（節錄）', file: PNS, fn: 'void zap_pid_ns_processes(struct pid_namespace *pid_ns)', from: 'disable_pid_allocation(pid_ns);', to: '} while (rc != -ECHILD);',
   skip: [['* Ignore SIGCHLD causing', 'spin_unlock_irq(&me->sighand->siglock);']], focus: { d: 'disable_pid_allocation(pid_ns);', k: 'group_send_sig_info(SIGKILL, SEND_SIG_PRIV, task, PIDTYPE_MAX);', w: 'rc = kernel_wait4(-1, NULL, __WALL, NULL);' } })
 .p('順序很重要：<b>先禁止再配 PID</b>，再掃一遍送 <code>SIGKILL</code>，最後收屍並等計數歸零。先掃後禁的話，掃描期間 fork 出來的行程會漏掉。<code>copy_process()</code> 那一端也有對應檢查：拿到 <code>tasklist_lock</code> 後發現 <code>PIDNS_ADDING</code> 已經清掉，就讓 fork 失敗。')
+.p('下圖把這個順序走一遍。注意第 3 步：入口關上之後，還有人想 fork。')
+.fig({ type: 'anim', id: 'zap', title: '先關入口，再清場，最後才走', alt: '容器的 init 要結束。先禁止配新號碼，這時 3 號想 fork 會失敗。再送 SIGKILL 給 2 號和 3 號，等它們都離開，init 才結束',
+  width: 390, height: 230, legend: '第 1 步還沒進這個函式，第 3 步失敗在 alloc_pid()，所以都沒有亮行。假設 2、3 號是 init 的子行程，init 只有一個 thread，這時 init_pids 是 1。省略鎖和狀態設定。',
+  code: { cite: 'kernel/pid_namespace.c', lines: ['disable_pid_allocation(pid_ns);', 'idr_for_each_entry_continue(…) {', '  if (task && …)', '    group_send_sig_info(SIGKILL, …);', '}', 'do {', '  rc = kernel_wait4(-1, …);', '} while (rc != -ECHILD);', 'for (;;) {', '  if (… == init_pids)', '    break;', '  schedule(); }'],
+    src: [null, 'idr_for_each_entry_continue(&pid_ns->idr, pid, nr) {', 'if (task && !__fatal_signal_pending(task))', 'group_send_sig_info(SIGKILL, SEND_SIG_PRIV, task, PIDTYPE_MAX);', null, null, 'rc = kernel_wait4(-1, NULL, __WALL, NULL);', null, null, 'if (pid_ns->pid_allocated == init_pids)', null, ['schedule();', '}']] },
+  items: { f: { shape: 'box', x: 195, y: 116, w: 370, h: 130 }, nm: { shape: 'text', x: 16, y: 24, label: '這個 PID namespace', size: 14, anchor: 'start' }, door: { shape: 'text', x: 374, y: 24, label: '入口：開', size: 14, anchor: 'end', tone: 'ok' },
+    p1: { shape: 'box', x: 76, y: 112, w: 100, h: 56, label: '1 號 init', sub: '要結束了', tone: 'accent' }, p2: { shape: 'box', x: 196, y: 112, w: 100, h: 56, label: '2 號', sub: '執行中' }, p3: { shape: 'box', x: 316, y: 112, w: 100, h: 56, label: '3 號', sub: '執行中' },
+    n: { shape: 'text', x: 195, y: 208, label: '佔著號碼的行程：3 個', size: 14 } },
+  edges: {},
+  steps: [
+    { say: '容器的 init 要結束了，裡面還有 2 號和 3 號在跑。', hot: ['p1'] },
+    { say: '第一件事是關入口。從現在起，這個 namespace 不再配新號碼。', line: 0, set: { door: { label: '入口：關', tone: 'warn' } }, hot: ['door'] },
+    { say: '3 號剛好在這時 fork。拿不到號碼，回 ENOMEM，不會多出漏網的行程。', set: { p3: { sub: 'fork 失敗', tone: 'red' } }, hot: ['p3', 'door'] },
+    { say: '入口關了，名單不會再變長。從 2 號開始掃一遍，每個都送 SIGKILL。', line: 3, set: { p2: { sub: '收到 SIGKILL', tone: 'warn' }, p3: { sub: '收到 SIGKILL', tone: 'warn' } }, hot: ['p2', 'p3'] },
+    { say: 'init 等在這裡，直到子行程都結束、收屍完畢，號碼也還回去。', line: 6, set: { p2: { sub: '已結束', tone: 'mute' }, p3: { sub: '已結束', tone: 'mute' }, n: { label: '佔著號碼的行程：1 個' } }, hot: ['p2', 'p3', 'n'] },
+    { say: '只剩 init 自己佔著號碼，才跳出迴圈繼續結束。裡面不會留下別的行程。', line: 10, set: { p1: { sub: '可以走了', tone: 'ok' } }, hot: ['p1', 'n'] } ] })
+.p('第 2 步和第 4 步對調就會出事：掃完之後 3 號才 fork 出來的行程，沒有人送 <code>SIGKILL</code> 給它。')
 .aside('<p>fork 失敗回的是 <code>ENOMEM</code>，不是比較貼切的錯誤碼。原始碼註解說這是長年的行為，也寫在文件裡，改不了。這是「使用者看得到的錯誤碼屬於 ABI」的例子。</p>', { kind: 'deep' })
 .conclude('<b>手法：拆除一群物件時，先關入口，再清現有成員，最後等計數歸零</b>。', { proof: '<code>verify/ch23-pidns-b3</code>：進 <code>zap_pid_ns_processes</code> 時 <code>level=1 pids=3</code>。<code>pidns</code> 項目：忽略 SIGTERM、睡 100 秒的孫行程在 init 結束後立刻消失，之後的 fork 回 <code>ENOMEM</code>。', cite: [PNS, 'disable_pid_allocation(pid_ns);'] })
 
@@ -91,10 +117,16 @@ chapter(1)
 .p('最後換指標：')
 .code({ file: NSC, fn: 'void switch_task_namespaces(struct task_struct *p, struct nsproxy *new)', focus: { l: 'task_lock(p);', s: 'p->nsproxy = new;', put: 'put_nsproxy(ns);' } })
 .p('鎖只包住指標交換。舊的 <code>nsproxy</code> 在鎖外放掉，因為放掉最後一個引用可能牽動卸載整棵掛載樹，會睡眠。')
-.fig({ type: 'flow', id: 'two', title: '先準備，全部成功才提交', nodes: [
-  { id: 'pr', label: 'prepare_nsset', sub: '複製一份 nsproxy', kind: 'code', col: 1, row: 1 }, { id: 'va', label: 'validate', sub: '逐類 install', kind: 'code', col: 2, row: 1 },
-  { id: 'co', label: 'commit_nsset', sub: '換指標', kind: 'ok', col: 3, row: 1 }, { id: 'no', label: 'put_nsset', sub: '丟掉暫時物件', kind: 'bad', col: 2, row: 2 } ],
-  edges: [ { from: 'pr', to: 'va', kind: 'call' }, { from: 'va', to: 'co', kind: 'pass' }, { from: 'va', to: 'no', kind: 'drop', label: '任一失敗' } ] })
+.p('下圖比較兩段各自動了什麼。看行程的指標在哪一段才移動：')
+.fig({ type: 'tree', id: 'two', title: '全部備妥之前，行程一直指著舊的那份', alt: '準備時行程仍指著舊的 nsproxy，草稿沒有人指。全部檢查通過後，行程的指標換到草稿，舊的那份計數減一',
+  width: 390, height: 330, legend: '以 setns() 只加入另一個主機名稱 namespace 為例，box 是那個 namespace 的主機名稱。黃色是還沒生效，綠色是已生效，灰色是行程不再使用。',
+  items: { t1: { shape: 'text', x: 8, y: 18, label: '準備：可以失敗', size: 14, anchor: 'start' }, a: { shape: 'box', x: 60, y: 76, w: 96, h: 48, label: '行程', sub: 'nsproxy' },
+    o: { shape: 'box', x: 282, y: 60, w: 190, h: 44, label: '舊的 nsproxy', sub: '主機名稱：原本的' }, d: { shape: 'box', x: 282, y: 118, w: 190, h: 44, label: '草稿', sub: '主機名稱：box', tone: 'warn' },
+    r: { shape: 'text', x: 8, y: 160, label: '任何一項不合格：丟掉草稿，行程沒有變', size: 14, anchor: 'start', tone: 'red' },
+    t2: { shape: 'text', x: 8, y: 200, label: '提交：只換指標，不會失敗', size: 14, anchor: 'start' }, a2: { shape: 'box', x: 60, y: 274, w: 96, h: 48, label: '行程', sub: 'nsproxy', tone: 'ok' },
+    o2: { shape: 'box', x: 282, y: 242, w: 190, h: 44, label: '舊的 nsproxy', sub: '計數減 1', tone: 'mute' }, d2: { shape: 'box', x: 282, y: 300, w: 190, h: 44, label: '原本的草稿', sub: '主機名稱：box', tone: 'ok' } },
+  edges: { e: { from: 'a', to: 'o' }, e2: { from: 'a2', to: 'd2' } }, hot: ['e', 'e2'] })
+.p('對應的函式：<code>prepare_nsset()</code> 建草稿，<code>validate_ns()</code> 或 <code>validate_nsset()</code> 檢查，<code>commit_nsset()</code> 提交。任何一項失敗就只走 <code>put_nsset()</code>，丟掉草稿。')
 .conclude('<b>手法：改自己的狀態時分成「可能失敗的準備」和「不會失敗的提交」</b>。', { proof: '<code>verify/ch23-ns-b3</code>：<code>switch_task_namespaces ← commit_nsset ← __do_sys_setns</code>，只有 <code>uts_ns</code> 換了，<code>net_ns</code>、<code>mnt_ns</code> 不變，主機名稱從 <code>(none)</code> 變成 <code>box</code>。' })
 
 .verify('<p>跑 <code>apps/ch23-lab/run.sh ns pidns</code>。重點輸出：</p><pre>child : getpid=1 getppid=0 hostname=box\nchild : interfaces in /proc/net/dev=1\nparent: hostname=(none) /tmp/only-in-child: ENOENT\nparent: setns(uts)=ok hostname=box\nfirst child: kill(1, SIGKILL) from inside=ok\nfirst child: still alive, now exits\nparent: fork after init died=ENOMEM</pre><p>子行程有自己的主機名稱和 PID 1，父行程的主機名稱沒變。<code>getppid=0</code> 是因為父行程在新 PID namespace 裡沒有號碼。</p>')

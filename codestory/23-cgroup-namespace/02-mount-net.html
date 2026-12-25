@@ -212,6 +212,430 @@ figure.fig .fx-swipe{display:none;font-size:13px;color:var(--mute)}
   svg [data-ref]{transition:none}
 }
 /* anim / tree / timeline：播放器樣式只在用到的頁面內嵌，外觀沿用本頁的 token */
+/* anim-figure player styles. Host vars (--panel --ink --mute --line --accent --active --chg) win when defined. */
+:root {
+  --af-bg: #f6f7f9;
+  --af-panel: #ffffff;
+  --af-ink: #1c2330;
+  --af-mute: #545e6e;
+  --af-line: #dfe3ea;
+  --af-accent: #174699;
+  --af-accent-stroke: #2f6fdd;
+  --af-active: #fff3bf;
+  --af-chg: #8f6000;
+  --af-plain-fill: #f8f9fb;
+  --af-plain-stroke: #9aa4b4;
+  --af-accent-fill: #edf3fe;
+  --af-ok-fill: #ebf7ef;
+  --af-ok-stroke: #257a44;
+  --af-ok-ink: #196134;
+  --af-warn-fill: #fff7df;
+  --af-warn-stroke: #a06a00;
+  --af-warn-ink: #7a5200;
+  --af-red-fill: #c23030;
+  --af-red-stroke: #8e1f1f;
+  --af-red-ink: #ffffff;
+  --af-red-text: #a32626;
+  --af-blk-fill: #2b3340;
+  --af-blk-stroke: #1c2330;
+  --af-blk-ink: #ffffff;
+  --af-mute-fill: #f1f3f6;
+  --af-mute-stroke: #7a8494;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --af-bg: #12151b;
+    --af-panel: #1b2029;
+    --af-ink: #e4e8ef;
+    --af-mute: #9aa7ba;
+    --af-line: #2c3441;
+    --af-accent: #a8c9ff;
+    --af-accent-stroke: #6ea3ff;
+    --af-active: #3d3510;
+    --af-chg: #e8b931;
+    --af-plain-fill: #232a35;
+    --af-plain-stroke: #586477;
+    --af-accent-fill: #1b2b4a;
+    --af-ok-fill: #173124;
+    --af-ok-stroke: #4ac97a;
+    --af-ok-ink: #8de0ad;
+    --af-warn-fill: #382c10;
+    --af-warn-stroke: #e0ac22;
+    --af-warn-ink: #f7d26a;
+    --af-red-fill: #b82d2d;
+    --af-red-stroke: #e57070;
+    --af-red-ink: #ffffff;
+    --af-red-text: #ff9d9d;
+    --af-blk-fill: #090c10;
+    --af-blk-stroke: #6e7b91;
+    --af-blk-ink: #f2f5fa;
+    --af-mute-fill: #1e242e;
+    --af-mute-stroke: #6c788b;
+  }
+}
+
+:root[data-theme="dark"] {
+  --af-bg: #12151b;
+  --af-panel: #1b2029;
+  --af-ink: #e4e8ef;
+  --af-mute: #9aa7ba;
+  --af-line: #2c3441;
+  --af-accent: #a8c9ff;
+  --af-accent-stroke: #6ea3ff;
+  --af-active: #3d3510;
+  --af-chg: #e8b931;
+  --af-plain-fill: #232a35;
+  --af-plain-stroke: #586477;
+  --af-accent-fill: #1b2b4a;
+  --af-ok-fill: #173124;
+  --af-ok-stroke: #4ac97a;
+  --af-ok-ink: #8de0ad;
+  --af-warn-fill: #382c10;
+  --af-warn-stroke: #e0ac22;
+  --af-warn-ink: #f7d26a;
+  --af-red-fill: #b82d2d;
+  --af-red-stroke: #e57070;
+  --af-red-ink: #ffffff;
+  --af-red-text: #ff9d9d;
+  --af-blk-fill: #090c10;
+  --af-blk-stroke: #6e7b91;
+  --af-blk-ink: #f2f5fa;
+  --af-mute-fill: #1e242e;
+  --af-mute-stroke: #6c788b;
+}
+
+.af-fig {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 16px;
+  background: var(--panel, var(--af-panel));
+  color: var(--ink, var(--af-ink));
+  border: 1px solid var(--line, var(--af-line));
+  border-radius: 10px;
+  font: 16px/1.6 system-ui, "PingFang TC", "Noto Sans TC", sans-serif;
+  overflow-x: hidden;
+}
+
+.af-fig:focus-visible {
+  outline: 2px solid var(--accent, var(--af-accent-stroke));
+  outline-offset: 2px;
+}
+
+.af-title {
+  margin: 0 0 10px;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.af-stage {
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.af-svg {
+  display: block;
+  margin: 0 auto;
+  width: 100%;
+  height: auto;
+  font-family: system-ui, "PingFang TC", "Noto Sans TC", sans-serif;
+}
+
+.af-legend {
+  margin: 8px 0 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--mute, var(--af-mute));
+}
+
+.af-code-wrap {
+  margin: 10px 0 0;
+  border: 1px solid var(--line, var(--af-line));
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.af-cite {
+  padding: 3px 10px;
+  font: 12px/1.4 ui-monospace, Menlo, Consolas, monospace;
+  color: var(--mute, var(--af-mute));
+  border-bottom: 1px solid var(--line, var(--af-line));
+  background: var(--af-plain-fill);
+}
+
+.af-code {
+  margin: 0;
+  padding: 4px 0;
+  font: 13px/1.65 ui-monospace, Menlo, Consolas, monospace;
+  overflow-x: auto;
+  max-width: 100%;
+}
+
+.af-line {
+  display: block;
+  width: max-content;
+  min-width: 100%;
+  box-sizing: border-box;
+  padding: 0 10px;
+  border-left: 3px solid transparent;
+  white-space: pre;
+}
+
+.af-line.af-on {
+  background: var(--active, var(--af-active));
+  border-left-color: var(--chg, var(--af-chg));
+  font-weight: 600;
+}
+
+.af-cap {
+  display: grid;
+  margin: 10px 0 8px;
+  line-height: 1.65;
+}
+
+.af-cap > span {
+  grid-area: 1 / 1;
+}
+
+.af-cap-sizer {
+  visibility: hidden;
+}
+
+.af-cap-live {
+  visibility: visible;
+}
+
+.af-ctrl {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.af-btn {
+  font: inherit;
+  font-size: 14px;
+  color: var(--ink, var(--af-ink));
+  background: transparent;
+  border: 1px solid var(--line, var(--af-line));
+  border-radius: 6px;
+  padding: 4px 14px;
+  cursor: pointer;
+}
+
+.af-btn:hover:not(:disabled) {
+  border-color: var(--mute, var(--af-mute));
+}
+
+.af-btn:focus-visible {
+  outline: 2px solid var(--accent, var(--af-accent-stroke));
+  outline-offset: 2px;
+}
+
+.af-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.af-count {
+  margin-left: 4px;
+  font-size: 14px;
+  color: var(--mute, var(--af-mute));
+  font-variant-numeric: tabular-nums;
+}
+
+/* SVG shapes and tones */
+.af-arr {
+  fill: var(--mute, var(--af-mute));
+}
+
+.af-arr-hot {
+  fill: var(--chg, var(--af-chg));
+}
+
+.af-edge line {
+  stroke: var(--mute, var(--af-mute));
+  stroke-width: 2;
+}
+
+.af-edge.af-dashed line {
+  stroke-dasharray: 6 4;
+}
+
+.af-edge.af-hot line {
+  stroke: var(--chg, var(--af-chg));
+  stroke-width: 4;
+}
+
+.af-edge-label {
+  font-size: 13px;
+  font-weight: 600;
+  fill: var(--ink, var(--af-ink));
+  paint-order: stroke fill;
+  stroke: var(--panel, var(--af-panel));
+  stroke-width: 5px;
+  stroke-linejoin: round;
+}
+
+.af-edge-label.af-hot {
+  font-weight: 700;
+}
+
+.af-body {
+  stroke-width: 2;
+}
+
+.af-label {
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.af-sub {
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.af-bar-label {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.af-free-text {
+  font-weight: 600;
+  fill: var(--ink, var(--af-ink));
+}
+.af-tone-accent .af-free-text { fill: var(--af-accent); }
+.af-tone-ok .af-free-text { fill: var(--af-ok-ink); }
+.af-tone-warn .af-free-text { fill: var(--af-warn-ink); }
+.af-tone-red .af-free-text { fill: var(--af-red-text); }
+.af-tone-mute .af-free-text { fill: var(--mute, var(--af-mute)); }
+
+.af-hot-ring {
+  fill: none;
+  stroke: var(--chg, var(--af-chg));
+  stroke-width: 2;
+  stroke-dasharray: 4 3;
+}
+
+.af-text-hot {
+  fill: var(--active, var(--af-active));
+  stroke: var(--chg, var(--af-chg));
+  stroke-width: 2;
+}
+
+.af-item.af-hot .af-body {
+  stroke: var(--chg, var(--af-chg));
+  stroke-width: 3.5;
+}
+
+.af-shape-vline .af-body {
+  stroke: var(--mute, var(--af-mute));
+  stroke-width: 2;
+  stroke-dasharray: 5 4;
+}
+
+.af-shape-vline.af-hot .af-body {
+  stroke: var(--chg, var(--af-chg));
+  stroke-width: 4;
+  stroke-dasharray: none;
+}
+
+/* Tones */
+.af-tone-plain .af-body {
+  fill: var(--af-plain-fill);
+  stroke: var(--af-plain-stroke);
+}
+.af-tone-plain .af-label,
+.af-tone-plain .af-sub,
+.af-tone-plain .af-bar-label {
+  fill: var(--ink, var(--af-ink));
+}
+
+.af-tone-accent .af-body {
+  fill: var(--af-accent-fill);
+  stroke: var(--af-accent-stroke);
+}
+.af-tone-accent .af-label,
+.af-tone-accent .af-sub,
+.af-tone-accent .af-bar-label {
+  fill: var(--af-accent);
+}
+
+.af-tone-ok .af-body {
+  fill: var(--af-ok-fill);
+  stroke: var(--af-ok-stroke);
+}
+.af-tone-ok .af-label,
+.af-tone-ok .af-sub,
+.af-tone-ok .af-bar-label {
+  fill: var(--af-ok-ink);
+}
+
+.af-tone-warn .af-body {
+  fill: var(--af-warn-fill);
+  stroke: var(--af-warn-stroke);
+}
+.af-tone-warn .af-label,
+.af-tone-warn .af-sub,
+.af-tone-warn .af-bar-label {
+  fill: var(--af-warn-ink);
+}
+
+.af-tone-red .af-body {
+  fill: var(--af-red-fill);
+  stroke: var(--af-red-stroke);
+}
+.af-tone-red .af-label,
+.af-tone-red .af-sub,
+.af-tone-red .af-bar-label {
+  fill: var(--af-red-ink);
+}
+
+.af-tone-black .af-body {
+  fill: var(--af-blk-fill);
+  stroke: var(--af-blk-stroke);
+}
+.af-tone-black .af-label,
+.af-tone-black .af-sub,
+.af-tone-black .af-bar-label {
+  fill: var(--af-blk-ink);
+}
+
+.af-tone-mute .af-body {
+  fill: var(--af-mute-fill);
+  stroke: var(--af-mute-stroke);
+  stroke-dasharray: 5 4;
+}
+.af-tone-mute .af-label,
+.af-tone-mute .af-sub,
+.af-tone-mute .af-bar-label {
+  fill: var(--mute, var(--af-mute));
+}
+
+/* 手機：長程式碼行自動換行，重點不會被切掉 */
+@media (max-width: 520px) {
+  .af-code {
+    font-size: 12px;
+  }
+  .af-line {
+    width: auto;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    padding-left: 26px;
+    text-indent: -16px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .af-fig, .af-fig * {
+    transition: none !important;
+    animation: none !important;
+  }
+}
 
 figure.fig .af-fig{max-width:none;overflow:visible;padding:0;border:0;background:none;--mute:var(--ink2);--chg:var(--need-ink)}
 figure.fig .af-svg{width:100%;overflow:visible}
@@ -224,9 +648,731 @@ figure.fig .af-next{border-color:var(--accent);color:var(--accent)}
 <body>
 <div class="top"><a id="home" href="index.html">⌂</a><span id="crumb"></span><span class="sp"></span><button id="theme" type="button" title="切換深淺色">◐</button></div>
 <div class="wrap" id="wrap"></div>
-<script></script>
+<script>/* 從 ~/.claude/skills/anim-figure 複製後修改；本專案以這份為準。
+   差異：mount(host, spec, {ref, onDraw}) 讓圖上的元素能跟正文互相點亮；沒有 steps 的 spec 畫成靜態圖，不顯示按鈕；
+   最後一步的播放鈕寫「重播」。
+   anim-figure player: classic script defining global AnimFigure = { mount }.
+   Also loadable in Node via require() for { stateAt, frameAt }. */
+(function (root) {
+  'use strict';
+
+  var SVG_NS = 'http://www.w3.org/2000/svg';
+  var TRANSITION_MS = 700;
+  // The line stops at the arrowhead's base, so a thick line never covers the tip.
+  var HEAD = 11, HEAD_HOT = 17, TIP_GAP = 2;
+  var figSeq = 0;
+
+  var SHAPE_DEFAULTS = {
+    circle: { r: 26, tone: 'plain' },
+    box: { w: 120, h: 44, tone: 'plain' },
+    tri: { w: 64, h: 54, tone: 'plain' },
+    bar: { w: 1, h: 24, tone: 'plain' },
+    vline: { h: 40, tone: 'plain' },
+    text: { size: 16, anchor: 'middle', tone: 'plain' },
+  };
+
+  function isWide(cp) {
+    return (
+      (cp >= 0x1100 && cp <= 0x115f) ||
+      (cp >= 0x2e80 && cp <= 0x303e) ||
+      (cp >= 0x3040 && cp <= 0xa4cf) ||
+      (cp >= 0xac00 && cp <= 0xd7a3) ||
+      (cp >= 0xf900 && cp <= 0xfaff) ||
+      (cp >= 0xfe10 && cp <= 0xfe6f) ||
+      (cp >= 0xff00 && cp <= 0xff60) ||
+      (cp >= 0xffe0 && cp <= 0xffe6) ||
+      (cp >= 0x20000 && cp <= 0x2fffd) ||
+      (cp >= 0x30000 && cp <= 0x3fffd)
+    );
+  }
+
+  function estTextWidth(text, size) {
+    var w = 0;
+    var s = String(text || '');
+    for (var i = 0; i < s.length; ) {
+      var cp = s.codePointAt(i);
+      w += isWide(cp) ? size : size * 0.58;
+      i += cp > 0xffff ? 2 : 1;
+    }
+    return w;
+  }
+
+  function clamp(v, lo, hi) {
+    return v < lo ? lo : v > hi ? hi : v;
+  }
+
+  function mix(a, b, k) {
+    return a + (b - a) * k;
+  }
+
+  function holdMs(say) {
+    return Math.max(1800, 90 * String(say || '').length);
+  }
+
+  function itemBox(it) {
+    var x = it.x, y = it.y;
+    if (it.shape === 'circle') {
+      var r = it.r;
+      return { x1: x - r, y1: y - r, x2: x + r, y2: y + r, cx: x, cy: y };
+    }
+    if (it.shape === 'box' || it.shape === 'tri') {
+      var hw = it.w / 2, hh = it.h / 2;
+      return { x1: x - hw, y1: y - hh, x2: x + hw, y2: y + hh, cx: x, cy: y };
+    }
+    if (it.shape === 'bar') {
+      var bh = it.h / 2;
+      return { x1: x, y1: y - bh, x2: x + it.w, y2: y + bh, cx: x + it.w / 2, cy: y };
+    }
+    if (it.shape === 'vline') {
+      var vh = it.h / 2;
+      return { x1: x, y1: y - vh, x2: x, y2: y + vh, cx: x, cy: y };
+    }
+    // text
+    var sz = it.size || 16;
+    var tw = estTextWidth(it.label, sz);
+    var anchor = it.anchor || 'middle';
+    var x1 = anchor === 'start' ? x : anchor === 'end' ? x - tw : x - tw / 2;
+    return {
+      x1: x1,
+      y1: y - sz * 0.5,
+      x2: x1 + tw,
+      y2: y + sz * 0.5,
+      cx: x1 + tw / 2,
+      cy: y,
+    };
+  }
+
+  // Ray from (cx, cy) along unit vector (dx, dy) against triangle edges.
+  function triBorder(it, dx, dy) {
+    var cx = it.x, cy = it.y, hw = it.w / 2, hh = it.h / 2;
+    var pts = [
+      [cx, cy - hh],
+      [cx + hw, cy + hh],
+      [cx - hw, cy + hh],
+    ];
+    var best = Infinity;
+    for (var i = 0; i < 3; i++) {
+      var p1 = pts[i], p2 = pts[(i + 1) % 3];
+      var sx = p2[0] - p1[0], sy = p2[1] - p1[1];
+      var denom = dx * sy - dy * sx;
+      if (Math.abs(denom) < 1e-9) continue;
+      var qx = p1[0] - cx, qy = p1[1] - cy;
+      var t = (qx * sy - qy * sx) / denom;
+      var u = (qx * dy - qy * dx) / denom;
+      if (t > 0 && u >= -1e-6 && u <= 1 + 1e-6 && t < best) best = t;
+    }
+    return isFinite(best) ? [cx + dx * best, cy + dy * best] : [cx, cy];
+  }
+
+  function boxBorder(b, dx, dy, pad) {
+    var hw = Math.max(0, (b.x2 - b.x1) / 2) + (pad || 0);
+    var hh = Math.max(0, (b.y2 - b.y1) / 2) + (pad || 0);
+    var tx = Math.abs(dx) > 1e-9 ? hw / Math.abs(dx) : Infinity;
+    var ty = Math.abs(dy) > 1e-9 ? hh / Math.abs(dy) : Infinity;
+    var t = Math.min(tx, ty);
+    if (!isFinite(t)) return [b.cx, b.cy];
+    return [b.cx + dx * t, b.cy + dy * t];
+  }
+
+  function borderPoint(it, dx, dy) {
+    if (it.shape === 'circle') {
+      return [it.x + dx * it.r, it.y + dy * it.r];
+    }
+    if (it.shape === 'tri') {
+      return triBorder(it, dx, dy);
+    }
+    var pad = it.shape === 'text' ? 2 : 0;
+    return boxBorder(itemBox(it), dx, dy, pad);
+  }
+
+  function stateAt(spec, stepIndex) {
+    var steps = spec.steps || [];
+    var idx = clamp(Math.floor(stepIndex), 0, Math.max(0, steps.length - 1));
+    var items = {};
+    var id;
+    for (id in spec.items) {
+      if (!Object.prototype.hasOwnProperty.call(spec.items, id)) continue;
+      var raw = spec.items[id];
+      var def = SHAPE_DEFAULTS[raw.shape] || {};
+      var it = {};
+      var k;
+      for (k in def) it[k] = def[k];
+      for (k in raw) {
+        if (Object.prototype.hasOwnProperty.call(raw, k)) it[k] = raw[k];
+      }
+      items[id] = it;
+    }
+
+    var hidden = Object.create(null);
+    if (Array.isArray(spec.hidden)) {
+      for (var h = 0; h < spec.hidden.length; h++) hidden[spec.hidden[h]] = true;
+    }
+
+    for (var s = 0; s <= idx; s++) {
+      var st = steps[s] || {};
+      if (st.set) {
+        for (id in st.set) {
+          if (!Object.prototype.hasOwnProperty.call(st.set, id) || !items[id]) continue;
+          var patch = st.set[id];
+          for (var p in patch) {
+            if (Object.prototype.hasOwnProperty.call(patch, p)) items[id][p] = patch[p];
+          }
+        }
+      }
+      if (Array.isArray(st.show)) {
+        for (var si = 0; si < st.show.length; si++) delete hidden[st.show[si]];
+      }
+      if (Array.isArray(st.hide)) {
+        for (var hi = 0; hi < st.hide.length; hi++) hidden[st.hide[hi]] = true;
+      }
+    }
+
+    for (id in items) items[id].visible = !hidden[id];
+
+    var edges = {};
+    if (spec.edges) {
+      for (id in spec.edges) {
+        if (!Object.prototype.hasOwnProperty.call(spec.edges, id)) continue;
+        var e = spec.edges[id];
+        var fromIt = items[e.from];
+        var toIt = items[e.to];
+        edges[id] = {
+          from: e.from,
+          to: e.to,
+          label: e.label,
+          dashed: !!e.dashed,
+          visible: !hidden[id] && !!(fromIt && fromIt.visible) && !!(toIt && toIt.visible),
+        };
+      }
+    }
+
+    var curStep = steps[idx] || {};
+    var hot = Array.isArray(curStep.hot) ? curStep.hot.slice() : [];
+    return {
+      step: idx,
+      say: curStep.say || '',
+      line: typeof curStep.line === 'number' ? curStep.line : null,
+      hot: hot,
+      items: items,
+      edges: edges,
+    };
+  }
+
+  var NUM_FIELDS = { x: 1, y: 1, w: 1, h: 1, r: 1, size: 1 };
+
+  function frameAt(spec, t) {
+    var steps = spec.steps || [];
+    var last = Math.max(0, steps.length - 1);
+    var ct = clamp(t, 0, last);
+    var i = Math.floor(ct);
+    var j = Math.min(i + 1, last);
+    var q = ct - i;
+    var k = q * q * (3 - 2 * q); // smoothstep
+
+    var a = stateAt(spec, i);
+    var b = stateAt(spec, j);
+    var cur = k < 0.5 ? a : b;
+    var hotSet = Object.create(null);
+    for (var hi = 0; hi < cur.hot.length; hi++) hotSet[cur.hot[hi]] = true;
+
+    var items = {};
+    var id;
+    for (id in a.items) {
+      var ai = a.items[id], bi = b.items[id], ci = k < 0.5 ? ai : bi;
+      var out = {};
+      var key;
+      for (key in ci) {
+        if (key === 'visible') continue;
+        if (NUM_FIELDS[key] && typeof ai[key] === 'number' && typeof bi[key] === 'number') {
+          out[key] = mix(ai[key], bi[key], k);
+        } else {
+          out[key] = ci[key];
+        }
+      }
+      out.opacity = mix(ai.visible ? 1 : 0, bi.visible ? 1 : 0, k);
+      out.visible = out.opacity > 0;
+      out.hot = !!hotSet[id];
+      items[id] = out;
+    }
+
+    var edges = {};
+    for (id in a.edges) {
+      var ae = a.edges[id], be = b.edges[id];
+      var op = mix(ae.visible ? 1 : 0, be.visible ? 1 : 0, k);
+      edges[id] = {
+        from: ae.from,
+        to: ae.to,
+        label: ae.label,
+        dashed: ae.dashed,
+        opacity: op,
+        visible: op > 0,
+        hot: !!hotSet[id],
+      };
+    }
+
+    return {
+      t: ct,
+      k: k,
+      step: cur.step,
+      say: cur.say,
+      line: cur.line,
+      hot: cur.hot,
+      items: items,
+      edges: edges,
+    };
+  }
+
+  function svgEl(tag, attrs, text) {
+    var node = document.createElementNS(SVG_NS, tag);
+    if (attrs) {
+      for (var k in attrs) {
+        if (attrs[k] !== undefined && attrs[k] !== null) {
+          node.setAttribute(k, String(attrs[k]));
+        }
+      }
+    }
+    if (text !== undefined && text !== null) node.textContent = String(text);
+    return node;
+  }
+
+  function htmlEl(tag, cls, text) {
+    var node = document.createElement(tag);
+    if (cls) node.className = cls;
+    if (text !== undefined && text !== null) node.textContent = String(text);
+    return node;
+  }
+
+  // 箭頭兩端與標籤中心。標籤離線的距離看方向：水平線留半個字高，垂直線留半個字寬。
+  function edgeGeom(edge, items) {
+    if (!edge.visible) return null;
+    var fIt = items[edge.from], tIt = items[edge.to];
+    if (!fIt || !tIt) return null;
+    var fb = itemBox(fIt), tb = itemBox(tIt);
+    var vx = tb.cx - fb.cx, vy = tb.cy - fb.cy;
+    var dist = Math.hypot(vx, vy);
+    if (dist < 1e-3) return null;
+    var dx = vx / dist, dy = vy / dist;
+    var p1 = borderPoint(fIt, dx, dy);
+    var p2 = borderPoint(tIt, -dx, -dy);
+    var back = (edge.hot ? HEAD_HOT : HEAD) + TIP_GAP;
+    var ex = p2[0] - dx * back;
+    var ey = p2[1] - dy * back;
+    if ((ex - p1[0]) * dx + (ey - p1[1]) * dy < 2) {
+      ex = p2[0];
+      ey = p2[1];
+    }
+    var nx = -dy, ny = dx;
+    if (ny > 0.1 || (Math.abs(ny) <= 0.1 && nx < 0)) {
+      nx = -nx;
+      ny = -ny;
+    }
+    var off = Math.abs(ny) * 12 + Math.abs(nx) * (estTextWidth(edge.label, 13) / 2 + 6);
+    return { p1: p1, ex: ex, ey: ey, lx: (p1[0] + ex) / 2 + nx * off, ly: (p1[1] + ey) / 2 + ny * off };
+  }
+
+  function renderEdge(edge, items, uid) {
+    var m = edgeGeom(edge, items);
+    if (!m) return null;
+    var p1 = m.p1, ex = m.ex, ey = m.ey;
+    var g = svgEl('g', {
+      class: 'af-edge' + (edge.hot ? ' af-hot' : '') + (edge.dashed ? ' af-dashed' : ''),
+      opacity: edge.opacity < 1 ? edge.opacity.toFixed(3) : undefined,
+    });
+    var markerId = uid + (edge.hot ? '-arr-hot' : '-arr');
+    g.appendChild(svgEl('line', {
+      x1: p1[0].toFixed(2),
+      y1: p1[1].toFixed(2),
+      x2: ex.toFixed(2),
+      y2: ey.toFixed(2),
+      'marker-end': 'url(#' + markerId + ')',
+    }));
+    if (edge.label) {
+      g.appendChild(svgEl('text', {
+        class: 'af-edge-label' + (edge.hot ? ' af-hot' : ''),
+        x: m.lx.toFixed(2),
+        y: m.ly.toFixed(2),
+        'text-anchor': 'middle',
+        'dominant-baseline': 'central',
+      }, edge.label));
+    }
+    return g;
+  }
+
+  function triPoints(x, y, hw, hh) {
+    return (
+      x.toFixed(2) + ',' + (y - hh).toFixed(2) + ' ' +
+      (x + hw).toFixed(2) + ',' + (y + hh).toFixed(2) + ' ' +
+      (x - hw).toFixed(2) + ',' + (y + hh).toFixed(2)
+    );
+  }
+
+  function renderItem(it) {
+    if (!it.visible) return null;
+    var tone = it.tone || 'plain';
+    var cls = 'af-item af-shape-' + it.shape + ' af-tone-' + tone + (it.hot ? ' af-hot' : '');
+    var g = svgEl('g', {
+      class: cls,
+      opacity: it.opacity < 1 ? it.opacity.toFixed(3) : undefined,
+    });
+    var x = it.x, y = it.y;
+
+    if (it.shape === 'circle') {
+      var r = it.r;
+      if (it.hot) {
+        g.appendChild(svgEl('circle', { class: 'af-hot-ring', cx: x, cy: y, r: r + 5 }));
+      }
+      g.appendChild(svgEl('circle', { class: 'af-body', cx: x, cy: y, r: r }));
+      if (it.label) {
+        g.appendChild(svgEl('text', {
+          class: 'af-label', x: x, y: it.sub ? y - 7 : y,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.label));
+      }
+      if (it.sub) {
+        g.appendChild(svgEl('text', {
+          class: 'af-sub', x: x, y: y + 10,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.sub));
+      }
+    } else if (it.shape === 'box') {
+      var hw = it.w / 2, hh = it.h / 2;
+      if (it.hot) {
+        g.appendChild(svgEl('rect', {
+          class: 'af-hot-ring', x: x - hw - 4.5, y: y - hh - 4.5,
+          width: it.w + 9, height: it.h + 9, rx: 10,
+        }));
+      }
+      g.appendChild(svgEl('rect', {
+        class: 'af-body', x: x - hw, y: y - hh, width: it.w, height: it.h, rx: 7,
+      }));
+      if (it.label) {
+        g.appendChild(svgEl('text', {
+          class: 'af-label', x: x, y: it.sub ? y - 9 : y,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.label));
+      }
+      if (it.sub) {
+        g.appendChild(svgEl('text', {
+          class: 'af-sub', x: x, y: y + 11,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.sub));
+      }
+    } else if (it.shape === 'tri') {
+      var thw = it.w / 2, thh = it.h / 2;
+      if (it.hot) {
+        g.appendChild(svgEl('polygon', {
+          class: 'af-hot-ring',
+          points: triPoints(x, y, thw + 6, thh + 6),
+        }));
+      }
+      g.appendChild(svgEl('polygon', {
+        class: 'af-body', points: triPoints(x, y, thw, thh),
+      }));
+      if (it.label) {
+        g.appendChild(svgEl('text', {
+          class: 'af-label', x: x, y: y + it.h * 0.16,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.label));
+      }
+    } else if (it.shape === 'bar') {
+      var bh = it.h / 2;
+      if (it.hot) {
+        g.appendChild(svgEl('rect', {
+          class: 'af-hot-ring', x: x - 3.5, y: y - bh - 3.5,
+          width: it.w + 7, height: it.h + 7, rx: 7,
+        }));
+      }
+      g.appendChild(svgEl('rect', {
+        class: 'af-body', x: x, y: y - bh, width: it.w, height: it.h, rx: 4,
+      }));
+      if (it.label) {
+        g.appendChild(svgEl('text', {
+          class: 'af-bar-label', x: x + it.w / 2, y: y,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.label));
+      }
+    } else if (it.shape === 'vline') {
+      var vh = it.h / 2;
+      g.appendChild(svgEl('line', {
+        class: 'af-body', x1: x, y1: y - vh, x2: x, y2: y + vh,
+      }));
+      if (it.label) {
+        g.appendChild(svgEl('text', {
+          class: 'af-sub', x: x, y: y - vh - 10,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.label));
+      }
+    } else if (it.shape === 'text') {
+      var sz = it.size || 16;
+      if (it.hot) {
+        var b = itemBox(it);
+        g.appendChild(svgEl('rect', {
+          class: 'af-text-hot',
+          x: b.x1 - 6, y: b.y1 - 4,
+          width: (b.x2 - b.x1) + 12, height: (b.y2 - b.y1) + 8, rx: 5,
+        }));
+      }
+      g.appendChild(svgEl('text', {
+        class: 'af-free-text',
+        x: x, y: y,
+        'font-size': sz,
+        'text-anchor': it.anchor || 'middle',
+        'dominant-baseline': 'central',
+      }, it.label || ''));
+    }
+    return g;
+  }
+
+  function mount(host, spec, opt) {
+    opt = opt || {};
+    var isStatic = !spec.steps;
+    if (isStatic) spec = Object.assign({}, spec, { steps: [{ say: '', hot: spec.hot || [] }] });
+    var uid = 'af-' + (++figSeq);
+    var steps = spec.steps || [];
+    var last = Math.max(0, steps.length - 1);
+    var still = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    host.classList.add('af-fig');
+    if (!isStatic) host.setAttribute('tabindex', '0');
+    host.setAttribute('role', 'region');
+    host.setAttribute('aria-label', spec.title || spec.alt || '');
+    host.replaceChildren();
+
+    if (spec.title) {
+      host.appendChild(htmlEl('h2', 'af-title', spec.title));
+    }
+
+    var stage = htmlEl('div', 'af-stage');
+    var svg = svgEl('svg', {
+      class: 'af-svg',
+      viewBox: '-6 -6 ' + (spec.width + 12) + ' ' + (spec.height + 12),   // 留 6 給靠邊物件的強調外框
+      role: 'img',
+      'aria-label': spec.alt || '',
+    });
+    svg.style.minWidth = (spec.width * 0.8) + 'px';
+    svg.style.maxWidth = (spec.width * 1.4) + 'px';
+
+    var defs = svgEl('defs');
+    function makeMarker(id, cls, size) {
+      var m = svgEl('marker', {
+        id: id,
+        viewBox: '0 0 10 10',
+        refX: '0',
+        refY: '5',
+        markerWidth: size,
+        markerHeight: size,
+        markerUnits: 'userSpaceOnUse',
+        orient: 'auto',
+      });
+      m.appendChild(svgEl('path', { d: 'M0 1 L10 5 L0 9 Z', class: cls }));
+      return m;
+    }
+    defs.appendChild(makeMarker(uid + '-arr', 'af-arr', HEAD));
+    defs.appendChild(makeMarker(uid + '-arr-hot', 'af-arr-hot', HEAD_HOT));
+    svg.appendChild(defs);
+
+    var scene = svgEl('g', { class: 'af-scene' });
+    svg.appendChild(scene);
+    stage.appendChild(svg);
+    host.appendChild(stage);
+
+    if (spec.legend) {
+      host.appendChild(htmlEl('p', 'af-legend', spec.legend));
+    }
+
+    var lineEls = [];
+    if (spec.code && Array.isArray(spec.code.lines) && spec.code.lines.length) {
+      var codeWrap = htmlEl('div', 'af-code-wrap');
+      if (spec.code.cite) {
+        codeWrap.appendChild(htmlEl('div', 'af-cite', spec.code.cite));
+      }
+      var pre = htmlEl('pre', 'af-code');
+      for (var li = 0; li < spec.code.lines.length; li++) {
+        var ln = htmlEl('span', 'af-line', (spec.code.lines[li] || ' ').replace(/([^\t]*)\t/g, function (m, a) { return a + '        '.slice(a.length % 8); }));
+        lineEls.push(ln);
+        pre.appendChild(ln);
+      }
+      codeWrap.appendChild(pre);
+      host.appendChild(codeWrap);
+    }
+
+    // Reserve height for longest caption using stacked CSS grid cells.
+    var cap = htmlEl('div', 'af-cap');
+    for (var ci = 0; ci < steps.length; ci++) {
+      var sizer = htmlEl('span', 'af-cap-sizer', steps[ci].say || '');
+      sizer.setAttribute('aria-hidden', 'true');
+      cap.appendChild(sizer);
+    }
+    var capLive = htmlEl('span', 'af-cap-live', '');
+    capLive.setAttribute('aria-live', 'polite');
+    cap.appendChild(capLive);
+    if (!isStatic) host.appendChild(cap);
+
+    var ctrl = htmlEl('div', 'af-ctrl');
+    var prevBtn = htmlEl('button', 'af-btn af-prev', '上一步');
+    prevBtn.type = 'button';
+    var nextBtn = htmlEl('button', 'af-btn af-next', '下一步');
+    nextBtn.type = 'button';
+    var playBtn = htmlEl('button', 'af-btn af-play', '播放');
+    playBtn.type = 'button';
+    var countEl = htmlEl('span', 'af-count', '1 / ' + steps.length);
+    ctrl.appendChild(prevBtn);
+    ctrl.appendChild(nextBtn);
+    ctrl.appendChild(playBtn);
+    ctrl.appendChild(countEl);
+    if (!isStatic) host.appendChild(ctrl);
+
+    var at = 0;
+    var curT = 0;
+    var run = 0;
+    var rafId = 0;
+    var timer = 0;
+    var playing = false;
+
+    function draw(t) {
+      var fr = frameAt(spec, t);
+      curT = fr.t;
+      var nodes = [];
+      var id, node;
+      function addItem(k) {
+        var n = renderItem(fr.items[k]);
+        if (n) { if (opt.ref) n.setAttribute('data-ref', opt.ref + k); nodes.push(n); }
+      }
+      // 沒有 label 的 box 是外框：最先畫，箭頭才不會被它蓋住。其餘物件畫在箭頭上面，蓋住接點。
+      function isFrame(it) { return it.shape === 'box' && !it.label; }
+      for (id in fr.items) if (isFrame(fr.items[id])) addItem(id);
+      for (id in fr.edges) {
+        node = renderEdge(fr.edges[id], fr.items, uid);
+        if (node) { if (opt.ref) node.setAttribute('data-ref', opt.ref + id); nodes.push(node); }
+      }
+      for (id in fr.items) if (!isFrame(fr.items[id])) addItem(id);
+      scene.replaceChildren.apply(scene, nodes);
+
+      for (var m = 0; m < lineEls.length; m++) {
+        lineEls[m].classList.toggle('af-on', fr.line === m);
+      }
+      if (capLive.textContent !== fr.say) capLive.textContent = fr.say;
+      countEl.textContent = (fr.step + 1) + ' / ' + steps.length;
+      prevBtn.disabled = fr.step <= 0;
+      nextBtn.disabled = fr.step >= last;
+      if (!playing) playBtn.textContent = fr.step >= last ? '重播' : '播放';
+      if (opt.onDraw) opt.onDraw();
+    }
+
+    function cancelAnim() {
+      run++;
+      if (rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+    }
+
+    function stop() {
+      playing = false;
+      if (timer) {
+        clearTimeout(timer);
+        timer = 0;
+      }
+      playBtn.textContent = at >= last ? '重播' : '播放';
+    }
+
+    function go(to, onDone) {
+      var target = clamp(to, 0, last);
+      var from = curT;
+      cancelAnim();
+      var myRun = run;
+      at = target;
+      if (still || target < from || target === from) {
+        draw(target);
+        if (onDone) onDone();
+        return;
+      }
+      var t0 = performance.now();
+      function tick(now) {
+        if (myRun !== run) return;
+        var p = clamp((now - t0) / TRANSITION_MS, 0, 1);
+        draw(p < 1 ? mix(from, target, p) : target);
+        if (p < 1) {
+          rafId = requestAnimationFrame(tick);
+        } else {
+          rafId = 0;
+          if (onDone) onDone();
+        }
+      }
+      rafId = requestAnimationFrame(tick);
+    }
+
+    function scheduleNext() {
+      if (!playing) return;
+      if (at >= last) {
+        stop();
+        return;
+      }
+      timer = setTimeout(function () {
+        timer = 0;
+        if (!playing) return;
+        go(at + 1, scheduleNext);
+      }, holdMs(steps[at].say));
+    }
+
+    prevBtn.addEventListener('click', function () {
+      stop();
+      go(Math.max(0, at - 1));
+    });
+    nextBtn.addEventListener('click', function () {
+      stop();
+      go(Math.min(last, at + 1));
+    });
+    playBtn.addEventListener('click', function () {
+      if (playing) {
+        stop();
+        return;
+      }
+      playing = true;
+      playBtn.textContent = '暫停';
+      if (at >= last) {
+        go(0, scheduleNext);
+      } else {
+        go(at + 1, scheduleNext);
+      }
+    });
+    host.addEventListener('keydown', function (e) {
+      if (e.altKey || e.ctrlKey || e.metaKey) return;
+      if (!host.contains(document.activeElement)) return;
+      if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        stop();
+        go(Math.max(0, at - 1));
+      } else if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        stop();
+        go(Math.min(last, at + 1));
+      }
+    });
+
+    draw(0);
+
+    return {
+      seek: function (t) {
+        stop();
+        cancelAnim();
+        var ct = clamp(Number(t) || 0, 0, last);
+        at = Math.round(ct);
+        draw(ct);
+      },
+      steps: steps.length,
+    };
+  }
+
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = { stateAt: stateAt, frameAt: frameAt, estTextWidth: estTextWidth, itemBox: itemBox, edgeGeom: edgeGeom, mount: mount };
+  } else {
+    root.AnimFigure = { mount: mount };
+  }
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+</script>
 <script>
-const D = {"v":1,"kind":"chapter","nav":{"prev":{"title":"Ch22 io_uring 與非同步 I/O","href":"../22-io-uring/index.html"},"next":{"title":"Ch24 虛擬化：KVM 與 virtio","href":"../24-kvm-virtio/index.html"},"viz":[{"title":"cgroup 記憶體上限：先建立畫面","href":"../../codeviz/23-cgroup-namespace/intro.html"},{"title":"一頁記憶體怎麼記到 cgroup 帳上","href":"../../codeviz/23-cgroup-namespace/overview.html"},{"title":"一次記帳超過 memory.max：回收、重試、memcg OOM","href":"../../codeviz/23-cgroup-namespace/charge.html"}]},"lab":null,"series":{"title":"Ch23 cgroup、namespace 與容器","subtitle":"kernel 裡沒有 container，只有幾個各自獨立的機制","count":6},"n":2,"title":"掛載表和網路 stack 各一份","predict":{"q":"子行程 unshare(CLONE_NEWNS) 之後掛一個 tmpfs。父行程看得到嗎？","a":"看掛載點的傳播屬性。shared 的掛載點會傳回去；先改成 private 才不會。"},"goal":"讓子行程的掛載和網路介面跟父行程分開，並知道哪些地方仍然會互相影響。","done":"你能解釋為什麼 unshare 掛載 namespace 之後，掛載還是可能傳回主機；以及新增一個網路子系統時要怎麼讓它每個 net namespace 一份。","question":null,"recall":"\u003cp>容器沒有對應的 kernel 物件，只有幾種 namespace。指標在 \u003ccode>nsproxy\u003c/code>，user 在 \u003ccode>cred\u003c/code>，PID 看 \u003ccode>struct pid\u003c/code>。上回子行程有了自己的主機名稱和 PID 1。這回看狀態多很多的兩種：mount 和 network。\u003c/p>","next":"到目前為止，建 namespace 都需要 \u003ccode>CAP_SYS_ADMIN\u003c/code>。那一般使用者怎麼跑容器？下回看 user namespace。","verify":"\u003cp>\u003ccode>apps/ch23-lab/run.sh prop ns\u003c/code>：\u003c/p>\u003cpre>child did mount only: parent sees /shared/d0/mark -> ok\nchild did MS_REC|MS_PRIVATE then mount: parent sees /shared/d1/mark -> ENOENT\nchild : interfaces in /proc/net/dev=1\nparent: hostname=(none) /tmp/only-in-child: ENOENT\u003c/pre>\u003cp>掛載要先切斷傳播才真的分開；網路 stack 一建立就是空的。\u003c/p>","verifyFig":null,"sections":[{"title":"讓子行程有一份可以亂改的掛載表","goal":"子行程在自己的 mount namespace 裡掛載和卸載，不改到父行程的表。","problem":"主機名稱是一個字串，複製很便宜。掛載表是一棵掛載點的樹，每個行程的根目錄和工作目錄還指著樹上的節點。複製樹以後，這些指標得一起搬過去。","lead":null,"blocks":[{"type":"p","html":"沒給 \u003ccode>CLONE_NEWNS\u003c/code> 時只加引用計數。給了就用 \u003ccode>copy_tree()\u003c/code> 把整棵掛載樹複製一份。檔案系統本身（superblock）不複製，新舊掛載點指著同一份內容。"},{"type":"code","file":"fs/namespace.c","abs":"/Volumes/LinuxSrc/linux/fs/namespace.c","title":"copy_mnt_ns()（節錄）","start":4443,"end":4547,"lines":[{"n":4468,"t":"    old = ns->root;","off":false},{"n":4469,"t":"","off":false},{"n":4470,"t":"    new_ns = alloc_mnt_ns(user_ns, 0);","off":false},{"n":4471,"t":"    if (IS_ERR(new_ns))","off":false},{"n":4472,"t":"        return new_ns;","off":false},{"n":4473,"t":"","off":false},{"n":4474,"t":"    guard(namespace_excl)();","off":false,"k":"g","refs":[],"state":null},{"n":4475,"t":"","off":false},{"n":4476,"t":"    if (flags & CLONE_EMPTY_MNTNS)","off":false},{"n":4477,"t":"        copy_flags = 0;","off":false},{"n":4478,"t":"    else","off":false},{"n":4479,"t":"        copy_flags = CL_COPY_UNBINDABLE | CL_EXPIRE;","off":false},{"n":4480,"t":"    if (user_ns != ns->user_ns)","off":false},{"n":4481,"t":"        copy_flags |= CL_SLAVE;","off":false,"k":"s","refs":[],"state":null},{"n":4482,"t":"","off":false},{"n":4483,"t":"    if (flags & CLONE_EMPTY_MNTNS)","off":false},{"n":4484,"t":"        new = clone_mnt(old, old->mnt.mnt_root, copy_flags);","off":false},{"n":4485,"t":"    else","off":false},{"n":4486,"t":"        new = copy_tree(old, old->mnt.mnt_root, copy_flags);","off":false,"k":"c","refs":[],"state":null},{"n":4487,"t":"    if (IS_ERR(new)) {","off":false},{"n":4488,"t":"        emptied_ns = new_ns;","off":false},{"n":4489,"t":"        return ERR_CAST(new);","off":false},{"n":4490,"t":"    }","off":false},{"n":4491,"t":"    if (user_ns != ns->user_ns) {","off":false},{"n":4492,"t":"        guard(mount_writer)();","off":false},{"n":4493,"t":"        lock_mnt_tree(new);","off":false,"k":"l","refs":[],"state":null},{"n":4494,"t":"    }","off":false},{"n":4495,"t":"    new_ns->root = new;","off":false}],"focus":{"g":4474,"s":4481,"c":4486,"l":4493},"note":null},{"type":"p","html":"\u003ccode>guard(namespace_excl)\u003c/code> 拿全域的 \u003ccode>namespace_sem\u003c/code>（寫端），離開函式自動放掉。掛載表的結構修改全部靠它排隊。複製完之後，走訪新舊兩棵樹，把子行程的 \u003ccode>fs-&gt;root\u003c/code>、\u003ccode>fs-&gt;pwd\u003c/code> 換到對應的新掛載點。"},{"type":"fig","fig":{"type":"flow","id":"tree","title":"複製的是掛載點，不是檔案","nodes":[{"id":"o","label":"父的 mount 樹","sub":"/ 、/proc、/tmp","kind":"mem","col":1,"row":1},{"id":"n","label":"子的 mount 樹","sub":"另一組 struct mount","kind":"mem","col":3,"row":1},{"id":"sb","label":"superblock","sub":"檔案內容","kind":"stack","col":2,"row":2}],"edges":[{"from":"o","to":"sb","kind":"data"},{"from":"n","to":"sb","kind":"data"},{"from":"o","to":"n","kind":"call","label":"copy_tree"}]}},{"type":"conclude","html":"\u003cb>mount namespace 隔離的是「哪裡掛了什麼」，不是檔案內容。\u003c/b>在同一個檔案系統上建的檔案，雙方都看得到。","proof":"\u003ccode>ns\u003c/code> 項目：子行程在自己掛的 tmpfs 建 \u003ccode>/tmp/only-in-child\u003c/code>，父行程 \u003ccode>access()\u003c/code> 回 \u003ccode>ENOENT\u003c/code>。如果建在共用的根檔案系統上就會看到。","cite":[{"file":"fs/namespace.c","abs":"/Volumes/LinuxSrc/linux/fs/namespace.c","has":"new = copy_tree(old, old->mnt.mnt_root, copy_flags);","line":4486,"approx":null}]}]},{"title":"阻止掛載事件沿著傳播關係跑回主機","goal":"知道什麼時候「子行程掛的東西」會出現在父行程，以及怎麼關掉。","problem":"有些掛載應該大家都看到：主機插了隨身碟，容器裡也想看到。有些絕不能傳：容器自己掛的 \u003ccode>/proc\u003c/code> 蓋掉主機的就出事了。複製掛載樹的當下，兩邊的關係是什麼？","lead":null,"blocks":[{"type":"p","html":"每個掛載點有一個\u003cb>傳播屬性\u003c/b>。\u003ccode>shared\u003c/code> 的掛載點屬於一個 peer group，group 裡任何一個底下的掛載和卸載會複製到其他成員。\u003ccode>private\u003c/code> 不傳也不收。\u003ccode>slave\u003c/code> 只收不傳。"},{"type":"p","html":"\u003ccode>copy_tree()\u003c/code> 出來的副本，對 shared 的來源仍然在\u003cb>同一個 peer group\u003c/b>。所以 \u003ccode>unshare(CLONE_NEWNS)\u003c/code> 之後立刻 \u003ccode>mount\u003c/code>，只要那個點是 shared，主機一樣看得到。man page \u003ccode>mount_namespaces(7)\u003c/code> 說 \u003ccode>systemd\u003c/code> 開機時會把掛載點全部改成 shared，所以多數系統實際上就是 shared。"},{"type":"fig","fig":{"type":"table","id":"prop","title":"實測：/shared 是 shared 時，子 namespace 在底下掛 tmpfs","cols":["子行程做的事","父行程看得到那個檔案嗎"],"rows":[{"cells":["直接 \u003ccode>mount\u003c/code>","\u003cb>看得到\u003c/b>"],"cls":"bad"},{"cells":["先 \u003ccode>mount(NULL, \"/\", NULL, MS_REC | MS_PRIVATE, NULL)\u003c/code> 再 mount","看不到"],"cls":"ok"}]}},{"type":"p","html":"所以建隔離環境時，\u003ccode>unshare\u003c/code> 之後要先把 \u003ccode>/\u003c/code> 遞迴改成 private 或 slave。\u003ccode>unshare(1)\u003c/code> 這個工具預設就做 \u003ccode>mount --make-rprivate /\u003c/code>。kernel 只有一種情況自動幫你做：新的 mount namespace 屬於\u003cb>不同的 user namespace\u003c/b> 時加 \u003ccode>CL_SLAVE\u003c/code>，非特權者掛的東西不會傳回去。"},{"type":"conclude","html":"\u003cb>常見錯法：以為 \u003ccode>CLONE_NEWNS\u003c/code> 等於隔離。\u003c/b>它只給你一份表，傳播關係是照抄的。","proof":"\u003ccode>prop\u003c/code> 項目：\u003ccode>mount only: parent sees /shared/d0/mark -> ok\u003c/code>；\u003ccode>MS_REC|MS_PRIVATE then mount: ... -> ENOENT\u003c/code>。","cite":[{"file":"Documentation/filesystems/sharedsubtree.rst","abs":"/Volumes/LinuxSrc/linux/Documentation/filesystems/sharedsubtree.rst","has":"can be replicated to as many mountpoints and all the","line":37,"approx":37}]}]},{"title":"防止低權限者揭開蓋住的目錄","goal":"一般使用者建 mount namespace 後，看不到管理者用掛載蓋住的東西。","problem":"管理者可能在敏感目錄上掛一個空的 tmpfs 遮住它。一般使用者現在能用 user namespace 拿到一份掛載表的副本，而且在裡面是「root」。如果能卸載那個 tmpfs，底下的東西就露出來了。","lead":null,"blocks":[{"type":"p","html":"複製到別的 user namespace 時，\u003ccode>lock_mnt_tree()\u003c/code> 把整棵樹上鎖："},{"type":"code","file":"fs/namespace.c","abs":"/Volumes/LinuxSrc/linux/fs/namespace.c","title":"static void lock_mnt_tree(struct mount *mnt)","start":2493,"end":2518,"lines":[{"n":2493,"t":"static void lock_mnt_tree(struct mount *mnt)","off":false},{"n":2494,"t":"{","off":false},{"n":2495,"t":"    struct mount *p;","off":false},{"n":2496,"t":"","off":false},{"n":2497,"t":"    for (p = mnt; p; p = next_mnt(p, mnt)) {","off":false},{"n":2498,"t":"        int flags = p->mnt.mnt_flags;","off":false},{"n":2499,"t":"        /* Don't allow unprivileged users to change mount flags */","off":false},{"n":2500,"t":"        flags |= MNT_LOCK_ATIME;","off":false},{"n":2501,"t":"","off":false},{"n":2502,"t":"        if (flags & MNT_READONLY)","off":false},{"n":2503,"t":"            flags |= MNT_LOCK_READONLY;","off":false,"k":"ro","refs":[],"state":null},{"n":2504,"t":"","off":false},{"n":2505,"t":"        if (flags & MNT_NODEV)","off":false},{"n":2506,"t":"            flags |= MNT_LOCK_NODEV;","off":false,"k":"nd","refs":[],"state":null},{"n":2507,"t":"","off":false},{"n":2508,"t":"        if (flags & MNT_NOSUID)","off":false},{"n":2509,"t":"            flags |= MNT_LOCK_NOSUID;","off":false},{"n":2510,"t":"","off":false},{"n":2511,"t":"        if (flags & MNT_NOEXEC)","off":false},{"n":2512,"t":"            flags |= MNT_LOCK_NOEXEC;","off":false},{"n":2513,"t":"        /* Don't allow unprivileged users to reveal what is under a mount */","off":false},{"n":2514,"t":"        if (list_empty(&p->mnt_expire) && p != mnt)","off":false},{"n":2515,"t":"            flags |= MNT_LOCKED;","off":false,"k":"lk","refs":[],"state":null},{"n":2516,"t":"        p->mnt.mnt_flags = flags;","off":false},{"n":2517,"t":"    }","off":false},{"n":2518,"t":"}","off":false}],"focus":{"ro":2503,"nd":2506,"lk":2515},"note":null},{"type":"p","html":"\u003ccode>MNT_LOCKED\u003c/code> 的掛載點不能單獨卸載。\u003ccode>MNT_LOCK_*\u003c/code> 讓原本的 \u003ccode>ro\u003c/code>、\u003ccode>nosuid\u003c/code>、\u003ccode>nodev\u003c/code>、\u003ccode>noexec\u003c/code> 不能被 remount 拿掉。根節點（\u003ccode>p == mnt\u003c/code>）不鎖 \u003ccode>MNT_LOCKED\u003c/code>，因為整棵一起丟不會露出任何東西。"},{"type":"aside","kind":"note","html":"\u003cp>這是「新機制讓舊假設失效」的典型。「只有 root 能掛載」原本保證遮蔽有效；user namespace 讓一般使用者在副本裡成為 root 之後，這個保證要另外用旗標補回來。改 VFS 掛載相關程式時，任何「複製掛載」的新路徑都要處理這幾個 lock bit。\u003c/p>","limit":null,"title":null},{"type":"conclude","html":"\u003cb>手法：把權限邊界記在物件本身的旗標上\u003c/b>，複製跨越邊界時設定，之後每個修改操作檢查它。","proof":"\u003ccode>user\u003c/code> 項目：uid 1000 在自己的 user+mount namespace 裡，\u003ccode>umount\u003c/code> 繼承來的 \u003ccode>/proc\u003c/code> 回 \u003ccode>EINVAL\u003c/code>；卸自己掛的 tmpfs 成功。"}]},{"title":"讓每個網路 stack 實例都有自己的全域狀態","goal":"新的 net namespace 一建好就有 loopback、空的路由表和自己的 sysctl。","problem":"網路 stack 是幾百個 module 拼起來的。每個都有「全域」變數：路由表、連線追蹤、proc 檔案。kernel 不可能在一個函式裡列出所有 module，module 還能動態載入。","lead":null,"blocks":[{"type":"p","html":"\u003ccode>struct net\u003c/code> 是一個網路 stack 實例。建立它的 \u003ccode>copy_net_ns()\u003c/code> 主要就是呼叫 \u003ccode>setup_net()\u003c/code>，逐一執行\u003cb>註冊過的\u003c/b>初始化函式："},{"type":"code","file":"net/core/net_namespace.c","abs":"/Volumes/LinuxSrc/linux/net/core/net_namespace.c","title":"static __net_init int setup_net(struct net *net)","start":438,"end":469,"lines":[{"n":447,"t":"    list_for_each_entry(ops, &pernet_list, list) {","off":false,"k":"loop","refs":[],"state":null},{"n":448,"t":"        error = ops_init(ops, net);","off":false,"k":"init","refs":[],"state":null},{"n":449,"t":"        if (error \u003c 0)","off":false},{"n":450,"t":"            goto out_undo;","off":false},{"n":451,"t":"    }","off":false},{"n":452,"t":"    down_write(&net_rwsem);","off":false},{"n":453,"t":"    list_add_tail_rcu(&net->list, &net_namespace_list);","off":false,"k":"add","refs":[],"state":null},{"n":454,"t":"    up_write(&net_rwsem);","off":false},{"n":455,"t":"    /* Without CONFIG_NET_NS init_net isn't exposed as a namespace. */","off":false},{"n":456,"t":"    if (IS_ENABLED(CONFIG_NET_NS))","off":false},{"n":457,"t":"        ns_tree_add(net);","off":false},{"n":458,"t":"out:","off":false},{"n":459,"t":"    return error;","off":false},{"n":460,"t":"","off":false},{"n":461,"t":"out_undo:","off":false},{"n":462,"t":"    /* Walk through the list backwards calling the exit functions","off":false},{"n":463,"t":"     * for the pernet modules whose init functions did not fail.","off":false},{"n":464,"t":"     */","off":false},{"n":465,"t":"    list_add(&net->exit_list, &net_exit_list);","off":false},{"n":466,"t":"    ops_undo_list(&pernet_list, ops, &net_exit_list, false);","off":false,"k":"undo","refs":[],"state":null},{"n":467,"t":"    rcu_barrier();","off":false},{"n":468,"t":"    goto out;","off":false}],"focus":{"loop":447,"init":448,"add":453,"undo":466},"note":null},{"type":"p","html":"子系統用 \u003ccode>struct pernet_operations\u003c/code> 註冊："},{"type":"code","file":"include/net/net_namespace.h","abs":"/Volumes/LinuxSrc/linux/include/net/net_namespace.h","title":"struct pernet_operations","start":468,"end":501,"lines":[{"n":492,"t":"    int (*init)(struct net *net);","off":false,"k":"i","refs":[],"state":null},{"n":493,"t":"    void (*pre_exit)(struct net *net);","off":false},{"n":494,"t":"    void (*exit)(struct net *net);","off":false,"k":"e","refs":[],"state":null},{"n":495,"t":"    void (*exit_batch)(struct list_head *net_exit_list);","off":false,"k":"eb","refs":[],"state":null},{"n":496,"t":"    /* Following method is called with RTNL held. */","off":false},{"n":497,"t":"    void (*exit_rtnl)(struct net *net,","off":false},{"n":498,"t":"              struct list_head *dev_kill_list);","off":false},{"n":499,"t":"    unsigned int * const id;","off":false,"k":"id","refs":[],"state":null},{"n":500,"t":"    const size_t size;","off":false}],"focus":{"i":492,"e":494,"eb":495,"id":499},"note":null},{"type":"p","html":"給了 \u003ccode>id\u003c/code> 和 \u003ccode>size\u003c/code>，\u003ccode>ops_init()\u003c/code> 會替每個 net 配一塊私有資料，之後用 \u003ccode>net_generic(net, id)\u003c/code> 取回。子系統不必在 \u003ccode>struct net\u003c/code> 裡加欄位。註冊時，已經存在的 namespace 也會各補跑一次 \u003ccode>init\u003c/code>，所以 module 晚載入也沒問題。"},{"type":"fig","fig":{"type":"struct","id":"pn","name":"struct net 和私有資料","fields":[{"id":"f1","name":"user_ns","type":"struct user_namespace *","note":"誰擁有這個網路 stack","cls":"hot"},{"id":"f2","name":"list","type":"list_head","note":"掛在 net_namespace_list"},{"gap":"內建協定的欄位（ipv4、ipv6…）"},{"id":"f3","name":"gen","type":"struct net_generic *","note":"ptr[id] → 各 module 的私有資料","cls":"meta"}]}},{"type":"p","html":"給要寫網路 module 的人三條不變量。第一，任何「全域」的表都要想清楚是不是該 per-net。第二，\u003ccode>exit\u003c/code> 要能在 \u003ccode>init\u003c/code> 成功後任何時間被呼叫，因為 namespace 隨時會消失。第三，需要 \u003ccode>synchronize_rcu()\u003c/code> 時用 \u003ccode>exit_batch\u003c/code>：一批 namespace 只等一次。"},{"type":"conclude","html":"\u003cb>手法：用「註冊 init／exit callback」取代中央清單\u003c/b>，新增一種每實例狀態不用改 kernel 結構。","proof":"\u003ccode>ns\u003c/code> 項目：子行程的 \u003ccode>/proc/net/dev\u003c/code> 只有 1 個介面，父行程有 2 個。","cite":[{"file":"include/net/net_namespace.h","abs":"/Volumes/LinuxSrc/linux/include/net/net_namespace.h","has":"using blocking RCU primitives","line":481,"approx":null}]}]},{"title":"讓網路 stack 活到沒人用它為止","goal":"知道誰讓一個 net namespace 繼續存在，以及它消失時裡面的介面去哪裡。","problem":"net namespace 不只被行程指著。一個 socket 可以用 fd 傳給別的行程。kernel 自己也會在 namespace 裡開 socket。最後一個行程走了，這些怎麼辦？","lead":null,"blocks":[{"type":"p","html":"每個 socket 記著自己屬於哪個 \u003ccode>net\u003c/code>。要不要持有引用，看它是不是 kernel 自己開的："},{"type":"code","file":"net/core/sock.c","abs":"/Volumes/LinuxSrc/linux/net/core/sock.c","title":"sk_alloc()（節錄）","start":2334,"end":2375,"lines":[{"n":2354,"t":"        sk->sk_net_refcnt = kern ? 0 : 1;","off":false,"k":"k","refs":[],"state":null},{"n":2355,"t":"        if (likely(sk->sk_net_refcnt)) {","off":false},{"n":2356,"t":"            get_net_track(net, &sk->ns_tracker, priority);","off":false,"k":"u","refs":["n-user"],"state":null},{"n":2357,"t":"            sock_inuse_add(net, 1);","off":false},{"n":2358,"t":"        } else {","off":false},{"n":2359,"t":"            net_passive_inc(net);","off":false,"k":"p","refs":["n-kern"],"state":null},{"n":2360,"t":"            __netns_tracker_alloc(net, &sk->ns_tracker,","off":false},{"n":2361,"t":"                          false, priority);","off":false},{"n":2362,"t":"        }","off":false},{"n":2363,"t":"","off":false},{"n":2364,"t":"        sock_net_set(sk, net);","off":false}],"focus":{"k":2354,"u":2356,"p":2359},"note":null},{"type":"p","html":"使用者的 socket 持有引用：就算建它的行程結束，只要 fd 還在別人手上，整個網路 stack 就還在。kernel socket \u003cb>不持有\u003c/b>，只讓 \u003ccode>struct net\u003c/code> 的記憶體暫時不被釋放（\u003ccode>net_passive_inc\u003c/code>）。否則子系統在 \u003ccode>init\u003c/code> 裡開的 socket 會讓 namespace 永遠拆不掉。代價是子系統一定要在自己的 \u003ccode>exit\u003c/code> callback 裡關掉它。"},{"type":"fig","fig":{"type":"table","id":"life","title":"namespace 拆掉時，裡面的東西去哪裡","cols":["東西","結果"],"rows":[{"id":"n-user","cells":["使用者 socket","持有引用，所以它存在時不會開始拆"]},{"id":"n-kern","cells":["kernel socket","擁有它的子系統在 \u003ccode>exit\u003c/code> 裡關"]},{"cells":["loopback","跟著消失"]},{"cells":["veth 這類虛擬介面","由通用清理刪除"]},{"cells":["實體網卡","搬回 \u003ccode>init_net\u003c/code>"]}]}},{"type":"p","html":"實體網卡那一列在 \u003ccode>default_device_exit_net()\u003c/code>：硬體不能憑空刪掉。"},{"type":"code","file":"net/core/dev.c","abs":"/Volumes/LinuxSrc/linux/net/core/dev.c","title":"default_device_exit_net()（節錄）","start":13506,"end":13538,"lines":[{"n":13514,"t":"    for_each_netdev_safe(net, dev, aux) {","off":false},{"n":13515,"t":"        int err;","off":false},{"n":13516,"t":"        char fb_name[IFNAMSIZ];","off":false},{"n":13517,"t":"","off":false},{"n":13518,"t":"        /* Ignore unmoveable devices (i.e. loopback) */","off":false},{"n":13519,"t":"        if (dev->netns_immutable)","off":false,"k":"a","refs":[],"state":null},{"n":13520,"t":"            continue;","off":false},{"n":13521,"t":"","off":false},{"n":13522,"t":"        /* Leave virtual devices for the generic cleanup */","off":false},{"n":13523,"t":"        if (dev->rtnl_link_ops && !dev->rtnl_link_ops->netns_refund)","off":false,"k":"b","refs":[],"state":null},{"n":13524,"t":"            continue;","off":false},{"n":13525,"t":"","off":false},{"n":13526,"t":"        /* Push remaining network devices to init_net */","off":false},{"n":13527,"t":"        snprintf(fb_name, IFNAMSIZ, \"dev%d\", dev->ifindex);","off":false},{"n":13528,"t":"        if (netdev_name_in_use(&init_net, fb_name))","off":false},{"n":13529,"t":"            snprintf(fb_name, IFNAMSIZ, \"dev%%d\");","off":false},{"n":13530,"t":"","off":false},{"n":13531,"t":"        err = dev_change_net_namespace(dev, &init_net, fb_name);","off":false,"k":"m","refs":[],"state":null}],"focus":{"a":13519,"b":13523,"m":13531},"note":null},{"type":"conclude","html":"\u003cb>手法：區分「讓物件活著」的引用和「只讓記憶體不被回收」的引用\u003c/b>，避免子系統持有自己所在容器而形成環。","proof":"未確認：在子 namespace 開一個 TCP socket，用 \u003ccode>SCM_RIGHTS\u003c/code> 傳給父行程後結束子行程，用 \u003ccode>cleanup_net\u003c/code> 的 ftrace 確認要等父行程關掉 fd 才發生。","cite":[{"file":"net/core/sock.c","abs":"/Volumes/LinuxSrc/linux/net/core/sock.c","has":"sk->sk_net_refcnt = kern ? 0 : 1;","line":2354,"approx":null}]}]},{"title":"把拆除網路 stack 的成本移到背景","goal":"最後一個行程離開時不必等整個網路 stack 拆完。","problem":"拆一個 net namespace 要拆掉所有介面、等所有 RCU 讀者離開。在行程結束路徑上同步做，大量容器同時退出會很慢。","lead":null,"blocks":[{"type":"p","html":"使用者引用歸零時只把 \u003ccode>net\u003c/code> 放上一條無鎖串列，交給 workqueue。\u003ccode>cleanup_net()\u003c/code> 一次領走整串："},{"type":"code","file":"net/core/net_namespace.c","abs":"/Volumes/LinuxSrc/linux/net/core/net_namespace.c","title":"cleanup_net()（節錄）","start":673,"end":736,"lines":[{"n":682,"t":"    net_kill_list = llist_del_all(&cleanup_list);","off":false,"k":"take","refs":[],"state":null},{"n":683,"t":"","off":false},{"n":684,"t":"    down_read(&pernet_ops_rwsem);","off":false},{"n":685,"t":"","off":false},{"n":686,"t":"    /* Don't let anyone else find us. */","off":false},{"n":687,"t":"    down_write(&net_rwsem);","off":false},{"n":688,"t":"    llist_for_each_entry(net, net_kill_list, cleanup_list) {","off":false},{"n":689,"t":"        ns_tree_remove(net);","off":false},{"n":690,"t":"        list_del_rcu(&net->list);","off":false,"k":"hide","refs":[],"state":null},{"n":691,"t":"        net->is_dying = true;","off":false}],"focus":{"take":682,"hide":690},"note":null},{"type":"p","html":"先從全域串列拿掉（沒人能再找到它），再對整批呼叫各 module 的 \u003ccode>exit\u003c/code>，最後 \u003ccode>rcu_barrier()\u003c/code> 等掛起的 RCU callback 跑完。"},{"type":"aside","kind":"deep","html":"\u003cp>寫使用者空間工具或測試時要知道：行程結束不代表它的 veth 已經消失。緊接著用同名建立介面可能撞到舊的。等待的方式是觀察介面真的不見，而不是假設同步。\u003c/p>","limit":null,"title":null},{"type":"conclude","html":"\u003cb>手法：批次延遲回收\u003c/b>。先讓物件不可見，再一起付一次昂貴的等待。","proof":"未確認：用 ftrace 的 \u003ccode>function\u003c/code> tracer 只追 \u003ccode>cleanup_net\u003c/code>，建立並結束一批 net namespace，看它在 kworker 上只被呼叫少數幾次。","cite":[{"file":"net/core/net_namespace.c","abs":"/Volumes/LinuxSrc/linux/net/core/net_namespace.c","has":"Atomically snapshot the list of namespaces to cleanup","line":681,"approx":null}]}]}],"minutes":13,"prev":{"n":1,"title":"換一組指標，就換一個世界","href":"01-nsproxy.html","ready":true},"nextCh":{"n":3,"title":"在自己的世界裡當 root","href":"03-userns.html","ready":true},"toc":[{"n":1,"title":"換一組指標，就換一個世界","href":"01-nsproxy.html"},{"n":2,"title":"掛載表和網路 stack 各一份","href":"02-mount-net.html"},{"n":3,"title":"在自己的世界裡當 root","href":"03-userns.html"},{"n":4,"title":"把行程分組，讓控制器掛上去","href":"04-cgroup.html"},{"n":5,"title":"限制能用多少 CPU 和記憶體","href":"05-cpu-memory.html"},{"n":6,"title":"把零件組成一個容器","href":"06-container.html"}],"meta":{"branch":"HEAD","commit":"87b69755cfd3","sha":"87b69755cfd30f028f8f8822a7f1ea88036f7d88","dirty":[],"generated":"2026-12-25 18:38","config":{"path":"/Users/robert/Desktop/linux-tutor/builds/b3/.config","hash":"11bfbc94145caa1a"},"files":["fs/namespace.c","net/core/net_namespace.c","include/net/net_namespace.h","net/core/sock.c","net/core/dev.c"],"variant":"Linux 7.4（87b69755cfd3），arm64，build B3：CGROUPS、MEMCG、CFS_BANDWIDTH、USER_NS、NET_NS、OVERLAY_FS、SECCOMP_FILTER 開；MEMCG_V1 沒開；PREEMPT=y；HZ=250","root":"/Volumes/LinuxSrc/linux"}};
+const D = {"v":1,"kind":"chapter","nav":{"prev":{"title":"Ch22 io_uring 與非同步 I/O","href":"../22-io-uring/index.html"},"next":{"title":"Ch24 虛擬化：KVM 與 virtio","href":"../24-kvm-virtio/index.html"},"viz":[{"title":"cgroup 記憶體上限：先建立畫面","href":"../../codeviz/23-cgroup-namespace/intro.html"},{"title":"一頁記憶體怎麼記到 cgroup 帳上","href":"../../codeviz/23-cgroup-namespace/overview.html"},{"title":"一次記帳超過 memory.max：回收、重試、memcg OOM","href":"../../codeviz/23-cgroup-namespace/charge.html"}]},"lab":null,"series":{"title":"Ch23 cgroup、namespace 與容器","subtitle":"kernel 裡沒有 container，只有幾個各自獨立的機制","count":6},"n":2,"title":"掛載表和網路 stack 各一份","predict":{"q":"子行程 unshare(CLONE_NEWNS) 之後掛一個 tmpfs。父行程看得到嗎？","a":"看掛載點的傳播屬性。shared 的掛載點會傳回去；先改成 private 才不會。"},"goal":"讓子行程的掛載和網路介面跟父行程分開，並知道哪些地方仍然會互相影響。","done":"你能解釋為什麼 unshare 掛載 namespace 之後，掛載還是可能傳回主機；以及新增一個網路子系統時要怎麼讓它每個 net namespace 一份。","question":null,"recall":"\u003cp>容器沒有對應的 kernel 物件，只有幾種 namespace。指標在 \u003ccode>nsproxy\u003c/code>，user 在 \u003ccode>cred\u003c/code>，PID 看 \u003ccode>struct pid\u003c/code>。上回子行程有了自己的主機名稱和 PID 1。這回看狀態多很多的兩種：mount 和 network。\u003c/p>","next":"到目前為止，建 namespace 都需要 \u003ccode>CAP_SYS_ADMIN\u003c/code>。那一般使用者怎麼跑容器？下回看 user namespace。","verify":"\u003cp>\u003ccode>apps/ch23-lab/run.sh prop ns\u003c/code>：\u003c/p>\u003cpre>child did mount only: parent sees /shared/d0/mark -> ok\nchild did MS_REC|MS_PRIVATE then mount: parent sees /shared/d1/mark -> ENOENT\nchild : interfaces in /proc/net/dev=1\nparent: hostname=(none) /tmp/only-in-child: ENOENT\u003c/pre>\u003cp>掛載要先切斷傳播才真的分開；網路 stack 一建立就是空的。\u003c/p>","verifyFig":null,"sections":[{"title":"讓子行程有一份可以亂改的掛載表","goal":"子行程在自己的 mount namespace 裡掛載和卸載，不改到父行程的表。","problem":"主機名稱是一個字串，複製很便宜。掛載表是一棵掛載點的樹，每個行程的根目錄和工作目錄還指著樹上的節點。複製樹以後，這些指標得一起搬過去。","lead":null,"blocks":[{"type":"p","html":"沒給 \u003ccode>CLONE_NEWNS\u003c/code> 時只加引用計數。給了就用 \u003ccode>copy_tree()\u003c/code> 把整棵掛載樹複製一份（另外指定 \u003ccode>CLONE_EMPTY_MNTNS\u003c/code> 時例外，不複製整棵）。檔案系統本身（superblock）不複製，新舊掛載點指著同一份內容。"},{"type":"code","file":"fs/namespace.c","abs":"/Volumes/LinuxSrc/linux/fs/namespace.c","title":"copy_mnt_ns()（節錄）","start":4443,"end":4547,"lines":[{"n":4468,"t":"    old = ns->root;","off":false},{"n":4469,"t":"","off":false},{"n":4470,"t":"    new_ns = alloc_mnt_ns(user_ns, 0);","off":false},{"n":4471,"t":"    if (IS_ERR(new_ns))","off":false},{"n":4472,"t":"        return new_ns;","off":false},{"n":4473,"t":"","off":false},{"n":4474,"t":"    guard(namespace_excl)();","off":false,"k":"g","refs":[],"state":null},{"n":4475,"t":"","off":false},{"n":4476,"t":"    if (flags & CLONE_EMPTY_MNTNS)","off":false},{"n":4477,"t":"        copy_flags = 0;","off":false},{"n":4478,"t":"    else","off":false},{"n":4479,"t":"        copy_flags = CL_COPY_UNBINDABLE | CL_EXPIRE;","off":false},{"n":4480,"t":"    if (user_ns != ns->user_ns)","off":false},{"n":4481,"t":"        copy_flags |= CL_SLAVE;","off":false,"k":"s","refs":[],"state":null},{"n":4482,"t":"","off":false},{"n":4483,"t":"    if (flags & CLONE_EMPTY_MNTNS)","off":false},{"n":4484,"t":"        new = clone_mnt(old, old->mnt.mnt_root, copy_flags);","off":false},{"n":4485,"t":"    else","off":false},{"n":4486,"t":"        new = copy_tree(old, old->mnt.mnt_root, copy_flags);","off":false,"k":"c","refs":[],"state":null},{"n":4487,"t":"    if (IS_ERR(new)) {","off":false},{"n":4488,"t":"        emptied_ns = new_ns;","off":false},{"n":4489,"t":"        return ERR_CAST(new);","off":false},{"n":4490,"t":"    }","off":false},{"n":4491,"t":"    if (user_ns != ns->user_ns) {","off":false},{"n":4492,"t":"        guard(mount_writer)();","off":false},{"n":4493,"t":"        lock_mnt_tree(new);","off":false,"k":"l","refs":[],"state":null},{"n":4494,"t":"    }","off":false},{"n":4495,"t":"    new_ns->root = new;","off":false}],"focus":{"g":4474,"s":4481,"c":4486,"l":4493},"note":null},{"type":"p","html":"\u003ccode>guard(namespace_excl)\u003c/code> 拿全域的 \u003ccode>namespace_sem\u003c/code>（寫端），離開函式自動放掉。掛載表的結構修改全部靠它排隊。複製完之後，走訪新舊兩棵樹，把子行程的 \u003ccode>fs-&gt;root\u003c/code>、\u003ccode>fs-&gt;pwd\u003c/code> 換到對應的新掛載點。"},{"type":"p","html":"看下圖中間那一欄：左右兩邊的掛載點各有自己的方塊，指到的檔案系統卻只有一份。"},{"type":"fig","fig":{"type":"tree","id":"tree","title":"掛載點各有一份，檔案系統還是同一個","alt":"父和子各有自己的 / 和 /data 掛載點，但對應的掛載點指到同一個檔案系統。子多掛的 /tmp 只在子的掛載表裡","width":390,"height":290,"legend":"藍色是複製出來的掛載點，綠色是子後來自己掛的。假設子掛的東西不會傳給父，下一節會講什麼時候會傳。","items":{"h1":{"shape":"text","x":62,"y":18,"label":"父的掛載表","size":14},"h2":{"shape":"text","x":195,"y":18,"label":"檔案系統","size":14},"h3":{"shape":"text","x":328,"y":18,"label":"子的掛載表","size":14},"p1":{"shape":"box","x":62,"y":66,"w":92,"h":44,"label":"/"},"p2":{"shape":"box","x":62,"y":146,"w":92,"h":44,"label":"/data"},"s1":{"shape":"box","x":195,"y":66,"w":100,"h":48,"label":"根","sub":"只有一份"},"s2":{"shape":"box","x":195,"y":146,"w":100,"h":48,"label":"資料碟","sub":"只有一份"},"s3":{"shape":"box","x":195,"y":226,"w":100,"h":48,"label":"tmpfs","sub":"子新掛的","tone":"ok"},"c1":{"shape":"box","x":328,"y":66,"w":92,"h":44,"label":"/","tone":"accent"},"c2":{"shape":"box","x":328,"y":146,"w":92,"h":44,"label":"/data","tone":"accent"},"c3":{"shape":"box","x":328,"y":226,"w":92,"h":44,"label":"/tmp","tone":"ok"},"n":{"shape":"text","x":8,"y":274,"label":"父的表裡沒有 /tmp 這一列，所以看不到 tmpfs","size":14,"anchor":"start"}},"edges":{"a":{"from":"p1","to":"s1"},"b":{"from":"p2","to":"s2"},"c":{"from":"c1","to":"s1"},"d":{"from":"c2","to":"s2"},"e":{"from":"c3","to":"s3"}},"hot":["c3","e"]}},{"type":"p","html":"\u003ccode>copy_tree()\u003c/code> 複製的是左右兩欄的 \u003ccode>struct mount\u003c/code>。中間那一欄是 superblock 和檔案內容，沒有複製。"},{"type":"conclude","html":"\u003cb>mount namespace 隔離的是「哪裡掛了什麼」，不是檔案內容。\u003c/b>在同一個檔案系統上建的檔案，雙方都看得到。","proof":"\u003ccode>ns\u003c/code> 項目：子行程在自己掛的 tmpfs 建 \u003ccode>/tmp/only-in-child\u003c/code>，父行程 \u003ccode>access()\u003c/code> 回 \u003ccode>ENOENT\u003c/code>。如果建在共用的根檔案系統上就會看到。","cite":[{"file":"fs/namespace.c","abs":"/Volumes/LinuxSrc/linux/fs/namespace.c","has":"new = copy_tree(old, old->mnt.mnt_root, copy_flags);","line":4486,"approx":null}]}]},{"title":"阻止掛載事件沿著傳播關係跑回主機","goal":"知道什麼時候「子行程掛的東西」會出現在父行程，以及怎麼關掉。","problem":"有些掛載應該大家都看到：主機插了隨身碟，容器裡也想看到。有些絕不能傳：容器自己掛的 \u003ccode>/proc\u003c/code> 蓋掉主機的就出事了。複製掛載樹的當下，兩邊的關係是什麼？","lead":null,"blocks":[{"type":"p","html":"每個掛載點有一個\u003cb>傳播屬性\u003c/b>。\u003ccode>shared\u003c/code> 的掛載點屬於一個 peer group，group 裡任何一個底下的掛載和卸載會複製到其他成員。\u003ccode>private\u003c/code> 不傳也不收。\u003ccode>slave\u003c/code> 只收不傳。"},{"type":"p","html":"\u003ccode>copy_tree()\u003c/code> 出來的副本，對 shared 的來源仍然在\u003cb>同一個 peer group\u003c/b>。所以 \u003ccode>unshare(CLONE_NEWNS)\u003c/code> 之後立刻 \u003ccode>mount\u003c/code>，只要那個點是 shared，主機一樣看得到。man page \u003ccode>mount_namespaces(7)\u003c/code> 說 \u003ccode>systemd\u003c/code> 開機時會把掛載點全部改成 shared，所以多數系統實際上就是 shared。"},{"type":"p","html":"下圖照實驗的順序走：第一個子行程直接掛，第二個先改成 private 再掛，父子都在同一個 user namespace。看父的那一欄什麼時候會多出東西。"},{"type":"fig","fig":{"type":"anim","id":"peer","title":"複製掛載表之後，兩邊還連著","alt":"父的 /shared 是 shared。子複製掛載表後，副本和它在同一組。子在底下掛 tmpfs，父也多一份。換成先改 private 再掛，父就看不到","width":390,"height":262,"legend":"藍色是複製來的，綠色是子自己掛的或改的，黃色是傳過來的。第 1、3、5 步不在這幾行裡，所以沒有亮行。程式碼節錄自 3 個函式，省略鎖和錯誤處理。","code":{"cite":"fs/namespace.c","lines":["// 複製：mnt 是副本，組號已照抄 old","if (peers(mnt, old))","    list_add(&mnt->mnt_share, …);","// 改 private：m 是子的每個掛載點","change_mnt_propagation(m, type);","// 掛載：dest_mnt 是子的 /shared","if (IS_MNT_SHARED(dest_mnt)) {","    err = propagate_mnt(dest_mnt, …);","}"],"src":[[],null,"list_add(&mnt->mnt_share, &old->mnt_share);",[],null,[],null,"err = propagate_mnt(dest_mnt, dest_mp, source_mnt, &tree_list);",null],"abs":"/Volumes/LinuxSrc/linux/fs/namespace.c"},"items":{"h1":{"shape":"text","x":80,"y":18,"label":"父的掛載表","size":14},"h2":{"shape":"text","x":310,"y":18,"label":"第一個子的掛載表","size":14},"a":{"shape":"box","x":80,"y":66,"w":132,"h":48,"label":"/shared","sub":"shared"},"b":{"shape":"box","x":310,"y":66,"w":132,"h":48,"label":"/shared","sub":"shared","tone":"accent"},"g":{"shape":"text","x":195,"y":66,"label":"同一組","size":14,"tone":"accent"},"a0":{"shape":"box","x":80,"y":152,"w":132,"h":44,"label":"d0：tmpfs","tone":"warn"},"b0":{"shape":"box","x":310,"y":152,"w":132,"h":44,"label":"d0：tmpfs","tone":"ok"},"a1":{"shape":"text","x":80,"y":224,"label":"d1：沒有掛載","size":14},"b1":{"shape":"box","x":310,"y":224,"w":132,"h":44,"label":"d1：tmpfs","tone":"ok"}},"edges":{"m":{"from":"b0","to":"a0","label":"複製"}},"hidden":["h2","b","g","a0","b0","b1","a1","m"],"steps":[{"say":"父的 /shared 是 shared：底下有新的掛載時，同一組的成員都會得到一份。","hot":["a"]},{"say":"第一個子行程 unshare。副本和來源留在同一組，關係沒有斷。","line":2,"show":["h2","b","g"],"hot":["b","g"]},{"say":"它直接在 /shared/d0 掛一個 tmpfs。","show":["b0"],"hot":["b0"]},{"say":"/shared 是 shared，所以同組的父也得到一份。父看得到子剛掛的東西。","line":7,"show":["a0","m"],"hot":["a0","m"]},{"say":"第一個子行程結束，它的掛載表跟著消失。父的 d0 還在。","hide":["m","b","g","b0","h2"],"hot":["a0"]},{"say":"第二個子行程 unshare，也複製一份，一樣先在同一組。","line":2,"show":["h2","b","g","b0"],"set":{"h2":{"label":"第二個子的掛載表"},"b0":{"tone":"accent"}},"hot":["h2","b","g"]},{"say":"這次先把自己的掛載點全部改成 private，離開那一組。","line":4,"hide":["g"],"set":{"b":{"sub":"private","tone":"ok"}},"hot":["b"]},{"say":"再掛 d1。/shared 已經不是 shared，條件不成立，不複製。父的 d1 沒有掛載。","line":6,"show":["b1","a1"],"hot":["b1","a1"]}]}},{"type":"p","html":"實測相符：直接 \u003ccode>mount\u003c/code>，父行程看得到 \u003ccode>/shared/d0/mark\u003c/code>。先 \u003ccode>mount(NULL, \"/\", NULL, MS_REC | MS_PRIVATE, NULL)\u003c/code> 再掛，父行程找 \u003ccode>/shared/d1/mark\u003c/code> 得到 \u003ccode>ENOENT\u003c/code>。"},{"type":"p","html":"所以建隔離環境時，\u003ccode>unshare\u003c/code> 之後要先把 \u003ccode>/\u003c/code> 遞迴改成 private 或 slave。\u003ccode>unshare(1)\u003c/code> 這個工具預設就做 \u003ccode>mount --make-rprivate /\u003c/code>。kernel 只有一種情況自動幫你做：新的 mount namespace 屬於\u003cb>不同的 user namespace\u003c/b> 時加 \u003ccode>CL_SLAVE\u003c/code>，非特權者掛的東西不會傳回去。"},{"type":"conclude","html":"\u003cb>常見錯法：以為 \u003ccode>CLONE_NEWNS\u003c/code> 等於隔離。\u003c/b>它只給你一份表，傳播關係是照抄的。","proof":"\u003ccode>prop\u003c/code> 項目：\u003ccode>mount only: parent sees /shared/d0/mark -> ok\u003c/code>；\u003ccode>MS_REC|MS_PRIVATE then mount: ... -> ENOENT\u003c/code>。","cite":[{"file":"Documentation/filesystems/sharedsubtree.rst","abs":"/Volumes/LinuxSrc/linux/Documentation/filesystems/sharedsubtree.rst","has":"can be replicated to as many mountpoints and all the","line":37,"approx":37}]}]},{"title":"防止低權限者揭開蓋住的目錄","goal":"一般使用者建 mount namespace 後，看不到管理者用掛載蓋住的東西。","problem":"管理者可能在敏感目錄上掛一個空的 tmpfs 遮住它。一般使用者現在能用 user namespace 拿到一份掛載表的副本，而且在裡面是「root」。如果能卸載那個 tmpfs，底下的東西就露出來了。","lead":null,"blocks":[{"type":"p","html":"複製到別的 user namespace 時，\u003ccode>lock_mnt_tree()\u003c/code> 把整棵樹上鎖："},{"type":"code","file":"fs/namespace.c","abs":"/Volumes/LinuxSrc/linux/fs/namespace.c","title":"static void lock_mnt_tree(struct mount *mnt)","start":2493,"end":2518,"lines":[{"n":2493,"t":"static void lock_mnt_tree(struct mount *mnt)","off":false},{"n":2494,"t":"{","off":false},{"n":2495,"t":"    struct mount *p;","off":false},{"n":2496,"t":"","off":false},{"n":2497,"t":"    for (p = mnt; p; p = next_mnt(p, mnt)) {","off":false},{"n":2498,"t":"        int flags = p->mnt.mnt_flags;","off":false},{"n":2499,"t":"        /* Don't allow unprivileged users to change mount flags */","off":false},{"n":2500,"t":"        flags |= MNT_LOCK_ATIME;","off":false},{"n":2501,"t":"","off":false},{"n":2502,"t":"        if (flags & MNT_READONLY)","off":false},{"n":2503,"t":"            flags |= MNT_LOCK_READONLY;","off":false,"k":"ro","refs":[],"state":null},{"n":2504,"t":"","off":false},{"n":2505,"t":"        if (flags & MNT_NODEV)","off":false},{"n":2506,"t":"            flags |= MNT_LOCK_NODEV;","off":false,"k":"nd","refs":[],"state":null},{"n":2507,"t":"","off":false},{"n":2508,"t":"        if (flags & MNT_NOSUID)","off":false},{"n":2509,"t":"            flags |= MNT_LOCK_NOSUID;","off":false},{"n":2510,"t":"","off":false},{"n":2511,"t":"        if (flags & MNT_NOEXEC)","off":false},{"n":2512,"t":"            flags |= MNT_LOCK_NOEXEC;","off":false},{"n":2513,"t":"        /* Don't allow unprivileged users to reveal what is under a mount */","off":false},{"n":2514,"t":"        if (list_empty(&p->mnt_expire) && p != mnt)","off":false},{"n":2515,"t":"            flags |= MNT_LOCKED;","off":false,"k":"lk","refs":[],"state":null},{"n":2516,"t":"        p->mnt.mnt_flags = flags;","off":false},{"n":2517,"t":"    }","off":false},{"n":2518,"t":"}","off":false}],"focus":{"ro":2503,"nd":2506,"lk":2515},"note":null},{"type":"p","html":"\u003ccode>MNT_LOCKED\u003c/code> 的掛載點不能單獨卸載。\u003ccode>MNT_LOCK_*\u003c/code> 讓原本的 \u003ccode>ro\u003c/code>、\u003ccode>nosuid\u003c/code>、\u003ccode>nodev\u003c/code>、\u003ccode>noexec\u003c/code> 不能被 remount 拿掉。根節點（\u003ccode>p == mnt\u003c/code>）不鎖 \u003ccode>MNT_LOCKED\u003c/code>，因為整棵一起丟不會露出任何東西。"},{"type":"aside","kind":"note","html":"\u003cp>這是「新機制讓舊假設失效」的典型。「只有 root 能掛載」原本保證遮蔽有效；user namespace 讓一般使用者在副本裡成為 root 之後，這個保證要另外用旗標補回來。改 VFS 掛載相關程式時，任何「複製掛載」的新路徑都要處理這幾個 lock bit。\u003c/p>","limit":null,"title":null},{"type":"conclude","html":"\u003cb>手法：把權限邊界記在物件本身的旗標上\u003c/b>，複製跨越邊界時設定，之後每個修改操作檢查它。","proof":"\u003ccode>user\u003c/code> 項目：uid 1000 在自己的 user+mount namespace 裡，\u003ccode>umount\u003c/code> 繼承來的 \u003ccode>/proc\u003c/code> 回 \u003ccode>EINVAL\u003c/code>；卸自己掛的 tmpfs 成功。"}]},{"title":"讓每個網路 stack 實例都有自己的全域狀態","goal":"新的 net namespace 一建好就有 loopback、空的路由表和自己的 sysctl。","problem":"網路 stack 是幾百個 module 拼起來的。每個都有「全域」變數：路由表、連線追蹤、proc 檔案。kernel 不可能在一個函式裡列出所有 module，module 還能動態載入。","lead":null,"blocks":[{"type":"p","html":"\u003ccode>struct net\u003c/code> 是一個網路 stack 實例。建立它的 \u003ccode>copy_net_ns()\u003c/code> 主要就是呼叫 \u003ccode>setup_net()\u003c/code>，逐一執行\u003cb>註冊過的\u003c/b>初始化函式："},{"type":"code","file":"net/core/net_namespace.c","abs":"/Volumes/LinuxSrc/linux/net/core/net_namespace.c","title":"static __net_init int setup_net(struct net *net)","start":438,"end":469,"lines":[{"n":447,"t":"    list_for_each_entry(ops, &pernet_list, list) {","off":false,"k":"loop","refs":[],"state":null},{"n":448,"t":"        error = ops_init(ops, net);","off":false,"k":"init","refs":[],"state":null},{"n":449,"t":"        if (error \u003c 0)","off":false},{"n":450,"t":"            goto out_undo;","off":false},{"n":451,"t":"    }","off":false},{"n":452,"t":"    down_write(&net_rwsem);","off":false},{"n":453,"t":"    list_add_tail_rcu(&net->list, &net_namespace_list);","off":false,"k":"add","refs":[],"state":null},{"n":454,"t":"    up_write(&net_rwsem);","off":false},{"n":455,"t":"    /* Without CONFIG_NET_NS init_net isn't exposed as a namespace. */","off":false},{"n":456,"t":"    if (IS_ENABLED(CONFIG_NET_NS))","off":false},{"n":457,"t":"        ns_tree_add(net);","off":false},{"n":458,"t":"out:","off":false},{"n":459,"t":"    return error;","off":false},{"n":460,"t":"","off":false},{"n":461,"t":"out_undo:","off":false},{"n":462,"t":"    /* Walk through the list backwards calling the exit functions","off":false},{"n":463,"t":"     * for the pernet modules whose init functions did not fail.","off":false},{"n":464,"t":"     */","off":false},{"n":465,"t":"    list_add(&net->exit_list, &net_exit_list);","off":false},{"n":466,"t":"    ops_undo_list(&pernet_list, ops, &net_exit_list, false);","off":false,"k":"undo","refs":[],"state":null},{"n":467,"t":"    rcu_barrier();","off":false},{"n":468,"t":"    goto out;","off":false}],"focus":{"loop":447,"init":448,"add":453,"undo":466},"note":null},{"type":"p","html":"子系統用 \u003ccode>struct pernet_operations\u003c/code> 註冊："},{"type":"code","file":"include/net/net_namespace.h","abs":"/Volumes/LinuxSrc/linux/include/net/net_namespace.h","title":"struct pernet_operations","start":468,"end":501,"lines":[{"n":492,"t":"    int (*init)(struct net *net);","off":false,"k":"i","refs":[],"state":null},{"n":493,"t":"    void (*pre_exit)(struct net *net);","off":false},{"n":494,"t":"    void (*exit)(struct net *net);","off":false,"k":"e","refs":[],"state":null},{"n":495,"t":"    void (*exit_batch)(struct list_head *net_exit_list);","off":false,"k":"eb","refs":[],"state":null},{"n":496,"t":"    /* Following method is called with RTNL held. */","off":false},{"n":497,"t":"    void (*exit_rtnl)(struct net *net,","off":false},{"n":498,"t":"              struct list_head *dev_kill_list);","off":false},{"n":499,"t":"    unsigned int * const id;","off":false,"k":"id","refs":[],"state":null},{"n":500,"t":"    const size_t size;","off":false}],"focus":{"i":492,"e":494,"eb":495,"id":499},"note":null},{"type":"p","html":"給了 \u003ccode>id\u003c/code> 和 \u003ccode>size\u003c/code>，\u003ccode>ops_init()\u003c/code> 會替每個 net 配一塊私有資料，之後用 \u003ccode>net_generic(net, id)\u003c/code> 取回。子系統不必在 \u003ccode>struct net\u003c/code> 裡加欄位。註冊時，已經存在的 namespace 也會各補跑一次 \u003ccode>init\u003c/code>，所以 module 晚載入也沒問題。"},{"type":"p","html":"下圖把 namespace 排成欄、module 排成列。看新建一個 namespace 和晚載入一個 module 各補了哪些格子。"},{"type":"fig","fig":{"type":"tree","id":"grid","title":"每個 module，在每個網路 namespace 都有一份","alt":"橫向是三個網路 namespace，縱向是四個 module。新建 namespace B 時由上往下補滿一欄，之後載入 ipip 時橫著補滿一列","width":390,"height":310,"legend":"一格是跑一次那個 module 的 init。只畫 4 個有 init 的例子，順序和註冊清單相同。藍色是建 B 時補的，黃色是之後載入 ipip 時補的。","items":{"h1":{"shape":"text","x":150,"y":18,"label":"主機","size":14},"h2":{"shape":"text","x":240,"y":18,"label":"A","size":14},"h3":{"shape":"text","x":334,"y":18,"label":"B（新建）","size":14,"tone":"accent"},"r1":{"shape":"text","x":8,"y":60,"label":"netfilter","size":14,"anchor":"start"},"r2":{"shape":"text","x":8,"y":118,"label":"IPv4","size":14,"anchor":"start"},"r3":{"shape":"text","x":8,"y":176,"label":"loopback","size":14,"anchor":"start"},"r4":{"shape":"text","x":8,"y":233,"label":"ipip","size":14,"anchor":"start","tone":"warn"},"r5":{"shape":"text","x":8,"y":251,"label":"（晚載入）","size":14,"anchor":"start","tone":"warn"},"a1":{"shape":"box","x":150,"y":60,"w":62,"h":34,"label":"init"},"a2":{"shape":"box","x":150,"y":118,"w":62,"h":34,"label":"init"},"a3":{"shape":"box","x":150,"y":176,"w":62,"h":34,"label":"init"},"b1":{"shape":"box","x":240,"y":60,"w":62,"h":34,"label":"init"},"b2":{"shape":"box","x":240,"y":118,"w":62,"h":34,"label":"init"},"b3":{"shape":"box","x":240,"y":176,"w":62,"h":34,"label":"init"},"c1":{"shape":"box","x":334,"y":60,"w":62,"h":34,"label":"init","tone":"accent"},"c2":{"shape":"box","x":334,"y":118,"w":62,"h":34,"label":"init","tone":"accent"},"c3":{"shape":"box","x":334,"y":176,"w":62,"h":34,"label":"init","tone":"accent"},"d1":{"shape":"box","x":150,"y":242,"w":62,"h":34,"label":"init","tone":"warn"},"d2":{"shape":"box","x":240,"y":242,"w":62,"h":34,"label":"init","tone":"warn"},"d3":{"shape":"box","x":334,"y":242,"w":62,"h":34,"label":"init","tone":"warn"},"n":{"shape":"text","x":8,"y":292,"label":"建 B：往下跑一欄。載入 ipip：橫著補一列","size":14,"anchor":"start"}},"edges":{"a":{"from":"c1","to":"c2"},"b":{"from":"c2","to":"c3"},"c":{"from":"d1","to":"d2"},"d":{"from":"d2","to":"d3"}},"hot":["a","b","c","d"]}},{"type":"p","html":"補一欄的是 \u003ccode>setup_net()\u003c/code>，補一列的是 \u003ccode>__register_pernet_operations()\u003c/code>。兩邊都呼叫 \u003ccode>ops_init()\u003c/code>，所以誰先誰後，格子最後都會填滿。"},{"type":"fig","fig":{"type":"struct","id":"pn","name":"struct net 和私有資料","fields":[{"id":"f1","name":"user_ns","type":"struct user_namespace *","note":"誰擁有這個網路 stack","cls":"hot"},{"id":"f2","name":"list","type":"list_head","note":"掛在 net_namespace_list"},{"gap":"內建協定的欄位（ipv4、ipv6…）"},{"id":"f3","name":"gen","type":"struct net_generic *","note":"ptr[id] → 各 module 的私有資料","cls":"meta"}]}},{"type":"p","html":"給要寫網路 module 的人三條不變量。第一，任何「全域」的表都要想清楚是不是該 per-net。第二，\u003ccode>exit\u003c/code> 要能在 \u003ccode>init\u003c/code> 成功後任何時間被呼叫，因為 namespace 隨時會消失。第三，需要 \u003ccode>synchronize_rcu()\u003c/code> 時用 \u003ccode>exit_batch\u003c/code>：一批 namespace 只等一次。"},{"type":"conclude","html":"\u003cb>手法：用「註冊 init／exit callback」取代中央清單\u003c/b>，新增一種每實例狀態不用改 kernel 結構。","proof":"\u003ccode>ns\u003c/code> 項目：子行程的 \u003ccode>/proc/net/dev\u003c/code> 只有 1 個介面，父行程有 2 個。","cite":[{"file":"include/net/net_namespace.h","abs":"/Volumes/LinuxSrc/linux/include/net/net_namespace.h","has":"using blocking RCU primitives","line":481,"approx":null}]}]},{"title":"讓網路 stack 活到沒人用它為止","goal":"知道誰讓一個 net namespace 繼續存在，以及它消失時裡面的介面去哪裡。","problem":"net namespace 不只被行程指著。一個 socket 可以用 fd 傳給別的行程。kernel 自己也會在 namespace 裡開 socket。最後一個行程走了，這些怎麼辦？","lead":null,"blocks":[{"type":"p","html":"每個 socket 記著自己屬於哪個 \u003ccode>net\u003c/code>。要不要持有引用，看它是不是 kernel 自己開的："},{"type":"code","file":"net/core/sock.c","abs":"/Volumes/LinuxSrc/linux/net/core/sock.c","title":"sk_alloc()（節錄）","start":2334,"end":2375,"lines":[{"n":2354,"t":"        sk->sk_net_refcnt = kern ? 0 : 1;","off":false,"k":"k","refs":[],"state":null},{"n":2355,"t":"        if (likely(sk->sk_net_refcnt)) {","off":false},{"n":2356,"t":"            get_net_track(net, &sk->ns_tracker, priority);","off":false,"k":"u","refs":["n-user"],"state":null},{"n":2357,"t":"            sock_inuse_add(net, 1);","off":false},{"n":2358,"t":"        } else {","off":false},{"n":2359,"t":"            net_passive_inc(net);","off":false,"k":"p","refs":["n-kern"],"state":null},{"n":2360,"t":"            __netns_tracker_alloc(net, &sk->ns_tracker,","off":false},{"n":2361,"t":"                          false, priority);","off":false},{"n":2362,"t":"        }","off":false},{"n":2363,"t":"","off":false},{"n":2364,"t":"        sock_net_set(sk, net);","off":false}],"focus":{"k":2354,"u":2356,"p":2359},"note":null},{"type":"p","html":"使用者的 socket 持有引用：就算建它的行程結束，只要 fd 還在別人手上，整個網路 stack 就還在。kernel socket 預設\u003cb>不持有\u003c/b>，只讓 \u003ccode>struct net\u003c/code> 的記憶體暫時不被釋放（\u003ccode>net_passive_inc\u003c/code>）。否則子系統在 \u003ccode>init\u003c/code> 裡開的 socket 會讓 namespace 永遠拆不掉。代價是子系統一定要在自己的 \u003ccode>exit\u003c/code> callback 裡關掉它。引用計數和 \u003ccode>__free\u003c/code>、devm 各管多久，比較見 \u003ca href=\"../15-device-model/06-resources.html\">Ch15 第 6 回\u003c/a>。"},{"type":"p","html":"下圖上半假設 kernel socket 也持有引用，三件事會互相等。下半是實際的做法。"},{"type":"fig","fig":{"type":"tree","id":"loop","title":"kernel 自己開的 socket 不能讓 namespace 活著","alt":"假設 kernel socket 持有引用，計數不會歸零，exit 不會被呼叫，socket 不會關，繞成一圈。實際上它不持有，使用者都離開後計數歸零，呼叫 exit，關掉 socket，最後釋放 struct net","width":390,"height":366,"legend":"只畫子系統在 init 裡開的 kernel socket。箭頭是「所以」。","items":{"t1":{"shape":"text","x":8,"y":18,"label":"假設：kernel socket 也持有引用","size":14,"anchor":"start"},"a":{"shape":"box","x":195,"y":58,"w":190,"h":44,"label":"引用計數不會歸零","tone":"red"},"b":{"shape":"box","x":300,"y":142,"w":160,"h":44,"label":"exit 不會被呼叫","tone":"red"},"c":{"shape":"box","x":90,"y":142,"w":160,"h":44,"label":"socket 不會關","tone":"red"},"t2":{"shape":"text","x":8,"y":200,"label":"實際：只保住 struct net 的記憶體","size":14,"anchor":"start"},"d":{"shape":"box","x":90,"y":246,"w":160,"h":48,"label":"引用計數歸零","sub":"使用者都離開了","tone":"ok"},"e":{"shape":"box","x":300,"y":246,"w":160,"h":48,"label":"呼叫子系統的 exit","tone":"ok"},"f":{"shape":"box","x":300,"y":330,"w":160,"h":48,"label":"關掉這個 socket","tone":"ok"},"g":{"shape":"box","x":90,"y":330,"w":160,"h":48,"label":"釋放 struct net","tone":"ok"}},"edges":{"x":{"from":"a","to":"b"},"y":{"from":"b","to":"c"},"z":{"from":"c","to":"a"},"p":{"from":"d","to":"e"},"q":{"from":"e","to":"f"},"r":{"from":"f","to":"g"}},"hot":["z","p"]}},{"type":"p","html":"上半的圈裡，每一件事都在等另一件，所以沒有人能先動。拿掉 socket 那份引用，圈就斷了。"},{"type":"fig","fig":{"type":"table","id":"life","title":"namespace 拆掉時，裡面的東西去哪裡","cols":["東西","結果"],"rows":[{"id":"n-user","cells":["使用者 socket","持有引用，所以它存在時不會開始拆"]},{"id":"n-kern","cells":["kernel socket","擁有它的子系統在 \u003ccode>exit\u003c/code> 裡關"]},{"cells":["loopback","跟著消失"]},{"cells":["veth 這類虛擬介面","由通用清理刪除"]},{"cells":["實體網卡","搬回 \u003ccode>init_net\u003c/code>"]}]}},{"type":"p","html":"實體網卡那一列在 \u003ccode>default_device_exit_net()\u003c/code>：硬體不能憑空刪掉。"},{"type":"code","file":"net/core/dev.c","abs":"/Volumes/LinuxSrc/linux/net/core/dev.c","title":"default_device_exit_net()（節錄）","start":13506,"end":13538,"lines":[{"n":13514,"t":"    for_each_netdev_safe(net, dev, aux) {","off":false},{"n":13515,"t":"        int err;","off":false},{"n":13516,"t":"        char fb_name[IFNAMSIZ];","off":false},{"n":13517,"t":"","off":false},{"n":13518,"t":"        /* Ignore unmoveable devices (i.e. loopback) */","off":false},{"n":13519,"t":"        if (dev->netns_immutable)","off":false,"k":"a","refs":[],"state":null},{"n":13520,"t":"            continue;","off":false},{"n":13521,"t":"","off":false},{"n":13522,"t":"        /* Leave virtual devices for the generic cleanup */","off":false},{"n":13523,"t":"        if (dev->rtnl_link_ops && !dev->rtnl_link_ops->netns_refund)","off":false,"k":"b","refs":[],"state":null},{"n":13524,"t":"            continue;","off":false},{"n":13525,"t":"","off":false},{"n":13526,"t":"        /* Push remaining network devices to init_net */","off":false},{"n":13527,"t":"        snprintf(fb_name, IFNAMSIZ, \"dev%d\", dev->ifindex);","off":false},{"n":13528,"t":"        if (netdev_name_in_use(&init_net, fb_name))","off":false},{"n":13529,"t":"            snprintf(fb_name, IFNAMSIZ, \"dev%%d\");","off":false},{"n":13530,"t":"","off":false},{"n":13531,"t":"        err = dev_change_net_namespace(dev, &init_net, fb_name);","off":false,"k":"m","refs":[],"state":null}],"focus":{"a":13519,"b":13523,"m":13531},"note":null},{"type":"conclude","html":"\u003cb>手法：區分「讓物件活著」的引用和「只讓記憶體不被回收」的引用\u003c/b>，避免子系統持有自己所在容器而形成環。","proof":"未確認：在子 namespace 開一個 TCP socket，用 \u003ccode>SCM_RIGHTS\u003c/code> 傳給父行程後結束子行程，用 \u003ccode>cleanup_net\u003c/code> 的 ftrace 確認要等父行程關掉 fd 才發生。","cite":[{"file":"net/core/sock.c","abs":"/Volumes/LinuxSrc/linux/net/core/sock.c","has":"sk->sk_net_refcnt = kern ? 0 : 1;","line":2354,"approx":null}]}]},{"title":"把拆除網路 stack 的成本移到背景","goal":"最後一個行程離開時不必等整個網路 stack 拆完。","problem":"拆一個 net namespace 要拆掉所有介面、等所有 RCU 讀者離開。在行程結束路徑上同步做，大量容器同時退出會很慢。","lead":null,"blocks":[{"type":"p","html":"使用者引用歸零時只把 \u003ccode>net\u003c/code> 放上一條無鎖串列，交給 workqueue。\u003ccode>cleanup_net()\u003c/code> 一次領走整串："},{"type":"code","file":"net/core/net_namespace.c","abs":"/Volumes/LinuxSrc/linux/net/core/net_namespace.c","title":"cleanup_net()（節錄）","start":673,"end":736,"lines":[{"n":682,"t":"    net_kill_list = llist_del_all(&cleanup_list);","off":false,"k":"take","refs":[],"state":null},{"n":683,"t":"","off":false},{"n":684,"t":"    down_read(&pernet_ops_rwsem);","off":false},{"n":685,"t":"","off":false},{"n":686,"t":"    /* Don't let anyone else find us. */","off":false},{"n":687,"t":"    down_write(&net_rwsem);","off":false},{"n":688,"t":"    llist_for_each_entry(net, net_kill_list, cleanup_list) {","off":false},{"n":689,"t":"        ns_tree_remove(net);","off":false},{"n":690,"t":"        list_del_rcu(&net->list);","off":false,"k":"hide","refs":[],"state":null},{"n":691,"t":"        net->is_dying = true;","off":false}],"focus":{"take":682,"hide":690},"note":null},{"type":"p","html":"先從全域串列拿掉（沒人能再找到它），再對整批呼叫各 module 的 \u003ccode>exit\u003c/code>，最後 \u003ccode>rcu_barrier()\u003c/code> 等掛起的 RCU callback 跑完。"},{"type":"aside","kind":"deep","html":"\u003cp>寫使用者空間工具或測試時要知道：行程結束不代表它的 veth 已經消失。緊接著用同名建立介面可能撞到舊的。等待的方式是觀察介面真的不見，而不是假設同步。\u003c/p>","limit":null,"title":null},{"type":"conclude","html":"\u003cb>手法：批次延遲回收\u003c/b>。先讓物件不可見，再一起付一次昂貴的等待。","proof":"未確認：用 ftrace 的 \u003ccode>function\u003c/code> tracer 只追 \u003ccode>cleanup_net\u003c/code>，建立並結束一批 net namespace，看它在 kworker 上只被呼叫少數幾次。","cite":[{"file":"net/core/net_namespace.c","abs":"/Volumes/LinuxSrc/linux/net/core/net_namespace.c","has":"Atomically snapshot the list of namespaces to cleanup","line":681,"approx":null}]}]}],"minutes":15,"prev":{"n":1,"title":"換一組指標，就換一個世界","href":"01-nsproxy.html","ready":true},"nextCh":{"n":3,"title":"在自己的世界裡當 root","href":"03-userns.html","ready":true},"toc":[{"n":1,"title":"換一組指標，就換一個世界","href":"01-nsproxy.html"},{"n":2,"title":"掛載表和網路 stack 各一份","href":"02-mount-net.html"},{"n":3,"title":"在自己的世界裡當 root","href":"03-userns.html"},{"n":4,"title":"把行程分組，讓控制器掛上去","href":"04-cgroup.html"},{"n":5,"title":"限制能用多少 CPU 和記憶體","href":"05-cpu-memory.html"},{"n":6,"title":"把零件組成一個容器","href":"06-container.html"}],"meta":{"branch":"HEAD","commit":"87b69755cfd3","sha":"87b69755cfd30f028f8f8822a7f1ea88036f7d88","dirty":[],"generated":"2026-12-25 21:46","config":{"path":"/Users/robert/Desktop/linux-tutor/builds/b3/.config","hash":"11bfbc94145caa1a"},"files":["fs/namespace.c","net/core/net_namespace.c","include/net/net_namespace.h","net/core/sock.c","net/core/dev.c"],"variant":"Linux 7.4（87b69755cfd3），arm64，build B3：CGROUPS、MEMCG、CFS_BANDWIDTH、USER_NS、NET_NS、OVERLAY_FS、SECCOMP_FILTER 開；MEMCG_V1 沒開；PREEMPT=y；HZ=250","root":"/Volumes/LinuxSrc/linux"}};
 /*__END__*/
 (function () {
 'use strict';

@@ -8,14 +8,20 @@ chapter(2)
 .section('讓子行程有一份可以亂改的掛載表', {
   goal: '子行程在自己的 mount namespace 裡掛載和卸載，不改到父行程的表。',
   problem: '主機名稱是一個字串，複製很便宜。掛載表是一棵掛載點的樹，每個行程的根目錄和工作目錄還指著樹上的節點。複製樹以後，這些指標得一起搬過去。' })
-.p('沒給 <code>CLONE_NEWNS</code> 時只加引用計數。給了就用 <code>copy_tree()</code> 把整棵掛載樹複製一份。檔案系統本身（superblock）不複製，新舊掛載點指著同一份內容。')
+.p('沒給 <code>CLONE_NEWNS</code> 時只加引用計數。給了就用 <code>copy_tree()</code> 把整棵掛載樹複製一份（另外指定 <code>CLONE_EMPTY_MNTNS</code> 時例外，不複製整棵）。檔案系統本身（superblock）不複製，新舊掛載點指著同一份內容。')
 .code({ title: 'copy_mnt_ns()（節錄）', file: NS, fn: 'struct mnt_namespace *copy_mnt_ns(u64 flags, struct mnt_namespace *ns,', from: 'old = ns->root;', to: 'new_ns->root = new;', toNear: 4495,
   focus: { g: 'guard(namespace_excl)();', s: 'copy_flags |= CL_SLAVE;', c: 'new = copy_tree(old, old->mnt.mnt_root, copy_flags);', l: 'lock_mnt_tree(new);' } })
 .p('<code>guard(namespace_excl)</code> 拿全域的 <code>namespace_sem</code>（寫端），離開函式自動放掉。掛載表的結構修改全部靠它排隊。複製完之後，走訪新舊兩棵樹，把子行程的 <code>fs-&gt;root</code>、<code>fs-&gt;pwd</code> 換到對應的新掛載點。')
-.fig({ type: 'flow', id: 'tree', title: '複製的是掛載點，不是檔案', nodes: [
-  { id: 'o', label: '父的 mount 樹', sub: '/ 、/proc、/tmp', kind: 'mem', col: 1, row: 1 }, { id: 'n', label: '子的 mount 樹', sub: '另一組 struct mount', kind: 'mem', col: 3, row: 1 },
-  { id: 'sb', label: 'superblock', sub: '檔案內容', kind: 'stack', col: 2, row: 2 } ],
-  edges: [ { from: 'o', to: 'sb', kind: 'data' }, { from: 'n', to: 'sb', kind: 'data' }, { from: 'o', to: 'n', kind: 'call', label: 'copy_tree' } ] })
+.p('看下圖中間那一欄：左右兩邊的掛載點各有自己的方塊，指到的檔案系統卻只有一份。')
+.fig({ type: 'tree', id: 'tree', title: '掛載點各有一份，檔案系統還是同一個', alt: '父和子各有自己的 / 和 /data 掛載點，但對應的掛載點指到同一個檔案系統。子多掛的 /tmp 只在子的掛載表裡',
+  width: 390, height: 290, legend: '藍色是複製出來的掛載點，綠色是子後來自己掛的。假設子掛的東西不會傳給父，下一節會講什麼時候會傳。',
+  items: { h1: { shape: 'text', x: 62, y: 18, label: '父的掛載表', size: 14 }, h2: { shape: 'text', x: 195, y: 18, label: '檔案系統', size: 14 }, h3: { shape: 'text', x: 328, y: 18, label: '子的掛載表', size: 14 },
+    p1: { shape: 'box', x: 62, y: 66, w: 92, h: 44, label: '/' }, p2: { shape: 'box', x: 62, y: 146, w: 92, h: 44, label: '/data' },
+    s1: { shape: 'box', x: 195, y: 66, w: 100, h: 48, label: '根', sub: '只有一份' }, s2: { shape: 'box', x: 195, y: 146, w: 100, h: 48, label: '資料碟', sub: '只有一份' }, s3: { shape: 'box', x: 195, y: 226, w: 100, h: 48, label: 'tmpfs', sub: '子新掛的', tone: 'ok' },
+    c1: { shape: 'box', x: 328, y: 66, w: 92, h: 44, label: '/', tone: 'accent' }, c2: { shape: 'box', x: 328, y: 146, w: 92, h: 44, label: '/data', tone: 'accent' }, c3: { shape: 'box', x: 328, y: 226, w: 92, h: 44, label: '/tmp', tone: 'ok' },
+    n: { shape: 'text', x: 8, y: 274, label: '父的表裡沒有 /tmp 這一列，所以看不到 tmpfs', size: 14, anchor: 'start' } },
+  edges: { a: { from: 'p1', to: 's1' }, b: { from: 'p2', to: 's2' }, c: { from: 'c1', to: 's1' }, d: { from: 'c2', to: 's2' }, e: { from: 'c3', to: 's3' } }, hot: ['c3', 'e'] })
+.p('<code>copy_tree()</code> 複製的是左右兩欄的 <code>struct mount</code>。中間那一欄是 superblock 和檔案內容，沒有複製。')
 .conclude('<b>mount namespace 隔離的是「哪裡掛了什麼」，不是檔案內容。</b>在同一個檔案系統上建的檔案，雙方都看得到。', { proof: '<code>ns</code> 項目：子行程在自己掛的 tmpfs 建 <code>/tmp/only-in-child</code>，父行程 <code>access()</code> 回 <code>ENOENT</code>。如果建在共用的根檔案系統上就會看到。', cite: [NS, 'new = copy_tree(old, old->mnt.mnt_root, copy_flags);'] })
 
 .section('阻止掛載事件沿著傳播關係跑回主機', {
@@ -23,8 +29,27 @@ chapter(2)
   problem: '有些掛載應該大家都看到：主機插了隨身碟，容器裡也想看到。有些絕不能傳：容器自己掛的 <code>/proc</code> 蓋掉主機的就出事了。複製掛載樹的當下，兩邊的關係是什麼？' })
 .p('每個掛載點有一個<b>傳播屬性</b>。<code>shared</code> 的掛載點屬於一個 peer group，group 裡任何一個底下的掛載和卸載會複製到其他成員。<code>private</code> 不傳也不收。<code>slave</code> 只收不傳。')
 .p('<code>copy_tree()</code> 出來的副本，對 shared 的來源仍然在<b>同一個 peer group</b>。所以 <code>unshare(CLONE_NEWNS)</code> 之後立刻 <code>mount</code>，只要那個點是 shared，主機一樣看得到。man page <code>mount_namespaces(7)</code> 說 <code>systemd</code> 開機時會把掛載點全部改成 shared，所以多數系統實際上就是 shared。')
-.fig({ type: 'table', id: 'prop', title: '實測：/shared 是 shared 時，子 namespace 在底下掛 tmpfs', cols: ['子行程做的事', '父行程看得到那個檔案嗎'], rows: [
-  { cells: ['直接 <code>mount</code>', '<b>看得到</b>'], cls: 'bad' }, { cells: ['先 <code>mount(NULL, "/", NULL, MS_REC | MS_PRIVATE, NULL)</code> 再 mount', '看不到'], cls: 'ok' } ] })
+.p('下圖照實驗的順序走：第一個子行程直接掛，第二個先改成 private 再掛，父子都在同一個 user namespace。看父的那一欄什麼時候會多出東西。')
+.fig({ type: 'anim', id: 'peer', title: '複製掛載表之後，兩邊還連著', alt: '父的 /shared 是 shared。子複製掛載表後，副本和它在同一組。子在底下掛 tmpfs，父也多一份。換成先改 private 再掛，父就看不到',
+  width: 390, height: 262, legend: '藍色是複製來的，綠色是子自己掛的或改的，黃色是傳過來的。第 1、3、5 步不在這幾行裡，所以沒有亮行。程式碼節錄自 3 個函式，省略鎖和錯誤處理。',
+  code: { cite: 'fs/namespace.c', lines: ['// 複製：mnt 是副本，組號已照抄 old', 'if (peers(mnt, old))', '    list_add(&mnt->mnt_share, …);', '// 改 private：m 是子的每個掛載點', 'change_mnt_propagation(m, type);', '// 掛載：dest_mnt 是子的 /shared', 'if (IS_MNT_SHARED(dest_mnt)) {', '    err = propagate_mnt(dest_mnt, …);', '}'],
+    src: [[], null, 'list_add(&mnt->mnt_share, &old->mnt_share);', [], null, [], null, 'err = propagate_mnt(dest_mnt, dest_mp, source_mnt, &tree_list);', null] },
+  items: { h1: { shape: 'text', x: 80, y: 18, label: '父的掛載表', size: 14 }, h2: { shape: 'text', x: 310, y: 18, label: '第一個子的掛載表', size: 14 },
+    a: { shape: 'box', x: 80, y: 66, w: 132, h: 48, label: '/shared', sub: 'shared' }, b: { shape: 'box', x: 310, y: 66, w: 132, h: 48, label: '/shared', sub: 'shared', tone: 'accent' }, g: { shape: 'text', x: 195, y: 66, label: '同一組', size: 14, tone: 'accent' },
+    a0: { shape: 'box', x: 80, y: 152, w: 132, h: 44, label: 'd0：tmpfs', tone: 'warn' }, b0: { shape: 'box', x: 310, y: 152, w: 132, h: 44, label: 'd0：tmpfs', tone: 'ok' },
+    a1: { shape: 'text', x: 80, y: 224, label: 'd1：沒有掛載', size: 14 }, b1: { shape: 'box', x: 310, y: 224, w: 132, h: 44, label: 'd1：tmpfs', tone: 'ok' } },
+  edges: { m: { from: 'b0', to: 'a0', label: '複製' } },
+  hidden: ['h2', 'b', 'g', 'a0', 'b0', 'b1', 'a1', 'm'],
+  steps: [
+    { say: '父的 /shared 是 shared：底下有新的掛載時，同一組的成員都會得到一份。', hot: ['a'] },
+    { say: '第一個子行程 unshare。副本和來源留在同一組，關係沒有斷。', line: 2, show: ['h2', 'b', 'g'], hot: ['b', 'g'] },
+    { say: '它直接在 /shared/d0 掛一個 tmpfs。', show: ['b0'], hot: ['b0'] },
+    { say: '/shared 是 shared，所以同組的父也得到一份。父看得到子剛掛的東西。', line: 7, show: ['a0', 'm'], hot: ['a0', 'm'] },
+    { say: '第一個子行程結束，它的掛載表跟著消失。父的 d0 還在。', hide: ['m', 'b', 'g', 'b0', 'h2'], hot: ['a0'] },
+    { say: '第二個子行程 unshare，也複製一份，一樣先在同一組。', line: 2, show: ['h2', 'b', 'g', 'b0'], set: { h2: { label: '第二個子的掛載表' }, b0: { tone: 'accent' } }, hot: ['h2', 'b', 'g'] },
+    { say: '這次先把自己的掛載點全部改成 private，離開那一組。', line: 4, hide: ['g'], set: { b: { sub: 'private', tone: 'ok' } }, hot: ['b'] },
+    { say: '再掛 d1。/shared 已經不是 shared，條件不成立，不複製。父的 d1 沒有掛載。', line: 6, show: ['b1', 'a1'], hot: ['b1', 'a1'] } ] })
+.p('實測相符：直接 <code>mount</code>，父行程看得到 <code>/shared/d0/mark</code>。先 <code>mount(NULL, "/", NULL, MS_REC | MS_PRIVATE, NULL)</code> 再掛，父行程找 <code>/shared/d1/mark</code> 得到 <code>ENOENT</code>。')
 .p('所以建隔離環境時，<code>unshare</code> 之後要先把 <code>/</code> 遞迴改成 private 或 slave。<code>unshare(1)</code> 這個工具預設就做 <code>mount --make-rprivate /</code>。kernel 只有一種情況自動幫你做：新的 mount namespace 屬於<b>不同的 user namespace</b> 時加 <code>CL_SLAVE</code>，非特權者掛的東西不會傳回去。')
 .conclude('<b>常見錯法：以為 <code>CLONE_NEWNS</code> 等於隔離。</b>它只給你一份表，傳播關係是照抄的。', { proof: '<code>prop</code> 項目：<code>mount only: parent sees /shared/d0/mark -> ok</code>；<code>MS_REC|MS_PRIVATE then mount: ... -> ENOENT</code>。', cite: ['Documentation/filesystems/sharedsubtree.rst', 'can be replicated to as many mountpoints and all the', 37] })
 
@@ -46,6 +71,18 @@ chapter(2)
 .p('子系統用 <code>struct pernet_operations</code> 註冊：')
 .code({ file: NH, fn: 'struct pernet_operations {', from: 'int (*init)(struct net *net);', to: 'const size_t size;', focus: { i: 'int (*init)(struct net *net);', e: 'void (*exit)(struct net *net);', eb: 'void (*exit_batch)(struct list_head *net_exit_list);', id: 'unsigned int * const id;' } })
 .p('給了 <code>id</code> 和 <code>size</code>，<code>ops_init()</code> 會替每個 net 配一塊私有資料，之後用 <code>net_generic(net, id)</code> 取回。子系統不必在 <code>struct net</code> 裡加欄位。註冊時，已經存在的 namespace 也會各補跑一次 <code>init</code>，所以 module 晚載入也沒問題。')
+.p('下圖把 namespace 排成欄、module 排成列。看新建一個 namespace 和晚載入一個 module 各補了哪些格子。')
+.fig({ type: 'tree', id: 'grid', title: '每個 module，在每個網路 namespace 都有一份', alt: '橫向是三個網路 namespace，縱向是四個 module。新建 namespace B 時由上往下補滿一欄，之後載入 ipip 時橫著補滿一列',
+  width: 390, height: 310, legend: '一格是跑一次那個 module 的 init。只畫 4 個有 init 的例子，順序和註冊清單相同。藍色是建 B 時補的，黃色是之後載入 ipip 時補的。',
+  items: { h1: { shape: 'text', x: 150, y: 18, label: '主機', size: 14 }, h2: { shape: 'text', x: 240, y: 18, label: 'A', size: 14 }, h3: { shape: 'text', x: 334, y: 18, label: 'B（新建）', size: 14, tone: 'accent' },
+    r1: { shape: 'text', x: 8, y: 60, label: 'netfilter', size: 14, anchor: 'start' }, r2: { shape: 'text', x: 8, y: 118, label: 'IPv4', size: 14, anchor: 'start' }, r3: { shape: 'text', x: 8, y: 176, label: 'loopback', size: 14, anchor: 'start' }, r4: { shape: 'text', x: 8, y: 233, label: 'ipip', size: 14, anchor: 'start', tone: 'warn' }, r5: { shape: 'text', x: 8, y: 251, label: '（晚載入）', size: 14, anchor: 'start', tone: 'warn' },
+    a1: { shape: 'box', x: 150, y: 60, w: 62, h: 34, label: 'init' }, a2: { shape: 'box', x: 150, y: 118, w: 62, h: 34, label: 'init' }, a3: { shape: 'box', x: 150, y: 176, w: 62, h: 34, label: 'init' },
+    b1: { shape: 'box', x: 240, y: 60, w: 62, h: 34, label: 'init' }, b2: { shape: 'box', x: 240, y: 118, w: 62, h: 34, label: 'init' }, b3: { shape: 'box', x: 240, y: 176, w: 62, h: 34, label: 'init' },
+    c1: { shape: 'box', x: 334, y: 60, w: 62, h: 34, label: 'init', tone: 'accent' }, c2: { shape: 'box', x: 334, y: 118, w: 62, h: 34, label: 'init', tone: 'accent' }, c3: { shape: 'box', x: 334, y: 176, w: 62, h: 34, label: 'init', tone: 'accent' },
+    d1: { shape: 'box', x: 150, y: 242, w: 62, h: 34, label: 'init', tone: 'warn' }, d2: { shape: 'box', x: 240, y: 242, w: 62, h: 34, label: 'init', tone: 'warn' }, d3: { shape: 'box', x: 334, y: 242, w: 62, h: 34, label: 'init', tone: 'warn' },
+    n: { shape: 'text', x: 8, y: 292, label: '建 B：往下跑一欄。載入 ipip：橫著補一列', size: 14, anchor: 'start' } },
+  edges: { a: { from: 'c1', to: 'c2' }, b: { from: 'c2', to: 'c3' }, c: { from: 'd1', to: 'd2' }, d: { from: 'd2', to: 'd3' } }, hot: ['a', 'b', 'c', 'd'] })
+.p('補一欄的是 <code>setup_net()</code>，補一列的是 <code>__register_pernet_operations()</code>。兩邊都呼叫 <code>ops_init()</code>，所以誰先誰後，格子最後都會填滿。')
 .fig({ type: 'struct', id: 'pn', name: 'struct net 和私有資料', fields: [
   { id: 'f1', name: 'user_ns', type: 'struct user_namespace *', note: '誰擁有這個網路 stack', cls: 'hot' }, { id: 'f2', name: 'list', type: 'list_head', note: '掛在 net_namespace_list' },
   { gap: '內建協定的欄位（ipv4、ipv6…）' }, { id: 'f3', name: 'gen', type: 'struct net_generic *', note: 'ptr[id] → 各 module 的私有資料', cls: 'meta' } ] })
@@ -58,7 +95,15 @@ chapter(2)
 .p('每個 socket 記著自己屬於哪個 <code>net</code>。要不要持有引用，看它是不是 kernel 自己開的：')
 .code({ title: 'sk_alloc()（節錄）', file: 'net/core/sock.c', fn: 'struct sock *sk_alloc(struct net *net, int family, gfp_t priority,', from: 'sk->sk_net_refcnt = kern ? 0 : 1;', to: 'sock_net_set(sk, net);',
   focus: { k: 'sk->sk_net_refcnt = kern ? 0 : 1;', u: { has: 'get_net_track(net, &sk->ns_tracker, priority);', refs: ['n-user'] }, p: { has: 'net_passive_inc(net);', refs: ['n-kern'] } } })
-.p('使用者的 socket 持有引用：就算建它的行程結束，只要 fd 還在別人手上，整個網路 stack 就還在。kernel socket <b>不持有</b>，只讓 <code>struct net</code> 的記憶體暫時不被釋放（<code>net_passive_inc</code>）。否則子系統在 <code>init</code> 裡開的 socket 會讓 namespace 永遠拆不掉。代價是子系統一定要在自己的 <code>exit</code> callback 裡關掉它。')
+.p('使用者的 socket 持有引用：就算建它的行程結束，只要 fd 還在別人手上，整個網路 stack 就還在。kernel socket 預設<b>不持有</b>，只讓 <code>struct net</code> 的記憶體暫時不被釋放（<code>net_passive_inc</code>）。否則子系統在 <code>init</code> 裡開的 socket 會讓 namespace 永遠拆不掉。代價是子系統一定要在自己的 <code>exit</code> callback 裡關掉它。引用計數和 <code>__free</code>、devm 各管多久，比較見 Ch15 第 6 回。')
+.p('下圖上半假設 kernel socket 也持有引用，三件事會互相等。下半是實際的做法。')
+.fig({ type: 'tree', id: 'loop', title: 'kernel 自己開的 socket 不能讓 namespace 活著', alt: '假設 kernel socket 持有引用，計數不會歸零，exit 不會被呼叫，socket 不會關，繞成一圈。實際上它不持有，使用者都離開後計數歸零，呼叫 exit，關掉 socket，最後釋放 struct net',
+  width: 390, height: 366, legend: '只畫子系統在 init 裡開的 kernel socket。箭頭是「所以」。',
+  items: { t1: { shape: 'text', x: 8, y: 18, label: '假設：kernel socket 也持有引用', size: 14, anchor: 'start' }, a: { shape: 'box', x: 195, y: 58, w: 190, h: 44, label: '引用計數不會歸零', tone: 'red' }, b: { shape: 'box', x: 300, y: 142, w: 160, h: 44, label: 'exit 不會被呼叫', tone: 'red' }, c: { shape: 'box', x: 90, y: 142, w: 160, h: 44, label: 'socket 不會關', tone: 'red' },
+    t2: { shape: 'text', x: 8, y: 200, label: '實際：只保住 struct net 的記憶體', size: 14, anchor: 'start' }, d: { shape: 'box', x: 90, y: 246, w: 160, h: 48, label: '引用計數歸零', sub: '使用者都離開了', tone: 'ok' }, e: { shape: 'box', x: 300, y: 246, w: 160, h: 48, label: '呼叫子系統的 exit', tone: 'ok' },
+    f: { shape: 'box', x: 300, y: 330, w: 160, h: 48, label: '關掉這個 socket', tone: 'ok' }, g: { shape: 'box', x: 90, y: 330, w: 160, h: 48, label: '釋放 struct net', tone: 'ok' } },
+  edges: { x: { from: 'a', to: 'b' }, y: { from: 'b', to: 'c' }, z: { from: 'c', to: 'a' }, p: { from: 'd', to: 'e' }, q: { from: 'e', to: 'f' }, r: { from: 'f', to: 'g' } }, hot: ['z', 'p'] })
+.p('上半的圈裡，每一件事都在等另一件，所以沒有人能先動。拿掉 socket 那份引用，圈就斷了。')
 .fig({ type: 'table', id: 'life', title: 'namespace 拆掉時，裡面的東西去哪裡', cols: ['東西', '結果'], rows: [
   { id: 'n-user', cells: ['使用者 socket', '持有引用，所以它存在時不會開始拆'] },
   { id: 'n-kern', cells: ['kernel socket', '擁有它的子系統在 <code>exit</code> 裡關'] },

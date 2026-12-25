@@ -7,27 +7,60 @@ chapter(6)
 
 .section('讓很多容器共用一份映像又能各自修改', {
   goal: '每個容器看到一個完整、可寫的目錄樹，底下的映像只有一份而且不被改到。',
-  problem: '替每個容器複製一份映像太慢太占空間。共用一份又不能讓 A 的修改被 B 看到。需要一個把「唯讀的底」和「自己的改動」疊起來的檔案系統。' })
+  problem: '替每個容器複製一份映像太慢太佔空間。共用一份又不能讓 A 的修改被 B 看到。需要一個把「唯讀的底」和「自己的改動」疊起來的檔案系統。' })
 .p('<b>overlayfs</b> 掛載時給 <code>lowerdir</code>（唯讀，可多層）、<code>upperdir</code>（可寫）、<code>workdir</code>（原子操作用的暫存區）。查一個名字時先查 upper，再由上往下查 lower：')
 .code({ title: 'ovl_lookup_layers()（節錄）', file: OVN, fn: 'static int ovl_lookup_layers(struct ovl_lookup_ctx *ctx, struct ovl_lookup_data *d)', from: 'upperdir = ovl_dentry_upper(dentry->d_parent);', to: 'err = ovl_lookup_layer(upperdir, d, &ctx->upperdentry, true);',
   focus: { up: 'err = ovl_lookup_layer(upperdir, d, &ctx->upperdentry, true);' } })
 .code({ title: 'ovl_lookup_layers()（節錄：往下查）', file: OVN, fn: 'static int ovl_lookup_layers(struct ovl_lookup_ctx *ctx, struct ovl_lookup_data *d)', from: 'for (i = 0; !d->stop && i < ovl_numlower(poe); i++) {', to: 'err = ovl_lookup_layer(lower.dentry, d, &this, false);',
   focus: { loop: 'for (i = 0; !d->stop && i < ovl_numlower(poe); i++) {' } })
 .p('迴圈條件的 <code>!d-&gt;stop</code> 是關鍵。遇到某一層說「到此為止」（刪除記號、不透明目錄、或已經找到一個非目錄），下面的層就不看了。同名的<b>目錄</b>則會合併。')
+.p('下圖有三個檔案：<code>a</code> 改過、<code>b</code> 刪掉、<code>c</code> 沒動過。每一欄從 upper 往下看，先遇到的算數：')
+.fig({ type: 'tree', id: 'ov', title: '從上往下找，先遇到的算數',
+  alt: '檔案 a 在 upper 有新版，容器看到新版。檔案 b 在 upper 有刪除記號，容器看不到它。檔案 c 只在 lower，容器看到 lower 那份',
+  width: 390, height: 300, legend: '箭頭從先遇到的那一份，指到容器看到的結果。只畫一層 lower。同名目錄會合併，圖中沒有畫。',
+  items: {
+    l1: { shape: 'text', x: 8, y: 60, label: '容器看到', size: 14, anchor: 'start' },
+    l2: { shape: 'text', x: 8, y: 148, label: 'upper', size: 14, anchor: 'start' }, l2b: { shape: 'text', x: 8, y: 168, label: '自己的', size: 13, anchor: 'start' },
+    l3: { shape: 'text', x: 8, y: 238, label: 'lower', size: 14, anchor: 'start' }, l3b: { shape: 'text', x: 8, y: 258, label: '共用映像', size: 13, anchor: 'start' },
+    h1: { shape: 'text', x: 136, y: 18, label: 'a', size: 14 }, h2: { shape: 'text', x: 234, y: 18, label: 'b', size: 14 }, h3: { shape: 'text', x: 332, y: 18, label: 'c', size: 14 },
+    m1: { shape: 'box', x: 136, y: 60, w: 84, h: 44, label: '新版', tone: 'accent' }, m2: { shape: 'text', x: 234, y: 60, label: '查不到', size: 14 }, m3: { shape: 'box', x: 332, y: 60, w: 84, h: 44, label: '原版' },
+    u1: { shape: 'box', x: 136, y: 156, w: 84, h: 44, label: '新版', tone: 'accent' }, u2: { shape: 'box', x: 234, y: 156, w: 84, h: 44, label: '刪除記號', tone: 'accent' },
+    w1: { shape: 'box', x: 136, y: 246, w: 84, h: 44, label: '原版', tone: 'mute' }, w2: { shape: 'box', x: 234, y: 246, w: 84, h: 44, label: '原版', tone: 'mute' }, w3: { shape: 'box', x: 332, y: 246, w: 84, h: 44, label: '原版' },
+    n: { shape: 'text', x: 8, y: 288, label: '灰色：檔案還在 lower，只是被 upper 擋住', size: 14, anchor: 'start' } },
+  edges: { a: { from: 'u1', to: 'm1' }, b: { from: 'u2', to: 'm2' }, c: { from: 'w3', to: 'm3' } } })
+.p('三種情形都沒有動到 lower，所以別的容器看到的仍是原版。')
 .conclude('<b>手法：讀走「由上往下第一個」，寫只落在最上層。</b>', { proof: '<code>rootfs</code> 項目：<code>mount overlay=ok</code>，<code>merged/a</code> 讀得到 <code>lower/a</code> 的內容。', cite: [OVDOC, 'upperdir=/upper', 123] })
 
 .section('讓第一次寫入時才複製', {
-  goal: '只讀的檔案不占上層空間；要寫時呼叫者不必知道發生了複製。',
+  goal: '只讀的檔案不佔上層空間；要寫時呼叫者不必知道發生了複製。',
   problem: 'lower 是唯讀的。應用程式直接 <code>open(O_WRONLY)</code> 一個只在 lower 的檔案。什麼時候複製？' })
 .p('在 <code>open</code>。<code>ovl_open()</code> 先呼叫 <code>ovl_maybe_copy_up()</code>，之後才打開底層檔案：')
 .code({ title: 'ovl_open()（節錄）', file: OVF, fn: 'static int ovl_open(struct inode *inode, struct file *file)', from: 'err = ovl_maybe_copy_up(dentry, file->f_flags);', to: 'realfile = ovl_open_realfile(file, &realpath);',
-  focus: { c: { has: 'err = ovl_maybe_copy_up(dentry, file->f_flags);', refs: ['cu-b'] }, o: { has: 'realfile = ovl_open_realfile(file, &realpath);', refs: ['cu-c'] } } })
+  focus: { c: { has: 'err = ovl_maybe_copy_up(dentry, file->f_flags);', refs: ['cu-tmp'] }, o: { has: 'realfile = ovl_open_realfile(file, &realpath);', refs: ['cu-ua'] } } })
 .p('要複製的條件：上層還沒有、不是裝置等特殊檔、而且開檔旗標會寫。若父目錄也只在 lower，<code>ovl_copy_up_flags()</code> 先從最上面那一層缺的目錄開始建，一層一層往下。')
-.fig({ type: 'flow', id: 'cu', title: 'open(O_WRONLY) 一個 lower 檔案', nodes: [
-  { id: 'cu-a', label: 'open', kind: 'code', col: 1, row: 1 }, { id: 'cu-b', label: 'copy up', sub: 'workdir 做好再搬', kind: 'hook', col: 2, row: 1 }, { id: 'cu-c', label: '開 upper 的檔案', kind: 'ok', col: 3, row: 1 } ],
-  edges: [ { from: 'cu-a', to: 'cu-b', kind: 'call' }, { from: 'cu-b', to: 'cu-c', kind: 'pass' } ] })
-.p('先在別處做好，再用一次 rename 放到定位，別的行程不會看到寫一半的檔案。代價是<b>改 1 byte 也可能複製整個大檔</b>（有 <code>metacopy</code> 選項時，只改屬性可以不複製資料）。底層操作用<b>掛載者</b>的 cred（<code>with_ovl_creds</code>），不是呼叫者的。')
-.aside('<p>複製後已經開著的唯讀 fd 和新開的 fd 可能指到不同的底層檔案。文件的「Non-standard behavior」一節列出跟 POSIX 不同的地方。資料庫這類頻繁寫大檔的東西應該放在 volume，不放在 overlay 上層。</p>', { kind: 'note' })
+.p('下圖看一個 11 bytes 的檔案怎麼從 lower 到 upper。注意應用程式什麼時候才拿到 fd：')
+.fig({ type: 'anim', id: 'cu', title: '為了寫而開檔，整個檔案就先複製好',
+  alt: '應用程式以寫入方式開啟只在 lower 的檔案。kernel 在 workdir 建沒有名字的暫存檔，複製內容和屬性，再一次接到 upper，最後才讓 open 成功',
+  width: 390, height: 262, legend: '畫一般檔、upper 支援 O_TMPFILE 的情形。程式碼節錄自 ovl_copy_up_tmpfile()，沒開 metacopy。程式裡的 temp 是那個暫存檔，upper 是上層的「a」這個名字。第一步是起點，最後一步在 ovl_open()，所以都沒有亮行。',
+  code: { cite: OVC, lines: [
+    'tmpfile = ovl_do_tmpfile(ofs, …);', 'if (!c->metacopy && c->stat.size) {', '    err = ovl_copy_up_file(ofs, …);', '    if (err)', '        goto out_fput;', '}',
+    'err = ovl_copy_up_metadata(c, temp);', 'if (err)', '    goto out;', 'if (!IS_ERR(upper)) {', '    err = ovl_do_link(ofs, temp, …);', '}'],
+    src: ['tmpfile = ovl_do_tmpfile(ofs, c->workdir, c->stat.mode);', null, 'err = ovl_copy_up_file(ofs, c->dentry, tmpfile, c->stat.size,', null, null, null, null, null, null, null, 'err = ovl_do_link(ofs, temp, udir, upper);', null] },
+  items: {
+    app: { shape: 'box', x: 74, y: 48, w: 124, h: 48, label: '應用程式', sub: 'open 要寫' },
+    up: { shape: 'box', x: 292, y: 48, w: 176, h: 64 }, ut: { shape: 'text', x: 292, y: 94, label: 'upper（自己的）', size: 13 }, ua: { shape: 'box', x: 292, y: 48, w: 150, h: 44, label: 'a', sub: '11 bytes' },
+    wk: { shape: 'box', x: 74, y: 180, w: 124, h: 64 }, wt: { shape: 'text', x: 74, y: 226, label: 'workdir', size: 13 }, tmp: { shape: 'box', x: 74, y: 180, w: 108, h: 44, label: '沒有名字', sub: '0 bytes' },
+    lo: { shape: 'box', x: 292, y: 180, w: 176, h: 64 }, lt: { shape: 'text', x: 292, y: 226, label: 'lower（共用映像）', size: 13 }, la: { shape: 'box', x: 292, y: 180, w: 150, h: 44, label: 'a', sub: '11 bytes' } },
+  edges: { cp: { from: 'la', to: 'tmp', label: '複製' }, ln: { from: 'tmp', to: 'ua', label: '接上' }, op: { from: 'app', to: 'ua' } }, hidden: ['ua', 'tmp', 'cp', 'ln', 'op'],
+  steps: [
+    { say: '檔案 a 只在 lower，upper 是空的。應用程式要用寫入方式開它。', hot: ['app', 'la'] },
+    { say: 'open 還沒回傳。kernel 先在 workdir 建一個暫存檔。它沒有名字，別人查不到。', line: 0, show: ['tmp'], hot: ['tmp'] },
+    { say: '把整個檔案的內容複製過去。應用程式一個 byte 都還沒寫。', line: 2, show: ['cp'], set: { tmp: { sub: '11 bytes' } }, hot: ['cp', 'tmp'] },
+    { say: '再抄擁有者、權限和延伸屬性。這時別人查 a，看到的仍是 lower 那份。', line: 6, hide: ['cp'], set: { tmp: { sub: '加上屬性' } }, hot: ['tmp'] },
+    { say: '在 upper 替它接上名字 a。這一步是一次完成的，別人不會看到半成品。', line: 10, show: ['ua', 'ln'], hot: ['ua', 'ln'] },
+    { say: '接好後，open 才打開 upper 的 a，應用程式拿到 fd。lower 的 a 沒有變。', hide: ['tmp', 'ln'], show: ['op'], set: { app: { sub: '拿到 fd' } }, hot: ['op', 'ua'] } ] })
+.p('先在別處做好，再一次接到定位，別的行程不會看到寫一半的檔案。一般檔在 upper 支援 <code>O_TMPFILE</code> 時（例如 ext4、xfs、tmpfs）用硬連結接上，其他情形用 rename。代價是<b>改 1 byte 也可能複製整個大檔</b>（有 <code>metacopy</code> 選項時，只改屬性可以不複製資料）。底層操作用<b>掛載者</b>的 cred（<code>with_ovl_creds</code>），不是呼叫者的。')
+.aside('<p>複製之前就開好的唯讀 fd，之後 <code>read()</code> 會改讀 upper，看得到新內容。但用這個 fd 做的 <code>mmap</code> 仍對應 lower 的舊檔，看不到之後的修改。文件的「Non-standard behavior」一節列出跟 POSIX 不同的地方。資料庫這類頻繁寫大檔的東西應該放在 volume，不放在 overlay 上層。</p>', { kind: 'note' })
 .conclude('<b>手法：copy-on-write 的單位和時機是設計選擇</b>：這裡以檔案為單位、在 open 時做。', { proof: '<code>rootfs</code> 項目：<code>O_RDONLY</code> 後 <code>upper/a: (none)</code>；<code>O_WRONLY</code> 後、還沒寫任何 byte，<code>upper/a</code> 已是 11 bytes 的一般檔。<code>verify/ch23-ovl-b3</code>：<code>ovl_copy_up_one ← ovl_copy_up_flags ← ovl_maybe_copy_up ← ovl_open</code>。', cite: [OVC, 'int ovl_maybe_copy_up(struct dentry *dentry, int flags)'] })
 
 .section('讓刪除唯讀層的檔案看起來像真的刪了', {
@@ -45,6 +78,18 @@ chapter(6)
 .code({ title: 'path_pivot_root()（節錄：換位置）', file: NS, fn: 'int path_pivot_root(struct path *new, struct path *old)', from: 'lock_mount_hash();', to: 'chroot_fs_refs(&root, new);',
   skip: [['touch_mnt_namespace', 'mnt_notify_add(new_mnt);']], focus: { a: 'attach_mnt(new_mnt, root_parent, root_mnt->mnt_mp);', b: 'attach_mnt(root_mnt, old_mnt, old_mp.mp);', c: 'chroot_fs_refs(&root, new);' } })
 .p('接著 <code>umount2("/put_old", MNT_DETACH)</code> 把舊根摘掉。前面的檢查也值得看：新根要是一個掛載點（常見做法是先 bind mount 到自己）、相關掛載點不能是 shared、不能被鎖。錯誤多半是 <code>EINVAL</code>，查原因要對照這串條件。')
+.p('下圖從左到右看主機的根掛在哪裡：')
+.fig({ type: 'tree', id: 'pr', title: '新舊根對調，再把舊根卸掉',
+  alt: '原本主機的根在最上面，overlay 掛在它底下。pivot_root 後 overlay 變成根，主機的根掛在 /oldroot。卸掉 /oldroot 後，從 overlay 走不到主機的根',
+  width: 390, height: 290, legend: '路徑取自本節實驗，每一格是一個掛載點。箭頭指向掛在它底下的掛載點。省略 /ovl 的 tmpfs、/proc 和最底層的 nullfs。',
+  items: {
+    t1: { shape: 'text', x: 68, y: 18, label: '1 原本', size: 14 }, a: { shape: 'box', x: 68, y: 66, w: 112, h: 48, label: '主機的根', sub: '/' }, b: { shape: 'box', x: 68, y: 158, w: 112, h: 48, label: 'overlay', sub: '/ovl/merged', tone: 'accent' },
+    t2: { shape: 'text', x: 195, y: 18, label: '2 pivot_root 後', size: 14 }, c: { shape: 'box', x: 195, y: 66, w: 112, h: 48, label: 'overlay', sub: '/', tone: 'accent' }, d: { shape: 'box', x: 195, y: 158, w: 112, h: 48, label: '主機的根', sub: '/oldroot' },
+    t3: { shape: 'text', x: 322, y: 18, label: '3 卸掉舊根', size: 14 }, e: { shape: 'box', x: 322, y: 66, w: 112, h: 48, label: 'overlay', sub: '/', tone: 'accent' }, f: { shape: 'box', x: 322, y: 158, w: 112, h: 48, label: '主機的根', sub: '沒有路徑可到', tone: 'mute' },
+    n1: { shape: 'text', x: 8, y: 216, label: 'chroot 不動掛載：一直停在第 1 欄，', size: 14, anchor: 'start' }, n2: { shape: 'text', x: 8, y: 238, label: '只是查路徑改從 overlay 開始。', size: 14, anchor: 'start' },
+    n3: { shape: 'text', x: 8, y: 268, label: '主機自己的掛載表是另一份，不受影響。', size: 14, anchor: 'start' } },
+  edges: { x: { from: 'a', to: 'b' }, y: { from: 'c', to: 'd' } } })
+.p('到了第 3 欄，這個 mount namespace 裡已經沒有主機的根，行程想走出去也沒有路徑。前提是沒有留著換根前開的目錄 fd，所以 <code>execve</code> 前要關掉。')
 .aside('<p>舊版本不能從 initramfs 做 <code>pivot_root</code>，因為 rootfs 是最底層。7.4 的原始碼註解說：最底下現在是一個不可變的 nullfs，rootfs 疊在上面，所以可以。本章實驗就是在 initramfs 裡做的。</p>', { kind: 'deep' })
 .conclude('<b>手法：切換根目錄要換掉掛載點本身，再卸掉舊的</b>，不能只改查找起點。', { proof: '<code>rootfs</code> 項目：<code>pivot_root=ok</code>，卸掉 <code>/oldroot</code> 後 <code>/ovl exists=ENOENT</code>，新根裡只看得到 2 個掛載。', cite: [NS, 'The immutable nullfs filesystem is mounted as the true root of the VFS'] })
 
@@ -86,10 +131,10 @@ chapter(6)
   { cells: ['1', '建 cgroup、寫上限，行程以 <code>CLONE_INTO_CGROUP</code> 出生', '記帳不會漏掉前面配的頁'] },
   { cells: ['2', '帶 <code>CLONE_NEWUSER|NEWNS|NEWPID|NEWNET|NEWUTS|NEWIPC</code>', 'user namespace 先建，其他歸它'] },
   { cells: ['3', '父行程寫 <code>uid_map</code>、<code>gid_map</code>；接 veth', '子行程自己只能寫一行、長度 1 的對應'] },
-  { cells: ['4', '<code>unshare(CLONE_NEWCGROUP)</code>；<code>/</code> 改 private，掛 overlay，掛 <code>/proc</code>', '<code>/proc</code> 要由新 PID namespace 裡的行程掛'] },
+  { cells: ['4', '<code>unshare(CLONE_NEWCGROUP)</code>；<code>/</code> 改 private，掛 overlay，掛 <code>/proc</code>', '<code>/proc</code> 要由新 PID namespace 裡的行程掛；<code>unshare</code> 也可併進第 2 步'] },
   { cells: ['5', '<code>pivot_root</code>，卸掉舊根', '之後看不到主機的路徑'] },
   { cells: ['6', '丟掉不需要的 capability，設 <code>no_new_privs</code>，裝 seccomp，<code>execve</code>', '放最後，前面的步驟需要那些權限'] } ] })
-.p('<code>CLONE_NEWCGROUP</code> 刻意不放在第 2 步。新 cgroup namespace 的根取自 <code>current</code> 所在的 cgroup。<code>clone</code> 進行中的 <code>current</code> 是父行程，所以根會是父行程的 cgroup。要等子行程已經在目標 cgroup 裡再 <code>unshare</code>。')
+.p('<code>CLONE_NEWCGROUP</code> 放第 2 步或第 4 步都可以。<code>clone3()</code> 同時帶 <code>CLONE_INTO_CGROUP</code> 和 <code>CLONE_NEWCGROUP</code> 時，根就是目標 cgroup：下面的 <code>copy_cgroup_ns()</code> 先記下 <code>current</code>（父行程）的 cgroup，之後 <code>cgroup_post_fork()</code> 再換成子行程的（依據是原始碼，沒有實測）。如果是先 <code>clone</code>、之後才搬 cgroup，就要等搬完再 <code>unshare</code>，否則根會停在搬之前的 cgroup。本章的 <code>cg</code> 項目就是先搬再 <code>unshare</code>。')
 .code({ title: 'copy_cgroup_ns()（節錄）', file: 'kernel/cgroup/namespace.c', fn: 'struct cgroup_namespace *copy_cgroup_ns(u64 flags,', from: 'spin_lock_irq(&css_set_lock);', to: 'spin_unlock_irq(&css_set_lock);', focus: { c: 'cset = task_css_set(current);' } })
 .p('注意沒有任何一步建立「容器物件」。每一步單獨可用，例如 systemd 只用 cgroup，沙盒只用 namespace 和 seccomp。')
 .p('<b>仍然共用的東西</b>決定了隔離的上限：同一個 kernel（任何 kernel 漏洞都通用）、page cache 和排程器、沒有 namespace 版本的資源（時鐘的牆上時間、多數 <code>/sys</code> 和硬體、kernel log、kernel module）。需要更強的邊界時，用 VM（Ch24）。')
