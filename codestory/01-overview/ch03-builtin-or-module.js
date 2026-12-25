@@ -52,13 +52,24 @@ P.chapter({ series: __dirname + '/series.json', n: 3 })
 .code({ file: MAIN, fn: 'static noinline int do_init_module(struct module *mod)', from: '/* Start the module */', to: 'mod->state = MODULE_STATE_LIVE;',
   focus: { init: 'ret = do_one_initcall(mod->init);', fail: 'if (ret < 0) {', live: 'mod->state = MODULE_STATE_LIVE;' } })
 .p('呼叫端和內建時是同一個 <code>do_one_initcall()</code>。它還會檢查你的函式有沒有改壞 preempt 計數或忘記開中斷。<code>init</code> 回傳負的 errno，module 就整個退掉。所以<b>失敗路徑要自己把已經註冊的東西撤銷</b>，因為 <code>module_exit</code> 不會被呼叫。')
-.p('用一個小 module 看實際情況（<code>apps/ch01-lab/ch01who.c</code>）。它在 init 裡印 <code>CurrentEL</code> 和呼叫堆疊：')
-.fig({ type: 'chain', id: 'ld', title: 'module 的 init 是怎麼被叫到的', items: [
-  { id: 'l0', fn: '__arm64_sys_finit_module()', depth: 0, note: 'system call' },
-  { id: 'l1', fn: 'init_module_from_file()', depth: 1 },
-  { id: 'l2', fn: 'do_init_module()', depth: 2 },
-  { id: 'l3', fn: 'do_one_initcall()', depth: 3, note: '內建時也經過它' },
-  { id: 'l4', fn: 'ch01who_init()', depth: 4, cls: 'hot', note: 'CurrentEL=1，和核心同一層' } ] })
+.p('把內建和 module 兩條路放在一起，看它們在哪裡會合：')
+.fig({ type: 'tree', id: 'two', title: '兩條路找到 init 函式，最後匯到同一個地方', alt: '內建從 initcall 表找到 init 函式，module 從 mod->init 找到，兩條路都呼叫 do_one_initcall。',
+  width: 390, height: 478,
+  items: {
+    hb: { shape: 'text', x: 99, y: 22, label: '內建：開機時', size: 15 }, hm: { shape: 'text', x: 295, y: 22, label: 'module：insmod 時', size: 15 },
+    a1: { shape: 'box', x: 99, y: 214, w: 186, h: 48, label: 'do_initcalls()', sub: '逐級走' },
+    a2: { shape: 'box', x: 99, y: 292, w: 186, h: 48, label: 'do_initcall_level()', sub: '從 initcall 表取函式', tone: 'accent' },
+    b1: { shape: 'box', x: 295, y: 58, w: 172, h: 48, label: 'finit_module', sub: 'system call' },
+    b2: { shape: 'box', x: 276, y: 136, w: 222, h: 48, label: 'init_module_from_file()', sub: '讀進 .ko' },
+    b3: { shape: 'box', x: 295, y: 214, w: 172, h: 48, label: 'load_module()', sub: '配置、重定位' },
+    b4: { shape: 'box', x: 295, y: 292, w: 172, h: 48, label: 'do_init_module()', sub: '從 mod->init 取函式', tone: 'accent' },
+    one: { shape: 'box', x: 195, y: 376, w: 200, h: 44, label: 'do_one_initcall(fn)', tone: 'ok' },
+    fn: { shape: 'box', x: 195, y: 448, w: 250, h: 48, label: '你的 init 函式', sub: 'loop_init 或 ch01who_init' } },
+  edges: { 'a1-a2': { from: 'a1', to: 'a2' }, 'b1-b2': { from: 'b1', to: 'b2' }, 'b2-b3': { from: 'b2', to: 'b3' }, 'b3-b4': { from: 'b3', to: 'b4' },
+    'a2-one': { from: 'a2', to: 'one' }, 'b4-one': { from: 'b4', to: 'one' }, 'one-fn': { from: 'one', to: 'fn' } },
+  hot: ['one'],
+  legend: '右路省略 idempotent_init_module()。load_module() 可能被編譯器併進呼叫者，所以實際的呼叫堆疊不一定看得到它。' })
+.p('兩條路只有「從哪裡取得函式」不同，會合之後完全一樣。用一個小 module 看實際情況（<code>apps/ch01-lab/ch01who.c</code>）：它在 init 裡印出 <code>CurrentEL=1</code>，和核心同一層。')
 .p('module 不是另一個 process。它和核心同一個權限層、同一個位址空間。它的一個野指標就能弄壞整台機器。這是 monolithic 和 microkernel 的實際差別：<b>module 只分開了「何時載入」，沒有分開「誰能碰誰」</b>。')
 .aside('<p><code>__init</code> 標記的函式放在 <code>.init.text</code>，init 成功後記憶體會釋放。不要讓執行期還會走到的程式指向它。建置時的 <code>modpost</code> 會檢查 section mismatch。</p>', { kind: 'warn' })
 .conclude('內建和 module 最後都經過 <code>do_one_initcall()</code>。差別只在誰找到函式、何時呼叫。',

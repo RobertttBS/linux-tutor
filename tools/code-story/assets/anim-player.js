@@ -578,15 +578,18 @@
       curT = fr.t;
       var nodes = [];
       var id, node;
-      // Draw edges under items so shapes cleanly cover joints.
+      function addItem(k) {
+        var n = renderItem(fr.items[k]);
+        if (n) { if (opt.ref) n.setAttribute('data-ref', opt.ref + k); nodes.push(n); }
+      }
+      // 沒有 label 的 box 是外框：最先畫，箭頭才不會被它蓋住。其餘物件畫在箭頭上面，蓋住接點。
+      function isFrame(it) { return it.shape === 'box' && !it.label; }
+      for (id in fr.items) if (isFrame(fr.items[id])) addItem(id);
       for (id in fr.edges) {
         node = renderEdge(fr.edges[id], fr.items, uid);
         if (node) { if (opt.ref) node.setAttribute('data-ref', opt.ref + id); nodes.push(node); }
       }
-      for (id in fr.items) {
-        node = renderItem(fr.items[id]);
-        if (node) { if (opt.ref) node.setAttribute('data-ref', opt.ref + id); nodes.push(node); }
-      }
+      for (id in fr.items) if (!isFrame(fr.items[id])) addItem(id);
       scene.replaceChildren.apply(scene, nodes);
 
       for (var m = 0; m < lineEls.length; m++) {

@@ -164,11 +164,14 @@ function the chapter is about with `cls: 'hot'`.
 - tone：`plain accent ok warn red black mute`（`mute` 是虛線：已釋放、不存在、不在範圍內）。
 - 每一步只寫跟上一步不同的地方，狀態會累積；`hot` 不累積。一步只變一件事，`say` 最多 90 字。
 - 箭頭是直線，從外框到外框。要轉彎就把物件移開。A→B 和 B→A 不能同時顯示。
-- 外框（容器）：不寫 `label`、在 `items` 裡排在內容前面，名稱另外放一個 `text`。
+- 外框（容器）：用不寫 `label` 的 `box`，在 `items` 裡排在內容前面，名稱另外放一個 `text`。外框畫在箭頭下面，箭頭可以跨過它。
 - 建置時會擋下：標籤超出圖形、物件互相重疊、箭頭穿過別的物件、超出畫面、不存在的 id。
 - `code.lines` 每一行必須是 `code.cite` 檔案裡的一整行（不計縮排）。有省略或加註解時，在 `code.src` 同一格放原文（多行用陣列），
   並在 `legend` 說明。`emit()` 和 `check.js` 都會比對。
 - 正文的 `data-ref` 和 `code` 的 `refs` 用 `圖id-物件id`（例如 `rot-G`、`rot-G-P`）。圖上的元素會亮。
+
+- 手機上程式碼框約 39 個字寬，超過要左右捲。行尾註解太長時省略，原文放 `code.src`。
+- `memory`、`flow`、`queue` 在手機上最少 680px 寬，要左右捲才看得完。內容要並排比較、一眼看完時，用寬 390 的 `tree`。
 
 單獨看圖：`node tools/shot.js fig spec.js out.png [--theme dark] [--width 324]`（所有步驟攤平成一張；324 是手機上圖的實際寬度）。
 已建置的頁面：`node tools/shot.js fig <頁面.html>#<圖id> out.png`。其他用法見 `tools/shot.js` 開頭。

@@ -91,7 +91,7 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
     'q2-cut': { from: 'q2', to: 'cut', label: '否' },
     'q2-yes': { from: 'q2', to: 'yes' } },
   hot: ['q1-q2', 'q2-yes'] })
-.p('下面兩個例子都在 <code>ext4_file_read_iter()</code> 裡：同一個檔案、同一個函式，一行留下，一行被刪掉。所以<b>檔案有編，不代表裡面每一行都在</b>。')
+.p('圖中第二關的兩個例子都在 <code>ext4_file_read_iter()</code> 裡：同一個檔案、同一個函式，一行留下，一行被刪掉。所以<b>檔案有編，不代表裡面每一行都在</b>。')
 .aside('<p>如果分支裡用到的符號在選項關閉時根本不存在（例如某個只在該選項下宣告的欄位），只能用 <code>#ifdef</code>。改程式時，最常見的疏漏是只用自己的 <code>.config</code> 編過。改到 <code>#ifdef</code> 區塊時，開和關各編一次。</p>', { kind: 'warn' })
 .conclude('讀任何函式前先問：<b>這個 build 的 <code>.config</code> 是什麼</b>。沒有 <code>.config</code>，原始碼只是一組可能性。',
   { proof: '<code>autoconf.h</code> 裡是 <code>#define CONFIG_EXT4_FS 1</code> 和 <code>#define CONFIG_BTRFS_FS_MODULE 1</code>。<code>make Image</code> 之後 <code>fs/btrfs</code> 底下是 0 個 <code>.o</code>。', cite: ['Documentation/process/coding-style.rst', 'Within code, where possible, use the IS_ENABLED macro'] })

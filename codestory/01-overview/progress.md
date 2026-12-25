@@ -42,7 +42,7 @@
 - 程式碼行：都可取自 `arch/arm64/kernel/head.S`：`mrs	x1, CurrentEL`、`msr	vbar_el2, x0`、`eret`、`bl	__enable_mmu`、`msr	vbar_el1, x8 …`、`bl	finalise_el2 …`、`bl	start_kernel`。第 6、7 步共用 `finalise_el2` 那一行。
 - legend：只畫開機的那顆 CPU。省略 page table、stack、TCR 這些一起搬的暫存器。沒有 VHE 時停在第 6 步：stub 回傳錯誤，CPU 回到 EL1。假設韌體交棒時 MMU 是關的（EFI 路徑可能是開的）。
 - 要讀的原始碼：`arch/arm64/kernel/head.S` 的 `primary_entry`、`init_kernel_el`／`init_el2`、`__enable_mmu`、`__primary_switch`、`__primary_switched`；`arch/arm64/kernel/hyp-stub.S` 的 `elx_sync`、`__finalise_el2`、`enter_vhe`、`finalise_el2`
-#### 圖 2：mode（memory，用 states，新增）
+#### 圖 2：mode（tree，新增；製作時由 memory 改成 tree，手機上才能並排比較）
 - 看完會懂：初值故意填成「相反」的兩個值，所以只有全部 CPU 都從同一層進來時，兩格才會相等。
 - 位置：第 5 節，「兩格的初值分別是 EL2 和 EL1 的代碼…」那一段之後、`is_hyp_mode_available` 程式碼之前。
 - 內容：兩個區塊 `[0]`（EL1 進來的 CPU 寫這格）、`[1]`（EL2 進來的 CPU 寫這格）。四個狀態：
