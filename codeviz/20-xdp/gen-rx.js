@@ -55,7 +55,7 @@ const consPeek = x => { x.cachedProd = x.producer; };
 const getEntries = x => { consRelease(x); consPeek(x); };
 const allocFq = () => {
   if (fq.cachedProd === fq.cachedCons) getEntries(fq);
-  if (fq.cachedCons === fq.cachedProd) { stat.queue_empty_descs++; return null; }
+  if (fq.cachedCons === fq.cachedProd) return null; // queue_empty_descs 由呼叫的 __xp_alloc() 加
   const c = fq.ring[fq.cachedCons & 3]; fq.cachedCons++; return c;
 };
 const reserveDesc = (c, len) => { rx.ring[rx.cachedProd & 3] = { chunk: c, addr: c * 4096 + 256, len }; rx.cachedProd++; };
@@ -97,19 +97,20 @@ listed = true; xsk = '在 flush list';
 step('list', 'run', '掛名單', '記下這個 socket 有東西待公布。', '<code>__xsk_map_redirect()</code> 把 socket 掛上這個 CPU 的 flush list。之後的封包不會重複掛。', snap(['redir'], ['xsk']));
 page = '封包 B';
 const b = allocFq(); chunk[b] = 'B'; reserveDesc(b, 60); page = '空';
-step('rel', 'run', '收 B', '第二個走同樣的路。', '封包 B 重複同一套動作。這次 <code>cached_prod</code>（2）不等於 <code>cached_cons</code>（1），不必讀共享的 producer，直接拿到 chunk 1。', snap(['copy', 'rxw'], ['umem.c1', 'rx']));
+step('rel', 'run', '收 B', '第二個走同樣的路。', '封包 B 重複同一套動作。這次 <code>cached_prod</code>（2）不等於 <code>cached_cons</code>（1），不必讀共享的 producer，直接拿到 chunk 1。', snap(['fqr', 'copy', 'rxw'], ['umem.c1', 'rx']));
 page = '封包 C';
 const beforeCons = fq.consumer;
 const c = allocFq();
 if (c !== null || beforeCons !== 0 || fq.consumer !== 2) throw new Error('port mismatch');
 step('get', 'run', '快取用完', '快取空了，順便告訴 user 前兩塊拿走了。', '封包 C 到了。兩個快取相等，<code>xskq_cons_get_entries()</code> 先 release 再讀。<code>fq.consumer</code> 在批次中途變成 2。producer 仍是 2，沒有新位址。', snap(['fqr'], ['fq']), { deep: 'release 和 peek 綁在一起做：既然要碰共享 cache line，就順手公布自己的進度。' });
-stat.rx_dropped++; page = '空';
+stat.queue_empty_descs++; stat.rx_dropped++; page = '空';
 step('drop', 'run', '丟掉 C', '沒有空位就丟，只記在統計裡。', '<code>xsk_buff_alloc()</code> 回 NULL。<code>rx_dropped</code> 和 <code>queue_empty_descs</code> 各加一。redirect 失敗，driver 當作 <code>XDP_DROP</code> 回收頁。', snap([], ['page', 'xsk']), { ask: '程式回傳了 XDP_REDIRECT，user 為什麼沒收到 C？', answer: 'fill ring 空了。畫面上 queue_empty_descs=1。' });
-flush(); listed = false; xsk = '已 flush'; app = '被喚醒'; drv = 'poll 結束';
+drv = 'xdp_do_flush()';
 step('flush', 'narr', '結束 poll', '整批做完了，統一收尾。', '<code>virtnet_poll()</code> 在完成 NAPI 前呼叫 <code>xdp_do_flush()</code>，走到每個掛名的 socket。', snap([], ['drv']));
+flush(); listed = false; xsk = '已 flush'; app = '被喚醒';
 step('submit', 'run', '公布', '現在 user 才看得到兩張收件單。', '<code>xsk_flush()</code> 用 release 寫入讓 <code>rx.producer</code> 變 2，公布 <code>fq.consumer</code>，再喚醒等待者。', snap(['rxw'], ['rx', 'app']), { ask: '公布之前，user 讀 rx.producer 會看到幾？', answer: '0。descriptor 早就寫好了，但索引沒公開。' });
-rx.consumer = 2; app = '讀到 A、B';
-step('uread', 'model', 'user 讀', 'user 讀走兩個封包。', 'user 用 acquire 讀 <code>rx.producer</code>，依 descriptor 的偏移直接讀 UMEM，再把 <code>rx.consumer</code> 寫成 2。', snap(['appr'], ['rx', 'app']));
+rx.consumer = 2; app = '讀到 A、B'; drv = 'poll 結束';
+step('uread', 'model', 'user 讀', 'user 讀走兩個封包。', 'user 用 acquire 讀 <code>rx.producer</code>，依 descriptor 的偏移直接讀 UMEM，再把 <code>rx.consumer</code> 寫成 2。', snap(['appr', 'appu'], ['rx', 'app']));
 userFill(a); userFill(b); app = '補回 chunk';
 step('urefill', 'model', '補貨', '把用完的空位交回去。', 'user 把 chunk 0、1 放回 fill ring，producer=4。下一個封包才有地方放。漏掉這步就是本章 lab 的 <code>norefill</code>。', snap(['appf'], ['fq', 'umem.c0', 'umem.c1']));
 T.emit(path.join(__dirname, 'rx.html'));

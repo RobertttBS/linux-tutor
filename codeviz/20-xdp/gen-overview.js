@@ -29,5 +29,5 @@ s('run', '跑程式', '網卡寫好封包，driver 跑程式。', '網卡把封�
 s('redir', 'redirect', '依程式指定的目標分派。', 'driver 呼叫 <code>xdp_do_redirect()</code>。目標是 xskmap，直接呼叫 <code>__xsk_map_redirect()</code>，不經 bulk queue。', P(['xsk'], ['redir']));
 s('alloc', '複製', '拿一塊空位，把封包抄進去。', '<code>__xsk_rcv()</code> 從 fill ring 取位址、<code>memcpy</code>、寫 RX descriptor，再歸還原本的頁。', P(['umem', 'fq'], ['fqr', 'copy']), { drill: { page: 'rx.html', short: '取 chunk', label: '三個封包與 ring 索引' } });
 s('wake', '公布', '整批做完才通知。', 'NAPI 結束前 <code>xdp_do_flush()</code> 走到 <code>xsk_flush()</code>：公布 RX 的 producer，喚醒 socket。', P(['rx', 'app'], ['rxw']));
-s('uread', 'user 收', 'user 醒來，直接讀共用記憶體。', '<code>poll()</code> 回報可讀。user 讀 RX ring，拿偏移和長度去 UMEM 讀封包，之後把 chunk 放回 fill ring。', P(['app'], ['appr', 'appf']));
+s('uread', 'user 收', 'user 醒來，直接讀共用記憶體。', '<code>poll()</code> 回報可讀。user 讀 RX ring，拿偏移和長度去 UMEM 讀封包，之後把 chunk 放回 fill ring。', P(['app'], ['appr', 'appu', 'appf']));
 T.emit(path.join(__dirname, 'overview.html'));

@@ -114,7 +114,7 @@ main.nocode #codeWrap{display:none}
 #lanes .cur text{fill:var(--ink);font-weight:600}
 #diag{display:flex;flex-direction:column;gap:12px}
 .dwrap{overflow-x:auto;padding:8px 10px 4px}
-.dwrap svg{display:block;width:100%;min-width:600px;height:auto}
+.dwrap svg{display:block;margin:0 auto;width:100%;min-width:600px;height:auto}
 .dlegend{display:flex;flex-wrap:wrap;gap:4px 14px;padding:0 10px 8px;font-size:13px;color:var(--mute)}
 .dlegend span{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
 @media (max-width:640px){.dlegend span{white-space:normal}}
@@ -271,7 +271,7 @@ label.tg{font-size:13px;color:var(--mute);display:flex;align-items:center;gap:4p
 }
 /* diagrams keep a readable minimum width and scroll sideways; say so where they overflow */
 @media (max-width:640px){
-  #diag .panel>h2::after{content:'（圖可左右滑動）';font-weight:400;color:var(--mute);margin-left:4px}
+  #diag .panel.wide>h2::after{content:'（圖可左右滑動）';font-weight:400;color:var(--mute);margin-left:4px}
 }
 @media (prefers-reduced-motion: reduce){
   *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition:none!important;scroll-behavior:auto!important}
@@ -307,7 +307,7 @@ label.tg{font-size:13px;color:var(--mute);display:flex;align-items:center;gap:4p
   <label class="tg"><input type="checkbox" id="predict"> 預測模式</label>
 </footer>
 <script>
-const D = {"v":3,"kind":"intro","title":"AF_XDP：先建立畫面","lanes":null,"panels":[{"id":"map","type":"diagram","title":"角色","layout":{"boxes":[{"id":"nic","label":"網卡（virtio-net）","kind":"hw","at":[0,0],"span":[2.8,1.4]},{"id":"drv","label":"driver 的 NAPI poll","kind":"code","at":[3.8,0],"span":[3,1.4],"value":true},{"id":"xdp","label":"XDP 程式","kind":"code","at":[8,0],"span":[3,1.4],"value":true},{"id":"page","label":"收包頁（page pool）","kind":"mem","at":[0,2.8],"span":[2.8,1.6],"value":true},{"id":"xsk","label":"AF_XDP kernel 端","kind":"code","at":[8,2.8],"span":[3,1.6],"value":true},{"id":"umem","label":"UMEM（4 個 chunk）","kind":"struct","at":[0,5.8],"span":[3,3.4],"fields":[{"id":"c0","name":"chunk 0","off":"0x0000"},{"id":"c1","name":"chunk 1","off":"0x1000"},{"id":"c2","name":"chunk 2","off":"0x2000"},{"id":"c3","name":"chunk 3","off":"0x3000"}]},{"id":"app","label":"使用者空間程式","kind":"code","at":[3.8,9.6],"span":[7.2,1.4],"value":true}],"rings":[{"id":"fq","label":"fill ring","at":[3.8,5.6],"span":[3,3],"size":4},{"id":"rx","label":"RX ring","at":[8,5.6],"span":[3,3],"size":4}],"links":[{"id":"dma","from":"nic","to":"page","kind":"dma-w","label":"DMA 寫入"},{"id":"run","from":"drv","to":"xdp","kind":"call","label":"執行"},{"id":"redir","from":"xdp","to":"xsk","kind":"call","label":"redirect"},{"id":"ret","from":"xsk","to":"page","kind":"mem-w","label":"歸還頁","off":0.25},{"id":"fqr","from":"xsk","to":"fq","kind":"mem-r","label":"取位址","off":0.8},{"id":"copy","from":"page","to":"umem","kind":"mem-w","label":"memcpy"},{"id":"rxw","from":"xsk","to":"rx","kind":"mem-w","label":"寫 descriptor"},{"id":"appf","from":"app","to":"fq","kind":"mem-w","label":"補位址"},{"id":"appr","from":"app","to":"rx","kind":"mem-r","label":"讀"}]},"show":["nic","drv","xdp","page","xsk","umem","app","fq","rx","dma","run","redir","ret","fqr","copy","rxw","appf","appr","umem.c0","umem.c1","umem.c2","umem.c3"]}],"fns":{},"steps":[{"ph":"","fn":null,"line":null,"text":"網卡 DMA 寫進 driver 的 page pool。使用者空間讀的是 \u003cb>UMEM\u003c/b>：自己配置、切成 chunk、交給 kernel 釘住的記憶體。","exec":"concept","short":"兩塊記憶體","simple":"網卡寫的地方和 user 讀的地方是兩塊。","P":{"map":{"focus":["page","umem"],"active":["dma"],"values":{}}}},{"ph":"","fn":null,"line":null,"text":"XDP 程式在 driver 收包迴圈裡執行。回 \u003ccode>XDP_REDIRECT\u003c/code> 到 xskmap 的封包才給 socket，其他照常走 stack。","exec":"concept","short":"守門的程式","simple":"哪些封包走這條路，由一段小程式決定。","P":{"map":{"focus":["xdp","drv"],"active":["run"],"values":{}}}},{"ph":"","fn":null,"line":null,"text":"\u003cb>fill ring\u003c/b>：user 生產、kernel 消費。裡面只放 chunk 的偏移。","exec":"concept","short":"交空位","simple":"先給空位，才收得到。","P":{"map":{"focus":["fq"],"active":["appf"],"values":{}}}},{"ph":"","fn":null,"line":null,"text":"\u003cb>RX ring\u003c/b>：kernel 生產、user 消費。每格是偏移和長度，資料本身留在 UMEM。","exec":"concept","ask":"每個 ring 為什麼不用鎖？","answer":"只有一個生產者和一個消費者，各自只寫自己的索引，靠 release/acquire 排順序。","short":"收件單","simple":"收到的東西用一張單子通知。","P":{"map":{"focus":["rx"],"active":["rxw"],"values":{}}}},{"ph":"","fn":null,"line":null,"text":"user 讀完後把 chunk 放回 fill ring。不還的話很快就沒空位，封包被丟掉。","exec":"concept","ask":"copy 模式比 zero-copy 多做什麼？","answer":"多一次從收包頁到 UMEM 的 memcpy。","link":{"href":"overview.html","label":"下一頁：跟著一個封包走"},"short":"循環","simple":"讀完的空位要還回去。","P":{"map":{"focus":["app","fq"],"active":["appf"],"values":{}}}}],"meta":{"encoding":"utf8","branch":"HEAD","commit":"87b69755cfd3","sha":"87b69755cfd30f028f8f8822a7f1ea88036f7d88","dirty":[],"generated":"2026-12-25 18:38","variant":"Linux 7.4（87b69755cfd3），arm64，build B3（CONFIG_XDP_SOCKETS、CONFIG_VIRTIO_NET 開啟）","scale":"概念頁，沒有數值。","gist":"kernel 和使用者空間共用一塊記憶體，用幾個環形佇列傳遞「哪一塊給誰」。","model":null,"notes":["送出方向（TX、completion ring）見 code-story 第 4 回。"],"up":null,"files":[],"config":{"path":"/Users/robert/Desktop/linux-tutor/builds/b3/.config","hash":"11bfbc94145caa1a"},"count":{"run":0,"model":0,"narr":0,"concept":5}}};
+const D = {"v":3,"kind":"intro","title":"AF_XDP：先建立畫面","lanes":null,"panels":[{"id":"map","type":"diagram","title":"角色","layout":{"boxes":[{"id":"nic","label":"網卡（virtio-net）","kind":"hw","at":[0,0],"span":[2.25,1.1]},{"id":"drv","label":"driver NAPI poll","kind":"code","at":[2.3,0],"span":[2.4,1.1],"value":true},{"id":"page","label":"收包頁（page pool）","kind":"mem","at":[0,1.85],"span":[2.4,1.1],"value":true},{"id":"xdp","label":"XDP 程式","kind":"code","at":[2.75,1.85],"span":[1.95,1.1],"value":true},{"id":"umem","label":"UMEM 4×4 KB","kind":"struct","at":[0,3.7],"span":[2,2.3],"fields":[{"id":"c0","name":"chunk 0","off":""},{"id":"c1","name":"chunk 1","off":""},{"id":"c2","name":"chunk 2","off":""},{"id":"c3","name":"chunk 3","off":""}]},{"id":"xsk","label":"AF_XDP kernel 端","kind":"code","at":[2.1,3.7],"span":[2.6,2.3],"value":true},{"id":"app","label":"使用者空間程式","kind":"code","at":[0,9.8],"span":[4.7,1.1],"value":true}],"rings":[{"id":"fq","label":"fill ring","at":[1.24,6.45],"span":[1.92,3],"size":4},{"id":"rx","label":"RX ring","at":[2.78,6.45],"span":[1.92,3],"size":4}],"links":[{"id":"dma","from":"nic","to":"page","kind":"dma-w","label":"封包"},{"id":"run","from":"drv","to":"xdp","kind":"call","label":"執行"},{"id":"redir","from":"drv","to":"xsk","kind":"call","label":"redirect","off":0.1},{"id":"ret","from":"xsk","to":"page","kind":"call","label":"歸還頁"},{"id":"fqr","from":"xsk","to":"fq","kind":"mem-r","label":"取位址","off":0.3},{"id":"copy","verb":"複製","from":"page","to":"umem","kind":"mem-w","label":"memcpy"},{"id":"rxw","from":"xsk","to":"rx","kind":"mem-w","label":"RX ring"},{"id":"appf","from":"app","to":"fq","kind":"mem-w","label":"補位址"},{"id":"appr","from":"app","to":"rx","kind":"mem-r","label":"descriptor"},{"id":"appu","verb":"讀","from":"app","to":"umem","kind":"mem-r","label":"封包","off":0.3}]},"show":["nic","drv","page","xdp","umem","xsk","app","fq","rx","dma","run","redir","ret","fqr","copy","rxw","appf","appr","appu","umem.c0","umem.c1","umem.c2","umem.c3"]}],"fns":{},"steps":[{"ph":"","fn":null,"line":null,"text":"網卡 DMA 寫進 driver 的 page pool。使用者空間讀的是 \u003cb>UMEM\u003c/b>：自己配置、切成 chunk、交給 kernel 釘住的記憶體。","exec":"concept","short":"兩塊記憶體","simple":"網卡寫的地方和 user 讀的地方是兩塊。","P":{"map":{"focus":["page","umem"],"active":["dma"],"values":{}}}},{"ph":"","fn":null,"line":null,"text":"XDP 程式在 driver 收包迴圈裡執行。回 \u003ccode>XDP_REDIRECT\u003c/code> 到 xskmap 的封包才給 socket，其他照常走 stack。","exec":"concept","short":"守門的程式","simple":"哪些封包走這條路，由一段小程式決定。","P":{"map":{"focus":["xdp","drv"],"active":["run"],"values":{}}}},{"ph":"","fn":null,"line":null,"text":"\u003cb>fill ring\u003c/b>：user 生產、kernel 消費。裡面只放 chunk 的偏移。","exec":"concept","short":"交空位","simple":"先給空位，才收得到。","P":{"map":{"focus":["fq"],"active":["appf"],"values":{}}}},{"ph":"","fn":null,"line":null,"text":"\u003cb>RX ring\u003c/b>：kernel 生產、user 消費。每格是偏移和長度，資料本身留在 UMEM。","exec":"concept","ask":"每個 ring 為什麼不用鎖？","answer":"只有一個生產者和一個消費者，各自只寫自己的索引，靠 release/acquire 排順序。","short":"收件單","simple":"收到的東西用一張單子通知。","P":{"map":{"focus":["rx"],"active":["rxw"],"values":{}}}},{"ph":"","fn":null,"line":null,"text":"user 讀完後把 chunk 放回 fill ring。不還的話很快就沒空位，封包被丟掉。","exec":"concept","ask":"copy 模式比 zero-copy 多做什麼？","answer":"多一次從收包頁到 UMEM 的 memcpy。","link":{"href":"overview.html","label":"下一頁：跟著一個封包走"},"short":"循環","simple":"讀完的空位要還回去。","P":{"map":{"focus":["app","fq"],"active":["appf"],"values":{}}}}],"meta":{"encoding":"utf8","branch":"HEAD","commit":"87b69755cfd3","sha":"87b69755cfd30f028f8f8822a7f1ea88036f7d88","dirty":[],"generated":"2026-12-25 22:05","variant":"Linux 7.4（87b69755cfd3），arm64，build B3（CONFIG_XDP_SOCKETS、CONFIG_VIRTIO_NET 開啟）","scale":"概念頁，沒有數值。","gist":"kernel 和使用者空間共用一塊記憶體，用幾個環形佇列傳遞「哪一塊給誰」。","model":null,"notes":["送出方向（TX、completion ring）見 code-story 第 4 回。"],"up":null,"files":[],"config":{"path":"/Users/robert/Desktop/linux-tutor/builds/b3/.config","hash":"11bfbc94145caa1a"},"count":{"run":0,"model":0,"narr":0,"concept":5}}};
 const S = D.steps, M = D.meta;
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -393,7 +393,7 @@ function showCode(fn, line) {
       last = n;
     }
     box.innerHTML = h; shownFn = fn;
-    $('codeTitle').textContent = `${F.name}  —  ${F.file}（灰色 = 這個設定下不會編譯）`;
+    $('codeTitle').textContent = `${F.name}  —  ${F.file}${/\.[chS]$/.test(F.file) ? '（灰色 = 這個設定下不會編譯）' : ''}`;
   }
   box.querySelectorAll('.act').forEach(e => e.classList.remove('act'));
   const el = box.querySelector(`[data-n="${line}"]`);
@@ -516,7 +516,7 @@ function geom(p) {
     paths[l.id] = { pts, lx: (pts[li][0] + pts[li + 1][0]) / 2 + (horiz ? 0 : dk * 4), ly: (pts[li][1] + pts[li + 1][1]) / 2 + (horiz ? dk : 0) };
     H = Math.max(H, ...pts.map(q => q[1]));
   }
-  const W = Math.min(12 * CW, Math.max(8 * CW, ...Object.values(R).map(r => r.x + r.w + INSET)));
+  const W = Math.min(12 * CW, Math.max(4.75 * CW, ...Object.values(R).map(r => r.x + r.w + INSET)));
   return (p._g = { el, R, vis, links, paths, W, H: H + 6 });
 }
 
@@ -594,7 +594,7 @@ function drawBox(id, r, e, gh, vals, pv, foc, showHl) {
 function renderDiagram(p, d, pd, showHl) {
   const G = geom(p), d0 = d || {}, pv = (showHl && pd) || null;
   const act = new Set(d0.active || []), foc = new Set(d0.focus || []), vals = d0.values || {}, lab = d0.label || {}, rings = d0.rings || {};
-  let h = `<svg class="dg" viewBox="0 0 ${G.W} ${G.H}" style="min-width:${Math.round(Math.max(Math.min(600, G.W), G.W * 0.85))}px;max-width:${Math.round(G.W * 1.2)}px" role="img"><defs>`;
+  let h = `<svg class="dg" viewBox="0 0 ${G.W} ${G.H}" style="min-width:${Math.round(Math.max(Math.min(600, G.W * 0.95), G.W * 0.85))}px;max-width:${Math.round(G.W * 1.2)}px" role="img"><defs>`;
   for (const g of Object.keys(GROUPN)) h += `<marker id="m_${p.id}_${g}" viewBox="0 0 10 10" refX="8.5" refY="5" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="11" orient="auto-start-reverse"><path class="m-${g}" d="M0,0.5L10,5L0,9.5z"/></marker>`;
   h += '</defs>';
   // boxes and rings, parents first; elements outside this panel's `show` are drawn as faint ghosts so the map keeps its shape
@@ -639,7 +639,7 @@ function renderDiagram(p, d, pd, showHl) {
   const anyAct = act.size > 0, order = [...G.links].sort((a, b) => act.has(a.id) - act.has(b.id));
   const pend = [];
   for (const l of order) {
-    const K = KIND[l.kind], P = G.paths[l.id], on = act.has(l.id);
+    const K = l.verb ? { ...KIND[l.kind], t: l.verb } : KIND[l.kind], P = G.paths[l.id], on = act.has(l.id);
     const cls = `lk k-${K.g} ${on ? 'on' : anyAct ? 'dim' : 'idle'}`;
     h += `<polyline class="${cls}" points="${P.pts.map(q => q.join(',')).join(' ')}" stroke-width="${on ? K.w + 0.8 : K.w}"${K.d ? ` stroke-dasharray="${K.d}"` : ''} marker-end="url(#m_${p.id}_${K.g})"><title>${esc(K.t + (l.label ? '：' + l.label : ''))}</title></polyline>`;
     if (on) {
@@ -691,13 +691,13 @@ function renderDiagram(p, d, pd, showHl) {
   }
 }
 function renderDiagramLegend(p) {
-  const G = geom(p), seen = [];
+  const G = geom(p), seen = [], own = p.layout.legend || {}; // layout.legend：這張地圖自己的圖例文字
   for (const l of G.links) { const g = KIND[l.kind].g; if (!seen.includes(g)) seen.push(g); }
   const kinds = Object.keys(BOXK).filter(k => (p.layout.boxes || []).some(b => b.kind === k));
-  $('lg_' + p.id).innerHTML = kinds.map(k => `<span><svg class="dg" width="${k === 'code' || k === 'struct' ? 26 : 16}" height="15" style="min-width:0">${icon(k, 1, 13)}</svg>${esc(BOXK[k].t)}</span>`).join('') +
+  $('lg_' + p.id).innerHTML = kinds.map(k => `<span><svg class="dg" width="${k === 'code' || k === 'struct' ? 26 : 16}" height="15" style="min-width:0">${icon(k, 1, 13)}</svg>${esc(own[k] || BOXK[k].t)}</span>`).join('') +
     (kinds.length ? '<span style="flex-basis:100%;height:0"></span>' : '') + seen.map(g => {
     const k = Object.values(KIND).find(x => x.g === g);
-    return `<span><svg class="dg" width="30" height="10" style="min-width:0"><line class="lk k-${g}" x1="2" y1="5" x2="28" y2="5" stroke-width="${k.w}"${k.d ? ` stroke-dasharray="${k.d}"` : ''}/></svg>${esc(GROUPN[g])}</span>`;
+    return `<span><svg class="dg" width="30" height="10" style="min-width:0"><line class="lk k-${g}" x1="2" y1="5" x2="28" y2="5" stroke-width="${k.w}"${k.d ? ` stroke-dasharray="${k.d}"` : ''}/></svg>${esc(own[g] || GROUPN[g])}</span>`;
   }).join('') + (seen.length ? '<span>箭頭 = 由誰發起</span>' : '');
 }
 DP.filter(p => p.type === 'diagram').forEach(renderDiagramLegend);
@@ -973,6 +973,22 @@ function dsNodes(it, pit, foc, showHl, legendFlags) {
   return { w: W, h: Htot, draw };
 }
 
+// widest step of a ds panel: every step uses this width, so the picture does not rescale while stepping
+function dsPanelW(p) {
+  if (p.dsW) return p.dsW;
+  let W = 300;
+  for (const s of S) {
+    const d = s.P && s.P[p.id]; if (!d) continue;
+    let x = 0;
+    for (const it of d.items) {
+      const L = it.shape === 'array' ? dsArray(it, null, new Set(), false) : it.shape === 'memory' ? dsMemory(it, null, new Set(), false) : dsNodes(it, null, new Set(), false, {});
+      const w = Math.max(L.w, it.label ? tw(it.label, 13) : 0) + 16;
+      if (x > 0 && x + w > DSW) x = 0;
+      x += w + 26; W = Math.max(W, x - 26);
+    }
+  }
+  return p.dsW = Math.ceil(W);
+}
 function renderDs(p, d, pd, showHl) {
   const box = $('p_' + p.id);
   if (!d) { box.innerHTML = '<span class="legend">（這一步還沒用到）</span>'; $('lg_' + p.id).innerHTML = ''; return; }
@@ -984,11 +1000,11 @@ function renderDs(p, d, pd, showHl) {
     return { it, L };
   });
   // flow the items left to right, wrapping at the panel width
-  let x = 0, y = 0, rowH = 0, W = 600; const at = [];
+  let x = 0, y = 0, rowH = 0; const W = dsPanelW(p), at = [];
   for (const { it, L } of lays) {
     const lh = it.label ? 20 : 0, w = Math.max(L.w, it.label ? tw(it.label, 13) : 0) + 16;   // never let a title run into the next item
     if (x > 0 && x + w > DSW) { x = 0; y += rowH + 22; rowH = 0; }
-    at.push({ x: x + 8, y: y + lh + 8, lx: x + 8, ly: y + 14 }); x += w + 26; rowH = Math.max(rowH, L.h + lh + 16); W = Math.max(W, x);
+    at.push({ x: x + 8, y: y + lh + 8, lx: x + 8, ly: y + 14 }); x += w + 26; rowH = Math.max(rowH, L.h + lh + 16);
   }
   const H = y + rowH + 4;
   let h = `<svg class="dg" viewBox="0 0 ${W} ${H}" style="min-width:${Math.round(Math.max(Math.min(600, W), W * 0.85))}px;max-width:${Math.round(W * 1.2)}px" role="img"><defs>` +
@@ -1006,7 +1022,7 @@ function renderDs(p, d, pd, showHl) {
     if (rs.length) {
       const o = box.getBoundingClientRect().left - box.scrollLeft, W = box.clientWidth;
       const a = Math.min(...rs.map(r => r.left)) - o, b = Math.max(...rs.map(r => r.right)) - o;
-      box.scrollLeft = b - a > W - 16 ? a - 8 : (a + b - W) / 2;
+      box.scrollLeft = b <= W - 8 ? 0 : b - a > W - 16 ? a - 8 : (a + b - W) / 2;
     }
   }
   const lg = ['<span>● → 指標（從存放它的欄位出發）</span>'];
@@ -1072,6 +1088,7 @@ function render() {
   }
   say.innerHTML = `<span class="ph">${esc(s.ph)}${bdg}</span>` + body;
   for (const p of D.panels) (p.type === 'kv' ? renderKv : p.type === 'diagram' ? renderDiagram : p.type === 'ds' ? renderDs : renderGrid)(p, st.P[p.id], prev && prev.P[p.id], !pending);
+  for (const w of document.querySelectorAll('#diag .dwrap')) w.parentNode.classList.toggle('wide', w.scrollWidth > w.clientWidth + 1);
   renderLanes();
   if (s.fn) showCode(s.fn, s.line); // 說明和泳道排完，程式碼框的高度才確定
   $('slider').value = cur;
