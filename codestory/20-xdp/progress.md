@@ -115,7 +115,7 @@
 #### 圖 2：safe（timeline，新增）
 - 看完會懂：刪除 map 項目的一方要等 poll 結束才釋放，所以 flush 放在 poll 裡，指標一定還有效。
 - 位置：第 3 節，第 44 行「整個『查 map → 排入 → flush』都在同一次 poll……」那段之後。
-- 內容草稿：上半 CPU 0 一次 poll 內查 map、排入、flush；CPU 1 刪項目，等 poll 完，釋放。下半標「假設漏了 flush」：下一次 poll 才 flush，用到已釋放的指標。
+- 內容草稿：上半 CPU 0 一次 poll 內查 map、排入、flush；CPU 1 刪項目，等 poll 完，釋放。下半標「假設 flush 拖到 poll 之後」：用到已釋放的指標。（原稿寫「下一次 poll 才 flush」，和原始碼不符，已改：flush list 的頭在 `net_rx_action()` 的 stack 上。）
 - 圖後一句：CPU 1 沒有真的停下來等，`call_rcu()` 登記後就返回，釋放由 RCU 稍後做；寬限期見 Ch10 第 2 回。
 - 要讀的原始碼：`kernel/bpf/devmap.c` 的 `dev_map_delete_elem()`、`__dev_map_entry_free()`；`net/core/filter.c` 裡 `xdp_do_flush()` 上方的註解。
 

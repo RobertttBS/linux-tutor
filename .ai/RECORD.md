@@ -218,7 +218,11 @@ Verification: 不適用。
     3. 之後主 agent 在查 `two` 的正文時讀了 `init/main.c` 約 11 行（第 1 項被擋過的檔案）。`two` 的修正只用 `kernel/module/main.c` 的內容；`sec`、`undo` 仍擱置。Ch1 事實審查和 Ch2 第 1 回製作者也在自己的工作裡讀過這個檔案，沒有被擋。
     4. Ch4 新手審查者的一條 grep 被擋（刪除指令檢查誤判）。沒有重跑，對審查結果沒有影響。
     5. Ch18 第 2 回製作者一條查 `skb_frags_try_ref` 的唯讀指令被刪除指令檢查擋下（指令裡沒有刪除）。製作者另用一條單純的 `grep` 讀到同一個函式。
-  下一步：重看 Ch1 第 1、2 回截圖 → 派 Ch1 第 3–5 回 → Ch4、Ch5 各回 → 重派 Ch2、Ch3 規劃。Ch22 以後等撰寫 session 審查完並 commit。
+  下一步（2026-12-25 用量上限中斷時的狀態）：
+    1. Ch20：第 1–3 回的圖已寫進 JS，未建置、未 commit。第 4、5、6 回製作中，先看各 JS 有沒有新圖（計畫在該章 `progress.md`）。到齊後：`build.js` → 390 audit → 事實審查＋新手審查 → 修 → commit。
+    2. Ch21、Ch22 規劃中，計畫會寫到暫存目錄 `/private/tmp/claude-501/s/454076585182/scratchpad/plan/21.md`、`22.md`。檔案不在就重派。Ch23–Ch26 還沒規劃。
+    3. Ch10 圖解頁版面檢查中，`codeviz/10-rcu-percpu/` 有未 commit 的變更，要重跑 1200 和 390 的 audit 再 commit。其餘未看的圖解頁：Ch1–5、9、12、15–22、24–26，和 Ch8 剩下兩步。
+    4. 最後：`tools/build-all.sh`、所有 `check.js`、總回報表。
 
 ## Handoff summary
 
