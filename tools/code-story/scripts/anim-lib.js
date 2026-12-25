@@ -284,7 +284,7 @@ function validate(spec) {
         const b = itemBox(it);
         if (b.x1 < -eps || b.y1 < -eps || b.x2 > spec.width + eps || b.y2 > spec.height + eps) {
           errs.push(
-            `step ${s}: item "${id}" is outside viewBox 0..${spec.width} x 0..${spec.height} ` +
+            `step ${s + 1}: item "${id}" is outside viewBox 0..${spec.width} x 0..${spec.height} ` +
             `(bounds ${b.x1.toFixed(1)},${b.y1.toFixed(1)}..${b.x2.toFixed(1)},${b.y2.toFixed(1)})`
           );
         }
@@ -295,13 +295,13 @@ function validate(spec) {
           if (typeof it.label === 'string' && it.label.length) {
             const lw = estTextWidth(it.label, 16);
             if (lw > maxW + eps) {
-              errs.push(`step ${s}: item "${id}" label "${it.label}" (~${lw.toFixed(1)}px) overflows ${kind}`);
+              errs.push(`step ${s + 1}: item "${id}" label "${it.label}" (~${lw.toFixed(1)}px) overflows ${kind}`);
             }
           }
           if (typeof it.sub === 'string' && it.sub.length) {
             const sw = estTextWidth(it.sub, 13);
             if (sw > maxW + eps) {
-              errs.push(`step ${s}: item "${id}" sub "${it.sub}" (~${sw.toFixed(1)}px) overflows ${kind}`);
+              errs.push(`step ${s + 1}: item "${id}" sub "${it.sub}" (~${sw.toFixed(1)}px) overflows ${kind}`);
             }
           }
         }
@@ -326,8 +326,8 @@ function layoutErrors(spec) {
     const solid = vis.filter(v => v.it.shape !== 'vline');
     for (let i = 0; i < solid.length; i++) {
       const A = solid[i];
-      if (A.it.shape === 'bar' && A.it.label && A.it.w >= 20 && estTextWidth(A.it.label, 13) > A.it.w - 4) out.add(`step ${s}: bar ${name(A.id)} label is wider than the bar`);
-      if (A.it.shape === 'tri' && A.it.label && estTextWidth(A.it.label, 16) > A.it.w * 0.62) out.add(`step ${s}: tri ${name(A.id)} label is wider than the triangle at that height`);
+      if (A.it.shape === 'bar' && A.it.label && A.it.w >= 20 && estTextWidth(A.it.label, 13) > A.it.w - 4) out.add(`step ${s + 1}: bar ${name(A.id)} label is wider than the bar`);
+      if (A.it.shape === 'tri' && A.it.label && estTextWidth(A.it.label, 16) > A.it.w * 0.62) out.add(`step ${s + 1}: tri ${name(A.id)} label is wider than the triangle at that height`);
       for (let j = i + 1; j < solid.length; j++) {
         const B = solid[j];
         const w = Math.min(A.b.x2, B.b.x2) - Math.max(A.b.x1, B.b.x1), h = Math.min(A.b.y2, B.b.y2) - Math.max(A.b.y1, B.b.y1);
@@ -335,21 +335,21 @@ function layoutErrors(spec) {
         if (inside(A.b, B.b) || inside(B.b, A.b)) {
           // 被外框包住時：外框的 label 在正中央，不能被蓋住；外框要先畫
           const [o, n] = area(A.b) >= area(B.b) ? [A, B] : [B, A];
-          if (o === B) out.add(`step ${s}: ${name(o.id)} contains ${name(n.id)} but is listed later, so it covers it; list the container first`);
+          if (o === B) out.add(`step ${s + 1}: ${name(o.id)} contains ${name(n.id)} but is listed later, so it covers it; list the container first`);
           if (o.it.label && o.it.shape !== 'text') {
             const lw = estTextWidth(o.it.label, 16) / 2, L = { x1: o.b.cx - lw, x2: o.b.cx + lw, y1: o.b.cy - 18, y2: o.b.cy + 18 };
-            if (Math.min(L.x2, n.b.x2) - Math.max(L.x1, n.b.x1) > 1 && Math.min(L.y2, n.b.y2) - Math.max(L.y1, n.b.y1) > 1) out.add(`step ${s}: ${name(n.id)} covers the label of ${name(o.id)}; give a container no label and add a text item instead`);
+            if (Math.min(L.x2, n.b.x2) - Math.max(L.x1, n.b.x1) > 1 && Math.min(L.y2, n.b.y2) - Math.max(L.y1, n.b.y1) > 1) out.add(`step ${s + 1}: ${name(n.id)} covers the label of ${name(o.id)}; give a container no label and add a text item instead`);
           }
           continue;
         }
         if (A.it.shape === 'circle' && B.it.shape === 'circle' && Math.hypot(A.it.x - B.it.x, A.it.y - B.it.y) > A.it.r + B.it.r) continue;
-        out.add(`step ${s}: ${name(A.id)} overlaps ${name(B.id)}`);
+        out.add(`step ${s + 1}: ${name(A.id)} overlaps ${name(B.id)}`);
       }
     }
     const ed = Object.entries(st.edges).filter(([, e]) => e.visible);
     ed.forEach(([id, e], i) => {
       const f = itemBox(st.items[e.from]), t = itemBox(st.items[e.to]);
-      if (ed.slice(i + 1).some(([, o]) => o.from === e.to && o.to === e.from)) out.add(`step ${s}: edge "${id}" and its reverse are drawn on the same line; use one edge, or route through separate items`);
+      if (ed.slice(i + 1).some(([, o]) => o.from === e.to && o.to === e.from)) out.add(`step ${s + 1}: edge "${id}" and its reverse are drawn on the same line; use one edge, or route through separate items`);
       const len = Math.hypot(t.cx - f.cx, t.cy - f.cy); if (!len) return;
       for (const v of solid) {
         if (v.id === e.from || v.id === e.to) continue;
@@ -361,12 +361,12 @@ function layoutErrors(spec) {
           const x = f.cx + (t.cx - f.cx) * k / len, y = f.cy + (t.cy - f.cy) * k / len;
           const hit = v.it.shape === 'circle' ? Math.hypot(x - v.it.x, y - v.it.y) < v.it.r - 1 : x > v.b.x1 + 2 && x < v.b.x2 - 2 && y > v.b.y1 + 2 && y < v.b.y2 - 2;
           const triMiss = v.it.shape === 'tri' && Math.abs(x - v.it.x) > (y - v.b.y1) / (v.b.y2 - v.b.y1) * v.it.w / 2;
-          if (hit && !triMiss) { out.add(`step ${s}: edge "${id}" runs through ${name(v.id)}`); break; }
+          if (hit && !triMiss) { out.add(`step ${s + 1}: edge "${id}" runs through ${name(v.id)}`); break; }
         }
       }
       if (e.label) {
         const room = Math.abs(t.cy - f.cy) < 8 ? Math.max(f.x1, t.x1) - Math.min(f.x2, t.x2) : Infinity;
-        if (estTextWidth(e.label, 13) > room) out.add(`step ${s}: edge "${id}" label "${e.label}" is wider than the gap between its ends`);
+        if (estTextWidth(e.label, 13) > room) out.add(`step ${s + 1}: edge "${id}" label "${e.label}" is wider than the gap between its ends`);
       }
     });
   });
@@ -400,7 +400,7 @@ function sheet(spec, { width = 520, theme = 'light', cols = 2 } = {}) {
   return `<!doctype html><html data-theme="${theme}"><meta charset="utf-8"><style>${css()}
 body{margin:0;padding:12px;background:var(--af-bg);color:var(--af-ink);font:16px/1.6 system-ui,"PingFang TC",sans-serif}
 #g{display:grid;grid-template-columns:repeat(${Math.min(cols, n)},${width}px);gap:12px;width:max-content}.af-ctrl{display:none}.no{font-weight:700}</style>
-<div id="g"></div><script>${js()}</script><script>const S=${json(spec)};for(let i=0;i<${n};i++){const c=document.createElement('div');c.innerHTML='<div class="no">'+(S.steps?'步驟 '+i:'靜態圖')+'</div><div class="f"></div>';document.getElementById('g').append(c);AnimFigure.mount(c.lastChild,S).seek(i);}</script></html>`;
+<div id="g"></div><script>${js()}</script><script>const S=${json(spec)};for(let i=0;i<${n};i++){const c=document.createElement('div');c.innerHTML='<div class="no">'+(S.steps?'步驟 '+(i+1):'靜態圖')+'</div><div class="f"></div>';document.getElementById('g').append(c);AnimFigure.mount(c.lastChild,S).seek(i);}</script></html>`;
 }
 
 module.exports = { TYPES, validate, codeErrors, css, js, refIds, sheet };
