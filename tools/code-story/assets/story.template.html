@@ -71,6 +71,7 @@ section.sec h2{font-size:24px;line-height:1.4;margin:0 0 4px;display:flex;gap:10
 section.sec h2 .k{color:var(--accent);font-size:16px;font-weight:700;flex:none}
 section.sec .lead{color:var(--mute);margin:0 0 8px}
 article p{margin:14px 0}
+article pre{max-width:100%;overflow-x:auto}
 b,strong{font-weight:700}
 .blk-walk{display:inline-block;margin:2px 0 10px;font-size:13px;text-decoration:none;border:1px solid var(--accent);border-radius:999px;padding:1px 10px}
 .cite{font-size:13px;color:var(--mute);margin:-8px 0 12px}
@@ -209,11 +210,20 @@ svg g.go{cursor:pointer}
   html{scroll-behavior:auto}
   svg [data-ref]{transition:none}
 }
+/* anim / tree / timeline：播放器樣式只在用到的頁面內嵌，外觀沿用本頁的 token */
+/*__PLAYER_CSS__*/
+figure.fig .af-fig{max-width:none;overflow:visible;padding:0;border:0;background:none;--mute:var(--ink2);--chg:var(--need-ink)}
+figure.fig .af-svg{width:100%;overflow:visible}
+figure.fig .af-btn{min-height:40px}
+#theme{min-width:40px;min-height:40px}
+figure.fig .af-next{border-color:var(--accent);color:var(--accent)}
+.af-svg .lit .af-body{stroke:var(--chg);stroke-width:4} .af-svg .lit.af-edge line{stroke:var(--chg);stroke-width:4}
 </style>
 </head>
 <body>
 <div class="top"><a id="home" href="index.html">⌂</a><span id="crumb"></span><span class="sp"></span><button id="theme" type="button" title="切換深淺色">◐</button></div>
 <div class="wrap" id="wrap"></div>
+<script>/*__PLAYER_JS__*/</script>
 <script>
 const D = /*__DATA__*/null;
 /*__END__*/
@@ -441,6 +451,11 @@ function figure(f, ctx) {
   else if (f.type === 'flow') drawFlow(f, host, ctx);
   else if (f.type === 'queue') drawQueue(f, host);
   else if (f.type === 'svg') host.innerHTML = f.svg;
+  else if (['anim', 'tree', 'timeline'].includes(f.type)) {
+    const el = document.createElement('div'); host.appendChild(el);
+    rec.anim = AnimFigure.mount(el, { ...f, title: '' }, { ref: f.id + '-', onDraw: () => { if (LIT) relight(); } });
+    if (f.title) el.setAttribute('aria-label', f.title);
+  }
   else host.innerHTML = htmlFig(f);
   return box;
 }

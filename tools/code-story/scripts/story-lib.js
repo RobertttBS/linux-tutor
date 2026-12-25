@@ -18,10 +18,11 @@ function findGenLib() {
   throw new Error('code-story needs the code-walkthrough skill installed next to it (…/skills/code-walkthrough/scripts/gen-lib.js) or CODE_WALKTHROUGH_LIB set to that file');
 }
 const GEN = require(findGenLib());
+const ANIM = require('./anim-lib.js');
 const TEMPLATE = path.resolve(__dirname, '..', 'assets', 'story.template.html');
 const DATA_RE = /const D = (\{.*\});\r?\n\/\*__END__\*\//s;
 
-const FIG_TYPES = ['memory', 'flow', 'chain', 'struct', 'table', 'queue', 'svg'];
+const FIG_TYPES = ['memory', 'flow', 'chain', 'struct', 'table', 'queue', 'svg', ...ANIM.TYPES];
 const NODE_KINDS = ['code', 'hook', 'hw', 'mem', 'stack', 'ok', 'bad', 'note'];
 const EDGE_KINDS = ['call', 'data', 'drop', 'pass', 'redirect', 'back'];
 const CLS = ['head', 'data', 'meta', 'free', 'tail', 'info', 'hot', 'ok', 'bad', 'dim'];
@@ -88,7 +89,11 @@ function xref(html, dir) {
 }
 
 function writePage(outFile, D) {
-  const html = fs.readFileSync(TEMPLATE, 'utf8').replace('/*__DATA__*/null', () => JSON.stringify(D).replace(/</g, '\\u003c'));
+  // the player (30 KB) goes only into pages that have an anim/tree/timeline figure
+  const figs = [...(D.sections || []).flatMap(s => s.blocks).map(b => b.fig), D.verifyFig, D.map].filter(Boolean);
+  const player = figs.some(f => ANIM.TYPES.includes(f.type));
+  const html = fs.readFileSync(TEMPLATE, 'utf8').replace('/*__PLAYER_CSS__*/', () => (player ? ANIM.css() : '')).replace('/*__PLAYER_JS__*/', () => (player ? ANIM.js() : ''))
+    .replace('/*__DATA__*/null', () => JSON.stringify(D).replace(/</g, '\\u003c'));
   fs.mkdirSync(path.dirname(outFile), { recursive: true });
   fs.writeFileSync(outFile, html);
   return html.length;
@@ -159,6 +164,8 @@ function figErrors(f) {
     if (!Array.isArray(f.slots) || !f.slots.length) e.push('queue figure needs slots');
     for (const s of f.slots || []) { need(s, `slot "${s.label}"`); cls(s.cls, `slot ${s.id}`); }
     for (const p of f.ptrs || []) { need(p, `queue pointer "${p.label}"`); if (!(p.at >= 0 && p.at < (f.slots || []).length)) e.push(`queue pointer ${p.id}: at must be a slot index`); }
+  } else if (ANIM.TYPES.includes(f.type)) {
+    e.push(...ANIM.validate(f)); ids.push(...ANIM.refIds(f));
   } else if (f.type === 'svg') {
     if (!/^\s*<svg[\s>]/.test(f.svg || '')) e.push('svg figure needs {svg:"<svg …>…</svg>"}');
     if (/#[0-9a-f]{3,6}\b/i.test(f.svg || '')) e.push('svg figure: use var(--…) colours, not hex, so it works in dark mode');
@@ -248,6 +255,13 @@ function project(cfg) {
     const files = new Set();
     const at = () => `回${opt.n} §${sections.length}${cur ? ` "${cur.title}"` : ''} block ${cur ? cur.blocks.length + 1 : 0}`;
     const add = b => { if (!cur) throw new Error(`${at()}: call section() before adding blocks`); cur.blocks.push(b); return C; };
+    // the code lines inside an anim/tree/timeline figure are held to the source like every other code line
+    const animCode = (f, where) => {
+      if (!ANIM.TYPES.includes(f.type) || !f.code) return;
+      const bad = ANIM.codeErrors(f, c => SRC.load(c).lines);
+      if (bad.length) throw new Error(`${where}: figure "${f.id}": ${bad.join('; ')}`);
+      f.code.abs = SRC.load(f.code.cite).abs; files.add(f.code.cite);
+    };
     const cites = (c, where) => (c ? SRC.cite(c, where) : undefined);
     // an option the method does not read would vanish without a trace (e.g. cite on an aside): refuse it
     const only = (o, keys, where) => { for (const k of Object.keys(o)) if (!keys.includes(k)) throw new Error(`${where}: unknown option "${k}" (use ${keys.join(' ')})`); return o; };
@@ -262,7 +276,8 @@ function project(cfg) {
       code(o) { const b = codeBlock(o, at()); files.add(o.file); if (o.walk) b.walk = o.walk; return add(b); },
       fig(f) {
         const { e } = figErrors(f); if (e.length) throw new Error(`${at()}: figure "${f.id}": ${e.join('; ')}`);
-        return add({ type: 'fig', fig: JSON.parse(JSON.stringify(f)), walk: f.walk });
+        const fig = JSON.parse(JSON.stringify(f)); animCode(fig, at());
+        return add({ type: 'fig', fig, walk: f.walk });
       },
       aside(html, o = {}) {
         only(o, ['kind', 'title', 'limit'], at());
@@ -279,7 +294,7 @@ function project(cfg) {
       verify(html, o = {}) {
         only(o, ['fig'], `回${opt.n} verify`);
         if (o.fig) { const { e } = figErrors(o.fig); if (e.length) throw new Error(`回${opt.n} verify: figure "${o.fig.id}": ${e.join('; ')}`); }
-        verify = html; verifyFig = o.fig ? JSON.parse(JSON.stringify(o.fig)) : null; return C;
+        verify = html; verifyFig = o.fig ? JSON.parse(JSON.stringify(o.fig)) : null; if (verifyFig) animCode(verifyFig, `回${opt.n} verify`); return C;
       },
       next(html) { next = html; return C; },
       emit() {
@@ -308,6 +323,8 @@ function project(cfg) {
           const states = new Set(((verifyFig && verifyFig.states) || []).map(st => `${verifyFig.id}:${st.name}`));
           for (const r of statesIn(verify)) if (!states.has(r)) throw new Error(`回${opt.n} verify: state "${r}" is not a figId:stateName of the verify figure`);
         }
+        const anims = sections.flatMap(s => s.blocks).filter(b => b.fig && b.fig.type === 'anim');
+        if (anims.length > 1) throw new Error(`回${opt.n}: ${anims.length} anim figures (${anims.map(b => b.fig.id).join(', ')}); at most one per chapter`);
         const words = sections.reduce((n, s) => n + textLen(s.title) + textLen(s.goal) + textLen(s.problem) + s.blocks.reduce((m, b) => m + textLen(b.html) + textLen(b.limit) + (b.type === 'code' ? b.lines.length * 4 : 0) + (b.type === 'fig' ? 120 : 0), 0), 0) + textLen(recall) + textLen(next) + textLen(verify) + (verifyFig ? 120 : 0);
         const minutes = Math.max(1, Math.round(words / 330));
         const prev = idx > 0 ? S.chapters[idx - 1] : null, nx = idx < S.chapters.length - 1 ? S.chapters[idx + 1] : null;

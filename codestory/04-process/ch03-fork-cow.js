@@ -70,6 +70,38 @@ P.chapter({ series: __dirname + '/series.json', n: 3 })
 .section('寫入時才決定複製還是直接用', {
   goal: '寫的一方拿到自己的可寫頁，另一方的內容不變。',
   problem: '唯讀 PTE 被寫會 fault。但唯讀有兩種原因：真的不准寫，或是 COW。即使是 COW，另一方可能早就退出了，再複製就白做。' })
+.p('先看一個頁從 fork 到兩邊都寫過的完整過程。注意兩次寫入的結果不同：一次複製，一次沒有。')
+.fig({ type: 'anim', id: 'cow',
+  title: 'fork 之後，誰寫入誰才複製',
+  alt: '父子行程的 PTE 先唯讀指向同一個實體頁；子行程寫入時複製出新頁；父行程再寫入時直接重用舊頁',
+  width: 390, height: 270,
+  legend: '只畫一個私有匿名頁，沒有被釘住，也沒有其他使用者。RO＝唯讀，RW＝可寫。',
+  code: { cite: 'mm/memory.c', lines: [
+    'wrprotect_ptes(src_mm, addr, src_pte, nr);',
+    'pte = pte_wrprotect(pte);',
+    'err = __wp_page_copy_user(&new_folio->page, vmf->page, vmf);',
+    'set_pte_at(mm, vmf->address, vmf->pte, entry);',
+    'wp_page_reuse(vmf, folio);' ] },
+  items: {
+    pt: { shape: 'text', x: 72, y: 22, label: '頁表項（PTE）', size: 14 },
+    ft: { shape: 'text', x: 300, y: 22, label: '實體頁', size: 14 },
+    pp: { shape: 'box', x: 72, y: 80, w: 120, h: 54, label: '父 PTE', sub: 'RW', tone: 'ok' },
+    cp: { shape: 'box', x: 72, y: 200, w: 120, h: 54, label: '子 PTE', sub: 'RO', tone: 'warn' },
+    A: { shape: 'box', x: 300, y: 80, w: 150, h: 54, label: '頁 A', sub: '內容：舊資料', tone: 'accent' },
+    B: { shape: 'box', x: 300, y: 200, w: 150, h: 54, label: '頁 B', sub: '內容：舊資料', tone: 'accent' } },
+  edges: { 'pp-A': { from: 'pp', to: 'A' }, 'cp-A': { from: 'cp', to: 'A' }, 'cp-B': { from: 'cp', to: 'B' } },
+  hidden: ['cp', 'B', 'cp-A', 'cp-B'],
+  steps: [
+    { say: 'fork 之前，只有父行程指向頁 A，可以直接寫。' },
+    { say: 'fork 不複製頁 A。它先把父 PTE 改成唯讀。', line: 0, set: { pp: { sub: 'RO', tone: 'warn' } }, hot: ['pp'] },
+    { say: '子行程拿到一份同樣唯讀的 PTE，兩邊共用頁 A。讀取不會觸發 fault。', line: 1, show: ['cp', 'cp-A'], hot: ['cp-A'] },
+    { say: '子行程寫入，權限不符，觸發 page fault。kernel 配置頁 B，並把 A 的內容複製過去。', line: 2, show: ['B'], hot: ['B'] },
+    { say: '子 PTE 改指頁 B，並且可寫。回到使用者空間重做剛才的寫入。', line: 3, show: ['cp-B'], hide: ['cp-A'],
+      set: { cp: { sub: 'RW', tone: 'ok' } }, hot: ['cp-B'] },
+    { say: '父行程後來也寫入。頁 A 已經沒有別人在用，所以不複製，直接改回可寫。', line: 4,
+      set: { pp: { sub: 'RW', tone: 'ok' }, B: { sub: '內容：新資料' } }, hot: ['pp'] } ],
+})
+.p('差別在寫入那一刻還有沒有別人用頁 A。下面看 kernel 怎麼判斷。')
 .p('VMA 不准寫的情況在更早的 fault 處理就被擋掉。走到 <code>handle_pte_fault()</code> 時，寫入一個不可寫的 PTE 會進 <code>do_wp_page()</code>。private 映射走的就是 COW：')
 .code({ file: MEM, fn: 'static vm_fault_t handle_pte_fault(struct vm_fault *vmf)', from: 'if (vmf->flags & (FAULT_FLAG_WRITE|FAULT_FLAG_UNSHARE)) {', to: 'return do_wp_page(vmf);', title: 'handle_pte_fault()（節錄）', focus: { wp: 'return do_wp_page(vmf);' } })
 .code({ file: MEM, fn: 'static vm_fault_t do_wp_page(struct vm_fault *vmf)', from: 'if (folio && folio_test_anon(folio) &&', to: 'return wp_page_copy(vmf);', title: 'do_wp_page()（節錄：private 映射）', focus: {

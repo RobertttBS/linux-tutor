@@ -71,6 +71,7 @@ section.sec h2{font-size:24px;line-height:1.4;margin:0 0 4px;display:flex;gap:10
 section.sec h2 .k{color:var(--accent);font-size:16px;font-weight:700;flex:none}
 section.sec .lead{color:var(--mute);margin:0 0 8px}
 article p{margin:14px 0}
+article pre{max-width:100%;overflow-x:auto}
 b,strong{font-weight:700}
 .blk-walk{display:inline-block;margin:2px 0 10px;font-size:13px;text-decoration:none;border:1px solid var(--accent);border-radius:999px;padding:1px 10px}
 .cite{font-size:13px;color:var(--mute);margin:-8px 0 12px}
@@ -209,13 +210,1134 @@ svg g.go{cursor:pointer}
   html{scroll-behavior:auto}
   svg [data-ref]{transition:none}
 }
+/* anim / tree / timeline：播放器樣式只在用到的頁面內嵌，外觀沿用本頁的 token */
+/* anim-figure player styles. Host vars (--panel --ink --mute --line --accent --active --chg) win when defined. */
+:root {
+  --af-bg: #f6f7f9;
+  --af-panel: #ffffff;
+  --af-ink: #1c2330;
+  --af-mute: #545e6e;
+  --af-line: #dfe3ea;
+  --af-accent: #174699;
+  --af-accent-stroke: #2f6fdd;
+  --af-active: #fff3bf;
+  --af-chg: #8f6000;
+  --af-plain-fill: #f8f9fb;
+  --af-plain-stroke: #9aa4b4;
+  --af-accent-fill: #edf3fe;
+  --af-ok-fill: #ebf7ef;
+  --af-ok-stroke: #257a44;
+  --af-ok-ink: #196134;
+  --af-warn-fill: #fff7df;
+  --af-warn-stroke: #a06a00;
+  --af-warn-ink: #7a5200;
+  --af-red-fill: #c23030;
+  --af-red-stroke: #8e1f1f;
+  --af-red-ink: #ffffff;
+  --af-blk-fill: #2b3340;
+  --af-blk-stroke: #1c2330;
+  --af-blk-ink: #ffffff;
+  --af-mute-fill: #f1f3f6;
+  --af-mute-stroke: #7a8494;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --af-bg: #12151b;
+    --af-panel: #1b2029;
+    --af-ink: #e4e8ef;
+    --af-mute: #9aa7ba;
+    --af-line: #2c3441;
+    --af-accent: #a8c9ff;
+    --af-accent-stroke: #6ea3ff;
+    --af-active: #3d3510;
+    --af-chg: #e8b931;
+    --af-plain-fill: #232a35;
+    --af-plain-stroke: #586477;
+    --af-accent-fill: #1b2b4a;
+    --af-ok-fill: #173124;
+    --af-ok-stroke: #4ac97a;
+    --af-ok-ink: #8de0ad;
+    --af-warn-fill: #382c10;
+    --af-warn-stroke: #e0ac22;
+    --af-warn-ink: #f7d26a;
+    --af-red-fill: #b82d2d;
+    --af-red-stroke: #e57070;
+    --af-red-ink: #ffffff;
+    --af-blk-fill: #090c10;
+    --af-blk-stroke: #6e7b91;
+    --af-blk-ink: #f2f5fa;
+    --af-mute-fill: #1e242e;
+    --af-mute-stroke: #6c788b;
+  }
+}
+
+:root[data-theme="dark"] {
+  --af-bg: #12151b;
+  --af-panel: #1b2029;
+  --af-ink: #e4e8ef;
+  --af-mute: #9aa7ba;
+  --af-line: #2c3441;
+  --af-accent: #a8c9ff;
+  --af-accent-stroke: #6ea3ff;
+  --af-active: #3d3510;
+  --af-chg: #e8b931;
+  --af-plain-fill: #232a35;
+  --af-plain-stroke: #586477;
+  --af-accent-fill: #1b2b4a;
+  --af-ok-fill: #173124;
+  --af-ok-stroke: #4ac97a;
+  --af-ok-ink: #8de0ad;
+  --af-warn-fill: #382c10;
+  --af-warn-stroke: #e0ac22;
+  --af-warn-ink: #f7d26a;
+  --af-red-fill: #b82d2d;
+  --af-red-stroke: #e57070;
+  --af-red-ink: #ffffff;
+  --af-blk-fill: #090c10;
+  --af-blk-stroke: #6e7b91;
+  --af-blk-ink: #f2f5fa;
+  --af-mute-fill: #1e242e;
+  --af-mute-stroke: #6c788b;
+}
+
+.af-fig {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 16px;
+  background: var(--panel, var(--af-panel));
+  color: var(--ink, var(--af-ink));
+  border: 1px solid var(--line, var(--af-line));
+  border-radius: 10px;
+  font: 16px/1.6 system-ui, "PingFang TC", "Noto Sans TC", sans-serif;
+  overflow-x: hidden;
+}
+
+.af-fig:focus-visible {
+  outline: 2px solid var(--accent, var(--af-accent-stroke));
+  outline-offset: 2px;
+}
+
+.af-title {
+  margin: 0 0 10px;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.af-stage {
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.af-svg {
+  display: block;
+  margin: 0 auto;
+  width: 100%;
+  height: auto;
+  font-family: system-ui, "PingFang TC", "Noto Sans TC", sans-serif;
+}
+
+.af-legend {
+  margin: 8px 0 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--mute, var(--af-mute));
+}
+
+.af-code-wrap {
+  margin: 10px 0 0;
+  border: 1px solid var(--line, var(--af-line));
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.af-cite {
+  padding: 3px 10px;
+  font: 12px/1.4 ui-monospace, Menlo, Consolas, monospace;
+  color: var(--mute, var(--af-mute));
+  border-bottom: 1px solid var(--line, var(--af-line));
+  background: var(--af-plain-fill);
+}
+
+.af-code {
+  margin: 0;
+  padding: 4px 0;
+  font: 13px/1.65 ui-monospace, Menlo, Consolas, monospace;
+  overflow-x: auto;
+  max-width: 100%;
+}
+
+.af-line {
+  display: block;
+  padding: 0 10px;
+  border-left: 3px solid transparent;
+  white-space: pre;
+}
+
+.af-line.af-on {
+  background: var(--active, var(--af-active));
+  border-left-color: var(--chg, var(--af-chg));
+  font-weight: 600;
+}
+
+.af-cap {
+  display: grid;
+  margin: 10px 0 8px;
+  line-height: 1.65;
+}
+
+.af-cap > span {
+  grid-area: 1 / 1;
+}
+
+.af-cap-sizer {
+  visibility: hidden;
+}
+
+.af-cap-live {
+  visibility: visible;
+}
+
+.af-ctrl {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.af-btn {
+  font: inherit;
+  font-size: 14px;
+  color: var(--ink, var(--af-ink));
+  background: transparent;
+  border: 1px solid var(--line, var(--af-line));
+  border-radius: 6px;
+  padding: 4px 14px;
+  cursor: pointer;
+}
+
+.af-btn:hover:not(:disabled) {
+  border-color: var(--mute, var(--af-mute));
+}
+
+.af-btn:focus-visible {
+  outline: 2px solid var(--accent, var(--af-accent-stroke));
+  outline-offset: 2px;
+}
+
+.af-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.af-count {
+  margin-left: 4px;
+  font-size: 14px;
+  color: var(--mute, var(--af-mute));
+  font-variant-numeric: tabular-nums;
+}
+
+/* SVG shapes and tones */
+.af-arr {
+  fill: var(--mute, var(--af-mute));
+}
+
+.af-arr-hot {
+  fill: var(--chg, var(--af-chg));
+}
+
+.af-edge line {
+  stroke: var(--mute, var(--af-mute));
+  stroke-width: 2;
+}
+
+.af-edge.af-dashed line {
+  stroke-dasharray: 6 4;
+}
+
+.af-edge.af-hot line {
+  stroke: var(--chg, var(--af-chg));
+  stroke-width: 4;
+}
+
+.af-edge-label {
+  font-size: 13px;
+  font-weight: 600;
+  fill: var(--ink, var(--af-ink));
+  paint-order: stroke fill;
+  stroke: var(--panel, var(--af-panel));
+  stroke-width: 5px;
+  stroke-linejoin: round;
+}
+
+.af-edge-label.af-hot {
+  font-weight: 700;
+}
+
+.af-body {
+  stroke-width: 2;
+}
+
+.af-label {
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.af-sub {
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.af-bar-label {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.af-free-text {
+  font-weight: 600;
+  fill: var(--ink, var(--af-ink));
+}
+
+.af-hot-ring {
+  fill: none;
+  stroke: var(--chg, var(--af-chg));
+  stroke-width: 2;
+  stroke-dasharray: 4 3;
+}
+
+.af-text-hot {
+  fill: var(--active, var(--af-active));
+  stroke: var(--chg, var(--af-chg));
+  stroke-width: 2;
+}
+
+.af-item.af-hot .af-body {
+  stroke: var(--chg, var(--af-chg));
+  stroke-width: 3.5;
+}
+
+.af-shape-vline .af-body {
+  stroke: var(--mute, var(--af-mute));
+  stroke-width: 2;
+  stroke-dasharray: 5 4;
+}
+
+.af-shape-vline.af-hot .af-body {
+  stroke: var(--chg, var(--af-chg));
+  stroke-width: 4;
+  stroke-dasharray: none;
+}
+
+/* Tones */
+.af-tone-plain .af-body {
+  fill: var(--af-plain-fill);
+  stroke: var(--af-plain-stroke);
+}
+.af-tone-plain .af-label,
+.af-tone-plain .af-sub,
+.af-tone-plain .af-bar-label {
+  fill: var(--ink, var(--af-ink));
+}
+
+.af-tone-accent .af-body {
+  fill: var(--af-accent-fill);
+  stroke: var(--af-accent-stroke);
+}
+.af-tone-accent .af-label,
+.af-tone-accent .af-sub,
+.af-tone-accent .af-bar-label {
+  fill: var(--af-accent);
+}
+
+.af-tone-ok .af-body {
+  fill: var(--af-ok-fill);
+  stroke: var(--af-ok-stroke);
+}
+.af-tone-ok .af-label,
+.af-tone-ok .af-sub,
+.af-tone-ok .af-bar-label {
+  fill: var(--af-ok-ink);
+}
+
+.af-tone-warn .af-body {
+  fill: var(--af-warn-fill);
+  stroke: var(--af-warn-stroke);
+}
+.af-tone-warn .af-label,
+.af-tone-warn .af-sub,
+.af-tone-warn .af-bar-label {
+  fill: var(--af-warn-ink);
+}
+
+.af-tone-red .af-body {
+  fill: var(--af-red-fill);
+  stroke: var(--af-red-stroke);
+}
+.af-tone-red .af-label,
+.af-tone-red .af-sub,
+.af-tone-red .af-bar-label {
+  fill: var(--af-red-ink);
+}
+
+.af-tone-black .af-body {
+  fill: var(--af-blk-fill);
+  stroke: var(--af-blk-stroke);
+}
+.af-tone-black .af-label,
+.af-tone-black .af-sub,
+.af-tone-black .af-bar-label {
+  fill: var(--af-blk-ink);
+}
+
+.af-tone-mute .af-body {
+  fill: var(--af-mute-fill);
+  stroke: var(--af-mute-stroke);
+  stroke-dasharray: 5 4;
+}
+.af-tone-mute .af-label,
+.af-tone-mute .af-sub,
+.af-tone-mute .af-bar-label {
+  fill: var(--mute, var(--af-mute));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .af-fig, .af-fig * {
+    transition: none !important;
+    animation: none !important;
+  }
+}
+
+figure.fig .af-fig{max-width:none;overflow:visible;padding:0;border:0;background:none;--mute:var(--ink2);--chg:var(--need-ink)}
+figure.fig .af-svg{width:100%;overflow:visible}
+figure.fig .af-btn{min-height:40px}
+#theme{min-width:40px;min-height:40px}
+figure.fig .af-next{border-color:var(--accent);color:var(--accent)}
+.af-svg .lit .af-body{stroke:var(--chg);stroke-width:4} .af-svg .lit.af-edge line{stroke:var(--chg);stroke-width:4}
 </style>
 </head>
 <body>
 <div class="top"><a id="home" href="index.html">⌂</a><span id="crumb"></span><span class="sp"></span><button id="theme" type="button" title="切換深淺色">◐</button></div>
 <div class="wrap" id="wrap"></div>
+<script>/* 從 ~/.claude/skills/anim-figure 複製後修改；本專案以這份為準。
+   差異：mount(host, spec, {ref, onDraw}) 讓圖上的元素能跟正文互相點亮；沒有 steps 的 spec 畫成靜態圖，不顯示按鈕；
+   最後一步的播放鈕寫「重播」。
+   anim-figure player: classic script defining global AnimFigure = { mount }.
+   Also loadable in Node via require() for { stateAt, frameAt }. */
+(function (root) {
+  'use strict';
+
+  var SVG_NS = 'http://www.w3.org/2000/svg';
+  var TRANSITION_MS = 700;
+  // The line stops at the arrowhead's base, so a thick line never covers the tip.
+  var HEAD = 11, HEAD_HOT = 17, TIP_GAP = 2;
+  var figSeq = 0;
+
+  var SHAPE_DEFAULTS = {
+    circle: { r: 26, tone: 'plain' },
+    box: { w: 120, h: 44, tone: 'plain' },
+    tri: { w: 64, h: 54, tone: 'plain' },
+    bar: { w: 1, h: 24, tone: 'plain' },
+    vline: { h: 40, tone: 'plain' },
+    text: { size: 16, anchor: 'middle', tone: 'plain' },
+  };
+
+  function isWide(cp) {
+    return (
+      (cp >= 0x1100 && cp <= 0x115f) ||
+      (cp >= 0x2e80 && cp <= 0x303e) ||
+      (cp >= 0x3040 && cp <= 0xa4cf) ||
+      (cp >= 0xac00 && cp <= 0xd7a3) ||
+      (cp >= 0xf900 && cp <= 0xfaff) ||
+      (cp >= 0xfe10 && cp <= 0xfe6f) ||
+      (cp >= 0xff00 && cp <= 0xff60) ||
+      (cp >= 0xffe0 && cp <= 0xffe6) ||
+      (cp >= 0x20000 && cp <= 0x2fffd) ||
+      (cp >= 0x30000 && cp <= 0x3fffd)
+    );
+  }
+
+  function estTextWidth(text, size) {
+    var w = 0;
+    var s = String(text || '');
+    for (var i = 0; i < s.length; ) {
+      var cp = s.codePointAt(i);
+      w += isWide(cp) ? size : size * 0.58;
+      i += cp > 0xffff ? 2 : 1;
+    }
+    return w;
+  }
+
+  function clamp(v, lo, hi) {
+    return v < lo ? lo : v > hi ? hi : v;
+  }
+
+  function mix(a, b, k) {
+    return a + (b - a) * k;
+  }
+
+  function holdMs(say) {
+    return Math.max(1800, 90 * String(say || '').length);
+  }
+
+  function itemBox(it) {
+    var x = it.x, y = it.y;
+    if (it.shape === 'circle') {
+      var r = it.r;
+      return { x1: x - r, y1: y - r, x2: x + r, y2: y + r, cx: x, cy: y };
+    }
+    if (it.shape === 'box' || it.shape === 'tri') {
+      var hw = it.w / 2, hh = it.h / 2;
+      return { x1: x - hw, y1: y - hh, x2: x + hw, y2: y + hh, cx: x, cy: y };
+    }
+    if (it.shape === 'bar') {
+      var bh = it.h / 2;
+      return { x1: x, y1: y - bh, x2: x + it.w, y2: y + bh, cx: x + it.w / 2, cy: y };
+    }
+    if (it.shape === 'vline') {
+      var vh = it.h / 2;
+      return { x1: x, y1: y - vh, x2: x, y2: y + vh, cx: x, cy: y };
+    }
+    // text
+    var sz = it.size || 16;
+    var tw = estTextWidth(it.label, sz);
+    var anchor = it.anchor || 'middle';
+    var x1 = anchor === 'start' ? x : anchor === 'end' ? x - tw : x - tw / 2;
+    return {
+      x1: x1,
+      y1: y - sz * 0.5,
+      x2: x1 + tw,
+      y2: y + sz * 0.5,
+      cx: x1 + tw / 2,
+      cy: y,
+    };
+  }
+
+  // Ray from (cx, cy) along unit vector (dx, dy) against triangle edges.
+  function triBorder(it, dx, dy) {
+    var cx = it.x, cy = it.y, hw = it.w / 2, hh = it.h / 2;
+    var pts = [
+      [cx, cy - hh],
+      [cx + hw, cy + hh],
+      [cx - hw, cy + hh],
+    ];
+    var best = Infinity;
+    for (var i = 0; i < 3; i++) {
+      var p1 = pts[i], p2 = pts[(i + 1) % 3];
+      var sx = p2[0] - p1[0], sy = p2[1] - p1[1];
+      var denom = dx * sy - dy * sx;
+      if (Math.abs(denom) < 1e-9) continue;
+      var qx = p1[0] - cx, qy = p1[1] - cy;
+      var t = (qx * sy - qy * sx) / denom;
+      var u = (qx * dy - qy * dx) / denom;
+      if (t > 0 && u >= -1e-6 && u <= 1 + 1e-6 && t < best) best = t;
+    }
+    return isFinite(best) ? [cx + dx * best, cy + dy * best] : [cx, cy];
+  }
+
+  function boxBorder(b, dx, dy, pad) {
+    var hw = Math.max(0, (b.x2 - b.x1) / 2) + (pad || 0);
+    var hh = Math.max(0, (b.y2 - b.y1) / 2) + (pad || 0);
+    var tx = Math.abs(dx) > 1e-9 ? hw / Math.abs(dx) : Infinity;
+    var ty = Math.abs(dy) > 1e-9 ? hh / Math.abs(dy) : Infinity;
+    var t = Math.min(tx, ty);
+    if (!isFinite(t)) return [b.cx, b.cy];
+    return [b.cx + dx * t, b.cy + dy * t];
+  }
+
+  function borderPoint(it, dx, dy) {
+    if (it.shape === 'circle') {
+      return [it.x + dx * it.r, it.y + dy * it.r];
+    }
+    if (it.shape === 'tri') {
+      return triBorder(it, dx, dy);
+    }
+    var pad = it.shape === 'text' ? 2 : 0;
+    return boxBorder(itemBox(it), dx, dy, pad);
+  }
+
+  function stateAt(spec, stepIndex) {
+    var steps = spec.steps || [];
+    var idx = clamp(Math.floor(stepIndex), 0, Math.max(0, steps.length - 1));
+    var items = {};
+    var id;
+    for (id in spec.items) {
+      if (!Object.prototype.hasOwnProperty.call(spec.items, id)) continue;
+      var raw = spec.items[id];
+      var def = SHAPE_DEFAULTS[raw.shape] || {};
+      var it = {};
+      var k;
+      for (k in def) it[k] = def[k];
+      for (k in raw) {
+        if (Object.prototype.hasOwnProperty.call(raw, k)) it[k] = raw[k];
+      }
+      items[id] = it;
+    }
+
+    var hidden = Object.create(null);
+    if (Array.isArray(spec.hidden)) {
+      for (var h = 0; h < spec.hidden.length; h++) hidden[spec.hidden[h]] = true;
+    }
+
+    for (var s = 0; s <= idx; s++) {
+      var st = steps[s] || {};
+      if (st.set) {
+        for (id in st.set) {
+          if (!Object.prototype.hasOwnProperty.call(st.set, id) || !items[id]) continue;
+          var patch = st.set[id];
+          for (var p in patch) {
+            if (Object.prototype.hasOwnProperty.call(patch, p)) items[id][p] = patch[p];
+          }
+        }
+      }
+      if (Array.isArray(st.show)) {
+        for (var si = 0; si < st.show.length; si++) delete hidden[st.show[si]];
+      }
+      if (Array.isArray(st.hide)) {
+        for (var hi = 0; hi < st.hide.length; hi++) hidden[st.hide[hi]] = true;
+      }
+    }
+
+    for (id in items) items[id].visible = !hidden[id];
+
+    var edges = {};
+    if (spec.edges) {
+      for (id in spec.edges) {
+        if (!Object.prototype.hasOwnProperty.call(spec.edges, id)) continue;
+        var e = spec.edges[id];
+        var fromIt = items[e.from];
+        var toIt = items[e.to];
+        edges[id] = {
+          from: e.from,
+          to: e.to,
+          label: e.label,
+          dashed: !!e.dashed,
+          visible: !hidden[id] && !!(fromIt && fromIt.visible) && !!(toIt && toIt.visible),
+        };
+      }
+    }
+
+    var curStep = steps[idx] || {};
+    var hot = Array.isArray(curStep.hot) ? curStep.hot.slice() : [];
+    return {
+      step: idx,
+      say: curStep.say || '',
+      line: typeof curStep.line === 'number' ? curStep.line : null,
+      hot: hot,
+      items: items,
+      edges: edges,
+    };
+  }
+
+  var NUM_FIELDS = { x: 1, y: 1, w: 1, h: 1, r: 1, size: 1 };
+
+  function frameAt(spec, t) {
+    var steps = spec.steps || [];
+    var last = Math.max(0, steps.length - 1);
+    var ct = clamp(t, 0, last);
+    var i = Math.floor(ct);
+    var j = Math.min(i + 1, last);
+    var q = ct - i;
+    var k = q * q * (3 - 2 * q); // smoothstep
+
+    var a = stateAt(spec, i);
+    var b = stateAt(spec, j);
+    var cur = k < 0.5 ? a : b;
+    var hotSet = Object.create(null);
+    for (var hi = 0; hi < cur.hot.length; hi++) hotSet[cur.hot[hi]] = true;
+
+    var items = {};
+    var id;
+    for (id in a.items) {
+      var ai = a.items[id], bi = b.items[id], ci = k < 0.5 ? ai : bi;
+      var out = {};
+      var key;
+      for (key in ci) {
+        if (key === 'visible') continue;
+        if (NUM_FIELDS[key] && typeof ai[key] === 'number' && typeof bi[key] === 'number') {
+          out[key] = mix(ai[key], bi[key], k);
+        } else {
+          out[key] = ci[key];
+        }
+      }
+      out.opacity = mix(ai.visible ? 1 : 0, bi.visible ? 1 : 0, k);
+      out.visible = out.opacity > 0;
+      out.hot = !!hotSet[id];
+      items[id] = out;
+    }
+
+    var edges = {};
+    for (id in a.edges) {
+      var ae = a.edges[id], be = b.edges[id];
+      var op = mix(ae.visible ? 1 : 0, be.visible ? 1 : 0, k);
+      edges[id] = {
+        from: ae.from,
+        to: ae.to,
+        label: ae.label,
+        dashed: ae.dashed,
+        opacity: op,
+        visible: op > 0,
+        hot: !!hotSet[id],
+      };
+    }
+
+    return {
+      t: ct,
+      k: k,
+      step: cur.step,
+      say: cur.say,
+      line: cur.line,
+      hot: cur.hot,
+      items: items,
+      edges: edges,
+    };
+  }
+
+  function svgEl(tag, attrs, text) {
+    var node = document.createElementNS(SVG_NS, tag);
+    if (attrs) {
+      for (var k in attrs) {
+        if (attrs[k] !== undefined && attrs[k] !== null) {
+          node.setAttribute(k, String(attrs[k]));
+        }
+      }
+    }
+    if (text !== undefined && text !== null) node.textContent = String(text);
+    return node;
+  }
+
+  function htmlEl(tag, cls, text) {
+    var node = document.createElement(tag);
+    if (cls) node.className = cls;
+    if (text !== undefined && text !== null) node.textContent = String(text);
+    return node;
+  }
+
+  function renderEdge(edge, items, uid) {
+    if (!edge.visible) return null;
+    var fIt = items[edge.from], tIt = items[edge.to];
+    if (!fIt || !tIt) return null;
+    var fb = itemBox(fIt), tb = itemBox(tIt);
+    var vx = tb.cx - fb.cx, vy = tb.cy - fb.cy;
+    var dist = Math.hypot(vx, vy);
+    if (dist < 1e-3) return null;
+    var dx = vx / dist, dy = vy / dist;
+    var p1 = borderPoint(fIt, dx, dy);
+    var p2 = borderPoint(tIt, -dx, -dy);
+    var back = (edge.hot ? HEAD_HOT : HEAD) + TIP_GAP;
+    var ex = p2[0] - dx * back;
+    var ey = p2[1] - dy * back;
+    if ((ex - p1[0]) * dx + (ey - p1[1]) * dy < 2) {
+      ex = p2[0];
+      ey = p2[1];
+    }
+
+    var g = svgEl('g', {
+      class: 'af-edge' + (edge.hot ? ' af-hot' : '') + (edge.dashed ? ' af-dashed' : ''),
+      opacity: edge.opacity < 1 ? edge.opacity.toFixed(3) : undefined,
+    });
+    var markerId = uid + (edge.hot ? '-arr-hot' : '-arr');
+    g.appendChild(svgEl('line', {
+      x1: p1[0].toFixed(2),
+      y1: p1[1].toFixed(2),
+      x2: ex.toFixed(2),
+      y2: ey.toFixed(2),
+      'marker-end': 'url(#' + markerId + ')',
+    }));
+    if (edge.label) {
+      var mx = (p1[0] + ex) / 2;
+      var my = (p1[1] + ey) / 2;
+      var nx = -dy, ny = dx;
+      if (ny > 0.1 || (Math.abs(ny) <= 0.1 && nx < 0)) {
+        nx = -nx;
+        ny = -ny;
+      }
+      g.appendChild(svgEl('text', {
+        class: 'af-edge-label' + (edge.hot ? ' af-hot' : ''),
+        x: (mx + nx * 12).toFixed(2),
+        y: (my + ny * 12).toFixed(2),
+        'text-anchor': 'middle',
+        'dominant-baseline': 'central',
+      }, edge.label));
+    }
+    return g;
+  }
+
+  function triPoints(x, y, hw, hh) {
+    return (
+      x.toFixed(2) + ',' + (y - hh).toFixed(2) + ' ' +
+      (x + hw).toFixed(2) + ',' + (y + hh).toFixed(2) + ' ' +
+      (x - hw).toFixed(2) + ',' + (y + hh).toFixed(2)
+    );
+  }
+
+  function renderItem(it) {
+    if (!it.visible) return null;
+    var tone = it.tone || 'plain';
+    var cls = 'af-item af-shape-' + it.shape + ' af-tone-' + tone + (it.hot ? ' af-hot' : '');
+    var g = svgEl('g', {
+      class: cls,
+      opacity: it.opacity < 1 ? it.opacity.toFixed(3) : undefined,
+    });
+    var x = it.x, y = it.y;
+
+    if (it.shape === 'circle') {
+      var r = it.r;
+      if (it.hot) {
+        g.appendChild(svgEl('circle', { class: 'af-hot-ring', cx: x, cy: y, r: r + 5 }));
+      }
+      g.appendChild(svgEl('circle', { class: 'af-body', cx: x, cy: y, r: r }));
+      if (it.label) {
+        g.appendChild(svgEl('text', {
+          class: 'af-label', x: x, y: it.sub ? y - 7 : y,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.label));
+      }
+      if (it.sub) {
+        g.appendChild(svgEl('text', {
+          class: 'af-sub', x: x, y: y + 10,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.sub));
+      }
+    } else if (it.shape === 'box') {
+      var hw = it.w / 2, hh = it.h / 2;
+      if (it.hot) {
+        g.appendChild(svgEl('rect', {
+          class: 'af-hot-ring', x: x - hw - 4.5, y: y - hh - 4.5,
+          width: it.w + 9, height: it.h + 9, rx: 10,
+        }));
+      }
+      g.appendChild(svgEl('rect', {
+        class: 'af-body', x: x - hw, y: y - hh, width: it.w, height: it.h, rx: 7,
+      }));
+      if (it.label) {
+        g.appendChild(svgEl('text', {
+          class: 'af-label', x: x, y: it.sub ? y - 9 : y,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.label));
+      }
+      if (it.sub) {
+        g.appendChild(svgEl('text', {
+          class: 'af-sub', x: x, y: y + 11,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.sub));
+      }
+    } else if (it.shape === 'tri') {
+      var thw = it.w / 2, thh = it.h / 2;
+      if (it.hot) {
+        g.appendChild(svgEl('polygon', {
+          class: 'af-hot-ring',
+          points: triPoints(x, y, thw + 6, thh + 6),
+        }));
+      }
+      g.appendChild(svgEl('polygon', {
+        class: 'af-body', points: triPoints(x, y, thw, thh),
+      }));
+      if (it.label) {
+        g.appendChild(svgEl('text', {
+          class: 'af-label', x: x, y: y + it.h * 0.16,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.label));
+      }
+    } else if (it.shape === 'bar') {
+      var bh = it.h / 2;
+      if (it.hot) {
+        g.appendChild(svgEl('rect', {
+          class: 'af-hot-ring', x: x - 3.5, y: y - bh - 3.5,
+          width: it.w + 7, height: it.h + 7, rx: 7,
+        }));
+      }
+      g.appendChild(svgEl('rect', {
+        class: 'af-body', x: x, y: y - bh, width: it.w, height: it.h, rx: 4,
+      }));
+      if (it.label) {
+        g.appendChild(svgEl('text', {
+          class: 'af-bar-label', x: x + it.w / 2, y: y,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.label));
+      }
+    } else if (it.shape === 'vline') {
+      var vh = it.h / 2;
+      g.appendChild(svgEl('line', {
+        class: 'af-body', x1: x, y1: y - vh, x2: x, y2: y + vh,
+      }));
+      if (it.label) {
+        g.appendChild(svgEl('text', {
+          class: 'af-sub', x: x, y: y - vh - 10,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.label));
+      }
+    } else if (it.shape === 'text') {
+      var sz = it.size || 16;
+      if (it.hot) {
+        var b = itemBox(it);
+        g.appendChild(svgEl('rect', {
+          class: 'af-text-hot',
+          x: b.x1 - 6, y: b.y1 - 4,
+          width: (b.x2 - b.x1) + 12, height: (b.y2 - b.y1) + 8, rx: 5,
+        }));
+      }
+      g.appendChild(svgEl('text', {
+        class: 'af-free-text',
+        x: x, y: y,
+        'font-size': sz,
+        'text-anchor': it.anchor || 'middle',
+        'dominant-baseline': 'central',
+      }, it.label || ''));
+    }
+    return g;
+  }
+
+  function mount(host, spec, opt) {
+    opt = opt || {};
+    var isStatic = !spec.steps;
+    if (isStatic) spec = Object.assign({}, spec, { steps: [{ say: '', hot: spec.hot || [] }] });
+    var uid = 'af-' + (++figSeq);
+    var steps = spec.steps || [];
+    var last = Math.max(0, steps.length - 1);
+    var still = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    host.classList.add('af-fig');
+    if (!isStatic) host.setAttribute('tabindex', '0');
+    host.setAttribute('role', 'region');
+    host.setAttribute('aria-label', spec.title || spec.alt || '');
+    host.replaceChildren();
+
+    if (spec.title) {
+      host.appendChild(htmlEl('h2', 'af-title', spec.title));
+    }
+
+    var stage = htmlEl('div', 'af-stage');
+    var svg = svgEl('svg', {
+      class: 'af-svg',
+      viewBox: '0 0 ' + spec.width + ' ' + spec.height,
+      role: 'img',
+      'aria-label': spec.alt || '',
+    });
+    svg.style.minWidth = (spec.width * 0.8) + 'px';
+    svg.style.maxWidth = (spec.width * 1.4) + 'px';
+
+    var defs = svgEl('defs');
+    function makeMarker(id, cls, size) {
+      var m = svgEl('marker', {
+        id: id,
+        viewBox: '0 0 10 10',
+        refX: '0',
+        refY: '5',
+        markerWidth: size,
+        markerHeight: size,
+        markerUnits: 'userSpaceOnUse',
+        orient: 'auto',
+      });
+      m.appendChild(svgEl('path', { d: 'M0 1 L10 5 L0 9 Z', class: cls }));
+      return m;
+    }
+    defs.appendChild(makeMarker(uid + '-arr', 'af-arr', HEAD));
+    defs.appendChild(makeMarker(uid + '-arr-hot', 'af-arr-hot', HEAD_HOT));
+    svg.appendChild(defs);
+
+    var scene = svgEl('g', { class: 'af-scene' });
+    svg.appendChild(scene);
+    stage.appendChild(svg);
+    host.appendChild(stage);
+
+    if (spec.legend) {
+      host.appendChild(htmlEl('p', 'af-legend', spec.legend));
+    }
+
+    var lineEls = [];
+    if (spec.code && Array.isArray(spec.code.lines) && spec.code.lines.length) {
+      var codeWrap = htmlEl('div', 'af-code-wrap');
+      if (spec.code.cite) {
+        codeWrap.appendChild(htmlEl('div', 'af-cite', spec.code.cite));
+      }
+      var pre = htmlEl('pre', 'af-code');
+      for (var li = 0; li < spec.code.lines.length; li++) {
+        var ln = htmlEl('span', 'af-line', spec.code.lines[li] || ' ');
+        lineEls.push(ln);
+        pre.appendChild(ln);
+      }
+      codeWrap.appendChild(pre);
+      host.appendChild(codeWrap);
+    }
+
+    // Reserve height for longest caption using stacked CSS grid cells.
+    var cap = htmlEl('div', 'af-cap');
+    for (var ci = 0; ci < steps.length; ci++) {
+      var sizer = htmlEl('span', 'af-cap-sizer', steps[ci].say || '');
+      sizer.setAttribute('aria-hidden', 'true');
+      cap.appendChild(sizer);
+    }
+    var capLive = htmlEl('span', 'af-cap-live', '');
+    capLive.setAttribute('aria-live', 'polite');
+    cap.appendChild(capLive);
+    if (!isStatic) host.appendChild(cap);
+
+    var ctrl = htmlEl('div', 'af-ctrl');
+    var prevBtn = htmlEl('button', 'af-btn af-prev', '上一步');
+    prevBtn.type = 'button';
+    var nextBtn = htmlEl('button', 'af-btn af-next', '下一步');
+    nextBtn.type = 'button';
+    var playBtn = htmlEl('button', 'af-btn af-play', '播放');
+    playBtn.type = 'button';
+    var countEl = htmlEl('span', 'af-count', '1 / ' + steps.length);
+    ctrl.appendChild(prevBtn);
+    ctrl.appendChild(nextBtn);
+    ctrl.appendChild(playBtn);
+    ctrl.appendChild(countEl);
+    if (!isStatic) host.appendChild(ctrl);
+
+    var at = 0;
+    var curT = 0;
+    var run = 0;
+    var rafId = 0;
+    var timer = 0;
+    var playing = false;
+
+    function draw(t) {
+      var fr = frameAt(spec, t);
+      curT = fr.t;
+      var nodes = [];
+      var id, node;
+      // Draw edges under items so shapes cleanly cover joints.
+      for (id in fr.edges) {
+        node = renderEdge(fr.edges[id], fr.items, uid);
+        if (node) { if (opt.ref) node.setAttribute('data-ref', opt.ref + id); nodes.push(node); }
+      }
+      for (id in fr.items) {
+        node = renderItem(fr.items[id]);
+        if (node) { if (opt.ref) node.setAttribute('data-ref', opt.ref + id); nodes.push(node); }
+      }
+      scene.replaceChildren.apply(scene, nodes);
+
+      for (var m = 0; m < lineEls.length; m++) {
+        lineEls[m].classList.toggle('af-on', fr.line === m);
+      }
+      if (capLive.textContent !== fr.say) capLive.textContent = fr.say;
+      countEl.textContent = (fr.step + 1) + ' / ' + steps.length;
+      prevBtn.disabled = fr.step <= 0;
+      nextBtn.disabled = fr.step >= last;
+      if (!playing) playBtn.textContent = fr.step >= last ? '重播' : '播放';
+      if (opt.onDraw) opt.onDraw();
+    }
+
+    function cancelAnim() {
+      run++;
+      if (rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+    }
+
+    function stop() {
+      playing = false;
+      if (timer) {
+        clearTimeout(timer);
+        timer = 0;
+      }
+      playBtn.textContent = at >= last ? '重播' : '播放';
+    }
+
+    function go(to, onDone) {
+      var target = clamp(to, 0, last);
+      var from = curT;
+      cancelAnim();
+      var myRun = run;
+      at = target;
+      if (still || target < from || target === from) {
+        draw(target);
+        if (onDone) onDone();
+        return;
+      }
+      var t0 = performance.now();
+      function tick(now) {
+        if (myRun !== run) return;
+        var p = clamp((now - t0) / TRANSITION_MS, 0, 1);
+        draw(p < 1 ? mix(from, target, p) : target);
+        if (p < 1) {
+          rafId = requestAnimationFrame(tick);
+        } else {
+          rafId = 0;
+          if (onDone) onDone();
+        }
+      }
+      rafId = requestAnimationFrame(tick);
+    }
+
+    function scheduleNext() {
+      if (!playing) return;
+      if (at >= last) {
+        stop();
+        return;
+      }
+      timer = setTimeout(function () {
+        timer = 0;
+        if (!playing) return;
+        go(at + 1, scheduleNext);
+      }, holdMs(steps[at].say));
+    }
+
+    prevBtn.addEventListener('click', function () {
+      stop();
+      go(Math.max(0, at - 1));
+    });
+    nextBtn.addEventListener('click', function () {
+      stop();
+      go(Math.min(last, at + 1));
+    });
+    playBtn.addEventListener('click', function () {
+      if (playing) {
+        stop();
+        return;
+      }
+      playing = true;
+      playBtn.textContent = '暫停';
+      if (at >= last) {
+        go(0, scheduleNext);
+      } else {
+        go(at + 1, scheduleNext);
+      }
+    });
+    host.addEventListener('keydown', function (e) {
+      if (e.altKey || e.ctrlKey || e.metaKey) return;
+      if (!host.contains(document.activeElement)) return;
+      if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        stop();
+        go(Math.max(0, at - 1));
+      } else if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        stop();
+        go(Math.min(last, at + 1));
+      }
+    });
+
+    draw(0);
+
+    return {
+      seek: function (t) {
+        stop();
+        cancelAnim();
+        var ct = clamp(Number(t) || 0, 0, last);
+        at = Math.round(ct);
+        draw(ct);
+      },
+      steps: steps.length,
+    };
+  }
+
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = { stateAt: stateAt, frameAt: frameAt, estTextWidth: estTextWidth, itemBox: itemBox, mount: mount };
+  } else {
+    root.AnimFigure = { mount: mount };
+  }
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+</script>
 <script>
-const D = {"v":1,"kind":"chapter","nav":{"prev":{"title":"Ch1 系統全貌與讀原始碼的方法","href":"../01-overview/index.html"},"next":{"title":"Ch3 開機","href":"../03-boot/index.html"},"viz":[{"title":"augmented rbtree：誰在維護摘要","href":"../../codeviz/02-data-structures/intro.html"},{"title":"一個 task 排進 augmented rbtree","href":"../../codeviz/02-data-structures/overview.html"},{"title":"augmented rbtree 插入：子樹摘要怎麼跟著變","href":"../../codeviz/02-data-structures/augmented-insert.html"}]},"lab":null,"series":{"title":"Ch2 kernel 的資料結構","subtitle":"C 沒有泛型，kernel 怎麼寫一次資料結構讓所有子系統用","count":5},"n":3,"title":"要排序時換成紅黑樹","predict":{"q":"紅黑樹每個節點要記一個顏色。kernel 不想為 1 個 bit 多花記憶體，顏色可以藏在哪裡？","a":"藏在 parent 指標的最低位。節點位址一定對齊，最低幾個 bit 永遠是 0，可以借來用。"},"goal":"讓物件依自訂的鍵排序，插入、刪除、找最小值都夠快。","done":"你能讀懂 kernel 裡的 rb_add 呼叫，知道顏色存在哪裡，以及 cached、augmented、linked 三種變形各解決什麼。","question":null,"recall":"上回說到，\u003ccode>hlist\u003c/code> 讓 hash bucket 只花一個指標。hash table 用鍵找得快，但鍵之間沒有順序。要「最早到期的 timer」這種查詢，得用有序的結構。","next":"rbtree 靠比較鍵決定左右。如果鍵本身就是整數索引，例如檔案第幾頁，可以連比較都省掉。下回看 XArray。","verify":"\u003cp>在 \u003ccode>B1\u003c/code> 載入 \u003ccode>apps/ch02-lab\u003c/code>（依序插入 0…1023）：\u003c/p>\u003cpre>ch02 sizeof rb_node=24 rb_node_linked=40 xa_node=576 maple_node=256\nch02 rbtree depth=18 root_key=255 leftmost_key=0 root_subtree_max=1023\nch02 rbtree root parent_color=1\u003c/pre>\u003cp>依序插入是二元搜尋樹的最壞情況，普通 BST 深度會是 1024。紅黑樹只有 18。最小值由 \u003ccode>rb_first_cached()\u003c/code> 直接取得。樹根的摘要值等於全樹最大鍵。\u003c/p>","verifyFig":null,"sections":[{"title":"讓樹不認識鍵也能保持平衡","goal":"同一份平衡程式能排任何型別的物件，比較方式由使用者決定。","problem":"紅黑樹插入分兩件事：先依鍵找到位置，再旋轉、變色。只有第一件事需要知道鍵。C 沒有泛型；如果讓函式庫收一個比較函式指標，每一層比較都多一次間接呼叫。","lead":null,"blocks":[{"type":"p","html":"節點一樣嵌在物件裡。它只有三個欄位，沒有鍵："},{"type":"code","file":"include/linux/rbtree_types.h","abs":"/Volumes/LinuxSrc/linux/include/linux/rbtree_types.h","title":"struct rb_node","start":5,"end":9,"lines":[{"n":5,"t":"struct rb_node {","off":false},{"n":6,"t":"    unsigned long  __rb_parent_color;","off":false,"k":"pc","refs":["n-pc"],"state":null},{"n":7,"t":"    struct rb_node *rb_right;","off":false},{"n":8,"t":"    struct rb_node *rb_left;","off":false},{"n":9,"t":"} __attribute__((aligned(sizeof(long))));","off":false}],"focus":{"pc":6},"note":null},{"type":"p","html":"函式庫只負責第二件事。\u003cb>找位置的迴圈由使用者寫\u003c/b>，找到後呼叫兩個函式："},{"type":"code","file":"include/linux/rbtree.h","abs":"/Volumes/LinuxSrc/linux/include/linux/rbtree.h","title":"static inline void rb_link_node(struct rb_node *node, struct rb_node *parent, …)","start":92,"end":99,"lines":[{"n":92,"t":"static inline void rb_link_node(struct rb_node *node, struct rb_node *parent,","off":false},{"n":93,"t":"                struct rb_node **rb_link)","off":false},{"n":94,"t":"{","off":false},{"n":95,"t":"    node->__rb_parent_color = (unsigned long)parent;","off":false,"k":"a","refs":[],"state":null},{"n":96,"t":"    node->rb_left = node->rb_right = NULL;","off":false},{"n":97,"t":"","off":false},{"n":98,"t":"    *rb_link = node;","off":false,"k":"b","refs":[],"state":null},{"n":99,"t":"}","off":false}],"focus":{"a":95,"b":98},"note":null},{"type":"p","html":"\u003ccode>rb_link_node()\u003c/code> 把新節點掛到空位上，之後呼叫 \u003ccode>rb_insert_color()\u003c/code> 重新平衡。不想自己寫迴圈就用 \u003ccode>rb_add()\u003c/code>，你只給一個 \u003ccode>less\u003c/code>："},{"type":"code","file":"include/linux/rbtree.h","abs":"/Volumes/LinuxSrc/linux/include/linux/rbtree.h","title":"__rb_add(struct rb_node *node, struct rb_root *tree, …)","start":222,"end":240,"lines":[{"n":222,"t":"__rb_add(struct rb_node *node, struct rb_root *tree,","off":false},{"n":223,"t":"     bool (*less)(struct rb_node *, const struct rb_node *),","off":false},{"n":224,"t":"     void (*linkop)(struct rb_node *, struct rb_node *, struct rb_node **))","off":false},{"n":225,"t":"{","off":false},{"n":226,"t":"    struct rb_node **link = &tree->rb_node;","off":false},{"n":227,"t":"    struct rb_node *parent = NULL;","off":false},{"n":228,"t":"","off":false},{"n":229,"t":"    while (*link) {","off":false},{"n":230,"t":"        parent = *link;","off":false},{"n":231,"t":"        if (less(node, parent))","off":false,"k":"less","refs":[],"state":null},{"n":232,"t":"            link = &parent->rb_left;","off":false},{"n":233,"t":"        else","off":false},{"n":234,"t":"            link = &parent->rb_right;","off":false},{"n":235,"t":"    }","off":false},{"n":236,"t":"","off":false},{"n":237,"t":"    linkop(node, parent, link);","off":false},{"n":238,"t":"    rb_link_node(node, parent, link);","off":false,"k":"link","refs":[],"state":null},{"n":239,"t":"    rb_insert_color(node, tree);","off":false,"k":"col","refs":[],"state":null},{"n":240,"t":"}","off":false}],"focus":{"less":231,"link":238,"col":239},"note":null},{"type":"p","html":"它是 \u003ccode>__always_inline\u003c/code>。呼叫端傳的 \u003ccode>less\u003c/code> 是編譯期已知的函式，編譯器能把它展開進迴圈，沒有函式指標呼叫。文件說得很直接：使用者自己寫搜尋和插入，不用比較 callback。","cite":[{"file":"Documentation/core-api/rbtree.rst","abs":"/Volumes/LinuxSrc/linux/Documentation/core-api/rbtree.rst","has":"users are expected to write their own tree search and insert functions","line":55,"approx":null}]},{"type":"p","html":"timer 佇列就是一個使用者。鍵是到期時間："},{"type":"code","file":"lib/timerqueue.c","abs":"/Volumes/LinuxSrc/linux/lib/timerqueue.c","title":"static inline bool __timerqueue_less(","start":20,"end":23,"lines":[{"n":20,"t":"static inline bool __timerqueue_less(struct rb_node *a, const struct rb_node *b)","off":false},{"n":21,"t":"{","off":false},{"n":22,"t":"    return __node_2_tq(a)->expires \u003c __node_2_tq(b)->expires;","off":false,"k":"k","refs":[],"state":null},{"n":23,"t":"}","off":false}],"focus":{"k":22},"note":null},{"type":"fig","fig":{"type":"struct","id":"node","name":"struct rb_node（嵌在物件裡）","fields":[{"id":"n-pc","name":"__rb_parent_color","type":"unsigned long","note":"parent 指標加顏色","cls":"hot"},{"id":"n-r","name":"rb_right","type":"rb_node *"},{"id":"n-l","name":"rb_left","type":"rb_node *"}],"caption":"鍵在外面的物件裡，用 container_of 取。"}},{"type":"conclude","html":"\u003cb>手法：函式庫只做跟型別無關的部分（旋轉、變色），跟型別有關的部分（比較）用 inline 讓使用者填。\u003c/b>","proof":"\u003ccode>sizeof(struct rb_node)=24\u003c/code>（module \u003ccode>apps/ch02-lab\u003c/code> 印出），三個指標大小，沒有鍵。"}]},{"title":"讓顏色不多花任何記憶體","goal":"每個節點記得自己是紅是黑，節點仍是三個機器字。","problem":"顏色只要 1 bit，但加一個欄位會因為對齊吃掉 8 位元組。三個指標裡有沒有一直是 0 的 bit？","lead":null,"blocks":[{"type":"p","html":"節點有 \u003ccode>aligned(sizeof(long))\u003c/code>，位址的最低幾個 bit 一定是 0。parent 指標的 bit 0 就拿來放顏色：0 是紅，1 是黑。"},{"type":"code","file":"include/linux/rbtree_augmented.h","abs":"/Volumes/LinuxSrc/linux/include/linux/rbtree_augmented.h","title":"顏色編碼","start":277,"end":292,"lines":[{"n":277,"t":"#define    RB_RED        0","off":false,"k":"red","refs":[],"state":null},{"n":278,"t":"#define    RB_BLACK    1","off":false,"k":"blk","refs":[],"state":null},{"n":279,"t":"","off":false},{"n":280,"t":"#define __rb_parent(pc)    ((struct rb_node *)(pc & ~3))","off":false,"k":"par","refs":[],"state":null},{"n":281,"t":"","off":false},{"n":282,"t":"#define __rb_color(pc)     ((pc) & 1)","off":false}],"focus":{"red":277,"blk":278,"par":280},"note":null},{"type":"p","html":"取 parent 要把低 2 位清掉。所以\u003cb>不能直接把 \u003ccode>__rb_parent_color\u003c/code> 當指標用\u003c/b>，一律用 \u003ccode>rb_parent()\u003c/code>。"},{"type":"fig","fig":{"type":"table","id":"word","title":"__rb_parent_color 的 64 個 bit","cols":["bit","內容"],"rows":[{"id":"w-ptr","cells":["63…2","parent 的位址"]},{"id":"w-x","cells":["1","沒用"],"cls":"dim"},{"id":"w-c","cells":["0","顏色"],"cls":"hot"}]}},{"type":"aside","kind":"warn","html":"\u003cp>同一個欄位還表示「不在任何樹上」：\u003ccode>RB_CLEAR_NODE()\u003c/code> 把它寫成節點自己的位址。刪除後想用 \u003ccode>RB_EMPTY_NODE()\u003c/code> 判斷，必須自己呼叫 \u003ccode>RB_CLEAR_NODE()\u003c/code>，\u003ccode>rb_erase()\u003c/code> 不會幫你寫。\u003ccode>timerqueue_del()\u003c/code> 就是這樣做。\u003c/p>","limit":null,"title":null},{"type":"conclude","html":"\u003cb>手法：利用對齊，把旗標藏在指標的低位\u003c/b>（\u003cspan data-ref=\"w-c\">bit 0\u003c/span> 放顏色）。","proof":"module 印出樹根的 \u003ccode>__rb_parent_color=1\u003c/code>：parent 是 NULL，顏色是黑。","cite":[{"file":"include/linux/rbtree_types.h","abs":"/Volumes/LinuxSrc/linux/include/linux/rbtree_types.h","has":"} __attribute__((aligned(sizeof(long))));","line":9,"approx":null}]}]},{"title":"讓取最小值不用每次往下走","goal":"拿到最小的物件只要讀一個指標。","problem":"排程器和 timer 最常問的是「下一個是誰」，也就是最左邊的節點。\u003ccode>rb_first()\u003c/code> 每次都要從樹根一路往左，每層可能是一次 cache miss。","lead":null,"blocks":[{"type":"p","html":"在樹根旁邊多放一個指標："},{"type":"code","file":"include/linux/rbtree_types.h","abs":"/Volumes/LinuxSrc/linux/include/linux/rbtree_types.h","title":"struct rb_root_cached","start":32,"end":35,"lines":[{"n":32,"t":"struct rb_root_cached {","off":false},{"n":33,"t":"    struct rb_root rb_root;","off":false},{"n":34,"t":"    struct rb_node *rb_leftmost;","off":false,"k":"l","refs":[],"state":null},{"n":35,"t":"};","off":false}],"focus":{"l":34},"note":null},{"type":"p","html":"插入時「一路都往左走」就代表新節點是最小值。刪除時如果刪的是它，先找下一個："},{"type":"code","file":"include/linux/rbtree.h","abs":"/Volumes/LinuxSrc/linux/include/linux/rbtree.h","title":"rb_erase_cached(struct rb_node *node, struct rb_root_cached *root)","start":152,"end":162,"lines":[{"n":152,"t":"rb_erase_cached(struct rb_node *node, struct rb_root_cached *root)","off":false},{"n":153,"t":"{","off":false},{"n":154,"t":"    struct rb_node *leftmost = NULL;","off":false},{"n":155,"t":"","off":false},{"n":156,"t":"    if (root->rb_leftmost == node)","off":false},{"n":157,"t":"        leftmost = root->rb_leftmost = rb_next(node);","off":false,"k":"n","refs":[],"state":null},{"n":158,"t":"","off":false},{"n":159,"t":"    rb_erase(node, &root->rb_root);","off":false,"k":"e","refs":[],"state":null},{"n":160,"t":"","off":false},{"n":161,"t":"    return leftmost;","off":false},{"n":162,"t":"}","off":false}],"focus":{"n":157,"e":159},"note":null},{"type":"p","html":"不快取最右邊，是因為多佔空間而用得到的人少。","cite":[{"file":"include/linux/rbtree_types.h","abs":"/Volumes/LinuxSrc/linux/include/linux/rbtree_types.h","has":"We do not cache the rightmost node based on footprint","line":25,"approx":null}]},{"type":"aside","kind":"warn","html":"\u003cp>\u003cb>常見錯法：\u003c/b>樹用 \u003ccode>rb_root_cached\u003c/code>，卻呼叫 \u003ccode>rb_erase()\u003c/code> 而不是 \u003ccode>rb_erase_cached()\u003c/code>。\u003ccode>rb_leftmost\u003c/code> 不會更新，指到已經拿掉的節點。cached 和一般的函式不能混用。\u003c/p>","limit":null,"title":null},{"type":"p","html":"7.4 還有第三種根：\u003ccode>rb_root_linked\u003c/code>。節點型別多兩個指標 \u003ccode>prev\u003c/code>、\u003ccode>next\u003c/code>，插入時順手維護一條照順序的串列。拿下一個不必在樹裡走："},{"type":"code","file":"include/linux/rbtree.h","abs":"/Volumes/LinuxSrc/linux/include/linux/rbtree.h","title":"rb_link_linked_node(struct rb_node *node, struct rb_node *parent, struct rb_node **link)","start":246,"end":267,"lines":[{"n":246,"t":"rb_link_linked_node(struct rb_node *node, struct rb_node *parent, struct rb_node **link)","off":false},{"n":247,"t":"{","off":false},{"n":248,"t":"    if (!parent)","off":false},{"n":249,"t":"        return;","off":false},{"n":250,"t":"","off":false},{"n":251,"t":"    struct rb_node_linked *nnew = __node_2_linked_node(node);","off":false},{"n":252,"t":"    struct rb_node_linked *npar = __node_2_linked_node(parent);","off":false},{"n":253,"t":"","off":false},{"n":254,"t":"    if (link == &parent->rb_left) {","off":false,"k":"left","refs":[],"state":null},{"n":255,"t":"        nnew->prev = npar->prev;","off":false},{"n":256,"t":"        nnew->next = npar;","off":false},{"n":257,"t":"        npar->prev = nnew;","off":false},{"n":258,"t":"        if (nnew->prev)","off":false},{"n":259,"t":"            nnew->prev->next = nnew;","off":false},{"n":260,"t":"    } else {","off":false},{"n":261,"t":"        nnew->next = npar->next;","off":false},{"n":262,"t":"        nnew->prev = npar;","off":false},{"n":263,"t":"        npar->next = nnew;","off":false},{"n":264,"t":"        if (nnew->next)","off":false},{"n":265,"t":"            nnew->next->prev = nnew;","off":false},{"n":266,"t":"    }","off":false},{"n":267,"t":"}","off":false}],"focus":{"left":254},"note":null},{"type":"p","html":"新節點掛在 parent 左邊，順序上就緊接在 parent 之前，不需要搜尋鄰居。hrtimer 的佇列用的就是這種節點。","cite":[{"file":"include/linux/hrtimer_types.h","abs":"/Volumes/LinuxSrc/linux/include/linux/hrtimer_types.h","has":"struct timerqueue_linked_node","line":42,"approx":null}]},{"type":"fig","fig":{"type":"table","id":"var","title":"三種根","cols":["根","取最小值","取下一個","每個節點"],"rows":[{"cells":["\u003ccode>rb_root\u003c/code>","O(log n)","\u003ccode>rb_next()\u003c/code>，走樹","24 B"]},{"cells":["\u003ccode>rb_root_cached\u003c/code>","O(1)","\u003ccode>rb_next()\u003c/code>，走樹","24 B"],"cls":"ok"},{"cells":["\u003ccode>rb_root_linked\u003c/code>","O(1)","O(1)","40 B"],"cls":"ok"}]}},{"type":"conclude","html":"\u003cb>手法：常問的答案就快取起來，在每個改動點同步更新。\u003c/b>","proof":"module 印出 \u003ccode>sizeof(rb_node)=24\u003c/code>、\u003ccode>sizeof(rb_node_linked)=40\u003c/code>；\u003ccode>rb_first_cached()\u003c/code> 直接得到 \u003ccode>key=0\u003c/code>。"}]},{"title":"讓子樹的摘要跟著樹一起維護","goal":"不用掃整棵子樹，就知道裡面有沒有想要的物件。","problem":"fair 排程器的樹按 deadline 排序。挑下一個 task 時要找「有資格執行、而且 deadline 最早」的那個。資格看的是 \u003ccode>vruntime\u003c/code>，不是排序鍵。只靠排序鍵，只能一個個檢查。","lead":null,"blocks":[{"type":"p","html":"做法是在每個節點多記一個摘要：\u003cb>整棵子樹裡最小的 \u003ccode>vruntime\u003c/code>\u003c/b>。摘要可以只由自己和兩個子節點算出來，這種樹叫 augmented rbtree。使用者用一個巨集宣告摘要怎麼合併："},{"type":"code","file":"kernel/sched/fair.c","abs":"/Volumes/LinuxSrc/linux/kernel/sched/fair.c","title":"RB_DECLARE_CALLBACKS(static, min_vruntime_cb, …)","start":1009,"end":1013,"lines":[{"n":1009,"t":"RB_DECLARE_CALLBACKS(static, min_vruntime_cb,","off":false},{"n":1010,"t":"             struct sched_entity, run_node,","off":false},{"n":1011,"t":"             RB_AUG(vruntime, min_vruntime, __min_vruntime),","off":false,"k":"v","refs":[],"state":null},{"n":1012,"t":"             RB_AUG(slice, min_slice, min),","off":false},{"n":1013,"t":"             RB_AUG(slice, max_slice, max));","off":false}],"focus":{"v":1011},"note":null},{"type":"p","html":"插入時用 \u003ccode>rb_add_augmented_cached()\u003c/code>。往下找位置的路上，把新節點的值併進每個經過的祖先；旋轉時 callback 修正被旋轉的兩個節點。"},{"type":"code","file":"include/linux/rbtree_augmented.h","abs":"/Volumes/LinuxSrc/linux/include/linux/rbtree_augmented.h","title":"rb_add_augmented_cached(struct rb_node *node, struct rb_root_cached *tree, …)","start":73,"end":96,"lines":[{"n":81,"t":"    while (*link) {","off":false},{"n":82,"t":"        parent = *link;","off":false},{"n":83,"t":"        augment->merge(parent, node);","off":false,"k":"m","refs":[],"state":null},{"n":84,"t":"        if (less(node, parent)) {","off":false},{"n":85,"t":"            link = &parent->rb_left;","off":false},{"n":86,"t":"        } else {","off":false},{"n":87,"t":"            link = &parent->rb_right;","off":false},{"n":88,"t":"            leftmost = false;","off":false},{"n":89,"t":"        }","off":false},{"n":90,"t":"    }","off":false},{"n":91,"t":"","off":false},{"n":92,"t":"    rb_link_node(node, parent, link);","off":false},{"n":93,"t":"    rb_insert_augmented_cached(node, tree, leftmost, augment);","off":false,"k":"i","refs":[],"state":null}],"focus":{"m":83,"i":93},"note":null},{"type":"p","html":"挑 task 時就能剪枝：左子樹的最小 \u003ccode>vruntime\u003c/code> 都沒資格，整棵左子樹直接跳過。"},{"type":"code","file":"kernel/sched/fair.c","abs":"/Volumes/LinuxSrc/linux/kernel/sched/fair.c","title":"pick_eevdf()（節錄：往下找的迴圈）","start":1132,"end":1201,"lines":[{"n":1169,"t":"    while (node) {","off":false},{"n":1170,"t":"        struct rb_node *left = node->rb_left;","off":false},{"n":1171,"t":"","off":false},{"n":1172,"t":"        /*","off":false},{"n":1173,"t":"         * Eligible entities in left subtree are always better","off":false},{"n":1174,"t":"         * choices, since they have earlier deadlines.","off":false},{"n":1175,"t":"         */","off":false},{"n":1176,"t":"        if (left && vruntime_eligible(cfs_rq,","off":false},{"n":1177,"t":"                    __node_2_se(left)->min_vruntime)) {","off":false,"k":"p","refs":[],"state":null},{"n":1178,"t":"            node = left;","off":false},{"n":1179,"t":"            continue;","off":false},{"n":1180,"t":"        }","off":false},{"n":1181,"t":"","off":false},{"n":1182,"t":"        se = __node_2_se(node);","off":false},{"n":1183,"t":"","off":false},{"n":1184,"t":"        /*","off":false},{"n":1185,"t":"         * The left subtree either is empty or has no eligible","off":false},{"n":1186,"t":"         * entity, so check the current node since it is the one","off":false},{"n":1187,"t":"         * with earliest deadline that might be eligible.","off":false},{"n":1188,"t":"         */","off":false},{"n":1189,"t":"        if (entity_eligible(cfs_rq, se)) {","off":false},{"n":1190,"t":"            best = se;","off":false},{"n":1191,"t":"            break;","off":false},{"n":1192,"t":"        }","off":false},{"n":1193,"t":"","off":false},{"n":1194,"t":"        node = node->rb_right;","off":false}],"focus":{"p":1177},"note":null},{"type":"fig","fig":{"type":"flow","id":"prune","title":"一次往下走就找到","nodes":[{"id":"q","label":"左子樹的摘要有資格？","kind":"note","col":1,"row":1},{"id":"L","label":"進左子樹","sub":"deadline 更早","kind":"ok","col":2,"row":1},{"id":"c","label":"看目前節點","kind":"code","col":1,"row":2},{"id":"R","label":"進右子樹","kind":"code","col":1,"row":3}],"edges":[{"from":"q","to":"L","kind":"call","label":"是"},{"from":"q","to":"c","kind":"call","label":"否"},{"from":"c","to":"R","kind":"call","label":"不合格"}]}},{"type":"aside","kind":"warn","html":"\u003cp>\u003cb>改這類程式要守的不變量：\u003c/b>每個節點的摘要等於「自己的值」和兩個子節點摘要合併的結果。節點在樹上時如果改了它的值，要呼叫 \u003ccode>augment-&gt;propagate()\u003c/code> 往上修，或者先拿出來、改完再插回去。\u003c/p>\u003cp>\u003cb>鎖：\u003c/b>rbtree 本身不管鎖，由使用者負責。不拿鎖走訪可能漏掉整棵子樹。\u003c/p>","limit":null,"title":null},{"type":"p","html":"逐步頁面用 8 個節點示範插入和旋轉時摘要怎麼變。","walk":{"href":"../../codeviz/02-data-structures/augmented-insert.html","label":"逐步看 augmented rbtree 插入"}},{"type":"conclude","html":"\u003cb>手法：把「子樹裡有沒有」變成節點上的一個欄位\u003c/b>，讓搜尋可以剪掉整棵子樹。","proof":"module 用同一套巨集宣告「子樹最大鍵」，插入 0…1023 後樹根的摘要是 \u003ccode>1023\u003c/code>。","cite":[{"file":"kernel/sched/fair.c","abs":"/Volumes/LinuxSrc/linux/kernel/sched/fair.c","has":"se->min_vruntime = min(se->vruntime, se->{left,right}->min_vruntime)","line":1128,"approx":null}]}]}],"minutes":9,"prev":{"n":2,"title":"hash table 的串列只放一個頭指標","href":"02-hlist.html","ready":true},"nextCh":{"n":4,"title":"用整數當索引找物件","href":"04-xarray.html","ready":true},"toc":[{"n":1,"title":"節點住在物件裡","href":"01-intrusive-list.html"},{"n":2,"title":"hash table 的串列只放一個頭指標","href":"02-hlist.html"},{"n":3,"title":"要排序時換成紅黑樹","href":"03-rbtree.html"},{"n":4,"title":"用整數當索引找物件","href":"04-xarray.html"},{"n":5,"title":"用區間找物件","href":"05-maple-tree.html"}],"meta":{"branch":"HEAD","commit":"87b69755cfd3","sha":"87b69755cfd30f028f8f8822a7f1ea88036f7d88","dirty":[],"generated":"2026-12-25 05:37","config":{"path":"/Users/robert/Desktop/linux-tutor/builds/b1/.config","hash":"fb5e04752e0cf64f"},"files":["include/linux/rbtree_types.h","include/linux/rbtree.h","lib/timerqueue.c","include/linux/rbtree_augmented.h","kernel/sched/fair.c"],"variant":"Linux 7.4（87b69755cfd3），arm64，build B1：CONFIG_DEBUG_LIST 與 CONFIG_LIST_HARDENED 都沒有開","root":"/Volumes/LinuxSrc/linux"}};
+const D = {"v":1,"kind":"chapter","nav":{"prev":{"title":"Ch1 系統全貌與讀原始碼的方法","href":"../01-overview/index.html"},"next":{"title":"Ch3 開機","href":"../03-boot/index.html"},"viz":[{"title":"augmented rbtree：誰在維護摘要","href":"../../codeviz/02-data-structures/intro.html"},{"title":"一個 task 排進 augmented rbtree","href":"../../codeviz/02-data-structures/overview.html"},{"title":"augmented rbtree 插入：子樹摘要怎麼跟著變","href":"../../codeviz/02-data-structures/augmented-insert.html"}]},"lab":null,"series":{"title":"Ch2 kernel 的資料結構","subtitle":"C 沒有泛型，kernel 怎麼寫一次資料結構讓所有子系統用","count":5},"n":3,"title":"要排序時換成紅黑樹","predict":{"q":"紅黑樹每個節點要記一個顏色。kernel 不想為 1 個 bit 多花記憶體，顏色可以藏在哪裡？","a":"藏在 parent 指標的最低位。節點位址一定對齊，最低幾個 bit 永遠是 0，可以借來用。"},"goal":"讓物件依自訂的鍵排序，插入、刪除、找最小值都夠快。","done":"你能讀懂 kernel 裡的 rb_add 呼叫，知道顏色存在哪裡，以及 cached、augmented、linked 三種變形各解決什麼。","question":null,"recall":"上回說到，\u003ccode>hlist\u003c/code> 讓 hash bucket 只花一個指標。hash table 用鍵找得快，但鍵之間沒有順序。要「最早到期的 timer」這種查詢，得用有序的結構。","next":"rbtree 靠比較鍵決定左右。如果鍵本身就是整數索引，例如檔案第幾頁，可以連比較都省掉。下回看 XArray。","verify":"\u003cp>在 \u003ccode>B1\u003c/code> 載入 \u003ccode>apps/ch02-lab\u003c/code>（依序插入 0…1023）：\u003c/p>\u003cpre>ch02 sizeof rb_node=24 rb_node_linked=40 xa_node=576 maple_node=256\nch02 rbtree depth=18 root_key=255 leftmost_key=0 root_subtree_max=1023\nch02 rbtree root parent_color=1\u003c/pre>\u003cp>依序插入是二元搜尋樹的最壞情況，普通 BST 深度會是 1024。紅黑樹只有 18。最小值由 \u003ccode>rb_first_cached()\u003c/code> 直接取得。樹根的摘要值等於全樹最大鍵。\u003c/p>","verifyFig":null,"sections":[{"title":"讓樹不認識鍵也能保持平衡","goal":"同一份平衡程式能排任何型別的物件，比較方式由使用者決定。","problem":"紅黑樹插入分兩件事：先依鍵找到位置，再旋轉、變色。只有第一件事需要知道鍵。C 沒有泛型；如果讓函式庫收一個比較函式指標，每一層比較都多一次間接呼叫。","lead":null,"blocks":[{"type":"p","html":"節點一樣嵌在物件裡。它只有三個欄位，沒有鍵："},{"type":"code","file":"include/linux/rbtree_types.h","abs":"/Volumes/LinuxSrc/linux/include/linux/rbtree_types.h","title":"struct rb_node","start":5,"end":9,"lines":[{"n":5,"t":"struct rb_node {","off":false},{"n":6,"t":"    unsigned long  __rb_parent_color;","off":false,"k":"pc","refs":["n-pc"],"state":null},{"n":7,"t":"    struct rb_node *rb_right;","off":false},{"n":8,"t":"    struct rb_node *rb_left;","off":false},{"n":9,"t":"} __attribute__((aligned(sizeof(long))));","off":false}],"focus":{"pc":6},"note":null},{"type":"p","html":"函式庫只負責第二件事。\u003cb>找位置的迴圈由使用者寫\u003c/b>，找到後呼叫兩個函式："},{"type":"code","file":"include/linux/rbtree.h","abs":"/Volumes/LinuxSrc/linux/include/linux/rbtree.h","title":"static inline void rb_link_node(struct rb_node *node, struct rb_node *parent, …)","start":92,"end":99,"lines":[{"n":92,"t":"static inline void rb_link_node(struct rb_node *node, struct rb_node *parent,","off":false},{"n":93,"t":"                struct rb_node **rb_link)","off":false},{"n":94,"t":"{","off":false},{"n":95,"t":"    node->__rb_parent_color = (unsigned long)parent;","off":false,"k":"a","refs":[],"state":null},{"n":96,"t":"    node->rb_left = node->rb_right = NULL;","off":false},{"n":97,"t":"","off":false},{"n":98,"t":"    *rb_link = node;","off":false,"k":"b","refs":[],"state":null},{"n":99,"t":"}","off":false}],"focus":{"a":95,"b":98},"note":null},{"type":"p","html":"\u003ccode>rb_link_node()\u003c/code> 把新節點掛到空位上，之後呼叫 \u003ccode>rb_insert_color()\u003c/code> 重新平衡。不想自己寫迴圈就用 \u003ccode>rb_add()\u003c/code>，你只給一個 \u003ccode>less\u003c/code>："},{"type":"code","file":"include/linux/rbtree.h","abs":"/Volumes/LinuxSrc/linux/include/linux/rbtree.h","title":"__rb_add(struct rb_node *node, struct rb_root *tree, …)","start":222,"end":240,"lines":[{"n":222,"t":"__rb_add(struct rb_node *node, struct rb_root *tree,","off":false},{"n":223,"t":"     bool (*less)(struct rb_node *, const struct rb_node *),","off":false},{"n":224,"t":"     void (*linkop)(struct rb_node *, struct rb_node *, struct rb_node **))","off":false},{"n":225,"t":"{","off":false},{"n":226,"t":"    struct rb_node **link = &tree->rb_node;","off":false},{"n":227,"t":"    struct rb_node *parent = NULL;","off":false},{"n":228,"t":"","off":false},{"n":229,"t":"    while (*link) {","off":false},{"n":230,"t":"        parent = *link;","off":false},{"n":231,"t":"        if (less(node, parent))","off":false,"k":"less","refs":[],"state":null},{"n":232,"t":"            link = &parent->rb_left;","off":false},{"n":233,"t":"        else","off":false},{"n":234,"t":"            link = &parent->rb_right;","off":false},{"n":235,"t":"    }","off":false},{"n":236,"t":"","off":false},{"n":237,"t":"    linkop(node, parent, link);","off":false},{"n":238,"t":"    rb_link_node(node, parent, link);","off":false,"k":"link","refs":[],"state":null},{"n":239,"t":"    rb_insert_color(node, tree);","off":false,"k":"col","refs":[],"state":null},{"n":240,"t":"}","off":false}],"focus":{"less":231,"link":238,"col":239},"note":null},{"type":"p","html":"\u003ccode>rb_insert_color()\u003c/code> 裡面做的就是旋轉。下圖是最常見的一種情況，看三件事：哪個指標先改、中間哪一刻有節點走不到、最後左右順序有沒有變。"},{"type":"fig","fig":{"type":"anim","id":"rot","title":"兩個紅節點相連，怎麼用一次左旋修好","alt":"紅黑樹左旋：G 下降到左邊，P 上升成為子樹的根，P 原本的左子樹 T 改掛到 G 右邊","width":390,"height":320,"legend":"圓是節點，三角形是整棵子樹（樹根是黑色）。N 的子樹省略。程式碼省略 WRITE_ONCE。","code":{"cite":"lib/rbtree.c","lines":["gparent->rb_right = tmp;   /* tmp = T */","parent->rb_left = gparent;","__rb_rotate_set_parents(gparent, parent, root, RB_RED);"],"src":["WRITE_ONCE(gparent->rb_right, tmp); /* == parent->rb_left */","WRITE_ONCE(parent->rb_left, gparent);",null],"abs":"/Volumes/LinuxSrc/linux/lib/rbtree.c"},"items":{"top":{"shape":"text","x":160,"y":16,"label":"上層","size":14},"G":{"shape":"circle","x":160,"y":84,"label":"G","tone":"black"},"U":{"shape":"tri","x":50,"y":180,"label":"U"},"P":{"shape":"circle","x":260,"y":174,"label":"P","tone":"red"},"T":{"shape":"tri","x":190,"y":280,"label":"T"},"N":{"shape":"circle","x":340,"y":274,"label":"N","tone":"red"}},"edges":{"top-G":{"from":"top","to":"G"},"top-P":{"from":"top","to":"P"},"G-U":{"from":"G","to":"U"},"G-P":{"from":"G","to":"P"},"G-T":{"from":"G","to":"T"},"P-T":{"from":"P","to":"T"},"P-G":{"from":"P","to":"G"},"P-N":{"from":"P","to":"N"}},"hidden":["top-P","G-T","P-G"],"steps":[{"say":"P 和 N 都是紅色，違反「紅節點的子節點必須是黑色」。T 的鍵介於 G 和 P 之間。","hot":["P-N"]},{"say":"G 的右邊改指 T。這一刻，從上層往下走已經走不到 P 和 N。","line":0,"show":["G-T"],"hide":["G-P"],"hot":["G-T"]},{"say":"P 的左邊改指 G。子樹都掛到新位置了，但上層仍指向 G。","line":1,"show":["P-G"],"hide":["P-T"],"hot":["P-G"]},{"say":"上層改指 P，P 變黑、G 變紅。由左到右仍是 U、G、T、P、N，排序沒有變。","line":2,"show":["top-P"],"hide":["top-G"],"hot":["top-P"],"set":{"top":{"x":260},"P":{"x":260,"y":84,"tone":"black"},"G":{"x":150,"y":174,"tone":"red"},"U":{"x":80,"y":280},"T":{"x":220,"y":280},"N":{"x":350,"y":174}}}]}},{"type":"p","html":"從頭到尾只改了指標和顏色，沒有讀過任何一個鍵。所以這段程式可以放在函式庫裡，給所有型別共用。"},{"type":"p","html":"再回到上面的 \u003ccode>__rb_add()\u003c/code>。它是 \u003ccode>__always_inline\u003c/code>。呼叫端傳的 \u003ccode>less\u003c/code> 是編譯期已知的函式，編譯器能把它展開進迴圈，沒有函式指標呼叫。文件說得很直接：使用者自己寫搜尋和插入，不用比較 callback。","cite":[{"file":"Documentation/core-api/rbtree.rst","abs":"/Volumes/LinuxSrc/linux/Documentation/core-api/rbtree.rst","has":"users are expected to write their own tree search and insert functions","line":55,"approx":null}]},{"type":"p","html":"timer 佇列就是一個使用者。鍵是到期時間："},{"type":"code","file":"lib/timerqueue.c","abs":"/Volumes/LinuxSrc/linux/lib/timerqueue.c","title":"static inline bool __timerqueue_less(","start":20,"end":23,"lines":[{"n":20,"t":"static inline bool __timerqueue_less(struct rb_node *a, const struct rb_node *b)","off":false},{"n":21,"t":"{","off":false},{"n":22,"t":"    return __node_2_tq(a)->expires \u003c __node_2_tq(b)->expires;","off":false,"k":"k","refs":[],"state":null},{"n":23,"t":"}","off":false}],"focus":{"k":22},"note":null},{"type":"fig","fig":{"type":"struct","id":"node","name":"struct rb_node（嵌在物件裡）","fields":[{"id":"n-pc","name":"__rb_parent_color","type":"unsigned long","note":"parent 指標加顏色","cls":"hot"},{"id":"n-r","name":"rb_right","type":"rb_node *"},{"id":"n-l","name":"rb_left","type":"rb_node *"}],"caption":"鍵在外面的物件裡，用 container_of 取。"}},{"type":"conclude","html":"\u003cb>手法：函式庫只做跟型別無關的部分（旋轉、變色），跟型別有關的部分（比較）用 inline 讓使用者填。\u003c/b>","proof":"\u003ccode>sizeof(struct rb_node)=24\u003c/code>（module \u003ccode>apps/ch02-lab\u003c/code> 印出），三個指標大小，沒有鍵。"}]},{"title":"讓顏色不多花任何記憶體","goal":"每個節點記得自己是紅是黑，節點仍是三個機器字。","problem":"顏色只要 1 bit，但加一個欄位會因為對齊吃掉 8 位元組。三個指標裡有沒有一直是 0 的 bit？","lead":null,"blocks":[{"type":"p","html":"節點有 \u003ccode>aligned(sizeof(long))\u003c/code>，位址的最低幾個 bit 一定是 0。parent 指標的 bit 0 就拿來放顏色：0 是紅，1 是黑。"},{"type":"code","file":"include/linux/rbtree_augmented.h","abs":"/Volumes/LinuxSrc/linux/include/linux/rbtree_augmented.h","title":"顏色編碼","start":277,"end":292,"lines":[{"n":277,"t":"#define    RB_RED        0","off":false,"k":"red","refs":[],"state":null},{"n":278,"t":"#define    RB_BLACK    1","off":false,"k":"blk","refs":[],"state":null},{"n":279,"t":"","off":false},{"n":280,"t":"#define __rb_parent(pc)    ((struct rb_node *)(pc & ~3))","off":false,"k":"par","refs":[],"state":null},{"n":281,"t":"","off":false},{"n":282,"t":"#define __rb_color(pc)     ((pc) & 1)","off":false}],"focus":{"red":277,"blk":278,"par":280},"note":null},{"type":"p","html":"取 parent 要把低 2 位清掉。所以\u003cb>不能直接把 \u003ccode>__rb_parent_color\u003c/code> 當指標用\u003c/b>，一律用 \u003ccode>rb_parent()\u003c/code>。"},{"type":"fig","fig":{"type":"table","id":"word","title":"__rb_parent_color 的 64 個 bit","cols":["bit","內容"],"rows":[{"id":"w-ptr","cells":["63…2","parent 的位址"]},{"id":"w-x","cells":["1","沒用"],"cls":"dim"},{"id":"w-c","cells":["0","顏色"],"cls":"hot"}]}},{"type":"aside","kind":"warn","html":"\u003cp>同一個欄位還表示「不在任何樹上」：\u003ccode>RB_CLEAR_NODE()\u003c/code> 把它寫成節點自己的位址。刪除後想用 \u003ccode>RB_EMPTY_NODE()\u003c/code> 判斷，必須自己呼叫 \u003ccode>RB_CLEAR_NODE()\u003c/code>，\u003ccode>rb_erase()\u003c/code> 不會幫你寫。\u003ccode>timerqueue_del()\u003c/code> 就是這樣做。\u003c/p>","limit":null,"title":null},{"type":"conclude","html":"\u003cb>手法：利用對齊，把旗標藏在指標的低位\u003c/b>（\u003cspan data-ref=\"w-c\">bit 0\u003c/span> 放顏色）。","proof":"module 印出樹根的 \u003ccode>__rb_parent_color=1\u003c/code>：parent 是 NULL，顏色是黑。","cite":[{"file":"include/linux/rbtree_types.h","abs":"/Volumes/LinuxSrc/linux/include/linux/rbtree_types.h","has":"} __attribute__((aligned(sizeof(long))));","line":9,"approx":null}]}]},{"title":"讓取最小值不用每次往下走","goal":"拿到最小的物件只要讀一個指標。","problem":"排程器和 timer 最常問的是「下一個是誰」，也就是最左邊的節點。\u003ccode>rb_first()\u003c/code> 每次都要從樹根一路往左，每層可能是一次 cache miss。","lead":null,"blocks":[{"type":"p","html":"在樹根旁邊多放一個指標："},{"type":"code","file":"include/linux/rbtree_types.h","abs":"/Volumes/LinuxSrc/linux/include/linux/rbtree_types.h","title":"struct rb_root_cached","start":32,"end":35,"lines":[{"n":32,"t":"struct rb_root_cached {","off":false},{"n":33,"t":"    struct rb_root rb_root;","off":false},{"n":34,"t":"    struct rb_node *rb_leftmost;","off":false,"k":"l","refs":[],"state":null},{"n":35,"t":"};","off":false}],"focus":{"l":34},"note":null},{"type":"p","html":"插入時「一路都往左走」就代表新節點是最小值。刪除時如果刪的是它，先找下一個："},{"type":"code","file":"include/linux/rbtree.h","abs":"/Volumes/LinuxSrc/linux/include/linux/rbtree.h","title":"rb_erase_cached(struct rb_node *node, struct rb_root_cached *root)","start":152,"end":162,"lines":[{"n":152,"t":"rb_erase_cached(struct rb_node *node, struct rb_root_cached *root)","off":false},{"n":153,"t":"{","off":false},{"n":154,"t":"    struct rb_node *leftmost = NULL;","off":false},{"n":155,"t":"","off":false},{"n":156,"t":"    if (root->rb_leftmost == node)","off":false},{"n":157,"t":"        leftmost = root->rb_leftmost = rb_next(node);","off":false,"k":"n","refs":[],"state":null},{"n":158,"t":"","off":false},{"n":159,"t":"    rb_erase(node, &root->rb_root);","off":false,"k":"e","refs":[],"state":null},{"n":160,"t":"","off":false},{"n":161,"t":"    return leftmost;","off":false},{"n":162,"t":"}","off":false}],"focus":{"n":157,"e":159},"note":null},{"type":"p","html":"不快取最右邊，是因為多佔空間而用得到的人少。","cite":[{"file":"include/linux/rbtree_types.h","abs":"/Volumes/LinuxSrc/linux/include/linux/rbtree_types.h","has":"We do not cache the rightmost node based on footprint","line":25,"approx":null}]},{"type":"aside","kind":"warn","html":"\u003cp>\u003cb>常見錯法：\u003c/b>樹用 \u003ccode>rb_root_cached\u003c/code>，卻呼叫 \u003ccode>rb_erase()\u003c/code> 而不是 \u003ccode>rb_erase_cached()\u003c/code>。\u003ccode>rb_leftmost\u003c/code> 不會更新，指到已經拿掉的節點。cached 和一般的函式不能混用。\u003c/p>","limit":null,"title":null},{"type":"p","html":"7.4 還有第三種根：\u003ccode>rb_root_linked\u003c/code>。節點型別多兩個指標 \u003ccode>prev\u003c/code>、\u003ccode>next\u003c/code>，插入時順手維護一條照順序的串列。拿下一個不必在樹裡走："},{"type":"code","file":"include/linux/rbtree.h","abs":"/Volumes/LinuxSrc/linux/include/linux/rbtree.h","title":"rb_link_linked_node(struct rb_node *node, struct rb_node *parent, struct rb_node **link)","start":246,"end":267,"lines":[{"n":246,"t":"rb_link_linked_node(struct rb_node *node, struct rb_node *parent, struct rb_node **link)","off":false},{"n":247,"t":"{","off":false},{"n":248,"t":"    if (!parent)","off":false},{"n":249,"t":"        return;","off":false},{"n":250,"t":"","off":false},{"n":251,"t":"    struct rb_node_linked *nnew = __node_2_linked_node(node);","off":false},{"n":252,"t":"    struct rb_node_linked *npar = __node_2_linked_node(parent);","off":false},{"n":253,"t":"","off":false},{"n":254,"t":"    if (link == &parent->rb_left) {","off":false,"k":"left","refs":[],"state":null},{"n":255,"t":"        nnew->prev = npar->prev;","off":false},{"n":256,"t":"        nnew->next = npar;","off":false},{"n":257,"t":"        npar->prev = nnew;","off":false},{"n":258,"t":"        if (nnew->prev)","off":false},{"n":259,"t":"            nnew->prev->next = nnew;","off":false},{"n":260,"t":"    } else {","off":false},{"n":261,"t":"        nnew->next = npar->next;","off":false},{"n":262,"t":"        nnew->prev = npar;","off":false},{"n":263,"t":"        npar->next = nnew;","off":false},{"n":264,"t":"        if (nnew->next)","off":false},{"n":265,"t":"            nnew->next->prev = nnew;","off":false},{"n":266,"t":"    }","off":false},{"n":267,"t":"}","off":false}],"focus":{"left":254},"note":null},{"type":"p","html":"新節點掛在 parent 左邊，順序上就緊接在 parent 之前，不需要搜尋鄰居。hrtimer 的佇列用的就是這種節點。","cite":[{"file":"include/linux/hrtimer_types.h","abs":"/Volumes/LinuxSrc/linux/include/linux/hrtimer_types.h","has":"struct timerqueue_linked_node","line":42,"approx":null}]},{"type":"fig","fig":{"type":"table","id":"var","title":"三種根","cols":["根","取最小值","取下一個","每個節點"],"rows":[{"cells":["\u003ccode>rb_root\u003c/code>","O(log n)","\u003ccode>rb_next()\u003c/code>，走樹","24 B"]},{"cells":["\u003ccode>rb_root_cached\u003c/code>","O(1)","\u003ccode>rb_next()\u003c/code>，走樹","24 B"],"cls":"ok"},{"cells":["\u003ccode>rb_root_linked\u003c/code>","O(1)","O(1)","40 B"],"cls":"ok"}]}},{"type":"conclude","html":"\u003cb>手法：常問的答案就快取起來，在每個改動點同步更新。\u003c/b>","proof":"module 印出 \u003ccode>sizeof(rb_node)=24\u003c/code>、\u003ccode>sizeof(rb_node_linked)=40\u003c/code>；\u003ccode>rb_first_cached()\u003c/code> 直接得到 \u003ccode>key=0\u003c/code>。"}]},{"title":"讓子樹的摘要跟著樹一起維護","goal":"不用掃整棵子樹，就知道裡面有沒有想要的物件。","problem":"fair 排程器的樹按 deadline 排序。挑下一個 task 時要找「有資格執行、而且 deadline 最早」的那個。資格看的是 \u003ccode>vruntime\u003c/code>，不是排序鍵。只靠排序鍵，只能一個個檢查。","lead":null,"blocks":[{"type":"p","html":"做法是在每個節點多記一個摘要：\u003cb>整棵子樹裡最小的 \u003ccode>vruntime\u003c/code>\u003c/b>。摘要可以只由自己和兩個子節點算出來，這種樹叫 augmented rbtree。使用者用一個巨集宣告摘要怎麼合併："},{"type":"code","file":"kernel/sched/fair.c","abs":"/Volumes/LinuxSrc/linux/kernel/sched/fair.c","title":"RB_DECLARE_CALLBACKS(static, min_vruntime_cb, …)","start":1009,"end":1013,"lines":[{"n":1009,"t":"RB_DECLARE_CALLBACKS(static, min_vruntime_cb,","off":false},{"n":1010,"t":"             struct sched_entity, run_node,","off":false},{"n":1011,"t":"             RB_AUG(vruntime, min_vruntime, __min_vruntime),","off":false,"k":"v","refs":[],"state":null},{"n":1012,"t":"             RB_AUG(slice, min_slice, min),","off":false},{"n":1013,"t":"             RB_AUG(slice, max_slice, max));","off":false}],"focus":{"v":1011},"note":null},{"type":"p","html":"插入時用 \u003ccode>rb_add_augmented_cached()\u003c/code>。往下找位置的路上，把新節點的值併進每個經過的祖先；旋轉時 callback 修正被旋轉的兩個節點。"},{"type":"code","file":"include/linux/rbtree_augmented.h","abs":"/Volumes/LinuxSrc/linux/include/linux/rbtree_augmented.h","title":"rb_add_augmented_cached(struct rb_node *node, struct rb_root_cached *tree, …)","start":73,"end":96,"lines":[{"n":81,"t":"    while (*link) {","off":false},{"n":82,"t":"        parent = *link;","off":false},{"n":83,"t":"        augment->merge(parent, node);","off":false,"k":"m","refs":[],"state":null},{"n":84,"t":"        if (less(node, parent)) {","off":false},{"n":85,"t":"            link = &parent->rb_left;","off":false},{"n":86,"t":"        } else {","off":false},{"n":87,"t":"            link = &parent->rb_right;","off":false},{"n":88,"t":"            leftmost = false;","off":false},{"n":89,"t":"        }","off":false},{"n":90,"t":"    }","off":false},{"n":91,"t":"","off":false},{"n":92,"t":"    rb_link_node(node, parent, link);","off":false},{"n":93,"t":"    rb_insert_augmented_cached(node, tree, leftmost, augment);","off":false,"k":"i","refs":[],"state":null}],"focus":{"m":83,"i":93},"note":null},{"type":"p","html":"挑 task 時就能剪枝：左子樹的最小 \u003ccode>vruntime\u003c/code> 都沒資格，整棵左子樹直接跳過。"},{"type":"code","file":"kernel/sched/fair.c","abs":"/Volumes/LinuxSrc/linux/kernel/sched/fair.c","title":"pick_eevdf()（節錄：往下找的迴圈）","start":1132,"end":1201,"lines":[{"n":1169,"t":"    while (node) {","off":false},{"n":1170,"t":"        struct rb_node *left = node->rb_left;","off":false},{"n":1171,"t":"","off":false},{"n":1172,"t":"        /*","off":false},{"n":1173,"t":"         * Eligible entities in left subtree are always better","off":false},{"n":1174,"t":"         * choices, since they have earlier deadlines.","off":false},{"n":1175,"t":"         */","off":false},{"n":1176,"t":"        if (left && vruntime_eligible(cfs_rq,","off":false},{"n":1177,"t":"                    __node_2_se(left)->min_vruntime)) {","off":false,"k":"p","refs":[],"state":null},{"n":1178,"t":"            node = left;","off":false},{"n":1179,"t":"            continue;","off":false},{"n":1180,"t":"        }","off":false},{"n":1181,"t":"","off":false},{"n":1182,"t":"        se = __node_2_se(node);","off":false},{"n":1183,"t":"","off":false},{"n":1184,"t":"        /*","off":false},{"n":1185,"t":"         * The left subtree either is empty or has no eligible","off":false},{"n":1186,"t":"         * entity, so check the current node since it is the one","off":false},{"n":1187,"t":"         * with earliest deadline that might be eligible.","off":false},{"n":1188,"t":"         */","off":false},{"n":1189,"t":"        if (entity_eligible(cfs_rq, se)) {","off":false},{"n":1190,"t":"            best = se;","off":false},{"n":1191,"t":"            break;","off":false},{"n":1192,"t":"        }","off":false},{"n":1193,"t":"","off":false},{"n":1194,"t":"        node = node->rb_right;","off":false}],"focus":{"p":1177},"note":null},{"type":"fig","fig":{"type":"flow","id":"prune","title":"一次往下走就找到","nodes":[{"id":"q","label":"左子樹的摘要有資格？","kind":"note","col":1,"row":1},{"id":"L","label":"進左子樹","sub":"deadline 更早","kind":"ok","col":2,"row":1},{"id":"c","label":"看目前節點","kind":"code","col":1,"row":2},{"id":"R","label":"進右子樹","kind":"code","col":1,"row":3}],"edges":[{"from":"q","to":"L","kind":"call","label":"是"},{"from":"q","to":"c","kind":"call","label":"否"},{"from":"c","to":"R","kind":"call","label":"不合格"}]}},{"type":"aside","kind":"warn","html":"\u003cp>\u003cb>改這類程式要守的不變量：\u003c/b>每個節點的摘要等於「自己的值」和兩個子節點摘要合併的結果。節點在樹上時如果改了它的值，要呼叫 \u003ccode>augment-&gt;propagate()\u003c/code> 往上修，或者先拿出來、改完再插回去。\u003c/p>\u003cp>\u003cb>鎖：\u003c/b>rbtree 本身不管鎖，由使用者負責。不拿鎖走訪可能漏掉整棵子樹。\u003c/p>","limit":null,"title":null},{"type":"p","html":"逐步頁面用 8 個節點示範插入和旋轉時摘要怎麼變。","walk":{"href":"../../codeviz/02-data-structures/augmented-insert.html","label":"逐步看 augmented rbtree 插入"}},{"type":"conclude","html":"\u003cb>手法：把「子樹裡有沒有」變成節點上的一個欄位\u003c/b>，讓搜尋可以剪掉整棵子樹。","proof":"module 用同一套巨集宣告「子樹最大鍵」，插入 0…1023 後樹根的摘要是 \u003ccode>1023\u003c/code>。","cite":[{"file":"kernel/sched/fair.c","abs":"/Volumes/LinuxSrc/linux/kernel/sched/fair.c","has":"se->min_vruntime = min(se->vruntime, se->{left,right}->min_vruntime)","line":1128,"approx":null}]}]}],"minutes":10,"prev":{"n":2,"title":"hash table 的串列只放一個頭指標","href":"02-hlist.html","ready":true},"nextCh":{"n":4,"title":"用整數當索引找物件","href":"04-xarray.html","ready":true},"toc":[{"n":1,"title":"節點住在物件裡","href":"01-intrusive-list.html"},{"n":2,"title":"hash table 的串列只放一個頭指標","href":"02-hlist.html"},{"n":3,"title":"要排序時換成紅黑樹","href":"03-rbtree.html"},{"n":4,"title":"用整數當索引找物件","href":"04-xarray.html"},{"n":5,"title":"用區間找物件","href":"05-maple-tree.html"}],"meta":{"branch":"HEAD","commit":"87b69755cfd3","sha":"87b69755cfd30f028f8f8822a7f1ea88036f7d88","dirty":[],"generated":"2026-12-25 09:47","config":{"path":"/Users/robert/Desktop/linux-tutor/builds/b1/.config","hash":"fb5e04752e0cf64f"},"files":["include/linux/rbtree_types.h","include/linux/rbtree.h","lib/rbtree.c","lib/timerqueue.c","include/linux/rbtree_augmented.h","kernel/sched/fair.c"],"variant":"Linux 7.4（87b69755cfd3），arm64，build B1：CONFIG_DEBUG_LIST 與 CONFIG_LIST_HARDENED 都沒有開","root":"/Volumes/LinuxSrc/linux"}};
 /*__END__*/
 (function () {
 'use strict';
@@ -441,6 +1563,11 @@ function figure(f, ctx) {
   else if (f.type === 'flow') drawFlow(f, host, ctx);
   else if (f.type === 'queue') drawQueue(f, host);
   else if (f.type === 'svg') host.innerHTML = f.svg;
+  else if (['anim', 'tree', 'timeline'].includes(f.type)) {
+    const el = document.createElement('div'); host.appendChild(el);
+    rec.anim = AnimFigure.mount(el, { ...f, title: '' }, { ref: f.id + '-', onDraw: () => { if (LIT) relight(); } });
+    if (f.title) el.setAttribute('aria-label', f.title);
+  }
   else host.innerHTML = htmlFig(f);
   return box;
 }

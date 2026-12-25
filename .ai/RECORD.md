@@ -151,6 +151,10 @@ Verification: 不適用。
   Outcome: Ch21 完成（審查 4 個 P1 已修）。已完成 Ch1–Ch21；Ch22–Ch24 撰寫中。
   Verification: build.js、check.js 0 fail；verify/run.sh ch21-* ok。
 
+- Date: 2026-12-25
+  Outcome: 產生器加入 anim、tree、timeline 圖型（`tools/code-story/scripts/anim-lib.js`）；`tools/shot.js` 是截圖唯一入口，全機最多 6 個 Chrome；390px 橫向溢出已修，成因是驗收區塊的 `<pre>` 沒有設捲動。
+  Verification: Ch1–Ch21 build.js、check.js 0 fail；`tools/shot.js audit` 在 390px 沒有橫向溢出。
+
 ## Constraints and conventions
 
 - Constraint: 原始碼樹只讀；push 或公開前先問使用者。
@@ -177,14 +181,12 @@ Verification: 不適用。
   Priority: 2
 - TODO: 全部完成後做跨章審查（術語、互相引用、README 建議閱讀順序）。改 Ch1–Ch21 正文前先傳訊息給補圖 session（uds:/tmp/cc-socks/10687.sock）確認哪些章可改。
   Priority: 3
-- TODO: 檢查版型在 390px 寬是否橫向溢出（Ch15、Ch16 審查量到 scrollWidth 481–915，成因未確認）。由補圖 session 修（2026-12-25 同意），修好會通知。
-  Priority: 3
 - TODO: 全書補圖（Ch1–Ch26）。2026-12-25 09:45 起由「補圖 session」執行，其他 session 不要做這一項。
   Priority: 2
   範圍：補圖 session 改 `tools/code-story/`、`tools/shot*`，以及已 commit 章節（Ch1–Ch21）的 `codestory/`、`codeviz/`。Ch22 以後由撰寫 session 寫完並 commit 後才接手。
   使用者決定：試點樣式已確認，直接推到所有章；每回最多 1 個動畫；最多 6 個 subagent；不用 AI 生圖；GIF 只當匯出格式；不 push。
   階段：0 權限 → 1 產生器與三個試點 → 2 規劃 → 3 製作 → 4 兩種審查 → 5 codeviz 版面。
-  目前：階段 0 完成，階段 1 進行中。各章定案寫在該章 `progress.md` 的「補圖」段。
+  目前：階段 0、1 完成（新圖型 anim/tree/timeline、`tools/shot.js`、三個試點、390px 溢出修正）。階段 2 規劃進行中。各章定案寫在該章 `progress.md` 的「補圖」段。
 
 ## Handoff summary
 

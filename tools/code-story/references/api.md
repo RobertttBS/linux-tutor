@@ -88,7 +88,8 @@ HTML in text may use `<code>`, `<b>`, and the linking spans below. Escape `<`, `
 
 ## Figures
 
-Every figure has `type`, `id`, optional `title` and `caption`. Every element the reader may point at has an `id`.
+Every figure has `type`, `id`, optional `title` and `caption`. Pick by what is hard for the reader: order or movement → `anim`;
+shape or who points to whom → `tree`, `flow`, `memory`; overlap in time → `timeline`; comparing or looking up → `table`. Every element the reader may point at has an `id`.
 Classes (`cls`) shared by memory regions, queue slots, struct fields, table rows and chain items:
 `head data meta free tail info hot ok bad dim`. Use them for meaning: `data` the payload, `meta` metadata/side info,
 `head`/`tail` spare room, `info` reserved or bookkeeping, `hot` what this step changes, `ok`/`bad` outcomes, `dim` not
@@ -137,6 +138,40 @@ function the chapter is about with `cls: 'hot'`.
 ### queue — slots in a row, optional ring
 
 `{ type: 'queue', id, slots: [ { id, label, cls?, idx? } ], ptrs: [ { id, label, at: slotIndex } ], ring?: true }`
+
+### anim, tree, timeline — 照座標畫的圖
+
+`anim` 可以播放、上一步、下一步；`tree`（形狀、誰指向誰）和 `timeline`（時間重疊）是靜態的，沒有按鈕。三種用同一套資料和繪圖程式
+（`assets/anim-player.js`，頁面用到時才內嵌）。資料錯誤時 `emit()` 失敗。每回最多 1 個 `anim`。
+
+```js
+.fig({ type: 'anim', id: 'rot',                    // 或 'tree'、'timeline'
+  title: '看完會懂什麼，不寫函式名稱', alt: '給螢幕閱讀器的一句話',
+  width: 390, height: 320,                          // SVG 座標，width 360–760；390 以內手機不用捲
+  legend: '省略了什麼、哪裡不按比例',                  // 純文字，選填
+  code: { cite: 'lib/rbtree.c', lines: ['…', '…'], src: [null, '原文整行'] },   // 選填，最多 12 行
+  items: { G: { shape: 'circle', x: 160, y: 84, label: 'G', tone: 'black' }, … },
+  edges: { 'G-P': { from: 'G', to: 'P', label: '…', dashed: true }, … },         // 沒有就給 {}
+  hidden: ['P-G'],                                  // 只有 anim：一開始隱藏的 id
+  steps: [ { say: '…', line: 0, set: { G: { x: 150, tone: 'red' } }, show: […], hide: […], hot: […] }, … ],  // 只有 anim，2–8 步
+  hot: ['G'],                                       // 只有 tree、timeline：要強調的 id
+})
+```
+
+- `x`,`y` 是中心；`bar` 和 `anchor: 'start'` 的 `text`，`x` 是左端。
+- shape 與欄位：`circle` (`r` 26)、`box` (`w` 120, `h` 44)、`tri` (`w` 64, `h` 54，代表整棵子樹)、`bar` (`w`, `h` 24，時間區間)、
+  `vline` (`h`，某一刻)、`text` (`size` 16, `anchor`)。共同欄位 `label`、`tone`；`circle`、`box` 還有 `sub`（第二行）。
+- tone：`plain accent ok warn red black mute`（`mute` 是虛線：已釋放、不存在、不在範圍內）。
+- 每一步只寫跟上一步不同的地方，狀態會累積；`hot` 不累積。一步只變一件事，`say` 最多 90 字。
+- 箭頭是直線，從外框到外框。要轉彎就把物件移開。A→B 和 B→A 不能同時顯示。
+- 外框（容器）：不寫 `label`、在 `items` 裡排在內容前面，名稱另外放一個 `text`。
+- 建置時會擋下：標籤超出圖形、物件互相重疊、箭頭穿過別的物件、超出畫面、不存在的 id。
+- `code.lines` 每一行必須是 `code.cite` 檔案裡的一整行（不計縮排）。有省略或加註解時，在 `code.src` 同一格放原文（多行用陣列），
+  並在 `legend` 說明。`emit()` 和 `check.js` 都會比對。
+- 正文的 `data-ref` 和 `code` 的 `refs` 用 `圖id-物件id`（例如 `rot-G`、`rot-G-P`）。圖上的元素會亮。
+
+單獨看圖：`node tools/shot.js fig spec.js out.png [--theme dark] [--width 324]`（所有步驟攤平成一張；324 是手機上圖的實際寬度）。
+已建置的頁面：`node tools/shot.js fig <頁面.html>#<圖id> out.png`。其他用法見 `tools/shot.js` 開頭。
 
 ### svg — escape hatch
 

@@ -2,6 +2,7 @@
 // node check.js <topicDir>
 // Re-checks emitted pages against the source tree and the outline:
 //   - every code line shown still reads the same at the same line (moved → warn "regenerate", gone → fail)
+//   - code lines inside anim/tree/timeline figures are still whole lines of the cited file (gone → fail)
 //   - every cite substring is still on its line (moved → warn, gone → fail)
 //   - code blocks of C/asm files balance #if/#endif and { } unless the title says 前半/節錄/片段 (warn)
 //   - goal-first rules: chapter goal/done/verify; every section has goal, problem, result with proof, a goal title
@@ -11,6 +12,7 @@
 const fs = require('fs');
 const path = require('path');
 const { readSeries, readPage, pageName, storyErrors } = require('./story-lib.js');
+const ANIM = require('./anim-lib.js');
 
 const dir = path.resolve(process.argv[2] || '.');
 const S = readSeries(path.join(dir, 'series.json'));
@@ -66,6 +68,7 @@ for (const p of pages) {
   for (const l of [D.prev, D.nextCh]) if (l && !l.ready && fs.existsSync(path.join(dir, l.href))) W(`${l.href} exists now but this page shows it as not yet written — rebuild this chapter`);
   for (const l of [D.nav && D.nav.prev, D.nav && D.nav.next, ...((D.nav && D.nav.viz) || [])]) if (l && !fs.existsSync(path.join(dir, l.href))) F(`link to ${l.href} is broken`);
   for (const m of JSON.stringify(D).matchAll(/<a href=\\"(\.\.\/[^"\\]+)\\"/g)) if (!fs.existsSync(path.join(dir, m[1]))) F(`cross-chapter link ${m[1]} is broken`);
+  for (const f of [...D.sections.flatMap(s => s.blocks).map(b => b.fig), D.verifyFig]) if (f && ANIM.TYPES.includes(f.type) && f.code) for (const m of ANIM.codeErrors(f, () => lines(f.code.abs))) F(`figure ${f.id}: ${m}`);
   D.sections.forEach((s, si) => s.blocks.forEach(b => {
     if (b.type === 'code') {
       const L = lines(b.abs);
