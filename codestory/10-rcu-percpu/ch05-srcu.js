@@ -9,7 +9,7 @@ P.chapter({ series, n: 5 })
   problem: '走訪通知鏈時 callback 可能配置記憶體；KVM 走訪記憶體配置表時可能發生缺頁。這些讀者非睡不可。要允許它們，寬限期就不能是全系統的。' })
 .p('SRCU（sleepable RCU）要你先宣告一個 <code>struct srcu_struct</code>。它定義一個 <b>domain</b>：讀者和寫者都指名這個物件，<code>synchronize_srcu(&amp;ss)</code> 只等 <code>ss</code> 的讀者。', { cite: ['Documentation/RCU/checklist.rst', 'is what makes sleeping read-side critical sections tolerable'] })
 .code({ file: 'kernel/notifier.c', fn: 'int srcu_notifier_call_chain(struct srcu_notifier_head *nh,', focus: { l: 'idx = srcu_read_lock(&nh->srcu);', c: 'ret = notifier_call_chain(&nh->head, val, v, -1, NULL);', u: 'srcu_read_unlock(&nh->srcu, idx);' }, title: '真實使用者：可以睡的通知鏈' })
-.p('跟 RCU 讀端有兩個看得見的差別：要傳 domain；<code>srcu_read_lock()</code> <b>回傳一個 index</b>，解鎖時要原樣傳回。這個 index 就是整套設計的 kernel。')
+.p('跟 RCU 讀端有兩個看得見的差別：要傳 domain；<code>srcu_read_lock()</code> <b>回傳一個 index</b>，解鎖時要原樣傳回。這個 index 就是整套設計的重點。')
 .p('自己使用時的寫法。讀端用 <code>srcu_dereference(gp, &amp;ss)</code> 或 <code>list_for_each_entry_srcu()</code>，它們讓 lockdep 檢查「你在<b>這個</b> domain 的臨界區裡」。寫端照樣用 <code>rcu_assign_pointer()</code> 發布，只是改呼叫 <code>synchronize_srcu(&amp;ss)</code> 或 <code>call_srcu(&amp;ss, ...)</code>：', { cite: ['include/linux/rculist.h', '#define list_for_each_entry_srcu(pos, head, member, cond)'] })
 .fig({ type: 'table', id: 'api', title: '兩套 API 對照', cols: ['RCU', 'SRCU'], rows: [
   { cells: ['<code>rcu_read_lock()</code> / <code>rcu_read_unlock()</code>', '<code>idx = srcu_read_lock(&amp;ss)</code> / <code>srcu_read_unlock(&amp;ss, idx)</code>，或 <code>guard(srcu)(&amp;ss)</code>'] },
