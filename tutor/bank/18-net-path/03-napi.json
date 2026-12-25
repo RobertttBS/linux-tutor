@@ -1,0 +1,634 @@
+{
+  "page": "codestory/18-net-path/03-napi.html",
+  "title": "中斷只叫人，工作用輪詢",
+  "vocab": [
+    "Linux",
+    "kernel",
+    "NAPI",
+    "napi_struct",
+    "poll",
+    "virtio_net",
+    "virtnet_poll",
+    "softirq",
+    "NET_RX_SOFTIRQ",
+    "ksoftirqd",
+    "napi_schedule_prep",
+    "napi_complete_done",
+    "napi_enable",
+    "napi_disable",
+    "SCHED",
+    "MISSED",
+    "budget",
+    "weight",
+    "netdev_budget",
+    "time_squeeze",
+    "poll_list",
+    "softnet_data",
+    "threaded",
+    "kthread",
+    "BH",
+    "driver",
+    "ring",
+    "硬中斷",
+    "輪詢",
+    "所有權"
+  ],
+  "sections": [
+    {
+      "n": 1,
+      "title": "讓中斷只負責叫人",
+      "probe": {
+        "id": "s1-probe",
+        "q": "假設網卡每到一個封包就發一次中斷，而且整個封包都在中斷裡處理完。流量變得很大時，最可能出什麼問題？",
+        "options": [
+          {
+            "text": "CPU 忙著進出中斷，正事做不完",
+            "level": "solid",
+            "reply": "對。往下讀時留意：中斷處理縮短到只剩哪兩件事？"
+          },
+          {
+            "text": "沒問題，中斷越多處理得越即時",
+            "level": "misconception",
+            "reply": "流量低時確實很即時。往下讀時算一下：封包很密時，CPU 花在進出中斷的時間有多少？"
+          },
+          {
+            "text": "每個封包變慢一點，但不會更糟",
+            "level": "partial",
+            "reply": "進出中斷確實有固定成本。再想一下：前一個還沒處理完，下一個中斷又來了，會怎樣？"
+          },
+          {
+            "text": "不確定",
+            "level": "unsure",
+            "reply": "先想一下：你在寫作業，每收到一則訊息就要停下來看。訊息越來越密時會怎樣？"
+          }
+        ],
+        "evidence": [
+          "中斷處理很短：搶所有權、關中斷、排隊。"
+        ]
+      },
+      "confirm": [
+        {
+          "id": "s1-c1",
+          "q": "某個佇列的 napi 已經有人排程，SCHED 是 1，也沒有被停用。這時又有人對它呼叫 `virtqueue_napi_schedule()`。會發生什麼事？",
+          "options": [
+            {
+              "text": "再掛上 poll_list 一次，之後輪詢兩次",
+              "misconception": "以為每次排程都會排進清單",
+              "why": "掛清單在 if 裡面，要搶到所有權才會做。同一個 napi 不會在清單上掛兩次。"
+            },
+            {
+              "text": "原地等到 SCHED 放掉，再把它排上去",
+              "misconception": "把搶所有權當成等一把鎖",
+              "why": "呼叫的人可能在中斷裡，不能等。它看一眼就離開。"
+            },
+            {
+              "text": "直接離開，沒有留下任何記號",
+              "misconception": "以為搶不到就什麼都不做",
+              "why": "確實會馬上離開，但離開前改了一個 bit。"
+            },
+            {
+              "text": "設好 MISSED 就離開，不再掛清單",
+              "correct": true,
+              "why": "已經有人擁有它，所以 `napi_schedule_prep()` 回傳 false。MISSED 告訴擁有者：請再看一次。"
+            }
+          ],
+          "evidence": [
+            "已經有人擁有時，順手記一個 MISSED：「我來過，請再看一次」。",
+            "搶到的人才關中斷、才把它掛上清單"
+          ]
+        },
+        {
+          "id": "s1-c2",
+          "q": "某個 napi 已經啟用，目前沒有人排程。兩顆 CPU 同時對它呼叫 `napi_schedule_prep()`，之前沒有別人碰過它的狀態。結果是什麼？",
+          "options": [
+            {
+              "text": "一個得到 true，另一個得到 false",
+              "correct": true,
+              "why": "cmpxchg 迴圈保證只有一個人把 SCHED 從 0 變成 1。慢的那個看到已經是 1，就設 MISSED。"
+            },
+            {
+              "text": "兩個都得到 true，各掛自己的清單",
+              "misconception": "以為沒有鎖就會兩邊都成功",
+              "why": "這樣同一個佇列會有兩顆 CPU 同時輪詢。更新狀態用的是 cmpxchg，後到的會發現值變了。"
+            },
+            {
+              "text": "兩個都得到 false，要等下一次中斷",
+              "misconception": "以為同時更新會互相抵銷",
+              "why": "cmpxchg 失敗的一方會重試，不會讓兩邊都放棄。一定有一個先成功。"
+            },
+            {
+              "text": "一個得到 true，另一個等它做完再搶",
+              "misconception": "把 cmpxchg 迴圈當成排隊等候",
+              "why": "這裡沒有等待。慢的那個留下記號就離開。"
+            }
+          ],
+          "evidence": [
+            "一個 cmpxchg 迴圈保證只有一個人搶到。",
+            "return !(val & NAPIF_STATE_SCHED);"
+          ]
+        }
+      ],
+      "reteach": "想像辦公室只有一塊「處理中」的牌子。有新信件時，拿著牌子的人已經把門鈴關掉、把信箱排進待辦。這時又有人來，看到牌子不在，就在桌上貼一張「我來過」的紙條，不會把信箱再排一次。比喻到這裡為止：真實的牌子和紙條是兩樣東西，這裡只是同一個 state 裡的兩個 bit。",
+      "deeper": {
+        "q": "一般模式下，中斷處理把 napi 掛到哪一顆 CPU 的 poll_list？",
+        "a": "目前這一顆，也就是執行這段中斷處理的 CPU。接著舉起 NET_RX_SOFTIRQ，由同一顆 CPU 的 softirq 去輪詢。"
+      }
+    },
+    {
+      "n": 2,
+      "title": "讓輪詢有上限",
+      "probe": {
+        "id": "s2-probe",
+        "q": "一條 thread 寫了停不下來的迴圈，排程器還是會讓別的 thread 輪流跑。如果這個迴圈是在 softirq 裡跑，你覺得也一樣嗎？",
+        "options": [
+          {
+            "text": "一樣，時間片用完就會被換下來",
+            "level": "misconception",
+            "reply": "時間片是排程器分給 thread 的。往下看 softirq 歸不歸排程器管。"
+          },
+          {
+            "text": "一樣，時鐘中斷會讓它停下來",
+            "level": "partial",
+            "reply": "時鐘中斷確實會進來。再想一下：中斷處理完之後，CPU 會回到哪裡繼續跑？"
+          },
+          {
+            "text": "不一樣，排程器換不掉它",
+            "level": "solid",
+            "reply": "對。往下讀時留意：既然排程器幫不上忙，要靠什麼讓它停下來？"
+          },
+          {
+            "text": "不確定",
+            "level": "unsure",
+            "reply": "先想一下：softirq 是一條 thread 嗎？排程器挑下一個要跑的人時，看得到它嗎？"
+          }
+        ],
+        "evidence": [
+          "softirq 又不受排程器管，使用者 thread 會餓死。"
+        ]
+      },
+      "confirm": [
+        {
+          "id": "s2-c1",
+          "q": "kernel 呼叫 driver 的 poll，budget 是 64。driver 收了 20 個封包，佇列就空了。照這一節的契約，driver 該怎麼收尾？",
+          "options": [
+            {
+              "text": "直接回傳 20，由 kernel 放掉所有權",
+              "misconception": "以為放掉所有權是 kernel 的工作",
+              "why": "kernel 看到比 budget 小的值，會認為 driver 已經放掉了，不會代勞。這個 napi 就沒有人能再排程。"
+            },
+            {
+              "text": "呼叫 `napi_complete_done()`，再回傳 20",
+              "correct": true,
+              "why": "收得比 budget 少，代表做完了。driver 自己放掉所有權，再回報真正收到的數目。"
+            },
+            {
+              "text": "留在 poll 裡等，湊滿 64 個再回傳",
+              "misconception": "把 budget 當成必須達到的數量",
+              "why": "budget 是上限，不是目標。等待會占住整顆 CPU。"
+            },
+            {
+              "text": "呼叫 `napi_complete_done()`，再回傳 64",
+              "misconception": "以為回傳值就是把 budget 還回去",
+              "why": "回傳值要如實回報收到幾個。寫成 64，kernel 會誤判這一輪的狀態。"
+            }
+          ],
+          "evidence": [
+            "回傳值小於 budget：driver 已經自己呼叫過 napi_complete_done() 放掉所有權。"
+          ]
+        },
+        {
+          "id": "s2-c2",
+          "q": "budget 一樣是 64。這次 driver 收了剛好 64 個，而且佇列正好空了。照這一節的契約，driver 該怎麼做？",
+          "options": [
+            {
+              "text": "呼叫 `napi_complete_done()`，回傳 64",
+              "misconception": "以為佇列空了就該放掉所有權",
+              "why": "這是常見的錯法。回傳 64 表示所有權還在，kernel 會再處理它，但 driver 已經放掉了。"
+            },
+            {
+              "text": "不放所有權，回傳 0 表示佇列空了",
+              "misconception": "把回傳值當成佇列剩下的數量",
+              "why": "回傳值是收到的數目。回傳 0 會讓 kernel 以為所有權已經放掉，結果誰都不管它。"
+            },
+            {
+              "text": "不放所有權，也不開中斷，回傳 64",
+              "correct": true,
+              "why": "等於 budget 就代表「可能還有」。kernel 會再叫一次，下一次收到 0 個時再正常收尾。"
+            },
+            {
+              "text": "不放所有權，但先開中斷，回傳 64",
+              "misconception": "以為佇列空了就要先把中斷打開",
+              "why": "所有權還在自己手上時，不可以開中斷。下一次輪詢本來就會來看佇列。"
+            }
+          ],
+          "evidence": [
+            "回傳值等於 budget：所有權還在，kernel 會再叫一次，driver 不可以開中斷。"
+          ]
+        }
+      ],
+      "reteach": "想像一位店員，每次最多服務 64 位客人。主管不在現場，只看店員回報的數字，就判斷「服務中」的牌子有沒有收起來。所以店員做了什麼，和回報的數字要對得起來，不然牌子就沒有人管。比喻到這裡為止：主管可以打電話問清楚，這裡的 kernel 只看 driver 回傳的數字。",
+      "deeper": {
+        "q": "`/proc/net/softnet_stat` 第三欄的 time_squeeze 一直增加，代表什麼？",
+        "a": "代表 `net_rx_action()` 常常碰到整輪的上限，還有工作就得離開。這是收包跟不上的跡象。"
+      }
+    },
+    {
+      "n": 3,
+      "title": "開中斷時不漏掉剛到的封包",
+      "probe": {
+        "id": "s3-probe",
+        "q": "driver 已經把裝置中斷關掉，佇列裡還有空的緩衝區。這時又到了一個封包，你覺得它會怎樣？",
+        "options": [
+          {
+            "text": "被丟掉，因為沒有中斷可以通知",
+            "level": "misconception",
+            "reply": "關掉的只是通知。想一下：網卡把封包寫進緩衝區，需要 CPU 先收到中斷嗎？"
+          },
+          {
+            "text": "照樣放進佇列，只是不會通知 CPU",
+            "level": "solid",
+            "reply": "對。往下讀時留意：沒有通知的封包，最後由誰發現？"
+          },
+          {
+            "text": "先留在網卡裡，等中斷打開再寫進佇列",
+            "level": "partial",
+            "reply": "封包沒有不見，這點是對的。再想一下：寫進緩衝區和發中斷，是同一件事嗎？"
+          },
+          {
+            "text": "不確定",
+            "level": "unsure",
+            "reply": "先想一下：門鈴關掉時，信還投得進信箱嗎？"
+          }
+        ],
+        "evidence": [
+          "沒有中斷，在佇列裡等"
+        ]
+      },
+      "confirm": [
+        {
+          "id": "s3-c1",
+          "q": "virtio_net 的佇列剛收空，裝置中斷還關著。這時到了一個封包，之後再也沒有新封包。driver 照正常流程收尾，誰會發現它？",
+          "options": [
+            {
+              "text": "開中斷時，裝置會為它補發一次中斷",
+              "misconception": "以為關著時漏掉的通知會自動補上",
+              "why": "裝置只在「有新東西且中斷開著」時通知。封包到的時候中斷是關的，不能指望補發。"
+            },
+            {
+              "text": "沒有人，要等下一個封包來才會發現",
+              "misconception": "以為這個空檔沒有人負責",
+              "why": "收尾流程就是為了這種情況多做一步，所以不會卡住。"
+            },
+            {
+              "text": "放掉 SCHED 時，會看到 MISSED 記號",
+              "misconception": "以為封包一到就會設 MISSED",
+              "why": "MISSED 是有人來排程卻搶不到時才設的。中斷關著，沒有人來呼叫。"
+            },
+            {
+              "text": "放掉 SCHED 之後，driver 會再看一次佇列",
+              "correct": true,
+              "why": "`virtqueue_poll()` 拿先前記下的進度比對，發現有新東西，就自己重新排程。"
+            }
+          ],
+          "evidence": [
+            "然後回頭看一次有沒有新東西，有就自己重新排程。",
+            "最後再看一次時，發現它"
+          ]
+        },
+        {
+          "id": "s3-c2",
+          "q": "同樣在收尾：中斷已經打開，`napi_complete_done()` 還沒執行。這時到了一個封包，中斷也進來過了。接下來會怎樣？",
+          "options": [
+            {
+              "text": "它回傳 false，driver 關中斷，再輪詢一次",
+              "correct": true,
+              "why": "中斷搶不到 SCHED，留下 MISSED。`napi_complete_done()` 看到它，就不放 SCHED，直接重新排程。"
+            },
+            {
+              "text": "它回傳 true，driver 再看佇列時才發現",
+              "misconception": "以為晚到的封包都靠最後再看一次",
+              "why": "有 MISSED 時不會回傳 true。封包是靠這個記號被發現的，不是靠最後那一次檢查。"
+            },
+            {
+              "text": "它回傳 false，driver 讓中斷開著等通知",
+              "misconception": "以為回傳 false 時不用再動裝置中斷",
+              "why": "已經重新排程了，等一下就會輪詢。中斷開著，只會白白多來幾次。"
+            },
+            {
+              "text": "它回傳 true，剛才那次中斷會收走封包",
+              "misconception": "以為中斷處理會自己收封包",
+              "why": "中斷處理不收封包。它搶不到所有權，設好記號就離開了。"
+            }
+          ],
+          "evidence": [
+            "有 MISSED 時 SCHED 不放掉，直接再排一次，回傳 false。",
+            "driver 拿到 false，把剛打開的中斷再關回去。"
+          ]
+        }
+      ],
+      "reteach": "想像你準備睡覺前去收信。先把門鈴打開，再走到信箱看最後一眼，這樣不管信是在開門鈴之前或之後送到，都不會漏掉。如果順序相反，看完信箱、還沒開門鈴時送到的信，就沒有人知道。比喻到這裡為止：這裡還有一個 SCHED 所有權，所以比門鈴多一種要處理的空檔。",
+      "deeper": {
+        "q": "為什麼 virtio_net 在 `napi_enable()` 之後，還要主動排程一次？",
+        "a": "因為 enable 之前就填好的封包，不會再有中斷通知。主動排一次，就等於開通知之後再檢查一次。"
+      }
+    },
+    {
+      "n": 4,
+      "title": "讓開關佇列時不和輪詢打架",
+      "probe": {
+        "id": "s4-probe",
+        "q": "你要關閉網卡介面，已經把裝置中斷關掉了。這時能確定不會再有輪詢了嗎？",
+        "options": [
+          {
+            "text": "不能，可能早就排好，或正在跑",
+            "level": "solid",
+            "reply": "對，兩種都要處理。往下看它怎麼重用第一節的那個 bit。"
+          },
+          {
+            "text": "不能，中斷處理可能還沒結束",
+            "level": "partial",
+            "reply": "這確實要考慮。往下想：中斷處理結束之後，它排好的工作跑完了嗎？"
+          },
+          {
+            "text": "能，沒有中斷就沒有人叫輪詢",
+            "level": "misconception",
+            "reply": "新的輪詢確實少了來源。再想一下：關中斷之前就排好的那一次呢？"
+          },
+          {
+            "text": "不確定",
+            "level": "unsure",
+            "reply": "先回想第一節：中斷進來之後，輪詢是馬上在中斷裡跑，還是排到後面？"
+          }
+        ],
+        "evidence": [
+          "poll 可能正在另一顆 CPU 上跑，softirq 也可能才剛把它排上。"
+        ]
+      },
+      "confirm": [
+        {
+          "id": "s4-c1",
+          "q": "`napi_disable()` 已經回來，還沒有人重新啟用。這時裝置又來一次中斷，呼叫 `napi_schedule_prep()`。會發生什麼事？",
+          "options": [
+            {
+              "text": "回傳 true，poll 進去後看到停用再離開",
+              "misconception": "以為停用的檢查寫在 poll 裡",
+              "why": "攔截發生在排程這一步。poll 如果真的被叫到，ring 可能已經釋放了。"
+            },
+            {
+              "text": "回傳 false，因為所有權被占著不放",
+              "correct": true,
+              "why": "`napi_disable()` 自己把 SCHED 占住才回來。別人搶不到，poll 就不會被叫。"
+            },
+            {
+              "text": "先睡著，等到有人呼叫 `napi_enable()`",
+              "misconception": "把 disable 的等待套到排程這一邊",
+              "why": "會睡的是 `napi_disable()`。排程的人可能在中斷裡，不能睡。"
+            },
+            {
+              "text": "回傳 true，因為 poll 已經放掉所有權",
+              "misconception": "以為停用之後所有權是空著的",
+              "why": "poll 確實放手了，但 `napi_disable()` 馬上把它占住，沒有留給別人。"
+            }
+          ],
+          "evidence": [
+            "再睡著等現在的擁有者放手，然後自己把 SCHED 占住。回來時保證 poll 沒在跑、也不會再跑。"
+          ]
+        },
+        {
+          "id": "s4-c2",
+          "q": "有個 driver 剛用 `netif_napi_add()` 註冊好 napi，忘了呼叫 `napi_enable()`，就打開了裝置中斷。封包到了，中斷處理呼叫排程。結果是什麼？",
+          "options": [
+            {
+              "text": "poll 被叫到，照常把封包收上來",
+              "misconception": "以為註冊完就可以開始輪詢",
+              "why": "註冊只是登記。還沒啟用之前，沒有人排得上它。"
+            },
+            {
+              "text": "poll 被叫一次，收完之後就停住",
+              "misconception": "以為沒有啟用只會影響收尾",
+              "why": "一次都不會。問題出在搶所有權那一步，不是收尾那一步。"
+            },
+            {
+              "text": "排程函式發現還沒啟用，會自動啟用它",
+              "misconception": "以為排程會順便完成啟用",
+              "why": "排程函式只搶所有權，不會改變啟用狀態。"
+            },
+            {
+              "text": "poll 不會被叫，SCHED 註冊時就設著",
+              "correct": true,
+              "why": "註冊時就把 SCHED 設成 1，所以排程的人搶不到。要等 `napi_enable()` 清掉它。"
+            }
+          ],
+          "evidence": [
+            "一個 napi 剛註冊時，SCHED 就是設著的，所以沒有人排得上它",
+            "napi_enable() 清掉它，佇列才開始運作。"
+          ]
+        }
+      ],
+      "reteach": "想像一間只有一把鑰匙的機房。要整修時，你不必另外裝鎖，只要等裡面的人出來，把鑰匙拿走放進自己口袋。之後誰來都進不去，直到你把鑰匙掛回去。比喻到這裡為止：真實的人可能會在門口等鑰匙，這裡搶不到的人會直接離開。",
+      "deeper": {
+        "q": "為什麼不能在持有 spinlock 時呼叫 `napi_disable()`？",
+        "a": "因為它會睡著等目前的擁有者放手，開頭就有 `might_sleep()`。持有 spinlock 或在中斷裡都不能睡。"
+      }
+    },
+    {
+      "n": 5,
+      "title": "讓高流量時中斷自然變少",
+      "probe": {
+        "id": "s5-probe",
+        "q": "有人提議：讓網卡湊滿 16 個封包，才發一次中斷。流量很低的時候，你覺得會有什麼問題？",
+        "options": [
+          {
+            "text": "沒有問題，中斷越少越好",
+            "level": "misconception",
+            "reply": "中斷少確實省 CPU。想一下：如果只來了一個封包，它什麼時候才會被處理？"
+          },
+          {
+            "text": "要多準備緩衝區，放等待中的封包",
+            "level": "partial",
+            "reply": "這也是成本。再想一下：對正在等回應的人來說，更明顯的影響是什麼？"
+          },
+          {
+            "text": "先到的封包要等很久才被處理",
+            "level": "solid",
+            "reply": "對。往下讀時留意：NAPI 不湊批次，那批次從哪裡來？"
+          },
+          {
+            "text": "不確定",
+            "level": "unsure",
+            "reply": "先想一下：公車坐滿才開，第一位上車的乘客會怎樣？"
+          }
+        ],
+        "evidence": [
+          "流量低時，每次只收到一個，立刻開中斷，延遲不增加。"
+        ]
+      },
+      "confirm": [
+        {
+          "id": "s5-c1",
+          "q": "封包每 1000 微秒到一個。從中斷進來、收完到重新開中斷，每次只要 50 微秒。沒有設定延後開中斷。連續到 8 個封包，大約有幾次收包中斷？",
+          "options": [
+            {
+              "text": "1 次",
+              "misconception": "以為 NAPI 開始輪詢後就不再用中斷",
+              "why": "這裡每次收完，佇列就空了，中斷也開回來了。下一個封包還要很久才到，要靠新的中斷叫人。"
+            },
+            {
+              "text": "8 次",
+              "correct": true,
+              "why": "每個封包到達時，前一個早就處理完，中斷也開回來了，所以各自引發一次。"
+            },
+            {
+              "text": "0 次",
+              "misconception": "以為 NAPI 完全不用中斷",
+              "why": "輪詢要有人叫才會開始。佇列閒著時，靠的就是中斷。"
+            },
+            {
+              "text": "2 次",
+              "misconception": "以為 NAPI 會固定把幾個封包併成一次",
+              "why": "沒有任何地方在湊四個一批。到達時中斷開著，就會通知一次。"
+            }
+          ],
+          "evidence": [
+            "流量低時，每次只收到一個，立刻開中斷，延遲不增加。"
+          ]
+        },
+        {
+          "id": "s5-c2",
+          "q": "封包一個接一個，到得比 driver 收得快。從第一個封包的中斷開始，連續 1000 個到完之前，佇列都沒有收空過。這段期間大約有幾次收包中斷？",
+          "options": [
+            {
+              "text": "1000 次",
+              "misconception": "以為每個封包都會引發中斷",
+              "why": "第一次中斷之後，裝置中斷就關著，要收空才會再開。"
+            },
+            {
+              "text": "約 16 次",
+              "misconception": "把輪詢的次數當成中斷的次數",
+              "why": "這是 1000 除以 64，也就是至少要輪詢的次數。收滿 64 個時會再輪詢，但不開中斷。"
+            },
+            {
+              "text": "1 次",
+              "correct": true,
+              "why": "第一次中斷把輪詢叫起來。之後一直沒收空，中斷就一直關著。"
+            },
+            {
+              "text": "0 次",
+              "misconception": "以為高流量時一開始就在輪詢",
+              "why": "要有第一次中斷，輪詢才會開始。"
+            }
+          ],
+          "evidence": [
+            "流量高時，poll 還沒收完新的又到，一直留在輪詢模式。",
+            "中斷關著的那段時間到達的封包，全部由同一次 poll 收走。"
+          ]
+        }
+      ],
+      "reteach": "想像洗碗。水槽裡有碗就洗，洗完才去休息，並請人有新碗時叫你。會不會被叫，要看碗送來時你是不是正在休息。比喻到這裡為止：洗碗的人可以自己決定先等一下再洗，這裡除非另外設定，收空就會馬上開中斷。",
+      "deeper": {
+        "q": "用 napi:napi_poll 這個 tracepoint 數次數，為什麼會比收包中斷多？",
+        "a": "因為 TX 佇列也有自己的 napi。它只回收送完的緩衝區，work 永遠是 0，但每次輪詢一樣會被記下來。"
+      }
+    },
+    {
+      "n": 6,
+      "title": "讓輪詢改由排程器管理",
+      "probe": {
+        "id": "s6-probe",
+        "q": "一個優先權很高的即時任務正在跑。網卡中斷進來，接著 softirq 在同一顆 CPU 上開始輪詢。你覺得即時任務會怎樣？",
+        "options": [
+          {
+            "text": "不受影響，優先權高就不會被打斷",
+            "level": "misconception",
+            "reply": "優先權是排程器在看的。往下看 softirq 受不受它管。"
+          },
+          {
+            "text": "被打斷，要等輪詢停下來才繼續",
+            "level": "solid",
+            "reply": "對。往下讀時留意：要讓優先權管得到輪詢，得換掉什麼？"
+          },
+          {
+            "text": "只被硬中斷打斷一下，輪詢會等它",
+            "level": "partial",
+            "reply": "硬中斷確實會打斷它。再想一下：softirq 什麼時候開始跑，會先問排程器嗎？"
+          },
+          {
+            "text": "不確定",
+            "level": "unsure",
+            "reply": "先回想第二節：softirq 歸不歸排程器管？"
+          }
+        ],
+        "evidence": [
+          "即時任務會被它插隊，多個忙碌佇列又可能全擠在同一顆 CPU。",
+          "softirq 多半在誰被中斷就在誰身上跑，排程器看不見"
+        ]
+      },
+      "confirm": [
+        {
+          "id": "s6-c1",
+          "q": "對某張網卡的 threaded 檔案寫 1 之後，這張網卡的輪詢有什麼改變？",
+          "options": [
+            {
+              "text": "driver 換成另一個給 thread 用的 poll 函式",
+              "misconception": "以為換了執行的地方就要換函式",
+              "why": "呼叫的還是同一個 `__napi_poll()`，它再去叫 driver 原本的 poll。"
+            },
+            {
+              "text": "改在中斷處理裡直接收完，省掉排程",
+              "misconception": "把 threaded 模式當成不再延後處理",
+              "why": "中斷還是只負責叫人。只是叫的對象不同了。"
+            },
+            {
+              "text": "仍然在 softirq 裡跑，只是由多顆 CPU 分攤",
+              "misconception": "以為 threaded 只是讓 softirq 平行執行",
+              "why": "threaded 模式不再舉起 softirq，改成叫醒 thread。"
+            },
+            {
+              "text": "同一個 poll 函式，改由專屬的 kthread 呼叫",
+              "correct": true,
+              "why": "每個 napi 得到自己的 kthread。排程器看得到它，就能設優先權、綁 CPU、計算時間。"
+            }
+          ],
+          "evidence": [
+            "寫 1 到 /sys/class/net/eth0/threaded，每個 napi 得到自己的 kthread",
+            "呼叫的還是同一個 __napi_poll()。"
+          ]
+        },
+        {
+          "id": "s6-c2",
+          "q": "有人說：「threaded 模式的 poll 已經在一般 thread 裡跑，所以可以在 poll 裡拿 mutex，拿不到就睡。」這個想法對嗎？",
+          "options": [
+            {
+              "text": "對，thread 由排程器管理，所以可以睡",
+              "misconception": "以為在 thread 裡就一定可以睡",
+              "why": "thread 本身可以睡，但要看目前的環境。呼叫 poll 之前，外面先做了一件事。"
+            },
+            {
+              "text": "不對，呼叫 poll 時外面仍然關著 BH",
+              "correct": true,
+              "why": "呼叫 `__napi_poll()` 之前先做了 `local_bh_disable()`。driver 看到的環境和 softirq 模式一樣，不能睡。"
+            },
+            {
+              "text": "對，只要這次的 budget 還沒用完",
+              "misconception": "把 budget 當成可以占用的時間",
+              "why": "budget 只限制收幾個封包，和能不能睡沒有關係。"
+            },
+            {
+              "text": "不對，因為 kthread 都不能睡",
+              "misconception": "以為 kernel 裡的 thread 都不能睡",
+              "why": "kthread 可以睡，這條 thread 沒工作時就是睡著的。問題在呼叫 poll 的那一段。"
+            }
+          ],
+          "evidence": [
+            "外面包 local_bh_disable()，所以 driver 的 poll 看到的環境仍然是「BH 關閉」，不用改。"
+          ]
+        }
+      ],
+      "reteach": "想像同一份食譜，原本由路過廚房的人順手煮，現在請了一位專職廚師。食譜一個字都沒改，但你可以替廚師排班、指定他用哪個爐子，也算得出他花了多少時間。比喻到這裡為止：廚師只是比喻執行的 thread，廚房裡原有的規矩，換人之後要不要遵守，要回頭看程式碼。",
+      "deeper": {
+        "q": "為什麼即時任務比較怕 softirq 模式的輪詢？",
+        "a": "因為 softirq 多半在誰被中斷就在誰身上跑，排程器看不見它。即時任務會被插隊，優先權也擋不住。"
+      }
+    }
+  ]
+}
