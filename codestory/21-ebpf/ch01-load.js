@@ -100,9 +100,27 @@ P.chapter({ series, n: 1 })
     { id: 'prog', label: 'struct bpf_prog', sub: 'aux->refcnt', kind: 'mem', col: 2, row: 2 },
     { id: 'gp', label: 'RCU grace period', sub: '之後釋放', kind: 'code', col: 2, row: 3 } ],
   edges: [ { from: 'fd', to: 'prog', kind: 'data' }, { from: 'pin', to: 'prog', kind: 'data' }, { from: 'link', to: 'prog', kind: 'data' }, { from: 'prog', to: 'gp', kind: 'call', label: 'refcnt 0' } ] })
-.aside('<p><code>bpf_link</code> 是把「掛載」也做成一個有 fd 的物件。關掉 link 的 fd（而且沒有 pin）就自動 detach。沒用 link 的舊式 attach，程序結束後程式繼續掛著。<code>BPF_LINK_CREATE</code> 依 <code>prog-&gt;type</code> 分派到各子系統（<code>link_create()</code>）。<code>bpf_link_put()</code> 可能在 atomic context 被呼叫，所以用 workqueue 延後到可睡的環境。</p>', { kind: 'deep' })
+.aside('<p><code>bpf_link</code> 是把「掛載」也做成一個有 fd 的物件。關掉 link 的 fd（而且沒有 pin）就自動 detach。<code>bpf_link_put()</code> 可能在 atomic context 被呼叫，所以用 workqueue 延後到可睡的環境。</p>', { kind: 'deep' })
 .conclude('<b>手法：生命週期全部用同一個引用計數表達</b>，fd、檔案、掛載點都只是持有者。',
   { proof: '<code>lab hold</code> 載入後 pin 住再結束：GDB 看到 loader 關 fd 時 <code>__bpf_prog_put</code> 的 refcnt 是 2；<code>rm</code> 掉 pin 時是 1；進 <code>bpf_prog_put_deferred</code> 時是 0。', cite: [SYS, 'call_rcu_tasks_trace(&prog->aux->rcu, __bpf_prog_put_rcu);'] })
+
+.section('掛到掛載點，並決定誰負責拆下來', {
+  goal: '事件發生時程式會被呼叫，而且知道什麼情況它會被拆掉。',
+  problem: '載入只得到一個 fd，沒有任何事件會呼叫它。loader 當掉時，掛上去的程式該留著還是拆掉？' })
+.p('較新的做法是 <code>BPF_LINK_CREATE</code>：掛載本身變成一個有 fd 的物件 <code>bpf_link</code>。核心依 program type 分派：')
+.code({ file: SYS, fn: 'static int link_create(union bpf_attr *attr, bpfptr_t uattr)', from: 'case BPF_PROG_TYPE_XDP:', to: 'ret = bpf_perf_link_attach(attr, prog);', title: 'link_create()（節錄）',
+  focus: { x: 'ret = bpf_xdp_link_attach(attr, prog);' } })
+.p('最後一個引用消失時，link 的 release 把程式從掛載點拿掉。XDP 的版本：')
+.code({ file: 'net/core/dev.c', fn: 'static void bpf_xdp_link_release(struct bpf_link *link)', focus: { d: 'WARN_ON(dev_xdp_detach_link(xdp_link->dev, NULL, xdp_link));' } })
+.p('舊式介面各自不同。有些也跟著某個 fd 走，有些掛上去就獨立存在：')
+.fig({ type: 'table', id: 'att', title: '掛載方式與生命週期', cols: ['方式', '什麼時候拆下'], rows: [
+    { cells: ['<code>bpf_link</code>', 'link 的最後一個引用消失（關 fd，且沒有 pin）'], cls: 'ok' },
+    { cells: ['<code>SO_ATTACH_BPF</code>（socket filter）', 'socket 關閉'] },
+    { cells: ['<code>PERF_EVENT_IOC_SET_BPF</code>（perf event）', 'perf event 的 fd 關閉'] },
+    { cells: ['<code>BPF_PROG_ATTACH</code>（cgroup 等）、netlink 掛 XDP 或 tc', '明確 detach，或掛載目標消失；loader 結束不影響'], cls: 'bad' } ],
+  caption: '中間兩列的 fd 在程序結束時會被關閉。沒有別的程序持有同一個 socket 或 event 時，也會拆下。' })
+.conclude('<b>手法：把「掛著」也做成一個可引用計數的物件</b>，程序死掉時核心自動收拾；要留下就 pin。',
+  { proof: '未確認：本章 lab 只量了 pin，沒有量 attach。掛一個 XDP link 後結束 loader，用 <code>bpftool link</code> 查即可確認。', cite: [[SYS, 'static int link_create(union bpf_attr *attr, bpfptr_t uattr)'], ['kernel/events/core.c', 'perf_event_free_bpf_prog(event);', 5907]] })
 
 .verify('<p><code>apps/ch21-lab/run.sh core</code> 與 <code>run.sh life</code> 的輸出（節錄）：</p><pre>prog \'read_pid\': relo #0: patched insn #1 (LDX/ST/STX) off 4 -&gt; 1660\n==&gt; core.bpf.o read_pid: 載入成功\n已 pin 到 /sys/fs/bpf/count\n--- loader 已結束，pin 還在\n61: xdp  name count  tag 97f5644f5ac7c461  gpl\n--- 刪掉 pin 之後\n(空白代表已釋放)</pre><p>GDB 量測 <code>verify/run.sh ch21-life-b3</code>：</p><pre>ch21 new_fd: name=count len=19 jited=1 jited_len=184 refcnt=1\nch21 __bpf_prog_put refcnt=2  ... bpf_prog_release\nch21 __bpf_prog_put refcnt=1  ... bpf_any_put &lt;- bpf_destroy_inode\nch21 bpf_prog_put_deferred refcnt=0</pre><p>對照目標：指令在載入前被改成這顆核心的偏移；核心收下它；它在最後一個持有者放手後才消失。</p>')
 .next('程式交進去了，但核心還沒信任它。下回看 verifier 怎麼在不執行的情況下證明每一次記憶體存取都在範圍內。')

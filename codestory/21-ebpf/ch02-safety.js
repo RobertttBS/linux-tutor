@@ -57,7 +57,7 @@ P.chapter({ series, n: 2 })
 .code({ walk: W, file: V, fn: 'static bool try_match_pkt_pointers(const struct bpf_insn *insn,', from: 'case BPF_JGT:', to: 'mark_pkt_end(this_branch, insn->src_reg, false);', toNear: 18760,
   title: 'try_match_pkt_pointers() 的 JGT 分支（節錄）',
   focus: { f: 'find_good_pkt_pointers(this_branch, dst_reg,', m: 'mark_pkt_end(other_branch, insn->dst_reg, true);' } })
-.p('<code>JGT</code> 成立代表 <code>data+14 &gt; data_end</code>，跳到丟包那邊。所以「好消息」屬於<b>沒跳</b>的那邊。接著看它怎麼記：')
+.p('<code>JGT</code> 成立代表 <code>data+14 &gt; data_end</code>，跳到丟包那邊。所以「好消息」屬於<b>沒跳</b>的那邊。跳走的那邊也記一件事：<code>mark_pkt_end()</code> 把<b>被比較的那個指標</b>（這裡是 <code>r3</code>）的 <code>range</code> 設成 <code>BEYOND_PKT_END</code>，表示它超過封包結尾。之後再比同一個指標，verifier 能直接判定結果。同 id 的其他指標不受影響。接著看「沒跳」那邊怎麼記：')
 .code({ file: V, fn: 'static void find_good_pkt_pointers(struct bpf_verifier_state *vstate,', from: 'if (reg_umax(dst_reg) == 0 && range_right_open)', to: 'reg->range = max(reg->range, new_range);',
   skip: [['/* Examples for register markings:', 'bpf_for_each_reg_in_vstate(vstate, state, reg, ({']],
   focus: { o: 'if (reg_umax(dst_reg) > MAX_PACKET_OFF)', n: 'new_range = reg_umax(dst_reg);', p: 'new_range++;', a: 'reg->range = max(reg->range, new_range);' }, title: 'find_good_pkt_pointers()（節錄）' })

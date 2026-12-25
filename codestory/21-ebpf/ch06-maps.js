@@ -33,7 +33,8 @@ P.chapter({ series, n: 6 })
 .p('元素建立時全部存在，不能刪除。所以指標永遠有效，第 2 回的「常數 key 免 NULL 檢查」才成立。<code>&amp; index_mask</code> 和第 5 回一樣是防推測執行。')
 .p('統計常用 per-CPU 版本。每顆 CPU 一份，回傳自己那份：')
 .code({ file: AM, fn: 'static void *percpu_array_map_lookup_elem(struct bpf_map *map, void *key)', focus: { t: 'return this_cpu_ptr(array->pptrs[index & array->index_mask]);' } })
-.p('BPF 程式執行時不會換 CPU（<code>bpf_prog_run()</code> 開頭有 <code>cant_migrate()</code>），所以拿到的是自己的格子。<code>*v += 1</code> 不需要原子操作。同一顆 CPU 上的中斷仍可能插進來跑另一支用同一個 map 的程式，這種情況還是要原子操作。user space 讀它時拿到一個陣列，一顆 CPU 一格，自己加總。')
+.p('BPF 程式執行時不會換 CPU（<code>bpf_prog_run()</code> 開頭有 <code>cant_migrate()</code>），所以拿到的是自己那顆 CPU 的格子。但<b>不會換 CPU 不等於不會被插隊</b>。B3 是 <code>CONFIG_PREEMPT=y</code>。在 process context 跑的程式（例如 cgroup 掛載點只用 <code>rcu_read_lock_dont_migrate()</code>，以及 sleepable 程式）可以被搶占。另一個 task 在同一顆 CPU 跑同一支程式，<code>*v += 1</code> 的讀改寫就可能互相蓋掉。中斷裡的程式用同一個 map 也一樣。')
+.p('所以只有確定同一顆 CPU 上沒有人能插進這段讀改寫時，才用普通的 <code>+=</code>。不確定、可搶占或 sleepable 時，用 <code>__sync_fetch_and_add()</code>。格子仍是每顆 CPU 一份，原子操作幾乎沒有跨 CPU 爭用。user space 讀它時拿到一個陣列，一顆 CPU 一格，自己加總。')
 .conclude('<b>手法：讀多寫多的計數器用 per-CPU，讀的時候才彙總</b>（Ch10 的 per-CPU）。',
   { proof: '<code>run.sh maps</code>：執行 3 次後 <code>percpu cpu0=3</code>、<code>cpu1=0</code>。', cite: ['include/linux/filter.h', 'cant_migrate();', 796] })
 
@@ -51,17 +52,18 @@ P.chapter({ series, n: 6 })
   { proof: '原始碼。需要併發刪除才會觸發 <code>goto again</code>，本章未實測。', cite: [HT, 'WARN_ON_ONCE(!bpf_rcu_lock_held());', 883] })
 
 .section('更新時換一個新元素，不原地改', {
-  goal: '讀者看到的一定是完整的舊值或完整的新值。',
-  problem: '原地覆寫 value 時，同時在讀的 CPU 可能看到一半舊一半新。' })
+  goal: '更新途中，查找這個 key 的人一直找得到元素。',
+  problem: '先拿掉舊元素再插新的，中間查找會落空。原地覆寫 value 則讓讀者看到寫到一半的內容。' })
 .code({ file: HT, fn: 'static long htab_map_update_elem(struct bpf_map *map, void *key, void *value,', from: 'ret = htab_lock_bucket(b, &flags);', to: 'htab_unlock_bucket(b, flags);', toNear: 1470,
   skip: [['if (unlikely(l_old && (map_flags & BPF_F_LOCK))) {', 'l_new = alloc_htab_elem(htab, key, value, key_size, hash, false, false,']], title: 'htab_map_update_elem()（節錄）',
   focus: { lk: 'ret = htab_lock_bucket(b, &flags);', add: 'hlist_nulls_add_head_rcu(&l_new->hash_node, head);', del: 'hlist_nulls_del_rcu(&l_old->hash_node);' } })
-.p('這是一般 hash map 的路徑。也有原地改的例外：per-CPU hash 更新既有 key、<code>BPF_F_LOCK</code>、array map。那些情況下併發讀者可能讀到寫到一半的值。順序是：先把新元素插在頭，再拿掉舊的。任何時刻走這條鏈的讀者都找得到其中一個。寫端之間靠 per-bucket 的 <code>rqspinlock</code>。')
+.p('順序是：先把新元素插在頭，再拿掉舊的。走這條鏈的查找找得到其中一個。寫端之間靠 per-bucket 的 <code>rqspinlock</code>。')
+.p('<b>但這不是 RCU 更新，不保證讀者看到完整的值。</b>預配置的 map 裡，換下來的舊元素放進本 CPU 的 <code>extra_elems</code>，下一次更新<b>立刻</b>拿來重寫，沒有等 grace period。手上還握著舊指標的讀者，可能讀到寫到一半的另一筆資料。per-CPU hash 更新既有 key、<code>BPF_F_LOCK</code>、array map 則直接原地改。value 需要一致時，用 <code>bpf_spin_lock</code> 加 <code>BPF_F_LOCK</code>，或自己放序號核對。')
 .p('<code>rqspinlock</code> 是可能<b>失敗</b>的鎖：偵測到死鎖或逾時就回錯誤。BPF 程式可以跑在任何地方，包括正持有同一把鎖的路徑上。所以呼叫端要處理 <code>bpf_map_update_elem()</code> 的錯誤。')
 .p('元素從哪裡來？預設是建立 map 時<b>預先配置</b>好的。更新既有 key 時用 per-CPU 的備用元素，不必碰 freelist。下面是配置端：')
 .code({ file: HT, fn: 'static struct htab_elem *alloc_htab_elem(struct bpf_htab *htab, void *key,', from: 'if (prealloc) {', to: 'bpf_map_inc_elem_count(&htab->map);', title: 'alloc_htab_elem()（節錄：預配置）',
   focus: { ex: 'pl_new = this_cpu_ptr(htab->extra_elems);', pop: 'l = __pcpu_freelist_pop(&htab->freelist);', full: 'return ERR_PTR(-E2BIG);' } })
-.conclude('<b>手法：寫端用「先加新、再拿舊」換掉節點</b>（Ch10 的 RCU 更新），且容量上限在建立時就定死。',
+.conclude('<b>手法：「先加新、再拿舊」保住查找不落空</b>。元素立即重用，所以值的一致性要另外處理；容量上限在建立時就定死。',
   { proof: 'GDB <code>verify/run.sh ch21-maps-b3</code>：<code>n_buckets=64 elem_size=32 max_entries=64 ... prealloc=1</code>。', cite: [HT, 'WRITE_ONCE(*this_cpu_ptr(htab->extra_elems), l_old);'] })
 
 .section('認清刪除後指標的保證很弱', {

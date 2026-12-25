@@ -95,3 +95,16 @@ int branches_free(struct xdp_md *ctx)
 	STEP(0) STEP(1) STEP(2) STEP(3) STEP(4) STEP(5) STEP(6) STEP(7)
 	return acc & 3;
 }
+
+/* 回 3：比較複製品 r2，看原本的 r0 有沒有一起收窄。r3 = r0 只是讓 log 印出 r0。 */
+SEC("xdp")
+__attribute__((naked)) int linked_mov(void)
+{
+	asm volatile("call 7; r2 = r0; if r2 < 16 goto +2; r0 = 2; exit; r3 = r0; r0 = 2; exit;" ::: "r0", "r1", "r2", "r3", "r4", "r5");
+}
+
+SEC("xdp")
+__attribute__((naked)) int linked_and(void)
+{
+	asm volatile("call 7; r2 = r0; r2 &= 1; if r2 == 0 goto +2; r0 = 2; exit; r3 = r0; r0 = 2; exit;" ::: "r0", "r1", "r2", "r3", "r4", "r5");
+}

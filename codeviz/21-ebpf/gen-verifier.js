@@ -98,7 +98,7 @@ st('push', '<code>if r3 &gt; r2</code>。結果載入時不知道，兩邊都要
 s.readable = 14; s.regs.R1 = { t: 'pkt', r: 14 }; s.regs.R3 = { t: 'pkt', r: 14, imm: 14 };
 st('range', '在不成立的那一邊，<code>data+14 &lt;= data_end</code>。所有同 <code>id</code> 的封包指標把 <code>range</code> 提高到 14：<code>R1</code> 和 <code>R3</code> 都是。', { short: '5 range=14',
   simple: '比較過之後，前 14 個 byte 讀得到。', h: { links: ['upd'], w: ['R1', 'R3'] },
-  deep: '跳走的那一邊拿不到這個知識，它的 <code>range</code> 仍是 0。' });
+  deep: '跳走的那一邊沒有可讀長度：<code>R1</code> 的 <code>range</code> 仍是 0。<code>mark_pkt_end()</code> 另把比較用的 <code>R3</code> 標成 <code>BEYOND_PKT_END</code>。', cite: [F, 'mark_pkt_end(other_branch, insn->dst_reg, true);', 18757] });
 visit(6);
 st('pkt', '讀 <code>r1 + 12</code>。<code>R1</code> 是封包指標，走 <code>check_packet_access()</code>。', { short: '6 存取檢查',
   simple: '要讀第 13 個 byte，先查可讀長度。', h: { links: ['read'], byte: 12, focus: ['cur.R1'] } });
@@ -123,8 +123,8 @@ let b = s.todo.pop(); s.regs = { ...b.regs, R1: { t: 'scalar', v: '0..255' } }; 
 st('safe', '取出「8 跳到 10」。這裡 <code>R0=2</code>，存下的是 <code>R0=3</code>。XDP 不限制回傳值範圍，<code>R0</code> 沒有被標成精確；<code>R1</code>～<code>R3</code> 之後不再讀。所以舊狀態蓋得住它：<code>from 8 to 10: safe</code>。', { short: '第二條 safe',
   simple: '第二條路和走過的一樣安全，不用再走。', h: { links: ['look'], focus: ['seen', 'todo'] },
   cite: ['kernel/bpf/states.c', 'if (!rold->precise && exact == NOT_EXACT)'] });
-b = s.todo.pop(); s.regs = { ...b.regs, R3: { t: 'pkt', r: 0, imm: 14 }, R1: { t: 'pkt', r: 0 } }; s.readable = 0; visit(10);
-st('safe', '取出「5 跳到 10」。這邊沒有學到長度，<code>range</code> 是 0；但它只回傳，不讀封包。一樣 <code>safe</code>。總共 <code>processed 13 insns</code>。', { short: '第三條 safe',
+b = s.todo.pop(); s.regs = { ...b.regs, R3: { t: 'pkt', r: 'BEYOND_PKT_END', imm: 14 }, R1: { t: 'pkt', r: 0 } }; s.readable = 0; visit(10);
+st('safe', '取出「5 跳到 10」。這邊沒有學到可讀長度：<code>R1</code> 的 <code>range</code> 是 0，<code>R3</code> 是 <code>BEYOND_PKT_END</code>。但它只回傳，不讀封包。一樣 <code>safe</code>。總共 <code>processed 13 insns</code>。', { short: '第三條 safe',
   simple: '封包太短的那條路不讀任何東西，也安全。', h: { links: ['look'], focus: ['seen', 'todo'] } });
 
 reset(NO);

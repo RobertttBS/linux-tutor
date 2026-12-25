@@ -46,10 +46,14 @@ P.chapter({ series, n: 3 })
 
 .section('讓值相同的暫存器一起收窄', {
   goal: '比較了複製品，原本那個暫存器也知道結果。',
-  problem: '編譯器常把值複製一份再比：<code>r2 = r0; r2 &amp;= 1; if r2 == 0</code>，或先把索引搬到另一個暫存器做檢查、用原本那個做存取。只收窄被比較的那一個，安全的程式會被拒絕。' })
-.p('純量賦值時，verifier 讓兩邊共用同一個 <code>id</code>。log 裡的 <code>R0=scalar(id=1) R2=scalar(id=1)</code> 就是這個。比較其中一個之後，把新範圍抄給同 id 的其他成員：')
+  problem: '編譯器常把索引搬到另一個暫存器做檢查：<code>r2 = r0; if r2 &lt; 16</code>，之後卻用原本的 <code>r0</code> 做存取。只收窄被比較的那一個，安全的程式會被拒絕。' })
+.p('64 bit 的暫存器複製（<code>mov</code>）時，verifier 讓兩邊共用同一個 <code>id</code>。log 裡的 <code>R0=scalar(id=1) R2=scalar(id=1)</code> 就是這個。比較其中一個之後，把新範圍抄給同 id 的其他成員：')
 .code({ file: V, fn: 'static void sync_linked_regs(struct bpf_verifier_env *env, struct bpf_verifier_state *vstate,', from: 'for (i = 0; i < linked_regs->cnt; ++i) {', to: '*reg = *known_reg;', toNear: 18921, title: 'sync_linked_regs()（節錄）',
   focus: { t: 'if (reg->type != SCALAR_VALUE || reg == known_reg)', id: 'if ((reg->id & ~BPF_ADD_CONST) != (known_reg->id & ~BPF_ADD_CONST))', cp: { has: '*reg = *known_reg;', near: 18921 } } })
+.p('連結只在「兩個值的關係仍然已知」時保留。<code>mov</code> 和加減常數保留。<code>&amp;=</code> 這類其他運算會呼叫 <code>clear_scalar_id()</code> 拆掉連結：<code>r2 = r0; r2 &amp;= 1</code> 之後比較 <code>r2</code>，<code>r0</code> 什麼也學不到。兩支小程式（<code>run.sh linked</code>）的 log：')
+.fig({ type: 'table', id: 'ml', title: '比較 r2 之後，r0 知道什麼', cols: ['程式', '比較', '另一條路上的 R0'], rows: [
+    { cells: ['<code>linked_mov</code>', '<code>r2 = r0; if r2 &lt; 16</code>', '<code>scalar(id=1,…umax=15)</code>'], cls: 'ok' },
+    { cells: ['<code>linked_and</code>', '<code>r2 = r0; r2 &amp;= 1; if r2 == 0</code>', '<code>scalar(id=1)</code>，沒有範圍'], cls: 'bad' } ] })
 .p('<code>BPF_ADD_CONST</code> 是另一個細節。<code>r2 = r1; r2 += 4</code> 之後兩者差固定值 4，仍然連著，只是抄範圍時要加上差值 <code>delta</code>。stack 上 spill 的值也在清單裡。')
 .fig({ type: 'flow', id: 'lk', title: '一次比較，兩個暫存器受益', nodes: [
     { id: 'a', label: 'r1 = scalar(id=7)', kind: 'mem', col: 1, row: 1 },
@@ -59,7 +63,7 @@ P.chapter({ series, n: 3 })
   edges: [ { from: 'b', to: 'c', kind: 'call' }, { from: 'c', to: 'd', kind: 'data' } ] })
 .aside('<p>這也影響 pruning。<code>regsafe()</code> 用 <code>check_scalar_ids()</code> 要求：舊狀態裡兩個暫存器有連結，新狀態裡對應的兩個也要有一樣的連結。否則舊路徑靠「一起收窄」才安全的推理，在新路徑上不成立。</p>', { kind: 'deep' })
 .conclude('<b>手法：追蹤「這兩個值的關係」，而不只各自的範圍。</b>',
-  { proof: '<code>branches</code> 的 log：<code>2: (bf) r2 = r0 ; R0=scalar(id=1) R2=scalar(id=1)</code>。', cite: [V, 'static void sync_linked_regs(struct bpf_verifier_env *env, struct bpf_verifier_state *vstate,', 18897] })
+  { proof: '<code>linked_mov</code>：<code>if r2 &lt; 0x10</code> 之後 <code>R0=scalar(id=1,…umax=15)</code>。<code>linked_and</code>：<code>r2 &amp;= 1</code> 之後 <code>R2</code> 沒有 <code>id</code>。', cite: [V, 'static void sync_linked_regs(struct bpf_verifier_env *env, struct bpf_verifier_state *vstate,', 18897] })
 
 .section('走到看過的地方就停下來', {
   goal: '同一個程式位置，若現在的狀態比已經證明安全的狀態「更嚴格」，就不必再走。',
@@ -112,6 +116,16 @@ P.chapter({ series, n: 3 })
 .aside('<p>backtrack 註解有一個微妙處：precise 標記只在「已經存檔的舊狀態」上有意義。目前狀態隨時可能被丟掉，所以在它身上不記。存檔前還會主動把繼承來的 precise 清掉（<code>mark_all_scalars_imprecise</code>），讓舊狀態更寬、更容易命中。子路徑需要時，回溯會再補上。</p>', { kind: 'deep' })
 .conclude('<b>手法：延後決定「哪些細節重要」。</b>先用最寬的假設，被實際用到時才回頭收緊。',
   { proof: '<code>run.sh loop</code>：60、276、322。', cite: [BT, 'if (!env->bpf_capable)', 858] })
+
+.section('分清三個常混在一起的機制', {
+  goal: '看到 log 或被拒絕時，知道是哪一個在起作用。',
+  problem: 'precise、linked id、pruning 都和「純量」有關，名字又常一起出現。' })
+.fig({ type: 'table', id: 'cmp', title: 'precise、linked id、pruning', cols: ['', '回答什麼問題', '何時動作', 'log 裡的樣子', '影響'], rows: [
+    { cells: ['<b>linked id</b>', '哪些暫存器的值有已知關係', '模擬時往前：mov、加減常數建立連結，比較時同步', '<code>scalar(id=1)</code>', '讓範圍變窄，安全程式才過得了'] },
+    { cells: ['<b>precise</b>', '哪些純量的值影響過安全判斷', '模擬後往回：用到值時回溯父狀態', '<code>mark_precise:</code>、<code>R1=P5</code>', '比較時必須比範圍，合併變少'] },
+    { cells: ['<b>pruning</b>', '現在的狀態是否被舊狀態涵蓋', '走到修剪點時', '<code>safe</code>', '省掉路徑；上面兩者決定它多容易成功'] } ] })
+.conclude('linked id 傳遞知識，precise 決定哪些知識算數，pruning 依此決定能不能停。',
+  { proof: '<code>run.sh linked</code> 和 <code>run.sh loop</code> 的輸出。', cite: [ST, 'if (!rold->precise && exact == NOT_EXACT)'] })
 
 .verify('<p><code>apps/ch21-lab/run.sh loop</code> 的分支部分：</p><pre>processed 276 insns ... total_states 30   branches\nprocessed 322 insns ... total_states 32   branches_precise\nprocessed 60 insns  ... total_states 6    branches_free</pre><p>對照目標：8 個分支沒有走 256 次。改 <code>acc</code> 的用途，處理量跟著變。</p>')
 .next('分支會合，狀態可以比。迴圈不一樣：同一條指令會以「稍微不同」的狀態一再出現。下回看 verifier 怎麼判斷它會不會結束。')

@@ -24,6 +24,7 @@ T.anchors({
   live: ['bc', 24220, 'ret = bpf_compute_live_registers(env);'],
   main: ['bc', 24241, 'ret = do_check_main(env);'],
   loop: ['dc', 20815, 'err = do_check_insn(env, &do_print_state);'],
+  prune: ['dc', 20723, 'err = bpf_is_state_visited(env, env->insn_idx);'],
   depth: ['bc', 24261, 'ret = check_max_stack_depth(env);'],
   ctx: ['bc', 24281, 'ret = bpf_convert_ctx_accesses(env);'],
   misc: ['bc', 24284, 'ret = bpf_do_misc_fixups(env);'],
@@ -48,9 +49,11 @@ st('res', 2, '解析 map fd、子程式和 kfunc。map fd 換成核心位址。'
 st('cfg', 2, '檢查控制流：跳躍落在程式內、沒有走不到的指令。', { short: '控制流', simple: '先確認流程圖是完好的。', links: ['read'], v: { ver: '檢查控制流' } });
 st('live', 2, '靜態分析每條指令之後哪些暫存器還會被讀，供 pruning 用。', { short: '靜態分析', simple: '先算出哪些值以後用不到。', links: ['read'], v: { ver: 'liveness' } });
 st('main', 2, '開始逐路徑模擬。', { short: '開始模擬', simple: '照每一條路走一遍，但只記「是什麼」。', links: ['upd'], v: { ver: '模擬', 'cur.R1': 'ctx', todo: '空', seen: '無' } });
-st('loop', 2, '每條指令更新暫存器型別與範圍；分支排進堆疊；會合點比對舊狀態。', { short: '逐指令',
+st('loop', 2, '每條指令更新暫存器型別與範圍；分支排進堆疊。', { short: '逐指令',
   simple: '每一步都更新對暫存器的認識，認不出安全就拒絕。', links: ['upd'], v: { 'cur.R1': 'pkt(r=14)' },
   drill: { page: 'verifier.html', short: '開始', label: '逐條走一支 XDP 程式' } });
+st('prune', 2, '走到修剪點（跳躍目標等）先比對存過的舊狀態。被舊狀態涵蓋就不再往下走。', { short: '比對舊狀態',
+  simple: '走過的情況就不重走。', links: ['look'], v: { seen: '舊狀態' } });
 st('depth', 2, '沿呼叫圖加總 stack 深度，和上限比較。', { short: 'stack 深度', simple: '確認堆疊用量有上限。', focus: ['ver'], v: { ver: '檢查 stack' } });
 T.phase('③ 改寫與翻譯');
 st('ctx', 3, '改寫 context 存取：虛擬欄位換成核心結構的欄位。', { short: 'ctx 改寫', simple: '把假的欄位換成真的。', links: ['go'], v: { rew: 'ctx 改寫' } });

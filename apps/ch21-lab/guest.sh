@@ -34,6 +34,11 @@ if want brv; then
 	echo "--- precise"
 	./lab load loop.bpf.o branches_precise 2 | sed -n '/^0: R1=ctx/,$p' | grep -E '^([0-9]+:|from|processed|==>|mark_precise)' | head -120
 fi
+if want linked; then
+	for p in linked_mov linked_and; do
+		echo "--- $p"; ./lab load loop.bpf.o $p 2 | grep -E '^([0-9]+:|from|processed|==>)'
+	done
+fi
 if want safe; then
 	for p in branches branches_precise; do
 		echo "--- $p"; ./lab load loop.bpf.o $p 2 | grep -E 'safe$|^from .*safe|processed' 

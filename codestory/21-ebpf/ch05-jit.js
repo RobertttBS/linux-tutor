@@ -77,13 +77,13 @@ P.chapter({ series, n: 5 })
 .section('讓機器碼像一般核心函式一樣被呼叫', {
   goal: '進出 BPF 程式不破壞核心的呼叫慣例，也能被追蹤和串接。',
   problem: 'BPF 的暫存器對到 callee-saved 暫存器，核心的呼叫者期望它們不變。freplace 之類的功能還要在程式入口動手腳。' })
-.p('prologue 做的事依序是：kCFI 雜湊、BTI 標記、保留一個 <code>nop</code>、簽 LR、存 FP/LR 和用到的 callee-saved 暫存器、配置 BPF stack。')
+.p('prologue 做的事依序是：kCFI 雜湊、BTI 標記、保留一個 <code>nop</code>、簽 LR、存 FP/LR 和用到的 callee-saved 暫存器、配置 BPF stack。前兩項看組態：<code>CONFIG_CFI</code> 和 <code>CONFIG_ARM64_BTI_KERNEL</code> 開了才會發出指令。B3 兩個都沒開，只有 <code>CONFIG_ARM64_PTR_AUTH_KERNEL=y</code>，所以 dump 裡看得到 PAC，看不到 <code>bti</code>。')
 .code({ file: JIT, fn: 'static int build_prologue(struct jit_ctx *ctx, bool ebpf_from_cbpf)', from: 'emit_kcfi(is_main_prog ? cfi_bpf_hash : cfi_bpf_subprog_hash, ctx);', to: 'emit(A64_PUSH(A64_FP, A64_LR, A64_SP), ctx);',
   focus: { bti: 'emit_bti(A64_BTI_JC, ctx);', nop: 'emit(A64_NOP, ctx);', sign: 'emit(A64_PACIASP, ctx);', push: 'emit(A64_PUSH(A64_FP, A64_LR, A64_SP), ctx);' }, title: 'build_prologue()（節錄）' })
 .p('對照 <code>count</code> 的前幾條：<code>mov x9, x30</code>、<code>nop</code>、<code>paciasp</code>、<code>stp x29, x30, [sp, #-16]!</code>。<code>nop</code> 是預留的 patch 點。結尾的 <code>autiasp</code> 驗證 LR 簽章。')
 .fig({ type: 'chain', id: 'call', items: [
     { id: 'c1', fn: 'bpf_prog_run()', depth: 0 }, { id: 'c2', fn: 'bpf_prog_xxx_count  (prologue)', depth: 1, cls: 'hot' }, { id: 'c3', fn: '函式本體', depth: 2 }, { id: 'c4', fn: 'epilogue: x8 → x0, ret', depth: 1 } ] })
-.conclude('JIT 出來的程式是一個合法的 arm64 函式：有 BTI、PAC、框架指標，unwinder 走得過去。',
+.conclude('JIT 出來的程式遵守核心的函式慣例：有框架指標，保護指令（本 build 只有 PAC）跟著核心組態走。',
   { proof: 'expected 的第 0～9 條與 36～42 條。', cite: [JIT, 'emit(A64_MOV(1, A64_R(0), r0), ctx);'] })
 
 .section('讓機器碼改不動、猜不中、查得到名字', {
