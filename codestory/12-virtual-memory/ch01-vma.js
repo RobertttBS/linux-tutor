@@ -51,13 +51,14 @@ P.chapter({ series: C.series, n: 1 })
   skip: [...C.comments(VMA, 'vma = vm_area_alloc(map->mm);', 'vma_link_file(vma, action->hide_from_rmap_until_complete);', 2770), ['goto free_vma;', 'goto free_vma;', 2787, 2788]],
   title: '__mmap_new_vma()（節錄）', focus: {
     al: { has: 'vma = vm_area_alloc(map->mm);', refs: ['m-1'] }, anon: { has: 'vma_set_anonymous(vma);', refs: ['m-1'] }, rg: { has: 'vma_set_range(vma, map->addr', refs: ['m-1'] }, file: { has: 'error = __mmap_new_file_vma(map, vma);', refs: ['m-2'] }, wl: { has: 'vma_start_write(vma);', refs: ['m-3'] }, st: { has: 'vma_iter_store_new(vmi, vma);', refs: ['m-3'] } } })
-.p('整段沒有配置任何使用者頁，也沒有碰 page table。檔案映射多做一步：呼叫檔案系統的 <code>-&gt;mmap</code>，讓它填 <code>vm_ops</code>。')
+.p('整段沒有配置任何使用者頁，也沒有碰 page table。檔案映射多一個 hook，讓檔案系統或 driver 填 <code>vm_ops</code>。它有兩種。ramfs、ext4、xfs、shmem 用 <code>-&gt;mmap_prepare</code>：<code>__mmap_region()</code> 在嘗試合併、配置 VMA <b>之前</b>呼叫它，它拿到的是描述（<code>struct vm_area_desc</code>），不是 VMA。舊式的 <code>-&gt;mmap</code>（不少 driver 還在用）才是在 <code>__mmap_new_vma()</code> 裡、VMA 配好之後呼叫。一個 <code>file_operations</code> 只能提供其中一個。')
 .fig({ type: 'flow', id: 'mm3', nodes: [
     { id: 'm-1', label: '配置 VMA', sub: '填範圍、flags', col: 1, row: 1, kind: 'code' },
-    { id: 'm-2', label: '檔案系統 ->mmap', sub: '只有檔案映射', col: 2, row: 1, kind: 'hook' },
+    { id: 'm-2', label: '舊式 ->mmap', sub: '沒有 mmap_prepare 時', col: 2, row: 1, kind: 'hook' },
+    { id: 'm-0', label: '->mmap_prepare', sub: '檔案映射，配置 VMA 前', col: 1, row: 2, kind: 'hook' },
     { id: 'm-3', label: '上寫鎖，插進 mm_mt', col: 3, row: 1, kind: 'mem' },
     { id: 'm-4', label: '返回位址', sub: '還沒有任何實體頁', col: 3, row: 2, kind: 'ok' } ],
-  edges: [ { from: 'm-1', to: 'm-2', kind: 'call' }, { from: 'm-2', to: 'm-3', kind: 'pass' }, { from: 'm-3', to: 'm-4', kind: 'pass' } ] })
+  edges: [ { from: 'm-0', to: 'm-1', kind: 'pass' }, { from: 'm-1', to: 'm-2', kind: 'call' }, { from: 'm-2', to: 'm-3', kind: 'pass' }, { from: 'm-3', to: 'm-4', kind: 'pass' } ] })
 .p('量一下。程式 <code>mmap</code> 64 頁（256 KiB），然後讀 <code>/proc/self/smaps</code>，一次都不碰那塊記憶體：')
 .p('<pre>ch12 vma after mmap: [0..256 rw-p] count=1\nch12 vma rss after mmap = 0 kB, size = 256 kB</pre>')
 .p('<code>Size</code> 是 VMA 的大小。<code>Rss</code> 是 page table 裡實際映射的量。兩個數字的差，就是還沒兌現的承諾。')

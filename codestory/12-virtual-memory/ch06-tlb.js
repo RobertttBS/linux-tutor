@@ -48,7 +48,7 @@ P.chapter({ series: C.series, n: 6 })
   skip: [['if (alternative_has_cap_unlikely(ARM64_WORKAROUND_NXP_ERR050104) &&', '} else {', 588, 595]], title: '__do_flush_tlb_range()（節錄）', focus: {
     lim: { has: 'if (__flush_tlb_range_limit_excess(pages, stride)) {', refs: ['g-big'] }, all: 'flush_tlb_mm(mm);', nb: 'if (!(flags & TLBF_NOBROADCAST))', asid: 'asid = ASID(mm);' } })
 .code({ file: T, fn: 'static inline bool __flush_tlb_range_limit_excess(unsigned long pages,', focus: { l: 'return pages >= (MAX_DVM_OPS * stride) >> PAGE_SHIFT;' } })
-.p('超過一張 PTE 表的量（<code>MAX_DVM_OPS</code> = <code>PTRS_PER_PTE</code>，4 KiB 頁是 512）就改清整個 ASID。同一個函式還用旗標控制兩件事：')
+.p('門檻看硬體。有範圍失效指令（FEAT_TLBIRANGE）時，超過 <code>MAX_TLBI_RANGE_PAGES</code>（2<sup>21</sup> 頁）才改清整個 ASID。沒有時，一次最多 <code>MAX_DVM_OPS</code>（= <code>PTRS_PER_PTE</code>，4 KiB 頁是 512）個逐頁指令：<code>pages &gt;= (512 * stride) &gt;&gt; PAGE_SHIFT</code> 就清整個 ASID。B1 的 cortex-a57 屬於後者。同一個函式還用旗標控制兩件事：')
 .fig({ type: 'table', id: 'fl', cols: ['旗標', '意思', '誰用'], rows: [
     { id: 'g-walk', cells: ['TLBF_NOWALKCACHE', '只清最後一層（vale1is），保留中間層快取', '只改 PTE、沒拆表'] },
     { id: 'g-local', cells: ['TLBF_NOBROADCAST', '只清本地', '放寬權限（第 4 回）'] },
@@ -58,7 +58,7 @@ P.chapter({ series: C.series, n: 6 })
 .p('<pre>ch12 ptep_clear_flush: dsb ishst\nch12 ptep_clear_flush: tlbi vale1is, x2\nch12 ptep_clear_flush: tlbi vmalle1is\nch12 ptep_clear_flush: dsb ish\nch12 ptep_clear_flush: tlbi vale1is, x2\nch12 ptep_clear_flush: tlbi vale1is, xzr\nch12 ptep_clear_flush: dsb ish</pre>')
 .p('這是靜態反組譯，含沒被走到的分支。<code>vmalle1is</code> 是上面 erratum 的分支，後面幾行是 KPTI 的第二條和 erratum 的重送。')
 .aside('<p>範圍指令（<code>rvale1is</code>）需要 FEAT_TLBIRANGE（ARMv8.4）。cortex-a57 沒有，走逐頁那條。</p>', { kind: 'deep' })
-.conclude('<b>手法：給批次操作一個上限，超過就用比較粗但成本固定的做法。</b>', { proof: '<code>ptep_clear_flush</code> 反組譯裡有 <code>dsb ishst</code>、<code>tlbi vale1is</code>、<code>dsb ish</code>（<code>ch12-tlbi-b1</code>）。', cite: [T, 'MAX_DVM_OPS', 416] })
+.conclude('<b>手法：給批次操作一個上限（這裡依硬體能力而定），超過就用比較粗但成本固定的做法。</b>', { proof: '<code>ptep_clear_flush</code> 反組譯裡有 <code>dsb ishst</code>、<code>tlbi vale1is</code>、<code>dsb ish</code>（<code>ch12-tlbi-b1</code>）。', cite: [T, 'MAX_DVM_OPS', 416] })
 
 .section('先失效再釋放頁', {
   goal: '一張頁在任何 CPU 還可能透過舊翻譯碰到它之前，不會被重新配置。',
@@ -94,7 +94,7 @@ P.chapter({ series: C.series, n: 6 })
     { id: 'b-sync', cells: ['批次末', 'dsb ish', '—', '之後才釋放頁'] } ] })
 .p('<code>mm-&gt;tlb_flush_batch_pending</code> 和 <code>_flushed</code> 兩個計數器，只在兩者不等時才多做一次 <code>flush_tlb_mm</code>。')
 .aside('<p>髒頁多一步：寫回開始前要先 <code>try_to_unmap_flush_dirty()</code>，否則舊的可寫翻譯可能在 I/O 進行時改內容。</p>', { kind: 'deep' })
-.conclude('<b>手法：把「發出」和「等完成」拆開，多個操作共用一次等待</b>；同時明確列出誰必須在窗口內強制同步。', { proof: '反查實驗的 function tracer 量到 <code>try_to_unmap_flush</code> 被呼叫 44 次、<code>try_to_unmap_one</code> 47 次（同一次回收，每次執行不同）。TLBI 和 DSB 的次數未確認：在 QEMU 以 <code>-d in_asm</code> 或實機 PMU 量。', cite: [R, 'Reclaim unmaps pages under the PTL but do not flush the TLB prior to'] })
+.conclude('<b>手法：把「發出」和「等完成」拆開，多個操作共用一次等待</b>；同時明確列出誰必須在窗口內強制同步。', { proof: '依據是原始碼：<code>arch_tlbbatch_add_pending()</code> 帶 <code>TLBF_NOSYNC</code>，<code>dsb</code> 在 <code>arch_tlbbatch_flush()</code>。實際合併了幾次未確認：在實機用 PMU，或在 QEMU 對這兩個位置計數 TLBI 和 DSB。', cite: [R, 'Reclaim unmaps pages under the PTL but do not flush the TLB prior to'] })
 
 .verify('<p><code>tools/vm.sh apps/ch12-lab/run.sh tlb rmap</code>、<code>verify/run.sh ch12-tlbi-b1 ch12-fault-b1</code>。QEMU 是軟體模擬，這裡不量任何時間。改 page table 的程式守一條規則：<b>頁被重用之前，所有能看到舊 PTE 的 TLB 都要失效完成。</b></p>')
 .emit();

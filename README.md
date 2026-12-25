@@ -17,3 +17,4 @@
 | Ch9 同步 | [連載](codestory/09-synchronization/index.html) | [圖解](codeviz/09-synchronization/intro.html) |
 | Ch10 RCU 與 per-CPU | [連載](codestory/10-rcu-percpu/index.html) | [圖解](codeviz/10-rcu-percpu/intro.html) |
 | Ch11 實體記憶體配置 | [連載](codestory/11-page-alloc/index.html) | [圖解](codeviz/11-page-alloc/intro.html) |
+| Ch12 虛擬記憶體 | [連載](codestory/12-virtual-memory/index.html) | [圖解](codeviz/12-virtual-memory/intro.html) |

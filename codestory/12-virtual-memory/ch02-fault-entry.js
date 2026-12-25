@@ -42,7 +42,7 @@ P.chapter({ series: C.series, n: 2 })
     { id: 'a-x', cells: ['取指令', 'VM_EXEC', 'FAULT_FLAG_INSTRUCTION'] },
     { id: 'a-w', cells: ['寫入', 'VM_WRITE', 'FAULT_FLAG_WRITE'] },
     { id: 'a-r', cells: ['讀取', 'VM_READ 或 VM_WRITE（沒有 EPAN 時再加 VM_EXEC）', '—'] } ] })
-.p('使用者程式違反時收到 <code>SIGSEGV</code>，<code>si_code</code> 分兩種。沒有任何 VMA 是 <code>SEGV_MAPERR</code>（1）。有 VMA 但權限不符是 <code>SEGV_ACCERR</code>（2）：')
+.p('使用者程式違反時收到 <code>SIGSEGV</code>，<code>si_code</code> 說明原因。沒有任何 VMA 是 <code>SEGV_MAPERR</code>（1）。有 VMA 但權限不符是 <code>SEGV_ACCERR</code>（2）。硬體支援 protection key（arm64 的 POE）而 key 不允許時是 <code>SEGV_PKUERR</code>（4），本章沒有量它。前兩種實測：')
 .p('<pre>ch12 segv read PROT_READ page          si_code=0      ← 合法，沒有訊號\nch12 segv write PROT_READ page         si_code=2\nch12 segv read unmapped hole           si_code=1</pre>')
 .aside('<p>核心自己的程式讀寫使用者記憶體（<code>copy_from_user</code> 那一類）也會缺頁，這是合法的。<code>do_page_fault()</code> 擋的是另一種：核心在 uaccess 函式之外碰使用者位址而觸發 permission fault，直接 <code>die</code>（訊息是 <code>access to user memory outside uaccess routines</code>）。</p>', { kind: 'deep' })
 .conclude('<b>手法：把硬體的錯誤碼轉成和資料結構同一套詞彙，再比一次位元。</b>', { proof: '<code>si_code</code> 實測：寫唯讀頁 2，讀洞 1。', cite: [F, 'if (!(vma->vm_flags & vm_flags)) {', 703] })
@@ -65,10 +65,10 @@ P.chapter({ series: C.series, n: 2 })
     { id: 'f-try', label: 'RCU 下查 maple tree', col: 1, row: 1, kind: 'code' }, { id: 'f-lock', label: '鎖這一個 VMA', col: 1, row: 2, kind: 'code' },
     { id: 'f-chk', label: '範圍、權限再確認', col: 1, row: 3, kind: 'note' }, { id: 'f-fill', label: 'handle_mm_fault', col: 1, row: 4, kind: 'code' },
     { id: 'f-ok', label: '完成', col: 1, row: 5, kind: 'ok' }, { id: 'f-slow', label: '退回 mmap_lock', sub: '查不到、鎖不到、RETRY', col: 2, row: 2, kind: 'bad' } ],
-  edges: [ { from: 'f-try', to: 'f-lock', kind: 'pass' }, { from: 'f-lock', to: 'f-chk', kind: 'pass' }, { from: 'f-chk', to: 'f-fill', kind: 'pass' }, { from: 'f-fill', to: 'f-ok', kind: 'pass' }, { from: 'f-lock', to: 'f-slow', kind: 'drop' } ] })
+  edges: [ { from: 'f-try', to: 'f-lock', kind: 'pass' }, { from: 'f-lock', to: 'f-chk', kind: 'pass' }, { from: 'f-chk', to: 'f-fill', kind: 'pass' }, { from: 'f-fill', to: 'f-ok', kind: 'pass' }, { from: 'f-lock', to: 'f-slow', kind: 'drop' }, { from: 'f-fill', to: 'f-slow', kind: 'drop', label: 'RETRY' } ] })
 .p('用 function tracer 抓一次匿名頁寫入，整條路上沒有出現 <code>lock_mm_and_find_vma</code>：')
 .p('<pre>ch12 path anon write : lock_vma_under_rcu vma_alloc_folio_noprof folio_add_new_anon_rmap</pre>')
-.conclude('<b>手法：把一把大鎖拆成每個物件一把，查找改用 RCU，拿到鎖後重新驗證。</b>', { proof: 'B1 上 comm 為 <code>init</code> 的前 40 次 fault，超過 30 次帶著 <code>FAULT_FLAG_VMA_LOCK</code>，沒有任何一次需要重試（<code>ch12-fault-b1</code>）。', cite: [DOC, 'This tries to'] })
+.conclude('<b>手法：把一把大鎖拆成每個物件一把，查找改用 RCU，拿到鎖後重新驗證。</b>', { proof: 'B1 上 comm 為 <code>init</code> 的前 40 次 fault，超過 30 次帶著 <code>FAULT_FLAG_VMA_LOCK</code>，沒有一次帶著 <code>FAULT_FLAG_TRIED</code>（<code>ch12-fault-b1</code>）。這不代表沒有重試過：快路徑放鎖重來時，不是 major fault 就不設這個旗標。', cite: [DOC, 'This tries to'] })
 
 .section('讓讀鎖只是一個計數器加一次比較', {
   goal: '讀者上鎖不睡覺；寫者能可靠地趕走讀者。',
@@ -97,7 +97,7 @@ P.chapter({ series: C.series, n: 2 })
   skip: [['if (!(vma->vm_flags & vm_flags)) {', 'fault = handle_mm_fault(vma, addr, mm_flags, regs);', 753, 767]],
   title: 'do_page_fault()（節錄：慢路徑）', focus: {
     lk: { has: 'vma = lock_mm_and_find_vma(mm, addr, regs);', refs: ['s-1'] }, none: 'si_code = SEGV_MAPERR;', done: { has: 'if (fault & VM_FAULT_COMPLETED)', refs: ['s-3'] }, rt: { has: 'if (fault & VM_FAULT_RETRY) {', refs: ['s-3'] } } })
-.p('<code>VM_FAULT_RETRY</code> 的意思是「我放掉鎖了（多半是要等 I/O），你重來」。重來時帶 <code>FAULT_FLAG_TRIED</code>，下層看到它就不會無止境地再要求重試。<code>lock_mm_and_find_vma()</code> 多做一件事：堆疊往下長。')
+.p('<code>VM_FAULT_RETRY</code> 的意思是「我放掉鎖了（多半是要等 I/O），你重來」。重來時要不要帶 <code>FAULT_FLAG_TRIED</code> 分兩種。快路徑退到慢路徑時，只有 <code>VM_FAULT_MAJOR</code>（真的做過 I/O）才帶。慢路徑自己 <code>goto retry</code> 時一定帶。下層看到它就不會無止境地再要求重試。<code>lock_mm_and_find_vma()</code> 多做一件事：堆疊往下長。')
 .code({ file: ML, fn: 'struct vm_area_struct *lock_mm_and_find_vma(struct mm_struct *mm,', from: 'vma = find_vma(mm, addr);', to: 'mmap_write_downgrade(mm);',
   skip: C.comments(ML, 'vma = find_vma(mm, addr);', 'mmap_write_downgrade(mm);', 646), title: 'lock_mm_and_find_vma()（節錄）', focus: {
     fv: { has: 'if (likely(vma && (vma->vm_start <= addr)))', refs: ['s-1'] }, gd: { has: 'if (!vma || !(vma->vm_flags & VM_GROWSDOWN)) {', refs: ['s-2'] }, up: 'if (!upgrade_mmap_lock_carefully(mm, regs))', ex: { has: 'if (expand_stack_locked(vma, addr))', refs: ['s-2'] }, dn: 'mmap_write_downgrade(mm);' } })
@@ -109,9 +109,9 @@ P.chapter({ series: C.series, n: 2 })
 .p('<pre>ch12 path read() into new page  : lock_mm_and_find_vma vma_alloc_folio_noprof folio_add_new_anon_rmap\nch12 path stack growth          : lock_vma_under_rcu lock_mm_and_find_vma vma_alloc_folio_noprof folio_add_new_anon_rmap</pre>')
 .p('下層要求重試的另一個例子：檔案系統的 <code>-&gt;fault</code> 沒有提供 <code>map_pages</code> 時，只握 VMA 鎖不准呼叫它。')
 .code({ file: M, fn: 'static inline vm_fault_t vmf_can_call_fault(const struct vm_fault *vmf)', focus: { c: 'if (vma->vm_ops->map_pages || !(vmf->flags & FAULT_FLAG_VMA_LOCK))', r: 'return VM_FAULT_RETRY;' } })
-.aside('<p>寫 driver 的 <code>-&gt;fault</code> 時的意思：你的函式可能在只有 VMA 讀鎖時被呼叫（有 <code>map_pages</code> 的情況）。不要假設握著 <code>mmap_lock</code>；需要確認時用 <code>vma_assert_locked()</code> 或 <code>mmap_assert_locked()</code>，lockdep build 會幫你抓。</p>', { kind: 'deep' })
+.aside('<p>寫 driver 的 <code>-&gt;fault</code> 時的意思：你的函式可能在只有 VMA 讀鎖時被呼叫（有 <code>map_pages</code> 的情況）。不要假設握著 <code>mmap_lock</code>；需要確認時用 <code>assert_fault_locked(vmf)</code>：它依 <code>FAULT_FLAG_VMA_LOCK</code> 選擇檢查 VMA 鎖或 <code>mmap_lock</code>。不要自己固定寫其中一個，另一條路徑進來時會跳 WARN。</p>', { kind: 'deep' })
 .conclude('<b>兩層協定：先試便宜的，任何一層都能放鎖回 <code>RETRY</code>，由最上層決定換哪把鎖重來。</b>', { proof: '堆疊往下長那次先呼叫 <code>lock_vma_under_rcu</code> 再呼叫 <code>lock_mm_and_find_vma</code>。', cite: ['include/linux/mm_types.h', 'FAULT_FLAG_TRIED', 1853] })
 
-.verify('<p><code>tools/vm.sh apps/ch12-lab/run.sh path segv</code> 和 <code>verify/run.sh ch12-fault-b1</code>。三條路徑（快、慢、快轉慢）和兩種 <code>si_code</code> 都有實測。function tracer 只看得到沒有被 inline 的函式，列出的不是完整呼叫鏈。</p>')
+.verify('<p><code>tools/vm.sh apps/ch12-lab/run.sh path segv</code> 和 <code>verify/run.sh ch12-fault-b1</code>。三條路徑（快、慢、快轉慢）和 <code>SEGV_MAPERR</code>、<code>SEGV_ACCERR</code> 都有實測。function tracer 只看得到沒有被 inline 的函式，列出的不是完整呼叫鏈。</p>')
 .next('VMA 找到了、鎖拿好了、權限也對。<code>handle_mm_fault()</code> 接手。下回看它怎麼判斷缺的是哪一種頁。')
 .emit();

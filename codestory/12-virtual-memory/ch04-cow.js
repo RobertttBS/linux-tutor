@@ -31,13 +31,13 @@ P.chapter({ series: C.series, n: 4 })
   problem: '兩個 page table 指向同一張頁。只把子行程設唯讀不夠，父行程寫了子行程就看得到。' })
 .code({ file: M, fn: 'static __always_inline void __copy_present_ptes(struct vm_area_struct *dst_vma,', from: 'writable = pte_write(pte);', to: 'set_ptes(dst_vma->vm_mm, addr, dst_pte, pte, nr);',
   skip: [...C.comments(M, 'writable = pte_write(pte);', 'set_ptes(dst_vma->vm_mm, addr, dst_pte, pte, nr);', 1138), ['if (!userfaultfd_protected(dst_vma)) {', '}', 1146, 1152]],
-  title: '__copy_present_ptes()（節錄）', focus: { w: { has: 'writable = pte_write(pte);', refs: ['p-1'] }, cow: { has: 'if (vma_is_cow_mapping(src_vma) && writable) {', refs: ['p-1'] }, par: { has: 'wrprotect_ptes(src_mm, addr, src_pte, nr);', refs: ['p-par'] }, ch: { has: 'pte = pte_wrprotect(pte);', refs: ['p-ch'] }, old: 'pte = pte_mkold(pte);', set: { has: 'set_ptes(dst_vma->vm_mm, addr, dst_pte, pte, nr);', refs: ['p-ch'] } } })
-.p(`${r('p-par', '<code>wrprotect_ptes</code> 改父行程的 PTE')}，${r('p-ch', '<code>pte_wrprotect</code> 改要裝給子行程的值')}。只有 <b>COW mapping</b>（私有、可能可寫）才做；共享映射本來就要彼此看得到。`)
+  title: '__copy_present_ptes()（節錄）', focus: { w: { has: 'writable = pte_write(pte);', refs: ['p-w'] }, cow: { has: 'if (vma_is_cow_mapping(src_vma) && writable) {', refs: ['p-w'] }, par: { has: 'wrprotect_ptes(src_mm, addr, src_pte, nr);', refs: ['p-w', 'p-ro', 'p-d'] }, ch: { has: 'pte = pte_wrprotect(pte);', refs: ['p-w', 'p-ro', 'p-d'] }, old: 'pte = pte_mkold(pte);', set: 'set_ptes(dst_vma->vm_mm, addr, dst_pte, pte, nr);' } })
+.p(`<code>wrprotect_ptes</code> 改父行程的 PTE，<code>pte_wrprotect</code> 改要裝給子行程的值。兩邊做的是同一件事。只有 <b>COW mapping</b>（私有、可能可寫）才做；共享映射本來就要彼此看得到。`)
 .p('arm64 的「寫保護」是兩個位元的事：')
-.code({ file: PG, fn: 'static inline pte_t pte_wrprotect(pte_t pte)', focus: { d: 'if (pte_hw_dirty(pte))', w: { has: 'pte = clear_pte_bit(pte, __pgprot(PTE_WRITE));', refs: ['p-1'] }, ro: { has: 'pte = set_pte_bit(pte, __pgprot(PTE_RDONLY));', refs: ['p-1'] } } })
+.code({ file: PG, fn: 'static inline pte_t pte_wrprotect(pte_t pte)', focus: { d: { has: 'if (pte_hw_dirty(pte))', refs: ['p-d'] }, w: { has: 'pte = clear_pte_bit(pte, __pgprot(PTE_WRITE));', refs: ['p-w'] }, ro: { has: 'pte = set_pte_bit(pte, __pgprot(PTE_RDONLY));', refs: ['p-ro'] } } })
 .p('<code>PTE_WRITE</code> 就是硬體的 DBM 位元，<code>PTE_RDONLY</code> 是 AP[2]。清掉可寫之前，先把硬體 dirty 狀態存進軟體的 <code>PTE_DIRTY</code>，否則「這頁被寫過」的資訊就丟了。')
 .fig({ type: 'struct', id: 'pte', name: '寫保護動到的 PTE 位元', fields: [
-    { id: 'p-1', name: 'PTE_WRITE (bit 51)', note: '核心意圖：這頁可寫', cls: 'hot' }, { id: 'p-par', name: 'PTE_RDONLY (bit 7)', note: '硬體現在禁止寫', cls: 'data' }, { id: 'p-ch', name: 'PTE_DIRTY（軟體）', note: '內容改過，回收要寫出', cls: 'meta' } ] })
+    { id: 'p-w', name: 'PTE_WRITE (bit 51)', note: '清掉：不再可寫', cls: 'hot' }, { id: 'p-ro', name: 'PTE_RDONLY (bit 7)', note: '設上：硬體禁止寫', cls: 'data' }, { id: 'p-d', name: 'PTE_DIRTY（軟體）', note: '硬體 dirty 時先存這裡', cls: 'meta' } ] })
 .p('父行程的 PTE 改了，它的 CPU 上可能還有可寫的舊翻譯。<code>dup_mmap()</code> 結尾對父行程整個位址空間做 TLB 失效：')
 .code({ file: MMAP, fn: '__latent_entropy int dup_mmap(struct mm_struct *mm, struct mm_struct *oldmm)', from: 'flush_tlb_mm(oldmm);', to: 'flush_tlb_mm(oldmm);', title: 'dup_mmap() 結尾', focus: { t: 'flush_tlb_mm(oldmm);' } })
 .aside('<p>複製期間還要擋 GUP fast（不拿鎖地走 page table 抓頁給 DMA 用的路徑）。<code>copy_page_range()</code> 用 <code>mm-&gt;write_protect_seq</code> 這個序號包住整段，讀者發現序號變了就退回慢路徑。</p>', { kind: 'deep' })
@@ -67,9 +67,9 @@ P.chapter({ series: C.series, n: 4 })
 .code({ file: M, fn: 'static bool wp_can_reuse_anon_folio(struct folio *folio,', from: 'if (folio_test_ksm(folio) ||', to: 'return true;', toNear: 4466,
   skip: C.comments(M, 'if (folio_test_ksm(folio) ||', 'return true;', 4428), title: 'wp_can_reuse_anon_folio()（節錄）', focus: {
     r1: { has: 'folio_ref_count(folio) > 1 + maybe_in_lru_cache + in_swapcache)', refs: ['w-cp'] }, dr: 'lru_add_drain();', lk: 'if (!folio_trylock(folio))', r2: { has: 'if (folio_test_ksm(folio) || folio_ref_count(folio) != 1) {', refs: ['w-cp'] }, mv: { has: 'folio_move_anon_rmap(folio, vma);', refs: ['w-re'] } } })
-.p('這段引用計數只在沒有 exclusive 旗標時才看。小頁（一般 4 KiB）要引用恰好是 1（就是自己的 PTE）才沿用，多出來的引用不管是誰都複製。large folio 走另一個函式 <code>__wp_can_reuse_large_anon_folio()</code>：它要求所有引用都來自這個 <code>mm</code> 的映射。複製只是浪費，誤沿用是資料外洩。沿用時順便用 <code>folio_move_anon_rmap()</code> 把反查指標改指向自己（第 5 回會用到）。')
+.p('這段引用計數只在沒有 exclusive 旗標時才看。小頁（一般 4 KiB）最後要引用恰好是 1（就是自己的 PTE）才沿用。但多出來的引用不一定導致複製：頁還在 LRU 批次裡時，先 <code>lru_add_drain()</code> 再數一次；頁在 swap cache 裡且只多那一個引用時，<code>folio_free_swap()</code> 把它退掉再數。過了這兩步還大於 1 才複製。large folio 走另一個函式 <code>__wp_can_reuse_large_anon_folio()</code>：它要求所有引用都來自這個 <code>mm</code> 的映射。複製只是浪費，誤沿用是資料外洩。沿用時順便用 <code>folio_move_anon_rmap()</code> 把反查指標改指向自己（第 5 回會用到）。')
 .fig({ type: 'table', id: 'dec', cols: ['情況', '結果'], rows: [
-    { id: 'w-sh', cells: ['共享映射', '標可寫，不複製'] }, { id: 'w-re', cells: ['exclusive，或引用只有自己', '原頁改可寫（wp_page_reuse）'] }, { id: 'w-cp', cells: ['引用多於 1、KSM、鎖不到', 'wp_page_copy'] } ] })
+    { id: 'w-sh', cells: ['共享映射', '標可寫，不複製'] }, { id: 'w-re', cells: ['exclusive，或退掉 LRU、swap cache 引用後只剩自己', '原頁改可寫（wp_page_reuse）'] }, { id: 'w-cp', cells: ['仍有別的引用、KSM、鎖不到', 'wp_page_copy'] } ] })
 .p('<pre>ch12 cow child write A faults=1\nch12 cow child after write A            A pfn=0x483e3 mapcount=1      ← 新頁\nch12 cow parent write A: faults=1 same_pfn=1                          ← 沿用\nch12 cow parent write B: faults=1 same_pfn=0                          ← 子行程還在用，複製\nch12 cow parent write C: faults=1 same_pfn=1                          ← 子行程已結束，沿用</pre>')
 .p('有一次實測很有意思：父行程先複製走 B 之後，子行程寫 B。原頁這時只剩子行程在映射（<code>mapcount=1</code>），第一次跑卻拿到新 PFN，之後幾次跑都沿用原頁。上面的程式解釋了「可能」：頁若還掛在別顆 CPU 的 LRU 批次裡，引用就是 2，<code>lru_add_drain()</code> 只清本地的批次。')
 .aside('<p>未確認：第一次那次複製的確切原因。確認法：在 <code>wp_can_reuse_anon_folio()</code> 下硬體斷點，印 <code>folio_ref_count</code> 和 <code>folio_test_lru</code>。實務結論不受影響：<b>不能用「mapcount 是 1」推斷一定不會複製。</b></p>', { kind: 'deep' })

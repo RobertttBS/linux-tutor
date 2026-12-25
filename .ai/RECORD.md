@@ -110,6 +110,10 @@ Verification: 不適用。
   Outcome: Ch10、Ch11 完成（審查 P1 已修）。已完成 Ch1–Ch11。05:30 左右撞到用量上限，Ch12–Ch14 作者中斷，08:20 重置後續寫。
   Verification: build.js、check.js 0 fail；verify/run.sh ch10-*、ch11-* ok。
 
+- Date: 2026-12-25
+  Outcome: Ch12 完成（審查 5 個 P1 已修）。已完成 Ch1–Ch12；Ch14 審查中、Ch13/Ch15/Ch16 撰寫中。
+  Verification: build.js、check.js 0 fail；verify/run.sh ch12-* ok。
+
 ## Constraints and conventions
 
 - Constraint: 原始碼樹只讀；push 或公開前先問使用者。
