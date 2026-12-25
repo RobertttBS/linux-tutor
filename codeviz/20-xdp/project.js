@@ -9,7 +9,8 @@ module.exports.VARIANT = 'Linux 7.4（87b69755cfd3），arm64，build B3（CONFI
 // anchors 第三項：先找到這行之後再找。defs: { key: [file, 函式簽名開頭, 顯示名] }；anchors: { key: [fnKey, 函式內要找的文字] }
 module.exports.code = function (T, defs, anchors) {
   const cache = {};
-  const lines = f => cache[f] || (cache[f] = fs.readFileSync(path.join(ROOT, f), 'utf8').split('\n'));
+  const REPO = path.resolve(__dirname, '../..');
+  const lines = f => cache[f] || (cache[f] = fs.readFileSync(path.join(f.startsWith('apps/') ? REPO : ROOT, f), 'utf8').split('\n'));
   const find = (f, t, from) => { const L = lines(f); for (let i = from - 1; i < L.length; i++) if (L[i].includes(t)) return i + 1; throw new Error(`no line "${t}" in ${f} after ${from}`); };
   const start = {};
   for (const [k, [file, sig, name, after]] of Object.entries(defs)) {

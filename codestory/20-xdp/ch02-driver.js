@@ -6,7 +6,7 @@ C.chapter(2)
 .recall('<p>XDP 的輸入是 <code>xdp_buff</code>：四個指標描述一塊 buffer。driver 依回傳值處理。native 模式跑在 driver 的收包迴圈裡。</p>')
 
 .section('讓每塊收包 buffer 都長得符合約定', {
-  goal: '程式看到的封包一定是線性的，前面有 256 位元組可用，後面留得下 <code>skb_shared_info</code>。',
+  goal: '沒宣告 frags 的程式看到的封包一定是線性的，前面有 256 位元組可用，後面留得下 <code>skb_shared_info</code>。',
   problem: '一般收包路徑為了省記憶體，可能把幾個封包塞在一頁，或把一個大封包分散在幾塊。上一回實測到 veth 收進來的 skb 只有 16 位元組 headroom。要加一層 header 就沒地方放。不符合約定的封包怎麼辦？' })
 .p('<code>veth</code> 的做法最直白：檢查四個條件，任何一個不成立就<b>複製</b>到自己的 page pool：')
 .code({ file: VETH, fn: 'static int veth_convert_skb_to_xdp_buff(struct veth_rq *rq,', from: 'if (skb_shared(skb) || skb_head_is_locked(skb) ||', to: 'xdp_prepare_buff(xdp, skb->head, skb_headroom(skb),',

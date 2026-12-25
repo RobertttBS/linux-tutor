@@ -25,3 +25,4 @@
 | Ch17 追蹤與除錯 | [連載](codestory/17-tracing-debug/index.html) | [圖解](codeviz/17-tracing-debug/intro.html) |
 | Ch18 網路收發路徑 | [連載](codestory/18-net-path/index.html) | [圖解](codeviz/18-net-path/intro.html) |
 | Ch19 TCP/IP 與 socket | [連載](codestory/19-tcp-socket/index.html) | [圖解](codeviz/19-tcp-socket/intro.html) |
+| Ch20 XDP 與 AF_XDP | [連載](codestory/20-xdp/index.html) | [圖解](codeviz/20-xdp/intro.html) |

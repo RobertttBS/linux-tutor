@@ -5,3 +5,4 @@
 - 未確認：zero-copy 收送路徑（本環境 bind 失敗）；mlx5 全部（只讀碼）。
 - codeviz/20-xdp：intro、overview、rx（detail），build ok；截圖已看。
 - 剩下：無。
+2026-12-25：審查 3 個 P1 與 P2 已修。本章完成。

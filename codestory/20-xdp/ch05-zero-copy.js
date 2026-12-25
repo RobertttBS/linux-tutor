@@ -58,9 +58,9 @@ C.chapter(5)
 .code({ title: 'virtnet_xsk_pool_enable（節錄）', file: VIO, fn: 'static int virtnet_xsk_pool_enable(struct net_device *dev,', from: 'hdr_dma = virtqueue_map_single_attrs(sq->vq, &xsk_hdr, vi->hdr_len,', to: 'err = -ENOMEM;', toNear: 6000, focus: { map: 'hdr_dma = virtqueue_map_single_attrs(sq->vq, &xsk_hdr, vi->hdr_len,' } })
 .code({ file: 'drivers/virtio/virtio_ring.c', fn: 'dma_addr_t virtqueue_map_single_attrs(const struct virtqueue *_vq, void *ptr,', from: 'if (!vq->use_map_api) {', to: 'return DMA_MAPPING_ERROR;',
   focus: { v: 'is_vmalloc_addr(ptr),', err: 'return DMA_MAPPING_ERROR;' } })
-.p('<code>xsk_hdr</code> 是 <code>static</code> 變數，住在核心映像裡。<b>arm64 的核心映像位址落在 vmalloc 區間</b>（<code>KIMAGE_VADDR</code> 等於 <code>MODULES_END</code>，也就是 <code>VMALLOC_START</code>）。所以這個檢查一定成立。')
+.p('<code>xsk_hdr</code> 是 <code>static</code> 變數，住在核心映像裡。<b>arm64 的核心映像位址落在 vmalloc 區間</b>（<code>KIMAGE_VADDR</code> 等於 <code>MODULES_END</code>，也就是 <code>VMALLOC_START</code>）。所以<b>當 <code>virtio_net</code> 編進核心時</b>（本章 B3 是 <code>CONFIG_VIRTIO_NET=y</code>），這個檢查一定成立。')
 .code({ file: 'arch/arm64/include/asm/memory.h', fn: '#define KIMAGE_VADDR', end: '#define KIMAGE_VADDR' })
-.aside('<p>由此推論：在 7.4 的 arm64 上，只要 virtio 網卡走 DMA API，<code>virtio_net</code> 的 AF_XDP zero-copy 都啟用不了。本章只驗證了 QEMU 的 <code>virtio-net-pci</code> 這一種組合。其他架構的核心映像位址配置不同，未確認是否受影響。上游是否已經修正，未確認：查 <code>drivers/net/virtio_net.c</code> 裡 <code>xsk_hdr</code> 之後的 commit。</p>', { kind: 'warn' })
+.aside('<p>由此推論：arm64 上 <code>virtio_net</code> 編進核心、網卡又走 DMA API 時，AF_XDP zero-copy 啟用不了。本章只驗證了 QEMU 的 <code>virtio-net-pci</code>。</p><p><code>CONFIG_VIRTIO_NET=m</code> 不會更好。這時 <code>xsk_hdr</code> 在 module 區（<code>MODULES_VADDR</code> 到 <code>MODULES_END</code>），位址低於 <code>VMALLOC_START</code>，<code>is_vmalloc_addr()</code> 回 false，檢查擋不到。但 module 位址也不在線性映射裡，接下來的 <code>virt_to_page()</code> 會算出錯的頁。推論：bind 可能成功，裝置卻從錯的記憶體讀 header。=m 的實際 bind 沒有跑。</p><p>其他架構的位址配置不同，未確認。上游是否已修正，未確認：查 <code>drivers/net/virtio_net.c</code> 裡 <code>xsk_hdr</code> 之後的 commit。</p><p><b>教訓：不要對 <code>static</code> 變數做 DMA map。</b>要給裝置讀的資料用 <code>kmalloc()</code> 配置。</p>', { kind: 'warn' })
 .conclude('<b>不要從 feature 旗標推論模式，要查 <code>XDP_OPTIONS</code></b>；開發時用 <code>XDP_ZEROCOPY</code> 讓失敗浮出來。', { proof: '<code>verify/ch20-zc-b3</code>：<code>flags=0xc</code>、<code>use_map_api=1 ptr 在 kernel image 裡=1</code>、回傳 <code>0xffffffffffffffff</code>。', cite: [VIO, 'static struct virtio_net_common_hdr xsk_hdr;'] })
 
 .section('知道 zero-copy 模式下其他動作的代價', {
@@ -74,6 +74,14 @@ C.chapter(5)
 .fig({ type: 'table', id: 'cost', title: '每個動作多做什麼', cols: ['動作', '一般佇列', 'zero-copy 佇列'], rows: [
   { cells: ['redirect 到本 socket', '1 次複製', '0 次複製'], cls: 'ok' }, { cells: ['<code>XDP_DROP</code>', '還給 page pool', '還給 pool 的 free list'] },
   { cells: ['<code>XDP_PASS</code>', '就地建 skb', '配 skb，複製'], cls: 'bad' }, { cells: ['<code>XDP_TX</code>', '不複製', '配一頁，複製'], cls: 'bad' } ] })
+.p('寫 driver 時最容易錯的是「誰歸還這塊 buffer」。下表是讀碼結果，以 <code>virtio_net</code> 為例：')
+.fig({ type: 'table', id: 'own', title: '誰在什麼時候歸還收包 buffer', cols: ['動作', 'page pool 佇列', 'XSK zero-copy 佇列'], rows: [
+  { cells: ['<code>XDP_PASS</code>', 'skb 接手；skb 釋放時頁回到 pool', 'driver 複製進新 skb 後立刻 <code>xsk_buff_free()</code>'] },
+  { cells: ['<code>XDP_DROP</code>', 'driver 立刻 <code>page_pool_put_page()</code>', 'driver 立刻 <code>xsk_buff_free()</code>'] },
+  { cells: ['<code>XDP_TX</code>', '送完，回收 SQ 時 <code>xdp_return_frame()</code>', '轉 frame 時複製到新頁，chunk 立刻歸還 pool；新頁送完才釋放'] },
+  { cells: ['<code>XDP_REDIRECT</code> 到裝置或 CPU', '由目標決定：目標送完，或目標 CPU 的 skb 釋放時', '同上，先複製，chunk 立刻歸還 pool'] },
+  { cells: ['<code>XDP_REDIRECT</code> 到 socket', 'copy 模式：<code>memcpy</code> 完立刻歸還', 'chunk 交給 user（RX ring）；user 放回 fill ring 才能再用'], cls: 'hot' } ] })
+.p('redirect 失敗時 driver 當作 <code>XDP_DROP</code> 處理。')
 .conclude('zero-copy 佇列適合「大部分都交給 socket」的流量。混著大量 <code>XDP_PASS</code> 會更慢。', { proof: '讀碼結論；本章沒有量效能（QEMU TCG 的時間不代表實機）。', cite: [XDPC, '/* Clone into a MEM_TYPE_PAGE_ORDER0 xdp_frame. */'] })
 
 
@@ -83,8 +91,12 @@ C.chapter(5)
 .p('driver 把「我需要叫醒」寫在共享的 ring 旗標裡，核心另存一份私有的快取避免重複寫：')
 .code({ file: XSK, fn: 'void xsk_set_rx_need_wakeup(struct xsk_buff_pool *pool)', focus: { c: 'if (READ_ONCE(pool->cached_rx_need_wakeup))', f: 'pool->fq->ring->flags |= XDP_RING_NEED_WAKEUP;' } })
 .p('收的方向旗標放在 fill ring，因為 user 補的是 fill ring。送的方向放在每個 socket 的 TX ring，因為 user 放的是 TX ring。')
-.p('user 端的寫法是：補完 ring，看旗標，有設才呼叫。收用 <code>poll()</code> 或 <code>recvfrom()</code>，送用 <code>sendto()</code>。')
-.p('這個協定成立的前提是 driver 的順序：<b>先設旗標，再最後看一次 ring</b>。反過來的話，user 可能在兩步之間補了 chunk、看到旗標沒設、就不叫。下一回的 mlx5 程式照這個順序寫。')
+.p('user 端的基本寫法是：補完 ring，看旗標，有設就呼叫。收用 <code>poll()</code> 或 <code>recvfrom()</code>，送用 <code>sendto()</code>。')
+.p('只看一次旗標夠不夠，要看 driver 的順序。安全的順序是<b>先設旗標，再看一次 ring</b>。下一回的 mlx5 在 RX queue 空的時候就是這樣：先設旗標，再去 fill ring 拿 buffer。')
+.p('<code>virtio_net</code> 不是。它先拿，拿不到才設旗標，之後沒有重查：')
+.code({ title: 'virtnet_add_recvbuf_xsk（節錄）', file: VIO, fn: 'static int virtnet_add_recvbuf_xsk(struct virtnet_info *vi, struct receive_queue *rq,', from: 'num = xsk_buff_alloc_batch(pool, xsk_buffs, rq->vq->num_free);', to: 'return 0;',
+  focus: { a: 'num = xsk_buff_alloc_batch(pool, xsk_buffs, rq->vq->num_free);', w: 'xsk_set_rx_need_wakeup(pool);' } })
+.p('user 若在這兩步之間補了 chunk，看到的旗標還沒設，就不會叫。所以 user 端不能只看一次。要在睡前再查一次旗標，或直接用帶 timeout 的 <code>poll()</code> 迴圈：<code>xsk_poll()</code> 看到旗標會代為喚醒。')
 .aside('<p>不帶 <code>XDP_USE_NEED_WAKEUP</code> 時，driver 靠 busy poll 撐著，fill ring 空了也持續排程。單核心上 app 和 NAPI 會互搶 CPU。</p>', { kind: 'note' })
 .conclude('<b>手法：消費者宣告自己要睡，生產者看到宣告才付喚醒成本</b>。', { proof: '<code>apps/ch20-lab</code> copy 模式的輸出中 <code>fq.flags=0</code>：copy 模式下收包不靠這個旗標。TX 的旗標一直設著，所以每次送都要 <code>sendto</code>。', cite: [POOL, 'pool->cached_tx_need_wakeup = XDP_WAKEUP_TX;'] })
 

@@ -10,6 +10,8 @@ const T = trace({ kind: 'detail', title: 'copy 模式收三個封包：第三個
   notes: ['只走單一 buffer（沒有 frags）。', '不畫 XDP 程式內部與 xskmap 查找。', 'chunk 內偏移 256 是 XDP headroom。'],
   up: { href: 'overview.html', label: '回總覽' } });
 code(T, {
+  umain: ['apps/ch20-lab/xsklab.c', 'int main(', 'xsklab 的 main()（user space）'],
+  submit_hw: ['drivers/net/virtio_net.c', 'static int virtnet_rq_submit(struct receive_queue *rq, char *buf,', 'virtnet_rq_submit()'],
   handler: ['drivers/net/virtio_net.c', 'static int virtnet_xdp_handler(struct bpf_prog *xdp_prog, struct xdp_buff *xdp,', 'virtnet_xdp_handler()', 1600],
   redir: ['net/xdp/xsk.c', 'int __xsk_map_redirect(struct xdp_sock *xs, struct xdp_buff *xdp)', '__xsk_map_redirect()'],
   rcv: ['net/xdp/xsk.c', 'static int __xsk_rcv(struct xdp_sock *xs, struct xdp_buff *xdp, u32 len)', '__xsk_rcv()'],
@@ -20,6 +22,10 @@ code(T, {
   flush: ['net/xdp/xsk.c', 'static void xsk_flush(struct xdp_sock *xs)', 'xsk_flush()'],
   poll: ['drivers/net/virtio_net.c', 'static int virtnet_poll(struct napi_struct *napi, int budget)', 'virtnet_poll()'],
 }, {
+  ufill: ['umain', 'store(fq.prod, NRX);'],
+  uread: ['umain', 'struct xdp_desc r = ((struct xdp_desc *)rx.desc)[rc % RING];'],
+  urefill: ['umain', 'store(fq.prod, fp + 1);'],
+  hw: ['submit_hw', 'return virtqueue_add_inbuf_ctx(rq->vq, rq->sg, 1, buf, ctx, gfp);'],
   run: ['handler', 'act = bpf_prog_run_xdp(xdp_prog, xdp);'],
   redir: ['handler', 'err = xdp_do_redirect(dev, xdp, xdp_prog);'],
   check: ['xrcv', 'err = xsk_rcv_check(xs, xdp, len);'],
@@ -72,9 +78,9 @@ function snap(active, focus = []) {
 }
 const step = (a, exec, short, simple, text, P, extra) => T.step(a, text, Object.assign({ exec, short, simple, P }, extra));
 
-step('run', 'model', '起點', 'user 先交出兩塊空位。', 'user space 已把 chunk 0、1 的偏移放進 fill ring，producer=2。核心私有的兩個快取都還是 0。', snap(['appf'], ['fq']));
+step('ufill', 'model', '起點', 'user 先交出兩塊空位。', 'user space 已把 chunk 0、1 的偏移放進 fill ring，producer=2。核心私有的兩個快取都還是 0。', snap(['appf'], ['fq']));
 page = '封包 A';
-step('run', 'model', '收到 A', '網卡把封包寫進 driver 自己的頁。', 'copy 模式下網卡完全不知道 UMEM。封包 A 進了 page pool 的頁。', snap(['dma'], ['page']));
+step('hw', 'model', '收到 A', '網卡把封包寫進 driver 自己的頁。', '下面這行是 driver 事先把自己的頁交給網卡。copy 模式下網卡完全不知道 UMEM。封包 A 進了 page pool 的頁。', snap(['dma'], ['page']));
 prog = '回傳 XDP_REDIRECT';
 step('run', 'narr', '跑程式', '程式決定把它交給這個 socket。', '<code>virtnet_xdp_handler()</code> 執行程式。<code>bpf_redirect_map()</code> 查 xskmap，只記下目標。', snap(['run'], ['xdp']));
 xsk = '檢查通過';
@@ -103,7 +109,7 @@ flush(); listed = false; xsk = '已 flush'; app = '被喚醒'; drv = 'poll 結�
 step('flush', 'narr', '結束 poll', '整批做完了，統一收尾。', '<code>virtnet_poll()</code> 在完成 NAPI 前呼叫 <code>xdp_do_flush()</code>，走到每個掛名的 socket。', snap([], ['drv']));
 step('submit', 'run', '公布', '現在 user 才看得到兩張收件單。', '<code>xsk_flush()</code> 用 release 寫入讓 <code>rx.producer</code> 變 2，公布 <code>fq.consumer</code>，再喚醒等待者。', snap(['rxw'], ['rx', 'app']), { ask: '公布之前，user 讀 rx.producer 會看到幾？', answer: '0。descriptor 早就寫好了，但索引沒公開。' });
 rx.consumer = 2; app = '讀到 A、B';
-step('submit', 'model', 'user 讀', 'user 讀走兩個封包。', 'user 用 acquire 讀 <code>rx.producer</code>，依 descriptor 的偏移直接讀 UMEM，再把 <code>rx.consumer</code> 寫成 2。', snap(['appr'], ['rx', 'app']));
+step('uread', 'model', 'user 讀', 'user 讀走兩個封包。', 'user 用 acquire 讀 <code>rx.producer</code>，依 descriptor 的偏移直接讀 UMEM，再把 <code>rx.consumer</code> 寫成 2。', snap(['appr'], ['rx', 'app']));
 userFill(a); userFill(b); app = '補回 chunk';
-step('peek', 'model', '補貨', '把用完的空位交回去。', 'user 把 chunk 0、1 放回 fill ring，producer=4。下一個封包才有地方放。漏掉這步就是本章 lab 的 <code>norefill</code>。', snap(['appf'], ['fq', 'umem.c0', 'umem.c1']));
+step('urefill', 'model', '補貨', '把用完的空位交回去。', 'user 把 chunk 0、1 放回 fill ring，producer=4。下一個封包才有地方放。漏掉這步就是本章 lab 的 <code>norefill</code>。', snap(['appf'], ['fq', 'umem.c0', 'umem.c1']));
 T.emit(path.join(__dirname, 'rx.html'));

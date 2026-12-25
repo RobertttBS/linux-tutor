@@ -142,6 +142,11 @@ Verification: 不適用。
   Outcome: Ch19 完成（審查 5 個 P1 已修）。已完成 Ch1–Ch19；Ch20 修審查意見；Ch21 審查中；Ch22–Ch24 撰寫中。
   Verification: build.js、check.js 0 fail；verify/run.sh ch19-* ok。
 
+- Date: 2026-12-25
+  Outcome: Ch20 完成（審查 3 個 P1 已修）。已完成 Ch1–Ch20；Ch21 審查中；Ch22–Ch24 撰寫中。
+  Verification: build.js、check.js 0 fail；verify/run.sh ch20-* ok。
+  Note: 疑似上游問題：virtio_net 對 static 變數 `xsk_hdr` 做 DMA map。只在 QEMU 看到，沒有對外回報。
+
 ## Constraints and conventions
 
 - Constraint: 原始碼樹只讀；push 或公開前先問使用者。

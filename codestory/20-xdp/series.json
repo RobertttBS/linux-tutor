@@ -172,11 +172,11 @@
         "a": "四個。收和送各要兩個方向：交出空 buffer（fill）、拿回收到的（rx）、交出要送的（tx）、拿回送完的（completion）。每個 ring 只有一個生產者和一個消費者。"
       },
       "status": "written",
-      "minutes": 13,
+      "minutes": 14,
       "conclusions": [
         "buffer 的所有權跟著 descriptor 走：放進 fill 或 TX 之後，user space 不該再碰，直到它從 RX 或 CQ 回來。",
         "手法：單生產者單消費者 ring 加 acquire/release，再把兩端索引分到不同 cache line。",
-        "一個（裝置、佇列）對一組 fill/completion ring。多佇列就開多個 socket。",
+        "一個（裝置、佇列）對一組 fill/completion ring。多佇列就各開 socket。",
         "copy 模式是「一次複製、批次公布」。fill ring 供不上時靜默丟包，只有 XDP_STATISTICS 看得到。",
         "手法：先預留完成通知的位置再開始工作，背壓自動傳回生產者。"
       ]
@@ -192,7 +192,7 @@
         "a": "不一定。driver 拒絕時核心默默退回 copy 模式。要用 getsockopt(XDP_OPTIONS) 查，或用 XDP_ZEROCOPY 旗標讓它直接失敗。"
       },
       "status": "written",
-      "minutes": 12,
+      "minutes": 14,
       "conclusions": [
         "zero-copy 把 fill ring 變成網卡的 buffer 來源。user 不補 fill ring，網卡就沒有地方收。",
         "改 buffer 來源前先停佇列、重置硬體 ring、收回所有舊 buffer。",
@@ -212,7 +212,7 @@
         "a": "不共用。zero-copy 時另開一個 xskrq 和 xsksq，在同一個 NAPI 裡一起輪詢。"
       },
       "status": "written",
-      "minutes": 12,
+      "minutes": 13,
       "conclusions": [
         "手法：多個完成佇列共用一個事件佇列，中斷裡只做分派。",
         "budget 只算 RX；TX 和 XDP 完成的回收不佔，但能讓 poll 回報「還很忙」。",

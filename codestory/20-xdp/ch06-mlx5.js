@@ -43,7 +43,7 @@ C.chapter(6)
 .code({ file: RX, fn: 'int mlx5e_poll_rx_cq(struct mlx5e_cq *cq, int budget)', from: 'if (test_bit(MLX5E_RQ_STATE_MINI_CQE_ENHANCED, &rq->state))', to: 'return work_done;',
   focus: { done: 'mlx5e_xdp_rx_poll_complete(rq);', db: 'mlx5_cqwq_update_db_record(cqwq);' } })
 .code({ file: XDP, fn: 'void mlx5e_xdp_rx_poll_complete(struct mlx5e_rq *rq)', focus: { bell: 'mlx5e_xmit_xdp_doorbell(xdpsq);', flush: 'xdp_do_flush();' } })
-.p('整批只敲一次 TX doorbell，整批只 flush 一次。第 3 回的不變量在這裡：<code>poll_rx_cq</code> 在 NAPI poll 裡。每個封包（非 striding、線性 buffer 的情況）走這個函式：')
+.p('整批只敲一次 TX doorbell，整批只 flush 一次。第 3 回的不變量在這裡：<code>poll_rx_cq</code> 在 NAPI poll 裡。封包的組裝函式依 RQ 型別而不同。<code>mlx5e_build_rq_params()</code> 在硬體與設定允許時偏好 <b>striding RQ</b>（一個 WQE 收多個封包），所以預設多半走 <code>_mpwrq</code> 那組函式。本回追比較簡單的非 striding、線性 buffer 版本，XDP 的呼叫方式相同：')
 .code({ file: RX, fn: 'mlx5e_skb_from_cqe_linear(struct mlx5e_rq *rq, struct mlx5e_wqe_frag_info *wi,', from: 'prog = rcu_dereference(rq->xdp_prog);', to: 'skb = mlx5e_build_linear_skb(rq, va, frag_size, rx_headroom, cqe_bcnt, metasize);',
   focus: { fill: 'mlx5e_fill_mxbuf(rq, cqe, va, rx_headroom, rq->buff.frame0_sz,', run: 'if (mlx5e_xdp_handle(rq, prog, mxbuf))', adj: 'rx_headroom = mxbuf->xdp.data - mxbuf->xdp.data_hard_start;' } })
 .p('程式跑完後重新算 headroom 和長度，因為 <code>bpf_xdp_adjust_head</code> 可能改過指標。<code>mlx5e_xdp_handle()</code> 就是第 1 回那個 <code>switch</code> 的 mlx5 版本：')
