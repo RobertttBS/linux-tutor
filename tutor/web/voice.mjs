@@ -134,9 +134,10 @@ function showParts(el, parts, num) {
     if (!badge) return;
     badge.hidden = !first; // 這一步圖上沒有它
     if (!first) return;
-    const r = first.getBoundingClientRect(), o = el.getBoundingClientRect(), text = first instanceof SVGElement && !first.querySelector('rect, circle, path, polygon, line'); // 只有字的，編號放在字的左邊才不會蓋住
-    badge.style.left = `${Math.max(-10, r.left - o.left - (text ? 26 : 16))}px`;
-    badge.style.top = `${r.top - o.top + (text ? r.height / 2 - 11 : -16)}px`;
+    // 小的部分把編號放在左邊，才不會蓋住它的字或上面的字；大的放在左上角
+    const r = first.getBoundingClientRect(), o = el.getBoundingClientRect(), small = r.height < 60;
+    badge.style.left = `${Math.max(-10, r.left - o.left - (small ? 26 : 11))}px`;
+    badge.style.top = `${r.top - o.top + (small ? r.height / 2 - 11 : -11)}px`;
   };
   mark();
   if (badge) badges.push(mark);
