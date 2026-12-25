@@ -9,6 +9,7 @@ const ROOT = (document.currentScript && document.currentScript.dataset.root) || 
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 let data = {}; // { 題庫 id: { 節: { s: 狀態, by: 'quiz' | 'manual' | 'lesson' } } }
+let suggested = null; // 本機服務建議的下一節 { bank, n }，和語音上課說的一致
 let live = null; // 正在上的課：{ bank, status: { 節: 狀態 } }，還沒下課所以不存
 let server = false;
 const NO_STORE = '這個瀏覽器不能儲存進度，關掉或重新整理頁面後會消失。';
@@ -20,7 +21,7 @@ const read = () => {
 const save = () => { try { localStorage.setItem(STORE, JSON.stringify(data)); } catch (e) { api.error = NO_STORE; } }; // 存不了時這一頁照常顯示
 const fns = new Set();
 const changed = () => fns.forEach(f => f());
-const fromServer = j => { data = {}; for (const [id, s] of Object.entries(j.progress)) data[id] = Object.fromEntries(Object.entries(s).map(([n, v]) => [n, { s: v, by: 'lesson' }])); changed(); };
+const fromServer = j => { suggested = j.next || null; data = {}; for (const [id, s] of Object.entries(j.progress)) data[id] = Object.fromEntries(Object.entries(s).map(([n, v]) => [n, { s: v, by: 'lesson' }])); changed(); };
 const post = (name, body) => fetch('/api/tutor/' + name, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
   .then(r => (r.ok ? r.json() : r.json().then(j => { throw new Error(j.error || r.status); })));
 
@@ -29,12 +30,22 @@ const api = {
   status(bank, n) { return (live && live.bank === bank && live.status[n]) || (data[bank] && data[bank][n] && data[bank][n].s) || 'open'; },
   count(bank, total) { const c = { passed: 0, review: 0, open: 0 }; for (let n = 1; n <= total; n++) c[api.status(bank, n)]++; return c; },
   set(bank, n, s, by) {
-    if (live && live.bank === bank && live.status[n]) { live.mine[n] = live.status[n]; delete live.status[n]; }
+    const before = data[bank] && data[bank][n], taught = live && live.bank === bank && live.status[n];
+    if (taught) { live.mine[n] = live.status[n]; delete live.status[n]; }
     data[bank] = { ...data[bank], [n]: { s, by } };
     if (s === 'open') { delete data[bank][n]; if (!Object.keys(data[bank]).length) delete data[bank]; }
     if (!server) { save(); return changed(); }
     changed();
-    post('mark', { bank, n, status: s, by }).then(fromServer).catch(e => { api.error = `進度沒有存到：${e.message}。請確認 node tutor/server.js 還在跑。`; changed(); });
+    post('mark', { bank, n, status: s, by }).then(j => { api.error = ''; fromServer(j); }).catch(e => {
+      // 沒存到就退回原本的標記，畫面不能和檔案不一樣
+      data[bank] = { ...data[bank] };
+      if (before) data[bank][n] = before; else delete data[bank][n];
+      if (taught && live && live.bank === bank) { live.status[n] = taught; delete live.mine[n]; }
+      const offline = e.name === 'TypeError';
+      api.error = offline ? '進度沒有存到：連不上本機服務。請確認 node tutor/server.js 還在跑，再標一次。' : `進度沒有存到：${e.message}`;
+      changed();
+      if (offline) reconnect();
+    });
   },
   /** 清除作答時，一起清掉由選擇題標的；自己標的和上課的結果留著 */
   clearQuiz(bank) {
@@ -64,6 +75,12 @@ function refresh() {
     if (j.progress) { server = true; api.error = ''; fromServer(j); } else if (r.status === 500) { server = true; api.error = `讀不到學習進度：${j.error}`; changed(); }
   })).catch(() => {}); // 不是用本機服務開的，就用瀏覽器裡的進度
 }
+let waiting = null;
+/** 服務斷線後，每 5 秒試一次，接上就重新讀 */
+function reconnect() {
+  clearTimeout(waiting);
+  waiting = setTimeout(() => refresh().then(() => { if (api.error) reconnect(); }), 5000);
+}
 read();
 refresh();
 // 在別的分頁作答，或按上一頁回到這裡時，進度要跟上
@@ -84,7 +101,8 @@ const lists = lessons => {
   const is = s => ([l, n]) => api.status(l.id, n) === s;
   // 讀者不一定從第 1 章讀起，所以從最後有標記的那一節往後找，找不到才從頭找
   const last = all.findLastIndex(x => !is('open')(x));
-  return { review: all.filter(is('review')), next: all.slice(last + 1).find(is('open')) || all.find(is('open')) };
+  const told = server && suggested && all.find(([l, n]) => l.id === suggested.bank && n === suggested.n);
+  return { review: all.filter(is('review')), next: told || all.slice(last + 1).find(is('open')) || all.find(is('open')) };
 };
 const linkTo = ([l, n]) => `<a href="${esc(href(l, n))}">${l.ch}-${l.no} ${esc(l.title)}，第 ${n} 節</a>`;
 

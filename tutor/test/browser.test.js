@@ -188,3 +188,77 @@ test('瀏覽器：每一種圖都標得到圖上的部分', { skip, timeout: 180
     });
   });
 });
+
+// 圖要整張看得到；放不下時，至少步數和畫面的開頭要在可見範圍內
+const FRAME = `(()=>{const f=document.querySelector('${FIGURE}').closest('figure'),box=e=>{const r=e.getBoundingClientRect();return{top:r.top,bottom:r.bottom,h:r.height}},pn=document.querySelector('.tv');
+  return{y:scrollY,top:64,bottom:innerWidth<900&&!pn.hidden?pn.getBoundingClientRect().top:innerHeight,fig:box(f),label:box(f.querySelector('.tv-step,.tv-hold')||f),stage:box(f.querySelector('.af-stage'))}})()`;
+test('瀏覽器：標動畫時整張圖捲進畫面，同一張圖的兩處各有編號', { skip, timeout: 180000 }, async t => {
+  const r = await rig(t, [ID], { pages: true });
+  const settle = async b => { for (let last, same = 0; same < 4;) { const y = await b.js('scrollY'); same = y === last ? same + 1 : 0; last = y; await new Promise(x => setTimeout(x, 100)); } return b.js(FRAME); };
+  const framed = (v, what) => {
+    const see = JSON.stringify(v), room = v.bottom - v.top - 24;
+    if (v.fig.h <= room) return assert.ok(v.fig.top >= v.top && v.fig.bottom <= v.bottom, `${what}：圖沒有整張露出 ${see}`);
+    assert.ok(v.label.top >= v.top && v.label.bottom < v.bottom, `${what}：看不到步數 ${see}`);
+    if (v.stage.bottom - v.label.top <= room) assert.ok(v.stage.bottom <= v.bottom, `${what}：畫面被切掉 ${see}`);
+  };
+  await browser(async b => {
+    const p = driver(b);
+    for (const width of [1280, 390]) await t.test(`寬 ${width}`, async () => {
+      ok(await r.cli('start', '2-1', '2', '--new'));
+      await b.open(`${r.base}/codestory/${ID}.html?tutor=claude`, { width, height: 844, theme: 'light' });
+      await p.until(`document.querySelector('.tv-st')?.textContent==='上課中'`, '面板連上課堂');
+      await settle(b);
+      ok(await r.cli('point', '4:3')); await p.step(3);
+      framed(await settle(b), 'point');
+      await p.is(`document.querySelector('.tv-step').textContent`, '家教正在講第 3 步');
+      // 圖只露出上面一截：再標一次也要捲
+      await b.js(`window.scrollBy({top:document.querySelector('${FIGURE}').closest('figure').getBoundingClientRect().top-(innerWidth<900?300:560),behavior:'instant'})`);
+      await p.is(`document.querySelector('.tv-back').hidden`, false, '圖被切掉時要有回去的按鈕');
+      ok(await r.cli('point', '4:4')); await p.step(4);
+      framed(await settle(b), '只露出一截');
+      await p.is(`document.querySelector('.tv-back').hidden`, true);
+      // 讀者自己操作後給按鈕；自己走到那一步，按鈕就收掉
+      await p.click(`${FIGURE} .af-prev`); await p.step(3);
+      for (let i = 0; !(await r.replay())[0] || !/停在第 3 步/.test(ok(await r.cli('status'))); i++) assert.ok(i < 20);
+      ok(await r.cli('point', '4:5')); await p.is(`document.querySelectorAll('.tv-hold').length`, 1);
+      await p.click(`${FIGURE} .af-next`); await p.step(4); await p.is(`document.querySelectorAll('.tv-hold').length`, 1);
+      await p.click(`${FIGURE} .af-next`); await p.step(5); await p.is(`document.querySelectorAll('.tv-hold').length`, 0);
+      await p.is(`document.querySelectorAll('.tv-step').length`, 1);
+      // 同一張圖標兩處
+      const [one, two] = figParts(FIG).filter(x => stepsShowing(FIG, [x]).includes(5)).slice(0, 2);
+      ok(await r.cli('point', `4:${one.label}`, `4:${two.label}`));
+      await p.is(`[...document.querySelectorAll('${FIGURE} .tv-num, figure .tv-num')].map(e=>e.textContent)`, ['1', '2']);
+      const far = await b.js(`[...document.querySelectorAll('.tv-num')].map((n,i)=>{const e=document.querySelector('.tv-part[data-ref~="'+${q([one.ref, two.ref])}[i]+'"]').getBoundingClientRect(),r=n.getBoundingClientRect();return Math.hypot(r.left-e.left,r.top-e.top)})`);
+      assert.deepEqual(await b.js(`[...document.querySelectorAll('.tv-num')].map(n=>{const r=n.getBoundingClientRect();return [...document.querySelectorAll('${FIGURE} svg .tv-part text')].some(e=>{const q=e.getBoundingClientRect();return q.left<r.right-1&&q.right>r.left+1&&q.top<r.bottom-1&&q.bottom>r.top+1})})`), [false, false], '編號蓋住字');
+      assert.ok(far.every(d => d < 40), `編號離標示的部分太遠：${far}`);
+      ok(await r.cli('point', '1')); await p.is(`document.querySelectorAll('.tv-num,.tv-step').length`, 0);
+    });
+  });
+});
+
+test('瀏覽器：示範版上課中服務重開，回到可以按「開始」的狀態', { skip, timeout: 60000 }, async t => {
+  const { repo } = await rig(t, [ID], { pages: true });
+  const path = require('path'), { createServer } = require(path.join(repo, 'tutor', 'server.js')), { startMock } = require('../mock/live');
+  const mock = await startMock(); t.after(() => mock.close());
+  const cfg = { key: 'mock-key', mock: true, model: 'm', lang: 'zh-Hant', voice: '', notesDir: path.join(repo, 'notes-out'), apiVersion: 'v1beta', httpBase: mock.httpBase, wsBase: mock.wsBase };
+  const listen = async port => { const s = createServer(cfg); await new Promise(x => s.listen(port, '127.0.0.1', x)); return s; };
+  let s = await listen(0); const { port } = s.address();
+  t.after(() => { s.closeAllConnections(); s.close(); });
+  await browser(async b => {
+    const p = driver(b), shown = k => `document.querySelector('.tv [data-do="${k}"]').hidden===false`, start = async () => { await p.click('.tv [data-do="start"]'); await p.until(`document.querySelector('.tv .tq-opt:not([disabled])')`, '出題').catch(async e => { throw new Error(e.message + await b.js("document.querySelector('.tv').innerText")); }); };
+    await b.open(`http://127.0.0.1:${port}/codestory/${ID}.html?tutor`, VIEW);
+    await p.until(`document.querySelector('.tv')&&${shown('start')}`);
+    await b.js(`AudioContext.prototype.resume=async()=>{}`); // 程式點的按鈕不算使用者手勢，瀏覽器不會放行聲音
+    await start();
+    assert.doesNotMatch(await b.js(`document.querySelector('.tv-st').textContent`), /我在聽/);
+    s.closeAllConnections(); await new Promise(x => s.close(x));
+    await p.click('.tv .tq-opt:not([disabled])');
+    await p.until(`/連不上本機服務/.test(document.querySelector('.tv-body').textContent)`, '連不上的說明');
+    s = await listen(port);
+    await p.click('.tv .tq-opt:not([disabled])');
+    await p.until(`/這堂課已經結束/.test(document.querySelector('.tv-body').textContent)`, '課堂不在的說明');
+    await p.until(shown('start'), '開始按鈕');
+    assert.deepEqual(await b.js(`['pause','resume','stop'].map(k=>document.querySelector('.tv [data-do="'+k+'"]').hidden)`), [true, true, true]);
+    await start();
+  });
+});

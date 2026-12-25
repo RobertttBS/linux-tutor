@@ -259,3 +259,30 @@ test('待複習的節，不因為後來那堂課沒上到就變回沒學過；�
   await r.post('end', { id });
   assert.deepEqual(await server(r), { [A]: { 1: 'review' } });
 });
+
+test('頁面進度：本機服務斷線時退回原本的標記，接上後重新讀', async () => {
+  let up = true; const timers = [];
+  const P = webProgress(null, { setTimeout: f => timers.push(f), clearTimeout() {}, fetch: async () => { if (!up) throw new TypeError('Failed to fetch'); return { ok: true, status: 200, json: async () => ({ progress: { x: { 1: 'review' } } }) }; } });
+  const tick = () => new Promise(r => setTimeout(r, 10));
+  await tick(); assert.equal(P.status('x', 1), 'review');
+  up = false; P.set('x', 1, 'passed', 'manual'); P.set('x', 2, 'passed', 'manual'); await tick();
+  assert.deepEqual([P.status('x', 1), P.status('x', 2)], ['review', 'open']);
+  assert.match(P.error, /連不上本機服務/); assert.doesNotMatch(P.error, /Failed to fetch/);
+  up = true; timers.at(-1)(); await tick();
+  assert.equal(P.error, ''); assert.equal(P.status('x', 1), 'review');
+});
+
+test('CLI：上課中的 progress 列出各節狀態；接續到確認完的節會提示下一步；錯誤訊息用指令的寫法', async t => {
+  const r = await rig(t, [A]);
+  await r.cli('start', '2-4');
+  let out = (await r.cli('progress')).stdout;
+  assert.match(out, /正在上：.*目前第 1 節。各節狀態：1:未完成/); assert.doesNotMatch(out, /第一次上課/);
+  const early = (await r.cli('next')).stderr;
+  assert.match(early, /next --skip/); assert.doesNotMatch(early, /skip=true/);
+  const id = (await r.replay())[0].lesson.id;
+  await answer(r, id, 1, false);
+  assert.match((await r.cli('progress')).stdout, /各節狀態：1:待複習/);
+  assert.match((await r.cli('start', '2-4')).stdout, /這一節已經確認完。執行 node tutor\/claude\.js next/);
+  const again = (await r.cli('ask', 'confirm')).stderr;
+  assert.match(again, /claude\.js next/); assert.doesNotMatch(again, /next_section/);
+});

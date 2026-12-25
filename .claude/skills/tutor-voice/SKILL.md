@@ -60,6 +60,7 @@ Claude Code 和 Antigravity 共用這份流程。由你直接和使用者對話�
    - 有 `next_question`：**先在背景**執行 `node tutor/claude.js ask confirm --wait`，再開口。
      同一輪講完重點，最後唸 `next_question` 的題目，然後結束這一輪。不要另外問問題。
    - 有 `pointed`：頁面已經標好這幾處，不用跑 `point`，直接講這幾處。編號對應頁面的 ①②③。
+     這一節有動畫、標的卻不是動畫時，`next_step` 會提醒；想用動畫講，就在開口前改跑一次 `point <區塊>:<步>`。
    - 有 `reader_view`：使用者自己把動畫停在某一步。先從他看的那一步講起，再接到 `pointed` 的地方。
    - 沒有 `pointed`：開口前最多跑一次 `point`。
    - 工作清單、筆記、紀錄都等說完再更新。
@@ -88,7 +89,7 @@ Claude Code 和 Antigravity 共用這份流程。由你直接和使用者對話�
 
 指令會先跑完，聲音才播出，所以同一輪裡先後標兩次，使用者只看得到最後一次。
 
-- 作答後頁面會自動標好（`pointed`），那一輪不要再執行 `point`。
+- 作答後頁面會自動標好（`pointed`），那一輪不要再執行 `point`；唯一的例外是改標動畫。
 - 其他時候要換地方講，一輪只執行一次 `point`，而且在開口之前。
 - 只講一處：`node tutor/claude.js point 2:172-175`（區塊 2，第 172 到 175 行）。講 2～3 句。
 - 一輪要講 2～3 處：一次標完，`node tutor/claude.js point 2:172-175 5`。

@@ -249,3 +249,19 @@ test('音訊轉換來回一致', async () => {
   [0, 0.5, -0.5, 1, -1, 1].forEach((v, i) => assert.ok(Math.abs(back[i] - v) < 1e-3));
   assert.equal(a.rateOf('audio/pcm;rate=48000'), 48000); assert.equal(a.rateOf(''), 24000);
 });
+
+test('暫停時點選作答，續接後把結果補送給家教一次', async t => {
+  const r = await rig(t);
+  const asked = r.until(isQ('probe', 1), 's1 探底');
+  await r.client.start({ bank: BANK, section: 1 });
+  const q = await asked;
+  await waitFor(() => r.client.handle);
+  assert.ok(r.client.handle, '示範服務沒有給續接代碼');
+  r.client.pause();
+  const said = [], say = r.client.say; r.client.say = function (x) { said.push(x); return say.call(this, x); };
+  await r.client.pick(q.question_id, 'B');
+  assert.deepEqual(said, []);
+  await r.client.resume(); await waitFor(() => said.length);
+  assert.match(said[0], /使用者點選作答/);
+  assert.equal(said.filter(x => /使用者點選作答/.test(x)).length, 1); assert.equal(r.client.missed, null);
+});

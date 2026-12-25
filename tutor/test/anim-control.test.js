@@ -181,7 +181,7 @@ test('CLI：point 的每種寫法、錯誤說明，以及讀者自己操作時�
   await point('4:1'); assert.match(await bad('4:-'), /第 1 步/);
 
   await r.post('viewing', { id, fig: FIG.id, step: 2 });
-  assert.match(await point('4:5'), /讀者正在自己操作〔4〕的動畫（停在第 2 步），畫面沒有跳。.*「跳到第 5 步」/);
+  assert.match(await point('4:5'), /讀者正在自己操作〔4〕的動畫（停在第 2 步），畫面沒有跳。.*「跳到家教講的第 5 步」/);
   assert.match(ok(await r.cli('status')), /讀者自己把〔4〕的動畫停在第 2 步/);
   ok(await r.cli('ask', 'probe'));
   assert.match(JSON.parse(ok(await r.cli('answer', 'unsure'))).reader_view, /〔4〕的動畫停在第 2 步。先從他看的那一步講起/);
