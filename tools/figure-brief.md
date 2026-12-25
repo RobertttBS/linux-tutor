@@ -54,6 +54,7 @@ repo：`/Users/robert/Desktop/linux-tutor`。原始碼：`/Volumes/LinuxSrc/linu
 - VFS 與區塊層：file／dentry／inode 誰共用誰 Ch14 第 1 回 `share`；共用目錄的計數誰在寫 Ch14 第 2 回 `hot`；等一頁的內容 Ch14 第 3 回 `wait`；丟快取和釋放區塊的競爭 Ch14 第 3 回 `inv`；切割共用片段清單 Ch14 第 4 回 `sp`；plug 合併 Ch14 第 4 回 `plug`；tag Ch14 第 5 回 `tag`；停佇列和重啟 Ch14 第 5 回 `stop`（Ch24 引用）。
 - 裝置模型：先登記再掃 Ch15 第 3 回 `cross`；移除時等讀者走完 Ch15 第 1 回 `drain`；失敗從哪一格退 Ch15 第 4 回 `ladder`；延後重試 Ch15 第 5 回 `q`；`__free`、devm、引用計數各管多久 Ch15 第 6 回 `span`（Ch23–Ch25 引用）。
 - 時間與 timer：中斷訊號一直拉著、先遮再改 Ch16 第 1 回 `lvl`；計數器繞回用相減比較 Ch16 第 2 回 `turn`；兩份資料輪流改 Ch16 第 2 回 `latch`；拆 timer 要等 callback Ch16 第 3 回 `gone`；期限不漂移 Ch16 第 4 回 `fwd`；負責人放下與接手 Ch16 第 5 回 `duty`；替睡著的 CPU 代跑 Ch16 第 6 回 `pull`。
+- 除錯工具：先佔格子再填、讀者停在沒定稿的格子 Ch17 第 1 回 `nmi`；沿 fp 回溯、葉函式少一層 Ch17 第 2 回 `leaf`；從返回位址找到 ops Ch17 第 3 回 `tramp`；原指令搬去別處執行 Ch17 第 4 回 `xol`、`rel`；KASAN 影子怎麼比 Ch17 第 5 回 `obj`；釋放後先扣住 Ch17 第 5 回 `qr`；從等鎖的人找到持有者 Ch17 第 6 回 `wait`。
 
 ## 規劃者（只讀不改專案檔案）
 1. 讀完整章：`series.json`、每一個 `chNN-*.js`、`progress.md`，並看 `codeviz/<章>/` 有哪些逐步頁（不要做一樣的東西）。
