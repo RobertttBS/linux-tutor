@@ -204,13 +204,438 @@ svg g.go{cursor:pointer}
   .hero h1{font-size:26px} .ix-hero h1{font-size:28px}
   .pn{grid-template-columns:1fr}
 }
-@media (max-width:640px){ .tbl th{min-width:4.5em} figure.fig .body{overflow-x:auto} figure.fig svg{width:auto;min-width:680px} }
+figure.fig .fx-swipe{display:none;font-size:13px;color:var(--mute)}
+@media (max-width:640px){ figure.fig .fx-swipe{display:inline} figure.fig{padding-left:8px;padding-right:8px} .tbl th{min-width:4.5em} figure.fig .body{overflow-x:auto} figure.fig svg{width:auto;min-width:680px} }
 @media print{ .top,nav.toc{display:none} .wrap{display:block} body{background:#fff} }
 @media (prefers-reduced-motion: reduce){
   html{scroll-behavior:auto}
   svg [data-ref]{transition:none}
 }
 /* anim / tree / timeline：播放器樣式只在用到的頁面內嵌，外觀沿用本頁的 token */
+/* anim-figure player styles. Host vars (--panel --ink --mute --line --accent --active --chg) win when defined. */
+:root {
+  --af-bg: #f6f7f9;
+  --af-panel: #ffffff;
+  --af-ink: #1c2330;
+  --af-mute: #545e6e;
+  --af-line: #dfe3ea;
+  --af-accent: #174699;
+  --af-accent-stroke: #2f6fdd;
+  --af-active: #fff3bf;
+  --af-chg: #8f6000;
+  --af-plain-fill: #f8f9fb;
+  --af-plain-stroke: #9aa4b4;
+  --af-accent-fill: #edf3fe;
+  --af-ok-fill: #ebf7ef;
+  --af-ok-stroke: #257a44;
+  --af-ok-ink: #196134;
+  --af-warn-fill: #fff7df;
+  --af-warn-stroke: #a06a00;
+  --af-warn-ink: #7a5200;
+  --af-red-fill: #c23030;
+  --af-red-stroke: #8e1f1f;
+  --af-red-ink: #ffffff;
+  --af-red-text: #a32626;
+  --af-blk-fill: #2b3340;
+  --af-blk-stroke: #1c2330;
+  --af-blk-ink: #ffffff;
+  --af-mute-fill: #f1f3f6;
+  --af-mute-stroke: #7a8494;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --af-bg: #12151b;
+    --af-panel: #1b2029;
+    --af-ink: #e4e8ef;
+    --af-mute: #9aa7ba;
+    --af-line: #2c3441;
+    --af-accent: #a8c9ff;
+    --af-accent-stroke: #6ea3ff;
+    --af-active: #3d3510;
+    --af-chg: #e8b931;
+    --af-plain-fill: #232a35;
+    --af-plain-stroke: #586477;
+    --af-accent-fill: #1b2b4a;
+    --af-ok-fill: #173124;
+    --af-ok-stroke: #4ac97a;
+    --af-ok-ink: #8de0ad;
+    --af-warn-fill: #382c10;
+    --af-warn-stroke: #e0ac22;
+    --af-warn-ink: #f7d26a;
+    --af-red-fill: #b82d2d;
+    --af-red-stroke: #e57070;
+    --af-red-ink: #ffffff;
+    --af-red-text: #ff9d9d;
+    --af-blk-fill: #090c10;
+    --af-blk-stroke: #6e7b91;
+    --af-blk-ink: #f2f5fa;
+    --af-mute-fill: #1e242e;
+    --af-mute-stroke: #6c788b;
+  }
+}
+
+:root[data-theme="dark"] {
+  --af-bg: #12151b;
+  --af-panel: #1b2029;
+  --af-ink: #e4e8ef;
+  --af-mute: #9aa7ba;
+  --af-line: #2c3441;
+  --af-accent: #a8c9ff;
+  --af-accent-stroke: #6ea3ff;
+  --af-active: #3d3510;
+  --af-chg: #e8b931;
+  --af-plain-fill: #232a35;
+  --af-plain-stroke: #586477;
+  --af-accent-fill: #1b2b4a;
+  --af-ok-fill: #173124;
+  --af-ok-stroke: #4ac97a;
+  --af-ok-ink: #8de0ad;
+  --af-warn-fill: #382c10;
+  --af-warn-stroke: #e0ac22;
+  --af-warn-ink: #f7d26a;
+  --af-red-fill: #b82d2d;
+  --af-red-stroke: #e57070;
+  --af-red-ink: #ffffff;
+  --af-red-text: #ff9d9d;
+  --af-blk-fill: #090c10;
+  --af-blk-stroke: #6e7b91;
+  --af-blk-ink: #f2f5fa;
+  --af-mute-fill: #1e242e;
+  --af-mute-stroke: #6c788b;
+}
+
+.af-fig {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 16px;
+  background: var(--panel, var(--af-panel));
+  color: var(--ink, var(--af-ink));
+  border: 1px solid var(--line, var(--af-line));
+  border-radius: 10px;
+  font: 16px/1.6 system-ui, "PingFang TC", "Noto Sans TC", sans-serif;
+  overflow-x: hidden;
+}
+
+.af-fig:focus-visible {
+  outline: 2px solid var(--accent, var(--af-accent-stroke));
+  outline-offset: 2px;
+}
+
+.af-title {
+  margin: 0 0 10px;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.af-stage {
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.af-svg {
+  display: block;
+  margin: 0 auto;
+  width: 100%;
+  height: auto;
+  font-family: system-ui, "PingFang TC", "Noto Sans TC", sans-serif;
+}
+
+.af-legend {
+  margin: 8px 0 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--mute, var(--af-mute));
+}
+
+.af-code-wrap {
+  margin: 10px 0 0;
+  border: 1px solid var(--line, var(--af-line));
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.af-cite {
+  padding: 3px 10px;
+  font: 12px/1.4 ui-monospace, Menlo, Consolas, monospace;
+  color: var(--mute, var(--af-mute));
+  border-bottom: 1px solid var(--line, var(--af-line));
+  background: var(--af-plain-fill);
+}
+
+.af-code {
+  margin: 0;
+  padding: 4px 0;
+  font: 13px/1.65 ui-monospace, Menlo, Consolas, monospace;
+  overflow-x: auto;
+  max-width: 100%;
+}
+
+.af-line {
+  display: block;
+  width: max-content;
+  min-width: 100%;
+  box-sizing: border-box;
+  padding: 0 10px;
+  border-left: 3px solid transparent;
+  white-space: pre;
+}
+
+.af-line.af-on {
+  background: var(--active, var(--af-active));
+  border-left-color: var(--chg, var(--af-chg));
+  font-weight: 600;
+}
+
+.af-cap {
+  display: grid;
+  margin: 10px 0 8px;
+  line-height: 1.65;
+}
+
+.af-cap > span {
+  grid-area: 1 / 1;
+}
+
+.af-cap-sizer {
+  visibility: hidden;
+}
+
+.af-cap-live {
+  visibility: visible;
+}
+
+.af-ctrl {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.af-btn {
+  font: inherit;
+  font-size: 14px;
+  color: var(--ink, var(--af-ink));
+  background: transparent;
+  border: 1px solid var(--line, var(--af-line));
+  border-radius: 6px;
+  padding: 4px 14px;
+  cursor: pointer;
+}
+
+.af-btn:hover:not(:disabled) {
+  border-color: var(--mute, var(--af-mute));
+}
+
+.af-btn:focus-visible {
+  outline: 2px solid var(--accent, var(--af-accent-stroke));
+  outline-offset: 2px;
+}
+
+.af-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.af-count {
+  margin-left: 4px;
+  font-size: 14px;
+  color: var(--mute, var(--af-mute));
+  font-variant-numeric: tabular-nums;
+}
+
+/* SVG shapes and tones */
+.af-arr {
+  fill: var(--mute, var(--af-mute));
+}
+
+.af-arr-hot {
+  fill: var(--chg, var(--af-chg));
+}
+
+.af-edge line {
+  stroke: var(--mute, var(--af-mute));
+  stroke-width: 2;
+}
+
+.af-edge.af-dashed line {
+  stroke-dasharray: 6 4;
+}
+
+.af-edge.af-hot line {
+  stroke: var(--chg, var(--af-chg));
+  stroke-width: 4;
+}
+
+.af-edge-label {
+  font-size: 13px;
+  font-weight: 600;
+  fill: var(--ink, var(--af-ink));
+  paint-order: stroke fill;
+  stroke: var(--panel, var(--af-panel));
+  stroke-width: 5px;
+  stroke-linejoin: round;
+}
+
+.af-edge-label.af-hot {
+  font-weight: 700;
+}
+
+.af-body {
+  stroke-width: 2;
+}
+
+.af-label {
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.af-sub {
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.af-bar-label {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.af-free-text {
+  font-weight: 600;
+  fill: var(--ink, var(--af-ink));
+}
+.af-tone-accent .af-free-text { fill: var(--af-accent); }
+.af-tone-ok .af-free-text { fill: var(--af-ok-ink); }
+.af-tone-warn .af-free-text { fill: var(--af-warn-ink); }
+.af-tone-red .af-free-text { fill: var(--af-red-text); }
+.af-tone-mute .af-free-text { fill: var(--af-mute-ink, var(--mute)); }
+
+.af-hot-ring {
+  fill: none;
+  stroke: var(--chg, var(--af-chg));
+  stroke-width: 2;
+  stroke-dasharray: 4 3;
+}
+
+.af-text-hot {
+  fill: var(--active, var(--af-active));
+  stroke: var(--chg, var(--af-chg));
+  stroke-width: 2;
+}
+
+.af-item.af-hot .af-body {
+  stroke: var(--chg, var(--af-chg));
+  stroke-width: 3.5;
+}
+
+.af-shape-vline .af-body {
+  stroke: var(--mute, var(--af-mute));
+  stroke-width: 2;
+  stroke-dasharray: 5 4;
+}
+
+.af-shape-vline.af-hot .af-body {
+  stroke: var(--chg, var(--af-chg));
+  stroke-width: 4;
+  stroke-dasharray: none;
+}
+
+/* Tones */
+.af-tone-plain .af-body {
+  fill: var(--af-plain-fill);
+  stroke: var(--af-plain-stroke);
+}
+.af-tone-plain .af-label,
+.af-tone-plain .af-sub,
+.af-tone-plain .af-bar-label {
+  fill: var(--ink, var(--af-ink));
+}
+
+.af-tone-accent .af-body {
+  fill: var(--af-accent-fill);
+  stroke: var(--af-accent-stroke);
+}
+.af-tone-accent .af-label,
+.af-tone-accent .af-sub,
+.af-tone-accent .af-bar-label {
+  fill: var(--af-accent);
+}
+
+.af-tone-ok .af-body {
+  fill: var(--af-ok-fill);
+  stroke: var(--af-ok-stroke);
+}
+.af-tone-ok .af-label,
+.af-tone-ok .af-sub,
+.af-tone-ok .af-bar-label {
+  fill: var(--af-ok-ink);
+}
+
+.af-tone-warn .af-body {
+  fill: var(--af-warn-fill);
+  stroke: var(--af-warn-stroke);
+}
+.af-tone-warn .af-label,
+.af-tone-warn .af-sub,
+.af-tone-warn .af-bar-label {
+  fill: var(--af-warn-ink);
+}
+
+.af-tone-red .af-body {
+  fill: var(--af-red-fill);
+  stroke: var(--af-red-stroke);
+}
+.af-tone-red .af-label,
+.af-tone-red .af-sub,
+.af-tone-red .af-bar-label {
+  fill: var(--af-red-ink);
+}
+
+.af-tone-black .af-body {
+  fill: var(--af-blk-fill);
+  stroke: var(--af-blk-stroke);
+}
+.af-tone-black .af-label,
+.af-tone-black .af-sub,
+.af-tone-black .af-bar-label {
+  fill: var(--af-blk-ink);
+}
+
+.af-tone-mute .af-body {
+  fill: var(--af-mute-fill);
+  stroke: var(--af-mute-stroke);
+  stroke-dasharray: 5 4;
+}
+.af-tone-mute .af-label,
+.af-tone-mute .af-sub,
+.af-tone-mute .af-bar-label {
+  fill: var(--mute, var(--af-mute));
+}
+
+/* 手機：長程式碼行自動換行，重點不會被切掉 */
+@media (max-width: 520px) {
+  .af-code {
+    font-size: 12px;
+  }
+  .af-line {
+    width: auto;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    padding-left: 26px;
+    text-indent: -16px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .af-fig, .af-fig * {
+    transition: none !important;
+    animation: none !important;
+  }
+}
 
 figure.fig .af-fig{max-width:none;overflow:visible;padding:0;border:0;background:none;--mute:var(--ink2);--chg:var(--need-ink)}
 figure.fig .af-svg{width:100%;overflow:visible}
@@ -223,9 +648,731 @@ figure.fig .af-next{border-color:var(--accent);color:var(--accent)}
 <body>
 <div class="top"><a id="home" href="index.html">⌂</a><span id="crumb"></span><span class="sp"></span><button id="theme" type="button" title="切換深淺色">◐</button></div>
 <div class="wrap" id="wrap"></div>
-<script></script>
+<script>/* 從 ~/.claude/skills/anim-figure 複製後修改；本專案以這份為準。
+   差異：mount(host, spec, {ref, onDraw}) 讓圖上的元素能跟正文互相點亮；沒有 steps 的 spec 畫成靜態圖，不顯示按鈕；
+   最後一步的播放鈕寫「重播」。
+   anim-figure player: classic script defining global AnimFigure = { mount }.
+   Also loadable in Node via require() for { stateAt, frameAt }. */
+(function (root) {
+  'use strict';
+
+  var SVG_NS = 'http://www.w3.org/2000/svg';
+  var TRANSITION_MS = 700;
+  // The line stops at the arrowhead's base, so a thick line never covers the tip.
+  var HEAD = 11, HEAD_HOT = 17, TIP_GAP = 2;
+  var figSeq = 0;
+
+  var SHAPE_DEFAULTS = {
+    circle: { r: 26, tone: 'plain' },
+    box: { w: 120, h: 44, tone: 'plain' },
+    tri: { w: 64, h: 54, tone: 'plain' },
+    bar: { w: 1, h: 24, tone: 'plain' },
+    vline: { h: 40, tone: 'plain' },
+    text: { size: 16, anchor: 'middle', tone: 'plain' },
+  };
+
+  function isWide(cp) {
+    return (
+      (cp >= 0x1100 && cp <= 0x115f) ||
+      (cp >= 0x2e80 && cp <= 0x303e) ||
+      (cp >= 0x3040 && cp <= 0xa4cf) ||
+      (cp >= 0xac00 && cp <= 0xd7a3) ||
+      (cp >= 0xf900 && cp <= 0xfaff) ||
+      (cp >= 0xfe10 && cp <= 0xfe6f) ||
+      (cp >= 0xff00 && cp <= 0xff60) ||
+      (cp >= 0xffe0 && cp <= 0xffe6) ||
+      (cp >= 0x20000 && cp <= 0x2fffd) ||
+      (cp >= 0x30000 && cp <= 0x3fffd)
+    );
+  }
+
+  function estTextWidth(text, size) {
+    var w = 0;
+    var s = String(text || '');
+    for (var i = 0; i < s.length; ) {
+      var cp = s.codePointAt(i);
+      w += isWide(cp) ? size : size * 0.58;
+      i += cp > 0xffff ? 2 : 1;
+    }
+    return w;
+  }
+
+  function clamp(v, lo, hi) {
+    return v < lo ? lo : v > hi ? hi : v;
+  }
+
+  function mix(a, b, k) {
+    return a + (b - a) * k;
+  }
+
+  function holdMs(say) {
+    return Math.max(1800, 90 * String(say || '').length);
+  }
+
+  function itemBox(it) {
+    var x = it.x, y = it.y;
+    if (it.shape === 'circle') {
+      var r = it.r;
+      return { x1: x - r, y1: y - r, x2: x + r, y2: y + r, cx: x, cy: y };
+    }
+    if (it.shape === 'box' || it.shape === 'tri') {
+      var hw = it.w / 2, hh = it.h / 2;
+      return { x1: x - hw, y1: y - hh, x2: x + hw, y2: y + hh, cx: x, cy: y };
+    }
+    if (it.shape === 'bar') {
+      var bh = it.h / 2;
+      return { x1: x, y1: y - bh, x2: x + it.w, y2: y + bh, cx: x + it.w / 2, cy: y };
+    }
+    if (it.shape === 'vline') {
+      var vh = it.h / 2;
+      return { x1: x, y1: y - vh, x2: x, y2: y + vh, cx: x, cy: y };
+    }
+    // text
+    var sz = it.size || 16;
+    var tw = estTextWidth(it.label, sz);
+    var anchor = it.anchor || 'middle';
+    var x1 = anchor === 'start' ? x : anchor === 'end' ? x - tw : x - tw / 2;
+    return {
+      x1: x1,
+      y1: y - sz * 0.5,
+      x2: x1 + tw,
+      y2: y + sz * 0.5,
+      cx: x1 + tw / 2,
+      cy: y,
+    };
+  }
+
+  // Ray from (cx, cy) along unit vector (dx, dy) against triangle edges.
+  function triBorder(it, dx, dy) {
+    var cx = it.x, cy = it.y, hw = it.w / 2, hh = it.h / 2;
+    var pts = [
+      [cx, cy - hh],
+      [cx + hw, cy + hh],
+      [cx - hw, cy + hh],
+    ];
+    var best = Infinity;
+    for (var i = 0; i < 3; i++) {
+      var p1 = pts[i], p2 = pts[(i + 1) % 3];
+      var sx = p2[0] - p1[0], sy = p2[1] - p1[1];
+      var denom = dx * sy - dy * sx;
+      if (Math.abs(denom) < 1e-9) continue;
+      var qx = p1[0] - cx, qy = p1[1] - cy;
+      var t = (qx * sy - qy * sx) / denom;
+      var u = (qx * dy - qy * dx) / denom;
+      if (t > 0 && u >= -1e-6 && u <= 1 + 1e-6 && t < best) best = t;
+    }
+    return isFinite(best) ? [cx + dx * best, cy + dy * best] : [cx, cy];
+  }
+
+  function boxBorder(b, dx, dy, pad) {
+    var hw = Math.max(0, (b.x2 - b.x1) / 2) + (pad || 0);
+    var hh = Math.max(0, (b.y2 - b.y1) / 2) + (pad || 0);
+    var tx = Math.abs(dx) > 1e-9 ? hw / Math.abs(dx) : Infinity;
+    var ty = Math.abs(dy) > 1e-9 ? hh / Math.abs(dy) : Infinity;
+    var t = Math.min(tx, ty);
+    if (!isFinite(t)) return [b.cx, b.cy];
+    return [b.cx + dx * t, b.cy + dy * t];
+  }
+
+  function borderPoint(it, dx, dy) {
+    if (it.shape === 'circle') {
+      return [it.x + dx * it.r, it.y + dy * it.r];
+    }
+    if (it.shape === 'tri') {
+      return triBorder(it, dx, dy);
+    }
+    var pad = it.shape === 'text' ? 2 : 0;
+    return boxBorder(itemBox(it), dx, dy, pad);
+  }
+
+  function stateAt(spec, stepIndex) {
+    var steps = spec.steps || [];
+    var idx = clamp(Math.floor(stepIndex), 0, Math.max(0, steps.length - 1));
+    var items = {};
+    var id;
+    for (id in spec.items) {
+      if (!Object.prototype.hasOwnProperty.call(spec.items, id)) continue;
+      var raw = spec.items[id];
+      var def = SHAPE_DEFAULTS[raw.shape] || {};
+      var it = {};
+      var k;
+      for (k in def) it[k] = def[k];
+      for (k in raw) {
+        if (Object.prototype.hasOwnProperty.call(raw, k)) it[k] = raw[k];
+      }
+      items[id] = it;
+    }
+
+    var hidden = Object.create(null);
+    if (Array.isArray(spec.hidden)) {
+      for (var h = 0; h < spec.hidden.length; h++) hidden[spec.hidden[h]] = true;
+    }
+
+    for (var s = 0; s <= idx; s++) {
+      var st = steps[s] || {};
+      if (st.set) {
+        for (id in st.set) {
+          if (!Object.prototype.hasOwnProperty.call(st.set, id) || !items[id]) continue;
+          var patch = st.set[id];
+          for (var p in patch) {
+            if (Object.prototype.hasOwnProperty.call(patch, p)) items[id][p] = patch[p];
+          }
+        }
+      }
+      if (Array.isArray(st.show)) {
+        for (var si = 0; si < st.show.length; si++) delete hidden[st.show[si]];
+      }
+      if (Array.isArray(st.hide)) {
+        for (var hi = 0; hi < st.hide.length; hi++) hidden[st.hide[hi]] = true;
+      }
+    }
+
+    for (id in items) items[id].visible = !hidden[id];
+
+    var edges = {};
+    if (spec.edges) {
+      for (id in spec.edges) {
+        if (!Object.prototype.hasOwnProperty.call(spec.edges, id)) continue;
+        var e = spec.edges[id];
+        var fromIt = items[e.from];
+        var toIt = items[e.to];
+        edges[id] = {
+          from: e.from,
+          to: e.to,
+          label: e.label,
+          dashed: !!e.dashed,
+          visible: !hidden[id] && !!(fromIt && fromIt.visible) && !!(toIt && toIt.visible),
+        };
+      }
+    }
+
+    var curStep = steps[idx] || {};
+    var hot = Array.isArray(curStep.hot) ? curStep.hot.slice() : [];
+    return {
+      step: idx,
+      say: curStep.say || '',
+      line: typeof curStep.line === 'number' ? curStep.line : null,
+      hot: hot,
+      items: items,
+      edges: edges,
+    };
+  }
+
+  var NUM_FIELDS = { x: 1, y: 1, w: 1, h: 1, r: 1, size: 1 };
+
+  function frameAt(spec, t) {
+    var steps = spec.steps || [];
+    var last = Math.max(0, steps.length - 1);
+    var ct = clamp(t, 0, last);
+    var i = Math.floor(ct);
+    var j = Math.min(i + 1, last);
+    var q = ct - i;
+    var k = q * q * (3 - 2 * q); // smoothstep
+
+    var a = stateAt(spec, i);
+    var b = stateAt(spec, j);
+    var cur = k < 0.5 ? a : b;
+    var hotSet = Object.create(null);
+    for (var hi = 0; hi < cur.hot.length; hi++) hotSet[cur.hot[hi]] = true;
+
+    var items = {};
+    var id;
+    for (id in a.items) {
+      var ai = a.items[id], bi = b.items[id], ci = k < 0.5 ? ai : bi;
+      var out = {};
+      var key;
+      for (key in ci) {
+        if (key === 'visible') continue;
+        if (NUM_FIELDS[key] && typeof ai[key] === 'number' && typeof bi[key] === 'number') {
+          out[key] = mix(ai[key], bi[key], k);
+        } else {
+          out[key] = ci[key];
+        }
+      }
+      out.opacity = mix(ai.visible ? 1 : 0, bi.visible ? 1 : 0, k);
+      out.visible = out.opacity > 0;
+      out.hot = !!hotSet[id];
+      items[id] = out;
+    }
+
+    var edges = {};
+    for (id in a.edges) {
+      var ae = a.edges[id], be = b.edges[id];
+      var op = mix(ae.visible ? 1 : 0, be.visible ? 1 : 0, k);
+      edges[id] = {
+        from: ae.from,
+        to: ae.to,
+        label: ae.label,
+        dashed: ae.dashed,
+        opacity: op,
+        visible: op > 0,
+        hot: !!hotSet[id],
+      };
+    }
+
+    return {
+      t: ct,
+      k: k,
+      step: cur.step,
+      say: cur.say,
+      line: cur.line,
+      hot: cur.hot,
+      items: items,
+      edges: edges,
+    };
+  }
+
+  function svgEl(tag, attrs, text) {
+    var node = document.createElementNS(SVG_NS, tag);
+    if (attrs) {
+      for (var k in attrs) {
+        if (attrs[k] !== undefined && attrs[k] !== null) {
+          node.setAttribute(k, String(attrs[k]));
+        }
+      }
+    }
+    if (text !== undefined && text !== null) node.textContent = String(text);
+    return node;
+  }
+
+  function htmlEl(tag, cls, text) {
+    var node = document.createElement(tag);
+    if (cls) node.className = cls;
+    if (text !== undefined && text !== null) node.textContent = String(text);
+    return node;
+  }
+
+  // 箭頭兩端與標籤中心。標籤離線的距離看方向：水平線留半個字高，垂直線留半個字寬。
+  function edgeGeom(edge, items) {
+    if (!edge.visible) return null;
+    var fIt = items[edge.from], tIt = items[edge.to];
+    if (!fIt || !tIt) return null;
+    var fb = itemBox(fIt), tb = itemBox(tIt);
+    var vx = tb.cx - fb.cx, vy = tb.cy - fb.cy;
+    var dist = Math.hypot(vx, vy);
+    if (dist < 1e-3) return null;
+    var dx = vx / dist, dy = vy / dist;
+    var p1 = borderPoint(fIt, dx, dy);
+    var p2 = borderPoint(tIt, -dx, -dy);
+    var back = (edge.hot ? HEAD_HOT : HEAD) + TIP_GAP;
+    var ex = p2[0] - dx * back;
+    var ey = p2[1] - dy * back;
+    if ((ex - p1[0]) * dx + (ey - p1[1]) * dy < 2) {
+      ex = p2[0];
+      ey = p2[1];
+    }
+    var nx = -dy, ny = dx;
+    if (ny > 0.1 || (Math.abs(ny) <= 0.1 && nx < 0)) {
+      nx = -nx;
+      ny = -ny;
+    }
+    var off = Math.abs(ny) * 12 + Math.abs(nx) * (estTextWidth(edge.label, 13) / 2 + 6);
+    return { p1: p1, ex: ex, ey: ey, lx: (p1[0] + ex) / 2 + nx * off, ly: (p1[1] + ey) / 2 + ny * off };
+  }
+
+  function renderEdge(edge, items, uid) {
+    var m = edgeGeom(edge, items);
+    if (!m) return null;
+    var p1 = m.p1, ex = m.ex, ey = m.ey;
+    var g = svgEl('g', {
+      class: 'af-edge' + (edge.hot ? ' af-hot' : '') + (edge.dashed ? ' af-dashed' : ''),
+      opacity: edge.opacity < 1 ? edge.opacity.toFixed(3) : undefined,
+    });
+    var markerId = uid + (edge.hot ? '-arr-hot' : '-arr');
+    g.appendChild(svgEl('line', {
+      x1: p1[0].toFixed(2),
+      y1: p1[1].toFixed(2),
+      x2: ex.toFixed(2),
+      y2: ey.toFixed(2),
+      'marker-end': 'url(#' + markerId + ')',
+    }));
+    if (edge.label) {
+      g.appendChild(svgEl('text', {
+        class: 'af-edge-label' + (edge.hot ? ' af-hot' : ''),
+        x: m.lx.toFixed(2),
+        y: m.ly.toFixed(2),
+        'text-anchor': 'middle',
+        'dominant-baseline': 'central',
+      }, edge.label));
+    }
+    return g;
+  }
+
+  function triPoints(x, y, hw, hh) {
+    return (
+      x.toFixed(2) + ',' + (y - hh).toFixed(2) + ' ' +
+      (x + hw).toFixed(2) + ',' + (y + hh).toFixed(2) + ' ' +
+      (x - hw).toFixed(2) + ',' + (y + hh).toFixed(2)
+    );
+  }
+
+  function renderItem(it) {
+    if (!it.visible) return null;
+    var tone = it.tone || 'plain';
+    var cls = 'af-item af-shape-' + it.shape + ' af-tone-' + tone + (it.hot ? ' af-hot' : '');
+    var g = svgEl('g', {
+      class: cls,
+      opacity: it.opacity < 1 ? it.opacity.toFixed(3) : undefined,
+    });
+    var x = it.x, y = it.y;
+
+    if (it.shape === 'circle') {
+      var r = it.r;
+      if (it.hot) {
+        g.appendChild(svgEl('circle', { class: 'af-hot-ring', cx: x, cy: y, r: r + 5 }));
+      }
+      g.appendChild(svgEl('circle', { class: 'af-body', cx: x, cy: y, r: r }));
+      if (it.label) {
+        g.appendChild(svgEl('text', {
+          class: 'af-label', x: x, y: it.sub ? y - 7 : y,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.label));
+      }
+      if (it.sub) {
+        g.appendChild(svgEl('text', {
+          class: 'af-sub', x: x, y: y + 10,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.sub));
+      }
+    } else if (it.shape === 'box') {
+      var hw = it.w / 2, hh = it.h / 2;
+      if (it.hot) {
+        g.appendChild(svgEl('rect', {
+          class: 'af-hot-ring', x: x - hw - 4.5, y: y - hh - 4.5,
+          width: it.w + 9, height: it.h + 9, rx: 10,
+        }));
+      }
+      g.appendChild(svgEl('rect', {
+        class: 'af-body', x: x - hw, y: y - hh, width: it.w, height: it.h, rx: 7,
+      }));
+      if (it.label) {
+        g.appendChild(svgEl('text', {
+          class: 'af-label', x: x, y: it.sub ? y - 9 : y,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.label));
+      }
+      if (it.sub) {
+        g.appendChild(svgEl('text', {
+          class: 'af-sub', x: x, y: y + 11,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.sub));
+      }
+    } else if (it.shape === 'tri') {
+      var thw = it.w / 2, thh = it.h / 2;
+      if (it.hot) {
+        g.appendChild(svgEl('polygon', {
+          class: 'af-hot-ring',
+          points: triPoints(x, y, thw + 6, thh + 6),
+        }));
+      }
+      g.appendChild(svgEl('polygon', {
+        class: 'af-body', points: triPoints(x, y, thw, thh),
+      }));
+      if (it.label) {
+        g.appendChild(svgEl('text', {
+          class: 'af-label', x: x, y: y + it.h * 0.16,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.label));
+      }
+    } else if (it.shape === 'bar') {
+      var bh = it.h / 2;
+      if (it.hot) {
+        g.appendChild(svgEl('rect', {
+          class: 'af-hot-ring', x: x - 3.5, y: y - bh - 3.5,
+          width: it.w + 7, height: it.h + 7, rx: 7,
+        }));
+      }
+      g.appendChild(svgEl('rect', {
+        class: 'af-body', x: x, y: y - bh, width: it.w, height: it.h, rx: 4,
+      }));
+      if (it.label) {
+        g.appendChild(svgEl('text', {
+          class: 'af-bar-label', x: x + it.w / 2, y: y,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.label));
+      }
+    } else if (it.shape === 'vline') {
+      var vh = it.h / 2;
+      g.appendChild(svgEl('line', {
+        class: 'af-body', x1: x, y1: y - vh, x2: x, y2: y + vh,
+      }));
+      if (it.label) {
+        g.appendChild(svgEl('text', {
+          class: 'af-sub', x: x, y: y - vh - 10,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.label));
+      }
+    } else if (it.shape === 'text') {
+      var sz = it.size || 16;
+      if (it.hot) {
+        var b = itemBox(it);
+        g.appendChild(svgEl('rect', {
+          class: 'af-text-hot',
+          x: b.x1 - 6, y: b.y1 - 4,
+          width: (b.x2 - b.x1) + 12, height: (b.y2 - b.y1) + 8, rx: 5,
+        }));
+      }
+      g.appendChild(svgEl('text', {
+        class: 'af-free-text',
+        x: x, y: y,
+        'font-size': sz,
+        'text-anchor': it.anchor || 'middle',
+        'dominant-baseline': 'central',
+      }, it.label || ''));
+    }
+    return g;
+  }
+
+  function mount(host, spec, opt) {
+    opt = opt || {};
+    var isStatic = !spec.steps;
+    if (isStatic) spec = Object.assign({}, spec, { steps: [{ say: '', hot: spec.hot || [] }] });
+    var uid = 'af-' + (++figSeq);
+    var steps = spec.steps || [];
+    var last = Math.max(0, steps.length - 1);
+    var still = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    host.classList.add('af-fig');
+    if (!isStatic) host.setAttribute('tabindex', '0');
+    host.setAttribute('role', 'region');
+    host.setAttribute('aria-label', spec.title || spec.alt || '');
+    host.replaceChildren();
+
+    if (spec.title) {
+      host.appendChild(htmlEl('h2', 'af-title', spec.title));
+    }
+
+    var stage = htmlEl('div', 'af-stage');
+    var svg = svgEl('svg', {
+      class: 'af-svg',
+      viewBox: '-6 -6 ' + (spec.width + 12) + ' ' + (spec.height + 12),   // 留 6 給靠邊物件的強調外框
+      role: 'img',
+      'aria-label': spec.alt || '',
+    });
+    svg.style.minWidth = (spec.width * 0.8) + 'px';
+    svg.style.maxWidth = (spec.width * 1.4) + 'px';
+
+    var defs = svgEl('defs');
+    function makeMarker(id, cls, size) {
+      var m = svgEl('marker', {
+        id: id,
+        viewBox: '0 0 10 10',
+        refX: '0',
+        refY: '5',
+        markerWidth: size,
+        markerHeight: size,
+        markerUnits: 'userSpaceOnUse',
+        orient: 'auto',
+      });
+      m.appendChild(svgEl('path', { d: 'M0 1 L10 5 L0 9 Z', class: cls }));
+      return m;
+    }
+    defs.appendChild(makeMarker(uid + '-arr', 'af-arr', HEAD));
+    defs.appendChild(makeMarker(uid + '-arr-hot', 'af-arr-hot', HEAD_HOT));
+    svg.appendChild(defs);
+
+    var scene = svgEl('g', { class: 'af-scene' });
+    svg.appendChild(scene);
+    stage.appendChild(svg);
+    host.appendChild(stage);
+
+    if (spec.legend) {
+      host.appendChild(htmlEl('p', 'af-legend', spec.legend));
+    }
+
+    var lineEls = [];
+    if (spec.code && Array.isArray(spec.code.lines) && spec.code.lines.length) {
+      var codeWrap = htmlEl('div', 'af-code-wrap');
+      if (spec.code.cite) {
+        codeWrap.appendChild(htmlEl('div', 'af-cite', spec.code.cite));
+      }
+      var pre = htmlEl('pre', 'af-code');
+      for (var li = 0; li < spec.code.lines.length; li++) {
+        var ln = htmlEl('span', 'af-line', (spec.code.lines[li] || ' ').replace(/([^\t]*)\t/g, function (m, a) { return a + '        '.slice(a.length % 8); }));
+        lineEls.push(ln);
+        pre.appendChild(ln);
+      }
+      codeWrap.appendChild(pre);
+      host.appendChild(codeWrap);
+    }
+
+    // Reserve height for longest caption using stacked CSS grid cells.
+    var cap = htmlEl('div', 'af-cap');
+    for (var ci = 0; ci < steps.length; ci++) {
+      var sizer = htmlEl('span', 'af-cap-sizer', steps[ci].say || '');
+      sizer.setAttribute('aria-hidden', 'true');
+      cap.appendChild(sizer);
+    }
+    var capLive = htmlEl('span', 'af-cap-live', '');
+    capLive.setAttribute('aria-live', 'polite');
+    cap.appendChild(capLive);
+    if (!isStatic) host.appendChild(cap);
+
+    var ctrl = htmlEl('div', 'af-ctrl');
+    var prevBtn = htmlEl('button', 'af-btn af-prev', '上一步');
+    prevBtn.type = 'button';
+    var nextBtn = htmlEl('button', 'af-btn af-next', '下一步');
+    nextBtn.type = 'button';
+    var playBtn = htmlEl('button', 'af-btn af-play', '播放');
+    playBtn.type = 'button';
+    var countEl = htmlEl('span', 'af-count', '1 / ' + steps.length);
+    ctrl.appendChild(prevBtn);
+    ctrl.appendChild(nextBtn);
+    ctrl.appendChild(playBtn);
+    ctrl.appendChild(countEl);
+    if (!isStatic) host.appendChild(ctrl);
+
+    var at = 0;
+    var curT = 0;
+    var run = 0;
+    var rafId = 0;
+    var timer = 0;
+    var playing = false;
+
+    function draw(t) {
+      var fr = frameAt(spec, t);
+      curT = fr.t;
+      var nodes = [];
+      var id, node;
+      function addItem(k) {
+        var n = renderItem(fr.items[k]);
+        if (n) { if (opt.ref) n.setAttribute('data-ref', opt.ref + k); nodes.push(n); }
+      }
+      // 沒有 label 的 box 是外框：最先畫，箭頭才不會被它蓋住。其餘物件畫在箭頭上面，蓋住接點。
+      function isFrame(it) { return it.shape === 'box' && !it.label; }
+      for (id in fr.items) if (isFrame(fr.items[id])) addItem(id);
+      for (id in fr.edges) {
+        node = renderEdge(fr.edges[id], fr.items, uid);
+        if (node) { if (opt.ref) node.setAttribute('data-ref', opt.ref + id); nodes.push(node); }
+      }
+      for (id in fr.items) if (!isFrame(fr.items[id])) addItem(id);
+      scene.replaceChildren.apply(scene, nodes);
+
+      for (var m = 0; m < lineEls.length; m++) {
+        lineEls[m].classList.toggle('af-on', fr.line === m);
+      }
+      if (capLive.textContent !== fr.say) capLive.textContent = fr.say;
+      countEl.textContent = (fr.step + 1) + ' / ' + steps.length;
+      prevBtn.disabled = fr.step <= 0;
+      nextBtn.disabled = fr.step >= last;
+      if (!playing) playBtn.textContent = fr.step >= last ? '重播' : '播放';
+      if (opt.onDraw) opt.onDraw();
+    }
+
+    function cancelAnim() {
+      run++;
+      if (rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+    }
+
+    function stop() {
+      playing = false;
+      if (timer) {
+        clearTimeout(timer);
+        timer = 0;
+      }
+      playBtn.textContent = at >= last ? '重播' : '播放';
+    }
+
+    function go(to, onDone) {
+      var target = clamp(to, 0, last);
+      var from = curT;
+      cancelAnim();
+      var myRun = run;
+      at = target;
+      if (still || target < from || target === from) {
+        draw(target);
+        if (onDone) onDone();
+        return;
+      }
+      var t0 = performance.now();
+      function tick(now) {
+        if (myRun !== run) return;
+        var p = clamp((now - t0) / TRANSITION_MS, 0, 1);
+        draw(p < 1 ? mix(from, target, p) : target);
+        if (p < 1) {
+          rafId = requestAnimationFrame(tick);
+        } else {
+          rafId = 0;
+          if (onDone) onDone();
+        }
+      }
+      rafId = requestAnimationFrame(tick);
+    }
+
+    function scheduleNext() {
+      if (!playing) return;
+      if (at >= last) {
+        stop();
+        return;
+      }
+      timer = setTimeout(function () {
+        timer = 0;
+        if (!playing) return;
+        go(at + 1, scheduleNext);
+      }, holdMs(steps[at].say));
+    }
+
+    prevBtn.addEventListener('click', function () {
+      stop();
+      go(Math.max(0, at - 1));
+    });
+    nextBtn.addEventListener('click', function () {
+      stop();
+      go(Math.min(last, at + 1));
+    });
+    playBtn.addEventListener('click', function () {
+      if (playing) {
+        stop();
+        return;
+      }
+      playing = true;
+      playBtn.textContent = '暫停';
+      if (at >= last) {
+        go(0, scheduleNext);
+      } else {
+        go(at + 1, scheduleNext);
+      }
+    });
+    host.addEventListener('keydown', function (e) {
+      if (e.altKey || e.ctrlKey || e.metaKey) return;
+      if (!host.contains(document.activeElement)) return;
+      if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        stop();
+        go(Math.max(0, at - 1));
+      } else if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        stop();
+        go(Math.min(last, at + 1));
+      }
+    });
+
+    draw(0);
+
+    return {
+      seek: function (t) {
+        stop();
+        cancelAnim();
+        var ct = clamp(Number(t) || 0, 0, last);
+        at = Math.round(ct);
+        draw(ct);
+      },
+      steps: steps.length,
+    };
+  }
+
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = { stateAt: stateAt, frameAt: frameAt, estTextWidth: estTextWidth, itemBox: itemBox, edgeGeom: edgeGeom, mount: mount };
+  } else {
+    root.AnimFigure = { mount: mount };
+  }
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+</script>
 <script>
-const D = {"v":1,"kind":"chapter","nav":{"prev":{"title":"Ch5 system call 與 exception entry","href":"../05-syscall/index.html"},"next":{"title":"Ch7 多核排程","href":"../07-multicore/index.html"},"viz":[{"title":"EEVDF：欠誰的，先還誰","href":"../../codeviz/06-scheduler/intro.html"},{"title":"從 tick 到換人，再加一次喚醒","href":"../../codeviz/06-scheduler/overview.html"},{"title":"三個 nice 值不同的 task：連續 7 次挑選","href":"../../codeviz/06-scheduler/eevdf.html"}]},"lab":null,"series":{"title":"Ch6 排程器","subtitle":"公平、低延遲、即時保證互相衝突，Linux 用分層和一套虛擬時間同時兼顧","count":6},"n":3,"title":"合格的人裡面挑最早到期的","predict":{"q":"樹已經按 deadline 排好，但 deadline 最早的那個可能不合格。不想從左到右一個個試，節點上還要多存什麼？","a":"每個節點多存「這棵子樹裡最小的 vruntime」。最小的都不合格，整棵子樹就可以跳過。"},"goal":"看懂 pick_eevdf 怎麼在 O(log n) 內找到「eligible 且 virtual deadline 最早」的 task。","done":"給你一棵樹和 V，你能手算出挑誰。","question":null,"recall":"每個 fair task 有 \u003ccode>vruntime\u003c/code>（用了多少）和 \u003ccode>deadline\u003c/code>（何時到期）。\u003ccode>V\u003c/code> 是加權平均，\u003ccode>v ≤ V\u003c/code> 的 task 合格。規則是：\u003cb>合格者中 deadline 最早的先跑\u003c/b>。","next":"現在只考慮三個永遠在跑的 task。真實的 task 會睡覺和醒來。下回看帳怎麼保存。","verify":"\u003cp>\u003ccode>verify/run.sh ch06-pick-b1\u003c/code> 在第一次樹上加上 curr 至少有 3 個 entity 的挑選停下：\u003c/p>\u003cpre>ch06 rbtree in-order is sorted by deadline: 1\nch06 every node: min_vruntime == min of its subtree: 1\nch06 sum_weight == sum of tree entity weights (curr not counted): 1\u003c/pre>\u003cp>\u003ccode>apps/ch06-lab/pick.json\u003c/code> 記錄的 40 次快照裡，第 5、16、28 次出現「deadline 最早者不合格而被跳過」。手算上圖就是總目標。逐步畫面：\u003ca href=\"../../codeviz/06-scheduler/eevdf.html\">圖解頁\u003c/a>。\u003c/p>","verifyFig":null,"sections":[{"title":"用到期日當排序鍵","goal":"樹的左邊永遠是最早到期的人。","problem":"很多資料會告訴你「CFS 按 vruntime 排紅黑樹、挑最左邊」。現在有兩個鍵：合格與否看 vruntime，先後看 deadline。樹只能按一個鍵排。要按哪個？","lead":null,"blocks":[{"type":"p","html":"按 \u003cb>deadline\u003c/b> 排。插入時的比較函式只看 deadline："},{"type":"code","file":"kernel/sched/fair.c","abs":"/Volumes/LinuxSrc/linux/kernel/sched/fair.c","title":"static inline bool entity_before(const struct sched_entity *a, …)","start":560,"end":568,"lines":[{"n":560,"t":"static inline bool entity_before(const struct sched_entity *a,","off":false},{"n":561,"t":"                 const struct sched_entity *b)","off":false},{"n":562,"t":"{","off":false},{"n":563,"t":"    /*","off":false},{"n":564,"t":"     * Tiebreak on vruntime seems unnecessary since it can","off":false},{"n":565,"t":"     * hardly happen.","off":false},{"n":566,"t":"     */","off":false},{"n":567,"t":"    return vruntime_cmp(a->deadline, \"\u003c\", b->deadline);","off":false,"k":"cmp","refs":[],"state":null},{"n":568,"t":"}","off":false}],"focus":{"cmp":567},"note":null},{"type":"p","html":"整個系統的 fair task 都在\u003cb>同一棵\u003c/b>樹上：\u003ccode>rq-&gt;cfs.tasks_timeline\u003c/code>，一顆 CPU 一棵。cgroup 不另外長樹（第 6 回）。\u003ccode>rb_add_augmented_cached()\u003c/code> 還會記住最左節點，取最早到期者是 O(1)。"},{"type":"aside","kind":"deep","html":"\u003cp>舊資料常寫「cgroup 是每層一棵樹、逐層往下挑」。7.4 的 \u003ccode>__enqueue_entity()\u003c/code> 有兩個 \u003ccode>WARN_ON_ONCE\u003c/code>：\u003ccode>cfs_rq\u003c/code> 必須是 \u003ccode>rq-&gt;cfs\u003c/code>，放進來的必須是 task。\u003c/p>","limit":null,"title":null},{"type":"conclude","html":"\u003cb>樹的順序給「最早到期」，另一個條件「合格」要靠樹上的額外資訊。\u003c/b>","proof":"\u003ccode>verify/run.sh ch06-pick-b1\u003c/code>：樹的中序走訪按 deadline 遞增，輸出 \u003ccode>1\u003c/code>。","cite":[{"file":"kernel/sched/fair.c","abs":"/Volumes/LinuxSrc/linux/kernel/sched/fair.c","has":"WARN_ON_ONCE(&rq_of(cfs_rq)->cfs != cfs_rq);","line":1020,"approx":1020}]}]},{"title":"讓整棵不合格的子樹一次跳過","goal":"從樹根就能知道某棵子樹裡有沒有合格的人。","problem":"deadline 最早的可能不合格。從左往右一個個檢查最壞要 O(n)。合格的條件是 vruntime ≤ V，樹上能多存什麼，讓我們不用進子樹就知道答案？","lead":null,"blocks":[{"type":"p","html":"每個節點多存一個欄位 \u003ccode>min_vruntime\u003c/code>：\u003cb>以它為根的子樹中最小的 vruntime\u003c/b>。子樹的最小值都大於 V，裡面就沒有合格者。"},{"type":"p","html":"插入、刪除、旋轉時要保持這個值正確。kernel 的 augmented rbtree 讓使用者用巨集宣告「怎麼從子節點算出自己的值」，旋轉時自動呼叫。這是第 2 章看過的手法，這裡一次維護三個值："},{"type":"code","file":"kernel/sched/fair.c","abs":"/Volumes/LinuxSrc/linux/kernel/sched/fair.c","title":"fair.c：三個子樹摘要","start":1009,"end":1013,"lines":[{"n":1009,"t":"RB_DECLARE_CALLBACKS(static, min_vruntime_cb,","off":false},{"n":1010,"t":"             struct sched_entity, run_node,","off":false},{"n":1011,"t":"             RB_AUG(vruntime, min_vruntime, __min_vruntime),","off":false,"k":"mv","refs":[],"state":null},{"n":1012,"t":"             RB_AUG(slice, min_slice, min),","off":false,"k":"ms","refs":[],"state":null},{"n":1013,"t":"             RB_AUG(slice, max_slice, max));","off":false,"k":"xs","refs":[],"state":null}],"focus":{"mv":1011,"ms":1012,"xs":1013},"note":null},{"type":"code","file":"kernel/sched/fair.c","abs":"/Volumes/LinuxSrc/linux/kernel/sched/fair.c","title":"__enqueue_entity()（節錄）","start":1018,"end":1030,"lines":[{"n":1023,"t":"    sum_w_vruntime_add(cfs_rq, se);","off":false,"k":"sum","refs":[],"state":null},{"n":1024,"t":"    se->min_vruntime = se->vruntime;","off":false,"k":"init","refs":[],"state":null},{"n":1025,"t":"    se->min_slice = se->slice;","off":false},{"n":1026,"t":"    se->max_slice = se->slice;","off":false},{"n":1027,"t":"","off":false},{"n":1028,"t":"    rb_add_augmented_cached(&se->run_node, &cfs_rq->tasks_timeline,","off":false,"k":"add","refs":[],"state":null},{"n":1029,"t":"                __entity_less, &min_vruntime_cb);","off":false}],"focus":{"sum":1023,"init":1024,"add":1028},"note":null},{"type":"p","html":"\u003ccode>min_slice\u003c/code> 和 \u003ccode>max_slice\u003c/code> 給第 4 回用。"},{"type":"conclude","html":"\u003cb>手法：在樹節點上存「子樹的摘要」，把範圍查詢變成剪枝。\u003c/b>","proof":"\u003ccode>verify/run.sh ch06-pick-b1\u003c/code>：每個節點的 \u003ccode>min_vruntime\u003c/code> 等於子樹最小值，輸出 \u003ccode>1\u003c/code>。"}]},{"title":"沿著樹往下走一次就找到","goal":"在 O(log n) 內找到合格者中 deadline 最早的。","problem":"有了排序鍵和子樹最小值。在每個節點上，應該往左、停下、還是往右？","lead":null,"blocks":[{"type":"p","html":"答案是固定的優先順序：左子樹有合格者就往左（左邊 deadline 更早）。否則看自己合格不合格。都不行才往右。"},{"type":"code","file":"kernel/sched/fair.c","abs":"/Volumes/LinuxSrc/linux/kernel/sched/fair.c","title":"pick_eevdf()（節錄：搜尋）","start":1132,"end":1201,"lines":[{"n":1162,"t":"    /* Pick the leftmost entity if it's eligible */","off":false},{"n":1163,"t":"    if (se && entity_eligible(cfs_rq, se)) {","off":false,"k":"first","refs":["t-c"],"state":null},{"n":1164,"t":"        best = se;","off":false},{"n":1165,"t":"        goto found;","off":false},{"n":1166,"t":"    }","off":false},{"n":1167,"t":"","off":false},{"n":1168,"t":"    /* Heap search for the EEVD entity */","off":false},{"n":1169,"t":"    while (node) {","off":false},{"n":1170,"t":"        struct rb_node *left = node->rb_left;","off":false},{"n":1171,"t":"","off":false},{"n":1172,"t":"        /*","off":false},{"n":1173,"t":"         * Eligible entities in left subtree are always better","off":false},{"n":1174,"t":"         * choices, since they have earlier deadlines.","off":false},{"n":1175,"t":"         */","off":false},{"n":1176,"t":"        if (left && vruntime_eligible(cfs_rq,","off":false,"k":"left","refs":["t-c"],"state":null},{"n":1177,"t":"                    __node_2_se(left)->min_vruntime)) {","off":false},{"n":1178,"t":"            node = left;","off":false},{"n":1179,"t":"            continue;","off":false},{"n":1180,"t":"        }","off":false},{"n":1181,"t":"","off":false},{"n":1182,"t":"        se = __node_2_se(node);","off":false},{"n":1183,"t":"","off":false},{"n":1184,"t":"        /*","off":false},{"n":1185,"t":"         * The left subtree either is empty or has no eligible","off":false},{"n":1186,"t":"         * entity, so check the current node since it is the one","off":false},{"n":1187,"t":"         * with earliest deadline that might be eligible.","off":false},{"n":1188,"t":"         */","off":false},{"n":1189,"t":"        if (entity_eligible(cfs_rq, se)) {","off":false,"k":"self","refs":["t-b"],"state":null},{"n":1190,"t":"            best = se;","off":false},{"n":1191,"t":"            break;","off":false},{"n":1192,"t":"        }","off":false},{"n":1193,"t":"","off":false},{"n":1194,"t":"        node = node->rb_right;","off":false,"k":"right","refs":["t-a"],"state":null},{"n":1195,"t":"    }","off":false},{"n":1196,"t":"found:","off":false},{"n":1197,"t":"    if (!best || (curr && entity_before(curr, best)))","off":false,"k":"curr","refs":[],"state":null},{"n":1198,"t":"        best = curr;","off":false}],"focus":{"first":1163,"left":1176,"self":1189,"right":1194,"curr":1197},"note":null},{"type":"p","html":"用一次實測的樹來走。\u003ccode>V = 3.352\u003c/code>（時間以第一次快照的最小值為 0，單位 ms）："},{"type":"fig","fig":{"type":"flow","id":"tree","nodes":[{"id":"t-b","label":"hog-b（根）","sub":"d=5.02 v=1.18 min=1.18","kind":"ok","col":1,"row":0},{"id":"t-c","label":"hog-c（左）","sub":"d=3.88 v=3.42 min=3.42","kind":"bad","col":0,"row":1},{"id":"t-a","label":"hog-a（右）","sub":"d=5.26 v=3.86 min=3.86","kind":"bad","col":2,"row":1}],"edges":[{"from":"t-b","to":"t-c","kind":"pass"},{"from":"t-b","to":"t-a","kind":"pass"}],"caption":"紅色不合格（v > 3.352）。最左的 hog-c 到期最早但不合格；左子樹 min=3.42 > V，整棵跳過；根合格，停。"}},{"type":"p","html":"最後一行很重要：\u003cb>正在跑的 \u003ccode>curr\u003c/code> 不在樹裡\u003c/b>。樹上找到最佳者後，要跟 \u003ccode>curr\u003c/code> 比一次。函式開頭把不合格的 \u003ccode>curr\u003c/code> 設成 \u003ccode>NULL\u003c/code>，讓它不參加。"},{"type":"aside","kind":"deep","html":"\u003cp>只有一個 task 時（\u003ccode>h_nr_queued == 1\u003c/code>），函式直接回傳它，連合格檢查都省掉。\u003c/p>","limit":null,"title":null},{"type":"conclude","html":"\u003cb>手法：讓一棵樹同時回答兩個條件\u003c/b>：一個用排序，一個用子樹摘要。","proof":"GDB 快照 40 次，逐次用「合格者中 deadline 最小」重算，40 次都與 kernel 挑的 task 相同。"}]},{"title":"把剛挑中的 task 從樹上拿下來","goal":"正在跑的 task 不在樹裡，換下來再放回去。","problem":"正在跑的 task 的 vruntime 一直在變。留在樹上，每次更新都要動累加器和子樹摘要。","lead":null,"blocks":[{"type":"code","file":"kernel/sched/fair.c","abs":"/Volumes/LinuxSrc/linux/kernel/sched/fair.c","title":"set_next_task_fair()（節錄：拿下來）","start":15531,"end":15598,"lines":[{"n":15543,"t":"    clear_buddies(cfs_rq, se);","off":false},{"n":15544,"t":"","off":false},{"n":15545,"t":"    if (on_rq)","off":false},{"n":15546,"t":"        __dequeue_entity(cfs_rq, se);","off":false,"k":"d","refs":[],"state":null}],"focus":{"d":15546},"note":null},{"type":"code","file":"kernel/sched/fair.c","abs":"/Volumes/LinuxSrc/linux/kernel/sched/fair.c","title":"put_prev_task_fair()（節錄：放回去）","start":10330,"end":10370,"lines":[{"n":10363,"t":"    /* Put 'current' back into the tree. */","off":false},{"n":10364,"t":"    cfs_rq = &rq->cfs;","off":false},{"n":10365,"t":"    se = &prev->se;","off":false},{"n":10366,"t":"    WARN_ON_ONCE(cfs_rq->curr != se);","off":false},{"n":10367,"t":"    cfs_rq->curr = NULL;","off":false,"k":"n","refs":[],"state":null},{"n":10368,"t":"    if (se->on_rq)","off":false},{"n":10369,"t":"        __enqueue_entity(cfs_rq, se);","off":false,"k":"e","refs":[],"state":null}],"focus":{"e":10369,"n":10367},"note":null},{"type":"p","html":"所以讀 \u003ccode>cfs_rq\u003c/code> 時要分清楚：\u003ccode>on_rq == 1\u003c/code> 只代表「算在 runqueue 上」，不代表在樹裡。\u003ccode>curr\u003c/code> 的節點就在樹外。"},{"type":"aside","kind":"deep","html":"\u003cp>看程式還會遇到 \u003ccode>cfs_rq-&gt;h_curr\u003c/code>。它是每一層 cgroup 的「目前 entity」，供記帳用；\u003ccode>rq-&gt;cfs.curr\u003c/code> 則是正在跑的 task entity。\u003c/p>","limit":null,"title":null},{"type":"conclude","html":"改這裡時守的不變量：\u003cb>樹 + \u003ccode>curr\u003c/code> = 全部可挑的 entity\u003c/b>，漏掉任何一邊都會算錯 V。","proof":"原始碼：\u003ccode>ineligible_vruntime()\u003c/code> 上方的推導寫明 \u003ccode>curr\u003c/code> 不在 \u003ccode>sum_weight\u003c/code> 裡；\u003ccode>verify/run.sh ch06-pick-b1\u003c/code> 第三行輸出 \u003ccode>1\u003c/code>。","cite":[{"file":"kernel/sched/fair.c","abs":"/Volumes/LinuxSrc/linux/kernel/sched/fair.c","has":"When v_j happens to be curr, then","line":812,"approx":null}]}]},{"title":"讓目前的 task 把這次的份跑完","goal":"目前的 task 不會一被更早的 deadline 追過就被換掉。","problem":"每次喚醒都重新挑，兩個 task 的 deadline 很接近時會來回切換。切換要清 cache、TLB。需要一段保護期。","lead":null,"blocks":[{"type":"p","html":"挑中時設一條界線 \u003ccode>vprot\u003c/code>（\u003ccode>RUN_TO_PARITY\u003c/code> 功能）。vruntime 還沒到界線、而且仍合格，\u003ccode>pick_eevdf()\u003c/code> 直接回傳 \u003ccode>curr\u003c/code>。有一個例外排在它前面：合格的 next buddy（\u003ccode>cfs_rq-&gt;next\u003c/code>）優先，不比 deadline，也不看保護期。第 4 回的短 slice 喚醒者會設它："},{"type":"code","file":"kernel/sched/fair.c","abs":"/Volumes/LinuxSrc/linux/kernel/sched/fair.c","title":"pick_eevdf()（節錄：保護期）","start":1132,"end":1201,"lines":[{"n":1149,"t":"    if (sched_feat(PICK_BUDDY) && protect &&","off":false},{"n":1150,"t":"        cfs_rq->next && entity_eligible(cfs_rq, cfs_rq->next)) {","off":false},{"n":1151,"t":"        /* ->next will never be delayed */","off":false},{"n":1152,"t":"        WARN_ON_ONCE(cfs_rq->next->sched_delayed);","off":false},{"n":1153,"t":"        return cfs_rq->next;","off":false,"k":"bud","refs":[],"state":null},{"n":1154,"t":"    }","off":false},{"n":1155,"t":"","off":false},{"n":1156,"t":"    if (curr && (!curr->on_rq || !entity_eligible(cfs_rq, curr)))","off":false},{"n":1157,"t":"        curr = NULL;","off":false,"k":"drop","refs":[],"state":null},{"n":1158,"t":"","off":false},{"n":1159,"t":"    if (curr && protect && protect_slice(curr))","off":false,"k":"p","refs":[],"state":null},{"n":1160,"t":"        return curr;","off":false}],"focus":{"bud":1153,"drop":1157,"p":1159},"note":null},{"type":"code","file":"kernel/sched/fair.c","abs":"/Volumes/LinuxSrc/linux/kernel/sched/fair.c","title":"set_protect_slice()（節錄）","start":1070,"end":1088,"lines":[{"n":1072,"t":"    u64 slice = normalized_sysctl_sched_base_slice;","off":false},{"n":1073,"t":"    u64 vprot = se->deadline;","off":false,"k":"d","refs":[],"state":null},{"n":1074,"t":"","off":false},{"n":1075,"t":"    if (sched_feat(RUN_TO_PARITY))","off":false},{"n":1076,"t":"        slice = cfs_rq_min_slice(cfs_rq);","off":false,"k":"min","refs":[],"state":null},{"n":1077,"t":"","off":false},{"n":1078,"t":"    slice = min(slice, se->slice);","off":false},{"n":1079,"t":"","off":false},{"n":1080,"t":"    /* If there are shorter slices than se's one */","off":false},{"n":1081,"t":"    if (slice != se->slice) {","off":false,"k":"sh","refs":[],"state":null},{"n":1082,"t":"        vprot = min_vruntime(vprot, se->vruntime + calc_delta_fair(slice, se));","off":false},{"n":1083,"t":"        if (sched_feat(PREEMPT_SHORT))","off":false},{"n":1084,"t":"            vprot = min_vruntime(vprot, ineligible_vruntime(cfs_rq));","off":false},{"n":1085,"t":"    }","off":false},{"n":1086,"t":"","off":false},{"n":1087,"t":"    se->vprot = vprot;","off":false}],"focus":{"d":1073,"min":1076,"sh":1081},"note":null},{"type":"p","html":"大家 slice 相同時，\u003ccode>vprot\u003c/code> 就是自己的 \u003ccode>deadline\u003c/code>。樹上有人要求更短的 slice，保護期縮短（第 4 回）。"},{"type":"p","html":"還有一個限制在時間這端。這台機器上 \u003ccode>HRTICK\u003c/code> 功能是關的，slice 用完只在下一個 tick（HZ=250，每 4 ms）才被發現。快照裡相鄰兩次挑選相隔 2.5 到 4 ms，超過 1.4 ms 的 slice。這是挑選的間隔，不是某個 task 連續跑的時間。"},{"type":"aside","kind":"deep","html":"\u003cp>\u003ccode>HRTICK\u003c/code> 預設值由 \u003ccode>CONFIG_HRTIMER_REARM_DEFERRED\u003c/code> 決定；arm64 的 \u003ccode>B1\u003c/code> 沒有它。長期比例不受影響：超支的部分反映在 \u003ccode>vruntime\u003c/code> 上，下次自然少跑。\u003c/p>","limit":null,"title":null},{"type":"conclude","html":"\u003cb>手法：用一段可預期的保護期換掉抖動，超支用帳本追回。\u003c/b>","proof":"開機後 \u003ccode>cat /sys/kernel/debug/sched/features\u003c/code> 列出 \u003ccode>RUN_TO_PARITY\u003c/code> 和 \u003ccode>NO_HRTICK\u003c/code>。","cite":[{"file":"kernel/sched/features.h","abs":"/Volumes/LinuxSrc/linux/kernel/sched/features.h","has":"SCHED_FEAT(HRTICK, false)","line":72,"approx":null}]}]},{"title":"讓跑太久的 task 被請下來","goal":"目前的 task 用完要求或失去保護時，系統立起重排旗標。","problem":"挑選只在 schedule() 時發生。一個不睡覺的 task，誰來發現它該讓了？","lead":null,"blocks":[{"type":"p","html":"每個 tick（和其他需要最新帳的時刻）呼叫 \u003ccode>update_curr()\u003c/code>：加 vruntime、必要時發新 deadline，再判斷要不要重排："},{"type":"code","file":"kernel/sched/fair.c","abs":"/Volumes/LinuxSrc/linux/kernel/sched/fair.c","title":"update_curr()（節錄）","start":2174,"end":2223,"lines":[{"n":2201,"t":"    curr->vruntime += calc_delta_fair(delta_exec, curr);","off":false,"k":"v","refs":[],"state":null},{"n":2202,"t":"    resched = update_deadline(cfs_rq, curr);","off":false,"k":"dl","refs":[],"state":null},{"n":2203,"t":"","off":false},{"n":2204,"t":"    /*","off":false},{"n":2205,"t":"     * If the fair_server is active, we need to account for the","off":false},{"n":2206,"t":"     * fair_server time whether or not the task is running on","off":false},{"n":2207,"t":"     * behalf of fair_server or not:","off":false},{"n":2208,"t":"     *  - If the task is running on behalf of fair_server, we need","off":false},{"n":2209,"t":"     *    to limit its time based on the assigned runtime.","off":false},{"n":2210,"t":"     *  - Fair task that runs outside of fair_server should account","off":false},{"n":2211,"t":"     *    against fair_server such that it can account for this time","off":false},{"n":2212,"t":"     *    and possibly avoid running this period.","off":false},{"n":2213,"t":"     */","off":false},{"n":2214,"t":"    dl_server_update(&rq->fair_server, delta_exec);","off":false,"k":"srv","refs":[],"state":null},{"n":2215,"t":"","off":false},{"n":2216,"t":"    if (cfs_rq->h_nr_queued == 1)","off":false,"k":"one","refs":[],"state":null},{"n":2217,"t":"        return;","off":false},{"n":2218,"t":"","off":false},{"n":2219,"t":"    if (resched || !protect_slice(curr)) {","off":false,"k":"go","refs":[],"state":null},{"n":2220,"t":"        resched_curr_lazy(rq);","off":false}],"focus":{"v":2201,"dl":2202,"srv":2214,"one":2216,"go":2219},"note":null},{"type":"p","html":"兩個條件任一成立就要求：這張到期日走完了（\u003ccode>resched\u003c/code>），或保護期過了。只有一個 task 時直接返回，沒人可換。這裡只立旗標，挑誰由下一次 \u003ccode>pick_eevdf()\u003c/code> 決定，挑到自己也可以。"},{"type":"p","html":"所以快照裡有些挑選挑中的還是原來那個（\u003ccode>SNT_REPICK\u003c/code>）：旗標起了，重挑的結果沒變。"},{"type":"conclude","html":"\u003cb>手法：記帳和「該不該換」放在同一個點更新，挑選另外做。\u003c/b>","proof":"40 次快照中有多次挑中原本的 \u003ccode>curr\u003c/code>（例如第 4 次挑 \u003ccode>hog-c\u003c/code>，它仍合格且 deadline 最早）。","cite":[{"file":"kernel/sched/fair.c","abs":"/Volumes/LinuxSrc/linux/kernel/sched/fair.c","has":"if (resched || !protect_slice(curr)) {","line":2219,"approx":null}]}]}],"minutes":9,"prev":{"n":2,"title":"用虛擬時間記帳","href":"02-virtual-time.html","ready":true},"nextCh":{"n":4,"title":"睡覺不能賴帳，醒來要能插隊","href":"04-sleep-wake.html","ready":true},"toc":[{"n":1,"title":"先分種類，再分先後","href":"01-classes.html"},{"n":2,"title":"用虛擬時間記帳","href":"02-virtual-time.html"},{"n":3,"title":"合格的人裡面挑最早到期的","href":"03-pick-eevdf.html"},{"n":4,"title":"睡覺不能賴帳，醒來要能插隊","href":"04-sleep-wake.html"},{"n":5,"title":"決定要換，什麼時候真的換","href":"05-preemption.html"},{"n":6,"title":"一群 task、保底時間與外掛排程器","href":"06-group-server.html"}],"meta":{"branch":"HEAD","commit":"87b69755cfd3","sha":"87b69755cfd30f028f8f8822a7f1ea88036f7d88","dirty":[],"generated":"2026-12-25 09:47","config":{"path":"/Users/robert/Desktop/linux-tutor/builds/b1/.config","hash":"fb5e04752e0cf64f"},"files":["kernel/sched/fair.c"],"variant":"Linux 7.4（87b69755cfd3），arm64，build B1：CONFIG_PREEMPT=y（PREEMPT_DYNAMIC）、PREEMPT_LAZY 沒有選、CONFIG_FAIR_GROUP_SCHED=y、CONFIG_SCHED_CLASS_EXT 沒有開、HZ=250、2 顆 CPU","root":"/Volumes/LinuxSrc/linux"}};
+const D = {"v":1,"kind":"chapter","nav":{"prev":{"title":"Ch5 system call 與 exception entry","href":"../05-syscall/index.html"},"next":{"title":"Ch7 多核排程","href":"../07-multicore/index.html"},"viz":[{"title":"EEVDF：欠誰的，先還誰","href":"../../codeviz/06-scheduler/intro.html"},{"title":"從 tick 到換人，再加一次喚醒","href":"../../codeviz/06-scheduler/overview.html"},{"title":"三個 nice 值不同的 task：連續 7 次挑選","href":"../../codeviz/06-scheduler/eevdf.html"}]},"lab":null,"series":{"title":"Ch6 排程器","subtitle":"公平、低延遲、即時保證互相衝突，Linux 用分層和一套虛擬時間同時兼顧","count":6},"n":3,"title":"合格的人裡面挑最早到期的","predict":{"q":"樹已經按 deadline 排好，但 deadline 最早的那個可能不合格。不想從左到右一個個試，節點上還要多存什麼？","a":"每個節點多存「這棵子樹裡最小的 vruntime」。最小的都不合格，整棵子樹就可以跳過。"},"goal":"看懂 pick_eevdf 怎麼在 O(log n) 內找到「eligible 且 virtual deadline 最早」的 task。","done":"給你一棵樹和 V，你能手算出挑誰。","question":null,"recall":"每個 fair task 有 \u003ccode>vruntime\u003c/code>（用了多少）和 \u003ccode>deadline\u003c/code>（何時到期）。\u003ccode>V\u003c/code> 是加權平均，\u003ccode>v ≤ V\u003c/code> 的 task 合格。規則是：\u003cb>合格者中 deadline 最早的先跑\u003c/b>。","next":"現在只考慮三個永遠在跑的 task。真實的 task 會睡覺和醒來。下回看帳怎麼保存。","verify":"\u003cp>\u003ccode>verify/run.sh ch06-pick-b1\u003c/code> 在第一次樹上加上 curr 至少有 3 個 entity 的挑選停下：\u003c/p>\u003cpre>ch06 rbtree in-order is sorted by deadline: 1\nch06 every node: min_vruntime == min of its subtree: 1\nch06 sum_weight == sum of tree entity weights (curr not counted): 1\u003c/pre>\u003cp>\u003ccode>apps/ch06-lab/pick.json\u003c/code> 記錄的 40 次快照裡，第 5、16、28 次出現「deadline 最早者不合格而被跳過」。手算上圖就是總目標。逐步畫面：\u003ca href=\"../../codeviz/06-scheduler/eevdf.html\">圖解頁\u003c/a>。\u003c/p>","verifyFig":null,"sections":[{"title":"用到期日當排序鍵","goal":"樹的左邊永遠是最早到期的人。","problem":"很多資料會告訴你「CFS 按 vruntime 排紅黑樹、挑最左邊」。現在有兩個鍵：合格與否看 vruntime，先後看 deadline。樹只能按一個鍵排。要按哪個？","lead":null,"blocks":[{"type":"p","html":"按 \u003cb>deadline\u003c/b> 排。插入時的比較函式只看 deadline："},{"type":"code","file":"kernel/sched/fair.c","abs":"/Volumes/LinuxSrc/linux/kernel/sched/fair.c","title":"static inline bool entity_before(const struct sched_entity *a, …)","start":560,"end":568,"lines":[{"n":560,"t":"static inline bool entity_before(const struct sched_entity *a,","off":false},{"n":561,"t":"                 const struct sched_entity *b)","off":false},{"n":562,"t":"{","off":false},{"n":563,"t":"    /*","off":false},{"n":564,"t":"     * Tiebreak on vruntime seems unnecessary since it can","off":false},{"n":565,"t":"     * hardly happen.","off":false},{"n":566,"t":"     */","off":false},{"n":567,"t":"    return vruntime_cmp(a->deadline, \"\u003c\", b->deadline);","off":false,"k":"cmp","refs":[],"state":null},{"n":568,"t":"}","off":false}],"focus":{"cmp":567},"note":null},{"type":"p","html":"整個系統的 fair task 都在\u003cb>同一棵\u003c/b>樹上：\u003ccode>rq-&gt;cfs.tasks_timeline\u003c/code>，一顆 CPU 一棵。cgroup 不另外長樹（第 6 回）。\u003ccode>rb_add_augmented_cached()\u003c/code> 還會記住最左節點，取最早到期者是 O(1)。"},{"type":"aside","kind":"deep","html":"\u003cp>舊資料常寫「cgroup 是每層一棵樹、逐層往下挑」。7.4 的 \u003ccode>__enqueue_entity()\u003c/code> 有兩個 \u003ccode>WARN_ON_ONCE\u003c/code>：\u003ccode>cfs_rq\u003c/code> 必須是 \u003ccode>rq-&gt;cfs\u003c/code>，放進來的必須是 task。\u003c/p>","limit":null,"title":null},{"type":"conclude","html":"\u003cb>樹的順序給「最早到期」，另一個條件「合格」要靠樹上的額外資訊。\u003c/b>","proof":"\u003ccode>verify/run.sh ch06-pick-b1\u003c/code>：樹的中序走訪按 deadline 遞增，輸出 \u003ccode>1\u003c/code>。","cite":[{"file":"kernel/sched/fair.c","abs":"/Volumes/LinuxSrc/linux/kernel/sched/fair.c","has":"WARN_ON_ONCE(&rq_of(cfs_rq)->cfs != cfs_rq);","line":1020,"approx":1020}]}]},{"title":"讓整棵不合格的子樹一次跳過","goal":"從樹根就能知道某棵子樹裡有沒有合格的人。","problem":"deadline 最早的可能不合格。從左往右一個個檢查最壞要 O(n)。合格的條件是 vruntime ≤ V，樹上能多存什麼，讓我們不用進子樹就知道答案？","lead":null,"blocks":[{"type":"p","html":"每個節點多存一個欄位 \u003ccode>min_vruntime\u003c/code>：\u003cb>以它為根的子樹中最小的 vruntime\u003c/b>。子樹的最小值都大於 V，裡面就沒有合格者。"},{"type":"p","html":"插入、刪除、旋轉時要保持這個值正確。kernel 的 augmented rbtree 讓使用者用巨集宣告「怎麼從子節點算出自己的值」，旋轉時自動呼叫。這是第 2 章看過的手法，這裡一次維護三個值："},{"type":"code","file":"kernel/sched/fair.c","abs":"/Volumes/LinuxSrc/linux/kernel/sched/fair.c","title":"fair.c：三個子樹摘要","start":1009,"end":1013,"lines":[{"n":1009,"t":"RB_DECLARE_CALLBACKS(static, min_vruntime_cb,","off":false},{"n":1010,"t":"             struct sched_entity, run_node,","off":false},{"n":1011,"t":"             RB_AUG(vruntime, min_vruntime, __min_vruntime),","off":false,"k":"mv","refs":[],"state":null},{"n":1012,"t":"             RB_AUG(slice, min_slice, min),","off":false,"k":"ms","refs":[],"state":null},{"n":1013,"t":"             RB_AUG(slice, max_slice, max));","off":false,"k":"xs","refs":[],"state":null}],"focus":{"mv":1011,"ms":1012,"xs":1013},"note":null},{"type":"code","file":"kernel/sched/fair.c","abs":"/Volumes/LinuxSrc/linux/kernel/sched/fair.c","title":"__enqueue_entity()（節錄）","start":1018,"end":1030,"lines":[{"n":1023,"t":"    sum_w_vruntime_add(cfs_rq, se);","off":false,"k":"sum","refs":[],"state":null},{"n":1024,"t":"    se->min_vruntime = se->vruntime;","off":false,"k":"init","refs":[],"state":null},{"n":1025,"t":"    se->min_slice = se->slice;","off":false},{"n":1026,"t":"    se->max_slice = se->slice;","off":false},{"n":1027,"t":"","off":false},{"n":1028,"t":"    rb_add_augmented_cached(&se->run_node, &cfs_rq->tasks_timeline,","off":false,"k":"add","refs":[],"state":null},{"n":1029,"t":"                __entity_less, &min_vruntime_cb);","off":false}],"focus":{"sum":1023,"init":1024,"add":1028},"note":null},{"type":"p","html":"\u003ccode>min_slice\u003c/code> 和 \u003ccode>max_slice\u003c/code> 給第 4 回用。"},{"type":"conclude","html":"\u003cb>手法：在樹節點上存「子樹的摘要」，把範圍查詢變成剪枝。\u003c/b>","proof":"\u003ccode>verify/run.sh ch06-pick-b1\u003c/code>：每個節點的 \u003ccode>min_vruntime\u003c/code> 等於子樹最小值，輸出 \u003ccode>1\u003c/code>。"}]},{"title":"沿著樹往下走一次就找到","goal":"在 O(log n) 內找到合格者中 deadline 最早的。","problem":"有了排序鍵和子樹最小值。在每個節點上，應該往左、停下、還是往右？","lead":null,"blocks":[{"type":"p","html":"答案是固定的優先順序：左子樹有合格者就往左（左邊 deadline 更早）。否則看自己合格不合格。都不行才往右。"},{"type":"code","file":"kernel/sched/fair.c","abs":"/Volumes/LinuxSrc/linux/kernel/sched/fair.c","title":"pick_eevdf()（節錄：搜尋）","start":1132,"end":1201,"lines":[{"n":1162,"t":"    /* Pick the leftmost entity if it's eligible */","off":false},{"n":1163,"t":"    if (se && entity_eligible(cfs_rq, se)) {","off":false,"k":"first","refs":["tree-c"],"state":null},{"n":1164,"t":"        best = se;","off":false},{"n":1165,"t":"        goto found;","off":false},{"n":1166,"t":"    }","off":false},{"n":1167,"t":"","off":false},{"n":1168,"t":"    /* Heap search for the EEVD entity */","off":false},{"n":1169,"t":"    while (node) {","off":false},{"n":1170,"t":"        struct rb_node *left = node->rb_left;","off":false},{"n":1171,"t":"","off":false},{"n":1172,"t":"        /*","off":false},{"n":1173,"t":"         * Eligible entities in left subtree are always better","off":false},{"n":1174,"t":"         * choices, since they have earlier deadlines.","off":false},{"n":1175,"t":"         */","off":false},{"n":1176,"t":"        if (left && vruntime_eligible(cfs_rq,","off":false,"k":"left","refs":["tree-c"],"state":null},{"n":1177,"t":"                    __node_2_se(left)->min_vruntime)) {","off":false},{"n":1178,"t":"            node = left;","off":false},{"n":1179,"t":"            continue;","off":false},{"n":1180,"t":"        }","off":false},{"n":1181,"t":"","off":false},{"n":1182,"t":"        se = __node_2_se(node);","off":false},{"n":1183,"t":"","off":false},{"n":1184,"t":"        /*","off":false},{"n":1185,"t":"         * The left subtree either is empty or has no eligible","off":false},{"n":1186,"t":"         * entity, so check the current node since it is the one","off":false},{"n":1187,"t":"         * with earliest deadline that might be eligible.","off":false},{"n":1188,"t":"         */","off":false},{"n":1189,"t":"        if (entity_eligible(cfs_rq, se)) {","off":false,"k":"self","refs":["tree-b"],"state":null},{"n":1190,"t":"            best = se;","off":false},{"n":1191,"t":"            break;","off":false},{"n":1192,"t":"        }","off":false},{"n":1193,"t":"","off":false},{"n":1194,"t":"        node = node->rb_right;","off":false,"k":"right","refs":["tree-a"],"state":null},{"n":1195,"t":"    }","off":false},{"n":1196,"t":"found:","off":false},{"n":1197,"t":"    if (!best || (curr && entity_before(curr, best)))","off":false,"k":"curr","refs":[],"state":null},{"n":1198,"t":"        best = curr;","off":false}],"focus":{"first":1163,"left":1176,"self":1189,"right":1194,"curr":1197},"note":null},{"type":"p","html":"用一次實測的樹來走。\u003ccode>V = 3.352\u003c/code>（時間以第一次快照的最小值為 0，單位 ms）："},{"type":"p","html":"看左邊的 \u003ccode>hog-c\u003c/code> 為什麼不用走進去。子樹最小值能跳過整棵子樹的原理在 \u003ca href=\"../02-data-structures/03-rbtree.html\">Ch2 第 3 回\u003c/a>。"},{"type":"fig","fig":{"type":"tree","id":"tree","title":"到期最早的不合格，整棵左子樹一眼跳過","alt":"V 是 3.35。樹根 hog-b 到期 5.02，v 是 1.18，合格，挑它。左子節點 hog-c 到期 3.88 最早，但子樹最小的 v 是 3.42，大於 V，跳過。右子節點 hog-a 到期 5.26，這次沒有走到","width":390,"height":316,"legend":"單位 ms，左邊到期早，右邊到期晚。「子樹最小」是程式裡的 min_vruntime，程式只看這個值，沒有走進左子樹。虛線的 hog-a 這次沒有走到。","items":{"V":{"shape":"text","x":8,"y":18,"label":"V = 3.35（v 不超過它才合格）","size":15,"anchor":"start","tone":"accent"},"b":{"shape":"box","x":195,"y":82,"w":112,"h":52,"label":"hog-b","sub":"到期 5.02","tone":"ok"},"b1":{"shape":"text","x":265,"y":58,"label":"v 1.18，合格","size":15,"anchor":"start"},"b2":{"shape":"text","x":265,"y":82,"label":"子樹最小 1.18","size":15,"anchor":"start"},"b3":{"shape":"text","x":265,"y":106,"label":"挑它，停","size":15,"anchor":"start","tone":"ok"},"c":{"shape":"box","x":76,"y":222,"w":112,"h":52,"label":"hog-c","sub":"到期 3.88","tone":"warn"},"sk":{"shape":"text","x":118,"y":128,"label":"最小 3.42 > V","size":14,"anchor":"end"},"sk2":{"shape":"text","x":118,"y":148,"label":"整棵跳過","size":14,"anchor":"end"},"c1":{"shape":"text","x":76,"y":266,"label":"v 3.42，不合格","size":15},"c2":{"shape":"text","x":76,"y":290,"label":"子樹最小 3.42","size":15},"a":{"shape":"box","x":314,"y":222,"w":112,"h":52,"label":"hog-a","sub":"到期 5.26","tone":"mute"},"a1":{"shape":"text","x":314,"y":266,"label":"v 3.86","size":15},"a2":{"shape":"text","x":314,"y":290,"label":"子樹最小 3.86","size":15}},"edges":{"b-c":{"from":"b","to":"c"},"b-a":{"from":"b","to":"a","dashed":true}},"hot":["b"]}},{"type":"p","html":"\u003ccode>hog-c\u003c/code> 到期最早，但它的子樹最小值已經大於 V，所以整棵跳過。根 \u003ccode>hog-b\u003c/code> 合格，就挑它，右邊不用看。接著看上面程式碼的結尾。"},{"type":"p","html":"最後一行很重要：\u003cb>正在跑的 \u003ccode>curr\u003c/code> 不在樹裡\u003c/b>。樹上找到最佳者後，要跟 \u003ccode>curr\u003c/code> 比一次。函式開頭把不合格的 \u003ccode>curr\u003c/code> 設成 \u003ccode>NULL\u003c/code>，讓它不參加。"},{"type":"aside","kind":"deep","html":"\u003cp>只有一個 task 時（\u003ccode>h_nr_queued == 1\u003c/code>），函式直接回傳它，連合格檢查都省掉。\u003c/p>","limit":null,"title":null},{"type":"conclude","html":"\u003cb>手法：讓一棵樹同時回答兩個條件\u003c/b>：一個用排序，一個用子樹摘要。","proof":"GDB 快照 40 次，逐次用「合格者中 deadline 最小」重算，40 次都與 kernel 挑的 task 相同。"}]},{"title":"把剛挑中的 task 從樹上拿下來","goal":"正在跑的 task 不在樹裡，換下來再放回去。","problem":"正在跑的 task 的 vruntime 一直在變。留在樹上，每次更新都要動累加器和子樹摘要。","lead":null,"blocks":[{"type":"code","file":"kernel/sched/fair.c","abs":"/Volumes/LinuxSrc/linux/kernel/sched/fair.c","title":"set_next_task_fair()（節錄：拿下來）","start":15531,"end":15598,"lines":[{"n":15543,"t":"    clear_buddies(cfs_rq, se);","off":false},{"n":15544,"t":"","off":false},{"n":15545,"t":"    if (on_rq)","off":false},{"n":15546,"t":"        __dequeue_entity(cfs_rq, se);","off":false,"k":"d","refs":[],"state":null}],"focus":{"d":15546},"note":null},{"type":"code","file":"kernel/sched/fair.c","abs":"/Volumes/LinuxSrc/linux/kernel/sched/fair.c","title":"put_prev_task_fair()（節錄：放回去）","start":10330,"end":10370,"lines":[{"n":10363,"t":"    /* Put 'current' back into the tree. */","off":false},{"n":10364,"t":"    cfs_rq = &rq->cfs;","off":false},{"n":10365,"t":"    se = &prev->se;","off":false},{"n":10366,"t":"    WARN_ON_ONCE(cfs_rq->curr != se);","off":false},{"n":10367,"t":"    cfs_rq->curr = NULL;","off":false,"k":"n","refs":[],"state":null},{"n":10368,"t":"    if (se->on_rq)","off":false},{"n":10369,"t":"        __enqueue_entity(cfs_rq, se);","off":false,"k":"e","refs":[],"state":null}],"focus":{"e":10369,"n":10367},"note":null},{"type":"p","html":"所以讀 \u003ccode>cfs_rq\u003c/code> 時要分清楚：\u003ccode>on_rq == 1\u003c/code> 只代表「算在 runqueue 上」，不代表在樹裡。\u003ccode>curr\u003c/code> 的節點就在樹外。"},{"type":"p","html":"下面是另一次挑選，當時 \u003ccode>hog-c\u003c/code> 正在跑。看少算它一個，V 會差多少："},{"type":"fig","fig":{"type":"tree","id":"out","title":"正在跑的人站在樹外，算公平線時要加回來","alt":"左框是樹，裡面有 hog-b 和它的右子節點 hog-a。右框是 curr，裡面是正在跑的 hog-c。只算樹上的人，V 是 3.20，是錯的。加上 curr，V 是 2.53，才對","width":390,"height":308,"legend":"單位 ms，和上一張圖不是同一次挑選。V 是用權重加權的平均：hog-c 權重最大，漏掉它，V 就偏很多。挑中時從樹上拿下來，換下來時放回去。","items":{"tr":{"shape":"box","x":127,"y":115,"w":242,"h":214},"cu":{"shape":"box","x":321,"y":115,"w":126,"h":214},"t1":{"shape":"text","x":16,"y":28,"label":"樹：在等的人","size":15,"anchor":"start"},"t2":{"shape":"text","x":268,"y":28,"label":"curr：正在跑","size":15,"anchor":"start"},"b":{"shape":"box","x":72,"y":74,"w":104,"h":50,"label":"hog-b","sub":"v 1.18"},"wb":{"shape":"text","x":130,"y":74,"label":"權重 335","size":15,"anchor":"start"},"a":{"shape":"box","x":180,"y":164,"w":104,"h":50,"label":"hog-a","sub":"v 3.86"},"wa":{"shape":"text","x":180,"y":204,"label":"權重 1024","size":15},"c":{"shape":"box","x":321,"y":118,"w":104,"h":50,"label":"hog-c","sub":"v 2.24","tone":"accent"},"wc":{"shape":"text","x":321,"y":166,"label":"權重 3121","size":15},"bad":{"shape":"text","x":8,"y":254,"label":"只算樹上的人：V = 3.20（錯）","size":16,"anchor":"start","tone":"red"},"good":{"shape":"text","x":8,"y":284,"label":"樹 + curr：V = 2.53（對）","size":16,"anchor":"start","tone":"ok"}},"edges":{"b-a":{"from":"b","to":"a"}},"hot":["c"]}},{"type":"p","html":"所以 \u003ccode>vruntime_eligible()\u003c/code> 和 \u003ccode>avg_vruntime()\u003c/code> 都先取樹上的累加值，再把 \u003ccode>curr\u003c/code> 加進去。"},{"type":"aside","kind":"deep","html":"\u003cp>看程式還會遇到 \u003ccode>cfs_rq-&gt;h_curr\u003c/code>。它是每一層 cgroup 的「目前 entity」，供記帳用；\u003ccode>rq-&gt;cfs.curr\u003c/code> 則是正在跑的 task entity。\u003c/p>","limit":null,"title":null},{"type":"conclude","html":"改這裡時守的不變量：\u003cb>樹 + \u003ccode>curr\u003c/code> = 全部可挑的 entity\u003c/b>，漏掉任何一邊都會算錯 V。","proof":"原始碼：\u003ccode>ineligible_vruntime()\u003c/code> 上方的推導寫明 \u003ccode>curr\u003c/code> 不在 \u003ccode>sum_weight\u003c/code> 裡；\u003ccode>verify/run.sh ch06-pick-b1\u003c/code> 第三行輸出 \u003ccode>1\u003c/code>。","cite":[{"file":"kernel/sched/fair.c","abs":"/Volumes/LinuxSrc/linux/kernel/sched/fair.c","has":"When v_j happens to be curr, then","line":812,"approx":null}]}]},{"title":"讓目前的 task 把這次的份跑完","goal":"目前的 task 不會一被更早的 deadline 追過就被換掉。","problem":"每次喚醒都重新挑，兩個 task 的 deadline 很接近時會來回切換。切換後 cache、TLB 要重新暖。需要一段保護期。","lead":null,"blocks":[{"type":"p","html":"挑中時設一條界線 \u003ccode>vprot\u003c/code>（\u003ccode>RUN_TO_PARITY\u003c/code> 功能）。vruntime 還沒到界線、而且仍合格，\u003ccode>pick_eevdf()\u003c/code> 直接回傳 \u003ccode>curr\u003c/code>。有一個例外排在它前面：合格的 next buddy（\u003ccode>cfs_rq-&gt;next\u003c/code>）優先，不比 deadline，也不看保護期。第 4 回的短 slice 喚醒者會設它："},{"type":"code","file":"kernel/sched/fair.c","abs":"/Volumes/LinuxSrc/linux/kernel/sched/fair.c","title":"pick_eevdf()（節錄：保護期）","start":1132,"end":1201,"lines":[{"n":1149,"t":"    if (sched_feat(PICK_BUDDY) && protect &&","off":false},{"n":1150,"t":"        cfs_rq->next && entity_eligible(cfs_rq, cfs_rq->next)) {","off":false},{"n":1151,"t":"        /* ->next will never be delayed */","off":false},{"n":1152,"t":"        WARN_ON_ONCE(cfs_rq->next->sched_delayed);","off":false},{"n":1153,"t":"        return cfs_rq->next;","off":false,"k":"bud","refs":[],"state":null},{"n":1154,"t":"    }","off":false},{"n":1155,"t":"","off":false},{"n":1156,"t":"    if (curr && (!curr->on_rq || !entity_eligible(cfs_rq, curr)))","off":false},{"n":1157,"t":"        curr = NULL;","off":false,"k":"drop","refs":[],"state":null},{"n":1158,"t":"","off":false},{"n":1159,"t":"    if (curr && protect && protect_slice(curr))","off":false,"k":"p","refs":[],"state":null},{"n":1160,"t":"        return curr;","off":false}],"focus":{"bud":1153,"drop":1157,"p":1159},"note":null},{"type":"code","file":"kernel/sched/fair.c","abs":"/Volumes/LinuxSrc/linux/kernel/sched/fair.c","title":"set_protect_slice()（節錄）","start":1070,"end":1088,"lines":[{"n":1072,"t":"    u64 slice = normalized_sysctl_sched_base_slice;","off":false},{"n":1073,"t":"    u64 vprot = se->deadline;","off":false,"k":"d","refs":[],"state":null},{"n":1074,"t":"","off":false},{"n":1075,"t":"    if (sched_feat(RUN_TO_PARITY))","off":false},{"n":1076,"t":"        slice = cfs_rq_min_slice(cfs_rq);","off":false,"k":"min","refs":[],"state":null},{"n":1077,"t":"","off":false},{"n":1078,"t":"    slice = min(slice, se->slice);","off":false},{"n":1079,"t":"","off":false},{"n":1080,"t":"    /* If there are shorter slices than se's one */","off":false},{"n":1081,"t":"    if (slice != se->slice) {","off":false,"k":"sh","refs":[],"state":null},{"n":1082,"t":"        vprot = min_vruntime(vprot, se->vruntime + calc_delta_fair(slice, se));","off":false},{"n":1083,"t":"        if (sched_feat(PREEMPT_SHORT))","off":false},{"n":1084,"t":"            vprot = min_vruntime(vprot, ineligible_vruntime(cfs_rq));","off":false},{"n":1085,"t":"    }","off":false},{"n":1086,"t":"","off":false},{"n":1087,"t":"    se->vprot = vprot;","off":false}],"focus":{"d":1073,"min":1076,"sh":1081},"note":null},{"type":"p","html":"大家 slice 相同時，\u003ccode>vprot\u003c/code> 就是自己的 \u003ccode>deadline\u003c/code>。樹上有人要求更短的 slice，保護期縮短（第 4 回）。"},{"type":"p","html":"還有一個限制在時間這端。這台機器上 \u003ccode>HRTICK\u003c/code> 功能是關的，slice 用完只在下一個 tick（HZ=250，每 4 ms）才被發現。快照裡相鄰兩次挑選多數相隔約 2.5 到 4 ms（39 次裡有 32 次，全部在 1.56 到 7.78 ms 之間），都超過 1.4 ms 的 slice。這是挑選的間隔，不是某個 task 連續跑的時間。"},{"type":"p","html":"看其中一次：\u003ccode>hog-b\u003c/code> 被挑中時，這次的份只剩 1.26 ms，它實際跑了多久？"},{"type":"fig","fig":{"type":"timeline","id":"late","title":"份用完的那一刻沒人發現，多跑的記在帳上","alt":"hog-b 被挑中後，1.26 ms 時這次的份就用完了，但沒有人檢查。它一直跑到 3.71 ms 才被換下，超支 2.45 ms。帳上它的 v 從 1.18 走到 12.52，V 只到 4.20","width":390,"height":262,"legend":"長度按比例。1.26 是由快照算出來的。3.71 是換下的時刻；發現的時刻，還有那是不是 tick，都沒有直接量。","items":{"h":{"shape":"text","x":8,"y":18,"label":"hog-b 被挑中後的實際時間","size":15,"anchor":"start"},"l1":{"shape":"text","x":132,"y":52,"label":"到期，但沒人檢查","size":15},"l2":{"shape":"text","x":382,"y":52,"label":"檢查才發現，換人","size":15,"anchor":"end"},"e":{"shape":"vline","x":132,"y":100,"h":72},"f":{"shape":"vline","x":343,"y":100,"h":72},"ok":{"shape":"bar","x":24,"y":100,"w":108,"h":30,"tone":"ok","label":"還剩的份"},"over":{"shape":"bar","x":132,"y":100,"w":211,"h":30,"tone":"warn","label":"超支 2.45 ms"},"x0":{"shape":"text","x":24,"y":152,"label":"0","size":15},"x1":{"shape":"text","x":132,"y":152,"label":"1.26 ms","size":15},"x2":{"shape":"text","x":343,"y":152,"label":"3.71 ms","size":15},"k":{"shape":"text","x":8,"y":194,"label":"帳上（vruntime）","size":15,"anchor":"start"},"k1":{"shape":"text","x":8,"y":218,"label":"hog-b 的 v：1.18 → 12.52","size":15,"anchor":"start","tone":"warn"},"k2":{"shape":"text","x":8,"y":242,"label":"公平線 V：3.35 → 4.20，還差很遠","size":15,"anchor":"start","tone":"accent"}},"edges":{},"hot":["over"]}},{"type":"p","html":"多跑的 2.45 ms 沒有消失：\u003ccode>hog-b\u003c/code> 的 \u003ccode>vruntime\u003c/code> 被推到 V 的右邊很遠，要等 V 追上來才合格。快照裡它隔了約 38 ms 才再被挑中。"},{"type":"aside","kind":"deep","html":"\u003cp>\u003ccode>HRTICK\u003c/code> 預設值由 \u003ccode>CONFIG_HRTIMER_REARM_DEFERRED\u003c/code> 決定；arm64 的 \u003ccode>B1\u003c/code> 沒有它。長期比例不受影響：超支的部分反映在 \u003ccode>vruntime\u003c/code> 上，下次自然少跑。\u003c/p>","limit":null,"title":null},{"type":"conclude","html":"\u003cb>手法：用一段可預期的保護期換掉抖動，超支用帳本追回。\u003c/b>","proof":"開機後 \u003ccode>cat /sys/kernel/debug/sched/features\u003c/code> 列出 \u003ccode>RUN_TO_PARITY\u003c/code> 和 \u003ccode>NO_HRTICK\u003c/code>。","cite":[{"file":"kernel/sched/features.h","abs":"/Volumes/LinuxSrc/linux/kernel/sched/features.h","has":"SCHED_FEAT(HRTICK, false)","line":72,"approx":null}]}]},{"title":"讓跑太久的 task 被請下來","goal":"目前的 task 用完要求或失去保護時，系統立起重排旗標。","problem":"挑選只在 schedule() 時發生。一個不睡覺的 task，誰來發現它該讓了？","lead":null,"blocks":[{"type":"p","html":"每個 tick（和其他需要最新帳的時刻）呼叫 \u003ccode>update_curr()\u003c/code>：加 vruntime、必要時發新 deadline，再判斷要不要重排："},{"type":"code","file":"kernel/sched/fair.c","abs":"/Volumes/LinuxSrc/linux/kernel/sched/fair.c","title":"update_curr()（節錄）","start":2174,"end":2223,"lines":[{"n":2201,"t":"    curr->vruntime += calc_delta_fair(delta_exec, curr);","off":false,"k":"v","refs":[],"state":null},{"n":2202,"t":"    resched = update_deadline(cfs_rq, curr);","off":false,"k":"dl","refs":[],"state":null},{"n":2203,"t":"","off":false},{"n":2204,"t":"    /*","off":false},{"n":2205,"t":"     * If the fair_server is active, we need to account for the","off":false},{"n":2206,"t":"     * fair_server time whether or not the task is running on","off":false},{"n":2207,"t":"     * behalf of fair_server or not:","off":false},{"n":2208,"t":"     *  - If the task is running on behalf of fair_server, we need","off":false},{"n":2209,"t":"     *    to limit its time based on the assigned runtime.","off":false},{"n":2210,"t":"     *  - Fair task that runs outside of fair_server should account","off":false},{"n":2211,"t":"     *    against fair_server such that it can account for this time","off":false},{"n":2212,"t":"     *    and possibly avoid running this period.","off":false},{"n":2213,"t":"     */","off":false},{"n":2214,"t":"    dl_server_update(&rq->fair_server, delta_exec);","off":false,"k":"srv","refs":[],"state":null},{"n":2215,"t":"","off":false},{"n":2216,"t":"    if (cfs_rq->h_nr_queued == 1)","off":false,"k":"one","refs":[],"state":null},{"n":2217,"t":"        return;","off":false},{"n":2218,"t":"","off":false},{"n":2219,"t":"    if (resched || !protect_slice(curr)) {","off":false,"k":"go","refs":[],"state":null},{"n":2220,"t":"        resched_curr_lazy(rq);","off":false}],"focus":{"v":2201,"dl":2202,"srv":2214,"one":2216,"go":2219},"note":null},{"type":"p","html":"兩個條件任一成立就要求：這張到期日走完了（\u003ccode>resched\u003c/code>），或保護期過了。只有一個 task 時直接返回，沒人可換。這裡只立旗標，挑誰由下一次 \u003ccode>pick_eevdf()\u003c/code> 決定，挑到自己也可以。"},{"type":"p","html":"所以快照裡有些挑選挑中的還是原來那個（\u003ccode>SNT_REPICK\u003c/code>）：旗標起了，重挑的結果沒變。"},{"type":"conclude","html":"\u003cb>手法：記帳和「該不該換」放在同一個點更新，挑選另外做。\u003c/b>","proof":"40 次快照中有多次挑中原本的 \u003ccode>curr\u003c/code>（例如第 4 次挑 \u003ccode>hog-c\u003c/code>，它仍合格且 deadline 最早）。","cite":[{"file":"kernel/sched/fair.c","abs":"/Volumes/LinuxSrc/linux/kernel/sched/fair.c","has":"if (resched || !protect_slice(curr)) {","line":2219,"approx":null}]}]}],"minutes":11,"prev":{"n":2,"title":"用虛擬時間記帳","href":"02-virtual-time.html","ready":true},"nextCh":{"n":4,"title":"睡覺不能賴帳，醒來要能插隊","href":"04-sleep-wake.html","ready":true},"toc":[{"n":1,"title":"先分種類，再分先後","href":"01-classes.html"},{"n":2,"title":"用虛擬時間記帳","href":"02-virtual-time.html"},{"n":3,"title":"合格的人裡面挑最早到期的","href":"03-pick-eevdf.html"},{"n":4,"title":"睡覺不能賴帳，醒來要能插隊","href":"04-sleep-wake.html"},{"n":5,"title":"決定要換，什麼時候真的換","href":"05-preemption.html"},{"n":6,"title":"一群 task、保底時間與外掛排程器","href":"06-group-server.html"}],"meta":{"branch":"HEAD","commit":"87b69755cfd3","sha":"87b69755cfd30f028f8f8822a7f1ea88036f7d88","dirty":[],"generated":"2026-12-25 13:53","config":{"path":"/Users/robert/Desktop/linux-tutor/builds/b1/.config","hash":"fb5e04752e0cf64f"},"files":["kernel/sched/fair.c"],"variant":"Linux 7.4（87b69755cfd3），arm64，build B1：CONFIG_PREEMPT=y（PREEMPT_DYNAMIC）、PREEMPT_LAZY 沒有選、CONFIG_FAIR_GROUP_SCHED=y、CONFIG_SCHED_CLASS_EXT 沒有開、HZ=250、2 顆 CPU","root":"/Volumes/LinuxSrc/linux"}};
 /*__END__*/
 (function () {
 'use strict';
@@ -340,7 +1487,10 @@ function drawMemory(f, host, stateName) {
 }
 
 function drawFlow(f, host, ctx) {
-  const nodes = f.nodes, cols = Math.max(...nodes.map(n => n.col)) + 1, rows = Math.max(...nodes.map(n => n.row)) + 1;
+  // 有些圖的 col/row 從 1 開始：減掉最小值，左邊和上面才不會空一格
+  const c0 = Math.min(...f.nodes.map(n => n.col)), r0 = Math.min(...f.nodes.map(n => n.row));
+  const nodes = f.nodes.map(n => ({ ...n, col: n.col - c0, row: n.row - r0 }));
+  const cols = Math.max(...nodes.map(n => n.col + (n.span || 1))), rows = Math.max(...nodes.map(n => n.row)) + 1;
   const W = 820, padX = 12, nw = Math.min(f.nodeW || 168, (W - padX * 2) / cols - 22), nh = f.nodeH || 54, rowH = nh + (f.gapY || 46);
   const colW = (W - padX * 2) / cols, H = rows * rowH - (f.gapY || 46) + 24;
   // a node is as wide as its label needs (up to its column span), centred in its cell
@@ -438,7 +1588,7 @@ const FIGS = {}; // id -> {f, host, sel}
 function figure(f, ctx) {
   const box = document.createElement('figure'); box.className = 'fig'; box.id = 'fig-' + f.id; box.dataset.ref = f.id;
   const states = f.type === 'memory' && f.states && f.states.length > 1 ? f.states : null;
-  box.innerHTML = `<div class="ft">${f.title ? `<span class="t">${esc(f.title)}</span>` : ''}${states ? `<div class="tabs">${states.map((s, i) => `<button type="button" data-st="${esc(s.name)}" class="${i ? '' : 'on'}">${esc(s.name)}</button>`).join('')}</div>` : ''}${f.hint !== false && (states || f.type === 'flow' || f.type === 'memory') ? '<span class="fx-hint">滑過程式碼或虛線字，圖上會亮</span>' : ''}</div><div class="body"></div>${f.type === 'memory' ? '<p class="stnote"></p>' : ''}${f.caption ? `<figcaption>${f.caption}</figcaption>` : ''}`;
+  box.innerHTML = `<div class="ft">${f.title ? `<span class="t">${esc(f.title)}</span>` : ''}${['flow', 'memory', 'queue'].includes(f.type) ? '<span class="fx-swipe">可左右滑動</span>' : ''}${states ? `<div class="tabs">${states.map((s, i) => `<button type="button" data-st="${esc(s.name)}" class="${i ? '' : 'on'}">${esc(s.name)}</button>`).join('')}</div>` : ''}${f.hint !== false && (states || f.type === 'flow' || f.type === 'memory') ? '<span class="fx-hint">滑過程式碼或虛線字，圖上會亮</span>' : ''}</div><div class="body"></div>${f.type === 'memory' ? '<p class="stnote"></p>' : ''}${f.caption ? `<figcaption>${f.caption}</figcaption>` : ''}`;
   const host = $('.body', box);
   const rec = FIGS[f.id] = { f, host, box, sel: states ? states[0].name : null };
   rec.show = name => {

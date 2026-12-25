@@ -205,7 +205,7 @@ Verification: 不適用。
   階段：0 權限 → 1 產生器與三個試點 → 2 規劃 → 3 製作 → 4 兩種審查 → 5 codeviz 版面。
   目前：階段 0、1 完成；階段 2–5 各章交錯進行。角色說明在 `tools/figure-brief.md`；試建一回用 `tools/try-chapter.sh`。
   - 階段 2 已定案：Ch1–Ch6（計畫在各章 `progress.md` 的「補圖」段）。Ch7 規劃中，Ch8–Ch23、Ch25 未規劃；跨章分工寫在 `tools/figure-brief.md`。
-  - 階段 3：Ch1–Ch5 製作完成；Ch6 進行中。Ch22、Ch23、Ch25 已由另一個 session 寫完交接，可以規劃；Ch24 審查中、Ch26 撰寫中，先不要碰。
+  - Ch1–Ch6 補圖完成、通過兩種審查並 commit。Ch7、Ch8 製作中；Ch9 計畫定案。Ch22–Ch25 已寫完，可以規劃；Ch26 由另一個 session 撰寫中，先不要碰。
   - 階段 4：Ch1–Ch4 兩種審查通過；Ch5 審查中。
   - 階段 5：共用模板已修（變數箭頭、指標圓點、字太小、空白按鈕、手機自動捲到重點），`tools/shot.js audit` 新增「線穿過文字、字太小、重點在畫面外」三種檢查。Ch1–Ch21 已用新模板重建；Ch2 版面已逐頁看過。`layout.js` 還有線穿過文字的章：Ch6、Ch7、Ch8、Ch11、Ch13、Ch14，另有 Ch10 `detail`、Ch21 `verifier` 各一處。Ch22 以後由寫該章的 session 重建。
   - 跨章定案：sp/x0 交換的動畫只放 Ch4 第 4 回 `swap`；seqcount 重疊圖只放 Ch5 第 5 回 `ov`，Ch14 第 2 回、Ch16 第 2 回連過來。

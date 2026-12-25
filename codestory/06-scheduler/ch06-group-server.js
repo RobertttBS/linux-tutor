@@ -13,12 +13,34 @@ P.chapter({ series: __dirname + '/series.json', n: 6 })
   goal: '不論 cgroup 疊幾層，樹上只有 task，每個 task 帶一個折算好的權重。',
   problem: '容器和服務要分組配額：「這組拿 1/3」。直覺做法是每組一棵樹，逐層往下挑，但每次挑選和喚醒都要走好幾層。EEVDF 的合格和 deadline 判斷只想在一棵樹上做。怎麼讓一層就表達階層？' })
 .p('每個 task group 在每顆 CPU 上有一個 group entity，有自己的權重。task 的有效權重是<b>沿著階層把比例連乘</b>：')
-.code({ file: F, fn: 'unsigned long __calc_prop_weight(struct cfs_rq *cfs_rq, struct sched_entity *se,', focus: { m: 'weight *= se->load.weight;', d: { has: 'weight /= cfs_rq->load.weight;', refs: ['g-t'] }, top: 'weight /= NICE_0_LOAD;' } })
+.code({ file: F, fn: 'unsigned long __calc_prop_weight(struct cfs_rq *cfs_rq, struct sched_entity *se,', focus: { m: 'weight *= se->load.weight;', d: { has: 'weight /= cfs_rq->load.weight;', refs: ['g-b1-B', 'g-fb1'] }, top: { has: 'weight /= NICE_0_LOAD;', refs: ['g-A-root', 'g-B-root'] } } })
 .p('呼叫方式是從 task 往上走，起點是 <code>NICE_0_LOAD</code>。有父層的那幾層乘上「我的權重 / 這一層的總權重」。最上層只乘「我的權重 / <code>NICE_0_LOAD</code>」，<b>不除以最上層的總權重</b>；最上層的競爭由樹本身處理。結果寫進 task 的 <code>h_load</code>，第 2 回的 vruntime 與 V 全部用它。')
-.fig({ type: 'table', id: 'g', cols: ['task', '算法', 'h_load'], rows: [
-    { id: 'g-a', cells: ['a1（A 權重 1024）', '1024/1024，再乘 1024/1024', '1024'] },
-    { id: 'g-t', cells: ['b1、b2、b3（B 權重 2048）', '1024/3072，再乘 2048/1024', '各約 682'] } ],
-  caption: '例：A 組 1 個 task，B 組 3 個，都是 nice 0。group entity 的權重怎麼來，見下一節。' })
+.p('例子：A 組 1 個 task，B 組 3 個，都是 nice 0。看每個 task 沿路乘了什麼，最後剩下哪個數字：')
+.fig({ type: 'tree', id: 'g',
+  title: '兩層的群組，折算成一排同一層的權重',
+  alt: '上半是階層：根底下有 A 和 B，A 有 a1，B 有 b1、b2、b3。沿路把比例乘起來，下半得到 a1 1024，b1、b2、b3 各約 683',
+  width: 390, height: 412,
+  legend: '最上層固定除以 1024，不是除以該層的總和。A、B 的 cpu.weight 都設 100，B 在這裡變成 2048 的原因見下一節。b2、b3 的比例和 b1 相同，沒有標。',
+  items: {
+    root: { shape: 'box', x: 148, y: 24, w: 96, h: 32, label: '這顆 CPU' },
+    A: { shape: 'box', x: 50, y: 140, w: 84, h: 48, label: 'A 組', sub: '1024' },
+    B: { shape: 'box', x: 246, y: 140, w: 84, h: 48, label: 'B 組', sub: '2048' },
+    a1: { shape: 'box', x: 50, y: 252, w: 78, h: 48, label: 'a1', sub: '1024' },
+    b1: { shape: 'box', x: 152, y: 252, w: 78, h: 48, label: 'b1', sub: '1024' },
+    b2: { shape: 'box', x: 246, y: 252, w: 78, h: 48, label: 'b2', sub: '1024' },
+    b3: { shape: 'box', x: 340, y: 252, w: 78, h: 48, label: 'b3', sub: '1024' },
+    down: { shape: 'text', x: 195, y: 302, label: '↓ 每個 task 沿箭頭往上乘完', size: 14 },
+    flat: { shape: 'box', x: 195, y: 364, w: 382, h: 88 },
+    name: { shape: 'text', x: 14, y: 335, label: '記帳時實際用的權重（只有一層）', anchor: 'start', size: 14 },
+    fa1: { shape: 'box', x: 50, y: 376, w: 78, h: 48, label: 'a1', sub: '1024', tone: 'accent' },
+    fb1: { shape: 'box', x: 152, y: 376, w: 78, h: 48, label: 'b1', sub: '約 683', tone: 'accent' },
+    fb2: { shape: 'box', x: 246, y: 376, w: 78, h: 48, label: 'b2', sub: '約 683', tone: 'accent' },
+    fb3: { shape: 'box', x: 340, y: 376, w: 78, h: 48, label: 'b3', sub: '約 683', tone: 'accent' } },
+  edges: {
+    'A-root': { from: 'A', to: 'root', label: '×1024/1024' }, 'B-root': { from: 'B', to: 'root', label: '×2048/1024' },
+    'a1-A': { from: 'a1', to: 'A', label: '×1024/1024' }, 'b1-B': { from: 'b1', to: 'B', label: '×1024/3072' },
+    'b2-B': { from: 'b2', to: 'B' }, 'b3-B': { from: 'b3', to: 'B' } } })
+.p('下排就是各 task 的 <code>h_load</code>。1024 比 683 × 3 是 1:2，所以 a1 拿 33.3%，每個 b 拿 22.2%，和下一節量到的相同。')
 .p('權重改變時要保持公平：<code>reweight_eevdf()</code> 保住 lag、按比例縮放到期日，用第 2 回的移出再放回。tick 和換上 CPU 時會重算。')
 .conclude('<b>手法：把階層的結果預先算進葉子</b>，熱路徑只處理一層。',
   { proof: '<code>__enqueue_entity()</code> 只接受 task entity；<code>task_tick_fair()</code> 沿 parent 累乘後呼叫 <code>reweight_eevdf()</code>。', cite: [[F, 'weight = __calc_prop_weight(cfs_rq, se, weight);', 15365], [F, 'reweight_eevdf(cfs_rq, se, weight, se->on_rq);', 15362]] })
@@ -63,10 +85,38 @@ P.chapter({ series: __dirname + '/series.json', n: 6 })
 .code({ file: DL, fn: 'static void update_curr_dl_se(struct rq *rq, struct sched_dl_entity *dl_se, s64 delta_exec)', from: 'if (dl_se->dl_defer && dl_se->dl_throttled && dl_runtime_exceeded(dl_se)) {', to: 'replenish_dl_new_period(dl_se, dl_se->rq);', toNear: 1486, skip: [['* While the server is marked idle', 'dl_se->runtime = 0;']], title: 'update_curr_dl_se()（節錄：延後模式）', focus: { c: 'if (dl_se->dl_defer && dl_se->dl_throttled && dl_runtime_exceeded(dl_se)) {', r: 'dl_se->dl_defer_running = 0;', n: 'replenish_dl_new_period(dl_se, dl_se->rq);' } })
 .p('沒拿夠時，計時器在「期限減掉剩餘額度」那一刻到期（再晚就做不完）：')
 .code({ file: DL, fn: 'static enum hrtimer_restart dl_server_timer(struct hrtimer *timer, struct sched_dl_entity *dl_se)', from: 'if (dl_se->dl_defer_armed) {', to: 'enqueue_dl_entity(dl_se, ENQUEUE_REPLENISH);', title: 'dl_server_timer()（節錄）', focus: { run: 'dl_se->dl_defer_running = 1;', q: 'enqueue_dl_entity(dl_se, ENQUEUE_REPLENISH);' } })
-.fig({ type: 'memory', id: 'per', title: '一個 1000 ms 週期', regions: [ { id: 'r-bg', label: 'RT 佔著 CPU', sub: '0–950 ms', w: 8, cls: 'data' }, { id: 'r-srv', label: 'server', sub: '最後 50 ms', w: 2, cls: 'hot' } ],
-  caption: 'RT 一直在跑時的樣子；寬度只是示意。' })
-.conclude('<b>手法：保底服務在最晚能啟動的時刻才啟動</b>（zero-laxity），把干擾壓到最小。',
-  { proof: '量到 5.2–5.5%，接近保底的 50/1000。未確認：多出的部分從哪來。查法是用 ftrace 記 <code>sched_switch</code>，量 server 每次實際跑多久。', cite: [[DL, 'dl_time_before(rq_clock(dl_se->rq),', 1174], [DL, 'dl_se->dl_defer_running = 1;', 1184]] })
+.p('到期時 server 才進隊。<code>replenish_dl_entity()</code> 把期限重設成「現在 + 1000 ms」，額度給滿 50 ms。50 ms 用完就停下，等下一次補充。比較一般 task 跑得到和跑不到時，保底各在什麼時候出手：')
+.fig({ type: 'timeline', id: 'per',
+  title: '一般 task 跑不到時，保底才出手',
+  alt: '兩列時間軸。第一列一般 task 每累計跑滿 50 ms，保底就重新等，從不出手。第二列 RT 一直佔著，保底在約 950 ms 和 1950 ms 各出手一次，每次 50 ms',
+  width: 390, height: 228,
+  legend: '橫軸是從保底開始等起的時間。上列不按比例，綠色格子裡的數字是一般 task 跑的毫秒數；下列按比例。',
+  items: {
+    t1: { shape: 'text', x: 14, y: 16, label: '一般 task 有跑到：保底不出手', anchor: 'start', size: 15 },
+    r1: { shape: 'bar', x: 14, y: 46, w: 58, h: 28, label: 'RT' },
+    f1: { shape: 'bar', x: 72, y: 46, w: 36, h: 28, label: '30', tone: 'ok' },
+    r2: { shape: 'bar', x: 108, y: 46, w: 54, h: 28, label: 'RT' },
+    f2: { shape: 'bar', x: 162, y: 46, w: 30, h: 28, label: '20', tone: 'ok' },
+    r3: { shape: 'bar', x: 192, y: 46, w: 50, h: 28, label: 'RT' },
+    f3: { shape: 'bar', x: 242, y: 46, w: 32, h: 28, label: '25', tone: 'ok' },
+    r4: { shape: 'bar', x: 274, y: 46, w: 58, h: 28, label: 'RT' },
+    f4: { shape: 'bar', x: 332, y: 46, w: 32, h: 28, label: '25', tone: 'ok' },
+    n1: { shape: 'text', x: 188, y: 80, label: '滿 50，重新等', size: 14 },
+    n2: { shape: 'text', x: 336, y: 80, label: '滿 50，重新等', size: 14 },
+    t2: { shape: 'text', x: 14, y: 128, label: 'RT 一直佔著：保底定時讓一般 task 跑', anchor: 'start', size: 15 },
+    m1: { shape: 'text', x: 170, y: 154, label: '約 950 ms', size: 14 },
+    m2: { shape: 'text', x: 340, y: 154, label: '約 1950 ms', size: 14 },
+    R1: { shape: 'bar', x: 14, y: 180, w: 152, h: 28, label: 'RT' },
+    s1: { shape: 'bar', x: 166, y: 180, w: 8, h: 28, tone: 'accent' },
+    R2: { shape: 'bar', x: 174, y: 180, w: 152, h: 28, label: 'RT' },
+    s2: { shape: 'bar', x: 326, y: 180, w: 8, h: 28, tone: 'accent' },
+    R3: { shape: 'bar', x: 334, y: 180, w: 42, h: 28, label: 'RT' },
+    e1: { shape: 'text', x: 170, y: 212, label: '保底出手 50 ms', size: 14 },
+    e2: { shape: 'text', x: 326, y: 212, label: '保底出手 50 ms', size: 14 } },
+  edges: {} })
+.p('跑得到時，額度一直被扣光重來，出手的時刻就一直往後延。RT 一直佔著時，第一次等約 950 ms，之後約每 1000 ms 出手一次。')
+.conclude('<b>手法：保底服務等到最晚能啟動的時刻，才第一次出手</b>（zero-laxity）；RT 一直佔著時，之後約每 1000 ms 出手一次，每次約 50 ms。',
+  { proof: '量到 5.2–5.5%，接近保底的 50/1000。未確認：多出的部分從哪來。查法是用 ftrace 記 <code>sched_switch</code>，量 server 每次實際跑多久。', cite: [[DL, 'dl_time_before(rq_clock(dl_se->rq),', 1174], [DL, 'dl_se->dl_defer_running = 1;', 1184], [DL, 'dl_se->deadline = rq_clock(rq) + pi_of(dl_se)->dl_deadline;', 818]] })
 
 .section('讓排程政策能在執行時換掉', {
   goal: '用 BPF 程式實作排程器，寫錯時系統自己退回。',

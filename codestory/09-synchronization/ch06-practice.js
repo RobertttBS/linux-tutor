@@ -68,7 +68,7 @@ P.chapter({ series: C.series, n: 6 })
 .p('所以課本和常見說法「spinlock 一定忙等、不睡眠」在 RT 上不成立。只有 <code>raw_spinlock_t</code> 保證忙等。')
 .aside('<p>RT 上的常見錯法，文件都有例子：<code>local_irq_disable()</code> 之後 <code>spin_lock()</code>（改用 <code>spin_lock_irq()</code>）；持 <code>raw_spinlock_t</code> 時 <code>kmalloc(GFP_ATOMIC)</code>；<code>get_cpu_ptr()</code> 關了搶佔後再拿 <code>spinlock_t</code>。</p><p>本章沒有建 PREEMPT_RT 的核心，RT 上的執行期行為未實測。</p>', { kind: 'deep' })
 .conclude('<b>不要依賴「拿了 spinlock 就關了搶佔或中斷」</b>。需要那個性質時，明確說出來或用 <code>raw_spinlock_t</code>。',
-  { proof: 'RT 版 <code>__rt_spin_lock()</code> 只呼叫 <code>rtlock_lock</code>、<code>rcu_read_lock</code>、<code>migrate_disable</code>。未實機量測 RT 核心。', cite: [DOC, 'On a PREEMPT_RT kernel spinlock_t is mapped to a separate implementation'] })
+  { proof: 'RT 版 <code>__rt_spin_lock()</code> 除了開頭的除錯檢查，依序呼叫 <code>rtlock_lock</code>、<code>rcu_read_lock</code>、<code>migrate_disable</code>。未實機量測 RT 核心。', cite: [DOC, 'On a PREEMPT_RT kernel spinlock_t is mapped to a separate implementation'] })
 
 .section('在一般機器上抓出只有即時核心才會壞的寫法', {
   goal: '不建 RT 核心，也讓違反 RT 規則的巢狀被回報。',

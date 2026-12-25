@@ -44,6 +44,9 @@ repo：`/Users/robert/Desktop/linux-tutor`。原始碼：`/Volumes/LinuxSrc/linu
 - full／lazy 搶佔時機：Ch6 第 5 回 `when`；`preempt_count` 與 need_resched 反著存：Ch6 第 5 回 `pc`。
 - 「先檢查再宣告會漏叫」：Ch7 第 2 回 `miss`（只教程式順序，barrier 在 Ch9）；鎖住 rq 後要再比一次：Ch7 第 1 回 `again`。
 - seqcount 讀寫重疊：Ch5 第 5 回 `ov` 已完成，可以引用。
+- IRQ stack 切換：Ch8 第 1 回 `stk`；`preempt_count` 分欄（看現在是哪種脈絡）：Ch8 第 1 回 `pc`。
+- 先清空待辦再開中斷：Ch8 第 3 回 `take`；softirq 等鎖的死鎖：Ch8 第 3 回 `dead`（Ch9 引用）；旗標只有一格、多次合併成一次：Ch8 第 4 回 `merge`。
+- store buffer（兩邊都讀到舊值）：Ch9 第 2 回 `sb`；lockdep 的鎖順序成環：Ch9 第 5 回 `ring`（Ch17、Ch26 引用）；RT 的鎖等級：Ch9 第 6 回 `nest`。同一顆 CPU 等自己手上的鎖只畫在 Ch8 第 3 回 `dead`。
 
 ## 規劃者（只讀不改專案檔案）
 1. 讀完整章：`series.json`、每一個 `chNN-*.js`、`progress.md`，並看 `codeviz/<章>/` 有哪些逐步頁（不要做一樣的東西）。

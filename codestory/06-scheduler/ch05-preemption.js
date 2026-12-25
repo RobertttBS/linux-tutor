@@ -36,10 +36,28 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
   goal: '一段很長的 kernel 程式執行中，高優先權的 task 能插進來。',
   problem: '只在回 user 時檢查，一個很長的 system call 會讓即時 task 等很久。但 kernel 裡隨時切換會破壞 per-CPU 資料、讓拿著鎖的人睡著。怎麼知道「現在能不能切」？' })
 .p('每個 task 有 <code>preempt_count</code>：拿 spinlock、關搶佔、進中斷都會加。0 才能切。arm64 把它和「不需要重排」旗標擺在同一個 64 位元字裡：')
-.code({ file: PH, fn: 'static inline void set_preempt_need_resched(void)', focus: { z: { has: 'current_thread_info()->preempt.need_resched = 0;', refs: ['pc-n'] } } })
-.code({ file: PH, fn: 'static inline bool __preempt_count_dec_and_test(void)', focus: { dec: { has: '__preempt_count_sub(1);', refs: ['pc-c'] }, chk: { has: 'return should_resched(0);', refs: ['pc-c', 'pc-n'] } } })
-.fig({ type: 'memory', id: 'pc', title: 'thread_info.preempt_count（64 位元）', regions: [ { id: 'pc-c', label: 'count', sub: '低 32 位元：巢狀深度', w: 4, cls: 'data' }, { id: 'pc-n', label: 'need_resched', sub: '高 32 位元，0 表示要換', w: 4, cls: 'meta' } ],
-  caption: '兩個條件（能切、該切）同時成立時整個字等於 0，一次比較就知道。' })
+.code({ file: PH, fn: 'static inline void set_preempt_need_resched(void)', focus: { z: { has: 'current_thread_info()->preempt.need_resched = 0;', refs: ['pc-n3', 'pc-n4'] } } })
+.code({ file: PH, fn: 'static inline bool __preempt_count_dec_and_test(void)', focus: { dec: { has: '__preempt_count_sub(1);', refs: ['pc-dec', 'pc-c4'] }, chk: { has: 'return should_resched(0);', refs: ['pc-n4', 'pc-c4'] } } })
+.p('看「要不要換」和「能不能切」的四種組合，哪一種會讓整個字變成 0：')
+.fig({ type: 'tree', id: 'pc',
+  title: 'preempt_enable() 時，兩半都是 0 才換人',
+  alt: 'preempt_count 的四種組合。need_resched 是 1 表示沒人要立即換，count 是 1 表示不能切。只有兩半都是 0 時整個字等於 0，這時換人。preempt_enable() 把 count 從 1 減到 0',
+  width: 390, height: 340,
+  legend: '每一列是同一個 64 位元字的一種狀態，左邊是高位。count 大於 1 時和 1 一樣，不能切。只有立即旗標會把 need_resched 寫成 0，lazy 不會。',
+  items: {
+    hn: { shape: 'text', x: 62, y: 16, label: 'need_resched', size: 14 }, hn2: { shape: 'text', x: 62, y: 36, label: '高 32 位元', size: 14 },
+    hc: { shape: 'text', x: 166, y: 16, label: 'count', size: 14 }, hc2: { shape: 'text', x: 166, y: 36, label: '低 32 位元', size: 14 },
+    hr: { shape: 'text', x: 236, y: 26, label: '結果', size: 14, anchor: 'start' },
+    n1: { shape: 'box', x: 62, y: 76, w: 100, h: 46, label: '1', sub: '不急著換' }, c1: { shape: 'box', x: 166, y: 76, w: 100, h: 46, label: '0', sub: '可以切' },
+    r1: { shape: 'text', x: 236, y: 76, label: '繼續跑', anchor: 'start' },
+    n2: { shape: 'box', x: 62, y: 138, w: 100, h: 46, label: '1', sub: '不急著換' }, c2: { shape: 'box', x: 166, y: 138, w: 100, h: 46, label: '1', sub: '不能切' },
+    r2: { shape: 'text', x: 236, y: 138, label: '繼續跑', anchor: 'start' },
+    n3: { shape: 'box', x: 62, y: 200, w: 100, h: 46, label: '0', sub: '要換', tone: 'warn' }, c3: { shape: 'box', x: 166, y: 200, w: 100, h: 46, label: '1', sub: '不能切' },
+    r3: { shape: 'text', x: 236, y: 200, label: '等 count 降到 0', anchor: 'start' },
+    n4: { shape: 'box', x: 62, y: 304, w: 100, h: 46, label: '0', sub: '要換', tone: 'ok' }, c4: { shape: 'box', x: 166, y: 304, w: 100, h: 46, label: '0', sub: '可以切', tone: 'ok' },
+    r4: { shape: 'text', x: 236, y: 304, label: '整個字是 0：換人', anchor: 'start', tone: 'ok' } },
+  edges: { dec: { from: 'c3', to: 'c4', label: 'preempt_enable()' } }, hot: ['n4', 'c4'] })
+.p('<code>need_resched</code> 反過來存（0 才是要換），所以兩個條件同時成立時整個字剛好等於 0，一次比較就知道。中斷關著時，<code>preempt_schedule()</code> 會直接返回，不換人。')
 .p('<code>preempt_enable()</code> 把深度減 1，結果整個字是 0 就呼叫 <code>preempt_schedule()</code>。另一個點是中斷返回 kernel 時：')
 .code({ file: 'kernel/entry/common.c', fn: 'void irqentry_exit_cond_resched(void)', from: 'if (!preempt_count()) {', to: 'preempt_schedule_irq();', title: 'irqentry_exit_cond_resched()（節錄）', focus: { c: 'if (!preempt_count()) {', n: 'if (need_resched() && arch_irqentry_exit_need_resched())', go: 'preempt_schedule_irq();' } })
 .p('<code>need_resched()</code> <b>只看 <code>TIF_NEED_RESCHED</code></b>。lazy 旗標在這兩個點都不觸發。')
@@ -52,7 +70,32 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
 .p('答案就是那個第二個旗標。模型由 <code>get_lazy_tif_bit()</code> 決定：full 模式下 lazy 要求其實設「立即」旗標；lazy 模式才設 lazy 旗標。')
 .code({ file: CORE, fn: 'static __always_inline int get_lazy_tif_bit(void)', focus: { l: 'return TIF_NEED_RESCHED_LAZY;', f: 'return TIF_NEED_RESCHED;' } })
 .p('lazy 不會無限拖延。下一個 tick 看到 lazy 旗標還在，就升級成立即：')
-.code({ file: CORE, fn: 'void sched_tick(void)', from: 'if (dynamic_preempt_lazy() && tif_test_bit(TIF_NEED_RESCHED_LAZY))', to: 'donor->sched_class->task_tick(rq, donor, 0);', title: 'sched_tick()（節錄）', focus: { up: 'resched_curr(rq);' } })
+.code({ file: CORE, fn: 'void sched_tick(void)', from: 'if (dynamic_preempt_lazy() && tif_test_bit(TIF_NEED_RESCHED_LAZY))', to: 'donor->sched_class->task_tick(rq, donor, 0);', title: 'sched_tick()（節錄）', focus: { up: { has: 'resched_curr(rq);', refs: ['when-v2', 'when-y3'] } } })
+.p('一般 task A 在 kernel 裡跑，中斷喚醒一般 task B，而且判定 B 該搶。看旗標立起之後，A 還會續跑多久：')
+.fig({ type: 'timeline', id: 'when',
+  title: '旗標立起之後，A 還會跑多久',
+  alt: '三列時間軸：full 在喚醒 B 的中斷結束時就換成 B；lazy 時，A 若先回 user，回去前換；A 若一直在 kernel，下一個 tick 才換',
+  width: 390, height: 250,
+  legend: '橫軸是時間，示意不按比例。假設 A 沒拿 spinlock、沒關搶佔，也沒有自己去睡。RT task 醒來搶 A 時，兩種模式都走第一列。',
+  items: {
+    v1: { shape: 'vline', x: 140, y: 133, h: 206 }, v2: { shape: 'vline', x: 300, y: 133, h: 206 },
+    flag: { shape: 'text', x: 140, y: 18, label: 'B 醒來，立旗標', size: 14 }, tick: { shape: 'text', x: 300, y: 18, label: '下一個 tick', size: 14 },
+    l1: { shape: 'text', x: 12, y: 50, label: 'full', anchor: 'start', size: 14 },
+    y1: { shape: 'text', x: 148, y: 50, label: '中斷結束就換', anchor: 'start', size: 14 },
+    a1: { shape: 'bar', x: 12, y: 81, w: 128, h: 26, label: 'A 在 kernel', tone: 'accent' },
+    b1: { shape: 'bar', x: 140, y: 81, w: 238, h: 26, label: 'B', tone: 'ok' },
+    l2: { shape: 'text', x: 12, y: 118, label: 'lazy，A 快回 user', anchor: 'start', size: 14 },
+    y2: { shape: 'text', x: 148, y: 118, label: '回 user 前換', anchor: 'start', size: 14 },
+    a2: { shape: 'bar', x: 12, y: 149, w: 128, h: 26, label: 'A 在 kernel', tone: 'accent' },
+    d2: { shape: 'bar', x: 140, y: 149, w: 84, h: 26, label: 'A 續跑', tone: 'warn' },
+    b2: { shape: 'bar', x: 224, y: 149, w: 154, h: 26, label: 'B', tone: 'ok' },
+    l3: { shape: 'text', x: 12, y: 186, label: 'lazy，A 沒回 user', anchor: 'start', size: 14 },
+    y3: { shape: 'text', x: 148, y: 186, label: 'tick 升級旗標才換', anchor: 'start', size: 14 },
+    a3: { shape: 'bar', x: 12, y: 217, w: 128, h: 26, label: 'A 在 kernel', tone: 'accent' },
+    d3: { shape: 'bar', x: 140, y: 217, w: 160, h: 26, label: 'A 續跑', tone: 'warn' },
+    b3: { shape: 'bar', x: 300, y: 217, w: 78, h: 26, label: 'B', tone: 'ok' } },
+  edges: {}, hot: ['d2', 'd3'] })
+.p('full 立的是立即旗標，中斷返回 kernel 時就換。lazy 旗標在那裡不算數，要等 A 回 user，或等下一個 tick 升級旗標，看哪個先到。')
 .fig({ type: 'table', id: 'pm', cols: ['', 'full', 'lazy', 'PREEMPT_RT'], rows: [
     { cells: ['RT/DL 喚醒搶 fair', '立刻', '立刻', '立刻'] },
     { cells: ['fair 搶 fair（在 kernel 中）', '立刻', '回 user 或下一個 tick', '依所選模型'] },

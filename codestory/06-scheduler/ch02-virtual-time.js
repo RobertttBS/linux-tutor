@@ -5,6 +5,48 @@ const P = S.project({ root: '/Volumes/LinuxSrc/linux', config: path.resolve(__di
 const r = (id, t) => `<span data-ref="${id}">${t}</span>`;
 const F = 'kernel/sched/fair.c', CORE = 'kernel/sched/core.c';
 
+// 補圖：座標圖的資料（vt、lag、vd）
+const T = (x, y, label, o = {}) => ({ shape: 'text', x, y, size: 15, label, ...o });
+const LEFT = { anchor: 'start' }, RIGHT = { anchor: 'end' };
+const VT = { type: 'timeline', id: 'vt', title: '跑一樣久，三支錶走得不一樣多', alt: '三個 task 各跑 2.5 毫秒，vruntime 分別前進 0.8、2.5、7.6 毫秒，權重越小走越多', width: 390, height: 336,
+  legend: '長度按比例，上下兩半用同一把尺。算式：2.5 × 1024 / 權重。',
+  items: {
+    h1: T(8, 18, '實際時間：各跑 2.5 ms', LEFT),
+    n1: T(8, 50, 'hog-c', LEFT), rc: { shape: 'bar', x: 100, y: 50, w: 85, label: '2.5 ms' },
+    n2: T(8, 82, 'hog-a', LEFT), ra: { shape: 'bar', x: 100, y: 82, w: 85, label: '2.5 ms' },
+    n3: T(8, 114, 'hog-b', LEFT), rb: { shape: 'bar', x: 100, y: 114, w: 85, label: '2.5 ms' },
+    h2: T(8, 160, 'vruntime（自己的錶）走了多少', LEFT),
+    m1: T(8, 192, 'hog-c', LEFT), w1: T(8, 211, '權重 3121', { ...LEFT, size: 14 }), c: { shape: 'bar', x: 100, y: 200, w: 28, tone: 'accent' }, t1: T(136, 200, '0.8 ms', LEFT),
+    m2: T(8, 242, 'hog-a', LEFT), w2: T(8, 261, '權重 1024', { ...LEFT, size: 14 }), a: { shape: 'bar', x: 100, y: 250, w: 85, tone: 'accent' }, t2: T(193, 250, '2.5 ms', LEFT),
+    m3: T(8, 292, 'hog-b', LEFT), w3: T(8, 311, '權重 335', { ...LEFT, size: 14 }), b: { shape: 'bar', x: 100, y: 300, w: 260, tone: 'accent', label: '7.6 ms' },
+  }, edges: {} };
+// lag 和 vd 共用一把尺：x = 75 + (v - 1) * 62，V = 3.352 在 x = 221
+const LAG = { type: 'timeline', id: 'lag', title: '在公平線左邊的，才有資格被挑', alt: 'V 是 3.35。hog-b 的 v 是 1.18，在線左邊，合格。hog-c 3.42 和 hog-a 3.86 在線右邊，不合格', width: 390, height: 252,
+  legend: '單位 ms，長度按比例；數字是文末驗收的那次快照。色條從 v 畫到 V，長度就是 lag 的大小。V 是加權平均，不是三個點的中間：hog-c 權重最大，所以 V 靠近它。',
+  items: {
+    V: { shape: 'vline', x: 221, y: 137, h: 190, tone: 'accent' },
+    Vt: T(221, 16, 'V = 3.35（公平線）', { tone: 'accent' }),
+    L: T(213, 40, '← 拿得比該得的少', { ...RIGHT, size: 14 }), R: T(229, 40, '拿得比較多 →', { ...LEFT, size: 14 }),
+    n1: T(4, 72, 'hog-b', LEFT), w1: T(4, 91, '權重 335', { ...LEFT, size: 14 }),
+    b: { shape: 'bar', x: 86, y: 76, w: 135, tone: 'ok', label: '欠它 2.17，合格' }, vb: T(86, 101, 'v = 1.18', { ...LEFT, size: 14 }),
+    n2: T(4, 138, 'hog-c', LEFT), w2: T(4, 157, '權重 3121', { ...LEFT, size: 14 }),
+    c: { shape: 'bar', x: 221, y: 142, w: 4, tone: 'warn' }, tc: T(233, 142, '多拿 0.07，不合格', { ...LEFT, size: 14 }), vc: T(225, 167, 'v = 3.42', { ...LEFT, size: 14 }),
+    n3: T(4, 204, 'hog-a', LEFT), w3: T(4, 223, '權重 1024', { ...LEFT, size: 14 }),
+    a: { shape: 'bar', x: 221, y: 208, w: 31, tone: 'warn' }, ta: T(258, 208, '多拿 0.51，不合格', { ...LEFT, size: 14 }), va: T(252, 233, 'v = 3.86', { ...LEFT, size: 14 }),
+  }, edges: {} };
+const VD = { type: 'timeline', id: 'vd', title: '左端決定合不合格，右端決定先後', alt: '同一次快照。hog-c 到期 3.88 最早，但起點在 V 右邊，不合格。hog-b 到期 5.02，是唯一合格的，所以挑它。hog-a 到期 5.26，不合格', width: 390, height: 282,
+  legend: '和上一節的圖同一次快照、同一把尺，單位 ms。剛發新到期日時，色條長度是 1.4 × 1024 / 權重：hog-c 0.46、hog-a 1.4、hog-b 4.3。hog-b 在那之後又跑了一點，左端右移，所以比 4.3 短。',
+  items: {
+    V: { shape: 'vline', x: 221, y: 151, h: 230, tone: 'accent' },
+    Vt: T(221, 16, 'V = 3.35（公平線）', { tone: 'accent' }),
+    n1: T(4, 75, 'hog-b', LEFT), b: { shape: 'bar', x: 86, y: 75, w: 238, tone: 'ok' }, tb: T(94, 75, '唯一合格，挑它', LEFT),
+    vb: T(86, 100, 'v = 1.18', { ...LEFT, size: 14 }), db: T(324, 51, '到期 5.02', { size: 14 }),
+    n2: T(4, 157, 'hog-c', LEFT), c: { shape: 'bar', x: 225, y: 157, w: 28, tone: 'warn' }, tc: T(259, 157, '最早，但不合格', LEFT),
+    vc: T(225, 182, 'v = 3.42', { ...LEFT, size: 14 }), dc: T(259, 133, '到期 3.88', { size: 14 }),
+    n3: T(4, 239, 'hog-a', LEFT), a: { shape: 'bar', x: 252, y: 239, w: 87, tone: 'warn', label: '不合格' },
+    va: T(252, 264, 'v = 3.86', { ...LEFT, size: 14 }), da: T(339, 215, '到期 5.26', { size: 14 }),
+  }, edges: {} };
+
 P.chapter({ series: __dirname + '/series.json', n: 2 })
 .recall('六個類別照順序挑。一般行程都在 fair class。現在 <code>hog-a</code>（nice 0）、<code>hog-b</code>（nice 5）、<code>hog-c</code>（nice -5）綁在同一顆 CPU，全都只想一直跑。')
 
@@ -30,11 +72,9 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
 .code({ file: F, fn: 'static void update_curr(struct cfs_rq *cfs_rq)', from: 'delta_exec = update_se(rq, curr);', to: 'resched = update_deadline(cfs_rq, curr);', title: 'update_curr()（節錄）', focus: {
     real: 'delta_exec = update_se(rq, curr);', virt: { has: 'curr->vruntime += calc_delta_fair(delta_exec, curr);', refs: ['vt-c', 'vt-a', 'vt-b'] } } })
 .p('意思是 <code>vruntime 增量 = 實際時間 × 1024 / 權重</code>。nice 0 的虛擬時間等於實際時間。')
-.fig({ type: 'table', id: 'vt', cols: ['task', '實際跑', 'vruntime 增加'], rows: [
-    { id: 'vt-c', cells: ['hog-c（3121）', '2.5 ms', '約 0.8 ms'], cls: 'hot' },
-    { id: 'vt-a', cells: ['hog-a（1024）', '2.5 ms', '2.5 ms'] },
-    { id: 'vt-b', cells: ['hog-b（335）', '2.5 ms', '約 7.6 ms'] } ],
-  caption: '大家都讓 vruntime 齊頭並進，實際時間自然按權重分。' })
+.p('下圖讓三個 task 各跑一樣久，看它們的錶各走多少：')
+.fig(VT)
+.p('反過來，要讓三支錶都前進 2.5 ms，'+r('vt-c','hog-c')+' 得跑 7.6 ms，'+r('vt-a','hog-a')+' 跑 2.5 ms，'+r('vt-b','hog-b')+' 只跑 0.8 ms。數字和圖上剛好對調：圖比的是跑一樣久，這裡比的是錶走一樣多。大家的 vruntime 齊頭並進，實際時間就自然按權重分。')
 .p('<code>h_load</code> 是「折算過群組之後的權重」。task 在最上層時等於自己的權重；在 cgroup 裡時較小（第 6 回）。')
 .aside('<p><code>vruntime</code> 是 <code>u64</code>，一直加會繞回。比較一律用 <code>vruntime_cmp()</code>，它把差值轉成 <code>s64</code> 再看正負號。自己寫 <code>a-&gt;vruntime &lt; b-&gt;vruntime</code> 在繞回時會判錯。</p>', { kind: 'deep' })
 .conclude('<b>手法：把「按比例分配」換算成「讓一個數字保持一致」</b>，每個 task 只管自己的帳。',
@@ -63,7 +103,10 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
 .section('判斷一個 task 有沒有資格被挑', {
   goal: '只讓「還沒拿夠」的 task 參加挑選。',
   problem: '有些 task 剛剛跑超過了自己的份。若它 deadline 又很早，會一直插隊。需要一個門檻。' })
-.p('<b>lag</b> 是「該拿到的」減「實際拿到的」，換成虛擬時間就是 <code>V − vᵢ</code>。lag ≥ 0 代表 kernel 欠它，稱為 <b>eligible</b>（合格）。也就是 <code>vᵢ ≤ V</code>。程式不做除法，把兩邊同乘總權重：')
+.p('<b>lag</b> 是「該拿到的」減「實際拿到的」，換成虛擬時間就是 <code>V − vᵢ</code>。lag ≥ 0 代表 kernel 欠它，稱為 <b>eligible</b>（合格）。也就是 <code>vᵢ ≤ V</code>。下圖把三個 hog 和 V 放在同一條軸上，看誰在線的哪一邊：')
+.fig(LAG)
+.p('把三個 lag 各乘上自己的權重再相加，會是 0：'+r('lag-b','hog-b')+' 被欠的 728，等於 '+r('lag-c','hog-c')+' 多拿的 209 加上 '+r('lag-a','hog-a')+' 多拿的 520（四捨五入造成差 1）。有人多拿，就有人被欠。')
+.p('程式不做除法，把 <code>vᵢ ≤ V</code> 的兩邊同乘總權重：')
 .code({ file: F, fn: 'static int vruntime_eligible(struct cfs_rq *cfs_rq, u64 vruntime)', from: 'struct sched_entity *curr = cfs_rq->curr;', to: 'key = vruntime_op(vruntime, "-", cfs_rq->zero_vruntime);', focus: {
     cur: 'avg += entity_key(cfs_rq, curr) * weight;', key: 'key = vruntime_op(vruntime, "-", cfs_rq->zero_vruntime);' }, title: 'vruntime_eligible()（前半：湊出 Σ 和 W）' })
 .code({ file: F, fn: 'static int vruntime_eligible(struct cfs_rq *cfs_rq, u64 vruntime)', from: '#ifdef CONFIG_ARCH_SUPPORTS_INT128', to: 'return avg >= (__int128)key * load;', title: 'vruntime_eligible()（節錄：64 位元的比較）', focus: { cmp: 'return avg >= (__int128)key * load;' } })
@@ -77,11 +120,10 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
   problem: '合格的可能有很多個。只看 lag 會讓想要快速回應的 task 沒有表達方式。' })
 .p('每個 task 有一個要求量 <code>slice</code>（預設相同），換算成虛擬時間加在起點上，就是 <b>virtual deadline</b>：<code>dᵢ = vᵢ + slice × 1024 / wᵢ</code>。vruntime 走到 deadline，代表這次要求做完了，發下一張：')
 .code({ file: F, fn: 'static bool update_deadline(struct cfs_rq *cfs_rq, struct sched_entity *se)', from: 'if (vruntime_cmp(se->vruntime, "<", se->deadline))', to: 'return true;', focus: {
-    not: 'if (vruntime_cmp(se->vruntime, "<", se->deadline))', slice: 'se->slice = sysctl_sched_base_slice;', dl: { has: 'se->deadline = se->vruntime + calc_delta_fair(se->slice, se);', refs: ['d-c', 'd-a', 'd-b'] } } })
-.fig({ type: 'table', id: 'd', cols: ['task', 'slice', 'slice 換成虛擬時間', '意義'], rows: [
-    { id: 'd-c', cells: ['hog-c', '1.4 ms', '0.46 ms', '到期日近，常被挑'] },
-    { id: 'd-a', cells: ['hog-a', '1.4 ms', '1.4 ms', ''] },
-    { id: 'd-b', cells: ['hog-b', '1.4 ms', '4.3 ms', '到期日遠，偶爾被挑'] } ] })
+    not: 'if (vruntime_cmp(se->vruntime, "<", se->deadline))', slice: 'se->slice = sysctl_sched_base_slice;', dl: { has: 'se->deadline = se->vruntime + calc_delta_fair(se->slice, se);', refs: ['vd-c', 'vd-a', 'vd-b'] } } })
+.p('下圖的色條從 v 畫到 deadline。先看左端在不在 V 左邊，再比右端誰最早：')
+.fig(VD)
+.p(r('vd-c','hog-c')+' 到期最早，但它不合格，所以輪到 '+r('vd-b','hog-b')+'。要是合格的不只一個，才比誰的右端早。')
 .p('預設 <code>base_slice</code> 是 0.7 ms 乘上 <code>1 + log2(CPU 數)</code>（CPU 數上限 8）。這台 2 核的機器是 1.4 ms。')
 .aside('<p>名字叫 slice，但它是「一次要求多少」，不是保證跑滿、也不是一定跑完就換。第 3 回會看到實際一段常常比它長，因為換人只發生在 tick 或喚醒時。</p>', { kind: 'warn' })
 .conclude('<b>公平靠 lag，先後靠 deadline</b>：兩件事用兩個數字，各自調整互不干擾。',

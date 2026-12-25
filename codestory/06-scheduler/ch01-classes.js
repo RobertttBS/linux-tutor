@@ -48,6 +48,32 @@ P.chapter({ series: __dirname + '/series.json', n: 1 })
 .p('<code>__pick_next_task()</code> 先檢查一個捷徑：runqueue 上的 task 總數等於 fair class 的 task 數，就代表沒有別類的人。')
 .code({ file: CORE, fn: '__pick_next_task(struct rq *rq, struct rq_flags *rf)', from: 'rq->dl_server = NULL;', to: 'BUG(); /* The idle class', title: '__pick_next_task()', focus: {
     scx: { has: 'if (scx_enabled())', refs: ['f-ext'] }, cond: { has: 'rq->nr_running == rq->cfs.h_nr_queued)) {', refs: ['f-cond'] }, fair: { has: 'p = pick_task_fair(rq, rf);', refs: ['f-fast'] }, loop: { has: 'for_each_active_class(class) {', refs: ['f-loop'] }, call: { has: 'p = class->pick_task(rq, rf);', refs: ['f-loop'] } } })
+.p('捷徑的條件不成立時，就由上往下逐類問。看下圖問到哪一類停下來：<code>R</code> 是 RT task，<code>a</code>、<code>b</code>、<code>c</code> 是一般 task。')
+.fig({ type: 'tree', id: 'ask',
+  title: '由上往下問，第一個有人的類別就給答案',
+  alt: '一顆 CPU 的 runqueue 裡有五個類別，由上到下是 stop、dl、rt、fair、idle。stop 和 dl 沒有人，rt 有 R，所以選 R；fair 有 a、b、c 三個 task，但不會被問到',
+  width: 390, height: 408,
+  legend: 'B1 沒有 ext。只畫逐類詢問的路；全是一般 task 時走捷徑，見下一張圖。隊伍的真正形狀不同：rt 是陣列加串列，fair 是樹。',
+  items: {
+    rq: { shape: 'box', x: 195, y: 214, w: 378, h: 376 },
+    t: { shape: 'text', x: 18, y: 42, label: '一顆 CPU 的 runqueue', anchor: 'start', size: 15 },
+    t2: { shape: 'text', x: 268, y: 42, label: '各自的隊伍', size: 15 },
+    stop: { shape: 'box', x: 68, y: 82, w: 92, h: 38, label: 'stop' },
+    dl: { shape: 'box', x: 68, y: 156, w: 92, h: 38, label: 'dl' },
+    rt: { shape: 'box', x: 68, y: 230, w: 92, h: 38, label: 'rt', tone: 'ok' },
+    fair: { shape: 'box', x: 68, y: 304, w: 92, h: 38, label: 'fair', tone: 'mute' },
+    idle: { shape: 'box', x: 68, y: 370, w: 92, h: 38, label: 'idle', tone: 'mute' },
+    e1: { shape: 'box', x: 268, y: 82, w: 48, h: 38, label: '空', tone: 'mute' },
+    e2: { shape: 'box', x: 268, y: 156, w: 48, h: 38, label: '空', tone: 'mute' },
+    R: { shape: 'box', x: 268, y: 230, w: 48, h: 38, label: 'R', tone: 'ok' },
+    a: { shape: 'box', x: 208, y: 304, w: 48, h: 38, label: 'a' },
+    b: { shape: 'box', x: 268, y: 304, w: 48, h: 38, label: 'b' },
+    c: { shape: 'box', x: 328, y: 304, w: 48, h: 38, label: 'c' },
+    it: { shape: 'box', x: 268, y: 370, w: 108, h: 38, label: 'idle task' },
+    no: { shape: 'text', x: 22, y: 267, label: '↓ 這次不會問到', anchor: 'start', size: 15 } },
+  edges: { 'stop-dl': { from: 'stop', to: 'dl', label: '沒人，問下一個' }, 'dl-rt': { from: 'dl', to: 'rt', label: '沒人，問下一個' }, 'rt-R': { from: 'rt', to: 'R', label: '有人，就是它' } },
+  hot: ['rt', 'R'] })
+.p('一般 task 排得再多，這次也是 <code>R</code> 先跑：類別之間不比較 task，只看誰先被問到。下一張圖講什麼時候可以不用逐類問。')
 .fig({ type: 'flow', id: 'fp', nodes: [
     { id: 'f-start', label: '__schedule()', kind: 'code', col: 0, row: 0 },
     { id: 'f-ext', label: 'BPF 排程器在跑？', kind: 'note', col: 0, row: 1 },
@@ -64,15 +90,45 @@ P.chapter({ series: __dirname + '/series.json', n: 1 })
 
 .section('讓即時 task 用固定時間找到下一個', {
   goal: 'RT class 不論有多少 task，挑選成本都一樣。',
-  problem: 'RT 有 100 個優先權。每次要找最高的那個。用排序樹是 O(log n)，但 RT 的規則很單純：同優先權就照排隊順序。' })
+  problem: 'RT 有 99 個優先權（1–99）。每次要找最高的那個。用排序樹是 O(log n)，但 RT 的規則很單純：同優先權就照排隊順序。' })
 .p('RT runqueue 是「每個優先權一條串列」加一張 bitmap。bit 為 1 代表那條串列不是空的：')
-.code({ file: H, fn: 'struct rt_prio_array {', focus: { bm: { has: 'DECLARE_BITMAP(bitmap', refs: ['q-bm'] }, q: { has: 'struct list_head queue[MAX_RT_PRIO];', refs: ['q-0', 'q-1', 'q-2'] } } })
+.code({ file: H, fn: 'struct rt_prio_array {', focus: { bm: { has: 'DECLARE_BITMAP(bitmap', refs: ['rtq-b49'] }, q: { has: 'struct list_head queue[MAX_RT_PRIO];', refs: ['rtq-q49'] } } })
 .code({ file: RT, fn: 'static struct sched_rt_entity *pick_next_rt_entity(struct rt_rq *rt_rq)', from: 'idx = sched_find_first_bit(array->bitmap);', to: 'return next;', focus: {
-    bit: { has: 'idx = sched_find_first_bit(array->bitmap);', refs: ['q-bm'] }, first: { has: 'next = list_entry(queue->next', refs: ['q-1'] } } })
-.fig({ type: 'queue', id: 'rtq', slots: [ { id: 'q-bm', label: 'bitmap 0 1 0 1…', cls: 'meta' }, { id: 'q-0', label: 'queue[0] 空' }, { id: 'q-1', label: 'queue[1] 有人', cls: 'hot' }, { id: 'q-2', label: 'queue[2] 空' } ],
-  caption: '內部索引越小越優先。找第一個 1 是固定的幾次指令。' })
+    bit: { has: 'idx = sched_find_first_bit(array->bitmap);', refs: ['rtq-b49'] }, first: { has: 'next = list_entry(queue->next', refs: ['rtq-R1'] } } })
+.p('內部索引越小越優先。看下圖：由上往下找第一個 1，再往右拿第一個 task。')
+.fig({ type: 'tree', id: 'rtq',
+  title: '找到第一個 1，拿那條串列的第一個',
+  alt: '四列，索引 0、49、89、98。索引 0 和 98 的 bit 是 0，串列是空的。索引 49 的 bit 是 1，串列上有 R1、R2。索引 89 的 bit 是 1，串列上有 R3。第一個 1 是索引 49，所以下一個跑 R1',
+  width: 390, height: 352,
+  legend: '只畫 100 條中的 4 條，⋮ 是省略的，那些 bit 都是 0。索引 = 99 − 使用者設的優先權，所以 49 是優先權 50，89 是優先權 10。',
+  items: {
+    h1: { shape: 'text', x: 34, y: 18, label: 'bitmap', size: 15 },
+    h2: { shape: 'text', x: 138, y: 18, label: '串列', size: 15 },
+    h3: { shape: 'text', x: 288, y: 18, label: '排隊的 task', size: 15 },
+    b0: { shape: 'box', x: 34, y: 54, w: 40, h: 38, label: '0', tone: 'mute' },
+    q0: { shape: 'box', x: 138, y: 54, w: 96, h: 38, label: 'queue[0]', tone: 'mute' },
+    n0: { shape: 'text', x: 240, y: 54, label: '空', size: 15 },
+    d1: { shape: 'text', x: 34, y: 92, label: '⋮' }, g1: { shape: 'text', x: 138, y: 92, label: '⋮' },
+    b49: { shape: 'box', x: 34, y: 142, w: 40, h: 38, label: '1', tone: 'ok' },
+    q49: { shape: 'box', x: 138, y: 142, w: 96, h: 38, label: 'queue[49]', tone: 'ok' },
+    R1: { shape: 'box', x: 240, y: 142, w: 48, h: 38, label: 'R1', tone: 'ok' },
+    R2: { shape: 'box', x: 336, y: 142, w: 48, h: 38, label: 'R2' },
+    f: { shape: 'text', x: 8, y: 176, label: '第一個 1', anchor: 'start', size: 15 },
+    nx: { shape: 'text', x: 240, y: 108, label: '下一個跑', size: 15 },
+    d2: { shape: 'text', x: 34, y: 204, label: '⋮' }, g2: { shape: 'text', x: 138, y: 204, label: '⋮' },
+    b89: { shape: 'box', x: 34, y: 242, w: 40, h: 38, label: '1' },
+    q89: { shape: 'box', x: 138, y: 242, w: 96, h: 38, label: 'queue[89]' },
+    R3: { shape: 'box', x: 240, y: 242, w: 48, h: 38, label: 'R3' },
+    d3: { shape: 'text', x: 34, y: 282, label: '⋮' }, g3: { shape: 'text', x: 138, y: 282, label: '⋮' },
+    b98: { shape: 'box', x: 34, y: 322, w: 40, h: 38, label: '0', tone: 'mute' },
+    q98: { shape: 'box', x: 138, y: 322, w: 96, h: 38, label: 'queue[98]', tone: 'mute' },
+    n98: { shape: 'text', x: 240, y: 322, label: '空', size: 15 } },
+  edges: { 'b49-q49': { from: 'b49', to: 'q49' }, 'q49-R1': { from: 'q49', to: 'R1' }, 'R1-R2': { from: 'R1', to: 'R2' }, 'q89-R3': { from: 'q89', to: 'R3' } },
+  hot: ['b49', 'q49', 'R1'] })
+.p('找第一個 1 是固定的幾次指令，後面排了幾個 task 都不影響。索引 49 還有人時，輪不到 <code>R3</code>。')
 .p('時間片規則也簡單。<code>SCHED_FIFO</code> 沒有時間片：自己睡覺、讓出，或被更高的搶走才停。<code>SCHED_RR</code> 多了時間片，用完就排到同優先權的隊尾：')
 .code({ file: RT, fn: 'static void task_tick_rt(struct rq *rq, struct task_struct *p, int queued)', from: 'if (p->policy != SCHED_RR)', to: 'resched_curr(rq);', title: 'task_tick_rt()（節錄）', focus: { fifo: 'if (p->policy != SCHED_RR)', req: 'requeue_task_rt(rq, p, 0);' } })
+.p('回到上一張圖：<code>R1</code> 是 <code>SCHED_RR</code> 時，用完時間片就移到 <code>R2</code> 後面，下一個跑 <code>R2</code>。<code>R3</code> 仍然輪不到。')
 .aside('<p>deadline class 用另一套：每個 task 宣告 runtime、deadline、period 三個數字，kernel 依絕對期限最早者執行（EDF），並用 CBS 限制每個週期只能用 runtime 那麼久。加入前要通過頻寬檢查，超過就回 <code>-EBUSY</code>。這是三類裡唯一有「保證」的：承諾得起才收。</p>', { kind: 'note' })
 .conclude('<b>手法：鍵的範圍小而固定時，用 bitmap 加陣列，比排序結構省。</b>',
   { proof: '<code>MAX_RT_PRIO</code> 是 100，<code>sched_find_first_bit()</code> 掃的是固定長度的 bitmap。', cite: ['include/linux/sched/prio.h', '#define MAX_RT_PRIO'] })

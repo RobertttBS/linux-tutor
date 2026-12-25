@@ -76,7 +76,7 @@ P.chapter({ series: C.series, n: 4 })
     { id: 'sl-st', label: '等待者：標記睡眠', sub: 'set_current_state', col: 1, row: 1, kind: 'code' }, { id: 'sl-try', label: '等待者：再試一次', col: 1, row: 2, kind: 'code' }, { id: 'sl-sch', label: '等待者：schedule()', col: 1, row: 3, kind: 'code' },
     { id: 'sl-wk', label: '持有者：放鎖後喚醒', sub: '把狀態改回 RUNNING', col: 2, row: 2, kind: 'note' } ],
   edges: [ { from: 'sl-st', to: 'sl-try', kind: 'pass' }, { from: 'sl-try', to: 'sl-sch', kind: 'pass' }, { from: 'sl-wk', to: 'sl-sch', kind: 'data', label: '讓它不會睡死' } ] })
-.p('喚醒如果發生在標記之後，它會把狀態改回 running，<code>schedule()</code> 就不會真的把我們移出 runqueue。喚醒如果發生在標記之前，那時鎖已經放掉，「再試一次」會成功。兩種交錯都不漏。這裡的 <code>set_current_state()</code> 帶 <code>smp_mb()</code>，就是第 2 回 SB 形狀需要的屏障。')
+.p('喚醒如果發生在標記之後，它會把狀態改回 running，<code>schedule()</code> 就不會真的把我們移出 runqueue。喚醒如果發生在標記之前，那時鎖已經放掉，「再試一次」就看得到；萬一又被別人搶走，就繼續等下一次喚醒。兩種交錯都不漏。這裡的 <code>set_current_state()</code> 帶 <code>smp_mb()</code>，就是第 2 回 SB 形狀需要的屏障。')
 .aside('<p>進迴圈前已經拿了 <code>wait_lock</code>（一把 raw spinlock），並把自己掛進 <code>first_waiter</code> 那條串列。<code>mutex_lock_interruptible()</code> / <code>_killable()</code> 在這裡多檢查訊號。</p>', { kind: 'deep' })
 .conclude('<b>手法：先宣告「我要睡了」，再檢查條件，最後才 <code>schedule()</code>。</b>自己寫等待迴圈時用 <code>wait_event()</code>，它把這個順序包好了。',
   { proof: '睡眠中的等待者量到 <code>__state=0x2</code>、<code>queued=1</code>，<code>owner</code> 帶 WAITERS 旗標。', cite: ['include/linux/sched.h', 'smp_store_mb(current->__state, (state_value));'] })
