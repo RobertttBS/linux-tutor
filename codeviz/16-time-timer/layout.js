@@ -6,8 +6,8 @@ module.exports = {
     { id: 'tick', label: 'tick：run_local_timers()', kind: 'code', at: [6.5, 0], span: [5.5, 1.6] },
     { id: 'idx', label: 'calc_wheel_index()', kind: 'code', at: [0, 3], span: [5.5, 1.8] },
     { id: 'run', label: '__run_timers()（softirq）', kind: 'code', at: [6.5, 3], span: [5.5, 1.8] },
-    { id: 'wheel', label: 'timer_base：pending_map + vectors[576]', kind: 'mem', at: [0, 6.4], span: [5.5, 2], value: true },
-    { id: 'cb', label: 'timer 的 callback', kind: 'code', at: [6.5, 6.4], span: [5.5, 2], value: true },
+    { id: 'wheel', label: 'timer_base：pending_map + vectors[576]', kind: 'mem', at: [0, 6.4], span: [8, 2], value: true },
+    { id: 'cb', label: 'timer 的 callback', kind: 'code', at: [8.6, 6.4], span: [3.4, 2], value: true },
   ],
   links: [
     { id: 'add', from: 'caller', to: 'idx', kind: 'call', label: '算格號' },

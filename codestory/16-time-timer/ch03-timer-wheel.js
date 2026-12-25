@@ -35,6 +35,10 @@ P.chapter({ series, n: 3 })
   { cells: ['0', '4 ms', '0 – 62', '約 0.25 秒內'] }, { cells: ['1', '32 ms', '63 – 503', '約 2 秒內'] }, { cells: ['2', '256 ms', '504 – 4031', '約 16 秒內'] },
   { cells: ['3', '2 秒', '4032 – 32255', '約 2 分鐘內'] }, { cells: ['4', '16 秒', '32256 – 258047', '約 17 分鐘內'] } ],
   caption: '界線是 63 × 8ⁿ⁻¹。超過最後一層容量的 timer 會被截短到上限。' })
+.p('晚多少可以直接算。格的到期點是 <code>((expires &gt;&gt; 3n) + 1) &lt;&lt; 3n</code>，比要求的時間晚 1 到 8ⁿ 個 jiffy。第 0 層固定是 +1。第 1 層以上 delta 至少是 63×8ⁿ⁻¹，所以相對誤差最多 8/63（約 13%）。')
+.fig({ type: 'memory', id: 'tl', title: '三個時間點（起點對齊 4096，要求 +4100，第 3 層）', regions: [
+  { id: 'w', label: '要求時間 expires', sub: '+4100', w: 3, cls: 'data' }, { id: 'b', label: '格的到期點', sub: '+4608（晚 508 ≤ 512）', w: 3, cls: 'hot' }, { id: 'x', label: '實際執行', sub: '+4609（再晚 1）', w: 2, cls: 'ok' } ],
+  caption: '寬度不按比例。前兩者的差由分層決定；後兩者的差是執行延遲。' })
 .aside('<p>界線為什麼是 63 而不是 64？<code>LVL_START(n)</code> 定義成 <code>(LVL_SIZE − 1) &lt;&lt; …</code>。因為還要加那個 1，上一層最遠只能用到 63 格，否則會繞回和「現在」撞格。</p>', { kind: 'deep' })
 .conclude('<b>手法：用相對距離分層，精度跟著距離變粗</b>。相對誤差因此有上限。',
   { proof: '實測（<code>apps/ch16-lab</code>）：delta 62 在第 0 層、63 在第 1 層、503 在第 1 層、504 在第 2 層、4100 在第 3 層。', cite: [F, '#define LVL_START(n)'] })
@@ -54,7 +58,7 @@ P.chapter({ series, n: 3 })
 .fig({ type: 'table', id: 'me', title: 'apps/ch16-lab test=wheel 的一次輸出', cols: ['要求', '層', '實際', '晚了'], rows: [
   { cells: ['10', '0', '12', '2'] }, { cells: ['63', '1', '64', '1'] }, { cells: ['100', '1', '105', '5'] }, { cells: ['504', '2', '513', '9'] }, { cells: ['1000', '2', '1024', '24'] }, { cells: ['4100', '3', '4609', '509'], cls: 'hot' } ],
   caption: '單位是 jiffies。格子的到期點分別是 11、64、104、512、1024、4608；實際值再多 0–1 個 jiffy，每次跑會不同。' })
-.conclude('<b>手法：拿精度換掉搬移成本</b>。每支 timer 一生只插入一次、拿掉一次。',
+.conclude('<b>手法：拿精度換掉搬移成本</b>。timer 不因時間前進而搬動。',
   { proof: '4100 jiffies 的 timer 在第 4609 個 jiffy 執行，晚 509（約 2 秒，12%）。原因是第 3 層一格 512。', cite: [F, 'We don\'t have cascading anymore.'] })
 
 .section('讓改期幾乎免費', {

@@ -20,3 +20,4 @@
 | Ch12 虛擬記憶體 | [連載](codestory/12-virtual-memory/index.html) | [圖解](codeviz/12-virtual-memory/intro.html) |
 | Ch14 VFS 與 block 層 | [連載](codestory/14-vfs-block/index.html) | [圖解](codeviz/14-vfs-block/intro.html) |
 | Ch15 device model 與 driver | [連載](codestory/15-device-model/index.html) | [圖解](codeviz/15-device-model/intro.html) |
+| Ch16 時間與 timer | [連載](codestory/16-time-timer/index.html) | [圖解](codeviz/16-time-timer/intro.html) |

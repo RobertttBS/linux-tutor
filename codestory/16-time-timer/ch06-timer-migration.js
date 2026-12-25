@@ -14,8 +14,8 @@ P.chapter({ series, n: 6 })
 .fig({ type: 'table', id: 'base', cols: ['base', '什麼 timer', 'CPU idle 時'], rows: [
   { cells: ['LOCAL', '<code>TIMER_PINNED</code>', '自己醒來跑'] }, { cells: ['GLOBAL', '一般的 <code>mod_timer()</code>／<code>add_timer()</code>', '可能由別的 CPU 代跑'], cls: 'hot' }, { cells: ['DEF', '<code>TIMER_DEFERRABLE</code>', '不叫醒；等這顆因別的事醒來'] } ] })
 .p('注意預設值：<b>沒指定就是 GLOBAL</b>。<code>mod_timer()</code> 排在呼叫端的 CPU 上，但<b>不保證在那顆執行</b>。')
-.aside('<p><code>add_timer_on(timer, cpu)</code> 會替你加上 <code>TIMER_PINNED</code>。之後想讓同一支 timer 恢復可搬，要用 <code>add_timer_global()</code> 清掉。<code>queue_delayed_work()</code> 不指定 CPU 時用的就是 <code>add_timer_global()</code>（沒有設定 timer 隔離的系統上）。</p>', { kind: 'deep' })
-.p('timer 可以換 CPU 的另一個常見來源是 <code>delayed_work</code>。', { cite: ['kernel/workqueue.c', 'add_timer_global(timer);'] })
+.aside('<p><code>add_timer_on(timer, cpu)</code> 會替你加上 <code>TIMER_PINNED</code>。之後想讓同一支 timer 恢復可搬，要用 <code>add_timer_global()</code> 清掉。</p>', { kind: 'deep' })
+.p('<code>delayed_work</code> 裡面也是一支 <code>timer_list</code>。<code>queue_delayed_work()</code> 不指定 CPU 時用 <code>add_timer_global()</code> 排它（沒有設定 timer 隔離的系統上），所以它的 timer 同樣可能在別顆 CPU 到期。', { cite: ['kernel/workqueue.c', 'add_timer_global(timer);'] })
 .conclude('<b>手法：把「可否搬移」做成插入時就決定的屬性</b>，之後的路徑不用逐支判斷。',
   { proof: 'GDB：每顆 CPU <code>timer_bases</code> 有 3 個元素。', cite: [TM, 'static DEFINE_PER_CPU(struct timer_base, timer_bases[NR_BASES]);'] })
 
@@ -47,7 +47,7 @@ P.chapter({ series, n: 6 })
 .fig({ type: 'table', id: 'case', cols: ['睡前狀況', '登記到樹', '誰叫醒'], rows: [
   { cells: ['GLOBAL 100、LOCAL 200，別人醒著', 'GLOBAL 100', 'migrator 在 100 代跑'], cls: 'ok' }, { cells: ['GLOBAL 100、LOCAL 100', '不登記', '自己在 100 醒來兩支一起跑'] }, { cells: ['自己是最後一個睡', 'GLOBAL', '自己的硬體排到全系統最早'] } ] })
 .conclude('<b>手法：委託出去之前，先確認自己是不是本來就要醒。</b>',
-  { proof: '實驗中把兩支 timer 排在同一時刻時，兩支都在原 CPU 1 執行；把 pinned 那支延到 200 jiffies 後，一般那支改由 CPU 0 執行。', cite: [TM, 'local_first = time_before_eq(nextevt_local, nextevt_global);'] })
+  { proof: '<code>test=remote</code>：GLOBAL 排在 100 jiffies 後、PINNED 排在 200 jiffies 後，一般那支在 CPU 0 執行。GLOBAL 較早，才會交給樹。', cite: [TM, 'local_first = time_before_eq(nextevt_local, nextevt_global);'] })
 
 .section('值班的 CPU 代跑', {
   goal: 'migrator 在自己的 timer softirq 裡把別人到期的 timer 跑掉。',
@@ -96,10 +96,10 @@ P.chapter({ series, n: 6 })
 .fig({ type: 'table', id: 'rules', cols: ['你的 callback', '怎麼寫'], rows: [
   { cells: ['用 per-CPU 資料，一定要本 CPU', '<code>TIMER_PINNED</code> 或 <code>add_timer_on()</code>；hrtimer 用 <code>_PINNED</code>'] }, { cells: ['哪顆都行', '預設即可，不要用 <code>smp_processor_id()</code> 推斷來源'] },
   { cells: ['晚很久也沒關係（統計、回收）', '<code>TIMER_DEFERRABLE</code>'] }, { cells: ['CPU 隔離環境', '留意預設 timer 可能被搬走，pinned 的會打擾該 CPU'] } ] })
-.aside('<p><code>/proc/sys/kernel/timer_migration</code> 寫 0 可以關掉搬移，用來確認一個 bug 是不是搬移造成的。CPU 下線時，它的 timer 由 <code>timers_dead_cpu()</code> 搬走，pinned 的也不例外。所以 pinned 保證的是「不因省電搬走」，不是「永遠在這顆」。</p>', { kind: 'warn' })
-.p('搬移不只發生在省電時：CPU 下線也會搬。', { cite: [TM, 'int timers_dead_cpu(unsigned int cpu)'] })
+.aside('<p>別被名字騙了。<code>/proc/sys/kernel/timer_migration</code> 寫 0 <b>只影響 hrtimer</b>：它控制的 <code>timers_migration_enabled</code> 只有 <code>hrtimer.c</code> 在看。<code>timer_list</code> 的代跑看的是 <code>is_timers_nohz_active()</code>，寫 0 之後照樣發生。要排除 <code>timer_list</code> 代跑是不是 bug 成因，用 <code>TIMER_PINNED</code>，或開機加 <code>nohz=off</code>。</p>', { kind: 'warn' })
+.p('CPU 下線時，它的 timer 由 <code>timers_dead_cpu()</code> 搬走，pinned 的也不例外。所以 pinned 保證的是「不因省電搬走」，不是「永遠在這顆」。', { cite: [TM, 'int timers_dead_cpu(unsigned int cpu)'] })
 .conclude('<b>手法：需要位置保證就明講</b>，不要靠觀察到的行為。',
-  { proof: '未確認：<code>sysctl kernel.timer_migration=0</code> 後的行為沒有實測，做法是在 <code>run.sh</code> 的 remote 段落前寫入 0 再跑一次。', cite: [TM, 'static unsigned int sysctl_timer_migration = 1;'] })
+  { proof: '實測 <code>test=remote</code>：寫 <code>timer_migration=0</code> 後，一般 timer 仍是 5 輪都 <code>ran on cpu0</code>；改用 <code>nohz=off</code> 後在 CPU 1 執行。', cite: [[TM, 'if (is_timers_nohz_active())'], ['kernel/time/hrtimer.c', 'if (static_branch_likely(&timers_migration_enabled) && !pinned)']] })
 
 .verify('<p><code>tools/vm.sh env MODS=apps/ch16-lab/lab.ko TEST=apps/ch16-lab/run.sh tools/qemu.sh b1</code>（<code>test=remote</code>：CPU 0 跑忙迴圈，CPU 1 排完 timer 就睡）：</p><pre>ch16 remote plain  armed on cpu1, ran on cpu0, late=4\nch16 remote pinned armed on cpu1, ran on cpu1, late=8</pre><p>可以搬的 timer 沒有叫醒 CPU 1。釘住的把它叫醒了。整章的結構到齊：硬體、讀時間、wheel、hrtimer、停 tick、代跑。</p>')
 .emit();

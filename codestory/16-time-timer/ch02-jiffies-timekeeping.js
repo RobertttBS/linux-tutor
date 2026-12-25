@@ -34,7 +34,7 @@ P.chapter({ series, n: 2 })
 .p('先做無號減法，再當成有號數看正負。只要兩個時間相距不到半個值域，結果就對。')
 .p('核心還故意讓繞回很早發生，好讓錯誤寫法在開機幾分鐘內就爆掉：')
 .code({ file: 'include/linux/jiffies.h', fn: '#define INITIAL_JIFFIES', from: '#define INITIAL_JIFFIES', to: '#define INITIAL_JIFFIES', focus: { i: '#define INITIAL_JIFFIES' }, title: 'INITIAL_JIFFIES', end: '#define INITIAL_JIFFIES' })
-.p('<code>-300*HZ</code> 轉成 32 位元無號數：低 32 位元在開機 5 分鐘後繞回。')
+.p('<code>-300*HZ</code> 轉成 32 位元無號數：低 32 位元在開機 5 分鐘後繞回。會因此出錯的是 32 位元機器，或在 64 位元上把 jiffies 截成 32 位元的程式。本 build 是 arm64，完整的 <code>jiffies</code> 不會在那時繞回。')
 .fig({ type: 'table', id: 'wrap', cols: ['寫法', '繞回前後', '可以嗎'], rows: [
   { cells: ['<code>jiffies &gt; t</code>', 't 在繞回另一邊時結果相反', '不可以'], cls: 'bad' },
   { cells: ['<code>time_after(jiffies, t)</code>', '看差值的正負', '可以'], cls: 'ok' },
@@ -63,14 +63,14 @@ P.chapter({ series, n: 2 })
 .code({ file: TK, fn: 'static void timekeeping_update_from_shadow(struct tk_data *tkd, unsigned int action)', from: 'write_seqcount_begin(&tkd->seq);', to: 'write_seqcount_end(&tkd->seq);',
   focus: { b: 'write_seqcount_begin(&tkd->seq);', vs: 'update_vsyscall(tk);', fast: 'update_fast_timekeeper(&tk->tkr_mono, &tk_fast_mono);', cp: 'memcpy(&tkd->timekeeper, tk, sizeof(*tk));', e: 'write_seqcount_end(&tkd->seq);' },
   title: 'timekeeping_update_from_shadow()（寫者臨界區）', skip: [['if (action & TK_CLEAR_NTP) {', 'tk->tkr_mono.base_real = tk->tkr_mono.base + tk->offs_real;'], ['if (action & TK_CLOCK_WAS_SET)', 'tk->clock_was_set_seq++;']] })
-.p('同一個臨界區一併更新三個消費者：kernel 讀者的 timekeeper、vDSO 給使用者空間的資料（Ch5）、下一節的 NMI 版本。<b>耗時的累積運算在臨界區外面完成，讀者只在複製時需要重試。</b>')
+.p('寫者臨界區不只有複製。裡面還會清 NTP 狀態（需要時）、重算衍生值、更新 vDSO 給使用者空間的資料（Ch5）和下一節的 NMI 版本。原始碼註解說明要先擋住讀者：否則可能在 vDSO 讀到新時間、接著在 kernel 讀到舊的。<b>只有週期累積的運算是在臨界區之前、在影子副本上做完的。</b>讀者在整段臨界區內都要重試。')
 .p('tick 停掉後，一次可能要補很多個週期。<code>logarithmic_accumulation()</code> 先併最大的 2 的次方倍，再逐步減半，迴圈次數是對數。')
 .fig({ type: 'flow', id: 'shadow', title: '影子副本', nodes: [
   { id: 's', label: 'shadow_timekeeper', sub: '寫者慢慢算', kind: 'mem', col: 1, row: 1 },
   { id: 't', label: 'timekeeper', sub: '讀者看這份', kind: 'mem', col: 3, row: 1 },
   { id: 'v', label: 'vDSO 資料頁', sub: '使用者空間讀', kind: 'mem', col: 3, row: 2 } ],
   edges: [ { from: 's', to: 't', kind: 'data', label: 'memcpy' }, { from: 's', to: 'v', kind: 'data', label: 'update_vsyscall', route: 'vh' } ] })
-.conclude('<b>手法：在副本上做完重運算，只在發布時讓讀者重試。</b>',
+.conclude('<b>手法：累積運算先在副本上做完，寫者臨界區只留發布需要的步驟。</b>',
   { proof: 'GDB：<code>cycle_interval=250000</code>（62.5 MHz ÷ 250 Hz），正好是一個 tick 的週期數。', cite: [TK, 'memcpy(&tkd->timekeeper, tk, sizeof(*tk));'] })
 
 .section('在 NMI 裡也能讀時間', {
@@ -106,10 +106,11 @@ P.chapter({ series, n: 2 })
   problem: '一個 tick 是 4 ms，而且 HZ 是編譯選項。寫死「100 個 jiffies」在另一個設定上就是另一段時間。整數除法往下取，1 ms 會變成 0。' })
 .p('用 <code>msecs_to_jiffies()</code>。HZ 能整除 1000 時（本 build 是 250），它<b>往上取整</b>：')
 .code({ file: 'include/linux/jiffies.h', fn: 'static inline unsigned long _msecs_to_jiffies(const unsigned int m)', near: 493, focus: { up: 'return (m + (MSEC_PER_SEC / HZ) - 1) / (MSEC_PER_SEC / HZ);' } })
-.p('所以逾時的寫法固定是「現在加換算值」，比較用 <code>time_after()</code>：')
-.fig({ type: 'table', id: 'ms', cols: ['要求', 'HZ=250 的 jiffies', '實際長度'], rows: [
-  { cells: ['1 ms', '1', '最長 4 ms'] }, { cells: ['10 ms', '3', '最長 12 ms'] }, { cells: ['100 ms', '25', '最長 100 ms'] } ], caption: '「實際長度」不含排程和 timer wheel 的誤差。現在位於兩個 tick 之間時，第一格會比 4 ms 短。' })
-.aside('<p>所以「等 1 個 jiffy」可能幾乎沒等到：下一個 tick 也許馬上就來。輪詢硬體時用 <code>read_poll_timeout()</code> 這類以 <code>ktime_get()</code> 計時的 helper，不要自己數 jiffies。</p>', { kind: 'warn' })
+.p('逾時寫成「現在加換算值」，再和 <code>jiffies</code> 比。<b>比較方式決定最短等多久</b>。現在通常位於兩個 tick 中間，所以第一格不完整。設換算值是 n：')
+.fig({ type: 'table', id: 'ms', title: 'HZ=250，一格 4 ms', cols: ['要求', 'n', 'time_after(jiffies, t) 成立時已過', 'time_after_eq(jiffies, t) 成立時已過'], rows: [
+  { cells: ['1 ms', '1', '4–8 ms', '0–4 ms'], cls: 'hot' }, { cells: ['10 ms', '3', '12–16 ms', '8–12 ms'] }, { cells: ['100 ms', '25', '100–104 ms', '96–100 ms'] } ],
+  caption: 't = 呼叫時的 jiffies + n。不含排程延遲。用 timer wheel 排 mod_timer(t) 時，第 0 層和 time_after 那一欄相同，再加上執行延遲；更遠的層更晚（第 3 回）。' })
+.aside('<p><code>time_after()</code> 要 jiffies <b>超過</b> t，所以一定睡滿要求的時間。<code>time_after_eq()</code> 到 t 就成立，n=1 時可能幾乎沒等到。</p><p>輪詢硬體不要自己數 jiffies，用以 <code>ktime_get()</code> 計時的 <code>read_poll_timeout()</code>。注意它的 <code>sleep_us</code> 不是 0 時<b>會睡</b>；atomic context 要用 <code>read_poll_timeout_atomic()</code>。</p>', { kind: 'warn' })
 .conclude('<b>手法：單位換算集中在一個函式，捨入方向固定往安全的一側。</b>',
   { proof: 'HZ=250：<code>msecs_to_jiffies(10)</code> = (10+4−1)/4 = 3。', cite: ['include/linux/jiffies.h', 'return (m + (MSEC_PER_SEC / HZ) - 1) / (MSEC_PER_SEC / HZ);'] })
 

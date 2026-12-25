@@ -107,7 +107,12 @@ P.chapter({ series, n: 4 })
   s: 'hrtimer_setup_sleeper_on_stack(&t, clockid, mode);', slack: 'hrtimer_set_expires_range_ns(&t.timer, rqtp, current->timer_slack_ns);' }, title: 'hrtimer_nanosleep()（節錄）' })
 .p('每個 task 有 <code>timer_slack_ns</code>，初始 50 µs。callback 只做 <code>wake_up_process()</code>，之後還要等排程器讓它上 CPU。RT 和 deadline 排程類的 task，slack 設為 0。')
 .fig({ type: 'chain', id: 'ns', items: [ { id: 'n1', fn: 'nanosleep()', depth: 0 }, { id: 'n2', fn: 'hrtimer_nanosleep()', depth: 1, note: '加 slack', cls: 'hot' }, { id: 'n3', fn: 'do_nanosleep()', depth: 2, note: '睡' }, { id: 'n4', fn: 'hrtimer_wakeup()', depth: 1, note: '中斷裡喚醒' } ] })
-.aside('<p>driver 裡的 <code>usleep_range(min, max)</code> 走同一套：<code>min</code> 是 softexpires，<code>max − min</code> 是 slack。<code>msleep()</code> 走 timer wheel。<code>Documentation/timers/delay_sleep_functions.rst</code> 建議拿不定主意時用 <code>fsleep()</code>。</p>', { kind: 'note' })
+.aside('<p>driver 裡的 <code>usleep_range(min, max)</code> 走同一套：<code>min</code> 是 softexpires，<code>max − min</code> 是 slack。<code>msleep()</code> 走 timer wheel。</p>', { kind: 'note' })
+.p('寫 driver 時先問：<b>這裡能不能睡</b>。持有 spinlock、中斷處理、softirq 都不能。')
+.fig({ type: 'table', id: 'dly', title: '等待 API', cols: ['脈絡', '等固定時間', '輪詢到條件成立'], rows: [
+  { cells: ['atomic（不能睡）', '<code>udelay()</code>、<code>ndelay()</code>：忙等，只用於很短的時間', '<code>read_poll_timeout_atomic()</code>'], cls: 'hot' },
+  { cells: ['可睡眠', '<code>fsleep()</code>、<code>usleep_range()</code>、<code>msleep()</code>', '<code>read_poll_timeout()</code>（<code>sleep_us</code> 不為 0 時會睡）'] } ] })
+.p('在可以睡的地方拿不定主意時用 <code>fsleep()</code>。它只能在 non-atomic context 呼叫。', { cite: [['Documentation/timers/delay_sleep_functions.rst', 'A generic advice for non atomic contexts could be:'], ['include/linux/iopoll.h', 'might_sleep_if((__sleep_us) != 0);']] })
 .conclude('<b>手法：把「可以晚多久」交給呼叫者的屬性決定</b>，一般 task 換取合併中斷，RT task 不換。',
   { proof: '原始碼：<code>init_task.timer_slack_ns = 50000</code>。', cite: ['init/init_task.c', '.timer_slack_ns = 50000, /* 50 usec default slack */'] })
 
