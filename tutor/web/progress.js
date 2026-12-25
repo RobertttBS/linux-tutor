@@ -11,8 +11,13 @@ const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;',
 let data = {}; // { 題庫 id: { 節: { s: 狀態, by: 'quiz' | 'manual' | 'lesson' } } }
 let live = null; // 正在上的課：{ bank, status: { 節: 狀態 } }，還沒下課所以不存
 let server = false;
-const read = () => { try { const v = JSON.parse(localStorage.getItem(STORE)); data = v && typeof v === 'object' ? v : {}; } catch (e) { data = {}; } };
-const save = () => { try { localStorage.setItem(STORE, JSON.stringify(data)); } catch (e) { /* 無痕模式存不了，這一頁照常顯示 */ } };
+const NO_STORE = '這個瀏覽器不能儲存進度，關掉或重新整理頁面後會消失。';
+const read = () => {
+  let raw = null;
+  try { raw = localStorage.getItem(STORE); } catch (e) { api.error = NO_STORE; }
+  try { const v = JSON.parse(raw); data = v && typeof v === 'object' && !Array.isArray(v) ? v : {}; } catch (e) { data = {}; }
+};
+const save = () => { try { localStorage.setItem(STORE, JSON.stringify(data)); } catch (e) { api.error = NO_STORE; } }; // 存不了時這一頁照常顯示
 const fns = new Set();
 const changed = () => fns.forEach(f => f());
 const fromServer = j => { data = {}; for (const [id, s] of Object.entries(j.progress)) data[id] = Object.fromEntries(Object.entries(s).map(([n, v]) => [n, { s: v, by: 'lesson' }])); changed(); };
@@ -27,8 +32,8 @@ const api = {
     if (live && live.bank === bank && live.status[n]) { live.mine[n] = live.status[n]; delete live.status[n]; }
     data[bank] = { ...data[bank], [n]: { s, by } };
     if (s === 'open') { delete data[bank][n]; if (!Object.keys(data[bank]).length) delete data[bank]; }
+    if (!server) { save(); return changed(); }
     changed();
-    if (!server) return save();
     post('mark', { bank, n, status: s, by }).then(fromServer).catch(e => { api.error = `進度沒有存到：${e.message}。請確認 node tutor/server.js 還在跑。`; changed(); });
   },
   /** 清除作答時，一起清掉由選擇題標的；自己標的和上課的結果留著 */
@@ -75,9 +80,11 @@ const words = c => (!c.total ? '還沒有題目' : !c.passed && !c.review ? `${c
 const bar = c => `${c.total ? `<span class="tp-bar" aria-hidden="true"><i style="width:${(100 * c.passed) / c.total}%"></i><i class="re" style="width:${(100 * c.review) / c.total}%"></i></span>` : ''}<span class="tp-n">${words(c)}</span>`;
 const href = (l, n) => ROOT + l.page + (n ? '#s' + n : '');
 const lists = lessons => {
-  const review = [], next = [];
-  for (const l of lessons) for (let n = 1; n <= l.sections; n++) { const s = api.status(l.id, n); if (s === 'review') review.push([l, n]); else if (s === 'open' && !next.length) next.push([l, n]); }
-  return { review, next: next[0] };
+  const all = lessons.flatMap(l => Array.from({ length: l.sections }, (_, i) => [l, i + 1]));
+  const is = s => ([l, n]) => api.status(l.id, n) === s;
+  // 讀者不一定從第 1 章讀起，所以從最後有標記的那一節往後找，找不到才從頭找
+  const last = all.findLastIndex(x => !is('open')(x));
+  return { review: all.filter(is('review')), next: all.slice(last + 1).find(is('open')) || all.find(is('open')) };
 };
 const linkTo = ([l, n]) => `<a href="${esc(href(l, n))}">${l.ch}-${l.no} ${esc(l.title)}，第 ${n} 節</a>`;
 

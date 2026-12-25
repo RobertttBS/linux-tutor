@@ -9,7 +9,7 @@ const { readProgress, suggest, leftText } = require('./lib/progress');
 
 const { port, notesDir } = loadConfig();
 const BASE = `http://127.0.0.1:${port}`;
-const OLD_SERVER_MSG = '目前的本機服務是舊版（不支援新版遠端上課，需要 remote >= 6）。請重新啟動 node tutor/server.js';
+const OLD_SERVER_MSG = '目前的本機服務是舊版（不支援新版遠端上課，需要 remote >= 7）。請重新啟動 node tutor/server.js';
 const USAGE = '用法：node tutor/claude.js <progress | list [章] | start [<章>-<回> [節]] [--new] | point <區塊>[:行號、動畫步數或圖上的字]… | ask probe|confirm [--skip-probe] [--wait] | wait | answer <A-D> <選項內容片段> | answer unsure | next [--skip] | goto <節> | end [--summary 文字] [--takeaway 文字]… | defer <話題> <理由> [--user] | status>';
 const POINT_USAGE = `用法：node tutor/claude.js point <區塊>[:<位置>] …（1 到 3 處）
   程式碼：3:65 或 3:65-70（行號）
@@ -44,7 +44,7 @@ async function checkServer() {
   }
   const j = await res.json().catch(() => ({}));
   if (j.tutor && j.course !== COURSE.tag) die(`連接埠 ${port} 上跑的不是「${COURSE.name}」的服務（可能是另一套教材）。請在 tutor/.env 改 TUTOR_PORT，再執行 node tutor/server.js`);
-  if (!res.ok || !(j.remote >= 6)) die(OLD_SERVER_MSG);
+  if (!res.ok || !(j.remote >= 7)) die(OLD_SERVER_MSG);
 }
 
 async function post(name, body) {
@@ -87,7 +87,7 @@ async function readReplay() {
       if (done) break;
       buf += dec.decode(value, { stream: true });
       const m = buf.match(/^data: (.*)\n/m); // 等整行到齊，內容可能分段送達
-      if (m) { const ev = JSON.parse(m[1]); return { ...ev.lesson, bank: ev.bank }; }
+      if (m) { const ev = JSON.parse(m[1]); return ev.type === 'idle' ? null : { ...ev.lesson, bank: ev.bank }; }
       if (buf.includes('\n\n') && !buf.includes('data:')) return null;
     }
     // 不能當成沒有課堂，否則 start 會把進行中的課重開

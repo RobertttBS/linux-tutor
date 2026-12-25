@@ -10,11 +10,11 @@ const STORE = 'tutor:' + bank.id;
 const P = window.TutorProgress;
 
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-const fmt = s => esc(s).replace(/`([^`]+)`/g, '<code>$1</code>');
+const fmt = s => esc(s).replace(/`([^`]+)`/g, '<code>$1</code>').replace(/-&gt;/g, '<span class="tq-nb">-&gt;</span>'); // -> 不能斷成兩行
 const node = html => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild; };
 
 let saved = {};
-try { saved = JSON.parse(localStorage.getItem(STORE)) || {}; } catch (e) { saved = {}; }
+try { const v = JSON.parse(localStorage.getItem(STORE)); if (v && typeof v === 'object' && !Array.isArray(v)) saved = v; } catch (e) { /* 讀不到就當成還沒作答 */ }
 const save = () => { try { localStorage.setItem(STORE, JSON.stringify(saved)); } catch (e) { /* 無痕模式存不了，照常作答 */ } };
 // 題目改過之後，舊的選擇不一定對得上，忽略不合理的值
 const pickOf = q => { const i = saved[q.id]; return Number.isInteger(i) && i >= 0 && i < q.options.length ? i : null; };
@@ -81,7 +81,7 @@ function build(s, sec, next) {
     if (box2) return;
     box2 = questionBox(q2, { cls: 'confirm', head: '換一題', note: '同一個觀念，不同情境', onPick: i => { saved[q2.id] = i; save(); show2(i); mark(s); } });
     box1.after(box2);
-    if (focus) { box2.scrollIntoView({ behavior: 'smooth', block: 'center' }); box2.querySelector('.tq-opt').focus({ preventScroll: true }); }
+    if (focus) { box2.scrollIntoView({ block: 'center' }); box2.querySelector('.tq-opt').focus({ preventScroll: true }); }
   }
   function show1(i) {
     const o = q1.options[i];
@@ -95,7 +95,9 @@ function build(s, sec, next) {
     lock(box2, i, o.correct ? 'ok' : 'no');
     if (o.correct) { out(box2).innerHTML = good(o); return; }
     box2.querySelectorAll('.tq-opt')[r].classList.add('ok');
-    out(box2).innerHTML = `<div class="tq-fb no">${wrong(o)}</div><div class="tq-fb"><p><b>答案是 ${KEYS[r]}。</b>${fmt(q2.options[r].why)}</p></div><a class="tq-btn" href="#s${s.n}">回到本節開頭再看一次</a> ${go}`;
+    out(box2).innerHTML = `<div class="tq-fb no">${wrong(o)}</div><div class="tq-fb"><p><b>答案是 ${KEYS[r]}。</b>${fmt(q2.options[r].why)}</p></div><a class="tq-btn" href="#s${s.n}">回到本節開頭再看一次</a> <button type="button" class="tq-btn">重做這兩題</button> ${go}`;
+    // 進度先留著「待複習」，重做答對才會變成「學過」
+    out(box2).querySelector('button').addEventListener('click', () => { delete saved[q1.id]; delete saved[q2.id]; save(); location.hash = `#q-${q1.id}`; location.reload(); });
   }
   if (pickOf(q1) != null) {
     show1(pickOf(q1));
@@ -113,9 +115,13 @@ function summary() {
   if (!recap) return;
   recap.querySelector('.tq-sum')?.remove();
   const pass = st.filter(x => x === 'passed').length;
-  const list = k => active.filter((_, i) => st[i] === k).map(({ s }) => `<a href="#q-${esc(s.confirm[0].id)}">${s.n}. ${esc(s.title)}</a>`).join('、');
-  const el = node(`<div class="tq-sum"><p><b>${pass} / ${st.length} 節學過</b></p>${st.includes('review') ? `<p>待複習：${list('review')}</p>` : ''}${st.includes('open') ? `<p>沒學過：${list('open')}</p>` : ''}<p><a class="tq-btn" href="${ROOT}codestory/index.html">看全書進度</a> <button type="button" class="tq-btn">清除這一回的作答</button></p></div>`);
-  el.querySelector('button').addEventListener('click', () => { saved = {}; save(); P.clearQuiz(bank.id).then(() => location.reload()); });
+  const list = k => active.filter((_, i) => st[i] === k).map(({ s }) => `<a href="#s${s.n}">${s.n}. ${esc(s.title)}</a>`).join('、');
+  const el = node(`<div class="tq-sum"><p><b>${pass} / ${st.length} 節學過</b></p>${st.includes('review') ? `<p>待複習：${list('review')}</p>` : ''}${st.includes('open') ? `<p>沒學過：${list('open')}</p>` : ''}<p><a class="tq-btn" href="${ROOT}codestory/index.html">看全書進度</a> <button type="button" class="tq-btn quiet">清除這一回的作答</button></p></div>`);
+  el.querySelector('button').addEventListener('click', ev => {
+    const b = ev.currentTarget; // 清掉就回不來，所以要按第二次才清
+    if (!b.dataset.sure) { b.dataset.sure = '1'; b.textContent = '確定清除？再按一次'; setTimeout(() => { delete b.dataset.sure; b.textContent = '清除這一回的作答'; }, 5000); return; }
+    saved = {}; save(); P.clearQuiz(bank.id).then(() => location.reload());
+  });
   recap.append(el);
 }
 

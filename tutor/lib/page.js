@@ -33,11 +33,21 @@ function fullName(items, id) {
   const all = Object.values(items), named = all.filter(x => x.shape !== 'vline' && itemName(x));
   const area = b => b.w * b.h;
   const boxes = x => all.filter(b => inside(x, b)).sort((a, b) => area(a) - area(b));
-  const title = b => itemName(b) || itemName(named.filter(x => inside(x, b)).sort((p, q) => p.y - q.y || p.x - q.x)[0]);
+  // 框裡最上面、最左邊的字當標題。同一列並排好幾個、又沒有靠左的字，就是格子，沒有標題，改看左邊有沒有列名
+  const title = b => {
+    if (itemName(b)) return itemName(b);
+    const inner = named.filter(x => inside(x, b)).sort((p, q) => p.y - q.y || p.x - q.x);
+    const top = inner.filter(x => x.y - inner[0].y <= 14).sort((p, q) => p.x - q.x);
+    if (top.length === 1 || (top[0]?.anchor === 'start' && !top.slice(1).some(x => x.anchor === 'start'))) return itemName(top[0]);
+    const left = named.filter(x => x.shape !== 'box' && !boxes(x).length && x.x < b.x - b.w / 2 && Math.abs(x.y - b.y) <= 14 && b.x - b.w / 2 - x.x <= 120).sort((p, q) => q.x - p.x)[0];
+    return itemName(left);
+  };
   const own = itemName(it), owner = boxes(it).map(title).find(Boolean) || '';
   if (own) return owner && owner !== own ? `${owner} 的 ${own}` : own;
   if (it.shape === 'box' && title(it)) return title(it);
   if (owner) return owner;
+  const held = it.shape === 'box' ? named.filter(x => inside(x, it)).sort((p, q) => p.y - q.y || p.x - q.x).slice(0, 3).map(itemName) : [];
+  if (held.length) return `裝著「${held.join('、')}」的框`;
   const near = named.map(x => [Math.hypot(x.x - it.x, x.y - it.y), x]).sort((p, q) => p[0] - q[0])[0];
   return near && near[0] <= 70 ? `「${itemName(near[1])}」旁的點` : '沒有標字的點';
 }

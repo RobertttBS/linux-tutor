@@ -3,7 +3,7 @@
 ## Current state
 
 Status: 26 章的正文、圖和圖解頁都完成，已全部 commit。2026-12-25 使用者同意後 push 到私人 repo `RobertttBS/linux-tutor`（origin/main）；之後的 push 仍要先問。
-Last meaningful update: 2026-12-26（語音家教開始製作，branch `voice-tutor`）
+Last meaningful update: 2026-12-26（語音家教試用問題修到一半，使用者因 token 不足要求先暫停。從「語音家教：接續清單」繼續）
 Current milestone: 語音家教與題庫（見下方「語音家教」）
 Current blocking issue: 無
 
@@ -36,7 +36,7 @@ Current blocking issue: 無
 - [x] 測試、審題關卡、文件
 - [x] Ch2 第 1 回範本（題庫、審題、注入、CLI 走完一堂課）
 - [ ] 26 章題庫。完成的章：1、2、3、4、5、6、7、8、9、10、11、12、13、14、15、16、17、18、19、20、21、22、23、24、25、26
-- [ ] 全部頁面 1440、390 檢查；模擬學生試用；pm-review；PARITY 逐項驗收；完工前再看 Zephyr 有沒有新改動
+- [ ] 試用問題修完、重驗、PARITY 驗收、push：見下方「語音家教：接續清單」
 
 決定（都可以改）：
 - Zephyr 的新 commit `41f5bc1`（語音上課每一輪都留一題在畫面上）已搬過來，服務版本改為 `remote: 6`，舊服務要重啟。
@@ -72,6 +72,42 @@ Current blocking issue: 無
 - **26-4 第 4 節與【結果】（錯）**：「ftrace 的函式追蹤給不了參數」。v7.4 有 `func-args`、`funcgraph-args`，需要 `CONFIG_FUNCTION_TRACE_ARGS`（`kernel/trace/Kconfig:298`）；B2 沒有，B3 有。建議改「B2 的函式追蹤給不了參數」。
 - 20-5 第 4 節「目標」（太寬）：沒 redirect 到 socket 的封包都走更貴的路；同節表格的 `XDP_DROP` 只還給 free list，沒有複製。
 - 20-6 第 6 節「目標」（太寬）：任何 CPU 轉來的 frame 都能送出；同節正文說 CPU 編號超過 channel 數回 `-ENXIO`。
+
+## 語音家教：接續清單（2026-12-26 暫停時的狀態）
+
+已完成：架構、四種圖、動畫控制、進度標記、26 章 150 回題庫（全部審過）、build 後自動 inject、Zephyr 搬到 `41f5bc1`。
+暫停時的檢查：`node --test tutor/test/*.test.js` 304 個全過；`node tutor/check.js` 全部通過。branch `voice-tutor` 只在本機，還沒 push。
+
+4 個試用／把關 agent 的結果：公開頁、試用 A（2-1 上完一堂）、試用 B（跳節換回下課）、試用 C（Gemini 示範版）都有回報。「PM 把關：Claude 語音版面板」中途停掉，沒有報告，要重派。
+
+已修（自動測試通過，還沒由新的 agent 在瀏覽器複查）：
+- 公開頁：列印、淺色對比、「接著學」往後找、清除作答要按兩次、不能儲存時說明、可重做兩題。
+- 待複習不再被之後的課洗掉；服務正常停止時先存筆記（實測過 SIGTERM）；服務重開後 Claude 版面板會說明課堂已中斷。
+- 暫停時點選作答，續接後補送結果（只改了程式，沒有專屬測試）。
+- 上課中的結果馬上併進 progress API；API 另外回傳 `next`（建議的下一節）。
+- 兩題都錯時不再標示舊的一節，面板寫出正確答案和理由；說「不知道」不再顯示「還差一點」。
+- 接著上改成先上還沒上過的節；以前通過的節跳過時，筆記不再要求補上。
+- 圖轉文字：並排的格子不再把第一格當成主人。
+
+還沒修，依順序做：
+- [ ] P1 `tutor/web/voice.mjs`：標動畫時圖沒有完整露出就要捲（`inView` 只看 120px，`scrollToEl` 固定留 1/4）。放得下就整張入鏡，放不下就貼齊上緣並在圖上方顯示步數；按「跳到家教講的第 n 步」後也要捲；「回到正在講的地方」用同一個判斷。
+- [ ] P1 `voice.mjs` 的 API key 版：服務重開後回 404 時，清掉 `client.id`，回到可以按「開始」的狀態並說明。
+- [ ] P2 `voice.mjs`：`api()` 連不上時改成中文說明（現在是 Failed to fetch）；`note()` 填字後再捲到底（390 寬會切掉）；同一張圖標兩處時把編號畫在各自的部分旁（`.af-scene` 是 svg 的 `<g>`，只監看它的直接子元素）。
+- [ ] P2 `tutor/web/progress.js`：`set()` 存檔失敗要退回原值，連線恢復後重新讀；本機版「接著學」改用 API 的 `next`。
+- [ ] P2 `tutor/claude.js` 和 tutor-voice `SKILL.md`：這一節有動畫而 `pointed` 不在動畫上時，寫明可以改跑一次 `point <區塊>:<步>`。
+- [ ] P2 `tutor/claude.js progress`：列出正在上的課各節狀態；有課在上時不要說「第一次上課」。
+- [ ] P3 `claude.js`：錯誤訊息的 skip=true、next_section 換成 CLI 說法；`start` 接續到已確認完的節時提示 `next`；讀者自己操作時不要先印「已標示」；按鈕名統一成「跳到家教講的第 n 步」；只剩待複習時不說「還沒走完」（服務已回傳 `review_only`，CLI 和 `voice.mjs` 還沒用）。
+- [ ] P3 `voice.mjs`：讀者自己走到那一步後收掉「跳到」按鈕；示範模式不寫「我在聽」。
+- [ ] 記錄不修（可再評估）：9-3 第 5 節 svg 的箭頭沒有起訖文字；選擇題標記會蓋掉手動標的「沒學過」；`start` 不認得國字章回；12-4 第 1 節探底題和頁面「問題」欄太接近。
+
+全部修完後：
+1. 派全新的 agent 複查：公開頁、上完一堂課、跳節換回與服務重開、Gemini 示範版、Claude 版面板（pm-review）。複查期間不要改 `tutor/`。
+2. 重跑 `node --test`、`tutor/check.js`、每章 build／check、250 頁 1440 和 390 檢查、示範模式上完一堂。
+3. `tutor/PARITY.md` 逐項打勾並附驗證方式。真實語音一律標「未驗證」。
+4. 看 Zephyr 新 commit：`git -C ~/orca/projects/zephyr_tutor log --oneline 41f5bc1..HEAD`。
+5. 掃描金鑰和個人資料後 push `voice-tutor`（目標裡已授權；上次被 auto mode 擋下）。不要碰 main。
+6. 清暫存：`/private/tmp/claude-501/s/990633251863/scratchpad/`。
+7. 最後回報：完成、未驗證、決定、教材錯誤清單、真實麥克風試用清單。
 
 ## Architecture and decisions
 
@@ -294,6 +330,6 @@ repo 改 public，Pages 用 main 根目錄。取代先前「只留本機」。�
 ## Handoff summary
 
 Read first: `tools/chapter-brief.md`、各章 `codestory/*/progress.md`。
-Current priority: 26 章和全書補圖都已完成。2026-12-25 複審找到的 16 個 P1 已修，見 `reviews/2026-12-25/README.md`。只剩 Open TODOs 裡等使用者決定的項目。
+Current priority: 語音家教（branch `voice-tutor`），從「語音家教：接續清單」第一個沒打勾的項目開始。26 章和全書補圖都已完成。2026-12-25 複審找到的 16 個 P1 已修，見 `reviews/2026-12-25/README.md`。只剩 Open TODOs 裡等使用者決定的項目。
 Do not repeat: 不要用 `~/Desktop/linux` 當原始碼；不要重寫 progress.md 標完成的回。
 Next action: 確認上面的 TODO。章節完成條件：SPEC §5，且經沒寫過它的 subagent 審查、P1 修完、README 有連結。

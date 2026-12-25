@@ -22,7 +22,7 @@ async function mintToken({ cfg, setup, now = Date.now(), fetchImpl = fetch }) {
   const body = await res.json().catch(() => ({}));
   if (!res.ok || !body.name) {
     const why = (body.error && body.error.message) || `HTTP ${res.status}`;
-    const e = new Error(`Google 沒有發 token：${why.split(cfg.key).join('（金鑰）')}`);
+    const e = new Error(`Google 沒有發 token：${why.split(cfg.key).join('（金鑰）')}${/api key/i.test(why) ? '。請檢查 tutor/.env 的 GEMINI_API_KEY，改好後重新啟動服務' : ''}`);
     e.status = 502; e.googleStatus = res.status; throw e;
   }
   return body.name;

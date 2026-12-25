@@ -92,7 +92,7 @@ test('標記：沒有筆記也算進度；只標過「沒學過」的回不列�
   assert.deepEqual(states(p), { [A]: { 1: 'passed', 2: 'review' } });
   assert.deepEqual(brief(p), [[A, '2review 3open 4open']]);
   assert.equal(p[0].at, '2026-12-01 1001');
-  assert.deepEqual(suggest(p, null, repo).map(o => o.args), ['2-4 2', '2-5']);
+  assert.deepEqual(suggest(p, null, repo).map(o => o.args), ['2-4 3', '2-5']); // 先上還沒上過的，再回去複習
 });
 
 test('標記和筆記：標記蓋過筆記，通過不因為跳過或沒上到而退回，手動標「沒學過」算數', t => {
@@ -205,10 +205,10 @@ test('下課時清掉這堂課確認過的節的標記；沒確認的、確認�
 });
 
 // ---- 頁面上的進度（web/progress.js），用假的瀏覽器環境 ----
-function webProgress(reply) {
+function webProgress(reply, over = {}) {
   const code = require('fs').readFileSync(require('path').join(__dirname, '../web/progress.js'), 'utf8');
   const w = {};
-  const ctx = { window: w, document: { currentScript: null, addEventListener() {} }, localStorage: { getItem: () => null, setItem() {} }, location: { hostname: 'localhost' }, addEventListener() {}, fetch: async () => ({ ok: reply.status === 200, status: reply.status, json: async () => reply.body }) };
+  const ctx = { window: w, document: { currentScript: null, addEventListener() {} }, localStorage: { getItem: () => null, setItem() {} }, location: { hostname: 'localhost' }, addEventListener() {}, fetch: async () => ({ ok: reply.status === 200, status: reply.status, json: async () => reply.body }), ...over };
   require('vm').runInNewContext(code, ctx);
   return w.TutorProgress;
 }
@@ -229,4 +229,33 @@ test('頁面進度：進度檔壞掉時頁面會說明', async () => {
   const P = webProgress({ status: 500, body: { error: '學習進度.json 不是正確的 JSON' } });
   await new Promise(r => setTimeout(r, 10));
   assert.match(P.error, /讀不到學習進度：學習進度\.json/);
+});
+
+test('公開頁：瀏覽器不能儲存時會說明，畫面照常更新', () => {
+  const P = webProgress(null, { localStorage: { getItem: () => null, setItem() { throw new Error('quota'); } }, location: { hostname: 'example.test' } });
+  assert.equal(P.error, '');
+  P.set('x', 1, 'passed', 'quiz');
+  assert.equal(P.status('x', 1), 'passed');
+  assert.match(P.error, /不能儲存/);
+});
+
+test('公開頁：進度存成陣列或數字時當成沒有進度，之後存得進去', () => {
+  for (const bad of ['[]', '5', '"x"', '{']) {
+    let kept = bad;
+    const P = webProgress(null, { localStorage: { getItem: () => kept, setItem(_, v) { kept = v; } }, location: { hostname: 'example.test' } });
+    P.set('x', 1, 'passed', 'quiz');
+    assert.deepEqual(JSON.parse(kept), { x: { 1: { s: 'passed', by: 'quiz' } } });
+  }
+});
+
+test('待複習的節，不因為後來那堂課沒上到就變回沒學過；上課中的結果馬上看得到', async t => {
+  const r = await rig(t, [A]);
+  const start = async () => (await r.post('start', { bank: A, remote: true })).body.id;
+  let id = await start();
+  await answer(r, id, 1, false);
+  assert.deepEqual(await server(r), { [A]: { 1: 'review' } }); // 還沒下課
+  await r.post('end', { id });
+  id = await start();
+  await r.post('end', { id });
+  assert.deepEqual(await server(r), { [A]: { 1: 'review' } });
 });

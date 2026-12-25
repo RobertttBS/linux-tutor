@@ -260,7 +260,7 @@ function showGrade(r) {
     const prefix = isClaude && r.source === 'voice'
       ? (r.choice ? `已記錄你說的答案：${r.choice}` : '已記錄為：不確定')
       : '';
-    out.innerHTML = `${prefix ? '<p class="tq-note"></p>' : ''}<div class="tq-fb ${r.correct ? 'ok' : 'no'}"><p><b>${r.correct ? '答對了。' : '還差一點。'}</b>${fmt(r.why)}</p></div>`;
+    out.innerHTML = `${prefix ? '<p class="tq-note"></p>' : ''}${r.choice ? `<div class="tq-fb ${r.correct ? 'ok' : 'no'}"><p><b>${r.correct ? '答對了。' : '還差一點。'}</b>${fmt(r.why)}</p></div>` : r.answer ? '' : '<div class="tq-fb"><p>沒關係，先聽一次講解，再換一題。</p></div>'}${r.answer ? `<div class="tq-fb"><p><b>答案是 ${r.answer.key}。</b>${fmt(r.answer.why)}</p></div>` : ''}`;
     if (prefix) out.querySelector('.tq-note').textContent = prefix;
   }
   talk = null; card = null; body.scrollTop = body.scrollHeight;
@@ -412,6 +412,10 @@ if (isClaude) {
   es.addEventListener('message', e => {
     let ev;
     try { ev = JSON.parse(e.data); } catch { return; }
+    if (ev.type === 'idle') { // 服務重開過，原本的課已經不在
+      if (claudeLessonId && !claudeEnded) { finishClaudeLesson(); st.textContent = '課堂已中斷'; note('本機服務重新啟動過，這堂課已經結束。請對家教說「開始學習」接著上。', 'err'); }
+      return;
+    }
     if (ev.bank && ev.bank !== bank) { if (ev.type === 'start') showElsewhere(ev); return; }
     if (ev.page && !location.pathname.endsWith('/' + ev.page)) return;
     const l = ev.lesson;

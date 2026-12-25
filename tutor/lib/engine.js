@@ -102,7 +102,7 @@ class Lesson {
     const o = unsure ? { text: '不確定', level: 'unsure', reply: '' } : q.options[i];
     const res = { question_id: q.id, kind: 'probe', choice: unsure ? null : KEYS[i], level: o.level, source };
     this.record.probe = { ...res, text: o.text, question: q.q };
-    return { ...res, reply: o.reply, directive: this.depth(o.level) + (this.remote ? '' : '講完後呼叫 show_question（kind=confirm）。') };
+    return { ...res, reply: o.reply, directive: this.depth(o.level) + (this.remote ? '' : '講完問一個小問題，等使用者回應後再呼叫 show_question（kind=confirm）。') };
   }
 
   gradeConfirm(q, i, unsure, source) {
@@ -118,9 +118,9 @@ class Lesson {
         ? `答對了。用一句話具體說明他哪裡想對了，不要另外問問題。想補充時，把 deeper 的問題和答案一起說完。接著${this.last ? '呼叫 end_session' : '呼叫 next_section'}。`
         : `答對了。用一句話具體說明他哪裡想對了。可以問一次加深問題，但不要強迫他回答。接著${this.last ? '問他還有沒有想補充的，然後呼叫 end_session' : '呼叫 next_section'}。` };
     }
-    const base = { ...res, why: o ? o.why : '使用者說不確定。', misconception: o ? o.misconception : null };
+    const base = { ...res, why: o ? o.why : '', misconception: o ? o.misconception : null };
     if (attempt < s.confirm.length) {
-      return { ...base, reteach: s.reteach, directive: `溫和地指出這個想法常見在哪裡，用 why 當反例。再用 reteach 的角度重講一次${this.remote ? '' : '，然後呼叫 show_question（kind=confirm）換一題'}。` };
+      return { ...base, reteach: s.reteach, directive: `${unsure ? '他說不確定，沒有誤解要反駁，也不要說他答錯。先說沒關係，再' : '溫和地指出這個想法常見在哪裡，用 why 當反例。再'}用 reteach 的角度重講一次${this.remote ? '' : '，然後呼叫 show_question（kind=confirm）換一題'}。` };
     }
     r.status = 'review';
     const right = q.options.find(x => x.correct);
@@ -184,7 +184,7 @@ class Lesson {
     const r = this.record;
     if (this.pending) out.push(`目前進度：畫面上有一題 ${this.pending.q.id} 在等使用者回答。先請他回答。`);
     else if (!r.probe) out.push('目前進度：這一節剛開始。先用一句話說這一節要解決什麼，然後呼叫 show_question（kind=probe）。');
-    else if (r.status === 'open' && !r.confirm.length) out.push(`目前進度：探底已經做完，使用者選了「${r.probe.text}」。${this.depth(r.probe.level)}講完後呼叫 show_question（kind=confirm）。`);
+    else if (r.status === 'open' && !r.confirm.length) out.push(`目前進度：探底已經做完，使用者選了「${r.probe.text}」。${this.depth(r.probe.level)}講完問一個小問題，等使用者回應後再呼叫 show_question（kind=confirm）。`);
     else if (r.status === 'open') out.push(`目前進度：第一題確認題答錯，誤解是「${r.confirm[0].misconception || '不確定'}」。換個角度重講，然後呼叫 show_question（kind=confirm）。`);
     else out.push(`目前進度：這一節已經確認完。${this.last ? '請收尾並呼叫 end_session。' : '請呼叫 next_section。'}`);
     return out.join('\n');

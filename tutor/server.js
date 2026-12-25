@@ -12,9 +12,9 @@ const { listBanks, loadBank, checkBank, listLessons } = require('./lib/bank');
 const { Lesson, ToolError } = require('./lib/engine');
 const { buildSetup } = require('./lib/prompt');
 const { mintToken, liveUrl } = require('./lib/gemini');
-const { saveNote, saveTranscript } = require('./lib/note');
+const { saveNote, saveTranscript, unfinished } = require('./lib/note');
 const { loadConfig, COURSE } = require('./lib/config');
-const { readProgress, setMark, clearMarks } = require('./lib/progress');
+const { readProgress, readMarks, setMark, clearMarks, suggest, resumeAt } = require('./lib/progress');
 
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.md': 'text/markdown; charset=utf-8' };
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -29,7 +29,7 @@ function createServer(cfg) {
   const lessons = new Map(); // id -> { lesson, page, transcript, remote, lastPoint }
   const subscribers = new Set(); // SSE responses
   const waiters = new Map(); // `${id}:${question_id}` -> Set<fn>
-  let activeRemote = null;
+  let activeRemote = null, activeLocal = null; // 正在上的課：Claude 版、API key 版
   const localHost = h => /^(localhost|127\.0\.0\.1)(:\d+)?$/.test(h || '');
 
   const sendSse = (res, data) => {
@@ -115,11 +115,15 @@ function createServer(cfg) {
     if (!x.lesson.ended) {
       const prevPending = x.lesson.pending?.q.id || null;
       // 先存再清狀態：存檔失敗時，這堂課要能照常繼續
-      const file = saveNote({ dir: cfg.notesDir, lesson: x.lesson, page: x.page, summary: args.summary, takeaways: Array.isArray(args.takeaways) ? args.takeaways : [] });
+      const seen = () => readProgress({ dir: cfg.notesDir }).find(p => p.lesson.id === x.lesson.bank.id);
+      let before; // 進度檔壞掉時照樣存筆記
+      try { before = new Set([...(seen()?.sections || [])].filter(([, s]) => s === 'passed').map(([n]) => n)); } catch (e) { console.error(e.message); }
+      const file = saveNote({ dir: cfg.notesDir, lesson: x.lesson, page: x.page, before, summary: args.summary, takeaways: Array.isArray(args.takeaways) ? args.takeaways : [] });
       x.lesson.pending = null;
       if (x.remote) x.lastPoint = null;
-      const open = x.lesson.scope.find(r => r.status !== 'passed');
-      x.lesson.ended = { file: path.basename(file), wip: !!open, ...(open && { resume: open.n }) }; // resume：下次從哪一節接著上
+      const open = unfinished(x.lesson, before);
+      // resume：下次從哪一節接著上
+      x.lesson.ended = { file: path.basename(file), wip: open.length > 0, ...(open.length && { resume: resumeAt(open), review_only: open.every(r => r.status === 'review') }) };
       console.log(`筆記已存：${file}`);
       // 這堂課確認過的節，以這次的結果為準，確認之前在頁面上標的不再算；確認之後自己改的要留著。筆記已經存好，這裡失敗不影響下課
       try { clearMarks(cfg.notesDir, x.lesson.bank.id, m => new Date(m.at) <= x.graded.get(m.n)); } catch (e) { console.error(e.message); }
@@ -207,7 +211,8 @@ function createServer(cfg) {
   // Claude 上課：作答後立刻標出接下來要講的地方，並先給下一題，讓 Claude 不用再跑指令就能開口
   function prepareReply(x, result, snap) {
     if (!x.remote || result.already_answered) return result;
-    const points = evidencePoints(x.page.sections[x.lesson.section.n - 1], x.lesson.evidenceAfter(result));
+    // 這一節沒有下一題時，家教會先換到下一節再開口，標了也會馬上被清掉
+    const points = snap.upcoming ? evidencePoints(x.page.sections[x.lesson.section.n - 1], x.lesson.evidenceAfter(result)) : [];
     if (points.length) {
       x.lastPoint = { ...TOOL.point_at(x, { points }), auto: true };
       broadcast(x, 'tool', 'point_at', x.lastPoint, snap);
@@ -218,12 +223,19 @@ function createServer(cfg) {
 
   /** 每一節的進度：下課筆記加上頁面上標的。只列學過和待複習 */
   function progressMap() {
-    const out = {};
-    for (const p of readProgress({ dir: cfg.notesDir })) {
+    const out = {}, all = readProgress({ dir: cfg.notesDir });
+    for (const p of all) {
       const s = Object.fromEntries([...p.sections].filter(([, v]) => v === 'passed' || v === 'review'));
       if (Object.keys(s).length) out[p.lesson.id] = s;
     }
-    return { progress: out };
+    // 正在上的課還沒寫成筆記，先併進來。確認之後讀者自己改過的節，以讀者改的為準
+    const live = activeRemote && !activeRemote.lesson.ended ? activeRemote : null;
+    if (live) {
+      const id = live.lesson.bank.id, marks = readMarks(cfg.notesDir)[id] || {};
+      for (const [n, at] of live.graded) if (!(marks[n] && new Date(marks[n].at) > at)) out[id] = { ...out[id], [n]: live.lesson.records[n - 1].status };
+    }
+    const next = suggest(all, live && { bank: live.lesson.bank.id, section: live.lesson.section.n })[0];
+    return { progress: out, ...(next && { next: { bank: next.id, n: next.n } }) };
   }
 
   const API = {
@@ -245,7 +257,7 @@ function createServer(cfg) {
       const x = { lesson, page, transcript: [], remote: remote === true, lastPoint: null, anims: new Map(), graded: new Map(), results: new Map(), answeredAt: new Map(), delivered: new Set() };
       lessons.set(lesson.id, x);
       const snap = lesson.snapshot();
-      if (x.remote) { activeRemote = x; broadcast(x, 'start', 'start', snap, snap); }
+      if (x.remote) { activeRemote = x; broadcast(x, 'start', 'start', snap, snap); } else activeLocal = x;
       return previous ? { ...snap, previous } : snap;
     },
     // 每次連線都換一個新的短期 token；指令和教材鎖在 token 裡，不經過瀏覽器
@@ -348,14 +360,14 @@ function createServer(cfg) {
     },
   };
 
-  return http.createServer(async (req, res) => {
+  const server = http.createServer(async (req, res) => {
     const json = (status, body) => { res.writeHead(status, { 'content-type': MIME['.json'], 'cache-control': 'no-store' }); res.end(JSON.stringify(body)); };
     try {
       if (!localHost(req.headers.host)) throw new HttpError(403, '只接受 localhost');
       const { pathname } = new URL(req.url, 'http://localhost');
       if (pathname.startsWith('/api/tutor/')) {
         const name = pathname.slice('/api/tutor/'.length);
-        if (name === 'status' && req.method === 'GET') return json(200, { tutor: true, hasKey: !!cfg.key, model: cfg.model, mock: !!cfg.mock, remote: 6, course: COURSE.tag });
+        if (name === 'status' && req.method === 'GET') return json(200, { tutor: true, hasKey: !!cfg.key, model: cfg.model, mock: !!cfg.mock, remote: 7, course: COURSE.tag });
         if (name === 'progress' && req.method === 'GET') return json(200, progressMap());
         if (name === 'events' && req.method === 'GET') {
           res.writeHead(200, { 'content-type': 'text/event-stream; charset=utf-8', 'cache-control': 'no-store', connection: 'keep-alive', 'x-accel-buffering': 'no' });
@@ -369,7 +381,7 @@ function createServer(cfg) {
             sendSse(res, { ...base, type: 'start', name: 'start', result: snap });
             if (lastPoint) sendSse(res, { ...base, type: 'tool', name: 'point_at', result: lastPoint });
             if (snap.pending) sendSse(res, { ...base, type: 'tool', name: 'show_question', result: snap.pending });
-          } else res.write(': ok\n\n');
+          } else sendSse(res, { type: 'idle' }); // 頁面靠這個知道服務重開過，原本的課已經不在
           return;
         }
         if (name === 'wait' && req.method === 'POST') {
@@ -433,6 +445,14 @@ function createServer(cfg) {
       if (!res.headersSent) json(status, { error: status === 500 ? '服務發生錯誤，請看終端機' : e.message }); else res.end();
     }
   });
+  /** 服務要關掉了：正在上的課先存成筆記，不然整堂都會不見 */
+  server.saveActive = () => {
+    for (const x of [activeRemote, activeLocal]) {
+      if (!x || x.lesson.ended || !hasActivity(x)) continue;
+      try { endLesson(x); } catch (e) { console.error(`筆記沒有存到：${e.message}`); }
+    }
+  };
+  return server;
 }
 
 async function main(args) {
@@ -443,6 +463,7 @@ async function main(args) {
     cfg = { ...cfg, key: 'mock-key', mock: true, httpBase: mock.httpBase, wsBase: mock.wsBase };
   }
   const server = createServer(cfg);
+  for (const s of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(s, () => { server.saveActive(); process.exit(0); });
   server.on('error', e => {
     console.error(e.code === 'EADDRINUSE' ? `連接埠 ${cfg.port} 已被使用。可以在 tutor/.env 改 TUTOR_PORT。` : e.message);
     process.exit(1);

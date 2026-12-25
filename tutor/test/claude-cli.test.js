@@ -79,7 +79,7 @@ async function stub(t, status) {
 }
 
 test('連到另一套教材的服務時，每個指令都拒絕，也不送出任何動作', async t => {
-  for (const status of [{ remote: 6, course: 'zephyr' }, { remote: 4 }]) { // 舊的家教沒有 course
+  for (const status of [{ remote: 7, course: 'zephyr' }, { remote: 4 }]) { // 舊的家教沒有 course
     const s = await stub(t, status);
     for (const args of [['start', '2-1'], ['progress'], ['status'], ['point', '1'], ['ask', 'probe'], ['end']]) {
       const r = await runCli(s.port, args);

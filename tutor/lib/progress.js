@@ -81,8 +81,8 @@ function readProgress({ dir, repo }) {
   const out = new Map();
   for (const { page, at, sections, ticked, mtime } of notes) {
     const x = out.get(page) || { lesson: byPage.get(page), total: total(page), sections: new Map(), ticked: new Map(), noted: true };
-    // 以前通過的，不因為後來跳過或沒上到就退回
-    for (const [n, s] of sections) if (!(x.sections.get(n) === 'passed' && (s === 'open' || s === 'skipped'))) x.sections.set(n, s);
+    // 以前通過或待複習的，不因為後來跳過或沒上到就退回
+    for (const [n, s] of sections) if (!(['passed', 'review'].includes(x.sections.get(n)) && (s === 'open' || s === 'skipped'))) x.sections.set(n, s);
     for (const n of ticked) x.ticked.set(n, mtime);
     x.at = at;
     out.delete(page); out.set(page, x);
@@ -110,24 +110,28 @@ function readProgress({ dir, repo }) {
 const leftText = left => Object.keys(LABEL).map(s => [s, left.filter(x => x.status === s).map(x => x.n)]).filter(([, ns]) => ns.length)
   .map(([s, ns]) => `第 ${ns.join('、')} 節${LABEL[s]}`).join('，');
 
+/** 下次從哪一節接著上：先上還沒上過的，都上過了才回去複習 */
+const resumeAt = left => (left.find(x => x.status !== 'review') || left[0])?.n;
+
 /** 最多 2 個建議。active 是還沒下課的那一堂：{ bank, section } */
 function suggest(progress, active, repo) {
   const all = listLessons(repo), done = new Set(progress.filter(p => !p.left.length).map(p => p.lesson.id));
   const out = [], used = new Set();
-  const add = (lesson, what, args) => { if (lesson && !used.has(lesson.id)) { used.add(lesson.id); out.push({ text: `${what}：${lessonName(lesson)}`, args }); } };
-  const makeUp = p => add(p.lesson, leftText(p.left), `${lessonCode(p.lesson)} ${p.left[0].n}`);
+  const add = (lesson, what, n) => { if (lesson && !used.has(lesson.id)) { used.add(lesson.id); out.push({ text: `${what}：${lessonName(lesson)}`, args: `${lessonCode(lesson)}${n ? ` ${n}` : ''}`, id: lesson.id, n: n || 1 }); } };
+  const makeUp = p => add(p.lesson, leftText(p.left), resumeAt(p.left));
   const activeLesson = active && all.find(l => l.id === active.bank);
-  if (activeLesson) add(activeLesson, `還沒下課，接續第 ${active.section} 節`, lessonCode(activeLesson));
+  if (activeLesson) add(activeLesson, `還沒下課，接續第 ${active.section} 節`);
+  if (activeLesson) Object.assign(out[0], { n: active.section });
   const last = activeLesson || progress[0]?.lesson;
-  if (!last) { add(all[0], '從頭開始', all[0] && lessonCode(all[0])); return out; }
+  if (!last) { add(all[0], '從頭開始'); return out; }
   if (!activeLesson && progress[0].left.length) makeUp(progress[0]);
   const next = all.slice(all.findIndex(l => l.id === last.id) + 1).find(l => !done.has(l.id));
   if (next) {
     const p = progress.find(x => x.lesson.id === next.id);
-    if (p) makeUp(p); else add(next, '接著上', lessonCode(next));
+    if (p) makeUp(p); else add(next, '接著上');
   }
   for (const p of progress) if (p.left.length) makeUp(p);
   return out.slice(0, 2);
 }
 
-module.exports = { MARKS, readMarks, setMark, clearMarks, parseNote, readProgress, suggest, leftText };
+module.exports = { MARKS, readMarks, setMark, clearMarks, parseNote, readProgress, suggest, resumeAt, leftText };

@@ -15,15 +15,18 @@ const one = s => String(s ?? '').replace(/\s+/g, ' ').trim();
 const titled = (lesson, page) => { const n = lessonNo(lesson.bank.id); return `${n ? `Ch${lessonCode(n)} ` : ''}${page.title}`; };
 const LABEL = { passed: '通過', review: '待複習', skipped: '跳過', open: '未完成' };
 
-function renderNote({ lesson, page, summary, takeaways = [], now = new Date() }) {
-  const scope = lesson.scope, open = scope.filter(r => r.status !== 'passed'), wip = open.length > 0;
+/** before：以前就通過的節。這次跳過或沒上到，也不用再補 */
+const unfinished = (lesson, before = new Set()) => lesson.scope.filter(r => r.status === 'review' || (r.status !== 'passed' && !before.has(r.n)));
+
+function renderNote({ lesson, page, summary, takeaways = [], before, now = new Date() }) {
+  const scope = lesson.scope, open = unfinished(lesson, before), wip = open.length > 0;
   const L = [];
   L.push('---', `title: ${JSON.stringify(`${titled(lesson, page)}（蘇格拉底對話）`)}`, `date: ${day(now)}`, 'tags:', `  - ${COURSE.tag}`, '  - socratic');
   if (wip) L.push('  - wip');
   L.push(`source: ${JSON.stringify(lesson.bank.page)}`, '---', '');
 
   const todo = [];
-  for (const r of scope) {
+  for (const r of open) {
     const miss = r.confirm.map(c => c.misconception).filter(Boolean);
     if (r.status === 'review') todo.push(`- [ ] 複習第 ${r.n} 節「${r.title}」：兩題確認題都沒過${miss.length ? `，卡在「${miss.join('」和「')}」` : ''}。`);
     if (r.status === 'skipped') todo.push(`- [ ] 補上第 ${r.n} 節「${r.title}」：這次跳過，還沒確認。`);
@@ -36,7 +39,7 @@ function renderNote({ lesson, page, summary, takeaways = [], now = new Date() })
   L.push('> [!summary] 這次的重點', `> 走過第 ${scope[0].n}${end > scope[0].n ? ` 到第 ${end}` : ''} 節，${pass} / ${scope.length} 節通過確認。`);
   if (one(summary)) L.push('>', `> ${one(summary)}（家教整理，未核對）`);
   L.push('');
-  if (wip) L.push('> [!warning] 還沒走完', ...open.map(r => `> - 第 ${r.n} 節「${r.title}」：${LABEL[r.status]}`), '');
+  if (wip) L.push(`> [!warning] ${open.every(r => r.status === 'review') ? '還有待複習的節' : '還沒走完'}`, ...open.map(r => `> - 第 ${r.n} 節「${r.title}」：${LABEL[r.status]}`), '');
 
   const said = takeaways.map(one).filter(Boolean).slice(0, 5);
   if (said.length) L.push('## 我說出來的理解', '', '家教整理，未核對。', '', ...said.map(t => `- ${t}`), '');
@@ -51,10 +54,10 @@ function renderNote({ lesson, page, summary, takeaways = [], now = new Date() })
   return L.join('\n').replace(/\n{3,}/g, '\n\n').trimEnd() + '\n';
 }
 
-function saveNote({ dir, lesson, page, summary, takeaways, now = new Date() }) {
+function saveNote({ dir, lesson, page, summary, takeaways, before, now = new Date() }) {
   fs.mkdirSync(dir, { recursive: true });
   const base = `${day(now)} ${time(now)} ${titled(lesson, page)}`.replace(/[\\/:*?"<>|#^[\]]/g, '-');
-  const text = renderNote({ lesson, page, summary, takeaways, now });
+  const text = renderNote({ lesson, page, summary, takeaways, before, now });
   for (let i = 1; ; i++) {
     const file = path.join(dir, `${base}${i > 1 ? ` (${i})` : ''}.md`);
     try { fs.writeFileSync(file, text, { flag: 'wx' }); return file; } catch (e) { if (e.code !== 'EEXIST') throw e; }
@@ -76,4 +79,4 @@ function saveTranscript({ dir, note, lesson, page, lines }) {
   return file;
 }
 
-module.exports = { renderNote, saveNote, saveTranscript };
+module.exports = { unfinished, renderNote, saveNote, saveTranscript };

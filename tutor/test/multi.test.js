@@ -70,7 +70,7 @@ test('沒有指定回、只給章、給錯回都不開課', async t => {
     const err = fails(await r.cli('start', s));
     assert.match(err, re); assert.match(err, /node tutor\/claude\.js list/);
   }
-  assert.deepEqual(await r.replay(), []);
+  assert.deepEqual(await r.replay(), [{ type: 'idle' }]);
 });
 
 test('切到另一回：先存舊筆記並印出，舊的 wait 自己結束，之後都用新的回', async t => {
@@ -139,7 +139,7 @@ test('讀不到課堂狀態時報錯，不會當成沒有課堂而重開', async
   const seen = [];
   const mute = require('http').createServer((req, res) => {
     seen.push(req.url);
-    if (req.url.endsWith('/status')) return res.end(JSON.stringify({ tutor: true, remote: 6, course: 'linux' }));
+    if (req.url.endsWith('/status')) return res.end(JSON.stringify({ tutor: true, remote: 7, course: 'linux' }));
     res.writeHead(200, { 'content-type': 'text/event-stream' }); res.flushHeaders();
   });
   await new Promise(x => mute.listen(0, '127.0.0.1', x));
@@ -170,7 +170,7 @@ test('API：previous 只在存了舊課堂時出現；非 remote 課堂不影響
   assert.deepEqual(s2.previous, { bank: A, file: r.notes()[0] });
   await r.post('end', { id: s2.id });
   assert.equal((await r.post('start', { bank: A, remote: true })).body.previous, undefined);
-  assert.equal((await (await fetch(`${r.base}/api/tutor/status`)).json()).remote, 6);
+  assert.equal((await (await fetch(`${r.base}/api/tutor/status`)).json()).remote, 7);
 });
 
 test('上完一回會印下一回：同章、跨章、最後一回', async t => {

@@ -80,7 +80,10 @@ export class LiveClient {
       this.setState('live'); this.touch();
       await this.mic.start((data, mimeType) => { if (this.ready) this.send({ realtimeInput: { audio: { data: this.listening ? data : data.replace(/[^=]/g, 'A'), mimeType } } }); }); // 全 A 就是靜音
       // Live API 要先收到使用者的話才會開口
+      // 暫停時點選的作答，接回來要補送。新開的對話已經從進度知道結果，不用補
+      const missed = this.missed; this.missed = null;
       if (!resumed) this.say('【畫面】使用者已經準備好了，請依目前進度開始。');
+      else if (missed) this.say(missed);
       return;
     }
     if (m.sessionResumptionUpdate) {
@@ -172,7 +175,8 @@ export class LiveClient {
     const { result, lesson } = await this.api('answer', { id: this.id, question_id, choice });
     this.touch(); this.pointSeq++; this.said = 0; this.speaker.clear();
     this.on('lesson', lesson); this.on('graded', result);
-    this.say(`【畫面】使用者點選作答。判定結果：${JSON.stringify(result)}`);
+    const text = `【畫面】使用者點選作答。判定結果：${JSON.stringify(result)}`;
+    if (this.ready && this.ws?.readyState === 1) this.say(text); else this.missed = text;
   }
 
   /** 文字輸入：不方便說話時用 */
