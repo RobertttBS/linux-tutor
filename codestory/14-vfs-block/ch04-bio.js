@@ -47,7 +47,7 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
 .p('<code>bio_split()</code> 複製出前半段，原本的 <code>bio</code> 游標往後推成剩下的部分。前半直接繼續走，後半放回清單。')
 .code({ file: 'block/bio.c', fn: 'void bio_chain(struct bio *bio, struct bio *parent)', focus: { p: 'bio->bi_private = parent;', inc: 'bio_inc_remaining(parent);' } })
 .p('<code>bio_chain()</code> 讓前半完成時先通知後半。後半的 <code>__bi_remaining</code> 要歸零，上層的 <code>bi_end_io</code> 才會被呼叫一次。')
-.fig({ type: 'memory', id: 'sp', title: 'max_sectors 是 256 時，一個 512 sector 的 bio', regions: [ { id: 'f', label: 'split：2074 + 256', w: 4, cls: 'hot' }, { id: 'r', label: '剩下的 bio：2330 + 256', w: 4, cls: 'data' } ], caption: '前半是新的 clone，後半是原本那個物件。' })
+.fig({ type: 'memory', id: 'sp', title: 'max_sectors 是 256 時，一個 512 sector 的 bio', regions: [ { id: 'f', label: 'split：2074 + 256', w: 4, cls: 'hot' }, { id: 'r', label: '剩下的 bio：2330 + 256', w: 4, cls: 'data' } ], caption: '前半是新的 clone，後半是原本那個物件。sector 號碼取決於檔案配置，每次執行可能不同。' })
 .conclude('<b>手法：上限放在下層，由下層切割；用引用計數把多個完成合成一個。</b>',
   { proof: '把 <code>max_sectors_kb</code> 從 4096 改成 128 後，direct 讀 1 MiB 出現 4 次 <code>block_split</code>：<code>2074 / 2330</code>、<code>2586 / 2842</code>、<code>3098 / 3354</code>、<code>3610 / 3866</code>，<code>rq_issue</code> 從 10 個變 14 個。', cite: [M, 'bio = bio_submit_split_bioset(bio, split_sectors,'] })
 
@@ -63,7 +63,7 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
 .p('單一佇列時超過 32 個請求（跨多個佇列時是 64），或在允許合併的佇列上尾端請求已達 128 KiB，就先送出。')
 .fig({ type: 'queue', id: 'q', title: 'ext2 讀 inode 表：32 個 1 KiB 的 bio', slots: [ { id: 's1', label: '16396', cls: 'hot' }, { id: 's2', label: '16398' }, { id: 's3', label: '16400' }, { id: 's4', label: '…' }, { id: 's5', label: '16458' } ] })
 .conclude('<b>手法：批次化。呼叫端用 plug 宣告「我還有很多要送」，下層才知道可以等一下。</b>',
-  { proof: '冷讀時 trace 有 32 個連續的 <code>RA ... + 2</code>，31 個 <code>block_bio_backmerge</code>，最後一次 <code>block_rq_issue: RA 32768 () 16396 + 64</code>。', cite: [M, 'bool blk_attempt_plug_merge(struct request_queue *q, struct bio *bio,'] })
+  { proof: '冷讀時 trace 有 32 個連續的 <code>RA ... + 2</code>，31 個 <code>block_bio_backmerge</code>，最後一次 <code>block_rq_issue: RA 32768 () 16396 + 64</code>。本章列出的 sector 號碼取決於檔案系統配置，每次執行可能不同。', cite: [M, 'bool blk_attempt_plug_merge(struct request_queue *q, struct bio *bio,'] })
 
 .section('讓攢著的請求在睡覺前送出去', {
   goal: '送出者在等結果時，不會因為請求還攢在自己手上而永遠等不到。',

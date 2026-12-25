@@ -18,3 +18,4 @@
 | Ch10 RCU 與 per-CPU | [連載](codestory/10-rcu-percpu/index.html) | [圖解](codeviz/10-rcu-percpu/intro.html) |
 | Ch11 實體記憶體配置 | [連載](codestory/11-page-alloc/index.html) | [圖解](codeviz/11-page-alloc/intro.html) |
 | Ch12 虛擬記憶體 | [連載](codestory/12-virtual-memory/index.html) | [圖解](codeviz/12-virtual-memory/intro.html) |
+| Ch14 VFS 與 block 層 | [連載](codestory/14-vfs-block/index.html) | [圖解](codeviz/14-vfs-block/intro.html) |

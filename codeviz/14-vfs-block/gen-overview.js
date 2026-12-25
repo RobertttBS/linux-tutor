@@ -23,7 +23,7 @@ T.panel({ id: 'map', type: 'diagram', title: '誰在跟誰講話', layout: requi
 const v = {};
 const P = (active, focus = [], set = {}) => { Object.assign(v, set); return { map: { active, focus, values: { ...v } } }; };
 const st = (a, text, short, simple, p, extra = {}) => T.step(a, text, { exec: 'narr', short, simple, P: p, ...extra });
-st('open', '<code>openat()</code> 進來。fd 要等檔案完全開好才配。', 'openat', '使用者要打開一個檔案。', P(['sys'], ['vfs']));
+st('open', '<code>openat()</code> 進來。先保留 fd 編號；檔案開好後才 <code>fd_install()</code>，別人才看得到。', 'openat', '使用者要打開一個檔案。', P(['sys'], ['vfs']));
 st('walk', '逐段查 dentry cache。命中不寫共享資料；沒中才問 ext4。', 'path walk', '一層一層把名字查成目錄項目。', P(['look'], ['dc'], { dc: '/mnt/a/b/c/data' }), { drill: { page: 'walk.html', short: '起點', label: '逐步看 RCU-walk 退回' } });
 st('dopen', '<code>do_dentry_open()</code> 把 inode 的函式表抄到 <code>struct file</code>。', '定表', '開檔時就決定之後找誰讀。', P(['ask'], ['fs'], { vfs: 'f_op = ext4' }));
 st('vread', '<code>read()</code> 依 <code>f_op</code> 分流，ext4 交給通用的 <code>filemap_read()</code>。', 'read', '讀取先走通用流程。', P(['sys'], ['vfs']));

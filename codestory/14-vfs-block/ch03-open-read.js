@@ -8,17 +8,21 @@ P.chapter({ series: __dirname + '/series.json', n: 3 })
 .recall('路徑走完得到 dentry，<code>do_dentry_open()</code> 抄好函式表。回 1 看到 ext4 的 <code>read_iter</code> 把緩衝讀取交給 <code>generic_file_read_iter()</code>。這回看它怎麼拿資料。')
 
 .section('讓開檔失敗時不留下半成品', {
-  goal: 'process 拿到 fd 的那一刻，背後的 <code>struct file</code> 已經完整可用。',
+  goal: '別的 thread 能用這個 fd 的那一刻，背後的 <code>struct file</code> 已經完整可用。',
   problem: '開檔有很多失敗點：路徑不存在、沒權限、driver 的 <code>open</code> 回錯。如果太早把 <code>file</code> 放進 fd table，別的 thread 會看到開到一半的物件。' })
-.p('系統呼叫的尾端只有一行：先開好，再配 fd：')
+.p('順序是三步：先保留一個 fd 編號，再開檔，最後才把 <code>file</code> 放進 fd table。系統呼叫的尾端把三步包成一行：')
 .code({ file: 'fs/open.c', fn: 'static int do_sys_openat2(int dfd, const char __user *filename,', focus: { b: 'int err = build_open_flags(how, &op);', fd: 'return FD_ADD(how->flags, do_file_open(dfd, name, &op));' } })
+.p('<code>FD_ADD()</code> 是巨集。第二個參數 <code>do_file_open()</code> 只在拿到 fd 編號後才執行：')
+.code({ file: 'include/linux/file.h', fn: '#define __FD_PREPARE(_guard, _fdf, _fd_flags, _file_owned)', end: 'const struct fd_prepare *const _fdf = &_guard', title: '__FD_PREPARE()（節錄）',
+  focus: { fd: 'int __fd = get_unused_fd_flags(_fd_flags);', op: '__fd_prepare(__fd, __fd < 0 ? NULL : (_file_owned));' } })
+.p('<code>get_unused_fd_flags()</code> 只佔住編號，這時用這個編號查不到任何 <code>file</code>。開檔成功後 <code>fd_publish()</code> 呼叫 <code>fd_install()</code>，別人才看得到。開檔失敗時 <code>put_unused_fd()</code> 把編號還回去。編號用完時回傳錯誤，根本不會開檔。')
 .p('<code>path_openat()</code> 在走路徑之前先配好空的 <code>struct file</code>，走完才呼叫 <code>do_open()</code>。失敗時用 <code>fput_close()</code> 丟掉：')
 .code({ file: 'fs/namei.c', fn: 'static struct file *path_openat(struct nameidata *nd,', from: 'file = alloc_empty_file(op->open_flag, current_cred());', to: 'terminate_walk(nd);', title: 'path_openat()（節錄：主要路徑）',
   focus: { a: 'file = alloc_empty_file(op->open_flag, current_cred());', w: 'while (!(error = link_path_walk(s, nd)) &&', o: 'error = do_open(nd, file, op);' } })
 .p('<code>while</code> 迴圈是 symlink：<code>open_last_lookups()</code> 遇到 symlink 回傳新字串，再走一次。')
-.fig({ type: 'chain', id: 'oc', items: [ { id: 'a', fn: 'openat()', depth: 0 }, { id: 'b', fn: 'do_file_open()', depth: 1, note: 'RCU → ref → REVAL' }, { id: 'c', fn: 'path_openat()', depth: 2 }, { id: 'd', fn: 'link_path_walk()', depth: 3 }, { id: 'e', fn: 'do_open() → vfs_open() → do_dentry_open()', depth: 3, cls: 'hot' }, { id: 'f', fn: 'FD_ADD()', depth: 1, note: '最後才讓 fd 可見' } ] })
+.fig({ type: 'chain', id: 'oc', items: [ { id: 'a', fn: 'openat()', depth: 0 }, { id: 'n', fn: 'get_unused_fd_flags()', depth: 1, note: '只保留編號' }, { id: 'b', fn: 'do_file_open()', depth: 1, note: 'RCU → ref → REVAL' }, { id: 'c', fn: 'path_openat()', depth: 2 }, { id: 'd', fn: 'link_path_walk()', depth: 3 }, { id: 'e', fn: 'do_open() → vfs_open() → do_dentry_open()', depth: 3, cls: 'hot' }, { id: 'f', fn: 'fd_install()', depth: 1, note: '最後才讓 fd 可見' } ] })
 .conclude('<b>手法：先把物件組完整，最後一步才讓別人看得到。</b>',
-  { proof: '<code>do_sys_openat2()</code> 把 <code>do_file_open()</code> 的結果直接包進 <code>FD_ADD()</code>；開不存在的檔回 <code>ENOENT</code>（實驗裡 <code>nothing</code> 兩次都是）。', cite: ['fs/namei.c', 'fput_close(file);'] })
+  { proof: '<code>FD_ADD()</code> 的展開順序是 <code>get_unused_fd_flags()</code>、<code>do_file_open()</code>、<code>fd_install()</code>；開不存在的檔回 <code>ENOENT</code>（實驗裡 <code>nothing</code> 兩次都是）。', cite: ['fs/namei.c', 'fput_close(file);'] })
 
 .section('讓已經讀過的資料只做複製', {
   goal: '第二次讀同一段，不發任何 I/O。',

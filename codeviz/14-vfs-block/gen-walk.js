@@ -41,6 +41,7 @@ T.anchors({
   look: A('slow', s.slow, 'old = inode->i_op->lookup(inode, dentry, flags);'),
   step: A('step', s.step, 'if (read_seqcount_retry(&dentry->d_seq, nd->next_seq))'),
   done: A('comp', s.comp, 'if (!try_to_unlazy(nd))'),
+  donecond: A('comp', s.comp, 'if (nd->flags & LOOKUP_RCU) {'),
   rcuopen: A('open', s.open, 'filp = path_openat(&nd, op, flags | LOOKUP_RCU);'),
   retry: A('open', s.open, 'filp = path_openat(&nd, op, flags);'),
 });
@@ -52,7 +53,7 @@ const chain = ['/', 'mnt', 'a', 'b', 'c', 'data'];
 function snap(hot) {
   const nodes = chain.filter(n => st.cache.has(n)).map(n => {
     const i = chain.indexOf(n), next = chain[i + 1];
-    return { id: n === '/' ? 'root' : n, title: n, cls: n === st.at ? 'need' : n === hot ? 'moved' : 'home',
+    return { id: n === '/' ? 'root' : n, title: n === 'b' && st.renamed ? 'x（原 b）' : n, cls: n === st.at ? 'need' : n === hot ? 'moved' : 'home',
       fields: [['d_seq', st.seq[n]], ['count', st.ref[n] ? '+1' : '原值'], ['child', next && st.cache.has(next) ? { ref: next } : null]] };
   });
   const cur = st.at === '/' ? 'root' : st.at;
@@ -84,7 +85,7 @@ for (const n of ['b', 'c']) {
 }
 st.cache.add('data'); go('data'); st.ref.data = true; st.ref.c = false;
 step('lopen', '最後一個成分由 <code>open_last_lookups()</code> 處理：<code>lookup_fast</code> 沒中，改走 <code>lookup_open()</code> → <code>ext4_lookup()</code>。', { short: '查 data', simple: '最後一個名字由開檔的程式自己查。', hot: 'data' });
-step('done', '<code>complete_walk()</code>：已經是 ref-walk，不用再換。開檔成功。', { short: '冷：完成', simple: '走到了，結果已經握在手上。' });
+step('donecond', '<code>complete_walk()</code>：<code>LOOKUP_RCU</code> 已經清掉，這個分支不執行，不用再換。開檔成功。', { short: '冷：完成', simple: '走到了，結果已經握在手上。' });
 
 T.phase('② 全部在快取');
 st.mode = 'RCU'; st.ref = {}; go('/');
@@ -96,8 +97,13 @@ step('done', '最後 <code>complete_walk()</code> 呼叫 <code>try_to_unlazy()</
 T.phase('③ 走到一半被改名（推演）');
 st.mode = 'RCU'; st.ref = {}; go('a');
 step('rcu', '再開一次。走到 <code>a</code>，準備查 <code>b</code>。', { exec: 'model', short: '走到 a', simple: '又從快的路開始。' });
+step('rcu', '<code>__d_lookup_rcu()</code> 查到 <code>b</code>，把它的 <code>d_seq</code>（2）記進 <code>nd->next_seq</code>。還沒驗證。', { exec: 'model', short: '查到 b', simple: '找到了，順手抄下版本號。', hot: 'b' });
 st.seq.b += 2; st.renamed = true;
-step('step', '另一顆 CPU 改了 <code>b</code>，<code>d_seq</code> 遞增。<code>read_seqcount_retry()</code> 發現不符，回 <code>-ECHILD</code>。', { exec: 'model', short: '序號不符', simple: '讀到的東西過期了，全部作廢。', hot: 'b', cite: ['fs/dcache.c', 'write_seqcount_begin(&dentry->d_seq);', 3291] });
+step('rcu', '這時另一顆 CPU 執行 <code>rename("/mnt/a/b", "/mnt/a/x")</code>。<code>d_move()</code> 改這個 dentry 的名字，<code>d_seq</code> 跟著遞增。', { exec: 'model', short: '被改名', simple: '讀者手上的東西被別人改了。', hot: 'b', cite: ['fs/dcache.c', 'write_seqcount_begin(&dentry->d_seq);', 3291] });
+step('step', '<code>step_into()</code> 用 <code>read_seqcount_retry()</code> 比 <code>next_seq</code> 和現在的 <code>d_seq</code>。不符，回 <code>-ECHILD</code>。', { exec: 'model', short: '序號不符', simple: '讀到的東西過期了，全部作廢。', hot: 'b' });
 st.mode = 'REF'; go('/');
 step('retry', '<code>do_file_open()</code> 看到 <code>-ECHILD</code>，整條路徑改用 ref-walk 重走。', { exec: 'model', short: '重走', simple: '換成會加鎖的走法，從頭再來。', deep: '若 ref-walk 回 <code>-ESTALE</code>，再加 <code>LOOKUP_REVAL</code> 走第三次。' });
+go('a'); st.ref.a = true;
+step('ref', '重走到 <code>a</code>，查名字 <code>b</code>。那個 dentry 現在叫 <code>x</code>，<code>__d_lookup()</code> 找不到。', { exec: 'model', short: '查不到 b', simple: '舊名字已經不在了。' });
+step('look', '<code>lookup_slow()</code> 問 ext4，目錄裡沒有 <code>b</code>。這次 <code>open()</code> 回 <code>-ENOENT</code>（沒帶 <code>O_CREAT</code>）。', { exec: 'model', short: '回 ENOENT', simple: '結果是改名之後的世界：沒有這個檔案。' });
 T.emit(path.join(__dirname, 'walk.html'));

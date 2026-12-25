@@ -65,7 +65,7 @@ P.chapter({ series: __dirname + '/series.json', n: 1 })
 .p('<code>vfs_read()</code> 先做所有實作都需要的檢查，最後才分流：')
 .code({ file: 'fs/read_write.c', fn: 'ssize_t vfs_read(struct file *file, char __user *buf, size_t count, loff_t *pos)',
   focus: { m: 'if (!(file->f_mode & FMODE_READ))', ok: 'if (unlikely(!access_ok(buf, count)))', v: 'ret = rw_verify_area(READ, file, pos, count);', max: 'count =  MAX_RW_COUNT;', r: 'ret = file->f_op->read(file, buf, count, pos);', it: 'ret = new_sync_read(file, buf, count, pos);' } })
-.p('順序很重要：權限（開啟模式）、使用者指標範圍、區域檢查（LSM 和強制鎖）、長度上限。driver 的函式拿到的參數已經過了這些檢查。')
+.p('依序檢查：開啟模式、使用者指標範圍、<code>rw_verify_area()</code>（位置與長度是否合理、LSM 的 <code>security_file_permission()</code>、<code>fsnotify</code> 的權限事件）、長度上限。driver 的函式拿到的參數已經過了這些檢查。')
 .p('<code>new_sync_read()</code> 把傳統參數包成 <code>kiocb</code> 加 <code>iov_iter</code>：')
 .code({ file: 'fs/read_write.c', fn: 'static ssize_t new_sync_read(struct file *filp, char __user *buf, size_t len, loff_t *ppos)',
   focus: { k: 'init_sync_kiocb(&kiocb, filp);', i: 'iov_iter_ubuf(&iter, ITER_DEST, buf, len);', c: 'ret = filp->f_op->read_iter(&kiocb, &iter);', q: 'BUG_ON(ret == -EIOCBQUEUED);' } })
