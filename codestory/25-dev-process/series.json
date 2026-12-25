@@ -123,7 +123,7 @@
         "a": "樹裡有一個純文字檔 MAINTAINERS，記錄哪些路徑歸誰。一支 Perl 腳本讀 patch 改了哪些檔，查表列出人和 mailing list。"
       },
       "status": "written",
-      "minutes": 14,
+      "minutes": 16,
       "conclusions": [
         "手法：把「誰負責」寫成版本控制裡的資料，改負責人就是送一個 patch。",
         "手法：收件人從修改內容推導，不靠作者的記憶。",
@@ -143,7 +143,7 @@
         "a": "不多。diff 說改了什麼，說不出為什麼錯、誰會遇到、怎麼確認。幾年後追 git log 的人只有這段文字可看。"
       },
       "status": "written",
-      "minutes": 15,
+      "minutes": 16,
       "conclusions": [
         "手法：先查歷史再動手，你改掉的東西可能是別人刻意加的。",
         "手法：讓每個 commit 都能獨立說明、獨立驗證、獨立撤回。",
@@ -163,7 +163,7 @@
         "a": "coding style 說 80 是偏好值。checkpatch.pl 預設超過 100 才報。"
       },
       "status": "written",
-      "minutes": 15,
+      "minutes": 17,
       "conclusions": [
         "手法：能寫成規則的檢查就交給程式，人的注意力留給需要理解的部分。",
         "工具的門檻是底線，不是風格本身。",
@@ -203,7 +203,7 @@
         "a": "不是。git send-email 預設把這些行裡的位址也加進收件人。要加 --suppress-cc=all。"
       },
       "status": "written",
-      "minutes": 24,
+      "minutes": 25,
       "conclusions": [
         "手法：寄出前走一次接收端的流程。",
         "手法：對外的動作一律先 dry-run，逐行看收件人。",
@@ -216,7 +216,7 @@
   ],
   "lab": {
     "title": "從頭演練第一個 patch（不寄出）",
-    "html": "<p>整條流程走一遍，不寄出任何信。VM 需要 <code>git-email</code>（<code>sudo apt-get install git-email</code>）。</p><p><b>A. 先讓測試失敗。</b>把 <code>apps/ch25-lab/ch25_ring.c</code> 裡的 <code>(tail - head - 1)</code> 改成 <code>(tail - head)</code>。先猜：三個 case 哪幾個會失敗？</p><pre>tools/module.sh apps/ch25-lab b3\ntools/vm.sh env MODS=apps/ch25-lab/ch25_ring.ko TEST=apps/ch25-lab/run.sh tools/qemu.sh b3</pre><p>看完把 <code>- 1</code> 改回去，重編再跑一次。</p><p><b>B. 做出 patch。</b>用 <code>tools/vm.sh bash</code> 進 VM（會停在教材根目錄）：</p><pre>R=$PWD; K=/Volumes/LinuxSrc/linux\nsh apps/ch25-lab/setup-repo.sh          # 建 ~/ch25-lab\ncd ~/ch25-lab\ngit log -S\"tail - head - 1\" --oneline -- lib/ch25_ring.c\ngit checkout -b myfix\n# 改 lib/ch25_ring.c，加回 - 1\ngit commit -a -s                        # 自己寫標題、說明、Fixes:\ngit format-patch --base=main -1 -o out\n$K/scripts/checkpatch.pl --root=$K out/0001-*.patch\n(cd $K &amp;&amp; ./scripts/get_maintainer.pl --nogit --nogit-fallback ~/ch25-lab/out/0001-*.patch)\nsh $R/apps/ch25-lab/maintainer-demo.sh out/0001-*.patch\ngit send-email --dry-run --confirm=never --suppress-cc=all \\\n    --smtp-server=/bin/false --to=student@example.org out/0001-*.patch</pre><p><b>C. 看 tag 怎麼改變收件人。</b>把審查者和 stable 加進 commit，重新產生 patch。這次<b>不加</b> <code>--suppress-cc=all</code>（一定要保留 <code>--dry-run</code>）。先猜收件人多了誰：</p><pre>git commit --amend --no-edit --trailer 'Reviewed-by: Rita &lt;rita@example.org&gt;' \\\n    --trailer 'Cc: stable@vger.kernel.org'\ngit format-patch --base=main -1 -o out2\ngit send-email --dry-run --confirm=never --smtp-server=/bin/false \\\n    --to=student@example.org out2/0001-*.patch</pre><p>最後在 commit message 加一行超過 75 欄的句子，看 checkpatch 說什麼。要重來就先刪掉 <code>~/ch25-lab</code>。</p>",
+    "html": "<p>整條流程走一遍，不寄出任何信。VM 需要 <code>git-email</code>（<code>sudo apt-get install git-email</code>）。</p><p><b>A. 先讓測試失敗。</b>把 <code>apps/ch25-lab/ch25_ring.c</code> 裡的 <code>(tail - head - 1)</code> 改成 <code>(tail - head)</code>。先猜：三個 case 哪幾個會失敗？</p><pre>tools/module.sh apps/ch25-lab b3\ntools/vm.sh env MODS=apps/ch25-lab/ch25_ring.ko TEST=apps/ch25-lab/run.sh tools/qemu.sh b3</pre><p>看完把 <code>- 1</code> 改回去，重編再跑一次。</p><p><b>B. 做出 patch。</b>用 <code>tools/vm.sh bash</code> 進 VM（會停在教材根目錄）：</p><pre>R=$PWD; K=/Volumes/LinuxSrc/linux\ncd ~/ch25-lab                           # 第 2 回建好的；沒有就先跑 sh apps/ch25-lab/setup-repo.sh\ngit checkout main\ngit log -S\"tail - head - 1\" --oneline -- lib/ch25_ring.c\ngit checkout -b myfix main\n# 改 lib/ch25_ring.c，加回 - 1\ngit commit -a -s                        # 自己寫標題、說明、Fixes:\ngit format-patch --base=main -1 -o myout\n$K/scripts/checkpatch.pl --root=$K myout/0001-*.patch\n(cd $K &amp;&amp; ./scripts/get_maintainer.pl --nogit --nogit-fallback ~/ch25-lab/myout/0001-*.patch)\nsh $R/apps/ch25-lab/maintainer-demo.sh myout/0001-*.patch\ngit send-email --dry-run --confirm=never --suppress-cc=all \\\n    --smtp-server=/bin/false --to=student@example.org myout/0001-*.patch</pre><p><b>C. 看 tag 怎麼改變收件人。</b>把審查者和 stable 加進 commit，重新產生 patch。這次<b>不加</b> <code>--suppress-cc=all</code>（一定要保留 <code>--dry-run</code>）。先猜收件人多了誰：</p><pre>git commit --amend --no-edit --trailer 'Reviewed-by: Rita &lt;rita@example.org&gt;' \\\n    --trailer 'Cc: stable@vger.kernel.org'\ngit format-patch --base=main -1 -o myout2\ngit send-email --dry-run --confirm=never --smtp-server=/bin/false \\\n    --to=student@example.org myout2/0001-*.patch</pre><p>最後在 commit message 加一行超過 75 欄的句子，看 checkpatch 說什麼。這裡用自己的分支 <code>myfix</code> 和目錄 <code>myout</code>，不會動到 <code>fix-ring-space</code> 和 <code>out/</code>。只重做 lab：<code>git checkout main</code>、<code>git branch -D myfix</code>，再刪掉 <code>myout</code> 和 <code>myout2</code>。</p>",
     "answer": "<p>A：三個都失敗。空的回 0（應為 7）、滿的回 1（應為 0）、繞回回 3（應為 2）。</p><pre># ch25_ring: pass:0 fail:3 skip:0 total:3      &lt;- 有 bug\n# ch25_ring: pass:3 fail:0 skip:0 total:3      &lt;- 改回來</pre><p>B（commit ID 由固定的作者和日期決定，你自己 commit 的那個會不同）：</p><pre>fa845bf9e880 lib: ch25_ring: simplify space calculation\nf32c5c3956d2 lib: ch25_ring: add ring space helper\ntotal: 0 errors, 0 warnings, 8 lines checked\nAndrew Morton &lt;akpm@linux-foundation.org&gt; (maintainer:LIBRARY CODE)\nlinux-kernel@vger.kernel.org (open list:LIBRARY CODE)\nAndrew Morton &lt;akpm@linux-foundation.org&gt; (maintainer:LIBRARY CODE)\nBob Refactor &lt;bob@example.org&gt; (blamed_fixes:1/1=100%)\nlinux-kernel@vger.kernel.org (open list:LIBRARY CODE)\nTo: student@example.org\nResult: OK</pre><p>第一次 <code>get_maintainer.pl</code> 沒列 Bob，因為原始碼樹裡沒有那個 commit；假 tree 裡有，所以多出 <code>blamed_fixes</code>。</p><p><code>get_maintainer.pl</code> 在原始碼樹裡跑時，還會印出 <code>fatal: ambiguous argument 'fa845bf9e880'</code>。原因同上，名單仍然有效。</p><p>C：收件人多出兩個位址：<code>rita@example.org</code>（來自 <code>Reviewed-by:</code>）和 <code>stable@vger.kernel.org</code>（來自 <code>Cc:</code>）。</p><pre>Sendmail: /bin/false -i student@example.org rita@example.org stable@vger.kernel.org</pre><p>真的寄出的話，練習信會進 stable 的公開 list。</p>"
   }
 }

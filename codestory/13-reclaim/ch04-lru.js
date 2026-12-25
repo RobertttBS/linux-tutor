@@ -115,16 +115,18 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
   goal: '知道遇到 CONFIG_LRU_GEN 的機器時，哪些前面的結論不能套用。',
   problem: '傳統做法要靠反向映射一頁一頁查 PTE，映射多時很貴；兩條串列也只能表達兩種新舊。' })
 .p('<b>MGLRU</b> 是另一套實作，由 <code>CONFIG_LRU_GEN</code> 編入。是否預設啟用看 <code>CONFIG_LRU_GEN_ENABLED</code>。兩個都沒有 <code>default y</code>，arm64 defconfig 也沒開。所以「新 kernel 一律用 MGLRU」是錯的；發行版常自己打開。執行期看 <code>/sys/kernel/mm/lru_gen/enabled</code>。')
+.p('表裡的 <b>tier</b> 是同一個世代裡再分的層：經 fd 讀過 N 次的 folio 在第 <code>order_base_2(N)</code> 層。哪一層丟掉後明顯更常被讀回來，淘汰時就保護那一層以上。', { cite: ['Documentation/mm/multigen_lru.rst', 'times through file descriptors is in tier ``order_base_2(N)``.'] })
 .fig({ type: 'table', id: 'mg', title: '差在哪裡', cols: ['', '傳統', 'MGLRU'], rows: [
     { cells: ['分類', 'active / inactive', '最多 4 個世代（generation）'] },
-    { cells: ['找 PTE 的 accessed 位元', '淘汰時查反向映射', '定期走訪行程的 page table，加上淘汰時看鄰居'] },
+    { cells: ['找 PTE 的 accessed 位元', '淘汰時查反向映射', '世代快用完時走訪行程的 page table（CPU 要會自己設 accessed 位元），加上淘汰時看鄰居'] },
     { cells: ['fd 存取', '第二次升 active', '當下只加參照次數，不換世代；淘汰掃到時才決定要不要往較新的世代移'] },
     { cells: ['refault 之後的調整', 'refault distance 決定升不升', '依各 tier 的 refault 比例回授，決定保護哪些'] } ] })
+.p('page table 走訪由回收帶動，沒有固定週期。本章的 QEMU 是 cortex-a57，不會自己設 accessed 位元，所以 B3 沒有做這種走訪：<code>enabled</code> 讀到 <code>0x0001</code>，只有核心功能，代表走訪的 <code>0x0002</code> 沒有設。B3 的實測不包含這個機制。', { cite: [VS, 'return arch_has_hw_pte_young() && get_cap(LRU_GEN_MM_WALK);'] })
 .p('fd 那一列是重點。文件說明的假設是：透過 file descriptor 的存取沒有時間局部性，除非 refault 顯示不是這樣。所以傳統 LRU 上「讀兩次就保住」的經驗不適用。')
 .code({ file: 'include/linux/mm_inline.h', title: 'lru_tier_from_refs()（節錄）', fn: 'static inline int lru_tier_from_refs(int refs, bool workingset)', from: 'static inline int lru_tier_from_refs(int refs, bool workingset)', to: 'return workingset ? MAX_NR_TIERS - 1 : order_base_2(refs);', toNear: 153 })
-.p('淘汰掃到最老世代時，<code>sort_folio()</code> 有兩個「保護」條件，成立一個就往較新的世代移：tier 高過回授迴路定的門檻；或參照次數已記滿且帶 workingset（這一條不看 tier）。另外，已被 page table 走訪升到別代的、所在 zone 這次不收的，也不淘汰。回收的其他部分（<code>shrink_folio_list()</code>、shadow entry、writeback）兩套共用。')
+.p('淘汰掃到最老世代時，<code>sort_folio()</code> 有兩個「保護」條件，成立一個就往較新的世代移：tier 高過回授迴路定的門檻；或參照次數已記滿且帶 workingset（這一條不看 tier）。另外，已經因為 accessed 位元升到別代的、所在 zone 這次不收的，也不淘汰。回收的其他部分（<code>shrink_folio_list()</code>、shadow entry、writeback）兩套共用。')
 .conclude('<b>手法：把「升級」延後到淘汰的時候做</b>：平常只用原子操作改旗標，不搬串列、不搶鎖。',
-  { proof: 'build B3（<code>lru_gen enabled=0x0001</code>）跑 <code>lru</code>：三輪熱檔都剩 0、<code>pgdeactivate +0</code>。<code>journey</code> 裡另一次 open 再讀，<code>refs</code> 從 1 變 2，<code>gen</code> 仍是 1、<code>active</code> 仍是 0。', cite: ['Documentation/mm/multigen_lru.rst', 'pattern unless outlying refaults have been observed.'] })
+  { proof: 'build B3（<code>lru_gen enabled=0x0001</code>，沒有 page table 走訪）跑 <code>lru</code>：三輪熱檔都剩 0、<code>pgdeactivate +0</code>。<code>journey</code> 裡另一次 open 再讀，<code>refs</code> 從 1 變 2，<code>gen</code> 仍是 1、<code>active</code> 仍是 0。', cite: ['Documentation/mm/multigen_lru.rst', 'pattern unless outlying refaults have been observed.'] })
 
 .verify('<pre>[hot read once]  streaming 256M: pgdeactivate +0     hot cache=0 evicted=4096\n[hot read twice] streaming 256M: pgdeactivate +4097  hot cache=1024 evicted=3072\n[twice+filler]   streaming 256M: pgdeactivate +0     hot cache=4096 evicted=0</pre><p>對照總目標：只用一次的串流資料自己流出（第 1 行，熱檔也只用一次時同樣流出）。用兩次的資料有機會留下，但不保證（第 2、3 行）。開發時的觀察點：<code>memory.stat</code> 的 <code>inactive_file</code>、<code>active_file</code>、<code>workingset_*</code>、<code>pgdeactivate</code>。</p>')
 .next('檔案頁丟掉就好，內容在磁碟上。anon 頁沒有這種退路。下回看它怎麼被收走。')

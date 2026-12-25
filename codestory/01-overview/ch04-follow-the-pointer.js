@@ -23,6 +23,7 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
   { id: 'f-riter', name: 'read_iter', type: '函式指標', note: '新式介面：用 iov_iter 描述 buffer', cls: 'hot' },
   { gap: '…（mmap、poll、ioctl、release 等）' } ] })
 .p('課本的 VFS 圖畫的就是這張表。要注意的是<b>欄位是可選的</b>。呼叫端自己檢查 <code>NULL</code>，並決定預設行為：上面的 <code>-EINVAL</code>。新增欄位時要先找出所有呼叫端怎麼處理 <code>NULL</code>。')
+.p('下面的實測讀的是 <code>/init</code>。它來自 initramfs，也就是開機時解開到記憶體裡的一包檔案。本教材的開機參數沒有 <code>root=</code>，所以它放在記憶體檔案系統 tmpfs，程式碼在 <code>mm/shmem.c</code>，所以函式名稱以 <code>shmem</code> 開頭。', { cite: ['init/do_mounts.c', 'if (!saved_root_name[0] && !root_fs_names)'] })
 .conclude('呼叫點給你兩個線索：<b>型別是 <code>struct file_operations</code>，欄位是 <code>read</code> 或 <code>read_iter</code></b>。接下來找誰填了這個型別。',
   { proof: 'GDB 停在開機後第一次 <code>vfs_read</code>：<code>f_op->read</code> 是 0，<code>read_iter</code> 非 0，所以走 <code>new_sync_read()</code>。下一個 frame 停在 <code>shmem_file_read_iter</code>，呼叫者正是 <code>new_sync_read</code>。' })
 
@@ -156,7 +157,7 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
   { cells: ['<code>super_operations</code>', '一個掛載的檔案系統', '掛載時填 <code>s_op</code>'] },
   { cells: ['<code>address_space_operations</code>', 'page cache 和磁碟之間', '建 inode 時填 <code>a_ops</code>'] },
   { cells: ['<code>vm_operations_struct</code>', '一段 mmap 區域', '<code>mmap</code> 時填 <code>vm_ops</code>'] } ] })
-.p('例子：ext4 的讀取走到 page cache 層的 <code>filemap_read</code>。頁不在時，它這樣叫下一層：')
+.p('例子：ext4 的讀取走到 page cache 層的 <code>filemap_read</code>。頁不在時，它這樣叫下一層（folio 是一頁或連續好幾頁，page cache 以它為單位）：')
 .code({ file: 'mm/filemap.c', fn: 'static int filemap_update_page(struct kiocb *iocb,', from: 'error = filemap_read_folio(iocb->ki_filp, mapping->a_ops->read_folio,', to: 'goto unlock_mapping;', toNear: 2638, title: 'filemap_update_page()（節錄）',
   focus: { f: 'error = filemap_read_folio(iocb->ki_filp, mapping->a_ops->read_folio,' } })
 .p('欄位值是參數。真正的呼叫在裡面，寫成 <code>filler(file, folio)</code>：')

@@ -53,10 +53,19 @@ P.chapter({ series, n: 5 })
   edges: {} })
 .p('不用保存這段歷史：每一列都只由上一列的一個數字，加上這 32 ms 有沒有在跑算出來。乘上 <code>y^n</code> 這一步由 <code>decay_load()</code> 做：')
 .code({ file: PELT, fn: 'static u64 decay_load(u64 val, u64 n)',
-  focus: { z: 'if (unlikely(n > LOAD_AVG_PERIOD * 63))', sh: { has: 'val >>= local_n / LOAD_AVG_PERIOD;', refs: ['h'] }, t: { has: 'val = mul_u64_u32_shr(val, runnable_avg_yN_inv[local_n], 32);', refs: ['t'] } } })
-.p(`因為 ${r('h', '每 32 格剛好減半')}，整數部分用右移；剩下不到 32 格${r('t', '查表')}，表裡是 <code>y^i × 2^32</code>。超過 63 個半衰期直接歸零。整個函式沒有迴圈、沒有浮點。`)
-.fig({ type: 'memory', id: 'dec', title: 'y^n = 右移 × 查表', regions: [
-    { id: 'h', label: 'n / 32', sub: '右移幾位', w: 5, cls: 'info' }, { id: 't', label: 'n % 32', sub: '查 32 格的表', w: 5, cls: 'data' } ] })
+  focus: { z: 'if (unlikely(n > LOAD_AVG_PERIOD * 63))', sh: { has: 'val >>= local_n / LOAD_AVG_PERIOD;', refs: ['dec-h'] }, t: { has: 'val = mul_u64_u32_shr(val, runnable_avg_yN_inv[local_n], 32);', refs: ['dec-t'] } } })
+.p(`因為 ${r('dec-h', '每 32 格剛好減半')}，整數部分用右移；剩下不到 32 格${r('dec-t', '查表')}，表裡是 <code>y^i × 2^32</code>。超過 63 個半衰期直接歸零。整個函式沒有迴圈、沒有浮點。`)
+.fig({ type: 'tree', id: 'dec', title: 'y^n = 右移 × 查表',
+  alt: '例子：值 1000 老了 70 格。70 除以 32 商 2，右移 2 位得到 250；餘 6，查表第 6 格約 0.878，乘完得到 219',
+  width: 390, height: 176,
+  legend: '數字是舉例。表的第 6 格是 y⁶ 約 0.878，存成乘上 2³² 的整數。',
+  items: {
+    v: { shape: 'text', x: 8, y: 20, label: '值 1000，老了 n = 70 格', anchor: 'start', size: 15 },
+    h: { shape: 'box', x: 95, y: 82, w: 160, h: 56, label: 'n / 32 = 2', sub: '右移 2 位', tone: 'accent' },
+    t: { shape: 'box', x: 295, y: 82, w: 160, h: 56, label: 'n % 32 = 6', sub: '查表第 6 格', tone: 'ok' },
+    a: { shape: 'text', x: 95, y: 142, label: '1000 >> 2 = 250', size: 15 },
+    b: { shape: 'text', x: 295, y: 142, label: '250 × 0.878 → 219', size: 15 } },
+  edges: { 'h-t': { from: 'h', to: 't' } } })
 .p('表在 <code>sched-pelt.h</code>，由 <code>Documentation/scheduler/sched-pelt.c</code> 產生。同一個檔還有 <code>LOAD_AVG_MAX 47742</code>：一直在跑的 task，累加值收斂到的上限。', { cite: ['kernel/sched/sched-pelt.h', '#define LOAD_AVG_MAX 47742'] })
 .conclude('<b>手法：選衰減率讓半衰期是 2 的冪，乘法就退化成移位加小表。</b>',
   { proof: '驗收用 kernel 裡的表反覆算 <code>s = s*y + 1024</code>，收斂到 <code>47742</code>。' })

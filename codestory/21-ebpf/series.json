@@ -99,11 +99,11 @@
       "goal": "讓一支在別處編好的程式，被這個 kernel 收下，並知道它何時消失。",
       "done": "你能從 libbpf 改指令講到 bpf() 的權限檢查、fd、pin 和釋放。",
       "predict": {
-        "q": "程式裡寫死了「讀 task_struct 第 4 個 byte」，但目標 kernel 的那個欄位在第 1660 個 byte。誰來改這條指令？",
+        "q": "程式裡寫死了「讀 task_struct 偏移 4 的欄位」，但目標 kernel 裡，那個欄位在偏移 1660。誰來改這條指令？",
         "a": "一般是使用者空間的 libbpf。它拿目標 kernel 匯出的型別資訊（BTF）比對欄位名字，在載入前把指令裡的偏移改掉。"
       },
       "status": "written",
-      "minutes": 16,
+      "minutes": 17,
       "conclusions": [
         "交給 kernel 的是指令加上一張「哪裡要改」的表。偏移在載入前都只是暫定值。",
         "手法：把會變的常數延後到載入時決定，並在編譯時留下「怎麼重算」的紀錄。",
@@ -120,8 +120,8 @@
       "goal": "讓 verifier 在不執行程式的情況下，擋掉越界、空指標和沒歸還的資源。",
       "done": "你能看懂 verifier log 的暫存器狀態，並說出 range 從哪裡來。",
       "predict": {
-        "q": "程式先寫 if (data + 14 > data_end) return; 再讀第 15 個 byte。verifier 怎麼知道這樣不行？",
-        "a": "比較指令讓 verifier 記下「從這個指標起 14 byte 一定在封包內」。讀 offset 14 需要 15 byte，超過記下的數字，就拒絕。"
+        "q": "程式先寫 if (data + 14 > data_end) return; 再讀偏移 14 的 byte。verifier 怎麼知道這樣不行？",
+        "a": "比較指令讓 verifier 記下「從這個指標起 14 byte 一定在封包內」。讀偏移 14 需要 15 byte，超過記下的數字，就拒絕。"
       },
       "status": "written",
       "minutes": 14,
@@ -145,7 +145,7 @@
         "a": "不用。兩條路徑走到同一條指令時，如果舊狀態已經證明安全，而且新狀態沒有更寬，就直接停。實測 8 個分支只處理兩三百條指令。"
       },
       "status": "written",
-      "minutes": 16,
+      "minutes": 17,
       "conclusions": [
         "手法：用固定大小的摘要代表任意多個值，而且寧可寬，不可窄。寬只會讓安全的程式被拒絕；窄會放過不安全的程式。",
         "範圍是每條路徑自己的。同一個暫存器在兩條路徑上有不同的描述。",

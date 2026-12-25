@@ -32,9 +32,9 @@ v.exc = '第一次例外'; v.user = 'pre_handler'; v['kcb.cur'] = 'p'; v['cpu.pc
 s('pre', 1, 'pre_handler', '某顆處理器跑到那個位置，撞上斷點。', '第一次例外：查到探針，呼叫 <code>pre_handler</code>。', { active: ['call'], focus: ['user'] }, { drill: { page: 'kprobe-hit.html', short: '撞到斷點', label: '逐步看兩次例外' } });
 v['cpu.fpc'] = 'S'; v['cpu.fdaif'] = '全遮'; v.user = '—'; v['kcb.st'] = 'HIT_SS'; v['kcb.saved'] = '開';
 s('ss', 1, '去 slot 執行', '改掉返回位置，讓原指令在旁邊執行。', '把例外框裡的返回位址改成 slot，並遮掉中斷。例外返回時才生效。', { active: ['setpc'], focus: ['cpu.fpc', 'cpu.fdaif'] });
-v.exc = '第二次例外'; v.user = 'post_handler'; v['cpu.pc'] = 'S+4'; v['cpu.fpc'] = 'F+4'; v['cpu.fdaif'] = '開'; v['kcb.cur'] = 'NULL'; v['kcb.st'] = '—'; v['kcb.saved'] = '—';
-s('brk2', 1, '回原流程', '第二個斷點把控制權拿回來，接回原函式的下一條。', '第二次例外：還原中斷遮罩，呼叫 <code>post_handler</code>，返回 <code>F+4</code>。', { active: ['call', 'setpc'], focus: ['cpu.fpc'] });
+v.exc = '第二次例外'; v.user = 'post_handler'; v['cpu.pc'] = 'S+4'; v['cpu.fpc'] = 'F+4'; v['cpu.fdaif'] = '開'; v['kcb.st'] = 'HIT_SSDONE';
+s('brk2', 1, '回原流程', '第二個斷點把控制權拿回來，接回原函式的下一條。', '第二次例外：還原中斷遮罩，把返回位址改成 <code>F+4</code>，再呼叫 <code>post_handler</code>。它回來之後才清掉 <code>current</code>。', { active: ['call', 'setpc'], focus: ['cpu.fpc'] });
 T.phase('③ 移除');
-v.exc = '—'; v.user = '—'; v['cpu.pc'] = 'F+4'; v['cpu.daif'] = '開'; v['cpu.fpc'] = '—'; v['cpu.fdaif'] = '—'; v['text.i0'] = '原指令';
+v.exc = '—'; v.user = '—'; v['kcb.cur'] = 'NULL'; v['kcb.st'] = '—'; v['kcb.saved'] = '—'; v['cpu.pc'] = 'F+4'; v['cpu.daif'] = '開'; v['cpu.fpc'] = '—'; v['cpu.fdaif'] = '—'; v['text.i0'] = '原指令';
 s('off', 2, '寫回原指令', '移除時把原指令寫回去。', '<code>arch_disarm_kprobe()</code> 寫回 <code>p-&gt;opcode</code>。之後等寬限期，確定沒人還在用 slot 才回收。', { active: ['patch'], focus: ['text.i0'] });
 T.emit(path.join(__dirname, 'overview.html'));

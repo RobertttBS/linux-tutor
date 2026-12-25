@@ -6,6 +6,8 @@
 - 未確認：sparse 的 __user 訊息；真的寄信與郵件服務改寫內容；b4 需要網路的功能；kunit.py run。
 2026-12-25：審查 2 個 P1 與 P2 已修。本章完成。
 
+2026-12-25：練習 repo 改成第 2 回用 `setup-repo.sh` 一次建好（分支 `fix-ring-space`、`out/`、`bad/`、`demo/`），各回沿用。git、checkpatch、get_maintainer、send-email --dry-run 在 Mac 上重跑過。未確認：第 4 回的 make 指令配新的 `demo.c`（要 VM）；`setup-repo.sh` 在 VM 的 GNU sed 上。
+
 ## 補圖
 
 規劃時讀過：第 1–6 回全部、`series.json`、`progress.md`、`verify/ch25-*`、`apps/ch25-lab`、`apps/ch25-abort`、`codeviz/25-dev-process/` 的產生器，以及下面列出的文件和原始碼。

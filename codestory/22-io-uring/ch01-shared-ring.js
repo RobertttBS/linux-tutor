@@ -57,7 +57,7 @@ P.chapter({ series, n: 1 })
   problem: '使用者 thread 和 kernel 可能在不同 CPU 上同時跑。CPU 和編譯器都會重排記憶體存取。如果新的 tail 比 SQE 的內容先被看到，kernel 會讀到上一輪的舊請求。使用者和 kernel 之間又沒有共用的鎖。' })
 .p('每個 ring 是一對 <code>head</code> 和 <code>tail</code>。兩者一直往上加，取格子時才用 mask。<b>每個 index 只有一邊會寫</b>：')
 .code({ file: TYPES, fn: 'struct io_rings {', from: 'struct io_uring		sq, cq;', to: 'atomic_t		sq_flags;', focus: { x: 'struct io_uring		sq, cq;', m: 'u32			sq_ring_mask, cq_ring_mask;', f: 'atomic_t		sq_flags;' } })
-.p('index 一直往上加，不繞回 0。原因看這張圖：放好 8 個請求之後，進 kernel 之前和回來以後，<code>head</code> 和 <code>tail</code> 都對到第 0 格。')
+.p('index 走到圈尾不歸零，一直往上加。加到 32 bit 的上限會變回 0，但 <code>tail - head</code> 是無號相減，結果仍然正確。不在圈尾歸零的原因看這張圖：放好 8 個請求之後，進 kernel 之前和回來以後，<code>head</code> 和 <code>tail</code> 都對到第 0 格。')
 .fig({ type: 'tree', id: 'wrap', title: 'head 和 tail 指同一格，相減才知道滿還是空',
   alt: '8 格的 SQ。tail 是 8、head 是 0 時，兩者都對到第 0 格，相減是 8，全滿。head 也變成 8 時，兩者還是對到第 0 格，相減是 0，全空',
   width: 390, height: 262, legend: '數字是本回實測。黃色是 kernel 還沒拿走的格子，灰色是空的。取格子時才用 mask：8 & 7 = 0。',

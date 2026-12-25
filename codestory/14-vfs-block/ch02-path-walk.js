@@ -39,10 +39,11 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
 .section('把「不存在」也記下來', {
   goal: '重複查不存在的檔名，不再問檔案系統。',
   problem: '程式找設定檔或函式庫時，會沿著一串目錄試很多個不存在的名字。快取只記「存在」的話，每次失敗都要問一次磁碟。' })
-.p('dentry 的 <code>d_inode</code> 可以是 <code>NULL</code>。這種叫 <b>negative dentry</b>：名字查過了，裡面沒有東西。走到它時直接回 <code>-ENOENT</code>：')
+.p('dentry 的 <code>d_inode</code> 可以是 <code>NULL</code>。這種叫 <b>negative dentry</b>：名字查過了，裡面沒有東西。走到它時直接回 <code>-ENOENT</code>。')
+.p('下面程式碼的 <code>nd</code>（<code>struct nameidata</code>）是這趟走訪的隨身筆記，記著目前走到哪裡。<code>LOOKUP_RCU</code>、<code>next_seq</code> 和 <code>-ECHILD</code> 後面兩節才講。這裡先只看 <code>!inode</code> 回 <code>-ENOENT</code> 那兩行：')
 .code({ file: N, fn: 'static __always_inline const char *step_into(struct nameidata *nd, int flags,', title: 'step_into()（快路徑）',
   focus: { rcu: 'if (likely((nd->flags & LOOKUP_RCU) &&', inode: 'struct inode *inode = dentry->d_inode;', chk: 'if (read_seqcount_retry(&dentry->d_seq, nd->next_seq))', neg: 'if (unlikely(!inode))' } })
-.p('這段同時示範了下一節的手法：先讀 <code>d_inode</code>，再用 <code>d_seq</code> 確認讀的期間沒人改過它，最後才判斷是不是 <code>NULL</code>。順序不能反過來。')
+.p('其餘幾行是下一節的手法，先有個印象：先讀 <code>d_inode</code>，再用 <code>d_seq</code> 確認讀的期間沒人改過它，最後才判斷是不是 <code>NULL</code>。順序不能反過來。')
 .fig({ type: 'struct', id: 'neg', name: '同一個 struct dentry 的兩種狀態', fields: [
   { id: 'n1', name: 'd_name', val: '"data" / "nothing"' }, { id: 'n2', name: 'd_inode', val: '指向 inode / NULL', note: 'NULL 就是 negative', cls: 'hot' } ] })
 .aside('<p>不是每個檔案系統都想留 negative dentry。ramfs 這類用 <code>simple_lookup()</code> 的，會設 <code>DCACHE_DONTCACHE</code>：名字本來就全在記憶體裡，留著只是浪費。所以在 initramfs 裡量查不到的行為，和在 ext4 上量到的不一樣。</p>', { kind: 'deep' })
@@ -57,6 +58,7 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
   from: 'hlist_bl_for_each_entry_rcu(dentry, node, b, d_hash) {', to: 'return dentry;',
   focus: { s: 'seq = raw_seqcount_begin(&dentry->d_seq);', p: 'if (dentry->d_parent != parent)', o: '*seqp = seq;' } })
 .p('注意沒有 <code>spin_lock</code>，也沒有 <code>count++</code>。回傳 dentry 的同時回傳序號。呼叫端用完資料後，必須用 <code>read_seqcount_retry()</code> 驗證序號。')
+.p('走一步的順序固定：<b>查到 → 記下序號 → 讀欄位 → 重驗序號 → 才前進</b>。前兩項是上面的 <code>__d_lookup_rcu()</code>，序號在比對父目錄和名字之前就取好，所以比對的結果也受保護。後三項是上一節的 <code>step_into()</code>：讀 <code>d_inode</code>，重驗，最後才把 <code>nd-&gt;path</code> 移到新的 dentry。', { cite: [N, '/* nd->path.mnt remains unchanged as no mount point was crossed */'] })
 .p('這叫 <b>RCU-walk</b>。上一節那種拿鎖加 count 的叫 <b>ref-walk</b>。')
 .p('4 顆 CPU 同時開 <code>/usr/lib</code> 下四個不同的檔案。比較兩邊上面三層，也就是大家都要經過的目錄：')
 .fig({ type: 'tree', id: 'hot', title: '大家都經過的目錄，有沒有人在寫', alt: '左邊 ref-walk 時四顆 CPU 都寫根目錄、usr、lib；右邊 RCU-walk 時這三層只讀，各 CPU 只寫自己那個檔案的 dentry',
@@ -70,9 +72,9 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
   { cells: ['寫共享資料', '不寫', '寫 <code>d_lockref</code>'] },
   { cells: ['可以睡眠', '不可以', '可以'] } ] })
 .p('ref-walk 放掉 <code>d_lock</code> 之後，手上的 reference 擋不住改名。要讀穩定的名字，拿 <code>d_lock</code> 或用 <code>take_dentry_name_snapshot()</code>。要擋住某目錄裡的改名，拿父目錄的 <code>i_rwsem</code>。')
-.aside('<p><code>d_seq</code> 保護的是單一 dentry 的父子關係和名字。走到 <code>..</code> 這類情況要靠全域的 <code>rename_lock</code>、掛載點靠 <code>mount_lock</code>。<code>path_init()</code> 一開始就記下這兩個序號。<code>Documentation/filesystems/path-lookup.rst</code> 有完整推導。</p>', { kind: 'deep' })
+.aside('<p><code>d_seq</code> 保護的是單一 dentry 的父子關係和名字。走 <code>..</code> 也靠它（<code>follow_dotdot_rcu()</code>）：讀出 <code>d_parent</code>，記下 parent 的 <code>d_seq</code>，再重驗原本那個 dentry 的 <code>d_seq</code>。跨掛載點時另外驗全域的 <code>mount_lock</code>。</p><p>例外是限定範圍的查找（<code>LOOKUP_IS_SCOPED</code>），也就是 <code>openat2()</code> 帶 <code>RESOLVE_BENEATH</code> 或 <code>RESOLVE_IN_ROOT</code>，路徑不准離開起點目錄。走訪途中有人改名或掛載，<code>..</code> 就可能跳到起點之上。所以每走過一次 <code>..</code>，<code>handle_dots()</code> 還會比對 <code>mount_lock</code> 和全域 <code>rename_lock</code> 的序號，變過就回 <code>-EAGAIN</code>。這兩個序號是 <code>path_init()</code> 一開始記下的。一般查找走過 <code>..</code> 時不檢查 <code>rename_lock</code>。</p><p><code>Documentation/filesystems/path-lookup.rst</code> 有完整推導。</p>', { kind: 'deep' })
 .conclude('<b>手法：讀多寫少的結構，用「RCU 保命、序號驗證」取代鎖和引用計數。</b>',
-  { proof: '開已快取的檔案時，整趟只有最後一次 <code>try_to_unlazy</code>（把結果轉成有 reference 的），中間沒有任何一次。', cite: [N, 'nd->r_seq = __read_seqcount_begin(&rename_lock.seqcount);'] })
+  { proof: '開已快取的檔案時，整趟只有最後一次 <code>try_to_unlazy</code>（把結果轉成有 reference 的），中間沒有任何一次。', cite: [[N, 'if (read_seqcount_retry(&old->d_seq, nd->seq))'], [N, 'if (__read_seqcount_retry(&rename_lock.seqcount, nd->r_seq))']] })
 
 .section('無法保證時換一套走法，而不是重來一遍', {
   goal: 'RCU-walk 碰到做不到的事時，把已經走好的部分保留下來。',
@@ -83,7 +85,7 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
 .code({ file: N, fn: 'static bool __legitimize_path(struct path *path, unsigned seq, unsigned mseq)',
   focus: { m: 'int res = __legitimize_mnt(path->mnt, mseq);', ref: 'if (unlikely(!lockref_get_not_dead(&path->dentry->d_lockref))) {', chk: 'return !read_seqcount_retry(&path->dentry->d_seq, seq);' } })
 .p('順序是「先拿 reference，再比序號」。反過來的話，比完和拿之間還可以被改掉。<code>lockref_get_not_dead()</code> 拒絕已經開始回收的 dentry。')
-.p('這個「換軌」失敗時，函式回 <code>-ECHILD</code>。途中發現序號變了，也直接回 <code>-ECHILD</code>。最外層收到它，整條路徑用 ref-walk 重走一次：')
+.p('這個「換軌」失敗時，<code>try_to_unlazy()</code> 回 <code>false</code>，由呼叫它的函式回 <code>-ECHILD</code>，例如 <code>lookup_fast()</code> 和 <code>complete_walk()</code>。途中發現序號變了，也是回 <code>-ECHILD</code>。最外層收到它，整條路徑用 ref-walk 重走一次：')
 .code({ file: N, fn: 'struct file *do_file_open(int dfd, struct filename *pathname,', focus: { a: 'filp = path_openat(&nd, op, flags | LOOKUP_RCU);', b: 'filp = path_openat(&nd, op, flags);', c: 'filp = path_openat(&nd, op, flags | LOOKUP_REVAL);' } })
 .p('三次嘗試逐步放寬：先 RCU-walk，再 ref-walk，最後 <code>LOOKUP_REVAL</code>（網路檔案系統的資料過期時，全部重新驗證）。')
 .p('用實驗的路徑看兩種結果差在哪裡。RCU-walk 走到 <code>a</code> 時，快取裡沒有：')

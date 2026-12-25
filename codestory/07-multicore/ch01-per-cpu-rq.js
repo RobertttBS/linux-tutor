@@ -1,5 +1,5 @@
 'use strict';
-const { P, series, r, CORE, SCHED } = require('./common.js');
+const { P, series, r, CORE, FAIR, SCHED } = require('./common.js');
 
 P.chapter({ series, n: 1 })
 
@@ -38,9 +38,9 @@ P.chapter({ series, n: 1 })
     { id: 'f-dl', name: 'dl', type: 'struct dl_rq', note: 'SCHED_DEADLINE' },
     { id: 'f-fs', name: 'fair_server', type: 'sched_dl_entity', note: '代表整個 fair 類的 deadline 實體，避免它被 RT 餓死', cls: 'meta' } ] })
 .p(`子佇列是值，不是指標。拿到 ${r('f-lock', 'rq 鎖')}以後，跨類別的判斷（例如「有 RT task 嗎，沒有才看 fair」）都在同一個臨界區完成。<code>fair_server</code> 是一個掛在 deadline 佇列上的實體，替 fair 類保留一段執行時間。`)
-.aside('<p>開了 <code>CONFIG_FAIR_GROUP_SCHED</code>（<code>B1</code> 有開）時，<code>cfs_rq</code> 是一棵樹狀階層：每個 cgroup 在每顆 CPU 上有自己的 <code>cfs_rq</code>。<code>rq-&gt;cfs</code> 是根。子群組的 <code>sched_entity</code> 掛在上層的 rbtree 裡。load balance 搬的永遠是 task，不是群組。</p>', { kind: 'deep' })
+.aside('<p>開了 <code>CONFIG_FAIR_GROUP_SCHED</code>（<code>B1</code> 有開）時，每個 cgroup 在每顆 CPU 上有自己的 <code>cfs_rq</code>，用來記這一組的負載和權重；<code>rq-&gt;cfs</code> 是最上層。但群組的 <code>sched_entity</code> 不進 rbtree：所有 fair task 都排在 <code>rq-&gt;cfs</code> 這一棵樹上，階層只用來折算每個 task 的有效權重 <code>h_load</code>（Ch6 第 6 回）。load balance 搬的永遠是 task，不是群組。</p>', { kind: 'deep' })
 .conclude('rq 是<b>鎖的單位</b>：鎖一條 rq，就凍住這顆 CPU 的所有排程類別。',
-  { proof: 'GDB 讀到每顆 CPU 的 <code>rq-&gt;cpu</code> 等於自己的編號，<code>rq-&gt;idle-&gt;comm</code> 是 <code>swapper/N</code>。' })
+  { proof: 'GDB 讀到每顆 CPU 的 <code>rq-&gt;cpu</code> 等於自己的編號，<code>rq-&gt;idle-&gt;comm</code> 是 <code>swapper/N</code>。群組的 entity 不進樹，由 <code>__enqueue_entity()</code> 的警告檢查。', cite: [FAIR, 'WARN_ON_ONCE(!entity_is_task(se));', 1021] })
 
 .section('讓 task 記住自己在哪顆 CPU', {
   goal: '任何人拿到一個 task，都能找到它所在的 rq；搬移時這個對應只在固定的地方改。',

@@ -61,7 +61,12 @@ P.chapter({ series, n: 3 })
 .section('把一顆 CPU 的回報傳到樹頂', {
   goal: '最後一顆 CPU 回報時，root 歸零，kthread 被叫醒。',
   problem: 'CPU 得知有新寬限期、經過 QS、回報，是三個不同時間點。回報時寬限期可能已經換了一個；舊的 QS 不能算在新的頭上。' })
-.p('CPU 在 tick 裡發現葉節點的 <code>gp_seq</code> 變了（<code>cpustart</code>），把 <code>cpu_no_qs</code> 設成「還沒過」。之後經過 QS 清旗標（<code>cpuqs</code>），下一次 <code>rcu_core()</code> 才真的回報。', { cite: [TREE, 'rdp->cpu_no_qs.b.norm = need_qs;'] })
+.p('CPU 在 tick 裡發現葉節點的 <code>gp_seq</code> 變了（<code>cpustart</code>），把 <code>cpu_no_qs</code> 設成「還沒過」。之後經過 QS 清旗標（<code>cpuqs</code>），下一次 <code>rcu_core()</code> 才真的回報。三個時刻各改不同的地方：', { cite: [[TREE, 'rdp->cpu_no_qs.b.norm = need_qs;'], [TREE, 'rcu_report_qs_rdp(rdp);']] })
+.fig({ type: 'table', id: 'three', title: '一顆 CPU 從得知到回報', cols: ['時刻', '改了什麼'], rows: [
+  { cells: ['得知新寬限期（<code>cpustart</code>）', '自己的 <code>cpu_no_qs</code> 設成 1'] },
+  { cells: ['經過 QS（<code>cpuqs</code>）', '自己的 <code>cpu_no_qs</code> 清成 0'] },
+  { cells: ['<code>rcu_core()</code> 回報', '葉節點 <code>qsmask</code> 裡自己的 bit 清成 0'] } ] })
+.p('回報的程式從葉節點開始往上爬：')
 .code({ file: TREE, fn: '__releases(rnp->lock)', near: 2374, end: 'rcu_report_qs_rsp(flags); /* releases rnp->lock. */', from: 'for (;;) {', to: 'oldmask = READ_ONCE(rnp_c->qsmask);', title: 'rcu_report_qs_rnp() 的爬樹迴圈（節錄）',
   skip: [['trace_rcu_quiescent_state_report', '!!rnp->gp_tasks);']],
   focus: { st: 'if ((!(rnp->qsmask & mask) && mask) || rnp->gp_seq != gps) {', clr: { has: 'WRITE_ONCE(rnp->qsmask, rnp->qsmask & ~mask);', refs: ['up-c1'] }, rest: { has: 'if (rnp->qsmask != 0 || rcu_preempt_blocked_readers_cgp(rnp)) {', refs: ['up-c1'] }, up: { has: 'mask = rnp->grpmask;', refs: ['up-rl'] } } })
@@ -90,7 +95,7 @@ P.chapter({ series, n: 3 })
 .p('所以多數 CPU 只碰到自己的葉節點，很少有人搶 root 的鎖。圖裡沒畫過期的回報：序號不對，或自己的 bit 已經清掉，就直接返回。')
 .p('每一步只持有一把節點鎖。父節點歸零後，<code>rcu_gp_fqs_loop()</code> 醒來，看到 root 的 <code>qsmask</code> 是 0 而且沒有被搶走的讀者，就離開迴圈去收尾。', { cite: [TREE, 'if (!READ_ONCE(rnp->qsmask) &&', 2142] })
 .p('收尾的 <code>rcu_gp_cleanup()</code> 把結束後的序號寫進每個節點，<b>最後</b>才更新 <code>rcu_state.gp_seq</code>。各 CPU 看到葉節點序號變了，就把 callback 清單往 DONE 推。', { cite: [TREE, 'rcu_seq_end(&rcu_state.gp_seq);'] })
-.aside('<p>改 RCU 本身的人要知道：<code>rcu_node</code> 的鎖用 <code>raw_spin_lock_rcu_node()</code> 拿，它在上鎖後多加一個 full memory barrier。寬限期對記憶體順序的保證，就是靠回報一路往上的「解鎖再上鎖」串起來的。不要直接對 <code>-&gt;lock</code> 用一般的 spinlock API；欄位標了 <code>__private</code> 就是為此。</p>', { kind: 'deep', title: '進階（可跳過）：鎖上附帶的 barrier' })
+.aside('<p>改 RCU 本身的人要知道：<code>rcu_node</code> 的鎖用 <code>raw_spin_lock_rcu_node()</code> 拿，它在上鎖後加 <code>smp_mb__after_unlock_lock()</code>，保證「解鎖再上鎖」這一對（同一把鎖，或同一顆 CPU 換一把鎖）等於一個 full memory barrier。arm64 的鎖不必補強，這個巨集是空的；powerpc 這類架構才展開成 <code>smp_mb()</code>。寬限期對記憶體順序的保證，就是靠回報一路往上的「解鎖再上鎖」串起來的。不要直接對 <code>-&gt;lock</code> 用一般的 spinlock API；欄位標了 <code>__private</code> 就是為此。</p>', { kind: 'deep', title: '進階（可跳過）：鎖上附帶的 barrier' })
 .conclude('<b>每個回報都帶序號快照</b>，過期就丟棄，所以慢到的回報不會污染下一個寬限期。', { proof: 'GDB 在 <code>rcu_report_qs_rnp</code> 印出三次回報（順序每次開機不同），之後三個節點的 <code>qsmask</code> 都是 <code>0x0</code>。' })
 
 .section('不叫醒正在睡的 CPU', {
@@ -133,8 +138,20 @@ P.chapter({ series, n: 3 })
   { id: 'l1', cells: ['<code>rcu_preempt detected stalls on CPUs/tasks:</code>', '別顆 CPU 代為舉報'] },
   { id: 'l2', cells: ['<code>Tasks blocked on level-0 rcu_node (CPUs 0-1): P139</code>', 'pid 139 是被搶走過的讀者（第 4 回）'] },
   { id: 'l3', cells: ['<code>(detected by 1, t=752 jiffies, g=-367, q=7 ncpus=2)</code>', 't：寬限期已經多久（752 jiffies = 3 秒，HZ=250）；g：序號；q：排隊的 callback 數'] } ], caption: 'pid、耗時、序號和 callback 數每次開機不同。' })
-.p('排查順序：先看點名的是 CPU 還是 task。是 CPU：看它的 stack，找沒有出口的迴圈、關中斷、關搶佔。是 task：它在臨界區裡被擋住或一直搶不到 CPU。<b>把警告的逾時調大不是修法。</b>', { cite: ['Documentation/RCU/stallwarn.rst', 'A CPU looping with interrupts disabled.', 22] })
-.aside('<p>逾時在 <code>/sys/module/rcupdate/parameters/rcu_cpu_stall_timeout</code>，開發時調小可以早點抓到。長迴圈本身的修法是在迴圈裡 <code>cond_resched()</code>，或把臨界區切成多段、每段重新查找。</p>', { kind: 'deep', title: '進階（可跳過）：調整與修法' })
+.p('排查順序：先看點名的是 CPU 還是 task。是 CPU：看它的 stack，找臨界區裡的長迴圈，或關中斷、關搶佔、關 softirq 太久的區段。是 task：它在臨界區裡被擋住或一直搶不到 CPU。<b>把警告的逾時調大不是修法。</b>', { cite: ['Documentation/RCU/stallwarn.rst', 'A CPU looping with interrupts disabled.', 22] })
+.p('什麼狀態會擋住寬限期，要看 kernel 能不能搶佔。B1 可以。7.4 的 arm64 選不到非搶佔式（Ch6 第 5 回），右欄在其他架構或舊版才會遇到。', { cite: ['kernel/Kconfig.preempt', 'depends on ARCH_NO_PREEMPT'] })
+.fig({ type: 'table', id: 'block', title: '什麼會擋住寬限期', cols: ['狀態', 'B1（可搶佔）', '非搶佔式'], rows: [
+  { cells: ['在讀端臨界區裡跑很久', '會', '會'] },
+  { cells: ['關中斷、關搶佔或關 softirq 很久', '會', '會'] },
+  { cells: ['讀者在臨界區裡被搶走，還沒回來', '會（第 4 回）', '不會發生，臨界區裡不能搶佔'] },
+  { cells: ['臨界區外、什麼都沒關的長迴圈', '<b>不會</b>，tick 記成 QS', '<b>會</b>，直到它讓出 CPU 或呼叫 <code>cond_resched()</code>'] },
+  { cells: ['跑使用者程式，或 idle', '不會', '不會'] } ],
+  caption: '非搶佔式指沒開 <code>CONFIG_PREEMPTION</code>。如果除錯選項另外開了 <code>CONFIG_PREEMPT_COUNT</code>，tick 認得出第四列，也不會擋。B1 的第一列（本回）和第三列（第 4 回）有實測，其他格依原始碼和 <code>Documentation/RCU</code> 整理。' })
+.p('差別在 tick 看得到什麼。B1 的讀者會留下巢狀計數，tick 分得出這裡是不是臨界區。非搶佔式的讀者不留記號，tick 只在使用者程式和 idle 裡記 QS。', { cite: [
+  ['Documentation/RCU/stallwarn.rst', 'A CPU looping in an RCU read-side critical section.'], ['Documentation/RCU/stallwarn.rst', 'A CPU looping with preemption disabled.', 24], ['Documentation/RCU/stallwarn.rst', 'A CPU looping with bottom halves disabled.', 26],
+  ['Documentation/RCU/stallwarn.rst', 'For !CONFIG_PREEMPTION kernels, a CPU looping anywhere in the'], [PLUG, '(preempt_count() & (PREEMPT_MASK | SOFTIRQ_MASK))) {', 840], [PLUG, 'if (user || rcu_is_cpu_rrupt_from_idle() ||', 1092],
+  [PLUG, 'non-preemptible kernels, there can be no context switches within RCU'], ['kernel/sched/core.c', 'RCU readers leave no in-memory hints, which means that CPU-bound']] })
+.aside('<p>逾時在 <code>/sys/module/rcupdate/parameters/rcu_cpu_stall_timeout</code>，開發時調小可以早點抓到。</p><p>修法看是什麼擋住寬限期。讀者在臨界區裡跑太久：把臨界區切成多段，每段重新查找。關中斷、關搶佔或關 softirq 太久：縮短那一段。</p><p>舊文章常說在迴圈裡加 <code>cond_resched()</code>。它只幫得上非搶佔式 kernel 裡、臨界區外的長迴圈。在 B1 上它只剩除錯檢查，不讓出 CPU，也不回報 QS（Ch6 第 5 回）。不管哪一種 kernel，都不要在臨界區裡呼叫它。</p>', { kind: 'deep', title: '進階（可跳過）：調整與修法' })
 .conclude('<b>樹同時是除錯索引</b>：沒清的 bit 和 <code>blkd_tasks</code> 直接點名元兇。', { proof: '<code>mode=stall</code> 實際印出上表三行，<code>synchronize_rcu</code> 在讀者放手後才返回（<code>after 5106 ms</code>）。' })
 
 .verify('<p>跑 <code>apps/ch10-lab/lab.sh b1</code>。<code>mode=gp hold_ms=40</code> 之後列出 <code>rcu_grace_period</code> 和 <code>rcu_quiescent_state_report</code> 事件。一個寬限期（<code>-779</code>）長這樣（節錄）：</p><pre>rcu_preempt-16  rcu_grace_period: rcu_preempt -779 start\nrcu_preempt-16  rcu_grace_period: rcu_preempt -779 cpuqs\nrcu_preempt-16  rcu_quiescent_state_report: rcu_preempt -779 2&gt;1 0 0 1 0\nrcu_preempt-16  rcu_grace_period: rcu_preempt -779 fqswait\ndmesg-87        rcu_grace_period: rcu_preempt -779 cpustart\ndmesg-87        rcu_grace_period: rcu_preempt -779 cpuqs\ndmesg-87        rcu_quiescent_state_report: rcu_preempt -779 1&gt;0 0 0 1 0\nrcu_preempt-16  rcu_grace_period: rcu_preempt -779 end</pre><p>回報那行的格式是「清掉的 mask &gt; 剩下的 qsmask、層、CPU 範圍、有沒有擋路的 task」。2 顆 CPU 只有一個節點：CPU1 上的 kthread 清掉 <code>0x2</code>，剩 <code>0x1</code>；CPU0 清掉後剩 0，接著 <code>end</code>。序號、行程名和交錯順序每次不同。</p>')

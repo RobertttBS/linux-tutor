@@ -172,12 +172,12 @@
         "a": "四個。收和送各要兩個方向：交出空 buffer（fill）、拿回收到的（rx）、交出要送的（tx）、拿回送完的（completion）。每個 ring 只有一個生產者和一個消費者。"
       },
       "status": "written",
-      "minutes": 15,
+      "minutes": 16,
       "conclusions": [
         "buffer 的所有權跟著 descriptor 走：放進 fill 或 TX 之後，使用者空間不該再碰，直到它從 RX 或 CQ 回來。",
         "手法：單生產者單消費者 ring 加 acquire/release，再把兩端索引分到不同 cache line。",
         "一個（裝置、佇列）對一組 fill/completion ring。多佇列就各開 socket。",
-        "copy 模式是「一次複製、批次公布」。fill ring 供不上時靜默丟包，只有 XDP_STATISTICS 看得到。",
+        "copy 模式是「一次複製、批次公布」。fill ring 供不上時就丟包，不會通知 user。查法有三個：socket 的 XDP_STATISTICS、tracepoint xdp_redirect_err，以及 virtio_net 的 xdp_drops（ethtool -S，也算進其他原因的丟棄）。",
         "手法：先預留完成通知的位置再開始工作，背壓自動傳回生產者。"
       ]
     },
@@ -212,7 +212,7 @@
         "a": "不共用。zero-copy 時另開一個 xskrq 和 xsksq，在同一個 NAPI 裡一起輪詢。"
       },
       "status": "written",
-      "minutes": 15,
+      "minutes": 16,
       "conclusions": [
         "手法：多個完成佇列共用一個事件佇列，中斷裡只做分派。",
         "budget 只算 RX；TX 和 XDP 完成的回收不佔，但能讓 poll 回報「還很忙」。",
@@ -226,6 +226,6 @@
   "lab": {
     "title": "不把 frame 還回 fill ring 會怎樣",
     "html": "<p><code>apps/ch20-lab/xsklab.c</code> 的 RX 端每收一個 reply，就把那塊 chunk 放回 fill ring。總共送 40 個 ARP request，RX 用的 chunk 有 16 塊。先猜：拿掉「放回去」那一步，會收到幾個？<code>XDP_STATISTICS</code> 的哪個欄位會增加？</p><pre>apps/ch20-lab/build.sh\napps/ch20-lab/run.sh copy\napps/ch20-lab/run.sh norefill</pre><p>VM 缺工具時先裝：<code>sudo apt-get install -y clang libbpf-dev libelf-dev zlib1g-dev libzstd-dev</code>。</p><p>想再多試一組：<code>apps/ch20-lab/run.sh zc</code> 和 <code>apps/ch20-lab/run.sh zc iommu</code>，比較兩次的 errno。</p>",
-    "answer": "<pre>ch20 送 40 收 40  rx_dropped=0 rx_ring_full=0 fill_ring_empty=0\nch20 送 40 收 16（不補 fill ring）  rx_dropped=24 rx_ring_full=0 fill_ring_empty=24</pre><p>16 塊 chunk 用完後，kernel 拿不到地方放資料。之後的 24 個 reply 被丟掉，<code>rx_dropped</code> 和 <code>rx_fill_ring_empty_descs</code> 各加 24。沒有任何系統呼叫回報錯誤，只能靠統計看出來。</p>"
+    "answer": "<pre>ch20 送 40 收 40  rx_dropped=0 rx_ring_full=0 fill_ring_empty=0\nch20 送 40 收 16（不補 fill ring）  rx_dropped=24 rx_ring_full=0 fill_ring_empty=24</pre><p>16 塊 chunk 用完後，kernel 拿不到地方放資料。之後的 24 個 reply 被丟掉，<code>rx_dropped</code> 和 <code>rx_fill_ring_empty_descs</code> 各加 24。沒有任何系統呼叫回報錯誤，要靠統計或 tracepoint（第 4 回）看出來。</p>"
   }
 }

@@ -54,9 +54,11 @@ P.chapter({ series, n: 5 })
 .section('讓初始化依相依順序分批執行', {
   goal: '需要別人的子系統一定在別人之後初始化。',
   problem: '一張表解決了「找得到」，沒解決順序。driver 要先有匯流排，匯流排要先有 kernel 子系統。同時，有些事必須在其他 CPU 醒來之前做完。' })
-.p('順序用<b>層級</b>表示。層級越前越早跑。同一層裡只由連結順序決定。',
-  { cite: ['Documentation/kbuild/makefiles.rst', 'Link order is significant, because certain functions'] })
+.p('順序用<b>層級</b>表示。層級越前越早跑。同一層再分兩段：一般項目先跑，名字帶 <code>_sync</code> 的最後跑。每一段裡才由連結順序決定。',
+  { cite: [['include/asm-generic/vmlinux.lds.h', 'KEEP(*(.initcall##level##s.init))'], ['Documentation/kbuild/makefiles.rst', 'Link order is significant, because certain functions']] })
 .code({ file: INIT, fn: '#define early_initcall(fn)		__define_initcall(fn, early)', from: '#define early_initcall(fn)		__define_initcall(fn, early)', to: '#define late_initcall_sync(fn)		__define_initcall(fn, 7s)', end: '#define late_initcall_sync(fn)', focus: { c: '#define core_initcall(fn)		__define_initcall(fn, 1)', d: '#define device_initcall(fn)		__define_initcall(fn, 6)', r: '#define rootfs_initcall(fn)		__define_initcall(fn, rootfs)' }, title: 'initcall 層級' })
+.p('例如序列埠的 PL011 driver 用 <code>arch_initcall</code> 登記，依 device tree 建立裝置的函式用 <code>arch_initcall_sync</code>。所以裝置出現時，driver 已經登記好。',
+  { cite: [['drivers/tty/serial/amba-pl011.c', 'arch_initcall(pl011_init);'], ['drivers/of/platform.c', 'arch_initcall_sync(of_platform_default_populate_init);']] })
 .p('內建 driver 的 <code>module_init()</code> 就是 <code>device_initcall()</code>。',
   { cite: ['include/linux/module.h', '#define module_init(x)', 89] })
 .p('<code>early</code> 層單獨在其他 CPU 啟動前跑。其餘層在 <code>do_basic_setup()</code>：')
@@ -68,7 +70,7 @@ P.chapter({ series, n: 5 })
     { id: 'o-rest', label: 'pure → late', sub: 'do_basic_setup', kind: 'code', col: 3, row: 1 } ],
   edges: [ { from: 'o-early', to: 'o-smp', kind: 'pass' }, { from: 'o-smp', to: 'o-rest', kind: 'pass' } ] })
 .aside('<p><b>層級表裡沒有 <code>rootfs</code>。</b><code>initcall_levels[]</code> 只有 <code>0</code> 到 <code>7</code> 的起點。<code>rootfs</code> 那一段夾在 <code>fs</code> 和 <code>device</code> 中間，所以它跟著 <code>fs</code> 層一起跑。<code>initcall_debug</code> 裡 <code>fs</code> 層有 67 個呼叫，就是 66 + 1。</p>', { kind: 'deep' })
-.aside('<p><b>寫 driver 時不要靠層級解決 driver 之間的相依。</b>probe 時缺依賴就回傳 <code>-EPROBE_DEFER</code>，driver core 之後會再試。initcall 層級留給子系統本身。</p>', { kind: 'warn' })
+.aside('<p><b>寫 driver 時不要靠層級解決 driver 之間的相依。</b>probe（driver 接手一個裝置時的初始化函式）裡缺依賴就回傳 <code>-EPROBE_DEFER</code>，driver core 之後會再試。initcall 層級留給子系統本身。</p>', { kind: 'warn' })
 .conclude('<b>手法：用少數幾個有名字的階段表達順序</b>，不維護完整的相依圖。',
   { proof: '<code>initcall_debug</code> 依序印出 <code>early</code>、<code>pure</code>、<code>core</code>、<code>postcore</code>、<code>arch</code>、<code>subsys</code>、<code>fs</code>、<code>device</code>、<code>late</code>；<code>Bringing up secondary CPUs</code> 出現在 <code>early</code> 之後、<code>pure</code> 之前。', cite: ['Documentation/driver-api/driver-model/driver.rst', '-EPROBE_DEFER if the driver depends on'] })
 
@@ -100,11 +102,13 @@ P.chapter({ series, n: 5 })
   skip: [['* We try each of these until one succeeds.', 'trying to recover a really broken machine.']],
   focus: { rd: 'ret = run_init_process(ramdisk_execute_command);', ex: 'panic("Requested init %s failed (error %d).",', df: 'ret = run_init_process(CONFIG_DEFAULT_INIT);', s: 'if (!try_to_run_init_process("/sbin/init") ||', p: 'panic("No working init found.  Try passing init= option to kernel. "' } })
 .fig({ type: 'table', id: 'ord', cols: ['順序', '來源', '失敗時'], rows: [
-    { cells: ['1', '<code>rdinit=</code>，預設 <code>/init</code>（initramfs）', '印錯誤，往下試'] },
+    { cells: ['1', '<code>rdinit=</code>，預設 <code>/init</code>（initramfs）', '分兩種，見下段'] },
     { cells: ['2', '<code>init=</code> 參數', '<b>直接 panic</b>，不往下試'] },
     { cells: ['3', '<code>CONFIG_DEFAULT_INIT</code>（<code>B1</code> 是空字串）', '印錯誤，往下試'] },
-    { cells: ['4', '<code>/sbin/init</code>、<code>/etc/init</code>、<code>/bin/init</code>、<code>/bin/sh</code>', '全部失敗就 panic'] } ],
+    { cells: ['4', '<code>/sbin/init</code>、<code>/etc/init</code>、<br><code>/bin/init</code>、<code>/bin/sh</code>', '全部失敗就 panic'] } ],
   caption: '任何一個成功就停。' })
+.p('第 1 列有兩種失敗。檔案不存在或不能執行時，更早的 <code>kernel_init_freeable()</code> 就跳過它，改去掛載 root 檔案系統。所以忘了放 <code>/init</code> 時，log 裡不會有 <code>Failed to execute /init</code>。檔案在但執行失敗，才會印這一行，再往下試。',
+  { cite: [[MAIN, 'ramdisk_command_access = init_eaccess(ramdisk_execute_command);'], [MAIN, 'pr_err("Failed to execute %s (error %d)\\n",']] })
 .p('<code>run_init_process()</code> 呼叫 <code>kernel_execve()</code>。execve 成功時，它把新的 PC 和 PSTATE（EL0）寫進這個 task kernel stack 頂端的 <code>pt_regs</code>，然後<b>照常返回</b>。',
   { cite: [['arch/arm64/include/asm/processor.h', 'start_thread_common(regs, pc, PSR_MODE_EL0t);'], ['fs/exec.c', 'if (WARN_ON_ONCE(current->flags & PF_KTHREAD))']] })
 .p('返回的地方是第一次被排到時走的 <code>ret_from_fork</code>。它呼叫完函式後接著走一般的「回到 user」路徑：')
@@ -154,7 +158,7 @@ P.chapter({ series, n: 5 })
 .p('execve 填的進入點不一定是 <code>/init</code> 自己的。本教材的 <code>/init</code> 是腳本，進入點是直譯器 <code>/bin/sh</code> 的；動態連結的程式則先進動態連結器。')
 .aside('<p>PID 1 沒有 <code>PF_KTHREAD</code>（上回），所以能通過 <code>kernel_execve</code> 開頭的檢查。kernel thread 走同一個 <code>ret_from_fork</code>，但它們的函式通常是無窮迴圈，不會走到後面。</p>', { kind: 'deep' })
 .conclude('<b>手法：讓第一次進 user 和平常返回 user 走同一條路</b>，不寫特例。',
-  { proof: '<code>free_initmem</code> 之後，PID 1 停在 <code>kernel_execve</code>（usermode helper 的呼叫不算）：<code>/init</code>、<code>pid=1</code>、<code>comm=swapper/0</code>、<code>system_state=3</code>（<code>SYSTEM_RUNNING</code>）。開機後 <code>/proc/1/comm</code> 是 <code>init</code>，<code>PPid: 0</code>。' })
+  { proof: '<code>free_initmem</code> 之後，PID 1 停在 <code>kernel_execve</code>（不算 usermode helper，也就是 kernel 自己啟動的使用者程式）：<code>/init</code>、<code>pid=1</code>、<code>comm=swapper/0</code>、<code>system_state=3</code>（<code>SYSTEM_RUNNING</code>）。開機後 <code>/proc/1/comm</code> 是 <code>init</code>，<code>PPid: 0</code>。' })
 
 .verify('<p><code>verify/run.sh ch03-initcall-b1</code>：</p><pre>ch03 early=42 pure=9 core=162 postcore=58 arch=140 subsys=212 fs=66 rootfs=1 device=1164 late=109\nch03 first early initcall addr=0xffff800082433f20\nch03 free_initmem: pid=1 system_state=2 init_size=4416K\nch03 __init addresses: start_kernel=1 kernel_init=0 rest_init=0\nch03 kernel_execve(/init) pid=1 comm=swapper/0 system_state=3</pre><p>同一個 PID 1 做完收尾（<code>system_state=2</code>，<code>SYSTEM_FREEING_INITMEM</code>），再執行 <code>/init</code>。開機到此結束。</p>')
 .emit();

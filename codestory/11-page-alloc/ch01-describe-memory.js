@@ -72,6 +72,7 @@ P.chapter({ series: __dirname + '/series.json', n: 1 })
       pp: B(195, 262, 150, 44, 'page 指標', { tone: 'warn' }) },
     edges: { f: { from: 'fp', to: 'h' }, e1: { from: 't1', to: 'h' }, e2: { from: 't2', to: 'h' }, e3: { from: 't3', to: 'h', label: '指回開頭' }, p: { from: 'pp', to: 't2' } }, hot: ['f', 'p', 'e2'] })
 .p('<code>struct page *</code> 可能指到中間，要先跟著尾頁走回開頭。<code>struct folio *</code> 一定指在開頭。大塊需要的額外欄位（例如 <code>_large_mapcount</code>）借用後面尾頁的位置，所以 <code>struct folio</code> 鋪在 4 個 <code>struct page</code> 上。')
+.p('但 folio 有幾頁，就只能用前幾段。只有一頁的 folio 只能用第一段，後面三段是別的頁的 <code>struct page</code>，不能碰。所以讀大塊專用的欄位前，要先用 <code>folio_test_large()</code> 確認。', { cite: ['include/linux/mm.h', 'if (!folio_test_large(folio))', 3108] })
 .aside('<p>寫新程式碼時：處理 page cache 或匿名記憶體，用 folio API（<code>folio_alloc()</code>、<code>folio_put()</code>、<code>page_folio()</code>）。只需要一塊裸記憶體的 driver 用 <code>alloc_pages()</code> 就好。</p>', { kind: 'deep' })
 .conclude('<b>手法：把「呼叫端保證過的事」寫進型別</b>，讓編譯器代替註解和執行期檢查。',
   { proof: 'B1 上 <code>sizeof(struct folio)=256</code>，剛好 4 個 <code>struct page</code>；它不另外配置。', cite: ['include/linux/mm_types.h', 'A folio is a physically, virtually and logically contiguous set'] })

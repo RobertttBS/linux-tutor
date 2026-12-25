@@ -41,7 +41,7 @@ chapter(6)
 .p('下圖看一個 11 bytes 的檔案怎麼從 lower 到 upper。注意應用程式什麼時候才拿到 fd：')
 .fig({ type: 'anim', id: 'cu', title: '為了寫而開檔，整個檔案就先複製好',
   alt: '應用程式以寫入方式開啟只在 lower 的檔案。kernel 在 workdir 建沒有名字的暫存檔，複製內容和屬性，再一次接到 upper，最後才讓 open 成功',
-  width: 390, height: 262, legend: '畫一般檔、upper 支援 O_TMPFILE 的情形。程式碼節錄自 ovl_copy_up_tmpfile()，沒開 metacopy。程式裡的 temp 是那個暫存檔，upper 是上層的「a」這個名字。第一步是起點，最後一步在 ovl_open()，所以都沒有亮行。',
+  width: 390, height: 262, legend: '畫一般檔、upper 支援 O_TMPFILE 的情形。程式碼節錄自 ovl_copy_up_tmpfile()，沒開 metacopy。開檔帶 O_TRUNC 時（例如 echo x > a），大小先當成 0，不複製舊內容。程式裡的 temp 是那個暫存檔，upper 是上層的「a」這個名字。第一步是起點，最後一步在 ovl_open()，所以都沒有亮行。',
   code: { cite: OVC, lines: [
     'tmpfile = ovl_do_tmpfile(ofs, …);', 'if (!c->metacopy && c->stat.size) {', '    err = ovl_copy_up_file(ofs, …);', '    if (err)', '        goto out_fput;', '}',
     'err = ovl_copy_up_metadata(c, temp);', 'if (err)', '    goto out;', 'if (!IS_ERR(upper)) {', '    err = ovl_do_link(ofs, temp, …);', '}'],
@@ -59,7 +59,8 @@ chapter(6)
     { say: '再抄擁有者、權限和延伸屬性。這時別人查 a，看到的仍是 lower 那份。', line: 6, hide: ['cp'], set: { tmp: { sub: '加上屬性' } }, hot: ['tmp'] },
     { say: '在 upper 替它接上名字 a。這一步是一次完成的，別人不會看到半成品。', line: 10, show: ['ua', 'ln'], hot: ['ua', 'ln'] },
     { say: '接好後，open 才打開 upper 的 a，應用程式拿到 fd。lower 的 a 沒有變。', hide: ['tmp', 'ln'], show: ['op'], set: { app: { sub: '拿到 fd' } }, hot: ['op', 'ua'] } ] })
-.p('先在別處做好，再一次接到定位，別的行程不會看到寫一半的檔案。一般檔在 upper 支援 <code>O_TMPFILE</code> 時（例如 ext4、xfs、tmpfs）用硬連結接上，其他情形用 rename。代價是<b>改 1 byte 也可能複製整個大檔</b>（有 <code>metacopy</code> 選項時，只改屬性可以不複製資料）。底層操作用<b>掛載者</b>的 cred（<code>with_ovl_creds</code>），不是呼叫者的。')
+.p('先在別處做好，再一次接到定位，別的行程不會看到寫一半的檔案。一般檔在 upper 支援 <code>O_TMPFILE</code> 時（例如 ext4、xfs、tmpfs）用硬連結接上，其他情形用 rename。代價是<b>改 1 byte 也可能複製整個大檔</b>。開檔帶 <code>O_TRUNC</code> 時不複製舊內容，反正要丟掉。有 <code>metacopy</code> 選項時，只改屬性也不複製資料。底層操作用<b>掛載者</b>的 cred（<code>with_ovl_creds</code>），不是呼叫者的。',
+  { cite: [OVC, '/* maybe truncate regular file. this has no effect on dirs */'] })
 .aside('<p>複製之前就開好的唯讀 fd，之後 <code>read()</code> 會改讀 upper，看得到新內容。但用這個 fd 做的 <code>mmap</code> 仍對應 lower 的舊檔，看不到之後的修改。文件的「Non-standard behavior」一節列出跟 POSIX 不同的地方。資料庫這類頻繁寫大檔的東西應該放在 volume，不放在 overlay 上層。</p>', { kind: 'note' })
 .conclude('<b>手法：copy-on-write 的單位和時機是設計選擇</b>：這裡以檔案為單位、在 open 時做。', { proof: '<code>rootfs</code> 項目：<code>O_RDONLY</code> 後 <code>upper/a: (none)</code>；<code>O_WRONLY</code> 後、還沒寫任何 byte，<code>upper/a</code> 已是 11 bytes 的一般檔。<code>verify/ch23-ovl-b3</code>：<code>ovl_copy_up_one ← ovl_copy_up_flags ← ovl_maybe_copy_up ← ovl_open</code>。', cite: [OVC, 'int ovl_maybe_copy_up(struct dentry *dentry, int flags)'] })
 
@@ -118,9 +119,10 @@ chapter(6)
   focus: { a: 'memcg = current->active_memcg;', o: 'objcg = READ_ONCE(current->objcg);', irq: 'memcg = this_cpu_read(int_active_memcg);' } })
 .p('中斷裡沒有「目前的行程」可言，所以只認顯式設定的 <code>int_active_memcg</code>，否則記給 root。')
 .fig({ type: 'table', id: 'who', title: '誰在配置、預設記給誰', cols: ['情境', '預設', '要做什麼'], rows: [
-  { cells: ['系統呼叫、缺頁', '呼叫者的 memcg', '帶 <code>__GFP_ACCOUNT</code> 即可'] },
-  { cells: ['workqueue、kthread', 'root', '存下發起者的 memcg 引用，用 <code>set_active_memcg()</code> 包住'], cls: 'hot' },
-  { cells: ['中斷、softirq', 'root', '同上'] } ] })
+  { cells: ['系統呼叫裡配置 kernel 物件', '不記帳', '帶 <code>__GFP_ACCOUNT</code>，或用 <code>SLAB_ACCOUNT</code> 的 cache，就記給呼叫者的 memcg'] },
+  { cells: ['使用者缺頁拿到的頁', '這個 <code>mm</code> 所屬的 memcg', '不看 <code>__GFP_ACCOUNT</code>；缺頁路徑自己呼叫 <code>mem_cgroup_charge()</code>'] },
+  { cells: ['workqueue、kthread 替人配置', '帶了旗標也記給 root', '存下發起者的 memcg 引用，用 <code>set_active_memcg()</code> 包住'], cls: 'hot' },
+  { cells: ['中斷、softirq', '帶了旗標也記給 root', '同上'] } ] })
 .p('用法固定：先拿引用，<code>old = set_active_memcg(m)</code>，配置，<code>set_active_memcg(old)</code>。它可以巢狀，所以一定要還原舊值。')
 .conclude('<b>手法：用範圍（scope）暫時指定「代表誰」</b>，不用在每個配置函式加參數。', { proof: '未確認：寫一個 module 在 workqueue 裡配 8 MiB <code>GFP_KERNEL_ACCOUNT</code>，比較有無 <code>set_active_memcg()</code> 時發起者 cgroup 的 <code>memory.stat</code>。', cite: ['include/linux/sched/mm.h', '__GFP_ACCOUNT allocations till the end of the scope will be charged to the'] })
 

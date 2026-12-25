@@ -72,7 +72,13 @@ P.chapter({ series: C.series, n: 5 })
 .p('記下來的線屬於類別，全系統共用，放鎖或換 thread 都不會消失。所以兩條路徑不必同時跑，各走過一次就夠。回報發生在真的去拿 A 之前，印完之後程式照樣往下拿鎖。')
 .p('實驗 module 在<b>同一個 thread</b>先走 A→B，放掉，再走 B→A。報告的重點段落：')
 .p('<pre>WARNING: possible circular locking dependency detected\ninsmod/77 is trying to acquire lock:\n... (lock_a){+.+.}-{4:4}, at: path_ba+0x3c/0x70 [ld]\nbut task is already holding lock:\n... (lock_b){+.+.}-{4:4}, at: path_ba+0x30/0x70 [ld]\nwhich lock already depends on the new lock.\n\n       CPU0                    CPU1\n       ----                    ----\n  lock(lock_b);\n                               lock(lock_a);\n                               lock(lock_b);\n  lock(lock_a);\n\n *** DEADLOCK ***\n\nch09 lockdep path_ba done</pre>')
-.p('讀法：先看「trying to acquire」和「already holding」，這是你現在犯的事。接著的 dependency chain 列出<b>以前</b>是誰建立了反方向的邊（stack 裡有 <code>path_ab</code>）。CPU0/CPU1 表是它幫你構造的觸發情境。最後一行證明程式沒有卡住。')
+.p('每把鎖印一行。以 <code>(lock_a){+.+.}-{4:4}, at: path_ba+0x3c/0x70 [ld]</code> 為例：', { cite: [LD, 'printk(KERN_CONT "){%s}-{%d:%d}", usage,'] })
+.fig({ type: 'table', id: 'line', cols: ['欄位', '意思'], rows: [
+    { cells: ['<code>(lock_a)</code>', '鎖類別的名字'] },
+    { cells: ['<code>{+.+.}</code>', '以前在什麼中斷狀態下拿過它。四格的意思見第 3 節'] },
+    { cells: ['<code>{4:4}</code>', '鎖的等級，4 是會睡的鎖。第 6 回第 4 節講'] },
+    { cells: ['<code>at: path_ba+0x3c/0x70 [ld]</code>', '在哪裡拿的：函式、位移、函式長度、module'] } ] })
+.p('整份的讀法：先看「trying to acquire」和「already holding」，這是你現在犯的事。接著的 dependency chain 列出<b>以前</b>是誰建立了反方向的邊（stack 裡有 <code>path_ab</code>）。CPU0/CPU1 表是它幫你構造的觸發情境。最後一行證明程式沒有卡住。')
 .aside('<p>同一類鎖遞迴（<code>check_deadlock()</code>）是更簡單的情況：stack 裡已經有同類別就直接回報。用 <code>trylock</code> <b>新拿</b>的那把鎖不加相依邊，因為拿不到會返回，不形成等待。但已經用 <code>trylock</code> 拿在手上的鎖，之後再阻塞地拿別的鎖，邊照樣會加（<code>check_prevs_add()</code>）。</p>', { kind: 'deep' })
 .conclude('<b>手法：把「時間上的交錯」換成「圖上的環」。</b>觸發條件從極少見的交錯，變成兩條路徑各執行一次。',
   { proof: '單一 thread 跑完兩條路徑，沒有死結（印出 <code>path_ba done</code>），仍回報 circular dependency。', cite: [DOC, 'Multi-lock dependency rules:'] })
@@ -118,7 +124,8 @@ P.chapter({ series: C.series, n: 5 })
 .fig({ type: 'table', id: 'blind', cols: ['看得到', '看不到'], rows: [
     { cells: ['跑過的路徑上的鎖順序', '沒執行到的路徑（錯誤處理最常見）'] },
     { cells: ['中斷脈絡與鎖的組合', '你用 <code>trylock</code> 迴圈、bit 自旋等自製的等待'] },
-    { cells: ['類別之間的順序', '同類實例間自己定的順序（要用 subclass / nest_lock 標註）'] } ] })
+    { cells: ['類別之間的順序', '同類實例間你自己定的先後（結果會不準）'] } ] })
+.p('最後一列不是「沒有訊息」。同類的鎖巢狀拿，不標註就會被誤報成遞迴；用 <code>mutex_lock_nested()</code> 標錯層級，則誤報和漏報都可能。', { cite: [[LD, 'if (hlock_class(prev) != hlock_class(next))'], [DOC, 'you can get false positives or false negatives.']] })
 .p('第二，要主動用它。函式假設呼叫者持有某把鎖時，寫 <code>lockdep_assert_held(&amp;lock)</code>。它在一般 build 不花任何成本，在 B2 這類 build 會在違規時告警，也是給讀程式的人的文件。')
 .conclude('<b>送 patch 前用 lockdep kernel 把你改過的路徑（含錯誤路徑）跑過，並確認 <code>debug_locks</code> 還是 1。</b>',
   { proof: '每個情境跑完 <code>/proc/lockdep_stats</code> 的 <code>debug_locks</code> 由 1 變 0。' })

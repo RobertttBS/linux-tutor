@@ -75,7 +75,7 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
 .p('下圖讓三個 task 各跑一樣久，看它們的錶各走多少：')
 .fig(VT)
 .p('反過來，要讓三支錶都前進 2.5 ms，'+r('vt-c','hog-c')+' 得跑 7.6 ms，'+r('vt-a','hog-a')+' 跑 2.5 ms，'+r('vt-b','hog-b')+' 只跑 0.8 ms。數字和圖上剛好對調：圖比的是跑一樣久，這裡比的是錶走一樣多。大家的 vruntime 齊頭並進，實際時間就自然按權重分。')
-.p('<code>h_load</code> 是「折算過群組之後的權重」。task 在最上層時等於自己的權重；在 cgroup 裡時較小（第 6 回）。')
+.p('<code>h_load</code> 是「折算過群組之後的權重」。task 在最上層時等於自己的權重；在 cgroup 裡時要逐層折算，可能變小，也可能變大（第 6 回）。')
 .aside('<p><code>vruntime</code> 是 <code>u64</code>，一直加會繞回。比較一律用 <code>vruntime_cmp()</code>，它把差值轉成 <code>s64</code> 再看正負號。自己寫 <code>a-&gt;vruntime &lt; b-&gt;vruntime</code> 在繞回時會判錯。</p>', { kind: 'deep' })
 .conclude('<b>手法：把「按比例分配」換算成「讓一個數字保持一致」</b>，每個 task 只管自己的帳。',
   { proof: 'GDB 記錄：<code>hog-c</code> 跑 2.46 ms，<code>vruntime</code> 前進 0.806 ms，等於 2.46×1024/3121。' })
@@ -130,7 +130,7 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
   { proof: '<code>verify/run.sh ch06-class-b1</code>：<code>sysctl_sched_base_slice=1400000</code>。', cite: [[F, 'unsigned int sysctl_sched_base_slice'], [F, 'factor = 1 + ilog2(cpus);']] })
 
 .section('改權重時不讓任何人佔便宜', {
-  goal: 'task 的 nice 改了，它的欠帳大小不變，下一張到期日照新權重縮放。',
+  goal: 'task 的 nice 改了，它的欠帳大小不變，目前這張到期日剩下的距離立刻照新權重縮放。',
   problem: 'vruntime 和 deadline 都是「除過權重」的量。權重一變，同一個數字代表的實際時間就變了。在樹上直接改權重，累加器也會錯。' })
 .p('lag 的實際意義是 <code>w × (V − v)</code>（實際時間）。要保住它，虛擬 lag 得乘上舊權重除以新權重：')
 .code({ file: F, fn: 'rescale_entity(struct sched_entity *se, unsigned long weight, bool rel_vprot)', from: 'se->vlag = div64_long(se->vlag * old_weight, weight);', to: 'se->deadline = div64_long(se->deadline * old_weight, weight);', title: 'rescale_entity()（節錄）', skip: [['* DEADLINE', "= V  + (d - V)*w/w'"]], focus: { l: 'se->vlag = div64_long(se->vlag * old_weight, weight);', d: 'se->deadline = div64_long(se->deadline * old_weight, weight);' } })

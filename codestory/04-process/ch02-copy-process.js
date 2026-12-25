@@ -15,7 +15,7 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
 .p('整個結構先照抄，再把不能共享的欄位改掉。<code>fork()</code>、<code>clone()</code>、<code>kernel_thread()</code> 最後都走 <code>kernel_clone()</code>，它呼叫 <code>copy_process()</code>，第一步是 <code>dup_task_struct()</code>：')
 .code({ file: FORK, fn: 'static struct task_struct *dup_task_struct(', to: 'setup_thread_stack(tsk, orig);', title: 'dup_task_struct()（節錄：前半）', focus: {
     a: 'tsk = alloc_task_struct_node(node);', c: 'err = arch_dup_task_struct(tsk, orig);', s: 'err = alloc_thread_stack_node(tsk, node);' } })
-.p('arm64 的 <code>arch_dup_task_struct()</code> kernel 是一行結構指派。它在複製之前先把父行程還留在 FP/SIMD 暫存器裡的值存回記憶體，否則子行程抄到舊值：')
+.p('arm64 的 <code>arch_dup_task_struct()</code> 核心是一行結構指派。它在複製之前先把父行程還留在 FP/SIMD 暫存器裡的值存回記憶體，否則子行程抄到舊值：')
 .code({ file: PROC, fn: 'int arch_dup_task_struct(struct task_struct *dst, struct task_struct *src)', to: 'dst->thread.sve_state = NULL;', title: 'arch_dup_task_struct()（節錄：前半）', focus: {
     save: 'fpsimd_save_and_flush_current_state();', copy: '*dst = *src;', fix: 'dst->thread.sve_state = NULL;' } })
 .p('照抄之後，<code>sve_state</code> 這類指標指著父行程的緩衝區，必須清掉。<b>這是「照抄再修正」的代價：每多一個指標欄位，就要想它該不該清。</b>')
@@ -65,6 +65,7 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
   problem: '無限制的 fork 會吃光記憶體。另外，訊號如果在建立途中送到整個 process group，新的子行程可能漏收。' })
 .p('<code>copy_process()</code> 在配置任何東西之前先看訊號。有待處理的訊號就回 <code>-ERESTARTNOINTR</code>，處理完訊號後系統呼叫自動重做，user 看不到這個錯誤碼：')
 .code({ file: FORK, fn: CP, from: 'retval = -ERESTARTNOINTR;', to: 'goto fork_out;', toNear: 2148, title: 'copy_process()（節錄：訊號檢查）', focus: { r: 'retval = -ERESTARTNOINTR;', s: 'if (task_sigpending(current))' } })
+.p('這個檢查只管已經到的訊號。檢查完才送給整個 process group（或更大範圍）的，由另一份紀錄 <code>delayed</code> 接住。父行程在檢查之前就掛上它（建立 thread 時不掛），途中送來的訊號會多記一份在裡面。子行程公開時，這份紀錄變成它的待處理訊號，效果等於訊號在 fork 完成後才到。', { cite: [[FORK, 'hlist_add_head(&delayed.node, &current->signal->multiprocess);'], ['kernel/signal.c', '/* Let multiprocess signals appear after on-going forks */'], [FORK, 'p->signal->shared_pending.signal = delayed.signal;']] })
 .p('拿到憑證後檢查兩個上限：這個使用者的 <code>RLIMIT_NPROC</code>，和全系統的 <code>max_threads</code>。兩者都回 <code>-EAGAIN</code>：')
 .code({ file: FORK, fn: CP, from: 'if (is_rlimit_overlimit(task_ucounts(p), UCOUNT_RLIMIT_NPROC, rlimit(RLIMIT_NPROC))) {', to: 'goto bad_fork_cleanup_count;', toNear: 2222, title: 'copy_process()（節錄：上限）', skip: [], focus: {
     u: 'if (is_rlimit_overlimit(task_ucounts(p), UCOUNT_RLIMIT_NPROC, rlimit(RLIMIT_NPROC))) {', m: 'if (data_race(nr_threads >= max_threads))' } })

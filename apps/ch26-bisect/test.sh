@@ -22,9 +22,9 @@ if ! make -C "$kb" M="$w" KBUILD_MODPOST_WARN=1 modules >"$w/make.log" 2>&1; the
 fi
 
 MODS="$w/ringlog.ko" TEST="$guest" timeout 120 "$lt/tools/qemu.sh" b2 </dev/null >"$w/boot.log" 2>&1
-tr -d '\r' <"$w/boot.log" | grep -E 'ringlog-test|BUG:|WARNING:|Internal error'
+tr -d '\r' <"$w/boot.log" | grep -E 'ringlog-test|BUG:|WARNING:|Internal error|Kernel panic'
 [ -z "$KEEPLOG" ] || cp "$w/boot.log" "$KEEPLOG"
 
-grep -qE 'BUG:|WARNING:|Internal error' "$w/boot.log" && exit 1	# 核心自己說壞了
+grep -qE 'BUG:|WARNING:|Internal error|Kernel panic' "$w/boot.log" && exit 1	# 核心自己說壞了
 grep -q 'ringlog-test: done' "$w/boot.log" || exit 255		# 測試沒跑完，不能下判斷
 grep -q 'ringlog-test: PASS' "$w/boot.log"

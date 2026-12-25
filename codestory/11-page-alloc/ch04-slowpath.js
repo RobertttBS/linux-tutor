@@ -10,11 +10,12 @@ const B = (x, y, w, h, label, o = {}) => ({ shape: 'box', x, y, w, h, ...(label 
 const bar = (x, y, w, label, tone) => ({ shape: 'bar', x, y, w, h: 28, label, tone });
 
 P.chapter({ series: __dirname + '/series.json', n: 4 })
-.recall('上回說到，快速路徑走訪一輪 zonelist，沒有一個 zone 在 <code>low</code> 水位以上就放棄。接下來進 <code>__alloc_pages_slowpath()</code>。這裡每一步都比上一步貴。')
+.recall('上回說到，快速路徑走訪一輪 zonelist，沒有一個 zone 給得出頁就放棄。接下來進 <code>__alloc_pages_slowpath()</code>。這裡每一步都比上一步貴。')
 
 .section('先叫背景幫忙，自己再試一次', {
   goal: '最便宜的辦法是讓別人回收，呼叫端不用停下來。',
-  problem: '快速路徑失敗不代表沒記憶體了，只代表跌到 <code>low</code> 以下。如果立刻自己回收，每個呼叫者都付出幾毫秒。何況很多呼叫者根本不能睡。' })
+  problem: '快速路徑失敗不代表沒記憶體了。可能是空閒量跌到 <code>low</code> 以下，也可能是總量夠、但沒有夠大的連續塊。如果立刻自己回收，每個呼叫者都付出幾毫秒。何況很多呼叫者根本不能睡。' })
+.p('第二種情況只發生在 order 大於 0 時：總量過了水位，還要真的有一塊夠大的空塊，水位檢查才算通過。', { cite: [PA, 'For a high-order request, check at least one suitable page is free'] })
 .p('慢路徑的第一步是喚醒每個 node 的回收 thread <b>kswapd</b>，然後把水位放寬到 <code>min</code> 再試一次：')
 .code({ file: PA, fn: '__alloc_pages_slowpath(gfp_t gfp_mask, unsigned int order,', from: 'retry:\n'.trim(), to: 'goto got_pg;', title: '__alloc_pages_slowpath()（節錄：retry 開頭）',
   focus: { w: 'wake_all_kswapds(order, gfp_mask, ac);', t: 'page = get_page_from_freelist(gfp_mask, order, alloc_flags, ac);' } })

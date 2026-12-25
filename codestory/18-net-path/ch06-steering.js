@@ -27,7 +27,7 @@ P.chapter({ series, n: 6 })
 .p('<b>RPS</b>（Receive Packet Steering）是軟體版的 RSS。GRO 把封包交給協定層之前，查一下該去哪顆 CPU：')
 .code({ file: D, fn: 'void netif_receive_skb_list_internal(struct list_head *head)', from: 'if (static_branch_unlikely(&rps_needed)) {', to: '__netif_receive_skb_list(head);', title: 'netif_receive_skb_list_internal()（節錄）',
   focus: { sw: 'if (static_branch_unlikely(&rps_needed)) {', get: 'int cpu = get_rps_cpu(skb->dev, skb, &rflow);', q: 'enqueue_to_backlog(skb, cpu, &rflow->last_qtail);', rest: '__netif_receive_skb_list(head);' } })
-.p('沒人設定 RPS 時，<code>static_branch_unlikely</code> 讓這段幾乎零成本。要分的從清單拿掉、丟給別人；其他照原路走。<code>get_rps_cpu()</code> 的 kernel：')
+.p('沒人設定 RPS 時，<code>static_branch_unlikely</code> 讓這段幾乎零成本。要分的從清單拿掉、丟給別人；其他照原路走。<code>get_rps_cpu()</code> 的核心部分：')
 .code({ file: D, fn: 'static int get_rps_cpu(struct net_device *dev, struct sk_buff *skb,', from: 'hash = skb_get_hash(skb);', to: 'if (!hash)', title: 'get_rps_cpu()：算 flow hash（節錄）', focus: { h: 'hash = skb_get_hash(skb);' } })
 .code({ file: D, fn: 'static int get_rps_cpu(struct net_device *dev, struct sk_buff *skb,', from: 'if (map) {', to: 'goto done;', toNear: 5455, title: 'get_rps_cpu()：查 CPU 表（節錄）', focus: { pick: 'tcpu = map->cpus[reciprocal_scale(hash, map->len)];', on: 'if (cpu_online(tcpu)) {' } })
 .p('CPU 清單來自 <code>/sys/class/net/eth0/queues/rx-0/rps_cpus</code>（bitmap）。預設是 0，關閉。hash 優先用網卡提供的，沒有才用軟體算。')

@@ -27,6 +27,7 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
     { id: 'vfc', cells: ['<code>fc</code>', 'slab redzone'], cls: 'bad' },
     { id: 'vfb', cells: ['<code>fb</code>／<code>fa</code>', '已釋放（fa 表示還存著釋放紀錄）'], cls: 'bad' },
     { id: 'vff', cells: ['<code>ff</code>／<code>fe</code>', '已釋放的 page／大配置的 redzone'], cls: 'bad' } ] })
+.aside('<p>KASAN 另有兩種標籤模式，只支援 arm64。SW_TAGS 用在測試，記憶體負擔比 generic 小。HW_TAGS 用 CPU 的 MTE 檢查，負擔低，可以用在正式環境，但 CPU 要支援 MTE。本回的 shadow 值（<code>fc</code>、<code>fb</code>、<code>01</code>～<code>07</code>）只適用 generic 模式。見 <code>Documentation/dev-tools/kasan.rst</code>。</p>', { kind: 'deep' })
 .p('編譯器在每次讀寫前插入檢查。邏輯是這樣（1 位元組版本）：')
 .code({ file: GE, fn: 'static __always_inline bool memory_is_poisoned_1(const void *addr)', focus: { r: 's8 shadow_value = *(s8 *)kasan_mem_to_shadow(addr);', z: 'if (unlikely(shadow_value)) {', last: 'return unlikely(last_accessible_byte >= shadow_value);' } })
 .p('<code>s8</code> 是<b>有號</b>的：<code>0xfc</code> 這類毒值是負數，「位元組序號 ≥ 負數」永遠成立，所以同一個比較同時處理了「部分可用」和「完全不可用」。')
@@ -101,7 +102,7 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
 
 .section('改成抽樣，讓檢查能常開', {
   goal: '在出貨的機器上也能偶爾抓到記憶體錯誤，幾乎不影響效能。',
-  problem: 'KASAN 在每次存取都檢查，記憶體和速度的代價大，不適合放在正式環境。可是很多記憶體錯誤只在正式環境的長時間、大流量下出現。' })
+  problem: 'generic KASAN 在每次存取都檢查，記憶體和速度的代價大，不適合放在正式環境。可是很多記憶體錯誤只在正式環境的長時間、大流量下出現。' })
 .p('<code>KFENCE</code> 反過來：<b>不檢查存取</b>，只挑少數配置放進特製的 pool，用頁保護抓錯。配置路徑上的入口非常薄：')
 .code({ file: 'include/linux/kfence.h', fn: 'static __always_inline void *kfence_alloc(struct kmem_cache *s, size_t size, gfp_t flags)', focus: { k: 'if (!static_branch_likely(&kfence_allocation_key))', g: 'if (likely(atomic_read(&kfence_allocation_gate) > 0))', a: 'return __kfence_alloc(s, size, flags);' } })
 .p('<code>gate</code> 由計時器週期性打開（<code>CONFIG_KFENCE_SAMPLE_INTERVAL=100</code> 毫秒），一個週期只放行一次配置。被選中的物件獨佔一頁，兩側各有一個沒有映射的 guard page；<b>隨機靠左或靠右放</b>：')

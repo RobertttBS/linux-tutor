@@ -89,7 +89,7 @@ P.chapter({ series, n: 1 })
   ptrs: [ { id: 's-top', label: 'stack 頂端', at: 's-regs:end' }, { id: 's-sp', label: 'sp（sub 之後）', at: 's-regs' } ],
   caption: '寬度不按比例。stack 往左長。' })
 .p('偵測到溢位時，入口改用每顆 CPU 一塊的 <code>overflow_stack</code>，然後走向 panic。救不回原本的執行，但能印出有用的訊息。')
-.aside('<p><b>EL0 的入口還多兩件事。</b>第一條指令 <code>b .Lskip_tramp_vectors_cleanup</code> 直接跳過接下來的兩行。那兩行給另一張「跳板」向量表用：開了 KPTI（user 執行時不映射 kernel）的機器先進跳板，換好 page table 才跳進這裡，需要順便還原一個借用的暫存器。這台 cortex-a57 上 <code>VBAR_EL1</code> 直接指向 <code>vectors</code>，走的是跳過的路。另外，入口程式最後的 <code>.org</code> 讓組譯器在超過 128 位元組時報錯。</p>', { kind: 'deep' })
+.aside('<p><b>EL0 的入口還多兩件事。</b>第一條指令 <code>b .Lskip_tramp_vectors_cleanup</code> 直接跳過接下來的兩行。那兩行給另一張「跳板」向量表用：開了 KPTI（user 執行時不映射 kernel）的機器先進跳板，換好 page table 才跳進這裡，需要順便還原一個借用的暫存器。這台 cortex-a57 沒有啟用 KPTI：開機訊息印 65536 個 ASID，啟用時會減半（<code>arch/arm64/mm/context.c</code> 的 <code>asids_update_limit()</code>）。所以 <code>VBAR_EL1</code> 直接指向 <code>vectors</code>，走的是跳過的路。另外，入口程式最後的 <code>.org</code> 讓組譯器在超過 128 位元組時報錯。</p>', { kind: 'deep' })
 .conclude('<b>手法：用對齊把昂貴的範圍比較變成測一個 bit。</b>',
   { proof: '原始碼註解：對齊到 <code>2 * THREAD_SIZE</code> 就能用 <code>sp &amp; (1 &lt;&lt; THREAD_SHIFT)</code> 偵測溢位。向量入口的 <code>SP_EL1 % 16384 = 0</code>。', cite: ['arch/arm64/include/asm/memory.h', 'By aligning VMAP\'d stacks to 2 * THREAD_SIZE'] })
 

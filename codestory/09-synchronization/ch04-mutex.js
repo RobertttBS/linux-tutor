@@ -63,7 +63,7 @@ P.chapter({ series: C.series, n: 4 })
     b5: { shape: 'bar', x: 314, y: 218, w: 68, h: 26, label: '拿到鎖', tone: 'ok' } },
   edges: {}, hot: ['spin', 'look'] })
 .p('持有者在跑時，原地等的人在放鎖後馬上接手。持有者睡著時，不知道要等多久，等待者就讓出 CPU，代價是放鎖後還要先醒來。')
-.p('迴圈裡讀別人的 <code>task_struct</code>，那個 task 可能隨時結束。這裡靠「忙等期間關閉搶佔」擋住：它等同一段 RCU 讀端臨界區，結構不會在中途被釋放。')
+.p('迴圈裡讀別人的 <code>task_struct</code>，那個 task 可能隨時結束。這裡靠「忙等期間關閉搶佔」擋住：task 結束後，kernel 會先等所有已經關著搶佔的區段結束，才真的釋放 <code>task_struct</code>。所以結構不會在忙等中途消失。這個機制叫 RCU，下一章講。', { cite: [[M, 'disabled preemption which is equal to the RCU read-side', 396], ['kernel/exit.c', 'call_rcu(&task->rcu, delayed_put_task_struct);']] })
 .p('實測看得出兩種行為。持有者拿著鎖<b>忙等</b>、2 ms 時取樣，等待者在 CPU 上，狀態仍是 running，佇列是空的；持有者改成 <code>msleep</code>，等待者就真的睡了：')
 .p('<pre>ch09 mutex A owner running      owner=holder/0 flags=0x0 waiter: on_cpu=1 __state=0x0 queued=0\nch09 mutex B owner sleeping     owner=holder/0 flags=0x1 waiter: on_cpu=0 __state=0x2 queued=1</pre>')
 .p('<code>__state=0x2</code> 是 <code>TASK_UNINTERRUPTIBLE</code>。<code>flags=0x1</code> 是 WAITERS。')
@@ -150,10 +150,11 @@ P.chapter({ series: C.series, n: 4 })
       set: { own: { sub: '旗標：無' }, w: { sub: '拿著鎖', tone: 'ok' } } } ] })
 .p('第一次放鎖後，鎖有一段時間沒有主人，所以被搶走。第二次直接換成 waiter，中間沒有空檔。實測的 C、D 兩個時刻，旗標 0x3 是 WAITERS + HANDOFF，0x5 是 WAITERS + PICKUP：')
 .p('<pre>ch09 mutex C after stealing back    owner=holder/0 flags=0x3 waiter: on_cpu=0 __state=0x2 queued=1\nch09 mutex D right after unlock     owner=waiter/1 flags=0x5 waiter: on_cpu=0 __state=0x200 queued=1\nch09 mutex D trylock right after unlock -> 0</pre>')
+.p('D 那一行的 <code>0x200</code> 是 <code>TASK_WAKING</code>：waiter 正在被叫醒，還沒開始跑。鎖卻已經寫上它的名字。', { cite: ['include/linux/sched.h', '#define TASK_WAKING			0x00000200'] })
 .aside('<p>第一個等待者醒來後也可以忙等，而且不用排 OSQ（<code>mutex_optimistic_spin()</code> 的 <code>waiter</code> 參數非 NULL）。忙不下去時它又睡回去，所以 C 那一行的 <code>on_cpu</code> 兩種值都看過。開了 proxy execution（<code>sched_proxy_exec()</code>）時，解鎖端另有一條把鎖交給 donor 的路徑，本章不談。</p>', { kind: 'deep' })
 .conclude('<b>手法：平常允許插隊，隊首醒來搶輸一次，就切到點名交接。</b>吞吐和公平各拿一半。',
   { proof: '解鎖後立刻讀到 <code>owner=waiter/1 flags=0x5</code>，原持有者 <code>mutex_trylock()</code> 回傳 0。' })
 
-.verify('<p>跑 <code>apps/ch09-sync</code> 的 <code>test=mutex</code>（B1、<code>-smp 4</code>）：</p><pre>ch09 mutex A owner running          owner=holder/0 flags=0x0 waiter: on_cpu=1 __state=0x0 queued=0\nch09 mutex B owner sleeping         owner=holder/0 flags=0x1 waiter: on_cpu=0 __state=0x2 queued=1\nch09 mutex C after stealing back    owner=holder/0 flags=0x3 waiter: on_cpu=0 __state=0x2 queued=1\nch09 mutex D right after unlock     owner=waiter/1 flags=0x5 waiter: on_cpu=0 __state=0x200 queued=1\nch09 mutex D trylock right after unlock -&gt; 0</pre><p>A 是忙等、B 是睡眠、C 和 D 是防餓死，三條路徑和三個旗標都看到了。<code>owner</code> 和旗標每次相同；C、D 的 <code>on_cpu</code>、<code>__state</code> 每次可能不同。</p>')
+.verify('<p>跑 <code>apps/ch09-sync</code> 的 <code>test=mutex</code>（B1、<code>-smp 4</code>）：</p><pre>ch09 mutex A owner running          owner=holder/0 flags=0x0 waiter: on_cpu=1 __state=0x0 queued=0\nch09 mutex B owner sleeping         owner=holder/0 flags=0x1 waiter: on_cpu=0 __state=0x2 queued=1\nch09 mutex C after stealing back    owner=holder/0 flags=0x3 waiter: on_cpu=0 __state=0x2 queued=1\nch09 mutex D right after unlock     owner=waiter/1 flags=0x5 waiter: on_cpu=0 __state=0x200 queued=1\nch09 mutex D trylock right after unlock -&gt; 0</pre><p>A 是忙等、B 是睡眠、C 和 D 是防餓死，三條路徑和三個旗標都看到了。D 的 <code>0x200</code> 是 <code>TASK_WAKING</code>，waiter 還沒開始跑就已經是主人。<code>owner</code> 和旗標每次相同；C、D 的 <code>on_cpu</code>、<code>__state</code> 每次可能不同。</p>')
 .next('鎖做得再好，拿的順序錯了一樣死結。下回看 kernel 怎麼在死結發生之前就抓出順序錯誤。')
 .emit();

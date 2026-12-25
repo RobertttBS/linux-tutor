@@ -12,6 +12,7 @@
 ## 未確認（正文已標）
 - 回 1：XDP link 在 loader 結束後的拆除（只讀原始碼）。
 - 回 2：`bpf_xdp_adjust_head` 後用舊指標被拒、非 root 路徑、unreachable insn、`len = data_end - data` 寫法。
+- 回 3 §3.1：`x &= 8; if (x > 0)` 的分支裡，log 是否把 x 印成常數 8。用 v7.4 的 tnum、cnum、`reg_bounds_sync()` 在使用者空間算出 8，沒有跑 verifier。
 - 回 4：`infinite loop detected` 訊息、open-coded iterator 實驗。
 - 回 5：`BPF_PROBE_MEM` 的 xlated、kallsyms 裡的 `bpf_prog_<tag>_<name>`。
 - 回 6：htab `goto again` 重走、刪除後元素被重用的時序。

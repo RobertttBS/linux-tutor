@@ -64,7 +64,7 @@ P.chapter({ series, n: 6 })
 
 .section('把硬體拓撲變成幾層平衡範圍', {
   goal: '每顆 CPU 有一串由小到大的範圍，越裡面搬移越便宜。',
-  problem: '課本把所有 CPU 看成一樣。實際上，兩個 SMT thread 共用整顆核心；同 LLC 的 kernel 之間搬 task 只丟 L1/L2；跨 NUMA node 搬，之後每次記憶體存取都變遠。一個門檻套用全部，不是搬太兇就是搬不動。' })
+  problem: '課本把所有 CPU 看成一樣。實際上，兩個 SMT thread 共用整顆核心；同 LLC 的 CPU 之間搬 task 只丟 L1/L2；跨 NUMA node 搬，之後每次記憶體存取都變遠。一個門檻套用全部，不是搬太兇就是搬不動。' })
 .p('架構層提供「哪些 CPU 跟我共享什麼」，排程器照這張表一層層建 <code>sched_domain</code>：')
 .code({ file: TOPO, fn: 'static struct sched_domain_topology_level default_topology[] = {', focus: { s: 'SDTL_INIT(tl_smt_mask, cpu_smt_flags, SMT),', c: 'SDTL_INIT(tl_cls_mask, cpu_cluster_flags, CLS),', m: 'SDTL_INIT(tl_mc_mask, cpu_core_flags, MC),', p: 'SDTL_INIT(tl_pkg_mask, NULL, PKG),' } })
 .p('四層由下往上：SMT、CLS（共享 L2 或 LLC tag 的 cluster）、MC（共享 LLC）、PKG。NUMA 層另外依節點距離加上去。每層的旗標再換算成行為：')
@@ -94,7 +94,7 @@ P.chapter({ series, n: 6 })
 .p('那個 <code>-1</code> 是刻意的：避免上下層的週期成整數倍而老是撞在一起。')
 .p('<b>new idle</b>：<code>pick_task_fair()</code> 發現沒有 task 可挑時，切到 idle 之前先試著拉一個：')
 .code({ file: FAIR, fn: 'static int sched_balance_newidle(struct rq *this_rq, struct rq_flags *rf)', near: 14870, from: 'if (!get_rd_overloaded(this_rq->rd) ||', to: 'goto out;', toNear: 14920, title: 'sched_balance_newidle()（節錄）', focus: { o: 'if (!get_rd_overloaded(this_rq->rd) ||', c: 'this_rq->avg_idle < sd->max_newidle_lb_cost) {' } })
-.p('沒有任何 CPU 超載，或這顆平均閒置的時間比平衡本身的成本還短，就不做。<code>pick_task_fair()</code> 在回傳 <code>RETRY_TASK</code> 時重挑。', { cite: [FAIR, 'new_tasks = sched_balance_newidle(rq, rf);'] })
+.p('沒有任何 CPU 超載，或這顆平均閒置的時間比平衡本身的成本還短，就不做。拉到 fair task 時，<code>pick_task_fair()</code> 自己再挑一次。如果放鎖期間來了其他類別的 task，它回傳 <code>RETRY_TASK</code>，由 <code>__pick_next_task()</code> 從最高類別重新挑。', { cite: [[FAIR, 'new_tasks = sched_balance_newidle(rq, rf);'], [CORE, 'if (unlikely(p == RETRY_TASK))', 6252]] })
 .p('<b>nohz idle</b>：停了 tick 的 CPU 不會自己平衡。忙的 CPU 在 <code>nohz_balancer_kick()</code> 發現需要時，挑一顆 idle CPU 送 IPI，由它替所有停 tick 的 CPU 做。', { cite: [FAIR, 'smp_call_function_single_async(ilb_cpu, &cpu_rq(ilb_cpu)->nohz_csd);'] })
 .conclude('<b>手法：讓有空的人做事，並用自己量到的成本決定值不值得做。</b>',
   { proof: '某一次開機用 GDB 量到，第一次真正搬移時的 <code>env-&gt;idle</code> 是 2（<code>CPU_NEWLY_IDLE</code>）。' })
@@ -104,7 +104,7 @@ P.chapter({ series, n: 6 })
   problem: '8 顆 CPU 的群組，tick 到期時 8 顆都去掃全域統計、搶同一條最忙的 rq 鎖，7 份是浪費。' })
 .code({ file: FAIR, fn: 'static int should_we_balance(struct lb_env *env)', from: 'if (env->idle == CPU_NEWLY_IDLE) {', to: 'if (!idle_cpu(cpu))', title: 'should_we_balance()（節錄）',
   focus: { n: 'if (env->idle == CPU_NEWLY_IDLE) {', p: 'if (env->dst_rq->nr_running > 0 || env->dst_rq->ttwu_pending)', i: 'if (!idle_cpu(cpu))' } })
-.p('new idle 一律放行（它自己要工作），但如果已經有 task 進來就放棄，不耽誤喚醒。其他情況：group 裡第一顆 idle 的 CPU 出手，都忙就由第一顆代表。不是我就回傳 0，上層也不用看了（<code>continue_balancing = 0</code>）。', { cite: [FAIR, 'return group_balance_cpu(sg) == env->dst_cpu;'] })
+.p('new idle 一律放行（它自己要工作），但如果已經有 task 進來就放棄，不耽誤喚醒。其他情況：group 裡第一顆 idle 的 CPU 出手，都忙就由第一顆代表。有 SMT 時，比 SMT 高的層優先選整顆核心都閒的那顆。不是我就回傳 0，上層也不用看了（<code>continue_balancing = 0</code>）。', { cite: [FAIR, 'return group_balance_cpu(sg) == env->dst_cpu;'] })
 .conclude('<b>手法：用每顆 CPU 都能獨立算出同樣結果的規則選代表</b>，不需要鎖或訊息。',
   { proof: '未確認：可用 ftrace function filter 看各 CPU 進 <code>sched_balance_find_src_group</code> 的次數。' })
 
@@ -113,7 +113,8 @@ P.chapter({ series, n: 6 })
   problem: '「比較忙」有很多種：真的超載、有 task 放不進小核、affinity 造成的歪、SMT 上擠在一起。用單一個數字比，會搬錯東西。' })
 .p('每個 group 先被分類，順序就是嚴重程度：')
 .code({ file: FAIR, fn: 'group_type group_classify(unsigned int imbalance_pct,', focus: { o: 'return group_overloaded;', i: 'return group_imbalanced;', m: 'return group_misfit_task;', s: 'return group_has_spare;' } })
-.p('超載的定義不是「task 比 CPU 多」而已：還要 <code>util</code> 或 <code>runnable</code> 超過 capacity 的門檻。找到最忙的 group 和其中最忙的 rq 後，逐個檢查 task：')
+.p('超載的定義不是「task 比 CPU 多」而已：還要 <code>util</code> 或 <code>runnable</code> 超過 capacity 的門檻。分類再決定這次搬什麼單位（<code>migration_type</code>）：load、util、task 個數、放不進小核的 task，或想去某個 LLC 的 task。<code>imbalance</code> 是用這個單位算的份量，搬一個就扣一次，扣完就停。', { cite: [FAIR, 'enum migration_type {'] })
+.p('找到最忙的 group 和其中最忙的 rq 後，逐個檢查 task。節錄之前有兩個和 Ch6 有關的檢查：延後出隊的 task 只有在搬 load 時才搬；到了目標 CPU 會不合格的 task，在這一層還沒有失敗紀錄時先不搬。', { cite: [[FAIR, 'if ((p->se.sched_delayed) && (env->migration_type != migrate_load))'], [FAIR, 'task_is_ineligible_on_dst_cpu(p, env->dst_cpu))']] })
 .code({ file: FAIR, fn: 'int can_migrate_task(struct task_struct *p, struct lb_env *env)', from: 'if (kthread_is_per_cpu(p))', to: 'return 0;', toNear: 11196, title: 'can_migrate_task()（節錄：硬性限制）',
   focus: { k: 'if (kthread_is_per_cpu(p))', a: 'if (!cpumask_test_cpu(env->dst_cpu, p->cpus_ptr)) {' } })
 .code({ file: FAIR, fn: 'int can_migrate_task(struct task_struct *p, struct lb_env *env)', from: 'if (task_on_cpu(env->src_rq, p) ||', to: 'return 0;', toNear: 11270, skip: [['degrades = migrate_degrades_locality(p, env);', 'hot = degrades > 0;']], title: 'can_migrate_task()（節錄：軟性限制）',

@@ -104,7 +104,7 @@ const c = allocFq();
 if (c !== null || beforeCons !== 0 || fq.consumer !== 2) throw new Error('port mismatch');
 step('get', 'run', '快取用完', '快取空了，順便告訴 user 前兩塊拿走了。', '封包 C 到了。兩個快取相等，<code>xskq_cons_get_entries()</code> 先 release 再讀。<code>fq.consumer</code> 在批次中途變成 2。producer 仍是 2，沒有新位址。', snap(['fqr'], ['fq']), { deep: 'release 和 peek 綁在一起做：既然要碰共享 cache line，就順手公布自己的進度。' });
 stat.queue_empty_descs++; stat.rx_dropped++; page = '空';
-step('drop', 'run', '丟掉 C', '沒有空位就丟，只記在統計裡。', '<code>xsk_buff_alloc()</code> 回 NULL。<code>rx_dropped</code> 和 <code>queue_empty_descs</code> 各加一。redirect 失敗，driver 當作 <code>XDP_DROP</code> 回收頁。', snap([], ['page', 'xsk']), { ask: '程式回傳了 XDP_REDIRECT，user 為什麼沒收到 C？', answer: 'fill ring 空了。畫面上 queue_empty_descs=1。' });
+step('drop', 'run', '丟掉 C', '沒有空位就丟，不會通知 user。', '<code>xsk_buff_alloc()</code> 回 NULL。<code>rx_dropped</code> 和 <code>queue_empty_descs</code> 各加一。讀碼可知：redirect 失敗，觸發 tracepoint <code>xdp_redirect_err</code>，driver 當作 <code>XDP_DROP</code> 回收頁。', snap([], ['page', 'xsk']), { ask: '程式回傳了 XDP_REDIRECT，user 為什麼沒收到 C？', answer: 'fill ring 空了。畫面上 queue_empty_descs=1。' });
 drv = 'xdp_do_flush()';
 step('flush', 'narr', '結束 poll', '整批做完了，統一收尾。', '<code>virtnet_poll()</code> 在完成 NAPI 前呼叫 <code>xdp_do_flush()</code>，走到每個掛名的 socket。', snap([], ['drv']));
 flush(); listed = false; xsk = '已 flush'; app = '被喚醒';

@@ -18,7 +18,7 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
   goal: 'guest 收下並結束一個中斷，不必退出。',
   problem: '純軟體模擬 interrupt controller 時，guest 讀「哪個中斷」、寫「處理完了」都要 trap。一個中斷至少退出兩次。網路卡一秒幾十萬個中斷，全花在進出上。' })
 .p('GICv3 的虛擬化支援提供一組 <b>list register</b>（LR，<code>ICH_LR&lt;n&gt;_EL2</code>）。hypervisor 在 LR 裡寫好「虛擬中斷號、狀態、優先權」。guest 的 CPU interface 暫存器由硬體直接回應 LR 的內容。guest 做 acknowledge 和 EOI，硬體改 LR 的狀態，不退出。')
-.p('KVM 維護的 <b>vGIC</b> 分兩半：CPU interface 靠硬體 LR；distributor 和 redistributor（設定哪個中斷開著、送給誰）是 MMIO，由 kernel 模擬，走上回的 <code>KVM_MMIO_BUS</code>。')
+.p('KVM 維護的 <b>vGIC</b> 分兩半：CPU interface 靠硬體 LR；distributor 和 redistributor（設定哪個中斷開著、送給誰）是 MMIO，由 kernel 模擬，走第 3 回的 <code>KVM_MMIO_BUS</code>。')
 .fig({ type: 'table', id: 'split', cols: ['guest 做的事', '誰處理', '退出嗎'], rows: [
     { cells: ['設定 distributor／redistributor', 'kernel 的 vgic MMIO 模擬', '退出到 kernel'] },
     { cells: ['讀 IAR、寫 EOI', '硬體依 LR 回應', '不退出'], cls: 'ok' } ] })

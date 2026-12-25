@@ -13,7 +13,7 @@ P.chapter({ series: C.series, n: 1 })
 .section('先看到更新真的掉了', {
   goal: '親眼看到兩顆以上的 CPU 用 <code>x++</code> 改同一個變數會少算。',
   problem: '課本說 <code>x++</code> 是「讀、加、寫」三步，會交錯。這句話要看到數字才知道有多嚴重。我們讓 4 顆 CPU 各加一百萬次，用三種寫法各做一遍。' })
-.p('實驗 module 是 <code>apps/ch09-sync</code>。三種寫法的 kernel 各是一行：')
+.p('實驗 module 是 <code>apps/ch09-sync</code>。三種寫法的核心各是一行：')
 .p('<pre>WRITE_ONCE(plain, READ_ONCE(plain) + 1);            // 普通的讀、加、寫\natomic_inc(&amp;atom);                                 // atomic\nspin_lock(&amp;cnt_lock); locked_cnt++; spin_unlock(&amp;cnt_lock);   // 鎖</pre>')
 .p('<code>READ_ONCE</code>/<code>WRITE_ONCE</code> 只保證編譯器真的各做一次載入和儲存。它們<b>不</b>讓三步變成一步。執行指令與輸出：')
 .p('<pre>tools/module.sh apps/ch09-sync b1\ntools/vm.sh env MODS=apps/ch09-sync/sync.ko TEST=apps/ch09-sync/run.sh SMP=4 tools/qemu.sh b1\n\nch09 count plain=1960930 expect=4000000\nch09 count atomic=4000000 expect=4000000\nch09 count spinlock=400000 expect=400000</pre>')
@@ -107,7 +107,7 @@ P.chapter({ series: C.series, n: 1 })
 .p('<code>ihold()</code> 就用到一個有回傳值的 atomic，所以你剛剛看到的是 <code>ldaddal</code>（完整順序）：')
 .code({ file: 'fs/inode.c', fn: 'void ihold(struct inode *inode)', focus: { a: 'WARN_ON(atomic_inc_return(&inode->i_count) < 2);' } })
 .aside('<p><code>atomic_read()</code> 和 <code>atomic_set()</code> 只是普通的 <code>READ_ONCE</code>/<code>WRITE_ONCE</code>，不是 RMW。文件直接說：如果你只用這兩個，你根本不需要 <code>atomic_t</code>。</p><p>做引用計數請用 <code>refcount_t</code>，它在溢位或歸零後再加時會警告並飽和。</p><p>需要把沒有保證的操作升級時，用 <code>smp_mb__before_atomic()</code> / <code>smp_mb__after_atomic()</code>，並緊貼著那個 atomic。</p>', { kind: 'deep' })
-.conclude('預設規則：<b>有回傳值就完整排序，沒回傳值就完全不排序</b>。<code>atomic_inc()</code> 之後的寫入，別顆 CPU 可能先看到。',
+.conclude('預設規則（沒有後綴的 RMW）：<b>有回傳值就完整排序，沒回傳值就完全不排序</b>。<code>atomic_inc()</code> 之後的寫入，別顆 CPU 可能先看到。<code>atomic_read()</code> 不是 RMW，也不排序。',
   { proof: '反組譯 <code>ihold</code> 的兩個版本：LSE 是 <code>ldaddal</code>（acquire 加 release），LL/SC 是 <code>ldxr</code>、<code>stlxr</code> 後接 <code>dmb ish</code>。', cite: [DOC, 'RMW operations that have a return value are fully ordered;'] })
 
 .section('讓任何更新規則都能不可分割', {

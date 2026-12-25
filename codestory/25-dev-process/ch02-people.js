@@ -31,7 +31,27 @@ P.chapter({ series, n: 2 })
 .p('<code>scripts/get_maintainer.pl</code> 吃 patch 檔或（加 <code>-f</code>）原始碼路徑。給 patch 時，它一行一行掃：')
 .code({ file: GM, fn: '	    } elsif (m/^Fixes:\\s+([0-9a-fA-F]{6,40})/) {', end: '#Now parsing the actual patch', 
   focus: { fx: 'push(@fixes, $1) if ($email_fixes);', pp: 'm/^\\+\\+\\+\\s+(\\S+)/ or', push: 'push(@files, $filename);' } })
-.p('<code>+++</code> 和 <code>---</code> 開頭的行給出檔案路徑。它也順手記下 <code>Fixes:</code> 後面的 commit ID，下一節用到。用我們的例子跑一次（在原始碼樹根目錄）：')
+.p('<code>+++</code> 和 <code>---</code> 開頭的行給出檔案路徑。它也順手記下 <code>Fixes:</code> 後面的 commit ID，第 4 節用到。')
+.p('自己跑之前，先建好練習用的 repo。後面每一回都用同一份。進 VM（<code>tools/vm.sh bash</code>，會停在教材根目錄）執行一次：')
+.p(pre(`
+$ sh apps/ch25-lab/setup-repo.sh
+repo: /home/<你的帳號>/ch25-lab（停在 main）
+9d5e6d4dcb44 lib: ch25_ring: shorten header comment
+fa845bf9e880 lib: ch25_ring: simplify space calculation
+f32c5c3956d2 lib: ch25_ring: add ring space helper
+修正（分支 fix-ring-space）：
+44038cbcdb42 lib: ch25_ring: fix off-by-one in ch25_ring_space()
+bad/0001-Fixed-the-ring-bug.patch
+demo
+out/0001-lib-ch25_ring-fix-off-by-one-in-ch25_ring_space.patch`))
+.fig({ type: 'table', id: 'lab', title: '~/ch25-lab 裡有什麼', cols: ['東西', '內容', '哪一回用'], rows: [
+    { cells: ['分支 <code>main</code>', '3 個 commit，第 2 個弄壞了函式', '第 3、6 回'] },
+    { cells: ['分支 <code>fix-ring-space</code>', '修正那個 bug 的 commit', '第 3、4、6 回'] },
+    { cells: ['<code>out/0001-*.patch</code>', '修正做成的 patch 檔', '第 2、4、6 回'] },
+    { cells: ['<code>bad/0001-*.patch</code>', '故意寫得很爛的 patch', '第 4 回'] },
+    { cells: ['<code>demo/</code>', '故意寫壞的小 module', '第 4 回'] } ],
+  caption: '作者和日期固定，所以你會得到同樣的 commit ID。想重來就先刪掉 ~/ch25-lab 再跑一次。' })
+.p('patch 的內容第 3 回才解釋，現在只看它會寄給誰。到原始碼樹根目錄（<code>cd /Volumes/LinuxSrc/linux</code>）跑：')
 .p(pre(`
 $ ./scripts/get_maintainer.pl --nogit --nogit-fallback ~/ch25-lab/out/0001-*.patch
 Andrew Morton <akpm@linux-foundation.org> (maintainer:LIBRARY CODE)
@@ -83,7 +103,7 @@ Use '--' to separate paths from revisions, like this:
   problem: '最有能力判斷你的修正對不對的人，常常是寫出那個 bug 的人。<code>MAINTAINERS</code> 裡不一定有他。git 歷史裡有。' })
 .p('腳本在最後對每個記下的 <code>Fixes:</code> ID，去 git 找那個 commit 的簽名者，加上 <code>blamed_fixes</code> 角色：')
 .code({ file: GM, fn: 'foreach my $fix (@fixes) {', end: 'vcs_add_commit_signers($fix, "blamed_fixes");', focus: { c: 'vcs_add_commit_signers($fix, "blamed_fixes");' } })
-.p('這需要 repo 裡真的有那個 commit。<code>apps/ch25-lab/maintainer-demo.sh</code> 做一個暫時的假 kernel tree：用練習 repo 的歷史，加上指向真原始碼頂層檔案的連結。在裡面跑同一個 patch：')
+.p('這需要 repo 裡真的有那個 commit。<code>apps/ch25-lab/maintainer-demo.sh</code> 做一個暫時的假 kernel tree：用練習 repo 的歷史，加上指向真原始碼頂層檔案的連結。回到教材根目錄，用它跑同一個 patch：')
 .p(pre(`
 $ sh apps/ch25-lab/maintainer-demo.sh ~/ch25-lab/out/0001-*.patch
 Andrew Morton <akpm@linux-foundation.org> (maintainer:LIBRARY CODE)

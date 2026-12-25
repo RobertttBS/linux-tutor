@@ -70,9 +70,14 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
 .p('起點是一個很小的結構，只有鎖、旗標和一個根指標：')
 .code({ file: XH, fn: 'struct xarray {', focus: { head: 'void __rcu *	xa_head;' } })
 .p('<code>xa_head</code> 有三種可能：<code>NULL</code>（空）、唯一的 entry（只有索引 0 時，直接存物件指標）、指向 <code>xa_node</code>。', { cite: [XH, 'If the only non-NULL entry in the array is at index 0, @xa_head is that'] })
-.p('怎麼分辨指標和節點？<b>看低位</b>。節點位址對齊，低兩位本來是 00；存進樹裡時 OR 上 2，變成二進位 <code>10</code>：')
+.p('一格裡可能是物件，也可能是下一層節點。怎麼分辨？<b>看低兩位</b>：', { cite: [XH, '* The bottom two bits of the entry determine how the XArray interprets'] })
+.fig({ type: 'table', id: 'low', cols: ['低兩位', '這一格是什麼'], rows: [
+  { cells: ['<code>00</code>', '物件指標'] },
+  { cells: ['<code>10</code>', '內部項目，多半是下一層節點'] },
+  { cells: ['<code>01</code> 或 <code>11</code>', '直接存在格子裡的整數值'] } ] })
+.p('節點位址對齊，低兩位本來是 00；存進樹裡時 OR 上 2，變成二進位 <code>10</code>：')
 .code({ file: XH, fn: 'static inline void *xa_mk_node(const struct xa_node *node)', focus: { m: 'return (void *)((unsigned long)node | 2);' } })
-.p('一般物件指標至少 4 byte 對齊，低兩位是 00。這跟上回的顏色是同一招。整數值也可以直接存（<code>xa_mk_value()</code>），不必配置物件。',
+.p('一般物件指標至少 4 byte 對齊，低兩位是 00。這跟上回的顏色是同一招。整數值用 <code>xa_mk_value()</code> 存：左移一位，最低位放 1，不必配置物件。',
   { cite: ['Documentation/core-api/xarray.rst', 'Normal pointers may be stored in the XArray directly.  They must be 4-byte'] })
 .p('索引超過目前範圍時，<code>xas_expand()</code> 在舊根上面疊新節點：舊根變成新節點的第 0 格。')
 .code({ file: XC, fn: 'static int xas_expand(struct xa_state *xas, void *head)', from: 'while (max > max_index(head)) {', to: 'rcu_assign_pointer(xa->xa_head, head);', skip: [['/* Propagate the aggregated mark info to the new child */', 'mark_inc(mark);']],
@@ -132,15 +137,16 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
 .section('讓讀的一方不拿鎖', {
   goal: '查找和修改可以同時發生，讀者不會拿到被釋放的節點或錯的物件。',
   problem: '寫的一方會換節點、移除 entry。讀者如果不拿鎖，手上的指標可能剛好被換掉。' })
-.p('一般介面 <code>xa_load()</code> 自己包了 RCU：')
+.p('RCU 讓讀者不拿鎖（Ch10 細講）：讀者在 <code>rcu_read_lock()</code> 和 <code>rcu_read_unlock()</code> 之間時，寫者拿掉的節點還不會釋放。一般介面 <code>xa_load()</code> 自己包了這一對：')
 .code({ file: XC, fn: 'void *xa_load(struct xarray *xa, unsigned long index)', focus: { l: 'rcu_read_lock();', w: 'entry = xa_zero_to_null(xas_load(&xas));', re: '} while (xas_retry(&xas, entry));' } })
-.p('<code>xas_retry()</code> 處理一個特殊值：寫者改樹時可能讓讀者看到 retry entry，看到就從根重走。')
+.p('寫者拿掉節點時，如果格子裡還放著物件，會把它換成一個特殊值，叫 retry entry，意思是「這裡過期了」。還站在舊節點上的讀者看到它，<code>xas_retry()</code> 就讓讀者從根重走。',
+  { cite: [XC, 'RCU_INIT_POINTER(node->slots[offset], XA_RETRY_ENTRY);'] })
 .p('RCU 只保證節點記憶體還在，不保證<b>物件</b>還在原處。page cache 是 XArray 最大的使用者，它的查找多做兩步：')
 .code({ file: 'mm/filemap.c', fn: 'void *filemap_get_entry(struct address_space *mapping, pgoff_t index)', from: 'rcu_read_lock();', to: 'out:',
   focus: { get: 'if (!folio_try_get(folio))', chk: 'if (unlikely(folio != xas_reload(&xas))) {' } })
 .p('先試著加引用計數（<code>folio_try_get</code>，已經歸零就失敗）。再重讀同一格，確認還是同一個 folio。任一步失敗就重來。')
 .fig({ type: 'chain', id: 'steps', items: [ { id: 's1', fn: 'rcu_read_lock()', depth: 0 }, { id: 's2', fn: 'xas_load()', depth: 1, note: '找到 folio' }, { id: 's3', fn: 'folio_try_get()', depth: 1, note: '拿 reference，可能失敗', cls: 'hot' }, { id: 's4', fn: 'xas_reload()', depth: 1, note: '再讀一次，要相同', cls: 'hot' }, { id: 's5', fn: 'rcu_read_unlock()', depth: 0 } ] })
-.aside('<p><b>鎖的規則：</b><code>xa_load()</code> 這類讀取用 RCU；<code>xa_store()</code>、<code>xa_erase()</code> 自己拿 <code>xa_lock</code>；<code>__xa_store()</code> 這類雙底線版本假設呼叫者已經拿著。中斷也會改陣列時，要用 <code>_irq</code> 或 <code>_bh</code> 版本。</p>', { kind: 'warn' })
+.aside('<p><b>鎖的規則：</b><code>xa_load()</code> 這類讀取用 RCU；<code>xa_store()</code>、<code>xa_erase()</code> 自己拿 <code>xa_lock</code>；<code>__xa_store()</code> 這類雙底線版本假設呼叫者已經拿著。中斷也會改陣列時，要用 <code>_irq</code> 或 <code>_bh</code> 版本。</p><p><b><code>xa_load()</code> 返回時已經放掉 RCU。</b>要使用拿到的物件，得自己在外層保護。物件用 RCU 釋放時，外層包 <code>rcu_read_lock()</code>，在裡面加引用計數（已經歸零就算失敗）。否則先拿 <code>xa_lock()</code>，加完引用計數再放。</p>', { kind: 'warn' })
 .conclude('<b>手法：RCU 找到物件後，「拿 reference，再驗證一次」</b>。',
   { proof: '程式本身可讀出這三步。併發情況沒有實測：未確認，可在 <code>filemap_get_entry</code> 的 <code>goto repeat</code> 下 kprobe 計數。', cite: ['Documentation/core-api/xarray.rst', 'Takes RCU read lock:'] })
 

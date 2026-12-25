@@ -40,7 +40,8 @@ P.chapter({ series: __dirname + '/series.json', n: 3 })
     { id: 's6', label: 'level 6 device', sub: '1164 項', w: 8, cls: 'data' }, { id: 's7', label: 'late', w: 3, cls: 'info' } ],
   ptrs: [ { id: 'p0', label: '__initcall_start', at: 's1' }, { id: 'p6', label: '__initcall6_start', at: 's6' }, { id: 'pe', label: '__initcall_end', at: 's7:end' } ],
   caption: '寬度只是示意。loop_init 是 level 6 裡的一項。' })
-.p('<code>module_init</code> 對應 level 6（<code>device_initcall</code>）。同一級內的順序由連結順序決定。所以 driver 之間有相依時，不能只靠「我寫在後面」。')
+.p('<code>module_init</code> 對應 level 6（<code>device_initcall</code>）。同一級再分兩段：一般項目先跑，名字帶 <code>_sync</code> 的最後跑（見 Ch3 第 5 回）。每一段裡由連結順序決定。所以 driver 之間有相依時，不能只靠「我寫在後面」。',
+  { cite: ['include/asm-generic/vmlinux.lds.h', 'KEEP(*(.initcall##level##s.init))'] })
 .aside('<p>查開機卡在哪個 initcall：kernel 參數 <code>initcall_debug</code> 會印出每一個的名字、回傳值和耗時。</p>', { kind: 'note' })
 .conclude('<b>手法：讓 linker 收集清單</b>。每個檔案自己登記，中央迴圈只認得起點和終點。',
   { proof: 'B1 的表有 1963 項，level 6 有 1164 項。<code>System.map</code> 有 <code>__initcall__kmod_loop__716_2241_loop_init6</code>。GDB 停在 <code>loop_init</code>，呼叫者依序是 <code>do_one_initcall</code>、<code>do_initcall_level</code>、<code>do_initcalls</code>。' })
@@ -51,7 +52,7 @@ P.chapter({ series: __dirname + '/series.json', n: 3 })
 .p('<code>insmod</code> 用 <code>finit_module</code> 系統呼叫交出檔案。<code>load_module()</code> 做完配置和重定位後，呼叫這個函式：')
 .code({ file: MAIN, fn: 'static noinline int do_init_module(struct module *mod)', from: '/* Start the module */', to: 'mod->state = MODULE_STATE_LIVE;',
   focus: { init: 'ret = do_one_initcall(mod->init);', fail: 'if (ret < 0) {', live: 'mod->state = MODULE_STATE_LIVE;' } })
-.p('呼叫端和內建時是同一個 <code>do_one_initcall()</code>。它還會檢查你的函式有沒有改壞 preempt 計數或忘記開中斷。<code>init</code> 回傳負的 errno，module 就整個退掉。所以<b>失敗路徑要自己把已經註冊的東西撤銷</b>，因為 <code>module_exit</code> 不會被呼叫。')
+.p('呼叫端和內建時是同一個 <code>do_one_initcall()</code>。它還會檢查你的函式有沒有改壞 preempt 計數（記錄目前能不能被搶佔，拿 spinlock 會加一），或忘記開中斷。<code>init</code> 回傳負的 errno，module 就整個退掉。所以<b>失敗路徑要自己把已經註冊的東西撤銷</b>，因為 <code>module_exit</code> 不會被呼叫。')
 .p('把內建和 module 兩條路放在一起，看它們在哪裡會合：')
 .fig({ type: 'tree', id: 'two', title: '兩條路找到 init 函式，最後匯到同一個地方', alt: '內建從 initcall 表找到 init 函式，module 從 mod->init 找到，兩條路都呼叫 do_one_initcall。',
   width: 390, height: 478,
@@ -75,16 +76,25 @@ P.chapter({ series: __dirname + '/series.json', n: 3 })
 .conclude('內建和 module 最後都經過 <code>do_one_initcall()</code>。差別只在誰找到函式、何時呼叫。',
   { proof: '<code>insmod ch01who.ko</code> 的輸出：<code>ch01 CurrentEL=1</code>、<code>caller of init: do_one_initcall+0x5c</code>，stack 往上是 <code>do_init_module</code>、<code>init_module_from_file</code>。' })
 
-.section('讓對不上的 module 進不來', {
-  goal: '用別的版本或設定編出來的 module 會被拒絕。',
-  problem: 'module 直接用 kernel 的結構和函式。上回看到，結構的欄位會隨 <code>.config</code> 增減。偏移對不上時，module 會寫到錯的欄位。這必須在載入時擋下。' })
+.section('擋下版本對不上的 module', {
+  goal: '版本不同的 module 會被拒絕，也知道哪些不同是擋不住的。',
+  problem: 'module 直接用 kernel 的結構和函式。上回看到，結構的欄位會隨 <code>.config</code> 增減。偏移對不上時，module 會寫到錯的欄位，所以載入時要盡量擋下。' })
 .p('<code>.ko</code> 裡帶著一個描述字串（version magic）。載入時比對：')
 .code({ file: MAIN, fn: 'static int check_modinfo(struct module *mod, struct load_info *info, int flags)', from: '} else if (!same_magic(modmagic, vermagic, info->index.vers)) {', to: 'return -ENOEXEC;', toNear: 2672,
   focus: { m: 'pr_err("%s: version magic \'%s\' should be \'%s\'\\n",' } })
+.p('這個字串只記少數幾項。拿 B1 當例子，module 和執行中的 kernel 差在下面這些地方時：', { cite: ['include/linux/vermagic.h', '#define VERMAGIC_STRING'] })
+.fig({ type: 'table', id: 'magic', title: 'version magic 擋得住什麼', cols: ['差在哪裡', '載入時'], rows: [
+  { cells: ['版本字串，例如 <code>7.4.0</code>', '拒絕'] },
+  { cells: ['SMP、搶佔標記（沒有、<code>preempt</code>、<code>preempt_rt</code>）、<code>MODULE_UNLOAD</code>、<code>MODVERSIONS</code>', '拒絕'] },
+  { cells: ['架構名稱、<code>RANDSTRUCT</code>（打亂欄位順序）的種子', '拒絕'] },
+  { cells: ['其他設定，例如 <code>CONFIG_SCHEDSTATS</code>', '<b>字串一樣，擋不住</b>'], cls: 'hot' } ] })
+.p('<code>CONFIG_SCHEDSTATS</code> 會在 <code>task_struct</code> 中間多放一組欄位，後面的欄位都往後移。module 仍照自己編譯時的偏移讀寫，就會碰到錯的欄位。載入器另外會比對 <code>struct module</code> 的大小，但不檢查其他結構。<b>所以 <code>insmod</code> 成功不代表結構對得上。module 要用目標 kernel 的 build 目錄編。</b>',
+  { cite: [['include/linux/sched.h', 'struct sched_statistics         stats;'], [MAIN, 'if (shdr->sh_size != sizeof(struct module)) {'], ['Documentation/kbuild/modules.rst', 'that contains the configuration and header files used in the build.']] })
+.aside('<p>開啟 <code>MODVERSIONS</code> 後，載入器另外比對每個用到的符號的 CRC，能多抓到一部分結構差異。這時 version magic 開頭的版本字串不比對，其餘部分仍要一致（<code>kernel/module/version.c</code> 的 <code>same_magic()</code>）。</p>', { kind: 'deep' })
 .p('另一道限制是符號。module 只能用 kernel 明確 export 的函式。<code>EXPORT_SYMBOL_GPL</code> 的那些還要求 module 宣告 GPL 相容授權：')
 .code({ file: MAIN, fn: 'if (!fsa->gplok && (sym_flags & KSYM_FLAG_GPL_ONLY))', end: 'if (!fsa->gplok && (sym_flags & KSYM_FLAG_GPL_ONLY))', focus: { g: 'if (!fsa->gplok && (sym_flags & KSYM_FLAG_GPL_ONLY))' } })
 .p('kernel<b>不保證</b>這些 export 的介面在版本之間穩定。樹外的 module 要跟著每個版本修。樹裡的 driver 由改介面的人一起改。')
-.conclude('B1 上 module 的門檻是兩個（開啟 <code>MODVERSIONS</code> 或 module 簽章的設定會多檢查）：version magic 要一致，用到的符號要有 export 而且授權相符。',
+.conclude('B1 上 module 的主要門檻有兩個（開啟 <code>MODVERSIONS</code> 或 module 簽章的設定會多檢查）：version magic 要一致，用到的符號要有 export 而且授權相符。兩個都看不出結構偏移不同，所以要用目標 kernel 的 build 目錄編。',
   { proof: '把 <code>.ko</code> 裡的 <code>7.4.0</code> 改成 <code>7.4.9</code> 再 <code>insmod</code>。dmesg 印 <code>version magic \'7.4.9 SMP preempt mod_unload aarch64\' should be \'7.4.0 SMP preempt mod_unload aarch64\'</code>，insmod 回報 <code>invalid module format</code>。', cite: ['Documentation/process/stable-api-nonsense.rst', 'You think you want a stable kernel interface'] })
 
 .section('讓失敗的初始化不留下殘骸', {

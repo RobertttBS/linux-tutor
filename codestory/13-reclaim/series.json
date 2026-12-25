@@ -162,10 +162,10 @@
       "done": "你能解釋 active/inactive 怎麼升降、shadow entry 存了什麼、refault distance 怎麼決定要不要直接升上去，以及 MGLRU 換掉了哪一部分。",
       "predict": {
         "q": "熱資料 16 MiB 讀了兩次（已經在 active 串列）。接著串流讀 256 MiB 的冷資料。熱資料一定整份留得住嗎？",
-        "a": "不一定。本回實測只留下四分之一。回收在判斷「inactive 是否太短」時用的統計值可能落後，結果把熱資料降了級。先讓 inactive 夠長，熱資料就全部留下。"
+        "a": "不一定。本回實測只留下四分之一。回收在判斷「inactive 是否太短」時用的統計值可能落後，結果把熱資料降了級。這是最可能的原因，還沒直接量到。先讓 inactive 夠長，熱資料就全部留下。"
       },
       "status": "written",
-      "minutes": 14,
+      "minutes": 15,
       "conclusions": [
         "手法：用兩個粗分類代替完整排序。不維護誰比誰新，只維護「試用中」和「留用」。",
         "手法：用次數門檻過濾一次性存取。軟體看得到的存取當場記；看不到的，等要淘汰時才去收硬體留下的位元。",
@@ -182,7 +182,7 @@
       "done": "你能追一個 anon 頁從 LRU 到 swap 再回來，說出 PTE 和 swap table 每一步裝什麼。",
       "predict": {
         "q": "一個行程寫滿 128 MiB，上限 64 MiB。它再從頭讀一遍。每讀一頁都要讀一次磁碟嗎？",
-        "a": "不是。換入時會順便讀鄰近的槽。本回實測讀 32768 頁只有 4096 次 major fault，剛好每 8 頁一次。"
+        "a": "不是。換入時會順便預讀；實驗用的磁碟讀的是鄰近的槽。本回實測讀 32768 頁只有 4096 次 major fault，剛好每 8 頁一次。"
       },
       "status": "written",
       "minutes": 13,
@@ -219,6 +219,6 @@
   "lab": {
     "title": "讀兩次的熱資料，什麼時候還是會被趕走",
     "html": "<p><code>apps/ch13-lab</code> 在 64 MiB 上限的 cgroup 裡做三輪：熱檔 16 MiB 讀 1 次、讀 2 次、讀 2 次後再多讀另一個檔案的前 24 MiB。每一輪之後串流讀 256 MiB，再用 <code>cachestat()</code> 問熱檔還剩幾頁（總共 4096 頁）。</p><p>先猜三輪各剩幾頁。然後跑：</p><pre>tools/vm.sh apps/ch13-lab/run.sh b1 lru\ntools/vm.sh apps/ch13-lab/run.sh b3 lru    # MGLRU 的 kernel</pre><p>其他測試（<code>cache</code>、<code>fault</code>、<code>dirty</code>、<code>throttle</code>、<code>memcg</code>、<code>global</code>、<code>refault</code>、<code>swap</code>、<code>oom</code>、<code>oomadj</code>、<code>oomadj100</code>、<code>wpath</code>、<code>goom</code>）用同一支腳本。<code>journey</code> 需要先跑 <code>tools/module.sh apps/ch13-lab b1</code>。</p>",
-    "answer": "<p>build B1（傳統 LRU）一次實測的輸出：</p><pre>[hot read once]  streaming 256M: pgdeactivate +0     hot cache=0\n[hot read twice] streaming 256M: pgdeactivate +4097  hot cache=1024\n[twice+filler]   streaming 256M: pgdeactivate +0     hot cache=4096</pre><p>讀 1 次：熱檔全在 inactive，被串流沖掉。讀 2 次：升到 active，但第一輪回收時整批又被降級（4097 頁），只剩 1024 頁。多讀 24 MiB 讓 inactive 比 active 長之後，一頁都沒掉。第 4 回解釋原因。</p><p>B3（MGLRU）三輪的 <code>cache=</code> 都是 0：只用 <code>read()</code> 讀兩次，不足以讓 folio 在這個串流下留下來。</p>"
+    "answer": "<p>build B1（傳統 LRU）一次實測的輸出：</p><pre>[hot read once]  streaming 256M: pgdeactivate +0     hot cache=0\n[hot read twice] streaming 256M: pgdeactivate +4097  hot cache=1024\n[twice+filler]   streaming 256M: pgdeactivate +0     hot cache=4096</pre><p>讀 1 次：熱檔全在 inactive，被串流沖掉。讀 2 次：升到 active，但第一輪回收時整批又被降級（4097 頁），只剩 1024 頁。多讀 24 MiB 讓 inactive 比 active 長之後，一頁都沒掉。最可能的原因見第 4 回第 3 節，還沒直接量到。</p><p>B3（MGLRU）三輪的 <code>cache=</code> 都是 0：只用 <code>read()</code> 讀兩次，不足以讓 folio 在這個串流下留下來。</p>"
   }
 }

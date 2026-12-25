@@ -29,6 +29,7 @@ T.fn('cb', { file: RW, name: 'io_async_buf_func()', start: 750 });
 T.fn('gp', { file: FM, name: 'filemap_get_pages()', start: 2715 });
 T.fn('up', { file: FM, name: 'filemap_update_page()', start: 2592 });
 T.fn('la', { file: FM, name: '__folio_lock_async()', start: 1751 });
+T.fn('sq', { file: U, name: 'io_commit_sqring()', start: 2099 });
 T.fn('cm', { file: 'io_uring/io_uring.h', name: 'io_commit_cqring()', start: 448 });
 T.anchors({
   take: ['ss', 2181, 'if (unlikely(!io_get_sqe(ctx, &sqe))) {'],
@@ -47,6 +48,7 @@ T.anchors({
   again: ['ts', 1143, 'io_queue_sqe(req, 0);'],
   done: ['io', 1021, 'return kiocb_done(req, ret, &sel, issue_flags);'],
   post: ['fl', 1264, '__io_cq_lock(ctx);'],
+  sqhead: ['sq', 2111, 'smp_store_release(&rings->sq.head, ctx->cached_sq_head);'],
   commit: ['cm', 451, 'smp_store_release(&ctx->rings->cq.tail'],
 });
 T.panel({ id: 'map', type: 'diagram', title: '誰讀誰寫', layout: require('./layout') });
@@ -72,7 +74,7 @@ function snap(h) {
       active: h.active || [], focus: h.focus || [],
       values: { user: s.user || '—', core: s.core || '—', rw: s.rw || '—', wake: s.wake || '—',
         pc: s.folio ? (s.folio.up ? 'uptodate' : '鎖住，讀取中') : '沒有', disk: s.disk, tw: s.tw.length ? s.tw.join(' ') : '空' },
-      rings: { sq: ring(s.sqe ? ['R', 'need'] : null, s.sqH, s.sqT), cq: ring(s.cqe ? ['R', 'good'] : null, s.cqH, s.cqT) },
+      rings: { sq: ring(s.sqe ? ['R', s.sqe] : null, s.sqH, s.sqT), cq: ring(s.cqe ? ['R', 'good'] : null, s.cqH, s.cqT) },
     },
     mem: { items: [folio, { id: 'wq', shape: 'array', label: 'waitqueue', index: false,
       cells: s.waiters.length ? s.waiters.map((w) => [w, 'need']) : [['空', 'ff']] }] },
@@ -98,7 +100,6 @@ function readOnce(label) {
   return false;
 }
 function complete(label) {
-  s.sqe = s.sqe && null;
   s.rw = '完成';
   st('done', `<code>io_read()</code> 看到 <code>ret >= 0</code>，走 <code>kiocb_done()</code> 把結果記在請求裡。因為有 <code>IO_URING_F_COMPLETE_DEFER</code>，CQE 不在這裡寫。`, {
     short: label + '：記結果', simple: '結果先記在請求上，等一下和同批一起交出去。', hl: { focus: ['rw'] } });
@@ -108,12 +109,18 @@ function complete(label) {
     cite: [U, 'void __io_submit_flush_completions(struct io_ring_ctx *ctx)'] });
 }
 function submit(label) {
-  s.sqe = true; s.sqT = 1; s.user = 'tail=1';
-  st('take', `應用程式填好一個 <code>IORING_OP_READ</code>、推 <code>sq.tail</code>，呼叫 <code>io_uring_enter</code>。<code>io_submit_sqes()</code> 取出這個 SQE，裝進 <code>io_kiocb</code>。`, {
+  s.sqe = 'need'; s.sqT = 1; s.user = 'tail=1';
+  st('take', `應用程式填好一個 <code>IORING_OP_READ</code>、推 <code>sq.tail</code>，呼叫 <code>io_uring_enter</code>。<code>io_submit_sqes()</code> 取出這個 SQE，裝進 <code>io_kiocb</code>。這時只有 kernel 自己的 <code>cached_sq_head</code> 加一，共享的 <code>sq.head</code> 還沒動。`, {
     short: label + '：取 SQE', simple: 'kernel 從提交環拿走一件工作。', hl: { active: ['fill', 'enter', 'take'] } });
-  s.sqe = false; s.sqH = 1; s.core = 'issue';
+  s.sqe = 'home'; s.core = 'issue';
   st('issue', `<code>io_queue_sqe()</code> 帶 <code>IO_URING_F_NONBLOCK | IO_URING_F_COMPLETE_DEFER</code> 呼叫 opcode 的 <code>issue</code>，對 READ 就是 <code>io_read()</code>。`, {
     short: label + '：issue', simple: '提交的人自己先做一次。', hl: { active: ['issue'] } });
+}
+
+// 整批都 issue 過、當場完成的 CQE 也寫出去之後，才公開 sq.head
+function commitSq(label, text, o) {
+  s.sqe = null; s.sqH = 1; s.core = '推 sq.head';
+  st('sqhead', text, Object.assign({ short: label + '：推 sq.head', hl: { focus: ['sq'] }, cite: [U, 'io_commit_sqring(ctx);'] }, o));
 }
 
 T.phase('① 命中 page cache');
@@ -121,6 +128,8 @@ reset(true);
 submit('命中');
 readOnce('命中');
 complete('命中');
+commitSq('命中', `整批處理完，<code>io_commit_sqring()</code> 才用 release store 推共享的 <code>sq.head</code>。<code>cq.tail</code> 在上一步就動了，所以結果比 <code>sq.head</code> 早被看到。`, {
+  simple: '最後才歸還提交環的格子，應用程式可以再放新工作。' });
 
 T.phase('② 沒命中');
 reset(false);
@@ -148,12 +157,14 @@ s.ret = '-EIOCBQUEUED';
 st('queued', `掛好後再 <code>folio_trylock()</code> 一次。仍鎖著，回 <code>-EIOCBQUEUED</code>。`, {
   short: 'EIOCBQUEUED', simple: '確認還沒好，可以放心離開。', hl: { focus: ['wake'] },
   deep: '若這次 trylock 成功，表示在掛上去之前就解鎖了：拿掉等待項目、直接往下讀，callback 不會被呼叫。' });
-s.rw = '交出'; s.core = 'enter 返回';
-st('skip', `<code>io_read</code> 回 <code>IOU_ISSUE_SKIP_COMPLETE</code>：現在不要寫 CQE。提交迴圈繼續下一個 SQE，<code>enter</code> 返回時 CQ 是空的。`, {
-  short: '先返回', simple: '應用程式立刻拿回控制權。', hl: { focus: ['user'] },
+s.rw = '交出';
+st('skip', `<code>io_read</code> 回 <code>IOU_ISSUE_SKIP_COMPLETE</code>：現在不要寫 CQE。提交迴圈繼續下一個 SQE；這一批只有一個，迴圈結束。`, {
+  short: '先不寫 CQE', simple: '還沒有結果，先不交。', hl: { focus: ['rw'] } });
+commitSq('未中', `整批都試過了，<code>io_commit_sqring()</code> 推 <code>sq.head</code>，<code>enter</code> 返回。請求還沒做完，CQ 是空的，但 SQ 的格子已經可以重用。`, {
+  simple: '提交環的格子先還，應用程式立刻拿回控制權。', hl: { focus: ['sq', 'user'] },
   ask: '這時有沒有任何 thread 為這個請求睡著？',
   answer: '沒有。只剩 folio 的 waitqueue 上一個項目。' });
-s.folio = { up: true, locked: false }; s.disk = '完成'; s.waiters = []; s.tw = ['R']; s.flags = []; s.wake = '執行';
+s.folio = { up: true, locked: false }; s.disk = '完成'; s.waiters = []; s.tw = ['R']; s.flags = []; s.wake = '執行'; s.core = 'enter 已返回';
 st('wake', `磁碟讀完，folio 標成 uptodate 並解鎖，喚醒等待者。<code>io_async_buf_func()</code> 在完成中斷那一側執行，清掉 <code>IOCB_WAITQ</code>，只把請求排成 task_work。`, {
   lane: 1, exec: 'model', short: '解鎖 callback', simple: '資料到了，只留一張待辦給原本的人。', hl: { active: ['io', 'irq', 'queue'], focus: ['tw'] },
   ask: 'callback 裡為什麼不直接把資料複製給應用程式？',
@@ -163,7 +174,7 @@ st('again', `提交的 thread 回使用者空間前跑 task_work：<code>io_req_
   short: '重新提交', simple: '原本的人把同一件工作再做一次。', hl: { active: ['run', 'issue'] } });
 readOnce('重試');
 complete('重試');
-s.user = '收到 4096';
-st('commit', `應用程式用 acquire load 讀 <code>cq.tail</code>，發現多一筆，讀出 <code>res=4096</code>，再推 <code>cq.head</code>。兩條路徑給應用程式的結果一樣。`, {
+s.user = '收到 4096'; s.cqe = null; s.cqH = 1;
+st('commit', `應用程式用 acquire load 讀 <code>cq.tail</code>，和 kernel 的 release store（反白行）成對。它發現多一筆，讀出 <code>res=4096</code>，再推 <code>cq.head</code>。兩條路徑給應用程式的結果一樣。`, {
   short: '收 CQE', exec: 'narr', simple: '兩條路交出一樣的結果，只差時間。', hl: { active: ['reap'] } });
 T.emit(require('path').join(__dirname, 'detail.html'));

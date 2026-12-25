@@ -6,7 +6,7 @@ P.chapter({ series, n: 2 })
 .section('只等換指標之前就開始的讀者', {
   goal: '寫者知道要等哪些人，而且這個集合不會一直長大。',
   problem: '如果寫者等到「目前沒有任何讀者」，在忙碌的系統上這一刻可能永遠不來，因為新讀者一直進場。但新讀者拿到的是新指標，根本不需要等它們。' })
-.p('RCU 的定義是：<b> 寬限期（寬限期）是一段時間，長到所有在它開始之前就已經在臨界區裡的讀者都離開了。</b>之後才開始的讀者不算。')
+.p('RCU 的定義是：<b>寬限期（grace period，程式裡縮寫成 gp）是一段時間，長到所有在它開始之前就已經在臨界區裡的讀者都離開了。</b>之後才開始的讀者不算。')
 .p('下圖有三個讀者。看寫者等了誰、沒等誰。')
 .fig({ type: 'anim', id: 'gp',
   title: '寬限期只等「換指標之前就在讀」的人',
@@ -83,15 +83,15 @@ P.chapter({ series, n: 2 })
 .fig({ type: 'table', id: 'qs', title: '哪些算 quiescent state', cols: ['事件', '為什麼可以推論', '誰記下來'], rows: [
   { id: 'q-cs', cells: ['context switch', '自願切換在臨界區裡是禁止的（被搶佔的情況見第 4 回）', '<code>rcu_note_context_switch()</code>'] },
   { id: 'q-user', cells: ['CPU 在跑使用者程式', '使用者空間沒有 kernel 的臨界區', 'tick'] },
-  { id: 'q-idle', cells: ['CPU 在 idle', 'idle loop 不在臨界區裡', 'tick，或寫者這邊代查（第 3 回）'] },
-  { id: 'q-tick', cells: ['tick 打斷的地方沒有臨界區也沒關搶佔', '巢狀計數是 0', 'tick'] } ] })
+  { id: 'q-idle', cells: ['CPU 在 idle', 'idle loop 不在臨界區裡', 'tick，或寬限期 kthread 代查（第 3 回）'] },
+  { id: 'q-tick', cells: ['tick 打斷的地方沒有臨界區，也沒關搶佔或 softirq', '巢狀計數是 0，<code>preempt_count</code> 也沒有記錄', 'tick'] } ] })
 .p(`每次 timer tick 都會問一次。PREEMPT_RCU 的版本看兩樣東西：${r('q-tick', '巢狀計數和 preempt_count')}。`)
 .code({ file: PLUG, fn: 'static void rcu_flavor_sched_clock_irq(int user)', near: 834, from: 'if (rcu_preempt_depth() > 0 ||', to: 'rcu_qs(); /* Report immediate QS. */', title: 'rcu_flavor_sched_clock_irq()（節錄）',
   focus: { busy: { has: 'if (rcu_preempt_depth() > 0 ||', refs: ['q-tick'] }, ok: { has: 'rcu_qs(); /* Report immediate QS. */', refs: ['q-tick', 'q-user', 'q-idle'] } } })
 .p('<code>rcu_qs()</code> 只改本 CPU 的旗標：<code>rcu_data.cpu_no_qs.b.norm = false</code>。沒有鎖、沒有通知別人。往上回報是之後的事，下一回看。', { cite: [PLUG, 'this_cpu_write(rcu_data.cpu_no_qs.b.norm, false);', 303] })
 .p(`context switch 那條路在排程器裡：<code>__schedule()</code> 關中斷後第一批做的事，就是通知 RCU（${r('q-cs', '上表第一列')}）。`, { cite: ['kernel/sched/core.c', 'rcu_note_context_switch(preempt);'] })
 .aside('<p>關搶佔、關中斷、softirq 處理中，這些區段裡不會發生 context switch，也不會被記成 QS。原因不同：關搶佔和 softirq 讓 <code>preempt_count</code> 不是 0，tick 看到就不記；關中斷不改 <code>preempt_count</code>，而是 tick 和切換根本進不來。所以從 v5.0 起，它們自動也是 RCU 讀端臨界區。舊程式裡的 <code>rcu_read_lock_sched()</code> 和 <code>rcu_read_lock_bh()</code> 現在跟一般 RCU 共用同一套寬限期。</p>', { kind: 'deep', title: '進階（可跳過）：關搶佔的區段也是讀者' })
-.p('反面就是改 kernel 時要守的規則：<b>一個在 kernel 裡空轉很久又不讓出 CPU 的迴圈，會擋住全系統的寬限期。</b>超過 <code>CONFIG_RCU_CPU_STALL_TIMEOUT</code> 秒（B1 是 21）會印 RCU CPU stall 警告。看到這個警告，先查哪顆 CPU 一直在臨界區、關中斷或關搶佔裡打轉。', { cite: ['Documentation/RCU/stallwarn.rst', 'A CPU looping in an RCU read-side critical section.'] })
+.p('反面就是改 kernel 時要守的規則：<b>在臨界區裡，或關著中斷、搶佔、softirq 時空轉很久，會擋住全系統的寬限期。</b>B1 這種可搶佔的 kernel，其他地方的長迴圈不會擋，因為 tick 會記成 QS。非搶佔式 kernel 沒有這層保護，對照表在第 3 回第 5 節。擋住超過 <code>CONFIG_RCU_CPU_STALL_TIMEOUT</code> 秒（B1 是 21）會印 RCU CPU stall 警告。看到這個警告，先查哪顆 CPU 一直在臨界區裡，或一直關著中斷、搶佔、softirq。', { cite: [['Documentation/RCU/stallwarn.rst', 'A CPU looping in an RCU read-side critical section.'], ['Documentation/RCU/stallwarn.rst', 'For !CONFIG_PREEMPTION kernels, a CPU looping anywhere in the'], [PLUG, 'rcu_qs(); /* Report immediate QS. */']] })
 .conclude('<b>手法：把「追蹤每個物件的使用者」換成「等每個執行者經過一個已知安全點」。</b>', { proof: '第 3 回的 ftrace 能看到每顆 CPU 的 <code>cpuqs</code> 事件出現後，才有對應的回報。' })
 
 .section('不能睡的寫者改用 callback', {

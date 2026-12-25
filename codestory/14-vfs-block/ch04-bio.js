@@ -27,7 +27,7 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
   { id: 'd', label: 'sector 2050 起', sub: '連續的一段', kind: 'hw', col: 2, row: 1 }, { id: 'b', label: 'struct bio', sub: 'bi_iter 游標', kind: 'mem', col: 2, row: 2 },
   { id: 'v1', label: 'bvec 0', sub: 'folio A', kind: 'mem', col: 1, row: 3 }, { id: 'v2', label: 'bvec 1', sub: 'folio B', kind: 'mem', col: 2, row: 3 }, { id: 'v3', label: 'bvec 2', sub: 'folio C', kind: 'mem', col: 3, row: 3 } ],
  edges: [ { from: 'b', to: 'd', kind: 'data' }, { from: 'b', to: 'v1', kind: 'pass' }, { from: 'b', to: 'v2', kind: 'pass' }, { from: 'b', to: 'v3', kind: 'pass' } ] })
-.p('送出只有一個入口 <code>submit_bio()</code>。它做記帳，然後交給 <code>submit_bio_noacct()</code> 做檢查：超出裝置尾端、唯讀、分割區位移：')
+.p('送出只有一個入口 <code>submit_bio()</code>。它做記帳，然後交給 <code>submit_bio_noacct()</code>。寫到唯讀裝置時，這裡只印一次警告，<code>bio</code> 照樣往下送。超出裝置尾端的 <code>bio</code> 則在這裡以錯誤結束：', { cite: [C, 'static inline void bio_check_ro(struct bio *bio)'] })
 .code({ file: C, fn: 'void submit_bio(struct bio *bio)', focus: { r: 'task_io_account_read(bio->bi_iter.bi_size);', s: 'submit_bio_noacct(bio);' } })
 .code({ file: C, fn: 'void submit_bio_noacct(struct bio *bio)', from: 'if (!bio_flagged(bio, BIO_REMAPPED)) {', to: 'goto end_io;', toNear: 854, title: 'submit_bio_noacct()（節錄：位置檢查）', focus: { eod: 'if (unlikely(bio_check_eod(bio)))', p: 'unlikely(blk_partition_remap(bio)))' } })
 .p('分割區在這裡變成整顆磁碟上的位移。下層的 driver 不需要知道分割區。')
@@ -110,13 +110,16 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
   problem: 'plug 把請求放在送出者身上。如果送出者接著睡覺等某一頁，而那一頁的請求還沒送給裝置，它永遠醒不來。要求每個呼叫端記得先 <code>finish</code> 太脆弱。' })
 .p('排程器在 task 即將睡覺時自動清掉 plug：')
 .code({ file: 'kernel/sched/core.c', fn: 'static inline void sched_submit_work(struct task_struct *tsk)', from: '* If we are going to sleep and we have plugged IO queued,', to: 'blk_flush_plug(tsk->plug, true);', title: 'sched_submit_work()（節錄）', focus: { f: 'blk_flush_plug(tsk->plug, true);' } })
-.p('第二個參數 <code>from_schedule=true</code>。這時不在目前的 task 上跑 dispatch，而是以 <code>blk_mq_run_hw_queue(hctx, true)</code> 交給 kblockd workqueue：')
+.p('第二個參數 <code>from_schedule=true</code>。這時不在目前的 task 上跑 dispatch，而是以 <code>blk_mq_run_hw_queue(hctx, true)</code> 交給 kblockd workqueue（<code>hctx</code> 是硬體佇列，下回細講）：')
 .code({ file: MQ, fn: 'static void blk_mq_dispatch_list(struct rq_list *rqs, bool from_sched)', from: 'trace_block_unplug(this_hctx->queue, depth, !from_sched);', to: 'blk_mq_insert_requests(this_hctx, this_ctx, &list, from_sched);', title: 'blk_mq_dispatch_list()（節錄：分三路）',
   focus: { el: '} else if (this_hctx->queue->elevator) {', ins: 'this_hctx->queue->elevator->type->ops.insert_requests(this_hctx,', run: 'blk_mq_run_hw_queue(this_hctx, from_sched);', last: 'blk_mq_insert_requests(this_hctx, this_ctx, &list, from_sched);' } })
 .fig({ type: 'flow', id: 'fl', title: 'plug 什麼時候清空', nodes: [
   { id: 'a', label: 'blk_finish_plug', sub: '呼叫端主動', kind: 'code', col: 1, row: 1 }, { id: 'b', label: 'task 要睡', sub: 'schedule', kind: 'code', col: 3, row: 1 }, { id: 'c', label: '滿了', sub: '32 個或 128 KiB', kind: 'note', col: 2, row: 1 },
   { id: 'd', label: 'blk_mq_flush_plug_list', kind: 'code', col: 2, row: 2 }, { id: 'e', label: '裝置', kind: 'hw', col: 2, row: 3 } ],
  edges: [ { from: 'a', to: 'd', kind: 'call' }, { from: 'b', to: 'd', kind: 'call' }, { from: 'c', to: 'd', kind: 'call' }, { from: 'd', to: 'e', kind: 'data', label: '直接或 kworker' } ] })
+.p('在 trace 裡看得到這件事。實驗的 <code>direct-1m</code> 段落（<code>dd bs=1M iflag=direct</code>）開頭是這樣（省略裝置編號和優先權欄）：')
+.p('<pre>block_bio_queue: RS 2050 + 24 [dd]\nblock_getrq: RS 2050 + 24 [dd]\nblock_plug: [dd]\nblock_bio_queue: R 548 + 2 [dd]\nblock_getrq: R 548 + 2 [dd]\nblock_unplug: [dd] 2\nblock_rq_insert: RS 12288 () 2050 + 24 [dd]\nblock_rq_insert: R 1024 () 548 + 2 [dd]</pre>')
+.p('<code>block_plug</code> 表示第一個請求放進空的 plug。兩個 <code>bio</code> 的 sector 不相鄰，所以各自成為一個請求。<code>block_unplug: [dd] 2</code> 的數字是請求數：這次從 plug 放出 2 個。接著兩個 <code>block_rq_insert</code> 就是它們排進 scheduler。', { cite: [['include/trace/events/block.h', '__entry->nr_rq = depth;'], [MQ, 'trace_block_plug(rq->q);', 1402]] })
 .aside('<p>常見錯法：以為 <code>blk_finish_plug()</code> 之後請求一定已經到裝置上。它只保證離開 plug，可能還在 scheduler 或 dispatch 清單。</p>', { kind: 'deep' })
 .conclude('<b>手法：把「一定要做的收尾」掛在排程器上，不靠每個呼叫端記得。</b>',
   { proof: '冷讀共 15 個 <code>block_rq_issue</code>，9 個由 <code>kworker</code> 送出。用 stack trace 分類非同步的 <code>run_hw_queue</code>：5 次來自 <code>blk_mq_dispatch_list</code>（清 plug），4 次來自 <code>blk_mq_submit_bio</code>（沒有 plug、掛了 scheduler 的請求本來就非同步執行）。', cite: [MQ, 'if (async || !cpumask_test_cpu(raw_smp_processor_id(), hctx->cpumask)) {'] })

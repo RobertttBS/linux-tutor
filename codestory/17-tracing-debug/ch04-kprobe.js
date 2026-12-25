@@ -77,7 +77,7 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
     s4: { shape: 'box', x: 314, y: 136, w: 124, h: 48, label: 'brk #0x6', sub: '第二個斷點', tone: 'warn' } },
   edges: { a: { from: 'p0', to: 's0', label: '例外 1' }, b: { from: 's0', to: 's4' }, c: { from: 's4', to: 'p4', label: '例外 2' } }, hot: ['a', 'c'] })
 .p('slot 的位址記在 <code>xol_insn</code>，回來的位址記在 <code>xol_restore</code>。中間什麼時候跑 handler，下一節再看。')
-.p('但有些指令搬家後意思就變了：分支的目標是<b>相對 PC</b> 的、讀 literal 的也是。解碼器先分類：')
+.p('但有些指令不能搬，常見的原因有兩種。第一種是結果跟所在位址有關：<code>b</code>、<code>bl</code> 的目標是<b>相對 PC</b> 的，讀 literal 的也是。第二種是會自己改 pc：<code>ret</code> 的目標在暫存器裡，搬走也不會算錯，但它一跳走就碰不到 slot 的第二個 <code>brk</code>，kernel 收不了尾。解碼器先分類：', { cite: [DE, 'Instructions reading or modifying the PC won\'t work from the XOL'] })
 .code({ file: DE, fn: 'static bool __kprobes aarch64_insn_is_steppable(u32 insn)', from: 'if (aarch64_insn_uses_literal(insn) ||', to: 'aarch64_insn_is_mops(insn))', title: 'aarch64_insn_is_steppable()（節錄：不能搬的類別）', focus: { lit: 'if (aarch64_insn_uses_literal(insn) ||', ex: 'aarch64_insn_is_exclusive(insn) ||' } })
 .p('以分支指令 <code>b</code> 為例，看它搬家後跳到哪裡：')
 .fig({ type: 'tree', id: 'rel', title: '「往前跳 0x40」搬家後就跳錯地方',
@@ -161,10 +161,12 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
 .p('<code>fprobe</code> 直接疊在 ftrace 上：入口就是上一回的 <code>bl</code>，返回用 function graph 的機制攔。沒有 <code>exit_handler</code> 的只掛入口；有的話走這條：')
 .code({ file: FP, fn: 'static int fprobe_fgraph_entry(struct ftrace_graph_ent *trace,', near: 536, from: 'ret_ip = ftrace_regs_get_return_address(fregs);', to: 'return used != 0;', skip: [['data_size = fp->entry_data_size;', 'data = NULL;'], ['/* Terminate the list', '*(u64 *)&fgraph_data[used] = 0;']], title: 'fprobe_fgraph_entry()（節錄：呼叫 entry_handler）',
   focus: { h: 'ret = __fprobe_handler(func, ret_ip, fp, fregs, data);', keep: 'if (!ret && fp->exit_handler) {', use: 'return used != 0;' } })
-.p('入口和出口之間要傳的資料（例如參數）放在 <code>entry_data_size</code> 宣告的空間，由 kernel 替每次呼叫保留。<code>entry_handler</code> 回傳 0 才會呼叫 <code>exit_handler</code>，回傳非 0 是取消這次的返回 callback。容易混淆的是上面這個 <code>fprobe_fgraph_entry()</code> 自己的回傳值：它是給 function graph 機制看的，方向相反。')
+.p('入口和出口之間要傳的資料（例如參數）放在 <code>entry_data_size</code> 宣告的空間，由 kernel 替每次呼叫保留。')
+.p('這裡有兩層回傳值，方向相反。先看表：')
 .fig({ type: 'table', id: 'rv', title: '兩層回傳值，意思相反', cols: ['誰回傳', '回 0', '回非 0'], rows: [
     { cells: ['fprobe 的 <code>entry_handler</code>（你寫的）', '會呼叫 <code>exit_handler</code>', '取消 <code>exit_handler</code>'] },
     { cells: ['function graph 的 entry callback（<code>fprobe_fgraph_entry</code>）', '不攔這次返回', '攔返回'] } ] })
+.p('你只需要管第一列。第二列是上面程式碼最後的 <code>return used != 0;</code>，給 function graph 機制看的。')
 .p('<code>entry_handler</code> 取消返回 callback 時不計入 <code>nmissed</code>。', { cite: ['Documentation/trace/fprobe.rst', 'will be cancelled.'] })
 .fig({ type: 'table', id: 'vs', title: '怎麼選', cols: ['', 'tracepoint', 'fprobe', 'kprobe'], rows: [
     { cells: ['能放哪裡', '作者挑的點', '可 ftrace 的函式進出', '幾乎任意指令'] },

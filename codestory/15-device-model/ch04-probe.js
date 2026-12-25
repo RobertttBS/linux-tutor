@@ -16,7 +16,7 @@ P.chapter({ series, n: 4 })
   dead: 'if (dev->p->dead || !device_is_registered(dev))', busy: 'if (dev->driver)', ready: 'if (!dev_ready_to_probe(dev))', can: 'dev_set_can_match(dev);',
   par: 'pm_runtime_get_sync(dev->parent);', go: 'ret = really_probe(dev, drv);' } })
 .p('這些檢查在裝置鎖下做，所以結果不會過期。<code>dead</code> 由 <code>device_del()</code> 在同一把鎖下設定。<code>ready_to_probe</code> 由 <code>device_add()</code> 設定：在那之前裝置雖然在 bus 清單上，也不能被抓走。')
-.p('進入 probe 前，core 先把供應者和父裝置的 runtime PM 叫醒。有啟用 runtime PM 的上層，在 probe 期間因此是醒著的。')
+.p('runtime PM 是系統運作中的省電機制：裝置閒置時進入低功耗，要用時再醒來。進入 probe 前，core 先叫醒父裝置和供應者，probe 期間不讓它們睡。供應者只包含 device link 帶 <code>DL_FLAG_PM_RUNTIME</code> 的那些（link 在第 5 回講）。', { cite: ['drivers/base/power/runtime.c', 'if (device_link_test(link, DL_FLAG_PM_RUNTIME)) {'] })
 .p('外層的 <code>driver_probe_device()</code> 維護一個全域 <code>probe_count</code>。<code>wait_for_device_probe()</code> 靠它知道「還有沒有人在 probe」。', { cite: [DD, 'wait_event(probe_waitqueue, atomic_read(&probe_count) == 0);'] })
 .fig({ type: 'flow', id: 'chk', title: '進入 really_probe() 前的關卡', nodes: [
   { id: 'c1', label: 'dead?', sub: '-ENODEV', kind: 'note', col: 1, row: 1 }, { id: 'c2', label: '已有 driver?', sub: '-EBUSY', kind: 'note', col: 1, row: 2 },
@@ -39,7 +39,7 @@ P.chapter({ series, n: 4 })
   edges: [ { from: 's1', to: 's2', kind: 'pass' }, { from: 's2', to: 's3', kind: 'pass' }, { from: 's3', to: 's4', kind: 'pass' }, { from: 's4', to: 's5', kind: 'pass' }, { from: 's5', to: 's6', kind: 'call' } ] })
 .p('<code>dev->driver</code> 在呼叫 probe <b>之前</b>就設好。所以在 probe 裡 <code>dev->driver</code> 非 NULL 不代表 probe 成功。要判斷「綁好了」用 <code>device_is_bound()</code>，它看的是 klist 節點。', { cite: [DD, 'return dev->p && klist_node_attached(&dev->p->knode_driver);'] })
 .conclude('<b>手法：把每個 driver 都要做的前置工作收進框架</b>，順序由框架保證。',
-  { proof: '量測 <code>ch15-probe-b1</code> 中 <code>gpio-keys</code> 進入 <code>really_probe</code> 時 <code>suppliers_empty=0</code>，其他多數裝置是 1。' })
+  { proof: '量測 <code>ch15-probe-b1</code> 停在 <code>really_probe()</code> 入口。<code>gpio-keys</code> 的 driver 還沒執行，裝置上已經登記了供應者（輸出的 <code>suppliers_empty=0</code>）。其他印出來的裝置都沒有（<code>1</code>）。' })
 
 .section('讓匯流排決定怎麼呼叫 driver', {
   goal: '每種 driver 收到自己匯流排的型別，不是通用的 <code>struct device</code>。',
@@ -113,6 +113,7 @@ P.chapter({ series, n: 4 })
 .p('<code>device_remove()</code> 先移除 sysfs 屬性（會等正在執行的 show），再呼叫 <code>bus-&gt;remove</code>，沒有才呼叫 <code>drv-&gt;remove</code>。之後 <code>device_unbind_cleanup()</code> 倒序釋放 devm。platform driver 的 <code>remove</code> 回傳型別是 <code>void</code>：<b>移除不能失敗</b>。', { cite: [['drivers/base/dd.c', 'device_remove_groups(dev, dev->driver->dev_groups);'], ['include/linux/platform_device.h', 'void (*remove)(struct platform_device *);']] })
 .p('實驗 <code>order</code> 只對供應者下 unbind：')
 .p('<pre>$ echo tutor-sup &gt; .../tutor-sup/unbind\nch15 con remove\nch15 con release step 3\nch15 con release step 2\nch15 con release step 1\nch15 sup remove</pre>')
+.aside('<p>關機不走 <code>remove</code>。<code>device_shutdown()</code> 呼叫的是 <code>shutdown</code>，不解除綁定，也不執行 devm 釋放。關機時要停硬體的 driver，得另外提供 <code>shutdown</code>。</p>', { kind: 'note' })
 .conclude('<b>手法：依受管理的 device link 反向拆除，且移除路徑不回傳錯誤</b>。',
   { proof: '上面的 log：消費者的 <code>remove</code> 和三項釋放都在 <code>ch15 sup remove</code> 之前（<code>apps/ch15-lab/output-order-b1.txt</code>）。' })
 

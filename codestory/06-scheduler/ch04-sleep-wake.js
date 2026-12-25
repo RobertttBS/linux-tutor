@@ -108,7 +108,9 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
 .code({ file: F, fn: 'static void wakeup_preempt_fair(struct rq *rq, struct task_struct *p, int wake_flags)', from: 'if (sched_feat(PREEMPT_SHORT) && (pse->slice < se->slice)) {', to: 'goto pick;', title: 'wakeup_preempt_fair()（節錄：短 slice）', focus: { s: 'preempt_action = PREEMPT_WAKEUP_SHORT;' } })
 .p('走這條路時，上一節的判定有兩處不同。第一，<code>pick_next_entity()</code> 帶 <code>protect=false</code>。第二，就算挑出來的不是它，只要它合格，仍然搶。搶的時候取消目前 task 的保護期，並用 <code>set_short_buddy()</code> 把它記在 <code>cfs_rq-&gt;next</code>。')
 .code({ file: F, fn: 'static inline bool set_short_buddy(struct cfs_rq *cfs_rq, struct sched_entity *pse)', focus: { sh: 'if (cfs_rq->next->slice < pse->slice)', set: 'set_next_buddy(cfs_rq, pse);' } })
-.p('下一次挑選帶 <code>protect=true</code>。<code>pick_eevdf()</code> 的 <code>PICK_BUDDY</code> 分支看到合格的 <code>next</code> 就直接回傳，不比 deadline，也不看保護期（程式在第 3 回）。')
+.p('下一次挑選帶 <code>protect=true</code>。<code>pick_eevdf()</code> 的 <code>PICK_BUDDY</code> 分支看到合格的 <code>next</code> 就直接回傳，不比 deadline，也不看保護期。這就是第 3 回說的例外：')
+.code({ file: F, fn: 'static struct sched_entity *pick_eevdf(struct cfs_rq *cfs_rq, bool protect)', from: 'if (sched_feat(PICK_BUDDY) && protect &&', to: 'return cfs_rq->next;', title: 'pick_eevdf()（節錄：next buddy）', focus: { bud: 'return cfs_rq->next;' } })
+.p('把這兩節收成一句：先排除不該搶的，再重問一次該挑誰，答案是新來的人才搶。短 slice 是例外，合格就搶。逐項對照：')
 .fig({ type: 'table', id: 'wp', cols: ['喚醒者', '是否搶佔'], rows: [
     { cells: ['SCHED_BATCH、SCHED_IDLE，或還在 sched_delayed', '不搶'] },
     { cells: ['slice 不比 curr 短，fork 出的新 task', '不搶'] },

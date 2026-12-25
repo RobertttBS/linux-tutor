@@ -219,3 +219,4 @@ ref：全章沒有 `r()`、`refs:`、`data-state`，**沒有任何 ref 要改**�
 - 新手審查：0 個 P1，7 個 P2；沒改的是 `br` 第 5 步把第 2 則訊息合成一步（前三步已拆開演過，受 8 步上限）。
 - 和計畫不同：`pick` 先問能不能 poll、再問 buffered 讀；fsync 直接交 io-wq，不會先試。
 - 未驗證：futex、waitid 取消回 1、`own` 的競爭、`enter` 回 6、`lazy` 醒三次、`zc` 引用數 3→0，都是讀碼結論。
+- 未驗證（2026-12-25 加）：第 5 回 §5.5，TCP 的 multishot recv 用完最後一個緩衝區時不會馬上回 `-ENOBUFS`，讀碼結論。

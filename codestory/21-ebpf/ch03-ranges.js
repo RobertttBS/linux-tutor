@@ -15,18 +15,26 @@ P.chapter({ series, n: 3 })
 .p('<code>mask</code> 為 1 的 bit 是未知。為 0 的 bit，值就是 <code>value</code> 那一格。<code>x &amp; 8</code> 之後是「只有 bit 3 未知」，可能值只有 0 和 8。')
 .p('第二種是<b>區間</b>。這一版 kernel 用「環狀的弧」表示：')
 .code({ file: 'include/linux/cnum.h', fn: 'struct cnum64 {', focus: { b: 'u64 base;', s: 'u64 size;' } })
-.p('把 2^64 個值排成一圈，<code>base</code> 是起點，<code>size</code> 是順時針延伸多少。一段弧可以同時表示無號區間和有號區間（例如 -1 到 1 是一段跨過 0 的弧）。很多舊資料寫 <code>umin/umax/smin/smax</code> 四個欄位；這版改成 64 bit 和 32 bit 各一段弧，四個值由它算出。')
+.p('把 2^64 個值排成一圈，<code>base</code> 是起點，<code>size</code> 是順時針延伸多少。一段弧可以同時表示無號區間和有號區間。例如 -1 到 1：<code>base</code> 是 2^64 − 1（就是 -1），<code>size</code> 是 2，往前走兩格，經過 0 到 1。很多舊資料寫 <code>umin/umax/smin/smax</code> 四個欄位；這版改成 64 bit 和 32 bit 各一段弧，四個值由它算出。')
 .fig({ type: 'struct', id: 'reg', name: 'struct bpf_reg_state（節錄）', fields: [
     { id: 'f-type', name: 'type', note: 'scalar、pkt、map_value…', cls: 'info' },
     { id: 'f-off', name: 'var_off', type: 'tnum', note: '可變部分的已知 bit', cls: 'hot' },
     { id: 'f-r64', name: 'r64 / r32', type: 'cnum64 / cnum32', note: '64 和 32 bit 的區間', cls: 'hot' },
-    { id: 'f-step', name: 'base, step', note: '值一定是 base + k × step', cls: 'meta' },
-    { id: 'f-id', name: 'id', note: '同一個 id 的暫存器一起更新', cls: 'data' },
-    { id: 'f-prec', name: 'precise', note: '這個值影響過安全判斷', cls: 'bad' } ] })
-.p('兩種描述會互相收緊。<code>reg_bounds_sync()</code> 在每次運算後把區間和 bit 資訊交叉推導，任一邊知道的事傳給另一邊。')
-.p('log 裡看到的就是它們：<code>R2=scalar(smin=smin32=0,smax=umax=smax32=umax32=8,var_off=(0x0; 0x8))</code>。意思是值在 0～8，而且只有 bit 3 可能是 1。')
+    { id: 'f-step', name: 'base, step', note: '值一定是 base + k × step（第 4 回）', cls: 'meta' },
+    { id: 'f-id', name: 'id', note: '同一個 id 的暫存器一起更新（3.3）', cls: 'data' },
+    { id: 'f-prec', name: 'precise', note: '這個值影響過安全判斷（3.6）', cls: 'bad' } ] })
+.p('這一節只看 <code>var_off</code> 和區間，其他欄位用到時再講。')
+.p('兩種描述會互相收緊。<code>reg_bounds_sync()</code> 在運算和比較之後，把區間和 bit 資訊交叉推導，任一邊知道的事傳給另一邊。用 <code>x &amp;= 8; if (x &gt; 0)</code> 走一遍：')
+.fig({ type: 'table', id: 'walk', title: 'x 的兩種描述怎麼互相收緊', cols: ['走到', 'bit 資訊', '區間', '學到什麼'], rows: [
+    { cells: ['一開始', '全部未知', '0～2^64−1', '什麼都不知道'] },
+    { cells: ['<code>x &amp;= 8</code> 之後', '只有 bit 3 未知', '0～8', '其他 bit 都是 0，所以最大是 8'] },
+    { cells: ['走進 <code>x &gt; 0</code>', '只有 bit 3 未知', '1～8', '比較只改了區間'] },
+    { cells: ['互相收緊之後', '全部已知', '8～8', 'bit 資訊只准 0 或 8，區間又排除 0，所以 x 就是 8'], cls: 'hot' } ],
+  caption: '沒走進 if 的那一邊，x 就是 0。後兩列是照原始碼推算的，verifier 的 log 未確認。確認方法：載入這段程式，用 log_level=2 看 x 在分支裡是不是印成常數 8。' })
+.p('單看 bit 資訊，x 可能是 0。單看區間，x 可能是 5。合起來才知道是 8。')
+.p('log 裡看到的就是這兩種描述。<code>x &amp;= 8</code> 之後是：<code>R2=scalar(smin=smin32=0,smax=umax=smax32=umax32=8,var_off=(0x0; 0x8))</code>。意思是值在 0～8，而且只有 bit 3 可能是 1。')
 .conclude('<b>手法：用固定大小的摘要代表任意多個值，而且寧可寬，不可窄。</b>寬只會讓安全的程式被拒絕；窄會放過不安全的程式。',
-  { proof: '<code>r2 &amp;= 8</code> 之後 log 顯示 <code>umax=8,var_off=(0x0; 0x8)</code>，見 <code>loop.bpf.c</code> 的 <code>branches</code>。', cite: [V, 'static void reg_bounds_sync(struct bpf_reg_state *reg)', 2375] })
+  { proof: '<code>r2 &amp;= 8</code> 之後 log 顯示 <code>umax=8,var_off=(0x0; 0x8)</code>，見 <code>loop.bpf.c</code> 的 <code>branches</code>。', cite: [[V, 'static void reg_bounds_sync(struct bpf_reg_state *reg)', 2375], [V, '/* The u64 range and the tnum only overlap in the maximum value']] })
 
 .section('用比較結果把範圍收窄，也順便丟掉不可能的分支', {
   goal: '每個分支帶著「比較成立」或「不成立」的知識往下走。',
@@ -137,6 +145,7 @@ P.chapter({ series, n: 3 })
   goal: '多數數值當成「不重要」以便合併；重要的那些事後補記。',
   problem: '一開始就把所有純量當精確，路徑合不起來。全部當不精確，又會誤放：某條路徑的索引 8 能過，另一條的索引 800 不能。verifier 事先不知道哪個數字重要。' })
 .p('解法是<b>先樂觀</b>。所有純量預設不精確。當某條指令的安全性真的取決於一個值（當指標偏移、當長度、決定分支一定跳不跳），才往回追「這個值從哪裡來」，沿途把父狀態（前一個存檔）裡的相關暫存器標成 precise。')
+.p('可以這樣想：存檔先只記值。等到有人真的靠這個值通過檢查，才回頭在存檔上註明「它不能忽略」。')
 .p('這個回溯是 <code>bpf_mark_chain_precision()</code>。它沿著記下來的跳躍歷史倒著走指令，遇到 <code>r1 = r2</code> 就改追 <code>r2</code>。下圖用 <code>branches_precise</code> 走一次，看標記什麼時候補上、補在哪裡。')
 .fig({ type: 'anim', id: 'mp', title: '用到 r1 的值，才回頭把它標成重要',
     alt: '第 43 條用 r1 當偏移，verifier 往回走，把兩個存檔裡的 r1 標成 precise，追到 r1 = 1 才停。之後別條路到同一個存檔點，就要比範圍',
@@ -169,7 +178,7 @@ P.chapter({ series, n: 3 })
       { say: '舊的有 P，所以要比範圍。5 裝不下 4，這條路要自己走下去。沒有 P 的話，在這裡就停了。', show: ['c'], hot: ['c', 's2'] } ] })
 .p('log 裡看得到同樣的過程。<code>regs=r1 … before 42: (07) r1 += 1</code> 是倒退一條指令，<code>parent state … R1=P5</code> 是父狀態的 R1 補上 P。')
 .code({ file: BT, fn: 'int bpf_mark_chain_precision(struct bpf_verifier_env *env,', from: 'if (!env->bpf_capable)', to: 'if (regno >= 0) {', focus: { cap: 'if (!env->bpf_capable)' }, title: 'bpf_mark_chain_precision() 開頭（節錄）' })
-.p('沒有 <code>CAP_BPF</code> 時整個機制關掉，函式直接回傳。這時狀態裡的純量從一開始就是精確的，pruning 效果差很多，換來實作面積小。')
+.p('沒有 <code>CAP_BPF</code> 時整個機制關掉，函式直接回傳。這時狀態裡的純量從一開始就是精確的，pruning 效果差很多。')
 .p('實驗比三支程式，都有 8 個獨立分支：')
 .fig({ type: 'table', id: 'cnt', title: '誰需要知道 acc', cols: ['程式', 'acc 的用途', 'processed insns'], rows: [
     { cells: ['<code>branches_free</code>', '只當回傳值', '<b>60</b>'], cls: 'ok' },

@@ -93,6 +93,11 @@ P.chapter({ series, n: 4 })
   rv: 'retval = regs->regs[0];', f: 'forget_syscall(regs);', x0: { has: 'regs->regs[0] = regs->orig_x0;', refs: ['sig-x0'] }, pc: { has: 'regs->pc = restart_addr;', refs: ['sig-pc'] }, intr: 'syscall_set_return_value(current, regs, -EINTR, 0);' } })
 .p('它<b>先假設要重做</b>：<code>x0</code> 還原成 <code>orig_x0</code>，<code>pc</code> 往回 4，指向 <code>svc</code> 本身。取出訊號後發現 handler 沒設 <code>SA_RESTART</code>，再改回 <code>-EINTR</code> 和原本的 pc。')
 .p('接著 <code>handle_signal()</code> 在 user stack 上寫一個訊號框（保存目前的 <code>pt_regs</code>），再把 <code>pc</code> 改成 handler 位址。<code>eret</code> 就「回」到 handler。handler 返回時走 <code>rt_sigreturn</code> 系統呼叫，把存的現場裝回來。')
+.p('所以同一個系統呼叫會出現三組現場。先分清楚它們的 <code>pc</code> 和 <code>x0</code>：')
+.fig({ type: 'table', id: 'three', title: '三組現場（有 SA_RESTART 的 read）', cols: ['現場', '放在哪裡', '<code>pc</code>', '<code>x0</code>'], rows: [
+  { cells: ['進門時存的', '<code>pt_regs</code>', '<code>svc</code> 的下一條', '<code>fd</code>'] },
+  { cells: ['倒回之後，留著重做用', 'user stack 的訊號框', '<code>svc</code>', '<code>fd</code>'], cls: 'ok' },
+  { cells: ['準備執行 handler', '<code>pt_regs</code>', 'handler', '訊號編號'] } ] })
 .p('下圖走完有 <code>SA_RESTART</code> 的情況。看 <code>pc</code> 每一步指到哪裡，以及倒回後的現場寄放在哪裡。')
 .fig({ type: 'anim', id: 'sig',
   title: '先跑 handler，再重做同一個 read()',

@@ -76,14 +76,6 @@ P.chapter({ series, n: 2 })
   focus: { wk: 'WRITE_ONCE(p->__state, TASK_WAKING);', q: { has: 'ttwu_queue_wakelist(p, task_cpu(p), wake_flags))', refs: ['when-w2'] }, w: { has: 'smp_cond_load_acquire(&p->on_cpu, !VAL);', refs: ['when-w2'] } } })
 .p(`三件事。第一，狀態改成 <code>TASK_WAKING</code>：之後其他喚醒者的 mask 對不上，只有我繼續。第二，如果舊 CPU 還沒放手，先試 ${r('when-w2', '把 task 交給舊 CPU 自己排')}（第 4 回），喚醒者不用等。第三，交不出去才 ${r('when-w2', '原地空轉')}，等 <code>on_cpu</code> 變 0。`)
 .p('第二步讀 <code>on_cpu</code> 用 <code>smp_load_acquire()</code>，保證之後讀到的 <code>task_cpu(p)</code> 不會比它舊：如果看到 <code>on_cpu=1</code>，拿到的 CPU 編號就是正在跑它的那顆，交接才不會送錯地方。', { cite: [CORE, 'Ensure we load task_cpu(p) after p->on_cpu:'] })
-.p('把整個交握排成時間表。CPU A 是 task 原本在跑的那顆，CPU B 是喚醒者：')
-.fig({ type: 'table', id: 'ord', cols: ['順序', 'CPU A（task 這邊）寫', 'CPU B（喚醒者）讀寫', '靠什麼配對'], rows: [
-    { id: 'o0', cells: ['0 切進來', '拿 rq 鎖 + <code>smp_mb__after_spinlock()</code>，之後 <code>on_cpu=1</code>', '<code>smp_load_acquire(&amp;p-&gt;on_cpu)</code> 後才讀 <code>task_cpu</code>', '讓 B 看到 <code>on_cpu=1</code> 時也看到正確的 CPU'] },
-    { id: 'o1', cells: ['1 宣告要睡', '<code>__state</code>=睡眠（<code>set_current_state</code>，full barrier），再讀條件', '寫條件；拿 <code>pi_lock</code> + <code>smp_mb__after_spinlock()</code>，讀 <code>__state</code>', '兩邊都「先寫自己的，再讀對方的」'] },
-    { id: 'o2', cells: ['2 出隊', '拿 rq 鎖 + <code>smp_mb__after_spinlock()</code>；<code>smp_store_release(&amp;p-&gt;on_rq, 0)</code>', '<code>smp_rmb()</code> 後讀 <code>on_rq</code>；讀到 0 再 <code>smp_acquire__after_ctrl_dep()</code>', '<code>__state</code> 先於 <code>on_rq</code> 被讀；看到出隊就看到出隊前的寫入'] },
-    { id: 'o3', cells: ['3 接手', '（不再看自己的 <code>__state</code>）', '<code>__state=TASK_WAKING</code>', '<code>pi_lock</code> 擋住其他喚醒者'] },
-    { id: 'o4', cells: ['4 放手', '<code>finish_task()</code>：<code>smp_store_release(&amp;prev-&gt;on_cpu, 0)</code>', '<code>smp_cond_load_acquire(&amp;p-&gt;on_cpu, !VAL)</code>', 'release / acquire：暫存器存完才看得到 0'] } ],
-  caption: '步驟 2 到 4 在真實系統上會和喚醒端交錯，表格列的是每一對讀寫的依賴，不是固定的全域順序。' })
 .p('把睡下去的過程切成三段來看。喚醒落在哪一段，就決定走哪條路。圖中 1 代表是，0 代表否。中間那一段為什麼不能直接接手，見 Ch4 第 5 回。')
 .fig({ type: 'timeline', id: 'when',
   title: '喚醒落在哪一段，就走哪條路',
@@ -106,6 +98,14 @@ P.chapter({ series, n: 2 })
     w3: { shape: 'bar', x: 268, y: 206, w: 110, h: 26, label: '挑 CPU 再入隊', tone: 'accent' } },
   edges: {}, hot: ['w2'] })
 .p('後兩段都會先把狀態改成 <code>TASK_WAKING</code>，所以別的喚醒者不會插手。中段如果原地等，等到 CPU 放手後，接著做第三段的事。')
+.p('最後是整個交握的對照表，每列是一對要配合的讀寫。第一次讀可以跳過，要改這段程式時再回來查。CPU A 是 task 原本在跑的那顆，CPU B 是喚醒者：')
+.fig({ type: 'table', id: 'ord', cols: ['順序', 'CPU A（task 這邊）寫', 'CPU B（喚醒者）讀寫', '靠什麼配對'], rows: [
+    { id: 'o0', cells: ['0 切進來', '拿 rq 鎖 + <code>smp_mb__after_spinlock()</code>，之後 <code>on_cpu=1</code>', '<code>smp_load_acquire(&amp;p-&gt;on_cpu)</code> 後才讀 <code>task_cpu</code>', '讓 B 看到 <code>on_cpu=1</code> 時也看到正確的 CPU'] },
+    { id: 'o1', cells: ['1 宣告要睡', '<code>__state</code>=睡眠（<code>set_current_state</code>，full barrier），再讀條件', '寫條件；拿 <code>pi_lock</code> + <code>smp_mb__after_spinlock()</code>，讀 <code>__state</code>', '兩邊都「先寫自己的，再讀對方的」'] },
+    { id: 'o2', cells: ['2 出隊', '拿 rq 鎖 + <code>smp_mb__after_spinlock()</code>；<code>smp_store_release(&amp;p-&gt;on_rq, 0)</code>', '<code>smp_rmb()</code> 後讀 <code>on_rq</code>；讀到 0 再 <code>smp_acquire__after_ctrl_dep()</code>', '<code>__state</code> 先於 <code>on_rq</code> 被讀；看到出隊就看到出隊前的寫入'] },
+    { id: 'o3', cells: ['3 接手', '（不再看自己的 <code>__state</code>）', '<code>__state=TASK_WAKING</code>', '<code>pi_lock</code> 擋住其他喚醒者'] },
+    { id: 'o4', cells: ['4 放手', '<code>finish_task()</code>：<code>smp_store_release(&amp;prev-&gt;on_cpu, 0)</code>', '<code>smp_cond_load_acquire(&amp;p-&gt;on_cpu, !VAL)</code>', 'release / acquire：暫存器存完才看得到 0'] } ],
+  caption: '步驟 2 到 4 在真實系統上會和喚醒端交錯，表格列的是每一對讀寫的依賴，不是固定的全域順序。' })
 .aside('<p>為什麼讀 <code>on_cpu</code> 之前要有 <code>smp_acquire__after_ctrl_dep()</code>？必須先讀到 <code>on_rq=0</code>，再讀 <code>on_cpu</code>。反過來讀，可能看到「舊的 on_cpu=0」加「新的 on_rq=0」，於是沒等就搬走。原始碼在那裡畫了兩邊 CPU 的時間表，改這段前要先讀懂。</p>', { kind: 'deep', title: '進階（可跳過）：讀的順序' })
 .conclude('<b>手法：用一個 release／acquire 配對的旗標交接整個物件的擁有權。</b>',
   { proof: '下面驗收的斷點停在目標 CPU 時，<code>__state=0x200</code>（<code>TASK_WAKING</code>）。', cite: [CORE, '1) smp_store_release(X->on_cpu, 0)   -- finish_task()'] })

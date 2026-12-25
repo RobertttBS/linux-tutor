@@ -57,9 +57,9 @@ P.chapter({ series, n: 2 })
   alt: '四個時刻、四個區段的權限。程式段依序是：可寫不可執行、可寫不可執行、沒有映射、唯讀可執行',
   width: 390, height: 298, items: wxItems, edges: {}, hot: ['t1', 't2', 't3', 't4'],
   legend: '直的是同一份映像，下面是低位址，高度不按比例。只畫高位址的正式映射；這段時間 CPU 經 idmap 執行。條件是 CONFIG_RELOCATABLE=y（B1），而且命令列沒有 rodata=off。' })
-.p('重定位落在可寫的階段，從高位址執行要等到再映射之後。最後把根表複製到 <code>swapper_pg_dir</code> 並換上。rodata 這時還可寫，第 5 回的 <code>mark_readonly()</code> 才把它改成唯讀。')
-.p('中間那次 <code>unmap</code> 加 TLB 清除不是多餘的。新映射用 contiguous bit（把多個相鄰項目合併成一個 TLB 項目），直接覆蓋舊項目可能讓 TLB 裡同時有兩種版本。init 程式段的兩次映射都不用 contiguous bit，所以可以直接改權限，不必先拆。',
+.p('重定位落在可寫的階段，從高位址執行要等到再映射之後。最後把根表複製到 <code>swapper_pg_dir</code> 並換上。rodata 這時還可寫，第 5 回的 <code>mark_readonly()</code> 才把它改成唯讀。',
   { cite: [MAP, '* Unmap the text region before remapping it, to avoid'] })
+.aside('<p>中間那次 <code>unmap</code> 加 TLB 清除不是多餘的。新映射用 contiguous bit（把多個相鄰項目合併成一個 TLB 項目），直接覆蓋舊項目可能讓 TLB 裡同時有兩種版本。init 程式段的兩次映射都不用 contiguous bit，所以可以直接改權限，不必先拆。</p>', { kind: 'deep' })
 .aside('<p><b>nokaslr 的 B1 還需要重定位嗎？</b><code>relocate_kernel(0)</code> 仍會寫入 RELA 型的項目（值等於 addend）。壓縮格式 RELR 的項目在位移是 0 時直接略過，因為連結時已經填好。</p><p>QEMU 的 cortex-a57 沒有 LPA2。<code>.config</code> 是 52-bit VA，執行時退回 48-bit：GDB 讀到 <code>TCR_EL1.T1SZ=16</code>。同一個映像能在兩種硬體上開機。</p>', { kind: 'deep' })
 .aside('<p><b>改 <code>arch/arm64/kernel/pi/</code> 的規則。</b>這裡的程式在重定位之前執行，用 <code>-fpie</code> 編譯，關掉 ftrace 和 stack protector，符號加上 <code>__pi_</code> 前綴，再由 <code>relacheck</code> 檢查。結果是：不能任意呼叫 kernel 的其他函式，也不能靠全域指標表。需要的函式（例如 libfdt）要另外編一份。</p>', { kind: 'warn' })
 .conclude('<b>手法：W^X。需要改寫的階段用可寫映射，改完拆掉，換成可執行映射。</b>',
@@ -119,7 +119,7 @@ P.chapter({ series, n: 2 })
 .p('PC 每一刻都有路通到 RAM。換 <code>TTBR1</code> 時，CPU 要先跑在 idmap 上的一段小程式裡（<code>idmap_cpu_replace_ttbr1</code>），不能邊用邊換。')
 .p('<code>setup_arch()</code> 呼叫 <code>cpu_uninstall_idmap()</code>，讓低位址指向空表。之後這半邊留給使用者位址空間。早期程式如果還拿實體位址當指標用，從這裡起會 fault。',
   { cite: [['arch/arm64/include/asm/mmu_context.h', 'static inline void cpu_uninstall_idmap(void)'], ['arch/arm64/kernel/setup.c', 'cpu_uninstall_idmap();'], ['arch/arm64/kernel/pi/map_kernel.c', 'idmap_cpu_replace_ttbr1((phys_addr_t)init_pg_dir);']] })
-.conclude('<b>手法：第一個 task 不靠配置，直接靜態宣告。</b>所有「目前是誰」的程式碼從第一行 C 就能用。',
+.conclude('<b>手法：第一個 task 不靠配置，直接靜態宣告。</b>所有「目前是誰」的程式碼，從 <code>start_kernel()</code> 的第一行就能用。',
   { proof: '停在 <code>start_kernel</code>：<code>sp_el0 == &amp;init_task</code> 為 1、<code>comm=swapper</code>、<code>pid=0</code>、<code>DAIF=0xf</code>（中斷仍遮住）。' })
 
 .verify('<p><code>verify/run.sh ch03-mmu-b1</code> 的後半段：</p><pre>ch03 early_map_kernel: pc=0x42636a98 sp=0x43226000 SCTLR.M=1 TTBR0=0x42780000 TTBR1=0x4261f000\nch03 init_idmap=0x42780000 reserved=0x4261f000 swapper=0x42620000\nch03 __primary_switched: pc=0xffff8000824398b8 x0=0x40200000 TTBR1=0x42620000 TCR.T1SZ=16\nch03 start_kernel: sp=0xffff800082883eb0 SCTLR_EL1=0x200000034f4d91d TTBR0=0x42780000 VBAR=0xffff800080011000</pre><p>總目標達成：MMU 開著（<code>SCTLR_EL1</code> 最低位是 1），PC 和 sp 都是 <code>0xffff8000...</code> 的虛擬位址，高位址由 <code>swapper_pg_dir</code> 轉換。<code>TTBR0</code> 還掛著 idmap。同一支量測的另外兩行，是動畫省略的中間狀態（重定位時掛 <code>init_pg_dir</code>）和動畫的最後一步：</p><pre>ch03 relocate_kernel: TTBR1=0x43217000 init_pg_dir=0x43217000\nch03 after setup_arch: TTBR0=0x4261f000 TTBR1=0x42620000</pre><p><code>0x4261f000</code> 是 <code>reserved_pg_dir</code>。</p>')

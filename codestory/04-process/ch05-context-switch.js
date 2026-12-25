@@ -101,7 +101,13 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
 .section('在新的 stack 上替前一個收尾', {
   goal: '前一個 task 確實離開 CPU 之後，別的 CPU 才能接手它；死掉的 task 才能回收。',
   problem: 'runqueue 的鎖在切換前拿了，切換後誰來放？前一個 task 的 stack 在切換完成前還在用，誰能釋放它？' })
-.p('<code>switch_to(prev, next, prev)</code> 第三個參數接回「實際上剛離開的是誰」。一個 task 醒來時，它區域變數裡的 <code>next</code> 早已過時：')
+.p('先弄清楚「前一個」是誰。例子：A 切換到 B，過一陣子，某顆 CPU 從 C 切換回 A。A 醒來時回到自己的 stack，區域變數還是睡前的值，要收尾的卻是 C：')
+.fig({ type: 'table', id: 'last', title: 'A 醒來時，誰是「剛離開的 task」', cols: ['A 看到的值', 'A 切換出去時', '醒來，還沒覆寫', '覆寫之後'], rows: [
+  { cells: ['區域變數 <code>prev</code>', 'A', 'A', '<b>C</b>'], cls: 'ok' },
+  { cells: ['區域變數 <code>next</code>', 'B', 'B', 'B（過時，不再用）'] },
+  { cells: ['<code>cpu_switch_to()</code> 的回傳值', '還沒返回', 'C', 'C'] } ],
+  caption: '切換回 A 的那一次，是 C 呼叫 cpu_switch_to(C, A)。第一個參數和回傳值都放在 x0，組語沒有改 x0，所以 A 拿到的回傳值是 C。' })
+.p('<code>switch_to(prev, next, prev)</code> 的第三個參數就是用來接回傳值的：它把 <code>prev</code> 從 A 覆寫成 C。少了這一步，<code>finish_task_switch(prev)</code> 會替 A 自己收尾，C 就沒有人收：', { cite: ['include/asm-generic/switch_to.h', '((last) = __switch_to((prev), (next)));'] })
 .code({ file: CORE, fn: CS, near: 5552, from: '/* Here we just switch the register state and the stack. */', to: 'return finish_task_switch(prev);', title: 'context_switch()（節錄：結尾）', focus: {
     sw: 'switch_to(prev, next, prev);', fin: 'return finish_task_switch(prev);' } })
 .code({ file: CORE, fn: 'static struct rq *finish_task_switch(struct task_struct *prev)', from: 'prev_state = READ_ONCE(prev->__state);', to: 'finish_lock_switch(rq);', title: 'finish_task_switch()（節錄：交接）', focus: {

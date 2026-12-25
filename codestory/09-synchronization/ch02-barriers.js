@@ -18,7 +18,7 @@ P.chapter({ series: C.series, n: 2 })
 .fig({ type: 'table', id: 'tests', cols: ['測試', 'CPU0', 'CPU1', '循序一致時不可能'], rows: [
     { id: 't-mp', cells: ['MP', '<code>x=1; y=1;</code>', '<code>r0=y; r1=x;</code>', '<code>r0=1, r1=0</code>（看到旗子卻沒看到資料）'] },
     { id: 't-sb', cells: ['SB', '<code>x=1; r0=y;</code>', '<code>y=1; r1=x;</code>', '<code>r0=0, r1=0</code>（兩邊都沒看到對方）'] } ] })
-.p('QEMU 是軟體模擬，不能拿來看記憶體序。所以 <code>apps/ch09-litmus</code> 是使用者空間程式，直接在 VM 裡的實體 arm64 kernel上跑，每種寫法 200 萬次：')
+.p('QEMU 是軟體模擬，不能拿來看記憶體序。所以 <code>apps/ch09-litmus</code> 是使用者空間程式，直接在 VM 裡的實體 arm64 CPU 上跑，每種寫法 200 萬次：')
 .p('<pre>gcc -O2 -static -pthread -o litmus apps/ch09-litmus/litmus.c && ./litmus\n\nSB  只有 compiler barrier  r0=0 r1=0 : 5 / 2000000\nSB  中間加 dmb ish        r0=0 r1=0 : 0 / 2000000\nMP  只有 compiler barrier  r0=1 r1=0 : 2 / 2000000\nMP  release / acquire        r0=1 r1=0 : 0 / 2000000</pre>')
 .p(`${r('t-sb', 'SB')} 出現了 5 次，${r('t-mp', 'MP')} 出現了 2 次。`)
 .aside('<p>次數很小而且每次不同。同一台機器連跑三次，另外兩次是 SB 0 次和 1 次，MP 都是 0 次。這正是這類 bug 難抓的原因：測 600 萬次沒事，不代表正確。</p><p>加了屏障那兩列的 0 是「沒觀察到」，不是證明。證明要靠本回最後的模型檢查。</p>', { kind: 'warn' })
@@ -140,7 +140,7 @@ P.chapter({ series: C.series, n: 2 })
 .p('kernel 把它包成 <code>smp_cond_load_acquire(ptr, cond)</code>：一直讀到條件成立，成立的那次讀取帶 acquire。條件裡用 <code>VAL</code> 代表剛讀到的值。arm64 有自己的版本：')
 .code({ file: BAR, fn: '#define smp_cond_load_acquire(ptr, cond_expr)', title: 'smp_cond_load_acquire()（節錄）', focus: {
     ld: 'VAL = smp_load_acquire(__PTR);', c: 'if (cond_expr)', w: { has: '__cmpwait_relaxed(__PTR, VAL);', refs: ['w-wfe'] } } })
-.p('條件不成立時呼叫 <code>__cmpwait_relaxed()</code>。它的 kernel 是這幾條指令：')
+.p('條件不成立時呼叫 <code>__cmpwait_relaxed()</code>。它的核心是這幾條指令：')
 .code({ file: 'arch/arm64/include/asm/cmpxchg.h', fn: '#define __CMPWAIT_CASE(w, sfx, sz)', near: 213, end: ': [val] "r" (val));', title: '__cmpwait 巨集（節錄）', focus: {
     lx: { has: 'ldxr', refs: ['w-ld'] }, cmp: 'cbnz', wfe: { has: '"	wfe\\n"', refs: ['w-wfe'], near: 225 } } })
 .fig({ type: 'flow', id: 'wfe', nodes: [

@@ -22,6 +22,7 @@ P.chapter({ series, n: 6 })
 .section('用一棵樹讓值班的人找到睡著的人', {
   goal: '成千顆 CPU 時，找「誰有到期的 timer」不必掃過每一顆。',
   problem: '另一種做法是在排入時就把 timer 推到某顆忙碌的 CPU 上（hrtimer 仍這樣做，見最後一節）。排入時忙的，到期時可能已經睡了；而且大多數 timer 根本不會到期，搬了白搬。' })
+.p('先說明範圍：實驗用的 2 核機器只有一層群組。這一節和下一節講到多層的部分，是讀原始碼得到的。')
 .p('現在的做法是 <b>pull</b>：timer 留在原 CPU 的 GLOBAL base。CPU 要睡時，只把「我最早的一支」登記到階層樹。每組最多 8 個成員，組裡指定一個醒著的當 <b>migrator</b>（圖上寫「值班」）。')
 .code({ file: 'kernel/time/timer_migration.h', fn: 'struct tmigr_group {', from: 'raw_spinlock_t		lock;', to: 'atomic_t		migr_state;', focus: { parent: 'struct tmigr_group	*parent;', ev: 'struct tmigr_event	groupevt;', q: 'struct timerqueue_head	events;', st: 'atomic_t		migr_state;' } })
 .p('<code>migr_state</code> 是一個 32 位元值：哪些子成員醒著、誰是 migrator、一個序號。整組一起用 <code>cmpxchg</code> 換。')

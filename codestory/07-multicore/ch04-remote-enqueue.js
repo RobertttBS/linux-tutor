@@ -84,7 +84,7 @@ P.chapter({ series, n: 4 })
   problem: '入隊不代表會執行。CPU1 可能正在跑別的 task。需要一個跨 CPU 都能設、目標 CPU 一定會檢查的訊號。' })
 .p('入隊後的 <code>wakeup_preempt()</code> 決定要不要搶：')
 .code({ file: CORE, fn: 'void wakeup_preempt(struct rq *rq, struct task_struct *p, int flags)', focus: { same: 'rq->next_class->wakeup_preempt(rq, p, flags);', hi: '} else if (sched_class_above(p->sched_class, rq->next_class)) {', rc: 'resched_curr(rq);' } })
-.p('新來的類別比較高就直接搶；同類別交給類別自己判斷（fair 類比 deadline，Ch6）。決定要搶時走到 <code>__resched_curr()</code>：')
+.p('新來的類別比較高就直接搶；同類別交給類別自己判斷（fair 類照 Ch6 第 4 回的規則）。決定要搶時走到 <code>__resched_curr()</code>：')
 .code({ file: CORE, fn: 'static void __resched_curr(struct rq *rq, int tif)', from: 'if (cpu == smp_processor_id()) {', to: 'trace_sched_wake_idle_without_ipi(cpu);',
   focus: { loc: 'set_ti_thread_flag(cti, tif);', rem: 'need_ipi = set_nr_and_not_polling(cti, tif);', ipi: 'smp_send_reschedule(cpu);' }, title: '__resched_curr()（節錄）' })
 .p('做法是在<b>對方正在跑的 task</b> 的 <code>thread_info</code> flags 上設旗標。同一顆 CPU 就只設旗標。別顆 CPU 要看設的是哪一個：<code>TIF_NEED_RESCHED</code> 會送 reschedule IPI，逼它進一次中斷；<code>TIF_NEED_RESCHED_LAZY</code> 只設旗標，<b>不送 IPI</b>，等對方下一次 tick 或回使用者空間時處理（idle task 例外，會升級成 <code>TIF_NEED_RESCHED</code>）。arm64 沒有定義 <code>TIF_POLLING_NRFLAG</code>，不能靠對方輪詢旗標省掉 IPI。', { cite: [CORE, 'if (is_idle_task(curr) && tif == TIF_NEED_RESCHED_LAZY)'] })

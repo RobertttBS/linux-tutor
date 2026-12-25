@@ -107,7 +107,7 @@ P.chapter({ series, n: 6 })
 .p('取消動作<b>在配置記憶體之後登記</b>，所以解除時先取消（<code>cancel_delayed_work_sync</code> 會等正在跑的 work 結束），才釋放記憶體。')
 .p('在 <code>B1</code> 上漏掉取消什麼都不會說。在 <code>B2</code> 上 KASAN 指出三個位置：')
 .p('<pre>BUG: KASAN: slab-use-after-free in __run_timer_base+0x964/0x988\nWrite of size 8 ...\nCall trace: ... __run_timer_base  run_timer_softirq  handle_softirqs ...\nAllocated by task 76:  devm_kmalloc  uaf_probe  platform_probe  really_probe\nFreed by task 76:      kfree  dr_node_free  release_nodes  devres_release_all\n                       device_unbind_cleanup  platform_device_unregister</pre>')
-.p('讀法：第一段是<b>誰在踩</b>（timer kernel，因為 timer 還在 wheel 上），第二段是這塊記憶體<b>是誰配的</b>，第三段是<b>誰放掉的</b>。第三段是 <code>devres_release_all</code> 就知道是 devm 釋放、driver 還留著指向它的東西。')
+.p('讀法：第一段是<b>誰在踩</b>（kernel 的 timer 程式，因為 timer 還在 wheel 上），第二段是這塊記憶體<b>是誰配的</b>，第三段是<b>誰放掉的</b>。第三段是 <code>devres_release_all</code> 就知道是 devm 釋放、driver 還留著指向它的東西。')
 .p('對照兩種情形，看 <code>priv</code> 釋放的時候，timer 是不是還掛著：')
 .fig({ type: 'timeline', id: 'uaf', title: '記憶體先走，timer 還在等', alt: '沒有取消時，unbind 放掉 priv，500 毫秒後 timer 到期寫進已釋放的記憶體；有登記取消時，先取消 timer 再釋放 priv',
   width: 390, height: 306, legend: '不按比例。delayed_work 裡有一個 timer，到期才排 work；它就放在 priv 裡面，所以 priv 釋放後，timer 自己也在已釋放的記憶體上。',

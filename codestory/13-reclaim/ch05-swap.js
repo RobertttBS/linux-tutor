@@ -92,7 +92,7 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
   skip: [['if (IS_ERR_OR_NULL(folio)) {', 'goto unlock;']],
   focus: { c: 'folio = swap_cache_get_folio(entry);', sync: 'folio = swapin_sync(entry, GFP_HIGHUSER_MOVABLE,', ra: 'folio = swapin_readahead(entry, GFP_HIGHUSER_MOVABLE, vmf);', maj: 'ret = VM_FAULT_MAJOR;', lock: 'ret |= folio_lock_or_retry(folio, vmf);' } })
 .p('之後的步驟是熟悉的形狀：鎖住 folio、確認它還屬於這一槽、拿 PTE 鎖、確認 PTE 沒變（<code>pte_same</code>），才寫回一個指向頁框的 PTE。任何一步對不上就放棄，讓缺頁重來。')
-.p('預讀的單位由 <code>vm.page-cluster</code> 控制：最多 <code>2^page_cluster</code> 頁。開機時依記憶體大小設 2 或 3。同步型裝置（zram 一類）走 <code>swapin_sync</code>，不做預讀。')
+.p('預讀的單位由 <code>vm.page-cluster</code> 控制：最多 <code>2^page_cluster</code> 頁。開機時依記憶體大小設 2 或 3。讀哪些頁看裝置：只要有一個 swap 裝置標成旋轉式（<code>rotational</code>），就讀鄰近的槽，實驗的 virtio 磁碟屬於這類。全部是 SSD 時，預設改讀虛擬位址附近的頁。同步型裝置（zram 一類）走 <code>swapin_sync</code>，不做預讀。', { cite: ['mm/swap_state.c', 'return READ_ONCE(enable_vma_readahead) && !atomic_read(&nr_rotate_swap);'] })
 .aside('<p>讀回來的頁不一定馬上釋放槽位。內容還和裝置上一致時保留著，下次回收可以不寫就丟。<code>SwapCached</code> 就是這種「兩邊都有」的量。</p>', { kind: 'deep' })
 .conclude('<b>手法：睡過覺之後，每個前提都重新驗一次，不符就整個重來。</b>',
   { proof: '同一個實驗讀回 32768 頁：<code>bad=0</code>（內容全對），<code>majflt=4096 minflt=28672</code>。<code>page_cluster=3</code>，一次讀 8 頁，其餘 7 頁在 swap cache 裡等著，只算 minor fault。', cite: ['mm/memory.c', 'folio = swapin_readahead(entry, GFP_HIGHUSER_MOVABLE, vmf);'] })

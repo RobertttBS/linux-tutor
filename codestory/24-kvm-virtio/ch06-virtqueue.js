@@ -51,7 +51,8 @@ P.chapter({ series: __dirname + '/series.json', n: 6 })
 .p('<code>next</code> 串成鏈，<code>WRITE</code> 表示這段由裝置寫。<code>virtqueue_add_split()</code> 依序放可讀段、再放可寫段：')
 .code({ file: VR, fn: 'static inline int virtqueue_add_split(struct vring_virtqueue *vq,', from: 'for (; n < (out_sgs + in_sgs); n++) {', to: 'total_in_len += len;', toNear: 772, title: 'virtqueue_add_split()（節錄：可寫段）',
   focus: { w: 'u16 flags = VRING_DESC_F_WRITE;', a: 'total_in_len += len;' } })
-.p('協商到 <code>INDIRECT_DESC</code> 時，整串放在另一張間接表，環裡只佔一格（<code>flags=4</code>）。佇列容量不會被長鏈吃掉。')
+.p('協商到 <code>INDIRECT_DESC</code>，而且這個要求不只一段時，driver 會試著把整串放進另一張間接表。環裡只佔一格（<code>flags=4</code>），佇列容量不會被長鏈吃掉。配不到記憶體就照舊用環裡的格子。只有一段的要求不用間接表，所以沒看到 <code>INDIRECT</code> 旗標不代表協商失敗。',
+  { cite: [[VR, 'return (vq->indirect && total_sg > 1 && vq->vq.num_free);'], [VR, 'desc = alloc_indirect_split(vq, total_sg, gfp);']] })
 .p('下圖是 <code>ch24-vq-b3</code> 量到的一個讀要求。從 head 格出發，看裝置怎麼走到三段記憶體：')
 .fig({ type: 'tree', id: 'chain', title: 'descriptor table 只佔一格，照樣接到三段記憶體',
   alt: 'descriptor table 的 head 格指到間接表。間接表的三格用 next 串起來，分別指到標頭、資料、狀態三段記憶體。標頭給裝置讀，資料和狀態由裝置寫',
@@ -140,10 +141,11 @@ P.chapter({ series: __dirname + '/series.json', n: 6 })
     { cells: ['開通知，回傳', ''], cls: 'bad' },
     { cells: ['沒有人會再叫它', ''], cls: 'bad' } ] })
 .conclude('<b>手法：開通知之後一定要再查一次</b>。寫任何 virtio driver 都照這個迴圈。',
-  { proof: '<code>ch24-vq-b3</code>：收完後 <code>used_event==last_used_idx 0</code>、<code>avail.flags=0</code>。lab 100 次 <code>O_DIRECT</code> 讀收到 100 個中斷：逐筆讀時沒有可以合併的。', cite: [[VR, 'return !virtqueue_poll(_vq, last_used_idx);'], [BL, 'blk_mq_complete_request(req);']] })
+  { proof: '<code>ch24-vq-b3</code>：收完後 <code>used_event==last_used_idx 0</code>（0 是比較結果：不相等。這時還沒重新開通知，門檻是舊的）、<code>avail.flags=0</code>。lab 100 次 <code>O_DIRECT</code> 讀收到 100 個中斷：逐筆讀時沒有可以合併的。', cite: [[VR, 'return !virtqueue_poll(_vq, last_used_idx);'], [BL, 'blk_mq_complete_request(req);']] })
 
 .verify('<p><code>verify/run.sh ch24-vq-b3</code> 與 <code>apps/ch24-lab/run.sh virtio</code>：</p>' +
   '<pre>ch24 vq add: ring num=1024 total_sg=3 out_sgs=1 in_sgs=2\nch24 vq head desc: flags=4 len=48 (indirect=1)\nch24 vq   indirect[0]: len=16 flags=1 next=1\nch24 vq   indirect[1]: len=4096 flags=3 next=2\nch24 vq   indirect[2]: len=1 flags=2 next=-\nch24 vq avail: idx +1 ring[old]==head 1 num_free -1\nch24 vq kick_prepare: event=1\nch24 vq vring_interrupt: used-&gt;idx - last_used_idx = 1, used.id==head 1, used.len=4097\nch24 vq get_buf: num_free back 1, free_head==head 1, used_event==last_used_idx 0, avail.flags=0, shadow.NO_INTERRUPT=1</pre>' +
+  '<p>最後一行的 <code>used_event==last_used_idx 0</code> 是比較結果，0 表示不相等。取樣點在 <code>get_buf</code> 剛結束，還沒重新開通知，所以門檻是舊的。</p>' +
   '<p>對照目標：填格子、發布、敲門、完成、收回，每一步都在共享記憶體上看得到。</p>')
 .next('本章結束。你現在能順著一次 <code>KVM_RUN</code> 和一次 virtio 要求，走到每一個改狀態的地方。')
 .emit();

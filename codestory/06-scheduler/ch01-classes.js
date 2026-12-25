@@ -22,7 +22,7 @@ P.chapter({ series: __dirname + '/series.json', n: 1 })
     { id: 'c-ext', cells: ['5', 'ext', 'BPF 排程器（第 6 回）', '由 BPF 程式決定'] },
     { id: 'c-idle', cells: ['6', 'idle', '每顆 CPU 的 idle task', '永遠是它'] } ] })
 .aside('<p><code>SCHED_IDLE</code> policy 跟 idle class 是兩回事。前者是 fair class 裡權重很小的 task，仍會跑。後者是沒有任何 task 可跑時的佔位者。</p>', { kind: 'warn' })
-.conclude('<b>手法：用一張函式指標表當外掛介面</b>，新的排程策略不用改 kernel 迴圈。',
+.conclude('<b>手法：用一張函式指標表當外掛介面</b>，新的排程策略不用改排程主迴圈。',
   { proof: '7.4 有 <code>DEFINE_SCHED_CLASS</code> 定義的 stop、dl、rt、fair、ext、idle 六個類別；<code>B1</code> 沒有開 ext，vmlinux 裡剩五個。', cite: [[H, '#define DEFINE_SCHED_CLASS(name)']] })
 
 .section('讓優先序就是記憶體位址順序', {
@@ -83,6 +83,7 @@ P.chapter({ series: __dirname + '/series.json', n: 1 })
   edges: [ { from: 'f-start', to: 'f-ext', kind: 'call' }, { from: 'f-ext', to: 'f-cond', kind: 'call', label: '否' }, { from: 'f-ext', to: 'f-loop', kind: 'call', label: '是', route: 'hv' }, { from: 'f-cond', to: 'f-fast', kind: 'call', label: '是' }, { from: 'f-cond', to: 'f-loop', kind: 'call', label: '否' } ],
   caption: '「全是 fair」之外，還要求上一個 task 的類別不高於 fair。' })
 .p('快速路徑還有一個條件：上一個 task 的類別不能比 fair 高。從 RT task 換下來時要走完整迴圈，因為迴圈前的 <code>prev_balance()</code> 會讓較高的類別有機會從別顆 CPU 拉工作過來。')
+.p('程式裡的 <code>rq-&gt;donor</code> 是提供排程身分的 task。沒有開 proxy execution 時（<code>B1</code> 沒開），它就是 <code>rq-&gt;curr</code>。本章把兩者當成同一個，差別在 Ch7 第 1 回。', { cite: [H, 'struct task_struct __rcu	*donor;  /* Scheduling context */'] })
 .p('迴圈最後的 <code>BUG()</code> 表達一個不變量：<b>idle class 一定回傳得出 task</b>。挑完以後，<code>put_prev_set_next_task()</code> 讓舊類別收尾、新類別就位。')
 .aside('<p><code>pick_task</code> 可能回傳 <code>RETRY_TASK</code>。fair class 在發現自己沒 task 時會去別顆 CPU 拉（newidle balance），過程中要放掉 runqueue lock；期間若出現更高類別的 task，就得從頭挑一次。改排程程式時記住：<b>放過鎖，之前讀到的狀態就要重讀</b>。</p>', { kind: 'deep', })
 .conclude('<b>手法：為常見情況開快速路徑，用一個便宜且保守的條件保護它。</b>',
@@ -155,7 +156,8 @@ P.chapter({ series: __dirname + '/series.json', n: 1 })
     { id: 's-c', fn: 'context_switch()', depth: 0, note: '鎖交給下一個 task 放' } ] })
 .p('注意 <code>preempt</code> 這個參數：被搶佔時（<code>SM_PREEMPT</code>）即使 <code>__state</code> 不是 0 也不移出。task 可能剛把自己標成睡眠、還沒檢查條件就被搶走。')
 .aside('<p>寫類別 callback 時的規則：<code>enqueue_task</code>、<code>dequeue_task</code>、<code>pick_task</code> 進來時 rq lock 已經拿著，不能睡眠。要碰別顆 CPU 的 rq，得照固定順序拿兩把鎖。<code>lockdep_assert_rq_held()</code> 是檢查手段，開 <code>CONFIG_LOCKDEP</code> 的 build 會抓到。</p>', { kind: 'warn' })
-.conclude('<b>手法：用一把 per-CPU 鎖保護整個排程決策</b>，每個類別不必自己同步。',
+.p('例外是喚醒時選 CPU（<code>select_task_rq</code>）：那時只拿著 <code>p-&gt;pi_lock</code>，還沒拿任何 rq 鎖（Ch7 第 3 回）。每個 callback 進來時有哪把鎖，寫在 <code>struct sched_class</code> 的註解裡。', { cite: [H, 'select_task_rq: p->pi_lock'] })
+.conclude('<b>手法：用一把 per-CPU 鎖保護挑選和切換</b>，這段路上每個類別不必自己同步。',
   { proof: '<code>__resched_curr()</code> 開頭是 <code>lockdep_assert_rq_held(rq);</code>。', cite: [[CORE, 'rq_lock(rq, &rf);', 7300], [CORE, 'lockdep_assert_rq_held(rq);', 1229]] })
 
 .verify('<p><code>verify/run.sh ch06-class-b1</code> 在第一次 <code>kernel_execve</code> 停下：</p>' +

@@ -96,7 +96,7 @@ st('setpc', 2, '改返回位址', '改掉「回去哪裡」，不是回原地，
 T.phase('③ 在 slot 執行');
 eret(); exc.v = '—'; user.v = '—';
 st('exit', 1, '返回到 slot', '例外結束，處理器接著在旁邊那份指令上跑。', 'CPU 的 pc 是 <code>S+0</code>，DAIF 全遮。執行 <code>mov x9, x30</code>，效果和在原地一樣。', { active: ['run'], focus: ['slot.s0', 'cpu.pc', 'cpu.daif'] }, { exec: 'model',
-  ask: '為什麼 ret、bl 這種指令不能這樣搬？', answer: '它們的結果跟所在位址有關，搬到 slot 執行會跳錯地方。這類指令改用 C 函式模擬。' });
+  ask: '為什麼 ret、bl 這種指令不能這樣搬？', answer: '它們會改 pc。<code>bl</code> 的目標和返回位址都從所在位址算出來，搬走就算錯。<code>ret</code> 的目標在暫存器裡，不會算錯，但它一跳走就碰不到 slot 後面的 <code>brk #0x6</code>，kernel 收不了尾。這類指令改用 C 函式模擬。' });
 cpu.pc = 'S+4';
 st('take', 1, '撞到第二個斷點', '原指令做完，馬上撞到放在後面的斷點。', '下一條是 <code>brk #0x6</code>。', { active: ['run'], focus: ['slot.s1'] }, { exec: 'model' });
 

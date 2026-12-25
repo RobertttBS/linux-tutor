@@ -114,7 +114,7 @@ P.chapter({ series, n: 5 })
   problem: 'kworker 要經過排程器，延遲比 softirq 高。但 tasklet 的 API 有生命週期的缺陷，不想再用。' })
 .p('<code>WQ_BH</code> 的 workqueue 不用 thread，work 函式在排入那顆 CPU 的 softirq 脈絡執行：')
 .code({ file: WQH, fn: 'enum wq_flags {', from: 'WQ_BH\t\t\t= 1 << 0,', to: 'WQ_UNBOUND\t\t= 1 << 1,', title: 'wq_flags（節錄）', focus: { bh: 'WQ_BH\t\t\t= 1 << 0,' } })
-.p('它掛在既有的 TASKLET 和 HI 向量上：第 3 回向量表裡的 <code>tasklet_action()</code>，第一行就是 <code>workqueue_softirq_action(false)</code>。預算和 <code>handle_softirqs()</code> 同款：最多 10 次或 2 ms。')
+.p('它掛在既有的 TASKLET 和 HI 向量上：第 3 回向量表裡的 <code>tasklet_action()</code>，第一行就是 <code>workqueue_softirq_action(false)</code>。預算和 <code>handle_softirqs()</code> 同款：最多 10 次，時間上限同樣是 2 ms 換算成的 <code>jiffies</code>（第 3 回）。')
 .code({ file: 'kernel/softirq.c', fn: 'static __latent_entropy void tasklet_action(void)', focus: { bh: 'workqueue_softirq_action(false);' } })
 .p('實測從硬中斷排一個 <code>system_bh_wq</code> 的工作：')
 .p('<code>ch08 bh work: comm=swapper/0 preempt_count=0x101 hardirq=0 softirq=1 irqs_off=0 on_task_stack=0</code>')
@@ -135,7 +135,7 @@ P.chapter({ series, n: 5 })
     { id: 'td-work', cells: ['4', '<code>cancel_work_sync()</code> 或 <code>disable_work_sync()</code>', 'work 不在排隊也不在執行；disable 版本連之後的排入也擋掉'] },
     { cells: ['4', 'delayed_work 用 <code>cancel_delayed_work_sync()</code> 或 <code>disable_delayed_work_sync()</code>', 'timer 和 work 都停；對它用 <code>cancel_work_sync()</code> 是錯的'] },
     { cells: ['5', '<code>destroy_workqueue()</code>、<code>kfree()</code>', '可以安全釋放'] } ] })
-.p('<b><code>devm_request_irq()</code> 的陷阱</b>：它在 <code>remove()</code> <b>返回之後</b>才 <code>free_irq()</code>。如果 <code>remove()</code> 裡先 <code>cancel_work_sync()</code> 再釋放資料，中間這段時間中斷仍可能進來、再排一次 work，或直接讀到已釋放的記憶體。先在裝置上關掉中斷來源；做不到或線是共用的，就在 <code>remove()</code> 開頭 <code>devm_free_irq()</code>。', { cite: [['drivers/base/dd.c', 'device_unbind_cleanup(dev);', 747], ['kernel/irq/devres.c', 'Interrupts requested with this function will be automatically freed on', 88]] })
+.p('<b><code>devm_request_irq()</code> 的陷阱</b>：它在 <code>remove()</code> <b>返回之後</b>才 <code>free_irq()</code>。如果 <code>remove()</code> 裡先 <code>cancel_work_sync()</code> 再釋放資料，中間這段時間中斷仍可能進來、再排一次 work，或直接讀到已釋放的記憶體。先在裝置上關掉中斷來源；做不到或線是共用的，就在 <code>remove()</code> 開頭 <code>devm_free_irq()</code>。', { cite: [['drivers/base/dd.c', 'device_unbind_cleanup(dev);', 1362], ['kernel/irq/devres.c', 'Interrupts requested with this function will be automatically freed on', 88]] })
 .p('下圖比較兩種寫法，「拆除」那一列是 driver 移除時依序做的事。看「handler 還可能跑」的時間，有沒有超過「釋放資料」：')
 .fig({ type: 'timeline', id: 'devm', title: '中斷要在釋放資料之前停，不是之後',
   alt: '上組交給 devm 自動收：先取消 work、釋放資料，remove 返回後才 free_irq，中間 handler 可能讀到已釋放的資料。下組先 devm_free_irq，之後 handler 不會再跑',
@@ -166,7 +166,8 @@ P.chapter({ series, n: 5 })
     n2: { shape: 'bar', x: 166, y: 288, w: 218, h: 28, label: '不會了', tone: 'ok' } },
   edges: {}, hot: ['bad'] })
 .p('紅色那段除了 handler 自己讀資料，還可能再排一次 work，那個 work 也會碰到已釋放的資料。<code>devm_free_irq()</code> 做的是同一個 <code>free_irq()</code>，只是提早做，並把它從 devm 的清單拿掉，之後不會再釋放第二次。', { cite: ['kernel/irq/devres.c', 'WARN_ON(devres_release(dev, devm_irq_release, devm_irq_match,'] })
-.p('<code>_sync</code> 的函式會睡著等，不能在 atomic 脈絡呼叫。也不要在持有「work 函式也會拿的鎖」時呼叫，否則兩邊互等。')
+.p('<code>free_irq()</code> 和一般 workqueue 的 <code>cancel_work_sync()</code> 會睡著等，不能在 atomic 脈絡呼叫。work 最後排在 BH workqueue 時例外：可以在硬中斷以外的 atomic 脈絡取消它。<code>timer_shutdown_sync()</code> 在非 RT 的 kernel 是忙等，一般的 timer 不能在硬中斷裡呼叫它。', { cite: [[WQ, 'Must be called from a sleepable context if @work was last queued on a non-BH', 4802], ['kernel/time/timer.c', 'WARN_ON(in_hardirq() && !(timer->flags & TIMER_IRQSAFE));']] })
+.p('這些函式還有一條共同的規則：不要拿著「對方的 callback 也會拿的鎖」去呼叫，否則兩邊互等。一般的 timer 還多一條：<code>timer_delete_sync()</code> 的呼叫者也不能拿著中斷裡會拿的鎖，即使那把鎖和這個 timer 無關（用 <code>TIMER_IRQSAFE</code> 建立的除外）。', { cite: ['kernel/time/timer.c', 'For !irqsafe timers, the caller must not hold locks that are held in'] })
 .p('最後是選擇表。從上往下問，第一個合適的就用：')
 .fig({ type: 'table', id: 'sel', title: '工作該放哪裡', cols: ['需求', '用什麼'], rows: [
     { cells: ['幾微秒、只清硬體狀態', 'hard handler 直接做'] },

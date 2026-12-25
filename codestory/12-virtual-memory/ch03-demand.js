@@ -83,11 +83,11 @@ P.chapter({ series: C.series, n: 3 })
 .p('<pre>ch12 path anon write (new VMA)  : lock_vma_under_rcu __anon_vma_prepare vma_alloc_folio_noprof folio_add_new_anon_rmap\nch12 path anon write            : lock_vma_under_rcu vma_alloc_folio_noprof folio_add_new_anon_rmap\nch12 path anon read             : lock_vma_under_rcu\nch12 path write after read      : lock_vma_under_rcu do_wp_page vma_alloc_folio_noprof ptep_clear_flush folio_add_new_anon_rmap</pre>')
 .p('第一行比第二行多 <code>__anon_vma_prepare</code>：VMA 第一次裝匿名頁時，要先配置反查用的物件。這一步需要 <code>mmap_lock</code>。程式只用 trylock 拿它，拿不到才回 <code>VM_FAULT_RETRY</code>。')
 .aside('<p><code>vmf_anon_prepare()</code> 的理由寫在註解裡：配 anon_vma 要看相鄰的 VMA 能不能共用，只握一個 VMA 的鎖看鄰居不安全。</p>', { kind: 'deep' })
-.conclude('<b>手法：讀和寫分開兌現。</b>讀給共用的零頁，寫才付配置的錢。', { proof: '讀 1024 頁：fault 1024 次、RSS 0 kB。寫完：RSS 4096 kB。', cite: [M, 'preceding stores to the page contents become visible before'] })
+.conclude('<b>手法：讀和寫分開兌現。</b>讀給共用的零頁，寫才付配置的錢。', { proof: '關掉大頁，讀 1024 頁：fault 1024 次、RSS 0 kB。寫完：RSS 4096 kB。', cite: [M, 'preceding stores to the page contents become visible before'] })
 
 .section('一次 fault 補一大塊', {
   goal: '連續使用的匿名記憶體，不用每 4 KiB 付一次例外的成本。',
-  problem: '上一節每一頁一次 fault。每次都要進出例外、查 VMA、拿鎖。1 GiB 要 26 萬次。TLB 也得放 26 萬筆小翻譯。' })
+  problem: '上一節關掉了大頁，每一頁一次 fault。每次都要進出例外、查 VMA、拿鎖。1 GiB 要 26 萬次。TLB 也得放 26 萬筆小翻譯。' })
 .p('Linux 有兩層做法。第一層：PMD 整個是空的就直接給 2 MiB（THP）。第二層：給不了 2 MiB 時，<code>alloc_anon_folio()</code> 挑較小的大 folio：')
 .code({ file: M, fn: 'static struct folio *alloc_anon_folio(struct vm_fault *vmf)', from: 'orders = thp_vma_allowable_orders(vma, vma->vm_flags, TVA_PAGEFAULT,', to: 'folio = vma_alloc_folio(gfp, order, vma, addr);',
   skip: C.comments(M, 'orders = thp_vma_allowable_orders(vma, vma->vm_flags, TVA_PAGEFAULT,', 'folio = vma_alloc_folio(gfp, order, vma, addr);', 5446).concat([['if (!orders)', 'return ERR_PTR(-EAGAIN);', 5450, 5455]]), title: 'alloc_anon_folio()（節錄）', focus: {
@@ -126,7 +126,7 @@ P.chapter({ series: C.series, n: 3 })
 .p('換出時，kernel 把 PTE 改寫成一個 <b>swap entry</b>：硬體看是無效的，軟體看得出它在哪個 swap 裝置的第幾格。<code>do_swap_page()</code> 做的事依序是：')
 .code({ file: M, fn: 'vm_fault_t do_swap_page(struct vm_fault *vmf)', from: 'if (!pte_unmap_same(vmf))', to: 'if (softleaf_is_migration(entry)) {', title: 'do_swap_page()（節錄：先分辨是哪一種非 present）', focus: {
     s: { has: 'if (!pte_unmap_same(vmf))', refs: ['sw-1'] }, d: { has: 'entry = softleaf_from_pte(vmf->orig_pte);', refs: ['sw-1'] }, m: 'if (unlikely(!softleaf_is_swap(entry))) {' } })
-.p('非 present 的 PTE 不一定是 swap。頁正在搬移（migration）時也用同一招，fault 的人就在那裡等。真的是 swap 時，先找 <b>swap cache</b>（已讀回或還沒寫完的頁），找不到才發 I/O，順便預讀鄰近的格子。最後：')
+.p('非 present 的 PTE 不一定是 swap。頁正在搬移（migration）時也用同一招，fault 的人就在那裡等。真的是 swap 時，先找 <b>swap cache</b>（已讀回或還沒寫完的頁），找不到才發 I/O，順便預讀附近的頁。最後：')
 .code({ file: M, fn: 'vm_fault_t do_swap_page(struct vm_fault *vmf)', from: 'add_mm_counter(vma->vm_mm, MM_ANONPAGES, nr_pages);', to: 'pte = mk_pte(page, vma->vm_page_prot);', title: '裝回 PTE 之前', focus: { c: { has: 'add_mm_counter(vma->vm_mm, MM_SWAPENTS, -nr_pages);', refs: ['sw-3'] }, p: { has: 'pte = mk_pte(page, vma->vm_page_prot);', refs: ['sw-3'] } } })
 .fig({ type: 'flow', id: 'swp', nodes: [
     { id: 'sw-1', label: 'PTE：swap entry', sub: '裝置、格號', col: 1, row: 1, kind: 'mem' }, { id: 'sw-2', label: 'swap cache 有嗎', col: 2, row: 1, kind: 'note' },

@@ -76,7 +76,7 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
 .conclude('預設（沒開 <code>panic_on_oops</code>）下，process context 的 oops <b>只殺掉當前 task</b>。例外：出事的是 idle task 或 init（PID 1），或 oops 累計次數達到 <code>kernel.oops_limit</code>（預設 10000），也會 panic。機器還活著不代表沒事。',
   { proof: '<code>mode=null</code> 之後 <code>insmod</code> 回傳 139（<code>SIGSEGV</code>），shell 繼續執行下一行；<code>tainted=4224</code>，即 <code>D</code>（128）加 <code>O</code>（4096）。', cite: ['kernel/panic.c', 'TAINT_FLAG(DIE,'] })
 
-.section('從當下的暫存器找 callback 叫路徑', {
+.section('從當下的暫存器找回呼叫路徑', {
   goal: '知道 Call trace 是怎麼拼出來的，以及它什麼時候會少一層。',
   problem: '出事時只有一組暫存器和一條 stack。stack 上混著區域變數和舊資料，不能把看起來像位址的值都當成呼叫者。需要一條可靠的鏈。' })
 .p('arm64 的函式開頭把舊的 <code>x29</code>（frame pointer）和 <code>x30</code>（返回位址）成對存到 stack，再讓 <code>x29</code> 指向它。這一對叫 frame record，彼此串成鏈表：')
@@ -146,11 +146,12 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
 .p('它只補救得了中斷旗標和 <code>preempt_count</code>。<code>brk</code> 的入口還呼叫過 <code>ct_nmi_enter()</code>（通知 RCU 這顆 CPU 在工作中），這個沒人配對，之後 CPU 進 idle 就 WARN。被殺的 task <b>手上的鎖和 reference 也不會釋放</b>，之後別人卡住也是同一件事的後果。')
 .fig({ type: 'chain', id: 'seq', items: [
     { id: 'q0', fn: 'kernel BUG at oops.c:82!', depth: 0, note: '原因。taint 只有 O', cls: 'hot' },
-    { id: 'q1', fn: 'note: insmod[76] exited with preempt_count 1', depth: 0, note: '善後' },
+    { id: 'q1a', fn: 'note: insmod[76] exited with irqs disabled', depth: 0, note: '善後：補救中斷旗標' },
+    { id: 'q1', fn: 'note: insmod[76] exited with preempt_count 1', depth: 0, note: '善後：補救 preempt_count' },
     { id: 'q2', fn: 'WARNING: … at __switch_to（Unexpected DAIF value）', depth: 0, note: '結果。taint 已有 D', cls: 'dim' },
     { id: 'q3', fn: 'WARNING: kernel/context_tracking.c', depth: 0, note: '結果。taint 有 D 和 W', cls: 'dim' } ] })
 .conclude('<b>永遠從第一段異常讀起</b>。之後的訊息帶 <code>D</code> 或 <code>W</code> taint，可能只是後遺症；修完第一個、重開機、再看。',
-  { proof: '<code>mode=bug</code> 的輸出依序是上圖四行；第一段的 <code>Tainted:</code> 只有 <code>O</code>，後兩段多了 <code>D</code>。', cite: [EX, 'pr_info("note: %s[%d] exited with irqs disabled\\n",'] })
+  { proof: '<code>mode=bug</code> 的輸出依序是上圖五行；第一段的 <code>Tainted:</code> 只有 <code>O</code>，後兩段多了 <code>D</code>。', cite: [EX, 'pr_info("note: %s[%d] exited with irqs disabled\\n",'] })
 
 .verify('<p>在 <code>B1</code> 上分別跑 <code>apps/ch17-oops</code> 的 <code>warn</code>、<code>null</code>、<code>leaf</code>、<code>bug</code>（完整輸出在 <code>apps/ch17-oops/output-*-b1.txt</code>）：</p>' +
  '<pre>tools/module.sh apps/ch17-oops b1\ntools/vm.sh env MODS=apps/ch17-oops/oops.ko \\\n  TEST=apps/ch17-oops/run.sh \\\n  tools/qemu.sh b1 \\\n  -append "console=ttyAMA0 nokaslr panic=-1 ch17=leaf"</pre>' +

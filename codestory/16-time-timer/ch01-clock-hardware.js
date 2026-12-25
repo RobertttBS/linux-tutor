@@ -55,7 +55,7 @@ P.chapter({ series, n: 1 })
 .p('arm64 的 generic timer 兩個都有。讀時間那一半很短：')
 .code({ file: ARCH, fn: 'static struct clocksource clocksource_counter = {', focus: {
   rating: '.rating	= 400,', read: '.read	= arch_counter_read,' } })
-.p(`${r('cs', 'clocksource')} 的 kernel 就是一個 <code>read()</code> 回傳目前計數。排中斷那一半是每顆 CPU 一份的 <code>clock_event_device</code>：`)
+.p(`${r('cs', 'clocksource')} 的核心就是一個 <code>read()</code> 回傳目前計數。排中斷那一半是每顆 CPU 一份的 <code>clock_event_device</code>：`)
 .code({ file: ARCH, fn: 'static void __arch_timer_setup(struct clock_event_device *clk)', from: 'clk->features = CLOCK_EVT_FEAT_ONESHOT;', to: 'clockevents_config_and_register(clk, arch_timer_rate, 0xf, max_delta);',
   focus: { one: 'clk->features = CLOCK_EVT_FEAT_ONESHOT;', name: 'clk->name = "arch_sys_timer";', cpu: 'clk->cpumask = cpumask_of(smp_processor_id());', sne: 'clk->set_next_event = sne;' },
   skip: [['switch (arch_timer_uses_ppi) {', 'BUG();']], title: '__arch_timer_setup()（節錄）' })
@@ -100,7 +100,7 @@ P.chapter({ series, n: 1 })
 
 .section('中斷來了交給可以換掉的 handler', {
   goal: '驅動不知道上層是誰，只呼叫一個函式指標。',
-  problem: '開機初期只有週期性 tick。等 clocksource 就緒，同一顆硬體要改成單次模式，中斷要交給高精度 timer。驅動不應該跟著改。' })
+  problem: '開機初期只有週期性 tick。等 clocksource 就緒，中斷要改交給高精度 timer。驅動不應該跟著改。' })
 .code({ file: ARCH, fn: 'static __always_inline irqreturn_t timer_handler(const int access,', focus: {
   st: 'if (ctrl & ARCH_TIMER_CTRL_IT_STAT) {', mask: 'ctrl |= ARCH_TIMER_CTRL_IT_MASK;', call: 'evt->event_handler(evt);' } })
 .p('先遮住中斷，再呼叫 handler。這個 timer 是 level 型訊號：條件成立期間一直拉著，不遮住就會立刻再進來。下一次 <code>set_next_event()</code> 寫新的 <code>CVAL</code> 並解除遮罩。')
@@ -110,7 +110,7 @@ P.chapter({ series, n: 1 })
 .p('切換發生在 CPU 第一次發現可以用高精度模式時：')
 .code({ file: 'kernel/time/hrtimer.c', fn: 'static void hrtimer_switch_to_hres(void)', focus: {
   init: 'if (tick_init_highres()) {', on: 'base->hres_active = true;', tick: 'tick_setup_sched_timer(true);', go: 'retrigger_next_event(NULL);' } })
-.p('<code>tick_init_highres()</code> 把 <code>event_handler</code> 換成 <code>hrtimer_interrupt</code>。從這一刻起硬體不再週期性中斷。週期性的 tick 改由一支 hrtimer 假裝（<code>tick_setup_sched_timer()</code>），第 5 回細看。')
+.p('<code>tick_init_highres()</code> 把 <code>event_handler</code> 換成 <code>hrtimer_interrupt</code>。arch timer 前後都是單次模式，換的只有 handler。換之前，<code>tick_handle_periodic()</code> 每次收到中斷都固定排下一個 tick，做出週期的樣子。換之後，下一次中斷由最早到期的 hrtimer 決定。週期性的 tick 也變成其中一支 hrtimer（<code>tick_setup_sched_timer()</code>），第 5 回細看。', { cite: ['kernel/time/tick-common.c', 'Setup the next period for devices, which do not have'] })
 .fig({ type: 'chain', id: 'irq', items: [
   { id: 'i1', fn: 'arch_timer_handler_virt()', depth: 0 }, { id: 'i2', fn: 'timer_handler()', depth: 1, note: '遮住中斷' },
   { id: 'i3', fn: 'evt->event_handler', depth: 2, note: '函式指標', cls: 'hot' }, { id: 'i4', fn: 'hrtimer_interrupt()', depth: 3, note: '高精度模式下' } ] })
@@ -141,7 +141,7 @@ P.chapter({ series, n: 1 })
 .p('每個 clocksource 帶一個 <code>rating</code>。清單依 rating 由高到低排，選第一個合格的：')
 .code({ file: 'kernel/time/clocksource.c', fn: 'static struct clocksource *clocksource_find_best(bool oneshot, bool skipcur)', focus: {
   loop: 'list_for_each_entry(cs, &clocksource_list, list) {', hres: 'if (oneshot && !(cs->flags & CLOCK_SOURCE_VALID_FOR_HRES))', win: 'return cs;' } })
-.p('已經進入單次模式時，沒有 <code>VALID_FOR_HRES</code> 的裝置會被跳過：它不夠準，不能拿來排高精度事件。使用者可以寫 <code>current_clocksource</code> 覆蓋選擇，但同一條規則仍然擋著。')
+.p('kernel 已經切到高精度或 tickless 模式時（程式裡的 <code>oneshot</code>），沒有 <code>VALID_FOR_HRES</code> 的裝置會被跳過：它不夠準，不能拿來排高精度事件。使用者可以寫 <code>current_clocksource</code> 覆蓋選擇，但同一條規則仍然擋著。')
 .aside('<p>clocksource watchdog 用另一個時鐘定期比對，發現偏差就把它標成不穩定並降級。原始碼在 <code>clocksource_watchdog()</code>。x86 的 dmesg 看到 <code>Marking clocksource ... unstable</code> 就是它。</p>', { kind: 'deep' })
 .fig({ type: 'table', id: 'sys', cols: ['想看什麼', '讀哪裡'], rows: [
   { cells: ['目前的 clocksource', '<code>/sys/devices/system/clocksource/clocksource0/current_clocksource</code>'] },

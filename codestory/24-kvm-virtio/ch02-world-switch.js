@@ -35,11 +35,13 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
 .section('讓 host kernel 本身住進 EL2', {
   goal: '同一份 kernel，硬體支援時在 EL2 跑，換人時少繞一層。',
   problem: 'Linux kernel 是照 EL1 寫的。如果 hypervisor 只能在 EL2，KVM 就要拆成兩半：大部分在 EL1，一小段在 EL2，每次進出 guest 多一次層級切換。能不能讓整個 host 搬上 EL2？' })
-.p('<b>VHE</b>（Virtualization Host Extensions）讓寫給 EL1 的 kernel 不改指令就能在 EL2 跑：系統暫存器的存取會自動轉向 EL2 的版本。沒有 VHE 的 CPU 用 <b>nVHE</b>。兩者在 C 程式裡只差一個巨集：')
+.p('<b>VHE</b>（Virtualization Host Extensions）讓寫給 EL1 的 kernel 不改指令就能在 EL2 跑：系統暫存器的存取會自動轉向 EL2 的版本。沒有 VHE 的 CPU 用 <b>nVHE</b>。呼叫端的 C 程式只看到一個巨集，底下是兩份不同的 <code>__kvm_vcpu_run()</code>：')
 .code({ file: 'arch/arm64/include/asm/kvm_hcall.h', fn: '#define kvm_call_hyp_ret(f, ...)', near: 119, end: '})', focus: { vhe: 'ret = f(__VA_ARGS__);', nv: 'ret = kvm_call_hyp_nvhe(f, ##__VA_ARGS__);' } })
-.p('VHE 是普通函式呼叫。nVHE 走 <code>HVC</code> 指令陷入 EL2，由 EL2 那一段程式代跑。進 guest 的入口就用它：')
+.p('VHE 是普通函式呼叫。nVHE 走 <code>HVC</code> 指令陷入 EL2，由 EL2 那一段程式代跑。進 guest 的入口就用它：',
+  { cite: [[VSW, 'int __kvm_vcpu_run(struct kvm_vcpu *vcpu)'], [NSW, 'int __kvm_vcpu_run(struct kvm_vcpu *vcpu)']] })
 .code({ file: ARM, fn: 'static int noinstr kvm_arm_vcpu_enter_exit(struct kvm_vcpu *vcpu)', focus: { c: 'ret = kvm_call_hyp_ret(__kvm_vcpu_run, vcpu);' } })
 .p('nVHE 的 EL2 程式有自己的位址映射，不能任意呼叫 host kernel 的函式。build 時它被編成另一份，符號加上 <code>__kvm_nvhe_</code> 前綴。所以 <code>vmlinux</code> 裡同時有 <code>__guest_enter</code> 和 <code>__kvm_nvhe___guest_enter</code>。')
+.p('<b>pKVM</b>（protected KVM，開機參數 <code>kvm-arm.mode=protected</code>）沿用 host 在 EL1 的配置，再讓 EL2 的程式也隔離 host，host 拿不到受保護 guest 的記憶體。文件標明它還在實驗階段。本章不展開。', { cite: ['Documentation/virt/kvm/arm/pkvm.rst', 'map page-table for the host and uses it to isolate the hypervisor'] })
 .aside('<p>除錯時的陷阱：兩份的 DWARF 資訊都叫 <code>__guest_enter</code>。GDB 用名字下斷點可能停在沒人執行的那一份。用 <code>nm vmlinux</code> 取位址再下斷點（本章的 <code>ch24-world-b3</code> 就是這樣做）。nVHE 版的位址是 host 的 VA，在 EL2 執行時用的是另一套 VA，斷點不會中。</p>', { kind: 'warn' })
 .conclude('VHE 讓進 guest 是一個函式呼叫，nVHE 是一次 <code>HVC</code> 再加 EL2 代辦。',
   { proof: '<code>ch24-nvhe-b3</code>（<code>-cpu cortex-a57</code>）量到 <code>kvm_arch_vcpu_ioctl_run</code> 在 EL1；<code>ch24-world-b3</code>（<code>-cpu max</code>）量到在 EL2。開機訊息分別是 <code>Hyp nVHE mode initialized successfully</code> 和 <code>VHE mode initialized successfully</code>。', cite: ['arch/arm64/include/asm/virt.h', 'return read_sysreg(CurrentEL) == CurrentEL_EL2;'] })

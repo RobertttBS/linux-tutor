@@ -9,7 +9,7 @@ chapter(4)
   goal: '知道 cgroup、控制器、控制器狀態三個東西各是什麼。',
   problem: '限制一個行程容易，在 <code>task_struct</code> 放個欄位就好。容器要的是「這整群，包括以後生出來的，一共只能用這麼多」。群組還要能巢狀：機器分給服務，服務再分給工作。' })
 .p('<b>cgroup</b> 是一棵樹上的節點。cgroup v2 整個系統只有一棵樹，掛成 <code>cgroup2</code> 檔案系統：<code>mkdir</code> 建節點，寫 <code>cgroup.procs</code> 搬行程。')
-.p('<b>控制器</b>（subsystem）是管一種資源的 module：cpu、memory、pids、io。每個控制器在每個啟用它的 cgroup 上有自己的狀態物件。共同的開頭是 <code>struct cgroup_subsys_state</code>（下面叫 css）：')
+.p('<b>控制器</b>（subsystem）是管一種資源的子系統：cpu、memory、pids、io。它們編進 kernel，不是可載入的 module。每個控制器在每個啟用它的 cgroup 上有自己的狀態物件。共同的開頭是 <code>struct cgroup_subsys_state</code>（下面叫 css）：')
 .code({ file: DEF, fn: 'struct cgroup_subsys_state {', from: 'struct cgroup *cgroup;', to: 'struct percpu_ref refcnt;', focus: { c: { has: 'struct cgroup *cgroup;', refs: ['obj-g'] }, ss: 'struct cgroup_subsys *ss;', ref: 'struct percpu_ref refcnt;' } })
 .p('控制器把 css 嵌在自己的大結構開頭附近，用 Ch2 的 <code>container_of</code> 走回去。記憶體控制器的是 <code>struct mem_cgroup</code>，CPU 的是 <code>struct task_group</code>。引用計數用 <code>percpu_ref</code>：平常各 CPU 加自己的計數，不搶同一條 cache line，要銷毀時才切成一般的原子計數。')
 .p('<code>struct cgroup</code> 的 <code>subsys[]</code> 一格對應一個控制器。看箭頭指到哪裡：')
@@ -23,7 +23,7 @@ chapter(4)
     n3: { shape: 'text', x: 322, y: 208, label: 'pids_cgroup', size: 13 } },
   edges: { a: { from: 'g', to: 'c1' }, b: { from: 'g', to: 'c2' }, c: { from: 'g', to: 'c3' } }, hot: ['c1', 'c2', 'c3'] })
 .p('箭頭都停在 css，所以框架不必認識各控制器的大結構。')
-.conclude('<b>手法：框架定義一個小的共同結構，各 module 嵌進自己的物件</b>，框架管樹和生命週期，module 管資源語意。', { proof: '<code>cg</code> 項目：<code>root subtree_control: cpu memory pids</code>，子節點的 <code>cgroup.controllers</code> 同樣三個。', cite: [DEF, 'struct cgroup_subsys_state {'] })
+.conclude('<b>手法：框架定義一個小的共同結構，各子系統嵌進自己的物件</b>，框架管樹和生命週期，子系統管資源語意。', { proof: '<code>cg</code> 項目：<code>root subtree_control: cpu memory pids</code>，子節點的 <code>cgroup.controllers</code> 同樣三個。', cite: [DEF, 'struct cgroup_subsys_state {'] })
 
 .section('讓幾千個行程共用同一組指標', {
   goal: '<code>task_struct</code> 只用一個指標就能找到每個控制器的狀態。',
@@ -31,7 +31,7 @@ chapter(4)
 .p('把「每個控制器一個 css 指標」抽成 <code>struct css_set</code>，相同組合的 task 指到同一個：')
 .code({ file: DEF, fn: 'struct css_set {', from: 'struct cgroup_subsys_state *subsys[CGROUP_SUBSYS_COUNT];', to: 'struct list_head dying_tasks;',
   focus: { s: { has: 'struct cgroup_subsys_state *subsys[CGROUP_SUBSYS_COUNT];', refs: ['set-x'] }, rc: 'refcount_t refcount;', t: { has: 'struct list_head tasks;', refs: ['set-a', 'set-b'] }, d: 'struct cgroup *dfl_cgrp;' } })
-.p('<code>task_struct-&gt;cgroups</code> 指向它。熱路徑要找自己的 memcg，就是兩次解參考：<code>task-&gt;cgroups-&gt;subsys[memory_cgrp_id]</code>，用 RCU 保護。')
+.p('<code>task_struct-&gt;cgroups</code> 指向它。熱路徑要找自己的 memcg（memory cgroup，也就是上一節的 <code>struct mem_cgroup</code>），就是兩次解參考：<code>task-&gt;cgroups-&gt;subsys[memory_cgrp_id]</code>，用 RCU 保護。')
 .p('A、B 在 cgroup a，C 在 cgroup b。從左往右看它們怎麼找到控制器的狀態：')
 .fig({ type: 'tree', id: 'set', title: 'task 只要一個指標，就找到全部控制器',
   alt: 'A 和 B 在同一個 cgroup，共用一個 css_set。C 在另一個 cgroup，指到另一個 css_set。兩個 css_set 的記憶體指標不同，CPU 指標相同',
@@ -82,6 +82,7 @@ chapter(4)
     b2: { shape: 'box', x: 290, y: 312, w: 130, h: 40, label: 'cgroup b', tone: 'ok' }, n: { shape: 'text', x: 8, y: 356, label: '兩邊都是群組，各有設定。行程 1、2 在 leaf 裡', size: 14, anchor: 'start', tone: 'ok' } },
   edges: { x: { from: 'a', to: 'p1' }, y: { from: 'a', to: 'p2' }, z: { from: 'a', to: 'b' }, u: { from: 'a2', to: 'l' }, v: { from: 'a2', to: 'b2' } }, hot: ['p1', 'p2', 'l'] })
 .p('把行程放到葉子之後，就只剩群組和群組比，兩邊都有設定。')
+.p('先記一句：記憶體這類控制器只能管整個行程，cpu 這類可以管到單一 thread，所以規則不同。')
 .p('v2 把控制器分成兩種。<b>domain controller</b>（例如 memory、io）以整個行程為單位管資源。<b>threaded controller</b>（<code>.threaded = true</code>，例如 cpu、pids）能處理成員跟子群組的競爭。')
 .p('對 domain controller 的答案是不讓這種情況出現：<b>非 root 的 cgroup，要把它開給子節點（寫 <code>subtree_control</code>），自己就不能有行程</b>。threaded controller 有例外。開控制器時的檢查：')
 .code({ file: CG, fn: 'static int cgroup_vet_subtree_control_enable(struct cgroup *cgrp, u32 enable)',
@@ -108,7 +109,7 @@ chapter(4)
   skip: [['* If the source or destination cgroup is frozen,', 'to_cset->dfl_cgrp);']], focus: { m: 'css_set_move_task(task, from_cset, to_cset, true);', p: 'put_css_set_locked(from_cset);' } })
 .p('需要的 <code>css_set</code> 在提交前就先找好或配好（preload），提交段裡不配置記憶體。')
 .aside('<p>記憶體控制器搬行程時<b>不搬已經記帳的頁</b>（v2）。先前配置的頁仍記在原本的 cgroup。所以容器啟動的正確順序是先把行程放進 cgroup，再讓它配置記憶體。</p>', { kind: 'warn' })
-.conclude('<b>手法：跨多個 module 的狀態改動，用 can／cancel／commit 三個 callback。</b>', { proof: '未確認：寫一個 task 先配 24 MiB 再搬進新 cgroup，看新 cgroup 的 <code>memory.current</code> 是否接近 0。', cite: [DOC, 'Migrating a process across cgroups is a relatively expensive operation'] })
+.conclude('<b>手法：跨多個子系統的狀態改動，用 can／cancel／commit 三個 callback。</b>', { proof: '未確認：寫一個 task 先配 24 MiB 再搬進新 cgroup，看新 cgroup 的 <code>memory.current</code> 是否接近 0。', cite: [DOC, 'Migrating a process across cgroups is a relatively expensive operation'] })
 
 .section('讓刪掉的群組能真的消失', {
   goal: '<code>rmdir</code> 之後，不會因為它留下的資源而永遠佔著記憶體。',

@@ -113,7 +113,7 @@
       "status": "written",
       "predict": {
         "q": "原始碼樹有三萬多個 .c 檔。用 arm64 的預設設定編一次，大約多少會被編進去？",
-        "a": "本章量到 B1 編出 4326 個，大約九分之一。其餘被 Kconfig 選項、架構目錄或 module 選項擋掉。"
+        "a": "本章量到 B1 編出 4326 個，大約九分之一。其餘多半被 Kconfig 選項、架構目錄或 module 選項擋掉。另外約 4000 個在 tools/，多半是使用者空間工具，本來就不屬於 kernel。"
       },
       "minutes": 13,
       "conclusions": [
@@ -135,12 +135,12 @@
         "q": "driver 的最後一行是 module_init(loop_init)。編進 vmlinux 時沒有人會插入它，那誰呼叫 loop_init？",
         "a": "巨集把函式位址放進一個專用的 linker section。開機時一個迴圈把整個 section 走一遍，逐一呼叫。"
       },
-      "minutes": 13,
+      "minutes": 14,
       "conclusions": [
         "手法：用一個巨集把「怎麼啟動」從 driver 裡拿掉，由建置方式決定。",
         "手法：讓 linker 收集清單。每個檔案自己登記，中央迴圈只認得起點和終點。",
         "內建和 module 最後都經過 do_one_initcall()。差別只在誰找到函式、何時呼叫。",
-        "B1 上 module 的門檻是兩個（開啟 MODVERSIONS 或 module 簽章的設定會多檢查）：version magic 要一致，用到的符號要有 export 而且授權相符。",
+        "B1 上 module 的主要門檻有兩個（開啟 MODVERSIONS 或 module 簽章的設定會多檢查）：version magic 要一致，用到的符號要有 export 而且授權相符。兩個都看不出結構偏移不同，所以要用目標 kernel 的 build 目錄編。",
         "手法：用反向排列的 goto 標籤清理，讓每一步失敗只有一條路。",
         "手法：按生命週期分區放，整區一起丟掉，不用一個一個追蹤。"
       ]
@@ -174,7 +174,7 @@
       "done": "你能讀懂 static_branch_unlikely，說出打開開關時哪條指令被改寫，以及 static_call 在這個 build 上是什麼。",
       "status": "written",
       "predict": {
-        "q": "kernel 裡散布著大量 tracepoint，平常全部關閉。每個都寫成讀一個全域變數再比較，代價在哪裡？怎麼省掉？",
+        "q": "kernel 裡散布著大量 tracepoint（寫在程式裡的觀察點），平常全部關閉。每個都寫成讀一個全域變數再比較，代價在哪裡？怎麼省掉？",
         "a": "代價是每次都要載入變數、比較、分支，還佔 cache。Linux 把分支編成一條 nop 或 b，打開開關時直接改寫那條指令。"
       },
       "minutes": 14,

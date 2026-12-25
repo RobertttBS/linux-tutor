@@ -121,7 +121,10 @@ P.chapter({ series, n: 5 })
   problem: '停和叫醒在不同 CPU 上跑（送的路徑和完成中斷）。順序稍有不對，就會「停了之後沒人叫醒」，佇列永遠停住。' })
 .p('佇列的 state 有兩個獨立的停止位：')
 .code({ file: 'include/linux/netdevice.h', fn: 'enum netdev_queue_state_t {', focus: { d: '__QUEUE_STATE_DRV_XOFF,', s: '__QUEUE_STATE_STACK_XOFF,' } })
-.p('<code>DRV_XOFF</code> 是 driver 停的（ring 滿）。<code>STACK_XOFF</code> 是 BQL 停的（在飛的位元組太多）。任一個設著就不送。')
+.p('<code>DRV_XOFF</code> 是 driver 停的（ring 滿）。<code>STACK_XOFF</code> 是 BQL 停的（在飛的位元組太多）。任一個設著就不送。先看誰停、誰叫醒，再看各自的程式碼：')
+.fig({ type: 'table', id: 'xoff', title: '誰停、誰叫醒', cols: ['位元', '停的地方', '叫醒的地方'], rows: [
+  { cells: ['DRV_XOFF', 'ndo_start_xmit：ring 快滿', 'TX 完成：netif_tx_<wbr>wake_queue'] }, { cells: ['STACK_XOFF', 'netdev_tx_<wbr>sent_queue：超過 BQL limit', 'TX 完成：netdev_tx_<wbr>completed_queue'] } ] })
+.p('先看 <code>DRV_XOFF</code>。driver 發現空位不夠就停：')
 .code({ file: V, fn: 'static bool tx_may_stop(struct virtnet_info *vi,', from: 'if (sq->vq->num_free < MAX_SKB_FRAGS + 2) {', to: 'netif_tx_stop_queue(txq);', title: 'tx_may_stop()（節錄）', focus: { c: 'if (sq->vq->num_free < MAX_SKB_FRAGS + 2) {', s: 'netif_tx_stop_queue(txq);' } })
 .p('留 <code>MAX_SKB_FRAGS + 2</code> 格，保證下一個最多 frag 的 skb 放得下。停完之後 driver 重新開 TX 中斷並再檢查一次，原因和第 3 回「開中斷後再看一次」相同。新 driver 不用手寫，用 <code>netif_txq_maybe_stop()</code>，它內建「停、barrier、再查」。完成端要配 <code>netif_txq_completed_wake()</code>，兩個 barrier 才成對。', { cite: ['include/net/netdev_queues.h', '* The netif_txq_maybe_stop() and __netif_txq_completed_wake()'] })
 .p('<code>virtio_net</code> 沒用這組 helper。它的停和叫醒都在 <code>__netif_tx_lock</code> 下：<code>start_xmit</code> 本來就持有，<code>virtnet_poll_tx()</code> 自己拿，<code>virtnet_poll_cleantx()</code> 用 trylock。兩邊不會同時執行。helper 是給完成端不拿鎖的 driver。下圖比較回收得早和回收得晚：')
@@ -141,8 +144,6 @@ P.chapter({ series, n: 5 })
 .p('BQL 的對應部分：送出時超過上限就設 <code>STACK_XOFF</code>，設完用 barrier 再查一次；完成時算出有餘裕才清掉並排程。上限由 <code>dql</code> 依實際完成速度自動調整。')
 .code({ file: 'include/linux/netdevice.h', fn: 'static inline void netdev_tx_sent_queue(struct netdev_queue *dev_queue,', from: 'set_bit(__QUEUE_STATE_STACK_XOFF, &dev_queue->state);', to: 'clear_bit(__QUEUE_STATE_STACK_XOFF, &dev_queue->state);', title: 'netdev_tx_sent_queue()（節錄）',
   focus: { s: 'set_bit(__QUEUE_STATE_STACK_XOFF, &dev_queue->state);', b: 'smp_mb__after_atomic();', re: 'if (unlikely(dql_avail(&dev_queue->dql) >= 0))' } })
-.fig({ type: 'table', id: 'xoff', title: '誰停、誰叫醒', cols: ['位元', '停的地方', '叫醒的地方'], rows: [
-  { cells: ['DRV_XOFF', 'ndo_start_xmit：ring 快滿', 'TX 完成：netif_tx_wake_queue'] }, { cells: ['STACK_XOFF', 'netdev_tx_sent_queue：超過 BQL limit', 'netdev_tx_completed_queue'] } ] })
 .conclude('<b>手法：沒有共同的鎖時，設「我停了」的旗標，memory barrier，再查一次條件。</b>常見錯法：停佇列後不重查，偶發性整個佇列不動。',
   { proof: 'BQL 的 <code>limit</code> 在上傳前是 90，上傳後是 49210，<code>inflight=0</code>。這次實驗沒有觸發 <code>DRV_XOFF</code>（<code>netif_tx_wake_queue</code> 0 次）。' })
 

@@ -49,6 +49,7 @@ P.chapter({ series, n: 3 })
 .code({ file: D, fn: 'static __latent_entropy void net_rx_action(void)', from: 'n = list_first_entry(&list, struct napi_struct, poll_list);', to: 'break;', toNear: 8250, title: 'net_rx_action()：主迴圈（節錄）',
   focus: { p: 'budget -= napi_poll(n, &repoll);', lim: 'if (unlikely(budget <= 0 ||', sq: 'WRITE_ONCE(sd->time_squeeze, sd->time_squeeze + 1);' } })
 .p('超過任一上限就離開，剩下的 napi 留在清單上、重新舉起 softirq。<code>time_squeeze</code> 記下「被迫中斷」的次數，在 <code>/proc/net/softnet_stat</code> 第三欄看得到。它一直增加表示收包跟不上。')
+.p('重新舉起之後，softirq 會馬上再跑，所以光靠這兩層上限，使用者程式還輪不到。真正讓出 CPU 的是 softirq 自己的上限：超過約 2 ms、跑滿 10 輪，或有 thread 等著換上來，就不再重跑，改叫醒 <code>ksoftirqd</code>。它是一般 thread，和使用者程式一起由排程器分配時間（Ch8 第 3 回）。', { cite: [['kernel/softirq.c', 'if (time_before(jiffies, end) && !need_resched() &&'], ['kernel/softirq.c', '#define MAX_SOFTIRQ_RESTART 10']] })
 .p('<code>__napi_poll()</code> 用回傳值判斷要不要再來：')
 .code({ file: D, fn: 'static int __napi_poll(struct napi_struct *n, bool *repoll)', from: 'work = n->poll(n, weight);', to: 'if (likely(work < weight))', title: '__napi_poll()（節錄）',
   focus: { poll: 'work = n->poll(n, weight);', over: 'if (unlikely(work > weight))', less: 'if (likely(work < weight))' } })
@@ -137,7 +138,7 @@ P.chapter({ series, n: 3 })
 
 .section('讓輪詢改由排程器管理', {
   goal: '可以把某張網卡的收包工作變成一般 thread：能設優先權、能綁 CPU、時間算在它頭上。',
-  problem: 'softirq 在誰被中斷就在誰身上跑，排程器看不見。即時任務會被它插隊，多個忙碌佇列又可能全擠在同一顆 CPU。' })
+  problem: 'softirq 多半在誰被中斷就在誰身上跑，排程器看不見（忙到交給 <code>ksoftirqd</code> 時才例外）。即時任務會被它插隊，多個忙碌佇列又可能全擠在同一顆 CPU。' })
 .p('所以「poll 一定在 softirq 跑」已經不對。寫 1 到 <code>/sys/class/net/eth0/threaded</code>，每個 napi 得到自己的 kthread：')
 .code({ file: D, fn: 'static int napi_threaded_poll(void *data)', near: 8176, from: 'while (!napi_thread_wait(napi)) {', to: 'napi_threaded_poll_loop(napi, want_busy_poll ? &last_qs : NULL);', title: 'napi_threaded_poll()（節錄）',
   focus: { wait: 'while (!napi_thread_wait(napi)) {', loop: 'napi_threaded_poll_loop(napi, want_busy_poll ? &last_qs : NULL);' } })

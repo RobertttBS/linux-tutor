@@ -11,7 +11,7 @@ C.chapter(4)
 .p('這塊記憶體叫 <b>UMEM</b>，切成固定大小的 chunk。使用者空間用 <code>mmap</code> 配好，再用 <code>setsockopt(XDP_UMEM_REG)</code> 交給 kernel。kernel 把每一頁釘住：')
 .code({ file: 'net/xdp/xdp_umem.c', fn: 'static int xdp_umem_pin_pages(struct xdp_umem *umem, unsigned long address)', from: 'npgs = pin_user_pages(address, umem->npgs,', to: 'npgs = pin_user_pages(address, umem->npgs,', focus: { pin: 'npgs = pin_user_pages(address, umem->npgs,' } })
 .p('釘住的頁計入 <code>RLIMIT_MEMLOCK</code>。chunk 大小要在 2048 和一頁之間；aligned 模式還要是 2 的次方。傳遞時只用<b>相對 UMEM 開頭的偏移</b>，所以兩邊的位址不同也沒關係。')
-.p('所有權用四個 ring 傳遞。每個 ring 只有一個生產者、一個消費者：')
+.p('所有權用四個 ring 傳遞。每個 ring 只能有一個生產者、一個消費者，這是使用時要守的規則：')
 .fig({ type: 'table', id: 'rings', title: '四個 ring', cols: ['ring', '內容', '生產者 → 消費者', '意思'], rows: [
   { id: 'r-fq', cells: ['fill（FQ）', '<code>u64</code> addr', 'user → kernel', '這塊空的給你收包'] },
   { id: 'r-rx', cells: ['RX', '<code>xdp_desc</code>', 'kernel → user', '收到了，在這裡'] },
@@ -75,6 +75,7 @@ C.chapter(4)
 .code({ title: 'xdp_to_xsk（節錄）', file: 'apps/ch20-lab/xdp.bpf.c', fn: 'SEC("xdp") int xdp_to_xsk(struct xdp_md *ctx)' , near: 0, end: 'return bpf_redirect_map(&xsks, ctx->rx_queue_index, XDP_PASS);' })
 .p('只把 ARP 交給 socket，其他放行。<b>AF_XDP 不接管整張網卡</b>：同一個佇列上沒被 redirect 的封包照常走 stack。要讓特定流量固定落在某個佇列，得另外用網卡的 flow steering 設定（<code>ethtool -N</code>）。')
 .p('同一個佇列也可以給多個 socket：第二個之後用 <code>XDP_SHARED_UMEM</code> bind，指定第一個 socket 的 fd。同裝置同佇列時它們共用同一個 pool 和同一組 fill、completion ring，各自有 RX 和 TX ring；不能再指定 copy、zero-copy 等旗標。這時 XSKMAP 的 key 就不能只用佇列號，由程式決定分給誰。換佇列或裝置也能共用 UMEM，但要有自己的 fill 和 completion ring。')
+.p('<b>共用之後，fill 和 completion ring 在 user 這邊仍然只能有一個人操作。</b>兩個行程或 thread 都要碰同一個 ring 時，要自己加鎖。kernel 這邊往共用的 completion ring 預留位置時也會拿鎖。', { cite: [['Documentation/networking/af_xdp.rst', 'TX. All rings are single-producer/single-consumer, so the user-space'], [XSK, 'spin_lock(&pool->cq->cq_cached_prod_lock);', 794]] })
 .code({ title: 'xsk_bind（節錄：同佇列共用）', file: XSK, fn: 'static int xsk_bind(struct socket *sock, struct sockaddr_unsized *addr, int addr_len)', from: '/* Share the buffer pool with the other socket. */', to: 'xs->pool = umem_xs->pool;', focus: { g: 'xp_get_pool(umem_xs->pool);' } })
 .conclude('一個（裝置、佇列）對一組 fill/completion ring。多佇列就各開 socket。', { proof: '<code>verify/ch20-xsk-b3</code>：<code>xp_assign_dev queue=0 flags=0xa</code>（<code>XDP_COPY | XDP_USE_NEED_WAKEUP</code>）。', cite: [C.XSK, 'One fill and completion ring required for each queue id.'] })
 
@@ -85,7 +86,7 @@ C.chapter(4)
 .code({ file: XSK, fn: 'int __xsk_map_redirect(struct xdp_sock *xs, struct xdp_buff *xdp)', focus: { rcv: 'err = xsk_rcv(xs, xdp);', list: 'list_add(&xs->flush_node, flush_list);' } })
 .code({ title: '__xsk_rcv（節錄）', file: XSK, fn: 'static int __xsk_rcv(struct xdp_sock *xs, struct xdp_buff *xdp, u32 len)', from: 'if (len <= frame_size && !xdp_buff_has_frags(xdp)) {', to: 'return 0;', toNear: 342,
   focus: { alloc: 'xsk_xdp = xsk_buff_alloc(xs->pool);', drop: 'xs->rx_dropped++;', cp: { has: 'memcpy(xsk_xdp->data - meta_len, copy_from, rem);' }, post: 'err = __xsk_rcv_zc(xs, xskb, len, 0);' } })
-.p('<code>xsk_buff_alloc()</code> 從 fill ring 取一個位址。fill ring 空了就丟封包，<code>rx_dropped</code> 加一。這裡的 <code>__xsk_rcv_zc()</code> 只負責寫 RX descriptor（預留格子，還沒公布）。')
+.p('<code>xsk_buff_alloc()</code> 從 fill ring 取一個位址。fill ring 空了就丟封包，<code>rx_dropped</code> 加一。錯誤碼 <code>-ENOMEM</code> 一路傳回去：redirect 觸發 tracepoint <code>xdp_redirect_err</code>（第 3 回），<code>virtio_net</code> 再把這個封包當成 <code>XDP_DROP</code>，<code>xdp_drops</code> 加一。這裡的 <code>__xsk_rcv_zc()</code> 只負責寫 RX descriptor（預留格子，還沒公布）。', { cite: [['net/core/filter.c', '_trace_xdp_redirect_map_err(dev, xdp_prog, fwd, map_type, map_id, ri->tgt_index, err);', 4707], [VIO, 'err = xdp_do_redirect(dev, xdp, xdp_prog);']] })
 .p('公布發生在 flush。NAPI 這一批全部處理完，才推進 RX 的 producer，並補齊 fill ring 的 consumer，再喚醒等在 <code>poll()</code> 的行程：')
 .code({ file: XSK, fn: 'static void xsk_flush(struct xdp_sock *xs)', focus: { rx: 'xskq_prod_submit(xs->rx);', fq: '__xskq_cons_release(xs->pool->fq);', wake: 'sock_def_readable(&xs->sk);' } })
 .fig({ type: 'table', id: 'st', title: '一個封包前後的索引（實測）', cols: ['欄位', 'flush 前', 'flush 後'], rows: [
@@ -93,7 +94,7 @@ C.chapter(4)
   { cells: ['FQ <code>cached_cons</code>（私有）', '1', '1'] }, { cells: ['FQ <code>ring-&gt;consumer</code>', '0', '1'], cls: 'hot' } ] })
 .p('想看索引怎麼一步步變，開<a href="../../codeviz/20-xdp/rx.html">收包的逐步頁</a>。')
 .p('複製從 <code>data_meta</code> 開始，所以程式寫的 metadata 也跟過去，放在 <code>desc.addr</code> <b>之前</b>。<code>struct xdp_desc</code> 有 <code>addr</code>、<code>len</code>、<code>options</code> 三個欄位（<code>options</code> 放旗標），沒有 metadata 長度，雙方要自己約定。')
-.conclude('copy 模式是「一次複製、批次公布」。fill ring 供不上時靜默丟包，只有 <code>XDP_STATISTICS</code> 看得到。', { proof: '<code>verify/ch20-xsk-b3</code>：呼叫鏈 <code>__xsk_rcv ← xsk_rcv ← __xsk_map_redirect</code>；<code>__xsk_map_flush ← xdp_do_flush ← virtnet_poll</code> 前後的值如上表。實測 lab 收到的 <code>desc.addr=0x100</code>（chunk 0 偏移 256）。', cite: ['Documentation/networking/xdp-rx-metadata.rst', 'descriptor does _not_ explicitly carry the size of the metadata'] })
+.conclude('copy 模式是「一次複製、批次公布」。fill ring 供不上時就丟包，不會通知 user。查法有三個：socket 的 <code>XDP_STATISTICS</code>、tracepoint <code>xdp_redirect_err</code>，以及 <code>virtio_net</code> 的 <code>xdp_drops</code>（<code>ethtool -S</code>，也算進其他原因的丟棄）。', { proof: '<code>verify/ch20-xsk-b3</code>：呼叫鏈 <code>__xsk_rcv ← xsk_rcv ← __xsk_map_redirect</code>；<code>__xsk_map_flush ← xdp_do_flush ← virtnet_poll</code> 前後的值如上表。實測 lab 收到的 <code>desc.addr=0x100</code>（chunk 0 偏移 256）。<code>xdp_redirect_err</code> 和 <code>xdp_drops</code> 這兩個查法只讀碼，未驗證。', cite: ['Documentation/networking/xdp-rx-metadata.rst', 'descriptor does _not_ explicitly carry the size of the metadata'] })
 
 .section('從 UMEM 送出並把 chunk 還給使用者', {
   goal: 'user 寫好 TX descriptor 後叫醒 kernel，送完的位址出現在 completion ring。',

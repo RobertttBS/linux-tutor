@@ -116,14 +116,15 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
 
 .section('除錯時把快取層拿掉', {
   goal: '需要檢查每一次配置和釋放時，讓它們全部經過看得見的路徑。',
-  problem: '快取層讓壞掉的物件在指標陣列裡轉很久才回到 slab。越界覆寫和重複釋放要在出事的那一刻抓到。' })
+  problem: '快取層讓壞掉的物件在指標陣列裡轉很久才回到 slab。重複釋放要當場抓到，越界覆寫最晚要在那個物件釋放時抓到。' })
 .p('開了除錯旗標的 cache，sheaf 容量直接是 0：')
 .code({ file: SL, fn: 'static unsigned int calculate_sheaf_capacity(struct kmem_cache *s,', from: 'if (IS_ENABLED(CONFIG_SLUB_TINY) || s->flags & SLAB_DEBUG_FLAGS)', to: 'capacity = 60;', title: 'calculate_sheaf_capacity()（節錄）',
   focus: { z: 'return 0;', c4: 'capacity = 4;', c60: 'capacity = 60;' } })
 .p('這幾個 <code>capacity</code> 也解釋了上一節的數字：大物件少囤，小物件多囤。開機參數 <code>slab_debug=FZ</code> 對某個 cache 開檢查（F）和紅區（Z），下面的 lab 就用它。')
+.p('紅區不是在寫入的當下比對，平常要等物件配置或釋放時才比對。所以越界的報告指出的是<b>發現</b>的地方，不是寫壞的地方。', { cite: [SL, 'if (!check_object(s, slab, object, SLUB_RED_ACTIVE))'] })
 .fig({ type: 'table', id: 'dbg', cols: ['', '原樣', 'slab_debug=FZ'], rows: [
     { cells: ['slab_size', '256', '280'] }, { cells: ['objs_per_slab', '16', '14'] }, { cells: ['sheaf_capacity', '28', '0'], cls: 'hot' }, { cells: ['1000 個物件的 slab 數', '63', '72'] } ] })
-.aside('<p>KASAN（B2）是另一套，在編譯期插入檢查；下回會看它抓到 use-after-free 的訊息。KFENCE 則用抽樣在正式環境抓。三者觀察角度不同，可以一起開。</p>', { kind: 'deep' })
+.aside('<p>KASAN（B2）是另一套，在編譯期插入檢查，存取的當下就報告，要找寫壞的那一行就用它；下回會看它抓到 use-after-free 的訊息。KFENCE 則用抽樣在正式環境抓。三者觀察角度不同，可以一起開。</p>', { kind: 'deep' })
 .conclude('<b>手法：讓除錯模式關掉最佳化</b>，讓每次操作都走檢查。代價是行為和時序都變了，競爭型 bug 可能因此消失。',
   { proof: '實測（lab）：<code>sheaf_capacity</code> 28 變 0，<code>objs_per_slab</code> 16 變 14。', cite: [SL, 'For debug caches, all allocations are forced to go through a list_lock'] })
 

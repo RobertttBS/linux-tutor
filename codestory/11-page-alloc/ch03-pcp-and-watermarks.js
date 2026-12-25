@@ -119,7 +119,7 @@ P.chapter({ series: __dirname + '/series.json', n: 3 })
     { id: 'r', label: 'rmqueue()', sub: 'pcp 或 buddy', kind: 'code', col: 3, row: 1 },
     { id: 's', label: 'slowpath', sub: '整輪沒有', kind: 'bad', col: 2, row: 2 } ],
   edges: [ { from: 'l', to: 'w', kind: 'call' }, { from: 'w', to: 'r', kind: 'pass', label: '過' }, { from: 'w', to: 's', kind: 'drop', label: '整輪都不過' } ] })
-.aside('<p>進迴圈前還有兩個調整。<code>ALLOC_NOFRAGMENT</code> 讓第一輪只用自己型別的區塊，整輪失敗才放寬。<code>spread_dirty_pages</code> 讓打算寫入的 page cache 頁分散到各 node。入口處還做 <code>current_gfp_context()</code>，第 6 回會講。</p>', { kind: 'deep' })
+.aside('<p>進迴圈前還有兩個調整。<code>ALLOC_NOFRAGMENT</code>（第 2 回）讓第一輪不准借別的型別的小塊，整個 pageblock 都空的仍可借。本地 node 看過一輪還拿不到，才放寬。<code>spread_dirty_pages</code> 讓打算寫入的 page cache 頁分散到各 node。入口處還做 <code>current_gfp_context()</code>，第 6 回會講。</p>', { kind: 'deep' })
 .conclude('<b>手法：先用保守的條件試一次便宜的路，失敗才花成本算精確的參數。</b>',
   { proof: 'B1 只有一個有頁的 zone，所以整輪只看一個 zone；驗收的兩種配置都走這個迴圈。', cite: [PA, 'The fast path uses conservative alloc_flags to succeed only until'] })
 
@@ -160,6 +160,6 @@ P.chapter({ series: __dirname + '/series.json', n: 3 })
 .verify('<p>module <code>mode=reserve</code> 先用 <code>GFP_NOWAIT</code> 拿到失敗，再用 <code>GFP_ATOMIC</code> 拿到失敗，記下停下來時的空閒頁（扣掉 CMA 區），最後全部還回去。<code>nopcp=1</code> 把 pcp 暫時改成一次只進 1 頁（只限這個實驗）。SMP=1。<code>run.sh</code> 依序跑所有 mode，看 <code>mode=reserve</code> 那兩段。頁數每次開機都略有不同。</p>' +
   '<pre>tools/module.sh apps/ch11-lab b1\ntools/vm.sh env SMP=1 MODS=apps/ch11-lab/mm11.ko TEST=apps/ch11-lab/run.sh tools/qemu.sh b1</pre>' +
   '<pre>mode=reserve\nch11 GFP_NOWAIT got 222818 pages, stopped at free-cma=4444 (min now 5632, 78%)\nch11 then GFP_ATOMIC got 4032 more, stopped at free-cma=412 (min now 7168, 5%)\nmode=reserve nopcp=1\nch11 GFP_NOWAIT got 222115 pages, stopped at free-cma=7162 (min now 7168, 99%)\nch11 then GFP_ATOMIC got 5058 more, stopped at free-cma=2104 (min now 7168, 29%)</pre>' +
-  '<p>讀法。第二組最乾淨：<code>NOWAIT</code> 停在 7162，就是當時的 <code>min</code> 7168。這個 7168 不是開機時的 5632，因為借用別型別的記憶體觸發了 <code>watermark_boost</code>。<code>ATOMIC</code> 停在 2104，約等於 5632 的 3/8（2112）：<code>zone_watermark_fast()</code> 對 order 0 的 <code>__GFP_HIGH</code> 請求忽略 boost。第一組低於理論值，因為水位只在進貨<b>之前</b>檢查，一大批進貨可以衝過線。所以水位是軟的界線。</p>')
+  '<p>先記住預期：<code>NOWAIT</code> 應該停在 <code>min</code>，<code>ATOMIC</code> 應該停在 3/8 <code>min</code>。</p><p>讀法。第二組最乾淨：<code>NOWAIT</code> 停在 7162，就是當時的 <code>min</code> 7168。這個 7168 不是開機時的 5632，因為借用別型別的記憶體觸發了 <code>watermark_boost</code>。<code>ATOMIC</code> 停在 2104，約等於 5632 的 3/8（2112）：<code>zone_watermark_fast()</code> 對 order 0 的 <code>__GFP_HIGH</code> 請求忽略 boost。第一組低於理論值，因為水位只在進貨<b>之前</b>檢查，一大批進貨可以衝過線。所以水位是軟的界線。</p>')
 .next('NOWAIT 停在 <code>min</code> 就放棄了。能睡的呼叫者不會放棄，他有一整條慢路徑可走。')
 .emit();

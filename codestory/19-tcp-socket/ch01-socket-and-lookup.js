@@ -124,7 +124,7 @@ P.chapter({ series, n: 1 })
 .p('注意 <code>refcounted</code>。<b>established 查到的帶一個 reference，呼叫端用完要 <code>sock_put()</code>；listener 查到的不帶</b>，只在目前的 RCU read-side 區段內安全。忘了分這兩種，就會多放或少放一次。')
 .p('listener 那邊先給 BPF 的 <code>sk_lookup</code> 程式機會改派。接著用「本地位址＋port」查 <code>lhash2</code>，再用 <code>INADDR_ANY</code> 查一次。同一個 bucket 裡用分數挑：')
 .code({ file: 'net/ipv4/inet_hashtables.c', fn: 'static inline int compute_score(struct sock *sk,', focus: { addr: 'if (sk->sk_rcv_saddr != daddr)', dev: 'score =  sk->sk_bound_dev_if ? 2 : 1;', cpu: 'if (READ_ONCE(sk->sk_incoming_cpu) == raw_smp_processor_id())' } })
-.p('綁定網卡的、純 IPv4 的、上次在這個 CPU 收過的，分數較高。分數最高的那個如果在 reuseport 群組裡，再由群組用 hash（或掛上的 BPF 程式）挑一個。這就是多個 worker 各開一個 listener、由 kernel 分流的做法。')
+.p('綁定網卡的、純 IPv4 的、上次在這個 CPU 收過的，分數較高。沿著串列走，碰到分數更高的就換成它。如果它在 reuseport 群組裡，就當場由群組用 hash（或掛上的 BPF 程式）挑一個，挑到就不再往後看。這就是多個 worker 各開一個 listener、由 kernel 分流的做法。', { cite: ['net/ipv4/inet_hashtables.c', 'result = inet_lookup_reuseport(net, sk, skb, doff,'] })
 .fig({ type: 'table', id: 'order', title: '收到一個 segment 時查什麼', cols: ['順序', '查哪裡', '鍵', '拿 reference'], rows: [
     { id: 'o0', cells: ['0', 'skb 上已經指定的 socket（<code>bpf_sk_assign</code> 等）', '—', '看情況'] },
     { id: 'o1', cells: ['1', '<code>ehash</code>：已建立、半開、TIME_WAIT', '四元組', '是'] },

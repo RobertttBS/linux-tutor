@@ -8,7 +8,7 @@ P.chapter({ series, n: 1 })
 .section('把描述封包的資料和封包本身分開', {
   goal: '一個封包由兩塊記憶體組成：一塊描述它，一塊裝位元組。兩塊可以各自配置、各自共用。',
   problem: '課本把封包畫成一個陣列。可是 kernel 要記的東西很多：屬於哪張網卡、哪個 socket、checksum 驗了沒、排在哪條佇列。這些如果和資料放在一起，資料一被共用，這些欄位也得一起共用。' })
-.p('Linux 用兩塊。描述用的那塊是 <code>struct sk_buff</code>（大家叫它 skb）。它有幾百個欄位和旗標，這裡只看跟位置和長度有關的幾個：')
+.p('Linux 用兩塊。描述用的那塊是 <code>struct sk_buff</code>（大家叫它 skb）。它有約一百個欄位和旗標，這裡只看跟位置和長度有關的幾個：')
 .code({ file: H, fn: 'struct sk_buff {', from: 'unsigned int		len,', to: '__u16			mac_len,', title: 'struct sk_buff（長度欄位）',
   focus: { len: 'unsigned int		len,', dlen: 'data_len;' } })
 .code({ file: H, fn: 'struct sk_buff {', from: '/* These elements must be at the end, see alloc_skb() for details.  */', to: 'refcount_t		users;', title: 'struct sk_buff（指向資料的欄位）',

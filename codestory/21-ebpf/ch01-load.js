@@ -20,8 +20,11 @@ P.chapter({ series, n: 1 })
 .section('用目標 kernel 的型別資訊把偏移改對', {
   goal: '指令裡的偏移換成這個 kernel 的真實值；欄位不存在時，不要默默讀錯。',
   problem: '需要一份「這個 kernel 的結構長什麼樣」的資料。除錯資訊 DWARF 太大，不能帶在執行中的系統上。需要精簡版，而且要能按名字找型別。' })
-.p('這份精簡版叫 <b>BTF</b>（BPF Type Format）。每個型別是一筆固定大小的紀錄，名字放在共用的字串表：')
+.p('這份精簡版叫 <b>BTF</b>（BPF Type Format）。每個型別的紀錄開頭是固定的 12 byte，名字放在共用的字串表：')
 .code({ file: 'include/uapi/linux/btf.h', fn: 'struct btf_type {', focus: { n: '__u32 name_off;', i: '__u32 info;', s: '__u32 size;' } })
+.p('後面接多少資料，看型別的種類。結構會接一串 <code>struct btf_member</code>，每個成員一筆，筆數記在 <code>info</code> 裡：')
+.code({ file: 'include/uapi/linux/btf.h', fn: 'struct btf_member {', focus: { n: '__u32	name_off;', o: '__u32	offset;' } })
+.p('<code>offset</code> 的單位是 bit。<code>tgid</code> 在 1660 byte，就是從它那一筆查到的（1660 × 8 = 13280 bit）。結構裡有 bitfield 時，最高 8 bit 改放 bitfield 的寬度，偏移只看低 24 bit。')
 .p('kernel 建置時把 BTF 放進 image 裡，並用 <code>/sys/kernel/btf/vmlinux</code> 匯出。libbpf 讀它，依<b>名字</b>找候選型別。名字比對會忽略 <code>___</code> 後面的尾巴，所以程式可以同時宣告 <code>task_struct___old</code> 之類的多個版本。找到後比對成員路徑，算出新的值，再改指令。')
 .p('下圖看 <code>tgid</code> 的偏移怎麼從 4 變成 1660：是哪一筆資料讓 libbpf 知道要改成多少。')
 .fig({ type: 'tree', id: 'relo', title: '指令裡的數字是暫定的，靠名字查出真的',

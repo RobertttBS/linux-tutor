@@ -71,7 +71,7 @@ P.chapter({ series, n: 3 })
   title: '改掉存下來的 pc，就換了返回的地方',
   alt: '複製常式在 +220 fault，kernel 用存下來的 pc 查例外表，把它改成 +544，例外返回後 CPU 從修復碼繼續',
   width: 390, height: 336,
-  legend: '複製 6 個位元組，user 位址是 0x10。「存的 pc」在這次 fault 新存的 pt_regs 裡，不是 svc 進來時存的那一份。例外表只畫一筆，省略 type 和 data。+544 會先再試讀 1 個位元組；這次也 fault，再走一次同樣的路到 +560 才算剩下的長度，圖中合併。',
+  legend: '複製 6 個位元組，user 位址是 0x10。「存的 pc」在這次 fault 新存的 pt_regs 裡，不是 svc 進來時存的那一份。例外表只畫一筆，省略 type 和 data。修復碼中間還會再試讀一次，圖中省略（見圖後的進階）。',
   code: { cite: 'arch/arm64/mm/extable.c', lines: [
     'ex = search_exception_tables(instruction_pointer(regs));',
     'regs->pc = get_ex_fixup(ex);' ] },
@@ -107,9 +107,8 @@ P.chapter({ series, n: 3 })
     { say: '修復碼用 x0 回傳還沒複製的長度：6。上層看到不是 0，最後 write 回 -EFAULT。',
       set: { to: { sub: '回傳 x0 = 6' } }, hot: ['to'] } ] })
 .p('fault 處理從頭到尾沒有跳到修復碼，它只改了存下來的 pc，跳過去的是例外返回。')
-.p('修復碼在複製常式最後面。<code>+544</code> 是標籤 <code>9997</code>：如果一個位元組都還沒寫進目的緩衝區，就先用 <code>ldtrb</code> 從開頭再試讀 1 個位元組。這次也 fault 的話，例外表把它帶到 <code>+560</code>（標籤 <code>9998</code>），算出還剩多少沒複製，用 <code>x0</code> 回傳：')
-.code({ file: CFU, fn: 'SYM_FUNC_START(__arch_copy_from_user)', end: 'SYM_FUNC_END(__arch_copy_from_user)', from: '// Exception fixups', focus: {
-  d: 'cmp	dst, dstin', s: 'sub	x0, end, dst			// bytes not copied' } })
+.p('修復碼在複製常式最後面。它算出還剩多少沒複製，用 <code>x0</code> 回傳。')
+.aside('<p>放棄之前，修復碼會再試一次。<code>+544</code> 是標籤 <code>9997</code>：如果一個位元組都還沒寫進目的緩衝區，就先用 <code>ldtrb</code> 從開頭試讀 1 個位元組。這條指令也登記在例外表裡。它也 fault 的話，同樣的機制把 pc 帶到 <code>+560</code>（標籤 <code>9998</code>），那裡才算剩下的長度。</p><pre>9997:	cmp	dst, dstin\n	b.ne	9998f\n	// Before being absolutely sure we couldn\'t copy anything, try harder\nUSER(9998f, ldtrb tmp1w, [srcin])\n	strb	tmp1w, [dst], #1\n9998:	sub	x0, end, dst			// bytes not copied\n	ret</pre><p>出處：<code>arch/arm64/lib/copy_from_user.S</code>，<code>__arch_copy_from_user</code> 結尾。</p>', { kind: 'deep', title: '進階（可跳過）：放棄之前再試讀 1 個位元組' })
 .conclude('<b>手法：不事先檢查會不會 fault，改成登記「fault 了去哪」。</b>正常路徑零成本，也沒有檢查與使用之間的空窗。',
   { proof: 'GDB 把 <code>buf</code> 改成 <code>0x10</code>：<code>ESR=0x96000006</code>（EC <code>0x25</code>，kernel 自己的 data abort；translation fault level 2），<code>fixup_exception</code> 把 pc 從 <code>+220</code> 改到 <code>+544</code>，<code>write</code> 回 <code>-14</code>（<code>-EFAULT</code>）。' })
 
@@ -131,6 +130,6 @@ P.chapter({ series, n: 3 })
 .conclude('<b>手法：讓容錯是「逐條指令選擇加入」的</b>，其他地方維持快速失敗。',
   { proof: '原始碼：不在例外表的指令碰 user 頁面，走 <code>die_kernel_fault()</code>。' , cite: ['arch/arm64/mm/fault.c', '"access to user memory outside uaccess routines",'] })
 
-.verify('<p><code>verify/run.sh ch05-uaccess-b1</code> 停在 <code>init</code> script 的一次 <code>write</code>，用 GDB 把 <code>regs-&gt;regs[1]</code>（<code>buf</code>）改成 <code>0x10</code>：</p><pre>ch05 write(fd=1, buf, len=6) from comm=uname\nch05 TCR_EL1.T0SZ=16\nch05 fault FAR_EL1=0x10 ESR=0x96000006 EC=0x25 FSC=0x6\nch05 faulting insn at(void *) 0xffff80008143215c &lt;__arch_copy_from_user+220&gt;\nch05 opcode is ldtr (0xb8400823): 1\nch05 pc rewritten to(void *) 0xffff8000814322a0 &lt;__arch_copy_from_user+544&gt;\nch05 at eret: x0=-14 ELR_EL1=0x4155a4 SPSR_EL1=0x20000000</pre><p><code>ch05-pan-b1</code>（<code>-cpu max</code>）同樣的實驗：</p><pre>ch05 -cpu max: PSTATE.PAN in syscall = 1\nch05 -cpu max: faulting opcode=0x19012446 ESR=0x96000006 saved PAN=1</pre><p>第二次 fault 的指令不是 <code>ldtr</code>，是 MOPS 的 <code>cpyfprt</code>。對照總目標：兩顆 CPU 上壞指標都只換來一個錯誤碼，process 回到 user 繼續跑。</p>')
+.verify('<p><code>verify/run.sh ch05-uaccess-b1</code> 停在 <code>init</code> script 的一次 <code>write</code>，用 GDB 把 <code>regs-&gt;regs[1]</code>（<code>buf</code>）改成 <code>0x10</code>：</p><pre>ch05 write(fd=1, buf, len=6) from comm=uname\nch05 TCR_EL1.T0SZ=16\nch05 fault FAR_EL1=0x10 ESR=0x96000006 EC=0x25 FSC=0x6\nch05 faulting insn at(void *) 0xffff80008143215c &lt;__arch_copy_from_user+220&gt;\nch05 opcode is ldtr (0xb8400823): 1\nch05 pc rewritten to(void *) 0xffff8000814322a0 &lt;__arch_copy_from_user+544&gt;\nch05 at eret: x0=-14 ELR_EL1=0x4155a4 SPSR_EL1=0x20000000</pre><p><code>ch05-pan-b1</code>（<code>-cpu max</code>）同樣的實驗：</p><pre>ch05 -cpu max: PSTATE.PAN in syscall = 1\nch05 -cpu max: faulting opcode=0x19012446 ESR=0x96000006 saved PAN=1</pre><p>這顆 CPU 上 fault 的指令不是 <code>ldtr</code>，是 MOPS 的 <code>cpyfprt</code>。對照總目標：兩顆 CPU 上壞指標都只換來一個錯誤碼，process 回到 user 繼續跑。</p>')
 .next('<code>ksys_write</code> 回傳了結果，它被放進 <code>regs[0]</code>。但 CPU 還不能直接 <code>eret</code>：期間可能有訊號到了、該讓出 CPU 了。下一回看回家路上的待辦。')
 .emit();

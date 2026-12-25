@@ -38,9 +38,9 @@ P.chapter({ series, n: 5 })
     { cells: ['讀 <code>ctx-&gt;rx_queue_index</code>（UAPI offset 16）', '<code>r1 = *(u64 *)(r1 +32)</code> 然後 <code>r1 = *(u32 *)(r1 +8)</code>'], cls: 'hot' },
     { cells: ['載入 map fd', '<code>r1 = map[id:1]</code>（實際是 map 的 kernel 位址）'] },
     { cells: ['呼叫 <code>bpf_map_lookup_elem</code>', '展開成下一節的幾條指令'], cls: 'hot' } ] })
-.p('改指令會讓跳躍偏移、行號表、子程式起點全部移位。所有改寫都經過 <code>bpf_patch_insn_data()</code>，它負責調整。在 kernel 寫改寫 pass 時不要直接搬指令陣列。')
+.p('改指令會讓跳躍偏移、行號表、子程式起點全部移位。把一條換成多條時，要用 <code>bpf_patch_insn_data()</code>，由它調整這些位置。在 kernel 寫改寫 pass 時不要自己搬指令陣列。條數不變、只換 opcode 或立即數的改寫，直接改原地，下一節就是一例。')
 .conclude('<b>手法：對外的介面和內部的結構分開，用載入時的改寫接起來。</b>執行期沒有轉接層成本。',
-  { proof: 'xlated 第 0、1 條就是 <code>(79) r1 = *(u64 *)(r1 +32)</code>、<code>(61) r1 = *(u32 *)(r1 +8)</code>。', cite: [FX, 'int bpf_convert_ctx_accesses(struct bpf_verifier_env *env)'] })
+  { proof: 'xlated 第 0、1 條就是 <code>(79) r1 = *(u64 *)(r1 +32)</code>、<code>(61) r1 = *(u32 *)(r1 +8)</code>。', cite: [[FX, 'int bpf_convert_ctx_accesses(struct bpf_verifier_env *env)'], [FX, 'struct bpf_prog *bpf_patch_insn_data(struct bpf_verifier_env *env, u32 off,']] })
 
 .section('讓可能會 fault 的讀取不會弄垮 kernel', {
   goal: '追蹤程式沿指標讀 kernel 結構，指標壞掉時得到 0，而不是 oops。',
@@ -61,7 +61,7 @@ P.chapter({ series, n: 5 })
 .p('<code>bpf_do_misc_fixups()</code> 遇到 <code>bpf_map_lookup_elem</code> 時，如果那個 map 型別提供 <code>map_gen_lookup</code>，就把呼叫換成它產生的指令：')
 .code({ file: AM, fn: 'static int array_map_gen_lookup(struct bpf_map *map, struct bpf_insn *insn_buf)', from: '*insn++ = BPF_ALU64_IMM(BPF_ADD, map_ptr, offsetof(struct bpf_array, value));', to: '*insn++ = BPF_MOV64_IMM(ret, 0);',
   focus: { base: '*insn++ = BPF_ALU64_IMM(BPF_ADD, map_ptr, offsetof(struct bpf_array, value));', sp: '*insn++ = BPF_ALU32_IMM(BPF_AND, ret, array->index_mask);', chk: '*insn++ = BPF_JMP_IMM(BPF_JGE, ret, map->max_entries, 3);' } })
-.p('兩條分支差在 <code>index_mask</code> 那一行。<code>bypass_spec_v1</code> 為假（沒有 <code>CAP_PERFMON</code>）時，除了比較上限，還用遮罩把索引限制住，推測執行也越不出去。root 載入的程式走另一條。')
+.p('兩條分支差在 <code>index_mask</code> 那一行。<code>bypass_spec_v1</code> 為假時，除了比較上限，還用遮罩把索引限制住，推測執行也越不出去。這個值在<b>建立 map</b> 時就決定，跟誰載入程式無關。在 arm64 上，建立者有 <code>CAP_PERFMON</code>，或系統關掉了 CPU 緩解措施，就為真。本實驗由 root 建立 map，所以走沒有遮罩的那一條。', { cite: [[AM, 'bool bypass_spec_v1 = bpf_bypass_spec_v1(NULL);'], ['include/linux/bpf.h', 'static inline bool bpf_bypass_spec_v1(const struct bpf_token *token)']] })
 .p('對得上 xlated 的輸出：<code>r1 += 304</code>（<code>offsetof(struct bpf_array, value)</code>）、<code>if r0 &gt;= 0x4</code>、<code>r0 &lt;&lt;= 3</code>。')
 .p('同一個 map，看 key 是 2 和 4 時各會怎樣：')
 .fig({ type: 'tree', id: 'idx', title: '查一個 key，只是把位址加起來',
@@ -148,10 +148,11 @@ P.chapter({ series, n: 5 })
 .section('讓機器碼像一般 kernel 函式一樣被呼叫', {
   goal: '進出 BPF 程式不破壞 kernel 的呼叫慣例，也能被追蹤和串接。',
   problem: 'BPF 的暫存器對到 callee-saved 暫存器，kernel 的呼叫者期望它們不變。freplace 之類的功能還要在程式入口動手腳。' })
-.p('prologue 做的事依序是：kCFI 雜湊、BTI 標記、保留一個 <code>nop</code>、簽 LR、存 FP/LR 和用到的 callee-saved 暫存器、配置 BPF stack。前兩項看組態：<code>CONFIG_CFI</code> 和 <code>CONFIG_ARM64_BTI_KERNEL</code> 開了才會發出指令。B3 兩個都沒開，只有 <code>CONFIG_ARM64_PTR_AUTH_KERNEL=y</code>，所以 dump 裡看得到 PAC，看不到 <code>bti</code>。')
-.code({ file: JIT, fn: 'static int build_prologue(struct jit_ctx *ctx, bool ebpf_from_cbpf)', from: 'emit_kcfi(is_main_prog ? cfi_bpf_hash : cfi_bpf_subprog_hash, ctx);', to: 'emit(A64_PUSH(A64_FP, A64_LR, A64_SP), ctx);',
-  focus: { bti: 'emit_bti(A64_BTI_JC, ctx);', nop: 'emit(A64_NOP, ctx);', sign: 'emit(A64_PACIASP, ctx);', push: 'emit(A64_PUSH(A64_FP, A64_LR, A64_SP), ctx);' }, title: 'build_prologue()（節錄）' })
-.p('對照 <code>count</code> 的前幾條：<code>mov x9, x30</code>、<code>nop</code>、<code>paciasp</code>、<code>stp x29, x30, [sp, #-16]!</code>。<code>nop</code> 是預留的 patch 點。結尾的 <code>autiasp</code> 驗證 LR 簽章。')
+.p('prologue 做的事依序是：kCFI 雜湊、BTI 標記、保留一個 <code>nop</code>、簽 LR、存 FP/LR、準備 tail call 計數器、存用到的 callee-saved 暫存器、配置 BPF stack。前兩項看組態：<code>CONFIG_CFI</code> 和 <code>CONFIG_ARM64_BTI_KERNEL</code> 開了才會發出指令。B3 兩個都沒開，只有 <code>CONFIG_ARM64_PTR_AUTH_KERNEL=y</code>，所以 dump 裡看得到 PAC，看不到 <code>bti</code>。')
+.p('<b>tail call</b> 是跳到另一支 BPF 程式，不返回。計數器放在 stack 上，<code>x26</code> 指向它。每次跳之前先比較，最多跳 33 次（<code>MAX_TAIL_CALL_CNT</code>），防止程式互相跳轉停不下來。', { cite: [[JIT, 'if ((*tail_call_cnt_ptr) >= MAX_TAIL_CALL_CNT)'], ['include/linux/bpf.h', '#define MAX_TAIL_CALL_CNT 33']] })
+.code({ file: JIT, fn: 'static int build_prologue(struct jit_ctx *ctx, bool ebpf_from_cbpf)', from: 'emit_kcfi(is_main_prog ? cfi_bpf_hash : cfi_bpf_subprog_hash, ctx);', to: 'prepare_bpf_tail_call_cnt(ctx);',
+  focus: { bti: 'emit_bti(A64_BTI_JC, ctx);', nop: 'emit(A64_NOP, ctx);', sign: 'emit(A64_PACIASP, ctx);', push: 'emit(A64_PUSH(A64_FP, A64_LR, A64_SP), ctx);', tcc: 'prepare_bpf_tail_call_cnt(ctx);' }, title: 'build_prologue()（節錄）' })
+.p('對照 <code>count</code> 的前幾條：<code>mov x9, x30</code>、<code>nop</code>、<code>paciasp</code>、<code>stp x29, x30, [sp, #-16]!</code>。接著的 <code>stp xzr, x26, [sp, #-16]!</code> 和 <code>mov x26, sp</code> 把計數器設成 0，並讓 <code>x26</code> 指向它。<code>count</code> 不做 tail call，但主程式一律會準備。<code>nop</code> 是預留的 patch 點。結尾的 <code>autiasp</code> 驗證 LR 簽章。')
 .fig({ type: 'chain', id: 'call', items: [
     { id: 'c1', fn: 'bpf_prog_run()', depth: 0 }, { id: 'c2', fn: 'bpf_prog_xxx_count  (prologue)', depth: 1, cls: 'hot' }, { id: 'c3', fn: '函式本體', depth: 2 }, { id: 'c4', fn: 'epilogue: x8 → x0, ret', depth: 1 } ] })
 .conclude('JIT 出來的程式遵守 kernel 的函式慣例：有框架指標，保護指令（本 build 只有 PAC）跟著 kernel 組態走。',

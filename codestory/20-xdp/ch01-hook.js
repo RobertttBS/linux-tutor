@@ -72,7 +72,7 @@ C.chapter(1)
 .p('下圖比較兩種模式：程式回 <code>XDP_DROP</code> 時，<code>sk_buff</code> 建好了沒有。')
 .fig({ type: 'tree', id: 'modes', title: '同樣回 DROP，generic 已經付了建 sk_buff 的成本',
   alt: '左欄 native 依序是 driver 收到封包、XDP 程式、建 sk_buff、stack。右欄 generic 依序是 driver 收到封包、建 sk_buff、XDP 程式、stack 其餘部分',
-  width: 390, height: 326, legend: '黃色是建 sk_buff 的成本。generic 那邊省略 GRO，它在程式之前。',
+  width: 390, height: 326, legend: '黃色是建 sk_buff 的成本。',
   items: {
     a: { shape: 'text', x: 96, y: 18, label: 'native', size: 15, tone: 'accent' },
     n1: { shape: 'box', x: 96, y: 58, w: 168, h: 40, label: 'driver 收到封包' },
@@ -87,8 +87,8 @@ C.chapter(1)
   edges: { e1: { from: 'n1', to: 'n2' }, e2: { from: 'n2', to: 'n3', label: 'PASS' }, e3: { from: 'n3', to: 'n4' },
     f1: { from: 'g1', to: 'g2' }, f2: { from: 'g2', to: 'g3' }, f3: { from: 'g3', to: 'g4', label: 'PASS' } }, hot: ['n2', 'g3'] })
 .p('native 省下的就是黃色那一步。veth 是例外：從 stack 送進來的封包本來就是 skb，native 也省不到（第 2 回第 1 節）。')
-.aside('<p>掛 generic 程式時，<code>generic_xdp_install()</code> 會關掉裝置的 LRO 和硬體 GRO。軟體 GRO 仍在它之前，所以併包後的大 skb 可能走到上面的複製路徑。</p>', { kind: 'deep' })
-.conclude('只有 native 模式在 <code>sk_buff</code> 之前執行。generic 模式跑在 stack 入口。', { proof: '<code>verify/ch20-hook-b3</code>：native 的呼叫鏈是 <code>veth_poll → … → veth_xdp_rcv_skb</code>；generic 是 <code>__netif_receive_skb_core → do_xdp_generic</code>。', cite: [DEV, 'netif_disable_lro(dev);', 6621] })
+.aside('<p>掛 generic 程式時，<code>generic_xdp_install()</code> 會關掉裝置的 LRO 和硬體 GRO。軟體 GRO 也會跳過這個裝置（<code>netif_elide_gro()</code>，見 Ch18 第 4 回），因為程式要看到原本的每一個封包。</p>', { kind: 'deep' })
+.conclude('只有 native 模式在 <code>sk_buff</code> 之前執行。generic 模式跑在 stack 入口。', { proof: '<code>verify/ch20-hook-b3</code>：native 的呼叫鏈是 <code>veth_poll → … → veth_xdp_rcv_skb</code>；generic 是 <code>__netif_receive_skb_core → do_xdp_generic</code>。', cite: [[DEV, 'netif_disable_lro(dev);', 6621], ['include/linux/netdevice.h', 'if (!(dev->features & NETIF_F_GRO) || dev->xdp_prog)']] })
 
 .section('讓程式能在收包中途被換掉', {
   goal: '掛上、換掉、拿掉程式時，不會有 poll 用到已釋放的程式。',

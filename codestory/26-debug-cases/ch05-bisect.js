@@ -33,19 +33,19 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
   problem: '<code>git bisect run</code> 只看腳本的結束碼。kernel 或 module 的歷史裡常有編不過的版本，測試機也會自己出問題。全部回傳 1 的腳本會把這些都當成 bug。' })
 .code({ file: T, fn: 'kb=$HOME/build/b2', end: 'git archive HEAD | tar -x -C "$w" || exit 255', title: 'test.sh（節錄：準備）', focus: { c: '[ -f "$kb/vmlinux" ] && [ -f "$guest" ]', w: 'w=$(mktemp -d', a: 'git archive HEAD | tar -x -C "$w" || exit 255' } })
 .p('<code>git archive HEAD</code> 只取 commit 裡的檔案到全新目錄。上一個版本留下的 <code>.o</code> 不會混進來，工作目錄的未提交修改也不會。')
-.code({ file: T, fn: 'if ! make -C "$kb" M="$w"', end: 'grep -q \'ringlog-test: PASS\' "$w/boot.log"', title: 'test.sh（節錄：判定）', focus: { s: 'exit 125', b: 'grep -qE \'BUG:|WARNING:|Internal error\' "$w/boot.log" && exit 1', n: 'grep -q \'ringlog-test: done\' "$w/boot.log" || exit 255' } })
+.code({ file: T, fn: 'if ! make -C "$kb" M="$w"', end: 'grep -q \'ringlog-test: PASS\' "$w/boot.log"', title: 'test.sh（節錄：判定）', focus: { s: 'exit 125', b: 'grep -qE \'BUG:|WARNING:|Internal error|Kernel panic\' "$w/boot.log" && exit 1', n: 'grep -q \'ringlog-test: done\' "$w/boot.log" || exit 255' } })
 .p('下圖由上往下就是 <code>test.sh</code> 判定的順序。看每個問題的出口回哪個數字，git 收到之後做什麼。')
 .fig({ type: 'tree', id: 'judge', title: '照這個順序問，每個出口回一個結束碼',
   alt: '先問編不編得過，不過就回 125，git 跳過這一版。再問 kernel 有沒有報錯，有就回 1，算 bad。再問測試有沒有印 done，沒有就回 255，停下 bisect。最後問有沒有印 PASS，沒有回 1，算 bad；有回 0，算 good',
   width: 390, height: 424, legend: '開始編譯之前，環境不齊（例如找不到 kernel build）也回 255。結束碼 1 到 127（125 除外）都算 bad，128 以上都會停下整個 bisect。',
-  items: { a: Bx(112, 34, 200, 48, '編得過嗎？'), b: Bx(112, 122, 200, 52, 'kernel 報錯了嗎？', { sub: 'BUG: 或 WARNING: 等' }), c: Bx(112, 212, 200, 48, '印了 done 嗎？'), d: Bx(112, 300, 200, 48, '印了 PASS 嗎？'),
+  items: { a: Bx(112, 34, 200, 48, '編得過嗎？'), b: Bx(112, 122, 200, 52, 'kernel 報錯了嗎？', { sub: 'BUG: 或 Kernel panic 等' }), c: Bx(112, 212, 200, 48, '印了 done 嗎？'), d: Bx(112, 300, 200, 48, '印了 PASS 嗎？'),
     ra: Bx(322, 34, 120, 48, '125', { sub: '跳過這一版', tone: 'warn' }), rb: Bx(322, 122, 120, 52, '1', { sub: 'bad', tone: 'red' }), rc: Bx(322, 212, 120, 48, '255', { sub: '停下整個 bisect', tone: 'black' }), rd: Bx(322, 300, 120, 48, '1', { sub: 'bad', tone: 'red' }), re: Bx(112, 390, 200, 48, '0', { sub: 'good', tone: 'ok' }),
     na: Tx(236, 20, '不過', { size: 13 }), nb: Tx(236, 108, '有', { size: 13 }), nc: Tx(236, 198, '沒有', { size: 13 }), nd: Tx(236, 286, '沒有', { size: 13 }), ya: Lx(120, 78, '編得過'), yb: Lx(120, 168, '沒有報錯'), yc: Lx(120, 257, '跑完了'), yd: Lx(120, 346, '通過') },
   edges: { e1: E('a', 'ra'), e2: E('a', 'b'), e3: E('b', 'rb'), e4: E('b', 'c'), e5: E('c', 'rc'), e6: E('c', 'd'), e7: E('d', 'rd'), e8: E('d', 're') }, hot: ['ra', 'rc'] })
 .p('只有兩個 <code>1</code> 和一個 <code>0</code> 是對這一版的判定。125 和 255 都是「這次沒有答案」：前者換一版再問，後者要人來看。')
 .p('126 和 127 也算 bad（見 <code>man git-bisect</code> 的 <code>Bisect run</code> 一節）。shell 用它們表示「找到了檔案但不能執行」和「找不到指令」，所以腳本裡打錯一個指令名，就可能把好版本判成壞的。')
 .p('卡死要另外想。本例的版本若開機後卡住，<code>timeout 120</code> 殺掉 QEMU，紀錄沒有 <code>done</code> 也沒有 <code>BUG:</code>，腳本回 255，bisect 中止。這是刻意的：腳本分不出是 kernel 卡死還是環境出事，寧可停下來讓人看紀錄。如果你追的症狀<b>就是</b>卡死，要改腳本：確認開機成功（例如先印一行開始標記），之後逾時回 1。')
-.p('順序也有講究。先看有沒有 <code>BUG:</code>：kernel panic 的紀錄沒有 <code>done</code>，但它是明確的 bad。之後才用 <code>done</code> 判斷環境。用 <code>B2</code> 跑，是讓「沒改變輸出、但踩壞記憶體」的版本也能被判成 bad。')
+.p('順序也有講究。先看 kernel 有沒有報錯：panic 的紀錄沒有 <code>done</code>，但它是明確的 bad。樣式裡要有 <code>Kernel panic</code>，因為直接呼叫 <code>panic()</code> 時，紀錄不一定有 <code>BUG:</code> 或 <code>Internal error</code>。之後才用 <code>done</code> 判斷環境。代價是開機映像壞掉造成的 panic 也會算 bad，所以兩個端點要先確認。用 <code>B2</code> 跑，是讓「沒改變輸出、但踩壞記憶體」的版本也能被判成 bad。', { cite: ['kernel/panic.c', 'pr_emerg("Kernel panic - not syncing: %s\\n", buf);'] })
 .p('<code>test.sh</code> 要放在 repo <b>外面</b>。bisect 一直 checkout 舊版本，放在裡面的腳本會跟著變回舊版，或根本不存在。')
 .conclude('<b>0 好、1 壞、125 跳過、128 以上中止</b>。腳本要能分辨「產品壞了」和「我壞了」。',
   { proof: '讓腳本直接 <code>exit 255</code>，git 印 <code>error: bisect run failed: exit code 255 … is &lt; 0 or &gt;= 128</code> 後停止。', cite: ['Documentation/admin-guide/bug-bisect.rst', 'bisection a later change resolves. In such cases run ``git bisect skip`` and'] })
@@ -126,6 +126,6 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
 .conclude('<b>保留 <code>git bisect log</code></b>，它是可以編輯、可以重放的紀錄。',
   { proof: '刪掉最後兩行後 <code>replay</code>，git 停在 <code>7f3303c</code>，剩 1 步。', cite: ['Documentation/admin-guide/bug-bisect.rst', 'git bisect log > ~/bisection-log'] })
 
-.verify('<p>整組指令與輸出存在 <code>apps/ch26-bisect/output-bisect.txt</code>；只剩 skip 的例子和 <code>replay</code> 在 <code>output-fix.txt</code>，<code>exit 255</code> 在 <code>output-abort.txt</code>。在 VM 裡重跑：</p><pre>sh apps/ch26-bisect/make-repo.sh\ncd ~/ch26-bisect/ringlog\ngit bisect start main v1.0\ngit bisect run /Users/&lt;你&gt;/…/apps/ch26-bisect/test.sh\ngit bisect reset</pre><p>結尾是 <code>7f3303c4734b… is the first bad commit</code>。本機一輪不到一分鐘。對照目標：腳本分得清四種情況，答案是那一個改變行為的 commit。</p>')
+.verify('<p>整組指令與輸出存在 <code>apps/ch26-bisect/output-bisect.txt</code>；只剩 skip 的例子和 <code>replay</code> 在 <code>output-fix.txt</code>，<code>exit 255</code> 在 <code>output-abort.txt</code>。前兩份是判定樣式還沒有 <code>Kernel panic</code> 時跑的；每個跑起來的版本都印了 <code>done</code>，加上它之後判定應該一樣，還沒重跑確認。在 VM 裡重跑：</p><pre>sh apps/ch26-bisect/make-repo.sh\ncd ~/ch26-bisect/ringlog\ngit bisect start main v1.0\ngit bisect run /Users/&lt;你&gt;/…/apps/ch26-bisect/test.sh\ngit bisect reset</pre><p>結尾是 <code>7f3303c4734b… is the first bad commit</code>。本機一輪不到一分鐘。對照目標：腳本分得清四種情況，答案是那一個改變行為的 commit。</p>')
 .next('找到 commit、也知道原因了。最後一步是交出修正，讓沒參與調查的人能相信它。')
 .emit();

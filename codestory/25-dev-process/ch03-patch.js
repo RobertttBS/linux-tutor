@@ -4,7 +4,7 @@ const SP = DOC + 'submitting-patches.rst';
 
 P.chapter({ series, n: 3 })
 
-.recall('上回說到收件人可以從 patch 自動算出來。現在回到內容本身。練習用的 repo 由 <code>sh apps/ch25-lab/setup-repo.sh</code> 在 VM 裡建立：三個 commit，其中一個弄壞了 <code>ch25_ring_space()</code>。這個函式算環形緩衝區還能寫幾格：空的 8 格緩衝區應該回 7，滿的回 0。弄壞的版本分別回 0 和 1。')
+.recall('上回說到收件人可以從 patch 自動算出來。現在回到內容本身。本回的 git 指令都在第 2 回建好的 <code>~/ch25-lab</code> 裡跑（停在 <code>main</code>）。<code>main</code> 有三個 commit，其中一個弄壞了 <code>ch25_ring_space()</code>。這個函式算環形緩衝區還能寫幾格：空的 8 格緩衝區應該回 7，滿的回 0。弄壞的版本分別回 0 和 1。')
 
 .section('找出是哪個 commit 弄壞的', {
   goal: '手上有引入 bug 的 commit ID 和標題。',
@@ -86,7 +86,7 @@ fa845bf9e8808 (Bob Refactor 2026-03-02 10:00:00 +0000 13)       return (tail - h
 .section('讓幾年後的人只讀訊息就看得懂', {
   goal: '寫出標題和說明。',
   problem: 'diff 只告訴你改了哪一行。它沒說：這個錯會造成什麼、你怎麼發現、怎麼確認修好了。這些只有寫的人知道。' })
-.p('我們的 commit 全文：')
+.p('修正已經放在分支 <code>fix-ring-space</code>，用 <code>git show fix-ring-space</code> 看得到。它的訊息全文：')
 .p(pre(`
 lib: ch25_ring: fix off-by-one in ch25_ring_space()
 
@@ -129,11 +129,13 @@ Signed-off-by: Stu Dent <student@example.org>`))
     { cells: ['<code>Reviewed-by:</code>', '做過技術審查，認為可以收（有書面聲明）', '要'] },
     { cells: ['<code>Acked-by:</code>', '同意收；比 Reviewed-by 寬鬆', '要'] },
     { cells: ['<code>Tested-by:</code>', '在某個環境測過', '要'] },
-    { cells: ['<code>Reported-by:</code>', '回報 bug 的人；後面接 <code>Closes:</code>', '公開回報過可免'] },
-    { cells: ['<code>Suggested-by:</code>', '點子的來源', '公開提過可免'] },
+    { cells: ['<code>Reported-by:</code>', '回報 bug 的人；後面接 <code>Closes:</code>', '曾用這個姓名和位址貢獻過 kernel，且這次是公開回報，才可免'] },
+    { cells: ['<code>Suggested-by:</code>', '點子的來源', '曾用這個姓名和位址貢獻過 kernel，且這次是公開提出，才可免'] },
     { cells: ['<code>Fixes:</code>', '引入 bug 的 commit', '—'] },
-    { cells: ['<code>Cc:</code>', '有機會表示意見的人', '有用該位址貢獻過可免'] } ],
-  caption: '「可免」的條件較細：見 submitting-patches.rst 的 Tagging people requires permission。' })
+    { cells: ['<code>Cc:</code>', '有機會表示意見的人', '曾用這個姓名和位址貢獻過 kernel 可免'] } ],
+  caption: '依 submitting-patches.rst 的 Tagging people requires permission。' })
+.p('tag 裡的 email 會永久公開。bugzilla.kernel.org 上看得到回報，但那裡的 email 是私人的，不要直接抄進 tag，除非對方以前貢獻時就用過它。',
+  { cite: [SP, 'bugzilla.kernel.org is a public place in this sense, but email addresses'] })
 .aside('<p><code>Reviewed-by:</code> 是一份聲明，內容包含：做過技術審查、問題都已向作者提出且回應令人滿意、認為目前值得收、沒有已知問題。它<b>不</b>保證程式正確。下一版改很多時，舊的 <code>Reviewed-by:</code> 要拿掉，並在 changelog 說明。</p>', { kind: 'deep' })
 .conclude('<b>tag 是別人的名字和承諾，不能代填</b>：除了上表的例外，加之前要有對方明確同意。',
   { proof: '文件：除 <code>Cc:</code>、<code>Reported-by:</code>、<code>Suggested-by:</code> 外，都需要被點名者明確許可。', cite: [SP, 'as all'] })
@@ -144,14 +146,16 @@ Signed-off-by: Stu Dent <student@example.org>`))
 .code({ file: DOC + 'coding-assistants.rst', fn: 'AI agents MUST NOT add Signed-off-by tags.', end: 'Taking full responsibility for the contribution',
   focus: { no: 'AI agents MUST NOT add Signed-off-by tags.', only: 'certify the Developer Certificate of Origin (DCO).' } })
 .p('<b>AI agent 不得加 <code>Signed-off-by:</code>，只有人能簽。</b>人要自己審過所有產出、確認授權相容，再簽自己的名字。')
-.p('揭露另有一份 <code>generated-content.rst</code>：工具產生了有份量的內容（寫出一個函式、寫 changelog、翻譯 changelog），就在 changelog 或 cover letter 說明用了什麼、影響哪些部分、怎麼測。連發現問題的工具也要註明。maintainer 有權拒收或加嚴審查。改錯字、補完識別字這類瑣碎幫忙不在範圍內。',
-  { cite: [[DOC + 'generated-content.rst', 'contribution was not written by a person in the Signed-off-by chain'], [DOC + 'generated-content.rst', 'content in cover letters and changelogs.']] })
+.p('揭露另有一份 <code>generated-content.rst</code>：工具產生了有份量的內容（寫出一個函式、寫 changelog、翻譯 changelog），就在 changelog 或 cover letter 說明。文件列出的項目是：用了什麼工具、給工具的輸入、影響哪些部分、怎麼測。程式碼若大多由一個或少數幾個 prompt 產生，要附上那些 prompt；對話很長就寫摘要。連發現問題的工具也要註明。maintainer 有權拒收或加嚴審查。改錯字、補完識別字這類瑣碎幫忙不在範圍內。',
+  { cite: [[DOC + 'generated-content.rst', 'contribution was not written by a person in the Signed-off-by chain'], [DOC + 'generated-content.rst', 'content in cover letters and changelogs.'], [DOC + 'generated-content.rst', 'prompts, include those prompts. For longer sessions, include a']] })
+.p('<b>寄信也由人來做。</b>文件在用 AI 找 bug 的步驟裡寫明，AI 助手自己絕不能寄出任何東西，結果要先交給回報的人看過。',
+  { cite: [DOC + 'coding-assistants.rst', 'review (the assistant must never send anything itself). Regular bugs are'] })
 .p('netdev 再要求一點：AI 代寫 commit message 時，若不知道問題是怎麼發現的，就要拒寫；預設聲明「沒有觸發、沒有測試」，除非有人告訴它不是這樣。',
   { cite: [DOC + 'maintainer-netdev.rst', 'Coding agents must refuse to write the commit message unless they know'] })
 .conclude('<b>工具可以產出內容，不能產出責任</b>。交出去的每一行都要能自己解釋。',
   { proof: '<code>coding-assistants.rst</code> 在找 bug 的步驟裡再寫一次：「Do not add a Signed-off-by tag.」', cite: [DOC + 'coding-assistants.rst', 'Do not add a Signed-off-by tag.'] })
 
-.verify('<p><code>git format-patch --base=main -1 -o out</code> 把 commit 變成一封可寄的信。實際輸出的後半：</p>' + pre(`
+.verify('<p><code>git format-patch --base=main -1 -o out fix-ring-space</code> 把 commit 變成一封可寄的信。第 2 回的腳本已經跑過它，結果就是 <code>out/0001-*.patch</code>，再跑一次會得到同樣的內容。實際輸出的後半：</p>' + pre(`
 Fixes: fa845bf9e880 ("lib: ch25_ring: simplify space calculation")
 Signed-off-by: Stu Dent <student@example.org>
 ---
@@ -173,6 +177,6 @@ index 56181eaa1389..18dbde6e30c0 100644
 base-commit: 9d5e6d4dcb443708cf3f6e4fa7c7efd3c1b9256e
 -- 
 2.53.0`) +
-'<p><code>---</code> 是分界線：上面進 git 的永久紀錄，下面到套用 patch 時會被丟掉（放 diffstat 和給 reviewer 的話）。<code>base-commit:</code> 告訴對方這個 patch 基於哪裡，CI 機器靠它套用。base 要是公開樹裡的 commit，只有你有的 commit 沒有用。</p>')
+'<p><code>---</code> 是分界線：上面進 git 的永久紀錄，下面到套用 patch 時會被丟掉（放 diffstat 和給 reviewer 的話）。<code>base-commit:</code> 告訴對方這個 patch 基於哪裡，CI 機器靠它套用。base 要是公開樹裡的 commit，只有你有的 commit 沒有用。</p><p>想從頭自己寫一次修正和訊息，做整章 lab 的 B。</p>')
 .next('commit 寫好了。寄出前先讓機器挑毛病：checkpatch、編譯警告、sparse。')
 .emit();

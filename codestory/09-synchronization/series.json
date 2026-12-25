@@ -108,7 +108,7 @@
         "需要「讀、改、寫」不可分割時，只有 atomic 操作或鎖做得到。READ_ONCE/WRITE_ONCE 做不到。",
         "手法：樂觀地做，提交時檢查有沒有衝突，有就重做。同一個想法會在 try_cmpxchg 迴圈、seqlock 再出現。",
         "手法：把開機後就固定的判斷，直接改寫進機器碼。熱路徑上沒有載入、沒有比較。",
-        "預設規則：有回傳值就完整排序，沒回傳值就完全不排序。atomic_inc() 之後的寫入，別顆 CPU 可能先看到。",
+        "預設規則（沒有後綴的 RMW）：有回傳值就完整排序，沒回傳值就完全不排序。atomic_inc() 之後的寫入，別顆 CPU 可能先看到。atomic_read() 不是 RMW，也不排序。",
         "手法：讀舊值、算新值、用 try_cmpxchg 提交，條件放在迴圈裡。整個狀態要塞得進一個字。"
       ]
     },
@@ -144,7 +144,7 @@
         "a": "隊伍節點是每顆 CPU 預先配好的 per-CPU 陣列，鎖裡只要存 CPU 編號和第幾個節點。spinlock 不能遞迴，每顆 CPU 最多巢狀 4 層，2 個 bit 就夠。"
       },
       "status": "written",
-      "minutes": 14,
+      "minutes": 15,
       "conclusions": [
         "鎖本身不存指標。隊尾用「CPU 編號 + 巢狀層數」編成 16 bit，整把鎖仍是 4 位元組。",
         "快路徑是一次 cmpxchg_acquire，解鎖是一次 byte 的 release 寫入。",
@@ -204,7 +204,7 @@
         "a": "有。開 PROVE_RAW_LOCK_NESTING 後，lockdep 依鎖型別在 RT 上的性質檢查巢狀順序，在非 RT kernel 上就回報。"
       },
       "status": "written",
-      "minutes": 15,
+      "minutes": 16,
       "conclusions": [
         "新程式優先考慮 guard() / scoped_guard()，但跟著所在檔案和子系統的既有寫法。",
         "先問誰會碰、臨界區會不會睡，再選鎖。",
@@ -216,7 +216,7 @@
   ],
   "lab": {
     "title": "讓 lockdep 抓到一個沒發生的死結",
-    "html": "<p>module <code>apps/ch09-lockdep</code> 在單一 thread 裡先拿 A 再拿 B，放掉之後先拿 B 再拿 A。它永遠不會卡住。先猜：B2 kernel會不會抱怨？</p><pre>tools/module.sh apps/ch09-lockdep b2\ntools/vm.sh env MODS=apps/ch09-lockdep/ld.ko TEST=apps/ch09-lockdep/run.sh \\\n  tools/qemu.sh b2 -append \"console=ttyAMA0 nokaslr panic=-1 ch09=abba\"</pre><p>然後改一個地方：把 <code>ld.c</code> 的 <code>path_ba()</code> 改成跟 <code>path_ab()</code> 一樣先拿 <code>lock_a</code>，重編再跑一次。</p>",
+    "html": "<p>module <code>apps/ch09-lockdep</code> 在單一 thread 裡先拿 A 再拿 B，放掉之後先拿 B 再拿 A。它永遠不會卡住。先猜：B2 kernel 會不會抱怨？</p><pre>tools/module.sh apps/ch09-lockdep b2\ntools/vm.sh env MODS=apps/ch09-lockdep/ld.ko TEST=apps/ch09-lockdep/run.sh \\\n  tools/qemu.sh b2 -append \"console=ttyAMA0 nokaslr panic=-1 ch09=abba\"</pre><p>然後改一個地方：把 <code>ld.c</code> 的 <code>path_ba()</code> 改成跟 <code>path_ab()</code> 一樣先拿 <code>lock_a</code>，重編再跑一次。</p>",
     "answer": "<p>原版（節錄）：</p><pre>WARNING: possible circular locking dependency detected\ninsmod/77 is trying to acquire lock:\n... (lock_a){+.+.}-{4:4}, at: path_ba+0x3c/0x70 [ld]\nbut task is already holding lock:\n... (lock_b){+.+.}-{4:4}, at: path_ba+0x30/0x70 [ld]\n...\nch09 lockdep path_ba done\nch09 lockdep end\n debug_locks:                             0</pre><p>程式跑完了，沒有死結，但 lockdep 已經回報。改成同順序後沒有任何 WARNING，最後一行是 <code>debug_locks: 1</code>。<code>0</code> 代表 lockdep 回報過一次後把自己關掉，之後的問題要重開機才看得到。</p>"
   }
 }

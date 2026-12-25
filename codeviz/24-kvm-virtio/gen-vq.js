@@ -89,7 +89,7 @@ const need = (ev, nw, old) => ((nw - ev - 1) & 0xffff) < ((nw - old) & 0xffff);
 T.phase('① 填格子');
 head = g.free_head;
 box.drv = `head=${head}`;
-st('head', '拿 head', 0, '先挑一個空格當這個要求的代號。', `<code>head = vq-&gt;free_head</code>，這次是 ${head}。協商到間接描述時，整串放在另一張 <code>kmalloc</code> 的表。`, { focus: ['desc'], active: [] });
+st('head', '拿 head', 0, '先挑一個空格當這個要求的代號。', `<code>head = vq-&gt;free_head</code>，這次是 ${head}。協商到間接描述，而且要求不只一段時，整串放進另一張 <code>kmalloc</code> 的表。配不到就用環裡的格子。`, { focus: ['desc'], active: [] });
 ind[0] = { len: 16, flags: F_NEXT, next: 1 }; box.desc = '間接 1 段';
 st('oflag', '標頭', 0, '第一段是要求本身，裝置只能讀。', '裝置可讀段：標頭 16 bytes，<code>flags=NEXT</code>。', { focus: ['desc'], active: ['fill'], hw: 'ind0' });
 ind[1] = { len: 4096, flags: F_NEXT | F_WRITE, next: 2 }; ind[2] = { len: 1, flags: F_WRITE, next: 0 }; box.desc = '間接 3 段';

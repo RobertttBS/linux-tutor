@@ -45,6 +45,7 @@ P.chapter({ series, n: 6 })
   goal: '不關搶佔，也不會寫到前一顆 CPU 的那份。',
   problem: '一個 <code>this_cpu_add</code> 在 arm64 要三步：讀 <code>tpidr_el1</code>、加上變數位址、對結果做原子加。第二步之後被搶佔、在別顆 CPU 醒來，暫存器裡還是<b>舊 CPU 的位址</b>。用 <code>preempt_disable()</code> 包起來可以解決，但熱路徑要多付一進一出的成本。' })
 .p('7.4 的做法是 <b>PCPU GPR critical section</b>：進去前用一個 16 bit 的欄位記下「哪三個暫存器分別放原始指標、offset、位址」，出來清成 0。中間被打斷，由返回路徑修正。')
+.p('這裡的「臨界區」跟前五回的讀端臨界區不同：它<b>不擋搶佔</b>。那個欄位像一張紙條，只表示「這三個暫存器現在有特殊意義，被打斷時要幫我修」。', { cite: [PCPU, 'At the start of the critical section, and upon any (preemptible) exception'] })
 .code({ file: PCPU, fn: '#define ____PCPU_GPRS_BEGIN(gprs, pcp, off, addr)', end: '__KERN_ASM_CPU_OFFSET(off) "\\n"', focus: { mk: { has: '"	strh	w" off ", " gprs "\\n"', refs: ['g-mark'] }, off: { has: '__KERN_ASM_CPU_OFFSET(off) "\\n"', refs: ['g-mrs'] } }, title: '臨界區開頭（節錄）' })
 .p('編譯出來的樣子。<code>__srcu_read_lock()</code> 裡的 <code>this_cpu_inc</code>：')
 .fig({ type: 'table', id: 'gpr', title: '__srcu_read_lock 裡的序列（B1）', cols: ['指令', '作用'], rows: [
@@ -56,7 +57,7 @@ P.chapter({ series, n: 6 })
   { cells: ['<code>strh wzr, [x3, #20]</code>', '臨界區結束'] } ], caption: 'cortex-a57 沒有 LSE，所以走 LL/SC；有 LSE 的 CPU 會換成一個 ldadd。' })
 .p('臨界區裡發生例外時，進入路徑把這個欄位存到 <code>pt_regs</code> 並清零；返回 kernel context 前，C 程式照它修暫存器：', { cite: ['arch/arm64/kernel/entry.S', '.macro pcpu_gprs_entry, tsk:req, regs:req, tmp:req'] })
 .code({ file: ENTRY, fn: 'static __always_inline void irqentry_exit_pcpu_adjust(struct pt_regs *regs)', focus: { z: { has: 'if (likely(!gprs))', refs: ['fix-nt'] }, pcp: 'pcp = pt_regs_read_reg(regs, reg_pcp);', off: { has: 'pt_regs_write_reg(regs, reg_off, off);', refs: ['fix-off'] }, addr: { has: 'pt_regs_write_reg(regs, reg_addr, addr);', refs: ['fix-ad'] } } })
-.p('把整個過程連起來看，注意 <code>addr</code> 指向哪一份。圖裡的「紙條」就是剛才的 <code>pcpu_gprs</code> 欄位：')
+.p('把整個過程連起來看，注意 <code>addr</code> 指向哪一份。圖裡的「紙條」就是 <code>pcpu_gprs</code> 欄位：')
 .fig({ type: 'anim', id: 'fix', title: '算好位址後被搬走，回來前先改位址', alt: 'task 在 CPU0 算好位址後被搬到 CPU1，返回路徑重算 off 和 addr，加一落在 CPU1 那份',
   width: 390, height: 300, legend: '計數值是舉例。換 CPU 的情形是依程式碼推演，實驗沒有抓到。程式碼只列返回路徑那一段。',
   code: { cite: 'arch/arm64/kernel/entry-common.c', lines: ['off = __kern_my_cpu_offset();', 'pt_regs_write_reg(regs, reg_off, off);', 'addr = pcp + off;', 'pt_regs_write_reg(regs, reg_addr, addr);'] },

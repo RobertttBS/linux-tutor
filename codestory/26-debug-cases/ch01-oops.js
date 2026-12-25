@@ -15,18 +15,20 @@ P.chapter({ series: __dirname + '/series.json', n: 1 })
 .section('先分清楚手上的是哪一種當掉', {
   goal: '讀紀錄的前幾行，就知道是什麼錯、誰觸發的、機器還剩多少可信。',
   problem: '案例程式是一個很小的計數器 module <code>tally</code>。寫 <code>add</code>、<code>hit</code>、<code>reset</code> 指令到 <code>cmd</code>，讀 <code>show</code> 列出結果。測試員回報：「<code>reset</code> 之後 <code>cat show</code> 就 <code>Segmentation fault</code>。」使用者程式的 segfault 照理跟 kernel 無關，先看 <code>dmesg</code>。' })
-.p('重現步驟只有六行。前五行建立兩個計數器，<code>cat show</code> 正常印出 <code>rx 2</code>、<code>tx 1</code>。接著 <code>echo "reset rx" &gt; cmd</code>，再 <code>cat show</code>。<code>B2</code> 的紀錄開頭長這樣：')
+.p('重現步驟只有六行。前五行建立兩個計數器，<code>cat show</code> 正常印出 <code>rx 2</code>、<code>tx 1</code>。接著 <code>echo "reset rx" &gt; cmd</code>，再 <code>cat show</code>。')
+.p('先看沒開 KASAN 的 <code>B1</code>。第一行是 <code>Unable to handle kernel NULL pointer dereference at virtual address 0000000000000010</code>：程式去讀位址 <code>0x10</code>。同一個 bug 在 <code>B2</code> 上，紀錄開頭長這樣：')
 .p('<pre>Unable to handle kernel paging request at virtual address dfff800000000002\nKASAN: null-ptr-deref in range [0x0000000000000010-0x0000000000000017]\nMem abort info:\n  ESR = 0x0000000096000006\n  EC = 0x25: DABT (current EL), IL = 32 bits\n  FSC = 0x06: level 2 translation fault\n[dfff800000000002] address between user and kernel address ranges\nInternal error: Oops: 0000000096000006 [#1]  SMP\nModules linked in: tally(O)\nCPU: 0 UID: 0 PID: 78 Comm: cat Tainted: G           O        7.4.0 #1 PREEMPT(full)\npc : show_show+0x88/0x110 [tally]\nlr : show_show+0x3c/0x110 [tally]</pre>')
-.p('前兩行最容易讀錯。位址 <code>dfff800000000002</code> 不是你的程式算出來的指標。<code>B2</code> 開了 inline KASAN：每次讀寫前，編譯器先去讀一個「影子位元組」，它的位址是 <code>(addr &gt;&gt; 3) + 0xdfff800000000000</code>。這次要讀的 <code>addr</code> 是 <code>0x10</code>，影子位址就是 <code>…002</code>，那裡沒有映射，所以先在影子上 fault。第二行是 kernel 幫你反算回原本的位址。')
+.p('前兩行最容易讀錯：位址變了。位址 <code>dfff800000000002</code> 不是你的程式算出來的指標。<code>B2</code> 開了 inline KASAN：每次讀寫前，編譯器先去讀一個「影子位元組」，它的位址是 <code>(addr &gt;&gt; 3) + 0xdfff800000000000</code>。這次要讀的 <code>addr</code> 是 <code>0x10</code>，影子位址就是 <code>…002</code>，那裡沒有映射，所以先在影子上 fault。第二行是 kernel 幫你反算回原本的位址。')
 .code({ file: F, fn: 'static void die_kernel_fault(', focus: { first: 'pr_alert("Unable to handle kernel %s at virtual address %016lx\\n", msg,', k: 'kasan_non_canonical_hook(addr);', d: 'die("Oops", regs, esr);' } })
-.p('同一個 bug，在沒開 KASAN 的 <code>B1</code> 上第一行是 <code>Unable to handle kernel NULL pointer dereference at virtual address 0000000000000010</code>。訊息的分類由 <code>__do_kernel_fault()</code> 決定：位址小於一頁叫 NULL pointer dereference，其他的轉譯錯誤叫 paging request。')
+.p('<code>B1</code> 和 <code>B2</code> 的第一行，分類也不同。它由 <code>__do_kernel_fault()</code> 決定：位址小於一頁叫 NULL pointer dereference，其他的轉譯錯誤叫 paging request。')
 .code({ file: F, fn: 'static void __do_kernel_fault(', from: 'if (is_el1_permission_fault(addr, esr, regs)) {', to: "msg = \"paging request\";", title: '__do_kernel_fault()（節錄：決定訊息文字）', focus: { n: '} else if (addr < PAGE_SIZE) {', p: 'msg = "paging request";' } })
 .fig({ type: 'table', id: 'head', title: '前幾行各回答一個問題', cols: ['看哪裡', '本例', '它告訴你'], rows: [
   { cells: ['第一行的分類與位址', 'KASAN 範圍 <code>0x10–0x17</code>', 'NULL 指標加上一個小偏移：多半是「NULL 結構指標的某個欄位」'] },
   { cells: ['<code>[#1]</code>', '第一次', '這是第一個 oops。<code>[#2]</code> 以後先回頭找 <code>#1</code>'] },
-  { cells: ['<code>Comm</code>、<code>PID</code>', '<code>cat</code>、78', '誰走進來的。這裡是 process context'] },
+  { cells: ['<code>Comm</code>、<code>PID</code>', '<code>cat</code>、78', '當時這顆 CPU 上的 task。本例的 call trace 從 system call 一路走到 <code>show_show</code>，所以是 <code>cat</code> 觸發的'] },
   { cells: ['<code>Tainted</code>', '<code>O</code>', '載入過 tree 外的 module；沒有 <code>D</code>、<code>W</code>、<code>B</code>，之前沒出過事'] },
   { cells: ['<code>pc</code>', '<code>show_show+0x88</code> <code>[tally]</code>', '出錯的指令在哪個函式、哪個 module'] } ] })
+.p('<code>Comm</code> 印的只是 <code>current</code>。如果在中斷裡出錯，它是剛好被打斷的 task，和錯誤可能無關。要看 call trace 才知道是誰走進來的。', { cite: ['lib/dump_stack.c', 'current->pid, current->comm,'] })
 .aside('<p>「oops 就是整台當機」不對。<code>die()</code> 自己在兩種情況 panic：出錯時在中斷脈絡，或開了 <code>panic_on_oops</code>。其他情況交給 <code>make_task_dead()</code> 結束目前的 task。它裡面還有幾種會 panic：目前是 idle task，或累計 oops 次數到了 <code>kernel.oops_limit</code>。被結束的若是 init，<code>do_exit()</code> 也會 panic。都不是的話，只有這個 task 死掉，所以 shell 收到的是 <code>Segmentation fault</code>，結束碼 139。同一個映像加開機參數 <code>oops=panic</code> 重跑，紀錄停在 <code>Kernel panic - not syncing: Oops: Fatal exception</code>。</p>', { kind: 'note' })
 .code({ file: T, fn: 'void die(const char *str, struct pt_regs *regs, long err)', from: 'add_taint(TAINT_DIE, LOCKDEP_NOW_UNRELIABLE);', to: 'make_task_dead(SIGSEGV);', title: 'die()（節錄：oops 之後的三種下場）', focus: { t: 'add_taint(TAINT_DIE, LOCKDEP_NOW_UNRELIABLE);', i: 'if (in_interrupt())', p: 'if (panic_on_oops)', m: 'make_task_dead(SIGSEGV);' } })
 .conclude('<b>先讀分類、序號、task 和 taint</b>，再看任何 stack。開了 KASAN 時，NULL 解參考會以影子位址的形式出現。',

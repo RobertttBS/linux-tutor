@@ -12,6 +12,7 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
 .section('讓關閉中的功能幾乎不花成本', {
   goal: '很少打開的檢查，在關閉時不用讀任何變數。',
   problem: 'tracepoint 放在排程、記憶體配置這些最熱的路徑上，平常全部關閉。寫成 <code>if (enabled)</code>，每次都要載入一個全域變數再比較。' })
+.p('tracepoint 是寫在 kernel 程式裡的觀察點。平常不做事；打開後，每次經過都會呼叫掛上來的函式，通常用來記一筆。')
 .p('每個 tracepoint 產生一個 <code>trace_名稱()</code> 函式。它的判斷長這樣：')
 .code({ title: '__DECLARE_TRACE（節錄）', file: 'include/linux/tracepoint.h', fn: '#define __DECLARE_TRACE(name, proto, args, cond, data_proto)			\\', from: 'static inline void trace_##name(proto)				\\', to: '__do_trace_##name(args);			\\', toNear: 322,
   end: '__do_trace_##name(args);				\\',
@@ -47,12 +48,12 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
 .section('讓打開開關的人負擔全部代價', {
   goal: '執行中安全地把所有分支點改掉。',
   problem: '一個 key 可能被上百個地方用。打開它時，每一處的指令都要改，而且其他 CPU 可能正在執行那些指令。kernel 的程式區段平常還是唯讀的。' })
-.p('<code>static_branch_enable()</code> 先鎖住 CPU hotplug，再拿一個 mutex：')
+.p('<code>static_branch_enable()</code> 先鎖住 CPU hotplug（執行中讓 CPU 上線或下線），再拿一個 mutex：')
 .code({ file: 'kernel/jump_label.c', fn: 'void static_key_enable_cpuslocked(struct static_key *key)', focus: { lock: 'jump_label_lock();', upd: 'jump_label_update(key);' } })
 .p('<code>jump_label_lock()</code> 是 <code>mutex_lock()</code>，可能睡眠。<b>所以不能在中斷處理或持有 spinlock 時切換 static key。</b>接著依 <code>__jump_table</code> 逐筆改寫：')
 .code({ title: 'arch/arm64/kernel/jump_label.c（節錄）', file: 'arch/arm64/kernel/jump_label.c', fn: 'bool arch_jump_label_transform_queue(struct jump_entry *entry,', end: 'kick_all_cpus_sync();', focus: {
     j: 'insn = aarch64_insn_gen_branch_imm(jump_entry_code(entry),', n: 'insn = aarch64_insn_gen_nop();', w: 'aarch64_insn_patch_text_nosync(addr, insn);', k: 'kick_all_cpus_sync();' } })
-.p('<code>aarch64_insn_patch_text_nosync()</code> 經由另一個可寫的映射改指令，再清 cache。全部改完後 <code>kick_all_cpus_sync()</code> 讓其他每顆 CPU 執行一次空的 IPI，確保它們都看到新指令。這是很慢的操作。開關每秒切換很多次的功能不該用 static key。')
+.p('<code>aarch64_insn_patch_text_nosync()</code> 經由另一個可寫的映射改指令，再清 cache。全部改完後 <code>kick_all_cpus_sync()</code> 讓其他每顆 CPU 執行一次空的 IPI（一顆 CPU 對另一顆 CPU 發的中斷），確保它們都看到新指令。這是很慢的操作。開關每秒切換很多次的功能不該用 static key。')
 .p('下圖打開一個用在兩處的 key。看打開的人要動哪些東西，執行的人又看了什麼。')
 .fig({ type: 'anim', id: 'flip',
   title: '打開開關的人改完每一處，執行的人只照指令走',
@@ -178,7 +179,8 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
   focus: { sort: 'jump_label_sort_entries(iter_start, iter_stop);', nop: 'arch_jump_label_transform_static(iter, JUMP_LABEL_NOP);', done: 'static_key_initialized = true;' } })
 .p('迴圈裡的 <code>arch_jump_label_transform_static()</code> 在 arm64 是空函式。arm64 沒有覆寫它，用的是通用檔案裡 <code>#ifndef</code> 的預設版本。', { cite: ['kernel/jump_label.c', '#ifndef arch_jump_label_transform_static'] })
 .p('打開時從 key 記住的位置往後走，遇到別的 key 就停。成本跟這個 key 的使用點數目成正比，不是跟整張表成正比。')
-.p('<code>static_key_initialized</code> 之前呼叫開關函式，會觸發 <code>WARN</code>。<b>不變量：static key 在 <code>jump_label_init()</code> 之後才能切換。</b><code>start_kernel()</code> 很早就呼叫它。只有非常早期的 arch 程式要在意這件事。')
+.p('<code>static_key_initialized</code> 之前呼叫開關函式，會觸發 <code>WARN</code>。<b>不變量：static key 在 <code>jump_label_init()</code> 之後才能切換。</b>arm64 在 <code>setup_arch()</code> 裡就先呼叫，因為 CPU 功能偵測和早期參數可能要切換 key。<code>start_kernel()</code> 稍後再呼叫一次，那次會直接返回。只有非常早期的 arch 程式要在意這件事。',
+  { cite: [['arch/arm64/kernel/setup.c', '* Initialise the static keys early as they may be enabled by the'], ['kernel/jump_label.c', 'if (static_key_initialized)']] })
 .p('只在開機時設定、之後不變的 key，用 <code>DEFINE_STATIC_KEY_FALSE_RO()</code> 宣告。它放進開機後唯讀的區域，避免被意外改寫。')
 .conclude('<b>手法：讓每個使用點登記自己</b>，再一次排序建索引。跟第 3 回的 initcall 表是同一招。',
   { proof: 'B1 的 <code>vmlinux</code> 有 5010 筆 <code>__jump_table</code> 紀錄，每筆 16 位元組。<code>sched_switch</code> tracepoint 的 key 計數是 0（沒打開）（<code>verify/run.sh ch01-jumptable-b1</code>）。' })

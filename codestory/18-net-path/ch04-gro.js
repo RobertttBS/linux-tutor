@@ -14,22 +14,27 @@ P.chapter({ series, n: 4 })
 .p('driver 交出 skb 的那一刻，<code>virtnet_receive_done()</code> 做完最後的整理：')
 .code({ file: V, fn: 'static void virtnet_receive_done(struct virtnet_info *vi, struct receive_queue *rq,', near: 2529, from: 'skb_record_rx_queue(skb, vq2rxq(rq->vq));', to: 'napi_gro_receive(&rq->napi, skb);', title: 'virtnet_receive_done()（節錄）',
   focus: { q: 'skb_record_rx_queue(skb, vq2rxq(rq->vq));', p: 'skb->protocol = eth_type_trans(skb, dev);', g: 'napi_gro_receive(&rq->napi, skb);' } })
-.p('每個 napi 有自己的暫存區 <code>gro_node</code>：8 個 bucket，用封包的 flow hash 選，每個 bucket 最多暫存 8 個 skb。先在 bucket 裡粗篩：')
+.p('每個 napi 有自己的暫存區 <code>gro_node</code>：8 個 bucket，用 skb 上<b>現成的</b> flow hash 選，每個 bucket 最多暫存 8 個 skb。GRO 不會自己算 hash。網卡沒給時值通常是 0，所有封包都進 bucket 0。結果仍然正確，因為接下來會逐一比對 header，只是串列比較長，也比較早擠滿。', { cite: [[G, 'u32 bucket = skb_get_hash_raw(skb) & (GRO_HASH_BUCKETS - 1);'], [V, 'if (dev->features & NETIF_F_RXHASH && vi->has_rss_hash_report)']] })
+.p('選好 bucket，先在裡面粗篩：')
 .code({ file: G, fn: 'static void gro_list_prepare(const struct list_head *head,', from: 'list_for_each_entry(p, head, list) {', to: 'skb_mac_header(skb));', toNear: 402, title: 'gro_list_prepare()（節錄）',
   focus: { h: 'if (hash != skb_get_hash_raw(p)) {', dev: 'diffs = (unsigned long)p->dev ^ (unsigned long)skb->dev;', vlan: 'diffs |= p->vlan_all ^ skb->vlan_all;', mac: 'diffs |= compare_ether_header(skb_mac_header(p),' } })
 .p('比的是「任何一項不同就一定不能併」的東西：hash、進來的裝置、ethertype、VLAN、MAC header。通過的標上 <code>same_flow</code>，細節留給上層比。')
-.fig({ type: 'flow', id: 'gn', title: '每個 napi 一份暫存區', nodes: [
-  { id: 'n', label: '新的 skb', sub: 'flow hash', kind: 'note', col: 1, row: 2 },
-  { id: 'b0', label: 'bucket 0', sub: '最多 8 個', kind: 'mem', col: 2, row: 1 },
-  { id: 'b1', label: 'bucket 1', sub: '暫存中的 skb', kind: 'mem', col: 2, row: 2 },
-  { id: 'b7', label: 'bucket 7', kind: 'mem', col: 2, row: 3 } ],
-  edges: [ { from: 'n', to: 'b1', kind: 'data', label: 'hash & 7' } ], caption: 'poll 同一時間只有一個執行者，所以這些串列不需要鎖。' })
+.fig({ type: 'tree', id: 'gn', title: '每個 napi 一份暫存區，先選 bucket 再比對',
+  alt: '新的 skb 用 hash 的最低 3 個位元選出 bucket 1，只和 bucket 1 裡暫存的 skb 比對。bucket 0 到 bucket 7 各自最多暫存 8 個',
+  width: 390, height: 262, legend: '假設這個 skb 的 hash & 7 是 1。bucket 2 到 6 省略。poll 同一時間只有一個執行者，所以這些串列不需要鎖。',
+  items: {
+    n: { shape: 'box', x: 195, y: 32, w: 190, h: 48, label: '新的 skb', sub: '帶著 flow hash', tone: 'accent' },
+    b0: { shape: 'box', x: 64, y: 144, w: 112, h: 48, label: 'bucket 0', sub: '最多 8 個' },
+    b1: { shape: 'box', x: 195, y: 144, w: 112, h: 48, label: 'bucket 1', sub: '最多 8 個', tone: 'ok' },
+    b7: { shape: 'box', x: 326, y: 144, w: 112, h: 48, label: 'bucket 7', sub: '最多 8 個' },
+    h1: { shape: 'box', x: 195, y: 232, w: 190, h: 44, label: '暫存中的 skb', sub: '只和這裡的比對', tone: 'ok' } },
+  edges: { a: { from: 'n', to: 'b1', label: 'hash & 7' }, b: { from: 'b1', to: 'h1' } }, hot: ['b1'] })
 .conclude('<b>手法：暫存區掛在已經保證單一執行者的物件上（napi），就不用鎖。</b>',
   { proof: '原始碼的常數：<code>GRO_HASH_BUCKETS</code> 是 8，<code>MAX_GRO_SKBS</code> 是 8。超過時最舊的先送出。', cite: ['net/core/gro.c', '#define MAX_GRO_SKBS 8'] })
 
 .section('讓每層協定自己決定能不能併', {
   goal: 'kernel 的 GRO 骨架不認識 IP 或 TCP，各層只回答自己那一層的 header 能不能併。',
-  problem: '「能併」的條件完全看協定：IP 要比位址，TCP 要看序號是否剛好接上。寫在同一個函式裡，每加一個協定就要改 kernel 路徑。' })
+  problem: '「能併」的條件完全看協定：IP 要比位址，TCP 要看序號是否剛好接上。寫在同一個函式裡，每加一個協定就要改共用的主流程。' })
 .p('每個協定註冊一組 <code>gro_receive</code>／<code>gro_complete</code> callback。<code>dev_gro_receive()</code> 依 <code>skb-&gt;protocol</code> 找到 L3 的那個，由它再往上呼叫 L4：')
 .code({ walk: W, file: G, fn: 'static enum gro_result dev_gro_receive(struct gro_node *gro,', from: 'gro_list_prepare(&gro_list->list, skb);', to: 'found_ptype:', title: 'dev_gro_receive()：找協定',
   focus: { it: 'list_for_each_entry_rcu(ptype, head, list) {', m: 'if (ptype->type == type && ptype->callbacks.gro_receive)', no: { has: 'goto normal;', near: 521 } } })
@@ -130,7 +135,7 @@ P.chapter({ series, n: 4 })
 .section('讓暫存的封包不會等太久', {
   goal: '併包只省 CPU，不能明顯增加延遲。',
   problem: '暫存著等下一個封包，可是下一個可能永遠不來。' })
-.p('不能併的、小於 MSS 的、帶 <code>PSH</code> 或 <code>FIN</code> 的，立刻放行。其他的在 poll 結束時清：收完時在 <code>napi_complete_done()</code>，用滿 budget 時在 <code>__napi_poll()</code>。')
+.p('有三種常見情況不等。第一，同一條連線但接不上（序號不連續，或 ACK 號、option 不同）：舊的那包立刻往上送，新的留下來等。第二，併進去的那段小於 MSS，或帶 <code>PSH</code>、<code>FIN</code>：併完後整個立刻往上送。第三，新封包沒有併進去，自己又帶 <code>PSH</code>、<code>FIN</code>，或沒有 payload（純 ACK）：不暫存，直接往上送。其他的在 poll 結束時清：收完時在 <code>napi_complete_done()</code>，用滿 budget 時在 <code>__napi_poll()</code>。', { cite: [['net/ipv4/tcp_offload.c', 'if (p && (!NAPI_GRO_CB(skb)->same_flow || flush))'], ['net/ipv4/tcp_offload.c', 'NAPI_GRO_CB(skb)->flush |= (flush != 0);']] })
 .code({ file: D, fn: 'static int __napi_poll(struct napi_struct *n, bool *repoll)', from: '/* Flush too old packets. If HZ < 1000, flush all packets */', to: 'gro_flush_normal(&n->gro, HZ >= 1000);', title: '__napi_poll()（節錄）',
   focus: { f: 'gro_flush_normal(&n->gro, HZ >= 1000);' } })
 .p('<code>HZ &lt; 1000</code> 時全部清出；<code>HZ &gt;= 1000</code> 時只清超過一個 jiffy 的。B3 是 250，全部清。所以 <code>HZ &gt;= 1000</code> 的機器用滿 budget 時，這個 jiffy 才進來的封包會留到下一輪。清出時 <code>gro_complete()</code> 讓各層修好 header（總長度、checksum 狀態）。')

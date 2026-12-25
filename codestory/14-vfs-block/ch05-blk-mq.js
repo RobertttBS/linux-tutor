@@ -33,10 +33,8 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
   focus: { el: 'q->elevator->type->ops.insert_requests(hctx, &list, flags);', lk: 'spin_lock(&ctx->lock);', q: '&ctx->rq_lists[hctx->type]);' } })
 .fig({ type: 'table', id: 'sched', title: '有沒有 scheduler 的差別（一般讀寫請求）', cols: ['', 'mq-deadline', 'none'], rows: [
   { cells: ['排在哪', 'elevator 的排序樹和 FIFO', '<code>ctx->rq_lists</code>；能直接派送就不排'] },
-  { cells: ['佇列的鎖', '<code>dd->lock</code>，全裝置共用', '<code>ctx->lock</code>，每 CPU 一把'] },
-  { cells: ['配置 request 時拿', '<code>internal_tag</code>（<code>sched_tags</code>）', '<code>tag</code>（<code>hctx->tags</code>）'] },
-  { cells: ['派送時拿', '<code>tag</code>', '已經有了'] } ] })
-.p('改用 <code>none</code>，拿掉的只有 scheduler 那把共用鎖。flush、passthrough 和重送的請求仍走 <code>hctx->dispatch</code>。driver 自己也可能有鎖，例如 virtio 每個硬體佇列一把；只有一個硬體佇列時，所有 CPU 還是共用它。')
+  { cells: ['佇列的鎖', '<code>dd->lock</code>，全裝置共用', '<code>ctx->lock</code>，每 CPU 一把'] } ] })
+.p('改用 <code>none</code>，拿掉的只有 scheduler 那把共用鎖。passthrough 請求和 driver 暫時收不下的請求，仍可能走 <code>hctx->dispatch</code>。driver 自己也可能有鎖，例如 virtio 每個硬體佇列一把；只有一個硬體佇列時，所有 CPU 還是共用它。')
 .aside('<p>對照表在 <code>blk_mq_map_swqueue()</code> 建立。用 <code>possible</code> CPU 而不是 <code>online</code>，熱插拔的 CPU 也先有對應。</p>', { kind: 'deep' })
 .conclude('<b>手法：送出端按 CPU 分開，用固定的對照表匯聚到硬體佇列。鎖能分開到哪裡，看有沒有 scheduler。</b>',
   { proof: '<code>num-queues=1</code>：<code>hctx 0: cpus=0, 1, 2, 3</code>；<code>num-queues=4</code>：<code>hctx 0..3</code> 各一個 CPU。', cite: ['Documentation/block/blk-mq.rst', 'The former design had a single queue to store block IO requests with a single'] })
@@ -72,6 +70,10 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
 .p('同一個號碼管兩件事：有沒有位置，和這是哪個請求。沒掛 scheduler 時，<code>request</code> 結構本身也是用號碼挑的，所以圖上還沒領到號碼的 D、E，其實還是 <code>bio</code>。用號碼查請求的是 <code>blk_mq_tag_to_rq()</code>，NVMe 就這樣做。virtio 是例外：<code>virtblk_done()</code> 從 virtqueue 直接拿回請求的指標，tag 仍用來限制數量。')
 .p('有兩種 tag：<code>rq->tag</code> 是硬體的；掛了 I/O scheduler 時，請求先拿 <code>internal_tag</code>（scheduler 的），要送出時才拿硬體的。所以 scheduler 可以握著很多請求排序，不佔硬體位置。')
 .fig({ type: 'struct', id: 'tags', name: '一個 request 的兩個編號（有 scheduler 時）', fields: [ { id: 't1', name: 'internal_tag', val: 'sched tag', note: '配置時拿', cls: 'meta' }, { id: 't2', name: 'tag', val: 'driver tag', note: '派送時拿', cls: 'hot' } ] })
+.p('沒掛 scheduler 時只需要硬體的那一個，配置 request 時就拿好：')
+.fig({ type: 'table', id: 'when', title: '什麼時候拿哪個 tag（一般讀寫請求）', cols: ['', 'mq-deadline', 'none'], rows: [
+  { cells: ['配置 request 時拿', '<code>internal_tag</code>（<code>sched_tags</code>）', '<code>tag</code>（<code>hctx->tags</code>）'] },
+  { cells: ['派送時拿', '<code>tag</code>（<code>hctx->tags</code>）', '已經有了'] } ] })
 .aside('<p>最後的 <code>blk_queue_exit()</code> 放掉 <code>q_usage_counter</code>。切換 scheduler 或改硬體佇列數時，kernel 先凍結佇列，等這個計數歸零。所以自己拿了 request 一定要釋放，否則凍結永遠等不到。</p>', { kind: 'note' })
 .conclude('<b>手法：用固定大小的編號池同時做流量控制和查表。</b>',
   { proof: 'GDB 在 <code>virtio_queue_rq</code> 看到同一個請求 <code>tag&gt;=0</code> 且 <code>internal_tag&gt;=0</code>；lab 從 sysfs 的 <code>mq/0/nr_tags</code> 讀到 1024。tag 的實際值每次開機不同。', cite: ['block/blk-mq.c', 'WARN_ON_ONCE(rq->tag != BLK_MQ_NO_TAG);'] })
@@ -82,7 +84,7 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
 .p('<code>blk_mq_submit_bio()</code> 的結尾分三條路：')
 .code({ file: MQ, fn: 'void blk_mq_submit_bio(struct bio *bio)', from: 'if (plug) {', fromNear: 3240, to: 'blk_mq_run_dispatch_ops(q, blk_mq_try_issue_directly(hctx, rq));', title: 'blk_mq_submit_bio()（節錄：結尾）', near: 3115,
   focus: { pl: 'blk_add_rq_to_plug(plug, rq);', ins: 'blk_mq_insert_request(rq, 0);', as: 'blk_mq_run_hw_queue(hctx, true);', dir: 'blk_mq_run_dispatch_ops(q, blk_mq_try_issue_directly(hctx, rq));' } })
-.p('沒有 plug 時，兩種情況插入佇列、非同步跑：請求掛了 scheduler（<code>RQF_USE_SCHED</code>）；或 <code>hctx->dispatch_busy</code>，而且只有一個硬體佇列或是非同步請求。其他情況走 <code>blk_mq_try_issue_directly()</code>，在目前的 task 上呼叫 driver。佇列停住或拿不到 budget、tag 時，它仍會改成插入。')
+.p('沒有 plug 時，兩種情況插入佇列、非同步跑：請求掛了 scheduler（<code>RQF_USE_SCHED</code>）；或 <code>hctx->dispatch_busy</code>，而且只有一個硬體佇列或是非同步請求。其他情況走 <code>blk_mq_try_issue_directly()</code>，在目前的 task 上呼叫 driver。佇列停住或拿不到 budget、tag 時，它仍會改成插入。budget 是 driver 可以另外設的在途數量上限。7.4 只有 SCSI 用它：硬體佇列的 tag 由同一張控制卡上的裝置共用，budget 再限制每個裝置自己最多幾個。', { cite: [['block/blk-mq-sched.c', '* Only SCSI implements .get_budget and .put_budget, and SCSI restarts', 78], ['drivers/scsi/scsi_lib.c', 'token = sbitmap_get(&sdev->budget_map);']] })
 .p('預設的 scheduler 看硬體佇列數。只有一個佇列（或共用 tag）時用 <code>mq-deadline</code>，否則是 <code>none</code>：')
 .code({ file: 'block/elevator.c', fn: 'void elevator_set_default(struct request_queue *q)', from: 'if (q->tag_set->flags & BLK_MQ_F_NO_SCHED_BY_DEFAULT)', to: 'err = elevator_change(q, &ctx);', title: 'elevator_set_default()（節錄）',
   focus: { one: 'if ((q->nr_hw_queues == 1 ||' } })
@@ -109,6 +111,13 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
 .code({ file: MQ, fn: 'bool blk_mq_dispatch_rq_list(struct blk_mq_hw_ctx *hctx, struct list_head *list,', from: 'bd.rq = rq;', to: 'blk_mq_commit_rqs(hctx, queued, false);', title: 'blk_mq_dispatch_rq_list()（節錄）',
   focus: { last: 'bd.last = list_empty(list);', call: 'ret = q->mq_ops->queue_rq(hctx, &bd);', res: 'case BLK_STS_RESOURCE:', dev: 'case BLK_STS_DEV_RESOURCE:', err: 'blk_mq_end_request(rq, ret);', com: 'blk_mq_commit_rqs(hctx, queued, false);' } })
 .p('<code>BLK_STS_OK</code>：driver 收下了。<code>RESOURCE</code> 和 <code>DEV_RESOURCE</code>：暫時沒資源，剩下的請求放回 <code>hctx->dispatch</code>。兩者差在誰負責重跑：<code>DEV_RESOURCE</code> 是 driver 保證之後會再跑佇列（通常靠在途 I/O 的完成）；<code>RESOURCE</code> 是系統層級資源不足，可能沒有任何在途 I/O，由 core 安排重跑。其他值是錯誤，當場結束請求。', { cite: ['include/linux/blk_types.h', 'device related resources are unavailable, but the driver can guarantee'] })
+.p('把出現過的位置排在一起，看一個請求可能在哪（省略 driver 要求重送時暫放的 <code>requeue_list</code>）：')
+.fig({ type: 'table', id: 'where', title: '請求現在可能在哪（一般讀寫請求）', cols: ['位置', '為什麼在這裡', '哪種設定會出現'], rows: [
+  { cells: ['plug', '送出者還在攢', '都可能，看有沒有掛 plug'] },
+  { cells: ['elevator', '等 scheduler 挑', '有 scheduler'] },
+  { cells: ['<code>ctx->rq_lists</code>', '沒有直接派送，等硬體佇列來取', '沒有 scheduler'] },
+  { cells: ['<code>hctx->dispatch</code>', '派送到一半，driver 收不下，或拿不到 budget、tag', '都可能'] },
+  { cells: ['裝置', 'driver 收下了，等完成', '都會'] } ] })
 .p('<code>bd.last</code> 讓 driver 只在最後一個時敲硬體門鈴。中途失敗時，「最後一個」永遠不會到，所以有 <code>->commit_rqs()</code> 補敲。')
 .p('virtio 的實作示範了 driver 要守的順序：')
 .code({ file: V, fn: 'static blk_status_t virtio_queue_rq(struct blk_mq_hw_ctx *hctx,', from: 'status = virtblk_prep_rq(hctx, vblk, req, vbr);', to: 'notify = true;', title: 'virtio_queue_rq()（節錄）',

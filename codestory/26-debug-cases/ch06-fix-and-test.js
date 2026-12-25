@@ -121,5 +121,5 @@ P.chapter({ series: __dirname + '/series.json', n: 6 })
 .conclude('<b>重現、第一手證據、被打破的前提、先紅後綠</b>。工具會換，這四步不換。',
   { proof: '本章五個案例的輸出都能用 <code>apps/ch26-lab</code> 和 <code>apps/ch26-bisect</code> 重跑得到。', cite: ['Documentation/admin-guide/bug-hunting.rst', 'Bug hunting'] })
 
-.verify('<p>在 VM 的 <code>ringlog</code> repo 裡：</p><pre>GUEST=…/apps/ch26-bisect/regress.sh …/test.sh   # 修之前\nringlog-test: cases=6 bad=5 tainted=4096\nexit=1\nGUEST=$PWD/tests/regress.sh …/test.sh           # 套上 fix.patch 之後\nringlog-test: cases=6 bad=0 tainted=4096\nexit=0</pre><p>全書到這裡結束。下一個 bug 在你自己的樹裡。</p>')
+.verify('<p>在 VM 的 <code>ringlog</code> repo 裡：</p><pre>GUEST=…/apps/ch26-bisect/regress.sh …/test.sh   # 修之前\nringlog-test: cases=6 bad=5 tainted=4096\nexit=1\ngit switch main\ngit am …/apps/ch26-bisect/fix.patch\nGUEST=$PWD/tests/regress.sh …/test.sh           # fix.patch 進了 commit 之後\nringlog-test: cases=6 bad=0 tainted=4096\nexit=0</pre><p><code>fix.patch</code> 一定要先進 commit，所以用 <code>git am</code>。<code>test.sh</code> 用 <code>git archive HEAD</code> 取檔，只測 commit 裡的內容。只用 <code>git apply</code> 的話，編的仍是舊程式，結果還是 FAIL。上面的輸出來自 <code>candidates.sh</code>，它直接改檔再 commit；<code>git am</code> 這條路還沒實跑。</p><p>全書到這裡結束。下一個 bug 在你自己的樹裡。</p>')
 .emit();

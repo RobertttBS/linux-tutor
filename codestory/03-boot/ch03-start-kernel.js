@@ -122,6 +122,7 @@ P.chapter({ series, n: 3 })
   problem: '<code>start_kernel()</code> 第一批訊息（版本字串）印出時，console driver 還沒初始化。訊息不能丟。而且當機常發生在 console 好之前，這時需要另一條路。' })
 .p('<code>printk</code> 寫進記憶體裡的 ring buffer，和「送到哪個裝置」分開。<code>console_init()</code> 只跑早期註冊的 console：')
 .code({ file: 'kernel/printk/printk.c', fn: 'void __init console_init(void)', focus: { n: 'n_tty_init();', loop: 'call = initcall_from_entry(ce);' } })
+.p('命令列選項 <code>earlycon</code> 讓 kernel 在正式的序列埠 driver 就緒前，先用一個簡單的方式印字。')
 .p('真正的 PL011 driver 是 <code>arch_initcall</code>，要到第 5 回的 initcall 階段才 probe。它註冊 console 時，會把 buffer 裡舊的訊息重播一次。例外：已經有 boot console（<code>earlycon</code>）時不重播，避免同一個序列埠印兩遍。',
   { cite: [['drivers/tty/serial/amba-pl011.c', 'arch_initcall(pl011_init);'], ['kernel/printk/printk.c', 'if (newcon->flags & (CON_PRINTBUFFER | CON_BOOT)) {'], ['kernel/printk/printk.c', 'newcon->flags &= ~CON_PRINTBUFFER;']] })
 .p('下圖把前四節也收在一起。先找你的程式落在哪兩個時刻之間，再往下看哪些能力已經打開。')

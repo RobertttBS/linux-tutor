@@ -139,8 +139,8 @@
       "goal": "依 PTE 和 VMA 的狀態，補上正確的那一頁。",
       "done": "你能看著一個 fault 的種類，說出它會走 do_anonymous_page、do_fault 還是 do_swap_page。",
       "predict": {
-        "q": "剛 mmap 的匿名記憶體，逐頁讀 1024 頁。RSS 會增加 4 MiB 嗎？",
-        "a": "不會。讀取只把 PTE 指到一張全系統共用的零頁。fault 還是發生 1024 次，但沒有配置任何新頁。"
+        "q": "剛 mmap 的匿名記憶體，先用 MADV_NOHUGEPAGE 關掉大頁，再逐頁讀 1024 頁。RSS 會增加 4 MiB 嗎？",
+        "a": "不會。讀取只把 PTE 指到一張全系統共用的零頁。fault 還是發生 1024 次，但沒有配置任何新頁。沒關大頁時，一次 fault 可以映射 2 MiB 的大零頁，次數會少很多，RSS 一樣不增加。"
       },
       "status": "written",
       "minutes": 18,
@@ -206,7 +206,7 @@
         "a": "arm64 不用。TLBI 指令加上 IS 後綴會由硬體廣播到其他 CPU，再用 DSB 等它們做完。"
       },
       "status": "written",
-      "minutes": 13,
+      "minutes": 14,
       "conclusions": [
         "手法：世代號碼加延後清除，讓回收代號不需要同步打斷所有人。",
         "arm64 用硬體廣播加 barrier 取代 shootdown IPI。代價是 dsb ish 要等全系統回應。",
@@ -218,7 +218,7 @@
   ],
   "lab": {
     "title": "同樣寫 64 MiB，讓 fault 次數從 16384 變 32，再變 0",
-    "html": "<p><code>apps/ch12-lab/lab.c</code> mmap 64 MiB，每頁寫 1 個 byte，印出寫入期間的 fault 次數。先猜現在的版本會印多少。</p><pre>tools/vm.sh apps/ch12-lab/lab.sh</pre><p>然後一次改一行，各跑一次：</p><ol><li>把 <code>ADVICE</code> 改成 <code>MADV_HUGEPAGE</code>。</li><li>改回來，把 <code>EXTRA_FLAGS</code> 改成 <code>MAP_POPULATE</code>。</li></ol><p>兩次都先猜數字，再解釋為什麼。</p>",
-    "answer": "<pre>ch12 lab: 寫了 16384 頁，fault 16384 次     原版\nch12 lab: 寫了 16384 頁，fault 32 次        MADV_HUGEPAGE\nch12 lab: 寫了 16384 頁，fault 0 次         MAP_POPULATE</pre><p>原版每頁各缺一次。開 huge page 後，一次 fault 用一個 PMD 項映射 2 MiB，64 MiB 只要 32 次。<code>MAP_POPULATE</code> 在 <code>mmap()</code> 返回前就把頁全部補好，所以寫入期間沒有 fault。它的成本搬到 <code>mmap()</code> 裡，程式裡的計數是在 <code>mmap()</code> 之後才開始算。</p>"
+    "html": "<p><code>apps/ch12-lab/lab.c</code> mmap 64 MiB，每頁寫 1 個 byte，印出寫入期間的 fault 次數。現在的版本用 <code>MADV_NOHUGEPAGE</code> 關掉了大頁。先猜現在的版本會印多少。</p><pre>tools/vm.sh apps/ch12-lab/lab.sh</pre><p>然後一次改一行，各跑一次：</p><ol><li>把 <code>ADVICE</code> 改成 <code>MADV_HUGEPAGE</code>。</li><li>改回來，把 <code>EXTRA_FLAGS</code> 改成 <code>MAP_POPULATE</code>。</li></ol><p>兩次都先猜數字，再解釋為什麼。</p>",
+    "answer": "<pre>ch12 lab: 寫了 16384 頁，fault 16384 次     原版\nch12 lab: 寫了 16384 頁，fault 32 次        MADV_HUGEPAGE\nch12 lab: 寫了 16384 頁，fault 0 次         MAP_POPULATE</pre><p>原版關掉了大頁，所以每頁各缺一次。開 huge page 後，一次 fault 用一個 PMD 項映射 2 MiB，64 MiB 只要 32 次。<code>MAP_POPULATE</code> 在 <code>mmap()</code> 返回前就把頁全部補好，所以寫入期間沒有 fault。它的成本搬到 <code>mmap()</code> 裡，程式裡的計數是在 <code>mmap()</code> 之後才開始算。</p>"
   }
 }

@@ -108,7 +108,7 @@ P.chapter({ series, n: 3 })
 
 .section('剩下的交給一池 worker', {
   goal: '沒有通知機制的操作也能非同步，而且不會失控地開 thread。',
-  problem: 'fsync、開檔、不支援 <code>NOWAIT</code> 的檔案寫入，內部一定要睡。需要 thread。如果每個請求開一個，一批十萬個 fsync 就開十萬個。如果只開固定幾個，讀空 socket 的永久等待會把名額佔光。' })
+  problem: 'fsync、開檔、不支援 <code>NOWAIT</code> 的檔案寫入，內部一定要睡。需要 thread。如果每個請求開一個，一批十萬個 fsync 就開十萬個。如果只開固定幾個，少數可能永遠等下去的操作（例如讀一個不能 poll 的字元裝置）會把名額佔光。' })
 .p('<code>io_queue_iowq()</code> 把請求放進<b>提交者自己的</b> io-wq。池分兩類：')
 .code({ file: 'io_uring/tctx.c', fn: 'static struct io_wq *io_init_wq_offload(struct io_ring_ctx *ctx,', from: '/* Do QD, or 4 * CPUS, whatever is smallest */', to: 'return io_wq_create(concurrency, &data);', title: 'io_init_wq_offload()（節錄）', focus: { c: 'concurrency = min(ctx->sq_entries, 4 * num_online_cpus());' } })
 .fig({ type: 'table', id: 'acct', title: 'bounded 和 unbound', cols: ['', 'bounded', 'unbound'], rows: [

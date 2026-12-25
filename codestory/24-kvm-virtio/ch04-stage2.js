@@ -74,6 +74,7 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
 .p('KVM 向 mm 註冊 <b>mmu notifier</b>：host 要改動這段位址前先通知，改完再通知。通知之中：')
 .code({ file: KM, fn: 'void kvm_mmu_invalidate_start(struct kvm *kvm)', from: 'lockdep_assert_held_write(&kvm->mmu_lock);', to: 'kvm->mmu_invalidate_in_progress++;', title: 'invalidate 開始', focus: { p: 'kvm->mmu_invalidate_in_progress++;' } })
 .code({ file: KM, fn: 'void kvm_mmu_invalidate_end(struct kvm *kvm)', from: 'kvm->mmu_invalidate_seq++;', to: 'kvm->mmu_invalidate_in_progress--;', title: 'invalidate 結束', focus: { s: 'kvm->mmu_invalidate_seq++;', w: 'smp_wmb();', p: 'kvm->mmu_invalidate_in_progress--;' } })
+.p('結論先說：拿頁時可能睡著，所以不能拿著 <code>mmu_lock</code>。改成先記下序號，寫進 stage-2 之前再對一次。')
 .p('缺頁端在拿頁之前記下序號 <code>mmu_seq</code>（查完 VMA、還沒放 <code>mmap_read_lock</code> 時），持鎖準備寫入前檢查：')
 .code({ file: KH, fn: 'static inline int mmu_invalidate_retry(struct kvm *kvm, unsigned long mmu_seq)', from: 'if (unlikely(kvm->mmu_invalidate_in_progress))', to: 'return 0;', title: 'mmu_invalidate_retry()（節錄）', focus: { a: 'if (unlikely(kvm->mmu_invalidate_in_progress))', b: 'smp_rmb();', c: 'if (kvm->mmu_invalidate_seq != mmu_seq)' } })
 .p('兩邊同時進行時，看缺頁端怎麼發現手上的頁過期了：')
@@ -101,7 +102,7 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
     { cells: ['VMA、由它算的頁大小、<code>vm_flags</code>', '記 <code>mmu_seq</code> 之前', '讀的當下持 <code>mmap_read_lock</code>；放鎖後靠序號檢查'] },
     { cells: ['pfn（<code>__kvm_faultin_pfn()</code>）', '記序號之後、不持鎖', '持 <code>mmu_lock</code> 後的序號檢查'] },
     { cells: ['host page table 的映射大小（<code>transparent_hugepage_adjust()</code>）', '檢查通過之後', '一直持著 <code>mmu_lock</code>'] } ] })
-.aside('<p><code>kvm_fault_lock()</code> 在一般模式拿讀鎖，多個 vCPU 的缺頁可以並行。所以 stage-2 的更新要能處理別人同時改同一格（walker 回 <code>-EAGAIN</code>）。收回端拿寫鎖。pKVM 模式缺頁端也拿寫鎖。</p>', { kind: 'deep' })
+.aside('<p><code>kvm_fault_lock()</code> 在一般模式拿讀鎖，多個 vCPU 的缺頁可以並行。所以 stage-2 的更新要能處理別人同時改同一格（walker 回 <code>-EAGAIN</code>）。收回端拿寫鎖。pKVM 模式（見第 2 回）缺頁端也拿寫鎖。</p>', { kind: 'deep' })
 .conclude('<b>手法：序號加進行中計數的樂觀重試</b>，不在拿頁時持鎖。',
   { proof: '未確認：可在 lab 裡對 guest 記憶體呼叫 <code>madvise(MADV_DONTNEED)</code> 再看 <code>kvm_guest_fault</code> 是否再次出現。本章未實測這個競態。', cite: [[MMU, 'if (mmu_invalidate_retry(kvm, s2vi->mmu_seq))'], [MMU, 's2vi->mmu_seq = kvm->mmu_invalidate_seq;']] })
 
@@ -111,13 +112,13 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
 .p('stage-2 的每一格有自己的讀、寫、執行權限。建映射時由 <code>kvm_s2_fault_compute_prot()</code> 決定：')
 .code({ file: MMU, fn: 'static int kvm_s2_fault_compute_prot(const struct kvm_s2_fault_desc *s2fd,', from: '*prot = KVM_PGTABLE_PROT_R;', to: '*prot |= KVM_PGTABLE_PROT_X;', toNear: 2114, title: 'kvm_s2_fault_compute_prot()（節錄）',
   focus: { r: '*prot = KVM_PGTABLE_PROT_R;', w: '*prot |= KVM_PGTABLE_PROT_W;', x: 'if (kvm_s2_fault_is_exec(s2fd))' } })
-.p('寫權限有條件：host 那一頁可寫，<b>而且</b>（沒有開 dirty logging，或這次本來就是寫入）。開了 logging 時，讀觸發的缺頁只給讀權限。之後第一次寫會再 fault 一次（permission fault），那時記一筆 dirty，再放寬權限。檔案頁寫回前改成唯讀，用的是同一招，動畫見 Ch13 第 2 回。')
+.p('寫權限有條件：host 那一頁可寫，<b>而且</b>（沒有開 dirty logging，或這次本來就是寫入）。開了 logging 時，讀觸發的缺頁只給讀權限。之後第一次寫會再 fault 一次（permission fault），那時先放寬權限，成功了才記一筆 dirty。檔案頁寫回前改成唯讀，用的是同一招，動畫見 Ch13 第 2 回。')
 .p('打開 logging 時，既有的映射要先全部改成唯讀。例外：user 開了 <code>KVM_DIRTY_LOG_INITIALLY_SET</code> 時不在這一步做，改由之後的 <code>KVM_CLEAR_DIRTY_LOG</code> 分批寫保護。一般情況：')
 .code({ file: MMU, fn: 'static void kvm_mmu_wp_memory_region(struct kvm *kvm, int slot)', from: 'write_lock(&kvm->mmu_lock);', to: 'kvm_flush_remote_tlbs_memslot(kvm, memslot);', focus: { wp: 'kvm_stage2_wp_range(&kvm->arch.mmu, start, end);', tlb: 'kvm_flush_remote_tlbs_memslot(kvm, memslot);' } })
 .p('順序不能反：<b>先改 page table，再刷 TLB</b>。其他 CPU 的 TLB 裡可能還有可寫的舊項目，沒刷掉，之後的寫入就不會被記到。')
 .p('<code>user_mem_abort()</code> 尾端把成功寫入映射的頁記成 dirty：')
 .code({ file: MMU, fn: 'static int kvm_s2_fault_map(const struct kvm_s2_fault_desc *s2fd,', from: '/* Mark the page dirty only if the fault is handled successfully. */', to: 'gpa_to_gfn(canonical_ipa));', focus: { d: 'mark_page_dirty_in_slot(kvm, s2fd->memslot,' } })
-.conclude('<b>手法：用 page table 權限當寫入偵測器</b>，需要時寫保護、fault 時記錄、再放行。',
+.conclude('<b>手法：用 page table 權限當寫入偵測器</b>，需要時寫保護、fault 時放行、成功後記錄。',
   { proof: '未確認：可在 lab 加 <code>KVM_MEM_LOG_DIRTY_PAGES</code> 和 <code>KVM_GET_DIRTY_LOG</code> 驗證；本章未實測。', cite: [[MMU, 'if (new->flags & KVM_MEM_LOG_DIRTY_PAGES) {'], ['Documentation/virt/kvm/api.rst', '4.8 KVM_GET_DIRTY_LOG']] })
 
 .section('讓一次故障蓋住很多頁', {

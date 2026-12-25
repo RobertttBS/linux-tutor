@@ -4,7 +4,7 @@ const { trace, VARIANT } = require('./project');
 const T = trace({ kind: 'overview', title: '一次跨 CPU 喚醒，從 try_to_wake_up 到換人',
   gist: '喚醒者挑好目標，把任務交過去再敲門，目標自己放進隊伍並換人。',
   lanes: ['CPU0（喚醒者）', 'CPU1（目標）'], variant: VARIANT, scale: '敘述用，box 上的值是示意', up: { href: 'intro.html', label: '回入門' },
-  notes: ['只走「task 已經出隊、目標 CPU 閒著、走 wakelist」這一條。', '目標在 idle 裡輪詢旗標時，只設旗標、不送 IPI；這裡畫的是要送 IPI 的情況。', '不含 ttwu_runnable 捷徑、直接拿鎖入隊和 reschedule IPI（見 code-story 第 2、4 回）。'] });
+  notes: ['只走「task 已經出隊、目標 CPU 閒著、走 wakelist」這一條。', '有些架構的 idle 會輪詢旗標，這時只設旗標、不送 IPI。arm64 沒有這條路，所以會送 IPI。', '不含 ttwu_runnable 捷徑、直接拿鎖入隊和 reschedule IPI（見 code-story 第 2、4 回）。'] });
 const C = 'kernel/sched/core.c';
 T.fn('ttwu', { file: C, name: 'try_to_wake_up()', start: 4354 });
 T.fn('wl', { file: C, name: '__ttwu_queue_wakelist()', start: 4053 });

@@ -146,7 +146,8 @@ P.chapter({ series, n: 1 })
 .p('「回報完成」在 GICv3 上有兩種模式，kernel 開機時選一次：')
 .code({ file: GIC, fn: 'static inline void gic_complete_ack(u32 irqnr)', focus: { k: 'if (static_branch_likely(&supports_deactivate_key))', eoi: { has: 'write_gicreg(irqnr, ICC_EOIR1_EL1);', refs: ['eoi-w1'] }, isb: 'isb();' } })
 .p('<code>static_branch_likely</code> 是 static key：開機時把分支改寫成無條件跳躍或 NOP，之後不用讀變數。<code>isb()</code> 是指令同步屏障，保證讀 IAR 的效果在後面的 handler 開始前生效。')
-.p('讀 IAR 時，GIC 做了兩件事：把這顆 CPU 的優先權升高，並把這條中斷設成 active。EOIR 和 DIR 是用來回報「處理完了」的兩個暫存器。EL2 是 hypervisor 用的權限等級，開機時有 EL2 就用模式 1。下圖比較兩種模式各在什麼時候撤掉它們：')
+.p('讀 IAR 時，GIC 做了兩件事：把這顆 CPU 的優先權升高，並把這條中斷設成 active。處理完，這兩件都要撤掉。先只看模式 0，本章的虛擬機用的就是它：handler 結束後寫一次 EOIR 暫存器，兩件一起撤，也就是下圖的上半。')
+.p('下半是模式 1，開機時有 EL2（hypervisor 用的權限等級）才會用。它拆成兩步：先寫 EOIR，再寫另一個暫存器 DIR。看兩者各在什麼時候撤掉：')
 .fig({ type: 'timeline', id: 'eoi', title: '提早降的只有優先權，同一條中斷一直被擋到最後',
   alt: '時間軸：兩種模式都在讀 IAR 時升高優先權並變成 active。EOImode 0 在 handler 結束後一次解除；EOImode 1 在 handler 開始前先降優先權，結束後才解除 active。CPU 全程關著中斷',
   width: 390, height: 300,

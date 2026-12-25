@@ -144,7 +144,7 @@
         "a": "兩邊都要。新增裝置時掃一遍 bus 上的驅動；註冊驅動時掃一遍 bus 上的裝置。比對規則只寫一份，放在 bus 上。"
       },
       "status": "written",
-      "minutes": 13,
+      "minutes": 14,
       "conclusions": [
         "手法：core 只做掃描和排程，判斷交給 bus 的函式指標。",
         "手法：用回傳值的正負編碼兩種失敗：「這個不行，換下一個」和「現在不能配，停」。",
@@ -185,7 +185,7 @@
         "a": "回傳 -EPROBE_DEFER。core 把它記在清單上，之後有任何裝置 bind 成功就全部重試。kernel 也能先從 device tree 讀出相依關係，很多情況下供應者沒好就根本不呼叫 probe；但有例外。"
       },
       "status": "written",
-      "minutes": 18,
+      "minutes": 19,
       "conclusions": [
         "手法：把「相依未滿足」做成一種獨立的回傳值，它不是錯誤，是排程訊號。",
         "手法：有進展就整批重試，用兩條清單把「累積」和「處理」分開，不需要知道誰在等誰。",
@@ -218,6 +218,6 @@
   "lab": {
     "title": "忘了取消的定期工作：兩個 build 看到的差別",
     "html": "<p>module <code>apps/ch15-lab/uaf.c</code> 在 probe 用 <code>devm_kzalloc</code> 配一塊記憶體，裡面放一個 500 ms 後執行的 <code>delayed_work</code>。預設（<code>fixed=0</code>）沒有人取消它。module 載入時馬上把裝置 unregister。</p><p>先猜：在沒有除錯選項的 <code>B1</code> 上，會 panic、印警告，還是看起來一切正常？</p><pre>tools/module.sh apps/ch15-lab b1\ntools/vm.sh apps/ch15-lab/lab.sh uaf b1\ntools/module.sh apps/ch15-lab b2\ntools/vm.sh apps/ch15-lab/lab.sh uaf b2\ntools/vm.sh apps/ch15-lab/lab.sh uaf-fixed b2</pre><p>換 build 一定要重編 module。跑完把 <code>apps/ch15-lab/*.ko</code> 刪掉。</p>",
-    "answer": "<p><code>B1</code> 什麼都不抱怨：</p><pre>ch15 uaf unregister device (fixed=0)\nch15 uaf poll count=1\nch15 uaf done</pre><p>work 函式在記憶體釋放之後照樣執行，讀到的還是舊內容，連 <code>count=1</code> 都對。</p><p><code>B2</code>（KASAN）當場抓到（節錄；位址每次不同）：</p><pre>BUG: KASAN: slab-use-after-free in __run_timer_base+0x964/0x988\nWrite of size 8 ...\n  __run_timer_base  run_timer_softirq  handle_softirqs ...\nAllocated by task 76:\n  devm_kmalloc  uaf_probe [uaf]  platform_probe  really_probe ...\nFreed by task 76:\n  kfree  dr_node_free  release_nodes  devres_release_all  device_unbind_cleanup ...</pre><p>抓到的地方不在你的 driver 裡，而在 timer kernel：<code>delayed_work</code> 裡的 timer 還掛在 timer wheel 上，到期時 kernel 要改寫它。<code>Freed by</code> 那疊直接指出是 devm 在 unbind 時放掉的。<code>fixed=1</code> 用 <code>devm_delayed_work_autocancel()</code>，取消動作排在釋放記憶體之前執行，<code>B2</code> 上只剩兩行 <code>ch15</code> 訊息。</p>"
+    "answer": "<p><code>B1</code> 什麼都不抱怨：</p><pre>ch15 uaf unregister device (fixed=0)\nch15 uaf poll count=1\nch15 uaf done</pre><p>work 函式在記憶體釋放之後照樣執行，讀到的還是舊內容，連 <code>count=1</code> 都對。</p><p><code>B2</code>（KASAN）當場抓到（節錄；位址每次不同）：</p><pre>BUG: KASAN: slab-use-after-free in __run_timer_base+0x964/0x988\nWrite of size 8 ...\n  __run_timer_base  run_timer_softirq  handle_softirqs ...\nAllocated by task 76:\n  devm_kmalloc  uaf_probe [uaf]  platform_probe  really_probe ...\nFreed by task 76:\n  kfree  dr_node_free  release_nodes  devres_release_all  device_unbind_cleanup ...</pre><p>抓到的地方不在你的 driver 裡，而在 kernel 的 timer 程式：<code>delayed_work</code> 裡的 timer 還掛在 timer wheel 上，到期時 kernel 要改寫它。<code>Freed by</code> 那疊直接指出是 devm 在 unbind 時放掉的。<code>fixed=1</code> 用 <code>devm_delayed_work_autocancel()</code>，取消動作排在釋放記憶體之前執行，<code>B2</code> 上只剩兩行 <code>ch15</code> 訊息。</p>"
   }
 }

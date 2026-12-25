@@ -8,7 +8,11 @@ P.chapter({ series, n: 5 })
 .section('讓缺東西的 driver 說晚點再來', {
   goal: 'probe 拿不到時鐘、GPIO 或別的裝置時，有一個不算失敗的回法。',
   problem: 'UART 要時鐘，按鍵要 GPIO 控制器。driver 的初始化順序由連結順序和 module 載入時間決定，跟硬體相依無關。與其讓每個人寫對順序，不如允許「現在還不行」。' })
-.p('實驗的消費者 <code>con.c</code> 自己找供應者。找不到，或供應者還沒設好 <code>drvdata</code>，就回 <code>-EPROBE_DEFER</code>：')
+.p('供應者還沒好時，延後有兩個來源。這一回會交錯出現，先分清楚：')
+.fig({ type: 'table', id: 'src', title: '誰發現供應者還沒好', cols: ['誰發現', 'probe 有沒有跑', '之後'], rows: [
+  { cells: ['driver 自己（這一節）', '跑到一半，回 <code>-EPROBE_DEFER</code>', '進延後清單，有裝置綁好就重試'] },
+  { cells: ['core 看相依關係（第 4、5 節）', '沒有跑', '進同一條清單，同樣重試'] } ] })
+.p('先看第一種。實驗的消費者 <code>con.c</code> 自己找供應者。找不到，或供應者還沒設好 <code>drvdata</code>，就回 <code>-EPROBE_DEFER</code>：')
 .p('<pre>struct device_node *np __free(device_node) =\n    of_parse_phandle(dev-&gt;of_node, "resets", 0);\nstruct platform_device *sup;\nint *magic;\n...\nsup = of_find_device_by_node(np);      /* 拿一個引用 */\nif (!sup)\n    return -EPROBE_DEFER;\nmagic = platform_get_drvdata(sup);\nput_device(&amp;sup-&gt;dev);\nif (!magic)\n    return dev_err_probe(dev, -EPROBE_DEFER, "supplier has no drvdata\\n");</pre>')
 .aside('<p>這是教學簡化。<code>drvdata</code> 非 <code>NULL</code> 只代表供應者的 probe 已經設過它，不代表供應者 bind 完成：那個 probe 之後仍可能失敗。這裡也沒有擋住供應者同時被解除。正式的 driver 用子系統的 get API 取資源，需要解除順序時再用 <code>device_link_add()</code>（第 4 回）。</p>', { kind: 'warn' })
 .p('<code>dev_err_probe()</code> 對 <code>-EPROBE_DEFER</code> 特別處理：不印錯誤，只把理由記在裝置上。之後 <code>/sys/kernel/debug/devices_deferred</code> 就能看到為什麼卡住。', { cite: [CORE, 'device_set_deferred_probe_reason(dev, &vaf);'] })
@@ -99,7 +103,8 @@ P.chapter({ series, n: 5 })
 .p('<code>struct device_link</code> 記下 <code>supplier</code>、<code>consumer</code>、<code>status</code>，還有 <code>flags</code>。<code>flags</code> 決定這條 link 擋不擋 probe（下一節）。')
 .p('有 link 之後，kernel 就知道誰在等誰。<code>fw_devlink</code> 建的一般 link 帶 <code>DL_FLAG_AUTOPROBE_CONSUMER</code>：sup 綁好時，如果 con 配到過 driver，kernel 會確保它在 pending 清單裡，再觸發重試。前面說的「不知道在等誰」，是指 driver 自己回 <code>-EPROBE_DEFER</code> 的情況。', { cite: ['drivers/base/core.c', 'if (device_link_test(link, DL_FLAG_AUTOPROBE_CONSUMER))'] })
 .p('狀態跟著兩邊的 driver 走。兩邊都沒有 driver 是 <code>dormant</code>。供應者綁好是 <code>available</code>。消費者綁定中是 <code>consumer_probe</code>，綁好是 <code>active</code>。', { cite: ['include/linux/device.h', '* @DL_STATE_DORMANT: None of the supplier/consumer drivers is present.'] })
-.p('板子描述可能有迴圈（兩個裝置互相指向）。照做會兩邊都永遠等對方。<code>fw_devlink</code> 偵測迴圈，把圈裡由它推斷的 link 降級成 <code>SYNC_STATE_ONLY</code>（另加 <code>CYCLE</code> 旗標）。這種 link 只延後供應者的 <code>sync_state</code>：不擋 probe，也不排睡眠順序。', { cite: [[CORE, 'fw_devlink=permissive just between the devices in the cycle'], [CORE, 'if (device_link_flag_is_sync_state_only(link->flags))', 473], ['drivers/base/power/main.c', '!device_link_flag_is_sync_state_only(link->flags))', 297]] })
+.p('板子描述可能有迴圈（兩個裝置互相指向）。照做會兩邊都永遠等對方。<code>fw_devlink</code> 偵測迴圈，把圈裡由它推斷的 link 降級成 <code>SYNC_STATE_ONLY</code>（另加 <code>CYCLE</code> 旗標）。這種 link 不擋 probe，也不排睡眠順序，只延後供應者的 <code>sync_state</code>。', { cite: [[CORE, 'fw_devlink=permissive just between the devices in the cycle'], [CORE, 'if (device_link_flag_is_sync_state_only(link->flags))', 473], ['drivers/base/power/main.c', '!device_link_flag_is_sync_state_only(link->flags))', 297]] })
+.p('<code>sync_state</code> 是供應者 driver 可以提供的 callback。用 link 登記過的消費者全部綁好後，kernel 才呼叫它，只呼叫一次。典型用途是從開機韌體手上接管硬體：韌體可能留著某個電源沒關，供應者先維持原樣，等消費者都到齊、說出自己的需求，才調整成實際需要的狀態。所以不擋 probe 的 link 仍然有用：它讓供應者知道還有人沒到。', { cite: ['Documentation/driver-api/driver-model/driver.rst', 'A typical use case for sync_state() is to have the kernel cleanly take over'] })
 .aside('<p><code>fw_devlink=off|permissive|on|rpm</code> 控制行為，<code>rpm</code> 是預設。除錯相依問題時，先用 <code>fw_devlink=off</code> 或 <code>permissive</code> 分辨問題是 driver 自己的 defer，還是推斷出來的 link。<code>fw_devlink.strict</code> 則把選用相依也當必要。</p>', { kind: 'note' })
 .conclude('<b>手法：從已經存在的描述推出相依圖</b>，而不是要求每個 driver 再宣告一次。',
   { proof: '<code>ls /sys/class/devlink/</code> 有 <code>platform:tutor-sup--platform:tutor-con</code>，開機時 <code>status=dormant</code>；沒有任何 driver 呼叫 <code>device_link_add()</code>。', cite: [CORE, 'if (con != sup_dev && !device_link_add(con, sup_dev, flags)) {'] })

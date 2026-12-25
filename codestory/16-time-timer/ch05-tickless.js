@@ -71,7 +71,11 @@ P.chapter({ series, n: 5 })
 .section('睡著之前先問下一件事何時發生', {
   goal: '決定能睡多久，答案只有一個數字。',
   problem: '停 tick 之後，原本靠 tick 做的事會不會漏掉？必須先盤點：timer wheel、hrtimer、RCU、irq_work。' })
-.p('idle 迴圈呼叫 <code>tick_nohz_idle_stop_tick()</code>。它先用 <code>can_stop_idle_tick()</code> 排除不能停的情況，再由 <code>tick_nohz_next_event()</code> 算時間：')
+.p('停 tick 可以拆成三個問題，這一節和後兩節依序回答：')
+.fig({ type: 'table', id: 'ask', cols: ['問題', '誰回答', '哪一節'], rows: [
+  { cells: ['這次要不要停？', 'idle 迴圈和 cpuidle governor', '這一節'] }, { cells: ['停多久？', '<code>tick_nohz_next_event()</code>', '這一節；第 3 節看怎麼不漏掉新 timer'] }, { cells: ['停了以後誰更新 jiffies？', '<code>tick_do_timer_cpu</code>', '第 4 節'] } ] })
+.p('進 idle 不一定馬上停 tick。有兩個以上的 idle state 可選時，由 cpuidle governor 決定。沒得選時先保留 tick，等它在 idle 中真的響過一次，下一圈才停。停掉再重開要重新設定硬體，如果很快就會醒，不值得。', { cite: [['kernel/sched/idle.c', 'static void idle_call_stop_or_retain_tick(bool stop_tick)'], ['Documentation/admin-guide/pm/cpuidle.rst', 'which is expensive.  On the other hand, if the tick is stopped and the wakeup']] })
+.p('決定要停時，呼叫 <code>tick_nohz_idle_stop_tick()</code>。它先用 <code>can_stop_idle_tick()</code> 排除不能停的情況，再由 <code>tick_nohz_next_event()</code> 算時間：')
 .code({ file: TS, fn: 'static ktime_t tick_nohz_next_event(struct tick_sched *ts, int cpu)', from: 'if (rcu_needs_cpu() || irq_work_needs_cpu() ||', to: 'ts->next_timer = next_tick;', focus: {
   keep: 'if (rcu_needs_cpu() || irq_work_needs_cpu() ||', one: 'next_tick = basemono + TICK_NSEC;', wheel: 'next_tick = get_next_timer_interrupt(basejiff, basemono);' }, title: 'tick_nohz_next_event()（節錄）' })
 .p('RCU 或 irq_work 還需要這顆 CPU，或 timer softirq 還沒跑，就維持一個 tick。否則問 timer wheel 下一個到期點。hrtimer 不用另外問：高精度模式下它本來就會自己編程硬體。')
@@ -90,6 +94,7 @@ P.chapter({ series, n: 5 })
 .code({ file: 'kernel/sched/idle.c', fn: 'static void do_idle(void)', from: 'tick_nohz_idle_enter();', to: 'tick_nohz_idle_exit();', focus: {
   enter: 'tick_nohz_idle_enter();', off: { has: 'local_irq_disable();', near: 339 }, call: 'cpuidle_idle_call(got_tick);', got: 'got_tick = tick_nohz_idle_got_tick();', exit: 'tick_nohz_idle_exit();' },
   title: 'do_idle()（節錄：迴圈本體）', skip: [['/*', 'again to reprogram the tick.', 310]] })
+.p('<code>got_tick</code> 就是上一節說的「響過一次」。它一開始是 <code>false</code>；上一圈睡覺時 tick 響過，才變成 <code>true</code>。')
 .p('原始碼註解說明理由：從這裡到睡眠指令之間中斷不能打開。<code>wfi</code> 這類指令可以在中斷遮住時進入，pending 的中斷仍會把它叫醒，所以沒有空窗。')
 .p('中斷處理完回到迴圈，下一圈重新盤點一次。中斷裡排的新 timer 因此一定被看到。')
 .p('如果沒關中斷會怎樣？比較同一個中斷在兩種寫法下的結果：')
@@ -106,7 +111,7 @@ P.chapter({ series, n: 5 })
 .p('放棄職責後設成 <code>NONE</code>。下一個跑到 tick 的 CPU 認領（<code>tick_sched_do_timer()</code>）。並記下「我是最後一個持有者」：這顆 CPU 睡覺時不能超過 <code>timekeeping_max_deferment()</code>，它回傳的就是第 1 回的 <code>max_idle_ns</code>，其他 CPU 可以睡任意久。')
 .p('看「負責人」怎麼換手，以及兩顆都睡著時 jiffies 怎麼補回來：')
 .fig(duty)
-.p('大家都睡著時 jiffies 會停住，第一個被中斷叫醒的 CPU 照時鐘一次補齊。圖上的「負責人」就是 <code>tick_do_timer_cpu</code>，<code>tick_cpu</code> 是剛讀出來的值。最後兩步的程式在下一節。')
+.p('大家都睡著時 jiffies 會停住，第一個被中斷叫醒的 CPU 照時鐘一次補齊。圖上的「負責人」就是 <code>tick_do_timer_cpu</code>，<code>tick_cpu</code> 是剛讀出來的值。最後兩步的程式在下一節。這一節講的是本 build 的 <code>NO_HZ_IDLE</code>；開了 <code>nohz_full=</code> 時負責人不會放下工作，見第 6 節。')
 .p('接著把 <code>sched_timer</code> 改排到算出來的時間。沒有任何事時直接取消：')
 .code({ file: TS, fn: 'static void tick_nohz_stop_tick(struct tick_sched *ts, int cpu)', from: 'ts->next_tick = expires;', to: 'HRTIMER_MODE_ABS_PINNED_HARD);', focus: {
   max: 'if (unlikely(expires == KTIME_MAX)) {', cancel: 'hrtimer_cancel(&ts->sched_timer);', start: 'hrtimer_start(&ts->sched_timer, expires,' }, title: 'tick_nohz_stop_tick()（節錄：改排）' })
@@ -132,9 +137,10 @@ P.chapter({ series, n: 5 })
 .p('需要 tick 的子系統用 <code>tick_nohz_dep_set*()</code> 掛上相依。在 <code>nohz_full=</code> 清單上的 CPU，RCU callback 移到別處處理。排程器的 tick 改由 workqueue 以約 1 Hz 遠端代跑（<code>sched_tick_remote()</code>）。', { cite: [['kernel/sched/core.c', 'Run the remote tick once per second (1Hz). This arbitrary'], ['Documentation/admin-guide/kernel-parameters.txt', 'will have their RCU callbacks offloaded,']] })
 .aside('<p>「full」不代表完全沒有中斷。裝置中斷、IPI、必要的 kernel 工作仍然會打斷。要量干擾來源，用 <code>osnoise</code> 或 <code>timerlat</code> tracer（本 build 沒開）。</p>', { kind: 'warn' })
 .fig({ type: 'table', id: 'nohz', cols: ['設定', 'idle CPU', '忙碌 CPU'], rows: [
-  { cells: ['HZ_PERIODIC', '照常 tick', '照常 tick'] }, { cells: ['NO_HZ_IDLE（本 build）', '停', '照常 tick'], cls: 'ok' }, { cells: ['NO_HZ_FULL + nohz_full=', '停', '沒有相依時停'] } ] })
+  { cells: ['HZ_PERIODIC', '照常 tick', '照常 tick'] }, { cells: ['NO_HZ_IDLE（本 build）', '停', '照常 tick'], cls: 'ok' }, { cells: ['NO_HZ_FULL + nohz_full=', '停；負責更新時間的那顆照常 tick', '清單上的 CPU：沒有相依時停'] } ] })
+.p('開了 <code>nohz_full=</code> 之後，第 4 節的「放下工作」不會發生。忙碌的 CPU 可能沒有 tick，所以一定要留一顆 CPU 一直更新時間，它 idle 時也不停。在 <code>/proc/interrupts</code> 看到這顆 CPU 一直有 timer 中斷是正常的。', { cite: [TS, 'Keep the tick alive to guarantee timekeeping progression'] })
 .conclude('<b>手法：用位元遮罩收集「反對停止」的理由</b>，任何一個非零就保留。',
-  { proof: '未確認：本 build 沒開 <code>CONFIG_NO_HZ_FULL</code>。確認方法是另建 build、開機加 <code>nohz_full=1</code>，再數 CPU 1 的 arch_timer 中斷。', cite: [TS, 'static bool can_stop_full_tick(int cpu, struct tick_sched *ts)'] })
+  { proof: '未確認：本 build 沒開 <code>CONFIG_NO_HZ_FULL</code>。確認方法是另建 build、開機加 <code>nohz_full=1</code>，再數 arch_timer 中斷：CPU 1 跑一個忙碌 task 時應該很少，負責更新時間的 CPU 0 即使 idle 也應該照常。', cite: [TS, 'static bool can_stop_full_tick(int cpu, struct tick_sched *ts)'] })
 
 .section('從外面看出 tick 有沒有停', {
   goal: '遇到「idle 耗電高」或「隔離的 CPU 有雜訊」時，知道看哪裡。',

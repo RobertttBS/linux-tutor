@@ -65,7 +65,7 @@ P.chapter({ series, n: 5 })
 .section('用輪詢代替中斷收磁碟完成', {
   goal: '極低延遲的裝置上，省掉完成中斷。',
   problem: '高速 NVMe 的一次讀取是微秒等級。中斷的進出、喚醒、排程加起來佔很大比例。如果 CPU 本來就打算等，不如直接問裝置「好了沒」。' })
-.p('<code>IORING_SETUP_IOPOLL</code> 的 ring 只接受直接 I/O，且檔案要有 <code>->iopoll</code>。請求帶 <code>IOCB_HIPRI</code> 送下去，完成靠應用程式進 kernel 時去撈：')
+.p('在 <code>IORING_SETUP_IOPOLL</code> 的 ring 上，讀寫一定要是直接 I/O，且檔案要有 <code>->iopoll</code>。讀寫請求帶 <code>IOCB_HIPRI</code> 送下去，完成靠應用程式進 kernel 時去撈：')
 .code({ file: RW, fn: 'int io_do_iopoll(struct io_ring_ctx *ctx, bool force_nonspin)', from: 'list_for_each_entry(req, &ctx->iopoll_list, iopoll_node) {', to: 'ret = io_uring_classic_poll(req, &iob, poll_flags);', title: 'io_do_iopoll()（節錄）',
   focus: { loop: 'list_for_each_entry(req, &ctx->iopoll_list, iopoll_node) {', done: 'if (READ_ONCE(req->iopoll_completed))', p: 'ret = io_uring_classic_poll(req, &iob, poll_flags);' } })
 .p('block 裝置要有 poll queue 才行。沒有的話，帶 <code>REQ_POLLED</code> 的 bio 直接以「不支援」結束：')
@@ -113,7 +113,7 @@ P.chapter({ series, n: 5 })
 .p('下圖把整個過程走一遍。看請求什麼時候還在，什麼時候結束。')
 .fig({ type: 'anim', id: 'br', title: '交一次，收很多次，直到緩衝區用完',
   alt: '一個 recv 請求收到兩則訊息，各用掉一個緩衝區，CQE 都標「還有」。緩衝區用完時請求結束，應用程式補回緩衝區後還要重新交',
-  width: 390, height: 250, legend: '假設圈裡只有 2 個緩衝區。剛交時 kernel 也會先挑一次，沒資料就放回，圖中省略。程式碼節錄自 2 個函式；第 1、8 步是應用程式的動作，沒有重點行。',
+  width: 390, height: 250, legend: '假設圈裡只有 2 個緩衝區，socket 是 Unix datagram。剛交時和收完第 1 則之後，kernel 也會先挑一次，沒資料就放回，圖中省略。程式碼節錄自 2 個函式；第 1、8 步是應用程式的動作，沒有重點行。',
   code: { cite: 'io_uring/net.c',
     lines: ['// 挑：io_recv_buf_select()', '*sel = io_buffer_select(req, …);', 'if (!sel->addr)', '    return -ENOBUFS;', '// 收完或失敗：io_recv_finish()', 'cflags |= io_put_kbuf(req, …);', 'if (… && !mshot_finished &&', '    io_req_post_cqe(… F_MORE)) {', '    … return …;  // 請求還在', '}', 'io_req_set_res(req, sel->val, cflags);'],
     src: [[], '*sel = io_buffer_select(req, &len, sr->buf_group, issue_flags);', null, null, [], 'cflags |= io_put_kbuf(req, consumed, sel->buf_list);', 'if ((req->flags & REQ_F_APOLL_MULTISHOT) && !mshot_finished &&', 'io_req_post_cqe(req, sel->val, cflags | IORING_CQE_F_MORE)) {', ['return false;', 'return true;'], null, null] },
@@ -131,10 +131,11 @@ P.chapter({ series, n: 5 })
     { say: '資料收進 0 號，head 往前一格。這個緩衝區用掉了。', line: 5, set: { ms: { sub: '沒有訊息' }, b0: { sub: '第 1 則', tone: 'warn' }, hd: { label: 'head = 1' } }, hide: ['p0'], hot: ['b0', 'hd'] },
     { say: '寫一個 CQE，帶 F_MORE，意思是「後面還有」。請求沒有結束，繼續等。', line: 7, set: { c1: { label: '用了 0 號，還有' }, rq: { sub: '等訊息' } }, hot: ['c1', 'rq'] },
     { say: '第 2 則照同樣的步驟，用掉 1 號，再寫一個 CQE。應用程式沒有重新交請求。', line: 7, set: { b1: { sub: '第 2 則', tone: 'warn' }, hd: { label: 'head = 2' }, c2: { label: '用了 1 號，還有' } }, hot: ['b1', 'hd', 'c2'] },
-    { say: '收完一則，kernel 不等通知就再試一次。試讀前要先挑緩衝區，但 head 已經等於 tail，挑不到，回傳 -ENOBUFS。', line: 3, set: { rq: { sub: '挑不到緩衝區' } }, hot: ['rq', 'hd', 'tl'] },
+    { say: '這種 socket 不說還剩多少，所以 kernel 不等通知就再試一次。試讀前要先挑緩衝區，但 head 已經等於 tail，挑不到，回傳 -ENOBUFS。', line: 3, set: { rq: { sub: '挑不到緩衝區' } }, hot: ['rq', 'hd', 'tl'] },
     { say: '出錯時 mshot_finished 成立，不走 F_MORE 那段。最後一個 CQE 沒有「還有」，請求結束。', line: 10, set: { c3: { label: '-ENOBUFS，沒有「還有」', tone: 'red' }, rq: { sub: '結束', tone: 'mute' } }, hot: ['c3', 'rq'] },
     { say: '應用程式用完資料，把兩個緩衝區放回圈裡、推 tail。請求還是結束的，要再交一個 recv。', set: { b0: { sub: '空的', tone: 'ok' }, b1: { sub: '空的', tone: 'ok' }, tl: { label: 'tail = 4' } }, hot: ['b0', 'b1', 'tl'] } ] })
 .p('所以補緩衝區和重新交是兩件事，少一件都收不到。本節量測用 Unix datagram socket 和 4 個緩衝區：第 4 次 send 用掉最後一個，kernel 馬上又去挑，所以同時多一個 <code>-105</code>（<code>ENOBUFS</code>）的 CQE。')
+.p('TCP 不一樣。它會回報 socket 裡還剩多少，收空時 kernel 就回去等通知。緩衝區剛好用完時不會馬上看到 <code>-ENOBUFS</code>，要等下一筆資料到了才會。這是讀原始碼的結論，未實測。', { cite: [[NET, 'if (cflags & IORING_CQE_F_SOCK_NONEMPTY || kmsg->msg.msg_inq < 0) {'], ['net/ipv4/tcp.c', 'msg->msg_inq = tcp_inq_hint(sk);']] })
 .conclude('<b>手法：把「重新提交」和「事先配緩衝區」都拿掉。</b>處理 CQE 的程式一定要看 <code>F_MORE</code>：沒有就是這個請求結束了。',
   { proof: '<code>run.sh mshot</code>：1 個 SQE，4 次 send 得到 4 個 <code>MORE=1</code> 的 CQE（bid 0～3）；第 4 次同時多一個 <code>res=-105</code>（<code>ENOBUFS</code>）、<code>MORE=0</code>。', cite: [NET, 'mshot_finished = ret <= 0;'] })
 

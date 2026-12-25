@@ -72,9 +72,9 @@ P.chapter({ series: C.series, n: 5 })
   problem: '一個檔案可能被上千個行程映射不同的片段。一個 <code>anon_vma</code> 上的 VMA 也可能被切割過，只蓋一部分。' })
 .p('兩種來源都是以「頁位移」為鍵的 <b>interval tree</b>。匿名版：')
 .code({ file: R, fn: 'static void rmap_walk_anon(struct folio *folio,', near: 3014, from: 'pgoff_start = folio_pgoff(folio);', to: 'if (!rwc->rmap_one(folio, vma, address, rwc->arg))',
-  title: 'rmap_walk_anon()（節錄）', focus: { off: 'pgoff_start = folio_pgoff(folio);', it: { has: 'anon_rmap_tree_foreach(avc, anon_vma, pgoff_start, pgoff_end) {', refs: ['i-anon'] }, ad: { has: 'const unsigned long address = vma_anon_address(vma, pgoff_start,', refs: ['i-addr'] }, one: { has: 'if (!rwc->rmap_one(folio, vma, address, rwc->arg))', refs: ['i-cb'] } } })
+  title: 'rmap_walk_anon()（節錄）', focus: { off: 'pgoff_start = folio_pgoff(folio);', it: { has: 'anon_rmap_tree_foreach(avc, anon_vma, pgoff_start, pgoff_end) {', refs: ['i-tree'] }, ad: { has: 'const unsigned long address = vma_anon_address(vma, pgoff_start,', refs: ['i-addr'] }, one: { has: 'if (!rwc->rmap_one(folio, vma, address, rwc->arg))', refs: ['i-cb'] } } })
 .code({ file: R, fn: 'static void __rmap_walk_file(struct folio *folio, struct address_space *mapping,', near: 3080, from: 'mapping_rmap_tree_foreach(vma, mapping, pgoff_start, pgoff_end) {', to: 'if (!rwc->rmap_one(folio, vma, address, rwc->arg))', title: '__rmap_walk_file()（節錄）', focus: {
-    it: { has: 'mapping_rmap_tree_foreach(vma, mapping, pgoff_start, pgoff_end) {', refs: ['i-file'] }, ad: { has: 'unsigned long address = vma_filebacked_address(vma, pgoff_start,', refs: ['i-addr'] } } })
+    it: { has: 'mapping_rmap_tree_foreach(vma, mapping, pgoff_start, pgoff_end) {', refs: ['i-tree'] }, ad: { has: 'unsigned long address = vma_filebacked_address(vma, pgoff_start,', refs: ['i-addr'] } } })
 .p(`位址不存，用算的：${r('calc-ar', '<code>address = vm_start + (folio 的位移 − VMA 起始位移) × PAGE_SIZE</code>')}。所以 <code>mremap</code> 搬走 VMA 時不用改任何 folio。<code>rmap_one</code> 是一個 ${r('i-cb', 'callback')}：回收、遷移、KSM、頁是否被存取過，共用同一套走訪。`)
 .p('看下圖的第 102 頁，在起點不同的 VMA 裡各落在哪個位址：')
 .fig({ type: 'tree', id: 'calc', title: '位址是用「差幾頁」算出來的',
@@ -87,8 +87,8 @@ P.chapter({ series: C.series, n: 5 })
   edges: {}, hot: ['ar', 'br'] })
 .p('乙搬家後只有起點變了，第一格仍是第 100 頁，所以頁記的號碼不用改。匿名頁和檔案頁的算法相同，用的名稱不同：')
 .fig({ type: 'table', id: 'it', cols: ['', '匿名', '檔案'], rows: [
-    { id: 'i-anon', cells: ['樹在哪', 'anon_vma->rb_root', '—'] }, { id: 'i-file', cells: ['樹在哪', '—', 'mapping->i_mmap'] },
-    { id: 'i-addr', cells: ['位址', 'vma_anon_address', 'vma_filebacked_address'] }, { id: 'i-cb', cells: ['每個 VMA 做什麼', 'rwc->rmap_one', 'rwc->rmap_one'] } ] })
+    { id: 'i-tree', cells: ['樹在哪', 'anon_vma->rb_root', 'mapping->i_mmap'] },
+    { id: 'i-addr', cells: ['位址', 'vma_anon_address', 'vma_filebacked_<wbr>address'] }, { id: 'i-cb', cells: ['每個 VMA 做什麼', 'rwc->rmap_one', 'rwc->rmap_one'] } ] })
 .aside('<p>匿名頁的位移用「原本的虛擬頁號」（<code>linear_anon_page_index()</code>），檔案頁用檔案內的頁號。<code>MAP_PRIVATE</code> 檔案映射 COW 出來的頁是匿名頁，走匿名那條。</p>', { kind: 'deep' })
 .conclude('<b>手法：存位移，位址用算的；走訪做成一個通用的 walker 加 callback。</b>', { proof: '5 個映射算出的虛擬位址相同（<code>same_address=1</code>，下一節）。', cite: [R, 'void rmap_walk(struct folio *folio, struct rmap_walk_control *rwc)'] })
 

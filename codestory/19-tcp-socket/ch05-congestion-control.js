@@ -23,7 +23,7 @@ P.chapter({ series, n: 5 })
 
 .section('讓演算法只需要填幾個函式', {
   goal: '新的擁塞控制不用改 TCP 本體，註冊一張函式表就能用。',
-  problem: 'Reno、CUBIC、BBR、DCTCP 想法差很多，而且研究一直在出新的。寫死在 TCP 裡，每加一種就要動 kernel 路徑。' })
+  problem: 'Reno、CUBIC、BBR、DCTCP 想法差很多，而且研究一直在出新的。寫死在 TCP 裡，每加一種就要動共用的主流程。' })
 .p('介面是 <code>struct tcp_congestion_ops</code>。開頭的註解寫明兩種接法，擇一：')
 .code({ file: 'include/net/tcp.h', fn: 'struct tcp_congestion_ops {', from: '/* A congestion control (CC) must provide one of either:', to: 'u32 (*ssthresh)(struct sock *sk);', title: 'struct tcp_congestion_ops（節錄）', focus: { a: { has: 'void (*cong_avoid)(struct sock *sk, u32 ack, u32 acked);', refs: ['o-a'] }, b: { has: 'void (*cong_control)(struct sock *sk, u32 ack, int flag, const struct rate_sample *rs);', refs: ['o-b'] }, th: 'u32 (*ssthresh)(struct sock *sk);' } })
 .p('註冊時檢查的最低要求很短：')
@@ -81,7 +81,7 @@ P.chapter({ series, n: 5 })
   goal: '知道 <code>cong_control</code> 型的 module 拿走了什麼、沒拿走什麼。',
   problem: 'BBR 不以丟包為訊號。它量瓶頸頻寬和最小 RTT，直接決定送出速率。「丟包就把 cwnd 減半」的 kernel 邏輯會和它打架。' })
 .code({ file: 'net/ipv4/tcp_bbr.c', fn: '__bpf_kfunc static void bbr_main(struct sock *sk, u32 ack, int flag, const struct rate_sample *rs)', focus: { m: 'bbr_update_model(sk, rs);', bw: 'bw = bbr_bw(sk);', p: 'bbr_set_pacing_rate(sk, bw, bbr->pacing_gain);', c: 'bbr_set_cwnd(sk, rs, rs->acked_sacked, bw, bbr->cwnd_gain);' } })
-.p('有資料在途時，每個有效的 ACK：更新模型，設 pacing 速率（主要旋鈕），再設 cwnd（上限，約 <code>cwnd_gain × 頻寬 × min_rtt</code>）。kernel 在偵測到 <code>cong_control</code> 時，跳過下列動作：')
+.p('有資料在途時，每個有效的 ACK：更新模型，設 pacing 速率（主要旋鈕），再設 cwnd（上限，約 <code>cwnd_gain × 頻寬 × min_rtt</code>）。有 <code>cong_control</code> 的 module 自己決定 cwnd 和速率，所以 kernel 不再做下表前五件事；後三件照做：')
 .fig({ type: 'table', id: 'skip', title: '有 cong_control 時，kernel 的差別', cols: ['kernel 動作', '傳統 module', 'cong_control'], rows: [
     { cells: ['PRR 減窗', '做', '不做'] },
     { cells: ['恢復結束時把 cwnd 設成 ssthresh', '做', '不做'] },

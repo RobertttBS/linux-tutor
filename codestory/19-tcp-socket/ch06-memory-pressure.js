@@ -79,20 +79,21 @@ P.chapter({ series, n: 6 })
 .section('超過門檻時，決定誰被拒絕', {
   goal: '小用戶不會被大用戶餓死，但也不能靠開很多 socket 突破上限。',
   problem: '超過門檻時一律拒絕的話，一個吃掉全部額度的連線會讓其他連線連一個封包都收不了。一律放行最小量的話，開十萬個 socket 就繞過上限。' })
+.p('先看全貌，由下往上看：用量每高一段，拿得到的人就少一些。每一格的規則在圖後面。')
+.fig({ type: 'tree', id: 'pass', title: '用量越高，拿得到的人越少',
+  alt: '10890 頁以下都給；到 14520 頁，壓力旗標沒開就都給；到 21780 頁只給低於保底或低於平均的；超過 21780 頁，收端不給，送端先縮 sndbuf，排隊量加這次需求達到它才強制給',
+  width: 390, height: 352, legend: '數字是 B3 的 tcp_mem，單位是頁。送端會先縮 sndbuf，再用排隊量加這次需求去比。送端的強制給，在壓力區也適用。省略 memcg，以及 sk_forced_mem_schedule() 這條不檢查的路。',
+  items: { h1: T(82, 16, '全系統用量'), h2: T(274, 16, '這次誰拿得到'), a: band(56, '超過上限', '> 21780', 'red'), a1: who(56, '收：都不給', '送：加需求達 sndbuf 才給', 'red'), b: band(130, '壓力', '14521 – 21780', 'warn'), b1: who(130, '低於保底的', '或低於平均的', 'warn'),
+    c: band(204, '中間', '10891 – 14520', 'plain'), c1: who(204, '壓力旗標沒開：都給', '開著：和壓力區一樣', 'plain'), d: band(278, '正常', '≤ 10890', 'ok'), d1: who(278, '都給', '並關掉壓力旗標', 'ok'), t: T(195, 334, '低於平均：自己的頁數 × socket 數 < 21780', { size: 14 }) },
+  edges: {} })
 .p('順序是關鍵。先檢查硬上限，超過就直接走拒絕。沒超過硬上限，才有三種通行：')
 .code({ file: SOCK, fn: 'int __sk_mem_raise_allocated(struct sock *sk, int size, int amt, int kind)', from: 'if (kind == SK_MEM_RECV) {', to: 'return 1;', toNear: 3501, title: '__sk_mem_raise_allocated()（節錄：例外）', focus: { rm: 'if (atomic_read(&sk->sk_rmem_alloc) < sk_get_rmem0(sk, prot))', wm: 'if (sk->sk_wmem_queued < wmem0)', flag: 'if (!sk_under_global_memory_pressure(sk))', fair: 'if (sk_prot_mem_limits(sk, 2) > alloc *' } })
 .p('第一種是保底：這個 socket 的用量低於 <code>tcp_rmem[0]</code>／<code>tcp_wmem[0]</code>。第二種：<b>全域壓力旗標沒開就一律放行</b>。所以只超過 <code>[0]</code>、旗標沒立起來時，硬上限以下都拿得到。第三種是公平：全域壓力下，用量低於平均的（自己的頁數 × socket 數 &lt; 硬上限）還能要。三種都排在硬上限檢查之後，原始碼註解說明保底不能越過硬上限是為了防 DoS。', { cite: [SOCK, 'This rule does NOT stand when exceeds global or memcg\'s hard'] })
-.p('拒絕時，stream 的送端還有一條特例：先把 <code>sndbuf</code> 縮到約已排隊量的一半；如果排隊量加這次需求仍達到 <code>sndbuf</code>，就<b>強制給</b>。理由寫在註解：這種 socket 之後有 ACK 可以喚醒它，不給會卡住的反而是手上幾乎沒東西的。', { cite: [[SOCK, 'Fail only if socket is _under_ its sndbuf.'], ['include/net/sock.h', 'val = min(sk->sk_sndbuf, sk->sk_wmem_queued >> 1);']] })
-.p('把這些規則疊在一起，由下往上看：用量每高一段，拿得到的人就少一些。')
-.fig({ type: 'tree', id: 'pass', title: '用量越高，拿得到的人越少',
-  alt: '10890 頁以下都給；到 14520 頁，壓力旗標沒開就都給；到 21780 頁只給低於保底或低於平均的；超過 21780 頁，收端不給，送端先縮 sndbuf，排隊量仍達到才強制給',
-  width: 390, height: 352, legend: '數字是 B3 的 tcp_mem，單位是頁。送端的強制給，在壓力區也適用。省略 memcg，以及 sk_forced_mem_schedule() 這條不檢查的路。',
-  items: { h1: T(82, 16, '全系統用量'), h2: T(274, 16, '這次誰拿得到'), a: band(56, '超過上限', '> 21780', 'red'), a1: who(56, '收：都不給', '送：縮 sndbuf 後仍排滿才給', 'red'), b: band(130, '壓力', '14521 – 21780', 'warn'), b1: who(130, '低於保底的', '或低於平均的', 'warn'),
-    c: band(204, '中間', '10891 – 14520', 'plain'), c1: who(204, '壓力旗標沒開：都給', '開著：和壓力區一樣', 'plain'), d: band(278, '正常', '≤ 10890', 'ok'), d1: who(278, '都給', '並關掉壓力旗標', 'ok'), t: T(195, 334, '低於平均：自己的頁數 × socket 數 < 21780', { size: 14 }) },
-  edges: {} })
 .p('例如有 1000 個 socket，21780 ÷ 1000 是 21.78：連這次要的一起算，用到 21 頁的還能要，22 頁就不行。')
-.aside('<p>還有不經判斷的路：<code>sk_forced_mem_schedule()</code> 直接記帳、不回傳成敗。用在 receive queue 是空的卻收不下資料、collapse 需要新 skb、送出佇列的第一個 skb 這類「不給就會卡死」的地方。所以 <code>tcp_mem[2]</code> <b>不是嚴格的天花板</b>。</p>', { kind: 'warn' })
-.conclude('<b>手法：硬上限先擋掉一般的例外；只有「不給就沒人能叫醒它」的情況可以越過。</b>送端在拒絕路徑上仍可能強制拿到（memcg 端用 <code>__GFP_NOFAIL</code> 記帳），所以硬上限擋不住每一次配置。',
+.p('拒絕時，stream 的送端還有一條特例。先把 <code>sndbuf</code> 縮到約已排隊量的一半（app 用 <code>SO_SNDBUF</code> 固定過的不縮）。如果排隊量加這次需求達到 <code>sndbuf</code>，就<b>強制給</b>。<code>sndbuf</code> 縮小了，它下一次寫入多半會停在自己的上限，等 ACK 騰出空間。還低於 <code>sndbuf</code> 的才被拒絕。<code>sndbuf</code> 最低只縮到約 4.5 KB（<code>SOCK_MIN_SNDBUF</code>），所以沒固定過 <code>sndbuf</code> 時，通常只有<b>排隊量加需求還不到這個數</b>的小寫入會被拒絕。已經排了不少資料，或一次要得多的，都拿得到。註解的說法是：低於 <code>sndbuf</code> 時不能靠 <code>sndbuf</code> 讓寫入端停下來等，所以只能失敗。', { cite: [[SOCK, 'Fail only if socket is _under_ its sndbuf.'], [SOCK, 'if (sk->sk_wmem_queued + size >= sk->sk_sndbuf) {'], ['include/net/sock.h', 'val = min(sk->sk_sndbuf, sk->sk_wmem_queued >> 1);'], ['include/net/sock.h', '#define SOCK_MIN_SNDBUF']] })
+.p('被拒絕也不會卡死。TCP 寫入資料時會再補額度，最多補到排隊量等於 <code>tcp_wmem[0]</code>，讓手上沒東西的連線也能前進。還是拿不到時，阻塞的寫入端睡一小段隨機時間再試。', { cite: [['net/ipv4/tcp.c', '* to guarantee some progress.'], ['net/core/stream.c', 'current_timeo = vm_wait = get_random_u32_below(HZ / 5) + 2;']] })
+.aside('<p>還有不經判斷的路：<code>sk_forced_mem_schedule()</code> 直接記帳、不回傳成敗。用在 receive queue 是空的卻收不下資料、collapse 需要新 skb、送出佇列的第一個 skb、上面補到 <code>tcp_wmem[0]</code> 這類「不給就會卡死」的地方。所以 <code>tcp_mem[2]</code> <b>不是嚴格的天花板</b>。</p>', { kind: 'warn' })
+.conclude('<b>手法：硬上限先擋掉一般的例外，只留兩類可以越過：送端的排隊量加這次需求達到自己的上限，以及不給就無法前進的地方。</b>前者在 memcg 端用 <code>__GFP_NOFAIL</code> 記帳，後者走 <code>sk_forced_mem_schedule()</code>。所以硬上限擋不住每一次配置。',
   { proof: 'lab 的小 <code>tcp_mem</code> 那次，<code>sockstat</code> 的 <code>mem</code> 是 1784 頁，超過上限 1536。超出多少來自哪一條路：未確認，可用 ftrace 掛 <code>sk_forced_mem_schedule</code> 和 <code>sock:sock_exceed_buf_limit</code> 查。', cite: ['net/ipv4/tcp.c', 'void sk_forced_mem_schedule(struct sock *sk, int size)'] })
 
 .section('讓容器各自受限，也能退出全域記帳', {
@@ -138,8 +139,8 @@ P.chapter({ series, n: 6 })
 .p('丟亂序資料時，每丟約 <code>rcvbuf/8</code> 就看一次：沒超過 <code>rcvbuf</code>、也沒有記憶體壓力，就停。碰到序號比新封包小的也停，因為只丟排在它後面的。所以記憶體壓力還在時，排在它後面的會全部丟掉。')
 .fig({ type: 'table', id: 'who', title: '四種情況，兩個方向', cols: ['情況', '收端', '送端'], rows: [
     { cells: ['超過自己的 <code>rcvbuf</code>', 'clamp → collapse → 丟 ofo → 丟新封包', '不相關。送端看 <code>sndbuf</code>：滿了就睡或回 <code>EAGAIN</code>'] },
-    { cells: ['全域壓力區（旗標開，未過硬上限）', '保底或低於平均就給；否則丟 ofo，再丟新封包', '保底或低於平均就給；否則縮 <code>sndbuf</code>，排隊量仍達上限就強制給，不然等'] },
-    { cells: ['超過硬上限', '沒有保底；丟 ofo，再丟新封包（queue 空則強制收）', '沒有保底；同樣的強制給或等待'] },
+    { cells: ['全域壓力區（旗標開，未過硬上限）', '保底或低於平均就給；否則丟 ofo，再丟新封包', '保底或低於平均就給；否則縮 <code>sndbuf</code>，排隊量加這次需求達到它就強制給；不然 TCP 最多補到 <code>tcp_wmem[0]</code>，再不夠才等'] },
+    { cells: ['超過硬上限', '沒有保底；丟 ofo，再丟新封包（queue 空則強制收）', '不看保底和平均，其餘同上一列'] },
     { cells: ['memcg 記帳失敗', '同「超過硬上限」', '同「超過硬上限」；強制給時 memcg 用 <code>__GFP_NOFAIL</code>'] } ] })
 .aside('<p>寫這類程式的規則：<b>只能丟「對端還留著」的東西。</b>要在收端加新的佇列時，先問它裡面的資料 ACK 了沒。</p><p>觀察：<code>PruneCalled</code>（兩條路都會加）、<code>TCPRcvCollapsed</code>、<code>OfoPruned</code>、<code>RcvPruned</code>、<code>TCPRcvQDrop</code>。</p>', { kind: 'deep' })
 .conclude('<b>手法：過載時先分清缺的是什麼，再依「能不能復原、代價多大」降級。</b>',

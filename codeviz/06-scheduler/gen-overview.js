@@ -36,7 +36,7 @@ T.phase('② 換人');
 s('exit', '回 user 之前看到旗標，呼叫 <code>schedule()</code>。在 kernel 中能不能搶看 preemption 模型。', '安全點', '到安全的地方才真的換。', { focus: ['cpu'] });
 s('sch', '<code>__schedule()</code> 拿 rq lock，問各類別要下一個 task。', '挑', '照類別順序問誰要跑。', { focus: ['pick'] });
 s('pick', '<code>pick_eevdf()</code> 在樹上找合格且 deadline 最早者，再跟 <code>curr</code> 比。', '走樹', '找有資格的人裡最急的。', { active: ['readT', 'readV'], focus: ['pick', 'tree'] }, { drill: { page: 'eevdf.html', short: '看最左', label: '挑選過程' } });
-s('set', '被挑中的移出樹，成為 <code>curr</code>；舊的放回樹裡。', '上場', '被挑中的人離開隊伍上場。', { active: ['take', 'setc', 'run'], focus: ['curr'] }, { drill: { page: 'eevdf.html', short: '上 c', label: '移出與放回' } });
+s('set', '挑好之後，舊的先放回樹裡；被挑中的再移出樹，成為 <code>curr</code>。', '上場', '先決定換誰，下場的人回到隊伍裡，被挑中的人上場。', { active: ['take', 'setc', 'run'], focus: ['curr'] }, { drill: { page: 'eevdf.html', short: '放回 c', label: '放回與移出' } });
 T.phase('③ 有人醒來');
 s('place', '<code>place_entity()</code> 依睡前的 <code>vlag</code> 決定 vruntime，再給到期日，插進樹。', '歸隊', '帶著睡前的帳回到隊伍。', { active: ['ins'], focus: ['wake', 'tree'] });
 s('wk', '<code>wakeup_preempt_fair()</code> 問：現在挑會挑到它嗎？會就立旗標。slice 比目前短的喚醒者，只要合格就立。', '插隊？', '醒來的人該馬上跑嗎。', { focus: ['wake', 'pick'] });

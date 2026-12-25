@@ -12,7 +12,13 @@ P.chapter({ series, n: 4 })
 .section('把收尾工作送回提交的 thread', {
   goal: '在中斷或別的 thread 上發現「可以做了」時，收尾動作仍在提交者身上執行。',
   problem: '喚醒 callback 跑在別人的 context。那裡不能睡、不能碰提交者的位址空間、拿不到 <code>uring_lock</code>。可是重新 issue 要複製資料到使用者緩衝區，寫 CQE 要持鎖。需要一個「請你有空時跑一下這個函式」的機制。' })
-.p('這個機制叫 <b>task_work</b>：掛在某個 task 身上的待辦清單，它下次從 kernel 回使用者空間前會跑完。io_uring 沒有為每個請求掛一次。它把請求放進自己的清單，清單從空變成非空時才掛一次：')
+.p('先看全貌：可以做了是在哪裡發現的，之後由誰收尾。')
+.fig({ type: 'table', id: 'who', title: '誰發現、誰收尾（預設的 ring）', cols: ['在哪裡發現', '誰收尾', '何時'], rows: [
+    { cells: ['磁碟完成（folio 解鎖、直接 I/O 做完）', '提交的 thread', '下次回使用者空間前'] },
+    { cells: ['poll 喚醒（別的 thread 寫入，或網路封包到了）', '提交的 thread', '下次回使用者空間前'] },
+    { cells: ['io-wq worker 做完', 'worker 自己寫 CQE', '做完當下'] } ],
+  caption: '下一節的 DEFER_TASKRUN 會改變時機，三列都改由提交的 thread 在進 kernel 收結果時收尾。' })
+.p('前兩列要把工作交回去。這個機制叫 <b>task_work</b>：掛在某個 task 身上的待辦清單，它下次從 kernel 回使用者空間前會跑完。io_uring 沒有為每個請求掛一次。它把請求放進自己的清單，清單從空變成非空時才掛一次：')
 .code({ file: TW, fn: 'void io_req_normal_work_add(struct io_kiocb *req)', from: 'if (!mpscq_push(&tctx->task_list, &req->io_task_work.node))', to: 'io_fallback_tw(tctx);',
   focus: { push: 'if (!mpscq_push(&tctx->task_list, &req->io_task_work.node))', fl: 'atomic_or(IORING_SQ_TASKRUN, &ctx->rings->sq_flags);', sqp: '__set_notify_signal(tctx->task);', add: 'if (likely(!task_work_add(tctx->task, &tctx->task_work, ctx->notify_method)))' } })
 .p('<code>mpscq</code> 是多生產者、單消費者的無鎖佇列。一百個完成事件幾乎同時到，只有第一個付 <code>task_work_add()</code> 的成本。<code>notify_method</code> 決定怎麼催對方：預設 <code>TWA_SIGNAL</code>，對方在使用者空間跑的話會收到跨 CPU 中斷，立刻進 kernel。')
@@ -31,7 +37,7 @@ P.chapter({ series, n: 4 })
 .p('清單只在提交者帶 <code>IORING_ENTER_GETEVENTS</code> 進 kernel（或在那裡睡醒）時處理。提交者正睡著等 N 個事件時，新增端看呼叫者有沒有帶 <code>IOU_F_TWQ_LAZY_WAKE</code>：')
 .code({ file: TW, fn: 'void io_req_local_work_add(struct io_kiocb *req, unsigned flags)', from: 'nr_wait = atomic_read(&ctx->cq_wait_nr);', to: 'wake_up_state(ctx->submitter_task, TASK_INTERRUPTIBLE);', title: 'io_req_local_work_add()（後半）',
   focus: { none: 'if (nr_wait <= 0)', lazy: 'if (!atomic_dec_and_test(&ctx->cq_wait_nr))', wake: 'wake_up_state(ctx->submitter_task, TASK_INTERRUPTIBLE);' } })
-.p('帶旗標的只把計數減一。等 8 個、8 個都帶旗標時，第 8 個才喚醒。這叫 lazy wake。沒帶旗標的立即喚醒。帶旗標的有 poll 喚醒、直接 I/O 完成（<code>io_complete_rw()</code>）和 zero-copy 通知。buffered 未命中的解鎖 callback 走 <code>io_req_task_queue()</code>，旗標是 0，一到就喚醒。有 link 的請求、標了 <code>REQ_F_POLL_NO_LAZY</code> 的 poll 也不套用。')
+.p('帶旗標的把計數減一，減到 0 才喚醒。所以等 8 個、8 個都帶旗標時，第 8 個才喚醒。這叫 lazy wake。沒帶旗標的立即喚醒。')
 .p('比較兩種模式醒幾次。圖裡的「還缺」就是 <code>cq_wait_nr</code> 這個計數：')
 .fig({ type: 'timeline', id: 'lazy', title: '假設要等 3 個：第 3 個到，才叫醒一次',
   alt: '三個事件先後到達。預設模式每到一個就醒一次，共三次。DEFER_TASKRUN 的計數從 3 數到 0，第三個到才叫醒，一次收尾三個',
@@ -49,7 +55,11 @@ P.chapter({ series, n: 4 })
     c: { shape: 'text', x: 6, y: 216, label: '還缺', size: 14, anchor: 'start' }, c3: { shape: 'text', x: 80, y: 216, label: '3', size: 14 }, c2: { shape: 'text', x: 162, y: 216, label: '2', size: 14 }, c1: { shape: 'text', x: 246, y: 216, label: '1', size: 14 }, c0: { shape: 'text', x: 336, y: 216, label: '0，叫醒', size: 14, tone: 'ok' },
     r2: { shape: 'text', x: 40, y: 246, label: '只醒一次，三個一起收尾', size: 14, anchor: 'start' } },
   edges: {}, hot: ['b1', 'c0'] })
-.p('圖裡三個都帶 lazy 旗標。只要來一個沒帶的，不管還缺幾個，都立即叫醒。')
+.p('圖裡三個都帶 lazy 旗標。只要來一個沒帶的，不管還缺幾個，都立即叫醒。常見來源分成兩類：')
+.fig({ type: 'table', id: 'lazysrc', title: '誰帶 lazy 旗標', cols: ['', '來源'], rows: [
+    { cells: ['帶，湊滿才叫醒', 'poll 喚醒、直接 I/O 完成（<code>io_complete_rw()</code>）、zero-copy 通知'] },
+    { cells: ['不帶，立即叫醒', 'buffered 未命中的解鎖 callback（走 <code>io_req_task_queue()</code>）'] } ],
+  caption: '例外：有 link 的請求，以及標了 REQ_F_POLL_NO_LAZY 的 poll，都當成不帶。' })
 .fig({ type: 'table', id: 'mode', title: '兩種模式', cols: ['', '預設', 'DEFER_TASKRUN'], rows: [
     { cells: ['請求放哪', '每個 task 的清單', '每個 ring 的清單'] },
     { cells: ['何時執行', '下次返回使用者前', '<code>enter(GETEVENTS)</code> 時'] },
@@ -119,6 +129,7 @@ P.chapter({ series, n: 4 })
 .p('<code>IORING_OP_ASYNC_CANCEL</code> 用 <code>user_data</code>（或 fd、opcode）指認目標。<code>io_try_cancel()</code> 只找五個地方：')
 .code({ file: 'io_uring/cancel.c', fn: 'int io_try_cancel(struct io_uring_task *tctx, struct io_cancel_data *cd,', from: 'ret = io_async_cancel_one(tctx, cd);', to: 'ret = io_timeout_cancel(ctx, cd);',
   focus: { wq: 'ret = io_async_cancel_one(tctx, cd);', run: 'cd->running = true;', poll: 'ret = io_poll_cancel(ctx, cd, issue_flags);', wi: 'ret = io_waitid_cancel(ctx, cd, issue_flags);', fx: 'ret = io_futex_cancel(ctx, cd, issue_flags);', to: 'ret = io_timeout_cancel(ctx, cd);' } })
+.p('讀結果時先記一句：<b>取消的 CQE 只說有沒有找到，目標自己的 CQE 才說它結束了。</b>')
 .fig({ type: 'table', id: 'cres', title: '取消請求自己的結果', cols: ['res', '意思'], rows: [
     { cells: ['0（futex、waitid 是 1）', '找到而且收回了。目標另外產生一個 <code>-ECANCELED</code> 的 CQE'] },
     { cells: ['<code>-ENOENT</code>', '那五個地方都沒有。可能不存在、已經做完，<b>也可能還在等磁碟</b>或排在 task_work 裡'] },

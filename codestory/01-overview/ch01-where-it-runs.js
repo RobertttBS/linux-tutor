@@ -28,8 +28,8 @@ P.chapter({ series: __dirname + '/series.json', n: 1 })
   { id: 'b1', fn: 'el0t_64_sync_handler() → el0_svc()', file: 'entry-common.c', depth: 1 },
   { id: 'b2', fn: 'do_el0_svc() → invoke_syscall()', file: 'syscall.c', depth: 2, note: '查 sys_call_table' },
   { id: 'b3', fn: '__arm64_sys_read()', file: 'read_write.c', depth: 3, note: 'SYSCALL_DEFINE3(read) 產生' },
-  { id: 'b4', fn: 'ksys_read()', file: 'read_write.c', depth: 4 },
-  { id: 'b5', fn: 'vfs_read()', file: 'read_write.c', depth: 5, cls: 'hot', note: '從這裡開始與架構無關（第 4 回）' } ] })
+  { id: 'b4', fn: 'ksys_read()', file: 'read_write.c', depth: 4, note: '從這裡開始與架構無關' },
+  { id: 'b5', fn: 'vfs_read()', file: 'read_write.c', depth: 5, cls: 'hot', note: '檔案系統的共同入口（第 4 回）' } ] })
 .aside('<p>你在原始碼裡找不到 <code>__arm64_sys_read</code> 這幾個字。它由 <code>SYSCALL_DEFINE3(read, …)</code> 展開產生。找某個系統呼叫的實作時，搜 <code>SYSCALL_DEFINE</code> 加名稱。</p>', { kind: 'note' })
 .conclude('系統呼叫的門只有一個：例外向量。號碼經過範圍檢查後索引 <code>sys_call_table</code>，之後才進入跨架構的程式。',
   { proof: 'GDB 停在 <code>vfs_read</code>，backtrace 由內到外是 <code>vfs_read ← ksys_read ← __arm64_sys_read ← invoke_syscall ← do_el0_svc ← el0_svc ← el0t_64_sync_handler ← el0t_64_sync</code>（<code>verify/run.sh ch01-read-b1</code>，中間的 inline 層省略）。' })
@@ -133,7 +133,7 @@ P.chapter({ series: __dirname + '/series.json', n: 1 })
 .p('所以它有一條硬規則。這幾個函式開頭都呼叫 <code>might_fault()</code>，意思是「這裡可能睡眠」：')
 .code({ file: 'include/linux/uaccess.h', fn: '_inline_copy_to_user(void __user *to, const void *from, unsigned long n)', focus: { mf: 'might_fault();', ok: 'if (access_ok(to, n)) {' } })
 .p('回傳值是<b>沒有複製成功的位元組數</b>，不是錯誤碼。慣用寫法是 <code>if (copy_to_user(...)) return -EFAULT;</code>。持有 spinlock 或在中斷處理裡不能呼叫它。')
-.aside('<p>arm64 可以用硬體擋住 kernel 意外讀寫使用者記憶體（PAN）。一般的 <code>copy_to_user()</code>、<code>get_user()</code> 不關掉它。它們用 <code>sttr</code>、<code>ldtr</code> 指令，以使用者權限存取（<code>arch/arm64/lib/copy_to_user.S</code>、<code>asm/uaccess.h</code>）。只有少數走 <code>uaccess_enable_privileged()</code> 的存取（例如 futex）暫時關掉 PAN。<code>uaccess_ttbr0_enable()</code> 只服務軟體模擬的 PAN，B1 沒開。本教材的 <code>cortex-a57</code> VM 沒有 PAN。</p>', { kind: 'deep' })
+.aside('<p>arm64 可以用硬體擋住 kernel 意外讀寫使用者記憶體（PAN）。一般的 <code>copy_to_user()</code>、<code>get_user()</code> 不關掉它。它們用 <code>sttr</code>、<code>ldtr</code> 指令，以使用者權限存取（<code>arch/arm64/lib/copy_to_user.S</code>、<code>asm/uaccess.h</code>）。只有少數走 <code>uaccess_enable_privileged()</code> 的存取（例如 CPU 沒有 LSUI 指令時的 futex）暫時關掉 PAN。LSUI 是以使用者權限做 atomic 存取的指令，有它就不必關。<code>uaccess_ttbr0_enable()</code> 只服務軟體模擬的 PAN，B1 沒開。本教材的 <code>cortex-a57</code> VM 沒有 PAN。</p>', { kind: 'deep' })
 .conclude('<b>手法：邊界上只檢查一次，並用型別標出「還沒被信任」的指標。</b>任何來自使用者的長度、索引、指標都要先過檢查。',
   { proof: 'GDB 停在 <code>__arm64_sys_read</code>：<code>x8=63</code>（<code>__NR_read</code>）、<code>x0=10</code>、<code>x2=1023</code>，EL=1（<code>verify/run.sh ch01-syscall-b1</code>）。' })
 

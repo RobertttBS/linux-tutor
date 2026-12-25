@@ -11,8 +11,8 @@ P.chapter({ series: __dirname + '/series.json', n: 1 })
 
 .section('讓呼叫端只認得一組操作', {
   goal: '呼叫 <code>read()</code> 的程式不需要知道檔案在 ext4、tmpfs 還是一個 driver 裡。',
-  problem: '課本講「檔案」時只有一種實作。kernel 同時要支援磁碟檔案系統、記憶體檔案系統、pipe、socket、裝置節點。如果 <code>read</code> 的路徑裡用 <code>switch</code> 分辨型別，每加一種就要改 kernel 路徑，module 也沒辦法在執行時加進來。' })
-.p('做法是函式指標表。每個實作填一張表，kernel 路徑只透過表呼叫。最常看到的一張是 <code>struct file_operations</code>，描述「開啟後的檔案可以做什麼」：')
+  problem: '課本講「檔案」時只有一種實作。kernel 同時要支援磁碟檔案系統、記憶體檔案系統、pipe、socket、裝置節點。如果 <code>read</code> 的路徑裡用 <code>switch</code> 分辨型別，每加一種就要改這段共用的主流程，module 也沒辦法在執行時加進來。' })
+.p('做法是函式指標表。每個實作填一張表，共用的主流程只透過表呼叫。最常看到的一張是 <code>struct file_operations</code>，描述「開啟後的檔案可以做什麼」：')
 .code({ file: FS, fn: 'struct file_operations {', title: 'struct file_operations（節錄：前半）', from: 'struct file_operations {', to: 'int (*open) (struct inode *, struct file *);',
   focus: { rw: 'ssize_t (*read) (struct file *, char __user *, size_t, loff_t *);', it: 'ssize_t (*read_iter) (struct kiocb *, struct iov_iter *);', open: 'int (*open) (struct inode *, struct file *);' } })
 .p('讀有兩個欄位。<code>read</code> 是舊形式：直接給一個使用者緩衝區。<code>read_iter</code> 是新形式：<code>kiocb</code> 描述「這次 I/O」（哪個檔案、哪個位置、旗標），<code>iov_iter</code> 描述「資料往哪裡放」。後者能用同一個函式服務 <code>read</code>、<code>readv</code>、<code>io_uring</code> 和 kernel 內部的呼叫。')

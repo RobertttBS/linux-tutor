@@ -59,7 +59,7 @@ P.chapter({ series, n: 1 })
     x0b: { shape: 'bar', x: 136, y: 56, w: 250, h: 28, tone: 'mute', label: '一直換用途' },
     x21: { shape: 'bar', x: 126, y: 96, w: 190, h: 28, tone: 'accent', label: 'FDT 位址' },
     ba: { shape: 'bar', x: 138, y: 136, w: 248, h: 28, label: '原始 x0–x3' },
-    x19: { shape: 'bar', x: 104, y: 176, w: 256, h: 28, label: '進來時 MMU 開著嗎' },
+    x19: { shape: 'bar', x: 104, y: 176, w: 256, h: 28, label: '進來時 MMU 和 cache 都開著嗎' },
     x20: { shape: 'bar', x: 190, y: 216, w: 142, h: 28, label: '進來時的 EL' },
     k1: { shape: 'text', x: 4, y: 262, label: '① primary_entry：進入點', anchor: 'start', size: 14 },
     k2: { shape: 'text', x: 4, y: 286, label: '② preserve_boot_args：保存參數', anchor: 'start', size: 14 },
@@ -97,6 +97,8 @@ P.chapter({ series, n: 1 })
   goal: 'page table、記憶體屬性和位址轉換設定都準備好，只剩把 MMU 的開關撥上去。',
   problem: 'MMU 一打開，每一次抓指令都要查 page table。表不存在、屬性沒定義、或位址寬度設錯，CPU 會立刻 fault，而且這時還沒有能印錯誤的東西。所以必須先全部做好。' })
 .p('進入點的後半段依序做：建一張早期 page table（idmap，下回細看）、處理 cache、呼叫 <code>init_kernel_el</code>、呼叫 <code>__cpu_setup</code>。')
+.p('為什麼要處理 cache？MMU 關著時，寫入直接進 RAM，不經過 cache。cache 裡可能有 CPU 先前預抓的舊內容，開 MMU 後會讀到它，所以要把剛寫好的 page table 那一段作廢。如果進來時 MMU 和 cache 都開著，情況相反：等一下要在 MMU 關閉時執行的程式碼可能還在 cache 裡，要先寫回 RAM。',
+  { cite: [[HEAD, '* remove any speculatively loaded cache lines.'], [HEAD, '* If we entered with the MMU and caches on, clean the ID mapped part']] })
 .code({ ...asm('primary_entry'), from: '1:	mov	x0, x19', focus: { el: 'bl	init_kernel_el', m: 'mov	x20, x0', cpu: 'bl	__cpu_setup', go: 'b	__primary_switch' } })
 .p('<code>__cpu_setup</code> 設兩個重要的暫存器：<code>MAIR_EL1</code> 定義幾種記憶體屬性（一般記憶體、裝置記憶體），<code>TCR_EL1</code> 定義位址寬度和 page 大小。<b>它不打開 MMU。</b>它把「打開時 <code>SCTLR_EL1</code> 該有的值」放在 <code>x0</code> 交回來。')
 .code({ file: 'arch/arm64/mm/proc.S', fn: 'SYM_FUNC_START(__cpu_setup)', end: 'SYM_FUNC_END(__cpu_setup)', from: 'msr	mair_el1, mair', to: 'msr	tcr_el1, tcr', focus: { mair: 'msr	mair_el1, mair', tcr: 'msr	tcr_el1, tcr' } })

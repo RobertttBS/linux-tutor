@@ -88,7 +88,7 @@ P.chapter({ series, n: 3 })
 .code({ file: DD, fn: 'static int __driver_attach(struct device *dev, void *data)', from: '__device_driver_lock(dev, dev->parent);', fromNear: 1300, to: 'return 0;', toNear: 1312, focus: { l: '__device_driver_lock(dev, dev->parent);', p: 'driver_probe_device(drv, dev);' } })
 .p('<code>__device_driver_lock</code> 在裝置類型要求時（<code>need_parent_lock</code>，例如 USB 介面）先鎖 parent 再鎖裝置。非同步 probe 的 driver 走另一條分支：記下 <code>async_driver</code> 後丟給 async thread。', { cite: [DD, 'if (dev->type && dev->type->need_parent_lock && parent)', 1044] })
 .p('兩個方向最後都呼叫 <code>driver_probe_device()</code>，下一回拆開它。')
-.aside('<p>手動介面走同一套：寫 <code>/sys/bus/platform/drivers/X/bind</code> 呼叫 <code>device_driver_attach()</code>，寫 <code>unbind</code> 呼叫 <code>device_driver_detach()</code>。除錯時用它重跑 probe，不必重開機。</p>', { kind: 'note' })
+.aside('<p>手動介面最後也是呼叫 <code>really_probe()</code>：寫 <code>/sys/bus/platform/drivers/X/bind</code> 呼叫 <code>device_driver_attach()</code>，寫 <code>unbind</code> 呼叫 <code>device_driver_detach()</code>。除錯時用它重跑 probe，不必重開機。</p><p>有一點不同：它不經過 <code>driver_probe_device()</code>，而把裝置放進延後清單的正是那一層（第 5 回）。所以 probe 回 <code>-EPROBE_DEFER</code> 時，寫 <code>bind</code> 的人得到 <code>-EAGAIN</code>，裝置不會因為這次失敗進清單。別指望它自動重試，供應者好了之後再寫一次 <code>bind</code>。例外是裝置先前已經在清單裡，或供應者綁好時由 device link 把它加進去（第 5 回）。這段由原始碼推得，沒有實測。</p>', { kind: 'note' })
 .conclude('<b>手法：兩個註冊方向各掃對方一次，「先公開自己再掃描」保證不漏</b>。',
   { proof: '實驗 <code>order</code>：裝置開機就在，<code>insmod sup.ko</code> 當下印出 <code>ch15 sup probe tutor-sup</code>。' })
 

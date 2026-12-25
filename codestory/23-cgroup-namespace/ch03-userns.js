@@ -103,12 +103,14 @@ chapter(3)
 .section('防止有人替自己發明身分', {
   goal: '寫 <code>uid_map</code> 只能把自己本來就能控制的 uid 帶進來。',
   problem: '誰能寫這張表，寫什麼內容，就決定了容器裡能變成誰。如果一般使用者能寫 <code>0 0 1</code>，他在裡面就是主機 root 的檔案擁有者。' })
-.p('<code>map_write()</code> 的第一道規則是只准寫一次，之後 <code>uid_map</code> 不可變，讀者不用鎖（靠一組 <code>smp_wmb()</code>/<code>smp_rmb()</code>）。第二道是 <code>new_idmap_permitted()</code>：')
+.p('<code>map_write()</code> 的第一道規則是只准寫一次，之後 <code>uid_map</code> 不可變，讀者不用鎖（靠一組 <code>smp_wmb()</code>/<code>smp_rmb()</code>）。第二道：<b>開檔者</b>要對這個新 namespace 有 <code>CAP_SYS_ADMIN</code>。剛 <code>unshare()</code> 完的行程有，從外面寫的建立者也有。第三道是 <code>new_idmap_permitted()</code>：',
+  { cite: [UN, '* Adjusting namespace settings requires capabilities on the target.'] })
 .code({ file: UN, fn: 'static bool new_idmap_permitted(const struct file *file,', near: 1204, from: 'if ((new_map->nr_extents == 1) && (new_map->extent[0].count == 1) &&', to: 'return false;', toNear: 1243,
   focus: { one: 'if ((new_map->nr_extents == 1) && (new_map->extent[0].count == 1) &&', own: 'if (uid_eq(uid, cred->euid))', sg: 'if (!(ns->flags & USERNS_SETGROUPS_ALLOWED) &&', priv: 'if (ns_capable(ns->parent, cap_setid) &&' } })
-.p('沒有特權的路只有一條：<b>一行、長度 1、對應到自己的 euid</b>，而且開檔者的 euid 要等於這個 namespace 的 <code>owner</code>（建立者）。要對應一段範圍，必須在父 namespace 有 <code>CAP_SETUID</code>。常見的做法是靠 setuid 的輔助程式 <code>newuidmap</code> 做這件事。')
+.p('第三道裡，沒有特權的路只有一條：<b>一行、長度 1、對應到自己的 euid</b>，而且開檔者的 euid 要等於這個 namespace 的 <code>owner</code>（建立者）。要對應一段範圍，必須在父 namespace 有 <code>CAP_SETUID</code>。常見的做法是靠 setuid 的輔助程式 <code>newuidmap</code> 做這件事。')
+.aside('<p>還沒寫 <code>uid_map</code> 就先 <code>exec</code> 一個 shell，再從裡面寫，會卡在第二道。這時 uid 0 還沒有對應，<code>exec</code> 重算 capability 後，新的 shell 沒有 <code>CAP_SYS_ADMIN</code>，寫入回 <code>EPERM</code>。所以要在 <code>exec</code> 之前寫，或由外面的建立者寫。這是由原始碼推得，<b>未確認</b>：可以用 <code>unshare -U sh</code> 進去後執行 <code>echo "0 1000 1" > /proc/self/uid_map</code>（1000 換成你的 uid）來看。Ubuntu 可能另外擋，見下面的附註。</p>', { kind: 'warn', title: '先寫再 exec' })
 .p('<code>gid_map</code> 還多一個條件：要先把 <code>/proc/&lt;pid&gt;/setgroups</code> 寫成 <code>deny</code>。man page <code>user_namespaces(7)</code> 說明這是一個安全問題：像 <code>rwx---rwx</code> 這種權限會拒絕某群組的成員，能呼叫 <code>setgroups()</code> 丟掉群組就能繞過它。')
-.p('注意<b>開檔者</b>的身分也要通過。它在開檔當時記在 <code>file-&gt;f_cred</code>。只對應自己的那條路，比的就是開檔者的 euid。對應一段範圍時兩個都查：正在寫入的行程和開檔者都要有 <code>CAP_SETUID</code>。如果只看寫入的行程，就可以開好檔案，交給有特權的行程幫忙寫。寫這類 <code>/proc</code>、<code>/sys</code> 寫入介面時，應該遵守這個做法。')
+.p('第二、三道都看<b>開檔者</b>的身分。它在開檔當時記在 <code>file-&gt;f_cred</code>。只對應自己的那條路，比的就是開檔者的 euid。對應一段範圍時兩個都查：正在寫入的行程和開檔者都要有 <code>CAP_SETUID</code>。如果只看寫入的行程，就可以開好檔案，交給有特權的行程幫忙寫。寫這類 <code>/proc</code>、<code>/sys</code> 寫入介面時，應該遵守這個做法。')
 .aside('<p>user namespace 讓一般使用者能走到很多原本只有 root 走得到的 kernel 路徑（掛載、netfilter 設定等）。有些發行版因此另外限制它，例如 Ubuntu 的 AppArmor 設定 <code>kernel.apparmor_restrict_unprivileged_userns</code>。在那樣的機器上直接跑這支程式，<code>uid_map</code> 會寫不進去。</p>', { kind: 'note' })
 .conclude('<b>手法：寫一次就不可變的設定，讀端可以免鎖；權限也要看開檔者。</b>', { proof: '<code>user</code> 項目：寫 <code>0 0 1</code> 回 <code>EPERM</code>；<code>0 1000 1</code> 成功；再寫一次 <code>EPERM</code>；<code>setgroups</code> 沒設 <code>deny</code> 前寫 <code>gid_map</code> 回 <code>EPERM</code>。', cite: [UN, 'Only allow one successful write to the map'] })
 

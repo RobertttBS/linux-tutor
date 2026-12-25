@@ -94,7 +94,7 @@ C.chapter(5)
   { cells: ['預設', '<code>XDP_ZEROCOPY</code>', '<code>errno=22</code>（<code>dma_dev</code> 是 NULL）'], cls: 'bad' },
   { cells: ['<code>iommu_platform=on</code>', '無', '成功，<code>zerocopy=0</code>，dmesg 有 WARNING'], cls: 'hot' },
   { cells: ['<code>iommu_platform=on</code>', '<code>XDP_ZEROCOPY</code>', '<code>errno=12</code>，dmesg 有 WARNING'], cls: 'bad' } ] })
-.p('第二列符合預期。第三、四列不是。dmesg 寫 <code>rejecting DMA map of vmalloc memory</code>。driver 要先把一個全域的空 virtio header 做 DMA map：')
+.p('第二列符合預期。第三、四列不是，下面追原因。只想知道怎麼查模式的話，可以直接跳到本節結論。dmesg 寫 <code>rejecting DMA map of vmalloc memory</code>。driver 要先把一個全域的空 virtio header 做 DMA map：')
 .code({ title: 'virtnet_xsk_pool_enable（節錄）', file: VIO, fn: 'static int virtnet_xsk_pool_enable(struct net_device *dev,', from: 'hdr_dma = virtqueue_map_single_attrs(sq->vq, &xsk_hdr, vi->hdr_len,', to: 'err = -ENOMEM;', toNear: 6000, focus: { map: 'hdr_dma = virtqueue_map_single_attrs(sq->vq, &xsk_hdr, vi->hdr_len,' } })
 .code({ file: 'drivers/virtio/virtio_ring.c', fn: 'dma_addr_t virtqueue_map_single_attrs(const struct virtqueue *_vq, void *ptr,', from: 'if (!vq->use_map_api) {', to: 'return DMA_MAPPING_ERROR;',
   focus: { v: 'is_vmalloc_addr(ptr),', err: 'return DMA_MAPPING_ERROR;' } })

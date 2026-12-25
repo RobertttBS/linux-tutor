@@ -104,9 +104,9 @@ P.chapter({ series, n: 4 })
 .p('四道關卡各防一件事：pacing 防突發，cwnd 防網路壅塞，rwnd 防撐爆對端，TSQ 防下層佇列堆積。停下之後不輪詢，看各由哪件事叫它再試：')
 .fig(gates)
 .p('例外是對端視窗為 0、又沒有在途資料：這時沒有 ACK 會來，要靠 PROBE0 計時器去探測（第 5 節）。')
-.aside('<p><b>pacing 預設沒有生效。</b><code>sk_pacing_status</code> 是 <code>SK_PACING_NONE</code> 時，<code>tcp_pacing_check()</code> 直接放行。<code>fq</code> qdisc 會把它設成 <code>SK_PACING_FQ</code>，由 qdisc 做 pacing。要求 pacing 但沒有 <code>fq</code> 時（BBR 設 <code>SK_PACING_NEEDED</code>），TCP 自己用 per-socket 的 hrtimer。</p><p>速率在 <code>tcp_update_pacing_rate()</code> 算：<code>mss × cwnd / srtt</code>，慢啟動乘 200%，之後乘 120%。這個值 pacing 關著時也會拿來決定 TSO 大小。</p>', { kind: 'deep', })
+.aside('<p><b>pacing 預設沒有生效。</b><code>sk_pacing_status</code> 是 <code>SK_PACING_NONE</code> 時，<code>tcp_pacing_check()</code> 直接放行。<code>fq</code> qdisc 會把它設成 <code>SK_PACING_FQ</code>，由 qdisc 做 pacing。要求 pacing 但沒有 <code>fq</code> 時（BBR 設 <code>SK_PACING_NEEDED</code>），TCP 自己用 per-socket 的 hrtimer。</p><p>速率在 <code>tcp_update_pacing_rate()</code> 算：<code>mss × cwnd / srtt</code>（在途封包數比 <code>cwnd</code> 大時用在途數）。<code>cwnd</code> 還不到 <code>ssthresh</code> 的一半時乘 200%，之後乘 120%，所以慢啟動的後半段已經放慢。這個值 pacing 關著時也會拿來決定 TSO 大小。</p>', { kind: 'deep', })
 .conclude('<b>手法：把不同來源的限制寫成獨立的小函式，依序判斷，各自可以單獨理解和統計。</b>',
-  { proof: 'GDB 第一次進 <code>tcp_write_xmit</code>：<code>cwnd=10</code>、<code>ssthresh=2147483647</code>（無限）、<code>snd_wnd=65483</code>、<code>pacing_status=0</code>（<code>SK_PACING_NONE</code>）。', cite: ['include/net/tcp.h', 'define TCP_INIT_CWND'] })
+  { proof: 'GDB 第一次進 <code>tcp_write_xmit</code>：<code>cwnd=10</code>、<code>ssthresh=2147483647</code>（無限）、<code>snd_wnd=65483</code>、<code>pacing_status=0</code>（<code>SK_PACING_NONE</code>）。', cite: [['include/net/tcp.h', 'define TCP_INIT_CWND'], ['net/ipv4/tcp_input.c', 'if (tcp_snd_cwnd(tp) < tp->snd_ssthresh / 2)']] })
 
 .section('讓一條連線不能塞滿下面的佇列', {
   goal: '單一 socket 停在 qdisc 和網卡佇列裡的資料只夠大約 1 毫秒。',
@@ -131,11 +131,11 @@ P.chapter({ series, n: 4 })
 .p('每個連線只有一個「傳送用」計時器，用 <code>icsk_pending</code> 記它現在代表哪一種事件：')
 .code({ file: 'net/ipv4/tcp_timer.c', fn: 'void tcp_write_timer_handler(struct sock *sk)', from: 'switch (event) {', to: 'tcp_probe_timer(sk);', title: 'tcp_write_timer_handler()（節錄）', focus: { reo: 'tcp_rack_reo_timeout(sk);', tlp: 'tcp_send_loss_probe(sk);', rto: 'tcp_retransmit_timer(sk);', probe: 'tcp_probe_timer(sk);' } })
 .fig({ type: 'table', id: 'tmr', title: '一個計時器，四種意義', cols: ['事件', '何時', '做什麼'], rows: [
-    { cells: ['<code>LOSS_PROBE</code>', '約 2 個 RTT 沒動靜', '送一個探測封包，逼出 SACK'] },
+    { cells: ['<code>LOSS_PROBE</code>', '約 2 個 RTT 沒動靜；只有一個在途封包時再加最小 RTO（預設 200 ms）。不會晚於 RTO', '送一個探測封包，逼出 SACK'] },
     { cells: ['<code>REO_TIMEOUT</code>', 'RACK 懷疑丟包，等重排時間', '標記為遺失'] },
     { cells: ['<code>RETRANS</code>', 'RTO 到期', '進 Loss 狀態，重傳隊首'] },
     { cells: ['<code>PROBE0</code>', '對端視窗是 0', '探測視窗是否打開'] } ] })
-.p('假設最後兩個封包掉了，比較有沒有先探測（<code>LOSS_PROBE</code>，也叫 TLP）差多久：')
+.p('假設最後兩個封包掉了，比較有沒有先探測（<code>LOSS_PROBE</code>，也叫 TLP）差多久：', { cite: [OUT, 'if (tp->packets_out == 1)'] })
 .fig(tail)
 .p('探測換來一個 SACK，不必等到逾時就知道 3 也掉了；cwnd 仍會因為丟包調降，但不會一口氣縮到 1。')
 .p('RTO 到期是最重的處置。<code>tcp_retransmit_timer()</code> 呼叫 <code>tcp_enter_loss()</code>：cwnd 縮到「在途數＋1」，然後重傳隊首。之後每次再逾時，<code>icsk_rto</code> 加倍，最長 120 秒。重試超過上限就把連線判定失敗。', { cite: [['net/ipv4/tcp_timer.c', 'icsk->icsk_rto = min(icsk->icsk_rto << 1, tcp_rto_max(sk));'], ['include/net/tcp.h', '#define TCP_RTO_MAX_SEC 120'], ['net/ipv4/tcp_input.c', 'tcp_snd_cwnd_set(tp, tcp_packets_in_flight(tp) + 1);']] })

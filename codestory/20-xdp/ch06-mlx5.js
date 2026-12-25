@@ -15,6 +15,7 @@ C.chapter(6)
 .section('把硬體完成事件變成 NAPI 排程', {
   goal: '網卡寫完資料後，對應的 channel 在 softirq 裡被輪詢。',
   problem: 'mlx5 有很多 queue。每個 queue 有自己的 completion queue（CQ），裡面是硬體寫的完成紀錄（CQE）。幾十個 CQ 不能各佔一個中斷向量。中斷來時怎麼知道是哪個 CQ 有事？' })
+.p('先認幾個縮寫。放收包 buffer 的佇列叫 <b>RQ</b>（receive queue），放送出工作的叫 <b>SQ</b>（send queue）。裡面的每一筆工作叫 <b>WQE</b>（work queue element）。做完後，硬體在 CQ 寫一筆 CQE。')
 .p('中間多一層 <b>event queue</b>（EQ）。一個中斷向量對一個 completion EQ。硬體把「CQ 號碼幾有新東西」寫進 EQ。中斷處理函式逐筆讀出：')
 .code({ file: EQ, fn: 'static int mlx5_eq_comp_int(struct notifier_block *nb,', from: 'while ((eqe = next_eqe_sw(eq))) {', to: 'eq_update_ci(eq, 1);',
   focus: { rmb: 'dma_rmb();', cqn: 'cqn = be32_to_cpu(eqe->data.comp.cqn) & 0xffffff;', comp: 'cq->comp(cq, eqe);', ci: 'eq_update_ci(eq, 1);' } })
@@ -37,6 +38,7 @@ C.chapter(6)
 .p('一個 <code>mlx5e_channel</code> 綁一組佇列和一個 NAPI：')
 .code({ file: EN, fn: 'struct mlx5e_channel {', from: '/* data path */', to: 'struct mlx5e_xdpsq         xsksq;',
   focus: { rq: 'struct mlx5e_rq            rq;', rxsq: 'struct mlx5e_xdpsq         rq_xdpsq;', napi: 'struct napi_struct         napi;', red: 'struct mlx5e_xdpsq        *xdpsq;', xrq: 'struct mlx5e_rq            xskrq;', xsq: 'struct mlx5e_xdpsq         xsksq;' } })
+.p('<code>icosq</code> 是 driver 自己給硬體下控制指令用的 SQ，本回不追。')
 .p('下圖左邊是誰放東西，右邊是放進哪個送出佇列。看哪兩個來源共用一個佇列：')
 .fig({ type: 'tree', id: 'sq', title: '三種送出來源，各走各的佇列',
   alt: '同一個 channel 的 rq 和 xskrq 收到後 XDP_TX，都放進 rq_xdpsq；別的裝置 redirect 過來放進 xdpsq；AF_XDP 的 TX ring 放進 xsksq',

@@ -20,7 +20,7 @@ P.chapter({ series, n: 4 })
     { cells: ['hardirq、softirq（中斷返回路徑上）', '不歸排程器管', '只有 hardirq'] },
     { id: 'pr-irq', cells: ['irq thread', '<code>SCHED_FIFO</code> 50', '優先權更高的 RT、deadline task'] },
     { cells: ['ksoftirqd、kworker', '一般（EEVDF）', '任何 RT task、其他一般 task'] } ] })
-.p('<code>SCHED_FIFO</code> 表示只要它可跑，一般 task 就輪不到。這是刻意的：它取代的是中斷處理。好處是系統管理者可以用 <code>chrt</code> 調整它，讓某個重要的 task 排在某條中斷前面。softirq 做不到這點。')
+.p('<code>SCHED_FIFO</code> 表示只要它可跑，一般 task 幾乎輪不到，只剩 fair server 替它們保留的約 5%（Ch6 第 6 回）。優先權這麼高是刻意的：它取代的是中斷處理。好處是系統管理者可以用 <code>chrt</code> 調整它，讓某個重要的 task 排在某條中斷前面。softirq 做不到這點。')
 .conclude('threaded IRQ 把中斷處理變成一個有優先權、可被排程、可以睡的 task。',
   { proof: 'module 的 thread_fn 印出 <code>comm=irq/22-ch08 preempt_count=0x0</code>、<code>policy=1 rt_priority=50</code>（policy 1 是 SCHED_FIFO）。', cite: [MAN, 'preemptible - many of them need to sleep and wait for slow busses to'] })
 
@@ -131,6 +131,7 @@ P.chapter({ series, n: 4 })
 .p('<code>ch08 handler: comm=irq/22-ch08 preempt_count=0x200 hardirq=0 softirq=0 irqs_off=1 on_task_stack=1</code><br><code>ch08 handler: in GIC: active=0 pending=0</code>')
 .p('<code>hardirq=0</code>，名字是 irq thread，<code>0x200</code> 是 <code>local_bh_disable()</code>，<code>irqs_off=1</code> 是上面補的 <code>local_irq_disable()</code>。GIC 上已經不是 active：eoi 在硬中斷裡就做完了。')
 .p('<b>帶 <code>IRQF_ONESHOT</code> 的 primary 是例外</b>。上面的 <code>irq_setup_forced_threading()</code> 看到這個旗標就直接返回，<code>threadirqs</code> 和 <code>PREEMPT_RT</code> 都不搬它，它仍在 hardirq。RT 上 <code>spinlock_t</code> 會睡，所以這種 primary 只能拿 <code>raw_spinlock_t</code>，而且只做最少的事：不忙等硬體暫存器。', { cite: ['Documentation/core-api/real-time/differences.rst', 'handler does not acquire any sleeping locks, as it will not be threaded.'] })
+.p('上一張表是看執行環境怎麼變。寫 driver 時只需要查下面這一張：先找到自己的註冊方式，再看最後一欄該用哪種鎖。')
 .fig({ type: 'table', id: 'rg', title: 'primary handler：註冊方式 × 開機模式', cols: ['註冊方式', '一般', '<code>threadirqs</code>', '<code>PREEMPT_RT</code>', '跟別人共用資料用的鎖'], rows: [
     { cells: ['<code>request_irq()</code>，或有 primary 但沒給 <code>IRQF_ONESHOT</code>', 'hardirq，不能睡', 'irq thread，關中斷、關 BH，不能睡', 'irq thread，可被搶佔，<code>spinlock_t</code> 會睡', '<code>spinlock_t</code>；另一端 <code>spin_lock_irqsave()</code>'] },
     { cells: ['primary 加 <code>thread_fn</code>，帶 <code>IRQF_ONESHOT</code>', 'hardirq，不能睡', 'hardirq，不能睡', '<b>hardirq，不能睡</b>', '<code>raw_spinlock_t</code>；另一端 <code>raw_spin_lock_irqsave()</code>'] },

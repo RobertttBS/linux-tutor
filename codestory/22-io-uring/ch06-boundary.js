@@ -114,7 +114,7 @@ P.chapter({ series, n: 6 })
 
 .section('改這個子系統前要記住的事', {
   goal: '新增或修改一個 opcode 時，知道要碰哪裡、守哪些不變量。',
-  problem: 'io_uring 的同一段 <code>issue</code> 程式可能在三種 context 執行：提交者的系統呼叫、task_work、io-wq worker。假設錯一種，就是難重現的 bug。' })
+  problem: 'io_uring 的同一段 <code>issue</code> 程式可能在四種地方執行：提交者的系統呼叫、SQ thread（開 SQPOLL 時）、task_work、io-wq worker。假設錯一種，就是難重現的 bug。' })
 .fig({ type: 'table', id: 'add', title: '新增 opcode 要碰的地方', cols: ['位置', '內容'], rows: [
     { cells: ['<code>include/uapi/linux/io_uring.h</code>', '在 <code>enum io_uring_op</code> 尾端加編號'] },
     { cells: ['新的 <code>.c</code> 檔', '<code>prep</code>（解析、檢查保留欄位）、<code>issue</code>'] },
@@ -129,8 +129,8 @@ P.chapter({ series, n: 6 })
     { cells: ['配置的狀態在 <code>cleanup</code> 釋放', '取消路徑漏記憶體'] },
     { cells: ['長時間掛著的要能被取消找到', '行程退不出去'] } ] })
 .p('測試不只在 kernel 樹裡。MAINTAINERS 的 <code>IO_URING</code> 條目列出 liburing 的 git 樹，上游的回歸測試在那裡。改完跑它，再開 <code>CONFIG_KASAN</code>、<code>CONFIG_PROVE_LOCKING</code> 跑一次。修補寄到 <code>io-uring@vger.kernel.org</code>。')
-.conclude('<b>一段 issue 程式要在三種 context 下都正確。</b>review 時先問：這裡現在持什麼鎖、能不能睡、<code>current</code> 是誰。',
-  { proof: '<code>run.sh paths</code> 的 trace 看得到 <code>complete</code> 分別發生在 <code>uring-212</code> 和 <code>iou-wrk-212-213</code>。', cite: ['MAINTAINERS', 'git://git.kernel.org/pub/scm/linux/kernel/git/axboe/liburing.git'] })
+.conclude('<b>一段 issue 程式在提交者、SQ thread、task_work、io-wq worker 上都要正確。</b>review 時先問：這裡現在持什麼鎖、能不能睡、<code>current</code> 是誰。',
+  { proof: '<code>run.sh paths</code> 的 trace 看得到 <code>complete</code> 分別發生在 <code>uring-212</code> 和 <code>iou-wrk-212-213</code>。', cite: [['MAINTAINERS', 'git://git.kernel.org/pub/scm/linux/kernel/git/axboe/liburing.git'], ['io_uring/sqpoll.c', 'ret = io_submit_sqes(ctx, to_submit);']] })
 
 .verify('<p><code>apps/ch22-lab/run.sh disabled seccomp zc</code>（節錄）：</p><pre>io_uring_disabled=1\n  root       io_uring_setup -> OK\n  uid 1000   io_uring_setup -> Operation not permitted\n只有 seccomp: openat() -> Operation not permitted\n只有 seccomp: IORING_OP_OPENAT -> res=4（拿到 fd）\n加上 io_uring 限制: IORING_OP_OPENAT -> res=-13（Permission denied）\nsend_zc: user_data=1 res=4096 flags=0x2\nsend_zc: user_data=1 res=-2147483648 flags=0x8</pre><p>對照目標：你能說出誰能建 ring、seccomp 的缺口和補法、zero-copy 的兩段完成。<code>uring_cmd</code> 和 <code>zcrx</code> 只讀了原始碼。</p>')
 .emit();

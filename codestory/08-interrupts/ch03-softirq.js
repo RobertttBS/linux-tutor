@@ -83,13 +83,14 @@ P.chapter({ series, n: 3 })
 .code({ file: SOFT, fn: '#define MAX_SOFTIRQ_TIME', from: '#define MAX_SOFTIRQ_TIME', to: '#define MAX_SOFTIRQ_RESTART 10', title: '兩個預算', focus: { t: '#define MAX_SOFTIRQ_TIME  msecs_to_jiffies(2)', n: '#define MAX_SOFTIRQ_RESTART 10' } })
 .code({ file: SOFT, fn: 'static void handle_softirqs(bool ksirqd)', from: 'local_irq_disable();', fromNear: 684, to: 'wakeup_softirqd();', title: '迴圈尾端（節錄）', focus: {
     time: { has: 'if (time_before(jiffies, end) && !need_resched() &&', refs: ['bg-tail'] }, n: '--max_restart)', again: { has: 'goto restart;', refs: ['bg-tail'] }, wake: { has: 'wakeup_softirqd();', refs: ['bg-k1'] } } })
-.p('三個條件任一成立就停：超過 2 ms、有人需要排程、已經做滿 10 輪。停下來不是丟掉工作，bit 還在，只是叫醒本 CPU 的 <code>ksoftirqd/N</code>。')
+.p('三個條件任一成立就停：時間到（原始碼寫 2 ms）、有人需要排程、已經做滿 10 輪。停下來不是丟掉工作，bit 還在，只是叫醒本 CPU 的 <code>ksoftirqd/N</code>。')
+.p('這個 2 ms 不是精準的計時。它先換算成 <code>jiffies</code>（每個 tick 加 1 的計數器），不滿一格進位成一格。B1 的 <code>HZ=250</code>，一格是 4 ms，所以期限是下一個 tick，離開始 0 到 4 ms。而且每做完一輪才看一次時間，一輪本身很長就會超過。這是由原始碼推算的，沒有實測。', { cite: ['include/linux/jiffies.h', 'return (m + (MSEC_PER_SEC / HZ) - 1) / (MSEC_PER_SEC / HZ);'] })
 .p('下圖是同一顆 CPU 的時間。看被打斷的 task A 什麼時候才能再跑：')
 .fig({ type: 'timeline', id: 'bg',
   title: '預算內卡著 A，用完以後 A 和 ksoftirqd 輪流',
   alt: '時間軸：中斷打斷 task A，中斷尾端連做 10 輪 softirq，A 都不能跑；預算用完後，A 和 ksoftirqd 輪流使用 CPU',
   width: 390, height: 190,
-  legend: '不按比例，同一時刻只有一列在跑。假設 softirq 每做一輪就又登記一次，而且省略後來的中斷。超過 2 ms 或有人要排程時，不到 10 輪就會停。',
+  legend: '不按比例，同一時刻只有一列在跑。假設 softirq 每做一輪就又登記一次，而且省略後來的中斷。時間到或有人要排程時，不到 10 輪就會停。',
   items: {
     v1: { shape: 'vline', x: 122, y: 106, h: 144 }, v2: { shape: 'vline', x: 226, y: 106, h: 144 },
     t1: { shape: 'text', x: 122, y: 18, label: '中斷', size: 14 }, t2: { shape: 'text', x: 226, y: 18, label: '預算用完', size: 14 },
@@ -108,7 +109,7 @@ P.chapter({ series, n: 3 })
 .code({ file: SOFT, fn: 'static void run_ksoftirqd(unsigned int cpu)', focus: { b: 'ksoftirqd_run_begin();', h: 'handle_softirqs(true);', c: 'cond_resched();' } })
 .p('量一次最清楚。module 的 tasklet 每次執行完又排自己一次，總共 30 次，記下每次在誰身上跑：')
 .p('<code>ch08 runs  1..10 in swapper/1</code><br><code>ch08 runs 11..30 in ksoftirqd/1</code>')
-.p('這次量到前 10 次在中斷返回路徑上做，記在被打斷的 idle task 身上，第 11 次起換 <code>ksoftirqd/1</code>。通常是這個分法，因為上限是 <code>MAX_SOFTIRQ_RESTART</code>；2 ms 到期或有人需要排程時會更早換手。')
+.p('這次量到前 10 次在中斷返回路徑上做，記在被打斷的 idle task 身上，第 11 次起換 <code>ksoftirqd/1</code>。通常是這個分法，因為上限是 <code>MAX_SOFTIRQ_RESTART</code>；時間到或有人需要排程時會更早換手。')
 .aside('<p>第一版實驗在 tasklet 裡直接 <code>printk</code>，結果不是 10：<code>printk</code> 叫醒了印 console 的 kernel thread，<code>need_resched()</code> 成立，第一輪就提早停了。量測本身改變了被量的行為。觀察時序問題時，先記在變數裡，事後再印。</p>', { kind: 'note' })
 .p('除錯時的推論：<code>top</code> 裡 <code>ksoftirqd</code> 吃很多 CPU，表示 softirq 的量超過中斷返回消化得了的量。用 <code>/proc/softirqs</code> 看是哪一個向量在增加，再往那個子系統查。')
 .conclude('<b>手法：延遲工作要有預算</b>，超過就降級成可排程的 thread，延遲和公平各拿一半。',

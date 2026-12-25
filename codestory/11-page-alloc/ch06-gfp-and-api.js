@@ -78,8 +78,8 @@ P.chapter({ series: __dirname + '/series.json', n: 6 })
 
 .section('給不能失敗的路徑事先留一池', {
   goal: '回收路徑上的配置，在記憶體耗盡時仍然前進得了。',
-  problem: '把髒頁寫回磁碟要配置 I/O 請求結構。如果這時配置失敗，就無法寫出、無法回收、更沒有記憶體。<code>__GFP_NOFAIL</code> 只會原地重試，解不開這個環。' })
-.p('<b>mempool</b> 在平常就配好一批元素放著。要用時先走一般配置，失敗才動用庫存。保證只在旗標帶 <code>__GFP_DIRECT_RECLAIM</code>（能睡）時成立；不能睡時庫存空了就回 <code>NULL</code>，呼叫端要處理：')
+  problem: '把髒頁寫回磁碟要配置 I/O 請求結構。如果這時配置失敗，就無法寫出、無法回收、更沒有記憶體。<code>__GFP_NOFAIL</code> 會一直重試，途中還會動用保留量。但保留量也可能用完，它不能保證解得開這個環。' })
+.p('<b>mempool</b> 在平常就配好一批元素放著，這批庫存只給自己用。要用時先走一般配置，失敗才動用庫存。保證只在旗標帶 <code>__GFP_DIRECT_RECLAIM</code>（能睡）時成立；不能睡時庫存空了就回 <code>NULL</code>，呼叫端要處理：')
 .code({ file: 'mm/mempool.c', fn: 'void *mempool_alloc_noprof(struct mempool *pool, gfp_t gfp_mask)', from: 'repeat_alloc:', to: 'return element;', title: 'mempool_alloc()（節錄）', skip: [['if (should_fail_ex(&fail_mempool_alloc, 1, FAULT_NOWARN)) {', '} else {']],
   focus: { a: 'element = pool->alloc(gfp_temp, pool->pool_data);', p: 'if (!mempool_alloc_from_pool(pool, &element, 1, 0, gfp_temp)) {', w: 'if (gfp_mask & __GFP_DIRECT_RECLAIM) {' } })
 .p('第一次嘗試的旗標刻意很弱，拿掉回收和 I/O，也禁止動保留量：')

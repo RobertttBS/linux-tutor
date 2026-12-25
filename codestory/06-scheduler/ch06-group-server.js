@@ -50,7 +50,7 @@ P.chapter({ series: __dirname + '/series.json', n: 6 })
   problem: 'cpu.weight 是整組的權重，但 runqueue 是每顆 CPU 一個。要把整組的權重拆到各 CPU 的 group entity 上。拆法決定了一組有很多 task 時能不能多拿。' })
 .p('每顆 CPU 的 group entity 權重由 <code>calc_group_shares</code> 算。7.4 有五種算法可切換，預設是 <code>concur</code>：先把 cpu.weight 乘上 <code>nr</code>，再依這顆 CPU 佔全組負載的比例分。')
 .code({ file: F, fn: 'static long calc_concur_shares(struct cfs_rq *cfs_rq)', focus: { nr: { has: 'int nr = min(tg_tasks(tg), tg_cpus(tg));', refs: ['cg-c'] }, call: 'return __calc_smp_shares(cfs_rq, nr * tg_shares, nr * tg_shares);' } })
-.p('<code>nr</code> 是 <code>min(tg_tasks(tg), tg_cpus(tg))</code>。<code>tg_tasks()</code> 不是數 task：它讀整組的 PELT <code>runnable_avg</code> 右移 10 位，至少 1，是「平均有幾個 task 可跑」的估計。這台機器 2 顆，B 組 3 個 task 一直可跑，所以 B 的有效權重是 2 倍。全部都綁在 CPU 1 上：')
+.p('<code>nr</code> 是 <code>min(tg_tasks(tg), tg_cpus(tg))</code>。<code>tg_tasks()</code> 不是數 task：它讀整組的 <code>runnable_avg</code> 右移 10 位，至少 1，是「平均有幾個 task 可跑」的估計。<code>runnable_avg</code> 是會隨時間衰減的平均值，每個一直可跑的 task 約貢獻 1024（算法在 Ch7 第 5 回）。這台機器 2 顆，B 組 3 個 task 一直可跑，所以 B 的有效權重是 2 倍。全部都綁在 CPU 1 上：')
 .fig({ type: 'table', id: 'cg', cols: ['設定', 'a1', 'b1、b2、b3 各', '依據'], rows: [
     { id: 'cg-0', cells: ['不分組', '25.0%', '25.0%', '4 個同權重 task'] },
     { id: 'cg-c', cells: ['concur，A=100 B=100', '33.3%', '22.2%', 'A:B = 1:2'], cls: 'hot' },

@@ -24,18 +24,14 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
 .code({ file: 'mm/filemap.c', fn: 'ssize_t generic_perform_write(struct kiocb *iocb, struct iov_iter *i)', title: 'generic_perform_write()（節錄：一輪寫入）', from: 'balance_dirty_pages_ratelimited(mapping);', to: 'status = a_ops->write_end(iocb, mapping, pos, bytes, copied,',
   skip: [['if (fatal_signal_pending(current)) {', 'break;', ], ['if (unlikely(pos > i_size_read(mapping->host)) &&', 'offset = offset_in_folio(folio, pos);']],
   focus: { th: 'balance_dirty_pages_ratelimited(mapping);', cp: 'copied = copy_folio_from_iter_atomic(folio, offset, bytes, i);', we: 'status = a_ops->write_end(iocb, mapping, pos, bytes, copied,' } })
-.p('第一行是節流點，第 6 節再看。弄髒發生在 <code>write_end</code> 裡面。本回實驗的 ext4（預設 delalloc）走 <code>ext4_da_write_end()</code> → <code>block_write_end()</code> → <code>block_commit_write()</code>，對寫到的每個 buffer 呼叫 <code>mark_buffer_dirty()</code>：')
+.p('第一行是節流點，第 6 節再看。弄髒發生在 <code>write_end</code> 裡面。本回實驗的 ext4 用 <b>buffer_head</b> 記錄 folio 裡每個磁碟區塊的狀態。它對寫到的每個區塊呼叫 <code>mark_buffer_dirty()</code>：')
 .code({ file: 'fs/buffer.c', title: 'mark_buffer_dirty()（節錄）', fn: 'void mark_buffer_dirty(struct buffer_head *bh)', from: 'if (!test_set_buffer_dirty(bh)) {', to: '__mark_inode_dirty(mapping->host, I_DIRTY_PAGES);', focus: {
     bh: 'if (!test_set_buffer_dirty(bh)) {',
     flag: { has: 'if (!folio_test_set_dirty(folio)) {', refs: ['dirty-p3'] },
     tree: { has: '__folio_mark_dirty(folio, mapping, 0);', refs: ['dirty-n0'] },
     inode: { has: '__mark_inode_dirty(mapping->host, I_DIRTY_PAGES);', refs: ['dirty-list'] } } })
-.p('mmap 寫入從缺頁進來。ext4 的 <code>page_mkwrite</code> 同樣經 buffer_head 弄髒。之後缺頁路徑再呼叫 <code>folio_mark_dirty()</code>，它轉到 <code>-&gt;dirty_folio</code>（ext4 最後到 <code>block_dirty_folio()</code>）。在這個設定下，那時 folio 已經是髒的，不會重做。')
-.fig({ type: 'table', id: 'wpath', title: '兩條路誰先把 folio 弄髒（B1、ext4 delalloc，ftrace 實測）', cols: ['寫法', '呼叫到 __folio_mark_dirty() 的路'], rows: [
-    { cells: ['<code>write()</code>', '<code>ext4_da_write_end</code> → <code>block_write_end</code> → <code>block_commit_write</code> → <code>mark_buffer_dirty</code>'] },
-    { cells: ['mmap 寫，區塊已配置', '<code>ext4_page_mkwrite</code> → <code>block_page_mkwrite</code> → <code>block_commit_write</code> → <code>mark_buffer_dirty</code>'] },
-    { cells: ['mmap 寫，檔案的洞', '<code>ext4_page_mkwrite</code> → <code>block_page_mkwrite</code> → <code>__block_write_begin_int</code> → <code>mark_buffer_dirty</code>'] } ] })
-.p('<code>-&gt;dirty_folio</code> 是給「手上只有 folio」的人用的入口，例如拆掉一個髒 PTE 時。別的檔案系統或掛載選項走的路可能不同；要確認就像上表一樣追一次。')
+.p('在這個設定下，mmap 寫入從缺頁進來，也走到同一個函式。看反白的後三行，它們各留一個記號：folio 的旗標、XArray 的 mark、inode 掛進串列。')
+.aside('<p>ext4 預設開 <b>delalloc</b>：寫入時先不決定磁碟位置，寫回時才配。B1 上用 ftrace 追到三條路，最後都呼叫 <code>mark_buffer_dirty()</code>：</p><ul><li><code>write()</code>：<code>ext4_da_write_end</code> → <code>block_write_end</code> → <code>block_commit_write</code></li><li>mmap 寫，區塊已配置：<code>ext4_page_mkwrite</code> → <code>block_page_mkwrite</code> → <code>block_commit_write</code></li><li>mmap 寫，檔案的洞：<code>ext4_page_mkwrite</code> → <code>block_page_mkwrite</code> → <code>__block_write_begin_int</code></li></ul><p>mmap 那兩條之後，缺頁路徑還會呼叫 <code>folio_mark_dirty()</code>，它轉到 <code>-&gt;dirty_folio</code>（ext4 最後到 <code>block_dirty_folio()</code>）。那時 folio 已經是髒的，不會重做。<code>-&gt;dirty_folio</code> 是給「手上只有 folio」的人用的入口，例如拆掉一個髒 PTE 時。別的檔案系統或掛載選項走的路可能不同，要確認就同樣追一次。</p>', { kind: 'deep' })
 .p('只有「本來乾淨、現在變髒」的那一次才做後面兩步。<code>__folio_mark_dirty()</code> 在 XArray 上打一個 mark：')
 .code({ file: PW, fn: 'void __folio_mark_dirty(struct folio *folio, struct address_space *mapping,', focus: {
     lock: 'xa_lock_irqsave(&mapping->i_pages, flags);',
@@ -53,7 +49,7 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
 .p(`三層各回答一個問題。${r('dirty-list', '串列')}讓寫回的人不必看乾淨的檔案。${r('dirty-n0', 'mark')}會往 XArray 的上層節點傳，整棵乾淨的子樹直接跳過。${r('dirty-p3', '旗標')}讓手上只有 folio 的人（例如回收）一看就知道。`)
 .aside('<p><code>folio_account_dirtied()</code> 同時加好幾個計數器：全機的 <code>NR_FILE_DIRTY</code>、這顆裝置的 <code>WB_RECLAIMABLE</code>、目前行程的 <code>nr_dirtied</code>。後面的門檻和節流都吃這些數字。新增一條「弄髒」的路徑時漏掉記帳，節流就失效。所以使用端呼叫 <code>folio_mark_dirty()</code>，不要只自己 <code>folio_set_dirty()</code>。</p>', { kind: 'warn' })
 .conclude('<b>手法：分層的「有沒有」標記。</b>每一層只回答下一層值不值得看。',
-  { proof: '上表：<code>tools/vm.sh apps/ch13-lab/run.sh b1 wpath</code>。實驗 <code>dirty</code>：寫完 32 MiB 的當下 <code>cachestat</code> 回 <code>cache=8192 dirty=8192</code>，磁碟寫出量 <code>pgpgout +0 KiB</code>。' })
+  { proof: '進階裡的三條路：<code>tools/vm.sh apps/ch13-lab/run.sh b1 wpath</code>。實驗 <code>dirty</code>：寫完 32 MiB 的當下 <code>cachestat</code> 回 <code>cache=8192 dirty=8192</code>，磁碟寫出量 <code>pgpgout +0 KiB</code>。' })
 
 .section('連透過指標寫的也抓得到', {
   goal: '行程用 mmap 直接寫記憶體，kernel 一樣知道那頁髒了。',
@@ -114,7 +110,7 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
 .section('門檻不只看整台機器', {
   goal: '能解釋為什麼髒頁遠低於 10% 時，背景寫回已經開始。',
   problem: '課堂和很多文件的說法是「髒頁超過 <code>dirty_background_ratio</code>（10%）才背景寫回」。本章實驗的機器算出來約 88 MiB。寫 32 MiB，照這個說法應該安靜等 30 秒。' })
-.p('實際的條件有兩個，任一成立就寫：')
+.p('對整台機器來說，條件有兩個，任一成立就寫：')
 .code({ file: PW, fn: 'static bool domain_over_bg_thresh(struct dirty_throttle_control *dtc)', focus: {
     g: { has: 'if (dtc->dirty > dtc->bg_thresh)', refs: ['bg-g'] },
     wb: { has: 'if (dtc->wb_dirty > dtc->wb_bg_thresh)', refs: ['bg-w'] } } })
@@ -125,6 +121,7 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
     { id: 'bg-w', cells: ['裝置髒頁 vs 裝置份額（下限）', '8192 &gt; (22634−8192)/8 = 1805', '2048 &lt; (22634−2048)/8 = 2573'] },
     { cells: ['結果', '開始背景寫回', '停'], cls: 'hot' } ] })
 .p('實測的 trace 正是如此：寫入後幾秒內，一次 <code>reason=background</code> 寫了 6144 頁。剩下的 2048 頁在 <code>b_more_io</code>，下一次定期寫回帶走。整個過程沒有任何一頁活到 30 秒。')
+.p('在有開 cgroup writeback 的 cgroup 裡（ext4 支援），同樣兩個條件會再用 cgroup 自己的可用記憶體算一次。所以有記憶體上限時，寫回可能更早開始。這個實驗沒有放進 cgroup，只看全機這一層。', { cite: [PW, 'return domain_over_bg_thresh(&mdtc);'] })
 .aside('<p>那次寫出的額度 <code>to_write=6144</code> 來自 <code>writeback_chunk_size()</code>：取「裝置寫速的一半」和「髒頁上限的 1/8」較小者，加上 1024 再向下對齊 1024。本次 45325/8 = 5665，得 6144。</p>', { kind: 'deep' })
 .conclude('<b>調寫回行為時，先看是哪個條件成立。</b>全機比例只是其中一個。',
   { proof: '<code>writeback_single_inode: ... age=40 index=6144 to_write=6144 wrote=6144</code>；10 秒後 <code>cachestat</code> 回 <code>dirty=2048</code>，20 秒後 <code>dirty=0</code>。裝置份額的實際值沒有直接量到；上表的份額欄是套下限公式算的。', cite: [PW, 'if (dtc->wb_dirty > dtc->wb_bg_thresh)'] })

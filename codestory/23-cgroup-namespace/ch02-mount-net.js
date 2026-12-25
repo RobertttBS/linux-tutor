@@ -64,16 +64,16 @@ chapter(2)
 
 .section('讓每個網路 stack 實例都有自己的全域狀態', {
   goal: '新的 net namespace 一建好就有 loopback、空的路由表和自己的 sysctl。',
-  problem: '網路 stack 是幾百個 module 拼起來的。每個都有「全域」變數：路由表、連線追蹤、proc 檔案。kernel 不可能在一個函式裡列出所有 module，module 還能動態載入。' })
+  problem: '網路 stack 由很多協定和子系統拼成，有的內建，有的是可載入的 module。每個都有「全域」變數：路由表、連線追蹤、proc 檔案。kernel 不可能在一個函式裡列出全部，何況 module 還能晚一點才載入。' })
 .p('<code>struct net</code> 是一個網路 stack 實例。建立它的 <code>copy_net_ns()</code> 主要就是呼叫 <code>setup_net()</code>，逐一執行<b>註冊過的</b>初始化函式：')
 .code({ file: NET, fn: 'static __net_init int setup_net(struct net *net)', from: 'list_for_each_entry(ops, &pernet_list, list) {', to: 'goto out;',
   focus: { loop: 'list_for_each_entry(ops, &pernet_list, list) {', init: 'error = ops_init(ops, net);', add: 'list_add_tail_rcu(&net->list, &net_namespace_list);', undo: 'ops_undo_list(&pernet_list, ops, &net_exit_list, false);' } })
 .p('子系統用 <code>struct pernet_operations</code> 註冊：')
 .code({ file: NH, fn: 'struct pernet_operations {', from: 'int (*init)(struct net *net);', to: 'const size_t size;', focus: { i: 'int (*init)(struct net *net);', e: 'void (*exit)(struct net *net);', eb: 'void (*exit_batch)(struct list_head *net_exit_list);', id: 'unsigned int * const id;' } })
 .p('給了 <code>id</code> 和 <code>size</code>，<code>ops_init()</code> 會替每個 net 配一塊私有資料，之後用 <code>net_generic(net, id)</code> 取回。子系統不必在 <code>struct net</code> 裡加欄位。註冊時，已經存在的 namespace 也會各補跑一次 <code>init</code>，所以 module 晚載入也沒問題。')
-.p('下圖把 namespace 排成欄、module 排成列。看新建一個 namespace 和晚載入一個 module 各補了哪些格子。')
-.fig({ type: 'tree', id: 'grid', title: '每個 module，在每個網路 namespace 都有一份', alt: '橫向是三個網路 namespace，縱向是四個 module。新建 namespace B 時由上往下補滿一欄，之後載入 ipip 時橫著補滿一列',
-  width: 390, height: 310, legend: '一格是跑一次那個 module 的 init。只畫 4 個有 init 的例子，順序和註冊清單相同。藍色是建 B 時補的，黃色是之後載入 ipip 時補的。',
+.p('下圖把 namespace 排成欄、子系統排成列。看新建一個 namespace 和晚載入一個 module 各補了哪些格子。')
+.fig({ type: 'tree', id: 'grid', title: '每個子系統，在每個網路 namespace 都有一份', alt: '橫向是三個網路 namespace，縱向是四個子系統。新建 namespace B 時由上往下補滿一欄，之後載入 ipip 時橫著補滿一列',
+  width: 390, height: 310, legend: '一格是跑一次那個子系統的 init。只畫 4 個有 init 的例子，順序和註冊清單相同。藍色是建 B 時補的，黃色是之後載入 ipip 時補的。',
   items: { h1: { shape: 'text', x: 150, y: 18, label: '主機', size: 14 }, h2: { shape: 'text', x: 240, y: 18, label: 'A', size: 14 }, h3: { shape: 'text', x: 334, y: 18, label: 'B（新建）', size: 14, tone: 'accent' },
     r1: { shape: 'text', x: 8, y: 60, label: 'netfilter', size: 14, anchor: 'start' }, r2: { shape: 'text', x: 8, y: 118, label: 'IPv4', size: 14, anchor: 'start' }, r3: { shape: 'text', x: 8, y: 176, label: 'loopback', size: 14, anchor: 'start' }, r4: { shape: 'text', x: 8, y: 233, label: 'ipip', size: 14, anchor: 'start', tone: 'warn' }, r5: { shape: 'text', x: 8, y: 251, label: '（晚載入）', size: 14, anchor: 'start', tone: 'warn' },
     a1: { shape: 'box', x: 150, y: 60, w: 62, h: 34, label: 'init' }, a2: { shape: 'box', x: 150, y: 118, w: 62, h: 34, label: 'init' }, a3: { shape: 'box', x: 150, y: 176, w: 62, h: 34, label: 'init' },
@@ -85,7 +85,7 @@ chapter(2)
 .p('補一欄的是 <code>setup_net()</code>，補一列的是 <code>__register_pernet_operations()</code>。兩邊都呼叫 <code>ops_init()</code>，所以誰先誰後，格子最後都會填滿。')
 .fig({ type: 'struct', id: 'pn', name: 'struct net 和私有資料', fields: [
   { id: 'f1', name: 'user_ns', type: 'struct user_namespace *', note: '誰擁有這個網路 stack', cls: 'hot' }, { id: 'f2', name: 'list', type: 'list_head', note: '掛在 net_namespace_list' },
-  { gap: '內建協定的欄位（ipv4、ipv6…）' }, { id: 'f3', name: 'gen', type: 'struct net_generic *', note: 'ptr[id] → 各 module 的私有資料', cls: 'meta' } ] })
+  { gap: '內建協定的欄位（ipv4、ipv6…）' }, { id: 'f3', name: 'gen', type: 'struct net_generic *', note: 'ptr[id] → 各子系統的私有資料', cls: 'meta' } ] })
 .p('給要寫網路 module 的人三條不變量。第一，任何「全域」的表都要想清楚是不是該 per-net。第二，<code>exit</code> 要能在 <code>init</code> 成功後任何時間被呼叫，因為 namespace 隨時會消失。第三，需要 <code>synchronize_rcu()</code> 時用 <code>exit_batch</code>：一批 namespace 只等一次。')
 .conclude('<b>手法：用「註冊 init／exit callback」取代中央清單</b>，新增一種每實例狀態不用改 kernel 結構。', { proof: '<code>ns</code> 項目：子行程的 <code>/proc/net/dev</code> 只有 1 個介面，父行程有 2 個。', cite: [NH, 'using blocking RCU primitives'] })
 
@@ -121,7 +121,7 @@ chapter(2)
 .p('使用者引用歸零時只把 <code>net</code> 放上一條無鎖串列，交給 workqueue。<code>cleanup_net()</code> 一次領走整串：')
 .code({ title: 'cleanup_net()（節錄）', file: NET, fn: 'static void cleanup_net(struct work_struct *work)', from: 'net_kill_list = llist_del_all(&cleanup_list);', to: 'net->is_dying = true;',
   focus: { take: 'net_kill_list = llist_del_all(&cleanup_list);', hide: 'list_del_rcu(&net->list);' } })
-.p('先從全域串列拿掉（沒人能再找到它），再對整批呼叫各 module 的 <code>exit</code>，最後 <code>rcu_barrier()</code> 等掛起的 RCU callback 跑完。')
+.p('先從全域串列拿掉（沒人能再找到它），再對整批呼叫各子系統的 <code>exit</code>，最後 <code>rcu_barrier()</code> 等掛起的 RCU callback 跑完。')
 .aside('<p>寫使用者空間工具或測試時要知道：行程結束不代表它的 veth 已經消失。緊接著用同名建立介面可能撞到舊的。等待的方式是觀察介面真的不見，而不是假設同步。</p>', { kind: 'deep' })
 .conclude('<b>手法：批次延遲回收</b>。先讓物件不可見，再一起付一次昂貴的等待。', { proof: '未確認：用 ftrace 的 <code>function</code> tracer 只追 <code>cleanup_net</code>，建立並結束一批 net namespace，看它在 kworker 上只被呼叫少數幾次。', cite: [NET, 'Atomically snapshot the list of namespaces to cleanup'] })
 

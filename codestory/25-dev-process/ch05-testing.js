@@ -30,7 +30,7 @@ P.chapter({ series, n: 5 })
 .p('我們的三個 case 分別測空、滿、繞回。邊界值是這類環形緩衝區最容易錯的地方。註冊用一個巨集：')
 .code({ file: 'include/kunit/test.h', fn: '#define __kunit_test_suites(unique_array, ...)', end: '__used __section(".kunit_test_suites") = { __VA_ARGS__ }', focus: { s: '__section(".kunit_test_suites")' } })
 .p('<code>kunit_test_suite()</code> 展開後只是把指標放進一個特定的 section。編成 module 時，載入就執行；編進 kernel 時，開機晚期執行。所以新增測試不用改任何中央清單。這和 Ch1 第 3 回的 initcall 表是同一招。')
-.p('把 <code>- 1</code> 拿掉再編、再開機載入：')
+.p('把這個檔裡的 <code>- 1</code> 拿掉再編、再開機載入（在 Mac 上，教材根目錄；看完記得加回去）：')
 .p(pre(`
 $ tools/module.sh apps/ch25-lab b3
 $ tools/vm.sh env MODS=apps/ch25-lab/ch25_ring.ko TEST=apps/ch25-lab/run.sh tools/qemu.sh b3

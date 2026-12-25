@@ -8,7 +8,7 @@ P.chapter({ series, n: 4 })
 .section('讓 PID 1 和 kernel thread 的母體出生', {
   goal: '系統多出兩個 task：之後變成 user init 的 PID 1，和負責生所有 kernel thread 的 kthreadd。',
   problem: '之後的初始化需要會睡眠的流程和很多背景 thread。PID 1 按慣例必須是第一個。可是 PID 1 做初始化時又需要建 kernel thread，而建 thread 的是 kthreadd。兩邊互相依賴。' })
-.p('<code>rest_init()</code> 先建 PID 1，再建 kthreadd，用一個 completion 保證 PID 1 用到 kthreadd 時它已經建好。')
+.p('<code>rest_init()</code> 先建 PID 1，再建 kthreadd，用一個 completion（可以等待的「完成」旗標）保證 PID 1 用到 kthreadd 時它已經建好。')
 .code({ file: MAIN, fn: 'static noinline void __ref __noreturn rest_init(void)', focus: {
     args: { has: '.fn		= kernel_init,', refs: ['c-init'] }, c1: { has: 'pid = kernel_clone(&init_args);', refs: ['c-q1'] },
     pin: 'set_cpus_allowed_ptr(tsk, cpumask_of(smp_processor_id()));', c2: { has: 'pid = kernel_thread(kthreadd, NULL, NULL, CLONE_FS | CLONE_FILES);', refs: ['c-q2'] },

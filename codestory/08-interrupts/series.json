@@ -130,10 +130,10 @@
       "done": "你能解釋 softirq 什麼時候跑、什麼時候改由 ksoftirqd 跑，以及共用資料要用哪個鎖。",
       "predict": {
         "q": "一個 softirq 函式每次跑完又把自己排進去。如果一直在中斷返回時處理，會發生什麼事？kernel 怎麼停下來？",
-        "a": "原本被打斷的程式永遠回不去。kernel 給一個預算（最多 10 輪、2 ms、有人要排程就停），超過就叫醒 ksoftirqd 這個普通的 thread 接手。"
+        "a": "原本被打斷的程式永遠回不去。kernel 給一個預算（做滿 10 輪、時間到、或有人要排程就停），超過就叫醒 ksoftirqd 這個普通的 thread 接手。"
       },
       "status": "written",
-      "minutes": 14,
+      "minutes": 15,
       "conclusions": [
         "手法：用固定的向量加 per-CPU bitmask，登記只要一次 OR，不可能失敗。",
         "softirq 在中斷返回時、開著硬中斷、關著巢狀 softirq 的狀態下執行。",
@@ -152,7 +152,7 @@
         "a": "會立刻再中斷一次，thread 永遠跑不到。所以返回前要在中斷控制器上遮住（mask）這條線，thread 做完才解開。這就是 IRQF_ONESHOT。"
       },
       "status": "written",
-      "minutes": 14,
+      "minutes": 15,
       "conclusions": [
         "threaded IRQ 把中斷處理變成一個有優先權、可被排程、可以睡的 task。",
         "手法：喚醒用「旗標加睡前檢查」，事件可以合併但不會遺失。",
@@ -171,7 +171,7 @@
         "a": "預設一個接一個跑。cmwq 只在唯一在跑的 worker 睡著時才叫下一個。跑太久的 worker 會被標成 CPU intensive，這時才放下一個進來。"
       },
       "status": "written",
-      "minutes": 16,
+      "minutes": 17,
       "conclusions": [
         "workqueue 把「工作」和「執行它的 thread」解耦：thread 按 CPU 共用，數量動態。",
         "PENDING bit 讓重複排入變成無害的 no-op；執行前清掉，事件不遺失。",

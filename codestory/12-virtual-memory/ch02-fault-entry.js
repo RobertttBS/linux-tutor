@@ -89,6 +89,7 @@ P.chapter({ series: C.series, n: 2 })
 .section('讓讀鎖只是一個計數器加一次比較', {
   goal: '讀者上鎖不睡覺；寫者能可靠地趕走讀者。',
   problem: 'VMA 鎖要很便宜，因為每次缺頁都拿。同時第 1 回的寫鎖只是「抄一個序號」，讀者得看得出來，寫者也得等正在讀的人做完。' })
+.p('先記住大方向：寫者先用旗標擋住新讀者，等舊讀者走光，之後改用序號擋人。所以讀者加完計數，還要再比一次序號。')
 .p('讀鎖就是把 <code>vma-&gt;vm_refcnt</code> 加一，加之前和加之後各看一次序號：')
 .code({ file: ML, fn: 'static struct vm_area_struct *vma_start_read(struct mm_struct *mm,', from: 'vma_seq = READ_ONCE(vma->vm_lock_seq);', to: 'return vma;', toNear: 298,
   skip: C.comments(ML, 'vma_seq = READ_ONCE(vma->vm_lock_seq);', 'return vma;', 248), title: 'vma_start_read()（節錄）', focus: {

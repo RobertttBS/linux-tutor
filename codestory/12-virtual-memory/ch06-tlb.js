@@ -47,7 +47,7 @@ P.chapter({ series: C.series, n: 6 })
     { say: 'CPU1 下次換行程之前才清。就算換上的是 D，3 號的舊翻譯也已經不在了。', line: 11, set: { c1: { label: 'CPU1 要換行程', sub: '先清空了 TLB', tone: 'ok' }, m1: { label: '清過了', tone: 'ok' } }, hot: ['c1', 'm1'] } ] })
 .p('任何 CPU 要用到重發的號碼，都得先切換行程，而換世代後第一次切換行程時一定先清 TLB。所以不必打斷正在跑的 CPU。')
 .p('GDB 在反查實驗裡順便讀了五個行程的 <code>context.id</code> 低 16 位元：32、42、44、46、48。父子各有自己的號碼。')
-.aside('<p>B1 開了 <code>CONFIG_UNMAP_KERNEL_AT_EL0</code>（KPTI）。開著時 ASID 成對配發：一個給 user、一個給 kernel，可用數量減半。所以程式裡的失效指令常常有兩條（<code>__tlbi_user</code> 那一條）。</p>', { kind: 'deep' })
+.aside('<p>五個號碼都是偶數，和 KPTI（<code>CONFIG_UNMAP_KERNEL_AT_EL0</code>）有關。啟用 KPTI 時 ASID 成對配發：一個給 user、一個給 kernel，可用數量減半。失效指令也要多發一條（<code>__tlbi_user</code>）。</p><p>B1 只是把 KPTI 編進去，開機時才看 CPU 決定要不要啟用。Cortex-A57 在不受影響的清單上（<code>arch/arm64/kernel/cpufeature.c</code> 的 <code>kpti_safe_list</code>），照程式不會啟用。號碼仍是偶數，是因為 <code>asids_init()</code> 執行時還不知道結果，先按 KPTI 保留了成對的號碼。</p><p>B1 的開機訊息也對得上：<code>ASID allocator initialised with 65536 entries</code>。如果啟用了，數量會減半成 32768，還會多一行 <code>detected: Kernel page table isolation (KPTI)</code>，紀錄裡沒有這一行（<code>apps/ch09-sync/output-b1.txt</code>）。</p>', { kind: 'deep' })
 .conclude('<b>手法：世代號碼加延後清除</b>，讓回收代號不需要同步打斷所有人。', { proof: 'B1 量到 <code>asid_bits=16</code>（<code>ch12-fault-b1</code>），五個行程 ASID 各不相同。', cite: [CTX, 'We\'re out of ASIDs, so increment the global generation count'] })
 
 .section('讓別的 CPU 一起丟掉舊翻譯', {
@@ -80,7 +80,7 @@ P.chapter({ series: C.series, n: 6 })
     { id: 'g-big', cells: ['超過上限', '清整個 ASID', '大範圍'] } ] })
 .p('實際的 <code>ptep_clear_flush()</code> 編出來長這樣（GDB 反組譯，只列 barrier 和失效指令）：')
 .p('<pre>ch12 ptep_clear_flush: dsb ishst\nch12 ptep_clear_flush: tlbi vale1is, x2\nch12 ptep_clear_flush: tlbi vmalle1is\nch12 ptep_clear_flush: dsb ish\nch12 ptep_clear_flush: tlbi vale1is, x2\nch12 ptep_clear_flush: tlbi vale1is, xzr\nch12 ptep_clear_flush: dsb ish</pre>')
-.p('這是靜態反組譯，含沒被走到的分支。<code>vmalle1is</code> 是上面 erratum 的分支，後面幾行是 KPTI 的第二條和 erratum 的重送。')
+.p('這是靜態反組譯，含沒被走到的分支。<code>vmalle1is</code> 是上面 erratum 的分支，後面幾行是 KPTI 的第二條（啟用時才執行）和 erratum 的重送。')
 .aside('<p>範圍指令（<code>rvale1is</code>）需要 FEAT_TLBIRANGE（ARMv8.4）。cortex-a57 沒有，走逐頁那條。</p>', { kind: 'deep' })
 .conclude('<b>手法：給批次操作一個上限（這裡依硬體能力而定），超過就用比較粗但成本固定的做法。</b>', { proof: '<code>ptep_clear_flush</code> 反組譯裡有 <code>dsb ishst</code>、<code>tlbi vale1is</code>、<code>dsb ish</code>（<code>ch12-tlbi-b1</code>）。', cite: [T, 'MAX_DVM_OPS', 416] })
 

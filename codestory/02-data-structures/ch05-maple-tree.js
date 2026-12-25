@@ -71,7 +71,8 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
 .section('讓缺頁不搶整個位址空間的鎖', {
   goal: '多條 thread 同時缺頁，只鎖各自的 VMA。',
   problem: '<code>mmap_lock</code> 是整個 <code>mm</code> 一把。讀鎖雖然能共享，計數仍要在多核之間搬 cache line，而且一個 <code>mmap()</code> 的寫鎖會擋住所有 fault。' })
-.p('arm64 的 fault handler 先試不拿 <code>mmap_lock</code> 的路徑：')
+.p('使用者程式自己觸發缺頁時，arm64 的 fault handler 先試不拿 <code>mmap_lock</code> 的路徑。kernel 在 <code>copy_to_user()</code> 裡觸發的缺頁不試，直接拿 <code>mmap_lock</code>。先試的路徑是這個函式：',
+  { cite: ['arch/arm64/mm/fault.c', 'if (!(mm_flags & FAULT_FLAG_USER))'] })
 .code({ file: 'mm/mmap_lock.c', fn: 'struct vm_area_struct *lock_vma_under_rcu(struct mm_struct *mm,', from: 'retry:', to: 'vma = vma_start_read(mm, vma);',
   focus: { rcu: 'rcu_read_lock();', walk: 'vma = mas_walk(&mas);', lk: 'vma = vma_start_read(mm, vma);' } })
 .p('RCU 下走樹，找到 VMA 後鎖它自己。鎖到之後再檢查位址還在範圍內，因為中間 VMA 可能被改過：')
