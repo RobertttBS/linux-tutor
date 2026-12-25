@@ -55,7 +55,7 @@ const off = a => ({ 'F+0': 0, 'F+4': 1, 'F+8': 2 })[a];
 const snap = (hl = {}) => ({
   map: { active: hl.active || [], focus: hl.focus || [], values: {
     'text.i0': text['F+0'], 'text.i1': text['F+4'], 'slot.s0': slot[0], 'slot.s1': slot[1],
-    'cpu.pc': cpu.pc, 'cpu.daif': cpu.daif, 'kcb.cur': kcb.cur, 'kcb.st': kcb.status, 'kcb.saved': kcb.saved, exc: exc.v, user: user.v } },
+    'cpu.pc': cpu.pc, 'cpu.daif': cpu.daif, 'cpu.fpc': regs.pc, 'cpu.fdaif': regs.daif, 'kcb.cur': kcb.cur, 'kcb.st': kcb.status, 'kcb.saved': kcb.saved, exc: exc.v, user: user.v } },
   mem: { cols: ['+0', '+4', '+8'], rows: [
     { h: 'F（函式）', c: ['F+0', 'F+4', 'F+8'].map(a => [text[a], a === cpu.pc ? 'moved' : (text[a] === BRK ? 'need' : 'home')]) },
     { h: 'S（slot）', c: [[slot[0], cpu.pc === 'S+0' ? 'moved' : 'home'], [slot[1], cpu.pc === 'S+4' ? 'moved' : 'home'], null] } ] },
@@ -68,9 +68,9 @@ const eret = () => { cpu.pc = regs.pc; cpu.daif = regs.daif; regs.pc = '—'; re
 
 T.phase('① 註冊');
 slot[0] = p.opcode;
-st('copy', 0, '搬原指令', '先把原本那條指令抄到旁邊。', '<code>arch_prepare_ss_slot()</code> 把 <code>p-&gt;opcode</code> 寫進 slot 的第 0 格。slot 在另一頁可執行記憶體。', { active: ['fill'], focus: ['slot.s0'] });
+st('copy', 0, '搬原指令', '先把原本那條指令抄到旁邊。', '<code>arch_prepare_ss_slot()</code> 把 <code>p-&gt;opcode</code> 寫進 slot 的 +0。slot 在另一頁可執行記憶體。', { active: ['fill'], focus: ['slot.s0'] });
 slot[1] = SSBRK;
-st('copy2', 0, '接第二個斷點', '抄好的指令後面放一個回程用的斷點。', '第 1 格寫 <code>brk #0x6</code>。執行完原指令一定會撞到它。', { active: ['fill'], focus: ['slot.s1'] });
+st('copy2', 0, '接第二個斷點', '抄好的指令後面放一個回程用的斷點。', 'slot 的 +4 寫 <code>brk #0x6</code>。執行完原指令一定會撞到它。', { active: ['fill'], focus: ['slot.s1'] });
 text['F+0'] = BRK;
 st('armw', 0, '裝斷點', '最後才把原地的指令換成斷點。', '<code>arch_arm_kprobe()</code> 把 <code>F+0</code> 換成 <code>brk #0x4</code>。slot 必須先準備好，因為換上去的瞬間就可能有 CPU 撞到。', { active: ['patch'], focus: ['text.i0'] }, { cite: [K, '*before* the kprobe BRK is written'] });
 
@@ -78,7 +78,7 @@ T.phase('② 第一次例外');
 cpu.pc = 'F+0';
 st('take', 1, '撞到斷點', '某顆處理器跑到那個位置。', 'CPU 執行到 <code>F+0</code>，取到的是 <code>brk #0x4</code>，不是原指令。', { active: ['fetch'], focus: ['cpu.pc', 'text.i0'] }, { exec: 'model' });
 take(); exc.v = 'EC=BRK64';
-st('entry', 2, '進例外', '處理器停下來，把現場存起來再進 kernel 的處理程式。', '硬體把 pc、PSTATE 存起來，遮掉中斷。<code>el1_brk64()</code> 呼叫 <code>do_el1_brk64()</code>。例外框的 pc 指向 <code>brk</code> 本身。', { active: ['trap'], focus: ['exc'] }, { exec: 'model' });
+st('entry', 2, '進例外', '處理器停下來，把現場存起來再進 kernel 的處理程式。', '硬體把 pc、PSTATE 存起來，遮掉中斷。<code>el1_brk64()</code> 呼叫 <code>do_el1_brk64()</code>。例外框的 pc 指向 <code>brk</code> 本身。', { active: ['trap'], focus: ['exc', 'cpu.fpc', 'cpu.fdaif'] }, { exec: 'model' });
 exc.v = '編號 0x4 → kprobe';
 st('disp', 2, '依編號分派', '斷點指令帶一個編號，處理程式靠它知道是誰放的。', '<code>esr_brk_comment(esr)</code> 取出 <code>brk</code> 的立即數：0x4 交給 <code>kprobe_brk_handler()</code>。BUG、KASAN、kgdb 用別的編號。', { focus: ['exc'] });
 st('find', 2, '查探針', '用出事的位址查出是哪一根探針。', '<code>get_kprobe(F+0)</code> 在 hash 表裡找到 <code>p</code>。', { focus: ['exc', 'text.i0'] });
@@ -88,10 +88,10 @@ user.v = 'pre_handler(regs)';
 st('pre', 2, '跑你的程式', '這時呼叫使用者掛的函式，它看得到當時的暫存器。', '<code>p-&gt;pre_handler(p, regs)</code>。回傳 0 表示照常執行原指令。跑在例外裡，不可睡眠。', { active: ['call'], focus: ['user'] },
   { ask: '這時 regs 裡的 pc 是哪個位址？', answer: '<code>F+0</code>，也就是探點本身（看例外框 pc 那一列），不是 slot。' });
 kcb.status = 'HIT_SS'; kcb.saved = regs.daif; regs.daif = '全遮';
-st('mask', 2, '遮中斷', '原指令要在別處執行，這段時間不能被打斷。', '<code>saved_irqflag</code> 記下原本的 DAIF（開），再把<b>例外框</b>裡的 DAIF 全部設起來。返回後中斷仍然是遮住的。', { active: ['state'], focus: ['kcb.saved', 'cpu.daif'] },
+st('mask', 2, '遮中斷', '原指令要在別處執行，這段時間不能被打斷。', '<code>saved_irqflag</code> 記下原本的 DAIF（開），再把<b>例外框</b>裡的 DAIF 全部設起來。返回後中斷仍然是遮住的。', { active: ['state', 'setpc'], focus: ['kcb.saved', 'cpu.fdaif'] },
   { cite: [K, 'Mask all of DAIF while executing the instruction out-of-line'] });
 regs.pc = 'S+0';
-st('setpc', 2, '改返回位址', '改掉「回去哪裡」，不是回原地，是去旁邊那份。', '<code>instruction_pointer_set(regs, slot)</code>。只改記憶體裡的例外框，例外返回時才生效。', { active: ['setpc'], focus: ['cpu.pc'] });
+st('setpc', 2, '改返回位址', '改掉「回去哪裡」，不是回原地，是去旁邊那份。', '<code>instruction_pointer_set(regs, slot)</code>。只改記憶體裡的例外框，例外返回時才生效。', { active: ['setpc'], focus: ['cpu.fpc'] });
 
 T.phase('③ 在 slot 執行');
 eret(); exc.v = '—'; user.v = '—';
@@ -102,11 +102,11 @@ st('take', 1, '撞到第二個斷點', '原指令做完，馬上撞到放在後�
 
 T.phase('④ 第二次例外與返回');
 take(); exc.v = '編號 0x6';
-st('chk', 3, '確認是自己的', '第二次例外先確認這個斷點真的是剛才那份放的。', '<code>kprobe_ss_brk_handler()</code> 檢查三件事：有 current、狀態是 <code>HIT_SS</code>、pc 等於 <code>&amp;xol_insn[1]</code>（<code>S+4</code>）。', { active: ['trap'], focus: ['exc', 'cpu.pc'] });
+st('chk', 3, '確認是自己的', '第二次例外先確認這個斷點真的是剛才那份放的。', '<code>kprobe_ss_brk_handler()</code> 檢查三件事：有 current、狀態是 <code>HIT_SS</code>、pc 等於 <code>&amp;xol_insn[1]</code>（<code>S+4</code>）。', { active: ['trap'], focus: ['exc', 'cpu.fpc'] });
 regs.daif = kcb.saved;
-st('rest', 3, '還原中斷遮罩', '把剛才記下的中斷狀態放回去。', '例外框的 DAIF 還原成 <code>saved_irqflag</code>。', { focus: ['kcb.saved', 'cpu.daif'] });
+st('rest', 3, '還原中斷遮罩', '把剛才記下的中斷狀態放回去。', '例外框的 DAIF 還原成 <code>saved_irqflag</code>。', { active: ['setpc'], focus: ['kcb.saved', 'cpu.fdaif'] });
 regs.pc = p.xol_restore;
-st('back', 3, '指回下一條', '把返回位址指到原函式的下一條指令。', '<code>xol_restore</code> 是註冊時算好的 <code>p-&gt;addr + 4</code>。', { active: ['setpc'], focus: ['cpu.pc'] }, { cite: [K, 'p->ainsn.xol_restore = (unsigned long) p->addr +'] });
+st('back', 3, '指回下一條', '把返回位址指到原函式的下一條指令。', '<code>xol_restore</code> 是註冊時算好的 <code>p-&gt;addr + 4</code>。', { active: ['setpc'], focus: ['cpu.fpc'] }, { cite: [K, 'p->ainsn.xol_restore = (unsigned long) p->addr +'] });
 kcb.status = 'HIT_SSDONE'; user.v = 'post_handler(regs)';
 st('posth', 3, '跑後置函式', '原指令已經執行過，這時可以看它造成的結果。', '狀態改成 <code>KPROBE_HIT_SSDONE</code>，呼叫 <code>post_handler</code>。此時例外框的 pc 已是 <code>F+4</code>。', { active: ['call'], focus: ['user'] });
 kcb.cur = 'NULL'; user.v = '—';
