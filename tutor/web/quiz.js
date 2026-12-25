@@ -1,0 +1,142 @@
+// 公開頁的選擇題。沒有 AI、沒有金鑰，也不送出任何資料。
+// 只有網址是 localhost 時，才會去問本機服務要不要顯示語音家教。
+(function () {
+'use strict';
+const bank = window.TUTOR_BANK;
+if (!bank) return;
+const ROOT = (document.currentScript && document.currentScript.dataset.root) || '../../';
+const KEYS = ['A', 'B', 'C', 'D'];
+const STORE = 'tutor:' + bank.id;
+const P = window.TutorProgress;
+
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const fmt = s => esc(s).replace(/`([^`]+)`/g, '<code>$1</code>');
+const node = html => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild; };
+
+let saved = {};
+try { saved = JSON.parse(localStorage.getItem(STORE)) || {}; } catch (e) { saved = {}; }
+const save = () => { try { localStorage.setItem(STORE, JSON.stringify(saved)); } catch (e) { /* 無痕模式存不了，照常作答 */ } };
+// 題目改過之後，舊的選擇不一定對得上，忽略不合理的值
+const pickOf = q => { const i = saved[q.id]; return Number.isInteger(i) && i >= 0 && i < q.options.length ? i : null; };
+
+function questionBox(q, { cls, head, note, onPick }) {
+  const box = node(`<div class="tq ${cls}" id="q-${esc(q.id)}" role="group" aria-labelledby="t-${esc(q.id)}">
+    <div class="tq-h"><b>${esc(head)}</b><span>${esc(note)}</span></div>
+    <p class="tq-q" id="t-${esc(q.id)}">${fmt(q.q)}</p>
+    <div class="tq-opts">${q.options.map((o, i) => `<button type="button" class="tq-opt" data-i="${i}"><span class="k">${KEYS[i]}</span><span>${fmt(o.text)}</span></button>`).join('')}</div>
+    <div class="tq-out" aria-live="polite"></div></div>`);
+  box.querySelectorAll('.tq-opt').forEach(b => b.addEventListener('click', () => onPick(+b.dataset.i)));
+  return box;
+}
+const lock = (box, i, cls) => box.querySelectorAll('.tq-opt').forEach((b, k) => { b.disabled = true; if (k === i) { b.classList.add(cls); b.setAttribute('aria-pressed', 'true'); } });
+const out = box => box.querySelector('.tq-out');
+
+function statusOf(s) {
+  const [a, b] = s.confirm;
+  const right = q => { const i = pickOf(q); return i == null ? null : !!q.options[i].correct; };
+  if (right(a) === null) return 'open';
+  if (right(a) || right(b)) return 'pass';
+  return right(b) === null ? 'open' : 'review';
+}
+
+// 答完一節的確認題，自動標成學過或待複習
+const mark = s => { const st = statusOf(s); if (st !== 'open') P.set(bank.id, s.n, st === 'pass' ? 'passed' : 'review', 'quiz'); };
+
+/** 每一節最後的進度標記：自動更新，也可以自己改 */
+function progressBox(s) {
+  const box = node(`<div class="tp" role="group" aria-label="第 ${s.n} 節的學習進度"><span class="tp-l">這一節</span>${['open', 'review', 'passed'].map(k => `<button type="button" data-k="${k}">${P.NAME[k]}</button>`).join('')}<span class="tp-err" role="status"></span></div>`);
+  box.querySelectorAll('button').forEach(b => b.addEventListener('click', () => { P.error = ''; P.set(bank.id, s.n, b.dataset.k, 'manual'); }));
+  const draw = () => {
+    const now = P.status(bank.id, s.n);
+    box.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.k === now)));
+    box.querySelector('.tp-err').textContent = P.error;
+  };
+  P.onChange(draw); draw();
+  return box;
+}
+
+function build(s, sec, next) {
+  // 1. 探底：放在標題後面、「目標／問題」前面
+  const p = s.probe;
+  const probe = questionBox(p, { cls: 'probe', head: '先想一想', note: '不計分，選最接近你想法的', onPick: i => { saved[p.id] = i; save(); showProbe(i); } });
+  function showProbe(i) {
+    const o = p.options[i];
+    lock(probe, i, 'pick');
+    out(probe).innerHTML = `<div class="tq-fb"><p>${fmt(o.reply)}</p></div>${o.level === 'solid' ? `<a class="tq-btn" href="#q-${esc(s.confirm[0].id)}">已經懂了，直接做確認題</a>` : ''}`;
+  }
+  sec.querySelector('h2').after(probe);
+  if (pickOf(p) != null) showProbe(pickOf(p));
+
+  // 2. 確認：放在小節最後
+  const [q1, q2] = s.confirm;
+  const more = `<details class="tq-more"><summary>再想深一點：${fmt(s.deeper.q)}</summary><p>${fmt(s.deeper.a)}</p></details>`;
+  const go = next ? `<a class="tq-btn main" href="#s${next.n}">下一節：${esc(next.title)}</a>` : `<a class="tq-btn main" href="#recap">看本回小結</a>`;
+  const good = o => `<div class="tq-fb ok"><p><b>答對了。</b>${fmt(o.why)}</p></div>${more}${go}`;
+  const wrong = o => `<p><b>還差一點。</b>這個選項常見的想法是：${fmt(o.misconception)}。</p><p>${fmt(o.why)}</p>`;
+
+  const box1 = questionBox(q1, { cls: 'confirm', head: '確認一下', note: '學到這裡，試試看', onPick: i => { saved[q1.id] = i; save(); show1(i, true); mark(s); } });
+  sec.append(box1, progressBox(s));
+  let box2 = null;
+  function second(focus) {
+    if (box2) return;
+    box2 = questionBox(q2, { cls: 'confirm', head: '換一題', note: '同一個觀念，不同情境', onPick: i => { saved[q2.id] = i; save(); show2(i); mark(s); } });
+    box1.after(box2);
+    if (focus) { box2.scrollIntoView({ behavior: 'smooth', block: 'center' }); box2.querySelector('.tq-opt').focus({ preventScroll: true }); }
+  }
+  function show1(i) {
+    const o = q1.options[i];
+    lock(box1, i, o.correct ? 'ok' : 'no');
+    if (o.correct) { out(box1).innerHTML = good(o); return; }
+    out(box1).innerHTML = `<div class="tq-fb no">${wrong(o)}</div><div class="tq-fb"><p><b>換個角度看：</b>${fmt(s.reteach)}</p></div><button type="button" class="tq-btn main">換一題再試</button>`;
+    out(box1).querySelector('button').addEventListener('click', ev => { ev.currentTarget.hidden = true; second(true); });
+  }
+  function show2(i) {
+    const o = q2.options[i], r = q2.options.findIndex(x => x.correct);
+    lock(box2, i, o.correct ? 'ok' : 'no');
+    if (o.correct) { out(box2).innerHTML = good(o); return; }
+    box2.querySelectorAll('.tq-opt')[r].classList.add('ok');
+    out(box2).innerHTML = `<div class="tq-fb no">${wrong(o)}</div><div class="tq-fb"><p><b>答案是 ${KEYS[r]}。</b>${fmt(q2.options[r].why)}</p></div><a class="tq-btn" href="#s${s.n}">回到本節開頭再看一次</a> ${go}`;
+  }
+  if (pickOf(q1) != null) {
+    show1(pickOf(q1));
+    if (pickOf(q2) != null && !q1.options[pickOf(q1)].correct) { second(false); out(box1).querySelector('button').hidden = true; show2(pickOf(q2)); }
+  }
+}
+
+function summary() {
+  const st = active.map(({ s }) => P.status(bank.id, s.n));
+  active.forEach(({ s }, k) => document.querySelectorAll(`nav.toc a[data-s="${s.n}"]`).forEach(a => {
+    a.querySelector('.tq-mark')?.remove();
+    a.append(node(`<span class="tq-mark ${{ passed: 'ok', review: 're', open: '' }[st[k]]}">${P.NAME[st[k]]}</span>`));
+  }));
+  const recap = document.querySelector('#recap');
+  if (!recap) return;
+  recap.querySelector('.tq-sum')?.remove();
+  const pass = st.filter(x => x === 'passed').length;
+  const list = k => active.filter((_, i) => st[i] === k).map(({ s }) => `<a href="#q-${esc(s.confirm[0].id)}">${s.n}. ${esc(s.title)}</a>`).join('、');
+  const el = node(`<div class="tq-sum"><p><b>${pass} / ${st.length} 節學過</b></p>${st.includes('review') ? `<p>待複習：${list('review')}</p>` : ''}${st.includes('open') ? `<p>沒學過：${list('open')}</p>` : ''}<p><a class="tq-btn" href="${ROOT}codestory/index.html">看全書進度</a> <button type="button" class="tq-btn">清除這一回的作答</button></p></div>`);
+  el.querySelector('button').addEventListener('click', () => { saved = {}; save(); P.clearQuiz(bank.id).then(() => location.reload()); });
+  recap.append(el);
+}
+
+// 標題對不上，代表頁面重建後題庫沒跟上。那一節就不放題目，避免問錯。
+const active = [];
+for (const s of bank.sections) {
+  const sec = document.getElementById('s' + s.n);
+  const title = sec && sec.querySelector('h2 span:last-child');
+  if (!title || title.textContent !== s.title) { console.warn(`題庫和頁面對不上，略過第 ${s.n} 節`); continue; }
+  active.push({ s, sec });
+}
+active.forEach(({ s, sec }, i) => build(s, sec, active[i + 1] && active[i + 1].s));
+if (active.length) { summary(); P.onChange(summary); }
+
+// 語音家教只在自己電腦上：公開網站的網址不是 localhost，這一段完全不會執行
+if (['localhost', '127.0.0.1'].includes(location.hostname)) {
+  fetch('/api/tutor/status').then(r => (r.ok ? r.json() : null)).then(st => {
+    if (!st || !st.tutor) return;
+    window.TUTOR_LOCAL = { status: st, bank: bank.id, sections: bank.sections.map(s => ({ n: s.n, title: s.title })), fmt, KEYS };
+    const m = document.createElement('script'); m.type = 'module'; m.src = ROOT + 'tutor/web/voice.mjs';
+    document.body.append(m);
+  }).catch(() => {});
+}
+})();

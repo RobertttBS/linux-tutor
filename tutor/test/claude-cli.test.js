@@ -1,0 +1,216 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const http = require('http');
+const { spawn } = require('child_process');
+const { createServer } = require('../server');
+const { loadBank } = require('../lib/bank');
+const { loadPage } = require('../lib/page');
+
+const CLI = path.resolve(__dirname, '..', 'claude.js');
+const BANK = '05-sched/05-mq-best';
+const bank = loadBank(BANK);
+const page = loadPage(bank.page);
+
+function runCli(port, args) {
+  return new Promise((resolve, reject) => {
+    const child = spawn(process.execPath, [CLI, ...args], {
+      env: { ...process.env, TUTOR_PORT: String(port) },
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
+    let stdout = '', stderr = '';
+    child.stdout.setEncoding('utf8').on('data', d => { stdout += d; });
+    child.stderr.setEncoding('utf8').on('data', d => { stderr += d; });
+    child.on('error', reject);
+    child.on('close', code => resolve({ code, stdout, stderr }));
+  });
+}
+
+function startCli(port, args) {
+  const child = spawn(process.execPath, [CLI, ...args], {
+    env: { ...process.env, TUTOR_PORT: String(port) },
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  let stdout = '', stderr = '';
+  child.stdout.setEncoding('utf8').on('data', d => { stdout += d; });
+  child.stderr.setEncoding('utf8').on('data', d => { stderr += d; });
+  const done = new Promise((resolve, reject) => {
+    child.on('error', reject);
+    child.on('close', code => resolve({ code, stdout, stderr }));
+  });
+  return { child, done };
+}
+
+async function rig(t) {
+  const notesDir = fs.mkdtempSync(path.join(os.tmpdir(), 'tutor-cli-'));
+  const cfg = { key: '', model: 'gemini-live-1', lang: 'zh-Hant', voice: '', notesDir, apiVersion: 'v1beta', httpBase: 'http://127.0.0.1:0', wsBase: 'ws://127.0.0.1:0' };
+  const server = createServer(cfg);
+  await new Promise(r => server.listen(0, '127.0.0.1', r));
+  const port = server.address().port;
+  const base = `http://127.0.0.1:${port}`;
+  const api = async (name, body) => {
+    const r = await fetch(`${base}/api/tutor/${name}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+    const j = await r.json();
+    assert.equal(r.ok, true, JSON.stringify(j));
+    return j;
+  };
+  t.after(() => {
+    server.closeAllConnections();
+    server.close();
+    fs.rmSync(notesDir, { recursive: true, force: true });
+  });
+  return { port, base, notesDir, api };
+}
+
+test('舊版服務（status 沒有 remote>=4）會顯示升級訊息並 exit 1', async t => {
+  const old = http.createServer((req, res) => {
+    res.writeHead(200, { 'content-type': 'application/json' });
+    res.end(JSON.stringify({ tutor: true, hasKey: false, model: 'm', mock: false, remote: 3 }));
+  });
+  await new Promise(r => old.listen(0, '127.0.0.1', r));
+  t.after(() => { old.closeAllConnections(); old.close(); });
+  const r = await runCli(old.address().port, ['start']);
+  assert.equal(r.code, 1);
+  assert.match(r.stderr, /舊版/);
+  assert.match(r.stderr, /重新啟動/);
+});
+
+test('claude.js 全流程：start/接續/--new、wait 等點選、goto 取消 wait、answer 片段校驗、point 多處、end 存筆記', async t => {
+  const r = await rig(t);
+
+  // 還沒 start 時 status exit 1
+  const noLesson = await runCli(r.port, ['status']);
+  assert.equal(noLesson.code, 1);
+  assert.match(noLesson.stderr, /start/);
+
+  // 未知旗標報錯
+  const badFlag = await runCli(r.port, ['start', '--bogus']);
+  assert.equal(badFlag.code, 1);
+  assert.match(badFlag.stderr, /未知旗標/);
+
+  // 1. start 開課並自動標示
+  const s1 = await runCli(r.port, ['start', '5-5']);
+  assert.equal(s1.code, 0, s1.stderr);
+  assert.match(s1.stdout, /課堂 ID：([0-9a-f-]+)/);
+  const id1 = s1.stdout.match(/課堂 ID：([0-9a-f-]+)/)[1];
+
+  // 2. ask probe + wait 等到點選才結束
+  const ask1 = await runCli(r.port, ['ask', 'probe']);
+  assert.equal(ask1.code, 0, ask1.stderr);
+  assert.match(ask1.stdout, /run_in_background/);
+  const q1id = ask1.stdout.match(/\[probe\] (\S+)/)[1];
+
+  const waiter1 = startCli(r.port, ['wait']);
+  await new Promise(ok => setTimeout(ok, 150));
+  await r.api('answer', { id: id1, question_id: q1id, choice: 'B' });
+  const w1 = await waiter1.done;
+  assert.equal(w1.code, 0, w1.stderr);
+  const w1Json = JSON.parse(w1.stdout);
+  assert.equal(w1Json.choice, 'B');
+  assert.equal(w1Json.source, 'click');
+  assert.equal(w1Json.already_delivered, undefined);
+  // 作答後已標好第一題確認題的依據，並附上那一題
+  assert.ok(w1Json.pointed.length >= 1 && w1Json.pointed.length <= 3);
+  assert.match(w1Json.next_step, /已經標好/);
+  assert.equal(w1Json.next_question.question_id, bank.sections[0].confirm[0].id);
+  const again = await runCli(r.port, ['wait']);
+  assert.equal(JSON.parse(again.stdout).already_delivered, true);
+  assert.equal(JSON.parse(again.stdout).next_step, undefined);
+
+  // 3. ask confirm + answer 片段不符不送出、對得上才送出
+  const askC1 = await runCli(r.port, ['ask', 'confirm']);
+  assert.equal(askC1.code, 0, askC1.stderr);
+  const badAns = await runCli(r.port, ['answer', 'A', '完全對不上的字']);
+  assert.equal(badAns.code, 1);
+  assert.match(badAns.stderr, /A\./);
+
+  const shortAns = await runCli(r.port, ['answer', 'A', 'a']);
+  assert.equal(shortAns.code, 1);
+
+  // answer unsure 不需要片段
+  const unsureAns = await runCli(r.port, ['answer', 'unsure']);
+  assert.equal(unsureAns.code, 0, unsureAns.stderr);
+  assert.equal(JSON.parse(unsureAns.stdout).choice, null);
+
+  // 第二題確認題用正確片段送出
+  const askC2 = await runCli(r.port, ['ask', 'confirm']);
+  assert.equal(askC2.code, 0, askC2.stderr);
+  const c2 = bank.sections[0].confirm[1];
+  const rightIdx = c2.options.findIndex(o => o.correct);
+  const rightKey = 'ABCD'[rightIdx];
+  const frag = c2.options[rightIdx].text.replace(/`/g, '').replace(/\s+/g, '').slice(0, 4);
+  const goodAns = await runCli(r.port, ['answer', rightKey, frag]);
+  assert.equal(goodAns.code, 0, goodAns.stderr);
+  assert.equal(JSON.parse(goodAns.stdout).correct, true);
+
+  // 4. goto 第 2 節後，point 多處與舊空格寫法
+  const g2 = await runCli(r.port, ['goto', '2']);
+  assert.equal(g2.code, 0, g2.stderr);
+  const sec2 = page.sections[1];
+  const codeIdx = sec2.blocks.findIndex(b => b.type === 'code');
+  const nums = sec2.blocks[codeIdx].lines.filter(l => !l.gap).map(l => l.n);
+  const figIdx = sec2.blocks.findIndex(b => b.type === 'fig');
+  const mp = await runCli(r.port, ['point', `${codeIdx + 1}:${nums[0]}-${nums[1]}`, `${figIdx + 1}`]);
+  assert.equal(mp.code, 0, mp.stderr);
+  assert.match(mp.stdout, /①.*②/);
+
+  const oldPt = await runCli(r.port, ['point', '3', '65', '70']);
+  assert.equal(oldPt.code, 1);
+  assert.match(oldPt.stderr, /用法：/);
+
+  // 5. goto 後 wait 自動結束，且課堂 ID 不變
+  const ask2 = await runCli(r.port, ['ask', 'probe']);
+  assert.equal(ask2.code, 0, ask2.stderr);
+  const waiter2 = startCli(r.port, ['wait']);
+  await new Promise(ok => setTimeout(ok, 150));
+  const g3 = await runCli(r.port, ['goto', '3']);
+  assert.equal(g3.code, 0, g3.stderr);
+  const w2 = await waiter2.done;
+  assert.equal(w2.code, 0, w2.stderr);
+  assert.equal(JSON.parse(w2.stdout).cancelled, true);
+
+  const stAfterGoto = await runCli(r.port, ['status']);
+  assert.equal(stAfterGoto.code, 0, stAfterGoto.stderr);
+  assert.ok(stAfterGoto.stdout.includes(id1));
+  assert.match(stAfterGoto.stdout, /目前：第 3 節/);
+
+  // 6. 第 3 節作答後，start 接續會保留 id1 並顯示等待中題目
+  const ask3 = await runCli(r.port, ['ask', 'probe']);
+  assert.equal(ask3.code, 0, ask3.stderr);
+  const resume = await runCli(r.port, ['start']);
+  assert.equal(resume.code, 0, resume.stderr);
+  assert.match(resume.stdout, /接續/);
+  assert.ok(resume.stdout.includes(id1));
+  assert.match(resume.stdout, /等待中的題目/);
+
+  const ans3 = await runCli(r.port, ['answer', 'unsure']);
+  assert.equal(ans3.code, 0, ans3.stderr);
+
+  // 7. end 存出一份包含前後節（第 1、3 節）作答的筆記
+  const end1 = await runCli(r.port, ['end', '--summary', '測試摘要', '--takeaway', '重點一']);
+  assert.equal(end1.code, 0, end1.stderr);
+  assert.match(end1.stdout, /筆記已存：(.+\.md)/);
+  const file1 = end1.stdout.match(/筆記已存：(.+?\.md)/)[1];
+  const note1 = fs.readFileSync(path.join(r.notesDir, file1), 'utf8');
+  assert.match(note1, /## 1\./);
+  assert.match(note1, /## 3\./);
+  assert.match(note1, /測試摘要/);
+  assert.match(note1, /重點一/);
+
+  // 8. start --new 開新課堂 ID（舊課堂已有紀錄會先存筆記）
+  const s2 = await runCli(r.port, ['start', '5-5', '2', '--new']);
+  assert.equal(s2.code, 0, s2.stderr);
+  const id2 = s2.stdout.match(/課堂 ID：([0-9a-f-]+)/)[1];
+  assert.notEqual(id2, id1);
+
+  await runCli(r.port, ['ask', 'probe']);
+  const s3 = await runCli(r.port, ['start', '--new']);
+  assert.equal(s3.code, 0, s3.stderr);
+  const id3 = s3.stdout.match(/課堂 ID：([0-9a-f-]+)/)[1];
+  assert.notEqual(id3, id2);
+  const noteFiles = fs.readdirSync(r.notesDir).filter(f => f.endsWith('.md'));
+  assert.equal(noteFiles.length, 2);
+});

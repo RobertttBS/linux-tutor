@@ -1,0 +1,246 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const http = require('http');
+const { createServer } = require('../server');
+const { startMock } = require('../mock/live');
+const { loadBank, listBanks } = require('../lib/bank');
+
+const BANK = '05-sched/05-mq-best', bank = loadBank(BANK);
+const KEY = 'secret-test-key';
+
+async function rig(t, opts = {}) {
+  const mock = await startMock(opts);
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tutor-'));
+  const cfg = { key: KEY, model: 'gemini-live-1', lang: 'zh-Hant', voice: '', notesDir: dir, apiVersion: 'v1beta', httpBase: mock.httpBase, wsBase: mock.wsBase, ...opts.cfg };
+  const server = createServer(cfg);
+  await new Promise(r => server.listen(0, '127.0.0.1', r));
+  const base = `http://127.0.0.1:${server.address().port}`;
+  const { LiveClient } = await import('../web/live-client.mjs');
+  const ev = [], waiters = [];
+  const on = (type, data) => { ev.push({ type, data }); for (const w of [...waiters]) if (w.f(type, data)) { waiters.splice(waiters.indexOf(w), 1); w.r(data); } };
+  const until = (f, what = '') => new Promise((r, j) => { waiters.push({ f, r }); setTimeout(() => j(new Error('等不到 ' + what + '：' + JSON.stringify(ev.slice(-4)))), 4000).unref(); });
+  const seen = [];
+  const api = async (name, body) => {
+    const r = await fetch(`${base}/api/tutor/${name}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+    const text = await r.text(); seen.push(text); const j = JSON.parse(text);
+    if (!r.ok) throw new Error(j.error); return j;
+  };
+  const speaker = { played: 0, cleared: 0, play() { this.played++; }, clear() { this.cleared++; }, drained: async () => {}, playing() { return !!this.busy; } };
+  const mic = { on: false, start(cb) { this.on = true; this.cb = cb; }, stop() { this.on = false; } };
+  const client = new LiveClient({ api, speaker, mic, on, retryMs: 5, ...opts.client });
+  t.after(() => { client.drop(); server.closeAllConnections(); server.close(); mock.close(); });
+  return { mock, client, until, ev, dir, base, seen, speaker, mic, api };
+}
+// 電腦忙的時候固定等幾十毫秒不夠，改成等到條件成立
+const waitFor = async f => { for (let i = 0; i < 200 && !f(); i++) await new Promise(x => setTimeout(x, 20)); };
+const pickFor = (q, ok) => { const c = bank.sections.flatMap(s => s.confirm).find(x => x.id === q.question_id); return 'ABCD'[c.options.findIndex(o => !!o.correct === ok)]; };
+const isQ = (kind, n) => (t, d) => t === 'question' && d.kind === kind && d.question_id.startsWith(`s${n}-`);
+
+test('走完四節：每節新連線、只帶當節教材、存下筆記、金鑰不外流', async t => {
+  const r = await rig(t);
+  let next = r.until(isQ('probe', 1), 's1 探底');
+  await r.client.start({ bank: BANK, section: 1 });
+  for (let n = 1; n <= 4; n++) {
+    let q = await next;
+    let p = r.until(isQ('confirm', n), `s${n} 確認`);
+    if (n % 2) await r.client.pick(q.question_id, 'B'); else r.client.type('B');
+    q = await p;
+    if (n === 2) { p = r.until((t, d) => isQ('confirm', 2)(t, d) && d.question_id !== q.question_id, '換題'); await r.client.pick(q.question_id, pickFor(q, false)); q = await p; }
+    next = n < 4 ? r.until(isQ('probe', n + 1), `s${n + 1} 探底`) : r.until(t => t === 'ended', '結束');
+    if (n % 2) await r.client.pick(q.question_id, pickFor(q, true)); else r.client.type(pickFor(q, true));
+  }
+  const end = await next;
+  assert.equal(end.wip, false);
+  assert.equal(r.mock.log.conns.length, 4);
+  assert.equal(new Set(r.mock.log.mints.map(m => m.body.bidiGenerateContentSetup.systemInstruction.parts[0].text)).size, 4);
+  const note = fs.readFileSync(path.join(r.dir, end.file), 'utf8');
+  assert.match(note, /4 \/ 4 節通過/); assert.match(note, /沒答對/); assert.ok(!note.includes('wip'));
+  assert.ok(r.speaker.played > 0); assert.equal(r.mic.on, false);
+  const talk = fs.readFileSync(path.join(r.dir, end.transcript), 'utf8');
+  assert.equal(end.unsaved, 0); assert.equal((talk.match(/^## 第 \d 節/gm) || []).length, 4);
+  // 畫面上出現過的每一句都要在檔案裡
+  for (const e of r.ev.filter(e => e.type === 'tutor' || e.type === 'me')) assert.ok(talk.includes(e.data.replace(/\s+/g, ' ').trim().replace(/</g, '\\<')), e.data);
+  assert.match(talk, /作答\*\*：選 B/); assert.match(talk, /沒答對/); assert.ok(!talk.includes(KEY));
+  assert.ok(r.mock.log.mints.every(m => m.key === KEY && m.body.uses === 1));
+  assert.ok(!r.seen.join('').includes(KEY), '金鑰出現在回應裡');
+  assert.ok(!r.seen.join('').includes('教材開始'), '指令出現在回應裡');
+  const points = r.ev.filter(e => e.type === 'point').map(e => e.data);
+  assert.equal(points.length, 4);
+  assert.ok(points.every(p => p.type === 'code' && Array.isArray(p.lines) && p.lines.length === 2));
+});
+
+test('用說的要停：存成 wip', async t => {
+  const r = await rig(t);
+  const q = r.until(isQ('probe', 1)); await r.client.start({ bank: BANK, section: 1 }); await q;
+  const e = r.until(t => t === 'ended'); r.client.type('先到這裡，幫我記錄');
+  const end = await e; assert.equal(end.wip, true);
+  assert.match(fs.readFileSync(path.join(r.dir, end.file), 'utf8'), /\[!warning\] 還沒走完/);
+});
+
+test('斷線會用續接代碼接回，不重新開場', async t => {
+  const r = await rig(t);
+  const q = r.until(isQ('probe', 1)); await r.client.start({ bank: BANK, section: 1 }); await q;
+  await new Promise(x => setTimeout(x, 30));
+  const live = r.until((t, d) => t === 'state' && d.state === 'live');
+  r.mock.log.conns[0].close(1011, 'internal'); await live;
+  await new Promise(x => setTimeout(x, 30));
+  const c = r.mock.log.conns[1];
+  assert.match(c.setup.sessionResumption.handle, /^h-/);
+  assert.equal(c.received.filter(m => m.clientContent).length, 0);
+  r.mic.cb('AAAA', 'audio/pcm;rate=48000'); await new Promise(x => setTimeout(x, 30));
+  assert.equal(c.received.at(-1).realtimeInput.audio.mimeType, 'audio/pcm;rate=48000');
+});
+
+test('GoAway 會換連線；暫停後可以繼續', async t => {
+  const r = await rig(t);
+  const q = r.until(isQ('probe', 1)); await r.client.start({ bank: BANK, section: 1 }); await q;
+  await new Promise(x => setTimeout(x, 30));
+  let live = r.until((t, d) => t === 'state' && d.state === 'live');
+  r.mock.log.conns[0].send({ goAway: { timeLeft: '30s' } }); await live;
+  assert.equal(r.mock.log.conns.length, 2);
+  r.client.pause(); assert.equal(r.mic.on, false);
+  live = r.until((t, d) => t === 'state' && d.state === 'live'); await r.client.resume(); await live;
+  assert.equal(r.mock.log.conns.length, 3);
+});
+
+test('打斷時清掉還沒播的聲音；被取消的工具呼叫不執行', async t => {
+  const r = await rig(t, { manual: true });
+  const live = r.until((t, d) => t === 'state' && d.state === 'live'); await r.client.start({ bank: BANK, section: 1 }); await live; await new Promise(x => setTimeout(x, 30));
+  const c = r.mock.log.conns[0], n = r.speaker.cleared;
+  c.send({ serverContent: { interrupted: true } });
+  c.send({ toolCallCancellation: { ids: ['fc-1'] } }); c.call('show_question', { kind: 'probe' });
+  const bad = c.received.length; c.call('show_question', { kind: 'confirm' });
+  await waitFor(() => c.received.slice(bad).some(m => m.toolResponse)); await new Promise(x => setTimeout(x, 60));
+  assert.equal(r.speaker.cleared, n + 1);
+  assert.ok(!r.ev.some(e => e.type === 'question'));
+  assert.match(c.received.slice(bad).at(-1).toolResponse.functionResponses[0].response.error, /還沒探底/);
+});
+
+for (const [name, opt] of [['token', 'rejectOptional'], ['連線', 'rejectSetup']]) {
+  test(`${name}階段不接受選用設定時，會改用最少設定`, async t => {
+    const r = await rig(t, { [opt]: true });
+    const q = r.until(isQ('probe', 1)); await r.client.start({ bank: BANK, section: 1 }); await q;
+    assert.equal(r.mock.log.mints.at(-1).body.bidiGenerateContentSetup.realtimeInputConfig, undefined);
+  });
+}
+
+test('金鑰錯誤：說明原因，但遮掉金鑰；沒有金鑰也有說明', async t => {
+  const a = await rig(t, { badKey: true });
+  let e = a.until((t, d) => t === 'state' && d.state === 'error'); await a.client.start({ bank: BANK, section: 1 });
+  const { detail } = await e; assert.match(detail, /API key not valid/); assert.ok(!detail.includes(KEY));
+  const b = await rig(t, { cfg: { key: '' } });
+  e = b.until((t, d) => t === 'state' && d.state === 'error'); await b.client.start({ bank: BANK, section: 1 });
+  assert.match((await e).detail, /還沒有金鑰/);
+});
+
+test('5 分鐘沒互動會自動暫停（測試用短時間）', async t => {
+  const r = await rig(t, { client: { idleMs: 80 } });
+  const p = r.until((t, d) => t === 'state' && d.state === 'paused'); await r.client.start({ bank: BANK, section: 1 });
+  assert.match((await p).detail, /自動暫停/);
+});
+
+test('本機服務只開放教材，擋掉其他網站', async t => {
+  const r = await rig(t);
+  const raw = (p, headers = {}, method = 'GET', body) => new Promise((ok, no) => {
+    const u = new URL(r.base); const q = http.request({ host: u.hostname, port: u.port, path: p, method, headers }, s => { let b = ''; s.on('data', d => { b += d; }); s.on('end', () => ok({ status: s.statusCode, body: b })); });
+    q.on('error', no); q.end(body);
+  });
+  assert.equal((await raw('/codestory/05-sched/05-mq-best.html')).status, 200);
+  assert.equal((await raw('/tutor/web/quiz.js')).status, 200);
+  for (const p of ['/tutor/.env', '/tutor/.env.example', '/.git/config', '/tutor/web/../.env', '/tutor/web/%2e%2e/.env', '/codestory/..%2f.git/config', '/tutor/notes/x.md', '/tutor/server.js', '/codestory/', '/tutor/web/%00'])
+    assert.notEqual((await raw(p)).status, 200, p);
+  assert.equal((await raw('/')).status, listBanks().length === 1 ? 302 : 200);
+  assert.equal((await raw('/', { host: 'evil.example' })).status, 403);
+  const J = { 'content-type': 'application/json' };
+  assert.equal((await raw('/api/tutor/start', { ...J, origin: 'https://evil.example' }, 'POST', '{}')).status, 403);
+  assert.equal((await raw('/api/tutor/start', { 'content-type': 'text/plain' }, 'POST', '{}')).status, 415);
+  assert.equal((await raw('/api/tutor/start', J, 'POST', '{"bank":"../../x"}')).status, 400);
+  assert.equal((await raw('/api/tutor/toString', J, 'POST', '{}')).status, 404);
+  assert.equal((await raw('/api/tutor/tool', J, 'POST', '{"id":"nope"}')).status, 404);
+});
+
+test('drained 還沒完成就 interrupted，不會發出 point', async t => {
+  let release;
+  const r = await rig(t, { manual: true });
+  r.speaker.drained = () => new Promise(ok => { release = ok; });
+  const live = r.until((t, d) => t === 'state' && d.state === 'live');
+  await r.client.start({ bank: BANK, section: 1 }); await live;
+  const c = r.mock.log.conns[0];
+  c.call('point_at', { block: 1 });
+  await new Promise(x => setTimeout(x, 40));
+  assert.ok(release, '應已呼叫 drained');
+  assert.ok(!r.ev.some(e => e.type === 'point'));
+  c.send({ serverContent: { interrupted: true } });
+  await new Promise(x => setTimeout(x, 20));
+  release();
+  await new Promise(x => setTimeout(x, 20));
+  assert.ok(!r.ev.some(e => e.type === 'point'));
+});
+
+test('用喇叭時，家教講話期間只送靜音；戴耳機或按插話就收音', async t => {
+  const r = await rig(t, { manual: true });
+  const live = r.until((t, d) => t === 'state' && d.state === 'live'); await r.client.start({ bank: BANK, section: 1 }); await live; await new Promise(x => setTimeout(x, 30));
+  const c = r.mock.log.conns[0], sent = async () => { r.mic.cb('EjRW', 'audio/pcm;rate=16000'); await new Promise(x => setTimeout(x, 20)); return c.received.at(-1).realtimeInput.audio.data; };
+  assert.equal(await sent(), 'EjRW');
+  r.speaker.busy = true; assert.equal(await sent(), 'AAAA');
+  r.client.duplex = true; assert.equal(await sent(), 'EjRW'); r.client.duplex = false;
+  const n = r.speaker.played; r.client.hush(); r.speaker.busy = false;
+  c.speak('剩下的話'); await new Promise(x => setTimeout(x, 20));
+  assert.equal(r.speaker.played, n); assert.equal(await sent(), 'EjRW');
+  c.turn(); c.speak('下一輪'); await new Promise(x => setTimeout(x, 20)); assert.equal(r.speaker.played, n + 1);
+});
+
+test('只標示沒開口就結束時，會請家教接著講', async t => {
+  const r = await rig(t, { manual: true });
+  const live = r.until((t, d) => t === 'state' && d.state === 'live'); await r.client.start({ bank: BANK, section: 1 }); await live; await new Promise(x => setTimeout(x, 30));
+  const c = r.mock.log.conns[0], p = r.until(t => t === 'point'); c.call('point_at', { block: 1 }); await p; await waitFor(() => c.received.some(m => m.toolResponse));
+  const nudges = () => c.received.filter(m => /請直接接著講解/.test(JSON.stringify(m.clientContent || ''))).length;
+  assert.equal(c.received.find(m => m.toolResponse).toolResponse.functionResponses[0].scheduling, 'SILENT');
+  c.turn(); await waitFor(() => nudges() > 0); assert.equal(nudges(), 1);
+  c.call('point_at', { block: 1 }); c.speak('這一段講得夠長，'.repeat(8)); c.turn(); await new Promise(x => setTimeout(x, 40)); assert.equal(nudges(), 1);
+});
+
+test('家教沒有真的出題就結束一輪時，由程式補上探底題', async t => {
+  const r = await rig(t, { manual: true });
+  const q = r.until(isQ('probe', 1)); await r.client.start({ bank: BANK, section: 1 });
+  await new Promise(x => setTimeout(x, 30));
+  const c = r.mock.log.conns[0]; c.speak('我們來看一題。'); c.turn(); await q;
+  c.turn(); await new Promise(x => setTimeout(x, 30));
+  assert.equal(r.ev.filter(e => e.type === 'question').length, 1);
+});
+
+test('講解夠長之後，使用者回一句話，不會讓確認題又被擋下', async t => {
+  const r = await rig(t, { manual: true });
+  const live = r.until((t, d) => t === 'state' && d.state === 'live'); await r.client.start({ bank: BANK, section: 1 }); await live;
+  await new Promise(x => setTimeout(x, 30));
+  const c = r.mock.log.conns[0]; c.speak('這一段講得夠長，'.repeat(10)); await new Promise(x => setTimeout(x, 20));
+  r.client.content({ inputTranscription: { text: '嗯，懂了' } });
+  assert.ok(r.client.said >= 60);
+});
+
+test('逐字稿：一次沒送成會補送，打斷和道別都有記到', async t => {
+  let fail = true;
+  const r = await rig(t, { manual: true });
+  const real = r.client.api; r.client.api = (n, b) => n === 'transcript' && fail ? (fail = false, Promise.reject(new Error('斷線'))) : real(n, b);
+  const live = r.until((t, d) => t === 'state' && d.state === 'live'); await r.client.start({ bank: BANK, section: 1 }); await live;
+  r.client.content({ outputTranscription: { text: '第一句<x>' } }); r.client.content({ interrupted: true });
+  r.client.content({ inputTranscription: { text: '等一' } }); r.client.content({ inputTranscription: { text: '下' } });
+  await r.api('end', { id: r.client.id }); // 模型先存了筆記，之後才道別
+  r.client.content({ outputTranscription: { text: '再見' } });
+  const e = r.until(t => t === 'ended'); await r.client.stop(); const end = await e;
+  const talk = fs.readFileSync(path.join(r.dir, end.transcript), 'utf8');
+  assert.match(talk, /家教\*\*：第一句\\<x>（說到這裡被打斷）[\s\S]*我\*\*：等一下[\s\S]*家教\*\*：再見/);
+  assert.equal(end.unsaved, 0); assert.equal(fs.readdirSync(r.dir).length, 2);
+});
+
+test('音訊轉換來回一致', async () => {
+  const a = await import('../web/audio.mjs');
+  const f = Float32Array.from([0, 0.5, -0.5, 1, -1, 2]);
+  const back = a.pcm16ToFloat(a.toBase64(a.floatToPcm16(f).buffer));
+  [0, 0.5, -0.5, 1, -1, 1].forEach((v, i) => assert.ok(Math.abs(back[i] - v) < 1e-3));
+  assert.equal(a.rateOf('audio/pcm;rate=48000'), 48000); assert.equal(a.rateOf(''), 24000);
+});

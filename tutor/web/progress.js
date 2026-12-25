@@ -1,0 +1,110 @@
+// 學習進度：每一節是「學過」「待複習」或「沒學過」。
+// 公開網站存在讀者自己的瀏覽器（localStorage），不送出任何資料。
+// 在自己電腦上用本機服務開頁面時，改以服務為準：下課筆記和頁面上標的是同一份。
+(function () {
+'use strict';
+const STORE = 'tutor:progress';
+const NAME = { passed: '學過', review: '待複習', open: '沒學過' };
+const ROOT = (document.currentScript && document.currentScript.dataset.root) || '../../';
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+let data = {}; // { 題庫 id: { 節: { s: 狀態, by: 'quiz' | 'manual' | 'lesson' } } }
+let live = null; // 正在上的課：{ bank, status: { 節: 狀態 } }，還沒下課所以不存
+let server = false;
+const read = () => { try { const v = JSON.parse(localStorage.getItem(STORE)); data = v && typeof v === 'object' ? v : {}; } catch (e) { data = {}; } };
+const save = () => { try { localStorage.setItem(STORE, JSON.stringify(data)); } catch (e) { /* 無痕模式存不了，這一頁照常顯示 */ } };
+const fns = new Set();
+const changed = () => fns.forEach(f => f());
+const fromServer = j => { data = {}; for (const [id, s] of Object.entries(j.progress)) data[id] = Object.fromEntries(Object.entries(s).map(([n, v]) => [n, { s: v, by: 'lesson' }])); changed(); };
+const post = (name, body) => fetch('/api/tutor/' + name, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
+  .then(r => (r.ok ? r.json() : r.json().then(j => { throw new Error(j.error || r.status); })));
+
+const api = {
+  NAME,
+  status(bank, n) { return (live && live.bank === bank && live.status[n]) || (data[bank] && data[bank][n] && data[bank][n].s) || 'open'; },
+  count(bank, total) { const c = { passed: 0, review: 0, open: 0 }; for (let n = 1; n <= total; n++) c[api.status(bank, n)]++; return c; },
+  set(bank, n, s, by) {
+    if (live && live.bank === bank) delete live.status[n];
+    data[bank] = { ...data[bank], [n]: { s, by } };
+    if (s === 'open') { delete data[bank][n]; if (!Object.keys(data[bank]).length) delete data[bank]; }
+    changed();
+    if (!server) return save();
+    post('mark', { bank, n, status: s, by }).then(fromServer).catch(e => { api.error = `進度沒有存到：${e.message}。請確認 node tutor/server.js 還在跑。`; changed(); });
+  },
+  /** 清除作答時，一起清掉由選擇題標的；自己標的和上課的結果留著 */
+  clearQuiz(bank) {
+    if (server) return post('unmark', { bank }).then(fromServer).catch(() => {});
+    for (const [n, m] of Object.entries(data[bank] || {})) if (m.by === 'quiz') delete data[bank][n];
+    save(); changed();
+    return Promise.resolve();
+  },
+  /** 上課中的結果。只有通過和待複習才蓋過原本的標記 */
+  setLive(bank, records) {
+    live = { bank, status: Object.fromEntries(records.filter(r => r.status === 'passed' || r.status === 'review').map(r => [r.n, r.status])) };
+    changed();
+  },
+  /** 下課後改讀筆記裡的結果 */
+  endLive() { live = null; return refresh(); },
+  onChange(f) { fns.add(f); },
+  error: '',
+};
+window.TutorProgress = api;
+
+const local = ['localhost', '127.0.0.1'].includes(location.hostname);
+function refresh() {
+  if (!local) { read(); changed(); return Promise.resolve(); }
+  return fetch('/api/tutor/progress').then(r => (r.ok ? r.json() : null)).then(j => { if (j && j.progress) { server = true; fromServer(j); } }).catch(() => {});
+}
+read();
+refresh();
+// 在別的分頁作答，或按上一頁回到這裡時，進度要跟上
+addEventListener('storage', e => { if (e.key === STORE && !server) { read(); changed(); } });
+addEventListener('pageshow', e => { if (e.persisted) refresh(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
+
+// ---- 目錄頁：每一回一條進度；全書頁另外列出待複習和接著學 ----
+const index = window.TUTOR_INDEX;
+if (!index) return;
+const node = html => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild; };
+const sum = lessons => lessons.reduce((a, l) => { const c = api.count(l.id, l.sections); a.passed += c.passed; a.review += c.review; a.total += l.sections; return a; }, { passed: 0, review: 0, total: 0 });
+const words = c => (!c.passed && !c.review ? `${c.total} 節，還沒開始` : c.passed === c.total ? `${c.total} 節全部學過` : `${c.passed} / ${c.total} 節學過${c.review ? `，${c.review} 節待複習` : ''}`);
+const bar = c => `<span class="tp-bar" aria-hidden="true"><i style="width:${(100 * c.passed) / c.total}%"></i><i class="re" style="width:${(100 * c.review) / c.total}%"></i></span><span class="tp-n">${words(c)}</span>`;
+const href = (l, n) => ROOT + l.page + (n ? '#s' + n : '');
+const lists = lessons => {
+  const review = [], next = [];
+  for (const l of lessons) for (let n = 1; n <= l.sections; n++) { const s = api.status(l.id, n); if (s === 'review') review.push([l, n]); else if (s === 'open' && !next.length) next.push([l, n]); }
+  return { review, next: next[0] };
+};
+const linkTo = ([l, n]) => `<a href="${esc(href(l, n))}">${l.ch}-${l.no} ${esc(l.title)}，第 ${n} 節</a>`;
+
+function overview(lessons, whole) {
+  const c = sum(lessons), { review, next } = lists(lessons), started = c.passed + c.review > 0;
+  return `<div class="tp-row">${bar(c)}</div>${api.error ? `<p class="tp-err">${esc(api.error)}</p>` : ''}
+    ${next ? `<p><b>${started ? '接著學' : '從這裡開始'}：</b>${linkTo(next)}</p>` : ''}
+    ${review.length ? `<details${review.length <= 5 ? ' open' : ''}><summary>待複習 ${review.length} 節</summary><ul>${review.map(x => `<li>${linkTo(x)}</li>`).join('')}</ul></details>` : ''}
+    ${whole ? '' : `<p><a href="${ROOT}codestory/index.html">看全書進度</a></p>`}`;
+}
+const top = node('<section class="tp-sum" aria-label="學習進度"></section>');
+function draw() {
+  const opened = top.querySelector('details');
+  const keep = opened && opened.open;
+  top.innerHTML = `<h2>${index.whole ? '全書進度' : '這一章的進度'}</h2>` + overview(index.lessons, index.whole);
+  const d = top.querySelector('details'); if (d && opened) d.open = keep;
+  for (const [el, lessons] of rows) el.innerHTML = bar(sum(lessons));
+}
+const rows = [];
+if (index.whole) {
+  document.querySelector('[data-tp-top]').append(top);
+  document.querySelectorAll('[data-tp-ch]').forEach(e => rows.push([e, index.lessons.filter(l => l.ch === +e.dataset.tpCh)]));
+  document.querySelectorAll('[data-tp-id]').forEach(e => rows.push([e, index.lessons.filter(l => l.id === e.dataset.tpId)]));
+} else {
+  document.querySelector('.ix-hero').after(top);
+  document.querySelectorAll('.ch a.tt').forEach(a => {
+    const l = index.lessons.find(x => x.page.endsWith('/' + a.getAttribute('href')));
+    if (!l) return;
+    const row = node('<div class="tp-row"></div>'); a.closest('.ch').append(row); rows.push([row, [l]]);
+  });
+}
+api.onChange(draw);
+draw();
+})();

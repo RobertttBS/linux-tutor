@@ -1,6 +1,6 @@
 /* 從 ~/.claude/skills/anim-figure 複製後修改；本專案以這份為準。
    差異：mount(host, spec, {ref, onDraw}) 讓圖上的元素能跟正文互相點亮；沒有 steps 的 spec 畫成靜態圖，不顯示按鈕；
-   最後一步的播放鈕寫「重播」。
+   最後一步的播放鈕寫「重播」；host.afApi 給家教控制步數，讀者自己操作時發出 af-user 事件。
    anim-figure player: classic script defining global AnimFigure = { mount }.
    Also loadable in Node via require() for { stateAt, frameAt }. */
 (function (root) {
@@ -662,20 +662,29 @@
         timer = 0;
         if (!playing) return;
         go(at + 1, scheduleNext);
+        byReader();
       }, holdMs(steps[at].say));
+    }
+
+    // 讀者自己按按鈕、按方向鍵或正在播放。家教用 afApi.go 換步不會發出這個事件。
+    function byReader() {
+      host.dispatchEvent(new CustomEvent('af-user', { bubbles: true, detail: { step: at + 1, playing: playing } }));
     }
 
     prevBtn.addEventListener('click', function () {
       stop();
       go(Math.max(0, at - 1));
+      byReader();
     });
     nextBtn.addEventListener('click', function () {
       stop();
       go(Math.min(last, at + 1));
+      byReader();
     });
     playBtn.addEventListener('click', function () {
       if (playing) {
         stop();
+        byReader();
         return;
       }
       playing = true;
@@ -685,6 +694,7 @@
       } else {
         go(at + 1, scheduleNext);
       }
+      byReader();
     });
     host.addEventListener('keydown', function (e) {
       if (e.altKey || e.ctrlKey || e.metaKey) return;
@@ -693,14 +703,25 @@
         e.preventDefault();
         stop();
         go(Math.max(0, at - 1));
+        byReader();
       } else if (e.key === 'ArrowRight') {
         e.preventDefault();
         stop();
         go(Math.min(last, at + 1));
+        byReader();
       }
     });
 
     draw(0);
+    if (!isStatic) {
+      host.afApi = {
+        steps: steps.length,
+        go: function (n) { stop(); go(n - 1); },
+        at: function () { return at + 1; },
+        playing: function () { return playing; },
+        say: function (n) { return steps[n - 1] ? steps[n - 1].say : ''; },
+      };
+    }
 
     return {
       seek: function (t) {
