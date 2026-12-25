@@ -7,7 +7,7 @@ P.chapter({ series, n: 3 })
 
 .section('讓匯流排定義自己的配對規則', {
   goal: 'core 不需要懂 PCI ID 或 compatible 字串，也能做配對。',
-  problem: '每種匯流排認裝置的方法不同：PCI 看 vendor/device ID，USB 看描述元，platform 看 compatible 字串。core 要能掃描「所有 driver × 所有裝置」，但比對的判斷不能寫在 core 裡。' })
+  problem: '每種匯流排認裝置的方法不同：PCI 看 vendor/device ID，USB 看描述子，platform 看 compatible 字串。core 要能掃描「所有 driver × 所有裝置」，但比對的判斷不能寫在 core 裡。' })
 .p('三個物件分工。<code>bus_type</code> 是規則：怎麼比對、怎麼 probe。<code>device</code> 是硬體實體。<code>device_driver</code> 是能服務某類裝置的程式。裝置和 driver 各自掛在 bus 的清單上。')
 .code({ file: 'include/linux/device/bus.h', fn: 'struct bus_type {', focus: { m: 'int (*match)(struct device *dev, const struct device_driver *drv);', ue: 'int (*uevent)(const struct device *dev, struct kobj_uevent_env *env);', p: { has: 'int (*probe)(struct device *dev);', refs: ['lists-bus'] }, rm: 'void (*remove)(struct device *dev);' } })
 .p('platform bus 填上自己的版本。本章看 <code>match</code>、<code>probe</code>、<code>uevent</code>、<code>remove</code> 四個：')
