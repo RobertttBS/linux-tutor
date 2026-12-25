@@ -114,7 +114,7 @@ main.nocode #codeWrap{display:none}
 #lanes .cur text{fill:var(--ink);font-weight:600}
 #diag{display:flex;flex-direction:column;gap:12px}
 .dwrap{overflow-x:auto;padding:8px 10px 4px}
-.dwrap svg{display:block;width:100%;min-width:600px;height:auto}
+.dwrap svg{display:block;margin:0 auto;width:100%;min-width:600px;height:auto}
 .dlegend{display:flex;flex-wrap:wrap;gap:4px 14px;padding:0 10px 8px;font-size:13px;color:var(--mute)}
 .dlegend span{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
 @media (max-width:640px){.dlegend span{white-space:normal}}
@@ -139,7 +139,7 @@ svg.dg text.st{font-size:13px;text-anchor:middle;fill:var(--ink)}
 svg.dg text.st.good{fill:var(--good-ink)} svg.dg text.st.moved{fill:var(--moved-ink);font-weight:700} svg.dg text.st.need{fill:var(--need-ink)}
 svg.dg text.st.ff{fill:var(--ff-ink)} svg.dg text.st.bad{fill:var(--bad-ink)} svg.dg text.st.pool{fill:var(--pool-ink)}
 svg.dg text.si{font-size:13px;text-anchor:middle;fill:var(--mute)}
-svg.dg text.ptr{font-size:13px;font-weight:700;text-anchor:middle;fill:var(--accent)}
+svg.dg text.ptr{font-size:13px;font-weight:700;text-anchor:middle;fill:var(--accent);paint-order:stroke;stroke:var(--panel);stroke-width:4px;stroke-linejoin:round}
 svg.dg text.ptr.chg{animation:pfl .9s}
 @keyframes pfl{0%{fill:var(--k-irq)}100%{}}
 svg.dg line.tick{stroke:var(--accent);stroke-width:1.5}
@@ -271,7 +271,7 @@ label.tg{font-size:13px;color:var(--mute);display:flex;align-items:center;gap:4p
 }
 /* diagrams keep a readable minimum width and scroll sideways; say so where they overflow */
 @media (max-width:640px){
-  #diag .panel>h2::after{content:'（圖可左右滑動）';font-weight:400;color:var(--mute);margin-left:4px}
+  #diag .panel.wide>h2::after{content:'（圖可左右滑動）';font-weight:400;color:var(--mute);margin-left:4px}
 }
 @media (prefers-reduced-motion: reduce){
   *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition:none!important;scroll-behavior:auto!important}
@@ -307,7 +307,7 @@ label.tg{font-size:13px;color:var(--mute);display:flex;align-items:center;gap:4p
   <label class="tg"><input type="checkbox" id="predict"> 預測模式</label>
 </footer>
 <script>
-const D = {"v":3,"kind":"intro","title":"收包路徑：誰在什麼時候碰封包","lanes":null,"panels":[{"id":"map","type":"diagram","title":"誰在跟誰講話","layout":{"boxes":[{"id":"nic","label":"virtio 網卡","kind":"hw","at":[0,0],"span":[3,2],"value":true},{"id":"irq","label":"skb_recv_done","kind":"code","at":[4.5,0],"span":[3,2],"value":true},{"id":"poll","label":"virtnet_poll","kind":"code","at":[4.5,3.5],"span":[3,2],"value":true},{"id":"buf","label":"收包緩衝區（page 的一段）","kind":"mem","at":[0,3.5],"span":[3,2],"value":true},{"id":"gro","label":"GRO","kind":"code","at":[9,3.5],"span":[3,2],"value":true},{"id":"list","label":"gro->rx_list","kind":"mem","at":[9,7],"span":[3,2],"value":true},{"id":"core","label":"__netif_receive_skb","kind":"code","at":[4.5,7],"span":[3,2],"value":true},{"id":"ip","label":"IP 層","kind":"code","at":[0,7],"span":[3,2],"value":true}],"links":[{"id":"dma","from":"nic","to":"buf","kind":"dma-w","label":"寫入封包"},{"id":"int","from":"nic","to":"irq","kind":"irq","label":"中斷"},{"id":"sched","from":"irq","to":"poll","kind":"signal","label":"排程 NAPI"},{"id":"read","from":"poll","to":"buf","kind":"mem-r"},{"id":"togro","from":"poll","to":"gro","kind":"call"},{"id":"put","from":"gro","to":"list","kind":"mem-w","label":"掛上清單"},{"id":"flush","from":"list","to":"core","kind":"call","label":"整串交出"},{"id":"toip","from":"core","to":"ip","kind":"call"}]},"show":["nic","irq","poll","buf","gro","list","core","ip","dma","int","sched","read","togro","put","flush","toip"]}],"fns":{},"steps":[{"ph":"","fn":null,"line":null,"text":"driver 先把空的緩衝區放進 RX virtqueue。封包到達時裝置用 DMA 填它。","exec":"concept","short":"緩衝區","simple":"收包用的記憶體事先就準備好，網卡直接寫進去。","P":{"map":{"active":["dma"],"focus":["buf"]}}},{"ph":"","fn":null,"line":null,"text":"\u003ccode>skb_recv_done()\u003c/code> 在硬中斷裡，只排程 NAPI。","exec":"concept","short":"中斷","simple":"中斷只負責叫人，不處理內容。","P":{"map":{"active":["int"],"focus":["irq"]}}},{"ph":"","fn":null,"line":null,"text":"\u003ccode>virtnet_poll()\u003c/code> 在 softirq 裡收包，有上限 \u003ccode>budget\u003c/code>。","exec":"concept","short":"NAPI","simple":"真正的工作在稍後成批做。","P":{"map":{"active":["sched"],"focus":["poll"]}}},{"ph":"","fn":null,"line":null,"text":"GRO 暫存同一條流的封包；不能併的放進 \u003ccode>rx_list\u003c/code> 成批送。","exec":"concept","short":"GRO","simple":"往上送之前，能併的小封包先併起來。","P":{"map":{"active":["togro","put"],"focus":["gro"]}}},{"ph":"","fn":null,"line":null,"text":"想一想：高流量時中斷次數和封包數一樣多嗎？","exec":"concept","ask":"高流量時中斷次數和封包數一樣多嗎？","answer":"不一樣。排程 NAPI 時就關掉該佇列的 callback，收完才重開。期間到的封包由同一輪 poll 收走。","short":"考考你 1","simple":"收包的內容在中斷裡不會被讀。","P":{"map":{"focus":["irq"]}}},{"ph":"","fn":null,"line":null,"text":"想一想：中斷處理完時，有沒有任何封包物件存在？","exec":"concept","ask":"中斷處理完時，這個封包有 sk_buff 了嗎？","answer":"沒有。skb 是在 \u003ccode>virtnet_poll()\u003c/code> 裡才建立的。","link":{"href":"overview.html#1","label":"看完整路徑"},"short":"考考你 2","simple":"下一頁看完整路徑。","P":{"map":{"focus":["poll"]}}}],"meta":{"encoding":"utf8","branch":"HEAD","commit":"87b69755cfd3","sha":"87b69755cfd30f028f8f8822a7f1ea88036f7d88","dirty":[],"generated":"2026-12-25 18:38","variant":"Linux 7.4（87b69755cfd3），arm64，build B3","scale":"概念圖，不含真實數值","gist":"網卡寫記憶體，中斷排工作，軟中斷收包，再交給網路層。","model":null,"notes":[],"up":null,"files":[],"config":{"path":"/Users/robert/Desktop/linux-tutor/builds/b3/.config","hash":"11bfbc94145caa1a"},"count":{"run":0,"model":0,"narr":0,"concept":6}}};
+const D = {"v":3,"kind":"intro","title":"收包路徑：誰在什麼時候碰封包","lanes":null,"panels":[{"id":"map","type":"diagram","title":"誰在跟誰講話","layout":{"boxes":[{"id":"nic","label":"virtio 網卡","kind":"hw","at":[0,0],"span":[4.7,0.95],"value":true},{"id":"buf","label":"收包緩衝區（page 的一段）","kind":"mem","at":[0,1.6],"span":[2.6,0.95],"value":true},{"id":"irq","label":"skb_recv_done","kind":"code","at":[2.7,1.6],"span":[2,0.95],"value":true},{"id":"poll","label":"virtnet_poll","kind":"code","at":[0,3.2],"span":[3.1,0.95],"value":true},{"id":"gro","label":"GRO","kind":"code","at":[0,4.8],"span":[2.15,0.95],"value":true},{"id":"list","label":"gro->rx_list","kind":"mem","at":[0,6.4],"span":[4.7,0.95],"value":true},{"id":"core","label":"__netif_receive_skb","kind":"code","at":[2.25,4.8],"span":[2.45,0.95],"value":true},{"id":"ip","label":"IP 層","kind":"code","at":[3.2,3.2],"span":[1.5,0.95],"value":true}],"links":[{"id":"dma","from":"nic","to":"buf","kind":"dma-w","label":"寫入封包"},{"id":"int","from":"nic","to":"irq","kind":"irq","label":"中斷"},{"id":"sched","from":"irq","to":"poll","kind":"signal","label":"排程 NAPI"},{"id":"read","from":"poll","to":"buf","kind":"mem-r"},{"id":"togro","from":"poll","to":"gro","kind":"call"},{"id":"put","from":"gro","to":"list","kind":"mem-w","label":"掛上清單"},{"id":"flush","verb":"整串交出","from":"list","to":"core","kind":"call"},{"id":"toip","from":"core","to":"ip","kind":"call"}]},"show":["nic","buf","irq","poll","gro","list","core","ip","dma","int","sched","read","togro","put","flush","toip"]}],"fns":{},"steps":[{"ph":"","fn":null,"line":null,"text":"driver 先把空的緩衝區放進 RX virtqueue。封包到達時裝置用 DMA 填它。","exec":"concept","short":"緩衝區","simple":"收包用的記憶體事先就準備好，網卡直接寫進去。","P":{"map":{"active":["dma"],"focus":["buf"]}}},{"ph":"","fn":null,"line":null,"text":"\u003ccode>skb_recv_done()\u003c/code> 在硬中斷裡，只排程 NAPI。","exec":"concept","short":"中斷","simple":"中斷只負責叫人，不處理內容。","P":{"map":{"active":["int"],"focus":["irq"]}}},{"ph":"","fn":null,"line":null,"text":"\u003ccode>virtnet_poll()\u003c/code> 在 softirq 裡收包，有上限 \u003ccode>budget\u003c/code>。","exec":"concept","short":"NAPI","simple":"真正的工作在稍後成批做。","P":{"map":{"active":["sched"],"focus":["poll"]}}},{"ph":"","fn":null,"line":null,"text":"GRO 暫存同一條流的封包；不能併的放進 \u003ccode>rx_list\u003c/code> 成批送。","exec":"concept","short":"GRO","simple":"往上送之前，能併的小封包先併起來。","P":{"map":{"active":["togro","put"],"focus":["gro"]}}},{"ph":"","fn":null,"line":null,"text":"想一想：高流量時中斷次數和封包數一樣多嗎？","exec":"concept","ask":"高流量時中斷次數和封包數一樣多嗎？","answer":"不一樣。排程 NAPI 時就關掉該佇列的 callback，收完才重開。期間到的封包由同一輪 poll 收走。","short":"考考你 1","simple":"收包的內容在中斷裡不會被讀。","P":{"map":{"focus":["irq"]}}},{"ph":"","fn":null,"line":null,"text":"想一想：中斷處理完時，有沒有任何封包物件存在？","exec":"concept","ask":"中斷處理完時，這個封包有 sk_buff 了嗎？","answer":"沒有。skb 是在 \u003ccode>virtnet_poll()\u003c/code> 裡才建立的。","link":{"href":"overview.html#1","label":"看完整路徑"},"short":"考考你 2","simple":"下一頁看完整路徑。","P":{"map":{"focus":["poll"]}}}],"meta":{"encoding":"utf8","branch":"HEAD","commit":"87b69755cfd3","sha":"87b69755cfd30f028f8f8822a7f1ea88036f7d88","dirty":[],"generated":"2026-12-25 22:11","variant":"Linux 7.4（87b69755cfd3），arm64，build B3","scale":"概念圖，不含真實數值","gist":"網卡寫記憶體，中斷排工作，軟中斷收包，再交給網路層。","model":null,"notes":[],"up":null,"files":[],"config":{"path":"/Users/robert/Desktop/linux-tutor/builds/b3/.config","hash":"11bfbc94145caa1a"},"count":{"run":0,"model":0,"narr":0,"concept":6}}};
 const S = D.steps, M = D.meta;
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -393,7 +393,7 @@ function showCode(fn, line) {
       last = n;
     }
     box.innerHTML = h; shownFn = fn;
-    $('codeTitle').textContent = `${F.name}  —  ${F.file}（灰色 = 這個設定下不會編譯）`;
+    $('codeTitle').textContent = `${F.name}  —  ${F.file}${/\.[chS]$/.test(F.file) ? '（灰色 = 這個設定下不會編譯）' : ''}`;
   }
   box.querySelectorAll('.act').forEach(e => e.classList.remove('act'));
   const el = box.querySelector(`[data-n="${line}"]`);
@@ -418,7 +418,15 @@ function renderGrid(p, d, pd, showHl) {
     if (row.z) h += `<td class="zone">${esc(row.z)}</td>`;
     h += '</tr>';
   });
-  $('p_' + p.id).innerHTML = h + '</table>';
+  const tab = $('p_' + p.id), box = tab.parentNode; // 會捲動的是外層 .pad
+  tab.innerHTML = h + '</table>';
+  // 窄螢幕：把這一步讀寫或改變的格子捲進畫面
+  const hot = [...tab.querySelectorAll('td.hw,td.hr,td.chg')];
+  if (box.scrollWidth > box.clientWidth && hot.length) {
+    const o = box.getBoundingClientRect().left - box.scrollLeft, W = box.clientWidth;
+    const a = Math.min(...hot.map(e => e.getBoundingClientRect().left)) - o, b = Math.max(...hot.map(e => e.getBoundingClientRect().right)) - o;
+    box.scrollLeft = b <= W - 8 ? 0 : b - a > W - 16 ? a - 8 : (a + b - W) / 2;
+  }
 }
 function renderKv(p, d, pd, showHl) {
   $('p_' + p.id).innerHTML = '<div class="kv">' + Object.entries(d || {}).map(([k, v]) => {
@@ -516,7 +524,7 @@ function geom(p) {
     paths[l.id] = { pts, lx: (pts[li][0] + pts[li + 1][0]) / 2 + (horiz ? 0 : dk * 4), ly: (pts[li][1] + pts[li + 1][1]) / 2 + (horiz ? dk : 0) };
     H = Math.max(H, ...pts.map(q => q[1]));
   }
-  const W = Math.min(12 * CW, Math.max(8 * CW, ...Object.values(R).map(r => r.x + r.w + INSET)));
+  const W = Math.min(12 * CW, Math.max(4.75 * CW, ...Object.values(R).map(r => r.x + r.w + INSET)));
   return (p._g = { el, R, vis, links, paths, W, H: H + 6 });
 }
 
@@ -594,7 +602,7 @@ function drawBox(id, r, e, gh, vals, pv, foc, showHl) {
 function renderDiagram(p, d, pd, showHl) {
   const G = geom(p), d0 = d || {}, pv = (showHl && pd) || null;
   const act = new Set(d0.active || []), foc = new Set(d0.focus || []), vals = d0.values || {}, lab = d0.label || {}, rings = d0.rings || {};
-  let h = `<svg class="dg" viewBox="0 0 ${G.W} ${G.H}" style="min-width:${Math.round(Math.max(Math.min(600, G.W), G.W * 0.85))}px;max-width:${Math.round(G.W * 1.2)}px" role="img"><defs>`;
+  let h = `<svg class="dg" viewBox="0 0 ${G.W} ${G.H}" style="min-width:${Math.round(Math.max(Math.min(600, G.W * 0.95), G.W * 0.85))}px;max-width:${Math.round(G.W * 1.2)}px" role="img"><defs>`;
   for (const g of Object.keys(GROUPN)) h += `<marker id="m_${p.id}_${g}" viewBox="0 0 10 10" refX="8.5" refY="5" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="11" orient="auto-start-reverse"><path class="m-${g}" d="M0,0.5L10,5L0,9.5z"/></marker>`;
   h += '</defs>';
   // boxes and rings, parents first; elements outside this panel's `show` are drawn as faint ghosts so the map keeps its shape
@@ -618,7 +626,8 @@ function renderDiagram(p, d, pd, showHl) {
         if (t) h += `<text class="st ${cls.split(' ')[0]}" x="${tx}" y="${ty + 4}">${esc(t)}</text>`;
         if (r.R - r.r0 > 26) h += `<text class="si" x="${ix}" y="${iy + 3}">${i}</text>`;
       }
-      // pointers outside the ring
+      if (foc.has(id)) h += `<circle class="rf" cx="${r.cx}" cy="${r.cy}" r="${r.R + 3}"/>`;
+      // pointers outside the ring（畫在重點外圈上面，字有底色描邊，才不會被外圈穿過）
       const at = {};
       for (const [nm, v] of Object.entries(rs.ptrs || {})) (at[v] = at[v] || []).push(nm);
       for (const [i, nms] of Object.entries(at)) {
@@ -626,7 +635,6 @@ function renderDiagram(p, d, pd, showHl) {
         const moved = prs && nms.some(nm => (prs.ptrs || {})[nm] !== +i);
         h += `<line class="tick" x1="${ax}" y1="${ay}" x2="${bx}" y2="${by}"/><text class="ptr${moved ? ' chg' : ''}" x="${px}" y="${py + 4}">${esc(nms.join(' '))}</text>`;
       }
-      if (foc.has(id)) h += `<circle class="rf" cx="${r.cx}" cy="${r.cy}" r="${r.R + 3}"/>`;
       h += `<text class="rl" x="${r.cx}" y="${r.cy + (rs.phase != null ? -2 : 4)}">${esc(e.label)}</text>`;
       if (rs.phase != null) {
         const chg = prs && prs.phase !== rs.phase;
@@ -639,7 +647,7 @@ function renderDiagram(p, d, pd, showHl) {
   const anyAct = act.size > 0, order = [...G.links].sort((a, b) => act.has(a.id) - act.has(b.id));
   const pend = [];
   for (const l of order) {
-    const K = KIND[l.kind], P = G.paths[l.id], on = act.has(l.id);
+    const K = l.verb ? { ...KIND[l.kind], t: l.verb } : KIND[l.kind], P = G.paths[l.id], on = act.has(l.id);
     const cls = `lk k-${K.g} ${on ? 'on' : anyAct ? 'dim' : 'idle'}`;
     h += `<polyline class="${cls}" points="${P.pts.map(q => q.join(',')).join(' ')}" stroke-width="${on ? K.w + 0.8 : K.w}"${K.d ? ` stroke-dasharray="${K.d}"` : ''} marker-end="url(#m_${p.id}_${K.g})"><title>${esc(K.t + (l.label ? '：' + l.label : ''))}</title></polyline>`;
     if (on) {
@@ -691,14 +699,14 @@ function renderDiagram(p, d, pd, showHl) {
   }
 }
 function renderDiagramLegend(p) {
-  const G = geom(p), seen = [];
+  const G = geom(p), seen = [], own = p.layout.legend || {}; // layout.legend：這張地圖自己的圖例文字
   for (const l of G.links) { const g = KIND[l.kind].g; if (!seen.includes(g)) seen.push(g); }
   const kinds = Object.keys(BOXK).filter(k => (p.layout.boxes || []).some(b => b.kind === k));
-  $('lg_' + p.id).innerHTML = kinds.map(k => `<span><svg class="dg" width="${k === 'code' || k === 'struct' ? 26 : 16}" height="15" style="min-width:0">${icon(k, 1, 13)}</svg>${esc(BOXK[k].t)}</span>`).join('') +
+  $('lg_' + p.id).innerHTML = kinds.map(k => `<span><svg class="dg" width="${k === 'code' || k === 'struct' ? 26 : 16}" height="15" style="min-width:0">${icon(k, 1, 13)}</svg>${esc(own[k] || BOXK[k].t)}</span>`).join('') +
     (kinds.length ? '<span style="flex-basis:100%;height:0"></span>' : '') + seen.map(g => {
     const k = Object.values(KIND).find(x => x.g === g);
-    return `<span><svg class="dg" width="30" height="10" style="min-width:0"><line class="lk k-${g}" x1="2" y1="5" x2="28" y2="5" stroke-width="${k.w}"${k.d ? ` stroke-dasharray="${k.d}"` : ''}/></svg>${esc(GROUPN[g])}</span>`;
-  }).join('') + (seen.length ? '<span>箭頭 = 由誰發起</span>' : '');
+    return `<span><svg class="dg" width="30" height="10" style="min-width:0"><line class="lk k-${g}" x1="2" y1="5" x2="28" y2="5" stroke-width="${k.w}"${k.d ? ` stroke-dasharray="${k.d}"` : ''}/></svg>${esc(own[g] || GROUPN[g])}</span>`;
+  }).join('') + (seen.length ? `<span>${esc(own.arrow || '箭頭 = 由誰發起')}</span>` : '');
 }
 DP.filter(p => p.type === 'diagram').forEach(renderDiagramLegend);
 
@@ -758,7 +766,7 @@ function dsMemory(it, pit, foc, showHl) {
     const g = { r, y, h: hh }; y += hh; return g;
   });
   const ptrs = Object.entries(it.ptrs || {}), pp = (pit && pit.ptrs) || {};
-  const pw = ptrs.length ? Math.max(...ptrs.map(([n]) => tw(n, 13))) + 70 : 0;
+  const pw = ptrs.length ? Math.max(...ptrs.map(([n]) => tw(n, 13))) + 48 : 0;
   const w = aw + bw + pw, hgt = y + 2;
   const draw = (X, Y) => {
     let h = '';
@@ -783,7 +791,7 @@ function dsMemory(it, pit, foc, showHl) {
     // pointers into the layout: from a label on the right to the byte they hold
     ptrs.forEach(([nm, a], j) => {
       const moved = pit && showHl && pp[nm] !== a;
-      const lx = X + aw + bw + 52, row = a == null ? null : geo.find(g => !('gap' in g.r) && a >= (base ?? 0) + g.r.at && a < (base ?? 0) + g.r.at + (g.r.size || 1)) ||
+      const lx = X + aw + bw + 30, row = a == null ? null : geo.find(g => !('gap' in g.r) && a >= (base ?? 0) + g.r.at && a < (base ?? 0) + g.r.at + (g.r.size || 1)) ||
         geo.filter(g => !('gap' in g.r) && (base ?? 0) + g.r.at <= a).pop();
       const ly = row ? Y + row.y + Math.min(row.h - 5, 6 + ((a - (base ?? 0) - row.r.at) / (row.r.size || 1)) * row.h) : Y + 10 + j * 22;
       const vw = tw(nm, 13) + 12;
@@ -973,6 +981,22 @@ function dsNodes(it, pit, foc, showHl, legendFlags) {
   return { w: W, h: Htot, draw };
 }
 
+// widest step of a ds panel: every step uses this width, so the picture does not rescale while stepping
+function dsPanelW(p) {
+  if (p.dsW) return p.dsW;
+  let W = 300;
+  for (const s of S) {
+    const d = s.P && s.P[p.id]; if (!d) continue;
+    let x = 0;
+    for (const it of d.items) {
+      const L = it.shape === 'array' ? dsArray(it, null, new Set(), false) : it.shape === 'memory' ? dsMemory(it, null, new Set(), false) : dsNodes(it, null, new Set(), false, {});
+      const w = Math.max(L.w, it.label ? tw(it.label, 13) : 0) + 16;
+      if (x > 0 && x + w > DSW) x = 0;
+      x += w + 26; W = Math.max(W, x - 26);
+    }
+  }
+  return p.dsW = Math.ceil(W);
+}
 function renderDs(p, d, pd, showHl) {
   const box = $('p_' + p.id);
   if (!d) { box.innerHTML = '<span class="legend">（這一步還沒用到）</span>'; $('lg_' + p.id).innerHTML = ''; return; }
@@ -984,11 +1008,11 @@ function renderDs(p, d, pd, showHl) {
     return { it, L };
   });
   // flow the items left to right, wrapping at the panel width
-  let x = 0, y = 0, rowH = 0, W = 600; const at = [];
+  let x = 0, y = 0, rowH = 0; const W = dsPanelW(p), at = [];
   for (const { it, L } of lays) {
     const lh = it.label ? 20 : 0, w = Math.max(L.w, it.label ? tw(it.label, 13) : 0) + 16;   // never let a title run into the next item
     if (x > 0 && x + w > DSW) { x = 0; y += rowH + 22; rowH = 0; }
-    at.push({ x: x + 8, y: y + lh + 8, lx: x + 8, ly: y + 14 }); x += w + 26; rowH = Math.max(rowH, L.h + lh + 16); W = Math.max(W, x);
+    at.push({ x: x + 8, y: y + lh + 8, lx: x + 8, ly: y + 14 }); x += w + 26; rowH = Math.max(rowH, L.h + lh + 16);
   }
   const H = y + rowH + 4;
   let h = `<svg class="dg" viewBox="0 0 ${W} ${H}" style="min-width:${Math.round(Math.max(Math.min(600, W), W * 0.85))}px;max-width:${Math.round(W * 1.2)}px" role="img"><defs>` +
@@ -1006,7 +1030,7 @@ function renderDs(p, d, pd, showHl) {
     if (rs.length) {
       const o = box.getBoundingClientRect().left - box.scrollLeft, W = box.clientWidth;
       const a = Math.min(...rs.map(r => r.left)) - o, b = Math.max(...rs.map(r => r.right)) - o;
-      box.scrollLeft = b - a > W - 16 ? a - 8 : (a + b - W) / 2;
+      box.scrollLeft = b <= W - 8 ? 0 : b - a > W - 16 ? a - 8 : (a + b - W) / 2;
     }
   }
   const lg = ['<span>● → 指標（從存放它的欄位出發）</span>'];
@@ -1072,6 +1096,7 @@ function render() {
   }
   say.innerHTML = `<span class="ph">${esc(s.ph)}${bdg}</span>` + body;
   for (const p of D.panels) (p.type === 'kv' ? renderKv : p.type === 'diagram' ? renderDiagram : p.type === 'ds' ? renderDs : renderGrid)(p, st.P[p.id], prev && prev.P[p.id], !pending);
+  for (const w of document.querySelectorAll('#diag .dwrap')) w.parentNode.classList.toggle('wide', w.scrollWidth > w.clientWidth + 1);
   renderLanes();
   if (s.fn) showCode(s.fn, s.line); // 說明和泳道排完，程式碼框的高度才確定
   $('slider').value = cur;

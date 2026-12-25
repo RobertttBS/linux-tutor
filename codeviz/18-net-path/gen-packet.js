@@ -44,21 +44,22 @@ const snap = (map) => {
   const k = s.skb;
   const ptrs = k ? { head: 0, data: k.data, tail: k.tail } : {};
   if (k && k.mac !== null) ptrs.mac = k.mac;
-  if (k && k.net !== null) ptrs.network = k.net;
+  if (k && k.net !== null) ptrs.net = k.net;
   if (k && k.trans !== null) ptrs.transport = k.trans;
   const byAt = {};
   for (const [n, at] of Object.entries(ptrs)) (byAt[at] ||= []).push(n);
   const merged = Object.fromEntries(Object.entries(byAt).map(([at, n]) => [n.join(', '), Number(at)]));
+  // 大小已由 size 顯示，label 不重複；名稱要短，390px 才看得到右邊的指標
   return {
     map,
     mem: { items: [ { id: 'b', shape: 'memory', label: '緩衝區（位移）', base: 0, rows: [
-      { id: 'vh', at: 0, size: 12, label: 'virtio header 12 B', cls: 'pool' },
-      { id: 'eth', at: 12, size: 14, label: 'Ethernet 14 B', cls: 'good' },
-      { id: 'iph', at: 26, size: 20, label: 'IP 20 B', cls: 'moved' },
-      { id: 'udp', at: 46, size: 8, label: 'UDP 8 B', cls: 'need' },
-      { id: 'pl', at: 54, size: 548, label: 'DHCP 548 B', cls: 'home' },
+      { id: 'vh', at: 0, size: 12, label: 'virtio header', cls: 'pool' },
+      { id: 'eth', at: 12, size: 14, label: 'Ethernet', cls: 'good' },
+      { id: 'iph', at: 26, size: 20, label: 'IP', cls: 'moved' },
+      { id: 'udp', at: 46, size: 8, label: 'UDP', cls: 'need' },
+      { id: 'pl', at: 54, size: 548, label: 'DHCP', cls: 'home' },
       { id: 'tr', at: 602, size: END - 602, label: 'tailroom', cls: 'ff' },
-      { id: 'si', at: END, size: 320, label: 'skb_shared_info 320 B', cls: 'ff' } ], ptrs: merged } ] },
+      { id: 'si', at: END, size: 320, label: 'shared_info', cls: 'ff' } ], ptrs: merged } ] },
     skb: { '執行脈絡': s.ctx, 'data（距 head）': k ? k.data : '還沒有 skb', 'len': k ? k.len : '—', 'network_header': k && k.net !== null ? k.net : '—', 'transport_header': k && k.trans !== null ? k.trans : '—' },
   };
 };
@@ -74,7 +75,7 @@ st('off', '<code>napi_schedule_prep()</code> 搶到 <code>SCHED</code> 之後，
   { active: ['sched'], focus: ['irq'], values: { buf: 'header + frame 590 B', irq: 'SCHED 已設' } });
 
 T.phase('② virtnet_poll');
-s.ctx = 'softirq（in_serving_softirq=1），budget=64';
+s.ctx = 'softirq，budget=64（in_serving_softirq=1）';
 st('poll', '<code>net_rx_action()</code> 呼叫 <code>virtnet_poll()</code>，最多收 <code>budget</code> 個。',
   { lane: 1, short: 'poll', simple: '稍後在軟中斷裡一次收一批。' },
   { active: ['sched'], focus: ['poll'], values: { buf: 'header + frame 590 B', poll: 'budget=64' } });
@@ -111,5 +112,5 @@ st('core', '<code>__netif_receive_skb_core()</code> 依目前的 <code>data</cod
 st('ipc', '整串封包走的是 <code>ip_list_rcv()</code>（單一封包版是 <code>ip_rcv()</code>），兩者都呼叫 <code>ip_rcv_core()</code> 檢查 header，並依 <code>ihl</code> 再算一次 <code>transport_header</code>（仍是 46）。<code>data</code> 仍指著 IP header。',
   { lane: 1, short: 'IP 層', simple: '網路層驗過標頭，記下下一層位置。', deep: '剝掉 IP header 要到 <code>ip_local_deliver_finish()</code> 的 <code>__skb_pull()</code>，在 netfilter 和路由之後。', cite: [I, '__skb_pull(skb, skb_network_header_len(skb));'],
     ask: '到這裡，封包資料一共被複製了幾次（guest kernel 裡）？', answer: '0 次。data 從 12 移到 26，位元組一直在原來的緩衝區。' },
-  { active: ['toip'], focus: ['ip'], values: { ip: 'data=network=26' } });
+  { active: ['toip'], focus: ['ip'], values: { ip: 'data=net=26' } });
 T.emit(require('path').join(__dirname, 'packet.html'));
