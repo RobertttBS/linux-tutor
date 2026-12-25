@@ -69,7 +69,7 @@ P.chapter({ series: __dirname + '/series.json', n: 3 })
     'a2-one': { from: 'a2', to: 'one' }, 'b4-one': { from: 'b4', to: 'one' }, 'one-fn': { from: 'one', to: 'fn' } },
   hot: ['one'],
   legend: '右路省略 idempotent_init_module()。load_module() 可能被編譯器併進呼叫者，所以實際的呼叫堆疊不一定看得到它。' })
-.p('兩條路只有「從哪裡取得函式」不同，會合之後完全一樣。用一個小 module 看實際情況（<code>apps/ch01-lab/ch01who.c</code>）：它在 init 裡印出 <code>CurrentEL=1</code>，和核心同一層。')
+.p('兩條路從不同的地方取得函式，會合之後呼叫 init 的過程一樣。module 的 init 傳回負值時，核心會把這個 module 退掉。用一個小 module 看實際情況（<code>apps/ch01-lab/ch01who.c</code>）：它在 init 裡印出 <code>CurrentEL=1</code>，和核心同一層。')
 .p('module 不是另一個 process。它和核心同一個權限層、同一個位址空間。它的一個野指標就能弄壞整台機器。這是 monolithic 和 microkernel 的實際差別：<b>module 只分開了「何時載入」，沒有分開「誰能碰誰」</b>。')
 .aside('<p><code>__init</code> 標記的函式放在 <code>.init.text</code>，init 成功後記憶體會釋放。不要讓執行期還會走到的程式指向它。建置時的 <code>modpost</code> 會檢查 section mismatch。</p>', { kind: 'warn' })
 .conclude('內建和 module 最後都經過 <code>do_one_initcall()</code>。差別只在誰找到函式、何時呼叫。',

@@ -108,7 +108,7 @@ P.chapter({ series: __dirname + '/series.json', n: 1 })
     { say: 'finalise_el2 執行 hvc，CPU 進入 EL2 的 stub。這一層的 MMU 還是關的。', line: 5, show: ['how'], set: { how: { label: 'hvc ↑' }, cpu: { y: 78 } }, hot: ['cpu'] },
     { say: 'stub 確認 CPU 有 VHE，把 EL1 的設定搬上來：先是向量表，最後打開 MMU。EL1 那套不再使用。', line: 5, hide: ['how'], show: ['mv'],
       set: { m2: { sub: '開', tone: 'ok' }, v2: { sub: 'vectors', tone: 'ok' }, m1: { sub: '關', tone: 'mute' }, v1: { sub: '不再使用', tone: 'mute' } }, hot: ['mv', 'm2', 'v2'] },
-    { say: 'stub 也改了 eret 的返回層，所以這次 eret 不會降回 EL1。CPU 留在 EL2，進入 start_kernel()。', line: 6, hide: ['mv'], hot: ['cpu'] } ],
+    { say: 'stub 結尾另有一條 eret（在 hyp-stub.S，這裡沒列）。stub 改了返回層，所以它回到 EL2，接著進入 start_kernel()。', line: 6, hide: ['mv'], hot: ['cpu'] } ],
 })
 .p('先降再升，所以不管有沒有 VHE，都用同一段程式在 EL1 設好環境。有 VHE 的 CPU 最後才把結果搬到 EL2。第 1 步 MMU 關著，是 <code>booting.rst</code> 的要求。', { cite: ['Documentation/arch/arm64/booting.rst', 'The MMU must be off.'] })
 .aside('<p>第 7 步先設定 <code>HCR_EL2</code> 開啟 VHE。之後寫 <code>vbar_el1</code> 這個名字，實際寫到的是 EL2 的暫存器。原本 EL1 的值要用 <code>vbar_el12</code> 這類名字讀。</p>', { kind: 'deep' })

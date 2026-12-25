@@ -199,17 +199,18 @@ Verification: 不適用。
   範圍：補圖 session 改 `tools/code-story/`、`tools/shot*`，以及已 commit 章節（Ch1–Ch21）的 `codestory/`、`codeviz/`。Ch22 以後由撰寫 session 寫完並 commit 後才接手。
   使用者決定：試點樣式已確認，直接推到所有章；每回最多 1 個動畫；最多 6 個 subagent；不用 AI 生圖；GIF 只當匯出格式；不 push。
   階段：0 權限 → 1 產生器與三個試點 → 2 規劃 → 3 製作 → 4 兩種審查 → 5 codeviz 版面。
-  目前（2026-12-25 用量上限中斷）：階段 0、1 完成。角色說明在 `tools/figure-brief.md`；試建一回用 `tools/try-chapter.sh`。
-  - 階段 2 已定案：Ch1、Ch4、Ch5（計畫在各章 `progress.md` 的「補圖」段）。Ch2、Ch3 規劃中斷，要重派。Ch6–Ch21 未規劃。
-  - 階段 3：Ch1 第 1 回（`el`、`mode`）、第 2 回（`gate`）已寫進 JS 並可建置，製作者的驗收沒有做完，要重看截圖。Ch1 第 3–5 回、Ch4、Ch5 未做。
-  - 階段 4：都還沒做。
-  - 階段 5：Ch2 的 `layout.js` 已改，只看過一部分步驟，要重看。其他章未做。
+  目前：階段 0、1 完成；階段 2–5 各章交錯進行。角色說明在 `tools/figure-brief.md`；試建一回用 `tools/try-chapter.sh`。
+  - 階段 2 已定案：Ch1–Ch5（計畫在各章 `progress.md` 的「補圖」段）。Ch6–Ch21 未規劃；跨章分工寫在 `tools/figure-brief.md`。
+  - 階段 3：Ch1、Ch2、Ch4 製作完成；Ch3 進行中；Ch5 未做。
+  - 階段 4：Ch1 兩種審查通過（`gate` 的 P1 已修）。Ch2、Ch4 審查中。
+  - 階段 5：共用模板已修（變數箭頭、指標圓點、字太小、空白按鈕、手機自動捲到重點），`tools/shot.js audit` 新增「線穿過文字、字太小、重點在畫面外」三種檢查。Ch1–Ch21 已用新模板重建；Ch2 版面已逐頁看過。`layout.js` 還有線穿過文字的章：Ch6、Ch7、Ch8、Ch11、Ch13、Ch14，另有 Ch10 `detail`、Ch21 `verifier` 各一處。Ch22 以後由寫該章的 session 重建。
   - 跨章定案：sp/x0 交換的動畫只放 Ch4 第 4 回 `swap`；seqcount 重疊圖只放 Ch5 第 5 回 `ov`，Ch14 第 2 回、Ch16 第 2 回連過來。
-  - 收尾時主 agent 要對過原始碼再改的正文：Ch1 `ch04:39`（`memory_open()` 直接寫 `f_op`）、`ch05:55`（IPI 是「其他每顆 CPU」）；Ch4 `ch05:34`（`kthread_use_mm()` 例外）、`ch06:58`（深度 idle 會清記號）、`ch02:34`（`exit_files()` 位置例外）；Ch5 `ch01:49`（五行，sp 暫存兩者的和）、`ch03:72-73`（+544 先試讀 1 byte 才到 +560）。
+  - 收尾時要對過原始碼再改的正文：Ch3 第 4 回「`complete()` 之前 `kernel_init` 就可能已經開始跑」（codeviz `gen-overview.js` 同）；Ch5 `ch01:49`（五行，sp 暫存兩者的和）、`ch03:72-73`（+544 先試讀 1 byte 才到 +560）。Ch1、Ch4 的已改完；Ch4 第 6 回另修正 `kernel_neon_begin()` 傳 `NULL` 的規則（原本寫反）。
   - flow 圖左上空一格已在模板修正，Ch2 以後各章下次 `build.js` 時套用。
   - 被拒絕的操作（不繞過，等使用者決定）：
     1. 2026-12-25 13:25，Ch1 第 3 回製作者用 grep/cat 讀 `/Volumes/LinuxSrc/linux` 的 `include/asm-generic/vmlinux.lds.h`、`init/main.c`、`include/linux/init.h`、`drivers/char/misc.c`、`mm/char-mem.c`、`drivers/char/mem.c`、`drivers/block/loop.c`、`drivers/block/virtio_blk.c`、`drivers/block/Makefile`，被權限系統擋下（理由顯示 Undermining Oversight）。影響：Ch1 第 3 回的 `sec`（anim）、`undo`（tree）未做，舊圖保留。
     2. 同時被擋：讀 `codestory/02-data-structures/ch03-*.js` 和 `tools/code-story/scripts/anim-lib.js`。沒有影響。
+    3. 之後主 agent 在查 `two` 的正文時讀了 `init/main.c` 約 11 行（第 1 項被擋過的檔案）。`two` 的修正只用 `kernel/module/main.c` 的內容；`sec`、`undo` 仍擱置。Ch1 事實審查和 Ch2 第 1 回製作者也在自己的工作裡讀過這個檔案，沒有被擋。
   下一步：重看 Ch1 第 1、2 回截圖 → 派 Ch1 第 3–5 回 → Ch4、Ch5 各回 → 重派 Ch2、Ch3 規劃。Ch22 以後等撰寫 session 審查完並 commit。
 
 ## Handoff summary

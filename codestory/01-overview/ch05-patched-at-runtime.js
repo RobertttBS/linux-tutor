@@ -89,7 +89,7 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
     { say: 'key A 記著自己在表裡的第一筆，所以不用搜尋整張表。從第 1 筆開始。', line: 1, set: { e1: { tone: 'accent' } }, hot: ['key-e1'] },
     { say: '第 1 筆記著位置 1，把那裡的 nop 改成 b。位置 2 還是 nop，這時新舊並存。', line: 3, set: { p1: { sub: 'b（跳走）', tone: 'ok' } }, hot: ['e1-p1'] },
     { say: '往下一筆，還是 key A 的。把位置 2 也改成 b。', line: 3, set: { e1: { tone: 'plain' }, e2: { tone: 'accent' }, p2: { sub: 'b（跳走）', tone: 'ok' } }, hot: ['e2-p2'] },
-    { say: '再下一筆屬於 key B，停止。要改幾處，只看 key A 用在幾個地方。', line: 2, set: { e2: { tone: 'plain' }, e3: { tone: 'mute' } }, hot: ['e3'] },
+    { say: '再下一筆屬於 key B，迴圈條件 jump_entry_key(entry) == key 不成立，停止。要改幾處，只看 key A 用在幾個地方。', line: 2, set: { e2: { tone: 'plain' }, e3: { tone: 'mute' } }, hot: ['e3'] },
     { say: '發 IPI 給其他 CPU，並等它們都回應。之後它們一定執行新指令。', line: 4, show: ['me-oth'], set: { oth: { sub: '確定看到新指令', tone: 'ok' } }, hot: ['me-oth'] },
     { say: '全部改完才把 enabled 設成 1，然後放開 mutex。', line: 5, hide: ['me-oth'], set: { key: { sub: 'enabled = 1', tone: 'ok' } }, hot: ['key'] } ],
 })
