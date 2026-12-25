@@ -195,7 +195,7 @@ Verification: 不適用。
 
 ## Open TODOs
 
-- TODO: 跨章審查的 Ch12、Ch14–Ch25 修正已交給補圖 session；它做完後確認已套用（Ch17 兩項已由撰寫 session 改好）。清單：`/private/tmp/claude-501/s/975753052523/scratchpad/cross-review.md`。
+- TODO: 跨章審查的 Ch12、Ch14–Ch25 修正已交給補圖 session；它做完後確認已套用（Ch17 兩項已由撰寫 session 改好）。清單：`CROSS-REVIEW.md`。
   Priority: 1
 
 - TODO: 全書補圖（Ch1–Ch26）。2026-12-25 09:45 起由「補圖 session」執行，其他 session 不要做這一項。
