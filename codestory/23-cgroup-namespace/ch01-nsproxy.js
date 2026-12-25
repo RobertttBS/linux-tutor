@@ -58,7 +58,7 @@ chapter(1)
   skip: [['if (tid) {', 'nr = -EEXIST;'], ['if (unlikely(nr < 0)) {', 'goto out_free;']], focus: {
   loop: 'for (tmp = ns, i = ns->level; i >= 0;) {', alloc: 'nr = idr_alloc_cyclic(&tmp->idr, NULL, pid_min,', set: { has: 'pid->numbers[i].nr = nr;', refs: ['n1'] }, one: 'if (!READ_ONCE(tmp->child_reaper) && nr != 1) {' } })
 .fig({ type: 'memory', id: 'pid', title: '新 namespace 第一個行程的 struct pid', regions: [
-  { id: 'hd', label: 'count, level=1, tasks[]…', w: 5, cls: 'info' }, { id: 'n0', label: 'numbers[0]', sub: 'nr=主機的號碼', w: 3, cls: 'meta' }, { id: 'n1', label: 'numbers[1]', sub: 'nr=1, ns=新的', w: 3, cls: 'hot' } ],
+  { id: 'hd', label: 'level=1 等欄位', w: 5, cls: 'info' }, { id: 'n0', label: 'numbers[0]', sub: 'nr=主機的號碼', w: 3, cls: 'meta' }, { id: 'n1', label: 'numbers[1]', sub: 'nr=1, ns=新的', w: 3, cls: 'hot' } ],
   ptrs: [ { id: 'p', label: 'numbers[]', at: 'n0' } ], caption: '陣列長度是 level+1。每一層有自己的 slab cache，大小剛好。' })
 .p('<code>child_reaper</code> 還沒設定的 namespace 只接受號碼 1：第一個進去的行程一定是它的 init。查號碼時走反方向，<code>pid_nr_ns(pid, ns)</code> 拿 <code>numbers[ns-&gt;level]</code>，而且要 <code>upid-&gt;ns == ns</code> 才算數，否則回 0（你看不到它）。')
 .p('所以一個行程「在」哪個 PID namespace，是由它的 <code>struct pid</code> 最深那一層決定：')

@@ -22,6 +22,7 @@ chapter(5)
 .p('領不到時，<code>throttle_cfs_rq()</code> 把這個 <code>cfs_rq</code> 掛上等待清單、沿子樹加 <code>throttle_count</code>，然後<b>只是</b>對正在跑的 task 掛一個 task work：')
 .code({ title: 'throttle_cfs_rq()（後半）', file: FAIR, fn: 'static bool throttle_cfs_rq(struct cfs_rq *cfs_rq)', near: 7151, from: 'list_add_tail_rcu(&cfs_rq->throttled_list,', to: 'task_throttle_setup_work(rq->donor);',
   focus: { l: 'list_add_tail_rcu(&cfs_rq->throttled_list,', w: 'walk_tg_tree_from(cfs_rq->tg, tg_throttle_down, tg_nop, (void *)rq);', s: 'cfs_rq->throttled = 1;', tw: 'task_throttle_setup_work(rq->donor);' } })
+.p('同組的其他 task 不在這裡處理。它們之後被挑上 CPU 時，<code>set_next_task_fair()</code> 那條路徑發現帳上透支，才替它掛同樣的 task work。')
 .p('task work 是「這個 task 下次要回使用者空間前幫我跑一下」的回呼。回使用者空間時，它手上不會有任何 kernel 鎖。')
 .conclude('<b>手法：在任意位置偵測超額，在安全點執行懲罰。</b>', { proof: '<code>verify/ch23-cpu-b3</code>：<code>throttle_cfs_rq ← __account_cfs_rq_runtime</code>，懲罰稍後由 <code>throttle_cfs_rq_work ← task_work_run ← resume_user_mode_work</code> 執行。', cite: [FAIR, 'throttled context at exit to userspace is still preserved.'] })
 
@@ -46,7 +47,7 @@ chapter(5)
 .p('先加再檢查，省掉 CAS 迴圈。註解承認這樣偶爾會讓別人誤以為超限，誤差有界。為了不要每頁都走這條鏈，<code>try_charge_memcg()</code> 一次記 64 頁，多的存在本 CPU 的 <b>stock</b>，下次直接扣：')
 .code({ title: 'try_charge_memcg()（開頭）', file: MC, fn: 'static int try_charge_memcg(struct mem_cgroup *memcg, gfp_t gfp_mask,', from: 'retry:', to: 'goto done_restock;',
   focus: { s: 'if (consume_stock(memcg, nr_pages))', c: 'if (page_counter_try_charge(&memcg->memory, batch, &counter))' } })
-.p('所以 <code>memory.current</code> 包含各 CPU 預先記下、還沒用掉的部分。它跟「這組實際用的頁」可以差到每顆 CPU 幾十頁。撞到上限時會先 <code>drain_all_stock()</code> 把這些要回來。')
+.p('所以 <code>memory.current</code> 包含各 CPU 預先記下、還沒用掉的部分。它跟「這組實際用的頁」可以差到每顆 CPU 幾十頁。撞到上限時先回收，回收完空位還不夠，才用 <code>drain_all_stock()</code> 把這些要回來。')
 .conclude('<b>手法：階層記帳用父指標鏈，熱路徑用 per-CPU 預支。</b>代價是讀到的值有誤差。', { proof: '<code>mem</code> 項目：碰 24 MiB 後 <code>memory.current=24 MiB</code>（以 MiB 為單位看不出預支的誤差）。', cite: [PC, 'Charge speculatively to avoid an expensive CAS.'] })
 
 .section('讓超過軟上限的人自己慢下來', {

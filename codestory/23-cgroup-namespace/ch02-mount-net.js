@@ -35,7 +35,7 @@ chapter(2)
 .code({ file: NS, fn: 'static void lock_mnt_tree(struct mount *mnt)', focus: { ro: 'flags |= MNT_LOCK_READONLY;', nd: 'flags |= MNT_LOCK_NODEV;', lk: 'flags |= MNT_LOCKED;' } })
 .p('<code>MNT_LOCKED</code> 的掛載點不能單獨卸載。<code>MNT_LOCK_*</code> 讓原本的 <code>ro</code>、<code>nosuid</code>、<code>nodev</code>、<code>noexec</code> 不能被 remount 拿掉。根節點（<code>p == mnt</code>）不鎖 <code>MNT_LOCKED</code>，因為整棵一起丟不會露出任何東西。')
 .aside('<p>這是「新機制讓舊假設失效」的典型。「只有 root 能掛載」原本保證遮蔽有效；user namespace 讓一般使用者在副本裡成為 root 之後，這個保證要另外用旗標補回來。改 VFS 掛載相關程式時，任何「複製掛載」的新路徑都要處理這幾個 lock bit。</p>', { kind: 'note' })
-.conclude('<b>手法：把權限邊界記在物件本身的旗標上</b>，複製跨越邊界時設定，之後每個修改操作檢查它。', { proof: '未確認：以 uid 1000 在 user+mount namespace 裡對繼承來的掛載點 <code>umount</code>，預期 <code>EINVAL</code>。查法：在 <code>box.c</code> 的 <code>user</code> 項目加一行。' })
+.conclude('<b>手法：把權限邊界記在物件本身的旗標上</b>，複製跨越邊界時設定，之後每個修改操作檢查它。', { proof: '<code>user</code> 項目：uid 1000 在自己的 user+mount namespace 裡，<code>umount</code> 繼承來的 <code>/proc</code> 回 <code>EINVAL</code>；卸自己掛的 tmpfs 成功。' })
 
 .section('讓每個網路堆疊實例都有自己的全域狀態', {
   goal: '新的 net namespace 一建好就有 loopback、空的路由表和自己的 sysctl。',

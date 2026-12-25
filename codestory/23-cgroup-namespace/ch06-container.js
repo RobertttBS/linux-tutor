@@ -88,7 +88,7 @@ chapter(6)
   { cells: ['3', '父行程寫 <code>uid_map</code>、<code>gid_map</code>；接 veth', '子行程自己只能寫一行、長度 1 的對應'] },
   { cells: ['4', '<code>unshare(CLONE_NEWCGROUP)</code>；<code>/</code> 改 private，掛 overlay，掛 <code>/proc</code>', '<code>/proc</code> 要由新 PID namespace 裡的行程掛'] },
   { cells: ['5', '<code>pivot_root</code>，卸掉舊根', '之後看不到主機的路徑'] },
-  { cells: ['6', '丟掉不需要的 capability，裝 seccomp，<code>execve</code>', '放最後，前面的步驟需要那些權限'] } ] })
+  { cells: ['6', '丟掉不需要的 capability，設 <code>no_new_privs</code>，裝 seccomp，<code>execve</code>', '放最後，前面的步驟需要那些權限'] } ] })
 .p('<code>CLONE_NEWCGROUP</code> 刻意不放在第 2 步。新 cgroup namespace 的根取自 <code>current</code> 所在的 cgroup。<code>clone</code> 進行中的 <code>current</code> 是父行程，所以根會是父行程的 cgroup。要等子行程已經在目標 cgroup 裡再 <code>unshare</code>。')
 .code({ title: 'copy_cgroup_ns()（節錄）', file: 'kernel/cgroup/namespace.c', fn: 'struct cgroup_namespace *copy_cgroup_ns(u64 flags,', from: 'spin_lock_irq(&css_set_lock);', to: 'spin_unlock_irq(&css_set_lock);', focus: { c: 'cset = task_css_set(current);' } })
 .p('注意沒有任何一步建立「容器物件」。每一步單獨可用，例如 systemd 只用 cgroup，沙盒只用 namespace 和 seccomp。')

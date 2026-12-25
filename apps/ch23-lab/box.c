@@ -255,6 +255,11 @@ static void do_user(void)
 	printf("chown /tmp/f to uid 1 (unmapped)=%s\n", err(fchown(fd, 1, -1)));
 	fstat(open("/proc/1", O_RDONLY), &st);
 	printf("owner of /proc/1 (host root) seen inside=%u\n", st.st_uid);
+	// 繼承來的掛載點在新 user namespace 的 mount namespace 裡是鎖住的
+	printf("unshare(NEWNS)=%s\n", err(unshare(CLONE_NEWNS)));
+	printf("umount inherited /proc=%s\n", err(umount2("/proc", 0)));
+	mount("none", "/tmp", "tmpfs", 0, NULL);
+	printf("umount own tmpfs on /tmp=%s\n", err(umount2("/tmp", 0)));
 }
 
 /* ---------------- cgroup ---------------- */
@@ -322,6 +327,29 @@ static void do_cg(void)
 		_exit(0);
 	}
 	reap(p);
+	// 有行程的 cgroup 直接開控制器：threaded 的可以，domain 的不行
+	const char *ctl[] = { "pids", "cpu", "memory" };
+	for (int i = 0; i < 3; i++) {
+		char dir[64], file[96], val[16];
+		snprintf(dir, sizeof(dir), CG "/t-%s", ctl[i]);
+		mkdir(dir, 0755);
+		fflush(stdout);
+		p = fork();
+		if (!p) {
+			cg_join(dir + sizeof(CG));
+			snprintf(file, sizeof(file), "%s/cgroup.subtree_control", dir);
+			snprintf(val, sizeof(val), "+%s", ctl[i]);
+			printf("%s with a process: enable %s=%s", dir + sizeof(CG), val, err(put(file, "%s", val)));
+			snprintf(file, sizeof(file), "%s/cgroup.type", dir);
+			printf(" cgroup.type=%s\n", get(file));
+			if (i < 2) {
+				snprintf(file, sizeof(file), "%s/cgroup.subtree_control", dir);
+				printf("%s then enable +memory=%s\n", dir + sizeof(CG), err(put(file, "+memory")));
+			}
+			_exit(0);
+		}
+		reap(p);
+	}
 }
 
 static void spin(void)

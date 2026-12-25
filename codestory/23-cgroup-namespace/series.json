@@ -139,7 +139,7 @@
         "a": "不能。主機名稱屬於某個 UTS namespace，而那個 UTS namespace 是初始 user namespace 擁有的。要先建自己的 UTS namespace。"
       },
       "status": "written",
-      "minutes": 13,
+      "minutes": 14,
       "conclusions": [
         "手法：權限是一對 (capability, 範圍)，不是單一的 bit。",
         "能力只往下有效。要改一個東西，它的擁有者必須是你的 namespace 或子孫。",
@@ -154,18 +154,18 @@
       "slug": "cgroup",
       "title": "把行程分組，讓控制器掛上去",
       "goal": "讓一群行程（包括以後 fork 出來的）被當成一個單位記帳。",
-      "done": "你能畫出 task_struct 到 css_set、cgroup、各控制器狀態的指標關係，並解釋 cgroup v2 為什麼不讓內部節點放行程。",
+      "done": "你能畫出 task_struct 到 css_set、cgroup、各控制器狀態的指標關係，並解釋 cgroup v2 的哪些控制器不讓內部節點放行程、為什麼。",
       "predict": {
         "q": "一個系統有幾千個 thread，每個都屬於某個 CPU 組和記憶體組。task_struct 裡要放幾個指標？",
         "a": "一個。同樣組合的 task 共用一個 css_set，裡面才是每個控制器一個指標。"
       },
       "status": "written",
-      "minutes": 13,
+      "minutes": 16,
       "conclusions": [
         "手法：框架定義一個小的共同結構，各模組嵌進自己的物件，框架管樹和生命週期，模組管資源語意。",
         "手法：把很多物件重複的指標組合做成不可變、共享、可查找的物件（interning）。",
         "手法：可拒絕的步驟全部放在「公開」之前，公開之後的步驟不准失敗。",
-        "手法：用結構限制消掉定義不清的情況，控制器就不用各自發明「成員對子群組」的規則。",
+        "手法：用結構限制消掉定義不清的情況，只放行能定義清楚的控制器。寫控制器時，threaded 旗標就是在宣告「我能處理內部競爭」。",
         "手法：跨多個模組的狀態改動，用 can／cancel／commit 三個回呼。",
         "手法：中介一層指標，讓大量物件的歸屬可以一次改掉。",
         "手法：宣告式的表格產生介面，格式和生命週期由框架統一。"
@@ -219,6 +219,6 @@
   "lab": {
     "title": "把上限放寬一倍，誰會變、誰不變",
     "html": "<p><code>apps/ch23-lab/box.c</code> 的 <code>mem</code> 項目讓一個行程在 cgroup 裡碰 24 MiB 匿名頁。機器上沒有 swap。原本的設定下：<code>memory.high=16M</code> 那段跑 8 秒左右，<code>memory.max=16M</code> 那段被 <code>SIGKILL</code>。</p><p>先猜：把兩個 16M 都改成 32M，兩段的結束碼、時間和 <code>memory.events</code> 各是什麼？然後動手。在 <code>do_mem()</code> 裡找到 <code>\"/high/memory.high\", \"16M\"</code> 和 <code>\"/max/memory.max\", \"16M\"</code> 改掉，再跑：</p><pre>apps/ch23-lab/build.sh\napps/ch23-lab/run.sh mem-high mem-max</pre><p>做完改回 16M，重新 <code>build.sh</code>。進階：保持 16M，但在 <code>high</code> 那段之前寫 <code>memory.max=20M</code>，預測 <code>high</code> 的煞車能不能讓它活下來。</p>",
-    "answer": "<p>改成 32M 的實測輸出：</p><pre>high: touched 24 MiB, memory.current=24 MiB\nhigh: exit=0, 10 ms\nhigh memory.events: high=0 max=0 oom=0 oom_kill=0 oom_group_kill=0\nmax: touched 24 MiB, memory.current=24 MiB\nmax: exit=0, 12 ms\nmax memory.events: high=0 max=0 oom=0 oom_kill=0 oom_group_kill=0</pre><p>原本 16M：</p><pre>high: exit=0, 8172 ms\nhigh memory.events: high=85 max=0 oom=0 oom_kill=0 oom_group_kill=0\nmax: exit=137 (SIGKILL), 16 ms\nmax memory.events: high=0 max=36 oom=1 oom_kill=1 oom_group_kill=0</pre><p>用量沒碰到上限時，記帳只走計數器那條快路徑，事件全是 0。進階題沒有實測（未確認：改 <code>box.c</code> 後跑 <code>run.sh mem-high</code> 看 <code>memory.events</code> 的 <code>oom_kill</code>）。</p>"
+    "answer": "<p>改成 32M 的實測輸出：</p><pre>high: touched 24 MiB, memory.current=24 MiB\nhigh: exit=0, 10 ms\nhigh memory.events: high=0 max=0 oom=0 oom_kill=0 oom_group_kill=0\nmax: touched 24 MiB, memory.current=24 MiB\nmax: exit=0, 12 ms\nmax memory.events: high=0 max=0 oom=0 oom_kill=0 oom_group_kill=0</pre><p>原本 16M：</p><pre>high: exit=0, 8172 ms\nhigh memory.events: high=85 max=0 oom=0 oom_kill=0 oom_group_kill=0\nmax: exit=137 (SIGKILL), 16 ms\nmax memory.events: high=0 max=36 oom=1 oom_kill=1 oom_group_kill=0</pre><p>用量沒碰到上限時，記帳只走計數器那條快路徑，事件全是 0。進階題實測（<code>high=16M</code> 加 <code>max=20M</code>）：</p><pre>high: exit=137 (SIGKILL), 20591 ms\nhigh memory.events: high=1224 max=54 oom=1 oom_kill=1 oom_group_kill=0</pre><p>煞車只讓它變慢。匿名頁收不掉，用量最後還是撞到 <code>max</code>。</p>"
   }
 }

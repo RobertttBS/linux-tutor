@@ -53,15 +53,15 @@ chapter(3)
   goal: '分辨什麼時候用 <code>capable()</code>、什麼時候用 <code>ns_capable()</code>。',
   problem: '既有的程式碼到處是 <code>capable(CAP_X)</code>。改成對每個 namespace 生效會開出漏洞，不改又讓容器裡的功能不能用。' })
 .code({ file: CK, fn: 'bool capable(int cap)', focus: { a: 'return ns_capable(&init_user_ns, cap);' } })
-.p('<code>capable()</code> 就是「對初始 user namespace 有沒有」。容器裡的 root 永遠過不了。這是<b>安全的預設</b>。只有當操作影響的範圍確定限於某個 namespace 擁有的物件，才能改成 <code>ns_capable(那個物件的擁有者, …)</code>。')
-.fig({ type: 'table', id: 't4', title: '同一個「容器裡的 root」', cols: ['操作', '問誰', '結果'], rows: [
+.p('<code>capable()</code> 就是「對初始 user namespace 有沒有」。用 user namespace 的容器裡，root 永遠過不了。這是<b>安全的預設</b>。沒用 <code>CLONE_NEWUSER</code> 的容器不同：裡面的 uid 0 就是主機的 uid 0，<code>capable()</code> 會照它的 capability 放行，限制要靠丟掉 capability、seccomp 和 LSM。只有當操作影響的範圍確定限於某個 namespace 擁有的物件，才能改成 <code>ns_capable(那個物件的擁有者, …)</code>。')
+.fig({ type: 'table', id: 't4', title: '同一個「user namespace 裡的 root」', cols: ['操作', '問誰', '結果'], rows: [
   { cells: ['改自己 UTS ns 的主機名稱', '<code>ns_capable(uts_ns-&gt;user_ns, CAP_SYS_ADMIN)</code>', '准'] },
   { cells: ['建字元裝置 <code>mknod</code>', '<code>capable(CAP_MKNOD)</code>', '<code>EPERM</code>'], cls: 'bad' } ] })
 .p('裝置節點能直接碰硬體，硬體不屬於任何 namespace，所以一定要問初始 user namespace。review 一個把 <code>capable</code> 改成 <code>ns_capable</code> 的 patch 時，要問：呼叫者在自己建的 namespace 裡拿到這個能力後，能不能影響 namespace 外面的任何東西（全域記憶體、硬體、別人的檔案）。')
 .conclude('<b>手法：預設用最嚴的檢查，放寬要能指出「被影響的物件歸誰」。</b>', { proof: '<code>user</code> 項目：對應成 uid 0 之後 <code>mknod char device=EPERM</code>。', cite: ['fs/namei.c', 'if ((S_ISCHR(mode) || S_ISBLK(mode)) && !is_whiteout &&'] })
 
 .section('讓檔案擁有者在裡外看起來不同', {
-  goal: '容器裡的 uid 0 在主機上是一個沒有特權的 uid。',
+  goal: '用 user namespace 的容器，裡面的 uid 0 在主機上是一個沒有特權的 uid。',
   problem: 'capability 有範圍了，但檔案權限比的是 uid。容器裡的 uid 0 如果就是主機的 uid 0，它能讀寫主機上所有 root 的檔案，前面的努力全白費。' })
 .p('核心內部只用一種 uid：<code>kuid_t</code>，永遠是初始 namespace 的號碼。namespace 的 uid 只在跨過使用者空間邊界時換算。換算表是 <code>uid_map</code>，一行三個數字：裡面的起點、外面的起點、長度。')
 .code({ file: UN, fn: 'kuid_t make_kuid(struct user_namespace *ns, uid_t uid)', focus: { a: 'return KUIDT_INIT(map_id_down(&ns->uid_map, uid));' } })
@@ -77,7 +77,7 @@ chapter(3)
 .p('<code>map_write()</code> 的第一道規則是只准寫一次，之後 <code>uid_map</code> 不可變，讀者不用鎖（靠一組 <code>smp_wmb()</code>/<code>smp_rmb()</code>）。第二道是 <code>new_idmap_permitted()</code>：')
 .code({ file: UN, fn: 'static bool new_idmap_permitted(const struct file *file,', near: 1204, from: 'if ((new_map->nr_extents == 1) && (new_map->extent[0].count == 1) &&', to: 'return false;', toNear: 1243,
   focus: { one: 'if ((new_map->nr_extents == 1) && (new_map->extent[0].count == 1) &&', own: 'if (uid_eq(uid, cred->euid))', sg: 'if (!(ns->flags & USERNS_SETGROUPS_ALLOWED) &&', priv: 'if (ns_capable(ns->parent, cap_setid) &&' } })
-.p('沒有特權的路只有一條：<b>一行、長度 1、對應到自己的 euid</b>。要對應一段範圍，必須在父 namespace 有 <code>CAP_SETUID</code>。常見的做法是靠 setuid 的輔助程式 <code>newuidmap</code> 做這件事。')
+.p('沒有特權的路只有一條：<b>一行、長度 1、對應到自己的 euid</b>，而且開檔者的 euid 要等於這個 namespace 的 <code>owner</code>（建立者）。要對應一段範圍，必須在父 namespace 有 <code>CAP_SETUID</code>。常見的做法是靠 setuid 的輔助程式 <code>newuidmap</code> 做這件事。')
 .p('<code>gid_map</code> 還多一個條件：要先把 <code>/proc/&lt;pid&gt;/setgroups</code> 寫成 <code>deny</code>。man page <code>user_namespaces(7)</code> 說明這是一個安全問題：像 <code>rwx---rwx</code> 這種權限會拒絕某群組的成員，能呼叫 <code>setgroups()</code> 丟掉群組就能繞過它。')
 .p('注意檢查用的是 <code>file-&gt;f_cred</code>，也就是<b>開檔當時</b>的身分，不是寫入當時。否則可以開好檔案，交給有特權的行程幫忙寫。這是所有 <code>/proc</code>、<code>/sys</code> 寫入介面的通則。')
 .aside('<p>user namespace 讓一般使用者能走到很多原本只有 root 走得到的核心路徑（掛載、netfilter 設定等）。有些發行版因此另外限制它，例如 Ubuntu 的 AppArmor 設定 <code>kernel.apparmor_restrict_unprivileged_userns</code>。在那樣的機器上直接跑這支程式，<code>uid_map</code> 會寫不進去。</p>', { kind: 'note' })

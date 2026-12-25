@@ -49,19 +49,26 @@ chapter(4)
 .p('<code>clone3()</code> 的 <code>CLONE_INTO_CGROUP</code> 讓子行程直接出生在指定 cgroup，省掉「先生出來再搬」的寫端鎖，也沒有中間那段不受限的時間。')
 .conclude('<b>手法：可拒絕的步驟全部放在「公開」之前，公開之後的步驟不准失敗。</b>', { proof: '<code>cg</code> 項目：<code>pids.max=3: fork #3=EAGAIN after 2 children</code>；<code>verify/ch23-cg-b3</code>：<code>pids_can_fork=-11</code>。' })
 
-.section('讓控制器只作用在葉子上', {
-  goal: '任何一層的資源分配，都只在「子 cgroup 之間」比較。',
-  problem: '假設 cgroup A 裡有行程，也有子 cgroup B，A 有 100 份 CPU。A 裡的那些行程跟 B 要怎麼分？行程沒有權重設定，B 有。課本的樹狀配額沒說內部節點的成員算什麼。' })
-.p('v2 的答案是不讓這種情況出現：<b>非 root 的 cgroup，要把控制器開給子節點（寫 <code>subtree_control</code>），自己就不能有行程</b>。兩個方向各有一個檢查。開控制器時：')
-.code({ title: 'cgroup_vet_subtree_control_enable()（後半）', file: CG, fn: 'static int cgroup_vet_subtree_control_enable(struct cgroup *cgrp, u32 enable)', from: 'if (cgroup_is_mixable(cgrp))', to: 'return -EBUSY;',
-  skip: [['if (domain_enable) {', 'return 0;']], focus: { m: 'if (cgroup_is_mixable(cgrp))', t: 'if (cgroup_has_tasks(cgrp))' } })
-.p('搬行程進來時：')
+.section('讓說不清的資源分配不能出現', {
+  goal: '知道哪些控制器要求「有行程的 cgroup 不能再往下分」，哪些不要求。',
+  problem: '假設 cgroup A 裡有行程，也有子 cgroup B。A 裡的那些行程跟 B 要怎麼分資源？行程沒有 cgroup 的設定，B 有。課本的樹狀配額沒說內部節點的成員算什麼。' })
+.p('v2 把控制器分成兩種。<b>domain controller</b>（例如 memory、io）以整個行程為單位管資源。<b>threaded controller</b>（<code>.threaded = true</code>，例如 cpu、pids）能處理成員跟子群組的競爭。')
+.p('對 domain controller 的答案是不讓這種情況出現：<b>非 root 的 cgroup，要把它開給子節點（寫 <code>subtree_control</code>），自己就不能有行程</b>。threaded controller 有例外。開控制器時的檢查：')
+.code({ file: CG, fn: 'static int cgroup_vet_subtree_control_enable(struct cgroup *cgrp, u32 enable)',
+  focus: { de: 'u32 domain_enable = enable & ~cgrp_dfl_threaded_ss_mask;', m: 'if (cgroup_is_mixable(cgrp))', th: 'if (cgroup_can_be_thread_root(cgrp) || cgroup_is_threaded(cgrp))', t: 'if (cgroup_has_tasks(cgrp))' } })
+.p('要開的全是 threaded controller（<code>domain_enable</code> 是 0），而且這個 cgroup 可以當 thread root，函式在走到 <code>cgroup_has_tasks()</code> 之前就回 0。可以當 thread root 的條件是：沒有住著行程的 domain 子節點，也沒有開任何 domain controller。')
+.fig({ type: 'table', id: 'kind', title: '非 root、有行程的普通 cgroup 寫 subtree_control（實測）', cols: ['控制器', '種類', '結果', '之後的 cgroup.type'], rows: [
+  { cells: ['<code>+pids</code>', 'threaded', '成功', '<code>domain threaded</code>'], cls: 'ok' },
+  { cells: ['<code>+cpu</code>', 'threaded', '成功', '<code>domain threaded</code>'], cls: 'ok' },
+  { cells: ['<code>+memory</code>', 'domain', '<code>EBUSY</code>', '<code>domain</code>'], cls: 'bad' } ] })
+.p('開了 threaded controller 的那兩個 cgroup 變成 thread root。之後在同一個 cgroup 再寫 <code>+memory</code>，回的是 <code>EOPNOTSUPP</code>：thread 子樹裡不能開 domain controller。')
+.p('搬行程進來時有對應的檢查。可以當 thread root 或本身是 threaded 的目的地直接放行：')
 .code({ file: CG, fn: 'int cgroup_migrate_vet_dst(struct cgroup *dst_cgrp)', from: 'if (cgroup_can_be_thread_root(dst_cgrp) || cgroup_is_threaded(dst_cgrp))', to: 'return -EBUSY;', focus: { th: 'if (cgroup_can_be_thread_root(dst_cgrp) || cgroup_is_threaded(dst_cgrp))', sc: 'if (dst_cgrp->subtree_control)' } })
-.p('例外有兩個：root（<code>mixable</code>），和 threaded 子樹。threaded 模式讓同一個行程的 thread 分在不同組，只有能處理「內部競爭」的控制器（cpu、pids 這類）可用；memory 這類以整個行程的位址空間記帳的不行。')
-.fig({ type: 'table', id: 'ni', title: '實測順序', cols: ['動作', '結果'], rows: [
+.p('另一個例外是 root（<code>mixable</code>）。threaded 模式讓同一個行程的 thread 分在不同組。memory 這類以整個行程的位址空間記帳的控制器做不到。')
+.fig({ type: 'table', id: 'ni', title: 'memory 的實測順序', cols: ['動作', '結果'], rows: [
   { cells: ['a 裡有行程，寫 <code>a/cgroup.subtree_control +memory</code>', '<code>EBUSY</code>'], cls: 'bad' }, { cells: ['行程搬到 <code>a/leaf</code>，再寫一次', '成功'], cls: 'ok' },
   { cells: ['把行程搬回 <code>a</code>', '<code>EBUSY</code>'], cls: 'bad' }, { cells: ['看 <code>a/leaf/cpu.max</code>（a 沒開 cpu）', '<code>ENOENT</code>'] } ] })
-.conclude('<b>手法：用結構限制消掉定義不清的情況</b>，控制器就不用各自發明「成員對子群組」的規則。', { proof: '<code>verify/ch23-cg-b3</code>：<code>vet_dst dst=a subtree_control!=0=1 ret=-16</code>。', cite: [DOC, 'Non-root cgroups can distribute domain resources to their children'] })
+.conclude('<b>手法：用結構限制消掉定義不清的情況，只放行能定義清楚的控制器。</b>寫控制器時，<code>threaded</code> 旗標就是在宣告「我能處理內部競爭」。', { proof: '<code>cg</code> 項目的 <code>t-pids</code>、<code>t-cpu</code>、<code>t-memory</code>；<code>verify/ch23-cg-b3</code>：<code>vet_dst dst=a subtree_control!=0=1 ret=-16</code>（a 開了 memory）。', cite: [DOC, 'Non-root cgroups can distribute domain resources to their children'] })
 
 .section('讓搬行程可以被每個控制器否決', {
   goal: '寫一次 <code>cgroup.procs</code>，要嘛所有控制器都換過去，要嘛一個都沒換。',
@@ -81,7 +88,7 @@ chapter(4)
   { id: 'k', label: 'kill', sub: '不再發新引用', kind: 'code', col: 1, row: 1 }, { id: 'o', label: 'css_offline', sub: '把資源交給父層', kind: 'hook', col: 2, row: 1 },
   { id: 'r', label: 'css_released', sub: '引用歸零', kind: 'code', col: 3, row: 1 }, { id: 'f', label: 'css_free', sub: 'RCU 之後', kind: 'ok', col: 4, row: 1 } ],
   edges: [ { from: 'k', to: 'o', kind: 'pass' }, { from: 'o', to: 'r', kind: 'pass' }, { from: 'r', to: 'f', kind: 'pass' } ] })
-.p('<b>offline 不是 free。</b>記憶體控制器在 offline 時把上限類的設定清掉，並把記帳物件過繼給父 cgroup：')
+.p('<b>offline 不是 free。</b>記憶體控制器在 offline 時把保護量（<code>min</code>、<code>low</code>）歸零、<code>high</code> 和 <code>swap.high</code> 設成不限，並把記帳物件過繼給父 cgroup。<code>memory.max</code> 沒有動：')
 .code({ title: 'mem_cgroup_css_offline()（節錄）', file: MC, fn: 'static void mem_cgroup_css_offline(struct cgroup_subsys_state *css)', from: 'page_counter_set_min(&memcg->memory, 0);', to: 'memcg_reparent_objcgs(memcg);',
   focus: { h: 'page_counter_set_high(&memcg->memory, PAGE_COUNTER_MAX);', r: 'memcg_reparent_objcgs(memcg);' } })
 .p('folio 上記的不是 <code>mem_cgroup</code> 指標，而是一個中介的 <code>obj_cgroup</code>。過繼時只要把中介物件改指父層，再把 LRU 串列接過去，不用逐頁改寫。留下來的 page cache 於是記在父層，之後照常回收。')
@@ -98,6 +105,6 @@ chapter(4)
 .p('容器另外需要「看不到外面的樹」。<code>unshare(CLONE_NEWCGROUP)</code> 把呼叫當下所在的 cgroup 當成自己看到的根。它只改路徑的呈現，不改任何限制。')
 .conclude('<b>手法：宣告式的表格產生介面</b>，格式和生命週期由框架統一。', { proof: '<code>cg</code> 項目：<code>unshare(NEWCGROUP)=ok /proc/self/cgroup: 0::/</code>，之前是 <code>0::/a</code>。', cite: [DOC, 'Interface Files', 741] })
 
-.verify('<p><code>apps/ch23-lab/run.sh cg</code>：</p><pre>root subtree_control: cpu memory pids\nchild /proc/self/cgroup: 0::/a\na has a process; enable +memory on a=EBUSY\nmoved to a/leaf; enable +memory on a=ok\nmove a process back into a=EBUSY\nunshare(NEWCGROUP)=ok /proc/self/cgroup: 0::/\npids.max=3: fork #3=EAGAIN after 2 children</pre><p>行程分組、內部節點限制和 fork 時的檢查都看到了。</p>')
+.verify('<p><code>apps/ch23-lab/run.sh cg</code>：</p><pre>root subtree_control: cpu memory pids\nchild /proc/self/cgroup: 0::/a\na has a process; enable +memory on a=EBUSY\nmoved to a/leaf; enable +memory on a=ok\nmove a process back into a=EBUSY\nunshare(NEWCGROUP)=ok /proc/self/cgroup: 0::/\npids.max=3: fork #3=EAGAIN after 2 children\nt-pids with a process: enable +pids=ok cgroup.type=domain threaded\nt-pids then enable +memory=EOPNOTSUPP\nt-cpu with a process: enable +cpu=ok cgroup.type=domain threaded\nt-cpu then enable +memory=EOPNOTSUPP\nt-memory with a process: enable +memory=EBUSY cgroup.type=domain</pre><p>行程分組、內部節點限制和 fork 時的檢查都看到了。</p>')
 .next('組分好了。下回看 cpu 和 memory 兩個控制器在超額時，實際在哪一行擋住你。')
 .emit();
