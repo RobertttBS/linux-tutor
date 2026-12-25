@@ -15,7 +15,7 @@ module.exports = {
     { id: 'cq', label: 'CQ', parent: 'shm', at: [3, 0], span: [2, 3], size: 4 },
   ],
   links: [
-    { id: 'fill', from: 'user', to: 'sq', kind: 'mem-w', label: '填 SQE、推 tail' },
+    { id: 'fill', from: 'user', to: 'sq', kind: 'mem-w', label: '填 SQE、推 tail', off: 0.8 },
     { id: 'enter', from: 'user', to: 'core', kind: 'call', label: 'io_uring_enter' },
     { id: 'take', from: 'core', to: 'sq', kind: 'mem-r', label: '取 SQE' },
     { id: 'issue', from: 'core', to: 'rw', kind: 'call', label: 'issue' },
@@ -26,6 +26,6 @@ module.exports = {
     { id: 'queue', from: 'wake', to: 'tw', kind: 'signal', label: '排 task_work' },
     { id: 'run', from: 'tw', to: 'core', kind: 'call', label: '重新提交', route: 'vh' },
     { id: 'post', from: 'core', to: 'cq', kind: 'mem-w', label: '寫 CQE' },
-    { id: 'reap', from: 'user', to: 'cq', kind: 'mem-r', label: '收 CQE' },
+    { id: 'reap', from: 'user', to: 'cq', kind: 'mem-r', label: '收 CQE', off: 0.8 },
   ],
 };
