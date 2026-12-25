@@ -25,13 +25,33 @@ P.chapter({ series, n: 1 })
   goal: '新版本在被別人看見之前，欄位已經全部寫好。',
   problem: '寫者不改舊資料。它配置一塊新的、填好欄位、再把全域指標指過去。但「填欄位」和「寫指標」是兩個不同位址的寫入，編譯器和 arm64 CPU 都可以讓後者先被別人看到。讀者就會拿到一塊內容是垃圾的結構。' })
 .p('所以發布指標不能用一般的指定。<code>rcu_assign_pointer()</code> 是這個專用的寫法：')
-.code({ file: UPD, fn: '#define rcu_assign_pointer(p, v)', end: 'smp_store_release(&p, RCU_INITIALIZER((typeof(p))_r_a_p__v)); \\', focus: { n: { has: 'WRITE_ONCE((p), (typeof(p))(_r_a_p__v));' }, rel: { has: 'smp_store_release(&p, RCU_INITIALIZER', refs: ['ptr'] } } })
+.code({ file: UPD, fn: '#define rcu_assign_pointer(p, v)', end: 'smp_store_release(&p, RCU_INITIALIZER((typeof(p))_r_a_p__v)); \\', focus: { n: { has: 'WRITE_ONCE((p), (typeof(p))(_r_a_p__v));' }, rel: { has: 'smp_store_release(&p, RCU_INITIALIZER', refs: ['pub-gn2'] } } })
 .p(`<code>smp_store_release</code> 的意思是：<b>這個寫入之前的所有記憶體存取，都排在它前面</b>。arm64 用一個指令完成，就是 <code>stlr</code>（store-release）。例外是發布 <code>NULL</code>：沒有內容要保護，用一般寫入。`)
 .p('實驗 module 的寫者是這樣用的。先在鎖外配置和初始化，鎖內只換指標：')
 .code({ file: UPD, fn: '#define rcu_replace_pointer(rcu_ptr, ptr, c)', end: 'rcu_assign_pointer((rcu_ptr), (ptr));', focus: { o: 'typeof(ptr) __tmp = rcu_dereference_protected((rcu_ptr), (c));', a: 'rcu_assign_pointer((rcu_ptr), (ptr));' }, title: 'rcu_replace_pointer()（節錄）：讀出舊的、發布新的' })
-.fig({ type: 'memory', id: 'mem', title: '發布的兩步', states: [
-  { name: '初始化中', note: '讀者只找得到舊的。新的那塊還沒有任何指標指到，怎麼寫都不會被看見。', regions: [ { id: 'g', label: 'gconf', w: 3, cls: 'info' }, { id: 'old', label: '舊 val=1', w: 5, cls: 'data' }, { id: 'new', label: '新 val=2', w: 5, cls: 'hot' } ], ptrs: [ { id: 'ptr', label: 'gconf 指向', at: 'old' } ] },
-  { name: 'stlr 之後', note: '之後來的讀者走到新的。已經拿到舊指標的讀者繼續看舊的，內容完整。', regions: [ { id: 'g', label: 'gconf', w: 3, cls: 'info' }, { id: 'old', label: '舊 val=1', w: 5, cls: 'dim' }, { id: 'new', label: '新 val=2', w: 5, cls: 'ok' } ], ptrs: [ { id: 'ptr', label: 'gconf 指向', at: 'new' } ] } ] })
+.p('先看不用它會怎樣。兩組的中間都有一個讀者，在同一個時刻進來，看他讀到什麼：')
+.fig({ type: 'timeline', id: 'pub',
+  title: '同一個時刻來的讀者，差在誰先被看到',
+  alt: '兩組時間軸。一般寫入時，gconf 可能先指向新物件，內容後到，中間來的讀者讀到垃圾。用 rcu_assign_pointer 時內容先到，中間來的讀者還是走舊的，之後來的讀者讀到 val=2',
+  width: 390, height: 316,
+  legend: '橫軸是讀者那顆 CPU 看到的先後，不按比例。上半是可能發生的順序，不是每次都這樣。',
+  items: {
+    t1: { shape: 'text', x: 8, y: 18, label: '一般寫入：可能顛倒', anchor: 'start', size: 15 },
+    lg1: { shape: 'text', x: 8, y: 50, label: 'gconf', anchor: 'start', size: 14 },
+    go1: { shape: 'bar', x: 72, y: 50, w: 88, h: 28, label: '指向舊的' }, gn1: { shape: 'bar', x: 160, y: 50, w: 222, h: 28, label: '指向新的', tone: 'accent' },
+    lv1: { shape: 'text', x: 8, y: 86, label: '新物件', anchor: 'start', size: 14 },
+    vo1: { shape: 'bar', x: 72, y: 86, w: 196, h: 28, label: '內容還是垃圾', tone: 'warn' }, vn1: { shape: 'bar', x: 268, y: 86, w: 114, h: 28, label: 'val=2', tone: 'ok' },
+    lr1: { shape: 'text', x: 8, y: 122, label: '讀者', anchor: 'start', size: 14 },
+    bad: { shape: 'bar', x: 168, y: 122, w: 92, h: 28, label: '讀到垃圾', tone: 'red' },
+    t2: { shape: 'text', x: 8, y: 190, label: 'rcu_assign_pointer()：內容一定先到', anchor: 'start', size: 15 },
+    lg2: { shape: 'text', x: 8, y: 222, label: 'gconf', anchor: 'start', size: 14 },
+    go2: { shape: 'bar', x: 72, y: 222, w: 196, h: 28, label: '指向舊的' }, gn2: { shape: 'bar', x: 268, y: 222, w: 114, h: 28, label: '指向新的', tone: 'accent' },
+    lv2: { shape: 'text', x: 8, y: 258, label: '新物件', anchor: 'start', size: 14 },
+    vo2: { shape: 'bar', x: 72, y: 258, w: 88, h: 28, label: '垃圾', tone: 'warn' }, vn2: { shape: 'bar', x: 160, y: 258, w: 222, h: 28, label: 'val=2', tone: 'ok' },
+    lr2: { shape: 'text', x: 8, y: 294, label: '讀者', anchor: 'start', size: 14 },
+    old: { shape: 'bar', x: 168, y: 294, w: 92, h: 28, label: '讀到舊的', tone: 'ok' }, good: { shape: 'bar', x: 276, y: 294, w: 106, h: 28, label: '讀到 val=2', tone: 'ok' } },
+  edges: {}, hot: ['bad', 'old'] })
+.p(`${r('pub-bad', '讀到垃圾')}的原因是指標先被看到、內容後到。release 讓內容先到，所以${r('pub-gn2', '看到新指標')}時，<code>val</code> 一定寫好了。已經拿到舊指標的讀者繼續看舊的，內容也完整。`)
 .p('寫者之間<b>沒有</b>任何 RCU 提供的互斥。兩個寫者同時 <code>rcu_replace_pointer()</code> 會拿到同一個舊指標，然後釋放兩次。寫端要自己拿鎖；第三個參數就是讓 lockdep 檢查「你真的拿了」。', { cite: [LIST, 'The caller must take whatever precautions are necessary', 117] })
 .conclude('<b>發布是一次 release 寫入</b>；讀者只可能看到舊指標或新指標，兩者指到的內容都完整。', { proof: '<code>objdump -d apps/ch10-lab/rcu10.ko</code>：每個 <code>rcu_assign_pointer</code> 編成 <code>stlr</code>（例如 <code>c89ffc20 stlr x0, [x1]</code>）。' })
 
@@ -54,12 +74,20 @@ P.chapter({ series, n: 1 })
 .p('插入的順序是：新節點的指標先填好，最後才用 release 讓前一個節點指到它。', { walk: walk('6', '看換指標那一步') })
 .code({ file: LIST, fn: 'static inline void __list_add_rcu(struct list_head *new,', focus: { fill: 'new->next = next;', pub: 'rcu_assign_pointer(list_next_rcu(prev), new);', back: 'next->prev = new;' } })
 .p('替換也一樣。新節點接上舊節點的前後，再一次切過去：')
-.code({ file: LIST, fn: 'static inline void list_replace_rcu(struct list_head *old,', focus: { n: { has: 'new->next = old->next;', refs: ['n-b2'] }, pub: { has: 'rcu_assign_pointer(list_next_rcu(new->prev), new);', refs: ['n-a'] }, poi: { has: 'old->prev = LIST_POISON2;', refs: ['n-b'] } } })
-.fig({ type: 'flow', id: 'lst', title: '把 B 換成 B2 之後', nodes: [
-  { id: 'n-a', label: 'A', kind: 'mem', col: 0, row: 0 }, { id: 'n-b2', label: 'B2', sub: '新讀者走這裡', kind: 'ok', col: 1, row: 0 }, { id: 'n-c', label: 'C', kind: 'mem', col: 2, row: 0 },
-  { id: 'n-b', label: 'B', sub: '舊讀者還站著', kind: 'note', col: 1, row: 1 } ],
-  edges: [ { from: 'n-a', to: 'n-b2', kind: 'data', label: 'next' }, { from: 'n-b2', to: 'n-c', kind: 'data' }, { from: 'n-b', to: 'n-c', kind: 'back', label: 'next 還在', route: 'hv' } ] })
-.p(`${r('n-b', '舊節點 B')} 的 <code>next</code> 原封不動，仍指向 ${r('n-c', 'C')}。站在 B 上的讀者繼續走得下去。只有 <code>prev</code> 被填毒值，因為 RCU 讀者<b>只准往前走</b>。<code>list_del_rcu()</code> 是同樣的規則。`, { cite: [LIST, 'In particular, it means that we can not poison the forward', 160] })
+.code({ file: LIST, fn: 'static inline void list_replace_rcu(struct list_head *old,', focus: { n: { has: 'new->next = old->next;', refs: ['lst-B2'] }, pub: { has: 'rcu_assign_pointer(list_next_rcu(new->prev), new);', refs: ['lst-A', 'lst-A-B2'] }, poi: { has: 'old->prev = LIST_POISON2;', refs: ['lst-Bo'] } } })
+.p('圖中兩個讀者各自沿著 <code>next</code> 往右走，看他們能不能都走到 C：')
+.fig({ type: 'tree', id: 'lst',
+  title: '把 B 換成 B2 之後，站在 B 上的人還走得出去',
+  alt: 'A 指向 B2，B2 指向 C。沒有節點指向 B，但舊讀者站在 B 上，B 的 next 仍指向 C',
+  width: 390, height: 300, legend: '實線箭頭是 next，虛線是讀者現在的位置。省略 A、B2、C 的 prev。',
+  items: {
+    nr: { shape: 'box', x: 62, y: 28, w: 108, h: 36, label: '新讀者', tone: 'accent' },
+    A: { shape: 'box', x: 62, y: 116, w: 76, h: 48, label: 'A' }, B2: { shape: 'box', x: 195, y: 116, w: 84, h: 48, label: 'B2', tone: 'ok' }, C: { shape: 'box', x: 335, y: 116, w: 76, h: 48, label: 'C' },
+    Bo: { shape: 'box', x: 195, y: 206, w: 124, h: 50, label: 'B', sub: 'prev 是毒值', tone: 'warn' },
+    or: { shape: 'box', x: 195, y: 278, w: 108, h: 36, label: '舊讀者', tone: 'accent' } },
+  edges: { 'A-B2': { from: 'A', to: 'B2' }, 'B2-C': { from: 'B2', to: 'C' }, 'B-C': { from: 'Bo', to: 'C', label: '沒動' }, n: { from: 'nr', to: 'A', dashed: true }, o: { from: 'or', to: 'Bo', dashed: true } },
+  hot: ['B-C'] })
+.p(`${r('lst-Bo', '舊節點 B')} 的 <code>next</code> 原封不動，仍指向 ${r('lst-C', 'C')}。站在 B 上的讀者繼續走得下去。只有 <code>prev</code> 被填毒值，因為 RCU 讀者<b>只准往前走</b>。<code>list_del_rcu()</code> 是同樣的規則。`, { cite: [LIST, 'In particular, it means that we can not poison the forward', 160] })
 .code({ file: LIST, fn: '#define list_for_each_entry_rcu(pos, head, member, cond...)', end: 'pos = list_entry_rcu(pos->member.next, typeof(*pos), member))', focus: { rd: 'pos = list_entry_rcu((head)->next, typeof(*pos), member);', nx: 'pos = list_entry_rcu(pos->member.next, typeof(*pos), member))' }, title: '讀端的走訪：每一步都是 READ_ONCE' })
 .p('真實例子：載入中的 kernel module 清單。「這個位址是不是某個 module 的 per-CPU 變數」這類查詢用 RCU 走，載入和卸載用 <code>list_add_rcu()</code>、<code>list_del_rcu()</code> 改。', { cite: [['kernel/module/main.c', 'list_add_rcu(&mod->list, &modules);'], ['kernel/module/main.c', 'list_for_each_entry_rcu(mod, &modules, list) {', 516]] })
 .aside('<p>讀者可能看到的是「某個時間點之前或之後」的串列，不是一張一致的快照。走訪途中插入的節點，可能看到，也可能看不到。如果你的演算法要求「數出來的總數精確」，RCU 不是答案，要拿鎖。</p>', { kind: 'warn', title: 'RCU 不給你快照' })
@@ -69,11 +97,27 @@ P.chapter({ series, n: 1 })
   goal: '出了臨界區還要用的物件，先換成一個 reference 再離開。',
   problem: 'RCU 只保證指標在<b>臨界區裡</b>有效。但很多呼叫者查到物件後要做會睡的事，例如配置記憶體、等 I/O。抱著裸指標離開臨界區，寫者的寬限期一過就可能把它釋放。' })
 .p('做法是在臨界區裡對物件的 reference count 加一。問題是：你查到它的時候，寫者可能已經把它摘下，而且最後一個 reference 剛好放掉，count 是 0。這時不能讓它「復活」。所以要用「<b>不是 0 才加</b>」：')
-.code({ file: 'kernel/cred.c', fn: 'const struct cred *get_task_cred(struct task_struct *task)', focus: { l: 'rcu_read_lock();', d: { has: 'cred = __task_cred((task));', refs: ['q-old'] }, t: { has: '} while (!get_cred_rcu(cred));', refs: ['q-zero'] }, u: 'rcu_read_unlock();' }, title: '取得另一個 task 的憑證（cred）' })
-.code({ file: 'include/linux/cred.h', fn: 'static inline const struct cred *get_cred_rcu(const struct cred *cred)', focus: { z: { has: 'if (!atomic_long_inc_not_zero(&nonconst_cred->usage))', refs: ['q-zero'] } } })
-.fig({ type: 'table', id: 'ref', cols: ['加 reference 時看到的 count', '代表', '接著做'], rows: [
-  { id: 'q-old', cells: ['大於 0', '物件還有人持有', '加一成功，離開臨界區後仍可用'] },
-  { id: 'q-zero', cells: ['0', '正在死亡，記憶體只是還沒回收', '重讀指標，拿新版本'] } ] })
+.code({ file: 'kernel/cred.c', fn: 'const struct cred *get_task_cred(struct task_struct *task)', focus: { l: 'rcu_read_lock();', d: { has: 'cred = __task_cred((task));', refs: ['zero-got', 'zero-re'] }, t: { has: '} while (!get_cred_rcu(cred));', refs: ['zero-z'] }, u: 'rcu_read_unlock();' }, title: '取得另一個 task 的憑證（cred）' })
+.code({ file: 'include/linux/cred.h', fn: 'static inline const struct cred *get_cred_rcu(const struct cred *cred)', focus: { z: { has: 'if (!atomic_long_inc_not_zero(&nonconst_cred->usage))', refs: ['zero-z'] } } })
+.p('count 大於 0 時加一成功，離開臨界區後仍可用。下圖是另一種情況，看讀者手上的物件在哪一刻變成 0：')
+.fig({ type: 'timeline', id: 'zero',
+  title: '拿到指標以後，count 可能剛好歸零',
+  alt: '讀者在臨界區裡拿到舊 cred 後，寫者換掉指標並放掉舊的，舊 cred 的 count 變成 0。讀者加不上去，重讀指標拿到新 cred，把它的 count 從 2 加到 3。舊 cred 的記憶體在讀者離開臨界區之後才回收',
+  width: 390, height: 296,
+  legend: '舊 cred 的 2 個 reference 都由寫者放掉。不按比例，count 是舉例。假設沒有別人持有舊 cred，寫者只換這一次。',
+  items: {
+    cs: { shape: 'box', x: 184, y: 41, w: 352, h: 74 },
+    lr: { shape: 'text', x: 16, y: 19, label: '讀者：整段都在臨界區裡', anchor: 'start', size: 14 },
+    got: { shape: 'bar', x: 16, y: 52, w: 194, h: 28, label: '拿到舊 cred' }, z: { shape: 'bar', x: 210, y: 52, w: 92, h: 28, label: '是 0，加不上', tone: 'warn' }, re: { shape: 'bar', x: 302, y: 52, w: 52, h: 28, label: '重讀', tone: 'ok' },
+    lw: { shape: 'text', x: 8, y: 100, label: '寫者', anchor: 'start', size: 14 },
+    w1: { shape: 'bar', x: 78, y: 126, w: 60, h: 28, label: '換指標', tone: 'accent' }, w2: { shape: 'bar', x: 138, y: 126, w: 66, h: 28, label: '放掉舊的', tone: 'accent' },
+    lo: { shape: 'text', x: 8, y: 166, label: '舊 cred', anchor: 'start', size: 14 },
+    o2: { shape: 'bar', x: 8, y: 192, w: 196, h: 28, label: 'count 2' }, o0: { shape: 'bar', x: 204, y: 192, w: 178, h: 28, label: 'count 0，記憶體還在', tone: 'mute' },
+    of: { shape: 'text', x: 382, y: 222, label: '讀者離開之後才回收', anchor: 'end', size: 14 },
+    ln: { shape: 'text', x: 8, y: 248, label: '新 cred', anchor: 'start', size: 14 },
+    n2: { shape: 'bar', x: 78, y: 274, w: 250, h: 28, label: 'count 2' }, n3: { shape: 'bar', x: 328, y: 274, w: 54, h: 28, label: '變 3', tone: 'ok' } },
+  edges: {}, hot: ['z'] })
+.p(`count ${r('zero-z', '已經是 0')} 就不能再加，讀者${r('zero-re', '重讀指標')}，改拿新的 cred，加一後帶走。`)
 .p('這裡能安全地讀一個「正在死亡」物件的 count，正是因為 RCU：它的記憶體在臨界區結束前不會被重用。')
 .p('另一個常見錯法是<b>同一段臨界區裡解參照兩次</b>：<code>if (rcu_dereference(gp)-&gt;len &gt; n) memcpy(buf, rcu_dereference(gp)-&gt;data, ...)</code>。兩次可能拿到不同版本，長度和資料對不上。讀一次，存進區域變數，之後只用那個變數。')
 .aside('<p>臨界區本身可以巢狀。計數是整數，只有最外層的 <code>rcu_read_unlock()</code> 讓它回到 0。因此函式可以放心自己加一層，不用知道呼叫者有沒有拿過。</p><p>不能做的事：在臨界區裡呼叫 <code>synchronize_rcu()</code>。寫者等所有讀者離開，而自己就是讀者，永遠等不到。</p>', { kind: 'deep', title: '進階（可跳過）：巢狀與自我死結' })

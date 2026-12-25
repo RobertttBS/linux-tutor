@@ -1,6 +1,12 @@
 'use strict';
 const { P, series, r, TREE, TREEH, PLUG } = require('./common.js');
 
+// 照座標畫的圖共用的簡寫：文字、方塊、時間區間
+const T = (x, y, label, o = {}) => ({ shape: 'text', x, y, label, size: 14, ...o });
+const B = (x, y, w, h, label, o = {}) => ({ shape: 'box', x, y, w, h, ...(label ? { label } : {}), ...o });
+const bar = (x, y, w, label, tone) => ({ shape: 'bar', x, y, w, h: 30, label, tone });
+const S = { anchor: 'start' }, E = { anchor: 'end' }, W = { tone: 'warn' };
+
 P.chapter({ series, n: 3 })
 .recall('上回說到：每顆 CPU 經過 quiescent state 時只改自己的旗標。寫者用序號 <code>gp_seq</code> 記下「要等到哪一個寬限期結束」。中間缺一段：誰開始寬限期、誰收齊所有 CPU 的旗標。')
 .section('回報時不讓所有 CPU 搶同一把鎖', {
@@ -9,15 +15,28 @@ P.chapter({ series, n: 3 })
 .p('Tree RCU 把 bitmap 拆成一棵樹。節點是 <code>rcu_node</code>，每個有自己的鎖。葉節點的每個 bit 代表一顆 CPU；上層節點的每個 bit 代表一個子節點。<b>只有讓節點歸零的那顆 CPU 才往上走一層。</b>')
 .code({ file: TREEH, fn: 'struct rcu_node {', from: 'unsigned long qsmask;', to: 'struct list_head blkd_tasks;', title: 'struct rcu_node（節錄）',
   skip: [['unsigned long rcu_gp_init_mask;', 'unsigned long ffmask;'], ['int	grplo;', 'bool	wait_blkd_tasks;']],
-  focus: { q: { has: 'unsigned long qsmask;', refs: ['f-qs'] }, g: { has: 'unsigned long grpmask;', refs: ['f-gm'] }, p: { has: 'struct rcu_node *parent;', refs: ['f-par'] } } })
-.p(`三個欄位就夠描述彙整：${r('f-qs', '<code>qsmask</code>')} 是「還在等誰」，${r('f-gm', '<code>grpmask</code>')} 是「我在父節點裡是哪個 bit」，${r('f-par', '<code>parent</code>')} 往上。`)
+  focus: { q: { has: 'unsigned long qsmask;', refs: ['tree-qr'] }, g: { has: 'unsigned long grpmask;', refs: ['tree-g1'] }, p: { has: 'struct rcu_node *parent;', refs: ['tree-p1'] } } })
+.p(`三個欄位就夠描述彙整：${r('tree-qr', '<code>qsmask</code>')} 是「還在等誰」，${r('tree-g1', '<code>grpmask</code>')} 是「我在父節點裡是哪個 bit」，${r('tree-p1', '<code>parent</code>')} 往上。`)
 .p('葉節點預設最多 16 顆 CPU，內部節點最多 64 個孩子（64 位元）。節點放在一個陣列 <code>rcu_state.node[]</code> 裡，像 heap 一樣一層接一層。CPU 不超過 16 顆時，整棵樹只有一個 root。', { cite: [['include/linux/rcu_node_tree.h', '#define RCU_FANOUT_LEAF 16'], ['include/linux/rcu_node_tree.h', '# define RCU_FANOUT 64']] })
-.p('要在 4 顆 CPU 上看到兩層，實驗把葉節點的容量改成 2。下面是量到的樹：')
-.fig({ type: 'struct', id: 'tree', structs: [
-  { name: 'node[0] root', fields: [ { id: 'f-par', name: 'parent', val: 'NULL' }, { id: 'f-qs', name: 'qsmask', val: '0x3', note: '等兩個子節點' } ] },
-  { name: 'node[1] 葉', fields: [ { id: 'n1c', name: 'CPU', val: '0–1' }, { id: 'f-gm', name: 'grpmask', val: '0x1' }, { id: 'n1q', name: 'qsmask', val: '0x2', note: 'CPU0 已經過了', cls: 'ok' } ] },
-  { name: 'node[2] 葉', fields: [ { id: 'n2c', name: 'CPU', val: '2–3' }, { id: 'n2g', name: 'grpmask', val: '0x2' }, { id: 'n2q', name: 'qsmask', val: '0x3', note: '兩顆都還沒' , cls: 'hot' } ] } ],
-  caption: '寬限期剛開始時的狀態。node[1] 只剩一個 bit，因為執行寬限期 kthread 的 CPU 在初始化結束時順手回報了自己。' })
+.p('要在 4 顆 CPU 上看到兩層，實驗把葉節點的容量改成 2。下面是量到的樹。看每一格代表誰：')
+.fig({ type: 'tree', id: 'tree', title: '葉節點一格是一顆 CPU，root 一格是一個葉節點',
+  alt: 'root 有兩格，分別代表左葉和右葉。左葉兩格代表 CPU0 和 CPU1，右葉兩格代表 CPU2 和 CPU3。每顆 CPU 的 rcu_data 指向自己的葉節點',
+  width: 390, height: 354, legend: '格子裡 1 是還在等，0 是已經過了。最低位的 bit 畫在左邊。CPU 平常只寫自己的 rcu_data，回報時才碰葉節點。指標指向整個節點，箭頭落在哪一格由 grpmask 決定。',
+  items: {
+    fr: B(195, 62, 150, 66), f1: B(98, 202, 150, 66), f2: B(292, 202, 150, 66),
+    tr: T(195, 16, 'root'), qr: T(280, 62, 'qsmask = 0x3', S),
+    t1: T(12, 98, '左葉', S), g1: T(12, 120, 'grpmask = 0x1', S), q1: T(12, 142, 'qsmask = 0x2', S),
+    t2: T(378, 98, '右葉', E), g2: T(378, 120, 'grpmask = 0x2', E), q2: T(378, 142, 'qsmask = 0x3', E),
+    lp: T(195, 134, 'parent'), lm: T(195, 268, 'mynode'),
+    rl: B(162, 62, 56, 44, '1', { sub: '左葉', ...W }), rr: B(228, 62, 56, 44, '1', { sub: '右葉', ...W }),
+    c0: B(65, 202, 56, 44, '0', { sub: 'CPU0', tone: 'ok' }), c1: B(131, 202, 56, 44, '1', { sub: 'CPU1', ...W }),
+    c2: B(259, 202, 56, 44, '1', { sub: 'CPU2', ...W }), c3: B(325, 202, 56, 44, '1', { sub: 'CPU3', ...W }),
+    d0: B(49, 322, 84, 48, 'rcu_data', { sub: 'CPU0' }), d1: B(146, 322, 84, 48, 'rcu_data', { sub: 'CPU1' }),
+    d2: B(244, 322, 84, 48, 'rcu_data', { sub: 'CPU2' }), d3: B(341, 322, 84, 48, 'rcu_data', { sub: 'CPU3' }) },
+  edges: { p1: { from: 'f1', to: 'rl' }, p2: { from: 'f2', to: 'rr' },
+    m0: { from: 'd0', to: 'c0' }, m1: { from: 'd1', to: 'c1' }, m2: { from: 'd2', to: 'c2' }, m3: { from: 'd3', to: 'c3' } },
+  hot: ['p1', 'rl'],
+  caption: '寬限期剛開始時的狀態。左葉（<code>node[1]</code>）只剩一格要等，因為執行寬限期 kthread 的 CPU 在初始化結束時順手回報了自己。' })
 .p('每顆 CPU 另外有一個 per-CPU 的 <code>rcu_data</code>：它看到的 <code>gp_seq</code>、有沒有過 QS（<code>cpu_no_qs</code>）、自己的 callback 清單，以及指向所屬葉節點的 <code>mynode</code>。<b>平常只碰 <code>rcu_data</code>，回報時才碰葉節點的鎖。</b>', { cite: [TREEH, 'struct rcu_node *mynode;'] })
 .conclude('<b>手法：把全域彙整做成樹</b>，每個節點只有最後一個到的人往上傳。', { proof: '<code>verify/run.sh ch10-tree-b1</code>：<code>rcu_num_lvls=2 rcu_num_nodes=3</code>，root <code>qsmask=0x3</code>。' })
 
@@ -45,8 +64,30 @@ P.chapter({ series, n: 3 })
 .p('CPU 在 tick 裡發現葉節點的 <code>gp_seq</code> 變了（<code>cpustart</code>），把 <code>cpu_no_qs</code> 設成「還沒過」。之後經過 QS 清旗標（<code>cpuqs</code>），下一次 <code>rcu_core()</code> 才真的回報。', { cite: [TREE, 'rdp->cpu_no_qs.b.norm = need_qs;'] })
 .code({ file: TREE, fn: '__releases(rnp->lock)', near: 2374, end: 'rcu_report_qs_rsp(flags); /* releases rnp->lock. */', from: 'for (;;) {', to: 'oldmask = READ_ONCE(rnp_c->qsmask);', title: 'rcu_report_qs_rnp() 的爬樹迴圈（節錄）',
   skip: [['trace_rcu_quiescent_state_report', '!!rnp->gp_tasks);']],
-  focus: { st: { has: 'if ((!(rnp->qsmask & mask) && mask) || rnp->gp_seq != gps) {', refs: ['w-stale'] }, clr: { has: 'WRITE_ONCE(rnp->qsmask, rnp->qsmask & ~mask);', refs: ['w-leaf'] }, rest: { has: 'if (rnp->qsmask != 0 || rcu_preempt_blocked_readers_cgp(rnp)) {', refs: ['w-leaf'] }, up: { has: 'mask = rnp->grpmask;', refs: ['w-root'] } } })
-.fig({ type: 'chain', id: 'up', items: [ { id: 'w-stale', fn: '序號不對或 bit 已清', depth: 0, note: '過期的回報，直接丟掉' }, { id: 'w-leaf', fn: '清葉節點的 bit', depth: 0, note: '還有別的 bit 或擋路的 task：停' }, { id: 'w-root', fn: '換成父節點，mask = grpmask', depth: 1, note: '先放子節點的鎖再拿父節點的', cls: 'hot' }, { id: 'w-done', fn: 'root 歸零：rcu_report_qs_rsp()', depth: 2, note: '設 FQS 旗標、叫醒 kthread' } ] })
+  focus: { st: 'if ((!(rnp->qsmask & mask) && mask) || rnp->gp_seq != gps) {', clr: { has: 'WRITE_ONCE(rnp->qsmask, rnp->qsmask & ~mask);', refs: ['up-c1'] }, rest: { has: 'if (rnp->qsmask != 0 || rcu_preempt_blocked_readers_cgp(rnp)) {', refs: ['up-c1'] }, up: { has: 'mask = rnp->grpmask;', refs: ['up-rl'] } } })
+.p('用第 1 節那棵樹走一遍。看哪一顆 CPU 會往上走：')
+.fig({ type: 'anim', id: 'up', title: '最後一個到的人才往上走一層', alt: '四顆 CPU 依序清掉自己的格子，兩個葉節點先後歸零，最後 root 歸零並叫醒 kthread',
+  width: 390, height: 260, legend: '1 是還在等，0 是已經過了。回報順序是舉例，假設沒有被搶佔的讀者。程式碼省略了條件的後半、解鎖和行尾註解。',
+  code: { cite: 'kernel/rcu/tree.c', lines: ['WRITE_ONCE(rnp->qsmask, rnp->qsmask & ~mask);', 'if (rnp->qsmask != 0 || …) {', '    return;', 'mask = rnp->grpmask;', 'rnp = rnp->parent;', 'rcu_report_qs_rsp(flags);'],
+    src: [null, 'if (rnp->qsmask != 0 || rcu_preempt_blocked_readers_cgp(rnp)) {', null, null, null, 'rcu_report_qs_rsp(flags); /* releases rnp->lock. */'] },
+  items: {
+    fr: B(195, 92, 150, 66), f1: B(98, 212, 150, 66), f2: B(292, 212, 150, 66),
+    tr: T(195, 46, 'root'), t1: T(23, 164, '左葉', S), t2: T(367, 164, '右葉', E),
+    k: B(330, 26, 104, 34, 'kthread 睡', { tone: 'mute' }),
+    rl: B(162, 92, 56, 44, '1', { sub: '左葉', ...W }), rr: B(228, 92, 56, 44, '1', { sub: '右葉', ...W }),
+    c0: B(65, 212, 56, 44, '0', { sub: 'CPU0', tone: 'ok' }), c1: B(131, 212, 56, 44, '1', { sub: 'CPU1', ...W }),
+    c2: B(259, 212, 56, 44, '1', { sub: 'CPU2', ...W }), c3: B(325, 212, 56, 44, '1', { sub: 'CPU3', ...W }) },
+  edges: { u1: { from: 'f1', to: 'rl' }, u2: { from: 'f2', to: 'rr' } }, hidden: ['u1', 'u2'],
+  steps: [
+    { say: '寬限期剛開始。CPU0 已經過了，還在等另外三顆。root 在等左右兩個葉節點。' },
+    { say: 'CPU2 回報，清掉自己那格。右葉還在等 CPU3，所以停在這裡，沒有碰 root。', line: 0, set: { c2: { label: '0', tone: 'ok' } }, hot: ['c2'] },
+    { say: 'CPU1 回報，清掉自己那格。左葉全是 0 了，CPU1 是左葉最後一個到的。', line: 0, set: { c1: { label: '0', tone: 'ok' } }, hot: ['c1'] },
+    { say: '所以由 CPU1 往上走一層，改去處理 root。', line: 4, show: ['u1'], hot: ['u1'] },
+    { say: 'CPU1 清掉 root 裡代表左葉的那格。root 還在等右葉，停。', line: 0, set: { rl: { label: '0', tone: 'ok' } }, hot: ['rl'] },
+    { say: 'CPU3 回報，清掉自己那格。右葉也全是 0 了。', line: 0, set: { c3: { label: '0', tone: 'ok' } }, hot: ['c3'] },
+    { say: 'CPU3 同樣往上走，清掉 root 的最後一格。', line: 0, set: { rr: { label: '0', tone: 'ok' } }, show: ['u2'], hot: ['rr', 'u2'] },
+    { say: 'root 全是 0。CPU3 叫醒 kthread，由 kthread 去結束寬限期。', line: 5, set: { k: { label: 'kthread 醒', tone: 'accent' } }, hot: ['k'] } ] })
+.p('所以多數 CPU 只碰到自己的葉節點，很少有人搶 root 的鎖。圖裡沒畫過期的回報：序號不對，或自己的 bit 已經清掉，就直接返回。')
 .p('每一步只持有一把節點鎖。父節點歸零後，<code>rcu_gp_fqs_loop()</code> 醒來，看到 root 的 <code>qsmask</code> 是 0 而且沒有被搶走的讀者，就離開迴圈去收尾。', { cite: [TREE, 'if (!READ_ONCE(rnp->qsmask) &&', 2142] })
 .p('收尾的 <code>rcu_gp_cleanup()</code> 把結束後的序號寫進每個節點，<b>最後</b>才更新 <code>rcu_state.gp_seq</code>。各 CPU 看到葉節點序號變了，就把 callback 清單往 DONE 推。', { cite: [TREE, 'rcu_seq_end(&rcu_state.gp_seq);'] })
 .aside('<p>改 RCU 本身的人要知道：<code>rcu_node</code> 的鎖用 <code>raw_spin_lock_rcu_node()</code> 拿，它在上鎖後多加一個 full memory barrier。寬限期對記憶體順序的保證，就是靠回報一路往上的「解鎖再上鎖」串起來的。不要直接對 <code>-&gt;lock</code> 用一般的 spinlock API；欄位標了 <code>__private</code> 就是為此。</p>', { kind: 'deep', title: '進階（可跳過）：鎖上附帶的 barrier' })
@@ -55,13 +96,22 @@ P.chapter({ series, n: 3 })
 .section('不叫醒正在睡的 CPU', {
   goal: 'idle 的 CPU 不必醒來就算通過。',
   problem: '省電的系統會關掉 idle CPU 的 tick。那顆 CPU 永遠不會自己回報。為了收一個 bit 把它叫醒又浪費電。' })
-.p('每顆 CPU 有一個「RCU 有沒有在看我」的計數，在進出 idle 時遞增。開了 <code>CONFIG_CONTEXT_TRACKING_USER</code>（<code>NO_HZ_FULL</code> 會選它）時，進出使用者空間也遞增。B1 只有 <code>CONTEXT_TRACKING_IDLE</code>，跑使用者程式的 CPU 由 tick 記下 QS（<code>rcu_flavor_sched_clock_irq(user)</code>）。kthread 等了一陣子還沒收齊，就做兩輪掃描（<code>force_qs_rnp</code>）：第一次存快照，之後再比一次。', { cite: [TREE, 'force_qs_rnp(rcu_watching_snap_save);'] })
-.code({ file: TREE, fn: 'static int rcu_watching_snap_save(struct rcu_data *rdp)', focus: { snap: { has: 'rdp->watching_snap = ct_rcu_watching_cpu_acquire(rdp->cpu);', refs: ['e1'] }, eqs: { has: 'if (rcu_watching_snap_in_eqs(rdp->watching_snap)) {', refs: ['e2'] } } })
-.fig({ type: 'table', id: 'eqs', cols: ['kthread 看到', '推論'], rows: [
-  { id: 'e1', cells: ['記下計數', '留給下一輪比較'] },
-  { id: 'e2', cells: ['此刻就不在「被看」狀態', '這顆 CPU 沒有讀者，代它回報'] },
-  { id: 'e3', cells: ['下一輪計數跟快照不同', '中間曾經進過 idle（有開 user context tracking 時也包括使用者空間），一樣代它回報'] } ] })
-.p(`第二輪的比較就是一行：<code>snap != ct_rcu_watching_cpu_acquire(rdp-&gt;cpu)</code>。${r('e3', '只要變過就夠了')}，現在是什麼值不重要。`, { cite: [TREE, 'return snap != ct_rcu_watching_cpu_acquire(rdp->cpu);'] })
+.p('每顆 CPU 有一個「RCU 有沒有在看我」的計數，在進出 idle 時遞增。開了 <code>CONFIG_CONTEXT_TRACKING_USER</code>（<code>NO_HZ_FULL</code> 會選它）時，進出使用者空間也遞增。B1 只有 <code>CONTEXT_TRACKING_IDLE</code>，跑使用者程式的 CPU 由 tick 記下 QS（<code>rcu_flavor_sched_clock_irq(user)</code>）。kthread 等了一陣子還沒收齊，就開始掃描（<code>force_qs_rnp</code>）：第一次存快照，之後每次再比一次，直到寬限期結束。', { cite: [TREE, 'force_qs_rnp(rcu_watching_snap_save);'] })
+.code({ file: TREE, fn: 'static int rcu_watching_snap_save(struct rcu_data *rdp)', focus: { snap: { has: 'rdp->watching_snap = ct_rcu_watching_cpu_acquire(rdp->cpu);', refs: ['eqs-v1'] }, eqs: { has: 'if (rcu_watching_snap_in_eqs(rdp->watching_snap)) {', refs: ['eqs-ta'] } } })
+.p('看兩顆 CPU 在兩次掃描時的計數：')
+.fig({ type: 'timeline', id: 'eqs', title: '看兩次計數，就知道有沒有睡過',
+  alt: '第一次看時 CPU2 在 idle，直接算過。CPU3 第一次看是 21，第二次看是 23，中間進過 idle，也算過',
+  width: 390, height: 218, legend: '由左到右是時間，不按比例。計數是舉例，單數表示 RCU 在看這顆 CPU。',
+  items: {
+    v1: { shape: 'vline', x: 72, y: 108, h: 156 }, v2: { shape: 'vline', x: 362, y: 151, h: 70 },
+    n1: T(72, 16, '第一次看'), n2: T(382, 104, '第二次看', E),
+    l2: T(8, 54, 'CPU2', S), l3: T(8, 146, 'CPU3', S),
+    a: bar(56, 54, 326, 'idle，計數 22', 'mute'), ta: T(84, 86, '在睡，算過了', { ...S, tone: 'ok' }),
+    b1: bar(56, 146, 124, 'kernel，21', 'accent'), b2: bar(180, 146, 72, 'idle，22', 'mute'), b3: bar(252, 146, 130, 'kernel，23', 'accent'),
+    tb: T(382, 202, '21 變 23，中間睡過，算過了', { ...E, tone: 'ok' }) },
+  edges: {}, hot: ['b2'] })
+.p('CPU2 第一次就算過了，不用再看。第二次看時 CPU3 正在 kernel 裡，也不影響結論：寬限期開始前的讀者不可能跨過那段 idle。')
+.p(`第二輪的比較就是一行：<code>snap != ct_rcu_watching_cpu_acquire(rdp-&gt;cpu)</code>。${r('eqs-tb', '只要變過就夠了')}，現在是什麼值不重要。`, { cite: [TREE, 'return snap != ct_rcu_watching_cpu_acquire(rdp->cpu);'] })
 .p('反過來，在 kernel 裡跑很久又沒讓出的 CPU，kthread 會設 <code>rcu_urgent_qs</code>，讓它的下一個 tick 設 <code>need_resched</code>，逼出一次 context switch。', { cite: [TREE, 'set_need_resched_current();', 2744] })
 .p('對開發者的含義：idle loop 和進出 kernel 的最早期程式，RCU「沒在看」。在那裡呼叫 <code>rcu_read_lock()</code> 沒有保護效果，lockdep 會印 <code>used illegally while idle</code>。', { cite: ['include/linux/rcupdate.h', '"rcu_read_lock() used illegally while idle");'] })
 .fig({ type: 'table', id: 'who', title: '誰發現 QS、誰清 qsmask 的 bit（B1）', cols: ['情境', '誰發現 QS', '誰清 bit'], rows: [

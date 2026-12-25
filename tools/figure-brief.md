@@ -69,7 +69,7 @@ repo：`/Users/robert/Desktop/linux-tutor`。原始碼：`/Volumes/LinuxSrc/linu
 ## 製作者（一回一個）
 1. 讀 `codestory/<章>/progress.md` 的「補圖」段中你那一回、整個 `chNN-*.js`、api.md 的「anim、tree、timeline」。
 2. 只能改自己那一回的 `chNN-*.js`。不改 `series.json`、`progress.md`、HTML、`tools/`。不跑 `build.js`。
-3. 每一步先讀原始碼再畫。程式碼行照抄。省略、簡化、不按比例的地方寫進 `legend`。`legend` 最多三句，其餘移到圖後正文。程式碼框的幾行來自不同函式時，在 `legend` 寫「程式碼節錄自 N 個函式」。計畫和原始碼不同時，以原始碼為準並回報。
+3. 每一步先讀原始碼再畫。程式碼行照抄。省略、簡化、不按比例的地方寫進 `legend`。`legend` 最多三句，其餘移到圖後正文。程式碼框的幾行來自不同函式時，在 `legend` 寫「程式碼節錄自 N 個函式」。節錄 `if (…) {` 時，裡面的 `return`／`break`／`goto` 不能省略（縮排 4 格列在下一行），否則讀者會把下一行當成條件成立時執行，意思正好相反。計畫和原始碼不同時，以原始碼為準並回報。
 4. 先在暫存目錄寫 `fig.js`（`module.exports = {type:…}`），用 `node tools/shot.js fig fig.js fig.png` 反覆看到滿意，再寫進 `chNN-*.js`。
 5. `width` 盡量不超過 390。標籤用日常用語，程式碼行用真名。圖和正文對同一個東西用同一個名稱。
 6. 圖前用一句 `.p()` 說要看什麼，圖後一句接上結論。取代舊圖時，把指向舊圖的 `r()`、`data-ref`、`refs` 改指新圖或移除。其他正文不改；發現正文有錯就寫在回報裡。

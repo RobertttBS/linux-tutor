@@ -204,13 +204,438 @@ svg g.go{cursor:pointer}
   .hero h1{font-size:26px} .ix-hero h1{font-size:28px}
   .pn{grid-template-columns:1fr}
 }
-@media (max-width:640px){ .tbl th{min-width:4.5em} figure.fig .body{overflow-x:auto} figure.fig svg{width:auto;min-width:680px} }
+figure.fig .fx-swipe{display:none;font-size:13px;color:var(--mute)}
+@media (max-width:640px){ figure.fig .fx-swipe{display:inline} figure.fig{padding-left:7px;padding-right:7px;margin-left:-12px;margin-right:-12px} .tbl th{min-width:4.5em} figure.fig .body{overflow-x:auto} figure.fig svg{width:auto;min-width:680px} }
 @media print{ .top,nav.toc{display:none} .wrap{display:block} body{background:#fff} }
 @media (prefers-reduced-motion: reduce){
   html{scroll-behavior:auto}
   svg [data-ref]{transition:none}
 }
 /* anim / tree / timeline：播放器樣式只在用到的頁面內嵌，外觀沿用本頁的 token */
+/* anim-figure player styles. Host vars (--panel --ink --mute --line --accent --active --chg) win when defined. */
+:root {
+  --af-bg: #f6f7f9;
+  --af-panel: #ffffff;
+  --af-ink: #1c2330;
+  --af-mute: #545e6e;
+  --af-line: #dfe3ea;
+  --af-accent: #174699;
+  --af-accent-stroke: #2f6fdd;
+  --af-active: #fff3bf;
+  --af-chg: #8f6000;
+  --af-plain-fill: #f8f9fb;
+  --af-plain-stroke: #9aa4b4;
+  --af-accent-fill: #edf3fe;
+  --af-ok-fill: #ebf7ef;
+  --af-ok-stroke: #257a44;
+  --af-ok-ink: #196134;
+  --af-warn-fill: #fff7df;
+  --af-warn-stroke: #a06a00;
+  --af-warn-ink: #7a5200;
+  --af-red-fill: #c23030;
+  --af-red-stroke: #8e1f1f;
+  --af-red-ink: #ffffff;
+  --af-red-text: #a32626;
+  --af-blk-fill: #2b3340;
+  --af-blk-stroke: #1c2330;
+  --af-blk-ink: #ffffff;
+  --af-mute-fill: #f1f3f6;
+  --af-mute-stroke: #7a8494;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --af-bg: #12151b;
+    --af-panel: #1b2029;
+    --af-ink: #e4e8ef;
+    --af-mute: #9aa7ba;
+    --af-line: #2c3441;
+    --af-accent: #a8c9ff;
+    --af-accent-stroke: #6ea3ff;
+    --af-active: #3d3510;
+    --af-chg: #e8b931;
+    --af-plain-fill: #232a35;
+    --af-plain-stroke: #586477;
+    --af-accent-fill: #1b2b4a;
+    --af-ok-fill: #173124;
+    --af-ok-stroke: #4ac97a;
+    --af-ok-ink: #8de0ad;
+    --af-warn-fill: #382c10;
+    --af-warn-stroke: #e0ac22;
+    --af-warn-ink: #f7d26a;
+    --af-red-fill: #b82d2d;
+    --af-red-stroke: #e57070;
+    --af-red-ink: #ffffff;
+    --af-red-text: #ff9d9d;
+    --af-blk-fill: #090c10;
+    --af-blk-stroke: #6e7b91;
+    --af-blk-ink: #f2f5fa;
+    --af-mute-fill: #1e242e;
+    --af-mute-stroke: #6c788b;
+  }
+}
+
+:root[data-theme="dark"] {
+  --af-bg: #12151b;
+  --af-panel: #1b2029;
+  --af-ink: #e4e8ef;
+  --af-mute: #9aa7ba;
+  --af-line: #2c3441;
+  --af-accent: #a8c9ff;
+  --af-accent-stroke: #6ea3ff;
+  --af-active: #3d3510;
+  --af-chg: #e8b931;
+  --af-plain-fill: #232a35;
+  --af-plain-stroke: #586477;
+  --af-accent-fill: #1b2b4a;
+  --af-ok-fill: #173124;
+  --af-ok-stroke: #4ac97a;
+  --af-ok-ink: #8de0ad;
+  --af-warn-fill: #382c10;
+  --af-warn-stroke: #e0ac22;
+  --af-warn-ink: #f7d26a;
+  --af-red-fill: #b82d2d;
+  --af-red-stroke: #e57070;
+  --af-red-ink: #ffffff;
+  --af-red-text: #ff9d9d;
+  --af-blk-fill: #090c10;
+  --af-blk-stroke: #6e7b91;
+  --af-blk-ink: #f2f5fa;
+  --af-mute-fill: #1e242e;
+  --af-mute-stroke: #6c788b;
+}
+
+.af-fig {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 16px;
+  background: var(--panel, var(--af-panel));
+  color: var(--ink, var(--af-ink));
+  border: 1px solid var(--line, var(--af-line));
+  border-radius: 10px;
+  font: 16px/1.6 system-ui, "PingFang TC", "Noto Sans TC", sans-serif;
+  overflow-x: hidden;
+}
+
+.af-fig:focus-visible {
+  outline: 2px solid var(--accent, var(--af-accent-stroke));
+  outline-offset: 2px;
+}
+
+.af-title {
+  margin: 0 0 10px;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.af-stage {
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.af-svg {
+  display: block;
+  margin: 0 auto;
+  width: 100%;
+  height: auto;
+  font-family: system-ui, "PingFang TC", "Noto Sans TC", sans-serif;
+}
+
+.af-legend {
+  margin: 8px 0 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--mute, var(--af-mute));
+}
+
+.af-code-wrap {
+  margin: 10px 0 0;
+  border: 1px solid var(--line, var(--af-line));
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.af-cite {
+  padding: 3px 10px;
+  font: 12px/1.4 ui-monospace, Menlo, Consolas, monospace;
+  color: var(--mute, var(--af-mute));
+  border-bottom: 1px solid var(--line, var(--af-line));
+  background: var(--af-plain-fill);
+}
+
+.af-code {
+  margin: 0;
+  padding: 4px 0;
+  font: 13px/1.65 ui-monospace, Menlo, Consolas, monospace;
+  overflow-x: auto;
+  max-width: 100%;
+}
+
+.af-line {
+  display: block;
+  width: max-content;
+  min-width: 100%;
+  box-sizing: border-box;
+  padding: 0 10px;
+  border-left: 3px solid transparent;
+  white-space: pre;
+}
+
+.af-line.af-on {
+  background: var(--active, var(--af-active));
+  border-left-color: var(--chg, var(--af-chg));
+  font-weight: 600;
+}
+
+.af-cap {
+  display: grid;
+  margin: 10px 0 8px;
+  line-height: 1.65;
+}
+
+.af-cap > span {
+  grid-area: 1 / 1;
+}
+
+.af-cap-sizer {
+  visibility: hidden;
+}
+
+.af-cap-live {
+  visibility: visible;
+}
+
+.af-ctrl {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.af-btn {
+  font: inherit;
+  font-size: 14px;
+  color: var(--ink, var(--af-ink));
+  background: transparent;
+  border: 1px solid var(--line, var(--af-line));
+  border-radius: 6px;
+  padding: 4px 14px;
+  cursor: pointer;
+}
+
+.af-btn:hover:not(:disabled) {
+  border-color: var(--mute, var(--af-mute));
+}
+
+.af-btn:focus-visible {
+  outline: 2px solid var(--accent, var(--af-accent-stroke));
+  outline-offset: 2px;
+}
+
+.af-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.af-count {
+  margin-left: 4px;
+  font-size: 14px;
+  color: var(--mute, var(--af-mute));
+  font-variant-numeric: tabular-nums;
+}
+
+/* SVG shapes and tones */
+.af-arr {
+  fill: var(--mute, var(--af-mute));
+}
+
+.af-arr-hot {
+  fill: var(--chg, var(--af-chg));
+}
+
+.af-edge line {
+  stroke: var(--mute, var(--af-mute));
+  stroke-width: 2;
+}
+
+.af-edge.af-dashed line {
+  stroke-dasharray: 6 4;
+}
+
+.af-edge.af-hot line {
+  stroke: var(--chg, var(--af-chg));
+  stroke-width: 4;
+}
+
+.af-edge-label {
+  font-size: 13px;
+  font-weight: 600;
+  fill: var(--ink, var(--af-ink));
+  paint-order: stroke fill;
+  stroke: var(--panel, var(--af-panel));
+  stroke-width: 5px;
+  stroke-linejoin: round;
+}
+
+.af-edge-label.af-hot {
+  font-weight: 700;
+}
+
+.af-body {
+  stroke-width: 2;
+}
+
+.af-label {
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.af-sub {
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.af-bar-label {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.af-free-text {
+  font-weight: 600;
+  fill: var(--ink, var(--af-ink));
+}
+.af-tone-accent .af-free-text { fill: var(--af-accent); }
+.af-tone-ok .af-free-text { fill: var(--af-ok-ink); }
+.af-tone-warn .af-free-text { fill: var(--af-warn-ink); }
+.af-tone-red .af-free-text { fill: var(--af-red-text); }
+.af-tone-mute .af-free-text { fill: var(--af-mute-ink, var(--mute)); }
+
+.af-hot-ring {
+  fill: none;
+  stroke: var(--chg, var(--af-chg));
+  stroke-width: 2;
+  stroke-dasharray: 4 3;
+}
+
+.af-text-hot {
+  fill: var(--active, var(--af-active));
+  stroke: var(--chg, var(--af-chg));
+  stroke-width: 2;
+}
+
+.af-item.af-hot .af-body {
+  stroke: var(--chg, var(--af-chg));
+  stroke-width: 3.5;
+}
+
+.af-shape-vline .af-body {
+  stroke: var(--mute, var(--af-mute));
+  stroke-width: 2;
+  stroke-dasharray: 5 4;
+}
+
+.af-shape-vline.af-hot .af-body {
+  stroke: var(--chg, var(--af-chg));
+  stroke-width: 4;
+  stroke-dasharray: none;
+}
+
+/* Tones */
+.af-tone-plain .af-body {
+  fill: var(--af-plain-fill);
+  stroke: var(--af-plain-stroke);
+}
+.af-tone-plain .af-label,
+.af-tone-plain .af-sub,
+.af-tone-plain .af-bar-label {
+  fill: var(--ink, var(--af-ink));
+}
+
+.af-tone-accent .af-body {
+  fill: var(--af-accent-fill);
+  stroke: var(--af-accent-stroke);
+}
+.af-tone-accent .af-label,
+.af-tone-accent .af-sub,
+.af-tone-accent .af-bar-label {
+  fill: var(--af-accent);
+}
+
+.af-tone-ok .af-body {
+  fill: var(--af-ok-fill);
+  stroke: var(--af-ok-stroke);
+}
+.af-tone-ok .af-label,
+.af-tone-ok .af-sub,
+.af-tone-ok .af-bar-label {
+  fill: var(--af-ok-ink);
+}
+
+.af-tone-warn .af-body {
+  fill: var(--af-warn-fill);
+  stroke: var(--af-warn-stroke);
+}
+.af-tone-warn .af-label,
+.af-tone-warn .af-sub,
+.af-tone-warn .af-bar-label {
+  fill: var(--af-warn-ink);
+}
+
+.af-tone-red .af-body {
+  fill: var(--af-red-fill);
+  stroke: var(--af-red-stroke);
+}
+.af-tone-red .af-label,
+.af-tone-red .af-sub,
+.af-tone-red .af-bar-label {
+  fill: var(--af-red-ink);
+}
+
+.af-tone-black .af-body {
+  fill: var(--af-blk-fill);
+  stroke: var(--af-blk-stroke);
+}
+.af-tone-black .af-label,
+.af-tone-black .af-sub,
+.af-tone-black .af-bar-label {
+  fill: var(--af-blk-ink);
+}
+
+.af-tone-mute .af-body {
+  fill: var(--af-mute-fill);
+  stroke: var(--af-mute-stroke);
+  stroke-dasharray: 5 4;
+}
+.af-tone-mute .af-label,
+.af-tone-mute .af-sub,
+.af-tone-mute .af-bar-label {
+  fill: var(--mute, var(--af-mute));
+}
+
+/* 手機：長程式碼行自動換行，重點不會被切掉 */
+@media (max-width: 520px) {
+  .af-code {
+    font-size: 12px;
+  }
+  .af-line {
+    width: auto;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    padding-left: 26px;
+    text-indent: -16px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .af-fig, .af-fig * {
+    transition: none !important;
+    animation: none !important;
+  }
+}
 
 figure.fig .af-fig{max-width:none;overflow:visible;padding:0;border:0;background:none;--mute:var(--ink2);--chg:var(--need-ink)}
 figure.fig .af-svg{width:100%;overflow:visible}
@@ -223,9 +648,731 @@ figure.fig .af-next{border-color:var(--accent);color:var(--accent)}
 <body>
 <div class="top"><a id="home" href="index.html">⌂</a><span id="crumb"></span><span class="sp"></span><button id="theme" type="button" title="切換深淺色">◐</button></div>
 <div class="wrap" id="wrap"></div>
-<script></script>
+<script>/* 從 ~/.claude/skills/anim-figure 複製後修改；本專案以這份為準。
+   差異：mount(host, spec, {ref, onDraw}) 讓圖上的元素能跟正文互相點亮；沒有 steps 的 spec 畫成靜態圖，不顯示按鈕；
+   最後一步的播放鈕寫「重播」。
+   anim-figure player: classic script defining global AnimFigure = { mount }.
+   Also loadable in Node via require() for { stateAt, frameAt }. */
+(function (root) {
+  'use strict';
+
+  var SVG_NS = 'http://www.w3.org/2000/svg';
+  var TRANSITION_MS = 700;
+  // The line stops at the arrowhead's base, so a thick line never covers the tip.
+  var HEAD = 11, HEAD_HOT = 17, TIP_GAP = 2;
+  var figSeq = 0;
+
+  var SHAPE_DEFAULTS = {
+    circle: { r: 26, tone: 'plain' },
+    box: { w: 120, h: 44, tone: 'plain' },
+    tri: { w: 64, h: 54, tone: 'plain' },
+    bar: { w: 1, h: 24, tone: 'plain' },
+    vline: { h: 40, tone: 'plain' },
+    text: { size: 16, anchor: 'middle', tone: 'plain' },
+  };
+
+  function isWide(cp) {
+    return (
+      (cp >= 0x1100 && cp <= 0x115f) ||
+      (cp >= 0x2e80 && cp <= 0x303e) ||
+      (cp >= 0x3040 && cp <= 0xa4cf) ||
+      (cp >= 0xac00 && cp <= 0xd7a3) ||
+      (cp >= 0xf900 && cp <= 0xfaff) ||
+      (cp >= 0xfe10 && cp <= 0xfe6f) ||
+      (cp >= 0xff00 && cp <= 0xff60) ||
+      (cp >= 0xffe0 && cp <= 0xffe6) ||
+      (cp >= 0x20000 && cp <= 0x2fffd) ||
+      (cp >= 0x30000 && cp <= 0x3fffd)
+    );
+  }
+
+  function estTextWidth(text, size) {
+    var w = 0;
+    var s = String(text || '');
+    for (var i = 0; i < s.length; ) {
+      var cp = s.codePointAt(i);
+      w += isWide(cp) ? size : size * 0.58;
+      i += cp > 0xffff ? 2 : 1;
+    }
+    return w;
+  }
+
+  function clamp(v, lo, hi) {
+    return v < lo ? lo : v > hi ? hi : v;
+  }
+
+  function mix(a, b, k) {
+    return a + (b - a) * k;
+  }
+
+  function holdMs(say) {
+    return Math.max(1800, 90 * String(say || '').length);
+  }
+
+  function itemBox(it) {
+    var x = it.x, y = it.y;
+    if (it.shape === 'circle') {
+      var r = it.r;
+      return { x1: x - r, y1: y - r, x2: x + r, y2: y + r, cx: x, cy: y };
+    }
+    if (it.shape === 'box' || it.shape === 'tri') {
+      var hw = it.w / 2, hh = it.h / 2;
+      return { x1: x - hw, y1: y - hh, x2: x + hw, y2: y + hh, cx: x, cy: y };
+    }
+    if (it.shape === 'bar') {
+      var bh = it.h / 2;
+      return { x1: x, y1: y - bh, x2: x + it.w, y2: y + bh, cx: x + it.w / 2, cy: y };
+    }
+    if (it.shape === 'vline') {
+      var vh = it.h / 2;
+      return { x1: x, y1: y - vh, x2: x, y2: y + vh, cx: x, cy: y };
+    }
+    // text
+    var sz = it.size || 16;
+    var tw = estTextWidth(it.label, sz);
+    var anchor = it.anchor || 'middle';
+    var x1 = anchor === 'start' ? x : anchor === 'end' ? x - tw : x - tw / 2;
+    return {
+      x1: x1,
+      y1: y - sz * 0.5,
+      x2: x1 + tw,
+      y2: y + sz * 0.5,
+      cx: x1 + tw / 2,
+      cy: y,
+    };
+  }
+
+  // Ray from (cx, cy) along unit vector (dx, dy) against triangle edges.
+  function triBorder(it, dx, dy) {
+    var cx = it.x, cy = it.y, hw = it.w / 2, hh = it.h / 2;
+    var pts = [
+      [cx, cy - hh],
+      [cx + hw, cy + hh],
+      [cx - hw, cy + hh],
+    ];
+    var best = Infinity;
+    for (var i = 0; i < 3; i++) {
+      var p1 = pts[i], p2 = pts[(i + 1) % 3];
+      var sx = p2[0] - p1[0], sy = p2[1] - p1[1];
+      var denom = dx * sy - dy * sx;
+      if (Math.abs(denom) < 1e-9) continue;
+      var qx = p1[0] - cx, qy = p1[1] - cy;
+      var t = (qx * sy - qy * sx) / denom;
+      var u = (qx * dy - qy * dx) / denom;
+      if (t > 0 && u >= -1e-6 && u <= 1 + 1e-6 && t < best) best = t;
+    }
+    return isFinite(best) ? [cx + dx * best, cy + dy * best] : [cx, cy];
+  }
+
+  function boxBorder(b, dx, dy, pad) {
+    var hw = Math.max(0, (b.x2 - b.x1) / 2) + (pad || 0);
+    var hh = Math.max(0, (b.y2 - b.y1) / 2) + (pad || 0);
+    var tx = Math.abs(dx) > 1e-9 ? hw / Math.abs(dx) : Infinity;
+    var ty = Math.abs(dy) > 1e-9 ? hh / Math.abs(dy) : Infinity;
+    var t = Math.min(tx, ty);
+    if (!isFinite(t)) return [b.cx, b.cy];
+    return [b.cx + dx * t, b.cy + dy * t];
+  }
+
+  function borderPoint(it, dx, dy) {
+    if (it.shape === 'circle') {
+      return [it.x + dx * it.r, it.y + dy * it.r];
+    }
+    if (it.shape === 'tri') {
+      return triBorder(it, dx, dy);
+    }
+    var pad = it.shape === 'text' ? 2 : 0;
+    return boxBorder(itemBox(it), dx, dy, pad);
+  }
+
+  function stateAt(spec, stepIndex) {
+    var steps = spec.steps || [];
+    var idx = clamp(Math.floor(stepIndex), 0, Math.max(0, steps.length - 1));
+    var items = {};
+    var id;
+    for (id in spec.items) {
+      if (!Object.prototype.hasOwnProperty.call(spec.items, id)) continue;
+      var raw = spec.items[id];
+      var def = SHAPE_DEFAULTS[raw.shape] || {};
+      var it = {};
+      var k;
+      for (k in def) it[k] = def[k];
+      for (k in raw) {
+        if (Object.prototype.hasOwnProperty.call(raw, k)) it[k] = raw[k];
+      }
+      items[id] = it;
+    }
+
+    var hidden = Object.create(null);
+    if (Array.isArray(spec.hidden)) {
+      for (var h = 0; h < spec.hidden.length; h++) hidden[spec.hidden[h]] = true;
+    }
+
+    for (var s = 0; s <= idx; s++) {
+      var st = steps[s] || {};
+      if (st.set) {
+        for (id in st.set) {
+          if (!Object.prototype.hasOwnProperty.call(st.set, id) || !items[id]) continue;
+          var patch = st.set[id];
+          for (var p in patch) {
+            if (Object.prototype.hasOwnProperty.call(patch, p)) items[id][p] = patch[p];
+          }
+        }
+      }
+      if (Array.isArray(st.show)) {
+        for (var si = 0; si < st.show.length; si++) delete hidden[st.show[si]];
+      }
+      if (Array.isArray(st.hide)) {
+        for (var hi = 0; hi < st.hide.length; hi++) hidden[st.hide[hi]] = true;
+      }
+    }
+
+    for (id in items) items[id].visible = !hidden[id];
+
+    var edges = {};
+    if (spec.edges) {
+      for (id in spec.edges) {
+        if (!Object.prototype.hasOwnProperty.call(spec.edges, id)) continue;
+        var e = spec.edges[id];
+        var fromIt = items[e.from];
+        var toIt = items[e.to];
+        edges[id] = {
+          from: e.from,
+          to: e.to,
+          label: e.label,
+          dashed: !!e.dashed,
+          visible: !hidden[id] && !!(fromIt && fromIt.visible) && !!(toIt && toIt.visible),
+        };
+      }
+    }
+
+    var curStep = steps[idx] || {};
+    var hot = Array.isArray(curStep.hot) ? curStep.hot.slice() : [];
+    return {
+      step: idx,
+      say: curStep.say || '',
+      line: typeof curStep.line === 'number' ? curStep.line : null,
+      hot: hot,
+      items: items,
+      edges: edges,
+    };
+  }
+
+  var NUM_FIELDS = { x: 1, y: 1, w: 1, h: 1, r: 1, size: 1 };
+
+  function frameAt(spec, t) {
+    var steps = spec.steps || [];
+    var last = Math.max(0, steps.length - 1);
+    var ct = clamp(t, 0, last);
+    var i = Math.floor(ct);
+    var j = Math.min(i + 1, last);
+    var q = ct - i;
+    var k = q * q * (3 - 2 * q); // smoothstep
+
+    var a = stateAt(spec, i);
+    var b = stateAt(spec, j);
+    var cur = k < 0.5 ? a : b;
+    var hotSet = Object.create(null);
+    for (var hi = 0; hi < cur.hot.length; hi++) hotSet[cur.hot[hi]] = true;
+
+    var items = {};
+    var id;
+    for (id in a.items) {
+      var ai = a.items[id], bi = b.items[id], ci = k < 0.5 ? ai : bi;
+      var out = {};
+      var key;
+      for (key in ci) {
+        if (key === 'visible') continue;
+        if (NUM_FIELDS[key] && typeof ai[key] === 'number' && typeof bi[key] === 'number') {
+          out[key] = mix(ai[key], bi[key], k);
+        } else {
+          out[key] = ci[key];
+        }
+      }
+      out.opacity = mix(ai.visible ? 1 : 0, bi.visible ? 1 : 0, k);
+      out.visible = out.opacity > 0;
+      out.hot = !!hotSet[id];
+      items[id] = out;
+    }
+
+    var edges = {};
+    for (id in a.edges) {
+      var ae = a.edges[id], be = b.edges[id];
+      var op = mix(ae.visible ? 1 : 0, be.visible ? 1 : 0, k);
+      edges[id] = {
+        from: ae.from,
+        to: ae.to,
+        label: ae.label,
+        dashed: ae.dashed,
+        opacity: op,
+        visible: op > 0,
+        hot: !!hotSet[id],
+      };
+    }
+
+    return {
+      t: ct,
+      k: k,
+      step: cur.step,
+      say: cur.say,
+      line: cur.line,
+      hot: cur.hot,
+      items: items,
+      edges: edges,
+    };
+  }
+
+  function svgEl(tag, attrs, text) {
+    var node = document.createElementNS(SVG_NS, tag);
+    if (attrs) {
+      for (var k in attrs) {
+        if (attrs[k] !== undefined && attrs[k] !== null) {
+          node.setAttribute(k, String(attrs[k]));
+        }
+      }
+    }
+    if (text !== undefined && text !== null) node.textContent = String(text);
+    return node;
+  }
+
+  function htmlEl(tag, cls, text) {
+    var node = document.createElement(tag);
+    if (cls) node.className = cls;
+    if (text !== undefined && text !== null) node.textContent = String(text);
+    return node;
+  }
+
+  // 箭頭兩端與標籤中心。標籤離線的距離看方向：水平線留半個字高，垂直線留半個字寬。
+  function edgeGeom(edge, items) {
+    if (!edge.visible) return null;
+    var fIt = items[edge.from], tIt = items[edge.to];
+    if (!fIt || !tIt) return null;
+    var fb = itemBox(fIt), tb = itemBox(tIt);
+    var vx = tb.cx - fb.cx, vy = tb.cy - fb.cy;
+    var dist = Math.hypot(vx, vy);
+    if (dist < 1e-3) return null;
+    var dx = vx / dist, dy = vy / dist;
+    var p1 = borderPoint(fIt, dx, dy);
+    var p2 = borderPoint(tIt, -dx, -dy);
+    var back = (edge.hot ? HEAD_HOT : HEAD) + TIP_GAP;
+    var ex = p2[0] - dx * back;
+    var ey = p2[1] - dy * back;
+    if ((ex - p1[0]) * dx + (ey - p1[1]) * dy < 2) {
+      ex = p2[0];
+      ey = p2[1];
+    }
+    var nx = -dy, ny = dx;
+    if (ny > 0.1 || (Math.abs(ny) <= 0.1 && nx < 0)) {
+      nx = -nx;
+      ny = -ny;
+    }
+    var off = Math.abs(ny) * 12 + Math.abs(nx) * (estTextWidth(edge.label, 13) / 2 + 6);
+    return { p1: p1, ex: ex, ey: ey, lx: (p1[0] + ex) / 2 + nx * off, ly: (p1[1] + ey) / 2 + ny * off };
+  }
+
+  function renderEdge(edge, items, uid) {
+    var m = edgeGeom(edge, items);
+    if (!m) return null;
+    var p1 = m.p1, ex = m.ex, ey = m.ey;
+    var g = svgEl('g', {
+      class: 'af-edge' + (edge.hot ? ' af-hot' : '') + (edge.dashed ? ' af-dashed' : ''),
+      opacity: edge.opacity < 1 ? edge.opacity.toFixed(3) : undefined,
+    });
+    var markerId = uid + (edge.hot ? '-arr-hot' : '-arr');
+    g.appendChild(svgEl('line', {
+      x1: p1[0].toFixed(2),
+      y1: p1[1].toFixed(2),
+      x2: ex.toFixed(2),
+      y2: ey.toFixed(2),
+      'marker-end': 'url(#' + markerId + ')',
+    }));
+    if (edge.label) {
+      g.appendChild(svgEl('text', {
+        class: 'af-edge-label' + (edge.hot ? ' af-hot' : ''),
+        x: m.lx.toFixed(2),
+        y: m.ly.toFixed(2),
+        'text-anchor': 'middle',
+        'dominant-baseline': 'central',
+      }, edge.label));
+    }
+    return g;
+  }
+
+  function triPoints(x, y, hw, hh) {
+    return (
+      x.toFixed(2) + ',' + (y - hh).toFixed(2) + ' ' +
+      (x + hw).toFixed(2) + ',' + (y + hh).toFixed(2) + ' ' +
+      (x - hw).toFixed(2) + ',' + (y + hh).toFixed(2)
+    );
+  }
+
+  function renderItem(it) {
+    if (!it.visible) return null;
+    var tone = it.tone || 'plain';
+    var cls = 'af-item af-shape-' + it.shape + ' af-tone-' + tone + (it.hot ? ' af-hot' : '');
+    var g = svgEl('g', {
+      class: cls,
+      opacity: it.opacity < 1 ? it.opacity.toFixed(3) : undefined,
+    });
+    var x = it.x, y = it.y;
+
+    if (it.shape === 'circle') {
+      var r = it.r;
+      if (it.hot) {
+        g.appendChild(svgEl('circle', { class: 'af-hot-ring', cx: x, cy: y, r: r + 5 }));
+      }
+      g.appendChild(svgEl('circle', { class: 'af-body', cx: x, cy: y, r: r }));
+      if (it.label) {
+        g.appendChild(svgEl('text', {
+          class: 'af-label', x: x, y: it.sub ? y - 7 : y,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.label));
+      }
+      if (it.sub) {
+        g.appendChild(svgEl('text', {
+          class: 'af-sub', x: x, y: y + 10,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.sub));
+      }
+    } else if (it.shape === 'box') {
+      var hw = it.w / 2, hh = it.h / 2;
+      if (it.hot) {
+        g.appendChild(svgEl('rect', {
+          class: 'af-hot-ring', x: x - hw - 4.5, y: y - hh - 4.5,
+          width: it.w + 9, height: it.h + 9, rx: 10,
+        }));
+      }
+      g.appendChild(svgEl('rect', {
+        class: 'af-body', x: x - hw, y: y - hh, width: it.w, height: it.h, rx: 7,
+      }));
+      if (it.label) {
+        g.appendChild(svgEl('text', {
+          class: 'af-label', x: x, y: it.sub ? y - 9 : y,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.label));
+      }
+      if (it.sub) {
+        g.appendChild(svgEl('text', {
+          class: 'af-sub', x: x, y: y + 11,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.sub));
+      }
+    } else if (it.shape === 'tri') {
+      var thw = it.w / 2, thh = it.h / 2;
+      if (it.hot) {
+        g.appendChild(svgEl('polygon', {
+          class: 'af-hot-ring',
+          points: triPoints(x, y, thw + 6, thh + 6),
+        }));
+      }
+      g.appendChild(svgEl('polygon', {
+        class: 'af-body', points: triPoints(x, y, thw, thh),
+      }));
+      if (it.label) {
+        g.appendChild(svgEl('text', {
+          class: 'af-label', x: x, y: y + it.h * 0.16,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.label));
+      }
+    } else if (it.shape === 'bar') {
+      var bh = it.h / 2;
+      if (it.hot) {
+        g.appendChild(svgEl('rect', {
+          class: 'af-hot-ring', x: x - 3.5, y: y - bh - 3.5,
+          width: it.w + 7, height: it.h + 7, rx: 7,
+        }));
+      }
+      g.appendChild(svgEl('rect', {
+        class: 'af-body', x: x, y: y - bh, width: it.w, height: it.h, rx: 4,
+      }));
+      if (it.label) {
+        g.appendChild(svgEl('text', {
+          class: 'af-bar-label', x: x + it.w / 2, y: y,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.label));
+      }
+    } else if (it.shape === 'vline') {
+      var vh = it.h / 2;
+      g.appendChild(svgEl('line', {
+        class: 'af-body', x1: x, y1: y - vh, x2: x, y2: y + vh,
+      }));
+      if (it.label) {
+        g.appendChild(svgEl('text', {
+          class: 'af-sub', x: x, y: y - vh - 10,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.label));
+      }
+    } else if (it.shape === 'text') {
+      var sz = it.size || 16;
+      if (it.hot) {
+        var b = itemBox(it);
+        g.appendChild(svgEl('rect', {
+          class: 'af-text-hot',
+          x: b.x1 - 6, y: b.y1 - 4,
+          width: (b.x2 - b.x1) + 12, height: (b.y2 - b.y1) + 8, rx: 5,
+        }));
+      }
+      g.appendChild(svgEl('text', {
+        class: 'af-free-text',
+        x: x, y: y,
+        'font-size': sz,
+        'text-anchor': it.anchor || 'middle',
+        'dominant-baseline': 'central',
+      }, it.label || ''));
+    }
+    return g;
+  }
+
+  function mount(host, spec, opt) {
+    opt = opt || {};
+    var isStatic = !spec.steps;
+    if (isStatic) spec = Object.assign({}, spec, { steps: [{ say: '', hot: spec.hot || [] }] });
+    var uid = 'af-' + (++figSeq);
+    var steps = spec.steps || [];
+    var last = Math.max(0, steps.length - 1);
+    var still = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    host.classList.add('af-fig');
+    if (!isStatic) host.setAttribute('tabindex', '0');
+    host.setAttribute('role', 'region');
+    host.setAttribute('aria-label', spec.title || spec.alt || '');
+    host.replaceChildren();
+
+    if (spec.title) {
+      host.appendChild(htmlEl('h2', 'af-title', spec.title));
+    }
+
+    var stage = htmlEl('div', 'af-stage');
+    var svg = svgEl('svg', {
+      class: 'af-svg',
+      viewBox: '-6 -6 ' + (spec.width + 12) + ' ' + (spec.height + 12),   // 留 6 給靠邊物件的強調外框
+      role: 'img',
+      'aria-label': spec.alt || '',
+    });
+    svg.style.minWidth = (spec.width * 0.8) + 'px';
+    svg.style.maxWidth = (spec.width * 1.4) + 'px';
+
+    var defs = svgEl('defs');
+    function makeMarker(id, cls, size) {
+      var m = svgEl('marker', {
+        id: id,
+        viewBox: '0 0 10 10',
+        refX: '0',
+        refY: '5',
+        markerWidth: size,
+        markerHeight: size,
+        markerUnits: 'userSpaceOnUse',
+        orient: 'auto',
+      });
+      m.appendChild(svgEl('path', { d: 'M0 1 L10 5 L0 9 Z', class: cls }));
+      return m;
+    }
+    defs.appendChild(makeMarker(uid + '-arr', 'af-arr', HEAD));
+    defs.appendChild(makeMarker(uid + '-arr-hot', 'af-arr-hot', HEAD_HOT));
+    svg.appendChild(defs);
+
+    var scene = svgEl('g', { class: 'af-scene' });
+    svg.appendChild(scene);
+    stage.appendChild(svg);
+    host.appendChild(stage);
+
+    if (spec.legend) {
+      host.appendChild(htmlEl('p', 'af-legend', spec.legend));
+    }
+
+    var lineEls = [];
+    if (spec.code && Array.isArray(spec.code.lines) && spec.code.lines.length) {
+      var codeWrap = htmlEl('div', 'af-code-wrap');
+      if (spec.code.cite) {
+        codeWrap.appendChild(htmlEl('div', 'af-cite', spec.code.cite));
+      }
+      var pre = htmlEl('pre', 'af-code');
+      for (var li = 0; li < spec.code.lines.length; li++) {
+        var ln = htmlEl('span', 'af-line', (spec.code.lines[li] || ' ').replace(/([^\t]*)\t/g, function (m, a) { return a + '        '.slice(a.length % 8); }));
+        lineEls.push(ln);
+        pre.appendChild(ln);
+      }
+      codeWrap.appendChild(pre);
+      host.appendChild(codeWrap);
+    }
+
+    // Reserve height for longest caption using stacked CSS grid cells.
+    var cap = htmlEl('div', 'af-cap');
+    for (var ci = 0; ci < steps.length; ci++) {
+      var sizer = htmlEl('span', 'af-cap-sizer', steps[ci].say || '');
+      sizer.setAttribute('aria-hidden', 'true');
+      cap.appendChild(sizer);
+    }
+    var capLive = htmlEl('span', 'af-cap-live', '');
+    capLive.setAttribute('aria-live', 'polite');
+    cap.appendChild(capLive);
+    if (!isStatic) host.appendChild(cap);
+
+    var ctrl = htmlEl('div', 'af-ctrl');
+    var prevBtn = htmlEl('button', 'af-btn af-prev', '上一步');
+    prevBtn.type = 'button';
+    var nextBtn = htmlEl('button', 'af-btn af-next', '下一步');
+    nextBtn.type = 'button';
+    var playBtn = htmlEl('button', 'af-btn af-play', '播放');
+    playBtn.type = 'button';
+    var countEl = htmlEl('span', 'af-count', '1 / ' + steps.length);
+    ctrl.appendChild(prevBtn);
+    ctrl.appendChild(nextBtn);
+    ctrl.appendChild(playBtn);
+    ctrl.appendChild(countEl);
+    if (!isStatic) host.appendChild(ctrl);
+
+    var at = 0;
+    var curT = 0;
+    var run = 0;
+    var rafId = 0;
+    var timer = 0;
+    var playing = false;
+
+    function draw(t) {
+      var fr = frameAt(spec, t);
+      curT = fr.t;
+      var nodes = [];
+      var id, node;
+      function addItem(k) {
+        var n = renderItem(fr.items[k]);
+        if (n) { if (opt.ref) n.setAttribute('data-ref', opt.ref + k); nodes.push(n); }
+      }
+      // 沒有 label 的 box 是外框：最先畫，箭頭才不會被它蓋住。其餘物件畫在箭頭上面，蓋住接點。
+      function isFrame(it) { return it.shape === 'box' && !it.label; }
+      for (id in fr.items) if (isFrame(fr.items[id])) addItem(id);
+      for (id in fr.edges) {
+        node = renderEdge(fr.edges[id], fr.items, uid);
+        if (node) { if (opt.ref) node.setAttribute('data-ref', opt.ref + id); nodes.push(node); }
+      }
+      for (id in fr.items) if (!isFrame(fr.items[id])) addItem(id);
+      scene.replaceChildren.apply(scene, nodes);
+
+      for (var m = 0; m < lineEls.length; m++) {
+        lineEls[m].classList.toggle('af-on', fr.line === m);
+      }
+      if (capLive.textContent !== fr.say) capLive.textContent = fr.say;
+      countEl.textContent = (fr.step + 1) + ' / ' + steps.length;
+      prevBtn.disabled = fr.step <= 0;
+      nextBtn.disabled = fr.step >= last;
+      if (!playing) playBtn.textContent = fr.step >= last ? '重播' : '播放';
+      if (opt.onDraw) opt.onDraw();
+    }
+
+    function cancelAnim() {
+      run++;
+      if (rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+    }
+
+    function stop() {
+      playing = false;
+      if (timer) {
+        clearTimeout(timer);
+        timer = 0;
+      }
+      playBtn.textContent = at >= last ? '重播' : '播放';
+    }
+
+    function go(to, onDone) {
+      var target = clamp(to, 0, last);
+      var from = curT;
+      cancelAnim();
+      var myRun = run;
+      at = target;
+      if (still || target < from || target === from) {
+        draw(target);
+        if (onDone) onDone();
+        return;
+      }
+      var t0 = performance.now();
+      function tick(now) {
+        if (myRun !== run) return;
+        var p = clamp((now - t0) / TRANSITION_MS, 0, 1);
+        draw(p < 1 ? mix(from, target, p) : target);
+        if (p < 1) {
+          rafId = requestAnimationFrame(tick);
+        } else {
+          rafId = 0;
+          if (onDone) onDone();
+        }
+      }
+      rafId = requestAnimationFrame(tick);
+    }
+
+    function scheduleNext() {
+      if (!playing) return;
+      if (at >= last) {
+        stop();
+        return;
+      }
+      timer = setTimeout(function () {
+        timer = 0;
+        if (!playing) return;
+        go(at + 1, scheduleNext);
+      }, holdMs(steps[at].say));
+    }
+
+    prevBtn.addEventListener('click', function () {
+      stop();
+      go(Math.max(0, at - 1));
+    });
+    nextBtn.addEventListener('click', function () {
+      stop();
+      go(Math.min(last, at + 1));
+    });
+    playBtn.addEventListener('click', function () {
+      if (playing) {
+        stop();
+        return;
+      }
+      playing = true;
+      playBtn.textContent = '暫停';
+      if (at >= last) {
+        go(0, scheduleNext);
+      } else {
+        go(at + 1, scheduleNext);
+      }
+    });
+    host.addEventListener('keydown', function (e) {
+      if (e.altKey || e.ctrlKey || e.metaKey) return;
+      if (!host.contains(document.activeElement)) return;
+      if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        stop();
+        go(Math.max(0, at - 1));
+      } else if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        stop();
+        go(Math.min(last, at + 1));
+      }
+    });
+
+    draw(0);
+
+    return {
+      seek: function (t) {
+        stop();
+        cancelAnim();
+        var ct = clamp(Number(t) || 0, 0, last);
+        at = Math.round(ct);
+        draw(ct);
+      },
+      steps: steps.length,
+    };
+  }
+
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = { stateAt: stateAt, frameAt: frameAt, estTextWidth: estTextWidth, itemBox: itemBox, edgeGeom: edgeGeom, mount: mount };
+  } else {
+    root.AnimFigure = { mount: mount };
+  }
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+</script>
 <script>
-const D = {"v":1,"kind":"chapter","nav":{"prev":{"title":"Ch9 同步","href":"../09-synchronization/index.html"},"next":{"title":"Ch11 實體記憶體配置","href":"../11-page-alloc/index.html"},"viz":[{"title":"RCU：誰碰誰的資料","href":"../../codeviz/10-rcu-percpu/intro.html"},{"title":"一次 RCU 更新：發布、等待、回收","href":"../../codeviz/10-rcu-percpu/overview.html"},{"title":"RCU 換掉串列裡的一個節點","href":"../../codeviz/10-rcu-percpu/detail.html"}]},"lab":null,"series":{"title":"Ch10 RCU 與 per-CPU","subtitle":"讀的人不寫任何共享資料，代價由寫的人付","count":6},"n":5,"title":"讀者需要睡覺","predict":{"q":"讀者睡了 200 ms。如果它用一般 RCU，全系統哪些事會跟著等？","a":"全系統所有等寬限期的回收都要等它。SRCU 讓每個使用者有自己的 srcu_struct 和自己的計數，睡覺只拖到同一個 domain。"},"goal":"讓讀者能在臨界區裡睡，而且只拖慢自己這一群寫者。","done":"你能解釋 SRCU 的兩組 per-CPU 計數器，以及寫者為什麼要翻面兩次檢查。","question":null,"recall":"上回說到：PREEMPT_RCU 讓讀者可以被搶佔，但仍然不准自願睡覺。因為寬限期是全系統共用的，一個睡著的讀者會拖住所有人。","next":"讀端要快，靠的是「每顆 CPU 寫自己的那份」。下一回看這個手法本身：per-CPU 變數，以及 arm64 怎麼處理算好位址後被搬走的瞬間。","verify":"\u003cp>\u003ccode>apps/ch10-lab/lab.sh b1\u003c/code> 的 \u003ccode>mode=srcu\u003c/code>：\u003c/p>\u003cpre>ch10 reader: srcu_read_lock idx=0 on cpu0\nch10 inside cpu0: locks=1,0 unlocks=0,0\nch10 inside cpu1: locks=0,0 unlocks=0,0\nch10 writer: synchronize_rcu took 8 ms\nch10 reader: srcu_read_unlock on cpu1\nch10 writer: synchronize_srcu took 243 ms\nch10 done cpu0: locks=2,0 unlocks=1,0\nch10 done cpu1: locks=0,0 unlocks=1,0\u003c/pre>\u003cp>對照總目標：讀者睡覺又換了 CPU，只有同一個 domain 的寫者被拖住；全部 CPU 加總後進出相等。毫秒數和每顆 CPU 的分配每次不同。\u003c/p>","verifyFig":null,"sections":[{"title":"讓睡覺的代價只落在同一群使用者身上","goal":"每個子系統有自己的寬限期，讀者睡多久都不影響別的子系統。","problem":"走訪通知鏈時 callback 可能配置記憶體；KVM 走訪記憶體配置表時可能發生 page fault。這些讀者非睡不可。要允許它們，寬限期就不能是全系統的。","lead":null,"blocks":[{"type":"p","html":"SRCU（sleepable RCU）要你先宣告一個 \u003ccode>struct srcu_struct\u003c/code>。它定義一個 \u003cb>domain\u003c/b>：讀者和寫者都指名這個物件，\u003ccode>synchronize_srcu(&amp;ss)\u003c/code> 只等 \u003ccode>ss\u003c/code> 的讀者。","cite":[{"file":"Documentation/RCU/checklist.rst","abs":"/Volumes/LinuxSrc/linux/Documentation/RCU/checklist.rst","has":"is what makes sleeping read-side critical sections tolerable","line":433,"approx":null}]},{"type":"code","file":"kernel/notifier.c","abs":"/Volumes/LinuxSrc/linux/kernel/notifier.c","title":"真實使用者：可以睡的通知鏈","start":644,"end":654,"lines":[{"n":644,"t":"int srcu_notifier_call_chain(struct srcu_notifier_head *nh,","off":false},{"n":645,"t":"        unsigned long val, void *v)","off":false},{"n":646,"t":"{","off":false},{"n":647,"t":"    int ret;","off":false},{"n":648,"t":"    int idx;","off":false},{"n":649,"t":"","off":false},{"n":650,"t":"    idx = srcu_read_lock(&nh->srcu);","off":false,"k":"l","refs":[],"state":null},{"n":651,"t":"    ret = notifier_call_chain(&nh->head, val, v, -1, NULL);","off":false,"k":"c","refs":[],"state":null},{"n":652,"t":"    srcu_read_unlock(&nh->srcu, idx);","off":false,"k":"u","refs":[],"state":null},{"n":653,"t":"    return ret;","off":false},{"n":654,"t":"}","off":false}],"focus":{"l":650,"c":651,"u":652},"note":null},{"type":"p","html":"跟 RCU 讀端有兩個看得見的差別：要傳 domain；\u003ccode>srcu_read_lock()\u003c/code> \u003cb>回傳一個 index\u003c/b>，解鎖時要原樣傳回。這個 index 就是整套設計的核心。"},{"type":"p","html":"自己使用時的寫法。讀端用 \u003ccode>srcu_dereference(gp, &amp;ss)\u003c/code> 或 \u003ccode>list_for_each_entry_srcu()\u003c/code>，它們讓 lockdep 檢查「你在\u003cb>這個\u003c/b> domain 的臨界區裡」。寫端照樣用 \u003ccode>rcu_assign_pointer()\u003c/code> 發布，只是改呼叫 \u003ccode>synchronize_srcu(&amp;ss)\u003c/code> 或 \u003ccode>call_srcu(&amp;ss, ...)\u003c/code>：","cite":[{"file":"include/linux/rculist.h","abs":"/Volumes/LinuxSrc/linux/include/linux/rculist.h","has":"#define list_for_each_entry_srcu(pos, head, member, cond)","line":494,"approx":null}]},{"type":"fig","fig":{"type":"table","id":"api","title":"兩套 API 對照","cols":["RCU","SRCU"],"rows":[{"cells":["\u003ccode>rcu_read_lock()\u003c/code> / \u003ccode>rcu_read_unlock()\u003c/code>","\u003ccode>idx = srcu_read_lock(&amp;ss)\u003c/code> / \u003ccode>srcu_read_unlock(&amp;ss, idx)\u003c/code>，或 \u003ccode>guard(srcu)(&amp;ss)\u003c/code>"]},{"cells":["\u003ccode>rcu_dereference(p)\u003c/code>","\u003ccode>srcu_dereference(p, &amp;ss)\u003c/code>"]},{"cells":["\u003ccode>synchronize_rcu()\u003c/code>","\u003ccode>synchronize_srcu(&amp;ss)\u003c/code>"]},{"cells":["\u003ccode>call_rcu()\u003c/code> / \u003ccode>rcu_barrier()\u003c/code>","\u003ccode>call_srcu(&amp;ss, …)\u003c/code> / \u003ccode>srcu_barrier(&amp;ss)\u003c/code>"]}]}},{"type":"p","html":"配錯對不會編譯失敗。用 \u003ccode>synchronize_rcu()\u003c/code> 保護 SRCU 讀者是最危險的錯法：它不等睡著的 SRCU 讀者，結果是 use-after-free，本回驗收的 \u003ccode>mode=srcu\u003c/code> 量到：SRCU 讀者還在睡時，\u003ccode>synchronize_rcu\u003c/code> 只花 8 ms 就返回。"},{"type":"conclude","html":"\u003cb>手法：把全域的等待切成多個獨立的 domain\u003c/b>，慢的使用者只拖慢自己。","proof":"\u003ccode>mode=srcu\u003c/code>：讀者睡 200 ms，同時間 \u003ccode>synchronize_rcu\u003c/code> 只花 8 ms。","cite":[{"file":"Documentation/RCU/checklist.rst","abs":"/Volumes/LinuxSrc/linux/Documentation/RCU/checklist.rst","has":"a given subsystem delays only its own updates","line":434,"approx":null}]}]},{"title":"讀者只在自己那顆 CPU 上加計數","goal":"讀者可能睡、可能換 CPU，寫者仍能知道還剩幾個。","problem":"睡覺的讀者不會有 quiescent state 可以數，只能明確計數。一個全域計數器又回到讀寫鎖的問題：所有讀者搶同一條 cache line。","lead":null,"blocks":[{"type":"p","html":"每顆 CPU 有自己的計數器，而且有\u003cb>兩組\u003c/b>；每組一個「進場數」一個「離場數」。","cite":[{"file":"include/linux/srcutree.h","abs":"/Volumes/LinuxSrc/linux/include/linux/srcutree.h","has":"struct srcu_ctr srcu_ctrs[2];","line":34,"approx":null}]},{"type":"code","file":"include/linux/srcutree.h","abs":"/Volumes/LinuxSrc/linux/include/linux/srcutree.h","title":"struct srcu_ctr","start":23,"end":26,"lines":[{"n":23,"t":"struct srcu_ctr {","off":false},{"n":24,"t":"    atomic_long_t srcu_locks;    /* Locks per CPU. */","off":false,"k":"l","refs":["cur"],"state":null},{"n":25,"t":"    atomic_long_t srcu_unlocks;    /* Unlocks per CPU. */","off":false,"k":"u","refs":["c0u"],"state":null},{"n":26,"t":"};","off":false}],"focus":{"l":24,"u":25},"note":null},{"type":"code","file":"kernel/rcu/srcutree.c","abs":"/Volumes/LinuxSrc/linux/kernel/rcu/srcutree.c","title":"int __srcu_read_lock(struct srcu_struct *ssp)","start":858,"end":865,"lines":[{"n":858,"t":"int __srcu_read_lock(struct srcu_struct *ssp)","off":false},{"n":859,"t":"{","off":false},{"n":860,"t":"    struct srcu_ctr __percpu *scp = READ_ONCE(ssp->srcu_ctrp);","off":false,"k":"p","refs":["cur"],"state":null},{"n":861,"t":"","off":false},{"n":862,"t":"    this_cpu_inc(scp->srcu_locks.counter);","off":false,"k":"inc","refs":["cur"],"state":null},{"n":863,"t":"    smp_mb(); /* B */  /* Avoid leaking the critical section. */","off":false,"k":"mb","refs":[],"state":null},{"n":864,"t":"    return __srcu_ptr_to_ctr(ssp, scp);","off":false},{"n":865,"t":"}","off":false}],"focus":{"p":860,"inc":862,"mb":863},"note":null},{"type":"p","html":"\u003cspan data-ref=\"cur\">\u003ccode>srcu_ctrp\u003c/code>\u003c/span> 指向「目前這一組」。進場在本 CPU 的那一組加一，回傳組號。離場時在\u003cb>離場當下的 CPU\u003c/b> 上，給同一組的 \u003ccode>unlocks\u003c/code> 加一。"},{"type":"code","file":"kernel/rcu/srcutree.c","abs":"/Volumes/LinuxSrc/linux/kernel/rcu/srcutree.c","title":"void __srcu_read_unlock(struct srcu_struct *ssp, int idx)","start":873,"end":877,"lines":[{"n":873,"t":"void __srcu_read_unlock(struct srcu_struct *ssp, int idx)","off":false},{"n":874,"t":"{","off":false},{"n":875,"t":"    smp_mb(); /* C */  /* Avoid leaking the critical section. */","off":false,"k":"mb","refs":[],"state":null},{"n":876,"t":"    this_cpu_inc(__srcu_ctr_to_ptr(ssp, idx)->srcu_unlocks.counter);","off":false,"k":"inc","refs":[],"state":null},{"n":877,"t":"}","off":false}],"focus":{"mb":875,"inc":876},"note":null},{"type":"p","html":"讀者睡一覺醒來在別顆 CPU 是常事。所以單看一顆 CPU，進場和離場對不起來；\u003cb>只有全部 CPU 加總才有意義\u003c/b>。實驗讓讀者在 CPU0 進場、CPU1 離場，量到的計數："},{"type":"fig","fig":{"type":"table","id":"cnt","title":"mode=srcu 的 idx=0 那一組","cols":["時刻","CPU0 locks / unlocks","CPU1 locks / unlocks","總和"],"rows":[{"id":"cur","cells":["讀者在裡面","1 / 0","0 / 0","1 − 0：還有 1 個"]},{"id":"c0u","cells":["結束後","2 / 1","0 / 1","2 − 2：清空"]}],"caption":"多出來的那一對是 synchronize_srcu 內部登記 callback 時自己也當了一次讀者。兩顆 CPU 的分配每次不同。"}},{"type":"p","html":"跟一般 RCU 比，讀端貴了：兩個 \u003ccode>this_cpu_inc\u003c/code> 加兩個 full barrier（arm64 是 \u003ccode>dmb ish\u003c/code>）。barrier 是因為寫者沒有 context switch 之類的事件可借用順序，只能讀端自己出。","cite":[{"file":"kernel/rcu/srcutree.c","abs":"/Volumes/LinuxSrc/linux/kernel/rcu/srcutree.c","has":"smp_mb(); /* B */  /* Avoid leaking the critical section. */","line":863,"approx":null}]},{"type":"conclude","html":"\u003cb>手法：計數拆到每顆 CPU，只要求總和正確\u003c/b>，讀者之間不搶 cache line。","proof":"\u003ccode>ch10-asm-b1\u003c/code>：\u003ccode>__srcu_read_lock\u003c/code> 是一段 \u003ccode>ldxr/stxr\u003c/code> 加到 per-CPU 位址，接 \u003ccode>dmb ish\u003c/code>。"}]},{"title":"寫者在新讀者不斷進場時仍能等完","goal":"寫者等的那一組只會減少，不會被後來的讀者一直補。","problem":"寫者加總進場和離場，相等才算清空。但如果新讀者一直加在同一組，總和可能永遠不相等。","lead":null,"blocks":[{"type":"p","html":"兩組就是為這個。寫者翻面（\u003ccode>srcu_flip\u003c/code>）：讓 \u003ccode>srcu_ctrp\u003c/code> 指向另一組，新讀者進新的，舊組只出不進。"},{"type":"code","file":"kernel/rcu/srcutree.c","abs":"/Volumes/LinuxSrc/linux/kernel/rcu/srcutree.c","title":"srcu_advance_state() 的兩輪掃描（節錄）","start":2026,"end":2096,"lines":[{"n":2067,"t":"    if (rcu_seq_state(READ_ONCE(ssp->srcu_sup->srcu_gp_seq)) == SRCU_STATE_SCAN1) {","off":false},{"n":2068,"t":"        idx = !(ssp->srcu_ctrp - &ssp->sda->srcu_ctrs[0]);","off":false},{"n":2069,"t":"        if (!try_check_zero(ssp, idx, 1)) {","off":false,"k":"s1","refs":["f1"],"state":null},{"n":2070,"t":"            if (!is_atomic)","off":false},{"n":2071,"t":"                mutex_unlock(&ssp->srcu_sup->srcu_gp_mutex);","off":false},{"n":2072,"t":"            return; /* readers present, retry later. */","off":false},{"n":2073,"t":"        }","off":false},{"n":2074,"t":"        srcu_flip(ssp);","off":false,"k":"flip","refs":["f2"],"state":null},{"gap":4},{"n":2079,"t":"    }","off":false},{"n":2080,"t":"","off":false},{"n":2081,"t":"    if (rcu_seq_state(READ_ONCE(ssp->srcu_sup->srcu_gp_seq)) == SRCU_STATE_SCAN2) {","off":false},{"n":2082,"t":"","off":false},{"n":2083,"t":"        /*","off":false},{"n":2084,"t":"         * SRCU read-side critical sections are normally short,","off":false},{"n":2085,"t":"         * so check at least twice in quick succession after a flip.","off":false},{"n":2086,"t":"         */","off":false},{"n":2087,"t":"        idx = !(ssp->srcu_ctrp - &ssp->sda->srcu_ctrs[0]);","off":false},{"n":2088,"t":"        if (!try_check_zero(ssp, idx, 2)) {","off":false,"k":"s2","refs":["f3"],"state":null},{"n":2089,"t":"            if (!is_atomic)","off":false},{"n":2090,"t":"                mutex_unlock(&ssp->srcu_sup->srcu_gp_mutex);","off":false},{"n":2091,"t":"            return; /* readers present, retry later. */","off":false},{"n":2092,"t":"        }","off":false},{"n":2093,"t":"        ssp->srcu_sup->srcu_n_exp_nodelay = 0;","off":false},{"n":2094,"t":"        srcu_gp_end(ssp, is_atomic);  /* Releases ->srcu_gp_mutex. */","off":false}],"focus":{"s1":2069,"flip":2074,"s2":2088},"note":null},{"type":"fig","fig":{"type":"queue","id":"ph","slots":[{"id":"f1","label":"SCAN1","idx":"清非目前組","cls":"info"},{"id":"f2","label":"flip","idx":"換組","cls":"hot"},{"id":"f3","label":"SCAN2","idx":"清剛退下的組","cls":"info"},{"id":"f4","label":"gp_end","idx":"叫 callback","cls":"ok"}],"caption":"idx 都是「目前不是 srcu_ctrp 指到的那一組」。"}},{"type":"p","html":"為什麼翻面前還要先清一次另一組？讀者先讀 \u003ccode>srcu_ctrp\u003c/code>、再加計數，中間可能被搶佔很久。它手上拿的是舊組號，之後才加上去。所以\u003cb>任何時刻兩組都可能有讀者\u003c/b>，兩組都要清過一次。","cite":[{"file":"kernel/rcu/srcutree.c","abs":"/Volumes/LinuxSrc/linux/kernel/rcu/srcutree.c","has":"Because readers might be delayed for an extended period after","line":2035,"approx":null}]},{"type":"p","html":"加總時的順序也有講究：\u003cb>先加 \u003ccode>unlocks\u003c/code>，\u003ccode>smp_mb()\u003c/code>，再加 \u003ccode>locks\u003c/code>\u003c/b>。這樣凡是算到了某人離場，一定也算到他進場；反過來可能把一進一出算成「抵銷了別人」。","cite":[{"file":"kernel/rcu/srcutree.c","abs":"/Volumes/LinuxSrc/linux/kernel/rcu/srcutree.c","has":"Make sure that a lock is always counted if the corresponding","line":602,"approx":602}]},{"type":"p","html":"清不掉就返回，不佔著 CPU。\u003ccode>process_srcu()\u003c/code> 這個 work 過一會兒再來一次。整個狀態機跑在 workqueue 上，不需要專屬 kthread。","cite":[{"file":"kernel/rcu/srcutree.c","abs":"/Volumes/LinuxSrc/linux/kernel/rcu/srcutree.c","has":"srcu_advance_state(ssp, false);","line":2330,"approx":2330}]},{"type":"conclude","html":"\u003cb>手法：雙緩衝翻面\u003c/b>，讓等待的目標是一個只減不增的集合。","proof":"\u003ccode>mode=srcu\u003c/code>：\u003ccode>synchronize_srcu\u003c/code> 等到睡 200 ms 的讀者離開（量到約 240 ms）。"}]},{"title":"不讓自己等到自己","goal":"知道哪些寫法會讓 SRCU 死結，以及怎麼提早發現。","problem":"讀者可以睡，代表它可以去拿 mutex、等事件。如果那件事要靠寫者做完 \u003ccode>synchronize_srcu()\u003c/code>，兩邊就互等。","lead":null,"blocks":[{"type":"p","html":"直接的形式是在同一個 domain 的臨界區裡呼叫 \u003ccode>synchronize_srcu()\u003c/code>。間接的形式比較常見："},{"type":"fig","fig":{"type":"flow","id":"dead","title":"透過 mutex 的死結","nodes":[{"id":"d-r","label":"讀者","sub":"在 ss 臨界區裡等 mutex M","kind":"bad","col":0,"row":0},{"id":"d-w","label":"寫者","sub":"拿著 M 呼叫 synchronize_srcu(ss)","kind":"bad","col":1,"row":1}],"edges":[{"from":"d-r","to":"d-w","kind":"call","label":"等 M","route":"hv"},{"from":"d-w","to":"d-r","kind":"back","label":"等讀者離開","route":"hv"}]}},{"type":"code","file":"kernel/rcu/srcutree.c","abs":"/Volumes/LinuxSrc/linux/kernel/rcu/srcutree.c","title":"__synchronize_srcu() 開頭（節錄）","start":1658,"end":1693,"lines":[{"n":1662,"t":"    srcu_lock_sync(&ssp->dep_map);","off":false,"k":"dep","refs":[],"state":null},{"n":1663,"t":"","off":false},{"n":1664,"t":"    RCU_LOCKDEP_WARN(lockdep_is_held(ssp) ||","off":false,"k":"w","refs":[],"state":null},{"n":1665,"t":"             lock_is_held(&rcu_bh_lock_map) ||","off":false},{"n":1666,"t":"             lock_is_held(&rcu_lock_map) ||","off":false},{"n":1667,"t":"             lock_is_held(&rcu_sched_lock_map),","off":false},{"n":1668,"t":"             \"Illegal synchronize_srcu() in same-type SRCU (or in RCU) read-side critical section\");","off":false}],"focus":{"dep":1662,"w":1664},"note":null},{"type":"p","html":"\u003ccode>srcu_lock_sync()\u003c/code> 把這次等待告訴 lockdep，它才能把 mutex 和 SRCU domain 放進同一張相依圖，在 B2 上還沒真的卡住就報出環。"},{"type":"p","html":"選用原則很簡單：\u003cb>不需要睡就用 RCU\u003c/b>。SRCU 讀端較貴，要多管一個物件（動態配置的要 \u003ccode>init_srcu_struct()\u003c/code> 和 \u003ccode>cleanup_srcu_struct()\u003c/code>），寫者也要傳對 domain。KVM 是典型的重度使用者：vCPU 走訪 memslot 時拿 \u003ccode>kvm-&gt;srcu\u003c/code>。","cite":[{"file":"Documentation/RCU/checklist.rst","abs":"/Volumes/LinuxSrc/linux/Documentation/RCU/checklist.rst","has":"you should be using RCU rather than SRCU","line":417,"approx":null},{"file":"virt/kvm/kvm_main.c","abs":"/Volumes/LinuxSrc/linux/virt/kvm/kvm_main.c","has":"synchronize_srcu_expedited(&kvm->srcu);","line":1677,"approx":1677}]},{"type":"aside","kind":"deep","html":"\u003cp>7.4 還有 \u003ccode>srcu_read_lock_fast()\u003c/code>：讀端拿掉 \u003ccode>smp_mb()\u003c/code>，改由寫者用 \u003ccode>synchronize_rcu()\u003c/code> 補順序。讀更快、寫更慢。同一個 \u003ccode>srcu_struct\u003c/code> 不能混用不同 flavor，開 \u003ccode>CONFIG_PROVE_RCU\u003c/code> 會抓。\u003c/p>","limit":null,"title":"進階（可跳過）：SRCU-fast"},{"type":"conclude","html":"\u003cb>改 SRCU 使用者時要檢查的不變量：寫者等寬限期時持有的任何東西，讀者臨界區裡都不能去等。\u003c/b>","proof":"未確認（執行期）：沒有實際造出這個死結。查法是在 B2 寫一個拿著 mutex 呼叫 \u003ccode>synchronize_srcu()\u003c/code> 的 module，看 lockdep splat。"}]},{"title":"收掉一個 domain 時不留下任何人","goal":"動態配置的 \u003ccode>srcu_struct\u003c/code> 能安全釋放。","problem":"domain 自己也是一塊記憶體，加上一組 per-CPU 計數器、callback 清單、排程中的 work。物件要銷毀時，可能還有讀者在裡面，或還有 \u003ccode>call_srcu()\u003c/code> 的 callback 沒跑。","lead":null,"blocks":[{"type":"p","html":"順序固定三步：\u003cb>先讓新的讀者和新的 \u003ccode>call_srcu()\u003c/code> 進不來\u003c/b>（這是你的程式的責任），再 \u003ccode>srcu_barrier()\u003c/code> 等已排隊的 callback，最後 \u003ccode>cleanup_srcu_struct()\u003c/code>。KVM 銷毀 VM 時就是這個順序：","cite":[{"file":"virt/kvm/kvm_main.c","abs":"/Volumes/LinuxSrc/linux/virt/kvm/kvm_main.c","has":"srcu_barrier(&kvm->srcu);","line":1336,"approx":1336}]},{"type":"code","file":"kernel/rcu/srcutree.c","abs":"/Volumes/LinuxSrc/linux/kernel/rcu/srcutree.c","title":"cleanup_srcu_struct() 的防呆（節錄）","start":762,"end":818,"lines":[{"n":779,"t":"    if (WARN_ON(!delay))","off":false},{"n":780,"t":"        return; /* Just leak it! */","off":false},{"n":781,"t":"    if (WARN_ON(srcu_readers_active(ssp)))","off":false,"k":"r","refs":["k-r"],"state":null},{"n":782,"t":"        return; /* Just leak it! */","off":false},{"gap":12},{"n":795,"t":"        if (WARN_ON(rcu_segcblist_n_cbs(&sdp->srcu_cblist)))","off":false},{"n":796,"t":"            return; /* Forgot srcu_barrier(), so just leak it! */","off":false,"k":"b","refs":["k-b"],"state":null}],"focus":{"r":781,"b":796},"note":null},{"type":"fig","fig":{"type":"table","id":"leak","cols":["發現","核心的反應"],"rows":[{"id":"k-r","cells":["還有讀者","\u003ccode>WARN_ON\u003c/code> 後直接返回，不釋放"]},{"id":"k-b","cells":["還有 callback（忘了 \u003ccode>srcu_barrier()\u003c/code>）","同上"]}]}},{"type":"conclude","html":"\u003cb>手法：清理時發現狀態不對，就警告並洩漏，不冒險釋放\u003c/b>。一次洩漏遠比一次 use-after-free 好查。","proof":"未確認（執行期）：實驗 module 用 \u003ccode>DEFINE_STATIC_SRCU\u003c/code>，沒有走手動清理。查法是改用 \u003ccode>init_srcu_struct()\u003c/code>，在讀者還沒離開時呼叫 cleanup。"}]},{"title":"沒人爭用的 domain 保持很小","goal":"成千上萬個 \u003ccode>srcu_struct\u003c/code> 各自只花少量記憶體，熱門的才長出樹。","problem":"第 3 回的樹能撐住大量 CPU，但每個 domain 都配一棵樹太浪費。多數 domain 很少有人呼叫 \u003ccode>call_srcu()\u003c/code>。","lead":null,"blocks":[{"type":"p","html":"Tree SRCU 一開始沒有樹（\u003ccode>SRCU_SIZE_SMALL\u003c/code>）。發現鎖爭用嚴重時，才配置 \u003ccode>srcu_node\u003c/code> 樹，分幾個寬限期逐步切換到 \u003ccode>SRCU_SIZE_BIG\u003c/code>。","cite":[{"file":"include/linux/srcutree.h","abs":"/Volumes/LinuxSrc/linux/include/linux/srcutree.h","has":"#define SRCU_SIZE_SMALL","line":123,"approx":null},{"file":"include/linux/srcutree.h","abs":"/Volumes/LinuxSrc/linux/include/linux/srcutree.h","has":"Once the state","line":118,"approx":null}]},{"type":"fig","fig":{"type":"chain","id":"sz","items":[{"id":"z1","fn":"SMALL","depth":0,"note":"只有 per-CPU 資料"},{"id":"z2","fn":"ALLOC","depth":0,"note":"配置樹，還不用"},{"id":"z3","fn":"WAIT_BARRIER / WAIT_CALL / WAIT_CBS","depth":0,"note":"每個寬限期前進一步，讓舊路徑上的人先走完"},{"id":"z4","fn":"BIG","depth":0,"note":"全面使用樹","cls":"ok"}]}},{"type":"p","html":"轉換期間新舊兩種路徑並存。它用的正是 RCU 的思路：\u003cb>切換資料結構時，等一個世代讓舊使用者離開\u003c/b>。"},{"type":"p","html":"另一個自適應的地方：domain 閒置一陣子後的第一個 \u003ccode>synchronize_srcu()\u003c/code> 會自動走 expedited，因為這時幾乎沒有讀者，快速忙等比排程一次 work 划算。","cite":[{"file":"kernel/rcu/srcutree.c","abs":"/Volumes/LinuxSrc/linux/kernel/rcu/srcutree.c","has":"if (srcu_should_expedite(ssp) || rcu_gp_is_expedited())","line":1762,"approx":null}]},{"type":"conclude","html":"\u003cb>手法：先用最省的形式，量到爭用才升級\u003c/b>，升級過程本身分世代完成。","proof":"未確認（執行期）：QEMU 2 顆 CPU 造不出足夠的鎖爭用。查法是開機加 \u003ccode>srcutree.convert_to_big=1\u003c/code>，看 dmesg。"}]}],"minutes":12,"prev":{"n":4,"title":"讀到一半被搶走","href":"04-preemptible-rcu.html","ready":true},"nextCh":{"n":6,"title":"每顆 CPU 寫自己的那份","href":"06-percpu.html","ready":true},"toc":[{"n":1,"title":"換指標，不改原地","href":"01-publish-subscribe.html"},{"n":2,"title":"舊版本什麼時候能丟","href":"02-grace-period.html"},{"n":3,"title":"幾千顆 CPU 怎麼回報","href":"03-tree-rcu.html"},{"n":4,"title":"讀到一半被搶走","href":"04-preemptible-rcu.html"},{"n":5,"title":"讀者需要睡覺","href":"05-srcu.html"},{"n":6,"title":"每顆 CPU 寫自己的那份","href":"06-percpu.html"}],"meta":{"branch":"HEAD","commit":"87b69755cfd3","sha":"87b69755cfd30f028f8f8822a7f1ea88036f7d88","dirty":[],"generated":"2026-12-25 09:47","config":{"path":"/Users/robert/Desktop/linux-tutor/builds/b1/.config","hash":"fb5e04752e0cf64f"},"files":["kernel/notifier.c","include/linux/srcutree.h","kernel/rcu/srcutree.c"],"variant":"Linux 7.4（87b69755cfd3），arm64，build B1：CONFIG_PREEMPT=y、CONFIG_PREEMPT_DYNAMIC=y、CONFIG_PREEMPT_RCU=y、CONFIG_TREE_RCU、CONFIG_TREE_SRCU；CONFIG_RCU_BOOST、CONFIG_RCU_NOCB_CPU、CONFIG_RCU_LAZY、CONFIG_DEBUG_PREEMPT 沒開。KASAN 與 lockdep 的實驗用 B2","root":"/Volumes/LinuxSrc/linux"}};
+const D = {"v":1,"kind":"chapter","nav":{"prev":{"title":"Ch9 同步","href":"../09-synchronization/index.html"},"next":{"title":"Ch11 實體記憶體配置","href":"../11-page-alloc/index.html"},"viz":[{"title":"RCU：誰碰誰的資料","href":"../../codeviz/10-rcu-percpu/intro.html"},{"title":"一次 RCU 更新：發布、等待、回收","href":"../../codeviz/10-rcu-percpu/overview.html"},{"title":"RCU 換掉串列裡的一個節點","href":"../../codeviz/10-rcu-percpu/detail.html"}]},"lab":null,"series":{"title":"Ch10 RCU 與 per-CPU","subtitle":"讀的人不寫任何共享資料，代價由寫的人付","count":6},"n":5,"title":"讀者需要睡覺","predict":{"q":"讀者睡了 200 ms。如果它用一般 RCU，全系統哪些事會跟著等？","a":"全系統所有等寬限期的回收都要等它。SRCU 讓每個使用者有自己的 srcu_struct 和自己的計數，睡覺只拖到同一個 domain。"},"goal":"讓讀者能在臨界區裡睡，而且只拖慢自己這一群寫者。","done":"你能解釋 SRCU 的兩組 per-CPU 計數器，以及寫者為什麼要翻面兩次檢查。","question":null,"recall":"上回說到：PREEMPT_RCU 讓讀者可以被搶佔，但仍然不准自願睡覺。因為寬限期是全系統共用的，一個睡著的讀者會拖住所有人。","next":"讀端要快，靠的是「每顆 CPU 寫自己的那份」。下一回看這個手法本身：per-CPU 變數，以及 arm64 怎麼處理算好位址後被搬走的瞬間。","verify":"\u003cp>\u003ccode>apps/ch10-lab/lab.sh b1\u003c/code> 的 \u003ccode>mode=srcu\u003c/code>：\u003c/p>\u003cpre>ch10 reader: srcu_read_lock idx=0 on cpu0\nch10 inside cpu0: locks=1,0 unlocks=0,0\nch10 inside cpu1: locks=0,0 unlocks=0,0\nch10 writer: synchronize_rcu took 8 ms\nch10 reader: srcu_read_unlock on cpu1\nch10 writer: synchronize_srcu took 243 ms\nch10 done cpu0: locks=2,0 unlocks=1,0\nch10 done cpu1: locks=0,0 unlocks=1,0\u003c/pre>\u003cp>對照總目標：讀者睡覺又換了 CPU，只有同一個 domain 的寫者被拖住；全部 CPU 加總後進出相等。毫秒數和每顆 CPU 的分配每次不同。\u003c/p>","verifyFig":null,"sections":[{"title":"讓睡覺的代價只落在同一群使用者身上","goal":"每個子系統有自己的寬限期，讀者睡多久都不影響別的子系統。","problem":"走訪通知鏈時 callback 可能配置記憶體；KVM 走訪記憶體配置表時可能發生 page fault。這些讀者非睡不可。要允許它們，寬限期就不能是全系統的。","lead":null,"blocks":[{"type":"p","html":"SRCU（sleepable RCU）要你先宣告一個 \u003ccode>struct srcu_struct\u003c/code>。它定義一個 \u003cb>domain\u003c/b>：讀者和寫者都指名這個物件，\u003ccode>synchronize_srcu(&amp;ss)\u003c/code> 只等 \u003ccode>ss\u003c/code> 的讀者。","cite":[{"file":"Documentation/RCU/checklist.rst","abs":"/Volumes/LinuxSrc/linux/Documentation/RCU/checklist.rst","has":"is what makes sleeping read-side critical sections tolerable","line":433,"approx":null}]},{"type":"code","file":"kernel/notifier.c","abs":"/Volumes/LinuxSrc/linux/kernel/notifier.c","title":"真實使用者：可以睡的通知鏈","start":644,"end":654,"lines":[{"n":644,"t":"int srcu_notifier_call_chain(struct srcu_notifier_head *nh,","off":false},{"n":645,"t":"        unsigned long val, void *v)","off":false},{"n":646,"t":"{","off":false},{"n":647,"t":"    int ret;","off":false},{"n":648,"t":"    int idx;","off":false},{"n":649,"t":"","off":false},{"n":650,"t":"    idx = srcu_read_lock(&nh->srcu);","off":false,"k":"l","refs":[],"state":null},{"n":651,"t":"    ret = notifier_call_chain(&nh->head, val, v, -1, NULL);","off":false,"k":"c","refs":[],"state":null},{"n":652,"t":"    srcu_read_unlock(&nh->srcu, idx);","off":false,"k":"u","refs":[],"state":null},{"n":653,"t":"    return ret;","off":false},{"n":654,"t":"}","off":false}],"focus":{"l":650,"c":651,"u":652},"note":null},{"type":"p","html":"跟 RCU 讀端有兩個看得見的差別：要傳 domain；\u003ccode>srcu_read_lock()\u003c/code> \u003cb>回傳一個 index\u003c/b>，解鎖時要原樣傳回。這個 index 就是整套設計的核心。"},{"type":"p","html":"自己使用時的寫法。讀端用 \u003ccode>srcu_dereference(gp, &amp;ss)\u003c/code> 或 \u003ccode>list_for_each_entry_srcu()\u003c/code>，它們讓 lockdep 檢查「你在\u003cb>這個\u003c/b> domain 的臨界區裡」。寫端照樣用 \u003ccode>rcu_assign_pointer()\u003c/code> 發布，只是改呼叫 \u003ccode>synchronize_srcu(&amp;ss)\u003c/code> 或 \u003ccode>call_srcu(&amp;ss, ...)\u003c/code>：","cite":[{"file":"include/linux/rculist.h","abs":"/Volumes/LinuxSrc/linux/include/linux/rculist.h","has":"#define list_for_each_entry_srcu(pos, head, member, cond)","line":494,"approx":null}]},{"type":"fig","fig":{"type":"table","id":"api","title":"兩套 API 對照","cols":["RCU","SRCU"],"rows":[{"cells":["\u003ccode>rcu_read_lock()\u003c/code> / \u003ccode>rcu_read_unlock()\u003c/code>","\u003ccode>idx = srcu_read_lock(&amp;ss)\u003c/code> / \u003ccode>srcu_read_unlock(&amp;ss, idx)\u003c/code>，或 \u003ccode>guard(srcu)(&amp;ss)\u003c/code>"]},{"cells":["\u003ccode>rcu_dereference(p)\u003c/code>","\u003ccode>srcu_dereference(p, &amp;ss)\u003c/code>"]},{"cells":["\u003ccode>synchronize_rcu()\u003c/code>","\u003ccode>synchronize_srcu(&amp;ss)\u003c/code>"]},{"cells":["\u003ccode>call_rcu()\u003c/code> / \u003ccode>rcu_barrier()\u003c/code>","\u003ccode>call_srcu(&amp;ss, …)\u003c/code> / \u003ccode>srcu_barrier(&amp;ss)\u003c/code>"]}]}},{"type":"p","html":"配錯對不會編譯失敗。用 \u003ccode>synchronize_rcu()\u003c/code> 保護 SRCU 讀者是最危險的錯法：它不等睡著的 SRCU 讀者，結果是 use-after-free，本回驗收的 \u003ccode>mode=srcu\u003c/code> 量到：SRCU 讀者還在睡時，\u003ccode>synchronize_rcu\u003c/code> 只花 8 ms 就返回。"},{"type":"conclude","html":"\u003cb>手法：把全域的等待切成多個獨立的 domain\u003c/b>，慢的使用者只拖慢自己。","proof":"\u003ccode>mode=srcu\u003c/code>：讀者睡 200 ms，同時間 \u003ccode>synchronize_rcu\u003c/code> 只花 8 ms。","cite":[{"file":"Documentation/RCU/checklist.rst","abs":"/Volumes/LinuxSrc/linux/Documentation/RCU/checklist.rst","has":"a given subsystem delays only its own updates","line":434,"approx":null}]}]},{"title":"讀者只在自己那顆 CPU 上加計數","goal":"讀者可能睡、可能換 CPU，寫者仍能知道還剩幾個。","problem":"睡覺的讀者不會有 quiescent state 可以數，只能明確計數。一個全域計數器又回到讀寫鎖的問題：所有讀者搶同一條 cache line。","lead":null,"blocks":[{"type":"p","html":"每顆 CPU 有自己的計數器，而且有\u003cb>兩組\u003c/b>；每組一個「進場數」一個「離場數」。","cite":[{"file":"include/linux/srcutree.h","abs":"/Volumes/LinuxSrc/linux/include/linux/srcutree.h","has":"struct srcu_ctr srcu_ctrs[2];","line":34,"approx":null}]},{"type":"code","file":"include/linux/srcutree.h","abs":"/Volumes/LinuxSrc/linux/include/linux/srcutree.h","title":"struct srcu_ctr","start":23,"end":26,"lines":[{"n":23,"t":"struct srcu_ctr {","off":false},{"n":24,"t":"    atomic_long_t srcu_locks;    /* Locks per CPU. */","off":false,"k":"l","refs":["cur"],"state":null},{"n":25,"t":"    atomic_long_t srcu_unlocks;    /* Unlocks per CPU. */","off":false,"k":"u","refs":["c0u"],"state":null},{"n":26,"t":"};","off":false}],"focus":{"l":24,"u":25},"note":null},{"type":"code","file":"kernel/rcu/srcutree.c","abs":"/Volumes/LinuxSrc/linux/kernel/rcu/srcutree.c","title":"int __srcu_read_lock(struct srcu_struct *ssp)","start":858,"end":865,"lines":[{"n":858,"t":"int __srcu_read_lock(struct srcu_struct *ssp)","off":false},{"n":859,"t":"{","off":false},{"n":860,"t":"    struct srcu_ctr __percpu *scp = READ_ONCE(ssp->srcu_ctrp);","off":false,"k":"p","refs":["cur"],"state":null},{"n":861,"t":"","off":false},{"n":862,"t":"    this_cpu_inc(scp->srcu_locks.counter);","off":false,"k":"inc","refs":["cur"],"state":null},{"n":863,"t":"    smp_mb(); /* B */  /* Avoid leaking the critical section. */","off":false,"k":"mb","refs":[],"state":null},{"n":864,"t":"    return __srcu_ptr_to_ctr(ssp, scp);","off":false},{"n":865,"t":"}","off":false}],"focus":{"p":860,"inc":862,"mb":863},"note":null},{"type":"p","html":"\u003cspan data-ref=\"cur\">\u003ccode>srcu_ctrp\u003c/code>\u003c/span> 指向「目前這一組」。進場在本 CPU 的那一組加一，回傳組號。離場時在\u003cb>離場當下的 CPU\u003c/b> 上，給同一組的 \u003ccode>unlocks\u003c/code> 加一。"},{"type":"code","file":"kernel/rcu/srcutree.c","abs":"/Volumes/LinuxSrc/linux/kernel/rcu/srcutree.c","title":"void __srcu_read_unlock(struct srcu_struct *ssp, int idx)","start":873,"end":877,"lines":[{"n":873,"t":"void __srcu_read_unlock(struct srcu_struct *ssp, int idx)","off":false},{"n":874,"t":"{","off":false},{"n":875,"t":"    smp_mb(); /* C */  /* Avoid leaking the critical section. */","off":false,"k":"mb","refs":[],"state":null},{"n":876,"t":"    this_cpu_inc(__srcu_ctr_to_ptr(ssp, idx)->srcu_unlocks.counter);","off":false,"k":"inc","refs":[],"state":null},{"n":877,"t":"}","off":false}],"focus":{"mb":875,"inc":876},"note":null},{"type":"p","html":"讀者睡一覺醒來在別顆 CPU 是常事。所以單看一顆 CPU，進場和離場對不起來；\u003cb>只有全部 CPU 加總才有意義\u003c/b>。實驗讓讀者在 CPU0 進場、CPU1 離場，量到的計數："},{"type":"fig","fig":{"type":"table","id":"cnt","title":"mode=srcu 的 idx=0 那一組","cols":["時刻","CPU0 locks / unlocks","CPU1 locks / unlocks","總和"],"rows":[{"id":"cur","cells":["讀者在裡面","1 / 0","0 / 0","1 − 0：還有 1 個"]},{"id":"c0u","cells":["結束後","2 / 1","0 / 1","2 − 2：清空"]}],"caption":"多出來的那一對是 synchronize_srcu 內部登記 callback 時自己也當了一次讀者。兩顆 CPU 的分配每次不同。"}},{"type":"p","html":"跟一般 RCU 比，讀端貴了：兩個 \u003ccode>this_cpu_inc\u003c/code> 加兩個 full barrier（arm64 是 \u003ccode>dmb ish\u003c/code>）。barrier 是因為寫者沒有 context switch 之類的事件可借用順序，只能讀端自己出。","cite":[{"file":"kernel/rcu/srcutree.c","abs":"/Volumes/LinuxSrc/linux/kernel/rcu/srcutree.c","has":"smp_mb(); /* B */  /* Avoid leaking the critical section. */","line":863,"approx":null}]},{"type":"conclude","html":"\u003cb>手法：計數拆到每顆 CPU，只要求總和正確\u003c/b>，讀者之間不搶 cache line。","proof":"\u003ccode>ch10-asm-b1\u003c/code>：\u003ccode>__srcu_read_lock\u003c/code> 是一段 \u003ccode>ldxr/stxr\u003c/code> 加到 per-CPU 位址，接 \u003ccode>dmb ish\u003c/code>。"}]},{"title":"寫者在新讀者不斷進場時仍能等完","goal":"寫者等的那一組不再收新讀者，不會被後來的人一直補。","problem":"寫者加總進場和離場，相等才算清空。但如果新讀者一直加在同一組，總和可能永遠不相等。","lead":null,"blocks":[{"type":"p","html":"兩組就是為這個。寫者翻面（\u003ccode>srcu_flip\u003c/code>）：讓 \u003ccode>srcu_ctrp\u003c/code> 指向另一組，新讀者進新的，舊組不再收新讀者。"},{"type":"code","file":"kernel/rcu/srcutree.c","abs":"/Volumes/LinuxSrc/linux/kernel/rcu/srcutree.c","title":"srcu_advance_state() 的兩輪掃描（節錄）","start":2026,"end":2096,"lines":[{"n":2067,"t":"    if (rcu_seq_state(READ_ONCE(ssp->srcu_sup->srcu_gp_seq)) == SRCU_STATE_SCAN1) {","off":false},{"n":2068,"t":"        idx = !(ssp->srcu_ctrp - &ssp->sda->srcu_ctrs[0]);","off":false},{"n":2069,"t":"        if (!try_check_zero(ssp, idx, 1)) {","off":false,"k":"s1","refs":["flip-g1"],"state":null},{"n":2070,"t":"            if (!is_atomic)","off":false},{"n":2071,"t":"                mutex_unlock(&ssp->srcu_sup->srcu_gp_mutex);","off":false},{"n":2072,"t":"            return; /* readers present, retry later. */","off":false},{"n":2073,"t":"        }","off":false},{"n":2074,"t":"        srcu_flip(ssp);","off":false,"k":"flip","refs":["flip-door"],"state":null},{"gap":4},{"n":2079,"t":"    }","off":false},{"n":2080,"t":"","off":false},{"n":2081,"t":"    if (rcu_seq_state(READ_ONCE(ssp->srcu_sup->srcu_gp_seq)) == SRCU_STATE_SCAN2) {","off":false},{"n":2082,"t":"","off":false},{"n":2083,"t":"        /*","off":false},{"n":2084,"t":"         * SRCU read-side critical sections are normally short,","off":false},{"n":2085,"t":"         * so check at least twice in quick succession after a flip.","off":false},{"n":2086,"t":"         */","off":false},{"n":2087,"t":"        idx = !(ssp->srcu_ctrp - &ssp->sda->srcu_ctrs[0]);","off":false},{"n":2088,"t":"        if (!try_check_zero(ssp, idx, 2)) {","off":false,"k":"s2","refs":["flip-g0"],"state":null},{"n":2089,"t":"            if (!is_atomic)","off":false},{"n":2090,"t":"                mutex_unlock(&ssp->srcu_sup->srcu_gp_mutex);","off":false},{"n":2091,"t":"            return; /* readers present, retry later. */","off":false},{"n":2092,"t":"        }","off":false},{"n":2093,"t":"        ssp->srcu_sup->srcu_n_exp_nodelay = 0;","off":false},{"n":2094,"t":"        srcu_gp_end(ssp, is_atomic);  /* Releases ->srcu_gp_mutex. */","off":false}],"focus":{"s1":2069,"flip":2074,"s2":2088},"note":null},{"type":"p","html":"寫者翻面時，看 A、Z、N 三個讀者各算在哪一組："},{"type":"fig","fig":{"type":"anim","id":"flip","title":"翻面以後，要等的那組不再收新讀者","alt":"寫者先等非目前組清空，翻面，再等剛退下的第 0 組清空；翻面後才來的讀者 N 進第 1 組，不影響等待","width":390,"height":300,"legend":"進場、離場是全部 CPU 加總，從 0 算起。讀者數量是舉例，虛線框是已經離場。省略鎖和記憶體屏障。","code":{"cite":"kernel/rcu/srcutree.c","lines":["if (!try_check_zero(ssp, idx, 1)) {","    return; /* readers present, retry later. */","srcu_flip(ssp);","if (!try_check_zero(ssp, idx, 2)) {","    return; /* readers present, retry later. */","srcu_gp_end(ssp, is_atomic);"],"src":[null,null,null,null,null,"srcu_gp_end(ssp, is_atomic);  /* Releases ->srcu_gp_mutex. */"],"abs":"/Volumes/LinuxSrc/linux/kernel/rcu/srcutree.c"},"items":{"door":{"shape":"box","x":195,"y":34,"w":150,"h":40,"label":"新讀者走這裡","tone":"accent"},"g0":{"shape":"box","x":100,"y":152,"w":172,"h":124},"g1":{"shape":"box","x":290,"y":152,"w":172,"h":124},"n0":{"shape":"text","x":14,"y":76,"label":"第 0 組","anchor":"start","size":14},"n1":{"shape":"text","x":376,"y":76,"label":"第 1 組","anchor":"end","size":14},"k0":{"shape":"text","x":100,"y":134,"label":"進場 1、離場 0","size":14},"k1":{"shape":"text","x":290,"y":134,"label":"進場 1、離場 0","size":14},"A":{"shape":"box","x":66,"y":180,"w":56,"h":40,"label":"A","tone":"warn"},"Z":{"shape":"box","x":256,"y":180,"w":56,"h":40,"label":"Z","tone":"warn"},"N":{"shape":"box","x":324,"y":180,"w":56,"h":40,"label":"N","tone":"ok"},"w":{"shape":"box","x":195,"y":260,"w":210,"h":40,"label":"寫者：開始等"}},"edges":{"d0":{"from":"door","to":"g0"},"d1":{"from":"door","to":"g1"}},"hidden":["d1","N"],"steps":[{"say":"新讀者目前進第 0 組，A 在裡面。Z 在上次翻面前就拿到組號 1，拖到現在才加進第 1 組。"},{"say":"寫者先看新讀者不走的第 1 組。Z 還在，進場和離場不相等，過一會兒再來。","line":0,"set":{"w":{"label":"寫者：等第 1 組"}},"hot":["k1","w"]},{"say":"Z 離開。寫者再來看，第 1 組進場和離場相等，清空了。","line":0,"set":{"Z":{"tone":"mute"},"k1":{"label":"進場 1、離場 1"}},"hot":["Z","k1"]},{"say":"寫者翻面。從現在起，新讀者改進第 1 組。","line":2,"set":{"w":{"label":"寫者：翻面"}},"hide":["d0"],"show":["d1"],"hot":["door","d1"]},{"say":"新讀者 N 進來，算在第 1 組。","set":{"k1":{"label":"進場 2、離場 1"}},"show":["N"],"hot":["N","k1"]},{"say":"寫者改等剛退下的第 0 組。它只需要等 A，不用管 N。","line":3,"set":{"w":{"label":"寫者：等第 0 組"}},"hot":["k0","w"]},{"say":"A 睡醒離開。寫者再來看，第 0 組也清空了。","line":3,"set":{"A":{"tone":"mute"},"k0":{"label":"進場 1、離場 1"}},"hot":["A","k0"]},{"say":"兩組都清過一次，寬限期結束。N 還在讀，但它是後來的，不用等。","line":5,"set":{"w":{"label":"寫者：等完了","tone":"ok"}},"hot":["w"]}]}},{"type":"p","html":"翻面後不管來多少個 N，第 0 組都不會因此變多。只有少數還看到舊組號的讀者可能晚到，次數有限，所以寫者等得完。"},{"type":"p","html":"為什麼翻面前還要先清一次另一組？讀者先讀 \u003ccode>srcu_ctrp\u003c/code>、再加計數，中間可能被搶佔很久。它手上拿的是舊組號，之後才加上去。所以\u003cb>任何時刻兩組都可能有讀者\u003c/b>，兩組都要清過一次。","cite":[{"file":"kernel/rcu/srcutree.c","abs":"/Volumes/LinuxSrc/linux/kernel/rcu/srcutree.c","has":"Because readers might be delayed for an extended period after","line":2035,"approx":null}]},{"type":"p","html":"加總時的順序也有講究：\u003cb>先加 \u003ccode>unlocks\u003c/code>，\u003ccode>smp_mb()\u003c/code>，再加 \u003ccode>locks\u003c/code>\u003c/b>。這樣凡是算到了某人離場，一定也算到他進場；反過來可能把一進一出算成「抵銷了別人」。","cite":[{"file":"kernel/rcu/srcutree.c","abs":"/Volumes/LinuxSrc/linux/kernel/rcu/srcutree.c","has":"Make sure that a lock is always counted if the corresponding","line":602,"approx":602}]},{"type":"p","html":"讀者 1 一直在讀，讀者 2 剛好在兩次加總之間進場又離場。比較兩種順序算出什麼："},{"type":"fig","fig":{"type":"timeline","id":"sum","title":"先數離場，才不會漏掉還在讀的人","alt":"先數進場再數離場，得到 1 等於 1，誤判清空；先數離場再數進場，得到 0 不等於 2，寫者會繼續等","width":390,"height":300,"legend":"不按比例。兩個讀者在同一組，計數從 0 開始。","items":{"l1":{"shape":"text","x":8,"y":30,"label":"讀者 1","anchor":"start","size":14},"l2":{"shape":"text","x":8,"y":70,"label":"讀者 2","anchor":"start","size":14},"r1":{"shape":"bar","x":66,"y":30,"w":312,"h":28,"label":"一直在讀","tone":"warn"},"r2":{"shape":"bar","x":176,"y":70,"w":90,"h":28,"label":"進場又離場"},"t1":{"shape":"text","x":8,"y":120,"label":"錯：先數進場","anchor":"start","size":14},"a1":{"shape":"bar","x":66,"y":150,"w":96,"h":28,"label":"進場共 1"},"a2":{"shape":"bar","x":280,"y":150,"w":98,"h":28,"label":"離場共 1"},"v1":{"shape":"text","x":222,"y":184,"label":"1 = 1，誤以為清空","size":14,"tone":"red"},"t2":{"shape":"text","x":8,"y":222,"label":"對：先數離場","anchor":"start","size":14},"b1":{"shape":"bar","x":66,"y":252,"w":96,"h":28,"label":"離場共 0"},"b2":{"shape":"bar","x":280,"y":252,"w":98,"h":28,"label":"進場共 2"},"v2":{"shape":"text","x":222,"y":286,"label":"0 ≠ 2，再等","size":14,"tone":"ok"}},"edges":{},"hot":["v1","v2"]}},{"type":"p","html":"先數離場，最壞只是多等一輪；先數進場，會在讀者 1 還在讀時就放行。"},{"type":"p","html":"清不掉就返回，不佔著 CPU。\u003ccode>process_srcu()\u003c/code> 這個 work 過一會兒再來一次。整個狀態機跑在 workqueue 上，不需要專屬 kthread。","cite":[{"file":"kernel/rcu/srcutree.c","abs":"/Volumes/LinuxSrc/linux/kernel/rcu/srcutree.c","has":"srcu_advance_state(ssp, false);","line":2330,"approx":2330}]},{"type":"conclude","html":"\u003cb>手法：雙緩衝翻面\u003c/b>，讓等待的那一組不再收新讀者。","proof":"\u003ccode>mode=srcu\u003c/code>：\u003ccode>synchronize_srcu\u003c/code> 等到睡 200 ms 的讀者離開（量到約 240 ms）。"}]},{"title":"不讓自己等到自己","goal":"知道哪些寫法會讓 SRCU 死結，以及怎麼提早發現。","problem":"讀者可以睡，代表它可以去拿 mutex、等事件。如果那件事要靠寫者做完 \u003ccode>synchronize_srcu()\u003c/code>，兩邊就互等。","lead":null,"blocks":[{"type":"p","html":"直接的形式是在同一個 domain 的臨界區裡呼叫 \u003ccode>synchronize_srcu()\u003c/code>。間接的形式比較常見："},{"type":"fig","fig":{"type":"tree","id":"dead","title":"沿著箭頭走，會回到原點","alt":"讀者等 mutex M，M 在寫者手上，寫者等 ss 的寬限期結束，寬限期等讀者離開，四個箭頭繞成一圈","width":390,"height":240,"legend":"依程式碼推演，沒有實際造出這個死結。","items":{"r":{"shape":"box","x":76,"y":46,"w":136,"h":60,"label":"讀者","sub":"在 ss 臨界區裡","tone":"warn"},"m":{"shape":"box","x":314,"y":46,"w":136,"h":60,"label":"mutex M"},"w":{"shape":"box","x":314,"y":194,"w":136,"h":60,"label":"寫者","sub":"拿著 M","tone":"accent"},"g":{"shape":"box","x":76,"y":194,"w":136,"h":60,"label":"ss 的寬限期"}},"edges":{"rm":{"from":"r","to":"m","label":"等這把鎖"},"mw":{"from":"m","to":"w","label":"在它手上"},"wg":{"from":"w","to":"g","label":"等它結束"},"gr":{"from":"g","to":"r","label":"等它離開"}},"hot":["rm","mw","wg","gr"]}},{"type":"p","html":"四個箭頭都不會先消失，所以兩邊永遠等下去。"},{"type":"code","file":"kernel/rcu/srcutree.c","abs":"/Volumes/LinuxSrc/linux/kernel/rcu/srcutree.c","title":"__synchronize_srcu() 開頭（節錄）","start":1658,"end":1693,"lines":[{"n":1662,"t":"    srcu_lock_sync(&ssp->dep_map);","off":false,"k":"dep","refs":[],"state":null},{"n":1663,"t":"","off":false},{"n":1664,"t":"    RCU_LOCKDEP_WARN(lockdep_is_held(ssp) ||","off":false,"k":"w","refs":[],"state":null},{"n":1665,"t":"             lock_is_held(&rcu_bh_lock_map) ||","off":false},{"n":1666,"t":"             lock_is_held(&rcu_lock_map) ||","off":false},{"n":1667,"t":"             lock_is_held(&rcu_sched_lock_map),","off":false},{"n":1668,"t":"             \"Illegal synchronize_srcu() in same-type SRCU (or in RCU) read-side critical section\");","off":false}],"focus":{"dep":1662,"w":1664},"note":null},{"type":"p","html":"\u003ccode>srcu_lock_sync()\u003c/code> 把這次等待告訴 lockdep，它才能把 mutex 和 SRCU domain 放進同一張相依圖，在 B2 上還沒真的卡住就報出環。"},{"type":"p","html":"選用原則很簡單：\u003cb>不需要睡就用 RCU\u003c/b>。SRCU 讀端較貴，要多管一個物件（動態配置的要 \u003ccode>init_srcu_struct()\u003c/code> 和 \u003ccode>cleanup_srcu_struct()\u003c/code>），寫者也要傳對 domain。KVM 是典型的重度使用者：vCPU 走訪 memslot 時拿 \u003ccode>kvm-&gt;srcu\u003c/code>。","cite":[{"file":"Documentation/RCU/checklist.rst","abs":"/Volumes/LinuxSrc/linux/Documentation/RCU/checklist.rst","has":"you should be using RCU rather than SRCU","line":417,"approx":null},{"file":"virt/kvm/kvm_main.c","abs":"/Volumes/LinuxSrc/linux/virt/kvm/kvm_main.c","has":"synchronize_srcu_expedited(&kvm->srcu);","line":1677,"approx":1677}]},{"type":"aside","kind":"deep","html":"\u003cp>7.4 還有 \u003ccode>srcu_read_lock_fast()\u003c/code>：讀端拿掉 \u003ccode>smp_mb()\u003c/code>，改由寫者用 \u003ccode>synchronize_rcu()\u003c/code> 補順序。讀更快、寫更慢。同一個 \u003ccode>srcu_struct\u003c/code> 不能混用不同 flavor，開 \u003ccode>CONFIG_PROVE_RCU\u003c/code> 會抓。\u003c/p>","limit":null,"title":"進階（可跳過）：SRCU-fast"},{"type":"conclude","html":"\u003cb>改 SRCU 使用者時要檢查的不變量：寫者等寬限期時持有的任何東西，讀者臨界區裡都不能去等。\u003c/b>","proof":"未確認（執行期）：沒有實際造出這個死結。查法是在 B2 寫一個拿著 mutex 呼叫 \u003ccode>synchronize_srcu()\u003c/code> 的 module，看 lockdep splat。"}]},{"title":"收掉一個 domain 時不留下任何人","goal":"動態配置的 \u003ccode>srcu_struct\u003c/code> 能安全釋放。","problem":"domain 自己也是一塊記憶體，加上一組 per-CPU 計數器、callback 清單、排程中的 work。物件要銷毀時，可能還有讀者在裡面，或還有 \u003ccode>call_srcu()\u003c/code> 的 callback 沒跑。","lead":null,"blocks":[{"type":"p","html":"順序固定三步：\u003cb>先讓新的讀者和新的 \u003ccode>call_srcu()\u003c/code> 進不來\u003c/b>（這是你的程式的責任），再 \u003ccode>srcu_barrier()\u003c/code> 等已排隊的 callback，最後 \u003ccode>cleanup_srcu_struct()\u003c/code>。KVM 銷毀 VM 時就是這個順序：","cite":[{"file":"virt/kvm/kvm_main.c","abs":"/Volumes/LinuxSrc/linux/virt/kvm/kvm_main.c","has":"srcu_barrier(&kvm->srcu);","line":1336,"approx":1336}]},{"type":"code","file":"kernel/rcu/srcutree.c","abs":"/Volumes/LinuxSrc/linux/kernel/rcu/srcutree.c","title":"cleanup_srcu_struct() 的防呆（節錄）","start":762,"end":818,"lines":[{"n":779,"t":"    if (WARN_ON(!delay))","off":false},{"n":780,"t":"        return; /* Just leak it! */","off":false},{"n":781,"t":"    if (WARN_ON(srcu_readers_active(ssp)))","off":false,"k":"r","refs":["k-r"],"state":null},{"n":782,"t":"        return; /* Just leak it! */","off":false},{"gap":12},{"n":795,"t":"        if (WARN_ON(rcu_segcblist_n_cbs(&sdp->srcu_cblist)))","off":false},{"n":796,"t":"            return; /* Forgot srcu_barrier(), so just leak it! */","off":false,"k":"b","refs":["k-b"],"state":null}],"focus":{"r":781,"b":796},"note":null},{"type":"fig","fig":{"type":"table","id":"leak","cols":["發現","核心的反應"],"rows":[{"id":"k-r","cells":["還有讀者","\u003ccode>WARN_ON\u003c/code> 後直接返回，不釋放"]},{"id":"k-b","cells":["還有 callback（忘了 \u003ccode>srcu_barrier()\u003c/code>）","同上"]}]}},{"type":"conclude","html":"\u003cb>手法：清理時發現狀態不對，就警告並洩漏，不冒險釋放\u003c/b>。一次洩漏遠比一次 use-after-free 好查。","proof":"未確認（執行期）：實驗 module 用 \u003ccode>DEFINE_STATIC_SRCU\u003c/code>，沒有走手動清理。查法是改用 \u003ccode>init_srcu_struct()\u003c/code>，在讀者還沒離開時呼叫 cleanup。"}]},{"title":"沒人爭用的 domain 保持很小","goal":"成千上萬個 \u003ccode>srcu_struct\u003c/code> 各自只花少量記憶體，熱門的才長出樹。","problem":"第 3 回的樹能撐住大量 CPU，但每個 domain 都配一棵樹太浪費。多數 domain 很少有人呼叫 \u003ccode>call_srcu()\u003c/code>。","lead":null,"blocks":[{"type":"p","html":"Tree SRCU 一開始沒有樹（\u003ccode>SRCU_SIZE_SMALL\u003c/code>）。發現鎖爭用嚴重時，才配置 \u003ccode>srcu_node\u003c/code> 樹，分幾個寬限期逐步切換到 \u003ccode>SRCU_SIZE_BIG\u003c/code>。","cite":[{"file":"include/linux/srcutree.h","abs":"/Volumes/LinuxSrc/linux/include/linux/srcutree.h","has":"#define SRCU_SIZE_SMALL","line":123,"approx":null},{"file":"include/linux/srcutree.h","abs":"/Volumes/LinuxSrc/linux/include/linux/srcutree.h","has":"Once the state","line":118,"approx":null}]},{"type":"fig","fig":{"type":"chain","id":"sz","items":[{"id":"z1","fn":"SMALL","depth":0,"note":"只有 per-CPU 資料"},{"id":"z2","fn":"ALLOC","depth":0,"note":"配置樹，還不用"},{"id":"z3","fn":"WAIT_BARRIER / WAIT_CALL / WAIT_CBS","depth":0,"note":"每個寬限期前進一步，讓舊路徑上的人先走完"},{"id":"z4","fn":"BIG","depth":0,"note":"全面使用樹","cls":"ok"}]}},{"type":"p","html":"轉換期間新舊兩種路徑並存。它用的正是 RCU 的思路：\u003cb>切換資料結構時，等一個世代讓舊使用者離開\u003c/b>。"},{"type":"p","html":"另一個自適應的地方：domain 閒置一陣子後的第一個 \u003ccode>synchronize_srcu()\u003c/code> 會自動走 expedited，因為這時幾乎沒有讀者，快速忙等比排程一次 work 划算。","cite":[{"file":"kernel/rcu/srcutree.c","abs":"/Volumes/LinuxSrc/linux/kernel/rcu/srcutree.c","has":"if (srcu_should_expedite(ssp) || rcu_gp_is_expedited())","line":1762,"approx":null}]},{"type":"conclude","html":"\u003cb>手法：先用最省的形式，量到爭用才升級\u003c/b>，升級過程本身分世代完成。","proof":"未確認（執行期）：QEMU 2 顆 CPU 造不出足夠的鎖爭用。查法是開機加 \u003ccode>srcutree.convert_to_big=1\u003c/code>，看 dmesg。"}]}],"minutes":13,"prev":{"n":4,"title":"讀到一半被搶走","href":"04-preemptible-rcu.html","ready":true},"nextCh":{"n":6,"title":"每顆 CPU 寫自己的那份","href":"06-percpu.html","ready":true},"toc":[{"n":1,"title":"換指標，不改原地","href":"01-publish-subscribe.html"},{"n":2,"title":"舊版本什麼時候能丟","href":"02-grace-period.html"},{"n":3,"title":"幾千顆 CPU 怎麼回報","href":"03-tree-rcu.html"},{"n":4,"title":"讀到一半被搶走","href":"04-preemptible-rcu.html"},{"n":5,"title":"讀者需要睡覺","href":"05-srcu.html"},{"n":6,"title":"每顆 CPU 寫自己的那份","href":"06-percpu.html"}],"meta":{"branch":"HEAD","commit":"87b69755cfd3","sha":"87b69755cfd30f028f8f8822a7f1ea88036f7d88","dirty":[],"generated":"2026-12-25 14:11","config":{"path":"/Users/robert/Desktop/linux-tutor/builds/b1/.config","hash":"fb5e04752e0cf64f"},"files":["kernel/notifier.c","include/linux/srcutree.h","kernel/rcu/srcutree.c"],"variant":"Linux 7.4（87b69755cfd3），arm64，build B1：CONFIG_PREEMPT=y、CONFIG_PREEMPT_DYNAMIC=y、CONFIG_PREEMPT_RCU=y、CONFIG_TREE_RCU、CONFIG_TREE_SRCU；CONFIG_RCU_BOOST、CONFIG_RCU_NOCB_CPU、CONFIG_RCU_LAZY、CONFIG_DEBUG_PREEMPT 沒開。KASAN 與 lockdep 的實驗用 B2","root":"/Volumes/LinuxSrc/linux"}};
 /*__END__*/
 (function () {
 'use strict';
@@ -340,7 +1487,10 @@ function drawMemory(f, host, stateName) {
 }
 
 function drawFlow(f, host, ctx) {
-  const nodes = f.nodes, cols = Math.max(...nodes.map(n => n.col)) + 1, rows = Math.max(...nodes.map(n => n.row)) + 1;
+  // 有些圖的 col/row 從 1 開始：減掉最小值，左邊和上面才不會空一格
+  const c0 = Math.min(...f.nodes.map(n => n.col)), r0 = Math.min(...f.nodes.map(n => n.row));
+  const nodes = f.nodes.map(n => ({ ...n, col: n.col - c0, row: n.row - r0 }));
+  const cols = Math.max(...nodes.map(n => n.col + (n.span || 1))), rows = Math.max(...nodes.map(n => n.row)) + 1;
   const W = 820, padX = 12, nw = Math.min(f.nodeW || 168, (W - padX * 2) / cols - 22), nh = f.nodeH || 54, rowH = nh + (f.gapY || 46);
   const colW = (W - padX * 2) / cols, H = rows * rowH - (f.gapY || 46) + 24;
   // a node is as wide as its label needs (up to its column span), centred in its cell
@@ -438,7 +1588,7 @@ const FIGS = {}; // id -> {f, host, sel}
 function figure(f, ctx) {
   const box = document.createElement('figure'); box.className = 'fig'; box.id = 'fig-' + f.id; box.dataset.ref = f.id;
   const states = f.type === 'memory' && f.states && f.states.length > 1 ? f.states : null;
-  box.innerHTML = `<div class="ft">${f.title ? `<span class="t">${esc(f.title)}</span>` : ''}${states ? `<div class="tabs">${states.map((s, i) => `<button type="button" data-st="${esc(s.name)}" class="${i ? '' : 'on'}">${esc(s.name)}</button>`).join('')}</div>` : ''}${f.hint !== false && (states || f.type === 'flow' || f.type === 'memory') ? '<span class="fx-hint">滑過程式碼或虛線字，圖上會亮</span>' : ''}</div><div class="body"></div>${f.type === 'memory' ? '<p class="stnote"></p>' : ''}${f.caption ? `<figcaption>${f.caption}</figcaption>` : ''}`;
+  box.innerHTML = `<div class="ft">${f.title ? `<span class="t">${esc(f.title)}</span>` : ''}${['flow', 'memory', 'queue'].includes(f.type) ? '<span class="fx-swipe">可左右滑動</span>' : ''}${states ? `<div class="tabs">${states.map((s, i) => `<button type="button" data-st="${esc(s.name)}" class="${i ? '' : 'on'}">${esc(s.name)}</button>`).join('')}</div>` : ''}${f.hint !== false && (states || f.type === 'flow' || f.type === 'memory') ? '<span class="fx-hint">滑過程式碼或虛線字，圖上會亮</span>' : ''}</div><div class="body"></div>${f.type === 'memory' ? '<p class="stnote"></p>' : ''}${f.caption ? `<figcaption>${f.caption}</figcaption>` : ''}`;
   const host = $('.body', box);
   const rec = FIGS[f.id] = { f, host, box, sel: states ? states[0].name : null };
   rec.show = name => {

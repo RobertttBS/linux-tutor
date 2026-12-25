@@ -36,26 +36,91 @@ P.chapter({ series, n: 5 })
 .conclude('<b>手法：計數拆到每顆 CPU，只要求總和正確</b>，讀者之間不搶 cache line。', { proof: '<code>ch10-asm-b1</code>：<code>__srcu_read_lock</code> 是一段 <code>ldxr/stxr</code> 加到 per-CPU 位址，接 <code>dmb ish</code>。' })
 
 .section('寫者在新讀者不斷進場時仍能等完', {
-  goal: '寫者等的那一組只會減少，不會被後來的讀者一直補。',
+  goal: '寫者等的那一組不再收新讀者，不會被後來的人一直補。',
   problem: '寫者加總進場和離場，相等才算清空。但如果新讀者一直加在同一組，總和可能永遠不相等。' })
-.p('兩組就是為這個。寫者翻面（<code>srcu_flip</code>）：讓 <code>srcu_ctrp</code> 指向另一組，新讀者進新的，舊組只出不進。')
+.p('兩組就是為這個。寫者翻面（<code>srcu_flip</code>）：讓 <code>srcu_ctrp</code> 指向另一組，新讀者進新的，舊組不再收新讀者。')
 .code({ file: SRCU, fn: 'static void srcu_advance_state(struct srcu_struct *ssp, bool is_atomic)', from: 'if (rcu_seq_state(READ_ONCE(ssp->srcu_sup->srcu_gp_seq)) == SRCU_STATE_SCAN1) {', to: 'srcu_gp_end(ssp, is_atomic);  /* Releases ->srcu_gp_mutex. */', title: 'srcu_advance_state() 的兩輪掃描（節錄）',
   skip: [['raw_spin_lock_irqsave_rcu_node(ssp->srcu_sup, flags);', 'raw_spin_unlock_irqrestore_rcu_node(ssp->srcu_sup, flags);', 2075]],
-  focus: { s1: { has: 'if (!try_check_zero(ssp, idx, 1)) {', refs: ['f1'] }, flip: { has: 'srcu_flip(ssp);', refs: ['f2'] }, s2: { has: 'if (!try_check_zero(ssp, idx, 2)) {', refs: ['f3'] } } })
-.fig({ type: 'queue', id: 'ph', slots: [ { id: 'f1', label: 'SCAN1', idx: '清非目前組', cls: 'info' }, { id: 'f2', label: 'flip', idx: '換組', cls: 'hot' }, { id: 'f3', label: 'SCAN2', idx: '清剛退下的組', cls: 'info' }, { id: 'f4', label: 'gp_end', idx: '叫 callback', cls: 'ok' } ],
-  caption: 'idx 都是「目前不是 srcu_ctrp 指到的那一組」。' })
+  focus: { s1: { has: 'if (!try_check_zero(ssp, idx, 1)) {', refs: ['flip-g1'] }, flip: { has: 'srcu_flip(ssp);', refs: ['flip-door'] }, s2: { has: 'if (!try_check_zero(ssp, idx, 2)) {', refs: ['flip-g0'] } } })
+.p('寫者翻面時，看 A、Z、N 三個讀者各算在哪一組：')
+.fig({ type: 'anim', id: 'flip',
+  title: '翻面以後，要等的那組不再收新讀者',
+  alt: '寫者先等非目前組清空，翻面，再等剛退下的第 0 組清空；翻面後才來的讀者 N 進第 1 組，不影響等待',
+  width: 390, height: 300,
+  legend: '進場、離場是全部 CPU 加總，從 0 算起。讀者數量是舉例，虛線框是已經離場。省略鎖和記憶體屏障。',
+  code: { cite: SRCU, lines: ['if (!try_check_zero(ssp, idx, 1)) {', '    return; /* readers present, retry later. */', 'srcu_flip(ssp);', 'if (!try_check_zero(ssp, idx, 2)) {', '    return; /* readers present, retry later. */', 'srcu_gp_end(ssp, is_atomic);'],
+    src: [null, null, null, null, null, 'srcu_gp_end(ssp, is_atomic);  /* Releases ->srcu_gp_mutex. */'] },
+  items: {
+    door: { shape: 'box', x: 195, y: 34, w: 150, h: 40, label: '新讀者走這裡', tone: 'accent' },
+    g0: { shape: 'box', x: 100, y: 152, w: 172, h: 124 },
+    g1: { shape: 'box', x: 290, y: 152, w: 172, h: 124 },
+    n0: { shape: 'text', x: 14, y: 76, label: '第 0 組', anchor: 'start', size: 14 },
+    n1: { shape: 'text', x: 376, y: 76, label: '第 1 組', anchor: 'end', size: 14 },
+    k0: { shape: 'text', x: 100, y: 134, label: '進場 1、離場 0', size: 14 },
+    k1: { shape: 'text', x: 290, y: 134, label: '進場 1、離場 0', size: 14 },
+    A: { shape: 'box', x: 66, y: 180, w: 56, h: 40, label: 'A', tone: 'warn' },
+    Z: { shape: 'box', x: 256, y: 180, w: 56, h: 40, label: 'Z', tone: 'warn' },
+    N: { shape: 'box', x: 324, y: 180, w: 56, h: 40, label: 'N', tone: 'ok' },
+    w: { shape: 'box', x: 195, y: 260, w: 210, h: 40, label: '寫者：開始等' } },
+  edges: { d0: { from: 'door', to: 'g0' }, d1: { from: 'door', to: 'g1' } },
+  hidden: ['d1', 'N'],
+  steps: [
+    { say: '新讀者目前進第 0 組，A 在裡面。Z 在上次翻面前就拿到組號 1，拖到現在才加進第 1 組。' },
+    { say: '寫者先看新讀者不走的第 1 組。Z 還在，進場和離場不相等，過一會兒再來。', line: 0, set: { w: { label: '寫者：等第 1 組' } }, hot: ['k1', 'w'] },
+    { say: 'Z 離開。寫者再來看，第 1 組進場和離場相等，清空了。', line: 0, set: { Z: { tone: 'mute' }, k1: { label: '進場 1、離場 1' } }, hot: ['Z', 'k1'] },
+    { say: '寫者翻面。從現在起，新讀者改進第 1 組。', line: 2, set: { w: { label: '寫者：翻面' } }, hide: ['d0'], show: ['d1'], hot: ['door', 'd1'] },
+    { say: '新讀者 N 進來，算在第 1 組。', set: { k1: { label: '進場 2、離場 1' } }, show: ['N'], hot: ['N', 'k1'] },
+    { say: '寫者改等剛退下的第 0 組。它只需要等 A，不用管 N。', line: 3, set: { w: { label: '寫者：等第 0 組' } }, hot: ['k0', 'w'] },
+    { say: 'A 睡醒離開。寫者再來看，第 0 組也清空了。', line: 3, set: { A: { tone: 'mute' }, k0: { label: '進場 1、離場 1' } }, hot: ['A', 'k0'] },
+    { say: '兩組都清過一次，寬限期結束。N 還在讀，但它是後來的，不用等。', line: 5, set: { w: { label: '寫者：等完了', tone: 'ok' } }, hot: ['w'] } ] })
+.p('翻面後不管來多少個 N，第 0 組都不會因此變多。只有少數還看到舊組號的讀者可能晚到，次數有限，所以寫者等得完。')
 .p('為什麼翻面前還要先清一次另一組？讀者先讀 <code>srcu_ctrp</code>、再加計數，中間可能被搶佔很久。它手上拿的是舊組號，之後才加上去。所以<b>任何時刻兩組都可能有讀者</b>，兩組都要清過一次。', { cite: [SRCU, 'Because readers might be delayed for an extended period after'] })
 .p('加總時的順序也有講究：<b>先加 <code>unlocks</code>，<code>smp_mb()</code>，再加 <code>locks</code></b>。這樣凡是算到了某人離場，一定也算到他進場；反過來可能把一進一出算成「抵銷了別人」。', { cite: [SRCU, 'Make sure that a lock is always counted if the corresponding', 602] })
+.p('讀者 1 一直在讀，讀者 2 剛好在兩次加總之間進場又離場。比較兩種順序算出什麼：')
+.fig({ type: 'timeline', id: 'sum',
+  title: '先數離場，才不會漏掉還在讀的人',
+  alt: '先數進場再數離場，得到 1 等於 1，誤判清空；先數離場再數進場，得到 0 不等於 2，寫者會繼續等',
+  width: 390, height: 300,
+  legend: '不按比例。兩個讀者在同一組，計數從 0 開始。',
+  items: {
+    l1: { shape: 'text', x: 8, y: 30, label: '讀者 1', anchor: 'start', size: 14 },
+    l2: { shape: 'text', x: 8, y: 70, label: '讀者 2', anchor: 'start', size: 14 },
+    r1: { shape: 'bar', x: 66, y: 30, w: 312, h: 28, label: '一直在讀', tone: 'warn' },
+    r2: { shape: 'bar', x: 176, y: 70, w: 90, h: 28, label: '進場又離場' },
+    t1: { shape: 'text', x: 8, y: 120, label: '錯：先數進場', anchor: 'start', size: 14 },
+    a1: { shape: 'bar', x: 66, y: 150, w: 96, h: 28, label: '進場共 1' },
+    a2: { shape: 'bar', x: 280, y: 150, w: 98, h: 28, label: '離場共 1' },
+    v1: { shape: 'text', x: 222, y: 184, label: '1 = 1，誤以為清空', size: 14, tone: 'red' },
+    t2: { shape: 'text', x: 8, y: 222, label: '對：先數離場', anchor: 'start', size: 14 },
+    b1: { shape: 'bar', x: 66, y: 252, w: 96, h: 28, label: '離場共 0' },
+    b2: { shape: 'bar', x: 280, y: 252, w: 98, h: 28, label: '進場共 2' },
+    v2: { shape: 'text', x: 222, y: 286, label: '0 ≠ 2，再等', size: 14, tone: 'ok' } },
+  edges: {}, hot: ['v1', 'v2'] })
+.p('先數離場，最壞只是多等一輪；先數進場，會在讀者 1 還在讀時就放行。')
 .p('清不掉就返回，不佔著 CPU。<code>process_srcu()</code> 這個 work 過一會兒再來一次。整個狀態機跑在 workqueue 上，不需要專屬 kthread。', { cite: [SRCU, 'srcu_advance_state(ssp, false);', 2330] })
-.conclude('<b>手法：雙緩衝翻面</b>，讓等待的目標是一個只減不增的集合。', { proof: '<code>mode=srcu</code>：<code>synchronize_srcu</code> 等到睡 200 ms 的讀者離開（量到約 240 ms）。' })
+.conclude('<b>手法：雙緩衝翻面</b>，讓等待的那一組不再收新讀者。', { proof: '<code>mode=srcu</code>：<code>synchronize_srcu</code> 等到睡 200 ms 的讀者離開（量到約 240 ms）。' })
 
 .section('不讓自己等到自己', {
   goal: '知道哪些寫法會讓 SRCU 死結，以及怎麼提早發現。',
   problem: '讀者可以睡，代表它可以去拿 mutex、等事件。如果那件事要靠寫者做完 <code>synchronize_srcu()</code>，兩邊就互等。' })
 .p('直接的形式是在同一個 domain 的臨界區裡呼叫 <code>synchronize_srcu()</code>。間接的形式比較常見：')
-.fig({ type: 'flow', id: 'dead', title: '透過 mutex 的死結', nodes: [
-  { id: 'd-r', label: '讀者', sub: '在 ss 臨界區裡等 mutex M', kind: 'bad', col: 0, row: 0 }, { id: 'd-w', label: '寫者', sub: '拿著 M 呼叫 synchronize_srcu(ss)', kind: 'bad', col: 1, row: 1 } ],
-  edges: [ { from: 'd-r', to: 'd-w', kind: 'call', label: '等 M', route: 'hv' }, { from: 'd-w', to: 'd-r', kind: 'back', label: '等讀者離開', route: 'hv' } ] })
+.fig({ type: 'tree', id: 'dead',
+  title: '沿著箭頭走，會回到原點',
+  alt: '讀者等 mutex M，M 在寫者手上，寫者等 ss 的寬限期結束，寬限期等讀者離開，四個箭頭繞成一圈',
+  width: 390, height: 240,
+  legend: '依程式碼推演，沒有實際造出這個死結。',
+  items: {
+    r: { shape: 'box', x: 76, y: 46, w: 136, h: 60, label: '讀者', sub: '在 ss 臨界區裡', tone: 'warn' },
+    m: { shape: 'box', x: 314, y: 46, w: 136, h: 60, label: 'mutex M' },
+    w: { shape: 'box', x: 314, y: 194, w: 136, h: 60, label: '寫者', sub: '拿著 M', tone: 'accent' },
+    g: { shape: 'box', x: 76, y: 194, w: 136, h: 60, label: 'ss 的寬限期' } },
+  edges: {
+    rm: { from: 'r', to: 'm', label: '等這把鎖' },
+    mw: { from: 'm', to: 'w', label: '在它手上' },
+    wg: { from: 'w', to: 'g', label: '等它結束' },
+    gr: { from: 'g', to: 'r', label: '等它離開' } },
+  hot: ['rm', 'mw', 'wg', 'gr'] })
+.p('四個箭頭都不會先消失，所以兩邊永遠等下去。')
 .code({ file: SRCU, fn: 'static void __synchronize_srcu(struct srcu_struct *ssp, bool do_norm)', from: 'srcu_lock_sync(&ssp->dep_map);', to: '"Illegal synchronize_srcu() in same-type SRCU (or in RCU) read-side critical section");', title: '__synchronize_srcu() 開頭（節錄）',
   focus: { dep: 'srcu_lock_sync(&ssp->dep_map);', w: 'RCU_LOCKDEP_WARN(lockdep_is_held(ssp) ||' } })
 .p('<code>srcu_lock_sync()</code> 把這次等待告訴 lockdep，它才能把 mutex 和 SRCU domain 放進同一張相依圖，在 B2 上還沒真的卡住就報出環。')

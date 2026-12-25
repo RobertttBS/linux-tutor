@@ -38,6 +38,7 @@ P.chapter({ series: C.series, n: 5 })
   code: { cite: 'kernel/locking/lockdep.c', lines: [
     'ret = check_noncircular(next, prev, trace);',
     'if (unlikely(bfs_error(ret) || ret == BFS_RMATCH))',
+    '    return 0;',
     'ret = add_lock_to_list(hlock_class(next), hlock_class(prev),'] },
   legend: 'A、B 是 lock_a、lock_b 的類別，從頭到尾只有一個執行緒。程式碼的 prev 是手上的鎖，next 是想拿的鎖。省略同類遞迴、中斷的檢查，以及反方向的 locks_before。',
   items: {
@@ -60,7 +61,7 @@ P.chapter({ series: C.series, n: 5 })
     { say: '第一條路徑先拿 A。', set: { h1: { label: 'A', tone: 'accent' } } },
     { say: '拿著 A，想再拿 B。先檢查：從 B 沿著線走得到 A 嗎？沒有線，走不到。', line: 0,
       set: { h2: { label: '想拿 B', tone: 'warn' } }, hot: ['B'] },
-    { say: '檢查通過，記下「A 之後拿 B」，然後才真的去拿 B。', line: 2, set: { h2: { label: 'B', tone: 'accent' } }, show: ['A-B'], hot: ['A-B'] },
+    { say: '檢查通過，記下「A 之後拿 B」，然後才真的去拿 B。', line: 3, set: { h2: { label: 'B', tone: 'accent' } }, show: ['A-B'], hot: ['A-B'] },
     { say: '兩把都放掉。手上空了，記下來的線還在。',
       set: { h1: { label: '空', tone: 'mute' }, h2: { label: '空', tone: 'mute' } }, hot: ['A-B'] },
     { say: '第二條路徑反過來，先拿 B。', set: { h1: { label: 'B', tone: 'accent' } } },

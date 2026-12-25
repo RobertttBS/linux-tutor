@@ -120,11 +120,11 @@ P.chapter({ series: C.series, n: 4 })
   title: '被插隊一次之後，鎖直接寫上等待者的名字',
   alt: 'holder 放鎖後鎖是空的，馬上又被 holder 搶走。waiter 醒來掛上 HANDOFF。holder 再放鎖時，主人直接改成 waiter，holder 搶不到',
   width: 390, height: 252,
-  legend: '照實驗 module 的順序。省略 waiter 醒來後的原地等、再睡回去和第二次叫醒，以及 proxy execution。七行程式碼取自放鎖和拿鎖的不同函式，第一行有縮短。',
+  legend: '照實驗 module 的順序。省略 waiter 醒來後的原地等、再睡回去和第二次叫醒，以及 proxy execution。八行程式碼取自放鎖和拿鎖的不同函式，第一行有縮短。',
   code: { cite: 'kernel/locking/mutex.c', lines: [
     '…_release(…, __owner_flags(owner))', 'wake_up_process(next);', 'task = curr;', 'flags |= MUTEX_FLAG_HANDOFF;',
-    '__mutex_handoff(lock, next);', 'if (task != curr)', 'flags &= ~MUTEX_FLAG_PICKUP;' ],
-    src: ['if (atomic_long_try_cmpxchg_release(&lock->owner, &owner, __owner_flags(owner))) {', null, null, null, null, null, null] },
+    '__mutex_handoff(lock, next);', 'if (task != curr)', '    break;', 'flags &= ~MUTEX_FLAG_PICKUP;' ],
+    src: ['if (atomic_long_try_cmpxchg_release(&lock->owner, &owner, __owner_flags(owner))) {', null, null, null, null, null, null, null] },
   items: {
     own: { shape: 'box', x: 195, y: 40, w: 236, h: 56, label: '主人：holder', sub: '旗標：WAITERS', tone: 'accent' },
     h: { shape: 'box', x: 85, y: 162, w: 150, h: 56, label: 'holder', sub: '拿著鎖', tone: 'ok' },
@@ -146,7 +146,7 @@ P.chapter({ series: C.series, n: 4 })
       set: { own: { label: '主人：waiter', sub: '旗標：WAITERS + PICKUP' }, h: { sub: '放鎖了', tone: 'plain' } } },
     { say: 'holder 再試一次。主人已經是 waiter，不是自己，所以失敗。', line: 5, hot: ['h'],
       set: { h: { sub: '插不了隊', tone: 'red' } } },
-    { say: 'waiter 看到主人是自己，就拿掉 PICKUP。接著離開佇列，WAITERS 也清掉，進臨界區。', line: 6, hot: ['own', 'w'],
+    { say: 'waiter 看到主人是自己，就拿掉 PICKUP。接著離開佇列，WAITERS 也清掉，進臨界區。', line: 7, hot: ['own', 'w'],
       set: { own: { sub: '旗標：無' }, w: { sub: '拿著鎖', tone: 'ok' } } } ] })
 .p('第一次放鎖後，鎖有一段時間沒有主人，所以被搶走。第二次直接換成 waiter，中間沒有空檔。實測的 C、D 兩個時刻，旗標 0x3 是 WAITERS + HANDOFF，0x5 是 WAITERS + PICKUP：')
 .p('<pre>ch09 mutex C after stealing back    owner=holder/0 flags=0x3 waiter: on_cpu=0 __state=0x2 queued=1\nch09 mutex D right after unlock     owner=waiter/1 flags=0x5 waiter: on_cpu=0 __state=0x200 queued=1\nch09 mutex D trylock right after unlock -> 0</pre>')

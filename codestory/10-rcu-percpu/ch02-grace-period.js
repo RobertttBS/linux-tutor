@@ -47,14 +47,39 @@ P.chapter({ series, n: 2 })
 .p('最直接的用法是 <code>synchronize_rcu()</code>：換指標、呼叫它、回來以後 <code>kfree</code>。它會<b>睡覺</b>，直到一個完整的寬限期過去。')
 .code({ file: TREE, fn: 'void synchronize_rcu(void)', from: 'RCU_LOCKDEP_WARN(lock_is_held(&rcu_bh_lock_map) ||', to: 'synchronize_rcu_normal();', title: 'synchronize_rcu()（節錄）',
   focus: { bad: '"Illegal synchronize_rcu() in RCU read-side critical section");', exp: 'synchronize_rcu_expedited();', norm: 'synchronize_rcu_normal();' } })
-.p('lockdep 會抓「在臨界區裡呼叫它」這種自我死結。<code>synchronize_rcu_normal()</code> 在呼叫者的 stack 上放一個 <code>rcu_synchronize</code>（裡面是 completion），登記一個寬限期需求，然後睡在 completion 上。', { cite: [TREE, 'wait_for_completion(&rs.completion);'] })
+.p('lockdep 會抓「在臨界區裡呼叫它」這種自我死結。<code>synchronize_rcu_normal()</code> 預設在呼叫者的 stack 上放一個 <code>rcu_synchronize</code>（裡面是 completion），登記一個寬限期需求，然後睡在 completion 上。', { cite: [TREE, 'wait_for_completion(&rs.completion);'] })
 .aside('<p><code>synchronize_rcu_expedited()</code> 用主動打擾其他 CPU 的方式把寬限期催快，代價是干擾全系統。開機參數或 <code>sysfs</code> 也能讓一般呼叫全走這條。驅動程式不要因為「嫌慢」就改用它；先想能不能改成 <code>call_rcu()</code>。</p>', { kind: 'deep', title: '進階（可跳過）：expedited 版本' })
 .conclude('寬限期只需要蓋住<b>已經存在的</b>讀者，所以讀者源源不絕也不會讓寫者餓死。', { proof: '<code>mode=gp</code>：讀者停 200 ms，寫者印 <code>kfree old after 200 ms</code> 上下（B1 實測 200～212 ms）。' })
 
 .section('不追蹤讀者也知道他們走了', {
   goal: '只觀察每顆 CPU 做了什麼，就推得出舊讀者已經離開。',
   problem: '讀者沒有向任何人登記。寫者看不到他們。需要找一個「某顆 CPU 做了這件事，就代表它身上換指標前的讀者已經結束」的事件。' })
-.p('這種事件叫 <b>quiescent state（QS）</b>：CPU 處在一個不可能身在讀端臨界區的狀態。規則「臨界區裡不能自願睡覺」讓下面這些事件成立：')
+.p('這種事件叫 <b>quiescent state（QS）</b>：CPU 處在一個不可能身在讀端臨界區的狀態。規則「臨界區裡不能自願睡覺」讓一些事件可以當成 QS，例如切換、跑使用者程式、idle。')
+.p('下圖標「過了」的地方，就是那顆 CPU 在寬限期開始後第一次經過 QS（安全點）。看寬限期等到哪一個「過了」才結束。')
+.fig({ type: 'timeline', id: 'each',
+  title: '每顆 CPU 都過一次安全點，舊讀者就都走了',
+  alt: '時間軸：寬限期開始後，CPU2 本來就在 idle，CPU0 做了一次切換，CPU1 最後才離開舊讀者去跑使用者程式，三顆都過了寬限期才結束',
+  width: 390, height: 300,
+  legend: '不按比例，省略記錄和回報需要的時間。讀者被搶佔的情況見第 4 回。',
+  items: {
+    l0: { shape: 'text', x: 8, y: 72, label: 'CPU0', anchor: 'start', size: 14 },
+    l1: { shape: 'text', x: 8, y: 136, label: 'CPU1', anchor: 'start', size: 14 },
+    l2: { shape: 'text', x: 8, y: 200, label: 'CPU2', anchor: 'start', size: 14 },
+    lg: { shape: 'text', x: 8, y: 258, label: '寬限期', anchor: 'start', size: 14 },
+    o0: { shape: 'bar', x: 62, y: 72, w: 112, h: 28, label: '舊讀者', tone: 'warn' },
+    sw: { shape: 'bar', x: 174, y: 72, w: 44, h: 28, label: '切換', tone: 'accent' },
+    n0: { shape: 'bar', x: 218, y: 72, w: 164, h: 28, label: '新讀者', tone: 'ok' },
+    o1: { shape: 'bar', x: 62, y: 136, w: 206, h: 28, label: '舊讀者', tone: 'warn' },
+    us: { shape: 'bar', x: 268, y: 136, w: 114, h: 28, label: '使用者程式', tone: 'accent' },
+    id: { shape: 'bar', x: 62, y: 200, w: 320, h: 28, label: 'idle', tone: 'accent' },
+    gp: { shape: 'bar', x: 88, y: 258, w: 180, h: 28, label: '等三顆都過', tone: 'plain' },
+    st: { shape: 'vline', x: 88, y: 150, h: 244 },
+    sl: { shape: 'text', x: 88, y: 14, label: '寬限期開始', size: 14 },
+    p0: { shape: 'text', x: 196, y: 43, label: '過了', size: 14 },
+    p1: { shape: 'text', x: 286, y: 107, label: '過了', size: 14 },
+    p2: { shape: 'text', x: 108, y: 171, label: '過了', size: 14 } },
+  edges: {}, hot: ['p1'] })
+.p('最慢的 CPU1 也過了，寬限期才能結束。CPU0 上的新讀者還在讀，但 CPU0 早就算過了。各種 QS 和推論的理由整理在下表：')
 .fig({ type: 'table', id: 'qs', title: '哪些算 quiescent state', cols: ['事件', '為什麼可以推論', '誰記下來'], rows: [
   { id: 'q-cs', cells: ['context switch', '自願切換在臨界區裡是禁止的（被搶佔的情況見第 4 回）', '<code>rcu_note_context_switch()</code>'] },
   { id: 'q-user', cells: ['CPU 在跑使用者程式', '使用者空間沒有 kernel 的臨界區', 'tick'] },
@@ -75,12 +100,30 @@ P.chapter({ series, n: 2 })
 .p('<code>call_rcu(head, func)</code> 把一個 <code>rcu_head</code> 掛到<b>本 CPU</b> 的 callback 清單就返回。<code>rcu_head</code> 嵌在你的結構裡（Ch2 的 intrusive 手法），只有兩個指標，所以登記不需要配置記憶體、不會失敗。')
 .code({ file: 'include/linux/types.h', fn: 'struct callback_head {', focus: { n: 'struct callback_head *next;', f: { has: 'void (*func)(struct callback_head *head);' } } })
 .p('清單分成四段，依「要等哪一個寬限期」排：', { cite: ['include/linux/rcu_segcblist.h', 'Index values for segments in rcu_segcblist structure.', 30] })
-.fig({ type: 'memory', id: 'seg', title: 'rdp->cblist 的四段', regions: [
-  { id: 'd', label: 'DONE', sub: '可以呼叫了', w: 5, cls: 'ok' }, { id: 'w', label: 'WAIT', sub: '等目前的寬限期', w: 5, cls: 'hot' }, { id: 'nr', label: 'NEXT_READY', sub: '等下一個', w: 5, cls: 'info' }, { id: 'n', label: 'NEXT', sub: '還沒分配', w: 5, cls: 'data' } ],
-  caption: '寬限期推進時，整段往左併，不用逐個 callback 改標記。' })
+.p('這份清單是 <code>rdp->cblist</code>。看第 3 個寬限期結束時，哪幾段往前移。')
+.fig({ type: 'tree', id: 'seg',
+  title: '寬限期結束，callback 整段往前移一格',
+  alt: '上排第 3 個寬限期進行中，WAIT 段有 A、B，NEXT_READY 段有 C；下排第 3 個結束後，A、B 到了 DONE 段，C 到了 WAIT 段，D 留在 NEXT 段',
+  width: 390, height: 264,
+  legend: 'callback 本身沒搬，只改段的分界。A 到 D 是四個 callback，寬限期編號是舉例。下排是剛移完的那一刻，D 接著才會排定要等哪一個。',
+  items: {
+    h0: { shape: 'text', x: 50, y: 18, label: 'DONE', size: 14 }, h1: { shape: 'text', x: 146, y: 18, label: 'WAIT', size: 14 },
+    h2: { shape: 'text', x: 244, y: 18, label: 'NEXT_READY', size: 13 }, h3: { shape: 'text', x: 340, y: 18, label: 'NEXT', size: 14 },
+    t1: { shape: 'text', x: 8, y: 52, label: '第 3 個寬限期進行中', anchor: 'start', size: 14 },
+    a0: { shape: 'box', x: 50, y: 98, w: 84, h: 52, label: '空', tone: 'mute' },
+    a1: { shape: 'box', x: 146, y: 98, w: 84, h: 52, label: 'A、B', sub: '等第 3 個', tone: 'warn' },
+    a2: { shape: 'box', x: 244, y: 98, w: 84, h: 52, label: 'C', sub: '等第 4 個', tone: 'accent' },
+    a3: { shape: 'box', x: 340, y: 98, w: 84, h: 52, label: 'D', sub: '還沒定' },
+    b0: { shape: 'box', x: 50, y: 224, w: 84, h: 52, label: 'A、B', sub: '可以呼叫', tone: 'ok' },
+    b1: { shape: 'box', x: 146, y: 224, w: 84, h: 52, label: 'C', sub: '等第 4 個', tone: 'accent' },
+    b2: { shape: 'box', x: 244, y: 224, w: 84, h: 52, label: '空', tone: 'mute' },
+    b3: { shape: 'box', x: 340, y: 224, w: 84, h: 52, label: 'D', sub: '還沒定' },
+    t2: { shape: 'text', x: 382, y: 180, label: '第 3 個寬限期結束後', anchor: 'end', size: 14 } },
+  edges: { m1: { from: 'a1', to: 'b0' }, m2: { from: 'a2', to: 'b1' } }, hot: ['m1', 'm2'] })
+.p('A、B、C 都沒有被逐個修改。RCU 只移動段與段之間的分界，每一段要等的寬限期序號跟著搬。', { cite: ['kernel/rcu/rcu_segcblist.c', 'WRITE_ONCE(rsclp->tails[RCU_DONE_TAIL], rsclp->tails[i]);', 518] })
 .p('段落推到 DONE 以後，<code>rcu_core()</code> 在 softirq 裡呼叫 <code>rcu_do_batch()</code> 一個個執行。一批有上限，避免餓死別的工作。', { cite: [TREE, 'if (count >= bl && (need_resched() || !is_idle_task(current)))'] })
 .code({ file: TREE, fn: 'static void rcu_do_batch(struct rcu_data *rdp)', from: 'for (; rhp; rhp = rcu_cblist_dequeue(&rcl)) {', to: 'f(rhp);', title: 'rcu_do_batch() 的迴圈（節錄）', focus: { fn: 'f = rhp->func;', call: 'f(rhp);' } })
-.p('所以 <b>callback 執行在 softirq 環境</b>：不能睡、不能拿 mutex。要做會睡的清理，改用 <code>queue_rcu_work()</code> 或在 callback 裡丟給 workqueue。')
+.p('所以 <b>callback 預設執行在 softirq 環境</b>：不能睡、不能拿 mutex。要做會睡的清理，改用 <code>queue_rcu_work()</code> 或在 callback 裡丟給 workqueue。')
 .aside('<p><code>synchronize_rcu()</code> 天生會讓呼叫者慢下來，等於自帶流量控制。<code>call_rcu()</code> 沒有：使用者空間能觸發的路徑如果不停 <code>call_rcu()</code>，待回收的記憶體會一直堆。kernel 在清單超過水位時會催寬限期、放大批次，但那是補救，不是保證。</p>', { kind: 'warn', title: 'call_rcu() 沒有回壓' })
 .conclude('<b>手法：把等待換成登記</b>；節點嵌在物件裡，登記就永遠成功。', { proof: '<code>mode=async</code>：<code>call_rcu returned after 0 ms</code>，約 200 ms 後（讀者離開後）印 <code>callback: softirq=1</code>。' })
 
@@ -92,7 +135,28 @@ P.chapter({ series, n: 2 })
 .fig({ type: 'table', id: 'snap', title: 'STATE_MASK = 3 時', cols: ['呼叫時的 gp_seq', '回傳的目標', '意思'], rows: [
   { id: 's-idle', cells: ['8（第 2 個，閒置）', '12', '下一個完整寬限期結束即可'] },
   { id: 's-run', cells: ['9（第 3 個進行中）', '16', '正在跑的那個不算，要再等下一個完整的'] } ] })
-.p('進行中的寬限期開始得比你早，它蓋不住「你換指標前一刻才進場」的讀者。所以公式把目標往上進位到<b>下下個</b>。之後只要比大小：序號過了目標，就安全。同一個目標的寫者自然共用。')
+.p('進行中的寬限期開始得比你早，它蓋不住「你換指標前一刻才進場」的讀者。所以公式把目標往上進位到下一個<b>完整</b>寬限期的結束。之後只要比大小：序號過了目標，就安全。同一個目標的寫者自然共用。')
+.p('下圖就是這種讀者。看第 3 個寬限期結束時，它離開了沒有。')
+.fig({ type: 'timeline', id: 'late',
+  title: '正在跑的寬限期不算數，要等下一個完整的',
+  alt: '時間軸：讀者在第 3 個寬限期開始後才進場，寫者接著換指標。第 3 個結束時讀者還在，第 4 個結束時讀者已經離開',
+  width: 390, height: 246,
+  legend: '不按比例，序號沿用上表第二列的例子。',
+  items: {
+    lq: { shape: 'text', x: 8, y: 16, label: 'gp_seq', anchor: 'start', size: 14 },
+    l1: { shape: 'text', x: 8, y: 46, label: '寬限期', anchor: 'start', size: 14 },
+    l2: { shape: 'text', x: 8, y: 106, label: '讀者', anchor: 'start', size: 14 },
+    l3: { shape: 'text', x: 8, y: 166, label: '寫者', anchor: 'start', size: 14 },
+    s1: { shape: 'text', x: 78, y: 16, label: '9', size: 14 }, s2: { shape: 'text', x: 186, y: 16, label: '12', size: 14 },
+    s3: { shape: 'text', x: 214, y: 16, label: '13', size: 14 }, s4: { shape: 'text', x: 362, y: 16, label: '16', size: 14 },
+    g3: { shape: 'bar', x: 78, y: 46, w: 108, h: 28, label: '第 3 個', tone: 'mute' },
+    g4: { shape: 'bar', x: 214, y: 46, w: 148, h: 28, label: '第 4 個', tone: 'accent' },
+    rd: { shape: 'bar', x: 92, y: 106, w: 200, h: 28, label: '拿著舊物件', tone: 'warn' },
+    v: { shape: 'vline', x: 130, y: 146, h: 136 },
+    w: { shape: 'bar', x: 130, y: 166, w: 232, h: 28, label: '等到 16', tone: 'accent' },
+    pv: { shape: 'text', x: 130, y: 230, label: '換指標', size: 14 } },
+  edges: {}, hot: ['rd'] })
+.p('第 3 個寬限期結束，只表示<b>它開始之前</b>就在讀的人都走了，不包括這個讀者。等到第 4 個結束才安全。')
 .p('這個「記下目標、之後再比」的介面直接開放給使用者。<code>get_state_synchronize_rcu()</code> 回傳一個 cookie，<code>poll_state_synchronize_rcu(cookie)</code> 問「過了沒」，<code>cond_synchronize_rcu(cookie)</code> 只在還沒過時才睡。物件池在重用一塊記憶體前先問一下，多數時候時間早就過了，一步都不用等。', { cite: [['kernel/rcu/tree.c', 'unsigned long get_state_synchronize_rcu(void)'], ['kernel/rcu/tree.c', 'void cond_synchronize_rcu(unsigned long oldstate)']] })
 .aside('<p>序號會溢位。kernel 不用 <code>&lt;</code> 比，用 <code>ULONG_CMP_GE()</code> 這類「看差值」的比較。開機時 <code>gp_seq</code> 故意從接近溢位的地方開始（量測裡印出來是負數），讓溢位的 bug 早點現形。</p>', { kind: 'deep', title: '進階（可跳過）：序號溢位' })
 .conclude('<b>手法：用單調遞增的序號代表「世代」</b>，等待者只存一個目標值。', { proof: '第 3 回 GDB 量到寬限期開始時 <code>gp_seq &amp; 3 == 1</code>。', cite: ['kernel/rcu/rcu.h', 'This function returns the earliest value of the grace-period sequence number'] })
