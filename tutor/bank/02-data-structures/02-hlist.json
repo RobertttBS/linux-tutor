@@ -1,7 +1,37 @@
 {
   "page": "codestory/02-data-structures/02-hlist.html",
   "title": "hash table 的串列只放一個頭指標",
-  "vocab": ["Linux", "kernel", "hash table", "bucket", "hlist", "hlist_head", "hlist_node", "list_head", "first", "next", "prev", "pprev", "NULL", "hlist_del", "hlist_del_init", "hlist_del_rcu", "hlist_unhashed", "hlist_add_head", "user_struct", "UID", "inode", "dentry", "poison", "spinlock", "RCU", "毒值", "串列頭", "節點", "引用計數"],
+  "vocab": [
+    "Linux",
+    "kernel",
+    "hash table",
+    "bucket",
+    "hlist",
+    "hlist_head",
+    "hlist_node",
+    "list_head",
+    "first",
+    "next",
+    "prev",
+    "pprev",
+    "NULL",
+    "hlist_del",
+    "hlist_del_init",
+    "hlist_del_rcu",
+    "hlist_unhashed",
+    "hlist_add_head",
+    "user_struct",
+    "UID",
+    "inode",
+    "dentry",
+    "poison",
+    "spinlock",
+    "RCU",
+    "毒值",
+    "串列頭",
+    "節點",
+    "引用計數"
+  ],
   "sections": [
     {
       "n": 1,
@@ -31,7 +61,9 @@
             "reply": "沒關係。先想一個小問題：C 的陣列宣告好之後，還沒用到的格子佔不佔空間？"
           }
         ],
-        "evidence": ["如果每格放一個 list_head，多出來的 prev 只為了找尾端"]
+        "evidence": [
+          "如果每格放一個 list_head，多出來的 prev 只為了找尾端"
+        ]
       },
       "confirm": [
         {
@@ -59,7 +91,10 @@
               "why": "串列長短只影響節點的數量和查找要走多遠，不影響頭的大小。"
             }
           ],
-          "evidence": ["節點一樣大。省下的全在頭。", "省掉一個指向尾端的指標，bucket 頭從 16 位元組變 8 位元組。"]
+          "evidence": [
+            "節點一樣大。省下的全在頭。",
+            "省掉一個指向尾端的指標，bucket 頭從 16 位元組變 8 位元組。"
+          ]
         },
         {
           "id": "s1-c2",
@@ -86,7 +121,10 @@
               "why": "每個頭從 16 變成 8，省 8 位元組。1024 乘以 8 是 8192，和放了幾個物件無關。"
             }
           ],
-          "evidence": ["hlist_head / hlist_node | 8 | 16 | 512 KiB", "節點一樣大。省下的全在頭。"]
+          "evidence": [
+            "hlist_head / hlist_node | 8 | 16 | 512 KiB",
+            "節點一樣大。省下的全在頭。"
+          ]
         }
       ],
       "reteach": "想像一排信箱，每個信箱門上都掛兩塊牌子：一塊寫「第一封信在哪」，一塊寫「最後一封信在哪」。如果第二塊牌子幾乎沒有人看，就可以拆掉。空信箱的門上也掛著牌子，所以它也要算進去。信封本身沒有改。比喻到這裡為止：信箱的牌子不會影響信怎麼串起來，串列頭會。",
@@ -100,30 +138,32 @@
       "title": "讓刪除不必知道自己是不是第一個",
       "probe": {
         "id": "s2-probe",
-        "q": "只看順著 next 走的這條路。要讓後來的人走不到某個節點，你覺得非改不可的是哪個指標？",
+        "q": "回想上一節的兩個型別：頭裡有一格 `first`，節點裡有一格 `next`。這兩格分別放在不同的結構裡，它們存的東西一樣嗎？",
         "options": [
           {
-            "text": "被刪的節點自己的 next，清成 NULL",
+            "text": "不一樣，`first` 存的是頭自己的位址",
             "level": "misconception",
-            "reply": "想像有人正從前面走過來。被刪節點的 next 清掉了，他還會不會走到這個節點？"
+            "reply": "走訪要從頭走到第一個節點。如果 `first` 存的是頭自己的位址，要怎麼走過去？"
           },
           {
-            "text": "目前指著這個節點的那個指標",
+            "text": "一樣，都存節點的位址，型別也相同",
             "level": "solid",
-            "reply": "對，改了它，後來的人就不會走到這裡。往下讀時留意：節點要怎麼找到那個指標？"
+            "reply": "對。往下讀時想一下：兩格的型別相同，對要改寫它們的程式有什麼好處？"
           },
           {
-            "text": "後一個節點往回指的那個指標",
+            "text": "都存節點的位址，但指標型別不同",
             "level": "partial",
-            "reply": "它也要更新，不過順著 next 走的人不會用到它。再想一下，是誰把人帶到這個節點的？"
+            "reply": "存的東西說對了。型別的部分，回上一節看這兩格的宣告，星號前面寫的是什麼？"
           },
           {
             "text": "不確定",
             "level": "unsure",
-            "reply": "先畫三個節點排成一排，再把中間那個跳過去。看看你改了哪一支箭頭。"
+            "reply": "先回上一節看兩個型別的宣告。找到 `first` 和 `next` 這兩行，比一比前面寫的型別。"
           }
         ],
-        "evidence": ["解法：節點不記「前一個是誰」，改記「指向我的那個指標在哪裡」。"]
+        "evidence": [
+          "那個指標可能是頭的 first，也可能是前一個節點的 next。兩者型別相同，都是 struct hlist_node *。"
+        ]
       },
       "confirm": [
         {
@@ -151,7 +191,10 @@
               "why": "前面有星號，改的是 pprev 指到的那一格，不是 pprev 這個欄位。"
             }
           ],
-          "evidence": ["pprev 指的不是前一個節點，而是「存著我的位址」的那一格。A 的那一格是 head.first，B 的是 A 的 next。", "pprev 指到哪一格，就改哪一格。"]
+          "evidence": [
+            "pprev 指的不是前一個節點，而是「存著我的位址」的那一格。A 的那一格是 head.first，B 的是 A 的 next。",
+            "pprev 指到哪一格，就改哪一格。"
+          ]
         },
         {
           "id": "s2-c2",
@@ -178,7 +221,9 @@
               "why": "甲後面沒有節點，它的 next 是 NULL，沒有存著甲的位址。"
             }
           ],
-          "evidence": ["舊的第一個節點把 pprev 改指 n->next，新節點的 pprev 指向 head.first。"]
+          "evidence": [
+            "舊的第一個節點把 pprev 改指 n->next，新節點的 pprev 指向 head.first。"
+          ]
         }
       ],
       "reteach": "想像尋寶遊戲，每張紙條寫著下一站在哪裡。每一站都另外記一件事：「寫著我這一站的紙條，貼在哪裡」。要取消某一站，就走到那張紙條前，把內容改成再下一站。紙條貼在起點還是貼在別的站，做法都相同。比喻到這裡為止：改完紙條之後，下一站記的位置也要跟著更新。",
@@ -195,9 +240,9 @@
         "q": "hlist 的頭和節點是兩種型別。用巨集走訪一個 bucket 時，你覺得它怎麼知道已經走完了？",
         "options": [
           {
-            "text": "走回到串列頭就停，和 list_head 相同",
-            "level": "partial",
-            "reply": "list_head 確實是這樣停的。但這裡的頭只有 first，節點的 next 能不能指向頭？往下找停止條件。"
+            "text": "下一個是 NULL 就停",
+            "level": "solid",
+            "reply": "對，它不是一個環。往下讀時想一下：不接成環，會少掉哪些方便？"
           },
           {
             "text": "先讀頭裡記的節點數，數完就停",
@@ -205,9 +250,9 @@
             "reply": "回想第一節的 `struct hlist_head`，裡面有幾個欄位？有地方記數量嗎？"
           },
           {
-            "text": "下一個是 NULL 就停",
-            "level": "solid",
-            "reply": "對，它不是一個環。往下讀時想一下：不接成環，會少掉哪些方便？"
+            "text": "走回到串列頭就停，和 list_head 相同",
+            "level": "partial",
+            "reply": "list_head 確實是這樣停的。但這裡的頭只有 first，節點的 next 能不能指向頭？往下找停止條件。"
           },
           {
             "text": "不確定",
@@ -215,7 +260,9 @@
             "reply": "先想最後一個節點：它的後面沒有別的節點了，next 可以放什麼？"
           }
         ],
-        "evidence": ["走訪巨集的停止條件是 NULL，不像 list_head 走回頭。"]
+        "evidence": [
+          "走訪巨集的停止條件是 NULL，不像 list_head 走回頭。"
+        ]
       },
       "confirm": [
         {
@@ -243,7 +290,9 @@
               "why": "hlist 的頭沒有指向尾端的指標。每次要接在最後，都得先走完整條。"
             }
           ],
-          "evidence": ["找尾端 | O(1)：head->prev | 要走完整條"]
+          "evidence": [
+            "找尾端 | O(1)：head->prev | 要走完整條"
+          ]
         },
         {
           "id": "s3-c2",
@@ -270,7 +319,10 @@
               "why": "頭的 first 就指著它，讀一次就知道。"
             }
           ],
-          "evidence": ["找尾端 | O(1)：head->prev | 要走完整條", "插在開頭 | O(1) | O(1)"]
+          "evidence": [
+            "找尾端 | O(1)：head->prev | 要走完整條",
+            "插在開頭 | O(1) | O(1)"
+          ]
         }
       ],
       "reteach": "想像一條單行道，入口有路標，出口沒有。從入口進去很快，路上的車也能就地離開車隊。但從入口的路標，看不出車隊最後一輛在哪裡。要不要用這種路，先看你的工作會用到哪一頭。比喻到這裡為止：車隊會自己往前走，串列的節點不會。",
@@ -292,14 +344,14 @@
             "reply": "這樣能得到答案，但要知道是哪個 bucket，還要走一段。節點本身能不能提供線索？"
           },
           {
-            "text": "看節點自己的欄位留下什麼值",
-            "level": "solid",
-            "reply": "對，kernel 也是看節點的欄位。往下讀時留意：不同的刪除函式，留下的值相同嗎？"
-          },
-          {
             "text": "不用問，拿掉時節點就被釋放了",
             "level": "misconception",
             "reply": "拿掉節點只是改指標，物件的記憶體還在。往下看刪除函式做了哪些事，裡面有沒有釋放。"
+          },
+          {
+            "text": "看節點自己的欄位留下什麼值",
+            "level": "solid",
+            "reply": "對，kernel 也是看節點的欄位。往下讀時留意：不同的刪除函式，留下的值相同嗎？"
           },
           {
             "text": "不確定",
@@ -307,7 +359,9 @@
             "reply": "先想一下：節點在表上時，pprev 會指著某一格。拿掉以後，這個欄位可以放什麼？"
           }
         ],
-        "evidence": ["hlist_unhashed() 只看 pprev 是不是 NULL。"]
+        "evidence": [
+          "hlist_unhashed() 只看 pprev 是不是 NULL。"
+        ]
       },
       "confirm": [
         {
@@ -335,7 +389,10 @@
               "why": "`hlist_del()` 已經把前後的指標接好了。答錯的原因在這個節點自己的欄位。"
             }
           ],
-          "evidence": ["hlist_del | poison | poison | 回傳 false（誤以為還在）", "hlist_unhashed() 只看 pprev 是不是 NULL。"]
+          "evidence": [
+            "hlist_del | poison | poison | 回傳 false（誤以為還在）",
+            "hlist_unhashed() 只看 pprev 是不是 NULL。"
+          ]
         },
         {
           "id": "s4-c2",
@@ -362,7 +419,10 @@
               "why": "這個函式只有一個 if，沒有等待。條件不成立就直接返回。"
             }
           ],
-          "evidence": ["if (!hlist_unhashed(n)) {", "hlist_del_init | NULL | NULL | true"]
+          "evidence": [
+            "if (!hlist_unhashed(n)) {",
+            "hlist_del_init | NULL | NULL | true"
+          ]
         }
       ],
       "reteach": "想像飯店的房卡登記簿。櫃檯只看一件事：這位客人的房號欄是不是空白。有一種退房手續，是在房號欄畫上大叉。客人其實已經走了，但欄位不是空白，櫃檯就會說他還住著。所以要先知道刪除時留下什麼，再決定能不能這樣查。比喻到這裡為止：畫叉是為了讓誤用的人出錯，不是給櫃檯看的。",

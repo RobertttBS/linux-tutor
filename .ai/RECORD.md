@@ -39,6 +39,7 @@ Current blocking issue: 無
 - [ ] 全部頁面 1440、390 檢查；模擬學生試用；pm-review；PARITY 逐項驗收；完工前再看 Zephyr 有沒有新改動
 
 決定（都可以改）：
+- 探底題不可以重問小節標題、「目標」或頁首「先猜一題」已說出的結論；和「問題」那行重疊可以接受（頁面上探底題排在它前面）。2-1 s1、2-3 s3／s4、2-5 s3 因此保留。
 - 2026-12-26 使用者允許同時超過 5 個 subagent，數量由主 agent 管理；驗收一律開全新的 subagent。題庫一章一個出題者、一個全新審題者，換過題的再由另一個全新的重審。
 - 預設埠 4174。Zephyr 用 4173，同埠會連錯服務；CLI 另外檢查 `course`。要改就改 `tutor/lib/config.js`。
 - 動畫播放器加 `host.afApi` 和 `af-user` 事件（`tools/code-story/assets/anim-player.js`），家教不用模擬按鈕。
@@ -48,13 +49,15 @@ Current blocking issue: 無
 - 整體進度放 `codestory/index.html`，不放 README，因為 GitHub 的 README 不能跑 script。
 
 發現的教材問題（不改正文，只記錄）：
+- **1-1 第 5 節（少條件）**：「不一致時不當機，只是警告」只適用於 CPU 沒有 VHE、kernel 在 EL1。有 VHE 而各 CPU 進入層不一致時，照原始碼會 panic（`arch/arm64/kernel/cpufeature.c` 2481–2484、3595–3602；沒有實測）。
+- 1-4 第 1 節（可更精確）：沒有 read 函式時，`-EINVAL` 其實更早在 `FMODE_CAN_READ` 檢查就回傳（`fs/read_write.c:540`）。
 - 2-5 第 2 節（不是錯，不夠完整）：找空位只寫 `mas_empty_area()`，原始碼另有由高往低找的 `mas_empty_area_rev()`（`mm/vma.h:689`）。
 - **7-3 第 5 節「問題」（錯）**：寫「exec 剛丟掉整個位址空間」，選 CPU 時其實還沒丟。`fs/exec.c:1858` 先 `sched_exec()`，`:1865` 才 `exec_binprm()`。建議改「exec 即將丟掉」。改了要重審 7-3 s5-c1（`evidence` 引用這句）。
 - 5-1 第 4 節（容易誤解）：`current`「每次進 kernel 時放進去一次」，只有從 EL0 進來才寫 `SP_EL0`。
 - 25-6 第 3 節表格（可更精確）：等一週是重送或詢問的下限；加 `RESEND` 重寄是「a couple of weeks」後（`submitting-patches.rst` 374–378 行）。
 - **10-5 第 6 節〔1〕（少條件）**：「Tree SRCU 一開始沒有樹，爭用嚴重時才配置」只在 `nr_cpu_ids` 小於 `big_cpu_lim`（預設 128）時成立（`kernel/rcu/srcutree.c` 62–66、2463–2468）。
 - **19-1 第 4 節（錯）**：listener「上次在這個 CPU 收過的」分數較高，不成立。`tcp_v4_rcv()` 在 `TCP_LISTEN` 就先跳走，不會執行 `sk_incoming_cpu_update()`。建議改「用 `SO_INCOMING_CPU` 指定為這個 CPU 的」。
-- 19-1 第 3 節（未確認）：hash 秘密值看起來是第一次用到時產生，不是開機時（`net/ipv4/inet_hashtables.c:34`）。
+- **19-1 第 3 節（錯）**：「hash 加了開機時產生的秘密值」，其實第一次 listen 或 connect 才產生（`net/ipv4/inet_hashtables.c` 34–38、802、1278，`DO_ONCE_SLEEPABLE`）。
 - 8-2 第 5 節（可更精確）：100000 次一輪，從出現沒人認領的中斷後才開始數（`kernel/irq/spurious.c` 355–359）。
 - 11-5 第 6 節（錯，輕微）：「解釋了上一節的數字」應為第 2 節；節錄寫 `capacity = 26`、實測 28，差距來自進位到 kmalloc 大小（`mm/slub.c` 8039–8046），正文沒說。
 - **18-5 第 2 節表格（太絕對）**：「ethtool_ops 只持 instance lock」是預設；`op_needs_rtnl` 要求的操作和會改 features 的 ioctl 仍先拿 rtnl（`net/ethtool/ioctl.c` 3604–3641、`netdevices.rst` 375–382）。建議改「預設只持 instance lock」。
