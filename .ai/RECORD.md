@@ -172,6 +172,10 @@ Verification: 不適用。
   Outcome: Ch24 完成（審查 3 個 P1 已修）。已完成 Ch1–Ch25；Ch26 撰寫中。
   Verification: build.js、check.js 0 fail；verify/run.sh ch24-* ok。
 
+- Date: 2026-12-25
+  Outcome: Ch26 完成（審查 4 個 P1 已修）。26 章全部完成；跨章審查已做，Ch1–Ch8 修正已 commit。
+  Verification: Ch26 build.js、check.js 0 fail；verify/run.sh ch26-* ok。
+
 ## Constraints and conventions
 
 - Constraint: 原始碼樹只讀；push 或公開前先問使用者。
@@ -191,13 +195,9 @@ Verification: 不適用。
 
 ## Open TODOs
 
-- TODO: 第一輪 Ch1–Ch17（Ch2 先行），每章 code-story、CW、lab、審查。
+- TODO: 跨章審查的 Ch12、Ch14–Ch25 修正已交給補圖 session；它做完後確認已套用，特別是 `codestory/17-tracing-debug/ch06-lockdep-debug.js` 的「改順序後沒有 WARNING」（沒做過的實驗，必刪）。清單：`/private/tmp/claude-501/s/975753052523/scratchpad/cross-review.md`。
   Priority: 1
-  Next action: 同時 3 個章節 subagent（說明在 `tools/chapter-brief.md`），回來就驗收、審查、commit、派下一章。
-- TODO: 第二輪 Ch18–Ch26（大綱已寫進 `OUTLINE.md`，Ch18、Ch19 撰寫中）。
-  Priority: 2
-- TODO: 全部完成後做跨章審查（術語、互相引用、README 建議閱讀順序）。跨章修改分工（補圖 session 通知）：codestory/01–09 可改正文（不動圖的 `.fig` 資料與圖前後段落）；Ch10–Ch25 的意見整理成「檔案:行、原文、建議」傳給它代改；引用寫「ChN 第 M 回」；commit 用 `git commit -- <路徑>`。
-  Priority: 3
+
 - TODO: 全書補圖（Ch1–Ch26）。2026-12-25 09:45 起由「補圖 session」執行，其他 session 不要做這一項。
   Priority: 2
   範圍：補圖 session 改 `tools/code-story/`、`tools/shot*`，以及已 commit 章節（Ch1–Ch21）的 `codestory/`、`codeviz/`。Ch22 以後由撰寫 session 寫完並 commit 後才接手。
@@ -221,6 +221,6 @@ Verification: 不適用。
 ## Handoff summary
 
 Read first: `tools/chapter-brief.md`、各章 `codestory/*/progress.md`。
-Current priority: 第一輪各章。
+Current priority: 26 章都已完成（審查、P1 修完）。剩跨章修正與補圖 session 的工作。
 Do not repeat: 不要用 `~/Desktop/linux` 當原始碼；不要重寫 progress.md 標完成的回。
-Next action: 接續未完成的章。章節完成條件：SPEC §5，且經沒寫過它的 subagent 審查、P1 修完、README 有連結。
+Next action: 確認上面的 TODO。章節完成條件：SPEC §5，且經沒寫過它的 subagent 審查、P1 修完、README 有連結。
