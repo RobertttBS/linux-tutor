@@ -204,13 +204,430 @@ svg g.go{cursor:pointer}
   .hero h1{font-size:26px} .ix-hero h1{font-size:28px}
   .pn{grid-template-columns:1fr}
 }
-@media (max-width:640px){ .tbl th{min-width:4.5em} figure.fig .body{overflow-x:auto} figure.fig svg{width:auto;min-width:680px} }
+figure.fig .fx-swipe{display:none;font-size:13px;color:var(--mute)}
+@media (max-width:640px){ figure.fig .fx-swipe{display:inline} figure.fig{padding-left:8px;padding-right:8px} .tbl th{min-width:4.5em} figure.fig .body{overflow-x:auto} figure.fig svg{width:auto;min-width:680px} }
 @media print{ .top,nav.toc{display:none} .wrap{display:block} body{background:#fff} }
 @media (prefers-reduced-motion: reduce){
   html{scroll-behavior:auto}
   svg [data-ref]{transition:none}
 }
 /* anim / tree / timeline：播放器樣式只在用到的頁面內嵌，外觀沿用本頁的 token */
+/* anim-figure player styles. Host vars (--panel --ink --mute --line --accent --active --chg) win when defined. */
+:root {
+  --af-bg: #f6f7f9;
+  --af-panel: #ffffff;
+  --af-ink: #1c2330;
+  --af-mute: #545e6e;
+  --af-line: #dfe3ea;
+  --af-accent: #174699;
+  --af-accent-stroke: #2f6fdd;
+  --af-active: #fff3bf;
+  --af-chg: #8f6000;
+  --af-plain-fill: #f8f9fb;
+  --af-plain-stroke: #9aa4b4;
+  --af-accent-fill: #edf3fe;
+  --af-ok-fill: #ebf7ef;
+  --af-ok-stroke: #257a44;
+  --af-ok-ink: #196134;
+  --af-warn-fill: #fff7df;
+  --af-warn-stroke: #a06a00;
+  --af-warn-ink: #7a5200;
+  --af-red-fill: #c23030;
+  --af-red-stroke: #8e1f1f;
+  --af-red-ink: #ffffff;
+  --af-blk-fill: #2b3340;
+  --af-blk-stroke: #1c2330;
+  --af-blk-ink: #ffffff;
+  --af-mute-fill: #f1f3f6;
+  --af-mute-stroke: #7a8494;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --af-bg: #12151b;
+    --af-panel: #1b2029;
+    --af-ink: #e4e8ef;
+    --af-mute: #9aa7ba;
+    --af-line: #2c3441;
+    --af-accent: #a8c9ff;
+    --af-accent-stroke: #6ea3ff;
+    --af-active: #3d3510;
+    --af-chg: #e8b931;
+    --af-plain-fill: #232a35;
+    --af-plain-stroke: #586477;
+    --af-accent-fill: #1b2b4a;
+    --af-ok-fill: #173124;
+    --af-ok-stroke: #4ac97a;
+    --af-ok-ink: #8de0ad;
+    --af-warn-fill: #382c10;
+    --af-warn-stroke: #e0ac22;
+    --af-warn-ink: #f7d26a;
+    --af-red-fill: #b82d2d;
+    --af-red-stroke: #e57070;
+    --af-red-ink: #ffffff;
+    --af-blk-fill: #090c10;
+    --af-blk-stroke: #6e7b91;
+    --af-blk-ink: #f2f5fa;
+    --af-mute-fill: #1e242e;
+    --af-mute-stroke: #6c788b;
+  }
+}
+
+:root[data-theme="dark"] {
+  --af-bg: #12151b;
+  --af-panel: #1b2029;
+  --af-ink: #e4e8ef;
+  --af-mute: #9aa7ba;
+  --af-line: #2c3441;
+  --af-accent: #a8c9ff;
+  --af-accent-stroke: #6ea3ff;
+  --af-active: #3d3510;
+  --af-chg: #e8b931;
+  --af-plain-fill: #232a35;
+  --af-plain-stroke: #586477;
+  --af-accent-fill: #1b2b4a;
+  --af-ok-fill: #173124;
+  --af-ok-stroke: #4ac97a;
+  --af-ok-ink: #8de0ad;
+  --af-warn-fill: #382c10;
+  --af-warn-stroke: #e0ac22;
+  --af-warn-ink: #f7d26a;
+  --af-red-fill: #b82d2d;
+  --af-red-stroke: #e57070;
+  --af-red-ink: #ffffff;
+  --af-blk-fill: #090c10;
+  --af-blk-stroke: #6e7b91;
+  --af-blk-ink: #f2f5fa;
+  --af-mute-fill: #1e242e;
+  --af-mute-stroke: #6c788b;
+}
+
+.af-fig {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 16px;
+  background: var(--panel, var(--af-panel));
+  color: var(--ink, var(--af-ink));
+  border: 1px solid var(--line, var(--af-line));
+  border-radius: 10px;
+  font: 16px/1.6 system-ui, "PingFang TC", "Noto Sans TC", sans-serif;
+  overflow-x: hidden;
+}
+
+.af-fig:focus-visible {
+  outline: 2px solid var(--accent, var(--af-accent-stroke));
+  outline-offset: 2px;
+}
+
+.af-title {
+  margin: 0 0 10px;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.af-stage {
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.af-svg {
+  display: block;
+  margin: 0 auto;
+  width: 100%;
+  height: auto;
+  font-family: system-ui, "PingFang TC", "Noto Sans TC", sans-serif;
+}
+
+.af-legend {
+  margin: 8px 0 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--mute, var(--af-mute));
+}
+
+.af-code-wrap {
+  margin: 10px 0 0;
+  border: 1px solid var(--line, var(--af-line));
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.af-cite {
+  padding: 3px 10px;
+  font: 12px/1.4 ui-monospace, Menlo, Consolas, monospace;
+  color: var(--mute, var(--af-mute));
+  border-bottom: 1px solid var(--line, var(--af-line));
+  background: var(--af-plain-fill);
+}
+
+.af-code {
+  margin: 0;
+  padding: 4px 0;
+  font: 13px/1.65 ui-monospace, Menlo, Consolas, monospace;
+  overflow-x: auto;
+  max-width: 100%;
+}
+
+.af-line {
+  display: block;
+  width: max-content;
+  min-width: 100%;
+  box-sizing: border-box;
+  padding: 0 10px;
+  border-left: 3px solid transparent;
+  white-space: pre;
+}
+
+.af-line.af-on {
+  background: var(--active, var(--af-active));
+  border-left-color: var(--chg, var(--af-chg));
+  font-weight: 600;
+}
+
+.af-cap {
+  display: grid;
+  margin: 10px 0 8px;
+  line-height: 1.65;
+}
+
+.af-cap > span {
+  grid-area: 1 / 1;
+}
+
+.af-cap-sizer {
+  visibility: hidden;
+}
+
+.af-cap-live {
+  visibility: visible;
+}
+
+.af-ctrl {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.af-btn {
+  font: inherit;
+  font-size: 14px;
+  color: var(--ink, var(--af-ink));
+  background: transparent;
+  border: 1px solid var(--line, var(--af-line));
+  border-radius: 6px;
+  padding: 4px 14px;
+  cursor: pointer;
+}
+
+.af-btn:hover:not(:disabled) {
+  border-color: var(--mute, var(--af-mute));
+}
+
+.af-btn:focus-visible {
+  outline: 2px solid var(--accent, var(--af-accent-stroke));
+  outline-offset: 2px;
+}
+
+.af-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.af-count {
+  margin-left: 4px;
+  font-size: 14px;
+  color: var(--mute, var(--af-mute));
+  font-variant-numeric: tabular-nums;
+}
+
+/* SVG shapes and tones */
+.af-arr {
+  fill: var(--mute, var(--af-mute));
+}
+
+.af-arr-hot {
+  fill: var(--chg, var(--af-chg));
+}
+
+.af-edge line {
+  stroke: var(--mute, var(--af-mute));
+  stroke-width: 2;
+}
+
+.af-edge.af-dashed line {
+  stroke-dasharray: 6 4;
+}
+
+.af-edge.af-hot line {
+  stroke: var(--chg, var(--af-chg));
+  stroke-width: 4;
+}
+
+.af-edge-label {
+  font-size: 13px;
+  font-weight: 600;
+  fill: var(--ink, var(--af-ink));
+  paint-order: stroke fill;
+  stroke: var(--panel, var(--af-panel));
+  stroke-width: 5px;
+  stroke-linejoin: round;
+}
+
+.af-edge-label.af-hot {
+  font-weight: 700;
+}
+
+.af-body {
+  stroke-width: 2;
+}
+
+.af-label {
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.af-sub {
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.af-bar-label {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.af-free-text {
+  font-weight: 600;
+  fill: var(--ink, var(--af-ink));
+}
+
+.af-hot-ring {
+  fill: none;
+  stroke: var(--chg, var(--af-chg));
+  stroke-width: 2;
+  stroke-dasharray: 4 3;
+}
+
+.af-text-hot {
+  fill: var(--active, var(--af-active));
+  stroke: var(--chg, var(--af-chg));
+  stroke-width: 2;
+}
+
+.af-item.af-hot .af-body {
+  stroke: var(--chg, var(--af-chg));
+  stroke-width: 3.5;
+}
+
+.af-shape-vline .af-body {
+  stroke: var(--mute, var(--af-mute));
+  stroke-width: 2;
+  stroke-dasharray: 5 4;
+}
+
+.af-shape-vline.af-hot .af-body {
+  stroke: var(--chg, var(--af-chg));
+  stroke-width: 4;
+  stroke-dasharray: none;
+}
+
+/* Tones */
+.af-tone-plain .af-body {
+  fill: var(--af-plain-fill);
+  stroke: var(--af-plain-stroke);
+}
+.af-tone-plain .af-label,
+.af-tone-plain .af-sub,
+.af-tone-plain .af-bar-label {
+  fill: var(--ink, var(--af-ink));
+}
+
+.af-tone-accent .af-body {
+  fill: var(--af-accent-fill);
+  stroke: var(--af-accent-stroke);
+}
+.af-tone-accent .af-label,
+.af-tone-accent .af-sub,
+.af-tone-accent .af-bar-label {
+  fill: var(--af-accent);
+}
+
+.af-tone-ok .af-body {
+  fill: var(--af-ok-fill);
+  stroke: var(--af-ok-stroke);
+}
+.af-tone-ok .af-label,
+.af-tone-ok .af-sub,
+.af-tone-ok .af-bar-label {
+  fill: var(--af-ok-ink);
+}
+
+.af-tone-warn .af-body {
+  fill: var(--af-warn-fill);
+  stroke: var(--af-warn-stroke);
+}
+.af-tone-warn .af-label,
+.af-tone-warn .af-sub,
+.af-tone-warn .af-bar-label {
+  fill: var(--af-warn-ink);
+}
+
+.af-tone-red .af-body {
+  fill: var(--af-red-fill);
+  stroke: var(--af-red-stroke);
+}
+.af-tone-red .af-label,
+.af-tone-red .af-sub,
+.af-tone-red .af-bar-label {
+  fill: var(--af-red-ink);
+}
+
+.af-tone-black .af-body {
+  fill: var(--af-blk-fill);
+  stroke: var(--af-blk-stroke);
+}
+.af-tone-black .af-label,
+.af-tone-black .af-sub,
+.af-tone-black .af-bar-label {
+  fill: var(--af-blk-ink);
+}
+
+.af-tone-mute .af-body {
+  fill: var(--af-mute-fill);
+  stroke: var(--af-mute-stroke);
+  stroke-dasharray: 5 4;
+}
+.af-tone-mute .af-label,
+.af-tone-mute .af-sub,
+.af-tone-mute .af-bar-label {
+  fill: var(--mute, var(--af-mute));
+}
+
+/* 手機：長程式碼行自動換行，重點不會被切掉 */
+@media (max-width: 520px) {
+  .af-code {
+    font-size: 12px;
+  }
+  .af-line {
+    width: auto;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    padding-left: 26px;
+    text-indent: -16px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .af-fig, .af-fig * {
+    transition: none !important;
+    animation: none !important;
+  }
+}
 
 figure.fig .af-fig{max-width:none;overflow:visible;padding:0;border:0;background:none;--mute:var(--ink2);--chg:var(--need-ink)}
 figure.fig .af-svg{width:100%;overflow:visible}
@@ -223,9 +640,731 @@ figure.fig .af-next{border-color:var(--accent);color:var(--accent)}
 <body>
 <div class="top"><a id="home" href="index.html">⌂</a><span id="crumb"></span><span class="sp"></span><button id="theme" type="button" title="切換深淺色">◐</button></div>
 <div class="wrap" id="wrap"></div>
-<script></script>
+<script>/* 從 ~/.claude/skills/anim-figure 複製後修改；本專案以這份為準。
+   差異：mount(host, spec, {ref, onDraw}) 讓圖上的元素能跟正文互相點亮；沒有 steps 的 spec 畫成靜態圖，不顯示按鈕；
+   最後一步的播放鈕寫「重播」。
+   anim-figure player: classic script defining global AnimFigure = { mount }.
+   Also loadable in Node via require() for { stateAt, frameAt }. */
+(function (root) {
+  'use strict';
+
+  var SVG_NS = 'http://www.w3.org/2000/svg';
+  var TRANSITION_MS = 700;
+  // The line stops at the arrowhead's base, so a thick line never covers the tip.
+  var HEAD = 11, HEAD_HOT = 17, TIP_GAP = 2;
+  var figSeq = 0;
+
+  var SHAPE_DEFAULTS = {
+    circle: { r: 26, tone: 'plain' },
+    box: { w: 120, h: 44, tone: 'plain' },
+    tri: { w: 64, h: 54, tone: 'plain' },
+    bar: { w: 1, h: 24, tone: 'plain' },
+    vline: { h: 40, tone: 'plain' },
+    text: { size: 16, anchor: 'middle', tone: 'plain' },
+  };
+
+  function isWide(cp) {
+    return (
+      (cp >= 0x1100 && cp <= 0x115f) ||
+      (cp >= 0x2e80 && cp <= 0x303e) ||
+      (cp >= 0x3040 && cp <= 0xa4cf) ||
+      (cp >= 0xac00 && cp <= 0xd7a3) ||
+      (cp >= 0xf900 && cp <= 0xfaff) ||
+      (cp >= 0xfe10 && cp <= 0xfe6f) ||
+      (cp >= 0xff00 && cp <= 0xff60) ||
+      (cp >= 0xffe0 && cp <= 0xffe6) ||
+      (cp >= 0x20000 && cp <= 0x2fffd) ||
+      (cp >= 0x30000 && cp <= 0x3fffd)
+    );
+  }
+
+  function estTextWidth(text, size) {
+    var w = 0;
+    var s = String(text || '');
+    for (var i = 0; i < s.length; ) {
+      var cp = s.codePointAt(i);
+      w += isWide(cp) ? size : size * 0.58;
+      i += cp > 0xffff ? 2 : 1;
+    }
+    return w;
+  }
+
+  function clamp(v, lo, hi) {
+    return v < lo ? lo : v > hi ? hi : v;
+  }
+
+  function mix(a, b, k) {
+    return a + (b - a) * k;
+  }
+
+  function holdMs(say) {
+    return Math.max(1800, 90 * String(say || '').length);
+  }
+
+  function itemBox(it) {
+    var x = it.x, y = it.y;
+    if (it.shape === 'circle') {
+      var r = it.r;
+      return { x1: x - r, y1: y - r, x2: x + r, y2: y + r, cx: x, cy: y };
+    }
+    if (it.shape === 'box' || it.shape === 'tri') {
+      var hw = it.w / 2, hh = it.h / 2;
+      return { x1: x - hw, y1: y - hh, x2: x + hw, y2: y + hh, cx: x, cy: y };
+    }
+    if (it.shape === 'bar') {
+      var bh = it.h / 2;
+      return { x1: x, y1: y - bh, x2: x + it.w, y2: y + bh, cx: x + it.w / 2, cy: y };
+    }
+    if (it.shape === 'vline') {
+      var vh = it.h / 2;
+      return { x1: x, y1: y - vh, x2: x, y2: y + vh, cx: x, cy: y };
+    }
+    // text
+    var sz = it.size || 16;
+    var tw = estTextWidth(it.label, sz);
+    var anchor = it.anchor || 'middle';
+    var x1 = anchor === 'start' ? x : anchor === 'end' ? x - tw : x - tw / 2;
+    return {
+      x1: x1,
+      y1: y - sz * 0.5,
+      x2: x1 + tw,
+      y2: y + sz * 0.5,
+      cx: x1 + tw / 2,
+      cy: y,
+    };
+  }
+
+  // Ray from (cx, cy) along unit vector (dx, dy) against triangle edges.
+  function triBorder(it, dx, dy) {
+    var cx = it.x, cy = it.y, hw = it.w / 2, hh = it.h / 2;
+    var pts = [
+      [cx, cy - hh],
+      [cx + hw, cy + hh],
+      [cx - hw, cy + hh],
+    ];
+    var best = Infinity;
+    for (var i = 0; i < 3; i++) {
+      var p1 = pts[i], p2 = pts[(i + 1) % 3];
+      var sx = p2[0] - p1[0], sy = p2[1] - p1[1];
+      var denom = dx * sy - dy * sx;
+      if (Math.abs(denom) < 1e-9) continue;
+      var qx = p1[0] - cx, qy = p1[1] - cy;
+      var t = (qx * sy - qy * sx) / denom;
+      var u = (qx * dy - qy * dx) / denom;
+      if (t > 0 && u >= -1e-6 && u <= 1 + 1e-6 && t < best) best = t;
+    }
+    return isFinite(best) ? [cx + dx * best, cy + dy * best] : [cx, cy];
+  }
+
+  function boxBorder(b, dx, dy, pad) {
+    var hw = Math.max(0, (b.x2 - b.x1) / 2) + (pad || 0);
+    var hh = Math.max(0, (b.y2 - b.y1) / 2) + (pad || 0);
+    var tx = Math.abs(dx) > 1e-9 ? hw / Math.abs(dx) : Infinity;
+    var ty = Math.abs(dy) > 1e-9 ? hh / Math.abs(dy) : Infinity;
+    var t = Math.min(tx, ty);
+    if (!isFinite(t)) return [b.cx, b.cy];
+    return [b.cx + dx * t, b.cy + dy * t];
+  }
+
+  function borderPoint(it, dx, dy) {
+    if (it.shape === 'circle') {
+      return [it.x + dx * it.r, it.y + dy * it.r];
+    }
+    if (it.shape === 'tri') {
+      return triBorder(it, dx, dy);
+    }
+    var pad = it.shape === 'text' ? 2 : 0;
+    return boxBorder(itemBox(it), dx, dy, pad);
+  }
+
+  function stateAt(spec, stepIndex) {
+    var steps = spec.steps || [];
+    var idx = clamp(Math.floor(stepIndex), 0, Math.max(0, steps.length - 1));
+    var items = {};
+    var id;
+    for (id in spec.items) {
+      if (!Object.prototype.hasOwnProperty.call(spec.items, id)) continue;
+      var raw = spec.items[id];
+      var def = SHAPE_DEFAULTS[raw.shape] || {};
+      var it = {};
+      var k;
+      for (k in def) it[k] = def[k];
+      for (k in raw) {
+        if (Object.prototype.hasOwnProperty.call(raw, k)) it[k] = raw[k];
+      }
+      items[id] = it;
+    }
+
+    var hidden = Object.create(null);
+    if (Array.isArray(spec.hidden)) {
+      for (var h = 0; h < spec.hidden.length; h++) hidden[spec.hidden[h]] = true;
+    }
+
+    for (var s = 0; s <= idx; s++) {
+      var st = steps[s] || {};
+      if (st.set) {
+        for (id in st.set) {
+          if (!Object.prototype.hasOwnProperty.call(st.set, id) || !items[id]) continue;
+          var patch = st.set[id];
+          for (var p in patch) {
+            if (Object.prototype.hasOwnProperty.call(patch, p)) items[id][p] = patch[p];
+          }
+        }
+      }
+      if (Array.isArray(st.show)) {
+        for (var si = 0; si < st.show.length; si++) delete hidden[st.show[si]];
+      }
+      if (Array.isArray(st.hide)) {
+        for (var hi = 0; hi < st.hide.length; hi++) hidden[st.hide[hi]] = true;
+      }
+    }
+
+    for (id in items) items[id].visible = !hidden[id];
+
+    var edges = {};
+    if (spec.edges) {
+      for (id in spec.edges) {
+        if (!Object.prototype.hasOwnProperty.call(spec.edges, id)) continue;
+        var e = spec.edges[id];
+        var fromIt = items[e.from];
+        var toIt = items[e.to];
+        edges[id] = {
+          from: e.from,
+          to: e.to,
+          label: e.label,
+          dashed: !!e.dashed,
+          visible: !hidden[id] && !!(fromIt && fromIt.visible) && !!(toIt && toIt.visible),
+        };
+      }
+    }
+
+    var curStep = steps[idx] || {};
+    var hot = Array.isArray(curStep.hot) ? curStep.hot.slice() : [];
+    return {
+      step: idx,
+      say: curStep.say || '',
+      line: typeof curStep.line === 'number' ? curStep.line : null,
+      hot: hot,
+      items: items,
+      edges: edges,
+    };
+  }
+
+  var NUM_FIELDS = { x: 1, y: 1, w: 1, h: 1, r: 1, size: 1 };
+
+  function frameAt(spec, t) {
+    var steps = spec.steps || [];
+    var last = Math.max(0, steps.length - 1);
+    var ct = clamp(t, 0, last);
+    var i = Math.floor(ct);
+    var j = Math.min(i + 1, last);
+    var q = ct - i;
+    var k = q * q * (3 - 2 * q); // smoothstep
+
+    var a = stateAt(spec, i);
+    var b = stateAt(spec, j);
+    var cur = k < 0.5 ? a : b;
+    var hotSet = Object.create(null);
+    for (var hi = 0; hi < cur.hot.length; hi++) hotSet[cur.hot[hi]] = true;
+
+    var items = {};
+    var id;
+    for (id in a.items) {
+      var ai = a.items[id], bi = b.items[id], ci = k < 0.5 ? ai : bi;
+      var out = {};
+      var key;
+      for (key in ci) {
+        if (key === 'visible') continue;
+        if (NUM_FIELDS[key] && typeof ai[key] === 'number' && typeof bi[key] === 'number') {
+          out[key] = mix(ai[key], bi[key], k);
+        } else {
+          out[key] = ci[key];
+        }
+      }
+      out.opacity = mix(ai.visible ? 1 : 0, bi.visible ? 1 : 0, k);
+      out.visible = out.opacity > 0;
+      out.hot = !!hotSet[id];
+      items[id] = out;
+    }
+
+    var edges = {};
+    for (id in a.edges) {
+      var ae = a.edges[id], be = b.edges[id];
+      var op = mix(ae.visible ? 1 : 0, be.visible ? 1 : 0, k);
+      edges[id] = {
+        from: ae.from,
+        to: ae.to,
+        label: ae.label,
+        dashed: ae.dashed,
+        opacity: op,
+        visible: op > 0,
+        hot: !!hotSet[id],
+      };
+    }
+
+    return {
+      t: ct,
+      k: k,
+      step: cur.step,
+      say: cur.say,
+      line: cur.line,
+      hot: cur.hot,
+      items: items,
+      edges: edges,
+    };
+  }
+
+  function svgEl(tag, attrs, text) {
+    var node = document.createElementNS(SVG_NS, tag);
+    if (attrs) {
+      for (var k in attrs) {
+        if (attrs[k] !== undefined && attrs[k] !== null) {
+          node.setAttribute(k, String(attrs[k]));
+        }
+      }
+    }
+    if (text !== undefined && text !== null) node.textContent = String(text);
+    return node;
+  }
+
+  function htmlEl(tag, cls, text) {
+    var node = document.createElement(tag);
+    if (cls) node.className = cls;
+    if (text !== undefined && text !== null) node.textContent = String(text);
+    return node;
+  }
+
+  // 箭頭兩端與標籤中心。標籤離線的距離看方向：水平線留半個字高，垂直線留半個字寬。
+  function edgeGeom(edge, items) {
+    if (!edge.visible) return null;
+    var fIt = items[edge.from], tIt = items[edge.to];
+    if (!fIt || !tIt) return null;
+    var fb = itemBox(fIt), tb = itemBox(tIt);
+    var vx = tb.cx - fb.cx, vy = tb.cy - fb.cy;
+    var dist = Math.hypot(vx, vy);
+    if (dist < 1e-3) return null;
+    var dx = vx / dist, dy = vy / dist;
+    var p1 = borderPoint(fIt, dx, dy);
+    var p2 = borderPoint(tIt, -dx, -dy);
+    var back = (edge.hot ? HEAD_HOT : HEAD) + TIP_GAP;
+    var ex = p2[0] - dx * back;
+    var ey = p2[1] - dy * back;
+    if ((ex - p1[0]) * dx + (ey - p1[1]) * dy < 2) {
+      ex = p2[0];
+      ey = p2[1];
+    }
+    var nx = -dy, ny = dx;
+    if (ny > 0.1 || (Math.abs(ny) <= 0.1 && nx < 0)) {
+      nx = -nx;
+      ny = -ny;
+    }
+    var off = Math.abs(ny) * 12 + Math.abs(nx) * (estTextWidth(edge.label, 13) / 2 + 6);
+    return { p1: p1, ex: ex, ey: ey, lx: (p1[0] + ex) / 2 + nx * off, ly: (p1[1] + ey) / 2 + ny * off };
+  }
+
+  function renderEdge(edge, items, uid) {
+    var m = edgeGeom(edge, items);
+    if (!m) return null;
+    var p1 = m.p1, ex = m.ex, ey = m.ey;
+    var g = svgEl('g', {
+      class: 'af-edge' + (edge.hot ? ' af-hot' : '') + (edge.dashed ? ' af-dashed' : ''),
+      opacity: edge.opacity < 1 ? edge.opacity.toFixed(3) : undefined,
+    });
+    var markerId = uid + (edge.hot ? '-arr-hot' : '-arr');
+    g.appendChild(svgEl('line', {
+      x1: p1[0].toFixed(2),
+      y1: p1[1].toFixed(2),
+      x2: ex.toFixed(2),
+      y2: ey.toFixed(2),
+      'marker-end': 'url(#' + markerId + ')',
+    }));
+    if (edge.label) {
+      g.appendChild(svgEl('text', {
+        class: 'af-edge-label' + (edge.hot ? ' af-hot' : ''),
+        x: m.lx.toFixed(2),
+        y: m.ly.toFixed(2),
+        'text-anchor': 'middle',
+        'dominant-baseline': 'central',
+      }, edge.label));
+    }
+    return g;
+  }
+
+  function triPoints(x, y, hw, hh) {
+    return (
+      x.toFixed(2) + ',' + (y - hh).toFixed(2) + ' ' +
+      (x + hw).toFixed(2) + ',' + (y + hh).toFixed(2) + ' ' +
+      (x - hw).toFixed(2) + ',' + (y + hh).toFixed(2)
+    );
+  }
+
+  function renderItem(it) {
+    if (!it.visible) return null;
+    var tone = it.tone || 'plain';
+    var cls = 'af-item af-shape-' + it.shape + ' af-tone-' + tone + (it.hot ? ' af-hot' : '');
+    var g = svgEl('g', {
+      class: cls,
+      opacity: it.opacity < 1 ? it.opacity.toFixed(3) : undefined,
+    });
+    var x = it.x, y = it.y;
+
+    if (it.shape === 'circle') {
+      var r = it.r;
+      if (it.hot) {
+        g.appendChild(svgEl('circle', { class: 'af-hot-ring', cx: x, cy: y, r: r + 5 }));
+      }
+      g.appendChild(svgEl('circle', { class: 'af-body', cx: x, cy: y, r: r }));
+      if (it.label) {
+        g.appendChild(svgEl('text', {
+          class: 'af-label', x: x, y: it.sub ? y - 7 : y,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.label));
+      }
+      if (it.sub) {
+        g.appendChild(svgEl('text', {
+          class: 'af-sub', x: x, y: y + 10,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.sub));
+      }
+    } else if (it.shape === 'box') {
+      var hw = it.w / 2, hh = it.h / 2;
+      if (it.hot) {
+        g.appendChild(svgEl('rect', {
+          class: 'af-hot-ring', x: x - hw - 4.5, y: y - hh - 4.5,
+          width: it.w + 9, height: it.h + 9, rx: 10,
+        }));
+      }
+      g.appendChild(svgEl('rect', {
+        class: 'af-body', x: x - hw, y: y - hh, width: it.w, height: it.h, rx: 7,
+      }));
+      if (it.label) {
+        g.appendChild(svgEl('text', {
+          class: 'af-label', x: x, y: it.sub ? y - 9 : y,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.label));
+      }
+      if (it.sub) {
+        g.appendChild(svgEl('text', {
+          class: 'af-sub', x: x, y: y + 11,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.sub));
+      }
+    } else if (it.shape === 'tri') {
+      var thw = it.w / 2, thh = it.h / 2;
+      if (it.hot) {
+        g.appendChild(svgEl('polygon', {
+          class: 'af-hot-ring',
+          points: triPoints(x, y, thw + 6, thh + 6),
+        }));
+      }
+      g.appendChild(svgEl('polygon', {
+        class: 'af-body', points: triPoints(x, y, thw, thh),
+      }));
+      if (it.label) {
+        g.appendChild(svgEl('text', {
+          class: 'af-label', x: x, y: y + it.h * 0.16,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.label));
+      }
+    } else if (it.shape === 'bar') {
+      var bh = it.h / 2;
+      if (it.hot) {
+        g.appendChild(svgEl('rect', {
+          class: 'af-hot-ring', x: x - 3.5, y: y - bh - 3.5,
+          width: it.w + 7, height: it.h + 7, rx: 7,
+        }));
+      }
+      g.appendChild(svgEl('rect', {
+        class: 'af-body', x: x, y: y - bh, width: it.w, height: it.h, rx: 4,
+      }));
+      if (it.label) {
+        g.appendChild(svgEl('text', {
+          class: 'af-bar-label', x: x + it.w / 2, y: y,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.label));
+      }
+    } else if (it.shape === 'vline') {
+      var vh = it.h / 2;
+      g.appendChild(svgEl('line', {
+        class: 'af-body', x1: x, y1: y - vh, x2: x, y2: y + vh,
+      }));
+      if (it.label) {
+        g.appendChild(svgEl('text', {
+          class: 'af-sub', x: x, y: y - vh - 10,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.label));
+      }
+    } else if (it.shape === 'text') {
+      var sz = it.size || 16;
+      if (it.hot) {
+        var b = itemBox(it);
+        g.appendChild(svgEl('rect', {
+          class: 'af-text-hot',
+          x: b.x1 - 6, y: b.y1 - 4,
+          width: (b.x2 - b.x1) + 12, height: (b.y2 - b.y1) + 8, rx: 5,
+        }));
+      }
+      g.appendChild(svgEl('text', {
+        class: 'af-free-text',
+        x: x, y: y,
+        'font-size': sz,
+        'text-anchor': it.anchor || 'middle',
+        'dominant-baseline': 'central',
+      }, it.label || ''));
+    }
+    return g;
+  }
+
+  function mount(host, spec, opt) {
+    opt = opt || {};
+    var isStatic = !spec.steps;
+    if (isStatic) spec = Object.assign({}, spec, { steps: [{ say: '', hot: spec.hot || [] }] });
+    var uid = 'af-' + (++figSeq);
+    var steps = spec.steps || [];
+    var last = Math.max(0, steps.length - 1);
+    var still = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    host.classList.add('af-fig');
+    if (!isStatic) host.setAttribute('tabindex', '0');
+    host.setAttribute('role', 'region');
+    host.setAttribute('aria-label', spec.title || spec.alt || '');
+    host.replaceChildren();
+
+    if (spec.title) {
+      host.appendChild(htmlEl('h2', 'af-title', spec.title));
+    }
+
+    var stage = htmlEl('div', 'af-stage');
+    var svg = svgEl('svg', {
+      class: 'af-svg',
+      viewBox: '-6 -6 ' + (spec.width + 12) + ' ' + (spec.height + 12),   // 留 6 給靠邊物件的強調外框
+      role: 'img',
+      'aria-label': spec.alt || '',
+    });
+    svg.style.minWidth = (spec.width * 0.8) + 'px';
+    svg.style.maxWidth = (spec.width * 1.4) + 'px';
+
+    var defs = svgEl('defs');
+    function makeMarker(id, cls, size) {
+      var m = svgEl('marker', {
+        id: id,
+        viewBox: '0 0 10 10',
+        refX: '0',
+        refY: '5',
+        markerWidth: size,
+        markerHeight: size,
+        markerUnits: 'userSpaceOnUse',
+        orient: 'auto',
+      });
+      m.appendChild(svgEl('path', { d: 'M0 1 L10 5 L0 9 Z', class: cls }));
+      return m;
+    }
+    defs.appendChild(makeMarker(uid + '-arr', 'af-arr', HEAD));
+    defs.appendChild(makeMarker(uid + '-arr-hot', 'af-arr-hot', HEAD_HOT));
+    svg.appendChild(defs);
+
+    var scene = svgEl('g', { class: 'af-scene' });
+    svg.appendChild(scene);
+    stage.appendChild(svg);
+    host.appendChild(stage);
+
+    if (spec.legend) {
+      host.appendChild(htmlEl('p', 'af-legend', spec.legend));
+    }
+
+    var lineEls = [];
+    if (spec.code && Array.isArray(spec.code.lines) && spec.code.lines.length) {
+      var codeWrap = htmlEl('div', 'af-code-wrap');
+      if (spec.code.cite) {
+        codeWrap.appendChild(htmlEl('div', 'af-cite', spec.code.cite));
+      }
+      var pre = htmlEl('pre', 'af-code');
+      for (var li = 0; li < spec.code.lines.length; li++) {
+        var ln = htmlEl('span', 'af-line', (spec.code.lines[li] || ' ').replace(/([^\t]*)\t/g, function (m, a) { return a + '        '.slice(a.length % 8); }));
+        lineEls.push(ln);
+        pre.appendChild(ln);
+      }
+      codeWrap.appendChild(pre);
+      host.appendChild(codeWrap);
+    }
+
+    // Reserve height for longest caption using stacked CSS grid cells.
+    var cap = htmlEl('div', 'af-cap');
+    for (var ci = 0; ci < steps.length; ci++) {
+      var sizer = htmlEl('span', 'af-cap-sizer', steps[ci].say || '');
+      sizer.setAttribute('aria-hidden', 'true');
+      cap.appendChild(sizer);
+    }
+    var capLive = htmlEl('span', 'af-cap-live', '');
+    capLive.setAttribute('aria-live', 'polite');
+    cap.appendChild(capLive);
+    if (!isStatic) host.appendChild(cap);
+
+    var ctrl = htmlEl('div', 'af-ctrl');
+    var prevBtn = htmlEl('button', 'af-btn af-prev', '上一步');
+    prevBtn.type = 'button';
+    var nextBtn = htmlEl('button', 'af-btn af-next', '下一步');
+    nextBtn.type = 'button';
+    var playBtn = htmlEl('button', 'af-btn af-play', '播放');
+    playBtn.type = 'button';
+    var countEl = htmlEl('span', 'af-count', '1 / ' + steps.length);
+    ctrl.appendChild(prevBtn);
+    ctrl.appendChild(nextBtn);
+    ctrl.appendChild(playBtn);
+    ctrl.appendChild(countEl);
+    if (!isStatic) host.appendChild(ctrl);
+
+    var at = 0;
+    var curT = 0;
+    var run = 0;
+    var rafId = 0;
+    var timer = 0;
+    var playing = false;
+
+    function draw(t) {
+      var fr = frameAt(spec, t);
+      curT = fr.t;
+      var nodes = [];
+      var id, node;
+      function addItem(k) {
+        var n = renderItem(fr.items[k]);
+        if (n) { if (opt.ref) n.setAttribute('data-ref', opt.ref + k); nodes.push(n); }
+      }
+      // 沒有 label 的 box 是外框：最先畫，箭頭才不會被它蓋住。其餘物件畫在箭頭上面，蓋住接點。
+      function isFrame(it) { return it.shape === 'box' && !it.label; }
+      for (id in fr.items) if (isFrame(fr.items[id])) addItem(id);
+      for (id in fr.edges) {
+        node = renderEdge(fr.edges[id], fr.items, uid);
+        if (node) { if (opt.ref) node.setAttribute('data-ref', opt.ref + id); nodes.push(node); }
+      }
+      for (id in fr.items) if (!isFrame(fr.items[id])) addItem(id);
+      scene.replaceChildren.apply(scene, nodes);
+
+      for (var m = 0; m < lineEls.length; m++) {
+        lineEls[m].classList.toggle('af-on', fr.line === m);
+      }
+      if (capLive.textContent !== fr.say) capLive.textContent = fr.say;
+      countEl.textContent = (fr.step + 1) + ' / ' + steps.length;
+      prevBtn.disabled = fr.step <= 0;
+      nextBtn.disabled = fr.step >= last;
+      if (!playing) playBtn.textContent = fr.step >= last ? '重播' : '播放';
+      if (opt.onDraw) opt.onDraw();
+    }
+
+    function cancelAnim() {
+      run++;
+      if (rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+    }
+
+    function stop() {
+      playing = false;
+      if (timer) {
+        clearTimeout(timer);
+        timer = 0;
+      }
+      playBtn.textContent = at >= last ? '重播' : '播放';
+    }
+
+    function go(to, onDone) {
+      var target = clamp(to, 0, last);
+      var from = curT;
+      cancelAnim();
+      var myRun = run;
+      at = target;
+      if (still || target < from || target === from) {
+        draw(target);
+        if (onDone) onDone();
+        return;
+      }
+      var t0 = performance.now();
+      function tick(now) {
+        if (myRun !== run) return;
+        var p = clamp((now - t0) / TRANSITION_MS, 0, 1);
+        draw(p < 1 ? mix(from, target, p) : target);
+        if (p < 1) {
+          rafId = requestAnimationFrame(tick);
+        } else {
+          rafId = 0;
+          if (onDone) onDone();
+        }
+      }
+      rafId = requestAnimationFrame(tick);
+    }
+
+    function scheduleNext() {
+      if (!playing) return;
+      if (at >= last) {
+        stop();
+        return;
+      }
+      timer = setTimeout(function () {
+        timer = 0;
+        if (!playing) return;
+        go(at + 1, scheduleNext);
+      }, holdMs(steps[at].say));
+    }
+
+    prevBtn.addEventListener('click', function () {
+      stop();
+      go(Math.max(0, at - 1));
+    });
+    nextBtn.addEventListener('click', function () {
+      stop();
+      go(Math.min(last, at + 1));
+    });
+    playBtn.addEventListener('click', function () {
+      if (playing) {
+        stop();
+        return;
+      }
+      playing = true;
+      playBtn.textContent = '暫停';
+      if (at >= last) {
+        go(0, scheduleNext);
+      } else {
+        go(at + 1, scheduleNext);
+      }
+    });
+    host.addEventListener('keydown', function (e) {
+      if (e.altKey || e.ctrlKey || e.metaKey) return;
+      if (!host.contains(document.activeElement)) return;
+      if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        stop();
+        go(Math.max(0, at - 1));
+      } else if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        stop();
+        go(Math.min(last, at + 1));
+      }
+    });
+
+    draw(0);
+
+    return {
+      seek: function (t) {
+        stop();
+        cancelAnim();
+        var ct = clamp(Number(t) || 0, 0, last);
+        at = Math.round(ct);
+        draw(ct);
+      },
+      steps: steps.length,
+    };
+  }
+
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = { stateAt: stateAt, frameAt: frameAt, estTextWidth: estTextWidth, itemBox: itemBox, edgeGeom: edgeGeom, mount: mount };
+  } else {
+    root.AnimFigure = { mount: mount };
+  }
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+</script>
 <script>
-const D = {"v":1,"kind":"chapter","nav":{"prev":{"title":"Ch2 kernel 的資料結構","href":"../02-data-structures/index.html"},"next":{"title":"Ch4 process 與 thread","href":"../04-process/index.html"},"viz":[{"title":"Ch3 開機：有哪些角色","href":"../../codeviz/03-boot/intro.html"},{"title":"Ch3 開機總覽：從 primary_entry 到 /init","href":"../../codeviz/03-boot/overview.html"}]},"lab":null,"series":{"title":"Ch3 開機","subtitle":"從一顆 MMU 關著的 CPU，到第一個 user process","count":5},"n":1,"title":"接手一顆什麼都沒開的 CPU","predict":{"q":"bootloader 把 FDT 的位址放在 x0。第一段組語馬上要呼叫別的函式，x0 會被蓋掉。這時沒有可用的 stack。要把它存在哪裡？","a":"搬到一個 callee-saved 暫存器。kernel 用 x21。呼叫慣例保證被呼叫的函式不會弄壞它。"},"goal":"讓開機 CPU 進到 kernel 能掌握的狀態，而且不弄丟 bootloader 交來的 FDT 位址。","done":"你能說出 bootloader 必須保證什麼，以及跳到開 MMU 之前，三個暫存器各存了什麼。","question":null,"recall":null,"next":"table 和暫存器都好了。下一回打開 MMU，然後面對一個問題：kernel 是照高位址連結的，現在卻在低位址執行。","verify":"\u003cp>\u003ccode>tools/vm.sh\u003c/code> 掛好後跑 \u003ccode>verify/run.sh ch03-mmu-b1\u003c/code>。前三行對應本回：\u003c/p>\u003cpre>ch03 image@0x40200000 magic=0x644d5241 x0=0x48200000 x1=0 x2=0 x3=0\nch03 *(x0)=0xedfe0dd0 EL=1 DAIF=0xf SCTLR_EL1=0xc50838\nch03 __primary_switch: x19=0 x20=0xe11 x21=0x48200000 SCTLR.M=0 ...\u003c/pre>\u003cp>第 1、2 行是 bootloader 守約定的證據：\u003ccode>DAIF=0xf\u003c/code>（四種中斷都遮住）、\u003ccode>SCTLR_EL1\u003c/code> 最低位是 0（MMU 關）。第 3 行：FDT 位址還在 \u003ccode>x21\u003c/code>，MMU 尚未打開。GDB 在 MMU 關閉時看到的位址就是實體位址，所以斷點要用「符號 − \u003ccode>_text\u003c/code> + 0x40200000」。\u003c/p>","verifyFig":null,"sections":[{"title":"讓任何 bootloader 不懂 kernel 也能跳進來","goal":"bootloader 只照一份固定的約定做事，就能把控制權交給任何版本的 arm64 kernel。","problem":"課本寫「bootloader 把 kernel 載入記憶體，然後跳過去」。可是跳到哪個位址？CPU 要在什麼狀態？kernel 怎麼知道這台機器有多少 RAM、有哪些裝置？這些都要講好，否則換一個 bootloader 就開不了機。","lead":null,"blocks":[{"type":"p","html":"約定寫在 \u003ccode>booting.rst\u003c/code>。進入 kernel 時，主要條件是：\u003cb>MMU 關閉\u003c/b>、所有中斷遮住（\u003ccode>PSTATE.DAIF\u003c/code>）、CPU 在 EL2 或非安全的 EL1、\u003ccode>x0\u003c/code> 放 device tree（FDT，一份描述硬體的資料）的實體位址、\u003ccode>x1\u003c/code> 到 \u003ccode>x3\u003c/code> 是 0。另外，映像那段記憶體的 data cache 要已經寫回到 PoC（所有觀察者看到同一份的那一層）。","cite":[{"file":"Documentation/arch/arm64/booting.rst","abs":"/Volumes/LinuxSrc/linux/Documentation/arch/arm64/booting.rst","has":"x0 = physical address of device tree blob (dtb) in system RAM.","line":165,"approx":null},{"file":"Documentation/arch/arm64/booting.rst","abs":"/Volumes/LinuxSrc/linux/Documentation/arch/arm64/booting.rst","has":"The MMU must be off.","line":179,"approx":null},{"file":"Documentation/arch/arm64/booting.rst","abs":"/Volumes/LinuxSrc/linux/Documentation/arch/arm64/booting.rst","has":"cleaned to the PoC.","line":185,"approx":null}]},{"type":"p","html":"映像本身的開頭是 64 位元組的 header。它同時是資料和程式：前兩個字是指令，後面是 bootloader 要讀的欄位。"},{"type":"code","file":"arch/arm64/kernel/head.S","abs":"/Volumes/LinuxSrc/linux/arch/arm64/kernel/head.S","title":"head.S 的 Image header","start":57,"end":70,"lines":[{"n":57,"t":"    __HEAD","off":false},{"n":58,"t":"    /*","off":false},{"n":59,"t":"     * DO NOT MODIFY. Image header expected by Linux boot-loaders.","off":false},{"n":60,"t":"     */","off":false},{"n":61,"t":"    efi_signature_nop            // special NOP to identity as PE/COFF executable","off":false,"k":"nop","refs":["h-code0"],"state":null},{"n":62,"t":"    b    primary_entry            // branch to kernel start, magic","off":false,"k":"br","refs":["h-code1"],"state":null},{"n":63,"t":"    .quad    0                // Image load offset from start of RAM, little-endian","off":false},{"n":64,"t":"    le64sym    _kernel_size_le            // Effective size of kernel image, little-endian","off":false,"k":"size","refs":["h-size"],"state":null},{"n":65,"t":"    le64sym    _kernel_flags_le        // Informative flags, little-endian","off":false},{"n":66,"t":"    .quad    0                // reserved","off":false},{"n":67,"t":"    .quad    0                // reserved","off":false},{"n":68,"t":"    .quad    0                // reserved","off":false},{"n":69,"t":"    .ascii    ARM64_IMAGE_MAGIC        // Magic number","off":false,"k":"magic","refs":["h-magic"],"state":null},{"n":70,"t":"    .long    .Lpe_header_offset        // Offset to the PE header.","off":false}],"focus":{"nop":61,"br":62,"size":64,"magic":69},"note":"\u003ccode>.quad\u003c/code> 是組譯器指令，不是 CPU 指令：在這個位置放一個 64 位元的值。"},{"type":"fig","fig":{"type":"struct","id":"hdr","name":"Image header（64 bytes）","fields":[{"id":"h-code0","name":"code0","type":"u32","note":"一條看起來像 nop 的指令，位元組剛好是 \"MZ\"，讓 EFI 認得"},{"id":"h-code1","name":"code1","type":"u32","note":"b primary_entry：真正的進入點","cls":"hot"},{"id":"h-off","name":"text_offset","type":"u64","val":"0"},{"id":"h-size","name":"image_size","type":"u64","note":"包含 BSS 的大小，bootloader 要空出這麼多"},{"id":"h-flags","name":"flags","type":"u64","note":"endian、page size、擺放限制"},{"gap":"res2–res4"},{"id":"h-magic","name":"magic","type":"u32","val":"\"ARM\\x64\"","note":"bootloader 用它確認這是 arm64 Image"}]}},{"type":"aside","kind":"deep","html":"\u003cp>\u003ccode>booting.rst\u003c/code> 說 kernel 沒有自解壓程式。用 \u003ccode>Image.gz\u003c/code> 時，解壓是 bootloader 的工作。QEMU 的 \u003ccode>-kernel\u003c/code> 就扮演 bootloader：它把 Image 放進 RAM、產生 device tree、設好 \u003ccode>x0\u003c/code>。\u003c/p>","limit":null,"title":null},{"type":"conclude","html":"\u003cb>手法：跨元件的交棒用一份固定格式的 header 加一份暫存器約定\u003c/b>，兩邊可以各自改版。","proof":"GDB 停在 \u003ccode>0x40200000\u003c/code>：偏移 \u003ccode>0x38\u003c/code> 是 \u003ccode>0x644d5241\u003c/code>；\u003ccode>x0=0x48200000\u003c/code>，那裡前 4 位元組是 FDT 的 magic（以 little endian 讀成 \u003ccode>0xedfe0dd0\u003c/code>）；\u003ccode>x1\u003c/code>–\u003ccode>x3\u003c/code> 是 0。"}]},{"title":"趁交棒狀態還在，先把它記下來","goal":"bootloader 交來的值和當時的 MMU 狀態，之後任何時候都查得到。","problem":"暫存器很快就會被蓋掉。此時沒有設定好的 stack，不能照一般方式呼叫 C 函式。bootloader 也可能沒守約定（例如 MMU 開著），kernel 要先知道，才能決定怎麼清 cache。","lead":null,"blocks":[{"type":"p","html":"進入點一開始只做兩個呼叫：記 MMU 狀態、保存參數。"},{"type":"code","file":"arch/arm64/kernel/head.S","abs":"/Volumes/LinuxSrc/linux/arch/arm64/kernel/head.S","title":"SYM_CODE_START(primary_entry)","start":85,"end":131,"lines":[{"n":85,"t":"SYM_CODE_START(primary_entry)","off":false},{"n":86,"t":"    bl    record_mmu_state","off":false,"k":"m","refs":[],"state":null},{"n":87,"t":"    bl    preserve_boot_args","off":false,"k":"a","refs":[],"state":null},{"n":88,"t":"","off":false},{"n":89,"t":"    adrp    x1, early_init_stack","off":false,"k":"sp","refs":[],"state":null},{"n":90,"t":"    mov    sp, x1","off":false},{"n":91,"t":"    mov    x29, xzr","off":false},{"n":92,"t":"    adrp    x0, __pi_init_idmap_pg_dir","off":false},{"n":93,"t":"    mov    x1, xzr","off":false},{"n":94,"t":"    bl    __pi_create_init_idmap","off":false}],"focus":{"m":86,"a":87,"sp":89},"note":"\u003ccode>adrp\u003c/code> 用目前的 PC 加偏移算出位址。所以 kernel 被放在哪個實體位址，算出來的就是哪個位址。"},{"type":"p","html":"\u003ccode>bl\u003c/code> 是「呼叫並把返回位址放在 \u003ccode>x30\u003c/code>」，不需要 stack。這幾個小函式只用暫存器。"},{"type":"code","file":"arch/arm64/kernel/head.S","abs":"/Volumes/LinuxSrc/linux/arch/arm64/kernel/head.S","title":"SYM_CODE_START_LOCAL(preserve_boot_args)","start":169,"end":184,"lines":[{"n":169,"t":"SYM_CODE_START_LOCAL(preserve_boot_args)","off":false},{"n":170,"t":"    mov    x21, x0                // x21=FDT","off":false,"k":"x21","refs":["r-x21"],"state":null},{"n":171,"t":"","off":false},{"n":172,"t":"    adr_l    x0, boot_args            // record the contents of","off":false},{"n":173,"t":"    stp    x21, x1, [x0]            // x0 .. x3 at kernel entry","off":false,"k":"save","refs":["r-ba"],"state":null},{"n":174,"t":"    stp    x2, x3, [x0, #16]","off":false},{"n":175,"t":"","off":false},{"n":176,"t":"    cbnz    x19, 0f                // skip cache invalidation if MMU is on","off":false},{"n":177,"t":"    dmb    sy                // needed before dc ivac with","off":false},{"n":178,"t":"                        // MMU off","off":false},{"n":179,"t":"","off":false},{"n":180,"t":"    add    x1, x0, #0x20            // 4 x 8 bytes","off":false},{"n":181,"t":"    b    dcache_inval_poc        // tail call","off":false,"k":"inval","refs":[],"state":null},{"n":182,"t":"0:    str_l   x19, mmu_enabled_at_boot, x0","off":false},{"n":183,"t":"    ret","off":false},{"n":184,"t":"SYM_CODE_END(preserve_boot_args)","off":false}],"focus":{"x21":170,"save":173,"inval":181},"note":null},{"type":"p","html":"\u003cspan data-ref=\"r-x21\">\u003ccode>x21\u003c/code>\u003c/span> 之後一路帶到 \u003cspan data-ref=\"r-ba\">\u003ccode>start_kernel\u003c/code>\u003c/span> 前面。\u003ccode>boot_args[]\u003c/code> 在記憶體裡留一份，是為了事後檢查 \u003ccode>x1\u003c/code>–\u003ccode>x3\u003c/code> 是不是 0。MMU 關著時寫入繞過 cache，所以寫完要把對應的 cache line 作廢，免得之後開了 cache 讀到舊內容。","cite":[{"file":"arch/arm64/kernel/setup.c","abs":"/Volumes/LinuxSrc/linux/arch/arm64/kernel/setup.c","has":"if (boot_args[1] || boot_args[2] || boot_args[3]) {","line":370,"approx":null}]},{"type":"fig","fig":{"type":"table","id":"regs","cols":["暫存器","內容","活到哪裡"],"rows":[{"id":"r-x19","cells":["\u003ccode>x19\u003c/code>","進來時 MMU 是不是開著","\u003ccode>start_kernel\u003c/code> 之前"]},{"id":"r-x20","cells":["\u003ccode>x20\u003c/code>","進來時的 exception level（下一節）","\u003ccode>__primary_switch\u003c/code>"]},{"id":"r-x21","cells":["\u003ccode>x21\u003c/code>","FDT 實體位址","存進 \u003ccode>__fdt_pointer\u003c/code>"]},{"id":"r-ba","cells":["\u003ccode>boot_args[]\u003c/code>","原始的 \u003ccode>x0\u003c/code>–\u003ccode>x3\u003c/code>","整個系統生命期"]}]}},{"type":"aside","kind":"deep","html":"\u003cp>為什麼挑 \u003ccode>x19\u003c/code>–\u003ccode>x21\u003c/code>：AAPCS64 規定它們是 callee-saved。之後呼叫任何函式（包含 C）都不會弄壞它們。\u003ccode>head.S\u003c/code> 在進入點上方用註解列出分配。\u003c/p>","limit":null,"title":null},{"type":"conclude","html":"\u003cb>手法：在環境最原始的地方只做「記錄」\u003c/b>，判斷和使用留到能跑 C 的時候。","proof":"停在 \u003ccode>__primary_switch\u003c/code>：\u003ccode>x19=0\u003c/code>（進來時 MMU 關）、\u003ccode>x21=0x48200000\u003c/code>，跟進入點的 \u003ccode>x0\u003c/code> 相同。"}]},{"title":"讓 CPU 停在 kernel 指定的特權層級","goal":"不管 bootloader 從 EL2 或 EL1 交棒，之後的開機程式都在一個已知的 EL1 環境裡跑。","problem":"課本只有 user 和 kernel 兩層。arm64 還有 EL2（hypervisor 層），bootloader 可能在那裡交棒。如果直接忽略，EL2 會留著沒設定過的暫存器，之後開 KVM 或用 VHE 都沒有基礎。","lead":null,"blocks":[{"type":"p","html":"\u003ccode>init_kernel_el\u003c/code> 讀 \u003ccode>CurrentEL\u003c/code> 分兩路。兩路的結尾一樣：把目標狀態寫進 \u003ccode>spsr\u003c/code>、返回位址寫進 \u003ccode>elr\u003c/code>，然後 \u003ccode>eret\u003c/code>（從例外返回）。這是 arm64 上「降到 EL1」的方法。"},{"type":"code","file":"arch/arm64/kernel/head.S","abs":"/Volumes/LinuxSrc/linux/arch/arm64/kernel/head.S","title":"SYM_FUNC_START(init_kernel_el)","start":269,"end":330,"lines":[{"n":269,"t":"SYM_FUNC_START(init_kernel_el)","off":false},{"n":270,"t":"    mrs    x1, CurrentEL","off":false,"k":"cur","refs":["e-ask"],"state":null},{"n":271,"t":"    cmp    x1, #CurrentEL_EL2","off":false},{"n":272,"t":"    b.eq    init_el2","off":false},{"n":273,"t":"","off":false},{"n":274,"t":"SYM_INNER_LABEL(init_el1, SYM_L_LOCAL)","off":false},{"n":275,"t":"    mov_q    x0, INIT_SCTLR_EL1_MMU_OFF","off":false},{"n":276,"t":"    pre_disable_mmu_workaround","off":false},{"n":277,"t":"    msr    sctlr_el1, x0","off":false},{"n":278,"t":"    isb","off":false},{"n":279,"t":"    mov_q    x0, INIT_PSTATE_EL1","off":false},{"n":280,"t":"    msr    spsr_el1, x0","off":false},{"n":281,"t":"    msr    elr_el1, lr","off":false},{"n":282,"t":"    mov    w0, #BOOT_CPU_MODE_EL1","off":false,"k":"ret1","refs":["e-el1"],"state":null},{"n":283,"t":"    eret","off":false},{"n":284,"t":"","off":false},{"n":285,"t":"SYM_INNER_LABEL(init_el2, SYM_L_LOCAL)","off":false},{"n":286,"t":"    msr    elr_el2, lr","off":false},{"n":287,"t":"","off":false},{"gap":12},{"n":300,"t":"","off":false},{"n":301,"t":"    init_el2_hcr    HCR_HOST_NVHE_FLAGS | HCR_EL2_ATA","off":false},{"n":302,"t":"    init_el2_state","off":false},{"n":303,"t":"","off":false},{"n":304,"t":"    /* Hypervisor stub */","off":false},{"n":305,"t":"    adr_l    x0, __hyp_stub_vectors","off":false,"k":"stub","refs":["e-el2"],"state":null},{"n":306,"t":"    msr    vbar_el2, x0","off":false},{"n":307,"t":"    isb","off":false},{"n":308,"t":"","off":false},{"n":309,"t":"    mov_q    x1, INIT_SCTLR_EL1_MMU_OFF","off":false},{"n":310,"t":"","off":false},{"gap":12},{"n":323,"t":"3:","off":false},{"n":324,"t":"    mov    x0, #INIT_PSTATE_EL1","off":false},{"n":325,"t":"    msr    spsr_el2, x0","off":false},{"n":326,"t":"","off":false},{"n":327,"t":"    mov    w0, #BOOT_CPU_MODE_EL2","off":false,"k":"ret2","refs":["e-el2"],"state":null},{"n":328,"t":"    orr    x0, x0, x2","off":false},{"n":329,"t":"    eret","off":false},{"n":330,"t":"SYM_FUNC_END(init_kernel_el)","off":false}],"focus":{"cur":270,"stub":305,"ret1":282,"ret2":327},"note":null},{"type":"fig","fig":{"type":"flow","id":"el","nodes":[{"id":"e-ask","label":"CurrentEL","sub":"交棒時在哪層","kind":"note","col":2,"row":1},{"id":"e-el1","label":"本來就在 EL1","sub":"回傳 0xe11","kind":"code","col":1,"row":2},{"id":"e-el2","label":"在 EL2","sub":"留 hyp stub，0xe12","kind":"code","col":3,"row":2},{"id":"e-out","label":"eret 到 EL1","sub":"x20 = boot mode","kind":"ok","col":2,"row":3}],"edges":[{"from":"e-ask","to":"e-el1","kind":"call","route":"hv"},{"from":"e-ask","to":"e-el2","kind":"call","route":"hv"},{"from":"e-el1","to":"e-out","kind":"call","route":"vh"},{"from":"e-el2","to":"e-out","kind":"call","route":"vh"}]}},{"type":"p","html":"注意 EL2 那一路\u003cb>沒有放棄 EL2\u003c/b>。它在 \u003ccode>vbar_el2\u003c/code> 裝一個很小的 hyp stub。第 2 回會看到，kernel 用這個 stub 回到 EL2，在支援 VHE 的 CPU 上讓整個 kernel 跑在那裡。"},{"type":"aside","kind":"deep","html":"\u003cp>回傳值定義在 \u003ccode>virt.h\u003c/code>：\u003ccode>BOOT_CPU_MODE_EL1\u003c/code> 是 \u003ccode>0xe11\u003c/code>、\u003ccode>BOOT_CPU_MODE_EL2\u003c/code> 是 \u003ccode>0xe12\u003c/code>。每顆 CPU 開機時都寫進 \u003ccode>__boot_cpu_mode[]\u003c/code>，之後用兩格是否一致來發現「有些 CPU 在 EL2、有些在 EL1」的壞韌體。\u003c/p>","limit":null,"title":null},{"type":"conclude","html":"\u003cb>手法：先把硬體收斂到一個狀態，並記下原始狀態\u003c/b>，後面的程式只需要處理一種情況。","proof":"QEMU 預設機器：進入點 \u003ccode>CurrentEL\u003c/code> 是 1，\u003ccode>x20=0xe11\u003c/code>，log 是 \u003ccode>CPU: All CPU(s) started at EL1\u003c/code>。加 \u003ccode>-M virt,virtualization=on -cpu max\u003c/code> 後 log 是 \u003ccode>started at EL2\u003c/code>。","cite":[{"file":"arch/arm64/include/asm/virt.h","abs":"/Volumes/LinuxSrc/linux/arch/arm64/include/asm/virt.h","has":"#define BOOT_CPU_MODE_EL1","line":54,"approx":null}]}]},{"title":"在開 MMU 之前把需要的東西備齊","goal":"page table、記憶體屬性和位址轉換設定都準備好，只剩把 MMU 的開關撥上去。","problem":"MMU 一打開，每一次抓指令都要查 page table。表不存在、屬性沒定義、或位址寬度設錯，CPU 會立刻 fault，而且這時還沒有能印錯誤的東西。所以必須先全部做好。","lead":null,"blocks":[{"type":"p","html":"進入點的後半段依序做：建一張早期 page table（idmap，下回細看）、處理 cache、呼叫 \u003ccode>init_kernel_el\u003c/code>、呼叫 \u003ccode>__cpu_setup\u003c/code>。"},{"type":"code","file":"arch/arm64/kernel/head.S","abs":"/Volumes/LinuxSrc/linux/arch/arm64/kernel/head.S","title":"SYM_CODE_START(primary_entry)","start":85,"end":131,"lines":[{"n":119,"t":"1:    mov    x0, x19","off":false},{"n":120,"t":"    bl    init_kernel_el            // w0=cpu_boot_mode","off":false,"k":"el","refs":[],"state":null},{"n":121,"t":"    mov    x20, x0","off":false,"k":"m","refs":[],"state":null},{"n":122,"t":"","off":false},{"n":123,"t":"    /*","off":false},{"n":124,"t":"     * The following calls CPU setup code, see arch/arm64/mm/proc.S for","off":false},{"n":125,"t":"     * details.","off":false},{"n":126,"t":"     * On return, the CPU will be ready for the MMU to be turned on and","off":false},{"n":127,"t":"     * the TCR will have been set.","off":false},{"n":128,"t":"     */","off":false},{"n":129,"t":"    bl    __cpu_setup            // initialise processor","off":false,"k":"cpu","refs":[],"state":null},{"n":130,"t":"    b    __primary_switch","off":false,"k":"go","refs":[],"state":null},{"n":131,"t":"SYM_CODE_END(primary_entry)","off":false}],"focus":{"el":120,"m":121,"cpu":129,"go":130},"note":null},{"type":"p","html":"\u003ccode>__cpu_setup\u003c/code> 設兩個重要的暫存器：\u003ccode>MAIR_EL1\u003c/code> 定義幾種記憶體屬性（一般記憶體、裝置記憶體），\u003ccode>TCR_EL1\u003c/code> 定義位址寬度和 page 大小。\u003cb>它不打開 MMU。\u003c/b>它把「打開時 \u003ccode>SCTLR_EL1\u003c/code> 該有的值」放在 \u003ccode>x0\u003c/code> 交回來。"},{"type":"code","file":"arch/arm64/mm/proc.S","abs":"/Volumes/LinuxSrc/linux/arch/arm64/mm/proc.S","title":"SYM_FUNC_START(__cpu_setup)","start":519,"end":606,"lines":[{"n":575,"t":"    msr    mair_el1, mair","off":false,"k":"mair","refs":[],"state":null},{"n":576,"t":"    msr    tcr_el1, tcr","off":false,"k":"tcr","refs":[],"state":null}],"focus":{"mair":575,"tcr":576},"note":null},{"type":"code","file":"arch/arm64/mm/proc.S","abs":"/Volumes/LinuxSrc/linux/arch/arm64/mm/proc.S","title":"SYM_FUNC_START(__cpu_setup)","start":519,"end":606,"lines":[{"n":598,"t":"     * Prepare SCTLR","off":false},{"n":599,"t":"     */","off":false},{"n":600,"t":"    mov_q    x0, INIT_SCTLR_EL1_MMU_ON","off":false,"k":"s","refs":[],"state":null},{"n":601,"t":"    ret                    // return to head.S","off":false}],"focus":{"s":600},"note":null},{"type":"aside","kind":"warn","html":"\u003cp>\u003cb>改這段程式要守的規則。\u003c/b>跑在 MMU 開啟瞬間的程式放在 \u003ccode>.idmap.text\u003c/code> section，linker script 用 \u003ccode>ASSERT\u003c/code> 限制它不超過 4 KiB。在高位址還不能用時，位址只能用 \u003ccode>adrp\u003c/code>／\u003ccode>adr_l\u003c/code> 這種相對 PC 的方式取得。\u003ccode>ldr x8, =symbol\u003c/code> 拿到的是連結時的虛擬位址，開 MMU 之前不能拿來存取記憶體。\u003c/p>","limit":null,"title":null},{"type":"conclude","html":"\u003cb>手法：把「準備」和「切換」分成兩步\u003c/b>，切換本身只剩一次暫存器寫入。","proof":"停在 \u003ccode>__primary_switch\u003c/code>：\u003ccode>TCR_EL1\u003c/code>、\u003ccode>MAIR_EL1=0x40044ffff\u003c/code> 已寫入，\u003ccode>SCTLR_EL1\u003c/code> 的 M bit 仍是 0。","cite":[{"file":"arch/arm64/kernel/vmlinux.lds.S","abs":"/Volumes/LinuxSrc/linux/arch/arm64/kernel/vmlinux.lds.S","has":"ASSERT(__idmap_text_end - (__idmap_text_start & ~(SZ_4K - 1)) \u003c= SZ_4K,","line":410,"approx":null}]}]}],"minutes":10,"prev":null,"nextCh":{"n":2,"title":"打開 MMU，再搬到高位址","href":"02-mmu-on.html","ready":true},"toc":[{"n":1,"title":"接手一顆什麼都沒開的 CPU","href":"01-primary-entry.html"},{"n":2,"title":"打開 MMU，再搬到高位址","href":"02-mmu-on.html"},{"n":3,"title":"照相依順序叫起子系統","href":"03-start-kernel.html"},{"n":4,"title":"從一條執行流變成很多條","href":"04-many-threads.html"},{"n":5,"title":"跑完 initcall，交給 /init","href":"05-initcall-to-init.html"}],"meta":{"branch":"HEAD","commit":"87b69755cfd3","sha":"87b69755cfd30f028f8f8822a7f1ea88036f7d88","dirty":[],"generated":"2026-12-25 09:47","config":{"path":"/Users/robert/Desktop/linux-tutor/builds/b1/.config","hash":"fb5e04752e0cf64f"},"files":["arch/arm64/kernel/head.S","arch/arm64/mm/proc.S"],"variant":"Linux 7.4（87b69755cfd3），arm64，build B1；QEMU virt（TCG），cortex-a57 × 2，nokaslr","root":"/Volumes/LinuxSrc/linux"}};
+const D = {"v":1,"kind":"chapter","nav":{"prev":{"title":"Ch2 kernel 的資料結構","href":"../02-data-structures/index.html"},"next":{"title":"Ch4 process 與 thread","href":"../04-process/index.html"},"viz":[{"title":"Ch3 開機：有哪些角色","href":"../../codeviz/03-boot/intro.html"},{"title":"Ch3 開機總覽：從 primary_entry 到 /init","href":"../../codeviz/03-boot/overview.html"}]},"lab":null,"series":{"title":"Ch3 開機","subtitle":"從一顆 MMU 關著的 CPU，到第一個 user process","count":5},"n":1,"title":"接手一顆什麼都沒開的 CPU","predict":{"q":"bootloader 把 FDT 的位址放在 x0。第一段組語馬上要呼叫別的函式，x0 會被蓋掉。這時沒有可用的 stack。要把它存在哪裡？","a":"搬到一個 callee-saved 暫存器。kernel 用 x21。呼叫慣例保證被呼叫的函式不會弄壞它。"},"goal":"讓開機 CPU 進到 kernel 能掌握的狀態，而且不弄丟 bootloader 交來的 FDT 位址。","done":"你能說出 bootloader 必須保證什麼，以及跳到開 MMU 之前，三個暫存器各存了什麼。","question":null,"recall":null,"next":"table 和暫存器都好了。下一回打開 MMU，然後面對一個問題：kernel 是照高位址連結的，現在卻在低位址執行。","verify":"\u003cp>\u003ccode>tools/vm.sh\u003c/code> 掛好後跑 \u003ccode>verify/run.sh ch03-mmu-b1\u003c/code>。前三行對應本回：\u003c/p>\u003cpre>ch03 image@0x40200000 magic=0x644d5241 x0=0x48200000 x1=0 x2=0 x3=0\nch03 *(x0)=0xedfe0dd0 EL=1 DAIF=0xf SCTLR_EL1=0xc50838\nch03 __primary_switch: x19=0 x20=0xe11 x21=0x48200000 SCTLR.M=0 ...\u003c/pre>\u003cp>第 1、2 行是 bootloader 守約定的證據：\u003ccode>DAIF=0xf\u003c/code>（四種中斷都遮住）、\u003ccode>SCTLR_EL1\u003c/code> 最低位是 0（MMU 關）。第 3 行：FDT 位址還在 \u003ccode>x21\u003c/code>，MMU 尚未打開。GDB 在 MMU 關閉時看到的位址就是實體位址，所以斷點要用「符號 − \u003ccode>_text\u003c/code> + 0x40200000」。\u003c/p>","verifyFig":null,"sections":[{"title":"讓任何 bootloader 不懂 kernel 也能跳進來","goal":"bootloader 只照一份固定的約定做事，就能把控制權交給任何版本的 arm64 kernel。","problem":"課本寫「bootloader 把 kernel 載入記憶體，然後跳過去」。可是跳到哪個位址？CPU 要在什麼狀態？kernel 怎麼知道這台機器有多少 RAM、有哪些裝置？這些都要講好，否則換一個 bootloader 就開不了機。","lead":null,"blocks":[{"type":"p","html":"約定寫在 \u003ccode>booting.rst\u003c/code>。進入 kernel 時，主要條件是：\u003cb>MMU 關閉\u003c/b>、所有中斷遮住（\u003ccode>PSTATE.DAIF\u003c/code>）、CPU 在 EL2 或非安全的 EL1、\u003ccode>x0\u003c/code> 放 device tree（FDT，一份描述硬體的資料）的實體位址、\u003ccode>x1\u003c/code> 到 \u003ccode>x3\u003c/code> 是 0。另外，映像那段記憶體的 data cache 要已經寫回到 PoC（所有觀察者看到同一份的那一層）。","cite":[{"file":"Documentation/arch/arm64/booting.rst","abs":"/Volumes/LinuxSrc/linux/Documentation/arch/arm64/booting.rst","has":"x0 = physical address of device tree blob (dtb) in system RAM.","line":165,"approx":null},{"file":"Documentation/arch/arm64/booting.rst","abs":"/Volumes/LinuxSrc/linux/Documentation/arch/arm64/booting.rst","has":"The MMU must be off.","line":179,"approx":null},{"file":"Documentation/arch/arm64/booting.rst","abs":"/Volumes/LinuxSrc/linux/Documentation/arch/arm64/booting.rst","has":"cleaned to the PoC.","line":185,"approx":null}]},{"type":"p","html":"映像本身的開頭是 64 位元組的 header。它同時是資料和程式：前兩個字是指令，後面是 bootloader 要讀的欄位。"},{"type":"code","file":"arch/arm64/kernel/head.S","abs":"/Volumes/LinuxSrc/linux/arch/arm64/kernel/head.S","title":"head.S 的 Image header","start":57,"end":70,"lines":[{"n":57,"t":"    __HEAD","off":false},{"n":58,"t":"    /*","off":false},{"n":59,"t":"     * DO NOT MODIFY. Image header expected by Linux boot-loaders.","off":false},{"n":60,"t":"     */","off":false},{"n":61,"t":"    efi_signature_nop            // special NOP to identity as PE/COFF executable","off":false,"k":"nop","refs":["h-code0"],"state":null},{"n":62,"t":"    b    primary_entry            // branch to kernel start, magic","off":false,"k":"br","refs":["h-code1"],"state":null},{"n":63,"t":"    .quad    0                // Image load offset from start of RAM, little-endian","off":false},{"n":64,"t":"    le64sym    _kernel_size_le            // Effective size of kernel image, little-endian","off":false,"k":"size","refs":["h-size"],"state":null},{"n":65,"t":"    le64sym    _kernel_flags_le        // Informative flags, little-endian","off":false},{"n":66,"t":"    .quad    0                // reserved","off":false},{"n":67,"t":"    .quad    0                // reserved","off":false},{"n":68,"t":"    .quad    0                // reserved","off":false},{"n":69,"t":"    .ascii    ARM64_IMAGE_MAGIC        // Magic number","off":false,"k":"magic","refs":["h-magic"],"state":null},{"n":70,"t":"    .long    .Lpe_header_offset        // Offset to the PE header.","off":false}],"focus":{"nop":61,"br":62,"size":64,"magic":69},"note":"\u003ccode>.quad\u003c/code> 是組譯器指令，不是 CPU 指令：在這個位置放一個 64 位元的值。"},{"type":"fig","fig":{"type":"struct","id":"hdr","name":"Image header（64 bytes）","fields":[{"id":"h-code0","name":"code0","type":"u32","note":"一條看起來像 nop 的指令，位元組剛好是 \"MZ\"，讓 EFI 認得"},{"id":"h-code1","name":"code1","type":"u32","note":"b primary_entry：真正的進入點","cls":"hot"},{"id":"h-off","name":"text_offset","type":"u64","val":"0"},{"id":"h-size","name":"image_size","type":"u64","note":"包含 BSS 的大小，bootloader 要空出這麼多"},{"id":"h-flags","name":"flags","type":"u64","note":"endian、page size、擺放限制"},{"gap":"res2–res4"},{"id":"h-magic","name":"magic","type":"u32","val":"\"ARM\\x64\"","note":"bootloader 用它確認這是 arm64 Image"}]}},{"type":"aside","kind":"deep","html":"\u003cp>\u003ccode>booting.rst\u003c/code> 說 kernel 沒有自解壓程式。用 \u003ccode>Image.gz\u003c/code> 時，解壓是 bootloader 的工作。QEMU 的 \u003ccode>-kernel\u003c/code> 就扮演 bootloader：它把 Image 放進 RAM、產生 device tree、設好 \u003ccode>x0\u003c/code>。\u003c/p>","limit":null,"title":null},{"type":"conclude","html":"\u003cb>手法：跨元件的交棒用一份固定格式的 header 加一份暫存器約定\u003c/b>，兩邊可以各自改版。","proof":"GDB 停在 \u003ccode>0x40200000\u003c/code>：偏移 \u003ccode>0x38\u003c/code> 是 \u003ccode>0x644d5241\u003c/code>；\u003ccode>x0=0x48200000\u003c/code>，那裡前 4 位元組是 FDT 的 magic（以 little endian 讀成 \u003ccode>0xedfe0dd0\u003c/code>）；\u003ccode>x1\u003c/code>–\u003ccode>x3\u003c/code> 是 0。"}]},{"title":"趁交棒狀態還在，先把它記下來","goal":"bootloader 交來的值和當時的 MMU 狀態，之後任何時候都查得到。","problem":"暫存器很快就會被蓋掉。此時沒有設定好的 stack，不能照一般方式呼叫 C 函式。bootloader 也可能沒守約定（例如 MMU 開著），kernel 要先知道，才能決定怎麼清 cache。","lead":null,"blocks":[{"type":"p","html":"進入點一開始只做兩個呼叫：記 MMU 狀態、保存參數。"},{"type":"code","file":"arch/arm64/kernel/head.S","abs":"/Volumes/LinuxSrc/linux/arch/arm64/kernel/head.S","title":"SYM_CODE_START(primary_entry)","start":85,"end":131,"lines":[{"n":85,"t":"SYM_CODE_START(primary_entry)","off":false},{"n":86,"t":"    bl    record_mmu_state","off":false,"k":"m","refs":[],"state":null},{"n":87,"t":"    bl    preserve_boot_args","off":false,"k":"a","refs":[],"state":null},{"n":88,"t":"","off":false},{"n":89,"t":"    adrp    x1, early_init_stack","off":false,"k":"sp","refs":[],"state":null},{"n":90,"t":"    mov    sp, x1","off":false},{"n":91,"t":"    mov    x29, xzr","off":false},{"n":92,"t":"    adrp    x0, __pi_init_idmap_pg_dir","off":false},{"n":93,"t":"    mov    x1, xzr","off":false},{"n":94,"t":"    bl    __pi_create_init_idmap","off":false}],"focus":{"m":86,"a":87,"sp":89},"note":"\u003ccode>adrp\u003c/code> 用目前的 PC 加偏移算出位址。所以 kernel 被放在哪個實體位址，算出來的就是哪個位址。"},{"type":"p","html":"\u003ccode>bl\u003c/code> 是「呼叫並把返回位址放在 \u003ccode>x30\u003c/code>」，不需要 stack。這幾個小函式只用暫存器。"},{"type":"code","file":"arch/arm64/kernel/head.S","abs":"/Volumes/LinuxSrc/linux/arch/arm64/kernel/head.S","title":"SYM_CODE_START_LOCAL(preserve_boot_args)","start":169,"end":184,"lines":[{"n":169,"t":"SYM_CODE_START_LOCAL(preserve_boot_args)","off":false},{"n":170,"t":"    mov    x21, x0                // x21=FDT","off":false,"k":"x21","refs":["regs-x21"],"state":null},{"n":171,"t":"","off":false},{"n":172,"t":"    adr_l    x0, boot_args            // record the contents of","off":false},{"n":173,"t":"    stp    x21, x1, [x0]            // x0 .. x3 at kernel entry","off":false,"k":"save","refs":["regs-ba"],"state":null},{"n":174,"t":"    stp    x2, x3, [x0, #16]","off":false},{"n":175,"t":"","off":false},{"n":176,"t":"    cbnz    x19, 0f                // skip cache invalidation if MMU is on","off":false},{"n":177,"t":"    dmb    sy                // needed before dc ivac with","off":false},{"n":178,"t":"                        // MMU off","off":false},{"n":179,"t":"","off":false},{"n":180,"t":"    add    x1, x0, #0x20            // 4 x 8 bytes","off":false},{"n":181,"t":"    b    dcache_inval_poc        // tail call","off":false,"k":"inval","refs":[],"state":null},{"n":182,"t":"0:    str_l   x19, mmu_enabled_at_boot, x0","off":false},{"n":183,"t":"    ret","off":false},{"n":184,"t":"SYM_CODE_END(preserve_boot_args)","off":false}],"focus":{"x21":170,"save":173,"inval":181},"note":null},{"type":"p","html":"\u003cspan data-ref=\"regs-x21\">\u003ccode>x21\u003c/code>\u003c/span> 之後一路帶到 \u003ccode>start_kernel\u003c/code> 前面。\u003cspan data-ref=\"regs-ba\">\u003ccode>boot_args[]\u003c/code>\u003c/span> 在記憶體裡留一份，是為了事後檢查 \u003ccode>x1\u003c/code>–\u003ccode>x3\u003c/code> 是不是 0。MMU 關著時寫入繞過 cache，所以寫完要把對應的 cache line 作廢，免得之後開了 cache 讀到舊內容。","cite":[{"file":"arch/arm64/kernel/setup.c","abs":"/Volumes/LinuxSrc/linux/arch/arm64/kernel/setup.c","has":"if (boot_args[1] || boot_args[2] || boot_args[3]) {","line":370,"approx":null}]},{"type":"p","html":"下圖先比較前兩列：同一個 FDT 位址，在 \u003ccode>x0\u003c/code> 和 \u003ccode>x21\u003c/code> 裡各待多久。"},{"type":"fig","fig":{"type":"timeline","id":"regs","title":"x0 很快改作他用，FDT 位址由 x21 帶著走","alt":"執行順序圖：x0 只有開頭放 FDT 位址，x21 接手同一個值，直到 __primary_switched 把它存進 __fdt_pointer；x19、x20、boot_args 各保存另一份交棒狀態","width":390,"height":372,"legend":"由左到右照 head.S 的執行順序，長度不代表時間。x19 最後一次被讀，是在呼叫 init_kernel_el 之前；檔頭註解把它保留到 start_kernel。","items":{"v1":{"shape":"vline","x":88,"y":136,"h":204},"v2":{"shape":"vline","x":126,"y":136,"h":204},"v3":{"shape":"vline","x":178,"y":136,"h":204},"v4":{"shape":"vline","x":304,"y":136,"h":204},"v5":{"shape":"vline","x":360,"y":136,"h":204},"n1":{"shape":"text","x":88,"y":20,"label":"①","size":16},"n2":{"shape":"text","x":126,"y":20,"label":"②","size":16},"n3":{"shape":"text","x":178,"y":20,"label":"③","size":16},"n4":{"shape":"text","x":304,"y":20,"label":"④","size":16},"n5":{"shape":"text","x":360,"y":20,"label":"⑤","size":16},"l0":{"shape":"text","x":4,"y":56,"label":"x0","anchor":"start","size":14},"l21":{"shape":"text","x":4,"y":96,"label":"x21","anchor":"start","size":14},"lba":{"shape":"text","x":4,"y":136,"label":"boot_args[]","anchor":"start","size":13},"l19":{"shape":"text","x":4,"y":176,"label":"x19","anchor":"start","size":14},"l20":{"shape":"text","x":4,"y":216,"label":"x20","anchor":"start","size":14},"x0":{"shape":"bar","x":88,"y":56,"w":46,"h":28,"tone":"accent","label":"FDT"},"x0b":{"shape":"bar","x":136,"y":56,"w":250,"h":28,"tone":"mute","label":"一直換用途"},"x21":{"shape":"bar","x":126,"y":96,"w":190,"h":28,"tone":"accent","label":"FDT 位址"},"ba":{"shape":"bar","x":138,"y":136,"w":248,"h":28,"label":"原始 x0–x3"},"x19":{"shape":"bar","x":104,"y":176,"w":256,"h":28,"label":"進來時 MMU 開著嗎"},"x20":{"shape":"bar","x":190,"y":216,"w":142,"h":28,"label":"進來時的 EL"},"k1":{"shape":"text","x":4,"y":262,"label":"① primary_entry：進入點","anchor":"start","size":14},"k2":{"shape":"text","x":4,"y":286,"label":"② preserve_boot_args：保存參數","anchor":"start","size":14},"k3":{"shape":"text","x":4,"y":310,"label":"③ init_kernel_el：確保在 EL1（下一節）","anchor":"start","size":14},"k4":{"shape":"text","x":4,"y":334,"label":"④ __primary_switched：存下 FDT 位址","anchor":"start","size":14},"k5":{"shape":"text","x":4,"y":358,"label":"⑤ start_kernel：主要的初始化（第 3 回）","anchor":"start","size":14}},"edges":{},"hot":["x21"]}},{"type":"p","html":"\u003ccode>x0\u003c/code> 是傳參數和回傳值用的暫存器，保存參數時就被改掉了。\u003ccode>x21\u003c/code> 撐到 \u003ccode>__primary_switched\u003c/code> 把位址存進變數 \u003ccode>__fdt_pointer\u003c/code>，之後 C 程式從那裡讀。","cite":[{"file":"arch/arm64/kernel/head.S","abs":"/Volumes/LinuxSrc/linux/arch/arm64/kernel/head.S","has":"str_l\tx21, __fdt_pointer, x5","line":230,"approx":null}]},{"type":"aside","kind":"deep","html":"\u003cp>為什麼挑 \u003ccode>x19\u003c/code>–\u003ccode>x21\u003c/code>：AAPCS64 規定它們是 callee-saved。之後呼叫任何函式（包含 C）都不會弄壞它們。\u003ccode>head.S\u003c/code> 在進入點上方用註解列出分配。\u003c/p>","limit":null,"title":null},{"type":"conclude","html":"\u003cb>手法：在環境最原始的地方只做「記錄」\u003c/b>，判斷和使用留到能跑 C 的時候。","proof":"停在 \u003ccode>__primary_switch\u003c/code>：\u003ccode>x19=0\u003c/code>（進來時 MMU 關）、\u003ccode>x21=0x48200000\u003c/code>，跟進入點的 \u003ccode>x0\u003c/code> 相同。"}]},{"title":"讓 CPU 停在 kernel 指定的特權層級","goal":"不管 bootloader 從 EL2 或 EL1 交棒，之後的開機程式都在一個已知的 EL1 環境裡跑。","problem":"課本只有 user 和 kernel 兩層。arm64 還有 EL2（hypervisor 層），bootloader 可能在那裡交棒。如果直接忽略，EL2 會留著沒設定過的暫存器，之後開 KVM 或用 VHE 都沒有基礎。","lead":null,"blocks":[{"type":"p","html":"\u003ccode>init_kernel_el\u003c/code> 讀 \u003ccode>CurrentEL\u003c/code> 分兩路。兩路的結尾一樣：把目標狀態寫進 \u003ccode>spsr\u003c/code>、返回位址寫進 \u003ccode>elr\u003c/code>，然後 \u003ccode>eret\u003c/code>（從例外返回）。這是 arm64 上「降到 EL1」的方法。"},{"type":"code","file":"arch/arm64/kernel/head.S","abs":"/Volumes/LinuxSrc/linux/arch/arm64/kernel/head.S","title":"SYM_FUNC_START(init_kernel_el)","start":269,"end":330,"lines":[{"n":269,"t":"SYM_FUNC_START(init_kernel_el)","off":false},{"n":270,"t":"    mrs    x1, CurrentEL","off":false,"k":"cur","refs":["e-ask"],"state":null},{"n":271,"t":"    cmp    x1, #CurrentEL_EL2","off":false},{"n":272,"t":"    b.eq    init_el2","off":false},{"n":273,"t":"","off":false},{"n":274,"t":"SYM_INNER_LABEL(init_el1, SYM_L_LOCAL)","off":false},{"n":275,"t":"    mov_q    x0, INIT_SCTLR_EL1_MMU_OFF","off":false},{"n":276,"t":"    pre_disable_mmu_workaround","off":false},{"n":277,"t":"    msr    sctlr_el1, x0","off":false},{"n":278,"t":"    isb","off":false},{"n":279,"t":"    mov_q    x0, INIT_PSTATE_EL1","off":false},{"n":280,"t":"    msr    spsr_el1, x0","off":false},{"n":281,"t":"    msr    elr_el1, lr","off":false},{"n":282,"t":"    mov    w0, #BOOT_CPU_MODE_EL1","off":false,"k":"ret1","refs":["e-el1"],"state":null},{"n":283,"t":"    eret","off":false},{"n":284,"t":"","off":false},{"n":285,"t":"SYM_INNER_LABEL(init_el2, SYM_L_LOCAL)","off":false},{"n":286,"t":"    msr    elr_el2, lr","off":false},{"n":287,"t":"","off":false},{"gap":12},{"n":300,"t":"","off":false},{"n":301,"t":"    init_el2_hcr    HCR_HOST_NVHE_FLAGS | HCR_EL2_ATA","off":false},{"n":302,"t":"    init_el2_state","off":false},{"n":303,"t":"","off":false},{"n":304,"t":"    /* Hypervisor stub */","off":false},{"n":305,"t":"    adr_l    x0, __hyp_stub_vectors","off":false,"k":"stub","refs":["e-el2"],"state":null},{"n":306,"t":"    msr    vbar_el2, x0","off":false},{"n":307,"t":"    isb","off":false},{"n":308,"t":"","off":false},{"n":309,"t":"    mov_q    x1, INIT_SCTLR_EL1_MMU_OFF","off":false},{"n":310,"t":"","off":false},{"gap":12},{"n":323,"t":"3:","off":false},{"n":324,"t":"    mov    x0, #INIT_PSTATE_EL1","off":false},{"n":325,"t":"    msr    spsr_el2, x0","off":false},{"n":326,"t":"","off":false},{"n":327,"t":"    mov    w0, #BOOT_CPU_MODE_EL2","off":false,"k":"ret2","refs":["e-el2"],"state":null},{"n":328,"t":"    orr    x0, x0, x2","off":false},{"n":329,"t":"    eret","off":false},{"n":330,"t":"SYM_FUNC_END(init_kernel_el)","off":false}],"focus":{"cur":270,"stub":305,"ret1":282,"ret2":327},"note":null},{"type":"fig","fig":{"type":"flow","id":"el","nodes":[{"id":"e-ask","label":"CurrentEL","sub":"交棒時在哪層","kind":"note","col":2,"row":1},{"id":"e-el1","label":"本來就在 EL1","sub":"回傳 0xe11","kind":"code","col":1,"row":2},{"id":"e-el2","label":"在 EL2","sub":"留 hyp stub，0xe12","kind":"code","col":3,"row":2},{"id":"e-out","label":"eret 到 EL1","sub":"x20 = boot mode","kind":"ok","col":2,"row":3}],"edges":[{"from":"e-ask","to":"e-el1","kind":"call","route":"hv"},{"from":"e-ask","to":"e-el2","kind":"call","route":"hv"},{"from":"e-el1","to":"e-out","kind":"call","route":"vh"},{"from":"e-el2","to":"e-out","kind":"call","route":"vh"}]}},{"type":"p","html":"注意 EL2 那一路\u003cb>沒有放棄 EL2\u003c/b>。它在 \u003ccode>vbar_el2\u003c/code> 裝一個很小的 hyp stub。第 2 回會看到，kernel 用這個 stub 回到 EL2，在支援 VHE 的 CPU 上讓整個 kernel 跑在那裡。"},{"type":"aside","kind":"deep","html":"\u003cp>回傳值定義在 \u003ccode>virt.h\u003c/code>：\u003ccode>BOOT_CPU_MODE_EL1\u003c/code> 是 \u003ccode>0xe11\u003c/code>、\u003ccode>BOOT_CPU_MODE_EL2\u003c/code> 是 \u003ccode>0xe12\u003c/code>。每顆 CPU 開機時都寫進 \u003ccode>__boot_cpu_mode[]\u003c/code>，之後用兩格是否一致來發現「有些 CPU 在 EL2、有些在 EL1」的壞韌體。\u003c/p>","limit":null,"title":null},{"type":"conclude","html":"\u003cb>手法：先把硬體收斂到一個狀態，並記下原始狀態\u003c/b>，後面的程式只需要處理一種情況。","proof":"QEMU 預設機器：進入點 \u003ccode>CurrentEL\u003c/code> 是 1，\u003ccode>x20=0xe11\u003c/code>，log 是 \u003ccode>CPU: All CPU(s) started at EL1\u003c/code>。加 \u003ccode>-M virt,virtualization=on -cpu max\u003c/code> 後 log 是 \u003ccode>started at EL2\u003c/code>。","cite":[{"file":"arch/arm64/include/asm/virt.h","abs":"/Volumes/LinuxSrc/linux/arch/arm64/include/asm/virt.h","has":"#define BOOT_CPU_MODE_EL1","line":54,"approx":null}]}]},{"title":"在開 MMU 之前把需要的東西備齊","goal":"page table、記憶體屬性和位址轉換設定都準備好，只剩把 MMU 的開關撥上去。","problem":"MMU 一打開，每一次抓指令都要查 page table。表不存在、屬性沒定義、或位址寬度設錯，CPU 會立刻 fault，而且這時還沒有能印錯誤的東西。所以必須先全部做好。","lead":null,"blocks":[{"type":"p","html":"進入點的後半段依序做：建一張早期 page table（idmap，下回細看）、處理 cache、呼叫 \u003ccode>init_kernel_el\u003c/code>、呼叫 \u003ccode>__cpu_setup\u003c/code>。"},{"type":"code","file":"arch/arm64/kernel/head.S","abs":"/Volumes/LinuxSrc/linux/arch/arm64/kernel/head.S","title":"SYM_CODE_START(primary_entry)","start":85,"end":131,"lines":[{"n":119,"t":"1:    mov    x0, x19","off":false},{"n":120,"t":"    bl    init_kernel_el            // w0=cpu_boot_mode","off":false,"k":"el","refs":[],"state":null},{"n":121,"t":"    mov    x20, x0","off":false,"k":"m","refs":[],"state":null},{"n":122,"t":"","off":false},{"n":123,"t":"    /*","off":false},{"n":124,"t":"     * The following calls CPU setup code, see arch/arm64/mm/proc.S for","off":false},{"n":125,"t":"     * details.","off":false},{"n":126,"t":"     * On return, the CPU will be ready for the MMU to be turned on and","off":false},{"n":127,"t":"     * the TCR will have been set.","off":false},{"n":128,"t":"     */","off":false},{"n":129,"t":"    bl    __cpu_setup            // initialise processor","off":false,"k":"cpu","refs":[],"state":null},{"n":130,"t":"    b    __primary_switch","off":false,"k":"go","refs":[],"state":null},{"n":131,"t":"SYM_CODE_END(primary_entry)","off":false}],"focus":{"el":120,"m":121,"cpu":129,"go":130},"note":null},{"type":"p","html":"\u003ccode>__cpu_setup\u003c/code> 設兩個重要的暫存器：\u003ccode>MAIR_EL1\u003c/code> 定義幾種記憶體屬性（一般記憶體、裝置記憶體），\u003ccode>TCR_EL1\u003c/code> 定義位址寬度和 page 大小。\u003cb>它不打開 MMU。\u003c/b>它把「打開時 \u003ccode>SCTLR_EL1\u003c/code> 該有的值」放在 \u003ccode>x0\u003c/code> 交回來。"},{"type":"code","file":"arch/arm64/mm/proc.S","abs":"/Volumes/LinuxSrc/linux/arch/arm64/mm/proc.S","title":"SYM_FUNC_START(__cpu_setup)","start":519,"end":606,"lines":[{"n":575,"t":"    msr    mair_el1, mair","off":false,"k":"mair","refs":[],"state":null},{"n":576,"t":"    msr    tcr_el1, tcr","off":false,"k":"tcr","refs":[],"state":null}],"focus":{"mair":575,"tcr":576},"note":null},{"type":"code","file":"arch/arm64/mm/proc.S","abs":"/Volumes/LinuxSrc/linux/arch/arm64/mm/proc.S","title":"SYM_FUNC_START(__cpu_setup)","start":519,"end":606,"lines":[{"n":598,"t":"     * Prepare SCTLR","off":false},{"n":599,"t":"     */","off":false},{"n":600,"t":"    mov_q    x0, INIT_SCTLR_EL1_MMU_ON","off":false,"k":"s","refs":[],"state":null},{"n":601,"t":"    ret                    // return to head.S","off":false}],"focus":{"s":600},"note":null},{"type":"aside","kind":"warn","html":"\u003cp>\u003cb>改這段程式要守的規則。\u003c/b>跑在 MMU 開啟瞬間的程式放在 \u003ccode>.idmap.text\u003c/code> section，linker script 用 \u003ccode>ASSERT\u003c/code> 限制它不超過 4 KiB。在高位址還不能用時，位址只能用 \u003ccode>adrp\u003c/code>／\u003ccode>adr_l\u003c/code> 這種相對 PC 的方式取得。\u003ccode>ldr x8, =symbol\u003c/code> 拿到的是連結時的虛擬位址，開 MMU 之前不能拿來存取記憶體。\u003c/p>","limit":null,"title":null},{"type":"conclude","html":"\u003cb>手法：把「準備」和「切換」分成兩步\u003c/b>，切換本身只剩一次暫存器寫入。","proof":"停在 \u003ccode>__primary_switch\u003c/code>：\u003ccode>TCR_EL1\u003c/code>、\u003ccode>MAIR_EL1=0x40044ffff\u003c/code> 已寫入，\u003ccode>SCTLR_EL1\u003c/code> 的 M bit 仍是 0。","cite":[{"file":"arch/arm64/kernel/vmlinux.lds.S","abs":"/Volumes/LinuxSrc/linux/arch/arm64/kernel/vmlinux.lds.S","has":"ASSERT(__idmap_text_end - (__idmap_text_start & ~(SZ_4K - 1)) \u003c= SZ_4K,","line":410,"approx":null}]}]}],"minutes":10,"prev":null,"nextCh":{"n":2,"title":"打開 MMU，再搬到高位址","href":"02-mmu-on.html","ready":true},"toc":[{"n":1,"title":"接手一顆什麼都沒開的 CPU","href":"01-primary-entry.html"},{"n":2,"title":"打開 MMU，再搬到高位址","href":"02-mmu-on.html"},{"n":3,"title":"照相依順序叫起子系統","href":"03-start-kernel.html"},{"n":4,"title":"從一條執行流變成很多條","href":"04-many-threads.html"},{"n":5,"title":"跑完 initcall，交給 /init","href":"05-initcall-to-init.html"}],"meta":{"branch":"HEAD","commit":"87b69755cfd3","sha":"87b69755cfd30f028f8f8822a7f1ea88036f7d88","dirty":[],"generated":"2026-12-25 13:43","config":{"path":"/Users/robert/Desktop/linux-tutor/builds/b1/.config","hash":"fb5e04752e0cf64f"},"files":["arch/arm64/kernel/head.S","arch/arm64/mm/proc.S"],"variant":"Linux 7.4（87b69755cfd3），arm64，build B1；QEMU virt（TCG），cortex-a57 × 2，nokaslr","root":"/Volumes/LinuxSrc/linux"}};
 /*__END__*/
 (function () {
 'use strict';
@@ -340,7 +1479,10 @@ function drawMemory(f, host, stateName) {
 }
 
 function drawFlow(f, host, ctx) {
-  const nodes = f.nodes, cols = Math.max(...nodes.map(n => n.col)) + 1, rows = Math.max(...nodes.map(n => n.row)) + 1;
+  // 有些圖的 col/row 從 1 開始：減掉最小值，左邊和上面才不會空一格
+  const c0 = Math.min(...f.nodes.map(n => n.col)), r0 = Math.min(...f.nodes.map(n => n.row));
+  const nodes = f.nodes.map(n => ({ ...n, col: n.col - c0, row: n.row - r0 }));
+  const cols = Math.max(...nodes.map(n => n.col + (n.span || 1))), rows = Math.max(...nodes.map(n => n.row)) + 1;
   const W = 820, padX = 12, nw = Math.min(f.nodeW || 168, (W - padX * 2) / cols - 22), nh = f.nodeH || 54, rowH = nh + (f.gapY || 46);
   const colW = (W - padX * 2) / cols, H = rows * rowH - (f.gapY || 46) + 24;
   // a node is as wide as its label needs (up to its column span), centred in its cell
@@ -438,7 +1580,7 @@ const FIGS = {}; // id -> {f, host, sel}
 function figure(f, ctx) {
   const box = document.createElement('figure'); box.className = 'fig'; box.id = 'fig-' + f.id; box.dataset.ref = f.id;
   const states = f.type === 'memory' && f.states && f.states.length > 1 ? f.states : null;
-  box.innerHTML = `<div class="ft">${f.title ? `<span class="t">${esc(f.title)}</span>` : ''}${states ? `<div class="tabs">${states.map((s, i) => `<button type="button" data-st="${esc(s.name)}" class="${i ? '' : 'on'}">${esc(s.name)}</button>`).join('')}</div>` : ''}${f.hint !== false && (states || f.type === 'flow' || f.type === 'memory') ? '<span class="fx-hint">滑過程式碼或虛線字，圖上會亮</span>' : ''}</div><div class="body"></div>${f.type === 'memory' ? '<p class="stnote"></p>' : ''}${f.caption ? `<figcaption>${f.caption}</figcaption>` : ''}`;
+  box.innerHTML = `<div class="ft">${f.title ? `<span class="t">${esc(f.title)}</span>` : ''}${['flow', 'memory', 'queue'].includes(f.type) ? '<span class="fx-swipe">可左右滑動</span>' : ''}${states ? `<div class="tabs">${states.map((s, i) => `<button type="button" data-st="${esc(s.name)}" class="${i ? '' : 'on'}">${esc(s.name)}</button>`).join('')}</div>` : ''}${f.hint !== false && (states || f.type === 'flow' || f.type === 'memory') ? '<span class="fx-hint">滑過程式碼或虛線字，圖上會亮</span>' : ''}</div><div class="body"></div>${f.type === 'memory' ? '<p class="stnote"></p>' : ''}${f.caption ? `<figcaption>${f.caption}</figcaption>` : ''}`;
   const host = $('.body', box);
   const rec = FIGS[f.id] = { f, host, box, sel: states ? states[0].name : null };
   rec.show = name => {

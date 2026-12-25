@@ -17,10 +17,37 @@ P.chapter({ series, n: 5 })
 .code({ file: 'include/asm-generic/vmlinux.lds.h', fn: '#define INIT_CALLS_LEVEL(level)', from: '#define INIT_CALLS_LEVEL(level)', to: '__initcall_end = .;',
   focus: { s: { has: '__initcall##level##_start = .;', refs: ['l-core'] }, k: 'KEEP(*(.initcall##level##.init))			\\', e: { has: '__initcall_start = .;', refs: ['l-early'] }, rf: 'INIT_CALLS_LEVEL(rootfs)				\\' } })
 .p('<code>KEEP</code> 是 linker script 指令：即使沒有任何程式引用，也不要當死碼丟掉。這些項目只靠前後的符號被走訪，所以一定要加。')
-.fig({ type: 'memory', id: 'l', title: 'B1 的 initcall 表（數字是項目數）', regions: [
-    { id: 'l-early', label: 'early', sub: '42', w: 3, cls: 'hot' }, { id: 'l-pure', label: 'pure', sub: '9', w: 1.5, cls: 'meta' },
-    { id: 'l-core', label: 'core', sub: '162', w: 4, cls: 'data' }, { id: 'l-mid', label: 'postcore…fs', sub: '58+140+212+66', w: 8, cls: 'data' },
-    { id: 'l-rf', label: 'rootfs', sub: '1', w: 1.5, cls: 'hot' }, { id: 'l-dev', label: 'device', sub: '1164', w: 10, cls: 'data' }, { id: 'l-late', label: 'late', sub: '109', w: 3, cls: 'data' } ] })
+.p('表是怎麼收集出來的，見 Ch1 第 3 回的動畫。這裡看收好之後，哪個迴圈走哪一段：')
+.fig({ type: 'tree', id: 'l', title: 'B1 的 initcall 表，由兩個迴圈分段走',
+  alt: '第一個迴圈在其他 CPU 上線前走完 early。第二個迴圈在上線後從 pure 走到 late，共 8 輪，每輪一層，只有第 6 輪同時走 fs 和 rootfs',
+  width: 390, height: 508,
+  legend: '左欄就是記憶體裡的表，上面是低位址，格子高度不按項目數。右欄是走到它的那一輪。do_initcalls() 由 do_basic_setup() 呼叫。',
+  items: {
+    a: { shape: 'box', x: 195, y: 41, w: 378, h: 74 },
+    at: { shape: 'text', x: 16, y: 20, label: '第一個迴圈：do_pre_smp_initcalls()', size: 14, anchor: 'start' },
+    early: { shape: 'box', x: 112, y: 54, w: 192, h: 30, label: 'early：42 項', tone: 'accent' },
+    smp: { shape: 'text', x: 195, y: 97, label: '↓ 其他 CPU 上線 ↓', size: 14 },
+    b: { shape: 'box', x: 195, y: 309, w: 378, h: 382 },
+    bt: { shape: 'text', x: 16, y: 136, label: '第二個迴圈：do_initcalls()，一輪走一層', size: 14, anchor: 'start' },
+    pure: { shape: 'box', x: 112, y: 170, w: 192, h: 30, label: 'pure：9 項' },
+    core: { shape: 'box', x: 112, y: 208, w: 192, h: 30, label: 'core：162 項' },
+    postcore: { shape: 'box', x: 112, y: 246, w: 192, h: 30, label: 'postcore：58 項' },
+    arch: { shape: 'box', x: 112, y: 284, w: 192, h: 30, label: 'arch：140 項' },
+    subsys: { shape: 'box', x: 112, y: 322, w: 192, h: 30, label: 'subsys：212 項' },
+    fs: { shape: 'box', x: 112, y: 360, w: 192, h: 30, label: 'fs：66 項' },
+    rootfs: { shape: 'box', x: 112, y: 398, w: 192, h: 30, label: 'rootfs：1 項' },
+    device: { shape: 'box', x: 112, y: 436, w: 192, h: 30, label: 'device：1164 項' },
+    late: { shape: 'box', x: 112, y: 474, w: 192, h: 30, label: 'late：109 項' },
+    r0: { shape: 'box', x: 298, y: 170, w: 150, h: 30, label: '第 1 輪' },
+    r1: { shape: 'box', x: 298, y: 208, w: 150, h: 30, label: '第 2 輪' },
+    r2: { shape: 'box', x: 298, y: 246, w: 150, h: 30, label: '第 3 輪' },
+    r3: { shape: 'box', x: 298, y: 284, w: 150, h: 30, label: '第 4 輪' },
+    r4: { shape: 'box', x: 298, y: 322, w: 150, h: 30, label: '第 5 輪' },
+    r5: { shape: 'box', x: 298, y: 379, w: 150, h: 68, label: '第 6 輪' },
+    r6: { shape: 'box', x: 298, y: 436, w: 150, h: 30, label: '第 7 輪' },
+    r7: { shape: 'box', x: 298, y: 474, w: 150, h: 30, label: '第 8 輪' } },
+  edges: {}, hot: ['rootfs', 'r5'] })
+.p('同一張表分兩次走。' + r('l-early', '<code>early</code>') + ' 在其他 CPU 上線前走完，其餘的在上線後走。' + r('l-rootfs', '<code>rootfs</code>') + ' 沒有自己的一輪，跟著 <code>fs</code> 走。為什麼要分層，下一節說明。')
 .conclude('<b>手法：用 linker section 做「自動收集」的註冊表</b>：加入的一方不用知道走訪的一方。',
   { proof: 'GDB 讀 <code>__initcall_start</code> 的第一格，加上格子位址得到 <code>trace_init_flags_sys_enter</code>，跟 <code>initcall_debug</code> log 的第一個 early initcall 相同。' })
 
@@ -82,13 +109,49 @@ P.chapter({ series, n: 5 })
   { cite: [['arch/arm64/include/asm/processor.h', 'start_thread_common(regs, pc, PSR_MODE_EL0t);'], ['fs/exec.c', 'if (WARN_ON_ONCE(current->flags & PF_KTHREAD))']] })
 .p('返回的地方是第一次被排到時走的 <code>ret_from_fork</code>。它呼叫完函式後接著走一般的「回到 user」路徑：')
 .code({ file: 'arch/arm64/kernel/entry.S', fn: 'SYM_CODE_START(ret_from_fork)', end: 'SYM_CODE_END(ret_from_fork)', focus: {
-    fn: { has: 'blr	x19', refs: ['x-ki'] }, u: { has: 'b	ret_to_user', refs: ['x-user'] } } })
-.fig({ type: 'flow', id: 'x', nodes: [
-    { id: 'x-rf', label: 'ret_from_fork', kind: 'code', col: 1, row: 1 },
-    { id: 'x-ki', label: 'kernel_init', sub: 'x19 指向它', kind: 'code', col: 2, row: 1 },
-    { id: 'x-ex', label: 'kernel_execve', sub: '改寫 pt_regs', kind: 'code', col: 3, row: 1 },
-    { id: 'x-user', label: 'ret_to_user', sub: 'eret 到 EL0 的 /init', kind: 'ok', col: 2, row: 2 } ],
-  edges: [ { from: 'x-rf', to: 'x-ki', kind: 'call' }, { from: 'x-ki', to: 'x-ex', kind: 'call' }, { from: 'x-ex', to: 'x-user', kind: 'pass', label: 'return 0', route: 'vh' } ] })
+    fn: { has: 'blr	x19', refs: ['exec-ki'] }, u: { has: 'b	ret_to_user', refs: ['exec-cpu'] } } })
+.p('看 ' + r('exec-regs', '<code>pt_regs</code>') + ' 什麼時候從空的變成填好的：')
+.fig({ type: 'anim', id: 'exec',
+  title: '先把 user 現場填好，再照常「返回」user',
+  alt: 'PID 1 的 kernel stack 頂端有一格空的 pt_regs。kernel_execve 換上 /init 的位址空間，把進入點、EL0 和 user stack 填進 pt_regs，函式照常返回，最後 CPU 從 pt_regs 載回現場，到 EL0 執行 /init',
+  width: 390, height: 316,
+  legend: 'stack 只畫頂端，往下長；pt_regs 只畫三格。畫的是 kernel 在 EL1 的情況（B1）。「不合法」是建立 PID 1 時故意填的，誤用這份現場會當場出錯。',
+  code: { cite: 'arch/arm64/kernel/entry.S', lines: [
+    'bl	schedule_tail',
+    'cbz	x19, 1f',
+    'mov	x0, x20',
+    'blr	x19',
+    'bl	asm_exit_to_user_mode',
+    'b	ret_to_user' ],
+  src: [null, 'cbz	x19, 1f				// not a kernel thread', null, null, null, null] },
+  items: {
+    stack: { shape: 'box', x: 106, y: 164, w: 196, h: 288 },
+    st: { shape: 'text', x: 106, y: 38, label: 'PID 1 的 kernel stack', size: 14 },
+    regs: { shape: 'box', x: 106, y: 126, w: 184, h: 136 },
+    rt: { shape: 'text', x: 106, y: 73, label: 'pt_regs（user 現場）', size: 14 },
+    pc: { shape: 'box', x: 106, y: 101, w: 172, h: 30, label: 'pc：0' },
+    mode: { shape: 'box', x: 106, y: 135, w: 172, h: 30, label: '模式：不合法' },
+    usp: { shape: 'box', x: 106, y: 169, w: 172, h: 30, label: 'sp：0' },
+    ki: { shape: 'box', x: 106, y: 222, w: 172, h: 34, label: 'kernel_init()' },
+    ex: { shape: 'box', x: 106, y: 268, w: 172, h: 34, label: 'kernel_execve()' },
+    mm: { shape: 'box', x: 309, y: 101, w: 146, h: 56, label: '位址空間', sub: '沒有自己的', tone: 'mute' },
+    cpu: { shape: 'box', x: 309, y: 245, w: 146, h: 60, label: 'CPU：EL1', sub: 'ret_from_fork' } },
+  edges: {
+    'pc-mm': { from: 'pc', to: 'mm' },
+    load: { from: 'regs', to: 'cpu', label: '載回' } },
+  hidden: ['ki', 'ex', 'pc-mm', 'load'],
+  steps: [
+    { say: 'PID 1 第一次被排到，從 ret_from_fork 開始。stack 頂端早就留了 pt_regs 給 user 現場，但裡面是空的。', line: 0, hot: ['regs'] },
+    { say: '呼叫 x19 指的函式，也就是 kernel_init()。這個位址是建立 PID 1 時放的。', line: 3, show: ['ki'], set: { cpu: { sub: 'kernel_init' } }, hot: ['ki'] },
+    { say: 'kernel_init() 做完初始化，呼叫 kernel_execve() 執行 /init。', line: 3, show: ['ex'], set: { cpu: { sub: 'kernel_execve' } }, hot: ['ex'] },
+    { say: 'execve 換上 /init 的位址空間。task 還是同一個，PID 還是 1。', line: 3, set: { mm: { sub: '/init 的', tone: 'accent' } }, hot: ['mm'] },
+    { say: 'execve 把 user 現場填進 pt_regs：從 /init 的進入點開始、EL0、用 user stack。CPU 這時還在 kernel。', line: 3,
+      set: { pc: { label: 'pc：/init 進入點', tone: 'accent' }, mode: { label: '模式：EL0', tone: 'accent' }, usp: { label: 'sp：user stack', tone: 'accent' } }, show: ['pc-mm'], hot: ['regs'] },
+    { say: 'execve 成功，回傳 0。kernel_init() 也跟著返回，回到 ret_from_fork，往下走。', line: 4, hide: ['ki', 'ex'], set: { cpu: { sub: 'ret_from_fork' } }, hot: ['cpu'] },
+    { say: 'ret_to_user 把 pt_regs 載回暫存器，最後 eret。CPU 到 EL0，從 /init 的進入點開始執行。', line: 5, show: ['load'],
+      set: { cpu: { label: 'CPU：EL0', sub: '/init', tone: 'ok' } }, hot: ['load', 'cpu'] } ] })
+.p('PID 1 不必「從 user 進來過」：現場由 execve 填好，返回時照著載入就到了 user。fork 出來的 user 行程第一次執行也走 <code>ret_from_fork</code>，差別是它的 <code>pt_regs</code> 抄自父行程（Ch4 第 2 回）。')
+.p('execve 填的進入點不一定是 <code>/init</code> 自己的。本教材的 <code>/init</code> 是腳本，進入點是直譯器 <code>/bin/sh</code> 的；動態連結的程式則先進動態連結器。')
 .aside('<p>PID 1 沒有 <code>PF_KTHREAD</code>（上回），所以能通過 <code>kernel_execve</code> 開頭的檢查。kernel thread 走同一個 <code>ret_from_fork</code>，但它們的函式通常是無窮迴圈，不會走到後面。</p>', { kind: 'deep' })
 .conclude('<b>手法：讓第一次進 user 和平常返回 user 走同一條路</b>，不寫特例。',
   { proof: '<code>free_initmem</code> 之後，PID 1 停在 <code>kernel_execve</code>（usermode helper 的呼叫不算）：<code>/init</code>、<code>pid=1</code>、<code>comm=swapper/0</code>、<code>system_state=3</code>（<code>SYSTEM_RUNNING</code>）。開機後 <code>/proc/1/comm</code> 是 <code>init</code>，<code>PPid: 0</code>。' })

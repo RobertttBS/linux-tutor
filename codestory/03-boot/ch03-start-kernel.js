@@ -13,16 +13,49 @@ P.chapter({ series, n: 3 })
 .p('<code>start_kernel()</code> 很長，但是一條直線。這一節只看第一大步：<code>setup_arch()</code>。')
 .code({ file: SETUP, fn: 'void __init __no_sanitize_address setup_arch(char **cmdline_p)', from: 'setup_machine_fdt(__fdt_pointer);', to: 'bootmem_init();',
   skip: [['* Initialise the static keys early', 'cpu_uninstall_idmap();'], ['xen_early_init();', '}']],
-  focus: { fdt: { has: 'setup_machine_fdt(__fdt_pointer);', refs: ['mb-fdt'] }, mb: { has: 'arm64_memblock_init();', refs: ['mb-rsv'] }, pg: 'paging_init();', dt: 'unflatten_device_tree();' } })
+  focus: { fdt: { has: 'setup_machine_fdt(__fdt_pointer);', refs: ['mb-rf']}, mb: { has: 'arm64_memblock_init();', refs: ['mb-ri', 'mb-rk']}, pg: 'paging_init();', dt: 'unflatten_device_tree();' } })
 .p('<code>setup_machine_fdt()</code> 掃 FDT 的 memory 節點，每一段 RAM 呼叫 <code>memblock_add()</code>。<code>memblock</code> 是開機用的配置器：只有兩個區間陣列，<code>memory</code>（有的）和 <code>reserved</code>（占用的）。配置就是找一段在 <code>memory</code> 裡、不在 <code>reserved</code> 裡的區間，記進 <code>reserved</code>。',
   { cite: [['drivers/of/fdt.c', 'memblock_add(base, size);'], ['arch/arm64/mm/init.c', 'memblock_reserve(base, size);']] })
 .p('<code>paging_init()</code> 依這份清單建出 linear map（把全部 RAM 映射到一段固定虛擬位址）。<code>unflatten_device_tree()</code> 把扁平的 FDT 展開成 <code>struct device_node</code> 樹，它自己的記憶體也是從 <code>memblock</code> 拿的。')
-.fig({ type: 'memory', id: 'mb', title: 'B1 的 1 GiB RAM（示意）', regions: [
-    { id: 'mb-img', label: 'kernel 映像', sub: '0x40200000 起', w: 4, cls: 'meta' },
-    { id: 'mb-fdt', label: 'FDT', sub: '0x48200000', w: 2, cls: 'info' },
-    { id: 'mb-free', label: '可配置', w: 8, cls: 'free' },
-    { id: 'mb-rsv', label: '其他保留', sub: 'initrd、CMA…', w: 3, cls: 'dim' } ],
-  ptrs: [ { id: 'mb-start', label: '0x40000000', at: 'mb-img' } ], caption: '寬度和順序只是示意。' })
+.p('看第二列每多一段，第三列少了哪一塊。')
+.fig({ type: 'anim', id: 'mb',
+  title: '可以配置的地方，是兩張清單相減算出來的',
+  alt: '三列橫條：memory 記著 1 GiB RAM，reserved 依序多出 FDT、initrd、kernel、page table；每多一段，可配置那一列就少一塊',
+  width: 390, height: 248,
+  legend: '由左到右是低位址到高位址，寬度不按比例。FDT、initrd、kernel 的先後位置取自 B1 實測。省略 CMA 和其他保留區。第三列是當場算的，kernel 沒有存這張清單。',
+  code: { cite: 'mm/memblock.c', lines: [
+    'return memblock_add_range(&memblock.reserved, base, size, nid, flags);',
+    'return memblock_add_range(&memblock.memory, base, size, MAX_NUMNODES, 0);',
+    'if (found && !__memblock_reserve(found, size, nid, MEMBLOCK_RSRV_KERN))' ] },
+  items: {
+    tm: { shape: 'box', x: 195, y: 72, w: 374, h: 36 },
+    tr: { shape: 'box', x: 195, y: 142, w: 374, h: 36 },
+    tf: { shape: 'box', x: 195, y: 212, w: 374, h: 36 },
+    lo: { shape: 'text', x: 8, y: 14, label: '0x40000000', anchor: 'start', size: 13 },
+    hi: { shape: 'text', x: 342, y: 14, label: '0x7fffffff', size: 13 },
+    lm: { shape: 'text', x: 8, y: 40, label: 'memory（有的）', anchor: 'start', size: 14 },
+    lr: { shape: 'text', x: 8, y: 110, label: '減掉 reserved（占用的）', anchor: 'start', size: 14 },
+    lf: { shape: 'text', x: 8, y: 180, label: '等於可配置（算出來的）', anchor: 'start', size: 14 },
+    ram: { shape: 'bar', x: 12, y: 72, w: 366, h: 28, label: '1 GiB RAM', tone: 'accent' },
+    rk: { shape: 'bar', x: 36, y: 142, w: 66, h: 28, label: 'kernel', tone: 'warn' },
+    ri: { shape: 'bar', x: 156, y: 142, w: 58, h: 28, label: 'initrd', tone: 'warn' },
+    rf: { shape: 'bar', x: 226, y: 142, w: 46, h: 28, label: 'FDT', tone: 'warn' },
+    rp: { shape: 'bar', x: 298, y: 142, w: 80, h: 28, label: 'page table', tone: 'warn' },
+    fa: { shape: 'bar', x: 12, y: 212, w: 214, h: 28, tone: 'ok' },
+    fb: { shape: 'bar', x: 102, y: 212, w: 54, h: 28, tone: 'ok' },
+    fc: { shape: 'bar', x: 214, y: 212, w: 12, h: 28, tone: 'ok' },
+    fd: { shape: 'bar', x: 272, y: 212, w: 106, h: 28, tone: 'ok' } },
+  edges: {},
+  hidden: ['ram', 'rk', 'ri', 'rf', 'rp', 'fa', 'fb', 'fc', 'fd'],
+  steps: [
+    { say: '剛進 setup_arch()：兩張清單都是空的，什麼都不能配。' },
+    { say: 'kernel 只知道 FDT 在哪裡，先把它記成占用。還不知道有多少 RAM，所以仍然不能配。', line: 0, show: ['rf'], hot: ['rf'] },
+    { say: '從 FDT 讀到 RAM 的範圍，記進 memory。扣掉 FDT，其餘第一次變成可配置。', line: 1, show: ['ram', 'fa', 'fd'], hot: ['ram'] },
+    { say: 'arm64_memblock_init() 把 initrd 記成占用，可配置那一列就多一個缺口。', line: 0, show: ['ri', 'fc'], set: { fa: { w: 144 } }, hot: ['ri'] },
+    { say: '接著把 kernel 映像自己也記成占用。', line: 0, show: ['rk', 'fb'], set: { fa: { w: 24 } }, hot: ['rk'] },
+    { say: 'paging_init() 要一頁放 page table。從高位址往低找到空位，多記一段占用，就配置好了。', line: 2, show: ['rp'], set: { fd: { w: 26 } }, hot: ['rp'] } ],
+})
+.p('所以 <code>memblock</code> 不需要空閒清單。查「哪裡能配」是當場相減，「配置」是多記一段占用。')
 .conclude('<b>手法：正式配置器需要的東西太多時，先做一個極簡配置器撐到它能運作。</b>',
   { proof: '<code>setup_arch</code> 進入時 <code>memblock.memory.cnt=0</code>；到 <code>mm_core_init</code> 時是 1 段（base <code>0x40000000</code>、大小 <code>0x40000000</code>），<code>reserved.cnt=25</code>。' })
 
@@ -49,13 +82,17 @@ P.chapter({ series, n: 3 })
 .code(sk({ from: 'early_irq_init();', to: 'local_irq_enable();', focus: {
     irq: { has: 'init_IRQ();', refs: ['d-irq'] }, t: { has: 'time_init();', refs: ['d-time'] }, on: { has: 'local_irq_enable();', refs: ['d-on'] } },
   title: 'start_kernel()（節錄：中斷與時間）' }))
-.fig({ type: 'flow', id: 'd', title: '相依順序', nodes: [
-    { id: 'd-mm', label: 'mm_core_init', sub: '能配置', kind: 'code', col: 1, row: 1 },
-    { id: 'd-sched', label: 'sched_init', sub: 'runqueue、idle', kind: 'code', col: 2, row: 1 },
-    { id: 'd-irq', label: 'init_IRQ', sub: 'irqchip、irq stack', kind: 'code', col: 3, row: 1 },
+.p('為什麼是這個順序？看第一個 timer 中斷進來時，會用到哪些東西。')
+.fig({ type: 'flow', id: 'd', title: '第一個 timer 中斷需要什麼', caption: '箭頭的意思是「要先好」。程式碼裡還有別的初始化夾在中間。', nodes: [
+    { id: 'd-mm', label: 'mm_core_init', sub: '能配置', kind: 'code', col: 2, row: 1 },
+    { id: 'd-sched', label: 'sched_init', sub: 'runqueue、目前的 task', kind: 'code', col: 1, row: 2 },
+    { id: 'd-irq', label: 'init_IRQ', sub: '處理函式、irq stack', kind: 'code', col: 2, row: 2 },
     { id: 'd-time', label: 'time_init', sub: 'timer', kind: 'code', col: 3, row: 2 },
-    { id: 'd-on', label: 'local_irq_enable', sub: '中斷開始進來', kind: 'ok', col: 2, row: 2 } ],
-  edges: [ { from: 'd-mm', to: 'd-sched', kind: 'pass' }, { from: 'd-sched', to: 'd-irq', kind: 'pass' }, { from: 'd-irq', to: 'd-time', kind: 'pass' }, { from: 'd-time', to: 'd-on', kind: 'pass' } ] })
+    { id: 'd-on', label: 'local_irq_enable', sub: '第一個 timer 中斷', kind: 'ok', col: 2, row: 3 } ],
+  edges: [ { from: 'd-mm', to: 'd-sched', kind: 'pass' }, { from: 'd-mm', to: 'd-irq', kind: 'pass' }, { from: 'd-mm', to: 'd-time', kind: 'pass' },
+    { from: 'd-irq', to: 'd-time', kind: 'pass' },
+    { from: 'd-sched', to: 'd-on', kind: 'pass' }, { from: 'd-irq', to: 'd-on', kind: 'pass' }, { from: 'd-time', to: 'd-on', kind: 'pass' } ] })
+.p('中間三樣各自要配置記憶體，所以排在 <code>mm_core_init()</code> 之後。登記 timer 中斷要先有中斷控制器，所以 <code>init_IRQ()</code> 又排在 <code>time_init()</code> 之前。')
 .p(`${r('d-sched', '<code>sched_init()</code>')} 的最後呼叫 <code>init_idle(current, ...)</code>，把正在執行開機流程的 <code>init_task</code> 登記成這顆 CPU 的 idle task。它現在還在做初始化，之後才真正當 idle。`,
   { cite: ['kernel/sched/core.c', 'init_idle(current, smp_processor_id());'] })
 .p('中斷打開前，<code>early_boot_irqs_disabled</code> 是 <code>true</code>。幾個 <code>WARN</code> 專門抓「有人太早開中斷」。你在早期路徑上寫程式時，不要用會無條件開中斷的 API（例如 <code>spin_unlock_irq()</code>）。',
@@ -87,10 +124,37 @@ P.chapter({ series, n: 3 })
 .code({ file: 'kernel/printk/printk.c', fn: 'void __init console_init(void)', focus: { n: 'n_tty_init();', loop: 'call = initcall_from_entry(ce);' } })
 .p('真正的 PL011 driver 是 <code>arch_initcall</code>，要到第 5 回的 initcall 階段才 probe。它註冊 console 時，會把 buffer 裡舊的訊息重播一次。例外：已經有 boot console（<code>earlycon</code>）時不重播，避免同一個序列埠印兩遍。',
   { cite: [['drivers/tty/serial/amba-pl011.c', 'arch_initcall(pl011_init);'], ['kernel/printk/printk.c', 'if (newcon->flags & (CON_PRINTBUFFER | CON_BOOT)) {'], ['kernel/printk/printk.c', 'newcon->flags &= ~CON_PRINTBUFFER;']] })
-.fig({ type: 'table', id: 'pk', cols: ['階段', '訊息去哪'], rows: [
-    { cells: ['任何時候', '寫進 log buffer'] },
-    { cells: ['有 <code>earlycon</code>（<code>setup_arch</code> 期間起）', '另外直接寫 UART 暫存器'] },
-    { cells: ['PL011 probe 之後', '沒有 <code>earlycon</code>：先重播 buffer。之後即時送出'] } ] })
+.p('下圖把前四節也收在一起。先找你的程式落在哪兩個時刻之間，再往下看哪些能力已經打開。')
+.fig({ type: 'timeline', id: 'cap',
+  title: '配置、中斷、睡眠、看得到 printk，在不同時刻打開',
+  alt: '執行順序圖：setup_arch 期間起可用 memblock，mm_core_init 之後改用 kmalloc，local_irq_enable 之後收中斷，PID 1 開始執行之後能睡眠；log buffer 全程可用，序列埠要看有沒有 earlycon',
+  width: 390, height: 416,
+  legend: '橫軸是執行順序，長度不代表時間。kmalloc 從 ② 執行到一半起可用。能睡眠指 PID 1 執行的程式，持 spinlock 或關中斷時除外。',
+  items: {
+    v1: { shape: 'vline', x: 108, y: 158, h: 248 }, v2: { shape: 'vline', x: 188, y: 158, h: 248 },
+    v3: { shape: 'vline', x: 238, y: 158, h: 248 }, v4: { shape: 'vline', x: 284, y: 158, h: 248 }, v5: { shape: 'vline', x: 328, y: 158, h: 248 },
+    n1: { shape: 'text', x: 108, y: 20, label: '①', size: 16 }, n2: { shape: 'text', x: 188, y: 20, label: '②', size: 16 },
+    n3: { shape: 'text', x: 238, y: 20, label: '③', size: 16 }, n4: { shape: 'text', x: 284, y: 20, label: '④', size: 16 }, n5: { shape: 'text', x: 328, y: 20, label: '⑤', size: 16 },
+    l1: { shape: 'text', x: 4, y: 56, label: '配置記憶體', anchor: 'start', size: 13 },
+    l2: { shape: 'text', x: 4, y: 96, label: '收中斷', anchor: 'start', size: 13 },
+    l3: { shape: 'text', x: 4, y: 136, label: '能睡眠', anchor: 'start', size: 13 },
+    l4: { shape: 'text', x: 4, y: 176, label: 'printk 存進', anchor: 'start', size: 13 },
+    l5: { shape: 'text', x: 4, y: 216, label: '有 earlycon', anchor: 'start', size: 13 },
+    l6: { shape: 'text', x: 4, y: 256, label: '沒有 earlycon', anchor: 'start', size: 13 },
+    mem: { shape: 'bar', x: 116, y: 56, w: 80, h: 28, label: 'memblock', tone: 'warn' },
+    km: { shape: 'bar', x: 196, y: 56, w: 190, h: 28, label: 'kmalloc', tone: 'ok' },
+    irq: { shape: 'bar', x: 238, y: 96, w: 148, h: 28, label: '可以', tone: 'ok' },
+    slp: { shape: 'bar', x: 284, y: 136, w: 102, h: 28, label: '可以', tone: 'ok' },
+    log: { shape: 'bar', x: 94, y: 176, w: 292, h: 28, label: 'log buffer', tone: 'accent' },
+    ec: { shape: 'bar', x: 130, y: 216, w: 256, h: 28, label: '序列埠看得到', tone: 'ok' },
+    nec: { shape: 'bar', x: 328, y: 256, w: 58, h: 28, label: '看得到', tone: 'ok' },
+    k1: { shape: 'text', x: 4, y: 304, label: '① setup_arch()：讀 device tree', anchor: 'start', size: 14 },
+    k2: { shape: 'text', x: 4, y: 328, label: '② mm_core_init()：換成正式配置器', anchor: 'start', size: 14 },
+    k3: { shape: 'text', x: 4, y: 352, label: '③ local_irq_enable()：打開中斷', anchor: 'start', size: 14 },
+    k4: { shape: 'text', x: 4, y: 376, label: '④ kernel_init()：PID 1 開始執行', anchor: 'start', size: 14 },
+    k5: { shape: 'text', x: 4, y: 400, label: '⑤ PL011 driver probe（第 5 回的 initcall）', anchor: 'start', size: 14 } },
+  edges: {} })
+.p('最下面兩列的差距，就是沒有 <code>earlycon</code> 時看不到訊息的那段時間。訊息都在 log buffer 裡，只是還沒有裝置可以送。')
 .aside('<p>開機卡住、畫面什麼都沒有時，先在命令列加 <code>earlycon</code>。QEMU virt 的 device tree 指出了預設序列埠，所以不用填位址。加 <code>ignore_loglevel</code> 可以看到 <code>pr_debug</code> 以外的所有訊息。</p>', { kind: 'note' })
 .conclude('<b>手法：把「產生訊息」和「輸出裝置」解耦</b>，早期的訊息先存起來。',
   { proof: '加 <code>earlycon</code> 開機：log 出現 <code>printk: legacy bootconsole [pl11] enabled</code>，之後出現 <code>console [ttyAMA0] enabled</code>，接著 <code>bootconsole [pl11] disabled</code>。' })

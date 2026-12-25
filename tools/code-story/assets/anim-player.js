@@ -538,7 +538,7 @@
       }
       var pre = htmlEl('pre', 'af-code');
       for (var li = 0; li < spec.code.lines.length; li++) {
-        var ln = htmlEl('span', 'af-line', spec.code.lines[li] || ' ');
+        var ln = htmlEl('span', 'af-line', (spec.code.lines[li] || ' ').replace(/([^\t]*)\t/g, function (m, a) { return a + '        '.slice(a.length % 8); }));
         lineEls.push(ln);
         pre.appendChild(ln);
       }

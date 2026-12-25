@@ -202,3 +202,7 @@
 - `codeviz/03-boot/gen-overview.js:84-85`：「PID 1 在這之前會等」和 `t1: '等 kthreadd'` 同一個問題。建議改成「排隊中」。
 - `ch01-primary-entry.js:44`：x20「活到 `__primary_switch`」照抄檔頭註解，但 `__primary_switched` 還用它兩次（`set_cpu_boot_mode_flag`、`finalise_el2`）。圖 `regs` 取代這張表後就消失。
 - `ch02-mmu-on.js:13`：idmap「程式段唯讀可執行，其餘可讀寫」不精確。唯讀可執行的範圍是 `_stext` 到 `__initdata_begin`，包含 rodata。開 MMU 的 `.idmap.text` 就在這段裡、`_etext` 之後。
+
+#### 補圖結果（2026-12-25）
+- 完成：regs、ttbr、wx、mb、d、cap、c、ap、l、exec。取代的舊圖：regs（table）、tl、pass、mb（memory）、pk、c（flow）、s、x、l（memory）；d 改內容。
+- 事實審查和新手審查都沒有 P1。P2 已處理。正文修正：`complete()` 的時序、idmap 範圍、init 程式段不必先拆的原因。

@@ -36,14 +36,40 @@ P.chapter({ series, n: 1 })
 .code({ ...asm('primary_entry'), to: 'bl	__pi_create_init_idmap', focus: { m: 'bl	record_mmu_state', a: 'bl	preserve_boot_args', sp: 'adrp	x1, early_init_stack' },
   note: '<code>adrp</code> 用目前的 PC 加偏移算出位址。所以 kernel 被放在哪個實體位址，算出來的就是哪個位址。' })
 .p('<code>bl</code> 是「呼叫並把返回位址放在 <code>x30</code>」，不需要 stack。這幾個小函式只用暫存器。')
-.code({ ...asmL('preserve_boot_args'), focus: { x21: { has: 'mov	x21, x0', refs: ['r-x21'] }, save: { has: 'stp	x21, x1, [x0]', refs: ['r-ba'] }, inval: 'b	dcache_inval_poc' } })
-.p(`${r('r-x21', '<code>x21</code>')} 之後一路帶到 ${r('r-ba', '<code>start_kernel</code>')} 前面。<code>boot_args[]</code> 在記憶體裡留一份，是為了事後檢查 <code>x1</code>–<code>x3</code> 是不是 0。MMU 關著時寫入繞過 cache，所以寫完要把對應的 cache line 作廢，免得之後開了 cache 讀到舊內容。`,
+.code({ ...asmL('preserve_boot_args'), focus: { x21: { has: 'mov	x21, x0', refs: ['regs-x21'] }, save: { has: 'stp	x21, x1, [x0]', refs: ['regs-ba'] }, inval: 'b	dcache_inval_poc' } })
+.p(`${r('regs-x21', '<code>x21</code>')} 之後一路帶到 <code>start_kernel</code> 前面。${r('regs-ba', '<code>boot_args[]</code>')} 在記憶體裡留一份，是為了事後檢查 <code>x1</code>–<code>x3</code> 是不是 0。MMU 關著時寫入繞過 cache，所以寫完要把對應的 cache line 作廢，免得之後開了 cache 讀到舊內容。`,
   { cite: ['arch/arm64/kernel/setup.c', 'if (boot_args[1] || boot_args[2] || boot_args[3]) {'] })
-.fig({ type: 'table', id: 'regs', cols: ['暫存器', '內容', '活到哪裡'], rows: [
-    { id: 'r-x19', cells: ['<code>x19</code>', '進來時 MMU 是不是開著', '<code>start_kernel</code> 之前'] },
-    { id: 'r-x20', cells: ['<code>x20</code>', '進來時的 exception level（下一節）', '<code>__primary_switch</code>'] },
-    { id: 'r-x21', cells: ['<code>x21</code>', 'FDT 實體位址', '存進 <code>__fdt_pointer</code>'] },
-    { id: 'r-ba', cells: ['<code>boot_args[]</code>', '原始的 <code>x0</code>–<code>x3</code>', '整個系統生命期'] } ] })
+.p('下圖先比較前兩列：同一個 FDT 位址，在 <code>x0</code> 和 <code>x21</code> 裡各待多久。')
+.fig({ type: 'timeline', id: 'regs',
+  title: 'x0 很快改作他用，FDT 位址由 x21 帶著走',
+  alt: '執行順序圖：x0 只有開頭放 FDT 位址，x21 接手同一個值，直到 __primary_switched 把它存進 __fdt_pointer；x19、x20、boot_args 各保存另一份交棒狀態',
+  width: 390, height: 372,
+  legend: '由左到右照 head.S 的執行順序，長度不代表時間。x19 最後一次被讀，是在呼叫 init_kernel_el 之前；檔頭註解把它保留到 start_kernel。',
+  items: {
+    v1: { shape: 'vline', x: 88, y: 136, h: 204 }, v2: { shape: 'vline', x: 126, y: 136, h: 204 },
+    v3: { shape: 'vline', x: 178, y: 136, h: 204 }, v4: { shape: 'vline', x: 304, y: 136, h: 204 }, v5: { shape: 'vline', x: 360, y: 136, h: 204 },
+    n1: { shape: 'text', x: 88, y: 20, label: '①', size: 16 }, n2: { shape: 'text', x: 126, y: 20, label: '②', size: 16 },
+    n3: { shape: 'text', x: 178, y: 20, label: '③', size: 16 }, n4: { shape: 'text', x: 304, y: 20, label: '④', size: 16 }, n5: { shape: 'text', x: 360, y: 20, label: '⑤', size: 16 },
+    l0: { shape: 'text', x: 4, y: 56, label: 'x0', anchor: 'start', size: 14 },
+    l21: { shape: 'text', x: 4, y: 96, label: 'x21', anchor: 'start', size: 14 },
+    lba: { shape: 'text', x: 4, y: 136, label: 'boot_args[]', anchor: 'start', size: 13 },
+    l19: { shape: 'text', x: 4, y: 176, label: 'x19', anchor: 'start', size: 14 },
+    l20: { shape: 'text', x: 4, y: 216, label: 'x20', anchor: 'start', size: 14 },
+    x0: { shape: 'bar', x: 88, y: 56, w: 46, h: 28, tone: 'accent', label: 'FDT' },
+    x0b: { shape: 'bar', x: 136, y: 56, w: 250, h: 28, tone: 'mute', label: '一直換用途' },
+    x21: { shape: 'bar', x: 126, y: 96, w: 190, h: 28, tone: 'accent', label: 'FDT 位址' },
+    ba: { shape: 'bar', x: 138, y: 136, w: 248, h: 28, label: '原始 x0–x3' },
+    x19: { shape: 'bar', x: 104, y: 176, w: 256, h: 28, label: '進來時 MMU 開著嗎' },
+    x20: { shape: 'bar', x: 190, y: 216, w: 142, h: 28, label: '進來時的 EL' },
+    k1: { shape: 'text', x: 4, y: 262, label: '① primary_entry：進入點', anchor: 'start', size: 14 },
+    k2: { shape: 'text', x: 4, y: 286, label: '② preserve_boot_args：保存參數', anchor: 'start', size: 14 },
+    k3: { shape: 'text', x: 4, y: 310, label: '③ init_kernel_el：確保在 EL1（下一節）', anchor: 'start', size: 14 },
+    k4: { shape: 'text', x: 4, y: 334, label: '④ __primary_switched：存下 FDT 位址', anchor: 'start', size: 14 },
+    k5: { shape: 'text', x: 4, y: 358, label: '⑤ start_kernel：主要的初始化（第 3 回）', anchor: 'start', size: 14 } },
+  edges: {},
+  hot: ['x21'],
+})
+.p('<code>x0</code> 是傳參數和回傳值用的暫存器，保存參數時就被改掉了。<code>x21</code> 撐到 <code>__primary_switched</code> 把位址存進變數 <code>__fdt_pointer</code>，之後 C 程式從那裡讀。', { cite: [HEAD, 'str_l	x21, __fdt_pointer, x5'] })
 .aside('<p>為什麼挑 <code>x19</code>–<code>x21</code>：AAPCS64 規定它們是 callee-saved。之後呼叫任何函式（包含 C）都不會弄壞它們。<code>head.S</code> 在進入點上方用註解列出分配。</p>', { kind: 'deep' })
 .conclude('<b>手法：在環境最原始的地方只做「記錄」</b>，判斷和使用留到能跑 C 的時候。',
   { proof: '停在 <code>__primary_switch</code>：<code>x19=0</code>（進來時 MMU 關）、<code>x21=0x48200000</code>，跟進入點的 <code>x0</code> 相同。' })

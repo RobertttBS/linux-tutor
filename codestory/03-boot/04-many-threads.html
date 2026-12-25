@@ -204,13 +204,430 @@ svg g.go{cursor:pointer}
   .hero h1{font-size:26px} .ix-hero h1{font-size:28px}
   .pn{grid-template-columns:1fr}
 }
-@media (max-width:640px){ .tbl th{min-width:4.5em} figure.fig .body{overflow-x:auto} figure.fig svg{width:auto;min-width:680px} }
+figure.fig .fx-swipe{display:none;font-size:13px;color:var(--mute)}
+@media (max-width:640px){ figure.fig .fx-swipe{display:inline} figure.fig{padding-left:8px;padding-right:8px} .tbl th{min-width:4.5em} figure.fig .body{overflow-x:auto} figure.fig svg{width:auto;min-width:680px} }
 @media print{ .top,nav.toc{display:none} .wrap{display:block} body{background:#fff} }
 @media (prefers-reduced-motion: reduce){
   html{scroll-behavior:auto}
   svg [data-ref]{transition:none}
 }
 /* anim / tree / timeline：播放器樣式只在用到的頁面內嵌，外觀沿用本頁的 token */
+/* anim-figure player styles. Host vars (--panel --ink --mute --line --accent --active --chg) win when defined. */
+:root {
+  --af-bg: #f6f7f9;
+  --af-panel: #ffffff;
+  --af-ink: #1c2330;
+  --af-mute: #545e6e;
+  --af-line: #dfe3ea;
+  --af-accent: #174699;
+  --af-accent-stroke: #2f6fdd;
+  --af-active: #fff3bf;
+  --af-chg: #8f6000;
+  --af-plain-fill: #f8f9fb;
+  --af-plain-stroke: #9aa4b4;
+  --af-accent-fill: #edf3fe;
+  --af-ok-fill: #ebf7ef;
+  --af-ok-stroke: #257a44;
+  --af-ok-ink: #196134;
+  --af-warn-fill: #fff7df;
+  --af-warn-stroke: #a06a00;
+  --af-warn-ink: #7a5200;
+  --af-red-fill: #c23030;
+  --af-red-stroke: #8e1f1f;
+  --af-red-ink: #ffffff;
+  --af-blk-fill: #2b3340;
+  --af-blk-stroke: #1c2330;
+  --af-blk-ink: #ffffff;
+  --af-mute-fill: #f1f3f6;
+  --af-mute-stroke: #7a8494;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --af-bg: #12151b;
+    --af-panel: #1b2029;
+    --af-ink: #e4e8ef;
+    --af-mute: #9aa7ba;
+    --af-line: #2c3441;
+    --af-accent: #a8c9ff;
+    --af-accent-stroke: #6ea3ff;
+    --af-active: #3d3510;
+    --af-chg: #e8b931;
+    --af-plain-fill: #232a35;
+    --af-plain-stroke: #586477;
+    --af-accent-fill: #1b2b4a;
+    --af-ok-fill: #173124;
+    --af-ok-stroke: #4ac97a;
+    --af-ok-ink: #8de0ad;
+    --af-warn-fill: #382c10;
+    --af-warn-stroke: #e0ac22;
+    --af-warn-ink: #f7d26a;
+    --af-red-fill: #b82d2d;
+    --af-red-stroke: #e57070;
+    --af-red-ink: #ffffff;
+    --af-blk-fill: #090c10;
+    --af-blk-stroke: #6e7b91;
+    --af-blk-ink: #f2f5fa;
+    --af-mute-fill: #1e242e;
+    --af-mute-stroke: #6c788b;
+  }
+}
+
+:root[data-theme="dark"] {
+  --af-bg: #12151b;
+  --af-panel: #1b2029;
+  --af-ink: #e4e8ef;
+  --af-mute: #9aa7ba;
+  --af-line: #2c3441;
+  --af-accent: #a8c9ff;
+  --af-accent-stroke: #6ea3ff;
+  --af-active: #3d3510;
+  --af-chg: #e8b931;
+  --af-plain-fill: #232a35;
+  --af-plain-stroke: #586477;
+  --af-accent-fill: #1b2b4a;
+  --af-ok-fill: #173124;
+  --af-ok-stroke: #4ac97a;
+  --af-ok-ink: #8de0ad;
+  --af-warn-fill: #382c10;
+  --af-warn-stroke: #e0ac22;
+  --af-warn-ink: #f7d26a;
+  --af-red-fill: #b82d2d;
+  --af-red-stroke: #e57070;
+  --af-red-ink: #ffffff;
+  --af-blk-fill: #090c10;
+  --af-blk-stroke: #6e7b91;
+  --af-blk-ink: #f2f5fa;
+  --af-mute-fill: #1e242e;
+  --af-mute-stroke: #6c788b;
+}
+
+.af-fig {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 16px;
+  background: var(--panel, var(--af-panel));
+  color: var(--ink, var(--af-ink));
+  border: 1px solid var(--line, var(--af-line));
+  border-radius: 10px;
+  font: 16px/1.6 system-ui, "PingFang TC", "Noto Sans TC", sans-serif;
+  overflow-x: hidden;
+}
+
+.af-fig:focus-visible {
+  outline: 2px solid var(--accent, var(--af-accent-stroke));
+  outline-offset: 2px;
+}
+
+.af-title {
+  margin: 0 0 10px;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.af-stage {
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.af-svg {
+  display: block;
+  margin: 0 auto;
+  width: 100%;
+  height: auto;
+  font-family: system-ui, "PingFang TC", "Noto Sans TC", sans-serif;
+}
+
+.af-legend {
+  margin: 8px 0 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--mute, var(--af-mute));
+}
+
+.af-code-wrap {
+  margin: 10px 0 0;
+  border: 1px solid var(--line, var(--af-line));
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.af-cite {
+  padding: 3px 10px;
+  font: 12px/1.4 ui-monospace, Menlo, Consolas, monospace;
+  color: var(--mute, var(--af-mute));
+  border-bottom: 1px solid var(--line, var(--af-line));
+  background: var(--af-plain-fill);
+}
+
+.af-code {
+  margin: 0;
+  padding: 4px 0;
+  font: 13px/1.65 ui-monospace, Menlo, Consolas, monospace;
+  overflow-x: auto;
+  max-width: 100%;
+}
+
+.af-line {
+  display: block;
+  width: max-content;
+  min-width: 100%;
+  box-sizing: border-box;
+  padding: 0 10px;
+  border-left: 3px solid transparent;
+  white-space: pre;
+}
+
+.af-line.af-on {
+  background: var(--active, var(--af-active));
+  border-left-color: var(--chg, var(--af-chg));
+  font-weight: 600;
+}
+
+.af-cap {
+  display: grid;
+  margin: 10px 0 8px;
+  line-height: 1.65;
+}
+
+.af-cap > span {
+  grid-area: 1 / 1;
+}
+
+.af-cap-sizer {
+  visibility: hidden;
+}
+
+.af-cap-live {
+  visibility: visible;
+}
+
+.af-ctrl {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.af-btn {
+  font: inherit;
+  font-size: 14px;
+  color: var(--ink, var(--af-ink));
+  background: transparent;
+  border: 1px solid var(--line, var(--af-line));
+  border-radius: 6px;
+  padding: 4px 14px;
+  cursor: pointer;
+}
+
+.af-btn:hover:not(:disabled) {
+  border-color: var(--mute, var(--af-mute));
+}
+
+.af-btn:focus-visible {
+  outline: 2px solid var(--accent, var(--af-accent-stroke));
+  outline-offset: 2px;
+}
+
+.af-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.af-count {
+  margin-left: 4px;
+  font-size: 14px;
+  color: var(--mute, var(--af-mute));
+  font-variant-numeric: tabular-nums;
+}
+
+/* SVG shapes and tones */
+.af-arr {
+  fill: var(--mute, var(--af-mute));
+}
+
+.af-arr-hot {
+  fill: var(--chg, var(--af-chg));
+}
+
+.af-edge line {
+  stroke: var(--mute, var(--af-mute));
+  stroke-width: 2;
+}
+
+.af-edge.af-dashed line {
+  stroke-dasharray: 6 4;
+}
+
+.af-edge.af-hot line {
+  stroke: var(--chg, var(--af-chg));
+  stroke-width: 4;
+}
+
+.af-edge-label {
+  font-size: 13px;
+  font-weight: 600;
+  fill: var(--ink, var(--af-ink));
+  paint-order: stroke fill;
+  stroke: var(--panel, var(--af-panel));
+  stroke-width: 5px;
+  stroke-linejoin: round;
+}
+
+.af-edge-label.af-hot {
+  font-weight: 700;
+}
+
+.af-body {
+  stroke-width: 2;
+}
+
+.af-label {
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.af-sub {
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.af-bar-label {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.af-free-text {
+  font-weight: 600;
+  fill: var(--ink, var(--af-ink));
+}
+
+.af-hot-ring {
+  fill: none;
+  stroke: var(--chg, var(--af-chg));
+  stroke-width: 2;
+  stroke-dasharray: 4 3;
+}
+
+.af-text-hot {
+  fill: var(--active, var(--af-active));
+  stroke: var(--chg, var(--af-chg));
+  stroke-width: 2;
+}
+
+.af-item.af-hot .af-body {
+  stroke: var(--chg, var(--af-chg));
+  stroke-width: 3.5;
+}
+
+.af-shape-vline .af-body {
+  stroke: var(--mute, var(--af-mute));
+  stroke-width: 2;
+  stroke-dasharray: 5 4;
+}
+
+.af-shape-vline.af-hot .af-body {
+  stroke: var(--chg, var(--af-chg));
+  stroke-width: 4;
+  stroke-dasharray: none;
+}
+
+/* Tones */
+.af-tone-plain .af-body {
+  fill: var(--af-plain-fill);
+  stroke: var(--af-plain-stroke);
+}
+.af-tone-plain .af-label,
+.af-tone-plain .af-sub,
+.af-tone-plain .af-bar-label {
+  fill: var(--ink, var(--af-ink));
+}
+
+.af-tone-accent .af-body {
+  fill: var(--af-accent-fill);
+  stroke: var(--af-accent-stroke);
+}
+.af-tone-accent .af-label,
+.af-tone-accent .af-sub,
+.af-tone-accent .af-bar-label {
+  fill: var(--af-accent);
+}
+
+.af-tone-ok .af-body {
+  fill: var(--af-ok-fill);
+  stroke: var(--af-ok-stroke);
+}
+.af-tone-ok .af-label,
+.af-tone-ok .af-sub,
+.af-tone-ok .af-bar-label {
+  fill: var(--af-ok-ink);
+}
+
+.af-tone-warn .af-body {
+  fill: var(--af-warn-fill);
+  stroke: var(--af-warn-stroke);
+}
+.af-tone-warn .af-label,
+.af-tone-warn .af-sub,
+.af-tone-warn .af-bar-label {
+  fill: var(--af-warn-ink);
+}
+
+.af-tone-red .af-body {
+  fill: var(--af-red-fill);
+  stroke: var(--af-red-stroke);
+}
+.af-tone-red .af-label,
+.af-tone-red .af-sub,
+.af-tone-red .af-bar-label {
+  fill: var(--af-red-ink);
+}
+
+.af-tone-black .af-body {
+  fill: var(--af-blk-fill);
+  stroke: var(--af-blk-stroke);
+}
+.af-tone-black .af-label,
+.af-tone-black .af-sub,
+.af-tone-black .af-bar-label {
+  fill: var(--af-blk-ink);
+}
+
+.af-tone-mute .af-body {
+  fill: var(--af-mute-fill);
+  stroke: var(--af-mute-stroke);
+  stroke-dasharray: 5 4;
+}
+.af-tone-mute .af-label,
+.af-tone-mute .af-sub,
+.af-tone-mute .af-bar-label {
+  fill: var(--mute, var(--af-mute));
+}
+
+/* 手機：長程式碼行自動換行，重點不會被切掉 */
+@media (max-width: 520px) {
+  .af-code {
+    font-size: 12px;
+  }
+  .af-line {
+    width: auto;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    padding-left: 26px;
+    text-indent: -16px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .af-fig, .af-fig * {
+    transition: none !important;
+    animation: none !important;
+  }
+}
 
 figure.fig .af-fig{max-width:none;overflow:visible;padding:0;border:0;background:none;--mute:var(--ink2);--chg:var(--need-ink)}
 figure.fig .af-svg{width:100%;overflow:visible}
@@ -223,9 +640,731 @@ figure.fig .af-next{border-color:var(--accent);color:var(--accent)}
 <body>
 <div class="top"><a id="home" href="index.html">⌂</a><span id="crumb"></span><span class="sp"></span><button id="theme" type="button" title="切換深淺色">◐</button></div>
 <div class="wrap" id="wrap"></div>
-<script></script>
+<script>/* 從 ~/.claude/skills/anim-figure 複製後修改；本專案以這份為準。
+   差異：mount(host, spec, {ref, onDraw}) 讓圖上的元素能跟正文互相點亮；沒有 steps 的 spec 畫成靜態圖，不顯示按鈕；
+   最後一步的播放鈕寫「重播」。
+   anim-figure player: classic script defining global AnimFigure = { mount }.
+   Also loadable in Node via require() for { stateAt, frameAt }. */
+(function (root) {
+  'use strict';
+
+  var SVG_NS = 'http://www.w3.org/2000/svg';
+  var TRANSITION_MS = 700;
+  // The line stops at the arrowhead's base, so a thick line never covers the tip.
+  var HEAD = 11, HEAD_HOT = 17, TIP_GAP = 2;
+  var figSeq = 0;
+
+  var SHAPE_DEFAULTS = {
+    circle: { r: 26, tone: 'plain' },
+    box: { w: 120, h: 44, tone: 'plain' },
+    tri: { w: 64, h: 54, tone: 'plain' },
+    bar: { w: 1, h: 24, tone: 'plain' },
+    vline: { h: 40, tone: 'plain' },
+    text: { size: 16, anchor: 'middle', tone: 'plain' },
+  };
+
+  function isWide(cp) {
+    return (
+      (cp >= 0x1100 && cp <= 0x115f) ||
+      (cp >= 0x2e80 && cp <= 0x303e) ||
+      (cp >= 0x3040 && cp <= 0xa4cf) ||
+      (cp >= 0xac00 && cp <= 0xd7a3) ||
+      (cp >= 0xf900 && cp <= 0xfaff) ||
+      (cp >= 0xfe10 && cp <= 0xfe6f) ||
+      (cp >= 0xff00 && cp <= 0xff60) ||
+      (cp >= 0xffe0 && cp <= 0xffe6) ||
+      (cp >= 0x20000 && cp <= 0x2fffd) ||
+      (cp >= 0x30000 && cp <= 0x3fffd)
+    );
+  }
+
+  function estTextWidth(text, size) {
+    var w = 0;
+    var s = String(text || '');
+    for (var i = 0; i < s.length; ) {
+      var cp = s.codePointAt(i);
+      w += isWide(cp) ? size : size * 0.58;
+      i += cp > 0xffff ? 2 : 1;
+    }
+    return w;
+  }
+
+  function clamp(v, lo, hi) {
+    return v < lo ? lo : v > hi ? hi : v;
+  }
+
+  function mix(a, b, k) {
+    return a + (b - a) * k;
+  }
+
+  function holdMs(say) {
+    return Math.max(1800, 90 * String(say || '').length);
+  }
+
+  function itemBox(it) {
+    var x = it.x, y = it.y;
+    if (it.shape === 'circle') {
+      var r = it.r;
+      return { x1: x - r, y1: y - r, x2: x + r, y2: y + r, cx: x, cy: y };
+    }
+    if (it.shape === 'box' || it.shape === 'tri') {
+      var hw = it.w / 2, hh = it.h / 2;
+      return { x1: x - hw, y1: y - hh, x2: x + hw, y2: y + hh, cx: x, cy: y };
+    }
+    if (it.shape === 'bar') {
+      var bh = it.h / 2;
+      return { x1: x, y1: y - bh, x2: x + it.w, y2: y + bh, cx: x + it.w / 2, cy: y };
+    }
+    if (it.shape === 'vline') {
+      var vh = it.h / 2;
+      return { x1: x, y1: y - vh, x2: x, y2: y + vh, cx: x, cy: y };
+    }
+    // text
+    var sz = it.size || 16;
+    var tw = estTextWidth(it.label, sz);
+    var anchor = it.anchor || 'middle';
+    var x1 = anchor === 'start' ? x : anchor === 'end' ? x - tw : x - tw / 2;
+    return {
+      x1: x1,
+      y1: y - sz * 0.5,
+      x2: x1 + tw,
+      y2: y + sz * 0.5,
+      cx: x1 + tw / 2,
+      cy: y,
+    };
+  }
+
+  // Ray from (cx, cy) along unit vector (dx, dy) against triangle edges.
+  function triBorder(it, dx, dy) {
+    var cx = it.x, cy = it.y, hw = it.w / 2, hh = it.h / 2;
+    var pts = [
+      [cx, cy - hh],
+      [cx + hw, cy + hh],
+      [cx - hw, cy + hh],
+    ];
+    var best = Infinity;
+    for (var i = 0; i < 3; i++) {
+      var p1 = pts[i], p2 = pts[(i + 1) % 3];
+      var sx = p2[0] - p1[0], sy = p2[1] - p1[1];
+      var denom = dx * sy - dy * sx;
+      if (Math.abs(denom) < 1e-9) continue;
+      var qx = p1[0] - cx, qy = p1[1] - cy;
+      var t = (qx * sy - qy * sx) / denom;
+      var u = (qx * dy - qy * dx) / denom;
+      if (t > 0 && u >= -1e-6 && u <= 1 + 1e-6 && t < best) best = t;
+    }
+    return isFinite(best) ? [cx + dx * best, cy + dy * best] : [cx, cy];
+  }
+
+  function boxBorder(b, dx, dy, pad) {
+    var hw = Math.max(0, (b.x2 - b.x1) / 2) + (pad || 0);
+    var hh = Math.max(0, (b.y2 - b.y1) / 2) + (pad || 0);
+    var tx = Math.abs(dx) > 1e-9 ? hw / Math.abs(dx) : Infinity;
+    var ty = Math.abs(dy) > 1e-9 ? hh / Math.abs(dy) : Infinity;
+    var t = Math.min(tx, ty);
+    if (!isFinite(t)) return [b.cx, b.cy];
+    return [b.cx + dx * t, b.cy + dy * t];
+  }
+
+  function borderPoint(it, dx, dy) {
+    if (it.shape === 'circle') {
+      return [it.x + dx * it.r, it.y + dy * it.r];
+    }
+    if (it.shape === 'tri') {
+      return triBorder(it, dx, dy);
+    }
+    var pad = it.shape === 'text' ? 2 : 0;
+    return boxBorder(itemBox(it), dx, dy, pad);
+  }
+
+  function stateAt(spec, stepIndex) {
+    var steps = spec.steps || [];
+    var idx = clamp(Math.floor(stepIndex), 0, Math.max(0, steps.length - 1));
+    var items = {};
+    var id;
+    for (id in spec.items) {
+      if (!Object.prototype.hasOwnProperty.call(spec.items, id)) continue;
+      var raw = spec.items[id];
+      var def = SHAPE_DEFAULTS[raw.shape] || {};
+      var it = {};
+      var k;
+      for (k in def) it[k] = def[k];
+      for (k in raw) {
+        if (Object.prototype.hasOwnProperty.call(raw, k)) it[k] = raw[k];
+      }
+      items[id] = it;
+    }
+
+    var hidden = Object.create(null);
+    if (Array.isArray(spec.hidden)) {
+      for (var h = 0; h < spec.hidden.length; h++) hidden[spec.hidden[h]] = true;
+    }
+
+    for (var s = 0; s <= idx; s++) {
+      var st = steps[s] || {};
+      if (st.set) {
+        for (id in st.set) {
+          if (!Object.prototype.hasOwnProperty.call(st.set, id) || !items[id]) continue;
+          var patch = st.set[id];
+          for (var p in patch) {
+            if (Object.prototype.hasOwnProperty.call(patch, p)) items[id][p] = patch[p];
+          }
+        }
+      }
+      if (Array.isArray(st.show)) {
+        for (var si = 0; si < st.show.length; si++) delete hidden[st.show[si]];
+      }
+      if (Array.isArray(st.hide)) {
+        for (var hi = 0; hi < st.hide.length; hi++) hidden[st.hide[hi]] = true;
+      }
+    }
+
+    for (id in items) items[id].visible = !hidden[id];
+
+    var edges = {};
+    if (spec.edges) {
+      for (id in spec.edges) {
+        if (!Object.prototype.hasOwnProperty.call(spec.edges, id)) continue;
+        var e = spec.edges[id];
+        var fromIt = items[e.from];
+        var toIt = items[e.to];
+        edges[id] = {
+          from: e.from,
+          to: e.to,
+          label: e.label,
+          dashed: !!e.dashed,
+          visible: !hidden[id] && !!(fromIt && fromIt.visible) && !!(toIt && toIt.visible),
+        };
+      }
+    }
+
+    var curStep = steps[idx] || {};
+    var hot = Array.isArray(curStep.hot) ? curStep.hot.slice() : [];
+    return {
+      step: idx,
+      say: curStep.say || '',
+      line: typeof curStep.line === 'number' ? curStep.line : null,
+      hot: hot,
+      items: items,
+      edges: edges,
+    };
+  }
+
+  var NUM_FIELDS = { x: 1, y: 1, w: 1, h: 1, r: 1, size: 1 };
+
+  function frameAt(spec, t) {
+    var steps = spec.steps || [];
+    var last = Math.max(0, steps.length - 1);
+    var ct = clamp(t, 0, last);
+    var i = Math.floor(ct);
+    var j = Math.min(i + 1, last);
+    var q = ct - i;
+    var k = q * q * (3 - 2 * q); // smoothstep
+
+    var a = stateAt(spec, i);
+    var b = stateAt(spec, j);
+    var cur = k < 0.5 ? a : b;
+    var hotSet = Object.create(null);
+    for (var hi = 0; hi < cur.hot.length; hi++) hotSet[cur.hot[hi]] = true;
+
+    var items = {};
+    var id;
+    for (id in a.items) {
+      var ai = a.items[id], bi = b.items[id], ci = k < 0.5 ? ai : bi;
+      var out = {};
+      var key;
+      for (key in ci) {
+        if (key === 'visible') continue;
+        if (NUM_FIELDS[key] && typeof ai[key] === 'number' && typeof bi[key] === 'number') {
+          out[key] = mix(ai[key], bi[key], k);
+        } else {
+          out[key] = ci[key];
+        }
+      }
+      out.opacity = mix(ai.visible ? 1 : 0, bi.visible ? 1 : 0, k);
+      out.visible = out.opacity > 0;
+      out.hot = !!hotSet[id];
+      items[id] = out;
+    }
+
+    var edges = {};
+    for (id in a.edges) {
+      var ae = a.edges[id], be = b.edges[id];
+      var op = mix(ae.visible ? 1 : 0, be.visible ? 1 : 0, k);
+      edges[id] = {
+        from: ae.from,
+        to: ae.to,
+        label: ae.label,
+        dashed: ae.dashed,
+        opacity: op,
+        visible: op > 0,
+        hot: !!hotSet[id],
+      };
+    }
+
+    return {
+      t: ct,
+      k: k,
+      step: cur.step,
+      say: cur.say,
+      line: cur.line,
+      hot: cur.hot,
+      items: items,
+      edges: edges,
+    };
+  }
+
+  function svgEl(tag, attrs, text) {
+    var node = document.createElementNS(SVG_NS, tag);
+    if (attrs) {
+      for (var k in attrs) {
+        if (attrs[k] !== undefined && attrs[k] !== null) {
+          node.setAttribute(k, String(attrs[k]));
+        }
+      }
+    }
+    if (text !== undefined && text !== null) node.textContent = String(text);
+    return node;
+  }
+
+  function htmlEl(tag, cls, text) {
+    var node = document.createElement(tag);
+    if (cls) node.className = cls;
+    if (text !== undefined && text !== null) node.textContent = String(text);
+    return node;
+  }
+
+  // 箭頭兩端與標籤中心。標籤離線的距離看方向：水平線留半個字高，垂直線留半個字寬。
+  function edgeGeom(edge, items) {
+    if (!edge.visible) return null;
+    var fIt = items[edge.from], tIt = items[edge.to];
+    if (!fIt || !tIt) return null;
+    var fb = itemBox(fIt), tb = itemBox(tIt);
+    var vx = tb.cx - fb.cx, vy = tb.cy - fb.cy;
+    var dist = Math.hypot(vx, vy);
+    if (dist < 1e-3) return null;
+    var dx = vx / dist, dy = vy / dist;
+    var p1 = borderPoint(fIt, dx, dy);
+    var p2 = borderPoint(tIt, -dx, -dy);
+    var back = (edge.hot ? HEAD_HOT : HEAD) + TIP_GAP;
+    var ex = p2[0] - dx * back;
+    var ey = p2[1] - dy * back;
+    if ((ex - p1[0]) * dx + (ey - p1[1]) * dy < 2) {
+      ex = p2[0];
+      ey = p2[1];
+    }
+    var nx = -dy, ny = dx;
+    if (ny > 0.1 || (Math.abs(ny) <= 0.1 && nx < 0)) {
+      nx = -nx;
+      ny = -ny;
+    }
+    var off = Math.abs(ny) * 12 + Math.abs(nx) * (estTextWidth(edge.label, 13) / 2 + 6);
+    return { p1: p1, ex: ex, ey: ey, lx: (p1[0] + ex) / 2 + nx * off, ly: (p1[1] + ey) / 2 + ny * off };
+  }
+
+  function renderEdge(edge, items, uid) {
+    var m = edgeGeom(edge, items);
+    if (!m) return null;
+    var p1 = m.p1, ex = m.ex, ey = m.ey;
+    var g = svgEl('g', {
+      class: 'af-edge' + (edge.hot ? ' af-hot' : '') + (edge.dashed ? ' af-dashed' : ''),
+      opacity: edge.opacity < 1 ? edge.opacity.toFixed(3) : undefined,
+    });
+    var markerId = uid + (edge.hot ? '-arr-hot' : '-arr');
+    g.appendChild(svgEl('line', {
+      x1: p1[0].toFixed(2),
+      y1: p1[1].toFixed(2),
+      x2: ex.toFixed(2),
+      y2: ey.toFixed(2),
+      'marker-end': 'url(#' + markerId + ')',
+    }));
+    if (edge.label) {
+      g.appendChild(svgEl('text', {
+        class: 'af-edge-label' + (edge.hot ? ' af-hot' : ''),
+        x: m.lx.toFixed(2),
+        y: m.ly.toFixed(2),
+        'text-anchor': 'middle',
+        'dominant-baseline': 'central',
+      }, edge.label));
+    }
+    return g;
+  }
+
+  function triPoints(x, y, hw, hh) {
+    return (
+      x.toFixed(2) + ',' + (y - hh).toFixed(2) + ' ' +
+      (x + hw).toFixed(2) + ',' + (y + hh).toFixed(2) + ' ' +
+      (x - hw).toFixed(2) + ',' + (y + hh).toFixed(2)
+    );
+  }
+
+  function renderItem(it) {
+    if (!it.visible) return null;
+    var tone = it.tone || 'plain';
+    var cls = 'af-item af-shape-' + it.shape + ' af-tone-' + tone + (it.hot ? ' af-hot' : '');
+    var g = svgEl('g', {
+      class: cls,
+      opacity: it.opacity < 1 ? it.opacity.toFixed(3) : undefined,
+    });
+    var x = it.x, y = it.y;
+
+    if (it.shape === 'circle') {
+      var r = it.r;
+      if (it.hot) {
+        g.appendChild(svgEl('circle', { class: 'af-hot-ring', cx: x, cy: y, r: r + 5 }));
+      }
+      g.appendChild(svgEl('circle', { class: 'af-body', cx: x, cy: y, r: r }));
+      if (it.label) {
+        g.appendChild(svgEl('text', {
+          class: 'af-label', x: x, y: it.sub ? y - 7 : y,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.label));
+      }
+      if (it.sub) {
+        g.appendChild(svgEl('text', {
+          class: 'af-sub', x: x, y: y + 10,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.sub));
+      }
+    } else if (it.shape === 'box') {
+      var hw = it.w / 2, hh = it.h / 2;
+      if (it.hot) {
+        g.appendChild(svgEl('rect', {
+          class: 'af-hot-ring', x: x - hw - 4.5, y: y - hh - 4.5,
+          width: it.w + 9, height: it.h + 9, rx: 10,
+        }));
+      }
+      g.appendChild(svgEl('rect', {
+        class: 'af-body', x: x - hw, y: y - hh, width: it.w, height: it.h, rx: 7,
+      }));
+      if (it.label) {
+        g.appendChild(svgEl('text', {
+          class: 'af-label', x: x, y: it.sub ? y - 9 : y,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.label));
+      }
+      if (it.sub) {
+        g.appendChild(svgEl('text', {
+          class: 'af-sub', x: x, y: y + 11,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.sub));
+      }
+    } else if (it.shape === 'tri') {
+      var thw = it.w / 2, thh = it.h / 2;
+      if (it.hot) {
+        g.appendChild(svgEl('polygon', {
+          class: 'af-hot-ring',
+          points: triPoints(x, y, thw + 6, thh + 6),
+        }));
+      }
+      g.appendChild(svgEl('polygon', {
+        class: 'af-body', points: triPoints(x, y, thw, thh),
+      }));
+      if (it.label) {
+        g.appendChild(svgEl('text', {
+          class: 'af-label', x: x, y: y + it.h * 0.16,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.label));
+      }
+    } else if (it.shape === 'bar') {
+      var bh = it.h / 2;
+      if (it.hot) {
+        g.appendChild(svgEl('rect', {
+          class: 'af-hot-ring', x: x - 3.5, y: y - bh - 3.5,
+          width: it.w + 7, height: it.h + 7, rx: 7,
+        }));
+      }
+      g.appendChild(svgEl('rect', {
+        class: 'af-body', x: x, y: y - bh, width: it.w, height: it.h, rx: 4,
+      }));
+      if (it.label) {
+        g.appendChild(svgEl('text', {
+          class: 'af-bar-label', x: x + it.w / 2, y: y,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.label));
+      }
+    } else if (it.shape === 'vline') {
+      var vh = it.h / 2;
+      g.appendChild(svgEl('line', {
+        class: 'af-body', x1: x, y1: y - vh, x2: x, y2: y + vh,
+      }));
+      if (it.label) {
+        g.appendChild(svgEl('text', {
+          class: 'af-sub', x: x, y: y - vh - 10,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.label));
+      }
+    } else if (it.shape === 'text') {
+      var sz = it.size || 16;
+      if (it.hot) {
+        var b = itemBox(it);
+        g.appendChild(svgEl('rect', {
+          class: 'af-text-hot',
+          x: b.x1 - 6, y: b.y1 - 4,
+          width: (b.x2 - b.x1) + 12, height: (b.y2 - b.y1) + 8, rx: 5,
+        }));
+      }
+      g.appendChild(svgEl('text', {
+        class: 'af-free-text',
+        x: x, y: y,
+        'font-size': sz,
+        'text-anchor': it.anchor || 'middle',
+        'dominant-baseline': 'central',
+      }, it.label || ''));
+    }
+    return g;
+  }
+
+  function mount(host, spec, opt) {
+    opt = opt || {};
+    var isStatic = !spec.steps;
+    if (isStatic) spec = Object.assign({}, spec, { steps: [{ say: '', hot: spec.hot || [] }] });
+    var uid = 'af-' + (++figSeq);
+    var steps = spec.steps || [];
+    var last = Math.max(0, steps.length - 1);
+    var still = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    host.classList.add('af-fig');
+    if (!isStatic) host.setAttribute('tabindex', '0');
+    host.setAttribute('role', 'region');
+    host.setAttribute('aria-label', spec.title || spec.alt || '');
+    host.replaceChildren();
+
+    if (spec.title) {
+      host.appendChild(htmlEl('h2', 'af-title', spec.title));
+    }
+
+    var stage = htmlEl('div', 'af-stage');
+    var svg = svgEl('svg', {
+      class: 'af-svg',
+      viewBox: '-6 -6 ' + (spec.width + 12) + ' ' + (spec.height + 12),   // 留 6 給靠邊物件的強調外框
+      role: 'img',
+      'aria-label': spec.alt || '',
+    });
+    svg.style.minWidth = (spec.width * 0.8) + 'px';
+    svg.style.maxWidth = (spec.width * 1.4) + 'px';
+
+    var defs = svgEl('defs');
+    function makeMarker(id, cls, size) {
+      var m = svgEl('marker', {
+        id: id,
+        viewBox: '0 0 10 10',
+        refX: '0',
+        refY: '5',
+        markerWidth: size,
+        markerHeight: size,
+        markerUnits: 'userSpaceOnUse',
+        orient: 'auto',
+      });
+      m.appendChild(svgEl('path', { d: 'M0 1 L10 5 L0 9 Z', class: cls }));
+      return m;
+    }
+    defs.appendChild(makeMarker(uid + '-arr', 'af-arr', HEAD));
+    defs.appendChild(makeMarker(uid + '-arr-hot', 'af-arr-hot', HEAD_HOT));
+    svg.appendChild(defs);
+
+    var scene = svgEl('g', { class: 'af-scene' });
+    svg.appendChild(scene);
+    stage.appendChild(svg);
+    host.appendChild(stage);
+
+    if (spec.legend) {
+      host.appendChild(htmlEl('p', 'af-legend', spec.legend));
+    }
+
+    var lineEls = [];
+    if (spec.code && Array.isArray(spec.code.lines) && spec.code.lines.length) {
+      var codeWrap = htmlEl('div', 'af-code-wrap');
+      if (spec.code.cite) {
+        codeWrap.appendChild(htmlEl('div', 'af-cite', spec.code.cite));
+      }
+      var pre = htmlEl('pre', 'af-code');
+      for (var li = 0; li < spec.code.lines.length; li++) {
+        var ln = htmlEl('span', 'af-line', (spec.code.lines[li] || ' ').replace(/([^\t]*)\t/g, function (m, a) { return a + '        '.slice(a.length % 8); }));
+        lineEls.push(ln);
+        pre.appendChild(ln);
+      }
+      codeWrap.appendChild(pre);
+      host.appendChild(codeWrap);
+    }
+
+    // Reserve height for longest caption using stacked CSS grid cells.
+    var cap = htmlEl('div', 'af-cap');
+    for (var ci = 0; ci < steps.length; ci++) {
+      var sizer = htmlEl('span', 'af-cap-sizer', steps[ci].say || '');
+      sizer.setAttribute('aria-hidden', 'true');
+      cap.appendChild(sizer);
+    }
+    var capLive = htmlEl('span', 'af-cap-live', '');
+    capLive.setAttribute('aria-live', 'polite');
+    cap.appendChild(capLive);
+    if (!isStatic) host.appendChild(cap);
+
+    var ctrl = htmlEl('div', 'af-ctrl');
+    var prevBtn = htmlEl('button', 'af-btn af-prev', '上一步');
+    prevBtn.type = 'button';
+    var nextBtn = htmlEl('button', 'af-btn af-next', '下一步');
+    nextBtn.type = 'button';
+    var playBtn = htmlEl('button', 'af-btn af-play', '播放');
+    playBtn.type = 'button';
+    var countEl = htmlEl('span', 'af-count', '1 / ' + steps.length);
+    ctrl.appendChild(prevBtn);
+    ctrl.appendChild(nextBtn);
+    ctrl.appendChild(playBtn);
+    ctrl.appendChild(countEl);
+    if (!isStatic) host.appendChild(ctrl);
+
+    var at = 0;
+    var curT = 0;
+    var run = 0;
+    var rafId = 0;
+    var timer = 0;
+    var playing = false;
+
+    function draw(t) {
+      var fr = frameAt(spec, t);
+      curT = fr.t;
+      var nodes = [];
+      var id, node;
+      function addItem(k) {
+        var n = renderItem(fr.items[k]);
+        if (n) { if (opt.ref) n.setAttribute('data-ref', opt.ref + k); nodes.push(n); }
+      }
+      // 沒有 label 的 box 是外框：最先畫，箭頭才不會被它蓋住。其餘物件畫在箭頭上面，蓋住接點。
+      function isFrame(it) { return it.shape === 'box' && !it.label; }
+      for (id in fr.items) if (isFrame(fr.items[id])) addItem(id);
+      for (id in fr.edges) {
+        node = renderEdge(fr.edges[id], fr.items, uid);
+        if (node) { if (opt.ref) node.setAttribute('data-ref', opt.ref + id); nodes.push(node); }
+      }
+      for (id in fr.items) if (!isFrame(fr.items[id])) addItem(id);
+      scene.replaceChildren.apply(scene, nodes);
+
+      for (var m = 0; m < lineEls.length; m++) {
+        lineEls[m].classList.toggle('af-on', fr.line === m);
+      }
+      if (capLive.textContent !== fr.say) capLive.textContent = fr.say;
+      countEl.textContent = (fr.step + 1) + ' / ' + steps.length;
+      prevBtn.disabled = fr.step <= 0;
+      nextBtn.disabled = fr.step >= last;
+      if (!playing) playBtn.textContent = fr.step >= last ? '重播' : '播放';
+      if (opt.onDraw) opt.onDraw();
+    }
+
+    function cancelAnim() {
+      run++;
+      if (rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+    }
+
+    function stop() {
+      playing = false;
+      if (timer) {
+        clearTimeout(timer);
+        timer = 0;
+      }
+      playBtn.textContent = at >= last ? '重播' : '播放';
+    }
+
+    function go(to, onDone) {
+      var target = clamp(to, 0, last);
+      var from = curT;
+      cancelAnim();
+      var myRun = run;
+      at = target;
+      if (still || target < from || target === from) {
+        draw(target);
+        if (onDone) onDone();
+        return;
+      }
+      var t0 = performance.now();
+      function tick(now) {
+        if (myRun !== run) return;
+        var p = clamp((now - t0) / TRANSITION_MS, 0, 1);
+        draw(p < 1 ? mix(from, target, p) : target);
+        if (p < 1) {
+          rafId = requestAnimationFrame(tick);
+        } else {
+          rafId = 0;
+          if (onDone) onDone();
+        }
+      }
+      rafId = requestAnimationFrame(tick);
+    }
+
+    function scheduleNext() {
+      if (!playing) return;
+      if (at >= last) {
+        stop();
+        return;
+      }
+      timer = setTimeout(function () {
+        timer = 0;
+        if (!playing) return;
+        go(at + 1, scheduleNext);
+      }, holdMs(steps[at].say));
+    }
+
+    prevBtn.addEventListener('click', function () {
+      stop();
+      go(Math.max(0, at - 1));
+    });
+    nextBtn.addEventListener('click', function () {
+      stop();
+      go(Math.min(last, at + 1));
+    });
+    playBtn.addEventListener('click', function () {
+      if (playing) {
+        stop();
+        return;
+      }
+      playing = true;
+      playBtn.textContent = '暫停';
+      if (at >= last) {
+        go(0, scheduleNext);
+      } else {
+        go(at + 1, scheduleNext);
+      }
+    });
+    host.addEventListener('keydown', function (e) {
+      if (e.altKey || e.ctrlKey || e.metaKey) return;
+      if (!host.contains(document.activeElement)) return;
+      if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        stop();
+        go(Math.max(0, at - 1));
+      } else if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        stop();
+        go(Math.min(last, at + 1));
+      }
+    });
+
+    draw(0);
+
+    return {
+      seek: function (t) {
+        stop();
+        cancelAnim();
+        var ct = clamp(Number(t) || 0, 0, last);
+        at = Math.round(ct);
+        draw(ct);
+      },
+      steps: steps.length,
+    };
+  }
+
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = { stateAt: stateAt, frameAt: frameAt, estTextWidth: estTextWidth, itemBox: itemBox, edgeGeom: edgeGeom, mount: mount };
+  } else {
+    root.AnimFigure = { mount: mount };
+  }
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+</script>
 <script>
-const D = {"v":1,"kind":"chapter","nav":{"prev":{"title":"Ch2 kernel 的資料結構","href":"../02-data-structures/index.html"},"next":{"title":"Ch4 process 與 thread","href":"../04-process/index.html"},"viz":[{"title":"Ch3 開機：有哪些角色","href":"../../codeviz/03-boot/intro.html"},{"title":"Ch3 開機總覽：從 primary_entry 到 /init","href":"../../codeviz/03-boot/overview.html"}]},"lab":null,"series":{"title":"Ch3 開機","subtitle":"從一顆 MMU 關著的 CPU，到第一個 user process","count":5},"n":4,"title":"從一條執行流變成很多條","predict":{"q":"start_kernel 是一路執行下來的一條流程，還不是任何 kernel_clone 生出來的 task。它建完 PID 1 之後，自己怎麼辦？","a":"它本來就是靜態配置好的 init_task（PID 0）。建完兩個 thread 後，它進入無窮迴圈，成為開機 CPU 的 idle task。"},"goal":"讓系統出現 PID 1、kthreadd、idle，並讓第二顆 CPU 開始工作。","done":"你能說出開機的那條執行流最後變成什麼，以及第二顆 CPU 醒來時用誰的 stack。","question":null,"recall":"上回說到：記憶體、排程器、中斷、console 都能用了。執行中的仍只有 \u003ccode>init_task\u003c/code>（PID 0），只有一顆 CPU。","next":"PID 1 現在還是一個 kernel thread，名字還叫 \u003ccode>swapper/0\u003c/code>。下回看它跑完所有 initcall，然後變成 \u003ccode>/init\u003c/code>。","verify":"\u003cp>\u003ccode>verify/run.sh ch03-threads-b1\u003c/code>：\u003c/p>\u003cpre>ch03 rest_init: comm=swapper/0 pid=0 PF_KTHREAD=1\nch03 clone#1 flags=0x800100 fn_is_kernel_init=1 kthread=0\nch03 clone#2 flags=0x800700 fn_is_kthreadd=1 kthread=1\nch03 kernel_init runs as pid=1 PF_KTHREAD=0\nch03 kthreadd runs as pid=2 PF_KTHREAD=1\nch03 secondary_entry: pc=0x4261c5b0 SCTLR.M=0 EL=1 x0(context)=0x0\nch03 secondary_start_kernel: comm=swapper/1 pid=0 PF_KTHREAD=1\nch03 current == secondary_data.task from boot CPU: 1\nch03 secondary pc=0xffff80008004b1e0 SCTLR.M=1 TTBR1=0x42620000 online_cpus=1\u003c/pre>\u003cp>一條執行流變成：PID 1、PID 2、每顆 CPU 一個 idle。兩顆 CPU 的 idle 都是 \u003ccode>pid=0\u003c/code>，但各是不同的 \u003ccode>task_struct\u003c/code>。\u003c/p>","verifyFig":null,"sections":[{"title":"讓 PID 1 和 kernel thread 的母體出生","goal":"系統多出兩個 task：之後變成 user init 的 PID 1，和負責生所有 kernel thread 的 kthreadd。","problem":"之後的初始化需要會睡眠的流程和很多背景 thread。PID 1 按慣例必須是第一個。可是 PID 1 做初始化時又需要建 kernel thread，而建 thread 的是 kthreadd。兩邊互相依賴。","lead":null,"blocks":[{"type":"p","html":"\u003ccode>rest_init()\u003c/code> 先建 PID 1，再建 kthreadd，用一個 completion 讓 PID 1 等。"},{"type":"code","file":"init/main.c","abs":"/Volumes/LinuxSrc/linux/init/main.c","title":"static noinline void __ref __noreturn rest_init(void)","start":751,"end":803,"lines":[{"n":751,"t":"static noinline void __ref __noreturn rest_init(void)","off":false},{"n":752,"t":"{","off":false},{"n":753,"t":"    struct kernel_clone_args init_args = {","off":false},{"n":754,"t":"        .flags        = (CLONE_VM | CLONE_UNTRACED),","off":false},{"n":755,"t":"        .fn        = kernel_init,","off":false,"k":"args","refs":["c-init"],"state":null},{"n":756,"t":"        .fn_arg        = NULL,","off":false},{"n":757,"t":"    };","off":false},{"n":758,"t":"    struct task_struct *tsk;","off":false},{"n":759,"t":"    int pid;","off":false},{"n":760,"t":"","off":false},{"n":761,"t":"    rcu_scheduler_starting();","off":false},{"n":762,"t":"    /*","off":false},{"gap":3},{"n":766,"t":"     */","off":false},{"n":767,"t":"    pid = kernel_clone(&init_args);","off":false,"k":"c1","refs":["c-init"],"state":null},{"n":768,"t":"    /*","off":false},{"gap":3},{"n":772,"t":"     */","off":false},{"n":773,"t":"    rcu_read_lock();","off":false},{"n":774,"t":"    tsk = find_task_by_pid_ns(pid, &init_pid_ns);","off":false},{"n":775,"t":"    tsk->flags |= PF_NO_SETAFFINITY;","off":false},{"n":776,"t":"    set_cpus_allowed_ptr(tsk, cpumask_of(smp_processor_id()));","off":false,"k":"pin","refs":[],"state":null},{"n":777,"t":"    rcu_read_unlock();","off":false},{"n":778,"t":"","off":false},{"n":779,"t":"    numa_default_policy();","off":false},{"n":780,"t":"    pid = kernel_thread(kthreadd, NULL, NULL, CLONE_FS | CLONE_FILES);","off":false,"k":"c2","refs":["c-kt"],"state":null},{"n":781,"t":"    rcu_read_lock();","off":false},{"n":782,"t":"    kthreadd_task = find_task_by_pid_ns(pid, &init_pid_ns);","off":false},{"n":783,"t":"    rcu_read_unlock();","off":false},{"n":784,"t":"","off":false},{"n":785,"t":"    /*","off":false},{"gap":5},{"n":791,"t":"     */","off":false},{"n":792,"t":"    system_state = SYSTEM_SCHEDULING;","off":false},{"n":793,"t":"","off":false},{"n":794,"t":"    complete(&kthreadd_done);","off":false,"k":"done","refs":["c-done"],"state":null},{"n":795,"t":"","off":false},{"n":796,"t":"    /*","off":false},{"n":797,"t":"     * The boot idle thread must execute schedule()","off":false},{"n":798,"t":"     * at least once to get things moving:","off":false},{"n":799,"t":"     */","off":false},{"n":800,"t":"    schedule_preempt_disabled();","off":false},{"n":801,"t":"    /* Call into cpu_idle with preempt disabled */","off":false},{"n":802,"t":"    cpu_startup_entry(CPUHP_ONLINE);","off":false,"k":"idle","refs":["c-idle"],"state":null},{"n":803,"t":"}","off":false}],"focus":{"args":755,"c1":767,"pin":776,"c2":780,"done":794,"idle":802},"note":null},{"type":"fig","fig":{"type":"flow","id":"c","title":"rest_init 之後","nodes":[{"id":"c-boot","label":"PID 0 init_task","sub":"執行 rest_init","kind":"code","col":2,"row":1},{"id":"c-init","label":"PID 1 kernel_init","sub":"先生出來","kind":"code","col":1,"row":2},{"id":"c-kt","label":"PID 2 kthreadd","sub":"後生出來","kind":"code","col":3,"row":2},{"id":"c-done","label":"kthreadd_done","sub":"PID 1 在這裡等","kind":"note","col":1,"row":3},{"id":"c-idle","label":"PID 0 進 idle 迴圈","kind":"ok","col":2,"row":3}],"edges":[{"from":"c-boot","to":"c-init","kind":"call","route":"hv"},{"from":"c-boot","to":"c-kt","kind":"call","route":"hv"},{"from":"c-init","to":"c-done","kind":"pass"},{"from":"c-boot","to":"c-idle","kind":"pass"}]}},{"type":"p","html":"\u003ccode>complete()\u003c/code> 之前 \u003ccode>kernel_init\u003c/code> 就可能已經開始跑。它先呼叫 \u003ccode>init_userspace_fs()\u003c/code>，接著 \u003ccode>wait_for_completion(&amp;kthreadd_done)\u003c/code>。需要 kthreadd 的工作都在這個等待之後，所以先跑到也沒關係。","cite":[{"file":"init/main.c","abs":"/Volumes/LinuxSrc/linux/init/main.c","has":"init_userspace_fs();","line":1628,"approx":null},{"file":"init/main.c","abs":"/Volumes/LinuxSrc/linux/init/main.c","has":"wait_for_completion(&kthreadd_done);","line":1633,"approx":null}]},{"type":"p","html":"兩個 clone 的差別在 \u003ccode>.kthread\u003c/code>。\u003ccode>kernel_init\u003c/code> 用的 \u003ccode>kernel_clone_args\u003c/code> \u003cb>沒有\u003c/b>設它，所以 PID 1 沒有 \u003ccode>PF_KTHREAD\u003c/code>，之後才能 \u003ccode>exec\u003c/code> 成 user process。\u003ccode>kernel_thread()\u003c/code> 會設 \u003ccode>.kthread = 1\u003c/code>。","cite":[{"file":"kernel/fork.c","abs":"/Volumes/LinuxSrc/linux/kernel/fork.c","has":"p->flags &= ~PF_KTHREAD;","line":2142,"approx":null},{"file":"kernel/fork.c","abs":"/Volumes/LinuxSrc/linux/kernel/fork.c","has":"p->flags |= PF_KTHREAD;","line":2144,"approx":null}]},{"type":"conclude","html":"\u003cb>手法：兩邊互相依賴時，固定建立順序，再用 completion 擋住先跑的那一方。\u003c/b>","proof":"兩次 clone 的 flags 是 \u003ccode>0x800100\u003c/code>（\u003ccode>kthread=0\u003c/code>）和 \u003ccode>0x800700\u003c/code>（\u003ccode>kthread=1\u003c/code>）；之後 \u003ccode>pid=1\u003c/code> 的 \u003ccode>PF_KTHREAD\u003c/code> 是 0，\u003ccode>pid=2\u003c/code> 是 1。"}]},{"title":"讓開機的那條執行流退位成 idle","goal":"\u003ccode>start_kernel\u003c/code> 這條流程不結束，也不浪費 CPU，而是成為沒事做時執行的 task。","problem":"課本的 idle process 像是另外建的一個 process。Linux 沒有建它：開機流程本身就是一個 task。而且 \u003ccode>rest_init()\u003c/code> 之後不能返回，因為呼叫它的 \u003ccode>start_kernel()\u003c/code> 所在的記憶體稍後會被釋放。","lead":null,"blocks":[{"type":"p","html":"最後兩行：先讓出一次 CPU，然後永遠在 idle 迴圈裡。"},{"type":"code","file":"kernel/sched/idle.c","abs":"/Volumes/LinuxSrc/linux/kernel/sched/idle.c","title":"void cpu_startup_entry(enum cpuhp_state state)","start":452,"end":459,"lines":[{"n":452,"t":"void cpu_startup_entry(enum cpuhp_state state)","off":false},{"n":453,"t":"{","off":false},{"n":454,"t":"    current->flags |= PF_IDLE;","off":false,"k":"f","refs":[],"state":null},{"n":455,"t":"    arch_cpu_idle_prepare();","off":false},{"n":456,"t":"    cpuhp_online_idle(state);","off":false},{"n":457,"t":"    while (1)","off":false},{"n":458,"t":"        do_idle();","off":false,"k":"l","refs":[],"state":null},{"n":459,"t":"}","off":false}],"focus":{"f":454,"l":458},"note":null},{"type":"p","html":"\u003ccode>start_kernel\u003c/code> 是 \u003ccode>__init\u003c/code>，開機完會釋放。\u003ccode>rest_init\u003c/code> 是 \u003ccode>__ref noinline\u003c/code>，不在那一段。所以 PID 0 停在這裡是安全的。","cite":[{"file":"init/main.c","abs":"/Volumes/LinuxSrc/linux/init/main.c","has":"be reaped by free_initmem before the root thread has proceeded to","line":743,"approx":null}]},{"type":"fig","fig":{"type":"table","id":"i","cols":["函式","在 __init 區段？","原因"],"rows":[{"cells":["\u003ccode>start_kernel\u003c/code>","是","只跑一次"]},{"cells":["\u003ccode>rest_init\u003c/code>","否","PID 0 永遠停在它裡面"]},{"cells":["\u003ccode>kernel_init\u003c/code>","否","自己要執行 \u003ccode>free_initmem()\u003c/code>"]}]}},{"type":"aside","kind":"warn","html":"\u003cp>\u003cb>寫 \u003ccode>__init\u003c/code> 程式的規則。\u003c/b>\u003ccode>__init\u003c/code> 函式和 \u003ccode>__initdata\u003c/code> 在開機後消失。非 \u003ccode>__init\u003c/code> 的程式不能在之後引用它們。build 時 \u003ccode>modpost\u003c/code> 會報 \u003ccode>section mismatch\u003c/code>。確定引用只發生在開機期時，才標 \u003ccode>__ref\u003c/code>，並寫註解說明。\u003c/p>","limit":null,"title":null},{"type":"conclude","html":"\u003cb>手法：最後一條執行流不需要「結束」，改派它一個永遠的工作。\u003c/b>","proof":"GDB：\u003ccode>&amp;start_kernel\u003c/code> 在 \u003ccode>[__init_begin, __init_end)\u003c/code> 內（1），\u003ccode>&amp;rest_init\u003c/code> 和 \u003ccode>&amp;kernel_init\u003c/code> 不在（0、0）。","cite":[{"file":"include/linux/init.h","abs":"/Volumes/LinuxSrc/linux/include/linux/init.h","has":"#define __ref            __section(\".ref.text\") noinline","line":69,"approx":null}]}]},{"title":"叫醒其他 CPU","goal":"第二顆 CPU 開著 MMU、有自己的 stack 和 idle task，加入排程。","problem":"其他 CPU 在開機時停在韌體裡。它們醒來時跟開機 CPU 一開始一樣：MMU 關閉，而且沒有 stack。開機 CPU 必須事先把「stack 在哪」放在它找得到的地方。","lead":null,"blocks":[{"type":"p","html":"PID 1 的 \u003ccode>kernel_init_freeable()\u003c/code> 呼叫 \u003ccode>smp_init()\u003c/code>。它先替開機 CPU 以外的每顆 CPU \u003ccode>fork_idle()\u003c/code> 一個 idle task（開機 CPU 的 idle 就是 \u003ccode>init_task\u003c/code>），再一顆顆帶起來。在用 PSCI（arm64 的電源管理韌體介面）的機器上，叫醒就是一次韌體呼叫，參數是進入點的\u003cb>實體位址\u003c/b>。","cite":[{"file":"kernel/smpboot.c","abs":"/Volumes/LinuxSrc/linux/kernel/smpboot.c","has":"tsk = fork_idle(cpu);","line":53,"approx":null},{"file":"kernel/smpboot.c","abs":"/Volumes/LinuxSrc/linux/kernel/smpboot.c","has":"if (cpu != boot_cpu)","line":71,"approx":null}]},{"type":"code","file":"arch/arm64/kernel/smp.c","abs":"/Volumes/LinuxSrc/linux/arch/arm64/kernel/smp.c","title":"__cpu_up()（前半）","start":113,"end":176,"lines":[{"n":113,"t":"int __cpu_up(unsigned int cpu, struct task_struct *idle)","off":false},{"n":114,"t":"{","off":false},{"n":115,"t":"    int ret;","off":false},{"n":116,"t":"    long status;","off":false},{"n":117,"t":"","off":false},{"n":118,"t":"    /*","off":false},{"n":119,"t":"     * We need to tell the secondary core where to find its stack and the","off":false},{"n":120,"t":"     * page tables.","off":false},{"n":121,"t":"     */","off":false},{"n":122,"t":"    secondary_data.task = idle;","off":false,"k":"d","refs":["s-data"],"state":null},{"n":123,"t":"    update_cpu_boot_status(CPU_MMU_OFF);","off":false},{"n":124,"t":"","off":false},{"n":125,"t":"    /* Now bring the CPU into our world */","off":false},{"n":126,"t":"    ret = boot_secondary(cpu, idle);","off":false,"k":"b","refs":["s-psci"],"state":null},{"n":127,"t":"    if (ret) {","off":false},{"n":128,"t":"        if (ret != -EPERM)","off":false},{"n":129,"t":"            pr_err(\"CPU%u: failed to boot: %d\\n\", cpu, ret);","off":false},{"n":130,"t":"        return ret;","off":false},{"n":131,"t":"    }","off":false},{"n":132,"t":"","off":false},{"n":133,"t":"    /*","off":false},{"n":134,"t":"     * CPU was successfully started, wait for it to come online or","off":false},{"n":135,"t":"     * time out.","off":false},{"n":136,"t":"     */","off":false},{"n":137,"t":"    wait_for_completion_timeout(&cpu_running,","off":false,"k":"w","refs":["s-done"],"state":null},{"n":138,"t":"                    msecs_to_jiffies(5000));","off":false}],"focus":{"d":122,"b":126,"w":137},"note":null},{"type":"code","file":"arch/arm64/kernel/psci.c","abs":"/Volumes/LinuxSrc/linux/arch/arm64/kernel/psci.c","title":"static int cpu_psci_cpu_boot(unsigned int cpu)","start":39,"end":47,"lines":[{"n":39,"t":"static int cpu_psci_cpu_boot(unsigned int cpu)","off":false},{"n":40,"t":"{","off":false},{"n":41,"t":"    phys_addr_t pa_secondary_entry = __pa_symbol(secondary_entry);","off":false,"k":"pa","refs":["s-psci"],"state":null},{"n":42,"t":"    int err = psci_ops.cpu_on(cpu_logical_map(cpu), pa_secondary_entry);","off":false},{"n":43,"t":"    if (err && err != -EPERM)","off":false},{"n":44,"t":"        pr_err(\"failed to boot CPU%d (%d)\\n\", cpu, err);","off":false},{"n":45,"t":"","off":false},{"n":46,"t":"    return err;","off":false},{"n":47,"t":"}","off":false}],"focus":{"pa":41},"note":null},{"type":"p","html":"新 CPU 從 \u003ccode>secondary_entry\u003c/code> 開始。它走的是開機 CPU 的縮短版：\u003ccode>init_kernel_el\u003c/code>、\u003ccode>__cpu_setup\u003c/code>、\u003ccode>__enable_mmu\u003c/code>（直接用 \u003ccode>swapper_pg_dir\u003c/code>），然後讀 \u003ccode>secondary_data.task\u003c/code> 當 \u003ccode>current\u003c/code>。"},{"type":"code","file":"arch/arm64/kernel/head.S","abs":"/Volumes/LinuxSrc/linux/arch/arm64/kernel/head.S","title":"SYM_FUNC_START_LOCAL(secondary_startup)","start":360,"end":378,"lines":[{"n":360,"t":"SYM_FUNC_START_LOCAL(secondary_startup)","off":false},{"n":361,"t":"    /*","off":false},{"n":362,"t":"     * Common entry point for secondary CPUs.","off":false},{"n":363,"t":"     */","off":false},{"n":364,"t":"    mov    x20, x0                // preserve boot mode","off":false},{"n":365,"t":"","off":false},{"gap":5},{"n":371,"t":"","off":false},{"n":372,"t":"    bl    __cpu_setup            // initialise processor","off":false},{"n":373,"t":"    adrp    x1, swapper_pg_dir","off":false,"k":"sw","refs":[],"state":null},{"n":374,"t":"    adrp    x2, idmap_pg_dir","off":false},{"n":375,"t":"    bl    __enable_mmu","off":false,"k":"m","refs":[],"state":null},{"n":376,"t":"    ldr    x8, =__secondary_switched","off":false},{"n":377,"t":"    br    x8","off":false},{"n":378,"t":"SYM_FUNC_END(secondary_startup)","off":false}],"focus":{"m":375,"sw":373},"note":null},{"type":"fig","fig":{"type":"flow","id":"s","title":"兩顆 CPU 的交接","nodes":[{"id":"s-data","label":"secondary_data.task","sub":"交接用的全域變數","kind":"mem","col":2,"row":1},{"id":"s-psci","label":"PSCI CPU_ON","sub":"CPU0 發出","kind":"hw","col":1,"row":2},{"id":"s-sec","label":"secondary_entry","sub":"CPU1，MMU 關","kind":"code","col":3,"row":2},{"id":"s-done","label":"complete(&cpu_running)","sub":"CPU1 上線後通知","kind":"ok","col":2,"row":3}],"edges":[{"from":"s-psci","to":"s-sec","kind":"call","label":"叫醒"},{"from":"s-data","to":"s-sec","kind":"data","route":"hv"},{"from":"s-sec","to":"s-done","kind":"call","route":"vh"}]}},{"type":"aside","kind":"deep","html":"\u003cp>開機 CPU 用 \u003ccode>wait_for_completion_timeout\u003c/code> 等 5 秒。失敗時先讀 \u003ccode>secondary_data.status\u003c/code>，這是新 CPU 開了 MMU 之後寫的。它仍是初始值時，才讀 \u003ccode>__early_cpu_boot_status\u003c/code>。後者是 MMU 關閉時寫的，只有兩種原因：不支援這個 page size，或不支援 52-bit VA。\u003c/p>\u003cp>新 CPU 上線後在 \u003ccode>secondary_start_kernel()\u003c/code> 註冊自己，最後也進 \u003ccode>cpu_startup_entry()\u003c/code>。\u003c/p>","limit":null,"title":null},{"type":"conclude","html":"\u003cb>手法：先在開機 CPU 上把資源備好，再叫醒對方\u003c/b>；新 CPU 不需要配置任何東西。","proof":"CPU1 停在 \u003ccode>secondary_entry\u003c/code>：\u003ccode>pc=0x4261c5b0\u003c/code>、\u003ccode>SCTLR.M=0\u003c/code>；到 \u003ccode>secondary_start_kernel\u003c/code> 時 \u003ccode>comm=swapper/1\u003c/code>，\u003ccode>current\u003c/code> 等於開機 CPU 放在 \u003ccode>secondary_data.task\u003c/code> 的指標。"}]}],"minutes":9,"prev":{"n":3,"title":"照相依順序叫起子系統","href":"03-start-kernel.html","ready":true},"nextCh":{"n":5,"title":"跑完 initcall，交給 /init","href":"05-initcall-to-init.html","ready":true},"toc":[{"n":1,"title":"接手一顆什麼都沒開的 CPU","href":"01-primary-entry.html"},{"n":2,"title":"打開 MMU，再搬到高位址","href":"02-mmu-on.html"},{"n":3,"title":"照相依順序叫起子系統","href":"03-start-kernel.html"},{"n":4,"title":"從一條執行流變成很多條","href":"04-many-threads.html"},{"n":5,"title":"跑完 initcall，交給 /init","href":"05-initcall-to-init.html"}],"meta":{"branch":"HEAD","commit":"87b69755cfd3","sha":"87b69755cfd30f028f8f8822a7f1ea88036f7d88","dirty":[],"generated":"2026-12-25 09:47","config":{"path":"/Users/robert/Desktop/linux-tutor/builds/b1/.config","hash":"fb5e04752e0cf64f"},"files":["init/main.c","kernel/sched/idle.c","arch/arm64/kernel/smp.c","arch/arm64/kernel/psci.c","arch/arm64/kernel/head.S"],"variant":"Linux 7.4（87b69755cfd3），arm64，build B1；QEMU virt（TCG），cortex-a57 × 2，nokaslr","root":"/Volumes/LinuxSrc/linux"}};
+const D = {"v":1,"kind":"chapter","nav":{"prev":{"title":"Ch2 kernel 的資料結構","href":"../02-data-structures/index.html"},"next":{"title":"Ch4 process 與 thread","href":"../04-process/index.html"},"viz":[{"title":"Ch3 開機：有哪些角色","href":"../../codeviz/03-boot/intro.html"},{"title":"Ch3 開機總覽：從 primary_entry 到 /init","href":"../../codeviz/03-boot/overview.html"}]},"lab":null,"series":{"title":"Ch3 開機","subtitle":"從一顆 MMU 關著的 CPU，到第一個 user process","count":5},"n":4,"title":"從一條執行流變成很多條","predict":{"q":"start_kernel 是一路執行下來的一條流程，還不是任何 kernel_clone 生出來的 task。它建完 PID 1 之後，自己怎麼辦？","a":"它本來就是靜態配置好的 init_task（PID 0）。建完兩個 thread 後，它進入無窮迴圈，成為開機 CPU 的 idle task。"},"goal":"讓系統出現 PID 1、kthreadd、idle，並讓第二顆 CPU 開始工作。","done":"你能說出開機的那條執行流最後變成什麼，以及第二顆 CPU 醒來時用誰的 stack。","question":null,"recall":"上回說到：記憶體、排程器、中斷、console 都能用了。執行中的仍只有 \u003ccode>init_task\u003c/code>（PID 0），只有一顆 CPU。","next":"PID 1 現在還只在 kernel 裡跑，名字還叫 \u003ccode>swapper/0\u003c/code>。下回看它跑完所有 initcall，然後變成 \u003ccode>/init\u003c/code>。","verify":"\u003cp>\u003ccode>verify/run.sh ch03-threads-b1\u003c/code>：\u003c/p>\u003cpre>ch03 rest_init: comm=swapper/0 pid=0 PF_KTHREAD=1\nch03 clone#1 flags=0x800100 fn_is_kernel_init=1 kthread=0\nch03 clone#2 flags=0x800700 fn_is_kthreadd=1 kthread=1\nch03 kernel_init runs as pid=1 PF_KTHREAD=0\nch03 kthreadd runs as pid=2 PF_KTHREAD=1\nch03 secondary_entry: pc=0x4261c5b0 SCTLR.M=0 EL=1 x0(context)=0x0\nch03 secondary_start_kernel: comm=swapper/1 pid=0 PF_KTHREAD=1\nch03 current == secondary_data.task from boot CPU: 1\nch03 secondary pc=0xffff80008004b1e0 SCTLR.M=1 TTBR1=0x42620000 online_cpus=1\u003c/pre>\u003cp>一條執行流變成：PID 1、PID 2、每顆 CPU 一個 idle。兩顆 CPU 的 idle 都是 \u003ccode>pid=0\u003c/code>，但各是不同的 \u003ccode>task_struct\u003c/code>。\u003c/p>","verifyFig":null,"sections":[{"title":"讓 PID 1 和 kernel thread 的母體出生","goal":"系統多出兩個 task：之後變成 user init 的 PID 1，和負責生所有 kernel thread 的 kthreadd。","problem":"之後的初始化需要會睡眠的流程和很多背景 thread。PID 1 按慣例必須是第一個。可是 PID 1 做初始化時又需要建 kernel thread，而建 thread 的是 kthreadd。兩邊互相依賴。","lead":null,"blocks":[{"type":"p","html":"\u003ccode>rest_init()\u003c/code> 先建 PID 1，再建 kthreadd，用一個 completion 保證 PID 1 用到 kthreadd 時它已經建好。"},{"type":"code","file":"init/main.c","abs":"/Volumes/LinuxSrc/linux/init/main.c","title":"static noinline void __ref __noreturn rest_init(void)","start":751,"end":803,"lines":[{"n":751,"t":"static noinline void __ref __noreturn rest_init(void)","off":false},{"n":752,"t":"{","off":false},{"n":753,"t":"    struct kernel_clone_args init_args = {","off":false},{"n":754,"t":"        .flags        = (CLONE_VM | CLONE_UNTRACED),","off":false},{"n":755,"t":"        .fn        = kernel_init,","off":false,"k":"args","refs":["c-init"],"state":null},{"n":756,"t":"        .fn_arg        = NULL,","off":false},{"n":757,"t":"    };","off":false},{"n":758,"t":"    struct task_struct *tsk;","off":false},{"n":759,"t":"    int pid;","off":false},{"n":760,"t":"","off":false},{"n":761,"t":"    rcu_scheduler_starting();","off":false},{"n":762,"t":"    /*","off":false},{"gap":3},{"n":766,"t":"     */","off":false},{"n":767,"t":"    pid = kernel_clone(&init_args);","off":false,"k":"c1","refs":["c-q1"],"state":null},{"n":768,"t":"    /*","off":false},{"gap":3},{"n":772,"t":"     */","off":false},{"n":773,"t":"    rcu_read_lock();","off":false},{"n":774,"t":"    tsk = find_task_by_pid_ns(pid, &init_pid_ns);","off":false},{"n":775,"t":"    tsk->flags |= PF_NO_SETAFFINITY;","off":false},{"n":776,"t":"    set_cpus_allowed_ptr(tsk, cpumask_of(smp_processor_id()));","off":false,"k":"pin","refs":[],"state":null},{"n":777,"t":"    rcu_read_unlock();","off":false},{"n":778,"t":"","off":false},{"n":779,"t":"    numa_default_policy();","off":false},{"n":780,"t":"    pid = kernel_thread(kthreadd, NULL, NULL, CLONE_FS | CLONE_FILES);","off":false,"k":"c2","refs":["c-q2"],"state":null},{"n":781,"t":"    rcu_read_lock();","off":false},{"n":782,"t":"    kthreadd_task = find_task_by_pid_ns(pid, &init_pid_ns);","off":false},{"n":783,"t":"    rcu_read_unlock();","off":false},{"n":784,"t":"","off":false},{"n":785,"t":"    /*","off":false},{"gap":5},{"n":791,"t":"     */","off":false},{"n":792,"t":"    system_state = SYSTEM_SCHEDULING;","off":false},{"n":793,"t":"","off":false},{"n":794,"t":"    complete(&kthreadd_done);","off":false,"k":"done","refs":["c-done"],"state":null},{"n":795,"t":"","off":false},{"n":796,"t":"    /*","off":false},{"n":797,"t":"     * The boot idle thread must execute schedule()","off":false},{"n":798,"t":"     * at least once to get things moving:","off":false},{"n":799,"t":"     */","off":false},{"n":800,"t":"    schedule_preempt_disabled();","off":false},{"n":801,"t":"    /* Call into cpu_idle with preempt disabled */","off":false},{"n":802,"t":"    cpu_startup_entry(CPUHP_ONLINE);","off":false,"k":"idle","refs":["c-idle"],"state":null},{"n":803,"t":"}","off":false}],"focus":{"args":755,"c1":767,"pin":776,"c2":780,"done":794,"idle":802},"note":null},{"type":"p","html":"新 task 建好不等於開始跑。看 PID 1 和 kthreadd 什麼時候才真的執行："},{"type":"fig","fig":{"type":"timeline","id":"c","title":"PID 0 讓出 CPU，新 task 才開始跑","alt":"時間軸：PID 0 依序建 PID 1、建 kthreadd、呼叫 complete，這段時間兩個新 task 都在排隊；PID 0 讓出 CPU 之後，PID 1 和 kthreadd 才輪流執行","width":390,"height":286,"legend":"橫軸是時間，不按比例。綠色是正在執行。這時只有一顆 CPU，而且 ④ 之前 PID 0 關著搶佔，所以新 task 只能排隊。讓出之後 PID 1 和 kthreadd 誰先跑不固定，圖畫的是其中一種；kthreadd 開始跑之後的輪流省略。","items":{"v1":{"shape":"vline","x":84,"y":96,"h":124},"v2":{"shape":"vline","x":120,"y":96,"h":124},"done":{"shape":"vline","x":160,"y":96,"h":124},"give":{"shape":"vline","x":200,"y":96,"h":124},"n1":{"shape":"text","x":84,"y":20,"label":"①"},"n2":{"shape":"text","x":120,"y":20,"label":"②"},"n3":{"shape":"text","x":160,"y":20,"label":"③"},"n4":{"shape":"text","x":200,"y":20,"label":"④"},"l0":{"shape":"text","x":4,"y":56,"label":"PID 0","anchor":"start","size":14},"l1":{"shape":"text","x":4,"y":96,"label":"PID 1","anchor":"start","size":14},"l2":{"shape":"text","x":4,"y":136,"label":"PID 2","anchor":"start","size":14},"boot":{"shape":"bar","x":50,"y":56,"w":150,"h":28,"tone":"ok","label":"rest_init"},"idle":{"shape":"bar","x":202,"y":56,"w":184,"h":28,"tone":"mute","label":"沒事做時才輪到它"},"q1":{"shape":"bar","x":84,"y":96,"w":116,"h":28,"label":"排隊"},"init":{"shape":"bar","x":202,"y":96,"w":108,"h":28,"tone":"ok","label":"kernel_init"},"q2":{"shape":"bar","x":120,"y":136,"w":190,"h":28,"label":"排隊"},"kt":{"shape":"bar","x":312,"y":136,"w":74,"h":28,"tone":"ok","label":"kthreadd"},"k1":{"shape":"text","x":4,"y":186,"label":"① 建 PID 1","anchor":"start","size":14},"k2":{"shape":"text","x":4,"y":212,"label":"② 建 PID 2（kthreadd）","anchor":"start","size":14},"k3":{"shape":"text","x":4,"y":238,"label":"③ complete(&kthreadd_done)","anchor":"start","size":14},"k4":{"shape":"text","x":4,"y":264,"label":"④ schedule_preempt_disabled()：讓出 CPU","anchor":"start","size":14}},"edges":{},"hot":["give"]}},{"type":"p","html":"\u003ccode>complete()\u003c/code> 之前 \u003ccode>kernel_init\u003c/code> 還不會開始跑。PID 0 從開機起就關著搶佔，timer 中斷也不會把它換下來。其他 CPU 這時還沒啟動，要等 PID 1 跑起來才由它叫醒。所以新 task 只能排隊，直到 PID 0 用 \u003ccode>schedule_preempt_disabled()\u003c/code> 讓出 CPU。","cite":[{"file":"kernel/sched/core.c","abs":"/Volumes/LinuxSrc/linux/kernel/sched/core.c","has":"init_idle_preempt_count(idle, cpu);","line":8343,"approx":null},{"file":"init/main.c","abs":"/Volumes/LinuxSrc/linux/init/main.c","has":"schedule_preempt_disabled();","line":800,"approx":null}]},{"type":"p","html":"\u003ccode>kernel_init\u003c/code> 仍然會呼叫 \u003ccode>wait_for_completion(&amp;kthreadd_done)\u003c/code>。這時 completion 已經完成，所以它不會真的睡著。這一行把「kthreadd 要先建好」寫成保證，不必依賴排程的時機。需要 kthreadd 的工作都放在它之後。","cite":[{"file":"init/main.c","abs":"/Volumes/LinuxSrc/linux/init/main.c","has":"wait_for_completion(&kthreadd_done);","line":1633,"approx":null}]},{"type":"p","html":"兩個 clone 的差別在 \u003ccode>.kthread\u003c/code>。\u003ccode>kernel_init\u003c/code> 用的 \u003ccode>kernel_clone_args\u003c/code> \u003cb>沒有\u003c/b>設它，所以 PID 1 沒有 \u003ccode>PF_KTHREAD\u003c/code>，之後才能 \u003ccode>exec\u003c/code> 成 user process。\u003ccode>kernel_thread()\u003c/code> 會設 \u003ccode>.kthread = 1\u003c/code>。","cite":[{"file":"kernel/fork.c","abs":"/Volumes/LinuxSrc/linux/kernel/fork.c","has":"p->flags &= ~PF_KTHREAD;","line":2142,"approx":null},{"file":"kernel/fork.c","abs":"/Volumes/LinuxSrc/linux/kernel/fork.c","has":"p->flags |= PF_KTHREAD;","line":2144,"approx":null}]},{"type":"conclude","html":"\u003cb>手法：兩邊互相依賴時，固定建立順序，再用 completion 寫成保證，不依賴誰先被排到。\u003c/b>","proof":"兩次 clone 的 flags 是 \u003ccode>0x800100\u003c/code>（\u003ccode>kthread=0\u003c/code>）和 \u003ccode>0x800700\u003c/code>（\u003ccode>kthread=1\u003c/code>）；之後 \u003ccode>pid=1\u003c/code> 的 \u003ccode>PF_KTHREAD\u003c/code> 是 0，\u003ccode>pid=2\u003c/code> 是 1。"}]},{"title":"讓開機的那條執行流退位成 idle","goal":"\u003ccode>start_kernel\u003c/code> 這條流程不結束，也不浪費 CPU，而是成為沒事做時執行的 task。","problem":"課本的 idle process 像是另外建的一個 process。Linux 沒有建它：開機流程本身就是一個 task。而且 \u003ccode>rest_init()\u003c/code> 之後不能返回，因為呼叫它的 \u003ccode>start_kernel()\u003c/code> 所在的記憶體稍後會被釋放。","lead":null,"blocks":[{"type":"p","html":"最後兩行：先讓出一次 CPU，然後永遠在 idle 迴圈裡。"},{"type":"code","file":"kernel/sched/idle.c","abs":"/Volumes/LinuxSrc/linux/kernel/sched/idle.c","title":"void cpu_startup_entry(enum cpuhp_state state)","start":452,"end":459,"lines":[{"n":452,"t":"void cpu_startup_entry(enum cpuhp_state state)","off":false},{"n":453,"t":"{","off":false},{"n":454,"t":"    current->flags |= PF_IDLE;","off":false,"k":"f","refs":[],"state":null},{"n":455,"t":"    arch_cpu_idle_prepare();","off":false},{"n":456,"t":"    cpuhp_online_idle(state);","off":false},{"n":457,"t":"    while (1)","off":false},{"n":458,"t":"        do_idle();","off":false,"k":"l","refs":[],"state":null},{"n":459,"t":"}","off":false}],"focus":{"f":454,"l":458},"note":null},{"type":"p","html":"\u003ccode>start_kernel\u003c/code> 是 \u003ccode>__init\u003c/code>，開機完會釋放。\u003ccode>rest_init\u003c/code> 是 \u003ccode>__ref noinline\u003c/code>，不在那一段。所以 PID 0 停在這裡是安全的。","cite":[{"file":"init/main.c","abs":"/Volumes/LinuxSrc/linux/init/main.c","has":"be reaped by free_initmem before the root thread has proceeded to","line":743,"approx":null}]},{"type":"fig","fig":{"type":"table","id":"i","cols":["函式","在 __init 區段？","原因"],"rows":[{"cells":["\u003ccode>start_kernel\u003c/code>","是","只跑一次"]},{"cells":["\u003ccode>rest_init\u003c/code>","否","PID 0 永遠停在它裡面"]},{"cells":["\u003ccode>kernel_init\u003c/code>","否","自己要執行 \u003ccode>free_initmem()\u003c/code>"]}]}},{"type":"aside","kind":"warn","html":"\u003cp>\u003cb>寫 \u003ccode>__init\u003c/code> 程式的規則。\u003c/b>\u003ccode>__init\u003c/code> 函式和 \u003ccode>__initdata\u003c/code> 在開機後消失。非 \u003ccode>__init\u003c/code> 的程式不能在之後引用它們。build 時 \u003ccode>modpost\u003c/code> 會報 \u003ccode>section mismatch\u003c/code>。確定引用只發生在開機期時，才標 \u003ccode>__ref\u003c/code>，並寫註解說明。\u003c/p>","limit":null,"title":null},{"type":"conclude","html":"\u003cb>手法：最後一條執行流不需要「結束」，改派它一個永遠的工作。\u003c/b>","proof":"GDB：\u003ccode>&amp;start_kernel\u003c/code> 在 \u003ccode>[__init_begin, __init_end)\u003c/code> 內（1），\u003ccode>&amp;rest_init\u003c/code> 和 \u003ccode>&amp;kernel_init\u003c/code> 不在（0、0）。","cite":[{"file":"include/linux/init.h","abs":"/Volumes/LinuxSrc/linux/include/linux/init.h","has":"#define __ref            __section(\".ref.text\") noinline","line":69,"approx":null}]}]},{"title":"叫醒其他 CPU","goal":"第二顆 CPU 開著 MMU、有自己的 stack 和 idle task，加入排程。","problem":"其他 CPU 在開機時停在韌體裡。它們醒來時跟開機 CPU 一開始一樣：MMU 關閉，而且沒有 stack。開機 CPU 必須事先把「stack 在哪」放在它找得到的地方。","lead":null,"blocks":[{"type":"p","html":"PID 1 的 \u003ccode>kernel_init_freeable()\u003c/code> 呼叫 \u003ccode>smp_init()\u003c/code>。它先替開機 CPU 以外的每顆 CPU \u003ccode>fork_idle()\u003c/code> 一個 idle task（開機 CPU 的 idle 就是 \u003ccode>init_task\u003c/code>），再一顆顆帶起來。在用 PSCI（arm64 的電源管理韌體介面）的機器上，叫醒就是一次韌體呼叫，參數是進入點的\u003cb>實體位址\u003c/b>。","cite":[{"file":"kernel/smpboot.c","abs":"/Volumes/LinuxSrc/linux/kernel/smpboot.c","has":"tsk = fork_idle(cpu);","line":53,"approx":null},{"file":"kernel/smpboot.c","abs":"/Volumes/LinuxSrc/linux/kernel/smpboot.c","has":"if (cpu != boot_cpu)","line":71,"approx":null}]},{"type":"code","file":"arch/arm64/kernel/smp.c","abs":"/Volumes/LinuxSrc/linux/arch/arm64/kernel/smp.c","title":"__cpu_up()（前半）","start":113,"end":176,"lines":[{"n":113,"t":"int __cpu_up(unsigned int cpu, struct task_struct *idle)","off":false},{"n":114,"t":"{","off":false},{"n":115,"t":"    int ret;","off":false},{"n":116,"t":"    long status;","off":false},{"n":117,"t":"","off":false},{"n":118,"t":"    /*","off":false},{"n":119,"t":"     * We need to tell the secondary core where to find its stack and the","off":false},{"n":120,"t":"     * page tables.","off":false},{"n":121,"t":"     */","off":false},{"n":122,"t":"    secondary_data.task = idle;","off":false,"k":"d","refs":["ap-data"],"state":null},{"n":123,"t":"    update_cpu_boot_status(CPU_MMU_OFF);","off":false},{"n":124,"t":"","off":false},{"n":125,"t":"    /* Now bring the CPU into our world */","off":false},{"n":126,"t":"    ret = boot_secondary(cpu, idle);","off":false,"k":"b","refs":["ap-cpu1"],"state":null},{"n":127,"t":"    if (ret) {","off":false},{"n":128,"t":"        if (ret != -EPERM)","off":false},{"n":129,"t":"            pr_err(\"CPU%u: failed to boot: %d\\n\", cpu, ret);","off":false},{"n":130,"t":"        return ret;","off":false},{"n":131,"t":"    }","off":false},{"n":132,"t":"","off":false},{"n":133,"t":"    /*","off":false},{"n":134,"t":"     * CPU was successfully started, wait for it to come online or","off":false},{"n":135,"t":"     * time out.","off":false},{"n":136,"t":"     */","off":false},{"n":137,"t":"    wait_for_completion_timeout(&cpu_running,","off":false,"k":"w","refs":["ap-cpu0"],"state":null},{"n":138,"t":"                    msecs_to_jiffies(5000));","off":false}],"focus":{"d":122,"b":126,"w":137},"note":null},{"type":"code","file":"arch/arm64/kernel/psci.c","abs":"/Volumes/LinuxSrc/linux/arch/arm64/kernel/psci.c","title":"static int cpu_psci_cpu_boot(unsigned int cpu)","start":39,"end":47,"lines":[{"n":39,"t":"static int cpu_psci_cpu_boot(unsigned int cpu)","off":false},{"n":40,"t":"{","off":false},{"n":41,"t":"    phys_addr_t pa_secondary_entry = __pa_symbol(secondary_entry);","off":false,"k":"pa","refs":["ap-cpu1"],"state":null},{"n":42,"t":"    int err = psci_ops.cpu_on(cpu_logical_map(cpu), pa_secondary_entry);","off":false},{"n":43,"t":"    if (err && err != -EPERM)","off":false},{"n":44,"t":"        pr_err(\"failed to boot CPU%d (%d)\\n\", cpu, err);","off":false},{"n":45,"t":"","off":false},{"n":46,"t":"    return err;","off":false},{"n":47,"t":"}","off":false}],"focus":{"pa":41},"note":null},{"type":"p","html":"新 CPU 從 \u003ccode>secondary_entry\u003c/code> 開始。它走的是開機 CPU 的縮短版：\u003ccode>init_kernel_el\u003c/code>、\u003ccode>__cpu_setup\u003c/code>、\u003ccode>__enable_mmu\u003c/code>（直接用 \u003ccode>swapper_pg_dir\u003c/code>），然後讀 \u003ccode>secondary_data.task\u003c/code> 當 \u003ccode>current\u003c/code>。"},{"type":"code","file":"arch/arm64/kernel/head.S","abs":"/Volumes/LinuxSrc/linux/arch/arm64/kernel/head.S","title":"SYM_FUNC_START_LOCAL(secondary_startup)","start":360,"end":378,"lines":[{"n":360,"t":"SYM_FUNC_START_LOCAL(secondary_startup)","off":false},{"n":361,"t":"    /*","off":false},{"n":362,"t":"     * Common entry point for secondary CPUs.","off":false},{"n":363,"t":"     */","off":false},{"n":364,"t":"    mov    x20, x0                // preserve boot mode","off":false},{"n":365,"t":"","off":false},{"gap":5},{"n":371,"t":"","off":false},{"n":372,"t":"    bl    __cpu_setup            // initialise processor","off":false},{"n":373,"t":"    adrp    x1, swapper_pg_dir","off":false,"k":"sw","refs":[],"state":null},{"n":374,"t":"    adrp    x2, idmap_pg_dir","off":false},{"n":375,"t":"    bl    __enable_mmu","off":false,"k":"m","refs":[],"state":null},{"n":376,"t":"    ldr    x8, =__secondary_switched","off":false},{"n":377,"t":"    br    x8","off":false},{"n":378,"t":"SYM_FUNC_END(secondary_startup)","off":false}],"focus":{"m":375,"sw":373},"note":null},{"type":"p","html":"把兩邊合起來看。注意 CPU1 什麼時候才有 stack："},{"type":"fig","fig":{"type":"anim","id":"ap","title":"CPU1 醒來後，自己去拿 stack","alt":"CPU0 先把 CPU1 的 idle task 指標放進 secondary_data.task，再叫醒 CPU1；CPU1 開了 MMU 之後讀這個指標，得到自己的 stack，最後通知 CPU0","width":390,"height":276,"legend":"第 1 步在 smp_init()，第 5 到 7 步在 head.S，都不在列出的程式碼裡。CPU0 等待和 CPU1 開機其實同時進行。畫的是用 PSCI、第一顆被叫醒的 CPU。省略 CPU1 開 MMU 時暫用的 idmap。","code":{"cite":"arch/arm64/kernel/smp.c","lines":["secondary_data.task = idle;","ret = boot_secondary(cpu, idle);","wait_for_completion_timeout(&cpu_running,","complete(&cpu_running);"],"abs":"/Volumes/LinuxSrc/linux/arch/arm64/kernel/smp.c"},"items":{"ram":{"shape":"box","x":195,"y":212,"w":382,"h":112},"rt":{"shape":"text","x":14,"y":256,"label":"RAM","anchor":"start","size":14},"cpu0":{"shape":"box","x":101,"y":44,"w":140,"h":54,"label":"CPU0","sub":"執行 PID 1","tone":"accent"},"cpu1":{"shape":"box","x":306,"y":44,"w":156,"h":54,"label":"CPU1","sub":"停在韌體裡","tone":"mute"},"data":{"shape":"box","x":101,"y":206,"w":186,"h":54,"label":"secondary_data.task","sub":"空"},"idle":{"shape":"box","x":317,"y":206,"w":130,"h":54,"label":"idle task","sub":"含 CPU1 的 stack","tone":"ok"}},"edges":{"cpu0-data":{"from":"cpu0","to":"data","label":"寫入"},"data-idle":{"from":"data","to":"idle"},"cpu0-cpu1":{"from":"cpu0","to":"cpu1","label":"叫醒"},"cpu1-data":{"from":"cpu1","to":"data","label":"讀"},"cpu1-idle":{"from":"cpu1","to":"idle","label":"sp"},"cpu1-cpu0":{"from":"cpu1","to":"cpu0","label":"通知"}},"hidden":["cpu0-data","data-idle","cpu0-cpu1","cpu1-data","cpu1-idle","cpu1-cpu0"],"steps":[{"say":"CPU0 已經在 RAM 裡建好 CPU1 的 idle task，連 stack 都配好了。CPU1 還停在韌體裡。","hot":["idle"]},{"say":"CPU0 把 idle task 的指標放進全域變數。這是雙方約定好的地方。","line":0,"show":["cpu0-data","data-idle"],"set":{"data":{"sub":"指向 idle task","tone":"accent"}},"hot":["data"]},{"say":"CPU0 請韌體叫醒 CPU1。只給進入點的實體位址，沒有把 stack 傳過去。","line":1,"hide":["cpu0-data"],"show":["cpu0-cpu1"],"hot":["cpu0-cpu1"]},{"say":"CPU0 開始等 CPU1 的通知，最多 5 秒。","line":2,"hide":["cpu0-cpu1"],"set":{"cpu0":{"sub":"等通知","tone":"warn"}},"hot":["cpu0"]},{"say":"另一邊，CPU1 從 secondary_entry 開始跑。MMU 關著，也沒有 stack。","set":{"cpu1":{"sub":"MMU 關，沒有 stack","tone":"red"}},"hot":["cpu1"]},{"say":"CPU1 自己設好暫存器，直接用現成的 swapper_pg_dir 打開 MMU。還是沒有 stack。","set":{"cpu1":{"sub":"MMU 開，沒有 stack","tone":"warn"}},"hot":["cpu1"]},{"say":"CPU1 讀約定好的變數，拿到 idle task，把它設成 current，sp 指到它的 stack。","show":["cpu1-data","cpu1-idle"],"set":{"cpu1":{"sub":"MMU 開，有 stack","tone":"ok"}},"hot":["cpu1-data","cpu1-idle"]},{"say":"CPU1 標記自己上線，然後通知 CPU0。CPU0 繼續往下走，CPU1 之後進 idle 迴圈。","line":3,"hide":["cpu1-data"],"show":["cpu1-cpu0"],"set":{"cpu0":{"sub":"執行 PID 1","tone":"accent"}},"hot":["cpu1-cpu0"]}]}},{"type":"p","html":"叫醒時只給了進入點。stack 是 CPU1 開了 MMU 之後，自己從 \u003ccode>secondary_data.task\u003c/code> 找到的。"},{"type":"aside","kind":"deep","html":"\u003cp>開機 CPU 用 \u003ccode>wait_for_completion_timeout\u003c/code> 等 5 秒。失敗時先讀 \u003ccode>secondary_data.status\u003c/code>，這是新 CPU 開了 MMU 之後寫的。它仍是初始值時，才讀 \u003ccode>__early_cpu_boot_status\u003c/code>。後者是 MMU 關閉時寫的，只有兩種原因：不支援這個 page size，或不支援 52-bit VA。\u003c/p>\u003cp>新 CPU 上線後在 \u003ccode>secondary_start_kernel()\u003c/code> 註冊自己，最後也進 \u003ccode>cpu_startup_entry()\u003c/code>。\u003c/p>","limit":null,"title":null},{"type":"conclude","html":"\u003cb>手法：先在開機 CPU 上把資源備好，再叫醒對方\u003c/b>；新 CPU 不需要配置任何東西。","proof":"CPU1 停在 \u003ccode>secondary_entry\u003c/code>：\u003ccode>pc=0x4261c5b0\u003c/code>、\u003ccode>SCTLR.M=0\u003c/code>；到 \u003ccode>secondary_start_kernel\u003c/code> 時 \u003ccode>comm=swapper/1\u003c/code>，\u003ccode>current\u003c/code> 等於開機 CPU 放在 \u003ccode>secondary_data.task\u003c/code> 的指標。"}]}],"minutes":10,"prev":{"n":3,"title":"照相依順序叫起子系統","href":"03-start-kernel.html","ready":true},"nextCh":{"n":5,"title":"跑完 initcall，交給 /init","href":"05-initcall-to-init.html","ready":true},"toc":[{"n":1,"title":"接手一顆什麼都沒開的 CPU","href":"01-primary-entry.html"},{"n":2,"title":"打開 MMU，再搬到高位址","href":"02-mmu-on.html"},{"n":3,"title":"照相依順序叫起子系統","href":"03-start-kernel.html"},{"n":4,"title":"從一條執行流變成很多條","href":"04-many-threads.html"},{"n":5,"title":"跑完 initcall，交給 /init","href":"05-initcall-to-init.html"}],"meta":{"branch":"HEAD","commit":"87b69755cfd3","sha":"87b69755cfd30f028f8f8822a7f1ea88036f7d88","dirty":[],"generated":"2026-12-25 13:43","config":{"path":"/Users/robert/Desktop/linux-tutor/builds/b1/.config","hash":"fb5e04752e0cf64f"},"files":["init/main.c","kernel/sched/idle.c","arch/arm64/kernel/smp.c","arch/arm64/kernel/psci.c","arch/arm64/kernel/head.S"],"variant":"Linux 7.4（87b69755cfd3），arm64，build B1；QEMU virt（TCG），cortex-a57 × 2，nokaslr","root":"/Volumes/LinuxSrc/linux"}};
 /*__END__*/
 (function () {
 'use strict';
@@ -340,7 +1479,10 @@ function drawMemory(f, host, stateName) {
 }
 
 function drawFlow(f, host, ctx) {
-  const nodes = f.nodes, cols = Math.max(...nodes.map(n => n.col)) + 1, rows = Math.max(...nodes.map(n => n.row)) + 1;
+  // 有些圖的 col/row 從 1 開始：減掉最小值，左邊和上面才不會空一格
+  const c0 = Math.min(...f.nodes.map(n => n.col)), r0 = Math.min(...f.nodes.map(n => n.row));
+  const nodes = f.nodes.map(n => ({ ...n, col: n.col - c0, row: n.row - r0 }));
+  const cols = Math.max(...nodes.map(n => n.col + (n.span || 1))), rows = Math.max(...nodes.map(n => n.row)) + 1;
   const W = 820, padX = 12, nw = Math.min(f.nodeW || 168, (W - padX * 2) / cols - 22), nh = f.nodeH || 54, rowH = nh + (f.gapY || 46);
   const colW = (W - padX * 2) / cols, H = rows * rowH - (f.gapY || 46) + 24;
   // a node is as wide as its label needs (up to its column span), centred in its cell
@@ -438,7 +1580,7 @@ const FIGS = {}; // id -> {f, host, sel}
 function figure(f, ctx) {
   const box = document.createElement('figure'); box.className = 'fig'; box.id = 'fig-' + f.id; box.dataset.ref = f.id;
   const states = f.type === 'memory' && f.states && f.states.length > 1 ? f.states : null;
-  box.innerHTML = `<div class="ft">${f.title ? `<span class="t">${esc(f.title)}</span>` : ''}${states ? `<div class="tabs">${states.map((s, i) => `<button type="button" data-st="${esc(s.name)}" class="${i ? '' : 'on'}">${esc(s.name)}</button>`).join('')}</div>` : ''}${f.hint !== false && (states || f.type === 'flow' || f.type === 'memory') ? '<span class="fx-hint">滑過程式碼或虛線字，圖上會亮</span>' : ''}</div><div class="body"></div>${f.type === 'memory' ? '<p class="stnote"></p>' : ''}${f.caption ? `<figcaption>${f.caption}</figcaption>` : ''}`;
+  box.innerHTML = `<div class="ft">${f.title ? `<span class="t">${esc(f.title)}</span>` : ''}${['flow', 'memory', 'queue'].includes(f.type) ? '<span class="fx-swipe">可左右滑動</span>' : ''}${states ? `<div class="tabs">${states.map((s, i) => `<button type="button" data-st="${esc(s.name)}" class="${i ? '' : 'on'}">${esc(s.name)}</button>`).join('')}</div>` : ''}${f.hint !== false && (states || f.type === 'flow' || f.type === 'memory') ? '<span class="fx-hint">滑過程式碼或虛線字，圖上會亮</span>' : ''}</div><div class="body"></div>${f.type === 'memory' ? '<p class="stnote"></p>' : ''}${f.caption ? `<figcaption>${f.caption}</figcaption>` : ''}`;
   const host = $('.body', box);
   const rec = FIGS[f.id] = { f, host, box, sel: states ? states[0].name : null };
   rec.show = name => {

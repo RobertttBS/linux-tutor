@@ -85,8 +85,9 @@ for (const p of pages) {
     for (const c of b.cite || []) {
       const L = lines(c.abs);
       if (!L) { F(`cite ${c.file}: file is gone`); continue; }
-      if ((L[c.line - 1] || '').includes(c.has)) continue;
-      if (L.some(x => x.includes(c.has))) W(`cite "${c.has}" moved in ${c.file} — regenerate`);
+      const has = c.has.replace(/\t/g, '    ');   // lines() 也把 tab 換成 4 格
+      if ((L[c.line - 1] || '').includes(has)) continue;
+      if (L.some(x => x.includes(has))) W(`cite "${c.has}" moved in ${c.file} — regenerate`);
       else F(`cite "${c.has}" no longer in ${c.file} (the claim it backs may be out of date)`);
     }
   }));
