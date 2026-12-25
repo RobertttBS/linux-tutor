@@ -1,0 +1,533 @@
+{
+  "page": "codestory/24-kvm-virtio/01-kvm-api.html",
+  "title": "一個行程就是一台機器",
+  "vocab": [
+    "Linux",
+    "kernel",
+    "KVM",
+    "guest",
+    "host",
+    "hypervisor",
+    "vCPU",
+    "ioctl",
+    "fd",
+    "mmap",
+    "thread",
+    "KVM_RUN",
+    "KVM_CREATE_VM",
+    "KVM_CREATE_VCPU",
+    "memory slot",
+    "IPA",
+    "MMIO",
+    "kvm_run",
+    "KVM_SET_ONE_REG",
+    "KVM_ARM_VCPU_INIT",
+    "PC",
+    "MMU",
+    "migration",
+    "tracepoint",
+    "timer tick",
+    "taskset",
+    "退出",
+    "復位",
+    "共享頁"
+  ],
+  "sections": [
+    {
+      "n": 1,
+      "title": "把一台機器拆成幾個檔案描述子",
+      "probe": {
+        "id": "s1-probe",
+        "q": "虛擬機裡有一顆虛擬 CPU。你猜在 host 上，是誰出 CPU 時間讓它往前跑？",
+        "options": [
+          {
+            "text": "kernel 替它開一條專用的 kernel thread",
+            "level": "misconception",
+            "reply": "很多人這樣想。往下看那張圖的最下面一排：推著 vCPU 的箭頭是從哪裡出發的？"
+          },
+          {
+            "text": "user 程式裡，發出執行要求的那個 thread",
+            "level": "solid",
+            "reply": "對。往下讀時想一下：既然是普通 thread，host 上哪些現成的管理工具可以直接用？"
+          },
+          {
+            "text": "host 的排程器，它把 vCPU 當成一種新的單位",
+            "level": "partial",
+            "reply": "排程器確實有份。但往下確認一件事：它排的是新的單位，還是原本就認識的東西？"
+          },
+          {
+            "text": "不確定",
+            "level": "unsure",
+            "reply": "先記住一點：指令要有真的 CPU 才能跑。往下看圖裡是誰呼叫 KVM_RUN。"
+          }
+        ],
+        "evidence": [
+          "是呼叫 KVM_RUN 的那個 user thread 在「扮演」這顆 CPU。"
+        ]
+      },
+      "confirm": [
+        {
+          "id": "s1-c1",
+          "q": "user 程式用 taskset，把呼叫 KVM_RUN 的那個 thread 綁在 host 的 3 號 CPU。這顆 vCPU 的 guest 指令會在哪裡執行？",
+          "options": [
+            {
+              "text": "不受影響，由 KVM 另外替 vCPU 挑 CPU",
+              "misconception": "以為 vCPU 有自己的一套排程，和 thread 無關",
+              "why": "KVM 沒有替 vCPU 另寫排程器。那個 thread 在哪裡跑，guest 指令就在哪裡跑。"
+            },
+            {
+              "text": "在 3 號 CPU，因為跑的就是那個 thread",
+              "correct": true,
+              "why": "guest 的 CPU 時間就是那個 thread 的 CPU 時間，所以 taskset 直接適用。"
+            },
+            {
+              "text": "只有退出後的處理在 3 號，guest 指令不一定",
+              "misconception": "以為進 guest 之後就換成別的執行單位",
+              "why": "進 guest 是同一個 thread 在同一顆 CPU 上切換過去，沒有交給別人。"
+            },
+            {
+              "text": "在 3 號 CPU，而且 guest 會看到自己是 3 號",
+              "misconception": "把 host 的 CPU 編號當成 guest 看到的編號",
+              "why": "前半句對。但 guest 看到的是 vCPU 自己的編號，不會因為綁定而改變。"
+            }
+          ],
+          "evidence": [
+            "所以 guest 的 CPU 時間就是那個 thread 的 CPU 時間，排程器、cgroup、taskset 都直接適用。"
+          ]
+        },
+        {
+          "id": "s1-c2",
+          "q": "一台 VM 有兩顆 vCPU，但 user 程式只有一個 thread，輪流對兩個 vCPU fd 呼叫 KVM_RUN。host 還有 6 顆 CPU 閒著。同一時刻最多有幾顆 vCPU 在跑 guest 指令？",
+          "options": [
+            {
+              "text": "兩顆，host 有足夠的閒置 CPU 可以用",
+              "misconception": "以為有閒置 CPU，vCPU 就會自己跑起來",
+              "why": "閒置的 CPU 要有 thread 才有事做。這裡能推 vCPU 的 thread 只有一個。"
+            },
+            {
+              "text": "兩顆，KVM 會替第二顆補上一個 thread",
+              "misconception": "以為 kernel 會替每顆 vCPU 準備 thread",
+              "why": "KVM 只建立 vCPU 的狀態。要不要開第二個 thread，由 user 程式決定。"
+            },
+            {
+              "text": "零顆，thread 比 vCPU 少，KVM_RUN 會失敗",
+              "misconception": "以為 KVM 規定兩邊的數量要一樣",
+              "why": "同一個行程裡，一個 thread 可以先後操作兩個 vCPU。只是同一時刻做不了兩件事。"
+            },
+            {
+              "text": "一顆，另一顆這時只是存著的暫存器",
+              "correct": true,
+              "why": "vCPU 只是一份狀態，要有 thread 推它才會跑。一個 thread 同一時刻只能推一顆。"
+            }
+          ],
+          "evidence": [
+            "它只是一份狀態。是呼叫 KVM_RUN 的那個 user thread 在「扮演」這顆 CPU。",
+            "vCPU 只是一份狀態，要有 thread 推它才會跑"
+          ]
+        }
+      ],
+      "reteach": "把 vCPU 想成一份存檔，裡面記著玩到哪裡、身上有什麼。存檔放著不會自己前進，要有玩家載入它，劇情才會往下走。玩家就是呼叫 KVM_RUN 的 thread。比喻到這裡為止：玩遊戲的進度由遊戲程式計算，guest 的指令則是直接在真的 CPU 上執行。",
+      "deeper": {
+        "q": "把 VM fd 用 Unix socket 傳給另一個行程，那個行程可以對它底下的 vCPU 呼叫 KVM_RUN 嗎？",
+        "a": "不行。kvm_vcpu_ioctl() 一開頭就比對位址空間，不是建 VM 的那個就回傳 EIO。guest 的記憶體是用原本行程的虛擬位址描述的，換一個行程就沒有意義。"
+      }
+    },
+    {
+      "n": 2,
+      "title": "用自己的一段記憶體當 guest 的實體記憶體",
+      "probe": {
+        "id": "s2-probe",
+        "q": "guest 去讀一個實體位址，但 user 從來沒有向 KVM 登記過這一段。你猜會發生什麼事？",
+        "options": [
+          {
+            "text": "離開 guest，當成是在存取裝置",
+            "level": "solid",
+            "reply": "對。往下讀時留意：登記過的位址，又是靠哪幾項資料找到真正的內容？"
+          },
+          {
+            "text": "host 的 kernel 會因為存取錯誤而當掉",
+            "level": "misconception",
+            "reply": "虛擬化就是要避免這種事。往下看圖裡灰色的那一格，它碰到之後走去哪裡。"
+          },
+          {
+            "text": "KVM 臨時補一頁全是 0 的記憶體給它",
+            "level": "misconception",
+            "reply": "一般行程第一次碰匿名記憶體時很像這樣。但往下看：沒登記的位址，KVM 知道該對應到哪裡嗎？"
+          },
+          {
+            "text": "不確定",
+            "level": "unsure",
+            "reply": "先想實機：實體位址不一定都是記憶體，有些位址後面接的是什麼？"
+          }
+        ],
+        "evidence": [
+          "0x09000000 沒有 slot，KVM 把這種存取當成 MMIO（讀寫裝置暫存器）處理。"
+        ]
+      },
+      "confirm": [
+        {
+          "id": "s2-c1",
+          "q": "user 用一個 slot，把 64 MiB 的 mem 登記成 guest 從 0x40000000 開始的一段。user 把一段資料寫在 mem 開頭往後 0x3000 的地方。guest 要讀哪個實體位址？",
+          "options": [
+            {
+              "text": "0x3000",
+              "misconception": "把 mem 裡的距離直接當成 guest 位址",
+              "why": "0x3000 只是距離。還要加上 slot 在 guest 這邊的起點。"
+            },
+            {
+              "text": "0x40000000",
+              "misconception": "以為整個 slot 都從起點讀",
+              "why": "那是 mem 最開頭的內容。資料在後面 0x3000 的地方。"
+            },
+            {
+              "text": "mem 的虛擬位址加 0x3000",
+              "misconception": "把 user 的虛擬位址當成 guest 的位址",
+              "why": "那是 user 自己用的位址。guest 只認得自己的實體位址。"
+            },
+            {
+              "text": "0x40003000",
+              "correct": true,
+              "why": "slot 把兩段的起點對在一起，所以距離相同：0x40000000 加 0x3000。"
+            }
+          ],
+          "evidence": [
+            "每一列叫 memory slot：guest 實體位址（IPA）的起點、長度、對應的 user 虛擬位址。"
+          ]
+        },
+        {
+          "id": "s2-c2",
+          "q": "VM 又登記了第二個 slot：guest 從 0x80000000 開始的 16 MiB，對應 user 另外 mmap 的 buf。guest 寫了 0x80200000，這筆資料落在 user 的哪裡？",
+          "options": [
+            {
+              "text": "buf 開頭往後 0x200000 的地方",
+              "correct": true,
+              "why": "0x80200000 減掉這個 slot 的起點 0x80000000，距離是 0x200000，也就是 2 MiB，在 16 MiB 之內。"
+            },
+            {
+              "text": "第一個 slot 的 mem 往後 0x40200000 的地方",
+              "misconception": "以為所有 slot 都從同一塊 user 記憶體算起",
+              "why": "每個 slot 各記一個 user 虛擬位址。這個位址屬於第二個 slot，要從 buf 算。"
+            },
+            {
+              "text": "不在 user 的記憶體裡，要用 ioctl 拷貝出來",
+              "misconception": "以為 guest 的記憶體是 kernel 另外保留的一塊",
+              "why": "guest 的這一段就是 buf 本身，不需要再拷貝。"
+            },
+            {
+              "text": "哪裡都不是，它超出 slot，會當成裝置處理",
+              "misconception": "把 0x200000 誤看成超過 16 MiB",
+              "why": "16 MiB 是 0x1000000，0x200000 只有 2 MiB，還在 slot 裡面。"
+            }
+          ],
+          "evidence": [
+            "每一列叫 memory slot：guest 實體位址（IPA）的起點、長度、對應的 user 虛擬位址。",
+            "slot 只記對應關係"
+          ]
+        }
+      ],
+      "reteach": "想像兩把尺並排，一把刻 guest 實體位址，一把刻 user 虛擬位址。登記一個 slot，就是把兩把尺的某兩個刻度對齊，再說明對齊多長。要換算時，先量出離對齊點多遠，再到另一把尺上走同樣的距離。比喻到這裡為止：尺看不出那個位置有沒有配到真的 page。",
+      "deeper": {
+        "q": "呼叫 KVM_SET_USER_MEMORY_REGION 登記 64 MiB 之後，KVM 替 guest 建好 page table 了嗎？",
+        "a": "還沒有。這個呼叫只做檢查和登記，不配置 page，也不建 page table。guest 真的碰到某一頁時才去找，第 4 回會看到細節。"
+      }
+    },
+    {
+      "n": 3,
+      "title": "用共享頁把退出原因交給 user",
+      "probe": {
+        "id": "s3-probe",
+        "q": "guest 讀一個裝置暫存器，KVM 沒辦法自己回答，於是 KVM_RUN 返回 user。你猜這一刻，guest 的那條讀取指令做完了嗎？",
+        "options": [
+          {
+            "text": "做完了，值已經在 guest 的暫存器裡",
+            "level": "misconception",
+            "reply": "先想一下：這個值要由誰提供？那個人現在拿到控制權了嗎？"
+          },
+          {
+            "text": "做完了，只是先拿到一個假的值",
+            "level": "partial",
+            "reply": "你注意到真的值還沒到。往下看 KVM 是先塞一個假的值，還是讓指令停在原地。"
+          },
+          {
+            "text": "還沒，要等 user 把值交回來",
+            "level": "solid",
+            "reply": "對。往下看動畫時留意：值交回來之後，是在哪一步才真的進到 guest 的暫存器？"
+          },
+          {
+            "text": "不確定",
+            "level": "unsure",
+            "reply": "先分清楚兩件事：知道要讀哪裡，和拿到讀的結果。往下看動畫各在哪一步發生。"
+          }
+        ],
+        "evidence": [
+          "KVM_RUN 回到 user。這條讀取還沒做完：w2 還是舊值，PC 也沒動。"
+        ]
+      },
+      "confirm": [
+        {
+          "id": "s3-c1",
+          "q": "guest 用 `ldr w2` 讀裝置，KVM_RUN 返回。user 把值填進共享頁的 data，但還沒有再呼叫 KVM_RUN。這時用 ioctl 去讀 guest 的 w2，會看到什麼？",
+          "options": [
+            {
+              "text": "data 裡的新值，因為共享頁兩邊都看得到",
+              "misconception": "把共享頁當成 guest 的暫存器",
+              "why": "共享頁只有 kernel 和 user 共用。guest 的暫存器是另一份狀態，要有人把值搬過去。"
+            },
+            {
+              "text": "0，KVM 在退出時先把 w2 清掉了",
+              "misconception": "以為退出時會先清空要寫入的暫存器",
+              "why": "KVM 退出時沒有動 w2。它只把位址、長度和方向寫進共享頁。"
+            },
+            {
+              "text": "w2 原本的舊值，新值還沒有搬進去",
+              "correct": true,
+              "why": "填 data 只是把答案放在共享頁。下一次 KVM_RUN 一開頭，kernel 才把它搬進 w2。"
+            },
+            {
+              "text": "讀不到，MMIO 沒完成時 ioctl 會失敗",
+              "misconception": "以為 KVM 會擋住這時候的暫存器讀取",
+              "why": "KVM 沒有擋，所以才危險：你會讀到一個還沒更新的值，卻沒有任何錯誤。"
+            }
+          ],
+          "evidence": [
+            "user 如果沒有再呼叫 KVM_RUN 就去讀暫存器，看到的是舊值。",
+            "第二步再呼叫一次 KVM_RUN，kernel 一進來先把值搬進 guest 的暫存器。"
+          ]
+        },
+        {
+          "id": "s3-c2",
+          "q": "guest 用一條寫入指令，把字元寫到裝置，KVM_RUN 返回。user 已經把字元印出來，但還沒有再呼叫 KVM_RUN。這時讀 guest 的 PC，它指著哪裡？",
+          "options": [
+            {
+              "text": "還是那條寫入指令",
+              "correct": true,
+              "why": "寫入不需要回傳值，但 PC 仍然要等下一次 KVM_RUN 才往前。這時 guest 的這條指令還沒收尾。"
+            },
+            {
+              "text": "寫入指令的下一條",
+              "misconception": "以為寫入不用等答案，退出時就算做完了",
+              "why": "寫入確實不用等值。但移動 PC 的動作和讀取一樣，放在下一次 KVM_RUN。"
+            },
+            {
+              "text": "被寫入的那個裝置位址",
+              "misconception": "把資料存取的位址當成 PC",
+              "why": "裝置位址記在共享頁的 phys_addr。PC 是指令的位址。"
+            },
+            {
+              "text": "guest 的例外處理程式",
+              "misconception": "以為 guest 會因為這次存取收到例外",
+              "why": "這次退出由 KVM 和 user 處理，guest 不知道中間停過，也沒有收到例外。"
+            }
+          ],
+          "evidence": [
+            "寫入不需要回傳值，但仍要等下一次 KVM_RUN 才把 guest 的 PC 往後移"
+          ]
+        }
+      ],
+      "reteach": "想像去櫃台調資料。第一趟你遞出申請單，上面寫要哪一份。櫃台把資料找好放在桌上，但你還沒回來拿，所以手上還是原來的東西。你走第二趟，資料才到你手上。第一次 KVM_RUN 是遞單，第二次是領取。比喻到這裡為止：guest 不知道自己跑了兩趟，它只覺得一條指令跑得比較久。",
+      "deeper": {
+        "q": "想讓未完成的 MMIO 收尾，但又不想讓 guest 繼續往下跑，可以怎麼做？",
+        "a": "先把共享頁裡的 immediate_exit 設起來，再呼叫一次 KVM_RUN。KVM 會先完成上一次的 MMIO，然後不進 guest 就返回。migration 這類程式就需要這一步。"
+      }
+    },
+    {
+      "n": 4,
+      "title": "讓 CPU 從一個確定的狀態起步",
+      "probe": {
+        "id": "s4-probe",
+        "q": "user 剛用 KVM_CREATE_VCPU 建出一顆 vCPU。你猜現在馬上叫它執行，可以嗎？",
+        "options": [
+          {
+            "text": "可以，它會從位址 0 開始執行",
+            "level": "misconception",
+            "reply": "實機上電後確實有固定的起點。但往下看：剛建出來的 vCPU 已經有這些值了嗎？"
+          },
+          {
+            "text": "不行，還要先選型號並給它起始狀態",
+            "level": "solid",
+            "reply": "對。往下讀時留意順序：這一步和寫暫存器，哪一個要在前面？為什麼？"
+          },
+          {
+            "text": "可以，但要先寫好 PC 才有意義",
+            "level": "partial",
+            "reply": "你想到要指定起點，這是對的。往下看在寫 PC 之前，還有哪一步沒做。"
+          },
+          {
+            "text": "不確定",
+            "level": "unsure",
+            "reply": "先想實機的 CPU：剛上電時，它的暫存器是誰決定的？虛擬的 CPU 也需要有人做這件事。"
+          }
+        ],
+        "evidence": [
+          "arm64 要先呼叫 KVM_ARM_VCPU_INIT 選型號和功能（例如 PSCI 0.2）。它做的是一次「復位」。"
+        ]
+      },
+      "confirm": [
+        {
+          "id": "s4-c1",
+          "q": "user 先呼叫 KVM_ARM_VCPU_INIT，再寫好 pc 和 x0。接著它又用同樣的參數，多呼叫了一次 KVM_ARM_VCPU_INIT。vCPU 還沒跑過。剛才寫的 pc 和 x0 會怎樣？",
+          "options": [
+            {
+              "text": "都還在，第二次呼叫不會做任何事",
+              "misconception": "以為 INIT 只有第一次有作用",
+              "why": "型號沒變，但 INIT 仍會再做一次復位，把一般暫存器放回預設值。"
+            },
+            {
+              "text": "兩個都回到復位值，要重新寫一次",
+              "correct": true,
+              "why": "INIT 做的是一次復位，一般暫存器會回到預設值。所以寫暫存器要放在它後面。"
+            },
+            {
+              "text": "pc 回到復位值，x0 保留給 guest 當參數",
+              "misconception": "以為復位只處理和執行位置有關的暫存器",
+              "why": "x0 也是一般暫存器，會一起回到預設值。"
+            },
+            {
+              "text": "都還在，復位只影響系統暫存器",
+              "misconception": "把復位的範圍看得太小",
+              "why": "kvm_reset_vcpu() 會先復位一般暫存器，接著才是系統暫存器。"
+            }
+          ],
+          "evidence": [
+            "它做的是一次「復位」。之後才用 KVM_SET_ONE_REG 一個一個寫暫存器。",
+            "先一般暫存器和系統暫存器回到預設值，再套上 PSCI 要求的起始狀態，最後復位 timer。"
+          ]
+        },
+        {
+          "id": "s4-c2",
+          "q": "有人寫了另一支 user 程式，把 guest 程式放在 0x48000000，slot 也登記好了。他只呼叫 KVM_ARM_VCPU_INIT 就執行 KVM_RUN，guest 沒有跑到那段程式。最可能少了什麼？",
+          "options": [
+            {
+              "text": "替 guest 建好 page table，因為 MMU 已經打開",
+              "misconception": "以為復位後 guest 就需要位址轉換",
+              "why": "復位後 MMU 是關著的，guest 可以直接用實體位址執行。"
+            },
+            {
+              "text": "替 guest 遮住中斷，否則第一條指令前就被打斷",
+              "misconception": "以為復位後中斷是打開的",
+              "why": "復位後中斷本來就是遮住的，不需要 user 再處理。"
+            },
+            {
+              "text": "把 guest 切到 EL1，因為復位後在 EL0",
+              "misconception": "把復位後的 guest 當成一般使用者程式",
+              "why": "復位值就是 EL1，和剛上電的狀態一樣。"
+            },
+            {
+              "text": "把 PC 寫成 0x48000000，KVM 不知道要從哪開始",
+              "correct": true,
+              "why": "復位只給固定的預設值。KVM 不會知道程式放在哪裡，要由 user 寫 PC 來指定。"
+            }
+          ],
+          "evidence": [
+            "實驗程式寫兩個：pc = 0x40000000，x0 = 情境編號。",
+            "復位值在 guest 裡看起來就是「剛上電」：MMU 關著、中斷遮住、EL1。"
+          ]
+        }
+      ],
+      "reteach": "想像一台可以恢復原廠設定的機器。恢復之後，每個設定都有明確的值，但那是工廠定的值。你自己的設定要在恢復之後再調。KVM_ARM_VCPU_INIT 是恢復原廠設定，KVM_SET_ONE_REG 是逐項調整。比喻到這裡為止：vCPU 建好後，第一次恢復不能省，因為在那之前它連型號都沒有。",
+      "deeper": {
+        "q": "為什麼新增一個可以用 KVM_SET_ONE_REG 存取的暫存器之後，就不能隨便拿掉？",
+        "a": "因為暫存器的 ID 是使用者 ABI。migration 的來源端和目的端靠這些 ID 搬狀態，拿掉一個，就可能有現成的程式搬不過去。"
+      }
+    },
+    {
+      "n": 5,
+      "title": "讓自己看得到 KVM 走了哪條路",
+      "probe": {
+        "id": "s5-probe",
+        "q": "guest 去讀一個虛擬裝置，指令因此離開 guest。你猜最後把值交給它的會是誰？",
+        "options": [
+          {
+            "text": "可能是 kernel 裡的 KVM，也可能是 user",
+            "level": "solid",
+            "reply": "對。往下讀時留意：哪個計數器給你總數，哪些能分出是誰處理的？"
+          },
+          {
+            "text": "一定是 user 程式，裝置都由它模擬",
+            "level": "partial",
+            "reply": "第 3 節看到的確實是這樣。但往下看：MMIO 的計數器為什麼要分成兩個？"
+          },
+          {
+            "text": "host 上真的硬體裝置，直接把值傳回去",
+            "level": "misconception",
+            "reply": "把實體裝置直接交給 guest 時有這種做法。但這裡的裝置是軟體做的。往下看 KVM 怎麼分類計數。"
+          },
+          {
+            "text": "不確定",
+            "level": "unsure",
+            "reply": "先想一下：離開 guest 之後，第一個接手的是誰？它每次都需要 user 幫忙嗎？"
+          }
+        ],
+        "evidence": [
+          "mmio_exit_user 和 mmio_exit_kernel 分開算"
+        ]
+      },
+      "confirm": [
+        {
+          "id": "s5-c1",
+          "q": "某顆 vCPU 的統計是：exits 是 900，mmio_exit_user 是 12，mmio_exit_kernel 是 300。KVM_RUN 有幾次因為 MMIO 而回到 user？",
+          "options": [
+            {
+              "text": "12 次",
+              "correct": true,
+              "why": "mmio_exit_user 數的就是交給 user 處理的 MMIO。"
+            },
+            {
+              "text": "312 次",
+              "misconception": "以為所有 MMIO 都會回到 user",
+              "why": "312 是全部的 MMIO。其中 300 次在 kernel 裡就處理完，沒有回到 user。"
+            },
+            {
+              "text": "900 次",
+              "misconception": "把離開 guest 當成回到 user",
+              "why": "900 是離開 guest 的總次數。離開 guest 之後先到 KVM，不一定會回到 user。"
+            },
+            {
+              "text": "300 次",
+              "misconception": "把兩個 MMIO 計數器的意思看反",
+              "why": "300 是在 kernel 裡處理完的 MMIO，正好是不用回 user 的那些。"
+            }
+          ],
+          "evidence": [
+            "mmio_exit_user 和 mmio_exit_kernel 分開算",
+            "exits 是「離開 guest」的總次數。"
+          ]
+        },
+        {
+          "id": "s5-c2",
+          "q": "你把一個虛擬裝置從 user 搬進 kernel，guest 的工作完全一樣，KVM_RUN 也都還是正常返回。要確認這個裝置的存取不再回到 user，看哪個數字最直接？",
+          "options": [
+            {
+              "text": "exits 有沒有降到接近 0",
+              "misconception": "以為裝置搬進 kernel 就不會離開 guest",
+              "why": "裝置存取仍然要離開 guest，才輪得到 kernel 處理。所以總數不會因此歸零。"
+            },
+            {
+              "text": "mmio_exit_kernel 有沒有減少",
+              "misconception": "把在 kernel 處理完的次數當成成本",
+              "why": "搬進 kernel 之後，這個數字應該會增加，因為存取改由這裡收掉。"
+            },
+            {
+              "text": "mmio_exit_user 有沒有減少",
+              "correct": true,
+              "why": "這個計數器只數回到 user 的 MMIO。搬進 kernel 之後，這部分應該變少。"
+            },
+            {
+              "text": "kvm_guest_fault 的行數有沒有減少",
+              "misconception": "把 guest fault 事件當成回到 user 的次數",
+              "why": "裝置在 kernel 或 user 處理，都要先離開 guest。這個事件分不出最後在哪裡收掉。"
+            }
+          ],
+          "evidence": [
+            "mmio_exit_user 和 mmio_exit_kernel 分開算，第 3 回和第 6 回的重點就在讓前者變少。"
+          ]
+        }
+      ],
+      "reteach": "想像一間公司的客服。電話進來先由第一線接，能回答的當場結案，不能回答的才轉給專家。所以打進來的電話會分成兩堆，每一通只會在其中一堆結案。第一線是 kernel 裡的 KVM，專家是 user 程式。比喻到這裡為止：exits 數的不只是 guest 主動打來的電話。",
+      "deeper": {
+        "q": "同一個 guest 程式跑兩次，exits 的值不一樣，但 mmio_exit_user 相同。這代表 KVM 有問題嗎？",
+        "a": "不代表。exits 也包含 host 自己的中斷造成的退出，例如 timer tick，所以每次跑都可能不同。要做可重複的比較，就看 mmio_exit_user 這類特定的計數器。"
+      }
+    }
+  ]
+}

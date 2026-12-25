@@ -1,0 +1,837 @@
+{
+  "page": "codestory/24-kvm-virtio/06-virtqueue.html",
+  "title": "用一塊共享記憶體做 I/O",
+  "vocab": [
+    "Linux",
+    "kernel",
+    "KVM",
+    "QEMU",
+    "VMM",
+    "guest",
+    "host",
+    "virtio",
+    "virtqueue",
+    "split ring",
+    "descriptor table",
+    "available ring",
+    "used ring",
+    "idx",
+    "feature bit",
+    "FEATURES_OK",
+    "EVENT_IDX",
+    "INDIRECT_DESC",
+    "avail_event",
+    "used_event",
+    "kick",
+    "virtio_wmb",
+    "memory barrier",
+    "vhost",
+    "ioeventfd",
+    "irqfd",
+    "eventfd",
+    "virtio-blk",
+    "paravirtualization",
+    "MMIO",
+    "BAD_RING",
+    "head",
+    "driver",
+    "barrier",
+    "門檻",
+    "間接表"
+  ],
+  "sections": [
+    {
+      "n": 1,
+      "title": "用共享記憶體取代暫存器對話",
+      "probe": {
+        "id": "s1-probe",
+        "q": "guest 寫一格已經接上的共用記憶體，和寫一個由軟體模擬的裝置暫存器。你猜兩種寫入的成本一樣嗎？",
+        "options": [
+          {
+            "text": "一樣，在 guest 看來都是一條 store 指令",
+            "level": "misconception",
+            "reply": "指令確實一樣，但走的路不同。往下回想：沒有 slot 的位址，寫下去會發生什麼事？"
+          },
+          {
+            "text": "不一樣，寫暫存器要離開 guest",
+            "level": "solid",
+            "reply": "對。往下讀時想一下：如果大部分的話都寫在記憶體裡，暫存器還需要用來做什麼？"
+          },
+          {
+            "text": "不一樣，但差別只在有沒有進 cache",
+            "level": "partial",
+            "reply": "cache 確實有影響，但不是主要的差別。往下看寫暫存器之後，是誰接手處理。"
+          },
+          {
+            "text": "不確定",
+            "level": "unsure",
+            "reply": "先回想第 3 回：guest 寫裝置位址時，CPU 還留在 guest 裡嗎？"
+          }
+        ],
+        "evidence": [
+          "每一步都是一次 MMIO 退出。",
+          "要求寫在 guest 記憶體裡的環（virtqueue），host 直接讀。"
+        ]
+      },
+      "confirm": [
+        {
+          "id": "s1-c1",
+          "q": "在 split virtqueue 裡，host 做完一個要求，要告訴 guest 是哪一個、寫了多少 byte。它會寫在哪裡？",
+          "options": [
+            {
+              "text": "available ring，把那一格改成已完成",
+              "misconception": "把交出要求的環當成回報結果的地方",
+              "why": "available ring 是用來交出要求的，記的是「這些可以處理了」，不是完成的結果。"
+            },
+            {
+              "text": "descriptor table，在 flags 加上完成記號",
+              "misconception": "以為完成的記號要寫回描述的格子",
+              "why": "descriptor table 記的是每段記憶體的位址和長度，split ring 不在上面做完成的記號。"
+            },
+            {
+              "text": "used ring，這一塊專門由 host 寫",
+              "correct": true,
+              "why": "完成的 head 和長度放在 used ring。guest 看這裡，就知道哪些要求做完了。"
+            },
+            {
+              "text": "裝置暫存器，讓 guest 一個一個來讀",
+              "misconception": "以為結果還是要靠暫存器傳回",
+              "why": "讀暫存器會退出，正是這個設計要避免的。結果也放在共享記憶體裡。"
+            }
+          ],
+          "evidence": [
+            "used ring | 「這些 head 做完了」＋長度＋ idx | host | guest"
+          ]
+        },
+        {
+          "id": "s1-c2",
+          "q": "有人提議：host 每拿走一個要求，就順手把 available ring 的那一格清成 0，方便除錯。這樣做破壞了 split ring 的哪個前提？",
+          "options": [
+            {
+              "text": "每塊只有一邊寫，所以兩邊不用鎖",
+              "correct": true,
+              "why": "available ring 變成兩邊都會寫。guest 正要重用那一格時，host 可能剛好把它清掉。"
+            },
+            {
+              "text": "每一格只能使用一次，不能重複用",
+              "misconception": "以為環的格子用完就作廢",
+              "why": "環本來就會重複使用格子，這不是它的前提。"
+            },
+            {
+              "text": "host 看不到 guest 寫在環裡的內容",
+              "misconception": "以為 host 沒辦法存取這塊記憶體",
+              "why": "host 可以直接讀寫 guest 的記憶體，所以才做得到清 0 這個動作。"
+            },
+            {
+              "text": "敲門之前，環裡一定要是空的",
+              "misconception": "把環是空的當成敲門的條件",
+              "why": "剛好相反，通常是放了新要求才需要敲門。"
+            }
+          ],
+          "evidence": [
+            "每塊只有一邊寫。兩邊不需要鎖，只需要順序保證。",
+            "available ring | 「這些 head 可以處理了」＋ idx | guest | host"
+          ]
+        }
+      ],
+      "reteach": "想像兩個部門用兩個公文籃往來。要辦的文件放在送件籃，辦完的結果放在回件籃。想知道哪些辦好了，看回件籃就行，不必去翻送件籃。送件籃是 available ring，回件籃是 used ring。比喻到這裡為止：環的格子會重複使用，籃子裡的文件也不會被對方拿走。",
+      "deeper": {
+        "q": "virtqueue 的三塊記憶體由誰配置？host 怎麼知道它們在哪裡？",
+        "a": "由 guest 的 driver 配置。在 virtio-mmio 上，driver 把三塊的位址寫進 QUEUE_DESC、QUEUE_AVAIL、QUEUE_USED 這組暫存器，只要設定一次。"
+      }
+    },
+    {
+      "n": 2,
+      "title": "先談好雙方會什麼",
+      "probe": {
+        "id": "s2-probe",
+        "q": "driver 挑好這次想用的功能，寫給裝置了。你猜這時就能照這些功能開始用嗎？",
+        "options": [
+          {
+            "text": "可以，裝置要配合 driver 的選擇",
+            "level": "misconception",
+            "reply": "裝置可能沒辦法接受這個組合。往下看寫回去之後，還有哪一個步驟。"
+          },
+          {
+            "text": "可以，真的出錯時再退回去",
+            "level": "partial",
+            "reply": "有退路是好的。但往下看有沒有辦法在開始使用之前就先知道。"
+          },
+          {
+            "text": "還不行，要先確認裝置也同意",
+            "level": "solid",
+            "reply": "對。往下讀時想一下：沒有談成的功能，driver 之後遇到時要怎麼辦？"
+          },
+          {
+            "text": "不確定",
+            "level": "unsure",
+            "reply": "先想一下：你提出一份約定，對方還沒點頭，可以當作已經說好了嗎？"
+          }
+        ],
+        "evidence": [
+          "裝置要在 status 裡保留 FEATURES_OK 才算同意"
+        ]
+      },
+      "confirm": [
+        {
+          "id": "s2-c1",
+          "q": "裝置支援 INDIRECT_DESC、EVENT_IDX、RING_PACKED。driver 支援 INDIRECT_DESC、EVENT_IDX、ACCESS_PLATFORM。協商後能用的是哪些？",
+          "options": [
+            {
+              "text": "裝置支援的那三個，裝置說了算",
+              "misconception": "以為功能只由裝置決定",
+              "why": "driver 不會 RING_PACKED。用了它，driver 就看不懂環的格式。"
+            },
+            {
+              "text": "四個都可以，缺的由另一邊補上",
+              "misconception": "把交集做成聯集",
+              "why": "一邊不會的功能，另一邊沒辦法替它補上。"
+            },
+            {
+              "text": "一個都不行，清單不同就失敗",
+              "misconception": "以為兩邊的清單要完全相同",
+              "why": "清單不同很正常。協商就是為了找出還能一起用的部分。"
+            },
+            {
+              "text": "INDIRECT_DESC 和 EVENT_IDX",
+              "correct": true,
+              "why": "只有這兩個是兩邊都有的。另外兩個各缺一邊，這次都不能用。"
+            }
+          ],
+          "evidence": [
+            "每個功能是一個 feature bit。probe 時取交集"
+          ]
+        },
+        {
+          "id": "s2-c2",
+          "q": "同一個 driver 換到一台舊裝置上，這個裝置沒有 EVENT_IDX。driver 放完要求，要判斷該不該敲門。它應該怎麼做？",
+          "options": [
+            {
+              "text": "照樣去讀對方寫的門檻，因為 driver 支援",
+              "misconception": "以為自己支援就可以用",
+              "why": "裝置不會寫門檻，讀到的值沒有意義，可能該敲的時候沒敲。"
+            },
+            {
+              "text": "不看門檻，改走沒有這個功能時的判斷路徑",
+              "correct": true,
+              "why": "沒協商到的功能不能用，所以 driver 要備好另一條路。`virtqueue_kick_prepare()` 就有這樣的分支，第 5 節會看到。"
+            },
+            {
+              "text": "停止使用這個裝置，回報不相容",
+              "misconception": "以為少一個功能就不能運作",
+              "why": "EVENT_IDX 是用來減少通知的。少了它，只是判斷得比較粗。"
+            },
+            {
+              "text": "先設定 EVENT_IDX，要求裝置開始支援",
+              "misconception": "以為 driver 可以替裝置打開功能",
+              "why": "裝置沒有實作的功能，driver 要求了也不會有。協商只能選兩邊都有的。"
+            }
+          ],
+          "evidence": [
+            "feature 沒協商到就不能用那個行為。",
+            "加新功能時 driver 和裝置兩邊都要有「沒有這個 bit」的路徑。",
+            "後面「只在對方需要時才敲門」一節的 kick_prepare 依 vq->event 分支，就是例子。"
+          ]
+        }
+      ],
+      "reteach": "想像兩個人合奏，先各自說出會彈的曲子，再從共同會的裡面挑。其中一個人會再多首，另一個人不會，今天就不彈。開始之前還要互相點頭確認。比喻到這裡為止：這裡的每首曲子是一個 bit，對方點頭是在 status 裡保留 FEATURES_OK。",
+      "deeper": {
+        "q": "driver 把談好的功能寫回去之後，怎麼知道裝置同意了？",
+        "a": "driver 設定 FEATURES_OK 之後，再把 status 讀回來。這個位元還在，才算裝置同意。這是 1.0 以上的裝置才有的步驟。"
+      }
+    },
+    {
+      "n": 3,
+      "title": "把一個要求描述成一串格子",
+      "probe": {
+        "id": "s3-probe",
+        "q": "guest 要讀磁碟，準備了三段記憶體：要求標頭、資料 buffer、狀態。從裝置的角度看，你猜它對「資料 buffer」做什麼？",
+        "options": [
+          {
+            "text": "寫入，因為資料由裝置交給 guest",
+            "level": "solid",
+            "reply": "對。往下讀時留意：這個方向要記在哪裡，裝置才知道？"
+          },
+          {
+            "text": "讀取，因為這是一個讀磁碟的要求",
+            "level": "misconception",
+            "reply": "「讀」是 guest 的說法。往下想：資料從磁碟出來，最後要放到哪裡？由誰放？"
+          },
+          {
+            "text": "先讀再寫，因為 buffer 是共用的",
+            "level": "partial",
+            "reply": "共用的記憶體確實兩邊都能碰。但往下看，每一段都標了固定的方向。"
+          },
+          {
+            "text": "不確定",
+            "level": "unsure",
+            "reply": "先想一下：guest 準備好的 buffer，一開始裡面有它要的資料嗎？"
+          }
+        ],
+        "evidence": [
+          "資料 buffer（host 寫）"
+        ]
+      },
+      "confirm": [
+        {
+          "id": "s3-c1",
+          "q": "這次 guest 要「寫」磁碟，同樣有三段：標頭、要寫入的資料、狀態 byte。每一段各用一格描述。哪幾格要設 WRITE 旗標？",
+          "options": [
+            {
+              "text": "標頭和資料，因為 guest 要寫這兩段",
+              "misconception": "把 WRITE 當成 guest 要寫的意思",
+              "why": "WRITE 是從裝置的角度看。這兩段由 guest 先填好，裝置只讀。"
+            },
+            {
+              "text": "只有資料，因為這是寫磁碟的要求",
+              "misconception": "把 WRITE 當成要求的種類",
+              "why": "旗標說的是裝置會不會寫這段記憶體，和要求是讀還是寫磁碟無關。"
+            },
+            {
+              "text": "只有狀態，因為裝置只寫這一段",
+              "correct": true,
+              "why": "寫磁碟時，資料由 guest 提供，裝置去讀。裝置唯一要填的是狀態。"
+            },
+            {
+              "text": "資料和狀態，和讀磁碟時一樣",
+              "misconception": "以為三段的方向是固定的",
+              "why": "讀磁碟時資料由裝置填。這次資料的方向反過來了。"
+            }
+          ],
+          "evidence": [
+            "WRITE 表示這段由裝置寫。"
+          ]
+        },
+        {
+          "id": "s3-c2",
+          "q": "guest 要讀磁碟，但資料 buffer 分成兩段不連續的記憶體。加上標頭和狀態，間接表共有 4 格。其中幾格要設 WRITE 旗標？",
+          "options": [
+            {
+              "text": "1 格",
+              "misconception": "以為只有最後的狀態由裝置寫",
+              "why": "讀磁碟時，資料也是由裝置填進來的，要一起算。"
+            },
+            {
+              "text": "2 格",
+              "misconception": "以為不管資料分成幾段都只標一格",
+              "why": "每一段各有自己的一格，方向也要各自標明。"
+            },
+            {
+              "text": "4 格",
+              "misconception": "以為整個要求共用同一個方向",
+              "why": "標頭是 guest 寫好給裝置讀的，不能標成由裝置寫。"
+            },
+            {
+              "text": "3 格",
+              "correct": true,
+              "why": "兩段資料加上狀態都由裝置寫，共 3 格。標頭由裝置讀，不設。"
+            }
+          ],
+          "evidence": [
+            "WRITE 表示這段由裝置寫。",
+            "標頭給裝置讀，資料和狀態由裝置寫"
+          ]
+        }
+      ],
+      "reteach": "想像一份表格，每一欄旁邊標著「由承辦人填寫」或「由申請人填寫」。你交出去之前，只填自己那幾欄，承辦人看標記就知道要填哪裡。WRITE 旗標就是「由承辦人填寫」，承辦人是裝置。比喻到這裡為止：這張表的每一欄放在不同的記憶體，要靠 next 串起來。",
+      "deeper": {
+        "q": "一個要求要 10 段記憶體。協商到 INDIRECT_DESC，而且配得到間接表時，環裡會用掉幾格？",
+        "a": "1 格。10 段的描述放在另一張間接表裡，環裡只留一格指向它。這樣長的要求不會很快把佇列佔滿。"
+      }
+    },
+    {
+      "n": 4,
+      "title": "先填好內容再讓對方看見",
+      "probe": {
+        "id": "s4-probe",
+        "q": "driver 在一顆 CPU 上先寫好要求的內容，再把索引加一。host 在另一顆 CPU 上讀。你猜 host 看到的先後順序，會和寫的順序一樣嗎？",
+        "options": [
+          {
+            "text": "一樣，記憶體的寫入都照程式的順序",
+            "level": "misconception",
+            "reply": "在同一顆 CPU 上看確實如此。往下看另一顆 CPU 看到的，會不會不同。"
+          },
+          {
+            "text": "不一定，要另外加東西來保證順序",
+            "level": "solid",
+            "reply": "對。往下讀時想一下：只有寫的一邊保證順序，就足夠了嗎？"
+          },
+          {
+            "text": "只要編譯器不調換，就會一樣",
+            "level": "partial",
+            "reply": "編譯器是其中一個原因。往下看問題裡提到的另一個原因是什麼。"
+          },
+          {
+            "text": "不確定",
+            "level": "unsure",
+            "reply": "先回想第 9 章：兩顆 CPU 之間，寫入會不會用不同的順序被看到？"
+          }
+        ],
+        "evidence": [
+          "編譯器和 CPU 都可能讓 idx 的寫入比內容先被看到。"
+        ]
+      },
+      "confirm": [
+        {
+          "id": "s4-c1",
+          "q": "有人把 driver 裡寫 idx 之前的 `virtio_wmb()` 拿掉。guest 和 host 在 arm64 的兩顆 CPU 上同時執行。可能發生什麼事？",
+          "options": [
+            {
+              "text": "host 永遠看不到新的 idx",
+              "misconception": "以為 barrier 的作用是把資料送出去",
+              "why": "barrier 管的是先後，不是送達。沒有它，寫入最後還是會被看到。"
+            },
+            {
+              "text": "host 看到新的 idx，卻讀到舊的那一格",
+              "correct": true,
+              "why": "寫 idx 可能比寫內容先被看到。host 以為有新要求，讀到的卻是還沒更新的內容。"
+            },
+            {
+              "text": "guest 自己讀 idx 時會讀到舊值",
+              "misconception": "以為少了 barrier，自己這顆 CPU 也會看錯",
+              "why": "同一顆 CPU 讀自己剛寫的位置，會看到自己寫的值。問題出在另一顆 CPU。"
+            },
+            {
+              "text": "兩邊同時寫 idx，造成數字錯亂",
+              "misconception": "以為 idx 由兩邊一起更新",
+              "why": "available ring 的 idx 只有 guest 會寫，host 只讀。"
+            }
+          ],
+          "evidence": [
+            "編譯器和 CPU 都可能讓 idx 的寫入比內容先被看到。",
+            "填 desc → 寫 ring[] 格 → wmb → 寫 idx。"
+          ]
+        },
+        {
+          "id": "s4-c2",
+          "q": "driver 這邊寫得完全正確，`virtio_wmb()` 也在。但 host 端的程式讀完 idx，沒有放任何 barrier 就去讀那一格的內容。在 arm64 上這樣安全嗎？",
+          "options": [
+            {
+              "text": "安全，寫的一邊已經保證順序了",
+              "misconception": "以為只要一邊有 barrier 就足夠",
+              "why": "寫的一邊只保證寫入的順序。讀的一邊也可能調換自己的兩次讀取。"
+            },
+            {
+              "text": "安全，讀取不會改變任何資料",
+              "misconception": "以為只有寫入才有順序的問題",
+              "why": "讀取雖然不改資料，但讀的先後會決定看到新值還是舊值。"
+            },
+            {
+              "text": "不安全，兩邊一定要拿同一把鎖",
+              "misconception": "以為沒有鎖就不能保證順序",
+              "why": "這種環不用鎖。讀的一邊補上對應的 barrier 就可以。"
+            },
+            {
+              "text": "不安全，內容可能比 idx 先被讀到",
+              "correct": true,
+              "why": "讀內容可能提早發生，拿到舊的內容，之後才讀到新的 idx。讀 idx 之後要有 rmb。"
+            }
+          ],
+          "evidence": [
+            "讀的一方反過來：讀 idx → rmb → 讀內容。"
+          ]
+        }
+      ],
+      "reteach": "想像店家先把商品擺好，再把「營業中」的牌子翻過來。如果路人看到牌子時，商品其實還沒擺好，進門就會撲空。所以先擺商品、再翻牌，這個次序要讓外面的人看到的也一樣。翻牌就是寫 idx。比喻到這裡為止：真的店家不會看起來先翻牌再擺商品，但兩顆 CPU 之間真的會發生。",
+      "deeper": {
+        "q": "guest kernel 編成只支援一顆 CPU 的版本，`virtio_wmb()` 可以省掉嗎？",
+        "a": "不行。guest 雖然只有一顆 vCPU，host 端可能在另一顆實體 CPU 上讀。所以 `virt_wmb()` 在這種 kernel 裡，仍然會產生真正的 barrier。"
+      }
+    },
+    {
+      "n": 5,
+      "title": "只在對方需要時才敲門",
+      "probe": {
+        "id": "s5-probe",
+        "q": "driver 拿著一把 spinlock 把要求放進環裡，接著要敲門。你猜敲門放在哪裡比較好？",
+        "options": [
+          {
+            "text": "放鎖之前，免得別人插隊先敲",
+            "level": "misconception",
+            "reply": "誰先敲並不影響結果。往下想：敲門時 vCPU 會離開 guest，那把鎖這時在誰手上？"
+          },
+          {
+            "text": "都可以，敲門只是一次很短的寫入",
+            "level": "partial",
+            "reply": "對 driver 來說確實只有一條寫入。但往下看這條寫入背後要花多少時間。"
+          },
+          {
+            "text": "放鎖之後，不要拿著鎖去敲",
+            "level": "solid",
+            "reply": "對。往下讀時留意：放鎖之前要先決定什麼，放鎖之後才知道要不要敲？"
+          },
+          {
+            "text": "不確定",
+            "level": "unsure",
+            "reply": "先回想第 3 回：寫這種位址時，vCPU 會離開 guest。拿著鎖離開，誰會受影響？"
+          }
+        ],
+        "evidence": [
+          "敲門會退出到 host，拿著 spinlock 做會讓其他 vCPU 空轉更久。"
+        ]
+      },
+      "confirm": [
+        {
+          "id": "s5-c1",
+          "q": "有協商到 EVENT_IDX。driver 剛放完第 20、21、22、23 筆，所以 old 是 20，new 是 24。對方寫下的門檻是 18。driver 該敲門嗎？",
+          "options": [
+            {
+              "text": "要敲，因為 18 比 24 小，已經超過了",
+              "misconception": "以為只要超過門檻就敲",
+              "why": "要看的是門檻有沒有落在這次新放的範圍。18 在更早之前就過了。"
+            },
+            {
+              "text": "要敲，因為放了新的要求",
+              "misconception": "以為有新要求就一定要敲",
+              "why": "如果每次都敲，門檻就沒有用了。先看對方是不是在等這幾筆。"
+            },
+            {
+              "text": "不敲，因為對方已經收完這四筆",
+              "misconception": "把門檻停在 18 解讀成進度超前",
+              "why": "結論對，理由不對。門檻是 18，表示對方還停在比較早的地方。"
+            },
+            {
+              "text": "不敲，因為 18 不在新放的範圍裡",
+              "correct": true,
+              "why": "24 減 18 再減 1 是 5，24 減 20 是 4，5 不小於 4。對方還沒收工，會自己掃到。"
+            }
+          ],
+          "evidence": [
+            "對方指定的索引是否落在這次新增的範圍 [old, new) 裡。",
+            "不在範圍內，表示它還沒收工，不敲"
+          ]
+        },
+        {
+          "id": "s5-c2",
+          "q": "索引是 16 位元，65535 的下一個是 0。driver 剛放完第 65534、65535、0 筆，所以 old 是 65534，new 是 1。對方的門檻是 65535。該敲門嗎？",
+          "options": [
+            {
+              "text": "不敲，因為 65535 比 new 的 1 還大",
+              "misconception": "以為索引可以直接比大小，沒想到會繞回",
+              "why": "索引會繞回 0，所以不能直接比大小。要用 16 位元相減的結果來看。"
+            },
+            {
+              "text": "不敲，要等下一批沒有繞回時再判斷",
+              "misconception": "以為繞回時算式會失效",
+              "why": "16 位元相減在繞回時一樣正確，不需要另外處理。"
+            },
+            {
+              "text": "要敲，因為 65535 是這次新放的其中一筆",
+              "correct": true,
+              "why": "1 減 65535 再減 1，取 16 位元是 1。1 減 65534 是 3。1 小於 3，所以要敲。"
+            },
+            {
+              "text": "要敲，因為索引一繞回就要重新同步",
+              "misconception": "以為繞回本身就是敲門的理由",
+              "why": "繞回很平常，不是特別的事件。敲不敲仍然只看門檻在不在範圍裡。"
+            }
+          ],
+          "evidence": [
+            "對方指定的索引是否落在這次新增的範圍 [old, new) 裡。16 位元相減，繞回也正確。"
+          ]
+        }
+      ],
+      "reteach": "想像你在櫃台前放文件，承辦人留了一張紙條：「輪到第幾號時叫我」。你一次放了幾份，就看那個號碼有沒有在這幾份裡面。有，就表示他正在等，叫他一聲。沒有，就不用出聲。紙條上的號碼就是門檻。比喻到這裡為止：真的程式不會一份一份去找，而是用減法一次算出來。",
+      "deeper": {
+        "q": "`virtqueue_kick_prepare()` 開頭為什麼要用 `virtio_mb()`，而不是只管寫入順序的 wmb？",
+        "a": "因為這裡要保證「先寫 idx，再讀對方的門檻」。寫後面接著讀，只有 full barrier 管得到。少了它，兩邊可能都以為對方會處理，佇列就停住。"
+      }
+    },
+    {
+      "n": 6,
+      "title": "決定裝置端放在哪裡",
+      "probe": {
+        "id": "s6-probe",
+        "q": "guest 敲門後，KVM 把一個 eventfd 加一。你猜在另一頭等這個 eventfd 的，可以是誰？",
+        "options": [
+          {
+            "text": "只能是 QEMU，因為裝置是它建立的",
+            "level": "misconception",
+            "reply": "QEMU 確實負責設定，但 eventfd 可以交給別人。往下看圖裡有幾條路。"
+          },
+          {
+            "text": "只能是 kernel 的 thread，user 收不到",
+            "level": "partial",
+            "reply": "kernel 的 thread 確實可以。但往下看圖的左邊，那一條路是誰在等？"
+          },
+          {
+            "text": "user 的 thread 或 kernel 的 thread 都行",
+            "level": "solid",
+            "reply": "對。往下讀時比較兩條路：從敲門到封包送出，各要經過哪幾站？"
+          },
+          {
+            "text": "不確定",
+            "level": "unsure",
+            "reply": "先回想第 3 回：ioeventfd 加一之後，是誰用 read 或 poll 在等？"
+          }
+        ],
+        "evidence": [
+          "KVM 在 KVM_MMIO_BUS 上認出這次寫入，才替 eventfd 加一。右邊由 vhost 的 thread 執行 handle_tx()"
+        ]
+      },
+      "confirm": [
+        {
+          "id": "s6-c1",
+          "q": "一台 VM 的 virtio 網路裝置，原本由 QEMU 的 thread 讀環，現在改用 vhost。協商到的功能都一樣。guest 裡的 driver 需要改什麼？",
+          "options": [
+            {
+              "text": "不用改，換掉的只是誰在另一端讀環",
+              "correct": true,
+              "why": "環的格式就是介面。guest 照樣放要求、敲門，不必知道另一端是誰。"
+            },
+            {
+              "text": "要換成 vhost 專用的 guest driver",
+              "misconception": "把 vhost 當成另一種虛擬裝置",
+              "why": "vhost 是 host 這邊的實作。guest 看到的仍然是同一個 virtio 裝置。"
+            },
+            {
+              "text": "要改敲門的方式，改成呼叫 host 的函式",
+              "misconception": "以為 host 內部的函式呼叫會影響到 guest",
+              "why": "函式呼叫發生在 vhost 和網路 stack 之間。guest 仍然是寫同一個暫存器。"
+            },
+            {
+              "text": "要把環搬到 host kernel 的記憶體裡",
+              "misconception": "以為 kernel 只能讀自己配置的環",
+              "why": "環仍然在 guest 的記憶體裡。vhost 的 thread 會去讀它。"
+            }
+          ],
+          "evidence": [
+            "環的格式是介面；誰在另一端讀它可以換，guest 不用改。"
+          ]
+        },
+        {
+          "id": "s6-c2",
+          "q": "vhost 已經設定好並開始運作。這時 QEMU 裡負責設定的 thread 卡住了 5 秒，vCPU 的 thread 和 vhost 的 thread 都正常。這 5 秒內 guest 送封包會怎樣？",
+          "options": [
+            {
+              "text": "全部停住，QEMU 沒有回應就不能送",
+              "misconception": "以為每個封包仍然要經過 QEMU",
+              "why": "設定完成後，敲門、讀環、送中斷都不經過 QEMU。"
+            },
+            {
+              "text": "照常送出，這條路不經過那個 thread",
+              "correct": true,
+              "why": "QEMU 只在一開始給了兩個 eventfd。之後由 KVM 和 vhost 直接接手。"
+            },
+            {
+              "text": "可以送出，但收不到完成的中斷",
+              "misconception": "以為完成的中斷還是要由 QEMU 來送",
+              "why": "完成時 vhost 寫的 eventfd 接到 irqfd，中斷直接由 KVM 注入。"
+            },
+            {
+              "text": "敲門會失敗，vCPU 要回 user 等待",
+              "misconception": "以為敲門一定會回到 user",
+              "why": "敲門由 ioeventfd 在 kernel 裡認領，vCPU 不需要回 user。"
+            }
+          ],
+          "evidence": [
+            "之後 guest 敲門、vhost 處理、送中斷，都不經過 QEMU。",
+            "VMM 只做設定"
+          ]
+        }
+      ],
+      "reteach": "想像一家餐廳的點菜單有固定格式。原本單子要先送到另一棟樓的廚房，做好再送回來。後來廚房搬到店裡，單子的寫法完全沒變，客人也感覺不到，只是上菜變快。廚房搬家就是 vhost，點菜單是環。比喻到這裡為止：廚房搬家前，仍要由原來的經理，也就是 QEMU，把線路接好。",
+      "deeper": {
+        "q": "vhost 讀到環空了，為什麼不能直接打開通知就收工？",
+        "a": "因為打開通知之前，guest 可能剛好又放了一筆，而且看到通知是關的，就沒有敲門。所以打開之後要再看一次環，有漏掉的就繼續處理。"
+      }
+    },
+    {
+      "n": 7,
+      "title": "收回做完的格子",
+      "probe": {
+        "id": "s7-probe",
+        "q": "裝置先寫好 used ring 的那一格，再更新 used 的索引。你猜 guest 收的時候，該用什麼順序讀？",
+        "options": [
+          {
+            "text": "先讀那一格的內容，再讀索引",
+            "level": "misconception",
+            "reply": "這樣可能讀到還沒寫好的內容。往下看 rmb 放在哪兩次讀取之間。"
+          },
+          {
+            "text": "順序不重要，裝置已經照順序寫了",
+            "level": "partial",
+            "reply": "寫的一邊確實顧好了。但往下回想第 4 節：讀的一邊會不會自己調換順序？"
+          },
+          {
+            "text": "先讀索引，再讀那一格的內容",
+            "level": "solid",
+            "reply": "對。往下讀時留意：順序讀對之後，讀到的號碼就能直接拿來用嗎？"
+          },
+          {
+            "text": "不確定",
+            "level": "unsure",
+            "reply": "先回想第 4 節：索引的作用是發布。要先看到什麼，才能放心去讀內容？"
+          }
+        ],
+        "evidence": [
+          "virtio_rmb(vq->weak_barriers);"
+        ]
+      },
+      "confirm": [
+        {
+          "id": "s7-c1",
+          "q": "佇列有 256 格。壞掉的裝置在 used ring 裡寫了 id 300。driver 的 `virtqueue_get_buf()` 讀到它，會怎麼做？",
+          "options": [
+            {
+              "text": "用 300 對 256 取餘數，當成第 44 格",
+              "misconception": "以為 id 也像索引一樣會繞回",
+              "why": "會繞回的是環的索引。id 是 head 的編號，超出範圍就是錯的。"
+            },
+            {
+              "text": "拿 300 去查陣列，讀到範圍外的記憶體",
+              "misconception": "以為 driver 沒有防備不合理的值",
+              "why": "driver 先檢查範圍，不會拿這個值去查陣列。"
+            },
+            {
+              "text": "略過這一筆，繼續正常使用這個佇列",
+              "misconception": "以為錯誤的一筆可以忽略",
+              "why": "裝置已經寫出不可能的值，後面的內容也不能信，driver 不會當作沒事。"
+            },
+            {
+              "text": "回報錯誤，把整個佇列標成壞掉",
+              "correct": true,
+              "why": "id 超出範圍時走 `BAD_RING`，不會拿它去存取自己的資料。"
+            }
+          ],
+          "evidence": [
+            "超出範圍或不是 head 就 BAD_RING，整個佇列標成壞掉。"
+          ]
+        },
+        {
+          "id": "s7-c2",
+          "q": "同一種 256 格的佇列。這次裝置寫了 id 5，但 driver 目前沒有任何以第 5 格為 head 的要求在等。driver 會怎麼做？",
+          "options": [
+            {
+              "text": "接受它，因為 5 在 0 到 255 之間",
+              "misconception": "以為檢查範圍就足夠了",
+              "why": "範圍對，不代表真的有這個要求。driver 還會查自己的紀錄。"
+            },
+            {
+              "text": "接受它，再從共享記憶體拿回要求的指標",
+              "misconception": "以為要求的指標放在共享記憶體",
+              "why": "指標只放在 driver 自己的 `desc_state[]`，裝置看不到，也改不到。"
+            },
+            {
+              "text": "回報錯誤，因為自己的紀錄裡沒有它",
+              "correct": true,
+              "why": "`desc_state[5]` 沒有資料，表示這一格不是等待中的 head，所以同樣走 `BAD_RING`。"
+            },
+            {
+              "text": "先等一下，也許這個要求稍後才會放進來",
+              "misconception": "以為完成可以比交出要求更早出現",
+              "why": "沒有交出去的要求不可能做完，等待也沒有意義。"
+            }
+          ],
+          "evidence": [
+            "driver 用它查自己的 desc_state[] 拿回當初的指標。指標不放在共享記憶體，裝置改不到。",
+            "超出範圍或不是 head 就 BAD_RING"
+          ]
+        }
+      ],
+      "reteach": "想像寄物處有 256 個櫃子，有人拿著 300 號的牌子來領東西。櫃台不會真的去找第 300 個櫃子，而是先看這個號碼合不合理，因為牌子可能是亂寫的。裝置寫的 id 就是牌子上的號碼。比喻到這裡為止：寄物處遇到假牌子只會拒絕那個人，driver 則會停用整個佇列。",
+      "deeper": {
+        "q": "讀一次 4096 byte 的磁碟區塊，裝置回報的 used 長度是 4097。多出來的 1 是什麼？",
+        "a": "是狀態 byte。used 的長度算的是裝置寫入的總量，資料 4096 加上狀態 1，就是 4097。標頭由裝置讀，不算在內。"
+      }
+    },
+    {
+      "n": 8,
+      "title": "關掉通知再重開不漏掉任何一筆",
+      "probe": {
+        "id": "s8-probe",
+        "q": "kernel 的一個 thread 沒事做了，要先宣告「我要睡了」再睡。你猜「還有沒有事」該在什麼時候檢查？",
+        "options": [
+          {
+            "text": "宣告之前檢查一次就夠了",
+            "level": "partial",
+            "reply": "檢查是需要的。但往下想：檢查完、還沒宣告的那一小段時間，如果有事進來呢？"
+          },
+          {
+            "text": "宣告之後，睡下去之前再檢查一次",
+            "level": "solid",
+            "reply": "對。往下讀時，把「宣告要睡」換成「打開通知」，看看是不是同一個道理。"
+          },
+          {
+            "text": "不用檢查，有事的人會來叫醒它",
+            "level": "misconception",
+            "reply": "對方要先知道你睡了才會叫。往下看對方判斷的那一刻，看到的可能是什麼。"
+          },
+          {
+            "text": "不確定",
+            "level": "unsure",
+            "reply": "先把動作排成三步：檢查、宣告、睡著。別人可能在哪兩步之間送事情進來？"
+          }
+        ],
+        "evidence": [
+          "和 kernel 裡「設定 TASK_INTERRUPTIBLE 後再查條件」也是同一類。"
+        ]
+      },
+      "confirm": [
+        {
+          "id": "s8-c1",
+          "q": "有人寫的 driver 看到環空了，就打開通知並離開，沒有再查環。host 在打開通知之前剛好放了一筆，看到通知是關的。之後沒有其他要求。這一筆會怎樣？",
+          "options": [
+            {
+              "text": "打開通知時，硬體會補送一次中斷",
+              "misconception": "以為打開通知會自動補上先前的事件",
+              "why": "通知是共享記憶體裡的約定。host 當時決定不送，之後不會有人補送。"
+            },
+            {
+              "text": "host 會定期重送，只是比較晚",
+              "misconception": "以為 host 會一直追蹤 guest 收了沒有",
+              "why": "host 看到不用通知，就當作已經處理完，不會再回頭檢查。"
+            },
+            {
+              "text": "停在環裡，沒有人去收它",
+              "correct": true,
+              "why": "host 以為 driver 還在收，driver 以為環是空的。沒有後續的事件，這個要求就一直等下去。"
+            },
+            {
+              "text": "被下一筆蓋掉，所以資料遺失",
+              "misconception": "以為環只能放一筆未收的完成",
+              "why": "環有很多格，這一筆還在。問題是沒有人知道要去看它。"
+            }
+          ],
+          "evidence": [
+            "它看到中斷是關的，不送。這筆就卡住了。"
+          ]
+        },
+        {
+          "id": "s8-c2",
+          "q": "正確的 driver 用 `virtqueue_enable_cb()`。它公布門檻之後、再查環之前，host 剛好放進一筆，而且也送了中斷。結果如何？",
+          "options": [
+            {
+              "text": "再查時會看到它，繞回去收掉",
+              "correct": true,
+              "why": "再查發現有新的，就回傳 false，迴圈繼續收。多出來的那次中斷進來時沒有東西可收，不影響結果。"
+            },
+            {
+              "text": "這一筆會被收兩次，造成錯誤",
+              "misconception": "以為再查和中斷各會收走一次",
+              "why": "收走之後索引就往前了。後面再看時，不會看到同一筆。"
+            },
+            {
+              "text": "這一筆還是會漏掉，要等下一筆",
+              "misconception": "以為再查只看得到公布門檻之前的",
+              "why": "再查是直接讀目前的環，公布門檻之後才放的也看得到。"
+            },
+            {
+              "text": "driver 和 host 會互相等待而停住",
+              "misconception": "把兩邊同時動作當成死結",
+              "why": "兩邊都不需要等對方，各自寫自己的部分，再讀對方的。"
+            }
+          ],
+          "evidence": [
+            "virtqueue_enable_cb() 先公布門檻，再查一次環。查到新的就回傳 false，繞回去收"
+          ]
+        }
+      ],
+      "reteach": "想像你要離開辦公室，先看收件匣是空的，再掛出「有事請按鈴」的牌子。你看完、還沒掛牌子時，剛好有人放進一份。他沒看到牌子，就不按鈴。你已經看過收件匣，也不知道有這一份。比喻到這裡為止：真正的牌子和收件匣都是共享記憶體裡的數字，沒有人會替你記得按鈴。",
+      "deeper": {
+        "q": "lab 逐筆讀磁碟 100 次，收到了 100 個中斷。這代表關閉通知的做法沒有效果嗎？",
+        "a": "不代表。逐筆讀時，前一筆收完才送下一筆，每次環裡只有一筆完成，沒有東西可以合併。同時送出很多筆時，才看得到合併的效果。"
+      }
+    }
+  ]
+}

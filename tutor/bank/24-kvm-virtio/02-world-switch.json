@@ -1,0 +1,638 @@
+{
+  "page": "codestory/24-kvm-virtio/02-world-switch.html",
+  "title": "在 EL2 換人上場",
+  "vocab": [
+    "Linux",
+    "kernel",
+    "KVM",
+    "guest",
+    "host",
+    "hypervisor",
+    "vCPU",
+    "EL0",
+    "EL1",
+    "EL2",
+    "HCR_EL2",
+    "VHE",
+    "nVHE",
+    "pKVM",
+    "HVC",
+    "WFI",
+    "trap",
+    "eret",
+    "ELR_EL2",
+    "SPSR_EL2",
+    "world switch",
+    "vcpu_load",
+    "vcpu_put",
+    "stage-2",
+    "VTTBR_EL2",
+    "__guest_enter",
+    "__guest_exit",
+    "el1_sync",
+    "noinstr",
+    "ftrace",
+    "lazy FP",
+    "GIC",
+    "向量表",
+    "暫存器",
+    "搶佔"
+  ],
+  "sections": [
+    {
+      "n": 1,
+      "title": "給 hypervisor 一個比兩邊 kernel 都高的位置",
+      "probe": {
+        "id": "s1-probe",
+        "q": "guest kernel 執行的事情有很多種。你猜 host 要攔下哪一件，主要看什麼？",
+        "options": [
+          {
+            "text": "不攔的話，會不會影響到這個 guest 以外的東西",
+            "level": "solid",
+            "reply": "對。往下看 HCR_EL2 的那幾個旗標時，逐個想：不攔的話，guest 會影響到誰？"
+          },
+          {
+            "text": "是不是由 guest 的 kernel 執行，而不是它的程式",
+            "level": "misconception",
+            "reply": "課本的做法比較接近這樣。往下看硬體多給一層之後，guest kernel 的指令是不是都要攔。"
+          },
+          {
+            "text": "要執行多久，執行太久的就該攔下來",
+            "level": "partial",
+            "reply": "時間確實值得顧。但先想：一段很長的加法運算只動到自己的暫存器，需要逐條攔嗎？"
+          },
+          {
+            "text": "不確定",
+            "level": "unsure",
+            "reply": "先比較兩件事：guest 把兩個數字相加，和 guest 要求韌體關機。哪一件 host 不能不管？"
+          }
+        ],
+        "evidence": [
+          "EL2 用一個暫存器 HCR_EL2 決定哪些事要擋下來交給 EL2。"
+        ]
+      },
+      "confirm": [
+        {
+          "id": "s1-c1",
+          "q": "照這一節進 guest 用的預設值，guest kernel 遮住了自己的中斷，正在跑一段很長的迴圈。這時 host 的網卡送來一個實體中斷到這顆 CPU。會發生什麼事？",
+          "options": [
+            {
+              "text": "等 guest 打開中斷後，才送到 host",
+              "misconception": "以為 guest 的中斷遮罩也管得到 host 的中斷",
+              "why": "guest 的遮罩擋不住實體中斷。否則一個不開中斷的 guest 就能拖住整台 host。"
+            },
+            {
+              "text": "先進 guest 的中斷處理函式，再轉給 host",
+              "misconception": "以為中斷會先交給正在執行的 kernel",
+              "why": "IMO 設起來之後，實體中斷不會先送到 EL1 的 guest。"
+            },
+            {
+              "text": "CPU 離開 guest，直接進到 EL2",
+              "correct": true,
+              "why": "IMO 和 FMO 讓實體中斷一律進 EL2，guest 自己的遮罩擋不住它。"
+            },
+            {
+              "text": "中斷被丟掉，網卡要自己再送一次",
+              "misconception": "以為遮住中斷就會讓它消失",
+              "why": "遮罩只影響什麼時候處理，不會讓中斷消失。這裡它也沒有被 guest 遮住。"
+            }
+          ],
+          "evidence": [
+            "IMO、FMO 讓實體中斷一律進 EL2，guest 擋不住。"
+          ]
+        },
+        {
+          "id": "s1-c2",
+          "q": "KVM 這次把 vCPU 放上 CPU 時，決定不設 HCR_EL2 的 TWI 和 TWE。guest kernel 閒下來，執行了一條 WFI，當時沒有任何中斷在等。會怎樣？",
+          "options": [
+            {
+              "text": "照樣退出到 KVM，因為 WFI 是特權指令",
+              "misconception": "以為特權指令一定會觸發 trap",
+              "why": "會不會擋下來，看 HCR_EL2 裡對應的開關。這次開關沒有設。"
+            },
+            {
+              "text": "CPU 直接在 guest 裡等，不會因為 WFI 退出",
+              "correct": true,
+              "why": "沒被擋的指令由 guest 直接執行，WFI 也一樣。之後有實體中斷來，才會離開 guest。"
+            },
+            {
+              "text": "guest 收到例外，因為這條指令沒有被允許",
+              "misconception": "把沒有設 trap 當成禁止執行",
+              "why": "剛好相反。沒有設 trap 代表放行，不是禁止。"
+            },
+            {
+              "text": "WFI 被忽略，guest 馬上往下執行",
+              "misconception": "以為沒有 hypervisor 幫忙，WFI 就沒有作用",
+              "why": "WFI 是 CPU 自己就會做的事，不需要 hypervisor 模擬。"
+            }
+          ],
+          "evidence": [
+            "沒被擋的指令，guest 直接執行，沒有任何模擬。",
+            "讓 guest 直接睡"
+          ]
+        }
+      ],
+      "reteach": "想像大樓的門禁。住戶在自己家裡做什麼，管理員都不過問。管理員手上有一張清單，只有清單上的事，例如動到總電源，才會被攔下來。HCR_EL2 就是那張清單，EL2 是管理員。比喻到這裡為止：真正的攔截由 CPU 硬體完成，不需要有人一直看著。",
+      "deeper": {
+        "q": "guest kernel 想改 HCR_EL2，把擋它的開關關掉，做得到嗎？",
+        "a": "做不到。HCR_EL2 屬於 EL2，guest kernel 在 EL1，層級不夠。所以開關掌握在 host 手上，guest 只能受它影響。"
+      }
+    },
+    {
+      "n": 2,
+      "title": "讓 host kernel 本身住進 EL2",
+      "probe": {
+        "id": "s2-probe",
+        "q": "Linux kernel 是照 EL1 寫的。你猜要讓同一份 kernel 改到 EL2 執行，最先會卡在哪裡？",
+        "options": [
+          {
+            "text": "EL2 的指令不一樣，要換編譯器重新產生",
+            "level": "misconception",
+            "reply": "一般的運算和跳躍指令，兩層都一樣。往下看程式裡真正和層級綁在一起的是什麼。"
+          },
+          {
+            "text": "它存取的系統暫存器，寫的是 EL1 那一套",
+            "level": "solid",
+            "reply": "對。往下讀時想一下：如果不改這些指令，要由誰把存取轉到對的地方？"
+          },
+          {
+            "text": "EL2 有自己的位址映射，程式要另外映射進去",
+            "level": "partial",
+            "reply": "映射確實要處理。但往下看：映射好之後，程式裡存取系統暫存器的指令會碰到什麼問題。"
+          },
+          {
+            "text": "不確定",
+            "level": "unsure",
+            "reply": "先想一下：kernel 裡哪些指令會直接寫出 EL1 這個名稱？搬到別層之後，它們還對嗎？"
+          }
+        ],
+        "evidence": [
+          "VHE（Virtualization Host Extensions）讓寫給 EL1 的 kernel 不改指令就能在 EL2 跑：系統暫存器的存取會自動轉向 EL2 的版本。"
+        ]
+      },
+      "confirm": [
+        {
+          "id": "s2-c1",
+          "q": "一台沒有 VHE 的機器，host kernel 在 EL1。KVM 用 `kvm_call_hyp_ret()` 呼叫 `__kvm_vcpu_run()` 準備進 guest。接下來發生什麼事？",
+          "options": [
+            {
+              "text": "像一般函式一樣跳過去，仍然在 EL1",
+              "misconception": "以為同一個巨集，在哪種機器上都走同一條路",
+              "why": "巨集裡有一個 if。host 在 EL1 時碰不到 EL2 的工作，不能只跳到另一個函式。"
+            },
+            {
+              "text": "host 整個搬到 EL2，之後就留在那裡",
+              "misconception": "把 VHE 的配置套到沒有 VHE 的機器",
+              "why": "沒有 VHE 時，host kernel 一直以 EL1 為家，只有一小段程式在 EL2 跑。"
+            },
+            {
+              "text": "由 EL1 直接執行 eret，跳進 guest",
+              "misconception": "以為 EL1 之間可以直接換人",
+              "why": "換人要改 EL2 才能動的設定，例如 HCR_EL2，所以一定要先進 EL2。"
+            },
+            {
+              "text": "用 HVC 進 EL2，由那裡的程式代跑",
+              "correct": true,
+              "why": "nVHE 的 host 自己不在 EL2，所以用 HVC 陷入 EL2，請那一小段程式代辦。"
+            }
+          ],
+          "evidence": [
+            "nVHE 走 HVC 指令陷入 EL2，由 EL2 那一段程式代跑。"
+          ]
+        },
+        {
+          "id": "s2-c2",
+          "q": "一台機器開機時印出 VHE mode initialized successfully。你在 `__kvm_nvhe___guest_enter` 的位址下斷點，guest 正常執行，斷點卻沒停過。最合理的原因是什麼？",
+          "options": [
+            {
+              "text": "VHE 機器走另一份程式，這一份沒有人執行",
+              "correct": true,
+              "why": "build 時編出兩份。這台是 VHE，巨集選的是一般函式呼叫那條路，用的是沒有前綴的那一份。"
+            },
+            {
+              "text": "guest 還沒有退出過，所以走不到這裡",
+              "misconception": "把進入 guest 的函式當成退出時才會執行",
+              "why": "這個函式是進 guest 用的。guest 正在執行，代表進入的動作已經發生過。"
+            },
+            {
+              "text": "VHE 的 CPU 進 guest 不需要任何軟體",
+              "misconception": "以為 VHE 把整個換人動作交給硬體",
+              "why": "VHE 仍然要用軟體換暫存器，再執行 eret。省掉的是層級切換。"
+            },
+            {
+              "text": "斷點下在 EL2 的程式，除錯器都停不住",
+              "misconception": "以為 EL2 的程式完全不能下斷點",
+              "why": "這台的 host kernel 就在 EL2，本章的實測也在 EL2 的 `__guest_enter` 停下來過。"
+            }
+          ],
+          "evidence": [
+            "VHE 是普通函式呼叫。",
+            "build 時它被編成另一份，符號加上 __kvm_nvhe_ 前綴。所以 vmlinux 裡同時有 __guest_enter 和 __kvm_nvhe___guest_enter。"
+          ]
+        }
+      ],
+      "reteach": "想像要到金庫辦事。一種安排是經理的辦公室在樓下，每次都要按鈴，請金庫裡的專員代辦，再等他出來。另一種安排是經理直接在金庫裡上班，轉個身就能辦。前者是 nVHE，後者是 VHE。比喻到這裡為止：經理搬進去之後，他手上那些寫給樓下用的指令不必重寫，這要靠 CPU 自動轉向暫存器的存取。",
+      "deeper": {
+        "q": "Linux kernel 是照 EL1 寫的，為什麼有 VHE 就能搬到 EL2，不必改寫存取系統暫存器的指令？",
+        "a": "因為 VHE 會把 EL1 系統暫存器的存取，自動轉向 EL2 的版本。程式寫的仍然是 EL1 的名稱，硬體把它送到 EL2 那一套。"
+      }
+    },
+    {
+      "n": 3,
+      "title": "把昂貴的切換挪到很少發生的時刻",
+      "probe": {
+        "id": "s3-probe",
+        "q": "guest 退出，輪到 host 的 kernel 處理。你猜某個暫存器這時要不要換成 host 的，主要看什麼？",
+        "options": [
+          {
+            "text": "離上次換過了多久，太久沒換就要換",
+            "level": "misconception",
+            "reply": "暫存器的值不會放久了就失效。往下看：接手的程式會用到哪些暫存器。"
+          },
+          {
+            "text": "這個暫存器換起來貴不貴，貴的就不換",
+            "level": "partial",
+            "reply": "成本確實是重點。但先想：如果 host 馬上要用它，再貴也得換。往下看怎麼避開這種情況。"
+          },
+          {
+            "text": "host 接下來會不會用到同一個暫存器",
+            "level": "solid",
+            "reply": "對。往下讀時留意：host 在 EL1 或 EL2 時，會用到的系統暫存器是不是同一套？"
+          },
+          {
+            "text": "不確定",
+            "level": "unsure",
+            "reply": "先想一下：KVM 處理退出時，自己會用到哪些暫存器？哪些它完全不碰？"
+          }
+        ],
+        "evidence": [
+          "因為 host 在 EL2 用的是另一套"
+        ]
+      },
+      "confirm": [
+        {
+          "id": "s3-c1",
+          "q": "VHE 的 host 上，user 只呼叫一次 KVM_RUN。guest 退出 1000 次，每次都在 kernel 裡處理完就回去，thread 也沒被換下。guest 的 EL1 系統暫存器總共裝上幾次？",
+          "options": [
+            {
+              "text": "1000 次，每次進 guest 都要裝",
+              "misconception": "把 nVHE 的做法套到 VHE",
+              "why": "nVHE 的 host 也用 EL1，才需要每次換。VHE 的 host 在 EL2，用的是另一套。"
+            },
+            {
+              "text": "1 次，只在 vcpu_load 的時候",
+              "correct": true,
+              "why": "VHE 的 host 不碰 guest 那一套 EL1 暫存器，所以退出處理時可以讓它留在 CPU 上。"
+            },
+            {
+              "text": "0 次，guest 一直用 host 的那一套",
+              "misconception": "以為 host 和 guest 可以共用 EL1 系統暫存器",
+              "why": "guest 有自己的設定值，例如它自己的 page table，所以要先裝上去。"
+            },
+            {
+              "text": "2000 次，進去和出來各一次",
+              "misconception": "以為每次進出都要裝上再收回",
+              "why": "這是 nVHE 換手的次數。VHE 處理這種退出時，不需要收回來。"
+            }
+          ],
+          "evidence": [
+            "VHE 下 guest 的 EL1 系統暫存器和第二層 page table 可以在 load 時就裝好，因為 host 在 EL2 用的是另一套",
+            "guest 的 EL1 系統暫存器 | vcpu_load / put | 每次進出"
+          ]
+        },
+        {
+          "id": "s3-c2",
+          "q": "同樣是 VHE 的 host。這次 user 呼叫了 4 次 KVM_RUN，每次都只進 guest 一次，就因為 MMIO 返回 user。thread 沒有被換下。guest 的 EL1 系統暫存器總共裝上幾次？",
+          "options": [
+            {
+              "text": "1 次，裝上之後就一直留著",
+              "misconception": "以為 vCPU 建好後，狀態就一直留在 CPU 上",
+              "why": "返回 user 時會做 vcpu_put，把這些暫存器收回記憶體，下次要重新裝。"
+            },
+            {
+              "text": "0 次，MMIO 在 user 處理，用不到這些",
+              "misconception": "以為回 user 處理就不需要 guest 的狀態",
+              "why": "guest 每次都真的跑了一段，跑之前這些暫存器就要在 CPU 上。"
+            },
+            {
+              "text": "8 次，進出各算一次",
+              "misconception": "把收回的次數也算成裝上",
+              "why": "進出共有 8 個動作，但其中 4 個是收回。題目只問裝上的次數。"
+            },
+            {
+              "text": "4 次，每次 KVM_RUN 開始都要裝",
+              "correct": true,
+              "why": "vcpu_load 在 KVM_RUN 開始時做，put 在返回時做。4 次 KVM_RUN 就裝上 4 次。"
+            }
+          ],
+          "evidence": [
+            "vcpu_load / vcpu_put 在 KVM_RUN 開始和返回時做",
+            "但回 user 一次，就多一次 put 和 load。"
+          ]
+        }
+      ],
+      "reteach": "想像在圖書館看書。你起身去飲水機裝水，書會留在桌上，因為馬上就回來。等到要離開圖書館，才把書收進櫃子。書就像那些換起來很貴的狀態。nVHE 像是只有一張桌子、兩個人輪流用，每次起身都得清空。比喻到這裡為止：一般暫存器屬於每次起身都要帶走的東西，兩種配置都一樣。",
+      "deeper": {
+        "q": "guest 從來沒有用過浮點指令，KVM 需要替它換浮點暫存器嗎？",
+        "a": "照 lazy FP 的做法不用。KVM 先設好 trap，guest 第一次用到浮點時才換。那次 trap 在 EL2 就處理掉，然後直接回 guest。"
+      }
+    },
+    {
+      "n": 4,
+      "title": "跳進 guest 的那幾條指令",
+      "probe": {
+        "id": "s4-probe",
+        "q": "C 程式呼叫 `__guest_enter()` 之後，guest 開始在這顆 CPU 上跑。你猜呼叫它的那段 C 程式，這時在做什麼？",
+        "options": [
+          {
+            "text": "停在呼叫的地方，等這個函式回傳",
+            "level": "solid",
+            "reply": "對。往下讀時留意：最後讓 CPU 跳到 guest 的是哪一條指令？它怎麼知道要跳去哪裡？"
+          },
+          {
+            "text": "繼續往下跑，和 guest 同時執行",
+            "level": "misconception",
+            "reply": "一顆 CPU 同一時刻只能跑一邊。往下看最後那條指令執行之後，CPU 歸誰。"
+          },
+          {
+            "text": "被排程器換下來，換 guest 上場",
+            "level": "partial",
+            "reply": "CPU 確實讓給了 guest，但沒有經過排程器。往下看真正換人的是哪幾條指令。"
+          },
+          {
+            "text": "不確定",
+            "level": "unsure",
+            "reply": "先想一個普通函式：它還沒回傳之前，呼叫它的那一行走到哪裡了？"
+          }
+        ],
+        "evidence": [
+          "對呼叫者來說，__guest_enter() 是一個很久以後才回傳的函式，回傳值是退出原因。"
+        ]
+      },
+      "confirm": [
+        {
+          "id": "s4-c1",
+          "q": "guest kernel 上次在 0x40000200 被打斷。KVM 準備好再進去：ELR_EL2 是 0x40000200，SPSR_EL2 記的是 EL1。執行 eret 之後，CPU 從哪裡繼續？",
+          "options": [
+            {
+              "text": "`__guest_enter()` 的下一行 C 程式",
+              "misconception": "把 eret 當成一般函式的 ret",
+              "why": "回到 C 程式是退出時才發生的事。eret 是依 ELR_EL2 跳走，不是依呼叫時的返回位址。"
+            },
+            {
+              "text": "guest 的例外向量，先通知它回來了",
+              "misconception": "以為 guest 回來時會收到通知",
+              "why": "guest 不知道中間停過。沒有要注入的事件時，它就從原本的地方繼續。"
+            },
+            {
+              "text": "0x40000200，在 EL1 執行",
+              "correct": true,
+              "why": "eret 依 ELR_EL2 決定位址，依 SPSR_EL2 決定特權層。"
+            },
+            {
+              "text": "guest 的第一條指令，從頭開始",
+              "misconception": "以為每次進 guest 都是重新開機",
+              "why": "只有 PC 被設成起點時才會從頭跑。這次 ELR_EL2 記的是上次停下的位置。"
+            }
+          ],
+          "evidence": [
+            "eret 讓 CPU 依 ELR_EL2 和 SPSR_EL2 跳到 guest 的 PC、切到 guest 的特權層。"
+          ]
+        },
+        {
+          "id": "s4-c2",
+          "q": "guest 裡的一支使用者程式跑到 0x400a00 時，被 host 的中斷打斷。KVM 處理完，不用通知 guest。ELR_EL2 是 0x400a00，SPSR_EL2 記的是 EL0。eret 之後會怎樣？",
+          "options": [
+            {
+              "text": "進到 EL1 的 guest kernel，由它再回 EL0",
+              "misconception": "以為進 guest 都要先經過 guest kernel",
+              "why": "guest kernel 完全不知道這次打斷。eret 可以從 EL2 直接切到 EL0。"
+            },
+            {
+              "text": "從 0x400a00 繼續，但變成在 EL1 執行",
+              "misconception": "以為進 guest 之後一律在 EL1",
+              "why": "特權層由 SPSR_EL2 決定。如果使用者程式回來後變成 EL1，就等於平白提升了權限。"
+            },
+            {
+              "text": "留在 EL2 執行 0x400a00 的指令",
+              "misconception": "以為 eret 只改執行位置，不改特權層",
+              "why": "eret 同時換位址和特權層。guest 的程式不會在 EL2 執行。"
+            },
+            {
+              "text": "從 0x400a00 繼續，而且是在 EL0 執行",
+              "correct": true,
+              "why": "兩個暫存器記著被打斷時的位置和特權層，eret 照著恢復，使用者程式就接著跑。"
+            }
+          ],
+          "evidence": [
+            "eret 讓 CPU 依 ELR_EL2 和 SPSR_EL2 跳到 guest 的 PC、切到 guest 的特權層。"
+          ]
+        }
+      ],
+      "reteach": "想像搭電梯前先填一張卡，上面寫兩件事：到哪一間房、用哪一種身分進去。電梯不會問你從哪裡來，只照卡片送你過去。ELR_EL2 是房號，SPSR_EL2 是身分，eret 是按下出發。比喻到這裡為止：SPSR_EL2 除了身分，還記著中斷遮罩這類其他狀態。",
+      "deeper": {
+        "q": "`__guest_enter()` 存好 host 的暫存器後，發現已經有中斷在排隊。它會怎麼做？",
+        "a": "它不進 guest，直接回傳「因為中斷」這個原因碼。就算進去了，也會馬上被打斷退出來，不如先讓 host 處理。"
+      }
+    },
+    {
+      "n": 5,
+      "title": "出事時跳回剛才的地方",
+      "probe": {
+        "id": "s5-probe",
+        "q": "guest 隨時可能觸發 trap，KVM 不知道會在哪一條指令。你猜接手的程式要在什麼時候準備好？",
+        "options": [
+          {
+            "text": "開機時準備一次，host 和 guest 共用就好",
+            "level": "partial",
+            "reply": "程式本身確實可以早早放好。但往下看：host 平常用的向量表，適合拿來接 guest 的 trap 嗎？"
+          },
+          {
+            "text": "等 trap 發生時，再由 KVM 臨時裝上",
+            "level": "misconception",
+            "reply": "trap 發生的那一刻，CPU 馬上就要有地方可去。往下看是誰先把路鋪好。"
+          },
+          {
+            "text": "每次進 guest 之前，就先換好",
+            "level": "solid",
+            "reply": "對。往下讀時留意：剛跳到那裡時，CPU 的暫存器裡裝的是誰的值？"
+          },
+          {
+            "text": "不確定",
+            "level": "unsure",
+            "reply": "先想一下：發生例外時，CPU 硬體會查哪一張表？那張表要在例外之前還是之後放好？"
+          }
+        ],
+        "evidence": [
+          "進 guest 前，__activate_traps() 把向量表換成 __kvm_hyp_vector。"
+        ]
+      },
+      "confirm": [
+        {
+          "id": "s5-c1",
+          "q": "guest 在 x19 放了 7，然後觸發 trap。CPU 剛跳到 KVM 在 EL2 的向量，第一條指令還沒執行。這時 CPU 的 x19 是什麼？",
+          "options": [
+            {
+              "text": "7，仍然是 guest 留下的值",
+              "correct": true,
+              "why": "跳到向量只換了執行位置和特權層。一般暫存器還是 guest 的，要靠後面的程式去換。"
+            },
+            {
+              "text": "host 進 guest 之前的值，硬體已經換回來",
+              "misconception": "以為切換特權層時，硬體會順便換一般暫存器",
+              "why": "CPU 只有一套一般暫存器，EL1 和 EL2 共用。換回 host 的值是軟體的工作。"
+            },
+            {
+              "text": "0，進 EL2 時會先清空",
+              "misconception": "以為硬體為了安全會清掉暫存器",
+              "why": "硬體沒有清。如果清掉了，guest 的值就永遠找不回來。"
+            },
+            {
+              "text": "退出的原因碼，由硬體寫進來",
+              "misconception": "把軟體放原因碼的動作當成硬體做的",
+              "why": "原因碼是向量裡的程式放進 x0 的，不是硬體寫進 x19 的。"
+            }
+          ],
+          "evidence": [
+            "CPU 跳到 KVM 在 EL2 的向量，暫存器還是 guest 的。",
+            "注意 CPU 只有一套暫存器"
+          ]
+        },
+        {
+          "id": "s5-c2",
+          "q": "有人改了 `__guest_exit`，把順序換成：先載回 host 的 x19 到 x29 和返回位址，再把 CPU 的暫存器存進 guest 那份。之後最直接的後果是什麼？",
+          "options": [
+            {
+              "text": "KVM 找不到返回位址，馬上跳到錯的地方",
+              "misconception": "以為 host 的返回位址會因此遺失",
+              "why": "host 那份早就存在記憶體裡，也先載回來了，所以 ret 還是回得去。"
+            },
+            {
+              "text": "沒有影響，兩份都還在記憶體裡",
+              "misconception": "以為記憶體裡的 guest 那份隨時都是最新的",
+              "why": "記憶體裡的是上次離開時的值。這次的新值只在 CPU 裡，還沒有存。"
+            },
+            {
+              "text": "guest 下次進去會拿到 host 的值",
+              "correct": true,
+              "why": "載回 host 的值會蓋掉 CPU 裡 guest 的值。接著存進 guest 那份的，就變成 host 的值。"
+            },
+            {
+              "text": "只是慢一點，因為多搬了一次",
+              "misconception": "把順序當成只和效能有關",
+              "why": "搬的次數沒有變。變的是存下來的內容，這會讓 guest 的狀態壞掉。"
+            }
+          ],
+          "evidence": [
+            "CPU 只有一套暫存器，換人前一定要先把現在這套存好",
+            "先存好 guest 的暫存器，下次進去要用。"
+          ]
+        }
+      ],
+      "reteach": "想像兩個班輪流用同一塊白板。上一班的人離開教室，白板上的字不會自己不見，新來的人看到的還是上一班寫的東西。要換成自己的內容，得有人動手。CPU 的一般暫存器就是那塊白板。比喻到這裡為止：白板可以擦一半，換人的這段程式卻要一次做完，中間不能被打擾。",
+      "deeper": {
+        "q": "guest 觸發 trap，和 host 的實體中斷打斷 guest，這兩種退出回到 C 程式時有什麼不同？",
+        "a": "走的路幾乎一樣，都會到 `__guest_exit`，再從 `__guest_enter()` 回傳。差別只在向量放進去的原因碼。所以上層用同一個迴圈就能處理。"
+      }
+    },
+    {
+      "n": 6,
+      "title": "讓換人的過程不被打擾",
+      "probe": {
+        "id": "s6-probe",
+        "q": "CPU 的暫存器換到一半，一部分是 host 的，一部分是 guest 的。如果這時插進來跑一段一般的 kernel 程式，你猜會怎樣？",
+        "options": [
+          {
+            "text": "它會用到不屬於 host 的值，結果不可靠",
+            "level": "solid",
+            "reply": "對。往下讀時留意：除了中斷和排程，還有什麼東西會偷偷插進來？"
+          },
+          {
+            "text": "沒關係，中斷進來時會自動保存暫存器",
+            "level": "misconception",
+            "reply": "一般情況下確實會先保存。但往下想：保存下來的值本身就是混合的，那段程式要用哪個？"
+          },
+          {
+            "text": "只會慢一點，結果還是對的",
+            "level": "partial",
+            "reply": "延遲確實會增加，但問題不只這樣。往下看那段程式會讀到誰的設定。"
+          },
+          {
+            "text": "不確定",
+            "level": "unsure",
+            "reply": "先想一下：kernel 的 C 程式平常假設暫存器和系統設定屬於誰？換到一半時，這個假設還成立嗎？"
+          }
+        ],
+        "evidence": [
+          "這時跑任何一般的 kernel 程式，都會用到錯的值。"
+        ]
+      },
+      "confirm": [
+        {
+          "id": "s6-c1",
+          "q": "有人想在標了 `noinstr` 的 `kvm_arm_vcpu_enter_exit()` 裡，呼叫一個很短的一般函式。它不會睡眠，當時中斷也關著。這樣可以嗎？",
+          "options": [
+            {
+              "text": "可以，中斷關著就不會有東西插進來",
+              "misconception": "以為關中斷就能擋住所有插入的程式",
+              "why": "關中斷只擋中斷。追蹤工具的程式是跟著函式呼叫執行的，不靠中斷。"
+            },
+            {
+              "text": "可以，只要那個函式不會睡眠",
+              "misconception": "把不能睡眠當成唯一的規矩",
+              "why": "不能睡眠只是其中一條。這個區域還規定了，被呼叫的函式要有什麼標記。"
+            },
+            {
+              "text": "不行，這個區域不能呼叫任何函式",
+              "misconception": "把限制看得太嚴，以為連標記過的函式都不行",
+              "why": "可以呼叫，但那個函式也要是 `noinstr` 或 `__always_inline`。"
+            },
+            {
+              "text": "不行，追蹤工具可能在它的開頭插入程式",
+              "correct": true,
+              "why": "一般函式允許 ftrace 在開頭插入程式，這正是這個區域要避免的事。"
+            }
+          ],
+          "evidence": [
+            "標了 noinstr：編譯器和 ftrace 不可以在裡面插任何程式。",
+            "noinstr 區域呼叫的函式也必須是 noinstr 或 __always_inline。"
+          ]
+        },
+        {
+          "id": "s6-c2",
+          "q": "guest 退出後，中斷控制器裡還留著這顆 vCPU 的狀態。有人把「收回這些狀態」移到打開搶佔之後才做。可能會出什麼事？",
+          "options": [
+            {
+              "text": "不會出事，狀態會留在硬體裡等人來收",
+              "misconception": "以為硬體狀態會替這個 task 保留",
+              "why": "同一顆 CPU 的硬體是大家輪流用的。換了別的 task，內容就可能不同。"
+            },
+            {
+              "text": "別的 task 先用了這些硬體，狀態就不對了",
+              "correct": true,
+              "why": "一打開搶佔，這顆 CPU 隨時可能換人。所以要先收回記憶體，才能讓別人上來。"
+            },
+            {
+              "text": "只會多花時間，因為要重新關一次搶佔",
+              "misconception": "把這條規矩當成效能的考量",
+              "why": "這條規矩是為了正確性。收得太晚，可能收到別人用過的內容。"
+            },
+            {
+              "text": "guest 會在這段時間裡繼續改這些狀態",
+              "misconception": "以為退出後 guest 還在同一顆 CPU 上執行",
+              "why": "這顆 vCPU 已經退出，沒有在跑。會動到硬體的是被排上來的其他 task。"
+            }
+          ],
+          "evidence": [
+            "回來後要先把硬體狀態同步回記憶體（PMU、vGIC、timer、FP），才能開搶佔。開了搶佔，別的 task 可能馬上用掉這些硬體。"
+          ]
+        }
+      ],
+      "reteach": "想像在換一張病床的床單。舊的抽走、新的還沒鋪好時，不能讓人躺上來，所以護理師會先把門關上，換完才開門。門關著的時間越短越好。關門就是關搶佔、關中斷，再加上禁止插入追蹤程式。比喻到這裡為止：同一顆 CPU 上會闖進來的，也包括自己呼叫的函式帶進來的東西。",
+      "deeper": {
+        "q": "`guest_state_enter_irqoff()` 沒有換任何 guest 暫存器，為什麼還需要它？",
+        "a": "它告訴 lockdep 和 RCU 這類子系統：接下來這顆 CPU 在跑 guest。少了它，這些子系統會以為 CPU 還在跑一般的 kernel 程式，記帳就會不對。"
+      }
+    }
+  ]
+}
