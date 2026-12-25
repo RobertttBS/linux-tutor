@@ -14,6 +14,7 @@
   - 要跑實驗、`verify/run.sh`、編 kernel，或寫新的量測數字：執行 `tools/vm.sh`（掛載原始碼並啟動 VM）。
   - 做到一半發現需要 VM：直接執行 `tools/vm.sh`。沒在 VM 跑過的結果不要寫成已驗證。
   - 新實驗先累積（2026-12-25 使用者決定）：記進 `.ai/RECORD.md` 的「待跑實驗」，使用者說「跑實驗」時才開 VM 一次做完。跑之前相關段落標「未驗證」。kernel build 全部保留。
+  - VM 已在 2026-12-26 刪除。要用時先跑 `tools/vm-create.sh`，再跑 `tools/build.sh b1`、`b2`、`b3`（實測合計約 67 分鐘）。
 - 結束一個回合前：更新 `.ai/RECORD.md` 的 `Current state`、`Open TODOs`、`Handoff summary`，以及這次新增的決策。
 - 整個任務完成時（不是每個回合，中斷後還要靠暫存檔接續）清理暫存：
   1. subagent 都結束後才清。值得留的先搬進 repo，例如量測原始輸出放 `verify/`。

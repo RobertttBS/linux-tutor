@@ -218,7 +218,9 @@ Verification: 不適用。
 
 ## 待跑實驗
 
-使用者說「跑實驗」時一次做完。目前沒有。（2026-12-25 複審的 15 項已在 2026-12-26 跑完，結果見 Recent completed work。）
+使用者說「跑實驗」時一次做完。目前沒有。
+
+- 2026-12-26：使用者決定刪掉 VM `linux-tutor`。重建：`tools/vm-create.sh`，再 `tools/build.sh b1`、`b2`、`b3`。已用新 VM 實測：三套約 16、21、30 分鐘，`.config` 與原本相同，105 項量測約 12 分鐘。103 項第一次通過；`ch02-xarray-b1`（PID 表項目數 60／61）和 `ch10-tree-b1`（剩哪顆 CPU 未回報）受開機時機影響，單獨重跑通過。（2026-12-25 複審的 15 項已在 2026-12-26 跑完，結果見 Recent completed work。）
 
 ## Open TODOs
 
