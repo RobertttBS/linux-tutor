@@ -4,7 +4,7 @@ const { P, series, r, CORE, SCHED } = require('./common.js');
 P.chapter({ series, n: 1 })
 
 .section('讓每顆 CPU 只挑自己隊伍裡的工作', {
-  goal: '每顆 CPU 有一個自己的 runqueue，挑下一個 task 時不必跟別的 CPU 搶。',
+  goal: '每顆 CPU 有一個自己的 runqueue（下稱隊伍），挑下一個 task 時不必跟別的 CPU 搶。',
   problem: '課本的 ready queue 是一條。多核時如果仍然只有一條，每次 context switch 都要拿同一把鎖，鎖所在的 cache line 在 CPU 之間來回搬。CPU 越多，越多時間花在等鎖。' })
 .p('Linux 的 runqueue 型別是 <code>struct rq</code>，<b>每顆 CPU 一份</b>。它是一個 per-CPU 變數，名字叫 <code>runqueues</code>：')
 .code({ file: CORE, fn: 'DEFINE_PER_CPU_SHARED_ALIGNED(struct rq, runqueues);', end: 'DEFINE_PER_CPU_SHARED_ALIGNED(struct rq, runqueues);', title: 'per-CPU 的 runqueue' })
