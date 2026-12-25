@@ -166,6 +166,9 @@ Verification: 不適用。
   Priority: 3
 - TODO: 檢查版型在 390px 寬是否橫向溢出（Ch15、Ch16 審查量到 scrollWidth 481–915，成因未確認）。全部章節寫完後一起修模板。
   Priority: 3
+- TODO: 把 `anim-figure` skill（`~/.claude/skills/anim-figure`）接進 `tools/code-story` 產生器，先做 3 處試點（2026-12-25 使用者決定）。
+  Priority: 2
+  Next action: 等 Ch19–Ch21 commit 後再改。新增 `anim` 圖型，內嵌 skill 的 `player.css`、`player.js`；`check.js` 要能檢查 `code.lines` 是否過期。試點：Ch2 第 3 回（紅黑樹旋轉）、Ch4 第 3 回（copy-on-write）、Ch10 第 2 回（寬限期），資料用 skill 的 `examples/`。使用者看過試點後才推到其他章，每回最多 1 個動畫。另補「樹」和「時間軸」靜態圖型。不用 AI 生圖，GIF 只當匯出格式。
 
 ## 等使用者處理
 
