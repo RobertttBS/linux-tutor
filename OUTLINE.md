@@ -624,6 +624,7 @@
 - ⚠ 修正 2：「verifier 不准迴圈」改為有 `bpf_capable` 時接受 back-edge，再由路徑模擬確認會結束；沒有權限才直接拒絕，依據 `kernel/bpf/cfg.c:142`。
 - ⚠ 修正 3：「BPF stack 固定 512 bytes」改為支援大 frame 的 JIT（arm64 有）可給到 `MAX_BPF_STACK_JIT`（2048），interpreter 與其他 JIT 維持 512；額度條件見 `bpf_prog_stack_limit()`，依據 `include/linux/filter.h:105`、`arch/arm64/net/bpf_jit_comp.c:2600`。
 - ⚠ 修正 4：「CO-RE 重定位是核心做的」改為一般由 user space 的 libbpf 做；同一份 `relo_core.c` 也編進核心供 light skeleton 使用，依據 `kernel/bpf/relo_core.c:2`、`kernel/bpf/btf.c:10716`。
+- ⚠ 補充（2026-12-25 寫作時查證）：v7.4 有 SCEV 迴圈放寬（`kernel/bpf/scev.c`、`loops.c`，需 CAP_PERFMON）；範圍追蹤改用 cnum（`include/linux/cnum.h`）；`Documentation/bpf/verifier.rst` 對迴圈的描述過時。
 - 檔案：
   - `kernel/bpf/syscall.c`
   - `kernel/bpf/verifier.c`
