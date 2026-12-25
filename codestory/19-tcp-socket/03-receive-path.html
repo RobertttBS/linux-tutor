@@ -204,13 +204,438 @@ svg g.go{cursor:pointer}
   .hero h1{font-size:26px} .ix-hero h1{font-size:28px}
   .pn{grid-template-columns:1fr}
 }
-@media (max-width:640px){ .tbl th{min-width:4.5em} figure.fig .body{overflow-x:auto} figure.fig svg{width:auto;min-width:680px} }
+figure.fig .fx-swipe{display:none;font-size:13px;color:var(--mute)}
+@media (max-width:640px){ figure.fig .fx-swipe{display:inline} figure.fig{padding-left:7px;padding-right:7px;margin-left:-12px;margin-right:-12px} .tbl th{min-width:4.5em} figure.fig .body{overflow-x:auto} figure.fig svg{width:auto;min-width:680px} }
 @media print{ .top,nav.toc{display:none} .wrap{display:block} body{background:#fff} }
 @media (prefers-reduced-motion: reduce){
   html{scroll-behavior:auto}
   svg [data-ref]{transition:none}
 }
 /* anim / tree / timeline：播放器樣式只在用到的頁面內嵌，外觀沿用本頁的 token */
+/* anim-figure player styles. Host vars (--panel --ink --mute --line --accent --active --chg) win when defined. */
+:root {
+  --af-bg: #f6f7f9;
+  --af-panel: #ffffff;
+  --af-ink: #1c2330;
+  --af-mute: #545e6e;
+  --af-line: #dfe3ea;
+  --af-accent: #174699;
+  --af-accent-stroke: #2f6fdd;
+  --af-active: #fff3bf;
+  --af-chg: #8f6000;
+  --af-plain-fill: #f8f9fb;
+  --af-plain-stroke: #9aa4b4;
+  --af-accent-fill: #edf3fe;
+  --af-ok-fill: #ebf7ef;
+  --af-ok-stroke: #257a44;
+  --af-ok-ink: #196134;
+  --af-warn-fill: #fff7df;
+  --af-warn-stroke: #a06a00;
+  --af-warn-ink: #7a5200;
+  --af-red-fill: #c23030;
+  --af-red-stroke: #8e1f1f;
+  --af-red-ink: #ffffff;
+  --af-red-text: #a32626;
+  --af-blk-fill: #2b3340;
+  --af-blk-stroke: #1c2330;
+  --af-blk-ink: #ffffff;
+  --af-mute-fill: #f1f3f6;
+  --af-mute-stroke: #7a8494;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --af-bg: #12151b;
+    --af-panel: #1b2029;
+    --af-ink: #e4e8ef;
+    --af-mute: #9aa7ba;
+    --af-line: #2c3441;
+    --af-accent: #a8c9ff;
+    --af-accent-stroke: #6ea3ff;
+    --af-active: #3d3510;
+    --af-chg: #e8b931;
+    --af-plain-fill: #232a35;
+    --af-plain-stroke: #586477;
+    --af-accent-fill: #1b2b4a;
+    --af-ok-fill: #173124;
+    --af-ok-stroke: #4ac97a;
+    --af-ok-ink: #8de0ad;
+    --af-warn-fill: #382c10;
+    --af-warn-stroke: #e0ac22;
+    --af-warn-ink: #f7d26a;
+    --af-red-fill: #b82d2d;
+    --af-red-stroke: #e57070;
+    --af-red-ink: #ffffff;
+    --af-red-text: #ff9d9d;
+    --af-blk-fill: #090c10;
+    --af-blk-stroke: #6e7b91;
+    --af-blk-ink: #f2f5fa;
+    --af-mute-fill: #1e242e;
+    --af-mute-stroke: #6c788b;
+  }
+}
+
+:root[data-theme="dark"] {
+  --af-bg: #12151b;
+  --af-panel: #1b2029;
+  --af-ink: #e4e8ef;
+  --af-mute: #9aa7ba;
+  --af-line: #2c3441;
+  --af-accent: #a8c9ff;
+  --af-accent-stroke: #6ea3ff;
+  --af-active: #3d3510;
+  --af-chg: #e8b931;
+  --af-plain-fill: #232a35;
+  --af-plain-stroke: #586477;
+  --af-accent-fill: #1b2b4a;
+  --af-ok-fill: #173124;
+  --af-ok-stroke: #4ac97a;
+  --af-ok-ink: #8de0ad;
+  --af-warn-fill: #382c10;
+  --af-warn-stroke: #e0ac22;
+  --af-warn-ink: #f7d26a;
+  --af-red-fill: #b82d2d;
+  --af-red-stroke: #e57070;
+  --af-red-ink: #ffffff;
+  --af-red-text: #ff9d9d;
+  --af-blk-fill: #090c10;
+  --af-blk-stroke: #6e7b91;
+  --af-blk-ink: #f2f5fa;
+  --af-mute-fill: #1e242e;
+  --af-mute-stroke: #6c788b;
+}
+
+.af-fig {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 16px;
+  background: var(--panel, var(--af-panel));
+  color: var(--ink, var(--af-ink));
+  border: 1px solid var(--line, var(--af-line));
+  border-radius: 10px;
+  font: 16px/1.6 system-ui, "PingFang TC", "Noto Sans TC", sans-serif;
+  overflow-x: hidden;
+}
+
+.af-fig:focus-visible {
+  outline: 2px solid var(--accent, var(--af-accent-stroke));
+  outline-offset: 2px;
+}
+
+.af-title {
+  margin: 0 0 10px;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.af-stage {
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.af-svg {
+  display: block;
+  margin: 0 auto;
+  width: 100%;
+  height: auto;
+  font-family: system-ui, "PingFang TC", "Noto Sans TC", sans-serif;
+}
+
+.af-legend {
+  margin: 8px 0 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--mute, var(--af-mute));
+}
+
+.af-code-wrap {
+  margin: 10px 0 0;
+  border: 1px solid var(--line, var(--af-line));
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.af-cite {
+  padding: 3px 10px;
+  font: 12px/1.4 ui-monospace, Menlo, Consolas, monospace;
+  color: var(--mute, var(--af-mute));
+  border-bottom: 1px solid var(--line, var(--af-line));
+  background: var(--af-plain-fill);
+}
+
+.af-code {
+  margin: 0;
+  padding: 4px 0;
+  font: 13px/1.65 ui-monospace, Menlo, Consolas, monospace;
+  overflow-x: auto;
+  max-width: 100%;
+}
+
+.af-line {
+  display: block;
+  width: max-content;
+  min-width: 100%;
+  box-sizing: border-box;
+  padding: 0 10px;
+  border-left: 3px solid transparent;
+  white-space: pre;
+}
+
+.af-line.af-on {
+  background: var(--active, var(--af-active));
+  border-left-color: var(--chg, var(--af-chg));
+  font-weight: 600;
+}
+
+.af-cap {
+  display: grid;
+  margin: 10px 0 8px;
+  line-height: 1.65;
+}
+
+.af-cap > span {
+  grid-area: 1 / 1;
+}
+
+.af-cap-sizer {
+  visibility: hidden;
+}
+
+.af-cap-live {
+  visibility: visible;
+}
+
+.af-ctrl {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.af-btn {
+  font: inherit;
+  font-size: 14px;
+  color: var(--ink, var(--af-ink));
+  background: transparent;
+  border: 1px solid var(--line, var(--af-line));
+  border-radius: 6px;
+  padding: 4px 14px;
+  cursor: pointer;
+}
+
+.af-btn:hover:not(:disabled) {
+  border-color: var(--mute, var(--af-mute));
+}
+
+.af-btn:focus-visible {
+  outline: 2px solid var(--accent, var(--af-accent-stroke));
+  outline-offset: 2px;
+}
+
+.af-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.af-count {
+  margin-left: 4px;
+  font-size: 14px;
+  color: var(--mute, var(--af-mute));
+  font-variant-numeric: tabular-nums;
+}
+
+/* SVG shapes and tones */
+.af-arr {
+  fill: var(--mute, var(--af-mute));
+}
+
+.af-arr-hot {
+  fill: var(--chg, var(--af-chg));
+}
+
+.af-edge line {
+  stroke: var(--mute, var(--af-mute));
+  stroke-width: 2;
+}
+
+.af-edge.af-dashed line {
+  stroke-dasharray: 6 4;
+}
+
+.af-edge.af-hot line {
+  stroke: var(--chg, var(--af-chg));
+  stroke-width: 4;
+}
+
+.af-edge-label {
+  font-size: 13px;
+  font-weight: 600;
+  fill: var(--ink, var(--af-ink));
+  paint-order: stroke fill;
+  stroke: var(--panel, var(--af-panel));
+  stroke-width: 5px;
+  stroke-linejoin: round;
+}
+
+.af-edge-label.af-hot {
+  font-weight: 700;
+}
+
+.af-body {
+  stroke-width: 2;
+}
+
+.af-label {
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.af-sub {
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.af-bar-label {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.af-free-text {
+  font-weight: 600;
+  fill: var(--ink, var(--af-ink));
+}
+.af-tone-accent .af-free-text { fill: var(--af-accent); }
+.af-tone-ok .af-free-text { fill: var(--af-ok-ink); }
+.af-tone-warn .af-free-text { fill: var(--af-warn-ink); }
+.af-tone-red .af-free-text { fill: var(--af-red-text); }
+.af-tone-mute .af-free-text { fill: var(--mute, var(--af-mute)); }
+
+.af-hot-ring {
+  fill: none;
+  stroke: var(--chg, var(--af-chg));
+  stroke-width: 2;
+  stroke-dasharray: 4 3;
+}
+
+.af-text-hot {
+  fill: var(--active, var(--af-active));
+  stroke: var(--chg, var(--af-chg));
+  stroke-width: 2;
+}
+
+.af-item.af-hot .af-body {
+  stroke: var(--chg, var(--af-chg));
+  stroke-width: 3.5;
+}
+
+.af-shape-vline .af-body {
+  stroke: var(--mute, var(--af-mute));
+  stroke-width: 2;
+  stroke-dasharray: 5 4;
+}
+
+.af-shape-vline.af-hot .af-body {
+  stroke: var(--chg, var(--af-chg));
+  stroke-width: 4;
+  stroke-dasharray: none;
+}
+
+/* Tones */
+.af-tone-plain .af-body {
+  fill: var(--af-plain-fill);
+  stroke: var(--af-plain-stroke);
+}
+.af-tone-plain .af-label,
+.af-tone-plain .af-sub,
+.af-tone-plain .af-bar-label {
+  fill: var(--ink, var(--af-ink));
+}
+
+.af-tone-accent .af-body {
+  fill: var(--af-accent-fill);
+  stroke: var(--af-accent-stroke);
+}
+.af-tone-accent .af-label,
+.af-tone-accent .af-sub,
+.af-tone-accent .af-bar-label {
+  fill: var(--af-accent);
+}
+
+.af-tone-ok .af-body {
+  fill: var(--af-ok-fill);
+  stroke: var(--af-ok-stroke);
+}
+.af-tone-ok .af-label,
+.af-tone-ok .af-sub,
+.af-tone-ok .af-bar-label {
+  fill: var(--af-ok-ink);
+}
+
+.af-tone-warn .af-body {
+  fill: var(--af-warn-fill);
+  stroke: var(--af-warn-stroke);
+}
+.af-tone-warn .af-label,
+.af-tone-warn .af-sub,
+.af-tone-warn .af-bar-label {
+  fill: var(--af-warn-ink);
+}
+
+.af-tone-red .af-body {
+  fill: var(--af-red-fill);
+  stroke: var(--af-red-stroke);
+}
+.af-tone-red .af-label,
+.af-tone-red .af-sub,
+.af-tone-red .af-bar-label {
+  fill: var(--af-red-ink);
+}
+
+.af-tone-black .af-body {
+  fill: var(--af-blk-fill);
+  stroke: var(--af-blk-stroke);
+}
+.af-tone-black .af-label,
+.af-tone-black .af-sub,
+.af-tone-black .af-bar-label {
+  fill: var(--af-blk-ink);
+}
+
+.af-tone-mute .af-body {
+  fill: var(--af-mute-fill);
+  stroke: var(--af-mute-stroke);
+  stroke-dasharray: 5 4;
+}
+.af-tone-mute .af-label,
+.af-tone-mute .af-sub,
+.af-tone-mute .af-bar-label {
+  fill: var(--mute, var(--af-mute));
+}
+
+/* 手機：長程式碼行自動換行，重點不會被切掉 */
+@media (max-width: 520px) {
+  .af-code {
+    font-size: 12px;
+  }
+  .af-line {
+    width: auto;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    padding-left: 26px;
+    text-indent: -16px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .af-fig, .af-fig * {
+    transition: none !important;
+    animation: none !important;
+  }
+}
 
 figure.fig .af-fig{max-width:none;overflow:visible;padding:0;border:0;background:none;--mute:var(--ink2);--chg:var(--need-ink)}
 figure.fig .af-svg{width:100%;overflow:visible}
@@ -223,9 +648,731 @@ figure.fig .af-next{border-color:var(--accent);color:var(--accent)}
 <body>
 <div class="top"><a id="home" href="index.html">⌂</a><span id="crumb"></span><span class="sp"></span><button id="theme" type="button" title="切換深淺色">◐</button></div>
 <div class="wrap" id="wrap"></div>
-<script></script>
+<script>/* 從 ~/.claude/skills/anim-figure 複製後修改；本專案以這份為準。
+   差異：mount(host, spec, {ref, onDraw}) 讓圖上的元素能跟正文互相點亮；沒有 steps 的 spec 畫成靜態圖，不顯示按鈕；
+   最後一步的播放鈕寫「重播」。
+   anim-figure player: classic script defining global AnimFigure = { mount }.
+   Also loadable in Node via require() for { stateAt, frameAt }. */
+(function (root) {
+  'use strict';
+
+  var SVG_NS = 'http://www.w3.org/2000/svg';
+  var TRANSITION_MS = 700;
+  // The line stops at the arrowhead's base, so a thick line never covers the tip.
+  var HEAD = 11, HEAD_HOT = 17, TIP_GAP = 2;
+  var figSeq = 0;
+
+  var SHAPE_DEFAULTS = {
+    circle: { r: 26, tone: 'plain' },
+    box: { w: 120, h: 44, tone: 'plain' },
+    tri: { w: 64, h: 54, tone: 'plain' },
+    bar: { w: 1, h: 24, tone: 'plain' },
+    vline: { h: 40, tone: 'plain' },
+    text: { size: 16, anchor: 'middle', tone: 'plain' },
+  };
+
+  function isWide(cp) {
+    return (
+      (cp >= 0x1100 && cp <= 0x115f) ||
+      (cp >= 0x2e80 && cp <= 0x303e) ||
+      (cp >= 0x3040 && cp <= 0xa4cf) ||
+      (cp >= 0xac00 && cp <= 0xd7a3) ||
+      (cp >= 0xf900 && cp <= 0xfaff) ||
+      (cp >= 0xfe10 && cp <= 0xfe6f) ||
+      (cp >= 0xff00 && cp <= 0xff60) ||
+      (cp >= 0xffe0 && cp <= 0xffe6) ||
+      (cp >= 0x20000 && cp <= 0x2fffd) ||
+      (cp >= 0x30000 && cp <= 0x3fffd)
+    );
+  }
+
+  function estTextWidth(text, size) {
+    var w = 0;
+    var s = String(text || '');
+    for (var i = 0; i < s.length; ) {
+      var cp = s.codePointAt(i);
+      w += isWide(cp) ? size : size * 0.58;
+      i += cp > 0xffff ? 2 : 1;
+    }
+    return w;
+  }
+
+  function clamp(v, lo, hi) {
+    return v < lo ? lo : v > hi ? hi : v;
+  }
+
+  function mix(a, b, k) {
+    return a + (b - a) * k;
+  }
+
+  function holdMs(say) {
+    return Math.max(1800, 90 * String(say || '').length);
+  }
+
+  function itemBox(it) {
+    var x = it.x, y = it.y;
+    if (it.shape === 'circle') {
+      var r = it.r;
+      return { x1: x - r, y1: y - r, x2: x + r, y2: y + r, cx: x, cy: y };
+    }
+    if (it.shape === 'box' || it.shape === 'tri') {
+      var hw = it.w / 2, hh = it.h / 2;
+      return { x1: x - hw, y1: y - hh, x2: x + hw, y2: y + hh, cx: x, cy: y };
+    }
+    if (it.shape === 'bar') {
+      var bh = it.h / 2;
+      return { x1: x, y1: y - bh, x2: x + it.w, y2: y + bh, cx: x + it.w / 2, cy: y };
+    }
+    if (it.shape === 'vline') {
+      var vh = it.h / 2;
+      return { x1: x, y1: y - vh, x2: x, y2: y + vh, cx: x, cy: y };
+    }
+    // text
+    var sz = it.size || 16;
+    var tw = estTextWidth(it.label, sz);
+    var anchor = it.anchor || 'middle';
+    var x1 = anchor === 'start' ? x : anchor === 'end' ? x - tw : x - tw / 2;
+    return {
+      x1: x1,
+      y1: y - sz * 0.5,
+      x2: x1 + tw,
+      y2: y + sz * 0.5,
+      cx: x1 + tw / 2,
+      cy: y,
+    };
+  }
+
+  // Ray from (cx, cy) along unit vector (dx, dy) against triangle edges.
+  function triBorder(it, dx, dy) {
+    var cx = it.x, cy = it.y, hw = it.w / 2, hh = it.h / 2;
+    var pts = [
+      [cx, cy - hh],
+      [cx + hw, cy + hh],
+      [cx - hw, cy + hh],
+    ];
+    var best = Infinity;
+    for (var i = 0; i < 3; i++) {
+      var p1 = pts[i], p2 = pts[(i + 1) % 3];
+      var sx = p2[0] - p1[0], sy = p2[1] - p1[1];
+      var denom = dx * sy - dy * sx;
+      if (Math.abs(denom) < 1e-9) continue;
+      var qx = p1[0] - cx, qy = p1[1] - cy;
+      var t = (qx * sy - qy * sx) / denom;
+      var u = (qx * dy - qy * dx) / denom;
+      if (t > 0 && u >= -1e-6 && u <= 1 + 1e-6 && t < best) best = t;
+    }
+    return isFinite(best) ? [cx + dx * best, cy + dy * best] : [cx, cy];
+  }
+
+  function boxBorder(b, dx, dy, pad) {
+    var hw = Math.max(0, (b.x2 - b.x1) / 2) + (pad || 0);
+    var hh = Math.max(0, (b.y2 - b.y1) / 2) + (pad || 0);
+    var tx = Math.abs(dx) > 1e-9 ? hw / Math.abs(dx) : Infinity;
+    var ty = Math.abs(dy) > 1e-9 ? hh / Math.abs(dy) : Infinity;
+    var t = Math.min(tx, ty);
+    if (!isFinite(t)) return [b.cx, b.cy];
+    return [b.cx + dx * t, b.cy + dy * t];
+  }
+
+  function borderPoint(it, dx, dy) {
+    if (it.shape === 'circle') {
+      return [it.x + dx * it.r, it.y + dy * it.r];
+    }
+    if (it.shape === 'tri') {
+      return triBorder(it, dx, dy);
+    }
+    var pad = it.shape === 'text' ? 2 : 0;
+    return boxBorder(itemBox(it), dx, dy, pad);
+  }
+
+  function stateAt(spec, stepIndex) {
+    var steps = spec.steps || [];
+    var idx = clamp(Math.floor(stepIndex), 0, Math.max(0, steps.length - 1));
+    var items = {};
+    var id;
+    for (id in spec.items) {
+      if (!Object.prototype.hasOwnProperty.call(spec.items, id)) continue;
+      var raw = spec.items[id];
+      var def = SHAPE_DEFAULTS[raw.shape] || {};
+      var it = {};
+      var k;
+      for (k in def) it[k] = def[k];
+      for (k in raw) {
+        if (Object.prototype.hasOwnProperty.call(raw, k)) it[k] = raw[k];
+      }
+      items[id] = it;
+    }
+
+    var hidden = Object.create(null);
+    if (Array.isArray(spec.hidden)) {
+      for (var h = 0; h < spec.hidden.length; h++) hidden[spec.hidden[h]] = true;
+    }
+
+    for (var s = 0; s <= idx; s++) {
+      var st = steps[s] || {};
+      if (st.set) {
+        for (id in st.set) {
+          if (!Object.prototype.hasOwnProperty.call(st.set, id) || !items[id]) continue;
+          var patch = st.set[id];
+          for (var p in patch) {
+            if (Object.prototype.hasOwnProperty.call(patch, p)) items[id][p] = patch[p];
+          }
+        }
+      }
+      if (Array.isArray(st.show)) {
+        for (var si = 0; si < st.show.length; si++) delete hidden[st.show[si]];
+      }
+      if (Array.isArray(st.hide)) {
+        for (var hi = 0; hi < st.hide.length; hi++) hidden[st.hide[hi]] = true;
+      }
+    }
+
+    for (id in items) items[id].visible = !hidden[id];
+
+    var edges = {};
+    if (spec.edges) {
+      for (id in spec.edges) {
+        if (!Object.prototype.hasOwnProperty.call(spec.edges, id)) continue;
+        var e = spec.edges[id];
+        var fromIt = items[e.from];
+        var toIt = items[e.to];
+        edges[id] = {
+          from: e.from,
+          to: e.to,
+          label: e.label,
+          dashed: !!e.dashed,
+          visible: !hidden[id] && !!(fromIt && fromIt.visible) && !!(toIt && toIt.visible),
+        };
+      }
+    }
+
+    var curStep = steps[idx] || {};
+    var hot = Array.isArray(curStep.hot) ? curStep.hot.slice() : [];
+    return {
+      step: idx,
+      say: curStep.say || '',
+      line: typeof curStep.line === 'number' ? curStep.line : null,
+      hot: hot,
+      items: items,
+      edges: edges,
+    };
+  }
+
+  var NUM_FIELDS = { x: 1, y: 1, w: 1, h: 1, r: 1, size: 1 };
+
+  function frameAt(spec, t) {
+    var steps = spec.steps || [];
+    var last = Math.max(0, steps.length - 1);
+    var ct = clamp(t, 0, last);
+    var i = Math.floor(ct);
+    var j = Math.min(i + 1, last);
+    var q = ct - i;
+    var k = q * q * (3 - 2 * q); // smoothstep
+
+    var a = stateAt(spec, i);
+    var b = stateAt(spec, j);
+    var cur = k < 0.5 ? a : b;
+    var hotSet = Object.create(null);
+    for (var hi = 0; hi < cur.hot.length; hi++) hotSet[cur.hot[hi]] = true;
+
+    var items = {};
+    var id;
+    for (id in a.items) {
+      var ai = a.items[id], bi = b.items[id], ci = k < 0.5 ? ai : bi;
+      var out = {};
+      var key;
+      for (key in ci) {
+        if (key === 'visible') continue;
+        if (NUM_FIELDS[key] && typeof ai[key] === 'number' && typeof bi[key] === 'number') {
+          out[key] = mix(ai[key], bi[key], k);
+        } else {
+          out[key] = ci[key];
+        }
+      }
+      out.opacity = mix(ai.visible ? 1 : 0, bi.visible ? 1 : 0, k);
+      out.visible = out.opacity > 0;
+      out.hot = !!hotSet[id];
+      items[id] = out;
+    }
+
+    var edges = {};
+    for (id in a.edges) {
+      var ae = a.edges[id], be = b.edges[id];
+      var op = mix(ae.visible ? 1 : 0, be.visible ? 1 : 0, k);
+      edges[id] = {
+        from: ae.from,
+        to: ae.to,
+        label: ae.label,
+        dashed: ae.dashed,
+        opacity: op,
+        visible: op > 0,
+        hot: !!hotSet[id],
+      };
+    }
+
+    return {
+      t: ct,
+      k: k,
+      step: cur.step,
+      say: cur.say,
+      line: cur.line,
+      hot: cur.hot,
+      items: items,
+      edges: edges,
+    };
+  }
+
+  function svgEl(tag, attrs, text) {
+    var node = document.createElementNS(SVG_NS, tag);
+    if (attrs) {
+      for (var k in attrs) {
+        if (attrs[k] !== undefined && attrs[k] !== null) {
+          node.setAttribute(k, String(attrs[k]));
+        }
+      }
+    }
+    if (text !== undefined && text !== null) node.textContent = String(text);
+    return node;
+  }
+
+  function htmlEl(tag, cls, text) {
+    var node = document.createElement(tag);
+    if (cls) node.className = cls;
+    if (text !== undefined && text !== null) node.textContent = String(text);
+    return node;
+  }
+
+  // 箭頭兩端與標籤中心。標籤離線的距離看方向：水平線留半個字高，垂直線留半個字寬。
+  function edgeGeom(edge, items) {
+    if (!edge.visible) return null;
+    var fIt = items[edge.from], tIt = items[edge.to];
+    if (!fIt || !tIt) return null;
+    var fb = itemBox(fIt), tb = itemBox(tIt);
+    var vx = tb.cx - fb.cx, vy = tb.cy - fb.cy;
+    var dist = Math.hypot(vx, vy);
+    if (dist < 1e-3) return null;
+    var dx = vx / dist, dy = vy / dist;
+    var p1 = borderPoint(fIt, dx, dy);
+    var p2 = borderPoint(tIt, -dx, -dy);
+    var back = (edge.hot ? HEAD_HOT : HEAD) + TIP_GAP;
+    var ex = p2[0] - dx * back;
+    var ey = p2[1] - dy * back;
+    if ((ex - p1[0]) * dx + (ey - p1[1]) * dy < 2) {
+      ex = p2[0];
+      ey = p2[1];
+    }
+    var nx = -dy, ny = dx;
+    if (ny > 0.1 || (Math.abs(ny) <= 0.1 && nx < 0)) {
+      nx = -nx;
+      ny = -ny;
+    }
+    var off = Math.abs(ny) * 12 + Math.abs(nx) * (estTextWidth(edge.label, 13) / 2 + 6);
+    return { p1: p1, ex: ex, ey: ey, lx: (p1[0] + ex) / 2 + nx * off, ly: (p1[1] + ey) / 2 + ny * off };
+  }
+
+  function renderEdge(edge, items, uid) {
+    var m = edgeGeom(edge, items);
+    if (!m) return null;
+    var p1 = m.p1, ex = m.ex, ey = m.ey;
+    var g = svgEl('g', {
+      class: 'af-edge' + (edge.hot ? ' af-hot' : '') + (edge.dashed ? ' af-dashed' : ''),
+      opacity: edge.opacity < 1 ? edge.opacity.toFixed(3) : undefined,
+    });
+    var markerId = uid + (edge.hot ? '-arr-hot' : '-arr');
+    g.appendChild(svgEl('line', {
+      x1: p1[0].toFixed(2),
+      y1: p1[1].toFixed(2),
+      x2: ex.toFixed(2),
+      y2: ey.toFixed(2),
+      'marker-end': 'url(#' + markerId + ')',
+    }));
+    if (edge.label) {
+      g.appendChild(svgEl('text', {
+        class: 'af-edge-label' + (edge.hot ? ' af-hot' : ''),
+        x: m.lx.toFixed(2),
+        y: m.ly.toFixed(2),
+        'text-anchor': 'middle',
+        'dominant-baseline': 'central',
+      }, edge.label));
+    }
+    return g;
+  }
+
+  function triPoints(x, y, hw, hh) {
+    return (
+      x.toFixed(2) + ',' + (y - hh).toFixed(2) + ' ' +
+      (x + hw).toFixed(2) + ',' + (y + hh).toFixed(2) + ' ' +
+      (x - hw).toFixed(2) + ',' + (y + hh).toFixed(2)
+    );
+  }
+
+  function renderItem(it) {
+    if (!it.visible) return null;
+    var tone = it.tone || 'plain';
+    var cls = 'af-item af-shape-' + it.shape + ' af-tone-' + tone + (it.hot ? ' af-hot' : '');
+    var g = svgEl('g', {
+      class: cls,
+      opacity: it.opacity < 1 ? it.opacity.toFixed(3) : undefined,
+    });
+    var x = it.x, y = it.y;
+
+    if (it.shape === 'circle') {
+      var r = it.r;
+      if (it.hot) {
+        g.appendChild(svgEl('circle', { class: 'af-hot-ring', cx: x, cy: y, r: r + 5 }));
+      }
+      g.appendChild(svgEl('circle', { class: 'af-body', cx: x, cy: y, r: r }));
+      if (it.label) {
+        g.appendChild(svgEl('text', {
+          class: 'af-label', x: x, y: it.sub ? y - 7 : y,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.label));
+      }
+      if (it.sub) {
+        g.appendChild(svgEl('text', {
+          class: 'af-sub', x: x, y: y + 10,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.sub));
+      }
+    } else if (it.shape === 'box') {
+      var hw = it.w / 2, hh = it.h / 2;
+      if (it.hot) {
+        g.appendChild(svgEl('rect', {
+          class: 'af-hot-ring', x: x - hw - 4.5, y: y - hh - 4.5,
+          width: it.w + 9, height: it.h + 9, rx: 10,
+        }));
+      }
+      g.appendChild(svgEl('rect', {
+        class: 'af-body', x: x - hw, y: y - hh, width: it.w, height: it.h, rx: 7,
+      }));
+      if (it.label) {
+        g.appendChild(svgEl('text', {
+          class: 'af-label', x: x, y: it.sub ? y - 9 : y,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.label));
+      }
+      if (it.sub) {
+        g.appendChild(svgEl('text', {
+          class: 'af-sub', x: x, y: y + 11,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.sub));
+      }
+    } else if (it.shape === 'tri') {
+      var thw = it.w / 2, thh = it.h / 2;
+      if (it.hot) {
+        g.appendChild(svgEl('polygon', {
+          class: 'af-hot-ring',
+          points: triPoints(x, y, thw + 6, thh + 6),
+        }));
+      }
+      g.appendChild(svgEl('polygon', {
+        class: 'af-body', points: triPoints(x, y, thw, thh),
+      }));
+      if (it.label) {
+        g.appendChild(svgEl('text', {
+          class: 'af-label', x: x, y: y + it.h * 0.16,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.label));
+      }
+    } else if (it.shape === 'bar') {
+      var bh = it.h / 2;
+      if (it.hot) {
+        g.appendChild(svgEl('rect', {
+          class: 'af-hot-ring', x: x - 3.5, y: y - bh - 3.5,
+          width: it.w + 7, height: it.h + 7, rx: 7,
+        }));
+      }
+      g.appendChild(svgEl('rect', {
+        class: 'af-body', x: x, y: y - bh, width: it.w, height: it.h, rx: 4,
+      }));
+      if (it.label) {
+        g.appendChild(svgEl('text', {
+          class: 'af-bar-label', x: x + it.w / 2, y: y,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.label));
+      }
+    } else if (it.shape === 'vline') {
+      var vh = it.h / 2;
+      g.appendChild(svgEl('line', {
+        class: 'af-body', x1: x, y1: y - vh, x2: x, y2: y + vh,
+      }));
+      if (it.label) {
+        g.appendChild(svgEl('text', {
+          class: 'af-sub', x: x, y: y - vh - 10,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.label));
+      }
+    } else if (it.shape === 'text') {
+      var sz = it.size || 16;
+      if (it.hot) {
+        var b = itemBox(it);
+        g.appendChild(svgEl('rect', {
+          class: 'af-text-hot',
+          x: b.x1 - 6, y: b.y1 - 4,
+          width: (b.x2 - b.x1) + 12, height: (b.y2 - b.y1) + 8, rx: 5,
+        }));
+      }
+      g.appendChild(svgEl('text', {
+        class: 'af-free-text',
+        x: x, y: y,
+        'font-size': sz,
+        'text-anchor': it.anchor || 'middle',
+        'dominant-baseline': 'central',
+      }, it.label || ''));
+    }
+    return g;
+  }
+
+  function mount(host, spec, opt) {
+    opt = opt || {};
+    var isStatic = !spec.steps;
+    if (isStatic) spec = Object.assign({}, spec, { steps: [{ say: '', hot: spec.hot || [] }] });
+    var uid = 'af-' + (++figSeq);
+    var steps = spec.steps || [];
+    var last = Math.max(0, steps.length - 1);
+    var still = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    host.classList.add('af-fig');
+    if (!isStatic) host.setAttribute('tabindex', '0');
+    host.setAttribute('role', 'region');
+    host.setAttribute('aria-label', spec.title || spec.alt || '');
+    host.replaceChildren();
+
+    if (spec.title) {
+      host.appendChild(htmlEl('h2', 'af-title', spec.title));
+    }
+
+    var stage = htmlEl('div', 'af-stage');
+    var svg = svgEl('svg', {
+      class: 'af-svg',
+      viewBox: '-6 -6 ' + (spec.width + 12) + ' ' + (spec.height + 12),   // 留 6 給靠邊物件的強調外框
+      role: 'img',
+      'aria-label': spec.alt || '',
+    });
+    svg.style.minWidth = (spec.width * 0.8) + 'px';
+    svg.style.maxWidth = (spec.width * 1.4) + 'px';
+
+    var defs = svgEl('defs');
+    function makeMarker(id, cls, size) {
+      var m = svgEl('marker', {
+        id: id,
+        viewBox: '0 0 10 10',
+        refX: '0',
+        refY: '5',
+        markerWidth: size,
+        markerHeight: size,
+        markerUnits: 'userSpaceOnUse',
+        orient: 'auto',
+      });
+      m.appendChild(svgEl('path', { d: 'M0 1 L10 5 L0 9 Z', class: cls }));
+      return m;
+    }
+    defs.appendChild(makeMarker(uid + '-arr', 'af-arr', HEAD));
+    defs.appendChild(makeMarker(uid + '-arr-hot', 'af-arr-hot', HEAD_HOT));
+    svg.appendChild(defs);
+
+    var scene = svgEl('g', { class: 'af-scene' });
+    svg.appendChild(scene);
+    stage.appendChild(svg);
+    host.appendChild(stage);
+
+    if (spec.legend) {
+      host.appendChild(htmlEl('p', 'af-legend', spec.legend));
+    }
+
+    var lineEls = [];
+    if (spec.code && Array.isArray(spec.code.lines) && spec.code.lines.length) {
+      var codeWrap = htmlEl('div', 'af-code-wrap');
+      if (spec.code.cite) {
+        codeWrap.appendChild(htmlEl('div', 'af-cite', spec.code.cite));
+      }
+      var pre = htmlEl('pre', 'af-code');
+      for (var li = 0; li < spec.code.lines.length; li++) {
+        var ln = htmlEl('span', 'af-line', (spec.code.lines[li] || ' ').replace(/([^\t]*)\t/g, function (m, a) { return a + '        '.slice(a.length % 8); }));
+        lineEls.push(ln);
+        pre.appendChild(ln);
+      }
+      codeWrap.appendChild(pre);
+      host.appendChild(codeWrap);
+    }
+
+    // Reserve height for longest caption using stacked CSS grid cells.
+    var cap = htmlEl('div', 'af-cap');
+    for (var ci = 0; ci < steps.length; ci++) {
+      var sizer = htmlEl('span', 'af-cap-sizer', steps[ci].say || '');
+      sizer.setAttribute('aria-hidden', 'true');
+      cap.appendChild(sizer);
+    }
+    var capLive = htmlEl('span', 'af-cap-live', '');
+    capLive.setAttribute('aria-live', 'polite');
+    cap.appendChild(capLive);
+    if (!isStatic) host.appendChild(cap);
+
+    var ctrl = htmlEl('div', 'af-ctrl');
+    var prevBtn = htmlEl('button', 'af-btn af-prev', '上一步');
+    prevBtn.type = 'button';
+    var nextBtn = htmlEl('button', 'af-btn af-next', '下一步');
+    nextBtn.type = 'button';
+    var playBtn = htmlEl('button', 'af-btn af-play', '播放');
+    playBtn.type = 'button';
+    var countEl = htmlEl('span', 'af-count', '1 / ' + steps.length);
+    ctrl.appendChild(prevBtn);
+    ctrl.appendChild(nextBtn);
+    ctrl.appendChild(playBtn);
+    ctrl.appendChild(countEl);
+    if (!isStatic) host.appendChild(ctrl);
+
+    var at = 0;
+    var curT = 0;
+    var run = 0;
+    var rafId = 0;
+    var timer = 0;
+    var playing = false;
+
+    function draw(t) {
+      var fr = frameAt(spec, t);
+      curT = fr.t;
+      var nodes = [];
+      var id, node;
+      function addItem(k) {
+        var n = renderItem(fr.items[k]);
+        if (n) { if (opt.ref) n.setAttribute('data-ref', opt.ref + k); nodes.push(n); }
+      }
+      // 沒有 label 的 box 是外框：最先畫，箭頭才不會被它蓋住。其餘物件畫在箭頭上面，蓋住接點。
+      function isFrame(it) { return it.shape === 'box' && !it.label; }
+      for (id in fr.items) if (isFrame(fr.items[id])) addItem(id);
+      for (id in fr.edges) {
+        node = renderEdge(fr.edges[id], fr.items, uid);
+        if (node) { if (opt.ref) node.setAttribute('data-ref', opt.ref + id); nodes.push(node); }
+      }
+      for (id in fr.items) if (!isFrame(fr.items[id])) addItem(id);
+      scene.replaceChildren.apply(scene, nodes);
+
+      for (var m = 0; m < lineEls.length; m++) {
+        lineEls[m].classList.toggle('af-on', fr.line === m);
+      }
+      if (capLive.textContent !== fr.say) capLive.textContent = fr.say;
+      countEl.textContent = (fr.step + 1) + ' / ' + steps.length;
+      prevBtn.disabled = fr.step <= 0;
+      nextBtn.disabled = fr.step >= last;
+      if (!playing) playBtn.textContent = fr.step >= last ? '重播' : '播放';
+      if (opt.onDraw) opt.onDraw();
+    }
+
+    function cancelAnim() {
+      run++;
+      if (rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+    }
+
+    function stop() {
+      playing = false;
+      if (timer) {
+        clearTimeout(timer);
+        timer = 0;
+      }
+      playBtn.textContent = at >= last ? '重播' : '播放';
+    }
+
+    function go(to, onDone) {
+      var target = clamp(to, 0, last);
+      var from = curT;
+      cancelAnim();
+      var myRun = run;
+      at = target;
+      if (still || target < from || target === from) {
+        draw(target);
+        if (onDone) onDone();
+        return;
+      }
+      var t0 = performance.now();
+      function tick(now) {
+        if (myRun !== run) return;
+        var p = clamp((now - t0) / TRANSITION_MS, 0, 1);
+        draw(p < 1 ? mix(from, target, p) : target);
+        if (p < 1) {
+          rafId = requestAnimationFrame(tick);
+        } else {
+          rafId = 0;
+          if (onDone) onDone();
+        }
+      }
+      rafId = requestAnimationFrame(tick);
+    }
+
+    function scheduleNext() {
+      if (!playing) return;
+      if (at >= last) {
+        stop();
+        return;
+      }
+      timer = setTimeout(function () {
+        timer = 0;
+        if (!playing) return;
+        go(at + 1, scheduleNext);
+      }, holdMs(steps[at].say));
+    }
+
+    prevBtn.addEventListener('click', function () {
+      stop();
+      go(Math.max(0, at - 1));
+    });
+    nextBtn.addEventListener('click', function () {
+      stop();
+      go(Math.min(last, at + 1));
+    });
+    playBtn.addEventListener('click', function () {
+      if (playing) {
+        stop();
+        return;
+      }
+      playing = true;
+      playBtn.textContent = '暫停';
+      if (at >= last) {
+        go(0, scheduleNext);
+      } else {
+        go(at + 1, scheduleNext);
+      }
+    });
+    host.addEventListener('keydown', function (e) {
+      if (e.altKey || e.ctrlKey || e.metaKey) return;
+      if (!host.contains(document.activeElement)) return;
+      if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        stop();
+        go(Math.max(0, at - 1));
+      } else if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        stop();
+        go(Math.min(last, at + 1));
+      }
+    });
+
+    draw(0);
+
+    return {
+      seek: function (t) {
+        stop();
+        cancelAnim();
+        var ct = clamp(Number(t) || 0, 0, last);
+        at = Math.round(ct);
+        draw(ct);
+      },
+      steps: steps.length,
+    };
+  }
+
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = { stateAt: stateAt, frameAt: frameAt, estTextWidth: estTextWidth, itemBox: itemBox, edgeGeom: edgeGeom, mount: mount };
+  } else {
+    root.AnimFigure = { mount: mount };
+  }
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+</script>
 <script>
-const D = {"v":1,"kind":"chapter","nav":{"prev":{"title":"Ch18 網路收發路徑","href":"../18-net-path/index.html"},"next":{"title":"Ch20 XDP 與 AF_XDP","href":"../20-xdp/index.html"},"viz":[{"title":"TCP 收送：誰持有資料","href":"../../codeviz/19-tcp-socket/intro.html"},{"title":"一段資料從 write() 到 recv()","href":"../../codeviz/19-tcp-socket/overview.html"},{"title":"應用正在 recv()，新資料到了","href":"../../codeviz/19-tcp-socket/backlog.html"}]},"lab":null,"series":{"title":"Ch19 TCP/IP 與 socket","subtitle":"softirq 和使用者 thread 一起改同一條連線，網路與記憶體又一直變","count":6},"n":3,"title":"從 segment 到 read()","predict":{"q":"大量下載時，幾乎每個封包都剛好是下一個該收的。課本的接收端要檢查十幾件事。怎麼讓「一切正常」的封包只花很少的指令？","a":"先把下一個封包標頭應該長什麼樣算好，存成一個 32 bit 的值。新封包只要比對這個值和序號，符合就走捷徑。"},"goal":"讓收到的 bytes 依序到達 user space，亂序和重複的也處理掉。","done":"你能說出快速路徑省掉哪些檢查、什麼情況會掉出去、亂序的資料放在哪裡、ACK 什麼時候送。","question":null,"recall":"上回說到：segment 找到 socket 之後，socket 沒人持有就直接進 \u003ccode>tcp_v4_do_rcv()\u003c/code>，有人持有就先進 backlog、稍後處理。兩條路最後都呼叫同一批函式，而且都在「只有自己能改這個 socket」的前提下。","next":"資料收得進來了。下一回反過來：\u003ccode>write()\u003c/code> 之後，哪幾道關卡決定一個封包現在能不能走。","verify":"\u003cp>跑 \u003ccode>verify/run.sh ch19-rxtx-b3\u003c/code> 的接收部分：\u003c/p>\u003cpre>ch19 rcv_established len=16416 pred_set=1 seq_is_rcv_nxt=1 rx_dst_cached=1\nch19 rcv_established truesize_gt_forward_alloc=1 forward_alloc=0\nch19 tcp_queue_rcv bt tcp_queue_rcv &lt;- tcp_data_queue &lt;- tcp_rcv_established\u003c/pre>\u003cp>計數器看整體：\u003ccode>apps/ch19-lab/lab.sh\u003c/code> 一次無 netem 的傳輸是 \u003ccode>TCPHPHits=2342 TCPBacklogCoalesce=2159\u003c/code>；25% 重排時是 \u003ccode>TCPOFOQueue=494 RetransSegs=337\u003c/code>。重排讓送端誤判丟包，重傳很多。\u003c/p>","verifyFig":null,"sections":[{"title":"讓「下一個該到的封包」只做一次比對","goal":"連線順利時，大部分封包只走很短的一段程式。","problem":"接收端要檢查旗標、序號、視窗、timestamp、ACK、亂序、緊急資料。大量傳輸時，絕大多數封包的答案都一樣：「是下一個、沒有意外」。每個封包都跑完整套檢查太浪費。","lead":null,"blocks":[{"type":"p","html":"\u003ccode>ESTABLISHED\u003c/code> 狀態的封包進 \u003ccode>tcp_rcv_established()\u003c/code>。它先做 \u003cb>header prediction\u003c/b>：kernel 事先把「下一個正常封包的 header 第 4 個 32-bit word」算好，存在 \u003ccode>tp-&gt;pred_flags\u003c/code>。這個 word 包含 header 長度、flag 和視窗值。"},{"type":"code","file":"net/ipv4/tcp_input.c","abs":"/Volumes/LinuxSrc/linux/net/ipv4/tcp_input.c","title":"tcp_rcv_established()（節錄：三個條件）","start":6607,"end":6810,"lines":[{"n":6647,"t":"    if ((tcp_flag_word(th) & TCP_HP_BITS) == tp->pred_flags &&","off":false,"k":"w","refs":["p-word"],"state":null},{"n":6648,"t":"        TCP_SKB_CB(skb)->seq == tp->rcv_nxt &&","off":false,"k":"s","refs":["p-seq"],"state":null},{"n":6649,"t":"        between(TCP_SKB_CB(skb)->ack_seq, tp->snd_una, tp->snd_nxt)) {","off":false,"k":"a","refs":["p-ack"],"state":null},{"n":6650,"t":"        int tcp_header_len = tp->tcp_header_len;","off":false},{"n":6651,"t":"        s32 delta = 0;","off":false},{"n":6652,"t":"        int flag = 0;","off":false}],"focus":{"w":6647,"s":6648,"a":6649},"note":null},{"type":"p","html":"三個比對：\u003cspan data-ref=\"p-word\">header 長相\u003c/span>、\u003cspan data-ref=\"p-seq\">序號剛好是 \u003ccode>rcv_nxt\u003c/code>\u003c/span>、\u003cspan data-ref=\"p-ack\">ACK 落在送出中的範圍\u003c/span>。全部成立就走快速路徑。之後仍要檢查 timestamp、checksum、是否超出接收視窗，以及這個 skb 的記憶體夠不夠。任何一項不過就跳回慢速路徑。"},{"type":"fig","fig":{"type":"flow","id":"pred","title":"快速路徑的出入口","nodes":[{"id":"p-word","label":"header word","sub":"== pred_flags","kind":"note","col":1,"row":1},{"id":"p-seq","label":"seq","sub":"== rcv_nxt","kind":"note","col":1,"row":2},{"id":"p-ack","label":"ack","sub":"在 una..nxt","kind":"note","col":1,"row":3},{"id":"p-fast","label":"快速路徑","sub":"純 ACK 或排入資料","kind":"ok","col":1,"row":4},{"id":"p-slow","label":"慢速路徑","sub":"任一不符","kind":"code","col":2,"row":2}],"edges":[{"from":"p-word","to":"p-seq","kind":"pass"},{"from":"p-seq","to":"p-ack","kind":"pass"},{"from":"p-ack","to":"p-fast","kind":"pass"},{"from":"p-word","to":"p-slow","kind":"drop"},{"from":"p-seq","to":"p-slow","kind":"drop"},{"from":"p-ack","to":"p-slow","kind":"drop"}]}},{"type":"p","html":"什麼時候把快速路徑打開？只有「現在沒有任何需要特別處理的事」的時候："},{"type":"code","file":"include/net/tcp.h","abs":"/Volumes/LinuxSrc/linux/include/net/tcp.h","title":"static inline void tcp_fast_path_check(struct sock *sk)","start":2039,"end":2048,"lines":[{"n":2039,"t":"static inline void tcp_fast_path_check(struct sock *sk)","off":false},{"n":2040,"t":"{","off":false},{"n":2041,"t":"    struct tcp_sock *tp = tcp_sk(sk);","off":false},{"n":2042,"t":"","off":false},{"n":2043,"t":"    if (RB_EMPTY_ROOT(&tp->out_of_order_queue) &&","off":false,"k":"o","refs":[],"state":null},{"n":2044,"t":"        tp->rcv_wnd &&","off":false,"k":"w","refs":[],"state":null},{"n":2045,"t":"        atomic_read(&sk->sk_rmem_alloc) \u003c sk->sk_rcvbuf &&","off":false,"k":"m","refs":[],"state":null},{"n":2046,"t":"        !tp->urg_data)","off":false,"k":"u","refs":[],"state":null},{"n":2047,"t":"        tcp_fast_path_on(tp);","off":false},{"n":2048,"t":"}","off":false}],"focus":{"o":2043,"w":2044,"m":2045,"u":2046},"note":null},{"type":"p","html":"有亂序資料、接收視窗是 0、接收緩衝滿了、有 urgent data，都讓 \u003ccode>pred_flags\u003c/code> 保持 0，每個封包走慢速路徑。\u003cb>異常狀態只要在「設定 pred_flags」這一個地方處理\u003c/b>，快速路徑不用一一檢查。"},{"type":"aside","kind":"deep","html":"\u003cp>\u003ccode>pred_flags\u003c/code> 為 0 時一定比不中，因為每個 TCP segment 的那個 word 至少有 header 長度，不會是 0。pure ACK 也走快速路徑：呼叫 \u003ccode>tcp_ack()\u003c/code>、釋放 skb、看看能不能多送。\u003c/p>\u003cp>視窗值寫在 \u003ccode>pred_flags\u003c/code> 裡，所以對端通告的視窗一變，那個封包就走慢速路徑一次。\u003c/p>","limit":null,"title":null},{"type":"conclude","html":"\u003cb>手法：把多個條件預先編碼成一個可比較的值，讓熱路徑用一次比較排除所有異常。\u003c/b>","proof":"GDB 停在第一個進 \u003ccode>tcp_rcv_established\u003c/code> 的資料段：\u003ccode>pred_flags != 0\u003c/code>，\u003ccode>seq == rcv_nxt\u003c/code>，\u003ccode>len=16416\u003c/code>。lab 的無 netem 傳輸，\u003ccode>TCPHPHits\u003c/code> 是上千次。"}]},{"title":"讓依序的資料排進佇列就好","goal":"依序到達的資料掛到 receive queue 尾端，喚醒在等的 thread。","problem":"receive queue 裡每個 skb 有自己的管理開銷。對端送很多小 segment 時，開銷可能比資料本身大。","lead":null,"blocks":[{"type":"code","file":"net/ipv4/tcp_input.c","abs":"/Volumes/LinuxSrc/linux/net/ipv4/tcp_input.c","title":"static int __must_check tcp_queue_rcv(struct sock *sk, struct sk_buff *skb, …)","start":5604,"end":5623,"lines":[{"n":5604,"t":"static int __must_check tcp_queue_rcv(struct sock *sk, struct sk_buff *skb,","off":false},{"n":5605,"t":"                      bool *fragstolen)","off":false},{"n":5606,"t":"{","off":false},{"n":5607,"t":"    int rmem = atomic_read(&sk->sk_rmem_alloc);","off":false},{"n":5608,"t":"    struct sk_buff *tail = skb_peek_tail(&sk->sk_receive_queue);","off":false},{"n":5609,"t":"    int eaten;","off":false},{"n":5610,"t":"","off":false},{"n":5611,"t":"    bpf_tcp_ops_call_flag(enqueue_rcvq, RCVQ, sk, skb);","off":false},{"n":5612,"t":"","off":false},{"n":5613,"t":"    eaten = (tail &&","off":false},{"n":5614,"t":"         tcp_try_coalesce(sk, tail,","off":false,"k":"co","refs":[],"state":null},{"n":5615,"t":"                  skb, fragstolen)) ? 1 : 0;","off":false},{"n":5616,"t":"    tcp_rcv_nxt_update(tcp_sk(sk), TCP_SKB_CB(skb)->end_seq);","off":false,"k":"nxt","refs":[],"state":null},{"n":5617,"t":"    if (!eaten) {","off":false},{"n":5618,"t":"        tcp_add_receive_queue(sk, skb);","off":false,"k":"add","refs":[],"state":null},{"n":5619,"t":"        skb_set_owner_r(skb, sk);","off":false,"k":"own","refs":[],"state":null},{"n":5620,"t":"    }","off":false},{"n":5621,"t":"    tcp_collapse_credit_add(sk, rmem);","off":false},{"n":5622,"t":"    return eaten;","off":false},{"n":5623,"t":"}","off":false}],"focus":{"co":5614,"nxt":5616,"add":5618,"own":5619},"note":null},{"type":"p","html":"先試著併進尾端那個 skb。併得進去（\u003ccode>eaten\u003c/code>）就不用多掛一個，呼叫端把空殼釋放。併不進去才掛上，並用 \u003ccode>skb_set_owner_r()\u003c/code> 把這塊記憶體記到這個 socket 的 \u003ccode>sk_rmem_alloc\u003c/code>。\u003ccode>rcv_nxt\u003c/code> 往前移，代表這些 bytes 可以被 ACK、也可以被讀了。"},{"type":"fig","fig":{"type":"memory","id":"seq","title":"接收端的序號空間","regions":[{"id":"q-read","label":"app 已讀走","w":4,"cls":"dim"},{"id":"q-rq","label":"receive queue","sub":"已 ACK，待讀","w":5,"cls":"data"},{"id":"q-wnd","label":"接收視窗","sub":"還可以收","w":6,"cls":"head"}],"ptrs":[{"id":"q-cop","label":"copied_seq","at":"q-rq"},{"id":"q-nxt","label":"rcv_nxt","at":"q-wnd"},{"id":"q-end","label":"rcv_wup + rcv_wnd","at":"q-wnd:end"}],"caption":"copied_seq 由讀的一方推進，rcv_nxt 由收封包推進。寬度是示意。"}},{"type":"aside","kind":"deep","html":"\u003cp>收到資料後呼叫 \u003ccode>tcp_data_ready()\u003c/code>。它只在夠滿足 \u003ccode>SO_RCVLOWAT\u003c/code>、或緩衝快滿等情況才真的呼叫 \u003ccode>sk-&gt;sk_data_ready\u003c/code> 喚醒。\u003ccode>sk_data_ready\u003c/code> 是函式指標：epoll、BPF sockmap、kernel 內的使用者（NVMe/TCP 之類）都從這裡接手。\u003c/p>","limit":null,"title":null},{"type":"conclude","html":"\u003cb>手法：入列時就合併，把「每個封包一份開銷」攤成「每段連續資料一份」。\u003c/b>","proof":"GDB：第一個資料段三個條件都中，但 \u003ccode>sk_forward_alloc=0\u003c/code>、小於 skb 的 \u003ccode>truesize\u003c/code>，所以跳回慢速路徑，\u003ccode>tcp_queue_rcv\u003c/code> 是從 \u003ccode>tcp_data_queue ← tcp_rcv_established\u003c/code> 進來的。第一個封包要先去記帳（回 6）。","cite":[{"file":"net/ipv4/tcp_input.c","abs":"/Volumes/LinuxSrc/linux/net/ipv4/tcp_input.c","has":"if ((int)skb->truesize > sk->sk_forward_alloc)","line":6721,"approx":null}]}]},{"title":"讓亂序的資料先按序號排好","goal":"中間缺一段時，後面到的資料先存起來，缺口補上後一次接回去。","problem":"掉一個封包時，後面整個視窗的資料都會先到。丟掉它們要重傳一大堆。放進 receive queue 又會讓讀的人讀到有洞的資料。需要一個能依序號插入、查重疊的結構。","lead":null,"blocks":[{"type":"p","html":"亂序資料放進 \u003ccode>out_of_order_queue\u003c/code>，是一棵以序號排序的 rbtree。最常見的情況是一個接一個往後長，所以先看最後一個節點 \u003ccode>ooo_last_skb\u003c/code>："},{"type":"code","file":"net/ipv4/tcp_input.c","abs":"/Volumes/LinuxSrc/linux/net/ipv4/tcp_input.c","title":"tcp_data_queue_ofo()（節錄：快路）","start":5446,"end":5602,"lines":[{"n":5494,"t":"    if (tcp_ooo_try_coalesce(sk, tp->ooo_last_skb,","off":false,"k":"a","refs":[],"state":null},{"n":5495,"t":"                 skb, &fragstolen)) {","off":false},{"n":5496,"t":"coalesce_done:","off":false},{"n":5497,"t":"        /* For non sack flows, do not grow window to force DUPACK","off":false},{"n":5498,"t":"         * and trigger fast retransmit.","off":false},{"n":5499,"t":"         */","off":false},{"n":5500,"t":"        if (tcp_is_sack(tp))","off":false},{"n":5501,"t":"            tcp_grow_window(sk, skb, true);","off":false},{"n":5502,"t":"        kfree_skb_partial(skb, fragstolen);","off":false},{"n":5503,"t":"        skb = NULL;","off":false},{"n":5504,"t":"        goto add_sack;","off":false},{"n":5505,"t":"    }","off":false},{"n":5506,"t":"    /* Can avoid an rbtree lookup if we are adding skb after ooo_last_skb */","off":false},{"n":5507,"t":"    if (!before(seq, TCP_SKB_CB(tp->ooo_last_skb)->end_seq)) {","off":false,"k":"b","refs":[],"state":null},{"n":5508,"t":"        parent = &tp->ooo_last_skb->rbnode;","off":false},{"n":5509,"t":"        p = &parent->rb_right;","off":false},{"n":5510,"t":"        goto insert;","off":false}],"focus":{"a":5494,"b":5507},"note":null},{"type":"p","html":"併得進最後一個就併；接在它後面就直接掛右子節點。兩者都不用走樹。走樹的那段再處理重疊：被完全蓋住的丟掉並記 D-SACK，新的蓋住舊的就替換。插完後把涵蓋的範圍記進 SACK block，隨下一個 ACK 告訴對端「這些我有了，只缺前面」。"},{"type":"p","html":"缺口補上時，\u003ccode>tcp_data_queue()\u003c/code> 呼叫 \u003ccode>tcp_ofo_queue()\u003c/code>，從最小的序號開始搬："},{"type":"code","file":"net/ipv4/tcp_input.c","abs":"/Volumes/LinuxSrc/linux/net/ipv4/tcp_input.c","title":"tcp_ofo_queue()（節錄）","start":5355,"end":5403,"lines":[{"n":5363,"t":"    p = rb_first(&tp->out_of_order_queue);","off":false},{"n":5364,"t":"    while (p) {","off":false},{"n":5365,"t":"        skb = rb_to_skb(p);","off":false},{"n":5366,"t":"        if (after(TCP_SKB_CB(skb)->seq, tp->rcv_nxt))","off":false,"k":"stop","refs":[],"state":null},{"n":5367,"t":"            break;","off":false},{"n":5368,"t":"","off":false},{"n":5369,"t":"        if (before(TCP_SKB_CB(skb)->seq, dsack_high)) {","off":false},{"n":5370,"t":"            __u32 dsack = dsack_high;","off":false},{"n":5371,"t":"","off":false},{"n":5372,"t":"            if (before(TCP_SKB_CB(skb)->end_seq, dsack_high))","off":false},{"n":5373,"t":"                dsack = TCP_SKB_CB(skb)->end_seq;","off":false},{"n":5374,"t":"            tcp_dsack_extend(sk, TCP_SKB_CB(skb)->seq, dsack);","off":false},{"n":5375,"t":"        }","off":false},{"n":5376,"t":"        p = rb_next(p);","off":false},{"n":5377,"t":"        rb_erase(&skb->rbnode, &tp->out_of_order_queue);","off":false,"k":"er","refs":[],"state":null},{"n":5378,"t":"","off":false},{"n":5379,"t":"        if (unlikely(!after(TCP_SKB_CB(skb)->end_seq, tp->rcv_nxt))) {","off":false},{"n":5380,"t":"            tcp_drop_reason(sk, skb, SKB_DROP_REASON_TCP_OFO_DROP);","off":false},{"n":5381,"t":"            continue;","off":false},{"n":5382,"t":"        }","off":false},{"n":5383,"t":"","off":false},{"n":5384,"t":"        bpf_tcp_ops_call_flag(enqueue_rcvq, RCVQ, sk, skb);","off":false},{"n":5385,"t":"","off":false},{"n":5386,"t":"        tail = skb_peek_tail(&sk->sk_receive_queue);","off":false},{"n":5387,"t":"        eaten = tail && tcp_try_coalesce(sk, tail, skb, &fragstolen);","off":false},{"n":5388,"t":"        tcp_rcv_nxt_update(tp, TCP_SKB_CB(skb)->end_seq);","off":false,"k":"nxt","refs":[],"state":null}],"focus":{"stop":5366,"er":5377,"nxt":5388},"note":null},{"type":"fig","fig":{"type":"memory","id":"ofo","title":"缺口補上前後","states":[{"name":"有缺口","regions":[{"id":"o-rq","label":"receive queue","w":4,"cls":"data"},{"id":"o-hole","label":"缺","sub":"還沒到","w":2,"cls":"bad"},{"id":"o-ofo","label":"ofo rbtree","sub":"已 SACK","w":5,"cls":"meta"}],"ptrs":[{"id":"o-nxt","label":"rcv_nxt","at":"o-hole"}],"spans":[]},{"name":"補上了","regions":[{"id":"o-rq","label":"receive queue","w":4,"cls":"data"},{"id":"o-hole","label":"剛到","w":2,"cls":"hot"},{"id":"o-ofo","label":"搬進 receive queue","w":5,"cls":"data"}],"ptrs":[{"id":"o-nxt","label":"rcv_nxt","at":"o-ofo:end"}],"spans":[]}]}},{"type":"aside","kind":"deep","html":"\u003cp>ofo queue 裡的資料\u003cb>已經用 SACK 告訴對端收到了，但沒有累積 ACK\u003c/b>。記憶體不夠時 kernel 仍可能把它丟掉（回 6）。所以送端不能因為收到 SACK 就釋放資料，要等累積 ACK。\u003c/p>\u003cp>觀察：\u003ccode>TCPOFOQueue\u003c/code>、\u003ccode>TCPOFOMerge\u003c/code>、\u003ccode>TCPOFODrop\u003c/code>、\u003ccode>OfoPruned\u003c/code>。\u003c/p>","limit":null,"title":null},{"type":"conclude","html":"\u003cb>手法：依最常見的到達模式加一個指標快取，把 O(log n) 的插入變成 O(1)。\u003c/b>","proof":"lab 在 20 ms 延遲、25% 重排時，一次傳輸的 \u003ccode>TCPOFOQueue\u003c/code> 是 494（另兩次 514、526）。"}]},{"title":"讓 ACK 不太多也不太少","goal":"對端要 ACK 才能往前送；但每個封包回一個 ACK 太浪費。","problem":"ACK 立刻送，往返快、丟包偵測快。延後送，可以合併，或搭回程資料的便車。兩個目標互斥，要看當下的狀況選。","lead":null,"blocks":[{"type":"code","file":"net/ipv4/tcp_input.c","abs":"/Volumes/LinuxSrc/linux/net/ipv4/tcp_input.c","title":"__tcp_ack_snd_check()（節錄）","start":6218,"end":6293,"lines":[{"n":6226,"t":"    if (((tp->rcv_nxt - tp->rcv_wup) > inet_csk(sk)->icsk_ack.rcv_mss &&","off":false,"k":"two","refs":[],"state":null},{"n":6227,"t":"         /* ... and right edge of window advances far enough.","off":false},{"n":6228,"t":"          * (tcp_recvmsg() will send ACK otherwise).","off":false},{"n":6229,"t":"          * If application uses SO_RCVLOWAT, we want send ack now if","off":false},{"n":6230,"t":"          * we have not received enough bytes to satisfy the condition.","off":false},{"n":6231,"t":"          */","off":false},{"n":6232,"t":"        (tp->rcv_nxt - tp->copied_seq \u003c sk->sk_rcvlowat ||","off":false},{"n":6233,"t":"         __tcp_select_window(sk) >= tp->rcv_wnd)) ||","off":false},{"n":6234,"t":"        /* We ACK each frame or... */","off":false},{"n":6235,"t":"        tcp_in_quickack_mode(sk) ||","off":false,"k":"q","refs":[],"state":null},{"n":6236,"t":"        /* Protocol state mandates a one-time immediate ACK */","off":false},{"n":6237,"t":"        inet_csk(sk)->icsk_ack.pending & ICSK_ACK_NOW) {","off":false,"k":"now","refs":[],"state":null},{"n":6238,"t":"        /* If we are running from __release_sock() in user context,","off":false},{"n":6239,"t":"         * Defer the ack until tcp_release_cb().","off":false},{"n":6240,"t":"         */","off":false},{"n":6241,"t":"        if (sock_owned_by_user_nocheck(sk) &&","off":false},{"n":6242,"t":"            READ_ONCE(net->ipv4.sysctl_tcp_backlog_ack_defer)) {","off":false},{"n":6243,"t":"            set_bit(TCP_ACK_DEFERRED, &sk->sk_tsq_flags);","off":false,"k":"def","refs":[],"state":null},{"n":6244,"t":"            return;","off":false},{"n":6245,"t":"        }","off":false},{"n":6246,"t":"send_now:","off":false},{"n":6247,"t":"        tcp_send_ack(sk);","off":false},{"n":6248,"t":"        return;","off":false},{"n":6249,"t":"    }","off":false},{"n":6250,"t":"","off":false},{"n":6251,"t":"    if (!ofo_possible || RB_EMPTY_ROOT(&tp->out_of_order_queue)) {","off":false},{"n":6252,"t":"        tcp_send_delayed_ack(sk);","off":false,"k":"del","refs":[],"state":null}],"focus":{"two":6226,"q":6235,"now":6237,"def":6243,"del":6252},"note":null},{"type":"fig","fig":{"type":"table","id":"ack","title":"這次要怎麼 ACK","cols":["情況","行為"],"rows":[{"cells":["超過一個 MSS 沒確認（且視窗條件成立）、quickack 模式、必須立刻（例如缺口剛補完）","立刻送；處理 backlog 中則延到 \u003ccode>release_sock()\u003c/code>（亂序時的重複 ACK 不延）"]},{"cells":["沒有亂序資料的其他情況","排 delayed ACK"]},{"cells":["有亂序資料、有 SACK","前幾個重複 ACK 立刻送，之後用 hrtimer 壓縮"]},{"cells":["有亂序資料、沒有 SACK","立刻送"]}]}},{"type":"p","html":"亂序時立刻送重複 ACK 是刻意的：送端靠它偵測丟包。SACK 已經帶了完整資訊，之後的就可以壓縮。"},{"type":"aside","kind":"deep","html":"\u003cp>quickack 模式在連線剛開始、或偵測到對端重傳時開啟（\u003ccode>tcp_enter_quickack_mode()\u003c/code>），讓慢啟動的對端拿到較多 ACK。delayed ACK 的計時器碰到 socket 被持有時，走回 2 的 \u003ccode>DELACK_TIMER_DEFERRED\u003c/code>。\u003c/p>","limit":null,"title":null},{"type":"conclude","html":"\u003cb>手法：預設延後、遇到「對端正在等資訊」的訊號就立刻。\u003c/b>","proof":"回 2 的量測抓到一個延到 \u003ccode>tcp_release_cb\u003c/code> 才送的 ACK。","cite":[{"file":"net/ipv4/tcp_input.c","abs":"/Volumes/LinuxSrc/linux/net/ipv4/tcp_input.c","has":"tp->compressed_ack >= READ_ONCE(net->ipv4.sysctl_tcp_comp_sack_nr))","line":6257,"approx":null}]}]},{"title":"讓讀走的資料換回接收空間","goal":"\u003ccode>recv()\u003c/code> 依序複製 bytes、釋放 skb，必要時告訴對端視窗變大了。","problem":"讀的一方和收封包的一方同時碰 receive queue。讀的一方還要處理：不夠讀時睡覺、睡的時候封包怎麼進來、讀完後對端不知道有空位。","lead":null,"blocks":[{"type":"p","html":"\u003ccode>tcp_recvmsg()\u003c/code> 只做 \u003ccode>lock_sock()\u003c/code>、呼叫 \u003ccode>tcp_recvmsg_locked()\u003c/code>、\u003ccode>release_sock()\u003c/code>。所以\u003cb>整個複製迴圈期間 \u003ccode>owned = 1\u003c/code>\u003c/b>，softirq 新收的封包都在 backlog。佇列裡沒東西時："},{"type":"code","file":"net/ipv4/tcp.c","abs":"/Volumes/LinuxSrc/linux/net/ipv4/tcp.c","title":"tcp_recvmsg_locked()（節錄）","start":2677,"end":2949,"lines":[{"n":2810,"t":"        if (copied >= target) {","off":false},{"n":2811,"t":"            /* Do not sleep, just process backlog. */","off":false},{"n":2812,"t":"            __sk_flush_backlog(sk);","off":false,"k":"fl","refs":[],"state":null},{"n":2813,"t":"        } else {","off":false},{"n":2814,"t":"            tcp_cleanup_rbuf(sk, copied);","off":false,"k":"cl","refs":[],"state":null},{"n":2815,"t":"            err = sk_wait_data(sk, &timeo, last);","off":false,"k":"wt","refs":[],"state":null}],"focus":{"fl":2812,"cl":2814,"wt":2815},"note":null},{"type":"p","html":"已經讀到 \u003ccode>target\u003c/code> 就只清 backlog、不睡。還不夠才睡。睡之前先 \u003ccode>tcp_cleanup_rbuf()\u003c/code>，因為自己要等對端送資料，得先讓對端知道有空位。\u003ccode>target\u003c/code> 來自 \u003ccode>SO_RCVLOWAT\u003c/code> 或 \u003ccode>MSG_WAITALL\u003c/code>。"},{"type":"code","file":"net/ipv4/tcp.c","abs":"/Volumes/LinuxSrc/linux/net/ipv4/tcp.c","title":"__tcp_cleanup_rbuf()（節錄）","start":1575,"end":1625,"lines":[{"n":1605,"t":"    if (copied > 0 && !time_to_ack && !(sk->sk_shutdown & RCV_SHUTDOWN)) {","off":false},{"n":1606,"t":"        __u32 rcv_window_now = tcp_receive_window(tp);","off":false},{"n":1607,"t":"","off":false},{"n":1608,"t":"        /* Optimize, __tcp_select_window() is not cheap. */","off":false},{"n":1609,"t":"        if (2*rcv_window_now \u003c= tp->window_clamp) {","off":false,"k":"half","refs":[],"state":null},{"n":1610,"t":"            __u32 new_window = __tcp_select_window(sk);","off":false},{"n":1611,"t":"","off":false},{"n":1612,"t":"            /* Send ACK now, if this read freed lots of space","off":false},{"n":1613,"t":"             * in our buffer. Certainly, new_window is new window.","off":false},{"n":1614,"t":"             * We can advertise it now, if it is not less than current one.","off":false},{"n":1615,"t":"             * \"Lots\" means \"at least twice\" here.","off":false},{"n":1616,"t":"             */","off":false},{"n":1617,"t":"            if (new_window && new_window >= 2 * rcv_window_now)","off":false,"k":"dbl","refs":[],"state":null},{"n":1618,"t":"                time_to_ack = true;","off":false},{"n":1619,"t":"        }","off":false},{"n":1620,"t":"    }","off":false},{"n":1621,"t":"    if (time_to_ack) {","off":false},{"n":1622,"t":"        tcp_mstamp_refresh(tp);","off":false},{"n":1623,"t":"        tcp_send_ack(sk);","off":false}],"focus":{"half":1609,"dbl":1617},"note":null},{"type":"p","html":"不是每次讀完都送 window update。新視窗至少是舊的兩倍才值得多送一個 ACK。這避免一次讀幾個 bytes、就回一個小視窗的浪費。"},{"type":"fig","fig":{"type":"chain","id":"rc","items":[{"id":"c1","fn":"tcp_recvmsg()","depth":0,"note":"lock_sock / release_sock"},{"id":"c2","fn":"tcp_recvmsg_locked()","depth":1,"cls":"hot"},{"id":"c3","fn":"skb_copy_datagram_msg()","depth":2,"note":"複製到 user，可能 page fault"},{"id":"c4","fn":"tcp_rcv_space_adjust()","depth":2,"note":"自動調大接收緩衝"},{"id":"c5","fn":"tcp_cleanup_rbuf()","depth":2,"note":"ACK / window update"}]}},{"type":"aside","kind":"deep","html":"\u003cp>\u003ccode>tcp_rcv_space_adjust()\u003c/code> 看 app 在一個 RTT 內讀走多少，需要時調大 \u003ccode>sk_rcvbuf\u003c/code>，上限是 \u003ccode>tcp_rmem[2]\u003c/code>。自己用 \u003ccode>SO_RCVBUF\u003c/code> 設過大小的 socket 不再自動調。\u003c/p>","limit":null,"title":null},{"type":"conclude","html":"\u003cb>手法：讀的一方持有整個 socket，簡單；長操作中主動清 backlog、睡前先回報，避免自己卡住自己。\u003c/b>","proof":"回 2 的量測有時看到 \u003ccode>tcp_recvmsg_locked → __sk_flush_backlog\u003c/code>；有時延後的工作改在 \u003ccode>release_sock()\u003c/code> 尾端做，看時序。","cite":[{"file":"net/ipv4/tcp.c","abs":"/Volumes/LinuxSrc/linux/net/ipv4/tcp.c","has":"target = sock_rcvlowat(sk, flags & MSG_WAITALL, len);","line":2728,"approx":null}]}]}],"minutes":12,"prev":{"n":2,"title":"softirq 不能睡，使用者不能被打斷","href":"02-socket-lock.html","ready":true},"nextCh":{"n":4,"title":"write() 之後，誰決定封包能不能走","href":"04-transmit-path.html","ready":true},"toc":[{"n":1,"title":"一個 fd 和一個封包怎麼找到同一條連線","href":"01-socket-and-lookup.html"},{"n":2,"title":"softirq 不能睡，使用者不能被打斷","href":"02-socket-lock.html"},{"n":3,"title":"從 segment 到 read()","href":"03-receive-path.html"},{"n":4,"title":"write() 之後，誰決定封包能不能走","href":"04-transmit-path.html"},{"n":5,"title":"擁塞控制是一張可抽換的函式表","href":"05-congestion-control.html"},{"n":6,"title":"十萬條連線搶同一塊記憶體","href":"06-memory-pressure.html"}],"meta":{"branch":"HEAD","commit":"87b69755cfd3","sha":"87b69755cfd30f028f8f8822a7f1ea88036f7d88","dirty":[],"generated":"2026-12-25 09:48","config":{"path":"/Users/robert/Desktop/linux-tutor/builds/b3/.config","hash":"11bfbc94145caa1a"},"files":["net/ipv4/tcp_input.c","include/net/tcp.h","net/ipv4/tcp.c"],"variant":"Linux 7.4（87b69755cfd3），arm64，build B3（CONFIG_MEMCG=y、CONFIG_TCP_CONG_BBR=y、HZ=250），QEMU -smp 2","root":"/Volumes/LinuxSrc/linux"}};
+const D = {"v":1,"kind":"chapter","nav":{"prev":{"title":"Ch18 網路收發路徑","href":"../18-net-path/index.html"},"next":{"title":"Ch20 XDP 與 AF_XDP","href":"../20-xdp/index.html"},"viz":[{"title":"TCP 收送：誰持有資料","href":"../../codeviz/19-tcp-socket/intro.html"},{"title":"一段資料從 write() 到 recv()","href":"../../codeviz/19-tcp-socket/overview.html"},{"title":"應用正在 recv()，新資料到了","href":"../../codeviz/19-tcp-socket/backlog.html"}]},"lab":null,"series":{"title":"Ch19 TCP/IP 與 socket","subtitle":"softirq 和使用者 thread 一起改同一條連線，網路與記憶體又一直變","count":6},"n":3,"title":"從 segment 到 read()","predict":{"q":"大量下載時，幾乎每個封包都剛好是下一個該收的。課本的接收端要檢查十幾件事。怎麼讓「一切正常」的封包只花很少的指令？","a":"先把下一個封包標頭應該長什麼樣算好，存成一個 32 bit 的值。新封包只要比對這個值和序號，符合就走捷徑。"},"goal":"讓收到的 bytes 依序到達 user space，亂序和重複的也處理掉。","done":"你能說出快速路徑省掉哪些檢查、什麼情況會掉出去、亂序的資料放在哪裡、ACK 什麼時候送。","question":null,"recall":"上回說到：segment 找到 socket 之後，socket 沒人持有就直接進 \u003ccode>tcp_v4_do_rcv()\u003c/code>，有人持有就先進 backlog、稍後處理。兩條路最後都呼叫同一批函式，而且都在「只有自己能改這個 socket」的前提下。","next":"資料收得進來了。下一回反過來：\u003ccode>write()\u003c/code> 之後，哪幾道關卡決定一個封包現在能不能走。","verify":"\u003cp>跑 \u003ccode>verify/run.sh ch19-rxtx-b3\u003c/code> 的接收部分：\u003c/p>\u003cpre>ch19 rcv_established len=16416 pred_set=1 seq_is_rcv_nxt=1 rx_dst_cached=1\nch19 rcv_established truesize_gt_forward_alloc=1 forward_alloc=0\nch19 tcp_queue_rcv bt tcp_queue_rcv &lt;- tcp_data_queue &lt;- tcp_rcv_established\u003c/pre>\u003cp>計數器看整體：\u003ccode>apps/ch19-lab/lab.sh\u003c/code> 一次無 netem 的傳輸是 \u003ccode>TCPHPHits=2342 TCPBacklogCoalesce=2159\u003c/code>；25% 重排時是 \u003ccode>TCPOFOQueue=494 RetransSegs=337\u003c/code>。重排讓送端誤判丟包，重傳很多。\u003c/p>","verifyFig":null,"sections":[{"title":"讓「下一個該到的封包」只做一次比對","goal":"連線順利時，大部分封包只走很短的一段程式。","problem":"接收端要檢查旗標、序號、視窗、timestamp、ACK、亂序、緊急資料。大量傳輸時，絕大多數封包的答案都一樣：「是下一個、沒有意外」。每個封包都跑完整套檢查太浪費。","lead":null,"blocks":[{"type":"p","html":"\u003ccode>ESTABLISHED\u003c/code> 狀態的封包進 \u003ccode>tcp_rcv_established()\u003c/code>。它先做 \u003cb>header prediction\u003c/b>：kernel 事先把「下一個正常封包的 header 第 4 個 32-bit word」算好，存在 \u003ccode>tp-&gt;pred_flags\u003c/code>。這個 word 包含 header 長度、flag 和視窗值。"},{"type":"code","file":"net/ipv4/tcp_input.c","abs":"/Volumes/LinuxSrc/linux/net/ipv4/tcp_input.c","title":"tcp_rcv_established()（節錄：三個條件）","start":6607,"end":6810,"lines":[{"n":6647,"t":"    if ((tcp_flag_word(th) & TCP_HP_BITS) == tp->pred_flags &&","off":false,"k":"w","refs":["pred-wd"],"state":null},{"n":6648,"t":"        TCP_SKB_CB(skb)->seq == tp->rcv_nxt &&","off":false,"k":"s","refs":["pred-p3"],"state":null},{"n":6649,"t":"        between(TCP_SKB_CB(skb)->ack_seq, tp->snd_una, tp->snd_nxt)) {","off":false,"k":"a","refs":["pred-p4"],"state":null},{"n":6650,"t":"        int tcp_header_len = tp->tcp_header_len;","off":false},{"n":6651,"t":"        s32 delta = 0;","off":false},{"n":6652,"t":"        int flag = 0;","off":false}],"focus":{"w":6647,"s":6648,"a":6649},"note":null},{"type":"p","html":"三個比對：\u003cspan data-ref=\"pred-wd\">header 長相\u003c/span>、\u003cspan data-ref=\"pred-p3\">序號剛好是 \u003ccode>rcv_nxt\u003c/code>\u003c/span>、\u003cspan data-ref=\"pred-p4\">ACK 落在送出中的範圍\u003c/span>。全部成立就走快速路徑。之後仍要檢查 timestamp、checksum、是否超出接收視窗，以及這個 skb 的記憶體夠不夠。checksum 不對就丟掉封包，其他任何一項不過就跳回慢速路徑。"},{"type":"p","html":"下圖把三種封包和期待的值並排。看外框裡的三格：它們在同一個 word 裡，只比一次。"},{"type":"fig","fig":{"type":"tree","id":"pred","title":"三件事疊成一個值，一次比完","alt":"標頭長度、旗標、視窗合成一個 32 位元值，和預先算好的 pred_flags 比一次，再比序號和 ACK。多了 FIN 或序號跳號就走慢速路徑。pred_flags 是 0 時一定比不中","width":390,"height":400,"legend":"數字是舉例。PSH 旗標和保留位元不比。只畫 if 的三個條件，之後的檢查在上面的正文。","items":{"wd":{"shape":"box","x":183,"y":62,"w":184,"h":96},"hw":{"shape":"text","x":183,"y":28,"label":"pred_flags，32 位元","size":14,"tone":"accent"},"h0":{"shape":"text","x":122,"y":52,"label":"標頭長","size":13},"h1":{"shape":"text","x":184,"y":52,"label":"旗標","size":13},"h2":{"shape":"text","x":244,"y":52,"label":"視窗","size":13},"h3":{"shape":"text","x":306,"y":52,"label":"序號","size":13},"h4":{"shape":"text","x":361,"y":52,"label":"ACK 號","size":13},"np":{"shape":"text","x":4,"y":84,"label":"期待的值","size":13,"anchor":"start"},"p0":{"shape":"box","x":122,"y":84,"w":54,"h":34,"label":"32","tone":"accent"},"p1":{"shape":"box","x":184,"y":84,"w":58,"h":34,"label":"ACK","tone":"accent"},"p2":{"shape":"box","x":244,"y":84,"w":52,"h":34,"label":"501","tone":"accent"},"p3":{"shape":"box","x":306,"y":84,"w":52,"h":34,"label":"1000","tone":"accent"},"p4":{"shape":"box","x":361,"y":84,"w":48,"h":34,"label":"範圍","tone":"accent"},"na":{"shape":"text","x":4,"y":144,"label":"正常","size":13,"anchor":"start"},"a0":{"shape":"box","x":122,"y":144,"w":54,"h":34,"label":"32","tone":"plain"},"a1":{"shape":"box","x":184,"y":144,"w":58,"h":34,"label":"ACK","tone":"plain"},"a2":{"shape":"box","x":244,"y":144,"w":52,"h":34,"label":"501","tone":"plain"},"a3":{"shape":"box","x":306,"y":144,"w":52,"h":34,"label":"1000","tone":"plain"},"a4":{"shape":"box","x":361,"y":144,"w":48,"h":34,"label":"內","tone":"plain"},"ra":{"shape":"text","x":4,"y":178,"label":"全中：走快速路徑","size":14,"anchor":"start","tone":"ok"},"nb":{"shape":"text","x":4,"y":214,"label":"結束連線","size":13,"anchor":"start"},"b0":{"shape":"box","x":122,"y":214,"w":54,"h":34,"label":"32","tone":"plain"},"b1":{"shape":"box","x":184,"y":214,"w":58,"h":34,"label":"＋FIN","tone":"warn"},"b2":{"shape":"box","x":244,"y":214,"w":52,"h":34,"label":"501","tone":"plain"},"b3":{"shape":"box","x":306,"y":214,"w":52,"h":34,"label":"1000","tone":"plain"},"b4":{"shape":"box","x":361,"y":214,"w":48,"h":34,"label":"內","tone":"plain"},"rb":{"shape":"text","x":4,"y":248,"label":"旗標不同：走慢速路徑","size":14,"anchor":"start","tone":"warn"},"nc":{"shape":"text","x":4,"y":284,"label":"前面掉一個","size":13,"anchor":"start"},"c0":{"shape":"box","x":122,"y":284,"w":54,"h":34,"label":"32","tone":"plain"},"c1":{"shape":"box","x":184,"y":284,"w":58,"h":34,"label":"ACK","tone":"plain"},"c2":{"shape":"box","x":244,"y":284,"w":52,"h":34,"label":"501","tone":"plain"},"c3":{"shape":"box","x":306,"y":284,"w":52,"h":34,"label":"2448","tone":"warn"},"c4":{"shape":"box","x":361,"y":284,"w":48,"h":34,"label":"內","tone":"plain"},"rc":{"shape":"text","x":4,"y":318,"label":"序號不是 rcv_nxt：走慢速路徑","size":14,"anchor":"start","tone":"warn"},"x1":{"shape":"text","x":4,"y":356,"label":"例如有亂序資料或接收視窗是 0：pred_flags 設成 0。","size":14,"anchor":"start"},"x2":{"shape":"text","x":4,"y":382,"label":"沒有封包會是 0，所以全部走慢速路徑。","size":14,"anchor":"start"}},"edges":{},"hot":["b1","c3"]}},{"type":"p","html":"header 長度、flag、視窗只要有一個和預期不同，這一次比對就不中，不用分開檢查。"},{"type":"p","html":"什麼時候把快速路徑打開？只有「現在沒有任何需要特別處理的事」的時候："},{"type":"code","file":"include/net/tcp.h","abs":"/Volumes/LinuxSrc/linux/include/net/tcp.h","title":"static inline void tcp_fast_path_check(struct sock *sk)","start":2039,"end":2048,"lines":[{"n":2039,"t":"static inline void tcp_fast_path_check(struct sock *sk)","off":false},{"n":2040,"t":"{","off":false},{"n":2041,"t":"    struct tcp_sock *tp = tcp_sk(sk);","off":false},{"n":2042,"t":"","off":false},{"n":2043,"t":"    if (RB_EMPTY_ROOT(&tp->out_of_order_queue) &&","off":false,"k":"o","refs":[],"state":null},{"n":2044,"t":"        tp->rcv_wnd &&","off":false,"k":"w","refs":[],"state":null},{"n":2045,"t":"        atomic_read(&sk->sk_rmem_alloc) \u003c sk->sk_rcvbuf &&","off":false,"k":"m","refs":[],"state":null},{"n":2046,"t":"        !tp->urg_data)","off":false,"k":"u","refs":[],"state":null},{"n":2047,"t":"        tcp_fast_path_on(tp);","off":false},{"n":2048,"t":"}","off":false}],"focus":{"o":2043,"w":2044,"m":2045,"u":2046},"note":null},{"type":"p","html":"有亂序資料、接收視窗是 0、有 urgent data 時，\u003ccode>pred_flags\u003c/code> 會被設成 0，之後每個封包都走慢速路徑。要這三項都解除，而且接收緩衝沒滿，才會重新打開。\u003cb>異常狀態只要在「設定 pred_flags」這一個地方處理\u003c/b>，快速路徑不用一一檢查。"},{"type":"aside","kind":"deep","html":"\u003cp>\u003ccode>pred_flags\u003c/code> 為 0 時一定比不中，因為每個 TCP segment 的那個 word 至少有 header 長度，不會是 0。pure ACK 也走快速路徑：呼叫 \u003ccode>tcp_ack()\u003c/code>、釋放 skb、看看能不能多送。\u003c/p>\u003cp>視窗值寫在 \u003ccode>pred_flags\u003c/code> 裡，所以對端通告的視窗一變，那個封包就走慢速路徑一次。\u003c/p>","limit":null,"title":null},{"type":"conclude","html":"\u003cb>手法：把多個條件預先編碼成一個可比較的值，讓熱路徑用一次比較排除所有異常。\u003c/b>","proof":"GDB 停在第一個進 \u003ccode>tcp_rcv_established\u003c/code> 的資料段：\u003ccode>pred_flags != 0\u003c/code>，\u003ccode>seq == rcv_nxt\u003c/code>，\u003ccode>len=16416\u003c/code>。lab 的無 netem 傳輸，\u003ccode>TCPHPHits\u003c/code> 是上千次。"}]},{"title":"讓依序的資料排進佇列就好","goal":"依序到達的資料掛到 receive queue 尾端，喚醒在等的 thread。","problem":"receive queue 裡每個 skb 有自己的管理開銷。對端送很多小 segment 時，開銷可能比資料本身大。","lead":null,"blocks":[{"type":"code","file":"net/ipv4/tcp_input.c","abs":"/Volumes/LinuxSrc/linux/net/ipv4/tcp_input.c","title":"static int __must_check tcp_queue_rcv(struct sock *sk, struct sk_buff *skb, …)","start":5604,"end":5623,"lines":[{"n":5604,"t":"static int __must_check tcp_queue_rcv(struct sock *sk, struct sk_buff *skb,","off":false},{"n":5605,"t":"                      bool *fragstolen)","off":false},{"n":5606,"t":"{","off":false},{"n":5607,"t":"    int rmem = atomic_read(&sk->sk_rmem_alloc);","off":false},{"n":5608,"t":"    struct sk_buff *tail = skb_peek_tail(&sk->sk_receive_queue);","off":false},{"n":5609,"t":"    int eaten;","off":false},{"n":5610,"t":"","off":false},{"n":5611,"t":"    bpf_tcp_ops_call_flag(enqueue_rcvq, RCVQ, sk, skb);","off":false},{"n":5612,"t":"","off":false},{"n":5613,"t":"    eaten = (tail &&","off":false},{"n":5614,"t":"         tcp_try_coalesce(sk, tail,","off":false,"k":"co","refs":[],"state":null},{"n":5615,"t":"                  skb, fragstolen)) ? 1 : 0;","off":false},{"n":5616,"t":"    tcp_rcv_nxt_update(tcp_sk(sk), TCP_SKB_CB(skb)->end_seq);","off":false,"k":"nxt","refs":[],"state":null},{"n":5617,"t":"    if (!eaten) {","off":false},{"n":5618,"t":"        tcp_add_receive_queue(sk, skb);","off":false,"k":"add","refs":[],"state":null},{"n":5619,"t":"        skb_set_owner_r(skb, sk);","off":false,"k":"own","refs":[],"state":null},{"n":5620,"t":"    }","off":false},{"n":5621,"t":"    tcp_collapse_credit_add(sk, rmem);","off":false},{"n":5622,"t":"    return eaten;","off":false},{"n":5623,"t":"}","off":false}],"focus":{"co":5614,"nxt":5616,"add":5618,"own":5619},"note":null},{"type":"p","html":"先試著併進尾端那個 skb。併得進去（\u003ccode>eaten\u003c/code>）就不用多掛一個，呼叫端把空殼釋放。併不進去才掛上，並用 \u003ccode>skb_set_owner_r()\u003c/code> 把這塊記憶體記到這個 socket 的 \u003ccode>sk_rmem_alloc\u003c/code>。\u003ccode>rcv_nxt\u003c/code> 往前移，代表這些 bytes 可以被 ACK、也可以被讀了。"},{"type":"p","html":"下圖是同一段序號看兩次：上列看資料在哪裡，下列看 ACK 到哪裡。"},{"type":"fig","fig":{"type":"tree","id":"seq","title":"讀到哪、ACK 到哪，是兩件事","alt":"同一條序號軸分兩列。上列是 app 讀走了、receive queue、還可以收；下列是已經 ACK、還沒 ACK。copied_seq 和 rcv_wup 各自前進","width":390,"height":210,"legend":"右邊的序號比較大，寬度是示意，沒畫亂序的資料。rcv_wup 也可能在 copied_seq 左邊。rcv_wup + rcv_wnd 是上次 ACK 時通告的視窗右緣。","items":{"vc":{"shape":"vline","x":116,"y":94,"h":100},"vw":{"shape":"vline","x":182,"y":114,"h":140},"vn":{"shape":"vline","x":246,"y":94,"h":100},"ve":{"shape":"vline","x":384,"y":94,"h":100},"c":{"shape":"text","x":116,"y":34,"label":"copied_seq","size":13},"n":{"shape":"text","x":246,"y":34,"label":"rcv_nxt","size":13},"e":{"shape":"text","x":318,"y":14,"label":"rcv_wup + rcv_wnd","size":13},"w":{"shape":"text","x":182,"y":194,"label":"rcv_wup","size":13},"a1":{"shape":"bar","x":6,"y":68,"w":108,"h":28,"label":"app 讀走了","tone":"mute"},"a2":{"shape":"bar","x":118,"y":68,"w":126,"h":28,"label":"receive queue","tone":"accent"},"a3":{"shape":"bar","x":248,"y":68,"w":134,"h":28,"label":"還可以收","tone":"plain"},"b1":{"shape":"bar","x":6,"y":122,"w":174,"h":28,"label":"已經 ACK","tone":"ok"},"b2":{"shape":"bar","x":184,"y":122,"w":60,"h":28,"label":"還沒","tone":"warn"}},"edges":{},"hot":["a2","b2"]}},{"type":"p","html":"\u003ccode>copied_seq\u003c/code> 由讀的一方推進，\u003ccode>rcv_nxt\u003c/code> 由收封包推進，\u003ccode>rcv_wup\u003c/code> 在送出 ACK 時才跟上 \u003ccode>rcv_nxt\u003c/code>。所以 \u003ccode>rcv_nxt - rcv_wup\u003c/code> 是收了還沒 ACK 的量，第 4 節用它決定要不要馬上 ACK。"},{"type":"aside","kind":"deep","html":"\u003cp>收到資料後呼叫 \u003ccode>tcp_data_ready()\u003c/code>。它只在夠滿足 \u003ccode>SO_RCVLOWAT\u003c/code>、或緩衝快滿等情況才真的呼叫 \u003ccode>sk-&gt;sk_data_ready\u003c/code> 喚醒。\u003ccode>sk_data_ready\u003c/code> 是函式指標：epoll、BPF sockmap、kernel 內的使用者（NVMe/TCP 之類）都從這裡接手。\u003c/p>","limit":null,"title":null},{"type":"conclude","html":"\u003cb>手法：入列時就合併，把「每個封包一份開銷」攤成「每段連續資料一份」。\u003c/b>","proof":"GDB：第一個資料段三個條件都中，但 \u003ccode>sk_forward_alloc=0\u003c/code>、小於 skb 的 \u003ccode>truesize\u003c/code>，所以跳回慢速路徑，\u003ccode>tcp_queue_rcv\u003c/code> 是從 \u003ccode>tcp_data_queue ← tcp_rcv_established\u003c/code> 進來的。第一個封包要先去記帳（第 6 回）。","cite":[{"file":"net/ipv4/tcp_input.c","abs":"/Volumes/LinuxSrc/linux/net/ipv4/tcp_input.c","has":"if ((int)skb->truesize > sk->sk_forward_alloc)","line":6721,"approx":null}]}]},{"title":"讓亂序的資料先按序號排好","goal":"中間缺一段時，後面到的資料先存起來，缺口補上後一次接回去。","problem":"掉一個封包時，後面整個視窗的資料都會先到。丟掉它們要重傳一大堆。放進 receive queue 又會讓讀的人讀到有洞的資料。需要一個能依序號插入、查重疊的結構。","lead":null,"blocks":[{"type":"p","html":"亂序資料放進 \u003ccode>out_of_order_queue\u003c/code>，是一棵以序號排序的 rbtree。最常見的情況是一個接一個往後長，所以先看最後一個節點 \u003ccode>ooo_last_skb\u003c/code>："},{"type":"code","file":"net/ipv4/tcp_input.c","abs":"/Volumes/LinuxSrc/linux/net/ipv4/tcp_input.c","title":"tcp_data_queue_ofo()（節錄：快路）","start":5446,"end":5602,"lines":[{"n":5494,"t":"    if (tcp_ooo_try_coalesce(sk, tp->ooo_last_skb,","off":false,"k":"a","refs":[],"state":null},{"n":5495,"t":"                 skb, &fragstolen)) {","off":false},{"n":5496,"t":"coalesce_done:","off":false},{"n":5497,"t":"        /* For non sack flows, do not grow window to force DUPACK","off":false},{"n":5498,"t":"         * and trigger fast retransmit.","off":false},{"n":5499,"t":"         */","off":false},{"n":5500,"t":"        if (tcp_is_sack(tp))","off":false},{"n":5501,"t":"            tcp_grow_window(sk, skb, true);","off":false},{"n":5502,"t":"        kfree_skb_partial(skb, fragstolen);","off":false},{"n":5503,"t":"        skb = NULL;","off":false},{"n":5504,"t":"        goto add_sack;","off":false},{"n":5505,"t":"    }","off":false},{"n":5506,"t":"    /* Can avoid an rbtree lookup if we are adding skb after ooo_last_skb */","off":false},{"n":5507,"t":"    if (!before(seq, TCP_SKB_CB(tp->ooo_last_skb)->end_seq)) {","off":false,"k":"b","refs":[],"state":null},{"n":5508,"t":"        parent = &tp->ooo_last_skb->rbnode;","off":false},{"n":5509,"t":"        p = &parent->rb_right;","off":false},{"n":5510,"t":"        goto insert;","off":false}],"focus":{"a":5494,"b":5507},"note":null},{"type":"p","html":"併得進最後一個就併；接在它後面就直接掛右子節點。兩者都不用走樹。走樹的那段再處理重疊：被完全蓋住的丟掉並記 D-SACK，新的蓋住舊的就替換。插完後把涵蓋的範圍記進 SACK block，隨下一個 ACK 告訴對端「這些我有了，只缺前面」。"},{"type":"p","html":"缺口補上時，\u003ccode>tcp_data_queue()\u003c/code> 呼叫 \u003ccode>tcp_ofo_queue()\u003c/code>，從最小的序號開始搬："},{"type":"code","file":"net/ipv4/tcp_input.c","abs":"/Volumes/LinuxSrc/linux/net/ipv4/tcp_input.c","title":"tcp_ofo_queue()（節錄）","start":5355,"end":5403,"lines":[{"n":5363,"t":"    p = rb_first(&tp->out_of_order_queue);","off":false},{"n":5364,"t":"    while (p) {","off":false},{"n":5365,"t":"        skb = rb_to_skb(p);","off":false},{"n":5366,"t":"        if (after(TCP_SKB_CB(skb)->seq, tp->rcv_nxt))","off":false,"k":"stop","refs":[],"state":null},{"n":5367,"t":"            break;","off":false},{"n":5368,"t":"","off":false},{"n":5369,"t":"        if (before(TCP_SKB_CB(skb)->seq, dsack_high)) {","off":false},{"n":5370,"t":"            __u32 dsack = dsack_high;","off":false},{"n":5371,"t":"","off":false},{"n":5372,"t":"            if (before(TCP_SKB_CB(skb)->end_seq, dsack_high))","off":false},{"n":5373,"t":"                dsack = TCP_SKB_CB(skb)->end_seq;","off":false},{"n":5374,"t":"            tcp_dsack_extend(sk, TCP_SKB_CB(skb)->seq, dsack);","off":false},{"n":5375,"t":"        }","off":false},{"n":5376,"t":"        p = rb_next(p);","off":false},{"n":5377,"t":"        rb_erase(&skb->rbnode, &tp->out_of_order_queue);","off":false,"k":"er","refs":[],"state":null},{"n":5378,"t":"","off":false},{"n":5379,"t":"        if (unlikely(!after(TCP_SKB_CB(skb)->end_seq, tp->rcv_nxt))) {","off":false},{"n":5380,"t":"            tcp_drop_reason(sk, skb, SKB_DROP_REASON_TCP_OFO_DROP);","off":false},{"n":5381,"t":"            continue;","off":false},{"n":5382,"t":"        }","off":false},{"n":5383,"t":"","off":false},{"n":5384,"t":"        bpf_tcp_ops_call_flag(enqueue_rcvq, RCVQ, sk, skb);","off":false},{"n":5385,"t":"","off":false},{"n":5386,"t":"        tail = skb_peek_tail(&sk->sk_receive_queue);","off":false},{"n":5387,"t":"        eaten = tail && tcp_try_coalesce(sk, tail, skb, &fragstolen);","off":false},{"n":5388,"t":"        tcp_rcv_nxt_update(tp, TCP_SKB_CB(skb)->end_seq);","off":false,"k":"nxt","refs":[],"state":null}],"focus":{"stop":5366,"er":5377,"nxt":5388},"note":null},{"type":"p","html":"下圖有 2 和 5 兩個洞。看補上 2 之後，樹裡的資料接回去多少、在哪裡停。"},{"type":"fig","fig":{"type":"anim","id":"ofo","title":"補上一個洞，只接到下一個洞為止","alt":"動畫：1 已收好，3、4、6 先放進亂序樹。2 補上後，3、4 依序接回 receive queue；6 前面還缺 5，所以留在樹裡","width":390,"height":252,"legend":"一格是一個 segment，橫向是序號；相鄰的資料實際上可能併成一個 skb。程式碼只節錄補洞之後跑的 tcp_ofo_queue()，其他步驟沒有重點行。省略重疊、合併和 FIN 的處理。","code":{"cite":"net/ipv4/tcp_input.c","lines":["p = rb_first(&tp->out_of_order_queue);","while (p) {","  skb = rb_to_skb(p);","  if (after(…->seq, tp->rcv_nxt))","    break;","  p = rb_next(p);","  rb_erase(&skb->rbnode, …);","  tcp_rcv_nxt_update(tp, …->end_seq);","  if (!eaten)  /* 沒併進尾端 */","    tcp_add_receive_queue(sk, skb);","}"],"src":[null,null,null,"if (after(TCP_SKB_CB(skb)->seq, tp->rcv_nxt))",null,null,"rb_erase(&skb->rbnode, &tp->out_of_order_queue);","tcp_rcv_nxt_update(tp, TCP_SKB_CB(skb)->end_seq);","if (!eaten)",null,null],"abs":"/Volumes/LinuxSrc/linux/net/ipv4/tcp_input.c"},"items":{"x1":{"shape":"text","x":104,"y":14,"label":"1","size":13},"x2":{"shape":"text","x":154,"y":14,"label":"2","size":13},"x3":{"shape":"text","x":204,"y":14,"label":"3","size":13},"x4":{"shape":"text","x":254,"y":14,"label":"4","size":13},"x5":{"shape":"text","x":304,"y":14,"label":"5","size":13},"x6":{"shape":"text","x":354,"y":14,"label":"6","size":13},"f1":{"shape":"box","x":195,"y":56,"w":382,"h":56},"l1":{"shape":"text","x":8,"y":47,"label":"receive","size":13,"anchor":"start"},"l1b":{"shape":"text","x":8,"y":65,"label":"queue","size":13,"anchor":"start"},"f2":{"shape":"box","x":195,"y":146,"w":382,"h":56},"l2":{"shape":"text","x":8,"y":146,"label":"亂序樹","size":13,"anchor":"start"},"s1":{"shape":"box","x":104,"y":56,"w":44,"h":38,"label":"1","tone":"ok"},"s2":{"shape":"box","x":154,"y":56,"w":44,"h":38,"label":"2","tone":"ok"},"s3":{"shape":"box","x":204,"y":146,"w":44,"h":38,"label":"3","tone":"accent"},"s4":{"shape":"box","x":254,"y":146,"w":44,"h":38,"label":"4","tone":"accent"},"s6":{"shape":"box","x":354,"y":146,"w":44,"h":38,"label":"6","tone":"accent"},"nx":{"shape":"circle","x":154,"y":101,"r":7,"tone":"black"},"nl":{"shape":"text","x":172,"y":101,"label":"rcv_nxt","size":13,"anchor":"start"},"a":{"shape":"text","x":8,"y":202,"label":"最近回給對端：ACK 到 2 之前","size":14,"anchor":"start"},"k":{"shape":"text","x":8,"y":230,"label":"SACK：無","size":14,"anchor":"start"}},"edges":{},"hidden":["s2","s3","s4","s6"],"steps":[{"say":"1 已經收好，正在等 2。2 掉了，3 先到：放進亂序樹，rcv_nxt 不動，用 SACK 說「3 我有了」。","set":{"k":{"label":"SACK：3　"}},"show":["s3"],"hot":["s3","k"]},{"say":"4 到了，剛好接在樹裡最後一個的後面。看一眼最後一個就知道位置，不用走樹。","set":{"k":{"label":"SACK：3–4　"}},"show":["s4"],"hot":["s4","k"]},{"say":"5 也掉了，6 先到，同樣放進樹。現在有兩個洞：2 和 5。SACK 把最新到的排前面。","set":{"k":{"label":"SACK：6、3–4　"}},"show":["s6"],"hot":["s6","k"]},{"say":"2 補上了。它正是下一個該收的，直接排進 receive queue，rcv_nxt 到 3。","set":{"nx":{"x":204},"nl":{"x":222}},"show":["s2"],"hot":["s2","nx"]},{"say":"接著看樹裡序號最小的。3 接得上，搬進 receive queue，rcv_nxt 到 4。","line":9,"set":{"s3":{"y":56,"tone":"ok"},"nx":{"x":254},"nl":{"x":272}},"hot":["s3","nx"]},{"say":"再看一次最小的。4 也接得上，搬過去，rcv_nxt 到 5。","line":9,"set":{"s4":{"y":56,"tone":"ok"},"nx":{"x":304},"nl":{"x":322}},"hot":["s4","nx"]},{"say":"剩下 6，但 rcv_nxt 是 5。中間還有洞，迴圈停下來，6 留在樹裡。","line":4,"hot":["s6","nx"]},{"say":"回一個 ACK：5 之前都連續收到了，後面還有 6。對端看得出只缺 5。","set":{"a":{"label":"最近回給對端：ACK 到 5 之前"},"k":{"label":"SACK：6　"}},"hot":["a","k"]}]}},{"type":"p","html":"補上一個洞，只會接到下一個洞為止。ACK 說「連續收到哪裡」，SACK 說「後面還有哪些」，對端合起來看就知道缺哪一段。"},{"type":"aside","kind":"deep","html":"\u003cp>ofo queue 裡的資料\u003cb>已經用 SACK 告訴對端收到了，但沒有累積 ACK\u003c/b>。記憶體不夠時 kernel 仍可能把它丟掉（第 6 回）。所以送端不能因為收到 SACK 就釋放資料，要等累積 ACK。\u003c/p>\u003cp>觀察：\u003ccode>TCPOFOQueue\u003c/code>、\u003ccode>TCPOFOMerge\u003c/code>、\u003ccode>TCPOFODrop\u003c/code>、\u003ccode>OfoPruned\u003c/code>。\u003c/p>","limit":null,"title":null},{"type":"conclude","html":"\u003cb>手法：依最常見的到達模式加一個指標快取，把 O(log n) 的插入變成 O(1)。\u003c/b>","proof":"lab 在 20 ms 延遲、25% 重排時，一次傳輸的 \u003ccode>TCPOFOQueue\u003c/code> 是 494（另兩次 514、526）。"}]},{"title":"讓 ACK 不太多也不太少","goal":"對端要 ACK 才能往前送；但每個封包回一個 ACK 太浪費。","problem":"ACK 立刻送，往返快、丟包偵測快。延後送，可以合併，或搭回程資料的便車。兩個目標互斥，要看當下的狀況選。","lead":null,"blocks":[{"type":"code","file":"net/ipv4/tcp_input.c","abs":"/Volumes/LinuxSrc/linux/net/ipv4/tcp_input.c","title":"__tcp_ack_snd_check()（節錄）","start":6218,"end":6293,"lines":[{"n":6226,"t":"    if (((tp->rcv_nxt - tp->rcv_wup) > inet_csk(sk)->icsk_ack.rcv_mss &&","off":false,"k":"two","refs":[],"state":null},{"n":6227,"t":"         /* ... and right edge of window advances far enough.","off":false},{"n":6228,"t":"          * (tcp_recvmsg() will send ACK otherwise).","off":false},{"n":6229,"t":"          * If application uses SO_RCVLOWAT, we want send ack now if","off":false},{"n":6230,"t":"          * we have not received enough bytes to satisfy the condition.","off":false},{"n":6231,"t":"          */","off":false},{"n":6232,"t":"        (tp->rcv_nxt - tp->copied_seq \u003c sk->sk_rcvlowat ||","off":false},{"n":6233,"t":"         __tcp_select_window(sk) >= tp->rcv_wnd)) ||","off":false},{"n":6234,"t":"        /* We ACK each frame or... */","off":false},{"n":6235,"t":"        tcp_in_quickack_mode(sk) ||","off":false,"k":"q","refs":[],"state":null},{"n":6236,"t":"        /* Protocol state mandates a one-time immediate ACK */","off":false},{"n":6237,"t":"        inet_csk(sk)->icsk_ack.pending & ICSK_ACK_NOW) {","off":false,"k":"now","refs":[],"state":null},{"n":6238,"t":"        /* If we are running from __release_sock() in user context,","off":false},{"n":6239,"t":"         * Defer the ack until tcp_release_cb().","off":false},{"n":6240,"t":"         */","off":false},{"n":6241,"t":"        if (sock_owned_by_user_nocheck(sk) &&","off":false},{"n":6242,"t":"            READ_ONCE(net->ipv4.sysctl_tcp_backlog_ack_defer)) {","off":false},{"n":6243,"t":"            set_bit(TCP_ACK_DEFERRED, &sk->sk_tsq_flags);","off":false,"k":"def","refs":[],"state":null},{"n":6244,"t":"            return;","off":false},{"n":6245,"t":"        }","off":false},{"n":6246,"t":"send_now:","off":false},{"n":6247,"t":"        tcp_send_ack(sk);","off":false},{"n":6248,"t":"        return;","off":false},{"n":6249,"t":"    }","off":false},{"n":6250,"t":"","off":false},{"n":6251,"t":"    if (!ofo_possible || RB_EMPTY_ROOT(&tp->out_of_order_queue)) {","off":false},{"n":6252,"t":"        tcp_send_delayed_ack(sk);","off":false,"k":"del","refs":[],"state":null}],"focus":{"two":6226,"q":6235,"now":6237,"def":6243,"del":6252},"note":null},{"type":"fig","fig":{"type":"table","id":"ack","title":"這次要怎麼 ACK","cols":["情況","行為"],"rows":[{"cells":["超過一個 MSS 沒確認（且視窗條件成立）、quickack 模式、必須立刻（例如缺口剛補完）","立刻送；處理 backlog 中則延到 \u003ccode>release_sock()\u003c/code>（亂序時的重複 ACK 不延）"]},{"cells":["沒有亂序資料的其他情況","排 delayed ACK"]},{"cells":["有亂序資料、有 SACK","前幾個重複 ACK 立刻送，之後用 hrtimer 壓縮"]},{"cells":["有亂序資料、沒有 SACK","立刻送"]}]}},{"type":"p","html":"亂序時立刻送重複 ACK 是刻意的：送端靠它偵測丟包。SACK 已經帶了完整資訊，之後的就可以壓縮。"},{"type":"aside","kind":"deep","html":"\u003cp>quickack 模式在連線剛開始、或偵測到對端重傳時開啟（\u003ccode>tcp_enter_quickack_mode()\u003c/code>），讓慢啟動的對端拿到較多 ACK。delayed ACK 的計時器碰到 socket 被持有時，走第 2 回的 \u003ccode>DELACK_TIMER_DEFERRED\u003c/code>。\u003c/p>","limit":null,"title":null},{"type":"conclude","html":"\u003cb>手法：預設延後、遇到「對端正在等資訊」的訊號就立刻。\u003c/b>","proof":"第 2 回的量測抓到一個延到 \u003ccode>tcp_release_cb\u003c/code> 才送的 ACK。","cite":[{"file":"net/ipv4/tcp_input.c","abs":"/Volumes/LinuxSrc/linux/net/ipv4/tcp_input.c","has":"tp->compressed_ack >= READ_ONCE(net->ipv4.sysctl_tcp_comp_sack_nr))","line":6257,"approx":null}]}]},{"title":"讓讀走的資料換回接收空間","goal":"\u003ccode>recv()\u003c/code> 依序複製 bytes、釋放 skb，必要時告訴對端視窗變大了。","problem":"讀的一方和收封包的一方同時碰 receive queue。讀的一方還要處理：不夠讀時睡覺、睡的時候封包怎麼進來、讀完後對端不知道有空位。","lead":null,"blocks":[{"type":"p","html":"\u003ccode>tcp_recvmsg()\u003c/code> 只做 \u003ccode>lock_sock()\u003c/code>、呼叫 \u003ccode>tcp_recvmsg_locked()\u003c/code>、\u003ccode>release_sock()\u003c/code>。所以\u003cb>整個複製迴圈期間 \u003ccode>owned = 1\u003c/code>\u003c/b>，softirq 新收的封包都在 backlog。佇列裡沒東西時："},{"type":"code","file":"net/ipv4/tcp.c","abs":"/Volumes/LinuxSrc/linux/net/ipv4/tcp.c","title":"tcp_recvmsg_locked()（節錄）","start":2677,"end":2949,"lines":[{"n":2810,"t":"        if (copied >= target) {","off":false},{"n":2811,"t":"            /* Do not sleep, just process backlog. */","off":false},{"n":2812,"t":"            __sk_flush_backlog(sk);","off":false,"k":"fl","refs":[],"state":null},{"n":2813,"t":"        } else {","off":false},{"n":2814,"t":"            tcp_cleanup_rbuf(sk, copied);","off":false,"k":"cl","refs":[],"state":null},{"n":2815,"t":"            err = sk_wait_data(sk, &timeo, last);","off":false,"k":"wt","refs":[],"state":null}],"focus":{"fl":2812,"cl":2814,"wt":2815},"note":null},{"type":"p","html":"已經讀到 \u003ccode>target\u003c/code> 就只清 backlog、不睡。還不夠才睡。睡之前先 \u003ccode>tcp_cleanup_rbuf()\u003c/code>，因為自己要等對端送資料，得先讓對端知道有空位。\u003ccode>target\u003c/code> 來自 \u003ccode>SO_RCVLOWAT\u003c/code> 或 \u003ccode>MSG_WAITALL\u003c/code>。"},{"type":"code","file":"net/ipv4/tcp.c","abs":"/Volumes/LinuxSrc/linux/net/ipv4/tcp.c","title":"__tcp_cleanup_rbuf()（節錄）","start":1575,"end":1625,"lines":[{"n":1605,"t":"    if (copied > 0 && !time_to_ack && !(sk->sk_shutdown & RCV_SHUTDOWN)) {","off":false},{"n":1606,"t":"        __u32 rcv_window_now = tcp_receive_window(tp);","off":false},{"n":1607,"t":"","off":false},{"n":1608,"t":"        /* Optimize, __tcp_select_window() is not cheap. */","off":false},{"n":1609,"t":"        if (2*rcv_window_now \u003c= tp->window_clamp) {","off":false,"k":"half","refs":[],"state":null},{"n":1610,"t":"            __u32 new_window = __tcp_select_window(sk);","off":false},{"n":1611,"t":"","off":false},{"n":1612,"t":"            /* Send ACK now, if this read freed lots of space","off":false},{"n":1613,"t":"             * in our buffer. Certainly, new_window is new window.","off":false},{"n":1614,"t":"             * We can advertise it now, if it is not less than current one.","off":false},{"n":1615,"t":"             * \"Lots\" means \"at least twice\" here.","off":false},{"n":1616,"t":"             */","off":false},{"n":1617,"t":"            if (new_window && new_window >= 2 * rcv_window_now)","off":false,"k":"dbl","refs":[],"state":null},{"n":1618,"t":"                time_to_ack = true;","off":false},{"n":1619,"t":"        }","off":false},{"n":1620,"t":"    }","off":false},{"n":1621,"t":"    if (time_to_ack) {","off":false},{"n":1622,"t":"        tcp_mstamp_refresh(tp);","off":false},{"n":1623,"t":"        tcp_send_ack(sk);","off":false}],"focus":{"half":1609,"dbl":1617},"note":null},{"type":"p","html":"不是每次讀完都送 window update。新視窗至少是舊的兩倍才值得多送一個 ACK。這避免一次讀幾個 bytes、就回一個小視窗的浪費。"},{"type":"fig","fig":{"type":"chain","id":"rc","items":[{"id":"c1","fn":"tcp_recvmsg()","depth":0,"note":"lock_sock / release_sock"},{"id":"c2","fn":"tcp_recvmsg_locked()","depth":1,"cls":"hot"},{"id":"c3","fn":"skb_copy_datagram_msg()","depth":2,"note":"複製到 user，可能 page fault"},{"id":"c4","fn":"tcp_rcv_space_adjust()","depth":2,"note":"自動調大接收緩衝"},{"id":"c5","fn":"tcp_cleanup_rbuf()","depth":2,"note":"ACK / window update"}]}},{"type":"aside","kind":"deep","html":"\u003cp>\u003ccode>tcp_rcv_space_adjust()\u003c/code> 看 app 在一個 RTT 內讀走多少，需要時調大 \u003ccode>sk_rcvbuf\u003c/code>，上限是 \u003ccode>tcp_rmem[2]\u003c/code>。自己用 \u003ccode>SO_RCVBUF\u003c/code> 設過大小的 socket 不再自動調。\u003c/p>","limit":null,"title":null},{"type":"conclude","html":"\u003cb>手法：讀的一方持有整個 socket，簡單；長操作中主動清 backlog、睡前先回報，避免自己卡住自己。\u003c/b>","proof":"第 2 回的量測有時看到 \u003ccode>tcp_recvmsg_locked → __sk_flush_backlog\u003c/code>；有時延後的工作改在 \u003ccode>release_sock()\u003c/code> 尾端做，看時序。","cite":[{"file":"net/ipv4/tcp.c","abs":"/Volumes/LinuxSrc/linux/net/ipv4/tcp.c","has":"target = sock_rcvlowat(sk, flags & MSG_WAITALL, len);","line":2728,"approx":null}]}]}],"minutes":14,"prev":{"n":2,"title":"softirq 不能睡，使用者不能被打斷","href":"02-socket-lock.html","ready":true},"nextCh":{"n":4,"title":"write() 之後，誰決定封包能不能走","href":"04-transmit-path.html","ready":true},"toc":[{"n":1,"title":"一個 fd 和一個封包怎麼找到同一條連線","href":"01-socket-and-lookup.html"},{"n":2,"title":"softirq 不能睡，使用者不能被打斷","href":"02-socket-lock.html"},{"n":3,"title":"從 segment 到 read()","href":"03-receive-path.html"},{"n":4,"title":"write() 之後，誰決定封包能不能走","href":"04-transmit-path.html"},{"n":5,"title":"擁塞控制是一張可抽換的函式表","href":"05-congestion-control.html"},{"n":6,"title":"十萬條連線搶同一塊記憶體","href":"06-memory-pressure.html"}],"meta":{"branch":"HEAD","commit":"87b69755cfd3","sha":"87b69755cfd30f028f8f8822a7f1ea88036f7d88","dirty":[],"generated":"2026-12-25 15:24","config":{"path":"/Users/robert/Desktop/linux-tutor/builds/b3/.config","hash":"11bfbc94145caa1a"},"files":["net/ipv4/tcp_input.c","include/net/tcp.h","net/ipv4/tcp.c"],"variant":"Linux 7.4（87b69755cfd3），arm64，build B3（CONFIG_MEMCG=y、CONFIG_TCP_CONG_BBR=y、HZ=250），QEMU -smp 2","root":"/Volumes/LinuxSrc/linux"}};
 /*__END__*/
 (function () {
 'use strict';
@@ -340,7 +1487,10 @@ function drawMemory(f, host, stateName) {
 }
 
 function drawFlow(f, host, ctx) {
-  const nodes = f.nodes, cols = Math.max(...nodes.map(n => n.col)) + 1, rows = Math.max(...nodes.map(n => n.row)) + 1;
+  // 有些圖的 col/row 從 1 開始：減掉最小值，左邊和上面才不會空一格
+  const c0 = Math.min(...f.nodes.map(n => n.col)), r0 = Math.min(...f.nodes.map(n => n.row));
+  const nodes = f.nodes.map(n => ({ ...n, col: n.col - c0, row: n.row - r0 }));
+  const cols = Math.max(...nodes.map(n => n.col + (n.span || 1))), rows = Math.max(...nodes.map(n => n.row)) + 1;
   const W = 820, padX = 12, nw = Math.min(f.nodeW || 168, (W - padX * 2) / cols - 22), nh = f.nodeH || 54, rowH = nh + (f.gapY || 46);
   const colW = (W - padX * 2) / cols, H = rows * rowH - (f.gapY || 46) + 24;
   // a node is as wide as its label needs (up to its column span), centred in its cell
@@ -438,7 +1588,7 @@ const FIGS = {}; // id -> {f, host, sel}
 function figure(f, ctx) {
   const box = document.createElement('figure'); box.className = 'fig'; box.id = 'fig-' + f.id; box.dataset.ref = f.id;
   const states = f.type === 'memory' && f.states && f.states.length > 1 ? f.states : null;
-  box.innerHTML = `<div class="ft">${f.title ? `<span class="t">${esc(f.title)}</span>` : ''}${states ? `<div class="tabs">${states.map((s, i) => `<button type="button" data-st="${esc(s.name)}" class="${i ? '' : 'on'}">${esc(s.name)}</button>`).join('')}</div>` : ''}${f.hint !== false && (states || f.type === 'flow' || f.type === 'memory') ? '<span class="fx-hint">滑過程式碼或虛線字，圖上會亮</span>' : ''}</div><div class="body"></div>${f.type === 'memory' ? '<p class="stnote"></p>' : ''}${f.caption ? `<figcaption>${f.caption}</figcaption>` : ''}`;
+  box.innerHTML = `<div class="ft">${f.title ? `<span class="t">${esc(f.title)}</span>` : ''}${['flow', 'memory', 'queue'].includes(f.type) ? '<span class="fx-swipe">可左右滑動</span>' : ''}${states ? `<div class="tabs">${states.map((s, i) => `<button type="button" data-st="${esc(s.name)}" class="${i ? '' : 'on'}">${esc(s.name)}</button>`).join('')}</div>` : ''}${f.hint !== false && (states || f.type === 'flow' || f.type === 'memory') ? '<span class="fx-hint">滑過程式碼或虛線字，圖上會亮</span>' : ''}</div><div class="body"></div>${f.type === 'memory' ? '<p class="stnote"></p>' : ''}${f.caption ? `<figcaption>${f.caption}</figcaption>` : ''}`;
   const host = $('.body', box);
   const rec = FIGS[f.id] = { f, host, box, sel: states ? states[0].name : null };
   rec.show = name => {

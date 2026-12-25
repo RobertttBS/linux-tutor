@@ -273,3 +273,9 @@
 - 「正文修正」全部採用，由該回製作者改；`series.json` 和 codeviz 由主 agent 改。
 - 動畫節錄混了多個函式或多個角色時，在該段開頭放一行註解（src 同格放 `[]`）。程式碼行在 390 寬不能折行。一步只變一件事。`if` 有 `goto`、`return` 時要寫出右大括號，照字面讀不能讀反。
 - 紅色只用在出錯。假想的錯誤情形要在圖內標「假設」。推算的數字要在 legend 寫明「推算」。legend 最多三句，用「灰色」指灰色格子。
+
+#### 補圖結果（2026-12-25）
+- 完成 18 張：meet、nest、nulls（動畫）、hs、two、drain（動畫）、pred、seq、ofo（動畫）、move（動畫）、gates、tail、who、prr、early、tiers（動畫）、pass、drop。移除 `layers`、`rel`、`disp`、`priv`。
+- 事實審查：沒有 P1，4 個 P2 已修。新手審查：1 個 P1（`move` 節錄的 `skb` 前後指不同東西）已修，P2 已處理。
+- 正文修正：checksum 不對就丟；`pred_flags` 何時設成 0、何時重新打開；TSQ 設旗標後再比一次；BBR 在有資料在途時的有效 ACK 才被叫；滿一頁就還；丟亂序資料的停止條件；receive queue 可能已被累積 ACK。
+- 未驗證：`nulls`、`ofo` 的時序只依原始碼；`tail`、`prr` 的數字是照公式推算；`tiers` 的數字是舉例。TCP Fast Open 的 child 在 ACK 之前就進 accept queue，圖沒畫。

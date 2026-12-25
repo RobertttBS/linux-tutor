@@ -2,6 +2,12 @@
 const { P, r, series } = require('./lib');
 const SOCK = 'net/core/sock.c';
 const IN = 'net/ipv4/tcp_input.c';
+// 圖用的簡寫：文字、靠左文字、方塊；band／who 是 pass 的左右欄，qx／qb 是 drop 的格子
+const T = (x, y, label, o = {}) => ({ shape: 'text', x, y, label, size: 14, ...o });
+const L = (x, y, label, o = {}) => T(x, y, label, { anchor: 'start', ...o });
+const B = (x, y, w, h, label, o = {}) => ({ shape: 'box', x, y, w, h, label, ...o });
+const band = (y, n, s, tone) => B(82, y, 148, 58, n, { sub: s, tone }), who = (y, n, s, tone) => B(274, y, 220, 58, n, { sub: s, tone });
+const qx = i => 34 + 53.6 * (i - 1), qb = (i, tone) => B(qx(i), 74, 46, 42, String(i), { tone });
 
 P.chapter({ series, n: 6 })
 
@@ -30,14 +36,27 @@ P.chapter({ series, n: 6 })
 .p('每個 socket 有一個預付額度 <code>sk_forward_alloc</code>（bytes）。用掉 skb 時從這裡扣，不夠才一次領<b>整頁</b>：')
 .code({ file: 'include/net/sock.h', fn: 'static inline bool sk_wmem_schedule(struct sock *sk, int size)', focus: { d: 'delta = size - sk->sk_forward_alloc;', s: 'return delta <= 0 || __sk_mem_schedule(sk, delta, SK_MEM_SEND);' } })
 .code({ file: SOCK, fn: 'int __sk_mem_schedule(struct sock *sk, int size, int kind)', focus: { pg: 'int ret, amt = sk_mem_pages(size);', add: 'sk_forward_alloc_add(sk, amt << PAGE_SHIFT);', raise: 'ret = __sk_mem_raise_allocated(sk, size, amt, kind);', undo: 'sk_forward_alloc_add(sk, -(amt << PAGE_SHIFT));' } })
-.p('歸還也是整頁：<code>sk_mem_uncharge()</code> 把 bytes 加回 <code>sk_forward_alloc</code>，可回收的超過一頁就還。全域那一層前面還有一個 per-CPU 快取，累積到 256 頁（1 MiB）才併進全域原子變數：')
+.p('歸還也是整頁：<code>sk_mem_uncharge()</code> 把 bytes 加回 <code>sk_forward_alloc</code>，可回收的滿一頁就還。全域那一層前面還有一個 per-CPU 快取，累積到 256 頁（1 MiB）才併進全域原子變數：')
 .code({ file: 'include/net/proto_memory.h', fn: 'sk_memory_allocated_add(const struct sock *sk, int val)', focus: { c: 'val = this_cpu_add_return(*proto->per_cpu_fw_alloc, val);', d: 'proto_memory_pcpu_drain(proto);' } })
-.fig({ type: 'flow', id: 'tiers', title: '三層記帳', nodes: [
-    { id: 'm-sk', label: 'sk_forward_alloc', sub: '每個 socket，bytes', kind: 'mem', col: 1, row: 1 },
-    { id: 'm-cpu', label: 'per_cpu_fw_alloc', sub: '每 CPU，頁', kind: 'mem', col: 2, row: 1 },
-    { id: 'm-g', label: 'tcp_memory_allocated', sub: '全域原子，頁', kind: 'mem', col: 3, row: 1 } ],
-  edges: [ { from: 'm-sk', to: 'm-cpu', kind: 'data' }, { from: 'm-cpu', to: 'm-g', kind: 'data' } ],
-  caption: '左到中：一次領整頁。中到右：累積到 ±256 頁才併入。/proc/net/sockstat 的 mem 讀的是最右邊，所以和真實用量有每 CPU 不到 1 MiB 的誤差。' })
+.p('看數字怎麼變：哪幾步只改 socket 自己的額度，哪一步才改到全域。')
+.fig({ type: 'anim', id: 'tiers', title: '整頁領、零散扣，很少碰到全域',
+  alt: '動畫：socket 的額度不夠時領一整頁，之後只扣自己的額度。每顆 CPU 的零頭累積到 256 頁，才一次併進全域計數器。釋放後額度滿一頁就還',
+  width: 390, height: 262, legend: '數字是舉例，一頁 4096 bytes。程式碼節錄自 4 個函式，省略不記帳的協定和保留額度。併進全域的程式碼在上面那段。',
+  code: { cite: 'include/net/sock.h',
+    lines: ['/* 要用之前：sk_wmem_schedule() */', 'delta = size - sk->sk_forward_alloc;', 'return delta <= 0 ||', '    __sk_mem_schedule(sk, delta, …);', '/* 用掉：sk_mem_charge() */', 'sk_forward_alloc_add(sk, -size);', '/* 釋放：sk_mem_uncharge() */', 'sk_forward_alloc_add(sk, size);', '/* sk_mem_reclaim()：滿一頁才還 */', 'if (reclaimable >= (int)PAGE_SIZE)', '    __sk_mem_reclaim(sk, reclaimable);'],
+    src: [[], null, 'return delta <= 0 || __sk_mem_schedule(sk, delta, SK_MEM_SEND);', 'return delta <= 0 || __sk_mem_schedule(sk, delta, SK_MEM_SEND);', [], null, [], null, [], null, null] },
+  items: { q: B(195, 26, 370, 36, '要用 3000 bytes'), sk: B(108, 100, 196, 54, '額度 0 bytes', { sub: '這個 socket 自己的', tone: 'accent' }), cpu: B(108, 230, 196, 54, '零頭 254 頁', { sub: '這顆 CPU 先記著' }), gl: B(310, 230, 144, 54, '已領 5000 頁', { sub: '全域，所有 CPU 共用', tone: 'warn' }) },
+  edges: { up: { from: 'sk', to: 'cpu', label: '記帳 ＋1 頁' }, dn: { from: 'sk', to: 'cpu', label: '記帳 −1 頁' }, dr: { from: 'cpu', to: 'gl' } }, hidden: ['up', 'dn', 'dr'],
+  steps: [
+    { say: '要記 3000，額度是 0，不夠，所以一次領一整頁。額度多 4096，這顆 CPU 的零頭記上 1 頁。全域沒動。', line: 3, set: { sk: { label: '額度 4096 bytes' }, cpu: { label: '零頭 255 頁' } }, show: ['up'], hot: ['up', 'sk', 'cpu'] },
+    { say: '從額度扣掉 3000，剩 1096。', line: 5, set: { sk: { label: '額度 1096 bytes' } }, hide: ['up'], hot: ['sk'] },
+    { say: '再要 1000。額度夠，不用領，直接扣，剩 96。只改到自己的欄位。', line: 5, set: { q: { label: '要用 1000 bytes' }, sk: { label: '額度 96 bytes' } }, hot: ['q', 'sk'] },
+    { say: '又要 3000，不夠，再領一頁。額度變 4192，零頭到了 256 頁。', line: 3, set: { q: { label: '要用 3000 bytes' }, sk: { label: '額度 4192 bytes' }, cpu: { label: '零頭 256 頁' } }, show: ['up'], hot: ['up', 'sk', 'cpu'] },
+    { say: '零頭滿 256 頁，才一次併進全域，自己歸零。', set: { cpu: { label: '零頭 0 頁' }, gl: { label: '已領 5256 頁' } }, show: ['dr'], hide: ['up'], hot: ['dr', 'cpu', 'gl'] },
+    { say: '回到這個 socket：扣掉這 3000，剩 1192。', line: 5, set: { sk: { label: '額度 1192 bytes' } }, hide: ['dr'], hot: ['sk'] },
+    { say: '釋放 3000，加回自己的額度，變成 4192。', line: 7, set: { q: { label: '釋放 3000 bytes' }, sk: { label: '額度 4192 bytes' } }, hot: ['q', 'sk'] },
+    { say: '額度滿一頁了，還掉一頁，剩 96。零頭跟著減 1，可以是負的。', line: 10, set: { sk: { label: '額度 96 bytes' }, cpu: { label: '零頭 −1 頁' } }, show: ['dn'], hot: ['dn', 'sk', 'cpu'] } ] })
+.p('零頭是這顆 CPU 已經領了、還沒併進全域的頁數。圖裡的額度是 <code>sk_forward_alloc</code>，零頭是 <code>per_cpu_fw_alloc</code>，全域是 <code>tcp_memory_allocated</code>。還的時候也一樣，零頭到 −256 頁才併進全域。<code>/proc/net/sockstat</code> 的 <code>mem</code> 讀的是全域，不含零頭，所以和真實用量有每 CPU 不到 1 MiB 的誤差。')
 .conclude('<b>手法：分層批次記帳。用一點精確度換掉熱路徑上的全域競爭。</b>',
   { proof: 'GDB 讀到 <code>mem_pcpu_rsv=256</code>。第一次記帳是 <code>size=13248</code> bytes、領 <code>amt=4</code> 頁。', cite: ['include/net/proto_memory.h', '#define SK_MEMORY_PCPU_RESERVE (1 << (20 - PAGE_SHIFT))'] })
 
@@ -53,7 +72,7 @@ P.chapter({ series, n: 6 })
     { id: 'z-pr', label: '壓力', sub: '> 14520', w: 4, cls: 'hot' },
     { id: 'z-max', label: '超過上限', sub: '> 21780', w: 3, cls: 'bad' } ],
   ptrs: [] })
-.p('<code>[1]</code> 進壓力模式，降到 <code>[0]</code> 以下才解除。兩個門檻分開，避免在邊界上來回切換。壓力模式下 TCP 主要是「不再長大」：不自動擴大 <code>sndbuf</code>，並壓低通告視窗的成長上限。', { cite: [['net/ipv4/tcp_input.c', 'If we are under global TCP memory pressure, do not expand.'], ['net/ipv4/tcp_output.c', 'tcp_adjust_rcv_ssthresh(sk);', 3422]] })
+.p('<code>[1]</code> 進壓力模式，降到 <code>[0]</code> 以下才解除。兩個門檻分開，避免在邊界上來回切換，和 Ch13 第 3 回 kswapd 的兩條水位是同一個手法。壓力模式下 TCP 主要是「不再長大」：不自動擴大 <code>sndbuf</code>，並壓低通告視窗的成長上限。', { cite: [['net/ipv4/tcp_input.c', 'If we are under global TCP memory pressure, do not expand.'], ['net/ipv4/tcp_output.c', 'tcp_adjust_rcv_ssthresh(sk);', 3422]] })
 .conclude('<b>手法：用兩個門檻做遲滯，壓力狀態才不會抖動。</b>',
   { proof: 'GDB：<code>tcp_mem=10890 14520 21780</code>。lab 把它改成 <code>768 1024 1536</code> 後 <code>TCPMemoryPressures=1</code>。' })
 
@@ -64,6 +83,14 @@ P.chapter({ series, n: 6 })
 .code({ file: SOCK, fn: 'int __sk_mem_raise_allocated(struct sock *sk, int size, int amt, int kind)', from: 'if (kind == SK_MEM_RECV) {', to: 'return 1;', toNear: 3501, title: '__sk_mem_raise_allocated()（節錄：例外）', focus: { rm: 'if (atomic_read(&sk->sk_rmem_alloc) < sk_get_rmem0(sk, prot))', wm: 'if (sk->sk_wmem_queued < wmem0)', flag: 'if (!sk_under_global_memory_pressure(sk))', fair: 'if (sk_prot_mem_limits(sk, 2) > alloc *' } })
 .p('第一種是保底：這個 socket 的用量低於 <code>tcp_rmem[0]</code>／<code>tcp_wmem[0]</code>。第二種：<b>全域壓力旗標沒開就一律放行</b>。所以只超過 <code>[0]</code>、旗標沒立起來時，硬上限以下都拿得到。第三種是公平：全域壓力下，用量低於平均的（自己的頁數 × socket 數 &lt; 硬上限）還能要。三種都排在硬上限檢查之後，原始碼註解說明保底不能越過硬上限是為了防 DoS。', { cite: [SOCK, 'This rule does NOT stand when exceeds global or memcg\'s hard'] })
 .p('拒絕時，stream 的送端還有一條特例：先把 <code>sndbuf</code> 縮到約已排隊量的一半；如果排隊量加這次需求仍達到 <code>sndbuf</code>，就<b>強制給</b>。理由寫在註解：這種 socket 之後有 ACK 可以喚醒它，不給會卡住的反而是手上幾乎沒東西的。', { cite: [[SOCK, 'Fail only if socket is _under_ its sndbuf.'], ['include/net/sock.h', 'val = min(sk->sk_sndbuf, sk->sk_wmem_queued >> 1);']] })
+.p('把這些規則疊在一起，由下往上看：用量每高一段，拿得到的人就少一些。')
+.fig({ type: 'tree', id: 'pass', title: '用量越高，拿得到的人越少',
+  alt: '10890 頁以下都給；到 14520 頁，壓力旗標沒開就都給；到 21780 頁只給低於保底或低於平均的；超過 21780 頁，收端不給，送端先縮 sndbuf，排隊量仍達到才強制給',
+  width: 390, height: 352, legend: '數字是 B3 的 tcp_mem，單位是頁。送端的強制給，在壓力區也適用。省略 memcg，以及 sk_forced_mem_schedule() 這條不檢查的路。',
+  items: { h1: T(82, 16, '全系統用量'), h2: T(274, 16, '這次誰拿得到'), a: band(56, '超過上限', '> 21780', 'red'), a1: who(56, '收：都不給', '送：縮 sndbuf 後仍排滿才給', 'red'), b: band(130, '壓力', '14521 – 21780', 'warn'), b1: who(130, '低於保底的', '或低於平均的', 'warn'),
+    c: band(204, '中間', '10891 – 14520', 'plain'), c1: who(204, '壓力旗標沒開：都給', '開著：和壓力區一樣', 'plain'), d: band(278, '正常', '≤ 10890', 'ok'), d1: who(278, '都給', '並關掉壓力旗標', 'ok'), t: T(195, 334, '低於平均：自己的頁數 × socket 數 < 21780', { size: 14 }) },
+  edges: {} })
+.p('例如有 1000 個 socket，21780 ÷ 1000 是 21.78：連這次要的一起算，用到 21 頁的還能要，22 頁就不行。')
 .aside('<p>還有不經判斷的路：<code>sk_forced_mem_schedule()</code> 直接記帳、不回傳成敗。用在 receive queue 是空的卻收不下資料、collapse 需要新 skb、送出佇列的第一個 skb 這類「不給就會卡死」的地方。所以 <code>tcp_mem[2]</code> <b>不是嚴格的天花板</b>。</p>', { kind: 'warn' })
 .conclude('<b>手法：硬上限先擋掉一般的例外；只有「不給就沒人能叫醒它」的情況可以越過。</b>送端在拒絕路徑上仍可能強制拿到（memcg 端用 <code>__GFP_NOFAIL</code> 記帳），所以硬上限擋不住每一次配置。',
   { proof: 'lab 的小 <code>tcp_mem</code> 那次，<code>sockstat</code> 的 <code>mem</code> 是 1784 頁，超過上限 1536。超出多少來自哪一條路：未確認，可用 ftrace 掛 <code>sk_forced_mem_schedule</code> 和 <code>sock:sock_exceed_buf_limit</code> 查。', cite: ['net/ipv4/tcp.c', 'void sk_forced_mem_schedule(struct sock *sk, int size)'] })
@@ -93,13 +120,22 @@ P.chapter({ series, n: 6 })
     { id: 'p2', label: 'collapse', sub: '重抄成緊密的 skb', kind: 'code', col: 1, row: 3 },
     { id: 'p3', label: '丟 ofo queue', sub: '從序號最大的開始', kind: 'code', col: 1, row: 4 },
     { id: 'q0', label: '全域／memcg 不給', sub: '但沒超過 rcvbuf', kind: 'note', col: 2, row: 1 },
-    { id: 'q3', label: '丟 ofo queue', sub: '丟到拿得到額度', kind: 'code', col: 2, row: 4 },
+    { id: 'q3', label: '丟 ofo queue', sub: '夠用或沒得丟才停', kind: 'code', col: 2, row: 4 },
     { id: 'p4', label: '丟新來的封包', sub: '等重傳', kind: 'code', col: 1, row: 5 } ],
   edges: [ { from: 'p0', to: 'p1', kind: 'pass' }, { from: 'p1', to: 'p2', kind: 'pass' }, { from: 'p2', to: 'p3', kind: 'pass' }, { from: 'q0', to: 'q3', kind: 'pass' }, { from: 'p3', to: 'p4', kind: 'pass' }, { from: 'q3', to: 'p4', kind: 'pass' } ],
   caption: '每一步之後夠了就停。' })
 .p('collapse 是把很多幾乎空的 skb 重抄進少數幾個大 skb。它要走完佇列、很貴，所以要累積至少 <code>rcvbuf/8</code> 的新資料才准再做一次，否則對端可以讓你每個封包都 collapse 一次。', { cite: [IN, 'if (tp->rcv_collapse_credit >= (u32)sk->sk_rcvbuf >> 3) {'] })
 .p('兩條路都走完還是沒有額度時，新封包會被丟。例外是 receive queue 空著（或封包沒帶資料）：此時 <code>tcp_data_queue()</code> 強制記帳收下，否則 app 讀不到東西、記憶體也不會釋放。', { cite: [IN, 'if (skb_queue_len(&sk->sk_receive_queue) && skb->len) {'] })
-.p('<b>receive queue 裡的資料已經被累積 ACK，對端可能已釋放，不能丟。</b>ofo 的資料只被 SACK 過，丟掉後送端會重傳。', { cite: [IN, 'Reset SACK state.  A conforming SACK implementation will'] })
+.p('<b>receive queue 裡的資料可能已經被累積 ACK，對端可能已釋放，不能丟。</b>ofo 的資料只被 SACK 過，丟掉後送端會重傳。', { cite: [IN, 'Reset SACK state.  A conforming SACK implementation will'] })
+.p('假設要騰位置時手上有 1 到 7，看哪些能丟、從哪個開始丟：')
+.fig({ type: 'tree', id: 'drop', title: '只能丟對端手上還有的',
+  alt: '1 到 3 在 receive queue，不能丟。5 到 7 是亂序資料，從 7 開始往回丟。4 是新來的封包，最後才丟',
+  width: 390, height: 244, legend: '橫向是序號，下面標的是丟的順序，夠了就停。新來的 4 剛好補洞；如果它比樹裡的都大，樹裡一個也不丟，直接丟它。',
+  items: { h1: T(qx(2), 20, 'receive queue'), h2: T(qx(4), 20, '新來的'), h3: T(qx(6), 20, '亂序樹'), b1: qb(1, 'ok'), b2: qb(2, 'ok'), b3: qb(3, 'ok'), b4: qb(4, 'accent'), b5: qb(5, 'warn'), b6: qb(6, 'warn'), b7: qb(7, 'warn'),
+    no: T(qx(2), 116, '不能丟', { tone: 'ok' }), o4: T(qx(4), 116, '最後丟', { tone: 'accent' }), o5: T(qx(5), 116, '第 3', { tone: 'warn' }), o6: T(qx(6), 116, '第 2', { tone: 'warn' }), o7: T(qx(7), 116, '先丟', { tone: 'warn' }),
+    t1: L(6, 158, '1–3：可能已經 ACK，對端可能已經刪掉。', { tone: 'ok' }), t2: L(6, 188, '5–7：最多 SACK 過，對端還留著，會重送。', { tone: 'warn' }), t3: L(6, 218, '4：還沒 ACK，對端還留著，會重送。', { tone: 'accent' }) },
+  edges: {}, hot: ['b7'] })
+.p('丟亂序資料時，每丟約 <code>rcvbuf/8</code> 就看一次：沒超過 <code>rcvbuf</code>、也沒有記憶體壓力，就停。碰到序號比新封包小的也停，因為只丟排在它後面的。所以記憶體壓力還在時，排在它後面的會全部丟掉。')
 .fig({ type: 'table', id: 'who', title: '四種情況，兩個方向', cols: ['情況', '收端', '送端'], rows: [
     { cells: ['超過自己的 <code>rcvbuf</code>', 'clamp → collapse → 丟 ofo → 丟新封包', '不相關。送端看 <code>sndbuf</code>：滿了就睡或回 <code>EAGAIN</code>'] },
     { cells: ['全域壓力區（旗標開，未過硬上限）', '保底或低於平均就給；否則丟 ofo，再丟新封包', '保底或低於平均就給；否則縮 <code>sndbuf</code>，排隊量仍達上限就強制給，不然等'] },
