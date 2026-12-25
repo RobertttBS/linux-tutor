@@ -59,13 +59,38 @@ P.chapter({ series: C.series, n: 6 })
   note: '反灰的部分是本 build 沒編譯的 RT 版本。', focus: { nrt: { has: 'struct raw_spinlock rlock;', refs: ['rt-n'] } } })
 .p('RT 版的加鎖是一把有優先權繼承的 rt_mutex：')
 .code({ file: RT, fn: 'static __always_inline void __rt_spin_lock(spinlock_t *lock)', focus: { l: { has: 'rtlock_lock(&lock->lock);', refs: ['rt-r'] }, rcu: 'rcu_read_lock();', m: { has: 'migrate_disable();', refs: ['rt-r'] } } })
-.p('沒有 <code>preempt_disable()</code>。它仍做 <code>migrate_disable()</code>，所以持鎖期間留在同一顆 CPU，per-CPU 指標照樣有效。拿不到鎖時會睡。')
+.p('沒有 <code>preempt_disable()</code>。它仍做 <code>migrate_disable()</code>，所以持鎖期間留在同一顆 CPU，per-CPU 指標照樣有效。拿不到鎖時可能會睡。')
+.p('差別在有急事的時候。看下圖的虛線：高優先權的 task 醒來時，低優先權的 task 正拿著鎖。')
+.fig({ type: 'timeline', id: 'rtp', title: '即時核心上，持鎖的人也能馬上被換下',
+  alt: '同一顆 CPU 的時間軸。一般核心：高優先權的 task 醒來後，要等低優先權的 task 放鎖才能執行。PREEMPT_RT：高優先權的 task 醒來就執行，低優先權的 task 拿著鎖被換下，之後才繼續',
+  width: 390, height: 292,
+  legend: '不按比例，照原始碼推得，本章沒有實測 RT。兩個 task 在同一顆 CPU，鎖是 spinlock_t。高優先權的那個是即時 task，不需要這把鎖；上組是可搶佔的核心。',
+  items: {
+    v: { shape: 'vline', x: 142, y: 160, h: 248 },
+    tv: { shape: 'text', x: 142, y: 18, label: '高優先權醒來', size: 14 },
+    g0: { shape: 'text', x: 12, y: 50, label: '一般核心', size: 15, anchor: 'start' },
+    l0: { shape: 'text', x: 12, y: 80, label: '低優先權', size: 14, anchor: 'start' },
+    h0: { shape: 'bar', x: 80, y: 80, w: 160, h: 28, label: '持鎖', tone: 'accent' },
+    f0: { shape: 'text', x: 248, y: 80, label: '放鎖', size: 14, anchor: 'start' },
+    k0: { shape: 'text', x: 12, y: 116, label: '高優先權', size: 14, anchor: 'start' },
+    w0: { shape: 'bar', x: 142, y: 116, w: 98, h: 28, label: '等 CPU', tone: 'red' },
+    r0: { shape: 'bar', x: 240, y: 116, w: 90, h: 28, label: '執行', tone: 'ok' },
+    g1: { shape: 'text', x: 12, y: 176, label: 'PREEMPT_RT', size: 15, anchor: 'start' },
+    l1: { shape: 'text', x: 12, y: 206, label: '低優先權', size: 14, anchor: 'start' },
+    a1: { shape: 'bar', x: 80, y: 206, w: 62, h: 28, label: '持鎖', tone: 'accent' },
+    p1: { shape: 'bar', x: 142, y: 206, w: 90, h: 28, label: '拿著鎖停下', tone: 'mute' },
+    b1: { shape: 'bar', x: 232, y: 206, w: 98, h: 28, label: '持鎖', tone: 'accent' },
+    f1: { shape: 'text', x: 338, y: 206, label: '放鎖', size: 14, anchor: 'start' },
+    k1: { shape: 'text', x: 12, y: 242, label: '高優先權', size: 14, anchor: 'start' },
+    r1: { shape: 'bar', x: 142, y: 242, w: 90, h: 28, label: '執行', tone: 'ok' } },
+  edges: {}, hot: ['w0', 'r1'] })
+.p(`一般核心拿著 spinlock 就不能換人，所以高優先權的 task ${r('rtp-w0', '要等')}到放鎖。RT 上可以${r('rtp-r1', '馬上執行')}，持鎖的 task ${r('rtp-p1', '拿著鎖停下')}。如果高優先權的 task 也要這把鎖，它會睡著等，並把優先權借給持鎖的 task，讓鎖早點放開。兩種核心的差別整理如下：`)
 .fig({ type: 'table', id: 'rt', cols: ['<code>spin_lock()</code> 的性質', '非 RT', 'RT'], rows: [
     { id: 'rt-n', cells: ['實作', '<code>raw_spinlock</code>（qspinlock）', '<code>rt_mutex</code>'] },
     { id: 'rt-r', cells: ['持鎖時', '不可搶佔', '可搶佔、不可遷移、可能睡'] },
     { cells: ['<code>_irqsave</code> 後綴', '關本地中斷', '<b>不</b>關中斷'] },
     { cells: ['<code>raw_spinlock_t</code>', '忙等', '一樣忙等'] } ] })
-.p('所以課本和常見說法「spinlock 一定忙等、不睡眠」在 RT 上不成立。只有 <code>raw_spinlock_t</code> 保證忙等。')
+.p('所以課本和常見說法「spinlock 一定忙等、不睡眠」在 RT 上不成立。只有 <code>raw_spinlock_t</code> 和 bit spinlock 保證忙等。')
 .aside('<p>RT 上的常見錯法，文件都有例子：<code>local_irq_disable()</code> 之後 <code>spin_lock()</code>（改用 <code>spin_lock_irq()</code>）；持 <code>raw_spinlock_t</code> 時 <code>kmalloc(GFP_ATOMIC)</code>；<code>get_cpu_ptr()</code> 關了搶佔後再拿 <code>spinlock_t</code>。</p><p>本章沒有建 PREEMPT_RT 的核心，RT 上的執行期行為未實測。</p>', { kind: 'deep' })
 .conclude('<b>不要依賴「拿了 spinlock 就關了搶佔或中斷」</b>。需要那個性質時，明確說出來或用 <code>raw_spinlock_t</code>。',
   { proof: 'RT 版 <code>__rt_spin_lock()</code> 除了開頭的除錯檢查，依序呼叫 <code>rtlock_lock</code>、<code>rcu_read_lock</code>、<code>migrate_disable</code>。未實機量測 RT 核心。', cite: [DOC, 'On a PREEMPT_RT kernel spinlock_t is mapped to a separate implementation'] })
@@ -74,15 +99,28 @@ P.chapter({ series: C.series, n: 6 })
   goal: '不建 RT 核心，也讓違反 RT 規則的巢狀被回報。',
   problem: '大多數開發者的測試核心沒開 RT。違規要等到 RT 使用者那邊才爆。' })
 .p('lockdep 給每個鎖類別一個 <b>wait type</b>，代表「在 RT 上它屬於哪一級」：')
-.code({ file: LT, fn: 'enum lockdep_wait_type {', focus: { s: { has: 'LD_WAIT_SPIN,', refs: ['wt-2'] }, c: { has: 'LD_WAIT_CONFIG,', refs: ['wt-3'] }, sl: { has: 'LD_WAIT_SLEEP,', refs: ['wt-4'] } } })
+.code({ file: LT, fn: 'enum lockdep_wait_type {', focus: { s: { has: 'LD_WAIT_SPIN,', refs: ['nest-r'] }, c: { has: 'LD_WAIT_CONFIG,', refs: ['nest-s'] }, sl: { has: 'LD_WAIT_SLEEP,', refs: ['nest-m'] } } })
 .p('拿新鎖時比較兩個數字：新鎖的等級不能高於目前情境允許的最大值。')
 .code({ file: LD, fn: 'static int check_wait_context(struct task_struct *curr, struct held_lock *next)', from: 'curr_inner = task_wait_context(curr);', to: 'return print_lock_invalid_wait_context(curr, next);', title: 'check_wait_context()（節錄）', focus: {
     min: 'curr_inner = min(curr_inner, prev_inner);', cmp: 'if (next_outer > curr_inner)' } })
-.fig({ type: 'table', id: 'wt', cols: ['等級', '代表', '報告裡的數字'], rows: [
-    { id: 'wt-2', cells: ['<code>LD_WAIT_SPIN</code>', '<code>raw_spinlock_t</code>、hard IRQ', '2'] },
-    { id: 'wt-3', cells: ['<code>LD_WAIT_CONFIG</code>', '<code>spinlock_t</code>、<code>rwlock_t</code>、<code>local_lock</code>', '3'] },
-    { id: 'wt-4', cells: ['<code>LD_WAIT_SLEEP</code>', '<code>mutex</code> 等睡眠鎖', '4'] } ],
-  caption: '<code>LD_WAIT_CONFIG</code> 只有開 <code>CONFIG_PROVE_RAW_LOCK_NESTING</code> 時才和 SPIN 分開。' })
+.p('把鎖依等級由大到小排好，看箭頭往哪個方向是可以的：')
+.fig({ type: 'tree', id: 'nest', title: '手上的鎖等級越小，能再拿的越少',
+  alt: '左邊由上往下拿鎖都可以：mutex 等級 4，再拿 spinlock_t 等級 3，再拿 raw_spinlock_t 等級 2。右邊由下往上會被回報：拿著 raw_spinlock_t 再拿 spinlock_t，或拿著 spinlock_t 再拿 mutex',
+  width: 390, height: 310,
+  legend: '每個箭頭是一次巢狀：從手上的鎖指向想再拿的鎖。同級也可以拿，圖上省略；trylock 不檢查。這些數字要開 CONFIG_PROVE_RAW_LOCK_NESTING 才成立，沒開時 spinlock_t 和 raw_spinlock_t 同級。',
+  items: {
+    a: { shape: 'text', x: 95, y: 20, label: '往小的拿：可以', size: 15, tone: 'ok' },
+    b: { shape: 'text', x: 295, y: 20, label: '往大的拿：會被回報', size: 15, tone: 'red' },
+    m: { shape: 'box', x: 95, y: 66, w: 150, h: 46, label: 'mutex', sub: '等級 4', tone: 'plain' },
+    s: { shape: 'box', x: 95, y: 164, w: 150, h: 46, label: 'spinlock_t', sub: '等級 3', tone: 'plain' },
+    r: { shape: 'box', x: 95, y: 262, w: 150, h: 46, label: 'raw_spinlock_t', sub: '等級 2', tone: 'plain' },
+    m2: { shape: 'box', x: 295, y: 66, w: 150, h: 46, label: 'mutex', sub: '等級 4', tone: 'plain' },
+    s2: { shape: 'box', x: 295, y: 164, w: 150, h: 46, label: 'spinlock_t', sub: '等級 3', tone: 'plain' },
+    r2: { shape: 'box', x: 295, y: 262, w: 150, h: 46, label: 'raw_spinlock_t', sub: '等級 2', tone: 'plain' } },
+  edges: { 'm-s': { from: 'm', to: 's' }, 's-r': { from: 's', to: 'r' },
+    's2-m2': { from: 's2', to: 'm2', label: '一般核心也錯' }, 'r2-s2': { from: 'r2', to: 's2', label: 'RT 上才會壞' } },
+  hot: ['s2-m2', 'r2-s2'] })
+.p(`所以手上的鎖是幾級，就只能再拿同級或更小的。${r('nest-r2-s2', '拿著 2 再拿 3')}是下面的 <code>wait</code> 情境，${r('nest-s2-m2', '拿著 3 再拿 4')}是第 2 節的 <code>sleep</code> 情境。圖上沒畫的：<code>rwlock_t</code>、<code>local_lock</code> 和 <code>spinlock_t</code> 同級；hard IRQ 就算沒拿鎖，也只能拿 2 以下（在 RT 上會移到執行緒跑的 handler 算 3）。`)
 .p('實驗的 <code>wait</code> 情境：持 <code>raw_spinlock</code> 拿 <code>spinlock_t</code>。<code>hardirq</code> 情境：在 hard irq_work 裡拿 <code>spinlock_t</code>。這台核心沒開 RT，兩個都不會卡住，但都被回報：')
 .p('<pre>[ BUG: Invalid wait context ]\ninsmod/77 is trying to lock:\n... (normal){....}-{3:3}, at: ld_init+0xe0/0xf68 [ld]\ncontext-{5:5}\n #0: ... (raw){+.+.}-{2:2}, at: ld_init+0xd8/0xf68 [ld]\n\n[ BUG: Invalid wait context ]\n... (stat_lock){....}-{3:3}, at: stat_irq+0x20/0x40 [ld]\ncontext-{2:2}</pre>')
 .p('<code>{3:3}</code> 是想拿的鎖的等級。第一份裡手上的 <code>{2:2}</code> 把允許值壓到 2；第二份裡 hardirq 情境本身就是 2。3 大於 2，所以回報。')

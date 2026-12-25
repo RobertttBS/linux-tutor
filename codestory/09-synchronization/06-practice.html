@@ -204,13 +204,438 @@ svg g.go{cursor:pointer}
   .hero h1{font-size:26px} .ix-hero h1{font-size:28px}
   .pn{grid-template-columns:1fr}
 }
-@media (max-width:640px){ .tbl th{min-width:4.5em} figure.fig .body{overflow-x:auto} figure.fig svg{width:auto;min-width:680px} }
+figure.fig .fx-swipe{display:none;font-size:13px;color:var(--mute)}
+@media (max-width:640px){ figure.fig .fx-swipe{display:inline} figure.fig{padding-left:7px;padding-right:7px;margin-left:-12px;margin-right:-12px} .tbl th{min-width:4.5em} figure.fig .body{overflow-x:auto} figure.fig svg{width:auto;min-width:680px} }
 @media print{ .top,nav.toc{display:none} .wrap{display:block} body{background:#fff} }
 @media (prefers-reduced-motion: reduce){
   html{scroll-behavior:auto}
   svg [data-ref]{transition:none}
 }
 /* anim / tree / timeline：播放器樣式只在用到的頁面內嵌，外觀沿用本頁的 token */
+/* anim-figure player styles. Host vars (--panel --ink --mute --line --accent --active --chg) win when defined. */
+:root {
+  --af-bg: #f6f7f9;
+  --af-panel: #ffffff;
+  --af-ink: #1c2330;
+  --af-mute: #545e6e;
+  --af-line: #dfe3ea;
+  --af-accent: #174699;
+  --af-accent-stroke: #2f6fdd;
+  --af-active: #fff3bf;
+  --af-chg: #8f6000;
+  --af-plain-fill: #f8f9fb;
+  --af-plain-stroke: #9aa4b4;
+  --af-accent-fill: #edf3fe;
+  --af-ok-fill: #ebf7ef;
+  --af-ok-stroke: #257a44;
+  --af-ok-ink: #196134;
+  --af-warn-fill: #fff7df;
+  --af-warn-stroke: #a06a00;
+  --af-warn-ink: #7a5200;
+  --af-red-fill: #c23030;
+  --af-red-stroke: #8e1f1f;
+  --af-red-ink: #ffffff;
+  --af-red-text: #a32626;
+  --af-blk-fill: #2b3340;
+  --af-blk-stroke: #1c2330;
+  --af-blk-ink: #ffffff;
+  --af-mute-fill: #f1f3f6;
+  --af-mute-stroke: #7a8494;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --af-bg: #12151b;
+    --af-panel: #1b2029;
+    --af-ink: #e4e8ef;
+    --af-mute: #9aa7ba;
+    --af-line: #2c3441;
+    --af-accent: #a8c9ff;
+    --af-accent-stroke: #6ea3ff;
+    --af-active: #3d3510;
+    --af-chg: #e8b931;
+    --af-plain-fill: #232a35;
+    --af-plain-stroke: #586477;
+    --af-accent-fill: #1b2b4a;
+    --af-ok-fill: #173124;
+    --af-ok-stroke: #4ac97a;
+    --af-ok-ink: #8de0ad;
+    --af-warn-fill: #382c10;
+    --af-warn-stroke: #e0ac22;
+    --af-warn-ink: #f7d26a;
+    --af-red-fill: #b82d2d;
+    --af-red-stroke: #e57070;
+    --af-red-ink: #ffffff;
+    --af-red-text: #ff9d9d;
+    --af-blk-fill: #090c10;
+    --af-blk-stroke: #6e7b91;
+    --af-blk-ink: #f2f5fa;
+    --af-mute-fill: #1e242e;
+    --af-mute-stroke: #6c788b;
+  }
+}
+
+:root[data-theme="dark"] {
+  --af-bg: #12151b;
+  --af-panel: #1b2029;
+  --af-ink: #e4e8ef;
+  --af-mute: #9aa7ba;
+  --af-line: #2c3441;
+  --af-accent: #a8c9ff;
+  --af-accent-stroke: #6ea3ff;
+  --af-active: #3d3510;
+  --af-chg: #e8b931;
+  --af-plain-fill: #232a35;
+  --af-plain-stroke: #586477;
+  --af-accent-fill: #1b2b4a;
+  --af-ok-fill: #173124;
+  --af-ok-stroke: #4ac97a;
+  --af-ok-ink: #8de0ad;
+  --af-warn-fill: #382c10;
+  --af-warn-stroke: #e0ac22;
+  --af-warn-ink: #f7d26a;
+  --af-red-fill: #b82d2d;
+  --af-red-stroke: #e57070;
+  --af-red-ink: #ffffff;
+  --af-red-text: #ff9d9d;
+  --af-blk-fill: #090c10;
+  --af-blk-stroke: #6e7b91;
+  --af-blk-ink: #f2f5fa;
+  --af-mute-fill: #1e242e;
+  --af-mute-stroke: #6c788b;
+}
+
+.af-fig {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 16px;
+  background: var(--panel, var(--af-panel));
+  color: var(--ink, var(--af-ink));
+  border: 1px solid var(--line, var(--af-line));
+  border-radius: 10px;
+  font: 16px/1.6 system-ui, "PingFang TC", "Noto Sans TC", sans-serif;
+  overflow-x: hidden;
+}
+
+.af-fig:focus-visible {
+  outline: 2px solid var(--accent, var(--af-accent-stroke));
+  outline-offset: 2px;
+}
+
+.af-title {
+  margin: 0 0 10px;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.af-stage {
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.af-svg {
+  display: block;
+  margin: 0 auto;
+  width: 100%;
+  height: auto;
+  font-family: system-ui, "PingFang TC", "Noto Sans TC", sans-serif;
+}
+
+.af-legend {
+  margin: 8px 0 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--mute, var(--af-mute));
+}
+
+.af-code-wrap {
+  margin: 10px 0 0;
+  border: 1px solid var(--line, var(--af-line));
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.af-cite {
+  padding: 3px 10px;
+  font: 12px/1.4 ui-monospace, Menlo, Consolas, monospace;
+  color: var(--mute, var(--af-mute));
+  border-bottom: 1px solid var(--line, var(--af-line));
+  background: var(--af-plain-fill);
+}
+
+.af-code {
+  margin: 0;
+  padding: 4px 0;
+  font: 13px/1.65 ui-monospace, Menlo, Consolas, monospace;
+  overflow-x: auto;
+  max-width: 100%;
+}
+
+.af-line {
+  display: block;
+  width: max-content;
+  min-width: 100%;
+  box-sizing: border-box;
+  padding: 0 10px;
+  border-left: 3px solid transparent;
+  white-space: pre;
+}
+
+.af-line.af-on {
+  background: var(--active, var(--af-active));
+  border-left-color: var(--chg, var(--af-chg));
+  font-weight: 600;
+}
+
+.af-cap {
+  display: grid;
+  margin: 10px 0 8px;
+  line-height: 1.65;
+}
+
+.af-cap > span {
+  grid-area: 1 / 1;
+}
+
+.af-cap-sizer {
+  visibility: hidden;
+}
+
+.af-cap-live {
+  visibility: visible;
+}
+
+.af-ctrl {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.af-btn {
+  font: inherit;
+  font-size: 14px;
+  color: var(--ink, var(--af-ink));
+  background: transparent;
+  border: 1px solid var(--line, var(--af-line));
+  border-radius: 6px;
+  padding: 4px 14px;
+  cursor: pointer;
+}
+
+.af-btn:hover:not(:disabled) {
+  border-color: var(--mute, var(--af-mute));
+}
+
+.af-btn:focus-visible {
+  outline: 2px solid var(--accent, var(--af-accent-stroke));
+  outline-offset: 2px;
+}
+
+.af-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.af-count {
+  margin-left: 4px;
+  font-size: 14px;
+  color: var(--mute, var(--af-mute));
+  font-variant-numeric: tabular-nums;
+}
+
+/* SVG shapes and tones */
+.af-arr {
+  fill: var(--mute, var(--af-mute));
+}
+
+.af-arr-hot {
+  fill: var(--chg, var(--af-chg));
+}
+
+.af-edge line {
+  stroke: var(--mute, var(--af-mute));
+  stroke-width: 2;
+}
+
+.af-edge.af-dashed line {
+  stroke-dasharray: 6 4;
+}
+
+.af-edge.af-hot line {
+  stroke: var(--chg, var(--af-chg));
+  stroke-width: 4;
+}
+
+.af-edge-label {
+  font-size: 13px;
+  font-weight: 600;
+  fill: var(--ink, var(--af-ink));
+  paint-order: stroke fill;
+  stroke: var(--panel, var(--af-panel));
+  stroke-width: 5px;
+  stroke-linejoin: round;
+}
+
+.af-edge-label.af-hot {
+  font-weight: 700;
+}
+
+.af-body {
+  stroke-width: 2;
+}
+
+.af-label {
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.af-sub {
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.af-bar-label {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.af-free-text {
+  font-weight: 600;
+  fill: var(--ink, var(--af-ink));
+}
+.af-tone-accent .af-free-text { fill: var(--af-accent); }
+.af-tone-ok .af-free-text { fill: var(--af-ok-ink); }
+.af-tone-warn .af-free-text { fill: var(--af-warn-ink); }
+.af-tone-red .af-free-text { fill: var(--af-red-text); }
+.af-tone-mute .af-free-text { fill: var(--af-mute-ink, var(--mute)); }
+
+.af-hot-ring {
+  fill: none;
+  stroke: var(--chg, var(--af-chg));
+  stroke-width: 2;
+  stroke-dasharray: 4 3;
+}
+
+.af-text-hot {
+  fill: var(--active, var(--af-active));
+  stroke: var(--chg, var(--af-chg));
+  stroke-width: 2;
+}
+
+.af-item.af-hot .af-body {
+  stroke: var(--chg, var(--af-chg));
+  stroke-width: 3.5;
+}
+
+.af-shape-vline .af-body {
+  stroke: var(--mute, var(--af-mute));
+  stroke-width: 2;
+  stroke-dasharray: 5 4;
+}
+
+.af-shape-vline.af-hot .af-body {
+  stroke: var(--chg, var(--af-chg));
+  stroke-width: 4;
+  stroke-dasharray: none;
+}
+
+/* Tones */
+.af-tone-plain .af-body {
+  fill: var(--af-plain-fill);
+  stroke: var(--af-plain-stroke);
+}
+.af-tone-plain .af-label,
+.af-tone-plain .af-sub,
+.af-tone-plain .af-bar-label {
+  fill: var(--ink, var(--af-ink));
+}
+
+.af-tone-accent .af-body {
+  fill: var(--af-accent-fill);
+  stroke: var(--af-accent-stroke);
+}
+.af-tone-accent .af-label,
+.af-tone-accent .af-sub,
+.af-tone-accent .af-bar-label {
+  fill: var(--af-accent);
+}
+
+.af-tone-ok .af-body {
+  fill: var(--af-ok-fill);
+  stroke: var(--af-ok-stroke);
+}
+.af-tone-ok .af-label,
+.af-tone-ok .af-sub,
+.af-tone-ok .af-bar-label {
+  fill: var(--af-ok-ink);
+}
+
+.af-tone-warn .af-body {
+  fill: var(--af-warn-fill);
+  stroke: var(--af-warn-stroke);
+}
+.af-tone-warn .af-label,
+.af-tone-warn .af-sub,
+.af-tone-warn .af-bar-label {
+  fill: var(--af-warn-ink);
+}
+
+.af-tone-red .af-body {
+  fill: var(--af-red-fill);
+  stroke: var(--af-red-stroke);
+}
+.af-tone-red .af-label,
+.af-tone-red .af-sub,
+.af-tone-red .af-bar-label {
+  fill: var(--af-red-ink);
+}
+
+.af-tone-black .af-body {
+  fill: var(--af-blk-fill);
+  stroke: var(--af-blk-stroke);
+}
+.af-tone-black .af-label,
+.af-tone-black .af-sub,
+.af-tone-black .af-bar-label {
+  fill: var(--af-blk-ink);
+}
+
+.af-tone-mute .af-body {
+  fill: var(--af-mute-fill);
+  stroke: var(--af-mute-stroke);
+  stroke-dasharray: 5 4;
+}
+.af-tone-mute .af-label,
+.af-tone-mute .af-sub,
+.af-tone-mute .af-bar-label {
+  fill: var(--mute, var(--af-mute));
+}
+
+/* 手機：長程式碼行自動換行，重點不會被切掉 */
+@media (max-width: 520px) {
+  .af-code {
+    font-size: 12px;
+  }
+  .af-line {
+    width: auto;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    padding-left: 26px;
+    text-indent: -16px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .af-fig, .af-fig * {
+    transition: none !important;
+    animation: none !important;
+  }
+}
 
 figure.fig .af-fig{max-width:none;overflow:visible;padding:0;border:0;background:none;--mute:var(--ink2);--chg:var(--need-ink)}
 figure.fig .af-svg{width:100%;overflow:visible}
@@ -223,9 +648,731 @@ figure.fig .af-next{border-color:var(--accent);color:var(--accent)}
 <body>
 <div class="top"><a id="home" href="index.html">⌂</a><span id="crumb"></span><span class="sp"></span><button id="theme" type="button" title="切換深淺色">◐</button></div>
 <div class="wrap" id="wrap"></div>
-<script></script>
+<script>/* 從 ~/.claude/skills/anim-figure 複製後修改；本專案以這份為準。
+   差異：mount(host, spec, {ref, onDraw}) 讓圖上的元素能跟正文互相點亮；沒有 steps 的 spec 畫成靜態圖，不顯示按鈕；
+   最後一步的播放鈕寫「重播」。
+   anim-figure player: classic script defining global AnimFigure = { mount }.
+   Also loadable in Node via require() for { stateAt, frameAt }. */
+(function (root) {
+  'use strict';
+
+  var SVG_NS = 'http://www.w3.org/2000/svg';
+  var TRANSITION_MS = 700;
+  // The line stops at the arrowhead's base, so a thick line never covers the tip.
+  var HEAD = 11, HEAD_HOT = 17, TIP_GAP = 2;
+  var figSeq = 0;
+
+  var SHAPE_DEFAULTS = {
+    circle: { r: 26, tone: 'plain' },
+    box: { w: 120, h: 44, tone: 'plain' },
+    tri: { w: 64, h: 54, tone: 'plain' },
+    bar: { w: 1, h: 24, tone: 'plain' },
+    vline: { h: 40, tone: 'plain' },
+    text: { size: 16, anchor: 'middle', tone: 'plain' },
+  };
+
+  function isWide(cp) {
+    return (
+      (cp >= 0x1100 && cp <= 0x115f) ||
+      (cp >= 0x2e80 && cp <= 0x303e) ||
+      (cp >= 0x3040 && cp <= 0xa4cf) ||
+      (cp >= 0xac00 && cp <= 0xd7a3) ||
+      (cp >= 0xf900 && cp <= 0xfaff) ||
+      (cp >= 0xfe10 && cp <= 0xfe6f) ||
+      (cp >= 0xff00 && cp <= 0xff60) ||
+      (cp >= 0xffe0 && cp <= 0xffe6) ||
+      (cp >= 0x20000 && cp <= 0x2fffd) ||
+      (cp >= 0x30000 && cp <= 0x3fffd)
+    );
+  }
+
+  function estTextWidth(text, size) {
+    var w = 0;
+    var s = String(text || '');
+    for (var i = 0; i < s.length; ) {
+      var cp = s.codePointAt(i);
+      w += isWide(cp) ? size : size * 0.58;
+      i += cp > 0xffff ? 2 : 1;
+    }
+    return w;
+  }
+
+  function clamp(v, lo, hi) {
+    return v < lo ? lo : v > hi ? hi : v;
+  }
+
+  function mix(a, b, k) {
+    return a + (b - a) * k;
+  }
+
+  function holdMs(say) {
+    return Math.max(1800, 90 * String(say || '').length);
+  }
+
+  function itemBox(it) {
+    var x = it.x, y = it.y;
+    if (it.shape === 'circle') {
+      var r = it.r;
+      return { x1: x - r, y1: y - r, x2: x + r, y2: y + r, cx: x, cy: y };
+    }
+    if (it.shape === 'box' || it.shape === 'tri') {
+      var hw = it.w / 2, hh = it.h / 2;
+      return { x1: x - hw, y1: y - hh, x2: x + hw, y2: y + hh, cx: x, cy: y };
+    }
+    if (it.shape === 'bar') {
+      var bh = it.h / 2;
+      return { x1: x, y1: y - bh, x2: x + it.w, y2: y + bh, cx: x + it.w / 2, cy: y };
+    }
+    if (it.shape === 'vline') {
+      var vh = it.h / 2;
+      return { x1: x, y1: y - vh, x2: x, y2: y + vh, cx: x, cy: y };
+    }
+    // text
+    var sz = it.size || 16;
+    var tw = estTextWidth(it.label, sz);
+    var anchor = it.anchor || 'middle';
+    var x1 = anchor === 'start' ? x : anchor === 'end' ? x - tw : x - tw / 2;
+    return {
+      x1: x1,
+      y1: y - sz * 0.5,
+      x2: x1 + tw,
+      y2: y + sz * 0.5,
+      cx: x1 + tw / 2,
+      cy: y,
+    };
+  }
+
+  // Ray from (cx, cy) along unit vector (dx, dy) against triangle edges.
+  function triBorder(it, dx, dy) {
+    var cx = it.x, cy = it.y, hw = it.w / 2, hh = it.h / 2;
+    var pts = [
+      [cx, cy - hh],
+      [cx + hw, cy + hh],
+      [cx - hw, cy + hh],
+    ];
+    var best = Infinity;
+    for (var i = 0; i < 3; i++) {
+      var p1 = pts[i], p2 = pts[(i + 1) % 3];
+      var sx = p2[0] - p1[0], sy = p2[1] - p1[1];
+      var denom = dx * sy - dy * sx;
+      if (Math.abs(denom) < 1e-9) continue;
+      var qx = p1[0] - cx, qy = p1[1] - cy;
+      var t = (qx * sy - qy * sx) / denom;
+      var u = (qx * dy - qy * dx) / denom;
+      if (t > 0 && u >= -1e-6 && u <= 1 + 1e-6 && t < best) best = t;
+    }
+    return isFinite(best) ? [cx + dx * best, cy + dy * best] : [cx, cy];
+  }
+
+  function boxBorder(b, dx, dy, pad) {
+    var hw = Math.max(0, (b.x2 - b.x1) / 2) + (pad || 0);
+    var hh = Math.max(0, (b.y2 - b.y1) / 2) + (pad || 0);
+    var tx = Math.abs(dx) > 1e-9 ? hw / Math.abs(dx) : Infinity;
+    var ty = Math.abs(dy) > 1e-9 ? hh / Math.abs(dy) : Infinity;
+    var t = Math.min(tx, ty);
+    if (!isFinite(t)) return [b.cx, b.cy];
+    return [b.cx + dx * t, b.cy + dy * t];
+  }
+
+  function borderPoint(it, dx, dy) {
+    if (it.shape === 'circle') {
+      return [it.x + dx * it.r, it.y + dy * it.r];
+    }
+    if (it.shape === 'tri') {
+      return triBorder(it, dx, dy);
+    }
+    var pad = it.shape === 'text' ? 2 : 0;
+    return boxBorder(itemBox(it), dx, dy, pad);
+  }
+
+  function stateAt(spec, stepIndex) {
+    var steps = spec.steps || [];
+    var idx = clamp(Math.floor(stepIndex), 0, Math.max(0, steps.length - 1));
+    var items = {};
+    var id;
+    for (id in spec.items) {
+      if (!Object.prototype.hasOwnProperty.call(spec.items, id)) continue;
+      var raw = spec.items[id];
+      var def = SHAPE_DEFAULTS[raw.shape] || {};
+      var it = {};
+      var k;
+      for (k in def) it[k] = def[k];
+      for (k in raw) {
+        if (Object.prototype.hasOwnProperty.call(raw, k)) it[k] = raw[k];
+      }
+      items[id] = it;
+    }
+
+    var hidden = Object.create(null);
+    if (Array.isArray(spec.hidden)) {
+      for (var h = 0; h < spec.hidden.length; h++) hidden[spec.hidden[h]] = true;
+    }
+
+    for (var s = 0; s <= idx; s++) {
+      var st = steps[s] || {};
+      if (st.set) {
+        for (id in st.set) {
+          if (!Object.prototype.hasOwnProperty.call(st.set, id) || !items[id]) continue;
+          var patch = st.set[id];
+          for (var p in patch) {
+            if (Object.prototype.hasOwnProperty.call(patch, p)) items[id][p] = patch[p];
+          }
+        }
+      }
+      if (Array.isArray(st.show)) {
+        for (var si = 0; si < st.show.length; si++) delete hidden[st.show[si]];
+      }
+      if (Array.isArray(st.hide)) {
+        for (var hi = 0; hi < st.hide.length; hi++) hidden[st.hide[hi]] = true;
+      }
+    }
+
+    for (id in items) items[id].visible = !hidden[id];
+
+    var edges = {};
+    if (spec.edges) {
+      for (id in spec.edges) {
+        if (!Object.prototype.hasOwnProperty.call(spec.edges, id)) continue;
+        var e = spec.edges[id];
+        var fromIt = items[e.from];
+        var toIt = items[e.to];
+        edges[id] = {
+          from: e.from,
+          to: e.to,
+          label: e.label,
+          dashed: !!e.dashed,
+          visible: !hidden[id] && !!(fromIt && fromIt.visible) && !!(toIt && toIt.visible),
+        };
+      }
+    }
+
+    var curStep = steps[idx] || {};
+    var hot = Array.isArray(curStep.hot) ? curStep.hot.slice() : [];
+    return {
+      step: idx,
+      say: curStep.say || '',
+      line: typeof curStep.line === 'number' ? curStep.line : null,
+      hot: hot,
+      items: items,
+      edges: edges,
+    };
+  }
+
+  var NUM_FIELDS = { x: 1, y: 1, w: 1, h: 1, r: 1, size: 1 };
+
+  function frameAt(spec, t) {
+    var steps = spec.steps || [];
+    var last = Math.max(0, steps.length - 1);
+    var ct = clamp(t, 0, last);
+    var i = Math.floor(ct);
+    var j = Math.min(i + 1, last);
+    var q = ct - i;
+    var k = q * q * (3 - 2 * q); // smoothstep
+
+    var a = stateAt(spec, i);
+    var b = stateAt(spec, j);
+    var cur = k < 0.5 ? a : b;
+    var hotSet = Object.create(null);
+    for (var hi = 0; hi < cur.hot.length; hi++) hotSet[cur.hot[hi]] = true;
+
+    var items = {};
+    var id;
+    for (id in a.items) {
+      var ai = a.items[id], bi = b.items[id], ci = k < 0.5 ? ai : bi;
+      var out = {};
+      var key;
+      for (key in ci) {
+        if (key === 'visible') continue;
+        if (NUM_FIELDS[key] && typeof ai[key] === 'number' && typeof bi[key] === 'number') {
+          out[key] = mix(ai[key], bi[key], k);
+        } else {
+          out[key] = ci[key];
+        }
+      }
+      out.opacity = mix(ai.visible ? 1 : 0, bi.visible ? 1 : 0, k);
+      out.visible = out.opacity > 0;
+      out.hot = !!hotSet[id];
+      items[id] = out;
+    }
+
+    var edges = {};
+    for (id in a.edges) {
+      var ae = a.edges[id], be = b.edges[id];
+      var op = mix(ae.visible ? 1 : 0, be.visible ? 1 : 0, k);
+      edges[id] = {
+        from: ae.from,
+        to: ae.to,
+        label: ae.label,
+        dashed: ae.dashed,
+        opacity: op,
+        visible: op > 0,
+        hot: !!hotSet[id],
+      };
+    }
+
+    return {
+      t: ct,
+      k: k,
+      step: cur.step,
+      say: cur.say,
+      line: cur.line,
+      hot: cur.hot,
+      items: items,
+      edges: edges,
+    };
+  }
+
+  function svgEl(tag, attrs, text) {
+    var node = document.createElementNS(SVG_NS, tag);
+    if (attrs) {
+      for (var k in attrs) {
+        if (attrs[k] !== undefined && attrs[k] !== null) {
+          node.setAttribute(k, String(attrs[k]));
+        }
+      }
+    }
+    if (text !== undefined && text !== null) node.textContent = String(text);
+    return node;
+  }
+
+  function htmlEl(tag, cls, text) {
+    var node = document.createElement(tag);
+    if (cls) node.className = cls;
+    if (text !== undefined && text !== null) node.textContent = String(text);
+    return node;
+  }
+
+  // 箭頭兩端與標籤中心。標籤離線的距離看方向：水平線留半個字高，垂直線留半個字寬。
+  function edgeGeom(edge, items) {
+    if (!edge.visible) return null;
+    var fIt = items[edge.from], tIt = items[edge.to];
+    if (!fIt || !tIt) return null;
+    var fb = itemBox(fIt), tb = itemBox(tIt);
+    var vx = tb.cx - fb.cx, vy = tb.cy - fb.cy;
+    var dist = Math.hypot(vx, vy);
+    if (dist < 1e-3) return null;
+    var dx = vx / dist, dy = vy / dist;
+    var p1 = borderPoint(fIt, dx, dy);
+    var p2 = borderPoint(tIt, -dx, -dy);
+    var back = (edge.hot ? HEAD_HOT : HEAD) + TIP_GAP;
+    var ex = p2[0] - dx * back;
+    var ey = p2[1] - dy * back;
+    if ((ex - p1[0]) * dx + (ey - p1[1]) * dy < 2) {
+      ex = p2[0];
+      ey = p2[1];
+    }
+    var nx = -dy, ny = dx;
+    if (ny > 0.1 || (Math.abs(ny) <= 0.1 && nx < 0)) {
+      nx = -nx;
+      ny = -ny;
+    }
+    var off = Math.abs(ny) * 12 + Math.abs(nx) * (estTextWidth(edge.label, 13) / 2 + 6);
+    return { p1: p1, ex: ex, ey: ey, lx: (p1[0] + ex) / 2 + nx * off, ly: (p1[1] + ey) / 2 + ny * off };
+  }
+
+  function renderEdge(edge, items, uid) {
+    var m = edgeGeom(edge, items);
+    if (!m) return null;
+    var p1 = m.p1, ex = m.ex, ey = m.ey;
+    var g = svgEl('g', {
+      class: 'af-edge' + (edge.hot ? ' af-hot' : '') + (edge.dashed ? ' af-dashed' : ''),
+      opacity: edge.opacity < 1 ? edge.opacity.toFixed(3) : undefined,
+    });
+    var markerId = uid + (edge.hot ? '-arr-hot' : '-arr');
+    g.appendChild(svgEl('line', {
+      x1: p1[0].toFixed(2),
+      y1: p1[1].toFixed(2),
+      x2: ex.toFixed(2),
+      y2: ey.toFixed(2),
+      'marker-end': 'url(#' + markerId + ')',
+    }));
+    if (edge.label) {
+      g.appendChild(svgEl('text', {
+        class: 'af-edge-label' + (edge.hot ? ' af-hot' : ''),
+        x: m.lx.toFixed(2),
+        y: m.ly.toFixed(2),
+        'text-anchor': 'middle',
+        'dominant-baseline': 'central',
+      }, edge.label));
+    }
+    return g;
+  }
+
+  function triPoints(x, y, hw, hh) {
+    return (
+      x.toFixed(2) + ',' + (y - hh).toFixed(2) + ' ' +
+      (x + hw).toFixed(2) + ',' + (y + hh).toFixed(2) + ' ' +
+      (x - hw).toFixed(2) + ',' + (y + hh).toFixed(2)
+    );
+  }
+
+  function renderItem(it) {
+    if (!it.visible) return null;
+    var tone = it.tone || 'plain';
+    var cls = 'af-item af-shape-' + it.shape + ' af-tone-' + tone + (it.hot ? ' af-hot' : '');
+    var g = svgEl('g', {
+      class: cls,
+      opacity: it.opacity < 1 ? it.opacity.toFixed(3) : undefined,
+    });
+    var x = it.x, y = it.y;
+
+    if (it.shape === 'circle') {
+      var r = it.r;
+      if (it.hot) {
+        g.appendChild(svgEl('circle', { class: 'af-hot-ring', cx: x, cy: y, r: r + 5 }));
+      }
+      g.appendChild(svgEl('circle', { class: 'af-body', cx: x, cy: y, r: r }));
+      if (it.label) {
+        g.appendChild(svgEl('text', {
+          class: 'af-label', x: x, y: it.sub ? y - 7 : y,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.label));
+      }
+      if (it.sub) {
+        g.appendChild(svgEl('text', {
+          class: 'af-sub', x: x, y: y + 10,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.sub));
+      }
+    } else if (it.shape === 'box') {
+      var hw = it.w / 2, hh = it.h / 2;
+      if (it.hot) {
+        g.appendChild(svgEl('rect', {
+          class: 'af-hot-ring', x: x - hw - 4.5, y: y - hh - 4.5,
+          width: it.w + 9, height: it.h + 9, rx: 10,
+        }));
+      }
+      g.appendChild(svgEl('rect', {
+        class: 'af-body', x: x - hw, y: y - hh, width: it.w, height: it.h, rx: 7,
+      }));
+      if (it.label) {
+        g.appendChild(svgEl('text', {
+          class: 'af-label', x: x, y: it.sub ? y - 9 : y,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.label));
+      }
+      if (it.sub) {
+        g.appendChild(svgEl('text', {
+          class: 'af-sub', x: x, y: y + 11,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.sub));
+      }
+    } else if (it.shape === 'tri') {
+      var thw = it.w / 2, thh = it.h / 2;
+      if (it.hot) {
+        g.appendChild(svgEl('polygon', {
+          class: 'af-hot-ring',
+          points: triPoints(x, y, thw + 6, thh + 6),
+        }));
+      }
+      g.appendChild(svgEl('polygon', {
+        class: 'af-body', points: triPoints(x, y, thw, thh),
+      }));
+      if (it.label) {
+        g.appendChild(svgEl('text', {
+          class: 'af-label', x: x, y: y + it.h * 0.16,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.label));
+      }
+    } else if (it.shape === 'bar') {
+      var bh = it.h / 2;
+      if (it.hot) {
+        g.appendChild(svgEl('rect', {
+          class: 'af-hot-ring', x: x - 3.5, y: y - bh - 3.5,
+          width: it.w + 7, height: it.h + 7, rx: 7,
+        }));
+      }
+      g.appendChild(svgEl('rect', {
+        class: 'af-body', x: x, y: y - bh, width: it.w, height: it.h, rx: 4,
+      }));
+      if (it.label) {
+        g.appendChild(svgEl('text', {
+          class: 'af-bar-label', x: x + it.w / 2, y: y,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.label));
+      }
+    } else if (it.shape === 'vline') {
+      var vh = it.h / 2;
+      g.appendChild(svgEl('line', {
+        class: 'af-body', x1: x, y1: y - vh, x2: x, y2: y + vh,
+      }));
+      if (it.label) {
+        g.appendChild(svgEl('text', {
+          class: 'af-sub', x: x, y: y - vh - 10,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.label));
+      }
+    } else if (it.shape === 'text') {
+      var sz = it.size || 16;
+      if (it.hot) {
+        var b = itemBox(it);
+        g.appendChild(svgEl('rect', {
+          class: 'af-text-hot',
+          x: b.x1 - 6, y: b.y1 - 4,
+          width: (b.x2 - b.x1) + 12, height: (b.y2 - b.y1) + 8, rx: 5,
+        }));
+      }
+      g.appendChild(svgEl('text', {
+        class: 'af-free-text',
+        x: x, y: y,
+        'font-size': sz,
+        'text-anchor': it.anchor || 'middle',
+        'dominant-baseline': 'central',
+      }, it.label || ''));
+    }
+    return g;
+  }
+
+  function mount(host, spec, opt) {
+    opt = opt || {};
+    var isStatic = !spec.steps;
+    if (isStatic) spec = Object.assign({}, spec, { steps: [{ say: '', hot: spec.hot || [] }] });
+    var uid = 'af-' + (++figSeq);
+    var steps = spec.steps || [];
+    var last = Math.max(0, steps.length - 1);
+    var still = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    host.classList.add('af-fig');
+    if (!isStatic) host.setAttribute('tabindex', '0');
+    host.setAttribute('role', 'region');
+    host.setAttribute('aria-label', spec.title || spec.alt || '');
+    host.replaceChildren();
+
+    if (spec.title) {
+      host.appendChild(htmlEl('h2', 'af-title', spec.title));
+    }
+
+    var stage = htmlEl('div', 'af-stage');
+    var svg = svgEl('svg', {
+      class: 'af-svg',
+      viewBox: '-6 -6 ' + (spec.width + 12) + ' ' + (spec.height + 12),   // 留 6 給靠邊物件的強調外框
+      role: 'img',
+      'aria-label': spec.alt || '',
+    });
+    svg.style.minWidth = (spec.width * 0.8) + 'px';
+    svg.style.maxWidth = (spec.width * 1.4) + 'px';
+
+    var defs = svgEl('defs');
+    function makeMarker(id, cls, size) {
+      var m = svgEl('marker', {
+        id: id,
+        viewBox: '0 0 10 10',
+        refX: '0',
+        refY: '5',
+        markerWidth: size,
+        markerHeight: size,
+        markerUnits: 'userSpaceOnUse',
+        orient: 'auto',
+      });
+      m.appendChild(svgEl('path', { d: 'M0 1 L10 5 L0 9 Z', class: cls }));
+      return m;
+    }
+    defs.appendChild(makeMarker(uid + '-arr', 'af-arr', HEAD));
+    defs.appendChild(makeMarker(uid + '-arr-hot', 'af-arr-hot', HEAD_HOT));
+    svg.appendChild(defs);
+
+    var scene = svgEl('g', { class: 'af-scene' });
+    svg.appendChild(scene);
+    stage.appendChild(svg);
+    host.appendChild(stage);
+
+    if (spec.legend) {
+      host.appendChild(htmlEl('p', 'af-legend', spec.legend));
+    }
+
+    var lineEls = [];
+    if (spec.code && Array.isArray(spec.code.lines) && spec.code.lines.length) {
+      var codeWrap = htmlEl('div', 'af-code-wrap');
+      if (spec.code.cite) {
+        codeWrap.appendChild(htmlEl('div', 'af-cite', spec.code.cite));
+      }
+      var pre = htmlEl('pre', 'af-code');
+      for (var li = 0; li < spec.code.lines.length; li++) {
+        var ln = htmlEl('span', 'af-line', (spec.code.lines[li] || ' ').replace(/([^\t]*)\t/g, function (m, a) { return a + '        '.slice(a.length % 8); }));
+        lineEls.push(ln);
+        pre.appendChild(ln);
+      }
+      codeWrap.appendChild(pre);
+      host.appendChild(codeWrap);
+    }
+
+    // Reserve height for longest caption using stacked CSS grid cells.
+    var cap = htmlEl('div', 'af-cap');
+    for (var ci = 0; ci < steps.length; ci++) {
+      var sizer = htmlEl('span', 'af-cap-sizer', steps[ci].say || '');
+      sizer.setAttribute('aria-hidden', 'true');
+      cap.appendChild(sizer);
+    }
+    var capLive = htmlEl('span', 'af-cap-live', '');
+    capLive.setAttribute('aria-live', 'polite');
+    cap.appendChild(capLive);
+    if (!isStatic) host.appendChild(cap);
+
+    var ctrl = htmlEl('div', 'af-ctrl');
+    var prevBtn = htmlEl('button', 'af-btn af-prev', '上一步');
+    prevBtn.type = 'button';
+    var nextBtn = htmlEl('button', 'af-btn af-next', '下一步');
+    nextBtn.type = 'button';
+    var playBtn = htmlEl('button', 'af-btn af-play', '播放');
+    playBtn.type = 'button';
+    var countEl = htmlEl('span', 'af-count', '1 / ' + steps.length);
+    ctrl.appendChild(prevBtn);
+    ctrl.appendChild(nextBtn);
+    ctrl.appendChild(playBtn);
+    ctrl.appendChild(countEl);
+    if (!isStatic) host.appendChild(ctrl);
+
+    var at = 0;
+    var curT = 0;
+    var run = 0;
+    var rafId = 0;
+    var timer = 0;
+    var playing = false;
+
+    function draw(t) {
+      var fr = frameAt(spec, t);
+      curT = fr.t;
+      var nodes = [];
+      var id, node;
+      function addItem(k) {
+        var n = renderItem(fr.items[k]);
+        if (n) { if (opt.ref) n.setAttribute('data-ref', opt.ref + k); nodes.push(n); }
+      }
+      // 沒有 label 的 box 是外框：最先畫，箭頭才不會被它蓋住。其餘物件畫在箭頭上面，蓋住接點。
+      function isFrame(it) { return it.shape === 'box' && !it.label; }
+      for (id in fr.items) if (isFrame(fr.items[id])) addItem(id);
+      for (id in fr.edges) {
+        node = renderEdge(fr.edges[id], fr.items, uid);
+        if (node) { if (opt.ref) node.setAttribute('data-ref', opt.ref + id); nodes.push(node); }
+      }
+      for (id in fr.items) if (!isFrame(fr.items[id])) addItem(id);
+      scene.replaceChildren.apply(scene, nodes);
+
+      for (var m = 0; m < lineEls.length; m++) {
+        lineEls[m].classList.toggle('af-on', fr.line === m);
+      }
+      if (capLive.textContent !== fr.say) capLive.textContent = fr.say;
+      countEl.textContent = (fr.step + 1) + ' / ' + steps.length;
+      prevBtn.disabled = fr.step <= 0;
+      nextBtn.disabled = fr.step >= last;
+      if (!playing) playBtn.textContent = fr.step >= last ? '重播' : '播放';
+      if (opt.onDraw) opt.onDraw();
+    }
+
+    function cancelAnim() {
+      run++;
+      if (rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+    }
+
+    function stop() {
+      playing = false;
+      if (timer) {
+        clearTimeout(timer);
+        timer = 0;
+      }
+      playBtn.textContent = at >= last ? '重播' : '播放';
+    }
+
+    function go(to, onDone) {
+      var target = clamp(to, 0, last);
+      var from = curT;
+      cancelAnim();
+      var myRun = run;
+      at = target;
+      if (still || target < from || target === from) {
+        draw(target);
+        if (onDone) onDone();
+        return;
+      }
+      var t0 = performance.now();
+      function tick(now) {
+        if (myRun !== run) return;
+        var p = clamp((now - t0) / TRANSITION_MS, 0, 1);
+        draw(p < 1 ? mix(from, target, p) : target);
+        if (p < 1) {
+          rafId = requestAnimationFrame(tick);
+        } else {
+          rafId = 0;
+          if (onDone) onDone();
+        }
+      }
+      rafId = requestAnimationFrame(tick);
+    }
+
+    function scheduleNext() {
+      if (!playing) return;
+      if (at >= last) {
+        stop();
+        return;
+      }
+      timer = setTimeout(function () {
+        timer = 0;
+        if (!playing) return;
+        go(at + 1, scheduleNext);
+      }, holdMs(steps[at].say));
+    }
+
+    prevBtn.addEventListener('click', function () {
+      stop();
+      go(Math.max(0, at - 1));
+    });
+    nextBtn.addEventListener('click', function () {
+      stop();
+      go(Math.min(last, at + 1));
+    });
+    playBtn.addEventListener('click', function () {
+      if (playing) {
+        stop();
+        return;
+      }
+      playing = true;
+      playBtn.textContent = '暫停';
+      if (at >= last) {
+        go(0, scheduleNext);
+      } else {
+        go(at + 1, scheduleNext);
+      }
+    });
+    host.addEventListener('keydown', function (e) {
+      if (e.altKey || e.ctrlKey || e.metaKey) return;
+      if (!host.contains(document.activeElement)) return;
+      if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        stop();
+        go(Math.max(0, at - 1));
+      } else if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        stop();
+        go(Math.min(last, at + 1));
+      }
+    });
+
+    draw(0);
+
+    return {
+      seek: function (t) {
+        stop();
+        cancelAnim();
+        var ct = clamp(Number(t) || 0, 0, last);
+        at = Math.round(ct);
+        draw(ct);
+      },
+      steps: steps.length,
+    };
+  }
+
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = { stateAt: stateAt, frameAt: frameAt, estTextWidth: estTextWidth, itemBox: itemBox, edgeGeom: edgeGeom, mount: mount };
+  } else {
+    root.AnimFigure = { mount: mount };
+  }
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+</script>
 <script>
-const D = {"v":1,"kind":"chapter","nav":{"prev":{"title":"Ch8 中斷與延遲執行","href":"../08-interrupts/index.html"},"next":{"title":"Ch10 RCU 與 per-CPU","href":"../10-rcu-percpu/index.html"},"viz":[{"title":"排隊的 spinlock：誰、什麼資料、怎麼通知","href":"../../codeviz/09-synchronization/intro.html"},{"title":"qspinlock 的三條路","href":"../../codeviz/09-synchronization/overview.html"},{"title":"三顆 CPU 排隊搶同一把 qspinlock","href":"../../codeviz/09-synchronization/qspinlock.html"}]},"lab":{"title":"讓 lockdep 抓到一個沒發生的死結","html":"\u003cp>module \u003ccode>apps/ch09-lockdep\u003c/code> 在單一執行緒裡先拿 A 再拿 B，放掉之後先拿 B 再拿 A。它永遠不會卡住。先猜：B2 核心會不會抱怨？\u003c/p>\u003cpre>tools/module.sh apps/ch09-lockdep b2\ntools/vm.sh env MODS=apps/ch09-lockdep/ld.ko TEST=apps/ch09-lockdep/run.sh \\\n  tools/qemu.sh b2 -append \"console=ttyAMA0 nokaslr panic=-1 ch09=abba\"\u003c/pre>\u003cp>然後改一個地方：把 \u003ccode>ld.c\u003c/code> 的 \u003ccode>path_ba()\u003c/code> 改成跟 \u003ccode>path_ab()\u003c/code> 一樣先拿 \u003ccode>lock_a\u003c/code>，重編再跑一次。\u003c/p>","answer":"\u003cp>原版（節錄）：\u003c/p>\u003cpre>WARNING: possible circular locking dependency detected\ninsmod/77 is trying to acquire lock:\n... (lock_a){+.+.}-{4:4}, at: path_ba+0x3c/0x70 [ld]\nbut task is already holding lock:\n... (lock_b){+.+.}-{4:4}, at: path_ba+0x30/0x70 [ld]\n...\nch09 lockdep path_ba done\nch09 lockdep end\n debug_locks:                             0\u003c/pre>\u003cp>程式跑完了，沒有死結，但 lockdep 已經回報。改成同順序後沒有任何 WARNING，最後一行是 \u003ccode>debug_locks: 1\u003c/code>。\u003ccode>0\u003c/code> 代表 lockdep 回報過一次後把自己關掉，之後的問題要重開機才看得到。\u003c/p>"},"series":{"title":"Ch9 同步","subtitle":"弱記憶體序的多核機器上，鎖要正確、可擴充，還要能被驗證","count":6},"n":6,"title":"今天寫程式怎麼選鎖","predict":{"q":"你的 kernel 沒開 PREEMPT_RT。有辦法在這台機器上抓出「只在 RT 上會壞」的鎖用法嗎？","a":"有。開 PROVE_RAW_LOCK_NESTING 後，lockdep 依鎖型別在 RT 上的性質檢查巢狀順序，在非 RT 核心上就回報。"},"goal":"讓你寫的加鎖程式在每條錯誤路徑都解鎖，並且在 PREEMPT_RT 上也成立。","done":"你能依執行情境挑鎖型別，使用 guard()，並讀懂「Invalid wait context」。","question":null,"recall":"上回說到，lockdep 以類別記順序和中斷用法，各走一次就能回報。最後來看寫新程式時的選擇。","next":null,"verify":"\u003cp>lab 的 \u003ccode>sleep\u003c/code>、\u003ccode>wait\u003c/code>、\u003ccode>hardirq\u003c/code> 三個情境（B2）各得到預期的報告。開發時的清單：\u003c/p>\u003col>\u003cli>測試核心開 \u003ccode>PROVE_LOCKING\u003c/code>、\u003ccode>PROVE_RAW_LOCK_NESTING\u003c/code>、\u003ccode>DEBUG_ATOMIC_SLEEP\u003c/code>。\u003c/li>\u003cli>跑過改動的每條路徑，包含錯誤路徑。\u003c/li>\u003cli>\u003ccode>/proc/lockdep_stats\u003c/code> 的 \u003ccode>debug_locks\u003c/code> 仍是 1。\u003c/li>\u003cli>無鎖的部分：每個屏障有配對註解，必要時附 litmus test。\u003c/li>\u003c/ol>","verifyFig":null,"sections":[{"title":"讓每條返回路徑都自動解鎖","goal":"函式有幾個 \u003ccode>return\u003c/code>，都不可能忘記解鎖。","problem":"C 沒有解構子。傳統寫法是 \u003ccode>goto out_unlock\u003c/code>，加一條錯誤路徑就可能漏一次。漏解鎖在測試時通常看不出來，因為錯誤路徑很少走。","lead":null,"blocks":[{"type":"p","html":"kernel 用編譯器的 \u003ccode>cleanup\u003c/code> 屬性：變數離開作用域時自動呼叫指定函式。\u003ccode>include/linux/cleanup.h\u003c/code> 把它包成「class」："},{"type":"code","file":"include/linux/cleanup.h","abs":"/Volumes/LinuxSrc/linux/include/linux/cleanup.h","title":"DEFINE_GUARD","start":394,"end":397,"lines":[{"n":394,"t":"#define DEFINE_GUARD(_name, _type, _lock, _unlock) \\","off":false},{"n":395,"t":"    static __always_inline __nonnull_args(1) _type class_##_name##_constructor(_type _T); \\","off":false},{"n":396,"t":"    DEFINE_CLASS(_name, _type, _unlock, ({ _lock; _T; }), _type _T); \\","off":false,"k":"cls","refs":[],"state":null},{"n":397,"t":"    DEFINE_CLASS_IS_GUARD(_name)","off":false}],"focus":{"cls":396},"note":null},{"type":"code","file":"include/linux/cleanup.h","abs":"/Volumes/LinuxSrc/linux/include/linux/cleanup.h","title":"guard()","start":417,"end":418,"lines":[{"n":417,"t":"#define guard(_name) \\","off":false},{"n":418,"t":"    CLASS(_name, __UNIQUE_ID(guard))","off":false,"k":"g","refs":[],"state":null}],"focus":{"g":418},"note":null},{"type":"p","html":"\u003ccode>guard(x)(arg)\u003c/code> 宣告一個匿名變數：建構時加鎖，離開作用域時解鎖。spinlock 的各種版本用帶旗標欄位的變形，例如 irqsave："},{"type":"code","file":"include/linux/spinlock.h","abs":"/Volumes/LinuxSrc/linux/include/linux/spinlock.h","title":"spinlock_irqsave guard","start":642,"end":645,"lines":[{"n":642,"t":"DEFINE_LOCK_GUARD_1(spinlock_irqsave, spinlock_t,","off":false},{"n":643,"t":"            spin_lock_irqsave(_T->lock, _T->flags),","off":false,"k":"l","refs":["gd-l"],"state":null},{"n":644,"t":"            spin_unlock_irqrestore(_T->lock, _T->flags),","off":false,"k":"u","refs":["gd-u"],"state":null},{"n":645,"t":"            unsigned long flags)","off":false}],"focus":{"l":643,"u":644},"note":null},{"type":"p","html":"用起來是這樣，整個函式沒有一個 unlock："},{"type":"code","file":"kernel/signal.c","abs":"/Volumes/LinuxSrc/linux/kernel/signal.c","title":"void flush_itimer_signals(void)","start":1980,"end":1987,"lines":[{"n":1980,"t":"void flush_itimer_signals(void)","off":false},{"n":1981,"t":"{","off":false},{"n":1982,"t":"    struct task_struct *tsk = current;","off":false},{"n":1983,"t":"","off":false},{"n":1984,"t":"    guard(spinlock_irqsave)(&tsk->sighand->siglock);","off":false,"k":"g","refs":[],"state":null},{"n":1985,"t":"    __flush_itimer_signals(&tsk->pending);","off":false},{"n":1986,"t":"    __flush_itimer_signals(&tsk->signal->shared_pending);","off":false},{"n":1987,"t":"}","off":false}],"focus":{"g":1984},"note":null},{"type":"p","html":"只想鎖一小段時用 \u003ccode>scoped_guard()\u003c/code>，鎖的範圍就是那對大括號："},{"type":"code","file":"kernel/signal.c","abs":"/Volumes/LinuxSrc/linux/kernel/signal.c","title":"do_exit 路徑（節錄：scoped_guard 前半）","start":3211,"end":3227,"lines":[{"n":3211,"t":"    scoped_guard(spinlock_irq, &tsk->sighand->siglock) {","off":false,"k":"s","refs":[],"state":null},{"n":3212,"t":"        tsk->flags |= PF_EXITING;","off":false},{"n":3213,"t":"","off":false},{"n":3214,"t":"        sigqueue_dequeue_pending(&tsk->pending, &sigq_list);","off":false}],"focus":{"s":3211},"note":null},{"type":"fig","fig":{"type":"flow","id":"gd","nodes":[{"id":"gd-l","label":"宣告 guard：加鎖","col":1,"row":1,"kind":"code"},{"id":"gd-body","label":"本體：任意 return","col":1,"row":2,"kind":"note"},{"id":"gd-u","label":"離開作用域：解鎖","col":1,"row":3,"kind":"ok"}],"edges":[{"from":"gd-l","to":"gd-body","kind":"pass"},{"from":"gd-body","to":"gd-u","kind":"pass"}]}},{"type":"aside","kind":"warn","html":"\u003cp>兩個坑。第一，解鎖順序是宣告的反序；\u003ccode>__free()\u003c/code> 的指標和 \u003ccode>guard()\u003c/code> 混用時，宣告順序寫錯會在沒鎖的情況下釋放。\u003ccode>cleanup.h\u003c/code> 開頭有完整例子。第二，同一個函式不要混用 \u003ccode>goto\u003c/code> 清理和 cleanup 屬性。\u003c/p>\u003cp>各子系統口味不同：networking 明確不鼓勵在超過 20 行的函式用 \u003ccode>guard()\u003c/code>。送 patch 前看該子系統的 \u003ccode>maintainer-*.rst\u003c/code>。\u003c/p>","limit":null,"title":null},{"type":"conclude","html":"新程式優先考慮 \u003ccode>guard()\u003c/code> / \u003ccode>scoped_guard()\u003c/code>，但\u003cb>跟著所在檔案和子系統的既有寫法\u003c/b>。","proof":"\u003ccode>flush_itimer_signals()\u003c/code> 只有一行加鎖，沒有任何解鎖呼叫。","cite":[{"file":"Documentation/process/maintainer-netdev.rst","abs":"/Volumes/LinuxSrc/linux/Documentation/process/maintainer-netdev.rst","has":"Use of ``guard()`` is discouraged within any function longer than 20 lines","line":486,"approx":null}]}]},{"title":"依執行情境挑鎖","goal":"看到「誰會存取這份資料」就能決定用什麼鎖。","problem":"課本只有一種互斥。kernel 有會睡的、忙等的、只關本地 CPU 的，選錯了不是死結就是違規。","lead":null,"blocks":[{"type":"fig","fig":{"type":"table","id":"pick","cols":["誰會碰這份資料","用什麼","理由"],"rows":[{"id":"pk-m","cells":["只有 process context，臨界區可能睡（配置記憶體、I/O）","\u003ccode>mutex\u003c/code>","可以睡；有 owner、可忙等"]},{"id":"pk-s","cells":["process context，短、不睡","\u003ccode>spinlock_t\u003c/code>","忙等；持有時不可排程"]},{"id":"pk-i","cells":["中斷 handler 也會碰","\u003ccode>spin_lock_irqsave()\u003c/code>","否則本地中斷打斷持鎖者"]},{"id":"pk-b","cells":["softirq 也會碰","\u003ccode>spin_lock_bh()\u003c/code>","擋 softirq 就夠"]},{"id":"pk-r","cells":["排程器、中斷控制器等不能被搶佔的底層","\u003ccode>raw_spinlock_t\u003c/code>","RT 上仍然真的忙等"]},{"id":"pk-p","cells":["per-CPU 資料，只防本地重入","\u003ccode>local_lock_t\u003c/code>","有名字、lockdep 看得到"]},{"id":"pk-n","cells":["只改一個整數","\u003ccode>atomic_t\u003c/code> / \u003ccode>refcount_t\u003c/code>","不需要鎖"]}],"caption":"讀多寫少另有 RCU（下一章）。"}},{"type":"p","html":"硬規則是巢狀方向：\u003cb>睡眠鎖裡可以拿忙等鎖，反過來不行\u003c/b>。持 spinlock 時呼叫可能睡的函式，B2 會立刻抱怨。實驗的 \u003ccode>sleep\u003c/code> 情境（持 spinlock 拿 mutex）："},{"type":"p","html":"\u003cpre>BUG: sleeping function called from invalid context at kernel/locking/mutex.c:623\nin_atomic(): 1, irqs_disabled(): 0, non_block: 0, pid: 78, name: insmod\npreempt_count: 1, expected: 0\n...\n[ BUG: Invalid wait context ]\ninsmod/78 is trying to lock:\n... (lock_a){....}-{4:4}, at: ld_init+0x11c/0xf68 [ld]\ncontext-{5:5}\n #0: ... (normal){+.+.}-{3:3}, at: ld_init+0x110/0xf68 [ld]\u003c/pre>"},{"type":"p","html":"這是 \u003ccode>CONFIG_DEBUG_ATOMIC_SLEEP\u003c/code> 的 \u003ccode>might_sleep()\u003c/code> 檢查：\u003ccode>preempt_count\u003c/code> 是 1 而不是 0。這次沒有真的睡（mutex 沒人搶），但只要有競爭就會在 spinlock 裡排程。\u003ccode>PROVE_RAW_LOCK_NESTING\u003c/code> 也同時回報 \u003ccode>Invalid wait context\u003c/code>。這一個不是「只有 RT 才壞」，在非 RT 核心上一樣是 bug。"},{"type":"aside","kind":"deep","html":"\u003cp>\u003ccode>semaphore\u003c/code> 沒有 owner，RT 無法做優先權繼承，一般新程式不需要它。等「某事完成」用 \u003ccode>completion\u003c/code>。\u003c/p>","limit":null,"title":null},{"type":"conclude","html":"先問\u003cb>誰會碰\u003c/b>、\u003cb>臨界區會不會睡\u003c/b>，再選鎖。","proof":"持 spinlock 拿 mutex 回報 \u003ccode>sleeping function called from invalid context\u003c/code>，\u003ccode>preempt_count: 1\u003c/code>。","cite":[{"file":"Documentation/locking/locktypes.rst","abs":"/Volumes/LinuxSrc/linux/Documentation/locking/locktypes.rst","has":"Sleeping lock types cannot nest inside CPU local and spinning lock types.","line":537,"approx":null}]}]},{"title":"讓同一份原始碼在即時核心上也成立","goal":"知道 \u003ccode>spinlock_t\u003c/code> 在 \u003ccode>PREEMPT_RT\u003c/code> 上變成什麼，哪些假設會失效。","problem":"即時系統要求高優先權 task 能很快上 CPU。忙等而且關搶佔的臨界區越多，延遲越不可控。但改寫全部驅動不可能。","lead":null,"blocks":[{"type":"p","html":"做法是\u003cb>換掉型別的實作，不換原始碼\u003c/b>。同一個名字在兩種組態是兩個結構："},{"type":"code","file":"include/linux/spinlock_types.h","abs":"/Volumes/LinuxSrc/linux/include/linux/spinlock_types.h","title":"spinlock_t 的兩種定義（節錄）","start":14,"end":74,"lines":[{"n":14,"t":"#ifndef CONFIG_PREEMPT_RT","off":false},{"n":15,"t":"","off":false},{"n":16,"t":"/* Non PREEMPT_RT kernels map spinlock to raw_spinlock */","off":false},{"n":17,"t":"context_lock_struct(spinlock) {","off":false},{"n":18,"t":"    union {","off":false},{"n":19,"t":"        struct raw_spinlock rlock;","off":false,"k":"nrt","refs":["rt-n"],"state":null},{"n":20,"t":"","off":false},{"n":21,"t":"#ifdef CONFIG_DEBUG_LOCK_ALLOC","off":false},{"n":22,"t":"# define LOCK_PADSIZE (offsetof(struct raw_spinlock, dep_map))","off":false},{"n":23,"t":"        struct {","off":false},{"n":24,"t":"            u8 __padding[LOCK_PADSIZE];","off":false},{"n":25,"t":"            struct lockdep_map dep_map;","off":false},{"n":26,"t":"        };","off":false},{"n":27,"t":"#endif","off":false},{"n":28,"t":"    };","off":false},{"n":29,"t":"};","off":false},{"n":30,"t":"typedef struct spinlock spinlock_t;","off":false},{"n":31,"t":"","off":false},{"gap":15},{"n":47,"t":"","off":true},{"n":48,"t":"/* PREEMPT_RT kernels map spinlock to rt_mutex */","off":true},{"n":49,"t":"#include \u003clinux/rtmutex.h>","off":true},{"n":50,"t":"","off":true},{"n":51,"t":"context_lock_struct(spinlock) {","off":true},{"n":52,"t":"    struct rt_mutex_base    lock;","off":true},{"n":53,"t":"#ifdef CONFIG_DEBUG_LOCK_ALLOC","off":true},{"n":54,"t":"    struct lockdep_map    dep_map;","off":true},{"n":55,"t":"#endif","off":false},{"n":56,"t":"};","off":true},{"n":57,"t":"typedef struct spinlock spinlock_t;","off":true}],"focus":{"nrt":19},"note":"反灰的部分是本 build 沒編譯的 RT 版本。"},{"type":"p","html":"RT 版的加鎖是一把有優先權繼承的 rt_mutex："},{"type":"code","file":"kernel/locking/spinlock_rt.c","abs":"/Volumes/LinuxSrc/linux/kernel/locking/spinlock_rt.c","title":"static __always_inline void __rt_spin_lock(spinlock_t *lock)","start":46,"end":52,"lines":[{"n":46,"t":"static __always_inline void __rt_spin_lock(spinlock_t *lock)","off":false},{"n":47,"t":"{","off":false},{"n":48,"t":"    rtlock_might_resched();","off":false},{"n":49,"t":"    rtlock_lock(&lock->lock);","off":false,"k":"l","refs":["rt-r"],"state":null},{"n":50,"t":"    rcu_read_lock();","off":false,"k":"rcu","refs":[],"state":null},{"n":51,"t":"    migrate_disable();","off":false,"k":"m","refs":["rt-r"],"state":null},{"n":52,"t":"}","off":false}],"focus":{"l":49,"rcu":50,"m":51},"note":null},{"type":"p","html":"沒有 \u003ccode>preempt_disable()\u003c/code>。它仍做 \u003ccode>migrate_disable()\u003c/code>，所以持鎖期間留在同一顆 CPU，per-CPU 指標照樣有效。拿不到鎖時會睡。"},{"type":"fig","fig":{"type":"table","id":"rt","cols":["\u003ccode>spin_lock()\u003c/code> 的性質","非 RT","RT"],"rows":[{"id":"rt-n","cells":["實作","\u003ccode>raw_spinlock\u003c/code>（qspinlock）","\u003ccode>rt_mutex\u003c/code>"]},{"id":"rt-r","cells":["持鎖時","不可搶佔","可搶佔、不可遷移、可能睡"]},{"cells":["\u003ccode>_irqsave\u003c/code> 後綴","關本地中斷","\u003cb>不\u003c/b>關中斷"]},{"cells":["\u003ccode>raw_spinlock_t\u003c/code>","忙等","一樣忙等"]}]}},{"type":"p","html":"所以課本和常見說法「spinlock 一定忙等、不睡眠」在 RT 上不成立。只有 \u003ccode>raw_spinlock_t\u003c/code> 保證忙等。"},{"type":"aside","kind":"deep","html":"\u003cp>RT 上的常見錯法，文件都有例子：\u003ccode>local_irq_disable()\u003c/code> 之後 \u003ccode>spin_lock()\u003c/code>（改用 \u003ccode>spin_lock_irq()\u003c/code>）；持 \u003ccode>raw_spinlock_t\u003c/code> 時 \u003ccode>kmalloc(GFP_ATOMIC)\u003c/code>；\u003ccode>get_cpu_ptr()\u003c/code> 關了搶佔後再拿 \u003ccode>spinlock_t\u003c/code>。\u003c/p>\u003cp>本章沒有建 PREEMPT_RT 的核心，RT 上的執行期行為未實測。\u003c/p>","limit":null,"title":null},{"type":"conclude","html":"\u003cb>不要依賴「拿了 spinlock 就關了搶佔或中斷」\u003c/b>。需要那個性質時，明確說出來或用 \u003ccode>raw_spinlock_t\u003c/code>。","proof":"RT 版 \u003ccode>__rt_spin_lock()\u003c/code> 只呼叫 \u003ccode>rtlock_lock\u003c/code>、\u003ccode>rcu_read_lock\u003c/code>、\u003ccode>migrate_disable\u003c/code>。未實機量測 RT 核心。","cite":[{"file":"Documentation/locking/locktypes.rst","abs":"/Volumes/LinuxSrc/linux/Documentation/locking/locktypes.rst","has":"On a PREEMPT_RT kernel spinlock_t is mapped to a separate implementation","line":253,"approx":null}]}]},{"title":"在一般機器上抓出只有即時核心才會壞的寫法","goal":"不建 RT 核心，也讓違反 RT 規則的巢狀被回報。","problem":"大多數開發者的測試核心沒開 RT。違規要等到 RT 使用者那邊才爆。","lead":null,"blocks":[{"type":"p","html":"lockdep 給每個鎖類別一個 \u003cb>wait type\u003c/b>，代表「在 RT 上它屬於哪一級」："},{"type":"code","file":"include/linux/lockdep_types.h","abs":"/Volumes/LinuxSrc/linux/include/linux/lockdep_types.h","title":"enum lockdep_wait_type","start":17,"end":31,"lines":[{"n":17,"t":"enum lockdep_wait_type {","off":false},{"n":18,"t":"    LD_WAIT_INV = 0,    /* not checked, catch all */","off":false},{"n":19,"t":"","off":false},{"n":20,"t":"    LD_WAIT_FREE,        /* wait free, rcu etc.. */","off":false},{"n":21,"t":"    LD_WAIT_SPIN,        /* spin loops, raw_spinlock_t etc.. */","off":false,"k":"s","refs":["wt-2"],"state":null},{"n":22,"t":"","off":false},{"n":23,"t":"#ifdef CONFIG_PROVE_RAW_LOCK_NESTING","off":false},{"n":24,"t":"    LD_WAIT_CONFIG,        /* preemptible in PREEMPT_RT, spinlock_t etc.. */","off":false,"k":"c","refs":["wt-3"],"state":null},{"n":25,"t":"#else","off":false},{"n":26,"t":"    LD_WAIT_CONFIG = LD_WAIT_SPIN,","off":true},{"n":27,"t":"#endif","off":false},{"n":28,"t":"    LD_WAIT_SLEEP,        /* sleeping locks, mutex_t etc.. */","off":false,"k":"sl","refs":["wt-4"],"state":null},{"n":29,"t":"","off":false},{"n":30,"t":"    LD_WAIT_MAX,        /* must be last */","off":false},{"n":31,"t":"};","off":false}],"focus":{"s":21,"c":24,"sl":28},"note":null},{"type":"p","html":"拿新鎖時比較兩個數字：新鎖的等級不能高於目前情境允許的最大值。"},{"type":"code","file":"kernel/locking/lockdep.c","abs":"/Volumes/LinuxSrc/linux/kernel/locking/lockdep.c","title":"check_wait_context()（節錄）","start":4896,"end":4949,"lines":[{"n":4919,"t":"    curr_inner = task_wait_context(curr);","off":false},{"n":4920,"t":"","off":false},{"n":4921,"t":"    for (; depth \u003c curr->lockdep_depth; depth++) {","off":false},{"n":4922,"t":"        struct held_lock *prev = curr->held_locks + depth;","off":false},{"n":4923,"t":"        struct lock_class *class = hlock_class(prev);","off":false},{"n":4924,"t":"        u8 prev_inner = class->wait_type_inner;","off":false},{"n":4925,"t":"","off":false},{"n":4926,"t":"        if (prev_inner) {","off":false},{"n":4927,"t":"            /*","off":false},{"n":4928,"t":"             * We can have a bigger inner than a previous one","off":false},{"n":4929,"t":"             * when outer is smaller than inner, as with RCU.","off":false},{"n":4930,"t":"             *","off":false},{"n":4931,"t":"             * Also due to trylocks.","off":false},{"n":4932,"t":"             */","off":false},{"n":4933,"t":"            curr_inner = min(curr_inner, prev_inner);","off":false,"k":"min","refs":[],"state":null},{"n":4934,"t":"","off":false},{"n":4935,"t":"            /*","off":false},{"n":4936,"t":"             * Allow override for annotations -- this is typically","off":false},{"n":4937,"t":"             * only valid/needed for code that only exists when","off":false},{"n":4938,"t":"             * CONFIG_PREEMPT_RT=n.","off":false},{"n":4939,"t":"             */","off":false},{"n":4940,"t":"            if (unlikely(class->lock_type == LD_LOCK_WAIT_OVERRIDE))","off":false},{"n":4941,"t":"                curr_inner = prev_inner;","off":false},{"n":4942,"t":"        }","off":false},{"n":4943,"t":"    }","off":false},{"n":4944,"t":"","off":false},{"n":4945,"t":"    if (next_outer > curr_inner)","off":false,"k":"cmp","refs":[],"state":null},{"n":4946,"t":"        return print_lock_invalid_wait_context(curr, next);","off":false}],"focus":{"min":4933,"cmp":4945},"note":null},{"type":"fig","fig":{"type":"table","id":"wt","cols":["等級","代表","報告裡的數字"],"rows":[{"id":"wt-2","cells":["\u003ccode>LD_WAIT_SPIN\u003c/code>","\u003ccode>raw_spinlock_t\u003c/code>、hard IRQ","2"]},{"id":"wt-3","cells":["\u003ccode>LD_WAIT_CONFIG\u003c/code>","\u003ccode>spinlock_t\u003c/code>、\u003ccode>rwlock_t\u003c/code>、\u003ccode>local_lock\u003c/code>","3"]},{"id":"wt-4","cells":["\u003ccode>LD_WAIT_SLEEP\u003c/code>","\u003ccode>mutex\u003c/code> 等睡眠鎖","4"]}],"caption":"\u003ccode>LD_WAIT_CONFIG\u003c/code> 只有開 \u003ccode>CONFIG_PROVE_RAW_LOCK_NESTING\u003c/code> 時才和 SPIN 分開。"}},{"type":"p","html":"實驗的 \u003ccode>wait\u003c/code> 情境：持 \u003ccode>raw_spinlock\u003c/code> 拿 \u003ccode>spinlock_t\u003c/code>。\u003ccode>hardirq\u003c/code> 情境：在 hard irq_work 裡拿 \u003ccode>spinlock_t\u003c/code>。這台核心沒開 RT，兩個都不會卡住，但都被回報："},{"type":"p","html":"\u003cpre>[ BUG: Invalid wait context ]\ninsmod/77 is trying to lock:\n... (normal){....}-{3:3}, at: ld_init+0xe0/0xf68 [ld]\ncontext-{5:5}\n #0: ... (raw){+.+.}-{2:2}, at: ld_init+0xd8/0xf68 [ld]\n\n[ BUG: Invalid wait context ]\n... (stat_lock){....}-{3:3}, at: stat_irq+0x20/0x40 [ld]\ncontext-{2:2}\u003c/pre>"},{"type":"p","html":"\u003ccode>{3:3}\u003c/code> 是想拿的鎖的等級。第一份裡手上的 \u003ccode>{2:2}\u003c/code> 把允許值壓到 2；第二份裡 hardirq 情境本身就是 2。3 大於 2，所以回報。"},{"type":"aside","kind":"deep","html":"\u003cp>第一次寫「hardirq 和 process 都拿同一把 \u003ccode>spinlock_t\u003c/code>」的實驗時，B2 回報的是這個 wait context 錯誤，不是 inconsistent lock state：hard IRQ 裡本來就不該拿 \u003ccode>spinlock_t\u003c/code>。非中斷執行緒化的 handler 要用 \u003ccode>raw_spinlock_t\u003c/code>；一般 driver 的 handler 在 RT 上會被移到執行緒裡跑，所以用 \u003ccode>spinlock_t\u003c/code> 沒問題。\u003c/p>","limit":null,"title":null},{"type":"conclude","html":"\u003cb>看到 \u003ccode>Invalid wait context\u003c/code> 就代表這個巢狀至少在 RT 上是錯的\u003c/b>，即使你的核心沒開 RT。像 \u003ccode>sleep\u003c/code> 情境那樣拿 \u003ccode>mutex\u003c/code> 的，非 RT 上也是錯的。","proof":"兩個情境都回報 \u003ccode>{3:3}\u003c/code> 的鎖不能在 \u003ccode>{2:2}\u003c/code> 的限制下取得。","cite":[{"file":"Documentation/locking/locktypes.rst","abs":"/Volumes/LinuxSrc/linux/Documentation/locking/locktypes.rst","has":"Lockdep will complain if these constraints are violated, both in","line":554,"approx":null}]}]},{"title":"把「哪把鎖保護什麼」寫成可以檢查的宣告","goal":"讀程式的人和工具都知道每個欄位由哪把鎖保護。","problem":"最常見的同步 bug 不是鎖的實作，是\u003cb>某條路徑忘了拿鎖\u003c/b>。傳統上只靠註解說明。lockdep 只看得到「拿鎖的順序」，不知道哪份資料該在哪把鎖下。","lead":null,"blocks":[{"type":"p","html":"7.4 有兩層工具。第一層是上一回的 \u003ccode>lockdep_assert_held()\u003c/code>：執行時檢查。第二層是\u003cb>編譯期\u003c/b>的 context analysis：欄位宣告 \u003ccode>__guarded_by(&amp;lock)\u003c/code>，函式宣告 \u003ccode>__must_hold(&amp;lock)\u003c/code>，編譯器在每條路徑上檢查。\u003ccode>struct mutex\u003c/code> 自己就這樣寫："},{"type":"code","file":"include/linux/mutex_types.h","abs":"/Volumes/LinuxSrc/linux/include/linux/mutex_types.h","title":"struct mutex","start":41,"end":54,"lines":[{"n":41,"t":"context_lock_struct(mutex) {","off":false},{"n":42,"t":"    atomic_long_t        owner;","off":false},{"n":43,"t":"    raw_spinlock_t        wait_lock;","off":false},{"n":44,"t":"#ifdef CONFIG_MUTEX_SPIN_ON_OWNER","off":false},{"n":45,"t":"    struct optimistic_spin_queue osq; /* Spinner MCS lock */","off":false},{"n":46,"t":"#endif","off":false},{"n":47,"t":"    struct mutex_waiter    *first_waiter __guarded_by(&wait_lock);","off":false,"k":"g","refs":["ca-d"],"state":null},{"n":48,"t":"#ifdef CONFIG_DEBUG_MUTEXES","off":false},{"n":49,"t":"    void            *magic;","off":false},{"n":50,"t":"#endif","off":false},{"n":51,"t":"#ifdef CONFIG_DEBUG_LOCK_ALLOC","off":false},{"n":52,"t":"    struct lockdep_map    dep_map;","off":false},{"n":53,"t":"#endif","off":false},{"n":54,"t":"};","off":false}],"focus":{"g":47},"note":null},{"type":"p","html":"\u003ccode>mutex.c\u003c/code> 裡操作等待佇列的函式在簽名上寫 \u003ccode>__must_hold(&amp;lock-&gt;wait_lock)\u003c/code>："},{"type":"code","file":"kernel/locking/mutex.c","abs":"/Volumes/LinuxSrc/linux/kernel/locking/mutex.c","title":"__mutex_remove_waiter(struct mutex *lock, struct mutex_waiter *waiter)","start":241,"end":255,"lines":[{"n":241,"t":"__mutex_remove_waiter(struct mutex *lock, struct mutex_waiter *waiter)","off":false},{"n":242,"t":"    __must_hold(&lock->wait_lock)","off":false,"k":"m","refs":["ca-f"],"state":null},{"n":243,"t":"{","off":false},{"n":244,"t":"    if (list_empty(&waiter->list)) {","off":false},{"n":245,"t":"        __mutex_clear_flag(lock, MUTEX_FLAGS);","off":false},{"n":246,"t":"        lock->first_waiter = NULL;","off":false},{"n":247,"t":"    } else {","off":false},{"n":248,"t":"        if (lock->first_waiter == waiter)","off":false},{"n":249,"t":"            lock->first_waiter = list_next_entry(waiter, list);","off":false},{"n":250,"t":"        list_del(&waiter->list);","off":false},{"n":251,"t":"    }","off":false},{"n":252,"t":"","off":false},{"n":253,"t":"    debug_mutex_remove_waiter(lock, waiter, current);","off":false},{"n":254,"t":"    hung_task_clear_blocker();","off":false},{"n":255,"t":"}","off":false}],"focus":{"m":242},"note":null},{"type":"fig","fig":{"type":"table","id":"ca","cols":["你寫的","誰檢查","什麼時候"],"rows":[{"id":"ca-d","cells":["\u003ccode>__guarded_by(&amp;lock)\u003c/code> 在欄位","Clang（23 以上）","編譯時，每次讀寫該欄位"]},{"id":"ca-f","cells":["\u003ccode>__must_hold(&amp;lock)\u003c/code> 在函式","Clang（23 以上）","編譯時，每個呼叫點"]},{"cells":["\u003ccode>lockdep_assert_held(&amp;lock)\u003c/code>","lockdep","執行到那一行時"]}]}},{"type":"p","html":"這個檢查是\u003cb>逐目錄、逐檔案自願開啟\u003c/b>：Makefile 寫 \u003ccode>CONTEXT_ANALYSIS_foo.o := y\u003c/code>，kernel 開 \u003ccode>CONFIG_WARN_CONTEXT_ANALYSIS=y\u003c/code>。全樹開啟會有大量誤報，文件不建議。"},{"type":"aside","kind":"deep","html":"\u003cp>本課程的 build 用的工具鏈沒有開這個檢查，編譯器告警長什麼樣子未確認：用 Clang 23 以上，加上述兩個設定編一個故意漏鎖的 module。\u003c/p>\u003cp>GCC 下這些標註展開成空的，不影響產生的程式。\u003c/p>","limit":null,"title":null},{"type":"conclude","html":"\u003cb>手法：把鎖和資料的關係寫在宣告上。\u003c/b>新增受鎖保護的欄位時加 \u003ccode>__guarded_by\u003c/code>，假設呼叫者持鎖的函式加 \u003ccode>lockdep_assert_held()\u003c/code>。","proof":"\u003ccode>struct mutex\u003c/code> 的 \u003ccode>first_waiter\u003c/code> 宣告了 \u003ccode>__guarded_by(&amp;wait_lock)\u003c/code>。Clang 的告警輸出未實測。","cite":[{"file":"Documentation/dev-tools/context-analysis.rst","abs":"/Volumes/LinuxSrc/linux/Documentation/dev-tools/context-analysis.rst","has":"The feature requires Clang 23 or later.","line":20,"approx":null}]}]}],"minutes":14,"prev":{"n":5,"title":"死結還沒發生就回報","href":"05-lockdep.html","ready":true},"nextCh":null,"toc":[{"n":1,"title":"一條指令背後的兩套實作","href":"01-atomic.html"},{"n":2,"title":"讓別的 CPU 照順序看到","href":"02-barriers.html"},{"n":3,"title":"4 個位元組的排隊鎖","href":"03-qspinlock.html"},{"n":4,"title":"睡之前先看持有者在不在跑","href":"04-mutex.html"},{"n":5,"title":"死結還沒發生就回報","href":"05-lockdep.html"},{"n":6,"title":"今天寫程式怎麼選鎖","href":"06-practice.html"}],"meta":{"branch":"HEAD","commit":"87b69755cfd3","sha":"87b69755cfd30f028f8f8822a7f1ea88036f7d88","dirty":[],"generated":"2026-12-25 09:47","config":{"path":"/Users/robert/Desktop/linux-tutor/builds/b2/.config","hash":"61c805552db4d3ef"},"files":["include/linux/cleanup.h","include/linux/spinlock.h","kernel/signal.c","include/linux/spinlock_types.h","kernel/locking/spinlock_rt.c","include/linux/lockdep_types.h","kernel/locking/lockdep.c","include/linux/mutex_types.h","kernel/locking/mutex.c"],"variant":"Linux 7.4（87b69755cfd3），arm64。build B1：CONFIG_PREEMPT=y，沒有 PREEMPT_RT，沒有 lockdep。build B2：PROVE_LOCKING、PROVE_RAW_LOCK_NESTING、DEBUG_ATOMIC_SLEEP、KASAN。","root":"/Volumes/LinuxSrc/linux"}};
+const D = {"v":1,"kind":"chapter","nav":{"prev":{"title":"Ch8 中斷與延遲執行","href":"../08-interrupts/index.html"},"next":{"title":"Ch10 RCU 與 per-CPU","href":"../10-rcu-percpu/index.html"},"viz":[{"title":"排隊的 spinlock：誰、什麼資料、怎麼通知","href":"../../codeviz/09-synchronization/intro.html"},{"title":"qspinlock 的三條路","href":"../../codeviz/09-synchronization/overview.html"},{"title":"三顆 CPU 排隊搶同一把 qspinlock","href":"../../codeviz/09-synchronization/qspinlock.html"}]},"lab":{"title":"讓 lockdep 抓到一個沒發生的死結","html":"\u003cp>module \u003ccode>apps/ch09-lockdep\u003c/code> 在單一執行緒裡先拿 A 再拿 B，放掉之後先拿 B 再拿 A。它永遠不會卡住。先猜：B2 核心會不會抱怨？\u003c/p>\u003cpre>tools/module.sh apps/ch09-lockdep b2\ntools/vm.sh env MODS=apps/ch09-lockdep/ld.ko TEST=apps/ch09-lockdep/run.sh \\\n  tools/qemu.sh b2 -append \"console=ttyAMA0 nokaslr panic=-1 ch09=abba\"\u003c/pre>\u003cp>然後改一個地方：把 \u003ccode>ld.c\u003c/code> 的 \u003ccode>path_ba()\u003c/code> 改成跟 \u003ccode>path_ab()\u003c/code> 一樣先拿 \u003ccode>lock_a\u003c/code>，重編再跑一次。\u003c/p>","answer":"\u003cp>原版（節錄）：\u003c/p>\u003cpre>WARNING: possible circular locking dependency detected\ninsmod/77 is trying to acquire lock:\n... (lock_a){+.+.}-{4:4}, at: path_ba+0x3c/0x70 [ld]\nbut task is already holding lock:\n... (lock_b){+.+.}-{4:4}, at: path_ba+0x30/0x70 [ld]\n...\nch09 lockdep path_ba done\nch09 lockdep end\n debug_locks:                             0\u003c/pre>\u003cp>程式跑完了，沒有死結，但 lockdep 已經回報。改成同順序後沒有任何 WARNING，最後一行是 \u003ccode>debug_locks: 1\u003c/code>。\u003ccode>0\u003c/code> 代表 lockdep 回報過一次後把自己關掉，之後的問題要重開機才看得到。\u003c/p>"},"series":{"title":"Ch9 同步","subtitle":"弱記憶體序的多核機器上，鎖要正確、可擴充，還要能被驗證","count":6},"n":6,"title":"今天寫程式怎麼選鎖","predict":{"q":"你的 kernel 沒開 PREEMPT_RT。有辦法在這台機器上抓出「只在 RT 上會壞」的鎖用法嗎？","a":"有。開 PROVE_RAW_LOCK_NESTING 後，lockdep 依鎖型別在 RT 上的性質檢查巢狀順序，在非 RT 核心上就回報。"},"goal":"讓你寫的加鎖程式在每條錯誤路徑都解鎖，並且在 PREEMPT_RT 上也成立。","done":"你能依執行情境挑鎖型別，使用 guard()，並讀懂「Invalid wait context」。","question":null,"recall":"上回說到，lockdep 以類別記順序和中斷用法，各走一次就能回報。最後來看寫新程式時的選擇。","next":null,"verify":"\u003cp>lab 的 \u003ccode>sleep\u003c/code>、\u003ccode>wait\u003c/code>、\u003ccode>hardirq\u003c/code> 三個情境（B2）各得到預期的報告。開發時的清單：\u003c/p>\u003col>\u003cli>測試核心開 \u003ccode>PROVE_LOCKING\u003c/code>、\u003ccode>PROVE_RAW_LOCK_NESTING\u003c/code>、\u003ccode>DEBUG_ATOMIC_SLEEP\u003c/code>。\u003c/li>\u003cli>跑過改動的每條路徑，包含錯誤路徑。\u003c/li>\u003cli>\u003ccode>/proc/lockdep_stats\u003c/code> 的 \u003ccode>debug_locks\u003c/code> 仍是 1。\u003c/li>\u003cli>無鎖的部分：每個屏障有配對註解，必要時附 litmus test。\u003c/li>\u003c/ol>","verifyFig":null,"sections":[{"title":"讓每條返回路徑都自動解鎖","goal":"函式有幾個 \u003ccode>return\u003c/code>，都不可能忘記解鎖。","problem":"C 沒有解構子。傳統寫法是 \u003ccode>goto out_unlock\u003c/code>，加一條錯誤路徑就可能漏一次。漏解鎖在測試時通常看不出來，因為錯誤路徑很少走。","lead":null,"blocks":[{"type":"p","html":"kernel 用編譯器的 \u003ccode>cleanup\u003c/code> 屬性：變數離開作用域時自動呼叫指定函式。\u003ccode>include/linux/cleanup.h\u003c/code> 把它包成「class」："},{"type":"code","file":"include/linux/cleanup.h","abs":"/Volumes/LinuxSrc/linux/include/linux/cleanup.h","title":"DEFINE_GUARD","start":394,"end":397,"lines":[{"n":394,"t":"#define DEFINE_GUARD(_name, _type, _lock, _unlock) \\","off":false},{"n":395,"t":"    static __always_inline __nonnull_args(1) _type class_##_name##_constructor(_type _T); \\","off":false},{"n":396,"t":"    DEFINE_CLASS(_name, _type, _unlock, ({ _lock; _T; }), _type _T); \\","off":false,"k":"cls","refs":[],"state":null},{"n":397,"t":"    DEFINE_CLASS_IS_GUARD(_name)","off":false}],"focus":{"cls":396},"note":null},{"type":"code","file":"include/linux/cleanup.h","abs":"/Volumes/LinuxSrc/linux/include/linux/cleanup.h","title":"guard()","start":417,"end":418,"lines":[{"n":417,"t":"#define guard(_name) \\","off":false},{"n":418,"t":"    CLASS(_name, __UNIQUE_ID(guard))","off":false,"k":"g","refs":[],"state":null}],"focus":{"g":418},"note":null},{"type":"p","html":"\u003ccode>guard(x)(arg)\u003c/code> 宣告一個匿名變數：建構時加鎖，離開作用域時解鎖。spinlock 的各種版本用帶旗標欄位的變形，例如 irqsave："},{"type":"code","file":"include/linux/spinlock.h","abs":"/Volumes/LinuxSrc/linux/include/linux/spinlock.h","title":"spinlock_irqsave guard","start":642,"end":645,"lines":[{"n":642,"t":"DEFINE_LOCK_GUARD_1(spinlock_irqsave, spinlock_t,","off":false},{"n":643,"t":"            spin_lock_irqsave(_T->lock, _T->flags),","off":false,"k":"l","refs":["gd-l"],"state":null},{"n":644,"t":"            spin_unlock_irqrestore(_T->lock, _T->flags),","off":false,"k":"u","refs":["gd-u"],"state":null},{"n":645,"t":"            unsigned long flags)","off":false}],"focus":{"l":643,"u":644},"note":null},{"type":"p","html":"用起來是這樣，整個函式沒有一個 unlock："},{"type":"code","file":"kernel/signal.c","abs":"/Volumes/LinuxSrc/linux/kernel/signal.c","title":"void flush_itimer_signals(void)","start":1980,"end":1987,"lines":[{"n":1980,"t":"void flush_itimer_signals(void)","off":false},{"n":1981,"t":"{","off":false},{"n":1982,"t":"    struct task_struct *tsk = current;","off":false},{"n":1983,"t":"","off":false},{"n":1984,"t":"    guard(spinlock_irqsave)(&tsk->sighand->siglock);","off":false,"k":"g","refs":[],"state":null},{"n":1985,"t":"    __flush_itimer_signals(&tsk->pending);","off":false},{"n":1986,"t":"    __flush_itimer_signals(&tsk->signal->shared_pending);","off":false},{"n":1987,"t":"}","off":false}],"focus":{"g":1984},"note":null},{"type":"p","html":"只想鎖一小段時用 \u003ccode>scoped_guard()\u003c/code>，鎖的範圍就是那對大括號："},{"type":"code","file":"kernel/signal.c","abs":"/Volumes/LinuxSrc/linux/kernel/signal.c","title":"do_exit 路徑（節錄：scoped_guard 前半）","start":3211,"end":3227,"lines":[{"n":3211,"t":"    scoped_guard(spinlock_irq, &tsk->sighand->siglock) {","off":false,"k":"s","refs":[],"state":null},{"n":3212,"t":"        tsk->flags |= PF_EXITING;","off":false},{"n":3213,"t":"","off":false},{"n":3214,"t":"        sigqueue_dequeue_pending(&tsk->pending, &sigq_list);","off":false}],"focus":{"s":3211},"note":null},{"type":"fig","fig":{"type":"flow","id":"gd","nodes":[{"id":"gd-l","label":"宣告 guard：加鎖","col":1,"row":1,"kind":"code"},{"id":"gd-body","label":"本體：任意 return","col":1,"row":2,"kind":"note"},{"id":"gd-u","label":"離開作用域：解鎖","col":1,"row":3,"kind":"ok"}],"edges":[{"from":"gd-l","to":"gd-body","kind":"pass"},{"from":"gd-body","to":"gd-u","kind":"pass"}]}},{"type":"aside","kind":"warn","html":"\u003cp>兩個坑。第一，解鎖順序是宣告的反序；\u003ccode>__free()\u003c/code> 的指標和 \u003ccode>guard()\u003c/code> 混用時，宣告順序寫錯會在沒鎖的情況下釋放。\u003ccode>cleanup.h\u003c/code> 開頭有完整例子。第二，同一個函式不要混用 \u003ccode>goto\u003c/code> 清理和 cleanup 屬性。\u003c/p>\u003cp>各子系統口味不同：networking 明確不鼓勵在超過 20 行的函式用 \u003ccode>guard()\u003c/code>。送 patch 前看該子系統的 \u003ccode>maintainer-*.rst\u003c/code>。\u003c/p>","limit":null,"title":null},{"type":"conclude","html":"新程式優先考慮 \u003ccode>guard()\u003c/code> / \u003ccode>scoped_guard()\u003c/code>，但\u003cb>跟著所在檔案和子系統的既有寫法\u003c/b>。","proof":"\u003ccode>flush_itimer_signals()\u003c/code> 只有一行加鎖，沒有任何解鎖呼叫。","cite":[{"file":"Documentation/process/maintainer-netdev.rst","abs":"/Volumes/LinuxSrc/linux/Documentation/process/maintainer-netdev.rst","has":"Use of ``guard()`` is discouraged within any function longer than 20 lines","line":486,"approx":null}]}]},{"title":"依執行情境挑鎖","goal":"看到「誰會存取這份資料」就能決定用什麼鎖。","problem":"課本只有一種互斥。kernel 有會睡的、忙等的、只關本地 CPU 的，選錯了不是死結就是違規。","lead":null,"blocks":[{"type":"fig","fig":{"type":"table","id":"pick","cols":["誰會碰這份資料","用什麼","理由"],"rows":[{"id":"pk-m","cells":["只有 process context，臨界區可能睡（配置記憶體、I/O）","\u003ccode>mutex\u003c/code>","可以睡；有 owner、可忙等"]},{"id":"pk-s","cells":["process context，短、不睡","\u003ccode>spinlock_t\u003c/code>","忙等；持有時不可排程"]},{"id":"pk-i","cells":["中斷 handler 也會碰","\u003ccode>spin_lock_irqsave()\u003c/code>","否則本地中斷打斷持鎖者"]},{"id":"pk-b","cells":["softirq 也會碰","\u003ccode>spin_lock_bh()\u003c/code>","擋 softirq 就夠"]},{"id":"pk-r","cells":["排程器、中斷控制器等不能被搶佔的底層","\u003ccode>raw_spinlock_t\u003c/code>","RT 上仍然真的忙等"]},{"id":"pk-p","cells":["per-CPU 資料，只防本地重入","\u003ccode>local_lock_t\u003c/code>","有名字、lockdep 看得到"]},{"id":"pk-n","cells":["只改一個整數","\u003ccode>atomic_t\u003c/code> / \u003ccode>refcount_t\u003c/code>","不需要鎖"]}],"caption":"讀多寫少另有 RCU（下一章）。"}},{"type":"p","html":"硬規則是巢狀方向：\u003cb>睡眠鎖裡可以拿忙等鎖，反過來不行\u003c/b>。持 spinlock 時呼叫可能睡的函式，B2 會立刻抱怨。實驗的 \u003ccode>sleep\u003c/code> 情境（持 spinlock 拿 mutex）："},{"type":"p","html":"\u003cpre>BUG: sleeping function called from invalid context at kernel/locking/mutex.c:623\nin_atomic(): 1, irqs_disabled(): 0, non_block: 0, pid: 78, name: insmod\npreempt_count: 1, expected: 0\n...\n[ BUG: Invalid wait context ]\ninsmod/78 is trying to lock:\n... (lock_a){....}-{4:4}, at: ld_init+0x11c/0xf68 [ld]\ncontext-{5:5}\n #0: ... (normal){+.+.}-{3:3}, at: ld_init+0x110/0xf68 [ld]\u003c/pre>"},{"type":"p","html":"這是 \u003ccode>CONFIG_DEBUG_ATOMIC_SLEEP\u003c/code> 的 \u003ccode>might_sleep()\u003c/code> 檢查：\u003ccode>preempt_count\u003c/code> 是 1 而不是 0。這次沒有真的睡（mutex 沒人搶），但只要有競爭就會在 spinlock 裡排程。\u003ccode>PROVE_RAW_LOCK_NESTING\u003c/code> 也同時回報 \u003ccode>Invalid wait context\u003c/code>。這一個不是「只有 RT 才壞」，在非 RT 核心上一樣是 bug。"},{"type":"aside","kind":"deep","html":"\u003cp>\u003ccode>semaphore\u003c/code> 沒有 owner，RT 無法做優先權繼承，一般新程式不需要它。等「某事完成」用 \u003ccode>completion\u003c/code>。\u003c/p>","limit":null,"title":null},{"type":"conclude","html":"先問\u003cb>誰會碰\u003c/b>、\u003cb>臨界區會不會睡\u003c/b>，再選鎖。","proof":"持 spinlock 拿 mutex 回報 \u003ccode>sleeping function called from invalid context\u003c/code>，\u003ccode>preempt_count: 1\u003c/code>。","cite":[{"file":"Documentation/locking/locktypes.rst","abs":"/Volumes/LinuxSrc/linux/Documentation/locking/locktypes.rst","has":"Sleeping lock types cannot nest inside CPU local and spinning lock types.","line":537,"approx":null}]}]},{"title":"讓同一份原始碼在即時核心上也成立","goal":"知道 \u003ccode>spinlock_t\u003c/code> 在 \u003ccode>PREEMPT_RT\u003c/code> 上變成什麼，哪些假設會失效。","problem":"即時系統要求高優先權 task 能很快上 CPU。忙等而且關搶佔的臨界區越多，延遲越不可控。但改寫全部驅動不可能。","lead":null,"blocks":[{"type":"p","html":"做法是\u003cb>換掉型別的實作，不換原始碼\u003c/b>。同一個名字在兩種組態是兩個結構："},{"type":"code","file":"include/linux/spinlock_types.h","abs":"/Volumes/LinuxSrc/linux/include/linux/spinlock_types.h","title":"spinlock_t 的兩種定義（節錄）","start":14,"end":74,"lines":[{"n":14,"t":"#ifndef CONFIG_PREEMPT_RT","off":false},{"n":15,"t":"","off":false},{"n":16,"t":"/* Non PREEMPT_RT kernels map spinlock to raw_spinlock */","off":false},{"n":17,"t":"context_lock_struct(spinlock) {","off":false},{"n":18,"t":"    union {","off":false},{"n":19,"t":"        struct raw_spinlock rlock;","off":false,"k":"nrt","refs":["rt-n"],"state":null},{"n":20,"t":"","off":false},{"n":21,"t":"#ifdef CONFIG_DEBUG_LOCK_ALLOC","off":false},{"n":22,"t":"# define LOCK_PADSIZE (offsetof(struct raw_spinlock, dep_map))","off":false},{"n":23,"t":"        struct {","off":false},{"n":24,"t":"            u8 __padding[LOCK_PADSIZE];","off":false},{"n":25,"t":"            struct lockdep_map dep_map;","off":false},{"n":26,"t":"        };","off":false},{"n":27,"t":"#endif","off":false},{"n":28,"t":"    };","off":false},{"n":29,"t":"};","off":false},{"n":30,"t":"typedef struct spinlock spinlock_t;","off":false},{"n":31,"t":"","off":false},{"gap":15},{"n":47,"t":"","off":true},{"n":48,"t":"/* PREEMPT_RT kernels map spinlock to rt_mutex */","off":true},{"n":49,"t":"#include \u003clinux/rtmutex.h>","off":true},{"n":50,"t":"","off":true},{"n":51,"t":"context_lock_struct(spinlock) {","off":true},{"n":52,"t":"    struct rt_mutex_base    lock;","off":true},{"n":53,"t":"#ifdef CONFIG_DEBUG_LOCK_ALLOC","off":true},{"n":54,"t":"    struct lockdep_map    dep_map;","off":true},{"n":55,"t":"#endif","off":false},{"n":56,"t":"};","off":true},{"n":57,"t":"typedef struct spinlock spinlock_t;","off":true}],"focus":{"nrt":19},"note":"反灰的部分是本 build 沒編譯的 RT 版本。"},{"type":"p","html":"RT 版的加鎖是一把有優先權繼承的 rt_mutex："},{"type":"code","file":"kernel/locking/spinlock_rt.c","abs":"/Volumes/LinuxSrc/linux/kernel/locking/spinlock_rt.c","title":"static __always_inline void __rt_spin_lock(spinlock_t *lock)","start":46,"end":52,"lines":[{"n":46,"t":"static __always_inline void __rt_spin_lock(spinlock_t *lock)","off":false},{"n":47,"t":"{","off":false},{"n":48,"t":"    rtlock_might_resched();","off":false},{"n":49,"t":"    rtlock_lock(&lock->lock);","off":false,"k":"l","refs":["rt-r"],"state":null},{"n":50,"t":"    rcu_read_lock();","off":false,"k":"rcu","refs":[],"state":null},{"n":51,"t":"    migrate_disable();","off":false,"k":"m","refs":["rt-r"],"state":null},{"n":52,"t":"}","off":false}],"focus":{"l":49,"rcu":50,"m":51},"note":null},{"type":"p","html":"沒有 \u003ccode>preempt_disable()\u003c/code>。它仍做 \u003ccode>migrate_disable()\u003c/code>，所以持鎖期間留在同一顆 CPU，per-CPU 指標照樣有效。拿不到鎖時可能會睡。"},{"type":"p","html":"差別在有急事的時候。看下圖的虛線：高優先權的 task 醒來時，低優先權的 task 正拿著鎖。"},{"type":"fig","fig":{"type":"timeline","id":"rtp","title":"即時核心上，持鎖的人也能馬上被換下","alt":"同一顆 CPU 的時間軸。一般核心：高優先權的 task 醒來後，要等低優先權的 task 放鎖才能執行。PREEMPT_RT：高優先權的 task 醒來就執行，低優先權的 task 拿著鎖被換下，之後才繼續","width":390,"height":292,"legend":"不按比例，照原始碼推得，本章沒有實測 RT。兩個 task 在同一顆 CPU，鎖是 spinlock_t。高優先權的那個是即時 task，不需要這把鎖；上組是可搶佔的核心。","items":{"v":{"shape":"vline","x":142,"y":160,"h":248},"tv":{"shape":"text","x":142,"y":18,"label":"高優先權醒來","size":14},"g0":{"shape":"text","x":12,"y":50,"label":"一般核心","size":15,"anchor":"start"},"l0":{"shape":"text","x":12,"y":80,"label":"低優先權","size":14,"anchor":"start"},"h0":{"shape":"bar","x":80,"y":80,"w":160,"h":28,"label":"持鎖","tone":"accent"},"f0":{"shape":"text","x":248,"y":80,"label":"放鎖","size":14,"anchor":"start"},"k0":{"shape":"text","x":12,"y":116,"label":"高優先權","size":14,"anchor":"start"},"w0":{"shape":"bar","x":142,"y":116,"w":98,"h":28,"label":"等 CPU","tone":"red"},"r0":{"shape":"bar","x":240,"y":116,"w":90,"h":28,"label":"執行","tone":"ok"},"g1":{"shape":"text","x":12,"y":176,"label":"PREEMPT_RT","size":15,"anchor":"start"},"l1":{"shape":"text","x":12,"y":206,"label":"低優先權","size":14,"anchor":"start"},"a1":{"shape":"bar","x":80,"y":206,"w":62,"h":28,"label":"持鎖","tone":"accent"},"p1":{"shape":"bar","x":142,"y":206,"w":90,"h":28,"label":"拿著鎖停下","tone":"mute"},"b1":{"shape":"bar","x":232,"y":206,"w":98,"h":28,"label":"持鎖","tone":"accent"},"f1":{"shape":"text","x":338,"y":206,"label":"放鎖","size":14,"anchor":"start"},"k1":{"shape":"text","x":12,"y":242,"label":"高優先權","size":14,"anchor":"start"},"r1":{"shape":"bar","x":142,"y":242,"w":90,"h":28,"label":"執行","tone":"ok"}},"edges":{},"hot":["w0","r1"]}},{"type":"p","html":"一般核心拿著 spinlock 就不能換人，所以高優先權的 task \u003cspan data-ref=\"rtp-w0\">要等\u003c/span>到放鎖。RT 上可以\u003cspan data-ref=\"rtp-r1\">馬上執行\u003c/span>，持鎖的 task \u003cspan data-ref=\"rtp-p1\">拿著鎖停下\u003c/span>。如果高優先權的 task 也要這把鎖，它會睡著等，並把優先權借給持鎖的 task，讓鎖早點放開。兩種核心的差別整理如下："},{"type":"fig","fig":{"type":"table","id":"rt","cols":["\u003ccode>spin_lock()\u003c/code> 的性質","非 RT","RT"],"rows":[{"id":"rt-n","cells":["實作","\u003ccode>raw_spinlock\u003c/code>（qspinlock）","\u003ccode>rt_mutex\u003c/code>"]},{"id":"rt-r","cells":["持鎖時","不可搶佔","可搶佔、不可遷移、可能睡"]},{"cells":["\u003ccode>_irqsave\u003c/code> 後綴","關本地中斷","\u003cb>不\u003c/b>關中斷"]},{"cells":["\u003ccode>raw_spinlock_t\u003c/code>","忙等","一樣忙等"]}]}},{"type":"p","html":"所以課本和常見說法「spinlock 一定忙等、不睡眠」在 RT 上不成立。只有 \u003ccode>raw_spinlock_t\u003c/code> 和 bit spinlock 保證忙等。"},{"type":"aside","kind":"deep","html":"\u003cp>RT 上的常見錯法，文件都有例子：\u003ccode>local_irq_disable()\u003c/code> 之後 \u003ccode>spin_lock()\u003c/code>（改用 \u003ccode>spin_lock_irq()\u003c/code>）；持 \u003ccode>raw_spinlock_t\u003c/code> 時 \u003ccode>kmalloc(GFP_ATOMIC)\u003c/code>；\u003ccode>get_cpu_ptr()\u003c/code> 關了搶佔後再拿 \u003ccode>spinlock_t\u003c/code>。\u003c/p>\u003cp>本章沒有建 PREEMPT_RT 的核心，RT 上的執行期行為未實測。\u003c/p>","limit":null,"title":null},{"type":"conclude","html":"\u003cb>不要依賴「拿了 spinlock 就關了搶佔或中斷」\u003c/b>。需要那個性質時，明確說出來或用 \u003ccode>raw_spinlock_t\u003c/code>。","proof":"RT 版 \u003ccode>__rt_spin_lock()\u003c/code> 除了開頭的除錯檢查，依序呼叫 \u003ccode>rtlock_lock\u003c/code>、\u003ccode>rcu_read_lock\u003c/code>、\u003ccode>migrate_disable\u003c/code>。未實機量測 RT 核心。","cite":[{"file":"Documentation/locking/locktypes.rst","abs":"/Volumes/LinuxSrc/linux/Documentation/locking/locktypes.rst","has":"On a PREEMPT_RT kernel spinlock_t is mapped to a separate implementation","line":253,"approx":null}]}]},{"title":"在一般機器上抓出只有即時核心才會壞的寫法","goal":"不建 RT 核心，也讓違反 RT 規則的巢狀被回報。","problem":"大多數開發者的測試核心沒開 RT。違規要等到 RT 使用者那邊才爆。","lead":null,"blocks":[{"type":"p","html":"lockdep 給每個鎖類別一個 \u003cb>wait type\u003c/b>，代表「在 RT 上它屬於哪一級」："},{"type":"code","file":"include/linux/lockdep_types.h","abs":"/Volumes/LinuxSrc/linux/include/linux/lockdep_types.h","title":"enum lockdep_wait_type","start":17,"end":31,"lines":[{"n":17,"t":"enum lockdep_wait_type {","off":false},{"n":18,"t":"    LD_WAIT_INV = 0,    /* not checked, catch all */","off":false},{"n":19,"t":"","off":false},{"n":20,"t":"    LD_WAIT_FREE,        /* wait free, rcu etc.. */","off":false},{"n":21,"t":"    LD_WAIT_SPIN,        /* spin loops, raw_spinlock_t etc.. */","off":false,"k":"s","refs":["nest-r"],"state":null},{"n":22,"t":"","off":false},{"n":23,"t":"#ifdef CONFIG_PROVE_RAW_LOCK_NESTING","off":false},{"n":24,"t":"    LD_WAIT_CONFIG,        /* preemptible in PREEMPT_RT, spinlock_t etc.. */","off":false,"k":"c","refs":["nest-s"],"state":null},{"n":25,"t":"#else","off":false},{"n":26,"t":"    LD_WAIT_CONFIG = LD_WAIT_SPIN,","off":true},{"n":27,"t":"#endif","off":false},{"n":28,"t":"    LD_WAIT_SLEEP,        /* sleeping locks, mutex_t etc.. */","off":false,"k":"sl","refs":["nest-m"],"state":null},{"n":29,"t":"","off":false},{"n":30,"t":"    LD_WAIT_MAX,        /* must be last */","off":false},{"n":31,"t":"};","off":false}],"focus":{"s":21,"c":24,"sl":28},"note":null},{"type":"p","html":"拿新鎖時比較兩個數字：新鎖的等級不能高於目前情境允許的最大值。"},{"type":"code","file":"kernel/locking/lockdep.c","abs":"/Volumes/LinuxSrc/linux/kernel/locking/lockdep.c","title":"check_wait_context()（節錄）","start":4896,"end":4949,"lines":[{"n":4919,"t":"    curr_inner = task_wait_context(curr);","off":false},{"n":4920,"t":"","off":false},{"n":4921,"t":"    for (; depth \u003c curr->lockdep_depth; depth++) {","off":false},{"n":4922,"t":"        struct held_lock *prev = curr->held_locks + depth;","off":false},{"n":4923,"t":"        struct lock_class *class = hlock_class(prev);","off":false},{"n":4924,"t":"        u8 prev_inner = class->wait_type_inner;","off":false},{"n":4925,"t":"","off":false},{"n":4926,"t":"        if (prev_inner) {","off":false},{"n":4927,"t":"            /*","off":false},{"n":4928,"t":"             * We can have a bigger inner than a previous one","off":false},{"n":4929,"t":"             * when outer is smaller than inner, as with RCU.","off":false},{"n":4930,"t":"             *","off":false},{"n":4931,"t":"             * Also due to trylocks.","off":false},{"n":4932,"t":"             */","off":false},{"n":4933,"t":"            curr_inner = min(curr_inner, prev_inner);","off":false,"k":"min","refs":[],"state":null},{"n":4934,"t":"","off":false},{"n":4935,"t":"            /*","off":false},{"n":4936,"t":"             * Allow override for annotations -- this is typically","off":false},{"n":4937,"t":"             * only valid/needed for code that only exists when","off":false},{"n":4938,"t":"             * CONFIG_PREEMPT_RT=n.","off":false},{"n":4939,"t":"             */","off":false},{"n":4940,"t":"            if (unlikely(class->lock_type == LD_LOCK_WAIT_OVERRIDE))","off":false},{"n":4941,"t":"                curr_inner = prev_inner;","off":false},{"n":4942,"t":"        }","off":false},{"n":4943,"t":"    }","off":false},{"n":4944,"t":"","off":false},{"n":4945,"t":"    if (next_outer > curr_inner)","off":false,"k":"cmp","refs":[],"state":null},{"n":4946,"t":"        return print_lock_invalid_wait_context(curr, next);","off":false}],"focus":{"min":4933,"cmp":4945},"note":null},{"type":"p","html":"把鎖依等級由大到小排好，看箭頭往哪個方向是可以的："},{"type":"fig","fig":{"type":"tree","id":"nest","title":"手上的鎖等級越小，能再拿的越少","alt":"左邊由上往下拿鎖都可以：mutex 等級 4，再拿 spinlock_t 等級 3，再拿 raw_spinlock_t 等級 2。右邊由下往上會被回報：拿著 raw_spinlock_t 再拿 spinlock_t，或拿著 spinlock_t 再拿 mutex","width":390,"height":310,"legend":"每個箭頭是一次巢狀：從手上的鎖指向想再拿的鎖。同級也可以拿，圖上省略；trylock 不檢查。這些數字要開 CONFIG_PROVE_RAW_LOCK_NESTING 才成立，沒開時 spinlock_t 和 raw_spinlock_t 同級。","items":{"a":{"shape":"text","x":95,"y":20,"label":"往小的拿：可以","size":15,"tone":"ok"},"b":{"shape":"text","x":295,"y":20,"label":"往大的拿：會被回報","size":15,"tone":"red"},"m":{"shape":"box","x":95,"y":66,"w":150,"h":46,"label":"mutex","sub":"等級 4","tone":"plain"},"s":{"shape":"box","x":95,"y":164,"w":150,"h":46,"label":"spinlock_t","sub":"等級 3","tone":"plain"},"r":{"shape":"box","x":95,"y":262,"w":150,"h":46,"label":"raw_spinlock_t","sub":"等級 2","tone":"plain"},"m2":{"shape":"box","x":295,"y":66,"w":150,"h":46,"label":"mutex","sub":"等級 4","tone":"plain"},"s2":{"shape":"box","x":295,"y":164,"w":150,"h":46,"label":"spinlock_t","sub":"等級 3","tone":"plain"},"r2":{"shape":"box","x":295,"y":262,"w":150,"h":46,"label":"raw_spinlock_t","sub":"等級 2","tone":"plain"}},"edges":{"m-s":{"from":"m","to":"s"},"s-r":{"from":"s","to":"r"},"s2-m2":{"from":"s2","to":"m2","label":"一般核心也錯"},"r2-s2":{"from":"r2","to":"s2","label":"RT 上才會壞"}},"hot":["s2-m2","r2-s2"]}},{"type":"p","html":"所以手上的鎖是幾級，就只能再拿同級或更小的。\u003cspan data-ref=\"nest-r2-s2\">拿著 2 再拿 3\u003c/span>是下面的 \u003ccode>wait\u003c/code> 情境，\u003cspan data-ref=\"nest-s2-m2\">拿著 3 再拿 4\u003c/span>是第 2 節的 \u003ccode>sleep\u003c/code> 情境。圖上沒畫的：\u003ccode>rwlock_t\u003c/code>、\u003ccode>local_lock\u003c/code> 和 \u003ccode>spinlock_t\u003c/code> 同級；hard IRQ 就算沒拿鎖，也只能拿 2 以下（在 RT 上會移到執行緒跑的 handler 算 3）。"},{"type":"p","html":"實驗的 \u003ccode>wait\u003c/code> 情境：持 \u003ccode>raw_spinlock\u003c/code> 拿 \u003ccode>spinlock_t\u003c/code>。\u003ccode>hardirq\u003c/code> 情境：在 hard irq_work 裡拿 \u003ccode>spinlock_t\u003c/code>。這台核心沒開 RT，兩個都不會卡住，但都被回報："},{"type":"p","html":"\u003cpre>[ BUG: Invalid wait context ]\ninsmod/77 is trying to lock:\n... (normal){....}-{3:3}, at: ld_init+0xe0/0xf68 [ld]\ncontext-{5:5}\n #0: ... (raw){+.+.}-{2:2}, at: ld_init+0xd8/0xf68 [ld]\n\n[ BUG: Invalid wait context ]\n... (stat_lock){....}-{3:3}, at: stat_irq+0x20/0x40 [ld]\ncontext-{2:2}\u003c/pre>"},{"type":"p","html":"\u003ccode>{3:3}\u003c/code> 是想拿的鎖的等級。第一份裡手上的 \u003ccode>{2:2}\u003c/code> 把允許值壓到 2；第二份裡 hardirq 情境本身就是 2。3 大於 2，所以回報。"},{"type":"aside","kind":"deep","html":"\u003cp>第一次寫「hardirq 和 process 都拿同一把 \u003ccode>spinlock_t\u003c/code>」的實驗時，B2 回報的是這個 wait context 錯誤，不是 inconsistent lock state：hard IRQ 裡本來就不該拿 \u003ccode>spinlock_t\u003c/code>。非中斷執行緒化的 handler 要用 \u003ccode>raw_spinlock_t\u003c/code>；一般 driver 的 handler 在 RT 上會被移到執行緒裡跑，所以用 \u003ccode>spinlock_t\u003c/code> 沒問題。\u003c/p>","limit":null,"title":null},{"type":"conclude","html":"\u003cb>看到 \u003ccode>Invalid wait context\u003c/code> 就代表這個巢狀至少在 RT 上是錯的\u003c/b>，即使你的核心沒開 RT。像 \u003ccode>sleep\u003c/code> 情境那樣拿 \u003ccode>mutex\u003c/code> 的，非 RT 上也是錯的。","proof":"兩個情境都回報 \u003ccode>{3:3}\u003c/code> 的鎖不能在 \u003ccode>{2:2}\u003c/code> 的限制下取得。","cite":[{"file":"Documentation/locking/locktypes.rst","abs":"/Volumes/LinuxSrc/linux/Documentation/locking/locktypes.rst","has":"Lockdep will complain if these constraints are violated, both in","line":554,"approx":null}]}]},{"title":"把「哪把鎖保護什麼」寫成可以檢查的宣告","goal":"讀程式的人和工具都知道每個欄位由哪把鎖保護。","problem":"最常見的同步 bug 不是鎖的實作，是\u003cb>某條路徑忘了拿鎖\u003c/b>。傳統上只靠註解說明。lockdep 只看得到「拿鎖的順序」，不知道哪份資料該在哪把鎖下。","lead":null,"blocks":[{"type":"p","html":"7.4 有兩層工具。第一層是上一回的 \u003ccode>lockdep_assert_held()\u003c/code>：執行時檢查。第二層是\u003cb>編譯期\u003c/b>的 context analysis：欄位宣告 \u003ccode>__guarded_by(&amp;lock)\u003c/code>，函式宣告 \u003ccode>__must_hold(&amp;lock)\u003c/code>，編譯器在每條路徑上檢查。\u003ccode>struct mutex\u003c/code> 自己就這樣寫："},{"type":"code","file":"include/linux/mutex_types.h","abs":"/Volumes/LinuxSrc/linux/include/linux/mutex_types.h","title":"struct mutex","start":41,"end":54,"lines":[{"n":41,"t":"context_lock_struct(mutex) {","off":false},{"n":42,"t":"    atomic_long_t        owner;","off":false},{"n":43,"t":"    raw_spinlock_t        wait_lock;","off":false},{"n":44,"t":"#ifdef CONFIG_MUTEX_SPIN_ON_OWNER","off":false},{"n":45,"t":"    struct optimistic_spin_queue osq; /* Spinner MCS lock */","off":false},{"n":46,"t":"#endif","off":false},{"n":47,"t":"    struct mutex_waiter    *first_waiter __guarded_by(&wait_lock);","off":false,"k":"g","refs":["ca-d"],"state":null},{"n":48,"t":"#ifdef CONFIG_DEBUG_MUTEXES","off":false},{"n":49,"t":"    void            *magic;","off":false},{"n":50,"t":"#endif","off":false},{"n":51,"t":"#ifdef CONFIG_DEBUG_LOCK_ALLOC","off":false},{"n":52,"t":"    struct lockdep_map    dep_map;","off":false},{"n":53,"t":"#endif","off":false},{"n":54,"t":"};","off":false}],"focus":{"g":47},"note":null},{"type":"p","html":"\u003ccode>mutex.c\u003c/code> 裡操作等待佇列的函式在簽名上寫 \u003ccode>__must_hold(&amp;lock-&gt;wait_lock)\u003c/code>："},{"type":"code","file":"kernel/locking/mutex.c","abs":"/Volumes/LinuxSrc/linux/kernel/locking/mutex.c","title":"__mutex_remove_waiter(struct mutex *lock, struct mutex_waiter *waiter)","start":241,"end":255,"lines":[{"n":241,"t":"__mutex_remove_waiter(struct mutex *lock, struct mutex_waiter *waiter)","off":false},{"n":242,"t":"    __must_hold(&lock->wait_lock)","off":false,"k":"m","refs":["ca-f"],"state":null},{"n":243,"t":"{","off":false},{"n":244,"t":"    if (list_empty(&waiter->list)) {","off":false},{"n":245,"t":"        __mutex_clear_flag(lock, MUTEX_FLAGS);","off":false},{"n":246,"t":"        lock->first_waiter = NULL;","off":false},{"n":247,"t":"    } else {","off":false},{"n":248,"t":"        if (lock->first_waiter == waiter)","off":false},{"n":249,"t":"            lock->first_waiter = list_next_entry(waiter, list);","off":false},{"n":250,"t":"        list_del(&waiter->list);","off":false},{"n":251,"t":"    }","off":false},{"n":252,"t":"","off":false},{"n":253,"t":"    debug_mutex_remove_waiter(lock, waiter, current);","off":false},{"n":254,"t":"    hung_task_clear_blocker();","off":false},{"n":255,"t":"}","off":false}],"focus":{"m":242},"note":null},{"type":"fig","fig":{"type":"table","id":"ca","cols":["你寫的","誰檢查","什麼時候"],"rows":[{"id":"ca-d","cells":["\u003ccode>__guarded_by(&amp;lock)\u003c/code> 在欄位","Clang（23 以上）","編譯時，每次讀寫該欄位"]},{"id":"ca-f","cells":["\u003ccode>__must_hold(&amp;lock)\u003c/code> 在函式","Clang（23 以上）","編譯時，每個呼叫點"]},{"cells":["\u003ccode>lockdep_assert_held(&amp;lock)\u003c/code>","lockdep","執行到那一行時"]}]}},{"type":"p","html":"這個檢查是\u003cb>逐目錄、逐檔案自願開啟\u003c/b>：Makefile 寫 \u003ccode>CONTEXT_ANALYSIS_foo.o := y\u003c/code>，kernel 開 \u003ccode>CONFIG_WARN_CONTEXT_ANALYSIS=y\u003c/code>。全樹開啟會有大量誤報，文件不建議。"},{"type":"aside","kind":"deep","html":"\u003cp>本課程的 build 用的工具鏈沒有開這個檢查，編譯器告警長什麼樣子未確認：用 Clang 23 以上，加上述兩個設定編一個故意漏鎖的 module。\u003c/p>\u003cp>GCC 下這些標註展開成空的，不影響產生的程式。\u003c/p>","limit":null,"title":null},{"type":"conclude","html":"\u003cb>手法：把鎖和資料的關係寫在宣告上。\u003c/b>新增受鎖保護的欄位時加 \u003ccode>__guarded_by\u003c/code>，假設呼叫者持鎖的函式加 \u003ccode>lockdep_assert_held()\u003c/code>。","proof":"\u003ccode>struct mutex\u003c/code> 的 \u003ccode>first_waiter\u003c/code> 宣告了 \u003ccode>__guarded_by(&amp;wait_lock)\u003c/code>。Clang 的告警輸出未實測。","cite":[{"file":"Documentation/dev-tools/context-analysis.rst","abs":"/Volumes/LinuxSrc/linux/Documentation/dev-tools/context-analysis.rst","has":"The feature requires Clang 23 or later.","line":20,"approx":null}]}]}],"minutes":15,"prev":{"n":5,"title":"死結還沒發生就回報","href":"05-lockdep.html","ready":true},"nextCh":null,"toc":[{"n":1,"title":"一條指令背後的兩套實作","href":"01-atomic.html"},{"n":2,"title":"讓別的 CPU 照順序看到","href":"02-barriers.html"},{"n":3,"title":"4 個位元組的排隊鎖","href":"03-qspinlock.html"},{"n":4,"title":"睡之前先看持有者在不在跑","href":"04-mutex.html"},{"n":5,"title":"死結還沒發生就回報","href":"05-lockdep.html"},{"n":6,"title":"今天寫程式怎麼選鎖","href":"06-practice.html"}],"meta":{"branch":"HEAD","commit":"87b69755cfd3","sha":"87b69755cfd30f028f8f8822a7f1ea88036f7d88","dirty":[],"generated":"2026-12-25 14:06","config":{"path":"/Users/robert/Desktop/linux-tutor/builds/b2/.config","hash":"61c805552db4d3ef"},"files":["include/linux/cleanup.h","include/linux/spinlock.h","kernel/signal.c","include/linux/spinlock_types.h","kernel/locking/spinlock_rt.c","include/linux/lockdep_types.h","kernel/locking/lockdep.c","include/linux/mutex_types.h","kernel/locking/mutex.c"],"variant":"Linux 7.4（87b69755cfd3），arm64。build B1：CONFIG_PREEMPT=y，沒有 PREEMPT_RT，沒有 lockdep。build B2：PROVE_LOCKING、PROVE_RAW_LOCK_NESTING、DEBUG_ATOMIC_SLEEP、KASAN。","root":"/Volumes/LinuxSrc/linux"}};
 /*__END__*/
 (function () {
 'use strict';
@@ -340,7 +1487,10 @@ function drawMemory(f, host, stateName) {
 }
 
 function drawFlow(f, host, ctx) {
-  const nodes = f.nodes, cols = Math.max(...nodes.map(n => n.col)) + 1, rows = Math.max(...nodes.map(n => n.row)) + 1;
+  // 有些圖的 col/row 從 1 開始：減掉最小值，左邊和上面才不會空一格
+  const c0 = Math.min(...f.nodes.map(n => n.col)), r0 = Math.min(...f.nodes.map(n => n.row));
+  const nodes = f.nodes.map(n => ({ ...n, col: n.col - c0, row: n.row - r0 }));
+  const cols = Math.max(...nodes.map(n => n.col + (n.span || 1))), rows = Math.max(...nodes.map(n => n.row)) + 1;
   const W = 820, padX = 12, nw = Math.min(f.nodeW || 168, (W - padX * 2) / cols - 22), nh = f.nodeH || 54, rowH = nh + (f.gapY || 46);
   const colW = (W - padX * 2) / cols, H = rows * rowH - (f.gapY || 46) + 24;
   // a node is as wide as its label needs (up to its column span), centred in its cell
@@ -438,7 +1588,7 @@ const FIGS = {}; // id -> {f, host, sel}
 function figure(f, ctx) {
   const box = document.createElement('figure'); box.className = 'fig'; box.id = 'fig-' + f.id; box.dataset.ref = f.id;
   const states = f.type === 'memory' && f.states && f.states.length > 1 ? f.states : null;
-  box.innerHTML = `<div class="ft">${f.title ? `<span class="t">${esc(f.title)}</span>` : ''}${states ? `<div class="tabs">${states.map((s, i) => `<button type="button" data-st="${esc(s.name)}" class="${i ? '' : 'on'}">${esc(s.name)}</button>`).join('')}</div>` : ''}${f.hint !== false && (states || f.type === 'flow' || f.type === 'memory') ? '<span class="fx-hint">滑過程式碼或虛線字，圖上會亮</span>' : ''}</div><div class="body"></div>${f.type === 'memory' ? '<p class="stnote"></p>' : ''}${f.caption ? `<figcaption>${f.caption}</figcaption>` : ''}`;
+  box.innerHTML = `<div class="ft">${f.title ? `<span class="t">${esc(f.title)}</span>` : ''}${['flow', 'memory', 'queue'].includes(f.type) ? '<span class="fx-swipe">可左右滑動</span>' : ''}${states ? `<div class="tabs">${states.map((s, i) => `<button type="button" data-st="${esc(s.name)}" class="${i ? '' : 'on'}">${esc(s.name)}</button>`).join('')}</div>` : ''}${f.hint !== false && (states || f.type === 'flow' || f.type === 'memory') ? '<span class="fx-hint">滑過程式碼或虛線字，圖上會亮</span>' : ''}</div><div class="body"></div>${f.type === 'memory' ? '<p class="stnote"></p>' : ''}${f.caption ? `<figcaption>${f.caption}</figcaption>` : ''}`;
   const host = $('.body', box);
   const rec = FIGS[f.id] = { f, host, box, sel: states ? states[0].name : null };
   rec.show = name => {

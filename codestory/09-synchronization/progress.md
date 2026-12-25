@@ -117,7 +117,7 @@
 - 要讀的原始碼：`include/asm-generic/qspinlock_types.h` 的 `struct qspinlock` 與位移定義；`kernel/locking/qspinlock.h` 的 `encode_tail()`、`decode_tail()`。
 
 #### 圖 2：watch（tree，取代 mcs）
-- 看完會懂：第三位以後的人只看自己的節點。隊伍再長，看鎖字的也只有「下一位」和隊首。
+- 看完會懂：佇列第二位以後的人只看自己的節點。隊伍再長，看鎖字的也只有「下一位」和隊首。
 - 位置：第 4 節，現在 `mcs` 的位置。舊圖沒有持有者和 pending 那一位，看不出誰在看哪裡。
 - 內容草稿（完整資料在 `09-figs.js` 的 `watch`）：
   - 上方外框「鎖字（大家共用）」：tail = CPU3、pending = 1、locked = 1。
@@ -249,3 +249,9 @@
 - pick、rt、ca：依情況查做法或性質，表格合適。
 
 主 agent 定案（2026-12-25）：第 5 回的 `self` 不做，改在正文引用 Ch8 第 3 回 `dead`。其餘 11 張照做。兩處正文錯誤已由主 agent 修好。
+
+#### 補圖結果（2026-12-25）
+- 完成 12 張：llsc（動畫）、gap、mpf、sb（動畫）、enc、watch、relay、wait、ho（動畫）、ring（動畫）、rtp、nest。`self` 刻意取消，改引用 Ch8 第 3 回 `dead`。
+- 事實審查、新手審查：都沒有 P1，P2 已處理。
+- 正文修正：`wake_up()` 沒叫醒人時不保證完整屏障；HANDOFF 在隊首搶輸一次之後才生效；RT 的 `__rt_spin_lock()`；bit spinlock 在 RT 上也忙等。
+- 未驗證：RT 核心的執行期行為（本專案沒有 RT build）。

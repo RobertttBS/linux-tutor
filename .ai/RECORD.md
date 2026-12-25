@@ -205,8 +205,8 @@ Verification: 不適用。
   階段：0 權限 → 1 產生器與三個試點 → 2 規劃 → 3 製作 → 4 兩種審查 → 5 codeviz 版面。
   目前：階段 0、1 完成；階段 2–5 各章交錯進行。角色說明在 `tools/figure-brief.md`；試建一回用 `tools/try-chapter.sh`。
   - 階段 2 已定案：Ch1–Ch10（計畫在各章 `progress.md` 的「補圖」段）。Ch11–Ch25 未規劃；跨章分工寫在 `tools/figure-brief.md`。
-  - Ch1–Ch8 補圖完成、通過兩種審查並 commit。Ch9、Ch10 製作中；Ch11 起未規劃。Ch22–Ch25 已寫完，可以規劃；Ch26 由另一個 session 撰寫中，先不要碰。
-  - 階段 4：Ch1–Ch8 兩種審查通過。
+  - Ch1–Ch9 補圖完成、通過兩種審查並 commit。Ch10 審查中；Ch11–Ch13 規劃中；Ch14 起未規劃。Ch22–Ch25 已寫完，可以規劃；Ch26 由另一個 session 撰寫中，先不要碰。
+  - 階段 4：Ch1–Ch9 兩種審查通過。
   - 階段 5：共用模板已修（變數箭頭、指標圓點、字太小、空白按鈕、手機自動捲到重點），`tools/shot.js audit` 新增「線穿過文字、字太小、重點在畫面外」三種檢查。Ch1–Ch21 已用新模板重建；Ch2 版面已逐頁看過。`layout.js` 還有線穿過文字的章：Ch6、Ch7、Ch8、Ch11、Ch13、Ch14，另有 Ch10 `detail`、Ch21 `verifier` 各一處。Ch22 以後由寫該章的 session 重建。
   - 跨章定案：sp/x0 交換的動畫只放 Ch4 第 4 回 `swap`；seqcount 重疊圖只放 Ch5 第 5 回 `ov`，Ch14 第 2 回、Ch16 第 2 回連過來。
   - 正文修正：Ch3 第 4 回 `complete()` 的時序（`complete()` 之前 `kernel_init` 不會先跑）已改，codeviz `gen-overview.js` 同步。Ch5 `ch01:49`、`ch03:72-73` 由製作者改，建置時確認。Ch4 第 6 回 `kernel_neon_begin()` 傳 `NULL` 的規則原本寫反，已改。

@@ -34,11 +34,35 @@ P.chapter({ series: C.series, n: 4 })
   problem: '課本的 mutex 搶不到就睡。一次睡醒是兩次 context switch。如果持有者正在另一顆 CPU 上、幾百奈秒後就放鎖，睡下去很虧。反過來，持有者如果在睡，原地等就是白燒。' })
 .p('判斷依據是持有者「現在是否在某顆 CPU 上」。忙等迴圈長這樣：')
 .code({ file: M, fn: 'bool mutex_spin_on_owner(struct mutex *lock, struct task_struct *owner,', skip: C.comments(M, 'bool mutex_spin_on_owner(', 'return ret;', 385), focus: {
-    w: { has: 'while (__mutex_owner(lock) == owner) {', refs: ['sp-loop'] }, on: { has: 'if (!owner_on_cpu(owner) || need_resched()) {', refs: ['sp-chk'] }, rel: 'cpu_relax();' } })
-.fig({ type: 'flow', id: 'spin', nodes: [
-    { id: 'sp-try', label: '試著拿鎖', col: 1, row: 1, kind: 'code' }, { id: 'sp-loop', label: 'owner 還是同一人', col: 1, row: 2, kind: 'note' },
-    { id: 'sp-chk', label: '他在 CPU 上？我該讓出嗎？', col: 1, row: 3, kind: 'note' }, { id: 'sp-ok', label: '拿到鎖', col: 2, row: 1, kind: 'ok' }, { id: 'sp-sleep', label: '放棄忙等，去睡', col: 2, row: 3, kind: 'bad' } ],
-  edges: [ { from: 'sp-try', to: 'sp-ok', kind: 'pass' }, { from: 'sp-try', to: 'sp-loop', kind: 'pass' }, { from: 'sp-loop', to: 'sp-chk', kind: 'pass' }, { from: 'sp-chk', to: 'sp-sleep', kind: 'drop', label: '否' } ] })
+    w: { has: 'while (__mutex_owner(lock) == owner) {', refs: ['wait-spin'] }, on: { has: 'if (!owner_on_cpu(owner) || need_resched()) {', refs: ['wait-look'] }, rel: 'cpu_relax();' } })
+.p('下圖比較兩種情況。看放鎖那一刻，等待者離拿到鎖還差多遠。')
+.fig({ type: 'timeline', id: 'wait',
+  title: '持有者在跑就原地等，持有者睡了就跟著睡',
+  alt: '時間軸：持有者在跑時，等待者原地等，一放鎖就拿到；持有者睡著時，等待者看一眼就去睡，放鎖後要先醒來才拿到鎖',
+  width: 390, height: 252,
+  legend: '示意，不按比例。省略 need_resched() 也會結束原地等，以及睡醒的人可能再原地等一次。',
+  items: {
+    av: { shape: 'vline', x: 212, y: 66, h: 72 },
+    at: { shape: 'text', x: 212, y: 18, label: '放鎖', size: 14 },
+    a: { shape: 'text', x: 8, y: 18, label: '持有者在 CPU 上', anchor: 'start', size: 14 },
+    ah: { shape: 'text', x: 8, y: 50, label: '持有者', anchor: 'start', size: 14 },
+    a1: { shape: 'bar', x: 60, y: 50, w: 148, h: 26, label: '拿著鎖，在跑', tone: 'ok' },
+    aw: { shape: 'text', x: 8, y: 84, label: '等待者', anchor: 'start', size: 14 },
+    spin: { shape: 'bar', x: 100, y: 84, w: 108, h: 26, label: '原地等', tone: 'warn' },
+    a2: { shape: 'bar', x: 216, y: 84, w: 100, h: 26, label: '拿到鎖', tone: 'ok' },
+    bv: { shape: 'vline', x: 262, y: 200, h: 72 },
+    bt: { shape: 'text', x: 262, y: 152, label: '放鎖', size: 14 },
+    b: { shape: 'text', x: 8, y: 152, label: '持有者睡著了', anchor: 'start', size: 14 },
+    bh: { shape: 'text', x: 8, y: 184, label: '持有者', anchor: 'start', size: 14 },
+    b1: { shape: 'bar', x: 60, y: 184, w: 146, h: 26, label: '拿著鎖，睡著', tone: 'mute' },
+    b2: { shape: 'bar', x: 208, y: 184, w: 50, h: 26, label: '在跑', tone: 'ok' },
+    bw: { shape: 'text', x: 8, y: 218, label: '等待者', anchor: 'start', size: 14 },
+    look: { shape: 'bar', x: 100, y: 218, w: 54, h: 26, label: '看一眼', tone: 'warn' },
+    b3: { shape: 'bar', x: 156, y: 218, w: 102, h: 26, label: '睡', tone: 'mute' },
+    b4: { shape: 'bar', x: 266, y: 218, w: 46, h: 26, label: '醒來' },
+    b5: { shape: 'bar', x: 314, y: 218, w: 68, h: 26, label: '拿到鎖', tone: 'ok' } },
+  edges: {}, hot: ['spin', 'look'] })
+.p('持有者在跑時，原地等的人在放鎖後馬上接手。持有者睡著時，不知道要等多久，等待者就讓出 CPU，代價是放鎖後還要先醒來。')
 .p('迴圈裡讀別人的 <code>task_struct</code>，那個 task 可能隨時結束。這裡靠「忙等期間關閉搶佔」擋住：它等同一段 RCU 讀端臨界區，結構不會在中途被釋放。')
 .p('實測看得出兩種行為。持有者拿著鎖<b>忙等</b>、2 ms 時取樣，等待者在 CPU 上，狀態仍是 running，佇列是空的；持有者改成 <code>msleep</code>，等待者就真的睡了：')
 .p('<pre>ch09 mutex A owner running      owner=holder/0 flags=0x0 waiter: on_cpu=1 __state=0x0 queued=0\nch09 mutex B owner sleeping     owner=holder/0 flags=0x1 waiter: on_cpu=0 __state=0x2 queued=1</pre>')
@@ -82,23 +106,52 @@ P.chapter({ series: C.series, n: 4 })
   { proof: '睡眠中的等待者量到 <code>__state=0x2</code>、<code>queued=1</code>，<code>owner</code> 帶 WAITERS 旗標。', cite: ['include/linux/sched.h', 'smp_store_mb(current->__state, (state_value));'] })
 
 .section('讓排第一的人不會被插隊餓死', {
-  goal: '允許插隊換取效能，但保證睡醒的隊首最多輸一次。',
+  goal: '允許插隊換取效能，但隊首醒來搶輸一次之後，下次放鎖一定給它。',
   problem: '持有者放鎖後立刻又來拿，它正在 CPU 上、cache 是熱的，幾乎一定贏過剛被叫醒的人。這樣隊首可以永遠拿不到。完全禁止插隊又會拖慢：鎖要等睡著的人醒來才能用。' })
 .p('折衷是<b>handoff</b>。隊首醒來又沒搶到，就在 <code>owner</code> 上掛 <code>HANDOFF</code>：')
 .code({ file: M, fn: 'static inline struct task_struct *__mutex_trylock_common(struct mutex *lock, bool handoff)', focus: {
-    pk: 'if (flags & MUTEX_FLAG_PICKUP) {', ho: { has: 'flags |= MUTEX_FLAG_HANDOFF;', refs: ['h-c'] }, free: 'task = curr;', cas: 'if (atomic_long_try_cmpxchg_acquire(&lock->owner, &owner, task | flags)) {' } })
+    pk: 'if (flags & MUTEX_FLAG_PICKUP) {', ho: { has: 'flags |= MUTEX_FLAG_HANDOFF;', refs: ['ho-own'] }, free: 'task = curr;', cas: 'if (atomic_long_try_cmpxchg_acquire(&lock->owner, &owner, task | flags)) {' } })
 .p('持有者解鎖時看到 <code>HANDOFF</code>，就<b>不清成 0</b>，而是把 <code>owner</code> 直接寫成隊首的指標加 <code>PICKUP</code>：')
 .code({ file: M, fn: 'static void __mutex_handoff(struct mutex *lock, struct task_struct *task)', focus: {
-    keep: 'new = (owner & MUTEX_FLAG_WAITERS);', pick: { has: 'new |= MUTEX_FLAG_PICKUP;', refs: ['h-d'] }, cas: 'if (atomic_long_try_cmpxchg_release(&lock->owner, &owner, new))' } })
+    keep: 'new = (owner & MUTEX_FLAG_WAITERS);', pick: { has: 'new |= MUTEX_FLAG_PICKUP;', refs: ['ho-own'] }, cas: 'if (atomic_long_try_cmpxchg_release(&lock->owner, &owner, new))' } })
 .p('鎖始終有主人，插隊者的 <code>trylock</code> 失敗。module 讓持有者「放掉馬上搶回」，逼出這條路：')
-.fig({ type: 'table', id: 'ho', cols: ['時刻', 'owner', '旗標', '等待者'], rows: [
-    { id: 'h-a', cells: ['B：持有者睡著', 'holder', '0x1（WAITERS）', '睡著'] },
-    { id: 'h-c', cells: ['C：放掉又搶回', 'holder', '0x3（+HANDOFF）', '醒過一次，掛了 HANDOFF'], cls: 'hot' },
-    { id: 'h-d', cells: ['D：持有者解鎖後', 'waiter', '0x5（+PICKUP）', '指名給它'], cls: 'ok' },
-    { id: 'h-e', cells: ['D：持有者立刻 trylock', 'waiter', '', '回傳 0，插不了隊'], cls: 'bad' } ] })
+.p('下圖上方的「主人」就是 <code>owner</code> 裡的指標。比較兩次放鎖：第一次之後主人是誰，第二次之後又是誰。')
+.fig({ type: 'anim', id: 'ho',
+  title: '被插隊一次之後，鎖直接寫上等待者的名字',
+  alt: 'holder 放鎖後鎖是空的，馬上又被 holder 搶走。waiter 醒來掛上 HANDOFF。holder 再放鎖時，主人直接改成 waiter，holder 搶不到',
+  width: 390, height: 252,
+  legend: '照實驗 module 的順序。省略 waiter 醒來後的原地等、再睡回去和第二次叫醒，以及 proxy execution。七行程式碼取自放鎖和拿鎖的不同函式，第一行有縮短。',
+  code: { cite: 'kernel/locking/mutex.c', lines: [
+    '…_release(…, __owner_flags(owner))', 'wake_up_process(next);', 'task = curr;', 'flags |= MUTEX_FLAG_HANDOFF;',
+    '__mutex_handoff(lock, next);', 'if (task != curr)', 'flags &= ~MUTEX_FLAG_PICKUP;' ],
+    src: ['if (atomic_long_try_cmpxchg_release(&lock->owner, &owner, __owner_flags(owner))) {', null, null, null, null, null, null] },
+  items: {
+    own: { shape: 'box', x: 195, y: 40, w: 236, h: 56, label: '主人：holder', sub: '旗標：WAITERS', tone: 'accent' },
+    h: { shape: 'box', x: 85, y: 162, w: 150, h: 56, label: 'holder', sub: '拿著鎖', tone: 'ok' },
+    w: { shape: 'box', x: 305, y: 162, w: 150, h: 56, label: 'waiter', sub: '睡在佇列裡', tone: 'mute' },
+    n: { shape: 'text', x: 305, y: 220, label: '被插隊 0 次', size: 14 } },
+  edges: { 'own-h': { from: 'own', to: 'h' }, 'own-w': { from: 'own', to: 'w' }, 'h-w': { from: 'h', to: 'w', dashed: true } },
+  hidden: ['own-w', 'h-w'],
+  steps: [
+    { say: 'holder 拿著鎖，waiter 睡在佇列裡，所以旗標是 WAITERS。' },
+    { say: 'holder 放鎖。主人變成「沒人」，旗標留著。這時誰來都拿得到。', line: 0, hide: ['own-h'], hot: ['own'],
+      set: { own: { label: '主人：沒人', tone: 'plain' }, h: { sub: '放鎖了', tone: 'plain' } } },
+    { say: 'holder 叫醒 waiter。但 waiter 要等排程，還沒開始跑。', line: 1, show: ['h-w'], hot: ['w', 'h-w'],
+      set: { w: { sub: '被叫醒，還沒跑', tone: 'plain' } } },
+    { say: 'holder 馬上又來拿。鎖是空的，就被它拿走了。', line: 2, show: ['own-h'], hide: ['h-w'], hot: ['own', 'own-h'],
+      set: { own: { label: '主人：holder', tone: 'accent' }, h: { sub: '又拿到鎖', tone: 'ok' }, n: { label: '被插隊 1 次', tone: 'red' } } },
+    { say: 'waiter 開始跑，發現拿不到，就掛上 HANDOFF，意思是「下次直接給我」。', line: 3, hot: ['own'],
+      set: { own: { sub: '旗標：WAITERS + HANDOFF' }, w: { sub: '醒了，繼續等', tone: 'warn' } } },
+    { say: 'holder 又放鎖。它看到 HANDOFF，不清空，直接把主人寫成 waiter。', line: 4, show: ['own-w'], hide: ['own-h'], hot: ['own', 'own-w'],
+      set: { own: { label: '主人：waiter', sub: '旗標：WAITERS + PICKUP' }, h: { sub: '放鎖了', tone: 'plain' } } },
+    { say: 'holder 再試一次。主人已經是 waiter，不是自己，所以失敗。', line: 5, hot: ['h'],
+      set: { h: { sub: '插不了隊', tone: 'red' } } },
+    { say: 'waiter 看到主人是自己，就拿掉 PICKUP。接著離開佇列，WAITERS 也清掉，進臨界區。', line: 6, hot: ['own', 'w'],
+      set: { own: { sub: '旗標：無' }, w: { sub: '拿著鎖', tone: 'ok' } } } ] })
+.p('第一次放鎖後，鎖有一段時間沒有主人，所以被搶走。第二次直接換成 waiter，中間沒有空檔。實測的 C、D 兩個時刻，旗標 0x3 是 WAITERS + HANDOFF，0x5 是 WAITERS + PICKUP：')
 .p('<pre>ch09 mutex C after stealing back    owner=holder/0 flags=0x3 waiter: on_cpu=0 __state=0x2 queued=1\nch09 mutex D right after unlock     owner=waiter/1 flags=0x5 waiter: on_cpu=0 __state=0x200 queued=1\nch09 mutex D trylock right after unlock -> 0</pre>')
 .aside('<p>第一個等待者醒來後也可以忙等，而且不用排 OSQ（<code>mutex_optimistic_spin()</code> 的 <code>waiter</code> 參數非 NULL）。忙不下去時它又睡回去，所以 C 那一行的 <code>on_cpu</code> 兩種值都看過。開了 proxy execution（<code>sched_proxy_exec()</code>）時，解鎖端另有一條把鎖交給 donor 的路徑，本章不談。</p>', { kind: 'deep' })
-.conclude('<b>手法：平常允許插隊，有人被插過一次就切到點名交接。</b>吞吐和公平各拿一半。',
+.conclude('<b>手法：平常允許插隊，隊首醒來搶輸一次，就切到點名交接。</b>吞吐和公平各拿一半。',
   { proof: '解鎖後立刻讀到 <code>owner=waiter/1 flags=0x5</code>，原持有者 <code>mutex_trylock()</code> 回傳 0。' })
 
 .verify('<p>跑 <code>apps/ch09-sync</code> 的 <code>test=mutex</code>（B1、<code>-smp 4</code>）：</p><pre>ch09 mutex A owner running          owner=holder/0 flags=0x0 waiter: on_cpu=1 __state=0x0 queued=0\nch09 mutex B owner sleeping         owner=holder/0 flags=0x1 waiter: on_cpu=0 __state=0x2 queued=1\nch09 mutex C after stealing back    owner=holder/0 flags=0x3 waiter: on_cpu=0 __state=0x2 queued=1\nch09 mutex D right after unlock     owner=waiter/1 flags=0x5 waiter: on_cpu=0 __state=0x200 queued=1\nch09 mutex D trylock right after unlock -&gt; 0</pre><p>A 是忙等、B 是睡眠、C 和 D 是防餓死，三條路徑和三個旗標都看到了。<code>owner</code> 和旗標每次相同；C、D 的 <code>on_cpu</code>、<code>__state</code> 每次可能不同。</p>')

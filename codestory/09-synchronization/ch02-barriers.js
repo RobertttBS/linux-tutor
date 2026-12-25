@@ -45,11 +45,28 @@ P.chapter({ series: C.series, n: 2 })
 .code({ file: BAR, fn: '#define __smp_store_release(p, v)', end: 'case 2:', title: '__smp_store_release()（前半）', focus: { st: 'asm volatile ("stlrb %w1, %0"' } })
 .code({ file: BAR, fn: '#define __smp_load_acquire(p)', end: 'case 2:', title: '__smp_load_acquire()（前半）', focus: { ld: 'asm volatile ("ldarb %w0, %1"' } })
 .p('這是 1 位元組的分支，其他大小只是換 <code>stlr</code>/<code>ldar</code> 的寬度。<code>st<b>l</b>r</code> 的 l 是 release，<code>ld<b>a</b>r</code> 的 a 是 acquire。')
-.fig({ type: 'flow', id: 'mpf', title: '成對才有用', nodes: [
-    { id: 'w1', label: '寫資料 x = 1', col: 1, row: 1, kind: 'mem' }, { id: 'w2', label: 'smp_store_release(y, 1)', col: 1, row: 2, kind: 'code' },
-    { id: 'r1n', label: 'smp_load_acquire(y)', col: 2, row: 2, kind: 'code' }, { id: 'r2n', label: '讀資料 x', col: 2, row: 3, kind: 'mem' } ],
-  edges: [ { from: 'w1', to: 'w2', kind: 'pass' }, { from: 'w2', to: 'r1n', kind: 'data', label: '讀到 1' }, { from: 'r1n', to: 'r2n', kind: 'pass' } ],
-  caption: '只有當 acquire 真的讀到 release 寫的值，左邊的資料才保證看得到。' })
+.p('下圖看兩邊各擋哪個方向。資料剛好都在被擋的那一側。')
+.fig({ type: 'tree', id: 'mpf',
+  title: '各擋一個方向，合起來剛好夠傳資料',
+  alt: '左邊的 release 擋住前面的寫資料往下移，右邊的 acquire 擋住後面的讀資料往上移；反方向的移動兩邊都准',
+  width: 390, height: 270,
+  legend: '由上往下是程式順序。紅字是不准的移動，綠字是准的移動。',
+  items: {
+    l0: { shape: 'text', x: 95, y: 20, label: 'CPU0：發布', size: 14 },
+    l1: { shape: 'text', x: 295, y: 20, label: 'CPU1：取用', size: 14 },
+    w1: { shape: 'box', x: 95, y: 60, w: 140, h: 40, label: '寫資料 x = 1', tone: 'accent' },
+    n1: { shape: 'text', x: 95, y: 100, label: '✕ 不准往下移', size: 14, tone: 'red' },
+    w2: { shape: 'box', x: 95, y: 144, w: 140, h: 46, label: 'release', sub: '寫旗子 y = 1', tone: 'warn' },
+    n2: { shape: 'text', x: 95, y: 188, label: '↑ 可以往上移', size: 14, tone: 'ok' },
+    w3: { shape: 'box', x: 95, y: 228, w: 140, h: 40, label: '之後的存取' },
+    r0: { shape: 'box', x: 295, y: 60, w: 140, h: 40, label: '之前的存取' },
+    n3: { shape: 'text', x: 295, y: 100, label: '↓ 可以往下移', size: 14, tone: 'ok' },
+    r1: { shape: 'box', x: 295, y: 144, w: 140, h: 46, label: 'acquire', sub: '讀到 y = 1', tone: 'warn' },
+    n4: { shape: 'text', x: 295, y: 188, label: '✕ 不准往上移', size: 14, tone: 'red' },
+    r2: { shape: 'box', x: 295, y: 228, w: 140, h: 40, label: '讀資料 x', tone: 'accent' } },
+  edges: { 'w2-r1': { from: 'w2', to: 'r1' } },
+  hot: ['n1', 'n4'] })
+.p('只有當 acquire 真的讀到 release 寫的值，左邊的資料才保證看得到。圖中的「可以」是 kernel 介面允許的移動，某些 CPU 會擋得更多。')
 .p('排程器裡有一對真實例子。一個 task 切走時，原 CPU 最後寫 <code>on_cpu = 0</code>；另一顆 CPU 要喚醒它時先等這個 0：')
 .code({ file: CORE, fn: 'static inline void finish_task(struct task_struct *prev)', focus: { rel: 'smp_store_release(&prev->on_cpu, 0);' } })
 .p('喚醒端在 <code>try_to_wake_up()</code> 用 <code>smp_cond_load_acquire(&amp;p-&gt;on_cpu, !VAL)</code> 配對：「等到條件成立的那次讀取」帶 acquire。註解寫明這讓被喚醒的 task 看到自己睡前的所有寫入。')
@@ -69,7 +86,50 @@ P.chapter({ series: C.series, n: 2 })
     { cells: ['<code>smp_store_release()</code>', '<code>stlr</code>', '之前的存取不能越過它往後'] },
     { cells: ['<code>smp_load_acquire()</code>', '<code>ldar</code>', '之後的存取不能越過它往前'] } ],
   caption: '右欄是 kernel API 的保證。<code>dmb ishld</code> 在硬體上還擋讀→寫，但 <code>smp_rmb()</code> 沒有承諾，不可依賴。<code>ish</code> 是 inner shareable：範圍是同一套 OS 管的所有 CPU。和裝置打交道用另一組 <code>dma_*</code>、<code>mb()</code>。' })
-.p('典型的 SB 就是睡眠和喚醒：睡的一方「寫自己的狀態，再檢查條件」，喚醒方「寫條件，再檢查對方狀態」。兩邊都需要完整屏障，否則兩邊都看到舊值，喚醒就丟了。所以 <code>set_current_state()</code> 附帶 <code>smp_mb()</code>。')
+.p('典型的 SB 就是睡眠和喚醒：睡的一方「寫自己的狀態，再檢查條件」，喚醒方「寫條件，再檢查對方狀態」。兩邊都需要完整屏障，否則兩邊都看到舊值，喚醒就丟了。所以 <code>set_current_state()</code> 附帶 <code>smp_mb()</code>。喚醒的一方，<code>wake_up_process()</code> 會在讀對方狀態之前執行完整屏障。<code>wake_up()</code> 只有真的叫醒人時才保證有，所以不能拿它當自己程式的 <code>smp_mb()</code>；先用 <code>waitqueue_active()</code> 看有沒有人在等時，要自己加。', { cite: ['Documentation/memory-barriers.txt', 'wake_up_process() always executes a general memory barrier.'] })
+.p('Ch7 第 2 回的 <code>miss</code> 圖只看程式順序。下圖補上 CPU 的部分：順序都寫對了，看寫入什麼時候才送到記憶體。')
+.fig({ type: 'anim', id: 'sb',
+  title: '寫入太晚送到，兩邊就都讀到舊值',
+  alt: '兩顆 CPU 的寫入都還留在自己這邊，就先讀到對方的舊值；兩邊都加上完整屏障後，寫入先送到記憶體，才准讀',
+  width: 390, height: 330,
+  code: { cite: 'tools/memory-model/litmus-tests/SB+fencembonceonces.litmus',
+    lines: ['WRITE_ONCE(*x, 1);', 'smp_mb();', 'r0 = READ_ONCE(*y);'] },
+  legend: '簡化模型，真實 CPU 亂序的原因不只這一種。程式碼是等待者那一邊，喚醒者把 x、y 對調。「沒有屏障」那幾步，請當作 smp_mb() 那一行不存在。',
+  items: {
+    t0: { shape: 'text', x: 95, y: 18, label: '等待者（CPU0）', size: 14 },
+    t1: { shape: 'text', x: 295, y: 18, label: '喚醒者（CPU1）', size: 14 },
+    r0: { shape: 'box', x: 95, y: 56, w: 160, h: 40, label: '還沒讀 y', tone: 'plain' },
+    r1: { shape: 'box', x: 295, y: 56, w: 160, h: 40, label: '還沒讀 x', tone: 'plain' },
+    b0: { shape: 'box', x: 95, y: 116, w: 160, h: 44, label: '還沒送出：無', tone: 'plain' },
+    b1: { shape: 'box', x: 295, y: 116, w: 160, h: 44, label: '還沒送出：無', tone: 'plain' },
+    f: { shape: 'box', x: 195, y: 228, w: 366, h: 100 },
+    x: { shape: 'box', x: 95, y: 216, w: 150, h: 48, label: 'x = 0', sub: '1：我要睡了', tone: 'plain' },
+    y: { shape: 'box', x: 295, y: 216, w: 150, h: 48, label: 'y = 0', sub: '1：條件成立', tone: 'plain' },
+    fn: { shape: 'text', x: 195, y: 262, label: '記憶體（大家看得到）', size: 14 },
+    res: { shape: 'text', x: 195, y: 306, label: '沒有屏障', size: 15 } },
+  edges: { 'b0-x': { from: 'b0', to: 'x' }, 'b1-y': { from: 'b1', to: 'y' } },
+  hidden: ['b0-x', 'b1-y'],
+  steps: [
+    { say: '先看沒有屏障的情況。兩邊都是先寫自己的，再讀對方的。x、y 一開始都是 0。' },
+    { say: '等待者寫 x = 1，喚醒者寫 y = 1。兩個值都先留在自己這邊，記憶體還是 0。', line: 0,
+      set: { b0: { label: '還沒送出：x = 1', tone: 'warn' }, b1: { label: '還沒送出：y = 1', tone: 'warn' } }, hot: ['b0', 'b1'] },
+    { say: '沒人叫它們等，兩邊接著讀對方。讀到的都是舊的 0。', line: 2,
+      set: { r0: { label: '讀到 y = 0', tone: 'red' }, r1: { label: '讀到 x = 0', tone: 'red' } }, hot: ['r0', 'r1'] },
+    { say: '寫入這時才送到，太晚了。等待者以為條件沒成立，去睡；喚醒者以為沒人要睡，不叫。',
+      set: { b0: { label: '還沒送出：無', tone: 'plain' }, b1: { label: '還沒送出：無', tone: 'plain' }, x: { label: 'x = 1' }, y: { label: 'y = 1' }, res: { label: '沒有屏障：喚醒丟了' } },
+      show: ['b0-x', 'b1-y'], hot: ['b0-x', 'b1-y'] },
+    { say: '全部歸零重來。這次兩邊的寫和讀中間都有 smp_mb()。',
+      set: { r0: { label: '還沒讀 y', tone: 'plain' }, r1: { label: '還沒讀 x', tone: 'plain' }, x: { label: 'x = 0' }, y: { label: 'y = 0' }, res: { label: '兩邊都有 smp_mb()' } },
+      hide: ['b0-x', 'b1-y'] },
+    { say: '兩邊一樣先寫，值一樣先留在自己這邊。', line: 0,
+      set: { b0: { label: '還沒送出：x = 1', tone: 'warn' }, b1: { label: '還沒送出：y = 1', tone: 'warn' } }, hot: ['b0', 'b1'] },
+    { say: '屏障不准後面的讀先做。要等寫入送到、大家都看得到，才能往下。', line: 1,
+      set: { b0: { label: '還沒送出：無', tone: 'plain' }, b1: { label: '還沒送出：無', tone: 'plain' }, x: { label: 'x = 1' }, y: { label: 'y = 1' } },
+      show: ['b0-x', 'b1-y'], hot: ['b0-x', 'b1-y'] },
+    { say: '現在才讀，這次兩邊都讀到 1。等待者不睡，喚醒者也知道要叫。', line: 2,
+      set: { r0: { label: '讀到 y = 1', tone: 'ok' }, r1: { label: '讀到 x = 1', tone: 'ok' }, res: { label: '兩邊都有 smp_mb()：沒漏掉' } },
+      hide: ['b0-x', 'b1-y'], hot: ['r0', 'r1'] } ] })
+.p('兩邊的寫入就算一先一後送到，後送到的那邊讀的時候，對方的值已經在了，所以至少一邊會讀到 1。只有一邊加屏障時，另一邊仍可能太早讀到舊值，所以兩邊都要。')
 .aside('<p>還有兩種不用屏障指令的順序：<b>address dependency</b>（用讀到的指標去解參考），和 <b>control dependency</b>（依讀到的值決定要不要寫）。後者只保證「讀→寫」，不保證「讀→讀」，而且編譯器看不懂它，很容易被最佳化掉。用之前讀 <code>memory-barriers.txt</code> 的 CONTROL DEPENDENCIES。</p>', { kind: 'deep' })
 .conclude('「先寫我的、再讀你的」這種互相檢查，<b>兩邊都要 <code>smp_mb()</code></b>。acquire/release 不夠。',
   { proof: 'litmus 的 SB：加 <code>dmb ish</code> 後 200 萬次 0 次，沒加時出現 5 次。', cite: ['include/linux/sched.h', 'smp_store_mb(current->__state, (state_value));'] })

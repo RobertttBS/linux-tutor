@@ -30,16 +30,37 @@ P.chapter({ series: C.series, n: 1 })
   problem: 'CPU 沒有「把整個匯流排鎖住」這種便宜的操作。我們需要硬體幫忙偵測：從我讀出這個位址到我寫回去之間，有沒有別人寫過。' })
 .p('arm64 的作法是一對指令：<code>ldxr</code>（exclusive load，讀並登記「我在盯這個位址」）和 <code>stxr</code>（exclusive store，只有登記還有效才寫入，並用一個暫存器回報成敗）。這種組合叫 LL/SC。')
 .code({ file: LLSC, fn: '#define ATOMIC_OP(op, asm_op, constraint)', title: 'ATOMIC_OP 巨集（節錄）', end: ': __stringify(constraint) "r" (i));',
-  focus: { l: { has: 'ldxr', refs: ['s-ld'] }, op: { has: '" #asm_op "', refs: ['s-op'] }, s: { has: 'stxr', refs: ['s-st'] }, loop: { has: 'cbnz', refs: ['s-br'] } } })
-.p(`${r('s-ld', '<code>ldxr</code>')} 讀出舊值。${r('s-op', '中間那行')}在暫存器裡運算。${r('s-st', '<code>stxr</code>')} 嘗試寫回，<code>%w1</code> 拿到 0 代表成功。${r('s-br', '<code>cbnz</code>')} 表示失敗就跳回去重讀。`)
-.fig({ type: 'flow', id: 'llsc', nodes: [
-    { id: 's-ld', label: 'ldxr', sub: '讀 counter，登記獨佔', col: 1, row: 1, kind: 'code' },
-    { id: 's-op', label: 'add', sub: '只動暫存器', col: 1, row: 2, kind: 'code' },
-    { id: 's-st', label: 'stxr', sub: '登記還在才寫', col: 1, row: 3, kind: 'code' },
-    { id: 's-br', label: '成功？', col: 1, row: 4, kind: 'note' },
-    { id: 's-ok', label: '完成', col: 2, row: 4, kind: 'ok' } ],
-  edges: [ { from: 's-ld', to: 's-op', kind: 'pass' }, { from: 's-op', to: 's-st', kind: 'pass' }, { from: 's-st', to: 's-br', kind: 'pass' }, { from: 's-br', to: 's-ok', kind: 'pass', label: '是' } ],
-  caption: '失敗時回到 ldxr 重做整段。' })
+  focus: { l: { has: 'ldxr', refs: ['llsc-g0'] }, op: { has: '" #asm_op "', refs: ['llsc-c0'] }, s: { has: 'stxr', refs: ['llsc-m'] }, loop: { has: 'cbnz', refs: ['llsc-g1'] } } })
+.p(`${r('llsc-g0', '<code>ldxr</code>')} 讀出舊值。${r('llsc-c0', '中間那行')}在暫存器裡運算。${r('llsc-m', '<code>stxr</code>')} 嘗試寫回，<code>%w1</code> 拿到 0 代表成功。${r('llsc-g1', '<code>cbnz</code>')} 表示失敗就跳回去重讀。`)
+.p('兩顆 CPU 同時跑這段時，看 CPU1 的登記什麼時候失效，之後發生什麼事：')
+.fig({ type: 'anim', id: 'llsc',
+  title: '寫回之前被別人碰過，就整段重做',
+  alt: '兩顆 CPU 都讀到 7，CPU0 先寫成 8，CPU1 的寫入失敗，重讀 8 再寫成 9',
+  width: 390, height: 262,
+  legend: '交錯順序是舉例。程式碼把巨集的 #asm_op 換成 add，並去掉字串的引號和換行；前面的預取指令省略。',
+  code: { cite: LLSC, lines: ['1: ldxr  %w0, %2', '   add   %w0, %w0, %w3', '   stxr  %w1, %w0, %2', '   cbnz  %w1, 1b'],
+    src: ['"1:	ldxr	%w0, %2\\n"					\\', '"	" #asm_op "	%w0, %w0, %w3\\n"			\\', '"	stxr	%w1, %w0, %2\\n"					\\', '"	cbnz	%w1, 1b\\n"					\\'] },
+  items: {
+    m: { shape: 'box', x: 195, y: 36, w: 120, h: 46, label: 'x = 7', sub: '記憶體', tone: 'accent' },
+    c0: { shape: 'box', x: 95, y: 160, w: 150, h: 46, label: 'CPU0', sub: '還沒讀' },
+    c1: { shape: 'box', x: 295, y: 160, w: 150, h: 46, label: 'CPU1', sub: '還沒讀' },
+    g0: { shape: 'box', x: 95, y: 224, w: 150, h: 40, label: '沒有登記', tone: 'mute' },
+    g1: { shape: 'box', x: 295, y: 224, w: 150, h: 40, label: '沒有登記', tone: 'mute' } },
+  edges: {
+    r0: { from: 'm', to: 'c0', label: '讀' }, r1: { from: 'm', to: 'c1', label: '讀' },
+    w0: { from: 'c0', to: 'm', label: '寫入 8' }, f1: { from: 'c1', to: 'm', label: '沒寫進去', dashed: true },
+    w1: { from: 'c1', to: 'm', label: '寫入 9' }, r2: { from: 'm', to: 'c1', label: '重讀' } },
+  hidden: ['r0', 'r1', 'w0', 'f1', 'w1', 'r2'],
+  steps: [
+    { say: 'x 是 7，兩顆 CPU 都要加一。CPU0 先讀到 7，同時登記「我在盯 x」。', line: 0, set: { c0: { sub: '讀到 7' }, g0: { label: '盯著 x', tone: 'ok' } }, show: ['r0'], hot: ['g0'] },
+    { say: 'CPU1 也讀到 7，也登記。到這裡和上一節掉數字的情況一樣。', line: 0, set: { c1: { sub: '讀到 7' }, g1: { label: '盯著 x', tone: 'ok' } }, show: ['r1'], hide: ['r0'], hot: ['g1'] },
+    { say: '兩邊各自在暫存器裡加一，得到 8。記憶體裡的 x 還是 7。', line: 1, set: { c0: { sub: '算出 8' }, c1: { sub: '算出 8' } }, hide: ['r1'], hot: ['c0', 'c1'] },
+    { say: 'CPU0 的登記還在，寫入成功，x 變成 8。這次寫入讓 CPU1 的登記失效。', line: 2, set: { m: { label: 'x = 8' }, g0: { label: '沒有登記', tone: 'mute' }, g1: { label: '登記失效', tone: 'red' } }, show: ['w0'], hot: ['m', 'g1'] },
+    { say: 'CPU1 也要寫入 8，但登記已經失效，所以沒寫進去。x 沒有被蓋掉。', line: 2, show: ['f1'], hide: ['w0'], hot: ['g1'] },
+    { say: '寫入失敗，CPU1 跳回第一行，重讀到 8，也重新登記。', line: 3, set: { c1: { sub: '讀到 8' }, g1: { label: '盯著 x', tone: 'ok' } }, show: ['r2'], hide: ['f1'], hot: ['g1'] },
+    { say: 'CPU1 用新讀到的 8 再加一，得到 9。', line: 1, set: { c1: { sub: '算出 9' } }, hide: ['r2'], hot: ['c1'] },
+    { say: '這次中間沒有人寫過，寫入成功。兩次加一都算到了：7 變成 9。', line: 2, set: { m: { label: 'x = 9', tone: 'ok' }, g1: { label: '沒有登記', tone: 'mute' } }, show: ['w1'], hot: ['m'] } ] })
+.p('兩邊都讀到 7 也沒關係：先寫的人讓另一邊的登記失效，後寫的人就寫不進去，只能拿新值重做。所以不會少算。')
 .p('這段只是一個巨集模板。<code>add</code>、<code>sub</code>、<code>and</code>、<code>or</code> 各展開一次，所以看起來像 <code>" #asm_op "</code>。')
 .aside('<p><code>prfm pstl1strm</code> 是預取提示：「這條 cache line 我馬上要寫」。它只影響效能。</p><p>LL/SC 迴圈的前進保證是個麻煩：很多顆 CPU 同時做時，可能一直有人被打斷。<code>Documentation/atomic_t.txt</code> 的 FORWARD PROGRESS 一節討論了這件事，特別是用 LL/SC 拼出來的 <code>cmpxchg()</code> 迴圈。</p>', { kind: 'deep' })
 .conclude('<b>手法：樂觀地做，提交時檢查有沒有衝突，有就重做。</b>同一個想法會在 <code>try_cmpxchg</code> 迴圈、seqlock 再出現。',
@@ -94,14 +115,33 @@ P.chapter({ series: C.series, n: 1 })
   problem: '現成的指令只有加、減、位元運算和交換。真實需求常是「看舊值決定新值」。為這種需求加一把鎖太重。' })
 .p('答案是 <code>cmpxchg</code>（compare-and-exchange）迴圈：讀舊值，算新值，「舊值沒變才寫入」，失敗就用新的舊值再算一次。kernel 的 <code>atomic_fetch_add_unless()</code> 通用版就是這樣寫的：')
 .code({ file: 'include/linux/atomic/atomic-arch-fallback.h', fn: 'raw_atomic_fetch_add_unless(atomic_t *v, int a, int u)', focus: {
-    rd: { has: 'int c = raw_atomic_read(v);', refs: ['c-rd'] }, chk: { has: 'if (unlikely(c == u))', refs: ['c-chk'] }, cx: { has: '} while (!raw_atomic_try_cmpxchg(v, &c, c + a));', refs: ['c-cx'] } } })
-.fig({ type: 'flow', id: 'cas', nodes: [
-    { id: 'c-rd', label: '讀一次舊值 c', col: 1, row: 1, kind: 'code' },
-    { id: 'c-chk', label: 'c 不該改？', sub: '條件由你寫', col: 1, row: 2, kind: 'note' },
-    { id: 'c-cx', label: 'try_cmpxchg', sub: '仍是 c 才寫入 c+a', col: 1, row: 3, kind: 'code' },
-    { id: 'c-ok', label: '回傳舊值', col: 2, row: 3, kind: 'ok' } ],
-  edges: [ { from: 'c-rd', to: 'c-chk', kind: 'pass' }, { from: 'c-chk', to: 'c-cx', kind: 'pass', label: '否' }, { from: 'c-cx', to: 'c-ok', kind: 'pass', label: '成功' } ],
-  caption: '失敗時 try_cmpxchg 把目前的值寫進 c，回到條件判斷。' })
+    rd: { has: 'int c = raw_atomic_read(v);', refs: ['gap-b1'] }, chk: { has: 'if (unlikely(c == u))', refs: ['gap-b3'] }, cx: { has: '} while (!raw_atomic_try_cmpxchg(v, &c, c + a));', refs: ['gap-b2'] } } })
+.p('用一個例子看它擋住什麼。規則是「計數是 0 就不要加」，也就是 <code>u</code> 為 0、<code>a</code> 為 1。看完計數之後，別人剛好把它減成 0：')
+.fig({ type: 'timeline', id: 'gap',
+  title: '檢查完到寫入之間，別人可以插進來',
+  alt: '時間軸：計數是 1，看到 1 之後別人把它減成 0。先檢查再加的寫法照樣加，計數變回 1；try_cmpxchg 發現不是 1 就不寫，重新檢查後看到 0，停止',
+  width: 390, height: 262,
+  legend: '示意，不按比例，數字是舉例。',
+  items: {
+    v: { shape: 'vline', x: 150, y: 142, h: 212 },
+    t: { shape: 'text', x: 150, y: 20, label: '別人把計數減成 0', size: 14 },
+    a: { shape: 'text', x: 160, y: 50, label: '錯：先檢查，再加', anchor: 'start', size: 14 },
+    am: { shape: 'text', x: 12, y: 78, label: '我', anchor: 'start', size: 14 },
+    a1: { shape: 'bar', x: 54, y: 78, w: 88, h: 26, label: '看到 1' },
+    a2: { shape: 'bar', x: 158, y: 78, w: 100, h: 26, label: '直接加 1', tone: 'red' },
+    an: { shape: 'text', x: 12, y: 110, label: '計數', anchor: 'start', size: 14 },
+    n1: { shape: 'bar', x: 54, y: 110, w: 94, h: 26, label: '1', tone: 'accent' },
+    n2: { shape: 'bar', x: 152, y: 110, w: 106, h: 26, label: '0', tone: 'accent' },
+    n3: { shape: 'bar', x: 262, y: 110, w: 118, h: 26, label: '1（不該加）', tone: 'red' },
+    b: { shape: 'text', x: 160, y: 162, label: '對：try_cmpxchg 迴圈', anchor: 'start', size: 14 },
+    bm: { shape: 'text', x: 12, y: 190, label: '我', anchor: 'start', size: 14 },
+    b1: { shape: 'bar', x: 54, y: 190, w: 88, h: 26, label: '看到 1' },
+    b2: { shape: 'bar', x: 158, y: 190, w: 100, h: 26, label: '不是 1，沒寫', tone: 'warn' },
+    b3: { shape: 'bar', x: 268, y: 190, w: 112, h: 26, label: '看到 0，停', tone: 'ok' },
+    bn: { shape: 'text', x: 12, y: 222, label: '計數', anchor: 'start', size: 14 },
+    k1: { shape: 'bar', x: 54, y: 222, w: 94, h: 26, label: '1', tone: 'accent' },
+    k2: { shape: 'bar', x: 152, y: 222, w: 228, h: 26, label: '0', tone: 'accent' } },
+  edges: {}, hot: ['b2'] })
 .p('注意兩個細節。第一，讀只在迴圈外做一次：<code>try_cmpxchg</code> 失敗時<b>自己把目前值寫回 <code>c</code></b>。第二，條件判斷在迴圈<b>裡面</b>，每次都用最新的值判斷。寫成「先檢查、再 <code>atomic_add</code>」就錯了，檢查和加之間別人可以插進來。')
 .p('順序保證照上一節：<code>cmpxchg</code> 成功時完整排序，<b>失敗時沒有任何保證</b>。所以不能靠一次失敗的 <code>cmpxchg</code> 去「看到別人先前寫的資料」。')
 .aside('<p>真正編進核心的版本可能是架構自己的實作；這裡挑通用版，因為它最容易讀。這個「讀、算、try_cmpxchg」的形狀在 mutex（下面第 4 回的 <code>__mutex_trylock_common</code>）和 <code>__mutex_handoff</code> 都會再看到。</p>', { kind: 'deep' })

@@ -28,12 +28,47 @@ P.chapter({ series: C.series, n: 5 })
   problem: '死結要兩顆 CPU 在很窄的時間窗交錯才發生。測試跑幾百萬次都可能碰不到。可是規則錯誤本身每次執行都存在。' })
 .p('每個 task 有一個「目前拿著的鎖」堆疊。拿新鎖時，對堆疊裡的前一把 <code>prev</code> 和新鎖 <code>next</code> 加一條邊 <code>prev → next</code>。加之前先檢查：<b>從 <code>next</code> 出發能不能走回 <code>prev</code></b>？能的話就有環。')
 .code({ file: LD, fn: 'check_prev_add(struct task_struct *curr, struct held_lock *prev,', from: 'ret = check_noncircular(next, prev, trace);', to: 'if (!check_irq_usage(curr, prev, next))', title: 'check_prev_add()（節錄：加邊之前）', focus: {
-    c: { has: 'ret = check_noncircular(next, prev, trace);', refs: ['g-back'] }, i: 'if (!check_irq_usage(curr, prev, next))' } })
+    c: { has: 'ret = check_noncircular(next, prev, trace);', refs: ['ring-w', 'ring-A', 'ring-B'] }, i: 'if (!check_irq_usage(curr, prev, next))' } })
 .p('<code>check_noncircular()</code> 對相依圖做廣度優先搜尋。通過之後才把邊寫進兩個類別的串列。')
-.fig({ type: 'flow', id: 'graph', title: '實驗裡的兩條路徑', nodes: [
-    { id: 'g-a', label: 'class lock_a', col: 1, row: 1, kind: 'mem' }, { id: 'g-b', label: 'class lock_b', col: 2, row: 1, kind: 'mem' },
-    { id: 'g-back', label: 'path_ba 要加 B→A：成環', col: 2, row: 2, kind: 'bad' } ],
-  edges: [ { from: 'g-a', to: 'g-b', kind: 'data', label: 'path_ab' }, { from: 'g-b', to: 'g-back', kind: 'drop' } ] })
+.p('下圖是實驗 module 的兩條路徑。看右邊：鎖放掉以後，什麼東西還留著。')
+.fig({ type: 'anim', id: 'ring',
+  title: '兩條路徑各走一次，圖上就看得到環',
+  alt: '左邊是手上的鎖，右邊是記下來的順序。第一條路徑留下 A 到 B 的線，第二條路徑想加 B 到 A 的線時繞成一圈，於是回報',
+  width: 390, height: 272,
+  code: { cite: 'kernel/locking/lockdep.c', lines: [
+    'ret = check_noncircular(next, prev, trace);',
+    'if (unlikely(bfs_error(ret) || ret == BFS_RMATCH))',
+    'ret = add_lock_to_list(hlock_class(next), hlock_class(prev),'] },
+  legend: 'A、B 是 lock_a、lock_b 的類別，從頭到尾只有一個執行緒。程式碼的 prev 是手上的鎖，next 是想拿的鎖。省略同類遞迴、中斷的檢查，以及反方向的 locks_before。',
+  items: {
+    s: { shape: 'box', x: 66, y: 117, w: 112, h: 114 },
+    sn: { shape: 'text', x: 66, y: 20, label: '手上的鎖', size: 14 },
+    h1: { shape: 'box', x: 66, y: 142, w: 88, h: 40, label: '空', tone: 'mute' },
+    h2: { shape: 'box', x: 66, y: 92, w: 88, h: 40, label: '空', tone: 'mute' },
+    gn: { shape: 'text', x: 262, y: 20, label: '記下來的順序', size: 14 },
+    A: { shape: 'circle', x: 180, y: 104, label: 'A', r: 24 },
+    B: { shape: 'circle', x: 344, y: 104, label: 'B', r: 24 },
+    w: { shape: 'box', x: 262, y: 200, w: 140, h: 46, label: 'B 之後拿 A', sub: '想加，還沒加', tone: 'warn' },
+    res: { shape: 'text', x: 195, y: 252, label: '　', size: 15 } },
+  edges: {
+    'A-B': { from: 'A', to: 'B', label: 'A 之後拿 B' },
+    'B-w': { from: 'B', to: 'w', dashed: true },
+    'w-A': { from: 'w', to: 'A', dashed: true } },
+  hidden: ['A-B', 'B-w', 'w-A', 'w'],
+  steps: [
+    { say: '還沒拿鎖。右邊的 A、B 之間沒有線。' },
+    { say: '第一條路徑先拿 A。', set: { h1: { label: 'A', tone: 'accent' } } },
+    { say: '拿著 A，想再拿 B。先檢查：從 B 沿著線走得到 A 嗎？沒有線，走不到。', line: 0,
+      set: { h2: { label: '想拿 B', tone: 'warn' } }, hot: ['B'] },
+    { say: '檢查通過，記下「A 之後拿 B」，然後才真的去拿 B。', line: 2, set: { h2: { label: 'B', tone: 'accent' } }, show: ['A-B'], hot: ['A-B'] },
+    { say: '兩把都放掉。手上空了，記下來的線還在。',
+      set: { h1: { label: '空', tone: 'mute' }, h2: { label: '空', tone: 'mute' } }, hot: ['A-B'] },
+    { say: '第二條路徑反過來，先拿 B。', set: { h1: { label: 'B', tone: 'accent' } } },
+    { say: '拿著 B，想再拿 A。虛線是想加的順序。先檢查：從 A 沿著線走得到 B 嗎？', line: 0,
+      set: { h2: { label: '想拿 A', tone: 'warn' } }, show: ['w', 'B-w', 'w-A'], hot: ['A'] },
+    { say: '走得到。加上虛線就繞成一圈，所以回報，虛線不加進去。這時沒有人卡住。', line: 1,
+      set: { A: { tone: 'red' }, B: { tone: 'red' }, w: { tone: 'red' }, res: { label: '回報：可能死結' } }, hot: ['A-B', 'B-w', 'w-A'] }] })
+.p('記下來的線屬於類別，全系統共用，放鎖或換執行緒都不會消失。所以兩條路徑不必同時跑，各走過一次就夠。回報發生在真的去拿 A 之前，印完之後程式照樣往下拿鎖。')
 .p('實驗 module 在<b>同一個執行緒</b>先走 A→B，放掉，再走 B→A。報告的重點段落：')
 .p('<pre>WARNING: possible circular locking dependency detected\ninsmod/77 is trying to acquire lock:\n... (lock_a){+.+.}-{4:4}, at: path_ba+0x3c/0x70 [ld]\nbut task is already holding lock:\n... (lock_b){+.+.}-{4:4}, at: path_ba+0x30/0x70 [ld]\nwhich lock already depends on the new lock.\n\n       CPU0                    CPU1\n       ----                    ----\n  lock(lock_b);\n                               lock(lock_a);\n                               lock(lock_b);\n  lock(lock_a);\n\n *** DEADLOCK ***\n\nch09 lockdep path_ba done</pre>')
 .p('讀法：先看「trying to acquire」和「already holding」，這是你現在犯的事。接著的 dependency chain 列出<b>以前</b>是誰建立了反方向的邊（堆疊裡有 <code>path_ab</code>）。CPU0/CPU1 表是它幫你構造的觸發情境。最後一行證明程式沒有卡住。')
@@ -44,6 +79,7 @@ P.chapter({ series: C.series, n: 5 })
 .section('檢查中斷會不會打斷持鎖的自己', {
   goal: '只用一把鎖也能死結的情況，一樣提早抓到。',
   problem: 'process context 拿著一把鎖時來了中斷，handler 又拿同一把：handler 等持有者，持有者在等 handler 返回。順序圖看不到，因為只有一把鎖。' })
+.p('同一顆 CPU 等自己手上的鎖，Ch8 第 3 回畫過。那裡打斷的是 softirq，換成硬中斷也一樣會卡死。')
 .p('lockdep 在每個類別的 <code>usage_mask</code> 記兩類事實：「曾在 hardirq/softirq <b>裡</b>拿過」和「曾在<b>開著</b> hardirq/softirq 時拿過」。兩者同時成立就是錯。新的使用位元要寫入前，先看互斥的那一位：')
 .code({ file: LD, fn: 'valid_state(struct task_struct *curr, struct held_lock *this,', focus: { b: { has: 'if (unlikely(hlock_class(this)->usage_mask & (1 << bad_bit))) {', refs: ['u-mask'] }, p: 'print_usage_bug(curr, this, bad_bit, new_bit);' } })
 .fig({ type: 'table', id: 'usage', cols: ['先看到', '後看到', '判定'], rows: [

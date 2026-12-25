@@ -1,6 +1,8 @@
 'use strict';
 const C = require('./common.js');
 const P = C.b1(); const r = C.r;
+const t = (x, y, label, o) => ({ shape: 'text', x, y, label, size: 14, ...o });
+const L = { anchor: 'start' };
 const T = 'include/asm-generic/qspinlock_types.h';
 const G = 'include/asm-generic/qspinlock.h';
 const Q = 'kernel/locking/qspinlock.c';
@@ -14,17 +16,29 @@ P.chapter({ series: C.series, n: 3 })
   problem: '課本的 test-and-set 鎖，所有等待者都不停對同一個變數做原子寫入。每次寫入都要把那條 cache line 搶過來，等的人越多，持有者放鎖越慢。而且誰搶到全憑運氣。排隊可以解決，但佇列通常要指標，而 <code>spinlock_t</code> 嵌在無數結構裡，不能變大。' })
 .p('kernel 的 spinlock 在 arm64 上是 <b>qspinlock</b>（queued spinlock）。整把鎖是一個 32 位元的值，用 union 切成幾塊：')
 .code({ file: T, fn: 'typedef struct qspinlock {', from: 'typedef struct qspinlock {', to: '} arch_spinlock_t;', skip: [['#else', '#endif', 30]], title: 'arch_spinlock_t（節錄：little-endian）', focus: {
-    val: { has: 'atomic_t val;', refs: ['q-tail', 'q-pend', 'q-lock'] }, lk: { has: 'u8	locked;', refs: ['q-lock'] }, pd: { has: 'u8	pending;', refs: ['q-pend'] }, tl: { has: 'u16	tail;', refs: ['q-tail'], near: 30 } } })
-.fig({ type: 'struct', id: 'w', name: '鎖字的三欄（高位在上）', fields: [
-    { id: 'q-tail', name: 'tail', type: 'bit 16–31', note: '隊尾是誰', cls: 'hot' },
-    { id: 'q-pend', name: 'pending', type: 'bit 8–15', note: '有下一位在等', cls: 'meta' },
-    { id: 'q-lock', name: 'locked', type: 'bit 0–7', note: '有人持有', cls: 'data' } ] })
+    val: { has: 'atomic_t val;', refs: ['enc-tail', 'enc-pend', 'enc-lock'] }, lk: { has: 'u8	locked;', refs: ['enc-lock'] }, pd: { has: 'u8	pending;', refs: ['enc-pend'] }, tl: { has: 'u16	tail;', refs: ['enc-tail'], near: 30 } } })
+.p('下圖拿一個實測到的值來拆。看 <code>tail</code> 怎麼變成一個節點的位置：')
+.fig({ type: 'tree', id: 'enc', title: '兩個小數字就能找到隊尾', alt: '鎖字 0x0c0101 拆成 tail、pending、locked。tail 再拆成 3 和 0，指出隊尾是 CPU2 的第 0 個節點',
+  width: 390, height: 330, legend: '值取自本回實測的「開始排隊」，也就是表裡的 0x0c0101。方塊寬度不按 bit 數。0xc 的二進位是 11 00：前面是 3，最後 2 bit 是 0。',
+  items: {
+    v: t(195, 18, '整個字 0x000c0101（高位在左）'),
+    tail: { shape: 'box', x: 105, y: 62, w: 170, h: 48, label: '0x000c', sub: 'tail', tone: 'accent' },
+    pend: { shape: 'box', x: 240, y: 62, w: 100, h: 48, label: '0x01', sub: 'pending' },
+    lock: { shape: 'box', x: 340, y: 62, w: 100, h: 48, label: '0x01', sub: 'locked' },
+    np: t(240, 104, '有下一位在等', { size: 13 }), nl: t(340, 104, '有人持有', { size: 13 }),
+    cpu: { shape: 'box', x: 85, y: 170, w: 130, h: 48, label: '3', sub: 'CPU 編號 + 1' },
+    idx: { shape: 'box', x: 235, y: 170, w: 130, h: 48, label: '0', sub: '第幾個節點' },
+    node: { shape: 'box', x: 160, y: 284, w: 210, h: 48, label: 'CPU2 的第 0 個節點', sub: '隊尾', tone: 'accent' } },
+  edges: { 'tail-cpu': { from: 'tail', to: 'cpu' }, 'tail-idx': { from: 'tail', to: 'idx' },
+    'cpu-node': { from: 'cpu', to: 'node', label: '減 1' }, 'idx-node': { from: 'idx', to: 'node' } },
+  hot: ['node'] })
+.p('節點放在每顆 CPU 固定的位置（第 4 節會看到），所以知道「哪顆 CPU、第幾個」就找得到，不必存指標。鎖字常見的四種值：')
 .fig({ type: 'table', id: 'wv', cols: ['狀況', 'tail', 'pending', 'locked', '整個字'], rows: [
     { cells: ['空', '0', '0', '0', '<code>0x000000</code>'] },
     { cells: ['持有', '0', '0', '1', '<code>0x000001</code>'] },
     { cells: ['持有 + 下一位', '0', '1', '1', '<code>0x000101</code>'] },
     { cells: ['開始排隊', 'CPU2', '1', '1', '<code>0x0c0101</code>'] } ] })
-.p(`${r('q-lock', 'locked')} 佔 bit 0–7。${r('q-pend', 'pending')} 佔 bit 8–15。${r('q-tail', 'tail')} 佔 bit 16–31：低 2 bit 是「第幾個節點」，其餘 14 bit 是 <b>CPU 編號加 1</b>（0 要留給「沒有佇列」）。這是 <code>CONFIG_NR_CPUS</code> 小於 16K 的版面。`)
+.p(`${r('enc-lock', 'locked')} 佔 bit 0–7。${r('enc-pend', 'pending')} 佔 bit 8–15。${r('enc-tail', 'tail')} 佔 bit 16–31：低 2 bit 是「第幾個節點」，其餘 14 bit 是 <b>CPU 編號加 1</b>（0 要留給「沒有佇列」）。這是 <code>CONFIG_NR_CPUS</code> 小於 16K 的版面。`)
 .aside('<p>只需要 1 bit 的 pending 給整個位元組，是為了能用普通的 byte 寫入清掉它。<code>CONFIG_NR_CPUS</code> 到 16K 以上時，pending 縮成 1 bit，tail 讓出空間。</p>', { kind: 'deep' })
 .conclude('<b>鎖本身不存指標。</b>隊尾用「CPU 編號 + 巢狀層數」編成 16 bit，整把鎖仍是 4 位元組。',
   { proof: '<code>sizeof(raw_spinlock_t)</code> 在 B1 是 4（<code>verify/run.sh ch09-size-b1</code>）；B2 因為多了除錯欄位是 64。' })
@@ -68,14 +82,26 @@ P.chapter({ series: C.series, n: 3 })
 .code({ file: Q, fn: 'static DEFINE_PER_CPU_ALIGNED(struct qnode, qnodes[_Q_MAX_NODES]);', end: 'qnodes[_Q_MAX_NODES]);', title: 'per-CPU 節點' })
 .code({ file: Q, fn: 'void __lockfunc queued_spin_lock_slowpath(struct qspinlock *lock, u32 val)', from: 'node = this_cpu_ptr(&qnodes[0].mcs);', to: 'arch_mcs_spin_lock_contended(&node->locked);',
   skip: [['if (unlikely(idx >= _Q_MAX_NODES)) {', 'lockevent_cond_inc'], ['if (queued_spin_trylock(lock))', 'goto release;', 278], ...C.comments(Q, 'lockevent_cond_inc(lock_use_node2', 'arch_mcs_spin_lock_contended(&node->locked);', 264)], title: 'slowpath（節錄 2：入隊）',
-  focus: { idx: 'idx = node->count++;', tail: { has: 'tail = encode_tail(smp_processor_id(), idx);', refs: ['n-word'] }, wmb: 'smp_wmb();', x: { has: 'old = xchg_tail(lock, tail);', refs: ['n-word'] }, link: { has: 'WRITE_ONCE(prev->next, node);', refs: ['n-next'] }, spin: { has: 'arch_mcs_spin_lock_contended(&node->locked);', refs: ['n-b'] } } })
+  focus: { idx: 'idx = node->count++;', tail: { has: 'tail = encode_tail(smp_processor_id(), idx);', refs: ['watch-tail'] }, wmb: 'smp_wmb();', x: { has: 'old = xchg_tail(lock, tail);', refs: ['watch-tail'] }, link: { has: 'WRITE_ONCE(prev->next, node);', refs: ['watch-g'] }, spin: { has: 'arch_mcs_spin_lock_contended(&node->locked);', refs: ['watch-n3'] } } })
 .p('順序很重要。先把節點初始化（<code>locked=0, next=NULL</code>），下 <code>smp_wmb()</code>，才用 <code>xchg_tail()</code> 把自己公開成新隊尾。別人一看到 tail 就可能寫你的 <code>next</code>，晚初始化會把它蓋掉。')
 .p('<code>xchg_tail()</code> 一次完成「我是新隊尾」和「告訴我舊隊尾是誰」。有前一位時，把自己接到他的 <code>next</code>，然後<b>在自己的 <code>node-&gt;locked</code> 上等</b>。')
-.fig({ type: 'flow', id: 'mcs', title: '隊伍裡有 CPU2、CPU3', nodes: [
-    { id: 'n-word', label: '鎖字', sub: 'tail → CPU3 節點', col: 1, row: 1, kind: 'mem' },
-    { id: 'n-a', label: 'CPU2 節點（隊首）', sub: '盯鎖字', col: 1, row: 2, kind: 'mem' },
-    { id: 'n-b', label: 'CPU3 節點', sub: '盯自己的 locked', col: 2, row: 2, kind: 'mem' } ],
-  edges: [ { from: 'n-a', to: 'n-b', kind: 'data', label: 'next', id: 'n-next' }, { from: 'n-word', to: 'n-b', kind: 'pass', route: 'hv', label: 'tail' } ] })
+.p('四顆 CPU 都到齊時，看每一顆的箭頭指向哪裡：')
+.fig({ type: 'tree', id: 'watch', title: '四顆 CPU 各在看哪裡', alt: 'CPU0 持有鎖。CPU1 看鎖字的 locked，CPU2 看鎖字的 pending 和 locked，CPU3 只看自己的節點',
+  width: 390, height: 354, legend: '箭頭是「正在看」。省略兩個關係：tail 記著 CPU3 節點的編號，CPU2 節點的 next 也指向 CPU3 的節點。拿鎖的順序是 CPU0、CPU1、CPU2、CPU3。',
+  items: {
+    f: { shape: 'box', x: 195, y: 60, w: 366, h: 84 }, fn: t(20, 34, '鎖字（大家共用）', L),
+    tail: { shape: 'box', x: 82, y: 68, w: 110, h: 44, label: 'tail', sub: 'CPU3' },
+    pend: { shape: 'box', x: 195, y: 68, w: 104, h: 44, label: 'pending', sub: '1' },
+    lock: { shape: 'box', x: 310, y: 68, w: 110, h: 44, label: 'locked', sub: '1' },
+    c0: { shape: 'box', x: 332, y: 184, w: 96, h: 44, label: 'CPU0', sub: '持有', tone: 'ok' },
+    c1: { shape: 'box', x: 224, y: 184, w: 100, h: 44, label: 'CPU1', sub: '下一位', tone: 'accent' },
+    c2: { shape: 'box', x: 90, y: 184, w: 96, h: 44, label: 'CPU2', sub: '佇列隊首', tone: 'accent' },
+    c3: { shape: 'box', x: 60, y: 304, w: 92, h: 48, label: 'CPU3', sub: '佇列第二', tone: 'accent' },
+    g: { shape: 'box', x: 280, y: 292, w: 190, h: 100 }, gn: t(196, 259, 'CPU3 自己的節點', L),
+    n3: { shape: 'box', x: 280, y: 304, w: 150, h: 48, label: 'locked：0', sub: '變 1 就升隊首', tone: 'warn' } },
+  edges: { 'c1-lock': { from: 'c1', to: 'lock' }, 'c2-pend': { from: 'c2', to: 'pend' }, 'c2-lock': { from: 'c2', to: 'lock' }, 'c3-n3': { from: 'c3', to: 'n3' } },
+  hot: ['c3', 'n3', 'c3-n3'] })
+.p('再來 CPU4、CPU5 也一樣，各看各的節點。隊伍再長，一直盯著鎖字的也只有「下一位」和隊首。')
 .aside('<p><code>idx</code> 超過 3 時（例如巢狀 NMI），退回直接對鎖字 <code>trylock</code> 迴圈。<code>barrier()</code> 是為了讓 <code>count++</code> 一定先於節點初始化，避免中斷搶到同一個節點。初始化完還會再 <code>trylock</code> 一次：碰了一條可能很冷的 cache line，鎖也許已經空了。</p>', { kind: 'deep' })
 .conclude('<b>手法：讓每個等待者在自己的 per-CPU 變數上等。</b>交棒時只打擾下一位的 cache line。',
   { proof: 'CPU2、CPU3 依序加入後量到 <code>0x0c0101</code>（<code>tail_cpu=2</code>）再變 <code>0x100101</code>（<code>tail_cpu=3</code>）。' })
@@ -94,6 +120,22 @@ P.chapter({ series: C.series, n: 3 })
     { id: 'n-b2', label: '寫 next->locked', sub: '下一位升隊首', col: 2, row: 3, kind: 'code' } ],
   edges: [ { from: 'n-h', to: 'n-only', kind: 'pass' }, { from: 'n-h', to: 'n-more', kind: 'pass', route: 'hv' }, { from: 'n-more', to: 'n-b2', kind: 'pass' } ] })
 .p('注意<b>交棒發生在拿到鎖的當下</b>，不是放鎖的時候。所以 <code>unlock</code> 只要寫一個位元組，不需要知道佇列存在；持有者在臨界區裡時，節點已經還回去了。')
+.p('把兩次交接放在同一條時間軸上。看 CPU3 什麼時候變成隊首、什麼時候拿到鎖：')
+.fig({ type: 'timeline', id: 'relay', title: '隊首先交出去，鎖後來才放', alt: 'CPU2 一拿到鎖，CPU3 就升為隊首並開始看鎖字。CPU2 放鎖後，CPU3 才拿到鎖',
+  width: 390, height: 210, legend: '由左到右是時間，不按比例。假設 CPU3 已經接在 CPU2 後面，期間沒有別人設 pending。',
+  items: {
+    a: { shape: 'vline', x: 170, y: 112, h: 164 }, b: { shape: 'vline', x: 290, y: 112, h: 164 },
+    an: t(170, 16, 'CPU2 拿到鎖'), bn: t(290, 16, 'CPU2 放鎖'),
+    l2: t(6, 60, 'CPU2', L), ln: t(6, 112, 'CPU2 節點', { ...L, size: 13 }), l3: t(6, 164, 'CPU3', L),
+    w2: { shape: 'bar', x: 78, y: 60, w: 92, h: 30, label: '隊首，看鎖字', tone: 'accent' },
+    h2: { shape: 'bar', x: 170, y: 60, w: 120, h: 30, label: '持有鎖', tone: 'ok' },
+    use: { shape: 'bar', x: 78, y: 112, w: 116, h: 30, label: '使用中', tone: 'accent' },
+    ret: { shape: 'bar', x: 194, y: 112, w: 190, h: 30, label: '已還回去', tone: 'mute' },
+    w3: { shape: 'bar', x: 78, y: 164, w: 106, h: 30, label: '看自己的節點' },
+    s3: { shape: 'bar', x: 184, y: 164, w: 114, h: 30, label: '隊首，看鎖字', tone: 'accent' },
+    h3: { shape: 'bar', x: 298, y: 164, w: 86, h: 30, label: '持有鎖', tone: 'ok' } },
+  edges: {}, hot: ['h2', 's3'] })
+.p('兩次交接隔了一整段臨界區。CPU2 放鎖時，CPU3 早就在看鎖字了，所以不用另外通知它。')
 .p('整段程式的不變量：pending 那一位排在佇列所有人之前；佇列裡只有隊首看鎖字。')
 .p('最後把整回收成一張狀態圖。三元組是 <code>(tail, pending, locked)</code>，<code>n</code> 代表佇列非空，<code>x</code> 代表 0 或 1。圖上的編號對到下表。')
 .fig({ type: 'flow', id: 'states', title: '鎖字的狀態與轉移', nodes: [
