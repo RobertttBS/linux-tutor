@@ -51,6 +51,8 @@ repo：`/Users/robert/Desktop/linux-tutor`。原始碼：`/Volumes/LinuxSrc/linu
 - 記憶體配置：水位高低 Ch11 第 1 回 `wm`；pcp 只試鎖 Ch11 第 3 回 `re`；叫醒 kswapd 後不等 Ch11 第 4 回 `k`；搬頁 Ch11 第 4 回 `cp`；slab 各層換陣列 Ch11 第 5 回 `barnf`；固定庫存 Ch11 第 6 回 `mp`；`fs_reclaim` 當成鎖 Ch11 第 6 回 `dd`（Ch17 第 6 回可引用）。
 - 虛擬記憶體：VMA 寫鎖一次全解 Ch12 第 1 回 `wl`；加計數後再比號碼 Ch12 第 2 回 `door`；兩人補同一頁 Ch12 第 3 回 `race`；換頁先清 PTE Ch12 第 4 回 `ord`；anon_vma 反查 Ch12 第 5 回 `av`；ASID 換世代 Ch12 第 6 回 `asid`；先失效再釋放頁 Ch12 第 6 回 `early`。
 - 記憶體回收：加引用後再讀一次格子 Ch13 第 1 回 `again`；預讀記號 Ch13 第 1 回 `win`；寫回前改唯讀 Ch13 第 2 回 `mk`；low／high 遲滯 Ch13 第 3 回 `wm`；refault distance Ch13 第 4 回 `rd`；換出換入 Ch13 第 5 回 `swp`；OOM 分母 Ch13 第 6 回 `score`。
+- VFS 與區塊層：file／dentry／inode 誰共用誰 Ch14 第 1 回 `share`；共用目錄的計數誰在寫 Ch14 第 2 回 `hot`；等一頁的內容 Ch14 第 3 回 `wait`；丟快取和釋放區塊的競爭 Ch14 第 3 回 `inv`；切割共用片段清單 Ch14 第 4 回 `sp`；plug 合併 Ch14 第 4 回 `plug`；tag Ch14 第 5 回 `tag`；停佇列和重啟 Ch14 第 5 回 `stop`（Ch24 引用）。
+- 裝置模型：先登記再掃 Ch15 第 3 回 `cross`；移除時等讀者走完 Ch15 第 1 回 `drain`；失敗從哪一格退 Ch15 第 4 回 `ladder`；延後重試 Ch15 第 5 回 `q`；`__free`、devm、引用計數各管多久 Ch15 第 6 回 `span`（Ch23–Ch25 引用）。
 
 ## 規劃者（只讀不改專案檔案）
 1. 讀完整章：`series.json`、每一個 `chNN-*.js`、`progress.md`，並看 `codeviz/<章>/` 有哪些逐步頁（不要做一樣的東西）。
