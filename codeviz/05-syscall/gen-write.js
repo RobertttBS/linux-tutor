@@ -80,19 +80,20 @@ const cpu = { EL: 'EL0', DAIF: '中斷開著', SP: 'user sp', SP_EL0: 'user sp',
   x0: '1', x1: 'buf', x2: '6', x8: '64', PC: 'svc 指令' };
 const regs = { r0: null, r1: null, r2: null, r8: null, sp: null, pc: null, pstate: null, orig: null, nr: null };
 let sp = SIZE, onStack = false;
-const cell = (id, at, size, label, v) => ({ id, at, size, label, val: v === null ? '舊內容' : String(v), cls: v === null ? 'ff' : 'good' });
+// 列不標大小、字儘量短：表格加上右邊的 SP 標籤（同下方面板的 SP）要在 390px 內放得下，不然自動捲動會切掉欄位名稱。
+const cell = (id, at, label, v) => ({ id, at, label, val: v === null ? '舊值' : String(v), cls: v === null ? 'ff' : 'good' });
 const snap = (hl = {}) => ({
   map: { active: hl.act || [], focus: hl.focus || [], values: {
     user: cpu.EL === 'EL0' ? '執行中' : '停住', cpu: cpu.EL, vec: hl.vec || '—', entry: hl.entry || '—',
     stack: regs.r0 === null ? 'pt_regs 未寫' : 'pt_regs 有效', table: hl.table || '—', c: hl.c || '—', fn: hl.fn || '—', ubuf: '6 bytes' } },
   mem: { items: [ { id: 's', shape: 'memory', label: '位移（byte）',
-    rows: [ cell('r0', 0, 8, 'regs[0]（x0）', regs.r0), cell('r1', 8, 8, 'regs[1]（x1）', regs.r1), cell('r2', 16, 8, 'regs[2]（x2）', regs.r2),
-      { id: 'mid', at: 24, size: 40, label: 'regs[3..7]', val: '', cls: 'home' }, cell('r8', 64, 8, 'regs[8]（x8）', regs.r8),
-      { id: 'mid2', at: 72, size: 176, label: 'regs[9..30]', val: '', cls: 'home' }, cell('sp', 248, 8, 'sp', regs.sp), cell('pc', 256, 8, 'pc', regs.pc),
-      cell('pstate', 264, 8, 'pstate', regs.pstate), cell('orig', 272, 8, 'orig_x0', regs.orig), cell('nr', 280, 4, 'syscallno', regs.nr),
-      { id: 'rest', at: 284, size: 52, label: '其他欄位', val: '', cls: 'home' },
-      { id: 'top', at: 336, size: 16, label: 'stack 頂端（超出 pt_regs）', val: '', cls: 'ff' } ],
-    ptrs: onStack ? { SP_EL1: sp } : {} } ], focus: (hl.cells || []).map(c => 's/' + c) },
+    rows: [ cell('r0', 0, 'regs[0]（x0）', regs.r0), cell('r1', 8, 'regs[1]（x1）', regs.r1), cell('r2', 16, 'regs[2]（x2）', regs.r2),
+      { id: 'mid', at: 24, label: 'regs[3..7]', val: '', cls: 'home' }, cell('r8', 64, 'regs[8]（x8）', regs.r8),
+      { id: 'mid2', at: 72, label: 'regs[9..30]', val: '', cls: 'home' }, cell('sp', 248, 'sp', regs.sp), cell('pc', 256, 'pc', regs.pc),
+      cell('pstate', 264, 'pstate', regs.pstate), cell('orig', 272, 'orig_x0', regs.orig), cell('nr', 280, 'syscallno', regs.nr),
+      { id: 'rest', at: 284, label: '其他欄位', val: '', cls: 'home' },
+      { id: 'top', at: 336, label: 'stack 頂端', val: '', cls: 'ff' } ],
+    ptrs: onStack ? { SP: sp } : {} } ], focus: (hl.cells || []).map(c => 's/' + c) },
   cpu: { ...cpu },
 });
 const st = (a, text, o, hl) => T.step(a, text, { exec: 'run', ...o, P: snap(hl) });
@@ -119,8 +120,9 @@ st('clear', '存完之後 <code>clear_gp_regs</code> 把 <code>x0</code>–<code
 cpu.SP_EL0 = 'current（task_struct）';
 st('swap', 'EL1 用不到 <code>SP_EL0</code>：先把 user sp 讀到 <code>x21</code>，再把 <code>current</code> 寫進 <code>SP_EL0</code>。',
   { short: '裝 current', simple: '借一個閒置的暫存器記住目前是哪個任務。', deep: '量到進入 C 之後 <code>SP_EL0</code> 就是目前任務的 <code>task_struct</code>。' }, { focus: ['entry'], entry: '裝 current' });
-Object.assign(regs, { sp: 'user sp', pc: ELR, pstate: '0x20000000' });
+regs.sp = 'user sp';
 st('sppc', '<code>x21</code>（user sp）和 <code>lr</code> 寫進 <code>pt_regs</code>。', { short: '存 sp', simple: '使用者的 stack 位置也抄下來。' }, { act: ['save'], focus: ['stack'], entry: '存 sp', cells: ['sp'] });
+Object.assign(regs, { pc: ELR, pstate: '0x20000000' });
 st('pc', '<code>ELR_EL1</code> 和 <code>SPSR_EL1</code> 寫進 <code>regs->pc</code>、<code>regs->pstate</code>。系統暫存器只有一份，之後再來一個例外就會蓋掉。',
   { short: '存 pc', simple: '回程資訊也要搬到 stack 上。' }, { act: ['save'], focus: ['stack'], entry: '存 ELR/SPSR', cells: ['pc', 'pstate'] });
 regs.nr = -1;
@@ -151,7 +153,7 @@ st('retv', '回傳值 6 寫進 <code>regs->regs[0]</code>。不是寫 CPU 的 <c
 
 T.phase('④ 返回');
 cpu.DAIF = '遮住';
-st('irqoff', '回 user 前先關中斷，接著檢查 thread flags。有 signal 或 reschedule 就在這裡處理，再重查一次。本例沒有。', { short: '查待辦', simple: '走之前看有沒有待辦事項。' }, { focus: ['c'], c: '無待辦' });
+st('irqoff', '回使用者空間前先關中斷，接著檢查 thread flags。有 signal 或 reschedule 就在這裡處理，再重查一次。本例沒有。', { short: '查待辦', simple: '走之前看有沒有待辦事項。' }, { focus: ['c'], c: '無待辦' });
 st('mask', '遮住全部例外，做最後的狀態切換。這段做完後，不能再呼叫一般 kernel 程式，也不能再觸發例外。', { short: '全遮', simple: '最後一段不准任何打擾。' }, { focus: ['cpu'], c: '返回組語' });
 st('rtu', 'C 函式返回到組語的 <code>ret_to_user</code>，執行 <code>kernel_exit 0</code>。', { short: 'ret_to_user', simple: '回到組語，開始還原。' }, { focus: ['entry'], entry: 'kernel_exit' });
 cpu.SP_EL0 = 'user sp';
