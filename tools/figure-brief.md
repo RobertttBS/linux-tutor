@@ -58,6 +58,8 @@ repo：`/Users/robert/Desktop/linux-tutor`。原始碼：`/Volumes/LinuxSrc/linu
 - 網路收送：加 header 只移 `data` Ch18 第 1 回 `push`；clone 與寫之前複製 Ch18 第 2 回 `cow`；所有權位元與「漏掉再輪一次」Ch18 第 3 回 `own`、`who`；併包只搬指標 Ch18 第 4 回 `merge`；停佇列後再看一次（不拿鎖）Ch18 第 5 回 `race`；一批只通知一次 Ch18 第 6 回 `hand`。
 - TCP：節點被重用、跟著走錯串列 Ch19 第 1 回 `nulls`；半開連線到 accept 的物件 Ch19 第 1 回 `hs`；放手前清欠帳、長度最後才歸零 Ch19 第 2 回 `drain`；補洞與 SACK Ch19 第 3 回 `ofo`；分身送出、本尊等確認 Ch19 第 4 回 `move`；TLP 與 RTO Ch19 第 4 回 `tail`；PRR Ch19 第 5 回 `prr`；callback 比 init 早 Ch19 第 5 回 `early`；三層記帳 Ch19 第 6 回 `tiers`。
 - XDP：描述資訊抄進 buffer 的 headroom Ch20 第 2 回 `frm`；page pool 兩層 Ch20 第 2 回 `pp`；先排入、poll 結束前沿 flush list 送 Ch20 第 3 回 `bulk`；poll 本身就是保護範圍 Ch20 第 3 回 `safe`；ring 索引一直加、相減分滿和空 Ch20 第 4 回 `idx`；先要歸還的名額再送 Ch20 第 4 回 `cq`；換 buffer 來源前先清空 ring Ch20 第 5 回 `swap`；arm64 核心映像在 vmalloc 區間 Ch20 第 5 回 `kimg`；送出中的頁留一份引用 Ch20 第 6 回 `hold`。
+- eBPF：用名字改位移 Ch21 第 1 回 `relo`；沒有持有者後還要等正在跑的 CPU Ch21 第 1 回 `hold`；借一筆記一筆 Ch21 第 2 回 `bill`；舊狀態裝得下新狀態 Ch21 第 3 回 `cover`；事後往回補標記 Ch21 第 3 回 `mp`；放寬迴圈變數 Ch21 第 4 回 `wd`；JIT 三趟 Ch21 第 5 回 `jit`；換下的元素馬上重用 Ch21 第 6 回 `upd`；資料頁接兩次 Ch21 第 6 回 `mm`。
+- io_uring：核心抄一次再檢查 Ch22 第 2 回 `fetch`；做完、寫入、公開分三步 Ch22 第 2 回 `batch`；喚醒和取消搶所有權 Ch22 第 3 回 `own`；CQ 滿了保住順序 Ch22 第 4 回 `ovf`；取消不等於可以釋放 Ch22 第 4 回 `free`；multishot 與緩衝區環 Ch22 第 5 回 `br`；zero-copy 兩個 CQE Ch22 第 6 回 `zc`。
 
 ## 規劃者（只讀不改專案檔案）
 1. 讀完整章：`series.json`、每一個 `chNN-*.js`、`progress.md`，並看 `codeviz/<章>/` 有哪些逐步頁（不要做一樣的東西）。

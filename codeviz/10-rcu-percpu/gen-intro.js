@@ -6,7 +6,7 @@ const T = trace({ kind: 'intro', title: 'RCU：誰碰誰的資料',
 T.panel({ id: 'map', type: 'diagram', title: '角色', layout: require('./layout') });
 const c = (s, simple, text, map, o) => T.step(null, text, { exec: 'concept', short: s, simple, ...o, P: { map } });
 c('串列', '讀多寫少的資料放在一條串列上。', '節點之間用指標相連，讀者只順著指標走。', { focus: ['list'] });
-c('讀者', '讀者不拿鎖，直接讀。', '<code>rcu_read_lock()</code> 只標記「我在裡面」。', { active: ['rdo', 'rdn'], focus: ['old', 'new'] });
+c('讀者', '讀者不拿鎖，直接讀。', '<code>rcu_read_lock()</code> 只標記「我在裡面」。', { active: ['rdo', 'rdn'], focus: ['old', 'new'], label: { rdo: 'CPU 讀 RAM', rdn: 'CPU 讀 RAM' } });
 c('寫者', '寫者不原地改，做一份新的再換指標。', '讀者看到的不是舊版就是新版。', { active: ['upd'], focus: ['writer'] });
 c('舊節點', '換下來的舊節點可能還有人在看。', '所以不能馬上 <code>kfree()</code>。', { active: ['queue'], focus: ['cb'] });
 c('寬限期', '等換指標前就進場的人全部離開。', '這段等待叫 grace period。之後進場的人不用等。', { active: ['qs', 'free'], focus: ['gp'] });

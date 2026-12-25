@@ -205,7 +205,7 @@ Verification: 不適用。
   階段：0 權限 → 1 產生器與三個試點 → 2 規劃 → 3 製作 → 4 兩種審查 → 5 codeviz 版面。
   目前：階段 0、1 完成；階段 2–5 各章交錯進行。角色說明在 `tools/figure-brief.md`；試建一回用 `tools/try-chapter.sh`。
   - 階段 2 已定案：Ch1–Ch10（計畫在各章 `progress.md` 的「補圖」段）。Ch11–Ch25 未規劃；跨章分工寫在 `tools/figure-brief.md`。
-  - Ch1–Ch19 補圖完成、通過兩種審查並 commit。Ch20 製作中；Ch21、Ch22 規劃中；Ch23–Ch26 未規劃（26 章都已寫完，Ch26 已交給補圖 session）。
+  - Ch1–Ch19 補圖完成、通過兩種審查並 commit。Ch20 審查中；Ch21 製作中；Ch22 計畫定案；Ch23–Ch26 未規劃（26 章都已寫完，Ch26 已交給補圖 session）。
   - 階段 4：Ch1–Ch19 兩種審查通過。
   - 階段 5：共用模板已修（變數箭頭、指標圓點、字太小、空白按鈕、手機自動捲到重點），`tools/shot.js audit` 新增「線穿過文字、字太小、重點在畫面外」三種檢查。Ch1–Ch21 已用新模板重建；Ch2 版面已逐頁看過。`layout.js` 還有線穿過文字的章：Ch6、Ch7、Ch8、Ch11、Ch13、Ch14，另有 Ch10 `detail`、Ch21 `verifier` 各一處。Ch22 以後由寫該章的 session 重建。
   - 階段 5 進度（2026-12-25 下午）：Ch6、7、8、11、13、14、23 已逐頁看過並修版面。桌機寬度的 audit（新增「標籤超出方塊」）只剩 Ch10 `detail`、Ch21 `verifier` 各一處。手機寬度剩 Ch2 五步、Ch8 兩步。其餘章還沒逐頁看。
@@ -218,10 +218,10 @@ Verification: 不適用。
     3. 之後主 agent 在查 `two` 的正文時讀了 `init/main.c` 約 11 行（第 1 項被擋過的檔案）。`two` 的修正只用 `kernel/module/main.c` 的內容；`sec`、`undo` 仍擱置。Ch1 事實審查和 Ch2 第 1 回製作者也在自己的工作裡讀過這個檔案，沒有被擋。
     4. Ch4 新手審查者的一條 grep 被擋（刪除指令檢查誤判）。沒有重跑，對審查結果沒有影響。
     5. Ch18 第 2 回製作者一條查 `skb_frags_try_ref` 的唯讀指令被刪除指令檢查擋下（指令裡沒有刪除）。製作者另用一條單純的 `grep` 讀到同一個函式。
-  下一步（2026-12-25 用量上限中斷時的狀態）：
-    1. Ch20：第 1–3 回的圖已寫進 JS，未建置、未 commit。第 4、5、6 回製作中，先看各 JS 有沒有新圖（計畫在該章 `progress.md`）。到齊後：`build.js` → 390 audit → 事實審查＋新手審查 → 修 → commit。
-    2. Ch21、Ch22 規劃中，計畫會寫到暫存目錄 `/private/tmp/claude-501/s/454076585182/scratchpad/plan/21.md`、`22.md`。檔案不在就重派。Ch23–Ch26 還沒規劃。
-    3. Ch10 圖解頁版面檢查中，`codeviz/10-rcu-percpu/` 有未 commit 的變更，要重跑 1200 和 390 的 audit 再 commit。其餘未看的圖解頁：Ch1–5、9、12、15–22、24–26，和 Ch8 剩下兩步。
+  下一步：
+    1. Ch20 修審查意見並 commit → Ch21 第 1–6 回 → Ch22 第 1–6 回 → 規劃 Ch23–Ch26。計畫都在各章 `progress.md` 的「補圖」段。
+    2. 圖解頁：Ch10 已看完。還沒逐頁看：Ch1–5、9、12、15–22、24–26，和 Ch8 剩下兩步。
+    3. 共用模板 2026-12-25 加了「資料結構面板自動捲到這一步的變化」，所有章的 HTML 要等最後 `build-all.sh` 才會套用。
     4. 最後：`tools/build-all.sh`、所有 `check.js`、總回報表。
 
 ## Handoff summary

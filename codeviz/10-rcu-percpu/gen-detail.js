@@ -37,13 +37,15 @@ const W = dsWalk();
 const node = () => ({ next: null, prev: null });
 const H = { _id: 'H', _t: 'ptracer_relations', next: null, prev: null };
 const mk = (id, t) => ({ _id: id, _t: t, node: node() });
-const A = mk('A', 'relation A'), B = mk('B', 'relation B（舊）'), C = mk('C', 'relation C'), B2 = mk('B2', 'relation B2（新）');
-H.next = A.node; A.node.prev = H; A.node.next = B.node; B.node.prev = A.node; B.node.next = C.node; C.node.prev = B.node; C.node.next = H; H.prev = C.node;
+const A = mk('A', 'relation A'), B = mk('B', 'relation B 舊'), C = mk('C', 'relation C'), B2 = mk('B2', 'relation B2 新');
+H.next = A.node; A.node.prev = H; A.node.next = B.node; B.node.prev = A.node; B.node.next = C.node; C.node.prev = B.node; C.node.next = H;
+// 表頭的 prev 一路不變，畫成線會橫越 A、B 的欄位，所以只寫字。
+H.prev = 'C';
 const m = { values: { list: 'A → B → C', old: '還沒進場', new: '還沒進場', cb: '空', 'gp.st': '沒有在等' } };
 let objs = [H, A, B, C], vars = {};
 const st = (a, lane, simple, text, o = {}, hl = {}) => T.step(a, text, { lane, simple, exec: 'run', ...o, P: {
   map: { values: { ...m.values }, ...(({ mark, ...rest }) => rest)(hl) },
-  heap: { items: [W.nodes({ id: 'l', layout: 'list', start: 'H', label: 'list_head 串列', objects: objs, embed: ['node'], vars: { ...vars }, mark: hl.mark || {} })] } } });
+  heap: { items: [W.nodes({ id: 'l', layout: 'list', start: 'H', label: 'list_head 串列（表頭的 prev 指向 C，只寫字不畫線）', objects: objs, embed: ['node'], vars: { ...vars }, mark: hl.mark || {} })] } } });
 
 T.phase('① 更新前');
 m.values.old = 'rcu_read_lock()';
@@ -77,5 +79,5 @@ st('adv', 1, '舊讀者從舊節點走出去，一切正常。', '舊讀者醒�
 vars = {}; m.values.old = '已離開'; m.values['gp.st'] = '沒有人擋了';
 st('unlock', 1, '舊讀者離場。', '<code>rcu_read_unlock()</code> 把計數減回 0。它被搶佔過，所以走慢路把自己從 <code>rcu_node</code> 的串列拿掉。', { short: '舊讀者離場', exec: 'model', cite: ['kernel/rcu/tree_plugin.h', 'rcu_read_unlock_special(t);', 436] }, { active: ['qs'], focus: ['gp.st'] });
 objs = [H, A, C, B2]; m.values.cb = '空'; m.values['gp.st'] = '結束';
-st('free', 3, '寬限期結束，舊節點這時才真正釋放。', '所有在換指標前進場的讀者都離開了。RCU 釋放 B。新讀者一直在用 B2，不受影響。', { short: '釋放 B', exec: 'model', deep: '寬限期不等新讀者。新讀者拿不到指向 B 的指標，所以不用等。一般的 slab 物件，<code>kfree_rcu()</code> 把它收進一個 sheaf，sheaf 滿了才 <code>call_rcu()</code>；寬限期過後由 <code>rcu_free_sheaf()</code> 成批歸還。收不進 sheaf 時走 <code>kvfree_rcu</code> 的批次路徑。', cite: ['mm/slub.c', 'call_rcu(&rcu_sheaf->rcu_head, rcu_free_sheaf);'] }, { active: ['free'], focus: ['cb'] });
+st('free', 3, '寬限期結束，舊節點這時才真正釋放。', '所有在換指標前進場的讀者都離開了。RCU 釋放 B。新讀者一直在用 B2，不受影響。', { short: '釋放 B', exec: 'model', deep: '寬限期不等新讀者。新讀者拿不到指向 B 的指標，所以不用等。一般的 slab 物件，<code>kfree_rcu()</code> 把它收進一個 sheaf，sheaf 滿了才 <code>call_rcu()</code>；寬限期過後，<code>rcu_free_sheaf()</code> 通常把整個 sheaf 放回節點的快取（barn），等著再配置；放不下才還給 slab。收不進 sheaf 時走 <code>kvfree_rcu</code> 的批次路徑。', cite: ['mm/slub.c', 'call_rcu(&rcu_sheaf->rcu_head, rcu_free_sheaf);'] }, { active: ['free'], focus: ['cb'] });
 T.emit(path.join(__dirname, 'detail.html'));

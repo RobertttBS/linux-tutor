@@ -117,6 +117,7 @@ main.nocode #codeWrap{display:none}
 .dwrap svg{display:block;width:100%;min-width:600px;height:auto}
 .dlegend{display:flex;flex-wrap:wrap;gap:4px 14px;padding:0 10px 8px;font-size:13px;color:var(--mute)}
 .dlegend span{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
+@media (max-width:640px){.dlegend span{white-space:normal}}
 svg.dg text{font-family:"Segoe UI","Microsoft JhengHei",sans-serif;fill:var(--ink)}
 svg.dg .bx rect.f{fill:var(--box);stroke:var(--line);stroke-width:1.5}
 svg.dg .bx.d1 rect.f,svg.dg .bx.d3 rect.f{fill:var(--box2)}
@@ -306,7 +307,7 @@ label.tg{font-size:13px;color:var(--mute);display:flex;align-items:center;gap:4p
   <label class="tg"><input type="checkbox" id="predict"> 預測模式</label>
 </footer>
 <script>
-const D = {"v":3,"kind":"intro","title":"RCU：誰碰誰的資料","lanes":null,"panels":[{"id":"map","type":"diagram","title":"角色","layout":{"boxes":[{"id":"writer","label":"寫者（拿 spinlock）","kind":"code","at":[0,0],"span":[3.6,1.8]},{"id":"list","label":"受 RCU 保護的串列","kind":"mem","at":[4.4,0],"span":[3.4,1.8],"value":true},{"id":"old","label":"舊讀者","kind":"code","at":[8.6,0],"span":[3.4,1.8],"value":true},{"id":"new","label":"新讀者","kind":"code","at":[8.6,2.8],"span":[3.4,1.8],"value":true},{"id":"cb","label":"等著回收的舊節點","kind":"mem","at":[0,4.4],"span":[3.6,1.8],"value":true},{"id":"gp","label":"寬限期","kind":"struct","at":[4.4,4.4],"span":[3.4,1.8],"fields":[{"id":"st","name":"狀態","off":""}]}],"links":[{"id":"upd","from":"writer","to":"list","kind":"mem-w","label":"改指標"},{"id":"rdo","from":"old","to":"list","kind":"mem-r","label":"走訪"},{"id":"rdn","from":"new","to":"list","kind":"mem-r","label":"走訪","route":"hv"},{"id":"queue","from":"writer","to":"cb","kind":"mem-w","label":"kfree_rcu"},{"id":"qs","from":"old","to":"gp","kind":"signal","label":"離開","route":"vh","off":0.9},{"id":"free","from":"gp","to":"cb","kind":"signal","label":"可以釋放"}]},"show":["writer","list","old","new","cb","gp","upd","rdo","rdn","queue","qs","free","gp.st"]}],"fns":{},"steps":[{"ph":"","fn":null,"line":null,"text":"節點之間用指標相連，讀者只順著指標走。","exec":"concept","short":"串列","simple":"讀多寫少的資料放在一條串列上。","P":{"map":{"focus":["list"]}}},{"ph":"","fn":null,"line":null,"text":"\u003ccode>rcu_read_lock()\u003c/code> 只標記「我在裡面」。","exec":"concept","short":"讀者","simple":"讀者不拿鎖，直接讀。","P":{"map":{"active":["rdo","rdn"],"focus":["old","new"]}}},{"ph":"","fn":null,"line":null,"text":"讀者看到的不是舊版就是新版。","exec":"concept","short":"寫者","simple":"寫者不原地改，做一份新的再換指標。","P":{"map":{"active":["upd"],"focus":["writer"]}}},{"ph":"","fn":null,"line":null,"text":"所以不能馬上 \u003ccode>kfree()\u003c/code>。","exec":"concept","short":"舊節點","simple":"換下來的舊節點可能還有人在看。","P":{"map":{"active":["queue"],"focus":["cb"]}}},{"ph":"","fn":null,"line":null,"text":"這段等待叫 grace period。之後進場的人不用等。","exec":"concept","short":"寬限期","simple":"等換指標前就進場的人全部離開。","P":{"map":{"active":["qs","free"],"focus":["gp"]}}},{"ph":"","fn":null,"line":null,"text":"寫者換完指標後，有一個新讀者一直讀很久。","exec":"concept","ask":"寬限期會等這個新讀者嗎？","answer":"不會。它進場時舊節點已經摘掉，拿不到指向舊節點的指標。","short":"考考你 1","simple":"寬限期在等誰。","P":{"map":{"focus":["new"]}}},{"ph":"","fn":null,"line":null,"text":"舊讀者停在被換掉的節點上。","exec":"concept","ask":"它還能走到下一個節點嗎？","answer":"能。摘掉節點時不改它的 \u003ccode>next\u003c/code>。","link":{"href":"overview.html","label":"下一頁：完整路徑"},"short":"考考你 2","simple":"下一頁看完整路徑。","P":{"map":{"focus":["old"]}}}],"meta":{"encoding":"utf8","branch":"HEAD","commit":"87b69755cfd3","sha":"87b69755cfd30f028f8f8822a7f1ea88036f7d88","dirty":[],"generated":"2026-12-25 13:33","variant":"Linux 7.4（87b69755cfd3），arm64，build B1（PREEMPT_RCU）","scale":"概念圖，不含真實數值","gist":"讀者直接讀，寫者做新版本，舊版本等讀者散了再丟。","model":null,"notes":[],"up":null,"files":[],"config":{"path":"/Users/robert/Desktop/linux-tutor/builds/b1/.config","hash":"fb5e04752e0cf64f"},"count":{"run":0,"model":0,"narr":0,"concept":7}}};
+const D = {"v":3,"kind":"intro","title":"RCU：誰碰誰的資料","lanes":null,"panels":[{"id":"map","type":"diagram","title":"角色","layout":{"boxes":[{"id":"writer","label":"寫者（拿 spinlock）","kind":"code","at":[0.6,0],"span":[2.6,0.95]},{"id":"new","label":"新讀者","kind":"code","at":[3.3,0],"span":[1.95,0.95],"value":true},{"id":"old","label":"舊讀者","kind":"code","at":[5.4,0],"span":[2.2,0.95],"value":true},{"id":"list","label":"受 RCU 保護的串列","kind":"mem","at":[2.55,1.62],"span":[3.15,0.95],"value":true},{"id":"gp","label":"寬限期","kind":"struct","at":[3.6,2.92],"span":[2.4,1.05],"fields":[{"id":"st","name":"狀態","off":""}]},{"id":"cb","label":"等著回收的舊節點","kind":"mem","at":[2.1,4.57],"span":[2.7,0.95],"value":true}],"links":[{"id":"upd","from":"writer","to":"list","kind":"mem-w","label":"改指標"},{"id":"rdo","from":"old","to":"list","kind":"mem-r","label":"走訪"},{"id":"rdn","from":"new","to":"list","kind":"mem-r","label":"走訪"},{"id":"queue","from":"writer","to":"cb","kind":"mem-w","label":"kfree_rcu","off":0.23},{"id":"qs","from":"old","to":"gp","kind":"signal","label":"離開","off":0.75},{"id":"free","from":"gp","to":"cb","kind":"signal","label":"可以釋放"}]},"show":["writer","new","old","list","gp","cb","upd","rdo","rdn","queue","qs","free","gp.st"]}],"fns":{},"steps":[{"ph":"","fn":null,"line":null,"text":"節點之間用指標相連，讀者只順著指標走。","exec":"concept","short":"串列","simple":"讀多寫少的資料放在一條串列上。","P":{"map":{"focus":["list"]}}},{"ph":"","fn":null,"line":null,"text":"\u003ccode>rcu_read_lock()\u003c/code> 只標記「我在裡面」。","exec":"concept","short":"讀者","simple":"讀者不拿鎖，直接讀。","P":{"map":{"active":["rdo","rdn"],"focus":["old","new"],"label":{"rdo":"CPU 讀 RAM","rdn":"CPU 讀 RAM"}}}},{"ph":"","fn":null,"line":null,"text":"讀者看到的不是舊版就是新版。","exec":"concept","short":"寫者","simple":"寫者不原地改，做一份新的再換指標。","P":{"map":{"active":["upd"],"focus":["writer"]}}},{"ph":"","fn":null,"line":null,"text":"所以不能馬上 \u003ccode>kfree()\u003c/code>。","exec":"concept","short":"舊節點","simple":"換下來的舊節點可能還有人在看。","P":{"map":{"active":["queue"],"focus":["cb"]}}},{"ph":"","fn":null,"line":null,"text":"這段等待叫 grace period。之後進場的人不用等。","exec":"concept","short":"寬限期","simple":"等換指標前就進場的人全部離開。","P":{"map":{"active":["qs","free"],"focus":["gp"]}}},{"ph":"","fn":null,"line":null,"text":"寫者換完指標後，有一個新讀者一直讀很久。","exec":"concept","ask":"寬限期會等這個新讀者嗎？","answer":"不會。它進場時舊節點已經摘掉，拿不到指向舊節點的指標。","short":"考考你 1","simple":"寬限期在等誰。","P":{"map":{"focus":["new"]}}},{"ph":"","fn":null,"line":null,"text":"舊讀者停在被換掉的節點上。","exec":"concept","ask":"它還能走到下一個節點嗎？","answer":"能。摘掉節點時不改它的 \u003ccode>next\u003c/code>。","link":{"href":"overview.html","label":"下一頁：完整路徑"},"short":"考考你 2","simple":"下一頁看完整路徑。","P":{"map":{"focus":["old"]}}}],"meta":{"encoding":"utf8","branch":"HEAD","commit":"87b69755cfd3","sha":"87b69755cfd30f028f8f8822a7f1ea88036f7d88","dirty":[],"generated":"2026-12-25 18:22","variant":"Linux 7.4（87b69755cfd3），arm64，build B1（PREEMPT_RCU）","scale":"概念圖，不含真實數值","gist":"讀者直接讀，寫者做新版本，舊版本等讀者散了再丟。","model":null,"notes":[],"up":null,"files":[],"config":{"path":"/Users/robert/Desktop/linux-tutor/builds/b1/.config","hash":"fb5e04752e0cf64f"},"count":{"run":0,"model":0,"narr":0,"concept":7}}};
 const S = D.steps, M = D.meta;
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -444,6 +445,7 @@ const KIND = {
   'signal': { g: 'sig', t: '通知', w: 1.6, d: '4 4' },
 };
 const GROUPN = { call: '函式呼叫', mem: 'CPU 讀寫 RAM', mmio: 'MMIO 讀寫（CPU → 裝置暫存器）', cfg: 'config 讀寫', dma: 'DMA（裝置 → 主機 RAM）', irq: '中斷', sig: '其他通知' };
+const lw = (s, fs) => { let w = 0; for (const ch of String(s)) w += /[⺀-￿]/.test(ch) ? fs : fs * (/[A-Z]/.test(ch) ? 0.7 : 0.58); return w; };   // box labels are not monospace
 const tw = (s, fs) => { let w = 0; for (const ch of String(s)) w += /[⺀-￿]/.test(ch) ? fs : fs * 0.58; return w; };
 
 function geom(p) {
@@ -564,8 +566,8 @@ function drawBox(id, r, e, gh, vals, pv, foc, showHl) {
     h += icon(k, r.x + 7, r.y + 15) + `<text class="lb" x="${r.x + 7 + iw}" y="${r.y + 15}">${esc(e.label)}</text>`;
     if (v != null) { const vw = tw(v, 13) + 8; h += `<rect class="vbg${chg ? ' chg' : ''}" x="${r.x + r.w - 6 - vw}" y="${r.y + 2}" width="${vw}" height="18" rx="3"/><text class="val" text-anchor="end" x="${r.x + r.w - 10}" y="${r.y + 15}">${esc(v)}</text>`; }
   } else {
-    const cx = r.x + r.w / 2, fs = Math.max(9, Math.min(13, (r.w - 10 - iw) / Math.max(1, tw(e.label, 1))));
-    const ly = v != null ? r.y + r.h / 2 - 3 : r.y + r.h / 2 + 4, x0 = cx - (tw(e.label, fs) + iw) / 2;
+    const cx = r.x + r.w / 2, fs = Math.max(9, Math.min(13, (r.w - 10 - iw) / Math.max(1, lw(e.label, 1))));
+    const ly = v != null ? r.y + r.h / 2 - 3 : r.y + r.h / 2 + 4, x0 = cx - (lw(e.label, fs) + iw) / 2;
     h += icon(k, x0, ly) + `<text class="lb" x="${x0 + iw}" y="${ly}" style="font-size:${fs.toFixed(1)}px">${esc(e.label)}</text>`;
     if (v != null) { const vf = Math.max(8, Math.min(13, (r.w - 10) / Math.max(1, tw(v, 1)))), vw = Math.min(r.w - 4, tw(v, vf) + 8); h += `<rect class="vbg${chg ? ' chg' : ''}" x="${cx - vw / 2}" y="${ly + 2}" width="${vw}" height="18" rx="3"/><text class="val" text-anchor="middle" x="${cx}" y="${ly + 15}" style="font-size:${vf}px">${esc(v)}</text>`; }
   }
@@ -642,15 +644,17 @@ function renderDiagram(p, d, pd, showHl) {
     h += `<polyline class="${cls}" points="${P.pts.map(q => q.join(',')).join(' ')}" stroke-width="${on ? K.w + 0.8 : K.w}"${K.d ? ` stroke-dasharray="${K.d}"` : ''} marker-end="url(#m_${p.id}_${K.g})"><title>${esc(K.t + (l.label ? '：' + l.label : ''))}</title></polyline>`;
     if (on) {
       const extra = lab[l.id] != null ? lab[l.id] : l.label;
-      pend.push({ K, P, texts: extra ? [K.t + ' · ' + extra, String(extra)] : [K.t] });
+      pend.push({ K, P, texts: !extra || K.t.endsWith(String(extra)) ? [K.t] : [K.t + ' · ' + extra, String(extra)] });
     }
   }
   const host = $('p_' + p.id); host.innerHTML = h + '</svg>';
   // Labels go on last, where they cover the least text: try points along the link, a small shift, and the text without the kind.
-  const svg = host.querySelector('svg'), taken = [...svg.querySelectorAll('text')].map(t => t.getBBox()).filter(b => b.width);
+  const svg = host.querySelector('svg'), labX = [], taken = [...svg.querySelectorAll('text')].map(t => t.getBBox()).filter(b => b.width);
+  const frames = ids.map(id => G.R[id]).filter(b => b.t === 'box');
   let labels = '';
   for (const { K, P, texts } of pend) {
     let best = null;
+    const tip = P.pts[P.pts.length - 1], tail = P.pts[0];
     texts.forEach((t, ti) => {
       const w = tw(t, 13) + 12;
       const at = [[P.lx, P.ly, 0]];
@@ -659,17 +663,31 @@ function renderDiagram(p, d, pd, showHl) {
         const x = Math.max(1, Math.min(G.W - w - 1, cx + dx - w / 2)), y = Math.max(1, Math.min(G.H - 20, cy + dy - 10));
         let c = c0 + ti * 30 + Math.abs(dy) + Math.abs(dx) / 3;
         for (const b of taken) c += 5 * Math.max(0, Math.min(x + w, b.x + b.width) - Math.max(x, b.x)) * Math.max(0, Math.min(y + 19, b.y + b.height) - Math.max(y, b.y));
+        // 標籤不壓住方塊外框，也不蓋住箭頭的兩端
+        for (const b of frames) if (x < b.x + b.w && x + w > b.x && y < b.y + b.h && y + 19 > b.y && !(x >= b.x && y >= b.y && x + w <= b.x + b.w && y + 19 <= b.y + b.h)) c += 18;
+        for (const [q, m, k] of [[tip, 12, 40], [tail, 3, 10]]) if (q[0] > x - m && q[0] < x + w + m && q[1] > y - m && q[1] < y + 19 + m) c += k;
         if (!best || c < best.c) best = { c, x, y, w, t };
       }
     });
     taken.push({ x: best.x, y: best.y, width: best.w, height: 19 });
+    labX.push(best.x, best.x + best.w);
     labels += `<rect class="llb k-${K.g}" x="${best.x}" y="${best.y}" width="${best.w}" height="19" rx="9"/><text class="llt" x="${best.x + best.w / 2}" y="${best.y + 14}">${esc(best.t)}</text>`;
   }
   svg.insertAdjacentHTML('beforeend', labels);
   // 窄螢幕：把這一步的重點捲進畫面
   if (host.scrollWidth > host.clientWidth) {
-    const k = svg.clientWidth / G.W, xs = [...[...foc].map(id => G.R[id]).filter(Boolean).flatMap(r => [r.x, r.x + r.w]), ...pend.flatMap(({ P }) => P.pts.map(q => q[0]))];
-    if (xs.length) { const a = Math.min(...xs) * k, b = Math.max(...xs) * k; host.scrollLeft = b - a > host.clientWidth ? a - 8 : (a + b - host.clientWidth) / 2 + 10; }
+    const k = svg.clientWidth / G.W, fx = [...foc].map(id => G.R[id]).filter(Boolean).flatMap(r => [r.x, r.x + r.w]);
+    const xs = [...fx, ...labX, ...pend.flatMap(({ P }) => P.pts.map(q => q[0]))], W = host.clientWidth, V = W - 16; // V：兩側各留 8px
+    if (xs.length) {
+      const lo = Math.min(...xs) * k, hi = Math.max(...xs) * k;
+      let a = lo, b = hi;
+      if (hi - lo > V) { // 放不下時，先保住重點方塊，剩下的空間給缺得少的那一側
+        if (fx.length) { a = Math.min(...fx) * k; b = Math.max(...fx) * k; }
+        const room = Math.max(0, V - (b - a)), l = a - lo, r = hi - b;
+        if (l <= r) { const g = Math.min(l, room); a -= g; b += Math.min(r, room - g); } else { const g = Math.min(r, room); b += g; a -= Math.min(l, room - g); }
+      }
+      host.scrollLeft = b - a > W ? a : (a + b - W) / 2 + 10;
+    }
   }
 }
 function renderDiagramLegend(p) {
@@ -981,6 +999,16 @@ function renderDs(p, d, pd, showHl) {
     h += L.draw(at[i].x, at[i].y);
   });
   box.innerHTML = h + '</svg>';
+  // 窄螢幕：把這一步改到的欄位捲進畫面
+  if (box.scrollWidth > box.clientWidth) {
+    const pick = q => [...box.querySelectorAll(q)].map(e => e.getBoundingClientRect()).filter(r => r.width || r.height);
+    let rs = pick('.chg,.hw'); if (!rs.length) rs = pick('.hr'); if (!rs.length) rs = pick('.focus');
+    if (rs.length) {
+      const o = box.getBoundingClientRect().left - box.scrollLeft, W = box.clientWidth;
+      const a = Math.min(...rs.map(r => r.left)) - o, b = Math.max(...rs.map(r => r.right)) - o;
+      box.scrollLeft = b - a > W - 16 ? a - 8 : (a + b - W) / 2;
+    }
+  }
   const lg = ['<span>● → 指標（從存放它的欄位出發）</span>'];
   if (flags.embed) lg.push('<span>箭頭停在 struct 中間的框 = 指向內嵌成員（例如 list_head），要用 container_of 才回到外層 struct</span>');
   if (flags.nul) lg.push('<span>∅ / NULL = 空指標</span>');
