@@ -22,3 +22,4 @@
 
 ## 注意
 - verify/ch19-*.gdb 依賴 apps/ch19-lab/boot.py（自己開 QEMU），兩者要一起 commit。
+2026-12-25：審查 5 個 P1 與 P2 已修。本章完成。

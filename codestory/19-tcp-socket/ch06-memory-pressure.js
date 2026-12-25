@@ -60,12 +60,12 @@ P.chapter({ series, n: 6 })
 .section('超過門檻時，決定誰被拒絕', {
   goal: '小用戶不會被大用戶餓死，但也不能靠開很多 socket 突破上限。',
   problem: '超過門檻時一律拒絕的話，一個吃掉全部額度的連線會讓其他連線連一個封包都收不了。一律放行最小量的話，開十萬個 socket 就繞過上限。' })
-.p('順序是關鍵。先檢查硬上限，超過就直接走拒絕。沒超過硬上限，才給兩種通行：')
-.code({ file: SOCK, fn: 'int __sk_mem_raise_allocated(struct sock *sk, int size, int amt, int kind)', from: 'if (kind == SK_MEM_RECV) {', to: 'return 1;', toNear: 3501, title: '__sk_mem_raise_allocated()（節錄：例外）', focus: { rm: 'if (atomic_read(&sk->sk_rmem_alloc) < sk_get_rmem0(sk, prot))', wm: 'if (sk->sk_wmem_queued < wmem0)', fair: 'if (sk_prot_mem_limits(sk, 2) > alloc *' } })
-.p('第一種是保底：這個 socket 的用量低於 <code>tcp_rmem[0]</code>／<code>tcp_wmem[0]</code>。第二種是公平：壓力下，用量低於平均的（自己的頁數 × socket 數 &lt; 上限）還能要。<b>兩種都排在硬上限檢查之後</b>，原始碼註解說明這是防 DoS。', { cite: [SOCK, 'This rule does NOT stand when exceeds global or memcg\'s hard'] })
+.p('順序是關鍵。先檢查硬上限，超過就直接走拒絕。沒超過硬上限，才有三種通行：')
+.code({ file: SOCK, fn: 'int __sk_mem_raise_allocated(struct sock *sk, int size, int amt, int kind)', from: 'if (kind == SK_MEM_RECV) {', to: 'return 1;', toNear: 3501, title: '__sk_mem_raise_allocated()（節錄：例外）', focus: { rm: 'if (atomic_read(&sk->sk_rmem_alloc) < sk_get_rmem0(sk, prot))', wm: 'if (sk->sk_wmem_queued < wmem0)', flag: 'if (!sk_under_global_memory_pressure(sk))', fair: 'if (sk_prot_mem_limits(sk, 2) > alloc *' } })
+.p('第一種是保底：這個 socket 的用量低於 <code>tcp_rmem[0]</code>／<code>tcp_wmem[0]</code>。第二種：<b>全域壓力旗標沒開就一律放行</b>。所以只超過 <code>[0]</code>、旗標沒立起來時，硬上限以下都拿得到。第三種是公平：全域壓力下，用量低於平均的（自己的頁數 × socket 數 &lt; 硬上限）還能要。三種都排在硬上限檢查之後，原始碼註解說明保底不能越過硬上限是為了防 DoS。', { cite: [SOCK, 'This rule does NOT stand when exceeds global or memcg\'s hard'] })
 .p('拒絕時，stream 的送端還有一條特例：先把 <code>sndbuf</code> 縮到約已排隊量的一半；如果排隊量加這次需求仍達到 <code>sndbuf</code>，就<b>強制給</b>。理由寫在註解：這種 socket 之後有 ACK 可以喚醒它，不給會卡住的反而是手上幾乎沒東西的。', { cite: [[SOCK, 'Fail only if socket is _under_ its sndbuf.'], ['include/net/sock.h', 'val = min(sk->sk_sndbuf, sk->sk_wmem_queued >> 1);']] })
 .aside('<p>還有不經判斷的路：<code>sk_forced_mem_schedule()</code> 直接記帳、不回傳成敗。用在 receive queue 是空的卻收不下資料、collapse 需要新 skb、送出佇列的第一個 skb 這類「不給就會卡死」的地方。所以 <code>tcp_mem[2]</code> <b>不是嚴格的天花板</b>。</p>', { kind: 'warn' })
-.conclude('<b>手法：硬上限先擋，例外只開在硬上限以下；為了避免死鎖的強制配置要小而少。</b>',
+.conclude('<b>手法：硬上限先擋掉一般的例外；只有「不給就沒人能叫醒它」的情況可以越過。</b>送端在拒絕路徑上仍可能強制拿到（memcg 端用 <code>__GFP_NOFAIL</code> 記帳），所以硬上限擋不住每一次配置。',
   { proof: 'lab 的小 <code>tcp_mem</code> 那次，<code>sockstat</code> 的 <code>mem</code> 是 1784 頁，超過上限 1536。超出多少來自哪一條路：未確認，可用 ftrace 掛 <code>sk_forced_mem_schedule</code> 和 <code>sock:sock_exceed_buf_limit</code> 查。', cite: ['net/ipv4/tcp.c', 'void sk_forced_mem_schedule(struct sock *sk, int size)'] })
 
 .section('讓容器各自受限，也能退出全域記帳', {
@@ -75,29 +75,39 @@ P.chapter({ series, n: 6 })
 .code({ file: SOCK, fn: 'int __sk_mem_raise_allocated(struct sock *sk, int size, int amt, int kind)', from: 'if (!sk->sk_bypass_prot_mem) {', to: 'return 1;', toNear: 3439, title: '__sk_mem_raise_allocated()（節錄：開頭）', focus: { g: 'sk_memory_allocated_add(sk, amt);', m: 'charged = mem_cgroup_sk_charge(sk, amt, gfp_memcg_charge());', by: 'if (sk->sk_bypass_prot_mem)' } })
 .p('<code>net.core.bypass_prot_mem</code> 打開後<b>建立</b>的 socket 帶著 <code>sk_bypass_prot_mem</code>：不加全域計數、不看 <code>tcp_mem</code>，只受 memcg 限制。預設關閉。已經存在的 socket 不受影響。', { cite: [[SOCK, 'if (READ_ONCE(net->core.sysctl_bypass_prot_mem))'], ['Documentation/admin-guide/sysctl/net.rst', 'Skip charging socket buffers to the global per-protocol memory']] })
 .fig({ type: 'table', id: 'cg', title: '誰管這個 socket', cols: ['socket', '全域 tcp_mem', 'memcg'], rows: [
-    { cells: ['root cgroup 的 process', '管', '不管'] }, { cells: ['子 cgroup 的 process', '管', '管'] }, { cells: ['子 cgroup＋<code>bypass_prot_mem</code>', '不管', '管'] } ] })
+    { cells: ['root cgroup 的 process', '管', '不管'] }, { cells: ['root cgroup＋<code>bypass_prot_mem</code>', '不管', '不管'] }, { cells: ['子 cgroup 的 process', '管', '管'] }, { cells: ['子 cgroup＋<code>bypass_prot_mem</code>', '不管', '管'] } ] })
 .conclude('<b>手法：租戶隔離另加一層記帳，和系統層的上限並存，並提供明確的退出開關。</b>',
   { proof: 'GDB：lab 的 socket 在 root cgroup，<code>sk_memcg</code> 是 NULL，<code>bypass=0</code>。子 cgroup 的行為未在本章實測：建一個 cgroup 設 <code>memory.max</code>，看 <code>memory.stat</code> 的 <code>sock</code>。' })
 
-.section('讓接收端依損失大小決定先丟什麼', {
-  goal: '收不下時先整理、再丟可以重要回來的資料，已經確認過的絕不丟。',
-  problem: '接收緩衝滿了，但新封包是「下一個該收的」那一個。直接丟它，連線停住；而緩衝裡可能大多是管理開銷。' })
-.p('資料要排進佇列前先過 <code>tcp_try_rmem_schedule()</code>：')
+.section('讓接收端依缺什麼決定先丟什麼', {
+  goal: '收不下時用代價最小的辦法騰位置，已經累積 ACK 的資料不丟。',
+  problem: '「收不下」有兩種原因：這個 socket 超過自己的 <code>rcvbuf</code>，或全域／memcg 不給額度。兩者缺的東西不同，做法也不同。' })
+.p('資料要排進佇列前先過 <code>tcp_try_rmem_schedule()</code>。兩個原因寫在同一個 <code>if</code> 裡：')
 .code({ file: IN, fn: 'static int tcp_try_rmem_schedule(struct sock *sk, const struct sk_buff *skb,', focus: { can: 'if (!tcp_can_ingest(sk, skb) ||', q: 'if (tcp_prune_queue(sk, skb) < 0)', o: 'if (!tcp_prune_ofo_queue(sk, skb))' } })
-.p('<code>tcp_prune_queue()</code> 一步比一步狠，任何一步夠了就停：')
-.fig({ type: 'flow', id: 'prune', title: '接收端的犧牲順序', nodes: [
-    { id: 'p1', label: 'clamp window', sub: '能放大 rcvbuf 就放大，否則縮視窗', kind: 'code', col: 1, row: 1 },
-    { id: 'p2', label: 'collapse', sub: '重抄成緊密的 skb', kind: 'code', col: 1, row: 2 },
-    { id: 'p3', label: '丟 ofo queue', sub: '從序號最大的開始', kind: 'bad', col: 1, row: 3 },
-    { id: 'p4', label: '丟新來的封包', sub: '等重傳', kind: 'bad', col: 1, row: 4 } ],
-  edges: [ { from: 'p1', to: 'p2', kind: 'pass', label: '還不夠' }, { from: 'p2', to: 'p3', kind: 'pass', label: '還不夠' }, { from: 'p3', to: 'p4', kind: 'drop', label: '還不夠' } ] })
-.code({ file: IN, fn: 'static int tcp_prune_queue(struct sock *sk, const struct sk_buff *in_skb)', near: 6080, from: 'if (tp->rcv_collapse_credit >= (u32)sk->sk_rcvbuf >> 3) {', to: 'tcp_prune_ofo_queue(sk, in_skb);', title: 'tcp_prune_queue()（節錄）', focus: { cr: 'if (tp->rcv_collapse_credit >= (u32)sk->sk_rcvbuf >> 3) {', c1: 'tcp_collapse_ofo_queue(sk);', ofo: 'tcp_prune_ofo_queue(sk, in_skb);' } })
-.p('collapse 是把很多幾乎空的 skb 重抄進少數幾個大 skb。它要走完佇列、很貴，所以要累積至少 <code>rcvbuf/8</code> 的新資料才准再做一次，否則對端可以讓你每個封包都 collapse 一次。')
-.p('整理完還是沒有額度時，新封包會被丟。例外是 receive queue 空著：此時 <code>tcp_data_queue()</code> 強制記帳收下，否則 app 永遠讀不到東西、記憶體也永遠不會釋放。', { cite: [IN, 'if (skb_queue_len(&sk->sk_receive_queue) && skb->len) {'] })
-.p('<b>receive queue 裡的資料已經被累積 ACK，對端可能已釋放，絕對不丟。</b>ofo 的資料只被 SACK 過，丟掉後送端會重傳。', { cite: [IN, 'Reset SACK state.  A conforming SACK implementation will'] })
-.aside('<p>寫這類程式的規則：<b>只能丟「對端還留著」的東西。</b>要在收端加新的佇列時，先問它裡面的資料 ACK 了沒。</p><p>觀察：<code>PruneCalled</code>、<code>TCPRcvCollapsed</code>、<code>OfoPruned</code>、<code>RcvPruned</code>、<code>TCPRcvQDrop</code>。</p>', { kind: 'deep' })
-.conclude('<b>手法：過載時依「能不能復原、代價多大」排出固定的降級順序。</b>',
-  { proof: 'lab 小 <code>tcp_mem</code>、64 條沒人讀的連線：<code>PruneCalled=320 TCPRcvQDrop=128</code>，總共寫進的量從約 23 MiB 降到 4.7 MiB。' })
+.p('<code>tcp_can_ingest()</code> 只比 <code>sk_rmem_alloc &lt;= sk_rcvbuf</code>。進了 <code>tcp_prune_queue()</code> 之後：')
+.code({ file: IN, fn: 'static int tcp_prune_queue(struct sock *sk, const struct sk_buff *in_skb)', near: 6080, from: 'if (!tcp_can_ingest(sk, in_skb))', to: 'tcp_prune_ofo_queue(sk, in_skb);', title: 'tcp_prune_queue()（節錄）', focus: { cl: 'tcp_clamp_window(sk);', adj: 'tcp_adjust_rcv_ssthresh(sk);', ret: { has: 'return 0;', near: 6097 }, c1: 'tcp_collapse_ofo_queue(sk);', ofo: 'tcp_prune_ofo_queue(sk, in_skb);' } })
+.p('<b>沒超過 <code>rcvbuf</code>、只是拿不到額度時</b>，第二個 <code>tcp_can_ingest()</code> 立刻成立，函式回 0：不 collapse。（receive 端完全沒有資料時更早就回 -1。）回到呼叫端的 <code>while</code>，只剩丟 ofo 一招。<b>超過 <code>rcvbuf</code> 時</b>才會一路往下走。')
+.fig({ type: 'flow', id: 'prune', title: '兩條路', nodes: [
+    { id: 'p0', label: '超過 rcvbuf', kind: 'note', col: 1, row: 1 },
+    { id: 'p1', label: 'clamp window', sub: '能放大就放大', kind: 'code', col: 1, row: 2 },
+    { id: 'p2', label: 'collapse', sub: '重抄成緊密的 skb', kind: 'code', col: 1, row: 3 },
+    { id: 'p3', label: '丟 ofo queue', sub: '從序號最大的開始', kind: 'code', col: 1, row: 4 },
+    { id: 'q0', label: '全域／memcg 不給', sub: '但沒超過 rcvbuf', kind: 'note', col: 2, row: 1 },
+    { id: 'q3', label: '丟 ofo queue', sub: '丟到拿得到額度', kind: 'code', col: 2, row: 4 },
+    { id: 'p4', label: '丟新來的封包', sub: '等重傳', kind: 'code', col: 1, row: 5 } ],
+  edges: [ { from: 'p0', to: 'p1', kind: 'pass' }, { from: 'p1', to: 'p2', kind: 'pass' }, { from: 'p2', to: 'p3', kind: 'pass' }, { from: 'q0', to: 'q3', kind: 'pass' }, { from: 'p3', to: 'p4', kind: 'pass' }, { from: 'q3', to: 'p4', kind: 'pass' } ],
+  caption: '每一步之後夠了就停。' })
+.p('collapse 是把很多幾乎空的 skb 重抄進少數幾個大 skb。它要走完佇列、很貴，所以要累積至少 <code>rcvbuf/8</code> 的新資料才准再做一次，否則對端可以讓你每個封包都 collapse 一次。', { cite: [IN, 'if (tp->rcv_collapse_credit >= (u32)sk->sk_rcvbuf >> 3) {'] })
+.p('兩條路都走完還是沒有額度時，新封包會被丟。例外是 receive queue 空著（或封包沒帶資料）：此時 <code>tcp_data_queue()</code> 強制記帳收下，否則 app 讀不到東西、記憶體也不會釋放。', { cite: [IN, 'if (skb_queue_len(&sk->sk_receive_queue) && skb->len) {'] })
+.p('<b>receive queue 裡的資料已經被累積 ACK，對端可能已釋放，不能丟。</b>ofo 的資料只被 SACK 過，丟掉後送端會重傳。', { cite: [IN, 'Reset SACK state.  A conforming SACK implementation will'] })
+.fig({ type: 'table', id: 'who', title: '四種情況，兩個方向', cols: ['情況', '收端', '送端'], rows: [
+    { cells: ['超過自己的 <code>rcvbuf</code>', 'clamp → collapse → 丟 ofo → 丟新封包', '不相關。送端看 <code>sndbuf</code>：滿了就睡或回 <code>EAGAIN</code>'] },
+    { cells: ['全域壓力區（旗標開，未過硬上限）', '保底或低於平均就給；否則丟 ofo，再丟新封包', '保底或低於平均就給；否則縮 <code>sndbuf</code>，排隊量仍達上限就強制給，不然等'] },
+    { cells: ['超過硬上限', '沒有保底；丟 ofo，再丟新封包（queue 空則強制收）', '沒有保底；同樣的強制給或等待'] },
+    { cells: ['memcg 記帳失敗', '同「超過硬上限」', '同「超過硬上限」；強制給時 memcg 用 <code>__GFP_NOFAIL</code>'] } ] })
+.aside('<p>寫這類程式的規則：<b>只能丟「對端還留著」的東西。</b>要在收端加新的佇列時，先問它裡面的資料 ACK 了沒。</p><p>觀察：<code>PruneCalled</code>（兩條路都會加）、<code>TCPRcvCollapsed</code>、<code>OfoPruned</code>、<code>RcvPruned</code>、<code>TCPRcvQDrop</code>。</p>', { kind: 'deep' })
+.conclude('<b>手法：過載時先分清缺的是什麼，再依「能不能復原、代價多大」降級。</b>',
+  { proof: 'lab 小 <code>tcp_mem</code>、64 條沒人讀的連線：<code>PruneCalled=320 TCPRcvQDrop=128</code>，<code>TCPRcvCollapsed=0</code>、<code>OfoPruned=0</code>，走的是「不給額度」那條路。總共寫進的量從約 23 MiB 降到 4.7 MiB。' })
 
 .verify('<p>跑 <code>verify/run.sh ch19-mem-b3</code> 看起點：</p><pre>ch19 raise size=13248 amt_pages=4 kind=0 state=1\nch19 tcp_mem=10890 14520 21780 page=4096 pcpu_rsv=256\nch19 tcp_rmem=4096 131072 7434560\nch19 tcp_wmem=4096 16384 4194304\nch19 sk rcvbuf=131072 sndbuf=2626560 forward_alloc=19520 bypass=0\n    memcg_set=0\nch19 raise bt __sk_mem_raise_allocated &lt;- __sk_mem_schedule &lt;-\n    sk_wmem_schedule &lt;- tcp_wmem_schedule &lt;- tcp_sendmsg_locked</pre><p>再跑 <code>apps/ch19-lab/lab.sh</code> 看壓力：</p><pre>== tcp_mem default: 10890 14520 21780\n  conns=64 accepted_by_write=23376 KiB (per conn 365 KiB)\n== tcp_mem small: 768 1024 1536\n  conns=64 accepted_by_write=4728 KiB (per conn 73 KiB)\n  sockstat TCP: inuse 129 orphan 0 tw 8 alloc 129 mem 1784\n  counters: ... TCPTimeouts=64 TCPMemoryPressures=1 PruneCalled=320\n    TCPRcvQDrop=128</pre><p>同一個程式、同樣 64 條連線。只改全域上限，每條能塞的量掉到五分之一。</p>')
 .emit();

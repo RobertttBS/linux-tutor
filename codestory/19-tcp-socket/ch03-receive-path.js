@@ -15,11 +15,11 @@ P.chapter({ series, n: 3 })
 .p(`三個比對：${r('p-word', 'header 長相')}、${r('p-seq', '序號剛好是 <code>rcv_nxt</code>')}、${r('p-ack', 'ACK 落在送出中的範圍')}。全部成立就走快速路徑。之後仍要檢查 timestamp、checksum、是否超出接收視窗，以及這個 skb 的記憶體夠不夠。任何一項不過就跳回慢速路徑。`)
 .fig({ type: 'flow', id: 'pred', title: '快速路徑的出入口', nodes: [
     { id: 'p-word', label: 'header word', sub: '== pred_flags', kind: 'note', col: 1, row: 1 },
-    { id: 'p-seq', label: 'seq', sub: '== rcv_nxt', kind: 'note', col: 2, row: 1 },
-    { id: 'p-ack', label: 'ack', sub: '在 una..nxt', kind: 'note', col: 3, row: 1 },
-    { id: 'p-fast', label: '快速路徑', sub: '純 ACK 或排入資料', kind: 'ok', col: 2, row: 2 },
-    { id: 'p-slow', label: '慢速路徑', sub: '完整驗證、亂序處理', kind: 'code', col: 3, row: 2 } ],
-  edges: [ { from: 'p-word', to: 'p-fast', kind: 'pass' }, { from: 'p-seq', to: 'p-fast', kind: 'pass' }, { from: 'p-ack', to: 'p-slow', kind: 'drop', label: '任一不符' } ] })
+    { id: 'p-seq', label: 'seq', sub: '== rcv_nxt', kind: 'note', col: 1, row: 2 },
+    { id: 'p-ack', label: 'ack', sub: '在 una..nxt', kind: 'note', col: 1, row: 3 },
+    { id: 'p-fast', label: '快速路徑', sub: '純 ACK 或排入資料', kind: 'ok', col: 1, row: 4 },
+    { id: 'p-slow', label: '慢速路徑', sub: '任一不符', kind: 'code', col: 2, row: 2 } ],
+  edges: [ { from: 'p-word', to: 'p-seq', kind: 'pass' }, { from: 'p-seq', to: 'p-ack', kind: 'pass' }, { from: 'p-ack', to: 'p-fast', kind: 'pass' }, { from: 'p-word', to: 'p-slow', kind: 'drop' }, { from: 'p-seq', to: 'p-slow', kind: 'drop' }, { from: 'p-ack', to: 'p-slow', kind: 'drop' } ] })
 .p('什麼時候把快速路徑打開？只有「現在沒有任何需要特別處理的事」的時候：')
 .code({ file: 'include/net/tcp.h', fn: 'static inline void tcp_fast_path_check(struct sock *sk)', focus: { o: 'if (RB_EMPTY_ROOT(&tp->out_of_order_queue) &&', w: 'tp->rcv_wnd &&', m: 'atomic_read(&sk->sk_rmem_alloc) < sk->sk_rcvbuf &&', u: '!tp->urg_data)' } })
 .p('有亂序資料、接收視窗是 0、接收緩衝滿了、有 urgent data，都讓 <code>pred_flags</code> 保持 0，每個封包走慢速路徑。<b>異常狀態只要在「設定 pred_flags」這一個地方處理</b>，快速路徑不用一一檢查。')
@@ -64,7 +64,7 @@ P.chapter({ series, n: 3 })
 .code({ file: IN, fn: 'static void __tcp_ack_snd_check(struct sock *sk, int ofo_possible)', from: 'if (((tp->rcv_nxt - tp->rcv_wup) > inet_csk(sk)->icsk_ack.rcv_mss &&', to: 'tcp_send_delayed_ack(sk);', title: '__tcp_ack_snd_check()（節錄）', focus: {
     two: 'if (((tp->rcv_nxt - tp->rcv_wup) > inet_csk(sk)->icsk_ack.rcv_mss &&', q: 'tcp_in_quickack_mode(sk) ||', now: 'inet_csk(sk)->icsk_ack.pending & ICSK_ACK_NOW) {', def: 'set_bit(TCP_ACK_DEFERRED, &sk->sk_tsq_flags);', del: 'tcp_send_delayed_ack(sk);' } })
 .fig({ type: 'table', id: 'ack', title: '這次要怎麼 ACK', cols: ['情況', '行為'], rows: [
-    { cells: ['超過一個 MSS 沒確認（且視窗條件成立）、quickack 模式、必須立刻（例如缺口剛補完）', '立刻送；處理 backlog 中則延到 <code>release_sock()</code>'] },
+    { cells: ['超過一個 MSS 沒確認（且視窗條件成立）、quickack 模式、必須立刻（例如缺口剛補完）', '立刻送；處理 backlog 中則延到 <code>release_sock()</code>（亂序時的重複 ACK 不延）'] },
     { cells: ['沒有亂序資料的其他情況', '排 delayed ACK'] },
     { cells: ['有亂序資料、有 SACK', '前幾個重複 ACK 立刻送，之後用 hrtimer 壓縮'] },
     { cells: ['有亂序資料、沒有 SACK', '立刻送'] } ] })

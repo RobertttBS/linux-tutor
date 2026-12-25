@@ -181,7 +181,7 @@
       "done": "你能寫出一個擁塞控制至少要填哪幾個欄位，並說出 CUBIC 和 BBR 接法的差別。",
       "predict": {
         "q": "CUBIC 用丟包當訊號，BBR 量頻寬和延遲。兩者想控制的東西不一樣。同一個介面怎麼容得下兩種？",
-        "a": "介面給兩種進入點。一種只問「cwnd 要加多少」，減窗由 TCP 核心做。另一種每個 ACK 都交給模組，cwnd 和送出速率都由它定。"
+        "a": "介面給兩種進入點。一種只在可以長窗時問模組，丟包後的減窗由 TCP 核心做（模組自己仍可減，例如 Vegas）。另一種每個 ACK 都交給模組，cwnd 和送出速率都由它定。"
       },
       "status": "written",
       "minutes": 14,
@@ -205,20 +205,20 @@
         "a": "每個 socket 先向全域一次領整頁的額度，之後在自己身上扣。全域計數器前面還有一層 per-CPU 的緩衝。"
       },
       "status": "written",
-      "minutes": 14,
+      "minutes": 15,
       "conclusions": [
         "手法：上限跟著量到的需求走，使用者明確指定時就完全讓開。",
         "手法：分層批次記帳。用一點精確度換掉熱路徑上的全域競爭。",
         "手法：用兩個門檻做遲滯，壓力狀態才不會抖動。",
-        "手法：硬上限先擋，例外只開在硬上限以下；為了避免死鎖的強制配置要小而少。",
+        "手法：硬上限先擋掉一般的例外；只有「不給就沒人能叫醒它」的情況可以越過。送端在拒絕路徑上仍可能強制拿到（memcg 端用 __GFP_NOFAIL 記帳），所以硬上限擋不住每一次配置。",
         "手法：租戶隔離另加一層記帳，和系統層的上限並存，並提供明確的退出開關。",
-        "手法：過載時依「能不能復原、代價多大」排出固定的降級順序。"
+        "手法：過載時先分清缺的是什麼，再依「能不能復原、代價多大」降級。"
       ]
     }
   ],
   "lab": {
     "title": "換擁塞控制、丟包率、tcp_mem，看數字怎麼變",
     "html": "<p>在 Mac 上跑 <code>apps/ch19-lab/lab.sh</code>。它在 VM 編出 <code>tcplab</code>，用 build B3 開機，在 guest 裡執行 <code>apps/ch19-lab/run.sh</code>。全程用 loopback 加 <code>netem</code>，不需要網卡和 <code>tc</code>。跑一次約一分鐘內。</p><p>先猜，再看：單向延遲 20 ms、丟包 1% 時，<code>reno</code>、<code>cubic</code>、<code>bbr</code> 傳 4 MiB 哪個最快？把 <code>tcp_mem</code> 調到很小之後，64 條沒人讀的連線總共能寫進多少？</p><p>改 <code>run.sh</code> 開頭的 <code>CCS</code>、<code>DELAY</code>、<code>LOSSES</code> 再跑一次。</p>",
-    "answer": "<p>一次實際輸出（節錄）：</p><pre>== delay=20ms loss=0% cc=cubic\n  cc=cubic time=877 ms  snd_cwnd=2377 snd_ssthresh=2147483647 total_retrans=0 rtt=42420 us\n== delay=20ms loss=1% cc=reno\n  cc=reno time=11709 ms  snd_cwnd=13 snd_ssthresh=8 total_retrans=39\n== delay=20ms loss=1% cc=cubic\n  cc=cubic time=5869 ms  snd_cwnd=8 snd_ssthresh=5 total_retrans=27\n== delay=20ms loss=1% cc=bbr\n  cc=bbr time=705 ms  snd_cwnd=1849 snd_ssthresh=2147483647 total_retrans=31\n== tcp_mem default: 10890 14520 21780\n  conns=64 accepted_by_write=23376 KiB (per conn 365 KiB)\n== tcp_mem small: 768 1024 1536\n  conns=64 accepted_by_write=4728 KiB (per conn 73 KiB)\n  sockstat TCP: inuse 129 ... mem 1784\n  counters: ... TCPTimeouts=64 TCPMemoryPressures=1 PruneCalled=320 TCPRcvQDrop=128</pre><p>丟包是隨機的，時間每次不同。三次執行中，1% 丟包時 reno 是 9.6～11.7 秒，cubic 是 5.9～9.5 秒，bbr 是 0.58～0.71 秒。丟包讓 reno、cubic 的 cwnd 掉到十幾以下；bbr 仍維持上千。這些秒數只能比相對大小：QEMU 是軟體模擬，延遲和丟包是 <code>netem</code> 造的。小 <code>tcp_mem</code> 那一組的 <code>mem 1784</code> 超過了 max 1536，原因在回 6。</p>"
+    "answer": "<p>一次實際輸出（節錄）：</p><pre>== delay=20ms loss=0% cc=cubic\n  cc=cubic time=877 ms  snd_cwnd=2377 snd_ssthresh=2147483647 total_retrans=0 rtt=42420 us\n== delay=20ms loss=1% cc=reno\n  cc=reno time=11709 ms  snd_cwnd=13 snd_ssthresh=8 total_retrans=39\n== delay=20ms loss=1% cc=cubic\n  cc=cubic time=5869 ms  snd_cwnd=8 snd_ssthresh=5 total_retrans=27\n== delay=20ms loss=1% cc=bbr\n  cc=bbr time=705 ms  snd_cwnd=1849 snd_ssthresh=2147483647 total_retrans=31\n== tcp_mem default: 10890 14520 21780\n  conns=64 accepted_by_write=23376 KiB (per conn 365 KiB)\n== tcp_mem small: 768 1024 1536\n  conns=64 accepted_by_write=4728 KiB (per conn 73 KiB)\n  sockstat TCP: inuse 129 ... mem 1784\n  counters: ... TCPTimeouts=64 TCPMemoryPressures=1 PruneCalled=320 TCPRcvQDrop=128</pre><p>丟包是隨機的，時間每次不同。四次執行中，1% 丟包時 reno 是 6.3～11.7 秒，cubic 是 5.9～9.6 秒，bbr 是 0.58～0.71 秒。reno 和 cubic 誰快不固定。丟包讓 reno、cubic 的 cwnd 掉到十幾以下；bbr 仍維持上千。這些秒數只能比相對大小：QEMU 是軟體模擬，延遲和丟包是 <code>netem</code> 造的。小 <code>tcp_mem</code> 那一組的 <code>mem 1784</code> 超過了 max 1536，原因在回 6。</p>"
   }
 }

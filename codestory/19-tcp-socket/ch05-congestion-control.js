@@ -26,7 +26,7 @@ P.chapter({ series, n: 5 })
   problem: '送端對每個 ACK 都要更新狀態：是不是丟包了、現在在恢復中嗎、cwnd 該長還是該縮。這些和演算法無關的部分，不該每個模組各寫一份。' })
 .p('<code>tcp_ack()</code> 處理完 SACK、清完重傳樹、更新遺失標記之後，算出這次的 <code>rate_sample</code>（這段時間送達幾個、花多久、RTT 多少），交給分派函式：')
 .code({ file: IN, fn: 'static void tcp_cong_control(struct sock *sk, u32 ack, u32 acked_sacked,', focus: { cc: 'icsk->icsk_ca_ops->cong_control(sk, ack, flag, rs);', red: 'tcp_cwnd_reduction(sk, acked_sacked, rs->losses, flag);', av: 'tcp_cong_avoid(sk, ack, acked_sacked);', pace: 'tcp_update_pacing_rate(sk);' } })
-.p('有 <code>cong_control</code> 的模組拿走這一步，然後直接返回。沒有的模組由核心分兩種情況：在 recovery 或 CWR 中，核心用 PRR（proportional rate reduction）慢慢把 cwnd 降下來；否則呼叫 <code>cong_avoid</code> 讓它長。<b>傳統模組只管「長」，「減」是核心做的。</b>')
+.p('有 <code>cong_control</code> 的模組拿走這一步，然後直接返回。沒有的模組由核心分兩種情況：在 recovery 或 CWR 中，核心用 PRR（proportional rate reduction）慢慢把 cwnd 降下來；否則呼叫 <code>cong_avoid</code> 讓它長。<code>cong_avoid</code> 型模組丟包時的減窗由核心做，模組只用 <code>ssthresh</code> 給目標。但 <code>cong_avoid</code> 裡也可以自己減：Vegas 量到佇列堆積時就把 cwnd 減 1。', { cite: ['net/ipv4/tcp_vegas.c', 'tcp_snd_cwnd_set(tp, tcp_snd_cwnd(tp) - 1);'] })
 .fig({ type: 'flow', id: 'disp', title: '每個 ACK 的分派', nodes: [
     { id: 'd1', label: 'tcp_ack()', sub: '算 rate_sample', kind: 'code', col: 2, row: 1 },
     { id: 'd2', label: 'cong_control', sub: 'BBR 全包', kind: 'hook', col: 1, row: 2 },
@@ -59,15 +59,16 @@ P.chapter({ series, n: 5 })
     { cells: ['PRR 減窗', '做', '不做'] },
     { cells: ['恢復結束時把 cwnd 設成 ssthresh', '做', '不做'] },
     { cells: ['閒置後重設 cwnd', '做（sysctl 開著時）', '不做'] },
-    { cells: ['app 限制時縮 cwnd', '做', '不做'] },
+    { cells: ['app 限制時縮 cwnd', '做（<code>slow_start_after_idle</code> 開著時）', '不做'] },
     { cells: ['用 <code>tcp_update_pacing_rate()</code> 算速率', '做', '不做'] },
     { cells: ['進入恢復時呼叫 <code>ssthresh</code>', '呼叫', '也呼叫'] },
-    { cells: ['RTO 時把 cwnd 設成「在途＋1」', '做', '<b>也做</b>'] } ] })
+    { cells: ['RTO 時把 cwnd 設成「在途＋1」', '做', '<b>也做</b>'] },
+    { cells: ['MTU probing 調整 cwnd', '做', '<b>也做</b>'] } ] })
 .code({ file: IN, fn: 'static inline void tcp_end_cwnd_reduction(struct sock *sk)', focus: { cc: 'if (inet_csk(sk)->icsk_ca_ops->cong_control)' } })
-.p('所以「接手全部行為」要加一個例外：<b>RTO 時 <code>tcp_enter_loss()</code> 仍直接改 cwnd</b>。BBR 用 <code>set_state</code> 得知進了 Loss，之後在 <code>bbr_set_cwnd()</code> 恢復。', { cite: [[IN, 'tcp_snd_cwnd_set(tp, tcp_packets_in_flight(tp) + 1);'], [IN, 'WRITE_ONCE(tp->snd_ssthresh, inet_csk(sk)->icsk_ca_ops->ssthresh(sk));'], ['net/ipv4/tcp_output.c', '!ca_ops->cong_control)'], ['include/net/tcp.h', 'tp->packets_out || ca_ops->cong_control)']] })
+.p('所以「接手全部行為」有例外：<b>RTO 時 <code>tcp_enter_loss()</code> 仍直接改 cwnd</b>，MTU probing（sysctl <code>tcp_mtu_probing</code> 開著時）送探測、成功、失敗時也會改。BBR 用 <code>set_state</code> 得知進了 Loss，之後在 <code>bbr_set_cwnd()</code> 恢復。', { cite: [[IN, 'tcp_snd_cwnd_set(tp, tcp_packets_in_flight(tp) + 1);'], ['net/ipv4/tcp_output.c', 'tcp_snd_cwnd_set(tp, tcp_snd_cwnd(tp) - 1);'], [IN, 'tcp_snd_cwnd_set(tp, max_t(u32, 1U, val));'], [IN, 'WRITE_ONCE(tp->snd_ssthresh, inet_csk(sk)->icsk_ca_ops->ssthresh(sk));'], ['net/ipv4/tcp_output.c', '!ca_ops->cong_control)'], ['include/net/tcp.h', 'tp->packets_out || ca_ops->cong_control)']] })
 .aside('<p><code>bbr_ssthresh()</code> 只是存下目前的 cwnd，回傳原本的 <code>snd_ssthresh</code>。BBR 在 <code>init</code> 把 <code>sk_pacing_status</code> 從 <code>NONE</code> 改成 <code>NEEDED</code>，沒有 <code>fq</code> qdisc 時就用回 4 的內部 pacing 計時器。原始碼的註解建議搭配 <code>fq</code>。</p>', { kind: 'deep', })
 .conclude('<b>手法：給「想全部自己來」的使用者一個單一入口，框架只保留安全底線。</b>',
-  { proof: 'lab 在 20 ms、1% 丟包時，bbr 傳 4 MiB 用 0.58～0.71 秒（reno 9.6～11.7、cubic 5.9～9.5），結束時 cwnd 仍上千。QEMU 的秒數只比相對大小。', cite: ['net/ipv4/tcp_bbr.c', 'bbr_main,'] })
+  { proof: 'lab 在 20 ms、1% 丟包時，bbr 傳 4 MiB 用 0.58～0.71 秒（reno 6.3～11.7、cubic 5.9～9.6，兩者快慢不固定），結束時 cwnd 仍上千。QEMU 的秒數只比相對大小。', cite: ['net/ipv4/tcp_bbr.c', 'bbr_main,'] })
 
 .section('讓每條連線各自記狀態，而且能換演算法', {
   goal: '模組的狀態跟著 socket 走，不另外配置；app 和管理者能選演算法。',

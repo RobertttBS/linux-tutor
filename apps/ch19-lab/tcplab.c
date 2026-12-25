@@ -117,7 +117,7 @@ static long counter(const char *name)
 }
 
 static const char *names[] = { "TCPHPHits", "TCPBacklogCoalesce", "TCPBacklogDrop", "TCPOFOQueue",
-	"RetransSegs", "TCPTimeouts", "TCPMemoryPressures", "PruneCalled", "RcvPruned", "OfoPruned", "TCPRcvQDrop" };
+	"RetransSegs", "TCPTimeouts", "TCPMemoryPressures", "PruneCalled", "TCPRcvCollapsed", "RcvPruned", "OfoPruned", "TCPRcvQDrop" };
 #define NC (int)(sizeof(names) / sizeof(names[0]))
 static long before_[NC];
 static void snap(void) { for (int i = 0; i < NC; i++) before_[i] = counter(names[i]); }

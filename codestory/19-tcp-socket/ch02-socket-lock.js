@@ -24,9 +24,9 @@ P.chapter({ series, n: 2 })
     { id: 'k-slock', label: 'slock', sub: '兩邊都拿，只拿很短', kind: 'mem', col: 1, row: 2, span: 2 },
     { id: 'k-owned', label: 'owned = 1', sub: 'thread 持有中', kind: 'note', col: 1, row: 3 },
     { id: 'k-run', label: 'owned = 0', sub: '直接處理', kind: 'ok', col: 2, row: 3 },
-    { id: 'k-back', label: 'owned = 1', sub: '掛到 backlog，走人', kind: 'bad', col: 3, row: 3 },
+    { id: 'k-back', label: 'owned = 1', sub: '掛到 backlog，走人', kind: 'mem', col: 3, row: 3 },
     { id: 'k-wq', label: 'wq', sub: '其他 thread 在這裡睡', kind: 'mem', col: 1, row: 4 } ],
-  edges: [ { from: 'k-thr', to: 'k-slock', kind: 'call' }, { from: 'k-irq', to: 'k-slock', kind: 'call' }, { from: 'k-slock', to: 'k-owned', kind: 'data', label: '設旗標' }, { from: 'k-slock', to: 'k-run', kind: 'pass' }, { from: 'k-slock', to: 'k-back', kind: 'drop' } ] })
+  edges: [ { from: 'k-thr', to: 'k-slock', kind: 'call' }, { from: 'k-irq', to: 'k-slock', kind: 'call' }, { from: 'k-slock', to: 'k-owned', kind: 'data', label: '設旗標' }, { from: 'k-slock', to: 'k-run', kind: 'pass' }, { from: 'k-slock', to: 'k-back', kind: 'data' }, { from: 'k-owned', to: 'k-wq', kind: 'call', label: '別的 thread 也要' } ] })
 .aside('<p>64-bit 上，<code>lock_sock_nested()</code> 有一條更快的路：<code>owned</code> 和 spinlock 合起來剛好是一個 <code>long</code> 時（沒開 lock 除錯選項的情況），用一次 <code>cmpxchg</code> 同時確認「spinlock 沒人拿、owned 是 0」並設成 1。失敗才走上面的慢速路徑。</p><p>寫改 socket 狀態的程式時：thread context 要 <code>lock_sock()</code>；softirq context 要 <code>bh_lock_sock()</code> 而且<b>自己檢查 <code>sock_owned_by_user()</code></b>。只拿 spinlock 不檢查旗標是常見錯法，編譯器和平常的測試都抓不到。</p>', { kind: 'deep' })
 .conclude('<b>手法：把「互斥」拆成一個可以睡的旗標和一把保護旗標的短鎖。</b>',
   { proof: 'GDB 第一次停在 <code>tcp_add_backlog</code>：<code>owned=1</code>、<code>in_serving_softirq=1</code>。當時 client 在 <code>connect()</code> 裡持有 socket（<code>state=2</code>，<code>TCP_SYN_SENT</code>），SYN-ACK 進了 backlog。' })
@@ -63,7 +63,7 @@ P.chapter({ series, n: 2 })
 .section('讓計時器和送出也能延後', {
   goal: '計時器到期、ACK 該送、送出佇列該推，即使 socket 被持有也不遺失。',
   problem: 'backlog 只裝封包。重傳計時器、delayed ACK 計時器、TX 完成後的再次送出也跑在 softirq 或 BH context，碰到 <code>owned = 1</code> 時同樣不能等。它們沒有 skb 可以掛。' })
-.p('改成在 <code>sk_tsq_flags</code> 裡舉一個 bit，並多拿一個 reference。重傳計時器的做法：')
+.p('改成在 <code>sk_tsq_flags</code> 裡舉一個 bit，並多拿一個 reference。（keepalive 計時器例外：它不舉 bit，50 ms 後重試。）重傳計時器的做法：', { cite: ['net/ipv4/tcp_timer.c', 'tcp_reset_keepalive_timer(sk, HZ/20);'] })
 .code({ file: 'net/ipv4/tcp_timer.c', fn: 'static void tcp_write_timer(struct timer_list *t)', focus: { lk: 'bh_lock_sock(sk);', now: 'tcp_write_timer_handler(sk);', flag: 'if (!test_and_set_bit(TCP_WRITE_TIMER_DEFERRED, &sk->sk_tsq_flags))', hold: 'sock_hold(sk);' } })
 .p('<code>release_sock()</code> 呼叫 <code>tcp_release_cb()</code>，一次把所有 bit 換成 0，再逐一補做：')
 .code({ file: 'net/ipv4/tcp_output.c', fn: 'void tcp_release_cb(struct sock *sk)', from: 'do {', to: 'tcp_send_ack(sk);', title: 'tcp_release_cb()（節錄）', focus: { x: '} while (!try_cmpxchg(&sk->sk_tsq_flags, &flags, nflags));', t: 'tcp_tsq_write(sk);', w: 'tcp_write_timer_handler(sk);', d: 'tcp_delack_timer_handler(sk);', a: 'tcp_send_ack(sk);' } })
@@ -73,7 +73,7 @@ P.chapter({ series, n: 2 })
     { cells: ['<code>DELACK_TIMER_DEFERRED</code>', 'delayed ACK 計時器', '<code>tcp_delack_timer_handler()</code>'] },
     { cells: ['<code>MTU_REDUCED_DEFERRED</code>', '收到路徑 MTU 變小', '<code>mtu_reduced()</code>'] },
     { cells: ['<code>ACK_DEFERRED</code>', '處理 backlog 時決定要馬上 ACK', '<code>tcp_send_ack()</code>'] } ] })
-.p('最後一種值得注意。處理 backlog 時，只要累積超過一個 MSS 沒確認，就可能想馬上送 ACK。<code>__tcp_ack_snd_check()</code> 看到 socket 被持有，且 <code>tcp_backlog_ack_defer</code> 開著（預設開），就只舉 bit。<b>一整批 backlog 只送一個 ACK</b>。', { cite: ['net/ipv4/tcp_input.c', 'READ_ONCE(net->ipv4.sysctl_tcp_backlog_ack_defer)) {'] })
+.p('最後一種值得注意。處理 backlog 時，只要累積超過一個 MSS 沒確認，就可能想馬上送 ACK。<code>__tcp_ack_snd_check()</code> 看到 socket 被持有，且 <code>tcp_backlog_ack_defer</code> 開著（預設開），就只舉 bit。<b>資料依序到達時，一整批 backlog 只送一個 ACK</b>。亂序時的前幾個重複 ACK 不走這個旗標，立刻送。', { cite: ['net/ipv4/tcp_input.c', 'READ_ONCE(net->ipv4.sysctl_tcp_backlog_ack_defer)) {'] })
 .aside('<p>為什麼要 <code>sock_hold()</code>：補做之前 socket 不能消失。<code>tcp_release_cb()</code> 做完各項再 <code>__sock_put()</code>。<code>ACK_DEFERRED</code> 不需要，因為它是持有者自己設、自己做。</p>', { kind: 'deep' })
 .conclude('<b>手法：延後的工作用 bit 記，重複觸發自然合併。</b>',
   { proof: 'GDB 停在帶 <code>ACK_DEFERRED</code> 的 <code>tcp_release_cb</code>：<code>owned=1</code>，呼叫鏈看時序，兩種都量到過：<code>__sk_flush_backlog → tcp_release_cb</code>，或 <code>release_sock → tcp_release_cb_cond → tcp_release_cb</code>。' })
