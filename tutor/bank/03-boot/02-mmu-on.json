@@ -1,0 +1,338 @@
+{
+  "page": "codestory/03-boot/02-mmu-on.html",
+  "title": "打開 MMU，再搬到高位址",
+  "vocab": [
+    "Linux",
+    "kernel",
+    "MMU",
+    "PC",
+    "idmap",
+    "identity map",
+    "page table",
+    "TTBR0",
+    "TTBR1",
+    "TLB",
+    "FDT",
+    "BSS",
+    "W^X",
+    "rodata",
+    "重定位",
+    "contiguous bit",
+    "swapper_pg_dir",
+    "reserved_pg_dir",
+    "init_pg_dir",
+    "init_task",
+    "current",
+    "sp_el0",
+    "VBAR",
+    "fault",
+    "stack",
+    "虛擬位址",
+    "實體位址",
+    "高位址",
+    "低位址"
+  ],
+  "sections": [
+    {
+      "n": 1,
+      "title": "讓打開 MMU 的下一條指令仍然抓得到",
+      "probe": {
+        "id": "s1-probe",
+        "q": "MMU 打開後，每個位址都要查 page table。低位址和 kernel 用的高位址差很遠，你覺得 arm64 查的是同一張表嗎？",
+        "options": [
+          {
+            "text": "同一張，由一個暫存器指著",
+            "level": "partial",
+            "reply": "有些架構是這樣做的，例如 x86。往下看 `__enable_mmu` 設了幾個基底暫存器。"
+          },
+          {
+            "text": "看是 user 還是 kernel 在執行，再選表",
+            "level": "misconception",
+            "reply": "決定查哪張表的不是誰在執行。往下看 TTBR0 和 TTBR1 各管哪一種位址。"
+          },
+          {
+            "text": "不同張，兩邊各由一個暫存器指著",
+            "level": "solid",
+            "reply": "對。往下讀時留意：MMU 剛打開的那一刻，這兩個暫存器各掛著哪一張表？"
+          },
+          {
+            "text": "不確定",
+            "level": "unsure",
+            "reply": "先想一個小問題：user 程式常常更換，kernel 卻一直都在。兩邊的表分開放，會有什麼好處？"
+          }
+        ],
+        "evidence": [
+          "兩個 table 基底暫存器分工：TTBR0 管低位址，TTBR1 管高位址（kernel 的那一半）。"
+        ]
+      },
+      "confirm": [
+        {
+          "id": "s1-c1",
+          "q": "MMU 剛打開，TTBR0 掛著 idmap，TTBR1 掛著 `reserved_pg_dir`。如果這時就跳到 kernel 連結時的高位址，會怎樣？",
+          "options": [
+            {
+              "text": "跳得到，idmap 也會翻譯高位址",
+              "misconception": "以為一張表同時管高低兩半",
+              "why": "idmap 掛在 TTBR0，管的是低位址。高位址查的是另一張表。"
+            },
+            {
+              "text": "會 fault，高位址查的那張表是空的",
+              "correct": true,
+              "why": "高位址由 TTBR1 負責。這時它掛的 `reserved_pg_dir` 沒有任何映射，所以查不到。"
+            },
+            {
+              "text": "跳得到，硬體會自動減掉固定的位移",
+              "misconception": "把虛擬和實體的固定差距當成硬體規則",
+              "why": "這個差距是 page table 填出來的結果。表是空的，就沒有這個對應。"
+            },
+            {
+              "text": "會 fault，因為 MMU 打開後不能再跳轉",
+              "misconception": "以為打開 MMU 會限制跳轉指令",
+              "why": "跳轉指令照樣能用。能不能抓到指令，要看目的位址查不查得到。"
+            }
+          ],
+          "evidence": [
+            "TTBR1_EL1 0x4261f000 reserved_pg_dir：空表，高位址一律 fault",
+            "TTBR0 管低位址，TTBR1 管高位址（kernel 的那一半）。"
+          ]
+        },
+        {
+          "id": "s1-c2",
+          "q": "MMU 剛打開，表裡只有這一節說的 idmap。FDT 在 `0x48200000`，不在 kernel 映像的範圍裡。直接拿這個位址去讀，會怎樣？",
+          "options": [
+            {
+              "text": "讀得到，它本來就是正確的實體位址",
+              "misconception": "以為 MMU 打開後還能直接用實體位址",
+              "why": "MMU 打開後，每個位址都要先查表。數字和實體位址相同，也不能跳過這一步。"
+            },
+            {
+              "text": "讀得到，idmap 蓋住了全部的 RAM",
+              "misconception": "把 idmap 當成整個 RAM 的映射",
+              "why": "這張 idmap 只呼叫兩次 `map_range()`，範圍都在 kernel 映像裡。"
+            },
+            {
+              "text": "會 fault，低位址也是由 TTBR1 負責",
+              "misconception": "把 TTBR0 和 TTBR1 的分工弄反",
+              "why": "低位址由 TTBR0 負責。查的是 idmap，不是 TTBR1 的那張空表。"
+            },
+            {
+              "text": "會 fault，idmap 裡沒有這個位址",
+              "correct": true,
+              "why": "位址落在低位址，要查 idmap。但 idmap 只蓋住 kernel 映像，FDT 不在裡面，所以要先另外加上映射才能讀。"
+            }
+          ],
+          "evidence": [
+            "它只需要蓋住 kernel 映像：從程式段到 init 程式段",
+            "呼叫 map_range() 時，虛擬起點和實體起點填同一個值。"
+          ]
+        }
+      ],
+      "reteach": "想像某天起，每個地址都要先查對照簿才能走。郵差正在路上，不想停下來。所以他先準備一本簿子，把手上的地址都寫成「對到自己」。新規定生效時，他照原來的數字繼續走。比喻到這裡為止：CPU 有兩本簿子，低位址和高位址各查一本。",
+      "deeper": {
+        "q": "建 idmap 時還沒有記憶體配置器。放 page table 的空間從哪裡來？",
+        "a": "從 linker script 事先保留的空間來。它是 kernel 映像的一部分，載入時就在那裡，不需要跟任何人要。"
+      }
+    },
+    {
+      "n": 2,
+      "title": "用 C 建出正式的 kernel 映射，而且不留可寫又可執行的頁",
+      "probe": {
+        "id": "s2-probe",
+        "q": "kernel 映像在連結時就做好了。你覺得開機時，映像裡還有哪些內容可能要改寫？",
+        "options": [
+          {
+            "text": "存著絕對位址的欄位",
+            "level": "solid",
+            "reply": "對。往下讀時留意：改寫這些欄位時需要哪一種權限，改完又希望是哪一種？"
+          },
+          {
+            "text": "不用改，連結完內容就固定了",
+            "level": "misconception",
+            "reply": "如果 kernel 每次都放在連結時的位址，這樣想很合理。往下看：位址有變動時，哪些內容會跟著不對？"
+          },
+          {
+            "text": "每一條指令，都要重算位址",
+            "level": "partial",
+            "reply": "和位址有關，這個方向對了。但很多指令用目前的 PC 加偏移算位址，搬了家也成立。往下看是哪一種欄位要改。"
+          },
+          {
+            "text": "不確定",
+            "level": "unsure",
+            "reply": "先想一個小問題：如果欄位裡直接寫著「某某東西在幾號位址」，整份映像換了位置，這個數字還對嗎？"
+          }
+        ],
+        "evidence": [
+          "裡面有些 8 位元組的欄位存著絕對位址。這些欄位可能要改寫（重定位）"
+        ]
+      },
+      "confirm": [
+        {
+          "id": "s2-c1",
+          "q": "B1 會做兩輪映射。第一輪裡，正式映射的程式段可寫、不可執行。CPU 這時正在執行 kernel 的程式，為什麼不會 fault？",
+          "options": [
+            {
+              "text": "指令早就在 I-cache，不用再查權限",
+              "misconception": "以為 cache 裡的指令不受權限限制",
+              "why": "不能靠這個。指令在不在 I-cache，都不能拿來繞過頁的執行權限。"
+            },
+            {
+              "text": "「不可執行」只限制 user，不限制 kernel",
+              "misconception": "以為頁的權限只對 user 有效",
+              "why": "這裡的限制對 kernel 也有效，所以第二輪才要把程式段換成可執行。"
+            },
+            {
+              "text": "CPU 走的是 idmap，那份映射可以執行",
+              "correct": true,
+              "why": "同一塊 RAM 有兩份映射。PC 還在低位址，查的是 idmap 的權限，不是正式映射的權限。"
+            },
+            {
+              "text": "執行權限要等換上最後的根表才檢查",
+              "misconception": "以為要到開機後段才開始檢查權限",
+              "why": "MMU 打開之後，每次查表都會檢查權限，和掛的是哪一張根表無關。"
+            }
+          ],
+          "evidence": [
+            "只畫高位址的正式映射；這段時間 CPU 經 idmap 執行。"
+          ]
+        },
+        {
+          "id": "s2-c2",
+          "q": "B1 還在第一輪映射。重定位要改寫程式段裡的一個欄位。這塊 RAM 有 idmap 的低位址，也有正式映射的高位址。該往哪裡寫？",
+          "options": [
+            {
+              "text": "低位址，CPU 現在就是從那裡執行的",
+              "misconception": "以為能執行的位址就能寫",
+              "why": "idmap 的程式段是唯讀可執行。能從那裡抓指令，不代表能往那裡寫。"
+            },
+            {
+              "text": "高位址，那份映射這時候可以寫",
+              "correct": true,
+              "why": "權限跟著映射走，不跟著 RAM 走。第一輪的正式映射用的是資料的權限，所以從高位址寫得進去。"
+            },
+            {
+              "text": "兩個都行，反正是同一塊 RAM",
+              "misconception": "以為權限是記在實體記憶體上",
+              "why": "權限記在 page table 的項目裡。同一塊 RAM 從不同位址進去，權限可以不同。"
+            },
+            {
+              "text": "兩個都不行，要等第二輪映射之後",
+              "misconception": "把第二輪當成可寫的階段",
+              "why": "第二輪把程式段換成唯讀可執行。到那時正式映射就不能寫了。"
+            }
+          ],
+          "evidence": [
+            "程式段、可寫（不可執行）、可寫（不可執行）、沒有（映射）、唯讀（可執行）",
+            "prot = twopass ? data_prot : text_prot;",
+            "重定位落在可寫的階段"
+          ]
+        }
+      ],
+      "reteach": "想像同一個房間有兩扇門，每扇門貼著自己的規定。規定貼在門上，不在房間裡。所以談「能不能做」時，要先說走的是哪扇門。page table 的映射就是門，RAM 是房間。比喻到這裡為止：kernel 還可以隨時拆掉一扇門，再換上規定不同的新門。",
+      "deeper": {
+        "q": "換權限之前，為什麼要先拆掉程式段的映射，並清掉 TLB？",
+        "a": "新的映射用 contiguous bit，把多個相鄰項目合併成一個 TLB 項目。直接覆蓋舊的，TLB 裡可能同時留著新舊兩種版本，造成衝突。所以先拆掉、清乾淨，再裝新的。"
+      }
+    },
+    {
+      "n": 3,
+      "title": "跳到高位址，換上第一個 task 的 stack",
+      "probe": {
+        "id": "s3-probe",
+        "q": "每個 task 都要有一個 `task_struct`。開機時的第一個 task，你覺得它的 `task_struct` 從哪裡來？",
+        "options": [
+          {
+            "text": "開機時呼叫配置函式，配一個出來",
+            "level": "misconception",
+            "reply": "這時配置器還沒建好，呼叫了也拿不到記憶體。往下看 `init_cpu_task` 用的是哪一個物件。"
+          },
+          {
+            "text": "先空著，等配置器好了再補上",
+            "level": "partial",
+            "reply": "確實有很多東西要等配置器。但往下讀時想一下：在那之前，程式要問「目前是誰」時該怎麼辦？"
+          },
+          {
+            "text": "編譯時就宣告好，放在映像裡",
+            "level": "solid",
+            "reply": "對。往下讀時留意：它的位址放進哪個暫存器，讓 kernel 隨時找得到「目前的 task」？"
+          },
+          {
+            "text": "不確定",
+            "level": "unsure",
+            "reply": "先想一個小問題：不能動態配置的時候，C 程式還能用什麼方式得到一個結構？"
+          }
+        ],
+        "evidence": [
+          "init_task 是編譯時就做好的 task_struct，不用配置。"
+        ]
+      },
+      "confirm": [
+        {
+          "id": "s3-c1",
+          "q": "`br x8` 會讓 PC 跳到高位址。要讓跳過去的第一條指令抓得到，哪件事必須在跳之前完成？",
+          "options": [
+            {
+              "text": "把 kernel 映像複製到高位址的 RAM",
+              "misconception": "把高位址當成另一塊實體記憶體",
+              "why": "高位址是虛擬位址。兩邊通到的是同一份映像，不需要複製。"
+            },
+            {
+              "text": "先關掉 MMU，等跳過去之後再打開",
+              "misconception": "以為換位址的時候 MMU 要關著",
+              "why": "高位址只有在 MMU 打開時才有意義。關掉之後，這個數字就對不到映像了。"
+            },
+            {
+              "text": "把 `sp_el0` 指到 `init_task`",
+              "misconception": "以為要先有 current 才能跳轉",
+              "why": "這是跳過去之後，由 `init_cpu_task` 做的。抓指令用不到 current。"
+            },
+            {
+              "text": "讓 TTBR1 掛上通到映像的正式映射",
+              "correct": true,
+              "why": "PC 一到高位址，就改查 TTBR1 的表。這張表要先通到映像，下一條指令才抓得到。"
+            }
+          ],
+          "evidence": [
+            "現在兩邊都通到同一份映像。PC 還在低位址。",
+            "x8 是連結時的高位址。一跳，PC 就到高位址，改查 TTBR1 的表。"
+          ]
+        },
+        {
+          "id": "s3-c2",
+          "q": "有人把「TTBR0 換成空表並清掉 TLB」提前，放到 `br x8` 的前面。這時 TTBR1 已經掛好正式映射。會怎樣？",
+          "options": [
+            {
+              "text": "PC 還在低位址，接著抓指令就會 fault",
+              "correct": true,
+              "why": "跳轉之前，PC 靠 TTBR0 的 idmap 抓指令。先拆掉它，連 `br x8` 這一條都可能抓不到。"
+            },
+            {
+              "text": "沒有影響，正式映射已經通到映像了",
+              "misconception": "以為有一邊通到映像，兩邊就都能用",
+              "why": "正式映射只管高位址。要先看這時候 PC 在哪一半。"
+            },
+            {
+              "text": "跳得過去，但是到了高位址才會 fault",
+              "misconception": "以為拆掉 idmap 會影響高位址",
+              "why": "高位址查的是 TTBR1，這張表沒有被動到。出錯的時間點不在這裡。"
+            },
+            {
+              "text": "沒有影響，`br x8` 用的是實體位址",
+              "misconception": "以為跳轉指令不經過 MMU",
+              "why": "`x8` 裡是連結時的虛擬位址。而且這條指令本身，也要先查表才抓得到。"
+            }
+          ],
+          "evidence": [
+            "現在兩邊都通到同一份映像。PC 還在低位址。",
+            "PC 每一刻都有路通到 RAM。",
+            "PC 已經不靠 idmap。setup_arch() 把 TTBR0 換成空表。"
+          ]
+        }
+      ],
+      "reteach": "想像從一條船換到另一條船。新船要先靠過來、綁好，踏過去的那隻腳才有地方站。`br x8` 就是跨過去的那一步，TTBR1 的正式映射就是綁好的新船。比喻到這裡為止：這兩條「船」載的是同一份 kernel 映像，不是兩份。",
+      "deeper": {
+        "q": "為什麼 `start_kernel()` 的第一行就能用 current？",
+        "a": "因為 `init_task` 是編譯時就做好的 `task_struct`，不用配置。進 `start_kernel()` 之前，`init_cpu_task` 已經把它的位址放進 `sp_el0`，arm64 的 kernel 就從這裡讀 current。"
+      }
+    }
+  ]
+}

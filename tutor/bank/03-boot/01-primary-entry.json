@@ -1,0 +1,440 @@
+{
+  "page": "codestory/03-boot/01-primary-entry.html",
+  "title": "接手一顆什麼都沒開的 CPU",
+  "vocab": [
+    "Linux",
+    "kernel",
+    "bootloader",
+    "arm64",
+    "Image",
+    "header",
+    "device tree",
+    "FDT",
+    "MMU",
+    "cache",
+    "PoC",
+    "EL1",
+    "EL2",
+    "CurrentEL",
+    "eret",
+    "hyp stub",
+    "VHE",
+    "KVM",
+    "boot_args",
+    "primary_entry",
+    "init_kernel_el",
+    "__cpu_setup",
+    "callee-saved",
+    "page table",
+    "idmap",
+    "MAIR",
+    "TCR",
+    "SCTLR",
+    "暫存器",
+    "特權層級",
+    "交棒"
+  ],
+  "sections": [
+    {
+      "n": 1,
+      "title": "讓任何 bootloader 不懂 kernel 也能跳進來",
+      "probe": {
+        "id": "s1-probe",
+        "q": "要寫一份約定，讓同一個 bootloader 能啟動以後每一版 kernel。下面哪一項，你覺得不該寫死在約定裡？",
+        "options": [
+          {
+            "text": "交棒時 MMU 該開著還是關著",
+            "level": "misconception",
+            "reply": "如果這一項沒講好，kernel 的第一段程式就不知道自己在什麼環境裡跑。往下看約定列了哪些條件。"
+          },
+          {
+            "text": "硬體描述的位址，放在哪個暫存器",
+            "level": "partial",
+            "reply": "挑哪個暫存器確實可以商量，但挑好就要固定，不然 kernel 不知道去哪裡拿。往下看約定選了哪一個。"
+          },
+          {
+            "text": "kernel 進入函式，在映像裡的位置",
+            "level": "solid",
+            "reply": "對，這個位置每次建置都可能不同。往下讀時留意：不寫死它，bootloader 又該跳到哪裡？"
+          },
+          {
+            "text": "不確定",
+            "level": "unsure",
+            "reply": "沒關係。先想一個小問題：這三項裡，哪一項會因為 kernel 改了程式碼就跟著變？"
+          }
+        ],
+        "evidence": [
+          "進入 kernel 時，主要條件是：MMU 關閉",
+          "code1 u32 b primary_entry：真正的進入點"
+        ]
+      },
+      "confirm": [
+        {
+          "id": "s1-c1",
+          "q": "新版 kernel 把 `primary_entry` 搬到映像裡別的位置。bootloader 一行都沒改，也不走 EFI。為什麼它還是進得去？",
+          "options": [
+            {
+              "text": "它從 `text_offset` 讀出進入點的位址",
+              "misconception": "把 header 裡的載入位移當成進入點位址",
+              "why": "`text_offset` 說的是映像該放在 RAM 的哪裡，這裡的值是 0。它沒有記進入點。"
+            },
+            {
+              "text": "它跳到映像開頭，那裡的指令會再跳過去",
+              "correct": true,
+              "why": "映像開頭的第二個字就是跳到 `primary_entry` 的指令。每次建置 kernel 都會填好跳去哪裡，bootloader 只要認得開頭。"
+            },
+            {
+              "text": "它用 `magic` 的值，算出進入點的位址",
+              "misconception": "把確認身分的標記當成位址資訊",
+              "why": "`magic` 是固定的值，用來確認這是 arm64 Image。它不隨進入點的位置改變。"
+            },
+            {
+              "text": "它查 device tree，找到進入點的位址",
+              "misconception": "以為 device tree 會描述 kernel 映像的內部",
+              "why": "device tree 描述的是硬體，是交給 kernel 讀的。裡面沒有 `primary_entry` 的位置。"
+            }
+          ],
+          "evidence": [
+            "code1 u32 b primary_entry：真正的進入點",
+            "前兩個字是指令，後面是 bootloader 要讀的欄位。"
+          ]
+        },
+        {
+          "id": "s1-c2",
+          "q": "新版 kernel 的 BSS 變大很多，但 BSS 不占映像檔的空間，所以檔案大小沒變。bootloader 沒有改，它怎麼知道要空出更多記憶體？",
+          "options": [
+            {
+              "text": "看映像檔的大小，再照比例多留一些",
+              "misconception": "以為檔案大小就能代表執行時要用的記憶體",
+              "why": "BSS 不在檔案裡，檔案大小看不出它變大了。照比例猜可能留得不夠。"
+            },
+            {
+              "text": "讀 device tree 裡記憶體的那一段",
+              "misconception": "把硬體有多少 RAM 當成 kernel 需要多少 RAM",
+              "why": "那一段描述機器有哪些 RAM，和這一版 kernel 要用多少無關。"
+            },
+            {
+              "text": "不必知道，kernel 進來後會自己搬開",
+              "misconception": "以為空間不夠時 kernel 會自己處理",
+              "why": "約定要求 bootloader 先把空間留好。沒留好時，清 BSS 就可能蓋掉放在後面的資料，例如 FDT。"
+            },
+            {
+              "text": "讀映像開頭的 `image_size` 欄位",
+              "correct": true,
+              "why": "`image_size` 把 BSS 也算進去。kernel 內部變了，就更新固定位置上的欄位，bootloader 照舊去讀就好。"
+            }
+          ],
+          "evidence": [
+            "image_size u64 包含 BSS 的大小，bootloader 要空出這麼多"
+          ]
+        }
+      ],
+      "reteach": "想像貨運的託運單。不管箱子裡裝什麼，單子的格式都一樣。司機只看單子上固定的幾格，不用打開箱子。kernel 映像開頭的 header 就是這張單子。比喻到這裡為止：託運單只給人看，header 的前兩個字卻會被 CPU 當成指令執行。",
+      "deeper": {
+        "q": "header 的第一條指令，為什麼要做成「看起來像 nop」？",
+        "a": "它的位元組剛好是 \"MZ\"，EFI 靠這個認出映像。不走 EFI 時，CPU 會直接執行到它，所以它不能有實際的影響。下一條指令才跳到 `primary_entry`。"
+      }
+    },
+    {
+      "n": 2,
+      "title": "趁交棒狀態還在，先把它記下來",
+      "probe": {
+        "id": "s2-probe",
+        "q": "約定要求交棒時 MMU 是關的。假設 bootloader 沒守約定，kernel 一進來就發現 MMU 開著。你覺得它會怎麼辦？",
+        "options": [
+          {
+            "text": "馬上停止開機，因為環境不對",
+            "level": "partial",
+            "reply": "重視這件事是對的。往下看程式：查到 MMU 開著時，它是停下來，還是跳到別的地方繼續？"
+          },
+          {
+            "text": "繼續開機，後面依這個狀態換做法",
+            "level": "solid",
+            "reply": "對。往下讀時留意：狀態記在哪個暫存器？第一個用到它的地方在哪裡？"
+          },
+          {
+            "text": "不管它，照原本的步驟一步步做",
+            "level": "misconception",
+            "reply": "有些步驟只適合 MMU 關著的情況。往下看 `preserve_boot_args`，哪一行會看這個狀態？"
+          },
+          {
+            "text": "不確定",
+            "level": "unsure",
+            "reply": "先想一個小問題：對方交來的東西和說好的不一樣，但還能用。你會怎麼處理？"
+          }
+        ],
+        "evidence": [
+          "kernel 要先知道，才能決定怎麼清 cache。",
+          "cbnz    x19, 0f                // skip cache invalidation if MMU is on"
+        ]
+      },
+      "confirm": [
+        {
+          "id": "s2-c1",
+          "q": "進來時 MMU 和 cache 都關著。`preserve_boot_args` 把 x0 到 x3 寫進 `boot_args`，接著把那一段 cache 作廢。為什麼要作廢？",
+          "options": [
+            {
+              "text": "剛寫的值還在 cache，要推進 RAM 才算數",
+              "misconception": "以為寫入都會先停在 cache",
+              "why": "MMU 關著時，寫入繞過 cache。新值已經在 RAM 裡，沒有東西要推。"
+            },
+            {
+              "text": "要騰出 cache 的空間，留給 page table",
+              "misconception": "把作廢 cache 當成在清空間",
+              "why": "這裡只處理 `boot_args` 那 32 位元組。目的和空間大小無關。"
+            },
+            {
+              "text": "要擋住其他 CPU，免得它們同時改寫",
+              "misconception": "把 cache 操作當成一種鎖",
+              "why": "其他 CPU 這時還沒啟動。作廢 cache 也沒有互斥的效果。"
+            },
+            {
+              "text": "cache 裡可能有舊內容，之後會先讀到它",
+              "correct": true,
+              "why": "寫入直接進了 RAM，cache 不知道內容變了。之後打開 cache，就可能讀到以前留下的舊值，所以要先作廢。"
+            }
+          ],
+          "evidence": [
+            "MMU 關著時寫入繞過 cache，所以寫完要把對應的 cache line 作廢，免得之後開了 cache 讀到舊內容。"
+          ]
+        },
+        {
+          "id": "s2-c2",
+          "q": "換一種情況：bootloader 沒守約定，進來時 MMU 和 cache 都開著。這時寫完 `boot_args`，程式會跳過作廢。照做作廢會有什麼風險？",
+          "options": [
+            {
+              "text": "沒有風險，跳過它只是為了省時間",
+              "misconception": "以為作廢 cache 在任何情況都無害",
+              "why": "要看新值寫到了哪裡。cache 開著時，寫入的路線和 MMU 關著時不同。"
+            },
+            {
+              "text": "新值可能只在 cache 裡，作廢會把它弄丟",
+              "correct": true,
+              "why": "cache 開著時，寫入會先進 cache，RAM 可能還是舊的。這時作廢那一段，就可能丟掉剛寫好的新值。"
+            },
+            {
+              "text": "作廢會連帶關掉 MMU，下一行就 fault",
+              "misconception": "把 cache 的操作和 MMU 的開關混在一起",
+              "why": "作廢只處理 cache 裡的內容，不會改 MMU 的開關。"
+            },
+            {
+              "text": "作廢會清掉 `x21`，FDT 位址就不見了",
+              "misconception": "以為暫存器的內容也放在 cache 裡",
+              "why": "`x21` 是 CPU 的暫存器，不在 cache 裡，作廢碰不到它。"
+            }
+          ],
+          "evidence": [
+            "cbnz    x19, 0f                // skip cache invalidation if MMU is on",
+            "MMU 關著時寫入繞過 cache"
+          ]
+        }
+      ],
+      "reteach": "把 RAM 想成檔案櫃裡的正本，cache 想成桌上的影本。有人繞過桌子，直接改了櫃子裡的正本。桌上的影本就過時了，所以要先丟掉，下次才會去拿新的。比喻到這裡為止：真的 cache 什麼時候留下影本，由硬體決定，程式看不到。",
+      "deeper": {
+        "q": "FDT 的位址之後怎麼交給 C 程式？",
+        "a": "`x21` 一路帶著它，到 `__primary_switched` 才存進變數 `__fdt_pointer`。之後 C 程式從這個變數讀。`x21` 是 callee-saved，中間呼叫的函式要保持它不變。"
+      }
+    },
+    {
+      "n": 3,
+      "title": "讓 CPU 停在 kernel 指定的特權層級",
+      "probe": {
+        "id": "s3-probe",
+        "q": "程式現在跑在 EL2，想換到權限比較低的 EL1 繼續執行。你覺得在 arm64 上要怎麼換過去？",
+        "options": [
+          {
+            "text": "直接改寫記錄目前層級的暫存器",
+            "level": "misconception",
+            "reply": "那個暫存器叫 `CurrentEL`，只能讀，不能寫。往下看程式讀了它之後做什麼。"
+          },
+          {
+            "text": "先填好要回去的狀態和位址，再做例外返回",
+            "level": "solid",
+            "reply": "對。往下讀時留意：狀態和位址各寫進哪個暫存器？本來就在 EL1 時，做法一樣嗎？"
+          },
+          {
+            "text": "故意觸發一次例外，讓 CPU 跳過去",
+            "level": "partial",
+            "reply": "和例外有關，這個方向對了。但觸發例外不會讓權限變低。往下看兩條路的最後一條指令。"
+          },
+          {
+            "text": "不確定",
+            "level": "unsure",
+            "reply": "先想一個小問題：system call 做完以後，CPU 是怎麼回到權限比較低的 user 程式？"
+          }
+        ],
+        "evidence": [
+          "兩路的結尾一樣：把目標狀態寫進 spsr、返回位址寫進 elr，然後 eret（從例外返回）。",
+          "這是 arm64 上「降到 EL1」的方法。"
+        ]
+      },
+      "confirm": [
+        {
+          "id": "s3-c1",
+          "q": "CPU 從 EL2 交棒，`init_kernel_el` 把它降到 EL1。之後 kernel 還想回到 EL2，靠的是什麼？",
+          "options": [
+            {
+              "text": "降下去之前，裝在 `vbar_el2` 的 hyp stub",
+              "correct": true,
+              "why": "還在 EL2 時，kernel 先把 `vbar_el2` 指到自己的 hyp stub。之後從 EL1 提出要求，就由這段程式在 EL2 接手。"
+            },
+            {
+              "text": "bootloader 留在 EL2，等著接要求的程式",
+              "misconception": "以為 bootloader 交棒後還繼續服務 kernel",
+              "why": "這一節的約定沒有要求 bootloader 留下程式。kernel 裝的是自己的 stub。"
+            },
+            {
+              "text": "先存進 `spsr_el2`，之後再載回的狀態",
+              "misconception": "把 `spsr_el2` 當成 EL2 狀態的備份",
+              "why": "`spsr_el2` 填的是降下去之後要用的 EL1 狀態，不是回 EL2 的路。"
+            },
+            {
+              "text": "寫進 `elr_el2` 的位址，之後再跳回去",
+              "misconception": "把降級用的返回位址當成回 EL2 的入口",
+              "why": "`elr_el2` 填的是呼叫者的位址。降到 EL1 之後，CPU 就從那裡繼續執行。"
+            }
+          ],
+          "evidence": [
+            "注意 EL2 那一路沒有放棄 EL2。它在 vbar_el2 裝一個很小的 hyp stub。",
+            "kernel 用這個 stub 回到 EL2"
+          ]
+        },
+        {
+          "id": "s3-c2",
+          "q": "另一台機器的 bootloader 從 EL1 交棒，也沒有其他程式在 EL2 幫忙。之後這個 kernel 想用 EL2，做得到嗎？",
+          "options": [
+            {
+              "text": "能，兩條路結尾一樣，stub 也都裝好了",
+              "misconception": "以為兩條路做的事完全相同",
+              "why": "結尾一樣的是寫 spsr、寫 elr 和 eret。裝 stub 的程式只在 `init_el2` 那一路。"
+            },
+            {
+              "text": "能，把 `elr_el1` 改成 EL2 程式的位址就行",
+              "misconception": "以為返回位址會決定特權層級",
+              "why": "elr 只決定回到哪個位址執行。從 EL1 做 eret，也到不了更高的層級。"
+            },
+            {
+              "text": "不能，它進來時不在 EL2，沒機會裝 stub",
+              "correct": true,
+              "why": "`vbar_el2` 要在 EL2 才能設。這台機器走 `init_el1` 那一路，沒有碰過 EL2，所以沒有自己的 stub 可以接手。"
+            },
+            {
+              "text": "不能，`sctlr_el1` 的設定把 EL2 關掉了",
+              "misconception": "把 EL1 的系統設定當成 EL2 的開關",
+              "why": "這裡寫 `sctlr_el1`，是把 EL1 設成 MMU 關閉的已知狀態。它不管 EL2。"
+            }
+          ],
+          "evidence": [
+            "它在 vbar_el2 裝一個很小的 hyp stub。",
+            "b.eq    init_el2",
+            "msr    vbar_el2, x0"
+          ]
+        }
+      ],
+      "reteach": "想像管理員從頂樓機房開始上班，但辦公桌在一樓。下樓之前，他先在機房留一位值班的人，並接好內線。之後要動機房的設備，打內線就行。比喻到這裡為止：真的 hyp stub 很小，只處理少數幾種要求。",
+      "deeper": {
+        "q": "每顆 CPU 開機時都記下自己的 boot mode。kernel 拿這些紀錄來發現什麼？",
+        "a": "發現有些 CPU 從 EL2 進來，有些從 EL1 進來。這代表韌體有問題。kernel 比對 `__boot_cpu_mode[]` 的兩格是否一致，就看得出來。"
+      }
+    },
+    {
+      "n": 4,
+      "title": "在開 MMU 之前把需要的東西備齊",
+      "probe": {
+        "id": "s4-probe",
+        "q": "假設 page table 已經建好，放在 RAM 裡。你覺得 CPU 查表之前，怎麼知道一頁多大、位址有幾位？",
+        "options": [
+          {
+            "text": "看 page table 的內容，就能推出來",
+            "level": "misconception",
+            "reply": "表裡只是一格一格的數值。不先知道一頁多大，就不知道該用位址的哪幾位去查。往下看誰來告訴 CPU。"
+          },
+          {
+            "text": "一頁固定是 4 KiB，不必另外說",
+            "level": "partial",
+            "reply": "4 KiB 確實很常見，但 arm64 還有 16 KiB 和 64 KiB。往下看 kernel 把選好的大小寫在哪裡。"
+          },
+          {
+            "text": "由 kernel 事先寫進系統暫存器",
+            "level": "solid",
+            "reply": "對。往下讀時留意：`__cpu_setup` 寫了哪兩個系統暫存器，各管什麼？"
+          },
+          {
+            "text": "不確定",
+            "level": "unsure",
+            "reply": "先想一個小問題：同一個位址，用 4 KiB 和 64 KiB 的規則去查，會查到同一格嗎？往下看這個規則由誰設定。"
+          }
+        ],
+        "evidence": [
+          "TCR_EL1 定義位址寬度和 page 大小。",
+          "msr    tcr_el1, tcr"
+        ]
+      },
+      "confirm": [
+        {
+          "id": "s4-c1",
+          "q": "`__cpu_setup` 執行完，剛返回到 `primary_entry`。這時 MMU 是什麼狀態？",
+          "options": [
+            {
+              "text": "還關著，要寫的值放在 `x0` 交回來",
+              "correct": true,
+              "why": "這個函式只做準備。它算好 `SCTLR_EL1` 該有的值，用 `x0` 交給後面的程式去寫。"
+            },
+            {
+              "text": "已經打開，接下來只剩跳到高位址",
+              "misconception": "把「設定 CPU」當成「打開 MMU」",
+              "why": "實測停在後面的 `__primary_switch` 時，`SCTLR_EL1` 的 M bit 仍是 0。"
+            },
+            {
+              "text": "還關著，要等 page table 建好才打開",
+              "misconception": "以為 page table 在 `__cpu_setup` 之後才建",
+              "why": "早期的 page table 更早就建好了。進入點的後半段第一件事就是建它。"
+            },
+            {
+              "text": "已經打開，但是 page table 還是空的",
+              "misconception": "以為可以先打開 MMU，再慢慢填表",
+              "why": "早期的 page table 已經填好，MMU 也還沒打開。兩件事都和這個選項相反。"
+            }
+          ],
+          "evidence": [
+            "它不打開 MMU。它把「打開時 SCTLR_EL1 該有的值」放在 x0 交回來。"
+          ]
+        },
+        {
+          "id": "s4-c2",
+          "q": "有人把順序倒過來：先打開 MMU，過幾行才寫 `MAIR_EL1` 和 `TCR_EL1`。假設這兩個暫存器原本的值不能用，最早會在哪裡出錯？",
+          "options": [
+            {
+              "text": "第一次讀寫裝置的暫存器時",
+              "misconception": "以為記憶體屬性只影響裝置的存取",
+              "why": "一般記憶體也要查表，也要用到屬性和位址寬度。不必等到存取裝置。"
+            },
+            {
+              "text": "跳到 kernel 的高位址時",
+              "misconception": "以為低位址不經過 MMU",
+              "why": "MMU 打開後，低位址也要查表。問題在跳過去之前就會發生。"
+            },
+            {
+              "text": "不會出錯，過幾行就補上了",
+              "misconception": "以為設定可以在打開之後再補",
+              "why": "補設定的那幾行也是指令，CPU 要先抓得到它們才能執行。"
+            },
+            {
+              "text": "打開後，抓下一條指令時",
+              "correct": true,
+              "why": "抓指令也要查表。位址寬度和屬性還不能用，CPU 可能連補設定的那幾行都抓不到，就先 fault 了。"
+            }
+          ],
+          "evidence": [
+            "MMU 一打開，每一次抓指令都要查 page table。表不存在、屬性沒定義、或位址寬度設錯，CPU 會立刻 fault"
+          ]
+        }
+      ],
+      "reteach": "想像舞台換場。燈光、布景和演員先各就各位，最後才拉開幕。準備可以分很多步，拉幕本身只是一個動作。`__cpu_setup` 負責準備，它不碰拉幕的繩子。比喻到這裡為止：舞台出錯還能喊停，這時的 kernel 連印錯誤的管道都沒有。",
+      "deeper": {
+        "q": "開 MMU 之前，為什麼不能用 `ldr x8, =symbol` 拿到的位址去讀寫記憶體？",
+        "a": "它拿到的是連結時的虛擬位址。MMU 還關著，CPU 會把這個數字當成實體位址，就存取到錯的地方。這時要用 `adrp` 或 `adr_l`，它們從目前的 PC 算出位址。"
+      }
+    }
+  ]
+}

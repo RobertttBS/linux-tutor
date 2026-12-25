@@ -1,0 +1,341 @@
+{
+  "page": "codestory/03-boot/04-many-threads.html",
+  "title": "從一條執行流變成很多條",
+  "vocab": [
+    "Linux",
+    "kernel",
+    "rest_init",
+    "PID 0",
+    "PID 1",
+    "PID 2",
+    "kernel_init",
+    "kthreadd",
+    "kernel_clone",
+    "kernel_thread",
+    "completion",
+    "complete",
+    "wait_for_completion",
+    "PF_KTHREAD",
+    "idle",
+    "cpu_startup_entry",
+    "init_task",
+    "__init",
+    "free_initmem",
+    "modpost",
+    "section mismatch",
+    "smp_init",
+    "fork_idle",
+    "PSCI",
+    "secondary_entry",
+    "secondary_data",
+    "swapper_pg_dir",
+    "MMU",
+    "stack",
+    "搶佔",
+    "排程器",
+    "韌體"
+  ],
+  "sections": [
+    {
+      "n": 1,
+      "title": "讓 PID 1 和 kernel thread 的母體出生",
+      "probe": {
+        "id": "s1-probe",
+        "q": "系統只有一顆 CPU 在跑。`kernel_clone()` 剛建好一個新的 task，並且返回了。你覺得新 task 已經執行過了嗎？",
+        "options": [
+          {
+            "text": "執行過了，它跑完第一行才會返回",
+            "level": "misconception",
+            "reply": "建立和執行是兩件事。往下看圖，兩個新 task 剛建好時在做什麼？"
+          },
+          {
+            "text": "不一定，要等排程器選到它才會跑",
+            "level": "solid",
+            "reply": "對。往下看圖時找一下：PID 0 做了哪個動作，新 task 才輪得到？"
+          },
+          {
+            "text": "還沒有，要等呼叫的人結束才會跑",
+            "level": "partial",
+            "reply": "「還沒有執行」有可能，但不必等到結束。往下看圖，PID 0 做了哪個動作之後，新 task 才開始跑？"
+          },
+          {
+            "text": "不確定",
+            "level": "unsure",
+            "reply": "先想一個小問題：只有一顆 CPU，現在正在執行呼叫 `kernel_clone()` 的人。新 task 要怎麼拿到 CPU？"
+          }
+        ],
+        "evidence": [
+          "新 task 建好不等於開始跑。"
+        ]
+      },
+      "confirm": [
+        {
+          "id": "s1-c1",
+          "q": "照現在的程式，PID 1 開始執行，走到 `wait_for_completion(&kthreadd_done)`。它會在這裡睡著嗎？",
+          "options": [
+            {
+              "text": "會，要等 kthreadd 先執行過一輪",
+              "misconception": "把「建好」和「執行過」當成同一件事",
+              "why": "`complete()` 在 kthreadd 建好之後就由 PID 0 呼叫，不等 kthreadd 開始執行。"
+            },
+            {
+              "text": "會，要等 PID 0 進到 idle 迴圈",
+              "misconception": "以為 `complete()` 是在 idle 迴圈裡呼叫的",
+              "why": "`complete()` 在 `rest_init()` 裡，排在 idle 迴圈的前面。"
+            },
+            {
+              "text": "不會，PID 1 這時還不能睡眠",
+              "misconception": "以為 PID 1 也受 `start_kernel()` 的限制",
+              "why": "PID 1 是一般的 task，有別的 task 可以換上來，所以能睡。這裡不睡有別的原因。"
+            },
+            {
+              "text": "不會，PID 0 讓出 CPU 前就完成了",
+              "correct": true,
+              "why": "PID 0 關著搶佔，其他 CPU 也還沒啟動。它先呼叫 `complete()`，才讓出 CPU，所以 PID 1 走到這裡時已經完成。"
+            }
+          ],
+          "evidence": [
+            "這時 completion 已經完成，所以它不會真的睡著。",
+            "complete() 之前 kernel_init 還不會開始跑。"
+          ]
+        },
+        {
+          "id": "s1-c2",
+          "q": "假設有人改了程式，讓 PID 0 建完 PID 1 就先讓出 CPU，這時 kthreadd 還沒建。PID 1 走到 `wait_for_completion(&kthreadd_done)` 會怎樣？",
+          "options": [
+            {
+              "text": "睡著，等 PID 0 呼叫 `complete()` 再繼續",
+              "correct": true,
+              "why": "時機變了，保證還在。PID 1 會停在這一行，直到 kthreadd 建好，不會提早用到它。"
+            },
+            {
+              "text": "直接通過，之後用到空的 `kthreadd_task`",
+              "misconception": "以為 completion 只是註解，不會真的擋人",
+              "why": "completion 還沒完成時，等待的 task 就會停下來。這正是寫這一行的用處。"
+            },
+            {
+              "text": "PID 1 發現沒有 kthreadd，就自己建一個",
+              "misconception": "以為等待的人會動手補上缺少的東西",
+              "why": "`wait_for_completion()` 只負責等。kthreadd 由 PID 0 在 `rest_init()` 裡建立。"
+            },
+            {
+              "text": "當機，因為 PID 1 比 kthreadd 先執行",
+              "misconception": "以為執行順序一變，程式就會壞",
+              "why": "PID 1 先跑沒有關係。兩邊的先後由 completion 控制，不靠誰先被排到。"
+            }
+          ],
+          "evidence": [
+            "這一行把「kthreadd 要先建好」寫成保證，不必依賴排程的時機。",
+            "complete(&kthreadd_done);"
+          ]
+        }
+      ],
+      "reteach": "想像兩個人約好：鑰匙放好的人，要在門上掛一塊綠牌。拿鑰匙的人到了門口，先看綠牌。照平常的安排，他到的時候牌子已經掛好了，看一眼就進去。比喻到這裡為止：綠牌掛上去誰都看得到，一次 `complete()` 卻只讓一個等待的人通過。",
+      "deeper": {
+        "q": "PID 1 和 kthreadd 都在 kernel 裡出生。為什麼只有 PID 1 之後能變成 user process？",
+        "a": "建 PID 1 時沒有設 `.kthread`，所以它沒有 `PF_KTHREAD`，之後才能 exec 成 user process。`kernel_thread()` 會設 `.kthread = 1`，所以 kthreadd 有這個旗標。"
+      }
+    },
+    {
+      "n": 2,
+      "title": "讓開機的那條執行流退位成 idle",
+      "probe": {
+        "id": "s2-probe",
+        "q": "有些 kernel 函式只在開機時執行一次。開機完成之後，你覺得它們占的記憶體會怎麼處理？",
+        "options": [
+          {
+            "text": "一直留著，程式碼不能從記憶體移除",
+            "level": "misconception",
+            "reply": "kernel 有專門的做法處理這種函式。往下讀時留意 `__init` 這個標記。"
+          },
+          {
+            "text": "收回來，交給記憶體配置器再利用",
+            "level": "solid",
+            "reply": "對。往下看表格時想一下：哪些函式不能放進這一類？"
+          },
+          {
+            "text": "先寫到磁碟，要用時再讀回來",
+            "level": "partial",
+            "reply": "「不用一直占著」的想法是對的。但這些函式以後不會再執行，不需要留一份。"
+          },
+          {
+            "text": "不確定",
+            "level": "unsure",
+            "reply": "先想一個小問題：一段程式確定不會再執行，留在記憶體裡還有用處嗎？"
+          }
+        ],
+        "evidence": [
+          "start_kernel 是 __init，開機完會釋放。"
+        ]
+      },
+      "confirm": [
+        {
+          "id": "s2-c1",
+          "q": "`start_kernel()` 標了 `__init`，它呼叫的 `rest_init()` 卻沒有。為什麼 `rest_init()` 不能放進 `__init` 區段？",
+          "options": [
+            {
+              "text": "其他 CPU 啟動時，都要再呼叫它一次",
+              "misconception": "以為每顆 CPU 都走一遍 `rest_init()`",
+              "why": "只有開機 CPU 會走到 `rest_init()`。其他 CPU 有自己的進入點。"
+            },
+            {
+              "text": "它要建立新的 task，`__init` 函式做不到",
+              "misconception": "把 `__init` 當成能力的限制",
+              "why": "`__init` 只決定函式放在哪個區段，以及之後會不會被釋放。它不限制函式做什麼。"
+            },
+            {
+              "text": "PID 0 之後還留在它裡面，不能釋放",
+              "correct": true,
+              "why": "PID 0 從 `rest_init()` 進到 idle 迴圈，不再返回。這段程式還有人在用，所以不能跟著 `__init` 一起釋放。"
+            },
+            {
+              "text": "它太早執行，那時區段還沒有分好",
+              "misconception": "以為區段是在開機時才劃分的",
+              "why": "區段在 build 時就分好了，和函式什麼時候執行無關。"
+            }
+          ],
+          "evidence": [
+            "rest_init | 否 | PID 0 永遠停在它裡面",
+            "start_kernel 是 __init，開機完會釋放。rest_init 是 __ref noinline，不在那一段。"
+          ]
+        },
+        {
+          "id": "s2-c2",
+          "q": "有人把 `kernel_init()` 標成 `__init`，也忽略了 build 的警告。PID 1 執行這個函式，中途會呼叫 `free_initmem()`。什麼時候會出問題？",
+          "options": [
+            {
+              "text": "建立 PID 1 時，因為找不到進入點",
+              "misconception": "以為 `__init` 的函式一開始就不能用",
+              "why": "`__init` 的函式在釋放之前都能正常執行，所以 PID 1 可以開始跑。"
+            },
+            {
+              "text": "`free_initmem()` 返回，要繼續執行時",
+              "correct": true,
+              "why": "這時 `kernel_init()` 自己所在的記憶體已經釋放。PID 1 回來要抓下一條指令，那裡已經沒有它的程式了。"
+            },
+            {
+              "text": "PID 0 進 idle 迴圈時，因為共用程式碼",
+              "misconception": "以為 PID 0 也在執行 `kernel_init()`",
+              "why": "PID 0 停在 `rest_init()` 和它呼叫的 idle 迴圈裡，不執行 `kernel_init()`。"
+            },
+            {
+              "text": "不會出問題，程式碼已經搬進 stack",
+              "misconception": "以為函式執行時會複製到 stack",
+              "why": "stack 放的是返回位址和區域變數。指令一直是從函式所在的記憶體抓的。"
+            }
+          ],
+          "evidence": [
+            "kernel_init | 否 | 自己要執行 free_initmem()",
+            "__init 函式和 __initdata 在開機後消失。"
+          ]
+        }
+      ],
+      "reteach": "想像園遊會結束後要拆帳篷。工作人員先列一張拆除清單，只放確定沒有人要用的帳篷。有人要長住的那一頂，一開始就不能寫進清單。`__init` 就是這張清單。比喻到這裡為止：真的清單在 build 時就定好了，開機時不會再逐一檢查裡面有沒有人。",
+      "deeper": {
+        "q": "一般函式不小心引用了 `__init` 的函式，誰會發現？",
+        "a": "build 時的 modpost 會報 section mismatch。確定這個引用只發生在開機期，才標 `__ref`，並寫註解說明原因。"
+      }
+    },
+    {
+      "n": 3,
+      "title": "叫醒其他 CPU",
+      "probe": {
+        "id": "s3-probe",
+        "q": "開機 CPU 準備叫醒第二顆 CPU。你覺得第二顆 CPU 剛醒來時，MMU 和 stack 是什麼狀態？",
+        "options": [
+          {
+            "text": "兩樣都好了，和開機 CPU 現在一樣",
+            "level": "misconception",
+            "reply": "暫存器和 MMU 的開關，每顆 CPU 各有一份。往下看動畫，CPU1 從哪裡開始跑？"
+          },
+          {
+            "text": "MMU 已經打開了，只是還沒有 stack",
+            "level": "partial",
+            "reply": "沒有 stack 是對的。往下看動畫時留意：CPU1 的 MMU 是誰打開的？"
+          },
+          {
+            "text": "MMU 還關著，也還沒有自己的 stack",
+            "level": "solid",
+            "reply": "對，和開機 CPU 一開始一樣。往下看動畫時留意：這兩樣東西，它先有哪一樣？"
+          },
+          {
+            "text": "不確定",
+            "level": "unsure",
+            "reply": "先回想第 1 回：開機 CPU 剛進 kernel 時，手上有什麼、沒有什麼？"
+          }
+        ],
+        "evidence": [
+          "另一邊，CPU1 從 secondary_entry 開始跑。MMU 關著，也沒有 stack。"
+        ]
+      },
+      "confirm": [
+        {
+          "id": "s3-c1",
+          "q": "在用 PSCI 的機器上，CPU0 叫醒 CPU1 時，只交出進入點的實體位址。CPU1 的 stack 是從哪裡來的？",
+          "options": [
+            {
+              "text": "讀 `secondary_data.task`，用那個 task 的",
+              "correct": true,
+              "why": "那裡放著 CPU1 的 idle task，stack 早就配好了。CPU1 打開 MMU 之後去讀，再把 sp 指過去。"
+            },
+            {
+              "text": "韌體先配好一塊，醒來時就在 sp 裡",
+              "misconception": "以為韌體會替 kernel 準備 stack",
+              "why": "韌體只照進入點把 CPU 叫起來。CPU1 剛醒來時，沒有可用的 stack。"
+            },
+            {
+              "text": "CPU1 醒來之後，自己向 buddy 要一塊",
+              "misconception": "以為新 CPU 會自己配置資源",
+              "why": "配置記憶體的 C 程式本身就需要 stack。這一回的做法是讓新 CPU 不必配置任何東西。"
+            },
+            {
+              "text": "先借 CPU0 的 stack，上線後再換掉",
+              "misconception": "以為兩顆 CPU 可以共用一個 stack",
+              "why": "兩顆 CPU 會同時執行，共用 stack 會互相蓋掉內容。每顆 CPU 的 idle task 都有自己的 stack。"
+            }
+          ],
+          "evidence": [
+            "stack 是 CPU1 開了 MMU 之後，自己從 secondary_data.task 找到的。",
+            "CPU1 讀約定好的變數，拿到 idle task，把它設成 current，sp 指到它的 stack。"
+          ]
+        },
+        {
+          "id": "s3-c2",
+          "q": "要叫醒第一顆其他 CPU。有人把 `secondary_data.task = idle` 這一行，移到 `boot_secondary()` 的後面。可能會怎樣？",
+          "options": [
+            {
+              "text": "沒有影響，CPU1 會等 CPU0 通知才去讀",
+              "misconception": "把通知的方向弄反",
+              "why": "圖裡的通知是 CPU1 上線後送給 CPU0 的。CPU1 讀這個變數之前，不等任何通知。"
+            },
+            {
+              "text": "沒有影響，叫醒時會一起把指標傳過去",
+              "misconception": "以為叫醒的韌體呼叫會帶上 task 指標",
+              "why": "這個呼叫只帶「哪一顆 CPU」和「進入點的實體位址」，沒有 task 指標。"
+            },
+            {
+              "text": "CPU0 會停在 `boot_secondary()`，等 CPU1 來填",
+              "misconception": "以為這個變數由新 CPU 填寫",
+              "why": "這個變數由 CPU0 填、CPU1 讀。`boot_secondary()` 也不會等它有值。"
+            },
+            {
+              "text": "CPU1 可能讀到空指標，拿不到 stack",
+              "correct": true,
+              "why": "CPU1 一被叫醒就自己往下跑，不等 CPU0。它可能在指標填好之前就去讀，讀到的是空的。"
+            }
+          ],
+          "evidence": [
+            "CPU0 把 idle task 的指標放進全域變數。這是雙方約定好的地方。",
+            "secondary_data.task = idle;",
+            "CPU0 等待和 CPU1 開機其實同時進行。"
+          ]
+        }
+      ],
+      "reteach": "想像新同事第一天上班。主管打電話，只告訴他到哪一棟大樓報到。他到了以後，自己打開約好的信箱，裡面有他辦公桌的鑰匙。電話裡沒有提到鑰匙。比喻到這裡為止：真的 CPU1 要先打開 MMU，才會去讀這個「信箱」。",
+      "deeper": {
+        "q": "交給韌體的進入點，為什麼要用實體位址？",
+        "a": "因為 CPU1 醒來時 MMU 還關著，PC 會直接當成實體位址去抓指令。給它虛擬位址，它就會到錯的地方抓。"
+      }
+    }
+  ]
+}
