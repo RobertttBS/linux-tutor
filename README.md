@@ -30,3 +30,4 @@
 | Ch23 cgroup、namespace 與容器 | [連載](codestory/23-cgroup-namespace/index.html) | [圖解](codeviz/23-cgroup-namespace/intro.html) |
 | Ch22 io_uring 與非同步 I/O | [連載](codestory/22-io-uring/index.html) | [圖解](codeviz/22-io-uring/intro.html) |
 | Ch25 kernel 開發流程 | [連載](codestory/25-dev-process/index.html) | [圖解](codeviz/25-dev-process/intro.html) |
+| Ch24 虛擬化 KVM、virtio | [連載](codestory/24-kvm-virtio/index.html) | [圖解](codeviz/24-kvm-virtio/intro.html) |

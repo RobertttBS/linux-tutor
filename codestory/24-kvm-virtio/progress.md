@@ -10,3 +10,4 @@
 
 ## 未確認
 - mmu notifier 競態、dirty logging、slot 外指令抓取的注入、kick 時序、vhost 路徑：只讀原始碼。
+2026-12-25：審查 3 個 P1 與 P2 已修。本章完成。

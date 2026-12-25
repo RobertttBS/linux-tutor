@@ -32,7 +32,7 @@ P.chapter({ series: __dirname + '/series.json', n: 6 })
 .fig({ type: 'chain', id: 'status', title: 'status 依序加上的位元', items: [
     { id: 's-a', fn: 'ACKNOWLEDGE', depth: 0, note: '看到裝置了' }, { id: 's-d', fn: 'DRIVER', depth: 1, note: '有 driver' },
     { id: 's-f', fn: 'FEATURES_OK', depth: 2, note: '功能談好' }, { id: 's-o', fn: 'DRIVER_OK', depth: 3, note: '佇列建好，可以用' } ] })
-.p('<b>規則：feature 沒協商到就不能用那個行為</b>。加新功能時 driver 和裝置兩邊都要有「沒有這個 bit」的路徑。上面 <code>kick_prepare</code> 的 <code>vq-&gt;event</code> 分支就是例子。')
+.p('<b>規則：feature 沒協商到就不能用那個行為</b>。加新功能時 driver 和裝置兩邊都要有「沒有這個 bit」的路徑。後面「只在對方需要時才敲門」一節的 <code>kick_prepare</code> 依 <code>vq-&gt;event</code> 分支，就是例子。')
 .conclude('相容性靠交集和明確確認，不靠版本號。',
   { proof: 'lab 的 virtio 情境印出裝置最後協商到的位元：<code>INDIRECT_DESC=1 EVENT_IDX=1 VERSION_1=1 ACCESS_PLATFORM=0 RING_PACKED=0</code>。', cite: [['drivers/virtio/virtio.c', 'static int virtio_features_ok(struct virtio_device *dev)'], ['drivers/virtio/virtio.c', 'virtio_add_status(dev, VIRTIO_CONFIG_S_FAILED);', 365]] })
 
@@ -110,7 +110,7 @@ P.chapter({ series: __dirname + '/series.json', n: 6 })
 .code({ file: BL, fn: 'static void virtblk_done(struct virtqueue *vq)', from: 'do {', to: '} while (!virtqueue_enable_cb(vq));', title: 'virtblk_done()（節錄）', focus: { d: 'virtqueue_disable_cb(vq);', g: 'while ((vbr = virtqueue_get_buf(vblk->vqs[qid].vq, &len)) != NULL) {', e: '} while (!virtqueue_enable_cb(vq));' } })
 .p('<code>virtqueue_enable_cb()</code> 先公布門檻，再查一次環。查到新的就回傳 false，繞回去收：')
 .code({ file: VR, fn: 'bool virtqueue_enable_cb(struct virtqueue *_vq)', from: 'unsigned int last_used_idx = virtqueue_enable_cb_prepare(_vq);', to: 'return !virtqueue_poll(_vq, last_used_idx);', title: 'virtqueue_enable_cb()', focus: { p: 'unsigned int last_used_idx = virtqueue_enable_cb_prepare(_vq);', c: 'return !virtqueue_poll(_vq, last_used_idx);' } })
-.p('這和上一節 vhost 的 <code>enable_notify</code> 後重查是同一個招式，兩個方向都要。和核心裡「設定 <code>TASK_INTERRUPTIBLE</code> 後再查條件」也是同一類。')
+.p('這和「決定裝置端放在哪裡」那一節 vhost 的 <code>enable_notify</code> 後重查是同一個招式，兩個方向都要。和核心裡「設定 <code>TASK_INTERRUPTIBLE</code> 後再查條件」也是同一類。')
 .fig({ type: 'table', id: 'lost', title: '少了重查會怎樣', cols: ['guest', 'host'], rows: [
     { cells: ['讀到環空了', ''] },
     { cells: ['', '放一筆 used；看到通知關著，不送'] },

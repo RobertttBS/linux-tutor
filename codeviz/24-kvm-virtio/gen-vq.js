@@ -44,7 +44,7 @@ code(T, {
   uwmb: ['addn', 'smp_wmb();'],
   uidx: ['addn', 'if (vhost_put_used_idx(vq)) {'],
   nmb: ['vn', 'smp_mb();'],
-  nneed: ['vn', 'return vring_need_event(vhost16_to_cpu(vq, event), new, old);'],
+  nneed: ['vn', 'if (unlikely(!v))'],
   isr: ['vi', 'ret |= vring_interrupt(irq, vq);'],
   dcb: ['done', 'virtqueue_disable_cb(vq);'],
   dcbw: ['dis', 'if (vq->event_triggered)'],
@@ -64,9 +64,9 @@ const N = 4, F_NEXT = 1, F_WRITE = 2, F_INDIRECT = 4;
 const ring = [null, null, null, null], ind = [null, null, null];
 const g = { free_head: 0, num_free: N, avail_shadow: 0, num_added: 0, last_used: 0, no_intr: 0 };
 const sh = { avail_idx: 0, avail: [null, null, null, null], used_event: 0, used_idx: 0, used: [null, null, null, null], avail_event: 0 };
-const d = { avail_idx: 0, last_avail: 0, last_used: 0, signalled: 0 };
+const d = { avail_idx: 0, last_avail: 0, last_used: 0, signalled: 0, signalled_valid: false };
 let head = null, len = 0;
-const box = { drv: '送出前', kvm: '—', dev: '睡著', desc: '全部空的', vgic: '—' };
+const box = { drv: '送出前', kvm: '—', dev: '睡著', desc: '全空', vgic: '—' };
 const flagName = f => [[F_NEXT, 'NEXT'], [F_WRITE, 'WRITE'], [F_INDIRECT, 'INDIRECT']].filter(x => f & x[0]).map(x => x[1]).join('|') || '0';
 const dcell = (x, cls) => x ? [`len=${x.len} ${flagName(x.flags)}${x.flags & F_NEXT ? ' →' + x.next : ''}`, cls || 'moved'] : ['—', 'home'];
 const snap = (hl = {}) => ({
@@ -80,7 +80,8 @@ const snap = (hl = {}) => ({
     { h: '間接表', c: [0, 1, 2].map(i => dcell(ind[i], hl.hw === 'ind' + i ? 'moved hw' : hl.hr === 'ind' ? 'moved hr' : 'moved')).concat([null]) } ] },
   idx: { 'guest free_head / num_free': `${g.free_head} / ${g.num_free}`, 'avail->idx': sh.avail_idx, 'used_event（guest 寫）': sh.used_event,
     'used->idx': sh.used_idx, 'avail_event（裝置寫）': sh.avail_event, 'guest last_used_idx': g.last_used,
-    '裝置 last_avail_idx': d.last_avail },
+    '裝置 last_avail_idx': d.last_avail,
+    '裝置 signalled_used_valid': String(d.signalled_valid) },
 });
 const st = (a, short, lane, simple, text, hl, extra) => T.step(a, text, Object.assign({ exec: 'run', lane, short, simple, P: snap(hl) }, extra));
 const need = (ev, nw, old) => ((nw - ev - 1) & 0xffff) < ((nw - old) & 0xffff);
@@ -89,9 +90,9 @@ T.phase('① 填格子');
 head = g.free_head;
 box.drv = `head=${head}`;
 st('head', '拿 head', 0, '先挑一個空格當這個要求的代號。', `<code>head = vq-&gt;free_head</code>，這次是 ${head}。協商到間接描述時，整串放在另一張 <code>kmalloc</code> 的表。`, { focus: ['desc'], active: [] });
-ind[0] = { len: 16, flags: F_NEXT, next: 1 }; box.desc = '間接表 1 段';
+ind[0] = { len: 16, flags: F_NEXT, next: 1 }; box.desc = '間接 1 段';
 st('oflag', '標頭', 0, '第一段是要求本身，裝置只能讀。', '裝置可讀段：標頭 16 bytes，<code>flags=NEXT</code>。', { focus: ['desc'], active: ['fill'], hw: 'ind0' });
-ind[1] = { len: 4096, flags: F_NEXT | F_WRITE, next: 2 }; ind[2] = { len: 1, flags: F_WRITE, next: 0 }; box.desc = '間接表 3 段';
+ind[1] = { len: 4096, flags: F_NEXT | F_WRITE, next: 2 }; ind[2] = { len: 1, flags: F_WRITE, next: 0 }; box.desc = '間接 3 段';
 st('wflag', '可寫段', 0, '後兩段留給裝置填結果。', '資料 4096 bytes 和狀態 1 byte 帶 <code>WRITE</code>。最後一段沒有 <code>NEXT</code>。', { focus: ['desc'], active: ['fill'], hw: 'ind1' },
   { deep: '寫入順序固定：先全部可讀段，再全部可寫段。' });
 ring[head] = { len: 48, flags: F_INDIRECT, next: 0 };
@@ -131,9 +132,12 @@ st('uwmb', 'wmb', 1, '同樣先寫內容。', '<code>smp_wmb()</code> 之後才�
 sh.used_idx = d.last_used;
 st('uidx', 'used idx', 1, '索引加一，結果正式發布。', `<code>used-&gt;idx = ${sh.used_idx}</code>。`, { focus: ['used'], active: ['wu'] });
 st('nmb', 'mb', 1, '先讓結果寫出去，才看對方要不要被叫。', '<code>smp_mb()</code> 和 guest 重開中斷時的 barrier 配對。', { focus: ['dev'] });
-const nv = need(sh.used_event, sh.used_idx, d.signalled); const olds = d.signalled; d.signalled = sh.used_idx;
+const v = d.signalled_valid; d.signalled = sh.used_idx; d.signalled_valid = true;
+const nv = !v;
 box.dev = 'signal=' + (nv ? 1 : 0); box.vgic = nv ? '中斷 pending' : '—';
-st('nneed', '要中斷嗎', 1, 'guest 說做到哪裡要打斷它，這次跨過了。', `<code>vring_need_event(${sh.used_event}, ${sh.used_idx}, ${olds})</code> = ${nv}。裝置寫 call eventfd，KVM 的 irqfd 注入中斷。`, { focus: ['vgic'], active: ['sig'] });
+st('nneed', '要中斷嗎', 1, '第一次完成，裝置不知道上次通知到哪裡，直接打斷。', `<code>signalled_used_valid</code> 是 false，<code>vhost_notify()</code> 直接回 true，沒有看 <code>used_event</code>。裝置寫 call eventfd，KVM 的 irqfd 注入中斷。`, { focus: ['vgic'], active: ['sig'] },
+  { deep: '這次之後旗標變 true，下一次完成才用 <code>vring_need_event(used_event, new, old)</code> 判斷。',
+    cite: ['drivers/vhost/vhost.c', 'return vring_need_event(vhost16_to_cpu(vq, event), new, old);'] });
 
 T.phase('④ 收回');
 box.drv = '中斷處理中'; box.vgic = '已送達';
@@ -145,7 +149,7 @@ st('dcbw', '只記下來', 0, '這次是從中斷進來的，對方不會再打�
 st('rmb', 'rmb', 0, '看到索引後才讀內容。', '<code>virtio_rmb()</code> 和裝置端的 <code>smp_wmb()</code> 配對。', { focus: ['used'], active: ['rdu'] });
 const u = sh.used[g.last_used % N];
 st('uid', '讀結果', 0, '讀回代號和長度。', `<code>id = ${u.id}</code>，<code>len = ${u.len}</code>。driver 用 <code>id</code> 查私有的 <code>desc_state[]</code>。`, { focus: ['used'], active: ['rdu'] });
-ring[u.id] = null; ind[0] = ind[1] = ind[2] = null; g.num_free++; g.free_head = u.id; box.desc = '格子歸還';
+ring[u.id] = null; ind[0] = ind[1] = ind[2] = null; g.num_free++; g.free_head = u.id; box.desc = '已歸還';
 st('det', '歸還', 0, '格子放回空閒清單。', `<code>detach_buf_split()</code> 解除對映、釋放間接表。<code>num_free = ${g.num_free}</code>，<code>free_head = ${g.free_head}</code>。`, { focus: ['desc'] });
 g.last_used++;
 st('linc', 'last_used', 0, '記下收到哪裡。', `<code>last_used_idx = ${g.last_used}</code>。中斷仍關著，不更新 <code>used_event</code>。`, { focus: ['used'] });

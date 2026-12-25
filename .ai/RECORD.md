@@ -168,6 +168,10 @@ Verification: 不適用。
   Verification: build.js、check.js 0 fail；verify/run.sh ch25-kunit-b3 ok。
   Decision: Ch25 回 6 估 22 分鐘，超過 20 分鐘上限；多半是指令輸出，不拆回。
 
+- Date: 2026-12-25
+  Outcome: Ch24 完成（審查 3 個 P1 已修）。已完成 Ch1–Ch25；Ch26 撰寫中。
+  Verification: build.js、check.js 0 fail；verify/run.sh ch24-* ok。
+
 ## Constraints and conventions
 
 - Constraint: 原始碼樹只讀；push 或公開前先問使用者。

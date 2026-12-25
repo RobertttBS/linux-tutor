@@ -66,16 +66,20 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
 .p('KVM 向 mm 註冊 <b>mmu notifier</b>：host 要改動這段位址前先通知，改完再通知。通知之中：')
 .code({ file: KM, fn: 'void kvm_mmu_invalidate_start(struct kvm *kvm)', from: 'lockdep_assert_held_write(&kvm->mmu_lock);', to: 'kvm->mmu_invalidate_in_progress++;', title: 'invalidate 開始', focus: { p: 'kvm->mmu_invalidate_in_progress++;' } })
 .code({ file: KM, fn: 'void kvm_mmu_invalidate_end(struct kvm *kvm)', from: 'kvm->mmu_invalidate_seq++;', to: 'kvm->mmu_invalidate_in_progress--;', title: 'invalidate 結束', focus: { s: 'kvm->mmu_invalidate_seq++;', w: 'smp_wmb();', p: 'kvm->mmu_invalidate_in_progress--;' } })
-.p('缺頁端在拿頁之前先記下序號 <code>mmu_seq</code>，持鎖準備寫入前檢查：')
+.p('缺頁端在拿頁之前記下序號 <code>mmu_seq</code>（查完 VMA、還沒放 <code>mmap_read_lock</code> 時），持鎖準備寫入前檢查：')
 .code({ file: KH, fn: 'static inline int mmu_invalidate_retry(struct kvm *kvm, unsigned long mmu_seq)', from: 'if (unlikely(kvm->mmu_invalidate_in_progress))', to: 'return 0;', title: 'mmu_invalidate_retry()（節錄）', focus: { a: 'if (unlikely(kvm->mmu_invalidate_in_progress))', b: 'smp_rmb();', c: 'if (kvm->mmu_invalidate_seq != mmu_seq)' } })
 .fig({ type: 'table', id: 'race', title: '兩邊的步驟', cols: ['缺頁端', 'host 收回端'], rows: [
-    { cells: ['記下 <code>mmu_seq</code>', ''] },
+    { cells: ['查 VMA，記下 <code>mmu_seq</code>', ''] },
     { cells: ['拿實體頁（可能睡眠）', 'invalidate_start：計數 +1，拆 stage-2'] },
     { cells: ['', '改動 host 頁表、釋放舊頁'] },
     { cells: ['', 'invalidate_end：序號 +1，計數 -1'] },
     { cells: ['持 mmu_lock，檢查到序號變了', ''], cls: 'bad' },
     { cells: ['放掉頁，回 guest 再 fault 一次', ''], cls: 'ok' } ] })
-.p('檢查失敗回 <code>-EAGAIN</code>，<code>kvm_s2_fault_map()</code> 轉成 0，guest 重做那條指令、重新 fault。<b>改這段程式的不變量</b>：任何讀 host 對映得到的資訊（VMA、pfn、頁大小）都要在記下 <code>mmu_seq</code> 之後、檢查之前取得，並且只在檢查通過後寫進 stage-2。')
+.p('檢查失敗回 <code>-EAGAIN</code>，<code>kvm_s2_fault_map()</code> 轉成 0，guest 重做那條指令、重新 fault。<b>改這段程式的不變量</b>：寫進 stage-2 的每項 host 資訊，從讀到它到寫完，中間的失效都要擋得住。現在的程式分三類：')
+.fig({ type: 'table', id: 'inv', title: '三類 host 資訊各靠什麼保護', cols: ['資訊', '何時讀', '靠什麼'], rows: [
+    { cells: ['VMA、由它算的頁大小、<code>vm_flags</code>', '記 <code>mmu_seq</code> 之前', '讀的當下持 <code>mmap_read_lock</code>；放鎖後靠序號檢查'] },
+    { cells: ['pfn（<code>__kvm_faultin_pfn()</code>）', '記序號之後、不持鎖', '持 <code>mmu_lock</code> 後的序號檢查'] },
+    { cells: ['host 頁表的對映大小（<code>transparent_hugepage_adjust()</code>）', '檢查通過之後', '一直持著 <code>mmu_lock</code>'] } ] })
 .aside('<p><code>kvm_fault_lock()</code> 在一般模式拿讀鎖，多個 vCPU 的缺頁可以並行。所以 stage-2 的更新要能處理別人同時改同一格（walker 回 <code>-EAGAIN</code>）。收回端拿寫鎖。pKVM 模式缺頁端也拿寫鎖。</p>', { kind: 'deep' })
 .conclude('<b>手法：序號加進行中計數的樂觀重試</b>，不在拿頁時持鎖。',
   { proof: '未確認：可在 lab 裡對 guest 記憶體呼叫 <code>madvise(MADV_DONTNEED)</code> 再看 <code>kvm_guest_fault</code> 是否再次出現。本章未實測這個競態。', cite: [[MMU, 'if (mmu_invalidate_retry(kvm, s2vi->mmu_seq))'], [MMU, 's2vi->mmu_seq = kvm->mmu_invalidate_seq;']] })
@@ -87,7 +91,7 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
 .code({ file: MMU, fn: 'static int kvm_s2_fault_compute_prot(const struct kvm_s2_fault_desc *s2fd,', from: '*prot = KVM_PGTABLE_PROT_R;', to: '*prot |= KVM_PGTABLE_PROT_X;', toNear: 2114, title: 'kvm_s2_fault_compute_prot()（節錄）',
   focus: { r: '*prot = KVM_PGTABLE_PROT_R;', w: '*prot |= KVM_PGTABLE_PROT_W;', x: 'if (kvm_s2_fault_is_exec(s2fd))' } })
 .p('寫權限有條件：host 那一頁可寫，<b>而且</b>（沒有開 dirty logging，或這次本來就是寫入）。開了 logging 時，讀觸發的缺頁只給讀權限。之後第一次寫會再 fault 一次（permission fault），那時記一筆 dirty，再放寬權限。')
-.p('打開 logging 時，既有的對映要先全部改成唯讀：')
+.p('打開 logging 時，既有的對映要先全部改成唯讀。例外：user 開了 <code>KVM_DIRTY_LOG_INITIALLY_SET</code> 時不在這一步做，改由之後的 <code>KVM_CLEAR_DIRTY_LOG</code> 分批寫保護。一般情況：')
 .code({ file: MMU, fn: 'static void kvm_mmu_wp_memory_region(struct kvm *kvm, int slot)', from: 'write_lock(&kvm->mmu_lock);', to: 'kvm_flush_remote_tlbs_memslot(kvm, memslot);', focus: { wp: 'kvm_stage2_wp_range(&kvm->arch.mmu, start, end);', tlb: 'kvm_flush_remote_tlbs_memslot(kvm, memslot);' } })
 .p('順序不能反：<b>先改頁表，再刷 TLB</b>。其他 CPU 的 TLB 裡可能還有可寫的舊項目，沒刷掉，之後的寫入就不會被記到。')
 .p('<code>user_mem_abort()</code> 尾端把成功寫入對映的頁記成 dirty：')

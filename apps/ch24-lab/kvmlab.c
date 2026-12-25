@@ -223,7 +223,6 @@ static void run_test(const char *name)
 	reg.id = KVM_REG_ARM64 | KVM_REG_SIZE_U64 | KVM_REG_ARM_CORE | KVM_REG_ARM_CORE_REG(regs.regs[0]);
 	reg.addr = (uintptr_t)&x0;
 	if (ioctl(vcpu, KVM_SET_ONE_REG, &reg)) err(1, "x0");
-	uint64_t vb = GUEST_BASE + 0x800; reg.id = ARM64_SYS_REG(3,0,12,0,0); reg.addr=(uintptr_t)&vb; if (ioctl(vcpu, KVM_SET_ONE_REG, &reg)) err(1,"vbar");
 	stats_fd = ioctl(vcpu, KVM_GET_STATS_FD, 0);
 
 	int efd = -1;
