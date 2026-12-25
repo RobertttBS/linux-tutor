@@ -417,6 +417,7 @@
   - 資源管理：devm 與 scope-based cleanup（__free、guard）
 - 課本差異：課本的 driver 是「中斷處理加讀寫介面」。Linux 的大部分工程在列舉、配對、相依順序與錯誤路徑的資源釋放。
 - ⚠ 修正：「probe 就是呼叫 driver 的 probe」改為：bus 有定義 probe 時呼叫 bus 的，否則才呼叫 driver 的。依據 `drivers/base/dd.c:626`。
+- ⚠ 補充：供應者只被「沒有自己裝置的子節點」引用時，fw_devlink 建 `SYNC_STATE_ONLY` proxy link，不擋 probe（2026-12-25 實測 flags=0x1c0）。
 - 檔案：
   - `lib/kobject.c`
   - `drivers/base/core.c`
