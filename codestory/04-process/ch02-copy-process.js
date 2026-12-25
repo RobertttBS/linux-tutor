@@ -88,7 +88,7 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
   title: '先讓別人找得到，再讓它能跑',
   alt: '時間軸：過了最後一次檢查，fork 不再失敗；接著公開，用 PID 找得到子 task；喚醒之後它才能被 CPU 執行。公開到喚醒之間找得到但不能跑',
   width: 390, height: 262,
-  legend: '橫軸是時間，示意不按比例。虛線框是不成立的期間。「公開」指 attach_pid()，「喚醒」指 wake_up_new_task()。最後檢查和公開都在同一次持有 tasklist_lock 的期間內。空檔裡的狀態是 TASK_NEW，它從 sched_fork() 就設好，比圖上的空檔早。',
+  legend: '橫軸是時間，示意不按比例。灰色是不成立的期間。「公開」指 attach_pid()，「喚醒」指 wake_up_new_task()。最後檢查和公開都在同一次持有 tasklist_lock 的期間內。空檔裡的狀態是 TASK_NEW，它從 sched_fork() 就設好，比圖上的空檔早。',
   items: {
     pub: { shape: 'vline', x: 148, y: 138, h: 216, label: '公開' },
     wake: { shape: 'vline', x: 276, y: 138, h: 216, label: '喚醒' },

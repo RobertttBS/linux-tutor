@@ -28,7 +28,7 @@ P.chapter({ series, n: 5 })
   title: '一直跑，每 32 ms 補上剩下的一半；睡著，每 32 ms 掉一半',
   alt: '橫條圖：從 0 開始一直跑，util_avg 每過 32 ms 依序是 512、768、896、960，越來越接近上限 1024；接著睡著，每 32 ms 減半成 480、240',
   width: 390, height: 262,
-  legend: '長條是 util_avg，由上往下是時間順序。綠色是這 32 ms 增加的，虛線框是這 32 ms 掉掉的。數字是由 y³² = 0.5 算出的理想值，不是量測；1 ms 在這裡指一個 1024 µs 的 period。',
+  legend: '長條是 util_avg，由上往下是時間順序。綠色是這 32 ms 增加的，灰色是這 32 ms 掉掉的。數字是由 y³² = 0.5 算出的理想值，不是量測；1 ms 在這裡指一個 1024 µs 的 period。',
   items: {
     max: { shape: 'vline', x: 272, y: 142, h: 212 },
     lm: { shape: 'text', x: 272, y: 20, label: '上限 1024', size: 14 },

@@ -36,7 +36,7 @@ P.chapter({ series, n: 1 })
   title: '16 個入口：看來源選列，看種類選欄',
   alt: '4 乘 4 的向量表。列是從哪裡來：kernel 用 SP_EL0、kernel 用 SP_EL1、64 位元 user、32 位元 user。欄是 sync、IRQ、FIQ、SError。64 位元 user 的 svc 落在第三列第一欄，偏移 0x400',
   width: 390, height: 276,
-  legend: '格子裡是離 VBAR_EL1 的偏移，每格 0x80（128）位元組。sync 是正在執行的指令引起的例外，例如 svc 和 page fault；IRQ、FIQ 是中斷；SError 是非同步的硬體錯誤。虛線那一列 kernel 不會用到，走到就 panic。',
+  legend: '格子裡是離 VBAR_EL1 的偏移，每格 0x80（128）位元組。sync 是正在執行的指令引起的例外，例如 svc 和 page fault；IRQ、FIQ 是中斷；SError 是非同步的硬體錯誤。灰色那一列 kernel 不會用到，走到就 panic。',
   items: {
     ax: { shape: 'text', x: 6, y: 36, label: '從哪裡來', size: 14, anchor: 'start' },
     ay: { shape: 'text', x: 235, y: 13, label: '哪一種', size: 14 },

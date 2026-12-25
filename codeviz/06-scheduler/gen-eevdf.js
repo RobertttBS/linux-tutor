@@ -82,10 +82,23 @@ function snap(s, o = {}) {
   return {
     map: { active: o.active || [], focus: o.focus || [], values: {
       cfs: `V = ${f(Vof(s))}`, tree: s.rows.filter(r => !r.curr).map(r => r.name).join('、'),
-      curr: curr ? curr.name : '（空）', cpu: o.cpu || '—' } },
+      curr: curr ? curr.name : '（空）', cpu: o.cpu || (curr ? curr.name : '—') } },
     tree: { items: treeItems(s, o.mark || {}), focus: o.treeFocus || [] },
     tbl: grid(s, o.chosen, o.gmark || {}),
   };
+}
+/* 放回樹之前的狀態：ran 還是 curr，樹是上次拿走 ran 之後的樣子（最多兩個節點，形狀唯一） */
+function beforePut(s, prev, ran, dl) {
+  let rest = prev.rows.filter(r => r.name !== ran);
+  const gone = byName(prev, ran);
+  if (!gone.curr && gone.depth === 0) {
+    const up = rest.find(r => r.depth === 1 && r.side === 'R') || rest.find(r => r.depth === 1);
+    rest = rest.map(r => (r === up ? { ...r, depth: 0, side: null } : r));
+  }
+  if (rest.some(r => r.curr) || rest.some(r => r.depth > 1)) throw new Error('unexpected tree before put');
+  const rows = rest.map(r => ({ ...byName(s, r.name), depth: r.depth, side: r.side, curr: false }));
+  for (const r of rows) r.minv = r.depth === 0 ? Math.min(...rows.map(x => x.v)) : r.v;
+  return { ...s, rows: [...rows, { ...byName(s, ran), curr: true, dl }] };
 }
 const st = (a, text, o, S) => T.step(a, text, { exec: 'run', ...o, P: S });
 
@@ -99,10 +112,11 @@ DATA.slice(0, 7).forEach((s, i) => {
     const a = byName(prev, ran), b = byName(s, ran);
     const real = (b.sum - a.sum) / 1e6, virt = (b.v - a.v) / 1e6;
     const still = !!s.rows.find(r => r.curr && r.name === ran);
+    const during = dl => (still ? { ...s, rows: s.rows.map(r => (r.name === ran ? { ...r, dl } : r)) } : beforePut(s, prev, ran, dl));
     st('acct', `上次挑中的 <code>${ran}</code> 跑了 ${f(real)} ms。<code>update_curr()</code> 把 vruntime 加 ${f(virt)} ms（× 1024 / ${b.w / 1024}），V 變成 ${V}。`,
-      { short: `記帳 ${ran.slice(-1)}`, simple: '跑過的人，虛擬時間往前走。' }, snap(s, { active: ['acct'], focus: ['curr', 'cfs'], gmark: { [ran]: 'need' }, cpu: ran }));
+      { short: `記帳 ${ran.slice(-1)}`, simple: '跑過的人，虛擬時間往前走。' }, snap(during(a.dl), { active: ['acct'], focus: ['curr', 'cfs'], gmark: { [ran]: 'need' }, cpu: ran }));
     if (a.dl !== b.dl) st('newdl', `<code>${ran}</code> 的 vruntime 超過了原本的 deadline ${f(ms(a.dl))}，<code>update_deadline()</code> 發新的到期日 ${f(ms(b.dl))}。`,
-      { short: '新期限', simple: '這張做完了，發下一張。' }, snap(s, { focus: ['curr'], gmark: { [ran]: 'moved' }, cpu: ran }));
+      { short: '新期限', simple: '這張做完了，發下一張。' }, snap(during(b.dl), { focus: ['curr'], gmark: { [ran]: 'moved' }, cpu: ran }));
     if (!still && byName(s, ran)) st('back', `<code>${ran}</code> 放回樹裡。累加器、<code>min_vruntime</code> 一起更新。`,
       { short: '放回', simple: '下場的人回到隊伍裡。' }, snap(s, { active: ['take'], focus: ['tree'], treeFocus: ['rb/' + ran.replace('-', '_')] }));
   }

@@ -44,7 +44,7 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
     mark: { has: 'PAGECACHE_TAG_DIRTY);', refs: ['dirty-n0'] } } })
 .p('有了這些記號，找髒頁就從上往下走。看圖裡哪些地方根本不用走進去：')
 .fig({ type: 'tree', id: 'dirty', title: '從上往下找髒頁，乾淨的整塊跳過', alt: '裝置的串列只掛髒檔案，檔案的樹只有一邊有髒記號，往下找到兩個髒頁，乾淨的檔案和乾淨的子樹都不必看',
-  width: 390, height: 372, legend: '每個節點有 64 格，每格附一個 DIRTY mark 位元，只畫用到的。假設一個 folio 是一頁。虛線是寫回時不必看的部分。',
+  width: 390, height: 372, legend: '每個節點有 64 格，每格附一個 DIRTY mark 位元，只畫用到的。假設一個 folio 是一頁。灰色是寫回時不必看的部分。',
   items: { list: B(110, 30, 200, 44, '裝置的髒檔案串列', { sub: 'b_dirty', tone: 'warn' }), clean: B(318, 30, 124, 44, '檔案 B', { sub: '乾淨，不在串列', tone: 'mute' }),
     ino: B(110, 112, 130, 44, '檔案 A', { sub: '有髒頁', tone: 'warn' }), root: B(195, 196, 190, 44, '樹的上層節點', { sub: '左格有 DIRTY mark', tone: 'warn' }),
     n0: B(110, 280, 150, 44, '第 0–63 頁', { sub: '有 DIRTY mark', tone: 'warn' }), n1: B(300, 280, 150, 44, '第 64–127 頁', { sub: '沒有，整塊跳過', tone: 'mute' }),

@@ -117,7 +117,7 @@ P.chapter({ series: __dirname + '/series.json', n: 1 })
   title: '踩到記號，就先去讀下一批',
   alt: '讀第 0 頁時一次讀 4 頁，在第 1 頁留記號。讀到第 1 頁就先去讀後面 8 頁，讀到第 4 頁時第二批已經讀好，又踩到記號',
   width: 390, height: 216,
-  legend: '預讀上限 32 頁，假設磁碟趕得及。虛線是還沒進快取，藍色是正在讀進來。程式碼的「…」是省略的參數。',
+  legend: '預讀上限 32 頁，假設磁碟趕得及。灰色是還沒進快取，藍色是正在讀進來。程式碼的「…」是省略的參數。',
   code: { cite: 'mm/filemap.c',
     lines: ['if (!folio_batch_count(fbatch)) {', '    page_cache_sync_ra(&ractl, last_index - index);', '}', 'if (folio_test_readahead(folio)) {', '    err = filemap_readahead(…);', '    if (err)', '        goto err;', '}'],
     src: [null, null, null, null, 'err = filemap_readahead(iocb, filp, mapping, folio, last_index);', null, null, null] },

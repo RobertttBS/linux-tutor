@@ -40,7 +40,7 @@ P.chapter({ series: __dirname + '/series.json', n: 6 })
   title: 'user 佔用 SP_EL0 時，__entry_task 替 kernel 記住是誰',
   alt: '時間軸：從 A 切換到 B 時先改 __entry_task，再改 SP_EL0。B 回 user 後 SP_EL0 變成 user 的 stack 指標，__entry_task 仍是 B；B 再進 kernel 時從它讀回',
   width: 390, height: 234,
-  legend: '橫軸是時間，示意不按比例，只看同一顆 CPU。虛線框表示 SP_EL0 這時不指向 task。A、B 都是 user task。切換時 __entry_task 比 SP_EL0 早一點改。',
+  legend: '橫軸是時間，示意不按比例，只看同一顆 CPU。灰色表示 SP_EL0 這時不指向 task。A、B 都是 user task。切換時 __entry_task 比 SP_EL0 早一點改。',
   items: {
     sw: { shape: 'vline', x: 112, y: 128, h: 196, label: '切換' },
     out: { shape: 'vline', x: 196, y: 128, h: 196, label: '回 user' },

@@ -105,7 +105,7 @@ P.chapter({ series: __dirname + '/series.json', n: 1 })
   title: '你的參考只留住 task_struct',
   alt: '時間軸：你拿著參考的期間，task 的 mm 先變成 NULL，接著 kernel stack 釋放、PID 查不到，只有 task_struct 留到你呼叫 put_task_struct',
   width: 390, height: 308,
-  legend: '橫軸是時間，示意不按比例。實心是還在，虛線是已經沒了。畫的是由父行程 wait 回收的主 thread。父行程可能在最後一次切換之前就回收，這時 stack 和 PID 的先後相反。mm 可能還有別的 thread 在用，這裡只表示這個 task 的指標。放手之後，task_struct 要等其他參考也放掉才釋放。',
+  legend: '橫軸是時間，示意不按比例。實心是還在，灰色是已經沒了。畫的是由父行程 wait 回收的主 thread。父行程可能在最後一次切換之前就回收，這時 stack 和 PID 的先後相反。mm 可能還有別的 thread 在用，這裡只表示這個 task 的指標。放手之後，task_struct 要等其他參考也放掉才釋放。',
   items: {
     l1: { shape: 'text', x: 12, y: 16, label: 'task->mm', anchor: 'start', size: 14 },
     mm: { shape: 'bar', x: 12, y: 40, w: 118, h: 26, tone: 'ok' },

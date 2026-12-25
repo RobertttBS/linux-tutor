@@ -47,7 +47,7 @@ P.chapter({ series, n: 5 })
   title: '翻面以後，要等的那組不再收新讀者',
   alt: '寫者先等非目前組清空，翻面，再等剛退下的第 0 組清空；翻面後才來的讀者 N 進第 1 組，不影響等待',
   width: 390, height: 300,
-  legend: '進場、離場是全部 CPU 加總，從 0 算起。讀者數量是舉例，虛線框是已經離場。省略鎖和記憶體屏障。',
+  legend: '進場、離場是全部 CPU 加總，從 0 算起。讀者數量是舉例，灰色是已經離場。省略鎖和記憶體屏障。',
   code: { cite: SRCU, lines: ['if (!try_check_zero(ssp, idx, 1)) {', '    return; /* readers present, retry later. */', 'srcu_flip(ssp);', 'if (!try_check_zero(ssp, idx, 2)) {', '    return; /* readers present, retry later. */', 'srcu_gp_end(ssp, is_atomic);'],
     src: [null, null, null, null, null, 'srcu_gp_end(ssp, is_atomic);  /* Releases ->srcu_gp_mutex. */'] },
   items: {

@@ -6,7 +6,7 @@ const r = (id, t) => `<span data-ref="${id}">${t}</span>`;
 const F = 'kernel/sched/fair.c';
 const T = (x, y, label, o) => ({ shape: 'text', x, y, label, size: 15, ...o }), LEFT = { anchor: 'start' };
 const TREE = { type: 'tree', id: 'tree', title: '到期最早的不合格，整棵左子樹一眼跳過', alt: 'V 是 3.35。樹根 hog-b 到期 5.02，v 是 1.18，合格，挑它。左子節點 hog-c 到期 3.88 最早，但子樹最小的 v 是 3.42，大於 V，跳過。右子節點 hog-a 到期 5.26，這次沒有走到', width: 390, height: 316,
-  legend: '單位 ms，左邊到期早，右邊到期晚。「子樹最小」是程式裡的 min_vruntime，程式只看這個值，沒有走進左子樹。虛線的 hog-a 這次沒有走到。',
+  legend: '單位 ms，左邊到期早，右邊到期晚。「子樹最小」是程式裡的 min_vruntime，程式只看這個值，沒有走進左子樹。灰色的 hog-a 這次沒有走到。',
   items: {
     V: T(8, 18, 'V = 3.35（v 不超過它才合格）', { ...LEFT, tone: 'accent' }),
     b: { shape: 'box', x: 195, y: 82, w: 112, h: 52, label: 'hog-b', sub: '到期 5.02', tone: 'ok' },

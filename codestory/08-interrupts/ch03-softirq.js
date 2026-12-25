@@ -122,7 +122,7 @@ P.chapter({ series, n: 3 })
   title: '等鎖的人打斷了拿鎖的人，就永遠等不到',
   alt: '兩組時間軸。用 spin_lock()：A 拿著鎖被中斷打斷，softirq 接著跑並等同一把鎖，A 沒有機會放鎖。用 spin_lock_bh()：softirq 先欠著，A 放鎖並打開 BH 之後才跑',
   width: 390, height: 300,
-  legend: '不按比例，兩組都是同一顆 CPU，省略 handler 本身的時間。softirq 在別顆 CPU 上跑時只是等一下，不會死結。虛線框是沒有在跑。',
+  legend: '不按比例，兩組都是同一顆 CPU，省略 handler 本身的時間。softirq 在別顆 CPU 上跑時只是等一下，不會死結。灰色是沒有在跑。',
   items: {
     v: { shape: 'vline', x: 146, y: 155, h: 250 },
     vu: { shape: 'vline', x: 230, y: 228, h: 84 },
