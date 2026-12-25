@@ -12,6 +12,8 @@ chmod +x "$root/init"; [ -e "$root/test" ] && chmod +x "$root/test"
 # MODS="a.ko b.ko"：複製到 initramfs 的根目錄（用 tools/module.sh 編）
 for m in $MODS; do cp "$m" "$root/" || exit 1; done
 (cd "$root" && find . | cpio -o -H newc --quiet) > "$root.cpio"
+# 開成 fd 再刪掉：QEMU 照樣讀得到，/tmp（tmpfs）不會被每次開機的 initramfs 塞滿
+exec 3<"$root.cpio"; rm -rf "$root" "$root.cpio"
 exec qemu-system-aarch64 -M virt -cpu cortex-a57 -smp "${SMP:-2}" -m 1G -nographic -no-reboot \
-  -kernel "$HOME/build/$id/arch/arm64/boot/Image" -initrd "$root.cpio" \
+  -kernel "$HOME/build/$id/arch/arm64/boot/Image" -initrd /proc/self/fd/3 \
   -append "console=ttyAMA0 nokaslr panic=-1" "$@"
