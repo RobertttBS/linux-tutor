@@ -1,0 +1,536 @@
+{
+  "page": "codestory/17-tracing-debug/01-printk.html",
+  "title": "在任何地方都能留下一句話",
+  "vocab": [
+    "Linux",
+    "kernel",
+    "printk",
+    "console",
+    "ring buffer",
+    "serial port",
+    "descriptor",
+    "NMI",
+    "spinlock",
+    "trylock",
+    "nbcon",
+    "legacy console",
+    "printer thread",
+    "dmesg",
+    "/dev/kmsg",
+    "loglevel",
+    "pr_err",
+    "pr_warn",
+    "pr_info",
+    "pr_debug",
+    "pr_cont",
+    "dynamic debug",
+    "WARN",
+    "oops",
+    "panic",
+    "ratelimit",
+    "定稿",
+    "提交",
+    "限速"
+  ],
+  "sections": [
+    {
+      "n": 1,
+      "title": "把記下訊息和送出訊息分開",
+      "probe": {
+        "id": "s1-probe",
+        "q": "serial port 一個字元一個字元送，很慢。假設 `printk()` 每次都親自印完才回去，而呼叫者正關著中斷。最直接的壞處是什麼？",
+        "options": [
+          {
+            "text": "沒有壞處，關著中斷時裝置會送得更快",
+            "level": "misconception",
+            "reply": "裝置的傳送速度不會因為 CPU 關中斷而變快。往下讀時想一下：這段等待的時間由誰承擔？"
+          },
+          {
+            "text": "中斷會關很久，這顆 CPU 的別種工作被拖住",
+            "level": "solid",
+            "reply": "對，慢的代價會落在不相干的工作上。往下讀時留意：`printk()` 把哪一件事排在最前面？"
+          },
+          {
+            "text": "只有呼叫者自己變慢，其他工作不受影響",
+            "level": "partial",
+            "reply": "呼叫者確實會變慢。但它正關著中斷，再想想這顆 CPU 上還有誰在等。"
+          },
+          {
+            "text": "不確定",
+            "level": "unsure",
+            "reply": "先想一件事：中斷關著的時候，這顆 CPU 還能處理計時器和網路卡送來的通知嗎？"
+          }
+        ],
+        "evidence": [
+          "serial port 一個字元一個字元送，很慢。呼叫者可能正關著中斷、握著 spinlock"
+        ]
+      },
+      "confirm": [
+        {
+          "id": "s1-c1",
+          "q": "舊式 console 走 `legacy_direct` 這條路。呼叫者執行 `printk()`，用 trylock 拿 console 卻沒拿到，因為別的 CPU 正在印。這則新訊息會怎樣？",
+          "options": [
+            {
+              "text": "還沒存，等拿到 console 才寫進 buffer",
+              "misconception": "以為要先拿到 console 才能記下訊息",
+              "why": "看程式碼的順序：`vprintk_store()` 排在所有輸出動作的前面。"
+            },
+            {
+              "text": "直接丟掉，免得和正在印的訊息混在一起",
+              "misconception": "把「這次沒印到」當成「訊息沒了」",
+              "why": "拿不到 console 只影響由誰來印，不會讓訊息消失。"
+            },
+            {
+              "text": "呼叫者先睡著，console 空出來再醒來印",
+              "misconception": "把 trylock 當成會睡著等待的鎖",
+              "why": "trylock 拿不到就走。呼叫者可能握著 spinlock，不能睡在這裡。"
+            },
+            {
+              "text": "已經在 buffer 裡，由佔著 console 的人順便印",
+              "correct": true,
+              "why": "訊息在任何輸出動作之前就存好了。呼叫者拿不到 console 就離開，持有者會把後面的紀錄一起印掉。"
+            }
+          ],
+          "evidence": [
+            "訊息在任何輸出動作之前就已經存好。",
+            "拿不到 console 就走，讓持有者順便印。"
+          ]
+        },
+        {
+          "id": "s1-c2",
+          "q": "serial port 很慢，printer thread 才輪到 #41。`printk()` 已經存好並定稿到 #44，這幾則都還沒被覆蓋。另一個程式正從 `/dev/kmsg` 讀。它能讀到 #44 嗎？",
+          "options": [
+            {
+              "text": "不能，要等 serial port 把 #44 印出來",
+              "misconception": "以為訊息要先印到裝置，才算真的存在",
+              "why": "serial port 只是其中一個讀者的出口。紀錄存好之後，別的讀者不必等它。"
+            },
+            {
+              "text": "能，它有自己的位置，不必等 printer thread",
+              "correct": true,
+              "why": "每個讀者各記自己讀到哪。慢的裝置只拖慢自己的那個讀者。"
+            },
+            {
+              "text": "能，但讀走之後 printer thread 就印不到 #44",
+              "misconception": "把 buffer 當成讀一次就取走的佇列",
+              "why": "讀取不會把紀錄拿走。printer thread 之後輪到 #44 時，內容還在，除非已經被新紀錄蓋掉。"
+            },
+            {
+              "text": "不能，printer thread 讀過的紀錄才會開放",
+              "misconception": "以為讀者之間有先後順序",
+              "why": "printer thread 沒有替別人開門的責任，它只是讀者之一。"
+            }
+          ],
+          "evidence": [
+            "讀 buffer 的人彼此獨立。",
+            "printer thread 輪到 #41，/dev/kmsg 的讀者輪到 #43，各走各的"
+          ]
+        }
+      ],
+      "reteach": "想像餐廳的點單架。服務生把單子夾上去就回去招呼客人，廚師再照自己的速度做。廚房再忙，服務生夾單子的動作也不會變慢。`printk()` 是夾單子的人，console 那一端是廚師。比喻到這裡為止：點單架滿了要等，這個 buffer 滿了不等，會蓋掉最舊的紀錄。",
+      "deeper": {
+        "q": "如果 console 落後太多，buffer 已經寫滿一圈，會發生什麼事？",
+        "a": "最舊的紀錄被新的蓋掉，所以 console 會漏掉那幾則。寫的人不會停下來等。"
+      }
+    },
+    {
+      "n": 2,
+      "title": "讓多個寫者同時寫進同一個環",
+      "probe": {
+        "id": "s2-probe",
+        "q": "兩個寫者同時要往同一個 buffer 寫訊息，而且不准用鎖。你覺得哪種做法比較可行？",
+        "options": [
+          {
+            "text": "各自先寫，發現撞在一起再重寫一次",
+            "level": "partial",
+            "reply": "有想到會撞在一起。但寫壞的內容可能已經被人讀走了。往下看怎麼從一開始就不撞。"
+          },
+          {
+            "text": "各自先佔一塊空間，再填自己的那塊",
+            "level": "solid",
+            "reply": "方向對了。往下讀時留意：佔好了但還沒填完的那塊，別人會怎麼看待它？"
+          },
+          {
+            "text": "都寫在同一個位置，後寫的會自動接在後面",
+            "level": "misconception",
+            "reply": "CPU 不會自動幫忙接。兩邊同時寫同一個位置，內容會互相蓋掉。"
+          },
+          {
+            "text": "不確定",
+            "level": "unsure",
+            "reply": "先想像兩個人要在同一本簿子上寫字，又不想互相等。第一步該先約定什麼？"
+          }
+        ],
+        "evidence": [
+          "寫一則紀錄分三步：保留空間、填內容、提交。"
+        ]
+      },
+      "confirm": [
+        {
+          "id": "s2-c1",
+          "q": "一般程式佔住 #41，填到一半被 NMI 打斷。NMI 用 #42 寫好訊息並定稿。別顆 CPU 的讀者剛讀完 #40，系統沒有 panic。讀者接下來怎麼做？",
+          "options": [
+            {
+              "text": "跳過 #41，先讀已經定稿的 #42",
+              "misconception": "以為讀者會挑已經寫好的紀錄先讀",
+              "why": "這樣順序會亂。圖說提到的例外是發生 panic 的 CPU，題目不是這種情況。"
+            },
+            {
+              "text": "先讀 #41 已經填好的前半段",
+              "misconception": "以為紀錄可以邊寫邊讀",
+              "why": "讀者只看得到發布後的紀錄，看不到填到一半的內容。"
+            },
+            {
+              "text": "停在 #41，等它定稿後再往下讀",
+              "correct": true,
+              "why": "讀者照順序前進。它等的是 #41 的狀態改變，之後才會讀 #42。"
+            },
+            {
+              "text": "等 #41 的寫者放開鎖，再把它讀出來",
+              "misconception": "以為寫者填內容時握著一把鎖",
+              "why": "這裡沒有鎖可以等。寫者和讀者靠 descriptor 裡的狀態協調。"
+            }
+          ],
+          "evidence": [
+            "它還沒定稿，讀者就停在這裡，不會跳去讀 #42。",
+            "會等的只有讀者，它等的是「定稿」這個狀態。"
+          ]
+        },
+        {
+          "id": "s2-c2",
+          "q": "有人印了一則結尾沒有換行的訊息，存成 #70，並做完 `prb_commit()`。之後沒有人再寫。沒有 panic。一般讀者現在讀得到 #70 嗎？",
+          "options": [
+            {
+              "text": "讀得到，內容已經寫完，也提交了",
+              "misconception": "把「提交」當成「讀者看得到」",
+              "why": "內容確實寫完了，但狀態停在 committed。對照狀態表的最後一欄。"
+            },
+            {
+              "text": "讀不到，這則還能接著寫，尚未定稿",
+              "correct": true,
+              "why": "沒有換行的訊息只做 `prb_commit()`，留給 `pr_cont()` 接下去。讀者要等到 finalized。"
+            },
+            {
+              "text": "讀得到，但一讀完就不能再接著寫",
+              "misconception": "以為讀取的動作會把紀錄定稿",
+              "why": "讀者不會改寫者的狀態。能不能接著寫，由寫者那一邊決定。"
+            },
+            {
+              "text": "讀不到，沒有換行的訊息不會存進 buffer",
+              "misconception": "把「看不到」當成「沒有存」",
+              "why": "訊息已經放進 buffer，也佔了 #70。缺少的是最後一次狀態改變。"
+            }
+          ],
+          "evidence": [
+            "committed | 寫完了，但同一個寫者還能重新打開接著寫 | 否",
+            "結尾沒有換行的訊息只做 prb_commit()，之後的 pr_cont() 才接得上去。"
+          ]
+        }
+      ],
+      "reteach": "想像大家各抽一張有編號的表格，各填各的，誰也不用等誰。看表格的人照編號往下看，遇到還沒完成的那張就停住，不會先翻後面。比喻到這裡為止：表格完成了沒，不是用眼睛判斷內容，而是看 descriptor 裡的狀態。",
+      "deeper": {
+        "q": "從保留空間到提交，這段時間為什麼要關中斷？",
+        "a": "如果一直停在 reserved，環繞一圈之後，這個 descriptor 會擋住後面所有的保留。關中斷能讓一般中斷不插進這一段。"
+      }
+    },
+    {
+      "n": 3,
+      "title": "讓印得慢的裝置不拖住任何人",
+      "probe": {
+        "id": "s3-probe",
+        "q": "平常由一個專屬的 kernel thread 慢慢把訊息送到 console。如果 kernel 正在當掉，還能指望這個 thread 把遺言印出來嗎？",
+        "options": [
+          {
+            "text": "能，當機時這個 thread 會自動先執行",
+            "level": "misconception",
+            "reply": "thread 要靠排程器才輪得到 CPU。往下讀時想一下：排程器自己壞掉時怎麼辦？"
+          },
+          {
+            "text": "能，只是印得比平常慢一點",
+            "level": "partial",
+            "reply": "慢還算好。先想想：如果排程器已經不能用，這個 thread 還有機會執行嗎？"
+          },
+          {
+            "text": "靠不住，它可能再也輪不到 CPU",
+            "level": "solid",
+            "reply": "對，這就是問題所在。往下讀時留意：這時手邊還有誰一定正在執行？"
+          },
+          {
+            "text": "不確定",
+            "level": "unsure",
+            "reply": "先想一件事：一個睡著的 thread 要再次執行，需要 kernel 的哪個部分還正常？"
+          }
+        ],
+        "evidence": [
+          "排程器可能已經不能用，那個 thread 永遠輪不到。"
+        ]
+      },
+      "confirm": [
+        {
+          "id": "s3-c1",
+          "q": "console 是 nbcon，printer thread 也已經在跑。某顆 CPU 執行到 WARN，正在印警告。訊息存好後，由誰送到 console？",
+          "options": [
+            {
+              "text": "這顆 CPU 自己當場印完，再往下走",
+              "correct": true,
+              "why": "WARN 的處理程式先把這顆 CPU 升到 EMERGENCY，之後的訊息走 `nbcon_atomic`，由呼叫者直接印。"
+            },
+            {
+              "text": "叫醒 printer thread，由它慢慢印",
+              "misconception": "把平常的非同步路套用到緊急情況",
+              "why": "這是優先權為 NORMAL 時的做法。處理 WARN 時，thread 會故意停住。"
+            },
+            {
+              "text": "交給另一顆空閒的 CPU，由它代印",
+              "misconception": "以為緊急訊息會交給別的 CPU",
+              "why": "沒有轉交這個動作。轉交又得靠別人有空，緊急時正要避免這件事。"
+            },
+            {
+              "text": "先不印，等有人執行 dmesg 才送出",
+              "misconception": "把 dmesg 當成推動 console 輸出的開關",
+              "why": "dmesg 只是另一種讀 buffer 的方法，不負責把訊息送到 console。"
+            }
+          ],
+          "evidence": [
+            "之後的訊息就走 nbcon_atomic：當場印完。",
+            "WARN 或 oops 時呼叫者存完後自己印，printer thread 停住"
+          ]
+        },
+        {
+          "id": "s3-c2",
+          "q": "系統只有一個 nbcon console，沒有 boot console，printer thread 還沒開始跑。優先權是 NORMAL。對照 NORMAL 分支的程式碼，`pr_info()` 存好後怎麼送出？",
+          "options": [
+            {
+              "text": "先只存著，等 thread 開始跑才一起印",
+              "misconception": "以為一般訊息只能由 thread 印",
+              "why": "看 if 的 else：thread 不能用時，程式選了另一條路，不是空等。"
+            },
+            {
+              "text": "拿舊式的 `console_lock`，由呼叫者代印",
+              "misconception": "把舊式 console 的做法套到 nbcon",
+              "why": "那是舊式 console 的路。題目說系統只有 nbcon console。"
+            },
+            {
+              "text": "呼叫者走 `nbcon_atomic`，自己當場印",
+              "correct": true,
+              "why": "`printk_kthreads_running` 不成立，所以走 else。沒有 thread 可以依靠時，由呼叫者自己印。"
+            },
+            {
+              "text": "先把優先權升到 EMERGENCY，再叫醒 thread",
+              "misconception": "以為不能走平常的路時，優先權會自動升高",
+              "why": "`pr_info()` 不會升優先權。那是 WARN 和 oops 的處理程式做的事，而且目的不是叫醒 thread。"
+            }
+          ],
+          "evidence": [
+            "if (printk_kthreads_running && !console_irqwork_blocked)",
+            "ft->nbcon_atomic = true;"
+          ]
+        }
+      ],
+      "reteach": "平常寄信，你把信投進郵筒就走，郵差會慢慢送。房子失火時，你會自己跑去敲鄰居的門，因為等郵差來不及。兩條路都是把話帶到，差別在依靠誰。比喻到這裡為止：kernel 不是臨場反應，走哪條路由程式裡的條件判斷決定。",
+      "deeper": {
+        "q": "driver 給緊急情況用的寫入函式，為什麼不能用任何 lock？",
+        "a": "它可能在 NMI 裡被呼叫。被打斷的程式也許正握著那把 lock，這時去等它，就會自己等自己。"
+      }
+    },
+    {
+      "n": 4,
+      "title": "讓你知道訊息為什麼沒出現",
+      "probe": {
+        "id": "s4-probe",
+        "q": "你在 driver 裡加了一行 `printk`，螢幕上什麼都沒出現。還沒動手改任何程式，第一步先做什麼最划算？",
+        "options": [
+          {
+            "text": "當成這行沒有執行到，去查呼叫的路徑",
+            "level": "misconception",
+            "reply": "螢幕是 console 的一種，螢幕沒有不代表沒執行到。往下看訊息到那裡之前還有哪幾關。"
+          },
+          {
+            "text": "先查 buffer 裡有沒有這則訊息",
+            "level": "solid",
+            "reply": "對，這一步很便宜。往下讀時留意：查到「有」和「沒有」，接下來的修法差在哪裡？"
+          },
+          {
+            "text": "在附近多加幾行 `printk`，再重編一次",
+            "level": "partial",
+            "reply": "多加幾行是常見的做法。但如果原因沒變，新加的幾行也可能一樣看不到。往下看怎麼先縮小範圍。"
+          },
+          {
+            "text": "不確定",
+            "level": "unsure",
+            "reply": "回想第 1 節：訊息先放到哪裡，之後才送去哪裡？這兩個地方可能不一樣。"
+          }
+        ],
+        "evidence": [
+          "訊息消失有不同層的原因，先用 dmesg 分出「沒印」和「沒記」。"
+        ]
+      },
+      "confirm": [
+        {
+          "id": "s4-c1",
+          "q": "`console_loglevel` 是 4，沒有開 `ignore_loglevel`。driver 執行了一次 `pr_warn()`，它的等級是 4。buffer 沒有被覆蓋。訊息會在哪裡出現？",
+          "options": [
+            {
+              "text": "console 和 dmesg 都看得到",
+              "misconception": "以為等級和門檻相同時會印出來",
+              "why": "比較式用的是大於等於。等級 4 碰上門檻 4，也會被 console 擋下。"
+            },
+            {
+              "text": "console 看得到，dmesg 看不到",
+              "misconception": "把 console 的過濾當成對 buffer 的過濾",
+              "why": "方向反了。這個過濾只作用在送往 console 的路上。"
+            },
+            {
+              "text": "console 和 dmesg 都看不到",
+              "misconception": "以為被過濾的訊息沒有記下來",
+              "why": "等級過濾不會阻止訊息進 buffer。"
+            },
+            {
+              "text": "dmesg 看得到，console 看不到",
+              "correct": true,
+              "why": "4 大於等於 4，所以 console 不印。過濾只影響 console，訊息照樣進了 buffer。"
+            }
+          ],
+          "evidence": [
+            "return (level >= console_loglevel && !ignore_loglevel);",
+            "這個過濾只影響 console。訊息照樣進 buffer，dmesg 讀得到。"
+          ]
+        },
+        {
+          "id": "s4-c2",
+          "q": "某個檔案定義了 `DEBUG`，所以 `pr_debug()` 有編進去，等級是 7。dmesg 看得到它，console 卻沒有。哪個做法能讓之後的同一行也印到 console？",
+          "options": [
+            {
+              "text": "執行 `dmesg -n 8`，把門檻調到 8",
+              "correct": true,
+              "why": "等級 7 小於 8，console 就會印。dmesg 已經看得到，表示問題只在 console 的過濾。"
+            },
+            {
+              "text": "執行 `dmesg -n 7`，把門檻調到 7",
+              "misconception": "以為門檻要設成和訊息一樣的等級",
+              "why": "console 只印小於門檻的訊息。7 沒有小於 7，還是會被擋。"
+            },
+            {
+              "text": "打開 `CONFIG_DYNAMIC_DEBUG`，再重編一次",
+              "misconception": "把 console 過濾當成被編譯掉",
+              "why": "這是用來救「被編掉」的 `pr_debug()`。dmesg 已經有它，代表它沒有被編掉。"
+            },
+            {
+              "text": "開機加 `log_buf_len=4M`，把 buffer 變大",
+              "misconception": "把 console 過濾當成訊息被覆蓋",
+              "why": "這是用來處理舊訊息被覆蓋。題目的訊息還在 buffer 裡。"
+            }
+          ],
+          "evidence": [
+            "console 只印小於 console_loglevel 的訊息",
+            "console 過濾 | dmesg 有，螢幕沒有 | 開機加 ignore_loglevel 或 loglevel=8，或 dmesg -n 8"
+          ]
+        }
+      ],
+      "reteach": "想像公司門口有一本訪客簿和一個廣播器。每位訪客都登記在簿子上，廣播器只唸重要的客人。沒聽到廣播，不代表沒有人來，翻簿子就知道。簿子是 buffer，廣播器是 console。比喻到這裡為止：kernel 用數字表示重要性，而且數字越小越嚴重。",
+      "deeper": {
+        "q": "dmesg 裡也沒有這則訊息，它不是 `pr_debug()`，開機最早的訊息也都還在。接下來該懷疑什麼？",
+        "a": "懷疑那行程式根本沒有執行到。下一步用 ftrace 確認函式有沒有被呼叫，這是第 3 回的內容。"
+      }
+    },
+    {
+      "n": 5,
+      "title": "不讓重複的訊息淹掉重要的訊息",
+      "probe": {
+        "id": "s5-probe",
+        "q": "封包處理的錯誤路徑每秒跑幾百萬次，裡面有一行 `pr_err()`。buffer 的大小固定。最先不見的會是哪些訊息？",
+        "options": [
+          {
+            "text": "最早的那幾則，可能包括真正的原因",
+            "level": "solid",
+            "reply": "對，最有用的線索反而先消失。往下讀時留意：限制印的次數時，額度要記在哪裡？"
+          },
+          {
+            "text": "最新的那幾則，buffer 滿了就寫不進去",
+            "level": "misconception",
+            "reply": "這個 buffer 是環，滿了不會拒絕新的。回想第 1 節：寫滿一圈後，哪一端會被蓋掉？"
+          },
+          {
+            "text": "都不會不見，只是 console 印得比較慢",
+            "level": "partial",
+            "reply": "console 確實會落後。但 buffer 的空間有限，再想想落後一整圈之後會怎樣。"
+          },
+          {
+            "text": "不確定",
+            "level": "unsure",
+            "reply": "回想第 1 節：buffer 是一個環。寫滿一圈之後，新紀錄會放在誰的位置上？"
+          }
+        ],
+        "evidence": [
+          "一秒就能洗掉整個 buffer，最早那則說明原因的訊息也跟著不見。"
+        ]
+      },
+      "confirm": [
+        {
+          "id": "s5-c1",
+          "q": "兩個 driver 各有一行 `pr_err_ratelimited()`。網路卡那行剛把額度用完。同一秒內，磁碟那行第一次被觸發。磁碟的訊息會印嗎？",
+          "options": [
+            {
+              "text": "不會，整個 kernel 共用每 5 秒 10 則",
+              "misconception": "把每個呼叫點的額度當成全系統的額度",
+              "why": "每 5 秒 10 則是預設值，但不是全系統合用一份。看計數狀態宣告在哪裡。"
+            },
+            {
+              "text": "會，它有自己的計數，和網路卡那行無關",
+              "correct": true,
+              "why": "計數狀態是巨集裡的 static 變數。兩行程式展開後各有一份，互不影響。"
+            },
+            {
+              "text": "會，因為 `pr_err` 等級夠高，不受限速",
+              "misconception": "以為嚴重的訊息可以繞過限速",
+              "why": "巨集裡沒有依等級放行。它只看 `__ratelimit()` 的結果。"
+            },
+            {
+              "text": "不會，同一顆 CPU 上的訊息共用一份額度",
+              "misconception": "以為額度跟著 CPU 走",
+              "why": "計數狀態沒有依 CPU 分開，也沒有依 CPU 合併。"
+            }
+          ],
+          "evidence": [
+            "static 寫在巨集裡，所以每個呼叫點各有自己的額度，互不影響。"
+          ]
+        },
+        {
+          "id": "s5-c2",
+          "q": "函式 `report()` 沒有被 inline，裡面只有一行 `pr_info_ratelimited()`，用預設值，之前沒觸發過。三個地方在 1 秒內依序各呼叫它 20 次。共印出幾則？",
+          "options": [
+            {
+              "text": "60 則",
+              "misconception": "以為限速只限制連續的重複，不限制總數",
+              "why": "每次呼叫都會執行到巨集，但額度用完後就不印了。"
+            },
+            {
+              "text": "30 則",
+              "misconception": "把「呼叫函式的地方」當成巨集的呼叫點",
+              "why": "三個地方呼叫的是同一個函式，裡面只有一行巨集，所以只有一份計數。"
+            },
+            {
+              "text": "10 則",
+              "correct": true,
+              "why": "巨集只在 `report()` 裡展開一次，三個地方共用那一份計數。1 秒還在 5 秒的區間內，所以最多 10 則。"
+            },
+            {
+              "text": "3 則",
+              "misconception": "把限速當成每個呼叫者只印一次",
+              "why": "每處只印第一次，那是「只印一次」類巨集的想法，而且同樣要看有幾份狀態。"
+            }
+          ],
+          "evidence": [
+            "預設值是每 5 秒最多 10 則。",
+            "static 寫在巨集裡，所以每個呼叫點各有自己的額度，互不影響。"
+          ]
+        }
+      ],
+      "reteach": "想像每個水龍頭都裝了自己的節流閥。廚房那個開到底被限住了，浴室那個還是照常出水。節流閥裝在水龍頭上，不在總水管上。比喻到這裡為止：節流閥是讓水變慢，這裡是額度用完就不印，等下一個區間才恢復。",
+      "deeper": {
+        "q": "被限速擋掉的訊息，你怎麼知道有多少？",
+        "a": "之後會有一行訊息回報數量，內容帶著 callbacks suppressed。"
+      }
+    }
+  ]
+}
