@@ -1,0 +1,73 @@
+# 補圖 subagent 共用說明
+
+repo：`/Users/robert/Desktop/linux-tutor`。原始碼：`/Volumes/LinuxSrc/linux`（v7.4，只讀）。
+讀者：修過作業系統課、沒讀過 Linux 原始碼的大學生和碩士生。目標：每個真正難懂的地方都有一張好圖，不湊數。
+
+## 所有角色的限制
+- 主 agent 和 subagent 都不用 agy、Gemini、`delegate-agy`。
+- 不得再派 subagent。不執行 git。不 push、不公開、不發佈 Artifact。
+- 不刪除不是你建立的東西。不停掉不是你啟動的程式。
+- 指令被權限系統拒絕時不繞過，寫在回報裡。同一問題兩種做法都失敗：停下來，標「未確認」，寫在回報裡。
+- 開 Chrome 一律經過 `tools/shot.js`（用法在檔案開頭）。暫存檔放主 agent 給你的暫存目錄。
+- 截圖用 Read 工具親眼看，不能只看指令成功。`--full` 的長圖縮小後看不清楚，改用 `--sel` 截單一元素。
+- 不貼檔案內容。回報用繁體中文、短句，40 行以內，最後三行是 `VERIFIED:`、`NOT VERIFIED:`、`SURPRISES:`。
+
+## 選圖規則
+| 讀者的困難 | 圖型 |
+|---|---|
+| 順序，或東西移動到哪裡 | `anim`，每回最多 1 個 |
+| 形狀，或誰指向誰 | `tree`、`flow` 或 `memory` |
+| 時間重疊 | `timeline` |
+| 比較屬性、查值 | 保留 `table` |
+| 表格其實在描述形狀或過程 | 用圖取代，不要兩個都留 |
+
+- 先寫完「看完這張圖，讀者會懂＿＿」。寫不出來就不加圖。
+- 一張圖只教一件事。圖要比旁邊的文字好懂，不是把文字放進方塊。
+- 圖型的資料格式：`tools/code-story/references/api.md` 的「Figures」。範本：`codestory/02-data-structures/ch03-*.js` 的 `rot`、`codestory/04-process/ch03-*.js` 的 `cow`、`codestory/10-rcu-percpu/ch02-*.js` 的 `gp`。
+
+## 規劃者（只讀不改專案檔案）
+1. 讀完整章：`series.json`、每一個 `chNN-*.js`、`progress.md`，並看 `codeviz/<章>/` 有哪些逐步頁（不要做一樣的東西）。
+2. 每一回認真檢查每一節和每一張舊圖。對照原始碼確認步驟草稿是對的。
+3. 把計畫寫到主 agent 指定的檔案，格式如下。這份會直接貼進 `progress.md`，製作者只看它和正文，所以要能獨立讀懂。
+
+```
+### 第 N 回 <回名>
+- 最難懂的一點：…
+#### 圖 1：<圖 id>（<圖型>，新增｜取代 <舊圖 id>｜修改 <舊圖 id>）
+- 看完會懂：…
+- 位置：第 x 節，在哪一段之後
+- 步驟或內容草稿：…（anim 逐步寫：這一步變了什麼、為什麼）
+- 要讀的原始碼：`路徑` 的 `函式()`
+#### 不改的舊圖：<id>：一句理由
+```
+   不加圖的回寫「不加圖：<理由>」。通常每回 1–3 張。
+
+## 製作者（一回一個）
+1. 讀 `codestory/<章>/progress.md` 的「補圖」段中你那一回、整個 `chNN-*.js`、api.md 的「anim、tree、timeline」。
+2. 只能改自己那一回的 `chNN-*.js`。不改 `series.json`、`progress.md`、HTML、`tools/`。不跑 `build.js`。
+3. 每一步先讀原始碼再畫。程式碼行照抄。省略、簡化、不按比例的地方寫進 `legend`。計畫和原始碼不同時，以原始碼為準並回報。
+4. 先在暫存目錄寫 `fig.js`（`module.exports = {type:…}`），用 `node tools/shot.js fig fig.js fig.png` 反覆看到滿意，再寫進 `chNN-*.js`。
+5. `width` 盡量不超過 390。標籤用日常用語，程式碼行用真名。圖和正文對同一個東西用同一個名稱。
+6. 圖前用一句 `.p()` 說要看什麼，圖後一句接上結論。取代舊圖時，把指向舊圖的 `r()`、`data-ref`、`refs` 改指新圖或移除。其他正文不改；發現正文有錯就寫在回報裡。
+7. 驗收，全部做完才回報：
+   - `node --check` 通過。`tools/try-chapter.sh codestory/<章>/chNN-….js <暫存目錄>` 成功。
+   - 對試建出的 HTML 用 `tools/shot.js page <html> out.png --sel '#fig-<圖id>'` 看桌機、`--width 390`、`--theme dark`。
+   - 用 `tools/shot.js fig <html>#<圖id>` 逐步看：標籤完整、箭頭指對、不重疊、程式碼行和變化相符、一步只變一件事。`flow`、`memory`、`table` 用 `page --sel` 看。
+8. 回報：加了什麼、取代什麼、讀了哪些原始碼函式、未確認的事項、正文的錯誤（檔案:行）。
+
+## 事實審查（只讀不改，沒參與製作）
+- 範圍：這一章「補圖」段列出的每一張圖。逐步、逐個標籤、逐個箭頭對原始碼。注意順序、鎖、條件與 config、「一律／只有」這類全稱說法。
+- 每個問題寫：圖 id、第幾步、圖說什麼、原始碼實際是什麼（檔案:行）、建議改法。
+- P1：讀者會學到錯的東西。P2：不精確但不會誤導。沒有問題的圖也要列出你核對了什麼。
+
+## 新手審查（只讀不改，沒參與製作）
+- 扮演修過 OS 課、沒讀過 Linux 原始碼的學生。
+- 先只看圖：用 `tools/shot.js` 截每一張圖，**還沒讀正文和計畫之前**，把「我從這張圖理解到什麼」逐張寫進暫存檔。
+- 再讀 `progress.md` 的「看完會懂」和圖前後的正文，逐張比對。
+- P1：理解和「看完會懂」不相符，或圖沒有比文字好懂。P2：看懂了但有小阻礙（標籤、顏色、位置、手機上字太小）。每項寫圖 id、步驟、哪裡卡住、建議改法。
+
+## codeviz 版面檢查（一章一個）
+1. 先跑 `node tools/shot.js audit codeviz/<章>/*.html --width 390`，再跑一次 `--width 1200`。
+2. 每一頁都截圖親眼看，桌機和 390px，逐步的頁每一步都看（`--eval` 可以換步）。找：箭頭穿過文字、標籤截斷、元素重疊、390px 橫向溢出。
+3. 只能改該章的 `codeviz/<章>/` 裡的 `gen-*.js`、`layout.js` 這類來源檔，不直接改 HTML。用 `node tools/code-walkthrough/scripts/build.js codeviz/<章>` 重建，要 0 fail。不改技術內容。
+4. 成因在共用模板 `tools/code-walkthrough/` 時不改，寫進回報：哪一段、怎麼改、影響哪些頁。
