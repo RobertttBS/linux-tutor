@@ -96,7 +96,7 @@ st('queue', '資料依序，<code>tcp_queue_rcv()</code> 更新 <code>rcv_nxt</c
   { lane: 0, short: '排入', simple: '資料進收件匣，記下下一個序號。' }, { active: ['put'], focus: ['rq', 'tcp'] });
 s.deferred = 1;
 st('defer', '該送 ACK 了，但現在是在持有者的脈絡裡清 backlog。<code>__tcp_ack_snd_check()</code> 只設 <code>TCP_ACK_DEFERRED</code> 旗標就返回。',
-  { lane: 0, short: '延後 ACK', simple: '回覆先記一筆，等全部處理完再送。', ask: '為什麼不現在就送 ACK？', answer: '清單裡可能還有資料。全部處理完再送一個累積 ACK 就夠了。條件是 <code>sock_owned_by_user_nocheck</code> 成立且 sysctl <code>tcp_backlog_ack_defer</code> 開著（預設開）。', deep: '是否要送 ACK 的前置條件見回 3；本情境用假設讓它成立。' },
+  { lane: 0, short: '延後 ACK', simple: '回覆先記一筆，等全部處理完再送。', ask: '為什麼不現在就送 ACK？', answer: '清單裡可能還有資料。全部處理完再送一個累積 ACK 就夠了。條件是 <code>sock_owned_by_user_nocheck</code> 成立且 sysctl <code>tcp_backlog_ack_defer</code> 開著（預設開）。', deep: '是否要送 ACK 的前置條件見第 3 回；本情境用假設讓它成立。' },
   { focus: ['tcp'] });
 s.bl.length = 0; s.blLen = 0; s.slock = 'process 持有';
 st('cbc', '清單處理完，<code>__sk_flush_backlog()</code> 仍持有 <code>slock</code>，呼叫協定的 <code>release_cb</code>。',

@@ -45,19 +45,20 @@ T.anchors({
   rcuopen: A('open', s.open, 'filp = path_openat(&nd, op, flags | LOOKUP_RCU);'),
   retry: A('open', s.open, 'filp = path_openat(&nd, op, flags);'),
 });
-T.panel({ id: 'tree', type: 'ds', title: '記憶體裡的 dentry' });
+// 6 個 dentry 橫排在 390px 看不到目前位置，所以一列一個，由上到下就是父到子
+T.panel({ id: 'tree', type: 'grid', title: 'dentry cache（路徑上）', legend: '由上到下是父到子。黃色：目前位置（nd->path）。藍色：這一步查到或改到的 dentry。' });
 T.panel({ id: 'nd', type: 'kv', title: '走訪中的狀態（nameidata）' });
 
 const st = { cache: new Set(['/', 'mnt']), mode: 'RCU', at: '/', seq: { '/': 4, mnt: 2, a: 6, b: 2, c: 8, data: 2 }, saw: null, ref: {}, renamed: false };
 const chain = ['/', 'mnt', 'a', 'b', 'c', 'data'];
 function snap(hot) {
-  const nodes = chain.filter(n => st.cache.has(n)).map(n => {
-    const i = chain.indexOf(n), next = chain[i + 1];
-    return { id: n === '/' ? 'root' : n, title: n === 'b' && st.renamed ? 'x（原 b）' : n, cls: n === st.at ? 'need' : n === hot ? 'moved' : 'home',
-      fields: [['d_seq', st.seq[n]], ['count', st.ref[n] ? '+1' : '原值'], ['child', next && st.cache.has(next) ? { ref: next } : null]] };
+  const rows = chain.map(n => {
+    const h = n === 'b' && st.renamed ? 'x（原 b）' : n;
+    if (!st.cache.has(n)) return { h, c: [['—', 'ff'], ['—', 'ff'], ['不在快取', 'ff']] };
+    const cls = n === st.at ? 'need' : n === hot ? 'moved' : 'home';
+    return { h, c: [[String(st.seq[n]), cls], [st.ref[n] ? '+1' : '原值', cls], [n === st.at ? '← nd->path' : '', cls]] };
   });
-  const cur = st.at === '/' ? 'root' : st.at;
-  return { tree: { items: [{ id: 'd', shape: 'nodes', layout: 'list', label: 'dentry cache（路徑上）', start: 'root', next: 'child', nodes, vars: { 'nd->path': cur } }], focus: [] },
+  return { tree: { cols: ['d_seq', 'count', '目前位置'], rows },
     nd: { '模式': st.mode === 'RCU' ? 'RCU-walk（LOOKUP_RCU）' : 'ref-walk', '目前位置': st.at, '記下的 seq': st.mode === 'RCU' ? st.seq[st.at] : '不用（持 reference）', '持有 reference': Object.keys(st.ref).filter(k => st.ref[k]).join(', ') || '無' } };
 }
 const step = (anchor, text, o = {}) => T.step(anchor, text, { exec: o.exec || 'run', short: o.short, simple: o.simple, deep: o.deep, cite: o.cite, ask: o.ask, answer: o.answer, P: snap(o.hot) });
@@ -70,7 +71,7 @@ step('rcu', '查 <code>mnt</code>：<code>__d_lookup_rcu()</code> 命中，記�
 step('cross', '<code>mnt</code> 是掛載點，<code>step_into()</code> 走慢分支跨到掛上去的檔案系統根目錄，序號照樣要驗。', { short: '前進', simple: '讀完再確認沒人改過。', hot: 'mnt' });
 step('rcu', '查 <code>a</code>：雜湊表裡沒有。', { short: 'a 沒中', simple: '快取沒有，要去問檔案系統，但現在不能睡。', ask: 'RCU-walk 裡快取沒命中，能直接呼叫 ext4 的 lookup 嗎？', answer: '不能。讀磁碟會睡眠，而 RCU read lock 裡不能睡。要先離開 RCU-walk。' });
 st.mode = 'REF'; st.ref.mnt = true;
-step('leg', '<code>try_to_unlazy()</code> 替目前位置加 reference，再比對序號；成功就 <code>leave_rcu()</code>。已經走過的部分不必重走。', { short: '換軌', simple: '把手上的位置抓牢，然後換走可以睡覺的路。', hot: 'mnt', cite: [F, 'if (unlikely(!lockref_get_not_dead(&path->dentry->d_lockref))) {'] });
+step('leg', '<code>try_to_unlazy()</code> 替目前位置加 reference，再比對序號；成功就 <code>leave_rcu()</code>。絕對路徑時也替根目錄加 reference，圖上省略。已經走過的部分不必重走。', { short: '換軌', simple: '把手上的位置抓牢，然後換走可以睡覺的路。', hot: 'mnt', cite: [F, 'if (unlikely(!lockref_get_not_dead(&path->dentry->d_lockref))) {'] });
 step('miss', '<code>lookup_fast()</code> 回傳 <code>NULL</code>，<code>walk_component()</code> 接著呼叫 <code>lookup_slow()</code>。', { short: '回 NULL', simple: '告訴上層：要走慢路。' });
 st.cache.add('a');
 step('alloc', '<code>d_alloc_parallel()</code> 掛上一個「查找中」的 dentry。同名的其他查找會等它。', { short: '佔位', simple: '先放一塊牌子：這個名字我在查。', hot: 'a' });
@@ -80,11 +81,12 @@ step('comp1', '走到 <code>a</code>。現在是 ref-walk，位置靠 reference 
 for (const n of ['b', 'c']) {
   st.cache.add(n);
   const prev = st.at;
-  go(n); st.ref[n] = true; st.ref[prev] = false;
   step('look', `查 <code>${n}</code>：ref-walk 裡沒命中，同樣走 <code>lookup_slow()</code> → <code>ext4_lookup()</code>。`, { short: `查 ${n}`, simple: '同一套再做一次。', hot: n });
+  go(n); st.ref[n] = true; st.ref[prev] = false;   // 查到之後，step_into() 才前進
 }
-st.cache.add('data'); go('data'); st.ref.data = true; st.ref.c = false;
+st.cache.add('data');
 step('lopen', '最後一個成分由 <code>open_last_lookups()</code> 處理：<code>lookup_fast</code> 沒中，改走 <code>lookup_open()</code> → <code>ext4_lookup()</code>。', { short: '查 data', simple: '最後一個名字由開檔的程式自己查。', hot: 'data' });
+go('data'); st.ref.data = true; st.ref.c = false;
 step('donecond', '<code>complete_walk()</code>：<code>LOOKUP_RCU</code> 已經清掉，這個分支不執行，不用再換。開檔成功。', { short: '冷：完成', simple: '走到了，結果已經握在手上。' });
 
 T.phase('② 全部在快取');

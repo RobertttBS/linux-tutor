@@ -25,12 +25,12 @@ const P = (active, focus = [], set = {}) => { Object.assign(v, set); return { ma
 const st = (a, text, short, simple, p, extra = {}) => T.step(a, text, { exec: 'narr', short, simple, P: p, ...extra });
 st('open', '<code>openat()</code> 進來。先保留 fd 編號；檔案開好後才 <code>fd_install()</code>，別人才看得到。', 'openat', '使用者要打開一個檔案。', P(['sys'], ['vfs']));
 st('walk', '逐段查 dentry cache。命中不寫共享資料；沒中才問 ext4。', 'path walk', '一層一層把名字查成目錄項目。', P(['look'], ['dc'], { dc: '/mnt/a/b/c/data' }), { drill: { page: 'walk.html', short: '起點', label: '逐步看 RCU-walk 退回' } });
-st('dopen', '<code>do_dentry_open()</code> 把 inode 的函式表抄到 <code>struct file</code>。', '定表', '開檔時就決定之後找誰讀。', P(['ask'], ['fs'], { vfs: 'f_op = ext4' }));
+st('dopen', '<code>do_dentry_open()</code> 把 inode 的函式表抄到 <code>struct file</code>。', '定表', '開檔時就決定之後找誰讀。', P([], ['vfs', 'fs'], { vfs: 'f_op = ext4' }));
 st('vread', '<code>read()</code> 依 <code>f_op</code> 分流，ext4 交給通用的 <code>filemap_read()</code>。', 'read', '讀取先走通用流程。', P(['sys'], ['vfs']));
 st('pages', '找 page cache。沒有就發起預讀。', '查快取', '手邊有就直接給，沒有才去拿。', P(['page'], ['pc'], { pc: '沒有' }));
-st('ra', 'ext4 把檔案位移換成 sector，組出 <code>bio</code>。', '組 bio', '檔案系統說出資料在磁碟哪裡。', P(['fill', 'bio'], ['fs'], { pc: 'folio 上鎖', fs: '4 個資料 bio' }));
+st('ra', '通用的預讀已經配好 folio、放進快取。ext4 取出它們，把檔案位移換成 sector，組出 <code>bio</code>。', '組 bio', '檔案系統說出資料在磁碟哪裡。', P(['fill', 'bio'], ['fs'], { pc: 'folio 上鎖', fs: '4 個資料 bio' }));
 st('plug', '<code>bio</code> 變成 <code>request</code>，先留在 plug 裡合併。', 'plug', '相鄰的要求先黏在一起。', P(['bio'], ['blk'], { blk: '46 bio → 15 request' }));
 st('rq', '離開 plug 後派給 driver 的 <code>queue_rq()</code>。', '派送', '排到位置後交給磁碟。', P(['io'], ['dev'], { dev: 'tag 認領' }));
 st('irq', '完成中斷。回到適當的 CPU 收尾。', '中斷', '磁碟說做完了。', P(['irq'], ['blk']));
-st('end', '<code>folio_end_read()</code> 設 uptodate、解鎖、喚醒讀者，<code>read()</code> 把資料複製出去。', '喚醒', '叫醒等資料的人。', P(['wake'], ['pc'], { pc: 'uptodate' }));
+st('end', '<code>bio</code> 的完成函式（ext4 的 <code>__read_end_io()</code>）呼叫 <code>folio_end_read()</code>：設 uptodate、解鎖、喚醒讀者，<code>read()</code> 把資料複製出去。', '喚醒', '叫醒等資料的人。', P(['wake'], ['pc'], { pc: 'uptodate' }));
 T.emit(path.join(__dirname, 'overview.html'));
