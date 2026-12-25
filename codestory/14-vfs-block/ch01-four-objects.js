@@ -55,7 +55,7 @@ P.chapter({ series: __dirname + '/series.json', n: 1 })
     t: T(6, 180, 'unlink 到 close 之間：路徑打不開，fd 照樣讀寫。', { anchor: 'start', tone: 'ok' }), t2: T(6, 208, '最後一個引用放掉，inode 才釋放。', { anchor: 'start' }) },
   edges: {}, hot: ['c'] })
 .p('<code>unlink</code> 只斷了名字。inode 要等連結數是 0、最後一個引用也放掉，才連同資料一起釋放。')
-.aside('<p>生命週期靠 reference count。<code>dup()</code> 和 <code>fork()</code> 讓多個 fd 指向同一個 <code>struct file</code>，所以它們共用 <code>f_pos</code>。分開 <code>open()</code> 則各有一個。<code>struct file</code> 持有 dentry 的 reference，dentry 持有 inode 的 reference，所以只要檔案開著，dentry 物件和內容都不會被回收。<code>unlink()</code> 只是把名字拿掉：之後用路徑查不到，已經開著的 fd 照樣能用。</p>', { kind: 'deep' })
+.aside('<p>生命週期靠引用計數。<code>dup()</code> 和 <code>fork()</code> 讓多個 fd 指向同一個 <code>struct file</code>，所以它們共用 <code>f_pos</code>。分開 <code>open()</code> 則各有一個。<code>struct file</code> 持有 dentry 的 reference，dentry 持有 inode 的 reference，所以只要檔案開著，dentry 物件和內容都不會被回收。<code>unlink()</code> 只是把名字拿掉：之後用路徑查不到，已經開著的 fd 照樣能用。</p>', { kind: 'deep' })
 .conclude('名字（dentry）、內容（inode）、開啟狀態（file）是三個物件，各有自己的生命週期。',
   { proof: 'B1 上量到 <code>sizeof(dentry)=192</code>、<code>sizeof(inode)=560</code>、<code>sizeof(file)=176</code>、<code>sizeof(super_block)=1408</code>。' })
 
@@ -67,7 +67,7 @@ P.chapter({ series: __dirname + '/series.json', n: 1 })
   focus: { a: 'f->f_inode = inode;', b: 'f->f_mapping = inode->i_mapping;', err: 'f->f_wb_err = filemap_sample_wb_err(f->f_mapping);' }, title: 'do_dentry_open()：抄指標' })
 .code({ file: 'fs/open.c', fn: 'static int do_dentry_open(struct file *f,', from: 'f->f_op = fops_get(inode->i_fop);', to: 'f->f_mode |= FMODE_OPENED;',
   focus: { op: 'f->f_op = fops_get(inode->i_fop);', sec: 'error = security_file_open(f);', call: 'error = open(inode, f);' }, title: 'do_dentry_open()：換函式表並呼叫 ->open' })
-.p('<code>fops_get()</code> 同時增加 module 的 reference count，開著的檔案不會讓 driver module 被卸載。<code>->open()</code> 還可以把 <code>f_op</code> 換成另一張。字元裝置就是這樣：inode 上是通用的表，<code>open</code> 時依裝置號換成 driver 的表。')
+.p('<code>fops_get()</code> 同時增加 module 的引用計數，開著的檔案不會讓 driver module 被卸載。<code>->open()</code> 還可以把 <code>f_op</code> 換成另一張。字元裝置就是這樣：inode 上是通用的表，<code>open</code> 時依裝置號換成 driver 的表。')
 .fig({ type: 'chain', id: 'c-open', items: [ { id: 'a', fn: 'do_dentry_open()', depth: 0, cls: 'hot' }, { id: 'b', fn: 'f->f_op = fops_get(inode->i_fop)', depth: 1 }, { id: 'c', fn: 'security_file_open()', depth: 1, note: 'LSM 檢查' }, { id: 'd', fn: 'f->f_op->open()', depth: 1, note: '檔案系統或 driver 的 hook' } ] })
 .aside('<p><code>open</code> 之後記下 <code>FMODE_CAN_READ</code>：<code>f_op</code> 有 <code>read</code> 或 <code>read_iter</code> 才會設。之後 <code>vfs_read()</code> 只檢查這個位元。<code>f_wb_err</code> 記下開啟當下的回寫錯誤序號，之後 <code>fsync</code> 回報取樣之後的錯誤；取樣當下已經發生、但還沒有任何人看過的錯誤也會回報。</p>', { kind: 'deep' })
 .conclude('<b>手法：把只需要做一次的決定放在建立物件時</b>，熱路徑只讀結果。',

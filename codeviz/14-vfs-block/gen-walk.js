@@ -94,7 +94,7 @@ st.mode = 'RCU'; st.ref = {}; go('/');
 step('rcuopen', '第二次開同一個檔案，重新從 <code>/</code> 用 RCU-walk 開始。', { short: '重來', simple: '這次快取是滿的。' });
 for (const n of ['mnt', 'a', 'b', 'c', 'data']) { go(n); step('rcu', `<code>${n}</code> 命中；只讀序號，不寫 <code>count</code>。`, { short: `${n} 命中`, simple: '讀一下就走。', hot: n }); }
 st.ref.data = true; st.mode = 'REF';
-step('done', '最後 <code>complete_walk()</code> 呼叫 <code>try_to_unlazy()</code>，只替終點加 reference。', { short: '暖：完成', simple: '只有最後要交出去的那個才抓牢。', ask: '暖快取走 5 層，寫了幾次 reference count？', answer: '只有終點一次（面板上只有 data 是 +1）。中間的目錄完全沒寫。' });
+step('done', '最後 <code>complete_walk()</code> 呼叫 <code>try_to_unlazy()</code>，只替終點加引用計數。', { short: '暖：完成', simple: '只有最後要交出去的那個才抓牢。', ask: '暖快取走 5 層，寫了幾次引用計數？', answer: '只有終點一次（面板上只有 data 是 +1）。中間的目錄完全沒寫。' });
 
 T.phase('③ 走到一半被改名（推演）');
 st.mode = 'RCU'; st.ref = {}; go('a');

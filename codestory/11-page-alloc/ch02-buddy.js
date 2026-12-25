@@ -109,7 +109,7 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
 .p('下圖是一個不可搬的請求：自己的串列沒貨，可回收區也沒貨，只能向可搬區借。先試左邊的 claim，不成才用右邊的 steal。')
 .fig(FB)
 .p('左邊下次再要，自己的串列就有貨。右邊下次又得借，而且那塊可搬區從此拼不回完整的 2 MiB，除非搬不走的頁自己被釋放。所以從 <code>ZONE_NORMAL</code> 開始找的請求，快速路徑還會帶 <code>ALLOC_NOFRAGMENT</code>：先禁止小塊的借用，把所有本地 zone 看過一輪再放寬。B1 只有 ZONE_DMA 有頁，不會走到這一條。')
-.aside('<p><code>MIGRATE_HIGHATOMIC</code> 是給不能睡的高 order 配置預留的區塊。<code>MIGRATE_CMA</code> 是開機時劃給 DMA 大塊的區域，平常只借給可搬的配置，需要時把它們搬走。<code>MIGRATE_ISOLATE</code> 用在熱拔除和 <code>alloc_contig</code>。</p><p>常見的觀察方法：<code>/proc/pagetypeinfo</code> 看每種型別有多少塊；tracepoint <code>mm_page_alloc_extfrag</code> 在每次借用別型別時觸發。</p>', { kind: 'deep' })
+.aside('<p><code>MIGRATE_HIGHATOMIC</code> 是給不能睡且帶 <code>__GFP_HIGH</code>（例如 <code>GFP_ATOMIC</code>）的高 order 配置預留的區塊。<code>MIGRATE_CMA</code> 是開機時劃給 DMA 大塊的區域，平常只借給可搬的配置，需要時把它們搬走。<code>MIGRATE_ISOLATE</code> 用在熱拔除和 <code>alloc_contig</code>。</p><p>常見的觀察方法：<code>/proc/pagetypeinfo</code> 看每種型別有多少塊；tracepoint <code>mm_page_alloc_extfrag</code> 在每次借用別型別時觸發。</p>', { kind: 'deep' })
 .conclude('<b>手法：把生命週期和可搬性相近的物件放在一起</b>，讓碎片化只發生在本來就搬不走的區域。',
   { proof: 'GDB 讀到 <code>MIGRATE_PCPTYPES=3 MIGRATE_TYPES=6</code>（CMA 與 ISOLATE 有開）。借用的次數未量測：要看可 <code>echo 1 &gt; /sys/kernel/tracing/events/kmem/mm_page_alloc_extfrag/enable</code>。', cite: [PA, 'fragmentations if they fell back to allocating from a movable block'] })
 

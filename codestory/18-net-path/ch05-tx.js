@@ -89,7 +89,7 @@ P.chapter({ series, n: 5 })
 .p('<code>netdev_xmit_more()</code> 為真表示後面馬上還有封包，這次不敲。<code>__netdev_tx_sent_queue()</code> 同時把位元組數記給 BQL，回傳要不要敲。')
 .p('例外：<code>xmit_more</code> 為真但佇列已經停了，仍然要敲。後面不會再有封包來幫忙敲，裝置不知道有工作，就不會完成，佇列也不會被叫醒。所以條件是 <code>!xmit_more || netif_xmit_stopped(txq)</code>；BQL 版本在 <code>__netdev_tx_sent_queue()</code> 裡做同樣的事。', { cite: [['drivers/net/virtio_net.c', '!xmit_more || netif_xmit_stopped(txq);', 3435], ['include/linux/netdevice.h', 'return netif_tx_queue_stopped(dev_queue);', 3989]] })
 .p('回傳值只有兩種正常意義。<code>NETDEV_TX_OK</code>：skb 歸 driver 了（即使丟掉也回這個）。<code>NETDEV_TX_BUSY</code>：沒收，核心重排。後者視為錯誤路徑：driver 應該在 ring 快滿時<b>事先停佇列</b>。', { cite: ['Documentation/networking/driver.rst', 'The ndo_start_xmit method must not return NETDEV_TX_BUSY under'] })
-.conclude('<b>手法：能合併的通知就合併（<code>xmit_more</code>）。</b>',
+.conclude('<b>手法：能合併的通知就合併（<code>xmit_more</code>），但佇列停了一定要敲。</b>',
   { proof: '上傳量測：<code>start_xmit</code> 7302 次，<code>tx0_kicks=4593</code>。' })
 
 .section('在裝置送完之後回收', {

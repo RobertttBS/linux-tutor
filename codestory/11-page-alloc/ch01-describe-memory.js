@@ -128,7 +128,7 @@ P.chapter({ series: __dirname + '/series.json', n: 1 })
     edges: {}, hot: ['c', 'd'] })
 .p('在「不足」那一段，快速路徑會失敗。慢路徑叫醒 kswapd，再把水位放寬到 <code>min</code>，所以一般配置還拿得到（第 4 回）。<code>low</code> 到 <code>high</code> 之間，kswapd 做什麼要看它原本是醒的還是睡的，原因在 Ch13 第 3 回。')
 .p('<code>min</code> 以下那一段就是保留量。誰能拿、拿多深，第 3 回會用實測回答。')
-.aside('<p><code>lowmem_reserve[]</code> 解決另一個問題：可以用高位 zone 的請求，不要把低位 zone 吃光，低位 zone 留給只能用它的人。<code>nr_reserved_highatomic</code> 是留給不能睡的高 order 配置的整塊保留區。</p>', { kind: 'deep' })
+.aside('<p><code>lowmem_reserve[]</code> 解決另一個問題：可以用高位 zone 的請求，不要把低位 zone 吃光，低位 zone 留給只能用它的人。<code>nr_reserved_highatomic</code> 是留給不能睡且帶 <code>__GFP_HIGH</code>（例如 <code>GFP_ATOMIC</code>）的高 order 配置的整塊保留區。</p>', { kind: 'deep' })
 .conclude('<b>手法：用水位把「用光」這個懸崖，改成三段漸進的反應。</b>',
   { proof: 'GDB 讀到 <code>_watermark min=5632 low=7040 high=8448</code>（<code>verify/run.sh ch11-zone-b1</code>）。', cite: ['include/linux/mmzone.h', 'return z->_watermark[w] + z->watermark_boost;'] })
 

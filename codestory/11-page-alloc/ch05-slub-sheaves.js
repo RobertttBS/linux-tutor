@@ -51,7 +51,7 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
 .conclude('<b>手法：把「空閒物件」的快取從串列換成指標陣列</b>，取放不用讀物件本身。',
   { proof: 'module <code>mode=slub</code>：<code>free then alloc returns the same object: 1</code>。GDB：<code>kmalloc-64</code> 的 sheaf 容量 60、<code>kmalloc-256</code> 28、<code>task_struct</code> 4。', cite: [SL, 'SLUB assigns two object arrays called sheaves for caching allocations and'] })
 
-.section('在 CPU 之間調度整個陣列', {
+.section('在 CPU 之間搬整個陣列', {
   goal: '一顆 CPU 只配置、另一顆只釋放時，物件仍能成批流動。',
   problem: '網路收包在 CPU0 配置，CPU1 釋放。CPU0 的 sheaf 永遠空，CPU1 的永遠滿。兩邊都退回慢路徑，快取形同虛設。' })
 .p('每個 node 有一個 <b>barn</b>（穀倉），放著滿的和空的 sheaf：')

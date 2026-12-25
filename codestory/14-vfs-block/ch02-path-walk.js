@@ -25,7 +25,7 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
 .code({ file: D, fn: 'struct dentry *__d_lookup(const struct dentry *parent, const struct qstr *name)', title: '__d_lookup()（節錄：走訪 bucket）',
   from: 'hlist_bl_for_each_entry_rcu(dentry, node, b, d_hash) {', to: 'spin_unlock(&dentry->d_lock);\n\t\tbreak;'.split('\n')[1], toNear: 2752,
   focus: { h: 'if (dentry->d_name.hash != hash)', p: 'if (dentry->d_parent != parent)', u: 'if (d_unhashed(dentry))', ref: 'dentry->d_lockref.count++;' } })
-.p('比對順序由便宜到貴：hash 值、父目錄、是否已移出 hash、最後才比字串。找到後增加 reference count，之後呼叫端必須 <code>dput()</code>。reference count 只保住 dentry 的生命週期，不阻止 <code>d_move()</code> 改它的名字或父目錄。')
+.p('比對順序由便宜到貴：hash 值、父目錄、是否已移出 hash、最後才比字串。找到後增加引用計數，之後呼叫端必須 <code>dput()</code>。引用計數只保住 dentry 的生命週期，不阻止 <code>d_move()</code> 改它的名字或父目錄。')
 .p('從 <code>/mnt</code> 往下走 <code>a/b/c</code>，要查三次。看每次的父目錄從哪裡來：')
 .fig({ type: 'tree', id: 'ht', title: '這次查到的，就是下次的父目錄', alt: '依序用 mnt 與 a、dentry a 與 b、dentry b 與 c 當鍵查 hash table，每次查到的 dentry 當下一次的父目錄',
   width: 390, height: 266, legend: '每一列查同一張全域 hash table。mnt 指掛在那裡的檔案系統的根目錄。',
@@ -50,8 +50,8 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
   { proof: '對不存在的 <code>/mnt/a/b/c/nothing</code>：第一次 <code>open</code> 呼叫 <code>ext4_lookup</code> 一次，第二次 0 次，兩次都回 <code>ENOENT</code>。', cite: ['fs/libfs.c', 'dentry->d_flags |= DCACHE_DONTCACHE;', 75] })
 
 .section('讓熱路徑只讀不寫', {
-  goal: '許多 CPU 同時走 <code>/usr/lib</code> 時，不因為鎖和 reference count 搶同一條 cache line。',
-  problem: '上面的查找要拿 <code>d_lock</code>、加 reference count。根目錄和熱門目錄每個 CPU 都要經過，這兩個寫入讓同一條 cache line 在 CPU 之間搬來搬去。查找本身只是讀，寫入只是為了讓 dentry 在比對中途不被改、用完前不被回收。' })
+  goal: '許多 CPU 同時走 <code>/usr/lib</code> 時，不因為鎖和引用計數搶同一條 cache line。',
+  problem: '上面的查找要拿 <code>d_lock</code>、加引用計數。根目錄和熱門目錄每個 CPU 都要經過，這兩個寫入讓同一條 cache line 在 CPU 之間搬來搬去。查找本身只是讀，寫入只是為了讓 dentry 在比對中途不被改、用完前不被回收。' })
 .p('kernel 換一種保證法：<b>不阻止別人改，事後檢查有沒有被改過</b>。整趟走訪放在 <code>rcu_read_lock()</code> 裡，保證 dentry 的記憶體不會被釋放。每個 dentry 有一個序號 <code>d_seq</code>，改名、刪除、換 inode 時會遞增。讀者記下序號，讀完欄位，再比一次：')
 .code({ file: D, fn: 'struct dentry *__d_lookup_rcu(const struct dentry *parent,', title: '__d_lookup_rcu()（節錄：走訪 bucket）',
   from: 'hlist_bl_for_each_entry_rcu(dentry, node, b, d_hash) {', to: 'return dentry;',
@@ -65,13 +65,13 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
   edges: { ...sideE('a'), ...sideE('b') } })
 .p('寫的是 dentry 的 <code>d_lockref</code>（鎖和計數）。右邊終點那次寫入，是 <code>complete_walk()</code> 叫 <code>try_to_unlazy()</code> 做的，對應實驗 warm 段的最後一行。讀到一半被改會怎樣，看 Ch5 第 5 回的序號重疊圖。')
 .fig({ type: 'table', id: 't2', title: '兩種走法', cols: ['', 'RCU-walk', 'ref-walk'], rows: [
-  { cells: ['保護記憶體', '<code>rcu_read_lock()</code>', 'reference count'] },
+  { cells: ['保護記憶體', '<code>rcu_read_lock()</code>', '引用計數'] },
   { cells: ['比對時的改名', '<code>d_seq</code> 重讀比對', '拿 <code>d_lock</code> 比對'] },
   { cells: ['寫共享資料', '不寫', '寫 <code>d_lockref</code>'] },
   { cells: ['可以睡眠', '不可以', '可以'] } ] })
 .p('ref-walk 放掉 <code>d_lock</code> 之後，手上的 reference 擋不住改名。要讀穩定的名字，拿 <code>d_lock</code> 或用 <code>take_dentry_name_snapshot()</code>。要擋住某目錄裡的改名，拿父目錄的 <code>i_rwsem</code>。')
 .aside('<p><code>d_seq</code> 保護的是單一 dentry 的父子關係和名字。走到 <code>..</code> 這類情況要靠全域的 <code>rename_lock</code>、掛載點靠 <code>mount_lock</code>。<code>path_init()</code> 一開始就記下這兩個序號。<code>Documentation/filesystems/path-lookup.rst</code> 有完整推導。</p>', { kind: 'deep' })
-.conclude('<b>手法：讀多寫少的結構，用「RCU 保命、序號驗證」取代鎖和 reference count。</b>',
+.conclude('<b>手法：讀多寫少的結構，用「RCU 保命、序號驗證」取代鎖和引用計數。</b>',
   { proof: '開已快取的檔案時，整趟只有最後一次 <code>try_to_unlazy</code>（把結果轉成有 reference 的），中間沒有任何一次。', cite: [N, 'nd->r_seq = __read_seqcount_begin(&rename_lock.seqcount);'] })
 
 .section('無法保證時換一套走法，而不是重來一遍', {
