@@ -2,7 +2,7 @@
 
 給學過作業系統的大學生與碩士生：從課本走到真正的工程。原始碼固定在 Linux `v7.4`，arm64。
 
-全部章節見 [OUTLINE.md](OUTLINE.md)，規則見 [SPEC.md](SPEC.md)。重開機後先執行 `tools/vm.sh`。
+全部章節見 [OUTLINE.md](OUTLINE.md)，沒驗證到的項目見 [UNCONFIRMED.md](UNCONFIRMED.md)，規則見 [SPEC.md](SPEC.md)。重開機後先執行 `tools/vm.sh`。
 
 ## 建議閱讀順序
 
