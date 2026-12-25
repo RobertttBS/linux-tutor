@@ -60,6 +60,7 @@ repo：`/Users/robert/Desktop/linux-tutor`。原始碼：`/Volumes/LinuxSrc/linu
 - XDP：描述資訊抄進 buffer 的 headroom Ch20 第 2 回 `frm`；page pool 兩層 Ch20 第 2 回 `pp`；先排入、poll 結束前沿 flush list 送 Ch20 第 3 回 `bulk`；poll 本身就是保護範圍 Ch20 第 3 回 `safe`；ring 索引一直加、相減分滿和空 Ch20 第 4 回 `idx`；先要歸還的名額再送 Ch20 第 4 回 `cq`；換 buffer 來源前先清空 ring Ch20 第 5 回 `swap`；arm64 核心映像在 vmalloc 區間 Ch20 第 5 回 `kimg`；送出中的頁留一份引用 Ch20 第 6 回 `hold`。
 - eBPF：用名字改位移 Ch21 第 1 回 `relo`；沒有持有者後還要等正在跑的 CPU Ch21 第 1 回 `hold`；借一筆記一筆 Ch21 第 2 回 `bill`；舊狀態裝得下新狀態 Ch21 第 3 回 `cover`；事後往回補標記 Ch21 第 3 回 `mp`；放寬迴圈變數 Ch21 第 4 回 `wd`；JIT 三趟 Ch21 第 5 回 `jit`；換下的元素馬上重用 Ch21 第 6 回 `upd`；資料頁接兩次 Ch21 第 6 回 `mm`。
 - io_uring：核心抄一次再檢查 Ch22 第 2 回 `fetch`；做完、寫入、公開分三步 Ch22 第 2 回 `batch`；喚醒和取消搶所有權 Ch22 第 3 回 `own`；CQ 滿了保住順序 Ch22 第 4 回 `ovf`；取消不等於可以釋放 Ch22 第 4 回 `free`；multishot 與緩衝區環 Ch22 第 5 回 `br`；zero-copy 兩個 CQE Ch22 第 6 回 `zc`。
+- 開發流程：linux-next 是旁路 Ch25 第 1 回 `next`；修正先進 mainline 再抄回 Ch25 第 1 回 `back`；收件人名單怎麼來 Ch25 第 2 回 `list`；留一格分辨空和滿 Ch25 第 3 回 `ring`；中間的 commit 編不過 Ch25 第 3 回 `mid`；測試 thread 死掉、呼叫端還在 Ch25 第 5 回 `tc`；amend 與 range-diff Ch25 第 6 回 `v2`。
 
 ## 規劃者（只讀不改專案檔案）
 1. 讀完整章：`series.json`、每一個 `chNN-*.js`、`progress.md`，並看 `codeviz/<章>/` 有哪些逐步頁（不要做一樣的東西）。
