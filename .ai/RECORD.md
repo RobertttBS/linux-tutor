@@ -39,6 +39,7 @@ Current blocking issue: 無
 - [ ] 全部頁面 1440、390 檢查；模擬學生試用；pm-review；PARITY 逐項驗收；完工前再看 Zephyr 有沒有新改動
 
 決定（都可以改）：
+- 2026-12-26 使用者允許同時超過 5 個 subagent，數量由主 agent 管理；驗收一律開全新的 subagent。題庫一章一個出題者、一個全新審題者，換過題的再由另一個全新的重審。
 - 預設埠 4174。Zephyr 用 4173，同埠會連錯服務；CLI 另外檢查 `course`。要改就改 `tutor/lib/config.js`。
 - 動畫播放器加 `host.afApi` 和 `af-user` 事件（`tools/code-story/assets/anim-player.js`），家教不用模擬按鈕。
 - 讀者操作動畫後 10 秒內、或正在播放時，家教不換步，改顯示按鈕（`HOLD_MS`、`READER_HOLD_MS`）。

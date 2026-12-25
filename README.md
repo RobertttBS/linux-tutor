@@ -4,7 +4,7 @@
 
 全部章節見 [OUTLINE.md](OUTLINE.md)，沒驗證到的項目見 [UNCONFIRMED.md](UNCONFIRMED.md)，規則見 [SPEC.md](SPEC.md)。重開機後先執行 `tools/vm.sh`。
 
-線上閱讀：https://robertttbs.github.io/linux-tutor/
+線上閱讀：https://robertttbs.github.io/linux-tutor/ 。每一回都有選擇題，學到哪裡看[學習進度](codestory/index.html)。也可以[用語音上課](#語音上課claude-code-或-antigravity實驗版)。
 
 頁面裡引用的 Linux kernel 原始碼（v7.4）版權屬原作者，授權是 GPL-2.0。
 
@@ -62,3 +62,35 @@ Ch26 需要 Ch9、Ch17、Ch25。
 | Ch24 虛擬化（KVM、virtio） | [連載](codestory/24-kvm-virtio/index.html) | [圖解](codeviz/24-kvm-virtio/intro.html) |
 | Ch25 kernel 開發流程 | [連載](codestory/25-dev-process/index.html) | [圖解](codeviz/25-dev-process/intro.html) |
 | Ch26 實戰除錯案例 | [連載](codestory/26-debug-cases/index.html) | [圖解](codeviz/26-debug-cases/intro.html) |
+
+## 線上選擇題與學習進度
+
+每一節開頭有一題「先想一想」，最後有一題「確認一下」。直接在頁面上作答，不需要帳號，也不需要安裝任何東西。
+
+- 答錯時會說明這個想法哪裡不對，再換一題。
+- 每一節會標成「學過」「待複習」或「沒學過」，你也可以自己改。
+- 全書進度和待複習的清單在[學習進度](codestory/index.html)。
+- 作答和進度只存在你的瀏覽器，不會送出去。
+
+## 語音上課：Claude Code 或 Antigravity（實驗版）
+
+這兩個工具本身就有即時語音，所以**不需要 API key，也不用設定 `tutor/.env`**。家教直接在通話裡和你對話，同時在頁面標出正在講的程式碼、圖或動畫步驟，並出選擇題。
+
+需要 Node 22 以上，以及下表其中一個工具。
+
+1. 把這個 repo clone 到自己的電腦。
+2. 用其中一個工具開這個資料夾，再開語音：
+
+   | 工具 | 怎麼開語音 |
+   |---|---|
+   | Claude 桌面版 | 開一個 Claude Code session，按「Talk to Claude」 |
+   | Antigravity | 開一個本機對話，訊息框留空，按「Start Voice mode」 |
+
+3. 說「開始學習」。家教會說出你上次的進度，再給你最多 2 個選擇。第一次用時，會從第 1 章第 1 回開始建議。也可以直接說「上第 2 章第 1 回」。
+
+選好之後，家教會自己啟動本機服務並打開頁面，你不用先開 http://localhost:4174/ 。
+正確的頁面網址結尾是 `?tutor=claude`（Antigravity 也一樣），面板標題是「語音上課」。如果面板標題是「語音家教」，而且有「開始」按鈕，那是 API key 版。這時對家教說「用直接互動的方式上課」。
+
+作答、跳節、動畫和筆記的說明見 [tutor/README.md](https://github.com/RobertttBS/linux-tutor/blob/main/tutor/README.md)。
+
+沒有這兩個工具時，可以用自己的 Gemini API key 上課，步驟見 [API key 版](https://github.com/RobertttBS/linux-tutor/blob/main/tutor/README.md#api-key-版)。

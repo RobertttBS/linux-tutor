@@ -22,6 +22,13 @@
   3. 不是自己建立的只列出來回報，不刪。
 - 開 Chrome 一律用 `tools/shot.js`，它會自己關掉 Chrome 並刪設定檔。
 
+### 使用者說「開始學習」「開始上課」或「上第 N 章第 M 回」時
+適用於 Claude Code 和 Antigravity，打字或語音都一樣。上課不是開發工作：不用讀，也不用更新 `.ai/RECORD.md`，不用掛載原始碼，也不用開 VM。
+1. 先讀 `.claude/skills/tutor-voice/SKILL.md`，照它上課。由你直接和使用者對話，不需要 API key。
+2. 使用者沒有指定哪一回時，先執行 `node tutor/claude.js progress`，說出上次進度和它建議的選項，等使用者選。
+3. 用 `node tutor/claude.js start <章>-<回>` 開課，只打開它印出的網址（結尾是 `?tutor=claude`）。
+4. 不要打開首頁 `http://localhost:4174/`，也不要打開結尾只有 `?tutor` 的網址。那是 API key 版，使用者明確要求時才用。
+
 ### 使用者說「開始製作」或「繼續」時
 長任務模式：一直做到 `Open TODOs` 清空，中途不停下來等確認（2026-12-25 使用者決定要長任務執行）。
 1. 依 `.ai/RECORD.md` 的 `Open TODOs` 順序做。
@@ -30,6 +37,7 @@
 4. 一次寫一回。每寫完一回：執行 `build.js` 和 `check.js`（都要沒有錯誤）、更新 `.ai/RECORD.md`、本機 `git commit`。
 5. 一章的 code-story 完成後：載入 `code-walkthrough`，依 `SPEC.md` §3 做該章的逐步頁面。
 6. 一章全部做完時：用沒看過製作過程的 subagent 依 `.claude/skills/chapter-review/SKILL.md` 審查，P1 全部修掉；在 `README.md` 加連結；標記已完成；接下一章。
+   - 題庫流程（規則見 `tutor/SPEC.md` §5–§6）：用 `build.js` 重建頁面後執行 `node tutor/inject.js` 和 `node tutor/check.js`，把題目加回去。改了正文而讓 `check.js` 報錯，或改了題庫時，那一回要用 `node tutor/review.js` 重新審題，再執行一次。
 7. 某個問題兩種做法都失敗時：記進 `.ai/DEBUG.md`，該處標「未確認」，繼續下一項。
 8. 只有以下情況停下來問：要刪除不是自己建立的東西、push 到遠端、或要改 `SPEC.md` §1 的原始碼版本。
 
@@ -38,6 +46,7 @@
 - 章節 subagent 用 `general-purpose`，不指定較小的模型。上面第 2–5 步由它做。
 - 章節 subagent 只能寫：`codestory/<NN>-*/`、`codeviz/<NN>-*/`、`verify/ch<NN>-*`、`apps/ch<NN>-*`、`kernel/` 和 `builds/` 裡自己新增的 build。它不執行 git，進度記在 `codestory/<NN>-<slug>/progress.md`。
 - 只有主 agent 能改 `.ai/`、`OUTLINE.md`、`SPEC.md`、`README.md`、`tools/` 和執行 git。subagent 需要改這些時寫在回報裡。
+- 題庫由另外的 subagent 寫，只能寫 `tutor/bank/<章>/`。審題要派沒寫過該章題庫的 subagent，只能寫 `tutor/bank/<章>/` 和 `tutor/reviews/`。`inject.js` 由主 agent 執行。
 - kernel build 一次只跑一個，由主 agent 執行。
 - 每個 subagent 回來後，主 agent 自己執行 `build.js`、`check.js`、`verify/run.sh`，再派另一個沒寫過該章的 subagent 審查（第 6 步），最後 commit 並更新 `.ai/RECORD.md`。
 - 中斷後接續：先讀各章的 `progress.md`，不要重寫已完成的回。

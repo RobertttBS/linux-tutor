@@ -174,6 +174,16 @@ function findParts(f, text) {
   return (same.length ? same : parts.filter(p => p.label.toLowerCase().includes(want))).slice(0, 6);
 }
 
+/** 動畫的這些部分在哪幾步看得到（有一個看得到就算） */
+function stepsShowing(f, parts) {
+  const ids = parts.map(p => p.ref.slice(f.id.length + 1)), hidden = new Set(f.hidden || []);
+  return f.steps.flatMap((st, i) => {
+    for (const id of st.hide || []) hidden.add(id);
+    for (const id of st.show || []) hidden.delete(id);
+    return ids.some(id => !hidden.has(id)) ? [i + 1] : [];
+  });
+}
+
 // 把教材編號〔k〕與可選的程式碼行號轉成畫面標示目標。
 // fig：動畫的第幾步（step，到 until 為止依序播放），或圖上的字（part）
 function pointTarget(s, k, from, to, fig = {}) {
@@ -229,4 +239,4 @@ function loadPage(rel, repo = REPO) {
   return extractData(fs.readFileSync(path.join(repo, rel), 'utf8'));
 }
 
-module.exports = { REPO, extractData, strip, norm, sectionText, figParts, pointTarget, evidencePoints, conclusion, loadPage };
+module.exports = { REPO, extractData, strip, norm, sectionText, figParts, stepsShowing, pointTarget, evidencePoints, conclusion, loadPage };

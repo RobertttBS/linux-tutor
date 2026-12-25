@@ -9,7 +9,7 @@ const { createServer } = require('../server');
 const { loadBank, listLessons } = require('../lib/bank');
 const { loadPage, pointTarget, evidencePoints } = require('../lib/page');
 
-const BANK = '05-sched/05-mq-best', bank = loadBank(BANK), page = loadPage(bank.page);
+const BANK = '02-data-structures/01-intrusive-list', bank = loadBank(BANK), page = loadPage(bank.page);
 
 async function rig(t) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tutor-remote-'));
@@ -61,7 +61,7 @@ async function rig(t) {
     const close = () => { ac.abort(); return pump; };
     return { events, next, close };
   };
-  t.after(() => { server.closeAllConnections(); server.close(); });
+  t.after(() => { server.closeAllConnections(); server.close(); fs.rmSync(dir, { recursive: true, force: true }); });
   return { base, api, openEvents };
 }
 
@@ -225,9 +225,9 @@ test('每一份題庫作答後的標示都標得到', () => {
   for (const { id } of listLessons()) {
     const b = loadBank(id), p = loadPage(b.page);
     b.sections.forEach((s, i) => s.confirm.forEach(q => {
-      for (const { block, from, to } of evidencePoints(p.sections[i], q.evidence)) {
-        const target = pointTarget(p.sections[i], block, from, to);
-        assert.ok(target && (from == null || target.lines), `${id} ${q.id}`);
+      for (const { block, from, to, step } of evidencePoints(p.sections[i], q.evidence)) {
+        const target = pointTarget(p.sections[i], block, from, to, { step });
+        assert.ok(target && (from == null || target.lines) && target.step === step, `${id} ${q.id}`);
       }
     }));
   }
@@ -270,10 +270,11 @@ test('比 wait 早點選，wait 仍拿得到含 directive 的完整結果', asyn
   assert.ok(got.reply);
 });
 
-test('status 回傳 remote: 4；goto_section 會換節並清掉 lastPoint', async t => {
+test('status 回傳 remote: 5 和教材名稱；goto_section 會換節並清掉 lastPoint', async t => {
   const r = await rig(t);
   const st = await (await fetch(`${r.base}/api/tutor/status`)).json();
-  assert.equal(st.remote, 4);
+  assert.equal(st.remote, 5);
+  assert.equal(st.course, 'linux');
 
   const snap = await r.api('start', { bank: BANK, section: 1, remote: true });
   await r.api('tool', { id: snap.id, name: 'point_at', args: { block: 1 } });

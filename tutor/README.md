@@ -1,31 +1,55 @@
 # 蘇格拉底家教
 
-每節先探底、再講解、最後確認。規格看 [SPEC.md](SPEC.md)。Ch1–Ch15 的 88 回都有題目。
+每節先探底、再講解、最後確認。教材是 Ch1–Ch26 的 150 回。規格看 [SPEC.md](SPEC.md)，從原專案搬了哪些功能看 [PARITY.md](PARITY.md)。
 
 ## 只看選擇題
 
-打開任何一回的頁面（例如 `codestory/05-sched/05-mq-best.html`）就可以作答，不需要金鑰。
+打開任何一回的頁面（例如 [Ch2 第 1 回](../codestory/02-data-structures/01-intrusive-list.html)）就可以作答，不需要金鑰，也不用啟動服務。沒有題目的回，代表題庫還沒審過。
+
+- 每節開頭的「先想一想」不計分。每節最後的「確認一下」會自動標成「學過」或「待複習」。
+- 每節最後可以自己改標記。
+- 整體進度在每章目錄頁和[全書進度](../codestory/index.html)。
+- 作答和進度存在你的瀏覽器，不會送出去。要重來，就在本回小結按「清除這一回的作答」。
 
 ## 用 Claude Code 或 Antigravity 語音上課（實驗版）
 
-不需要 API key。開語音的步驟見 [首頁 README](../README.md)。開好後說「開始學習」，或直接說「上第 5 章第 5 回」。
-家教照 `.claude/skills/tutor-voice/SKILL.md`，用 `node tutor/claude.js` 控制頁面的高亮和選擇題。檔名和網址裡的 `claude` 只是名稱，Antigravity 用的是同一套。
+不需要 API key，需要 Node 22 以上。開語音的步驟見[首頁 README](../README.md#語音上課claude-code-或-antigravity實驗版)。開好後說「開始學習」，或直接說「上第 2 章第 1 回」。
+家教照 [tutor-voice skill](../.claude/skills/tutor-voice/SKILL.md)，用 `node tutor/claude.js` 控制頁面的標示和選擇題。檔名和網址裡的 `claude` 只是名稱，Antigravity 用的是同一套。
+
+**上課時**
 
 - 作答可以點選，也可以用說的。頁面會顯示記錄到的答案，並標出接下來要講的地方。
-- 更新這個 repo 之後，要重新啟動 `node tutor/server.js`。
+- 家教會標出程式碼的某幾行、圖上的某個方塊，或把動畫停在正在講的那一步。
+- 你可以隨時自己操作動畫。這時家教不會搶畫面，頁面會顯示「跳到家教講的第 n 步」，按下去就回到家教講的地方。
+- 自己捲走之後，按「回到正在講的地方」就會回來。
 - 說「跳到第 3 節」會留在同一堂課，前後幾節的作答存進同一份筆記。
+- 重新整理頁面，會回到目前的進度。
+
+**下課**
+
 - 說「下課」，或按面板的「結束並存筆記」，就會存筆記到 `tutor/notes/`。這個模式沒有逐字稿。
 - 還沒下課就換到另一回時，會先把這一堂存成筆記，再開新的。
-- 上完一回，家教會告訴你下一回是什麼。
-- 說「開始學習」時，進度是從 `tutor/notes/` 的下課筆記讀出來的。沒有下課存筆記的課，和自己在網頁上做的選擇題，都不會算進去。
-- 某一節不想再補：在筆記的 TODO 把那一項打勾。
-- 想自己查進度：`node tutor/claude.js progress`。
-- 想自己查有哪些回：`node tutor/claude.js list`，或 `list 5` 只看第 5 章。
 - 沒有下課就關掉本機服務，這堂課的紀錄會消失。
+- 上完一回，家教會告訴你下一回是什麼。
+
+**進度**
+
+- 說「開始學習」時，家教會說出上次的進度，再給最多 2 個建議。
+- 進度來自下課筆記，加上你在本機頁面上做的選擇題和標記。後者存在 `NOTES_DIR/學習進度.json`。
+- 在公開網站上的作答存在瀏覽器，不會算進來。
+- 某一節不想再補：在頁面把它標成「學過」，或在筆記的 TODO 把那一項打勾。
+- 想自己查進度：`node tutor/claude.js progress`。
+- 想自己查有哪些回：`node tutor/claude.js list`，或 `node tutor/claude.js list 2` 只看第 2 章。
+
+**服務**
+
+- 更新這個 repo 之後，要重新啟動 `node tutor/server.js`。
+- 預設埠是 4174。被別的程式佔用時，在 `tutor/.env` 改 `TUTOR_PORT`。
+- 指令說連到的不是這套教材時，代表那個埠上是別的教材，一樣改 `TUTOR_PORT`。
 
 ## API key 版
 
-沒有 Claude Code 或 Antigravity 時才用這個版本。網頁會用你的 Gemini API key 自己連線。
+沒有 Claude Code 或 Antigravity 時才用這個版本。網頁會用你的 Gemini API key 自己連線。這個 repo 還沒有用真的金鑰試過。
 
 需要 Node 22 以上（`node -v` 可以查），不用安裝其他套件。
 
@@ -51,30 +75,42 @@
    node tutor/server.js
    ```
 
-戴耳機時可以隨時開口打斷家教。用喇叭時，家教講話期間不會收音，要打斷就按「我要插話」。
+戴耳機時可以隨時開口打斷家教。用喇叭時，家教講話期間不會收音，要打斷就按「我要插話」。不方便說話時，可以在面板打字。
+
+按「暫停」會中斷連線並放開麥克風，按「繼續」接著上。5 分鐘沒有互動也會自動暫停。
 
 家教沒反應時，先看面板上方的音量條會不會動。終端機也會印出麥克風音量和中斷原因，不會印出你說了什麼。
 
 下課時會存兩個檔案：筆記，和檔名結尾是「逐字稿」的對話全文。預設存在 `tutor/notes/`，只留在你的電腦，不進 git。要改位置就設定 `NOTES_DIR`；如果指到會自動備份到 git 的資料夾（例如 vault），逐字稿也會一起進去。
 
-免費層的對話內容，Google 可能拿去改進產品。不想這樣，就用付費層的金鑰。
+免費層的對話內容，Google 可能拿去改進產品。不想這樣，就用付費層的金鑰。費用見 [SPEC.md](SPEC.md) §7。
 
 ## 教材重建之後
 
-`build.js` 和 `tools/build-all.sh` 都會覆寫 HTML，所以要再加一次題目：
+`build.js` 會覆寫 HTML，所以要再加一次題目。`tools/build-all.sh` 會自己執行 `inject.js`，不用再跑第一行：
 
 ```bash
 node tutor/inject.js
 node tutor/check.js
 ```
 
-`check.js` 如果說找不到依據，代表正文改過，那一題要跟著改。
+`check.js` 如果說找不到依據，代表正文改過，那一題要跟著改，改完要重審。
 
-## 新增一回的題庫
+## 新增或修改題庫
 
-1. 在 `tutor/bank/<章>/` 新增 `<回>.json`，欄位照 `05-sched/05-mq-best.json`，題目照 [SPEC.md](SPEC.md) §5 的出題守則。
-2. 執行上面兩個指令。
-3. 請沒看過出題過程的人先盲答，再核對答案。
+1. 新增或修改 `tutor/bank/<章>/<回>.json`。欄位照 `tutor/bank/02-data-structures/01-intrusive-list.json`，題目照 [SPEC.md](SPEC.md) §5 的出題守則。
+2. 請沒看過出題過程的人審題：
+
+   ```bash
+   node tutor/review.js show 2-1                               # 只印題目和選項，盲答用
+   node tutor/review.js grade 2-1 s1-c1=B s1-c2=A              # 對答案並印出說明。每題確認題都要寫，答不出來寫 s1-c1=-
+   node tutor/review.js pass 2-1 --blind 9/10 --note "一句話"   # 記下通過
+   node tutor/review.js status 2                               # 看第 2 章的審題狀態，不寫章號就看全書
+   ```
+
+   先用 `show` 盲答，再用 `grade` 核對，修完問題才執行 `pass`。流程見 [SPEC.md](SPEC.md) §5。
+
+3. 執行 `node tutor/inject.js` 和 `node tutor/check.js`。沒審過，或審過之後又改過的題庫，不會放進頁面。
 
 ## 測試
 

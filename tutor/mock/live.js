@@ -73,9 +73,12 @@ async function startMock(opts = {}) {
 
     const follow = r => {
       if (r.kind === 'probe') {
-        const pm = si.match(/〔(\d+)〕\n【程式碼】[^\n]*\n(?:…[^\n]*\n)*(\d+):/);
+        // 有動畫就先停在第 2 步再講，否則標前兩行程式碼。連續標兩處時，前一處會馬上被蓋掉
+        const am = si.match(/〔(\d+)〕\n【動畫】[^\n]*（共 (\d+) 步）/);
+        const pm = !am && si.match(/〔(\d+)〕\n【程式碼】[^\n]*\n(?:…[^\n]*\n)*(\d+):/);
+        if (am) call('point_at', { block: Number(am[1]), step: Math.min(2, Number(am[2])) });
         if (pm) call('point_at', { block: Number(pm[1]), from: Number(pm[2]), to: Number(pm[2]) + 1 });
-        speak('（示範）我依你的想法講這一節的重點。真的上課時，這裡會用講的解釋畫面上標出來的那幾行程式碼，並接著你剛才的想法往下說。講完了，來確認一下。');
+        speak('（示範）我依你的想法講這一節的重點。真的上課時，這裡會用講的解釋畫面上標出來的地方，並接著你剛才的想法往下說。講完了，來確認一下。');
         return call('show_question', { kind: 'confirm' });
       }
       if (r.correct || r.answer) { speak(r.correct ? '（示範）對，你抓到重點了。' : `（示範）答案是 ${r.answer.key}，這一節先記成待複習。`); return /end_session/.test(r.directive) ? call('end_session', { summary: '（示範）走完這一回。', takeaways: [] }) : call('next_section'); }

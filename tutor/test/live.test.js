@@ -8,9 +8,10 @@ const http = require('http');
 const { createServer } = require('../server');
 const { startMock } = require('../mock/live');
 const { loadBank, listBanks } = require('../lib/bank');
+const { loadPage } = require('../lib/page');
 
-const BANK = '05-sched/05-mq-best', bank = loadBank(BANK);
-const KEY = 'secret-test-key';
+const BANK = '02-data-structures/01-intrusive-list', bank = loadBank(BANK);
+const page = loadPage(bank.page), KEY = 'secret-test-key';
 
 async function rig(t, opts = {}) {
   const mock = await startMock(opts);
@@ -32,36 +33,37 @@ async function rig(t, opts = {}) {
   const speaker = { played: 0, cleared: 0, play() { this.played++; }, clear() { this.cleared++; }, drained: async () => {}, playing() { return !!this.busy; } };
   const mic = { on: false, start(cb) { this.on = true; this.cb = cb; }, stop() { this.on = false; } };
   const client = new LiveClient({ api, speaker, mic, on, retryMs: 5, ...opts.client });
-  t.after(() => { client.drop(); server.closeAllConnections(); server.close(); mock.close(); });
+  t.after(() => { client.drop(); server.closeAllConnections(); server.close(); mock.close(); fs.rmSync(dir, { recursive: true, force: true }); });
   return { mock, client, until, ev, dir, base, seen, speaker, mic, api };
 }
 // 電腦忙的時候固定等幾十毫秒不夠，改成等到條件成立
 const waitFor = async f => { for (let i = 0; i < 200 && !f(); i++) await new Promise(x => setTimeout(x, 20)); };
 const pickFor = (q, ok) => { const c = bank.sections.flatMap(s => s.confirm).find(x => x.id === q.question_id); return 'ABCD'[c.options.findIndex(o => !!o.correct === ok)]; };
-const isQ = (kind, n) => (t, d) => t === 'question' && d.kind === kind && d.question_id.startsWith(`s${n}-`);
+const isQ = (kind, n) => (t, d) => t === 'question' && d.kind === kind && [bank.sections[n - 1].probe, ...bank.sections[n - 1].confirm].some(q => q.id === d.question_id);
+const N = bank.sections.length;
 
-test('走完四節：每節新連線、只帶當節教材、存下筆記、金鑰不外流', async t => {
+test('用示範走完一堂課：每節新連線、只帶當節教材、存下筆記、金鑰不外流', async t => {
   const r = await rig(t);
   let next = r.until(isQ('probe', 1), 's1 探底');
   await r.client.start({ bank: BANK, section: 1 });
-  for (let n = 1; n <= 4; n++) {
+  for (let n = 1; n <= N; n++) {
     let q = await next;
     let p = r.until(isQ('confirm', n), `s${n} 確認`);
     if (n % 2) await r.client.pick(q.question_id, 'B'); else r.client.type('B');
     q = await p;
     if (n === 2) { p = r.until((t, d) => isQ('confirm', 2)(t, d) && d.question_id !== q.question_id, '換題'); await r.client.pick(q.question_id, pickFor(q, false)); q = await p; }
-    next = n < 4 ? r.until(isQ('probe', n + 1), `s${n + 1} 探底`) : r.until(t => t === 'ended', '結束');
+    next = n < N ? r.until(isQ('probe', n + 1), `s${n + 1} 探底`) : r.until(t => t === 'ended', '結束');
     if (n % 2) await r.client.pick(q.question_id, pickFor(q, true)); else r.client.type(pickFor(q, true));
   }
   const end = await next;
   assert.equal(end.wip, false);
-  assert.equal(r.mock.log.conns.length, 4);
-  assert.equal(new Set(r.mock.log.mints.map(m => m.body.bidiGenerateContentSetup.systemInstruction.parts[0].text)).size, 4);
+  assert.equal(r.mock.log.conns.length, N);
+  assert.equal(new Set(r.mock.log.mints.map(m => m.body.bidiGenerateContentSetup.systemInstruction.parts[0].text)).size, N);
   const note = fs.readFileSync(path.join(r.dir, end.file), 'utf8');
-  assert.match(note, /4 \/ 4 節通過/); assert.match(note, /沒答對/); assert.ok(!note.includes('wip'));
+  assert.ok(note.includes(`${N} / ${N} 節通過`)); assert.match(note, /沒答對/); assert.ok(!note.includes('wip'));
   assert.ok(r.speaker.played > 0); assert.equal(r.mic.on, false);
   const talk = fs.readFileSync(path.join(r.dir, end.transcript), 'utf8');
-  assert.equal(end.unsaved, 0); assert.equal((talk.match(/^## 第 \d 節/gm) || []).length, 4);
+  assert.equal(end.unsaved, 0); assert.equal((talk.match(/^## 第 \d 節/gm) || []).length, N);
   // 畫面上出現過的每一句都要在檔案裡
   for (const e of r.ev.filter(e => e.type === 'tutor' || e.type === 'me')) assert.ok(talk.includes(e.data.replace(/\s+/g, ' ').trim().replace(/</g, '\\<')), e.data);
   assert.match(talk, /作答\*\*：選 B/); assert.match(talk, /沒答對/); assert.ok(!talk.includes(KEY));
@@ -69,8 +71,11 @@ test('走完四節：每節新連線、只帶當節教材、存下筆記、金�
   assert.ok(!r.seen.join('').includes(KEY), '金鑰出現在回應裡');
   assert.ok(!r.seen.join('').includes('教材開始'), '指令出現在回應裡');
   const points = r.ev.filter(e => e.type === 'point').map(e => e.data);
-  assert.equal(points.length, 4);
-  assert.ok(points.every(p => p.type === 'code' && Array.isArray(p.lines) && p.lines.length === 2));
+  assert.equal(points.length, N);
+  // 有動畫的節先停在動畫的某一步，其他節標程式碼的行號
+  const anims = page.sections.map(s => s.blocks.find(b => b.fig?.type === 'anim'));
+  assert.ok(anims.some(Boolean) && !anims.every(Boolean));
+  points.forEach((p, i) => (anims[i] ? assert.deepEqual([p.type, p.step, p.steps], ['fig', 2, anims[i].fig.steps.length]) : assert.ok(p.type === 'code' && p.lines.length === 2, `第 ${i + 1} 節`)));
 });
 
 test('用說的要停：存成 wip', async t => {
@@ -149,7 +154,7 @@ test('本機服務只開放教材，擋掉其他網站', async t => {
     const u = new URL(r.base); const q = http.request({ host: u.hostname, port: u.port, path: p, method, headers }, s => { let b = ''; s.on('data', d => { b += d; }); s.on('end', () => ok({ status: s.statusCode, body: b })); });
     q.on('error', no); q.end(body);
   });
-  assert.equal((await raw('/codestory/05-sched/05-mq-best.html')).status, 200);
+  assert.equal((await raw('/codestory/02-data-structures/01-intrusive-list.html')).status, 200);
   assert.equal((await raw('/tutor/web/quiz.js')).status, 200);
   for (const p of ['/tutor/.env', '/tutor/.env.example', '/.git/config', '/tutor/web/../.env', '/tutor/web/%2e%2e/.env', '/codestory/..%2f.git/config', '/tutor/notes/x.md', '/tutor/server.js', '/codestory/', '/tutor/web/%00'])
     assert.notEqual((await raw(p)).status, 200, p);

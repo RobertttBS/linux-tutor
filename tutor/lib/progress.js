@@ -13,7 +13,10 @@ const MARKS = '學習進度.json';
 function readMarks(dir) {
   let text;
   try { text = fs.readFileSync(path.join(dir, MARKS), 'utf8'); } catch (e) { if (e.code === 'ENOENT') return {}; throw e; }
-  try { return JSON.parse(text); } catch { throw new Error(`${path.join(dir, MARKS)} 不是正確的 JSON，請修好或移走它`); }
+  let marks;
+  try { marks = JSON.parse(text); } catch { /* 下面一起報錯 */ }
+  if (!marks || typeof marks !== 'object' || Array.isArray(marks)) throw new Error(`${path.join(dir, MARKS)} 不是正確的 JSON，請修好或移走它`);
+  return marks;
 }
 function writeMarks(dir, marks) {
   fs.mkdirSync(dir, { recursive: true });

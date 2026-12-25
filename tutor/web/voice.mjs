@@ -79,8 +79,10 @@ document.addEventListener('af-user', ev => {
   const host = ev.target, fig = host.closest('figure.fig');
   reader.set(host, Date.now()); stepRun++;
   if (!lessonId() || !fig || fig.closest('section.sec')?.id !== 's' + where) return;
-  api('viewing', { id: lessonId(), fig: fig.id.slice(4), step: ev.detail.step, playing: ev.detail.playing }).catch(() => {});
+  // 播到最後一步就停了，不會再有事件，所以這時不算播放中
+  report(fig, ev.detail.step, { playing: ev.detail.playing && ev.detail.step < host.afApi.steps });
 });
+const report = (fig, step, more) => api('viewing', { id: lessonId(), fig: fig.id.slice(4), step, ...more }).catch(() => {});
 /** 停在第 step 步；有 until 時依說話的速度往後走 */
 function showStep(host, t) {
   const af = host?.afApi, run = ++stepRun;
@@ -93,7 +95,7 @@ function showStep(host, t) {
   if (free || af.at() === t.step) return walk(t.step);
   const b = document.createElement('button');
   b.type = 'button'; b.className = 'tq-btn tv-hold'; b.textContent = `跳到家教講的第 ${t.step} 步`;
-  b.addEventListener('click', () => { b.remove(); reader.delete(host); stepRun = run; walk(t.step); });
+  b.addEventListener('click', () => { b.remove(); reader.delete(host); stepRun = run; walk(t.step); report(host.closest('figure.fig'), t.until || t.step, { follow: true }); });
   host.before(b);
 }
 /** 標出圖上的某個部分。動畫每一格都重畫，所以重畫後要再標一次 */

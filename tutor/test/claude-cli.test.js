@@ -11,7 +11,7 @@ const { loadBank } = require('../lib/bank');
 const { loadPage } = require('../lib/page');
 
 const CLI = path.resolve(__dirname, '..', 'claude.js');
-const BANK = '05-sched/05-mq-best';
+const BANK = '02-data-structures/01-intrusive-list';
 const bank = loadBank(BANK);
 const page = loadPage(bank.page);
 
@@ -65,14 +65,36 @@ async function rig(t) {
   return { port, base, notesDir, api };
 }
 
-test('舊版服務（status 沒有 remote>=4）會顯示升級訊息並 exit 1', async t => {
-  const old = http.createServer((req, res) => {
+/** 只會回 status 的假服務 */
+async function stub(t, status) {
+  const seen = [];
+  const s = http.createServer((req, res) => {
+    seen.push(req.url);
     res.writeHead(200, { 'content-type': 'application/json' });
-    res.end(JSON.stringify({ tutor: true, hasKey: false, model: 'm', mock: false, remote: 3 }));
+    res.end(JSON.stringify({ tutor: true, hasKey: false, model: 'm', mock: false, ...status }));
   });
-  await new Promise(r => old.listen(0, '127.0.0.1', r));
-  t.after(() => { old.closeAllConnections(); old.close(); });
-  const r = await runCli(old.address().port, ['start']);
+  await new Promise(r => s.listen(0, '127.0.0.1', r));
+  t.after(() => { s.closeAllConnections(); s.close(); });
+  return { port: s.address().port, seen };
+}
+
+test('連到另一套教材的服務時，每個指令都拒絕，也不送出任何動作', async t => {
+  for (const status of [{ remote: 5, course: 'zephyr' }, { remote: 4 }]) { // 舊的家教沒有 course
+    const s = await stub(t, status);
+    for (const args of [['start', '2-1'], ['progress'], ['status'], ['point', '1'], ['ask', 'probe'], ['end']]) {
+      const r = await runCli(s.port, args);
+      assert.equal(r.code, 1, args.join(' '));
+      assert.match(r.stderr, /不是「Linux 核心導讀」的服務/);
+      assert.ok(r.stderr.includes(String(s.port)) && r.stderr.includes('TUTOR_PORT'));
+      assert.equal(r.stdout, '');
+    }
+    assert.ok(s.seen.every(u => u === '/api/tutor/status'), s.seen.join());
+  }
+});
+
+test('舊版服務（status 沒有 remote>=5）會顯示升級訊息並 exit 1', async t => {
+  const old = await stub(t, { remote: 4, course: 'linux' });
+  const r = await runCli(old.port, ['start']);
   assert.equal(r.code, 1);
   assert.match(r.stderr, /舊版/);
   assert.match(r.stderr, /重新啟動/);
@@ -92,7 +114,7 @@ test('claude.js 全流程：start/接續/--new、wait 等點選、goto 取消 wa
   assert.match(badFlag.stderr, /未知旗標/);
 
   // 1. start 開課並自動標示
-  const s1 = await runCli(r.port, ['start', '5-5']);
+  const s1 = await runCli(r.port, ['start', '2-1']);
   assert.equal(s1.code, 0, s1.stderr);
   assert.match(s1.stdout, /課堂 ID：([0-9a-f-]+)/);
   const id1 = s1.stdout.match(/課堂 ID：([0-9a-f-]+)/)[1];
@@ -201,7 +223,7 @@ test('claude.js 全流程：start/接續/--new、wait 等點選、goto 取消 wa
   assert.match(note1, /重點一/);
 
   // 8. start --new 開新課堂 ID（舊課堂已有紀錄會先存筆記）
-  const s2 = await runCli(r.port, ['start', '5-5', '2', '--new']);
+  const s2 = await runCli(r.port, ['start', '2-1', '2', '--new']);
   assert.equal(s2.code, 0, s2.stderr);
   const id2 = s2.stdout.match(/課堂 ID：([0-9a-f-]+)/)[1];
   assert.notEqual(id2, id1);

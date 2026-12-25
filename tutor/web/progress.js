@@ -24,7 +24,7 @@ const api = {
   status(bank, n) { return (live && live.bank === bank && live.status[n]) || (data[bank] && data[bank][n] && data[bank][n].s) || 'open'; },
   count(bank, total) { const c = { passed: 0, review: 0, open: 0 }; for (let n = 1; n <= total; n++) c[api.status(bank, n)]++; return c; },
   set(bank, n, s, by) {
-    if (live && live.bank === bank) delete live.status[n];
+    if (live && live.bank === bank && live.status[n]) { live.mine[n] = live.status[n]; delete live.status[n]; }
     data[bank] = { ...data[bank], [n]: { s, by } };
     if (s === 'open') { delete data[bank][n]; if (!Object.keys(data[bank]).length) delete data[bank]; }
     changed();
@@ -38,9 +38,11 @@ const api = {
     save(); changed();
     return Promise.resolve();
   },
-  /** 上課中的結果。只有通過和待複習才蓋過原本的標記 */
+  /** 上課中的結果。只有通過和待複習才蓋過原本的標記。讀者自己改過的節，等家教有新的結果才再蓋過 */
   setLive(bank, records) {
-    live = { bank, status: Object.fromEntries(records.filter(r => r.status === 'passed' || r.status === 'review').map(r => [r.n, r.status])) };
+    const mine = (live && live.bank === bank && live.mine) || {};
+    for (const r of records) if (r.status !== mine[r.n]) delete mine[r.n]; // 有新的結果了
+    live = { bank, mine, status: Object.fromEntries(records.filter(r => (r.status === 'passed' || r.status === 'review') && mine[r.n] !== r.status).map(r => [r.n, r.status])) };
     changed();
   },
   /** 下課後改讀筆記裡的結果 */
@@ -53,7 +55,9 @@ window.TutorProgress = api;
 const local = ['localhost', '127.0.0.1'].includes(location.hostname);
 function refresh() {
   if (!local) { read(); changed(); return Promise.resolve(); }
-  return fetch('/api/tutor/progress').then(r => (r.ok ? r.json() : null)).then(j => { if (j && j.progress) { server = true; fromServer(j); } }).catch(() => {});
+  return fetch('/api/tutor/progress').then(r => r.json().then(j => {
+    if (j.progress) { server = true; api.error = ''; fromServer(j); } else if (r.status === 500) { server = true; api.error = `讀不到學習進度：${j.error}`; changed(); }
+  })).catch(() => {}); // 不是用本機服務開的，就用瀏覽器裡的進度
 }
 read();
 refresh();
@@ -67,8 +71,8 @@ const index = window.TUTOR_INDEX;
 if (!index) return;
 const node = html => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild; };
 const sum = lessons => lessons.reduce((a, l) => { const c = api.count(l.id, l.sections); a.passed += c.passed; a.review += c.review; a.total += l.sections; return a; }, { passed: 0, review: 0, total: 0 });
-const words = c => (!c.passed && !c.review ? `${c.total} 節，還沒開始` : c.passed === c.total ? `${c.total} 節全部學過` : `${c.passed} / ${c.total} 節學過${c.review ? `，${c.review} 節待複習` : ''}`);
-const bar = c => `<span class="tp-bar" aria-hidden="true"><i style="width:${(100 * c.passed) / c.total}%"></i><i class="re" style="width:${(100 * c.review) / c.total}%"></i></span><span class="tp-n">${words(c)}</span>`;
+const words = c => (!c.total ? '還沒有題目' : !c.passed && !c.review ? `${c.total} 節，還沒開始` : c.passed === c.total ? `${c.total} 節全部學過` : `${c.passed} / ${c.total} 節學過${c.review ? `，${c.review} 節待複習` : ''}`);
+const bar = c => `${c.total ? `<span class="tp-bar" aria-hidden="true"><i style="width:${(100 * c.passed) / c.total}%"></i><i class="re" style="width:${(100 * c.review) / c.total}%"></i></span>` : ''}<span class="tp-n">${words(c)}</span>`;
 const href = (l, n) => ROOT + l.page + (n ? '#s' + n : '');
 const lists = lessons => {
   const review = [], next = [];

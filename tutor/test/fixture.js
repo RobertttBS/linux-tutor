@@ -1,5 +1,6 @@
 // 測試用的暫存 repo：真的教材 + 自動產生的題庫，不受 tutor/bank 有幾份影響。
-// codestory 是 symlink，所以服務不會給出教材頁（serveFile 擋掉 repo 外的檔案）。
+// codestory 平常是 symlink，所以服務不會給出教材頁（serveFile 擋掉 repo 外的檔案）。
+// 要用瀏覽器開頁面時傳 { pages: true }：只複製用到的回，並加上題庫區塊。
 'use strict';
 const fs = require('fs');
 const os = require('os');
@@ -24,23 +25,31 @@ function makeBank(id) {
 }
 
 /** 建立暫存 repo；ids 是要有題庫的回 */
-function makeRepo(t, ids) {
+function makeRepo(t, ids, { pages = false } = {}) {
   const repo = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), 'tutor-repo-'));
   t.after(() => fs.rmSync(repo, { recursive: true, force: true }));
   for (const f of COPY) fs.cpSync(path.join(REPO, 'tutor', f), path.join(repo, 'tutor', f), { recursive: true });
-  fs.symlinkSync(path.join(REPO, 'codestory'), path.join(repo, 'codestory'));
+  if (!pages) fs.symlinkSync(path.join(REPO, 'codestory'), path.join(repo, 'codestory'));
+  else for (const id of ids) for (const f of [`${id}.html`, `${id.split('/')[0]}/series.json`]) {
+    fs.mkdirSync(path.dirname(path.join(repo, 'codestory', f)), { recursive: true });
+    fs.copyFileSync(path.join(REPO, 'codestory', f), path.join(repo, 'codestory', f));
+  }
   const writeBank = (id, bank) => {
     const file = path.join(repo, 'tutor', 'bank', `${id}.json`);
     fs.mkdirSync(path.dirname(file), { recursive: true });
     fs.writeFileSync(file, JSON.stringify(bank));
   };
   for (const id of ids) writeBank(id, makeBank(id));
+  if (pages) for (const id of ids) {
+    const file = path.join(repo, 'codestory', `${id}.html`), { withBank } = require(path.join(repo, 'tutor', 'inject.js'));
+    fs.writeFileSync(file, withBank(fs.readFileSync(file, 'utf8'), { id, ...makeBank(id) }));
+  }
   return { repo, writeBank };
 }
 
 /** 暫存 repo 加上跑起來的服務和 CLI */
-async function rig(t, ids) {
-  const { repo, writeBank } = makeRepo(t, ids);
+async function rig(t, ids, opts) {
+  const { repo, writeBank } = makeRepo(t, ids, opts);
   const notesDir = path.join(repo, 'notes-out');
   fs.mkdirSync(notesDir);
   const { createServer } = require(path.join(repo, 'tutor', 'server.js'));
@@ -74,4 +83,10 @@ async function rig(t, ids) {
   return { repo, writeBank, called, notesDir, notes, port, base, cli, post, replay };
 }
 
-module.exports = { makeBank, makeRepo, rig };
+/** 轉文字時漏掉的值。教材自己寫到 undefined（例如 undefined instruction）不算 */
+function broken(text, source) {
+  const count = (s, w) => s.split(w).length - 1, raw = JSON.stringify(source);
+  return ['undefined', 'NaN', '[object '].filter(w => count(text, w) > count(raw, w));
+}
+
+module.exports = { makeBank, makeRepo, rig, broken };

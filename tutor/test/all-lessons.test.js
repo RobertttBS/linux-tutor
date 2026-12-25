@@ -6,7 +6,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { createServer } = require('../server');
-const { listBanks, loadBank } = require('../lib/bank');
+const { listBanks, loadBank, reviewOf } = require('../lib/bank');
 const { REPO, loadPage, pointTarget } = require('../lib/page');
 const { KEYS } = require('../lib/engine');
 
@@ -37,7 +37,9 @@ async function takeLesson({ base, dir, api }, id, turn, seen) {
   const bank = loadBank(id), page = loadPage(bank.page);
   const res = await fetch(`${base}/${bank.page}`);
   assert.equal(res.status, 200);
-  assert.ok((await res.text()).includes(`window.TUTOR_BANK = {"id":"${id}"`), '頁面沒有這一回的題庫，請執行 node tutor/inject.js');
+  // 審過的題庫才會放進頁面；沒審過的，頁面上不能有題目
+  const reviewed = reviewOf(id).state === 'passed';
+  assert.equal((await res.text()).includes(`window.TUTOR_BANK = {"id":"${id}"`), reviewed, `頁面${reviewed ? '沒有這一回的題目' : '上有還沒審過的題目'}，請執行 node tutor/inject.js`);
 
   const snap = sealed(await api('start', { bank: id, remote: true }));
   const tool = (name, args = {}) => api('tool', { id: snap.id, name, args });
@@ -113,10 +115,18 @@ async function takeLesson({ base, dir, api }, id, turn, seen) {
 test('每一份題庫都能完整上完一堂課', async t => {
   const r = await rig(t), seen = new Set();
   const ids = listBanks();
-  let ran = 0;
+  let ran = 0, slow = ['', 0];
+  const begin = performance.now();
   for (const [turn, id] of ids.entries()) {
-    await t.test(id, async () => { await takeLesson(r, id, turn, seen); ran++; });
+    await t.test(id, async () => {
+      const t0 = performance.now();
+      await takeLesson(r, id, turn, seen); ran++;
+      const ms = performance.now() - t0; if (ms > slow[1]) slow = [id, ms];
+    });
   }
+  const total = performance.now() - begin;
+  t.diagnostic(`${ran} 回共 ${(total / 1000).toFixed(1)} 秒，最慢的是 ${slow[0]}（${Math.round(slow[1])} ms）`);
+  assert.ok(slow[1] < 5000 && total / Math.max(1, ran) < 1000, '上完一堂課花太久，服務的回應變慢了');
   assert.ok(ran > 0, '一回都沒有跑到');
   assert.equal(ran, listBanks().length, '有題庫沒有跑完');
   assert.equal(seen.size, PATHS.length, '三種作答路徑沒有都走到');

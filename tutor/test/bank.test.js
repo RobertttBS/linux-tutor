@@ -4,10 +4,12 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const { REPO, loadPage, sectionText, pointTarget } = require('../lib/page');
-const { listBanks, loadBank, checkBank } = require('../lib/bank');
+const { listBanks, loadBank, checkBank, reviewOf } = require('../lib/bank');
 const { withBank, without, pageState } = require('../inject');
 
-const ID = '05-sched/05-mq-best';
+const { broken } = require('./fixture');
+
+const ID = '02-data-structures/01-intrusive-list';
 const fresh = () => { const b = structuredClone(loadBank(ID)); return { b, p: loadPage(b.page) }; };
 
 test('每份題庫都通過檢查', () => {
@@ -15,13 +17,14 @@ test('每份題庫都通過檢查', () => {
 });
 
 test('檢查會抓到壞掉的題庫', () => {
+  const wrong = q => q.options.find(o => !o.correct);
   const cases = [
     [b => { b.sections[0].confirm[0].evidence = ['教材沒有這句話']; }, /找不到依據/],
-    [b => { b.sections[1].confirm[0].options[0].correct = true; }, /剛好 1 個/],
-    [b => { delete b.sections[2].confirm[1].options[0].misconception; }, /缺 misconception/],
+    [b => { wrong(b.sections[1].confirm[0]).correct = true; }, /剛好 1 個/],
+    [b => { delete wrong(b.sections[2].confirm[1]).misconception; }, /缺 misconception/],
     [b => { b.sections[3].title = '改過的標題'; }, /標題對不上/],
     [b => { b.sections[0].confirm.pop(); }, /剛好 2 題/],
-    [b => { b.sections[0].probe.options[1].level = 'unsure'; }, /solid/],
+    [b => { for (const o of b.sections[0].probe.options) if (o.level === 'solid') o.level = 'unsure'; }, /solid/],
   ];
   for (const [mut, re] of cases) { const { b, p } = fresh(); mut(b); assert.match(checkBank(b, p).join('\n'), re); }
 });
@@ -34,8 +37,8 @@ test('加題庫可以重複執行，也能完全還原', () => {
   assert.equal(once.match(/tutor:begin/g).length, 1);
 });
 
-test('頁面裡的題庫是最新的，而且沒有夾帶會提早結束 script 的字', () => {
-  assert.equal(pageState(ID), 'current');
+test('審過的題庫在頁面裡是最新的，沒審過的不在頁面裡，而且沒有夾帶會提早結束 script 的字', () => {
+  for (const id of listBanks()) assert.equal(pageState(id), reviewOf(id).state === 'passed' ? 'current' : 'missing', `${id}：請執行 node tutor/inject.js`);
   const b = structuredClone(loadBank(ID)); b.sections[0].reteach = '</script><b>x';
   assert.ok(!withBank('<body>\n</body>', b).includes('</script><b>'));
 });
@@ -50,20 +53,21 @@ test('圖表轉成文字時，指標指向、結構名稱、間隔說明和程�
   for (const s of ['先讀（指向 甲）', '最後讀（指向 乙）', 'SP（指向 stack 的結尾）', '全部（範圍 stack 到 heap）', '〈之前〉', '共 48 B', 'k.c（foo（節錄））']) assert.ok(t.includes(s), s);
 });
 
-// 出題和「講到哪裡、標到哪裡」都靠這兩個函式，88 回都要能用
+// 出題和「講到哪裡、標到哪裡」都靠這兩個函式，150 回都要能用
 test('全部頁面的每一節都能轉成文字，每個有內容的區塊都能標示', () => {
   const root = path.join(REPO, 'codestory');
-  let n = 0;
+  let n = 0, pages = 0;
   for (const c of fs.readdirSync(root)) {
     if (!fs.statSync(path.join(root, c)).isDirectory()) continue;
     for (const f of fs.readdirSync(path.join(root, c)).filter(x => /^\d\d-.*\.html$/.test(x))) {
+      pages++;
       loadPage(`codestory/${c}/${f}`).sections.forEach((s, i) => {
         n++;
         const at = `${c}/${f} 第 ${i + 1} 節`;
-        assert.ok(!/\[object |\bNaN\b/.test(sectionText(s)), at);
+        assert.deepEqual(broken(sectionText(s), s), [], at);
         s.blocks.forEach((b, k) => assert.ok(pointTarget(s, k + 1), `${at} 區塊 ${k + 1}`));
       });
     }
   }
-  assert.ok(n >= 356, `只看到 ${n} 節`);
+  assert.ok(pages >= 150 && n >= 811, `只看到 ${pages} 回 ${n} 節`);
 });

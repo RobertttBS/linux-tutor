@@ -170,4 +170,5 @@ async function main() {
   }
   console.error(fs.readFileSync(__filename, 'utf8').split('\n').slice(1, 12).map(l => l.replace(/^\/\/ ?/, '')).join('\n')); process.exitCode = 2;
 }
-main().catch(e => { console.error(e.message || e); process.exitCode = 1; });
+if (require.main === module) main().catch(e => { console.error(e.message || e); process.exitCode = 1; });
+module.exports = { browser, CHROME }; // tutor/test/browser.test.js 也用同一個入口開 Chrome

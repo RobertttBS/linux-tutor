@@ -9,9 +9,9 @@ const { buildSetup, TOOLS } = require('../lib/prompt');
 const { fieldMask } = require('../lib/gemini');
 const { parseEnv } = require('../lib/config');
 
-const bank = loadBank('05-sched/05-mq-best'), page = loadPage(bank.page);
+const bank = loadBank('02-data-structures/01-intrusive-list'), page = loadPage(bank.page);
 const lesson = start => new Lesson({ id: 'x', bank, start });
-const K = 'ABCD';
+const N = bank.sections.length, K = 'ABCD';
 const right = q => K[q.options.findIndex(o => o.correct)], wrong = q => K[q.options.findIndex(o => !o.correct)];
 const probe = l => { const q = l.showQuestion({ kind: 'probe' }); return l.submitAnswer({ question_id: q.question_id, choice: 'A' }); };
 const confirm = (l, ok) => { const q = l.showQuestion({ kind: 'confirm' }); const src = l.section.confirm.find(c => c.id === q.question_id); return l.submitAnswer({ question_id: q.question_id, choice: ok ? right(src) : wrong(src) }); };
@@ -69,28 +69,29 @@ test('亂填的選項和重複送出都不會改變紀錄', () => {
 
 test('全部通過：筆記沒有 wip，也沒有 TODO', () => {
   const l = lesson();
-  for (let i = 0; i < 4; i++) { probe(l); confirm(l, true); if (i < 3) l.nextSection({}); }
+  for (let i = 0; i < N; i++) { probe(l); confirm(l, true); if (i < N - 1) l.nextSection({}); }
   assert.equal(l.nextSection({}).finished, true);
   const n = renderNote({ lesson: l, page, summary: '好', now: new Date(2026, 11, 24, 21, 5) });
   assert.ok(l.complete); assert.ok(!/wip|## TODO|\[!warning\]/.test(n));
-  assert.match(n, /^---\ntitle: ".*"\ndate: 2026-12-24\n/); assert.match(n, /4 \/ 4 節通過/);
+  assert.match(n, /^---\ntitle: ".*"\ndate: 2026-12-24\n/); assert.ok(n.includes(`${N} / ${N} 節通過`));
 });
 
 test('中途停下：wip、TODO、順序正確', () => {
   const l = lesson(); probe(l); confirm(l, false); confirm(l, false); l.nextSection({}); probe(l);
   l.nextSection({ skip: true });
-  l.deferTopic({ topic: 'SMP 怎麼選人', reason: 'SMP 沒有快取格號，做法不同。', source: 'user_deferred' });
-  l.deferTopic({ topic: 'SMP 怎麼選人', reason: '重複的' });
+  l.deferTopic({ topic: 'RCU 版本的插入', reason: '不拿鎖走訪需要 memory barrier。', source: 'user_deferred' });
+  l.deferTopic({ topic: 'RCU 版本的插入', reason: '重複的' });
   const n = renderNote({ lesson: l, page, summary: '一\n二', takeaways: ['a', ' '] });
-  assert.match(n, /  - wip\n/); assert.equal(n.match(/SMP 怎麼選人/g).length, 1);
+  assert.match(n, /  - wip\n/); assert.equal(n.match(/RCU 版本的插入/g).length, 1);
   const at = ['---', '## TODO', '> [!summary]', '> [!warning]', '## 1. '].map(s => n.indexOf(s));
   assert.ok(at.every((x, i) => x >= 0 && (!i || x > at[i - 1])), String(at));
   assert.match(n, /複習第 1 節/); assert.match(n, /補上第 2 節/);
 });
 
-test('從第 3 節開始，只算第 3、4 節', () => {
-  const l = lesson(3); probe(l); confirm(l, true); l.nextSection({}); probe(l); confirm(l, true);
-  assert.ok(l.complete);
+test('從第 3 節開始，只算第 3 節到最後一節', () => {
+  const l = lesson(3);
+  for (let n = 3; n <= N; n++) { probe(l); assert.ok(!l.complete); confirm(l, true); if (n < N) l.nextSection({}); }
+  assert.ok(l.complete); assert.deepEqual(l.scope.map(r => r.n), [3, 4, 5]);
   assert.throws(() => lesson(9), /沒有這一節/);
 });
 
@@ -98,7 +99,7 @@ test('連線設定只帶當節教材；欄位鎖定不含續接', () => {
   const l = lesson(); probe(l); confirm(l, true); l.nextSection({});
   const s = buildSetup({ lesson: l, page, cfg: { model: 'gemini-live-1', lang: 'zh-Hant', voice: 'Kore' } });
   const text = s.systemInstruction.parts[0].text;
-  assert.ok(text.includes('rbit r3, r3')); assert.ok(!text.includes('B7 的三個 bitmask 值')); assert.match(text, /第 1 節「.*」：通過/);
+  assert.ok(text.includes('WRITE_ONCE(prev->next, new);')); assert.ok(!text.includes('WRITE_ONCE(list->next, list);')); assert.ok(!text.includes('LIST_POISON1')); assert.match(text, /第 1 節「.*」：通過/);
   const m = fieldMask(s).split(',');
   assert.ok(m.includes('model') && m.includes('tools') && m.includes('systemInstruction.parts') && m.includes('generationConfig.speechConfig'));
   assert.ok(!m.some(x => x.startsWith('sessionResumption')));
@@ -112,7 +113,7 @@ test('.env 解析', () => {
 });
 
 test('pointTarget：有效、無效編號與行號', () => {
-  const s2 = page.sections[1]; // code, p, p, fig, p, fig, aside, conclude
+  const s2 = page.sections[1]; // p, code, p, fig(anim), p, p, code, aside, conclude
   const codeIdx = s2.blocks.findIndex(b => b.type === 'code');
   const codeNums = s2.blocks[codeIdx].lines.filter(l => !l.gap).map(l => l.n);
   const a = codeNums[0], b = codeNums[1];
@@ -122,8 +123,8 @@ test('pointTarget：有效、無效編號與行號', () => {
   assert.deepEqual(pointTarget(s2, codeIdx + 1, 999999, 999999), { type: 'code', nth: 0, text: '', lines: null });
   assert.deepEqual(pointTarget(s2, codeIdx + 1, a, 1.5), { type: 'code', nth: 0, text: '', lines: null });
   assert.deepEqual(pointTarget(s2, codeIdx + 1, '1', '2'), { type: 'code', nth: 0, text: '', lines: null });
-  const fig2Idx = s2.blocks.map(x => x.type).lastIndexOf('fig');
-  assert.deepEqual(pointTarget(s2, fig2Idx + 1), { type: 'fig', nth: 1, text: '', lines: null });
+  const s4 = page.sections[3], fig2Idx = s4.blocks.map(x => x.type).lastIndexOf('fig'); // 這一節有兩張圖
+  assert.deepEqual(pointTarget(s4, fig2Idx + 1), { type: 'fig', nth: 1, text: '', lines: null });
   const pIdx = s2.blocks.findIndex(x => x.type === 'p');
   const pt = pointTarget(s2, pIdx + 1, a, b);
   assert.equal(pt.type, 'p'); assert.equal(pt.nth, 0); assert.equal(pt.lines, null);
@@ -132,8 +133,8 @@ test('pointTarget：有效、無效編號與行號', () => {
   assert.equal(pointTarget({ blocks: [{ type: 'other' }] }, 1), null);
 });
 
-test('4 節 sectionText 的每個〔k〕都能由 pointTarget 解析', () => {
-  assert.equal(page.sections.length, 4);
+test('每一節 sectionText 的每個〔k〕都能由 pointTarget 解析', () => {
+  assert.equal(page.sections.length, 5);
   for (const s of page.sections) {
     const text = sectionText(s);
     const nums = [...text.matchAll(/^〔(\d+)〕$/gm)].map(m => Number(m[1]));
@@ -188,14 +189,14 @@ test('showQuestion skip_probe：無論 probe 是否 pending 都標 skipped 並�
   assert.equal(l2.pending.q.id, c2.question_id);
   assert.equal(l2.record.probe.level, 'skipped');
   assert.equal(l2.record.probe.source, null);
-  assert.match(l2.progressText(), /s1-c1/);
+  assert.match(l2.progressText(), new RegExp(bank.sections[0].confirm[0].id));
   l2.pending = null;
   assert.match(l2.progressText(), /沒有做探底題/);
 });
 
 test('gotoSection：往後跳標 skipped、往前跳保留狀態、同節不動、furthest 與 note 正確', () => {
   const l = lesson(2);
-  for (const bad of [0, 5, 1.5, '2', NaN]) assert.throws(() => l.gotoSection(bad), /沒有這一節/);
+  for (const bad of [0, N + 1, 1.5, '2', NaN]) assert.throws(() => l.gotoSection(bad), /沒有這一節/);
 
   // 同節不動，不清空 pending
   const q2 = l.showQuestion({ kind: 'probe' });
