@@ -97,11 +97,11 @@ st('read', 0, '用舊指標讀', '程式沿著沒清掉的指標去讀一個欄�
 if (!poisoned(24, 4)) throw new Error('model: offset 24 should be poisoned');
 st('load', 2, '檢查不通過', '讀之前先看影子表，看到禁止，就進回報。', '編譯器插在讀取前的檢查讀到 <code>fb</code>，呼叫 <code>__asan_report_load4_noabort()</code>，再進 <code>kasan_report()</code>。檢查一格影子只管 8 bytes，24 落在第 3 格。', { mod: 'last_show', active: ['chk'], focus: ['sh.s3'] }, { exec: 'model' });
 reported = 1;
-st('enabled', 2, '只准第一份', '整次開機預設只印第一份。', '<code>report_enabled()</code> 用 <code>test_and_set_bit()</code> 占住名額。開了 <code>kasan_multi_shot</code> 就跳過這個限制。', { focus: ['sh.s3'] });
+st('enabled', 2, '只准第一份', '整次開機預設只印第一份。', '<code>report_enabled()</code> 用 <code>test_and_set_bit()</code> 佔住名額。開了 <code>kasan_multi_shot</code> 就跳過這個限制。', { focus: ['rep'] });
 bt = 'use-after-free';
 st('btype', 2, '決定錯誤名稱', '看出事那格的值，決定這叫什麼錯。', '影子值 <code>fb</code> 或 <code>fa</code> 對應 <code>slab-use-after-free</code>。回報第一行的類型就是這樣來的。', { active: ['fill'], focus: ['rep.bt', 'sh.s3'] });
-st('cp', 2, '取出配置紀錄', '把當初記下的配置經過拿出來。', '依物件起點找到 <code>alloc_track</code> 複製進回報。', { active: ['rec'], focus: ['meta.at'] });
-st('cpf', 2, '取出釋放紀錄', '第一格是那個記號，就把釋放經過也拿出來。', '物件起點的 shadow 是 <code>fa</code>（<code>KASAN_SLAB_FREE_META</code>），才複製 <code>free_track</code>。', { active: ['rec'], focus: ['meta.ft', 'sh.s0'] });
+st('cp', 2, '取出配置紀錄', '把當初記下的配置經過拿出來。', '依物件起點找到 <code>alloc_track</code> 複製進回報。', { focus: ['meta.at'] });
+st('cpf', 2, '取出釋放紀錄', '第一格是那個記號，就把釋放經過也拿出來。', '物件起點的 shadow 是 <code>fa</code>（<code>KASAN_SLAB_FREE_META</code>），才複製 <code>free_track</code>。', { focus: ['meta.ft', 'sh.s0'] });
 st('print', 2, '印 stack', '先印現在的呼叫路徑，再印兩段舊紀錄。', '順序是現在的 call trace、<code>Allocated by</code>、<code>Freed by</code>、物件描述、記憶體頁、影子表。', { focus: ['rep.bt', 'meta.at', 'meta.ft'] });
 loc = '24 bytes inside';
 st('where', 2, '描述相對位置', '最後說明出事位置在物件的哪裡。', '<code>is located 24 bytes inside of freed 64-byte region</code>。24 就是 <code>opens</code> 的偏移，拿 <code>pahole</code> 或結構定義即可對回欄位。', { focus: ['rep.loc', 'obj.o24'] },
