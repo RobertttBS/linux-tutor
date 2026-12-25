@@ -36,7 +36,7 @@ T.anchors({
 T.panel({ id: 'map', type: 'diagram', title: '誰動了什麼', layout: require('./layout') });
 const P = (focus, active, values = {}) => ({ map: { focus, active, values } });
 const st = (a, simple, text, opt, p) => T.step(a, text, { simple, exec: 'narr', ...opt, P: p });
-st('lock', '先鎖住這支計時器所在的那一組。', '<code>__mod_timer()</code> 拿 <code>timer_base</code> 的鎖。需要換 CPU 時先設 <code>TIMER_MIGRATING</code>。', { short: '上鎖' }, P(['caller'], ['add']));
+st('lock', '先鎖住這支計時器所在的那一組。', '<code>__mod_timer()</code> 拿 <code>timer_base</code> 的鎖。需要換 CPU 時先設 <code>TIMER_MIGRATING</code>。', { short: '上鎖' }, P(['caller', 'wheel'], []));
 st('delta', '看它離現在多遠，決定放哪一層。', '<code>delta = expires - clk</code> 決定層，再由 <code>calc_index()</code> 算格號（往後進位，不會提早）。', { short: '選格', drill: { page: 'wheel.html', short: '排 A', label: '逐步看幾支 timer' } }, P(['idx'], ['add']));
 st('add', '掛到那一格，並記下這一格有東西。', '<code>hlist_add_head()</code> 掛上串列，<code>__set_bit()</code> 設 <code>pending_map</code>。若比 <code>next_expiry</code> 早就更新。', { short: '掛上' }, P(['wheel'], ['put'], { wheel: '第 k 格的 bit = 1' }));
 st('raise', '每次時鐘中斷只比一下時間到了沒。', '<code>jiffies &gt;= next_expiry</code> 才舉起 <code>TIMER_SOFTIRQ</code>。', { short: '舉起' }, P(['tick'], ['raise']));

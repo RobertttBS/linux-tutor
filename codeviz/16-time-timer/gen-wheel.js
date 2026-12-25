@@ -73,7 +73,7 @@ function snap(o = {}) {
       cells: occ.length ? occ.map(([i, v]) => [v.join(' '), i === o.hot ? 'good hw' : 'good']) : [['空', 'moved']] };
   });
   return {
-    map: { active: o.active || [], focus: o.focus || [], values: { wheel: `set bits: [${[...base.bits].sort((a, b) => a - b)}]`, cb: o.cb || '' } },
+    map: { active: o.active || [], focus: o.focus || [], label: o.label || {}, values: { wheel: `set bits: [${[...base.bits].sort((a, b) => a - b)}]`, cb: o.cb || '' } },
     lv: { items },
     tm: { cols: ['delta', '層', '格號', '格的到期點', '狀態'], rows: Object.values(timers).map(t => ({ h: t.name,
       c: [[String(t.delta)], [String(t.lvl)], [String(t.idx)], [String(t.bexp)], [t.state, t.state === '已執行' ? 'good' : t.name === o.who ? 'moved hw' : '']], z: `expires=${t.expires}` })) },
@@ -108,7 +108,7 @@ T.phase('② 取消一支');
   base.vec.set(t.idx, base.vec.get(t.idx).filter(x => x !== 'B')); base.bits.delete(t.idx); t.state = '已取消';
   st('del', '取消就是從串列拿掉；格子空了才清位元。',
     `<code>timer_delete()</code> B：<code>hlist</code> 摘除是 O(1)。它是第 ${t.idx} 格唯一的一支，所以清 bit 並設 <code>next_expiry_recalc</code>。這裡 <code>next_expiry</code> 是 A 的，數值不受影響。`,
-    { short: '取消 B', cite: [F, 'base->next_expiry_recalc = true;'] }, { active: ['put'], focus: ['wheel'], who: 'B' });
+    { short: '取消 B', cite: [F, 'base->next_expiry_recalc = true;'] }, { focus: ['wheel'], who: 'B' });
 }
 
 function nextPending(offset, clk) {
@@ -163,7 +163,7 @@ while (base.bits.size) {
   recalc();
   st('next', '先找出下一個到期點，再來做事。',
     `<code>base->clk++</code> 成為 ${base.clk}，再掃 bitmap：下一個到期點是 ${base.bits.size ? base.next : '（沒有 timer 了）'}。`,
-    { short: `下一個 ${at}`, cite: [F, 'jiffies to avoid endless requeuing to current jiffies.'] }, { active: ['take'], focus: ['wheel'] });
+    { short: `下一個 ${at}`, cite: [F, 'jiffies to avoid endless requeuing to current jiffies.'] }, { active: ['take'], label: { take: '重算到期點' }, focus: ['wheel'] });
   while (heads.length) {
     for (const n of heads.pop()) {
       timers[n].state = '已執行'; fired.push([n, jiffies - 4096]);
