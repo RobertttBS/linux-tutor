@@ -38,6 +38,27 @@ P.chapter({ series, n: 4 })
     { id: 'wk-one', name: 'threads_oneshot', type: 'desc 的 bitmask', note: '共用線上哪些 thread 還沒做完；歸零才能 unmask' },
     { id: 'wk-act', name: 'threads_active', type: 'atomic_t', note: 'synchronize_irq() 等它歸零' } ] })
 .p('注意 <code>IRQTF_RUNTHREAD</code> 是一個 bit 不是計數器。thread 忙的時候來 3 次中斷，之後只多跑<b>一次</b>。所以 thread_fn 要把裝置裡積著的事件<b>全部</b>處理完，不能假設一次呼叫對一個事件。')
+.p('下圖看第 2、3、4 次中斷來的時候，中間那格旗標怎麼變。')
+.fig({ type: 'timeline', id: 'merge',
+  title: '忙的時候來三次，之後只多跑一次',
+  alt: '時間軸：第 1 次中斷把旗標設成 1，thread 取走旗標開始跑。thread 還在跑時來了第 2、3、4 次中斷，旗標從第 2 次起就是 1，第 3、4 次沒有改變它。thread 跑完取走旗標，只再跑一次，然後睡',
+  width: 390, height: 206,
+  legend: '不按比例。情境是舉例：edge 中斷、沒有 ONESHOT，省略中斷打斷 thread 的時間。加了 ONESHOT 時，2、3、4 會停在 GIC，也是合併成一次。',
+  items: {
+    l1: { shape: 'text', x: 12, y: 16, label: '中斷（第幾次）', anchor: 'start', size: 14 },
+    n1: { shape: 'bar', x: 12, y: 42, w: 24, h: 26, label: '1', tone: 'warn' },
+    n2: { shape: 'bar', x: 84, y: 42, w: 24, h: 26, label: '2', tone: 'warn' },
+    n3: { shape: 'bar', x: 122, y: 42, w: 24, h: 26, label: '3', tone: 'warn' },
+    n4: { shape: 'bar', x: 160, y: 42, w: 24, h: 26, label: '4', tone: 'warn' },
+    l2: { shape: 'text', x: 12, y: 80, label: '旗標 RUNTHREAD（只有一格）', anchor: 'start', size: 14 },
+    f1: { shape: 'bar', x: 24, y: 106, w: 20, h: 26, label: '1', tone: 'accent' },
+    f2: { shape: 'bar', x: 96, y: 106, w: 114, h: 26, label: '1，不會變 3', tone: 'accent' },
+    l3: { shape: 'text', x: 12, y: 144, label: 'thread', anchor: 'start', size: 14 },
+    t1: { shape: 'bar', x: 44, y: 170, w: 166, h: 26, label: '第一次 thread_fn', tone: 'ok' },
+    t2: { shape: 'bar', x: 210, y: 170, w: 126, h: 26, label: '第二次 thread_fn', tone: 'ok' },
+    z: { shape: 'bar', x: 336, y: 170, w: 42, h: 26, label: '睡', tone: 'mute' } },
+  edges: {}, hot: ['f2'] })
+.p('第 2 次中斷把旗標設成 1，第 3、4 次看到已經是 1 就直接返回。第二次 thread_fn 要一次收完這三次的事件。')
 .conclude('<b>手法：喚醒用「旗標加睡前檢查」，事件可以合併但不會遺失。</b>',
   { proof: 'module 在 thread 睡著時再觸發一次（<code>oneshot=0</code>）：<code>+36 ms primary #2</code> 立刻執行，<code>thread #2</code> 在 <code>+104 ms</code>、#1 結束後才開始。', cite: [HAN, 'lost in that case because the thread is guaranteed to observe'] })
 
@@ -46,25 +67,48 @@ P.chapter({ series, n: 4 })
   problem: '硬中斷 eoi 之後，裝置的線還是拉著的，GIC 立刻再送一次。CPU 一直在中斷裡，thread 永遠排不上。硬中斷裡又清不掉來源。' })
 .p('加 <code>IRQF_ONESHOT</code>。第 2 回看過 <code>handle_fasteoi_irq()</code> 在呼叫 handler 前先 <code>mask_irq()</code>。結尾有條件地解開：')
 .code({ file: CHIP, fn: 'static void cond_unmask_eoi_irq(struct irq_desc *desc, struct irq_chip *chip)', focus: {
-    plain: 'if (!(desc->istate & IRQS_ONESHOT)) {', cond: { has: 'irqd_irq_masked(&desc->irq_data) && !desc->threads_oneshot) {', refs: ['os-hard'] }, eoi: { has: '} else if (!(chip->flags & IRQCHIP_EOI_THREADED)) {', refs: ['os-hard'] } } })
+    plain: 'if (!(desc->istate & IRQS_ONESHOT)) {', cond: { has: 'irqd_irq_masked(&desc->irq_data) && !desc->threads_oneshot) {', refs: ['storm-hard'] }, eoi: { has: '} else if (!(chip->flags & IRQCHIP_EOI_THREADED)) {', refs: ['storm-hard'] } } })
 .p('<code>threads_oneshot</code> 非 0（有 thread 要跑）就<b>保持 mask</b>，只做 eoi。解開的責任交給 thread，它做完後呼叫：')
 .code({ file: MAN, fn: 'static void irq_finalize_oneshot(struct irq_desc *desc,', from: 'raw_spin_lock_irq(&desc->lock);', to: 'unmask_threaded_irq(desc);', focus: {
-    ip: { has: 'if (unlikely(irqd_irq_inprogress(&desc->irq_data))) {', refs: ['os-wait'] }, again: 'if (test_bit(IRQTF_RUNTHREAD, &action->thread_flags))', clr: { has: 'desc->threads_oneshot &= ~action->thread_mask;', refs: ['os-thr'] }, um: { has: 'unmask_threaded_irq(desc);', refs: ['os-thr'] } } })
+    ip: { has: 'if (unlikely(irqd_irq_inprogress(&desc->irq_data))) {', refs: ['storm-th'] }, again: 'if (test_bit(IRQTF_RUNTHREAD, &action->thread_flags))', clr: { has: 'desc->threads_oneshot &= ~action->thread_mask;', refs: ['storm-v'] }, um: { has: 'unmask_threaded_irq(desc);', refs: ['storm-v'] } } })
 .p('兩個競爭都有防：硬中斷在另一顆 CPU 還沒收尾（<code>INPROGRESS</code>），先等；thread 剛做完又被叫醒（<code>RUNTHREAD</code>），就不解開。')
-.fig({ type: 'flow', id: 'os', title: 'ONESHOT 的接力', nodes: [
-    { id: 'os-hard', label: '硬中斷', sub: 'mask、喚醒、eoi', kind: 'hw', col: 1, row: 1 },
-    { id: 'os-wait', label: 'thread_fn', sub: '線保持 mask，可以睡', kind: 'code', col: 1, row: 2 },
-    { id: 'os-thr', label: 'finalize_oneshot', sub: '最後一個做完才 unmask', kind: 'ok', col: 1, row: 3 } ],
-  edges: [ { from: 'os-hard', to: 'os-wait', kind: 'pass', label: '返回後' }, { from: 'os-wait', to: 'os-thr', kind: 'call' } ] })
+.p('下圖上下兩組是同一個 level 裝置。比較 thread 什麼時候輪得到。')
+.fig({ type: 'timeline', id: 'storm',
+  title: '線要一路遮到 thread 清掉來源',
+  alt: '兩組時間軸。沒有 ONESHOT：裝置的線一直拉著，CPU 一次接一次進中斷，thread 輪不到。有 ONESHOT：硬中斷先在 GIC 遮住這條線，thread 才有機會跑並清掉來源，裝置放開線之後才解開遮罩，不再中斷',
+  width: 390, height: 292,
+  legend: '不按比例。假設 thread 和中斷在同一顆 CPU，來源只能在 thread 裡清掉。上組是照原始碼推論，本章沒有實際製造。',
+  items: {
+    a: { shape: 'text', x: 12, y: 20, label: '沒有 ONESHOT', anchor: 'start', size: 15 },
+    al: { shape: 'text', x: 12, y: 48, label: '裝置的線', anchor: 'start', size: 14 },
+    aline: { shape: 'bar', x: 84, y: 48, w: 294, h: 26, label: '拉著，沒人去清', tone: 'warn' },
+    ac: { shape: 'text', x: 12, y: 80, label: 'CPU', anchor: 'start', size: 14 },
+    ...Object.fromEntries([0, 1, 2, 3, 4, 5, 6].map(i => ['i' + (i + 1), { shape: 'bar', x: 90 + i * 41, y: 80, w: 38, h: 26, label: '中斷', tone: 'red' }])),
+    at: { shape: 'text', x: 12, y: 112, label: 'thread', anchor: 'start', size: 14 },
+    ath: { shape: 'bar', x: 131, y: 112, w: 247, h: 26, label: '被叫醒了，卻輪不到', tone: 'mute' },
+    v: { shape: 'vline', x: 316, y: 222, h: 116 },
+    b: { shape: 'text', x: 12, y: 152, label: '有 ONESHOT', anchor: 'start', size: 15 },
+    vt: { shape: 'text', x: 316, y: 152, label: '解開', size: 14 },
+    bl: { shape: 'text', x: 12, y: 180, label: '裝置的線', anchor: 'start', size: 14 },
+    bline: { shape: 'bar', x: 84, y: 180, w: 190, h: 26, label: '拉著', tone: 'warn' },
+    bm: { shape: 'text', x: 12, y: 212, label: 'GIC 遮住', anchor: 'start', size: 14 },
+    mask: { shape: 'bar', x: 98, y: 212, w: 218, h: 26, label: '遮著，不會再送', tone: 'accent' },
+    bc: { shape: 'text', x: 12, y: 244, label: 'CPU', anchor: 'start', size: 14 },
+    hard: { shape: 'bar', x: 90, y: 244, w: 38, h: 26, label: '中斷', tone: 'red' },
+    bt: { shape: 'text', x: 12, y: 276, label: 'thread', anchor: 'start', size: 14 },
+    th: { shape: 'bar', x: 131, y: 276, w: 185, h: 26, label: '輪到它，清掉來源', tone: 'ok' },
+    end: { shape: 'text', x: 322, y: 244, label: '不再中斷', anchor: 'start', size: 14 } },
+  edges: {}, hot: ['mask'] })
+.p('不遮，唯一能清來源的 thread 就輪不到，中斷一直重複，直到第 2 回的卡死偵測把這條線關掉。遮住這條線，才打破這個循環。', { walk: { href: '../../codeviz/08-interrupts/oneshot.html', label: '逐步看：ONESHOT 每一步的 pending、active、mask（edge 觸發）' } })
 .p('實測同一個實驗的兩種設定。thread 故意睡 100 ms，30 ms 時再觸發一次：')
 .fig({ type: 'table', id: 'ex', title: 'IRQF_ONESHOT 開與關（B1 實測）', cols: ['', 'oneshot=1', 'oneshot=0'], rows: [
     { cells: ['thread 跑的時候 GIC 上', '<code>masked=1</code>', '<code>masked=0</code>'] },
     { cells: ['第二次觸發', '停在 GIC：<code>pending=1</code>', 'primary 立刻執行'] },
     { cells: ['primary #2', '<code>+103 ms</code>（unmask 之後）', '<code>+36 ms</code>'] },
     { cells: ['thread #2 開始', '<code>+103 ms</code>', '<code>+104 ms</code>'] } ] })
-.p('這次用的是 edge 觸發，所以關掉 ONESHOT 也不會爆。換成 level 觸發的真實裝置，<code>oneshot=0</code> 就是上面說的無限重入。kernel 為此在註冊時擋住最危險的組合：只有 thread_fn、又沒給 <code>IRQF_ONESHOT</code>，直接回 <code>-EINVAL</code>。')
+.p('這次用的是 edge 觸發，所以關掉 ONESHOT 也不會爆。換成 level 觸發的真實裝置，<code>oneshot=0</code> 就會像前面時間軸的上組：handler 一返回就立刻再中斷，一直重複到被卡死偵測關掉。kernel 為此在註冊時擋住最危險的組合：只有 thread_fn、又沒給 <code>IRQF_ONESHOT</code>，直接回 <code>-EINVAL</code>。')
 .p('<code>genirq: Threaded irq requested with handler=NULL and !ONESHOT for ch08 (irq 22)</code>')
-.aside('<p>例外：chip 標了 <code>IRQCHIP_ONESHOT_SAFE</code>（例如 MSI 這類本來就不會重入的），<code>__setup_irq()</code> 會自己把 <code>IRQF_ONESHOT</code> 拿掉，省掉 mask/unmask 的 MMIO。</p>', { kind: 'deep' })
+.aside('<p>例外：chip 標了 <code>IRQCHIP_ONESHOT_SAFE</code>（例如 MSI 這類沒有一直拉著的線、返回後不會馬上再送的），<code>__setup_irq()</code> 會自己把 <code>IRQF_ONESHOT</code> 拿掉，省掉 mask/unmask 的 MMIO。</p>', { kind: 'deep' })
 .conclude('<code>IRQF_ONESHOT</code> 讓線從硬中斷一路遮到 thread 做完；<code>handler=NULL</code> 時必須給。',
   { proof: '<code>request(primary=NULL, flags=0) = -22</code>；oneshot=1 時第二次中斷停在 GIC（<code>pending=1 masked=1</code>）。', cite: [MAN, 'IRQF_ONESHOT means the interrupt source in the IRQ chip will be'] })
 

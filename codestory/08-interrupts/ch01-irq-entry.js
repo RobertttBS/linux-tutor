@@ -44,13 +44,42 @@ P.chapter({ series, n: 1 })
 .p('<code>preempt_count</code> 是每個 task 的一個整數（放在 <code>thread_info</code> 裡）。名字叫「搶占計數」，其實它把好幾個計數疊在同一個字裡。中斷沒有自己的 task，所以它加在<b>被打斷的那個 task</b> 身上，返回前減掉。欄位的切法是：')
 .code({ file: PRE, fn: '#define PREEMPT_SHIFT\t0', from: '#define PREEMPT_SHIFT\t0', to: '#define NMI_SHIFT', focus: {
     s: { has: '#define SOFTIRQ_SHIFT', refs: ['pc-soft'] }, d: { has: '#define HARDIRQ_DISABLE_SHIFT', refs: ['pc-hdis'] }, h: { has: '#define HARDIRQ_SHIFT', refs: ['pc-hard'] } } })
-.fig({ type: 'memory', id: 'pc', title: 'preempt_count 的 32 個 bit（左邊是低位）', regions: [
-    { id: 'pc-pre', label: 'preempt', sub: 'bit 0–7', w: 8, cls: 'data' },
-    { id: 'pc-soft', label: 'softirq', sub: 'bit 8–15', w: 8, cls: 'meta' },
-    { id: 'pc-hdis', label: 'hardirq disable', sub: 'bit 16–23', w: 8, cls: 'info' },
-    { id: 'pc-hard', label: 'hardirq', sub: 'bit 24–27', w: 5, cls: 'hot' },
-    { id: 'pc-nmi', label: 'NMI', sub: 'bit 28 起', w: 4, cls: 'bad' } ],
-  caption: '寬度照 bit 數。哪一欄不是 0，就代表現在在那個狀態裡。' })
+.p('下面把本章量到的三個值照欄位拆開。左邊是高位，和十六進位的寫法同一個方向。看每一列哪一格不是 0：')
+.fig({ type: 'tree', id: 'pc', title: '看哪一段不是 0，就知道現在的狀態',
+  alt: 'preempt_count 由高位到低位分成 NMI、hardirq、硬中斷關閉、softirq、preempt 五欄，下面三列是三個實測值拆進各欄的樣子',
+  width: 390, height: 262,
+  legend: '第二列小字是 bit 編號，左邊是高位。三個值都是本章實測，印出來時會省略開頭的 0。前兩列最右邊的 1 是被打斷的 idle 原本就有的。',
+  items: {
+    nmi: { shape: 'text', x: 37, y: 16, label: 'NMI', size: 14 },
+    nmib: { shape: 'text', x: 37, y: 35, label: '28–31', size: 13 },
+    hard: { shape: 'text', x: 91, y: 16, label: 'hardirq', size: 14 },
+    hardb: { shape: 'text', x: 91, y: 35, label: '24–27', size: 13 },
+    hdis: { shape: 'text', x: 165, y: 16, label: '硬中斷關閉', size: 14 },
+    hdisb: { shape: 'text', x: 165, y: 35, label: '16–23', size: 13 },
+    soft: { shape: 'text', x: 249, y: 16, label: 'softirq', size: 14 },
+    softb: { shape: 'text', x: 249, y: 35, label: '8–15', size: 13 },
+    pre: { shape: 'text', x: 333, y: 16, label: 'preempt', size: 14 },
+    preb: { shape: 'text', x: 333, y: 35, label: '0–7', size: 13 },
+    th: { shape: 'text', x: 15, y: 64, label: 'handler 裡：0x01000001', size: 14, anchor: 'start' },
+    hnmi: { shape: 'box', x: 37, y: 96, w: 44, h: 32, label: '0', tone: 'plain' },
+    hhard: { shape: 'box', x: 91, y: 96, w: 64, h: 32, label: '1', tone: 'accent' },
+    hhdis: { shape: 'box', x: 165, y: 96, w: 84, h: 32, label: '00', tone: 'plain' },
+    hsoft: { shape: 'box', x: 249, y: 96, w: 84, h: 32, label: '00', tone: 'plain' },
+    hpre: { shape: 'box', x: 333, y: 96, w: 84, h: 32, label: '01', tone: 'accent' },
+    ts: { shape: 'text', x: 15, y: 136, label: 'softirq 裡：0x00000101', size: 14, anchor: 'start' },
+    snmi: { shape: 'box', x: 37, y: 168, w: 44, h: 32, label: '0', tone: 'plain' },
+    shard: { shape: 'box', x: 91, y: 168, w: 64, h: 32, label: '0', tone: 'plain' },
+    shdis: { shape: 'box', x: 165, y: 168, w: 84, h: 32, label: '00', tone: 'plain' },
+    ssoft: { shape: 'box', x: 249, y: 168, w: 84, h: 32, label: '01', tone: 'accent' },
+    spre: { shape: 'box', x: 333, y: 168, w: 84, h: 32, label: '01', tone: 'accent' },
+    tb: { shape: 'text', x: 15, y: 208, label: '只是關掉 BH：0x00000200', size: 14, anchor: 'start' },
+    bnmi: { shape: 'box', x: 37, y: 240, w: 44, h: 32, label: '0', tone: 'plain' },
+    bhard: { shape: 'box', x: 91, y: 240, w: 64, h: 32, label: '0', tone: 'plain' },
+    bhdis: { shape: 'box', x: 165, y: 240, w: 84, h: 32, label: '00', tone: 'plain' },
+    bsoft: { shape: 'box', x: 249, y: 240, w: 84, h: 32, label: '02', tone: 'accent' },
+    bpre: { shape: 'box', x: 333, y: 240, w: 84, h: 32, label: '00', tone: 'plain' } },
+  edges: {}, hot: ['hhard'] })
+.p('第三列要小心：softirq 那一欄不是 0，但沒有人在處理 softirq。正在處理時這一欄加 1，只是關掉 BH（暫時不准跑 softirq）時加 2。第 3 回會用到。')
 .p(`所以 ${r('pc-hard', 'hardirq 欄')}加一就是 <code>0x01000000</code>。本章後面每一次量測都會印這個字，你可以直接從十六進位讀出脈絡。舊書和舊文章常寫 hardirq 從 bit 16 開始；7.4 在中間加了 ${r('pc-hdis', '「硬中斷關閉次數」')}欄，位置往上移了。<b>不要寫死這些位移，用下面的判斷巨集。</b>`)
 .code({ file: PRE, fn: ' * Macros to retrieve the current execution context:', end: ' * The following macros are deprecated', from: '#define in_nmi()', to: '#define in_serving_softirq()', title: '脈絡判斷巨集（節錄）', near: 135 })
 .aside('<p>舊的 <code>in_interrupt()</code> 和 <code>in_softirq()</code> 在原始碼裡標為 deprecated。它們在「只是關掉了 BH」的時候也回傳非 0，容易誤判成「我正在處理 softirq」。新程式用 <code>in_hardirq()</code>、<code>in_serving_softirq()</code>、<code>in_task()</code>。</p>', { kind: 'deep' })
@@ -64,13 +93,42 @@ P.chapter({ series, n: 1 })
 .code({ file: IRQ, fn: 'static int __init init_irq_stacks(void)', focus: { alloc: 'p = arch_alloc_vmap_stack(IRQ_STACK_SIZE, early_cpu_to_node(cpu));', save: 'per_cpu(irq_stack_ptr, cpu) = p;' } })
 .p('用 <code>vmap</code> 配置的好處是兩側有沒映射的 guard page：溢位會當場 fault，不會默默踩壞別人。切換的判斷很短：')
 .code({ file: EC, fn: 'static void do_interrupt_handler(struct pt_regs *regs,', focus: {
-    regs: 'struct pt_regs *old_regs = set_irq_regs(regs);', chk: { has: 'if (on_thread_stack())', refs: ['st-task'] }, sw: { has: 'call_on_irq_stack(regs, handler);', refs: ['st-irq'] }, direct: 'handler(regs);' } })
+    regs: 'struct pt_regs *old_regs = set_irq_regs(regs);', chk: { has: 'if (on_thread_stack())', refs: ['stk-regs'] }, sw: { has: 'call_on_irq_stack(regs, handler);', refs: ['stk-h1'] }, direct: 'handler(regs);' } })
 .p('只有「現在還在 task stack 上」才切換。如果中斷是在 IRQ stack 上發生的（例如 softirq 開著中斷時又來一個），就直接往下用。<code>set_irq_regs()</code> 把現場位址存起來，讓深處的程式（例如 perf 取樣）問得到「被打斷時的暫存器」。')
-.fig({ type: 'memory', id: 'st', title: '一次中斷用到的兩塊 stack', regions: [
-    { id: 'st-task', label: '被打斷 task 的 stack', sub: 'pt_regs 在這裡', w: 8, cls: 'data' },
-    { id: 'st-gap', label: '…', w: 2, cls: 'dim' },
-    { id: 'st-irq', label: '本 CPU 的 IRQ stack', sub: 'gic_handle_irq 以下', w: 8, cls: 'hot' } ],
-  caption: '兩塊在虛擬位址上不相鄰。現場仍留在 task stack，只有 handler 的呼叫鏈在 IRQ stack。' })
+.p('下面跟著 <code>sp</code> 走一遍，看它什麼時候換 stack、什麼時候不換。第 5 步的 softirq 在第 3 回細講，這裡只看 stack。')
+.fig({ type: 'anim', id: 'stk',
+  title: '從 task stack 進來才換，已經在 IRQ stack 就往下疊',
+  alt: '兩塊 stack 並排：第一次中斷把現場留在 task stack，sp 換到 IRQ stack 跑 handler，再換過去跑 softirq；softirq 期間又來的中斷直接疊在 IRQ stack 上',
+  width: 390, height: 290,
+  legend: '大小不按比例，省略 call_on_irq_stack 在 task stack 上留的一小塊連結。情境是舉例：打斷的是 kernel 裡的 task，而且它沒有關 BH（關 BH＝暫時不准跑 softirq）。',
+  code: { cite: 'arch/arm64/kernel/entry-common.c', lines: [
+    'if (on_thread_stack())', '\tcall_on_irq_stack(regs, handler);', 'else', '\thandler(regs);' ] },
+  items: {
+    lf: { shape: 'box', x: 98, y: 152, w: 176, h: 224 },
+    rf: { shape: 'box', x: 292, y: 152, w: 176, h: 224 },
+    ln: { shape: 'text', x: 98, y: 20, label: 'task 的 stack', size: 14 },
+    rn: { shape: 'text', x: 292, y: 20, label: '這顆 CPU 的 IRQ stack', size: 14 },
+    task: { shape: 'box', x: 98, y: 70, w: 160, h: 44, label: 'task 的呼叫鏈' },
+    regs: { shape: 'box', x: 98, y: 120, w: 160, h: 44, label: '第 1 次的現場', sub: 'pt_regs', tone: 'warn' },
+    h1: { shape: 'box', x: 292, y: 70, w: 160, h: 44, label: '第 1 次的 handler', tone: 'ok' },
+    soft: { shape: 'box', x: 292, y: 70, w: 160, h: 44, label: 'softirq', tone: 'ok' },
+    regs2: { shape: 'box', x: 292, y: 120, w: 160, h: 44, label: '第 2 次的現場', sub: 'pt_regs', tone: 'warn' },
+    h2: { shape: 'box', x: 292, y: 170, w: 160, h: 44, label: '第 2 次的 handler', tone: 'ok' },
+    sp: { shape: 'box', x: 98, y: 110, w: 44, h: 26, label: 'sp', tone: 'accent' },
+    dir: { shape: 'text', x: 195, y: 278, label: '上面是高位址，stack 往下長', size: 13 } },
+  edges: {},
+  hidden: ['regs', 'h1', 'soft', 'regs2', 'h2'],
+  steps: [
+    { say: 'task 在自己的 stack 上跑。sp 指著目前用到的最底端，IRQ stack 是空的。', hot: ['sp'] },
+    { say: '中斷來了。現場（被打斷時的暫存器）存在 task 自己的 stack 上，還沒有換 stack。', show: ['regs'], set: { sp: { y: 160 } }, hot: ['regs'] },
+    { say: '現在還在 task stack 上，所以換過去：sp 跳到 IRQ stack 頂端，handler 在那裡跑。', line: 1, show: ['h1'], set: { sp: { x: 292, y: 110 } }, hot: ['sp', 'h1'] },
+    { say: 'handler 返回，sp 回到 task stack。現場一直留在原地。', hide: ['h1'], set: { sp: { x: 98, y: 160 } }, hot: ['sp'] },
+    { say: '有欠著的 softirq，再換到 IRQ stack 一次。這次是開著中斷跑的。', show: ['soft'], set: { sp: { x: 292, y: 110 } }, hot: ['sp', 'soft'] },
+    { say: '又來一個中斷。已經在 IRQ stack 上，現場和 handler 直接往下疊，不換 stack。', line: 3, show: ['regs2', 'h2'], set: { sp: { y: 210 } }, hot: ['regs2', 'h2'] },
+    { say: '第 2 次中斷結束，回到 softirq。它打斷的就是 softirq，所以返回前不會再開一層 softirq。', hide: ['regs2', 'h2'], set: { sp: { y: 110 } }, hot: ['soft'] },
+    { say: 'softirq 做完，sp 回到 task stack。接著還原現場，task 就能繼續跑。', hide: ['soft'], set: { sp: { x: 98, y: 160 } }, hot: ['sp', 'regs'] } ],
+})
+.p('第 1 次的現場從頭到尾留在 task stack，只有 handler 和 softirq 的呼叫鏈在 IRQ stack。第 5 步換 stack 的函式是 <code>do_softirq_own_stack()</code>，它用的也是 <code>call_on_irq_stack</code>。', { cite: [IRQ, 'call_on_irq_stack(NULL, ____do_softirq);'] })
 .p('<code>call_on_irq_stack</code> 是組合語言：存好 frame pointer、把 <code>sp</code> 設到 IRQ stack 頂端、呼叫 handler、再從 frame pointer 找回原來的 <code>sp</code>。因為 frame 鏈接得起來，oops 的 call trace 能從 IRQ stack 一路印回 task stack。下面這段是在 <code>B2</code> 上讓 handler 故意觸發警告得到的（節錄）：')
 .p('<code>__might_resched → atomic_fn [lab] → __handle_irq_event_percpu → handle_irq_event → handle_fasteoi_irq → generic_handle_domain_irq → gic_handle_irq → call_on_irq_stack → do_interrupt_handler → el1_interrupt → el1h_64_irq → _raw_spin_unlock_irqrestore → … → lab_init → do_one_initcall → … → el0t_64_sync</code>')
 .p('從右往左讀：一個 <code>insmod</code> 的系統呼叫，執行到開中斷的那一瞬間被打斷，<code>call_on_irq_stack</code> 以左的部分跑在 IRQ stack 上。<b>看到 oops 裡有 <code>call_on_irq_stack</code>，就知道它上下兩段屬於不同的執行脈絡</b>，下半段是無辜的路過者。')
@@ -81,18 +139,39 @@ P.chapter({ series, n: 1 })
   goal: '知道是哪一個中斷，並讓中斷控制器在適當的時候放行下一個。',
   problem: 'CPU 只有一條 IRQ 線，不知道是誰。這台機器的中斷控制器是 GICv3。要向它讀出號碼（INTID），處理完要告訴它，否則同一個中斷不會再送來。' })
 .p('GIC 上每個中斷有四種狀態：inactive、pending（發生了還沒收）、active（收了還沒處理完）、active 加 pending（處理中又發生一次）。CPU 讀 <code>ICC_IAR1_EL1</code> 這個系統暫存器，一次完成「取得號碼」和「pending 變 active」。')
-.code({ file: GIC, fn: 'static void __gic_handle_irq_from_irqson(struct pt_regs *regs)', focus: { iar: { has: 'irqnr = gic_read_iar();', refs: ['gs-iar'] }, un: 'gic_unmask_pnmis();', call: '__gic_handle_irq(irqnr, regs);' } })
+.code({ file: GIC, fn: 'static void __gic_handle_irq_from_irqson(struct pt_regs *regs)', focus: { iar: { has: 'irqnr = gic_read_iar();', refs: ['eoi-iar'] }, un: 'gic_unmask_pnmis();', call: '__gic_handle_irq(irqnr, regs);' } })
 .code({ file: GIC, fn: 'static void __gic_handle_irq(u32 irqnr, struct pt_regs *regs)', focus: {
-    spec: 'if (gic_irqnr_is_special(irqnr))', ack: { has: 'gic_complete_ack(irqnr);', refs: ['gs-ack'] }, disp: { has: 'if (generic_handle_domain_irq(gic_data.domain, irqnr)) {', refs: ['gs-flow'] }, bad: 'gic_deactivate_unhandled(irqnr);' } })
+    spec: 'if (gic_irqnr_is_special(irqnr))', ack: { has: 'gic_complete_ack(irqnr);', refs: ['eoi-w1'] }, disp: { has: 'if (generic_handle_domain_irq(gic_data.domain, irqnr)) {', refs: ['eoi-start'] }, bad: 'gic_deactivate_unhandled(irqnr);' } })
 .p('1020 到 1023 是保留號碼，代表「沒有東西要收」，直接返回。<code>generic_handle_domain_irq()</code> 找不到對應的號碼時，也要把它收尾掉再警告，否則這條中斷永遠停在 active。')
 .p('「回報完成」在 GICv3 上有兩種模式，kernel 開機時選一次：')
-.code({ file: GIC, fn: 'static inline void gic_complete_ack(u32 irqnr)', focus: { k: 'if (static_branch_likely(&supports_deactivate_key))', eoi: { has: 'write_gicreg(irqnr, ICC_EOIR1_EL1);', refs: ['gs-ack'] }, isb: 'isb();' } })
+.code({ file: GIC, fn: 'static inline void gic_complete_ack(u32 irqnr)', focus: { k: 'if (static_branch_likely(&supports_deactivate_key))', eoi: { has: 'write_gicreg(irqnr, ICC_EOIR1_EL1);', refs: ['eoi-w1'] }, isb: 'isb();' } })
 .p('<code>static_branch_likely</code> 是 static key：開機時把分支改寫成無條件跳躍或 NOP，之後不用讀變數。<code>isb()</code> 是指令同步屏障，保證讀 IAR 的效果在後面的 handler 開始前生效。')
-.fig({ type: 'table', id: 'gs', title: '兩種 EOI 模式', cols: ['時間點', 'EOImode 0（沒有 EL2）', 'EOImode 1（kernel 從 EL2 開機）'], rows: [
-    { id: 'gs-iar', cells: ['讀 IAR', 'active，優先權升高', 'active，優先權升高'] },
-    { id: 'gs-ack', cells: ['handler 之前', '只有 <code>isb</code>', '寫 EOIR：<b>只降優先權</b>'] },
-    { id: 'gs-flow', cells: ['flow handler 結尾的 eoi', '寫 EOIR：降優先權並解除 active', '寫 DIR：解除 active（<code>gic_eoimode1_eoi_irq</code>）'] } ] })
-.p(`${r('gs-ack', '分成兩步')}的意義是：優先權先降回來，別的中斷可以進來；同一條中斷仍是 active，不會重入。這也讓 hypervisor 能把「解除 active」交給 guest 做。`)
+.p('讀 IAR 時，GIC 做了兩件事：把這顆 CPU 的優先權升高，並把這條中斷設成 active。EOIR 和 DIR 是用來回報「處理完了」的兩個暫存器。EL2 是 hypervisor 用的權限等級，開機時有 EL2 就用模式 1。下圖比較兩種模式各在什麼時候撤掉它們：')
+.fig({ type: 'timeline', id: 'eoi', title: '提早降的只有優先權，同一條中斷一直被擋到最後',
+  alt: '時間軸：兩種模式都在讀 IAR 時升高優先權並變成 active。EOImode 0 在 handler 結束後一次解除；EOImode 1 在 handler 開始前先降優先權，結束後才解除 active。CPU 全程關著中斷',
+  width: 390, height: 300,
+  legend: '不按比例。優先權升高時，GIC 不送同級或更低的中斷；active 時，GIC 不送同一條。畫的是一般裝置的中斷（SPI），沒有開 pseudo-NMI。',
+  items: {
+    tiar: { shape: 'text', x: 50, y: 14, label: '讀 IAR', size: 14 },
+    tst: { shape: 'text', x: 146, y: 14, label: 'handler 開始', size: 14 },
+    tend: { shape: 'text', x: 290, y: 14, label: 'handler 結束', size: 14 },
+    iar: { shape: 'vline', x: 50, y: 160, h: 268 },
+    start: { shape: 'vline', x: 146, y: 160, h: 268 },
+    end: { shape: 'vline', x: 290, y: 160, h: 268 },
+    off: { shape: 'bar', x: 14, y: 46, w: 362, h: 28, label: 'CPU 自己關著中斷', tone: 'plain' },
+    g0: { shape: 'text', x: 56, y: 84, label: 'EOImode 0', size: 14, anchor: 'start' },
+    g0n: { shape: 'text', x: 152, y: 84, label: '一次寫完（沒有 EL2）', size: 13, anchor: 'start' },
+    p0: { shape: 'bar', x: 50, y: 114, w: 240, h: 28, label: '優先權升高', tone: 'warn' },
+    a0: { shape: 'bar', x: 50, y: 148, w: 240, h: 28, label: 'active', tone: 'accent' },
+    w0: { shape: 'text', x: 298, y: 131, label: '寫 EOIR', size: 14, anchor: 'start' },
+    g1: { shape: 'text', x: 56, y: 196, label: 'EOImode 1', size: 14, anchor: 'start' },
+    g1n: { shape: 'text', x: 152, y: 196, label: '分兩次寫（有 EL2）', size: 13, anchor: 'start' },
+    p1: { shape: 'bar', x: 50, y: 226, w: 96, h: 28, label: '優先權升高', tone: 'warn' },
+    w1: { shape: 'text', x: 154, y: 226, label: '先寫 EOIR', size: 14, anchor: 'start' },
+    a1: { shape: 'bar', x: 50, y: 260, w: 240, h: 28, label: 'active', tone: 'accent' },
+    dir: { shape: 'text', x: 298, y: 260, label: '再寫 DIR', size: 14, anchor: 'start' } },
+  edges: {}, hot: ['p1', 'a1'] })
+.p(`${r('eoi-w1', '先寫 EOIR')}只降優先權：GIC 端不再擋別的中斷，但 CPU 仍關著中斷，所以在 host 上，一般中斷還是插不進 handler。同一條中斷仍是 active，要等 flow handler 結尾${r('eoi-dir', '寫 DIR')}（<code>gic_eoimode1_eoi_irq</code>）才解除。分成兩步的主要用處，是讓 hypervisor 能把「解除 active」交給 guest 做。`, { cite: [EC, 'write_sysreg(DAIF_PROCCTX_NOIRQ, daif);', 577] })
 .aside('<p><code>gic_init_bases()</code> 用 <code>is_hyp_mode_available()</code> 決定：沒有 EL2 就 <code>static_branch_disable(&amp;supports_deactivate_key)</code>。QEMU <code>virt</code> 預設沒有 EL2，加 <code>virtualization=on</code> 才有。</p><p>QEMU <code>virt</code> 預設的中斷控制器還是 GICv2（driver 是 <code>irq-gic.c</code>），所以本章都加 <code>-M virt,gic-version=3</code>。原始碼裡另有 <code>irq-gic-v5.c</code>，新一代架構，這台虛擬機用不到。</p>', { kind: 'deep' })
 .conclude('讀 IAR 拿號碼並讓它變 active；寫 EOIR（或 EOIR 加 DIR）讓它回到 inactive，這之前同一條不會再送進來。',
   { proof: '量到兩種模式：預設開機 <code>deactivate key: 0</code>、eoi 是 <code>gic_eoi_irq</code>；加 <code>virtualization=on</code> 得到 <code>1</code>、<code>gic_eoimode1_eoi_irq</code>（<code>ch08-eoimode-b1</code>）。', cite: [GIC, 'static_branch_disable(&supports_deactivate_key);'] })

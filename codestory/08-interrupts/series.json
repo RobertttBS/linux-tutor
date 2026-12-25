@@ -93,7 +93,7 @@
         "a": "每個 CPU 另外配一塊 IRQ stack。進 C handler 之前先切過去，回來再切回原本的 stack。"
       },
       "status": "written",
-      "minutes": 18,
+      "minutes": 20,
       "conclusions": [
         "中斷進來後，硬體只存 PC 和狀態；其餘由向量程式存成 pt_regs，再經一個開機時填好的函式指標交給中斷控制器 driver。",
         "手法：把多個巢狀狀態塞進一個計數器的不同欄位，一次讀取就能回答「能不能搶占、能不能睡」。",
@@ -113,7 +113,7 @@
         "a": "硬體號碼只在一顆中斷控制器內有意義。一台機器可能有好幾顆（GIC 後面再接 GPIO 控制器），號碼會重複。kernel 另給一套全機唯一的號碼，用 irq_domain 翻譯。"
       },
       "status": "written",
-      "minutes": 13,
+      "minutes": 15,
       "conclusions": [
         "irq_desc 把硬體操作（chip）、處理順序（flow handler）、裝置反應（action）分開，三者各自替換。",
         "hwirq 只在一個 domain 內有意義；virq 全機唯一。driver 拿到的永遠是 virq，不要寫死它。",
@@ -133,7 +133,7 @@
         "a": "原本被打斷的程式永遠回不去。kernel 給一個預算（最多 10 輪、2 ms、有人要排程就停），超過就叫醒 ksoftirqd 這個普通的 thread 接手。"
       },
       "status": "written",
-      "minutes": 13,
+      "minutes": 14,
       "conclusions": [
         "手法：用固定的向量加 per-CPU bitmask，登記只要一次 OR，不可能失敗。",
         "softirq 在中斷返回時、開著硬中斷、關著巢狀 softirq 的狀態下執行。",
@@ -152,7 +152,7 @@
         "a": "會立刻再中斷一次，thread 永遠跑不到。所以返回前要在中斷控制器上遮住（mask）這條線，thread 做完才解開。這就是 IRQF_ONESHOT。"
       },
       "status": "written",
-      "minutes": 13,
+      "minutes": 14,
       "conclusions": [
         "threaded IRQ 把中斷處理變成一個有優先權、可被排程、可以睡的 task。",
         "手法：喚醒用「旗標加睡前檢查」，事件可以合併但不會遺失。",
@@ -171,7 +171,7 @@
         "a": "預設一個接一個跑。cmwq 只在唯一在跑的 worker 睡著時才叫下一個。跑太久的 worker 會被標成 CPU intensive，這時才放下一個進來。"
       },
       "status": "written",
-      "minutes": 14,
+      "minutes": 16,
       "conclusions": [
         "workqueue 把「工作」和「執行它的 thread」解耦：thread 按 CPU 共用，數量動態。",
         "PENDING bit 讓重複排入變成無害的 no-op；執行前清掉，事件不遺失。",

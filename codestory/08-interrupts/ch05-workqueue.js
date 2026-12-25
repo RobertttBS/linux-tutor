@@ -12,13 +12,25 @@ P.chapter({ series, n: 5 })
   goal: '任何子系統丟一個函式出去就好，thread 的數量由 kernel 管。',
   problem: '每個子系統自己建 thread，上百個 thread 大多在睡。只建一個全域 thread，又會讓一個睡很久的工作卡住全部。需要一批共用的 thread，數量隨「有沒有人卡住」增減。' })
 .p('使用者只看得到兩樣東西：<code>work_struct</code>（嵌進自己的結構，跟 Ch2 的節點一樣）和 workqueue。背後執行的是 <code>worker_pool</code>：每顆 CPU 兩個（一般與 highpri），裡面是 <code>kworker</code> thread。')
-.fig({ type: 'flow', id: 'arch', title: '從 work item 到 kworker', nodes: [
-    { id: 'a-w', label: 'work_struct', sub: '你的函式指標', kind: 'mem', col: 1, row: 1 },
-    { id: 'a-wq', label: 'workqueue', sub: '屬性：旗標、max_active', kind: 'note', col: 1, row: 2 },
-    { id: 'a-pool', label: 'worker_pool', sub: '每 CPU 共用的清單', kind: 'mem', col: 1, row: 3 },
-    { id: 'a-k', label: 'kworker', sub: '真正執行的 thread', kind: 'code', col: 1, row: 4 } ],
-  edges: [ { from: 'a-w', to: 'a-wq', kind: 'data', label: 'queue_work' }, { from: 'a-wq', to: 'a-pool', kind: 'data' }, { from: 'a-pool', to: 'a-k', kind: 'call' } ],
-  caption: 'workqueue 本身不擁有 thread。多個 workqueue 的工作排進同一個 pool。' })
+.p('下面是共用的樣子：看兩個 workqueue 的工作，各自進了哪個 pool。')
+.fig({ type: 'tree', id: 'arch', title: 'workqueue 沒有自己的 thread，大家共用每顆 CPU 的 pool',
+  alt: '兩個 workqueue 都連到 CPU0 的 pool 和 CPU1 的 pool，每個 pool 底下有自己的兩個 kworker',
+  width: 390, height: 280,
+  legend: '只畫綁 CPU、一般優先權的 pool。每顆 CPU 另有一個 highpri 的，unbound 和 BH 的 pool 也省略。kworker 的數量會變。',
+  items: {
+    wa: { shape: 'box', x: 98, y: 34, w: 150, h: 48, label: 'workqueue 甲', sub: '檔案系統的' },
+    wb: { shape: 'box', x: 292, y: 34, w: 150, h: 48, label: 'workqueue 乙', sub: '某個 driver 的' },
+    p0: { shape: 'box', x: 98, y: 150, w: 150, h: 48, label: 'CPU0 的 pool', sub: '待辦清單', tone: 'accent' },
+    p1: { shape: 'box', x: 292, y: 150, w: 150, h: 48, label: 'CPU1 的 pool', sub: '待辦清單', tone: 'accent' },
+    k0: { shape: 'box', x: 52, y: 246, w: 84, h: 36, label: 'kworker', tone: 'ok' },
+    k1: { shape: 'box', x: 144, y: 246, w: 84, h: 36, label: 'kworker', tone: 'ok' },
+    k2: { shape: 'box', x: 246, y: 246, w: 84, h: 36, label: 'kworker', tone: 'ok' },
+    k3: { shape: 'box', x: 338, y: 246, w: 84, h: 36, label: 'kworker', tone: 'ok' } },
+  edges: {
+    a0: { from: 'wa', to: 'p0' }, a1: { from: 'wa', to: 'p1' }, b0: { from: 'wb', to: 'p0' }, b1: { from: 'wb', to: 'p1' },
+    e0: { from: 'p0', to: 'k0' }, e1: { from: 'p0', to: 'k1' }, e2: { from: 'p1', to: 'k2' }, e3: { from: 'p1', to: 'k3' } },
+  hot: ['p0', 'p1'] })
+.p('多個 workqueue 的工作排進同一個 pool，由同一批 kworker 做。<code>queue_work()</code> 沒有指定 CPU，工作通常就進呼叫端那顆 CPU 的 pool。', { cite: [WQ, 'cpu = raw_smp_processor_id();', 2475] })
 .p('workqueue 是「這批工作的規矩」，pool 是「誰來做」。這個分離就是 cmwq（Concurrency Managed Workqueue）。常用的系統 workqueue 有 <code>system_percpu_wq</code>（<code>schedule_work()</code> 用它）、<code>system_dfl_wq</code>（不綁 CPU）、<code>system_bh_wq</code>。')
 .conclude('workqueue 把「工作」和「執行它的 thread」解耦：thread 按 CPU 共用，數量動態。',
   { proof: 'module 在 <code>system_percpu_wq</code> 排 4 個會睡的工作，得到 <code>workers=4</code>，而 module 沒有建任何 thread。', cite: [WQ, 'This is the generic async execution mechanism.  Work items as are'] })
@@ -51,15 +63,38 @@ P.chapter({ series, n: 5 })
 .p('所以排程器直接掛鉤。任何 worker 進 <code>schedule()</code> 前會通知 workqueue：')
 .code({ file: CORE, fn: 'static inline void sched_submit_work(struct task_struct *tsk)', from: 'task_flags = tsk->flags;', to: 'io_wq_worker_sleeping(tsk);', title: 'sched_submit_work()（節錄）', focus: { wq: 'wq_worker_sleeping(tsk);' } })
 .code({ file: WQ, fn: 'void wq_worker_sleeping(struct task_struct *task)', from: 'pool->nr_running--;', to: 'raw_spin_unlock_irq(&pool->lock);', toNear: 1555, title: 'wq_worker_sleeping() 結尾（節錄）', focus: {
-    dec: { has: 'pool->nr_running--;', refs: ['cm-sleep'] }, kick: { has: 'if (kick_pool(pool))', refs: ['cm-kick'] } } })
+    dec: { has: 'pool->nr_running--;', refs: ['cm-cnt'] }, kick: { has: 'if (kick_pool(pool))', refs: ['cm-k2'] } } })
 .p('<code>kick_pool()</code> 只在一個條件下叫醒 idle worker：清單非空，而且沒有任何人在跑。')
 .code({ file: WQ, fn: 'static bool need_more_worker(struct worker_pool *pool)', focus: { c: 'return !list_empty(&pool->worklist) && !pool->nr_running;' } })
-.fig({ type: 'flow', id: 'cm', title: 'nr_running 控制併發', nodes: [
-    { id: 'cm-run', label: '一個 worker 在跑', sub: 'nr_running = 1', kind: 'code', col: 1, row: 1 },
-    { id: 'cm-sleep', label: '它去睡', sub: 'nr_running = 0', kind: 'code', col: 1, row: 2 },
-    { id: 'cm-kick', label: '清單非空就叫下一個', sub: 'CPU 不閒著', kind: 'ok', col: 1, row: 3 } ],
-  edges: [ { from: 'cm-run', to: 'cm-sleep', kind: 'pass', label: 'mutex、I/O' }, { from: 'cm-sleep', to: 'cm-kick', kind: 'call' } ] })
-.p('反面：worker 一直忙算、不睡，<code>nr_running</code> 一直是 1，後面的工作就排隊。為了不讓一個 hog 卡住整個 pool，scheduler tick 會檢查：')
+.p('把這幾行連起來看一次。盯著「在跑的」那個數字：它變成 0 而且清單還有東西時，才會多叫一個人。')
+.fig({ type: 'anim', id: 'cm', title: '在跑的人睡著，才叫下一個；人太多，先做完的去休息',
+  alt: '清單有甲乙丙。K1 跑甲，計數 1；K1 等磁碟睡著，計數 0，叫醒 K2 跑乙；K1 醒來後計數 2，K1 做完甲就回去閒著；K2 做完乙接著拿丙',
+  width: 390, height: 250,
+  legend: '情境是舉例，兩個 worker 在同一顆 CPU 上，省略等 CPU 的時間。K2 開工前會先補一個備用的 worker，這裡沒畫。五行程式碼分屬四個函式。',
+  code: { cite: WQ, lines: [
+    'return !list_empty(&pool->worklist) && !pool->nr_running;', 'pool->nr_running--;', 'if (kick_pool(pool))',
+    'worker->pool->nr_running++;', 'return !list_empty(&pool->worklist) && (pool->nr_running <= 1);' ] },
+  items: {
+    lf: { shape: 'box', x: 104, y: 62, w: 184, h: 60 },
+    ln: { shape: 'text', x: 104, y: 18, label: 'CPU1 的待辦清單', size: 14 },
+    a: { shape: 'box', x: 48, y: 62, w: 48, h: 36, label: '甲', tone: 'warn' },
+    b: { shape: 'box', x: 104, y: 62, w: 48, h: 36, label: '乙', tone: 'warn' },
+    c: { shape: 'box', x: 160, y: 62, w: 48, h: 36, label: '丙', tone: 'warn' },
+    cnt: { shape: 'box', x: 298, y: 62, w: 150, h: 60, label: '在跑的：0', sub: 'nr_running', tone: 'accent' },
+    k1: { shape: 'box', x: 104, y: 150, w: 150, h: 48, label: 'K1', sub: '剛被叫醒', tone: 'plain' },
+    k2: { shape: 'box', x: 298, y: 150, w: 150, h: 48, label: 'K2', sub: '閒著', tone: 'mute' } },
+  edges: {},
+  steps: [
+    { say: '清單有甲、乙、丙三個工作。K1 剛被叫醒，還沒開始做，所以在跑的是 0。', hot: ['lf'] },
+    { say: 'K1 拿走甲開始跑，計數變 1。清單還有乙和丙，但已經有人在跑，不再叫人。', line: 0, set: { a: { x: 104, y: 206 }, cnt: { label: '在跑的：1' }, k1: { sub: '跑甲', tone: 'ok' } }, hot: ['k1', 'cnt'] },
+    { say: '甲要等磁碟，K1 睡著。睡之前排程器先通知 pool，計數變 0。', line: 1, set: { cnt: { label: '在跑的：0' }, k1: { sub: '睡著，等磁碟', tone: 'mute' } }, hot: ['k1', 'cnt'] },
+    { say: '清單還有東西，又沒有人在跑，所以叫醒 K2。', line: 2, set: { k2: { sub: '剛被叫醒', tone: 'plain' } }, hot: ['k2'] },
+    { say: 'K2 拿走乙，計數變 1。K1 還在等磁碟，但 CPU 沒有閒著。', set: { b: { x: 298, y: 206 }, cnt: { label: '在跑的：1' }, k2: { sub: '跑乙', tone: 'ok' } }, hot: ['k2', 'cnt'] },
+    { say: '磁碟好了，K1 醒來接著跑甲，計數變 2。暫時多一個人，兩個輪流用這顆 CPU。', line: 3, set: { cnt: { label: '在跑的：2' }, k1: { sub: '跑甲', tone: 'ok' } }, hot: ['k1', 'cnt'] },
+    { say: 'K1 做完甲。清單還有丙，但在跑的有 2 個，條件不成立，所以 K1 不拿丙。', line: 4, hide: ['a'], set: { k1: { sub: '做完了，不拿' } }, hot: ['k1', 'cnt'] },
+    { say: 'K1 回去閒著，計數變 1。接著 K2 做完乙，在跑的只有自己 1 個，條件成立，所以拿丙。', line: 4, hide: ['b'], set: { cnt: { label: '在跑的：1' }, k1: { sub: '閒著', tone: 'mute' }, c: { x: 298, y: 206 }, k2: { sub: '跑丙' } }, hot: ['k2', 'c', 'cnt'] } ] })
+.p('睡著減 1 在 <code>wq_worker_sleeping()</code>，醒來加 1 在 <code>wq_worker_running()</code>，做完一個要不要再拿由 <code>keep_working()</code> 決定。', { cite: [[WQ, 'worker->pool->nr_running++;'], [WQ, 'return !list_empty(&pool->worklist) && (pool->nr_running <= 1);']] })
+.p('反面：停在第 2 步不動。worker 一直忙算、不睡，<code>nr_running</code> 一直是 1，後面的工作就排隊。為了不讓一個 hog 卡住整個 pool，scheduler tick 會檢查：')
 .code({ file: WQ, fn: 'void wq_worker_tick(struct task_struct *task)', from: 'if ((worker->flags & WORKER_NOT_RUNNING) || READ_ONCE(worker->sleeping) ||', to: 'if (kick_pool(pool))', title: 'wq_worker_tick()：CPU_INTENSIVE 自動偵測（節錄）', focus: {
     th: 'wq_cpu_intensive_thresh_us * NSEC_PER_USEC)', set: 'worker_set_flags(worker, WORKER_CPU_INTENSIVE);', kick: 'if (kick_pool(pool))' } })
 .p('超過門檻的 worker 被標成 <code>CPU_INTENSIVE</code>，從併發計數拿掉，下一個工作就能開始。門檻預設 10 ms，開機時可能放大，最多 1 秒。放大倍數看的是 <code>loops_per_jiffy</code>，arm64 上它等於 timer 頻率除以 <code>HZ</code>，<b>跟 CPU 快慢無關</b>。這台虛擬機的 timer 是 62.5 MHz，<code>lpj=250000</code>，整數除法 <code>250000 / 500000</code> 得 0，再取下限 1，於是放大到 1000000 µs。', { cite: [['arch/arm64/kernel/time.c', 'lpj_fine = arch_timer_rate / HZ;'], [WQ, 'bogo = max_t(unsigned long, loops_per_jiffy / 500000 * HZ, 1);']] })
@@ -101,6 +136,36 @@ P.chapter({ series, n: 5 })
     { cells: ['4', 'delayed_work 用 <code>cancel_delayed_work_sync()</code> 或 <code>disable_delayed_work_sync()</code>', 'timer 和 work 都停；對它用 <code>cancel_work_sync()</code> 是錯的'] },
     { cells: ['5', '<code>destroy_workqueue()</code>、<code>kfree()</code>', '可以安全釋放'] } ] })
 .p('<b><code>devm_request_irq()</code> 的陷阱</b>：它在 <code>remove()</code> <b>返回之後</b>才 <code>free_irq()</code>。如果 <code>remove()</code> 裡先 <code>cancel_work_sync()</code> 再釋放資料，中間這段時間中斷仍可能進來、再排一次 work，或直接讀到已釋放的記憶體。先在裝置上關掉中斷來源；做不到或線是共用的，就在 <code>remove()</code> 開頭 <code>devm_free_irq()</code>。', { cite: [['drivers/base/dd.c', 'device_unbind_cleanup(dev);', 747], ['kernel/irq/devres.c', 'Interrupts requested with this function will be automatically freed on', 88]] })
+.p('下圖比較兩種寫法，「拆除」那一列是 driver 移除時依序做的事。看「handler 還可能跑」的時間，有沒有超過「釋放資料」：')
+.fig({ type: 'timeline', id: 'devm', title: '中斷要在釋放資料之前停，不是之後',
+  alt: '上組交給 devm 自動收：先取消 work、釋放資料，remove 返回後才 free_irq，中間 handler 可能讀到已釋放的資料。下組先 devm_free_irq，之後 handler 不會再跑',
+  width: 390, height: 316,
+  legend: '不按比例。假設資料是 remove() 自己 kfree 的，裝置端也沒有先關中斷。本章沒有重現這個錯誤。',
+  items: {
+    g1: { shape: 'text', x: 8, y: 16, label: '交給 devm 自動收', size: 15, anchor: 'start' },
+    r1: { shape: 'text', x: 236, y: 40, label: 'remove() 返回', size: 13 },
+    v1: { shape: 'vline', x: 236, y: 72, h: 44 },
+    d1: { shape: 'text', x: 8, y: 70, label: '拆除', size: 13, anchor: 'start' },
+    h1: { shape: 'text', x: 8, y: 112, label: 'handler', size: 13, anchor: 'start' },
+    c1: { shape: 'bar', x: 62, y: 70, w: 80, h: 28, label: '取消 work', tone: 'plain' },
+    f1: { shape: 'bar', x: 146, y: 70, w: 80, h: 28, label: '釋放資料', tone: 'plain' },
+    q1: { shape: 'bar', x: 246, y: 70, w: 76, h: 28, label: 'free_irq', tone: 'accent' },
+    m1: { shape: 'bar', x: 62, y: 112, w: 164, h: 28, label: '還可能跑', tone: 'warn' },
+    bad: { shape: 'bar', x: 226, y: 112, w: 96, h: 28, label: '危險', tone: 'red' },
+    n1: { shape: 'bar', x: 322, y: 112, w: 62, h: 28, label: '不會了', tone: 'ok' },
+    badt: { shape: 'text', x: 274, y: 156, label: '可能讀到已釋放的資料', size: 13 },
+    g2: { shape: 'text', x: 8, y: 192, label: 'remove() 開頭先停中斷', size: 15, anchor: 'start' },
+    r2: { shape: 'text', x: 340, y: 216, label: 'remove() 返回', size: 13 },
+    v2: { shape: 'vline', x: 340, y: 248, h: 44 },
+    d2: { shape: 'text', x: 8, y: 246, label: '拆除', size: 13, anchor: 'start' },
+    h2: { shape: 'text', x: 8, y: 288, label: 'handler', size: 13, anchor: 'start' },
+    q2: { shape: 'bar', x: 62, y: 246, w: 104, h: 28, label: 'devm_free_irq', tone: 'accent' },
+    c2: { shape: 'bar', x: 170, y: 246, w: 78, h: 28, label: '取消 work', tone: 'plain' },
+    f2: { shape: 'bar', x: 252, y: 246, w: 78, h: 28, label: '釋放資料', tone: 'plain' },
+    m2: { shape: 'bar', x: 62, y: 288, w: 104, h: 28, label: '還可能跑', tone: 'warn' },
+    n2: { shape: 'bar', x: 166, y: 288, w: 218, h: 28, label: '不會了', tone: 'ok' } },
+  edges: {}, hot: ['bad'] })
+.p('紅色那段除了 handler 自己讀資料，還可能再排一次 work，那個 work 也會碰到已釋放的資料。<code>devm_free_irq()</code> 做的是同一個 <code>free_irq()</code>，只是提早做，並把它從 devm 的清單拿掉，之後不會再釋放第二次。', { cite: ['kernel/irq/devres.c', 'WARN_ON(devres_release(dev, devm_irq_release, devm_irq_match,'] })
 .p('<code>_sync</code> 的函式會睡著等，不能在 atomic 脈絡呼叫。也不要在持有「work 函式也會拿的鎖」時呼叫，否則兩邊互等。')
 .p('最後是選擇表。從上往下問，第一個合適的就用：')
 .fig({ type: 'table', id: 'sel', title: '工作該放哪裡', cols: ['需求', '用什麼'], rows: [

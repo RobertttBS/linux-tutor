@@ -33,15 +33,30 @@ P.chapter({ series, n: 2 })
   problem: 'GIC 的號碼可以大到幾萬（LPI 從 8192 起），而且稀疏。GIC 後面還可能接 GPIO 控制器，它自己的 0 號跟 GIC 的 0 號不同。需要「（哪一顆控制器、硬體號碼）→ 唯一號碼」的翻譯。' })
 .p('翻譯表屬於一個 <code>irq_domain</code>，每顆控制器一個。查表的函式很短：')
 .code({ file: DOM, fn: 'struct irq_desc *__irq_resolve_mapping(struct irq_domain *domain,', from: 'rcu_read_lock();', to: 'rcu_read_unlock();', focus: {
-    lin: { has: 'if (hwirq < domain->revmap_size)', refs: ['d-lin'] }, rd: { has: 'data = radix_tree_lookup(&domain->revmap_tree, hwirq);', refs: ['d-tree'] }, desc: { has: 'desc = irq_data_to_desc(data);', refs: ['d-desc'], near: 1089 } } })
-.p('號碼小的走陣列（<code>revmap</code>），大的走 radix tree。讀的一方只拿 RCU，不拿鎖（Ch2 的手法）。<code>irq_data</code> 嵌在 <code>irq_desc</code> 裡，所以 <code>irq_data_to_desc()</code> 就是 <code>container_of</code>。')
-.fig({ type: 'flow', id: 'dom', title: '兩套號碼', nodes: [
-    { id: 'd-hw', label: 'INTID 232', sub: 'GIC 的 hwirq', kind: 'hw', col: 1, row: 2 },
-    { id: 'd-lin', label: 'revmap[]', sub: 'hwirq < revmap_size', kind: 'mem', col: 2, row: 1 },
-    { id: 'd-tree', label: 'revmap_tree', sub: '其餘的號碼', kind: 'mem', col: 2, row: 3 },
-    { id: 'd-desc', label: 'irq_desc', sub: 'virq 22', kind: 'ok', col: 3, row: 2 } ],
-  edges: [ { from: 'd-hw', to: 'd-lin', kind: 'data' }, { from: 'd-hw', to: 'd-tree', kind: 'data', dashed: true }, { from: 'd-lin', to: 'd-desc', kind: 'data' }, { from: 'd-tree', to: 'd-desc', kind: 'data', dashed: true } ],
-  caption: 'virq 也叫 Linux IRQ 號碼。/proc/interrupts 左欄印的是它。' })
+    lin: 'if (hwirq < domain->revmap_size)', rd: 'data = radix_tree_lookup(&domain->revmap_tree, hwirq);', desc: { has: 'desc = irq_data_to_desc(data);', refs: ['dom-v22'], near: 1089 } } })
+.p('號碼小於 <code>revmap_size</code> 的走陣列（<code>revmap</code>），其餘走 radix tree。GICv3 沒有配陣列，全部走 radix tree。讀的一方只拿 RCU，不拿鎖（Ch2 的手法）。<code>irq_data</code> 嵌在 <code>irq_desc</code> 裡，所以 <code>irq_data_to_desc()</code> 就是 <code>container_of</code>。')
+.p('為什麼 kernel 要另外編一套號碼？看圖裡的兩個 27。')
+.fig({ type: 'tree', id: 'dom',
+  title: '硬體號碼會撞，virq 不會',
+  alt: 'GIC 的 domain 裡有 hwirq 27 和 232，分別翻成 virq 11 和 22；GPIO 控制器的 domain 裡也有 hwirq 27，翻成 virq 30',
+  width: 390, height: 292,
+  legend: '27 → 11、232 → 22 是本章實測。GPIO 控制器那一組是舉例。',
+  items: {
+    gic: { shape: 'box', x: 92, y: 104, w: 160, h: 132 },
+    gpio: { shape: 'box', x: 92, y: 244, w: 160, h: 84 },
+    h1: { shape: 'text', x: 92, y: 22, label: '控制器和它的 hwirq', size: 14 },
+    h2: { shape: 'text', x: 306, y: 22, label: '全機共用的 virq', size: 14 },
+    g: { shape: 'text', x: 92, y: 52, label: 'GIC 的 domain', size: 14 },
+    a27: { shape: 'box', x: 92, y: 90, w: 80, h: 32, label: '27', tone: 'accent' },
+    a232: { shape: 'box', x: 92, y: 144, w: 80, h: 32, label: '232' },
+    p: { shape: 'text', x: 92, y: 216, label: 'GPIO 控制器的 domain', size: 14 },
+    b27: { shape: 'box', x: 92, y: 256, w: 80, h: 32, label: '27', tone: 'accent' },
+    v11: { shape: 'box', x: 306, y: 90, w: 136, h: 44, label: 'virq 11', sub: 'timer', tone: 'ok' },
+    v22: { shape: 'box', x: 306, y: 144, w: 136, h: 44, label: 'virq 22', sub: '本章的 module', tone: 'ok' },
+    v30: { shape: 'box', x: 306, y: 256, w: 136, h: 44, label: 'virq 30', sub: '某個按鍵', tone: 'ok' } },
+  edges: { e1: { from: 'a27', to: 'v11' }, e2: { from: 'a232', to: 'v22' }, e3: { from: 'b27', to: 'v30' } },
+  hot: ['a27', 'b27'] })
+.p('同一個 27 在兩個 domain 裡是兩條不同的中斷，翻成 virq 之後就不會撞。每個 domain 有自己的翻譯表，也就是上面程式碼的陣列或 radix tree。virq 也叫 Linux IRQ 號碼，<code>/proc/interrupts</code> 左欄印的是它。')
 .p('virq 這邊的索引是一棵 maple tree（<code>sparse_irqs</code>），<code>irq_to_desc(virq)</code> 一次 <code>mtree_load</code>。')
 .code({ file: DESC, fn: 'struct irq_desc *irq_to_desc(unsigned int irq)', near: 420, focus: { load: 'return mtree_load(&sparse_irqs, irq);' } })
 .aside('<p>映射什麼時候建立？device tree 平台在探測裝置時解析 <code>interrupts</code> 屬性，呼叫 <code>irq_create_fwspec_mapping()</code>，它分配一個 virq、呼叫 domain 的 <code>alloc</code>／<code>map</code> 把 chip 和 flow handler 填好。本章的 module 直接呼叫同一個函式，參數照 GIC 的 device tree 格式：（0 表示 SPI，號碼 200，觸發方式），INTID 就是 200 + 32。</p>', { kind: 'deep' })
@@ -58,7 +73,7 @@ P.chapter({ series, n: 2 })
     { id: 't-sgi', cells: ['0–15', 'SGI（核間中斷）', '指定的 CPU', '<code>handle_percpu_devid_irq</code>'] },
     { id: 't-ppi', cells: ['16–31', 'PPI（timer、PMU）', '固定那顆 CPU', '<code>handle_percpu_devid_irq</code>'] },
     { id: 't-spi', cells: ['32–1019', 'SPI（一般裝置）', '設定 affinity 決定', '<code>handle_fasteoi_irq</code>'] },
-    { id: 't-lpi', cells: ['8192 起', 'LPI（MSI，經 ITS）', 'ITS 決定', '依上層 domain 設定'] } ] })
+    { id: 't-lpi', cells: ['8192 起', 'LPI（MSI，經 ITS）', 'ITS 決定', '<code>handle_fasteoi_irq</code>'] } ] })
 .p('GICv3 自己就處理了 pending 狀態，軟體只需要在結尾說一聲 eoi，所以叫 <b>fasteoi</b>。主要流程：')
 .code({ file: CHIP, fn: 'void handle_fasteoi_irq(struct irq_desc *desc)', focus: {
     lock: 'guard(raw_spinlock)(&desc->lock);', pm: 'if (!irq_can_handle_pm(desc)) {', acts: { has: 'if (!irq_can_handle_actions(desc)) {', refs: ['ff-off'] },
@@ -71,7 +86,7 @@ P.chapter({ series, n: 2 })
     { id: 'ff-run', label: 'handle_irq_event()', sub: '走訪 action', kind: 'code', col: 1, row: 3 },
     { id: 'ff-eoi', label: 'eoi（有條件地）', sub: 'ONESHOT 時可能保持 mask', kind: 'hw', col: 1, row: 4 } ],
   edges: [ { from: 'ff-off', to: 'ff-mask', kind: 'pass' }, { from: 'ff-mask', to: 'ff-run', kind: 'call' }, { from: 'ff-run', to: 'ff-eoi', kind: 'pass' } ] })
-.p('「被 disable」的情況值得注意。<code>disable_irq()</code> 不是立刻碰硬體，它先記在 desc 上（lazy disable）。中斷真的來了，這裡才 mask，並記下 <code>IRQS_PENDING</code>，等 <code>enable_irq()</code> 時補送。')
+.p('「被 disable」的情況值得注意。<code>disable_irq()</code> 不是立刻碰硬體，它先記在 desc 上（lazy disable）。中斷真的來了，這裡才 mask，並記下 <code>IRQS_PENDING</code>。<code>enable_irq()</code> 時，edge 中斷由 kernel 補送一次；level 中斷只清掉這個記號，因為訊號還在的話，硬體會自己再送。', { cite: ['kernel/irq/resend.c', 'We do not resend level type interrupts. Level type interrupts'] })
 .conclude('flow handler 是固定的幾套順序；GICv3 的 SPI 走 fasteoi：需要時先 mask，跑 action，最後 eoi。',
   { proof: 'module 印出 <code>flow=handle_fasteoi_irq</code>；handler 裡讀 GIC 狀態是 <code>active=1 pending=0</code>，返回後 <code>active=0</code>。', cite: [MAN, 'void __disable_irq(struct irq_desc *desc)'] })
 
@@ -79,12 +94,31 @@ P.chapter({ series, n: 2 })
   goal: '呼叫 driver 的函式時不拿鎖，同時保證同一條線不會在兩顆 CPU 上重入。',
   problem: '拿著 <code>desc-&gt;lock</code> 呼叫 handler 的話，handler 裡的 <code>disable_irq_nosync()</code> 會自我死鎖，其他 CPU 查狀態也要乾等。放掉鎖的話，要有別的方法擋住同時進來的第二次。' })
 .code({ file: HAN, fn: 'irqreturn_t handle_irq_event(struct irq_desc *desc)', focus: {
-    set: { has: 'irqd_set(&desc->irq_data, IRQD_IRQ_INPROGRESS);', refs: ['ip-on'] }, un: { has: 'raw_spin_unlock(&desc->lock);', refs: ['ip-on'] }, call: { has: 'ret = handle_irq_event_percpu(desc);', refs: ['ip-run'] }, lk: { has: 'raw_spin_lock(&desc->lock);', refs: ['ip-off'] } } })
-.fig({ type: 'flow', id: 'ip', title: '用旗標代替持鎖', nodes: [
-    { id: 'ip-on', label: '持鎖：設 INPROGRESS', sub: '然後放鎖', kind: 'code', col: 1, row: 1 },
-    { id: 'ip-run', label: '無鎖：呼叫 action', sub: '別的 CPU 看到旗標就退出', kind: 'code', col: 1, row: 2 },
-    { id: 'ip-off', label: '持鎖：清 INPROGRESS', sub: 'synchronize_irq 可以放行', kind: 'code', col: 1, row: 3 } ],
-  edges: [ { from: 'ip-on', to: 'ip-run', kind: 'pass' }, { from: 'ip-run', to: 'ip-off', kind: 'pass' } ] })
+    set: { has: 'irqd_set(&desc->irq_data, IRQD_IRQ_INPROGRESS);', refs: ['inp-set', 'inp-flag'] }, un: { has: 'raw_spin_unlock(&desc->lock);', refs: ['inp-set'] }, call: { has: 'ret = handle_irq_event_percpu(desc);', refs: ['inp-run'] }, lk: { has: 'raw_spin_lock(&desc->lock);', refs: ['inp-clr'] } } })
+.p('放鎖之後，同一條中斷有可能送到另一顆 CPU，例如剛改派過的 MSI 中斷（上一節表格裡的 LPI）。看圖裡 CPU1 做了什麼，以及欠的那一次由誰補。')
+.fig({ type: 'timeline', id: 'inp',
+  title: '第二顆 CPU 看到「處理中」，記一筆就走',
+  alt: '時間軸：CPU0 持鎖設旗標，放鎖跑 handler；同一條中斷又送到 CPU1，CPU1 看到處理中，記下 PENDING 就離開；CPU0 跑完後清旗標、看到 PENDING，請 GIC 補送，CPU1 才跑 handler',
+  width: 390, height: 292,
+  legend: '不按比例，情境是舉例：MSI 中斷（LPI）剛改派到 CPU1。LPI 在 GIC 裡沒有 active 狀態，所以第一次還沒做完，第二次就能送到別顆 CPU。一般 SPI 還是 active，GIC 不會這樣送。',
+  items: {
+    v1: { shape: 'vline', x: 104, y: 116, h: 156 }, v2: { shape: 'vline', x: 258, y: 147, h: 218 },
+    t1: { shape: 'text', x: 104, y: 20, label: '同一條又來，送到 CPU1', size: 14 },
+    t2: { shape: 'text', x: 258, y: 20, label: '請 GIC 再送', size: 14 },
+    l0: { shape: 'text', x: 12, y: 54, label: 'CPU0', anchor: 'start', size: 14 },
+    set: { shape: 'bar', x: 12, y: 80, w: 56, h: 26, label: '設旗標', tone: 'warn' },
+    run: { shape: 'bar', x: 68, y: 80, w: 132, h: 26, label: 'handler（不持鎖）', tone: 'accent' },
+    clr: { shape: 'bar', x: 200, y: 80, w: 58, h: 26, label: '清旗標', tone: 'warn' },
+    re: { shape: 'bar', x: 258, y: 80, w: 46, h: 26, label: '補送', tone: 'warn' },
+    l1: { shape: 'text', x: 12, y: 118, label: '處理中', anchor: 'start', size: 14 },
+    flag: { shape: 'bar', x: 40, y: 144, w: 189, h: 26, label: 'INPROGRESS', tone: 'accent' },
+    l2: { shape: 'text', x: 12, y: 182, label: 'CPU1', anchor: 'start', size: 14 },
+    skip: { shape: 'bar', x: 104, y: 208, w: 86, h: 26, label: '記一筆就走', tone: 'warn' },
+    again: { shape: 'bar', x: 304, y: 208, w: 74, h: 26, label: 'handler', tone: 'ok' },
+    l3: { shape: 'text', x: 12, y: 246, label: '欠一次', anchor: 'start', size: 14 },
+    pend: { shape: 'bar', x: 147, y: 270, w: 111, h: 26, label: 'PENDING', tone: 'warn' } },
+  edges: {}, hot: ['skip', 'pend'] })
+.p('CPU1 不等也不跑 handler，只記下 <code>IRQS_PENDING</code>。CPU0 做完後在 <code>handle_fasteoi_irq()</code> 結尾看到這一筆，呼叫 <code>check_irq_resend()</code> 請 GIC 再送，所以事件沒有掉。', { cite: [CHIP, 'When the race described above happens this will resend the interrupt.'] })
 .p('<b>手法：鎖只用來改狀態，長時間的工作由「狀態旗標」保護。</b>真正呼叫 driver 的迴圈在下一層：')
 .code({ file: HAN, fn: 'irqreturn_t __handle_irq_event_percpu(struct irq_desc *desc)', from: 'for_each_action_of_desc(desc, action) {', to: 'retval |= res;', focus: {
     loop: 'for_each_action_of_desc(desc, action) {', call: { has: 'res = action->handler(irq, action->dev_id);', near: 219 }, warn: 'local_irq_disable();', wake: '__irq_wake_thread(desc, action);', acc: 'retval |= res;' },

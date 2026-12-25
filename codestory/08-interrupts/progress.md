@@ -266,3 +266,11 @@
 2. `ch04-threaded-irq.js:65`「無限重入」：不是重入，是返回後立刻再中斷一次。同一條中斷在 eoi 之前不會再送。建議改成「一直重複中斷」。
 3. `ch02-genirq.js:74`「等 `enable_irq()` 時補送」：只有 edge 這樣。`check_irq_resend()` 對 level 直接清掉 `IRQS_PENDING` 並返回，由硬體自己再送。建議加「（edge；level 的線還拉著，硬體會自己再送）」。
 4. `ch02-genirq.js:61` LPI 的 flow handler 寫「依上層 domain 設定」：`gic_irq_domain_map()` 的 `LPI_RANGE` 分支直接設 `handle_fasteoi_irq`。建議改成 `handle_fasteoi_irq`。`irq-gic-its-msi-parent.c`、`irq-msi-lib.c`、`drivers/pci/msi/irqdomain.c` 裡搜尋不到改寫 handler 的地方；沒有在執行中的 MSI 中斷上看過。
+
+製作時的修正（2026-12-25）：第 3 回 `take` 的例子由 NET_RX 改成 TASKLET。`net_rx_action()` 執行期間，`____napi_schedule()` 只掛進 `poll_list`，不會再登記 NET_RX；`__tasklet_schedule_common()` 每次都登記。
+
+#### 補圖結果（2026-12-25）
+- 完成 13 張：stk（動畫）、pc、eoi、inp、dom、take（動畫）、bg、dead、storm、merge、arch、cm（動畫）、devm。
+- 事實審查、新手審查：都沒有 P1，P2 已處理。
+- 正文修正：handler 執行時 CPU 關著中斷；LPI 的 flow handler；level 中斷由硬體再送；「無限重入」改成返回後再中斷；GICv3 的 domain 全走 radix tree；softirq 是做滿 10 輪。
+- 未驗證：storm 上組、dead、devm 的情境照原始碼推得，沒有在 VM 重現。

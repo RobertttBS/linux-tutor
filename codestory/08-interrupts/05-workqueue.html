@@ -204,13 +204,438 @@ svg g.go{cursor:pointer}
   .hero h1{font-size:26px} .ix-hero h1{font-size:28px}
   .pn{grid-template-columns:1fr}
 }
-@media (max-width:640px){ .tbl th{min-width:4.5em} figure.fig .body{overflow-x:auto} figure.fig svg{width:auto;min-width:680px} }
+figure.fig .fx-swipe{display:none;font-size:13px;color:var(--mute)}
+@media (max-width:640px){ figure.fig .fx-swipe{display:inline} figure.fig{padding-left:8px;padding-right:8px} .tbl th{min-width:4.5em} figure.fig .body{overflow-x:auto} figure.fig svg{width:auto;min-width:680px} }
 @media print{ .top,nav.toc{display:none} .wrap{display:block} body{background:#fff} }
 @media (prefers-reduced-motion: reduce){
   html{scroll-behavior:auto}
   svg [data-ref]{transition:none}
 }
 /* anim / tree / timeline：播放器樣式只在用到的頁面內嵌，外觀沿用本頁的 token */
+/* anim-figure player styles. Host vars (--panel --ink --mute --line --accent --active --chg) win when defined. */
+:root {
+  --af-bg: #f6f7f9;
+  --af-panel: #ffffff;
+  --af-ink: #1c2330;
+  --af-mute: #545e6e;
+  --af-line: #dfe3ea;
+  --af-accent: #174699;
+  --af-accent-stroke: #2f6fdd;
+  --af-active: #fff3bf;
+  --af-chg: #8f6000;
+  --af-plain-fill: #f8f9fb;
+  --af-plain-stroke: #9aa4b4;
+  --af-accent-fill: #edf3fe;
+  --af-ok-fill: #ebf7ef;
+  --af-ok-stroke: #257a44;
+  --af-ok-ink: #196134;
+  --af-warn-fill: #fff7df;
+  --af-warn-stroke: #a06a00;
+  --af-warn-ink: #7a5200;
+  --af-red-fill: #c23030;
+  --af-red-stroke: #8e1f1f;
+  --af-red-ink: #ffffff;
+  --af-red-text: #a32626;
+  --af-blk-fill: #2b3340;
+  --af-blk-stroke: #1c2330;
+  --af-blk-ink: #ffffff;
+  --af-mute-fill: #f1f3f6;
+  --af-mute-stroke: #7a8494;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --af-bg: #12151b;
+    --af-panel: #1b2029;
+    --af-ink: #e4e8ef;
+    --af-mute: #9aa7ba;
+    --af-line: #2c3441;
+    --af-accent: #a8c9ff;
+    --af-accent-stroke: #6ea3ff;
+    --af-active: #3d3510;
+    --af-chg: #e8b931;
+    --af-plain-fill: #232a35;
+    --af-plain-stroke: #586477;
+    --af-accent-fill: #1b2b4a;
+    --af-ok-fill: #173124;
+    --af-ok-stroke: #4ac97a;
+    --af-ok-ink: #8de0ad;
+    --af-warn-fill: #382c10;
+    --af-warn-stroke: #e0ac22;
+    --af-warn-ink: #f7d26a;
+    --af-red-fill: #b82d2d;
+    --af-red-stroke: #e57070;
+    --af-red-ink: #ffffff;
+    --af-red-text: #ff9d9d;
+    --af-blk-fill: #090c10;
+    --af-blk-stroke: #6e7b91;
+    --af-blk-ink: #f2f5fa;
+    --af-mute-fill: #1e242e;
+    --af-mute-stroke: #6c788b;
+  }
+}
+
+:root[data-theme="dark"] {
+  --af-bg: #12151b;
+  --af-panel: #1b2029;
+  --af-ink: #e4e8ef;
+  --af-mute: #9aa7ba;
+  --af-line: #2c3441;
+  --af-accent: #a8c9ff;
+  --af-accent-stroke: #6ea3ff;
+  --af-active: #3d3510;
+  --af-chg: #e8b931;
+  --af-plain-fill: #232a35;
+  --af-plain-stroke: #586477;
+  --af-accent-fill: #1b2b4a;
+  --af-ok-fill: #173124;
+  --af-ok-stroke: #4ac97a;
+  --af-ok-ink: #8de0ad;
+  --af-warn-fill: #382c10;
+  --af-warn-stroke: #e0ac22;
+  --af-warn-ink: #f7d26a;
+  --af-red-fill: #b82d2d;
+  --af-red-stroke: #e57070;
+  --af-red-ink: #ffffff;
+  --af-red-text: #ff9d9d;
+  --af-blk-fill: #090c10;
+  --af-blk-stroke: #6e7b91;
+  --af-blk-ink: #f2f5fa;
+  --af-mute-fill: #1e242e;
+  --af-mute-stroke: #6c788b;
+}
+
+.af-fig {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 16px;
+  background: var(--panel, var(--af-panel));
+  color: var(--ink, var(--af-ink));
+  border: 1px solid var(--line, var(--af-line));
+  border-radius: 10px;
+  font: 16px/1.6 system-ui, "PingFang TC", "Noto Sans TC", sans-serif;
+  overflow-x: hidden;
+}
+
+.af-fig:focus-visible {
+  outline: 2px solid var(--accent, var(--af-accent-stroke));
+  outline-offset: 2px;
+}
+
+.af-title {
+  margin: 0 0 10px;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.af-stage {
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.af-svg {
+  display: block;
+  margin: 0 auto;
+  width: 100%;
+  height: auto;
+  font-family: system-ui, "PingFang TC", "Noto Sans TC", sans-serif;
+}
+
+.af-legend {
+  margin: 8px 0 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--mute, var(--af-mute));
+}
+
+.af-code-wrap {
+  margin: 10px 0 0;
+  border: 1px solid var(--line, var(--af-line));
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.af-cite {
+  padding: 3px 10px;
+  font: 12px/1.4 ui-monospace, Menlo, Consolas, monospace;
+  color: var(--mute, var(--af-mute));
+  border-bottom: 1px solid var(--line, var(--af-line));
+  background: var(--af-plain-fill);
+}
+
+.af-code {
+  margin: 0;
+  padding: 4px 0;
+  font: 13px/1.65 ui-monospace, Menlo, Consolas, monospace;
+  overflow-x: auto;
+  max-width: 100%;
+}
+
+.af-line {
+  display: block;
+  width: max-content;
+  min-width: 100%;
+  box-sizing: border-box;
+  padding: 0 10px;
+  border-left: 3px solid transparent;
+  white-space: pre;
+}
+
+.af-line.af-on {
+  background: var(--active, var(--af-active));
+  border-left-color: var(--chg, var(--af-chg));
+  font-weight: 600;
+}
+
+.af-cap {
+  display: grid;
+  margin: 10px 0 8px;
+  line-height: 1.65;
+}
+
+.af-cap > span {
+  grid-area: 1 / 1;
+}
+
+.af-cap-sizer {
+  visibility: hidden;
+}
+
+.af-cap-live {
+  visibility: visible;
+}
+
+.af-ctrl {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.af-btn {
+  font: inherit;
+  font-size: 14px;
+  color: var(--ink, var(--af-ink));
+  background: transparent;
+  border: 1px solid var(--line, var(--af-line));
+  border-radius: 6px;
+  padding: 4px 14px;
+  cursor: pointer;
+}
+
+.af-btn:hover:not(:disabled) {
+  border-color: var(--mute, var(--af-mute));
+}
+
+.af-btn:focus-visible {
+  outline: 2px solid var(--accent, var(--af-accent-stroke));
+  outline-offset: 2px;
+}
+
+.af-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.af-count {
+  margin-left: 4px;
+  font-size: 14px;
+  color: var(--mute, var(--af-mute));
+  font-variant-numeric: tabular-nums;
+}
+
+/* SVG shapes and tones */
+.af-arr {
+  fill: var(--mute, var(--af-mute));
+}
+
+.af-arr-hot {
+  fill: var(--chg, var(--af-chg));
+}
+
+.af-edge line {
+  stroke: var(--mute, var(--af-mute));
+  stroke-width: 2;
+}
+
+.af-edge.af-dashed line {
+  stroke-dasharray: 6 4;
+}
+
+.af-edge.af-hot line {
+  stroke: var(--chg, var(--af-chg));
+  stroke-width: 4;
+}
+
+.af-edge-label {
+  font-size: 13px;
+  font-weight: 600;
+  fill: var(--ink, var(--af-ink));
+  paint-order: stroke fill;
+  stroke: var(--panel, var(--af-panel));
+  stroke-width: 5px;
+  stroke-linejoin: round;
+}
+
+.af-edge-label.af-hot {
+  font-weight: 700;
+}
+
+.af-body {
+  stroke-width: 2;
+}
+
+.af-label {
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.af-sub {
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.af-bar-label {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.af-free-text {
+  font-weight: 600;
+  fill: var(--ink, var(--af-ink));
+}
+.af-tone-accent .af-free-text { fill: var(--af-accent); }
+.af-tone-ok .af-free-text { fill: var(--af-ok-ink); }
+.af-tone-warn .af-free-text { fill: var(--af-warn-ink); }
+.af-tone-red .af-free-text { fill: var(--af-red-text); }
+.af-tone-mute .af-free-text { fill: var(--af-mute-ink, var(--mute)); }
+
+.af-hot-ring {
+  fill: none;
+  stroke: var(--chg, var(--af-chg));
+  stroke-width: 2;
+  stroke-dasharray: 4 3;
+}
+
+.af-text-hot {
+  fill: var(--active, var(--af-active));
+  stroke: var(--chg, var(--af-chg));
+  stroke-width: 2;
+}
+
+.af-item.af-hot .af-body {
+  stroke: var(--chg, var(--af-chg));
+  stroke-width: 3.5;
+}
+
+.af-shape-vline .af-body {
+  stroke: var(--mute, var(--af-mute));
+  stroke-width: 2;
+  stroke-dasharray: 5 4;
+}
+
+.af-shape-vline.af-hot .af-body {
+  stroke: var(--chg, var(--af-chg));
+  stroke-width: 4;
+  stroke-dasharray: none;
+}
+
+/* Tones */
+.af-tone-plain .af-body {
+  fill: var(--af-plain-fill);
+  stroke: var(--af-plain-stroke);
+}
+.af-tone-plain .af-label,
+.af-tone-plain .af-sub,
+.af-tone-plain .af-bar-label {
+  fill: var(--ink, var(--af-ink));
+}
+
+.af-tone-accent .af-body {
+  fill: var(--af-accent-fill);
+  stroke: var(--af-accent-stroke);
+}
+.af-tone-accent .af-label,
+.af-tone-accent .af-sub,
+.af-tone-accent .af-bar-label {
+  fill: var(--af-accent);
+}
+
+.af-tone-ok .af-body {
+  fill: var(--af-ok-fill);
+  stroke: var(--af-ok-stroke);
+}
+.af-tone-ok .af-label,
+.af-tone-ok .af-sub,
+.af-tone-ok .af-bar-label {
+  fill: var(--af-ok-ink);
+}
+
+.af-tone-warn .af-body {
+  fill: var(--af-warn-fill);
+  stroke: var(--af-warn-stroke);
+}
+.af-tone-warn .af-label,
+.af-tone-warn .af-sub,
+.af-tone-warn .af-bar-label {
+  fill: var(--af-warn-ink);
+}
+
+.af-tone-red .af-body {
+  fill: var(--af-red-fill);
+  stroke: var(--af-red-stroke);
+}
+.af-tone-red .af-label,
+.af-tone-red .af-sub,
+.af-tone-red .af-bar-label {
+  fill: var(--af-red-ink);
+}
+
+.af-tone-black .af-body {
+  fill: var(--af-blk-fill);
+  stroke: var(--af-blk-stroke);
+}
+.af-tone-black .af-label,
+.af-tone-black .af-sub,
+.af-tone-black .af-bar-label {
+  fill: var(--af-blk-ink);
+}
+
+.af-tone-mute .af-body {
+  fill: var(--af-mute-fill);
+  stroke: var(--af-mute-stroke);
+  stroke-dasharray: 5 4;
+}
+.af-tone-mute .af-label,
+.af-tone-mute .af-sub,
+.af-tone-mute .af-bar-label {
+  fill: var(--mute, var(--af-mute));
+}
+
+/* 手機：長程式碼行自動換行，重點不會被切掉 */
+@media (max-width: 520px) {
+  .af-code {
+    font-size: 12px;
+  }
+  .af-line {
+    width: auto;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    padding-left: 26px;
+    text-indent: -16px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .af-fig, .af-fig * {
+    transition: none !important;
+    animation: none !important;
+  }
+}
 
 figure.fig .af-fig{max-width:none;overflow:visible;padding:0;border:0;background:none;--mute:var(--ink2);--chg:var(--need-ink)}
 figure.fig .af-svg{width:100%;overflow:visible}
@@ -223,9 +648,731 @@ figure.fig .af-next{border-color:var(--accent);color:var(--accent)}
 <body>
 <div class="top"><a id="home" href="index.html">⌂</a><span id="crumb"></span><span class="sp"></span><button id="theme" type="button" title="切換深淺色">◐</button></div>
 <div class="wrap" id="wrap"></div>
-<script></script>
+<script>/* 從 ~/.claude/skills/anim-figure 複製後修改；本專案以這份為準。
+   差異：mount(host, spec, {ref, onDraw}) 讓圖上的元素能跟正文互相點亮；沒有 steps 的 spec 畫成靜態圖，不顯示按鈕；
+   最後一步的播放鈕寫「重播」。
+   anim-figure player: classic script defining global AnimFigure = { mount }.
+   Also loadable in Node via require() for { stateAt, frameAt }. */
+(function (root) {
+  'use strict';
+
+  var SVG_NS = 'http://www.w3.org/2000/svg';
+  var TRANSITION_MS = 700;
+  // The line stops at the arrowhead's base, so a thick line never covers the tip.
+  var HEAD = 11, HEAD_HOT = 17, TIP_GAP = 2;
+  var figSeq = 0;
+
+  var SHAPE_DEFAULTS = {
+    circle: { r: 26, tone: 'plain' },
+    box: { w: 120, h: 44, tone: 'plain' },
+    tri: { w: 64, h: 54, tone: 'plain' },
+    bar: { w: 1, h: 24, tone: 'plain' },
+    vline: { h: 40, tone: 'plain' },
+    text: { size: 16, anchor: 'middle', tone: 'plain' },
+  };
+
+  function isWide(cp) {
+    return (
+      (cp >= 0x1100 && cp <= 0x115f) ||
+      (cp >= 0x2e80 && cp <= 0x303e) ||
+      (cp >= 0x3040 && cp <= 0xa4cf) ||
+      (cp >= 0xac00 && cp <= 0xd7a3) ||
+      (cp >= 0xf900 && cp <= 0xfaff) ||
+      (cp >= 0xfe10 && cp <= 0xfe6f) ||
+      (cp >= 0xff00 && cp <= 0xff60) ||
+      (cp >= 0xffe0 && cp <= 0xffe6) ||
+      (cp >= 0x20000 && cp <= 0x2fffd) ||
+      (cp >= 0x30000 && cp <= 0x3fffd)
+    );
+  }
+
+  function estTextWidth(text, size) {
+    var w = 0;
+    var s = String(text || '');
+    for (var i = 0; i < s.length; ) {
+      var cp = s.codePointAt(i);
+      w += isWide(cp) ? size : size * 0.58;
+      i += cp > 0xffff ? 2 : 1;
+    }
+    return w;
+  }
+
+  function clamp(v, lo, hi) {
+    return v < lo ? lo : v > hi ? hi : v;
+  }
+
+  function mix(a, b, k) {
+    return a + (b - a) * k;
+  }
+
+  function holdMs(say) {
+    return Math.max(1800, 90 * String(say || '').length);
+  }
+
+  function itemBox(it) {
+    var x = it.x, y = it.y;
+    if (it.shape === 'circle') {
+      var r = it.r;
+      return { x1: x - r, y1: y - r, x2: x + r, y2: y + r, cx: x, cy: y };
+    }
+    if (it.shape === 'box' || it.shape === 'tri') {
+      var hw = it.w / 2, hh = it.h / 2;
+      return { x1: x - hw, y1: y - hh, x2: x + hw, y2: y + hh, cx: x, cy: y };
+    }
+    if (it.shape === 'bar') {
+      var bh = it.h / 2;
+      return { x1: x, y1: y - bh, x2: x + it.w, y2: y + bh, cx: x + it.w / 2, cy: y };
+    }
+    if (it.shape === 'vline') {
+      var vh = it.h / 2;
+      return { x1: x, y1: y - vh, x2: x, y2: y + vh, cx: x, cy: y };
+    }
+    // text
+    var sz = it.size || 16;
+    var tw = estTextWidth(it.label, sz);
+    var anchor = it.anchor || 'middle';
+    var x1 = anchor === 'start' ? x : anchor === 'end' ? x - tw : x - tw / 2;
+    return {
+      x1: x1,
+      y1: y - sz * 0.5,
+      x2: x1 + tw,
+      y2: y + sz * 0.5,
+      cx: x1 + tw / 2,
+      cy: y,
+    };
+  }
+
+  // Ray from (cx, cy) along unit vector (dx, dy) against triangle edges.
+  function triBorder(it, dx, dy) {
+    var cx = it.x, cy = it.y, hw = it.w / 2, hh = it.h / 2;
+    var pts = [
+      [cx, cy - hh],
+      [cx + hw, cy + hh],
+      [cx - hw, cy + hh],
+    ];
+    var best = Infinity;
+    for (var i = 0; i < 3; i++) {
+      var p1 = pts[i], p2 = pts[(i + 1) % 3];
+      var sx = p2[0] - p1[0], sy = p2[1] - p1[1];
+      var denom = dx * sy - dy * sx;
+      if (Math.abs(denom) < 1e-9) continue;
+      var qx = p1[0] - cx, qy = p1[1] - cy;
+      var t = (qx * sy - qy * sx) / denom;
+      var u = (qx * dy - qy * dx) / denom;
+      if (t > 0 && u >= -1e-6 && u <= 1 + 1e-6 && t < best) best = t;
+    }
+    return isFinite(best) ? [cx + dx * best, cy + dy * best] : [cx, cy];
+  }
+
+  function boxBorder(b, dx, dy, pad) {
+    var hw = Math.max(0, (b.x2 - b.x1) / 2) + (pad || 0);
+    var hh = Math.max(0, (b.y2 - b.y1) / 2) + (pad || 0);
+    var tx = Math.abs(dx) > 1e-9 ? hw / Math.abs(dx) : Infinity;
+    var ty = Math.abs(dy) > 1e-9 ? hh / Math.abs(dy) : Infinity;
+    var t = Math.min(tx, ty);
+    if (!isFinite(t)) return [b.cx, b.cy];
+    return [b.cx + dx * t, b.cy + dy * t];
+  }
+
+  function borderPoint(it, dx, dy) {
+    if (it.shape === 'circle') {
+      return [it.x + dx * it.r, it.y + dy * it.r];
+    }
+    if (it.shape === 'tri') {
+      return triBorder(it, dx, dy);
+    }
+    var pad = it.shape === 'text' ? 2 : 0;
+    return boxBorder(itemBox(it), dx, dy, pad);
+  }
+
+  function stateAt(spec, stepIndex) {
+    var steps = spec.steps || [];
+    var idx = clamp(Math.floor(stepIndex), 0, Math.max(0, steps.length - 1));
+    var items = {};
+    var id;
+    for (id in spec.items) {
+      if (!Object.prototype.hasOwnProperty.call(spec.items, id)) continue;
+      var raw = spec.items[id];
+      var def = SHAPE_DEFAULTS[raw.shape] || {};
+      var it = {};
+      var k;
+      for (k in def) it[k] = def[k];
+      for (k in raw) {
+        if (Object.prototype.hasOwnProperty.call(raw, k)) it[k] = raw[k];
+      }
+      items[id] = it;
+    }
+
+    var hidden = Object.create(null);
+    if (Array.isArray(spec.hidden)) {
+      for (var h = 0; h < spec.hidden.length; h++) hidden[spec.hidden[h]] = true;
+    }
+
+    for (var s = 0; s <= idx; s++) {
+      var st = steps[s] || {};
+      if (st.set) {
+        for (id in st.set) {
+          if (!Object.prototype.hasOwnProperty.call(st.set, id) || !items[id]) continue;
+          var patch = st.set[id];
+          for (var p in patch) {
+            if (Object.prototype.hasOwnProperty.call(patch, p)) items[id][p] = patch[p];
+          }
+        }
+      }
+      if (Array.isArray(st.show)) {
+        for (var si = 0; si < st.show.length; si++) delete hidden[st.show[si]];
+      }
+      if (Array.isArray(st.hide)) {
+        for (var hi = 0; hi < st.hide.length; hi++) hidden[st.hide[hi]] = true;
+      }
+    }
+
+    for (id in items) items[id].visible = !hidden[id];
+
+    var edges = {};
+    if (spec.edges) {
+      for (id in spec.edges) {
+        if (!Object.prototype.hasOwnProperty.call(spec.edges, id)) continue;
+        var e = spec.edges[id];
+        var fromIt = items[e.from];
+        var toIt = items[e.to];
+        edges[id] = {
+          from: e.from,
+          to: e.to,
+          label: e.label,
+          dashed: !!e.dashed,
+          visible: !hidden[id] && !!(fromIt && fromIt.visible) && !!(toIt && toIt.visible),
+        };
+      }
+    }
+
+    var curStep = steps[idx] || {};
+    var hot = Array.isArray(curStep.hot) ? curStep.hot.slice() : [];
+    return {
+      step: idx,
+      say: curStep.say || '',
+      line: typeof curStep.line === 'number' ? curStep.line : null,
+      hot: hot,
+      items: items,
+      edges: edges,
+    };
+  }
+
+  var NUM_FIELDS = { x: 1, y: 1, w: 1, h: 1, r: 1, size: 1 };
+
+  function frameAt(spec, t) {
+    var steps = spec.steps || [];
+    var last = Math.max(0, steps.length - 1);
+    var ct = clamp(t, 0, last);
+    var i = Math.floor(ct);
+    var j = Math.min(i + 1, last);
+    var q = ct - i;
+    var k = q * q * (3 - 2 * q); // smoothstep
+
+    var a = stateAt(spec, i);
+    var b = stateAt(spec, j);
+    var cur = k < 0.5 ? a : b;
+    var hotSet = Object.create(null);
+    for (var hi = 0; hi < cur.hot.length; hi++) hotSet[cur.hot[hi]] = true;
+
+    var items = {};
+    var id;
+    for (id in a.items) {
+      var ai = a.items[id], bi = b.items[id], ci = k < 0.5 ? ai : bi;
+      var out = {};
+      var key;
+      for (key in ci) {
+        if (key === 'visible') continue;
+        if (NUM_FIELDS[key] && typeof ai[key] === 'number' && typeof bi[key] === 'number') {
+          out[key] = mix(ai[key], bi[key], k);
+        } else {
+          out[key] = ci[key];
+        }
+      }
+      out.opacity = mix(ai.visible ? 1 : 0, bi.visible ? 1 : 0, k);
+      out.visible = out.opacity > 0;
+      out.hot = !!hotSet[id];
+      items[id] = out;
+    }
+
+    var edges = {};
+    for (id in a.edges) {
+      var ae = a.edges[id], be = b.edges[id];
+      var op = mix(ae.visible ? 1 : 0, be.visible ? 1 : 0, k);
+      edges[id] = {
+        from: ae.from,
+        to: ae.to,
+        label: ae.label,
+        dashed: ae.dashed,
+        opacity: op,
+        visible: op > 0,
+        hot: !!hotSet[id],
+      };
+    }
+
+    return {
+      t: ct,
+      k: k,
+      step: cur.step,
+      say: cur.say,
+      line: cur.line,
+      hot: cur.hot,
+      items: items,
+      edges: edges,
+    };
+  }
+
+  function svgEl(tag, attrs, text) {
+    var node = document.createElementNS(SVG_NS, tag);
+    if (attrs) {
+      for (var k in attrs) {
+        if (attrs[k] !== undefined && attrs[k] !== null) {
+          node.setAttribute(k, String(attrs[k]));
+        }
+      }
+    }
+    if (text !== undefined && text !== null) node.textContent = String(text);
+    return node;
+  }
+
+  function htmlEl(tag, cls, text) {
+    var node = document.createElement(tag);
+    if (cls) node.className = cls;
+    if (text !== undefined && text !== null) node.textContent = String(text);
+    return node;
+  }
+
+  // 箭頭兩端與標籤中心。標籤離線的距離看方向：水平線留半個字高，垂直線留半個字寬。
+  function edgeGeom(edge, items) {
+    if (!edge.visible) return null;
+    var fIt = items[edge.from], tIt = items[edge.to];
+    if (!fIt || !tIt) return null;
+    var fb = itemBox(fIt), tb = itemBox(tIt);
+    var vx = tb.cx - fb.cx, vy = tb.cy - fb.cy;
+    var dist = Math.hypot(vx, vy);
+    if (dist < 1e-3) return null;
+    var dx = vx / dist, dy = vy / dist;
+    var p1 = borderPoint(fIt, dx, dy);
+    var p2 = borderPoint(tIt, -dx, -dy);
+    var back = (edge.hot ? HEAD_HOT : HEAD) + TIP_GAP;
+    var ex = p2[0] - dx * back;
+    var ey = p2[1] - dy * back;
+    if ((ex - p1[0]) * dx + (ey - p1[1]) * dy < 2) {
+      ex = p2[0];
+      ey = p2[1];
+    }
+    var nx = -dy, ny = dx;
+    if (ny > 0.1 || (Math.abs(ny) <= 0.1 && nx < 0)) {
+      nx = -nx;
+      ny = -ny;
+    }
+    var off = Math.abs(ny) * 12 + Math.abs(nx) * (estTextWidth(edge.label, 13) / 2 + 6);
+    return { p1: p1, ex: ex, ey: ey, lx: (p1[0] + ex) / 2 + nx * off, ly: (p1[1] + ey) / 2 + ny * off };
+  }
+
+  function renderEdge(edge, items, uid) {
+    var m = edgeGeom(edge, items);
+    if (!m) return null;
+    var p1 = m.p1, ex = m.ex, ey = m.ey;
+    var g = svgEl('g', {
+      class: 'af-edge' + (edge.hot ? ' af-hot' : '') + (edge.dashed ? ' af-dashed' : ''),
+      opacity: edge.opacity < 1 ? edge.opacity.toFixed(3) : undefined,
+    });
+    var markerId = uid + (edge.hot ? '-arr-hot' : '-arr');
+    g.appendChild(svgEl('line', {
+      x1: p1[0].toFixed(2),
+      y1: p1[1].toFixed(2),
+      x2: ex.toFixed(2),
+      y2: ey.toFixed(2),
+      'marker-end': 'url(#' + markerId + ')',
+    }));
+    if (edge.label) {
+      g.appendChild(svgEl('text', {
+        class: 'af-edge-label' + (edge.hot ? ' af-hot' : ''),
+        x: m.lx.toFixed(2),
+        y: m.ly.toFixed(2),
+        'text-anchor': 'middle',
+        'dominant-baseline': 'central',
+      }, edge.label));
+    }
+    return g;
+  }
+
+  function triPoints(x, y, hw, hh) {
+    return (
+      x.toFixed(2) + ',' + (y - hh).toFixed(2) + ' ' +
+      (x + hw).toFixed(2) + ',' + (y + hh).toFixed(2) + ' ' +
+      (x - hw).toFixed(2) + ',' + (y + hh).toFixed(2)
+    );
+  }
+
+  function renderItem(it) {
+    if (!it.visible) return null;
+    var tone = it.tone || 'plain';
+    var cls = 'af-item af-shape-' + it.shape + ' af-tone-' + tone + (it.hot ? ' af-hot' : '');
+    var g = svgEl('g', {
+      class: cls,
+      opacity: it.opacity < 1 ? it.opacity.toFixed(3) : undefined,
+    });
+    var x = it.x, y = it.y;
+
+    if (it.shape === 'circle') {
+      var r = it.r;
+      if (it.hot) {
+        g.appendChild(svgEl('circle', { class: 'af-hot-ring', cx: x, cy: y, r: r + 5 }));
+      }
+      g.appendChild(svgEl('circle', { class: 'af-body', cx: x, cy: y, r: r }));
+      if (it.label) {
+        g.appendChild(svgEl('text', {
+          class: 'af-label', x: x, y: it.sub ? y - 7 : y,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.label));
+      }
+      if (it.sub) {
+        g.appendChild(svgEl('text', {
+          class: 'af-sub', x: x, y: y + 10,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.sub));
+      }
+    } else if (it.shape === 'box') {
+      var hw = it.w / 2, hh = it.h / 2;
+      if (it.hot) {
+        g.appendChild(svgEl('rect', {
+          class: 'af-hot-ring', x: x - hw - 4.5, y: y - hh - 4.5,
+          width: it.w + 9, height: it.h + 9, rx: 10,
+        }));
+      }
+      g.appendChild(svgEl('rect', {
+        class: 'af-body', x: x - hw, y: y - hh, width: it.w, height: it.h, rx: 7,
+      }));
+      if (it.label) {
+        g.appendChild(svgEl('text', {
+          class: 'af-label', x: x, y: it.sub ? y - 9 : y,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.label));
+      }
+      if (it.sub) {
+        g.appendChild(svgEl('text', {
+          class: 'af-sub', x: x, y: y + 11,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.sub));
+      }
+    } else if (it.shape === 'tri') {
+      var thw = it.w / 2, thh = it.h / 2;
+      if (it.hot) {
+        g.appendChild(svgEl('polygon', {
+          class: 'af-hot-ring',
+          points: triPoints(x, y, thw + 6, thh + 6),
+        }));
+      }
+      g.appendChild(svgEl('polygon', {
+        class: 'af-body', points: triPoints(x, y, thw, thh),
+      }));
+      if (it.label) {
+        g.appendChild(svgEl('text', {
+          class: 'af-label', x: x, y: y + it.h * 0.16,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.label));
+      }
+    } else if (it.shape === 'bar') {
+      var bh = it.h / 2;
+      if (it.hot) {
+        g.appendChild(svgEl('rect', {
+          class: 'af-hot-ring', x: x - 3.5, y: y - bh - 3.5,
+          width: it.w + 7, height: it.h + 7, rx: 7,
+        }));
+      }
+      g.appendChild(svgEl('rect', {
+        class: 'af-body', x: x, y: y - bh, width: it.w, height: it.h, rx: 4,
+      }));
+      if (it.label) {
+        g.appendChild(svgEl('text', {
+          class: 'af-bar-label', x: x + it.w / 2, y: y,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.label));
+      }
+    } else if (it.shape === 'vline') {
+      var vh = it.h / 2;
+      g.appendChild(svgEl('line', {
+        class: 'af-body', x1: x, y1: y - vh, x2: x, y2: y + vh,
+      }));
+      if (it.label) {
+        g.appendChild(svgEl('text', {
+          class: 'af-sub', x: x, y: y - vh - 10,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.label));
+      }
+    } else if (it.shape === 'text') {
+      var sz = it.size || 16;
+      if (it.hot) {
+        var b = itemBox(it);
+        g.appendChild(svgEl('rect', {
+          class: 'af-text-hot',
+          x: b.x1 - 6, y: b.y1 - 4,
+          width: (b.x2 - b.x1) + 12, height: (b.y2 - b.y1) + 8, rx: 5,
+        }));
+      }
+      g.appendChild(svgEl('text', {
+        class: 'af-free-text',
+        x: x, y: y,
+        'font-size': sz,
+        'text-anchor': it.anchor || 'middle',
+        'dominant-baseline': 'central',
+      }, it.label || ''));
+    }
+    return g;
+  }
+
+  function mount(host, spec, opt) {
+    opt = opt || {};
+    var isStatic = !spec.steps;
+    if (isStatic) spec = Object.assign({}, spec, { steps: [{ say: '', hot: spec.hot || [] }] });
+    var uid = 'af-' + (++figSeq);
+    var steps = spec.steps || [];
+    var last = Math.max(0, steps.length - 1);
+    var still = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    host.classList.add('af-fig');
+    if (!isStatic) host.setAttribute('tabindex', '0');
+    host.setAttribute('role', 'region');
+    host.setAttribute('aria-label', spec.title || spec.alt || '');
+    host.replaceChildren();
+
+    if (spec.title) {
+      host.appendChild(htmlEl('h2', 'af-title', spec.title));
+    }
+
+    var stage = htmlEl('div', 'af-stage');
+    var svg = svgEl('svg', {
+      class: 'af-svg',
+      viewBox: '-6 -6 ' + (spec.width + 12) + ' ' + (spec.height + 12),   // 留 6 給靠邊物件的強調外框
+      role: 'img',
+      'aria-label': spec.alt || '',
+    });
+    svg.style.minWidth = (spec.width * 0.8) + 'px';
+    svg.style.maxWidth = (spec.width * 1.4) + 'px';
+
+    var defs = svgEl('defs');
+    function makeMarker(id, cls, size) {
+      var m = svgEl('marker', {
+        id: id,
+        viewBox: '0 0 10 10',
+        refX: '0',
+        refY: '5',
+        markerWidth: size,
+        markerHeight: size,
+        markerUnits: 'userSpaceOnUse',
+        orient: 'auto',
+      });
+      m.appendChild(svgEl('path', { d: 'M0 1 L10 5 L0 9 Z', class: cls }));
+      return m;
+    }
+    defs.appendChild(makeMarker(uid + '-arr', 'af-arr', HEAD));
+    defs.appendChild(makeMarker(uid + '-arr-hot', 'af-arr-hot', HEAD_HOT));
+    svg.appendChild(defs);
+
+    var scene = svgEl('g', { class: 'af-scene' });
+    svg.appendChild(scene);
+    stage.appendChild(svg);
+    host.appendChild(stage);
+
+    if (spec.legend) {
+      host.appendChild(htmlEl('p', 'af-legend', spec.legend));
+    }
+
+    var lineEls = [];
+    if (spec.code && Array.isArray(spec.code.lines) && spec.code.lines.length) {
+      var codeWrap = htmlEl('div', 'af-code-wrap');
+      if (spec.code.cite) {
+        codeWrap.appendChild(htmlEl('div', 'af-cite', spec.code.cite));
+      }
+      var pre = htmlEl('pre', 'af-code');
+      for (var li = 0; li < spec.code.lines.length; li++) {
+        var ln = htmlEl('span', 'af-line', (spec.code.lines[li] || ' ').replace(/([^\t]*)\t/g, function (m, a) { return a + '        '.slice(a.length % 8); }));
+        lineEls.push(ln);
+        pre.appendChild(ln);
+      }
+      codeWrap.appendChild(pre);
+      host.appendChild(codeWrap);
+    }
+
+    // Reserve height for longest caption using stacked CSS grid cells.
+    var cap = htmlEl('div', 'af-cap');
+    for (var ci = 0; ci < steps.length; ci++) {
+      var sizer = htmlEl('span', 'af-cap-sizer', steps[ci].say || '');
+      sizer.setAttribute('aria-hidden', 'true');
+      cap.appendChild(sizer);
+    }
+    var capLive = htmlEl('span', 'af-cap-live', '');
+    capLive.setAttribute('aria-live', 'polite');
+    cap.appendChild(capLive);
+    if (!isStatic) host.appendChild(cap);
+
+    var ctrl = htmlEl('div', 'af-ctrl');
+    var prevBtn = htmlEl('button', 'af-btn af-prev', '上一步');
+    prevBtn.type = 'button';
+    var nextBtn = htmlEl('button', 'af-btn af-next', '下一步');
+    nextBtn.type = 'button';
+    var playBtn = htmlEl('button', 'af-btn af-play', '播放');
+    playBtn.type = 'button';
+    var countEl = htmlEl('span', 'af-count', '1 / ' + steps.length);
+    ctrl.appendChild(prevBtn);
+    ctrl.appendChild(nextBtn);
+    ctrl.appendChild(playBtn);
+    ctrl.appendChild(countEl);
+    if (!isStatic) host.appendChild(ctrl);
+
+    var at = 0;
+    var curT = 0;
+    var run = 0;
+    var rafId = 0;
+    var timer = 0;
+    var playing = false;
+
+    function draw(t) {
+      var fr = frameAt(spec, t);
+      curT = fr.t;
+      var nodes = [];
+      var id, node;
+      function addItem(k) {
+        var n = renderItem(fr.items[k]);
+        if (n) { if (opt.ref) n.setAttribute('data-ref', opt.ref + k); nodes.push(n); }
+      }
+      // 沒有 label 的 box 是外框：最先畫，箭頭才不會被它蓋住。其餘物件畫在箭頭上面，蓋住接點。
+      function isFrame(it) { return it.shape === 'box' && !it.label; }
+      for (id in fr.items) if (isFrame(fr.items[id])) addItem(id);
+      for (id in fr.edges) {
+        node = renderEdge(fr.edges[id], fr.items, uid);
+        if (node) { if (opt.ref) node.setAttribute('data-ref', opt.ref + id); nodes.push(node); }
+      }
+      for (id in fr.items) if (!isFrame(fr.items[id])) addItem(id);
+      scene.replaceChildren.apply(scene, nodes);
+
+      for (var m = 0; m < lineEls.length; m++) {
+        lineEls[m].classList.toggle('af-on', fr.line === m);
+      }
+      if (capLive.textContent !== fr.say) capLive.textContent = fr.say;
+      countEl.textContent = (fr.step + 1) + ' / ' + steps.length;
+      prevBtn.disabled = fr.step <= 0;
+      nextBtn.disabled = fr.step >= last;
+      if (!playing) playBtn.textContent = fr.step >= last ? '重播' : '播放';
+      if (opt.onDraw) opt.onDraw();
+    }
+
+    function cancelAnim() {
+      run++;
+      if (rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+    }
+
+    function stop() {
+      playing = false;
+      if (timer) {
+        clearTimeout(timer);
+        timer = 0;
+      }
+      playBtn.textContent = at >= last ? '重播' : '播放';
+    }
+
+    function go(to, onDone) {
+      var target = clamp(to, 0, last);
+      var from = curT;
+      cancelAnim();
+      var myRun = run;
+      at = target;
+      if (still || target < from || target === from) {
+        draw(target);
+        if (onDone) onDone();
+        return;
+      }
+      var t0 = performance.now();
+      function tick(now) {
+        if (myRun !== run) return;
+        var p = clamp((now - t0) / TRANSITION_MS, 0, 1);
+        draw(p < 1 ? mix(from, target, p) : target);
+        if (p < 1) {
+          rafId = requestAnimationFrame(tick);
+        } else {
+          rafId = 0;
+          if (onDone) onDone();
+        }
+      }
+      rafId = requestAnimationFrame(tick);
+    }
+
+    function scheduleNext() {
+      if (!playing) return;
+      if (at >= last) {
+        stop();
+        return;
+      }
+      timer = setTimeout(function () {
+        timer = 0;
+        if (!playing) return;
+        go(at + 1, scheduleNext);
+      }, holdMs(steps[at].say));
+    }
+
+    prevBtn.addEventListener('click', function () {
+      stop();
+      go(Math.max(0, at - 1));
+    });
+    nextBtn.addEventListener('click', function () {
+      stop();
+      go(Math.min(last, at + 1));
+    });
+    playBtn.addEventListener('click', function () {
+      if (playing) {
+        stop();
+        return;
+      }
+      playing = true;
+      playBtn.textContent = '暫停';
+      if (at >= last) {
+        go(0, scheduleNext);
+      } else {
+        go(at + 1, scheduleNext);
+      }
+    });
+    host.addEventListener('keydown', function (e) {
+      if (e.altKey || e.ctrlKey || e.metaKey) return;
+      if (!host.contains(document.activeElement)) return;
+      if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        stop();
+        go(Math.max(0, at - 1));
+      } else if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        stop();
+        go(Math.min(last, at + 1));
+      }
+    });
+
+    draw(0);
+
+    return {
+      seek: function (t) {
+        stop();
+        cancelAnim();
+        var ct = clamp(Number(t) || 0, 0, last);
+        at = Math.round(ct);
+        draw(ct);
+      },
+      steps: steps.length,
+    };
+  }
+
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = { stateAt: stateAt, frameAt: frameAt, estTextWidth: estTextWidth, itemBox: itemBox, edgeGeom: edgeGeom, mount: mount };
+  } else {
+    root.AnimFigure = { mount: mount };
+  }
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+</script>
 <script>
-const D = {"v":1,"kind":"chapter","nav":{"prev":{"title":"Ch7 多核排程","href":"../07-multicore/index.html"},"next":{"title":"Ch9 同步","href":"../09-synchronization/index.html"},"viz":[{"title":"中斷：先應一聲，慢慢再做","href":"../../codeviz/08-interrupts/intro.html"},{"title":"一個裝置中斷的完整路徑","href":"../../codeviz/08-interrupts/overview.html"},{"title":"IRQF_ONESHOT：thread 做完之前，第二次中斷停在 GIC","href":"../../codeviz/08-interrupts/oneshot.html"}]},"lab":{"title":"改一個數字，看 workqueue 換一種行為","html":"\u003cp>module \u003ccode>apps/ch08-lab\u003c/code> 在 CPU 1 上排 4 個 work item。先猜：把 \u003ccode>cpu_intensive_thresh_us\u003c/code> 從開機值改成 10000，「percpu, busy」的總時間和 worker 數會怎麼變？\u003c/p>\u003cpre>tools/module.sh apps/ch08-lab b1\ntools/vm.sh env MODS=apps/ch08-lab/lab.ko TEST=apps/ch08-lab/run.sh tools/qemu.sh b1 -M virt,gic-version=3 -append 'console=ttyAMA0 nokaslr panic=-1 ch08=wq'\u003c/pre>\u003cp>編譯時的 \u003ccode>modpost: ... undefined!\u003c/code> 警告可以忽略，看到 \u003ccode>LD [M]  lab.ko\u003c/code> 就是成功。其他實驗把 \u003ccode>ch08=wq\u003c/code> 換成 \u003ccode>hard\u003c/code>、\u003ccode>thread\u003c/code>、\u003ccode>softirq\u003c/code>、\u003ccode>bh\u003c/code>、\u003ccode>bhwq\u003c/code>。\u003c/p>","answer":"\u003cpre>== cpu_intensive_thresh_us=1000000\nch08 wq percpu, sleeping:      workers=4 overlapped=3 total~100ms\nch08 wq percpu, busy:          workers=1 overlapped=0 total~400ms\nch08 wq unbound, busy:         workers=4 overlapped=3 total~100ms\n== cpu_intensive_thresh_us=10000\nch08 wq percpu, sleeping:      workers=4 overlapped=3 total~100ms\nch08 wq percpu, busy:          workers=4 overlapped=3 total~200ms\u003c/pre>\u003cp>開機值是 1 秒，不是預設的 10 ms：放大倍數由 timer 頻率決定（這台是 62.5 MHz，整數除法後取到下限），跟 CPU 快慢無關。門檻改小後，佔著 CPU 的 worker 跑滿門檻就退出併發管理，下一個 work item 提早開始，四個在同一顆 CPU 上分時。總時間是這次量到的值，每次跑會差一個 tick 上下。\u003c/p>"},"series":{"title":"Ch8 中斷與延遲執行","subtitle":"工作可能很重、可能會睡，該放到哪個執行脈絡？","count":5},"n":5,"title":"交給共用的 worker","predict":{"q":"同一顆 CPU 上排了 4 個 work item，每個都忙算 100 ms、不睡覺。cmwq 會同時跑幾個？","a":"預設一個接一個跑。cmwq 只在唯一在跑的 worker 睡著時才叫下一個。跑太久的 worker 會被標成 CPU intensive，這時才放下一個進來。"},"goal":"讓任何子系統把一段可能會睡的工作丟出去，不必自己建 thread。","done":"你能解釋一個 work item 在哪個 pool 跑、什麼時候多叫一個 worker，以及移除 driver 時要怎麼收尾。","question":null,"recall":"前面四回的工具：hardirq、softirq、irq thread。irq thread 能睡，但它綁在一條中斷上。檔案系統、驅動、記憶體管理到處都需要「換到 process context 晚點做」，不能每處建一個 thread。","next":null,"verify":"\u003cp>參數 \u003ccode>ch08=wq,bhwq\u003c/code>（節錄）：\u003c/p>\u003cpre>== cpu_intensive_thresh_us=1000000\nch08 wq percpu, sleeping:      workers=4 overlapped=3 total~100ms\nch08 wq percpu, busy:          workers=1 overlapped=0 total~400ms\nch08 wq unbound, busy:         workers=4 overlapped=3 total~100ms\nch08 queue_work twice: first=1 second=0\nch08 bh work: comm=swapper/0 preempt_count=0x101 hardirq=0 softirq=1 irqs_off=0 on_task_stack=0\u003c/pre>\u003cp>對照本回目標：worker 數隨「工作睡不睡」改變；重複排入回 0；BH workqueue 的函式在 softirq 脈絡。\u003c/p>\u003cp>線上觀察用 \u003ccode>cat /proc/&lt;kworker pid&gt;/stack\u003c/code> 看卡在哪個函式，\u003ccode>tools/workqueue/wq_monitor.py\u003c/code> 看各 workqueue 的統計，tracepoint \u003ccode>workqueue:workqueue_queue_work\u003c/code> 看是誰排的。\u003c/p>","verifyFig":null,"sections":[{"title":"用共用的 thread 池執行任意函式","goal":"任何子系統丟一個函式出去就好，thread 的數量由 kernel 管。","problem":"每個子系統自己建 thread，上百個 thread 大多在睡。只建一個全域 thread，又會讓一個睡很久的工作卡住全部。需要一批共用的 thread，數量隨「有沒有人卡住」增減。","lead":null,"blocks":[{"type":"p","html":"使用者只看得到兩樣東西：\u003ccode>work_struct\u003c/code>（嵌進自己的結構，跟 \u003ca href=\"../02-data-structures/index.html\">Ch2\u003c/a> 的節點一樣）和 workqueue。背後執行的是 \u003ccode>worker_pool\u003c/code>：每顆 CPU 兩個（一般與 highpri），裡面是 \u003ccode>kworker\u003c/code> thread。"},{"type":"fig","fig":{"type":"flow","id":"arch","title":"從 work item 到 kworker","nodes":[{"id":"a-w","label":"work_struct","sub":"你的函式指標","kind":"mem","col":1,"row":1},{"id":"a-wq","label":"workqueue","sub":"屬性：旗標、max_active","kind":"note","col":1,"row":2},{"id":"a-pool","label":"worker_pool","sub":"每 CPU 共用的清單","kind":"mem","col":1,"row":3},{"id":"a-k","label":"kworker","sub":"真正執行的 thread","kind":"code","col":1,"row":4}],"edges":[{"from":"a-w","to":"a-wq","kind":"data","label":"queue_work"},{"from":"a-wq","to":"a-pool","kind":"data"},{"from":"a-pool","to":"a-k","kind":"call"}],"caption":"workqueue 本身不擁有 thread。多個 workqueue 的工作排進同一個 pool。"}},{"type":"p","html":"workqueue 是「這批工作的規矩」，pool 是「誰來做」。這個分離就是 cmwq（Concurrency Managed Workqueue）。常用的系統 workqueue 有 \u003ccode>system_percpu_wq\u003c/code>（\u003ccode>schedule_work()\u003c/code> 用它）、\u003ccode>system_dfl_wq\u003c/code>（不綁 CPU）、\u003ccode>system_bh_wq\u003c/code>。"},{"type":"conclude","html":"workqueue 把「工作」和「執行它的 thread」解耦：thread 按 CPU 共用，數量動態。","proof":"module 在 \u003ccode>system_percpu_wq\u003c/code> 排 4 個會睡的工作，得到 \u003ccode>workers=4\u003c/code>，而 module 沒有建任何 thread。","cite":[{"file":"kernel/workqueue.c","abs":"/Volumes/LinuxSrc/linux/kernel/workqueue.c","has":"This is the generic async execution mechanism.  Work items as are","line":18,"approx":null}]}]},{"title":"重複排同一個工作只算一次","goal":"中斷 handler 可以無腦呼叫 queue_work()，不會重複入列，也不需要自己加鎖。","problem":"事件來得比處理快。同一個 work_struct 只有一個串列節點，掛兩次會弄壞串列。呼叫端可能在任何脈絡、任何 CPU 上。","lead":null,"blocks":[{"type":"code","file":"kernel/workqueue.c","abs":"/Volumes/LinuxSrc/linux/kernel/workqueue.c","title":"bool queue_work_on(int cpu, struct workqueue_struct *wq, …)","start":2605,"end":2621,"lines":[{"n":2605,"t":"bool queue_work_on(int cpu, struct workqueue_struct *wq,","off":false},{"n":2606,"t":"           struct work_struct *work)","off":false},{"n":2607,"t":"{","off":false},{"n":2608,"t":"    bool ret = false;","off":false},{"n":2609,"t":"    unsigned long irq_flags;","off":false},{"n":2610,"t":"","off":false},{"n":2611,"t":"    local_irq_save(irq_flags);","off":false,"k":"irq","refs":[],"state":null},{"n":2612,"t":"","off":false},{"n":2613,"t":"    if (!test_and_set_bit(WORK_STRUCT_PENDING_BIT, work_data_bits(work)) &&","off":false,"k":"tas","refs":["pd-set"],"state":null},{"n":2614,"t":"        !clear_pending_if_disabled(work)) {","off":false},{"n":2615,"t":"        __queue_work(cpu, wq, work);","off":false,"k":"q","refs":["pd-q"],"state":null},{"n":2616,"t":"        ret = true;","off":false},{"n":2617,"t":"    }","off":false},{"n":2618,"t":"","off":false},{"n":2619,"t":"    local_irq_restore(irq_flags);","off":false},{"n":2620,"t":"    return ret;","off":false},{"n":2621,"t":"}","off":false}],"focus":{"irq":2611,"tas":2613,"q":2615},"note":null},{"type":"p","html":"\u003ccode>PENDING\u003c/code> bit 是這個 work 的所有權。搶到的人才能把它掛進串列；沒搶到代表它已經在排隊，直接回 \u003ccode>false\u003c/code>。關中斷是為了不讓「搶到了但還沒掛上去」的狀態被本 CPU 的中斷看到。"},{"type":"p","html":"入列時還要守一條保證：\u003cb>同一個 work item 不會同時在兩顆 CPU 上執行\u003c/b>（non-reentrancy）。這個保證有三個條件，都要成立：work 的函式沒換、沒有人把它排到別的 workqueue、它沒有被重新 \u003ccode>INIT_WORK()\u003c/code>。函式裡把自己排回同一個 workqueue 是安全的。違反任一條件，同一個結構可能同時在兩個 worker 上跑。","cite":[{"file":"Documentation/core-api/workqueue.rst","abs":"/Volumes/LinuxSrc/linux/Documentation/core-api/workqueue.rst","has":"Workqueue guarantees that a work item cannot be re-entrant if the following","line":775,"approx":null}]},{"type":"code","file":"kernel/workqueue.c","abs":"/Volumes/LinuxSrc/linux/kernel/workqueue.c","title":"__queue_work() 選 pool（節錄）","start":2421,"end":2574,"lines":[{"n":2490,"t":"    last_pool = get_work_pool(work);","off":false,"k":"last","refs":[],"state":null},{"n":2491,"t":"    if (last_pool && last_pool != pool && !(wq->flags & __WQ_ORDERED)) {","off":false},{"n":2492,"t":"        struct worker *worker;","off":false},{"n":2493,"t":"","off":false},{"n":2494,"t":"        raw_spin_lock(&last_pool->lock);","off":false},{"n":2495,"t":"","off":false},{"n":2496,"t":"        worker = find_worker_executing_work(last_pool, work);","off":false,"k":"find","refs":["pd-run"],"state":null},{"n":2497,"t":"","off":false},{"n":2498,"t":"        if (worker && worker->current_pwq->wq == wq) {","off":false},{"n":2499,"t":"            pwq = worker->current_pwq;","off":false},{"n":2500,"t":"            pool = pwq->pool;","off":false,"k":"use","refs":[],"state":null},{"n":2501,"t":"            WARN_ON_ONCE(pool != last_pool);","off":false},{"n":2502,"t":"        } else {","off":false},{"n":2503,"t":"            /* meh... not running there, queue here */","off":false},{"n":2504,"t":"            raw_spin_unlock(&last_pool->lock);","off":false},{"n":2505,"t":"            raw_spin_lock(&pool->lock);","off":false}],"focus":{"last":2490,"find":2496,"use":2500},"note":null},{"type":"fig","fig":{"type":"flow","id":"pd","title":"PENDING 的生命週期","nodes":[{"id":"pd-set","label":"設 PENDING","sub":"失敗就是已在排隊","kind":"code","col":1,"row":1},{"id":"pd-q","label":"掛到 pool 清單","sub":"等 worker","kind":"mem","col":1,"row":2},{"id":"pd-run","label":"開始執行前清掉","sub":"之後可以再排","kind":"code","col":1,"row":3}],"edges":[{"from":"pd-set","to":"pd-q","kind":"pass"},{"from":"pd-q","to":"pd-run","kind":"pass"}]}},{"type":"p","html":"\u003ccode>process_one_work()\u003c/code> 在\u003cb>呼叫函式之前\u003c/b>清 PENDING。所以函式執行中又有事件，\u003ccode>queue_work()\u003c/code> 會成功，跑完再跑一次。跟 irq thread 的 \u003ccode>RUNTHREAD\u003c/code> 一樣：呼叫次數會合併，函式要把手上累積的事全做完。這時如果新的排入點在別顆 CPU，上面那段會把它送回正在執行的那個 pool。"},{"type":"code","file":"kernel/workqueue.c","abs":"/Volumes/LinuxSrc/linux/kernel/workqueue.c","title":"process_one_work()：清 PENDING 到呼叫（節錄）","start":3400,"end":3570,"lines":[{"n":3472,"t":"    set_work_pool_and_clear_pending(work, pool->id, pool_offq_flags(pool));","off":false,"k":"clr","refs":[],"state":null},{"n":3473,"t":"","off":false},{"n":3474,"t":"    pwq->nr_started++;","off":false},{"n":3475,"t":"    pwq->stats[PWQ_STAT_STARTED]++;","off":false},{"n":3476,"t":"","off":false},{"n":3477,"t":"    rcu_read_lock();","off":false},{"n":3478,"t":"    raw_spin_unlock_irq(&pool->lock);","off":false,"k":"un","refs":[],"state":null},{"n":3479,"t":"    if (wake_task)","off":false},{"n":3480,"t":"        wake_up_process(wake_task);","off":false},{"n":3481,"t":"    rcu_read_unlock();","off":false},{"n":3482,"t":"","off":false},{"n":3483,"t":"    rcu_start_depth = rcu_preempt_depth();","off":false},{"n":3484,"t":"    lockdep_start_depth = lockdep_depth(current);","off":false},{"n":3485,"t":"    /* see drain_dead_softirq_workfn() */","off":false},{"n":3486,"t":"    if (!bh_draining)","off":false},{"gap":2},{"n":3489,"t":"    /*","off":false},{"gap":15},{"n":3505,"t":"     *","off":false},{"n":3506,"t":"     * AFAICT there is no possible deadlock scenario between the","off":false},{"n":3507,"t":"     * flush_work() and complete() primitives (except for single-threaded","off":false},{"n":3508,"t":"     * workqueues), so hiding them isn't a problem.","off":false},{"n":3509,"t":"     */","off":false},{"n":3510,"t":"    lockdep_invariant_state(true);","off":false},{"n":3511,"t":"    trace_workqueue_execute_start(work);","off":false},{"n":3512,"t":"    worker->current_func(work);","off":false,"k":"call","refs":[],"state":null}],"focus":{"clr":3472,"un":3478,"call":3512},"note":null},{"type":"p","html":"函式呼叫之後 kernel 不再碰 \u003ccode>work\u003c/code>，所以\u003cb>函式裡可以直接 \u003ccode>kfree\u003c/code> 包住它的結構\u003c/b>。反過來，只要它還可能在排隊或執行，你就不能釋放。"},{"type":"conclude","html":"\u003ccode>PENDING\u003c/code> bit 讓重複排入變成無害的 no-op；執行前清掉，事件不遺失。","proof":"\u003ccode>ch08 queue_work twice: first=1 second=0\u003c/code>。","cite":[{"file":"kernel/workqueue.c","abs":"/Volumes/LinuxSrc/linux/kernel/workqueue.c","has":"If @work was previously on a different pool, it might still be","line":2482,"approx":null}]}]},{"title":"只在沒人在跑的時候多叫一個","goal":"一顆 CPU 上盡量只有一個 worker 在忙，但有人睡著時工作不會停住。","problem":"worker 太多，同一顆 CPU 上互相搶、cache 互踩。太少，一個 worker 去等磁碟，後面全卡住。pool 需要知道 worker「現在是在跑還是睡了」，這件事只有排程器知道。","lead":null,"blocks":[{"type":"p","html":"所以排程器直接掛鉤。任何 worker 進 \u003ccode>schedule()\u003c/code> 前會通知 workqueue："},{"type":"code","file":"kernel/sched/core.c","abs":"/Volumes/LinuxSrc/linux/kernel/sched/core.c","title":"sched_submit_work()（節錄）","start":7459,"end":7494,"lines":[{"n":7470,"t":"    task_flags = tsk->flags;","off":false},{"n":7471,"t":"    /*","off":false},{"n":7472,"t":"     * If a worker goes to sleep, notify and ask workqueue whether it","off":false},{"n":7473,"t":"     * wants to wake up a task to maintain concurrency.","off":false},{"n":7474,"t":"     */","off":false},{"n":7475,"t":"    if (task_flags & PF_WQ_WORKER)","off":false},{"n":7476,"t":"        wq_worker_sleeping(tsk);","off":false,"k":"wq","refs":[],"state":null},{"n":7477,"t":"    else if (task_flags & PF_IO_WORKER)","off":false},{"n":7478,"t":"        io_wq_worker_sleeping(tsk);","off":false}],"focus":{"wq":7476},"note":null},{"type":"code","file":"kernel/workqueue.c","abs":"/Volumes/LinuxSrc/linux/kernel/workqueue.c","title":"wq_worker_sleeping() 結尾（節錄）","start":1522,"end":1559,"lines":[{"n":1554,"t":"    pool->nr_running--;","off":false,"k":"dec","refs":["cm-sleep"],"state":null},{"n":1555,"t":"    if (kick_pool(pool))","off":false,"k":"kick","refs":["cm-kick"],"state":null},{"n":1556,"t":"        worker->current_pwq->stats[PWQ_STAT_CM_WAKEUP]++;","off":false},{"n":1557,"t":"","off":false},{"n":1558,"t":"    raw_spin_unlock_irq(&pool->lock);","off":false}],"focus":{"dec":1554,"kick":1555},"note":null},{"type":"p","html":"\u003ccode>kick_pool()\u003c/code> 只在一個條件下叫醒 idle worker：清單非空，而且沒有任何人在跑。"},{"type":"code","file":"kernel/workqueue.c","abs":"/Volumes/LinuxSrc/linux/kernel/workqueue.c","title":"static bool need_more_worker(struct worker_pool *pool)","start":990,"end":993,"lines":[{"n":990,"t":"static bool need_more_worker(struct worker_pool *pool)","off":false},{"n":991,"t":"{","off":false},{"n":992,"t":"    return !list_empty(&pool->worklist) && !pool->nr_running;","off":false,"k":"c","refs":[],"state":null},{"n":993,"t":"}","off":false}],"focus":{"c":992},"note":null},{"type":"fig","fig":{"type":"flow","id":"cm","title":"nr_running 控制併發","nodes":[{"id":"cm-run","label":"一個 worker 在跑","sub":"nr_running = 1","kind":"code","col":1,"row":1},{"id":"cm-sleep","label":"它去睡","sub":"nr_running = 0","kind":"code","col":1,"row":2},{"id":"cm-kick","label":"清單非空就叫下一個","sub":"CPU 不閒著","kind":"ok","col":1,"row":3}],"edges":[{"from":"cm-run","to":"cm-sleep","kind":"pass","label":"mutex、I/O"},{"from":"cm-sleep","to":"cm-kick","kind":"call"}]}},{"type":"p","html":"反面：worker 一直忙算、不睡，\u003ccode>nr_running\u003c/code> 一直是 1，後面的工作就排隊。為了不讓一個 hog 卡住整個 pool，scheduler tick 會檢查："},{"type":"code","file":"kernel/workqueue.c","abs":"/Volumes/LinuxSrc/linux/kernel/workqueue.c","title":"wq_worker_tick()：CPU_INTENSIVE 自動偵測（節錄）","start":1568,"end":1619,"lines":[{"n":1599,"t":"    if ((worker->flags & WORKER_NOT_RUNNING) || READ_ONCE(worker->sleeping) ||","off":false},{"n":1600,"t":"        READ_ONCE(worker->task->se.sum_exec_runtime) - worker->current_at \u003c","off":false},{"n":1601,"t":"        wq_cpu_intensive_thresh_us * NSEC_PER_USEC)","off":false,"k":"th","refs":[],"state":null},{"n":1602,"t":"        return;","off":false},{"n":1603,"t":"","off":false},{"n":1604,"t":"    raw_spin_lock(&pool->lock);","off":false},{"n":1605,"t":"","off":false},{"n":1606,"t":"    worker_set_flags(worker, WORKER_CPU_INTENSIVE);","off":false,"k":"set","refs":[],"state":null},{"n":1607,"t":"    wq_cpu_intensive_report(worker->current_func);","off":false},{"n":1608,"t":"    pwq->stats[PWQ_STAT_CPU_INTENSIVE]++;","off":false},{"n":1609,"t":"","off":false},{"n":1610,"t":"    if (kick_pool(pool))","off":false,"k":"kick","refs":[],"state":null}],"focus":{"th":1601,"set":1606,"kick":1610},"note":null},{"type":"p","html":"超過門檻的 worker 被標成 \u003ccode>CPU_INTENSIVE\u003c/code>，從併發計數拿掉，下一個工作就能開始。門檻預設 10 ms，開機時可能放大，最多 1 秒。放大倍數看的是 \u003ccode>loops_per_jiffy\u003c/code>，arm64 上它等於 timer 頻率除以 \u003ccode>HZ\u003c/code>，\u003cb>跟 CPU 快慢無關\u003c/b>。這台虛擬機的 timer 是 62.5 MHz，\u003ccode>lpj=250000\u003c/code>，整數除法 \u003ccode>250000 / 500000\u003c/code> 得 0，再取下限 1，於是放大到 1000000 µs。","cite":[{"file":"arch/arm64/kernel/time.c","abs":"/Volumes/LinuxSrc/linux/arch/arm64/kernel/time.c","has":"lpj_fine = arch_timer_rate / HZ;","line":69,"approx":null},{"file":"kernel/workqueue.c","abs":"/Volumes/LinuxSrc/linux/kernel/workqueue.c","has":"bogo = max_t(unsigned long, loops_per_jiffy / 500000 * HZ, 1);","line":8529,"approx":null}]},{"type":"fig","fig":{"type":"table","id":"m","title":"4 個工作排在 CPU 1，各 100 ms（B1 實測）","cols":["做什麼","門檻 1 s","門檻 10 ms"],"rows":[{"cells":["per-CPU，睡覺","4 個 worker，約 100 ms","4 個 worker，約 100 ms"]},{"cells":["per-CPU，忙算","\u003cb>1 個 worker，約 400 ms\u003c/b>","4 個 worker，約 200 ms"]},{"cells":["unbound，忙算","4 個 worker，約 100 ms","4 個 worker，約 100 ms"]}],"caption":"忙算用「看時鐘轉 100 ms」實作，所以分時的 worker 會同時到期。總時間不代表做完的運算量。"}},{"type":"p","html":"讀法：睡覺的工作靠併發管理並行。忙算的工作在同一顆 CPU 上被串起來，除非超過門檻。unbound 的 pool 不做併發管理（它的 worker 不計入 \u003ccode>nr_running\u003c/code>），交給排程器分散到各 CPU。"},{"type":"p","html":"\u003cb>寫 work 函式的規則\u003c/b>：長時間忙算的放 unbound 的 workqueue。不要假設同一個 per-CPU workqueue 上的兩個工作「一定不會重疊」——一個睡著或跑太久，下一個就開始了。需要互斥就用鎖。"},{"type":"aside","kind":"deep","html":"\u003cp>記憶體回收路徑上的 workqueue 要加 \u003ccode>WQ_MEM_RECLAIM\u003c/code>。建 worker 本身要配置記憶體；記憶體吃緊時可能建不出來，而能釋放記憶體的工作正排在後面。有這個旗標的 workqueue 多養一個 \u003ccode>rescuer\u003c/code> thread。\u003ccode>maybe_create_worker()\u003c/code> 超過時限還建不出 worker，timer 就向它求救（\u003ccode>send_mayday()\u003c/code>）。\u003c/p>","limit":null,"title":null},{"type":"conclude","html":"\u003cb>手法：讓排程器回報睡與醒\u003c/b>，pool 就能用一個計數器把併發壓在剛好夠用。","proof":"忙算的 4 個工作：\u003ccode>workers=1 … total~400ms\u003c/code>；門檻改 10000 後 \u003ccode>workers=4 … total~200ms\u003c/code>。","cite":[{"file":"Documentation/core-api/workqueue.rst","abs":"/Volumes/LinuxSrc/linux/Documentation/core-api/workqueue.rst","has":"whenever an active worker wakes up or sleeps and keeps track of the","line":125,"approx":null}]}]},{"title":"需要快又不需要睡的改用 BH","goal":"舊的 tasklet 使用者有一個沿用 workqueue API 的替代品。","problem":"kworker 要經過排程器，延遲比 softirq 高。但 tasklet 的 API 有生命週期的缺陷，不想再用。","lead":null,"blocks":[{"type":"p","html":"\u003ccode>WQ_BH\u003c/code> 的 workqueue 不用 thread，work 函式在排入那顆 CPU 的 softirq 脈絡執行："},{"type":"code","file":"include/linux/workqueue.h","abs":"/Volumes/LinuxSrc/linux/include/linux/workqueue.h","title":"wq_flags（節錄）","start":371,"end":416,"lines":[{"n":372,"t":"    WQ_BH            = 1 \u003c\u003c 0, /* execute in bottom half (softirq) context */","off":false,"k":"bh","refs":[],"state":null},{"n":373,"t":"    WQ_UNBOUND        = 1 \u003c\u003c 1, /* not bound to any cpu */","off":false}],"focus":{"bh":372},"note":null},{"type":"p","html":"它掛在既有的 TASKLET 和 HI 向量上：第 3 回向量表裡的 \u003ccode>tasklet_action()\u003c/code>，第一行就是 \u003ccode>workqueue_softirq_action(false)\u003c/code>。預算和 \u003ccode>handle_softirqs()\u003c/code> 同款：最多 10 次或 2 ms。"},{"type":"code","file":"kernel/softirq.c","abs":"/Volumes/LinuxSrc/linux/kernel/softirq.c","title":"static __latent_entropy void tasklet_action(void)","start":1020,"end":1024,"lines":[{"n":1020,"t":"static __latent_entropy void tasklet_action(void)","off":false},{"n":1021,"t":"{","off":false},{"n":1022,"t":"    workqueue_softirq_action(false);","off":false,"k":"bh","refs":[],"state":null},{"n":1023,"t":"    tasklet_action_common(this_cpu_ptr(&tasklet_vec), TASKLET_SOFTIRQ);","off":false},{"n":1024,"t":"}","off":false}],"focus":{"bh":1022},"note":null},{"type":"p","html":"實測從硬中斷排一個 \u003ccode>system_bh_wq\u003c/code> 的工作："},{"type":"p","html":"\u003ccode>ch08 bh work: comm=swapper/0 preempt_count=0x101 hardirq=0 softirq=1 irqs_off=0 on_task_stack=0\u003c/code>"},{"type":"p","html":"跟 tasklet 一樣的脈絡。\u003cb>看到 work 函式不代表可以睡\u003c/b>：要查它排在哪個 workqueue。"},{"type":"conclude","html":"\u003ccode>WQ_BH\u003c/code> 給你 workqueue 的 API 和 softirq 的脈絡，不能睡。","proof":"\u003ccode>softirq=1 comm=swapper/0\u003c/code>。","cite":[{"file":"Documentation/core-api/workqueue.rst","abs":"/Volumes/LinuxSrc/linux/Documentation/core-api/workqueue.rst","has":"BH work items cannot sleep. All other features such as delayed queueing,","line":183,"approx":null}]}]},{"title":"收尾時保證沒有人還在用","goal":"driver 移除時，所有延後的工作都不會再碰到已經釋放的記憶體。","problem":"延遲執行的另一面是：你返回了，事情還沒發生。中斷、thread、softirq、work 都可能在 \u003ccode>kfree\u003c/code> 之後才跑，結果是偶發的 use-after-free。","lead":null,"blocks":[{"type":"p","html":"每種機制有自己的「取消並等完」。\u003ccode>cancel_work_sync()\u003c/code> 取消排隊中的、等執行中的結束："},{"type":"code","file":"kernel/workqueue.c","abs":"/Volumes/LinuxSrc/linux/kernel/workqueue.c","title":"bool cancel_work_sync(struct work_struct *work)","start":4808,"end":4811,"lines":[{"n":4808,"t":"bool cancel_work_sync(struct work_struct *work)","off":false},{"n":4809,"t":"{","off":false},{"n":4810,"t":"    return __cancel_work_sync(work, 0);","off":false,"k":"c","refs":["td-work"],"state":null},{"n":4811,"t":"}","off":false}],"focus":{"c":4810},"note":null},{"type":"p","html":"順序要從\u003cb>事件來源往下游\u003c/b>拆。先停源頭，下游才不會在你等完之後又被排入："},{"type":"fig","fig":{"type":"table","id":"td","title":"拆除順序","cols":["順序","呼叫","保證"],"rows":[{"cells":["1","在裝置暫存器關掉中斷","不再產生新事件"]},{"id":"td-irq","cells":["2","\u003ccode>free_irq()\u003c/code>（用 devm 註冊的要 \u003ccode>devm_free_irq()\u003c/code>）","handler 和 irq thread 都跑完"]},{"cells":["3","\u003ccode>timer_shutdown_sync()\u003c/code>","timer 不會再啟動"]},{"id":"td-work","cells":["4","\u003ccode>cancel_work_sync()\u003c/code> 或 \u003ccode>disable_work_sync()\u003c/code>","work 不在排隊也不在執行；disable 版本連之後的排入也擋掉"]},{"cells":["4","delayed_work 用 \u003ccode>cancel_delayed_work_sync()\u003c/code> 或 \u003ccode>disable_delayed_work_sync()\u003c/code>","timer 和 work 都停；對它用 \u003ccode>cancel_work_sync()\u003c/code> 是錯的"]},{"cells":["5","\u003ccode>destroy_workqueue()\u003c/code>、\u003ccode>kfree()\u003c/code>","可以安全釋放"]}]}},{"type":"p","html":"\u003cb>\u003ccode>devm_request_irq()\u003c/code> 的陷阱\u003c/b>：它在 \u003ccode>remove()\u003c/code> \u003cb>返回之後\u003c/b>才 \u003ccode>free_irq()\u003c/code>。如果 \u003ccode>remove()\u003c/code> 裡先 \u003ccode>cancel_work_sync()\u003c/code> 再釋放資料，中間這段時間中斷仍可能進來、再排一次 work，或直接讀到已釋放的記憶體。先在裝置上關掉中斷來源；做不到或線是共用的，就在 \u003ccode>remove()\u003c/code> 開頭 \u003ccode>devm_free_irq()\u003c/code>。","cite":[{"file":"drivers/base/dd.c","abs":"/Volumes/LinuxSrc/linux/drivers/base/dd.c","has":"device_unbind_cleanup(dev);","line":747,"approx":747},{"file":"kernel/irq/devres.c","abs":"/Volumes/LinuxSrc/linux/kernel/irq/devres.c","has":"Interrupts requested with this function will be automatically freed on","line":88,"approx":88}]},{"type":"p","html":"\u003ccode>_sync\u003c/code> 的函式會睡著等，不能在 atomic 脈絡呼叫。也不要在持有「work 函式也會拿的鎖」時呼叫，否則兩邊互等。"},{"type":"p","html":"最後是選擇表。從上往下問，第一個合適的就用："},{"type":"fig","fig":{"type":"table","id":"sel","title":"工作該放哪裡","cols":["需求","用什麼"],"rows":[{"cells":["幾微秒、只清硬體狀態","hard handler 直接做"]},{"cells":["裝置中斷的主要處理，可能要睡","\u003ccode>request_threaded_irq()\u003c/code>"]},{"cells":["偶爾需要 process context","\u003ccode>schedule_work()\u003c/code> 或自己的 workqueue"]},{"cells":["不能睡但要很快、量不大","\u003ccode>WQ_BH\u003c/code> workqueue"]},{"cells":["網路收包、區塊完成","用子系統給的機制（NAPI、blk-mq），它們底下是 softirq"]},{"cells":["要自己控制排程政策、長期執行","\u003ccode>kthread_worker\u003c/code> 或自己的 kthread"]}]}},{"type":"conclude","html":"延後執行的每一條路都有對應的同步取消；拆除時由源頭往下游停。","proof":"未確認：本章沒有重現拆除順序錯誤。用 \u003ccode>B2\u003c/code>（KASAN）寫一個先 \u003ccode>kfree\u003c/code> 後取消的 module 可以看到報告。","cite":[{"file":"kernel/workqueue.c","abs":"/Volumes/LinuxSrc/linux/kernel/workqueue.c","has":"Cancel @work and wait for its execution to finish. This function can be used","line":4794,"approx":null}]}]}],"minutes":14,"prev":{"n":4,"title":"讓 handler 可以睡覺","href":"04-threaded-irq.html","ready":true},"nextCh":null,"toc":[{"n":1,"title":"中斷借用 CPU 一下","href":"01-irq-entry.html"},{"n":2,"title":"從硬體號碼找到你的 handler","href":"02-genirq.html"},{"n":3,"title":"回去之前把剩下的做完","href":"03-softirq.html"},{"n":4,"title":"讓 handler 可以睡覺","href":"04-threaded-irq.html"},{"n":5,"title":"交給共用的 worker","href":"05-workqueue.html"}],"meta":{"branch":"HEAD","commit":"87b69755cfd3","sha":"87b69755cfd30f028f8f8822a7f1ea88036f7d88","dirty":[],"generated":"2026-12-25 09:47","config":{"path":"/Users/robert/Desktop/linux-tutor/builds/b1/.config","hash":"fb5e04752e0cf64f"},"files":["kernel/workqueue.c","kernel/sched/core.c","include/linux/workqueue.h","kernel/softirq.c"],"variant":"Linux 7.4（87b69755cfd3），arm64，build B1：CONFIG_PREEMPT=y、HZ=250、沒有 PREEMPT_RT；QEMU virt 加 gic-version=3","root":"/Volumes/LinuxSrc/linux"}};
+const D = {"v":1,"kind":"chapter","nav":{"prev":{"title":"Ch7 多核排程","href":"../07-multicore/index.html"},"next":{"title":"Ch9 同步","href":"../09-synchronization/index.html"},"viz":[{"title":"中斷：先應一聲，慢慢再做","href":"../../codeviz/08-interrupts/intro.html"},{"title":"一個裝置中斷的完整路徑","href":"../../codeviz/08-interrupts/overview.html"},{"title":"IRQF_ONESHOT：thread 做完之前，第二次中斷停在 GIC","href":"../../codeviz/08-interrupts/oneshot.html"}]},"lab":{"title":"改一個數字，看 workqueue 換一種行為","html":"\u003cp>module \u003ccode>apps/ch08-lab\u003c/code> 在 CPU 1 上排 4 個 work item。先猜：把 \u003ccode>cpu_intensive_thresh_us\u003c/code> 從開機值改成 10000，「percpu, busy」的總時間和 worker 數會怎麼變？\u003c/p>\u003cpre>tools/module.sh apps/ch08-lab b1\ntools/vm.sh env MODS=apps/ch08-lab/lab.ko TEST=apps/ch08-lab/run.sh tools/qemu.sh b1 -M virt,gic-version=3 -append 'console=ttyAMA0 nokaslr panic=-1 ch08=wq'\u003c/pre>\u003cp>編譯時的 \u003ccode>modpost: ... undefined!\u003c/code> 警告可以忽略，看到 \u003ccode>LD [M]  lab.ko\u003c/code> 就是成功。其他實驗把 \u003ccode>ch08=wq\u003c/code> 換成 \u003ccode>hard\u003c/code>、\u003ccode>thread\u003c/code>、\u003ccode>softirq\u003c/code>、\u003ccode>bh\u003c/code>、\u003ccode>bhwq\u003c/code>。\u003c/p>","answer":"\u003cpre>== cpu_intensive_thresh_us=1000000\nch08 wq percpu, sleeping:      workers=4 overlapped=3 total~100ms\nch08 wq percpu, busy:          workers=1 overlapped=0 total~400ms\nch08 wq unbound, busy:         workers=4 overlapped=3 total~100ms\n== cpu_intensive_thresh_us=10000\nch08 wq percpu, sleeping:      workers=4 overlapped=3 total~100ms\nch08 wq percpu, busy:          workers=4 overlapped=3 total~200ms\u003c/pre>\u003cp>開機值是 1 秒，不是預設的 10 ms：放大倍數由 timer 頻率決定（這台是 62.5 MHz，整數除法後取到下限），跟 CPU 快慢無關。門檻改小後，佔著 CPU 的 worker 跑滿門檻就退出併發管理，下一個 work item 提早開始，四個在同一顆 CPU 上分時。總時間是這次量到的值，每次跑會差一個 tick 上下。\u003c/p>"},"series":{"title":"Ch8 中斷與延遲執行","subtitle":"工作可能很重、可能會睡，該放到哪個執行脈絡？","count":5},"n":5,"title":"交給共用的 worker","predict":{"q":"同一顆 CPU 上排了 4 個 work item，每個都忙算 100 ms、不睡覺。cmwq 會同時跑幾個？","a":"預設一個接一個跑。cmwq 只在唯一在跑的 worker 睡著時才叫下一個。跑太久的 worker 會被標成 CPU intensive，這時才放下一個進來。"},"goal":"讓任何子系統把一段可能會睡的工作丟出去，不必自己建 thread。","done":"你能解釋一個 work item 在哪個 pool 跑、什麼時候多叫一個 worker，以及移除 driver 時要怎麼收尾。","question":null,"recall":"前面四回的工具：hardirq、softirq、irq thread。irq thread 能睡，但它綁在一條中斷上。檔案系統、驅動、記憶體管理到處都需要「換到 process context 晚點做」，不能每處建一個 thread。","next":null,"verify":"\u003cp>參數 \u003ccode>ch08=wq,bhwq\u003c/code>（節錄）：\u003c/p>\u003cpre>== cpu_intensive_thresh_us=1000000\nch08 wq percpu, sleeping:      workers=4 overlapped=3 total~100ms\nch08 wq percpu, busy:          workers=1 overlapped=0 total~400ms\nch08 wq unbound, busy:         workers=4 overlapped=3 total~100ms\nch08 queue_work twice: first=1 second=0\nch08 bh work: comm=swapper/0 preempt_count=0x101 hardirq=0 softirq=1 irqs_off=0 on_task_stack=0\u003c/pre>\u003cp>對照本回目標：worker 數隨「工作睡不睡」改變；重複排入回 0；BH workqueue 的函式在 softirq 脈絡。\u003c/p>\u003cp>線上觀察用 \u003ccode>cat /proc/&lt;kworker pid&gt;/stack\u003c/code> 看卡在哪個函式，\u003ccode>tools/workqueue/wq_monitor.py\u003c/code> 看各 workqueue 的統計，tracepoint \u003ccode>workqueue:workqueue_queue_work\u003c/code> 看是誰排的。\u003c/p>","verifyFig":null,"sections":[{"title":"用共用的 thread 池執行任意函式","goal":"任何子系統丟一個函式出去就好，thread 的數量由 kernel 管。","problem":"每個子系統自己建 thread，上百個 thread 大多在睡。只建一個全域 thread，又會讓一個睡很久的工作卡住全部。需要一批共用的 thread，數量隨「有沒有人卡住」增減。","lead":null,"blocks":[{"type":"p","html":"使用者只看得到兩樣東西：\u003ccode>work_struct\u003c/code>（嵌進自己的結構，跟 \u003ca href=\"../02-data-structures/index.html\">Ch2\u003c/a> 的節點一樣）和 workqueue。背後執行的是 \u003ccode>worker_pool\u003c/code>：每顆 CPU 兩個（一般與 highpri），裡面是 \u003ccode>kworker\u003c/code> thread。"},{"type":"p","html":"下面是共用的樣子：看兩個 workqueue 的工作，各自進了哪個 pool。"},{"type":"fig","fig":{"type":"tree","id":"arch","title":"workqueue 沒有自己的 thread，大家共用每顆 CPU 的 pool","alt":"兩個 workqueue 都連到 CPU0 的 pool 和 CPU1 的 pool，每個 pool 底下有自己的兩個 kworker","width":390,"height":280,"legend":"只畫綁 CPU、一般優先權的 pool。每顆 CPU 另有一個 highpri 的，unbound 和 BH 的 pool 也省略。kworker 的數量會變。","items":{"wa":{"shape":"box","x":98,"y":34,"w":150,"h":48,"label":"workqueue 甲","sub":"檔案系統的"},"wb":{"shape":"box","x":292,"y":34,"w":150,"h":48,"label":"workqueue 乙","sub":"某個 driver 的"},"p0":{"shape":"box","x":98,"y":150,"w":150,"h":48,"label":"CPU0 的 pool","sub":"待辦清單","tone":"accent"},"p1":{"shape":"box","x":292,"y":150,"w":150,"h":48,"label":"CPU1 的 pool","sub":"待辦清單","tone":"accent"},"k0":{"shape":"box","x":52,"y":246,"w":84,"h":36,"label":"kworker","tone":"ok"},"k1":{"shape":"box","x":144,"y":246,"w":84,"h":36,"label":"kworker","tone":"ok"},"k2":{"shape":"box","x":246,"y":246,"w":84,"h":36,"label":"kworker","tone":"ok"},"k3":{"shape":"box","x":338,"y":246,"w":84,"h":36,"label":"kworker","tone":"ok"}},"edges":{"a0":{"from":"wa","to":"p0"},"a1":{"from":"wa","to":"p1"},"b0":{"from":"wb","to":"p0"},"b1":{"from":"wb","to":"p1"},"e0":{"from":"p0","to":"k0"},"e1":{"from":"p0","to":"k1"},"e2":{"from":"p1","to":"k2"},"e3":{"from":"p1","to":"k3"}},"hot":["p0","p1"]}},{"type":"p","html":"多個 workqueue 的工作排進同一個 pool，由同一批 kworker 做。\u003ccode>queue_work()\u003c/code> 沒有指定 CPU，工作通常就進呼叫端那顆 CPU 的 pool。","cite":[{"file":"kernel/workqueue.c","abs":"/Volumes/LinuxSrc/linux/kernel/workqueue.c","has":"cpu = raw_smp_processor_id();","line":2475,"approx":2475}]},{"type":"p","html":"workqueue 是「這批工作的規矩」，pool 是「誰來做」。這個分離就是 cmwq（Concurrency Managed Workqueue）。常用的系統 workqueue 有 \u003ccode>system_percpu_wq\u003c/code>（\u003ccode>schedule_work()\u003c/code> 用它）、\u003ccode>system_dfl_wq\u003c/code>（不綁 CPU）、\u003ccode>system_bh_wq\u003c/code>。"},{"type":"conclude","html":"workqueue 把「工作」和「執行它的 thread」解耦：thread 按 CPU 共用，數量動態。","proof":"module 在 \u003ccode>system_percpu_wq\u003c/code> 排 4 個會睡的工作，得到 \u003ccode>workers=4\u003c/code>，而 module 沒有建任何 thread。","cite":[{"file":"kernel/workqueue.c","abs":"/Volumes/LinuxSrc/linux/kernel/workqueue.c","has":"This is the generic async execution mechanism.  Work items as are","line":18,"approx":null}]}]},{"title":"重複排同一個工作只算一次","goal":"中斷 handler 可以無腦呼叫 queue_work()，不會重複入列，也不需要自己加鎖。","problem":"事件來得比處理快。同一個 work_struct 只有一個串列節點，掛兩次會弄壞串列。呼叫端可能在任何脈絡、任何 CPU 上。","lead":null,"blocks":[{"type":"code","file":"kernel/workqueue.c","abs":"/Volumes/LinuxSrc/linux/kernel/workqueue.c","title":"bool queue_work_on(int cpu, struct workqueue_struct *wq, …)","start":2605,"end":2621,"lines":[{"n":2605,"t":"bool queue_work_on(int cpu, struct workqueue_struct *wq,","off":false},{"n":2606,"t":"           struct work_struct *work)","off":false},{"n":2607,"t":"{","off":false},{"n":2608,"t":"    bool ret = false;","off":false},{"n":2609,"t":"    unsigned long irq_flags;","off":false},{"n":2610,"t":"","off":false},{"n":2611,"t":"    local_irq_save(irq_flags);","off":false,"k":"irq","refs":[],"state":null},{"n":2612,"t":"","off":false},{"n":2613,"t":"    if (!test_and_set_bit(WORK_STRUCT_PENDING_BIT, work_data_bits(work)) &&","off":false,"k":"tas","refs":["pd-set"],"state":null},{"n":2614,"t":"        !clear_pending_if_disabled(work)) {","off":false},{"n":2615,"t":"        __queue_work(cpu, wq, work);","off":false,"k":"q","refs":["pd-q"],"state":null},{"n":2616,"t":"        ret = true;","off":false},{"n":2617,"t":"    }","off":false},{"n":2618,"t":"","off":false},{"n":2619,"t":"    local_irq_restore(irq_flags);","off":false},{"n":2620,"t":"    return ret;","off":false},{"n":2621,"t":"}","off":false}],"focus":{"irq":2611,"tas":2613,"q":2615},"note":null},{"type":"p","html":"\u003ccode>PENDING\u003c/code> bit 是這個 work 的所有權。搶到的人才能把它掛進串列；沒搶到代表它已經在排隊，直接回 \u003ccode>false\u003c/code>。關中斷是為了不讓「搶到了但還沒掛上去」的狀態被本 CPU 的中斷看到。"},{"type":"p","html":"入列時還要守一條保證：\u003cb>同一個 work item 不會同時在兩顆 CPU 上執行\u003c/b>（non-reentrancy）。這個保證有三個條件，都要成立：work 的函式沒換、沒有人把它排到別的 workqueue、它沒有被重新 \u003ccode>INIT_WORK()\u003c/code>。函式裡把自己排回同一個 workqueue 是安全的。違反任一條件，同一個結構可能同時在兩個 worker 上跑。","cite":[{"file":"Documentation/core-api/workqueue.rst","abs":"/Volumes/LinuxSrc/linux/Documentation/core-api/workqueue.rst","has":"Workqueue guarantees that a work item cannot be re-entrant if the following","line":775,"approx":null}]},{"type":"code","file":"kernel/workqueue.c","abs":"/Volumes/LinuxSrc/linux/kernel/workqueue.c","title":"__queue_work() 選 pool（節錄）","start":2421,"end":2574,"lines":[{"n":2490,"t":"    last_pool = get_work_pool(work);","off":false,"k":"last","refs":[],"state":null},{"n":2491,"t":"    if (last_pool && last_pool != pool && !(wq->flags & __WQ_ORDERED)) {","off":false},{"n":2492,"t":"        struct worker *worker;","off":false},{"n":2493,"t":"","off":false},{"n":2494,"t":"        raw_spin_lock(&last_pool->lock);","off":false},{"n":2495,"t":"","off":false},{"n":2496,"t":"        worker = find_worker_executing_work(last_pool, work);","off":false,"k":"find","refs":["pd-run"],"state":null},{"n":2497,"t":"","off":false},{"n":2498,"t":"        if (worker && worker->current_pwq->wq == wq) {","off":false},{"n":2499,"t":"            pwq = worker->current_pwq;","off":false},{"n":2500,"t":"            pool = pwq->pool;","off":false,"k":"use","refs":[],"state":null},{"n":2501,"t":"            WARN_ON_ONCE(pool != last_pool);","off":false},{"n":2502,"t":"        } else {","off":false},{"n":2503,"t":"            /* meh... not running there, queue here */","off":false},{"n":2504,"t":"            raw_spin_unlock(&last_pool->lock);","off":false},{"n":2505,"t":"            raw_spin_lock(&pool->lock);","off":false}],"focus":{"last":2490,"find":2496,"use":2500},"note":null},{"type":"fig","fig":{"type":"flow","id":"pd","title":"PENDING 的生命週期","nodes":[{"id":"pd-set","label":"設 PENDING","sub":"失敗就是已在排隊","kind":"code","col":1,"row":1},{"id":"pd-q","label":"掛到 pool 清單","sub":"等 worker","kind":"mem","col":1,"row":2},{"id":"pd-run","label":"開始執行前清掉","sub":"之後可以再排","kind":"code","col":1,"row":3}],"edges":[{"from":"pd-set","to":"pd-q","kind":"pass"},{"from":"pd-q","to":"pd-run","kind":"pass"}]}},{"type":"p","html":"\u003ccode>process_one_work()\u003c/code> 在\u003cb>呼叫函式之前\u003c/b>清 PENDING。所以函式執行中又有事件，\u003ccode>queue_work()\u003c/code> 會成功，跑完再跑一次。跟 irq thread 的 \u003ccode>RUNTHREAD\u003c/code> 一樣：呼叫次數會合併，函式要把手上累積的事全做完。這時如果新的排入點在別顆 CPU，上面那段會把它送回正在執行的那個 pool。"},{"type":"code","file":"kernel/workqueue.c","abs":"/Volumes/LinuxSrc/linux/kernel/workqueue.c","title":"process_one_work()：清 PENDING 到呼叫（節錄）","start":3400,"end":3570,"lines":[{"n":3472,"t":"    set_work_pool_and_clear_pending(work, pool->id, pool_offq_flags(pool));","off":false,"k":"clr","refs":[],"state":null},{"n":3473,"t":"","off":false},{"n":3474,"t":"    pwq->nr_started++;","off":false},{"n":3475,"t":"    pwq->stats[PWQ_STAT_STARTED]++;","off":false},{"n":3476,"t":"","off":false},{"n":3477,"t":"    rcu_read_lock();","off":false},{"n":3478,"t":"    raw_spin_unlock_irq(&pool->lock);","off":false,"k":"un","refs":[],"state":null},{"n":3479,"t":"    if (wake_task)","off":false},{"n":3480,"t":"        wake_up_process(wake_task);","off":false},{"n":3481,"t":"    rcu_read_unlock();","off":false},{"n":3482,"t":"","off":false},{"n":3483,"t":"    rcu_start_depth = rcu_preempt_depth();","off":false},{"n":3484,"t":"    lockdep_start_depth = lockdep_depth(current);","off":false},{"n":3485,"t":"    /* see drain_dead_softirq_workfn() */","off":false},{"n":3486,"t":"    if (!bh_draining)","off":false},{"gap":2},{"n":3489,"t":"    /*","off":false},{"gap":15},{"n":3505,"t":"     *","off":false},{"n":3506,"t":"     * AFAICT there is no possible deadlock scenario between the","off":false},{"n":3507,"t":"     * flush_work() and complete() primitives (except for single-threaded","off":false},{"n":3508,"t":"     * workqueues), so hiding them isn't a problem.","off":false},{"n":3509,"t":"     */","off":false},{"n":3510,"t":"    lockdep_invariant_state(true);","off":false},{"n":3511,"t":"    trace_workqueue_execute_start(work);","off":false},{"n":3512,"t":"    worker->current_func(work);","off":false,"k":"call","refs":[],"state":null}],"focus":{"clr":3472,"un":3478,"call":3512},"note":null},{"type":"p","html":"函式呼叫之後 kernel 不再碰 \u003ccode>work\u003c/code>，所以\u003cb>函式裡可以直接 \u003ccode>kfree\u003c/code> 包住它的結構\u003c/b>。反過來，只要它還可能在排隊或執行，你就不能釋放。"},{"type":"conclude","html":"\u003ccode>PENDING\u003c/code> bit 讓重複排入變成無害的 no-op；執行前清掉，事件不遺失。","proof":"\u003ccode>ch08 queue_work twice: first=1 second=0\u003c/code>。","cite":[{"file":"kernel/workqueue.c","abs":"/Volumes/LinuxSrc/linux/kernel/workqueue.c","has":"If @work was previously on a different pool, it might still be","line":2482,"approx":null}]}]},{"title":"只在沒人在跑的時候多叫一個","goal":"一顆 CPU 上盡量只有一個 worker 在忙，但有人睡著時工作不會停住。","problem":"worker 太多，同一顆 CPU 上互相搶、cache 互踩。太少，一個 worker 去等磁碟，後面全卡住。pool 需要知道 worker「現在是在跑還是睡了」，這件事只有排程器知道。","lead":null,"blocks":[{"type":"p","html":"所以排程器直接掛鉤。任何 worker 進 \u003ccode>schedule()\u003c/code> 前會通知 workqueue："},{"type":"code","file":"kernel/sched/core.c","abs":"/Volumes/LinuxSrc/linux/kernel/sched/core.c","title":"sched_submit_work()（節錄）","start":7459,"end":7494,"lines":[{"n":7470,"t":"    task_flags = tsk->flags;","off":false},{"n":7471,"t":"    /*","off":false},{"n":7472,"t":"     * If a worker goes to sleep, notify and ask workqueue whether it","off":false},{"n":7473,"t":"     * wants to wake up a task to maintain concurrency.","off":false},{"n":7474,"t":"     */","off":false},{"n":7475,"t":"    if (task_flags & PF_WQ_WORKER)","off":false},{"n":7476,"t":"        wq_worker_sleeping(tsk);","off":false,"k":"wq","refs":[],"state":null},{"n":7477,"t":"    else if (task_flags & PF_IO_WORKER)","off":false},{"n":7478,"t":"        io_wq_worker_sleeping(tsk);","off":false}],"focus":{"wq":7476},"note":null},{"type":"code","file":"kernel/workqueue.c","abs":"/Volumes/LinuxSrc/linux/kernel/workqueue.c","title":"wq_worker_sleeping() 結尾（節錄）","start":1522,"end":1559,"lines":[{"n":1554,"t":"    pool->nr_running--;","off":false,"k":"dec","refs":["cm-cnt"],"state":null},{"n":1555,"t":"    if (kick_pool(pool))","off":false,"k":"kick","refs":["cm-k2"],"state":null},{"n":1556,"t":"        worker->current_pwq->stats[PWQ_STAT_CM_WAKEUP]++;","off":false},{"n":1557,"t":"","off":false},{"n":1558,"t":"    raw_spin_unlock_irq(&pool->lock);","off":false}],"focus":{"dec":1554,"kick":1555},"note":null},{"type":"p","html":"\u003ccode>kick_pool()\u003c/code> 只在一個條件下叫醒 idle worker：清單非空，而且沒有任何人在跑。"},{"type":"code","file":"kernel/workqueue.c","abs":"/Volumes/LinuxSrc/linux/kernel/workqueue.c","title":"static bool need_more_worker(struct worker_pool *pool)","start":990,"end":993,"lines":[{"n":990,"t":"static bool need_more_worker(struct worker_pool *pool)","off":false},{"n":991,"t":"{","off":false},{"n":992,"t":"    return !list_empty(&pool->worklist) && !pool->nr_running;","off":false,"k":"c","refs":[],"state":null},{"n":993,"t":"}","off":false}],"focus":{"c":992},"note":null},{"type":"p","html":"把這幾行連起來看一次。盯著「在跑的」那個數字：它變成 0 而且清單還有東西時，才會多叫一個人。"},{"type":"fig","fig":{"type":"anim","id":"cm","title":"在跑的人睡著，才叫下一個；人太多，先做完的去休息","alt":"清單有甲乙丙。K1 跑甲，計數 1；K1 等磁碟睡著，計數 0，叫醒 K2 跑乙；K1 醒來後計數 2，K1 做完甲就回去閒著；K2 做完乙接著拿丙","width":390,"height":250,"legend":"情境是舉例，兩個 worker 在同一顆 CPU 上，省略等 CPU 的時間。K2 開工前會先補一個備用的 worker，這裡沒畫。五行程式碼分屬四個函式。","code":{"cite":"kernel/workqueue.c","lines":["return !list_empty(&pool->worklist) && !pool->nr_running;","pool->nr_running--;","if (kick_pool(pool))","worker->pool->nr_running++;","return !list_empty(&pool->worklist) && (pool->nr_running \u003c= 1);"],"abs":"/Volumes/LinuxSrc/linux/kernel/workqueue.c"},"items":{"lf":{"shape":"box","x":104,"y":62,"w":184,"h":60},"ln":{"shape":"text","x":104,"y":18,"label":"CPU1 的待辦清單","size":14},"a":{"shape":"box","x":48,"y":62,"w":48,"h":36,"label":"甲","tone":"warn"},"b":{"shape":"box","x":104,"y":62,"w":48,"h":36,"label":"乙","tone":"warn"},"c":{"shape":"box","x":160,"y":62,"w":48,"h":36,"label":"丙","tone":"warn"},"cnt":{"shape":"box","x":298,"y":62,"w":150,"h":60,"label":"在跑的：0","sub":"nr_running","tone":"accent"},"k1":{"shape":"box","x":104,"y":150,"w":150,"h":48,"label":"K1","sub":"剛被叫醒","tone":"plain"},"k2":{"shape":"box","x":298,"y":150,"w":150,"h":48,"label":"K2","sub":"閒著","tone":"mute"}},"edges":{},"steps":[{"say":"清單有甲、乙、丙三個工作。K1 剛被叫醒，還沒開始做，所以在跑的是 0。","hot":["lf"]},{"say":"K1 拿走甲開始跑，計數變 1。清單還有乙和丙，但已經有人在跑，不再叫人。","line":0,"set":{"a":{"x":104,"y":206},"cnt":{"label":"在跑的：1"},"k1":{"sub":"跑甲","tone":"ok"}},"hot":["k1","cnt"]},{"say":"甲要等磁碟，K1 睡著。睡之前排程器先通知 pool，計數變 0。","line":1,"set":{"cnt":{"label":"在跑的：0"},"k1":{"sub":"睡著，等磁碟","tone":"mute"}},"hot":["k1","cnt"]},{"say":"清單還有東西，又沒有人在跑，所以叫醒 K2。","line":2,"set":{"k2":{"sub":"剛被叫醒","tone":"plain"}},"hot":["k2"]},{"say":"K2 拿走乙，計數變 1。K1 還在等磁碟，但 CPU 沒有閒著。","set":{"b":{"x":298,"y":206},"cnt":{"label":"在跑的：1"},"k2":{"sub":"跑乙","tone":"ok"}},"hot":["k2","cnt"]},{"say":"磁碟好了，K1 醒來接著跑甲，計數變 2。暫時多一個人，兩個輪流用這顆 CPU。","line":3,"set":{"cnt":{"label":"在跑的：2"},"k1":{"sub":"跑甲","tone":"ok"}},"hot":["k1","cnt"]},{"say":"K1 做完甲。清單還有丙，但在跑的有 2 個，條件不成立，所以 K1 不拿丙。","line":4,"hide":["a"],"set":{"k1":{"sub":"做完了，不拿"}},"hot":["k1","cnt"]},{"say":"K1 回去閒著，計數變 1。接著 K2 做完乙，在跑的只有自己 1 個，條件成立，所以拿丙。","line":4,"hide":["b"],"set":{"cnt":{"label":"在跑的：1"},"k1":{"sub":"閒著","tone":"mute"},"c":{"x":298,"y":206},"k2":{"sub":"跑丙"}},"hot":["k2","c","cnt"]}]}},{"type":"p","html":"睡著減 1 在 \u003ccode>wq_worker_sleeping()\u003c/code>，醒來加 1 在 \u003ccode>wq_worker_running()\u003c/code>，做完一個要不要再拿由 \u003ccode>keep_working()\u003c/code> 決定。","cite":[{"file":"kernel/workqueue.c","abs":"/Volumes/LinuxSrc/linux/kernel/workqueue.c","has":"worker->pool->nr_running++;","line":1503,"approx":null},{"file":"kernel/workqueue.c","abs":"/Volumes/LinuxSrc/linux/kernel/workqueue.c","has":"return !list_empty(&pool->worklist) && (pool->nr_running \u003c= 1);","line":1004,"approx":null}]},{"type":"p","html":"反面：停在第 2 步不動。worker 一直忙算、不睡，\u003ccode>nr_running\u003c/code> 一直是 1，後面的工作就排隊。為了不讓一個 hog 卡住整個 pool，scheduler tick 會檢查："},{"type":"code","file":"kernel/workqueue.c","abs":"/Volumes/LinuxSrc/linux/kernel/workqueue.c","title":"wq_worker_tick()：CPU_INTENSIVE 自動偵測（節錄）","start":1568,"end":1619,"lines":[{"n":1599,"t":"    if ((worker->flags & WORKER_NOT_RUNNING) || READ_ONCE(worker->sleeping) ||","off":false},{"n":1600,"t":"        READ_ONCE(worker->task->se.sum_exec_runtime) - worker->current_at \u003c","off":false},{"n":1601,"t":"        wq_cpu_intensive_thresh_us * NSEC_PER_USEC)","off":false,"k":"th","refs":[],"state":null},{"n":1602,"t":"        return;","off":false},{"n":1603,"t":"","off":false},{"n":1604,"t":"    raw_spin_lock(&pool->lock);","off":false},{"n":1605,"t":"","off":false},{"n":1606,"t":"    worker_set_flags(worker, WORKER_CPU_INTENSIVE);","off":false,"k":"set","refs":[],"state":null},{"n":1607,"t":"    wq_cpu_intensive_report(worker->current_func);","off":false},{"n":1608,"t":"    pwq->stats[PWQ_STAT_CPU_INTENSIVE]++;","off":false},{"n":1609,"t":"","off":false},{"n":1610,"t":"    if (kick_pool(pool))","off":false,"k":"kick","refs":[],"state":null}],"focus":{"th":1601,"set":1606,"kick":1610},"note":null},{"type":"p","html":"超過門檻的 worker 被標成 \u003ccode>CPU_INTENSIVE\u003c/code>，從併發計數拿掉，下一個工作就能開始。門檻預設 10 ms，開機時可能放大，最多 1 秒。放大倍數看的是 \u003ccode>loops_per_jiffy\u003c/code>，arm64 上它等於 timer 頻率除以 \u003ccode>HZ\u003c/code>，\u003cb>跟 CPU 快慢無關\u003c/b>。這台虛擬機的 timer 是 62.5 MHz，\u003ccode>lpj=250000\u003c/code>，整數除法 \u003ccode>250000 / 500000\u003c/code> 得 0，再取下限 1，於是放大到 1000000 µs。","cite":[{"file":"arch/arm64/kernel/time.c","abs":"/Volumes/LinuxSrc/linux/arch/arm64/kernel/time.c","has":"lpj_fine = arch_timer_rate / HZ;","line":69,"approx":null},{"file":"kernel/workqueue.c","abs":"/Volumes/LinuxSrc/linux/kernel/workqueue.c","has":"bogo = max_t(unsigned long, loops_per_jiffy / 500000 * HZ, 1);","line":8529,"approx":null}]},{"type":"fig","fig":{"type":"table","id":"m","title":"4 個工作排在 CPU 1，各 100 ms（B1 實測）","cols":["做什麼","門檻 1 s","門檻 10 ms"],"rows":[{"cells":["per-CPU，睡覺","4 個 worker，約 100 ms","4 個 worker，約 100 ms"]},{"cells":["per-CPU，忙算","\u003cb>1 個 worker，約 400 ms\u003c/b>","4 個 worker，約 200 ms"]},{"cells":["unbound，忙算","4 個 worker，約 100 ms","4 個 worker，約 100 ms"]}],"caption":"忙算用「看時鐘轉 100 ms」實作，所以分時的 worker 會同時到期。總時間不代表做完的運算量。"}},{"type":"p","html":"讀法：睡覺的工作靠併發管理並行。忙算的工作在同一顆 CPU 上被串起來，除非超過門檻。unbound 的 pool 不做併發管理（它的 worker 不計入 \u003ccode>nr_running\u003c/code>），交給排程器分散到各 CPU。"},{"type":"p","html":"\u003cb>寫 work 函式的規則\u003c/b>：長時間忙算的放 unbound 的 workqueue。不要假設同一個 per-CPU workqueue 上的兩個工作「一定不會重疊」——一個睡著或跑太久，下一個就開始了。需要互斥就用鎖。"},{"type":"aside","kind":"deep","html":"\u003cp>記憶體回收路徑上的 workqueue 要加 \u003ccode>WQ_MEM_RECLAIM\u003c/code>。建 worker 本身要配置記憶體；記憶體吃緊時可能建不出來，而能釋放記憶體的工作正排在後面。有這個旗標的 workqueue 多養一個 \u003ccode>rescuer\u003c/code> thread。\u003ccode>maybe_create_worker()\u003c/code> 超過時限還建不出 worker，timer 就向它求救（\u003ccode>send_mayday()\u003c/code>）。\u003c/p>","limit":null,"title":null},{"type":"conclude","html":"\u003cb>手法：讓排程器回報睡與醒\u003c/b>，pool 就能用一個計數器把併發壓在剛好夠用。","proof":"忙算的 4 個工作：\u003ccode>workers=1 … total~400ms\u003c/code>；門檻改 10000 後 \u003ccode>workers=4 … total~200ms\u003c/code>。","cite":[{"file":"Documentation/core-api/workqueue.rst","abs":"/Volumes/LinuxSrc/linux/Documentation/core-api/workqueue.rst","has":"whenever an active worker wakes up or sleeps and keeps track of the","line":125,"approx":null}]}]},{"title":"需要快又不需要睡的改用 BH","goal":"舊的 tasklet 使用者有一個沿用 workqueue API 的替代品。","problem":"kworker 要經過排程器，延遲比 softirq 高。但 tasklet 的 API 有生命週期的缺陷，不想再用。","lead":null,"blocks":[{"type":"p","html":"\u003ccode>WQ_BH\u003c/code> 的 workqueue 不用 thread，work 函式在排入那顆 CPU 的 softirq 脈絡執行："},{"type":"code","file":"include/linux/workqueue.h","abs":"/Volumes/LinuxSrc/linux/include/linux/workqueue.h","title":"wq_flags（節錄）","start":371,"end":416,"lines":[{"n":372,"t":"    WQ_BH            = 1 \u003c\u003c 0, /* execute in bottom half (softirq) context */","off":false,"k":"bh","refs":[],"state":null},{"n":373,"t":"    WQ_UNBOUND        = 1 \u003c\u003c 1, /* not bound to any cpu */","off":false}],"focus":{"bh":372},"note":null},{"type":"p","html":"它掛在既有的 TASKLET 和 HI 向量上：第 3 回向量表裡的 \u003ccode>tasklet_action()\u003c/code>，第一行就是 \u003ccode>workqueue_softirq_action(false)\u003c/code>。預算和 \u003ccode>handle_softirqs()\u003c/code> 同款：最多 10 次或 2 ms。"},{"type":"code","file":"kernel/softirq.c","abs":"/Volumes/LinuxSrc/linux/kernel/softirq.c","title":"static __latent_entropy void tasklet_action(void)","start":1020,"end":1024,"lines":[{"n":1020,"t":"static __latent_entropy void tasklet_action(void)","off":false},{"n":1021,"t":"{","off":false},{"n":1022,"t":"    workqueue_softirq_action(false);","off":false,"k":"bh","refs":[],"state":null},{"n":1023,"t":"    tasklet_action_common(this_cpu_ptr(&tasklet_vec), TASKLET_SOFTIRQ);","off":false},{"n":1024,"t":"}","off":false}],"focus":{"bh":1022},"note":null},{"type":"p","html":"實測從硬中斷排一個 \u003ccode>system_bh_wq\u003c/code> 的工作："},{"type":"p","html":"\u003ccode>ch08 bh work: comm=swapper/0 preempt_count=0x101 hardirq=0 softirq=1 irqs_off=0 on_task_stack=0\u003c/code>"},{"type":"p","html":"跟 tasklet 一樣的脈絡。\u003cb>看到 work 函式不代表可以睡\u003c/b>：要查它排在哪個 workqueue。"},{"type":"conclude","html":"\u003ccode>WQ_BH\u003c/code> 給你 workqueue 的 API 和 softirq 的脈絡，不能睡。","proof":"\u003ccode>softirq=1 comm=swapper/0\u003c/code>。","cite":[{"file":"Documentation/core-api/workqueue.rst","abs":"/Volumes/LinuxSrc/linux/Documentation/core-api/workqueue.rst","has":"BH work items cannot sleep. All other features such as delayed queueing,","line":183,"approx":null}]}]},{"title":"收尾時保證沒有人還在用","goal":"driver 移除時，所有延後的工作都不會再碰到已經釋放的記憶體。","problem":"延遲執行的另一面是：你返回了，事情還沒發生。中斷、thread、softirq、work 都可能在 \u003ccode>kfree\u003c/code> 之後才跑，結果是偶發的 use-after-free。","lead":null,"blocks":[{"type":"p","html":"每種機制有自己的「取消並等完」。\u003ccode>cancel_work_sync()\u003c/code> 取消排隊中的、等執行中的結束："},{"type":"code","file":"kernel/workqueue.c","abs":"/Volumes/LinuxSrc/linux/kernel/workqueue.c","title":"bool cancel_work_sync(struct work_struct *work)","start":4808,"end":4811,"lines":[{"n":4808,"t":"bool cancel_work_sync(struct work_struct *work)","off":false},{"n":4809,"t":"{","off":false},{"n":4810,"t":"    return __cancel_work_sync(work, 0);","off":false,"k":"c","refs":["td-work"],"state":null},{"n":4811,"t":"}","off":false}],"focus":{"c":4810},"note":null},{"type":"p","html":"順序要從\u003cb>事件來源往下游\u003c/b>拆。先停源頭，下游才不會在你等完之後又被排入："},{"type":"fig","fig":{"type":"table","id":"td","title":"拆除順序","cols":["順序","呼叫","保證"],"rows":[{"cells":["1","在裝置暫存器關掉中斷","不再產生新事件"]},{"id":"td-irq","cells":["2","\u003ccode>free_irq()\u003c/code>（用 devm 註冊的要 \u003ccode>devm_free_irq()\u003c/code>）","handler 和 irq thread 都跑完"]},{"cells":["3","\u003ccode>timer_shutdown_sync()\u003c/code>","timer 不會再啟動"]},{"id":"td-work","cells":["4","\u003ccode>cancel_work_sync()\u003c/code> 或 \u003ccode>disable_work_sync()\u003c/code>","work 不在排隊也不在執行；disable 版本連之後的排入也擋掉"]},{"cells":["4","delayed_work 用 \u003ccode>cancel_delayed_work_sync()\u003c/code> 或 \u003ccode>disable_delayed_work_sync()\u003c/code>","timer 和 work 都停；對它用 \u003ccode>cancel_work_sync()\u003c/code> 是錯的"]},{"cells":["5","\u003ccode>destroy_workqueue()\u003c/code>、\u003ccode>kfree()\u003c/code>","可以安全釋放"]}]}},{"type":"p","html":"\u003cb>\u003ccode>devm_request_irq()\u003c/code> 的陷阱\u003c/b>：它在 \u003ccode>remove()\u003c/code> \u003cb>返回之後\u003c/b>才 \u003ccode>free_irq()\u003c/code>。如果 \u003ccode>remove()\u003c/code> 裡先 \u003ccode>cancel_work_sync()\u003c/code> 再釋放資料，中間這段時間中斷仍可能進來、再排一次 work，或直接讀到已釋放的記憶體。先在裝置上關掉中斷來源；做不到或線是共用的，就在 \u003ccode>remove()\u003c/code> 開頭 \u003ccode>devm_free_irq()\u003c/code>。","cite":[{"file":"drivers/base/dd.c","abs":"/Volumes/LinuxSrc/linux/drivers/base/dd.c","has":"device_unbind_cleanup(dev);","line":747,"approx":747},{"file":"kernel/irq/devres.c","abs":"/Volumes/LinuxSrc/linux/kernel/irq/devres.c","has":"Interrupts requested with this function will be automatically freed on","line":88,"approx":88}]},{"type":"p","html":"下圖比較兩種寫法，「拆除」那一列是 driver 移除時依序做的事。看「handler 還可能跑」的時間，有沒有超過「釋放資料」："},{"type":"fig","fig":{"type":"timeline","id":"devm","title":"中斷要在釋放資料之前停，不是之後","alt":"上組交給 devm 自動收：先取消 work、釋放資料，remove 返回後才 free_irq，中間 handler 可能讀到已釋放的資料。下組先 devm_free_irq，之後 handler 不會再跑","width":390,"height":316,"legend":"不按比例。假設資料是 remove() 自己 kfree 的，裝置端也沒有先關中斷。本章沒有重現這個錯誤。","items":{"g1":{"shape":"text","x":8,"y":16,"label":"交給 devm 自動收","size":15,"anchor":"start"},"r1":{"shape":"text","x":236,"y":40,"label":"remove() 返回","size":13},"v1":{"shape":"vline","x":236,"y":72,"h":44},"d1":{"shape":"text","x":8,"y":70,"label":"拆除","size":13,"anchor":"start"},"h1":{"shape":"text","x":8,"y":112,"label":"handler","size":13,"anchor":"start"},"c1":{"shape":"bar","x":62,"y":70,"w":80,"h":28,"label":"取消 work","tone":"plain"},"f1":{"shape":"bar","x":146,"y":70,"w":80,"h":28,"label":"釋放資料","tone":"plain"},"q1":{"shape":"bar","x":246,"y":70,"w":76,"h":28,"label":"free_irq","tone":"accent"},"m1":{"shape":"bar","x":62,"y":112,"w":164,"h":28,"label":"還可能跑","tone":"warn"},"bad":{"shape":"bar","x":226,"y":112,"w":96,"h":28,"label":"危險","tone":"red"},"n1":{"shape":"bar","x":322,"y":112,"w":62,"h":28,"label":"不會了","tone":"ok"},"badt":{"shape":"text","x":274,"y":156,"label":"可能讀到已釋放的資料","size":13},"g2":{"shape":"text","x":8,"y":192,"label":"remove() 開頭先停中斷","size":15,"anchor":"start"},"r2":{"shape":"text","x":340,"y":216,"label":"remove() 返回","size":13},"v2":{"shape":"vline","x":340,"y":248,"h":44},"d2":{"shape":"text","x":8,"y":246,"label":"拆除","size":13,"anchor":"start"},"h2":{"shape":"text","x":8,"y":288,"label":"handler","size":13,"anchor":"start"},"q2":{"shape":"bar","x":62,"y":246,"w":104,"h":28,"label":"devm_free_irq","tone":"accent"},"c2":{"shape":"bar","x":170,"y":246,"w":78,"h":28,"label":"取消 work","tone":"plain"},"f2":{"shape":"bar","x":252,"y":246,"w":78,"h":28,"label":"釋放資料","tone":"plain"},"m2":{"shape":"bar","x":62,"y":288,"w":104,"h":28,"label":"還可能跑","tone":"warn"},"n2":{"shape":"bar","x":166,"y":288,"w":218,"h":28,"label":"不會了","tone":"ok"}},"edges":{},"hot":["bad"]}},{"type":"p","html":"紅色那段除了 handler 自己讀資料，還可能再排一次 work，那個 work 也會碰到已釋放的資料。\u003ccode>devm_free_irq()\u003c/code> 做的是同一個 \u003ccode>free_irq()\u003c/code>，只是提早做，並把它從 devm 的清單拿掉，之後不會再釋放第二次。","cite":[{"file":"kernel/irq/devres.c","abs":"/Volumes/LinuxSrc/linux/kernel/irq/devres.c","has":"WARN_ON(devres_release(dev, devm_irq_release, devm_irq_match,","line":191,"approx":null}]},{"type":"p","html":"\u003ccode>_sync\u003c/code> 的函式會睡著等，不能在 atomic 脈絡呼叫。也不要在持有「work 函式也會拿的鎖」時呼叫，否則兩邊互等。"},{"type":"p","html":"最後是選擇表。從上往下問，第一個合適的就用："},{"type":"fig","fig":{"type":"table","id":"sel","title":"工作該放哪裡","cols":["需求","用什麼"],"rows":[{"cells":["幾微秒、只清硬體狀態","hard handler 直接做"]},{"cells":["裝置中斷的主要處理，可能要睡","\u003ccode>request_threaded_irq()\u003c/code>"]},{"cells":["偶爾需要 process context","\u003ccode>schedule_work()\u003c/code> 或自己的 workqueue"]},{"cells":["不能睡但要很快、量不大","\u003ccode>WQ_BH\u003c/code> workqueue"]},{"cells":["網路收包、區塊完成","用子系統給的機制（NAPI、blk-mq），它們底下是 softirq"]},{"cells":["要自己控制排程政策、長期執行","\u003ccode>kthread_worker\u003c/code> 或自己的 kthread"]}]}},{"type":"conclude","html":"延後執行的每一條路都有對應的同步取消；拆除時由源頭往下游停。","proof":"未確認：本章沒有重現拆除順序錯誤。用 \u003ccode>B2\u003c/code>（KASAN）寫一個先 \u003ccode>kfree\u003c/code> 後取消的 module 可以看到報告。","cite":[{"file":"kernel/workqueue.c","abs":"/Volumes/LinuxSrc/linux/kernel/workqueue.c","has":"Cancel @work and wait for its execution to finish. This function can be used","line":4794,"approx":null}]}]}],"minutes":16,"prev":{"n":4,"title":"讓 handler 可以睡覺","href":"04-threaded-irq.html","ready":true},"nextCh":null,"toc":[{"n":1,"title":"中斷借用 CPU 一下","href":"01-irq-entry.html"},{"n":2,"title":"從硬體號碼找到你的 handler","href":"02-genirq.html"},{"n":3,"title":"回去之前把剩下的做完","href":"03-softirq.html"},{"n":4,"title":"讓 handler 可以睡覺","href":"04-threaded-irq.html"},{"n":5,"title":"交給共用的 worker","href":"05-workqueue.html"}],"meta":{"branch":"HEAD","commit":"87b69755cfd3","sha":"87b69755cfd30f028f8f8822a7f1ea88036f7d88","dirty":[],"generated":"2026-12-25 14:00","config":{"path":"/Users/robert/Desktop/linux-tutor/builds/b1/.config","hash":"fb5e04752e0cf64f"},"files":["kernel/workqueue.c","kernel/sched/core.c","include/linux/workqueue.h","kernel/softirq.c"],"variant":"Linux 7.4（87b69755cfd3），arm64，build B1：CONFIG_PREEMPT=y、HZ=250、沒有 PREEMPT_RT；QEMU virt 加 gic-version=3","root":"/Volumes/LinuxSrc/linux"}};
 /*__END__*/
 (function () {
 'use strict';
@@ -340,7 +1487,10 @@ function drawMemory(f, host, stateName) {
 }
 
 function drawFlow(f, host, ctx) {
-  const nodes = f.nodes, cols = Math.max(...nodes.map(n => n.col)) + 1, rows = Math.max(...nodes.map(n => n.row)) + 1;
+  // 有些圖的 col/row 從 1 開始：減掉最小值，左邊和上面才不會空一格
+  const c0 = Math.min(...f.nodes.map(n => n.col)), r0 = Math.min(...f.nodes.map(n => n.row));
+  const nodes = f.nodes.map(n => ({ ...n, col: n.col - c0, row: n.row - r0 }));
+  const cols = Math.max(...nodes.map(n => n.col + (n.span || 1))), rows = Math.max(...nodes.map(n => n.row)) + 1;
   const W = 820, padX = 12, nw = Math.min(f.nodeW || 168, (W - padX * 2) / cols - 22), nh = f.nodeH || 54, rowH = nh + (f.gapY || 46);
   const colW = (W - padX * 2) / cols, H = rows * rowH - (f.gapY || 46) + 24;
   // a node is as wide as its label needs (up to its column span), centred in its cell
@@ -438,7 +1588,7 @@ const FIGS = {}; // id -> {f, host, sel}
 function figure(f, ctx) {
   const box = document.createElement('figure'); box.className = 'fig'; box.id = 'fig-' + f.id; box.dataset.ref = f.id;
   const states = f.type === 'memory' && f.states && f.states.length > 1 ? f.states : null;
-  box.innerHTML = `<div class="ft">${f.title ? `<span class="t">${esc(f.title)}</span>` : ''}${states ? `<div class="tabs">${states.map((s, i) => `<button type="button" data-st="${esc(s.name)}" class="${i ? '' : 'on'}">${esc(s.name)}</button>`).join('')}</div>` : ''}${f.hint !== false && (states || f.type === 'flow' || f.type === 'memory') ? '<span class="fx-hint">滑過程式碼或虛線字，圖上會亮</span>' : ''}</div><div class="body"></div>${f.type === 'memory' ? '<p class="stnote"></p>' : ''}${f.caption ? `<figcaption>${f.caption}</figcaption>` : ''}`;
+  box.innerHTML = `<div class="ft">${f.title ? `<span class="t">${esc(f.title)}</span>` : ''}${['flow', 'memory', 'queue'].includes(f.type) ? '<span class="fx-swipe">可左右滑動</span>' : ''}${states ? `<div class="tabs">${states.map((s, i) => `<button type="button" data-st="${esc(s.name)}" class="${i ? '' : 'on'}">${esc(s.name)}</button>`).join('')}</div>` : ''}${f.hint !== false && (states || f.type === 'flow' || f.type === 'memory') ? '<span class="fx-hint">滑過程式碼或虛線字，圖上會亮</span>' : ''}</div><div class="body"></div>${f.type === 'memory' ? '<p class="stnote"></p>' : ''}${f.caption ? `<figcaption>${f.caption}</figcaption>` : ''}`;
   const host = $('.body', box);
   const rec = FIGS[f.id] = { f, host, box, sel: states ? states[0].name : null };
   rec.show = name => {

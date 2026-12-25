@@ -47,6 +47,7 @@ repo：`/Users/robert/Desktop/linux-tutor`。原始碼：`/Volumes/LinuxSrc/linu
 - IRQ stack 切換：Ch8 第 1 回 `stk`；`preempt_count` 分欄（看現在是哪種脈絡）：Ch8 第 1 回 `pc`。
 - 先清空待辦再開中斷：Ch8 第 3 回 `take`；softirq 等鎖的死鎖：Ch8 第 3 回 `dead`（Ch9 引用）；旗標只有一格、多次合併成一次：Ch8 第 4 回 `merge`。
 - store buffer（兩邊都讀到舊值）：Ch9 第 2 回 `sb`；lockdep 的鎖順序成環：Ch9 第 5 回 `ring`（Ch17、Ch26 引用）；RT 的鎖等級：Ch9 第 6 回 `nest`。同一顆 CPU 等自己手上的鎖只畫在 Ch8 第 3 回 `dead`。
+- RCU：釋出指標的順序 Ch10 第 1 回 `pub`；葉節點往上回報 Ch10 第 3 回 `up`；被搶走的讀者 Ch10 第 4 回 `blk`；SRCU 兩組計數 Ch10 第 5 回 `flip`；per-CPU 位址換算 Ch10 第 6 回 `pa`。
 
 ## 規劃者（只讀不改專案檔案）
 1. 讀完整章：`series.json`、每一個 `chNN-*.js`、`progress.md`，並看 `codeviz/<章>/` 有哪些逐步頁（不要做一樣的東西）。
