@@ -5,6 +5,6 @@ vm=${LT_VM:-linux-tutor}
 IMG=$HOME/LinuxStudy/linux-src.sparseimage
 [ -d /Volumes/LinuxSrc/linux ] || hdiutil attach "$IMG" >/dev/null || exit 1
 [ "${1:-}" != --mount ] || exit 0
-limactl list -q | grep -qx "$vm" || { echo "沒有 VM $vm。先跑 tools/vm-create.sh，再跑 tools/build.sh b1、b2、b3。" >&2; exit 1; }
+limactl list -q | grep -qx "$vm" || { echo "沒有 VM ${vm}。先跑 tools/vm-create.sh，再跑 tools/build.sh b1、b2、b3。" >&2; exit 1; }
 [ "$(limactl list "$vm" --format '{{.Status}}')" = Running ] || limactl start "$vm" >/dev/null 2>&1 || exit 1
 [ $# -eq 0 ] || exec limactl shell --workdir "$(cd "$(dirname "$0")/.." && pwd -P)" "$vm" "$@"
