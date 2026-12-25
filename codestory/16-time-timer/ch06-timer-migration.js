@@ -22,16 +22,51 @@ P.chapter({ series, n: 6 })
 .section('用一棵樹讓值班的人找到睡著的人', {
   goal: '成千顆 CPU 時，找「誰有到期的 timer」不必掃過每一顆。',
   problem: '另一種做法是在排入時就把 timer 推到某顆忙碌的 CPU 上（hrtimer 仍這樣做，見最後一節）。排入時忙的，到期時可能已經睡了；而且大多數 timer 根本不會到期，搬了白搬。' })
-.p('現在的做法是 <b>pull</b>：timer 留在原 CPU 的 GLOBAL base。CPU 要睡時，只把「我最早的一支」登記到階層樹。每組最多 8 個成員，組裡指定一個醒著的當 <b>migrator</b>。')
+.p('現在的做法是 <b>pull</b>：timer 留在原 CPU 的 GLOBAL base。CPU 要睡時，只把「我最早的一支」登記到階層樹。每組最多 8 個成員，組裡指定一個醒著的當 <b>migrator</b>（圖上寫「值班」）。')
 .code({ file: 'kernel/time/timer_migration.h', fn: 'struct tmigr_group {', from: 'raw_spinlock_t		lock;', to: 'atomic_t		migr_state;', focus: { parent: 'struct tmigr_group	*parent;', ev: 'struct tmigr_event	groupevt;', q: 'struct timerqueue_head	events;', st: 'atomic_t		migr_state;' } })
 .p('<code>migr_state</code> 是一個 32 位元值：哪些子成員醒著、誰是 migrator、一個序號。整組一起用 <code>cmpxchg</code> 換。')
-.fig({ type: 'flow', id: 'hier', title: '兩層的例子', nodes: [
-  { id: 'top', label: '上層 group', sub: '子群組的最早事件', kind: 'mem', col: 2, row: 1 },
-  { id: 'g0', label: 'group 0', sub: 'migrator = CPU 0', kind: 'mem', col: 1, row: 2 }, { id: 'g1', label: 'group 1', sub: '全部 idle', kind: 'note', col: 3, row: 2 },
-  { id: 'c0', label: 'CPU 0', sub: '醒著', kind: 'ok', col: 1, row: 3 }, { id: 'c1', label: 'CPU 1', sub: 'idle', kind: 'note', col: 2, row: 3 }, { id: 'c8', label: 'CPU 8–15', sub: 'idle', kind: 'note', col: 3, row: 3 } ],
-  edges: [ { from: 'c1', to: 'g0', kind: 'data', label: '登記事件' }, { from: 'c8', to: 'g1', kind: 'data' }, { from: 'g1', to: 'top', kind: 'data' }, { from: 'g0', to: 'top', kind: 'pass' } ],
-  caption: '本 build 在 2 核 QEMU 上只有一層。' })
+.p('看虛線箭頭上的數字：哪些被往上報，哪些留在組裡。')
+.fig({ type: 'tree', id: 'hier', title: '整組都睡了，才把最早的一支往上報',
+  alt: 'CPU 8 和 CPU 9 都睡了，登記 300 和 100，第 1 組把 100 報到上層；CPU 0 醒著，負責看第 0 組和上層',
+  width: 390, height: 326, legend: '數字是最早到期時間。實線箭頭是 CPU 0 查看的路，虛線箭頭是登記。每組最多 8 個成員，只畫 2 個；實驗用的 2 核 QEMU 只有一層。',
+  items: {
+    top: { shape: 'box', x: 195, y: 40, w: 190, h: 54, label: '上層', sub: '最早 100', tone: 'accent' },
+    g0: { shape: 'box', x: 98, y: 150, w: 160, h: 54, label: '第 0 組', sub: '最早 200', tone: 'accent' },
+    g1: { shape: 'box', x: 292, y: 150, w: 160, h: 54, label: '第 1 組（全睡）', sub: '最早 100', tone: 'warn' },
+    c0: { shape: 'box', x: 50, y: 262, w: 88, h: 54, label: 'CPU 0', sub: '醒著，值班', tone: 'ok' },
+    c1: { shape: 'box', x: 146, y: 262, w: 88, h: 54, label: 'CPU 1', sub: '睡，200', tone: 'mute' },
+    c8: { shape: 'box', x: 244, y: 262, w: 88, h: 54, label: 'CPU 8', sub: '睡，300', tone: 'mute' },
+    c9: { shape: 'box', x: 340, y: 262, w: 88, h: 54, label: 'CPU 9', sub: '睡，100', tone: 'mute' },
+    n: { shape: 'text', x: 6, y: 312, size: 14, anchor: 'start', label: 'CPU 0 只看藍色的兩組，不用問每一顆。', tone: 'accent' } },
+  edges: { w0: { from: 'c0', to: 'g0', label: '看' }, w1: { from: 'g0', to: 'top', label: '看' },
+    r1: { from: 'c1', to: 'g0', label: '200', dashed: true }, r8: { from: 'c8', to: 'g1', label: '300', dashed: true },
+    r9: { from: 'c9', to: 'g1', label: '100', dashed: true }, rt: { from: 'g1', to: 'top', label: '100', dashed: true } },
+  hot: ['r9', 'rt'] })
+.p('第 0 組有人醒著，所以 200 不往上報，由組裡值班的 CPU 0 處理。CPU 0 也是上層的值班者，所以連第 1 組的 100 也看得到。')
 .p('原始碼開頭的長註解把競爭情形逐步畫出來：一顆要睡、同時另一顆醒來，兩邊往上傳的順序可能相反。序號讓晚到的舊更新 <code>cmpxchg</code> 失敗。')
+.p('看上層那一列：前後都是「有人醒」，只有序號不同。')
+.fig({ type: 'timeline', id: 'seq', title: '內容沒變，序號變了，晚到的更新就會失敗',
+  alt: 'CPU 0 要睡，讀到上層序號 7；CPU 1 醒來，先改子群組再改上層，上層內容一樣但序號變成 8；CPU 0 拿 7 去換失敗，重讀後發現子群組有人醒',
+  width: 390, height: 310, legend: '不按比例。兩顆 CPU 在同一個子群組，CPU 0 已經把子群組改成沒人醒。上層那一列只畫它替這個子群組記的內容。',
+  items: {
+    l1: { shape: 'text', x: 4, y: 24, size: 14, anchor: 'start', label: 'CPU 0' }, l1b: { shape: 'text', x: 4, y: 43, size: 13, anchor: 'start', label: '要睡' },
+    a: { shape: 'bar', x: 60, y: 34, w: 62, h: 28, label: '讀到 7' },
+    b: { shape: 'bar', x: 258, y: 34, w: 64, h: 28, label: '換失敗', tone: 'red' },
+    c: { shape: 'bar', x: 326, y: 34, w: 58, h: 28, label: '重讀', tone: 'ok' },
+    l2: { shape: 'text', x: 4, y: 76, size: 14, anchor: 'start', label: 'CPU 1' }, l2b: { shape: 'text', x: 4, y: 95, size: 13, anchor: 'start', label: '醒來' },
+    d1: { shape: 'bar', x: 126, y: 86, w: 70, h: 28, label: '改子群組', tone: 'accent' },
+    d2: { shape: 'bar', x: 200, y: 86, w: 54, h: 28, label: '改上層', tone: 'accent' },
+    l3: { shape: 'text', x: 4, y: 138, size: 14, anchor: 'start', label: '子群組' },
+    s1: { shape: 'bar', x: 60, y: 138, w: 134, h: 28, label: '改成沒人醒' },
+    s2: { shape: 'bar', x: 198, y: 138, w: 186, h: 28, label: '有人醒（CPU 1）', tone: 'accent' },
+    l4: { shape: 'text', x: 4, y: 190, size: 14, anchor: 'start', label: '上層' },
+    e: { shape: 'bar', x: 60, y: 190, w: 192, h: 28, label: '7 號：有人醒' },
+    g: { shape: 'bar', x: 256, y: 190, w: 128, h: 28, label: '8 號：有人醒', tone: 'accent' },
+    t1: { shape: 'text', x: 4, y: 236, size: 14, anchor: 'start', label: '假設沒有序號：看不出改過，會換成「沒人醒」。', tone: 'red' },
+    t2: { shape: 'text', x: 4, y: 262, size: 14, anchor: 'start', label: '有序號：7 不等於 8，換不掉。', tone: 'ok' },
+    t3: { shape: 'text', x: 4, y: 288, size: 14, anchor: 'start', label: '重讀看到子群組有人醒，就保留「有人醒」。', tone: 'ok' } },
+  edges: {}, hot: ['b', 'g'] })
+.p('換值失敗後不是放棄，而是重讀子群組、再算一次，所以上層不會漏記醒著的 CPU 1。')
 .conclude('<b>手法：分層 + 每層只保留最早事件 + 值班者</b>。查詢成本跟層數成正比。',
   { proof: 'dmesg：<code>Timer migration: 1 hierarchy levels; 8 children per group; 1 crossnode level</code>。', cite: [MG, 'atomic_try_cmpxchg(&group->migr_state, &curstate.state, newstate.state)', 1330] })
 
@@ -56,8 +91,34 @@ P.chapter({ series, n: 6 })
 .code({ file: MG, fn: 'static void tmigr_handle_remote_cpu(unsigned int cpu, u64 now,', from: 'if (!tmc->available || tmc->remote || tmc->cpuevt.ignore ||', to: 'timer_expire_remote(cpu);', focus: {
   chk: 'if (!tmc->available || tmc->remote || tmc->cpuevt.ignore ||', mark: 'tmc->remote = true;', drop: 'raw_spin_unlock_irq(&tmc->lock);', run: 'timer_expire_remote(cpu);' }, title: 'tmigr_handle_remote_cpu()（節錄）' })
 .p('<code>ignore</code> 表示原 CPU 已經醒了，自己會處理。<code>remote</code> 表示已經有人在代跑。標記完放掉鎖才執行，讓原 CPU 隨時能離開 idle。')
-.p('跑完後把原 CPU 的下一支 GLOBAL timer 重新登記回樹上。')
-.fig({ type: 'chain', id: 'rem', items: [ { id: 'm1', fn: 'run_timer_softirq()', depth: 0, note: 'migrator 上' }, { id: 'm2', fn: 'tmigr_handle_remote()', depth: 1 }, { id: 'm3', fn: 'tmigr_handle_remote_cpu(1)', depth: 2, cls: 'hot' }, { id: 'm4', fn: 'timer_expire_remote(1)', depth: 3, note: '跑 CPU 1 的 GLOBAL base' } ] })
+.p('跑完後，如果原 CPU 還在睡，而且它的下一支 GLOBAL timer 比不能搬的 timer 早，就重新登記回樹上。')
+.p('把前一節的睡前登記和這一節的代跑連起來看：每一步是誰在動，CPU 1 有沒有醒。')
+.fig({ type: 'anim', id: 'pull', title: '睡前登記最早的一支，醒著的人代跑',
+  alt: 'CPU 1 睡前把最早的 100 登記到群組；CPU 0 在 100 代跑，再登記 300；CPU 0 也要睡時，把自己的硬體排到 300，到時醒來代跑',
+  width: 390, height: 300, legend: '只畫一組、兩顆 CPU；CPU 1 只有可以搬的 timer，CPU 0 自己沒有 timer；時間數字是舉例。灰色是睡著的 CPU。程式碼節錄自 3 個函式，省略部分參數、READ_ONCE、解鎖和部分右大括號。',
+  code: { cite: 'kernel/time/timer_migration.c',
+    lines: ['/* 要睡的 CPU */', 'ret = __tmigr_cpu_deactivate(…);',
+      '/* 醒著的 CPU，每個 tick */', 'data->firstexp = group->next_expiry;', 'if (data->now >= data->firstexp) {', '    return true;',
+      '/* 代跑的 CPU，在 softirq */', 'timer_expire_remote(cpu);', 'if (!tmc->available || !tmc->idle) {', '    goto unlock;', '}', 'walk_groups(&tmigr_new_timer_up, …);'],
+    src: [[], 'ret = __tmigr_cpu_deactivate(tmc, nextexp);', [], 'data->firstexp = READ_ONCE(group->next_expiry);', null, null, [], null, null, null, null, 'walk_groups(&tmigr_new_timer_up, &data, tmc);'] },
+  items: {
+    t: { shape: 'text', x: 195, y: 18, size: 14, label: '時間 0', tone: 'accent' },
+    c0: { shape: 'box', x: 80, y: 66, w: 146, h: 54, label: 'CPU 0', sub: '醒著，值班', tone: 'ok' },
+    c1: { shape: 'box', x: 310, y: 66, w: 146, h: 54, label: 'CPU 1', sub: '準備睡' },
+    w: { shape: 'box', x: 310, y: 164, w: 146, h: 54, label: 'CPU 1 的 timer', sub: '100、300' },
+    g: { shape: 'box', x: 195, y: 264, w: 230, h: 54, label: '群組', sub: '沒有登記' } },
+  edges: { own: { from: 'c1', to: 'w' }, reg: { from: 'w', to: 'g' }, ask: { from: 'c0', to: 'g', label: '看' }, run: { from: 'c0', to: 'w', label: '代跑' }, give: { from: 'g', to: 'c0', label: '300' } },
+  hidden: ['reg', 'ask', 'run', 'give'],
+  steps: [
+    { say: 'CPU 1 有兩支可以搬的 timer，在 100 和 300 到期。它沒事做，準備睡。', hot: ['c1', 'w'] },
+    { say: '睡前只把最早的 100 登記到群組。有人值班，所以它不用為這支排硬體。', line: 1, set: { c1: { sub: '睡', tone: 'mute' }, g: { sub: '最早 100（CPU 1）', tone: 'warn' } }, show: ['reg'], hide: ['own'], hot: ['reg', 'g'] },
+    { say: '時間到 100。CPU 0 每個 tick 都看一眼群組，這次發現到期了。', line: 4, set: { t: { label: '時間 100' } }, show: ['ask'], hide: ['reg'], hot: ['ask', 'g'] },
+    { say: 'CPU 0 在自己的 softirq 裡取出 100，執行 CPU 1 的這支 timer。CPU 1 繼續睡。', line: 7, set: { w: { sub: '300' }, g: { sub: '100 已取出', tone: 'plain' } }, show: ['run'], hide: ['ask'], hot: ['run', 'w'] },
+    { say: '跑完，CPU 1 還在睡，CPU 0 就替它把下一支 300 登記回去。', line: 11, set: { g: { sub: '最早 300（CPU 1）', tone: 'warn' } }, show: ['reg'], hide: ['run'], hot: ['reg', 'g'] },
+    { say: 'CPU 0 也要睡了。它是最後一個，所以拿到群組最早的 300，把自己的硬體排到 300。', line: 1, set: { t: { label: '時間 150' }, c0: { sub: '睡，硬體排 300', tone: 'mute' } }, show: ['give'], hide: ['reg'], hot: ['give', 'c0'] },
+    { say: '300 到了，硬體叫醒 CPU 0。CPU 1 沒有被叫醒。', set: { t: { label: '時間 300' }, c0: { sub: '被硬體叫醒', tone: 'ok' } }, hide: ['give'], hot: ['c0'] },
+    { say: 'CPU 0 再代跑一次。CPU 1 的 timer 都跑完了，它從頭到尾沒醒。', line: 7, set: { w: { sub: '空' }, g: { sub: '沒有下一支', tone: 'plain' } }, show: ['run'], hot: ['run', 'w'] } ] })
+.p('代跑的呼叫順序是 <code>run_timer_softirq()</code> → <code>tmigr_handle_remote()</code> → <code>tmigr_handle_remote_cpu()</code> → <code>timer_expire_remote()</code>。第 2、6 步是上一節的 <code>tmigr_cpu_deactivate()</code>，第 3 步的判斷在第 6 節；第 6–8 步依原始碼，沒有實測。')
 .conclude('<b>callback 裡的 <code>smp_processor_id()</code> 是代跑者，不是排入者。</b>',
   { proof: '<code>test=remote</code>：一般 timer <code>armed on cpu1, ran on cpu0</code>，pinned 的 <code>ran on cpu1</code>，五輪都一樣。trace 看到 <code>tmigr_handle_remote_cpu: cpu=1</code> 在 CPU 0 上。' })
 

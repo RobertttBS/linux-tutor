@@ -2,6 +2,12 @@
 const { P, r, series } = require('./lib');
 const TS = 'kernel/time/tick-sched.c';
 const TK = 'kernel/time/timekeeping.c';
+// 畫圖用的簡寫；tx 把第幾格換成 x 座標
+const T = (x, y, label, o = {}) => ({ shape: 'text', x, y, label, size: 14, ...o });
+const L = (x, y, label, o = {}) => T(x, y, label, { anchor: 'start', ...o });
+const B = (x, y, w, h, label, o = {}) => ({ shape: 'box', x, y, w, h, ...(label ? { label } : {}), ...o });
+const bar = (x1, x2, y, label, tone = 'plain') => ({ shape: 'bar', x: x1, y, w: x2 - x1, h: 28, label, tone });
+const tx = t => 14 + 45 * t;
 
 P.chapter({ series, n: 2 })
 .recall('上回把時間硬體分成兩個介面：clocksource 讀計數，clockevent 排中斷。計數換奈秒是一次乘法加位移。這回看「讀」這一側。')
@@ -13,15 +19,22 @@ P.chapter({ series, n: 2 })
 .code({ file: TS, fn: 'static void tick_do_update_jiffies64(ktime_t now)', from: 'delta = ktime_sub(now, tick_next_period);', to: 'jiffies_64 += ticks;',
   focus: { d: 'delta = ktime_sub(now, tick_next_period);', slow: 'if (unlikely(delta >= TICK_NSEC)) {', div: 'ticks += ktime_divns(delta, incr);', add: 'jiffies_64 += ticks;' } })
 .p('超過一個週期時（例如剛從長時間 idle 醒來），直接算出錯過幾個 tick，一次加上去。一般情況只走加一的分支，沒有除法。')
+.p('比較醒來那一刻，兩種做法各得到多少：')
+.fig({ type: 'timeline', id: 'catch', title: '睡過五格，醒來一次加五',
+  alt: '第 2 格之後睡著，7.4 格時醒來。假設用數中斷的做法，醒來只會從 2 變成 3；jiffies 問現在幾點，一次加 5，從 2 變成 7',
+  width: 390, height: 314, legend: '一格是一個 tick（4 ms），從 0 開始數。假設這段時間沒有別顆 CPU 推進 jiffies。灰色是睡著、沒有 tick 的時間。',
+  items: { ...Object.fromEntries([0, 1, 2, 3, 4, 5, 6, 7, 8].map(i => ['n' + i, T(tx(i), 14, String(i), { size: 13 })])),
+    l1: L(tx(0), 42, 'CPU'), c1: bar(tx(0), tx(2), 68, '忙'), c2: bar(tx(2), tx(7.4), 68, '睡著，沒有 tick', 'mute'), c3: bar(tx(7.4), tx(8), 68, '醒', 'accent'),
+    l2: L(tx(0), 108, '假設數中斷：來一次加一'), a0: bar(tx(0), tx(1), 134, '0'), a1: bar(tx(1), tx(2), 134, '1'), a2: bar(tx(2), tx(7.4), 134, '2'), a3: bar(tx(7.4), tx(8), 134, '3', 'red'),
+    l3: L(tx(0), 174, 'jiffies：問現在幾點'), b0: bar(tx(0), tx(1), 200, '0'), b1: bar(tx(1), tx(2), 200, '1'), b2: bar(tx(2), tx(7.4), 200, '2'), b3: bar(tx(7.4), tx(8), 200, '7', 'ok'),
+    t1: L(tx(0), 244, '醒來是 7.4 格，下一次本來該在刻度 3 加。'), t2: L(tx(0), 268, '晚了 4.4 格，裡面有 4 個整格。'), t3: L(tx(0), 292, '本來該加的 1，再加 4：2 + 5 = 7', { tone: 'ok' }) },
+  edges: {}, hot: ['a3', 'b3'] })
+.p('數中斷會少算 4 格，而且之後不會自己補回來。問時鐘就一次補齊，睡多久都一樣。')
 .p('多顆 CPU 同時進來怎麼辦？前面有一個不拿鎖的快速檢查：')
 .code({ file: TS, fn: 'static void tick_do_update_jiffies64(ktime_t now)', from: 'if (IS_ENABLED(CONFIG_64BIT)) {', to: 'write_seqcount_begin(&jiffies_seq);',
   focus: { fast: 'if (ktime_before(now, smp_load_acquire(&tick_next_period)))', lock: 'raw_spin_lock(&jiffies_lock);', again: 'if (ktime_before(now, tick_next_period)) {' }, near: 78,
   title: 'tick_do_update_jiffies64()（節錄：64 位元路徑）' })
-.fig({ type: 'flow', id: 'upd', title: '三道關卡', nodes: [
-  { id: 'q', label: '還沒到下個週期？', sub: 'load-acquire，不拿鎖', kind: 'note', col: 1, row: 1 },
-  { id: 'l', label: '拿 jiffies_lock', sub: '重新檢查一次', kind: 'code', col: 1, row: 2 },
-  { id: 'w', label: '更新 jiffies_64', sub: 'seqcount 保護', kind: 'mem', col: 1, row: 3 } ],
-  edges: [ { from: 'q', to: 'l', kind: 'call', label: '否' }, { from: 'l', to: 'w', kind: 'data' } ] })
+.p('拿到鎖以後要再檢查一次，因為等鎖的時候，別顆 CPU 可能已經更新過了。同樣的道理在 Ch7 第 1 回有圖。')
 .aside('<p>這是 double-checked locking。能正確的關鍵是配對：更新方最後用 <code>smp_store_release(&amp;tick_next_period, …)</code>，快速路徑用 <code>smp_load_acquire()</code> 讀。看到新的週期值，就保證也看得到新的 <code>jiffies_64</code>（Ch9 的 release／acquire）。</p>', { kind: 'deep' })
 .conclude('<b>手法：計數從可靠的時鐘推導，不靠事件次數</b>。漏掉事件也不會漂移。',
   { proof: '第 5 回的量測中 idle CPU 5 秒只收到幾十次中斷（應收 1250 次），之後的 timer 仍照 jiffies 到期。', cite: [TS, 'ticks += ktime_divns(delta, incr);'] })
@@ -32,6 +45,16 @@ P.chapter({ series, n: 2 })
 .p('kernel 規定用 <code>time_after()</code> 家族：')
 .code({ file: 'include/linux/jiffies.h', fn: '#define time_after(a,b)', from: '#define time_after(a,b)', to: '((long)((b) - (a)) < 0))', focus: { sub: '((long)((b) - (a)) < 0))' } })
 .p('先做無號減法，再當成有號數看正負。只要兩個時間相距不到半個值域，結果就對。')
+.p('看計數器剛繞回時，直接比和相減各得到什麼：')
+.fig({ type: 'tree', id: 'turn', title: '繞回 0 之後，看差值才知道誰比較晚',
+  alt: '用 8 位元舉例，期限是 254，現在是 2。直接比會以為還沒到；期限減現在，當成有號數是負 4，表示期限已經過了 4 格',
+  width: 390, height: 262, legend: '用 8 位元舉例，實際是 32 或 64 位元。越右邊的格子時間越晚。',
+  items: { t: B(129, 28, 60, 36, '期限', { tone: 'warn' }), n: B(305, 28, 60, 36, '現在', { tone: 'accent' }),
+    ...Object.fromEntries([252, 253, 254, 255, 0, 1, 2, 3].map((v, i) => ['c' + v, B(41 + 44 * i, 104, 36, 40, String(v), { tone: v === 254 ? 'warn' : v === 2 ? 'accent' : 'plain' })])),
+    w: T(195, 142, '從 255 繞回 0', { size: 13 }),
+    r1: L(12, 174, '直接比：2 > 254 不成立，以為期限還沒到', { tone: 'red' }), r2: L(12, 202, '期限 − 現在：254 − 2 = 252'), r3: L(12, 226, '當成有號數：252 − 256 = −4'), r4: L(12, 250, '負的，表示期限已經過了，過了 4 格', { tone: 'ok' }) },
+  edges: { a: { from: 't', to: 'c254' }, b: { from: 'n', to: 'c2' } }, hot: ['c254', 'c2'] })
+.p('差值就是「隔了幾格」。計數器有沒有在中間繞回，不影響它。')
 .p('核心還故意讓繞回很早發生，好讓錯誤寫法在開機幾分鐘內就爆掉：')
 .code({ file: 'include/linux/jiffies.h', fn: '#define INITIAL_JIFFIES', from: '#define INITIAL_JIFFIES', to: '#define INITIAL_JIFFIES', focus: { i: '#define INITIAL_JIFFIES' }, title: 'INITIAL_JIFFIES', end: '#define INITIAL_JIFFIES' })
 .p('<code>-300*HZ</code> 轉成 32 位元無號數：低 32 位元在開機 5 分鐘後繞回。會因此出錯的是 32 位元機器，或在 64 位元上把 jiffies 截成 32 位元的程式。本 build 是 arm64，完整的 <code>jiffies</code> 不會在那時繞回。')
@@ -48,6 +71,7 @@ P.chapter({ series, n: 2 })
 .code({ file: TK, fn: 'ktime_t ktime_get(void)', focus: {
   begin: 'seq = read_seqcount_begin(&tk_core.seq);', base: 'base = tk->tkr_mono.base;', ns: 'nsecs = timekeeping_get_ns(&tk->tkr_mono);', retry: '} while (read_seqcount_retry(&tk_core.seq, seq));' } })
 .p('這是 seqcount：寫者進出各把序號加一。讀者前後各看一次，序號是奇數或前後不同就重讀。讀者<b>完全不寫共享記憶體</b>。')
+.p('讀寫重疊的時間軸見 Ch5 第 5 回。')
 .fig({ type: 'struct', id: 'trb', name: 'struct tk_read_base（讀一次時間需要的欄位）', fields: [
   { id: 't-base', name: 'base', note: '上次更新時的 monotonic 時間' }, { id: 't-last', name: 'cycle_last', note: '上次更新時的計數' },
   { id: 't-mult', name: 'mult, shift', note: '換算常數' }, { id: 't-x', name: 'xtime_nsec', note: '還沒進位的小數奈秒' }, { id: 't-clk', name: 'clock', note: '讀哪個 clocksource' } ] })
@@ -79,9 +103,27 @@ P.chapter({ series, n: 2 })
 .p('解法是存<b>兩份</b>資料，序號的最低位告訴讀者「現在哪一份是完整的」。寫者一次只改一份：')
 .code({ file: TK, fn: 'static void update_fast_timekeeper(const struct tk_read_base *tkr,', focus: {
   b: 'write_seqcount_latch_begin(&tkf->seq);', c0: 'memcpy(base, tkr, sizeof(*base));', m: 'write_seqcount_latch(&tkf->seq);', c1: 'memcpy(base + 1, base, sizeof(*base));', e: 'write_seqcount_latch_end(&tkf->seq);' } })
-.fig({ type: 'memory', id: 'latch', title: '兩份輪流改', states: [
-  { name: '改第 0 份', note: '序號為奇數：讀者去讀 base[1]（舊值，但完整）', regions: [ { id: 'b0', label: 'base[0]', sub: '正在寫', w: 1, cls: 'bad' }, { id: 'b1', label: 'base[1]', sub: '完整', w: 1, cls: 'ok' } ], ptrs: [ { id: 'rd', label: '讀者', at: 'b1' } ] },
-  { name: '改第 1 份', note: '序號為偶數：讀者讀 base[0]（新值）', regions: [ { id: 'b0', label: 'base[0]', sub: '完整', w: 1, cls: 'ok' }, { id: 'b1', label: 'base[1]', sub: '正在寫', w: 1, cls: 'bad' } ], ptrs: [ { id: 'rd', label: '讀者', at: 'b0' } ] } ] })
+.p('注意寫者每次都先改序號，再改資料；以及 NMI 打斷它時，讀的是哪一份：')
+.fig({ type: 'anim', id: 'latch', title: '先把讀者帶開，再改那一份',
+  alt: '序號偶數時讀者看第 0 份。寫者先讓序號變奇數，讀者改看第 1 份，才改第 0 份；改完序號變偶數，再改第 1 份',
+  width: 390, height: 270, legend: '讀者畫成 NMI：它打斷寫者時，寫者停在那裡不動。程式碼節錄自 2 個函式，「…」是省略的部分。兩段的 tkr 不是同一個：寫者的是新資料，讀者的是選到的那一份。',
+  code: { cite: 'kernel/time/timekeeping.c',
+    lines: ['write_seqcount_latch_begin(…); // 寫者', 'memcpy(base, tkr, sizeof(*base));', 'write_seqcount_latch(&tkf->seq);', 'memcpy(base + 1, base, sizeof(*base));',
+      'do { // 讀者', '    seq = read_seqcount_latch(…);', '    tkr = tkf->base + (seq & 0x01);', '    now = ktime_to_ns(tkr->base);', '    now += timekeeping_get_ns(tkr);', '} while (…_latch_retry(…, seq));'],
+    src: ['write_seqcount_latch_begin(&tkf->seq);', null, null, null, 'do {', 'seq = read_seqcount_latch(&tkf->seq);', null, null, null, '} while (read_seqcount_latch_retry(&tkf->seq, seq));'] },
+  items: { seq: B(90, 34, 140, 48, '序號 4', { sub: '偶數：看第 0 份', tone: 'accent' }), rd: B(300, 34, 130, 48, '讀者（NMI）'),
+    b0: B(100, 140, 140, 54, '第 0 份', { sub: '舊值，完整', tone: 'ok' }), b1: B(290, 140, 140, 54, '第 1 份', { sub: '舊值，完整', tone: 'ok' }), wr: B(195, 238, 120, 44, '寫者') },
+  edges: { r0: { from: 'rd', to: 'b0' }, r1: { from: 'rd', to: 'b1' }, w0: { from: 'wr', to: 'b0' }, w1: { from: 'wr', to: 'b1' } }, hidden: ['r1', 'w0', 'w1'],
+  steps: [
+    { say: '平常序號是偶數，讀者看第 0 份。', line: 6, hot: ['seq', 'r0'] },
+    { say: '寫者先把序號加一，資料還沒動。之後來的讀者都會去看第 1 份。', line: 0, set: { seq: { label: '序號 5', sub: '奇數：看第 1 份' } }, show: ['r1'], hide: ['r0'], hot: ['seq', 'r1'] },
+    { say: '新來的讀者不會看第 0 份了，寫者才開始改它。', line: 1, set: { b0: { sub: '改到一半', tone: 'red' } }, show: ['w0'], hide: ['r1'], hot: ['w0', 'b0'] },
+    { say: 'NMI 正好這時打斷寫者。序號是 5，所以它讀第 1 份：舊值，但是完整。', line: 6, show: ['r1'], hot: ['rd', 'r1', 'b1'] },
+    { say: 'NMI 讀完再看一次序號，還是 5，不用重讀，直接回去。寫者停著，序號不會變。', line: 9, hide: ['r1'], hot: ['rd', 'seq'] },
+    { say: '寫者繼續，把第 0 份改完。', line: 1, set: { b0: { sub: '新值，完整', tone: 'ok' } }, hot: ['w0', 'b0'] },
+    { say: '序號再加一。之後來的讀者回到第 0 份，看到新值。', line: 2, set: { seq: { label: '序號 6', sub: '偶數：看第 0 份' } }, show: ['r0'], hide: ['w0'], hot: ['seq', 'r0'] },
+    { say: '輪到改第 1 份。這時再來 NMI，讀的是第 0 份，一樣不用等。改完後兩份都是新值。', line: 3, set: { b1: { sub: '改到一半', tone: 'red' } }, show: ['w1'], hot: ['w1', 'b1', 'r0'] } ] })
+.p('讀者如果在別顆 CPU，讀到一半序號變了，還是會重讀。但它不必等奇數變偶數，因為奇數時也有一份可讀。')
 .p('代價寫在 <code>ktime_get_mono_fast_ns()</code> 的註解裡：跨越一次更新時，時間<b>可能稍微倒退</b>。需要嚴格單調的一般程式用 <code>ktime_get()</code>。')
 .conclude('<b>手法：讀者可能打斷寫者時，用兩份副本（latch）</b>，永遠有一份可讀。',
   { proof: '未確認：倒退的幅度沒有實測。確認方法是在 NMI 中連續取值並跟 <code>ktime_get()</code> 比較。', cite: [TK, 'This timestamp is not guaranteed to be monotonic across an update.'] })

@@ -3,6 +3,15 @@ const { P, r, series } = require('./lib');
 const F = 'kernel/time/timer.c';
 const W = { href: '../../codeviz/16-time-timer/wheel.html', label: '逐步看：幾支 timer 落到哪一格、怎麼到期' };
 
+// 畫圖用的簡寫；dg 是 cl 圖的一列：clk 的五個八進位數字，和要看幾層
+const T = (x, y, label, o = {}) => ({ shape: 'text', x, y, label, size: 14, ...o });
+const L = (x, y, label, o = {}) => T(x, y, label, { anchor: 'start', ...o });
+const bar = (x1, x2, y, label, tone = 'plain') => ({ shape: 'bar', x: x1, y, w: x2 - x1, h: 28, ...(label ? { label } : {}), tone });
+const C = (x, y, tone) => ({ shape: 'circle', x, y, r: 6, tone });
+const S = { size: 13 }, G = { size: 13, tone: 'ok' };
+const dg = (r, y, ds, look, clk) => ({ ['n' + r]: L(6, y, clk), ['r' + r]: T(360, y, `共 ${look} 層`),
+  ...Object.fromEntries(ds.map((d, i) => [r + (4 - i), { shape: 'box', x: 84 + 54 * i, y, w: 44, h: 36, label: String(d), tone: 4 - i < look ? 'ok' : 'plain' }])) });
+
 P.chapter({ series, n: 3 })
 .recall('上回看了讀時間：<code>jiffies</code> 是粗時鐘，<code>ktime_get()</code> 用 seqcount。這回看「排事件」中數量最多的一類：逾時。')
 
@@ -36,9 +45,16 @@ P.chapter({ series, n: 3 })
   { cells: ['3', '2 秒', '4032 – 32255', '約 2 分鐘內'] }, { cells: ['4', '16 秒', '32256 – 258047', '約 17 分鐘內'] } ],
   caption: '界線是 63 × 8ⁿ⁻¹。超過最後一層容量的 timer 會被截短到上限。' })
 .p('晚多少可以直接算。格的到期點是 <code>((expires &gt;&gt; 3n) + 1) &lt;&lt; 3n</code>，比要求的時間晚 1 到 8ⁿ 個 jiffy。第 0 層固定是 +1。第 1 層以上 delta 至少是 63×8ⁿ⁻¹，所以相對誤差最多 8/63（約 13%）。')
-.fig({ type: 'memory', id: 'tl', title: '三個時間點（起點對齊 4096，要求 +4100，第 3 層）', regions: [
-  { id: 'w', label: '要求時間 expires', sub: '+4100', w: 3, cls: 'data' }, { id: 'b', label: '格的到期點', sub: '+4608（晚 508 ≤ 512）', w: 3, cls: 'hot' }, { id: 'x', label: '實際執行', sub: '+4609（再晚 1）', w: 2, cls: 'ok' } ],
-  caption: '寬度不按比例。前兩者的差由分層決定；後兩者的差是執行延遲。' })
+.p('比較三支 timer：紅點到格子右邊界的距離，就是分層讓它晚多少。')
+.fig({ type: 'tree', id: 'cell', title: '越遠的格子越寬，到右邊界才到期',
+  alt: '第 1 層一格 8，要求 100 在 104 到期；第 2 層一格 64，要求 1000 在 1024 到期；第 3 層一格 512，要求 4100 在 4608 到期',
+  width: 390, height: 290, legend: '數字從起點算，單位是 jiffies，起點是 4096 的倍數。紅點是要求的時間，長條是它落在的那一格。寬度不按比例，實際每往上一層寬 8 倍。',
+  items: {
+    t1: L(12, 20, '第 1 層，一格 8：要求 100，晚 4'), b1: bar(12, 60, 48, '', 'ok'), d1: C(36, 48, 'red'), a1: T(20, 76, '96', S), z1: T(62, 76, '104', G),
+    t2: L(12, 118, '第 2 層，一格 64：要求 1000，晚 24'), b2: bar(12, 132, 146, '', 'ok'), d2: C(87, 146, 'red'), a2: T(24, 174, '960', S), z2: T(132, 174, '1024', G),
+    t3: L(12, 216, '第 3 層，一格 512：要求 4100，晚 508'), b3: bar(12, 366, 244, '', 'ok'), d3: C(20, 244, 'red'), a3: T(28, 272, '4096', S), z3: T(364, 272, '4608', G) },
+  edges: {}, hot: ['z1', 'z2', 'z3'] })
+.p('第 3 層那支實測在 4609 執行，比格的到期點再晚 1。這是執行上的差，和分層無關，成因未確認。')
 .aside('<p>界線為什麼是 63 而不是 64？<code>LVL_START(n)</code> 定義成 <code>(LVL_SIZE − 1) &lt;&lt; …</code>。因為還要加那個 1，上一層最遠只能用到 63 格，否則會繞回和「現在」撞格。</p>', { kind: 'deep' })
 .conclude('<b>手法：用相對距離分層，精度跟著距離變粗</b>。相對誤差因此有上限。',
   { proof: '實測（<code>apps/ch16-lab</code>）：delta 62 在第 0 層、63 在第 1 層、503 在第 1 層、504 在第 2 層、4100 在第 3 層。', cite: [F, '#define LVL_START(n)'] })
@@ -50,10 +66,14 @@ P.chapter({ series, n: 3 })
 .code({ file: F, fn: 'static int collect_expired_timers(struct timer_base *base,', focus: {
   clk: 'unsigned long clk = base->clk = base->next_expiry;', loop: 'for (i = 0; i < LVL_DEPTH; i++) {', take: 'if (__test_and_clear_bit(idx, base->pending_map)) {', move: 'hlist_move_list(vec, heads++);', brk: 'if (clk & LVL_CLK_MASK)', sh: 'clk >>= LVL_CLK_SHIFT;' }, walk: W })
 .p('每個到期時刻，第 0 層一定看一格。只有當 <code>clk</code> 的低 3 bit 是 0（也就是 8 的倍數）時，才往上看第 1 層；再是 64 的倍數才看第 2 層。整格用 <code>hlist_move_list()</code> 一次搬到暫存串列頭，改兩個指標。')
-.fig({ type: 'flow', id: 'cl', title: 'clk 決定這次看幾層', nodes: [
-  { id: 'a', label: 'clk = 4097', sub: '低 3 bit 非 0', kind: 'mem', col: 1, row: 1 }, { id: 'a0', label: '只看第 0 層', kind: 'ok', col: 2, row: 1 },
-  { id: 'b', label: 'clk = 4096', sub: '8、64、512 的倍數', kind: 'mem', col: 1, row: 2 }, { id: 'b0', label: '看第 0–4 層', kind: 'ok', col: 2, row: 2 } ],
-  edges: [ { from: 'a', to: 'a0', kind: 'data' }, { from: 'b', to: 'b0', kind: 'data' } ], caption: '4096 = 8⁴，第 4 層看完後低位仍是 0 才會繼續；4096 >> 12 = 1，所以停在第 4 層。' })
+.p('每層用 3 個 bit，剛好是一個八進位數字。把 <code>clk</code> 寫成八進位，就看得出這次要看幾層：')
+.fig({ type: 'tree', id: 'cl', title: '從右邊數，遇到第一個不是 0 的就停',
+  alt: 'clk 寫成八進位：4097 是 10001，只看第 0 層；4104 是 10010，看第 0、1 層；4160 是 10100，看第 0 到 2 層；4096 是 10000，看第 0 到 4 層',
+  width: 390, height: 246, legend: '方塊是 clk 的八進位數字，只畫最右邊五位。綠色是這次要看的層，粗框是停下來的那一層。',
+  items: { h: L(6, 20, 'clk', S), ...Object.fromEntries([4, 3, 2, 1, 0].map((l, i) => ['h' + l, T(84 + 54 * i, 20, `第 ${l} 層`, S)])),
+    ...dg('a', 62, [1, 0, 0, 0, 1], 1, '4097'), ...dg('b', 114, [1, 0, 0, 1, 0], 2, '4104'), ...dg('c', 166, [1, 0, 1, 0, 0], 3, '4160'), ...dg('d', 218, [1, 0, 0, 0, 0], 5, '4096') },
+  edges: {}, hot: ['a0', 'b1', 'c2', 'd4'] })
+.p('右邊有幾個 0，就多看幾層。看到的那一格在 bitmap 裡是 1，才把整格搬走。')
 .p('代價就是精度。實測把起點對齊到 4096 的倍數，一次排八支：')
 .fig({ type: 'table', id: 'me', title: 'apps/ch16-lab test=wheel 的一次輸出', cols: ['要求', '層', '實際', '晚了'], rows: [
   { cells: ['10', '0', '12', '2'] }, { cells: ['63', '1', '64', '1'] }, { cells: ['100', '1', '105', '5'] }, { cells: ['504', '2', '513', '9'] }, { cells: ['1000', '2', '1024', '24'] }, { cells: ['4100', '3', '4609', '509'], cls: 'hot' } ],
@@ -82,7 +102,7 @@ P.chapter({ series, n: 3 })
 .code({ file: F, fn: 'static void expire_timers(struct timer_base *base, struct hlist_head *head)', focus: {
   run: 'base->running_timer = timer;', det: 'detach_timer(timer, true);', irqsafe: 'if (timer->flags & TIMER_IRQSAFE) {', un: 'raw_spin_unlock_irq(&base->lock);', call: { has: 'call_timer_fn(timer, fn, baseclk);', near: 1800 }, re: { has: 'raw_spin_lock_irq(&base->lock);', near: 1801 } } })
 .p('順序有講究。先設 <code>running_timer</code>，再從串列拿掉，才放鎖呼叫。所以 callback 裡 <code>mod_timer()</code> 自己是合法的：它已經不在串列上。')
-.p('一般的 timer callback 在 softirq 脈絡：<b>不能睡眠</b>。要睡就改用 <code>delayed_work</code>（Ch8）。')
+.p('一般的 timer callback 在 softirq 脈絡：<b>不能睡眠</b>。要睡就改用 <code>delayed_work</code>（Ch8 第 5 回）。<code>delayed_work</code> 是 timer 到期後才排進 workqueue 的 work（延遲是 0 時直接排入）。')
 .aside('<p><code>__run_timers()</code> 在收集完到期的格子後，先把 <code>base->clk</code> 加一再執行。原始碼註解說這是為了避免 callback 把 timer 又排到目前這個 jiffy 而無限循環。</p>', { kind: 'deep' })
 .conclude('<b>手法：鎖只保護資料結構；呼叫別人的程式前先放鎖</b>，用一個欄位記住「正在跑誰」。',
   { proof: '實測八支 callback 全部印出 <code>softirq=1 hardirq=0</code>。' })
@@ -93,10 +113,21 @@ P.chapter({ series, n: 3 })
 .code({ file: F, fn: 'static int __try_to_del_timer_sync(struct timer_list *timer, bool shutdown)', focus: {
   lock: 'base = lock_timer_base(timer, &flags);', busy: 'if (base->running_timer != timer) {', sh: 'timer->function = NULL;' } })
 .p('<code>timer_delete_sync()</code> 重複呼叫它，直到 <code>running_timer</code> 不是這一支。<code>timer_shutdown_sync()</code> 另外把 <code>function</code> 設成 <code>NULL</code>，之後任何 <code>mod_timer()</code> 都默默失效。')
+.p('比較兩種拆法，物件被釋放時 callback 跑完了沒有：')
+.fig({ type: 'timeline', id: 'gone', title: '拿掉不等於停下，要等 callback 跑完才能釋放',
+  alt: '兩組時間軸。timer_delete 馬上返回，kfree 之後 CPU 1 的 callback 還在用物件；timer_shutdown_sync 等 callback 跑完才返回，之後 kfree 是安全的',
+  width: 390, height: 300, legend: '不按比例。拆除開始時，callback 已經在 CPU 1 上執行。畫的是一般核心；RT 核心改成睡著等。',
+  items: {
+    t1: L(6, 16, '錯：用 timer_delete()'), l1: L(6, 50, 'CPU 1'), a: bar(56, 236, 50, 'callback 用著物件', 'accent'), a2: bar(236, 384, 50, '已經放掉，還在用', 'red'),
+    l2: L(6, 92, 'CPU 0'), b: bar(110, 176, 92, 'delete'), b2: bar(180, 236, 92, 'kfree', 'red'), r1: L(6, 126, 'delete 只管串列，馬上回來。物件被放掉了。', { tone: 'red' }),
+    t2: L(6, 172, '對：用 timer_shutdown_sync()'), l3: L(6, 206, 'CPU 1'), c: bar(56, 280, 206, 'callback 用著物件', 'accent'),
+    l4: L(6, 248, 'CPU 0'), d: bar(110, 284, 248, 'sync：一直問跑完沒', 'warn'), d2: bar(288, 350, 248, 'kfree', 'ok'), r2: L(6, 282, '等 running_timer 不是它，才回來。', { tone: 'ok' }) },
+  edges: {}, hot: ['a2', 'd'] })
+.p('<code>timer_delete_sync()</code> 也會等，差在它不擋之後的重新排入：')
 .fig({ type: 'table', id: 'del', cols: ['函式', '等 callback 跑完', '擋住重新排入'], rows: [
   { cells: ['<code>timer_delete()</code>', '否', '否'] }, { cells: ['<code>timer_delete_sync()</code>', '是', '否'] }, { cells: ['<code>timer_shutdown_sync()</code>', '是', '是'], cls: 'ok' } ] })
 .p('使用 <code>_sync</code> 版本有兩條規則。第一，不能持有 callback 也要拿的鎖，否則互等。第二，不能在硬中斷裡呼叫，除非 timer 帶 <code>TIMER_IRQSAFE</code>。開 <code>CONFIG_LOCKDEP</code> 時，核心用一個假的鎖把「持鎖呼叫 sync」和「callback 裡拿那把鎖」連起來，讓 lockdep 能報錯。')
-.aside('<p>為什麼連「跟這支 timer 無關」的鎖也可能出事：你持有一把鎖 L 等 callback 結束；callback 那顆 CPU 被中斷打斷，中斷處理要拿 L；中斷不返回，callback 就不會結束。原始碼在 <code>timer_delete_sync()</code> 的註解畫了這張時序。</p>', { kind: 'deep' })
+.aside('<p>為什麼連「跟這支 timer 無關」的鎖也可能出事：你持有一把鎖 L 等 callback 結束；callback 那顆 CPU 被中斷打斷，中斷處理要拿 L；中斷不返回，callback 就不會結束。原始碼在 <code>timer_delete_sync()</code> 的註解畫了這張時序。這和 Ch8 第 3 回那張死結圖是同一類問題：等鎖的人打斷了別人，被打斷的人就沒機會往下走；只是那裡一顆 CPU 就會卡住，這裡是兩顆 CPU 互等。</p>', { kind: 'deep' })
 .conclude('<b>手法：拆除分三步想：拿掉、等執行中的、擋住新的。</b>物件要釋放就用 <code>timer_shutdown_sync()</code>。',
   { proof: '<code>apps/ch16-lab</code> 每支 timer 用完都呼叫 <code>timer_shutdown_sync()</code> 再卸載。', cite: [F, 'otherwise this function is meaningless. It must not be called from'] })
 

@@ -2,6 +2,50 @@
 const { P, r, series } = require('./lib');
 const ARCH = 'drivers/clocksource/arm_arch_timer.c';
 
+// 補圖用的小工具
+const T = (x, y, label, o = {}) => ({ shape: 'text', x, y, label, size: 14, ...o });
+const L = (x, y, label, o = {}) => T(x, y, label, { anchor: 'start', ...o });
+const B = (x, y, w, h, label, o = {}) => ({ shape: 'box', x, y, w, h, ...(label ? { label } : {}), ...o });
+const bar = (x1, x2, y, label, tone = 'plain') => ({ shape: 'bar', x: x1, y, w: x2 - x1, h: 28, label, tone });
+const V = (x, y, h) => ({ shape: 'vline', x, y, h });
+const C = (x, y, tone) => ({ shape: 'circle', x, y, r: 6, tone });
+
+const bits = { type: 'tree', id: 'bits', title: '乘積只有 64 位元，週期數和 mult 要分著用',
+  alt: '600 秒的週期數要 36 位元，mult 只剩 28 位元可用。shift 是 24 時 mult 要 29 位元，放不下；shift 是 23 時剛好 28 位元，採用',
+  width: 390, height: 222, legend: '長度按位元數。kernel 只用位元數相加來估，比真正相乘保守。這台機器一格剛好 16 ns，shift 小也不會有誤差；頻率除不盡時，shift 越大誤差越小。',
+  items: { h1: L(12, 18, '週期數（撐 600 秒）', { size: 13 }), h2: L(222, 18, 'mult', { size: 13 }), lim: V(370.4, 111, 162), hl: T(352, 18, '64 位元', { size: 13 }),
+    t1: L(12, 48, 'shift = 24'), a1: bar(12, 213.6, 78, '36 位元'), a2: bar(213.6, 376, 78, '29 位元', 'red'), r1: L(12, 106, '合計 65，可能溢位，換小一點的 shift', { tone: 'red' }),
+    t2: L(12, 144, 'shift = 23'), b1: bar(12, 213.6, 174, '36 位元'), b2: bar(213.6, 370.4, 174, '28 位元', 'ok'), r2: L(12, 204, '合計 64，放得下，採用', { tone: 'ok' }) },
+  edges: {}, hot: ['a2', 'b2'] };
+
+const clamp = { type: 'timeline', id: 'clamp', title: '太近就排最短的，太遠就先排最長的',
+  alt: '要求的時間已經過了就不排；太近時硬體排最短時間；範圍內照排；太遠時先排在最長時間，醒來再排一次',
+  width: 390, height: 256, legend: '不按比例；圓點是要求的時間，方塊是硬體實際排的時間。「不排」是上層沒有要求 force 的情形。圖把判斷「太近」的門檻畫成和最短時間一樣。',
+  items: { x0: T(120, 18, '現在', { size: 13 }), x1: T(180, 18, '最短', { size: 13 }), x2: T(330, 18, '最長', { size: 13 }), v0: V(120, 138, 212), v1: V(180, 138, 212), v2: V(330, 138, 212),
+    n1: L(6, 54, '已經過了'), d1: C(100, 54, 'red'), m1: L(190, 54, '不排，回 -ETIME', { tone: 'red' }),
+    n2: L(6, 108, '太近'), d2: C(140, 108, 'warn'), p2: B(180, 108, 20, 24, '', { tone: 'ok' }), m2: L(200, 108, '排最短的'),
+    n3: L(6, 162, '範圍內'), d3: C(270, 146, 'warn'), p3: B(270, 176, 20, 20, '', { tone: 'ok' }), m3: L(200, 162, '照排'),
+    n4: L(6, 222, '太遠'), d4: C(374, 222, 'warn'), p4: B(330, 222, 20, 24, '', { tone: 'ok' }), m4: L(190, 222, '先醒來，再排一次') },
+  edges: { e2: { from: 'd2', to: 'p2' }, e3: { from: 'd3', to: 'p3' }, e4: { from: 'd4', to: 'p4' } }, hot: ['p2', 'p4'] };
+
+const lvl = { type: 'anim', id: 'lvl', title: '先遮住，寫好下一個比較值，再解除遮罩',
+  alt: '計數到達比較值後條件一直成立，中斷訊號一直拉著。驅動先遮住，呼叫 handler，寫入新的比較值讓條件不成立，最後解除遮罩',
+  width: 390, height: 230, legend: '數字是舉例。程式碼節錄自 2 個函式，名稱縮短過；後三行是在 event_handler 裡面執行的。後三行的 evt 是週期數，不是上面的裝置。',
+  code: { cite: 'drivers/clocksource/arm_arch_timer.c',
+    lines: ['if (ctrl & IT_STAT) { // 中斷進來', '    ctrl |= IT_MASK;', '    write(CTRL, ctrl);', '    evt->event_handler(evt);', '    return IRQ_HANDLED;', '}', 'ctrl &= ~IT_MASK; // handler 裡排下次', 'write(CVAL, evt + cnt);', 'write(CTRL, ctrl);'],
+    src: ['if (ctrl & ARCH_TIMER_CTRL_IT_STAT) {', 'ctrl |= ARCH_TIMER_CTRL_IT_MASK;', 'arch_timer_reg_write_cp15(access, ARCH_TIMER_REG_CTRL, ctrl);', null, null, null, 'ctrl &= ~ARCH_TIMER_CTRL_IT_MASK;', 'arch_timer_reg_write_cp15(access, ARCH_TIMER_REG_CVAL, evt + cnt);', 'arch_timer_reg_write_cp15(access, ARCH_TIMER_REG_CTRL, ctrl);'] },
+  items: { cnt: B(76, 40, 132, 48, '計數 100'), cval: B(76, 116, 132, 48, '比較值 130'), cond: B(240, 78, 130, 56, '到了嗎？', { sub: '還沒' }),
+    gate: B(240, 190, 130, 52, '遮罩', { sub: '沒遮，會放行', tone: 'ok' }), cpu: B(76, 190, 132, 52, 'CPU', { sub: '做別的事' }) },
+  edges: { a: { from: 'cnt', to: 'cond' }, b: { from: 'cval', to: 'cond' }, s: { from: 'cond', to: 'gate' }, i: { from: 'gate', to: 'cpu' } }, hidden: ['s', 'i'],
+  steps: [
+    { say: '計數還沒到比較值。條件不成立，沒有中斷。', hot: ['cond'] },
+    { say: '計數到了 130，條件成立，中斷訊號送到 CPU。', set: { cnt: { label: '計數 130' }, cond: { sub: '到了', tone: 'warn' }, cpu: { sub: '進中斷', tone: 'accent' } }, show: ['s', 'i'], hot: ['cond', 's', 'i'] },
+    { say: '計數繼續走，條件還是成立，訊號一直拉著。如果就這樣返回，中斷馬上又會進來。', set: { cnt: { label: '計數 131' } }, hot: ['cnt', 's', 'i'] },
+    { say: '所以驅動先遮住。條件還成立，但訊號到不了 CPU。', line: 2, set: { gate: { sub: '遮住，擋下', tone: 'mute' } }, hide: ['i'], hot: ['gate'] },
+    { say: '呼叫上層的 handler。它做完到期的工作時，計數走到 140。它決定 60 個週期後再來。', line: 3, set: { cnt: { label: '計數 140' }, cpu: { sub: '跑 handler' } }, hot: ['cpu'] },
+    { say: '先寫新的比較值：140 加 60。條件變回不成立，訊號放下。', line: 7, set: { cval: { label: '比較值 200' }, cond: { sub: '還沒', tone: 'plain' } }, hide: ['s'], hot: ['cval', 'cond'] },
+    { say: '最後才解除遮罩。這時沒有訊號拉著，要等計數到 200 才會再有中斷。', line: 8, set: { gate: { sub: '沒遮，會放行', tone: 'ok' } }, hot: ['gate'] } ] };
+
 P.chapter({ series, n: 1 })
 
 .section('把「現在幾點」和「到時叫我」分開', {
@@ -30,11 +74,9 @@ P.chapter({ series, n: 1 })
 .p('<code>shift</code> 越大，<code>mult</code> 越大，精度越好；但 <code>cycles × mult</code> 也越容易超出 64 位元。挑值的函式把「這個轉換至少要能撐幾秒」當參數：')
 .code({ file: 'kernel/time/clocksource.c', fn: 'clocks_calc_mult_shift(u32 *mult, u32 *shift, u32 from, u32 to, u32 maxsec)', from: 'tmp = ((u64)maxsec * from) >> 32;', to: '*shift = sft;',
   focus: { range: 'tmp = ((u64)maxsec * from) >> 32;', pick: 'if ((tmp >> sftacc) == 0)' } })
-.fig({ type: 'flow', id: 'conv', title: '這台機器的兩個方向', nodes: [
-  { id: 'cyc', label: '計數值', sub: '62.5 MHz', kind: 'hw', col: 1, row: 1 },
-  { id: 'ns', label: '奈秒', sub: 'kernel 用的單位', kind: 'mem', col: 3, row: 1 } ],
-  edges: [ { from: 'cyc', to: 'ns', kind: 'data', label: '× 134217728 >> 23（= ×16）' } ],
-  caption: 'clockevent 走反方向：奈秒 × 8388608 >> 27，也就是 × 0.0625。' })
+.p('迴圈從 <code>shift</code> 32 往下試，第一個放得下的就用。看最後兩次嘗試：')
+.fig(bits)
+.p('圖上的 600 秒是 kernel 定的上限：一次換算最多要撐這麼久。所以這台機器的換算是 × 134217728 &gt;&gt; 23，也就是 ×16。clockevent 走反方向，奈秒 × 8388608 &gt;&gt; 27，也就是 ×0.0625。')
 .aside('<p>換算常數之後還會被 NTP 微調。timekeeping 自己存一份 <code>mult</code>（<code>tk-&gt;tkr_mono.mult</code>），原始碼註解寫明這是為了配合 NTP 抵銷時鐘漂移而調整。clocksource 結構裡的那份不動。</p>', { kind: 'deep' })
 .conclude('除法只在註冊時做一次，之後每次換算是一次乘法加一次位移。',
   { proof: 'GDB：clocksource <code>mult=134217728 shift=23</code>（16 ns／週期）；clockevent <code>mult=8388608 shift=27</code>（0.0625 週期／ns）。', cite: ['kernel/time/clocksource.c', 'The @maxsec conversion range argument controls the time frame in'] })
@@ -45,14 +87,14 @@ P.chapter({ series, n: 1 })
 .p('共通層 <code>clockevents_program_event()</code> 把絕對時間變成週期數：')
 .code({ file: 'kernel/time/clockevents.c', fn: 'int clockevents_program_event(struct clock_event_device *dev, ktime_t expires, bool force)', from: 'delta = ktime_to_ns(ktime_sub(expires, ktime_get()));', to: 'dev->next_event_forced = 1;',
   focus: { delta: 'delta = ktime_to_ns(ktime_sub(expires, ktime_get()));', past: 'if (delta <= 0 && !force)', clamp: 'delta = min(delta, (int64_t) dev->max_delta_ns);', conv: 'cycles = ((u64)delta * dev->mult) >> dev->shift;', minimum: 'if (dev->set_next_event(dev->min_delta_ticks, dev)) {' } })
-.p('時間已經過了又沒要求 <code>force</code>，就回 <code>-ETIME</code>。太遠就夾到 <code>max_delta_ns</code>：中斷會提早來，上層發現還沒到期，再排一次。太近（不到 <code>min_delta_ns</code>）就改排硬體最小值。')
+.p('時間已經過了又沒要求 <code>force</code>，就回 <code>-ETIME</code>。太遠就夾到 <code>max_delta_ns</code>：中斷會提早來，上層發現還沒到期，再排一次。太近（不到 <code>min_delta_ns</code>）就改排硬體最小值。hrtimer 會要求 <code>force</code>，過期時也改排最短時間，不會收到 <code>-ETIME</code>。')
+.p('把四種情形放在同一條時間軸上，看硬體實際排在哪裡：')
+.fig(clamp)
+.p('不管太近或太遠，硬體都會排到一次中斷；來得太早，上層就再排一次。這台機器的門檻是 1000 ns，最短是 15 個週期（240 ns），所以要求落在兩者之間時也會早到。')
 .p('驅動層只做一件事：讀現在的計數，加上週期數，寫進比較暫存器 <code>CVAL</code>。')
 .code({ file: ARCH, fn: 'static __always_inline void set_next_event(const int access, unsigned long evt,', focus: {
   en: 'ctrl |= ARCH_TIMER_CTRL_ENABLE;', cnt: 'cnt = __arch_counter_get_cntvct();', cval: 'arch_timer_reg_write_cp15(access, ARCH_TIMER_REG_CVAL, evt + cnt);' } })
-.fig({ type: 'memory', id: 'line', title: '計數器時間軸', regions: [
-  { id: 'past', label: '已經過去', w: 5, cls: 'dim' }, { id: 'wait', label: 'evt 個週期', w: 4, cls: 'hot' }, { id: 'after', label: '中斷條件成立', w: 3, cls: 'ok' } ],
-  ptrs: [ { id: 'now', label: 'CNTVCT（現在）', at: 'wait' }, { id: 'cval', label: 'CVAL', at: 'after' } ],
-  caption: '計數到達 CVAL 後，CTRL 的 ISTATUS 位元成立，中斷訊號送到 GIC。' })
+.p('計數到達 <code>CVAL</code> 後，<code>CTRL</code> 的 ISTATUS 位元成立，中斷訊號送到 GIC。')
 .conclude('排中斷就是寫一個<b>絕對的</b>比較值；上層只需要給「多久以後」。',
   { proof: 'CPU 0 的 <code>set_next_event</code> 指向 <code>arch_timer_set_next_event_virt</code>；<code>min_delta_ns=1000</code>、<code>max_delta_ns=2199023255551</code>（約 36 分鐘）。' })
 
@@ -62,6 +104,9 @@ P.chapter({ series, n: 1 })
 .code({ file: ARCH, fn: 'static __always_inline irqreturn_t timer_handler(const int access,', focus: {
   st: 'if (ctrl & ARCH_TIMER_CTRL_IT_STAT) {', mask: 'ctrl |= ARCH_TIMER_CTRL_IT_MASK;', call: 'evt->event_handler(evt);' } })
 .p('先遮住中斷，再呼叫 handler。這個 timer 是 level 型訊號：條件成立期間一直拉著，不遮住就會立刻再進來。下一次 <code>set_next_event()</code> 寫新的 <code>CVAL</code> 並解除遮罩。')
+.p('一步一步看訊號什麼時候拉著、什麼時候被擋住：')
+.fig(lvl)
+.p('順序是先遮住、再換比較值、最後解除，所以同一次到期只進來一次中斷。圖中的「遮罩」是 <code>CTRL</code> 的 IMASK 位元（程式碼的 <code>IT_MASK</code>），「到了嗎？」是 ISTATUS 位元（<code>IT_STAT</code>）。')
 .p('切換發生在 CPU 第一次發現可以用高精度模式時：')
 .code({ file: 'kernel/time/hrtimer.c', fn: 'static void hrtimer_switch_to_hres(void)', focus: {
   init: 'if (tick_init_highres()) {', on: 'base->hres_active = true;', tick: 'tick_setup_sched_timer(true);', go: 'retrigger_next_event(NULL);' } })
