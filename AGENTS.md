@@ -9,7 +9,10 @@
 - 正在追查的問題寫在 `.ai/DEBUG.md`。
 
 ### 每次開始與結束
-- 開始工作前：讀 `.ai/RECORD.md` 的 `Current state` 和 `Handoff summary`，再執行 `tools/vm.sh`（掛載原始碼並啟動 VM）。
+- 開始工作前：讀 `.ai/RECORD.md` 的 `Current state` 和 `Handoff summary`，再依這次要做的事掛載原始碼：
+  - 只改文字、圖、版面、重建網頁：執行 `tools/vm.sh --mount`，不啟動 VM。
+  - 要跑實驗、`verify/run.sh`、編 kernel，或寫新的量測數字：執行 `tools/vm.sh`（掛載原始碼並啟動 VM）。
+  - 做到一半發現需要 VM：直接執行 `tools/vm.sh`。沒在 VM 跑過的結果不要寫成已驗證。
 - 結束一個回合前：更新 `.ai/RECORD.md` 的 `Current state`、`Open TODOs`、`Handoff summary`，以及這次新增的決策。
 - 整個任務完成時（不是每個回合，中斷後還要靠暫存檔接續）清理暫存：
   1. subagent 都結束後才清。值得留的先搬進 repo，例如量測原始輸出放 `verify/`。
