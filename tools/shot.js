@@ -31,13 +31,25 @@ async function acquire() {
     await sleep(250 + Math.random() * 250);
   }
 }
-process.on('exit', release);
+// 收尾：正常結束、出錯、被中斷都會走到這裡，不留下 Chrome 和設定檔
+let live = null; // { proc, prof }
+const wipe = d => { try { fs.rmSync(d, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }); } catch {} };
+process.on('exit', () => { if (live) { live.proc.kill('SIGKILL'); wipe(live.prof); } release(); });
+// 前一次被 SIGKILL 時來不及收尾：設定檔名稱帶 pid，pid 不在了就連同它的 Chrome 一起清掉
+function sweep() {
+  for (const d of fs.readdirSync(os.tmpdir())) {
+    const m = d.match(/^lt-shot-(\d+)-/); if (!m || alive(Number(m[1]))) continue;
+    spawnSync('pkill', ['-9', '-f', '--', 'user-data-dir=.*/' + d]); wipe(path.join(os.tmpdir(), d));
+  }
+}
 for (const s of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(s, () => process.exit(130));
 
 async function browser(fn) {
   await acquire();
-  const prof = fs.mkdtempSync(path.join(os.tmpdir(), 'lt-shot-'));
+  sweep();
+  const prof = fs.mkdtempSync(path.join(os.tmpdir(), `lt-shot-${process.pid}-`));
   const proc = spawn(CHROME, ['--headless=new', '--disable-gpu', '--no-first-run', '--no-default-browser-check', '--disable-background-networking', '--disable-extensions', '--hide-scrollbars', '--allow-file-access-from-files', '--remote-debugging-port=0', `--user-data-dir=${prof}`, 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] });
+  live = { proc, prof };
   try {
     const url = await new Promise((ok, no) => {
       let b = ''; const t = setTimeout(() => no(new Error('Chrome 30 秒內沒有啟動\n' + b)), 30000);
@@ -68,7 +80,7 @@ async function browser(fn) {
   } finally {
     proc.removeAllListeners('exit');
     if (proc.exitCode === null) { const gone = new Promise(r => proc.once('exit', r)); proc.kill('SIGTERM'); await Promise.race([gone, sleep(2000)]); if (proc.exitCode === null) proc.kill('SIGKILL'); }
-    try { fs.rmSync(prof, { recursive: true, force: true, maxRetries: 3 }); } catch {}
+    wipe(prof); live = null;
     release();
   }
 }

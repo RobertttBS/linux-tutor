@@ -74,6 +74,10 @@ Verification: 不適用。
 
 ## Recent completed work
 
+- Date: 2026-12-25
+  Outcome: 任務結束自動清理。`tools/shot.js` 被中斷時原本會留下 Chrome 和設定檔，已修；`AGENTS.md` 加上任務完成時清理暫存的規則。
+  Verification: 正常結束、SIGTERM、SIGINT 後都沒有殘留；SIGKILL 後由下一次啟動清掉；兩個同時執行不互相影響。
+
 - Date: 2026-12-25（補圖 session）
   Outcome: 全書補圖完成。26 章 150 回，每回至少一張非表格的圖；全書共 97 個動畫。Ch1–Ch26 都通過事實、新手兩種審查，P1 已修。圖解頁 73 頁逐頁看過：地圖改直式，390px 不用左右滑。
   Verification: `tools/build-all.sh` exit 0；codestory 26 章 check 0 fail；codeviz 73 頁 check 通過；390 和 1200 寬 audit 只剩 5 個誤報（05/03、06/01、07/01、09/01、21/05，標籤原本就有「…」）。

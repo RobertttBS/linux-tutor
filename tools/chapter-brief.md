@@ -35,7 +35,7 @@
   使用者空間程式在 VM 用 `gcc -static` 編（`tools/vm.sh gcc -static -o ... ...`）。VM 裡缺工具可以 `sudo apt-get install`。
   QEMU 參數可接在 build ID 後面（例如網卡、`-M virt,virtualization=on -cpu max`）。
 - 截圖放 scratchpad 下你自己的子目錄（各 agent 共用 scratchpad）。流程圖的 `hook` 節點要加角標時用 `badge: 'eBPF'`。
-- 截圖：`"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --headless=new --hide-scrollbars --window-size=1300,3000 --screenshot=<scratchpad>/x.png "file://<絕對路徑>.html?only=s1"`。
+- 截圖：`node tools/shot.js page "<頁面>.html?only=s1" <scratchpad>/x.png --width 1300 --full`。不要直接開 Chrome，會留下沒關的程序。
   每一回至少看一次桌機寬度，每章抽一回看手機寬度（500px）。檢查：標籤沒截斷、箭頭不壓節點、元素不重疊。
 
 - codeviz 的 anchor 子字串常抓到第一個出現處（多半是錯誤路徑）。build 後逐步核對每一步反白的行號是不是你要講的那一行。

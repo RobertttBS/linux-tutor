@@ -11,6 +11,11 @@
 ### 每次開始與結束
 - 開始工作前：讀 `.ai/RECORD.md` 的 `Current state` 和 `Handoff summary`，再執行 `tools/vm.sh`（掛載原始碼並啟動 VM）。
 - 結束一個回合前：更新 `.ai/RECORD.md` 的 `Current state`、`Open TODOs`、`Handoff summary`，以及這次新增的決策。
+- 整個任務完成時（不是每個回合，中斷後還要靠暫存檔接續）清理暫存：
+  1. subagent 都結束後才清。值得留的先搬進 repo，例如量測原始輸出放 `verify/`。
+  2. 用 `trash` 清空自己的暫存目錄，並確認沒有自己啟動的 headless Chrome 還在跑。
+  3. 不是自己建立的只列出來回報，不刪。
+- 開 Chrome 一律用 `tools/shot.js`，它會自己關掉 Chrome 並刪設定檔。
 
 ### 使用者說「開始製作」或「繼續」時
 長任務模式：一直做到 `Open TODOs` 清空，中途不停下來等確認（2026-12-25 使用者決定要長任務執行）。
