@@ -179,21 +179,12 @@ Verification: 不適用。
   Priority: 3
 - TODO: 檢查版型在 390px 寬是否橫向溢出（Ch15、Ch16 審查量到 scrollWidth 481–915，成因未確認）。全部章節寫完後一起修模板。
   Priority: 3
-- TODO: 把 `anim-figure` skill（`~/.claude/skills/anim-figure`）接進 `tools/code-story` 產生器，先做 3 處試點（2026-12-25 使用者決定）。
+- TODO: 全書補圖（Ch1–Ch26）。2026-12-25 09:45 起由「補圖 session」執行，其他 session 不要做這一項。
   Priority: 2
-  Next action: 等 Ch19–Ch21 commit 後再改。新增 `anim` 圖型，內嵌 skill 的 `player.css`、`player.js`；`check.js` 要能檢查 `code.lines` 是否過期。試點：Ch2 第 3 回（紅黑樹旋轉）、Ch4 第 3 回（copy-on-write）、Ch10 第 2 回（寬限期），資料用 skill 的 `examples/`。使用者看過試點後才推到其他章，每回最多 1 個動畫。另補「樹」和「時間軸」靜態圖型。不用 AI 生圖，GIF 只當匯出格式。
-
-## 等使用者處理
-
-無。
-
-## 已知偏差
-
-- Ch2–Ch4 每回閱讀估計 6–11 分鐘，低於 SPEC §3 的 15–20 分鐘。Ch7 起要求 12–20 分鐘。要拉長就逐章加節。
-
-## Resolved debug summaries
-
-無。
+  範圍：補圖 session 改 `tools/code-story/`、`tools/shot*`，以及已 commit 章節（Ch1–Ch21）的 `codestory/`、`codeviz/`。Ch22 以後由撰寫 session 寫完並 commit 後才接手。
+  使用者決定：試點樣式已確認，直接推到所有章；每回最多 1 個動畫；最多 6 個 subagent；不用 AI 生圖；GIF 只當匯出格式；不 push。
+  階段：0 權限 → 1 產生器與三個試點 → 2 規劃 → 3 製作 → 4 兩種審查 → 5 codeviz 版面。
+  目前：階段 0 完成，階段 1 進行中。各章定案寫在該章 `progress.md` 的「補圖」段。
 
 ## Handoff summary
 
