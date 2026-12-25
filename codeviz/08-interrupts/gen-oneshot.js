@@ -90,14 +90,14 @@ function hardIrq(second) {
 function threadTake() {
   if (!s.run) throw new Error('no work');
   s.run = 0; s.thr = '執行中'; s.cpu = 'irq/22-ch08';
-  st('take', s.th ? 'thread 回到 <code>irq_wait_for_interrupt()</code> 的迴圈。<code>RUNTHREAD</code> 已經是 1，它取走後直接做，不用睡。' : '排程器選到 irq thread。<code>irq_wait_for_interrupt()</code> 用 <code>test_and_clear_bit</code> 取走 <code>RUNTHREAD</code>。', s.th ? '不睡直接做' : 'thread 醒', '取走記號，開始做。', { a: ['wake'], f: ['thr', 'desc.RUNTHREAD'] });
+  st('take', s.th ? 'thread 回到 <code>irq_wait_for_interrupt()</code> 的迴圈。<code>RUNTHREAD</code> 已經是 1，它取走後直接做，不用睡。' : '排程器選到 irq thread。<code>irq_wait_for_interrupt()</code> 用 <code>test_and_clear_bit</code> 取走 <code>RUNTHREAD</code>。', s.th ? '不睡直接做' : 'thread 醒', '取走記號，開始做。', { a: s.th ? [] : ['wake'], f: ['thr', 'desc.RUNTHREAD'] });
   s.th++; s.thr = '在 thread_fn 裡（睡）';
   st('fn', '<code>thread_fn()</code> 執行。這裡是一般 process context，可以睡、可以拿 mutex。', `thread_fn ${s.th}`, '真正費時的工作在這裡。', { f: ['thr'] });
 }
 function finalize() {
   s.thr = 'finalize';
   if (s.run) throw new Error('RUNTHREAD set again: not in this scenario');
-  st('chk', '回來後拿 <code>desc-&gt;lock</code>，確認沒有又被叫醒（<code>RUNTHREAD</code> 是 0）。', `檢查 ${s.th}`, '確認沒有新的工作在等。', { a: ['fin'], f: ['desc.RUNTHREAD'] });
+  st('chk', '回來後拿 <code>desc-&gt;lock</code>，確認沒有又被叫醒（<code>RUNTHREAD</code> 是 0）。', `檢查 ${s.th}`, '確認沒有新的工作在等。', { a: [], f: ['desc.RUNTHREAD'] });
   s.oneshot &= ~action.thread_mask;
   st('and', '清掉自己在 <code>threads_oneshot</code> 的 bit。共用線時，最後一個清完的才會 unmask。', `清 bit ${s.th}`, '自己那份做完了。', { a: ['fin'], f: ['desc.threads_oneshot'] });
   if (s.oneshot || !s.masked) throw new Error('should unmask');

@@ -49,6 +49,7 @@ repo：`/Users/robert/Desktop/linux-tutor`。原始碼：`/Volumes/LinuxSrc/linu
 - store buffer（兩邊都讀到舊值）：Ch9 第 2 回 `sb`；lockdep 的鎖順序成環：Ch9 第 5 回 `ring`（Ch17、Ch26 引用）；RT 的鎖等級：Ch9 第 6 回 `nest`。同一顆 CPU 等自己手上的鎖只畫在 Ch8 第 3 回 `dead`。
 - RCU：釋出指標的順序 Ch10 第 1 回 `pub`；葉節點往上回報 Ch10 第 3 回 `up`；被搶走的讀者 Ch10 第 4 回 `blk`；SRCU 兩組計數 Ch10 第 5 回 `flip`；per-CPU 位址換算 Ch10 第 6 回 `pa`。
 - 記憶體配置：水位高低 Ch11 第 1 回 `wm`；pcp 只試鎖 Ch11 第 3 回 `re`；叫醒 kswapd 後不等 Ch11 第 4 回 `k`；搬頁 Ch11 第 4 回 `cp`；slab 各層換陣列 Ch11 第 5 回 `barnf`；固定庫存 Ch11 第 6 回 `mp`；`fs_reclaim` 當成鎖 Ch11 第 6 回 `dd`（Ch17 第 6 回可引用）。
+- 虛擬記憶體：VMA 寫鎖一次全解 Ch12 第 1 回 `wl`；加計數後再比號碼 Ch12 第 2 回 `door`；兩人補同一頁 Ch12 第 3 回 `race`；換頁先清 PTE Ch12 第 4 回 `ord`；anon_vma 反查 Ch12 第 5 回 `av`；ASID 換世代 Ch12 第 6 回 `asid`；先失效再釋放頁 Ch12 第 6 回 `early`。
 - 記憶體回收：加引用後再讀一次格子 Ch13 第 1 回 `again`；預讀記號 Ch13 第 1 回 `win`；寫回前改唯讀 Ch13 第 2 回 `mk`；low／high 遲滯 Ch13 第 3 回 `wm`；refault distance Ch13 第 4 回 `rd`；換出換入 Ch13 第 5 回 `swp`；OOM 分母 Ch13 第 6 回 `score`。
 
 ## 規劃者（只讀不改專案檔案）
