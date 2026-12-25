@@ -61,7 +61,7 @@ P.chapter({ series, n: 1 })
   title: '先離開隊伍，CPU 才放手',
   alt: '時間軸：一個 task 依序排隊、執行、正要睡、睡著、又排隊。on_rq 在正要睡時已經變 0，on_cpu 到睡著時才變 0',
   width: 390, height: 206,
-  legend: '示意，不按比例。省略搬移中（on_rq = 2），以及睡了仍留在隊伍上的延後出隊（第 6 章第 4 回）。',
+  legend: '示意，不按比例。省略搬移中（on_rq = 2），以及睡了仍留在隊伍上的延後出隊（Ch6 第 4 回）。',
   items: {
     v1: { shape: 'vline', x: 158, y: 106, h: 132 }, v2: { shape: 'vline', x: 231, y: 106, h: 132 },
     s1: { shape: 'text', x: 48, y: 20, label: '排隊', size: 14 }, s2: { shape: 'text', x: 121, y: 20, label: '執行', size: 14 },

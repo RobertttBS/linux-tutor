@@ -17,7 +17,7 @@ P.chapter({ series, n: 2 })
   title: '先宣告再檢查，喚醒才不會白叫',
   alt: '時間軸：先檢查再宣告時，喚醒落在兩步之間，對方還沒宣告要睡，所以白叫，之後一直睡；先宣告再檢查時，同一刻的喚醒會把狀態改回可執行，不會睡著',
   width: 390, height: 238,
-  legend: '示意，不按比例。這裡只看程式順序；CPU 自己重排讀寫的問題要靠 memory barrier，見第 9 章第 2 回。',
+  legend: '示意，不按比例。這裡只看程式順序；CPU 自己重排讀寫的問題要靠 memory barrier，見 Ch9 第 2 回。',
   items: {
     v: { shape: 'vline', x: 190, y: 130, h: 190 },
     t: { shape: 'text', x: 190, y: 20, label: '條件成立，來叫醒', size: 14 },
