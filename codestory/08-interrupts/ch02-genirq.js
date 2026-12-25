@@ -92,7 +92,7 @@ P.chapter({ series, n: 2 })
 
 .section('跑完這條線上的所有 handler', {
   goal: '呼叫 driver 的函式時不拿鎖，同時保證同一條線不會在兩顆 CPU 上重入。',
-  problem: '拿著 <code>desc-&gt;lock</code> 呼叫 handler 的話，handler 裡的 <code>disable_irq_nosync()</code> 會自我死鎖，其他 CPU 查狀態也要乾等。放掉鎖的話，要有別的方法擋住同時進來的第二次。' })
+  problem: '拿著 <code>desc-&gt;lock</code> 呼叫 handler 的話，handler 裡的 <code>disable_irq_nosync()</code> 會自我死結，其他 CPU 查狀態也要乾等。放掉鎖的話，要有別的方法擋住同時進來的第二次。' })
 .code({ file: HAN, fn: 'irqreturn_t handle_irq_event(struct irq_desc *desc)', focus: {
     set: { has: 'irqd_set(&desc->irq_data, IRQD_IRQ_INPROGRESS);', refs: ['inp-set', 'inp-flag'] }, un: { has: 'raw_spin_unlock(&desc->lock);', refs: ['inp-set'] }, call: { has: 'ret = handle_irq_event_percpu(desc);', refs: ['inp-run'] }, lk: { has: 'raw_spin_lock(&desc->lock);', refs: ['inp-clr'] } } })
 .p('放鎖之後，同一條中斷有可能送到另一顆 CPU，例如剛改派過的 MSI 中斷（上一節表格裡的 LPI）。看圖裡 CPU1 做了什麼，以及欠的那一次由誰補。')

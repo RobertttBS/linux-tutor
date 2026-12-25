@@ -31,7 +31,7 @@ P.chapter({ series: __dirname + '/series.json', n: 1 })
 .section('讓共享變成逐項的選擇', {
   goal: '建立 task 時，位址空間、檔案表、訊號處理各自決定共享或複製一份。',
   problem: 'thread 要共享記憶體和檔案；fork 出來的子行程要獨立；容器還要介於兩者之間。如果寫「建立 process」和「建立 thread」兩條路，中間的組合就做不到。' })
-.p('每種資源各有一個 <code>copy_xxx()</code>，看同一組 <code>clone_flags</code> 裡的一個 bit。檔案表是最清楚的例子：有 <code>CLONE_FILES</code> 就把參考計數加一、指向同一份；沒有就複製一份。')
+.p('每種資源各有一個 <code>copy_xxx()</code>，看同一組 <code>clone_flags</code> 裡的一個 bit。檔案表是最清楚的例子：有 <code>CLONE_FILES</code> 就把引用計數加一、指向同一份；沒有就複製一份。')
 .code({ file: FORK, fn: 'static int copy_files(u64 clone_flags, struct task_struct *tsk,', focus: {
     share: 'if (clone_flags & CLONE_FILES) {', ref: 'atomic_inc(&oldf->count);', dup: 'newf = dup_fd(oldf, NULL);' } })
 .p('位址空間也是同一個形狀，看的是 <code>CLONE_VM</code>：')
@@ -88,7 +88,7 @@ P.chapter({ series: __dirname + '/series.json', n: 1 })
 .p('kernel thread 的特徵是 <code>PF_KTHREAD</code> 旗標，而且沒有 <code>mm</code>。要拿別的 task 的 <code>mm</code>，不能直接讀指標：那個 task 可能正在退出。要用 <code>get_task_mm()</code>：')
 .code({ file: FORK, fn: 'struct mm_struct *get_task_mm(struct task_struct *task)', focus: {
     kt: 'if (task->flags & PF_KTHREAD)', lock: 'task_lock(task);', get: 'mmget(mm);' } })
-.p('<code>task_lock()</code> 保護 <code>task-&gt;mm</code> 不在讀的當下被換掉，<code>mmget()</code> 增加參考計數，用完要配 <code>mmput()</code>。kernel thread 可能暫時借用別人的 <code>mm</code>（<code>kthread_use_mm()</code>），所以要先檢查 <code>PF_KTHREAD</code>，只看指標不夠。')
+.p('<code>task_lock()</code> 保護 <code>task-&gt;mm</code> 不在讀的當下被換掉，<code>mmget()</code> 增加引用計數，用完要配 <code>mmput()</code>。kernel thread 可能暫時借用別人的 <code>mm</code>（<code>kthread_use_mm()</code>），所以要先檢查 <code>PF_KTHREAD</code>，只看指標不夠。')
 .aside('<p><code>copy_process()</code> 之外，還有兩個包裝：<code>kernel_thread()</code> 建立有 <code>PF_KTHREAD</code> 的 thread；<code>user_mode_thread()</code> 建立一個沒有 <code>PF_KTHREAD</code>、之後會 exec 成 user 程式的 thread。PID 1 是 <code>rest_init()</code> 直接呼叫 <code>kernel_clone()</code> 建的，同樣沒有 <code>PF_KTHREAD</code>，起步時也沒有 <code>mm</code>。</p>', { kind: 'deep' })
 .conclude('<code>tgid</code> 是「process」，<code>pid</code> 是「thread」，<code>PF_KTHREAD</code> 是 kernel thread。常見錯法是直接解參考 <code>other-&gt;mm</code>。',
   { proof: 'GDB 停在第一次 <code>wake_up_new_task</code>：新 task 的 <code>PF_KTHREAD=0</code> 而 <code>mm=0</code>，它的起始函式是 <code>kernel_init</code>（PID 1）。', cite: [['init/main.c', 'kernel_init,', 755], ['init/main.c', 'pid = kernel_clone(&init_args);']] })

@@ -115,7 +115,7 @@ P.chapter({ series, n: 3 })
 
 .section('讓沒登記的存取照樣爆炸', {
   goal: '修復只給宣告過要碰 user 的指令；其他 kernel 程式誤碰 user 或壞指標，仍然立刻 oops。',
-  problem: '如果任何 kernel fault 都能默默跳過，bug 就藏起來了。page fault handler 還可能去睡著等 lock；一個本來就有 bug 的位置若持著同一個 lock，會直接死鎖。' })
+  problem: '如果任何 kernel fault 都能默默跳過，bug 就藏起來了。page fault handler 還可能去睡著等 lock；一個本來就有 bug 的位置若持著同一個 lock，會直接死結。' })
 .p('PAN 之類的權限 fault 進到 <code>do_page_fault()</code> 時，先問這條指令有沒有資格碰 user：')
 .code({ file: FAULT, fn: 'static int __kprobes do_page_fault(unsigned long far, unsigned long esr,', from: 'if (is_ttbr0_addr(addr) && is_el1_permission_fault(addr, esr, regs)) {', to: '"access to user memory outside uaccess routines",', title: 'do_page_fault()（節錄）', focus: {
   a: 'if (!insn_may_access_user(regs->pc, esr))' } })

@@ -17,7 +17,7 @@ P.chapter({ series, n: 5 })
 .code({ file: 'include/asm-generic/vmlinux.lds.h', fn: '#define INIT_CALLS_LEVEL(level)', from: '#define INIT_CALLS_LEVEL(level)', to: '__initcall_end = .;',
   focus: { s: { has: '__initcall##level##_start = .;', refs: ['l-core'] }, k: 'KEEP(*(.initcall##level##.init))			\\', e: { has: '__initcall_start = .;', refs: ['l-early'] }, rf: 'INIT_CALLS_LEVEL(rootfs)				\\' } })
 .p('<code>KEEP</code> 是 linker script 指令：即使沒有任何程式引用，也不要當死碼丟掉。這些項目只靠前後的符號被走訪，所以一定要加。')
-.p('表是怎麼收集出來的，見 Ch1 第 3 回的動畫。這裡看收好之後，哪個迴圈走哪一段：')
+.p('表是怎麼收集出來的，見 Ch1 第 3 回的 initcall 表。這裡看收好之後，哪個迴圈走哪一段：')
 .fig({ type: 'tree', id: 'l', title: 'B1 的 initcall 表，由兩個迴圈分段走',
   alt: '第一個迴圈在其他 CPU 上線前走完 early。第二個迴圈在上線後從 pure 走到 late，共 8 輪，每輪一層，只有第 6 輪同時走 fs 和 rootfs',
   width: 390, height: 508,

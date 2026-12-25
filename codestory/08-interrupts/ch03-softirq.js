@@ -115,7 +115,7 @@ P.chapter({ series, n: 3 })
   { proof: '30 次自我重排：<code>1..10 in swapper/1</code>，<code>11..30 in ksoftirqd/1</code>。', cite: [SOFT, 'we want to handle softirqs as soon as possible, but they'] })
 
 .section('用關掉 BH 保護共用資料', {
-  goal: 'process context 和 softirq 共用一份資料時不會死鎖。',
+  goal: 'process context 和 softirq 共用一份資料時不會死結。',
   problem: 'process 拿著 spinlock 時被中斷，返回路徑上跑 softirq，softirq 去拿同一把鎖。持鎖的人是被它打斷的程式，永遠等不到。' })
 .p('下圖上下兩組只差 A 用哪一種鎖，softirq 端都用 <code>spin_lock()</code>。<code>spin_lock_bh()</code> 會在持鎖期間關掉 BH，也就是不准本 CPU 跑 softirq。看中斷之後，A 還有沒有機會放鎖：')
 .fig({ type: 'timeline', id: 'dead',

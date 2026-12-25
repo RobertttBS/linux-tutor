@@ -79,7 +79,7 @@ P.chapter({ series, n: 4 })
   { id: 'b-fp', cells: ['4', '<code>FOREIGN_FPSTATE</code>', '重新載入浮點暫存器'] } ] })
 .p('<code>0x18</code> 就是 bit 3 加 bit 4。bit 4 表示這顆 CPU 上的浮點暫存器內容不是目前任務的。context switch 不載入，也不靠 trap：回 user 前在出口呼叫 <code>fpsimd_restore_current_state()</code> 裝回去。')
 .p('迴圈尾端「關中斷、再讀旗標」，跟上一節的理由相同。讀到 0 才離開，離開時中斷是關的。')
-.aside('<p><code>NEED_RESCHED</code> 在出口處理只是其中一個搶占點。<code>B1</code> 是 <code>CONFIG_PREEMPT=y</code>，kernel 裡被中斷打斷時也可能換掉（第 6 章）。</p>', { kind: 'deep' })
+.aside('<p><code>NEED_RESCHED</code> 在出口處理只是其中一個搶佔點。<code>B1</code> 是 <code>CONFIG_PREEMPT=y</code>，kernel 裡被中斷打斷時也可能換掉（第 6 章）。</p>', { kind: 'deep' })
 .p('迴圈裡各項的順序不需要很講究，因為任何一項又產生新工作，下一輪都會接住。例如送訊號的過程中寫 user 堆疊而 page fault、睡了一覺，期間 <code>NEED_RESCHED</code> 被設起，下一輪就會 <code>schedule()</code>。')
 .p('想在執行中的系統上觀察出口做了什麼：tracefs 的 <code>sched:sched_switch</code> 能看到切換，<code>signal:signal_deliver</code> 能看到訊號在哪個時間點交給 process（未在本教材的環境跑過）。')
 .conclude('<b>手法：「處理、再檢查」的迴圈配上關中斷的最後一次檢查</b>，沒有漏掉事件的空窗。',

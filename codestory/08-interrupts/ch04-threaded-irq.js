@@ -121,7 +121,7 @@ P.chapter({ series, n: 4 })
 .p('不搬的三種：明說 <code>IRQF_NO_THREAD</code>（timer、中斷控制器本身的串接）、per-CPU 中斷、已經是 <code>IRQF_ONESHOT</code> 的。原本的 handler 是在「中斷關閉、不會被 softirq 打斷」的假設下寫的，thread 版要幫它重建這個環境：')
 .code({ file: MAN, fn: 'static irqreturn_t irq_forced_thread_fn(struct irq_desc *desc, struct irqaction *action)', focus: {
     bh: 'local_bh_disable();', irq: { has: 'local_irq_disable();', near: 1166 }, run: 'ret = irq_thread_fn(desc, action);' } })
-.p('非 RT 時關 BH 和中斷，handler 裡照樣不能睡。<code>PREEMPT_RT</code> 不關中斷，而且 <code>spinlock_t</code> 在 RT 下本身可睡（Ch9），handler 就真的可以被搶占。')
+.p('非 RT 時關 BH 和中斷，handler 裡照樣不能睡。<code>PREEMPT_RT</code> 不關中斷，而且 <code>spinlock_t</code> 在 RT 下本身可睡（Ch9），handler 就真的可以被搶佔。')
 .fig({ type: 'table', id: 'fc', title: '同一個 request_irq()，三種開機方式', cols: ['', '一般', '<code>threadirqs</code>', '<code>PREEMPT_RT</code>'], rows: [
     { cells: ['handler 在哪跑', 'hardirq', 'irq thread（中斷仍關）', 'irq thread（中斷開）'] },
     { id: 'fc-no', cells: ['<code>IRQF_NO_THREAD</code>', 'hardirq', 'hardirq', 'hardirq'] },
@@ -132,7 +132,7 @@ P.chapter({ series, n: 4 })
 .p('<code>hardirq=0</code>，名字是 irq thread，<code>0x200</code> 是 <code>local_bh_disable()</code>，<code>irqs_off=1</code> 是上面補的 <code>local_irq_disable()</code>。GIC 上已經不是 active：eoi 在硬中斷裡就做完了。')
 .p('<b>帶 <code>IRQF_ONESHOT</code> 的 primary 是例外</b>。上面的 <code>irq_setup_forced_threading()</code> 看到這個旗標就直接返回，<code>threadirqs</code> 和 <code>PREEMPT_RT</code> 都不搬它，它仍在 hardirq。RT 上 <code>spinlock_t</code> 會睡，所以這種 primary 只能拿 <code>raw_spinlock_t</code>，而且只做最少的事：不忙等硬體暫存器。', { cite: ['Documentation/core-api/real-time/differences.rst', 'handler does not acquire any sleeping locks, as it will not be threaded.'] })
 .fig({ type: 'table', id: 'rg', title: 'primary handler：註冊方式 × 開機模式', cols: ['註冊方式', '一般', '<code>threadirqs</code>', '<code>PREEMPT_RT</code>', '跟別人共用資料用的鎖'], rows: [
-    { cells: ['<code>request_irq()</code>，或有 primary 但沒給 <code>IRQF_ONESHOT</code>', 'hardirq，不能睡', 'irq thread，關中斷、關 BH，不能睡', 'irq thread，可被搶占，<code>spinlock_t</code> 會睡', '<code>spinlock_t</code>；另一端 <code>spin_lock_irqsave()</code>'] },
+    { cells: ['<code>request_irq()</code>，或有 primary 但沒給 <code>IRQF_ONESHOT</code>', 'hardirq，不能睡', 'irq thread，關中斷、關 BH，不能睡', 'irq thread，可被搶佔，<code>spinlock_t</code> 會睡', '<code>spinlock_t</code>；另一端 <code>spin_lock_irqsave()</code>'] },
     { cells: ['primary 加 <code>thread_fn</code>，帶 <code>IRQF_ONESHOT</code>', 'hardirq，不能睡', 'hardirq，不能睡', '<b>hardirq，不能睡</b>', '<code>raw_spinlock_t</code>；另一端 <code>raw_spin_lock_irqsave()</code>'] },
     { cells: ['<code>IRQF_NO_THREAD</code> 或 per-CPU 中斷', 'hardirq，不能睡', 'hardirq，不能睡', 'hardirq，不能睡', '<code>raw_spinlock_t</code>；另一端 <code>raw_spin_lock_irqsave()</code>'] },
     { cells: ['只有 <code>thread_fn</code>（<code>handler=NULL</code>）', '—', '—', '—', '沒有自己的 primary；<code>thread_fn</code> 三種模式都在 irq thread、能睡，用 mutex 或 <code>spinlock_t</code>'] } ],

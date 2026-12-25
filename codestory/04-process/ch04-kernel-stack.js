@@ -134,7 +134,7 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
 .p('用法固定：<code>try_get_task_stack()</code> 回 <code>NULL</code> 就放棄，成功的話讀完呼叫 <code>put_task_stack()</code>。kernel 自己印別人的 call trace 時也這樣做：')
 .code({ file: 'kernel/stacktrace.c', fn: 'unsigned int stack_trace_save_tsk(struct task_struct *tsk, unsigned long *store,', near: 140, title: 'stack_trace_save_tsk()', focus: { get: 'if (!try_get_task_stack(tsk))', put: 'put_task_stack(tsk);' } })
 .p('觀察 stack 的方法：<code>/proc/&lt;pid&gt;/stack</code> 看睡著的 task 停在哪條呼叫鏈；<code>CONFIG_DEBUG_STACK_USAGE</code> 讓 task 退出時回報用掉最多的深度（<code>B1</code> 沒開）。')
-.conclude('<b>手法：同一個物件裡生命期不同的部分，各給一個參考計數。</b>',
+.conclude('<b>手法：同一個物件裡生命期不同的部分，各給一個引用計數。</b>',
   { proof: '未確認：在 <code>B2</code>（KASAN）讀一個剛退出的 task 的 stack 可驗證；本章沒有跑。' })
 
 .verify('<p><code>apps/ch04-stack</code> 是一個 module。執行：</p><pre>tools/module.sh apps/ch04-stack b1\ntools/vm.sh env MODS=apps/ch04-stack/stk.ko TEST=apps/ch04-stack/run.sh tools/qemu.sh b1</pre>' +

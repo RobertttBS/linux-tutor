@@ -44,7 +44,7 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
 .p('在這條切換路徑上，歸還發生在新 task 的 stack 上，page table 已經換走之後：')
 .code({ file: CORE, fn: 'static struct rq *finish_task_switch(struct task_struct *prev)', from: 'if (mm) {', to: 'mmdrop_lazy_tlb_sched(mm);', title: 'finish_task_switch()（節錄：歸還借用）', focus: { drop: 'mmdrop_lazy_tlb_sched(mm);' } })
 .p('不變量：kernel thread 的 <code>mm</code> 平常是 <code>NULL</code>，不要拿 <code>active_mm</code> 當成「它的位址空間」去讀寫 user 位址。要存取某個行程的 user 記憶體，用 <code>kthread_use_mm()</code>。它會暫時把 <code>mm</code> 設成那個行程的，用完呼叫 <code>kthread_unuse_mm()</code> 設回 <code>NULL</code>。')
-.aside('<p>兩個 thread 屬於同一行程時 <code>prev-&gt;active_mm == next-&gt;mm</code>，arm64 的 <code>switch_mm()</code> 直接跳過。不同行程時，<code>check_and_switch_context()</code> 給每個 <code>mm</code> 一個 ASID 標籤，TLB 不必每次清空；ASID 用完一輪才清（細節在記憶體章）。</p>', { kind: 'deep' })
+.aside('<p>兩個 thread 屬於同一行程時 <code>prev-&gt;active_mm == next-&gt;mm</code>，arm64 的 <code>switch_mm()</code> 直接跳過。不同行程時，<code>check_and_switch_context()</code> 給每個 <code>mm</code> 一個 ASID 標籤，TLB 不必每次清空；ASID 用完一輪才清（細節見 Ch12 第 6 回）。</p>', { kind: 'deep' })
 .conclude('<b>手法：延後切換（lazy）。</b>不會用到的狀態就留著不換，只記下「現在掛的是誰」並保住它的生命期。',
   { proof: 'GDB 在 user→kernel 切換：<code>next-&gt;mm=0</code>、<code>next-&gt;active_mm == prev-&gt;mm</code>，該 mm 的 <code>mm_users=1</code>、<code>mm_count=2</code>。', cite: ['Documentation/mm/active_mm.rst', 'we have "real address spaces" and "anonymous address spaces"'] })
 

@@ -63,7 +63,7 @@ P.chapter({ series, n: 2 })
     k4: { shape: 'text', x: 8, y: 316, label: '④ 追蹤狀態切回 user', anchor: 'start', size: 14 } },
   edges: {}, hot: ['i2'] })
 .p('進來時先更新狀態，再開中斷；離開時先關中斷，最後才切回狀態。所以中斷進來時，追蹤狀態一定已經正確。頭尾兩小段還不能呼叫一般函式。')
-.p('<code>DAIF_PROCCTX</code> 的值是 0，四個遮罩位全部清掉。<b>系統呼叫執行期間，中斷是開著的，也可以被搶占、可以睡覺。</b>它跑在呼叫者自己的 process context，不是中斷 context。')
+.p('<code>DAIF_PROCCTX</code> 的值是 0，四個遮罩位全部清掉。<b>系統呼叫執行期間，中斷是開著的，也可以被搶佔、可以睡覺。</b>它跑在呼叫者自己的 process context，不是中斷 context。')
 .p('函式上的 <code>noinstr</code> 把它放進 <code>.noinstr.text</code> 區段，並且關掉追蹤與各種檢測的插樁。原因就是上面那個問題：追蹤掛點本身需要 RCU 已經在看。')
 .aside('<p><b>改 entry 路徑時的規則。</b>在 <code>noinstr</code> 函式裡呼叫一般函式，要包在 <code>instrumentation_begin()</code> / <code>instrumentation_end()</code> 之間，而且只能放在狀態已經建立之後。<code>CONFIG_NOINSTR_VALIDATION</code> 的自動檢查要架構選 <code>HAVE_NOINSTR_VALIDATION</code>；<code>arch/arm64/Kconfig</code> 沒有選，所以 arm64 上這條規則靠 review 守。</p>', { kind: 'deep' })
 .conclude('<b>手法：先把觀測系統的狀態擺正，才做任何能被觀測的事。</b>',

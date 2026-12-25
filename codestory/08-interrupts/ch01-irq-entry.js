@@ -41,7 +41,7 @@ P.chapter({ series, n: 1 })
     a: { has: 'state = arm64_enter_from_kernel_mode(regs);' }, b: 'irq_enter_rcu();', c: 'do_interrupt_handler(regs, handler);', d: 'irq_exit_rcu();', e: 'arm64_exit_to_kernel_mode_preempt(regs, state);' } })
 .p('第一行與最後一行是「進出 kernel 例外」的通用記帳，保護 RCU 和 lockdep。中間的 <code>irq_enter_rcu()</code> / <code>irq_exit_rcu()</code> 是中斷專屬的。<code>irq_enter_rcu()</code> 最關鍵的一步藏在一個巨集裡：')
 .code({ file: 'include/linux/hardirq.h', fn: '#define __irq_enter_raw()', end: '} while (0)', focus: { add: 'preempt_count_add(HARDIRQ_OFFSET);' } })
-.p('<code>preempt_count</code> 是每個 task 的一個整數（放在 <code>thread_info</code> 裡）。名字叫「搶占計數」，其實它把好幾個計數疊在同一個字裡。中斷沒有自己的 task，所以它加在<b>被打斷的那個 task</b> 身上，返回前減掉。欄位的切法是：')
+.p('<code>preempt_count</code> 是每個 task 的一個整數（放在 <code>thread_info</code> 裡）。名字叫「搶佔計數」，其實它把好幾個計數疊在同一個字裡。中斷沒有自己的 task，所以它加在<b>被打斷的那個 task</b> 身上，返回前減掉。欄位的切法是：')
 .code({ file: PRE, fn: '#define PREEMPT_SHIFT\t0', from: '#define PREEMPT_SHIFT\t0', to: '#define NMI_SHIFT', focus: {
     s: { has: '#define SOFTIRQ_SHIFT', refs: ['pc-soft'] }, d: { has: '#define HARDIRQ_DISABLE_SHIFT', refs: ['pc-hdis'] }, h: { has: '#define HARDIRQ_SHIFT', refs: ['pc-hard'] } } })
 .p('下面把本章量到的三個值照欄位拆開。左邊是高位，和十六進位的寫法同一個方向。看每一列哪一格不是 0：')
@@ -83,7 +83,7 @@ P.chapter({ series, n: 1 })
 .p(`所以 ${r('pc-hard', 'hardirq 欄')}加一就是 <code>0x01000000</code>。本章後面每一次量測都會印這個字，你可以直接從十六進位讀出脈絡。舊書和舊文章常寫 hardirq 從 bit 16 開始；7.4 在中間加了 ${r('pc-hdis', '「硬中斷關閉次數」')}欄，位置往上移了。<b>不要寫死這些位移，用下面的判斷巨集。</b>`)
 .code({ file: PRE, fn: ' * Macros to retrieve the current execution context:', end: ' * The following macros are deprecated', from: '#define in_nmi()', to: '#define in_serving_softirq()', title: '脈絡判斷巨集（節錄）', near: 135 })
 .aside('<p>舊的 <code>in_interrupt()</code> 和 <code>in_softirq()</code> 在原始碼裡標為 deprecated。它們在「只是關掉了 BH」的時候也回傳非 0，容易誤判成「我正在處理 softirq」。新程式用 <code>in_hardirq()</code>、<code>in_serving_softirq()</code>、<code>in_task()</code>。</p>', { kind: 'deep' })
-.conclude('<b>手法：把多個巢狀狀態塞進一個計數器的不同欄位</b>，一次讀取就能回答「能不能搶占、能不能睡」。',
+.conclude('<b>手法：把多個巢狀狀態塞進一個計數器的不同欄位</b>，一次讀取就能回答「能不能搶佔、能不能睡」。',
   { proof: 'module 在 handler 裡讀到 <code>preempt_count=0x1000001 hardirq=1</code>：hardirq 欄是 1；最低位的 1 是被打斷的 idle task 原本就有的。', cite: [PRE, 'The hardirq count could in theory be the same as the number of'] })
 
 .section('換到專用的 stack 再跑 handler', {
@@ -183,13 +183,13 @@ P.chapter({ series, n: 1 })
     c: { has: 'if (irq_count() == HARDIRQ_OFFSET && local_softirq_pending()) {', refs: ['x-soft'] }, i: 'invoke_softirq();', sub: 'preempt_count_sub(HARDIRQ_OFFSET);' },
   skip: [['if (IS_ENABLED(CONFIG_IRQ_FORCED_THREADING) && force_irqthreads() &&', 'wake_timersd();']] })
 .p('條件 <code>irq_count() == HARDIRQ_OFFSET</code> 讀作「我是最外層的中斷，而且打斷的地方不在 softirq 裡、也沒有關掉 BH」。只有這時才處理 softirq（Ch8 第 3 回）。')
-.p('接著是搶占判斷：')
+.p('接著是搶佔判斷：')
 .code({ file: 'include/linux/irq-entry-common.h', fn: 'static inline void irqentry_exit_to_kernel_mode_preempt(struct pt_regs *regs,', focus: { off: { has: 'if (regs_irqs_disabled(regs) || state.exit_rcu)', refs: ['x-pre'] }, resched: { has: 'irqentry_exit_cond_resched();', refs: ['x-pre'] } } })
 .p('被打斷的程式原本就關著中斷、或 RCU 原本沒在看這顆 CPU，就不換人。否則在 <code>CONFIG_PREEMPTION</code> 下檢查 <code>need_resched</code> 和 <code>preempt_count</code>，可以就直接排程。回到使用者空間的路徑（<code>el0_interrupt()</code>）則走 Ch5 看過的 <code>exit_to_user_mode</code> 迴圈。')
 .fig({ type: 'flow', id: 'x', title: '返回前的兩個關卡', nodes: [
     { id: 'x-h', label: 'handler 返回', kind: 'note', col: 1, row: 1 },
     { id: 'x-soft', label: '有 pending 的 softirq？', sub: '而且是最外層', kind: 'note', col: 1, row: 2 },
-    { id: 'x-pre', label: '需要換人？', sub: '而且可以搶占', kind: 'note', col: 1, row: 3 },
+    { id: 'x-pre', label: '需要換人？', sub: '而且可以搶佔', kind: 'note', col: 1, row: 3 },
     { id: 'x-ret', label: 'eret 回原處', kind: 'ok', col: 1, row: 4 } ],
   edges: [ { from: 'x-h', to: 'x-soft', kind: 'pass' }, { from: 'x-soft', to: 'x-pre', kind: 'pass' }, { from: 'x-pre', to: 'x-ret', kind: 'pass' } ] })
 .p('這裡也回答了「中斷裡能不能睡」。睡眠就是呼叫 <code>schedule()</code> 換別人跑。但中斷借用的是被打斷 task 的身分：如果在 handler 裡換走，那個無辜的 task 就帶著一半的中斷處理一起睡了，GIC 上的中斷也沒收尾。<code>CONFIG_DEBUG_ATOMIC_SLEEP</code> 會抓這種錯：')
@@ -203,7 +203,7 @@ P.chapter({ series, n: 1 })
     { cells: ['irq thread', '能（例外見表下）', 'mutex 也可以', '<code>GFP_KERNEL</code>', '排程器（SCHED_FIFO）'] },
     { cells: ['workqueue worker', '能', 'mutex 也可以', '<code>GFP_KERNEL</code>（回收路徑另有限制）', '排程器（一般優先權）'] } ],
   caption: '「能睡」等於可以呼叫任何可能呼叫 schedule() 的函式。例外：非 RT 開 <code>threadirqs</code> 時，被強制搬進 thread 的 handler 仍關著中斷和 BH，不能睡。PREEMPT_RT 會改寫前兩列，但帶 <code>IRQF_ONESHOT</code>、<code>IRQF_NO_THREAD</code>、<code>IRQF_PERCPU</code> 的 primary 仍是 hardirq，只能拿 <code>raw_spinlock_t</code>。見第 4 回。' })
-.conclude('返回路徑依序兌現 softirq 和搶占；handler 本身不能睡，因為它沒有自己可以換出去的身分。',
+.conclude('返回路徑依序兌現 softirq 和搶佔；handler 本身不能睡，因為它沒有自己可以換出去的身分。',
   { proof: '<code>B2</code> 上的 splat 報 <code>preempt_count: 1000001</code>（hardirq 欄為 1）。', cite: [SOFT, 'Only the outermost interrupt handles'] })
 
 .verify('<p>跑 <code>verify/run.sh ch08-timer-b1</code>：GDB 停在第一次 timer 中斷（GIC INTID 27）的 flow handler。</p><pre>ch08 desc: hwirq=27 virq=11 chip=GICv3\nch08 action: name=arch_timer\nch08 root handler:0xffff800080010268 &lt;gic_handle_irq&gt;\nch08 EL2 deactivate key (EOImode 1): 0\nch08 sp on irq stack: 1\nch08 preempt_count hardirq nesting=1</pre><p>同一個停點的 <code>bt</code> 依序是 <code>handle_percpu_devid_irq ← handle_irq_desc ← generic_handle_domain_irq(hwirq=27) ← __gic_handle_irq ← gic_handle_irq ← call_on_irq_stack</code>。對照本回目標：路徑、stack、脈絡計數三件事都看到了。</p>')

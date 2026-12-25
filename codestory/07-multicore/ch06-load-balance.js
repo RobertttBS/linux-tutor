@@ -130,7 +130,7 @@ P.chapter({ series, n: 6 })
   focus: { lk: 'rq_lock_irqsave(busiest, &rf);', d: 'cur_ld_moved = detach_tasks(&env);', ul: 'rq_unlock(busiest, &rf);', at: 'attach_tasks(&env);' } })
 .p('看兩條虛線之間：兩把鎖都沒人拿時，是什麼在擋別人。')
 .fig(MIG)
-.p('中間那段 task 不在任何隊伍上，靠 <code>TASK_ON_RQ_MIGRATING</code> 讓 <code>task_rq_lock()</code> 的人等它。<code>new idle</code> 時在可搶占的 kernel 上拉到一個就停，縮短關中斷的時間。', { cite: [FAIR, 'NEWIDLE balancing is a source of latency'] })
+.p('中間那段 task 不在任何隊伍上，靠 <code>TASK_ON_RQ_MIGRATING</code> 讓 <code>task_rq_lock()</code> 的人等它。<code>new idle</code> 時在可搶佔的 kernel 上拉到一個就停，縮短關中斷的時間。', { cite: [FAIR, 'NEWIDLE balancing is a source of latency'] })
 .p('等的人拿到鎖以後，會再比一次 task 在哪條隊伍（第 1 回）。')
 .p('搬不動時，<code>need_active_balance()</code> 決定要不要改用 stopper thread。一種是要搬的是 task 個數，而且失敗次數超過 <code>cache_nice_tries + 2</code>；另外幾種不必等失敗累積：要換到優先的 CPU（asym packing）、來源 CPU 能力下降、task 放不進小核（misfit）、要搬到偏好的 LLC。有開 cache 感知排程時，如果搬走會破壞 LLC 偏好，會先被否決（asym packing 除外）。做法是：在忙的 CPU 上排一個最高優先權的工作，它一跑起來，原本在跑的 task 就自然變成「沒在跑」，再推給閒的那顆。')
 .code({ file: FAIR, fn: SBR, from: 'busiest->active_balance = 1;', to: '&busiest->active_balance_work);', title: 'sched_balance_rq()（節錄：active balance）',

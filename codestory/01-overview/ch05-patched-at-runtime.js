@@ -159,7 +159,7 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
 .section('讓其他改寫指令的機制不嚇到你', {
   goal: '看到反組譯和原始碼對不上時，知道還有誰會改指令。',
   problem: '上面的 <code>demo()</code> 開頭有兩個 <code>nop</code>，原始碼裡沒有任何對應。如果你對映像做反組譯，再看執行中的記憶體，也可能不同。' })
-.p('arm64 打開 ftrace 時，編譯器在每個函式前面留兩條 <code>nop</code>。開機時核心改寫第一條，打開追蹤時改寫第二條：')
+.p('arm64 打開 ftrace 時，編譯器在每個函式開頭留兩條 <code>nop</code>（<code>B1</code> 另在入口前多放兩條當資料欄位，見 Ch17 第 3 回）。開機時核心改寫第一條，打開追蹤時改寫第二條：')
 .code({ file: 'arch/arm64/kernel/ftrace.c', fn: '* | Compiled | Disabled   | Enabled    |', end: '* | NOP      | NOP        | BL <entry> |', title: '原始碼註解裡的對照表' })
 .p('<code>MOV X9, LR</code> 是把返回位址先存起來，之後打開追蹤只要把一條 <code>nop</code> 換成 <code>bl</code>。用 <code>vfs_read</code> 比對映像和記憶體：')
 .fig({ type: 'table', id: 'ft', cols: ['看哪裡', 'vfs_read 前兩條指令'], rows: [
