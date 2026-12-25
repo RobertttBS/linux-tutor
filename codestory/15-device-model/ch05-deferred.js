@@ -15,6 +15,18 @@ P.chapter({ series, n: 5 })
 .p('<code>driver_probe_device()</code> 收到正值或負值的 <code>EPROBE_DEFER</code> 都會處理。負值來自 core（供應者未就緒），正值來自 driver 的 probe（被取過負號）：')
 .code({ file: DD, fn: 'static int driver_probe_device(const struct device_driver *drv, struct device *dev)', focus: { cnt: 'int trigger_count = atomic_read(&deferred_trigger_count);', df: 'if (ret == -EPROBE_DEFER || ret == EPROBE_DEFER) {', add: 'driver_deferred_probe_add(dev);', race: 'if (trigger_count != atomic_read(&deferred_trigger_count) &&' } })
 .p('<code>trigger_count</code> 處理一個 race。裝置 A 正在 probe，還沒進清單。這時供應者 B bind 成功、掃過清單（裡面沒有 A）。A 隨後回 defer 進清單，就再也沒人叫它。所以進清單後比一下計數，變過就再觸發一次。', { cite: [DD, 'Note, there is a race condition in multi-threaded probe.'] })
+.p('看 B 的觸發落在 A 的哪兩步之間，再看計數那一列。')
+.fig({ type: 'timeline', id: 'race', title: '剛好錯過一次觸發，靠計數發現', alt: 'A 找不到 B 之後、進清單之前，B 綁好並觸發重試，當時清單是空的；A 進清單後發現計數從 5 變成 6，自己再觸發一次',
+  width: 390, height: 290, legend: '不按比例。計數的 5、6、7 是示意。假設這段時間只有 A 和 B 在 probe。',
+  items: {
+    l1: { shape: 'text', x: 6, y: 24, label: 'A', size: 14, anchor: 'start' }, a1: { shape: 'bar', x: 48, y: 24, w: 58, h: 28, label: 'B 沒好', tone: 'warn' }, a2: { shape: 'bar', x: 208, y: 24, w: 54, h: 28, label: '進清單', tone: 'plain' },
+    a3: { shape: 'bar', x: 266, y: 24, w: 54, h: 28, label: '比計數', tone: 'accent' }, a4: { shape: 'bar', x: 324, y: 24, w: 60, h: 28, label: '再觸發', tone: 'ok' }, l2: { shape: 'text', x: 6, y: 68, label: 'B', size: 14, anchor: 'start' },
+    b1: { shape: 'bar', x: 108, y: 68, w: 42, h: 28, label: '綁好', tone: 'ok' }, b2: { shape: 'bar', x: 154, y: 68, w: 50, h: 28, label: '觸發', tone: 'ok' }, l3: { shape: 'text', x: 6, y: 112, label: '清單', size: 14, anchor: 'start' },
+    q1: { shape: 'bar', x: 48, y: 112, w: 158, h: 28, label: '空的，沒人可叫', tone: 'mute' }, q2: { shape: 'bar', x: 208, y: 112, w: 176, h: 28, label: 'A 在等', tone: 'warn' }, l4: { shape: 'text', x: 6, y: 156, label: '計數', size: 14, anchor: 'start' },
+    n1: { shape: 'bar', x: 48, y: 156, w: 104, h: 28, label: '5', tone: 'plain' }, n2: { shape: 'bar', x: 154, y: 156, w: 168, h: 28, label: '6', tone: 'accent' }, n3: { shape: 'bar', x: 324, y: 156, w: 60, h: 28, label: '7', tone: 'ok' }, t1: { shape: 'text', x: 6, y: 200, label: '不比計數：B 已經觸發過，沒有人會再叫 A，', size: 14, anchor: 'start', tone: 'red' },
+    t1b: { shape: 'text', x: 6, y: 222, label: '要等到又有別的裝置綁好。', size: 14, anchor: 'start', tone: 'red' }, t2: { shape: 'text', x: 6, y: 254, label: '比計數：開始時記下 5，現在是 6，', size: 14, anchor: 'start', tone: 'ok' }, t3: { shape: 'text', x: 6, y: 276, label: '表示錯過了，自己補一次。', size: 14, anchor: 'start', tone: 'ok' } },
+  edges: {}, hot: ['b2', 'a3'] })
+.p('這和 Ch7 第 2 回「先檢查再宣告」是同一類錯誤：兩步之間發生的事會漏掉。這裡的補法是事後比計數，變過就補觸發一次。')
 .aside('<p>限制：<b>probe 已經建立子裝置後不能回 <code>-EPROBE_DEFER</code></b>。子裝置 bind 成功會觸發重試，重試又建子裝置、又 defer，可能形成無限迴圈。<code>Documentation/driver-api/driver-model/driver.rst</code> 有警告。同一份文件也要求越早 defer 越好，少做白工。</p>', { kind: 'warn' })
 .conclude('<b>手法：把「相依未滿足」做成一種獨立的回傳值</b>，它不是錯誤，是排程訊號。',
   { proof: '實驗 <code>off</code>（<code>fw_devlink=off</code>）：<code>insmod con.ko</code> 印 <code>ch15 con probe returns -517</code>，<code>devices_deferred</code> 出現 <code>tutor-con tutor-con: supplier has no drvdata</code>。', cite: ['include/linux/errno.h', 'Driver requests probe retry'] })
@@ -23,13 +35,29 @@ P.chapter({ series, n: 5 })
   goal: '任何裝置 bind 成功，所有被擋住的裝置都再試一次。',
   problem: 'core 不知道被擋住的裝置在等誰（driver 回的只是一個錯誤碼）。最簡單可靠的作法是：有任何進展，就全部重試。重試又不能在 bind 成功的那個呼叫堆疊裡做，否則遞迴。' })
 .p('清單有兩條：<code>pending</code>（在等）和 <code>active</code>（排隊重試中）。觸發只做搬移和排工作：')
-.code({ file: DD, fn: 'void driver_deferred_probe_trigger(void)', focus: { en: 'if (!driver_deferred_probe_enable)', inc: 'atomic_inc(&deferred_trigger_count);', mv: { has: 'list_splice_tail_init(&deferred_probe_pending_list,', refs: ['q-p', 'q-a'] }, q: { has: 'queue_work(system_dfl_wq, &deferred_probe_work);', refs: ['q-a'] } } })
+.code({ file: DD, fn: 'void driver_deferred_probe_trigger(void)', focus: { en: 'if (!driver_deferred_probe_enable)', inc: 'atomic_inc(&deferred_trigger_count);', mv: { has: 'list_splice_tail_init(&deferred_probe_pending_list,', refs: ['q-fp', 'q-fa'] }, q: { has: 'queue_work(system_dfl_wq, &deferred_probe_work);', refs: ['q-fa'] } } })
 .code({ file: DD, fn: 'static void deferred_probe_work_func(struct work_struct *work)', from: 'mutex_lock(&deferred_probe_mutex);', to: 'mutex_unlock(&deferred_probe_mutex);', toNear: 130, focus: { get: 'get_device(dev);', unl: { has: 'mutex_unlock(&deferred_probe_mutex);', near: 110 }, retry: 'bus_probe_device_deferred(dev);', put: 'put_device(dev);' } })
 .p('兩個工程重點。解鎖後才 probe，因為 probe 可能再改這條清單。解鎖前先 <code>get_device()</code>，避免裝置在解鎖期間被釋放。中間還有兩件事：清掉舊理由，和把裝置移到電源管理清單尾端（讓睡眠順序跟著實際起來的順序）。')
-.fig({ type: 'flow', id: 'q', title: 'deferred 裝置的循環', nodes: [
-  { id: 'q-pr', label: 'probe 回 defer', kind: 'code', col: 1, row: 1 }, { id: 'q-p', label: 'pending 清單', kind: 'mem', col: 2, row: 1 }, { id: 'q-b', label: '某裝置 bind 成功', kind: 'ok', col: 3, row: 1 },
-  { id: 'q-a', label: 'active 清單', sub: 'workqueue 處理', kind: 'mem', col: 2, row: 2 } ],
-  edges: [ { from: 'q-pr', to: 'q-p', kind: 'data' }, { from: 'q-b', to: 'q-p', kind: 'call', label: 'trigger' }, { from: 'q-p', to: 'q-a', kind: 'data', label: '整串搬過去' }, { from: 'q-a', to: 'q-pr', kind: 'back', label: '重試', route: 'hv' } ] })
+.p('三個裝置連成一串時會怎樣？注意甲：它第一次重試會失敗。')
+.fig({ type: 'anim', id: 'q', title: '每次有人成功，就把在等的全部再叫一次', alt: '甲等乙，乙等丙。丙綁好後整串搬到 active，甲先重試又失敗，乙成功後再把甲搬過去，甲也成功',
+  width: 390, height: 300, legend: '甲、乙、丙是示意的裝置，甲和乙的 driver 已經載入。程式碼節錄自 2 個函式，省略鎖和取出清單的那幾行，名稱用 … 縮短。',
+  code: { cite: 'drivers/base/dd.c',
+    lines: ['…_probe_trigger(void) /* 有人綁好 */', '  if (!…_probe_enable)', '      return;', '  list_splice_tail_init(&…pending_list,', '          &…active_list);', '  queue_work(system_dfl_wq, …);', '…_work_func(…) /* 背景工作 */', '  while (!list_empty(&…active_list)) {', '      /* 取出第一個 dev */', '      bus_probe_device_deferred(dev);', '  }'],
+    src: ['void driver_deferred_probe_trigger(void)', 'if (!driver_deferred_probe_enable)', 'return;', 'list_splice_tail_init(&deferred_probe_pending_list,', '&deferred_probe_active_list);', 'queue_work(system_dfl_wq, &deferred_probe_work);', 'static void deferred_probe_work_func(struct work_struct *work)', 'while (!list_empty(&deferred_probe_active_list)) {', [], 'bus_probe_device_deferred(dev);', '}'] },
+  items: {
+    fp: { shape: 'box', x: 100, y: 100, w: 180, h: 136 }, fa: { shape: 'box', x: 290, y: 100, w: 180, h: 136 }, fb: { shape: 'box', x: 195, y: 252, w: 370, h: 68 },
+    hp: { shape: 'text', x: 100, y: 16, label: 'pending：在等', size: 14 }, ha: { shape: 'text', x: 290, y: 16, label: 'active：要重試', size: 14 }, hb: { shape: 'text', x: 195, y: 200, label: '已綁定', size: 14 },
+    a: { shape: 'box', x: 100, y: 68, w: 104, h: 44, label: '甲', sub: '缺乙', tone: 'warn' }, b: { shape: 'box', x: 100, y: 130, w: 104, h: 44, label: '乙', sub: '缺丙', tone: 'warn' }, c: { shape: 'box', x: 320, y: 252, w: 104, h: 44, label: '丙', sub: '綁好了', tone: 'ok' } },
+  edges: {}, hidden: ['c'],
+  steps: [
+    { say: '甲缺乙，乙缺丙，都回了「晚點再來」。核心只知道它們在等，不知道在等誰。', hot: ['a', 'b'] },
+    { say: '丙的 driver 載入，丙綁好了。', show: ['c'], hot: ['c'] },
+    { say: '核心不查誰在等丙，把 pending 整串搬到 active，再叫背景工作來處理。', line: 3, set: { a: { x: 290 }, b: { x: 290 } }, hot: ['a', 'b'] },
+    { say: '背景工作從頭拿。甲先試，但乙還沒好，甲又回到 pending。這次是白做工。', line: 9, set: { a: { x: 100 } }, hot: ['a'] },
+    { say: '輪到乙。丙已經在了，乙綁好。', line: 9, set: { b: { x: 195, y: 252, sub: '綁好了', tone: 'ok' } }, hot: ['b'] },
+    { say: '乙綁好也算有人成功，所以再觸發一次：甲又搬到 active。', line: 3, set: { a: { x: 290 } }, hot: ['a'] },
+    { say: '甲再試一次。乙在了，甲綁好。順序自己排出來，沒有人寫死。', line: 9, set: { a: { x: 70, y: 252, sub: '綁好了', tone: 'ok' } }, hot: ['a'] } ] })
+.p('第 6 步的觸發發生在背景工作裡。它把甲搬到 <code>active</code>，<code>while</code> 迴圈接著就會拿到甲。代價是第 4 步那種白做的重試。')
 .p('<code>driver_deferred_probe_enable</code> 在 <code>late_initcall</code> 才打開。開機時大量 driver 還在註冊，早期觸發只是白做工。', { cite: [DD, 'late_initcall(deferred_probe_initcall);'] })
 .conclude('<b>手法：有進展就整批重試</b>，用兩條清單把「累積」和「處理」分開，不需要知道誰在等誰。',
   { proof: '實驗 <code>off</code>：<code>insmod sup.ko</code> 後 <code>ch15 sup probe</code>，緊接著自動出現 <code>ch15 con probe enter</code> 和 <code>ch15 con probe done</code>。', cite: [DD, 'driver_deferred_probe_trigger();', 467] })
@@ -57,7 +85,19 @@ P.chapter({ series, n: 5 })
 .code({ file: PROP, fn: 'static const struct supplier_bindings of_supplier_bindings[] = {', title: 'of_supplier_bindings[]（節錄）', from: 'static const struct supplier_bindings of_supplier_bindings[] = {', to: '{ .parse_prop = parse_iommu_maps, .optional = true, },', focus: { ck: '{ .parse_prop = parse_clocks, },' } })
 .p('掃描分兩步。第一步只在韌體節點之間記一條 <code>fwnode_link</code>，此時兩邊可能還沒有 <code>struct device</code>。第二步在 <code>device_add()</code> 裡，兩邊都有裝置時轉成 <code>device_link</code>：')
 .code({ file: CORE, fn: 'static void fw_devlink_link_device(struct device *dev)', focus: { parse: 'fw_devlink_parse_fwtree(fwnode);', lock: 'guard(mutex)(&fwnode_link_lock);', c: '__fw_devlink_link_to_consumers(dev);', s: '__fw_devlink_link_to_suppliers(dev, fwnode);' } })
-.fig({ type: 'struct', id: 'dl', name: 'struct device_link（節錄）', fields: [ { id: 'l-sup', name: 'supplier', type: 'device *', note: 'tutor-sup' }, { id: 'l-con', name: 'consumer', type: 'device *', note: 'tutor-con' }, { id: 'l-st', name: 'status', type: 'device_link_state', note: 'dormant → available → consumer_probe → active', cls: 'hot' }, { id: 'l-fl', name: 'flags', type: 'u32', note: 'MANAGED、INFERRED、SYNC_STATE_ONLY …' } ] })
+.p('有了 <code>device_link</code>，狀態就跟著兩邊走。由上往下對齊看三列：')
+.fig({ type: 'timeline', id: 'state', title: 'link 的狀態，就是兩邊的 driver 走到哪裡', alt: 'sup 沒有綁好時 link 是 dormant，con 被擋；sup 綁好變 available；con 在 probe 時是 consumer_probe；con 綁好變 active',
+  width: 390, height: 184, legend: '不按比例。依實驗 order：con 的 driver 先載入，sup 後載入。灰色是還沒有開始 probe。解除時的狀態不畫。',
+  items: {
+    l1: { shape: 'text', x: 6, y: 24, label: 'sup', size: 14, anchor: 'start' }, s1: { shape: 'bar', x: 40, y: 24, w: 44, h: 28, label: '沒綁', tone: 'mute' }, s2: { shape: 'bar', x: 86, y: 24, w: 46, h: 28, label: 'probe', tone: 'warn' },
+    s3: { shape: 'bar', x: 134, y: 24, w: 252, h: 28, label: '已綁定', tone: 'ok' }, l2: { shape: 'text', x: 6, y: 66, label: 'con', size: 14, anchor: 'start' }, c0: { shape: 'bar', x: 40, y: 66, w: 92, h: 28, label: '被擋下', tone: 'mute' },
+    c1: { shape: 'bar', x: 134, y: 66, w: 78, h: 28, label: '等重試', tone: 'mute' }, c2: { shape: 'bar', x: 214, y: 66, w: 118, h: 28, label: 'probe', tone: 'warn' }, c3: { shape: 'bar', x: 334, y: 66, w: 52, h: 28, label: '已綁定', tone: 'ok' },
+    l3: { shape: 'text', x: 6, y: 114, label: 'link', size: 14, anchor: 'start' }, k1: { shape: 'bar', x: 40, y: 114, w: 92, h: 28, label: 'dormant', tone: 'plain' }, k2: { shape: 'bar', x: 134, y: 114, w: 78, h: 28, label: 'available', tone: 'accent' },
+    k3: { shape: 'bar', x: 214, y: 114, w: 118, h: 28, label: 'consumer_probe', tone: 'warn' }, k4: { shape: 'bar', x: 334, y: 114, w: 52, h: 28, label: 'active', tone: 'ok' }, v1: { shape: 'vline', x: 133, y: 76, h: 132 },
+    v2: { shape: 'vline', x: 213, y: 76, h: 132 }, v3: { shape: 'vline', x: 333, y: 76, h: 132 }, t: { shape: 'text', x: 6, y: 164, label: 'link 變成 available，con 才過得了檢查。', size: 14, anchor: 'start', tone: 'accent' } },
+  edges: {}, hot: ['k2'] })
+.p('<code>struct device_link</code> 記下 <code>supplier</code>、<code>consumer</code>、<code>status</code>，還有 <code>flags</code>。<code>flags</code> 決定這條 link 擋不擋 probe（下一節）。')
+.p('有 link 之後，核心就知道誰在等誰。<code>fw_devlink</code> 建的一般 link 帶 <code>DL_FLAG_AUTOPROBE_CONSUMER</code>：sup 綁好時，如果 con 配到過 driver，核心會確保它在 pending 清單裡，再觸發重試。前面說的「不知道在等誰」，是指 driver 自己回 <code>-EPROBE_DEFER</code> 的情況。', { cite: ['drivers/base/core.c', 'if (device_link_test(link, DL_FLAG_AUTOPROBE_CONSUMER))'] })
 .p('狀態跟著兩邊的 driver 走。兩邊都沒有 driver 是 <code>dormant</code>。供應者綁好是 <code>available</code>。消費者綁定中是 <code>consumer_probe</code>，綁好是 <code>active</code>。', { cite: ['include/linux/device.h', '* @DL_STATE_DORMANT: None of the supplier/consumer drivers is present.'] })
 .p('板子描述可能有迴圈（兩個裝置互相指向）。照做會兩邊都永遠等對方。<code>fw_devlink</code> 偵測迴圈，把圈裡由它推斷的 link 降級成 <code>SYNC_STATE_ONLY</code>（另加 <code>CYCLE</code> 旗標）。這種 link 只延後供應者的 <code>sync_state</code>：不擋 probe，也不排睡眠順序。', { cite: [[CORE, 'fw_devlink=permissive just between the devices in the cycle'], [CORE, 'if (device_link_flag_is_sync_state_only(link->flags))', 473], ['drivers/base/power/main.c', '!device_link_flag_is_sync_state_only(link->flags))', 297]] })
 .aside('<p><code>fw_devlink=off|permissive|on|rpm</code> 控制行為，<code>rpm</code> 是預設。除錯相依問題時，先用 <code>fw_devlink=off</code> 或 <code>permissive</code> 分辨問題是 driver 自己的 defer，還是推斷出來的 link。<code>fw_devlink.strict</code> 則把選用相依也當必要。</p>', { kind: 'note' })
@@ -73,7 +113,17 @@ P.chapter({ series, n: 5 })
 .p('對照兩個情境。同樣先 <code>insmod con.ko</code>：')
 .fig({ type: 'table', id: 'cmp', title: 'fw_devlink 開與關', cols: ['', 'fw_devlink 預設', 'fw_devlink=off'], rows: [
   { cells: ['<code>con probe enter</code>', '沒出現', '出現'] }, { cells: ['<code>devices_deferred</code> 理由', '<code>platform: supplier tutor-sup not ready</code>', '<code>tutor-con: supplier has no drvdata</code>'] }, { cells: ['<code>insmod sup.ko</code> 之後', '<code>con</code> 自動 probe 成功', '<code>con</code> 自動 probe 成功'] } ] })
-.p('但<b>不是每條 link 都擋 probe</b>。開機時的真實例子是 <code>gpio-keys</code>：它的 <code>gpios</code> 寫在子節點 <code>poweroff</code> 裡，而這個子節點沒有自己的裝置。<code>fw_devlink</code> 只好替父裝置建一條「代理」link。看建立時怎麼決定旗標：')
+.p('但<b>不是每條 link 都擋 probe</b>。開機時的真實例子是 <code>gpio-keys</code>：它的 <code>gpios</code> 寫在子節點 <code>poweroff</code> 裡，而這個子節點沒有自己的裝置。<code>fw_devlink</code> 只好替父裝置建一條「代理」link。左右對照，看屬性寫在哪個節點：')
+.fig({ type: 'tree', id: 'proxy', title: '屬性寫在子節點上，父裝置的 link 就不擋 probe', alt: 'tutor-con 的 resets 寫在自己的節點，一般 link 會擋 probe；gpio-keys 的 gpios 寫在沒有裝置的子節點 poweroff，父裝置只得到代理 link，不擋 probe',
+  width: 390, height: 420, legend: '上半是 device tree 的節點，下半是核心的裝置。link 的箭頭從消費者指向供應者。',
+  items: {
+    h1: { shape: 'text', x: 80, y: 16, label: '寫在自己身上', size: 14 }, h2: { shape: 'text', x: 270, y: 16, label: '寫在子節點上', size: 14 }, n1: { shape: 'box', x: 80, y: 62, w: 144, h: 48, label: '節點 tutor-con', sub: '有 resets' },
+    n2: { shape: 'box', x: 246, y: 62, w: 144, h: 48, label: '節點 gpio-keys', sub: '沒寫 gpios' }, n3: { shape: 'box', x: 338, y: 164, w: 100, h: 48, label: 'poweroff', sub: '有 gpios', tone: 'warn' }, k: { shape: 'text', x: 326, y: 106, label: '子節點', size: 14 },
+    x: { shape: 'text', x: 336, y: 208, label: '沒有自己的裝置', size: 14 }, d1: { shape: 'box', x: 80, y: 254, w: 144, h: 48, label: '裝置 tutor-con', tone: 'accent' }, d2: { shape: 'box', x: 246, y: 254, w: 144, h: 48, label: '裝置 gpio-keys', tone: 'accent' },
+    s1: { shape: 'box', x: 80, y: 356, w: 144, h: 48, label: '裝置 tutor-sup' }, s2: { shape: 'box', x: 246, y: 356, w: 144, h: 48, label: '裝置 pl061' }, t1: { shape: 'text', x: 80, y: 402, label: 'sup 沒好就擋', size: 14, tone: 'ok' },
+    t2: { shape: 'text', x: 266, y: 402, label: '不擋，靠 driver 自己等', size: 14, tone: 'warn' } },
+  edges: { a: { from: 'n1', to: 'd1', label: '建出' }, b: { from: 'n2', to: 'd2', label: '建出' }, c: { from: 'n2', to: 'n3' }, l1: { from: 'd1', to: 's1', label: '一般 link' }, l2: { from: 'd2', to: 's2', label: '代理 link', dashed: true } }, hot: ['l1', 'l2', 'n3'] })
+.p('屬性寫在自己的節點上，link 才會擋 probe。看建立時怎麼決定旗標：')
 .code({ file: CORE, fn: 'static int fw_devlink_create_devlink(struct device *con,', title: 'fw_devlink_create_devlink()（節錄）', from: 'if (con->fwnode == link->consumer)', to: 'flags = FW_DEVLINK_FLAGS_PERMISSIVE;', focus: { own: 'if (con->fwnode == link->consumer)', perm: 'flags = FW_DEVLINK_FLAGS_PERMISSIVE;' } })
 .p('代理 link 拿到 <code>PERMISSIVE</code>，裡面含 <code>SYNC_STATE_ONLY</code>。上面的檢查迴圈遇到這個旗標<b>不會因為供應者沒好而擋下</b>。它只用來延後供應者的 <code>sync_state</code>。消費者綁好後，這條 link 就被刪掉。GDB 在 <code>gpio-keys</code> 走到 <code>driver_bound()</code>、link 還沒刪時讀到 <code>flags=0x1c0</code>，正是 <code>INFERRED | SYNC_STATE_ONLY | MANAGED</code>。所以 <code>gpio-keys</code> 的順序仍靠它自己取 GPIO 時可能回 <code>-EPROBE_DEFER</code> 來保證。', { cite: [['drivers/base/core.c', '#define FW_DEVLINK_FLAGS_PERMISSIVE'], ['include/linux/device.h', '#define DL_FLAG_SYNC_STATE_ONLY']] })
 .p('三種 link 和「沒有 link」的差別：')

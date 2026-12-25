@@ -204,13 +204,438 @@ svg g.go{cursor:pointer}
   .hero h1{font-size:26px} .ix-hero h1{font-size:28px}
   .pn{grid-template-columns:1fr}
 }
-@media (max-width:640px){ .tbl th{min-width:4.5em} figure.fig .body{overflow-x:auto} figure.fig svg{width:auto;min-width:680px} }
+figure.fig .fx-swipe{display:none;font-size:13px;color:var(--mute)}
+@media (max-width:640px){ figure.fig .fx-swipe{display:inline} figure.fig{padding-left:7px;padding-right:7px;margin-left:-12px;margin-right:-12px} .tbl th{min-width:4.5em} figure.fig .body{overflow-x:auto} figure.fig svg{width:auto;min-width:680px} }
 @media print{ .top,nav.toc{display:none} .wrap{display:block} body{background:#fff} }
 @media (prefers-reduced-motion: reduce){
   html{scroll-behavior:auto}
   svg [data-ref]{transition:none}
 }
 /* anim / tree / timeline：播放器樣式只在用到的頁面內嵌，外觀沿用本頁的 token */
+/* anim-figure player styles. Host vars (--panel --ink --mute --line --accent --active --chg) win when defined. */
+:root {
+  --af-bg: #f6f7f9;
+  --af-panel: #ffffff;
+  --af-ink: #1c2330;
+  --af-mute: #545e6e;
+  --af-line: #dfe3ea;
+  --af-accent: #174699;
+  --af-accent-stroke: #2f6fdd;
+  --af-active: #fff3bf;
+  --af-chg: #8f6000;
+  --af-plain-fill: #f8f9fb;
+  --af-plain-stroke: #9aa4b4;
+  --af-accent-fill: #edf3fe;
+  --af-ok-fill: #ebf7ef;
+  --af-ok-stroke: #257a44;
+  --af-ok-ink: #196134;
+  --af-warn-fill: #fff7df;
+  --af-warn-stroke: #a06a00;
+  --af-warn-ink: #7a5200;
+  --af-red-fill: #c23030;
+  --af-red-stroke: #8e1f1f;
+  --af-red-ink: #ffffff;
+  --af-red-text: #a32626;
+  --af-blk-fill: #2b3340;
+  --af-blk-stroke: #1c2330;
+  --af-blk-ink: #ffffff;
+  --af-mute-fill: #f1f3f6;
+  --af-mute-stroke: #7a8494;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --af-bg: #12151b;
+    --af-panel: #1b2029;
+    --af-ink: #e4e8ef;
+    --af-mute: #9aa7ba;
+    --af-line: #2c3441;
+    --af-accent: #a8c9ff;
+    --af-accent-stroke: #6ea3ff;
+    --af-active: #3d3510;
+    --af-chg: #e8b931;
+    --af-plain-fill: #232a35;
+    --af-plain-stroke: #586477;
+    --af-accent-fill: #1b2b4a;
+    --af-ok-fill: #173124;
+    --af-ok-stroke: #4ac97a;
+    --af-ok-ink: #8de0ad;
+    --af-warn-fill: #382c10;
+    --af-warn-stroke: #e0ac22;
+    --af-warn-ink: #f7d26a;
+    --af-red-fill: #b82d2d;
+    --af-red-stroke: #e57070;
+    --af-red-ink: #ffffff;
+    --af-red-text: #ff9d9d;
+    --af-blk-fill: #090c10;
+    --af-blk-stroke: #6e7b91;
+    --af-blk-ink: #f2f5fa;
+    --af-mute-fill: #1e242e;
+    --af-mute-stroke: #6c788b;
+  }
+}
+
+:root[data-theme="dark"] {
+  --af-bg: #12151b;
+  --af-panel: #1b2029;
+  --af-ink: #e4e8ef;
+  --af-mute: #9aa7ba;
+  --af-line: #2c3441;
+  --af-accent: #a8c9ff;
+  --af-accent-stroke: #6ea3ff;
+  --af-active: #3d3510;
+  --af-chg: #e8b931;
+  --af-plain-fill: #232a35;
+  --af-plain-stroke: #586477;
+  --af-accent-fill: #1b2b4a;
+  --af-ok-fill: #173124;
+  --af-ok-stroke: #4ac97a;
+  --af-ok-ink: #8de0ad;
+  --af-warn-fill: #382c10;
+  --af-warn-stroke: #e0ac22;
+  --af-warn-ink: #f7d26a;
+  --af-red-fill: #b82d2d;
+  --af-red-stroke: #e57070;
+  --af-red-ink: #ffffff;
+  --af-red-text: #ff9d9d;
+  --af-blk-fill: #090c10;
+  --af-blk-stroke: #6e7b91;
+  --af-blk-ink: #f2f5fa;
+  --af-mute-fill: #1e242e;
+  --af-mute-stroke: #6c788b;
+}
+
+.af-fig {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 16px;
+  background: var(--panel, var(--af-panel));
+  color: var(--ink, var(--af-ink));
+  border: 1px solid var(--line, var(--af-line));
+  border-radius: 10px;
+  font: 16px/1.6 system-ui, "PingFang TC", "Noto Sans TC", sans-serif;
+  overflow-x: hidden;
+}
+
+.af-fig:focus-visible {
+  outline: 2px solid var(--accent, var(--af-accent-stroke));
+  outline-offset: 2px;
+}
+
+.af-title {
+  margin: 0 0 10px;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.af-stage {
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.af-svg {
+  display: block;
+  margin: 0 auto;
+  width: 100%;
+  height: auto;
+  font-family: system-ui, "PingFang TC", "Noto Sans TC", sans-serif;
+}
+
+.af-legend {
+  margin: 8px 0 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--mute, var(--af-mute));
+}
+
+.af-code-wrap {
+  margin: 10px 0 0;
+  border: 1px solid var(--line, var(--af-line));
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.af-cite {
+  padding: 3px 10px;
+  font: 12px/1.4 ui-monospace, Menlo, Consolas, monospace;
+  color: var(--mute, var(--af-mute));
+  border-bottom: 1px solid var(--line, var(--af-line));
+  background: var(--af-plain-fill);
+}
+
+.af-code {
+  margin: 0;
+  padding: 4px 0;
+  font: 13px/1.65 ui-monospace, Menlo, Consolas, monospace;
+  overflow-x: auto;
+  max-width: 100%;
+}
+
+.af-line {
+  display: block;
+  width: max-content;
+  min-width: 100%;
+  box-sizing: border-box;
+  padding: 0 10px;
+  border-left: 3px solid transparent;
+  white-space: pre;
+}
+
+.af-line.af-on {
+  background: var(--active, var(--af-active));
+  border-left-color: var(--chg, var(--af-chg));
+  font-weight: 600;
+}
+
+.af-cap {
+  display: grid;
+  margin: 10px 0 8px;
+  line-height: 1.65;
+}
+
+.af-cap > span {
+  grid-area: 1 / 1;
+}
+
+.af-cap-sizer {
+  visibility: hidden;
+}
+
+.af-cap-live {
+  visibility: visible;
+}
+
+.af-ctrl {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.af-btn {
+  font: inherit;
+  font-size: 14px;
+  color: var(--ink, var(--af-ink));
+  background: transparent;
+  border: 1px solid var(--line, var(--af-line));
+  border-radius: 6px;
+  padding: 4px 14px;
+  cursor: pointer;
+}
+
+.af-btn:hover:not(:disabled) {
+  border-color: var(--mute, var(--af-mute));
+}
+
+.af-btn:focus-visible {
+  outline: 2px solid var(--accent, var(--af-accent-stroke));
+  outline-offset: 2px;
+}
+
+.af-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.af-count {
+  margin-left: 4px;
+  font-size: 14px;
+  color: var(--mute, var(--af-mute));
+  font-variant-numeric: tabular-nums;
+}
+
+/* SVG shapes and tones */
+.af-arr {
+  fill: var(--mute, var(--af-mute));
+}
+
+.af-arr-hot {
+  fill: var(--chg, var(--af-chg));
+}
+
+.af-edge line {
+  stroke: var(--mute, var(--af-mute));
+  stroke-width: 2;
+}
+
+.af-edge.af-dashed line {
+  stroke-dasharray: 6 4;
+}
+
+.af-edge.af-hot line {
+  stroke: var(--chg, var(--af-chg));
+  stroke-width: 4;
+}
+
+.af-edge-label {
+  font-size: 13px;
+  font-weight: 600;
+  fill: var(--ink, var(--af-ink));
+  paint-order: stroke fill;
+  stroke: var(--panel, var(--af-panel));
+  stroke-width: 5px;
+  stroke-linejoin: round;
+}
+
+.af-edge-label.af-hot {
+  font-weight: 700;
+}
+
+.af-body {
+  stroke-width: 2;
+}
+
+.af-label {
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.af-sub {
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.af-bar-label {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.af-free-text {
+  font-weight: 600;
+  fill: var(--ink, var(--af-ink));
+}
+.af-tone-accent .af-free-text { fill: var(--af-accent); }
+.af-tone-ok .af-free-text { fill: var(--af-ok-ink); }
+.af-tone-warn .af-free-text { fill: var(--af-warn-ink); }
+.af-tone-red .af-free-text { fill: var(--af-red-text); }
+.af-tone-mute .af-free-text { fill: var(--af-mute-ink, var(--mute)); }
+
+.af-hot-ring {
+  fill: none;
+  stroke: var(--chg, var(--af-chg));
+  stroke-width: 2;
+  stroke-dasharray: 4 3;
+}
+
+.af-text-hot {
+  fill: var(--active, var(--af-active));
+  stroke: var(--chg, var(--af-chg));
+  stroke-width: 2;
+}
+
+.af-item.af-hot .af-body {
+  stroke: var(--chg, var(--af-chg));
+  stroke-width: 3.5;
+}
+
+.af-shape-vline .af-body {
+  stroke: var(--mute, var(--af-mute));
+  stroke-width: 2;
+  stroke-dasharray: 5 4;
+}
+
+.af-shape-vline.af-hot .af-body {
+  stroke: var(--chg, var(--af-chg));
+  stroke-width: 4;
+  stroke-dasharray: none;
+}
+
+/* Tones */
+.af-tone-plain .af-body {
+  fill: var(--af-plain-fill);
+  stroke: var(--af-plain-stroke);
+}
+.af-tone-plain .af-label,
+.af-tone-plain .af-sub,
+.af-tone-plain .af-bar-label {
+  fill: var(--ink, var(--af-ink));
+}
+
+.af-tone-accent .af-body {
+  fill: var(--af-accent-fill);
+  stroke: var(--af-accent-stroke);
+}
+.af-tone-accent .af-label,
+.af-tone-accent .af-sub,
+.af-tone-accent .af-bar-label {
+  fill: var(--af-accent);
+}
+
+.af-tone-ok .af-body {
+  fill: var(--af-ok-fill);
+  stroke: var(--af-ok-stroke);
+}
+.af-tone-ok .af-label,
+.af-tone-ok .af-sub,
+.af-tone-ok .af-bar-label {
+  fill: var(--af-ok-ink);
+}
+
+.af-tone-warn .af-body {
+  fill: var(--af-warn-fill);
+  stroke: var(--af-warn-stroke);
+}
+.af-tone-warn .af-label,
+.af-tone-warn .af-sub,
+.af-tone-warn .af-bar-label {
+  fill: var(--af-warn-ink);
+}
+
+.af-tone-red .af-body {
+  fill: var(--af-red-fill);
+  stroke: var(--af-red-stroke);
+}
+.af-tone-red .af-label,
+.af-tone-red .af-sub,
+.af-tone-red .af-bar-label {
+  fill: var(--af-red-ink);
+}
+
+.af-tone-black .af-body {
+  fill: var(--af-blk-fill);
+  stroke: var(--af-blk-stroke);
+}
+.af-tone-black .af-label,
+.af-tone-black .af-sub,
+.af-tone-black .af-bar-label {
+  fill: var(--af-blk-ink);
+}
+
+.af-tone-mute .af-body {
+  fill: var(--af-mute-fill);
+  stroke: var(--af-mute-stroke);
+  stroke-dasharray: 5 4;
+}
+.af-tone-mute .af-label,
+.af-tone-mute .af-sub,
+.af-tone-mute .af-bar-label {
+  fill: var(--mute, var(--af-mute));
+}
+
+/* 手機：長程式碼行自動換行，重點不會被切掉 */
+@media (max-width: 520px) {
+  .af-code {
+    font-size: 12px;
+  }
+  .af-line {
+    width: auto;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    padding-left: 26px;
+    text-indent: -16px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .af-fig, .af-fig * {
+    transition: none !important;
+    animation: none !important;
+  }
+}
 
 figure.fig .af-fig{max-width:none;overflow:visible;padding:0;border:0;background:none;--mute:var(--ink2);--chg:var(--need-ink)}
 figure.fig .af-svg{width:100%;overflow:visible}
@@ -223,9 +648,731 @@ figure.fig .af-next{border-color:var(--accent);color:var(--accent)}
 <body>
 <div class="top"><a id="home" href="index.html">⌂</a><span id="crumb"></span><span class="sp"></span><button id="theme" type="button" title="切換深淺色">◐</button></div>
 <div class="wrap" id="wrap"></div>
-<script></script>
+<script>/* 從 ~/.claude/skills/anim-figure 複製後修改；本專案以這份為準。
+   差異：mount(host, spec, {ref, onDraw}) 讓圖上的元素能跟正文互相點亮；沒有 steps 的 spec 畫成靜態圖，不顯示按鈕；
+   最後一步的播放鈕寫「重播」。
+   anim-figure player: classic script defining global AnimFigure = { mount }.
+   Also loadable in Node via require() for { stateAt, frameAt }. */
+(function (root) {
+  'use strict';
+
+  var SVG_NS = 'http://www.w3.org/2000/svg';
+  var TRANSITION_MS = 700;
+  // The line stops at the arrowhead's base, so a thick line never covers the tip.
+  var HEAD = 11, HEAD_HOT = 17, TIP_GAP = 2;
+  var figSeq = 0;
+
+  var SHAPE_DEFAULTS = {
+    circle: { r: 26, tone: 'plain' },
+    box: { w: 120, h: 44, tone: 'plain' },
+    tri: { w: 64, h: 54, tone: 'plain' },
+    bar: { w: 1, h: 24, tone: 'plain' },
+    vline: { h: 40, tone: 'plain' },
+    text: { size: 16, anchor: 'middle', tone: 'plain' },
+  };
+
+  function isWide(cp) {
+    return (
+      (cp >= 0x1100 && cp <= 0x115f) ||
+      (cp >= 0x2e80 && cp <= 0x303e) ||
+      (cp >= 0x3040 && cp <= 0xa4cf) ||
+      (cp >= 0xac00 && cp <= 0xd7a3) ||
+      (cp >= 0xf900 && cp <= 0xfaff) ||
+      (cp >= 0xfe10 && cp <= 0xfe6f) ||
+      (cp >= 0xff00 && cp <= 0xff60) ||
+      (cp >= 0xffe0 && cp <= 0xffe6) ||
+      (cp >= 0x20000 && cp <= 0x2fffd) ||
+      (cp >= 0x30000 && cp <= 0x3fffd)
+    );
+  }
+
+  function estTextWidth(text, size) {
+    var w = 0;
+    var s = String(text || '');
+    for (var i = 0; i < s.length; ) {
+      var cp = s.codePointAt(i);
+      w += isWide(cp) ? size : size * 0.58;
+      i += cp > 0xffff ? 2 : 1;
+    }
+    return w;
+  }
+
+  function clamp(v, lo, hi) {
+    return v < lo ? lo : v > hi ? hi : v;
+  }
+
+  function mix(a, b, k) {
+    return a + (b - a) * k;
+  }
+
+  function holdMs(say) {
+    return Math.max(1800, 90 * String(say || '').length);
+  }
+
+  function itemBox(it) {
+    var x = it.x, y = it.y;
+    if (it.shape === 'circle') {
+      var r = it.r;
+      return { x1: x - r, y1: y - r, x2: x + r, y2: y + r, cx: x, cy: y };
+    }
+    if (it.shape === 'box' || it.shape === 'tri') {
+      var hw = it.w / 2, hh = it.h / 2;
+      return { x1: x - hw, y1: y - hh, x2: x + hw, y2: y + hh, cx: x, cy: y };
+    }
+    if (it.shape === 'bar') {
+      var bh = it.h / 2;
+      return { x1: x, y1: y - bh, x2: x + it.w, y2: y + bh, cx: x + it.w / 2, cy: y };
+    }
+    if (it.shape === 'vline') {
+      var vh = it.h / 2;
+      return { x1: x, y1: y - vh, x2: x, y2: y + vh, cx: x, cy: y };
+    }
+    // text
+    var sz = it.size || 16;
+    var tw = estTextWidth(it.label, sz);
+    var anchor = it.anchor || 'middle';
+    var x1 = anchor === 'start' ? x : anchor === 'end' ? x - tw : x - tw / 2;
+    return {
+      x1: x1,
+      y1: y - sz * 0.5,
+      x2: x1 + tw,
+      y2: y + sz * 0.5,
+      cx: x1 + tw / 2,
+      cy: y,
+    };
+  }
+
+  // Ray from (cx, cy) along unit vector (dx, dy) against triangle edges.
+  function triBorder(it, dx, dy) {
+    var cx = it.x, cy = it.y, hw = it.w / 2, hh = it.h / 2;
+    var pts = [
+      [cx, cy - hh],
+      [cx + hw, cy + hh],
+      [cx - hw, cy + hh],
+    ];
+    var best = Infinity;
+    for (var i = 0; i < 3; i++) {
+      var p1 = pts[i], p2 = pts[(i + 1) % 3];
+      var sx = p2[0] - p1[0], sy = p2[1] - p1[1];
+      var denom = dx * sy - dy * sx;
+      if (Math.abs(denom) < 1e-9) continue;
+      var qx = p1[0] - cx, qy = p1[1] - cy;
+      var t = (qx * sy - qy * sx) / denom;
+      var u = (qx * dy - qy * dx) / denom;
+      if (t > 0 && u >= -1e-6 && u <= 1 + 1e-6 && t < best) best = t;
+    }
+    return isFinite(best) ? [cx + dx * best, cy + dy * best] : [cx, cy];
+  }
+
+  function boxBorder(b, dx, dy, pad) {
+    var hw = Math.max(0, (b.x2 - b.x1) / 2) + (pad || 0);
+    var hh = Math.max(0, (b.y2 - b.y1) / 2) + (pad || 0);
+    var tx = Math.abs(dx) > 1e-9 ? hw / Math.abs(dx) : Infinity;
+    var ty = Math.abs(dy) > 1e-9 ? hh / Math.abs(dy) : Infinity;
+    var t = Math.min(tx, ty);
+    if (!isFinite(t)) return [b.cx, b.cy];
+    return [b.cx + dx * t, b.cy + dy * t];
+  }
+
+  function borderPoint(it, dx, dy) {
+    if (it.shape === 'circle') {
+      return [it.x + dx * it.r, it.y + dy * it.r];
+    }
+    if (it.shape === 'tri') {
+      return triBorder(it, dx, dy);
+    }
+    var pad = it.shape === 'text' ? 2 : 0;
+    return boxBorder(itemBox(it), dx, dy, pad);
+  }
+
+  function stateAt(spec, stepIndex) {
+    var steps = spec.steps || [];
+    var idx = clamp(Math.floor(stepIndex), 0, Math.max(0, steps.length - 1));
+    var items = {};
+    var id;
+    for (id in spec.items) {
+      if (!Object.prototype.hasOwnProperty.call(spec.items, id)) continue;
+      var raw = spec.items[id];
+      var def = SHAPE_DEFAULTS[raw.shape] || {};
+      var it = {};
+      var k;
+      for (k in def) it[k] = def[k];
+      for (k in raw) {
+        if (Object.prototype.hasOwnProperty.call(raw, k)) it[k] = raw[k];
+      }
+      items[id] = it;
+    }
+
+    var hidden = Object.create(null);
+    if (Array.isArray(spec.hidden)) {
+      for (var h = 0; h < spec.hidden.length; h++) hidden[spec.hidden[h]] = true;
+    }
+
+    for (var s = 0; s <= idx; s++) {
+      var st = steps[s] || {};
+      if (st.set) {
+        for (id in st.set) {
+          if (!Object.prototype.hasOwnProperty.call(st.set, id) || !items[id]) continue;
+          var patch = st.set[id];
+          for (var p in patch) {
+            if (Object.prototype.hasOwnProperty.call(patch, p)) items[id][p] = patch[p];
+          }
+        }
+      }
+      if (Array.isArray(st.show)) {
+        for (var si = 0; si < st.show.length; si++) delete hidden[st.show[si]];
+      }
+      if (Array.isArray(st.hide)) {
+        for (var hi = 0; hi < st.hide.length; hi++) hidden[st.hide[hi]] = true;
+      }
+    }
+
+    for (id in items) items[id].visible = !hidden[id];
+
+    var edges = {};
+    if (spec.edges) {
+      for (id in spec.edges) {
+        if (!Object.prototype.hasOwnProperty.call(spec.edges, id)) continue;
+        var e = spec.edges[id];
+        var fromIt = items[e.from];
+        var toIt = items[e.to];
+        edges[id] = {
+          from: e.from,
+          to: e.to,
+          label: e.label,
+          dashed: !!e.dashed,
+          visible: !hidden[id] && !!(fromIt && fromIt.visible) && !!(toIt && toIt.visible),
+        };
+      }
+    }
+
+    var curStep = steps[idx] || {};
+    var hot = Array.isArray(curStep.hot) ? curStep.hot.slice() : [];
+    return {
+      step: idx,
+      say: curStep.say || '',
+      line: typeof curStep.line === 'number' ? curStep.line : null,
+      hot: hot,
+      items: items,
+      edges: edges,
+    };
+  }
+
+  var NUM_FIELDS = { x: 1, y: 1, w: 1, h: 1, r: 1, size: 1 };
+
+  function frameAt(spec, t) {
+    var steps = spec.steps || [];
+    var last = Math.max(0, steps.length - 1);
+    var ct = clamp(t, 0, last);
+    var i = Math.floor(ct);
+    var j = Math.min(i + 1, last);
+    var q = ct - i;
+    var k = q * q * (3 - 2 * q); // smoothstep
+
+    var a = stateAt(spec, i);
+    var b = stateAt(spec, j);
+    var cur = k < 0.5 ? a : b;
+    var hotSet = Object.create(null);
+    for (var hi = 0; hi < cur.hot.length; hi++) hotSet[cur.hot[hi]] = true;
+
+    var items = {};
+    var id;
+    for (id in a.items) {
+      var ai = a.items[id], bi = b.items[id], ci = k < 0.5 ? ai : bi;
+      var out = {};
+      var key;
+      for (key in ci) {
+        if (key === 'visible') continue;
+        if (NUM_FIELDS[key] && typeof ai[key] === 'number' && typeof bi[key] === 'number') {
+          out[key] = mix(ai[key], bi[key], k);
+        } else {
+          out[key] = ci[key];
+        }
+      }
+      out.opacity = mix(ai.visible ? 1 : 0, bi.visible ? 1 : 0, k);
+      out.visible = out.opacity > 0;
+      out.hot = !!hotSet[id];
+      items[id] = out;
+    }
+
+    var edges = {};
+    for (id in a.edges) {
+      var ae = a.edges[id], be = b.edges[id];
+      var op = mix(ae.visible ? 1 : 0, be.visible ? 1 : 0, k);
+      edges[id] = {
+        from: ae.from,
+        to: ae.to,
+        label: ae.label,
+        dashed: ae.dashed,
+        opacity: op,
+        visible: op > 0,
+        hot: !!hotSet[id],
+      };
+    }
+
+    return {
+      t: ct,
+      k: k,
+      step: cur.step,
+      say: cur.say,
+      line: cur.line,
+      hot: cur.hot,
+      items: items,
+      edges: edges,
+    };
+  }
+
+  function svgEl(tag, attrs, text) {
+    var node = document.createElementNS(SVG_NS, tag);
+    if (attrs) {
+      for (var k in attrs) {
+        if (attrs[k] !== undefined && attrs[k] !== null) {
+          node.setAttribute(k, String(attrs[k]));
+        }
+      }
+    }
+    if (text !== undefined && text !== null) node.textContent = String(text);
+    return node;
+  }
+
+  function htmlEl(tag, cls, text) {
+    var node = document.createElement(tag);
+    if (cls) node.className = cls;
+    if (text !== undefined && text !== null) node.textContent = String(text);
+    return node;
+  }
+
+  // 箭頭兩端與標籤中心。標籤離線的距離看方向：水平線留半個字高，垂直線留半個字寬。
+  function edgeGeom(edge, items) {
+    if (!edge.visible) return null;
+    var fIt = items[edge.from], tIt = items[edge.to];
+    if (!fIt || !tIt) return null;
+    var fb = itemBox(fIt), tb = itemBox(tIt);
+    var vx = tb.cx - fb.cx, vy = tb.cy - fb.cy;
+    var dist = Math.hypot(vx, vy);
+    if (dist < 1e-3) return null;
+    var dx = vx / dist, dy = vy / dist;
+    var p1 = borderPoint(fIt, dx, dy);
+    var p2 = borderPoint(tIt, -dx, -dy);
+    var back = (edge.hot ? HEAD_HOT : HEAD) + TIP_GAP;
+    var ex = p2[0] - dx * back;
+    var ey = p2[1] - dy * back;
+    if ((ex - p1[0]) * dx + (ey - p1[1]) * dy < 2) {
+      ex = p2[0];
+      ey = p2[1];
+    }
+    var nx = -dy, ny = dx;
+    if (ny > 0.1 || (Math.abs(ny) <= 0.1 && nx < 0)) {
+      nx = -nx;
+      ny = -ny;
+    }
+    var off = Math.abs(ny) * 12 + Math.abs(nx) * (estTextWidth(edge.label, 13) / 2 + 6);
+    return { p1: p1, ex: ex, ey: ey, lx: (p1[0] + ex) / 2 + nx * off, ly: (p1[1] + ey) / 2 + ny * off };
+  }
+
+  function renderEdge(edge, items, uid) {
+    var m = edgeGeom(edge, items);
+    if (!m) return null;
+    var p1 = m.p1, ex = m.ex, ey = m.ey;
+    var g = svgEl('g', {
+      class: 'af-edge' + (edge.hot ? ' af-hot' : '') + (edge.dashed ? ' af-dashed' : ''),
+      opacity: edge.opacity < 1 ? edge.opacity.toFixed(3) : undefined,
+    });
+    var markerId = uid + (edge.hot ? '-arr-hot' : '-arr');
+    g.appendChild(svgEl('line', {
+      x1: p1[0].toFixed(2),
+      y1: p1[1].toFixed(2),
+      x2: ex.toFixed(2),
+      y2: ey.toFixed(2),
+      'marker-end': 'url(#' + markerId + ')',
+    }));
+    if (edge.label) {
+      g.appendChild(svgEl('text', {
+        class: 'af-edge-label' + (edge.hot ? ' af-hot' : ''),
+        x: m.lx.toFixed(2),
+        y: m.ly.toFixed(2),
+        'text-anchor': 'middle',
+        'dominant-baseline': 'central',
+      }, edge.label));
+    }
+    return g;
+  }
+
+  function triPoints(x, y, hw, hh) {
+    return (
+      x.toFixed(2) + ',' + (y - hh).toFixed(2) + ' ' +
+      (x + hw).toFixed(2) + ',' + (y + hh).toFixed(2) + ' ' +
+      (x - hw).toFixed(2) + ',' + (y + hh).toFixed(2)
+    );
+  }
+
+  function renderItem(it) {
+    if (!it.visible) return null;
+    var tone = it.tone || 'plain';
+    var cls = 'af-item af-shape-' + it.shape + ' af-tone-' + tone + (it.hot ? ' af-hot' : '');
+    var g = svgEl('g', {
+      class: cls,
+      opacity: it.opacity < 1 ? it.opacity.toFixed(3) : undefined,
+    });
+    var x = it.x, y = it.y;
+
+    if (it.shape === 'circle') {
+      var r = it.r;
+      if (it.hot) {
+        g.appendChild(svgEl('circle', { class: 'af-hot-ring', cx: x, cy: y, r: r + 5 }));
+      }
+      g.appendChild(svgEl('circle', { class: 'af-body', cx: x, cy: y, r: r }));
+      if (it.label) {
+        g.appendChild(svgEl('text', {
+          class: 'af-label', x: x, y: it.sub ? y - 7 : y,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.label));
+      }
+      if (it.sub) {
+        g.appendChild(svgEl('text', {
+          class: 'af-sub', x: x, y: y + 10,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.sub));
+      }
+    } else if (it.shape === 'box') {
+      var hw = it.w / 2, hh = it.h / 2;
+      if (it.hot) {
+        g.appendChild(svgEl('rect', {
+          class: 'af-hot-ring', x: x - hw - 4.5, y: y - hh - 4.5,
+          width: it.w + 9, height: it.h + 9, rx: 10,
+        }));
+      }
+      g.appendChild(svgEl('rect', {
+        class: 'af-body', x: x - hw, y: y - hh, width: it.w, height: it.h, rx: 7,
+      }));
+      if (it.label) {
+        g.appendChild(svgEl('text', {
+          class: 'af-label', x: x, y: it.sub ? y - 9 : y,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.label));
+      }
+      if (it.sub) {
+        g.appendChild(svgEl('text', {
+          class: 'af-sub', x: x, y: y + 11,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.sub));
+      }
+    } else if (it.shape === 'tri') {
+      var thw = it.w / 2, thh = it.h / 2;
+      if (it.hot) {
+        g.appendChild(svgEl('polygon', {
+          class: 'af-hot-ring',
+          points: triPoints(x, y, thw + 6, thh + 6),
+        }));
+      }
+      g.appendChild(svgEl('polygon', {
+        class: 'af-body', points: triPoints(x, y, thw, thh),
+      }));
+      if (it.label) {
+        g.appendChild(svgEl('text', {
+          class: 'af-label', x: x, y: y + it.h * 0.16,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.label));
+      }
+    } else if (it.shape === 'bar') {
+      var bh = it.h / 2;
+      if (it.hot) {
+        g.appendChild(svgEl('rect', {
+          class: 'af-hot-ring', x: x - 3.5, y: y - bh - 3.5,
+          width: it.w + 7, height: it.h + 7, rx: 7,
+        }));
+      }
+      g.appendChild(svgEl('rect', {
+        class: 'af-body', x: x, y: y - bh, width: it.w, height: it.h, rx: 4,
+      }));
+      if (it.label) {
+        g.appendChild(svgEl('text', {
+          class: 'af-bar-label', x: x + it.w / 2, y: y,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.label));
+      }
+    } else if (it.shape === 'vline') {
+      var vh = it.h / 2;
+      g.appendChild(svgEl('line', {
+        class: 'af-body', x1: x, y1: y - vh, x2: x, y2: y + vh,
+      }));
+      if (it.label) {
+        g.appendChild(svgEl('text', {
+          class: 'af-sub', x: x, y: y - vh - 10,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.label));
+      }
+    } else if (it.shape === 'text') {
+      var sz = it.size || 16;
+      if (it.hot) {
+        var b = itemBox(it);
+        g.appendChild(svgEl('rect', {
+          class: 'af-text-hot',
+          x: b.x1 - 6, y: b.y1 - 4,
+          width: (b.x2 - b.x1) + 12, height: (b.y2 - b.y1) + 8, rx: 5,
+        }));
+      }
+      g.appendChild(svgEl('text', {
+        class: 'af-free-text',
+        x: x, y: y,
+        'font-size': sz,
+        'text-anchor': it.anchor || 'middle',
+        'dominant-baseline': 'central',
+      }, it.label || ''));
+    }
+    return g;
+  }
+
+  function mount(host, spec, opt) {
+    opt = opt || {};
+    var isStatic = !spec.steps;
+    if (isStatic) spec = Object.assign({}, spec, { steps: [{ say: '', hot: spec.hot || [] }] });
+    var uid = 'af-' + (++figSeq);
+    var steps = spec.steps || [];
+    var last = Math.max(0, steps.length - 1);
+    var still = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    host.classList.add('af-fig');
+    if (!isStatic) host.setAttribute('tabindex', '0');
+    host.setAttribute('role', 'region');
+    host.setAttribute('aria-label', spec.title || spec.alt || '');
+    host.replaceChildren();
+
+    if (spec.title) {
+      host.appendChild(htmlEl('h2', 'af-title', spec.title));
+    }
+
+    var stage = htmlEl('div', 'af-stage');
+    var svg = svgEl('svg', {
+      class: 'af-svg',
+      viewBox: '-6 -6 ' + (spec.width + 12) + ' ' + (spec.height + 12),   // 留 6 給靠邊物件的強調外框
+      role: 'img',
+      'aria-label': spec.alt || '',
+    });
+    svg.style.minWidth = (spec.width * 0.8) + 'px';
+    svg.style.maxWidth = (spec.width * 1.4) + 'px';
+
+    var defs = svgEl('defs');
+    function makeMarker(id, cls, size) {
+      var m = svgEl('marker', {
+        id: id,
+        viewBox: '0 0 10 10',
+        refX: '0',
+        refY: '5',
+        markerWidth: size,
+        markerHeight: size,
+        markerUnits: 'userSpaceOnUse',
+        orient: 'auto',
+      });
+      m.appendChild(svgEl('path', { d: 'M0 1 L10 5 L0 9 Z', class: cls }));
+      return m;
+    }
+    defs.appendChild(makeMarker(uid + '-arr', 'af-arr', HEAD));
+    defs.appendChild(makeMarker(uid + '-arr-hot', 'af-arr-hot', HEAD_HOT));
+    svg.appendChild(defs);
+
+    var scene = svgEl('g', { class: 'af-scene' });
+    svg.appendChild(scene);
+    stage.appendChild(svg);
+    host.appendChild(stage);
+
+    if (spec.legend) {
+      host.appendChild(htmlEl('p', 'af-legend', spec.legend));
+    }
+
+    var lineEls = [];
+    if (spec.code && Array.isArray(spec.code.lines) && spec.code.lines.length) {
+      var codeWrap = htmlEl('div', 'af-code-wrap');
+      if (spec.code.cite) {
+        codeWrap.appendChild(htmlEl('div', 'af-cite', spec.code.cite));
+      }
+      var pre = htmlEl('pre', 'af-code');
+      for (var li = 0; li < spec.code.lines.length; li++) {
+        var ln = htmlEl('span', 'af-line', (spec.code.lines[li] || ' ').replace(/([^\t]*)\t/g, function (m, a) { return a + '        '.slice(a.length % 8); }));
+        lineEls.push(ln);
+        pre.appendChild(ln);
+      }
+      codeWrap.appendChild(pre);
+      host.appendChild(codeWrap);
+    }
+
+    // Reserve height for longest caption using stacked CSS grid cells.
+    var cap = htmlEl('div', 'af-cap');
+    for (var ci = 0; ci < steps.length; ci++) {
+      var sizer = htmlEl('span', 'af-cap-sizer', steps[ci].say || '');
+      sizer.setAttribute('aria-hidden', 'true');
+      cap.appendChild(sizer);
+    }
+    var capLive = htmlEl('span', 'af-cap-live', '');
+    capLive.setAttribute('aria-live', 'polite');
+    cap.appendChild(capLive);
+    if (!isStatic) host.appendChild(cap);
+
+    var ctrl = htmlEl('div', 'af-ctrl');
+    var prevBtn = htmlEl('button', 'af-btn af-prev', '上一步');
+    prevBtn.type = 'button';
+    var nextBtn = htmlEl('button', 'af-btn af-next', '下一步');
+    nextBtn.type = 'button';
+    var playBtn = htmlEl('button', 'af-btn af-play', '播放');
+    playBtn.type = 'button';
+    var countEl = htmlEl('span', 'af-count', '1 / ' + steps.length);
+    ctrl.appendChild(prevBtn);
+    ctrl.appendChild(nextBtn);
+    ctrl.appendChild(playBtn);
+    ctrl.appendChild(countEl);
+    if (!isStatic) host.appendChild(ctrl);
+
+    var at = 0;
+    var curT = 0;
+    var run = 0;
+    var rafId = 0;
+    var timer = 0;
+    var playing = false;
+
+    function draw(t) {
+      var fr = frameAt(spec, t);
+      curT = fr.t;
+      var nodes = [];
+      var id, node;
+      function addItem(k) {
+        var n = renderItem(fr.items[k]);
+        if (n) { if (opt.ref) n.setAttribute('data-ref', opt.ref + k); nodes.push(n); }
+      }
+      // 沒有 label 的 box 是外框：最先畫，箭頭才不會被它蓋住。其餘物件畫在箭頭上面，蓋住接點。
+      function isFrame(it) { return it.shape === 'box' && !it.label; }
+      for (id in fr.items) if (isFrame(fr.items[id])) addItem(id);
+      for (id in fr.edges) {
+        node = renderEdge(fr.edges[id], fr.items, uid);
+        if (node) { if (opt.ref) node.setAttribute('data-ref', opt.ref + id); nodes.push(node); }
+      }
+      for (id in fr.items) if (!isFrame(fr.items[id])) addItem(id);
+      scene.replaceChildren.apply(scene, nodes);
+
+      for (var m = 0; m < lineEls.length; m++) {
+        lineEls[m].classList.toggle('af-on', fr.line === m);
+      }
+      if (capLive.textContent !== fr.say) capLive.textContent = fr.say;
+      countEl.textContent = (fr.step + 1) + ' / ' + steps.length;
+      prevBtn.disabled = fr.step <= 0;
+      nextBtn.disabled = fr.step >= last;
+      if (!playing) playBtn.textContent = fr.step >= last ? '重播' : '播放';
+      if (opt.onDraw) opt.onDraw();
+    }
+
+    function cancelAnim() {
+      run++;
+      if (rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+    }
+
+    function stop() {
+      playing = false;
+      if (timer) {
+        clearTimeout(timer);
+        timer = 0;
+      }
+      playBtn.textContent = at >= last ? '重播' : '播放';
+    }
+
+    function go(to, onDone) {
+      var target = clamp(to, 0, last);
+      var from = curT;
+      cancelAnim();
+      var myRun = run;
+      at = target;
+      if (still || target < from || target === from) {
+        draw(target);
+        if (onDone) onDone();
+        return;
+      }
+      var t0 = performance.now();
+      function tick(now) {
+        if (myRun !== run) return;
+        var p = clamp((now - t0) / TRANSITION_MS, 0, 1);
+        draw(p < 1 ? mix(from, target, p) : target);
+        if (p < 1) {
+          rafId = requestAnimationFrame(tick);
+        } else {
+          rafId = 0;
+          if (onDone) onDone();
+        }
+      }
+      rafId = requestAnimationFrame(tick);
+    }
+
+    function scheduleNext() {
+      if (!playing) return;
+      if (at >= last) {
+        stop();
+        return;
+      }
+      timer = setTimeout(function () {
+        timer = 0;
+        if (!playing) return;
+        go(at + 1, scheduleNext);
+      }, holdMs(steps[at].say));
+    }
+
+    prevBtn.addEventListener('click', function () {
+      stop();
+      go(Math.max(0, at - 1));
+    });
+    nextBtn.addEventListener('click', function () {
+      stop();
+      go(Math.min(last, at + 1));
+    });
+    playBtn.addEventListener('click', function () {
+      if (playing) {
+        stop();
+        return;
+      }
+      playing = true;
+      playBtn.textContent = '暫停';
+      if (at >= last) {
+        go(0, scheduleNext);
+      } else {
+        go(at + 1, scheduleNext);
+      }
+    });
+    host.addEventListener('keydown', function (e) {
+      if (e.altKey || e.ctrlKey || e.metaKey) return;
+      if (!host.contains(document.activeElement)) return;
+      if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        stop();
+        go(Math.max(0, at - 1));
+      } else if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        stop();
+        go(Math.min(last, at + 1));
+      }
+    });
+
+    draw(0);
+
+    return {
+      seek: function (t) {
+        stop();
+        cancelAnim();
+        var ct = clamp(Number(t) || 0, 0, last);
+        at = Math.round(ct);
+        draw(ct);
+      },
+      steps: steps.length,
+    };
+  }
+
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = { stateAt: stateAt, frameAt: frameAt, estTextWidth: estTextWidth, itemBox: itemBox, edgeGeom: edgeGeom, mount: mount };
+  } else {
+    root.AnimFigure = { mount: mount };
+  }
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+</script>
 <script>
-const D = {"v":1,"kind":"chapter","nav":{"prev":{"title":"Ch14 VFS 與 block 層","href":"../14-vfs-block/index.html"},"next":{"title":"Ch16 時間與 timer","href":"../16-time-timer/index.html"},"viz":[{"title":"裝置、驅動、核心各做什麼","href":"../../codeviz/15-device-model/intro.html"},{"title":"從 device tree 節點到重試成功","href":"../../codeviz/15-device-model/overview.html"}]},"lab":null,"series":{"title":"Ch15 device model 與 driver","subtitle":"核心怎麼知道有哪些硬體、該用哪個 driver、依什麼順序起來、怎麼收乾淨","count":6},"n":2,"title":"從硬體描述長出裝置","predict":{"q":"arm64 板子上的 UART 沒有辦法自己宣告「我在這裡」。核心怎麼知道要替它建一個裝置？","a":"開機韌體（或 QEMU）交給核心一棵 device tree。核心在 initcall 階段走過這棵樹，替有 compatible 屬性的節點建立裝置物件。"},"goal":"讓 device tree 裡的節點變成核心認得的裝置物件。","done":"你能說出哪些節點會變成 platform device、名字和位址資源從哪來、哪些節點會被跳過。","question":null,"recall":"上回說到，每個裝置物件都嵌著一個 \u003ccode>kobject\u003c/code>，它負責引用計數和 sysfs 目錄。但物件要先有人建。這回看開機時誰建了它們。","next":"裝置有了，但都沒有 driver。下一個問題是：core 怎麼知道哪個 driver 可以服務哪個裝置。","verify":"\u003cp>對照總目標，跑兩個指令：\u003c/p>\u003cpre>verify/run.sh ch15-probe-b1\ntools/module.sh apps/ch15-lab b1\ntools/vm.sh apps/ch15-lab/lab.sh tree\u003c/pre>\u003cp>第一個印出開機時哪些節點進了建立函式（含 \u003ccode>psci\u003c/code>、\u003ccode>gpio-keys\u003c/code>、32 個 \u003ccode>virtio_mmio\u003c/code>，不含 \u003ccode>memory\u003c/code>）。第二個證明自己加的兩個節點也成了裝置。\u003c/p>","verifyFig":null,"sections":[{"title":"讓核心拿到一份硬體清單","goal":"開機一開始，核心手上有一棵描述板子上硬體的樹。","problem":"PCI 和 USB 可以掃描匯流排，問裝置「你是誰」。SoC 上接在記憶體匯流排的 UART、GPIO 做不到。它在哪個位址、用哪條中斷線，只能由外部告訴核心。把這些寫死在 C 裡，換一塊板子就要改核心。","lead":null,"blocks":[{"type":"p","html":"arm64 的解法是 \u003cb>device tree\u003c/b>：一份跟核心分開的硬體描述，開機時由韌體交給核心（這裡是 QEMU 產生的）。用 \u003ccode>dtc\u003c/code> 把 \u003ccode>virt\u003c/code> 板的描述反編譯，PL061 GPIO 和接在它上面的按鍵長這樣："},{"type":"p","html":"\u003cpre>apb-pclk {\n    phandle = &lt;0x8000&gt;;\n    compatible = \"fixed-clock\";  ...\n};\npl061@9030000 {\n    phandle = &lt;0x8005&gt;;\n    compatible = \"arm,pl061\", \"arm,primecell\";\n    reg = &lt;0x00 0x9030000 0x00 0x1000&gt;;\n    interrupts = &lt;0x00 0x07 0x04&gt;;\n    clocks = &lt;0x8000&gt;;\n    gpio-controller;\n};\ngpio-keys {\n    compatible = \"gpio-keys\";\n    poweroff { gpios = &lt;0x8005 0x03 0x00&gt;; linux,code = &lt;0x74&gt;; };\n};\u003c/pre>"},{"type":"p","html":"節點名是位置，屬性是事實。\u003ccode>compatible\u003c/code> 是一串型號字串，從最特定排到最通用，用來找 driver。\u003ccode>reg\u003c/code> 是位址範圍。\u003ccode>phandle\u003c/code> 是節點的編號，\u003ccode>gpios = &lt;0x8005 …&gt;\u003c/code> 就是「我用編號 0x8005 那個節點的第 3 支腳」。這種指向後面會變成相依關係。"},{"type":"p","html":"開機早期，arm64 的 \u003ccode>setup_arch()\u003c/code> 把這份二進位資料展開成 \u003ccode>struct device_node\u003c/code> 組成的樹："},{"type":"code","file":"include/linux/of.h","abs":"/Volumes/LinuxSrc/linux/include/linux/of.h","title":"struct device_node","start":48,"end":68,"lines":[{"n":48,"t":"struct device_node {","off":false},{"n":49,"t":"    const char *name;","off":false,"k":"n","refs":[],"state":null},{"n":50,"t":"    phandle phandle;","off":false,"k":"ph","refs":[],"state":null},{"n":51,"t":"    const char *full_name;","off":false},{"n":52,"t":"    struct fwnode_handle fwnode;","off":false},{"n":53,"t":"","off":false},{"n":54,"t":"    struct    property *properties;","off":false,"k":"pr","refs":["n-prop"],"state":null},{"n":55,"t":"    struct    property *deadprops;    /* removed properties */","off":false},{"n":56,"t":"    struct    device_node *parent;","off":false,"k":"tree","refs":[],"state":null},{"n":57,"t":"    struct    device_node *child;","off":false},{"n":58,"t":"    struct    device_node *sibling;","off":false},{"n":59,"t":"#if defined(CONFIG_OF_KOBJ)","off":false},{"n":60,"t":"    struct    kobject kobj;","off":false},{"n":61,"t":"#endif","off":false},{"n":62,"t":"    unsigned long _flags;","off":false},{"n":63,"t":"    void    *data;","off":false},{"n":64,"t":"#if defined(CONFIG_SPARC)","off":false},{"n":65,"t":"    unsigned int unique_id;","off":true},{"n":66,"t":"    struct of_irq_controller *irq_trans;","off":true},{"n":67,"t":"#endif","off":false},{"n":68,"t":"};","off":false}],"focus":{"n":49,"ph":50,"pr":54,"tree":56},"note":null},{"type":"fig","fig":{"type":"struct","id":"tree","name":"device_node 樹（節錄）","fields":[{"id":"n-root","name":"/","note":"compatible = \"linux,dummy-virt\""},{"id":"n-pl061","name":"pl061@9030000","note":"arm,pl061 + arm,primecell","cls":"hot"},{"id":"n-keys","name":"gpio-keys","note":"子節點 poweroff 用 phandle 指向 pl061"},{"id":"n-mem","name":"memory@40000000","note":"沒有 compatible"},{"id":"n-prop","name":"每個節點","note":"properties 串列：名字 → 位元組","cls":"meta"}]}},{"type":"p","html":"這棵樹\u003cb>只是資料\u003c/b>。此時還沒有任何 \u003ccode>struct device\u003c/code>，也沒有 driver 被呼叫。","cite":[{"file":"arch/arm64/kernel/setup.c","abs":"/Volumes/LinuxSrc/linux/arch/arm64/kernel/setup.c","has":"unflatten_device_tree();","line":342,"approx":null}]},{"type":"conclude","html":"\u003cb>手法：把「板子長怎樣」從程式碼移到資料\u003c/b>。同一個核心映像能跑在不同板子上。","proof":"用 \u003ccode>qemu-system-aarch64 -M virt,dumpdtb=v.dtb\u003c/code> 匯出再 \u003ccode>dtc -I dtb -O dts\u003c/code>，能讀到上面的節點。","cite":[{"file":"include/linux/of.h","abs":"/Volumes/LinuxSrc/linux/include/linux/of.h","has":"struct device_node {","line":48,"approx":null}]}]},{"title":"決定哪些節點要變成裝置","goal":"只替「接在簡單匯流排上、有型號字串」的節點建立裝置。","problem":"樹裡有很多節點不是獨立裝置：\u003ccode>memory\u003c/code>、\u003ccode>chosen\u003c/code>、\u003ccode>aliases\u003c/code>。有些子節點屬於它的父裝置，例如按鍵的 \u003ccode>poweroff\u003c/code>，或 I2C 控制器下的感測器。全部建成裝置是錯的。","lead":null,"blocks":[{"type":"p","html":"建立動作是一個 \u003ccode>arch_initcall_sync\u003c/code> 等級的 initcall。順序是固定的：保留記憶體、\u003ccode>/firmware\u003c/code>、\u003ccode>simple-framebuffer\u003c/code>，最後才是整棵樹的其他部分。"},{"type":"code","file":"drivers/of/platform.c","abs":"/Volumes/LinuxSrc/linux/drivers/of/platform.c","title":"of_platform_default_populate_init()（節錄）","start":501,"end":603,"lines":[{"n":575,"t":"        node = of_find_node_by_path(\"/firmware\");","off":false},{"n":576,"t":"        if (node) {","off":false},{"n":577,"t":"            of_platform_default_populate(node, NULL, NULL);","off":false},{"n":578,"t":"            of_node_put(node);","off":false},{"n":579,"t":"        }","off":false},{"n":580,"t":"","off":false},{"gap":15},{"n":596,"t":"        }","off":false},{"n":597,"t":"","off":false},{"n":598,"t":"        /* Populate everything else. */","off":false},{"n":599,"t":"        of_platform_default_populate(NULL, NULL, NULL);","off":false,"k":"all","refs":[],"state":null}],"focus":{"all":599},"note":null},{"type":"p","html":"\u003ccode>of_platform_default_populate()\u003c/code> 帶一張「這些是簡單匯流排」的表。只有匹配這張表的節點，它的子節點才會被繼續走訪："},{"type":"code","file":"drivers/of/platform.c","abs":"/Volumes/LinuxSrc/linux/drivers/of/platform.c","title":"int of_platform_default_populate(struct device_node *root","start":472,"end":487,"lines":[{"n":476,"t":"    static const struct of_device_id match_table[] = {","off":false},{"n":477,"t":"        { .compatible = \"simple-bus\", },","off":false,"k":"sb","refs":[],"state":null},{"n":478,"t":"        { .compatible = \"simple-mfd\", },","off":false,"k":"mfd","refs":[],"state":null},{"n":479,"t":"        { .compatible = \"isa\", },","off":false},{"n":480,"t":"#ifdef CONFIG_ARM_AMBA","off":false},{"n":481,"t":"        { .compatible = \"arm,amba-bus\", },","off":false},{"n":482,"t":"#endif /* CONFIG_ARM_AMBA */","off":false},{"n":483,"t":"        {} /* Empty terminated list */","off":false},{"n":484,"t":"    };","off":false},{"n":485,"t":"","off":false},{"n":486,"t":"    return of_platform_populate(root, match_table, lookup, parent);","off":false}],"focus":{"sb":477,"mfd":478},"note":null},{"type":"p","html":"真正的遞迴在 \u003ccode>of_platform_bus_create()\u003c/code>。看它在幾個地方提早回傳："},{"type":"code","file":"drivers/of/platform.c","abs":"/Volumes/LinuxSrc/linux/drivers/of/platform.c","title":"of_platform_bus_create()（節錄）","start":325,"end":382,"lines":[{"n":337,"t":"    if (strict && (!of_property_present(bus, \"compatible\"))) {","off":false,"k":"c","refs":["g-compat"],"state":null},{"n":338,"t":"        pr_debug(\"%s() - skipping %pOF, no compatible prop\\n\",","off":false},{"n":339,"t":"             __func__, bus);","off":false},{"n":340,"t":"        return 0;","off":false},{"n":341,"t":"    }","off":false},{"n":342,"t":"","off":false},{"n":343,"t":"    /* Skip nodes for which we don't want to create devices */","off":false},{"n":344,"t":"    if (unlikely(of_match_node(of_skipped_node_table, bus))) {","off":false,"k":"sk","refs":[],"state":null},{"n":345,"t":"        pr_debug(\"%s() - skipping %pOF node\\n\", __func__, bus);","off":false},{"n":346,"t":"        return 0;","off":false},{"n":347,"t":"    }","off":false},{"n":348,"t":"","off":false},{"n":349,"t":"    if (of_node_check_flag(bus, OF_POPULATED_BUS)) {","off":false,"k":"done","refs":[],"state":null},{"n":350,"t":"        pr_debug(\"%s() - skipping %pOF, already populated\\n\",","off":false},{"n":351,"t":"            __func__, bus);","off":false},{"n":352,"t":"        return 0;","off":false},{"n":353,"t":"    }","off":false},{"n":354,"t":"","off":false},{"gap":4},{"n":359,"t":"    }","off":false},{"n":360,"t":"","off":false},{"n":361,"t":"    if (of_device_is_compatible(bus, \"arm,primecell\")) {","off":false},{"n":362,"t":"        /*","off":false},{"n":363,"t":"         * Don't return an error here to keep compatibility with older","off":false},{"n":364,"t":"         * device tree files.","off":false},{"n":365,"t":"         */","off":false},{"n":366,"t":"        of_amba_device_create(bus, bus_id, platform_data, parent);","off":false,"k":"amba","refs":["g-amba"],"state":null},{"n":367,"t":"        return 0;","off":false},{"n":368,"t":"    }","off":false},{"n":369,"t":"","off":false},{"n":370,"t":"    dev = of_platform_device_create_pdata(bus, bus_id, platform_data, parent);","off":false,"k":"pdev","refs":["g-pdev"],"state":null},{"n":371,"t":"    if (!dev || !of_match_node(matches, bus))","off":false,"k":"rec","refs":["g-bus"],"state":null},{"n":372,"t":"        return 0;","off":false},{"n":373,"t":"","off":false},{"n":374,"t":"    for_each_child_of_node_scoped(bus, child) {","off":false},{"n":375,"t":"        pr_debug(\"   create child: %pOF\\n\", child);","off":false},{"n":376,"t":"        rc = of_platform_bus_create(child, matches, lookup, &dev->dev, strict);","off":false},{"n":377,"t":"        if (rc)","off":false},{"n":378,"t":"            break;","off":false},{"n":379,"t":"    }","off":false},{"n":380,"t":"    of_node_set_flag(bus, OF_POPULATED_BUS);","off":false}],"focus":{"c":337,"sk":344,"done":349,"amba":366,"pdev":370,"rec":371},"note":null},{"type":"fig","fig":{"type":"flow","id":"gate","title":"一個節點的命運","nodes":[{"id":"g-compat","label":"有 compatible?","kind":"note","col":1,"row":1},{"id":"g-skip","label":"略過","sub":"不建任何東西","kind":"bad","col":2,"row":1},{"id":"g-prime","label":"arm,primecell?","kind":"note","col":1,"row":2},{"id":"g-amba","label":"amba_device","sub":"不展開子節點","kind":"code","col":2,"row":2},{"id":"g-pdev","label":"platform_device","kind":"code","col":1,"row":3},{"id":"g-bus","label":"是 simple-bus 類?","kind":"note","col":1,"row":4},{"id":"g-stop","label":"子節點留給 driver","kind":"ok","col":2,"row":4},{"id":"g-kids","label":"遞迴子節點","kind":"code","col":1,"row":5}],"edges":[{"from":"g-compat","to":"g-skip","kind":"drop","label":"沒有"},{"from":"g-compat","to":"g-prime","kind":"call","label":"有"},{"from":"g-prime","to":"g-amba","kind":"call","label":"是"},{"from":"g-prime","to":"g-pdev","kind":"call","label":"否"},{"from":"g-pdev","to":"g-bus","kind":"call"},{"from":"g-bus","to":"g-kids","kind":"call","label":"是"},{"from":"g-bus","to":"g-stop","kind":"pass","label":"否"}],"caption":"另外還有兩個提早回傳沒畫：表列要略過的型號、已經展開過的匯流排。"}},{"type":"p","html":"PL011、PL061、PL031 的 \u003ccode>compatible\u003c/code> 含 \u003ccode>arm,primecell\u003c/code>，所以建的是 \u003cb>amba\u003c/b> 裝置，掛在 amba bus 上，不是 platform device。"},{"type":"p","html":"子節點沒被展開，不代表沒有裝置。I2C 和 SPI 的子裝置由\u003cb>控制器的 driver\u003c/b> 在註冊 adapter 或 controller 時建立。\u003ccode>gpio-keys\u003c/code> 不是簡單匯流排，所以 core 不會替它的 \u003ccode>poweroff\u003c/code> 子節點建裝置，那只是 \u003ccode>gpio-keys\u003c/code> driver 讀的設定。","cite":[{"file":"drivers/i2c/i2c-core-base.c","abs":"/Volumes/LinuxSrc/linux/drivers/i2c/i2c-core-base.c","has":"of_i2c_register_devices(adap);","line":1630,"approx":null},{"file":"drivers/spi/spi.c","abs":"/Volumes/LinuxSrc/linux/drivers/spi/spi.c","has":"of_register_spi_devices(ctlr);","line":3795,"approx":null}]},{"type":"conclude","html":"\u003cb>手法：列舉責任分層\u003c/b>。core 只列舉它能安全理解的節點，其餘交給擁有那條匯流排的 driver。","proof":"GDB 在 \u003ccode>of_platform_device_create_pdata\u003c/code> 設斷點：第一輪看到 42 個節點（32 個 \u003ccode>virtio_mmio\u003c/code> 加 10 個其他）。PL011 等三個不在其中。","cite":[{"file":"drivers/of/platform.c","abs":"/Volumes/LinuxSrc/linux/drivers/of/platform.c","has":"if (of_device_is_compatible(bus, \"arm,primecell\")) {","line":361,"approx":null}]}]},{"title":"把節點轉成裝置物件","goal":"節點的位址、名字和指向節點的指標，都搬進一個 \u003ccode>platform_device\u003c/code>。","problem":"driver 只想呼叫 \u003ccode>platform_get_resource()\u003c/code> 拿位址和中斷號，不想自己解析 device tree。而且同一種 driver 有時由 device tree 建裝置，有時由 ACPI 建。建立裝置的人要先把資料轉成統一格式。","lead":null,"blocks":[{"type":"code","file":"drivers/of/platform.c","abs":"/Volumes/LinuxSrc/linux/drivers/of/platform.c","title":"static struct platform_device *of_platform_device_create_pdata(","start":151,"end":186,"lines":[{"n":161,"t":"    if (!of_device_is_available(np) ||","off":false,"k":"av","refs":[],"state":null},{"n":162,"t":"        of_node_test_and_set_flag(np, OF_POPULATED))","off":false,"k":"flag","refs":[],"state":null},{"n":163,"t":"        return NULL;","off":false},{"n":164,"t":"","off":false},{"n":165,"t":"    dev = of_device_alloc(np, bus_id, parent);","off":false,"k":"alloc","refs":["p-res","p-of"],"state":null},{"n":166,"t":"    if (!dev)","off":false},{"n":167,"t":"        goto err_clear_flag;","off":false},{"n":168,"t":"","off":false},{"n":169,"t":"    dev->dev.coherent_dma_mask = DMA_BIT_MASK(32);","off":false},{"n":170,"t":"    if (!dev->dev.dma_mask)","off":false},{"n":171,"t":"        dev->dev.dma_mask = &dev->dev.coherent_dma_mask;","off":false},{"n":172,"t":"    dev->dev.bus = &platform_bus_type;","off":false,"k":"bus","refs":["p-bus"],"state":null},{"n":173,"t":"    dev->dev.platform_data = platform_data;","off":false},{"n":174,"t":"    of_msi_configure(&dev->dev, dev->dev.of_node);","off":false},{"n":175,"t":"","off":false},{"n":176,"t":"    if (of_device_add(dev) != 0) {","off":false,"k":"add","refs":[],"state":null},{"n":177,"t":"        platform_device_put(dev);","off":false},{"n":178,"t":"        goto err_clear_flag;","off":false},{"n":179,"t":"    }","off":false},{"n":180,"t":"","off":false},{"n":181,"t":"    return dev;","off":false}],"focus":{"av":161,"flag":162,"alloc":165,"bus":172,"add":176},"note":null},{"type":"p","html":"\u003ccode>status = \"disabled\"\u003c/code> 的節點在第一行就被擋掉。"},{"type":"code","file":"drivers/of/platform.c","abs":"/Volumes/LinuxSrc/linux/drivers/of/platform.c","title":"struct platform_device *of_device_alloc(struct device_node *np","start":97,"end":138,"lines":[{"n":110,"t":"    num_reg = of_address_count(np);","off":false,"k":"cnt","refs":[],"state":null},{"n":111,"t":"","off":false},{"n":112,"t":"    /* Populate the resource table */","off":false},{"n":113,"t":"    if (num_reg) {","off":false},{"n":114,"t":"        res = kzalloc_objs(*res, num_reg);","off":false},{"n":115,"t":"        if (!res) {","off":false},{"n":116,"t":"            platform_device_put(dev);","off":false},{"n":117,"t":"            return NULL;","off":false},{"n":118,"t":"        }","off":false},{"n":119,"t":"","off":false},{"n":120,"t":"        dev->num_resources = num_reg;","off":false},{"n":121,"t":"        dev->resource = res;","off":false},{"n":122,"t":"        for (i = 0; i \u003c num_reg; i++, res++) {","off":false},{"n":123,"t":"            rc = of_address_to_resource(np, i, res);","off":false,"k":"res","refs":["p-res"],"state":null},{"n":124,"t":"            WARN_ON(rc);","off":false},{"n":125,"t":"        }","off":false},{"n":126,"t":"    }","off":false},{"n":127,"t":"","off":false},{"n":128,"t":"    /* setup generic device info */","off":false},{"n":129,"t":"    platform_device_set_of_node(dev, np);","off":false,"k":"node","refs":["p-of"],"state":null},{"n":130,"t":"    dev->dev.parent = parent ? : &platform_bus;","off":false},{"n":131,"t":"","off":false},{"n":132,"t":"    if (bus_id)","off":false},{"n":133,"t":"        dev_set_name(&dev->dev, \"%s\", bus_id);","off":false},{"n":134,"t":"    else","off":false},{"n":135,"t":"        of_device_make_bus_id(&dev->dev);","off":false,"k":"name","refs":["p-name"],"state":null},{"n":136,"t":"","off":false},{"n":137,"t":"    return dev;","off":false}],"focus":{"cnt":110,"res":123,"node":129,"name":135},"note":null},{"type":"p","html":"\u003ccode>reg\u003c/code> 被轉成 \u003ccode>struct resource\u003c/code> 陣列，位址已經經過父節點 \u003ccode>ranges\u003c/code> 換算成 CPU 看得到的實體位址。名字由節點位址組成："},{"type":"code","file":"drivers/of/device.c","abs":"/Volumes/LinuxSrc/linux/drivers/of/device.c","title":"of_device_make_bus_id()（節錄）","start":283,"end":313,"lines":[{"n":291,"t":"    while (node->parent) {","off":false},{"n":292,"t":"        /*","off":false},{"n":293,"t":"         * If the address can be translated, then that is as much","off":false},{"n":294,"t":"         * uniqueness as we need. Make it the first component and return","off":false},{"n":295,"t":"         */","off":false},{"n":296,"t":"        reg = of_get_property(node, \"reg\", NULL);","off":false},{"n":297,"t":"        if (reg && (addr = of_translate_address(node, reg)) != OF_BAD_ADDR) {","off":false,"k":"tr","refs":[],"state":null},{"n":298,"t":"            if (!of_property_read_u32(node, \"mask\", &mask))","off":false},{"n":299,"t":"                dev_set_name(dev, dev_name(dev) ? \"%llx.%x.%pOFn:%s\" : \"%llx.%x.%pOFn\",","off":false},{"n":300,"t":"                         addr, ffs(mask) - 1, node, dev_name(dev));","off":false},{"n":301,"t":"","off":false},{"n":302,"t":"            else","off":false},{"n":303,"t":"                dev_set_name(dev, dev_name(dev) ? \"%llx.%pOFn:%s\" : \"%llx.%pOFn\",","off":false,"k":"fmt","refs":["p-name"],"state":null},{"n":304,"t":"                         addr, node, dev_name(dev));","off":false},{"n":305,"t":"            return;","off":false},{"n":306,"t":"        }","off":false},{"n":307,"t":"","off":false},{"n":308,"t":"        /* format arguments only used if dev_name() resolves to NULL */","off":false},{"n":309,"t":"        dev_set_name(dev, dev_name(dev) ? \"%s:%s\" : \"%s\",","off":false},{"n":310,"t":"                 kbasename(node->full_name), dev_name(dev));","off":false},{"n":311,"t":"        node = node->parent;","off":false}],"focus":{"tr":297,"fmt":303},"note":null},{"type":"p","html":"所以 \u003ccode>virtio_mmio@a000000\u003c/code> 的裝置名是 \u003ccode>a000000.virtio_mmio\u003c/code>。沒有 \u003ccode>reg\u003c/code> 的節點用節點名；不在根下時會一路加上父節點名，直到遇到能換算位址的祖先或根。所以 \u003ccode>gpio-keys\u003c/code> 的裝置名就是 \u003ccode>gpio-keys\u003c/code>。"},{"type":"fig","fig":{"type":"struct","id":"pdev","name":"struct platform_device（節錄）","fields":[{"id":"p-name","name":"name / dev.kobj.name","type":"char *","note":"a000000.virtio_mmio"},{"id":"p-res","name":"resource[], num_resources","type":"resource *","note":"從 reg 來的位址範圍","cls":"hot"},{"id":"p-of","name":"dev.of_node","type":"device_node *","note":"回頭指向節點","cls":"hot"},{"id":"p-bus","name":"dev.bus","type":"bus_type *","note":"&platform_bus_type"},{"id":"p-par","name":"dev.parent","type":"device *","note":"上層裝置或 platform_bus"}]}},{"type":"p","html":"\u003ccode>of_device_add()\u003c/code> 最後呼叫 \u003ccode>device_add()\u003c/code>，就回到上一回的流程。"},{"type":"aside","kind":"deep","html":"\u003cp>中斷號不在建立時算。\u003ccode>platform_get_irq()\u003c/code> 在 driver 呼叫時才從 \u003ccode>of_node\u003c/code> 轉換，所以中斷控制器還沒好時可以回 \u003ccode>-EPROBE_DEFER\u003c/code>（第 5 回）。\u003c/p>","limit":null,"title":null},{"type":"conclude","html":"\u003cb>手法：邊界上一次把外部格式轉成核心物件\u003c/b>，下游只看統一的 \u003ccode>resource\u003c/code> 和 \u003ccode>of_node\u003c/code>。","proof":"量測 \u003ccode>ch15-probe-b1\u003c/code> 中 virtio 裝置名依序是 \u003ccode>a000000.virtio_mmio\u003c/code> 到 \u003ccode>a003e00.virtio_mmio\u003c/code>。","cite":[{"file":"drivers/of/device.c","abs":"/Volumes/LinuxSrc/linux/drivers/of/device.c","has":"void of_device_make_bus_id(struct device *dev)","line":283,"approx":null}]}]},{"title":"讓同一個節點只建一次裝置","goal":"多條路徑都走訪同一棵樹時，不會建出兩個裝置。","problem":"走訪樹的不只開機 initcall。某些 driver 也會呼叫 \u003ccode>of_platform_populate()\u003c/code> 展開子節點。模組重載、overlay 更新也可能重走。需要一個記號。","lead":null,"blocks":[{"type":"p","html":"\u003ccode>device_node._flags\u003c/code> 裡有兩個記號。\u003ccode>OF_POPULATED\u003c/code> 表示這個節點已經建過裝置。\u003ccode>OF_POPULATED_BUS\u003c/code> 表示子節點已經展開過。"},{"type":"p","html":"前面程式的 \u003ccode>of_node_test_and_set_flag(np, OF_POPULATED)\u003c/code> 一步完成「檢查加設定」。建立失敗要清掉記號，之後才能重試："},{"type":"code","file":"drivers/of/platform.c","abs":"/Volumes/LinuxSrc/linux/drivers/of/platform.c","title":"static struct platform_device *of_platform_device_create_pdata(","start":151,"end":186,"lines":[{"n":183,"t":"err_clear_flag:","off":false},{"n":184,"t":"    of_node_clear_flag(np, OF_POPULATED);","off":false,"k":"clr","refs":[],"state":null},{"n":185,"t":"    return NULL;","off":false}],"focus":{"clr":184},"note":null},{"type":"p","html":"這個記號在 \u003ccode>virt\u003c/code> 上真的派上用場。GDB 看到進過建立函式的節點，除了 \u003ccode>platform-bus@c000000\u003c/code> 以外都\u003cb>進了兩次\u003c/b>。第二次的呼叫端是 flash 的分割區解析："},{"type":"p","html":"\u003cpre>#1  of_platform_bus_create\n#2  of_platform_populate\n#3  mtd_part_of_parse\n#4  parse_mtd_partitions ...\n#6  physmap_flash_probe\u003c/pre>"},{"type":"p","html":"flash 節點沒有 \u003ccode>partitions\u003c/code> 子節點，\u003ccode>of_get_child_by_name()\u003c/code> 回 \u003ccode>NULL\u003c/code>。\u003ccode>of_platform_populate(NULL, …)\u003c/code> 把 \u003ccode>NULL\u003c/code> 當根節點，於是整棵樹又走一次。\u003ccode>OF_POPULATED\u003c/code> 讓第二次全部直接回傳。","cite":[{"file":"drivers/mtd/mtdpart.c","abs":"/Volumes/LinuxSrc/linux/drivers/mtd/mtdpart.c","has":"np = of_get_child_by_name(np, \"partitions\");","line":619,"approx":null},{"file":"drivers/of/platform.c","abs":"/Volumes/LinuxSrc/linux/drivers/of/platform.c","has":"root = root ? of_node_get(root) : of_find_node_by_path(\"/\");","line":450,"approx":450}]},{"type":"aside","kind":"deep","html":"\u003cp>這條路徑是上面引用的兩處程式碼加 GDB backtrace 推出來的行為。\u003ccode>NULL\u003c/code> 傳入是否是刻意的，原始碼沒有註解，未確認。要確認可查 \u003ccode>drivers/mtd/mtdpart.c\u003c/code> 的 git 歷史。\u003c/p>","limit":null,"title":null},{"type":"conclude","html":"\u003cb>手法：讓「建立」可重入，用節點上的旗標做冪等判斷\u003c/b>，失敗時把旗標還回去。","proof":"GDB 計到 83 次呼叫：第一輪 42 次，第二輪 41 次（\u003ccode>platform-bus\u003c/code> 因 \u003ccode>OF_POPULATED_BUS\u003c/code> 在更早處回傳）。","cite":[{"file":"drivers/of/platform.c","abs":"/Volumes/LinuxSrc/linux/drivers/of/platform.c","has":"of_node_test_and_set_flag(np, OF_POPULATED))","line":162,"approx":null}]}]},{"title":"替實驗板加兩個假裝置","goal":"不改核心、不改板子，就能讓 \u003ccode>virt\u003c/code> 多出一對有相依關係的裝置。","problem":"後面幾回要觀察「誰依賴誰」。真實的 GPIO 和按鍵在開機時一下就跑完了，沒辦法停下來看。需要自己能控制載入時機的裝置。","lead":null,"blocks":[{"type":"p","html":"把 \u003ccode>virt\u003c/code> 的 device tree 匯出成文字，接上這一段再編回去，開機時用 \u003ccode>-dtb\u003c/code> 指定（\u003ccode>apps/ch15-lab/mkdtb.sh\u003c/code>）："},{"type":"p","html":"\u003cpre>/ {\n    tutor_sup: tutor-sup {\n        compatible = \"tutor,sup\";\n        #reset-cells = &lt;0&gt;;\n    };\n    tutor-con {\n        compatible = \"tutor,con\";\n        resets = &lt;&amp;tutor_sup&gt;;\n    };\n};\u003c/pre>"},{"type":"p","html":"兩個節點直接在根下、有 \u003ccode>compatible\u003c/code>，所以開機就會建出 \u003ccode>tutor-sup\u003c/code> 和 \u003ccode>tutor-con\u003c/code> 兩個 platform device。此時核心裡\u003cb>沒有任何 driver\u003c/b>認得它們。\u003ccode>resets\u003c/code> 這個屬性名只是借用：它是核心認得的供應者屬性之一，\u003ccode>fw_devlink\u003c/code> 會據此建立相依（第 5 回）。","cite":[{"file":"drivers/of/property.c","abs":"/Volumes/LinuxSrc/linux/drivers/of/property.c","has":"DEFINE_SIMPLE_PROP(resets, \"resets\", \"#reset-cells\")","line":1408,"approx":null}]},{"type":"fig","fig":{"type":"flow","id":"two","title":"兩個假裝置","nodes":[{"id":"t-sup","label":"tutor-sup","sub":"供應者","kind":"hw","col":1,"row":1},{"id":"t-con","label":"tutor-con","sub":"消費者","kind":"hw","col":2,"row":1}],"edges":[{"from":"t-con","to":"t-sup","kind":"data","label":"resets"}]}},{"type":"conclude","html":"改 device tree 就能新增裝置，driver 之後再用 module 載入。","proof":"開機後 \u003ccode>ls /sys/bus/platform/devices/\u003c/code> 下有 \u003ccode>tutor-sup\u003c/code>、\u003ccode>tutor-con\u003c/code>；\u003ccode>readlink\u003c/code> 指向 \u003ccode>/sys/devices/platform/…\u003c/code>（實驗 \u003ccode>tree\u003c/code>）。"}]}],"minutes":14,"prev":{"n":1,"title":"物件要活到沒人用為止","href":"01-kobject.html","ready":true},"nextCh":{"n":3,"title":"讓裝置和驅動找到彼此","href":"03-match-bind.html","ready":true},"toc":[{"n":1,"title":"物件要活到沒人用為止","href":"01-kobject.html"},{"n":2,"title":"從硬體描述長出裝置","href":"02-dt-to-device.html"},{"n":3,"title":"讓裝置和驅動找到彼此","href":"03-match-bind.html"},{"n":4,"title":"probe 的實際流程","href":"04-probe.html"},{"n":5,"title":"相依的東西還沒好就晚點再來","href":"05-deferred.html"},{"n":6,"title":"拿過的資源倒著還","href":"06-resources.html"}],"meta":{"branch":"HEAD","commit":"87b69755cfd3","sha":"87b69755cfd30f028f8f8822a7f1ea88036f7d88","dirty":[],"generated":"2026-12-25 09:48","config":{"path":"/Users/robert/Desktop/linux-tutor/builds/b1/.config","hash":"fb5e04752e0cf64f"},"files":["include/linux/of.h","drivers/of/platform.c","drivers/of/device.c"],"variant":"Linux 7.4（87b69755cfd3），arm64，build B1（另用 B2 跑 KASAN 實驗）；QEMU 10.2 virt","root":"/Volumes/LinuxSrc/linux"}};
+const D = {"v":1,"kind":"chapter","nav":{"prev":{"title":"Ch14 VFS 與 block 層","href":"../14-vfs-block/index.html"},"next":{"title":"Ch16 時間與 timer","href":"../16-time-timer/index.html"},"viz":[{"title":"裝置、驅動、核心各做什麼","href":"../../codeviz/15-device-model/intro.html"},{"title":"從 device tree 節點到重試成功","href":"../../codeviz/15-device-model/overview.html"}]},"lab":null,"series":{"title":"Ch15 device model 與 driver","subtitle":"核心怎麼知道有哪些硬體、該用哪個 driver、依什麼順序起來、怎麼收乾淨","count":6},"n":2,"title":"從硬體描述長出裝置","predict":{"q":"arm64 板子上的 UART 沒有辦法自己宣告「我在這裡」。核心怎麼知道要替它建一個裝置？","a":"開機韌體（或 QEMU）交給核心一棵 device tree。核心在 initcall 階段走過這棵樹，替有 compatible 屬性的節點建立裝置物件。"},"goal":"讓 device tree 裡的節點變成核心認得的裝置物件。","done":"你能說出哪些節點會變成 platform device、名字和位址資源從哪來、哪些節點會被跳過。","question":null,"recall":"上回說到，每個裝置物件都嵌著一個 \u003ccode>kobject\u003c/code>，它負責引用計數和 sysfs 目錄。但物件要先有人建。這回看開機時誰建了它們。","next":"裝置有了，但都沒有 driver。下一個問題是：core 怎麼知道哪個 driver 可以服務哪個裝置。","verify":"\u003cp>對照總目標，跑兩個指令：\u003c/p>\u003cpre>verify/run.sh ch15-probe-b1\ntools/module.sh apps/ch15-lab b1\ntools/vm.sh apps/ch15-lab/lab.sh tree\u003c/pre>\u003cp>第一個印出開機時哪些節點進了建立函式（含 \u003ccode>psci\u003c/code>、\u003ccode>gpio-keys\u003c/code>、32 個 \u003ccode>virtio_mmio\u003c/code>，不含 \u003ccode>memory\u003c/code>）。第二個證明自己加的兩個節點也成了裝置。\u003c/p>","verifyFig":null,"sections":[{"title":"讓核心拿到一份硬體清單","goal":"開機一開始，核心手上有一棵描述板子上硬體的樹。","problem":"PCI 和 USB 可以掃描匯流排，問裝置「你是誰」。SoC 上接在記憶體匯流排的 UART、GPIO 做不到。它在哪個位址、用哪條中斷線，只能由外部告訴核心。把這些寫死在 C 裡，換一塊板子就要改核心。","lead":null,"blocks":[{"type":"p","html":"arm64 的解法是 \u003cb>device tree\u003c/b>：一份跟核心分開的硬體描述，開機時由韌體交給核心（這裡是 QEMU 產生的）。用 \u003ccode>dtc\u003c/code> 把 \u003ccode>virt\u003c/code> 板的描述反編譯，PL061 GPIO 和接在它上面的按鍵長這樣："},{"type":"p","html":"\u003cpre>apb-pclk {\n    phandle = &lt;0x8000&gt;;\n    compatible = \"fixed-clock\";  ...\n};\npl061@9030000 {\n    phandle = &lt;0x8005&gt;;\n    compatible = \"arm,pl061\", \"arm,primecell\";\n    reg = &lt;0x00 0x9030000 0x00 0x1000&gt;;\n    interrupts = &lt;0x00 0x07 0x04&gt;;\n    clocks = &lt;0x8000&gt;;\n    gpio-controller;\n};\ngpio-keys {\n    compatible = \"gpio-keys\";\n    poweroff { gpios = &lt;0x8005 0x03 0x00&gt;; linux,code = &lt;0x74&gt;; };\n};\u003c/pre>"},{"type":"p","html":"節點名是位置，屬性是事實。\u003ccode>compatible\u003c/code> 是一串型號字串，從最特定排到最通用，用來找 driver。\u003ccode>reg\u003c/code> 是位址範圍。\u003ccode>phandle\u003c/code> 是節點的編號，\u003ccode>gpios = &lt;0x8005 …&gt;\u003c/code> 就是「我用編號 0x8005 那個節點的第 3 支腳」。核心後面會用這種指向推斷相依關係。"},{"type":"p","html":"開機早期，arm64 的 \u003ccode>setup_arch()\u003c/code> 把這份二進位資料展開成 \u003ccode>struct device_node\u003c/code> 組成的樹："},{"type":"code","file":"include/linux/of.h","abs":"/Volumes/LinuxSrc/linux/include/linux/of.h","title":"struct device_node","start":48,"end":68,"lines":[{"n":48,"t":"struct device_node {","off":false},{"n":49,"t":"    const char *name;","off":false,"k":"n","refs":[],"state":null},{"n":50,"t":"    phandle phandle;","off":false,"k":"ph","refs":[],"state":null},{"n":51,"t":"    const char *full_name;","off":false},{"n":52,"t":"    struct fwnode_handle fwnode;","off":false},{"n":53,"t":"","off":false},{"n":54,"t":"    struct    property *properties;","off":false,"k":"pr","refs":["dt-gp"],"state":null},{"n":55,"t":"    struct    property *deadprops;    /* removed properties */","off":false},{"n":56,"t":"    struct    device_node *parent;","off":false,"k":"tree","refs":[],"state":null},{"n":57,"t":"    struct    device_node *child;","off":false},{"n":58,"t":"    struct    device_node *sibling;","off":false},{"n":59,"t":"#if defined(CONFIG_OF_KOBJ)","off":false},{"n":60,"t":"    struct    kobject kobj;","off":false},{"n":61,"t":"#endif","off":false},{"n":62,"t":"    unsigned long _flags;","off":false},{"n":63,"t":"    void    *data;","off":false},{"n":64,"t":"#if defined(CONFIG_SPARC)","off":false},{"n":65,"t":"    unsigned int unique_id;","off":true},{"n":66,"t":"    struct of_irq_controller *irq_trans;","off":true},{"n":67,"t":"#endif","off":false},{"n":68,"t":"};","off":false}],"focus":{"n":49,"ph":50,"pr":54,"tree":56},"note":null},{"type":"p","html":"看兩種箭頭的方向：實線照樹的上下層，虛線照屬性裡的編號。"},{"type":"fig","fig":{"type":"tree","id":"dt","title":"樹說位置，屬性說誰需要誰","alt":"根節點下有時鐘、GPIO 控制器和按鍵三個節點，按鍵的子節點 poweroff 用 gpios 指向 GPIO 控制器，GPIO 控制器用 clocks 指向時鐘","width":390,"height":256,"legend":"實線是上下層。虛線箭頭從需要的一方指向被需要的一方，寫在屬性裡（phandle）。除了根，只畫四個節點。","items":{"root":{"shape":"box","x":196,"y":26,"w":80,"h":36,"label":"/"},"ck":{"shape":"box","x":48,"y":116,"w":88,"h":48,"label":"apb-pclk","sub":"時鐘"},"pl":{"shape":"box","x":200,"y":116,"w":84,"h":48,"label":"pl061","sub":"GPIO","tone":"accent"},"keys":{"shape":"box","x":338,"y":116,"w":96,"h":48,"label":"gpio-keys","sub":"按鍵"},"pw":{"shape":"box","x":338,"y":226,"w":96,"h":48,"label":"poweroff","sub":"電源鍵"}},"edges":{"r1":{"from":"root","to":"ck"},"r2":{"from":"root","to":"pl"},"r3":{"from":"root","to":"keys"},"r4":{"from":"keys","to":"pw"},"cl":{"from":"pl","to":"ck","label":"clocks","dashed":true},"gp":{"from":"pw","to":"pl","label":"gpios","dashed":true}},"hot":["cl","gp"]}},{"type":"p","html":"每個節點都帶著一串屬性（名字 → 位元組），虛線就寫在裡面。第 5 回會看到，核心讀這種屬性來推斷誰依賴誰。"},{"type":"p","html":"這棵樹\u003cb>只是資料\u003c/b>。此時還沒有任何 \u003ccode>struct device\u003c/code>，也沒有 driver 被呼叫。","cite":[{"file":"arch/arm64/kernel/setup.c","abs":"/Volumes/LinuxSrc/linux/arch/arm64/kernel/setup.c","has":"unflatten_device_tree();","line":342,"approx":null}]},{"type":"conclude","html":"\u003cb>手法：把「板子長怎樣」從程式碼移到資料\u003c/b>。同一個核心映像能跑在不同板子上。","proof":"用 \u003ccode>qemu-system-aarch64 -M virt,dumpdtb=v.dtb\u003c/code> 匯出再 \u003ccode>dtc -I dtb -O dts\u003c/code>，能讀到上面的節點。","cite":[{"file":"include/linux/of.h","abs":"/Volumes/LinuxSrc/linux/include/linux/of.h","has":"struct device_node {","line":48,"approx":null}]}]},{"title":"決定哪些節點要變成裝置","goal":"只替「接在簡單匯流排上、有型號字串」的節點建立裝置。","problem":"樹裡有很多節點不是獨立裝置：\u003ccode>memory\u003c/code>、\u003ccode>chosen\u003c/code>、\u003ccode>aliases\u003c/code>。有些子節點屬於它的父裝置，例如按鍵的 \u003ccode>poweroff\u003c/code>，或 I2C 控制器下的感測器。全部建成裝置是錯的。","lead":null,"blocks":[{"type":"p","html":"建立動作是一個 \u003ccode>arch_initcall_sync\u003c/code> 等級的 initcall。順序是固定的：保留記憶體、\u003ccode>/firmware\u003c/code>、\u003ccode>simple-framebuffer\u003c/code>，最後才是整棵樹的其他部分。"},{"type":"code","file":"drivers/of/platform.c","abs":"/Volumes/LinuxSrc/linux/drivers/of/platform.c","title":"of_platform_default_populate_init()（節錄）","start":501,"end":603,"lines":[{"n":575,"t":"        node = of_find_node_by_path(\"/firmware\");","off":false},{"n":576,"t":"        if (node) {","off":false},{"n":577,"t":"            of_platform_default_populate(node, NULL, NULL);","off":false},{"n":578,"t":"            of_node_put(node);","off":false},{"n":579,"t":"        }","off":false},{"n":580,"t":"","off":false},{"gap":15},{"n":596,"t":"        }","off":false},{"n":597,"t":"","off":false},{"n":598,"t":"        /* Populate everything else. */","off":false},{"n":599,"t":"        of_platform_default_populate(NULL, NULL, NULL);","off":false,"k":"all","refs":[],"state":null}],"focus":{"all":599},"note":null},{"type":"p","html":"\u003ccode>of_platform_default_populate()\u003c/code> 帶一張「這些是簡單匯流排」的表。只有匹配這張表的節點，它的子節點才會被繼續走訪："},{"type":"code","file":"drivers/of/platform.c","abs":"/Volumes/LinuxSrc/linux/drivers/of/platform.c","title":"int of_platform_default_populate(struct device_node *root","start":472,"end":487,"lines":[{"n":476,"t":"    static const struct of_device_id match_table[] = {","off":false},{"n":477,"t":"        { .compatible = \"simple-bus\", },","off":false,"k":"sb","refs":[],"state":null},{"n":478,"t":"        { .compatible = \"simple-mfd\", },","off":false,"k":"mfd","refs":[],"state":null},{"n":479,"t":"        { .compatible = \"isa\", },","off":false},{"n":480,"t":"#ifdef CONFIG_ARM_AMBA","off":false},{"n":481,"t":"        { .compatible = \"arm,amba-bus\", },","off":false},{"n":482,"t":"#endif /* CONFIG_ARM_AMBA */","off":false},{"n":483,"t":"        {} /* Empty terminated list */","off":false},{"n":484,"t":"    };","off":false},{"n":485,"t":"","off":false},{"n":486,"t":"    return of_platform_populate(root, match_table, lookup, parent);","off":false}],"focus":{"sb":477,"mfd":478},"note":null},{"type":"p","html":"真正的遞迴在 \u003ccode>of_platform_bus_create()\u003c/code>。看它在幾個地方提早回傳："},{"type":"code","file":"drivers/of/platform.c","abs":"/Volumes/LinuxSrc/linux/drivers/of/platform.c","title":"of_platform_bus_create()（節錄）","start":325,"end":382,"lines":[{"n":337,"t":"    if (strict && (!of_property_present(bus, \"compatible\"))) {","off":false,"k":"c","refs":["fate-mem"],"state":null},{"n":338,"t":"        pr_debug(\"%s() - skipping %pOF, no compatible prop\\n\",","off":false},{"n":339,"t":"             __func__, bus);","off":false},{"n":340,"t":"        return 0;","off":false},{"n":341,"t":"    }","off":false},{"n":342,"t":"","off":false},{"n":343,"t":"    /* Skip nodes for which we don't want to create devices */","off":false},{"n":344,"t":"    if (unlikely(of_match_node(of_skipped_node_table, bus))) {","off":false,"k":"sk","refs":[],"state":null},{"n":345,"t":"        pr_debug(\"%s() - skipping %pOF node\\n\", __func__, bus);","off":false},{"n":346,"t":"        return 0;","off":false},{"n":347,"t":"    }","off":false},{"n":348,"t":"","off":false},{"n":349,"t":"    if (of_node_check_flag(bus, OF_POPULATED_BUS)) {","off":false,"k":"done","refs":[],"state":null},{"n":350,"t":"        pr_debug(\"%s() - skipping %pOF, already populated\\n\",","off":false},{"n":351,"t":"            __func__, bus);","off":false},{"n":352,"t":"        return 0;","off":false},{"n":353,"t":"    }","off":false},{"n":354,"t":"","off":false},{"gap":4},{"n":359,"t":"    }","off":false},{"n":360,"t":"","off":false},{"n":361,"t":"    if (of_device_is_compatible(bus, \"arm,primecell\")) {","off":false},{"n":362,"t":"        /*","off":false},{"n":363,"t":"         * Don't return an error here to keep compatibility with older","off":false},{"n":364,"t":"         * device tree files.","off":false},{"n":365,"t":"         */","off":false},{"n":366,"t":"        of_amba_device_create(bus, bus_id, platform_data, parent);","off":false,"k":"amba","refs":["fate-pl"],"state":null},{"n":367,"t":"        return 0;","off":false},{"n":368,"t":"    }","off":false},{"n":369,"t":"","off":false},{"n":370,"t":"    dev = of_platform_device_create_pdata(bus, bus_id, platform_data, parent);","off":false,"k":"pdev","refs":["fate-keys"],"state":null},{"n":371,"t":"    if (!dev || !of_match_node(matches, bus))","off":false,"k":"rec","refs":["fate-bus"],"state":null},{"n":372,"t":"        return 0;","off":false},{"n":373,"t":"","off":false},{"n":374,"t":"    for_each_child_of_node_scoped(bus, child) {","off":false},{"n":375,"t":"        pr_debug(\"   create child: %pOF\\n\", child);","off":false},{"n":376,"t":"        rc = of_platform_bus_create(child, matches, lookup, &dev->dev, strict);","off":false},{"n":377,"t":"        if (rc)","off":false},{"n":378,"t":"            break;","off":false},{"n":379,"t":"    }","off":false},{"n":380,"t":"    of_node_set_flag(bus, OF_POPULATED_BUS);","off":false}],"focus":{"c":337,"sk":344,"done":349,"amba":366,"pdev":370,"rec":371},"note":null},{"type":"p","html":"PL011、PL061、PL031 的 \u003ccode>compatible\u003c/code> 含 \u003ccode>arm,primecell\u003c/code>，所以建的是 \u003cb>amba\u003c/b> 裝置，掛在 amba bus 上，不是 platform device。"},{"type":"p","html":"把四個真實的節點代進去。每個節點先問有沒有 \u003ccode>compatible\u003c/code>，再問是不是簡單匯流排。看各自建了什麼、有沒有往下走："},{"type":"fig","fig":{"type":"tree","id":"fate","title":"走到的節點都問同樣的問題，結果各不相同","alt":"memory 沒有 compatible 不建裝置，pl061 建 amba 裝置，gpio-keys 建 platform 裝置但不往下走，platform-bus 建裝置並往下走","width":390,"height":350,"legend":"灰色是核心在這一輪不建裝置的節點。虛線箭頭表示沒有往下走。","items":{"root":{"shape":"box","x":195,"y":20,"w":80,"h":34,"label":"/"},"mem":{"shape":"box","x":42,"y":126,"w":76,"h":46,"label":"memory","sub":"沒有型號","tone":"mute"},"pl":{"shape":"box","x":124,"y":126,"w":80,"h":46,"label":"pl061","sub":"primecell","tone":"accent"},"keys":{"shape":"box","x":216,"y":126,"w":92,"h":46,"label":"gpio-keys","sub":"有型號","tone":"ok"},"bus":{"shape":"box","x":326,"y":126,"w":120,"h":46,"label":"platform-bus","sub":"simple-bus","tone":"ok"},"a1":{"shape":"text","x":42,"y":164,"label":"不建","size":14},"a2":{"shape":"text","x":124,"y":164,"label":"amba 裝置","size":14},"a3":{"shape":"text","x":216,"y":164,"label":"建裝置","size":14},"a4":{"shape":"text","x":326,"y":164,"label":"建裝置","size":14},"b2":{"shape":"text","x":124,"y":186,"label":"不往下走","size":14},"b3":{"shape":"text","x":216,"y":186,"label":"不往下走","size":14},"b4":{"shape":"text","x":326,"y":186,"label":"往下走","size":14},"pw":{"shape":"box","x":216,"y":256,"w":96,"h":52,"label":"poweroff","sub":"留給 driver","tone":"mute"},"kid":{"shape":"box","x":326,"y":256,"w":104,"h":52,"label":"子節點","sub":"再問一次"},"t1":{"shape":"text","x":6,"y":308,"label":"poweroff 不是獨立裝置，","size":14,"anchor":"start"},"t2":{"shape":"text","x":6,"y":332,"label":"只是 gpio-keys 的 driver 要讀的設定。","size":14,"anchor":"start"}},"edges":{"r1":{"from":"root","to":"mem"},"r2":{"from":"root","to":"pl"},"r3":{"from":"root","to":"keys"},"r4":{"from":"root","to":"bus"},"k1":{"from":"b3","to":"pw","dashed":true},"k2":{"from":"b4","to":"kid"}},"hot":["k2"]}},{"type":"p","html":"所以有型號才建裝置，是簡單匯流排才往下走。圖裡 \u003ccode>platform-bus\u003c/code> 的「子節點」是示意，\u003ccode>virt\u003c/code> 的這個節點預設沒有子節點。沒畫的提早回傳還有三種：表列要略過的型號、已經展開過的匯流排、裝置沒建成。"},{"type":"p","html":"子節點沒被展開，不代表沒有裝置。I2C 和 SPI 的子裝置由\u003cb>控制器的 driver\u003c/b> 在註冊 adapter 或 controller 時建立。\u003ccode>gpio-keys\u003c/code> 不是簡單匯流排，所以 core 不會替它的 \u003ccode>poweroff\u003c/code> 子節點建裝置，那只是 \u003ccode>gpio-keys\u003c/code> driver 讀的設定。","cite":[{"file":"drivers/i2c/i2c-core-base.c","abs":"/Volumes/LinuxSrc/linux/drivers/i2c/i2c-core-base.c","has":"of_i2c_register_devices(adap);","line":1630,"approx":null},{"file":"drivers/spi/spi.c","abs":"/Volumes/LinuxSrc/linux/drivers/spi/spi.c","has":"of_register_spi_devices(ctlr);","line":3795,"approx":null}]},{"type":"conclude","html":"\u003cb>手法：列舉責任分層\u003c/b>。core 只列舉它能安全理解的節點，其餘交給擁有那條匯流排的 driver。","proof":"GDB 在 \u003ccode>of_platform_device_create_pdata\u003c/code> 設斷點：第一輪看到 42 個節點（32 個 \u003ccode>virtio_mmio\u003c/code> 加 10 個其他）。PL011 等三個不在其中。","cite":[{"file":"drivers/of/platform.c","abs":"/Volumes/LinuxSrc/linux/drivers/of/platform.c","has":"if (of_device_is_compatible(bus, \"arm,primecell\")) {","line":361,"approx":null}]}]},{"title":"把節點轉成裝置物件","goal":"節點的位址、名字和指向節點的指標，都搬進一個 \u003ccode>platform_device\u003c/code>。","problem":"driver 只想呼叫 \u003ccode>platform_get_resource()\u003c/code> 拿位址和中斷號，不想自己解析 device tree。而且同一種 driver 有時由 device tree 建裝置，有時由 ACPI 建。建立裝置的人要先把資料轉成統一格式。","lead":null,"blocks":[{"type":"code","file":"drivers/of/platform.c","abs":"/Volumes/LinuxSrc/linux/drivers/of/platform.c","title":"static struct platform_device *of_platform_device_create_pdata(","start":151,"end":186,"lines":[{"n":161,"t":"    if (!of_device_is_available(np) ||","off":false,"k":"av","refs":[],"state":null},{"n":162,"t":"        of_node_test_and_set_flag(np, OF_POPULATED))","off":false,"k":"flag","refs":[],"state":null},{"n":163,"t":"        return NULL;","off":false},{"n":164,"t":"","off":false},{"n":165,"t":"    dev = of_device_alloc(np, bus_id, parent);","off":false,"k":"alloc","refs":["conv-res","conv-of"],"state":null},{"n":166,"t":"    if (!dev)","off":false},{"n":167,"t":"        goto err_clear_flag;","off":false},{"n":168,"t":"","off":false},{"n":169,"t":"    dev->dev.coherent_dma_mask = DMA_BIT_MASK(32);","off":false},{"n":170,"t":"    if (!dev->dev.dma_mask)","off":false},{"n":171,"t":"        dev->dev.dma_mask = &dev->dev.coherent_dma_mask;","off":false},{"n":172,"t":"    dev->dev.bus = &platform_bus_type;","off":false,"k":"bus","refs":[],"state":null},{"n":173,"t":"    dev->dev.platform_data = platform_data;","off":false},{"n":174,"t":"    of_msi_configure(&dev->dev, dev->dev.of_node);","off":false},{"n":175,"t":"","off":false},{"n":176,"t":"    if (of_device_add(dev) != 0) {","off":false,"k":"add","refs":[],"state":null},{"n":177,"t":"        platform_device_put(dev);","off":false},{"n":178,"t":"        goto err_clear_flag;","off":false},{"n":179,"t":"    }","off":false},{"n":180,"t":"","off":false},{"n":181,"t":"    return dev;","off":false}],"focus":{"av":161,"flag":162,"alloc":165,"bus":172,"add":176},"note":null},{"type":"p","html":"\u003ccode>status = \"disabled\"\u003c/code> 的節點在第一行就被擋掉。"},{"type":"code","file":"drivers/of/platform.c","abs":"/Volumes/LinuxSrc/linux/drivers/of/platform.c","title":"struct platform_device *of_device_alloc(struct device_node *np","start":97,"end":138,"lines":[{"n":110,"t":"    num_reg = of_address_count(np);","off":false,"k":"cnt","refs":[],"state":null},{"n":111,"t":"","off":false},{"n":112,"t":"    /* Populate the resource table */","off":false},{"n":113,"t":"    if (num_reg) {","off":false},{"n":114,"t":"        res = kzalloc_objs(*res, num_reg);","off":false},{"n":115,"t":"        if (!res) {","off":false},{"n":116,"t":"            platform_device_put(dev);","off":false},{"n":117,"t":"            return NULL;","off":false},{"n":118,"t":"        }","off":false},{"n":119,"t":"","off":false},{"n":120,"t":"        dev->num_resources = num_reg;","off":false},{"n":121,"t":"        dev->resource = res;","off":false},{"n":122,"t":"        for (i = 0; i \u003c num_reg; i++, res++) {","off":false},{"n":123,"t":"            rc = of_address_to_resource(np, i, res);","off":false,"k":"res","refs":["conv-res"],"state":null},{"n":124,"t":"            WARN_ON(rc);","off":false},{"n":125,"t":"        }","off":false},{"n":126,"t":"    }","off":false},{"n":127,"t":"","off":false},{"n":128,"t":"    /* setup generic device info */","off":false},{"n":129,"t":"    platform_device_set_of_node(dev, np);","off":false,"k":"node","refs":["conv-of"],"state":null},{"n":130,"t":"    dev->dev.parent = parent ? : &platform_bus;","off":false},{"n":131,"t":"","off":false},{"n":132,"t":"    if (bus_id)","off":false},{"n":133,"t":"        dev_set_name(&dev->dev, \"%s\", bus_id);","off":false},{"n":134,"t":"    else","off":false},{"n":135,"t":"        of_device_make_bus_id(&dev->dev);","off":false,"k":"name","refs":["conv-name"],"state":null},{"n":136,"t":"","off":false},{"n":137,"t":"    return dev;","off":false}],"focus":{"cnt":110,"res":123,"node":129,"name":135},"note":null},{"type":"p","html":"\u003ccode>reg\u003c/code> 被轉成 \u003ccode>struct resource\u003c/code> 陣列，位址已經經過父節點 \u003ccode>ranges\u003c/code> 換算成 CPU 看得到的實體位址。名字由節點位址組成："},{"type":"code","file":"drivers/of/device.c","abs":"/Volumes/LinuxSrc/linux/drivers/of/device.c","title":"of_device_make_bus_id()（節錄）","start":283,"end":313,"lines":[{"n":291,"t":"    while (node->parent) {","off":false},{"n":292,"t":"        /*","off":false},{"n":293,"t":"         * If the address can be translated, then that is as much","off":false},{"n":294,"t":"         * uniqueness as we need. Make it the first component and return","off":false},{"n":295,"t":"         */","off":false},{"n":296,"t":"        reg = of_get_property(node, \"reg\", NULL);","off":false},{"n":297,"t":"        if (reg && (addr = of_translate_address(node, reg)) != OF_BAD_ADDR) {","off":false,"k":"tr","refs":[],"state":null},{"n":298,"t":"            if (!of_property_read_u32(node, \"mask\", &mask))","off":false},{"n":299,"t":"                dev_set_name(dev, dev_name(dev) ? \"%llx.%x.%pOFn:%s\" : \"%llx.%x.%pOFn\",","off":false},{"n":300,"t":"                         addr, ffs(mask) - 1, node, dev_name(dev));","off":false},{"n":301,"t":"","off":false},{"n":302,"t":"            else","off":false},{"n":303,"t":"                dev_set_name(dev, dev_name(dev) ? \"%llx.%pOFn:%s\" : \"%llx.%pOFn\",","off":false,"k":"fmt","refs":["conv-name"],"state":null},{"n":304,"t":"                         addr, node, dev_name(dev));","off":false},{"n":305,"t":"            return;","off":false},{"n":306,"t":"        }","off":false},{"n":307,"t":"","off":false},{"n":308,"t":"        /* format arguments only used if dev_name() resolves to NULL */","off":false},{"n":309,"t":"        dev_set_name(dev, dev_name(dev) ? \"%s:%s\" : \"%s\",","off":false},{"n":310,"t":"                 kbasename(node->full_name), dev_name(dev));","off":false},{"n":311,"t":"        node = node->parent;","off":false}],"focus":{"tr":297,"fmt":303},"note":null},{"type":"p","html":"所以 \u003ccode>virtio_mmio@a000000\u003c/code> 的裝置名是 \u003ccode>a000000.virtio_mmio\u003c/code>。沒有 \u003ccode>reg\u003c/code> 的節點用節點名；不在根下時會一路加上父節點名，直到遇到能換算位址的祖先或根。所以 \u003ccode>gpio-keys\u003c/code> 的裝置名就是 \u003ccode>gpio-keys\u003c/code>。"},{"type":"p","html":"把節點和裝置並排，看哪幾項在建立時就換好，哪幾項還留在節點："},{"type":"fig","fig":{"type":"tree","id":"conv","title":"位址和名字先換好，其餘留在節點，要用再查","alt":"reg 轉成 resource，節點名和位址組成裝置名，compatible 和 interrupts 留在節點，裝置用 of_node 指回去查","width":390,"height":326,"legend":"以 virtio_mmio@a000000 為例，只畫四項。of_node 指向整個節點，虛線畫到要用時才查的兩項。","items":{"f1":{"shape":"box","x":88,"y":172,"w":168,"h":288},"f2":{"shape":"box","x":302,"y":172,"w":168,"h":288},"h1":{"shape":"text","x":88,"y":14,"label":"節點（描述）","size":14},"h2":{"shape":"text","x":302,"y":14,"label":"platform_device","size":14},"nn":{"shape":"box","x":88,"y":62,"w":148,"h":48,"label":"virtio_mmio","sub":"節點名"},"reg":{"shape":"box","x":88,"y":132,"w":148,"h":48,"label":"reg","sub":"0xa000000 起"},"cp":{"shape":"box","x":88,"y":214,"w":148,"h":48,"label":"compatible","sub":"找 driver 時查"},"irq":{"shape":"box","x":88,"y":284,"w":148,"h":48,"label":"interrupts","sub":"driver 要時才查"},"name":{"shape":"box","x":302,"y":62,"w":156,"h":48,"label":"裝置名","sub":"a000000.virtio_mmio","tone":"ok"},"res":{"shape":"box","x":302,"y":132,"w":148,"h":48,"label":"resource[]","sub":"CPU 看到的位址","tone":"ok"},"of":{"shape":"box","x":302,"y":249,"w":148,"h":48,"label":"of_node","sub":"指回節點","tone":"accent"}},"edges":{"a":{"from":"nn","to":"name"},"b":{"from":"reg","to":"res"},"b2":{"from":"reg","to":"name"},"c":{"from":"of","to":"cp","dashed":true},"d":{"from":"of","to":"irq","dashed":true}},"hot":["c","d"]}},{"type":"p","html":"位址和名字已經在裝置裡。型號和中斷要用時，才順著 \u003ccode>of_node\u003c/code> 回節點查。"},{"type":"p","html":"\u003ccode>of_device_add()\u003c/code> 最後呼叫 \u003ccode>device_add()\u003c/code>，就回到上一回的流程。"},{"type":"aside","kind":"deep","html":"\u003cp>中斷號不在建立時算。\u003ccode>platform_get_irq()\u003c/code> 在 driver 呼叫時才從 \u003ccode>of_node\u003c/code> 轉換，所以中斷控制器還沒好時可以回 \u003ccode>-EPROBE_DEFER\u003c/code>（第 5 回）。\u003c/p>","limit":null,"title":null},{"type":"conclude","html":"\u003cb>手法：邊界上一次把外部格式轉成核心物件\u003c/b>，下游只看統一的 \u003ccode>resource\u003c/code> 和 \u003ccode>of_node\u003c/code>。","proof":"量測 \u003ccode>ch15-probe-b1\u003c/code> 中 virtio 裝置名依序是 \u003ccode>a000000.virtio_mmio\u003c/code> 到 \u003ccode>a003e00.virtio_mmio\u003c/code>。","cite":[{"file":"drivers/of/device.c","abs":"/Volumes/LinuxSrc/linux/drivers/of/device.c","has":"void of_device_make_bus_id(struct device *dev)","line":283,"approx":null}]}]},{"title":"讓同一個節點只建一次裝置","goal":"多條路徑都走訪同一棵樹時，不會建出兩個裝置。","problem":"走訪樹的不只開機 initcall。某些 driver 也會呼叫 \u003ccode>of_platform_populate()\u003c/code> 展開子節點。模組重載、overlay 更新也可能重走。需要一個記號。","lead":null,"blocks":[{"type":"p","html":"\u003ccode>device_node._flags\u003c/code> 裡有兩個記號。\u003ccode>OF_POPULATED\u003c/code> 表示這個節點已經建過裝置。\u003ccode>OF_POPULATED_BUS\u003c/code> 表示子節點已經展開過。"},{"type":"p","html":"前面程式的 \u003ccode>of_node_test_and_set_flag(np, OF_POPULATED)\u003c/code> 一步完成「檢查加設定」。建立失敗要清掉記號，之後才能重試："},{"type":"code","file":"drivers/of/platform.c","abs":"/Volumes/LinuxSrc/linux/drivers/of/platform.c","title":"static struct platform_device *of_platform_device_create_pdata(","start":151,"end":186,"lines":[{"n":183,"t":"err_clear_flag:","off":false},{"n":184,"t":"    of_node_clear_flag(np, OF_POPULATED);","off":false,"k":"clr","refs":[],"state":null},{"n":185,"t":"    return NULL;","off":false}],"focus":{"clr":184},"note":null},{"type":"p","html":"這個記號在 \u003ccode>virt\u003c/code> 上真的派上用場。GDB 看到進過建立函式的節點，除了 \u003ccode>platform-bus@c000000\u003c/code> 以外都\u003cb>進了兩次\u003c/b>。第二次的呼叫端是 flash 的分割區解析："},{"type":"p","html":"\u003cpre>#1  of_platform_bus_create\n#2  of_platform_populate\n#3  mtd_part_of_parse\n#4  parse_mtd_partitions ...\n#6  physmap_flash_probe\u003c/pre>"},{"type":"p","html":"flash 節點沒有 \u003ccode>partitions\u003c/code> 子節點，\u003ccode>of_get_child_by_name()\u003c/code> 回 \u003ccode>NULL\u003c/code>。\u003ccode>of_platform_populate(NULL, …)\u003c/code> 把 \u003ccode>NULL\u003c/code> 當根節點，於是整棵樹又走一次。\u003ccode>OF_POPULATED\u003c/code> 讓第二次全部直接回傳。","cite":[{"file":"drivers/mtd/mtdpart.c","abs":"/Volumes/LinuxSrc/linux/drivers/mtd/mtdpart.c","has":"np = of_get_child_by_name(np, \"partitions\");","line":619,"approx":null},{"file":"drivers/of/platform.c","abs":"/Volumes/LinuxSrc/linux/drivers/of/platform.c","has":"root = root ? of_node_get(root) : of_find_node_by_path(\"/\");","line":450,"approx":450}]},{"type":"aside","kind":"deep","html":"\u003cp>這條路徑是上面引用的兩處程式碼加 GDB backtrace 推出來的行為。\u003ccode>NULL\u003c/code> 傳入是否是刻意的，原始碼沒有註解，未確認。要確認可查 \u003ccode>drivers/mtd/mtdpart.c\u003c/code> 的 git 歷史。\u003c/p>","limit":null,"title":null},{"type":"conclude","html":"\u003cb>手法：讓「建立」可重入，用節點上的旗標做冪等判斷\u003c/b>，失敗時把旗標還回去。","proof":"GDB 計到 83 次呼叫：第一輪 42 次，第二輪 41 次（\u003ccode>platform-bus\u003c/code> 因 \u003ccode>OF_POPULATED_BUS\u003c/code> 在更早處回傳）。","cite":[{"file":"drivers/of/platform.c","abs":"/Volumes/LinuxSrc/linux/drivers/of/platform.c","has":"of_node_test_and_set_flag(np, OF_POPULATED))","line":162,"approx":null}]}]},{"title":"替實驗板加兩個假裝置","goal":"不改核心、不改板子，就能讓 \u003ccode>virt\u003c/code> 多出一對有相依關係的裝置。","problem":"後面幾回要觀察「誰依賴誰」。真實的 GPIO 和按鍵在開機時一下就跑完了，沒辦法停下來看。需要自己能控制載入時機的裝置。","lead":null,"blocks":[{"type":"p","html":"把 \u003ccode>virt\u003c/code> 的 device tree 匯出成文字，接上這一段再編回去，開機時用 \u003ccode>-dtb\u003c/code> 指定（\u003ccode>apps/ch15-lab/mkdtb.sh\u003c/code>）："},{"type":"p","html":"\u003cpre>/ {\n    tutor_sup: tutor-sup {\n        compatible = \"tutor,sup\";\n        #reset-cells = &lt;0&gt;;\n    };\n    tutor-con {\n        compatible = \"tutor,con\";\n        resets = &lt;&amp;tutor_sup&gt;;\n    };\n};\u003c/pre>"},{"type":"p","html":"兩個節點直接在根下、有 \u003ccode>compatible\u003c/code>，所以開機就會建出 \u003ccode>tutor-sup\u003c/code> 和 \u003ccode>tutor-con\u003c/code> 兩個 platform device。此時核心裡\u003cb>沒有任何 driver\u003c/b>認得它們。\u003ccode>resets\u003c/code> 這個屬性名只是借用：它是核心認得的供應者屬性之一，\u003ccode>fw_devlink\u003c/code> 會據此建立相依（第 5 回）。","cite":[{"file":"drivers/of/property.c","abs":"/Volumes/LinuxSrc/linux/drivers/of/property.c","has":"DEFINE_SIMPLE_PROP(resets, \"resets\", \"#reset-cells\")","line":1408,"approx":null}]},{"type":"conclude","html":"改 device tree 就能新增裝置，driver 之後再用 module 載入。","proof":"開機後 \u003ccode>ls /sys/bus/platform/devices/\u003c/code> 下有 \u003ccode>tutor-sup\u003c/code>、\u003ccode>tutor-con\u003c/code>；\u003ccode>readlink\u003c/code> 指向 \u003ccode>/sys/devices/platform/…\u003c/code>（實驗 \u003ccode>tree\u003c/code>）。"}]}],"minutes":14,"prev":{"n":1,"title":"物件要活到沒人用為止","href":"01-kobject.html","ready":true},"nextCh":{"n":3,"title":"讓裝置和驅動找到彼此","href":"03-match-bind.html","ready":true},"toc":[{"n":1,"title":"物件要活到沒人用為止","href":"01-kobject.html"},{"n":2,"title":"從硬體描述長出裝置","href":"02-dt-to-device.html"},{"n":3,"title":"讓裝置和驅動找到彼此","href":"03-match-bind.html"},{"n":4,"title":"probe 的實際流程","href":"04-probe.html"},{"n":5,"title":"相依的東西還沒好就晚點再來","href":"05-deferred.html"},{"n":6,"title":"拿過的資源倒著還","href":"06-resources.html"}],"meta":{"branch":"HEAD","commit":"87b69755cfd3","sha":"87b69755cfd30f028f8f8822a7f1ea88036f7d88","dirty":[],"generated":"2026-12-25 14:55","config":{"path":"/Users/robert/Desktop/linux-tutor/builds/b1/.config","hash":"fb5e04752e0cf64f"},"files":["include/linux/of.h","drivers/of/platform.c","drivers/of/device.c"],"variant":"Linux 7.4（87b69755cfd3），arm64，build B1（另用 B2 跑 KASAN 實驗）；QEMU 10.2 virt","root":"/Volumes/LinuxSrc/linux"}};
 /*__END__*/
 (function () {
 'use strict';
@@ -340,7 +1487,10 @@ function drawMemory(f, host, stateName) {
 }
 
 function drawFlow(f, host, ctx) {
-  const nodes = f.nodes, cols = Math.max(...nodes.map(n => n.col)) + 1, rows = Math.max(...nodes.map(n => n.row)) + 1;
+  // 有些圖的 col/row 從 1 開始：減掉最小值，左邊和上面才不會空一格
+  const c0 = Math.min(...f.nodes.map(n => n.col)), r0 = Math.min(...f.nodes.map(n => n.row));
+  const nodes = f.nodes.map(n => ({ ...n, col: n.col - c0, row: n.row - r0 }));
+  const cols = Math.max(...nodes.map(n => n.col + (n.span || 1))), rows = Math.max(...nodes.map(n => n.row)) + 1;
   const W = 820, padX = 12, nw = Math.min(f.nodeW || 168, (W - padX * 2) / cols - 22), nh = f.nodeH || 54, rowH = nh + (f.gapY || 46);
   const colW = (W - padX * 2) / cols, H = rows * rowH - (f.gapY || 46) + 24;
   // a node is as wide as its label needs (up to its column span), centred in its cell
@@ -438,7 +1588,7 @@ const FIGS = {}; // id -> {f, host, sel}
 function figure(f, ctx) {
   const box = document.createElement('figure'); box.className = 'fig'; box.id = 'fig-' + f.id; box.dataset.ref = f.id;
   const states = f.type === 'memory' && f.states && f.states.length > 1 ? f.states : null;
-  box.innerHTML = `<div class="ft">${f.title ? `<span class="t">${esc(f.title)}</span>` : ''}${states ? `<div class="tabs">${states.map((s, i) => `<button type="button" data-st="${esc(s.name)}" class="${i ? '' : 'on'}">${esc(s.name)}</button>`).join('')}</div>` : ''}${f.hint !== false && (states || f.type === 'flow' || f.type === 'memory') ? '<span class="fx-hint">滑過程式碼或虛線字，圖上會亮</span>' : ''}</div><div class="body"></div>${f.type === 'memory' ? '<p class="stnote"></p>' : ''}${f.caption ? `<figcaption>${f.caption}</figcaption>` : ''}`;
+  box.innerHTML = `<div class="ft">${f.title ? `<span class="t">${esc(f.title)}</span>` : ''}${['flow', 'memory', 'queue'].includes(f.type) ? '<span class="fx-swipe">可左右滑動</span>' : ''}${states ? `<div class="tabs">${states.map((s, i) => `<button type="button" data-st="${esc(s.name)}" class="${i ? '' : 'on'}">${esc(s.name)}</button>`).join('')}</div>` : ''}${f.hint !== false && (states || f.type === 'flow' || f.type === 'memory') ? '<span class="fx-hint">滑過程式碼或虛線字，圖上會亮</span>' : ''}</div><div class="body"></div>${f.type === 'memory' ? '<p class="stnote"></p>' : ''}${f.caption ? `<figcaption>${f.caption}</figcaption>` : ''}`;
   const host = $('.body', box);
   const rec = FIGS[f.id] = { f, host, box, sel: states ? states[0].name : null };
   rec.show = name => {

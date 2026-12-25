@@ -23,9 +23,29 @@ P.chapter({ series, n: 6 })
 .code({ file: DR, fn: 'static void release_nodes(struct device *dev, struct list_head *todo)', focus: { rev: 'list_for_each_entry_safe_reverse(node, tmp, todo, entry) {', call: 'node->release(dev, node);' } })
 .p('真實例子是 <code>gpio-keys</code>。它在 <b>request irq 之前</b>先登記取消 timer 的動作：')
 .code({ file: GK, fn: 'static int gpio_keys_setup_key(struct platform_device *pdev', from: 'error = devm_add_action(dev, gpio_keys_quiesce_key, bdata);', to: 'desc, bdata);', toNear: 675, focus: { q: 'error = devm_add_action(dev, gpio_keys_quiesce_key, bdata);', irq: 'error = devm_request_any_context_irq(dev, bdata->irq, isr, irqflags,' } })
-.p('倒著放時，<b>先放中斷</b>（之後不會再排工作），<b>再取消 timer 或 work</b>。如果順序顛倒，取消完之後中斷仍可能再排一次。用 GDB 在 bind 完成時走訪清單，看到的順序是：')
-.fig({ type: 'table', id: 'gk', title: 'gpio-keys 身上的 devres（bind 完成時）', cols: ['登記順序', 'release', '解除時第幾個執行'], rows: [
-  { cells: ['0、1、2', '<code>devm_kmalloc_release</code>', '最後'] }, { cells: ['3', '<code>devm_input_device_release</code>', '5'] }, { cells: ['4', '<code>devm_gpiod_release</code>', '4'] }, { cells: ['5', '<code>gpio_keys_quiesce_key</code>', '3'] }, { cells: ['6', '<code>devm_irq_release</code>', '2'] }, { cells: ['7', '<code>devm_input_device_unregister</code>', '<b>第 1 個</b>'] } ] })
+.p('倒著放時，<b>先放中斷</b>（之後不會再排工作），<b>再取消 timer 或 work</b>。如果順序顛倒，取消完之後中斷仍可能再排一次。下圖是 GDB 在 bind 完成時走訪清單看到的 8 筆，由上往下看：每還完一筆，誰就不會再被用到。')
+.fig({ type: 'tree', id: 'gk', title: '先收會用到別人的，最後收被別人用的', alt: 'gpio-keys 登記的資源由新到舊排列，歸還從最新的開始：先下架輸入裝置，再放中斷，再取消 timer，再放接腳和輸入裝置物件，最後放記憶體。中斷會排 timer，timer 會讀接腳',
+  width: 390, height: 404, legend: '編號是登記順序，由 GDB 在綁好時讀到。實線箭頭是「會用到」，只畫了兩條。第 5 筆登記的是「取消」這個動作。',
+  items: {
+    h1: { shape: 'text', x: 130, y: 20, label: '登記在 gpio-keys 身上的', size: 14 },
+    h2: { shape: 'text', x: 302, y: 20, label: '還完之後', size: 14 },
+    g7: { shape: 'box', x: 130, y: 62, w: 172, h: 36, label: '7 輸入裝置的註冊' },
+    g6: { shape: 'box', x: 130, y: 124, w: 172, h: 36, label: '6 中斷', tone: 'warn' },
+    g5: { shape: 'box', x: 130, y: 186, w: 172, h: 36, label: '5 timer、work', tone: 'warn' },
+    g4: { shape: 'box', x: 130, y: 248, w: 172, h: 36, label: '4 GPIO 接腳' },
+    g3: { shape: 'box', x: 130, y: 310, w: 172, h: 36, label: '3 輸入裝置物件' },
+    g0: { shape: 'box', x: 130, y: 372, w: 172, h: 36, label: '0–2 記憶體', tone: 'ok' },
+    t7: { shape: 'text', x: 230, y: 62, label: '使用者空間看不到它', size: 14, anchor: 'start' },
+    t6: { shape: 'text', x: 230, y: 124, label: '沒有人再排 timer', size: 14, anchor: 'start' },
+    t5: { shape: 'text', x: 230, y: 186, label: '沒有人再讀接腳', size: 14, anchor: 'start' },
+    t4: { shape: 'text', x: 230, y: 248, label: '接腳還回去', size: 14, anchor: 'start' },
+    t3: { shape: 'text', x: 230, y: 310, label: '放掉自己的引用', size: 14, anchor: 'start' },
+    t0: { shape: 'text', x: 230, y: 372, label: '沒有人在用，才釋放', size: 14, anchor: 'start', tone: 'ok' },
+    n1: { shape: 'text', x: 4, y: 62, label: '先還', size: 13, anchor: 'start' },
+    n2: { shape: 'text', x: 4, y: 372, label: '後還', size: 13, anchor: 'start' },
+  },
+  edges: { a: { from: 'g6', to: 'g5' }, b: { from: 'g5', to: 'g4' }, o: { from: 'n1', to: 'n2', dashed: true } } })
+.p('所以從最新的開始還，每還一筆，就少一個會用到下面東西的人。由先到後，執行的 release 函式是 <code>devm_input_device_unregister</code>、<code>devm_irq_release</code>、<code>gpio_keys_quiesce_key</code>、<code>devm_gpiod_release</code>、<code>devm_input_device_release</code>，最後三筆都是 <code>devm_kmalloc_release</code>。中斷太晚釋放會怎樣，見 Ch8 第 5 回。')
 .p('最後登記的是 input 裝置的註冊，所以解除時最先下架，使用者空間看不到它之後，才開始拆中斷。', { cite: [GK, 'error = input_register_device(input);'] })
 .aside('<p>想提早放掉一組資源時有 <code>devres_open_group()</code> 與 <code>devres_release_group()</code>，可以只退回某一段。一般 driver 用不到。</p>', { kind: 'deep' })
 .conclude('<b>手法：用一條清單保存取得順序，倒序走訪就是正確的拆除順序</b>。',
@@ -46,6 +66,29 @@ P.chapter({ series, n: 6 })
 .p('<code>cleanup.h</code> 用編譯器的 <code>cleanup</code> 屬性：變數離開範圍時自動呼叫指定函式。')
 .code({ file: CL, fn: '#define DEFINE_FREE(_name, _type, _free)', end: 'return no_free_ptr(p)', title: 'cleanup.h（節錄）', skip: [['#define __get_and_null(p, nullvalue)', '{ return val; }']], focus: { def: '#define DEFINE_FREE(_name, _type, _free)', fr: '#define __free(_name)	__cleanup(__free_##_name)', nf: '#define no_free_ptr(p) \\' } })
 .p('要把指標交出去，用 <code>return_ptr(p)</code> 或 <code>no_free_ptr(p)</code>，它們把變數清成 <code>NULL</code>，清理函式就不做事。<code>DEFINE_FREE</code> 的清理式要自己檢查 <code>NULL</code>。')
+.p('同樣是自動歸還，三種方式管的時間不一樣長。看每一條在哪裡結束：<code>np</code> 是 probe 呼叫的小函式裡暫時拿的節點引用，<code>priv</code> 是 driver 用 devm 配的私有資料。')
+.fig({ type: 'timeline', id: 'span', title: '三種歸還方式，管三段不同長度的時間', alt: '__free 只管到函式或區塊結束，devm 管到解除綁定，引用計數管到最後一個人放手',
+  width: 390, height: 268, legend: '不按比例。假設 probe 成功，而且解除之後還有人拿著裝置的引用。',
+  items: {
+    p1: { shape: 'bar', x: 94, y: 16, w: 96, h: 28, label: 'probe', tone: 'accent' },
+    p2: { shape: 'bar', x: 192, y: 16, w: 80, h: 28, label: '運作中', tone: 'plain' },
+    p3: { shape: 'bar', x: 274, y: 16, w: 110, h: 28, label: '解除之後', tone: 'mute' },
+    v1: { shape: 'vline', x: 191, y: 128, h: 92 },
+    v2: { shape: 'vline', x: 273, y: 128, h: 92 },
+    l1: { shape: 'text', x: 6, y: 62, label: '__free', size: 14, anchor: 'start' },
+    a: { shape: 'bar', x: 110, y: 62, w: 48, h: 28, label: 'np', tone: 'ok' },
+    a2: { shape: 'text', x: 166, y: 62, label: '函式一結束就還', size: 14, anchor: 'start' },
+    l2: { shape: 'text', x: 6, y: 106, label: 'devm', size: 14, anchor: 'start' },
+    b: { shape: 'bar', x: 124, y: 106, w: 148, h: 28, label: 'priv', tone: 'ok' },
+    b2: { shape: 'text', x: 280, y: 106, label: '解除時還', size: 14, anchor: 'start' },
+    l3: { shape: 'text', x: 6, y: 150, label: '引用計數', size: 14, anchor: 'start' },
+    c: { shape: 'bar', x: 74, y: 150, w: 286, h: 28, label: 'struct device', tone: 'ok' },
+    t1: { shape: 'text', x: 6, y: 200, label: '別人還會拿著的東西，不能交給 devm：', size: 14, anchor: 'start' },
+    t2: { shape: 'text', x: 6, y: 224, label: '解除時 devm 就放掉它，', size: 14, anchor: 'start', tone: 'red' },
+    t3: { shape: 'text', x: 6, y: 248, label: '不管還有沒有人拿著。', size: 14, anchor: 'start', tone: 'red' },
+  },
+  edges: {  } })
+.p('所以先問「這個東西最晚誰還會用到」，再選歸還方式。<code>__free</code> 精確地說是管到變數的<b>範圍</b>結束，寫在迴圈或 <code>if</code> 的大括號裡就更早還。')
 .p('實驗的 <code>con.c</code> 用 <code>struct device_node *np __free(device_node)</code>，即使回傳 <code>-EPROBE_DEFER</code> 也不會漏掉引用。<code>life.c</code> 量清理順序：')
 .p('<pre>ch15 scope error return\nch15 scope cleanup b\nch15 scope cleanup a\nch15 scope success return, keep b\nch15 scope cleanup a</pre>')
 .p('清理順序跟宣告相反。第二次呼叫 <code>b</code> 被 <code>return_ptr</code> 交出去，只清 <code>a</code>。')
@@ -65,7 +108,34 @@ P.chapter({ series, n: 6 })
 .p('在 <code>B1</code> 上漏掉取消什麼都不會說。在 <code>B2</code> 上 KASAN 指出三個位置：')
 .p('<pre>BUG: KASAN: slab-use-after-free in __run_timer_base+0x964/0x988\nWrite of size 8 ...\nCall trace: ... __run_timer_base  run_timer_softirq  handle_softirqs ...\nAllocated by task 76:  devm_kmalloc  uaf_probe  platform_probe  really_probe\nFreed by task 76:      kfree  dr_node_free  release_nodes  devres_release_all\n                       device_unbind_cleanup  platform_device_unregister</pre>')
 .p('讀法：第一段是<b>誰在踩</b>（timer 核心，因為 timer 還在 wheel 上），第二段是這塊記憶體<b>是誰配的</b>，第三段是<b>誰放掉的</b>。第三段是 <code>devres_release_all</code> 就知道是 devm 釋放、driver 還留著指向它的東西。')
-.fig({ type: 'flow', id: 'uaf', title: '漏掉取消時的時間線', nodes: [ { id: 'u1', label: 'probe', sub: '排 500 ms 後的工作', kind: 'code', col: 1, row: 1 }, { id: 'u2', label: 'unbind', sub: 'devm 放掉 priv', kind: 'code', col: 1, row: 2 }, { id: 'u3', label: 'timer 到期', sub: '寫已釋放的記憶體', kind: 'bad', col: 1, row: 3 } ], edges: [ { from: 'u1', to: 'u2', kind: 'pass' }, { from: 'u2', to: 'u3', kind: 'pass' } ] })
+.p('對照兩種情形，看 <code>priv</code> 釋放的時候，timer 是不是還掛著：')
+.fig({ type: 'timeline', id: 'uaf', title: '記憶體先走，timer 還在等', alt: '沒有取消時，unbind 放掉 priv，500 毫秒後 timer 到期寫進已釋放的記憶體；有登記取消時，先取消 timer 再釋放 priv',
+  width: 390, height: 306, legend: '不按比例。delayed_work 裡有一個 timer，到期才排 work；它就放在 priv 裡面，所以 priv 釋放後，timer 自己也在已釋放的記憶體上。',
+  items: {
+    h1: { shape: 'text', x: 6, y: 16, label: 'fixed=0：沒有人取消', size: 14, anchor: 'start' },
+    e1: { shape: 'text', x: 168, y: 16, label: 'unbind', size: 14, anchor: 'start' },
+    v1: { shape: 'vline', x: 160, y: 68, h: 88 },
+    l1: { shape: 'text', x: 6, y: 48, label: 'priv', size: 14, anchor: 'start' },
+    a1: { shape: 'bar', x: 52, y: 48, w: 112, h: 28, label: '還在', tone: 'ok' },
+    a2: { shape: 'bar', x: 166, y: 48, w: 218, h: 28, label: '已釋放', tone: 'mute' },
+    l2: { shape: 'text', x: 6, y: 88, label: 'timer', size: 14, anchor: 'start' },
+    b1: { shape: 'bar', x: 66, y: 88, w: 232, h: 28, label: '掛著，等 500 ms', tone: 'warn' },
+    b2: { shape: 'bar', x: 300, y: 88, w: 84, h: 28, label: '到期，寫入', tone: 'red' },
+    r1: { shape: 'text', x: 6, y: 124, label: 'KASAN 抓到的就是這次寫入。', size: 14, anchor: 'start', tone: 'red' },
+    h2: { shape: 'text', x: 6, y: 174, label: 'fixed=1：登記了取消', size: 14, anchor: 'start' },
+    e2: { shape: 'text', x: 168, y: 174, label: 'unbind', size: 14, anchor: 'start' },
+    v2: { shape: 'vline', x: 160, y: 226, h: 88 },
+    l3: { shape: 'text', x: 6, y: 206, label: 'priv', size: 14, anchor: 'start' },
+    c1: { shape: 'bar', x: 52, y: 206, w: 172, h: 28, label: '還在', tone: 'ok' },
+    c2: { shape: 'bar', x: 226, y: 206, w: 158, h: 28, label: '已釋放', tone: 'mute' },
+    l4: { shape: 'text', x: 6, y: 246, label: 'timer', size: 14, anchor: 'start' },
+    d1: { shape: 'bar', x: 66, y: 246, w: 94, h: 28, label: '掛著', tone: 'warn' },
+    d2: { shape: 'bar', x: 162, y: 246, w: 60, h: 28, label: '取消', tone: 'ok' },
+    r2: { shape: 'text', x: 6, y: 284, label: '先取消，再釋放。順序來自倒著還。', size: 14, anchor: 'start', tone: 'ok' },
+    d3: { shape: 'text', x: 230, y: 246, label: '不會再到期', size: 14, anchor: 'start' },
+  },
+  edges: {  }, hot: ['b2', 'd2'] })
+.p('差別只在清單上有沒有「取消」這一筆：有，倒著還時就會先執行它，再釋放 <code>priv</code>。')
 .p('改 driver 時的檢查清單：')
 .fig({ type: 'table', id: 'rules', title: '解除前必須停掉的東西', cols: ['來源', '怎麼收'], rows: [
   { cells: ['中斷', '<code>devm_request_irq</code>，但注意它跟手動清理的相對順序'] }, { cells: ['work、delayed_work、timer', '<code>devm_delayed_work_autocancel</code> 或自己掛 action，且<b>登記在中斷之前</b>，讓它在中斷釋放之後才執行'] }, { cells: ['註冊到子系統的回呼', '用該子系統的 <code>devm_*_register</code>，或在 <code>remove</code> 反註冊'] }, { cells: ['被使用者空間打開的檔案', '引用計數保命，不能靠 devm'] } ] })

@@ -236,3 +236,10 @@
 - 動畫節錄混了多個函式時，每段加註是誰執行。legend 用「灰色」不用「虛線」指灰色格子。
 - P1 第 3 回第 67 行：分數只在同一個 driver 的表裡比（`__of_match_node()`）；`platform_match()` 只回配或不配；兩個 driver 都配得上時先掃到的先試，probe 成功就停（`__device_attach_driver()`）。改正文與第 69 行結論，由第 3 回製作者改；`series.json:152` 由主 agent 改。
 - P2 第 4 回第 83 行：gpio-keys 綁好時代理 link 已經刪掉。由第 4 回製作者改。
+
+#### 補圖結果（2026-12-25）
+- 完成 18 張：rdy、alive、drain、dt、fate、conv、lists、cross、alias、ladder（取代 left）、unb（動畫）、race、q（動畫）、state、proxy、gk（取代表格）、span、uaf。舊圖 two 移除。
+- 事實審查、新手審查：都沒有 P1，P2 已處理。
+- 正文修正：比對分數只在同一張表裡比（P1）；代理 link 綁好後就刪除；計數仍是 1 的理由；`fw_devlink` 的一般 link 會讓核心把等待的裝置排進重試清單。
+- `lists` 的綁定結果是實測：`apps/ch15-lab/output-bind-b1.txt`。
+- 未驗證：`rdy`、`cross`、`race`、`q` 的時序由原始碼推得，沒有實驗重現；`unb` 第 2 步「可能互相卡住」是推論；兩個 driver 都配得上時先掃到的先試，只有原始碼依據。

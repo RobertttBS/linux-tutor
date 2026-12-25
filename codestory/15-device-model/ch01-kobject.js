@@ -1,6 +1,11 @@
 'use strict';
 const { P, r, series } = require('./common');
 const KO = 'lib/kobject.c', CORE = 'drivers/base/core.c', KF = 'fs/kernfs/dir.c';
+// 時間圖的小工具：文字、左側標籤、區間、時刻線
+const T = (x, y, label, o = {}) => ({ shape: 'text', x, y, label, size: 14, ...o });
+const L = (y, label, o = {}) => T(6, y, label, { anchor: 'start', ...o });
+const bar = (x1, x2, y, label, tone = 'plain') => ({ shape: 'bar', x: x1, y, w: x2 - x1, h: 28, label, tone });
+const V = (x, y, h) => ({ shape: 'vline', x, y, h });
 
 P.chapter({ series, n: 1 })
 
@@ -45,15 +50,14 @@ P.chapter({ series, n: 1 })
 .p('<b>登記期間，子物件持有上層的引用</b>。所以 child 還沒被 <code>device_del()</code> 之前，上層不會先死。建目錄失敗就把引用還回去。<code>create_dir()</code> 除了建目錄，還會建立 <code>ktype</code> 的預設屬性群組。', { cite: [KO, 'error = sysfs_create_groups(kobj, ktype->default_groups);'] })
 .p('這個保證<b>到移除為止</b>。<code>kobject_del()</code> 會 put 上層並清掉 <code>kobj-&gt;parent</code>，<code>device_del()</code> 也會 <code>put_device(parent)</code>。之後就算有人握著 child 的引用，上層也可能已經釋放。移除後還要用上層，就自己 <code>get_device(parent)</code>，用完 <code>put_device()</code>。', { cite: [[KO, 'kobj->parent = NULL;', 609], [CORE, 'cleanup_glue_dir(dev, glue_dir);', 3988]] })
 .p('<code>device_add()</code> 接下來的順序很講究：建屬性、掛上 bus、送 <code>KOBJ_ADD</code> 事件、建 device link，最後才嘗試配對 driver。')
-.fig({ type: 'flow', id: 'add', title: 'device_add() 的主要順序', nodes: [
-  { id: 'a1', label: 'kobject_add', sub: '目錄出現', kind: 'code', col: 1, row: 1 },
-  { id: 'a2', label: 'bus_add_device', sub: '掛到 bus 清單', kind: 'code', col: 1, row: 2 },
-  { id: 'a3', label: 'uevent ADD', sub: '通知使用者空間', kind: 'note', col: 1, row: 3 },
-  { id: 'a4', label: '建 device link', sub: '第 5 回', kind: 'code', col: 1, row: 4 },
-  { id: 'a5', label: 'ready_to_probe', sub: '開放 probe', kind: 'note', col: 1, row: 5 },
-  { id: 'a6', label: 'bus_probe_device', sub: '找 driver', kind: 'code', col: 1, row: 6 } ],
-  edges: [ { from: 'a1', to: 'a2', kind: 'call' }, { from: 'a2', to: 'a3', kind: 'call' }, { from: 'a3', to: 'a4', kind: 'call' }, { from: 'a4', to: 'a5', kind: 'call' }, { from: 'a5', to: 'a6', kind: 'call' } ],
-  caption: '掛上 bus 清單之後，別的執行緒就可能看到它。ready_to_probe 擋住它們，直到前面的準備做完。' })
+.p('掛上 bus 之後，別的執行緒就可能掃到這個裝置，但前面的準備還沒做完。看下圖，有人剛好在這時載入 driver 會怎樣：')
+.fig({ type: 'timeline', id: 'rdy', title: '別人已經看得到裝置，但還不能 probe', alt: '裝置掛上 bus 之後、開放 probe 之前，另一條執行緒載入的 driver 掃到它，但會被擋下；開放後由 device_add 自己掃到那個 driver',
+  width: 390, height: 218, legend: '不按比例。這是 driver 剛好在開放之前掃到裝置的情形。省略中間的建檔步驟。',
+  items: { l1: L(16, '建立裝置的人：device_add()'), a1: bar(6, 82, 46, '掛上 bus'), a2: bar(86, 188, 46, '通知、建 link'), a3: bar(192, 282, 46, '開放 probe', 'ok'), a4: bar(286, 384, 46, '掃到 driver', 'ok'),
+    l2: L(92, '另一條執行緒：載入 driver'), b1: bar(86, 128, 122, '登記'), b2: bar(132, 186, 122, '掃裝置', 'warn'), v: V(190, 84, 110),
+    r1: T(200, 122, '看得到，但還沒開放：擋下', { anchor: 'start', tone: 'red' }), r2: L(174, '不會漏掉：driver 已經登記在 bus 上，', { tone: 'ok' }), r3: L(198, '開放之後 device_add() 自己會掃到它。', { tone: 'ok' }) },
+  edges: {}, hot: ['a3', 'b2'] })
+.p('擋下的方式是檢查 <code>ready_to_probe</code>：還沒設，那次 probe 就回 <code>-EPROBE_DEFER</code>。裝置不會進延後清單（第 5 回），因為 <code>can_match</code> 也還沒設，<code>device_add()</code> 稍後會自己再試。', { cite: ['drivers/base/dd.c', 'if (!dev_ready_to_probe(dev))'] })
 .code({ file: CORE, fn: 'int device_add(struct device *dev)', from: 'device_lock(dev);', to: 'bus_probe_device(dev);', focus: { rdy: 'dev_set_ready_to_probe(dev);', probe: 'bus_probe_device(dev);' } })
 .conclude('<b>手法：先建好再公開；擋不住公開時間的，用一個旗標擋住使用</b>。',
   { proof: '實驗 <code>tree</code>：<code>readlink /sys/bus/platform/devices/tutor-sup</code> 得到 <code>../../../devices/platform/tutor-sup</code>，bus 目錄裡只是指向真目錄的 symlink。' })
@@ -69,7 +73,18 @@ P.chapter({ series, n: 1 })
   dr: 'devres_release_all(dev);', r1: 'dev->release(dev);', r2: 'dev->type->release(dev);', r3: 'dev->class->dev_release(dev);', w: 'WARN(1, KERN_ERR "Device \'%s\' does not have a release() function, it is broken and must be fixed. See Documentation/core-api/kobject.rst.\\n",' } })
 .p('實驗 module <code>life.ko</code> 自己持有一個引用，再呼叫 <code>device_unregister()</code>（即 <code>device_del()</code> 加 <code>put_device()</code>）：')
 .p('<pre>ch15 life device_initialize        ref=1 registered=0\nch15 life device_add               ref=1 registered=1\nch15 life get_device               ref=2 registered=1\nch15 life device_unregister        ref=1 registered=0\nch15 life last put_device\nch15 life release runs\nch15 life after last put</pre>')
-.p('unregister 之後物件<b>已經不在系統裡，但記憶體還在</b>。<code>release runs</code> 出現在最後一次 <code>put_device()</code> 裡面。這個裝置沒有子裝置也沒有屬性檔，所以 <code>device_add()</code> 之後計數仍是 1；一般裝置可能更高，不能假設數字。')
+.p('把這段 log 畫成時間圖。<code>life.ko</code> 一人演兩個角色：建立裝置的人，和多拿一個引用的「你」。看 unregister 那一刻，哪些結束了、哪些還在：')
+.fig({ type: 'timeline', id: 'alive', title: '離開系統和釋放記憶體，是兩個時刻', alt: '建立者和你各有一個引用，unregister 時裝置離開系統、建立者放手，計數剩 1，記憶體到你放手才釋放',
+  width: 390, height: 264, legend: '不按比例。計數是實驗 life 印出的值，最後的 0 是推得的。這個裝置沒有 bus、class、上層和子裝置，核心沒有多拿引用。',
+  items: { e1: T(134, 14, 'add'), e2: T(192, 14, 'get'), e3: T(262, 14, 'unregister'), e4: T(346, 14, '你 put'),
+    v1: V(134, 124, 196), v2: V(192, 124, 196), v3: V(262, 124, 196), v4: V(346, 124, 196),
+    l1: L(44, '系統找得到'), s1: bar(134, 262, 44, '在 /sys 裡', 'accent'),
+    l2: L(86, '建立者引用'), c1: bar(92, 262, 86, '拿著'), l3: L(120, '你的引用'), c2: bar(192, 346, 120, '拿著'),
+    l4: L(160, '計數'), n1: bar(92, 190, 160, '1'), n2: bar(194, 260, 160, '2'), n3: bar(264, 344, 160, '1', 'warn'), n4: bar(348, 384, 160, '0', 'mute'),
+    l5: L(202, '記憶體'), m1: bar(92, 346, 202, '還在，可以安全使用', 'ok'), m2: bar(348, 384, 202, '沒了', 'mute'),
+    t: L(244, '計數就是上面「拿著」的條數。變 0 才呼叫 release。') },
+  edges: {}, hot: ['n3', 'm1'] })
+.p('unregister 之後物件<b>已經不在系統裡，但記憶體還在</b>。<code>release runs</code> 出現在最後一次 <code>put_device()</code> 裡面。這個裝置沒有 bus、class，也沒有上層，核心沒有別處拿它的引用，所以 <code>device_add()</code> 之後計數仍是 1；一般裝置可能更高，不能假設數字。')
 .aside('<p>開發者常見錯法：</p><ul><li>把 <code>struct device</code> 嵌在自己的結構裡，卻在 remove 直接 <code>kfree</code> 整個結構。正確做法是在 <code>release</code> 裡 <code>kfree</code>。</li><li>寫一個空的 <code>release</code> 讓警告消失。<code>Documentation/core-api/kobject.rst</code> 明確說不要這樣做。</li><li>用 <code>devm_kzalloc</code> 配一塊含有 <code>struct device</code> 或 <code>kref</code> 的記憶體。devm 在 unbind 時釋放，不看引用計數。</li></ul>', { kind: 'warn' })
 .aside('<p><code>CONFIG_DEBUG_KOBJECT_RELEASE</code> 會把 <code>kobject_cleanup()</code> 延後數秒執行，讓「以為 put 完就立刻釋放」的 bug 浮出來。B2 沒有開它。</p>', { kind: 'deep' })
 .conclude('<b>手法：移除（從清單拿掉）和釋放（還記憶體）分開</b>；釋放由引用計數歸零的那一方觸發。',
@@ -94,6 +109,16 @@ P.chapter({ series, n: 1 })
 .code({ file: KF, fn: 'struct kernfs_node *kernfs_get_active(struct kernfs_node *kn)', focus: { inc: 'if (!atomic_inc_unless_negative(&kn->active))', ld: 'rwsem_acquire_read(&kn->dep_map, 0, 1, _RET_IP_);' } })
 .code({ file: KF, fn: 'static void kernfs_drain(struct kernfs_node *kn, bool drop_supers)', from: 'up_write(&root->kernfs_rwsem);', to: 'atomic_read(&kn->active) == KN_DEACTIVATED_BIAS);', focus: { wait: 'wait_event(root->deactivate_waitq,' } })
 .p('停用的方式是給計數加一個很大的負偏移，之後 <code>atomic_inc_unless_negative</code> 失敗，新的存取拿到錯誤。已經在裡面的人做完後喚醒移除者。')
+.p('下圖是「有人正在讀的時候移除」。看 <code>active</code> 那一列怎麼變，移除者又等到什麼時候：')
+.fig({ type: 'timeline', id: 'drain', title: '先擋新的，再等舊的走完', alt: '有人在 show 裡面時移除屬性：計數加上很大的負數，新讀者直接失敗，移除者等 show 結束後才繼續執行 remove',
+  width: 390, height: 226, legend: '不按比例。「負很多」是 KN_DEACTIVATED_BIAS。省略開檔時短暫的加一。',
+  items: { e1: T(150, 14, 'unbind'), e2: T(290, 14, 'show 結束'), v1: V(150, 112, 172), v2: V(290, 112, 172),
+    l1: L(46, '正在讀'), a: bar(84, 290, 46, 'show() 執行中', 'accent'),
+    l2: L(88, 'active'), n0: bar(62, 82, 88, '0'), n1: bar(84, 148, 88, '1'), n2: bar(152, 288, 88, '負很多 + 1', 'warn'), n3: bar(292, 384, 88, '負很多', 'ok'),
+    l3: L(130, '移除者'), r1: bar(150, 206, 130, '擋新的', 'warn'), r2: bar(208, 288, 130, '睡著等'), r3: bar(292, 384, 130, 'remove()', 'ok'),
+    l4: L(172, '新讀者'), x: bar(208, 384, 172, '直接失敗', 'red'), t: L(212, '剩下「負很多」，表示裡面沒人了。') },
+  edges: {}, hot: ['n2', 'n3'] })
+.p('所以 <code>remove()</code> 開始時，已經沒有人在 <code>show()</code> 裡，也不會再有人進去。下面的實驗裡，睡 2 秒的 <code>slow_show</code> 就是圖上第一列。')
 .p('實驗 <code>sysfs</code>：<code>slow_show</code> 故意睡 2 秒。讀到一半時 unbind：')
 .p('<pre>$ cat .../tutor-sup/slow &amp;  (0.5 秒後) echo tutor-sup &gt; .../tutor-sup/unbind\nch15 sup slow_show begin\nch15 sup slow_show end\nch15 sup remove\nstate cat 讀到：42\ncat: read error: No such device</pre>')
 .p('unbind 卡在移除屬性那一步，直到 <code>slow_show end</code>，<code>sup remove</code> 才印出來。<code>cat</code> 拿到第一次的 <code>42</code>，下一次 read 已經沒有裝置。')
