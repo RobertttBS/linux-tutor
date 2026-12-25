@@ -1,5 +1,5 @@
 // Ch22 實驗：不用 liburing，直接用三個 system call 操作 io_uring。
-// 用法：uring <項目>   項目：rings paths defer overflow cancel sqpoll link mshot fixed aio zc disabled iopoll seccomp
+// 用法：uring <項目>   項目：rings paths defer overflow cancel sqpoll link mshot mshot-tcp fixed aio zc disabled iopoll seccomp
 #define _GNU_SOURCE
 #include <errno.h>
 #include <fcntl.h>
@@ -559,6 +559,50 @@ static void do_seccomp(void)
 	open_both_ways("加上 io_uring 限制");
 }
 
+/* TCP multishot recv，只給 2 個緩衝區。看緩衝區用完的錯誤什麼時候出現 */
+static void show_cqes(struct ring *r, const char *when)
+{
+	struct io_uring_cqe c;
+	int n = 0;
+	usleep(200000);
+	enter(r, 0, 0, IORING_ENTER_GETEVENTS);
+	for (; reap(r, &c); n++)
+		printf("%s：res=%d MORE=%d buf=%d\n", when, c.res, !!(c.flags & IORING_CQE_F_MORE),
+		       c.flags & IORING_CQE_F_BUFFER ? (int)(c.flags >> IORING_CQE_BUFFER_SHIFT) : -1);
+	if (!n) printf("%s：沒有 CQE\n", when);
+}
+
+static void do_mshot_tcp(void)
+{
+	struct ring r;
+	static char bufs[2][64];
+	struct sockaddr_in a = { .sin_family = AF_INET, .sin_addr.s_addr = htonl(INADDR_LOOPBACK) };
+	socklen_t al = sizeof(a);
+	int l = socket(AF_INET, SOCK_STREAM, 0), c = socket(AF_INET, SOCK_STREAM, 0), s;
+
+	if (bind(l, (void *)&a, al) || listen(l, 1) || getsockname(l, (void *)&a, &al) ||
+	    connect(c, (void *)&a, al) || (s = accept(l, NULL, NULL)) < 0) DIE("tcp");
+	ring_init(&r, 8, 0);
+	struct io_uring_buf_ring *br = mmap(NULL, 4096, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
+	struct io_uring_buf_reg reg = { .ring_addr = (unsigned long)br, .ring_entries = 2, .bgid = 7 };
+	if (sys_register(r.fd, IORING_REGISTER_PBUF_RING, &reg, 1) < 0) DIE("pbuf");
+	for (int i = 0; i < 2; i++)
+		br->bufs[i] = (struct io_uring_buf){ .addr = (unsigned long)bufs[i], .len = 64, .bid = i, .resv = br->bufs[i].resv };
+	store_rel(&br->tail, 2);
+	struct io_uring_sqe *q = get_sqe(&r, IORING_OP_RECV, s, NULL, 0, 0, 9);
+	q->ioprio = IORING_RECV_MULTISHOT;
+	q->flags = IOSQE_BUFFER_SELECT;
+	q->buf_group = 7;
+	printf("enter=%d（1 個 SQE，2 個緩衝區）\n", submit(&r, 0, 0));
+	for (int i = 1; i <= 3; i++) {
+		char w[40];
+		if (send(c, "hello", 5, 0) != 5) DIE("send");
+		sprintf(w, "第 %d 次 send 之後", i);
+		show_cqes(&r, w);
+		if (i == 2) { sleep(1); show_cqes(&r, "停 1 秒"); }
+	}
+}
+
 static void do_iopoll(void)
 {
 	struct ring r;
@@ -574,7 +618,7 @@ int main(int argc, char **argv)
 {
 	static const struct { const char *n; void (*f)(void); } t[] = {
 		{ "rings", do_rings }, { "paths", do_paths }, { "defer", do_defer }, { "overflow", do_overflow }, { "cancel", do_cancel },
-		{ "sqpoll", do_sqpoll }, { "link", do_link }, { "mshot", do_mshot }, { "fixed", do_fixed },
+		{ "sqpoll", do_sqpoll }, { "link", do_link }, { "mshot", do_mshot }, { "mshot-tcp", do_mshot_tcp }, { "fixed", do_fixed },
 		{ "aio", do_aio }, { "zc", do_zc }, { "disabled", do_disabled }, { "iopoll", do_iopoll }, { "seccomp", do_seccomp },
 	};
 	setvbuf(stdout, NULL, _IOLBF, 0);

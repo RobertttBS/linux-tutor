@@ -57,7 +57,7 @@ P.chapter({ series, n: 5 })
 .p('順序用<b>層級</b>表示。層級越前越早跑。同一層再分兩段：一般項目先跑，名字帶 <code>_sync</code> 的最後跑。每一段裡才由連結順序決定。',
   { cite: [['include/asm-generic/vmlinux.lds.h', 'KEEP(*(.initcall##level##s.init))'], ['Documentation/kbuild/makefiles.rst', 'Link order is significant, because certain functions']] })
 .code({ file: INIT, fn: '#define early_initcall(fn)		__define_initcall(fn, early)', from: '#define early_initcall(fn)		__define_initcall(fn, early)', to: '#define late_initcall_sync(fn)		__define_initcall(fn, 7s)', end: '#define late_initcall_sync(fn)', focus: { c: '#define core_initcall(fn)		__define_initcall(fn, 1)', d: '#define device_initcall(fn)		__define_initcall(fn, 6)', r: '#define rootfs_initcall(fn)		__define_initcall(fn, rootfs)' }, title: 'initcall 層級' })
-.p('例如序列埠的 PL011 driver 用 <code>arch_initcall</code> 登記，依 device tree 建立裝置的函式用 <code>arch_initcall_sync</code>。所以裝置出現時，driver 已經登記好。',
+.p('例如序列埠的 PL011 driver 用 <code>arch_initcall</code> 登記，依 device tree 建立裝置的函式用 <code>arch_initcall_sync</code>。所以裝置出現時，driver 已經登記好。B1 開機加 <code>initcall_debug</code>，log 裡 <code>pl011_init</code>（0.469 秒）排在 <code>of_platform_default_populate_init</code>（0.475 秒）前面。',
   { cite: [['drivers/tty/serial/amba-pl011.c', 'arch_initcall(pl011_init);'], ['drivers/of/platform.c', 'arch_initcall_sync(of_platform_default_populate_init);']] })
 .p('內建 driver 的 <code>module_init()</code> 就是 <code>device_initcall()</code>。',
   { cite: ['include/linux/module.h', '#define module_init(x)', 89] })

@@ -105,7 +105,6 @@ demo.c:9:13: warning: unused variable ‘unused’ [-Wunused-variable]
 demo.c:5:18: warning: ‘demo_limit’ defined but not used [-Wunused-const-variable=]`))
 .code({ file: 'scripts/Makefile.warn', fn: '# W=1 - warnings which may be relevant', end: 'KBUILD_CPPFLAGS += -DKBUILD_EXTRA_WARN1',
   focus: { u: 'KBUILD_CFLAGS += -Wunused-const-variable' } })
-.aside('<p><b>未確認</b>：本回的 <code>make</code> 指令配上這份 <code>demo.c</code> 沒有完整實測，行號、欄號和你看到的可能有出入。照上面的指令跑一次，只數 <code>demo.c</code> 開頭的行，看是不是預設 2 個警告、<code>W=1</code> 3 個。</p>', { kind: 'note' })
 .p('第三個警告只有 <code>W=1</code> 才出現，因為這一行加了 <code>-Wunused-const-variable</code>。netdev 的最低要求是 <code>allyesconfig</code> 和 <code>allmodconfig</code> 帶 <code>W=1</code> 編過、沒有新警告。比較的是<b>新增</b>的警告：先在修改前編一次，再比。',
   { cite: [DOC + 'maintainer-netdev.rst', 'At the very minimum your changes must survive an ``allyesconfig``'] })
 .aside('<p>這個 build 的 <code>CONFIG_WERROR</code> 沒開，所以有警告還是編得成功。看到 <code>LD [M]</code> 不代表沒警告，要讀輸出。</p>', { kind: 'warn', title: '成功不等於乾淨' })

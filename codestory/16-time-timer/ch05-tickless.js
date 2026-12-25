@@ -140,7 +140,7 @@ P.chapter({ series, n: 5 })
   { cells: ['HZ_PERIODIC', '照常 tick', '照常 tick'] }, { cells: ['NO_HZ_IDLE（本 build）', '停', '照常 tick'], cls: 'ok' }, { cells: ['NO_HZ_FULL + nohz_full=', '停；負責更新時間的那顆照常 tick', '清單上的 CPU：沒有相依時停'] } ] })
 .p('開了 <code>nohz_full=</code> 之後，第 4 節的「放下工作」不會發生。忙碌的 CPU 可能沒有 tick，所以一定要留一顆 CPU 一直更新時間，它 idle 時也不停。在 <code>/proc/interrupts</code> 看到這顆 CPU 一直有 timer 中斷是正常的。', { cite: [TS, 'Keep the tick alive to guarantee timekeeping progression'] })
 .conclude('<b>手法：用位元遮罩收集「反對停止」的理由</b>，任何一個非零就保留。',
-  { proof: '未確認：本 build 沒開 <code>CONFIG_NO_HZ_FULL</code>。確認方法是另建 build、開機加 <code>nohz_full=1</code>，再數 arch_timer 中斷：CPU 1 跑一個忙碌 task 時應該很少，負責更新時間的 CPU 0 即使 idle 也應該照常。', cite: [TS, 'static bool can_stop_full_tick(int cpu, struct tick_sched *ts)'] })
+  { proof: '另建一個開了 <code>CONFIG_NO_HZ_FULL</code> 的 build（B4），數 5 秒的 <code>arch_timer</code> 中斷。加 <code>nohz_full=1</code>：CPU 1 跑一個忙碌 task 只有 4～11 次，負責更新時間的 CPU 0 在 idle 時仍有約 1000 次。同一個 build 不加參數：忙碌的 CPU 1 是 1155 次，idle 的 CPU 0 是 45 次（<code>apps/ch16-lab/output-nohzfull-b4.txt</code>）。', cite: [TS, 'static bool can_stop_full_tick(int cpu, struct tick_sched *ts)'] })
 
 .section('從外面看出 tick 有沒有停', {
   goal: '遇到「idle 耗電高」或「隔離的 CPU 有雜訊」時，知道看哪裡。',

@@ -4,7 +4,7 @@ mount -t tracefs none /sys/kernel/tracing 2>/dev/null
 mkdir -p /mnt && mount -t ext4 /dev/vda /mnt || exit 1
 ip link set lo up
 dmesg -n 1
-items="rings aio paths defer overflow cancel sqpoll link mshot fixed zc disabled seccomp iopoll"
+items="rings aio paths defer overflow cancel sqpoll link mshot mshot-tcp fixed zc disabled seccomp iopoll"
 [ -f /mode ] && items=$(cat /mode)
 for m in $items; do
 	echo "######## $m"

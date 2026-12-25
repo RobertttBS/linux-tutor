@@ -1,4 +1,4 @@
-// 最小版 ethtool：nettool gro <dev> on|off ；nettool stats <dev> <子字串>
+// 最小版 ethtool：nettool gro <dev> on|off ；nettool stats <dev> <子字串> ；nettool rxhash <dev> -
 #include <linux/ethtool.h>
 #include <linux/sockios.h>
 #include <net/if.h>
@@ -34,6 +34,12 @@ int main(int argc, char **argv)
 		v.cmd = ETHTOOL_GGRO;
 		do_ioctl(&v);
 		printf("gro=%u\n", v.data);
+		return 0;
+	}
+	if (!strcmp(argv[1], "rxhash")) {
+		struct ethtool_value v = { ETHTOOL_GFLAGS };
+		do_ioctl(&v);
+		printf("receive-hashing=%s\n", v.data & ETH_FLAG_RXHASH ? "on" : "off");
 		return 0;
 	}
 	struct ethtool_drvinfo info = { .cmd = ETHTOOL_GDRVINFO };

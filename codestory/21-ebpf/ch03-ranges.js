@@ -30,7 +30,7 @@ P.chapter({ series, n: 3 })
     { cells: ['<code>x &amp;= 8</code> 之後', '只有 bit 3 未知', '0～8', '其他 bit 都是 0，所以最大是 8'] },
     { cells: ['走進 <code>x &gt; 0</code>', '只有 bit 3 未知', '1～8', '比較只改了區間'] },
     { cells: ['互相收緊之後', '全部已知', '8～8', 'bit 資訊只准 0 或 8，區間又排除 0，所以 x 就是 8'], cls: 'hot' } ],
-  caption: '沒走進 if 的那一邊，x 就是 0。後兩列是照原始碼推算的，verifier 的 log 未確認。確認方法：載入這段程式，用 log_level=2 看 x 在分支裡是不是印成常數 8。' })
+  caption: '沒走進 if 的那一邊，x 就是 0。第三列的中間狀態是照原始碼推算的，log 不會印。最後一列有實測：分支裡印的是 R0=8，另一邊是 R0=0（apps/ch21-lab/run.sh tnum）。' })
 .p('單看 bit 資訊，x 可能是 0。單看區間，x 可能是 5。合起來才知道是 8。')
 .p('log 裡看到的就是這兩種描述。<code>x &amp;= 8</code> 之後是：<code>R2=scalar(smin=smin32=0,smax=umax=smax32=umax32=8,var_off=(0x0; 0x8))</code>。意思是值在 0～8，而且只有 bit 3 可能是 1。')
 .conclude('<b>手法：用固定大小的摘要代表任意多個值，而且寧可寬，不可窄。</b>寬只會讓安全的程式被拒絕；窄會放過不安全的程式。',

@@ -29,6 +29,9 @@ fi
 if want okv; then
 	./lab load verif.bpf.o ok_check 2 | grep -E '^([0-9]+:|from|processed|==>)'
 fi
+if want tnum; then
+	./lab load verif.bpf.o tnum8 2 | grep -E '^([0-9]+:|from|processed|==>)'
+fi
 if want brv; then
 	./lab load loop.bpf.o branches 2 | sed -n '/^0: R1=ctx/,$p' | grep -E '^([0-9]+:|from|processed|==>|mark_precise)' | head -90
 	echo "--- precise"

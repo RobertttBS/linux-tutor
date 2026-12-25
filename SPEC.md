@@ -23,6 +23,7 @@
 | `B1` | `kernel/b1.config` | 全部章節 | 已驗證（2026-12-25） |
 | `B2` | `kernel/b2.config` | 除錯章節（KASAN、lockdep） | 已驗證（2026-12-25） |
 | `B3` | `kernel/b3.config` | MGLRU、BPF、網路、KVM、cgroup | 已驗證（2026-12-25） |
+| `B4` | `kernel/b4.config` | B1 加 `NO_HZ_FULL`，不帶除錯資訊（只給 Ch16 數 tick） | 已驗證（2026-12-26） |
 
 ```bash
 tools/build.sh b1                          # 編譯

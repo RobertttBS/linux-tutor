@@ -13,10 +13,11 @@ clang -g -O2 -target bpf -I/usr/include/$(uname -m)-linux-gnu -c $src/xdp.bpf.c 
 for p in vethlab xsklab; do
   gcc -static -O2 -Wall -I$out $src/$p.c -o $out/$p -lbpf -lelf -lz -lzstd
 done
-for m in veth copy zc auto norefill; do
+gcc -static -O2 -Wall -o $out/nettool apps/ch18-lab/nettool.c
+for m in veth copy zc auto norefill drops; do
   root=$(mktemp -d); mkdir -p $root/bin $root/proc $root/sys $root/dev
   cp /usr/bin/busybox $root/bin/; ln -s busybox $root/bin/sh
-  cp apps/init $root/init; cp $src/guest.sh $root/test; cp $out/vethlab $out/xsklab $root/
+  cp apps/init $root/init; cp $src/guest.sh $root/test; cp $out/vethlab $out/xsklab $out/nettool $root/
   echo $m > $root/mode; chmod +x $root/init $root/test
   (cd $root && find . | cpio -o -H newc --quiet) > /var/tmp/linux-tutor-ch20-$m.cpio
   rm -rf $root

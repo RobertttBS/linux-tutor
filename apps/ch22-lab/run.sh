@@ -1,6 +1,6 @@
 #!/bin/sh
 # 在 Mac 上執行：apps/ch22-lab/run.sh [項目…]      先跑過 build.sh。不給項目就跑全部。
-# 項目：rings aio paths defer overflow cancel sqpoll link mshot fixed zc disabled seccomp iopoll
+# 項目：rings aio paths defer overflow cancel sqpoll link mshot mshot-tcp fixed zc disabled seccomp iopoll
 # 磁碟預設限速 20 IOPS，讓「還沒讀回來」的狀態看得到（IOPS=0 不限速）。
 # POLLQ=1 apps/ch22-lab/run.sh iopoll    給 virtio-blk 一條 poll queue
 cd "$(dirname "$0")/../.." || exit 1

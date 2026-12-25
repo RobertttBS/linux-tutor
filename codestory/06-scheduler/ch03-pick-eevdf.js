@@ -95,7 +95,7 @@ P.chapter({ series: __dirname + '/series.json', n: 3 })
     { cells: ['2 看最左', '<code>hog-b</code> 合格，直接挑中，沒有進搜尋迴圈', 'b、a'], cls: 'hot' },
     { cells: ['3 放回', '<code>hog-c</code> 放回樹裡', 'c、b、a'] },
     { cells: ['4 拿下來', '<code>hog-b</code> 成為新的 <code>curr</code>', 'c、a'] } ],
-  caption: 'GDB 停在第 3 步之後、第 4 步之前；前兩步的樹是由前後兩次快照推回去的，沒有直接觀察。' })
+  caption: 'GDB 停在第 3 步之後、第 4 步之前；前兩步的樹是由前後兩次快照推回去的。另外開機一次，直接停在挑選的入口看了 40 次：curr 都不在樹裡，樹上只有另外兩個（<code>apps/ch06-lab/entry.sh</code>）。' })
 .p('下面是另一次挑選，當時 <code>hog-c</code> 正在跑。看少算它一個，V 會差多少：')
 .fig(OUT)
 .p('所以 <code>vruntime_eligible()</code> 和 <code>avg_vruntime()</code> 都先取樹上的累加值，再把 <code>curr</code> 加進去。')

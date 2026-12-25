@@ -79,3 +79,19 @@ int count(struct xdp_md *ctx)
 		__sync_fetch_and_add(v, 1);
 	return XDP_PASS;
 }
+
+/* x 是 0 或 8；走進 x > 0 的分支後，verifier 應該知道 x 只能是 8 */
+SEC("xdp")
+int __attribute__((naked)) tnum8(void)
+{
+	asm volatile("call %[ktime];"
+		     "r0 &= 8;"
+		     "if r0 > 0 goto 1f;"
+		     "r1 = r0;"
+		     "r0 = 1;"
+		     "exit;"
+		     "1: r1 = r0;"
+		     "r0 = 2;"
+		     "exit;"
+		     :: [ktime]"i"(bpf_ktime_get_ns));
+}

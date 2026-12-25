@@ -14,7 +14,7 @@ P.chapter({ series, n: 4 })
 .p('driver 交出 skb 的那一刻，<code>virtnet_receive_done()</code> 做完最後的整理：')
 .code({ file: V, fn: 'static void virtnet_receive_done(struct virtnet_info *vi, struct receive_queue *rq,', near: 2529, from: 'skb_record_rx_queue(skb, vq2rxq(rq->vq));', to: 'napi_gro_receive(&rq->napi, skb);', title: 'virtnet_receive_done()（節錄）',
   focus: { q: 'skb_record_rx_queue(skb, vq2rxq(rq->vq));', p: 'skb->protocol = eth_type_trans(skb, dev);', g: 'napi_gro_receive(&rq->napi, skb);' } })
-.p('每個 napi 有自己的暫存區 <code>gro_node</code>：8 個 bucket，用 skb 上<b>現成的</b> flow hash 選，每個 bucket 最多暫存 8 個 skb。GRO 不會自己算 hash。網卡沒給時值通常是 0，所有封包都進 bucket 0。結果仍然正確，因為接下來會逐一比對 header，只是串列比較長，也比較早擠滿。', { cite: [[G, 'u32 bucket = skb_get_hash_raw(skb) & (GRO_HASH_BUCKETS - 1);'], [V, 'if (dev->features & NETIF_F_RXHASH && vi->has_rss_hash_report)']] })
+.p('每個 napi 有自己的暫存區 <code>gro_node</code>：8 個 bucket，用 skb 上<b>現成的</b> flow hash 選，每個 bucket 最多暫存 8 個 skb。GRO 不會自己算 hash。網卡沒給時值通常是 0，所有封包都進 bucket 0。本章 VM 的網卡就是這樣：<code>receive-hashing</code> 是 off。結果仍然正確，因為接下來會逐一比對 header，只是串列比較長，也比較早擠滿。', { cite: [[G, 'u32 bucket = skb_get_hash_raw(skb) & (GRO_HASH_BUCKETS - 1);'], [V, 'if (dev->features & NETIF_F_RXHASH && vi->has_rss_hash_report)']] })
 .p('選好 bucket，先在裡面粗篩：')
 .code({ file: G, fn: 'static void gro_list_prepare(const struct list_head *head,', from: 'list_for_each_entry(p, head, list) {', to: 'skb_mac_header(skb));', toNear: 402, title: 'gro_list_prepare()（節錄）',
   focus: { h: 'if (hash != skb_get_hash_raw(p)) {', dev: 'diffs = (unsigned long)p->dev ^ (unsigned long)skb->dev;', vlan: 'diffs |= p->vlan_all ^ skb->vlan_all;', mac: 'diffs |= compare_ether_header(skb_mac_header(p),' } })

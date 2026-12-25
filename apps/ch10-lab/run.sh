@@ -27,6 +27,7 @@ run mode=percpu
 run mode=sleep
 echo 3 > /sys/module/rcupdate/parameters/rcu_cpu_stall_timeout
 run mode=stall hold_ms=5000
+run mode=nocs hold_ms=5000
 echo 21 > /sys/module/rcupdate/parameters/rcu_cpu_stall_timeout
 run mode=nolock
 run mode=gp skip_gp=1

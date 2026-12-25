@@ -17,8 +17,8 @@ const A = (k, t) => [k, lineOf(t, starts[k]), t];
 
 const T = trace({ kind: 'detail', title: '三個 nice 值不同的 task：一次一次看怎麼挑',
   gist: '每次都在「還沒拿夠」的 task 裡，挑到期日最早的那一個。',
-  variant: VARIANT, scale: 'v、deadline、權重是 B1（QEMU）上 GDB 記下的；挑選當下的樹是由前後快照推回的，沒有直接觀察。最後一段是假想。時間單位 ms，以第一次快照中最小的 vruntime 為 0。',
-  notes: ['CPU 1 上只有 hog-a（nice 0）、hog-b（nice 5）、hog-c（nice -5），全都一直想跑。', '記錄從開跑後第 101 次挑選開始；QEMU 的實際間隔不代表實機。', 'GDB 停在 <code>set_next_task_fair()</code> 的入口，那時已經挑完。挑選當下的樹是由前後兩次快照推回去的，沒有直接觀察。', '第 7 次之後直接跳到第 16 次：40 次快照的換人裡，只有它挑選時最左節點不合格。', '不含 cgroup、喚醒和其他 CPU。'],
+  variant: VARIANT, scale: 'v、deadline、權重是 B1（QEMU）上 GDB 記下的；挑選當下的樹是由前後快照推回的。最後一段是假想。時間單位 ms，以第一次快照中最小的 vruntime 為 0。',
+  notes: ['CPU 1 上只有 hog-a（nice 0）、hog-b（nice 5）、hog-c（nice -5），全都一直想跑。', '記錄從開跑後第 101 次挑選開始；QEMU 的實際間隔不代表實機。', 'GDB 停在 <code>set_next_task_fair()</code> 的入口，那時已經挑完。挑選當下的樹是由前後兩次快照推回去的。另一次開機直接停在 <code>pick_eevdf()</code> 入口看了 40 次，規律相同：curr 不在樹裡，樹上是另外兩個 hog。', '第 7 次之後直接跳到第 16 次：40 次快照的換人裡，只有它挑選時最左節點不合格。', '不含 cgroup、喚醒和其他 CPU。'],
   up: { href: 'overview.html', label: '回完整路徑' } });
 T.fn('pick', { file: FILE, name: 'pick_eevdf()', start: starts.pick });
 T.fn('cur', { file: FILE, name: 'update_curr()', start: starts.cur });

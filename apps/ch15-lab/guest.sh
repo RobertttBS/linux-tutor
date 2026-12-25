@@ -58,6 +58,17 @@ off)
   run insmod /con.ko
   run insmod /sup.ko
   ;;
+rebind)
+  P=/sys/bus/platform/drivers
+  w() { echo "\$ echo $1 > $2"; echo $1 > $P/$2; echo "rc=$?"; sleep 1; log dmesg; show; }
+  run insmod /sup.ko
+  run insmod /con.ko
+  w tutor-con tutor-con/unbind
+  w tutor-sup tutor-sup/unbind
+  w tutor-con tutor-con/bind
+  w tutor-sup tutor-sup/bind
+  w tutor-con tutor-con/bind
+  ;;
 timeout)
   show
   sleep 15

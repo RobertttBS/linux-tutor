@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0
-/* Ch10 實驗：insmod rcu10.ko mode=<gp|list|async|preempt|sleep|stall|srcu|percpu|nolock> [skip_gp=1] */
+/* Ch10 實驗：insmod rcu10.ko mode=<gp|list|async|preempt|sleep|stall|nocs|srcu|percpu|nolock> [skip_gp=1] */
 #include <linux/module.h>
 #include <linux/kthread.h>
 #include <linux/delay.h>
@@ -242,6 +242,28 @@ static void test_preempt(void)
 	wait_for_completion(&reader_out);
 }
 
+/* ---- mode=nocs：不在臨界區裡、搶佔和中斷都開著，只是佔住 CPU ---- */
+static int nocs_spinner(void *unused)
+{
+	complete(&reader_in);
+	mdelay(hold_ms);
+	pr_info("ch10 spinner: done after %d ms\n", hold_ms);
+	complete(&reader_out);
+	return 0;
+}
+
+static void test_nocs(void)
+{
+	ktime_t t;
+
+	run_on(nocs_spinner, 1, "ch10-spinner");
+	wait_for_completion(&reader_in);
+	t = ktime_get();
+	synchronize_rcu();
+	pr_info("ch10 writer: synchronize_rcu took %lld ms\n", ms_since(t));
+	wait_for_completion(&reader_out);
+}
+
 /* ---- mode=srcu：讀者可以睡、可以換 CPU ---- */
 static void show_counters(const char *when)
 {
@@ -361,6 +383,8 @@ static int __init rcu10_init(void)
 		test_list();
 	else if (!strcmp(mode, "stall"))
 		test_gp();	/* 搭配很大的 hold_ms */
+	else if (!strcmp(mode, "nocs"))
+		test_nocs();
 	else if (!strcmp(mode, "async"))
 		test_async();
 	else if (!strcmp(mode, "preempt") || !strcmp(mode, "sleep"))

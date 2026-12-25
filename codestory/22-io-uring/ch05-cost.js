@@ -135,7 +135,7 @@ P.chapter({ series, n: 5 })
     { say: '出錯時 mshot_finished 成立，不走 F_MORE 那段。最後一個 CQE 沒有「還有」，請求結束。', line: 10, set: { c3: { label: '-ENOBUFS，沒有「還有」', tone: 'red' }, rq: { sub: '結束', tone: 'mute' } }, hot: ['c3', 'rq'] },
     { say: '應用程式用完資料，把兩個緩衝區放回圈裡、推 tail。請求還是結束的，要再交一個 recv。', set: { b0: { sub: '空的', tone: 'ok' }, b1: { sub: '空的', tone: 'ok' }, tl: { label: 'tail = 4' } }, hot: ['b0', 'b1', 'tl'] } ] })
 .p('所以補緩衝區和重新交是兩件事，少一件都收不到。本節量測用 Unix datagram socket 和 4 個緩衝區：第 4 次 send 用掉最後一個，kernel 馬上又去挑，所以同時多一個 <code>-105</code>（<code>ENOBUFS</code>）的 CQE。')
-.p('TCP 不一樣。它會回報 socket 裡還剩多少，收空時 kernel 就回去等通知。緩衝區剛好用完時不會馬上看到 <code>-ENOBUFS</code>，要等下一筆資料到了才會。這是讀原始碼的結論，未實測。', { cite: [[NET, 'if (cflags & IORING_CQE_F_SOCK_NONEMPTY || kmsg->msg.msg_inq < 0) {'], ['net/ipv4/tcp.c', 'msg->msg_inq = tcp_inq_hint(sk);']] })
+.p('TCP 不一樣。它會回報 socket 裡還剩多少，收空時 kernel 就回去等通知。緩衝區剛好用完時不會馬上看到 <code>-ENOBUFS</code>，要等下一筆資料到了才會。實測給 2 個緩衝區：前 2 次 send 各得到一個帶 <code>F_MORE</code> 的 CQE，停 1 秒沒有新的 CQE，第 3 次 send 之後才出現 <code>-105</code>（<code>run.sh mshot-tcp</code>）。', { cite: [[NET, 'if (cflags & IORING_CQE_F_SOCK_NONEMPTY || kmsg->msg.msg_inq < 0) {'], ['net/ipv4/tcp.c', 'msg->msg_inq = tcp_inq_hint(sk);']] })
 .conclude('<b>手法：把「重新提交」和「事先配緩衝區」都拿掉。</b>處理 CQE 的程式一定要看 <code>F_MORE</code>：沒有就是這個請求結束了。',
   { proof: '<code>run.sh mshot</code>：1 個 SQE，4 次 send 得到 4 個 <code>MORE=1</code> 的 CQE（bid 0～3）；第 4 次同時多一個 <code>res=-105</code>（<code>ENOBUFS</code>）、<code>MORE=0</code>。', cite: [NET, 'mshot_finished = ret <= 0;'] })
 

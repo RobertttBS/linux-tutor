@@ -3,7 +3,7 @@
 ## Current state
 
 Status: 26 章的正文、圖和圖解頁都完成，已全部 commit。2026-12-25 使用者同意後 push 到私人 repo `RobertttBS/linux-tutor`（origin/main）；之後的 push 仍要先問。
-Last meaningful update: 2026-12-25（全書複審與修復完成）
+Last meaningful update: 2026-12-26（複審後的 15 項實驗跑完）
 Current milestone: 第一輪完成
 Current blocking issue: 無
 
@@ -73,6 +73,11 @@ Impact: Open TODOs。
 Verification: 不適用。
 
 ## Recent completed work
+
+- Date: 2026-12-26（跑完複審留下的 15 項實驗）
+  Outcome: 15 項的結論都和頁面一致，相關頁面的「未確認」已改成實測數字。原始輸出在 `apps/ch*/output-*.txt`；Ch3、Ch18 只有一行結果，寫在頁面上，Ch6 用 `apps/ch06-lab/entry.sh` 重跑，Ch26 沒有另存。新增 build `B4`（B1 加 `CONFIG_NO_HZ_FULL`，不帶除錯資訊）。
+  Notes: Ch8 的 softirq 計時在 VM 有負載時會拖到約 10 ms，安靜後 40 次都在 1.3–5.2 ms，計時實驗要在沒有編譯時跑。Ch26 的 panic 判定改用 sysrq 觸發，因為 busybox 內建 `poweroff`，刪掉檔案仍會正常關機。
+  Verification: 相關 15 章 build、check 0 fail；`verify/run.sh` 的 ch06、ch08、ch16、ch20、ch21、ch22 共 25 項 ok（ch20 有 2 項在四組平行時 GDB 連線逾時，單獨重跑 ok）。
 
 - Date: 2026-12-25（依複審報告修復）
   Outcome: 16 個 P1 全部修正，121 個 P2 都處理完。每章再由另一個 subagent 複查並修正新引入的錯誤。Ch6 `eevdf.html` 重排成先挑再放回；Ch22 圖解頁改成最後才推 `sq.head`；Ch25 由 `setup-repo.sh` 在第 2 回一次建好練習環境；Ch26 `test.sh` 會把 kernel panic 判成 bad。
@@ -213,23 +218,7 @@ Verification: 不適用。
 
 ## 待跑實驗
 
-使用者說「跑實驗」時一次做完。以下都來自 2026-12-25 複審，細節在 `reviews/2026-12-25/fix-chNN.md`。
-
-1. Ch1：編只多開 `CONFIG_SCHEDSTATS` 的同版本 kernel，用它編 module 再載入 B1。預期 `insmod` 成功，沒有 version magic 錯誤。（要新 build，選做）
-2. Ch3：B1 加 `initcall_debug`。預期 `pl011_init` 早於 `of_platform_default_populate_init`。（選做）
-3. Ch6：跑 `apps/ch06-lab/trio`，GDB 斷點放 `pick_eevdf()` 入口，印 `cfs_rq->curr` 和樹。預期 curr 不在樹裡，換人時多半直接挑最左節點。
-4. Ch8：B1 讓 tasklet 每輪忙算約 1 ms 並重排自己。預期約 0 到 4 ms 再加最多一輪後換到 `ksoftirqd`。
-5. Ch10：stall 逾時調 3 秒，臨界區外的 kthread 空轉 5 秒，同時 `synchronize_rcu()`。預期沒有 stall 警告。`rcu10.c` 要先加這個 mode。
-6. Ch15：B1 加 `fw_devlink=off`，載入並綁好 `sup.ko`、`con.ko`，依序 unbind con、sup，再對 `tutor-con` 寫 `bind`。預期 `EAGAIN`，且不進 `devices_deferred`。
-7. Ch16：另建 `CONFIG_NO_HZ_FULL` 的 build，加 `nohz_full=1`。預期忙碌的 CPU 1 tick 很少，idle 的 CPU 0 照常。
-8. Ch17：`kfence` 情境在 interval=1 和 100 各開機三次並存檔。預期和第 5 回的表一致。
-9. Ch18：`ethtool -k eth0 | grep receive-hashing`。預期 off。
-10. Ch20：開 `events/xdp/xdp_redirect_err` 後跑 `apps/ch20-lab/run.sh norefill`。預期 24 筆 `err=-12`，`xdp_drops` 增加 24。
-11. Ch21：載入 `r0 = bpf_ktime_get_ns(); r0 &= 8; if r0 > 0`，`log_level=2`。預期分支裡的 r0 是常數 8。
-12. Ch22：TCP multishot recv 配 2 個緩衝區，送 2 筆、停一下、再送第 3 筆。預期第 3 筆到了才出現 `-ENOBUFS`。
-13. Ch23：B3 裡 `unshare -U sh` 後寫自己的 `uid_map`。預期 EPERM。
-14. Ch25：VM 裡跑 `setup-repo.sh`，預期 `fix-ring-space` 是 `44038cbcdb42`；再跑第 4 回的三條 `make`，預期 `demo.c` 的警告是預設 2 個、`W=1` 3 個，`C=1` 印出 sparse 不能用。
-15. Ch26：重跑 `git bisect run test.sh`，預期 `7f3303c`；`GUEST=` 換成會讓 init 結束的腳本，預期印 `Kernel panic`、結束碼 1；`git am fix.patch` 後跑 `test.sh`，預期 `bad=0`。
+使用者說「跑實驗」時一次做完。目前沒有。（2026-12-25 複審的 15 項已在 2026-12-26 跑完，結果見 Recent completed work。）
 
 ## Open TODOs
 

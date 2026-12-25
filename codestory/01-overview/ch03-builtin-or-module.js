@@ -88,7 +88,7 @@ P.chapter({ series: __dirname + '/series.json', n: 3 })
   { cells: ['SMP、搶佔標記（沒有、<code>preempt</code>、<code>preempt_rt</code>）、<code>MODULE_UNLOAD</code>、<code>MODVERSIONS</code>', '拒絕'] },
   { cells: ['架構名稱、<code>RANDSTRUCT</code>（打亂欄位順序）的種子', '拒絕'] },
   { cells: ['其他設定，例如 <code>CONFIG_SCHEDSTATS</code>', '<b>字串一樣，擋不住</b>'], cls: 'hot' } ] })
-.p('<code>CONFIG_SCHEDSTATS</code> 會在 <code>task_struct</code> 中間多放一組欄位，後面的欄位都往後移。module 仍照自己編譯時的偏移讀寫，就會碰到錯的欄位。載入器另外會比對 <code>struct module</code> 的大小，但不檢查其他結構。<b>所以 <code>insmod</code> 成功不代表結構對得上。module 要用目標 kernel 的 build 目錄編。</b>',
+.p('<code>CONFIG_SCHEDSTATS</code> 會在 <code>task_struct</code> 中間多放一組欄位，後面的欄位都往後移。module 仍照自己編譯時的偏移讀寫，就會碰到錯的欄位。實測把只多開這一項的設定編出的 module 載入 B1：<code>insmod</code> 成功、沒有任何警告，但 module 以為 <code>comm</code> 在偏移 2072，B1 實際放在 1816，讀到的行程名稱是空的（<code>apps/ch01-lab/layout/lab.sh</code>）。</p><p>載入器另外會比對 <code>struct module</code> 的大小，但不檢查其他結構。<b>所以 <code>insmod</code> 成功不代表結構對得上。module 要用目標 kernel 的 build 目錄編。</b>',
   { cite: [['include/linux/sched.h', 'struct sched_statistics         stats;'], [MAIN, 'if (shdr->sh_size != sizeof(struct module)) {'], ['Documentation/kbuild/modules.rst', 'that contains the configuration and header files used in the build.']] })
 .aside('<p>開啟 <code>MODVERSIONS</code> 後，載入器另外比對每個用到的符號的 CRC，能多抓到一部分結構差異。這時 version magic 開頭的版本字串不比對，其餘部分仍要一致（<code>kernel/module/version.c</code> 的 <code>same_magic()</code>）。</p>', { kind: 'deep' })
 .p('另一道限制是符號。module 只能用 kernel 明確 export 的函式。<code>EXPORT_SYMBOL_GPL</code> 的那些還要求 module 宣告 GPL 相容授權：')

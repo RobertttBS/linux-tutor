@@ -84,7 +84,7 @@ P.chapter({ series, n: 3 })
 .code({ file: SOFT, fn: 'static void handle_softirqs(bool ksirqd)', from: 'local_irq_disable();', fromNear: 684, to: 'wakeup_softirqd();', title: '迴圈尾端（節錄）', focus: {
     time: { has: 'if (time_before(jiffies, end) && !need_resched() &&', refs: ['bg-tail'] }, n: '--max_restart)', again: { has: 'goto restart;', refs: ['bg-tail'] }, wake: { has: 'wakeup_softirqd();', refs: ['bg-k1'] } } })
 .p('三個條件任一成立就停：時間到（原始碼寫 2 ms）、有人需要排程、已經做滿 10 輪。停下來不是丟掉工作，bit 還在，只是叫醒本 CPU 的 <code>ksoftirqd/N</code>。')
-.p('這個 2 ms 不是精準的計時。它先換算成 <code>jiffies</code>（每個 tick 加 1 的計數器），不滿一格進位成一格。B1 的 <code>HZ=250</code>，一格是 4 ms，所以期限是下一個 tick，離開始 0 到 4 ms。而且每做完一輪才看一次時間，一輪本身很長就會超過。這是由原始碼推算的，沒有實測。', { cite: ['include/linux/jiffies.h', 'return (m + (MSEC_PER_SEC / HZ) - 1) / (MSEC_PER_SEC / HZ);'] })
+.p('這個 2 ms 不是精準的計時。它先換算成 <code>jiffies</code>（每個 tick 加 1 的計數器），不滿一格進位成一格。B1 的 <code>HZ=250</code>，一格是 4 ms，所以期限是下一個 tick，離開始 0 到 4 ms。而且每做完一輪才看一次時間，一輪本身很長就會超過。實測讓 tasklet 每輪忙算 1 ms 並一直重排自己，40 次裡有 39 次在 <code>jiffies</code> 加 1 之後的那個輪次邊界換到 <code>ksoftirqd</code>，離開始 2.1～5.2 ms；剩下一次在 1.3 ms 就換手，那時 <code>jiffies</code> 還沒變（<code>ch08=slow</code>）。', { cite: ['include/linux/jiffies.h', 'return (m + (MSEC_PER_SEC / HZ) - 1) / (MSEC_PER_SEC / HZ);'] })
 .p('下圖是同一顆 CPU 的時間。看被打斷的 task A 什麼時候才能再跑：')
 .fig({ type: 'timeline', id: 'bg',
   title: '預算內卡著 A，用完以後 A 和 ksoftirqd 輪流',

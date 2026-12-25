@@ -2,7 +2,7 @@
 /*
  * Ch8 實驗：在 QEMU virt（GICv3）上拿一條沒人用的 SPI，用軟體把它設成
  * pending，走完整的中斷路徑，再看每一段程式在什麼脈絡執行。
- * test=hard|thread|softirq|bh|wq|bhwq|atomic
+ * test=hard|thread|softirq|slow|bh|wq|bhwq|atomic
  */
 #include <linux/module.h>
 #include <linux/of.h>
@@ -211,6 +211,51 @@ static int test_softirq(void)
 	return 0;
 }
 
+/* ---- softirq，每輪忙算約 1 ms：看 2 ms 的時間上限怎麼生效 ---- */
+#define ROUNDS	20
+static s64 run_us[NRUNS];
+static unsigned long run_j[NRUNS];
+static ktime_t slow_t0;
+
+static void slow_fn(struct tasklet_struct *t)
+{
+	if (!runs)
+		slow_t0 = ktime_get();
+	run_us[runs] = ktime_us_delta(ktime_get(), slow_t0);
+	run_j[runs] = jiffies;
+	strscpy(run_comm[runs], current->comm);
+	udelay(1000);
+	if (++runs < NRUNS)
+		tasklet_schedule(t);
+	else
+		complete(&tl_done);
+}
+
+static int test_slow(void)
+{
+	int i, r, ret = request_irq(virq, kick_fn, 0, "ch08", &cookie);
+
+	if (ret)
+		return ret;
+	tasklet_setup(&tl, slow_fn);
+	irq_set_affinity(virq, cpumask_of(1));
+	for (r = 1; r <= ROUNDS; r++) {
+		runs = 0;
+		reinit_completion(&tl_done);
+		trigger();
+		wait_for_completion_timeout(&tl_done, 5 * HZ);
+		for (i = 1; i < runs && !strcmp(run_comm[i], run_comm[0]); i++)
+			;
+		pr_info("ch08 slow #%2d: %d runs in %s, then %s at +%lld us, jiffies +%lu\n", r, i,
+			run_comm[0], i < runs ? run_comm[i] : "-", i < runs ? run_us[i] : -1,
+			i < runs ? run_j[i] - run_j[0] : 0);
+		msleep(20 + r);		/* 錯開和 tick 的相對位置 */
+	}
+	free_irq(virq, &cookie);
+	tasklet_kill(&tl);
+	return 0;
+}
+
 /* ---- local_bh_disable ---- */
 static int test_bh(void)
 {
@@ -372,6 +417,8 @@ static int __init lab_init(void)
 		return test_thread();
 	if (!strcmp(test, "softirq"))
 		return test_softirq();
+	if (!strcmp(test, "slow"))
+		return test_slow();
 	if (!strcmp(test, "bh"))
 		return test_bh();
 	if (!strcmp(test, "wq"))

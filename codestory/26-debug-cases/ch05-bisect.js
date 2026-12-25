@@ -126,6 +126,6 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
 .conclude('<b>保留 <code>git bisect log</code></b>，它是可以編輯、可以重放的紀錄。',
   { proof: '刪掉最後兩行後 <code>replay</code>，git 停在 <code>7f3303c</code>，剩 1 步。', cite: ['Documentation/admin-guide/bug-bisect.rst', 'git bisect log > ~/bisection-log'] })
 
-.verify('<p>整組指令與輸出存在 <code>apps/ch26-bisect/output-bisect.txt</code>；只剩 skip 的例子和 <code>replay</code> 在 <code>output-fix.txt</code>，<code>exit 255</code> 在 <code>output-abort.txt</code>。前兩份是判定樣式還沒有 <code>Kernel panic</code> 時跑的；每個跑起來的版本都印了 <code>done</code>，加上它之後判定應該一樣，還沒重跑確認。在 VM 裡重跑：</p><pre>sh apps/ch26-bisect/make-repo.sh\ncd ~/ch26-bisect/ringlog\ngit bisect start main v1.0\ngit bisect run /Users/&lt;你&gt;/…/apps/ch26-bisect/test.sh\ngit bisect reset</pre><p>結尾是 <code>7f3303c4734b… is the first bad commit</code>。本機一輪不到一分鐘。對照目標：腳本分得清四種情況，答案是那一個改變行為的 commit。</p>')
+.verify('<p>整組指令與輸出存在 <code>apps/ch26-bisect/output-bisect.txt</code>；只剩 skip 的例子和 <code>replay</code> 在 <code>output-fix.txt</code>，<code>exit 255</code> 在 <code>output-abort.txt</code>。前兩份是判定樣式還沒有 <code>Kernel panic</code> 時跑的；加上它之後重跑過，每一步判定和結果都相同。另外用一個故意 panic 的測試腳本確認過，紀錄沒有 <code>done</code>，仍回 1。在 VM 裡重跑：</p><pre>sh apps/ch26-bisect/make-repo.sh\ncd ~/ch26-bisect/ringlog\ngit bisect start main v1.0\ngit bisect run /Users/&lt;你&gt;/…/apps/ch26-bisect/test.sh\ngit bisect reset</pre><p>結尾是 <code>7f3303c4734b… is the first bad commit</code>。本機一輪不到一分鐘。對照目標：腳本分得清四種情況，答案是那一個改變行為的 commit。</p>')
 .next('找到 commit、也知道原因了。最後一步是交出修正，讓沒參與調查的人能相信它。')
 .emit();
