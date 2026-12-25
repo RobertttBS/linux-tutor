@@ -458,7 +458,7 @@
   - `kernel/Kconfig.hz`
 - CW 候選：timer wheel 上數個不同延遲的 timer 落到哪一層哪個 bucket、時間前進時如何到期（detail 頁）
 
-### Ch17 追蹤與除錯 — `B1`
+### Ch17 追蹤與除錯 — `B1`、`B2`、`B3`（B1、B2 沒開 CONFIG_KPROBES；KASAN、lockdep 用 B2）
 - 問題：核心出錯或變慢時不能像使用者程式那樣停下來看，要靠什麼取得證據？
 - 內容：
   - printk、WARN、BUG 與 oops 解讀：暫存器、call trace、taint、decode 到原始碼行
