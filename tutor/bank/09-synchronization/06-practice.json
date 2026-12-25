@@ -1,0 +1,538 @@
+{
+  "page": "codestory/09-synchronization/06-practice.html",
+  "title": "今天寫程式怎麼選鎖",
+  "vocab": [
+    "Linux",
+    "kernel",
+    "guard",
+    "scoped_guard",
+    "cleanup",
+    "DEFINE_GUARD",
+    "goto",
+    "mutex",
+    "spinlock_t",
+    "raw_spinlock_t",
+    "spin_lock_irqsave",
+    "spin_lock_bh",
+    "local_lock_t",
+    "atomic_t",
+    "refcount_t",
+    "process context",
+    "softirq",
+    "hardirq",
+    "might_sleep",
+    "preempt_count",
+    "PREEMPT_RT",
+    "rt_mutex",
+    "migrate_disable",
+    "per-CPU",
+    "lockdep",
+    "wait type",
+    "PROVE_RAW_LOCK_NESTING",
+    "Invalid wait context",
+    "__guarded_by",
+    "__must_hold",
+    "lockdep_assert_held",
+    "Clang",
+    "GCC"
+  ],
+  "sections": [
+    {
+      "n": 1,
+      "title": "讓每條返回路徑都自動解鎖",
+      "probe": {
+        "id": "s1-probe",
+        "q": "在標準的 C 語言裡，一個普通的區域變數離開它的大括號時，會發生什麼事？",
+        "options": [
+          {
+            "text": "變數不能再用，但不執行任何清理",
+            "level": "solid",
+            "reply": "對，所以 kernel 要另外請編譯器幫忙。往下讀時留意：編譯器在什麼時機多做一件事？"
+          },
+          {
+            "text": "自動呼叫這個型別的清理函式",
+            "level": "misconception",
+            "reply": "C++ 的解構子才會這樣，標準的 C 沒有。往下讀時留意：kernel 用什麼方法補上這件事？"
+          },
+          {
+            "text": "變數不能再用，內容也會清成 0",
+            "level": "partial",
+            "reply": "不能再用這點對，但沒有人會去清成 0。往下看 kernel 怎麼讓編譯器在這時多做一件事。"
+          },
+          {
+            "text": "不確定",
+            "level": "unsure",
+            "reply": "先想你寫過的 C 函式：`return` 之後，有沒有哪段程式會自己跑起來幫區域變數收尾？"
+          }
+        ],
+        "evidence": [
+          "kernel 用編譯器的 cleanup 屬性：變數離開作用域時自動呼叫指定函式。"
+        ]
+      },
+      "confirm": [
+        {
+          "id": "s1-c1",
+          "q": "函式開頭寫了 `guard(mutex)(&lock)`。有人後來在中間加了一段檢查，失敗時直接 `return -EINVAL`，沒有寫解鎖。走到這個 `return` 時會怎樣？",
+          "options": [
+            {
+              "text": "鎖會一直被拿著，要先 `goto` 到解鎖處",
+              "misconception": "以為 guard 只幫忙加鎖",
+              "why": "這是手動加鎖才有的問題。用 `guard()` 時不需要自己寫解鎖。"
+            },
+            {
+              "text": "編譯失敗，提示這條路徑沒有解鎖",
+              "misconception": "以為 guard 是一種漏解鎖的檢查工具",
+              "why": "`guard()` 不會要求你補上解鎖。解鎖的呼叫由編譯器自動安插。"
+            },
+            {
+              "text": "鎖會自動解開，因為離開了作用域",
+              "correct": true,
+              "why": "`guard()` 宣告了一個匿名變數。從哪個 `return` 出去都會離開它的作用域，編譯器就呼叫解鎖。"
+            },
+            {
+              "text": "鎖留到 lockdep 發現後才被解開",
+              "misconception": "以為 lockdep 會幫忙清理沒放的鎖",
+              "why": "lockdep 只檢查和回報，不會替你解鎖。解鎖也不需要等到之後。"
+            }
+          ],
+          "evidence": [
+            "guard(x)(arg) 宣告一個匿名變數：建構時加鎖，離開作用域時解鎖。"
+          ]
+        },
+        {
+          "id": "s1-c2",
+          "q": "函式裡有一對內層大括號，`guard(mutex)(&lock)` 寫在這對大括號裡面。大括號結束後，函式還有二十行程式才 `return`。鎖在什麼時候解開？",
+          "options": [
+            {
+              "text": "執行到內層大括號結束的地方",
+              "correct": true,
+              "why": "匿名變數屬於內層的作用域。離開那對大括號就解鎖，後面二十行已經沒有鎖保護。"
+            },
+            {
+              "text": "執行到函式的 `return` 時",
+              "misconception": "以為 guard 固定保護到函式結束",
+              "why": "寫在函式最外層時才會是這樣。這裡的變數屬於內層。"
+            },
+            {
+              "text": "最後一次用到受保護的資料之後",
+              "misconception": "以為編譯器會自動找出臨界區的範圍",
+              "why": "編譯器不知道這把鎖保護哪些資料，不會依使用情況決定。"
+            },
+            {
+              "text": "`guard()` 那一行執行完就解開",
+              "misconception": "以為 guard 只在宣告那一行有效",
+              "why": "這樣就沒有保護到任何程式。變數在作用域結束前都還在。"
+            }
+          ],
+          "evidence": [
+            "guard(x)(arg) 宣告一個匿名變數：建構時加鎖，離開作用域時解鎖。",
+            "只想鎖一小段時用 scoped_guard()，鎖的範圍就是那對大括號"
+          ]
+        }
+      ],
+      "reteach": "想像會自動關燈的房間：進門時燈打開，你從哪一扇門出去，燈都會關掉。你不必記得按開關，新增一扇門也不用另外交代。比喻到這裡為止：這是編譯器在編譯時安插的呼叫，不是執行時有人在偵測。想一想，程式裡的「房間」指的是什麼？",
+      "deeper": {
+        "q": "同一個函式裡宣告了兩個 guard，解鎖的順序是什麼？",
+        "a": "和宣告的順序相反，後宣告的先解開。所以把 `__free()` 的指標和 `guard()` 混用時，要小心宣告順序，否則可能在沒有鎖的情況下釋放。"
+      }
+    },
+    {
+      "n": 2,
+      "title": "依執行脈絡挑鎖",
+      "probe": {
+        "id": "s2-probe",
+        "q": "一份資料只有 process context 會碰。臨界區裡要配置記憶體，過程中可能會睡。你會選哪一種鎖？",
+        "options": [
+          {
+            "text": "spinlock，忙等的速度比較快",
+            "level": "misconception",
+            "reply": "短的臨界區確實適合。往下讀時想一下：拿著它的時候可以睡嗎？"
+          },
+          {
+            "text": "atomic 變數，這樣就不用鎖",
+            "level": "partial",
+            "reply": "只改一個整數時很適合。這裡的臨界區要做好幾件事。往下看表格最後幾列。"
+          },
+          {
+            "text": "mutex，因為臨界區可能會睡",
+            "level": "solid",
+            "reply": "對，先看會不會睡。往下讀時留意：換成中斷也會碰這份資料時，還要多考慮什麼？"
+          },
+          {
+            "text": "不確定",
+            "level": "unsure",
+            "reply": "先問兩個問題：誰會碰這份資料？拿著鎖的期間會不會睡？再到表格裡找對應的那一列。"
+          }
+        ],
+        "evidence": [
+          "只有 process context，臨界區可能睡（配置記憶體、I/O） | mutex | 可以睡；有 owner、可忙等"
+        ]
+      },
+      "confirm": [
+        {
+          "id": "s2-c1",
+          "q": "多核機器上，一份資料由 process context 和硬中斷 handler 共用，臨界區很短，也不會睡。process context 這一邊該怎麼拿鎖？",
+          "options": [
+            {
+              "text": "`mutex_lock()`",
+              "misconception": "以為中斷 handler 也能用會睡的鎖",
+              "why": "硬中斷裡不能睡，所以 handler 沒辦法拿 mutex。兩邊要用同一把鎖才有保護。"
+            },
+            {
+              "text": "`spin_lock()`",
+              "misconception": "以為有忙等鎖就足以應付中斷",
+              "why": "中斷還開著。handler 可能打斷正拿著鎖的 task，然後在同一顆 CPU 上一直等。"
+            },
+            {
+              "text": "只呼叫 `local_irq_save()`，不拿鎖",
+              "misconception": "以為關中斷就等於全系統互斥",
+              "why": "這只擋得住自己這顆 CPU。別顆 CPU 上的 handler 還是會同時碰到資料。"
+            },
+            {
+              "text": "`spin_lock_irqsave()`",
+              "correct": true,
+              "why": "關掉本地中斷，handler 就打斷不了持鎖的 task。鎖本身再擋住別顆 CPU。"
+            }
+          ],
+          "evidence": [
+            "中斷 handler 也會碰 | spin_lock_irqsave() | 否則本地中斷打斷持鎖者"
+          ]
+        },
+        {
+          "id": "s2-c2",
+          "q": "多核機器上，一份資料由 process context 和 softirq 共用，硬中斷不碰它，臨界區很短。process context 這一邊用哪一種拿法，剛好足夠又不多擋別的東西？",
+          "options": [
+            {
+              "text": "`spin_lock_bh()`",
+              "correct": true,
+              "why": "它拿鎖，並擋住本地的 softirq。硬中斷不碰這份資料，所以不用關。"
+            },
+            {
+              "text": "`spin_lock_irqsave()`",
+              "misconception": "以為只要和中斷有關就得關掉硬中斷",
+              "why": "這樣也正確，但連不相干的硬中斷都關掉了，超過需要的範圍。"
+            },
+            {
+              "text": "`spin_lock()`",
+              "misconception": "以為 softirq 不會打斷 process context",
+              "why": "softirq 可能在同一顆 CPU 上打斷持鎖的 task，然後等一把放不掉的鎖。"
+            },
+            {
+              "text": "`mutex_lock()`",
+              "misconception": "以為 softirq 可以用會睡的鎖",
+              "why": "softirq 裡不能睡，所以它拿不了 mutex。兩邊沒辦法共用這把鎖。"
+            }
+          ],
+          "evidence": [
+            "softirq 也會碰 | spin_lock_bh() | 擋 softirq 就夠"
+          ]
+        }
+      ],
+      "reteach": "選鎖像在選門鎖，先列出誰有可能進來，再列出你在裡面會待多久、會不會睡著。來的人如果能直接打斷你，你就得先把那條路擋住，再鎖門。只擋會來的人就好，擋太多會影響別人。比喻到這裡為止：擋中斷只對自己這顆 CPU 有效，別顆 CPU 要靠鎖本身。",
+      "deeper": {
+        "q": "拿著 spinlock 時去拿一把沒人搶的 mutex，這次沒有真的睡，為什麼還是 bug？",
+        "a": "只要有人搶，它就會在拿著 spinlock 時排程。`might_sleep()` 檢查的是「這裡能不能睡」，所以不必等到真的睡才抓得到。"
+      }
+    },
+    {
+      "n": 3,
+      "title": "讓同一份原始碼在即時 kernel 上也成立",
+      "probe": {
+        "id": "s3-probe",
+        "q": "一般的可搶佔 kernel，沒開 PREEMPT_RT。低優先權 task 拿著 `spinlock_t`，中斷開著。高優先權 task 在同一顆 CPU 上醒來。它什麼時候能執行？",
+        "options": [
+          {
+            "text": "馬上執行，優先權高的先跑",
+            "level": "misconception",
+            "reply": "平常可搶佔的 kernel 是這樣。往下讀時想一下：拿著 spinlock 的期間，搶佔是開還是關？"
+          },
+          {
+            "text": "等低優先權的 task 放鎖之後",
+            "level": "solid",
+            "reply": "對，這段等待就是延遲的來源。往下看圖時比較：PREEMPT_RT 那一組，哪裡不一樣？"
+          },
+          {
+            "text": "等低優先權的 task 執行結束",
+            "level": "partial",
+            "reply": "要等是對的，但不必等那麼久。往下看圖，找出它開始執行的那個時間點。"
+          },
+          {
+            "text": "不確定",
+            "level": "unsure",
+            "reply": "先想：拿著 spinlock 時如果可以換人，換上來的人又要拿同一把鎖，會發生什麼事？"
+          }
+        ],
+        "evidence": [
+          "一般 kernel 拿著 spinlock 就不能換人，所以高優先權的 task 要等到放鎖。"
+        ]
+      },
+      "confirm": [
+        {
+          "id": "s3-c1",
+          "q": "換成 PREEMPT_RT。低優先權 task 拿著 `spinlock_t`，高優先權的即時 task 在同一顆 CPU 醒來，而且不需要這把鎖。沒有額外關搶佔或中斷。會怎樣？",
+          "options": [
+            {
+              "text": "低優先權 task 被迫先放鎖，再讓出 CPU",
+              "misconception": "以為被換下時會自動放鎖",
+              "why": "鎖不會被強制放開，臨界區才做到一半。它停下來時鎖還在手上。"
+            },
+            {
+              "text": "高優先權 task 立刻跑，鎖仍在對方手上",
+              "correct": true,
+              "why": "RT 的 `spinlock_t` 是 rt_mutex，持鎖時可以被搶佔。低優先權 task 之後再回來做完並放鎖。"
+            },
+            {
+              "text": "高優先權 task 要忙等到對方放鎖",
+              "misconception": "以為 RT 上 spinlock 仍會擋住排程",
+              "why": "它不需要這把鎖，沒有理由等。回頭看「spin_lock() 的性質」那張表，比較兩種 kernel 的「持鎖時」。"
+            },
+            {
+              "text": "低優先權 task 搬到別顆 CPU 繼續做",
+              "misconception": "以為 RT 會把持鎖的 task 移到別顆 CPU",
+              "why": "持鎖期間有 `migrate_disable()`，它要留在原本的 CPU 上。"
+            }
+          ],
+          "evidence": [
+            "RT 上可以馬上執行，持鎖的 task 拿著鎖停下。",
+            "持鎖時 | 不可搶佔 | 可搶佔、不可遷移、可能睡"
+          ]
+        },
+        {
+          "id": "s3-c2",
+          "q": "甲、乙兩個 task 都會改同一顆 CPU 的 per-CPU 計數。甲改之前拿 `spinlock_t`，心想「這樣乙就跑不進來」。乙沒拿鎖就直接改。改用 PREEMPT_RT 後，這個想法還成立嗎？",
+          "options": [
+            {
+              "text": "成立，甲持鎖時不會換到別顆 CPU",
+              "misconception": "把不可遷移當成不可搶佔",
+              "why": "不會換 CPU 是對的，但乙也在這顆 CPU 上。問題是甲會不會中途被換下。"
+            },
+            {
+              "text": "成立，RT 的 spinlock 一樣會關搶佔",
+              "misconception": "以為 spinlock_t 在兩種組態的性質都一樣",
+              "why": "RT 版的加鎖裡沒有 `preempt_disable()`。會關搶佔的是一般 kernel 的版本。"
+            },
+            {
+              "text": "不成立，因為 RT 上 per-CPU 指標會失效",
+              "misconception": "以為 RT 上持鎖的 task 會換 CPU",
+              "why": "`migrate_disable()` 讓甲留在同一顆 CPU，所以指標仍然有效。"
+            },
+            {
+              "text": "不成立，甲改到一半時乙可能插進來",
+              "correct": true,
+              "why": "RT 上持鎖仍可被搶佔。乙沒拿鎖，所以沒有東西擋它。應該讓乙也拿同一把鎖。"
+            }
+          ],
+          "evidence": [
+            "沒有 preempt_disable()。",
+            "不要依賴「拿了 spinlock 就關了搶佔或中斷」。"
+          ]
+        }
+      ],
+      "reteach": "想像一間只有一張工作桌的工坊。舊規矩是：有人拿著工具箱的鑰匙時，桌子不准換人。新規矩是：急件來了可以先用桌子，原本的人把鑰匙放在口袋裡等，等一下再回來做。鑰匙仍只有一把。以後看到有人拿著鑰匙，要另外問一句：桌子現在是誰在用？比喻到這裡為止：急件也要那把鑰匙時，它得等，並讓拿鑰匙的人先趕工。",
+      "deeper": {
+        "q": "PREEMPT_RT 上，如果高優先權的 task 也需要那把 `spinlock_t`，會發生什麼事？",
+        "a": "它會睡著等，並把優先權借給持鎖的 task，讓持鎖的人早點跑完放鎖。這叫優先權繼承。"
+      }
+    },
+    {
+      "n": 4,
+      "title": "在一般機器上抓出只有即時 kernel 才會壞的寫法",
+      "probe": {
+        "id": "s4-probe",
+        "q": "有一種鎖的用法在一般 kernel 上正常，到 PREEMPT_RT 上才會壞。如果沒有任何特別的檢查工具，通常什麼時候才會發現？",
+        "options": [
+          {
+            "text": "RT 的使用者真的遇到問題時",
+            "level": "solid",
+            "reply": "對，開發者自己的機器看不出來。往下讀時留意：工具給每種鎖標了什麼，才能提早比較？"
+          },
+          {
+            "text": "編譯時，型別不合就會報錯",
+            "level": "misconception",
+            "reply": "兩種 kernel 用的是同一份原始碼，鎖的名字也一樣，編譯會過。往下看「問題」那段。"
+          },
+          {
+            "text": "壓力測試跑得夠久就會發現",
+            "level": "partial",
+            "reply": "在 RT kernel 上跑也許會。但多數開發者測的不是 RT。往下看有沒有不必換 kernel 的方法。"
+          },
+          {
+            "text": "不確定",
+            "level": "unsure",
+            "reply": "先想：開發者的測試機沒有開 RT，這種用法在那台機器上會不會出錯？那誰會先碰到？"
+          }
+        ],
+        "evidence": [
+          "大多數開發者的測試 kernel 沒開 RT。違規要等到 RT 使用者那邊才爆。"
+        ]
+      },
+      "confirm": [
+        {
+          "id": "s4-c1",
+          "q": "沒開 PREEMPT_RT，但 PROVE_RAW_LOCK_NESTING 有開。拿著 `raw_spinlock_t`，再拿一把沒人搶的 `spinlock_t`。lockdep 會怎樣？",
+          "options": [
+            {
+              "text": "回報，要拿的鎖等級高過目前上限",
+              "correct": true,
+              "why": "手上的 raw 是 2 級，把上限壓到 2。`spinlock_t` 是 3 級，所以回報，不管這台機器有沒有開 RT。"
+            },
+            {
+              "text": "不回報，這台機器上兩把鎖都是忙等",
+              "misconception": "以為 lockdep 只檢查目前這個組態的行為",
+              "why": "這台機器確實不會壞。但開了這個設定後，比較的是它們在 RT 上的等級。"
+            },
+            {
+              "text": "不回報，因為鎖沒人搶，不會等待",
+              "misconception": "以為要真的發生等待才會回報",
+              "why": "檢查在拿鎖時就比較等級，和有沒有人搶無關。"
+            },
+            {
+              "text": "回報，因為這顆 CPU 馬上就要死結",
+              "misconception": "把這類回報當成死結已經發生",
+              "why": "在這台機器上它不會卡住。回報的是用法違規，不是正在發生的死結。"
+            }
+          ],
+          "evidence": [
+            "新鎖的等級不能高於目前脈絡允許的最大值。",
+            "3 大於 2，所以回報。"
+          ]
+        },
+        {
+          "id": "s4-c2",
+          "q": "同樣的設定，在 process context 依序拿鎖，前面的都還沒放，也沒用 trylock。mutex 是 4 級，`spinlock_t` 是 3 級，`raw_spinlock_t` 是 2 級。哪一種順序不會被回報？",
+          "options": [
+            {
+              "text": "先 `spinlock_t`，再 mutex，再 `raw_spinlock_t`",
+              "misconception": "以為只要最後拿的是 raw 就可以",
+              "why": "第二步就錯了：手上是 3 級，不能再拿 4 級。"
+            },
+            {
+              "text": "先 mutex，再 `raw_spinlock_t`，再 `spinlock_t`",
+              "misconception": "以為上限只看最外層的那把鎖",
+              "why": "第三步錯了：拿到 raw 之後上限降到 2，不能再拿 3 級。"
+            },
+            {
+              "text": "先 mutex，再 `spinlock_t`，再 `raw_spinlock_t`",
+              "correct": true,
+              "why": "每一步拿的都比手上的小：4、3、2，所以都在上限之內。"
+            },
+            {
+              "text": "先 `raw_spinlock_t`，再 `spinlock_t`，再 mutex",
+              "misconception": "把允許的巢狀方向弄反",
+              "why": "第二步就錯了，方向正好相反。手上的等級越小，能再拿的越少。"
+            }
+          ],
+          "evidence": [
+            "所以手上的鎖是幾級，就只能再拿同級或更小的。",
+            "curr_inner = min(curr_inner, prev_inner);"
+          ]
+        }
+      ],
+      "reteach": "想像一組由大到小的盒子，大盒子裡可以再放小盒子。一旦打開的是小盒子，就放不進比它大的了。lockdep 給每種鎖標上尺寸，每次要放新盒子就比一次。它不必等盒子撐破才說話。比喻到這裡為止：同樣尺寸在這項檢查裡也是允許的，這點和真的盒子不同。",
+      "deeper": {
+        "q": "在硬中斷裡沒有拿任何鎖，為什麼直接拿 `spinlock_t` 也會被回報？",
+        "a": "硬中斷脈絡本身的上限就是 2，`spinlock_t` 是 3。所以不必先拿著別的鎖，也會超過上限。"
+      }
+    },
+    {
+      "n": 5,
+      "title": "把「哪把鎖保護什麼」寫成可以檢查的宣告",
+      "probe": {
+        "id": "s5-probe",
+        "q": "某個欄位規定要拿著甲鎖才能改。有條路徑忘了拿鎖，直接改了欄位。程式沒有任何額外標註。lockdep 會自動發現嗎？",
+        "options": [
+          {
+            "text": "會，它知道每份資料歸哪把鎖管",
+            "level": "misconception",
+            "reply": "它記的是拿鎖的順序和情境。往下讀時想一下：「哪把鎖保護哪個欄位」是誰告訴它的？"
+          },
+          {
+            "text": "會，但要兩條路徑同時跑才行",
+            "level": "partial",
+            "reply": "你想到資料競爭要同時發生，這點合理。但 lockdep 看的不是資料。往下看它缺少什麼資訊。"
+          },
+          {
+            "text": "不會，這條路徑根本沒有拿鎖",
+            "level": "solid",
+            "reply": "對，沒有拿鎖就沒有東西可以記。往下讀時留意：標註之後，是誰在什麼時候檢查？"
+          },
+          {
+            "text": "不確定",
+            "level": "unsure",
+            "reply": "回想上一回：lockdep 在什麼動作發生時才會記錄？這條路徑有做那個動作嗎？"
+          }
+        ],
+        "evidence": [
+          "lockdep 只看得到「拿鎖的順序」，不知道哪份資料該在哪把鎖下。"
+        ]
+      },
+      "confirm": [
+        {
+          "id": "s5-c1",
+          "q": "函式標了 `__must_hold`，裡面也有 `lockdep_assert_held`。某條路徑沒拿鎖就呼叫它，但測試沒走到。用已開啟檢查的 Clang 編譯，並跑 lockdep kernel。誰會發現？",
+          "options": [
+            {
+              "text": "只有 lockdep，它看得到執行時的鎖",
+              "misconception": "以為 lockdep 會檢查沒執行到的路徑",
+              "why": "lockdep 要執行到那一行才會檢查。這條路徑沒有跑過，所以它不會說話。"
+            },
+            {
+              "text": "兩個都會，因為兩種標註都寫了",
+              "misconception": "以為標註寫了就會在各種時機檢查",
+              "why": "兩種標註檢查的時機不同。其中一種要跑到才有用。"
+            },
+            {
+              "text": "兩個都不會，因為沒有走到那條路徑",
+              "misconception": "以為所有檢查都要靠執行測試",
+              "why": "有一種檢查不需要執行程式，只看原始碼就能判斷。"
+            },
+            {
+              "text": "只有 Clang，它在編譯時查每個呼叫點",
+              "correct": true,
+              "why": "編譯器看得到所有呼叫點，不需要真的執行。這正是編譯期檢查補上的部分。"
+            }
+          ],
+          "evidence": [
+            "__must_hold(&lock) 在函式 | Clang（23 以上） | 編譯時，每個呼叫點",
+            "lockdep_assert_held(&lock) | lockdep | 執行到那一行時"
+          ]
+        },
+        {
+          "id": "s5-c2",
+          "q": "同一個函式，兩種標註都在。這次用 GCC 編譯，在 lockdep kernel 上測試，`debug_locks` 是 1。測試真的走到那條沒拿鎖的路徑。誰會發現？",
+          "options": [
+            {
+              "text": "GCC 在編譯時就會提出警告",
+              "misconception": "以為每種編譯器都支援這項檢查",
+              "why": "GCC 下這些標註展開成空的，所以編譯時沒有檢查。"
+            },
+            {
+              "text": "lockdep 在執行到那一行時告警",
+              "correct": true,
+              "why": "`lockdep_assert_held()` 是執行時的檢查。這次有走到，而且 lockdep 正開著，所以抓得到。"
+            },
+            {
+              "text": "兩個都會，一個在編譯時，一個在執行時",
+              "misconception": "以為編譯期檢查和編譯器種類無關",
+              "why": "編譯時的那一半需要支援這項檢查的 Clang，並且有開啟設定。這次用的不是。"
+            },
+            {
+              "text": "兩個都不會，要等資料真的壞掉",
+              "misconception": "以為要真的發生資料競爭才查得出來",
+              "why": "執行時的檢查只看呼叫時有沒有拿著鎖，不需要等到資料出錯。"
+            }
+          ],
+          "evidence": [
+            "GCC 下這些標註展開成空的，不影響產生的程式。",
+            "lockdep_assert_held(&lock) | lockdep | 執行到那一行時"
+          ]
+        }
+      ],
+      "reteach": "想像工廠規定進某個區域要戴安全帽。一種檢查是審圖：開工前看每條動線有沒有經過領帽處，沒人走過的路線也看得到。另一種是門口的警衛，有人真的走過來才檢查。兩種各有看得到的地方，所以會一起用。比喻到這裡為止：審圖的人要先有規定可看，也就是你寫在宣告上的標註。",
+      "deeper": {
+        "q": "`struct mutex` 的 `first_waiter` 欄位標了 `__guarded_by(&wait_lock)`，這句話告訴讀程式的人什麼？",
+        "a": "讀寫這個欄位時，要拿著 `wait_lock`。它把原本只寫在註解裡的規則放進宣告，讓編譯器也能檢查。"
+      }
+    }
+  ]
+}

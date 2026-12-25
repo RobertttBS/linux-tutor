@@ -1,0 +1,531 @@
+{
+  "page": "codestory/09-synchronization/03-qspinlock.html",
+  "title": "4 個位元組的排隊鎖",
+  "vocab": [
+    "Linux",
+    "kernel",
+    "spinlock",
+    "qspinlock",
+    "MCS",
+    "cache line",
+    "test-and-set",
+    "locked",
+    "pending",
+    "tail",
+    "per-CPU",
+    "cmpxchg",
+    "cmpxchg_acquire",
+    "xchg_tail",
+    "smp_wmb",
+    "smp_store_release",
+    "smp_cond_load_acquire",
+    "slowpath",
+    "trylock",
+    "fetch_or",
+    "release",
+    "acquire",
+    "softirq",
+    "hardirq",
+    "NMI",
+    "隊首",
+    "隊尾",
+    "鎖字"
+  ],
+  "sections": [
+    {
+      "n": 1,
+      "title": "讓等待者不要一起敲同一條 cache line",
+      "probe": {
+        "id": "s1-probe",
+        "q": "四顆 CPU 先後開始搶同一把課本的 test-and-set 鎖，都還在等。持有者放鎖之後，下一個拿到鎖的是誰？",
+        "options": [
+          {
+            "text": "不一定，看當下誰剛好搶到",
+            "level": "solid",
+            "reply": "對，鎖裡沒有記下先後。往下讀時留意：要讓人排隊，得記下哪些事，而且只有 4 個位元組可用。"
+          },
+          {
+            "text": "最早開始等的那一顆",
+            "level": "misconception",
+            "reply": "這種鎖只有一個值，沒有記下誰先來。往下讀時想一下：要照先後順序，鎖裡得多記什麼？"
+          },
+          {
+            "text": "每次都是離持有者最近的那一顆",
+            "level": "partial",
+            "reply": "位置可能影響誰比較容易搶到，但沒有規定每次都是它。往下看「問題」那段怎麼說。"
+          },
+          {
+            "text": "不確定",
+            "level": "unsure",
+            "reply": "先想 test-and-set 鎖存了什麼：只有「有人」和「沒人」。從這個值看得出誰先來嗎？"
+          }
+        ],
+        "evidence": [
+          "誰搶到全憑運氣。"
+        ]
+      },
+      "confirm": [
+        {
+          "id": "s1-c1",
+          "q": "鎖字的 tail 是 0x0009，二進位是 10 01。照這一節的版面（CPU 數小於 16K），隊尾是哪一個節點？節點編號從 0 數起。",
+          "options": [
+            {
+              "text": "CPU1 的第 1 個節點",
+              "correct": true,
+              "why": "低 2 bit 是 01，所以是第 1 個節點。其餘是 2，減 1 得到 CPU1。"
+            },
+            {
+              "text": "CPU2 的第 1 個節點",
+              "misconception": "以為 tail 直接存 CPU 編號，忘了減 1",
+              "why": "高位部分是 2，但它存的是 CPU 編號加 1，還要再減 1。"
+            },
+            {
+              "text": "CPU0 的第 2 個節點",
+              "misconception": "把節點編號和 CPU 編號的位置弄反",
+              "why": "低 2 bit 才是「第幾個節點」，高位部分才是 CPU 編號加 1。"
+            },
+            {
+              "text": "CPU9 的第 0 個節點",
+              "misconception": "把整個 tail 當成 CPU 編號",
+              "why": "tail 不是單一的 CPU 編號，要先拆出低 2 bit。"
+            }
+          ],
+          "evidence": [
+            "低 2 bit 是「第幾個節點」，其餘 14 bit 是 CPU 編號加 1（0 要留給「沒有佇列」）。",
+            "0xc 的二進位是 11 00：前面是 3，最後 2 bit 是 0。"
+          ]
+        },
+        {
+          "id": "s1-c2",
+          "q": "CPU6 用它的第 2 個節點排進隊伍，成為新的隊尾。節點編號從 0 數起。照這一節的版面（CPU 數小於 16K），tail 會是多少？",
+          "options": [
+            {
+              "text": "0x001a",
+              "misconception": "以為 tail 直接存 CPU 編號，忘了加 1",
+              "why": "這是 6 乘 4 再加 2。CPU 編號要先加 1，0 才能留給「沒有佇列」。"
+            },
+            {
+              "text": "0x001c",
+              "misconception": "以為 tail 只要記 CPU，不用記第幾個節點",
+              "why": "這是 7 乘 4，少了節點編號 2。這樣會指到 CPU6 的第 0 個節點。"
+            },
+            {
+              "text": "0x0027",
+              "misconception": "把節點編號和 CPU 編號的位置弄反",
+              "why": "這是把 2 放在高位、7 放在低 4 bit。節點編號應該放在最低的 2 bit。"
+            },
+            {
+              "text": "0x001e",
+              "correct": true,
+              "why": "CPU 編號加 1 是 7，左移 2 bit 得到 28，再加節點編號 2，等於 30，也就是 0x1e。"
+            }
+          ],
+          "evidence": [
+            "低 2 bit 是「第幾個節點」，其餘 14 bit 是 CPU 編號加 1（0 要留給「沒有佇列」）。"
+          ]
+        }
+      ],
+      "reteach": "想像一棟大樓，每一戶門口都有 4 個固定的信箱格。要指出某一格，不必寫完整地址，寫「第幾戶、第幾格」就夠了。tail 就是這種短編號：一段記是哪顆 CPU，一段記第幾格。比喻到這裡為止：真正的 CPU 那一段會多加 1，因為全部是 0 要用來表示沒有人排隊。",
+      "deeper": {
+        "q": "`pending` 只需要 1 bit，為什麼給它整個位元組？",
+        "a": "這樣可以用普通的 byte 寫入清掉它，不必用原子的讀、改、寫。CPU 數到 16K 以上時，tail 需要更多空間，pending 才縮成 1 bit。"
+      }
+    },
+    {
+      "n": 2,
+      "title": "讓沒人搶時只花一次原子操作",
+      "probe": {
+        "id": "s2-probe",
+        "q": "有人這樣拿鎖：先讀鎖字，看到是 0，再用普通的寫入把它改成 1。多核機器上這樣可以嗎？",
+        "options": [
+          {
+            "text": "可以，讀到 0 就代表鎖是空的",
+            "level": "misconception",
+            "reply": "讀到的那一刻確實是空的。往下讀時想一下：從讀到寫之間，另一顆 CPU 會不會也讀到 0？"
+          },
+          {
+            "text": "可以，只要加上 `READ_ONCE` 就好",
+            "level": "partial",
+            "reply": "`READ_ONCE` 能管編譯器，但管不到兩步之間的空隙。往下看快路徑用了哪一種操作。"
+          },
+          {
+            "text": "不行，兩顆 CPU 可能都看到 0",
+            "level": "solid",
+            "reply": "對，檢查和改寫要一次做完。往下讀時換看解鎖：它也需要這種操作嗎？"
+          },
+          {
+            "text": "不確定",
+            "level": "unsure",
+            "reply": "回想第 1 回：讀、改、寫中間插得進別人。把這件事套到兩顆 CPU 同時搶鎖。"
+          }
+        ],
+        "evidence": [
+          "一個 cmpxchg：整個字是 0 就改成 1。"
+        ]
+      },
+      "confirm": [
+        {
+          "id": "s2-c1",
+          "q": "CPU0 持有鎖，CPU1 已設好 pending，CPU2 和 CPU3 在排隊。如果把解鎖改成「把整個 4 位元組的鎖字寫成 0」，會發生什麼事？",
+          "options": [
+            {
+              "text": "沒有差別，放鎖後鎖字本來就該是 0",
+              "misconception": "以為解鎖就是把整個鎖恢復成空的",
+              "why": "沒有人在等時才會是 0。現在 pending 和 tail 都還有內容。"
+            },
+            {
+              "text": "結果正確，只是多寫 3 個位元組比較慢",
+              "misconception": "以為差別只在寫入的大小",
+              "why": "一次寫 4 個位元組不見得比較慢。問題在於那 3 個位元組不屬於持有者。"
+            },
+            {
+              "text": "pending 和 tail 被抹掉，等待的記錄消失",
+              "correct": true,
+              "why": "鎖字的這兩部分記著誰在等。持有者只能改 locked，其他部分要留著。"
+            },
+            {
+              "text": "順序保證消失，臨界區的寫入會漏出去",
+              "misconception": "以為 release 只能用在一個位元組",
+              "why": "用 release 寫整個字，順序保證還是在。壞掉的是鎖字裡其他欄位。"
+            }
+          ],
+          "evidence": [
+            "解鎖只寫 locked 那一個位元組，不需要 RMW。pending 和 tail 可能正被別人改，按位元組寫就不會互相覆蓋。"
+          ]
+        },
+        {
+          "id": "s2-c2",
+          "q": "有人把解鎖改成三步：讀整個鎖字、清掉 locked、把整個字寫回去。CPU0 讀完後、寫回前，CPU2 剛好把自己設成新的 tail。結果如何？",
+          "options": [
+            {
+              "text": "CPU2 設的 tail 被 CPU0 寫回的舊值蓋掉",
+              "correct": true,
+              "why": "CPU0 寫回去的是它先前讀到的 tail。這和第 1 回 `x++` 少算是同一種錯。"
+            },
+            {
+              "text": "CPU0 的寫回會失敗，鎖一直沒有放開",
+              "misconception": "把普通寫入當成會檢查舊值的 cmpxchg",
+              "why": "普通寫入不會檢查值有沒有變，所以不會失敗。會檢查的是 cmpxchg。"
+            },
+            {
+              "text": "兩邊改的欄位不同，所以都會保留下來",
+              "misconception": "以為寫整個字只會影響有改到的欄位",
+              "why": "寫回的是整個字，連沒打算改的欄位也一起寫了。"
+            },
+            {
+              "text": "CPU2 的寫入會先等 CPU0 整個做完",
+              "misconception": "以為持有鎖的人改鎖字時別人不能改",
+              "why": "CPU2 不知道 CPU0 正在做這三步，沒有東西擋住它。"
+            }
+          ],
+          "evidence": [
+            "pending 和 tail 可能正被別人改，按位元組寫就不會互相覆蓋。"
+          ]
+        }
+      ],
+      "reteach": "想像一張共用的登記表，有三格：使用中、下一位、隊伍最後是誰。用完的人只管「使用中」那一格。另外兩格屬於正在等的人，隨時可能有人在上面寫字。所以每次動筆前先問：這一格是不是我的？比喻到這裡為止：真正的鎖字是一個整數，三格靠位元組分開寫。",
+      "deeper": {
+        "q": "「前一個人解鎖，下一個人加鎖」合起來，等於一個完整屏障嗎？",
+        "a": "不等於。它不保證前面的寫和後面的讀的先後。需要完整屏障時，kernel 有 `smp_mb__after_unlock_lock()`。"
+      }
+    },
+    {
+      "n": 3,
+      "title": "讓第二位不必進佇列",
+      "probe": {
+        "id": "s3-probe",
+        "q": "CPU0 拿著鎖，CPU1 是第一個等的人。它想讓後來的 CPU2 知道「下一個已經有人了」。這個記號放在哪裡最合適？",
+        "options": [
+          {
+            "text": "放在 CPU1 自己的 per-CPU 變數裡",
+            "level": "misconception",
+            "reply": "CPU2 這時還不知道等的人是 CPU1，不會去看那裡。往下讀時想一下：兩邊都會看的地方是哪裡？"
+          },
+          {
+            "text": "放在鎖字裡，和「有人持有」放一起",
+            "level": "solid",
+            "reply": "對，搶鎖的人本來就會讀鎖字。往下讀時留意：這個記號如果已經有人用了，要怎麼辦？"
+          },
+          {
+            "text": "另外開一張表，記下每把鎖的下一位",
+            "level": "partial",
+            "reply": "這樣大家都查得到，但要多碰一塊記憶體。往下看有沒有更近的地方可以放。"
+          },
+          {
+            "text": "不確定",
+            "level": "unsure",
+            "reply": "先想：CPU2 來搶鎖時，第一個會讀的是什麼？"
+          }
+        ],
+        "evidence": [
+          "第二位只在鎖字上設一個 bit，整段不碰任何佇列節點。"
+        ]
+      },
+      "confirm": [
+        {
+          "id": "s3-c1",
+          "q": "CPU0 持有鎖，CPU1 已設好 pending 在等。CPU2 這時進 slowpath，讀到 pending 是 1、locked 是 1。CPU2 接下來做什麼？",
+          "options": [
+            {
+              "text": "也設 pending，和 CPU1 一起等 locked",
+              "misconception": "以為 pending 可以同時代表好幾個等待者",
+              "why": "pending 只表示「下一位有人了」，分不出兩個人。兩個都等 locked 會一起搶。"
+            },
+            {
+              "text": "等 CPU1 清掉 pending，再自己去設",
+              "misconception": "以為 pending 是一個大家輪流等的位置",
+              "why": "它不會停在這裡等空位。看到 pending 已經有人，就走另一條路。"
+            },
+            {
+              "text": "一直重試快路徑，直到鎖字變成 0",
+              "misconception": "以為搶不到就只能反覆嘗試",
+              "why": "這樣會回到大家反覆搶同一條 cache line，也沒有先後順序。"
+            },
+            {
+              "text": "直接去排隊，下一位的位置已經有人",
+              "correct": true,
+              "why": "程式第一行就在檢查這件事。鎖字裡除了 locked 還有別的內容，就跳去 queue。"
+            }
+          ],
+          "evidence": [
+            "第一行：已經有 pending 或 tail，代表人多了，直接排隊。"
+          ]
+        },
+        {
+          "id": "s3-c2",
+          "q": "CPU0 持有鎖，沒有人在等。CPU1 和 CPU2 都看到這個狀態，於是都用 fetch_or 設 pending，而 CPU1 先做到。CPU2 拿回的舊值顯示 pending 已經是 1。CPU2 該怎麼做？",
+          "options": [
+            {
+              "text": "把 pending 清成 0，然後去排隊",
+              "misconception": "以為只要自己做過 fetch_or，就要負責清掉",
+              "why": "這個 pending 是 CPU1 設的。清掉它，CPU1 的「下一位」記號就不見了。"
+            },
+            {
+              "text": "不動 pending，自己改去排隊",
+              "correct": true,
+              "why": "舊值說明記號是 CPU1 先設的，CPU2 沒有搶到這個位置。程式只在舊值沒有 pending 時才清。"
+            },
+            {
+              "text": "留在 pending 路徑，等 locked 變成 0",
+              "misconception": "以為設過 pending 就算是下一位",
+              "why": "這樣兩顆 CPU 會同時以為自己是下一位，放鎖後都去接手。"
+            },
+            {
+              "text": "再做一次 fetch_or，直到舊值是 0",
+              "misconception": "把 fetch_or 當成要重試到成功的 trylock",
+              "why": "記號被占住時不會停在這裡重試。人多了就走排隊那條路。"
+            }
+          ],
+          "evidence": [
+            "否則用 fetch_or 原子地設 pending，同時拿回舊值。",
+            "if (!(val & _Q_PENDING_MASK))"
+          ]
+        }
+      ],
+      "reteach": "想像只有一張椅子的理髮店，門口另外放了一張候位椅。只有一個人等時，坐候位椅就好，不必開號碼牌機。候位椅上已經有人時，後來的人才去抽號碼牌。比喻到這裡為止：兩個人可能同時伸手去搶候位椅，程式靠 fetch_or 拿回的舊值分出誰先。",
+      "deeper": {
+        "q": "pending 那一位接手時，為什麼可以用普通寫入，不需要 cmpxchg？",
+        "a": "這時只有它能把 pending 和 locked 一起改掉，沒有人和它競爭這兩個欄位。一次 16 位元的寫入，就能清掉 pending 並設好 locked。"
+      }
+    },
+    {
+      "n": 4,
+      "title": "讓第三位以後各等各的",
+      "probe": {
+        "id": "s4-probe",
+        "q": "十顆 CPU 都在讀同一個變數，等它改變。持有者改了它一次。這些等待者的快取會怎樣？",
+        "options": [
+          {
+            "text": "十顆都要重新取得那條 cache line",
+            "level": "solid",
+            "reply": "對，人越多代價越大。往下讀時留意：每個等待者改成盯著哪裡？"
+          },
+          {
+            "text": "只有下一位的快取受影響",
+            "level": "misconception",
+            "reply": "硬體不知道誰是下一位。往下讀時想一下：要做到只影響一個人，等待的變數該怎麼安排？"
+          },
+          {
+            "text": "都不受影響，因為它們只是讀",
+            "level": "partial",
+            "reply": "只讀時確實可以各留一份。但有人寫入之後，那些副本就過時了。往下看怎麼避開。"
+          },
+          {
+            "text": "不確定",
+            "level": "unsure",
+            "reply": "先想：每顆 CPU 手上都有這個變數的副本。有人寫了新值，舊副本還能用嗎？"
+          }
+        ],
+        "evidence": [
+          "第三位如果也盯鎖字，又回到大家敲同一條 cache line。",
+          "手法：讓每個等待者在自己的 per-CPU 變數上等。"
+        ]
+      },
+      "confirm": [
+        {
+          "id": "s4-c1",
+          "q": "CPU0 持有鎖，CPU1 是 pending，CPU2 是佇列隊首，CPU3 和 CPU4 依序排在後面。這時 CPU4 盯著哪裡看？",
+          "options": [
+            {
+              "text": "鎖字的 locked",
+              "misconception": "以為所有等待者都盯著鎖字",
+              "why": "那是 pending 那一位在看的。CPU4 還沒輪到，不需要看鎖字。"
+            },
+            {
+              "text": "CPU3 節點的 locked",
+              "misconception": "以為要盯著前一位的節點，等它放手",
+              "why": "CPU4 只把自己接到 CPU3 節點的 next。等待時看的不是前一位的節點。"
+            },
+            {
+              "text": "自己節點的 locked",
+              "correct": true,
+              "why": "前一位交棒時，會來寫 CPU4 的節點。所以 CPU4 看自己的就好。"
+            },
+            {
+              "text": "鎖字的 tail",
+              "misconception": "把 tail 當成叫號的號碼",
+              "why": "tail 只記隊尾是誰，用來讓新來的人接上去，不是用來等的。"
+            }
+          ],
+          "evidence": [
+            "有前一位時，把自己接到他的 next，然後在自己的 node->locked 上等。"
+          ]
+        },
+        {
+          "id": "s4-c2",
+          "q": "8 顆 CPU 搶一把鎖：CPU0 持有，CPU1 是 pending，CPU2 到 CPU7 依序在佇列裡，隊伍已經穩定。等待者之中，有幾顆正在盯著鎖字？",
+          "options": [
+            {
+              "text": "2 顆",
+              "correct": true,
+              "why": "pending 的 CPU1 和隊首 CPU2 在看鎖字。CPU3 到 CPU7 各看各的節點。"
+            },
+            {
+              "text": "7 顆",
+              "misconception": "以為所有等待者都盯著鎖字",
+              "why": "這是全部等待者的數量。排在隊首後面的都不看鎖字。"
+            },
+            {
+              "text": "1 顆",
+              "misconception": "以為只有下一位需要看鎖字",
+              "why": "除了 pending 那一位，佇列的隊首也在看，它要等持有者和 pending 都結束。"
+            },
+            {
+              "text": "6 顆",
+              "misconception": "以為進了佇列的人都看鎖字",
+              "why": "這是佇列裡的人數。佇列裡只有隊首需要看鎖字。"
+            }
+          ],
+          "evidence": [
+            "隊伍再長，一直盯著鎖字的也只有「下一位」和隊首。"
+          ]
+        }
+      ],
+      "reteach": "想像櫃台前很多人在等。如果大家都盯著同一塊看板，看板一動，每個人都要抬頭。換一種做法：每個人手上拿一個自己的呼叫器，輪到你前進時，前一位才按響你的那一個。比喻到這裡為止：呼叫器響了只代表你排到最前面，還不代表已經輪到你使用。",
+      "deeper": {
+        "q": "為什麼每顆 CPU 準備 4 個節點就夠？",
+        "a": "task、softirq、hardirq、NMI 最多巢狀四層，每一層同時最多在等一把 spinlock。真的超過時，會退回直接對鎖字反覆 trylock。"
+      }
+    },
+    {
+      "n": 5,
+      "title": "讓隊首接手並叫醒下一位",
+      "probe": {
+        "id": "s5-probe",
+        "q": "佇列裡有好幾個人在等。持有者放鎖時，需要去找出下一位，再通知他嗎？",
+        "options": [
+          {
+            "text": "要，不通知的話沒人知道鎖放了",
+            "level": "misconception",
+            "reply": "總要有人發現鎖放了，這點對。往下讀時想一下：隊首這段時間正盯著哪裡？"
+          },
+          {
+            "text": "要，但只需要通知隊首一個人",
+            "level": "partial",
+            "reply": "只影響少數人的方向對。往下看解鎖寫了幾個位元組，裡面有沒有找隊首的動作。"
+          },
+          {
+            "text": "不用，放鎖的人不必知道有人排隊",
+            "level": "solid",
+            "reply": "對。往下讀時留意：佇列裡「隊首」這個身分，是在哪個時間點交給下一位的？"
+          },
+          {
+            "text": "不確定",
+            "level": "unsure",
+            "reply": "回想第 2 節的解鎖：它只寫了哪個欄位？再想上一節的圖，有誰在看那個欄位。"
+          }
+        ],
+        "evidence": [
+          "所以 unlock 只要寫一個位元組，不需要知道佇列存在"
+        ]
+      },
+      "confirm": [
+        {
+          "id": "s5-c1",
+          "q": "CPU2 是佇列隊首，CPU3 已經接在它後面，沒有人設 pending。CPU3 在什麼時候升為隊首？",
+          "options": [
+            {
+              "text": "CPU2 放鎖的時候",
+              "misconception": "以為隊首身分和鎖在同一刻交接",
+              "why": "放鎖只寫鎖字的 locked，不會去碰佇列節點。這時 CPU3 早就是隊首了。"
+            },
+            {
+              "text": "CPU2 拿到鎖的時候",
+              "correct": true,
+              "why": "CPU2 一拿到鎖，就寫 CPU3 節點的 locked。隊首的身分和鎖是分兩次交出去的。"
+            },
+            {
+              "text": "CPU3 拿到鎖的時候",
+              "misconception": "把升為隊首和拿到鎖當成同一件事",
+              "why": "順序相反。要先成為隊首，開始看鎖字，之後才拿得到鎖。"
+            },
+            {
+              "text": "CPU3 接上 CPU2 節點的時候",
+              "misconception": "以為接在隊首後面就能開始看鎖字",
+              "why": "剛接上時它還是第二位，只看自己的節點，等前一位來寫。"
+            }
+          ],
+          "evidence": [
+            "注意交棒發生在拿到鎖的當下，不是放鎖的時候。",
+            "CPU2 一拿到鎖，CPU3 就升為隊首並開始看鎖字。"
+          ]
+        },
+        {
+          "id": "s5-c2",
+          "q": "CPU5 剛從佇列拿到鎖並完成交棒，正在執行很長的臨界區。CPU6 和 CPU7 依序排在它後面，沒有人設 pending。這時 CPU6 和 CPU7 各在看哪裡？",
+          "options": [
+            {
+              "text": "兩顆都看自己的節點，等 CPU5 放鎖",
+              "misconception": "以為放鎖時才會交出隊首身分",
+              "why": "CPU5 拿到鎖時已經交棒給 CPU6，所以 CPU6 不再看自己的節點。"
+            },
+            {
+              "text": "兩顆都看鎖字，誰先看到就誰拿",
+              "misconception": "以為持有者進臨界區後，佇列就解散了",
+              "why": "佇列裡只有隊首看鎖字，CPU7 還是第二位，所以不會兩顆一起搶。"
+            },
+            {
+              "text": "CPU6 看 CPU5 的節點，CPU7 看 CPU6 的節點",
+              "misconception": "以為每個人都盯著前一位的節點",
+              "why": "等待者不看前一位的節點。而且 CPU5 的節點在交棒後已經還回去了。"
+            },
+            {
+              "text": "CPU6 看鎖字，CPU7 看自己的節點",
+              "correct": true,
+              "why": "CPU5 拿到鎖時就把隊首交給 CPU6。CPU7 要等 CPU6 拿到鎖，才會變成隊首。"
+            }
+          ],
+          "evidence": [
+            "CPU2 放鎖時，CPU3 早就在看鎖字了，所以不用另外通知它。",
+            "佇列裡只有隊首看鎖字。"
+          ]
+        }
+      ],
+      "reteach": "想像診所有兩道門：外面是候診區，裡面有一張「準備椅」對著診間的燈。坐準備椅的人看到燈滅就進診間，進去時順手叫候診區的下一位來坐。所以看診的人離開時，只要把燈關掉，不必叫任何人。比喻到這裡為止：真正的隊首還要確認沒有人占著 pending。",
+      "deeper": {
+        "q": "隊首拿到鎖時，如果發現 tail 還是自己，要多做什麼？",
+        "a": "代表後面沒有人，要用一次 cmpxchg 把 tail 清掉，讓鎖字只剩 locked。如果 cmpxchg 失敗，表示剛好有人排進來，或剛設了 pending、接著也會來排隊。這時就改走有下一位的那條路。"
+      }
+    }
+  ]
+}
