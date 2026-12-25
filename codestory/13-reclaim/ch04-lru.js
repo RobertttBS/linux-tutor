@@ -5,6 +5,9 @@ const P = S.project({ root: '/Volumes/LinuxSrc/linux', config: path.resolve(__di
 const r = (id, t) => `<span data-ref="${id}">${t}</span>`;
 const VS = 'mm/vmscan.c';
 const WS = 'mm/workingset.c';
+const T = (x, y, label, o = {}) => ({ shape: 'text', x, y, label, size: 14, ...o });
+const B = (x, y, w, h, label, o = {}) => ({ shape: 'box', x, y, w, h, ...(label ? { label } : {}), ...o });
+const slot = (x, l, tone, y = 96) => B(x, y, 40, 40, l, tone ? { tone } : {});
 
 P.chapter({ series: __dirname + '/series.json', n: 4 })
 
@@ -14,13 +17,14 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
   goal: '掃過一次大檔案，不會把常用資料全擠出去。',
   problem: '課本比較 FIFO、LRU、Clock 的命中率。真正的 LRU 要在<b>每次存取</b>時把頁移到串列頭：讀寫記憶體是硬體指令，核心根本看不到。就算看得到，幾百萬頁搶一把串列鎖也做不起。而且純 LRU 遇到一次性的大掃描會全軍覆沒。' })
 .p('Linux 把頁分成兩條串列：<b>inactive</b>（試用中）和 <b>active</b>（證明過自己）。新進快取的頁放 inactive。回收只從 inactive 尾端摘。檔案頁和 anon 頁各一對，共四條，另有一條 unevictable。')
-.fig({ type: 'flow', id: 'two', title: '傳統 LRU 的升降', nodes: [
-    { id: 'new', label: '新讀入', sub: '放 inactive 頭', kind: 'code', col: 0, row: 0 },
-    { id: 'in', label: 'inactive', sub: '回收從尾端摘', kind: 'mem', col: 1, row: 0 },
-    { id: 'ac', label: 'active', sub: '暫時不回收', kind: 'mem', col: 2, row: 0 },
-    { id: 'out', label: '移出記憶體', sub: '留下 shadow', kind: 'bad', col: 1, row: 1 },
-    { id: 'dm', label: '降級', sub: 'inactive 太短時', kind: 'code', col: 2, row: 1 } ],
-  edges: [ { from: 'new', to: 'in', kind: 'data' }, { from: 'in', to: 'ac', kind: 'call', label: '再次被用' }, { from: 'ac', to: 'dm', kind: 'back' }, { from: 'dm', to: 'in', kind: 'back' }, { from: 'in', to: 'out', kind: 'drop' } ] })
+.p('看圖時先找頭和尾：頁從哪一端進來，又從哪一端被拿走。')
+.fig({ type: 'tree', id: 'lists', title: '再次被用才搬到 active，回收只從 inactive 尾端拿', alt: '新頁進 inactive 頭，再次被用搬到 active 頭，inactive 太短時 active 尾端搬回 inactive 頭，回收從 inactive 尾端拿走',
+  width: 390, height: 300, legend: '箭頭是頁搬動的方向。兩條串列的頭畫在相反的兩邊，箭頭才不會交叉。省略可執行檔的例外，以及剛趕走又讀回來的頁（第 4 節）。',
+  items: { fa: B(212, 72, 336, 56), ta: T(48, 26, 'active：留用', { anchor: 'start' }), ah: B(332, 72, 74, 38, '頭', { tone: 'ok' }), am: B(212, 72, 74, 38, '…', { tone: 'ok' }), at: B(92, 72, 74, 38, '尾', { tone: 'ok' }),
+    fi: B(212, 202, 336, 56), ti: T(152, 248, 'inactive：試用中', { anchor: 'start' }), ih: B(92, 202, 74, 38, '頭', { tone: 'accent' }), im: B(212, 202, 74, 38, '…', { tone: 'accent' }), it: B(332, 202, 74, 38, '尾', { tone: 'accent' }),
+    nw: B(92, 278, 96, 34, '新讀進來'), out: B(332, 278, 96, 34, '回收', { tone: 'red' }) },
+  edges: { up: { from: 'im', to: 'ah', label: '再次被用' }, dn: { from: 'at', to: 'ih', label: 'inactive 太短' }, n: { from: 'nw', to: 'ih' }, o: { from: 'it', to: 'out' } }, hot: ['up', 'o'] })
+.p('沒再被用到的頁會一路滑到 inactive 尾端，被回收拿走。它在 page cache 裡的格子會留下一筆 shadow，第 4 節會用到。')
 .p('<code>folio_add_lru()</code> 並不立刻碰串列。它把 folio 放進每個 CPU 的小批次（<code>folio_batch</code>），滿了才拿一次 <code>lru_lock</code> 整批掛上。剛加入的 folio 有一小段時間「還不在串列上」。寫除錯碼看 <code>PG_lru</code> 時要知道這點。')
 .conclude('<b>手法：用兩個粗分類代替完整排序。</b>不維護誰比誰新，只維護「試用中」和「留用」。',
   { proof: '實驗 <code>lru</code> 第一輪：熱檔只讀 1 次（留在 inactive），串流讀 256 MiB 之後 <code>hot cache=0</code>。串流資料自己也只用一次，所以兩者一起依進入順序流出。', cite: [WS, '* Per node, two clock lists are maintained for file pages: the'] })
@@ -77,10 +81,26 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
 .code({ file: WS, fn: 'bool workingset_test_recent(void *shadow, bool file, bool *workingset,', title: 'workingset_test_recent()（節錄：比較距離）', from: 'refault_distance = ((refault - eviction) &', to: 'return refault_distance <= workingset_size;', focus: {
     d: 'refault_distance = ((refault - eviction) &', size: 'workingset_size = lruvec_page_state(eviction_lruvec, NR_ACTIVE_FILE);', cmp: 'return refault_distance <= workingset_size;' } })
 .p('<b>refault distance 回答的是：記憶體再多幾頁，它就不會被趕走？</b>如果這個數字不超過 active（加上有 swap 時的 anon），表示把這些頁讓一些出來就留得住它。於是直接放進 active，讓它和原本的住戶競爭。')
-.fig({ type: 'memory', id: 'rd', title: 'refault distance', regions: [
-    { id: 'rd-in', label: 'inactive', w: 5, cls: 'info' }, { id: 'rd-ac', label: 'active', w: 5, cls: 'ok' }, { id: 'rd-out', label: '剛被趕走的（只剩 shadow）', w: 6, cls: 'dim' } ],
-  ptrs: [ { id: 'rd-e', label: 'E：趕走時', at: 'rd-out' }, { id: 'rd-r', label: 'R：回來時', at: 'rd-out:end' } ],
-  caption: 'R − E 是這段期間又流出去幾頁。R − E 不超過 active 的大小，就直接升。' })
+.p('下圖看 A 被趕走以後，計數怎麼跟著它往外移的格數一起增加。圖上的「計數」就是 <code>nonresident_age</code>。')
+.fig({ type: 'anim', id: 'rd', title: '回來時算一算：差幾格就留得住', alt: 'A 被趕走時記下計數 10，之後 B、C 也被趕走，計數到 13；A 回來時相減得 3，不超過 active 的 4 頁，直接進 active',
+  width: 390, height: 270, legend: '3 格和 4 頁是舉例，一次只趕一頁。假設讀回 A 時剛好有空位；要先趕走一頁的話，計數和距離都多 1。程式碼節錄自 3 個函式，太長的行用「…」縮短。',
+  code: { cite: 'mm/workingset.c', lines: ['eviction = …nonresident_age…;', 'refault = …nonresident_age…;', 'refault_distance = refault - eviction…;', 'return …distance <= workingset_size;', 'if (!workingset_test_recent(…))', '    goto out;', 'folio_set_active(folio);'],
+    src: ['eviction = atomic_long_read(&lruvec->nonresident_age);', 'refault = atomic_long_read(&eviction_lruvec->nonresident_age);', ['refault_distance = ((refault - eviction) &', '(file ? EVICTION_MASK : EVICTION_MASK_ANON));'], 'return refault_distance <= workingset_size;', 'if (!workingset_test_recent(shadow, file, &workingset, true))', null, null] },
+  items: { fr: B(80, 96, 144, 54), tf: T(80, 54, 'inactive（試用中）'), gh: T(256, 54, '已趕走（只剩 shadow）'), cnt: B(330, 20, 110, 32, '計數 10', { tone: 'accent' }),
+    F: slot(34, 'F', 'ok'), E: slot(34, 'E', 'ok'), D: slot(34, 'D', 'ok'), C: slot(34, 'C'), B: slot(80, 'B'), A: slot(126, 'A', 'warn'),
+    note: B(194, 146, 144, 32, 'A 的 shadow：10', { tone: 'warn' }), calc: T(195, 184, '13 − 10 = 3：再長 3 格就留得住 A', { tone: 'accent' }),
+    fa: B(149, 236, 190, 54), ta: T(258, 236, 'active（4 頁）', { anchor: 'start' }), J: slot(80, 'J', null, 236), K: slot(126, 'K', null, 236), L: slot(172, 'L', null, 236), M: slot(218, 'M', null, 236), A2: slot(34, 'A', 'ok', 236) },
+  edges: {}, hidden: ['D', 'E', 'F', 'note', 'calc', 'A2'],
+  steps: [
+    { say: 'inactive 只有 3 格。A 排在尾端，下一個就輪到它。', hot: ['A'] },
+    { say: '讀進 D，A 被擠出去。先把計數 10 記在 A 的 shadow 裡，計數再加一，變成 11。', line: 0, set: { A: { x: 194, tone: 'mute' }, B: { x: 126 }, C: { x: 80 }, cnt: { label: '計數 11' } }, show: ['D', 'note'], hot: ['A', 'note'] },
+    { say: '讀進 E，B 被擠出去。計數變成 12，A 又往外一格。', set: { A: { x: 240 }, note: { x: 240 }, B: { x: 194, tone: 'mute' }, C: { x: 126 }, D: { x: 80 }, cnt: { label: '計數 12' } }, show: ['E'], hot: ['B', 'cnt'] },
+    { say: '讀進 F，C 被擠出去。計數變成 13，A 再往外一格。', set: { A: { x: 286 }, note: { x: 286 }, B: { x: 240 }, C: { x: 194, tone: 'mute' }, D: { x: 126 }, E: { x: 80 }, cnt: { label: '計數 13' } }, show: ['F'], hot: ['C', 'cnt'] },
+    { say: '又要讀 A 了。讀出現在的計數 13，再拿出 shadow 裡的 10。', line: 1, hot: ['note', 'cnt'] },
+    { say: '相減得 3，正好是 A 在外面的第幾格。inactive 要是多 3 格，A 就還在裡面。', line: 2, show: ['calc'], hot: ['A', 'calc'] },
+    { say: '假設沒有 swap，只和 active 比：3 不超過 4。active 讓出 3 格，就留得住 A。', line: 3, hot: ['ta', 'calc'] },
+    { say: '所以 A 直接進 active，和原來的頁競爭。這算一次升級，計數也加一。', line: 6, set: { cnt: { label: '計數 14' }, fa: { x: 126, w: 236 }, ta: { label: 'active（5 頁）' } }, show: ['A2'], hide: ['A', 'note', 'calc'], hot: ['A2', 'cnt'] } ] })
+.p('回來時的計數減掉趕走時的計數，就是距離。距離不超過 active 的大小，就直接升。')
 .p('實驗 <code>refault</code> 讓一個檔案迴圈重讀。80 MiB 在 64 MiB 的限制裡：第 2、3 圈 <code>refault +20480 activate +0</code>，每圈全部重讀。距離比 active 大得多，晉升也沒用。56 MiB 的迴圈加上 16 MiB 的 active 熱檔：')
 .fig({ type: 'table', id: 'rf', title: '56 MiB 迴圈（每圈 14336 頁）', cols: ['圈', '重讀量', 'refault', 'activate', '迴圈後 active'], rows: [
     { cells: ['1', '56 MiB（首次）', '0', '0', '14 MiB'] },

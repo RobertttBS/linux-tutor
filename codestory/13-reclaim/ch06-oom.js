@@ -6,6 +6,35 @@ const r = (id, t) => `<span data-ref="${id}">${t}</span>`;
 const PA = 'mm/page_alloc.c';
 const OK = 'mm/oom_kill.c';
 
+const T = (x, y, label, o = {}) => ({ shape: 'text', x, y, label, size: 14, ...o });
+const L = (y, label, o = {}) => T(6, y, label, { anchor: 'start', ...o });
+const bar = (x1, x2, y, label, tone = 'plain') => ({ shape: 'bar', x: x1, y, w: x2 - x1, h: 28, label, tone });
+const V = (x, y, h) => ({ shape: 'vline', x, y, h });
+const K = 280 / 26700;   // 每頁幾個座標單位
+const pages = (from, n, y, tone) => ({ shape: 'bar', x: 60 + from * K, y, w: n * K, h: 24, tone });
+// adj 加分 = 100 × (totalpages / 1000)，整數除法：100 × 245 = 24500，100 × 16 = 1600
+const SCORE = { type: 'tree', id: 'score', title: '同樣 adj 100，分母小，加分就小', alt: '用全機當分母時，small 的 2200 頁加上 24500 頁，超過 big 的 7900 頁；用 cgroup 當分母時只加 1600 頁，big 比較高', width: 390, height: 296,
+  legend: 'big 的 adj 是 0，small 是 100。長度按頁數比例，兩組用同一把尺，頁數是近似值。oom_score 印出前還會縮放到 0–2000，不影響誰高誰低。',
+  items: {
+    t1: L(18, 'oom_score：分母是全機約 245000 頁'), a: L(54, 'big'), b: L(90, 'small'),
+    a1: pages(0, 7900, 54, 'accent'), a2: T(68 + 7900 * K, 54, '7900', { anchor: 'start' }),
+    b1: pages(0, 2200, 90, 'accent'), b2: pages(2200, 24500, 90, 'warn'), b3: T(60, 120, '2200 + 加分 24500，small 比較高', { anchor: 'start', tone: 'red' }),
+    t2: L(166, '真正的 cgroup OOM：分母是 16384 頁'), c: L(202, 'big'), d: L(238, 'small'),
+    c1: pages(0, 7900, 202, 'accent'), c2: T(68 + 7900 * K, 202, '7900，被殺的是它', { anchor: 'start', tone: 'red' }),
+    d1: pages(0, 2200, 238, 'accent'), d2: pages(2200, 1600, 238, 'warn'), d3: T(68 + 3800 * K, 238, '2200 + 加分 1600', { anchor: 'start' }),
+    k: T(60, 278, '藍：自己佔的　黃：adj 加分', { anchor: 'start', size: 13 }) },
+  edges: {}, hot: ['b2', 'd2'] };
+const REAP = { type: 'timeline', id: 'reap', title: '受害者 2 秒內沒退完，就由 reaper 來拆', alt: '受害者自己退完時 reaper 不出手；卡住時 2 秒後 reaper 拆掉它的記憶體。拆完之前，同範圍的下一次 OOM 不會再殺人，拆完之後才可以選別人', width: 390, height: 330,
+  legend: '不按比例。「再 OOM」是同一個範圍又發生 OOM 時的決定。reaper 出手的情形是照程式碼畫的，實驗沒有觀察到。',
+  items: {
+    v0: V(76, 180, 270), v2: V(240, 180, 270), z0: T(76, 322, '被殺', { size: 13 }), z2: T(240, 322, '2 秒', { size: 13 }),
+    t1: L(18, '平常'), l1: L(54, '受害者'), l2: L(94, '再 OOM'),
+    a: bar(76, 176, 54, '自己拆記憶體', 'ok'), b: bar(76, 176, 94, '先不殺'), c: bar(180, 384, 94, '可選別人', 'warn'),
+    t2: L(150, '卡住'), l3: L(186, '受害者'), l4: L(226, 'reaper'), l5: L(266, '再 OOM'),
+    d: bar(76, 384, 186, '卡在一把鎖上', 'red'), e: bar(76, 236, 226, '等', 'mute'), f: bar(244, 304, 226, '替它拆', 'accent'),
+    g: bar(76, 304, 266, '先不殺'), h: bar(308, 384, 266, '可選別人', 'warn') },
+  edges: {}, hot: ['a', 'f'] };
+
 P.chapter({ series: __dirname + '/series.json', n: 6 })
 
 .recall('前五回：快取能丟就丟、髒的寫出、anon 換出。最後一種情況是全部做完，仍然拿不到要的那一頁。')
@@ -45,11 +74,8 @@ P.chapter({ series: __dirname + '/series.json', n: 6 })
     { id: 'sc-adj', cells: ['small（8 MiB，adj 900）', '約 2200 頁', '900 × 16 = 14400 頁', '第一個被殺'], cls: 'hot' } ],
   caption: '「自己佔的」由 OOM log 的 anon-rss、shmem-rss、pgtables 換算。' })
 .aside('<p><code>/proc/&lt;pid&gt;/oom_score</code> 印的不是這個分數。它固定用全機的 RAM + swap 當分母，再平移縮放到 0–2000（<code>fs/proc/base.c</code>）。在這個刻度上，adj 換來的頁數以全機大小計算；cgroup OOM 實際只用 cgroup 大小計算。所以在小 cgroup 裡，<b>adj 的實際份量比 oom_score 看起來的小</b>。</p>', { kind: 'warn' })
-.fig({ type: 'table', id: 'two', title: '同一組行程，兩個分母各算一次（small 的 adj = 100）', cols: ['', 'oom_score（分母：全機約 245000 頁）', 'cgroup OOM（分母：16384 頁）'], rows: [
-    { cells: ['adj=100 換成', '100 × 245 = 24500 頁', '100 × 16 = 1600 頁'] },
-    { cells: ['big：約 7900 頁，adj 0', '688', '約 7900 頁'] },
-    { cells: ['small：約 2200 頁', '738（比較高）', '約 3800 頁（比較低）'] },
-    { cells: ['誰排第一', 'small', 'big，實際被殺的是它'], cls: 'hot' } ] })
+.p('同一組行程，把 small 的 adj 改成 100，兩個分母各算一次。加分是 100 ×（分母 / 1000）：全機是 100 × 245，cgroup 是 100 × 16。看黃色那段差多少：')
+.fig(SCORE)
 .p('實驗 <code>oomadj100</code> 就是這組：<code>oom_score</code> 是 small 738、big 688，被殺的卻是 big。')
 .conclude('<b>手法：分數以「能拿回多少」為主，政策用一個可加的偏移量表達。</b>',
   { proof: '實驗 <code>oom</code>：<code>big oom_score=688</code>、<code>small oom_score=672</code>，第三個行程觸發後被殺的是 <code>big</code>。<code>oomadj</code>：small 設 900 後先被殺。<code>oomadj100</code>：small 分數 738 高於 big 的 688，被殺的是 big。', cite: ['fs/proc/base.c', 'points = (OOM_SCORE_ADJ_MAX +'] })
@@ -59,10 +85,14 @@ P.chapter({ series: __dirname + '/series.json', n: 6 })
   problem: 'SIGKILL 只是請求。退出過程本身可能需要配置記憶體；受害者也可能正卡在一把鎖上，而拿著鎖的人正在等記憶體。' })
 .code({ file: OK, fn: 'static void __oom_kill_process(struct task_struct *victim, const char *message)', title: '__oom_kill_process()（節錄：先送訊號、再給特權）', from: 'do_send_sig_info(SIGKILL, SEND_SIG_PRIV, victim, PIDTYPE_TGID);', to: 'mark_oom_victim(victim);', focus: {
     kill: 'do_send_sig_info(SIGKILL, SEND_SIG_PRIV, victim, PIDTYPE_TGID);', mark: 'mark_oom_victim(victim);' } })
-.p('<code>mark_oom_victim()</code> 讓受害者配置時可以動用保留記憶體，好讓它走完退出。順序是註解要求的：先送 SIGKILL，再給特權。接著它排一個 2 秒後的計時器給 <b>oom_reaper</b> 執行緒。')
+.p('<code>mark_oom_victim()</code> 讓受害者配置時可以動用保留記憶體，好讓它走完退出。順序是註解要求的：先送 SIGKILL，再給特權。接著 <code>__oom_kill_process()</code> 呼叫 <code>queue_oom_reaper()</code>，排一個 2 秒後的計時器給 <b>oom_reaper</b> 執行緒。')
 .p('如果 2 秒後受害者還沒放掉記憶體，reaper 不等它，直接拆掉它的 anon 和 private 映射。拿不到 <code>mmap_lock</code> 就重試幾次後放棄。無論成敗都設 <code>MMF_OOM_SKIP</code>，下次 OOM 不再考慮它，可以選別人。')
 .p('在那之前，<code>oom_evaluate_task()</code> 看到一個還沒設 <code>MMF_OOM_SKIP</code> 的受害者，就中止挑選：上一個還沒死完，不再殺。')
-.code({ file: OK, fn: 'static int oom_evaluate_task(struct task_struct *task, void *arg)', title: 'oom_evaluate_task()（節錄）', from: 'if (!is_sysrq_oom(oc) && tsk_is_oom_victim(task)) {', to: 'goto abort;', focus: { skip: 'if (mm_flags_test(MMF_OOM_SKIP, task->signal->oom_mm))', abort: 'goto abort;' } })
+.code({ file: OK, fn: 'static int oom_evaluate_task(struct task_struct *task, void *arg)', title: 'oom_evaluate_task()（節錄）', from: 'if (!is_sysrq_oom(oc) && tsk_is_oom_victim(task)) {', to: 'goto abort;', focus: {
+    skip: { has: 'if (mm_flags_test(MMF_OOM_SKIP, task->signal->oom_mm))', refs: ['reap-c', 'reap-h'] }, abort: { has: 'goto abort;', refs: ['reap-b', 'reap-g'] } } })
+.p('把時間排開來看。注意「先不殺」什麼時候變成「可選別人」：')
+.fig(REAP)
+.p('變色的那一刻，就是設 <code>MMF_OOM_SKIP</code> 的時候：平常由受害者自己的 <code>exit_mmap()</code> 設，卡住時由 reaper 的 <code>oom_reap_task()</code> 設。如果受害者卡住的情況正好讓 reaper 也拿不到 <code>mmap_lock</code>，reaper 每 0.1 秒試一次，最多 10 次，然後放棄，一樣設 <code>MMF_OOM_SKIP</code>。')
 .conclude('<b>手法：特權只給正在幫忙解決問題的人；合作的路徑加一條不需要對方合作的後路，並設時限。</b>',
   { proof: '每次實驗都是 <code>mark_victim</code> 有事件、<code>wake_reaper=0</code>：受害者 2 秒內自己退完。reaper 實際收記憶體的路徑沒有觀察到，未確認；查法是做一個退出超過 2 秒的受害者，開 <code>events/oom/start_task_reaping</code>。', cite: [OK, '#define OOM_REAPER_DELAY (2*HZ)'] })
 

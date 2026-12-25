@@ -5,6 +5,13 @@ const P = S.project({ root: '/Volumes/LinuxSrc/linux', config: path.resolve(__di
 const r = (id, t) => `<span data-ref="${id}">${t}</span>`;
 const PW = 'mm/page-writeback.c';
 const FS = 'fs/fs-writeback.c';
+// 補圖用的小工具：文字、方塊、左側列名、時間條、某一刻的直線、第 6 節的柱子
+const T = (x, y, label, o = {}) => ({ shape: 'text', x, y, label, size: 14, ...o });
+const B = (x, y, w, h, label, o = {}) => ({ shape: 'box', x, y, w, h, ...(label ? { label } : {}), ...o });
+const L = (y, label, o = {}) => T(6, y, label, { anchor: 'start', ...o });
+const bar = (x1, x2, y, label, tone = 'plain') => ({ shape: 'bar', x: x1, y, w: x2 - x1, h: 28, ...(label ? { label } : {}), tone });
+const V = (x, y, h) => ({ shape: 'vline', x, y, h });
+const thCol = (x, h, tone) => B(x, 176 - h / 2, 50, h, '', { tone });
 
 P.chapter({ series: __dirname + '/series.json', n: 2 })
 
@@ -20,9 +27,9 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
 .p('第一行是節流點，第 6 節再看。弄髒發生在 <code>write_end</code> 裡面。本回實驗的 ext4（預設 delalloc）走 <code>ext4_da_write_end()</code> → <code>block_write_end()</code> → <code>block_commit_write()</code>，對寫到的每個 buffer 呼叫 <code>mark_buffer_dirty()</code>：')
 .code({ file: 'fs/buffer.c', title: 'mark_buffer_dirty()（節錄）', fn: 'void mark_buffer_dirty(struct buffer_head *bh)', from: 'if (!test_set_buffer_dirty(bh)) {', to: '__mark_inode_dirty(mapping->host, I_DIRTY_PAGES);', focus: {
     bh: 'if (!test_set_buffer_dirty(bh)) {',
-    flag: { has: 'if (!folio_test_set_dirty(folio)) {', refs: ['d-flag'] },
-    tree: { has: '__folio_mark_dirty(folio, mapping, 0);', refs: ['d-mark'] },
-    inode: { has: '__mark_inode_dirty(mapping->host, I_DIRTY_PAGES);', refs: ['d-inode'] } } })
+    flag: { has: 'if (!folio_test_set_dirty(folio)) {', refs: ['dirty-p3'] },
+    tree: { has: '__folio_mark_dirty(folio, mapping, 0);', refs: ['dirty-n0'] },
+    inode: { has: '__mark_inode_dirty(mapping->host, I_DIRTY_PAGES);', refs: ['dirty-list'] } } })
 .p('mmap 寫入從缺頁進來。ext4 的 <code>page_mkwrite</code> 同樣經 buffer_head 弄髒。之後缺頁路徑再呼叫 <code>folio_mark_dirty()</code>，它轉到 <code>-&gt;dirty_folio</code>（ext4 最後到 <code>block_dirty_folio()</code>）。在這個設定下，那時 folio 已經是髒的，不會重做。')
 .fig({ type: 'table', id: 'wpath', title: '兩條路誰先把 folio 弄髒（B1、ext4 delalloc，ftrace 實測）', cols: ['寫法', '呼叫到 __folio_mark_dirty() 的路'], rows: [
     { cells: ['<code>write()</code>', '<code>ext4_da_write_end</code> → <code>block_write_end</code> → <code>block_commit_write</code> → <code>mark_buffer_dirty</code>'] },
@@ -34,13 +41,16 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
     lock: 'xa_lock_irqsave(&mapping->i_pages, flags);',
     race: 'if (folio->mapping) {	/* Race with truncate? */',
     acct: 'folio_account_dirtied(folio, mapping);',
-    mark: { has: 'PAGECACHE_TAG_DIRTY);', refs: ['d-mark'] } } })
-.fig({ type: 'flow', id: 'dirty', title: '髒這件事記在三層', nodes: [
-    { id: 'd-flag', label: 'folio 的 dirty 旗標', sub: '這個 folio 要寫', kind: 'mem', col: 0, row: 0 },
-    { id: 'd-mark', label: 'XArray 的 DIRTY mark', sub: '這棵樹的哪些格要寫', kind: 'mem', col: 1, row: 0 },
-    { id: 'd-inode', label: 'wb 的 b_dirty 串列', sub: '哪些檔案要寫', kind: 'mem', col: 2, row: 0 } ],
-  edges: [ { from: 'd-flag', to: 'd-mark', kind: 'pass' }, { from: 'd-mark', to: 'd-inode', kind: 'pass' } ] })
-.p(`三層各回答一個問題。${r('d-inode', '串列')}讓寫回的人不必看乾淨的檔案。${r('d-mark', 'mark')}會往 XArray 的上層節點傳，整棵乾淨的子樹直接跳過。${r('d-flag', '旗標')}讓手上只有 folio 的人（例如回收）一看就知道。`)
+    mark: { has: 'PAGECACHE_TAG_DIRTY);', refs: ['dirty-n0'] } } })
+.p('有了這些記號，找髒頁就從上往下走。看圖裡哪些地方根本不用走進去：')
+.fig({ type: 'tree', id: 'dirty', title: '從上往下找髒頁，乾淨的整塊跳過', alt: '裝置的串列只掛髒檔案，檔案的樹只有一邊有髒記號，往下找到兩個髒頁，乾淨的檔案和乾淨的子樹都不必看',
+  width: 390, height: 372, legend: '每個節點有 64 格，每格附一個 DIRTY mark 位元，只畫用到的。假設一個 folio 是一頁。虛線是寫回時不必看的部分。',
+  items: { list: B(110, 30, 200, 44, '裝置的髒檔案串列', { sub: 'b_dirty', tone: 'warn' }), clean: B(318, 30, 124, 44, '檔案 B', { sub: '乾淨，不在串列', tone: 'mute' }),
+    ino: B(110, 112, 130, 44, '檔案 A', { sub: '有髒頁', tone: 'warn' }), root: B(195, 196, 190, 44, '樹的上層節點', { sub: '左格有 DIRTY mark', tone: 'warn' }),
+    n0: B(110, 280, 150, 44, '第 0–63 頁', { sub: '有 DIRTY mark', tone: 'warn' }), n1: B(300, 280, 150, 44, '第 64–127 頁', { sub: '沒有，整塊跳過', tone: 'mute' }),
+    p3: B(60, 350, 98, 36, '第 3 頁 髒', { tone: 'red' }), p5: B(166, 350, 98, 36, '第 5 頁 髒', { tone: 'red' }) },
+  edges: { a: { from: 'list', to: 'ino' }, b: { from: 'ino', to: 'root' }, c: { from: 'root', to: 'n0' }, d: { from: 'root', to: 'n1', dashed: true }, e: { from: 'n0', to: 'p3' }, f: { from: 'n0', to: 'p5' } }, hot: ['a', 'b', 'c', 'e', 'f'] })
+.p(`三層各回答一個問題。${r('dirty-list', '串列')}讓寫回的人不必看乾淨的檔案。${r('dirty-n0', 'mark')}會往 XArray 的上層節點傳，整棵乾淨的子樹直接跳過。${r('dirty-p3', '旗標')}讓手上只有 folio 的人（例如回收）一看就知道。`)
 .aside('<p><code>folio_account_dirtied()</code> 同時加好幾個計數器：全機的 <code>NR_FILE_DIRTY</code>、這顆裝置的 <code>WB_RECLAIMABLE</code>、目前行程的 <code>nr_dirtied</code>。後面的門檻和節流都吃這些數字。新增一條「弄髒」的路徑時漏掉記帳，節流就失效。所以使用端呼叫 <code>folio_mark_dirty()</code>，不要只自己 <code>folio_set_dirty()</code>。</p>', { kind: 'warn' })
 .conclude('<b>手法：分層的「有沒有」標記。</b>每一層只回答下一層值不值得看。',
   { proof: '上表：<code>tools/vm.sh apps/ch13-lab/run.sh b1 wpath</code>。實驗 <code>dirty</code>：寫完 32 MiB 的當下 <code>cachestat</code> 回 <code>cache=8192 dirty=8192</code>，磁碟寫出量 <code>pgpgout +0 KiB</code>。' })
@@ -50,20 +60,31 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
   problem: 'mmap 之後的寫入是一道普通的 store 指令，不進核心。寫回清掉 dirty 之後，行程再寫同一個位址，硬體照常完成，核心完全不知道。那份新資料可能永遠不會寫下去。' })
 .p('答案是借用缺頁。需要追蹤髒頁的檔案系統（ext4 是；tmpfs 不需要），共享可寫的檔案頁<b>乾淨時在 page table 裡是唯讀的</b>。第一次寫觸發缺頁，缺頁處理弄髒 folio、改成可寫。寫回之前再把它改回唯讀：')
 .code({ file: PW, fn: 'bool folio_clear_dirty_for_io(struct folio *folio)', title: 'folio_clear_dirty_for_io()（節錄）', from: 'if (mapping && mapping_can_writeback(mapping)) {', to: 'if (folio_test_clear_dirty(folio)) {', focus: {
-    mk: { has: 'if (folio_mkclean(folio))', refs: ['mk-2'] },
+    mk: { has: 'if (folio_mkclean(folio))', refs: ['mk-pte'] },
     md: 'folio_mark_dirty(folio);',
-    clr: { has: 'if (folio_test_clear_dirty(folio)) {', refs: ['mk-3'] } } })
+    clr: { has: 'if (folio_test_clear_dirty(folio)) {', refs: ['mk-pg'] } } })
 .p('<code>folio_mkclean()</code> 透過反向映射（Ch12）找到每個映射它的 PTE，改成唯讀並清掉 PTE 的 dirty 位元。如果有任何 PTE 是髒的，把這件事補記到 folio 上。然後才清 folio 的 dirty 旗標。之後的寫入一定再缺頁一次。')
 .p('缺頁這一端的收尾在 <code>fault_dirty_shared_page()</code>。ext4 在它之前的 <code>page_mkwrite</code> 就弄髒了（上一節），這裡的 <code>folio_mark_dirty()</code> 是給沒有這樣做的檔案系統：')
 .code({ file: 'mm/memory.c', fn: 'static vm_fault_t fault_dirty_shared_page(struct vm_fault *vmf)', title: 'fault_dirty_shared_page()（節錄）', from: 'dirtied = folio_mark_dirty(folio);', to: 'balance_dirty_pages_ratelimited(mapping);', focus: {
     d: 'dirtied = folio_mark_dirty(folio);', t: 'balance_dirty_pages_ratelimited(mapping);' } })
 .p('注意最後一行：<b>mmap 寫入也要過節流點</b>。否則用 mmap 就能繞過限制。')
-.fig({ type: 'flow', id: 'mk', title: '一個共享檔案頁的寫入循環', nodes: [
-    { id: 'mk-1', label: '寫入缺頁', sub: '弄髒 folio、PTE 改可寫', kind: 'code', col: 0, row: 0 },
-    { id: 'mk-2', label: 'folio_mkclean', sub: 'PTE 改回唯讀', kind: 'code', col: 1, row: 0 },
-    { id: 'mk-3', label: '清 dirty、送 I/O', sub: '寫回進行中', kind: 'code', col: 2, row: 0 },
-    { id: 'mk-4', label: '行程再寫', sub: 'PTE 唯讀，缺頁', kind: 'code', col: 1, row: 1 } ],
-  edges: [ { from: 'mk-1', to: 'mk-2', kind: 'call' }, { from: 'mk-2', to: 'mk-3', kind: 'call' }, { from: 'mk-3', to: 'mk-4', kind: 'back' }, { from: 'mk-4', to: 'mk-1', kind: 'back' } ] })
+.p('一步一步看 PTE 的權限什麼時候放開、什麼時候收走：')
+.fig({ type: 'anim', id: 'mk', title: '寫回前收走寫入權限，下次寫就會缺頁', alt: '唯讀的頁被寫會缺頁，核心標髒並開放寫入，之後再寫不通知；寫回前改回唯讀，下一次寫又會缺頁',
+  width: 390, height: 250, legend: '假設 PTE 一開始就在，而且是唯讀。只畫一個行程映射這頁。',
+  code: { cite: 'mm/page-writeback.c', lines: ['if (folio_mkclean(folio))', '    folio_mark_dirty(folio);', 'if (folio_test_clear_dirty(folio)) {'] },
+  items: { app: B(54, 50, 96, 56, '行程', { sub: '還沒寫' }), pte: B(195, 50, 96, 56, 'PTE', { sub: '唯讀' }), k: B(336, 50, 96, 56, '核心', { sub: '沒事' }),
+    pg: B(125, 180, 170, 60, '快取頁：v1', { sub: '乾淨', tone: 'ok' }), dk: B(320, 180, 120, 60, '磁碟：v1') },
+  edges: { w: { from: 'app', to: 'pte' }, f: { from: 'pte', to: 'k', }, m: { from: 'pte', to: 'pg' }, io: { from: 'pg', to: 'dk' } }, hidden: ['w', 'f', 'io'],
+  steps: [
+    { say: '頁和磁碟內容一樣。PTE 刻意設成唯讀，讀沒問題，寫會被擋。', hot: ['pte'] },
+    { say: '行程寫這頁。PTE 不准寫，CPU 觸發缺頁，核心因此知道有人要寫。', set: { app: { sub: '寫 v2' }, k: { sub: '收到缺頁', tone: 'accent' } }, show: ['w', 'f'], hot: ['w', 'f'] },
+    { say: '核心先把頁記成髒的，再把 PTE 改成可寫。', set: { pg: { sub: '髒', tone: 'warn' }, pte: { sub: '可寫', tone: 'warn' }, k: { sub: '已記下' } }, hide: ['f'], hot: ['pg', 'pte'] },
+    { say: '寫入重做成功。接著再寫 v3，PTE 准寫，不會缺頁，核心也不需要知道。', set: { app: { sub: '寫 v2、v3' }, pg: { label: '快取頁：v3' }, k: { sub: '沒收到通知', tone: 'plain' } }, hot: ['w', 'pg'] },
+    { say: '要寫回了。核心先把 PTE 改回唯讀，以後的寫都會被擋。', line: 0, set: { pte: { sub: '唯讀', tone: 'plain' }, app: { sub: '沒在寫' }, k: { sub: '準備寫回' } }, hide: ['w'], hot: ['pte'] },
+    { say: '真的有 PTE 被改，表示先前開放過寫入。把這件事補記成 folio 的髒，下一步再一起清。', line: 1, hot: ['pg'] },
+    { say: '權限收走之後，才清掉 dirty 旗標，把 v3 寫到磁碟。寫完後兩邊又一樣了。', line: 2, set: { dk: { label: '磁碟：v3' }, pg: { sub: '乾淨', tone: 'ok' } }, show: ['io'], hot: ['io', 'dk'] },
+    { say: '行程又要寫 v4。PTE 是唯讀，再缺頁一次，核心又知道了。', set: { app: { sub: '寫 v4' }, k: { sub: '收到缺頁', tone: 'accent' } }, show: ['w', 'f'], hide: ['io'], hot: ['w', 'f'] } ] })
+.p('實驗量到其中兩步：第 4 步的寫 <code>faults=0</code>，第 8 步的寫 <code>faults=1</code>。')
 .conclude('<b>手法：硬體不會通知你的事，用權限位元讓它缺頁。</b>乾淨的頁先設唯讀，第一次寫就是通知。',
   { proof: '實驗 <code>fault</code>：第一次寫之後再寫 <code>faults=0</code>；<code>msync(MS_SYNC)</code> 之後再寫 <code>faults=1</code>；接著再寫 <code>faults=0</code>。', cite: [PW, 'if (folio_mkclean(folio))'] })
 
@@ -115,10 +136,20 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
 .code({ file: PW, fn: 'void __folio_start_writeback(struct folio *folio, bool keep_write)', title: '__folio_start_writeback()（節錄）', from: 'xas_lock_irqsave(&xas, flags);', to: 'xas_unlock_irqrestore(&xas, flags);', focus: {
     wb: 'folio_test_set_writeback(folio);', set: 'xas_set_mark(&xas, PAGECACHE_TAG_WRITEBACK);', redirty: 'if (!folio_test_dirty(folio))' } })
 .p('先設 writeback mark，再清 dirty mark；而且只在 folio 沒有又變髒時才清。<b>任何時刻，一個資料還沒寫完的 folio 至少帶一個 mark。</b>')
+.p('看圖中間，第一份還在寫出、行程又改了同一頁的那一段：')
+.fig({ type: 'timeline', id: 'mark', title: '寫出途中又被改，兩個 mark 會同時存在', alt: '第一次寫出途中行程又弄髒同一頁，DIRTY 和 WRITEBACK 兩個 mark 重疊，寫完後還要再寫一次',
+  width: 390, height: 230, legend: '不按比例。兩列是同一頁在 XArray 上的兩個 mark。假設裝置允許寫出途中改內容。',
+  items: { e1: T(80, 16, '弄髒'), e2: T(150, 16, '送出'), e3: T(222, 16, '又弄髒'), e4: T(312, 16, '再送出'), e5: T(270, 154, '寫完'), v5: V(270, 90, 100),
+    v1: V(80, 90, 120), v2: V(150, 90, 120), v3: V(222, 90, 120), v4: V(312, 90, 120),
+    l1: L(66, '髒'), l2: L(116, '寫出中'), d1: bar(80, 150, 66, '要寫', 'warn'), d2: bar(222, 312, 66, '還要再寫', 'warn'),
+    w1: bar(150, 270, 116, '第一份在路上', 'accent'), w2: bar(312, 384, 116, '第二份', 'accent'),
+    t: L(180, '從弄髒到最後寫完，每一刻至少有一條。', { tone: 'ok' }), t2: L(208, '第一份寫完時「髒」還在，所以知道要再寫。') },
+  edges: {}, hot: ['d2', 'w1'] })
+.p('所以途中的修改不會漏掉。folio 自己的 dirty 旗標不在圖上，它比 mark 早一點清（在 <code>folio_clear_dirty_for_io()</code>），那時 folio 還鎖著。')
 .p('inode 層也有同樣的順序問題。寫完一個 inode 後，先清 <code>I_DIRTY</code>，再看樹上還有沒有髒 mark：')
 .code({ file: FS, fn: '__writeback_single_inode(struct inode *inode, struct writeback_control *wbc)', title: '__writeback_single_inode()（節錄）', from: 'spin_lock(&inode->i_lock);', to: 'inode_state_set(inode, I_DIRTY_PAGES);', focus: {
     clr: 'inode_state_clear(inode, dirty);', mb: 'smp_mb();', chk: 'if (mapping_tagged(mapping, PAGECACHE_TAG_DIRTY))' } })
-.p('這裡的 <code>smp_mb()</code> 和 <code>__mark_inode_dirty()</code> 裡的那一個成對（Ch9 的 store buffering）。弄髒的一方：先打 mark，再看 <code>I_DIRTY_PAGES</code>。寫回的一方：先清旗標，再看 mark。兩邊都有屏障，才不會雙方都看到舊值。')
+.p('這裡的 <code>smp_mb()</code> 和 <code>__mark_inode_dirty()</code> 裡的那一個成對（Ch9 第 2 回的 store buffering）。弄髒的一方：先打 mark，再看 <code>I_DIRTY_PAGES</code>。寫回的一方：先清旗標，再看 mark。兩邊都有屏障，才不會雙方都看到舊值。')
 .aside('<p>改這一段時要問的問題：「如果另一顆 CPU 在這兩行中間弄髒一頁，誰會發現？」先清再查是固定形狀。反過來寫（先查再清）就有遺失的窗口。</p>', { kind: 'warn' })
 .conclude('<b>不變量：還沒寫完的資料一定看得到某個 mark 或旗標。手法：先清旗標、屏障、再重查。</b>',
   { proof: '原始碼的順序。執行期沒有可靠的方法刻意打中這個窗口，未確認。', cite: [FS, 'Paired with smp_mb() in __mark_inode_dirty().'] })
@@ -133,12 +164,15 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
   skip: [['if (pause < min_pause) {', 'break;', ], ['if (unlikely(pause > max_pause)) {', 'pause = max_pause;'], ['trace_balance_dirty_pages(wb,', 'start_time);']],
   focus: { rate: 'task_ratelimit = ((u64)dirty_ratelimit * sdtc->pos_ratio) >>', per: 'period = HZ * pages_dirtied / task_ratelimit;', sleep: 'io_schedule_timeout(pause);' } })
 .p('<code>dirty_ratelimit</code> 是這顆裝置目前撐得住的基本速率。<code>pos_ratio</code> 是修正係數：髒頁比目標多，係數小於 1；比目標少，大於 1。<b>基本週期 <code>period</code> = 剛弄髒的頁數 / 允許速率。</b>真正睡的 <code>pause</code> 還要扣掉上次暫停以來行程自己花掉的時間（think time）。扣完小於下限 <code>min_pause</code> 就這次不睡，大於 <code>max_pause</code> 就截到上限。所以越接近上限睡越久，是連續的斜坡，不是一道牆。')
-.fig({ type: 'memory', id: 'th', title: '實驗 throttle：dirty_bytes = 8 MiB、dirty_background_bytes = 4 MiB（單位：頁）', regions: [
-    { id: 'th-a', label: '放行', sub: '0 – 1024', w: 5, cls: 'ok' },
-    { id: 'th-b', label: '背景寫回中', sub: '1024 – 1536', w: 3, cls: 'ok' },
-    { id: 'th-c', label: '開始睡', sub: '1536 – 2048', w: 4, cls: 'hot' } ],
-  ptrs: [ { id: 'th-bg', label: '背景門檻 1024', at: 'th-b' }, { id: 'th-fr', label: 'freerun 1536', at: 'th-c' }, { id: 'th-lim', label: 'limit 2048', at: 'th-c:end' } ],
-  caption: 'trace 印出的 setpoint=1792 正好是 freerun 和 limit 的中點。' })
+.p('實驗 <code>throttle</code> 設 <code>dirty_bytes</code> = 8 MiB（2048 頁）、<code>dirty_background_bytes</code> = 4 MiB（1024 頁），freerun 線就在 1536 頁。背景寫回從 1024 頁就開始，到 1536 頁為止都不管寫入者。看超過之後 <code>pos_ratio</code> 怎麼降：')
+.fig({ type: 'tree', id: 'th', title: '越靠近上限，准許的寫入速度越低', alt: '髒頁從 1536 增加到 2048，准許速度從基本速率的 2 倍，經 1 倍，降到 0',
+  width: 390, height: 262, legend: '高度是基本速率的倍數，照公式算出來，不是實測。只算髒頁總量這一項，實際還會依這顆裝置的髒頁數修正。',
+  items: { c0: thCol(50, 120, 'ok'), c1: thCol(120, 67.5, 'ok'), c2: thCol(190, 60, 'accent'), c3: thCol(260, 52.5, 'warn'), c4: B(330, 174, 50, 4, '', { tone: 'red' }),
+    a0: T(50, 42, '2 倍'), a1: T(120, 94, '1.1 倍'), a2: T(190, 97, '1 倍'), a3: T(260, 110, '0.9 倍'), a4: T(330, 158, '0'),
+    x0: T(50, 194, '1536'), x1: T(120, 194, '1664'), x2: T(190, 194, '1792'), x3: T(260, 194, '1920'), x4: T(330, 194, '2048'),
+    y0: T(50, 216, '開始管', { size: 13 }), y2: T(190, 216, '目標', { size: 13 }), y4: T(330, 216, '上限', { size: 13 }), t: T(195, 244, '髒頁數（1536 以下不管）', { size: 13 }) },
+  edges: {}, hot: ['c2', 'c4'] })
+.p('髒頁少於目標就放快，多於目標就放慢，到上限才降到 0。trace 印出的 <code>setpoint=1792</code> 就是圖上的目標，正好是 1536 和 2048 的中點。')
 .conclude('<b>手法：用回授控制代替硬上限。</b>節流點放在製造問題的行程上，誰弄髒誰付時間。',
   { proof: '實驗 <code>throttle</code>（磁碟限速 8 MiB/s，寫 128 MiB）：<code>events=810, slept=438, total pause=11560 ms, max=76 ms</code>。一筆樣本：<code>limit=2048 setpoint=1792 dirty=2048 ... pause=12</code>。數字每次不同。' })
 

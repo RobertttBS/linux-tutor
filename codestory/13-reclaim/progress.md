@@ -221,3 +221,9 @@ oom 測試有時連殺兩個，成因未確認。
 ### 正文修正（主 agent 決定）
 - `ch01-page-cache.js:96`「視窗會逐步放大」→「視窗大致會越來越大，上限是 `ra_pages`」。`page_cache_async_ra()` 會把結尾往下對齊，單次可能變小。依公式推算，ext4 開大 folio 時前幾批是 4、8、4、8、8、16，沒有實測。
 - `ch06-oom.js:62`「接著它排一個 2 秒後的計時器」→「接著 `__oom_kill_process()` 呼叫 `queue_oom_reaper()`，排一個 2 秒後的計時器」。`mark_oom_victim()` 本身不排計時器。
+
+#### 補圖結果（2026-12-25）
+- 完成 14 張：again、win（動畫）、dirty、mk（動畫）、mark、th、doors、wm、fz、lists、rd（動畫）、swp（動畫）、score、reap。
+- 事實審查、新手審查：都沒有 P1，P2 已處理。
+- 正文修正：預讀視窗不保證每次變大；2 秒計時器由 `__oom_kill_process()` 排；swap 用掉一半以上就算快滿；寫完後要等回收再掃到，格子才換成 shadow。
+- 未驗證：本章實驗讀回時會放掉槽（由公式推得）；reaper 實際出手；`fz` 的競爭；預讀各批大小。

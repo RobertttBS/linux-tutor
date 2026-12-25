@@ -4,6 +4,7 @@ const S = require('../../tools/code-story/scripts/story-lib.js');
 const P = S.project({ root: '/Volumes/LinuxSrc/linux', config: path.resolve(__dirname, '../../builds/b1/.config') });
 const r = (id, t) => `<span data-ref="${id}">${t}</span>`;
 const VS = 'mm/vmscan.c';
+const B = (x, y, w, h, label, o = {}) => ({ shape: 'box', x, y, w, h, label, ...o });
 
 P.chapter({ series: __dirname + '/series.json', n: 5 })
 
@@ -55,13 +56,31 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
 .code({ file: 'mm/page_io.c', fn: 'int swap_writeout(struct swap_io_ctx *ctx, struct folio *folio)', title: 'swap_writeout()（節錄：三種不寫裝置的情況和寫出）', from: 'if (folio_free_swap(folio))', to: '__swap_writeout(ctx, folio);',
   skip: [['rcu_read_lock();', 'rcu_read_unlock();', ]],
   focus: { free: 'if (folio_free_swap(folio))', zero: 'if (is_folio_zero_filled(folio)) {', z: 'if (zswap_store(folio)) {', w: '__swap_writeout(ctx, folio);' } })
-.p('沒人還需要這一槽、整頁是 0、或 zswap 收下壓縮版時，都不必寫裝置。寫完之後 <code>__remove_mapping()</code> 把 swap table 那一格從 PFN 換成 shadow，頁框釋放。')
-.fig({ type: 'flow', id: 'life', title: '一個 anon 頁換出的四步', nodes: [
-    { id: 'l1', label: '分槽', sub: '格子 = PFN', kind: 'code', col: 0, row: 0 },
-    { id: 'l2', label: 'unmap', sub: 'PTE = swap entry', kind: 'code', col: 1, row: 0 },
-    { id: 'l3', label: '寫出', sub: 'writeback 旗標', kind: 'code', col: 2, row: 0 },
-    { id: 'l4', label: '釋放頁框', sub: '格子 = shadow', kind: 'code', col: 3, row: 0 } ],
-  edges: [ { from: 'l1', to: 'l2', kind: 'call' }, { from: 'l2', to: 'l3', kind: 'call' }, { from: 'l3', to: 'l4', kind: 'call' } ] })
+.p('沒人還需要這一槽、整頁是 0、或 zswap 收下壓縮版時，都不必寫裝置。寫完之後，下一輪回收再掃到這頁，<code>__remove_mapping()</code> 才把 swap table 那一格從 PFN 換成 shadow，頁框釋放。')
+.p('看 PTE 和格子的箭頭：每一步都先有新的去處，才拆掉舊的。')
+.fig({ type: 'anim', id: 'swp', title: '換出再換入，每一刻都找得到內容', alt: 'anon 頁先分到槽，PTE 改記槽號，寫到裝置後頁框釋放；再讀時配新頁框，從裝置讀回，PTE 改指新頁框',
+  width: 390, height: 290, legend: '只畫一個 PTE、一個槽，槽號取自實驗，省略 TLB、全零頁和 zswap。程式碼節錄自 3 個函式，省略部分參數。第 6–8 步的程式在下一節，所以沒有標出程式碼行。',
+  code: { cite: 'mm/vmscan.c', lines: ['ret = folio_alloc_swap(folio);', 'try_to_unmap(folio, flags);', 'res = swap_writeout(ctx, folio);', '__swap_cache_del_folio(ci, …, shadow, true);'],
+    src: [null, null, null, '__swap_cache_del_folio(ci, folio, swap, shadow, true);'] },
+  items: {
+    pte: B(82, 50, 144, 56, '行程的 PTE', { sub: '指向頁框 P' }),
+    fr: B(308, 50, 144, 56, '頁框 P', { sub: '內容在這裡', tone: 'ok' }),
+    nf: B(308, 50, 144, 56, '頁框 Q', { sub: '還沒有內容' }),
+    tb: B(82, 230, 144, 56, '槽 512 的格子', { sub: '空' }),
+    dk: B(308, 230, 144, 56, '裝置上的槽 512', { sub: '沒有內容', tone: 'mute' }) },
+  edges: { pf: { from: 'pte', to: 'fr' }, tf: { from: 'tb', to: 'fr' }, pt: { from: 'pte', to: 'tb' }, wr: { from: 'fr', to: 'dk', label: '寫出' }, td: { from: 'tb', to: 'dk', label: '同槽號' },
+    tq: { from: 'tb', to: 'nf' }, rdq: { from: 'dk', to: 'nf', label: '讀回' }, pq: { from: 'pte', to: 'nf' } },
+  hidden: ['nf', 'tf', 'pt', 'wr', 'td', 'tq', 'rdq', 'pq'],
+  steps: [
+    { say: '一個 anon 頁，內容只在頁框 P。沒有檔案可退，不能直接丟。', hot: ['pf', 'fr'] },
+    { say: '先分到槽 512。它在 swap table 的格子指向 P。次數 0：還沒有 PTE 記著這一槽。', line: 0, set: { tb: { sub: '指向 P，次數 0', tone: 'accent' } }, show: ['tf'], hot: ['tb', 'tf'] },
+    { say: 'PTE 改記槽號 512，次數變 1。行程這時來讀會缺頁，但順著格子仍找得到 P。', line: 1, set: { pte: { sub: '記著槽 512' }, tb: { sub: '指向 P，次數 1' } }, show: ['pt'], hide: ['pf'], hot: ['pte', 'pt'] },
+    { say: '把內容寫到裝置。寫完後，頁框和裝置各有一份。', line: 2, set: { dk: { sub: '內容在這裡', tone: 'ok' } }, show: ['wr'], hot: ['wr', 'dk'] },
+    { say: '寫完後，回收再掃到它，格子改存 shadow：一個記著「何時被回收」的數字，不再指向頁框。P 可以釋放了，內容在裝置上。', line: 3, set: { tb: { sub: 'shadow，次數 1', tone: 'warn' }, fr: { sub: '已釋放', tone: 'mute' } }, show: ['td'], hide: ['tf', 'wr'], hot: ['tb', 'td', 'fr'] },
+    { say: '行程再讀，缺頁。配新頁框 Q 並上鎖，讓格子指向它。別人這時也來要，會等 Q 讀完，不會重複讀。', set: { tb: { sub: '指向 Q，次數 1', tone: 'accent' } }, show: ['nf', 'tq'], hide: ['fr', 'td'], hot: ['nf', 'tb', 'tq'] },
+    { say: '從裝置把內容讀進 Q。', set: { nf: { sub: '內容在這裡', tone: 'ok' } }, show: ['rdq'], hot: ['rdq', 'nf'] },
+    { say: '在鎖裡把次數減回 0，PTE 改指 Q。裝置那份先留著：Q 沒被改過的話，下次換出不用重寫。', set: { pte: { sub: '指向頁框 Q' }, tb: { sub: '指向 Q，次數 0' } }, show: ['pq'], hide: ['pt', 'rdq'], hot: ['pte', 'pq'] } ] })
+.p('換出時先讓格子指向頁框，才改 PTE；寫完，才放掉頁框。換入時倒過來走，最後三步的程式在下一節。第 8 步把槽留著，是讀取造成的缺頁、swap 用不到一半、頁沒有被 mlock、裝置也不是同步型的情形。什麼時候會放掉，第 5 節再講。本章實驗的 swap 用掉超過一半，照程式會走放掉的那條路（沒有實測）。')
 .conclude('<b>手法：先建好「去哪裡找」，再拆掉舊的指標。</b>缺頁時找得到內容：在 swap cache，或在裝置上（全 0 頁只記一個旗標，開了 zswap 時在壓縮池）。',
   { proof: '實驗 <code>swap</code>（64 MiB 上限，寫 128 MiB）：<code>memory.swap.current=65MB</code>；讀 <code>/proc/self/pagemap</code> 看到第 0 頁是 <code>swapped</code>、<code>type=0 offset=512</code>，第 1 頁 <code>offset=513</code>。', cite: ['mm/rmap.c', 'inc_mm_counter(mm, MM_SWAPENTS);'] })
 
@@ -88,7 +107,7 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
 .p('換入之後要不要順手放掉 swap cache，也是一個取捨：')
 .code({ file: 'mm/memory.c', fn: 'static inline bool should_try_to_free_swap(struct swap_info_struct *si,', focus: {
     fast: 'if (data_race(si->flags & SWP_SYNCHRONOUS_IO))', full: 'if (mem_cgroup_swap_full(folio) || (vma->vm_flags & VM_LOCKED) ||', wr: 'return (fault_flags & FAULT_FLAG_WRITE) && exclusive;' } })
-.p('留著：下次回收不必重寫（內容沒變時）。放掉：省 swap 空間。快的裝置、swap 快滿、頁被 mlock、或馬上要寫（裝置上那份會過期）時放掉。')
+.p('留著：下次回收不必重寫（內容沒變時）。放掉：省 swap 空間。快的裝置、swap 用掉一半以上（核心就當成快滿）、頁被 mlock、或馬上要寫（裝置上那份會過期）時放掉。')
 .aside('<p>寫會碰 swap entry 的程式（自己走 page table 的那種）要記得：非 present 的 PTE 可能是 swap、migration、poison 等不同種類。先用 <code>softleaf_from_pte()</code> 分型，不要直接當成 swap。複製一個 swap PTE 要加次數，清掉要減次數。</p>', { kind: 'warn' })
 .conclude('<b>手法：兩種持有者分開記（次數與型別），兩邊都歸零才釋放。</b>',
   { proof: '原始碼。fork 後父子共用槽的次數變化沒有量，未確認：查法是在 <code>swap</code> 測試裡換出後 <code>fork()</code>，比較 <code>SwapFree</code> 在父子各自讀回前後的值。', cite: ['mm/swap_state.c', 'if (!folio_swapped) {'] })

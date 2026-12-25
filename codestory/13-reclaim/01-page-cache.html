@@ -204,13 +204,438 @@ svg g.go{cursor:pointer}
   .hero h1{font-size:26px} .ix-hero h1{font-size:28px}
   .pn{grid-template-columns:1fr}
 }
-@media (max-width:640px){ .tbl th{min-width:4.5em} figure.fig .body{overflow-x:auto} figure.fig svg{width:auto;min-width:680px} }
+figure.fig .fx-swipe{display:none;font-size:13px;color:var(--mute)}
+@media (max-width:640px){ figure.fig .fx-swipe{display:inline} figure.fig{padding-left:7px;padding-right:7px;margin-left:-12px;margin-right:-12px} .tbl th{min-width:4.5em} figure.fig .body{overflow-x:auto} figure.fig svg{width:auto;min-width:680px} }
 @media print{ .top,nav.toc{display:none} .wrap{display:block} body{background:#fff} }
 @media (prefers-reduced-motion: reduce){
   html{scroll-behavior:auto}
   svg [data-ref]{transition:none}
 }
 /* anim / tree / timeline：播放器樣式只在用到的頁面內嵌，外觀沿用本頁的 token */
+/* anim-figure player styles. Host vars (--panel --ink --mute --line --accent --active --chg) win when defined. */
+:root {
+  --af-bg: #f6f7f9;
+  --af-panel: #ffffff;
+  --af-ink: #1c2330;
+  --af-mute: #545e6e;
+  --af-line: #dfe3ea;
+  --af-accent: #174699;
+  --af-accent-stroke: #2f6fdd;
+  --af-active: #fff3bf;
+  --af-chg: #8f6000;
+  --af-plain-fill: #f8f9fb;
+  --af-plain-stroke: #9aa4b4;
+  --af-accent-fill: #edf3fe;
+  --af-ok-fill: #ebf7ef;
+  --af-ok-stroke: #257a44;
+  --af-ok-ink: #196134;
+  --af-warn-fill: #fff7df;
+  --af-warn-stroke: #a06a00;
+  --af-warn-ink: #7a5200;
+  --af-red-fill: #c23030;
+  --af-red-stroke: #8e1f1f;
+  --af-red-ink: #ffffff;
+  --af-red-text: #a32626;
+  --af-blk-fill: #2b3340;
+  --af-blk-stroke: #1c2330;
+  --af-blk-ink: #ffffff;
+  --af-mute-fill: #f1f3f6;
+  --af-mute-stroke: #7a8494;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --af-bg: #12151b;
+    --af-panel: #1b2029;
+    --af-ink: #e4e8ef;
+    --af-mute: #9aa7ba;
+    --af-line: #2c3441;
+    --af-accent: #a8c9ff;
+    --af-accent-stroke: #6ea3ff;
+    --af-active: #3d3510;
+    --af-chg: #e8b931;
+    --af-plain-fill: #232a35;
+    --af-plain-stroke: #586477;
+    --af-accent-fill: #1b2b4a;
+    --af-ok-fill: #173124;
+    --af-ok-stroke: #4ac97a;
+    --af-ok-ink: #8de0ad;
+    --af-warn-fill: #382c10;
+    --af-warn-stroke: #e0ac22;
+    --af-warn-ink: #f7d26a;
+    --af-red-fill: #b82d2d;
+    --af-red-stroke: #e57070;
+    --af-red-ink: #ffffff;
+    --af-red-text: #ff9d9d;
+    --af-blk-fill: #090c10;
+    --af-blk-stroke: #6e7b91;
+    --af-blk-ink: #f2f5fa;
+    --af-mute-fill: #1e242e;
+    --af-mute-stroke: #6c788b;
+  }
+}
+
+:root[data-theme="dark"] {
+  --af-bg: #12151b;
+  --af-panel: #1b2029;
+  --af-ink: #e4e8ef;
+  --af-mute: #9aa7ba;
+  --af-line: #2c3441;
+  --af-accent: #a8c9ff;
+  --af-accent-stroke: #6ea3ff;
+  --af-active: #3d3510;
+  --af-chg: #e8b931;
+  --af-plain-fill: #232a35;
+  --af-plain-stroke: #586477;
+  --af-accent-fill: #1b2b4a;
+  --af-ok-fill: #173124;
+  --af-ok-stroke: #4ac97a;
+  --af-ok-ink: #8de0ad;
+  --af-warn-fill: #382c10;
+  --af-warn-stroke: #e0ac22;
+  --af-warn-ink: #f7d26a;
+  --af-red-fill: #b82d2d;
+  --af-red-stroke: #e57070;
+  --af-red-ink: #ffffff;
+  --af-red-text: #ff9d9d;
+  --af-blk-fill: #090c10;
+  --af-blk-stroke: #6e7b91;
+  --af-blk-ink: #f2f5fa;
+  --af-mute-fill: #1e242e;
+  --af-mute-stroke: #6c788b;
+}
+
+.af-fig {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 16px;
+  background: var(--panel, var(--af-panel));
+  color: var(--ink, var(--af-ink));
+  border: 1px solid var(--line, var(--af-line));
+  border-radius: 10px;
+  font: 16px/1.6 system-ui, "PingFang TC", "Noto Sans TC", sans-serif;
+  overflow-x: hidden;
+}
+
+.af-fig:focus-visible {
+  outline: 2px solid var(--accent, var(--af-accent-stroke));
+  outline-offset: 2px;
+}
+
+.af-title {
+  margin: 0 0 10px;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.af-stage {
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.af-svg {
+  display: block;
+  margin: 0 auto;
+  width: 100%;
+  height: auto;
+  font-family: system-ui, "PingFang TC", "Noto Sans TC", sans-serif;
+}
+
+.af-legend {
+  margin: 8px 0 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--mute, var(--af-mute));
+}
+
+.af-code-wrap {
+  margin: 10px 0 0;
+  border: 1px solid var(--line, var(--af-line));
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.af-cite {
+  padding: 3px 10px;
+  font: 12px/1.4 ui-monospace, Menlo, Consolas, monospace;
+  color: var(--mute, var(--af-mute));
+  border-bottom: 1px solid var(--line, var(--af-line));
+  background: var(--af-plain-fill);
+}
+
+.af-code {
+  margin: 0;
+  padding: 4px 0;
+  font: 13px/1.65 ui-monospace, Menlo, Consolas, monospace;
+  overflow-x: auto;
+  max-width: 100%;
+}
+
+.af-line {
+  display: block;
+  width: max-content;
+  min-width: 100%;
+  box-sizing: border-box;
+  padding: 0 10px;
+  border-left: 3px solid transparent;
+  white-space: pre;
+}
+
+.af-line.af-on {
+  background: var(--active, var(--af-active));
+  border-left-color: var(--chg, var(--af-chg));
+  font-weight: 600;
+}
+
+.af-cap {
+  display: grid;
+  margin: 10px 0 8px;
+  line-height: 1.65;
+}
+
+.af-cap > span {
+  grid-area: 1 / 1;
+}
+
+.af-cap-sizer {
+  visibility: hidden;
+}
+
+.af-cap-live {
+  visibility: visible;
+}
+
+.af-ctrl {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.af-btn {
+  font: inherit;
+  font-size: 14px;
+  color: var(--ink, var(--af-ink));
+  background: transparent;
+  border: 1px solid var(--line, var(--af-line));
+  border-radius: 6px;
+  padding: 4px 14px;
+  cursor: pointer;
+}
+
+.af-btn:hover:not(:disabled) {
+  border-color: var(--mute, var(--af-mute));
+}
+
+.af-btn:focus-visible {
+  outline: 2px solid var(--accent, var(--af-accent-stroke));
+  outline-offset: 2px;
+}
+
+.af-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.af-count {
+  margin-left: 4px;
+  font-size: 14px;
+  color: var(--mute, var(--af-mute));
+  font-variant-numeric: tabular-nums;
+}
+
+/* SVG shapes and tones */
+.af-arr {
+  fill: var(--mute, var(--af-mute));
+}
+
+.af-arr-hot {
+  fill: var(--chg, var(--af-chg));
+}
+
+.af-edge line {
+  stroke: var(--mute, var(--af-mute));
+  stroke-width: 2;
+}
+
+.af-edge.af-dashed line {
+  stroke-dasharray: 6 4;
+}
+
+.af-edge.af-hot line {
+  stroke: var(--chg, var(--af-chg));
+  stroke-width: 4;
+}
+
+.af-edge-label {
+  font-size: 13px;
+  font-weight: 600;
+  fill: var(--ink, var(--af-ink));
+  paint-order: stroke fill;
+  stroke: var(--panel, var(--af-panel));
+  stroke-width: 5px;
+  stroke-linejoin: round;
+}
+
+.af-edge-label.af-hot {
+  font-weight: 700;
+}
+
+.af-body {
+  stroke-width: 2;
+}
+
+.af-label {
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.af-sub {
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.af-bar-label {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.af-free-text {
+  font-weight: 600;
+  fill: var(--ink, var(--af-ink));
+}
+.af-tone-accent .af-free-text { fill: var(--af-accent); }
+.af-tone-ok .af-free-text { fill: var(--af-ok-ink); }
+.af-tone-warn .af-free-text { fill: var(--af-warn-ink); }
+.af-tone-red .af-free-text { fill: var(--af-red-text); }
+.af-tone-mute .af-free-text { fill: var(--af-mute-ink, var(--mute)); }
+
+.af-hot-ring {
+  fill: none;
+  stroke: var(--chg, var(--af-chg));
+  stroke-width: 2;
+  stroke-dasharray: 4 3;
+}
+
+.af-text-hot {
+  fill: var(--active, var(--af-active));
+  stroke: var(--chg, var(--af-chg));
+  stroke-width: 2;
+}
+
+.af-item.af-hot .af-body {
+  stroke: var(--chg, var(--af-chg));
+  stroke-width: 3.5;
+}
+
+.af-shape-vline .af-body {
+  stroke: var(--mute, var(--af-mute));
+  stroke-width: 2;
+  stroke-dasharray: 5 4;
+}
+
+.af-shape-vline.af-hot .af-body {
+  stroke: var(--chg, var(--af-chg));
+  stroke-width: 4;
+  stroke-dasharray: none;
+}
+
+/* Tones */
+.af-tone-plain .af-body {
+  fill: var(--af-plain-fill);
+  stroke: var(--af-plain-stroke);
+}
+.af-tone-plain .af-label,
+.af-tone-plain .af-sub,
+.af-tone-plain .af-bar-label {
+  fill: var(--ink, var(--af-ink));
+}
+
+.af-tone-accent .af-body {
+  fill: var(--af-accent-fill);
+  stroke: var(--af-accent-stroke);
+}
+.af-tone-accent .af-label,
+.af-tone-accent .af-sub,
+.af-tone-accent .af-bar-label {
+  fill: var(--af-accent);
+}
+
+.af-tone-ok .af-body {
+  fill: var(--af-ok-fill);
+  stroke: var(--af-ok-stroke);
+}
+.af-tone-ok .af-label,
+.af-tone-ok .af-sub,
+.af-tone-ok .af-bar-label {
+  fill: var(--af-ok-ink);
+}
+
+.af-tone-warn .af-body {
+  fill: var(--af-warn-fill);
+  stroke: var(--af-warn-stroke);
+}
+.af-tone-warn .af-label,
+.af-tone-warn .af-sub,
+.af-tone-warn .af-bar-label {
+  fill: var(--af-warn-ink);
+}
+
+.af-tone-red .af-body {
+  fill: var(--af-red-fill);
+  stroke: var(--af-red-stroke);
+}
+.af-tone-red .af-label,
+.af-tone-red .af-sub,
+.af-tone-red .af-bar-label {
+  fill: var(--af-red-ink);
+}
+
+.af-tone-black .af-body {
+  fill: var(--af-blk-fill);
+  stroke: var(--af-blk-stroke);
+}
+.af-tone-black .af-label,
+.af-tone-black .af-sub,
+.af-tone-black .af-bar-label {
+  fill: var(--af-blk-ink);
+}
+
+.af-tone-mute .af-body {
+  fill: var(--af-mute-fill);
+  stroke: var(--af-mute-stroke);
+  stroke-dasharray: 5 4;
+}
+.af-tone-mute .af-label,
+.af-tone-mute .af-sub,
+.af-tone-mute .af-bar-label {
+  fill: var(--mute, var(--af-mute));
+}
+
+/* 手機：長程式碼行自動換行，重點不會被切掉 */
+@media (max-width: 520px) {
+  .af-code {
+    font-size: 12px;
+  }
+  .af-line {
+    width: auto;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    padding-left: 26px;
+    text-indent: -16px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .af-fig, .af-fig * {
+    transition: none !important;
+    animation: none !important;
+  }
+}
 
 figure.fig .af-fig{max-width:none;overflow:visible;padding:0;border:0;background:none;--mute:var(--ink2);--chg:var(--need-ink)}
 figure.fig .af-svg{width:100%;overflow:visible}
@@ -223,9 +648,731 @@ figure.fig .af-next{border-color:var(--accent);color:var(--accent)}
 <body>
 <div class="top"><a id="home" href="index.html">⌂</a><span id="crumb"></span><span class="sp"></span><button id="theme" type="button" title="切換深淺色">◐</button></div>
 <div class="wrap" id="wrap"></div>
-<script></script>
+<script>/* 從 ~/.claude/skills/anim-figure 複製後修改；本專案以這份為準。
+   差異：mount(host, spec, {ref, onDraw}) 讓圖上的元素能跟正文互相點亮；沒有 steps 的 spec 畫成靜態圖，不顯示按鈕；
+   最後一步的播放鈕寫「重播」。
+   anim-figure player: classic script defining global AnimFigure = { mount }.
+   Also loadable in Node via require() for { stateAt, frameAt }. */
+(function (root) {
+  'use strict';
+
+  var SVG_NS = 'http://www.w3.org/2000/svg';
+  var TRANSITION_MS = 700;
+  // The line stops at the arrowhead's base, so a thick line never covers the tip.
+  var HEAD = 11, HEAD_HOT = 17, TIP_GAP = 2;
+  var figSeq = 0;
+
+  var SHAPE_DEFAULTS = {
+    circle: { r: 26, tone: 'plain' },
+    box: { w: 120, h: 44, tone: 'plain' },
+    tri: { w: 64, h: 54, tone: 'plain' },
+    bar: { w: 1, h: 24, tone: 'plain' },
+    vline: { h: 40, tone: 'plain' },
+    text: { size: 16, anchor: 'middle', tone: 'plain' },
+  };
+
+  function isWide(cp) {
+    return (
+      (cp >= 0x1100 && cp <= 0x115f) ||
+      (cp >= 0x2e80 && cp <= 0x303e) ||
+      (cp >= 0x3040 && cp <= 0xa4cf) ||
+      (cp >= 0xac00 && cp <= 0xd7a3) ||
+      (cp >= 0xf900 && cp <= 0xfaff) ||
+      (cp >= 0xfe10 && cp <= 0xfe6f) ||
+      (cp >= 0xff00 && cp <= 0xff60) ||
+      (cp >= 0xffe0 && cp <= 0xffe6) ||
+      (cp >= 0x20000 && cp <= 0x2fffd) ||
+      (cp >= 0x30000 && cp <= 0x3fffd)
+    );
+  }
+
+  function estTextWidth(text, size) {
+    var w = 0;
+    var s = String(text || '');
+    for (var i = 0; i < s.length; ) {
+      var cp = s.codePointAt(i);
+      w += isWide(cp) ? size : size * 0.58;
+      i += cp > 0xffff ? 2 : 1;
+    }
+    return w;
+  }
+
+  function clamp(v, lo, hi) {
+    return v < lo ? lo : v > hi ? hi : v;
+  }
+
+  function mix(a, b, k) {
+    return a + (b - a) * k;
+  }
+
+  function holdMs(say) {
+    return Math.max(1800, 90 * String(say || '').length);
+  }
+
+  function itemBox(it) {
+    var x = it.x, y = it.y;
+    if (it.shape === 'circle') {
+      var r = it.r;
+      return { x1: x - r, y1: y - r, x2: x + r, y2: y + r, cx: x, cy: y };
+    }
+    if (it.shape === 'box' || it.shape === 'tri') {
+      var hw = it.w / 2, hh = it.h / 2;
+      return { x1: x - hw, y1: y - hh, x2: x + hw, y2: y + hh, cx: x, cy: y };
+    }
+    if (it.shape === 'bar') {
+      var bh = it.h / 2;
+      return { x1: x, y1: y - bh, x2: x + it.w, y2: y + bh, cx: x + it.w / 2, cy: y };
+    }
+    if (it.shape === 'vline') {
+      var vh = it.h / 2;
+      return { x1: x, y1: y - vh, x2: x, y2: y + vh, cx: x, cy: y };
+    }
+    // text
+    var sz = it.size || 16;
+    var tw = estTextWidth(it.label, sz);
+    var anchor = it.anchor || 'middle';
+    var x1 = anchor === 'start' ? x : anchor === 'end' ? x - tw : x - tw / 2;
+    return {
+      x1: x1,
+      y1: y - sz * 0.5,
+      x2: x1 + tw,
+      y2: y + sz * 0.5,
+      cx: x1 + tw / 2,
+      cy: y,
+    };
+  }
+
+  // Ray from (cx, cy) along unit vector (dx, dy) against triangle edges.
+  function triBorder(it, dx, dy) {
+    var cx = it.x, cy = it.y, hw = it.w / 2, hh = it.h / 2;
+    var pts = [
+      [cx, cy - hh],
+      [cx + hw, cy + hh],
+      [cx - hw, cy + hh],
+    ];
+    var best = Infinity;
+    for (var i = 0; i < 3; i++) {
+      var p1 = pts[i], p2 = pts[(i + 1) % 3];
+      var sx = p2[0] - p1[0], sy = p2[1] - p1[1];
+      var denom = dx * sy - dy * sx;
+      if (Math.abs(denom) < 1e-9) continue;
+      var qx = p1[0] - cx, qy = p1[1] - cy;
+      var t = (qx * sy - qy * sx) / denom;
+      var u = (qx * dy - qy * dx) / denom;
+      if (t > 0 && u >= -1e-6 && u <= 1 + 1e-6 && t < best) best = t;
+    }
+    return isFinite(best) ? [cx + dx * best, cy + dy * best] : [cx, cy];
+  }
+
+  function boxBorder(b, dx, dy, pad) {
+    var hw = Math.max(0, (b.x2 - b.x1) / 2) + (pad || 0);
+    var hh = Math.max(0, (b.y2 - b.y1) / 2) + (pad || 0);
+    var tx = Math.abs(dx) > 1e-9 ? hw / Math.abs(dx) : Infinity;
+    var ty = Math.abs(dy) > 1e-9 ? hh / Math.abs(dy) : Infinity;
+    var t = Math.min(tx, ty);
+    if (!isFinite(t)) return [b.cx, b.cy];
+    return [b.cx + dx * t, b.cy + dy * t];
+  }
+
+  function borderPoint(it, dx, dy) {
+    if (it.shape === 'circle') {
+      return [it.x + dx * it.r, it.y + dy * it.r];
+    }
+    if (it.shape === 'tri') {
+      return triBorder(it, dx, dy);
+    }
+    var pad = it.shape === 'text' ? 2 : 0;
+    return boxBorder(itemBox(it), dx, dy, pad);
+  }
+
+  function stateAt(spec, stepIndex) {
+    var steps = spec.steps || [];
+    var idx = clamp(Math.floor(stepIndex), 0, Math.max(0, steps.length - 1));
+    var items = {};
+    var id;
+    for (id in spec.items) {
+      if (!Object.prototype.hasOwnProperty.call(spec.items, id)) continue;
+      var raw = spec.items[id];
+      var def = SHAPE_DEFAULTS[raw.shape] || {};
+      var it = {};
+      var k;
+      for (k in def) it[k] = def[k];
+      for (k in raw) {
+        if (Object.prototype.hasOwnProperty.call(raw, k)) it[k] = raw[k];
+      }
+      items[id] = it;
+    }
+
+    var hidden = Object.create(null);
+    if (Array.isArray(spec.hidden)) {
+      for (var h = 0; h < spec.hidden.length; h++) hidden[spec.hidden[h]] = true;
+    }
+
+    for (var s = 0; s <= idx; s++) {
+      var st = steps[s] || {};
+      if (st.set) {
+        for (id in st.set) {
+          if (!Object.prototype.hasOwnProperty.call(st.set, id) || !items[id]) continue;
+          var patch = st.set[id];
+          for (var p in patch) {
+            if (Object.prototype.hasOwnProperty.call(patch, p)) items[id][p] = patch[p];
+          }
+        }
+      }
+      if (Array.isArray(st.show)) {
+        for (var si = 0; si < st.show.length; si++) delete hidden[st.show[si]];
+      }
+      if (Array.isArray(st.hide)) {
+        for (var hi = 0; hi < st.hide.length; hi++) hidden[st.hide[hi]] = true;
+      }
+    }
+
+    for (id in items) items[id].visible = !hidden[id];
+
+    var edges = {};
+    if (spec.edges) {
+      for (id in spec.edges) {
+        if (!Object.prototype.hasOwnProperty.call(spec.edges, id)) continue;
+        var e = spec.edges[id];
+        var fromIt = items[e.from];
+        var toIt = items[e.to];
+        edges[id] = {
+          from: e.from,
+          to: e.to,
+          label: e.label,
+          dashed: !!e.dashed,
+          visible: !hidden[id] && !!(fromIt && fromIt.visible) && !!(toIt && toIt.visible),
+        };
+      }
+    }
+
+    var curStep = steps[idx] || {};
+    var hot = Array.isArray(curStep.hot) ? curStep.hot.slice() : [];
+    return {
+      step: idx,
+      say: curStep.say || '',
+      line: typeof curStep.line === 'number' ? curStep.line : null,
+      hot: hot,
+      items: items,
+      edges: edges,
+    };
+  }
+
+  var NUM_FIELDS = { x: 1, y: 1, w: 1, h: 1, r: 1, size: 1 };
+
+  function frameAt(spec, t) {
+    var steps = spec.steps || [];
+    var last = Math.max(0, steps.length - 1);
+    var ct = clamp(t, 0, last);
+    var i = Math.floor(ct);
+    var j = Math.min(i + 1, last);
+    var q = ct - i;
+    var k = q * q * (3 - 2 * q); // smoothstep
+
+    var a = stateAt(spec, i);
+    var b = stateAt(spec, j);
+    var cur = k < 0.5 ? a : b;
+    var hotSet = Object.create(null);
+    for (var hi = 0; hi < cur.hot.length; hi++) hotSet[cur.hot[hi]] = true;
+
+    var items = {};
+    var id;
+    for (id in a.items) {
+      var ai = a.items[id], bi = b.items[id], ci = k < 0.5 ? ai : bi;
+      var out = {};
+      var key;
+      for (key in ci) {
+        if (key === 'visible') continue;
+        if (NUM_FIELDS[key] && typeof ai[key] === 'number' && typeof bi[key] === 'number') {
+          out[key] = mix(ai[key], bi[key], k);
+        } else {
+          out[key] = ci[key];
+        }
+      }
+      out.opacity = mix(ai.visible ? 1 : 0, bi.visible ? 1 : 0, k);
+      out.visible = out.opacity > 0;
+      out.hot = !!hotSet[id];
+      items[id] = out;
+    }
+
+    var edges = {};
+    for (id in a.edges) {
+      var ae = a.edges[id], be = b.edges[id];
+      var op = mix(ae.visible ? 1 : 0, be.visible ? 1 : 0, k);
+      edges[id] = {
+        from: ae.from,
+        to: ae.to,
+        label: ae.label,
+        dashed: ae.dashed,
+        opacity: op,
+        visible: op > 0,
+        hot: !!hotSet[id],
+      };
+    }
+
+    return {
+      t: ct,
+      k: k,
+      step: cur.step,
+      say: cur.say,
+      line: cur.line,
+      hot: cur.hot,
+      items: items,
+      edges: edges,
+    };
+  }
+
+  function svgEl(tag, attrs, text) {
+    var node = document.createElementNS(SVG_NS, tag);
+    if (attrs) {
+      for (var k in attrs) {
+        if (attrs[k] !== undefined && attrs[k] !== null) {
+          node.setAttribute(k, String(attrs[k]));
+        }
+      }
+    }
+    if (text !== undefined && text !== null) node.textContent = String(text);
+    return node;
+  }
+
+  function htmlEl(tag, cls, text) {
+    var node = document.createElement(tag);
+    if (cls) node.className = cls;
+    if (text !== undefined && text !== null) node.textContent = String(text);
+    return node;
+  }
+
+  // 箭頭兩端與標籤中心。標籤離線的距離看方向：水平線留半個字高，垂直線留半個字寬。
+  function edgeGeom(edge, items) {
+    if (!edge.visible) return null;
+    var fIt = items[edge.from], tIt = items[edge.to];
+    if (!fIt || !tIt) return null;
+    var fb = itemBox(fIt), tb = itemBox(tIt);
+    var vx = tb.cx - fb.cx, vy = tb.cy - fb.cy;
+    var dist = Math.hypot(vx, vy);
+    if (dist < 1e-3) return null;
+    var dx = vx / dist, dy = vy / dist;
+    var p1 = borderPoint(fIt, dx, dy);
+    var p2 = borderPoint(tIt, -dx, -dy);
+    var back = (edge.hot ? HEAD_HOT : HEAD) + TIP_GAP;
+    var ex = p2[0] - dx * back;
+    var ey = p2[1] - dy * back;
+    if ((ex - p1[0]) * dx + (ey - p1[1]) * dy < 2) {
+      ex = p2[0];
+      ey = p2[1];
+    }
+    var nx = -dy, ny = dx;
+    if (ny > 0.1 || (Math.abs(ny) <= 0.1 && nx < 0)) {
+      nx = -nx;
+      ny = -ny;
+    }
+    var off = Math.abs(ny) * 12 + Math.abs(nx) * (estTextWidth(edge.label, 13) / 2 + 6);
+    return { p1: p1, ex: ex, ey: ey, lx: (p1[0] + ex) / 2 + nx * off, ly: (p1[1] + ey) / 2 + ny * off };
+  }
+
+  function renderEdge(edge, items, uid) {
+    var m = edgeGeom(edge, items);
+    if (!m) return null;
+    var p1 = m.p1, ex = m.ex, ey = m.ey;
+    var g = svgEl('g', {
+      class: 'af-edge' + (edge.hot ? ' af-hot' : '') + (edge.dashed ? ' af-dashed' : ''),
+      opacity: edge.opacity < 1 ? edge.opacity.toFixed(3) : undefined,
+    });
+    var markerId = uid + (edge.hot ? '-arr-hot' : '-arr');
+    g.appendChild(svgEl('line', {
+      x1: p1[0].toFixed(2),
+      y1: p1[1].toFixed(2),
+      x2: ex.toFixed(2),
+      y2: ey.toFixed(2),
+      'marker-end': 'url(#' + markerId + ')',
+    }));
+    if (edge.label) {
+      g.appendChild(svgEl('text', {
+        class: 'af-edge-label' + (edge.hot ? ' af-hot' : ''),
+        x: m.lx.toFixed(2),
+        y: m.ly.toFixed(2),
+        'text-anchor': 'middle',
+        'dominant-baseline': 'central',
+      }, edge.label));
+    }
+    return g;
+  }
+
+  function triPoints(x, y, hw, hh) {
+    return (
+      x.toFixed(2) + ',' + (y - hh).toFixed(2) + ' ' +
+      (x + hw).toFixed(2) + ',' + (y + hh).toFixed(2) + ' ' +
+      (x - hw).toFixed(2) + ',' + (y + hh).toFixed(2)
+    );
+  }
+
+  function renderItem(it) {
+    if (!it.visible) return null;
+    var tone = it.tone || 'plain';
+    var cls = 'af-item af-shape-' + it.shape + ' af-tone-' + tone + (it.hot ? ' af-hot' : '');
+    var g = svgEl('g', {
+      class: cls,
+      opacity: it.opacity < 1 ? it.opacity.toFixed(3) : undefined,
+    });
+    var x = it.x, y = it.y;
+
+    if (it.shape === 'circle') {
+      var r = it.r;
+      if (it.hot) {
+        g.appendChild(svgEl('circle', { class: 'af-hot-ring', cx: x, cy: y, r: r + 5 }));
+      }
+      g.appendChild(svgEl('circle', { class: 'af-body', cx: x, cy: y, r: r }));
+      if (it.label) {
+        g.appendChild(svgEl('text', {
+          class: 'af-label', x: x, y: it.sub ? y - 7 : y,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.label));
+      }
+      if (it.sub) {
+        g.appendChild(svgEl('text', {
+          class: 'af-sub', x: x, y: y + 10,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.sub));
+      }
+    } else if (it.shape === 'box') {
+      var hw = it.w / 2, hh = it.h / 2;
+      if (it.hot) {
+        g.appendChild(svgEl('rect', {
+          class: 'af-hot-ring', x: x - hw - 4.5, y: y - hh - 4.5,
+          width: it.w + 9, height: it.h + 9, rx: 10,
+        }));
+      }
+      g.appendChild(svgEl('rect', {
+        class: 'af-body', x: x - hw, y: y - hh, width: it.w, height: it.h, rx: 7,
+      }));
+      if (it.label) {
+        g.appendChild(svgEl('text', {
+          class: 'af-label', x: x, y: it.sub ? y - 9 : y,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.label));
+      }
+      if (it.sub) {
+        g.appendChild(svgEl('text', {
+          class: 'af-sub', x: x, y: y + 11,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.sub));
+      }
+    } else if (it.shape === 'tri') {
+      var thw = it.w / 2, thh = it.h / 2;
+      if (it.hot) {
+        g.appendChild(svgEl('polygon', {
+          class: 'af-hot-ring',
+          points: triPoints(x, y, thw + 6, thh + 6),
+        }));
+      }
+      g.appendChild(svgEl('polygon', {
+        class: 'af-body', points: triPoints(x, y, thw, thh),
+      }));
+      if (it.label) {
+        g.appendChild(svgEl('text', {
+          class: 'af-label', x: x, y: y + it.h * 0.16,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.label));
+      }
+    } else if (it.shape === 'bar') {
+      var bh = it.h / 2;
+      if (it.hot) {
+        g.appendChild(svgEl('rect', {
+          class: 'af-hot-ring', x: x - 3.5, y: y - bh - 3.5,
+          width: it.w + 7, height: it.h + 7, rx: 7,
+        }));
+      }
+      g.appendChild(svgEl('rect', {
+        class: 'af-body', x: x, y: y - bh, width: it.w, height: it.h, rx: 4,
+      }));
+      if (it.label) {
+        g.appendChild(svgEl('text', {
+          class: 'af-bar-label', x: x + it.w / 2, y: y,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.label));
+      }
+    } else if (it.shape === 'vline') {
+      var vh = it.h / 2;
+      g.appendChild(svgEl('line', {
+        class: 'af-body', x1: x, y1: y - vh, x2: x, y2: y + vh,
+      }));
+      if (it.label) {
+        g.appendChild(svgEl('text', {
+          class: 'af-sub', x: x, y: y - vh - 10,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.label));
+      }
+    } else if (it.shape === 'text') {
+      var sz = it.size || 16;
+      if (it.hot) {
+        var b = itemBox(it);
+        g.appendChild(svgEl('rect', {
+          class: 'af-text-hot',
+          x: b.x1 - 6, y: b.y1 - 4,
+          width: (b.x2 - b.x1) + 12, height: (b.y2 - b.y1) + 8, rx: 5,
+        }));
+      }
+      g.appendChild(svgEl('text', {
+        class: 'af-free-text',
+        x: x, y: y,
+        'font-size': sz,
+        'text-anchor': it.anchor || 'middle',
+        'dominant-baseline': 'central',
+      }, it.label || ''));
+    }
+    return g;
+  }
+
+  function mount(host, spec, opt) {
+    opt = opt || {};
+    var isStatic = !spec.steps;
+    if (isStatic) spec = Object.assign({}, spec, { steps: [{ say: '', hot: spec.hot || [] }] });
+    var uid = 'af-' + (++figSeq);
+    var steps = spec.steps || [];
+    var last = Math.max(0, steps.length - 1);
+    var still = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    host.classList.add('af-fig');
+    if (!isStatic) host.setAttribute('tabindex', '0');
+    host.setAttribute('role', 'region');
+    host.setAttribute('aria-label', spec.title || spec.alt || '');
+    host.replaceChildren();
+
+    if (spec.title) {
+      host.appendChild(htmlEl('h2', 'af-title', spec.title));
+    }
+
+    var stage = htmlEl('div', 'af-stage');
+    var svg = svgEl('svg', {
+      class: 'af-svg',
+      viewBox: '-6 -6 ' + (spec.width + 12) + ' ' + (spec.height + 12),   // 留 6 給靠邊物件的強調外框
+      role: 'img',
+      'aria-label': spec.alt || '',
+    });
+    svg.style.minWidth = (spec.width * 0.8) + 'px';
+    svg.style.maxWidth = (spec.width * 1.4) + 'px';
+
+    var defs = svgEl('defs');
+    function makeMarker(id, cls, size) {
+      var m = svgEl('marker', {
+        id: id,
+        viewBox: '0 0 10 10',
+        refX: '0',
+        refY: '5',
+        markerWidth: size,
+        markerHeight: size,
+        markerUnits: 'userSpaceOnUse',
+        orient: 'auto',
+      });
+      m.appendChild(svgEl('path', { d: 'M0 1 L10 5 L0 9 Z', class: cls }));
+      return m;
+    }
+    defs.appendChild(makeMarker(uid + '-arr', 'af-arr', HEAD));
+    defs.appendChild(makeMarker(uid + '-arr-hot', 'af-arr-hot', HEAD_HOT));
+    svg.appendChild(defs);
+
+    var scene = svgEl('g', { class: 'af-scene' });
+    svg.appendChild(scene);
+    stage.appendChild(svg);
+    host.appendChild(stage);
+
+    if (spec.legend) {
+      host.appendChild(htmlEl('p', 'af-legend', spec.legend));
+    }
+
+    var lineEls = [];
+    if (spec.code && Array.isArray(spec.code.lines) && spec.code.lines.length) {
+      var codeWrap = htmlEl('div', 'af-code-wrap');
+      if (spec.code.cite) {
+        codeWrap.appendChild(htmlEl('div', 'af-cite', spec.code.cite));
+      }
+      var pre = htmlEl('pre', 'af-code');
+      for (var li = 0; li < spec.code.lines.length; li++) {
+        var ln = htmlEl('span', 'af-line', (spec.code.lines[li] || ' ').replace(/([^\t]*)\t/g, function (m, a) { return a + '        '.slice(a.length % 8); }));
+        lineEls.push(ln);
+        pre.appendChild(ln);
+      }
+      codeWrap.appendChild(pre);
+      host.appendChild(codeWrap);
+    }
+
+    // Reserve height for longest caption using stacked CSS grid cells.
+    var cap = htmlEl('div', 'af-cap');
+    for (var ci = 0; ci < steps.length; ci++) {
+      var sizer = htmlEl('span', 'af-cap-sizer', steps[ci].say || '');
+      sizer.setAttribute('aria-hidden', 'true');
+      cap.appendChild(sizer);
+    }
+    var capLive = htmlEl('span', 'af-cap-live', '');
+    capLive.setAttribute('aria-live', 'polite');
+    cap.appendChild(capLive);
+    if (!isStatic) host.appendChild(cap);
+
+    var ctrl = htmlEl('div', 'af-ctrl');
+    var prevBtn = htmlEl('button', 'af-btn af-prev', '上一步');
+    prevBtn.type = 'button';
+    var nextBtn = htmlEl('button', 'af-btn af-next', '下一步');
+    nextBtn.type = 'button';
+    var playBtn = htmlEl('button', 'af-btn af-play', '播放');
+    playBtn.type = 'button';
+    var countEl = htmlEl('span', 'af-count', '1 / ' + steps.length);
+    ctrl.appendChild(prevBtn);
+    ctrl.appendChild(nextBtn);
+    ctrl.appendChild(playBtn);
+    ctrl.appendChild(countEl);
+    if (!isStatic) host.appendChild(ctrl);
+
+    var at = 0;
+    var curT = 0;
+    var run = 0;
+    var rafId = 0;
+    var timer = 0;
+    var playing = false;
+
+    function draw(t) {
+      var fr = frameAt(spec, t);
+      curT = fr.t;
+      var nodes = [];
+      var id, node;
+      function addItem(k) {
+        var n = renderItem(fr.items[k]);
+        if (n) { if (opt.ref) n.setAttribute('data-ref', opt.ref + k); nodes.push(n); }
+      }
+      // 沒有 label 的 box 是外框：最先畫，箭頭才不會被它蓋住。其餘物件畫在箭頭上面，蓋住接點。
+      function isFrame(it) { return it.shape === 'box' && !it.label; }
+      for (id in fr.items) if (isFrame(fr.items[id])) addItem(id);
+      for (id in fr.edges) {
+        node = renderEdge(fr.edges[id], fr.items, uid);
+        if (node) { if (opt.ref) node.setAttribute('data-ref', opt.ref + id); nodes.push(node); }
+      }
+      for (id in fr.items) if (!isFrame(fr.items[id])) addItem(id);
+      scene.replaceChildren.apply(scene, nodes);
+
+      for (var m = 0; m < lineEls.length; m++) {
+        lineEls[m].classList.toggle('af-on', fr.line === m);
+      }
+      if (capLive.textContent !== fr.say) capLive.textContent = fr.say;
+      countEl.textContent = (fr.step + 1) + ' / ' + steps.length;
+      prevBtn.disabled = fr.step <= 0;
+      nextBtn.disabled = fr.step >= last;
+      if (!playing) playBtn.textContent = fr.step >= last ? '重播' : '播放';
+      if (opt.onDraw) opt.onDraw();
+    }
+
+    function cancelAnim() {
+      run++;
+      if (rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+    }
+
+    function stop() {
+      playing = false;
+      if (timer) {
+        clearTimeout(timer);
+        timer = 0;
+      }
+      playBtn.textContent = at >= last ? '重播' : '播放';
+    }
+
+    function go(to, onDone) {
+      var target = clamp(to, 0, last);
+      var from = curT;
+      cancelAnim();
+      var myRun = run;
+      at = target;
+      if (still || target < from || target === from) {
+        draw(target);
+        if (onDone) onDone();
+        return;
+      }
+      var t0 = performance.now();
+      function tick(now) {
+        if (myRun !== run) return;
+        var p = clamp((now - t0) / TRANSITION_MS, 0, 1);
+        draw(p < 1 ? mix(from, target, p) : target);
+        if (p < 1) {
+          rafId = requestAnimationFrame(tick);
+        } else {
+          rafId = 0;
+          if (onDone) onDone();
+        }
+      }
+      rafId = requestAnimationFrame(tick);
+    }
+
+    function scheduleNext() {
+      if (!playing) return;
+      if (at >= last) {
+        stop();
+        return;
+      }
+      timer = setTimeout(function () {
+        timer = 0;
+        if (!playing) return;
+        go(at + 1, scheduleNext);
+      }, holdMs(steps[at].say));
+    }
+
+    prevBtn.addEventListener('click', function () {
+      stop();
+      go(Math.max(0, at - 1));
+    });
+    nextBtn.addEventListener('click', function () {
+      stop();
+      go(Math.min(last, at + 1));
+    });
+    playBtn.addEventListener('click', function () {
+      if (playing) {
+        stop();
+        return;
+      }
+      playing = true;
+      playBtn.textContent = '暫停';
+      if (at >= last) {
+        go(0, scheduleNext);
+      } else {
+        go(at + 1, scheduleNext);
+      }
+    });
+    host.addEventListener('keydown', function (e) {
+      if (e.altKey || e.ctrlKey || e.metaKey) return;
+      if (!host.contains(document.activeElement)) return;
+      if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        stop();
+        go(Math.max(0, at - 1));
+      } else if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        stop();
+        go(Math.min(last, at + 1));
+      }
+    });
+
+    draw(0);
+
+    return {
+      seek: function (t) {
+        stop();
+        cancelAnim();
+        var ct = clamp(Number(t) || 0, 0, last);
+        at = Math.round(ct);
+        draw(ct);
+      },
+      steps: steps.length,
+    };
+  }
+
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = { stateAt: stateAt, frameAt: frameAt, estTextWidth: estTextWidth, itemBox: itemBox, edgeGeom: edgeGeom, mount: mount };
+  } else {
+    root.AnimFigure = { mount: mount };
+  }
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+</script>
 <script>
-const D = {"v":1,"kind":"chapter","nav":{"prev":{"title":"Ch12 虛擬記憶體與 page fault","href":"../12-virtual-memory/index.html"},"next":{"title":"Ch14 VFS 與 block 層","href":"../14-vfs-block/index.html"},"viz":[{"title":"page cache 與回收：先建立畫面","href":"../../codeviz/13-reclaim/intro.html"},{"title":"一份檔案內容和一個 anon 頁經過哪些地方","href":"../../codeviz/13-reclaim/overview.html"},{"title":"一個檔案 folio 的一生：讀入、升、降、回收、refault","href":"../../codeviz/13-reclaim/folio.html"}]},"lab":null,"series":{"title":"Ch13 page cache、回收與 OOM","subtitle":"空閒記憶體幾乎都拿去當快取，需要時丟誰、怎麼丟、丟不出來怎麼辦","count":6},"n":1,"title":"檔案內容先住進記憶體","predict":{"q":"程式只用 pread 讀一個檔案開頭的 1 個位元組。page cache 裡會多幾頁？","a":"不只一頁。預設會順手多讀後面幾頁（readahead）。本回的實測是 4 頁；用 posix_fadvise 告訴核心「我是隨機存取」之後才是 1 頁。"},"goal":"讓同一塊檔案內容只從磁碟讀一次，read 和 mmap 都用同一份。","done":"你能從一個 (檔案, 頁號) 走到記憶體裡的 folio，並說出查找、插入、讀取和 file fault 各走哪個函式。","question":null,"recall":null,"next":"讀的問題解決了。寫比較麻煩：\u003ccode>write()\u003c/code> 只改了記憶體，磁碟上還是舊的。誰負責寫下去、什麼時候寫、寫不完怎麼辦？","verify":"\u003cpre>ch13 cold                   /mnt/mid   cache=0\nch13 after 1st read         /mnt/mid   cache=20480\nch13 1st read: pgpgin +81920 KiB, 2nd read: pgpgin +0 KiB\nch13 pread 1 byte: cache=4 pages\nch13 pread 1 byte, FADV_RANDOM: cache=1 pages\u003c/pre>\u003cp>對照總目標：第一次讀讓 80 MiB 全部進快取；第二次讀沒有任何磁碟讀取。\u003ccode>cache=\u003c/code> 來自 \u003ccode>cachestat(2)\u003c/code> 系統呼叫，它直接數一個檔案的 XArray 裡有幾頁、幾個髒頁、幾個 shadow。開發時查 page cache 狀態很好用。\u003c/p>","verifyFig":null,"sections":[{"title":"用檔案和頁號當鑰匙","goal":"知道「某個檔案的第 n 頁」在記憶體裡要去哪裡找。","problem":"課本講的磁碟快取常以磁碟區塊號碼當鍵。可是 \u003ccode>read()\u003c/code> 和 \u003ccode>mmap()\u003c/code> 手上拿的是「檔案 + 偏移」。每次查找都先問檔案系統「這個偏移在哪個區塊」，命中快取也要付這筆錢。","lead":null,"blocks":[{"type":"p","html":"Linux 把快取掛在\u003cb>檔案\u003c/b>上。每個 inode 帶一個 \u003ccode>struct address_space\u003c/code>。它裡面最重要的是一個 XArray（\u003ca href=\"../02-data-structures/04-xarray.html\">Ch2 第 4 回\u003c/a>），索引是檔案裡的頁號。"},{"type":"code","file":"include/linux/fs.h","abs":"/Volumes/LinuxSrc/linux/include/linux/fs.h","title":"struct address_space","start":472,"end":486,"lines":[{"n":472,"t":"struct address_space {","off":false},{"n":473,"t":"    struct inode        *host;","off":false,"k":"host","refs":["as-host"],"state":null},{"n":474,"t":"    struct xarray        i_pages;","off":false,"k":"pages","refs":["as-pages"],"state":null},{"n":475,"t":"    struct rw_semaphore    invalidate_lock;","off":false,"k":"inv","refs":["as-lock"],"state":null},{"n":476,"t":"    gfp_t            gfp_mask;","off":false},{"n":477,"t":"    atomic_t        i_mmap_writable;","off":false},{"n":478,"t":"    struct rb_root_cached    i_mmap;","off":false},{"n":479,"t":"    unsigned long        nrpages;","off":false,"k":"nr","refs":["as-nr"],"state":null},{"n":480,"t":"    pgoff_t            writeback_index;","off":false},{"n":481,"t":"    const struct address_space_operations *a_ops;","off":false,"k":"ops","refs":["as-ops"],"state":null},{"n":482,"t":"    unsigned long        flags;","off":false},{"n":483,"t":"    errseq_t        wb_err;","off":false},{"n":484,"t":"    spinlock_t        i_private_lock;","off":false},{"n":485,"t":"    struct rw_semaphore    i_mmap_rwsem;","off":false},{"n":486,"t":"} __attribute__((aligned(sizeof(long)))) __randomize_layout;","off":false}],"focus":{"host":473,"pages":474,"inv":475,"nr":479,"ops":481},"note":null},{"type":"p","html":"這幾行就是整個機制的骨架：\u003cspan data-ref=\"as-host\">\u003ccode>host\u003c/code>\u003c/span> 指回 inode；\u003cspan data-ref=\"as-pages\">\u003ccode>i_pages\u003c/code>\u003c/span> 是頁號到內容的對照；\u003cspan data-ref=\"as-nr\">\u003ccode>nrpages\u003c/code>\u003c/span> 是目前快取了幾頁；\u003cspan data-ref=\"as-ops\">\u003ccode>a_ops\u003c/code>\u003c/span> 是檔案系統填的回呼表，「怎麼把磁碟內容讀進來、怎麼寫回去」都從這裡進去。"},{"type":"p","html":"XArray 的每一格有三種可能。空的，表示沒快取。指向一個 \u003ccode>folio\u003c/code>（一頁或一組連續的頁，\u003ca href=\"../11-page-alloc/index.html\">Ch11\u003c/a>），表示內容在記憶體。第三種是一個\u003cb>不是指標的整數\u003c/b>，叫 shadow entry：這頁被回收過，格子裡留了一點紀錄（第 4 回）。"},{"type":"fig","fig":{"type":"struct","id":"as","structs":[{"name":"struct address_space（inode 一份）","fields":[{"id":"as-host","name":"host","val":"inode"},{"id":"as-pages","name":"i_pages","val":"XArray","cls":"hot"},{"id":"as-lock","name":"invalidate_lock","note":"擋住 truncate 和讀入打架"},{"id":"as-nr","name":"nrpages"},{"id":"as-ops","name":"a_ops","note":"read_folio、readahead、writepages…"}]},{"name":"i_pages 的格子（索引 = 檔案頁號）","fields":[{"id":"x0","name":"[0]","val":"folio","note":"內容在記憶體","cls":"ok"},{"id":"x1","name":"[1]","val":"folio","cls":"ok"},{"id":"x2","name":"[2]","val":"shadow","note":"被回收過，只剩紀錄","cls":"info"},{"id":"x3","name":"[3]","val":"NULL","note":"沒讀過","cls":"dim"}]}]}},{"type":"aside","kind":"deep","html":"\u003cp>區塊裝置本身（\u003ccode>/dev/vda\u003c/code>）也是一個 inode，也有自己的 \u003ccode>address_space\u003c/code>。檔案系統讀中繼資料、開機時掃分割表，走的就是這一份。所以一塊磁碟上的資料可能分屬兩種快取：檔案內容掛在檔案的 inode，中繼資料掛在裝置的 inode。\u003c/p>","limit":null,"title":null},{"type":"conclude","html":"\u003cb>手法：讓快取的鍵等於呼叫者手上已經有的東西。\u003c/b>命中時完全不必知道資料在磁碟的哪裡。","proof":"\u003ccode>verify/ch13-pagecache-b1\u003c/code>（開機時掃分割表，第一個進 page cache 的 folio）：\u003ccode>S_ISBLK(host)=1 a_ops==def_blk_aops: 1\u003c/code>，插入後 \u003ccode>nrpages=1 xa_head==folio: 1\u003c/code>。只有索引 0 一個元素時，XArray 的根直接指向 folio，不配節點。"}]},{"title":"查找不拿鎖也不會拿錯","goal":"很多 CPU 同時讀同一個檔案時，查快取不排隊。","problem":"查到 folio 指標的下一瞬間，回收可能就把它從樹裡拿掉、把記憶體配給別人。如果查找和回收共用一把鎖，熱門檔案的每次讀取都要搶這把鎖。想想看：不拿鎖，怎麼知道拿到的還是原來那一頁？","lead":null,"blocks":[{"type":"p","html":"讀的人用 RCU 走樹（\u003ca href=\"../10-rcu-percpu/index.html\">Ch10\u003c/a>），拿到指標後做兩件事：\u003cb>先加引用計數，再重看一次格子\u003c/b>。"},{"type":"code","file":"mm/filemap.c","abs":"/Volumes/LinuxSrc/linux/mm/filemap.c","title":"void *filemap_get_entry(struct address_space *mapping, pgoff_t index)","start":1928,"end":1957,"lines":[{"n":1928,"t":"void *filemap_get_entry(struct address_space *mapping, pgoff_t index)","off":false},{"n":1929,"t":"{","off":false},{"n":1930,"t":"    XA_STATE(xas, &mapping->i_pages, index);","off":false},{"n":1931,"t":"    struct folio *folio;","off":false},{"n":1932,"t":"","off":false},{"n":1933,"t":"    rcu_read_lock();","off":false,"k":"rcu","refs":[],"state":null},{"n":1934,"t":"repeat:","off":false},{"n":1935,"t":"    xas_reset(&xas);","off":false},{"n":1936,"t":"    folio = xas_load(&xas);","off":false,"k":"load","refs":["fe-1"],"state":null},{"n":1937,"t":"    if (xas_retry(&xas, folio))","off":false},{"n":1938,"t":"        goto repeat;","off":false},{"n":1939,"t":"    /*","off":false},{"n":1940,"t":"     * A shadow entry of a recently evicted page, or a swap entry from","off":false},{"n":1941,"t":"     * shmem/tmpfs.  Return it without attempting to raise page count.","off":false},{"n":1942,"t":"     */","off":false},{"n":1943,"t":"    if (!folio || xa_is_value(folio))","off":false,"k":"val","refs":[],"state":null},{"n":1944,"t":"        goto out;","off":false},{"n":1945,"t":"","off":false},{"n":1946,"t":"    if (!folio_try_get(folio))","off":false,"k":"get","refs":["fe-2"],"state":null},{"n":1947,"t":"        goto repeat;","off":false},{"n":1948,"t":"","off":false},{"n":1949,"t":"    if (unlikely(folio != xas_reload(&xas))) {","off":false,"k":"re","refs":["fe-3"],"state":null},{"n":1950,"t":"        folio_put(folio);","off":false},{"n":1951,"t":"        goto repeat;","off":false},{"n":1952,"t":"    }","off":false},{"n":1953,"t":"out:","off":false},{"n":1954,"t":"    rcu_read_unlock();","off":false},{"n":1955,"t":"","off":false},{"n":1956,"t":"    return folio;","off":false},{"n":1957,"t":"}","off":false}],"focus":{"rcu":1933,"load":1936,"val":1943,"get":1946,"re":1949},"note":null},{"type":"p","html":"\u003ccode>folio_try_get()\u003c/code> 只在引用計數不是 0 時加 1。計數是 0 表示它正在被釋放或正被回收端「凍住」（第 3 回），這時重來。加到引用之後，這個 folio 不會被釋放了，但它\u003cb>可能已經被移出、又被拿去裝別的東西\u003c/b>。所以 \u003ccode>xas_reload()\u003c/code> 再比一次：格子裡還是同一個指標才算數。"},{"type":"fig","fig":{"type":"flow","id":"fe","title":"無鎖查找的三步","nodes":[{"id":"fe-1","label":"讀格子","sub":"RCU 保護樹的節點","kind":"code","col":0,"row":0},{"id":"fe-2","label":"引用 +1","sub":"計數為 0 就重來","kind":"code","col":1,"row":0},{"id":"fe-3","label":"再讀一次格子","sub":"變了就放掉、重來","kind":"code","col":2,"row":0}],"edges":[{"from":"fe-1","to":"fe-2","kind":"call"},{"from":"fe-2","to":"fe-3","kind":"call"}]}},{"type":"p","html":"注意 RCU 在這裡保護的是\u003cb>樹的節點\u003c/b>，不是 folio。folio 的記憶體可以馬上被重用，安全靠的是後面兩步。"},{"type":"aside","kind":"warn","html":"\u003cp>寫 kernel 程式時的常見錯法：拿到 \u003ccode>filemap_get_entry()\u003c/code> 或 \u003ccode>filemap_get_folio()\u003c/code> 的結果就直接用。回傳的 folio 有引用，但\u003cb>沒有上鎖\u003c/b>。它可能正在被 truncate：要改內容或相信 \u003ccode>folio-&gt;mapping\u003c/code>，先 \u003ccode>folio_lock()\u003c/code>，再檢查 \u003ccode>folio-&gt;mapping == mapping\u003c/code>。用完 \u003ccode>folio_put()\u003c/code>。\u003c/p>","limit":null,"title":null},{"type":"conclude","html":"\u003cb>手法：先樂觀地拿引用，再驗證一次。\u003c/b>寫的一方照常拿鎖，讀的一方只多一次比較。","proof":"實驗 \u003ccode>cache\u003c/code>：同一個 80 MiB 的檔案讀第二次，\u003ccode>pgpgin +0 KiB\u003c/code>。（這個數字證明命中快取。它不證明「沒拿鎖」，那要看上面的原始碼。）","cite":[{"file":"mm/filemap.c","abs":"/Volumes/LinuxSrc/linux/mm/filemap.c","has":"if (unlikely(folio != xas_reload(&xas))) {","line":1949,"approx":null}]}]},{"title":"插入時順手處理撞車和舊紀錄","goal":"兩個行程同時讀同一頁時，只有一份內容進快取。","problem":"查找沒鎖，所以兩邊可能都查到「沒有」，都去配一個 folio，都想插進同一格。另外，那一格可能放著上次回收留下的 shadow，不能直接蓋掉就忘了。","lead":null,"blocks":[{"type":"p","html":"插入在 XArray 自己的鎖裡做。鎖內先看撞到什麼："},{"type":"code","file":"mm/filemap.c","abs":"/Volumes/LinuxSrc/linux/mm/filemap.c","title":"__filemap_add_folio()（節錄：插入迴圈）","start":847,"end":950,"lines":[{"n":870,"t":"    for (;;) {","off":false},{"n":871,"t":"        int order = -1;","off":false},{"n":872,"t":"        void *entry, *old = NULL;","off":false},{"n":873,"t":"","off":false},{"n":874,"t":"        xas_lock_irq(&xas);","off":false,"k":"lock","refs":[],"state":null},{"n":875,"t":"        xas_for_each_conflict(&xas, entry) {","off":false,"k":"conf","refs":[],"state":null},{"n":876,"t":"            old = entry;","off":false},{"n":877,"t":"            if (!xa_is_value(entry)) {","off":false,"k":"real","refs":[],"state":null},{"n":878,"t":"                xas_set_err(&xas, -EEXIST);","off":false,"k":"exist","refs":[],"state":null},{"n":879,"t":"                goto unlock;","off":false},{"n":880,"t":"            }","off":false},{"n":881,"t":"            /*","off":false},{"n":882,"t":"             * If a larger entry exists,","off":false},{"n":883,"t":"             * it will be the first and only entry iterated.","off":false},{"n":884,"t":"             */","off":false},{"n":885,"t":"            if (order == -1)","off":false},{"n":886,"t":"                order = xas_get_order(&xas);","off":false},{"n":887,"t":"        }","off":false},{"n":888,"t":"","off":false},{"gap":20},{"n":909,"t":"            }","off":false},{"n":910,"t":"            if (shadowp)","off":false},{"n":911,"t":"                *shadowp = old;","off":false},{"n":912,"t":"        }","off":false},{"n":913,"t":"","off":false},{"n":914,"t":"        xas_store(&xas, folio);","off":false,"k":"store","refs":[],"state":null},{"n":915,"t":"        if (xas_error(&xas))","off":false},{"n":916,"t":"            goto unlock;","off":false},{"n":917,"t":"","off":false},{"n":918,"t":"        mapping->nrpages += nr;","off":false}],"focus":{"lock":874,"conf":875,"real":877,"exist":878,"store":914},"note":null},{"type":"p","html":"撞到真的 folio 就回 \u003ccode>-EEXIST\u003c/code>：別人先到了。撞到的是 shadow（\u003ccode>xa_is_value\u003c/code>）就記下來、照樣蓋過去。略過的那段處理「舊的是一個大範圍的 shadow」，要先切小。"},{"type":"p","html":"\u003ccode>__filemap_get_folio()\u003c/code> 拿到 \u003ccode>-EEXIST\u003c/code> 時跳回去重新查找，用贏家的那一份，自己配的丟掉。包在外面的 \u003ccode>filemap_add_folio()\u003c/code> 做三件事：記帳、上鎖、看 shadow。"},{"type":"code","file":"mm/filemap.c","abs":"/Volumes/LinuxSrc/linux/mm/filemap.c","title":"int filemap_add_folio(struct address_space *mapping, struct folio *folio, …)","start":953,"end":993,"lines":[{"n":953,"t":"int filemap_add_folio(struct address_space *mapping, struct folio *folio,","off":false},{"n":954,"t":"                pgoff_t index, gfp_t gfp)","off":false},{"n":955,"t":"{","off":false},{"n":956,"t":"    void *shadow = NULL;","off":false},{"n":957,"t":"    int ret;","off":false},{"n":958,"t":"    struct mem_cgroup *tmp;","off":false},{"n":959,"t":"    bool kernel_file = test_bit(AS_KERNEL_FILE, &mapping->flags);","off":false},{"n":960,"t":"","off":false},{"n":961,"t":"    if (kernel_file)","off":false},{"n":962,"t":"        tmp = set_active_memcg(root_mem_cgroup);","off":false},{"n":963,"t":"    ret = mem_cgroup_charge(folio, NULL, gfp);","off":false,"k":"charge","refs":[],"state":null},{"n":964,"t":"    if (kernel_file)","off":false},{"n":965,"t":"        set_active_memcg(tmp);","off":false},{"n":966,"t":"    if (ret)","off":false},{"n":967,"t":"        return ret;","off":false},{"n":968,"t":"","off":false},{"n":969,"t":"    __folio_set_locked(folio);","off":false,"k":"lock","refs":[],"state":null},{"n":970,"t":"    ret = __filemap_add_folio(mapping, folio, index, gfp, &shadow);","off":false},{"n":971,"t":"    if (unlikely(ret)) {","off":false},{"n":972,"t":"        mem_cgroup_uncharge(folio);","off":false},{"n":973,"t":"        __folio_clear_locked(folio);","off":false},{"n":974,"t":"    } else {","off":false},{"n":975,"t":"        /*","off":false},{"n":976,"t":"         * The folio might have been evicted from cache only","off":false},{"n":977,"t":"         * recently, in which case it should be activated like","off":false},{"n":978,"t":"         * any other repeatedly accessed folio.","off":false},{"n":979,"t":"         * The exception is folios getting rewritten; evicting other","off":false},{"n":980,"t":"         * data from the working set, only to cache data that will","off":false},{"n":981,"t":"         * get overwritten with something else, is a waste of memory.","off":false},{"n":982,"t":"         */","off":false},{"n":983,"t":"        WARN_ON_ONCE(folio_test_active(folio));","off":false},{"n":984,"t":"        if (!(gfp & __GFP_WRITE) && shadow)","off":false,"k":"ref","refs":[],"state":null},{"n":985,"t":"            workingset_refault(folio, shadow);","off":false,"k":"wr","refs":[],"state":null},{"n":986,"t":"        folio_add_lru(folio);","off":false,"k":"lru","refs":[],"state":null},{"n":987,"t":"        if (kernel_file)","off":false},{"n":988,"t":"            mod_node_page_state(folio_pgdat(folio),","off":false},{"n":989,"t":"                        NR_KERNEL_FILE_PAGES,","off":false},{"n":990,"t":"                        folio_nr_pages(folio));","off":false},{"n":991,"t":"    }","off":false},{"n":992,"t":"    return ret;","off":false},{"n":993,"t":"}","off":false}],"focus":{"charge":963,"lock":969,"ref":984,"wr":985,"lru":986},"note":null},{"type":"p","html":"\u003cb>folio 進樹時就是鎖住的\u003c/b>，內容還沒讀好。別人查到它，看到 uptodate 旗標沒設，就在 folio 鎖上睡覺，等讀入完成。所以同一頁的 I/O 只會發一次。"},{"type":"p","html":"兩個伏筆。\u003ccode>mem_cgroup_charge()\u003c/code> 把這頁算在某個 cgroup 頭上，超過上限時回收就在這裡發生（第 3 回）。\u003ccode>folio_add_lru()\u003c/code> 把它掛上回收用的串列（第 4 回）。"},{"type":"aside","kind":"deep","html":"\u003cp>\u003ccode>__GFP_WRITE\u003c/code> 表示這頁馬上要被整段覆寫，這時不算 refault。原始碼註解寫的理由：為了即將被蓋掉的資料去擠掉別人的常用資料，是浪費記憶體。\u003c/p>","limit":null,"title":null},{"type":"conclude","html":"\u003cb>不變量：一個 (mapping, index) 同時只有一個 folio；內容沒好之前 folio 保持鎖住。\u003c/b>改 page cache 的程式不能打破這兩條。","proof":"實驗 \u003ccode>cache\u003c/code>：\u003ccode>drop_caches\u003c/code> 後 \u003ccode>cache=0\u003c/code>；讀完 80 MiB 後 \u003ccode>cache=20480\u003c/code> 頁，剛好 80 MiB，沒有重複的份。","cite":[{"file":"mm/filemap.c","abs":"/Volumes/LinuxSrc/linux/mm/filemap.c","has":"WARN_ON_ONCE(folio_test_active(folio));","line":983,"approx":null}]}]},{"title":"讀一個位元組時多讀幾頁","goal":"read() 從快取拿到資料；不在快取時，順便把接下來可能要的也讀進來。","problem":"磁碟一次 I/O 的固定成本遠高於多傳幾頁。可是核心不知道你接下來要讀哪裡，猜錯就是浪費記憶體和頻寬。","lead":null,"blocks":[{"type":"p","html":"\u003ccode>read()\u003c/code> 到了 \u003ccode>filemap_read()\u003c/code>。它用迴圈做兩件事：拿一批 folio，複製到使用者緩衝區。拿 folio 的部分是："},{"type":"code","file":"mm/filemap.c","abs":"/Volumes/LinuxSrc/linux/mm/filemap.c","title":"filemap_get_pages()（節錄）","start":2715,"end":2782,"lines":[{"n":2733,"t":"    filemap_get_read_batch(mapping, index, last_index - 1, fbatch);","off":false,"k":"hit","refs":[],"state":null},{"n":2734,"t":"    if (!folio_batch_count(fbatch)) {","off":false},{"n":2735,"t":"        DEFINE_READAHEAD(ractl, filp, &filp->f_ra, mapping, index);","off":false},{"n":2736,"t":"","off":false},{"n":2737,"t":"        if (iocb->ki_flags & IOCB_NOIO)","off":false},{"n":2738,"t":"            return -EAGAIN;","off":false},{"n":2739,"t":"        if (iocb->ki_flags & IOCB_NOWAIT)","off":false},{"n":2740,"t":"            flags = memalloc_noio_save();","off":false},{"n":2741,"t":"        if (iocb->ki_flags & IOCB_DONTCACHE)","off":false},{"n":2742,"t":"            ractl.dropbehind = 1;","off":false},{"n":2743,"t":"        page_cache_sync_ra(&ractl, last_index - index);","off":false,"k":"sync","refs":[],"state":null},{"n":2744,"t":"        if (iocb->ki_flags & IOCB_NOWAIT)","off":false},{"n":2745,"t":"            memalloc_noio_restore(flags);","off":false},{"n":2746,"t":"        filemap_get_read_batch(mapping, index, last_index - 1, fbatch);","off":false},{"n":2747,"t":"    }","off":false},{"n":2748,"t":"    if (!folio_batch_count(fbatch)) {","off":false},{"n":2749,"t":"        err = filemap_create_folio(iocb, fbatch);","off":false,"k":"make","refs":[],"state":null},{"n":2750,"t":"        if (err == AOP_TRUNCATED_PAGE)","off":false},{"n":2751,"t":"            goto retry;","off":false},{"n":2752,"t":"        return err;","off":false},{"n":2753,"t":"    }","off":false},{"n":2754,"t":"","off":false},{"n":2755,"t":"    folio = fbatch->folios[folio_batch_count(fbatch) - 1];","off":false},{"n":2756,"t":"    if (folio_test_readahead(folio)) {","off":false,"k":"async","refs":[],"state":null},{"n":2757,"t":"        err = filemap_readahead(iocb, filp, mapping, folio, last_index);","off":false},{"n":2758,"t":"        if (err)","off":false},{"n":2759,"t":"            goto err;","off":false},{"n":2760,"t":"    }","off":false},{"n":2761,"t":"    if (!folio_test_uptodate(folio)) {","off":false},{"n":2762,"t":"        if (folio_batch_count(fbatch) > 1) {","off":false},{"n":2763,"t":"            err = -EAGAIN;","off":false},{"n":2764,"t":"            goto err;","off":false},{"n":2765,"t":"        }","off":false},{"n":2766,"t":"        err = filemap_update_page(iocb, mapping, count, folio,","off":false,"k":"upd","refs":[],"state":null},{"n":2767,"t":"                      need_uptodate);","off":false},{"n":2768,"t":"        if (err)","off":false},{"n":2769,"t":"            goto err;","off":false},{"n":2770,"t":"    }","off":false},{"n":2771,"t":"","off":false},{"n":2772,"t":"    trace_mm_filemap_get_pages(mapping, index, last_index - 1);","off":false}],"focus":{"hit":2733,"sync":2743,"make":2749,"async":2756,"upd":2766},"note":null},{"type":"p","html":"四個分支，依序是：查到就用；一頁都沒有就做\u003cb>同步 readahead\u003c/b>；readahead 也沒生出東西，就自己建一個 folio 讀；拿到的 folio 帶著 readahead 記號，就\u003cb>非同步\u003c/b>先把下一段讀起來。"},{"type":"p","html":"讀多少由 \u003ccode>struct file\u003c/code> 裡的 \u003ccode>f_ra\u003c/code> 記著。從檔頭開始或接著上次讀，視窗會逐步放大。起始大小是："},{"type":"code","file":"mm/readahead.c","abs":"/Volumes/LinuxSrc/linux/mm/readahead.c","title":"static unsigned long get_init_ra_size(unsigned long size, unsigned long max)","start":390,"end":402,"lines":[{"n":390,"t":"static unsigned long get_init_ra_size(unsigned long size, unsigned long max)","off":false},{"n":391,"t":"{","off":false},{"n":392,"t":"    unsigned long newsize = roundup_pow_of_two(size);","off":false},{"n":393,"t":"","off":false},{"n":394,"t":"    if (newsize \u003c= max / 32)","off":false},{"n":395,"t":"        newsize = newsize * 4;","off":false},{"n":396,"t":"    else if (newsize \u003c= max / 4)","off":false},{"n":397,"t":"        newsize = newsize * 2;","off":false},{"n":398,"t":"    else","off":false},{"n":399,"t":"        newsize = max;","off":false},{"n":400,"t":"","off":false},{"n":401,"t":"    return newsize;","off":false},{"n":402,"t":"}","off":false}],"focus":{},"note":null},{"type":"fig","fig":{"type":"table","id":"ra","cols":["情況","讀多少"],"rows":[{"cells":["從檔頭或接續上次（順序讀）","\u003ccode>get_init_ra_size()\u003c/code> 起跳，之後靠非同步 readahead 放大"]},{"cells":["中間某處，前面沒有快取過的痕跡","只讀要求的份量，不留狀態"]},{"cells":["\u003ccode>posix_fadvise(POSIX_FADV_RANDOM)\u003c/code>","只讀要求的份量"]}]}},{"type":"p","html":"複製完之後，\u003ccode>filemap_read()\u003c/code> 會呼叫 \u003ccode>folio_mark_accessed()\u003c/code>，告訴回收端「這頁被用過」。連續兩次讀在同一個 folio 裡只算一次（第 4 回會用到這個細節）。"},{"type":"code","file":"mm/filemap.c","abs":"/Volumes/LinuxSrc/linux/mm/filemap.c","title":"filemap_read()（節錄：複製迴圈）","start":2816,"end":2928,"lines":[{"n":2880,"t":"        if (!pos_same_folio(iocb->ki_pos, last_pos - 1,","off":false,"k":"same","refs":[],"state":null},{"n":2881,"t":"                    fbatch.folios[0]))","off":false},{"n":2882,"t":"            folio_mark_accessed(fbatch.folios[0]);","off":false},{"n":2883,"t":"","off":false},{"n":2884,"t":"        for (i = 0; i \u003c folio_batch_count(&fbatch); i++) {","off":false},{"n":2885,"t":"            struct folio *folio = fbatch.folios[i];","off":false},{"n":2886,"t":"            size_t fsize = folio_size(folio);","off":false},{"n":2887,"t":"            size_t offset = iocb->ki_pos & (fsize - 1);","off":false},{"n":2888,"t":"            size_t bytes = min_t(loff_t, end_offset - iocb->ki_pos,","off":false},{"n":2889,"t":"                         fsize - offset);","off":false},{"n":2890,"t":"            size_t copied;","off":false},{"n":2891,"t":"","off":false},{"n":2892,"t":"            if (end_offset \u003c folio_pos(folio))","off":false},{"n":2893,"t":"                break;","off":false},{"n":2894,"t":"            if (i > 0)","off":false},{"n":2895,"t":"                folio_mark_accessed(folio);","off":false,"k":"mark","refs":[],"state":null},{"n":2896,"t":"            /*","off":false},{"n":2897,"t":"             * If users can be writing to this folio using arbitrary","off":false},{"n":2898,"t":"             * virtual addresses, take care of potential aliasing","off":false},{"n":2899,"t":"             * before reading the folio on the kernel side.","off":false},{"n":2900,"t":"             */","off":false},{"n":2901,"t":"            if (writably_mapped)","off":false},{"n":2902,"t":"                flush_dcache_folio(folio);","off":false},{"n":2903,"t":"","off":false},{"n":2904,"t":"            copied = copy_folio_to_iter(folio, offset, bytes, iter);","off":false,"k":"copy","refs":[],"state":null}],"focus":{"same":2880,"mark":2895,"copy":2904},"note":null},{"type":"conclude","html":"\u003cb>預讀是一個猜測，猜測的依據存在每個開啟的檔案上。\u003c/b>知道自己是隨機存取時，用 \u003ccode>posix_fadvise\u003c/code> 告訴它。","proof":"實驗 \u003ccode>cache\u003c/code>：\u003ccode>pread\u003c/code> 1 個位元組後 \u003ccode>cache=4\u003c/code> 頁；加上 \u003ccode>POSIX_FADV_RANDOM\u003c/code> 後 \u003ccode>cache=1\u003c/code> 頁。"}]},{"title":"讓 mmap 的缺頁共用同一份內容","goal":"mmap 一個檔案後，讀那段位址用的是 page cache 裡的同一個 folio。","problem":"上一章的缺頁處理到 file-backed 的 VMA 時，要拿到「這個檔案的第 n 頁」。可能要做 I/O，而這時行程正握著保護位址空間的鎖。握著它睡幾毫秒，同一行程的其他 thread 想 \u003ccode>mmap\u003c/code> 就全卡住。","lead":null,"blocks":[{"type":"p","html":"檔案系統在 \u003ccode>vm_ops-&gt;fault\u003c/code> 填的常常就是 \u003ccode>filemap_fault()\u003c/code>。它先查快取。查不到才算 \u003cb>major fault\u003c/b>："},{"type":"code","file":"mm/filemap.c","abs":"/Volumes/LinuxSrc/linux/mm/filemap.c","title":"filemap_fault()（節錄：查找與建立）","start":3578,"end":3737,"lines":[{"n":3599,"t":"    folio = filemap_get_folio(mapping, index);","off":false,"k":"look","refs":[],"state":null},{"n":3600,"t":"    if (likely(!IS_ERR(folio))) {","off":false},{"n":3601,"t":"        /*","off":false},{"n":3602,"t":"         * We found the page, so try async readahead before waiting for","off":false},{"n":3603,"t":"         * the lock.","off":false},{"n":3604,"t":"         */","off":false},{"n":3605,"t":"        if (!(vmf->flags & FAULT_FLAG_TRIED))","off":false},{"n":3606,"t":"            fpin = do_async_mmap_readahead(vmf, folio);","off":false,"k":"async","refs":[],"state":null},{"n":3607,"t":"        if (unlikely(!folio_test_uptodate(folio))) {","off":false},{"n":3608,"t":"            filemap_invalidate_lock_shared(mapping);","off":false},{"n":3609,"t":"            mapping_locked = true;","off":false},{"n":3610,"t":"        }","off":false},{"n":3611,"t":"    } else {","off":false},{"gap":3},{"n":3615,"t":"","off":false},{"n":3616,"t":"        /* No page in the page cache at all */","off":false},{"n":3617,"t":"        count_vm_event(PGMAJFAULT);","off":false,"k":"maj","refs":[],"state":null},{"n":3618,"t":"        count_memcg_event_mm(vmf->vma->vm_mm, PGMAJFAULT);","off":false},{"n":3619,"t":"        ret = VM_FAULT_MAJOR;","off":false},{"n":3620,"t":"        fpin = do_sync_mmap_readahead(vmf);","off":false,"k":"sync","refs":[],"state":null},{"n":3621,"t":"retry_find:","off":false},{"n":3622,"t":"        /*","off":false},{"n":3623,"t":"         * See comment in filemap_create_folio() why we need","off":false},{"n":3624,"t":"         * invalidate_lock","off":false},{"n":3625,"t":"         */","off":false},{"n":3626,"t":"        if (!mapping_locked) {","off":false},{"n":3627,"t":"            filemap_invalidate_lock_shared(mapping);","off":false},{"n":3628,"t":"            mapping_locked = true;","off":false},{"n":3629,"t":"        }","off":false},{"n":3630,"t":"        folio = __filemap_get_folio(mapping, index,","off":false},{"n":3631,"t":"                      FGP_CREAT|FGP_FOR_MMAP,","off":false,"k":"create","refs":[],"state":null},{"n":3632,"t":"                      vmf->gfp_mask);","off":false},{"n":3633,"t":"        if (IS_ERR(folio)) {","off":false},{"n":3634,"t":"            if (fpin)","off":false},{"n":3635,"t":"                goto out_retry;","off":false},{"n":3636,"t":"            filemap_invalidate_unlock_shared(mapping);","off":false},{"n":3637,"t":"            return VM_FAULT_OOM;","off":false},{"n":3638,"t":"        }","off":false},{"n":3639,"t":"    }","off":false},{"n":3640,"t":"","off":false},{"n":3641,"t":"    if (!lock_folio_maybe_drop_mmap(vmf, folio, &fpin))","off":false,"k":"lock","refs":[],"state":null},{"n":3642,"t":"        goto out_retry;","off":false},{"n":3643,"t":"","off":false},{"n":3644,"t":"    /* Did it get truncated? */","off":false}],"focus":{"look":3599,"async":3606,"maj":3617,"sync":3620,"create":3631,"lock":3641},"note":null},{"type":"p","html":"解決「握鎖睡覺」的是 \u003ccode>fpin\u003c/code>。要做 I/O 或等 folio 鎖之前，先把檔案的引用抓住（pin），\u003cb>放掉 fault 用的鎖\u003c/b>，做完回傳 \u003ccode>VM_FAULT_RETRY\u003c/code>。上層重新查 VMA、整個 fault 再跑一次。第二次跑時資料已在快取。"},{"type":"p","html":"鎖到 folio 之後一定要再檢查 \u003ccode>folio-&gt;mapping\u003c/code>：睡覺期間檔案可能被 truncate。還要重看檔案大小，超出就送 \u003ccode>SIGBUS\u003c/code>。"},{"type":"code","file":"mm/filemap.c","abs":"/Volumes/LinuxSrc/linux/mm/filemap.c","title":"filemap_fault()（節錄：truncate 檢查）","start":3578,"end":3737,"lines":[{"n":3644,"t":"    /* Did it get truncated? */","off":false},{"n":3645,"t":"    if (unlikely(folio->mapping != mapping)) {","off":false,"k":"t","refs":[],"state":null},{"n":3646,"t":"        folio_unlock(folio);","off":false},{"n":3647,"t":"        folio_put(folio);","off":false},{"n":3648,"t":"        goto retry_find;","off":false}],"focus":{"t":3645},"note":null},{"type":"p","html":"另一個省 fault 的手段在呼叫端。讀缺頁先試 \u003cb>fault-around\u003c/b>：把周圍已經在快取、不用 I/O 的頁一次掛上。"},{"type":"code","file":"mm/memory.c","abs":"/Volumes/LinuxSrc/linux/mm/memory.c","title":"do_read_fault()（節錄：前半）","start":6119,"end":6149,"lines":[{"n":6119,"t":"static vm_fault_t do_read_fault(struct vm_fault *vmf)","off":false},{"n":6120,"t":"{","off":false},{"n":6121,"t":"    vm_fault_t ret = 0;","off":false},{"n":6122,"t":"    struct folio *folio;","off":false},{"n":6123,"t":"","off":false},{"n":6124,"t":"    /*","off":false},{"n":6125,"t":"     * Let's call ->map_pages() first and use ->fault() as fallback","off":false},{"n":6126,"t":"     * if page by the offset is not ready to be mapped (cold cache or","off":false},{"n":6127,"t":"     * something).","off":false},{"n":6128,"t":"     */","off":false},{"n":6129,"t":"    if (should_fault_around(vmf)) {","off":false,"k":"fa","refs":[],"state":null},{"n":6130,"t":"        ret = do_fault_around(vmf);","off":false,"k":"map","refs":[],"state":null},{"n":6131,"t":"        if (ret)","off":false},{"n":6132,"t":"            return ret;","off":false},{"n":6133,"t":"    }","off":false},{"n":6134,"t":"","off":false},{"n":6135,"t":"    ret = vmf_can_call_fault(vmf);","off":false},{"n":6136,"t":"    if (ret)","off":false},{"n":6137,"t":"        return ret;","off":false},{"n":6138,"t":"","off":false},{"n":6139,"t":"    ret = __do_fault(vmf);","off":false,"k":"slow","refs":[],"state":null}],"focus":{"fa":6129,"map":6130,"slow":6139},"note":null},{"type":"p","html":"一次涵蓋的大小預設是 64 KiB，也就是 16 個 4 KiB 頁。"},{"type":"fig","fig":{"type":"table","id":"ft","title":"實驗 fault：對 16 MiB 的映射逐頁讀一次（4096 頁）","cols":["情境","majflt","minflt"],"rows":[{"cells":["快取是空的","1","255"]},{"cells":["再 mmap 一次（已在快取）","0","256"]},{"cells":["快取是空的 + \u003ccode>MADV_RANDOM\u003c/code>","4096","0"]},{"cells":["已在快取 + \u003ccode>MADV_RANDOM\u003c/code>","0","256"]}]}},{"type":"p","html":"前兩列都是 256 次 fault：4096 / 16。第一列只有第一次要做 I/O，之後 readahead 已經先讀好。\u003ccode>MADV_RANDOM\u003c/code> 只關掉預讀。fault-around 仍然開著（\u003ccode>should_fault_around()\u003c/code> 不看 \u003ccode>VM_RAND_READ\u003c/code>）。第三列是 4096 次 major fault，因為周圍的頁都還不在快取，沒有東西可掛。第四列快取是熱的，又回到 256 次 minor fault。"},{"type":"aside","kind":"deep","html":"\u003cp>寫入型的缺頁走另一條路。\u003ccode>MAP_PRIVATE\u003c/code> 的寫入把快取頁複製成 anon 頁（\u003ca href=\"../12-virtual-memory/index.html\">Ch12\u003c/a> 的 COW）。\u003ccode>MAP_SHARED\u003c/code> 的寫入直接改快取頁，還要讓回寫知道它髒了（下回）。\u003c/p>","limit":null,"title":null},{"type":"conclude","html":"read 和 mmap 只是同一棵 XArray 的兩個入口。\u003cb>手法：要做慢事之前先放掉大鎖，做完整個重試。\u003c/b>","proof":"上表四列實測值（\u003ccode>tools/vm.sh apps/ch13-lab/run.sh b1 fault\u003c/code>）。","cite":[{"file":"mm/filemap.c","abs":"/Volumes/LinuxSrc/linux/mm/filemap.c","has":"return ret | VM_FAULT_RETRY;","line":3736,"approx":null}]}]}],"minutes":15,"prev":null,"nextCh":{"n":2,"title":"write 回來時資料還沒到磁碟","href":"02-writeback.html","ready":true},"toc":[{"n":1,"title":"檔案內容先住進記憶體","href":"01-page-cache.html"},{"n":2,"title":"write 回來時資料還沒到磁碟","href":"02-writeback.html"},{"n":3,"title":"記憶體快用完時誰來回收","href":"03-reclaim-triggers.html"},{"n":4,"title":"丟誰：兩條串列和被趕走者的紀錄","href":"04-lru.html"},{"n":5,"title":"anonymous 頁的去處","href":"05-swap.html"},{"n":6,"title":"實在丟不出來","href":"06-oom.html"}],"meta":{"branch":"HEAD","commit":"87b69755cfd3","sha":"87b69755cfd30f028f8f8822a7f1ea88036f7d88","dirty":[],"generated":"2026-12-25 09:47","config":{"path":"/Users/robert/Desktop/linux-tutor/builds/b1/.config","hash":"fb5e04752e0cf64f"},"files":["include/linux/fs.h","mm/filemap.c","mm/readahead.c","mm/memory.c"],"variant":"Linux 7.4（87b69755cfd3），arm64 4 KiB page，build B1：CONFIG_LRU_GEN 未開、CONFIG_SWAP=y、CONFIG_ZSWAP 未開、CONFIG_MEMCG=y。MGLRU 的對照用 build B3（CONFIG_LRU_GEN=y、CONFIG_LRU_GEN_ENABLED=y）。","root":"/Volumes/LinuxSrc/linux"}};
+const D = {"v":1,"kind":"chapter","nav":{"prev":{"title":"Ch12 虛擬記憶體與 page fault","href":"../12-virtual-memory/index.html"},"next":{"title":"Ch14 VFS 與 block 層","href":"../14-vfs-block/index.html"},"viz":[{"title":"page cache 與回收：先建立畫面","href":"../../codeviz/13-reclaim/intro.html"},{"title":"一份檔案內容和一個 anon 頁經過哪些地方","href":"../../codeviz/13-reclaim/overview.html"},{"title":"一個檔案 folio 的一生：讀入、升、降、回收、refault","href":"../../codeviz/13-reclaim/folio.html"}]},"lab":null,"series":{"title":"Ch13 page cache、回收與 OOM","subtitle":"空閒記憶體幾乎都拿去當快取，需要時丟誰、怎麼丟、丟不出來怎麼辦","count":6},"n":1,"title":"檔案內容先住進記憶體","predict":{"q":"程式只用 pread 讀一個檔案開頭的 1 個位元組。page cache 裡會多幾頁？","a":"不只一頁。預設會順手多讀後面幾頁（readahead）。本回的實測是 4 頁；用 posix_fadvise 告訴核心「我是隨機存取」之後才是 1 頁。"},"goal":"讓同一塊檔案內容只從磁碟讀一次，read 和 mmap 都用同一份。","done":"你能從一個 (檔案, 頁號) 走到記憶體裡的 folio，並說出查找、插入、讀取和 file fault 各走哪個函式。","question":null,"recall":null,"next":"讀的問題解決了。寫比較麻煩：\u003ccode>write()\u003c/code> 只改了記憶體，磁碟上還是舊的。誰負責寫下去、什麼時候寫、寫不完怎麼辦？","verify":"\u003cpre>ch13 cold                   /mnt/mid   cache=0\nch13 after 1st read         /mnt/mid   cache=20480\nch13 1st read: pgpgin +81920 KiB, 2nd read: pgpgin +0 KiB\nch13 pread 1 byte: cache=4 pages\nch13 pread 1 byte, FADV_RANDOM: cache=1 pages\u003c/pre>\u003cp>對照總目標：第一次讀讓 80 MiB 全部進快取；第二次讀沒有任何磁碟讀取。\u003ccode>cache=\u003c/code> 來自 \u003ccode>cachestat(2)\u003c/code> 系統呼叫，它直接數一個檔案的 XArray 裡有幾頁、幾個髒頁、幾個 shadow。開發時查 page cache 狀態很好用。\u003c/p>","verifyFig":null,"sections":[{"title":"用檔案和頁號當鑰匙","goal":"知道「某個檔案的第 n 頁」在記憶體裡要去哪裡找。","problem":"課本講的磁碟快取常以磁碟區塊號碼當鍵。可是 \u003ccode>read()\u003c/code> 和 \u003ccode>mmap()\u003c/code> 手上拿的是「檔案 + 偏移」。每次查找都先問檔案系統「這個偏移在哪個區塊」，命中快取也要付這筆錢。","lead":null,"blocks":[{"type":"p","html":"Linux 把快取掛在\u003cb>檔案\u003c/b>上。每個 inode 帶一個 \u003ccode>struct address_space\u003c/code>。它裡面最重要的是一個 XArray（\u003ca href=\"../02-data-structures/04-xarray.html\">Ch2 第 4 回\u003c/a>），索引是檔案裡的頁號。"},{"type":"code","file":"include/linux/fs.h","abs":"/Volumes/LinuxSrc/linux/include/linux/fs.h","title":"struct address_space","start":472,"end":486,"lines":[{"n":472,"t":"struct address_space {","off":false},{"n":473,"t":"    struct inode        *host;","off":false,"k":"host","refs":["as-host"],"state":null},{"n":474,"t":"    struct xarray        i_pages;","off":false,"k":"pages","refs":["as-pages"],"state":null},{"n":475,"t":"    struct rw_semaphore    invalidate_lock;","off":false,"k":"inv","refs":["as-lock"],"state":null},{"n":476,"t":"    gfp_t            gfp_mask;","off":false},{"n":477,"t":"    atomic_t        i_mmap_writable;","off":false},{"n":478,"t":"    struct rb_root_cached    i_mmap;","off":false},{"n":479,"t":"    unsigned long        nrpages;","off":false,"k":"nr","refs":["as-nr"],"state":null},{"n":480,"t":"    pgoff_t            writeback_index;","off":false},{"n":481,"t":"    const struct address_space_operations *a_ops;","off":false,"k":"ops","refs":["as-ops"],"state":null},{"n":482,"t":"    unsigned long        flags;","off":false},{"n":483,"t":"    errseq_t        wb_err;","off":false},{"n":484,"t":"    spinlock_t        i_private_lock;","off":false},{"n":485,"t":"    struct rw_semaphore    i_mmap_rwsem;","off":false},{"n":486,"t":"} __attribute__((aligned(sizeof(long)))) __randomize_layout;","off":false}],"focus":{"host":473,"pages":474,"inv":475,"nr":479,"ops":481},"note":null},{"type":"p","html":"這幾行就是整個機制的骨架：\u003cspan data-ref=\"as-host\">\u003ccode>host\u003c/code>\u003c/span> 指回 inode；\u003cspan data-ref=\"as-pages\">\u003ccode>i_pages\u003c/code>\u003c/span> 是頁號到內容的對照；\u003cspan data-ref=\"as-nr\">\u003ccode>nrpages\u003c/code>\u003c/span> 是目前快取了幾頁；\u003cspan data-ref=\"as-ops\">\u003ccode>a_ops\u003c/code>\u003c/span> 是檔案系統填的回呼表，「怎麼把磁碟內容讀進來、怎麼寫回去」都從這裡進去。"},{"type":"p","html":"XArray 的每一格有三種可能。空的，表示沒快取。指向一個 \u003ccode>folio\u003c/code>（一頁或一組連續的頁，\u003ca href=\"../11-page-alloc/index.html\">Ch11\u003c/a>），表示內容在記憶體。第三種是一個\u003cb>不是指標的整數\u003c/b>，叫 shadow entry：這頁被回收過，格子裡留了一點紀錄（第 4 回）。"},{"type":"fig","fig":{"type":"struct","id":"as","structs":[{"name":"struct address_space（inode 一份）","fields":[{"id":"as-host","name":"host","val":"inode"},{"id":"as-pages","name":"i_pages","val":"XArray","cls":"hot"},{"id":"as-lock","name":"invalidate_lock","note":"擋住 truncate 和讀入打架"},{"id":"as-nr","name":"nrpages"},{"id":"as-ops","name":"a_ops","note":"read_folio、readahead、writepages…"}]},{"name":"i_pages 的格子（索引 = 檔案頁號）","fields":[{"id":"x0","name":"[0]","val":"folio","note":"內容在記憶體","cls":"ok"},{"id":"x1","name":"[1]","val":"folio","cls":"ok"},{"id":"x2","name":"[2]","val":"shadow","note":"被回收過，只剩紀錄","cls":"info"},{"id":"x3","name":"[3]","val":"NULL","note":"沒讀過","cls":"dim"}]}]}},{"type":"aside","kind":"deep","html":"\u003cp>區塊裝置本身（\u003ccode>/dev/vda\u003c/code>）也是一個 inode，也有自己的 \u003ccode>address_space\u003c/code>。檔案系統讀中繼資料、開機時掃分割表，走的就是這一份。所以一塊磁碟上的資料可能分屬兩種快取：檔案內容掛在檔案的 inode，中繼資料掛在裝置的 inode。\u003c/p>","limit":null,"title":null},{"type":"conclude","html":"\u003cb>手法：讓快取的鍵等於呼叫者手上已經有的東西。\u003c/b>命中時完全不必知道資料在磁碟的哪裡。","proof":"\u003ccode>verify/ch13-pagecache-b1\u003c/code>（開機時掃分割表，第一個進 page cache 的 folio）：\u003ccode>S_ISBLK(host)=1 a_ops==def_blk_aops: 1\u003c/code>，插入後 \u003ccode>nrpages=1 xa_head==folio: 1\u003c/code>。只有索引 0 一個元素時，XArray 的根直接指向 folio，不配節點。"}]},{"title":"查找不拿鎖也不會拿錯","goal":"很多 CPU 同時讀同一個檔案時，查快取不排隊。","problem":"查到 folio 指標的下一瞬間，回收可能就把它從樹裡拿掉、把記憶體配給別人。如果查找和回收共用一把鎖，熱門檔案的每次讀取都要搶這把鎖。想想看：不拿鎖，怎麼知道拿到的還是原來那一頁？","lead":null,"blocks":[{"type":"p","html":"讀的人用 RCU 走樹（\u003ca href=\"../10-rcu-percpu/index.html\">Ch10\u003c/a>），拿到指標後做兩件事：\u003cb>先加引用計數，再重看一次格子\u003c/b>。"},{"type":"code","file":"mm/filemap.c","abs":"/Volumes/LinuxSrc/linux/mm/filemap.c","title":"void *filemap_get_entry(struct address_space *mapping, pgoff_t index)","start":1928,"end":1957,"lines":[{"n":1928,"t":"void *filemap_get_entry(struct address_space *mapping, pgoff_t index)","off":false},{"n":1929,"t":"{","off":false},{"n":1930,"t":"    XA_STATE(xas, &mapping->i_pages, index);","off":false},{"n":1931,"t":"    struct folio *folio;","off":false},{"n":1932,"t":"","off":false},{"n":1933,"t":"    rcu_read_lock();","off":false,"k":"rcu","refs":[],"state":null},{"n":1934,"t":"repeat:","off":false},{"n":1935,"t":"    xas_reset(&xas);","off":false},{"n":1936,"t":"    folio = xas_load(&xas);","off":false,"k":"load","refs":["again-a"],"state":null},{"n":1937,"t":"    if (xas_retry(&xas, folio))","off":false},{"n":1938,"t":"        goto repeat;","off":false},{"n":1939,"t":"    /*","off":false},{"n":1940,"t":"     * A shadow entry of a recently evicted page, or a swap entry from","off":false},{"n":1941,"t":"     * shmem/tmpfs.  Return it without attempting to raise page count.","off":false},{"n":1942,"t":"     */","off":false},{"n":1943,"t":"    if (!folio || xa_is_value(folio))","off":false,"k":"val","refs":[],"state":null},{"n":1944,"t":"        goto out;","off":false},{"n":1945,"t":"","off":false},{"n":1946,"t":"    if (!folio_try_get(folio))","off":false,"k":"get","refs":["again-b"],"state":null},{"n":1947,"t":"        goto repeat;","off":false},{"n":1948,"t":"","off":false},{"n":1949,"t":"    if (unlikely(folio != xas_reload(&xas))) {","off":false,"k":"re","refs":["again-c"],"state":null},{"n":1950,"t":"        folio_put(folio);","off":false},{"n":1951,"t":"        goto repeat;","off":false},{"n":1952,"t":"    }","off":false},{"n":1953,"t":"out:","off":false},{"n":1954,"t":"    rcu_read_unlock();","off":false},{"n":1955,"t":"","off":false},{"n":1956,"t":"    return folio;","off":false},{"n":1957,"t":"}","off":false}],"focus":{"rcu":1933,"load":1936,"val":1943,"get":1946,"re":1949},"note":null},{"type":"p","html":"\u003ccode>folio_try_get()\u003c/code> 只在引用計數不是 0 時加 1。計數是 0 表示它正在被釋放或正被回收端「凍住」（第 3 回），這時重來。加到引用之後，這個 folio 不會被釋放了，但它\u003cb>可能已經被移出、又被拿去裝別的東西\u003c/b>。所以 \u003ccode>xas_reload()\u003c/code> 再比一次：格子裡還是同一個指標才算數。"},{"type":"p","html":"下圖的 P 是格子原本指的 folio。看讀者兩次讀格子之間，P 發生了什麼事。"},{"type":"fig","fig":{"type":"timeline","id":"again","title":"加到引用，不代表還是原來那一頁","alt":"時間軸：讀者讀到格子指向 P，之後 P 被移出並配給別人。讀者的引用加一成功，再讀格子才發現不是 P，於是放掉引用重新查","width":390,"height":240,"legend":"不按比例，省略鎖。這是少見的情形，平常兩次讀到的一樣。","items":{"l1":{"shape":"text","x":6,"y":30,"label":"讀者","anchor":"start","size":14},"l2":{"shape":"text","x":6,"y":86,"label":"格子","anchor":"start","size":14},"l3":{"shape":"text","x":6,"y":142,"label":"folio P","anchor":"start","size":14},"a":{"shape":"bar","x":66,"y":30,"w":84,"h":28,"label":"讀到「P」","tone":"accent"},"b":{"shape":"bar","x":222,"y":30,"w":74,"h":28,"label":"引用 +1","tone":"warn"},"c":{"shape":"bar","x":306,"y":30,"w":76,"h":28,"label":"再讀格子","tone":"ok"},"s1":{"shape":"bar","x":66,"y":86,"w":98,"h":28,"label":"指向 P","tone":"plain"},"s2":{"shape":"bar","x":168,"y":86,"w":214,"h":28,"label":"shadow，P 已移出","tone":"mute"},"p1":{"shape":"bar","x":66,"y":142,"w":114,"h":28,"label":"這個檔案的內容","tone":"plain"},"p2":{"shape":"bar","x":200,"y":142,"w":182,"h":28,"label":"配給別人，裝別的東西","tone":"red"},"t1":{"shape":"text","x":6,"y":192,"label":"引用 +1 會成功，因為 P 有了新主人。","anchor":"start","size":14,"tone":"red"},"t2":{"shape":"text","x":6,"y":220,"label":"再讀格子不是 P：放掉引用，重新查。","anchor":"start","size":14,"tone":"ok"}},"edges":{},"hot":["c","p2"]}},{"type":"p","html":"引用只保證 P 不會被釋放，再讀一次格子才知道 P 還是不是這一頁。如果 P 當時還沒配給別人，計數是 0，\u003ccode>folio_try_get()\u003c/code> 直接失敗，也是重來。"},{"type":"p","html":"注意 RCU 在這裡保護的是\u003cb>樹的節點\u003c/b>，不是 folio。folio 的記憶體可以馬上被重用，安全靠的是後面兩步。"},{"type":"aside","kind":"warn","html":"\u003cp>寫 kernel 程式時的常見錯法：拿到 \u003ccode>filemap_get_entry()\u003c/code> 或 \u003ccode>filemap_get_folio()\u003c/code> 的結果就直接用。回傳的 folio 有引用，但\u003cb>沒有上鎖\u003c/b>。它可能正在被 truncate：要改內容或相信 \u003ccode>folio-&gt;mapping\u003c/code>，先 \u003ccode>folio_lock()\u003c/code>，再檢查 \u003ccode>folio-&gt;mapping == mapping\u003c/code>。用完 \u003ccode>folio_put()\u003c/code>。\u003c/p>","limit":null,"title":null},{"type":"conclude","html":"\u003cb>手法：先樂觀地拿引用，再驗證一次。\u003c/b>寫的一方照常拿鎖，讀的一方只多一次比較。","proof":"實驗 \u003ccode>cache\u003c/code>：同一個 80 MiB 的檔案讀第二次，\u003ccode>pgpgin +0 KiB\u003c/code>。（這個數字證明命中快取。它不證明「沒拿鎖」，那要看上面的原始碼。）","cite":[{"file":"mm/filemap.c","abs":"/Volumes/LinuxSrc/linux/mm/filemap.c","has":"if (unlikely(folio != xas_reload(&xas))) {","line":1949,"approx":null}]}]},{"title":"插入時順手處理撞車和舊紀錄","goal":"兩個行程同時讀同一頁時，只有一份內容進快取。","problem":"查找沒鎖，所以兩邊可能都查到「沒有」，都去配一個 folio，都想插進同一格。另外，那一格可能放著上次回收留下的 shadow，不能直接蓋掉就忘了。","lead":null,"blocks":[{"type":"p","html":"插入在 XArray 自己的鎖裡做。鎖內先看撞到什麼："},{"type":"code","file":"mm/filemap.c","abs":"/Volumes/LinuxSrc/linux/mm/filemap.c","title":"__filemap_add_folio()（節錄：插入迴圈）","start":847,"end":950,"lines":[{"n":870,"t":"    for (;;) {","off":false},{"n":871,"t":"        int order = -1;","off":false},{"n":872,"t":"        void *entry, *old = NULL;","off":false},{"n":873,"t":"","off":false},{"n":874,"t":"        xas_lock_irq(&xas);","off":false,"k":"lock","refs":[],"state":null},{"n":875,"t":"        xas_for_each_conflict(&xas, entry) {","off":false,"k":"conf","refs":[],"state":null},{"n":876,"t":"            old = entry;","off":false},{"n":877,"t":"            if (!xa_is_value(entry)) {","off":false,"k":"real","refs":[],"state":null},{"n":878,"t":"                xas_set_err(&xas, -EEXIST);","off":false,"k":"exist","refs":[],"state":null},{"n":879,"t":"                goto unlock;","off":false},{"n":880,"t":"            }","off":false},{"n":881,"t":"            /*","off":false},{"n":882,"t":"             * If a larger entry exists,","off":false},{"n":883,"t":"             * it will be the first and only entry iterated.","off":false},{"n":884,"t":"             */","off":false},{"n":885,"t":"            if (order == -1)","off":false},{"n":886,"t":"                order = xas_get_order(&xas);","off":false},{"n":887,"t":"        }","off":false},{"n":888,"t":"","off":false},{"gap":20},{"n":909,"t":"            }","off":false},{"n":910,"t":"            if (shadowp)","off":false},{"n":911,"t":"                *shadowp = old;","off":false},{"n":912,"t":"        }","off":false},{"n":913,"t":"","off":false},{"n":914,"t":"        xas_store(&xas, folio);","off":false,"k":"store","refs":[],"state":null},{"n":915,"t":"        if (xas_error(&xas))","off":false},{"n":916,"t":"            goto unlock;","off":false},{"n":917,"t":"","off":false},{"n":918,"t":"        mapping->nrpages += nr;","off":false}],"focus":{"lock":874,"conf":875,"real":877,"exist":878,"store":914},"note":null},{"type":"p","html":"撞到真的 folio 就回 \u003ccode>-EEXIST\u003c/code>：別人先到了。撞到的是 shadow（\u003ccode>xa_is_value\u003c/code>）就記下來、照樣蓋過去。略過的那段處理「舊的是一個大範圍的 shadow」，要先切小。"},{"type":"p","html":"\u003ccode>__filemap_get_folio()\u003c/code> 拿到 \u003ccode>-EEXIST\u003c/code> 時跳回去重新查找，用贏家的那一份，自己配的丟掉。包在外面的 \u003ccode>filemap_add_folio()\u003c/code> 做三件事：記帳、上鎖、看 shadow。"},{"type":"code","file":"mm/filemap.c","abs":"/Volumes/LinuxSrc/linux/mm/filemap.c","title":"int filemap_add_folio(struct address_space *mapping, struct folio *folio, …)","start":953,"end":993,"lines":[{"n":953,"t":"int filemap_add_folio(struct address_space *mapping, struct folio *folio,","off":false},{"n":954,"t":"                pgoff_t index, gfp_t gfp)","off":false},{"n":955,"t":"{","off":false},{"n":956,"t":"    void *shadow = NULL;","off":false},{"n":957,"t":"    int ret;","off":false},{"n":958,"t":"    struct mem_cgroup *tmp;","off":false},{"n":959,"t":"    bool kernel_file = test_bit(AS_KERNEL_FILE, &mapping->flags);","off":false},{"n":960,"t":"","off":false},{"n":961,"t":"    if (kernel_file)","off":false},{"n":962,"t":"        tmp = set_active_memcg(root_mem_cgroup);","off":false},{"n":963,"t":"    ret = mem_cgroup_charge(folio, NULL, gfp);","off":false,"k":"charge","refs":[],"state":null},{"n":964,"t":"    if (kernel_file)","off":false},{"n":965,"t":"        set_active_memcg(tmp);","off":false},{"n":966,"t":"    if (ret)","off":false},{"n":967,"t":"        return ret;","off":false},{"n":968,"t":"","off":false},{"n":969,"t":"    __folio_set_locked(folio);","off":false,"k":"lock","refs":[],"state":null},{"n":970,"t":"    ret = __filemap_add_folio(mapping, folio, index, gfp, &shadow);","off":false},{"n":971,"t":"    if (unlikely(ret)) {","off":false},{"n":972,"t":"        mem_cgroup_uncharge(folio);","off":false},{"n":973,"t":"        __folio_clear_locked(folio);","off":false},{"n":974,"t":"    } else {","off":false},{"n":975,"t":"        /*","off":false},{"n":976,"t":"         * The folio might have been evicted from cache only","off":false},{"n":977,"t":"         * recently, in which case it should be activated like","off":false},{"n":978,"t":"         * any other repeatedly accessed folio.","off":false},{"n":979,"t":"         * The exception is folios getting rewritten; evicting other","off":false},{"n":980,"t":"         * data from the working set, only to cache data that will","off":false},{"n":981,"t":"         * get overwritten with something else, is a waste of memory.","off":false},{"n":982,"t":"         */","off":false},{"n":983,"t":"        WARN_ON_ONCE(folio_test_active(folio));","off":false},{"n":984,"t":"        if (!(gfp & __GFP_WRITE) && shadow)","off":false,"k":"ref","refs":[],"state":null},{"n":985,"t":"            workingset_refault(folio, shadow);","off":false,"k":"wr","refs":[],"state":null},{"n":986,"t":"        folio_add_lru(folio);","off":false,"k":"lru","refs":[],"state":null},{"n":987,"t":"        if (kernel_file)","off":false},{"n":988,"t":"            mod_node_page_state(folio_pgdat(folio),","off":false},{"n":989,"t":"                        NR_KERNEL_FILE_PAGES,","off":false},{"n":990,"t":"                        folio_nr_pages(folio));","off":false},{"n":991,"t":"    }","off":false},{"n":992,"t":"    return ret;","off":false},{"n":993,"t":"}","off":false}],"focus":{"charge":963,"lock":969,"ref":984,"wr":985,"lru":986},"note":null},{"type":"p","html":"\u003cb>folio 進樹時就是鎖住的\u003c/b>，內容還沒讀好。別人查到它，看到 uptodate 旗標沒設，就在 folio 鎖上睡覺，等讀入完成。所以同一頁的 I/O 只會發一次。"},{"type":"p","html":"兩個伏筆。\u003ccode>mem_cgroup_charge()\u003c/code> 把這頁算在某個 cgroup 頭上，超過上限時回收就在這裡發生（第 3 回）。\u003ccode>folio_add_lru()\u003c/code> 把它掛上回收用的串列（第 4 回）。"},{"type":"aside","kind":"deep","html":"\u003cp>\u003ccode>__GFP_WRITE\u003c/code> 表示這頁馬上要被整段覆寫，這時不算 refault。原始碼註解寫的理由：為了即將被蓋掉的資料去擠掉別人的常用資料，是浪費記憶體。\u003c/p>","limit":null,"title":null},{"type":"conclude","html":"\u003cb>不變量：一個 (mapping, index) 同時只有一個 folio；內容沒好之前 folio 保持鎖住。\u003c/b>改 page cache 的程式不能打破這兩條。","proof":"實驗 \u003ccode>cache\u003c/code>：\u003ccode>drop_caches\u003c/code> 後 \u003ccode>cache=0\u003c/code>；讀完 80 MiB 後 \u003ccode>cache=20480\u003c/code> 頁，剛好 80 MiB，沒有重複的份。","cite":[{"file":"mm/filemap.c","abs":"/Volumes/LinuxSrc/linux/mm/filemap.c","has":"WARN_ON_ONCE(folio_test_active(folio));","line":983,"approx":null}]}]},{"title":"讀一個位元組時多讀幾頁","goal":"read() 從快取拿到資料；不在快取時，順便把接下來可能要的也讀進來。","problem":"磁碟一次 I/O 的固定成本遠高於多傳幾頁。可是核心不知道你接下來要讀哪裡，猜錯就是浪費記憶體和頻寬。","lead":null,"blocks":[{"type":"p","html":"\u003ccode>read()\u003c/code> 到了 \u003ccode>filemap_read()\u003c/code>。它用迴圈做兩件事：拿一批 folio，複製到使用者緩衝區。拿 folio 的部分是："},{"type":"code","file":"mm/filemap.c","abs":"/Volumes/LinuxSrc/linux/mm/filemap.c","title":"filemap_get_pages()（節錄）","start":2715,"end":2782,"lines":[{"n":2733,"t":"    filemap_get_read_batch(mapping, index, last_index - 1, fbatch);","off":false,"k":"hit","refs":[],"state":null},{"n":2734,"t":"    if (!folio_batch_count(fbatch)) {","off":false},{"n":2735,"t":"        DEFINE_READAHEAD(ractl, filp, &filp->f_ra, mapping, index);","off":false},{"n":2736,"t":"","off":false},{"n":2737,"t":"        if (iocb->ki_flags & IOCB_NOIO)","off":false},{"n":2738,"t":"            return -EAGAIN;","off":false},{"n":2739,"t":"        if (iocb->ki_flags & IOCB_NOWAIT)","off":false},{"n":2740,"t":"            flags = memalloc_noio_save();","off":false},{"n":2741,"t":"        if (iocb->ki_flags & IOCB_DONTCACHE)","off":false},{"n":2742,"t":"            ractl.dropbehind = 1;","off":false},{"n":2743,"t":"        page_cache_sync_ra(&ractl, last_index - index);","off":false,"k":"sync","refs":[],"state":null},{"n":2744,"t":"        if (iocb->ki_flags & IOCB_NOWAIT)","off":false},{"n":2745,"t":"            memalloc_noio_restore(flags);","off":false},{"n":2746,"t":"        filemap_get_read_batch(mapping, index, last_index - 1, fbatch);","off":false},{"n":2747,"t":"    }","off":false},{"n":2748,"t":"    if (!folio_batch_count(fbatch)) {","off":false},{"n":2749,"t":"        err = filemap_create_folio(iocb, fbatch);","off":false,"k":"make","refs":[],"state":null},{"n":2750,"t":"        if (err == AOP_TRUNCATED_PAGE)","off":false},{"n":2751,"t":"            goto retry;","off":false},{"n":2752,"t":"        return err;","off":false},{"n":2753,"t":"    }","off":false},{"n":2754,"t":"","off":false},{"n":2755,"t":"    folio = fbatch->folios[folio_batch_count(fbatch) - 1];","off":false},{"n":2756,"t":"    if (folio_test_readahead(folio)) {","off":false,"k":"async","refs":[],"state":null},{"n":2757,"t":"        err = filemap_readahead(iocb, filp, mapping, folio, last_index);","off":false},{"n":2758,"t":"        if (err)","off":false},{"n":2759,"t":"            goto err;","off":false},{"n":2760,"t":"    }","off":false},{"n":2761,"t":"    if (!folio_test_uptodate(folio)) {","off":false},{"n":2762,"t":"        if (folio_batch_count(fbatch) > 1) {","off":false},{"n":2763,"t":"            err = -EAGAIN;","off":false},{"n":2764,"t":"            goto err;","off":false},{"n":2765,"t":"        }","off":false},{"n":2766,"t":"        err = filemap_update_page(iocb, mapping, count, folio,","off":false,"k":"upd","refs":[],"state":null},{"n":2767,"t":"                      need_uptodate);","off":false},{"n":2768,"t":"        if (err)","off":false},{"n":2769,"t":"            goto err;","off":false},{"n":2770,"t":"    }","off":false},{"n":2771,"t":"","off":false},{"n":2772,"t":"    trace_mm_filemap_get_pages(mapping, index, last_index - 1);","off":false}],"focus":{"hit":2733,"sync":2743,"make":2749,"async":2756,"upd":2766},"note":null},{"type":"p","html":"四個分支，依序是：查到就用；一頁都沒有就做\u003cb>同步 readahead\u003c/b>；readahead 也沒生出東西，就自己建一個 folio 讀；拿到的 folio 帶著 readahead 記號，就\u003cb>非同步\u003c/b>先把下一段讀起來。"},{"type":"p","html":"讀多少由 \u003ccode>struct file\u003c/code> 裡的 \u003ccode>f_ra\u003c/code> 記著。從檔頭開始或接著上次讀，視窗大致會越來越大，上限通常是 \u003ccode>ra_pages\u003c/code>。起始大小是："},{"type":"code","file":"mm/readahead.c","abs":"/Volumes/LinuxSrc/linux/mm/readahead.c","title":"static unsigned long get_init_ra_size(unsigned long size, unsigned long max)","start":390,"end":402,"lines":[{"n":390,"t":"static unsigned long get_init_ra_size(unsigned long size, unsigned long max)","off":false},{"n":391,"t":"{","off":false},{"n":392,"t":"    unsigned long newsize = roundup_pow_of_two(size);","off":false},{"n":393,"t":"","off":false},{"n":394,"t":"    if (newsize \u003c= max / 32)","off":false},{"n":395,"t":"        newsize = newsize * 4;","off":false},{"n":396,"t":"    else if (newsize \u003c= max / 4)","off":false},{"n":397,"t":"        newsize = newsize * 2;","off":false},{"n":398,"t":"    else","off":false},{"n":399,"t":"        newsize = max;","off":false},{"n":400,"t":"","off":false},{"n":401,"t":"    return newsize;","off":false},{"n":402,"t":"}","off":false}],"focus":{},"note":null},{"type":"p","html":"接著看順序讀。下圖的讀者從檔頭開始，一次讀一頁。看「記號」放在哪裡、踩到時發生什麼。"},{"type":"fig","fig":{"type":"anim","id":"win","title":"踩到記號，就先去讀下一批","alt":"讀第 0 頁時一次讀 4 頁，在第 1 頁留記號。讀到第 1 頁就先去讀後面 8 頁，讀到第 4 頁時第二批已經讀好，又踩到記號","width":390,"height":216,"legend":"預讀上限 32 頁，假設磁碟趕得及。虛線是還沒進快取，藍色是正在讀進來。程式碼的「…」是省略的參數。","code":{"cite":"mm/filemap.c","lines":["if (!folio_batch_count(fbatch)) {","    page_cache_sync_ra(&ractl, last_index - index);","}","if (folio_test_readahead(folio)) {","    err = filemap_readahead(…);","    if (err)","        goto err;","}"],"src":[null,null,null,null,"err = filemap_readahead(iocb, filp, mapping, folio, last_index);",null,null,null],"abs":"/Volumes/LinuxSrc/linux/mm/filemap.c"},"items":{"w1":{"shape":"box","x":75,"y":110,"w":122,"h":48},"w2":{"shape":"box","x":255,"y":110,"w":238,"h":48},"p0":{"shape":"box","x":30,"y":110,"w":27,"h":34,"label":"0","tone":"mute"},"p1":{"shape":"box","x":60,"y":110,"w":27,"h":34,"label":"1","tone":"mute"},"p2":{"shape":"box","x":90,"y":110,"w":27,"h":34,"label":"2","tone":"mute"},"p3":{"shape":"box","x":120,"y":110,"w":27,"h":34,"label":"3","tone":"mute"},"p4":{"shape":"box","x":150,"y":110,"w":27,"h":34,"label":"4","tone":"mute"},"p5":{"shape":"box","x":180,"y":110,"w":27,"h":34,"label":"5","tone":"mute"},"p6":{"shape":"box","x":210,"y":110,"w":27,"h":34,"label":"6","tone":"mute"},"p7":{"shape":"box","x":240,"y":110,"w":27,"h":34,"label":"7","tone":"mute"},"p8":{"shape":"box","x":270,"y":110,"w":27,"h":34,"label":"8","tone":"mute"},"p9":{"shape":"box","x":300,"y":110,"w":27,"h":34,"label":"9","tone":"mute"},"p10":{"shape":"box","x":330,"y":110,"w":27,"h":34,"label":"10","tone":"mute"},"p11":{"shape":"box","x":360,"y":110,"w":27,"h":34,"label":"11","tone":"mute"},"n1":{"shape":"text","x":75,"y":28,"label":"第一批 4 頁","size":14},"n2":{"shape":"text","x":255,"y":28,"label":"第二批 8 頁","size":14},"m1":{"shape":"text","x":60,"y":64,"label":"記號","size":14},"m2":{"shape":"text","x":150,"y":64,"label":"記號","size":14},"r":{"shape":"box","x":30,"y":190,"w":52,"h":36,"label":"讀者","tone":"accent"}},"edges":{"r0":{"from":"r","to":"p0"},"r1":{"from":"r","to":"p1"},"r3":{"from":"r","to":"p3"},"r4":{"from":"r","to":"p4"}},"hidden":["w1","w2","n1","n2","m1","m2","r1","r3","r4"],"steps":[{"say":"讀者要第 0 頁。快取是空的，只能等磁碟。","line":0,"hot":["r0"]},{"say":"既然要等，就一次讀 4 頁進來，並在第 1 頁留一個記號。","line":1,"set":{"p0":{"tone":"ok"},"p1":{"tone":"ok"},"p2":{"tone":"ok"},"p3":{"tone":"ok"}},"show":["w1","n1","m1"],"hot":["n1","m1"]},{"say":"讀者讀到第 1 頁。命中，不用等，而且踩到記號。","line":3,"set":{"r":{"x":60}},"show":["r1"],"hide":["r0"],"hot":["r1","m1"]},{"say":"記號的意思是「該讀下一批了」。核心送出後面 8 頁的讀取，新記號放在第 4 頁。","line":4,"set":{"p4":{"tone":"accent"},"p5":{"tone":"accent"},"p6":{"tone":"accent"},"p7":{"tone":"accent"},"p8":{"tone":"accent"},"p9":{"tone":"accent"},"p10":{"tone":"accent"},"p11":{"tone":"accent"}},"show":["w2","n2","m2"],"hide":["m1"],"hot":["n2","m2"]},{"say":"讀者繼續讀第 2、3 頁，都在快取，不用等。磁碟同時在讀第二批。","set":{"r":{"x":120}},"show":["r3"],"hide":["r1"],"hot":["r3"]},{"say":"讀者用完第一批之前，第二批就讀好了。","set":{"p4":{"tone":"ok"},"p5":{"tone":"ok"},"p6":{"tone":"ok"},"p7":{"tone":"ok"},"p8":{"tone":"ok"},"p9":{"tone":"ok"},"p10":{"tone":"ok"},"p11":{"tone":"ok"}},"hot":["n2"]},{"say":"讀者走到第 4 頁，不用等，又踩到記號，再去讀下一批。","line":3,"set":{"r":{"x":150}},"show":["r4"],"hide":["r3"],"hot":["r4","m2"]}]}},{"type":"p","html":"只有第一批要讀者等，之後每一批都搶在讀者前面送出，所以順序讀幾乎不用等。第 2 步的 4 頁就是本節實驗的 \u003ccode>cache=4\u003c/code>。再往後，每批的結尾會配合對齊，大小不一定加倍。其他情況見下表。"},{"type":"fig","fig":{"type":"table","id":"ra","cols":["情況","讀多少"],"rows":[{"cells":["從檔頭或接續上次（順序讀）","\u003ccode>get_init_ra_size()\u003c/code> 起跳，之後靠非同步 readahead 放大"]},{"cells":["中間某處，前面沒有快取過的痕跡","只讀要求的份量，不留狀態"]},{"cells":["\u003ccode>posix_fadvise(POSIX_FADV_RANDOM)\u003c/code>","只讀要求的份量"]}]}},{"type":"p","html":"複製完之後，\u003ccode>filemap_read()\u003c/code> 會呼叫 \u003ccode>folio_mark_accessed()\u003c/code>，告訴回收端「這頁被用過」。連續兩次讀在同一個 folio 裡只算一次（第 4 回會用到這個細節）。"},{"type":"code","file":"mm/filemap.c","abs":"/Volumes/LinuxSrc/linux/mm/filemap.c","title":"filemap_read()（節錄：複製迴圈）","start":2816,"end":2928,"lines":[{"n":2880,"t":"        if (!pos_same_folio(iocb->ki_pos, last_pos - 1,","off":false,"k":"same","refs":[],"state":null},{"n":2881,"t":"                    fbatch.folios[0]))","off":false},{"n":2882,"t":"            folio_mark_accessed(fbatch.folios[0]);","off":false},{"n":2883,"t":"","off":false},{"n":2884,"t":"        for (i = 0; i \u003c folio_batch_count(&fbatch); i++) {","off":false},{"n":2885,"t":"            struct folio *folio = fbatch.folios[i];","off":false},{"n":2886,"t":"            size_t fsize = folio_size(folio);","off":false},{"n":2887,"t":"            size_t offset = iocb->ki_pos & (fsize - 1);","off":false},{"n":2888,"t":"            size_t bytes = min_t(loff_t, end_offset - iocb->ki_pos,","off":false},{"n":2889,"t":"                         fsize - offset);","off":false},{"n":2890,"t":"            size_t copied;","off":false},{"n":2891,"t":"","off":false},{"n":2892,"t":"            if (end_offset \u003c folio_pos(folio))","off":false},{"n":2893,"t":"                break;","off":false},{"n":2894,"t":"            if (i > 0)","off":false},{"n":2895,"t":"                folio_mark_accessed(folio);","off":false,"k":"mark","refs":[],"state":null},{"n":2896,"t":"            /*","off":false},{"n":2897,"t":"             * If users can be writing to this folio using arbitrary","off":false},{"n":2898,"t":"             * virtual addresses, take care of potential aliasing","off":false},{"n":2899,"t":"             * before reading the folio on the kernel side.","off":false},{"n":2900,"t":"             */","off":false},{"n":2901,"t":"            if (writably_mapped)","off":false},{"n":2902,"t":"                flush_dcache_folio(folio);","off":false},{"n":2903,"t":"","off":false},{"n":2904,"t":"            copied = copy_folio_to_iter(folio, offset, bytes, iter);","off":false,"k":"copy","refs":[],"state":null}],"focus":{"same":2880,"mark":2895,"copy":2904},"note":null},{"type":"conclude","html":"\u003cb>預讀是一個猜測，猜測的依據存在每個開啟的檔案上。\u003c/b>知道自己是隨機存取時，用 \u003ccode>posix_fadvise\u003c/code> 告訴它。","proof":"實驗 \u003ccode>cache\u003c/code>：\u003ccode>pread\u003c/code> 1 個位元組後 \u003ccode>cache=4\u003c/code> 頁；加上 \u003ccode>POSIX_FADV_RANDOM\u003c/code> 後 \u003ccode>cache=1\u003c/code> 頁。"}]},{"title":"讓 mmap 的缺頁共用同一份內容","goal":"mmap 一個檔案後，讀那段位址用的是 page cache 裡的同一個 folio。","problem":"上一章的缺頁處理到 file-backed 的 VMA 時，要拿到「這個檔案的第 n 頁」。可能要做 I/O，而這時行程正握著保護位址空間的鎖。握著它睡幾毫秒，同一行程的其他 thread 想 \u003ccode>mmap\u003c/code> 就全卡住。","lead":null,"blocks":[{"type":"p","html":"檔案系統在 \u003ccode>vm_ops-&gt;fault\u003c/code> 填的常常就是 \u003ccode>filemap_fault()\u003c/code>。它先查快取。查不到才算 \u003cb>major fault\u003c/b>："},{"type":"code","file":"mm/filemap.c","abs":"/Volumes/LinuxSrc/linux/mm/filemap.c","title":"filemap_fault()（節錄：查找與建立）","start":3578,"end":3737,"lines":[{"n":3599,"t":"    folio = filemap_get_folio(mapping, index);","off":false,"k":"look","refs":[],"state":null},{"n":3600,"t":"    if (likely(!IS_ERR(folio))) {","off":false},{"n":3601,"t":"        /*","off":false},{"n":3602,"t":"         * We found the page, so try async readahead before waiting for","off":false},{"n":3603,"t":"         * the lock.","off":false},{"n":3604,"t":"         */","off":false},{"n":3605,"t":"        if (!(vmf->flags & FAULT_FLAG_TRIED))","off":false},{"n":3606,"t":"            fpin = do_async_mmap_readahead(vmf, folio);","off":false,"k":"async","refs":[],"state":null},{"n":3607,"t":"        if (unlikely(!folio_test_uptodate(folio))) {","off":false},{"n":3608,"t":"            filemap_invalidate_lock_shared(mapping);","off":false},{"n":3609,"t":"            mapping_locked = true;","off":false},{"n":3610,"t":"        }","off":false},{"n":3611,"t":"    } else {","off":false},{"gap":3},{"n":3615,"t":"","off":false},{"n":3616,"t":"        /* No page in the page cache at all */","off":false},{"n":3617,"t":"        count_vm_event(PGMAJFAULT);","off":false,"k":"maj","refs":[],"state":null},{"n":3618,"t":"        count_memcg_event_mm(vmf->vma->vm_mm, PGMAJFAULT);","off":false},{"n":3619,"t":"        ret = VM_FAULT_MAJOR;","off":false},{"n":3620,"t":"        fpin = do_sync_mmap_readahead(vmf);","off":false,"k":"sync","refs":[],"state":null},{"n":3621,"t":"retry_find:","off":false},{"n":3622,"t":"        /*","off":false},{"n":3623,"t":"         * See comment in filemap_create_folio() why we need","off":false},{"n":3624,"t":"         * invalidate_lock","off":false},{"n":3625,"t":"         */","off":false},{"n":3626,"t":"        if (!mapping_locked) {","off":false},{"n":3627,"t":"            filemap_invalidate_lock_shared(mapping);","off":false},{"n":3628,"t":"            mapping_locked = true;","off":false},{"n":3629,"t":"        }","off":false},{"n":3630,"t":"        folio = __filemap_get_folio(mapping, index,","off":false},{"n":3631,"t":"                      FGP_CREAT|FGP_FOR_MMAP,","off":false,"k":"create","refs":[],"state":null},{"n":3632,"t":"                      vmf->gfp_mask);","off":false},{"n":3633,"t":"        if (IS_ERR(folio)) {","off":false},{"n":3634,"t":"            if (fpin)","off":false},{"n":3635,"t":"                goto out_retry;","off":false},{"n":3636,"t":"            filemap_invalidate_unlock_shared(mapping);","off":false},{"n":3637,"t":"            return VM_FAULT_OOM;","off":false},{"n":3638,"t":"        }","off":false},{"n":3639,"t":"    }","off":false},{"n":3640,"t":"","off":false},{"n":3641,"t":"    if (!lock_folio_maybe_drop_mmap(vmf, folio, &fpin))","off":false,"k":"lock","refs":[],"state":null},{"n":3642,"t":"        goto out_retry;","off":false},{"n":3643,"t":"","off":false},{"n":3644,"t":"    /* Did it get truncated? */","off":false}],"focus":{"look":3599,"async":3606,"maj":3617,"sync":3620,"create":3631,"lock":3641},"note":null},{"type":"p","html":"解決「握鎖睡覺」的是 \u003ccode>fpin\u003c/code>。要做 I/O 或等 folio 鎖之前，先把檔案的引用抓住（pin），\u003cb>放掉 fault 用的鎖\u003c/b>，做完回傳 \u003ccode>VM_FAULT_RETRY\u003c/code>。上層重新查 VMA、整個 fault 再跑一次。第二次跑時資料已在快取。"},{"type":"p","html":"鎖到 folio 之後一定要再檢查 \u003ccode>folio-&gt;mapping\u003c/code>：睡覺期間檔案可能被 truncate。還要重看檔案大小，超出就送 \u003ccode>SIGBUS\u003c/code>。"},{"type":"code","file":"mm/filemap.c","abs":"/Volumes/LinuxSrc/linux/mm/filemap.c","title":"filemap_fault()（節錄：truncate 檢查）","start":3578,"end":3737,"lines":[{"n":3644,"t":"    /* Did it get truncated? */","off":false},{"n":3645,"t":"    if (unlikely(folio->mapping != mapping)) {","off":false,"k":"t","refs":[],"state":null},{"n":3646,"t":"        folio_unlock(folio);","off":false},{"n":3647,"t":"        folio_put(folio);","off":false},{"n":3648,"t":"        goto retry_find;","off":false}],"focus":{"t":3645},"note":null},{"type":"p","html":"另一個省 fault 的手段在呼叫端。讀缺頁先試 \u003cb>fault-around\u003c/b>：把周圍已經在快取、不用 I/O 的頁一次掛上。"},{"type":"code","file":"mm/memory.c","abs":"/Volumes/LinuxSrc/linux/mm/memory.c","title":"do_read_fault()（節錄：前半）","start":6119,"end":6149,"lines":[{"n":6119,"t":"static vm_fault_t do_read_fault(struct vm_fault *vmf)","off":false},{"n":6120,"t":"{","off":false},{"n":6121,"t":"    vm_fault_t ret = 0;","off":false},{"n":6122,"t":"    struct folio *folio;","off":false},{"n":6123,"t":"","off":false},{"n":6124,"t":"    /*","off":false},{"n":6125,"t":"     * Let's call ->map_pages() first and use ->fault() as fallback","off":false},{"n":6126,"t":"     * if page by the offset is not ready to be mapped (cold cache or","off":false},{"n":6127,"t":"     * something).","off":false},{"n":6128,"t":"     */","off":false},{"n":6129,"t":"    if (should_fault_around(vmf)) {","off":false,"k":"fa","refs":[],"state":null},{"n":6130,"t":"        ret = do_fault_around(vmf);","off":false,"k":"map","refs":[],"state":null},{"n":6131,"t":"        if (ret)","off":false},{"n":6132,"t":"            return ret;","off":false},{"n":6133,"t":"    }","off":false},{"n":6134,"t":"","off":false},{"n":6135,"t":"    ret = vmf_can_call_fault(vmf);","off":false},{"n":6136,"t":"    if (ret)","off":false},{"n":6137,"t":"        return ret;","off":false},{"n":6138,"t":"","off":false},{"n":6139,"t":"    ret = __do_fault(vmf);","off":false,"k":"slow","refs":[],"state":null}],"focus":{"fa":6129,"map":6130,"slow":6139},"note":null},{"type":"p","html":"一次涵蓋的大小預設是 64 KiB，也就是 16 個 4 KiB 頁。"},{"type":"fig","fig":{"type":"table","id":"ft","title":"實驗 fault：對 16 MiB 的映射逐頁讀一次（4096 頁）","cols":["情境","majflt","minflt"],"rows":[{"cells":["快取是空的","1","255"]},{"cells":["再 mmap 一次（已在快取）","0","256"]},{"cells":["快取是空的 + \u003ccode>MADV_RANDOM\u003c/code>","4096","0"]},{"cells":["已在快取 + \u003ccode>MADV_RANDOM\u003c/code>","0","256"]}]}},{"type":"p","html":"前兩列都是 256 次 fault：4096 / 16。第一列只有第一次要做 I/O，之後 readahead 已經先讀好。\u003ccode>MADV_RANDOM\u003c/code> 只關掉預讀。fault-around 仍然開著（\u003ccode>should_fault_around()\u003c/code> 不看 \u003ccode>VM_RAND_READ\u003c/code>）。第三列是 4096 次 major fault，因為周圍的頁都還不在快取，沒有東西可掛。第四列快取是熱的，又回到 256 次 minor fault。"},{"type":"aside","kind":"deep","html":"\u003cp>寫入型的缺頁走另一條路。\u003ccode>MAP_PRIVATE\u003c/code> 的寫入把快取頁複製成 anon 頁（\u003ca href=\"../12-virtual-memory/index.html\">Ch12\u003c/a> 的 COW）。\u003ccode>MAP_SHARED\u003c/code> 的寫入直接改快取頁，還要讓回寫知道它髒了（下回）。\u003c/p>","limit":null,"title":null},{"type":"conclude","html":"read 和 mmap 只是同一棵 XArray 的兩個入口。\u003cb>手法：要做慢事之前先放掉大鎖，做完整個重試。\u003c/b>","proof":"上表四列實測值（\u003ccode>tools/vm.sh apps/ch13-lab/run.sh b1 fault\u003c/code>）。","cite":[{"file":"mm/filemap.c","abs":"/Volumes/LinuxSrc/linux/mm/filemap.c","has":"return ret | VM_FAULT_RETRY;","line":3736,"approx":null}]}]}],"minutes":16,"prev":null,"nextCh":{"n":2,"title":"write 回來時資料還沒到磁碟","href":"02-writeback.html","ready":true},"toc":[{"n":1,"title":"檔案內容先住進記憶體","href":"01-page-cache.html"},{"n":2,"title":"write 回來時資料還沒到磁碟","href":"02-writeback.html"},{"n":3,"title":"記憶體快用完時誰來回收","href":"03-reclaim-triggers.html"},{"n":4,"title":"丟誰：兩條串列和被趕走者的紀錄","href":"04-lru.html"},{"n":5,"title":"anonymous 頁的去處","href":"05-swap.html"},{"n":6,"title":"實在丟不出來","href":"06-oom.html"}],"meta":{"branch":"HEAD","commit":"87b69755cfd3","sha":"87b69755cfd30f028f8f8822a7f1ea88036f7d88","dirty":[],"generated":"2026-12-25 14:26","config":{"path":"/Users/robert/Desktop/linux-tutor/builds/b1/.config","hash":"fb5e04752e0cf64f"},"files":["include/linux/fs.h","mm/filemap.c","mm/readahead.c","mm/memory.c"],"variant":"Linux 7.4（87b69755cfd3），arm64 4 KiB page，build B1：CONFIG_LRU_GEN 未開、CONFIG_SWAP=y、CONFIG_ZSWAP 未開、CONFIG_MEMCG=y。MGLRU 的對照用 build B3（CONFIG_LRU_GEN=y、CONFIG_LRU_GEN_ENABLED=y）。","root":"/Volumes/LinuxSrc/linux"}};
 /*__END__*/
 (function () {
 'use strict';
@@ -340,7 +1487,10 @@ function drawMemory(f, host, stateName) {
 }
 
 function drawFlow(f, host, ctx) {
-  const nodes = f.nodes, cols = Math.max(...nodes.map(n => n.col)) + 1, rows = Math.max(...nodes.map(n => n.row)) + 1;
+  // 有些圖的 col/row 從 1 開始：減掉最小值，左邊和上面才不會空一格
+  const c0 = Math.min(...f.nodes.map(n => n.col)), r0 = Math.min(...f.nodes.map(n => n.row));
+  const nodes = f.nodes.map(n => ({ ...n, col: n.col - c0, row: n.row - r0 }));
+  const cols = Math.max(...nodes.map(n => n.col + (n.span || 1))), rows = Math.max(...nodes.map(n => n.row)) + 1;
   const W = 820, padX = 12, nw = Math.min(f.nodeW || 168, (W - padX * 2) / cols - 22), nh = f.nodeH || 54, rowH = nh + (f.gapY || 46);
   const colW = (W - padX * 2) / cols, H = rows * rowH - (f.gapY || 46) + 24;
   // a node is as wide as its label needs (up to its column span), centred in its cell
@@ -438,7 +1588,7 @@ const FIGS = {}; // id -> {f, host, sel}
 function figure(f, ctx) {
   const box = document.createElement('figure'); box.className = 'fig'; box.id = 'fig-' + f.id; box.dataset.ref = f.id;
   const states = f.type === 'memory' && f.states && f.states.length > 1 ? f.states : null;
-  box.innerHTML = `<div class="ft">${f.title ? `<span class="t">${esc(f.title)}</span>` : ''}${states ? `<div class="tabs">${states.map((s, i) => `<button type="button" data-st="${esc(s.name)}" class="${i ? '' : 'on'}">${esc(s.name)}</button>`).join('')}</div>` : ''}${f.hint !== false && (states || f.type === 'flow' || f.type === 'memory') ? '<span class="fx-hint">滑過程式碼或虛線字，圖上會亮</span>' : ''}</div><div class="body"></div>${f.type === 'memory' ? '<p class="stnote"></p>' : ''}${f.caption ? `<figcaption>${f.caption}</figcaption>` : ''}`;
+  box.innerHTML = `<div class="ft">${f.title ? `<span class="t">${esc(f.title)}</span>` : ''}${['flow', 'memory', 'queue'].includes(f.type) ? '<span class="fx-swipe">可左右滑動</span>' : ''}${states ? `<div class="tabs">${states.map((s, i) => `<button type="button" data-st="${esc(s.name)}" class="${i ? '' : 'on'}">${esc(s.name)}</button>`).join('')}</div>` : ''}${f.hint !== false && (states || f.type === 'flow' || f.type === 'memory') ? '<span class="fx-hint">滑過程式碼或虛線字，圖上會亮</span>' : ''}</div><div class="body"></div>${f.type === 'memory' ? '<p class="stnote"></p>' : ''}${f.caption ? `<figcaption>${f.caption}</figcaption>` : ''}`;
   const host = $('.body', box);
   const rec = FIGS[f.id] = { f, host, box, sel: states ? states[0].name : null };
   rec.show = name => {

@@ -204,13 +204,438 @@ svg g.go{cursor:pointer}
   .hero h1{font-size:26px} .ix-hero h1{font-size:28px}
   .pn{grid-template-columns:1fr}
 }
-@media (max-width:640px){ .tbl th{min-width:4.5em} figure.fig .body{overflow-x:auto} figure.fig svg{width:auto;min-width:680px} }
+figure.fig .fx-swipe{display:none;font-size:13px;color:var(--mute)}
+@media (max-width:640px){ figure.fig .fx-swipe{display:inline} figure.fig{padding-left:7px;padding-right:7px;margin-left:-12px;margin-right:-12px} .tbl th{min-width:4.5em} figure.fig .body{overflow-x:auto} figure.fig svg{width:auto;min-width:680px} }
 @media print{ .top,nav.toc{display:none} .wrap{display:block} body{background:#fff} }
 @media (prefers-reduced-motion: reduce){
   html{scroll-behavior:auto}
   svg [data-ref]{transition:none}
 }
 /* anim / tree / timeline：播放器樣式只在用到的頁面內嵌，外觀沿用本頁的 token */
+/* anim-figure player styles. Host vars (--panel --ink --mute --line --accent --active --chg) win when defined. */
+:root {
+  --af-bg: #f6f7f9;
+  --af-panel: #ffffff;
+  --af-ink: #1c2330;
+  --af-mute: #545e6e;
+  --af-line: #dfe3ea;
+  --af-accent: #174699;
+  --af-accent-stroke: #2f6fdd;
+  --af-active: #fff3bf;
+  --af-chg: #8f6000;
+  --af-plain-fill: #f8f9fb;
+  --af-plain-stroke: #9aa4b4;
+  --af-accent-fill: #edf3fe;
+  --af-ok-fill: #ebf7ef;
+  --af-ok-stroke: #257a44;
+  --af-ok-ink: #196134;
+  --af-warn-fill: #fff7df;
+  --af-warn-stroke: #a06a00;
+  --af-warn-ink: #7a5200;
+  --af-red-fill: #c23030;
+  --af-red-stroke: #8e1f1f;
+  --af-red-ink: #ffffff;
+  --af-red-text: #a32626;
+  --af-blk-fill: #2b3340;
+  --af-blk-stroke: #1c2330;
+  --af-blk-ink: #ffffff;
+  --af-mute-fill: #f1f3f6;
+  --af-mute-stroke: #7a8494;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --af-bg: #12151b;
+    --af-panel: #1b2029;
+    --af-ink: #e4e8ef;
+    --af-mute: #9aa7ba;
+    --af-line: #2c3441;
+    --af-accent: #a8c9ff;
+    --af-accent-stroke: #6ea3ff;
+    --af-active: #3d3510;
+    --af-chg: #e8b931;
+    --af-plain-fill: #232a35;
+    --af-plain-stroke: #586477;
+    --af-accent-fill: #1b2b4a;
+    --af-ok-fill: #173124;
+    --af-ok-stroke: #4ac97a;
+    --af-ok-ink: #8de0ad;
+    --af-warn-fill: #382c10;
+    --af-warn-stroke: #e0ac22;
+    --af-warn-ink: #f7d26a;
+    --af-red-fill: #b82d2d;
+    --af-red-stroke: #e57070;
+    --af-red-ink: #ffffff;
+    --af-red-text: #ff9d9d;
+    --af-blk-fill: #090c10;
+    --af-blk-stroke: #6e7b91;
+    --af-blk-ink: #f2f5fa;
+    --af-mute-fill: #1e242e;
+    --af-mute-stroke: #6c788b;
+  }
+}
+
+:root[data-theme="dark"] {
+  --af-bg: #12151b;
+  --af-panel: #1b2029;
+  --af-ink: #e4e8ef;
+  --af-mute: #9aa7ba;
+  --af-line: #2c3441;
+  --af-accent: #a8c9ff;
+  --af-accent-stroke: #6ea3ff;
+  --af-active: #3d3510;
+  --af-chg: #e8b931;
+  --af-plain-fill: #232a35;
+  --af-plain-stroke: #586477;
+  --af-accent-fill: #1b2b4a;
+  --af-ok-fill: #173124;
+  --af-ok-stroke: #4ac97a;
+  --af-ok-ink: #8de0ad;
+  --af-warn-fill: #382c10;
+  --af-warn-stroke: #e0ac22;
+  --af-warn-ink: #f7d26a;
+  --af-red-fill: #b82d2d;
+  --af-red-stroke: #e57070;
+  --af-red-ink: #ffffff;
+  --af-red-text: #ff9d9d;
+  --af-blk-fill: #090c10;
+  --af-blk-stroke: #6e7b91;
+  --af-blk-ink: #f2f5fa;
+  --af-mute-fill: #1e242e;
+  --af-mute-stroke: #6c788b;
+}
+
+.af-fig {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 16px;
+  background: var(--panel, var(--af-panel));
+  color: var(--ink, var(--af-ink));
+  border: 1px solid var(--line, var(--af-line));
+  border-radius: 10px;
+  font: 16px/1.6 system-ui, "PingFang TC", "Noto Sans TC", sans-serif;
+  overflow-x: hidden;
+}
+
+.af-fig:focus-visible {
+  outline: 2px solid var(--accent, var(--af-accent-stroke));
+  outline-offset: 2px;
+}
+
+.af-title {
+  margin: 0 0 10px;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.af-stage {
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.af-svg {
+  display: block;
+  margin: 0 auto;
+  width: 100%;
+  height: auto;
+  font-family: system-ui, "PingFang TC", "Noto Sans TC", sans-serif;
+}
+
+.af-legend {
+  margin: 8px 0 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--mute, var(--af-mute));
+}
+
+.af-code-wrap {
+  margin: 10px 0 0;
+  border: 1px solid var(--line, var(--af-line));
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.af-cite {
+  padding: 3px 10px;
+  font: 12px/1.4 ui-monospace, Menlo, Consolas, monospace;
+  color: var(--mute, var(--af-mute));
+  border-bottom: 1px solid var(--line, var(--af-line));
+  background: var(--af-plain-fill);
+}
+
+.af-code {
+  margin: 0;
+  padding: 4px 0;
+  font: 13px/1.65 ui-monospace, Menlo, Consolas, monospace;
+  overflow-x: auto;
+  max-width: 100%;
+}
+
+.af-line {
+  display: block;
+  width: max-content;
+  min-width: 100%;
+  box-sizing: border-box;
+  padding: 0 10px;
+  border-left: 3px solid transparent;
+  white-space: pre;
+}
+
+.af-line.af-on {
+  background: var(--active, var(--af-active));
+  border-left-color: var(--chg, var(--af-chg));
+  font-weight: 600;
+}
+
+.af-cap {
+  display: grid;
+  margin: 10px 0 8px;
+  line-height: 1.65;
+}
+
+.af-cap > span {
+  grid-area: 1 / 1;
+}
+
+.af-cap-sizer {
+  visibility: hidden;
+}
+
+.af-cap-live {
+  visibility: visible;
+}
+
+.af-ctrl {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.af-btn {
+  font: inherit;
+  font-size: 14px;
+  color: var(--ink, var(--af-ink));
+  background: transparent;
+  border: 1px solid var(--line, var(--af-line));
+  border-radius: 6px;
+  padding: 4px 14px;
+  cursor: pointer;
+}
+
+.af-btn:hover:not(:disabled) {
+  border-color: var(--mute, var(--af-mute));
+}
+
+.af-btn:focus-visible {
+  outline: 2px solid var(--accent, var(--af-accent-stroke));
+  outline-offset: 2px;
+}
+
+.af-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.af-count {
+  margin-left: 4px;
+  font-size: 14px;
+  color: var(--mute, var(--af-mute));
+  font-variant-numeric: tabular-nums;
+}
+
+/* SVG shapes and tones */
+.af-arr {
+  fill: var(--mute, var(--af-mute));
+}
+
+.af-arr-hot {
+  fill: var(--chg, var(--af-chg));
+}
+
+.af-edge line {
+  stroke: var(--mute, var(--af-mute));
+  stroke-width: 2;
+}
+
+.af-edge.af-dashed line {
+  stroke-dasharray: 6 4;
+}
+
+.af-edge.af-hot line {
+  stroke: var(--chg, var(--af-chg));
+  stroke-width: 4;
+}
+
+.af-edge-label {
+  font-size: 13px;
+  font-weight: 600;
+  fill: var(--ink, var(--af-ink));
+  paint-order: stroke fill;
+  stroke: var(--panel, var(--af-panel));
+  stroke-width: 5px;
+  stroke-linejoin: round;
+}
+
+.af-edge-label.af-hot {
+  font-weight: 700;
+}
+
+.af-body {
+  stroke-width: 2;
+}
+
+.af-label {
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.af-sub {
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.af-bar-label {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.af-free-text {
+  font-weight: 600;
+  fill: var(--ink, var(--af-ink));
+}
+.af-tone-accent .af-free-text { fill: var(--af-accent); }
+.af-tone-ok .af-free-text { fill: var(--af-ok-ink); }
+.af-tone-warn .af-free-text { fill: var(--af-warn-ink); }
+.af-tone-red .af-free-text { fill: var(--af-red-text); }
+.af-tone-mute .af-free-text { fill: var(--af-mute-ink, var(--mute)); }
+
+.af-hot-ring {
+  fill: none;
+  stroke: var(--chg, var(--af-chg));
+  stroke-width: 2;
+  stroke-dasharray: 4 3;
+}
+
+.af-text-hot {
+  fill: var(--active, var(--af-active));
+  stroke: var(--chg, var(--af-chg));
+  stroke-width: 2;
+}
+
+.af-item.af-hot .af-body {
+  stroke: var(--chg, var(--af-chg));
+  stroke-width: 3.5;
+}
+
+.af-shape-vline .af-body {
+  stroke: var(--mute, var(--af-mute));
+  stroke-width: 2;
+  stroke-dasharray: 5 4;
+}
+
+.af-shape-vline.af-hot .af-body {
+  stroke: var(--chg, var(--af-chg));
+  stroke-width: 4;
+  stroke-dasharray: none;
+}
+
+/* Tones */
+.af-tone-plain .af-body {
+  fill: var(--af-plain-fill);
+  stroke: var(--af-plain-stroke);
+}
+.af-tone-plain .af-label,
+.af-tone-plain .af-sub,
+.af-tone-plain .af-bar-label {
+  fill: var(--ink, var(--af-ink));
+}
+
+.af-tone-accent .af-body {
+  fill: var(--af-accent-fill);
+  stroke: var(--af-accent-stroke);
+}
+.af-tone-accent .af-label,
+.af-tone-accent .af-sub,
+.af-tone-accent .af-bar-label {
+  fill: var(--af-accent);
+}
+
+.af-tone-ok .af-body {
+  fill: var(--af-ok-fill);
+  stroke: var(--af-ok-stroke);
+}
+.af-tone-ok .af-label,
+.af-tone-ok .af-sub,
+.af-tone-ok .af-bar-label {
+  fill: var(--af-ok-ink);
+}
+
+.af-tone-warn .af-body {
+  fill: var(--af-warn-fill);
+  stroke: var(--af-warn-stroke);
+}
+.af-tone-warn .af-label,
+.af-tone-warn .af-sub,
+.af-tone-warn .af-bar-label {
+  fill: var(--af-warn-ink);
+}
+
+.af-tone-red .af-body {
+  fill: var(--af-red-fill);
+  stroke: var(--af-red-stroke);
+}
+.af-tone-red .af-label,
+.af-tone-red .af-sub,
+.af-tone-red .af-bar-label {
+  fill: var(--af-red-ink);
+}
+
+.af-tone-black .af-body {
+  fill: var(--af-blk-fill);
+  stroke: var(--af-blk-stroke);
+}
+.af-tone-black .af-label,
+.af-tone-black .af-sub,
+.af-tone-black .af-bar-label {
+  fill: var(--af-blk-ink);
+}
+
+.af-tone-mute .af-body {
+  fill: var(--af-mute-fill);
+  stroke: var(--af-mute-stroke);
+  stroke-dasharray: 5 4;
+}
+.af-tone-mute .af-label,
+.af-tone-mute .af-sub,
+.af-tone-mute .af-bar-label {
+  fill: var(--mute, var(--af-mute));
+}
+
+/* 手機：長程式碼行自動換行，重點不會被切掉 */
+@media (max-width: 520px) {
+  .af-code {
+    font-size: 12px;
+  }
+  .af-line {
+    width: auto;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    padding-left: 26px;
+    text-indent: -16px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .af-fig, .af-fig * {
+    transition: none !important;
+    animation: none !important;
+  }
+}
 
 figure.fig .af-fig{max-width:none;overflow:visible;padding:0;border:0;background:none;--mute:var(--ink2);--chg:var(--need-ink)}
 figure.fig .af-svg{width:100%;overflow:visible}
@@ -223,9 +648,731 @@ figure.fig .af-next{border-color:var(--accent);color:var(--accent)}
 <body>
 <div class="top"><a id="home" href="index.html">⌂</a><span id="crumb"></span><span class="sp"></span><button id="theme" type="button" title="切換深淺色">◐</button></div>
 <div class="wrap" id="wrap"></div>
-<script></script>
+<script>/* 從 ~/.claude/skills/anim-figure 複製後修改；本專案以這份為準。
+   差異：mount(host, spec, {ref, onDraw}) 讓圖上的元素能跟正文互相點亮；沒有 steps 的 spec 畫成靜態圖，不顯示按鈕；
+   最後一步的播放鈕寫「重播」。
+   anim-figure player: classic script defining global AnimFigure = { mount }.
+   Also loadable in Node via require() for { stateAt, frameAt }. */
+(function (root) {
+  'use strict';
+
+  var SVG_NS = 'http://www.w3.org/2000/svg';
+  var TRANSITION_MS = 700;
+  // The line stops at the arrowhead's base, so a thick line never covers the tip.
+  var HEAD = 11, HEAD_HOT = 17, TIP_GAP = 2;
+  var figSeq = 0;
+
+  var SHAPE_DEFAULTS = {
+    circle: { r: 26, tone: 'plain' },
+    box: { w: 120, h: 44, tone: 'plain' },
+    tri: { w: 64, h: 54, tone: 'plain' },
+    bar: { w: 1, h: 24, tone: 'plain' },
+    vline: { h: 40, tone: 'plain' },
+    text: { size: 16, anchor: 'middle', tone: 'plain' },
+  };
+
+  function isWide(cp) {
+    return (
+      (cp >= 0x1100 && cp <= 0x115f) ||
+      (cp >= 0x2e80 && cp <= 0x303e) ||
+      (cp >= 0x3040 && cp <= 0xa4cf) ||
+      (cp >= 0xac00 && cp <= 0xd7a3) ||
+      (cp >= 0xf900 && cp <= 0xfaff) ||
+      (cp >= 0xfe10 && cp <= 0xfe6f) ||
+      (cp >= 0xff00 && cp <= 0xff60) ||
+      (cp >= 0xffe0 && cp <= 0xffe6) ||
+      (cp >= 0x20000 && cp <= 0x2fffd) ||
+      (cp >= 0x30000 && cp <= 0x3fffd)
+    );
+  }
+
+  function estTextWidth(text, size) {
+    var w = 0;
+    var s = String(text || '');
+    for (var i = 0; i < s.length; ) {
+      var cp = s.codePointAt(i);
+      w += isWide(cp) ? size : size * 0.58;
+      i += cp > 0xffff ? 2 : 1;
+    }
+    return w;
+  }
+
+  function clamp(v, lo, hi) {
+    return v < lo ? lo : v > hi ? hi : v;
+  }
+
+  function mix(a, b, k) {
+    return a + (b - a) * k;
+  }
+
+  function holdMs(say) {
+    return Math.max(1800, 90 * String(say || '').length);
+  }
+
+  function itemBox(it) {
+    var x = it.x, y = it.y;
+    if (it.shape === 'circle') {
+      var r = it.r;
+      return { x1: x - r, y1: y - r, x2: x + r, y2: y + r, cx: x, cy: y };
+    }
+    if (it.shape === 'box' || it.shape === 'tri') {
+      var hw = it.w / 2, hh = it.h / 2;
+      return { x1: x - hw, y1: y - hh, x2: x + hw, y2: y + hh, cx: x, cy: y };
+    }
+    if (it.shape === 'bar') {
+      var bh = it.h / 2;
+      return { x1: x, y1: y - bh, x2: x + it.w, y2: y + bh, cx: x + it.w / 2, cy: y };
+    }
+    if (it.shape === 'vline') {
+      var vh = it.h / 2;
+      return { x1: x, y1: y - vh, x2: x, y2: y + vh, cx: x, cy: y };
+    }
+    // text
+    var sz = it.size || 16;
+    var tw = estTextWidth(it.label, sz);
+    var anchor = it.anchor || 'middle';
+    var x1 = anchor === 'start' ? x : anchor === 'end' ? x - tw : x - tw / 2;
+    return {
+      x1: x1,
+      y1: y - sz * 0.5,
+      x2: x1 + tw,
+      y2: y + sz * 0.5,
+      cx: x1 + tw / 2,
+      cy: y,
+    };
+  }
+
+  // Ray from (cx, cy) along unit vector (dx, dy) against triangle edges.
+  function triBorder(it, dx, dy) {
+    var cx = it.x, cy = it.y, hw = it.w / 2, hh = it.h / 2;
+    var pts = [
+      [cx, cy - hh],
+      [cx + hw, cy + hh],
+      [cx - hw, cy + hh],
+    ];
+    var best = Infinity;
+    for (var i = 0; i < 3; i++) {
+      var p1 = pts[i], p2 = pts[(i + 1) % 3];
+      var sx = p2[0] - p1[0], sy = p2[1] - p1[1];
+      var denom = dx * sy - dy * sx;
+      if (Math.abs(denom) < 1e-9) continue;
+      var qx = p1[0] - cx, qy = p1[1] - cy;
+      var t = (qx * sy - qy * sx) / denom;
+      var u = (qx * dy - qy * dx) / denom;
+      if (t > 0 && u >= -1e-6 && u <= 1 + 1e-6 && t < best) best = t;
+    }
+    return isFinite(best) ? [cx + dx * best, cy + dy * best] : [cx, cy];
+  }
+
+  function boxBorder(b, dx, dy, pad) {
+    var hw = Math.max(0, (b.x2 - b.x1) / 2) + (pad || 0);
+    var hh = Math.max(0, (b.y2 - b.y1) / 2) + (pad || 0);
+    var tx = Math.abs(dx) > 1e-9 ? hw / Math.abs(dx) : Infinity;
+    var ty = Math.abs(dy) > 1e-9 ? hh / Math.abs(dy) : Infinity;
+    var t = Math.min(tx, ty);
+    if (!isFinite(t)) return [b.cx, b.cy];
+    return [b.cx + dx * t, b.cy + dy * t];
+  }
+
+  function borderPoint(it, dx, dy) {
+    if (it.shape === 'circle') {
+      return [it.x + dx * it.r, it.y + dy * it.r];
+    }
+    if (it.shape === 'tri') {
+      return triBorder(it, dx, dy);
+    }
+    var pad = it.shape === 'text' ? 2 : 0;
+    return boxBorder(itemBox(it), dx, dy, pad);
+  }
+
+  function stateAt(spec, stepIndex) {
+    var steps = spec.steps || [];
+    var idx = clamp(Math.floor(stepIndex), 0, Math.max(0, steps.length - 1));
+    var items = {};
+    var id;
+    for (id in spec.items) {
+      if (!Object.prototype.hasOwnProperty.call(spec.items, id)) continue;
+      var raw = spec.items[id];
+      var def = SHAPE_DEFAULTS[raw.shape] || {};
+      var it = {};
+      var k;
+      for (k in def) it[k] = def[k];
+      for (k in raw) {
+        if (Object.prototype.hasOwnProperty.call(raw, k)) it[k] = raw[k];
+      }
+      items[id] = it;
+    }
+
+    var hidden = Object.create(null);
+    if (Array.isArray(spec.hidden)) {
+      for (var h = 0; h < spec.hidden.length; h++) hidden[spec.hidden[h]] = true;
+    }
+
+    for (var s = 0; s <= idx; s++) {
+      var st = steps[s] || {};
+      if (st.set) {
+        for (id in st.set) {
+          if (!Object.prototype.hasOwnProperty.call(st.set, id) || !items[id]) continue;
+          var patch = st.set[id];
+          for (var p in patch) {
+            if (Object.prototype.hasOwnProperty.call(patch, p)) items[id][p] = patch[p];
+          }
+        }
+      }
+      if (Array.isArray(st.show)) {
+        for (var si = 0; si < st.show.length; si++) delete hidden[st.show[si]];
+      }
+      if (Array.isArray(st.hide)) {
+        for (var hi = 0; hi < st.hide.length; hi++) hidden[st.hide[hi]] = true;
+      }
+    }
+
+    for (id in items) items[id].visible = !hidden[id];
+
+    var edges = {};
+    if (spec.edges) {
+      for (id in spec.edges) {
+        if (!Object.prototype.hasOwnProperty.call(spec.edges, id)) continue;
+        var e = spec.edges[id];
+        var fromIt = items[e.from];
+        var toIt = items[e.to];
+        edges[id] = {
+          from: e.from,
+          to: e.to,
+          label: e.label,
+          dashed: !!e.dashed,
+          visible: !hidden[id] && !!(fromIt && fromIt.visible) && !!(toIt && toIt.visible),
+        };
+      }
+    }
+
+    var curStep = steps[idx] || {};
+    var hot = Array.isArray(curStep.hot) ? curStep.hot.slice() : [];
+    return {
+      step: idx,
+      say: curStep.say || '',
+      line: typeof curStep.line === 'number' ? curStep.line : null,
+      hot: hot,
+      items: items,
+      edges: edges,
+    };
+  }
+
+  var NUM_FIELDS = { x: 1, y: 1, w: 1, h: 1, r: 1, size: 1 };
+
+  function frameAt(spec, t) {
+    var steps = spec.steps || [];
+    var last = Math.max(0, steps.length - 1);
+    var ct = clamp(t, 0, last);
+    var i = Math.floor(ct);
+    var j = Math.min(i + 1, last);
+    var q = ct - i;
+    var k = q * q * (3 - 2 * q); // smoothstep
+
+    var a = stateAt(spec, i);
+    var b = stateAt(spec, j);
+    var cur = k < 0.5 ? a : b;
+    var hotSet = Object.create(null);
+    for (var hi = 0; hi < cur.hot.length; hi++) hotSet[cur.hot[hi]] = true;
+
+    var items = {};
+    var id;
+    for (id in a.items) {
+      var ai = a.items[id], bi = b.items[id], ci = k < 0.5 ? ai : bi;
+      var out = {};
+      var key;
+      for (key in ci) {
+        if (key === 'visible') continue;
+        if (NUM_FIELDS[key] && typeof ai[key] === 'number' && typeof bi[key] === 'number') {
+          out[key] = mix(ai[key], bi[key], k);
+        } else {
+          out[key] = ci[key];
+        }
+      }
+      out.opacity = mix(ai.visible ? 1 : 0, bi.visible ? 1 : 0, k);
+      out.visible = out.opacity > 0;
+      out.hot = !!hotSet[id];
+      items[id] = out;
+    }
+
+    var edges = {};
+    for (id in a.edges) {
+      var ae = a.edges[id], be = b.edges[id];
+      var op = mix(ae.visible ? 1 : 0, be.visible ? 1 : 0, k);
+      edges[id] = {
+        from: ae.from,
+        to: ae.to,
+        label: ae.label,
+        dashed: ae.dashed,
+        opacity: op,
+        visible: op > 0,
+        hot: !!hotSet[id],
+      };
+    }
+
+    return {
+      t: ct,
+      k: k,
+      step: cur.step,
+      say: cur.say,
+      line: cur.line,
+      hot: cur.hot,
+      items: items,
+      edges: edges,
+    };
+  }
+
+  function svgEl(tag, attrs, text) {
+    var node = document.createElementNS(SVG_NS, tag);
+    if (attrs) {
+      for (var k in attrs) {
+        if (attrs[k] !== undefined && attrs[k] !== null) {
+          node.setAttribute(k, String(attrs[k]));
+        }
+      }
+    }
+    if (text !== undefined && text !== null) node.textContent = String(text);
+    return node;
+  }
+
+  function htmlEl(tag, cls, text) {
+    var node = document.createElement(tag);
+    if (cls) node.className = cls;
+    if (text !== undefined && text !== null) node.textContent = String(text);
+    return node;
+  }
+
+  // 箭頭兩端與標籤中心。標籤離線的距離看方向：水平線留半個字高，垂直線留半個字寬。
+  function edgeGeom(edge, items) {
+    if (!edge.visible) return null;
+    var fIt = items[edge.from], tIt = items[edge.to];
+    if (!fIt || !tIt) return null;
+    var fb = itemBox(fIt), tb = itemBox(tIt);
+    var vx = tb.cx - fb.cx, vy = tb.cy - fb.cy;
+    var dist = Math.hypot(vx, vy);
+    if (dist < 1e-3) return null;
+    var dx = vx / dist, dy = vy / dist;
+    var p1 = borderPoint(fIt, dx, dy);
+    var p2 = borderPoint(tIt, -dx, -dy);
+    var back = (edge.hot ? HEAD_HOT : HEAD) + TIP_GAP;
+    var ex = p2[0] - dx * back;
+    var ey = p2[1] - dy * back;
+    if ((ex - p1[0]) * dx + (ey - p1[1]) * dy < 2) {
+      ex = p2[0];
+      ey = p2[1];
+    }
+    var nx = -dy, ny = dx;
+    if (ny > 0.1 || (Math.abs(ny) <= 0.1 && nx < 0)) {
+      nx = -nx;
+      ny = -ny;
+    }
+    var off = Math.abs(ny) * 12 + Math.abs(nx) * (estTextWidth(edge.label, 13) / 2 + 6);
+    return { p1: p1, ex: ex, ey: ey, lx: (p1[0] + ex) / 2 + nx * off, ly: (p1[1] + ey) / 2 + ny * off };
+  }
+
+  function renderEdge(edge, items, uid) {
+    var m = edgeGeom(edge, items);
+    if (!m) return null;
+    var p1 = m.p1, ex = m.ex, ey = m.ey;
+    var g = svgEl('g', {
+      class: 'af-edge' + (edge.hot ? ' af-hot' : '') + (edge.dashed ? ' af-dashed' : ''),
+      opacity: edge.opacity < 1 ? edge.opacity.toFixed(3) : undefined,
+    });
+    var markerId = uid + (edge.hot ? '-arr-hot' : '-arr');
+    g.appendChild(svgEl('line', {
+      x1: p1[0].toFixed(2),
+      y1: p1[1].toFixed(2),
+      x2: ex.toFixed(2),
+      y2: ey.toFixed(2),
+      'marker-end': 'url(#' + markerId + ')',
+    }));
+    if (edge.label) {
+      g.appendChild(svgEl('text', {
+        class: 'af-edge-label' + (edge.hot ? ' af-hot' : ''),
+        x: m.lx.toFixed(2),
+        y: m.ly.toFixed(2),
+        'text-anchor': 'middle',
+        'dominant-baseline': 'central',
+      }, edge.label));
+    }
+    return g;
+  }
+
+  function triPoints(x, y, hw, hh) {
+    return (
+      x.toFixed(2) + ',' + (y - hh).toFixed(2) + ' ' +
+      (x + hw).toFixed(2) + ',' + (y + hh).toFixed(2) + ' ' +
+      (x - hw).toFixed(2) + ',' + (y + hh).toFixed(2)
+    );
+  }
+
+  function renderItem(it) {
+    if (!it.visible) return null;
+    var tone = it.tone || 'plain';
+    var cls = 'af-item af-shape-' + it.shape + ' af-tone-' + tone + (it.hot ? ' af-hot' : '');
+    var g = svgEl('g', {
+      class: cls,
+      opacity: it.opacity < 1 ? it.opacity.toFixed(3) : undefined,
+    });
+    var x = it.x, y = it.y;
+
+    if (it.shape === 'circle') {
+      var r = it.r;
+      if (it.hot) {
+        g.appendChild(svgEl('circle', { class: 'af-hot-ring', cx: x, cy: y, r: r + 5 }));
+      }
+      g.appendChild(svgEl('circle', { class: 'af-body', cx: x, cy: y, r: r }));
+      if (it.label) {
+        g.appendChild(svgEl('text', {
+          class: 'af-label', x: x, y: it.sub ? y - 7 : y,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.label));
+      }
+      if (it.sub) {
+        g.appendChild(svgEl('text', {
+          class: 'af-sub', x: x, y: y + 10,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.sub));
+      }
+    } else if (it.shape === 'box') {
+      var hw = it.w / 2, hh = it.h / 2;
+      if (it.hot) {
+        g.appendChild(svgEl('rect', {
+          class: 'af-hot-ring', x: x - hw - 4.5, y: y - hh - 4.5,
+          width: it.w + 9, height: it.h + 9, rx: 10,
+        }));
+      }
+      g.appendChild(svgEl('rect', {
+        class: 'af-body', x: x - hw, y: y - hh, width: it.w, height: it.h, rx: 7,
+      }));
+      if (it.label) {
+        g.appendChild(svgEl('text', {
+          class: 'af-label', x: x, y: it.sub ? y - 9 : y,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.label));
+      }
+      if (it.sub) {
+        g.appendChild(svgEl('text', {
+          class: 'af-sub', x: x, y: y + 11,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.sub));
+      }
+    } else if (it.shape === 'tri') {
+      var thw = it.w / 2, thh = it.h / 2;
+      if (it.hot) {
+        g.appendChild(svgEl('polygon', {
+          class: 'af-hot-ring',
+          points: triPoints(x, y, thw + 6, thh + 6),
+        }));
+      }
+      g.appendChild(svgEl('polygon', {
+        class: 'af-body', points: triPoints(x, y, thw, thh),
+      }));
+      if (it.label) {
+        g.appendChild(svgEl('text', {
+          class: 'af-label', x: x, y: y + it.h * 0.16,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.label));
+      }
+    } else if (it.shape === 'bar') {
+      var bh = it.h / 2;
+      if (it.hot) {
+        g.appendChild(svgEl('rect', {
+          class: 'af-hot-ring', x: x - 3.5, y: y - bh - 3.5,
+          width: it.w + 7, height: it.h + 7, rx: 7,
+        }));
+      }
+      g.appendChild(svgEl('rect', {
+        class: 'af-body', x: x, y: y - bh, width: it.w, height: it.h, rx: 4,
+      }));
+      if (it.label) {
+        g.appendChild(svgEl('text', {
+          class: 'af-bar-label', x: x + it.w / 2, y: y,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.label));
+      }
+    } else if (it.shape === 'vline') {
+      var vh = it.h / 2;
+      g.appendChild(svgEl('line', {
+        class: 'af-body', x1: x, y1: y - vh, x2: x, y2: y + vh,
+      }));
+      if (it.label) {
+        g.appendChild(svgEl('text', {
+          class: 'af-sub', x: x, y: y - vh - 10,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.label));
+      }
+    } else if (it.shape === 'text') {
+      var sz = it.size || 16;
+      if (it.hot) {
+        var b = itemBox(it);
+        g.appendChild(svgEl('rect', {
+          class: 'af-text-hot',
+          x: b.x1 - 6, y: b.y1 - 4,
+          width: (b.x2 - b.x1) + 12, height: (b.y2 - b.y1) + 8, rx: 5,
+        }));
+      }
+      g.appendChild(svgEl('text', {
+        class: 'af-free-text',
+        x: x, y: y,
+        'font-size': sz,
+        'text-anchor': it.anchor || 'middle',
+        'dominant-baseline': 'central',
+      }, it.label || ''));
+    }
+    return g;
+  }
+
+  function mount(host, spec, opt) {
+    opt = opt || {};
+    var isStatic = !spec.steps;
+    if (isStatic) spec = Object.assign({}, spec, { steps: [{ say: '', hot: spec.hot || [] }] });
+    var uid = 'af-' + (++figSeq);
+    var steps = spec.steps || [];
+    var last = Math.max(0, steps.length - 1);
+    var still = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    host.classList.add('af-fig');
+    if (!isStatic) host.setAttribute('tabindex', '0');
+    host.setAttribute('role', 'region');
+    host.setAttribute('aria-label', spec.title || spec.alt || '');
+    host.replaceChildren();
+
+    if (spec.title) {
+      host.appendChild(htmlEl('h2', 'af-title', spec.title));
+    }
+
+    var stage = htmlEl('div', 'af-stage');
+    var svg = svgEl('svg', {
+      class: 'af-svg',
+      viewBox: '-6 -6 ' + (spec.width + 12) + ' ' + (spec.height + 12),   // 留 6 給靠邊物件的強調外框
+      role: 'img',
+      'aria-label': spec.alt || '',
+    });
+    svg.style.minWidth = (spec.width * 0.8) + 'px';
+    svg.style.maxWidth = (spec.width * 1.4) + 'px';
+
+    var defs = svgEl('defs');
+    function makeMarker(id, cls, size) {
+      var m = svgEl('marker', {
+        id: id,
+        viewBox: '0 0 10 10',
+        refX: '0',
+        refY: '5',
+        markerWidth: size,
+        markerHeight: size,
+        markerUnits: 'userSpaceOnUse',
+        orient: 'auto',
+      });
+      m.appendChild(svgEl('path', { d: 'M0 1 L10 5 L0 9 Z', class: cls }));
+      return m;
+    }
+    defs.appendChild(makeMarker(uid + '-arr', 'af-arr', HEAD));
+    defs.appendChild(makeMarker(uid + '-arr-hot', 'af-arr-hot', HEAD_HOT));
+    svg.appendChild(defs);
+
+    var scene = svgEl('g', { class: 'af-scene' });
+    svg.appendChild(scene);
+    stage.appendChild(svg);
+    host.appendChild(stage);
+
+    if (spec.legend) {
+      host.appendChild(htmlEl('p', 'af-legend', spec.legend));
+    }
+
+    var lineEls = [];
+    if (spec.code && Array.isArray(spec.code.lines) && spec.code.lines.length) {
+      var codeWrap = htmlEl('div', 'af-code-wrap');
+      if (spec.code.cite) {
+        codeWrap.appendChild(htmlEl('div', 'af-cite', spec.code.cite));
+      }
+      var pre = htmlEl('pre', 'af-code');
+      for (var li = 0; li < spec.code.lines.length; li++) {
+        var ln = htmlEl('span', 'af-line', (spec.code.lines[li] || ' ').replace(/([^\t]*)\t/g, function (m, a) { return a + '        '.slice(a.length % 8); }));
+        lineEls.push(ln);
+        pre.appendChild(ln);
+      }
+      codeWrap.appendChild(pre);
+      host.appendChild(codeWrap);
+    }
+
+    // Reserve height for longest caption using stacked CSS grid cells.
+    var cap = htmlEl('div', 'af-cap');
+    for (var ci = 0; ci < steps.length; ci++) {
+      var sizer = htmlEl('span', 'af-cap-sizer', steps[ci].say || '');
+      sizer.setAttribute('aria-hidden', 'true');
+      cap.appendChild(sizer);
+    }
+    var capLive = htmlEl('span', 'af-cap-live', '');
+    capLive.setAttribute('aria-live', 'polite');
+    cap.appendChild(capLive);
+    if (!isStatic) host.appendChild(cap);
+
+    var ctrl = htmlEl('div', 'af-ctrl');
+    var prevBtn = htmlEl('button', 'af-btn af-prev', '上一步');
+    prevBtn.type = 'button';
+    var nextBtn = htmlEl('button', 'af-btn af-next', '下一步');
+    nextBtn.type = 'button';
+    var playBtn = htmlEl('button', 'af-btn af-play', '播放');
+    playBtn.type = 'button';
+    var countEl = htmlEl('span', 'af-count', '1 / ' + steps.length);
+    ctrl.appendChild(prevBtn);
+    ctrl.appendChild(nextBtn);
+    ctrl.appendChild(playBtn);
+    ctrl.appendChild(countEl);
+    if (!isStatic) host.appendChild(ctrl);
+
+    var at = 0;
+    var curT = 0;
+    var run = 0;
+    var rafId = 0;
+    var timer = 0;
+    var playing = false;
+
+    function draw(t) {
+      var fr = frameAt(spec, t);
+      curT = fr.t;
+      var nodes = [];
+      var id, node;
+      function addItem(k) {
+        var n = renderItem(fr.items[k]);
+        if (n) { if (opt.ref) n.setAttribute('data-ref', opt.ref + k); nodes.push(n); }
+      }
+      // 沒有 label 的 box 是外框：最先畫，箭頭才不會被它蓋住。其餘物件畫在箭頭上面，蓋住接點。
+      function isFrame(it) { return it.shape === 'box' && !it.label; }
+      for (id in fr.items) if (isFrame(fr.items[id])) addItem(id);
+      for (id in fr.edges) {
+        node = renderEdge(fr.edges[id], fr.items, uid);
+        if (node) { if (opt.ref) node.setAttribute('data-ref', opt.ref + id); nodes.push(node); }
+      }
+      for (id in fr.items) if (!isFrame(fr.items[id])) addItem(id);
+      scene.replaceChildren.apply(scene, nodes);
+
+      for (var m = 0; m < lineEls.length; m++) {
+        lineEls[m].classList.toggle('af-on', fr.line === m);
+      }
+      if (capLive.textContent !== fr.say) capLive.textContent = fr.say;
+      countEl.textContent = (fr.step + 1) + ' / ' + steps.length;
+      prevBtn.disabled = fr.step <= 0;
+      nextBtn.disabled = fr.step >= last;
+      if (!playing) playBtn.textContent = fr.step >= last ? '重播' : '播放';
+      if (opt.onDraw) opt.onDraw();
+    }
+
+    function cancelAnim() {
+      run++;
+      if (rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+    }
+
+    function stop() {
+      playing = false;
+      if (timer) {
+        clearTimeout(timer);
+        timer = 0;
+      }
+      playBtn.textContent = at >= last ? '重播' : '播放';
+    }
+
+    function go(to, onDone) {
+      var target = clamp(to, 0, last);
+      var from = curT;
+      cancelAnim();
+      var myRun = run;
+      at = target;
+      if (still || target < from || target === from) {
+        draw(target);
+        if (onDone) onDone();
+        return;
+      }
+      var t0 = performance.now();
+      function tick(now) {
+        if (myRun !== run) return;
+        var p = clamp((now - t0) / TRANSITION_MS, 0, 1);
+        draw(p < 1 ? mix(from, target, p) : target);
+        if (p < 1) {
+          rafId = requestAnimationFrame(tick);
+        } else {
+          rafId = 0;
+          if (onDone) onDone();
+        }
+      }
+      rafId = requestAnimationFrame(tick);
+    }
+
+    function scheduleNext() {
+      if (!playing) return;
+      if (at >= last) {
+        stop();
+        return;
+      }
+      timer = setTimeout(function () {
+        timer = 0;
+        if (!playing) return;
+        go(at + 1, scheduleNext);
+      }, holdMs(steps[at].say));
+    }
+
+    prevBtn.addEventListener('click', function () {
+      stop();
+      go(Math.max(0, at - 1));
+    });
+    nextBtn.addEventListener('click', function () {
+      stop();
+      go(Math.min(last, at + 1));
+    });
+    playBtn.addEventListener('click', function () {
+      if (playing) {
+        stop();
+        return;
+      }
+      playing = true;
+      playBtn.textContent = '暫停';
+      if (at >= last) {
+        go(0, scheduleNext);
+      } else {
+        go(at + 1, scheduleNext);
+      }
+    });
+    host.addEventListener('keydown', function (e) {
+      if (e.altKey || e.ctrlKey || e.metaKey) return;
+      if (!host.contains(document.activeElement)) return;
+      if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        stop();
+        go(Math.max(0, at - 1));
+      } else if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        stop();
+        go(Math.min(last, at + 1));
+      }
+    });
+
+    draw(0);
+
+    return {
+      seek: function (t) {
+        stop();
+        cancelAnim();
+        var ct = clamp(Number(t) || 0, 0, last);
+        at = Math.round(ct);
+        draw(ct);
+      },
+      steps: steps.length,
+    };
+  }
+
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = { stateAt: stateAt, frameAt: frameAt, estTextWidth: estTextWidth, itemBox: itemBox, edgeGeom: edgeGeom, mount: mount };
+  } else {
+    root.AnimFigure = { mount: mount };
+  }
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+</script>
 <script>
-const D = {"v":1,"kind":"chapter","nav":{"prev":{"title":"Ch12 虛擬記憶體與 page fault","href":"../12-virtual-memory/index.html"},"next":{"title":"Ch14 VFS 與 block 層","href":"../14-vfs-block/index.html"},"viz":[{"title":"page cache 與回收：先建立畫面","href":"../../codeviz/13-reclaim/intro.html"},{"title":"一份檔案內容和一個 anon 頁經過哪些地方","href":"../../codeviz/13-reclaim/overview.html"},{"title":"一個檔案 folio 的一生：讀入、升、降、回收、refault","href":"../../codeviz/13-reclaim/folio.html"}]},"lab":{"title":"讀兩次的熱資料，什麼時候還是會被趕走","html":"\u003cp>\u003ccode>apps/ch13-lab\u003c/code> 在 64 MiB 上限的 cgroup 裡做三輪：熱檔 16 MiB 讀 1 次、讀 2 次、讀 2 次後再多讀另一個檔案的前 24 MiB。每一輪之後串流讀 256 MiB，再用 \u003ccode>cachestat()\u003c/code> 問熱檔還剩幾頁（總共 4096 頁）。\u003c/p>\u003cp>先猜三輪各剩幾頁。然後跑：\u003c/p>\u003cpre>tools/vm.sh apps/ch13-lab/run.sh b1 lru\ntools/vm.sh apps/ch13-lab/run.sh b3 lru    # MGLRU 的 kernel\u003c/pre>\u003cp>其他測試（\u003ccode>cache\u003c/code>、\u003ccode>fault\u003c/code>、\u003ccode>dirty\u003c/code>、\u003ccode>throttle\u003c/code>、\u003ccode>memcg\u003c/code>、\u003ccode>global\u003c/code>、\u003ccode>refault\u003c/code>、\u003ccode>swap\u003c/code>、\u003ccode>oom\u003c/code>、\u003ccode>oomadj\u003c/code>、\u003ccode>oomadj100\u003c/code>、\u003ccode>wpath\u003c/code>、\u003ccode>goom\u003c/code>）用同一支腳本。\u003ccode>journey\u003c/code> 需要先跑 \u003ccode>tools/module.sh apps/ch13-lab b1\u003c/code>。\u003c/p>","answer":"\u003cp>build B1（傳統 LRU）一次實測的輸出：\u003c/p>\u003cpre>[hot read once]  streaming 256M: pgdeactivate +0     hot cache=0\n[hot read twice] streaming 256M: pgdeactivate +4097  hot cache=1024\n[twice+filler]   streaming 256M: pgdeactivate +0     hot cache=4096\u003c/pre>\u003cp>讀 1 次：熱檔全在 inactive，被串流沖掉。讀 2 次：升到 active，但第一輪回收時整批又被降級（4097 頁），只剩 1024 頁。多讀 24 MiB 讓 inactive 比 active 長之後，一頁都沒掉。第 4 回解釋原因。\u003c/p>\u003cp>B3（MGLRU）三輪的 \u003ccode>cache=\u003c/code> 都是 0：只用 \u003ccode>read()\u003c/code> 讀兩次，不足以讓 folio 在這個串流下留下來。\u003c/p>"},"series":{"title":"Ch13 page cache、回收與 OOM","subtitle":"空閒記憶體幾乎都拿去當快取，需要時丟誰、怎麼丟、丟不出來怎麼辦","count":6},"n":6,"title":"實在丟不出來","predict":{"q":"64 MiB 的 cgroup 裡有一個 30 MiB 的行程和一個 8 MiB 的行程。第三個行程再要 40 MiB。誰被殺？","a":"預設殺佔最多的那個（30 MiB），不是觸發 OOM 的第三個。把 8 MiB 那個的 oom_score_adj 設成 900，它會先被殺。"},"goal":"讓系統在回收完全沒有進展時，用殺一個行程換回記憶體，而不是永遠卡住。","done":"你能從一段 OOM log 說出是誰觸發、限制在哪、誰被選中、為什麼是它。","question":null,"recall":"前五回：快取能丟就丟、髒的寫出、anon 換出。最後一種情況是全部做完，仍然拿不到要的那一頁。","next":"這一章從「記憶體都拿去當快取」走到「丟不出來」。下一步可以看的方向：I/O 從檔案系統往下走（\u003ca href=\"../14-vfs-block/index.html\">Ch14\u003c/a>），以及 cgroup 怎麼做記帳與限制（\u003ca href=\"../23-cgroup-namespace/index.html\">Ch23\u003c/a>）。","verify":"\u003cpre>ch13 big    oom_score=688 oom_score_adj=0\nch13 small  oom_score=672 oom_score_adj=0\nch13 big    killed by signal 9\nch13 small  alive\nch13 third  alive\nch13 trace: mark_victim=1 wake_reaper=0\n---- oomadj\nch13 small  oom_score=1271 oom_score_adj=900\nch13 memory.events: oom=6 oom_kill=2\u003c/pre>\u003cp>對照總目標：記憶體丟不出來時，殺一個行程讓其他的繼續。\u003ccode>oomadj\u003c/code> 那次殺了 small 之後空間仍不夠 40 MiB，1 毫秒後又殺了 big。第二次誰死取決於當下誰最大，不同次執行可能是 third。\u003c/p>\u003cp>\u003ccode>oom\u003c/code>（adj 都是 0）也可能連殺兩個。上面列的是只殺一個的輸出；另一批 4 次執行有 3 次殺了兩個，本頁作者的 5 次都只殺一個。可能和「第一個受害者的記憶體還沒退帳、下一次 OOM 已經開始」的空窗有關，但沒有驗證：\u003cb>成因未確認\u003c/b>。查法是開 \u003ccode>events/oom\u003c/code> 並在兩次 kill 之間記 \u003ccode>memory.current\u003c/code>。\u003ccode>memory.events\u003c/code> 的 \u003ccode>oom\u003c/code> 次數每次不同。\u003c/p>","verifyFig":null,"sections":[{"title":"先確認真的沒希望了","goal":"不因為一時收不到就殺行程，也不無限重試下去。","problem":"「這一輪回收沒收到」可能只是頁正在寫回、或被別的 CPU 搶走。太早放棄會誤殺；一直重試，系統看起來就是當機。","lead":null,"blocks":[{"type":"p","html":"配置的慢路徑（\u003ca href=\"../11-page-alloc/04-slowpath.html\">Ch11 第 4 回\u003c/a>）每輪回收、compaction 之後問 \u003ccode>should_reclaim_retry()\u003c/code>。它有兩個停止條件："},{"type":"code","file":"mm/page_alloc.c","abs":"/Volumes/LinuxSrc/linux/mm/page_alloc.c","title":"should_reclaim_retry()（節錄）","start":4646,"end":4723,"lines":[{"n":4661,"t":"    if (did_some_progress && order \u003c= PAGE_ALLOC_COSTLY_ORDER &&","off":false},{"n":4662,"t":"        !order_defrag_promoted(order, ac))","off":false},{"n":4663,"t":"        *no_progress_loops = 0;","off":false,"k":"reset","refs":[],"state":null},{"n":4664,"t":"    else","off":false},{"n":4665,"t":"        (*no_progress_loops)++;","off":false},{"n":4666,"t":"","off":false},{"n":4667,"t":"    if (*no_progress_loops > MAX_RECLAIM_RETRIES)","off":false,"k":"max","refs":[],"state":null},{"n":4668,"t":"        goto out;","off":false},{"n":4669,"t":"","off":false},{"n":4670,"t":"","off":false},{"n":4671,"t":"    /*","off":false},{"n":4672,"t":"     * Keep reclaiming pages while there is a chance this will lead","off":false},{"n":4673,"t":"     * somewhere.  If none of the target zones can satisfy our allocation","off":false},{"n":4674,"t":"     * request even if all reclaimable pages are considered then we are","off":false},{"n":4675,"t":"     * screwed and have to go OOM.","off":false},{"n":4676,"t":"     */","off":false},{"n":4677,"t":"    for_each_zone_zonelist_nodemask(zone, z, ac->zonelist,","off":false},{"n":4678,"t":"                ac->highest_zoneidx, ac->nodemask) {","off":false},{"n":4679,"t":"        unsigned long available;","off":false},{"n":4680,"t":"        unsigned long reclaimable;","off":false},{"n":4681,"t":"        unsigned long min_wmark = min_wmark_pages(zone);","off":false},{"n":4682,"t":"        bool wmark;","off":false},{"n":4683,"t":"","off":false},{"gap":4},{"n":4688,"t":"","off":false},{"n":4689,"t":"        available = reclaimable = zone_reclaimable_pages(zone);","off":false},{"n":4690,"t":"        available += zone_page_state_snapshot(zone, NR_FREE_PAGES);","off":false},{"n":4691,"t":"","off":false},{"n":4692,"t":"        /*","off":false},{"n":4693,"t":"         * Would the allocation succeed if we reclaimed all","off":false},{"n":4694,"t":"         * reclaimable pages?","off":false},{"n":4695,"t":"         */","off":false},{"n":4696,"t":"        wmark = __zone_watermark_ok(zone, order, min_wmark,","off":false,"k":"hope","refs":[],"state":null},{"n":4697,"t":"                ac->highest_zoneidx, alloc_flags, available);","off":false},{"n":4698,"t":"        trace_reclaim_retry_zone(zone, order, reclaimable,","off":false},{"n":4699,"t":"                available, min_wmark, *no_progress_loops, wmark);","off":false},{"n":4700,"t":"        if (wmark) {","off":false}],"focus":{"reset":4663,"max":4667,"hope":4696},"note":null},{"type":"p","html":"第一：\u003cb>連續\u003c/b>太多輪（超過 16 次）沒有進展。小配置只要有收到東西，計數就歸零。第二：就算把所有可回收的頁都收掉，也過不了 min 水位。"},{"type":"aside","kind":"note","html":"\u003cp>注意第一個條件的弱點：每輪收到一點點，計數就歸零。系統可能長時間在「收一點、用掉、再收」之間打轉，卡到不能用但沒有 OOM。MGLRU 的 \u003ccode>min_ttl_ms\u003c/code>、使用者空間的 oomd（看 PSI）是針對這種情況的手段。\u003c/p>","limit":null,"title":null},{"type":"conclude","html":"\u003cb>手法：放棄的條件要同時看「最近有沒有進展」和「理論上夠不夠」。\u003c/b>","proof":"原始碼。實驗沒有逐輪記錄 \u003ccode>no_progress_loops\u003c/code>；要看的話開 \u003ccode>events/oom/reclaim_retry_zone\u003c/code>，未確認。","cite":[{"file":"mm/page_alloc.c","abs":"/Volumes/LinuxSrc/linux/mm/page_alloc.c","has":"if (*no_progress_loops > MAX_RECLAIM_RETRIES)","line":4667,"approx":null}]}]},{"title":"只讓一個人開槍","goal":"很多 CPU 同時配置失敗時，只殺需要殺的，並且不為不該殺的配置殺人。","problem":"記憶體耗盡時，往往幾十個行程同時走到這裡。各殺各的會一次殺掉一大片。而且有些配置本來就可以失敗：大的連續頁、呼叫者有備案的。","lead":null,"blocks":[{"type":"code","file":"mm/page_alloc.c","abs":"/Volumes/LinuxSrc/linux/mm/page_alloc.c","title":"__alloc_pages_may_oom()（節錄：進場條件）","start":4064,"end":4148,"lines":[{"n":4082,"t":"    if (!mutex_trylock(&oom_lock)) {","off":false,"k":"lock","refs":[],"state":null},{"n":4083,"t":"        *did_some_progress = 1;","off":false},{"n":4084,"t":"        schedule_timeout_uninterruptible(1);","off":false},{"n":4085,"t":"        return NULL;","off":false},{"n":4086,"t":"    }","off":false},{"n":4087,"t":"","off":false},{"n":4088,"t":"    /*","off":false},{"n":4089,"t":"     * Go through the zonelist yet one more time, keep very high watermark","off":false},{"n":4090,"t":"     * here, this is only to catch a parallel oom killing, we must fail if","off":false},{"n":4091,"t":"     * we're still under heavy pressure. But make sure that this reclaim","off":false},{"n":4092,"t":"     * attempt shall not depend on __GFP_DIRECT_RECLAIM && !__GFP_NORETRY","off":false},{"n":4093,"t":"     * allocation which will never fail due to oom_lock already held.","off":false},{"n":4094,"t":"     */","off":false},{"n":4095,"t":"    page = get_page_from_freelist((gfp_mask | __GFP_HARDWALL) &","off":false,"k":"again","refs":[],"state":null},{"n":4096,"t":"                      ~__GFP_DIRECT_RECLAIM, order,","off":false},{"n":4097,"t":"                      ac->alloc_flags|ALLOC_WMARK_HIGH|ALLOC_CPUSET, ac);","off":false},{"n":4098,"t":"    if (page)","off":false},{"n":4099,"t":"        goto out;","off":false},{"n":4100,"t":"","off":false},{"n":4101,"t":"    /* Coredumps can quickly deplete all memory reserves */","off":false},{"n":4102,"t":"    if (current->flags & PF_DUMPCORE)","off":false},{"n":4103,"t":"        goto out;","off":false},{"n":4104,"t":"    /* The OOM killer will not help higher order allocs */","off":false},{"n":4105,"t":"    if (order > PAGE_ALLOC_COSTLY_ORDER)","off":false,"k":"order","refs":[],"state":null},{"n":4106,"t":"        goto out;","off":false},{"n":4107,"t":"    /*","off":false},{"n":4108,"t":"     * We have already exhausted all our reclaim opportunities without any","off":false},{"n":4109,"t":"     * success so it is time to admit defeat. We will skip the OOM killer","off":false},{"n":4110,"t":"     * because it is very likely that the caller has a more reasonable","off":false},{"n":4111,"t":"     * fallback than shooting a random task.","off":false},{"n":4112,"t":"     *","off":false},{"n":4113,"t":"     * The OOM killer may not free memory on a specific node.","off":false},{"n":4114,"t":"     */","off":false},{"n":4115,"t":"    if (gfp_mask & (__GFP_RETRY_MAYFAIL | __GFP_THISNODE))","off":false,"k":"may","refs":[],"state":null}],"focus":{"lock":4082,"again":4095,"order":4105,"may":4115},"note":null},{"type":"p","html":"搶不到 \u003ccode>oom_lock\u003c/code> 就睡一下再重試，當作別人在替你製造進展。搶到的人還要\u003cb>再配一次\u003c/b>（用 high 水位）：也許剛死掉一個行程。order 大於 3、帶 \u003ccode>__GFP_RETRY_MAYFAIL\u003c/code> 之類的配置不會走到殺人那一步，多半以 NULL 收場。"},{"type":"aside","kind":"warn","html":"\u003cp>給寫 driver 的人：大塊配置失敗是正常路徑，回傳值一定要檢查。小塊 \u003ccode>GFP_KERNEL\u003c/code> 配置很少回 NULL，是因為背後有 OOM killer，但「很少」不是「不會」：例如目前行程已被選為受害者且保留也用完時。\u003c/p>","limit":null,"title":null},{"type":"conclude","html":"\u003cb>手法：trylock 加上鎖後重查。\u003c/b>沒搶到的人不排隊殺人，搶到的人先確認問題還在。","proof":"原始碼。","cite":[{"file":"mm/page_alloc.c","abs":"/Volumes/LinuxSrc/linux/mm/page_alloc.c","has":"if (!mutex_trylock(&oom_lock)) {","line":4082,"approx":null}]}]},{"title":"挑殺了最划算的那個","goal":"殺一個，盡量一次拿回最多記憶體，同時讓管理者能指定優先順序。","problem":"要在任何行程都可能是兇手的情況下選一個。看「誰最後配置」等於碰運氣。需要一個便宜、可解釋、可調整的分數。","lead":null,"blocks":[{"type":"p","html":"\u003ccode>out_of_memory()\u003c/code> 先走幾條捷徑（目前行程本來就要死了就直接給它保留記憶體），再走訪所有行程，每個算一次 \u003ccode>oom_badness()\u003c/code>："},{"type":"code","file":"mm/oom_kill.c","abs":"/Volumes/LinuxSrc/linux/mm/oom_kill.c","title":"oom_badness()（節錄：分數）","start":199,"end":237,"lines":[{"n":228,"t":"    points = get_mm_rss_sum(p->mm) + get_mm_counter_sum(p->mm, MM_SWAPENTS) +","off":false,"k":"base","refs":["sc-rss"],"state":null},{"n":229,"t":"        mm_pgtables_bytes(p->mm) / PAGE_SIZE;","off":false,"k":"pt","refs":[],"state":null},{"n":230,"t":"    task_unlock(p);","off":false},{"n":231,"t":"","off":false},{"n":232,"t":"    /* Normalize to oom_score_adj units */","off":false},{"n":233,"t":"    adj *= totalpages / OOM_SCORE_ADJ_MAX;","off":false,"k":"adj","refs":["sc-adj"],"state":null},{"n":234,"t":"    points += adj;","off":false},{"n":235,"t":"","off":false},{"n":236,"t":"    return points;","off":false}],"focus":{"base":228,"pt":229,"adj":233},"note":null},{"type":"p","html":"分數單位是頁：常駐頁 + swap 出去的頁 + page table 頁，加上 \u003ccode>oom_score_adj\u003c/code> × \u003ccode>totalpages\u003c/code> / 1000。\u003ccode>totalpages\u003c/code> 是\u003cb>這次 OOM 的範圍\u003c/b>：cgroup OOM 是 \u003ccode>memory.max\u003c/code> 加上 \u003ccode>min(memory.swap.max, 全機 swap)\u003c/code>（swappiness 為 0 時不加；本實驗 \u003ccode>swap.max=0\u003c/code>）。\u003ccode>oom_score_adj = -1000\u003c/code> 的行程、kernel thread、init 不參與。"},{"type":"fig","fig":{"type":"table","id":"sc","title":"64 MiB cgroup（totalpages = 16384），adj 那次的近似值","cols":["行程","自己佔的","adj 加分","結果"],"rows":[{"id":"sc-rss","cells":["big（30 MiB）","約 7900 頁","0","第二個被殺"]},{"id":"sc-adj","cells":["small（8 MiB，adj 900）","約 2200 頁","900 × 16 = 14400 頁","第一個被殺"],"cls":"hot"}],"caption":"「自己佔的」由 OOM log 的 anon-rss、shmem-rss、pgtables 換算。"}},{"type":"aside","kind":"warn","html":"\u003cp>\u003ccode>/proc/&lt;pid&gt;/oom_score\u003c/code> 印的不是這個分數。它固定用全機的 RAM + swap 當分母，再平移縮放到 0–2000（\u003ccode>fs/proc/base.c\u003c/code>）。在這個刻度上，adj 換來的頁數以全機大小計算；cgroup OOM 實際只用 cgroup 大小計算。所以在小 cgroup 裡，\u003cb>adj 的實際份量比 oom_score 看起來的小\u003c/b>。\u003c/p>","limit":null,"title":null},{"type":"fig","fig":{"type":"table","id":"two","title":"同一組行程，兩個分母各算一次（small 的 adj = 100）","cols":["","oom_score（分母：全機約 245000 頁）","cgroup OOM（分母：16384 頁）"],"rows":[{"cells":["adj=100 換成","100 × 245 = 24500 頁","100 × 16 = 1600 頁"]},{"cells":["big：約 7900 頁，adj 0","688","約 7900 頁"]},{"cells":["small：約 2200 頁","738（比較高）","約 3800 頁（比較低）"]},{"cells":["誰排第一","small","big，實際被殺的是它"],"cls":"hot"}]}},{"type":"p","html":"實驗 \u003ccode>oomadj100\u003c/code> 就是這組：\u003ccode>oom_score\u003c/code> 是 small 738、big 688，被殺的卻是 big。"},{"type":"conclude","html":"\u003cb>手法：分數以「能拿回多少」為主，政策用一個可加的偏移量表達。\u003c/b>","proof":"實驗 \u003ccode>oom\u003c/code>：\u003ccode>big oom_score=688\u003c/code>、\u003ccode>small oom_score=672\u003c/code>，第三個行程觸發後被殺的是 \u003ccode>big\u003c/code>。\u003ccode>oomadj\u003c/code>：small 設 900 後先被殺。\u003ccode>oomadj100\u003c/code>：small 分數 738 高於 big 的 688，被殺的是 big。","cite":[{"file":"fs/proc/base.c","abs":"/Volumes/LinuxSrc/linux/fs/proc/base.c","has":"points = (OOM_SCORE_ADJ_MAX +","line":596,"approx":null}]}]},{"title":"殺掉之後確保記憶體真的回來","goal":"受害者能走完退出；就算它卡住，它的記憶體也拿得回來。","problem":"SIGKILL 只是請求。退出過程本身可能需要配置記憶體；受害者也可能正卡在一把鎖上，而拿著鎖的人正在等記憶體。","lead":null,"blocks":[{"type":"code","file":"mm/oom_kill.c","abs":"/Volumes/LinuxSrc/linux/mm/oom_kill.c","title":"__oom_kill_process()（節錄：先送訊號、再給特權）","start":905,"end":985,"lines":[{"n":936,"t":"    do_send_sig_info(SIGKILL, SEND_SIG_PRIV, victim, PIDTYPE_TGID);","off":false,"k":"kill","refs":[],"state":null},{"n":937,"t":"    mark_oom_victim(victim);","off":false,"k":"mark","refs":[],"state":null}],"focus":{"kill":936,"mark":937},"note":null},{"type":"p","html":"\u003ccode>mark_oom_victim()\u003c/code> 讓受害者配置時可以動用保留記憶體，好讓它走完退出。順序是註解要求的：先送 SIGKILL，再給特權。接著它排一個 2 秒後的計時器給 \u003cb>oom_reaper\u003c/b> 執行緒。"},{"type":"p","html":"如果 2 秒後受害者還沒放掉記憶體，reaper 不等它，直接拆掉它的 anon 和 private 映射。拿不到 \u003ccode>mmap_lock\u003c/code> 就重試幾次後放棄。無論成敗都設 \u003ccode>MMF_OOM_SKIP\u003c/code>，下次 OOM 不再考慮它，可以選別人。"},{"type":"p","html":"在那之前，\u003ccode>oom_evaluate_task()\u003c/code> 看到一個還沒設 \u003ccode>MMF_OOM_SKIP\u003c/code> 的受害者，就中止挑選：上一個還沒死完，不再殺。"},{"type":"code","file":"mm/oom_kill.c","abs":"/Volumes/LinuxSrc/linux/mm/oom_kill.c","title":"oom_evaluate_task()（節錄）","start":299,"end":349,"lines":[{"n":317,"t":"    if (!is_sysrq_oom(oc) && tsk_is_oom_victim(task)) {","off":false},{"n":318,"t":"        if (mm_flags_test(MMF_OOM_SKIP, task->signal->oom_mm))","off":false,"k":"skip","refs":[],"state":null},{"n":319,"t":"            goto next;","off":false},{"n":320,"t":"        goto abort;","off":false,"k":"abort","refs":[],"state":null}],"focus":{"skip":318,"abort":320},"note":null},{"type":"conclude","html":"\u003cb>手法：特權只給正在幫忙解決問題的人；合作的路徑加一條不需要對方合作的後路，並設時限。\u003c/b>","proof":"每次實驗都是 \u003ccode>mark_victim\u003c/code> 有事件、\u003ccode>wake_reaper=0\u003c/code>：受害者 2 秒內自己退完。reaper 實際收記憶體的路徑沒有觀察到，未確認；查法是做一個退出超過 2 秒的受害者，開 \u003ccode>events/oom/start_task_reaping\u003c/code>。","cite":[{"file":"mm/oom_kill.c","abs":"/Volumes/LinuxSrc/linux/mm/oom_kill.c","has":"#define OOM_REAPER_DELAY (2*HZ)","line":678,"approx":null}]}]},{"title":"知道為什麼 malloc 成功了還會被殺","goal":"理解 OOM 為什麼發生在「寫入的時候」，以及能在哪一步事先擋下。","problem":"程式檢查了 \u003ccode>malloc\u003c/code> 的回傳值，仍然在寫那塊記憶體時被 SIGKILL。錯誤沒有任何地方可以接。","lead":null,"blocks":[{"type":"p","html":"\u003ccode>mmap\u003c/code>、\u003ccode>brk\u003c/code> 只建立 VMA（\u003ca href=\"../12-virtual-memory/index.html\">Ch12\u003c/a>）。實體頁在第一次碰到時才配。核心在建立映射時做的只是\u003cb>記帳式的檢查\u003c/b>："},{"type":"code","file":"mm/util.c","abs":"/Volumes/LinuxSrc/linux/mm/util.c","title":"__vm_enough_memory()（節錄：三種政策）","start":972,"end":1016,"lines":[{"n":977,"t":"    vm_acct_memory(pages);","off":false},{"n":978,"t":"","off":false},{"n":979,"t":"    /*","off":false},{"n":980,"t":"     * Sometimes we want to use more memory than we have","off":false},{"n":981,"t":"     */","off":false},{"n":982,"t":"    if (sysctl_overcommit_memory == OVERCOMMIT_ALWAYS)","off":false,"k":"always","refs":[],"state":null},{"n":983,"t":"        return 0;","off":false},{"n":984,"t":"","off":false},{"n":985,"t":"    if (sysctl_overcommit_memory == OVERCOMMIT_GUESS) {","off":false,"k":"guess","refs":[],"state":null},{"n":986,"t":"        if (pages > totalram_pages() + total_swap_pages)","off":false,"k":"one","refs":[],"state":null},{"n":987,"t":"            goto error;","off":false},{"n":988,"t":"        return 0;","off":false},{"n":989,"t":"    }","off":false},{"n":990,"t":"","off":false},{"n":991,"t":"    allowed = vm_commit_limit();","off":false}],"focus":{"always":982,"guess":985,"one":986},"note":null},{"type":"fig","fig":{"type":"table","id":"oc","title":"vm.overcommit_memory","cols":["值","行為"],"rows":[{"cells":["0（預設，猜測）","只擋掉單次就超過 RAM + swap 的要求"]},{"cells":["1（一律允許）","不擋"]},{"cells":["2（嚴格）","累計承諾量超過上限就回 \u003ccode>ENOMEM\u003c/code>"]}]}},{"type":"p","html":"預設值下，很多個各自合理的要求加起來可以遠超過實體記憶體。這是刻意的：很多程式要了大塊空間只用一小部分。代價是失敗延後到缺頁時，那時已經沒有回傳值可用。實驗的 \u003ccode>goom\u003c/code> 在 256 MiB 的機器上要 400 MiB，一次就超過上限，所以用 \u003ccode>MAP_NORESERVE\u003c/code> 跳過記帳，才走得到 OOM。"},{"type":"p","html":"想改變結果，有幾個旋鈕：\u003ccode>oom_score_adj\u003c/code> 調優先順序；cgroup 的 \u003ccode>memory.max\u003c/code> 把範圍圈住；\u003ccode>memory.oom.group\u003c/code> 讓整組一起殺，避免留下半套服務；\u003ccode>vm.panic_on_oom\u003c/code> 讓叢集節點直接重開。"},{"type":"conclude","html":"\u003cb>手法：延後兌現承諾可以省很多資源，但要先想好兌現失敗時誰來承擔。\u003c/b>","proof":"原始碼。三種模式的行為差異沒有做實驗，未確認：查法是改 \u003ccode>/proc/sys/vm/overcommit_memory\u003c/code> 後重跑 \u003ccode>goom\u003c/code>（拿掉 \u003ccode>MAP_NORESERVE\u003c/code>）。","cite":[{"file":"mm/util.c","abs":"/Volumes/LinuxSrc/linux/mm/util.c","has":"if (sysctl_overcommit_memory == OVERCOMMIT_GUESS) {","line":985,"approx":null}]}]},{"title":"從 log 讀出發生了什麼","goal":"拿到一段 OOM log，能回答誰觸發、限制在哪、誰被殺。","problem":"現場通常只剩 dmesg。第一行的行程名常被誤認成兇手。","lead":null,"blocks":[{"type":"p","html":"cgroup 版本（實驗 \u003ccode>oom\u003c/code>）："},{"type":"p","html":"\u003ccode>third invoked oom-killer: gfp_mask=0xcc0(GFP_KERNEL), order=0\u003c/code>\u003cbr>\u003ccode>oom-kill:constraint=CONSTRAINT_MEMCG,...,oom_memcg=/g,task=big,pid=81\u003c/code>\u003cbr>\u003ccode>Memory cgroup out of memory: Killed process 81 (big) ... anon-rss:30772kB ... oom_score_adj:0\u003c/code>"},{"type":"p","html":"全機版本（實驗 \u003ccode>goom\u003c/code>，256 MiB 開機）："},{"type":"p","html":"\u003ccode>eater invoked oom-killer: gfp_mask=0x140dca(GFP_HIGHUSER_MOVABLE|__GFP_ZERO|__GFP_COMP)\u003c/code>\u003cbr>\u003ccode>Node 0 DMA free:48kB boost:4044kB min:5844kB ...\u003c/code>\u003cbr>\u003ccode>oom-kill:constraint=CONSTRAINT_NONE,...,global_oom,task=eater\u003c/code>\u003cbr>\u003ccode>Out of memory: Killed process 80 (eater) ... anon-rss:177056kB\u003c/code>"},{"type":"fig","fig":{"type":"table","id":"log","title":"看哪個欄位","cols":["欄位","回答什麼"],"rows":[{"cells":["第一行的行程名","誰的配置失敗。不一定是吃最多的"]},{"cells":["\u003ccode>gfp_mask\u003c/code>、\u003ccode>order\u003c/code>","要的是什麼記憶體"]},{"cells":["\u003ccode>constraint\u003c/code>","CONSTRAINT_MEMCG 是 cgroup 上限；CONSTRAINT_NONE 是全機"]},{"cells":["zone 那行的 \u003ccode>free\u003c/code> 對 \u003ccode>min\u003c/code>","全機 OOM 時空頁離水位多遠"]},{"cells":["\u003ccode>task=\u003c/code>、\u003ccode>anon-rss\u003c/code>","誰被殺、拿回多少"]}]}},{"type":"p","html":"全機那一次 \u003ccode>active_file\u003c/code>、\u003ccode>inactive_file\u003c/code> 只剩一百多 KiB，\u003ccode>anon\u003c/code> 約 180 MiB 且沒有 swap。可丟的丟光了，可換的沒地方換。這就是 OOM 的典型長相。"},{"type":"conclude","html":"\u003cb>先看 constraint 分清是哪一種限制，再看誰佔得多。\u003c/b>","proof":"兩段 log 是實驗原文（省略號處有刪節）。"}]}],"minutes":13,"prev":{"n":5,"title":"anonymous 頁的去處","href":"05-swap.html","ready":true},"nextCh":null,"toc":[{"n":1,"title":"檔案內容先住進記憶體","href":"01-page-cache.html"},{"n":2,"title":"write 回來時資料還沒到磁碟","href":"02-writeback.html"},{"n":3,"title":"記憶體快用完時誰來回收","href":"03-reclaim-triggers.html"},{"n":4,"title":"丟誰：兩條串列和被趕走者的紀錄","href":"04-lru.html"},{"n":5,"title":"anonymous 頁的去處","href":"05-swap.html"},{"n":6,"title":"實在丟不出來","href":"06-oom.html"}],"meta":{"branch":"HEAD","commit":"87b69755cfd3","sha":"87b69755cfd30f028f8f8822a7f1ea88036f7d88","dirty":[],"generated":"2026-12-25 09:48","config":{"path":"/Users/robert/Desktop/linux-tutor/builds/b1/.config","hash":"fb5e04752e0cf64f"},"files":["mm/page_alloc.c","mm/oom_kill.c","mm/util.c"],"variant":"Linux 7.4（87b69755cfd3），arm64 4 KiB page，build B1：CONFIG_LRU_GEN 未開、CONFIG_SWAP=y、CONFIG_ZSWAP 未開、CONFIG_MEMCG=y。MGLRU 的對照用 build B3（CONFIG_LRU_GEN=y、CONFIG_LRU_GEN_ENABLED=y）。","root":"/Volumes/LinuxSrc/linux"}};
+const D = {"v":1,"kind":"chapter","nav":{"prev":{"title":"Ch12 虛擬記憶體與 page fault","href":"../12-virtual-memory/index.html"},"next":{"title":"Ch14 VFS 與 block 層","href":"../14-vfs-block/index.html"},"viz":[{"title":"page cache 與回收：先建立畫面","href":"../../codeviz/13-reclaim/intro.html"},{"title":"一份檔案內容和一個 anon 頁經過哪些地方","href":"../../codeviz/13-reclaim/overview.html"},{"title":"一個檔案 folio 的一生：讀入、升、降、回收、refault","href":"../../codeviz/13-reclaim/folio.html"}]},"lab":{"title":"讀兩次的熱資料，什麼時候還是會被趕走","html":"\u003cp>\u003ccode>apps/ch13-lab\u003c/code> 在 64 MiB 上限的 cgroup 裡做三輪：熱檔 16 MiB 讀 1 次、讀 2 次、讀 2 次後再多讀另一個檔案的前 24 MiB。每一輪之後串流讀 256 MiB，再用 \u003ccode>cachestat()\u003c/code> 問熱檔還剩幾頁（總共 4096 頁）。\u003c/p>\u003cp>先猜三輪各剩幾頁。然後跑：\u003c/p>\u003cpre>tools/vm.sh apps/ch13-lab/run.sh b1 lru\ntools/vm.sh apps/ch13-lab/run.sh b3 lru    # MGLRU 的 kernel\u003c/pre>\u003cp>其他測試（\u003ccode>cache\u003c/code>、\u003ccode>fault\u003c/code>、\u003ccode>dirty\u003c/code>、\u003ccode>throttle\u003c/code>、\u003ccode>memcg\u003c/code>、\u003ccode>global\u003c/code>、\u003ccode>refault\u003c/code>、\u003ccode>swap\u003c/code>、\u003ccode>oom\u003c/code>、\u003ccode>oomadj\u003c/code>、\u003ccode>oomadj100\u003c/code>、\u003ccode>wpath\u003c/code>、\u003ccode>goom\u003c/code>）用同一支腳本。\u003ccode>journey\u003c/code> 需要先跑 \u003ccode>tools/module.sh apps/ch13-lab b1\u003c/code>。\u003c/p>","answer":"\u003cp>build B1（傳統 LRU）一次實測的輸出：\u003c/p>\u003cpre>[hot read once]  streaming 256M: pgdeactivate +0     hot cache=0\n[hot read twice] streaming 256M: pgdeactivate +4097  hot cache=1024\n[twice+filler]   streaming 256M: pgdeactivate +0     hot cache=4096\u003c/pre>\u003cp>讀 1 次：熱檔全在 inactive，被串流沖掉。讀 2 次：升到 active，但第一輪回收時整批又被降級（4097 頁），只剩 1024 頁。多讀 24 MiB 讓 inactive 比 active 長之後，一頁都沒掉。第 4 回解釋原因。\u003c/p>\u003cp>B3（MGLRU）三輪的 \u003ccode>cache=\u003c/code> 都是 0：只用 \u003ccode>read()\u003c/code> 讀兩次，不足以讓 folio 在這個串流下留下來。\u003c/p>"},"series":{"title":"Ch13 page cache、回收與 OOM","subtitle":"空閒記憶體幾乎都拿去當快取，需要時丟誰、怎麼丟、丟不出來怎麼辦","count":6},"n":6,"title":"實在丟不出來","predict":{"q":"64 MiB 的 cgroup 裡有一個 30 MiB 的行程和一個 8 MiB 的行程。第三個行程再要 40 MiB。誰被殺？","a":"預設殺佔最多的那個（30 MiB），不是觸發 OOM 的第三個。把 8 MiB 那個的 oom_score_adj 設成 900，它會先被殺。"},"goal":"讓系統在回收完全沒有進展時，用殺一個行程換回記憶體，而不是永遠卡住。","done":"你能從一段 OOM log 說出是誰觸發、限制在哪、誰被選中、為什麼是它。","question":null,"recall":"前五回：快取能丟就丟、髒的寫出、anon 換出。最後一種情況是全部做完，仍然拿不到要的那一頁。","next":"這一章從「記憶體都拿去當快取」走到「丟不出來」。下一步可以看的方向：I/O 從檔案系統往下走（\u003ca href=\"../14-vfs-block/index.html\">Ch14\u003c/a>），以及 cgroup 怎麼做記帳與限制（\u003ca href=\"../23-cgroup-namespace/index.html\">Ch23\u003c/a>）。","verify":"\u003cpre>ch13 big    oom_score=688 oom_score_adj=0\nch13 small  oom_score=672 oom_score_adj=0\nch13 big    killed by signal 9\nch13 small  alive\nch13 third  alive\nch13 trace: mark_victim=1 wake_reaper=0\n---- oomadj\nch13 small  oom_score=1271 oom_score_adj=900\nch13 memory.events: oom=6 oom_kill=2\u003c/pre>\u003cp>對照總目標：記憶體丟不出來時，殺一個行程讓其他的繼續。\u003ccode>oomadj\u003c/code> 那次殺了 small 之後空間仍不夠 40 MiB，1 毫秒後又殺了 big。第二次誰死取決於當下誰最大，不同次執行可能是 third。\u003c/p>\u003cp>\u003ccode>oom\u003c/code>（adj 都是 0）也可能連殺兩個。上面列的是只殺一個的輸出；另一批 4 次執行有 3 次殺了兩個，本頁作者的 5 次都只殺一個。可能和「第一個受害者的記憶體還沒退帳、下一次 OOM 已經開始」的空窗有關，但沒有驗證：\u003cb>成因未確認\u003c/b>。查法是開 \u003ccode>events/oom\u003c/code> 並在兩次 kill 之間記 \u003ccode>memory.current\u003c/code>。\u003ccode>memory.events\u003c/code> 的 \u003ccode>oom\u003c/code> 次數每次不同。\u003c/p>","verifyFig":null,"sections":[{"title":"先確認真的沒希望了","goal":"不因為一時收不到就殺行程，也不無限重試下去。","problem":"「這一輪回收沒收到」可能只是頁正在寫回、或被別的 CPU 搶走。太早放棄會誤殺；一直重試，系統看起來就是當機。","lead":null,"blocks":[{"type":"p","html":"配置的慢路徑（\u003ca href=\"../11-page-alloc/04-slowpath.html\">Ch11 第 4 回\u003c/a>）每輪回收、compaction 之後問 \u003ccode>should_reclaim_retry()\u003c/code>。它有兩個停止條件："},{"type":"code","file":"mm/page_alloc.c","abs":"/Volumes/LinuxSrc/linux/mm/page_alloc.c","title":"should_reclaim_retry()（節錄）","start":4646,"end":4723,"lines":[{"n":4661,"t":"    if (did_some_progress && order \u003c= PAGE_ALLOC_COSTLY_ORDER &&","off":false},{"n":4662,"t":"        !order_defrag_promoted(order, ac))","off":false},{"n":4663,"t":"        *no_progress_loops = 0;","off":false,"k":"reset","refs":[],"state":null},{"n":4664,"t":"    else","off":false},{"n":4665,"t":"        (*no_progress_loops)++;","off":false},{"n":4666,"t":"","off":false},{"n":4667,"t":"    if (*no_progress_loops > MAX_RECLAIM_RETRIES)","off":false,"k":"max","refs":[],"state":null},{"n":4668,"t":"        goto out;","off":false},{"n":4669,"t":"","off":false},{"n":4670,"t":"","off":false},{"n":4671,"t":"    /*","off":false},{"n":4672,"t":"     * Keep reclaiming pages while there is a chance this will lead","off":false},{"n":4673,"t":"     * somewhere.  If none of the target zones can satisfy our allocation","off":false},{"n":4674,"t":"     * request even if all reclaimable pages are considered then we are","off":false},{"n":4675,"t":"     * screwed and have to go OOM.","off":false},{"n":4676,"t":"     */","off":false},{"n":4677,"t":"    for_each_zone_zonelist_nodemask(zone, z, ac->zonelist,","off":false},{"n":4678,"t":"                ac->highest_zoneidx, ac->nodemask) {","off":false},{"n":4679,"t":"        unsigned long available;","off":false},{"n":4680,"t":"        unsigned long reclaimable;","off":false},{"n":4681,"t":"        unsigned long min_wmark = min_wmark_pages(zone);","off":false},{"n":4682,"t":"        bool wmark;","off":false},{"n":4683,"t":"","off":false},{"gap":4},{"n":4688,"t":"","off":false},{"n":4689,"t":"        available = reclaimable = zone_reclaimable_pages(zone);","off":false},{"n":4690,"t":"        available += zone_page_state_snapshot(zone, NR_FREE_PAGES);","off":false},{"n":4691,"t":"","off":false},{"n":4692,"t":"        /*","off":false},{"n":4693,"t":"         * Would the allocation succeed if we reclaimed all","off":false},{"n":4694,"t":"         * reclaimable pages?","off":false},{"n":4695,"t":"         */","off":false},{"n":4696,"t":"        wmark = __zone_watermark_ok(zone, order, min_wmark,","off":false,"k":"hope","refs":[],"state":null},{"n":4697,"t":"                ac->highest_zoneidx, alloc_flags, available);","off":false},{"n":4698,"t":"        trace_reclaim_retry_zone(zone, order, reclaimable,","off":false},{"n":4699,"t":"                available, min_wmark, *no_progress_loops, wmark);","off":false},{"n":4700,"t":"        if (wmark) {","off":false}],"focus":{"reset":4663,"max":4667,"hope":4696},"note":null},{"type":"p","html":"第一：\u003cb>連續\u003c/b>太多輪（超過 16 次）沒有進展。小配置只要有收到東西，計數就歸零。第二：就算把所有可回收的頁都收掉，也過不了 min 水位。"},{"type":"aside","kind":"note","html":"\u003cp>注意第一個條件的弱點：每輪收到一點點，計數就歸零。系統可能長時間在「收一點、用掉、再收」之間打轉，卡到不能用但沒有 OOM。MGLRU 的 \u003ccode>min_ttl_ms\u003c/code>、使用者空間的 oomd（看 PSI）是針對這種情況的手段。\u003c/p>","limit":null,"title":null},{"type":"conclude","html":"\u003cb>手法：放棄的條件要同時看「最近有沒有進展」和「理論上夠不夠」。\u003c/b>","proof":"原始碼。實驗沒有逐輪記錄 \u003ccode>no_progress_loops\u003c/code>；要看的話開 \u003ccode>events/oom/reclaim_retry_zone\u003c/code>，未確認。","cite":[{"file":"mm/page_alloc.c","abs":"/Volumes/LinuxSrc/linux/mm/page_alloc.c","has":"if (*no_progress_loops > MAX_RECLAIM_RETRIES)","line":4667,"approx":null}]}]},{"title":"只讓一個人開槍","goal":"很多 CPU 同時配置失敗時，只殺需要殺的，並且不為不該殺的配置殺人。","problem":"記憶體耗盡時，往往幾十個行程同時走到這裡。各殺各的會一次殺掉一大片。而且有些配置本來就可以失敗：大的連續頁、呼叫者有備案的。","lead":null,"blocks":[{"type":"code","file":"mm/page_alloc.c","abs":"/Volumes/LinuxSrc/linux/mm/page_alloc.c","title":"__alloc_pages_may_oom()（節錄：進場條件）","start":4064,"end":4148,"lines":[{"n":4082,"t":"    if (!mutex_trylock(&oom_lock)) {","off":false,"k":"lock","refs":[],"state":null},{"n":4083,"t":"        *did_some_progress = 1;","off":false},{"n":4084,"t":"        schedule_timeout_uninterruptible(1);","off":false},{"n":4085,"t":"        return NULL;","off":false},{"n":4086,"t":"    }","off":false},{"n":4087,"t":"","off":false},{"n":4088,"t":"    /*","off":false},{"n":4089,"t":"     * Go through the zonelist yet one more time, keep very high watermark","off":false},{"n":4090,"t":"     * here, this is only to catch a parallel oom killing, we must fail if","off":false},{"n":4091,"t":"     * we're still under heavy pressure. But make sure that this reclaim","off":false},{"n":4092,"t":"     * attempt shall not depend on __GFP_DIRECT_RECLAIM && !__GFP_NORETRY","off":false},{"n":4093,"t":"     * allocation which will never fail due to oom_lock already held.","off":false},{"n":4094,"t":"     */","off":false},{"n":4095,"t":"    page = get_page_from_freelist((gfp_mask | __GFP_HARDWALL) &","off":false,"k":"again","refs":[],"state":null},{"n":4096,"t":"                      ~__GFP_DIRECT_RECLAIM, order,","off":false},{"n":4097,"t":"                      ac->alloc_flags|ALLOC_WMARK_HIGH|ALLOC_CPUSET, ac);","off":false},{"n":4098,"t":"    if (page)","off":false},{"n":4099,"t":"        goto out;","off":false},{"n":4100,"t":"","off":false},{"n":4101,"t":"    /* Coredumps can quickly deplete all memory reserves */","off":false},{"n":4102,"t":"    if (current->flags & PF_DUMPCORE)","off":false},{"n":4103,"t":"        goto out;","off":false},{"n":4104,"t":"    /* The OOM killer will not help higher order allocs */","off":false},{"n":4105,"t":"    if (order > PAGE_ALLOC_COSTLY_ORDER)","off":false,"k":"order","refs":[],"state":null},{"n":4106,"t":"        goto out;","off":false},{"n":4107,"t":"    /*","off":false},{"n":4108,"t":"     * We have already exhausted all our reclaim opportunities without any","off":false},{"n":4109,"t":"     * success so it is time to admit defeat. We will skip the OOM killer","off":false},{"n":4110,"t":"     * because it is very likely that the caller has a more reasonable","off":false},{"n":4111,"t":"     * fallback than shooting a random task.","off":false},{"n":4112,"t":"     *","off":false},{"n":4113,"t":"     * The OOM killer may not free memory on a specific node.","off":false},{"n":4114,"t":"     */","off":false},{"n":4115,"t":"    if (gfp_mask & (__GFP_RETRY_MAYFAIL | __GFP_THISNODE))","off":false,"k":"may","refs":[],"state":null}],"focus":{"lock":4082,"again":4095,"order":4105,"may":4115},"note":null},{"type":"p","html":"搶不到 \u003ccode>oom_lock\u003c/code> 就睡一下再重試，當作別人在替你製造進展。搶到的人還要\u003cb>再配一次\u003c/b>（用 high 水位）：也許剛死掉一個行程。order 大於 3、帶 \u003ccode>__GFP_RETRY_MAYFAIL\u003c/code> 之類的配置不會走到殺人那一步，多半以 NULL 收場。"},{"type":"aside","kind":"warn","html":"\u003cp>給寫 driver 的人：大塊配置失敗是正常路徑，回傳值一定要檢查。小塊 \u003ccode>GFP_KERNEL\u003c/code> 配置很少回 NULL，是因為背後有 OOM killer，但「很少」不是「不會」：例如目前行程已被選為受害者且保留也用完時。\u003c/p>","limit":null,"title":null},{"type":"conclude","html":"\u003cb>手法：trylock 加上鎖後重查。\u003c/b>沒搶到的人不排隊殺人，搶到的人先確認問題還在。","proof":"原始碼。","cite":[{"file":"mm/page_alloc.c","abs":"/Volumes/LinuxSrc/linux/mm/page_alloc.c","has":"if (!mutex_trylock(&oom_lock)) {","line":4082,"approx":null}]}]},{"title":"挑殺了最划算的那個","goal":"殺一個，盡量一次拿回最多記憶體，同時讓管理者能指定優先順序。","problem":"要在任何行程都可能是兇手的情況下選一個。看「誰最後配置」等於碰運氣。需要一個便宜、可解釋、可調整的分數。","lead":null,"blocks":[{"type":"p","html":"\u003ccode>out_of_memory()\u003c/code> 先走幾條捷徑（目前行程本來就要死了就直接給它保留記憶體），再走訪所有行程，每個算一次 \u003ccode>oom_badness()\u003c/code>："},{"type":"code","file":"mm/oom_kill.c","abs":"/Volumes/LinuxSrc/linux/mm/oom_kill.c","title":"oom_badness()（節錄：分數）","start":199,"end":237,"lines":[{"n":228,"t":"    points = get_mm_rss_sum(p->mm) + get_mm_counter_sum(p->mm, MM_SWAPENTS) +","off":false,"k":"base","refs":["sc-rss"],"state":null},{"n":229,"t":"        mm_pgtables_bytes(p->mm) / PAGE_SIZE;","off":false,"k":"pt","refs":[],"state":null},{"n":230,"t":"    task_unlock(p);","off":false},{"n":231,"t":"","off":false},{"n":232,"t":"    /* Normalize to oom_score_adj units */","off":false},{"n":233,"t":"    adj *= totalpages / OOM_SCORE_ADJ_MAX;","off":false,"k":"adj","refs":["sc-adj"],"state":null},{"n":234,"t":"    points += adj;","off":false},{"n":235,"t":"","off":false},{"n":236,"t":"    return points;","off":false}],"focus":{"base":228,"pt":229,"adj":233},"note":null},{"type":"p","html":"分數單位是頁：常駐頁 + swap 出去的頁 + page table 頁，加上 \u003ccode>oom_score_adj\u003c/code> × \u003ccode>totalpages\u003c/code> / 1000。\u003ccode>totalpages\u003c/code> 是\u003cb>這次 OOM 的範圍\u003c/b>：cgroup OOM 是 \u003ccode>memory.max\u003c/code> 加上 \u003ccode>min(memory.swap.max, 全機 swap)\u003c/code>（swappiness 為 0 時不加；本實驗 \u003ccode>swap.max=0\u003c/code>）。\u003ccode>oom_score_adj = -1000\u003c/code> 的行程、kernel thread、init 不參與。"},{"type":"fig","fig":{"type":"table","id":"sc","title":"64 MiB cgroup（totalpages = 16384），adj 那次的近似值","cols":["行程","自己佔的","adj 加分","結果"],"rows":[{"id":"sc-rss","cells":["big（30 MiB）","約 7900 頁","0","第二個被殺"]},{"id":"sc-adj","cells":["small（8 MiB，adj 900）","約 2200 頁","900 × 16 = 14400 頁","第一個被殺"],"cls":"hot"}],"caption":"「自己佔的」由 OOM log 的 anon-rss、shmem-rss、pgtables 換算。"}},{"type":"aside","kind":"warn","html":"\u003cp>\u003ccode>/proc/&lt;pid&gt;/oom_score\u003c/code> 印的不是這個分數。它固定用全機的 RAM + swap 當分母，再平移縮放到 0–2000（\u003ccode>fs/proc/base.c\u003c/code>）。在這個刻度上，adj 換來的頁數以全機大小計算；cgroup OOM 實際只用 cgroup 大小計算。所以在小 cgroup 裡，\u003cb>adj 的實際份量比 oom_score 看起來的小\u003c/b>。\u003c/p>","limit":null,"title":null},{"type":"p","html":"同一組行程，把 small 的 adj 改成 100，兩個分母各算一次。加分是 100 ×（分母 / 1000）：全機是 100 × 245，cgroup 是 100 × 16。看黃色那段差多少："},{"type":"fig","fig":{"type":"tree","id":"score","title":"同樣 adj 100，分母小，加分就小","alt":"用全機當分母時，small 的 2200 頁加上 24500 頁，超過 big 的 7900 頁；用 cgroup 當分母時只加 1600 頁，big 比較高","width":390,"height":296,"legend":"big 的 adj 是 0，small 是 100。長度按頁數比例，兩組用同一把尺，頁數是近似值。oom_score 印出前還會縮放到 0–2000，不影響誰高誰低。","items":{"t1":{"shape":"text","x":6,"y":18,"label":"oom_score：分母是全機約 245000 頁","size":14,"anchor":"start"},"a":{"shape":"text","x":6,"y":54,"label":"big","size":14,"anchor":"start"},"b":{"shape":"text","x":6,"y":90,"label":"small","size":14,"anchor":"start"},"a1":{"shape":"bar","x":60,"y":54,"w":82.84644194756555,"h":24,"tone":"accent"},"a2":{"shape":"text","x":150.84644194756555,"y":54,"label":"7900","size":14,"anchor":"start"},"b1":{"shape":"bar","x":60,"y":90,"w":23.07116104868914,"h":24,"tone":"accent"},"b2":{"shape":"bar","x":83.07116104868913,"y":90,"w":256.92883895131087,"h":24,"tone":"warn"},"b3":{"shape":"text","x":60,"y":120,"label":"2200 + 加分 24500，small 比較高","size":14,"anchor":"start","tone":"red"},"t2":{"shape":"text","x":6,"y":166,"label":"真正的 cgroup OOM：分母是 16384 頁","size":14,"anchor":"start"},"c":{"shape":"text","x":6,"y":202,"label":"big","size":14,"anchor":"start"},"d":{"shape":"text","x":6,"y":238,"label":"small","size":14,"anchor":"start"},"c1":{"shape":"bar","x":60,"y":202,"w":82.84644194756555,"h":24,"tone":"accent"},"c2":{"shape":"text","x":150.84644194756555,"y":202,"label":"7900，被殺的是它","size":14,"anchor":"start","tone":"red"},"d1":{"shape":"bar","x":60,"y":238,"w":23.07116104868914,"h":24,"tone":"accent"},"d2":{"shape":"bar","x":83.07116104868913,"y":238,"w":16.779026217228466,"h":24,"tone":"warn"},"d3":{"shape":"text","x":107.85018726591761,"y":238,"label":"2200 + 加分 1600","size":14,"anchor":"start"},"k":{"shape":"text","x":60,"y":278,"label":"藍：自己佔的　黃：adj 加分","size":13,"anchor":"start"}},"edges":{},"hot":["b2","d2"]}},{"type":"p","html":"實驗 \u003ccode>oomadj100\u003c/code> 就是這組：\u003ccode>oom_score\u003c/code> 是 small 738、big 688，被殺的卻是 big。"},{"type":"conclude","html":"\u003cb>手法：分數以「能拿回多少」為主，政策用一個可加的偏移量表達。\u003c/b>","proof":"實驗 \u003ccode>oom\u003c/code>：\u003ccode>big oom_score=688\u003c/code>、\u003ccode>small oom_score=672\u003c/code>，第三個行程觸發後被殺的是 \u003ccode>big\u003c/code>。\u003ccode>oomadj\u003c/code>：small 設 900 後先被殺。\u003ccode>oomadj100\u003c/code>：small 分數 738 高於 big 的 688，被殺的是 big。","cite":[{"file":"fs/proc/base.c","abs":"/Volumes/LinuxSrc/linux/fs/proc/base.c","has":"points = (OOM_SCORE_ADJ_MAX +","line":596,"approx":null}]}]},{"title":"殺掉之後確保記憶體真的回來","goal":"受害者能走完退出；就算它卡住，它的記憶體也拿得回來。","problem":"SIGKILL 只是請求。退出過程本身可能需要配置記憶體；受害者也可能正卡在一把鎖上，而拿著鎖的人正在等記憶體。","lead":null,"blocks":[{"type":"code","file":"mm/oom_kill.c","abs":"/Volumes/LinuxSrc/linux/mm/oom_kill.c","title":"__oom_kill_process()（節錄：先送訊號、再給特權）","start":905,"end":985,"lines":[{"n":936,"t":"    do_send_sig_info(SIGKILL, SEND_SIG_PRIV, victim, PIDTYPE_TGID);","off":false,"k":"kill","refs":[],"state":null},{"n":937,"t":"    mark_oom_victim(victim);","off":false,"k":"mark","refs":[],"state":null}],"focus":{"kill":936,"mark":937},"note":null},{"type":"p","html":"\u003ccode>mark_oom_victim()\u003c/code> 讓受害者配置時可以動用保留記憶體，好讓它走完退出。順序是註解要求的：先送 SIGKILL，再給特權。接著 \u003ccode>__oom_kill_process()\u003c/code> 呼叫 \u003ccode>queue_oom_reaper()\u003c/code>，排一個 2 秒後的計時器給 \u003cb>oom_reaper\u003c/b> 執行緒。"},{"type":"p","html":"如果 2 秒後受害者還沒放掉記憶體，reaper 不等它，直接拆掉它的 anon 和 private 映射。拿不到 \u003ccode>mmap_lock\u003c/code> 就重試幾次後放棄。無論成敗都設 \u003ccode>MMF_OOM_SKIP\u003c/code>，下次 OOM 不再考慮它，可以選別人。"},{"type":"p","html":"在那之前，\u003ccode>oom_evaluate_task()\u003c/code> 看到一個還沒設 \u003ccode>MMF_OOM_SKIP\u003c/code> 的受害者，就中止挑選：上一個還沒死完，不再殺。"},{"type":"code","file":"mm/oom_kill.c","abs":"/Volumes/LinuxSrc/linux/mm/oom_kill.c","title":"oom_evaluate_task()（節錄）","start":299,"end":349,"lines":[{"n":317,"t":"    if (!is_sysrq_oom(oc) && tsk_is_oom_victim(task)) {","off":false},{"n":318,"t":"        if (mm_flags_test(MMF_OOM_SKIP, task->signal->oom_mm))","off":false,"k":"skip","refs":["reap-c","reap-h"],"state":null},{"n":319,"t":"            goto next;","off":false},{"n":320,"t":"        goto abort;","off":false,"k":"abort","refs":["reap-b","reap-g"],"state":null}],"focus":{"skip":318,"abort":320},"note":null},{"type":"p","html":"把時間排開來看。注意「先不殺」什麼時候變成「可選別人」："},{"type":"fig","fig":{"type":"timeline","id":"reap","title":"受害者 2 秒內沒退完，就由 reaper 來拆","alt":"受害者自己退完時 reaper 不出手；卡住時 2 秒後 reaper 拆掉它的記憶體。拆完之前，同範圍的下一次 OOM 不會再殺人，拆完之後才可以選別人","width":390,"height":330,"legend":"不按比例。「再 OOM」是同一個範圍又發生 OOM 時的決定。reaper 出手的情形是照程式碼畫的，實驗沒有觀察到。","items":{"v0":{"shape":"vline","x":76,"y":180,"h":270},"v2":{"shape":"vline","x":240,"y":180,"h":270},"z0":{"shape":"text","x":76,"y":322,"label":"被殺","size":13},"z2":{"shape":"text","x":240,"y":322,"label":"2 秒","size":13},"t1":{"shape":"text","x":6,"y":18,"label":"平常","size":14,"anchor":"start"},"l1":{"shape":"text","x":6,"y":54,"label":"受害者","size":14,"anchor":"start"},"l2":{"shape":"text","x":6,"y":94,"label":"再 OOM","size":14,"anchor":"start"},"a":{"shape":"bar","x":76,"y":54,"w":100,"h":28,"label":"自己拆記憶體","tone":"ok"},"b":{"shape":"bar","x":76,"y":94,"w":100,"h":28,"label":"先不殺","tone":"plain"},"c":{"shape":"bar","x":180,"y":94,"w":204,"h":28,"label":"可選別人","tone":"warn"},"t2":{"shape":"text","x":6,"y":150,"label":"卡住","size":14,"anchor":"start"},"l3":{"shape":"text","x":6,"y":186,"label":"受害者","size":14,"anchor":"start"},"l4":{"shape":"text","x":6,"y":226,"label":"reaper","size":14,"anchor":"start"},"l5":{"shape":"text","x":6,"y":266,"label":"再 OOM","size":14,"anchor":"start"},"d":{"shape":"bar","x":76,"y":186,"w":308,"h":28,"label":"卡在一把鎖上","tone":"red"},"e":{"shape":"bar","x":76,"y":226,"w":160,"h":28,"label":"等","tone":"mute"},"f":{"shape":"bar","x":244,"y":226,"w":60,"h":28,"label":"替它拆","tone":"accent"},"g":{"shape":"bar","x":76,"y":266,"w":228,"h":28,"label":"先不殺","tone":"plain"},"h":{"shape":"bar","x":308,"y":266,"w":76,"h":28,"label":"可選別人","tone":"warn"}},"edges":{},"hot":["a","f"]}},{"type":"p","html":"變色的那一刻，就是設 \u003ccode>MMF_OOM_SKIP\u003c/code> 的時候：平常由受害者自己的 \u003ccode>exit_mmap()\u003c/code> 設，卡住時由 reaper 的 \u003ccode>oom_reap_task()\u003c/code> 設。如果受害者卡住的情況正好讓 reaper 也拿不到 \u003ccode>mmap_lock\u003c/code>，reaper 每 0.1 秒試一次，最多 10 次，然後放棄，一樣設 \u003ccode>MMF_OOM_SKIP\u003c/code>。"},{"type":"conclude","html":"\u003cb>手法：特權只給正在幫忙解決問題的人；合作的路徑加一條不需要對方合作的後路，並設時限。\u003c/b>","proof":"每次實驗都是 \u003ccode>mark_victim\u003c/code> 有事件、\u003ccode>wake_reaper=0\u003c/code>：受害者 2 秒內自己退完。reaper 實際收記憶體的路徑沒有觀察到，未確認；查法是做一個退出超過 2 秒的受害者，開 \u003ccode>events/oom/start_task_reaping\u003c/code>。","cite":[{"file":"mm/oom_kill.c","abs":"/Volumes/LinuxSrc/linux/mm/oom_kill.c","has":"#define OOM_REAPER_DELAY (2*HZ)","line":678,"approx":null}]}]},{"title":"知道為什麼 malloc 成功了還會被殺","goal":"理解 OOM 為什麼發生在「寫入的時候」，以及能在哪一步事先擋下。","problem":"程式檢查了 \u003ccode>malloc\u003c/code> 的回傳值，仍然在寫那塊記憶體時被 SIGKILL。錯誤沒有任何地方可以接。","lead":null,"blocks":[{"type":"p","html":"\u003ccode>mmap\u003c/code>、\u003ccode>brk\u003c/code> 只建立 VMA（\u003ca href=\"../12-virtual-memory/index.html\">Ch12\u003c/a>）。實體頁在第一次碰到時才配。核心在建立映射時做的只是\u003cb>記帳式的檢查\u003c/b>："},{"type":"code","file":"mm/util.c","abs":"/Volumes/LinuxSrc/linux/mm/util.c","title":"__vm_enough_memory()（節錄：三種政策）","start":972,"end":1016,"lines":[{"n":977,"t":"    vm_acct_memory(pages);","off":false},{"n":978,"t":"","off":false},{"n":979,"t":"    /*","off":false},{"n":980,"t":"     * Sometimes we want to use more memory than we have","off":false},{"n":981,"t":"     */","off":false},{"n":982,"t":"    if (sysctl_overcommit_memory == OVERCOMMIT_ALWAYS)","off":false,"k":"always","refs":[],"state":null},{"n":983,"t":"        return 0;","off":false},{"n":984,"t":"","off":false},{"n":985,"t":"    if (sysctl_overcommit_memory == OVERCOMMIT_GUESS) {","off":false,"k":"guess","refs":[],"state":null},{"n":986,"t":"        if (pages > totalram_pages() + total_swap_pages)","off":false,"k":"one","refs":[],"state":null},{"n":987,"t":"            goto error;","off":false},{"n":988,"t":"        return 0;","off":false},{"n":989,"t":"    }","off":false},{"n":990,"t":"","off":false},{"n":991,"t":"    allowed = vm_commit_limit();","off":false}],"focus":{"always":982,"guess":985,"one":986},"note":null},{"type":"fig","fig":{"type":"table","id":"oc","title":"vm.overcommit_memory","cols":["值","行為"],"rows":[{"cells":["0（預設，猜測）","只擋掉單次就超過 RAM + swap 的要求"]},{"cells":["1（一律允許）","不擋"]},{"cells":["2（嚴格）","累計承諾量超過上限就回 \u003ccode>ENOMEM\u003c/code>"]}]}},{"type":"p","html":"預設值下，很多個各自合理的要求加起來可以遠超過實體記憶體。這是刻意的：很多程式要了大塊空間只用一小部分。代價是失敗延後到缺頁時，那時已經沒有回傳值可用。實驗的 \u003ccode>goom\u003c/code> 在 256 MiB 的機器上要 400 MiB，一次就超過上限，所以用 \u003ccode>MAP_NORESERVE\u003c/code> 跳過記帳，才走得到 OOM。"},{"type":"p","html":"想改變結果，有幾個旋鈕：\u003ccode>oom_score_adj\u003c/code> 調優先順序；cgroup 的 \u003ccode>memory.max\u003c/code> 把範圍圈住；\u003ccode>memory.oom.group\u003c/code> 讓整組一起殺，避免留下半套服務；\u003ccode>vm.panic_on_oom\u003c/code> 讓叢集節點直接重開。"},{"type":"conclude","html":"\u003cb>手法：延後兌現承諾可以省很多資源，但要先想好兌現失敗時誰來承擔。\u003c/b>","proof":"原始碼。三種模式的行為差異沒有做實驗，未確認：查法是改 \u003ccode>/proc/sys/vm/overcommit_memory\u003c/code> 後重跑 \u003ccode>goom\u003c/code>（拿掉 \u003ccode>MAP_NORESERVE\u003c/code>）。","cite":[{"file":"mm/util.c","abs":"/Volumes/LinuxSrc/linux/mm/util.c","has":"if (sysctl_overcommit_memory == OVERCOMMIT_GUESS) {","line":985,"approx":null}]}]},{"title":"從 log 讀出發生了什麼","goal":"拿到一段 OOM log，能回答誰觸發、限制在哪、誰被殺。","problem":"現場通常只剩 dmesg。第一行的行程名常被誤認成兇手。","lead":null,"blocks":[{"type":"p","html":"cgroup 版本（實驗 \u003ccode>oom\u003c/code>）："},{"type":"p","html":"\u003ccode>third invoked oom-killer: gfp_mask=0xcc0(GFP_KERNEL), order=0\u003c/code>\u003cbr>\u003ccode>oom-kill:constraint=CONSTRAINT_MEMCG,...,oom_memcg=/g,task=big,pid=81\u003c/code>\u003cbr>\u003ccode>Memory cgroup out of memory: Killed process 81 (big) ... anon-rss:30772kB ... oom_score_adj:0\u003c/code>"},{"type":"p","html":"全機版本（實驗 \u003ccode>goom\u003c/code>，256 MiB 開機）："},{"type":"p","html":"\u003ccode>eater invoked oom-killer: gfp_mask=0x140dca(GFP_HIGHUSER_MOVABLE|__GFP_ZERO|__GFP_COMP)\u003c/code>\u003cbr>\u003ccode>Node 0 DMA free:48kB boost:4044kB min:5844kB ...\u003c/code>\u003cbr>\u003ccode>oom-kill:constraint=CONSTRAINT_NONE,...,global_oom,task=eater\u003c/code>\u003cbr>\u003ccode>Out of memory: Killed process 80 (eater) ... anon-rss:177056kB\u003c/code>"},{"type":"fig","fig":{"type":"table","id":"log","title":"看哪個欄位","cols":["欄位","回答什麼"],"rows":[{"cells":["第一行的行程名","誰的配置失敗。不一定是吃最多的"]},{"cells":["\u003ccode>gfp_mask\u003c/code>、\u003ccode>order\u003c/code>","要的是什麼記憶體"]},{"cells":["\u003ccode>constraint\u003c/code>","CONSTRAINT_MEMCG 是 cgroup 上限；CONSTRAINT_NONE 是全機"]},{"cells":["zone 那行的 \u003ccode>free\u003c/code> 對 \u003ccode>min\u003c/code>","全機 OOM 時空頁離水位多遠"]},{"cells":["\u003ccode>task=\u003c/code>、\u003ccode>anon-rss\u003c/code>","誰被殺、拿回多少"]}]}},{"type":"p","html":"全機那一次 \u003ccode>active_file\u003c/code>、\u003ccode>inactive_file\u003c/code> 只剩一百多 KiB，\u003ccode>anon\u003c/code> 約 180 MiB 且沒有 swap。可丟的丟光了，可換的沒地方換。這就是 OOM 的典型長相。"},{"type":"conclude","html":"\u003cb>先看 constraint 分清是哪一種限制，再看誰佔得多。\u003c/b>","proof":"兩段 log 是實驗原文（省略號處有刪節）。"}]}],"minutes":14,"prev":{"n":5,"title":"anonymous 頁的去處","href":"05-swap.html","ready":true},"nextCh":null,"toc":[{"n":1,"title":"檔案內容先住進記憶體","href":"01-page-cache.html"},{"n":2,"title":"write 回來時資料還沒到磁碟","href":"02-writeback.html"},{"n":3,"title":"記憶體快用完時誰來回收","href":"03-reclaim-triggers.html"},{"n":4,"title":"丟誰：兩條串列和被趕走者的紀錄","href":"04-lru.html"},{"n":5,"title":"anonymous 頁的去處","href":"05-swap.html"},{"n":6,"title":"實在丟不出來","href":"06-oom.html"}],"meta":{"branch":"HEAD","commit":"87b69755cfd3","sha":"87b69755cfd30f028f8f8822a7f1ea88036f7d88","dirty":[],"generated":"2026-12-25 14:26","config":{"path":"/Users/robert/Desktop/linux-tutor/builds/b1/.config","hash":"fb5e04752e0cf64f"},"files":["mm/page_alloc.c","mm/oom_kill.c","mm/util.c"],"variant":"Linux 7.4（87b69755cfd3），arm64 4 KiB page，build B1：CONFIG_LRU_GEN 未開、CONFIG_SWAP=y、CONFIG_ZSWAP 未開、CONFIG_MEMCG=y。MGLRU 的對照用 build B3（CONFIG_LRU_GEN=y、CONFIG_LRU_GEN_ENABLED=y）。","root":"/Volumes/LinuxSrc/linux"}};
 /*__END__*/
 (function () {
 'use strict';
@@ -340,7 +1487,10 @@ function drawMemory(f, host, stateName) {
 }
 
 function drawFlow(f, host, ctx) {
-  const nodes = f.nodes, cols = Math.max(...nodes.map(n => n.col)) + 1, rows = Math.max(...nodes.map(n => n.row)) + 1;
+  // 有些圖的 col/row 從 1 開始：減掉最小值，左邊和上面才不會空一格
+  const c0 = Math.min(...f.nodes.map(n => n.col)), r0 = Math.min(...f.nodes.map(n => n.row));
+  const nodes = f.nodes.map(n => ({ ...n, col: n.col - c0, row: n.row - r0 }));
+  const cols = Math.max(...nodes.map(n => n.col + (n.span || 1))), rows = Math.max(...nodes.map(n => n.row)) + 1;
   const W = 820, padX = 12, nw = Math.min(f.nodeW || 168, (W - padX * 2) / cols - 22), nh = f.nodeH || 54, rowH = nh + (f.gapY || 46);
   const colW = (W - padX * 2) / cols, H = rows * rowH - (f.gapY || 46) + 24;
   // a node is as wide as its label needs (up to its column span), centred in its cell
@@ -438,7 +1588,7 @@ const FIGS = {}; // id -> {f, host, sel}
 function figure(f, ctx) {
   const box = document.createElement('figure'); box.className = 'fig'; box.id = 'fig-' + f.id; box.dataset.ref = f.id;
   const states = f.type === 'memory' && f.states && f.states.length > 1 ? f.states : null;
-  box.innerHTML = `<div class="ft">${f.title ? `<span class="t">${esc(f.title)}</span>` : ''}${states ? `<div class="tabs">${states.map((s, i) => `<button type="button" data-st="${esc(s.name)}" class="${i ? '' : 'on'}">${esc(s.name)}</button>`).join('')}</div>` : ''}${f.hint !== false && (states || f.type === 'flow' || f.type === 'memory') ? '<span class="fx-hint">滑過程式碼或虛線字，圖上會亮</span>' : ''}</div><div class="body"></div>${f.type === 'memory' ? '<p class="stnote"></p>' : ''}${f.caption ? `<figcaption>${f.caption}</figcaption>` : ''}`;
+  box.innerHTML = `<div class="ft">${f.title ? `<span class="t">${esc(f.title)}</span>` : ''}${['flow', 'memory', 'queue'].includes(f.type) ? '<span class="fx-swipe">可左右滑動</span>' : ''}${states ? `<div class="tabs">${states.map((s, i) => `<button type="button" data-st="${esc(s.name)}" class="${i ? '' : 'on'}">${esc(s.name)}</button>`).join('')}</div>` : ''}${f.hint !== false && (states || f.type === 'flow' || f.type === 'memory') ? '<span class="fx-hint">滑過程式碼或虛線字，圖上會亮</span>' : ''}</div><div class="body"></div>${f.type === 'memory' ? '<p class="stnote"></p>' : ''}${f.caption ? `<figcaption>${f.caption}</figcaption>` : ''}`;
   const host = $('.body', box);
   const rec = FIGS[f.id] = { f, host, box, sel: states ? states[0].name : null };
   rec.show = name => {

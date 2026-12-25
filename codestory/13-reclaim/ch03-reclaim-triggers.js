@@ -4,6 +4,13 @@ const S = require('../../tools/code-story/scripts/story-lib.js');
 const P = S.project({ root: '/Volumes/LinuxSrc/linux', config: path.resolve(__dirname, '../../builds/b1/.config') });
 const r = (id, t) => `<span data-ref="${id}">${t}</span>`;
 const VS = 'mm/vmscan.c';
+// 補圖用的小工具
+const T = (x, y, label, o = {}) => ({ shape: 'text', x, y, label, size: 14, ...o });
+const B = (x, y, w, h, label, o = {}) => ({ shape: 'box', x, y, w, h, label, ...o });
+const L = (y, label, o = {}) => T(6, y, label, { anchor: 'start', ...o });
+const bar = (x1, x2, y, label, tone = 'plain') => ({ shape: 'bar', x: x1, y, w: x2 - x1, h: 28, label, tone });
+const C = (x, y, label, tone) => ({ shape: 'circle', x, y, r: label ? 13 : 6, ...(label ? { label } : {}), tone });
+const line = (y, tone) => ({ shape: 'bar', x: 60, y, w: 324, h: 2, tone });
 
 P.chapter({ series: __dirname + '/series.json', n: 3 })
 
@@ -12,12 +19,14 @@ P.chapter({ series: __dirname + '/series.json', n: 3 })
 .section('分清三個進入回收的門', {
   goal: '看到一段回收的 log 或 stack，知道它是從哪裡進來的。',
   problem: '「記憶體不夠」有不同的意思：全機空頁太少、某次配置現在拿不到、某個 cgroup 超過自己的上限。三種情況要回收的範圍和急迫性都不同。' })
-.fig({ type: 'flow', id: 'doors', title: '三個入口，一套回收程式', nodes: [
-    { id: 'd1', label: '配置低於 low 水位', sub: '叫醒 kswapd，自己繼續', kind: 'code', col: 0, row: 0 },
-    { id: 'd2', label: '配置拿不到頁', sub: 'try_to_free_pages()', kind: 'code', col: 1, row: 0 },
-    { id: 'd3', label: 'cgroup 記帳超限', sub: 'memcg 版的回收', kind: 'code', col: 2, row: 0 },
-    { id: 'core', label: 'shrink_node()', sub: 'LRU 和 slab', kind: 'stack', col: 1, row: 1 } ],
-  edges: [ { from: 'd1', to: 'core', kind: 'call', label: 'kswapd 執行緒' }, { from: 'd2', to: 'core', kind: 'call', label: '配置者自己' }, { from: 'd3', to: 'core', kind: 'call', label: '記帳者自己' } ] })
+.p('看中間那一排：每個入口是誰去收，原本的行程要不要停下來。')
+.fig({ type: 'tree', id: 'doors', title: '三個入口，差在誰停下來收', alt: '空頁低於 low 時由 kswapd 收，配置者繼續跑；配置拿不到頁和 cgroup 超限時，都由行程自己停下來收。三者走同一套回收程式',
+  width: 390, height: 270, legend: '以只有一個 node 的機器為例。只畫這一回講的三個入口。',
+  items: { d1: B(67, 36, 118, 52, '空頁低於 low', { sub: '收全機的' }), d2: B(195, 36, 118, 52, '配置拿不到頁', { sub: '收全機的' }), d3: B(323, 36, 118, 52, 'cgroup 超限', { sub: '只收這個 cgroup' }),
+    w1: B(67, 134, 118, 52, 'kswapd 收', { sub: '配置者繼續跑', tone: 'ok' }), w2: B(195, 134, 118, 52, '配置者自己收', { sub: '停下來', tone: 'warn' }), w3: B(323, 134, 118, 52, '超限者自己收', { sub: '停下來', tone: 'warn' }),
+    core: B(195, 236, 240, 48, '同一套回收程式', { sub: 'shrink_node()', tone: 'accent' }) },
+  edges: { a1: { from: 'd1', to: 'w1' }, a2: { from: 'd2', to: 'w2' }, a3: { from: 'd3', to: 'w3' }, b1: { from: 'w1', to: 'core' }, b2: { from: 'w2', to: 'core' }, b3: { from: 'w3', to: 'core' } }, hot: [] })
+.p('三個入口最後都到 <code>shrink_node()</code>，它收 LRU 上的頁，也收 slab。走進去的函式不同：kswapd 跑 <code>balance_pgdat()</code>，配置者呼叫 <code>try_to_free_pages()</code>，超過 cgroup 上限的行程呼叫 <code>try_to_free_mem_cgroup_pages()</code>。')
 .p('後兩個入口是<b>同步</b>的：呼叫配置的那個行程停下來幫忙回收。差別在 <code>scan_control</code> 怎麼填。這個結構在堆疊上，把「這次回收可以做什麼、要收多少、收誰的」一路傳下去：')
 .code({ file: VS, fn: 'unsigned long try_to_free_mem_cgroup_pages(struct mem_cgroup *memcg,', near: 7019, title: 'try_to_free_mem_cgroup_pages() 的 scan_control', from: 'struct scan_control sc = {', to: '};', focus: {
     n: '.nr_to_reclaim = max(nr_pages, SWAP_CLUSTER_MAX),', tgt: '.target_mem_cgroup = memcg,', pr: '.priority = DEF_PRIORITY,', swap: '.may_swap = !!(reclaim_options & MEMCG_RECLAIM_MAY_SWAP),' } })
@@ -29,13 +38,16 @@ P.chapter({ series: __dirname + '/series.json', n: 3 })
   goal: '一般的配置不必自己回收。',
   problem: '等到一頁都不剩才回收，每次配置都要先等回收。要提早做，但也不能一直做：回收掉的快取之後可能又要讀回來。' })
 .p('每個 zone 有三條水位（Ch11）。配置讓空頁掉到 low 以下時呼叫 <code>wakeup_kswapd()</code>，kswapd 一直回收到 <b>high</b> 才去睡。low 和 high 中間的距離就是遲滯區，避免它反覆睡醒。每個 node 一條 kswapd 執行緒。')
-.fig({ type: 'memory', id: 'wm', title: '本章機器（1 GiB）的 ZONE_DMA 水位，單位：頁', regions: [
-    { id: 'wm-min', label: '保留區', sub: '0 – 5632', w: 5, cls: 'bad' },
-    { id: 'wm-low', label: '醒來的區間', sub: '5632 – 7040', w: 2, cls: 'hot' },
-    { id: 'wm-high', label: '遲滯區', sub: '7040 – 8448', w: 2, cls: 'info' },
-    { id: 'wm-free', label: '正常', sub: '8448 以上', w: 6, cls: 'ok' } ],
-  ptrs: [ { id: 'p-min', label: 'min', at: 'wm-low' }, { id: 'p-low', label: 'low：叫醒', at: 'wm-high' }, { id: 'p-high', label: 'high：睡覺', at: 'wm-free' } ],
-  caption: '寬度只是示意。橫軸是空閒頁數。' })
+.p('水位的高低見 Ch11 第 1 回，這裡看 kswapd 何時醒、何時睡。折線是空頁數，由左到右是時間。')
+.fig({ type: 'timeline', id: 'wm', title: '同樣的空頁數，有時在收，有時在睡', alt: '空頁降到 low 以下才叫醒 kswapd，收到 high 以上才去睡。空頁在 low 和 high 之間時，下降途中 kswapd 在睡，回升途中 kswapd 在收',
+  width: 390, height: 300, legend: '折線是示意，不是實測，也不按比例。三條線由上到下是本章機器 ZONE_DMA 的 8448、7040、5632 頁。',
+  items: { hi: line(74, 'ok'), lo: line(134, 'warn'), mi: line(194, 'red'),
+    lq: L(20, '空頁多'), lh: L(74, 'high'), ll: L(134, 'low'), lm: L(194, 'min'),
+    q0: C(76, 40, '', 'black'), q1: C(126, 104, '睡', 'mute'), q2: C(166, 157, '', 'black'), q3: C(202, 172, '', 'black'), q4: C(246, 104, '收', 'accent'), q5: C(286, 54, '', 'black'), q6: C(350, 104, '睡', 'mute'),
+    t2: T(130, 166, '叫醒'), t5: T(318, 42, '去睡'),
+    lk: L(240, 'kswapd'), k1: bar(66, 164, 240, '睡', 'mute'), k2: bar(168, 284, 240, '一直收', 'accent'), k3: bar(288, 384, 240, '睡', 'mute'), la: L(278, '配置者'), a: bar(66, 384, 278, '一直在跑，沒有停', 'ok') },
+  edges: { e0: { from: 'q0', to: 'q1' }, e1: { from: 'q1', to: 'q2' }, e2: { from: 'q2', to: 'q3' }, e3: { from: 'q3', to: 'q4' }, e4: { from: 'q4', to: 'q5' }, e5: { from: 'q5', to: 'q6' } }, hot: [] })
+.p('三個有字的點空頁數一樣，只有中間那次 kswapd 在收，因為它是從 low 以下爬回來的。配置得更快、連 min 都過不了時，一般的配置者才要自己收。')
 .code({ file: VS, fn: 'void wakeup_kswapd(struct zone *zone, gfp_t gfp_flags, int order,', title: 'wakeup_kswapd()（節錄：叫醒前的檢查）', from: 'if (!waitqueue_active(&pgdat->kswapd_wait))', to: 'wake_up_interruptible(&pgdat->kswapd_wait);', focus: {
     act: 'if (!waitqueue_active(&pgdat->kswapd_wait))', hope: 'if (kswapd_test_hopeless(pgdat) ||', wake: 'wake_up_interruptible(&pgdat->kswapd_wait);' } })
 .p('醒來後跑 <code>balance_pgdat()</code>。它是一個「看水位、回收一輪、再看」的迴圈：')
@@ -96,14 +108,18 @@ P.chapter({ series: __dirname + '/series.json', n: 3 })
   goal: '把 folio 移出快取時，不會和同時進來的查找、寫入打架。',
   problem: '第 1 回的查找不拿鎖，隨時可能有人正要對這個 folio 加引用。檢查「沒人用」和「拿掉」之間不能有縫。' })
 .code({ file: VS, fn: 'static int __remove_mapping(struct address_space *mapping, struct folio *folio,', title: '__remove_mapping()（節錄）', from: 'refcount = 1 + folio_nr_pages(folio);', to: 'if (folio_test_swapcache(folio)) {', toNear: 804, focus: {
-    frz: { has: 'if (!folio_ref_freeze(folio, refcount))', refs: ['fz-1'] }, dirty: { has: 'if (unlikely(folio_test_dirty(folio))) {', refs: ['fz-2'] } } })
+    frz: { has: 'if (!folio_ref_freeze(folio, refcount))', refs: ['fz-c1'] }, dirty: { has: 'if (unlikely(folio_test_dirty(folio))) {', refs: ['fz-r2'] } } })
 .p('<code>folio_ref_freeze()</code> 是一個 cmpxchg：<b>只有當引用計數正好等於預期值時，才把它換成 0</b>。之後 <code>folio_try_get()</code> 一律失敗，這就是查找端看到 0 要重試的原因。')
 .p('先凍引用、再看 dirty，順序不能反。註解列出反過來時的競爭：有人透過 GUP 拿著引用寫了資料、設 dirty、放引用；先看 dirty 再看引用會兩個都通過，資料就丟了。')
-.fig({ type: 'flow', id: 'fz', title: '移出快取', nodes: [
-    { id: 'fz-1', label: '凍結引用計數', sub: '快取的 + 自己的', kind: 'code', col: 0, row: 0 },
-    { id: 'fz-2', label: '再查 dirty', sub: '髒了就解凍放棄', kind: 'code', col: 1, row: 0 },
-    { id: 'fz-3', label: '格子換成 shadow', sub: '留給下次 refault', kind: 'code', col: 2, row: 0 } ],
-  edges: [ { from: 'fz-1', to: 'fz-2', kind: 'call' }, { from: 'fz-2', to: 'fz-3', kind: 'call' } ] })
+.p('下圖上下兩組，「別人」做的事完全一樣，只有回收的檢查順序不同。')
+.fig({ type: 'timeline', id: 'fz', title: '先看引用，再看髒不髒，才不會丟掉剛寫的資料', alt: '先看髒不髒再看引用時，別人在兩次檢查中間寫入並放手，兩項都通過，資料丟失；先看引用時會發現有人還拿著，這次不收',
+  width: 390, height: 306, legend: '由左到右是時間，不按比例。「別人」是拿著引用、直接寫這塊記憶體的核心程式，例如用 get_user_pages() 拿到這頁的人。',
+  items: { t1: L(16, '錯：先看髒不髒'), l1: L(50, '回收'), l2: L(90, '別人'), a1: bar(50, 124, 50, '沒有髒'), a2: bar(292, 380, 50, '沒人拿著'),
+    b1: bar(50, 128, 90, '拿著引用'), b2: bar(132, 228, 90, '寫入，標髒', 'warn'), b3: bar(232, 286, 90, '放手'), r1: L(124, '兩項都通過，丟掉。剛寫的資料不見了。', { tone: 'red' }),
+    t2: L(172, '對：先看引用'), l3: L(206, '回收'), l4: L(246, '別人'), c1: bar(50, 128, 206, '有人拿著', 'ok'), c2: T(140, 206, '這次不收', { anchor: 'start', tone: 'ok' }),
+    d1: bar(50, 128, 246, '拿著引用'), d2: bar(132, 228, 246, '寫入，標髒', 'warn'), d3: bar(232, 286, 246, '放手'), r2: L(284, '有人拿著就不收，資料還在。', { tone: 'ok' }) },
+  edges: {}, hot: ['b2'] })
+.p('如果等「別人」放手之後才看引用，引用會過關，但接著就會看到髒，一樣不丟。引用凍到 0，又確認沒有髒，才把格子換成 shadow，留給下次 refault 用。同一段註解也說：如果標髒一律經過 <code>folio_mark_dirty()</code>，靠 <code>i_pages</code> 的鎖就夠了，不必依賴這個順序。')
 .conclude('<b>手法：把引用計數凍到 0 當作「獨佔權」。</b>無鎖的讀者不用知道回收存在，只要遵守「0 就不能拿」。',
   { proof: '實驗 <code>memcg</code>：收掉 49664 頁後 <code>cachestat</code> 回 <code>evicted=49664</code>，一頁一個 shadow。', cite: [VS, 'if (!folio_ref_freeze(folio, refcount))'] })
 

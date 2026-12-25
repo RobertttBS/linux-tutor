@@ -4,6 +4,7 @@ const S = require('../../tools/code-story/scripts/story-lib.js');
 const P = S.project({ root: '/Volumes/LinuxSrc/linux', config: path.resolve(__dirname, '../../builds/b1/.config') });
 const r = (id, t) => `<span data-ref="${id}">${t}</span>`;
 const FM = 'mm/filemap.c';
+const paint = (a, b, tone) => Object.fromEntries(Array.from({ length: b - a + 1 }, (_, k) => ['p' + (a + k), { tone }]));
 
 P.chapter({ series: __dirname + '/series.json', n: 1 })
 
@@ -41,16 +42,32 @@ P.chapter({ series: __dirname + '/series.json', n: 1 })
 .p('讀的人用 RCU 走樹（Ch10），拿到指標後做兩件事：<b>先加引用計數，再重看一次格子</b>。')
 .code({ file: FM, fn: 'void *filemap_get_entry(struct address_space *mapping, pgoff_t index)', focus: {
     rcu: 'rcu_read_lock();',
-    load: { has: 'folio = xas_load(&xas);', refs: ['fe-1'] },
+    load: { has: 'folio = xas_load(&xas);', refs: ['again-a'] },
     val: 'if (!folio || xa_is_value(folio))',
-    get: { has: 'if (!folio_try_get(folio))', refs: ['fe-2'] },
-    re: { has: 'if (unlikely(folio != xas_reload(&xas))) {', refs: ['fe-3'] } } })
+    get: { has: 'if (!folio_try_get(folio))', refs: ['again-b'] },
+    re: { has: 'if (unlikely(folio != xas_reload(&xas))) {', refs: ['again-c'] } } })
 .p('<code>folio_try_get()</code> 只在引用計數不是 0 時加 1。計數是 0 表示它正在被釋放或正被回收端「凍住」（第 3 回），這時重來。加到引用之後，這個 folio 不會被釋放了，但它<b>可能已經被移出、又被拿去裝別的東西</b>。所以 <code>xas_reload()</code> 再比一次：格子裡還是同一個指標才算數。')
-.fig({ type: 'flow', id: 'fe', title: '無鎖查找的三步', nodes: [
-    { id: 'fe-1', label: '讀格子', sub: 'RCU 保護樹的節點', kind: 'code', col: 0, row: 0 },
-    { id: 'fe-2', label: '引用 +1', sub: '計數為 0 就重來', kind: 'code', col: 1, row: 0 },
-    { id: 'fe-3', label: '再讀一次格子', sub: '變了就放掉、重來', kind: 'code', col: 2, row: 0 } ],
-  edges: [ { from: 'fe-1', to: 'fe-2', kind: 'call' }, { from: 'fe-2', to: 'fe-3', kind: 'call' } ] })
+.p('下圖的 P 是格子原本指的 folio。看讀者兩次讀格子之間，P 發生了什麼事。')
+.fig({ type: 'timeline', id: 'again',
+  title: '加到引用，不代表還是原來那一頁',
+  alt: '時間軸：讀者讀到格子指向 P，之後 P 被移出並配給別人。讀者的引用加一成功，再讀格子才發現不是 P，於是放掉引用重新查',
+  width: 390, height: 240,
+  legend: '不按比例，省略鎖。這是少見的情形，平常兩次讀到的一樣。',
+  items: {
+    l1: { shape: 'text', x: 6, y: 30, label: '讀者', anchor: 'start', size: 14 },
+    l2: { shape: 'text', x: 6, y: 86, label: '格子', anchor: 'start', size: 14 },
+    l3: { shape: 'text', x: 6, y: 142, label: 'folio P', anchor: 'start', size: 14 },
+    a: { shape: 'bar', x: 66, y: 30, w: 84, h: 28, label: '讀到「P」', tone: 'accent' },
+    b: { shape: 'bar', x: 222, y: 30, w: 74, h: 28, label: '引用 +1', tone: 'warn' },
+    c: { shape: 'bar', x: 306, y: 30, w: 76, h: 28, label: '再讀格子', tone: 'ok' },
+    s1: { shape: 'bar', x: 66, y: 86, w: 98, h: 28, label: '指向 P', tone: 'plain' },
+    s2: { shape: 'bar', x: 168, y: 86, w: 214, h: 28, label: 'shadow，P 已移出', tone: 'mute' },
+    p1: { shape: 'bar', x: 66, y: 142, w: 114, h: 28, label: '這個檔案的內容', tone: 'plain' },
+    p2: { shape: 'bar', x: 200, y: 142, w: 182, h: 28, label: '配給別人，裝別的東西', tone: 'red' },
+    t1: { shape: 'text', x: 6, y: 192, label: '引用 +1 會成功，因為 P 有了新主人。', anchor: 'start', size: 14, tone: 'red' },
+    t2: { shape: 'text', x: 6, y: 220, label: '再讀格子不是 P：放掉引用，重新查。', anchor: 'start', size: 14, tone: 'ok' } },
+  edges: {}, hot: ['c', 'p2'] })
+.p('引用只保證 P 不會被釋放，再讀一次格子才知道 P 還是不是這一頁。如果 P 當時還沒配給別人，計數是 0，<code>folio_try_get()</code> 直接失敗，也是重來。')
 .p('注意 RCU 在這裡保護的是<b>樹的節點</b>，不是 folio。folio 的記憶體可以馬上被重用，安全靠的是後面兩步。')
 .aside('<p>寫 kernel 程式時的常見錯法：拿到 <code>filemap_get_entry()</code> 或 <code>filemap_get_folio()</code> 的結果就直接用。回傳的 folio 有引用，但<b>沒有上鎖</b>。它可能正在被 truncate：要改內容或相信 <code>folio-&gt;mapping</code>，先 <code>folio_lock()</code>，再檢查 <code>folio-&gt;mapping == mapping</code>。用完 <code>folio_put()</code>。</p>', { kind: 'warn' })
 .conclude('<b>手法：先樂觀地拿引用，再驗證一次。</b>寫的一方照常拿鎖，讀的一方只多一次比較。',
@@ -93,8 +110,37 @@ P.chapter({ series: __dirname + '/series.json', n: 1 })
     async: 'if (folio_test_readahead(folio)) {',
     upd: 'err = filemap_update_page(iocb, mapping, count, folio,' } })
 .p('四個分支，依序是：查到就用；一頁都沒有就做<b>同步 readahead</b>；readahead 也沒生出東西，就自己建一個 folio 讀；拿到的 folio 帶著 readahead 記號，就<b>非同步</b>先把下一段讀起來。')
-.p('讀多少由 <code>struct file</code> 裡的 <code>f_ra</code> 記著。從檔頭開始或接著上次讀，視窗會逐步放大。起始大小是：')
+.p('讀多少由 <code>struct file</code> 裡的 <code>f_ra</code> 記著。從檔頭開始或接著上次讀，視窗大致會越來越大，上限通常是 <code>ra_pages</code>。起始大小是：')
 .code({ file: 'mm/readahead.c', fn: 'static unsigned long get_init_ra_size(unsigned long size, unsigned long max)' })
+.p('接著看順序讀。下圖的讀者從檔頭開始，一次讀一頁。看「記號」放在哪裡、踩到時發生什麼。')
+.fig({ type: 'anim', id: 'win',
+  title: '踩到記號，就先去讀下一批',
+  alt: '讀第 0 頁時一次讀 4 頁，在第 1 頁留記號。讀到第 1 頁就先去讀後面 8 頁，讀到第 4 頁時第二批已經讀好，又踩到記號',
+  width: 390, height: 216,
+  legend: '預讀上限 32 頁，假設磁碟趕得及。虛線是還沒進快取，藍色是正在讀進來。程式碼的「…」是省略的參數。',
+  code: { cite: 'mm/filemap.c',
+    lines: ['if (!folio_batch_count(fbatch)) {', '    page_cache_sync_ra(&ractl, last_index - index);', '}', 'if (folio_test_readahead(folio)) {', '    err = filemap_readahead(…);', '    if (err)', '        goto err;', '}'],
+    src: [null, null, null, null, 'err = filemap_readahead(iocb, filp, mapping, folio, last_index);', null, null, null] },
+  items: {
+    w1: { shape: 'box', x: 75, y: 110, w: 122, h: 48 },
+    w2: { shape: 'box', x: 255, y: 110, w: 238, h: 48 },
+    ...Object.fromEntries(Array.from({ length: 12 }, (_, i) => ['p' + i, { shape: 'box', x: 30 + 30 * i, y: 110, w: 27, h: 34, label: String(i), tone: 'mute' }])),
+    n1: { shape: 'text', x: 75, y: 28, label: '第一批 4 頁', size: 14 },
+    n2: { shape: 'text', x: 255, y: 28, label: '第二批 8 頁', size: 14 },
+    m1: { shape: 'text', x: 60, y: 64, label: '記號', size: 14 },
+    m2: { shape: 'text', x: 150, y: 64, label: '記號', size: 14 },
+    r: { shape: 'box', x: 30, y: 190, w: 52, h: 36, label: '讀者', tone: 'accent' } },
+  edges: { r0: { from: 'r', to: 'p0' }, r1: { from: 'r', to: 'p1' }, r3: { from: 'r', to: 'p3' }, r4: { from: 'r', to: 'p4' } },
+  hidden: ['w1', 'w2', 'n1', 'n2', 'm1', 'm2', 'r1', 'r3', 'r4'],
+  steps: [
+    { say: '讀者要第 0 頁。快取是空的，只能等磁碟。', line: 0, hot: ['r0'] },
+    { say: '既然要等，就一次讀 4 頁進來，並在第 1 頁留一個記號。', line: 1, set: paint(0, 3, 'ok'), show: ['w1', 'n1', 'm1'], hot: ['n1', 'm1'] },
+    { say: '讀者讀到第 1 頁。命中，不用等，而且踩到記號。', line: 3, set: { r: { x: 60 } }, show: ['r1'], hide: ['r0'], hot: ['r1', 'm1'] },
+    { say: '記號的意思是「該讀下一批了」。核心送出後面 8 頁的讀取，新記號放在第 4 頁。', line: 4, set: paint(4, 11, 'accent'), show: ['w2', 'n2', 'm2'], hide: ['m1'], hot: ['n2', 'm2'] },
+    { say: '讀者繼續讀第 2、3 頁，都在快取，不用等。磁碟同時在讀第二批。', set: { r: { x: 120 } }, show: ['r3'], hide: ['r1'], hot: ['r3'] },
+    { say: '讀者用完第一批之前，第二批就讀好了。', set: paint(4, 11, 'ok'), hot: ['n2'] },
+    { say: '讀者走到第 4 頁，不用等，又踩到記號，再去讀下一批。', line: 3, set: { r: { x: 150 } }, show: ['r4'], hide: ['r3'], hot: ['r4', 'm2'] } ] })
+.p('只有第一批要讀者等，之後每一批都搶在讀者前面送出，所以順序讀幾乎不用等。第 2 步的 4 頁就是本節實驗的 <code>cache=4</code>。再往後，每批的結尾會配合對齊，大小不一定加倍。其他情況見下表。')
 .fig({ type: 'table', id: 'ra', cols: ['情況', '讀多少'], rows: [
     { cells: ['從檔頭或接續上次（順序讀）', '<code>get_init_ra_size()</code> 起跳，之後靠非同步 readahead 放大'] },
     { cells: ['中間某處，前面沒有快取過的痕跡', '只讀要求的份量，不留狀態'] },
