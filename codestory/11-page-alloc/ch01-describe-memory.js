@@ -19,8 +19,8 @@ P.chapter({ series: __dirname + '/series.json', n: 1 })
     { id: 'znorm', label: 'zone Normal', sub: '空的', kind: 'note', col: 2, row: 2 },
     { id: 'zmov', label: 'zone Movable', sub: '空的', kind: 'note', col: 3, row: 2 },
     { id: 'zl', label: 'zonelist', sub: '備援順序', kind: 'note', col: 3, row: 1 },
-    { id: 'pg', label: 'struct page × 245332', sub: '每個 frame 一個', kind: 'mem', col: 1, row: 3 } ],
-  edges: [ { from: 'node', to: 'zdma', kind: 'data' }, { from: 'node', to: 'znorm', kind: 'data' }, { from: 'node', to: 'zmov', kind: 'data', route: 'hv' }, { from: 'node', to: 'zl', kind: 'data' }, { from: 'zdma', to: 'pg', kind: 'data' } ],
+    { id: 'pg', label: 'struct page 陣列', sub: 'managed 245332 頁', kind: 'mem', col: 1, row: 3 } ],
+  edges: [ { from: 'node', to: 'zdma', kind: 'data' }, { from: 'node', to: 'znorm', kind: 'data' }, { from: 'node', to: 'zmov', kind: 'data' }, { from: 'node', to: 'zl', kind: 'data' }, { from: 'zdma', to: 'pg', kind: 'data' } ],
   caption: 'B1 有 1 GiB 記憶體，全部落在 arm64 的 ZONE_DMA 範圍裡，所以其他 zone 是空的。換一台大機器，分布完全不同。' })
 .aside('<p><code>ZONE_DMA</code>、<code>ZONE_DMA32</code> 給定址能力受限的裝置。<code>ZONE_NORMAL</code> 是一般記憶體。<code>ZONE_MOVABLE</code> 只放可搬移的配置，讓記憶體熱拔除和大塊配置做得到。寫 driver 時不要自己挑 zone：DMA 用途走 <code>dma_alloc_coherent()</code> 那一系列 API。</p>', { kind: 'deep' })
 .conclude('實體記憶體先分 node（距離），再分 zone（用途限制）；配置時照預先排好的 zonelist 找。',
@@ -44,7 +44,7 @@ P.chapter({ series: __dirname + '/series.json', n: 1 })
     { gap: '…型別標記、reference count' } ] })
 .aside('<p><code>flags</code> 的高位元放 zone 和 node 編號，所以 <code>page_zone(page)</code> 不用查表。<code>struct page</code> 的其他讀法還有 page_pool（網路收包）、compound page 的尾頁、<code>ZONE_DEVICE</code>。這種層層 union 很難維護，社群正在把各用途拆成自己的型別（slab 已經用 <code>struct slab</code>，檔案和匿名頁用 <code>struct folio</code>）。</p>', { kind: 'deep' })
 .conclude('<b>手法：固定大小的描述子放在一個陣列裡，用位址算術互相換算；用 union 讓不同生命階段共用欄位。</b>',
-  { proof: 'B1 上 <code>sizeof(struct page)=64</code>。245332 個 frame 就是約 15 MiB。', cite: ['include/linux/mm_types.h', 'Five words (20/40 bytes) are available in this union.'] })
+  { proof: 'B1 上 <code>sizeof(struct page)=64</code>。光是 245332 個 managed frame 就約 15 MiB。', cite: ['include/linux/mm_types.h', 'Five words (20/40 bytes) are available in this union.'] })
 
 .section('用 folio 表達「這是一整塊的開頭」', {
   goal: '函式拿到參數就知道它是一整塊記憶體，不是某塊中間的一頁。',
@@ -61,7 +61,7 @@ P.chapter({ series: __dirname + '/series.json', n: 1 })
     { id: 't2', label: 'page[2]', sub: 'tail', w: 3, cls: 'dim' },
     { id: 't3', label: 'page[3]', sub: 'tail', w: 3, cls: 'dim' } ],
   ptrs: [ { id: 'ptail', label: '手上的 struct page *', at: 't2' } ],
-  spans: [ { id: 'sp1', label: 'struct folio 用到前幾個 struct page 的空間存大塊的計數', from: 'h', to: 't1', side: 'bottom' } ],
+  spans: [ { id: 'sp1', label: 'struct folio 的欄位鋪在 4 個 struct page 上', from: 'h', to: 't3', side: 'bottom' } ],
   caption: '大塊需要的額外欄位（例如 _large_mapcount）借用後面 tail page 的位置。' })
 .aside('<p>寫新程式碼時：處理 page cache 或匿名記憶體，用 folio API（<code>folio_alloc()</code>、<code>folio_put()</code>、<code>page_folio()</code>）。只需要一塊裸記憶體的 driver 用 <code>alloc_pages()</code> 就好。</p>', { kind: 'deep' })
 .conclude('<b>手法：把「呼叫端保證過的事」寫進型別</b>，讓編譯器代替註解和執行期檢查。',
@@ -110,7 +110,7 @@ P.chapter({ series: __dirname + '/series.json', n: 1 })
 .p('每個 zone 記三條線，用「還剩幾頁空閒」比較：')
 .code({ file: 'include/linux/mmzone.h', fn: 'struct zone {', title: 'struct zone（節錄：前半）', from: 'struct zone {', to: 'long lowmem_reserve[MAX_NR_ZONES];',
   focus: { wm: 'unsigned long _watermark[NR_WMARK];', boost: 'unsigned long watermark_boost;', high: 'unsigned long nr_reserved_highatomic;', low: 'long lowmem_reserve[MAX_NR_ZONES];' } })
-.p('<code>_watermark[]</code> 裡的三條是 <code>min</code>、<code>low</code>、<code>high</code>。實際比較時還會加上 <code>watermark_boost</code>，在碎片化惡化時暫時抬高。')
+.p('<code>_watermark[]</code> 有四格：<code>min</code>、<code>low</code>、<code>high</code> 和 <code>promo</code>。<code>promo</code> 給分層記憶體的頁面升級用，本章只看前三條。實際比較時還會加上 <code>watermark_boost</code>，在碎片化惡化時暫時抬高。')
 .fig({ type: 'table', id: 'wm', cols: ['空閒頁數', '發生什麼', 'B1 的值（頁）'], rows: [
     { id: 'wh', cells: ['高於 <code>high</code>', 'kswapd 睡覺', '8448'] },
     { id: 'wl', cells: ['低於 <code>low</code>', '喚醒 kswapd 在背景回收', '7040'] },

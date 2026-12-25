@@ -90,20 +90,21 @@ P.chapter({ series: __dirname + '/series.json', n: 3 })
 .p('取貨前要先過水位檢查。「能用到多深」由 <code>alloc_flags</code> 決定：')
 .code({ file: PA, fn: 'bool __zone_watermark_ok(struct zone *z, unsigned int order, unsigned long mark,', from: 'if (unlikely(alloc_flags & ALLOC_RESERVES)) {', to: 'if (free_pages <= min + z->lowmem_reserve[highest_zoneidx])', title: '__zone_watermark_ok()（節錄）',
   focus: { half: 'min -= min / 2;', q: 'min -= min / 4;', oom: 'if (alloc_flags & ALLOC_OOM)', chk: 'if (free_pages <= min + z->lowmem_reserve[highest_zoneidx])' } })
-.p('兩個旗標疊起來：有 <code>__GFP_HIGH</code> 先砍一半，又不能睡（<code>ALLOC_NON_BLOCK</code>）再砍四分之一。<code>GFP_ATOMIC</code> 兩者都有，所以能拿到 <code>min</code> 的 3/8。這兩個內部旗標在慢路徑上這樣設定：')
+.p('兩個旗標疊起來：有 <code>__GFP_HIGH</code> 先砍一半，又不能睡（<code>ALLOC_NON_BLOCK</code>）再砍四分之一。<code>GFP_ATOMIC</code> 兩者都有，所以能一直拿到空閒頁只剩 <code>min</code> 的 3/8。這兩個內部旗標在慢路徑上這樣設定：')
 .code({ file: PA, fn: 'alloc_flags_slowpath(gfp_t gfp_mask, unsigned int order)', from: 'if (gfp_mask & __GFP_HIGH)', to: 'alloc_flags |= alloc_flags_nonblocking(gfp_mask, order);', title: 'alloc_flags_slowpath()（節錄：前半）', focus: { h: 'alloc_flags |= ALLOC_MIN_RESERVE;', k: 'alloc_flags |= ALLOC_KSWAPD;', nb: 'alloc_flags |= alloc_flags_nonblocking(gfp_mask, order);' } })
 .p('還有更深的一層。<code>PF_MEMALLOC</code>（正在回收記憶體的行程）和 <code>__GFP_MEMALLOC</code> 完全不看水位：')
 .code({ file: PA, fn: 'static inline int __gfp_pfmemalloc_flags(gfp_t gfp_mask)', focus: { no: 'if (unlikely(gfp_mask & __GFP_NOMEMALLOC))', mem: 'if (gfp_mask & __GFP_MEMALLOC)', pf: { has: 'if (current->flags & PF_MEMALLOC)', near: 4625 }, oom: 'return ALLOC_OOM;' } })
-.fig({ type: 'memory', id: 'res', title: '一個 zone 的空閒頁，由高到低', regions: [
+.fig({ type: 'memory', id: 'res', title: '一個 zone 的空閒頁，由低到高', regions: [
     { id: 'none', label: '保留（PF_MEMALLOC）', sub: '到 0', w: 3, cls: 'bad' },
-    { id: 'oom', label: 'OOM 受害者', w: 2, cls: 'meta' },
-    { id: 'atom', label: 'GFP_ATOMIC', sub: '3/8 min', w: 3, cls: 'hot' },
-    { id: 'high', label: '一般配置', sub: 'min 以上', w: 8, cls: 'ok' } ],
-  ptrs: [ { id: 'pmin', label: 'min', at: 'high' } ], caption: '左邊是最後的存貨。寬度只是示意。' })
+    { id: 'atom', label: 'GFP_ATOMIC', sub: '到 3/8 min', w: 3, cls: 'hot' },
+    { id: 'oom', label: 'OOM 受害者', sub: '到 1/2 min', w: 3, cls: 'meta' },
+    { id: 'high', label: '一般配置', sub: '停在 min', w: 8, cls: 'ok' } ],
+  ptrs: [ { id: 'pmin', label: 'min', at: 'high' } ], caption: '左邊是最後的存貨。每一段標的是那一類呼叫者最低能拿到哪裡。寬度只是示意。' })
 .conclude('<b>手法：保留量分層開放，越不能失敗、越能幫忙還記憶體的人拿得越深。</b>',
-  { proof: '下面的 驗收 量到 <code>GFP_NOWAIT</code> 停在 99% of min，<code>GFP_ATOMIC</code> 多拿到約 3/8 min。', cite: [PA, '__GFP_HIGH allows access to 50% of the min reserve as well'] })
+  { proof: '下面的 驗收 量到 <code>GFP_NOWAIT</code> 停在 99% of min，<code>GFP_ATOMIC</code> 接著拿到只剩約 3/8 min，也就是比 <code>NOWAIT</code> 多拿約 5/8 個 <code>min</code>。', cite: [PA, '__GFP_HIGH allows access to 50% of the min reserve as well'] })
 
-.verify('<p>module <code>mode=reserve</code> 先用 <code>GFP_NOWAIT</code> 拿到失敗，再用 <code>GFP_ATOMIC</code> 拿到失敗，記下停下來時的空閒頁（扣掉 CMA 區），最後全部還回去。<code>nopcp=1</code> 把 pcp 暫時改成一次只進 1 頁（只限這個實驗）。SMP=1。</p>' +
+.verify('<p>module <code>mode=reserve</code> 先用 <code>GFP_NOWAIT</code> 拿到失敗，再用 <code>GFP_ATOMIC</code> 拿到失敗，記下停下來時的空閒頁（扣掉 CMA 區），最後全部還回去。<code>nopcp=1</code> 把 pcp 暫時改成一次只進 1 頁（只限這個實驗）。SMP=1。<code>run.sh</code> 依序跑所有 mode，看 <code>mode=reserve</code> 那兩段。頁數每次開機都略有不同。</p>' +
+  '<pre>tools/module.sh apps/ch11-lab b1\ntools/vm.sh env SMP=1 MODS=apps/ch11-lab/mm11.ko TEST=apps/ch11-lab/run.sh tools/qemu.sh b1</pre>' +
   '<pre>mode=reserve\nch11 GFP_NOWAIT got 222818 pages, stopped at free-cma=4444 (min now 5632, 78%)\nch11 then GFP_ATOMIC got 4032 more, stopped at free-cma=412 (min now 7168, 5%)\nmode=reserve nopcp=1\nch11 GFP_NOWAIT got 222115 pages, stopped at free-cma=7162 (min now 7168, 99%)\nch11 then GFP_ATOMIC got 5058 more, stopped at free-cma=2104 (min now 7168, 29%)</pre>' +
   '<p>讀法。第二組最乾淨：<code>NOWAIT</code> 停在 7162，就是當時的 <code>min</code> 7168。這個 7168 不是開機時的 5632，因為借用別型別的記憶體觸發了 <code>watermark_boost</code>。<code>ATOMIC</code> 停在 2104，約等於 5632 的 3/8（2112）：<code>zone_watermark_fast()</code> 對 order 0 的 <code>__GFP_HIGH</code> 請求忽略 boost。第一組低於理論值，因為水位只在進貨<b>之前</b>檢查，一大批進貨可以衝過線。所以水位是軟的界線。</p>')
 .next('NOWAIT 停在 <code>min</code> 就放棄了。能睡的呼叫者不會放棄，他有一整條慢路徑可走。')

@@ -32,11 +32,14 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
   focus: { a: 'if (!can_direct_reclaim) {', n: { has: 'goto nopage;', near: 4952 } } })
 .p('另一個條件擋住遞迴：正在回收記憶體的行程（<code>PF_MEMALLOC</code>）不能再進回收。')
 .code({ file: PA, fn: '__alloc_pages_slowpath(gfp_t gfp_mask, unsigned int order,', from: '/* Avoid recursion of direct reclaim */', to: 'check_alloc_stall_warn(gfp_mask, ac->nodemask, order, alloc_start_time);', title: '__alloc_pages_slowpath()（節錄：遞迴防護）', near: 4793, focus: { r: 'if (current->flags & PF_MEMALLOC)', w: 'check_alloc_stall_warn(gfp_mask, ac->nodemask, order, alloc_start_time);' } })
-.fig({ type: 'table', id: 'who', cols: ['呼叫者', '能 direct reclaim？', '快速路徑失敗後'], rows: [
-    { cells: ['<code>GFP_KERNEL</code>', '能', '繼續往下走'] },
-    { cells: ['<code>GFP_ATOMIC</code>', '不能', '用保留量再試，失敗回 NULL'] },
-    { cells: ['<code>GFP_NOWAIT</code>', '不能', '回 NULL，不印警告'] },
-    { cells: ['回收中的行程', '不能（遞迴）', '回 NULL（已有 <code>PF_MEMALLOC</code> 保留量）'] } ] })
+.p('把四類呼叫端放在一起看。「水位底線」是指空閒頁低到哪裡就不再給：')
+.fig({ type: 'table', id: 'who', cols: ['呼叫端', 'direct reclaim', '慢路徑的 alloc_flags', '水位底線', '回 NULL 前試過什麼（慢路徑重試後仍失敗）'], rows: [
+    { cells: ['<code>GFP_KERNEL</code>', '能', '<code>WMARK_MIN</code>、<code>KSWAPD</code>', '<code>min</code>（RT 行程為 1/2）', '喚醒 kswapd、回收、compaction、重試；order ≤ 3 還可能叫 OOM killer'] },
+    { cells: ['<code>GFP_ATOMIC</code>', '不能', '再加 <code>MIN_RESERVE</code>、<code>NON_BLOCK</code>；order &gt; 0 加 <code>HIGHATOMIC</code>', '3/8 <code>min</code>', '喚醒 kswapd，用放寬的水位再試'] },
+    { cells: ['<code>GFP_NOWAIT</code>', '不能', '再加 <code>NON_BLOCK</code>', '<code>min</code>', '喚醒 kswapd，以 <code>min</code> 再試；不印警告'] },
+    { cells: ['回收中的行程（<code>PF_MEMALLOC</code>）', '不能（遞迴）', '<code>NO_WATERMARKS</code>', '無', '不看水位再試一次'] },
+    { cells: ['OOM 受害者（<code>GFP_KERNEL</code>）', '能', '<code>OOM</code>', '1/2 <code>min</code>', '先用保留量再試，再照一般流程回收'] } ] })
+.p('<code>__GFP_MEMALLOC</code> 和回收中的行程同一列；<code>__GFP_NOMEMALLOC</code> 則禁止動用後兩列的保留量。')
 .conclude('<b>手法：呼叫端的能力寫在旗標裡，配置器只看旗標</b>，不偵測環境。所以旗標寫錯就是 bug。',
   { proof: '回 6 的實驗：持有 spinlock 時用 <code>GFP_KERNEL</code>，B1 毫無反應，B2 才印出 <code>sleeping function called from invalid context</code>。', cite: ['include/linux/gfp_types.h', '%__GFP_DIRECT_RECLAIM indicates that the caller may enter direct reclaim.'] })
 
@@ -75,8 +78,9 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
     { id: '3', label: 'reclaim + compaction', kind: 'code', col: 2, row: 2 },
     { id: '4', label: '值得重試？', kind: 'note', col: 2, row: 3 },
     { id: '5', label: 'OOM killer', sub: '只限 order ≤ 3', kind: 'bad', col: 3, row: 3 },
-    { id: 'f', label: '回 NULL', kind: 'bad', col: 3, row: 1 } ],
-  edges: [ { from: '1', to: '2', kind: 'call' }, { from: '2', to: 'f', kind: 'drop', label: '不能' }, { from: '2', to: '3', kind: 'call' }, { from: '3', to: '4', kind: 'call' }, { from: '4', to: '3', kind: 'back', label: '是' }, { from: '4', to: '5', kind: 'drop', label: '否' } ] })
+    { id: 'f', label: '回 NULL', sub: '含 NORETRY、大 order', kind: 'bad', col: 3, row: 2 } ],
+  edges: [ { from: '1', to: '2', kind: 'call' }, { from: '2', to: 'f', kind: 'drop', label: '不能' }, { from: '2', to: '3', kind: 'call' }, { from: '3', to: 'f', kind: 'drop' }, { from: '3', to: '4', kind: 'call' }, { from: '4', to: '3', kind: 'back', label: '是' }, { from: '4', to: '5', kind: 'drop', label: '否' } ] })
+.p('圖上從回收那一格直接到「回 NULL」的箭頭：帶 <code>__GFP_NORETRY</code>，或 order 大於 3 又沒帶 <code>__GFP_RETRY_MAYFAIL</code>（或不能 compaction）的請求，試過一輪就回 NULL，不進重試，也不叫 OOM killer。')
 .aside('<p><code>__GFP_NORETRY</code>：試一輪就放棄。<code>__GFP_RETRY_MAYFAIL</code>：盡力但不殺行程。<code>__GFP_NOFAIL</code>：永遠不回 NULL，必須能睡，order 大於 1 不建議。小 order 的 <code>GFP_KERNEL</code> 實務上幾乎不失敗，但這不是保證，仍然要檢查回傳值。</p>', { kind: 'deep' })
 .conclude('<b>手法：重試要有可量化的理由（進展、理論上界、次數上限）</b>，否則活鎖。',
   { proof: '原始碼常數 <code>MAX_RECLAIM_RETRIES</code> 是 16。實測的重試次數未確認：可看 tracepoint <code>reclaim_retry_zone</code>。', cite: ['mm/internal.h', '#define MAX_RECLAIM_RETRIES 16'] })
@@ -93,7 +97,7 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
 .fig({ type: 'struct', id: 'ob', name: '分數（單位：頁）', fields: [
     { id: 'r', name: 'RSS', note: '常駐記憶體' }, { id: 's', name: 'swap entries', note: '換出去的' }, { id: 'p', name: 'page tables', note: '頁表本身' },
     { id: 'j', name: 'oom_score_adj', note: '使用者調整，-1000 代表不殺', cls: 'hot' } ] })
-.aside('<p>被選中的行程拿到 <code>ALLOC_OOM</code> 保留量，讓它能順利走完退出路徑。cgroup 有自己的 OOM，不走這條全域路徑。看到 OOM 訊息時，第一個要看的是 <code>gfp_mask</code> 和 <code>order</code>：高 order 的失敗不代表記憶體不夠，而是碎片化。</p>', { kind: 'deep' })
+.aside('<p>被選中的行程拿到 <code>ALLOC_OOM</code> 保留量，讓它能順利走完退出路徑。cgroup 有自己的 OOM，不走這條全域路徑。看到 OOM 訊息時，第一個要看的是 <code>gfp_mask</code> 和 <code>order</code>：order 1 到 3 的 OOM 可能是碎片化，不一定是總量不夠。</p>', { kind: 'deep' })
 .conclude('<b>手法：最後手段要可解釋、可調整</b>：固定的計分式、一把全域鎖避免同時殺好幾個。',
   { proof: '耗盡實驗：<code>oom_kill +1</code>，log 是 <code>Out of memory: Killed process 70 (test) ... anon-rss:174716kB</code>。', cite: [PA, 'The OOM killer will not help higher order allocs'] })
 

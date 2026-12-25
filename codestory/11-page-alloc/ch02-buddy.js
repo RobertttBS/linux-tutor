@@ -92,12 +92,12 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
 .section('替不能睡的大塊請求預留整區', {
   goal: '中斷裡要幾頁連續記憶體時，不會因為碎片化就拿不到。',
   problem: '網路驅動在中斷裡常要 2 到 8 頁的連續緩衝區。它不能睡，所以不能自己去搬頁、回收。如果完整的大塊早就被其他配置切碎，它只能失敗。' })
-.p('做法是<b>邊用邊存</b>：高 order 的不可睡配置第一次走到 <code>min</code> 水位以下成功時，把那一整個 pageblock 改成 <code>MIGRATE_HIGHATOMIC</code>，以後只留給同類請求。')
+.p('做法是<b>邊用邊存</b>：order 大於 0、不能睡、帶 <code>__GFP_HIGH</code> 的請求（例如 <code>GFP_ATOMIC</code>）會帶內部旗標 <code>ALLOC_HIGHATOMIC</code>。它在快速路徑（<code>low</code> 水位）拿不到、進慢路徑以 <code>WMARK_MIN</code> 配成功時，配置器把那一整個 pageblock 改成 <code>MIGRATE_HIGHATOMIC</code>，留給之後的同類請求。快要失敗的 order-0 原子請求和 OOM 受害者也可以借用。')
 .code({ file: PA, fn: 'static void reserve_highatomic_pageblock(struct page *page, int order,', near: 3458, from: 'if ((zone_managed_pages(zone) / 100) < pageblock_nr_pages)', to: 'zone->nr_reserved_highatomic += pageblock_nr_pages;', title: 'reserve_highatomic_pageblock()（節錄：前半）',
   focus: { min: 'max_managed = ALIGN((zone_managed_pages(zone) / 100), pageblock_nr_pages);', cap: { has: 'if (zone->nr_reserved_highatomic >= max_managed)', near: 3478 }, mv: 'if (move_freepages_block(zone, page, mt, MIGRATE_HIGHATOMIC) == -1)' } })
 .p('上限大約是 zone 的 1%。快要 OOM 之前，<code>unreserve_highatomic_pageblock()</code> 會把保留區交還給一般用途：保住原子配置不如保住整個系統。')
 .fig({ type: 'flow', id: 'ha', title: '保留區的進出', nodes: [
-    { id: 'a', label: '高 order 原子配置', sub: '成功後整區改型別', kind: 'code', col: 1, row: 1 },
+    { id: 'a', label: '高 order 原子配置', sub: 'min 水位配成功', kind: 'code', col: 1, row: 1 },
     { id: 'b', label: 'HIGHATOMIC 區', sub: '最多約 1%', kind: 'mem', col: 2, row: 1 },
     { id: 'c', label: '下一個原子請求', sub: '先找這裡', kind: 'code', col: 3, row: 1 },
     { id: 'd', label: 'OOM 前歸還', kind: 'bad', col: 2, row: 2 } ],
@@ -106,6 +106,6 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
 .conclude('<b>手法：讓需求在寬裕時自己累積保留量</b>，而不是開機時固定切一塊。',
   { proof: '未確認：B1 的負載不會觸發。觀察方法是 <code>/proc/pagetypeinfo</code> 出現 <code>HighAtomic</code> 的非零欄位。', cite: [PA, 'The number reserved as: minimum is 1 pageblock, maximum is'] })
 
-.verify('<p>跑 module：<code>tools/vm.sh env SMP=1 MODS=apps/ch11-lab/mm11.ko TEST=apps/ch11-lab/run.sh tools/qemu.sh b1</code>。它關中斷、讀每個 order 的 <code>nr_free</code>、配置 order 4、再讀一次。</p><pre>ch11 order-4 allocations before one had to split an order&gt;=7 block: 7\nch11 pfn=0x44b80 aligned_to_16=1\nch11 alloc order4: order4:+1 order5:+1 order6:+1 order7:-1\nch11 free  order4: order4:-1 order5:-1 order6:-1 order7:+1</pre><p>對照目標：切出一塊只動四條串列，還回去完全復原。要先配置 7 次，是因為前面幾次剛好有現成的小塊。order 4 大於 3，所以不經過下一回的 CPU 快取，直接打到 buddy。</p>')
+.verify('<p>跑 module：<code>tools/vm.sh env SMP=1 MODS=apps/ch11-lab/mm11.ko TEST=apps/ch11-lab/run.sh tools/qemu.sh b1</code>。它關中斷、讀每個 order 的 <code>nr_free</code>、配置 order 4、再讀一次。</p><pre>tools/module.sh apps/ch11-lab b1\ntools/vm.sh env SMP=1 MODS=apps/ch11-lab/mm11.ko TEST=apps/ch11-lab/run.sh tools/qemu.sh b1</pre><pre>ch11 order-4 allocations before one had to split an order&gt;=7 block: 7\nch11 pfn=0x44b80 aligned_to_16=1\nch11 alloc order4: order4:+1 order5:+1 order6:+1 order7:-1\nch11 free  order4: order4:-1 order5:-1 order6:-1 order7:+1</pre><p>對照目標：切出一塊只動四條串列，還回去完全復原。要先配置 7 次，是因為前面幾次剛好有現成的小塊。order 4 大於 3，所以不經過下一回的 CPU 快取，直接打到 buddy。</p>')
 .next('buddy 的串列由 <code>zone-&gt;lock</code> 保護，每次配置一頁都搶它的話，多核機器撐不住。下回看每顆 CPU 的快取。')
 .emit();

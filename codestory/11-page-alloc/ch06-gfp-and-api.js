@@ -21,7 +21,7 @@ P.chapter({ series: __dirname + '/series.json', n: 6 })
     { cells: ['<code>GFP_NOWAIT</code>', '可', '否', '—', '—', '一般，且不印警告'] },
     { cells: ['<code>GFP_ATOMIC</code>', '可', '否', '—', '—', '可動用保留'], cls: 'hot' } ] })
 .p('選法只要問兩件事：現在能不能睡？睡著做回收會不會回到我自己？能睡就用 <code>GFP_KERNEL</code>。不能睡先考慮 <code>GFP_NOWAIT</code>，真的不能失敗且有道理才用 <code>GFP_ATOMIC</code>。')
-.aside('<p><code>GFP_ATOMIC</code> 不支援 NMI；在 <code>PREEMPT_RT</code> 下，持有 <code>raw_spin_lock</code> 或 <code>preempt_disable()</code> 的區段也不支援。NMI 和類似環境用 <code>kmalloc_nolock()</code>。使用者空間觸發的配置要加 <code>__GFP_ACCOUNT</code>（<code>GFP_KERNEL_ACCOUNT</code>），算到該 cgroup。</p>', { kind: 'deep' })
+.aside('<p><code>GFP_ATOMIC</code> 和 <code>GFP_NOWAIT</code> 都不支援 NMI；在 <code>PREEMPT_RT</code> 下，持有 <code>raw_spin_lock</code> 或 <code>preempt_disable()</code> 的區段也不支援。NMI 和類似環境用 <code>kmalloc_nolock()</code>。使用者空間觸發的配置要加 <code>__GFP_ACCOUNT</code>（<code>GFP_KERNEL_ACCOUNT</code>），算到該 cgroup。</p>', { kind: 'deep' })
 .conclude('<b>GFP 是呼叫端對環境的宣告，不是重要性的等級。</b>',
   { proof: '<code>GFP_ATOMIC</code> 只有 <code>__GFP_HIGH|__GFP_KSWAPD_RECLAIM</code>，沒有 <code>__GFP_DIRECT_RECLAIM</code>。', cite: [GT, 'GFP_ATOMIC users can not sleep and need the allocation to succeed'] })
 
@@ -30,7 +30,7 @@ P.chapter({ series: __dirname + '/series.json', n: 6 })
   problem: '檔案系統拿著自己的鎖時，回收可能回頭呼叫同一個檔案系統寫出資料，要拿同一把鎖，死鎖。問題是這段程式呼叫了很深的函式，每個配置點都要改旗標，而且其中很多是別人寫的。' })
 .p('解法是在行程上掛一個旗標，配置器入口自動套用：')
 .code({ file: 'include/linux/sched/mm.h', fn: 'static inline gfp_t current_gfp_context(gfp_t flags)', focus: { io: 'flags &= ~(__GFP_IO | __GFP_FS);', fs: 'flags &= ~__GFP_FS;' } })
-.p('用法是成對的 save/restore。save 回傳舊值，所以可以巢狀：')
+.p('用法是成對的 save/restore。save 回傳的是這次新設上去的位元（原本就有的不算），restore 只清掉這些，所以可以巢狀。要注意：<code>NOFS</code> 解得開死鎖的前提，是回收端看到沒有 <code>__GFP_FS</code> 就不去碰那把鎖。檔案系統的回收端有做這個檢查。')
 .code({ file: 'include/linux/sched/mm.h', fn: 'static inline unsigned memalloc_flags_save(unsigned flags)', focus: { o: 'unsigned oldflags = ~current->flags & flags;', s: 'current->flags |= flags;' } })
 .fig({ type: 'flow', id: 'scope', title: '範圍裡的每次配置都被降級', nodes: [
     { id: 'a', label: 'nofs_save()', sub: 'memalloc_ 開頭', kind: 'code', col: 1, row: 1 },
@@ -59,7 +59,8 @@ P.chapter({ series: __dirname + '/series.json', n: 6 })
     { cells: ['可能很大、不需實體連續', '<code>kvmalloc()</code> + <code>kvfree()</code>', '別用在 spinlock 內'] },
     { cells: ['大、只在行程環境', '<code>vmalloc()</code>', '<code>vfree()</code> 可能睡'] },
     { cells: ['整頁、要自己映射或做 DMA', '<code>alloc_pages()</code>、DMA API', 'DMA 用 <code>dma_alloc_*</code>'] },
-    { cells: ['不能失敗且不能睡', '事先保留（<code>mempool</code>）', '不是靠 <code>__GFP_NOFAIL</code>'], cls: 'hot' } ] })
+    { cells: ['不能失敗、可以睡', '<code>mempool</code>', '庫存空了就睡著等'] },
+    { cells: ['不能睡', '事先配好；或 <code>mempool</code> 並處理 NULL', '沒有「一定成功」的介面'], cls: 'hot' } ] })
 .aside('<p><code>vfree()</code> 在中斷裡被呼叫時改走 <code>vfree_atomic()</code> 延後處理。<code>vmalloc</code> 現在會先嘗試大 order 的頁，拿得到就是連續的，但<b>介面不保證</b>。把 <code>vmalloc</code> 的位址拿去做 DMA 或 <code>virt_to_phys()</code> 是錯的。</p>', { kind: 'warn' })
 .conclude('<b>手法：給呼叫端按需求分級的介面，並提供「先便宜再昂貴」的組合版</b>（<code>kvmalloc</code>）。',
   { proof: 'module <code>mode=api</code>：<code>kmalloc(100)</code> 實得 128；<code>kmalloc(8193)</code> 實得 16384；<code>kmalloc(8M)</code> 回 NULL，<code>kvmalloc(8M)</code> 成功。', cite: ['Documentation/core-api/memory-allocation.rst', 'If you are not sure whether the allocation size is too large for'] })
@@ -67,7 +68,7 @@ P.chapter({ series: __dirname + '/series.json', n: 6 })
 .section('給不能失敗的路徑事先留一池', {
   goal: '回收路徑上的配置，在記憶體耗盡時仍然前進得了。',
   problem: '把髒頁寫回磁碟要配置 I/O 請求結構。如果這時配置失敗，就無法寫出、無法回收、更沒有記憶體。<code>__GFP_NOFAIL</code> 只會原地重試，解不開這個環。' })
-.p('<b>mempool</b> 在平常就配好一批元素放著。要用時先走一般配置，失敗才動用庫存：')
+.p('<b>mempool</b> 在平常就配好一批元素放著。要用時先走一般配置，失敗才動用庫存。保證只在旗標帶 <code>__GFP_DIRECT_RECLAIM</code>（能睡）時成立；不能睡時庫存空了就回 <code>NULL</code>，呼叫端要處理：')
 .code({ file: 'mm/mempool.c', fn: 'void *mempool_alloc_noprof(struct mempool *pool, gfp_t gfp_mask)', from: 'repeat_alloc:', to: 'return element;', title: 'mempool_alloc()（節錄）', skip: [['if (should_fail_ex(&fail_mempool_alloc, 1, FAULT_NOWARN)) {', '} else {']],
   focus: { a: 'element = pool->alloc(gfp_temp, pool->pool_data);', p: 'if (!mempool_alloc_from_pool(pool, &element, 1, 0, gfp_temp)) {', w: 'if (gfp_mask & __GFP_DIRECT_RECLAIM) {' } })
 .p('第一次嘗試的旗標刻意很弱，拿掉回收和 I/O，也禁止動保留量：')
@@ -78,7 +79,7 @@ P.chapter({ series: __dirname + '/series.json', n: 6 })
     { id: 'w', label: '睡著等別人還', sub: '醒來重新配置', kind: 'note', col: 3, row: 1 } ],
   edges: [ { from: 'n', to: 'p', kind: 'call' }, { from: 'p', to: 'w', kind: 'call' } ] })
 .aside('<p>保證前進的前提是「用掉的元素一定會在有限時間內還回來」。如果一個路徑需要同一個池兩個元素才能完成第一個，多個執行緒互等就卡死。block 層和檔案系統用這個手法時，池的大小是按這個前提算的。</p>', { kind: 'warn' })
-.conclude('<b>手法：用固定預留量換「保證前進」</b>，前提是元素一定會歸還。',
+.conclude('<b>手法：用固定預留量換「保證前進」</b>，前提是呼叫端能睡、元素一定會歸還。',
   { proof: '未確認：本章沒有實測 mempool 耗盡。可開 <code>CONFIG_FAULT_INJECTION</code> 的 <code>fail_mempool_alloc</code> 強迫走庫存。', cite: ['mm/mempool.c', 'Wait for someone else to return an element to @pool, but wake'] })
 
 .section('讓釋放端只靠位址就找到歸屬', {
@@ -88,7 +89,7 @@ P.chapter({ series: __dirname + '/series.json', n: 6 })
 .code({ file: SL, fn: 'void kfree(const void *object)', focus: { z: 'if (unlikely(ZERO_OR_NULL_PTR(object)))', pg: 'page = virt_to_page(object);', sl: 'slab = page_slab(page);', big: 'free_large_kmalloc(page, (void *)object);', f: 'slab_free(s, slab, x, _RET_IP_);' } })
 .p('<code>NULL</code> 直接返回，所以錯誤路徑不用先判斷。是 slab 就從 <code>slab-&gt;slab_cache</code> 得到 cache；不是就當大塊 <code>kmalloc</code> 釋放。')
 .fig({ type: 'table', id: 'pair', cols: ['用什麼配的', '用什麼還', '錯用的結果'], rows: [
-    { cells: ['<code>kmalloc</code>、<code>kmem_cache_alloc</code>', '<code>kfree</code> / <code>kvfree</code>', '—'] },
+    { cells: ['<code>kmalloc</code>、<code>kmem_cache_alloc</code>', '<code>kfree</code> / <code>kvfree</code>；cache 物件慣用 <code>kmem_cache_free</code>', '—'] },
     { cells: ['<code>vmalloc</code>', '<code>vfree</code> / <code>kvfree</code>', '用 <code>kfree</code> 會找錯歸屬'], cls: 'hot' },
     { cells: ['<code>kvmalloc</code>', '<code>kvfree</code>', '同上'] },
     { cells: ['<code>alloc_pages</code>', '<code>__free_pages</code>（同一個 order）', 'order 不同會留下或多還頁'] } ] })
@@ -108,7 +109,7 @@ P.chapter({ series: __dirname + '/series.json', n: 6 })
     { id: 'a', label: '路徑 A', sub: '持 mutex 時 kmalloc', kind: 'code', col: 2, row: 1 },
     { id: 'b', label: '路徑 B', sub: '回收中拿 mutex', kind: 'code', col: 2, row: 2 } ],
   edges: [ { from: 'm', to: 'a', kind: 'data' }, { from: 'a', to: 'f', kind: 'call', label: '回收' }, { from: 'f', to: 'b', kind: 'call' }, { from: 'b', to: 'm', kind: 'back', label: '要 mutex' } ] })
-.aside('<p>修法不是改用 <code>GFP_ATOMIC</code>（那只是把死鎖換成偶發失敗）。通常是：在拿鎖前先配好；或在持鎖範圍用 <code>memalloc_noreclaim/nofs_save()</code> 並註明原因；或讓回收路徑改用 trylock。</p>', { kind: 'warn' })
+.aside('<p>修法不是改用 <code>GFP_ATOMIC</code>（那只是把死鎖換成偶發失敗）。通常是：在拿鎖前先配好；或讓回收端改用 trylock，或檢查 <code>sc-&gt;gfp_mask</code> 後放棄。<code>memalloc_nofs_save()</code> 單獨用不夠：它讓 lockdep 安靜，但直接回收仍會呼叫 shrinker，回收端不檢查旗標的話死鎖還在。<code>memalloc_noreclaim_save()</code> 也不是修法：範圍內的配置不看水位、能吃光保留量。</p>', { kind: 'warn' })
 .conclude('<b>手法：讓檢查對「可能發生」的路徑生效</b>，不必真的走到。寫 driver 時用除錯 kernel 跑一次錯誤路徑。',
   { proof: 'B2 上兩個錯法都被抓到，B1 上一個字都沒有（見驗收）。', cite: ['include/linux/sched/mm.h', 'Similar to might_sleep() and other annotations, this can be used in functions'] })
 
