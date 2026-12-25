@@ -139,7 +139,7 @@ svg.dg text.st{font-size:13px;text-anchor:middle;fill:var(--ink)}
 svg.dg text.st.good{fill:var(--good-ink)} svg.dg text.st.moved{fill:var(--moved-ink);font-weight:700} svg.dg text.st.need{fill:var(--need-ink)}
 svg.dg text.st.ff{fill:var(--ff-ink)} svg.dg text.st.bad{fill:var(--bad-ink)} svg.dg text.st.pool{fill:var(--pool-ink)}
 svg.dg text.si{font-size:13px;text-anchor:middle;fill:var(--mute)}
-svg.dg text.ptr{font-size:13px;font-weight:700;text-anchor:middle;fill:var(--accent)}
+svg.dg text.ptr{font-size:13px;font-weight:700;text-anchor:middle;fill:var(--accent);paint-order:stroke;stroke:var(--panel);stroke-width:4px;stroke-linejoin:round}
 svg.dg text.ptr.chg{animation:pfl .9s}
 @keyframes pfl{0%{fill:var(--k-irq)}100%{}}
 svg.dg line.tick{stroke:var(--accent);stroke-width:1.5}
@@ -307,7 +307,7 @@ label.tg{font-size:13px;color:var(--mute);display:flex;align-items:center;gap:4p
   <label class="tg"><input type="checkbox" id="predict"> 預測模式</label>
 </footer>
 <script>
-const D = {"v":3,"kind":"intro","title":"Ch3 開機：有哪些角色","lanes":null,"panels":[{"id":"map","type":"diagram","title":"角色","layout":{"boxes":[{"id":"bl","label":"bootloader","kind":"code","at":[0,0],"span":[1.55,1.44]},{"id":"cpu1","label":"CPU1","kind":"struct","at":[1.65,0],"span":[3.05,1.44],"fields":[{"id":"mmu","name":"MMU","off":""},{"id":"cur","name":"目前的 task","off":""}]},{"id":"cpu0","label":"開機 CPU0","kind":"struct","at":[0,2.1],"span":[4.7,1.8],"fields":[{"id":"mmu","name":"MMU","off":""},{"id":"cur","name":"目前的 task","off":""},{"id":"pc","name":"PC 在","off":""}]},{"id":"ram","label":"RAM","kind":"group","at":[0,4.4],"span":[4.7,6.3]},{"id":"fdt","label":"FDT","kind":"mem","parent":"ram","at":[0,0.15],"span":[1.1,1]},{"id":"pgt","label":"page table","kind":"mem","parent":"ram","at":[1.2,0.15],"span":[1.65,1],"value":true},{"id":"kern","label":"kernel 子系統","kind":"code","parent":"ram","at":[2.95,0.15],"span":[1.75,1],"value":true},{"id":"t0","label":"PID 0","kind":"code","parent":"ram","at":[0,1.45],"span":[4.7,0.95],"value":true},{"id":"t1","label":"PID 1","kind":"code","parent":"ram","at":[0,3.25],"span":[3,0.95],"value":true},{"id":"t2","label":"PID 2","kind":"code","parent":"ram","at":[3.15,3.25],"span":[1.55,0.95],"value":true},{"id":"ic","label":"initcall 表","kind":"mem","parent":"ram","at":[0,5.05],"span":[1.7,1.1],"value":true},{"id":"user","label":"/init（user, EL0）","kind":"code","parent":"ram","at":[1.85,5.05],"span":[2.4,1.1]}],"links":[{"id":"jump","from":"bl","to":"cpu0","kind":"call","label":"跳到 Image"},{"id":"mkpt","from":"cpu0","to":"pgt","kind":"mem-w","label":"建表"},{"id":"rdfdt","from":"cpu0","to":"fdt","kind":"mem-r","off":0.8,"label":"讀 FDT"},{"id":"init","from":"cpu0","to":"kern","kind":"call","label":"初始化"},{"id":"mk1","from":"t0","to":"t1","kind":"call","label":"建立"},{"id":"mk2","from":"t0","to":"t2","kind":"call","label":"建立"},{"id":"wake","from":"cpu0","to":"cpu1","kind":"signal","label":"叫醒"},{"id":"walk","from":"t1","to":"ic","kind":"mem-r","label":"走訪"},{"id":"exec","from":"t1","to":"user","kind":"call","label":"exec"}]},"show":["bl","cpu1","cpu0","ram","fdt","pgt","kern","t0","t1","t2","ic","user","jump","mkpt","rdfdt","init","mk1","mk2","wake","walk","exec","cpu1.mmu","cpu1.cur","cpu0.mmu","cpu0.cur","cpu0.pc"]}],"fns":{},"steps":[{"ph":"","fn":null,"line":null,"text":"\u003cb>bootloader\u003c/b> 把 kernel 映像和 device tree（FDT）放進 RAM，再跳進映像開頭。它保證 MMU 是關的。","exec":"concept","short":"bootloader","simple":"有一個前置程式把 kernel 和硬體描述放進記憶體。","P":{"map":{"active":["jump"],"focus":["bl","fdt"]}}},{"ph":"","fn":null,"line":null,"text":"\u003cb>開機 CPU\u003c/b> 一次只有一顆在跑。其他 CPU 停在韌體裡等人叫。","exec":"concept","short":"CPU0","simple":"一開始只有一顆處理器在做事。","P":{"map":{"active":[],"focus":["cpu0","cpu1"]}}},{"ph":"","fn":null,"line":null,"text":"\u003cb>page table\u003c/b> 決定虛擬位址到實體位址。開機要先後用兩套：位址不變的 idmap，和正式的 \u003ccode>swapper_pg_dir\u003c/code>。","exec":"concept","short":"page table","simple":"位址對照表要做兩次：一張過渡用，一張正式用。","P":{"map":{"active":["mkpt"],"focus":["pgt"]}}},{"ph":"","fn":null,"line":null,"text":"\u003cb>init_task\u003c/b>（PID 0）是編譯時就做好的 task，開機流程就在它身上跑。","exec":"concept","short":"PID 0","simple":"開機流程本身就是第零號工作。","P":{"map":{"active":[],"focus":["t0","cpu0.cur"]}}},{"ph":"","fn":null,"line":null,"text":"它建立 \u003cb>PID 1\u003c/b> 和 \u003cb>PID 2 kthreadd\u003c/b>，然後變成 idle。PID 1 走訪 \u003cb>initcall 表\u003c/b>，最後執行 \u003ccode>/init\u003c/code>。","exec":"concept","short":"PID 1、2","simple":"第零號生出兩個幫手，第一號做完初始化後變成使用者程式。","P":{"map":{"active":["mk1"],"focus":["t1","t2","ic","user"]}}},{"ph":"","fn":null,"line":null,"text":"先想一下，再看答案。","exec":"concept","ask":"開 MMU 的下一條指令要怎麼抓得到？","answer":"靠 idmap：page table 方塊裡的第一張表讓虛擬位址等於實體位址。","short":"猜一題","simple":"想想看開機時哪些事需要先做。","P":{"map":{"active":[],"focus":[]}}},{"ph":"","fn":null,"line":null,"text":"再想一題。","exec":"concept","ask":"\u003ccode>/init\u003c/code> 是新建的 process 嗎？","answer":"不是。圖上 exec 箭頭從 PID 1 出發：同一個 task 換掉位址空間。","link":{"href":"overview.html#1","label":"下一頁：走一遍開機路徑"},"short":"再猜一題","simple":"想想看使用者程式從哪裡冒出來。","P":{"map":{"active":[],"focus":[]}}}],"meta":{"encoding":"utf8","branch":"HEAD","commit":"87b69755cfd3","sha":"87b69755cfd30f028f8f8822a7f1ea88036f7d88","dirty":[],"generated":"2026-12-25 21:34","variant":"Linux 7.4（87b69755cfd3），arm64，build B1，QEMU virt","scale":"示意圖；方塊大小不代表記憶體大小","gist":"開機是一顆 CPU 從什麼都沒有，逐步替自己和別人準備好執行環境。","model":null,"notes":[],"up":null,"files":[],"config":{"path":"/Users/robert/Desktop/linux-tutor/builds/b1/.config","hash":"fb5e04752e0cf64f"},"count":{"run":0,"model":0,"narr":0,"concept":7}}};
+const D = {"v":3,"kind":"intro","title":"Ch3 開機：有哪些角色","lanes":null,"panels":[{"id":"map","type":"diagram","title":"角色","layout":{"boxes":[{"id":"bl","label":"bootloader","kind":"code","at":[0,0],"span":[1.55,1.44]},{"id":"cpu1","label":"CPU1","kind":"struct","at":[1.65,0],"span":[3.05,1.44],"fields":[{"id":"mmu","name":"MMU","off":""},{"id":"cur","name":"目前的 task","off":""}]},{"id":"cpu0","label":"開機 CPU0","kind":"struct","at":[0,2.1],"span":[4.7,1.8],"fields":[{"id":"mmu","name":"MMU","off":""},{"id":"cur","name":"目前的 task","off":""},{"id":"pc","name":"PC 在","off":""}]},{"id":"ram","label":"RAM","kind":"group","at":[0,4.4],"span":[4.7,6.3]},{"id":"fdt","label":"FDT","kind":"mem","parent":"ram","at":[0,0.15],"span":[1.1,1]},{"id":"pgt","label":"page table","kind":"mem","parent":"ram","at":[1.2,0.15],"span":[1.65,1],"value":true},{"id":"kern","label":"kernel 子系統","kind":"code","parent":"ram","at":[2.95,0.15],"span":[1.75,1],"value":true},{"id":"t0","label":"PID 0","kind":"code","parent":"ram","at":[0,1.45],"span":[4.7,0.95],"value":true},{"id":"t1","label":"PID 1","kind":"code","parent":"ram","at":[0,3.25],"span":[3,0.95],"value":true},{"id":"t2","label":"PID 2","kind":"code","parent":"ram","at":[3.15,3.25],"span":[1.55,0.95],"value":true},{"id":"ic","label":"initcall 表","kind":"mem","parent":"ram","at":[0,5.05],"span":[1.7,1.1],"value":true},{"id":"user","label":"/init（user, EL0）","kind":"code","parent":"ram","at":[1.85,5.05],"span":[2.4,1.1]}],"links":[{"id":"jump","from":"bl","to":"cpu0","kind":"call","label":"跳到 Image"},{"id":"mkpt","from":"cpu0","to":"pgt","kind":"mem-w","label":"建表"},{"id":"rdfdt","from":"cpu0","to":"fdt","kind":"mem-r","off":0.8,"label":"讀 FDT"},{"id":"init","from":"cpu0","to":"kern","kind":"call","label":"初始化"},{"id":"mk1","from":"t0","to":"t1","kind":"call","label":"建立"},{"id":"mk2","from":"t0","to":"t2","kind":"call","label":"建立"},{"id":"wake","from":"cpu0","to":"cpu1","kind":"signal","label":"叫醒"},{"id":"walk","from":"t1","to":"ic","kind":"mem-r","label":"走訪"},{"id":"exec","from":"t1","to":"user","kind":"call","label":"exec"}]},"show":["bl","cpu1","cpu0","ram","fdt","pgt","kern","t0","t1","t2","ic","user","jump","mkpt","rdfdt","init","mk1","mk2","wake","walk","exec","cpu1.mmu","cpu1.cur","cpu0.mmu","cpu0.cur","cpu0.pc"]}],"fns":{},"steps":[{"ph":"","fn":null,"line":null,"text":"\u003cb>bootloader\u003c/b> 把 kernel 映像和 device tree（FDT）放進 RAM，再跳進映像開頭。它保證 MMU 是關的。","exec":"concept","short":"bootloader","simple":"有一個前置程式把 kernel 和硬體描述放進記憶體。","P":{"map":{"active":["jump"],"focus":["bl","fdt"]}}},{"ph":"","fn":null,"line":null,"text":"\u003cb>開機 CPU\u003c/b> 一次只有一顆在跑。其他 CPU 停在韌體裡等人叫。","exec":"concept","short":"CPU0","simple":"一開始只有一顆處理器在做事。","P":{"map":{"active":[],"focus":["cpu0","cpu1"]}}},{"ph":"","fn":null,"line":null,"text":"\u003cb>page table\u003c/b> 決定虛擬位址到實體位址。開機要先後用兩套：位址不變的 idmap，和正式的 \u003ccode>swapper_pg_dir\u003c/code>。","exec":"concept","short":"page table","simple":"位址對照表要做兩次：一張過渡用，一張正式用。","P":{"map":{"active":["mkpt"],"focus":["pgt"]}}},{"ph":"","fn":null,"line":null,"text":"\u003cb>init_task\u003c/b>（PID 0）是編譯時就做好的 task，開機流程就在它身上跑。","exec":"concept","short":"PID 0","simple":"開機流程本身就是第零號工作。","P":{"map":{"active":[],"focus":["t0","cpu0.cur"]}}},{"ph":"","fn":null,"line":null,"text":"它建立 \u003cb>PID 1\u003c/b> 和 \u003cb>PID 2 kthreadd\u003c/b>，然後變成 idle。PID 1 走訪 \u003cb>initcall 表\u003c/b>，最後執行 \u003ccode>/init\u003c/code>。","exec":"concept","short":"PID 1、2","simple":"第零號生出兩個幫手，第一號做完初始化後變成使用者程式。","P":{"map":{"active":["mk1"],"focus":["t1","t2","ic","user"]}}},{"ph":"","fn":null,"line":null,"text":"先想一下，再看答案。","exec":"concept","ask":"開 MMU 的下一條指令要怎麼抓得到？","answer":"靠 idmap：page table 方塊裡的第一張表讓虛擬位址等於實體位址。","short":"猜一題","simple":"想想看開機時哪些事需要先做。","P":{"map":{"active":[],"focus":[]}}},{"ph":"","fn":null,"line":null,"text":"再想一題。","exec":"concept","ask":"\u003ccode>/init\u003c/code> 是新建的 process 嗎？","answer":"不是。圖上 exec 箭頭從 PID 1 出發：同一個 task 換掉位址空間。","link":{"href":"overview.html#1","label":"下一頁：走一遍開機路徑"},"short":"再猜一題","simple":"想想看使用者程式從哪裡冒出來。","P":{"map":{"active":[],"focus":[]}}}],"meta":{"encoding":"utf8","branch":"HEAD","commit":"87b69755cfd3","sha":"87b69755cfd30f028f8f8822a7f1ea88036f7d88","dirty":[],"generated":"2026-12-25 22:12","variant":"Linux 7.4（87b69755cfd3），arm64，build B1，QEMU virt","scale":"示意圖；方塊大小不代表記憶體大小","gist":"開機是一顆 CPU 從什麼都沒有，逐步替自己和別人準備好執行環境。","model":null,"notes":[],"up":null,"files":[],"config":{"path":"/Users/robert/Desktop/linux-tutor/builds/b1/.config","hash":"fb5e04752e0cf64f"},"count":{"run":0,"model":0,"narr":0,"concept":7}}};
 const S = D.steps, M = D.meta;
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -393,7 +393,7 @@ function showCode(fn, line) {
       last = n;
     }
     box.innerHTML = h; shownFn = fn;
-    $('codeTitle').textContent = `${F.name}  —  ${F.file}（灰色 = 這個設定下不會編譯）`;
+    $('codeTitle').textContent = `${F.name}  —  ${F.file}${/\.[chS]$/.test(F.file) ? '（灰色 = 這個設定下不會編譯）' : ''}`;
   }
   box.querySelectorAll('.act').forEach(e => e.classList.remove('act'));
   const el = box.querySelector(`[data-n="${line}"]`);
@@ -418,7 +418,15 @@ function renderGrid(p, d, pd, showHl) {
     if (row.z) h += `<td class="zone">${esc(row.z)}</td>`;
     h += '</tr>';
   });
-  $('p_' + p.id).innerHTML = h + '</table>';
+  const tab = $('p_' + p.id), box = tab.parentNode; // 會捲動的是外層 .pad
+  tab.innerHTML = h + '</table>';
+  // 窄螢幕：把這一步讀寫或改變的格子捲進畫面
+  const hot = [...tab.querySelectorAll('td.hw,td.hr,td.chg')];
+  if (box.scrollWidth > box.clientWidth && hot.length) {
+    const o = box.getBoundingClientRect().left - box.scrollLeft, W = box.clientWidth;
+    const a = Math.min(...hot.map(e => e.getBoundingClientRect().left)) - o, b = Math.max(...hot.map(e => e.getBoundingClientRect().right)) - o;
+    box.scrollLeft = b <= W - 8 ? 0 : b - a > W - 16 ? a - 8 : (a + b - W) / 2;
+  }
 }
 function renderKv(p, d, pd, showHl) {
   $('p_' + p.id).innerHTML = '<div class="kv">' + Object.entries(d || {}).map(([k, v]) => {
@@ -618,7 +626,8 @@ function renderDiagram(p, d, pd, showHl) {
         if (t) h += `<text class="st ${cls.split(' ')[0]}" x="${tx}" y="${ty + 4}">${esc(t)}</text>`;
         if (r.R - r.r0 > 26) h += `<text class="si" x="${ix}" y="${iy + 3}">${i}</text>`;
       }
-      // pointers outside the ring
+      if (foc.has(id)) h += `<circle class="rf" cx="${r.cx}" cy="${r.cy}" r="${r.R + 3}"/>`;
+      // pointers outside the ring（畫在重點外圈上面，字有底色描邊，才不會被外圈穿過）
       const at = {};
       for (const [nm, v] of Object.entries(rs.ptrs || {})) (at[v] = at[v] || []).push(nm);
       for (const [i, nms] of Object.entries(at)) {
@@ -626,7 +635,6 @@ function renderDiagram(p, d, pd, showHl) {
         const moved = prs && nms.some(nm => (prs.ptrs || {})[nm] !== +i);
         h += `<line class="tick" x1="${ax}" y1="${ay}" x2="${bx}" y2="${by}"/><text class="ptr${moved ? ' chg' : ''}" x="${px}" y="${py + 4}">${esc(nms.join(' '))}</text>`;
       }
-      if (foc.has(id)) h += `<circle class="rf" cx="${r.cx}" cy="${r.cy}" r="${r.R + 3}"/>`;
       h += `<text class="rl" x="${r.cx}" y="${r.cy + (rs.phase != null ? -2 : 4)}">${esc(e.label)}</text>`;
       if (rs.phase != null) {
         const chg = prs && prs.phase !== rs.phase;
@@ -691,14 +699,14 @@ function renderDiagram(p, d, pd, showHl) {
   }
 }
 function renderDiagramLegend(p) {
-  const G = geom(p), seen = [];
+  const G = geom(p), seen = [], own = p.layout.legend || {}; // layout.legend：這張地圖自己的圖例文字
   for (const l of G.links) { const g = KIND[l.kind].g; if (!seen.includes(g)) seen.push(g); }
   const kinds = Object.keys(BOXK).filter(k => (p.layout.boxes || []).some(b => b.kind === k));
-  $('lg_' + p.id).innerHTML = kinds.map(k => `<span><svg class="dg" width="${k === 'code' || k === 'struct' ? 26 : 16}" height="15" style="min-width:0">${icon(k, 1, 13)}</svg>${esc(BOXK[k].t)}</span>`).join('') +
+  $('lg_' + p.id).innerHTML = kinds.map(k => `<span><svg class="dg" width="${k === 'code' || k === 'struct' ? 26 : 16}" height="15" style="min-width:0">${icon(k, 1, 13)}</svg>${esc(own[k] || BOXK[k].t)}</span>`).join('') +
     (kinds.length ? '<span style="flex-basis:100%;height:0"></span>' : '') + seen.map(g => {
     const k = Object.values(KIND).find(x => x.g === g);
-    return `<span><svg class="dg" width="30" height="10" style="min-width:0"><line class="lk k-${g}" x1="2" y1="5" x2="28" y2="5" stroke-width="${k.w}"${k.d ? ` stroke-dasharray="${k.d}"` : ''}/></svg>${esc(GROUPN[g])}</span>`;
-  }).join('') + (seen.length ? '<span>箭頭 = 由誰發起</span>' : '');
+    return `<span><svg class="dg" width="30" height="10" style="min-width:0"><line class="lk k-${g}" x1="2" y1="5" x2="28" y2="5" stroke-width="${k.w}"${k.d ? ` stroke-dasharray="${k.d}"` : ''}/></svg>${esc(own[g] || GROUPN[g])}</span>`;
+  }).join('') + (seen.length ? `<span>${esc(own.arrow || '箭頭 = 由誰發起')}</span>` : '');
 }
 DP.filter(p => p.type === 'diagram').forEach(renderDiagramLegend);
 
@@ -758,7 +766,7 @@ function dsMemory(it, pit, foc, showHl) {
     const g = { r, y, h: hh }; y += hh; return g;
   });
   const ptrs = Object.entries(it.ptrs || {}), pp = (pit && pit.ptrs) || {};
-  const pw = ptrs.length ? Math.max(...ptrs.map(([n]) => tw(n, 13))) + 70 : 0;
+  const pw = ptrs.length ? Math.max(...ptrs.map(([n]) => tw(n, 13))) + 48 : 0;
   const w = aw + bw + pw, hgt = y + 2;
   const draw = (X, Y) => {
     let h = '';
@@ -783,7 +791,7 @@ function dsMemory(it, pit, foc, showHl) {
     // pointers into the layout: from a label on the right to the byte they hold
     ptrs.forEach(([nm, a], j) => {
       const moved = pit && showHl && pp[nm] !== a;
-      const lx = X + aw + bw + 52, row = a == null ? null : geo.find(g => !('gap' in g.r) && a >= (base ?? 0) + g.r.at && a < (base ?? 0) + g.r.at + (g.r.size || 1)) ||
+      const lx = X + aw + bw + 30, row = a == null ? null : geo.find(g => !('gap' in g.r) && a >= (base ?? 0) + g.r.at && a < (base ?? 0) + g.r.at + (g.r.size || 1)) ||
         geo.filter(g => !('gap' in g.r) && (base ?? 0) + g.r.at <= a).pop();
       const ly = row ? Y + row.y + Math.min(row.h - 5, 6 + ((a - (base ?? 0) - row.r.at) / (row.r.size || 1)) * row.h) : Y + 10 + j * 22;
       const vw = tw(nm, 13) + 12;
@@ -973,6 +981,22 @@ function dsNodes(it, pit, foc, showHl, legendFlags) {
   return { w: W, h: Htot, draw };
 }
 
+// widest step of a ds panel: every step uses this width, so the picture does not rescale while stepping
+function dsPanelW(p) {
+  if (p.dsW) return p.dsW;
+  let W = 300;
+  for (const s of S) {
+    const d = s.P && s.P[p.id]; if (!d) continue;
+    let x = 0;
+    for (const it of d.items) {
+      const L = it.shape === 'array' ? dsArray(it, null, new Set(), false) : it.shape === 'memory' ? dsMemory(it, null, new Set(), false) : dsNodes(it, null, new Set(), false, {});
+      const w = Math.max(L.w, it.label ? tw(it.label, 13) : 0) + 16;
+      if (x > 0 && x + w > DSW) x = 0;
+      x += w + 26; W = Math.max(W, x - 26);
+    }
+  }
+  return p.dsW = Math.ceil(W);
+}
 function renderDs(p, d, pd, showHl) {
   const box = $('p_' + p.id);
   if (!d) { box.innerHTML = '<span class="legend">（這一步還沒用到）</span>'; $('lg_' + p.id).innerHTML = ''; return; }
@@ -984,11 +1008,11 @@ function renderDs(p, d, pd, showHl) {
     return { it, L };
   });
   // flow the items left to right, wrapping at the panel width
-  let x = 0, y = 0, rowH = 0, W = 600; const at = [];
+  let x = 0, y = 0, rowH = 0; const W = dsPanelW(p), at = [];
   for (const { it, L } of lays) {
     const lh = it.label ? 20 : 0, w = Math.max(L.w, it.label ? tw(it.label, 13) : 0) + 16;   // never let a title run into the next item
     if (x > 0 && x + w > DSW) { x = 0; y += rowH + 22; rowH = 0; }
-    at.push({ x: x + 8, y: y + lh + 8, lx: x + 8, ly: y + 14 }); x += w + 26; rowH = Math.max(rowH, L.h + lh + 16); W = Math.max(W, x);
+    at.push({ x: x + 8, y: y + lh + 8, lx: x + 8, ly: y + 14 }); x += w + 26; rowH = Math.max(rowH, L.h + lh + 16);
   }
   const H = y + rowH + 4;
   let h = `<svg class="dg" viewBox="0 0 ${W} ${H}" style="min-width:${Math.round(Math.max(Math.min(600, W), W * 0.85))}px;max-width:${Math.round(W * 1.2)}px" role="img"><defs>` +

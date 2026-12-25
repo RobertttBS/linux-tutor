@@ -139,7 +139,7 @@ svg.dg text.st{font-size:13px;text-anchor:middle;fill:var(--ink)}
 svg.dg text.st.good{fill:var(--good-ink)} svg.dg text.st.moved{fill:var(--moved-ink);font-weight:700} svg.dg text.st.need{fill:var(--need-ink)}
 svg.dg text.st.ff{fill:var(--ff-ink)} svg.dg text.st.bad{fill:var(--bad-ink)} svg.dg text.st.pool{fill:var(--pool-ink)}
 svg.dg text.si{font-size:13px;text-anchor:middle;fill:var(--mute)}
-svg.dg text.ptr{font-size:13px;font-weight:700;text-anchor:middle;fill:var(--accent)}
+svg.dg text.ptr{font-size:13px;font-weight:700;text-anchor:middle;fill:var(--accent);paint-order:stroke;stroke:var(--panel);stroke-width:4px;stroke-linejoin:round}
 svg.dg text.ptr.chg{animation:pfl .9s}
 @keyframes pfl{0%{fill:var(--k-irq)}100%{}}
 svg.dg line.tick{stroke:var(--accent);stroke-width:1.5}
@@ -307,7 +307,7 @@ label.tg{font-size:13px;color:var(--mute);display:flex;align-items:center;gap:4p
   <label class="tg"><input type="checkbox" id="predict"> 預測模式</label>
 </footer>
 <script>
-const D = {"v":3,"kind":"intro","title":"裝置、驅動、kernel 各做什麼","lanes":null,"panels":[{"id":"map","type":"diagram","title":"角色","layout":{"boxes":[{"id":"dt","label":"device tree","kind":"mem","at":[0,0],"span":[2.35,0.95],"value":true},{"id":"udev","label":"使用者 insmod","kind":"code","at":[2.5,0],"span":[2.38,0.95],"value":true},{"id":"core","label":"driver core","kind":"code","at":[0,1.85],"span":[4.88,0.95],"value":true},{"id":"drsup","label":"sup driver","kind":"code","at":[0.3,3.75],"span":[1.6,0.95],"value":true},{"id":"drcon","label":"con driver","kind":"code","at":[2.15,3.75],"span":[1.65,0.95],"value":true},{"id":"dsup","label":"tutor-sup（裝置）","kind":"struct","at":[0.3,5.6],"span":[2.25,1.4],"fields":[{"id":"drv","name":"driver","off":""},{"id":"data","name":"drvdata","off":""}]},{"id":"act","label":"deferred active","kind":"mem","at":[2.65,5.6],"span":[1.94,0.95],"value":true},{"id":"dcon","label":"tutor-con（裝置）","kind":"struct","at":[0,7.5],"span":[2.55,1.4],"fields":[{"id":"drv","name":"driver","off":""},{"id":"res","name":"devres","off":""}]},{"id":"pend","label":"deferred pending","kind":"mem","at":[2.65,7.5],"span":[2.23,0.95],"value":true}],"links":[{"id":"mk","from":"dt","to":"core","kind":"mem-r","label":"讀節點"},{"id":"new","from":"core","to":"dsup","kind":"mem-w","label":"建物件","off":0.785},{"id":"newc","from":"core","to":"dcon","kind":"mem-w","label":"建物件","off":0.05},{"id":"reg","from":"udev","to":"core","kind":"call","label":"註冊 driver"},{"id":"pcon","from":"core","to":"drcon","kind":"call","label":"probe"},{"id":"psup","from":"core","to":"drsup","kind":"call","label":"probe"},{"id":"look","from":"drcon","to":"dsup","kind":"mem-r","label":"查 drvdata"},{"id":"put","from":"core","to":"pend","kind":"mem-w","label":"掛上清單","off":0.94},{"id":"mv","from":"pend","to":"act","kind":"signal","label":"trigger"},{"id":"re","from":"act","to":"drcon","kind":"call","label":"重試"}]},"show":["dt","udev","core","drsup","drcon","dsup","act","dcon","pend","mk","new","newc","reg","pcon","psup","look","put","mv","re","dsup.drv","dsup.data","dcon.drv","dcon.res"]}],"fns":{},"steps":[{"ph":"","fn":null,"line":null,"text":"arm64 用 device tree。節點有 \u003ccode>compatible\u003c/code>、\u003ccode>reg\u003c/code> 等屬性。","exec":"concept","short":"硬體清單","simple":"板子上有什麼，寫在一份跟程式分開的清單裡。","P":{"map":{"values":{"dt":"板子的清單","core":"配對與排序","udev":"載入 module","dsup.drv":"NULL","dsup.data":"—","dcon.drv":"NULL","dcon.res":"空","drsup":"module","drcon":"module","pend":"空","act":"空"},"focus":["dt"]}}},{"ph":"","fn":null,"line":null,"text":"\u003ccode>tutor-sup\u003c/code> 和 \u003ccode>tutor-con\u003c/code> 是兩個 \u003ccode>platform_device\u003c/code>。建立時沒有驅動。","exec":"concept","short":"裝置物件","simple":"kernel 替清單上的每一項建一個裝置。","P":{"map":{"values":{"dt":"板子的清單","core":"配對與排序","udev":"載入 module","dsup.drv":"NULL","dsup.data":"—","dcon.drv":"NULL","dcon.res":"空","drsup":"module","drcon":"module","pend":"空","act":"空"},"active":["new","newc"],"focus":["dsup","dcon"]}}},{"ph":"","fn":null,"line":null,"text":"兩個 module 各帶一個 \u003ccode>platform_driver\u003c/code>。","exec":"concept","short":"驅動","simple":"驅動是會照顧某一類裝置的程式，常常後來才載入。","P":{"map":{"values":{"dt":"板子的清單","core":"配對與排序","udev":"載入 module","dsup.drv":"NULL","dsup.data":"—","dcon.drv":"NULL","dcon.res":"空","drsup":"module","drcon":"module","pend":"空","act":"空"},"active":["reg"],"focus":["drsup","drcon"]}}},{"ph":"","fn":null,"line":null,"text":"這個初始化函式叫 \u003ccode>probe\u003c/code>。","exec":"concept","short":"配對與初始化","simple":"kernel 比對型號，配上就叫驅動初始化裝置。","P":{"map":{"values":{"dt":"板子的清單","core":"配對與排序","udev":"載入 module","dsup.drv":"NULL","dsup.data":"—","dcon.drv":"NULL","dcon.res":"空","drsup":"module","drcon":"module","pend":"空","act":"空"},"active":["pcon"],"focus":["drcon"]}}},{"ph":"","fn":null,"line":null,"text":"消費者要讀供應者的 \u003ccode>drvdata\u003c/code>。供應者沒好時回 \u003ccode>-EPROBE_DEFER\u003c/code>。","exec":"concept","short":"相依","simple":"一個裝置可能要等另一個先好。","P":{"map":{"values":{"dt":"板子的清單","core":"配對與排序","udev":"載入 module","dsup.drv":"NULL","dsup.data":"—","dcon.drv":"NULL","dcon.res":"空","drsup":"module","drcon":"module","pend":"空","act":"空"},"active":["look"],"focus":["dsup.data"]}}},{"ph":"","fn":null,"line":null,"text":"pending 清單和 active 清單。","exec":"concept","short":"等待清單","simple":"等的裝置排在清單上，有人成功就全部重試。","P":{"map":{"values":{"dt":"板子的清單","core":"配對與排序","udev":"載入 module","dsup.drv":"NULL","dsup.data":"—","dcon.drv":"NULL","dcon.res":"空","drsup":"module","drcon":"module","pend":"空","act":"空"},"active":["put","mv"],"focus":["pend","act"]}}},{"ph":"","fn":null,"line":null,"text":"裝置留在匯流排上等。","exec":"concept","ask":"開機時兩個裝置都建好了，但沒有任何 module。probe 會被呼叫嗎？","answer":"不會。沒有 driver 可以比對。\u003ccode>dcon.driver\u003c/code> 是 \u003ccode>NULL\u003c/code>。","short":"測驗一","simple":"裝置出現時如果還沒有驅動，什麼都不會壞。","P":{"map":{"values":{"dt":"板子的清單","core":"配對與排序","udev":"載入 module","dsup.drv":"NULL","dsup.data":"—","dcon.drv":"NULL","dcon.res":"空","drsup":"module","drcon":"module","pend":"空","act":"空"},"focus":["dcon"]}}},{"ph":"","fn":null,"line":null,"text":"觸發點是任何一次 bind 成功。","exec":"concept","ask":"消費者回了 -EPROBE_DEFER 之後，誰讓它再跑一次？","answer":"任何裝置 bind 成功都會觸發。pending 清單整串搬到 active。另外，新註冊的 driver 也會掃到它。","link":{"href":"overview.html#1","label":"下一頁：完整流程"},"short":"測驗二","simple":"排隊的裝置要靠別人成功才會被叫醒。","P":{"map":{"values":{"dt":"板子的清單","core":"配對與排序","udev":"載入 module","dsup.drv":"NULL","dsup.data":"—","dcon.drv":"NULL","dcon.res":"空","drsup":"module","drcon":"module","pend":"空","act":"空"},"focus":["pend"]}}}],"meta":{"encoding":"utf8","branch":"HEAD","commit":"87b69755cfd3","sha":"87b69755cfd30f028f8f8822a7f1ea88036f7d88","dirty":[],"generated":"2026-12-25 21:57","variant":"Linux 7.4（87b69755cfd3），arm64，build B1","scale":"兩個自己加的假裝置","gist":"硬體清單產生裝置，module 帶來驅動，kernel 負責配對和排隊。","model":null,"notes":[],"up":null,"files":[],"config":{"path":"/Users/robert/Desktop/linux-tutor/builds/b1/.config","hash":"fb5e04752e0cf64f"},"count":{"run":0,"model":0,"narr":0,"concept":8}}};
+const D = {"v":3,"kind":"intro","title":"裝置、驅動、kernel 各做什麼","lanes":null,"panels":[{"id":"map","type":"diagram","title":"角色","layout":{"boxes":[{"id":"dt","label":"device tree","kind":"mem","at":[0,0],"span":[2.35,0.95],"value":true},{"id":"udev","label":"使用者 insmod","kind":"code","at":[2.5,0],"span":[2.38,0.95],"value":true},{"id":"core","label":"driver core","kind":"code","at":[0,1.85],"span":[4.88,0.95],"value":true},{"id":"drsup","label":"sup driver","kind":"code","at":[0.3,3.75],"span":[1.6,0.95],"value":true},{"id":"drcon","label":"con driver","kind":"code","at":[2.15,3.75],"span":[1.65,0.95],"value":true},{"id":"dsup","label":"tutor-sup（裝置）","kind":"struct","at":[0.3,5.6],"span":[2.25,1.4],"fields":[{"id":"drv","name":"driver","off":""},{"id":"data","name":"drvdata","off":""}]},{"id":"act","label":"deferred active","kind":"mem","at":[2.65,5.6],"span":[1.94,0.95],"value":true},{"id":"dcon","label":"tutor-con（裝置）","kind":"struct","at":[0,7.5],"span":[2.55,1.4],"fields":[{"id":"drv","name":"driver","off":""},{"id":"res","name":"devres","off":""}]},{"id":"pend","label":"deferred pending","kind":"mem","at":[2.65,7.5],"span":[2.23,0.95],"value":true}],"links":[{"id":"mk","from":"dt","to":"core","kind":"mem-r","label":"讀節點"},{"id":"new","from":"core","to":"dsup","kind":"mem-w","label":"建物件","off":0.785},{"id":"newc","from":"core","to":"dcon","kind":"mem-w","label":"建物件","off":0.05},{"id":"reg","from":"udev","to":"core","kind":"call","label":"註冊 driver"},{"id":"pcon","from":"core","to":"drcon","kind":"call","label":"probe"},{"id":"psup","from":"core","to":"drsup","kind":"call","label":"probe"},{"id":"look","from":"drcon","to":"dsup","kind":"mem-r","label":"查 drvdata"},{"id":"put","from":"core","to":"pend","kind":"mem-w","label":"掛上清單","off":0.94},{"id":"mv","from":"pend","to":"act","kind":"signal","label":"trigger"},{"id":"re","from":"act","to":"drcon","kind":"call","label":"重試"}]},"show":["dt","udev","core","drsup","drcon","dsup","act","dcon","pend","mk","new","newc","reg","pcon","psup","look","put","mv","re","dsup.drv","dsup.data","dcon.drv","dcon.res"]}],"fns":{},"steps":[{"ph":"","fn":null,"line":null,"text":"arm64 用 device tree。節點有 \u003ccode>compatible\u003c/code>、\u003ccode>reg\u003c/code> 等屬性。","exec":"concept","short":"硬體清單","simple":"板子上有什麼，寫在一份跟程式分開的清單裡。","P":{"map":{"values":{"dt":"板子的清單","core":"配對與排序","udev":"載入 module","dsup.drv":"NULL","dsup.data":"—","dcon.drv":"NULL","dcon.res":"空","drsup":"module","drcon":"module","pend":"空","act":"空"},"focus":["dt"]}}},{"ph":"","fn":null,"line":null,"text":"\u003ccode>tutor-sup\u003c/code> 和 \u003ccode>tutor-con\u003c/code> 是兩個 \u003ccode>platform_device\u003c/code>。建立時沒有驅動。","exec":"concept","short":"裝置物件","simple":"kernel 替清單上的每一項建一個裝置。","P":{"map":{"values":{"dt":"板子的清單","core":"配對與排序","udev":"載入 module","dsup.drv":"NULL","dsup.data":"—","dcon.drv":"NULL","dcon.res":"空","drsup":"module","drcon":"module","pend":"空","act":"空"},"active":["new","newc"],"focus":["dsup","dcon"]}}},{"ph":"","fn":null,"line":null,"text":"兩個 module 各帶一個 \u003ccode>platform_driver\u003c/code>。","exec":"concept","short":"驅動","simple":"驅動是會照顧某一類裝置的程式，常常後來才載入。","P":{"map":{"values":{"dt":"板子的清單","core":"配對與排序","udev":"載入 module","dsup.drv":"NULL","dsup.data":"—","dcon.drv":"NULL","dcon.res":"空","drsup":"module","drcon":"module","pend":"空","act":"空"},"active":["reg"],"focus":["drsup","drcon"]}}},{"ph":"","fn":null,"line":null,"text":"這個初始化函式叫 \u003ccode>probe\u003c/code>。","exec":"concept","short":"配對與初始化","simple":"kernel 比對型號，配上就叫驅動初始化裝置。","P":{"map":{"values":{"dt":"板子的清單","core":"配對與排序","udev":"載入 module","dsup.drv":"NULL","dsup.data":"—","dcon.drv":"NULL","dcon.res":"空","drsup":"module","drcon":"module","pend":"空","act":"空"},"active":["pcon"],"focus":["drcon"]}}},{"ph":"","fn":null,"line":null,"text":"消費者要讀供應者的 \u003ccode>drvdata\u003c/code>。供應者沒好時回 \u003ccode>-EPROBE_DEFER\u003c/code>。","exec":"concept","short":"相依","simple":"一個裝置可能要等另一個先好。","P":{"map":{"values":{"dt":"板子的清單","core":"配對與排序","udev":"載入 module","dsup.drv":"NULL","dsup.data":"—","dcon.drv":"NULL","dcon.res":"空","drsup":"module","drcon":"module","pend":"空","act":"空"},"active":["look"],"focus":["dsup.data"]}}},{"ph":"","fn":null,"line":null,"text":"pending 清單和 active 清單。","exec":"concept","short":"等待清單","simple":"等的裝置排在清單上，有人成功就全部重試。","P":{"map":{"values":{"dt":"板子的清單","core":"配對與排序","udev":"載入 module","dsup.drv":"NULL","dsup.data":"—","dcon.drv":"NULL","dcon.res":"空","drsup":"module","drcon":"module","pend":"空","act":"空"},"active":["put","mv"],"focus":["pend","act"]}}},{"ph":"","fn":null,"line":null,"text":"裝置留在匯流排上等。","exec":"concept","ask":"開機時兩個裝置都建好了，但沒有任何 module。probe 會被呼叫嗎？","answer":"不會。沒有 driver 可以比對。\u003ccode>dcon.driver\u003c/code> 是 \u003ccode>NULL\u003c/code>。","short":"測驗一","simple":"裝置出現時如果還沒有驅動，什麼都不會壞。","P":{"map":{"values":{"dt":"板子的清單","core":"配對與排序","udev":"載入 module","dsup.drv":"NULL","dsup.data":"—","dcon.drv":"NULL","dcon.res":"空","drsup":"module","drcon":"module","pend":"空","act":"空"},"focus":["dcon"]}}},{"ph":"","fn":null,"line":null,"text":"觸發點是任何一次 bind 成功。","exec":"concept","ask":"消費者回了 -EPROBE_DEFER 之後，誰讓它再跑一次？","answer":"任何裝置 bind 成功都會觸發。pending 清單整串搬到 active。另外，新註冊的 driver 也會掃到它。","link":{"href":"overview.html#1","label":"下一頁：完整流程"},"short":"測驗二","simple":"排隊的裝置要靠別人成功才會被叫醒。","P":{"map":{"values":{"dt":"板子的清單","core":"配對與排序","udev":"載入 module","dsup.drv":"NULL","dsup.data":"—","dcon.drv":"NULL","dcon.res":"空","drsup":"module","drcon":"module","pend":"空","act":"空"},"focus":["pend"]}}}],"meta":{"encoding":"utf8","branch":"HEAD","commit":"87b69755cfd3","sha":"87b69755cfd30f028f8f8822a7f1ea88036f7d88","dirty":[],"generated":"2026-12-25 22:12","variant":"Linux 7.4（87b69755cfd3），arm64，build B1","scale":"兩個自己加的假裝置","gist":"硬體清單產生裝置，module 帶來驅動，kernel 負責配對和排隊。","model":null,"notes":[],"up":null,"files":[],"config":{"path":"/Users/robert/Desktop/linux-tutor/builds/b1/.config","hash":"fb5e04752e0cf64f"},"count":{"run":0,"model":0,"narr":0,"concept":8}}};
 const S = D.steps, M = D.meta;
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -393,7 +393,7 @@ function showCode(fn, line) {
       last = n;
     }
     box.innerHTML = h; shownFn = fn;
-    $('codeTitle').textContent = `${F.name}  —  ${F.file}（灰色 = 這個設定下不會編譯）`;
+    $('codeTitle').textContent = `${F.name}  —  ${F.file}${/\.[chS]$/.test(F.file) ? '（灰色 = 這個設定下不會編譯）' : ''}`;
   }
   box.querySelectorAll('.act').forEach(e => e.classList.remove('act'));
   const el = box.querySelector(`[data-n="${line}"]`);
@@ -418,7 +418,15 @@ function renderGrid(p, d, pd, showHl) {
     if (row.z) h += `<td class="zone">${esc(row.z)}</td>`;
     h += '</tr>';
   });
-  $('p_' + p.id).innerHTML = h + '</table>';
+  const tab = $('p_' + p.id), box = tab.parentNode; // 會捲動的是外層 .pad
+  tab.innerHTML = h + '</table>';
+  // 窄螢幕：把這一步讀寫或改變的格子捲進畫面
+  const hot = [...tab.querySelectorAll('td.hw,td.hr,td.chg')];
+  if (box.scrollWidth > box.clientWidth && hot.length) {
+    const o = box.getBoundingClientRect().left - box.scrollLeft, W = box.clientWidth;
+    const a = Math.min(...hot.map(e => e.getBoundingClientRect().left)) - o, b = Math.max(...hot.map(e => e.getBoundingClientRect().right)) - o;
+    box.scrollLeft = b <= W - 8 ? 0 : b - a > W - 16 ? a - 8 : (a + b - W) / 2;
+  }
 }
 function renderKv(p, d, pd, showHl) {
   $('p_' + p.id).innerHTML = '<div class="kv">' + Object.entries(d || {}).map(([k, v]) => {
@@ -618,7 +626,8 @@ function renderDiagram(p, d, pd, showHl) {
         if (t) h += `<text class="st ${cls.split(' ')[0]}" x="${tx}" y="${ty + 4}">${esc(t)}</text>`;
         if (r.R - r.r0 > 26) h += `<text class="si" x="${ix}" y="${iy + 3}">${i}</text>`;
       }
-      // pointers outside the ring
+      if (foc.has(id)) h += `<circle class="rf" cx="${r.cx}" cy="${r.cy}" r="${r.R + 3}"/>`;
+      // pointers outside the ring（畫在重點外圈上面，字有底色描邊，才不會被外圈穿過）
       const at = {};
       for (const [nm, v] of Object.entries(rs.ptrs || {})) (at[v] = at[v] || []).push(nm);
       for (const [i, nms] of Object.entries(at)) {
@@ -626,7 +635,6 @@ function renderDiagram(p, d, pd, showHl) {
         const moved = prs && nms.some(nm => (prs.ptrs || {})[nm] !== +i);
         h += `<line class="tick" x1="${ax}" y1="${ay}" x2="${bx}" y2="${by}"/><text class="ptr${moved ? ' chg' : ''}" x="${px}" y="${py + 4}">${esc(nms.join(' '))}</text>`;
       }
-      if (foc.has(id)) h += `<circle class="rf" cx="${r.cx}" cy="${r.cy}" r="${r.R + 3}"/>`;
       h += `<text class="rl" x="${r.cx}" y="${r.cy + (rs.phase != null ? -2 : 4)}">${esc(e.label)}</text>`;
       if (rs.phase != null) {
         const chg = prs && prs.phase !== rs.phase;
@@ -691,14 +699,14 @@ function renderDiagram(p, d, pd, showHl) {
   }
 }
 function renderDiagramLegend(p) {
-  const G = geom(p), seen = [];
+  const G = geom(p), seen = [], own = p.layout.legend || {}; // layout.legend：這張地圖自己的圖例文字
   for (const l of G.links) { const g = KIND[l.kind].g; if (!seen.includes(g)) seen.push(g); }
   const kinds = Object.keys(BOXK).filter(k => (p.layout.boxes || []).some(b => b.kind === k));
-  $('lg_' + p.id).innerHTML = kinds.map(k => `<span><svg class="dg" width="${k === 'code' || k === 'struct' ? 26 : 16}" height="15" style="min-width:0">${icon(k, 1, 13)}</svg>${esc(BOXK[k].t)}</span>`).join('') +
+  $('lg_' + p.id).innerHTML = kinds.map(k => `<span><svg class="dg" width="${k === 'code' || k === 'struct' ? 26 : 16}" height="15" style="min-width:0">${icon(k, 1, 13)}</svg>${esc(own[k] || BOXK[k].t)}</span>`).join('') +
     (kinds.length ? '<span style="flex-basis:100%;height:0"></span>' : '') + seen.map(g => {
     const k = Object.values(KIND).find(x => x.g === g);
-    return `<span><svg class="dg" width="30" height="10" style="min-width:0"><line class="lk k-${g}" x1="2" y1="5" x2="28" y2="5" stroke-width="${k.w}"${k.d ? ` stroke-dasharray="${k.d}"` : ''}/></svg>${esc(GROUPN[g])}</span>`;
-  }).join('') + (seen.length ? '<span>箭頭 = 由誰發起</span>' : '');
+    return `<span><svg class="dg" width="30" height="10" style="min-width:0"><line class="lk k-${g}" x1="2" y1="5" x2="28" y2="5" stroke-width="${k.w}"${k.d ? ` stroke-dasharray="${k.d}"` : ''}/></svg>${esc(own[g] || GROUPN[g])}</span>`;
+  }).join('') + (seen.length ? `<span>${esc(own.arrow || '箭頭 = 由誰發起')}</span>` : '');
 }
 DP.filter(p => p.type === 'diagram').forEach(renderDiagramLegend);
 
@@ -758,7 +766,7 @@ function dsMemory(it, pit, foc, showHl) {
     const g = { r, y, h: hh }; y += hh; return g;
   });
   const ptrs = Object.entries(it.ptrs || {}), pp = (pit && pit.ptrs) || {};
-  const pw = ptrs.length ? Math.max(...ptrs.map(([n]) => tw(n, 13))) + 70 : 0;
+  const pw = ptrs.length ? Math.max(...ptrs.map(([n]) => tw(n, 13))) + 48 : 0;
   const w = aw + bw + pw, hgt = y + 2;
   const draw = (X, Y) => {
     let h = '';
@@ -783,7 +791,7 @@ function dsMemory(it, pit, foc, showHl) {
     // pointers into the layout: from a label on the right to the byte they hold
     ptrs.forEach(([nm, a], j) => {
       const moved = pit && showHl && pp[nm] !== a;
-      const lx = X + aw + bw + 52, row = a == null ? null : geo.find(g => !('gap' in g.r) && a >= (base ?? 0) + g.r.at && a < (base ?? 0) + g.r.at + (g.r.size || 1)) ||
+      const lx = X + aw + bw + 30, row = a == null ? null : geo.find(g => !('gap' in g.r) && a >= (base ?? 0) + g.r.at && a < (base ?? 0) + g.r.at + (g.r.size || 1)) ||
         geo.filter(g => !('gap' in g.r) && (base ?? 0) + g.r.at <= a).pop();
       const ly = row ? Y + row.y + Math.min(row.h - 5, 6 + ((a - (base ?? 0) - row.r.at) / (row.r.size || 1)) * row.h) : Y + 10 + j * 22;
       const vw = tw(nm, 13) + 12;

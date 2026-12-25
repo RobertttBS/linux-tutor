@@ -110,7 +110,9 @@ module.exports = {
 - **link**: the arrow points from the initiator to the target (a DMA read is device → RAM). Routing: a straight line
   when the two boxes overlap vertically or horizontally, otherwise one bend. Parallel links between the same pair
   spread out automatically. Optional: `off` (0–1, position along the overlap / along `from`'s side), `offTo` (0–1,
-  along `to`'s side, bent links), `route: 'hv' | 'vh'` (which leg first on a bent link), `label` (shown when active).
+  along `to`'s side, bent links), `route: 'hv' | 'vh'` (which leg first on a bent link), `label` (shown when active). `verb` replaces the
+  kind's own verb in that label (`verb: '系統呼叫'` instead of 函式呼叫). `legend: { code, mem, bus, call, sig, arrow, … }`
+  on the layout replaces legend texts when a box or link kind means something else on this map.
 
 | box kind | is | drawn as |
 |---|---|---|

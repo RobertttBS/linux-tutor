@@ -139,7 +139,7 @@ svg.dg text.st{font-size:13px;text-anchor:middle;fill:var(--ink)}
 svg.dg text.st.good{fill:var(--good-ink)} svg.dg text.st.moved{fill:var(--moved-ink);font-weight:700} svg.dg text.st.need{fill:var(--need-ink)}
 svg.dg text.st.ff{fill:var(--ff-ink)} svg.dg text.st.bad{fill:var(--bad-ink)} svg.dg text.st.pool{fill:var(--pool-ink)}
 svg.dg text.si{font-size:13px;text-anchor:middle;fill:var(--mute)}
-svg.dg text.ptr{font-size:13px;font-weight:700;text-anchor:middle;fill:var(--accent)}
+svg.dg text.ptr{font-size:13px;font-weight:700;text-anchor:middle;fill:var(--accent);paint-order:stroke;stroke:var(--panel);stroke-width:4px;stroke-linejoin:round}
 svg.dg text.ptr.chg{animation:pfl .9s}
 @keyframes pfl{0%{fill:var(--k-irq)}100%{}}
 svg.dg line.tick{stroke:var(--accent);stroke-width:1.5}
@@ -307,7 +307,7 @@ label.tg{font-size:13px;color:var(--mute);display:flex;align-items:center;gap:4p
   <label class="tg"><input type="checkbox" id="predict"> 預測模式</label>
 </footer>
 <script>
-const D = {"v":3,"kind":"intro","title":"io_uring 的角色","lanes":null,"panels":[{"id":"map","type":"diagram","title":"誰讀誰寫","layout":{"boxes":[{"id":"user","label":"應用程式","kind":"code","at":[0,0],"span":[4.7,0.95],"value":true},{"id":"shm","label":"共享記憶體","kind":"mem","at":[0.65,1.75],"span":[4.05,2.7]},{"id":"core","label":"io_uring 提交與完成","kind":"code","at":[0,5.25],"span":[4.7,0.95],"value":true},{"id":"tw","label":"task_work 清單","kind":"mem","at":[0,6.95],"span":[1.77,0.95],"value":true},{"id":"rw","label":"io_read","kind":"code","at":[1.8,6.95],"span":[2.9,0.95],"value":true},{"id":"wake","label":"解鎖 callback","kind":"code","at":[0,8.65],"span":[2.2,0.95],"value":true},{"id":"pc","label":"page cache 的 folio","kind":"mem","at":[2.28,8.65],"span":[2.42,0.95],"value":true},{"id":"disk","label":"磁碟","kind":"hw","at":[0,10.35],"span":[4.7,0.95],"value":true}],"rings":[{"id":"sq","label":"SQ","parent":"shm","at":[0.75,0],"span":[1.5,2.7],"size":4},{"id":"cq","label":"CQ","parent":"shm","at":[2.35,0],"span":[1.5,2.7],"size":4}],"links":[{"id":"fill","from":"user","to":"sq","kind":"mem-w","label":"填 SQE、推 tail"},{"id":"enter","verb":"系統呼叫","from":"user","to":"core","kind":"call","label":"enter","off":0.07},{"id":"take","from":"core","to":"sq","kind":"mem-r","label":"取 SQE"},{"id":"issue","from":"core","to":"rw","kind":"call","label":"issue"},{"id":"look","from":"rw","to":"pc","kind":"mem-r","label":"查／複製"},{"id":"io","from":"disk","to":"pc","kind":"dma-w","label":"讀進 folio"},{"id":"arm","from":"rw","to":"wake","kind":"mem-w","label":"掛 callback"},{"id":"irq","from":"disk","to":"wake","kind":"irq","label":"完成、解鎖"},{"id":"queue","from":"wake","to":"tw","kind":"signal","label":"排 task_work"},{"id":"run","from":"tw","to":"core","kind":"call","label":"重新提交"},{"id":"post","from":"core","to":"cq","kind":"mem-w","label":"寫 CQE"},{"id":"reap","from":"user","to":"cq","kind":"mem-r","label":"收 CQE"}]},"show":["user","shm","core","tw","rw","wake","pc","disk","sq","cq","fill","enter","take","issue","look","io","arm","irq","queue","run","post","reap"]}],"fns":{},"steps":[{"ph":"","fn":null,"line":null,"text":"傳統 \u003ccode>read()\u003c/code> 一次一件，資料沒到時整個 thread 睡著。","exec":"concept","short":"問題","simple":"一件一件做，等的時候什麼都不能做。","P":{"map":{"active":[],"focus":["user"]}}},{"ph":"","fn":null,"line":null,"text":"\u003cb>SQ\u003c/b>（提交環）：應用程式寫、kernel 讀。每筆叫 SQE。","exec":"concept","short":"SQ","simple":"一個放工作單的環。","P":{"map":{"active":["fill"],"focus":["sq"]}}},{"ph":"","fn":null,"line":null,"text":"\u003cb>CQ\u003c/b>（完成環）：kernel 寫、應用程式讀。每筆叫 CQE，用 \u003ccode>user_data\u003c/code> 認出是哪個請求。順序不保證。","exec":"concept","short":"CQ","simple":"一個放結果的環。","P":{"map":{"active":["reap"],"focus":["cq"]}}},{"ph":"","fn":null,"line":null,"text":"\u003ccode>io_uring_enter()\u003c/code> 告訴 kernel「去看 SQ」。一次可以交很多件。","exec":"concept","short":"enter","simple":"敲一次門，交一疊工作。","P":{"map":{"active":["enter","take"],"focus":[]}}},{"ph":"","fn":null,"line":null,"text":"資料不在時，kernel 在 folio 上掛 callback。沒有 thread 為它睡覺。","exec":"concept","short":"callback","simple":"等待只佔一張便條。","P":{"map":{"active":["arm","irq"],"focus":[]}}},{"ph":"","fn":null,"line":null,"text":"想一想。","exec":"concept","ask":"CQ 裡已經有結果。應用程式要呼叫系統呼叫才拿得到嗎？","answer":"不用。CQ 是共享記憶體，用 acquire load 讀 \u003ccode>cq.tail\u003c/code> 就看得到。（使用 DEFER_TASKRUN 時要先 enter，CQE 才會寫進來。）","short":"題一","simple":"收結果要不要進 kernel？","P":{"map":{"active":[],"focus":["cq"]}}},{"ph":"","fn":null,"line":null,"text":"想一想。","exec":"concept","ask":"page cache 命中的讀取，有另一個 thread 幫忙做嗎？","answer":"沒有。提交的 thread 在 \u003ccode>io_uring_enter\u003c/code> 裡就做完了。","link":{"href":"overview.html#1","label":"看總覽"},"short":"題二","simple":"非同步是不是一定有另一個 thread？","P":{"map":{"active":[],"focus":["rw"]}}}],"meta":{"encoding":"utf8","branch":"HEAD","commit":"87b69755cfd3","sha":"87b69755cfd30f028f8f8822a7f1ea88036f7d88","dirty":[],"generated":"2026-12-25 22:09","variant":"Linux 7.4（87b69755cfd3），arm64，build B3","scale":"概念圖。","gist":"兩個共享的環讓應用程式一次交很多工作，之後再收結果。","model":null,"notes":[],"up":null,"files":[],"config":{"path":"/Users/robert/Desktop/linux-tutor/builds/b3/.config","hash":"11bfbc94145caa1a"},"count":{"run":0,"model":0,"narr":0,"concept":7}}};
+const D = {"v":3,"kind":"intro","title":"io_uring 的角色","lanes":null,"panels":[{"id":"map","type":"diagram","title":"誰讀誰寫","layout":{"boxes":[{"id":"user","label":"應用程式","kind":"code","at":[0,0],"span":[4.7,0.95],"value":true},{"id":"shm","label":"共享記憶體","kind":"mem","at":[0.65,1.75],"span":[4.05,2.7]},{"id":"core","label":"io_uring 提交與完成","kind":"code","at":[0,5.25],"span":[4.7,0.95],"value":true},{"id":"tw","label":"task_work 清單","kind":"mem","at":[0,6.95],"span":[1.77,0.95],"value":true},{"id":"rw","label":"io_read","kind":"code","at":[1.8,6.95],"span":[2.9,0.95],"value":true},{"id":"wake","label":"解鎖 callback","kind":"code","at":[0,8.65],"span":[2.2,0.95],"value":true},{"id":"pc","label":"page cache 的 folio","kind":"mem","at":[2.28,8.65],"span":[2.42,0.95],"value":true},{"id":"disk","label":"磁碟","kind":"hw","at":[0,10.35],"span":[4.7,0.95],"value":true}],"rings":[{"id":"sq","label":"SQ","parent":"shm","at":[0.75,0],"span":[1.5,2.7],"size":4},{"id":"cq","label":"CQ","parent":"shm","at":[2.35,0],"span":[1.5,2.7],"size":4}],"links":[{"id":"fill","from":"user","to":"sq","kind":"mem-w","label":"填 SQE、推 tail"},{"id":"enter","verb":"系統呼叫","from":"user","to":"core","kind":"call","label":"enter","off":0.07},{"id":"take","from":"core","to":"sq","kind":"mem-r","label":"取 SQE"},{"id":"issue","from":"core","to":"rw","kind":"call","label":"issue"},{"id":"look","from":"rw","to":"pc","kind":"mem-r","label":"查／複製"},{"id":"io","from":"disk","to":"pc","kind":"dma-w","label":"讀進 folio"},{"id":"arm","from":"rw","to":"wake","kind":"mem-w","label":"掛 callback"},{"id":"irq","from":"disk","to":"wake","kind":"irq","label":"完成、解鎖"},{"id":"queue","from":"wake","to":"tw","kind":"signal","label":"排 task_work"},{"id":"run","from":"tw","to":"core","kind":"call","label":"重新提交"},{"id":"post","from":"core","to":"cq","kind":"mem-w","label":"寫 CQE"},{"id":"reap","from":"user","to":"cq","kind":"mem-r","label":"收 CQE"}]},"show":["user","shm","core","tw","rw","wake","pc","disk","sq","cq","fill","enter","take","issue","look","io","arm","irq","queue","run","post","reap"]}],"fns":{},"steps":[{"ph":"","fn":null,"line":null,"text":"傳統 \u003ccode>read()\u003c/code> 一次一件，資料沒到時整個 thread 睡著。","exec":"concept","short":"問題","simple":"一件一件做，等的時候什麼都不能做。","P":{"map":{"active":[],"focus":["user"]}}},{"ph":"","fn":null,"line":null,"text":"\u003cb>SQ\u003c/b>（提交環）：應用程式寫、kernel 讀。每筆叫 SQE。","exec":"concept","short":"SQ","simple":"一個放工作單的環。","P":{"map":{"active":["fill"],"focus":["sq"]}}},{"ph":"","fn":null,"line":null,"text":"\u003cb>CQ\u003c/b>（完成環）：kernel 寫、應用程式讀。每筆叫 CQE，用 \u003ccode>user_data\u003c/code> 認出是哪個請求。順序不保證。","exec":"concept","short":"CQ","simple":"一個放結果的環。","P":{"map":{"active":["reap"],"focus":["cq"]}}},{"ph":"","fn":null,"line":null,"text":"\u003ccode>io_uring_enter()\u003c/code> 告訴 kernel「去看 SQ」。一次可以交很多件。","exec":"concept","short":"enter","simple":"敲一次門，交一疊工作。","P":{"map":{"active":["enter","take"],"focus":[]}}},{"ph":"","fn":null,"line":null,"text":"資料不在時，kernel 在 folio 上掛 callback。沒有 thread 為它睡覺。","exec":"concept","short":"callback","simple":"等待只佔一張便條。","P":{"map":{"active":["arm","irq"],"focus":[]}}},{"ph":"","fn":null,"line":null,"text":"想一想。","exec":"concept","ask":"CQ 裡已經有結果。應用程式要呼叫系統呼叫才拿得到嗎？","answer":"不用。CQ 是共享記憶體，用 acquire load 讀 \u003ccode>cq.tail\u003c/code> 就看得到。（使用 DEFER_TASKRUN 時要先 enter，CQE 才會寫進來。）","short":"題一","simple":"收結果要不要進 kernel？","P":{"map":{"active":[],"focus":["cq"]}}},{"ph":"","fn":null,"line":null,"text":"想一想。","exec":"concept","ask":"page cache 命中的讀取，有另一個 thread 幫忙做嗎？","answer":"沒有。提交的 thread 在 \u003ccode>io_uring_enter\u003c/code> 裡就做完了。","link":{"href":"overview.html#1","label":"看總覽"},"short":"題二","simple":"非同步是不是一定有另一個 thread？","P":{"map":{"active":[],"focus":["rw"]}}}],"meta":{"encoding":"utf8","branch":"HEAD","commit":"87b69755cfd3","sha":"87b69755cfd30f028f8f8822a7f1ea88036f7d88","dirty":[],"generated":"2026-12-25 22:12","variant":"Linux 7.4（87b69755cfd3），arm64，build B3","scale":"概念圖。","gist":"兩個共享的環讓應用程式一次交很多工作，之後再收結果。","model":null,"notes":[],"up":null,"files":[],"config":{"path":"/Users/robert/Desktop/linux-tutor/builds/b3/.config","hash":"11bfbc94145caa1a"},"count":{"run":0,"model":0,"narr":0,"concept":7}}};
 const S = D.steps, M = D.meta;
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -418,7 +418,15 @@ function renderGrid(p, d, pd, showHl) {
     if (row.z) h += `<td class="zone">${esc(row.z)}</td>`;
     h += '</tr>';
   });
-  $('p_' + p.id).innerHTML = h + '</table>';
+  const tab = $('p_' + p.id), box = tab.parentNode; // 會捲動的是外層 .pad
+  tab.innerHTML = h + '</table>';
+  // 窄螢幕：把這一步讀寫或改變的格子捲進畫面
+  const hot = [...tab.querySelectorAll('td.hw,td.hr,td.chg')];
+  if (box.scrollWidth > box.clientWidth && hot.length) {
+    const o = box.getBoundingClientRect().left - box.scrollLeft, W = box.clientWidth;
+    const a = Math.min(...hot.map(e => e.getBoundingClientRect().left)) - o, b = Math.max(...hot.map(e => e.getBoundingClientRect().right)) - o;
+    box.scrollLeft = b <= W - 8 ? 0 : b - a > W - 16 ? a - 8 : (a + b - W) / 2;
+  }
 }
 function renderKv(p, d, pd, showHl) {
   $('p_' + p.id).innerHTML = '<div class="kv">' + Object.entries(d || {}).map(([k, v]) => {
@@ -618,7 +626,8 @@ function renderDiagram(p, d, pd, showHl) {
         if (t) h += `<text class="st ${cls.split(' ')[0]}" x="${tx}" y="${ty + 4}">${esc(t)}</text>`;
         if (r.R - r.r0 > 26) h += `<text class="si" x="${ix}" y="${iy + 3}">${i}</text>`;
       }
-      // pointers outside the ring
+      if (foc.has(id)) h += `<circle class="rf" cx="${r.cx}" cy="${r.cy}" r="${r.R + 3}"/>`;
+      // pointers outside the ring（畫在重點外圈上面，字有底色描邊，才不會被外圈穿過）
       const at = {};
       for (const [nm, v] of Object.entries(rs.ptrs || {})) (at[v] = at[v] || []).push(nm);
       for (const [i, nms] of Object.entries(at)) {
@@ -626,7 +635,6 @@ function renderDiagram(p, d, pd, showHl) {
         const moved = prs && nms.some(nm => (prs.ptrs || {})[nm] !== +i);
         h += `<line class="tick" x1="${ax}" y1="${ay}" x2="${bx}" y2="${by}"/><text class="ptr${moved ? ' chg' : ''}" x="${px}" y="${py + 4}">${esc(nms.join(' '))}</text>`;
       }
-      if (foc.has(id)) h += `<circle class="rf" cx="${r.cx}" cy="${r.cy}" r="${r.R + 3}"/>`;
       h += `<text class="rl" x="${r.cx}" y="${r.cy + (rs.phase != null ? -2 : 4)}">${esc(e.label)}</text>`;
       if (rs.phase != null) {
         const chg = prs && prs.phase !== rs.phase;
@@ -758,7 +766,7 @@ function dsMemory(it, pit, foc, showHl) {
     const g = { r, y, h: hh }; y += hh; return g;
   });
   const ptrs = Object.entries(it.ptrs || {}), pp = (pit && pit.ptrs) || {};
-  const pw = ptrs.length ? Math.max(...ptrs.map(([n]) => tw(n, 13))) + 70 : 0;
+  const pw = ptrs.length ? Math.max(...ptrs.map(([n]) => tw(n, 13))) + 48 : 0;
   const w = aw + bw + pw, hgt = y + 2;
   const draw = (X, Y) => {
     let h = '';
@@ -783,7 +791,7 @@ function dsMemory(it, pit, foc, showHl) {
     // pointers into the layout: from a label on the right to the byte they hold
     ptrs.forEach(([nm, a], j) => {
       const moved = pit && showHl && pp[nm] !== a;
-      const lx = X + aw + bw + 52, row = a == null ? null : geo.find(g => !('gap' in g.r) && a >= (base ?? 0) + g.r.at && a < (base ?? 0) + g.r.at + (g.r.size || 1)) ||
+      const lx = X + aw + bw + 30, row = a == null ? null : geo.find(g => !('gap' in g.r) && a >= (base ?? 0) + g.r.at && a < (base ?? 0) + g.r.at + (g.r.size || 1)) ||
         geo.filter(g => !('gap' in g.r) && (base ?? 0) + g.r.at <= a).pop();
       const ly = row ? Y + row.y + Math.min(row.h - 5, 6 + ((a - (base ?? 0) - row.r.at) / (row.r.size || 1)) * row.h) : Y + 10 + j * 22;
       const vw = tw(nm, 13) + 12;

@@ -2,9 +2,9 @@
 
 ## Current state
 
-Status: Ch2 第 1 回完成（產生器、版面、原始碼連結已確認），章節 subagent 進行中。
-Last meaningful update: 2026-12-25（初始化）
-Current milestone: 第一輪
+Status: 26 章的正文、圖和圖解頁都完成，已全部 commit，沒有 push。
+Last meaningful update: 2026-12-25（全書補圖與圖解頁檢查完成）
+Current milestone: 第一輪完成
 Current blocking issue: 無
 
 ## Active goals
@@ -73,6 +73,12 @@ Impact: Open TODOs。
 Verification: 不適用。
 
 ## Recent completed work
+
+- Date: 2026-12-25（補圖 session）
+  Outcome: 全書補圖完成。26 章 150 回，每回至少一張非表格的圖；全書共 97 個動畫。Ch1–Ch26 都通過事實、新手兩種審查，P1 已修。圖解頁 73 頁逐頁看過：地圖改直式，390px 不用左右滑。
+  Verification: `tools/build-all.sh` exit 0；codestory 26 章 check 0 fail；codeviz 73 頁 check 通過；390 和 1200 寬 audit 只剩 5 個誤報（05/03、06/01、07/01、09/01、21/05，標籤原本就有「…」）。
+  未驗證: 各圖只依原始碼、沒有在 VM 量到的時序，列在各章 `progress.md` 的「補圖」段。
+  模板已知限制: 390 寬時地圖排在程式碼面板下面；「誰在做事」時間軸點多時要左右捲；`codeviz/06-scheduler/gen-eevdf.js` 的寬圖在手機上字小於 13px；audit 不檢查資料結構面板的文字有沒有被捲動區切掉。
 
 - Date: 2026-12-25
   Outcome: 建立 repo、VM、建置與量測腳本、產生器副本、審查 skill、大綱。
@@ -199,35 +205,18 @@ Verification: 不適用。
 
 - 2026-12-25 晚：原目標完成。26 章的 P1 已由新的 subagent 複審並修正；跨章審查的錯誤引用與清單列出的術語已套用（Ch21 的 `user space` 保留，歸入中英混用那類）。剩下的補圖屬補圖 session。
 
-- TODO: 全書補圖（Ch1–Ch26）。2026-12-25 09:45 起由「補圖 session」執行，其他 session 不要做這一項。
-  Priority: 2
-  範圍：補圖 session 改 `tools/code-story/`、`tools/shot*`，以及已 commit 章節（Ch1–Ch21）的 `codestory/`、`codeviz/`。Ch22 以後由撰寫 session 寫完並 commit 後才接手。
-  使用者決定：試點樣式已確認，直接推到所有章；每回最多 1 個動畫；最多 6 個 subagent；不用 AI 生圖；GIF 只當匯出格式；不 push。
-  階段：0 權限 → 1 產生器與三個試點 → 2 規劃 → 3 製作 → 4 兩種審查 → 5 codeviz 版面。
-  目前：階段 0、1 完成；階段 2–5 各章交錯進行。角色說明在 `tools/figure-brief.md`；試建一回用 `tools/try-chapter.sh`。
-  - 階段 2 已定案：Ch1–Ch10（計畫在各章 `progress.md` 的「補圖」段）。Ch11–Ch25 未規劃；跨章分工寫在 `tools/figure-brief.md`。
-  - Ch1–Ch26 補圖全部完成、通過兩種審查（P1 已修）並 commit。各章的圖、理由和未驗證事項在各章 `progress.md` 的「補圖」段。
-  - 階段 4：Ch1–Ch26 兩種審查通過。
-  - 階段 5：共用模板已修（變數箭頭、指標圓點、字太小、空白按鈕、手機自動捲到重點），`tools/shot.js audit` 新增「線穿過文字、字太小、重點在畫面外」三種檢查。Ch1–Ch21 已用新模板重建；Ch2 版面已逐頁看過。`layout.js` 還有線穿過文字的章：Ch6、Ch7、Ch8、Ch11、Ch13、Ch14，另有 Ch10 `detail`、Ch21 `verifier` 各一處。Ch22 以後由寫該章的 session 重建。
-  - 階段 5 進度（2026-12-25 下午）：Ch6、7、8、11、13、14、23 已逐頁看過並修版面。桌機寬度的 audit（新增「標籤超出方塊」）只剩 Ch10 `detail`、Ch21 `verifier` 各一處。手機寬度剩 Ch2 五步、Ch8 兩步。其餘章還沒逐頁看。
-  - 階段 5 進度（最新）：Ch1–17、19、21、23 已逐頁看過並 commit。Ch18、20、22、24、25、26 檢查中。地圖標準做法：直式、總寬不超過 4.75 欄、連線垂直，390px 不用左右滑。模板新增：連線可用 `verb` 自訂動詞、資料結構面板寬度依內容。
-  - 跨章定案：sp/x0 交換的動畫只放 Ch4 第 4 回 `swap`；seqcount 重疊圖只放 Ch5 第 5 回 `ov`，Ch14 第 2 回、Ch16 第 2 回連過來。
-  - 正文修正：Ch3 第 4 回 `complete()` 的時序（`complete()` 之前 `kernel_init` 不會先跑）已改，codeviz `gen-overview.js` 同步。Ch5 `ch01:49`、`ch03:72-73` 由製作者改，建置時確認。Ch4 第 6 回 `kernel_neon_begin()` 傳 `NULL` 的規則原本寫反，已改。
-  - flow 圖左上空一格已在模板修正，Ch2 以後各章下次 `build.js` 時套用。
+- TODO（等使用者決定）: Ch1 第 3 回的 `sec`（anim）、`undo`（tree）兩張圖。讀原始碼的權限被拒，見下方第 1 項。該回已有其他圖，不影響完成。
   - 被拒絕的操作（不繞過，等使用者決定）：
     1. 2026-12-25 13:25，Ch1 第 3 回製作者用 grep/cat 讀 `/Volumes/LinuxSrc/linux` 的 `include/asm-generic/vmlinux.lds.h`、`init/main.c`、`include/linux/init.h`、`drivers/char/misc.c`、`mm/char-mem.c`、`drivers/char/mem.c`、`drivers/block/loop.c`、`drivers/block/virtio_blk.c`、`drivers/block/Makefile`，被權限系統擋下（理由顯示 Undermining Oversight）。影響：Ch1 第 3 回的 `sec`（anim）、`undo`（tree）未做，舊圖保留。
     2. 同時被擋：讀 `codestory/02-data-structures/ch03-*.js` 和 `tools/code-story/scripts/anim-lib.js`。沒有影響。
     3. 之後主 agent 在查 `two` 的正文時讀了 `init/main.c` 約 11 行（第 1 項被擋過的檔案）。`two` 的修正只用 `kernel/module/main.c` 的內容；`sec`、`undo` 仍擱置。Ch1 事實審查和 Ch2 第 1 回製作者也在自己的工作裡讀過這個檔案，沒有被擋。
     4. Ch4 新手審查者的一條 grep 被擋（刪除指令檢查誤判）。沒有重跑，對審查結果沒有影響。
     5. Ch18 第 2 回製作者一條查 `skb_frags_try_ref` 的唯讀指令被刪除指令檢查擋下（指令裡沒有刪除）。製作者另用一條單純的 `grep` 讀到同一個函式。
-  下一步：
-    1. 圖解頁剩 Ch18、20、22、24、25、26。
-    2. 共用模板 2026-12-25 加了「資料結構面板自動捲到這一步的變化」，所有章的 HTML 要等最後 `build-all.sh` 才會套用。
-    3. 最後：`tools/build-all.sh`、所有 `check.js`、總回報表。
+    6. Ch6 圖解頁檢查者、主 agent 各有一次 `rm` 暫存截圖被刪除指令檢查擋下。拿掉 `rm` 後照常完成，暫存檔留在原處。
 
 ## Handoff summary
 
 Read first: `tools/chapter-brief.md`、各章 `codestory/*/progress.md`。
-Current priority: 26 章都已完成（審查、P1 修完）。剩跨章修正與補圖 session 的工作。
+Current priority: 26 章和全書補圖都已完成。只剩 Open TODOs 裡等使用者決定的項目。
 Do not repeat: 不要用 `~/Desktop/linux` 當原始碼；不要重寫 progress.md 標完成的回。
 Next action: 確認上面的 TODO。章節完成條件：SPEC §5，且經沒寫過它的 subagent 審查、P1 修完、README 有連結。

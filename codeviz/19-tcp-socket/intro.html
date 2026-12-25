@@ -139,7 +139,7 @@ svg.dg text.st{font-size:13px;text-anchor:middle;fill:var(--ink)}
 svg.dg text.st.good{fill:var(--good-ink)} svg.dg text.st.moved{fill:var(--moved-ink);font-weight:700} svg.dg text.st.need{fill:var(--need-ink)}
 svg.dg text.st.ff{fill:var(--ff-ink)} svg.dg text.st.bad{fill:var(--bad-ink)} svg.dg text.st.pool{fill:var(--pool-ink)}
 svg.dg text.si{font-size:13px;text-anchor:middle;fill:var(--mute)}
-svg.dg text.ptr{font-size:13px;font-weight:700;text-anchor:middle;fill:var(--accent)}
+svg.dg text.ptr{font-size:13px;font-weight:700;text-anchor:middle;fill:var(--accent);paint-order:stroke;stroke:var(--panel);stroke-width:4px;stroke-linejoin:round}
 svg.dg text.ptr.chg{animation:pfl .9s}
 @keyframes pfl{0%{fill:var(--k-irq)}100%{}}
 svg.dg line.tick{stroke:var(--accent);stroke-width:1.5}
@@ -307,7 +307,7 @@ label.tg{font-size:13px;color:var(--mute);display:flex;align-items:center;gap:4p
   <label class="tg"><input type="checkbox" id="predict"> 預測模式</label>
 </footer>
 <script>
-const D = {"v":3,"kind":"intro","title":"TCP 收送：誰持有資料","lanes":null,"panels":[{"id":"map","type":"diagram","title":"誰在跟誰講話","layout":{"boxes":[{"id":"wapp","label":"送端 write()","kind":"code","at":[0,0],"span":[2.35,0.7]},{"id":"sq","label":"送出佇列","kind":"mem","at":[0,1.35],"span":[2.35,0.95],"value":true},{"id":"cc","label":"擁塞控制","kind":"code","at":[2.5,1.35],"span":[2.35,0.95],"value":true},{"id":"tx","label":"tcp_write_xmit","kind":"code","at":[0,2.95],"span":[4.85,0.7]},{"id":"wire","label":"IP／網路","kind":"bus","at":[0,4.3],"span":[4.85,0.65]},{"id":"sirq","label":"tcp_v4_rcv（softirq）","kind":"code","at":[0,5.6],"span":[4.1,0.7]},{"id":"lock","label":"socket lock","kind":"struct","at":[0,7.05],"span":[2.07,1.3],"fields":[{"id":"owned","name":"owned","off":""},{"id":"slock","name":"slock","off":""}]},{"id":"tcp","label":"TCP 收包處理","kind":"code","at":[2.3,7.05],"span":[2.55,1.3],"value":true},{"id":"bl","label":"sk_backlog","kind":"mem","at":[0,9],"span":[2.65,0.95],"value":true},{"id":"rq","label":"sk_receive_queue","kind":"mem","at":[2.7,9],"span":[2.15,0.95],"value":true},{"id":"rapp","label":"收端 recv()","kind":"code","at":[2.7,10.6],"span":[2.15,0.95],"value":true}],"links":[{"id":"wr","from":"wapp","to":"sq","kind":"mem-w","label":"複製"},{"id":"pull","from":"tx","to":"sq","kind":"mem-r","label":"取 skb"},{"id":"ask","verb":"查","from":"tx","to":"cc","kind":"mem-r","label":"cwnd"},{"id":"out","from":"tx","to":"wire","kind":"call","label":"送出"},{"id":"arrive","verb":"封包到達","from":"wire","to":"sirq","kind":"signal"},{"id":"lk","from":"sirq","to":"lock","kind":"mem-r","label":"查 owned"},{"id":"direct","from":"sirq","to":"tcp","kind":"call","label":"直接處理"},{"id":"enq","from":"sirq","to":"bl","kind":"mem-w","label":"掛上","off":0.826},{"id":"take","from":"tcp","to":"bl","kind":"mem-r","label":"取下"},{"id":"put","from":"tcp","to":"rq","kind":"mem-w","label":"排入"},{"id":"copy","from":"rapp","to":"rq","kind":"mem-r","label":"讀走"},{"id":"ack","verb":"送出","from":"tcp","to":"wire","kind":"signal","label":"ACK","off":0.86}]},"show":["wapp","sq","cc","tx","wire","sirq","lock","tcp","bl","rq","rapp","wr","pull","ask","out","arrive","lk","direct","enq","take","put","copy","ack","lock.owned","lock.slock"]}],"fns":{},"steps":[{"ph":"","fn":null,"line":null,"text":"\u003ccode>write()\u003c/code> 只把資料放進 \u003ccode>sk_write_queue\u003c/code>；送出後搬到重傳樹。","exec":"concept","short":"送出佇列","simple":"寫入的資料先排隊，確認前不丟。","P":{"map":{"active":["wr"],"focus":["wapp","sq"]}}},{"ph":"","fn":null,"line":null,"text":"\u003ccode>tcp_write_xmit()\u003c/code> 受 cwnd、對端視窗和佇列上限限制。","exec":"concept","short":"放行","simple":"能不能送由視窗決定。","P":{"map":{"active":["pull","ask"],"focus":["tx","cc"]}}},{"ph":"","fn":null,"line":null,"text":"收到的 segment 在 softirq 裡進 \u003ccode>tcp_v4_rcv()\u003c/code>。","exec":"concept","short":"軟中斷","simple":"收包的人不能睡覺。","P":{"map":{"active":["arrive"],"focus":["sirq"]}}},{"ph":"","fn":null,"line":null,"text":"\u003ccode>slock\u003c/code> 是 spinlock；\u003ccode>owned\u003c/code> 表示有 process 正在用這個 socket。","exec":"concept","short":"兩層鎖","simple":"一把短鎖保護「使用中」旗標。","P":{"map":{"active":["lk"],"focus":["lock"]}}},{"ph":"","fn":null,"line":null,"text":"持有者在放手前處理 \u003ccode>sk_backlog\u003c/code>。","exec":"concept","short":"backlog","simple":"鎖被佔用時，新資料先記在待辦清單。","P":{"map":{"active":["enq","take"],"focus":["bl"]}}},{"ph":"","fn":null,"line":null,"text":"想一想：process 正在複製資料時，新封包會被丟掉嗎？","exec":"concept","ask":"process 正在複製資料時，新到的 segment 會被丟掉嗎？","answer":"不會，只要 backlog 沒超過上限。它掛在 \u003ccode>sk_backlog\u003c/code>，由持有者處理。","short":"考考你 1","simple":"收包端不能等。","P":{"map":{"focus":["sirq","bl"]}}},{"ph":"","fn":null,"line":null,"text":"想一想：送端的資料什麼時候才能釋放？","exec":"concept","ask":"送出後，送端的資料什麼時候才能釋放？","answer":"收到涵蓋它的累積 ACK 之後。在那之前它在重傳樹裡。","link":{"href":"overview.html#1","label":"看完整路徑"},"short":"考考你 2","simple":"下一頁看整條路。","P":{"map":{"focus":["sq"]}}}],"meta":{"encoding":"utf8","branch":"HEAD","commit":"87b69755cfd3","sha":"87b69755cfd30f028f8f8822a7f1ea88036f7d88","dirty":[],"generated":"2026-12-25 22:00","variant":"Linux 7.4（87b69755cfd3），arm64，build B3","scale":"概念圖，不含真實數值","gist":"送端保留資料直到對方確認，收端用一把鎖分清誰能動連線。","model":null,"notes":[],"up":null,"files":[],"config":{"path":"/Users/robert/Desktop/linux-tutor/builds/b3/.config","hash":"11bfbc94145caa1a"},"count":{"run":0,"model":0,"narr":0,"concept":7}}};
+const D = {"v":3,"kind":"intro","title":"TCP 收送：誰持有資料","lanes":null,"panels":[{"id":"map","type":"diagram","title":"誰在跟誰講話","layout":{"boxes":[{"id":"wapp","label":"送端 write()","kind":"code","at":[0,0],"span":[2.35,0.7]},{"id":"sq","label":"送出佇列","kind":"mem","at":[0,1.35],"span":[2.35,0.95],"value":true},{"id":"cc","label":"擁塞控制","kind":"code","at":[2.5,1.35],"span":[2.35,0.95],"value":true},{"id":"tx","label":"tcp_write_xmit","kind":"code","at":[0,2.95],"span":[4.85,0.7]},{"id":"wire","label":"IP／網路","kind":"bus","at":[0,4.3],"span":[4.85,0.65]},{"id":"sirq","label":"tcp_v4_rcv（softirq）","kind":"code","at":[0,5.6],"span":[4.1,0.7]},{"id":"lock","label":"socket lock","kind":"struct","at":[0,7.05],"span":[2.07,1.3],"fields":[{"id":"owned","name":"owned","off":""},{"id":"slock","name":"slock","off":""}]},{"id":"tcp","label":"TCP 收包處理","kind":"code","at":[2.3,7.05],"span":[2.55,1.3],"value":true},{"id":"bl","label":"sk_backlog","kind":"mem","at":[0,9],"span":[2.65,0.95],"value":true},{"id":"rq","label":"sk_receive_queue","kind":"mem","at":[2.7,9],"span":[2.15,0.95],"value":true},{"id":"rapp","label":"收端 recv()","kind":"code","at":[2.7,10.6],"span":[2.15,0.95],"value":true}],"links":[{"id":"wr","from":"wapp","to":"sq","kind":"mem-w","label":"複製"},{"id":"pull","from":"tx","to":"sq","kind":"mem-r","label":"取 skb"},{"id":"ask","verb":"查","from":"tx","to":"cc","kind":"mem-r","label":"cwnd"},{"id":"out","from":"tx","to":"wire","kind":"call","label":"送出"},{"id":"arrive","verb":"封包到達","from":"wire","to":"sirq","kind":"signal"},{"id":"lk","from":"sirq","to":"lock","kind":"mem-r","label":"查 owned"},{"id":"direct","from":"sirq","to":"tcp","kind":"call","label":"直接處理"},{"id":"enq","from":"sirq","to":"bl","kind":"mem-w","label":"掛上","off":0.826},{"id":"take","from":"tcp","to":"bl","kind":"mem-r","label":"取下"},{"id":"put","from":"tcp","to":"rq","kind":"mem-w","label":"排入"},{"id":"copy","from":"rapp","to":"rq","kind":"mem-r","label":"讀走"},{"id":"ack","verb":"送出","from":"tcp","to":"wire","kind":"signal","label":"ACK","off":0.86}]},"show":["wapp","sq","cc","tx","wire","sirq","lock","tcp","bl","rq","rapp","wr","pull","ask","out","arrive","lk","direct","enq","take","put","copy","ack","lock.owned","lock.slock"]}],"fns":{},"steps":[{"ph":"","fn":null,"line":null,"text":"\u003ccode>write()\u003c/code> 只把資料放進 \u003ccode>sk_write_queue\u003c/code>；送出後搬到重傳樹。","exec":"concept","short":"送出佇列","simple":"寫入的資料先排隊，確認前不丟。","P":{"map":{"active":["wr"],"focus":["wapp","sq"]}}},{"ph":"","fn":null,"line":null,"text":"\u003ccode>tcp_write_xmit()\u003c/code> 受 cwnd、對端視窗和佇列上限限制。","exec":"concept","short":"放行","simple":"能不能送由視窗決定。","P":{"map":{"active":["pull","ask"],"focus":["tx","cc"]}}},{"ph":"","fn":null,"line":null,"text":"收到的 segment 在 softirq 裡進 \u003ccode>tcp_v4_rcv()\u003c/code>。","exec":"concept","short":"軟中斷","simple":"收包的人不能睡覺。","P":{"map":{"active":["arrive"],"focus":["sirq"]}}},{"ph":"","fn":null,"line":null,"text":"\u003ccode>slock\u003c/code> 是 spinlock；\u003ccode>owned\u003c/code> 表示有 process 正在用這個 socket。","exec":"concept","short":"兩層鎖","simple":"一把短鎖保護「使用中」旗標。","P":{"map":{"active":["lk"],"focus":["lock"]}}},{"ph":"","fn":null,"line":null,"text":"持有者在放手前處理 \u003ccode>sk_backlog\u003c/code>。","exec":"concept","short":"backlog","simple":"鎖被佔用時，新資料先記在待辦清單。","P":{"map":{"active":["enq","take"],"focus":["bl"]}}},{"ph":"","fn":null,"line":null,"text":"想一想：process 正在複製資料時，新封包會被丟掉嗎？","exec":"concept","ask":"process 正在複製資料時，新到的 segment 會被丟掉嗎？","answer":"不會，只要 backlog 沒超過上限。它掛在 \u003ccode>sk_backlog\u003c/code>，由持有者處理。","short":"考考你 1","simple":"收包端不能等。","P":{"map":{"focus":["sirq","bl"]}}},{"ph":"","fn":null,"line":null,"text":"想一想：送端的資料什麼時候才能釋放？","exec":"concept","ask":"送出後，送端的資料什麼時候才能釋放？","answer":"收到涵蓋它的累積 ACK 之後。在那之前它在重傳樹裡。","link":{"href":"overview.html#1","label":"看完整路徑"},"short":"考考你 2","simple":"下一頁看整條路。","P":{"map":{"focus":["sq"]}}}],"meta":{"encoding":"utf8","branch":"HEAD","commit":"87b69755cfd3","sha":"87b69755cfd30f028f8f8822a7f1ea88036f7d88","dirty":[],"generated":"2026-12-25 22:12","variant":"Linux 7.4（87b69755cfd3），arm64，build B3","scale":"概念圖，不含真實數值","gist":"送端保留資料直到對方確認，收端用一把鎖分清誰能動連線。","model":null,"notes":[],"up":null,"files":[],"config":{"path":"/Users/robert/Desktop/linux-tutor/builds/b3/.config","hash":"11bfbc94145caa1a"},"count":{"run":0,"model":0,"narr":0,"concept":7}}};
 const S = D.steps, M = D.meta;
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -393,7 +393,7 @@ function showCode(fn, line) {
       last = n;
     }
     box.innerHTML = h; shownFn = fn;
-    $('codeTitle').textContent = `${F.name}  —  ${F.file}（灰色 = 這個設定下不會編譯）`;
+    $('codeTitle').textContent = `${F.name}  —  ${F.file}${/\.[chS]$/.test(F.file) ? '（灰色 = 這個設定下不會編譯）' : ''}`;
   }
   box.querySelectorAll('.act').forEach(e => e.classList.remove('act'));
   const el = box.querySelector(`[data-n="${line}"]`);
@@ -418,7 +418,15 @@ function renderGrid(p, d, pd, showHl) {
     if (row.z) h += `<td class="zone">${esc(row.z)}</td>`;
     h += '</tr>';
   });
-  $('p_' + p.id).innerHTML = h + '</table>';
+  const tab = $('p_' + p.id), box = tab.parentNode; // 會捲動的是外層 .pad
+  tab.innerHTML = h + '</table>';
+  // 窄螢幕：把這一步讀寫或改變的格子捲進畫面
+  const hot = [...tab.querySelectorAll('td.hw,td.hr,td.chg')];
+  if (box.scrollWidth > box.clientWidth && hot.length) {
+    const o = box.getBoundingClientRect().left - box.scrollLeft, W = box.clientWidth;
+    const a = Math.min(...hot.map(e => e.getBoundingClientRect().left)) - o, b = Math.max(...hot.map(e => e.getBoundingClientRect().right)) - o;
+    box.scrollLeft = b <= W - 8 ? 0 : b - a > W - 16 ? a - 8 : (a + b - W) / 2;
+  }
 }
 function renderKv(p, d, pd, showHl) {
   $('p_' + p.id).innerHTML = '<div class="kv">' + Object.entries(d || {}).map(([k, v]) => {
@@ -618,7 +626,8 @@ function renderDiagram(p, d, pd, showHl) {
         if (t) h += `<text class="st ${cls.split(' ')[0]}" x="${tx}" y="${ty + 4}">${esc(t)}</text>`;
         if (r.R - r.r0 > 26) h += `<text class="si" x="${ix}" y="${iy + 3}">${i}</text>`;
       }
-      // pointers outside the ring
+      if (foc.has(id)) h += `<circle class="rf" cx="${r.cx}" cy="${r.cy}" r="${r.R + 3}"/>`;
+      // pointers outside the ring（畫在重點外圈上面，字有底色描邊，才不會被外圈穿過）
       const at = {};
       for (const [nm, v] of Object.entries(rs.ptrs || {})) (at[v] = at[v] || []).push(nm);
       for (const [i, nms] of Object.entries(at)) {
@@ -626,7 +635,6 @@ function renderDiagram(p, d, pd, showHl) {
         const moved = prs && nms.some(nm => (prs.ptrs || {})[nm] !== +i);
         h += `<line class="tick" x1="${ax}" y1="${ay}" x2="${bx}" y2="${by}"/><text class="ptr${moved ? ' chg' : ''}" x="${px}" y="${py + 4}">${esc(nms.join(' '))}</text>`;
       }
-      if (foc.has(id)) h += `<circle class="rf" cx="${r.cx}" cy="${r.cy}" r="${r.R + 3}"/>`;
       h += `<text class="rl" x="${r.cx}" y="${r.cy + (rs.phase != null ? -2 : 4)}">${esc(e.label)}</text>`;
       if (rs.phase != null) {
         const chg = prs && prs.phase !== rs.phase;
@@ -691,14 +699,14 @@ function renderDiagram(p, d, pd, showHl) {
   }
 }
 function renderDiagramLegend(p) {
-  const G = geom(p), seen = [];
+  const G = geom(p), seen = [], own = p.layout.legend || {}; // layout.legend：這張地圖自己的圖例文字
   for (const l of G.links) { const g = KIND[l.kind].g; if (!seen.includes(g)) seen.push(g); }
   const kinds = Object.keys(BOXK).filter(k => (p.layout.boxes || []).some(b => b.kind === k));
-  $('lg_' + p.id).innerHTML = kinds.map(k => `<span><svg class="dg" width="${k === 'code' || k === 'struct' ? 26 : 16}" height="15" style="min-width:0">${icon(k, 1, 13)}</svg>${esc(BOXK[k].t)}</span>`).join('') +
+  $('lg_' + p.id).innerHTML = kinds.map(k => `<span><svg class="dg" width="${k === 'code' || k === 'struct' ? 26 : 16}" height="15" style="min-width:0">${icon(k, 1, 13)}</svg>${esc(own[k] || BOXK[k].t)}</span>`).join('') +
     (kinds.length ? '<span style="flex-basis:100%;height:0"></span>' : '') + seen.map(g => {
     const k = Object.values(KIND).find(x => x.g === g);
-    return `<span><svg class="dg" width="30" height="10" style="min-width:0"><line class="lk k-${g}" x1="2" y1="5" x2="28" y2="5" stroke-width="${k.w}"${k.d ? ` stroke-dasharray="${k.d}"` : ''}/></svg>${esc(GROUPN[g])}</span>`;
-  }).join('') + (seen.length ? '<span>箭頭 = 由誰發起</span>' : '');
+    return `<span><svg class="dg" width="30" height="10" style="min-width:0"><line class="lk k-${g}" x1="2" y1="5" x2="28" y2="5" stroke-width="${k.w}"${k.d ? ` stroke-dasharray="${k.d}"` : ''}/></svg>${esc(own[g] || GROUPN[g])}</span>`;
+  }).join('') + (seen.length ? `<span>${esc(own.arrow || '箭頭 = 由誰發起')}</span>` : '');
 }
 DP.filter(p => p.type === 'diagram').forEach(renderDiagramLegend);
 
@@ -758,7 +766,7 @@ function dsMemory(it, pit, foc, showHl) {
     const g = { r, y, h: hh }; y += hh; return g;
   });
   const ptrs = Object.entries(it.ptrs || {}), pp = (pit && pit.ptrs) || {};
-  const pw = ptrs.length ? Math.max(...ptrs.map(([n]) => tw(n, 13))) + 70 : 0;
+  const pw = ptrs.length ? Math.max(...ptrs.map(([n]) => tw(n, 13))) + 48 : 0;
   const w = aw + bw + pw, hgt = y + 2;
   const draw = (X, Y) => {
     let h = '';
@@ -783,7 +791,7 @@ function dsMemory(it, pit, foc, showHl) {
     // pointers into the layout: from a label on the right to the byte they hold
     ptrs.forEach(([nm, a], j) => {
       const moved = pit && showHl && pp[nm] !== a;
-      const lx = X + aw + bw + 52, row = a == null ? null : geo.find(g => !('gap' in g.r) && a >= (base ?? 0) + g.r.at && a < (base ?? 0) + g.r.at + (g.r.size || 1)) ||
+      const lx = X + aw + bw + 30, row = a == null ? null : geo.find(g => !('gap' in g.r) && a >= (base ?? 0) + g.r.at && a < (base ?? 0) + g.r.at + (g.r.size || 1)) ||
         geo.filter(g => !('gap' in g.r) && (base ?? 0) + g.r.at <= a).pop();
       const ly = row ? Y + row.y + Math.min(row.h - 5, 6 + ((a - (base ?? 0) - row.r.at) / (row.r.size || 1)) * row.h) : Y + 10 + j * 22;
       const vw = tw(nm, 13) + 12;

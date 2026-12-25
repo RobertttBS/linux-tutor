@@ -139,7 +139,7 @@ svg.dg text.st{font-size:13px;text-anchor:middle;fill:var(--ink)}
 svg.dg text.st.good{fill:var(--good-ink)} svg.dg text.st.moved{fill:var(--moved-ink);font-weight:700} svg.dg text.st.need{fill:var(--need-ink)}
 svg.dg text.st.ff{fill:var(--ff-ink)} svg.dg text.st.bad{fill:var(--bad-ink)} svg.dg text.st.pool{fill:var(--pool-ink)}
 svg.dg text.si{font-size:13px;text-anchor:middle;fill:var(--mute)}
-svg.dg text.ptr{font-size:13px;font-weight:700;text-anchor:middle;fill:var(--accent)}
+svg.dg text.ptr{font-size:13px;font-weight:700;text-anchor:middle;fill:var(--accent);paint-order:stroke;stroke:var(--panel);stroke-width:4px;stroke-linejoin:round}
 svg.dg text.ptr.chg{animation:pfl .9s}
 @keyframes pfl{0%{fill:var(--k-irq)}100%{}}
 svg.dg line.tick{stroke:var(--accent);stroke-width:1.5}
@@ -307,7 +307,7 @@ label.tg{font-size:13px;color:var(--mute);display:flex;align-items:center;gap:4p
   <label class="tg"><input type="checkbox" id="predict"> 預測模式</label>
 </footer>
 <script>
-const D = {"v":3,"kind":"intro","title":"fork 與 copy-on-write：角色","lanes":null,"panels":[{"id":"map","type":"diagram","title":"誰在哪裡","layout":{"boxes":[{"id":"p","label":"父行程（CPU0）","kind":"code","at":[0,0],"span":[2.3,0.95],"value":true},{"id":"c","label":"子行程（CPU1）","kind":"code","at":[2.4,0],"span":[2.3,0.95],"value":true},{"id":"t0","label":"CPU0 的 TLB","kind":"mem","at":[0,1.6],"span":[1.65,1],"fields":[{"id":"e","name":"這頁","off":""}]},{"id":"t1","label":"CPU1 的 TLB","kind":"mem","at":[3.05,1.6],"span":[1.65,1],"fields":[{"id":"e","name":"這頁","off":""}]},{"id":"k","label":"kernel fork / fault","kind":"code","at":[0,3.25],"span":[4.7,0.95],"value":true},{"id":"pt0","label":"父的 PTE","kind":"struct","at":[0,4.85],"span":[1.65,1.35],"fields":[{"id":"pfn","name":"pfn","off":""},{"id":"w","name":"可寫","off":""}]},{"id":"pt1","label":"子的 PTE","kind":"struct","at":[3.05,4.85],"span":[1.65,1.35],"fields":[{"id":"pfn","name":"pfn","off":""},{"id":"w","name":"可寫","off":""}]},{"id":"f1","label":"頁框 F1","kind":"struct","at":[0,6.8],"span":[2.3,2.1],"fields":[{"id":"map","name":"mapcount","off":""},{"id":"ref","name":"refcount","off":""},{"id":"ex","name":"exclusive","off":""},{"id":"data","name":"內容","off":""}]},{"id":"f2","label":"頁框 F2","kind":"struct","at":[2.4,6.8],"span":[2.3,2.1],"fields":[{"id":"map","name":"mapcount","off":""},{"id":"ref","name":"refcount","off":""},{"id":"ex","name":"exclusive","off":""},{"id":"data","name":"內容","off":""}]}],"links":[{"id":"pf","verb":"例外","from":"p","to":"k","kind":"call","label":"fork / fault","off":0.91},{"id":"cf","verb":"例外","from":"c","to":"k","kind":"call","label":"fault","off":0.09},{"id":"u0","verb":"查 TLB","from":"p","to":"t0","kind":"mem-r","label":"翻譯","off":0.3},{"id":"u1","verb":"查 TLB","from":"c","to":"t1","kind":"mem-r","label":"翻譯","off":0.7},{"id":"i0","from":"k","to":"t0","kind":"signal","label":"失效"},{"id":"i1","from":"k","to":"t1","kind":"signal","label":"失效"},{"id":"w0","from":"k","to":"pt0","kind":"mem-w","label":"改 PTE"},{"id":"w1","from":"k","to":"pt1","kind":"mem-w","label":"改 PTE"},{"id":"m1","from":"k","to":"f1","kind":"mem-w","label":"改計數","off":0.91},{"id":"m2","from":"k","to":"f2","kind":"mem-w","label":"寫新頁","off":0.09}]},"show":["p","c","t0","t1","k","pt0","pt1","f1","f2","pf","cf","u0","u1","i0","i1","w0","w1","m1","m2","t0.e","t1.e","pt0.pfn","pt0.w","pt1.pfn","pt1.w","f1.map","f1.ref","f1.ex","f1.data","f2.map","f2.ref","f2.ex","f2.data"]}],"fns":{},"steps":[{"ph":"","fn":null,"line":null,"text":"一條翻譯叫 \u003cb>PTE\u003c/b>（page table entry）：虛擬頁 → 實體頁框號，加上權限。","exec":"concept","short":"翻譯表","simple":"每個行程有自己的翻譯表。","P":{"map":{"values":{"p":"執行中","k":"—","c":"執行中","t0.e":"沒有","t1.e":"沒有","pt0.pfn":"F1","pt0.w":"否","pt1.pfn":"F1","pt1.w":"否","f1.map":"2","f1.ref":"2","f1.ex":"0","f1.data":"A","f2.map":"—","f2.ref":"—","f2.ex":"—","f2.data":"—"},"focus":["pt0","pt1"]}}},{"ph":"","fn":null,"line":null,"text":"這裡叫 F1。kernel 替每一格記帳：\u003cb>mapcount\u003c/b>（幾個 PTE 指著它）、\u003cb>refcount\u003c/b>（幾方還需要它活著）。","exec":"concept","short":"頁框","simple":"實體記憶體切成固定大小的格子。","P":{"map":{"values":{"p":"執行中","k":"—","c":"執行中","t0.e":"沒有","t1.e":"沒有","pt0.pfn":"F1","pt0.w":"否","pt1.pfn":"F1","pt1.w":"否","f1.map":"2","f1.ref":"2","f1.ex":"0","f1.data":"A","f2.map":"—","f2.ref":"—","f2.ex":"—","f2.data":"—"},"focus":["f1.map","f1.ref"]}}},{"ph":"","fn":null,"line":null,"text":"\u003ccode>PageAnonExclusive\u003c/code>。是 1 就能直接寫；\u003ccode>fork\u003c/code> 時清成 0。","exec":"concept","short":"獨佔旗標","simple":"另外有一個記號：這格是不是只屬於一方。","P":{"map":{"values":{"p":"執行中","k":"—","c":"執行中","t0.e":"沒有","t1.e":"沒有","pt0.pfn":"F1","pt0.w":"否","pt1.pfn":"F1","pt1.w":"否","f1.map":"2","f1.ref":"2","f1.ex":"0","f1.data":"A","f2.map":"—","f2.ref":"—","f2.ex":"—","f2.data":"—"},"focus":["f1.ex"]}}},{"ph":"","fn":null,"line":null,"text":"快取叫 \u003cb>TLB\u003c/b>。CPU 用的是快取內容，所以改 PTE 之後要叫它丟掉舊的。","exec":"concept","short":"TLB","simple":"硬體把用過的翻譯快取起來。","P":{"map":{"values":{"p":"執行中","k":"—","c":"執行中","t0.e":"F1 唯讀","t1.e":"F1 唯讀","pt0.pfn":"F1","pt0.w":"否","pt1.pfn":"F1","pt1.w":"否","f1.map":"2","f1.ref":"2","f1.ex":"0","f1.data":"A","f2.map":"—","f2.ref":"—","f2.ex":"—","f2.data":"—"},"active":["u0","u1"],"focus":["t0","t1"]}}},{"ph":"","fn":null,"line":null,"text":"這叫 \u003cb>page fault\u003c/b>。kernel 可以換一張頁、改權限，再讓同一條指令重跑。","exec":"concept","short":"fault","simple":"寫到唯讀的頁，硬體會叫 kernel 來處理。","P":{"map":{"values":{"p":"執行中","k":"—","c":"執行中","t0.e":"F1 唯讀","t1.e":"F1 唯讀","pt0.pfn":"F1","pt0.w":"否","pt1.pfn":"F1","pt1.w":"否","f1.map":"2","f1.ref":"2","f1.ex":"0","f1.data":"A","f2.map":"—","f2.ref":"—","f2.ex":"—","f2.data":"—"},"active":["cf"],"focus":["k"]}}},{"ph":"","fn":null,"line":null,"text":"看兩份 PTE 和兩個 TLB。","exec":"concept","ask":"子行程讀這一頁，會 fault 嗎？","answer":"不會。PTE 有效且可讀；唯讀只擋寫入。","short":"想一想 1","simple":"兩邊都唯讀時，讀取會不會出事？","P":{"map":{"values":{"p":"執行中","k":"—","c":"執行中","t0.e":"F1 唯讀","t1.e":"F1 唯讀","pt0.pfn":"F1","pt0.w":"否","pt1.pfn":"F1","pt1.w":"否","f1.map":"2","f1.ref":"2","f1.ex":"0","f1.data":"A","f2.map":"—","f2.ref":"—","f2.ex":"—","f2.data":"—"},"focus":["pt0.w","pt1.w"]}}},{"ph":"","fn":null,"line":null,"text":"看 PTE 和 TLB 之間有沒有直接的箭頭。","exec":"concept","ask":"kernel 把 PTE 改成唯讀，CPU 馬上照新的做嗎？","answer":"不保證。地圖上要靠 kernel 送「失效」那條線，TLB 才會丟掉舊翻譯。","link":{"href":"overview.html#1","label":"看整條路"},"short":"想一想 2","simple":"改了翻譯表，快取會自己更新嗎？","P":{"map":{"values":{"p":"執行中","k":"—","c":"執行中","t0.e":"F1 唯讀","t1.e":"F1 唯讀","pt0.pfn":"F1","pt0.w":"否","pt1.pfn":"F1","pt1.w":"否","f1.map":"2","f1.ref":"2","f1.ex":"0","f1.data":"A","f2.map":"—","f2.ref":"—","f2.ex":"—","f2.data":"—"},"active":["i0"],"focus":["t0.e"]}}}],"meta":{"encoding":"utf8","branch":"HEAD","commit":"87b69755cfd3","sha":"87b69755cfd30f028f8f8822a7f1ea88036f7d88","dirty":[],"generated":"2026-12-25 21:51","variant":"Linux 7.4（87b69755cfd3），arm64，build B1","scale":"一張頁；值是示意","gist":"兩個行程各有自己的翻譯表，表裡可以指向同一張實體頁。","model":null,"notes":[],"up":null,"files":[],"config":{"path":"/Users/robert/Desktop/linux-tutor/builds/b1/.config","hash":"fb5e04752e0cf64f"},"count":{"run":0,"model":0,"narr":0,"concept":7}}};
+const D = {"v":3,"kind":"intro","title":"fork 與 copy-on-write：角色","lanes":null,"panels":[{"id":"map","type":"diagram","title":"誰在哪裡","layout":{"boxes":[{"id":"p","label":"父行程（CPU0）","kind":"code","at":[0,0],"span":[2.3,0.95],"value":true},{"id":"c","label":"子行程（CPU1）","kind":"code","at":[2.4,0],"span":[2.3,0.95],"value":true},{"id":"t0","label":"CPU0 的 TLB","kind":"mem","at":[0,1.6],"span":[1.65,1],"fields":[{"id":"e","name":"這頁","off":""}]},{"id":"t1","label":"CPU1 的 TLB","kind":"mem","at":[3.05,1.6],"span":[1.65,1],"fields":[{"id":"e","name":"這頁","off":""}]},{"id":"k","label":"kernel fork / fault","kind":"code","at":[0,3.25],"span":[4.7,0.95],"value":true},{"id":"pt0","label":"父的 PTE","kind":"struct","at":[0,4.85],"span":[1.65,1.35],"fields":[{"id":"pfn","name":"pfn","off":""},{"id":"w","name":"可寫","off":""}]},{"id":"pt1","label":"子的 PTE","kind":"struct","at":[3.05,4.85],"span":[1.65,1.35],"fields":[{"id":"pfn","name":"pfn","off":""},{"id":"w","name":"可寫","off":""}]},{"id":"f1","label":"頁框 F1","kind":"struct","at":[0,6.8],"span":[2.3,2.1],"fields":[{"id":"map","name":"mapcount","off":""},{"id":"ref","name":"refcount","off":""},{"id":"ex","name":"exclusive","off":""},{"id":"data","name":"內容","off":""}]},{"id":"f2","label":"頁框 F2","kind":"struct","at":[2.4,6.8],"span":[2.3,2.1],"fields":[{"id":"map","name":"mapcount","off":""},{"id":"ref","name":"refcount","off":""},{"id":"ex","name":"exclusive","off":""},{"id":"data","name":"內容","off":""}]}],"links":[{"id":"pf","verb":"例外","from":"p","to":"k","kind":"call","label":"fork / fault","off":0.91},{"id":"cf","verb":"例外","from":"c","to":"k","kind":"call","label":"fault","off":0.09},{"id":"u0","verb":"查 TLB","from":"p","to":"t0","kind":"mem-r","label":"翻譯","off":0.3},{"id":"u1","verb":"查 TLB","from":"c","to":"t1","kind":"mem-r","label":"翻譯","off":0.7},{"id":"i0","from":"k","to":"t0","kind":"signal","label":"失效"},{"id":"i1","from":"k","to":"t1","kind":"signal","label":"失效"},{"id":"w0","from":"k","to":"pt0","kind":"mem-w","label":"改 PTE"},{"id":"w1","from":"k","to":"pt1","kind":"mem-w","label":"改 PTE"},{"id":"m1","from":"k","to":"f1","kind":"mem-w","label":"改計數","off":0.91},{"id":"m2","from":"k","to":"f2","kind":"mem-w","label":"寫新頁","off":0.09}]},"show":["p","c","t0","t1","k","pt0","pt1","f1","f2","pf","cf","u0","u1","i0","i1","w0","w1","m1","m2","t0.e","t1.e","pt0.pfn","pt0.w","pt1.pfn","pt1.w","f1.map","f1.ref","f1.ex","f1.data","f2.map","f2.ref","f2.ex","f2.data"]}],"fns":{},"steps":[{"ph":"","fn":null,"line":null,"text":"一條翻譯叫 \u003cb>PTE\u003c/b>（page table entry）：虛擬頁 → 實體頁框號，加上權限。","exec":"concept","short":"翻譯表","simple":"每個行程有自己的翻譯表。","P":{"map":{"values":{"p":"執行中","k":"—","c":"執行中","t0.e":"沒有","t1.e":"沒有","pt0.pfn":"F1","pt0.w":"否","pt1.pfn":"F1","pt1.w":"否","f1.map":"2","f1.ref":"2","f1.ex":"0","f1.data":"A","f2.map":"—","f2.ref":"—","f2.ex":"—","f2.data":"—"},"focus":["pt0","pt1"]}}},{"ph":"","fn":null,"line":null,"text":"這裡叫 F1。kernel 替每一格記帳：\u003cb>mapcount\u003c/b>（幾個 PTE 指著它）、\u003cb>refcount\u003c/b>（幾方還需要它活著）。","exec":"concept","short":"頁框","simple":"實體記憶體切成固定大小的格子。","P":{"map":{"values":{"p":"執行中","k":"—","c":"執行中","t0.e":"沒有","t1.e":"沒有","pt0.pfn":"F1","pt0.w":"否","pt1.pfn":"F1","pt1.w":"否","f1.map":"2","f1.ref":"2","f1.ex":"0","f1.data":"A","f2.map":"—","f2.ref":"—","f2.ex":"—","f2.data":"—"},"focus":["f1.map","f1.ref"]}}},{"ph":"","fn":null,"line":null,"text":"\u003ccode>PageAnonExclusive\u003c/code>。是 1 就能直接寫；\u003ccode>fork\u003c/code> 時清成 0。","exec":"concept","short":"獨佔旗標","simple":"另外有一個記號：這格是不是只屬於一方。","P":{"map":{"values":{"p":"執行中","k":"—","c":"執行中","t0.e":"沒有","t1.e":"沒有","pt0.pfn":"F1","pt0.w":"否","pt1.pfn":"F1","pt1.w":"否","f1.map":"2","f1.ref":"2","f1.ex":"0","f1.data":"A","f2.map":"—","f2.ref":"—","f2.ex":"—","f2.data":"—"},"focus":["f1.ex"]}}},{"ph":"","fn":null,"line":null,"text":"快取叫 \u003cb>TLB\u003c/b>。CPU 用的是快取內容，所以改 PTE 之後要叫它丟掉舊的。","exec":"concept","short":"TLB","simple":"硬體把用過的翻譯快取起來。","P":{"map":{"values":{"p":"執行中","k":"—","c":"執行中","t0.e":"F1 唯讀","t1.e":"F1 唯讀","pt0.pfn":"F1","pt0.w":"否","pt1.pfn":"F1","pt1.w":"否","f1.map":"2","f1.ref":"2","f1.ex":"0","f1.data":"A","f2.map":"—","f2.ref":"—","f2.ex":"—","f2.data":"—"},"active":["u0","u1"],"focus":["t0","t1"]}}},{"ph":"","fn":null,"line":null,"text":"這叫 \u003cb>page fault\u003c/b>。kernel 可以換一張頁、改權限，再讓同一條指令重跑。","exec":"concept","short":"fault","simple":"寫到唯讀的頁，硬體會叫 kernel 來處理。","P":{"map":{"values":{"p":"執行中","k":"—","c":"執行中","t0.e":"F1 唯讀","t1.e":"F1 唯讀","pt0.pfn":"F1","pt0.w":"否","pt1.pfn":"F1","pt1.w":"否","f1.map":"2","f1.ref":"2","f1.ex":"0","f1.data":"A","f2.map":"—","f2.ref":"—","f2.ex":"—","f2.data":"—"},"active":["cf"],"focus":["k"]}}},{"ph":"","fn":null,"line":null,"text":"看兩份 PTE 和兩個 TLB。","exec":"concept","ask":"子行程讀這一頁，會 fault 嗎？","answer":"不會。PTE 有效且可讀；唯讀只擋寫入。","short":"想一想 1","simple":"兩邊都唯讀時，讀取會不會出事？","P":{"map":{"values":{"p":"執行中","k":"—","c":"執行中","t0.e":"F1 唯讀","t1.e":"F1 唯讀","pt0.pfn":"F1","pt0.w":"否","pt1.pfn":"F1","pt1.w":"否","f1.map":"2","f1.ref":"2","f1.ex":"0","f1.data":"A","f2.map":"—","f2.ref":"—","f2.ex":"—","f2.data":"—"},"focus":["pt0.w","pt1.w"]}}},{"ph":"","fn":null,"line":null,"text":"看 PTE 和 TLB 之間有沒有直接的箭頭。","exec":"concept","ask":"kernel 把 PTE 改成唯讀，CPU 馬上照新的做嗎？","answer":"不保證。地圖上要靠 kernel 送「失效」那條線，TLB 才會丟掉舊翻譯。","link":{"href":"overview.html#1","label":"看整條路"},"short":"想一想 2","simple":"改了翻譯表，快取會自己更新嗎？","P":{"map":{"values":{"p":"執行中","k":"—","c":"執行中","t0.e":"F1 唯讀","t1.e":"F1 唯讀","pt0.pfn":"F1","pt0.w":"否","pt1.pfn":"F1","pt1.w":"否","f1.map":"2","f1.ref":"2","f1.ex":"0","f1.data":"A","f2.map":"—","f2.ref":"—","f2.ex":"—","f2.data":"—"},"active":["i0"],"focus":["t0.e"]}}}],"meta":{"encoding":"utf8","branch":"HEAD","commit":"87b69755cfd3","sha":"87b69755cfd30f028f8f8822a7f1ea88036f7d88","dirty":[],"generated":"2026-12-25 22:12","variant":"Linux 7.4（87b69755cfd3），arm64，build B1","scale":"一張頁；值是示意","gist":"兩個行程各有自己的翻譯表，表裡可以指向同一張實體頁。","model":null,"notes":[],"up":null,"files":[],"config":{"path":"/Users/robert/Desktop/linux-tutor/builds/b1/.config","hash":"fb5e04752e0cf64f"},"count":{"run":0,"model":0,"narr":0,"concept":7}}};
 const S = D.steps, M = D.meta;
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -393,7 +393,7 @@ function showCode(fn, line) {
       last = n;
     }
     box.innerHTML = h; shownFn = fn;
-    $('codeTitle').textContent = `${F.name}  —  ${F.file}（灰色 = 這個設定下不會編譯）`;
+    $('codeTitle').textContent = `${F.name}  —  ${F.file}${/\.[chS]$/.test(F.file) ? '（灰色 = 這個設定下不會編譯）' : ''}`;
   }
   box.querySelectorAll('.act').forEach(e => e.classList.remove('act'));
   const el = box.querySelector(`[data-n="${line}"]`);
@@ -418,7 +418,15 @@ function renderGrid(p, d, pd, showHl) {
     if (row.z) h += `<td class="zone">${esc(row.z)}</td>`;
     h += '</tr>';
   });
-  $('p_' + p.id).innerHTML = h + '</table>';
+  const tab = $('p_' + p.id), box = tab.parentNode; // 會捲動的是外層 .pad
+  tab.innerHTML = h + '</table>';
+  // 窄螢幕：把這一步讀寫或改變的格子捲進畫面
+  const hot = [...tab.querySelectorAll('td.hw,td.hr,td.chg')];
+  if (box.scrollWidth > box.clientWidth && hot.length) {
+    const o = box.getBoundingClientRect().left - box.scrollLeft, W = box.clientWidth;
+    const a = Math.min(...hot.map(e => e.getBoundingClientRect().left)) - o, b = Math.max(...hot.map(e => e.getBoundingClientRect().right)) - o;
+    box.scrollLeft = b <= W - 8 ? 0 : b - a > W - 16 ? a - 8 : (a + b - W) / 2;
+  }
 }
 function renderKv(p, d, pd, showHl) {
   $('p_' + p.id).innerHTML = '<div class="kv">' + Object.entries(d || {}).map(([k, v]) => {
@@ -618,7 +626,8 @@ function renderDiagram(p, d, pd, showHl) {
         if (t) h += `<text class="st ${cls.split(' ')[0]}" x="${tx}" y="${ty + 4}">${esc(t)}</text>`;
         if (r.R - r.r0 > 26) h += `<text class="si" x="${ix}" y="${iy + 3}">${i}</text>`;
       }
-      // pointers outside the ring
+      if (foc.has(id)) h += `<circle class="rf" cx="${r.cx}" cy="${r.cy}" r="${r.R + 3}"/>`;
+      // pointers outside the ring（畫在重點外圈上面，字有底色描邊，才不會被外圈穿過）
       const at = {};
       for (const [nm, v] of Object.entries(rs.ptrs || {})) (at[v] = at[v] || []).push(nm);
       for (const [i, nms] of Object.entries(at)) {
@@ -626,7 +635,6 @@ function renderDiagram(p, d, pd, showHl) {
         const moved = prs && nms.some(nm => (prs.ptrs || {})[nm] !== +i);
         h += `<line class="tick" x1="${ax}" y1="${ay}" x2="${bx}" y2="${by}"/><text class="ptr${moved ? ' chg' : ''}" x="${px}" y="${py + 4}">${esc(nms.join(' '))}</text>`;
       }
-      if (foc.has(id)) h += `<circle class="rf" cx="${r.cx}" cy="${r.cy}" r="${r.R + 3}"/>`;
       h += `<text class="rl" x="${r.cx}" y="${r.cy + (rs.phase != null ? -2 : 4)}">${esc(e.label)}</text>`;
       if (rs.phase != null) {
         const chg = prs && prs.phase !== rs.phase;
@@ -691,14 +699,14 @@ function renderDiagram(p, d, pd, showHl) {
   }
 }
 function renderDiagramLegend(p) {
-  const G = geom(p), seen = [];
+  const G = geom(p), seen = [], own = p.layout.legend || {}; // layout.legend：這張地圖自己的圖例文字
   for (const l of G.links) { const g = KIND[l.kind].g; if (!seen.includes(g)) seen.push(g); }
   const kinds = Object.keys(BOXK).filter(k => (p.layout.boxes || []).some(b => b.kind === k));
-  $('lg_' + p.id).innerHTML = kinds.map(k => `<span><svg class="dg" width="${k === 'code' || k === 'struct' ? 26 : 16}" height="15" style="min-width:0">${icon(k, 1, 13)}</svg>${esc(BOXK[k].t)}</span>`).join('') +
+  $('lg_' + p.id).innerHTML = kinds.map(k => `<span><svg class="dg" width="${k === 'code' || k === 'struct' ? 26 : 16}" height="15" style="min-width:0">${icon(k, 1, 13)}</svg>${esc(own[k] || BOXK[k].t)}</span>`).join('') +
     (kinds.length ? '<span style="flex-basis:100%;height:0"></span>' : '') + seen.map(g => {
     const k = Object.values(KIND).find(x => x.g === g);
-    return `<span><svg class="dg" width="30" height="10" style="min-width:0"><line class="lk k-${g}" x1="2" y1="5" x2="28" y2="5" stroke-width="${k.w}"${k.d ? ` stroke-dasharray="${k.d}"` : ''}/></svg>${esc(GROUPN[g])}</span>`;
-  }).join('') + (seen.length ? '<span>箭頭 = 由誰發起</span>' : '');
+    return `<span><svg class="dg" width="30" height="10" style="min-width:0"><line class="lk k-${g}" x1="2" y1="5" x2="28" y2="5" stroke-width="${k.w}"${k.d ? ` stroke-dasharray="${k.d}"` : ''}/></svg>${esc(own[g] || GROUPN[g])}</span>`;
+  }).join('') + (seen.length ? `<span>${esc(own.arrow || '箭頭 = 由誰發起')}</span>` : '');
 }
 DP.filter(p => p.type === 'diagram').forEach(renderDiagramLegend);
 
@@ -758,7 +766,7 @@ function dsMemory(it, pit, foc, showHl) {
     const g = { r, y, h: hh }; y += hh; return g;
   });
   const ptrs = Object.entries(it.ptrs || {}), pp = (pit && pit.ptrs) || {};
-  const pw = ptrs.length ? Math.max(...ptrs.map(([n]) => tw(n, 13))) + 70 : 0;
+  const pw = ptrs.length ? Math.max(...ptrs.map(([n]) => tw(n, 13))) + 48 : 0;
   const w = aw + bw + pw, hgt = y + 2;
   const draw = (X, Y) => {
     let h = '';
@@ -783,7 +791,7 @@ function dsMemory(it, pit, foc, showHl) {
     // pointers into the layout: from a label on the right to the byte they hold
     ptrs.forEach(([nm, a], j) => {
       const moved = pit && showHl && pp[nm] !== a;
-      const lx = X + aw + bw + 52, row = a == null ? null : geo.find(g => !('gap' in g.r) && a >= (base ?? 0) + g.r.at && a < (base ?? 0) + g.r.at + (g.r.size || 1)) ||
+      const lx = X + aw + bw + 30, row = a == null ? null : geo.find(g => !('gap' in g.r) && a >= (base ?? 0) + g.r.at && a < (base ?? 0) + g.r.at + (g.r.size || 1)) ||
         geo.filter(g => !('gap' in g.r) && (base ?? 0) + g.r.at <= a).pop();
       const ly = row ? Y + row.y + Math.min(row.h - 5, 6 + ((a - (base ?? 0) - row.r.at) / (row.r.size || 1)) * row.h) : Y + 10 + j * 22;
       const vw = tw(nm, 13) + 12;
@@ -973,6 +981,22 @@ function dsNodes(it, pit, foc, showHl, legendFlags) {
   return { w: W, h: Htot, draw };
 }
 
+// widest step of a ds panel: every step uses this width, so the picture does not rescale while stepping
+function dsPanelW(p) {
+  if (p.dsW) return p.dsW;
+  let W = 300;
+  for (const s of S) {
+    const d = s.P && s.P[p.id]; if (!d) continue;
+    let x = 0;
+    for (const it of d.items) {
+      const L = it.shape === 'array' ? dsArray(it, null, new Set(), false) : it.shape === 'memory' ? dsMemory(it, null, new Set(), false) : dsNodes(it, null, new Set(), false, {});
+      const w = Math.max(L.w, it.label ? tw(it.label, 13) : 0) + 16;
+      if (x > 0 && x + w > DSW) x = 0;
+      x += w + 26; W = Math.max(W, x - 26);
+    }
+  }
+  return p.dsW = Math.ceil(W);
+}
 function renderDs(p, d, pd, showHl) {
   const box = $('p_' + p.id);
   if (!d) { box.innerHTML = '<span class="legend">（這一步還沒用到）</span>'; $('lg_' + p.id).innerHTML = ''; return; }
@@ -984,11 +1008,11 @@ function renderDs(p, d, pd, showHl) {
     return { it, L };
   });
   // flow the items left to right, wrapping at the panel width
-  let x = 0, y = 0, rowH = 0, W = 600; const at = [];
+  let x = 0, y = 0, rowH = 0; const W = dsPanelW(p), at = [];
   for (const { it, L } of lays) {
     const lh = it.label ? 20 : 0, w = Math.max(L.w, it.label ? tw(it.label, 13) : 0) + 16;   // never let a title run into the next item
     if (x > 0 && x + w > DSW) { x = 0; y += rowH + 22; rowH = 0; }
-    at.push({ x: x + 8, y: y + lh + 8, lx: x + 8, ly: y + 14 }); x += w + 26; rowH = Math.max(rowH, L.h + lh + 16); W = Math.max(W, x);
+    at.push({ x: x + 8, y: y + lh + 8, lx: x + 8, ly: y + 14 }); x += w + 26; rowH = Math.max(rowH, L.h + lh + 16);
   }
   const H = y + rowH + 4;
   let h = `<svg class="dg" viewBox="0 0 ${W} ${H}" style="min-width:${Math.round(Math.max(Math.min(600, W), W * 0.85))}px;max-width:${Math.round(W * 1.2)}px" role="img"><defs>` +

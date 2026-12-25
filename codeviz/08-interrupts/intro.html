@@ -139,7 +139,7 @@ svg.dg text.st{font-size:13px;text-anchor:middle;fill:var(--ink)}
 svg.dg text.st.good{fill:var(--good-ink)} svg.dg text.st.moved{fill:var(--moved-ink);font-weight:700} svg.dg text.st.need{fill:var(--need-ink)}
 svg.dg text.st.ff{fill:var(--ff-ink)} svg.dg text.st.bad{fill:var(--bad-ink)} svg.dg text.st.pool{fill:var(--pool-ink)}
 svg.dg text.si{font-size:13px;text-anchor:middle;fill:var(--mute)}
-svg.dg text.ptr{font-size:13px;font-weight:700;text-anchor:middle;fill:var(--accent)}
+svg.dg text.ptr{font-size:13px;font-weight:700;text-anchor:middle;fill:var(--accent);paint-order:stroke;stroke:var(--panel);stroke-width:4px;stroke-linejoin:round}
 svg.dg text.ptr.chg{animation:pfl .9s}
 @keyframes pfl{0%{fill:var(--k-irq)}100%{}}
 svg.dg line.tick{stroke:var(--accent);stroke-width:1.5}
@@ -307,7 +307,7 @@ label.tg{font-size:13px;color:var(--mute);display:flex;align-items:center;gap:4p
   <label class="tg"><input type="checkbox" id="predict"> 預測模式</label>
 </footer>
 <script>
-const D = {"v":3,"kind":"intro","title":"中斷：先應一聲，慢慢再做","lanes":null,"panels":[{"id":"map","type":"diagram","title":"一條中斷線上的角色","layout":{"boxes":[{"id":"dev","label":"裝置","kind":"hw","at":[0,0],"span":[2.25,0.95],"value":true},{"id":"cpu","label":"CPU","kind":"hw","at":[2.45,0],"span":[2.25,0.95],"value":true},{"id":"gic","label":"GICv3（INTID 232）","kind":"regs","at":[0,1.85],"span":[3.9,1.97],"fields":[{"id":"pending","name":"pending","off":null},{"id":"active","name":"active","off":null},{"id":"enabled","name":"enabled","off":null}]},{"id":"flow","label":"handle_fasteoi_irq()","kind":"code","at":[1.1,4.72],"span":[3.6,0.95],"value":true},{"id":"desc","label":"irq_desc（virq 22）","kind":"struct","at":[1.1,6.57],"span":[2.8,2.4],"fields":[{"id":"INPROGRESS","name":"INPROGRESS","off":null},{"id":"masked","name":"masked","off":null},{"id":"threads_oneshot","name":"threads_oneshot","off":null},{"id":"RUNTHREAD","name":"RUNTHREAD","off":null}]},{"id":"thr","label":"irq/22-ch08 thread","kind":"code","at":[0,9.87],"span":[2.25,0.95],"value":true},{"id":"prim","label":"primary handler","kind":"code","at":[2.45,9.87],"span":[2.25,0.95],"value":true}],"links":[{"id":"line","from":"dev","to":"gic","kind":"signal","label":"拉訊號"},{"id":"irq","from":"gic","to":"cpu","kind":"irq","label":"IRQ"},{"id":"disp","from":"cpu","to":"flow","kind":"call","label":"讀 IAR 後分派","off":0.82},{"id":"call","from":"flow","to":"prim","kind":"call","label":"呼叫","off":0.82},{"id":"mmio","from":"flow","to":"gic","kind":"mmio-w","label":"mask／eoi"},{"id":"state","from":"flow","to":"desc","kind":"mem-w","label":"改狀態"},{"id":"wake","from":"desc","to":"thr","kind":"signal","label":"喚醒","off":0.2},{"id":"fin","from":"thr","to":"desc","kind":"mem-w","label":"finalize","off":0.8},{"id":"unmask","from":"thr","to":"gic","kind":"mmio-w","label":"unmask","off":0.22}]},"show":["dev","cpu","gic","flow","desc","thr","prim","line","irq","disp","call","mmio","state","wake","fin","unmask","gic.pending","gic.active","gic.enabled","desc.INPROGRESS","desc.masked","desc.threads_oneshot","desc.RUNTHREAD"]}],"fns":{},"steps":[{"ph":"","fn":null,"line":null,"text":"裝置不知道軟體的狀態，只是拉起訊號。","exec":"concept","short":"裝置","simple":"裝置做完事，用一條訊號線告訴系統。","P":{"map":{"focus":["dev"]}}},{"ph":"","fn":null,"line":null,"text":"GICv3 對每個中斷記 \u003ccode>pending\u003c/code>、\u003ccode>active\u003c/code>、\u003ccode>enabled\u003c/code>。","exec":"concept","short":"控制器","simple":"中斷控制器記住誰舉手，決定通知哪顆 CPU。","P":{"map":{"focus":["gic"]}}},{"ph":"","fn":null,"line":null,"text":"這段叫 hardirq：中斷關著、不能睡、借用被打斷 task 的身分。","exec":"concept","short":"借用","simple":"CPU 暫停手上的程式，跳去處理。","P":{"map":{"focus":["cpu"]}}},{"ph":"","fn":null,"line":null,"text":"\u003ccode>irq_desc\u003c/code> 上的 flow handler 是 \u003ccode>handle_fasteoi_irq()\u003c/code>。","exec":"concept","short":"分派","simple":"軟體用號碼找到這條線的處理流程。","P":{"map":{"focus":["flow","desc"]}}},{"ph":"","fn":null,"line":null,"text":"driver 的 primary handler 回 \u003ccode>IRQ_HANDLED\u003c/code> 或 \u003ccode>IRQ_WAKE_THREAD\u003c/code>。","exec":"concept","short":"快回應","simple":"第一段程式只做最急的確認。","P":{"map":{"focus":["prim"]}}},{"ph":"","fn":null,"line":null,"text":"irq thread 是 \u003ccode>SCHED_FIFO\u003c/code> 的 kernel thread。","exec":"concept","short":"慢工作","simple":"費時的部分交給一個可以睡覺的 thread。","P":{"map":{"focus":["thr"]}}},{"ph":"","fn":null,"line":null,"text":"想想第一段執行時系統的狀態。","exec":"concept","ask":"在 primary handler 裡讀一個很慢的感測器，會發生什麼事？","answer":"這顆 CPU 的中斷一直關著，其他事件都得等；如果讀取會睡，kernel 會出錯。","short":"考考你 1","simple":"為什麼不在第一段就做完？","P":{"map":{"focus":["cpu"]}}},{"ph":"","fn":null,"line":null,"text":"注意中斷線什麼時候被遮住、什麼時候解開。","exec":"concept","ask":"thread 做完之前，裝置再舉手會怎樣？","answer":"控制器記下 pending，但因為 enabled=0，不通知 CPU。","link":{"href":"overview.html","label":"下一頁：完整路徑"},"short":"考考你 2","simple":"下一頁看完整路徑。","P":{"map":{"focus":["gic.enabled"]}}}],"meta":{"encoding":"utf8","branch":"HEAD","commit":"87b69755cfd3","sha":"87b69755cfd30f028f8f8822a7f1ea88036f7d88","dirty":[],"generated":"2026-12-25 21:55","variant":"Linux 7.4（87b69755cfd3），arm64，build B1","scale":"概念圖","gist":"硬體舉手，kernel 馬上回應一小步，費時的部分排給別人。","model":null,"notes":[],"up":null,"files":[],"config":{"path":"/Users/robert/Desktop/linux-tutor/builds/b1/.config","hash":"fb5e04752e0cf64f"},"count":{"run":0,"model":0,"narr":0,"concept":8}}};
+const D = {"v":3,"kind":"intro","title":"中斷：先應一聲，慢慢再做","lanes":null,"panels":[{"id":"map","type":"diagram","title":"一條中斷線上的角色","layout":{"boxes":[{"id":"dev","label":"裝置","kind":"hw","at":[0,0],"span":[2.25,0.95],"value":true},{"id":"cpu","label":"CPU","kind":"hw","at":[2.45,0],"span":[2.25,0.95],"value":true},{"id":"gic","label":"GICv3（INTID 232）","kind":"regs","at":[0,1.85],"span":[3.9,1.97],"fields":[{"id":"pending","name":"pending","off":null},{"id":"active","name":"active","off":null},{"id":"enabled","name":"enabled","off":null}]},{"id":"flow","label":"handle_fasteoi_irq()","kind":"code","at":[1.1,4.72],"span":[3.6,0.95],"value":true},{"id":"desc","label":"irq_desc（virq 22）","kind":"struct","at":[1.1,6.57],"span":[2.8,2.4],"fields":[{"id":"INPROGRESS","name":"INPROGRESS","off":null},{"id":"masked","name":"masked","off":null},{"id":"threads_oneshot","name":"threads_oneshot","off":null},{"id":"RUNTHREAD","name":"RUNTHREAD","off":null}]},{"id":"thr","label":"irq/22-ch08 thread","kind":"code","at":[0,9.87],"span":[2.25,0.95],"value":true},{"id":"prim","label":"primary handler","kind":"code","at":[2.45,9.87],"span":[2.25,0.95],"value":true}],"links":[{"id":"line","from":"dev","to":"gic","kind":"signal","label":"拉訊號"},{"id":"irq","from":"gic","to":"cpu","kind":"irq","label":"IRQ"},{"id":"disp","from":"cpu","to":"flow","kind":"call","label":"讀 IAR 後分派","off":0.82},{"id":"call","from":"flow","to":"prim","kind":"call","label":"呼叫","off":0.82},{"id":"mmio","from":"flow","to":"gic","kind":"mmio-w","label":"mask／eoi"},{"id":"state","from":"flow","to":"desc","kind":"mem-w","label":"改狀態"},{"id":"wake","from":"desc","to":"thr","kind":"signal","label":"喚醒","off":0.2},{"id":"fin","from":"thr","to":"desc","kind":"mem-w","label":"finalize","off":0.8},{"id":"unmask","from":"thr","to":"gic","kind":"mmio-w","label":"unmask","off":0.22}]},"show":["dev","cpu","gic","flow","desc","thr","prim","line","irq","disp","call","mmio","state","wake","fin","unmask","gic.pending","gic.active","gic.enabled","desc.INPROGRESS","desc.masked","desc.threads_oneshot","desc.RUNTHREAD"]}],"fns":{},"steps":[{"ph":"","fn":null,"line":null,"text":"裝置不知道軟體的狀態，只是拉起訊號。","exec":"concept","short":"裝置","simple":"裝置做完事，用一條訊號線告訴系統。","P":{"map":{"focus":["dev"]}}},{"ph":"","fn":null,"line":null,"text":"GICv3 對每個中斷記 \u003ccode>pending\u003c/code>、\u003ccode>active\u003c/code>、\u003ccode>enabled\u003c/code>。","exec":"concept","short":"控制器","simple":"中斷控制器記住誰舉手，決定通知哪顆 CPU。","P":{"map":{"focus":["gic"]}}},{"ph":"","fn":null,"line":null,"text":"這段叫 hardirq：中斷關著、不能睡、借用被打斷 task 的身分。","exec":"concept","short":"借用","simple":"CPU 暫停手上的程式，跳去處理。","P":{"map":{"focus":["cpu"]}}},{"ph":"","fn":null,"line":null,"text":"\u003ccode>irq_desc\u003c/code> 上的 flow handler 是 \u003ccode>handle_fasteoi_irq()\u003c/code>。","exec":"concept","short":"分派","simple":"軟體用號碼找到這條線的處理流程。","P":{"map":{"focus":["flow","desc"]}}},{"ph":"","fn":null,"line":null,"text":"driver 的 primary handler 回 \u003ccode>IRQ_HANDLED\u003c/code> 或 \u003ccode>IRQ_WAKE_THREAD\u003c/code>。","exec":"concept","short":"快回應","simple":"第一段程式只做最急的確認。","P":{"map":{"focus":["prim"]}}},{"ph":"","fn":null,"line":null,"text":"irq thread 是 \u003ccode>SCHED_FIFO\u003c/code> 的 kernel thread。","exec":"concept","short":"慢工作","simple":"費時的部分交給一個可以睡覺的 thread。","P":{"map":{"focus":["thr"]}}},{"ph":"","fn":null,"line":null,"text":"想想第一段執行時系統的狀態。","exec":"concept","ask":"在 primary handler 裡讀一個很慢的感測器，會發生什麼事？","answer":"這顆 CPU 的中斷一直關著，其他事件都得等；如果讀取會睡，kernel 會出錯。","short":"考考你 1","simple":"為什麼不在第一段就做完？","P":{"map":{"focus":["cpu"]}}},{"ph":"","fn":null,"line":null,"text":"注意中斷線什麼時候被遮住、什麼時候解開。","exec":"concept","ask":"thread 做完之前，裝置再舉手會怎樣？","answer":"控制器記下 pending，但因為 enabled=0，不通知 CPU。","link":{"href":"overview.html","label":"下一頁：完整路徑"},"short":"考考你 2","simple":"下一頁看完整路徑。","P":{"map":{"focus":["gic.enabled"]}}}],"meta":{"encoding":"utf8","branch":"HEAD","commit":"87b69755cfd3","sha":"87b69755cfd30f028f8f8822a7f1ea88036f7d88","dirty":[],"generated":"2026-12-25 22:12","variant":"Linux 7.4（87b69755cfd3），arm64，build B1","scale":"概念圖","gist":"硬體舉手，kernel 馬上回應一小步，費時的部分排給別人。","model":null,"notes":[],"up":null,"files":[],"config":{"path":"/Users/robert/Desktop/linux-tutor/builds/b1/.config","hash":"fb5e04752e0cf64f"},"count":{"run":0,"model":0,"narr":0,"concept":8}}};
 const S = D.steps, M = D.meta;
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -393,7 +393,7 @@ function showCode(fn, line) {
       last = n;
     }
     box.innerHTML = h; shownFn = fn;
-    $('codeTitle').textContent = `${F.name}  —  ${F.file}（灰色 = 這個設定下不會編譯）`;
+    $('codeTitle').textContent = `${F.name}  —  ${F.file}${/\.[chS]$/.test(F.file) ? '（灰色 = 這個設定下不會編譯）' : ''}`;
   }
   box.querySelectorAll('.act').forEach(e => e.classList.remove('act'));
   const el = box.querySelector(`[data-n="${line}"]`);
@@ -418,7 +418,15 @@ function renderGrid(p, d, pd, showHl) {
     if (row.z) h += `<td class="zone">${esc(row.z)}</td>`;
     h += '</tr>';
   });
-  $('p_' + p.id).innerHTML = h + '</table>';
+  const tab = $('p_' + p.id), box = tab.parentNode; // 會捲動的是外層 .pad
+  tab.innerHTML = h + '</table>';
+  // 窄螢幕：把這一步讀寫或改變的格子捲進畫面
+  const hot = [...tab.querySelectorAll('td.hw,td.hr,td.chg')];
+  if (box.scrollWidth > box.clientWidth && hot.length) {
+    const o = box.getBoundingClientRect().left - box.scrollLeft, W = box.clientWidth;
+    const a = Math.min(...hot.map(e => e.getBoundingClientRect().left)) - o, b = Math.max(...hot.map(e => e.getBoundingClientRect().right)) - o;
+    box.scrollLeft = b <= W - 8 ? 0 : b - a > W - 16 ? a - 8 : (a + b - W) / 2;
+  }
 }
 function renderKv(p, d, pd, showHl) {
   $('p_' + p.id).innerHTML = '<div class="kv">' + Object.entries(d || {}).map(([k, v]) => {
@@ -618,7 +626,8 @@ function renderDiagram(p, d, pd, showHl) {
         if (t) h += `<text class="st ${cls.split(' ')[0]}" x="${tx}" y="${ty + 4}">${esc(t)}</text>`;
         if (r.R - r.r0 > 26) h += `<text class="si" x="${ix}" y="${iy + 3}">${i}</text>`;
       }
-      // pointers outside the ring
+      if (foc.has(id)) h += `<circle class="rf" cx="${r.cx}" cy="${r.cy}" r="${r.R + 3}"/>`;
+      // pointers outside the ring（畫在重點外圈上面，字有底色描邊，才不會被外圈穿過）
       const at = {};
       for (const [nm, v] of Object.entries(rs.ptrs || {})) (at[v] = at[v] || []).push(nm);
       for (const [i, nms] of Object.entries(at)) {
@@ -626,7 +635,6 @@ function renderDiagram(p, d, pd, showHl) {
         const moved = prs && nms.some(nm => (prs.ptrs || {})[nm] !== +i);
         h += `<line class="tick" x1="${ax}" y1="${ay}" x2="${bx}" y2="${by}"/><text class="ptr${moved ? ' chg' : ''}" x="${px}" y="${py + 4}">${esc(nms.join(' '))}</text>`;
       }
-      if (foc.has(id)) h += `<circle class="rf" cx="${r.cx}" cy="${r.cy}" r="${r.R + 3}"/>`;
       h += `<text class="rl" x="${r.cx}" y="${r.cy + (rs.phase != null ? -2 : 4)}">${esc(e.label)}</text>`;
       if (rs.phase != null) {
         const chg = prs && prs.phase !== rs.phase;
@@ -691,14 +699,14 @@ function renderDiagram(p, d, pd, showHl) {
   }
 }
 function renderDiagramLegend(p) {
-  const G = geom(p), seen = [];
+  const G = geom(p), seen = [], own = p.layout.legend || {}; // layout.legend：這張地圖自己的圖例文字
   for (const l of G.links) { const g = KIND[l.kind].g; if (!seen.includes(g)) seen.push(g); }
   const kinds = Object.keys(BOXK).filter(k => (p.layout.boxes || []).some(b => b.kind === k));
-  $('lg_' + p.id).innerHTML = kinds.map(k => `<span><svg class="dg" width="${k === 'code' || k === 'struct' ? 26 : 16}" height="15" style="min-width:0">${icon(k, 1, 13)}</svg>${esc(BOXK[k].t)}</span>`).join('') +
+  $('lg_' + p.id).innerHTML = kinds.map(k => `<span><svg class="dg" width="${k === 'code' || k === 'struct' ? 26 : 16}" height="15" style="min-width:0">${icon(k, 1, 13)}</svg>${esc(own[k] || BOXK[k].t)}</span>`).join('') +
     (kinds.length ? '<span style="flex-basis:100%;height:0"></span>' : '') + seen.map(g => {
     const k = Object.values(KIND).find(x => x.g === g);
-    return `<span><svg class="dg" width="30" height="10" style="min-width:0"><line class="lk k-${g}" x1="2" y1="5" x2="28" y2="5" stroke-width="${k.w}"${k.d ? ` stroke-dasharray="${k.d}"` : ''}/></svg>${esc(GROUPN[g])}</span>`;
-  }).join('') + (seen.length ? '<span>箭頭 = 由誰發起</span>' : '');
+    return `<span><svg class="dg" width="30" height="10" style="min-width:0"><line class="lk k-${g}" x1="2" y1="5" x2="28" y2="5" stroke-width="${k.w}"${k.d ? ` stroke-dasharray="${k.d}"` : ''}/></svg>${esc(own[g] || GROUPN[g])}</span>`;
+  }).join('') + (seen.length ? `<span>${esc(own.arrow || '箭頭 = 由誰發起')}</span>` : '');
 }
 DP.filter(p => p.type === 'diagram').forEach(renderDiagramLegend);
 
@@ -758,7 +766,7 @@ function dsMemory(it, pit, foc, showHl) {
     const g = { r, y, h: hh }; y += hh; return g;
   });
   const ptrs = Object.entries(it.ptrs || {}), pp = (pit && pit.ptrs) || {};
-  const pw = ptrs.length ? Math.max(...ptrs.map(([n]) => tw(n, 13))) + 70 : 0;
+  const pw = ptrs.length ? Math.max(...ptrs.map(([n]) => tw(n, 13))) + 48 : 0;
   const w = aw + bw + pw, hgt = y + 2;
   const draw = (X, Y) => {
     let h = '';
@@ -783,7 +791,7 @@ function dsMemory(it, pit, foc, showHl) {
     // pointers into the layout: from a label on the right to the byte they hold
     ptrs.forEach(([nm, a], j) => {
       const moved = pit && showHl && pp[nm] !== a;
-      const lx = X + aw + bw + 52, row = a == null ? null : geo.find(g => !('gap' in g.r) && a >= (base ?? 0) + g.r.at && a < (base ?? 0) + g.r.at + (g.r.size || 1)) ||
+      const lx = X + aw + bw + 30, row = a == null ? null : geo.find(g => !('gap' in g.r) && a >= (base ?? 0) + g.r.at && a < (base ?? 0) + g.r.at + (g.r.size || 1)) ||
         geo.filter(g => !('gap' in g.r) && (base ?? 0) + g.r.at <= a).pop();
       const ly = row ? Y + row.y + Math.min(row.h - 5, 6 + ((a - (base ?? 0) - row.r.at) / (row.r.size || 1)) * row.h) : Y + 10 + j * 22;
       const vw = tw(nm, 13) + 12;
