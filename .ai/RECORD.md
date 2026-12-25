@@ -208,6 +208,7 @@ Verification: 不適用。
   - Ch1–Ch15 補圖完成、通過兩種審查並 commit。Ch16 製作中；Ch17–Ch19 規劃中；Ch20–Ch26 未規劃（26 章都已寫完，Ch26 已交給補圖 session）。
   - 階段 4：Ch1–Ch15 兩種審查通過。
   - 階段 5：共用模板已修（變數箭頭、指標圓點、字太小、空白按鈕、手機自動捲到重點），`tools/shot.js audit` 新增「線穿過文字、字太小、重點在畫面外」三種檢查。Ch1–Ch21 已用新模板重建；Ch2 版面已逐頁看過。`layout.js` 還有線穿過文字的章：Ch6、Ch7、Ch8、Ch11、Ch13、Ch14，另有 Ch10 `detail`、Ch21 `verifier` 各一處。Ch22 以後由寫該章的 session 重建。
+  - 階段 5 進度（2026-12-25 下午）：Ch6、7、8、11、13、23 已逐頁看過並修版面；Ch14 檢查中。桌機寬度的 audit（新增「標籤超出方塊」）只剩 Ch10 `detail`、Ch21 `verifier` 各一處。手機寬度剩 Ch2 五步、Ch8 兩步。其餘章還沒逐頁看。
   - 跨章定案：sp/x0 交換的動畫只放 Ch4 第 4 回 `swap`；seqcount 重疊圖只放 Ch5 第 5 回 `ov`，Ch14 第 2 回、Ch16 第 2 回連過來。
   - 正文修正：Ch3 第 4 回 `complete()` 的時序（`complete()` 之前 `kernel_init` 不會先跑）已改，codeviz `gen-overview.js` 同步。Ch5 `ch01:49`、`ch03:72-73` 由製作者改，建置時確認。Ch4 第 6 回 `kernel_neon_begin()` 傳 `NULL` 的規則原本寫反，已改。
   - flow 圖左上空一格已在模板修正，Ch2 以後各章下次 `build.js` 時套用。

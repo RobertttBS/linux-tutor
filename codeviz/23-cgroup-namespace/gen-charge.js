@@ -45,7 +45,7 @@ function snap(active = [], focus = [], hl = {}) {
   return {
     map: { active, focus, values: { task: `A 已用 ${S.anonA} 頁`, try: L.batch === '—' ? '—' : `batch=${L.batch}`,
       stock: `${S.stock} 頁（別的 CPU：${S.other}）`, cg: `usage ${S.cg.usage} / max ${S.cg.max}`, top: `usage ${S.top.usage}`,
-      rc: `可回收的檔案頁 ${S.file}`, oom: `oom=${S.events.oom}`, victim: S.anonB ? `匿名頁 ${S.anonB}` : '（已結束）' } },
+      rc: `可回收的檔案頁 ${S.file}`, oom: `oom=${S.events.oom}`, victim: S.anonB ? `匿名頁 ${S.anonB}` : S.events.oom_kill ? '（已結束）' : '—' } },
     cnt: { cols: ['子 usage', '子 max', '父 usage', '本 CPU stock', '別 CPU stock', 'max 事件'],
       rows: [{ h: '值', c: [c(S.cg.usage, 'usage'), c(S.cg.max), c(S.top.usage, 'top'), c(S.stock, 'stock'), c(S.other, 'other'), c(S.events.max, 'ev')] }] },
     vars: Object.assign({}, L),
@@ -86,7 +86,7 @@ function tryCharge(tag, script) {
     if (margin >= 1) continue;
     if (L.drained === 'false') {
       const back = S.other; S.other = 0; S.cg.usage -= back; S.top.usage -= back; L.drained = 'true';
-      st('drain', tag + '：drain', '把各 CPU 預支沒用完的額度要回來。', `<code>drain_all_stock()</code> 拿回 ${back} 頁，<code>drained=true</code>，跳回 <code>retry</code>。`, { lane: 1, active: ['add'], focus: ['cg', 'stock'], hl: { usage: back ? 1 : 0, other: 1 } });
+      st('drain', tag + '：drain', '把各 CPU 預支沒用完的額度要回來。', `<code>drain_all_stock()</code> 拿回 ${back} 頁，<code>drained=true</code>，跳回 <code>retry</code>。`, { lane: 1, focus: ['cg', 'stock'], hl: { usage: back ? 1 : 0, other: 1 } });
       continue;
     }
     if (L.nr_reclaimed > 0) { st('some', tag + '：再試', '剛剛有收到東西，不扣次數再試一次。', '<code>nr_reclaimed</code> 不是 0，直接重試。'); continue; }
