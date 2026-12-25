@@ -204,13 +204,438 @@ svg g.go{cursor:pointer}
   .hero h1{font-size:26px} .ix-hero h1{font-size:28px}
   .pn{grid-template-columns:1fr}
 }
-@media (max-width:640px){ .tbl th{min-width:4.5em} figure.fig .body{overflow-x:auto} figure.fig svg{width:auto;min-width:680px} }
+figure.fig .fx-swipe{display:none;font-size:13px;color:var(--mute)}
+@media (max-width:640px){ figure.fig .fx-swipe{display:inline} figure.fig{padding-left:8px;padding-right:8px} .tbl th{min-width:4.5em} figure.fig .body{overflow-x:auto} figure.fig svg{width:auto;min-width:680px} }
 @media print{ .top,nav.toc{display:none} .wrap{display:block} body{background:#fff} }
 @media (prefers-reduced-motion: reduce){
   html{scroll-behavior:auto}
   svg [data-ref]{transition:none}
 }
 /* anim / tree / timeline：播放器樣式只在用到的頁面內嵌，外觀沿用本頁的 token */
+/* anim-figure player styles. Host vars (--panel --ink --mute --line --accent --active --chg) win when defined. */
+:root {
+  --af-bg: #f6f7f9;
+  --af-panel: #ffffff;
+  --af-ink: #1c2330;
+  --af-mute: #545e6e;
+  --af-line: #dfe3ea;
+  --af-accent: #174699;
+  --af-accent-stroke: #2f6fdd;
+  --af-active: #fff3bf;
+  --af-chg: #8f6000;
+  --af-plain-fill: #f8f9fb;
+  --af-plain-stroke: #9aa4b4;
+  --af-accent-fill: #edf3fe;
+  --af-ok-fill: #ebf7ef;
+  --af-ok-stroke: #257a44;
+  --af-ok-ink: #196134;
+  --af-warn-fill: #fff7df;
+  --af-warn-stroke: #a06a00;
+  --af-warn-ink: #7a5200;
+  --af-red-fill: #c23030;
+  --af-red-stroke: #8e1f1f;
+  --af-red-ink: #ffffff;
+  --af-red-text: #a32626;
+  --af-blk-fill: #2b3340;
+  --af-blk-stroke: #1c2330;
+  --af-blk-ink: #ffffff;
+  --af-mute-fill: #f1f3f6;
+  --af-mute-stroke: #7a8494;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --af-bg: #12151b;
+    --af-panel: #1b2029;
+    --af-ink: #e4e8ef;
+    --af-mute: #9aa7ba;
+    --af-line: #2c3441;
+    --af-accent: #a8c9ff;
+    --af-accent-stroke: #6ea3ff;
+    --af-active: #3d3510;
+    --af-chg: #e8b931;
+    --af-plain-fill: #232a35;
+    --af-plain-stroke: #586477;
+    --af-accent-fill: #1b2b4a;
+    --af-ok-fill: #173124;
+    --af-ok-stroke: #4ac97a;
+    --af-ok-ink: #8de0ad;
+    --af-warn-fill: #382c10;
+    --af-warn-stroke: #e0ac22;
+    --af-warn-ink: #f7d26a;
+    --af-red-fill: #b82d2d;
+    --af-red-stroke: #e57070;
+    --af-red-ink: #ffffff;
+    --af-red-text: #ff9d9d;
+    --af-blk-fill: #090c10;
+    --af-blk-stroke: #6e7b91;
+    --af-blk-ink: #f2f5fa;
+    --af-mute-fill: #1e242e;
+    --af-mute-stroke: #6c788b;
+  }
+}
+
+:root[data-theme="dark"] {
+  --af-bg: #12151b;
+  --af-panel: #1b2029;
+  --af-ink: #e4e8ef;
+  --af-mute: #9aa7ba;
+  --af-line: #2c3441;
+  --af-accent: #a8c9ff;
+  --af-accent-stroke: #6ea3ff;
+  --af-active: #3d3510;
+  --af-chg: #e8b931;
+  --af-plain-fill: #232a35;
+  --af-plain-stroke: #586477;
+  --af-accent-fill: #1b2b4a;
+  --af-ok-fill: #173124;
+  --af-ok-stroke: #4ac97a;
+  --af-ok-ink: #8de0ad;
+  --af-warn-fill: #382c10;
+  --af-warn-stroke: #e0ac22;
+  --af-warn-ink: #f7d26a;
+  --af-red-fill: #b82d2d;
+  --af-red-stroke: #e57070;
+  --af-red-ink: #ffffff;
+  --af-red-text: #ff9d9d;
+  --af-blk-fill: #090c10;
+  --af-blk-stroke: #6e7b91;
+  --af-blk-ink: #f2f5fa;
+  --af-mute-fill: #1e242e;
+  --af-mute-stroke: #6c788b;
+}
+
+.af-fig {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 16px;
+  background: var(--panel, var(--af-panel));
+  color: var(--ink, var(--af-ink));
+  border: 1px solid var(--line, var(--af-line));
+  border-radius: 10px;
+  font: 16px/1.6 system-ui, "PingFang TC", "Noto Sans TC", sans-serif;
+  overflow-x: hidden;
+}
+
+.af-fig:focus-visible {
+  outline: 2px solid var(--accent, var(--af-accent-stroke));
+  outline-offset: 2px;
+}
+
+.af-title {
+  margin: 0 0 10px;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.af-stage {
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.af-svg {
+  display: block;
+  margin: 0 auto;
+  width: 100%;
+  height: auto;
+  font-family: system-ui, "PingFang TC", "Noto Sans TC", sans-serif;
+}
+
+.af-legend {
+  margin: 8px 0 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--mute, var(--af-mute));
+}
+
+.af-code-wrap {
+  margin: 10px 0 0;
+  border: 1px solid var(--line, var(--af-line));
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.af-cite {
+  padding: 3px 10px;
+  font: 12px/1.4 ui-monospace, Menlo, Consolas, monospace;
+  color: var(--mute, var(--af-mute));
+  border-bottom: 1px solid var(--line, var(--af-line));
+  background: var(--af-plain-fill);
+}
+
+.af-code {
+  margin: 0;
+  padding: 4px 0;
+  font: 13px/1.65 ui-monospace, Menlo, Consolas, monospace;
+  overflow-x: auto;
+  max-width: 100%;
+}
+
+.af-line {
+  display: block;
+  width: max-content;
+  min-width: 100%;
+  box-sizing: border-box;
+  padding: 0 10px;
+  border-left: 3px solid transparent;
+  white-space: pre;
+}
+
+.af-line.af-on {
+  background: var(--active, var(--af-active));
+  border-left-color: var(--chg, var(--af-chg));
+  font-weight: 600;
+}
+
+.af-cap {
+  display: grid;
+  margin: 10px 0 8px;
+  line-height: 1.65;
+}
+
+.af-cap > span {
+  grid-area: 1 / 1;
+}
+
+.af-cap-sizer {
+  visibility: hidden;
+}
+
+.af-cap-live {
+  visibility: visible;
+}
+
+.af-ctrl {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.af-btn {
+  font: inherit;
+  font-size: 14px;
+  color: var(--ink, var(--af-ink));
+  background: transparent;
+  border: 1px solid var(--line, var(--af-line));
+  border-radius: 6px;
+  padding: 4px 14px;
+  cursor: pointer;
+}
+
+.af-btn:hover:not(:disabled) {
+  border-color: var(--mute, var(--af-mute));
+}
+
+.af-btn:focus-visible {
+  outline: 2px solid var(--accent, var(--af-accent-stroke));
+  outline-offset: 2px;
+}
+
+.af-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.af-count {
+  margin-left: 4px;
+  font-size: 14px;
+  color: var(--mute, var(--af-mute));
+  font-variant-numeric: tabular-nums;
+}
+
+/* SVG shapes and tones */
+.af-arr {
+  fill: var(--mute, var(--af-mute));
+}
+
+.af-arr-hot {
+  fill: var(--chg, var(--af-chg));
+}
+
+.af-edge line {
+  stroke: var(--mute, var(--af-mute));
+  stroke-width: 2;
+}
+
+.af-edge.af-dashed line {
+  stroke-dasharray: 6 4;
+}
+
+.af-edge.af-hot line {
+  stroke: var(--chg, var(--af-chg));
+  stroke-width: 4;
+}
+
+.af-edge-label {
+  font-size: 13px;
+  font-weight: 600;
+  fill: var(--ink, var(--af-ink));
+  paint-order: stroke fill;
+  stroke: var(--panel, var(--af-panel));
+  stroke-width: 5px;
+  stroke-linejoin: round;
+}
+
+.af-edge-label.af-hot {
+  font-weight: 700;
+}
+
+.af-body {
+  stroke-width: 2;
+}
+
+.af-label {
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.af-sub {
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.af-bar-label {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.af-free-text {
+  font-weight: 600;
+  fill: var(--ink, var(--af-ink));
+}
+.af-tone-accent .af-free-text { fill: var(--af-accent); }
+.af-tone-ok .af-free-text { fill: var(--af-ok-ink); }
+.af-tone-warn .af-free-text { fill: var(--af-warn-ink); }
+.af-tone-red .af-free-text { fill: var(--af-red-text); }
+.af-tone-mute .af-free-text { fill: var(--af-mute-ink, var(--mute)); }
+
+.af-hot-ring {
+  fill: none;
+  stroke: var(--chg, var(--af-chg));
+  stroke-width: 2;
+  stroke-dasharray: 4 3;
+}
+
+.af-text-hot {
+  fill: var(--active, var(--af-active));
+  stroke: var(--chg, var(--af-chg));
+  stroke-width: 2;
+}
+
+.af-item.af-hot .af-body {
+  stroke: var(--chg, var(--af-chg));
+  stroke-width: 3.5;
+}
+
+.af-shape-vline .af-body {
+  stroke: var(--mute, var(--af-mute));
+  stroke-width: 2;
+  stroke-dasharray: 5 4;
+}
+
+.af-shape-vline.af-hot .af-body {
+  stroke: var(--chg, var(--af-chg));
+  stroke-width: 4;
+  stroke-dasharray: none;
+}
+
+/* Tones */
+.af-tone-plain .af-body {
+  fill: var(--af-plain-fill);
+  stroke: var(--af-plain-stroke);
+}
+.af-tone-plain .af-label,
+.af-tone-plain .af-sub,
+.af-tone-plain .af-bar-label {
+  fill: var(--ink, var(--af-ink));
+}
+
+.af-tone-accent .af-body {
+  fill: var(--af-accent-fill);
+  stroke: var(--af-accent-stroke);
+}
+.af-tone-accent .af-label,
+.af-tone-accent .af-sub,
+.af-tone-accent .af-bar-label {
+  fill: var(--af-accent);
+}
+
+.af-tone-ok .af-body {
+  fill: var(--af-ok-fill);
+  stroke: var(--af-ok-stroke);
+}
+.af-tone-ok .af-label,
+.af-tone-ok .af-sub,
+.af-tone-ok .af-bar-label {
+  fill: var(--af-ok-ink);
+}
+
+.af-tone-warn .af-body {
+  fill: var(--af-warn-fill);
+  stroke: var(--af-warn-stroke);
+}
+.af-tone-warn .af-label,
+.af-tone-warn .af-sub,
+.af-tone-warn .af-bar-label {
+  fill: var(--af-warn-ink);
+}
+
+.af-tone-red .af-body {
+  fill: var(--af-red-fill);
+  stroke: var(--af-red-stroke);
+}
+.af-tone-red .af-label,
+.af-tone-red .af-sub,
+.af-tone-red .af-bar-label {
+  fill: var(--af-red-ink);
+}
+
+.af-tone-black .af-body {
+  fill: var(--af-blk-fill);
+  stroke: var(--af-blk-stroke);
+}
+.af-tone-black .af-label,
+.af-tone-black .af-sub,
+.af-tone-black .af-bar-label {
+  fill: var(--af-blk-ink);
+}
+
+.af-tone-mute .af-body {
+  fill: var(--af-mute-fill);
+  stroke: var(--af-mute-stroke);
+  stroke-dasharray: 5 4;
+}
+.af-tone-mute .af-label,
+.af-tone-mute .af-sub,
+.af-tone-mute .af-bar-label {
+  fill: var(--mute, var(--af-mute));
+}
+
+/* 手機：長程式碼行自動換行，重點不會被切掉 */
+@media (max-width: 520px) {
+  .af-code {
+    font-size: 12px;
+  }
+  .af-line {
+    width: auto;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    padding-left: 26px;
+    text-indent: -16px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .af-fig, .af-fig * {
+    transition: none !important;
+    animation: none !important;
+  }
+}
 
 figure.fig .af-fig{max-width:none;overflow:visible;padding:0;border:0;background:none;--mute:var(--ink2);--chg:var(--need-ink)}
 figure.fig .af-svg{width:100%;overflow:visible}
@@ -223,9 +648,731 @@ figure.fig .af-next{border-color:var(--accent);color:var(--accent)}
 <body>
 <div class="top"><a id="home" href="index.html">⌂</a><span id="crumb"></span><span class="sp"></span><button id="theme" type="button" title="切換深淺色">◐</button></div>
 <div class="wrap" id="wrap"></div>
-<script></script>
+<script>/* 從 ~/.claude/skills/anim-figure 複製後修改；本專案以這份為準。
+   差異：mount(host, spec, {ref, onDraw}) 讓圖上的元素能跟正文互相點亮；沒有 steps 的 spec 畫成靜態圖，不顯示按鈕；
+   最後一步的播放鈕寫「重播」。
+   anim-figure player: classic script defining global AnimFigure = { mount }.
+   Also loadable in Node via require() for { stateAt, frameAt }. */
+(function (root) {
+  'use strict';
+
+  var SVG_NS = 'http://www.w3.org/2000/svg';
+  var TRANSITION_MS = 700;
+  // The line stops at the arrowhead's base, so a thick line never covers the tip.
+  var HEAD = 11, HEAD_HOT = 17, TIP_GAP = 2;
+  var figSeq = 0;
+
+  var SHAPE_DEFAULTS = {
+    circle: { r: 26, tone: 'plain' },
+    box: { w: 120, h: 44, tone: 'plain' },
+    tri: { w: 64, h: 54, tone: 'plain' },
+    bar: { w: 1, h: 24, tone: 'plain' },
+    vline: { h: 40, tone: 'plain' },
+    text: { size: 16, anchor: 'middle', tone: 'plain' },
+  };
+
+  function isWide(cp) {
+    return (
+      (cp >= 0x1100 && cp <= 0x115f) ||
+      (cp >= 0x2e80 && cp <= 0x303e) ||
+      (cp >= 0x3040 && cp <= 0xa4cf) ||
+      (cp >= 0xac00 && cp <= 0xd7a3) ||
+      (cp >= 0xf900 && cp <= 0xfaff) ||
+      (cp >= 0xfe10 && cp <= 0xfe6f) ||
+      (cp >= 0xff00 && cp <= 0xff60) ||
+      (cp >= 0xffe0 && cp <= 0xffe6) ||
+      (cp >= 0x20000 && cp <= 0x2fffd) ||
+      (cp >= 0x30000 && cp <= 0x3fffd)
+    );
+  }
+
+  function estTextWidth(text, size) {
+    var w = 0;
+    var s = String(text || '');
+    for (var i = 0; i < s.length; ) {
+      var cp = s.codePointAt(i);
+      w += isWide(cp) ? size : size * 0.58;
+      i += cp > 0xffff ? 2 : 1;
+    }
+    return w;
+  }
+
+  function clamp(v, lo, hi) {
+    return v < lo ? lo : v > hi ? hi : v;
+  }
+
+  function mix(a, b, k) {
+    return a + (b - a) * k;
+  }
+
+  function holdMs(say) {
+    return Math.max(1800, 90 * String(say || '').length);
+  }
+
+  function itemBox(it) {
+    var x = it.x, y = it.y;
+    if (it.shape === 'circle') {
+      var r = it.r;
+      return { x1: x - r, y1: y - r, x2: x + r, y2: y + r, cx: x, cy: y };
+    }
+    if (it.shape === 'box' || it.shape === 'tri') {
+      var hw = it.w / 2, hh = it.h / 2;
+      return { x1: x - hw, y1: y - hh, x2: x + hw, y2: y + hh, cx: x, cy: y };
+    }
+    if (it.shape === 'bar') {
+      var bh = it.h / 2;
+      return { x1: x, y1: y - bh, x2: x + it.w, y2: y + bh, cx: x + it.w / 2, cy: y };
+    }
+    if (it.shape === 'vline') {
+      var vh = it.h / 2;
+      return { x1: x, y1: y - vh, x2: x, y2: y + vh, cx: x, cy: y };
+    }
+    // text
+    var sz = it.size || 16;
+    var tw = estTextWidth(it.label, sz);
+    var anchor = it.anchor || 'middle';
+    var x1 = anchor === 'start' ? x : anchor === 'end' ? x - tw : x - tw / 2;
+    return {
+      x1: x1,
+      y1: y - sz * 0.5,
+      x2: x1 + tw,
+      y2: y + sz * 0.5,
+      cx: x1 + tw / 2,
+      cy: y,
+    };
+  }
+
+  // Ray from (cx, cy) along unit vector (dx, dy) against triangle edges.
+  function triBorder(it, dx, dy) {
+    var cx = it.x, cy = it.y, hw = it.w / 2, hh = it.h / 2;
+    var pts = [
+      [cx, cy - hh],
+      [cx + hw, cy + hh],
+      [cx - hw, cy + hh],
+    ];
+    var best = Infinity;
+    for (var i = 0; i < 3; i++) {
+      var p1 = pts[i], p2 = pts[(i + 1) % 3];
+      var sx = p2[0] - p1[0], sy = p2[1] - p1[1];
+      var denom = dx * sy - dy * sx;
+      if (Math.abs(denom) < 1e-9) continue;
+      var qx = p1[0] - cx, qy = p1[1] - cy;
+      var t = (qx * sy - qy * sx) / denom;
+      var u = (qx * dy - qy * dx) / denom;
+      if (t > 0 && u >= -1e-6 && u <= 1 + 1e-6 && t < best) best = t;
+    }
+    return isFinite(best) ? [cx + dx * best, cy + dy * best] : [cx, cy];
+  }
+
+  function boxBorder(b, dx, dy, pad) {
+    var hw = Math.max(0, (b.x2 - b.x1) / 2) + (pad || 0);
+    var hh = Math.max(0, (b.y2 - b.y1) / 2) + (pad || 0);
+    var tx = Math.abs(dx) > 1e-9 ? hw / Math.abs(dx) : Infinity;
+    var ty = Math.abs(dy) > 1e-9 ? hh / Math.abs(dy) : Infinity;
+    var t = Math.min(tx, ty);
+    if (!isFinite(t)) return [b.cx, b.cy];
+    return [b.cx + dx * t, b.cy + dy * t];
+  }
+
+  function borderPoint(it, dx, dy) {
+    if (it.shape === 'circle') {
+      return [it.x + dx * it.r, it.y + dy * it.r];
+    }
+    if (it.shape === 'tri') {
+      return triBorder(it, dx, dy);
+    }
+    var pad = it.shape === 'text' ? 2 : 0;
+    return boxBorder(itemBox(it), dx, dy, pad);
+  }
+
+  function stateAt(spec, stepIndex) {
+    var steps = spec.steps || [];
+    var idx = clamp(Math.floor(stepIndex), 0, Math.max(0, steps.length - 1));
+    var items = {};
+    var id;
+    for (id in spec.items) {
+      if (!Object.prototype.hasOwnProperty.call(spec.items, id)) continue;
+      var raw = spec.items[id];
+      var def = SHAPE_DEFAULTS[raw.shape] || {};
+      var it = {};
+      var k;
+      for (k in def) it[k] = def[k];
+      for (k in raw) {
+        if (Object.prototype.hasOwnProperty.call(raw, k)) it[k] = raw[k];
+      }
+      items[id] = it;
+    }
+
+    var hidden = Object.create(null);
+    if (Array.isArray(spec.hidden)) {
+      for (var h = 0; h < spec.hidden.length; h++) hidden[spec.hidden[h]] = true;
+    }
+
+    for (var s = 0; s <= idx; s++) {
+      var st = steps[s] || {};
+      if (st.set) {
+        for (id in st.set) {
+          if (!Object.prototype.hasOwnProperty.call(st.set, id) || !items[id]) continue;
+          var patch = st.set[id];
+          for (var p in patch) {
+            if (Object.prototype.hasOwnProperty.call(patch, p)) items[id][p] = patch[p];
+          }
+        }
+      }
+      if (Array.isArray(st.show)) {
+        for (var si = 0; si < st.show.length; si++) delete hidden[st.show[si]];
+      }
+      if (Array.isArray(st.hide)) {
+        for (var hi = 0; hi < st.hide.length; hi++) hidden[st.hide[hi]] = true;
+      }
+    }
+
+    for (id in items) items[id].visible = !hidden[id];
+
+    var edges = {};
+    if (spec.edges) {
+      for (id in spec.edges) {
+        if (!Object.prototype.hasOwnProperty.call(spec.edges, id)) continue;
+        var e = spec.edges[id];
+        var fromIt = items[e.from];
+        var toIt = items[e.to];
+        edges[id] = {
+          from: e.from,
+          to: e.to,
+          label: e.label,
+          dashed: !!e.dashed,
+          visible: !hidden[id] && !!(fromIt && fromIt.visible) && !!(toIt && toIt.visible),
+        };
+      }
+    }
+
+    var curStep = steps[idx] || {};
+    var hot = Array.isArray(curStep.hot) ? curStep.hot.slice() : [];
+    return {
+      step: idx,
+      say: curStep.say || '',
+      line: typeof curStep.line === 'number' ? curStep.line : null,
+      hot: hot,
+      items: items,
+      edges: edges,
+    };
+  }
+
+  var NUM_FIELDS = { x: 1, y: 1, w: 1, h: 1, r: 1, size: 1 };
+
+  function frameAt(spec, t) {
+    var steps = spec.steps || [];
+    var last = Math.max(0, steps.length - 1);
+    var ct = clamp(t, 0, last);
+    var i = Math.floor(ct);
+    var j = Math.min(i + 1, last);
+    var q = ct - i;
+    var k = q * q * (3 - 2 * q); // smoothstep
+
+    var a = stateAt(spec, i);
+    var b = stateAt(spec, j);
+    var cur = k < 0.5 ? a : b;
+    var hotSet = Object.create(null);
+    for (var hi = 0; hi < cur.hot.length; hi++) hotSet[cur.hot[hi]] = true;
+
+    var items = {};
+    var id;
+    for (id in a.items) {
+      var ai = a.items[id], bi = b.items[id], ci = k < 0.5 ? ai : bi;
+      var out = {};
+      var key;
+      for (key in ci) {
+        if (key === 'visible') continue;
+        if (NUM_FIELDS[key] && typeof ai[key] === 'number' && typeof bi[key] === 'number') {
+          out[key] = mix(ai[key], bi[key], k);
+        } else {
+          out[key] = ci[key];
+        }
+      }
+      out.opacity = mix(ai.visible ? 1 : 0, bi.visible ? 1 : 0, k);
+      out.visible = out.opacity > 0;
+      out.hot = !!hotSet[id];
+      items[id] = out;
+    }
+
+    var edges = {};
+    for (id in a.edges) {
+      var ae = a.edges[id], be = b.edges[id];
+      var op = mix(ae.visible ? 1 : 0, be.visible ? 1 : 0, k);
+      edges[id] = {
+        from: ae.from,
+        to: ae.to,
+        label: ae.label,
+        dashed: ae.dashed,
+        opacity: op,
+        visible: op > 0,
+        hot: !!hotSet[id],
+      };
+    }
+
+    return {
+      t: ct,
+      k: k,
+      step: cur.step,
+      say: cur.say,
+      line: cur.line,
+      hot: cur.hot,
+      items: items,
+      edges: edges,
+    };
+  }
+
+  function svgEl(tag, attrs, text) {
+    var node = document.createElementNS(SVG_NS, tag);
+    if (attrs) {
+      for (var k in attrs) {
+        if (attrs[k] !== undefined && attrs[k] !== null) {
+          node.setAttribute(k, String(attrs[k]));
+        }
+      }
+    }
+    if (text !== undefined && text !== null) node.textContent = String(text);
+    return node;
+  }
+
+  function htmlEl(tag, cls, text) {
+    var node = document.createElement(tag);
+    if (cls) node.className = cls;
+    if (text !== undefined && text !== null) node.textContent = String(text);
+    return node;
+  }
+
+  // 箭頭兩端與標籤中心。標籤離線的距離看方向：水平線留半個字高，垂直線留半個字寬。
+  function edgeGeom(edge, items) {
+    if (!edge.visible) return null;
+    var fIt = items[edge.from], tIt = items[edge.to];
+    if (!fIt || !tIt) return null;
+    var fb = itemBox(fIt), tb = itemBox(tIt);
+    var vx = tb.cx - fb.cx, vy = tb.cy - fb.cy;
+    var dist = Math.hypot(vx, vy);
+    if (dist < 1e-3) return null;
+    var dx = vx / dist, dy = vy / dist;
+    var p1 = borderPoint(fIt, dx, dy);
+    var p2 = borderPoint(tIt, -dx, -dy);
+    var back = (edge.hot ? HEAD_HOT : HEAD) + TIP_GAP;
+    var ex = p2[0] - dx * back;
+    var ey = p2[1] - dy * back;
+    if ((ex - p1[0]) * dx + (ey - p1[1]) * dy < 2) {
+      ex = p2[0];
+      ey = p2[1];
+    }
+    var nx = -dy, ny = dx;
+    if (ny > 0.1 || (Math.abs(ny) <= 0.1 && nx < 0)) {
+      nx = -nx;
+      ny = -ny;
+    }
+    var off = Math.abs(ny) * 12 + Math.abs(nx) * (estTextWidth(edge.label, 13) / 2 + 6);
+    return { p1: p1, ex: ex, ey: ey, lx: (p1[0] + ex) / 2 + nx * off, ly: (p1[1] + ey) / 2 + ny * off };
+  }
+
+  function renderEdge(edge, items, uid) {
+    var m = edgeGeom(edge, items);
+    if (!m) return null;
+    var p1 = m.p1, ex = m.ex, ey = m.ey;
+    var g = svgEl('g', {
+      class: 'af-edge' + (edge.hot ? ' af-hot' : '') + (edge.dashed ? ' af-dashed' : ''),
+      opacity: edge.opacity < 1 ? edge.opacity.toFixed(3) : undefined,
+    });
+    var markerId = uid + (edge.hot ? '-arr-hot' : '-arr');
+    g.appendChild(svgEl('line', {
+      x1: p1[0].toFixed(2),
+      y1: p1[1].toFixed(2),
+      x2: ex.toFixed(2),
+      y2: ey.toFixed(2),
+      'marker-end': 'url(#' + markerId + ')',
+    }));
+    if (edge.label) {
+      g.appendChild(svgEl('text', {
+        class: 'af-edge-label' + (edge.hot ? ' af-hot' : ''),
+        x: m.lx.toFixed(2),
+        y: m.ly.toFixed(2),
+        'text-anchor': 'middle',
+        'dominant-baseline': 'central',
+      }, edge.label));
+    }
+    return g;
+  }
+
+  function triPoints(x, y, hw, hh) {
+    return (
+      x.toFixed(2) + ',' + (y - hh).toFixed(2) + ' ' +
+      (x + hw).toFixed(2) + ',' + (y + hh).toFixed(2) + ' ' +
+      (x - hw).toFixed(2) + ',' + (y + hh).toFixed(2)
+    );
+  }
+
+  function renderItem(it) {
+    if (!it.visible) return null;
+    var tone = it.tone || 'plain';
+    var cls = 'af-item af-shape-' + it.shape + ' af-tone-' + tone + (it.hot ? ' af-hot' : '');
+    var g = svgEl('g', {
+      class: cls,
+      opacity: it.opacity < 1 ? it.opacity.toFixed(3) : undefined,
+    });
+    var x = it.x, y = it.y;
+
+    if (it.shape === 'circle') {
+      var r = it.r;
+      if (it.hot) {
+        g.appendChild(svgEl('circle', { class: 'af-hot-ring', cx: x, cy: y, r: r + 5 }));
+      }
+      g.appendChild(svgEl('circle', { class: 'af-body', cx: x, cy: y, r: r }));
+      if (it.label) {
+        g.appendChild(svgEl('text', {
+          class: 'af-label', x: x, y: it.sub ? y - 7 : y,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.label));
+      }
+      if (it.sub) {
+        g.appendChild(svgEl('text', {
+          class: 'af-sub', x: x, y: y + 10,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.sub));
+      }
+    } else if (it.shape === 'box') {
+      var hw = it.w / 2, hh = it.h / 2;
+      if (it.hot) {
+        g.appendChild(svgEl('rect', {
+          class: 'af-hot-ring', x: x - hw - 4.5, y: y - hh - 4.5,
+          width: it.w + 9, height: it.h + 9, rx: 10,
+        }));
+      }
+      g.appendChild(svgEl('rect', {
+        class: 'af-body', x: x - hw, y: y - hh, width: it.w, height: it.h, rx: 7,
+      }));
+      if (it.label) {
+        g.appendChild(svgEl('text', {
+          class: 'af-label', x: x, y: it.sub ? y - 9 : y,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.label));
+      }
+      if (it.sub) {
+        g.appendChild(svgEl('text', {
+          class: 'af-sub', x: x, y: y + 11,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.sub));
+      }
+    } else if (it.shape === 'tri') {
+      var thw = it.w / 2, thh = it.h / 2;
+      if (it.hot) {
+        g.appendChild(svgEl('polygon', {
+          class: 'af-hot-ring',
+          points: triPoints(x, y, thw + 6, thh + 6),
+        }));
+      }
+      g.appendChild(svgEl('polygon', {
+        class: 'af-body', points: triPoints(x, y, thw, thh),
+      }));
+      if (it.label) {
+        g.appendChild(svgEl('text', {
+          class: 'af-label', x: x, y: y + it.h * 0.16,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.label));
+      }
+    } else if (it.shape === 'bar') {
+      var bh = it.h / 2;
+      if (it.hot) {
+        g.appendChild(svgEl('rect', {
+          class: 'af-hot-ring', x: x - 3.5, y: y - bh - 3.5,
+          width: it.w + 7, height: it.h + 7, rx: 7,
+        }));
+      }
+      g.appendChild(svgEl('rect', {
+        class: 'af-body', x: x, y: y - bh, width: it.w, height: it.h, rx: 4,
+      }));
+      if (it.label) {
+        g.appendChild(svgEl('text', {
+          class: 'af-bar-label', x: x + it.w / 2, y: y,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.label));
+      }
+    } else if (it.shape === 'vline') {
+      var vh = it.h / 2;
+      g.appendChild(svgEl('line', {
+        class: 'af-body', x1: x, y1: y - vh, x2: x, y2: y + vh,
+      }));
+      if (it.label) {
+        g.appendChild(svgEl('text', {
+          class: 'af-sub', x: x, y: y - vh - 10,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.label));
+      }
+    } else if (it.shape === 'text') {
+      var sz = it.size || 16;
+      if (it.hot) {
+        var b = itemBox(it);
+        g.appendChild(svgEl('rect', {
+          class: 'af-text-hot',
+          x: b.x1 - 6, y: b.y1 - 4,
+          width: (b.x2 - b.x1) + 12, height: (b.y2 - b.y1) + 8, rx: 5,
+        }));
+      }
+      g.appendChild(svgEl('text', {
+        class: 'af-free-text',
+        x: x, y: y,
+        'font-size': sz,
+        'text-anchor': it.anchor || 'middle',
+        'dominant-baseline': 'central',
+      }, it.label || ''));
+    }
+    return g;
+  }
+
+  function mount(host, spec, opt) {
+    opt = opt || {};
+    var isStatic = !spec.steps;
+    if (isStatic) spec = Object.assign({}, spec, { steps: [{ say: '', hot: spec.hot || [] }] });
+    var uid = 'af-' + (++figSeq);
+    var steps = spec.steps || [];
+    var last = Math.max(0, steps.length - 1);
+    var still = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    host.classList.add('af-fig');
+    if (!isStatic) host.setAttribute('tabindex', '0');
+    host.setAttribute('role', 'region');
+    host.setAttribute('aria-label', spec.title || spec.alt || '');
+    host.replaceChildren();
+
+    if (spec.title) {
+      host.appendChild(htmlEl('h2', 'af-title', spec.title));
+    }
+
+    var stage = htmlEl('div', 'af-stage');
+    var svg = svgEl('svg', {
+      class: 'af-svg',
+      viewBox: '-6 -6 ' + (spec.width + 12) + ' ' + (spec.height + 12),   // 留 6 給靠邊物件的強調外框
+      role: 'img',
+      'aria-label': spec.alt || '',
+    });
+    svg.style.minWidth = (spec.width * 0.8) + 'px';
+    svg.style.maxWidth = (spec.width * 1.4) + 'px';
+
+    var defs = svgEl('defs');
+    function makeMarker(id, cls, size) {
+      var m = svgEl('marker', {
+        id: id,
+        viewBox: '0 0 10 10',
+        refX: '0',
+        refY: '5',
+        markerWidth: size,
+        markerHeight: size,
+        markerUnits: 'userSpaceOnUse',
+        orient: 'auto',
+      });
+      m.appendChild(svgEl('path', { d: 'M0 1 L10 5 L0 9 Z', class: cls }));
+      return m;
+    }
+    defs.appendChild(makeMarker(uid + '-arr', 'af-arr', HEAD));
+    defs.appendChild(makeMarker(uid + '-arr-hot', 'af-arr-hot', HEAD_HOT));
+    svg.appendChild(defs);
+
+    var scene = svgEl('g', { class: 'af-scene' });
+    svg.appendChild(scene);
+    stage.appendChild(svg);
+    host.appendChild(stage);
+
+    if (spec.legend) {
+      host.appendChild(htmlEl('p', 'af-legend', spec.legend));
+    }
+
+    var lineEls = [];
+    if (spec.code && Array.isArray(spec.code.lines) && spec.code.lines.length) {
+      var codeWrap = htmlEl('div', 'af-code-wrap');
+      if (spec.code.cite) {
+        codeWrap.appendChild(htmlEl('div', 'af-cite', spec.code.cite));
+      }
+      var pre = htmlEl('pre', 'af-code');
+      for (var li = 0; li < spec.code.lines.length; li++) {
+        var ln = htmlEl('span', 'af-line', (spec.code.lines[li] || ' ').replace(/([^\t]*)\t/g, function (m, a) { return a + '        '.slice(a.length % 8); }));
+        lineEls.push(ln);
+        pre.appendChild(ln);
+      }
+      codeWrap.appendChild(pre);
+      host.appendChild(codeWrap);
+    }
+
+    // Reserve height for longest caption using stacked CSS grid cells.
+    var cap = htmlEl('div', 'af-cap');
+    for (var ci = 0; ci < steps.length; ci++) {
+      var sizer = htmlEl('span', 'af-cap-sizer', steps[ci].say || '');
+      sizer.setAttribute('aria-hidden', 'true');
+      cap.appendChild(sizer);
+    }
+    var capLive = htmlEl('span', 'af-cap-live', '');
+    capLive.setAttribute('aria-live', 'polite');
+    cap.appendChild(capLive);
+    if (!isStatic) host.appendChild(cap);
+
+    var ctrl = htmlEl('div', 'af-ctrl');
+    var prevBtn = htmlEl('button', 'af-btn af-prev', '上一步');
+    prevBtn.type = 'button';
+    var nextBtn = htmlEl('button', 'af-btn af-next', '下一步');
+    nextBtn.type = 'button';
+    var playBtn = htmlEl('button', 'af-btn af-play', '播放');
+    playBtn.type = 'button';
+    var countEl = htmlEl('span', 'af-count', '1 / ' + steps.length);
+    ctrl.appendChild(prevBtn);
+    ctrl.appendChild(nextBtn);
+    ctrl.appendChild(playBtn);
+    ctrl.appendChild(countEl);
+    if (!isStatic) host.appendChild(ctrl);
+
+    var at = 0;
+    var curT = 0;
+    var run = 0;
+    var rafId = 0;
+    var timer = 0;
+    var playing = false;
+
+    function draw(t) {
+      var fr = frameAt(spec, t);
+      curT = fr.t;
+      var nodes = [];
+      var id, node;
+      function addItem(k) {
+        var n = renderItem(fr.items[k]);
+        if (n) { if (opt.ref) n.setAttribute('data-ref', opt.ref + k); nodes.push(n); }
+      }
+      // 沒有 label 的 box 是外框：最先畫，箭頭才不會被它蓋住。其餘物件畫在箭頭上面，蓋住接點。
+      function isFrame(it) { return it.shape === 'box' && !it.label; }
+      for (id in fr.items) if (isFrame(fr.items[id])) addItem(id);
+      for (id in fr.edges) {
+        node = renderEdge(fr.edges[id], fr.items, uid);
+        if (node) { if (opt.ref) node.setAttribute('data-ref', opt.ref + id); nodes.push(node); }
+      }
+      for (id in fr.items) if (!isFrame(fr.items[id])) addItem(id);
+      scene.replaceChildren.apply(scene, nodes);
+
+      for (var m = 0; m < lineEls.length; m++) {
+        lineEls[m].classList.toggle('af-on', fr.line === m);
+      }
+      if (capLive.textContent !== fr.say) capLive.textContent = fr.say;
+      countEl.textContent = (fr.step + 1) + ' / ' + steps.length;
+      prevBtn.disabled = fr.step <= 0;
+      nextBtn.disabled = fr.step >= last;
+      if (!playing) playBtn.textContent = fr.step >= last ? '重播' : '播放';
+      if (opt.onDraw) opt.onDraw();
+    }
+
+    function cancelAnim() {
+      run++;
+      if (rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+    }
+
+    function stop() {
+      playing = false;
+      if (timer) {
+        clearTimeout(timer);
+        timer = 0;
+      }
+      playBtn.textContent = at >= last ? '重播' : '播放';
+    }
+
+    function go(to, onDone) {
+      var target = clamp(to, 0, last);
+      var from = curT;
+      cancelAnim();
+      var myRun = run;
+      at = target;
+      if (still || target < from || target === from) {
+        draw(target);
+        if (onDone) onDone();
+        return;
+      }
+      var t0 = performance.now();
+      function tick(now) {
+        if (myRun !== run) return;
+        var p = clamp((now - t0) / TRANSITION_MS, 0, 1);
+        draw(p < 1 ? mix(from, target, p) : target);
+        if (p < 1) {
+          rafId = requestAnimationFrame(tick);
+        } else {
+          rafId = 0;
+          if (onDone) onDone();
+        }
+      }
+      rafId = requestAnimationFrame(tick);
+    }
+
+    function scheduleNext() {
+      if (!playing) return;
+      if (at >= last) {
+        stop();
+        return;
+      }
+      timer = setTimeout(function () {
+        timer = 0;
+        if (!playing) return;
+        go(at + 1, scheduleNext);
+      }, holdMs(steps[at].say));
+    }
+
+    prevBtn.addEventListener('click', function () {
+      stop();
+      go(Math.max(0, at - 1));
+    });
+    nextBtn.addEventListener('click', function () {
+      stop();
+      go(Math.min(last, at + 1));
+    });
+    playBtn.addEventListener('click', function () {
+      if (playing) {
+        stop();
+        return;
+      }
+      playing = true;
+      playBtn.textContent = '暫停';
+      if (at >= last) {
+        go(0, scheduleNext);
+      } else {
+        go(at + 1, scheduleNext);
+      }
+    });
+    host.addEventListener('keydown', function (e) {
+      if (e.altKey || e.ctrlKey || e.metaKey) return;
+      if (!host.contains(document.activeElement)) return;
+      if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        stop();
+        go(Math.max(0, at - 1));
+      } else if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        stop();
+        go(Math.min(last, at + 1));
+      }
+    });
+
+    draw(0);
+
+    return {
+      seek: function (t) {
+        stop();
+        cancelAnim();
+        var ct = clamp(Number(t) || 0, 0, last);
+        at = Math.round(ct);
+        draw(ct);
+      },
+      steps: steps.length,
+    };
+  }
+
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = { stateAt: stateAt, frameAt: frameAt, estTextWidth: estTextWidth, itemBox: itemBox, edgeGeom: edgeGeom, mount: mount };
+  } else {
+    root.AnimFigure = { mount: mount };
+  }
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+</script>
 <script>
-const D = {"v":1,"kind":"chapter","nav":{"prev":{"title":"Ch4 process 與 thread","href":"../04-process/index.html"},"next":{"title":"Ch6 排程器","href":"../06-scheduler/index.html"},"viz":[{"title":"系統呼叫：誰做事，狀態放哪裡","href":"../../codeviz/05-syscall/intro.html"},{"title":"一次系統呼叫的全程","href":"../../codeviz/05-syscall/overview.html"},{"title":"一次 write()：從 svc 到 eret","href":"../../codeviz/05-syscall/write.html"}]},"lab":{"title":"一個壞指標、一個訊號、一個被擋掉的 syscall","html":"\u003cp>先猜三件事。(1) 把位址 \u003ccode>0x10\u003c/code> 當緩衝區寫進 \u003ccode>/dev/null\u003c/code> 和 pipe，回傳值一樣嗎？(2) \u003ccode>read()\u003c/code> 等資料時收到訊號，加不加 \u003ccode>SA_RESTART\u003c/code> 差在哪？(3) 用 seccomp 擋掉 \u003ccode>clock_gettime\u003c/code> 之後，哪些 \u003ccode>clock_gettime()\u003c/code> 呼叫還會成功？\u003c/p>\u003cpre>apps/ch05-lab/lab.sh\u003c/pre>\u003cp>它在 VM 裡靜態編譯 \u003ccode>ptr.c\u003c/code>、\u003ccode>sig.c\u003c/code>、\u003ccode>vdso.c\u003c/code>，用 \u003ccode>B1\u003c/code> 開機執行後關機。\u003c/p>\u003cp>改一個地方再跑：把 \u003ccode>ptr.c\u003c/code> 第一個 \u003ccode>try\u003c/code> 的 \u003ccode>null\u003c/code> 改成 \u003ccode>p[1]\u003c/code>；或把 \u003ccode>vdso.c\u003c/code> filter 裡的 \u003ccode>SYS_clock_gettime\u003c/code> 改成 \u003ccode>SYS_getpid\u003c/code>。\u003c/p>","answer":"\u003cpre>ptr /dev/null, addr 0x10               -&gt; 100\nptr pipe, addr 0x10                    -&gt; -1 Bad address\nptr pipe, kernel addr                  -&gt; -1 Bad address\nptr /dev/null, kernel addr             -&gt; -1 Bad address\nptr pipe, 10 bytes before a hole       -&gt; -1 Bad address\nptr pipe, good buffer                  -&gt; 100\nsig 無旗標  handler 跑了 1 次，read -&gt; -1 Interrupted system call\nsig SA_RESTART handler 跑了 1 次，read -&gt; 1\nvdso syscall(SYS_clock_gettime, MONOTONIC)        -&gt; Operation not permitted\nvdso clock_gettime(MONOTONIC)                     -&gt; ok\nvdso clock_gettime(MONOTONIC_COARSE)              -&gt; ok\nvdso clock_gettime(PROCESS_CPUTIME_ID)            -&gt; Operation not permitted\u003c/pre>\u003cp>\u003ccode>/dev/null\u003c/code> 的 write 根本不讀緩衝區，所以 \u003ccode>0x10\u003c/code> 也「成功」；但核心位址在更前面的範圍檢查就被拒絕（第 3 回）。\u003ccode>SA_RESTART\u003c/code> 讓 kernel 把 pc 倒回 \u003ccode>svc\u003c/code> 重做一次（第 4 回）。\u003ccode>MONOTONIC\u003c/code> 在 user space 算完，seccomp 看不到；\u003ccode>PROCESS_CPUTIME_ID\u003c/code> vDSO 處理不了，退回真正的 syscall，就被擋住（第 5 回）。\u003c/p>\u003cp>改一個地方的結果：\u003ccode>ptr.c\u003c/code> 第一行寫進 pipe 後變成 \u003ccode>-1 Bad address\u003c/code>，因為 pipe 真的去讀緩衝區。\u003ccode>vdso.c\u003c/code> 改擋 \u003ccode>getpid\u003c/code> 後，四行 \u003ccode>clock_gettime\u003c/code> 都是 \u003ccode>ok\u003c/code>。\u003c/p>"},"series":{"title":"Ch5 system call 與 exception entry","subtitle":"一次 write() 從 svc 進 kernel，到 eret 回去","count":5},"n":5,"title":"不進 kernel 就拿到時間","predict":{"q":"kernel 把時間基準放在一頁記憶體，映射給所有 process 讀。kernel 更新到一半時 user 剛好在讀，怎麼辦？user 不能拿 kernel 的鎖。","a":"用序號。寫之前把序號變成奇數，寫完變成偶數。讀的一方前後各讀一次序號，是奇數或兩次不同就重讀。寫的一方永遠不用等。"},"goal":"讓 clock_gettime() 在 user space 讀到一致的時間，不付進出 kernel 的成本。","done":"即使 clock_gettime 這個 syscall 被 seccomp 擋掉，libc 的 clock_gettime(CLOCK_MONOTONIC) 仍然成功。","question":null,"recall":"上回看完一趟完整的進出：\u003ccode>svc\u003c/code>、存現場、查表、做事、清待辦、\u003ccode>eret\u003c/code>。這一回看一種完全繞過這條路的「系統呼叫」。","next":null,"verify":"\u003cp>\u003ccode>apps/ch05-lab/lab.sh\u003c/code> 的 \u003ccode>vdso\u003c/code> 程式：\u003c/p>\u003cpre>vdso syscall(SYS_clock_gettime, MONOTONIC)        -&gt; Operation not permitted\nvdso clock_gettime(MONOTONIC)                     -&gt; ok\nvdso clock_gettime(MONOTONIC_COARSE)              -&gt; ok\nvdso clock_gettime(PROCESS_CPUTIME_ID)            -&gt; Operation not permitted\u003c/pre>\u003cp>\u003ccode>verify/run.sh ch05-vdso-b1\u003c/code>：\u003c/p>\u003cpre>ch05 before: seq even=1 clock_mode=1 mult=134217728 shift=23\nch05 sizeof(struct vdso_clock)=224 CNTFRQ=62500000 Hz, ns per cycle=16\nch05 after: seq - before = 2, cycle_last advanced 1\u003c/pre>\u003cp>對照總目標：syscall 被擋住，libc 的呼叫照樣成功，所以它確實沒進 kernel。\u003c/p>","verifyFig":null,"sections":[{"title":"把 kernel 的程式放進 user 的位址空間","goal":"每個 process 一啟動，位址空間裡就有一段 kernel 提供的程式碼和一塊唯讀資料。","problem":"讀時間很頻繁：log、timeout、效能量測都在做。每次付一趟進出 kernel 的成本不划算。但時間的基準由 kernel 維護，user 不能自己生出來。需要一個「kernel 寫、user 讀」的通道。","lead":null,"blocks":[{"type":"p","html":"kernel 在 \u003ccode>exec\u003c/code> 載入程式時，多映射兩段東西。一段叫 \u003cb>vDSO\u003c/b>（virtual dynamic shared object）：一個真正的 ELF 共享函式庫，內容跟著 kernel 映像走。另一段是它要讀的資料頁，\u003ccode>/proc/self/maps\u003c/code> 裡叫 \u003ccode>[vvar]\u003c/code>。"},{"type":"code","file":"arch/arm64/kernel/vdso.c","abs":"/Volumes/LinuxSrc/linux/arch/arm64/kernel/vdso.c","title":"__setup_additional_pages()（節錄）","start":98,"end":141,"lines":[{"n":109,"t":"    vdso_text_len = vdso_info[abi].vdso_pages \u003c\u003c PAGE_SHIFT;","off":false},{"n":110,"t":"    /* Be sure to map the data page */","off":false},{"n":111,"t":"    vdso_mapping_len = vdso_text_len + VDSO_NR_PAGES * PAGE_SIZE;","off":false},{"n":112,"t":"","off":false},{"n":113,"t":"    vdso_base = get_unmapped_area(NULL, 0, vdso_mapping_len, 0, 0);","off":false},{"gap":4},{"n":118,"t":"","off":false},{"n":119,"t":"    ret = vdso_install_vvar_mapping(mm, vdso_base);","off":false,"k":"data","refs":["m-data"],"state":null},{"n":120,"t":"    if (IS_ERR(ret))","off":false},{"n":121,"t":"        goto up_fail;","off":false},{"n":122,"t":"","off":false},{"n":123,"t":"    if (system_supports_bti_kernel())","off":false},{"n":124,"t":"        gp_flags = VM_ARM64_BTI;","off":false},{"n":125,"t":"","off":false},{"n":126,"t":"    vdso_base += VDSO_NR_PAGES * PAGE_SIZE;","off":false},{"n":127,"t":"    mm->context.vdso = (void *)vdso_base;","off":false,"k":"ctx","refs":[],"state":null},{"n":128,"t":"    ret = _install_special_mapping(mm, vdso_base, vdso_text_len,","off":false},{"n":129,"t":"                       VM_READ|VM_EXEC|gp_flags|","off":false,"k":"text","refs":["m-text"],"state":null},{"n":130,"t":"                       VM_MAYREAD|VM_MAYWRITE|VM_MAYEXEC|","off":false},{"n":131,"t":"                       VM_SEALED_SYSMAP,","off":false},{"n":132,"t":"                       vdso_info[abi].cm);","off":false}],"focus":{"data":119,"ctx":127,"text":129},"note":null},{"type":"fig","fig":{"type":"memory","id":"map","title":"一個 process 裡的兩段映射","regions":[{"id":"m-data","label":"[vvar]","sub":"r--  16 KiB","w":4,"cls":"meta"},{"id":"m-text","label":"[vdso]","sub":"r-x  8 KiB","w":2,"cls":"data"}],"caption":"大小是 B1 上 /proc/self/maps 量到的。位址每次隨機。"}},{"type":"p","html":"程式怎麼找到它？\u003ccode>exec\u003c/code> 時 kernel 在 auxiliary vector 放一項 \u003ccode>AT_SYSINFO_EHDR\u003c/code>，值就是 \u003ccode>mm-&gt;context.vdso\u003c/code>。C library 解析那份 ELF，找到 \u003ccode>__kernel_clock_gettime\u003c/code>。所有 process 映射的是\u003cb>同一批實體頁\u003c/b>。"},{"type":"aside","kind":"deep","html":"\u003cp>vDSO 匯出的符號和版本是穩定的 user ABI。同一份 vDSO 裡還有 \u003ccode>__kernel_rt_sigreturn\u003c/code>：上一回訊號 handler 返回時，就是回到這裡再發系統呼叫。\u003c/p>","limit":null,"title":null},{"type":"conclude","html":"\u003cb>手法：把 kernel 的程式以函式庫形式借給 user\u003c/b>，介面是函式呼叫，實作仍由 kernel 版本決定。","proof":"\u003ccode>/proc/self/maps\u003c/code> 有 \u003ccode>r--p … [vvar]\u003c/code>（16 KiB）和 \u003ccode>r-xp … [vdso]\u003c/code>（8 KiB）。","cite":[{"file":"Documentation/ABI/stable/vdso","abs":"/Volumes/LinuxSrc/linux/Documentation/ABI/stable/vdso","has":"maps an ELF DSO into that program's address space.","line":8,"approx":null}]}]},{"title":"讓寫的人更新時不必等任何讀的人","goal":"kernel 能隨時更新時間基準，讀的一方能發現自己讀到一半被改了。","problem":"時間基準是好幾個欄位：秒、奈秒、換算係數、上次的計數值。讀到新舊混合會算出錯的時間。user 不能拿 kernel 的 lock；就算能，一個被換下 CPU 的 user process 拿著 lock，timer 中斷就卡住了。","lead":null,"blocks":[{"type":"p","html":"資料頁的主角是這個結構。第一個欄位就是解法："},{"type":"code","file":"include/vdso/datapage.h","abs":"/Volumes/LinuxSrc/linux/include/vdso/datapage.h","title":"struct vdso_clock","start":92,"end":108,"lines":[{"n":92,"t":"struct vdso_clock {","off":false},{"n":93,"t":"    u32            seq;","off":false,"k":"seq","refs":["s-seq"],"state":null},{"n":94,"t":"","off":false},{"n":95,"t":"    s32            clock_mode;","off":false},{"n":96,"t":"    u64            cycle_last;","off":false,"k":"last","refs":["s-base"],"state":null},{"n":97,"t":"#ifdef CONFIG_GENERIC_VDSO_OVERFLOW_PROTECT","off":false},{"n":98,"t":"    u64            max_cycles;","off":true},{"n":99,"t":"#endif","off":false},{"n":100,"t":"    u64            mask;","off":false},{"n":101,"t":"    u32            mult;","off":false,"k":"mult","refs":["s-mult"],"state":null},{"n":102,"t":"    u32            shift;","off":false},{"n":103,"t":"","off":false},{"n":104,"t":"    union {","off":false},{"n":105,"t":"        struct vdso_timestamp    basetime[VDSO_BASES];","off":false,"k":"base","refs":["s-base"],"state":null},{"n":106,"t":"        struct timens_offset    offset[VDSO_BASES];","off":false},{"n":107,"t":"    };","off":false},{"n":108,"t":"};","off":false}],"focus":{"seq":93,"last":96,"mult":101,"base":105},"note":null},{"type":"p","html":"寫的一方（timekeeping 更新時呼叫 \u003ccode>update_vsyscall()\u003c/code>）把序號加成\u003cb>奇數\u003c/b>、改資料、再加成\u003cb>偶數\u003c/b>，中間用寫入 barrier 固定順序："},{"type":"code","file":"include/vdso/helpers.h","abs":"/Volumes/LinuxSrc/linux/include/vdso/helpers.h","title":"static __always_inline void vdso_write_begin(struct vdso_time_data *vd)","start":94,"end":102,"lines":[{"n":94,"t":"static __always_inline void vdso_write_begin(struct vdso_time_data *vd)","off":false},{"n":95,"t":"{","off":false},{"n":96,"t":"    struct vdso_clock *vc = vd->clock_data;","off":false},{"n":97,"t":"","off":false},{"n":98,"t":"    vdso_write_seq_begin(&vc[CS_HRES_COARSE]);","off":false,"k":"a","refs":[],"state":null},{"n":99,"t":"    vdso_write_seq_begin(&vc[CS_RAW]);","off":false},{"n":100,"t":"    /* Ensure the sequence invalidation is visible before data is modified */","off":false},{"n":101,"t":"    smp_wmb();","off":false,"k":"b","refs":[],"state":null},{"n":102,"t":"}","off":false}],"focus":{"a":98,"b":101},"note":null},{"type":"p","html":"讀的一方等到偶數才開始，讀完再比一次："},{"type":"code","file":"include/vdso/helpers.h","abs":"/Volumes/LinuxSrc/linux/include/vdso/helpers.h","title":"static __always_inline u32 vdso_read_begin(const struct vdso_clock *vc)","start":17,"end":26,"lines":[{"n":17,"t":"static __always_inline u32 vdso_read_begin(const struct vdso_clock *vc)","off":false},{"n":18,"t":"{","off":false},{"n":19,"t":"    u32 seq;","off":false},{"n":20,"t":"","off":false},{"n":21,"t":"    while (unlikely((seq = READ_ONCE(vc->seq)) & 1))","off":false,"k":"w","refs":["s-seq"],"state":null},{"n":22,"t":"        cpu_relax();","off":false},{"n":23,"t":"","off":false},{"n":24,"t":"    smp_rmb();","off":false,"k":"mb","refs":[],"state":null},{"n":25,"t":"    return seq;","off":false},{"n":26,"t":"}","off":false}],"focus":{"w":21,"mb":24},"note":null},{"type":"code","file":"include/vdso/helpers.h","abs":"/Volumes/LinuxSrc/linux/include/vdso/helpers.h","title":"static __always_inline u32 vdso_read_retry(const struct vdso_clock *vc, …)","start":50,"end":58,"lines":[{"n":50,"t":"static __always_inline u32 vdso_read_retry(const struct vdso_clock *vc,","off":false},{"n":51,"t":"                       u32 start)","off":false},{"n":52,"t":"{","off":false},{"n":53,"t":"    u32 seq;","off":false},{"n":54,"t":"","off":false},{"n":55,"t":"    smp_rmb();","off":false},{"n":56,"t":"    seq = READ_ONCE(vc->seq);","off":false},{"n":57,"t":"    return unlikely(seq != start);","off":false,"k":"c","refs":[],"state":null},{"n":58,"t":"}","off":false}],"focus":{"c":57},"note":null},{"type":"fig","fig":{"type":"struct","id":"vc","name":"struct vdso_clock（224 位元組）","fields":[{"id":"s-seq","name":"seq","val":"偶數 = 穩定","note":"讀寫雙方唯一的協調","cls":"hot"},{"id":"s-base","name":"cycle_last、basetime[]","val":"上次更新時的計數值與時間"},{"id":"s-mult","name":"mult、shift","val":"2^27、23","note":"計數值換算奈秒"}]}},{"type":"fig","fig":{"type":"table","id":"sq","title":"一次撞上更新的讀","cols":["寫者（kernel）","seq","讀者（user）"],"rows":[{"cells":["","238","讀 seq=238（偶數），開始讀資料"]},{"cells":["\u003ccode>write_begin\u003c/code>","239",""]},{"cells":["改 cycle_last、basetime","239","讀到一部分新、一部分舊"],"cls":"bad"},{"cells":["\u003ccode>write_end\u003c/code>","240",""]},{"cells":["","240","再讀 seq=240 ≠ 238，丟掉重讀"],"cls":"ok"}],"caption":"這叫 seqcount。讀者可能重試，寫者永遠不等。"}},{"type":"p","html":"結構裡的 \u003cspan data-ref=\"s-mult\">\u003ccode>mult\u003c/code>\u003c/span> 和 \u003ccode>shift\u003c/code> 是計數值換算奈秒的定點數係數。這樣 user 端只需要乘法和移位。"},{"type":"aside","kind":"warn","html":"\u003cp>\u003cb>seqcount 的使用條件。\u003c/b>讀區段要能重做，不能有副作用。資料裡不能有「讀了就去解參考」的指標：讀到一半的指標可能是垃圾。寫者之間需要另外互斥（這裡由 timekeeping 的 lock 保證）。kernel 裡的 \u003ccode>seqcount_t\u003c/code> 與 \u003ccode>seqlock_t\u003c/code> 是同一招。\u003c/p>","limit":null,"title":null},{"type":"p","html":"注意兩個 barrier 是成對的。寫者的 \u003ccode>smp_wmb()\u003c/code> 保證「序號變奇數」先於資料寫入、資料寫入先於「序號變偶數」。讀者的 \u003ccode>smp_rmb()\u003c/code> 保證資料讀取夾在兩次序號讀取之間。只放一邊沒有用：CPU 仍然可能讓另一邊看到重排後的結果。arm64 上它們分別是 \u003ccode>dmb ishst\u003c/code> 和 \u003ccode>dmb ishld\u003c/code>。"},{"type":"conclude","html":"\u003cb>手法：讀多寫少又不能擋寫者時，用序號讓讀者自己驗證、重試。\u003c/b>","proof":"GDB 在 \u003ccode>update_vsyscall\u003c/code> 一次前後：\u003ccode>seq\u003c/code> 由偶數加 2，\u003ccode>cycle_last\u003c/code> 前進。"}]},{"title":"在 user space 把時間算完","goal":"一次 \u003ccode>clock_gettime(CLOCK_MONOTONIC)\u003c/code> 只靠記憶體讀取和一個暫存器讀取。","problem":"資料頁裡的基準時間是上次 tick 時的。要得到「現在」，得知道之後又過了多久。必須有一個 user 能直接讀、且持續前進的計數器。","lead":null,"blocks":[{"type":"p","html":"arm64 有 \u003ccode>CNTVCT_EL0\u003c/code>，一個 EL0 可讀的計數暫存器。高解析度時鐘的讀法："},{"type":"code","file":"lib/vdso/gettimeofday.c","abs":"/Volumes/LinuxSrc/linux/lib/vdso/gettimeofday.c","title":"do_hres()（節錄）","start":176,"end":197,"lines":[{"n":186,"t":"    do {","off":false},{"n":187,"t":"        if (vdso_read_begin_timens(vc, &seq))","off":false,"k":"b","refs":["f-seq"],"state":null},{"n":188,"t":"            return do_hres_timens(vd, vc, clk, ts);","off":false},{"n":189,"t":"","off":false},{"n":190,"t":"        if (!vdso_get_timestamp(vd, vc, clk, &sec, &ns))","off":false,"k":"ts","refs":["f-cnt"],"state":null},{"n":191,"t":"            return false;","off":false},{"n":192,"t":"    } while (vdso_read_retry(vc, seq));","off":false,"k":"re","refs":["f-re"],"state":null},{"n":193,"t":"","off":false},{"n":194,"t":"    vdso_set_timespec(ts, sec, ns);","off":false}],"focus":{"b":187,"ts":190,"re":192},"note":null},{"type":"p","html":"\u003ccode>vdso_get_timestamp()\u003c/code> 讀計數器，再用 \u003ccode>(cycles − cycle_last) × mult + 基準\u003c/code>，右移 \u003ccode>shift\u003c/code> 位得到奈秒。\u003cb>計數器的讀取必須夾在兩次讀序號之間\u003c/b>，arm64 為此加了順序限制："},{"type":"code","file":"arch/arm64/include/asm/arch_timer.h","abs":"/Volumes/LinuxSrc/linux/arch/arm64/include/asm/arch_timer.h","title":"static __always_inline u64 __arch_counter_get_cntvct(void)","start":196,"end":202,"lines":[{"n":196,"t":"static __always_inline u64 __arch_counter_get_cntvct(void)","off":false},{"n":197,"t":"{","off":false},{"n":198,"t":"    u64 cnt = arch_timer_read_cntvct_el0();","off":false,"k":"rd","refs":[],"state":null},{"n":199,"t":"","off":false},{"n":200,"t":"    arch_counter_enforce_ordering(cnt);","off":false,"k":"ord","refs":[],"state":null},{"n":201,"t":"    return cnt;","off":false},{"n":202,"t":"}","off":false}],"focus":{"rd":198,"ord":200},"note":null},{"type":"p","html":"讀系統暫存器不受一般記憶體 barrier 約束。第一行在沒有 \u003ccode>FEAT_ECV\u003c/code> 的 CPU（例如 cortex-a57）上是 \u003ccode>isb\u003c/code> 加 \u003ccode>mrs cntvct_el0\u003c/code>，\u003ccode>isb\u003c/code> 避免提早讀計數器；有 ECV 的 CPU 開機時改寫成自帶同步的 \u003ccode>CNTVCTSS_EL0\u003c/code>，不需要 \u003ccode>isb\u003c/code>；第二行用讀到的值造出一個假的位址相依，讓後面讀序號的動作排在它之後。"},{"type":"fig","fig":{"type":"chain","id":"fc","title":"B1 的 __kernel_clock_gettime 反組譯出來的主幹","items":[{"id":"f-seq","fn":"ldr w7, [x3] ; tbnz w7, #0 ; dmb ishld","depth":0,"note":"讀 seq，奇數就重來"},{"id":"f-cnt","fn":"isb ; mrs x2, cntvct_el0 ; …假相依","depth":0,"note":"讀計數器","cls":"hot"},{"id":"f-re","fn":"dmb ishld ; ldr w4, [x3] ; cmp w7, w4 ; b.ne","depth":0,"note":"序號變了就回頭"}]}},{"type":"p","html":"整條路徑沒有 \u003ccode>svc\u003c/code>。在 QEMU 這台機器上計數器頻率是 62.5 MHz，一格 16 奈秒；資料頁裡 \u003ccode>mult = 2^27\u003c/code>、\u003ccode>shift = 23\u003c/code>，正好是乘 16。"},{"type":"aside","kind":"deep","html":"\u003cp>\u003ccode>vdso_read_begin_timens()\u003c/code> 處理 time namespace：container 裡的 process 映射到一張特殊的資料頁，它的 \u003ccode>seq\u003c/code> 固定是 1。一般 process 只有在寫者正在更新時才會多看一眼是不是這種頁，常見路徑不多花成本。\u003c/p>","limit":null,"title":null},{"type":"p","html":"這裡也看得出「不灌進資料頁」的取捨。如果讓 kernel 每微秒更新一次「現在時間」，讀的一方更簡單，但 CPU 會一直被更新工作叫醒。改成基準加計數器，kernel 只要偶爾更新，精度由硬體計數器決定。\u003ccode>*_COARSE\u003c/code> 時鐘則刻意只回基準值：少讀一次計數器，換來只精確到上次更新。"},{"type":"conclude","html":"時間 = kernel 給的基準 + 自己讀計數器算出的差，全部在 EL0 完成。","proof":"反組譯 \u003ccode>__kernel_clock_gettime\u003c/code> 的高解析度路徑只有 \u003ccode>ldr\u003c/code>、\u003ccode>mrs cntvct_el0\u003c/code>、barrier 和算術；\u003ccode>CNTFRQ_EL0 = 62500000\u003c/code>。"}]},{"title":"做不到的時候退回真正的系統呼叫","goal":"任何 clock ID、任何硬體上，呼叫端拿到的行為都正確。","problem":"vDSO 只能算資料頁裡有基準的時鐘。某個 process 自己用掉的 CPU 時間，資料頁裡沒有。時鐘源若不能從 user 讀，算出來也不對。","lead":null,"blocks":[{"type":"code","file":"lib/vdso/gettimeofday.c","abs":"/Volumes/LinuxSrc/linux/lib/vdso/gettimeofday.c","title":"__cvdso_clock_gettime_data(const struct vdso_time_data *vd, clockid_t clock, …)","start":309,"end":319,"lines":[{"n":309,"t":"__cvdso_clock_gettime_data(const struct vdso_time_data *vd, clockid_t clock,","off":false},{"n":310,"t":"               struct __kernel_timespec *ts)","off":false},{"n":311,"t":"{","off":false},{"n":312,"t":"    bool ok;","off":false},{"n":313,"t":"","off":false},{"n":314,"t":"    ok = __cvdso_clock_gettime_common(vd, clock, ts);","off":false,"k":"try","refs":[],"state":null},{"n":315,"t":"","off":false},{"n":316,"t":"    if (unlikely(!ok))","off":false},{"n":317,"t":"        return clock_gettime_fallback(clock, ts);","off":false,"k":"fb","refs":[],"state":null},{"n":318,"t":"    return 0;","off":false},{"n":319,"t":"}","off":false}],"focus":{"try":314,"fb":317},"note":null},{"type":"p","html":"\u003ccode>__cvdso_clock_gettime_common()\u003c/code> 用 bit mask 判斷：高解析度和 coarse 類在 user 算，其他回 \u003ccode>false\u003c/code>。退路就是一般的 \u003ccode>svc #0\u003c/code>，x8 放 \u003ccode>__NR_clock_gettime\u003c/code>："},{"type":"code","file":"arch/arm64/include/asm/vdso/gettimeofday.h","abs":"/Volumes/LinuxSrc/linux/arch/arm64/include/asm/vdso/gettimeofday.h","title":"long clock_gettime_fallback(clockid_t _clkid, struct __kernel_timespec *_ts)","start":41,"end":55,"lines":[{"n":41,"t":"long clock_gettime_fallback(clockid_t _clkid, struct __kernel_timespec *_ts)","off":false},{"n":42,"t":"{","off":false},{"n":43,"t":"    register struct __kernel_timespec *ts asm(\"x1\") = _ts;","off":false},{"n":44,"t":"    register clockid_t clkid asm(\"x0\") = _clkid;","off":false},{"n":45,"t":"    register long ret asm (\"x0\");","off":false},{"n":46,"t":"    register long nr asm(\"x8\") = __NR_clock_gettime;","off":false,"k":"nr","refs":[],"state":null},{"n":47,"t":"","off":false},{"n":48,"t":"    asm volatile(","off":false},{"n":49,"t":"    \"       svc #0\\n\"","off":false,"k":"svc","refs":[],"state":null},{"n":50,"t":"    : \"=r\" (ret)","off":false},{"n":51,"t":"    : \"r\" (clkid), \"r\" (ts), \"r\" (nr)","off":false},{"n":52,"t":"    : \"memory\");","off":false},{"n":53,"t":"","off":false},{"n":54,"t":"    return ret;","off":false},{"n":55,"t":"}","off":false}],"focus":{"nr":46,"svc":49},"note":null},{"type":"fig","fig":{"type":"table","id":"ids","cols":["clock ID","誰算","seccomp 擋掉 syscall 時"],"rows":[{"cells":["\u003ccode>MONOTONIC\u003c/code>、\u003ccode>REALTIME\u003c/code>","vDSO（讀計數器）","照常"],"cls":"ok"},{"cells":["\u003ccode>*_COARSE\u003c/code>","vDSO（只讀基準，不讀計數器）","照常"],"cls":"ok"},{"cells":["\u003ccode>PROCESS_CPUTIME_ID\u003c/code>","kernel","失敗"],"cls":"bad"}]}},{"type":"p","html":"這帶來觀測上的後果：\u003ccode>strace\u003c/code> 看不到走 vDSO 的 \u003ccode>clock_gettime\u003c/code>，seccomp 也管不到。把它當 syscall 來追蹤或限制會漏掉。"},{"type":"p","html":"這裡還藏著一個相容性承諾：新 kernel 換掉資料頁格式沒關係，因為讀它的程式跟 kernel 一起出貨。user 只依賴函式簽名。"},{"type":"conclude","html":"\u003cb>手法：快路徑只處理自己確定能答對的情況，其餘交回完整路徑。\u003c/b>","proof":"lab 實測：filter 擋掉 \u003ccode>clock_gettime\u003c/code> 後，\u003ccode>MONOTONIC\u003c/code>、\u003ccode>MONOTONIC_COARSE\u003c/code> 仍 \u003ccode>ok\u003c/code>，\u003ccode>PROCESS_CPUTIME_ID\u003c/code> 回 \u003ccode>Operation not permitted\u003c/code>。"}]}],"minutes":12,"prev":{"n":4,"title":"回去之前的待辦","href":"04-return.html","ready":true},"nextCh":null,"toc":[{"n":1,"title":"svc 落地：換到 kernel 並存好現場","href":"01-vector-entry.html"},{"n":2,"title":"從例外原因到那一個函式","href":"02-dispatch.html"},{"n":3,"title":"碰 user 的記憶體","href":"03-uaccess.html"},{"n":4,"title":"回去之前的待辦","href":"04-return.html"},{"n":5,"title":"不進 kernel 就拿到時間","href":"05-vdso.html"}],"meta":{"branch":"HEAD","commit":"87b69755cfd3","sha":"87b69755cfd30f028f8f8822a7f1ea88036f7d88","dirty":[],"generated":"2026-12-25 09:47","config":{"path":"/Users/robert/Desktop/linux-tutor/builds/b1/.config","hash":"fb5e04752e0cf64f"},"files":["arch/arm64/kernel/vdso.c","include/vdso/datapage.h","include/vdso/helpers.h","lib/vdso/gettimeofday.c","arch/arm64/include/asm/arch_timer.h","arch/arm64/include/asm/vdso/gettimeofday.h"],"variant":"Linux 7.4（87b69755cfd3），arm64，build B1；QEMU virt（TCG），cortex-a57 × 2（部分量測用 -cpu max），nokaslr","root":"/Volumes/LinuxSrc/linux"}};
+const D = {"v":1,"kind":"chapter","nav":{"prev":{"title":"Ch4 process 與 thread","href":"../04-process/index.html"},"next":{"title":"Ch6 排程器","href":"../06-scheduler/index.html"},"viz":[{"title":"系統呼叫：誰做事，狀態放哪裡","href":"../../codeviz/05-syscall/intro.html"},{"title":"一次系統呼叫的全程","href":"../../codeviz/05-syscall/overview.html"},{"title":"一次 write()：從 svc 到 eret","href":"../../codeviz/05-syscall/write.html"}]},"lab":{"title":"一個壞指標、一個訊號、一個被擋掉的 syscall","html":"\u003cp>先猜三件事。(1) 把位址 \u003ccode>0x10\u003c/code> 當緩衝區寫進 \u003ccode>/dev/null\u003c/code> 和 pipe，回傳值一樣嗎？(2) \u003ccode>read()\u003c/code> 等資料時收到訊號，加不加 \u003ccode>SA_RESTART\u003c/code> 差在哪？(3) 用 seccomp 擋掉 \u003ccode>clock_gettime\u003c/code> 之後，哪些 \u003ccode>clock_gettime()\u003c/code> 呼叫還會成功？\u003c/p>\u003cpre>apps/ch05-lab/lab.sh\u003c/pre>\u003cp>它在 VM 裡靜態編譯 \u003ccode>ptr.c\u003c/code>、\u003ccode>sig.c\u003c/code>、\u003ccode>vdso.c\u003c/code>，用 \u003ccode>B1\u003c/code> 開機執行後關機。\u003c/p>\u003cp>改一個地方再跑：把 \u003ccode>ptr.c\u003c/code> 第一個 \u003ccode>try\u003c/code> 的 \u003ccode>null\u003c/code> 改成 \u003ccode>p[1]\u003c/code>；或把 \u003ccode>vdso.c\u003c/code> filter 裡的 \u003ccode>SYS_clock_gettime\u003c/code> 改成 \u003ccode>SYS_getpid\u003c/code>。\u003c/p>","answer":"\u003cpre>ptr /dev/null, addr 0x10               -&gt; 100\nptr pipe, addr 0x10                    -&gt; -1 Bad address\nptr pipe, kernel addr                  -&gt; -1 Bad address\nptr /dev/null, kernel addr             -&gt; -1 Bad address\nptr pipe, 10 bytes before a hole       -&gt; -1 Bad address\nptr pipe, good buffer                  -&gt; 100\nsig 無旗標  handler 跑了 1 次，read -&gt; -1 Interrupted system call\nsig SA_RESTART handler 跑了 1 次，read -&gt; 1\nvdso syscall(SYS_clock_gettime, MONOTONIC)        -&gt; Operation not permitted\nvdso clock_gettime(MONOTONIC)                     -&gt; ok\nvdso clock_gettime(MONOTONIC_COARSE)              -&gt; ok\nvdso clock_gettime(PROCESS_CPUTIME_ID)            -&gt; Operation not permitted\u003c/pre>\u003cp>\u003ccode>/dev/null\u003c/code> 的 write 根本不讀緩衝區，所以 \u003ccode>0x10\u003c/code> 也「成功」；但核心位址在更前面的範圍檢查就被拒絕（第 3 回）。\u003ccode>SA_RESTART\u003c/code> 讓 kernel 把 pc 倒回 \u003ccode>svc\u003c/code> 重做一次（第 4 回）。\u003ccode>MONOTONIC\u003c/code> 在 user space 算完，seccomp 看不到；\u003ccode>PROCESS_CPUTIME_ID\u003c/code> vDSO 處理不了，退回真正的 syscall，就被擋住（第 5 回）。\u003c/p>\u003cp>改一個地方的結果：\u003ccode>ptr.c\u003c/code> 第一行寫進 pipe 後變成 \u003ccode>-1 Bad address\u003c/code>，因為 pipe 真的去讀緩衝區。\u003ccode>vdso.c\u003c/code> 改擋 \u003ccode>getpid\u003c/code> 後，四行 \u003ccode>clock_gettime\u003c/code> 都是 \u003ccode>ok\u003c/code>。\u003c/p>"},"series":{"title":"Ch5 system call 與 exception entry","subtitle":"一次 write() 從 svc 進 kernel，到 eret 回去","count":5},"n":5,"title":"不進 kernel 就拿到時間","predict":{"q":"kernel 把時間基準放在一頁記憶體，映射給所有 process 讀。kernel 更新到一半時 user 剛好在讀，怎麼辦？user 不能拿 kernel 的鎖。","a":"用序號。寫之前把序號變成奇數，寫完變成偶數。讀的一方前後各讀一次序號，是奇數或兩次不同就重讀。寫的一方永遠不用等。"},"goal":"讓 clock_gettime() 在 user space 讀到一致的時間，不付進出 kernel 的成本。","done":"即使 clock_gettime 這個 syscall 被 seccomp 擋掉，libc 的 clock_gettime(CLOCK_MONOTONIC) 仍然成功。","question":null,"recall":"上回看完一趟完整的進出：\u003ccode>svc\u003c/code>、存現場、查表、做事、清待辦、\u003ccode>eret\u003c/code>。這一回看一種完全繞過這條路的「系統呼叫」。","next":null,"verify":"\u003cp>\u003ccode>apps/ch05-lab/lab.sh\u003c/code> 的 \u003ccode>vdso\u003c/code> 程式：\u003c/p>\u003cpre>vdso syscall(SYS_clock_gettime, MONOTONIC)        -&gt; Operation not permitted\nvdso clock_gettime(MONOTONIC)                     -&gt; ok\nvdso clock_gettime(MONOTONIC_COARSE)              -&gt; ok\nvdso clock_gettime(PROCESS_CPUTIME_ID)            -&gt; Operation not permitted\u003c/pre>\u003cp>\u003ccode>verify/run.sh ch05-vdso-b1\u003c/code>：\u003c/p>\u003cpre>ch05 before: seq even=1 clock_mode=1 mult=134217728 shift=23\nch05 sizeof(struct vdso_clock)=224 CNTFRQ=62500000 Hz, ns per cycle=16\nch05 after: seq - before = 2, cycle_last advanced 1\u003c/pre>\u003cp>對照總目標：syscall 被擋住，libc 的呼叫照樣成功，所以它確實沒進 kernel。\u003c/p>","verifyFig":null,"sections":[{"title":"把 kernel 的程式放進 user 的位址空間","goal":"每個 process 一啟動，位址空間裡就有一段 kernel 提供的程式碼和一塊唯讀資料。","problem":"讀時間很頻繁：log、timeout、效能量測都在做。每次付一趟進出 kernel 的成本不划算。但時間的基準由 kernel 維護，user 不能自己生出來。需要一個「kernel 寫、user 讀」的通道。","lead":null,"blocks":[{"type":"p","html":"kernel 在 \u003ccode>exec\u003c/code> 載入程式時，多映射兩段東西。一段叫 \u003cb>vDSO\u003c/b>（virtual dynamic shared object）：一個真正的 ELF 共享函式庫，內容跟著 kernel 映像走。另一段是它要讀的資料頁，\u003ccode>/proc/self/maps\u003c/code> 裡叫 \u003ccode>[vvar]\u003c/code>。"},{"type":"code","file":"arch/arm64/kernel/vdso.c","abs":"/Volumes/LinuxSrc/linux/arch/arm64/kernel/vdso.c","title":"__setup_additional_pages()（節錄）","start":98,"end":141,"lines":[{"n":109,"t":"    vdso_text_len = vdso_info[abi].vdso_pages \u003c\u003c PAGE_SHIFT;","off":false},{"n":110,"t":"    /* Be sure to map the data page */","off":false},{"n":111,"t":"    vdso_mapping_len = vdso_text_len + VDSO_NR_PAGES * PAGE_SIZE;","off":false},{"n":112,"t":"","off":false},{"n":113,"t":"    vdso_base = get_unmapped_area(NULL, 0, vdso_mapping_len, 0, 0);","off":false},{"gap":4},{"n":118,"t":"","off":false},{"n":119,"t":"    ret = vdso_install_vvar_mapping(mm, vdso_base);","off":false,"k":"data","refs":["pg-ad"],"state":null},{"n":120,"t":"    if (IS_ERR(ret))","off":false},{"n":121,"t":"        goto up_fail;","off":false},{"n":122,"t":"","off":false},{"n":123,"t":"    if (system_supports_bti_kernel())","off":false},{"n":124,"t":"        gp_flags = VM_ARM64_BTI;","off":false},{"n":125,"t":"","off":false},{"n":126,"t":"    vdso_base += VDSO_NR_PAGES * PAGE_SIZE;","off":false},{"n":127,"t":"    mm->context.vdso = (void *)vdso_base;","off":false,"k":"ctx","refs":[],"state":null},{"n":128,"t":"    ret = _install_special_mapping(mm, vdso_base, vdso_text_len,","off":false},{"n":129,"t":"                       VM_READ|VM_EXEC|gp_flags|","off":false,"k":"text","refs":["pg-at"],"state":null},{"n":130,"t":"                       VM_MAYREAD|VM_MAYWRITE|VM_MAYEXEC|","off":false},{"n":131,"t":"                       VM_SEALED_SYSMAP,","off":false},{"n":132,"t":"                       vdso_info[abi].cm);","off":false}],"focus":{"data":119,"ctx":127,"text":129},"note":null},{"type":"p","html":"程式怎麼找到它？\u003ccode>exec\u003c/code> 時 kernel 在 auxiliary vector 放一項 \u003ccode>AT_SYSINFO_EHDR\u003c/code>，值就是 \u003ccode>mm-&gt;context.vdso\u003c/code>。C library 解析那份 ELF，找到 \u003ccode>__kernel_clock_gettime\u003c/code>。所有 process 映射的是\u003cb>同一批實體頁\u003c/b>。"},{"type":"p","html":"下圖看兩個 process 的四段映射，各自指到哪一頁："},{"type":"fig","fig":{"type":"tree","id":"pg","title":"兩個 process 看到的是同一批實體頁","alt":"process A 和 process B 的 [vvar] 都指向同一張時間資料頁，[vdso] 都指向同一份 vDSO 程式頁；kernel 只寫時間資料頁","width":390,"height":282,"legend":"同一種頁在兩個 process 裡的位址不同。[vvar] 有 4 頁（16 KiB），只畫存時間的那一頁；[vdso] 在 B1 是 2 頁（8 KiB），畫成一格。在 time namespace 裡的 process，[vvar] 的這一格會改指另一張特別的頁。","items":{"pa":{"shape":"box","x":60,"y":168,"w":108,"h":154},"pb":{"shape":"box","x":330,"y":168,"w":108,"h":154},"ph":{"shape":"box","x":195,"y":168,"w":122,"h":154},"ta":{"shape":"text","x":60,"y":262,"label":"process A","size":14},"tb":{"shape":"text","x":330,"y":262,"label":"process B","size":14},"tp":{"shape":"text","x":195,"y":262,"label":"實體記憶體","size":14},"k":{"shape":"box","x":195,"y":30,"w":118,"h":40,"label":"kernel"},"ad":{"shape":"box","x":60,"y":130,"w":84,"h":50,"label":"[vvar]","sub":"唯讀"},"at":{"shape":"box","x":60,"y":206,"w":84,"h":50,"label":"[vdso]","sub":"可執行"},"bd":{"shape":"box","x":330,"y":130,"w":84,"h":50,"label":"[vvar]","sub":"唯讀"},"bt":{"shape":"box","x":330,"y":206,"w":84,"h":50,"label":"[vdso]","sub":"可執行"},"d":{"shape":"box","x":195,"y":130,"w":104,"h":50,"label":"時間資料頁","tone":"accent"},"t":{"shape":"box","x":195,"y":206,"w":104,"h":50,"label":"vDSO 程式頁"}},"edges":{"k-d":{"from":"k","to":"d","label":"更新時間"},"ad-d":{"from":"ad","to":"d"},"bd-d":{"from":"bd","to":"d"},"at-t":{"from":"at","to":"t"},"bt-t":{"from":"bt","to":"t"}},"hot":["d"]}},{"type":"p","html":"kernel 只要寫一次時間資料頁，所有 process 就都讀得到新的值。兩段映射在各個 process 裡的位址是隨機的，所以要靠 \u003ccode>AT_SYSINFO_EHDR\u003c/code> 告訴程式。"},{"type":"aside","kind":"deep","html":"\u003cp>vDSO 匯出的符號和版本是穩定的 user ABI。同一份 vDSO 裡還有 \u003ccode>__kernel_rt_sigreturn\u003c/code>：上一回訊號 handler 返回時，就是回到這裡再發系統呼叫。\u003c/p>","limit":null,"title":null},{"type":"conclude","html":"\u003cb>手法：把 kernel 的程式以函式庫形式借給 user\u003c/b>，介面是函式呼叫，實作仍由 kernel 版本決定。","proof":"\u003ccode>/proc/self/maps\u003c/code> 有 \u003ccode>r--p … [vvar]\u003c/code>（16 KiB）和 \u003ccode>r-xp … [vdso]\u003c/code>（8 KiB）。","cite":[{"file":"Documentation/ABI/stable/vdso","abs":"/Volumes/LinuxSrc/linux/Documentation/ABI/stable/vdso","has":"maps an ELF DSO into that program's address space.","line":8,"approx":null}]}]},{"title":"讓寫的人更新時不必等任何讀的人","goal":"kernel 能隨時更新時間基準，讀的一方能發現自己讀到一半被改了。","problem":"時間基準是好幾個欄位：秒、奈秒、換算係數、上次的計數值。讀到新舊混合會算出錯的時間。user 不能拿 kernel 的 lock；就算能，一個被換下 CPU 的 user process 拿著 lock，timer 中斷就卡住了。","lead":null,"blocks":[{"type":"p","html":"資料頁的主角是這個結構。第一個欄位就是解法："},{"type":"code","file":"include/vdso/datapage.h","abs":"/Volumes/LinuxSrc/linux/include/vdso/datapage.h","title":"struct vdso_clock","start":92,"end":108,"lines":[{"n":92,"t":"struct vdso_clock {","off":false},{"n":93,"t":"    u32            seq;","off":false,"k":"seq","refs":["s-seq"],"state":null},{"n":94,"t":"","off":false},{"n":95,"t":"    s32            clock_mode;","off":false},{"n":96,"t":"    u64            cycle_last;","off":false,"k":"last","refs":["s-base"],"state":null},{"n":97,"t":"#ifdef CONFIG_GENERIC_VDSO_OVERFLOW_PROTECT","off":false},{"n":98,"t":"    u64            max_cycles;","off":true},{"n":99,"t":"#endif","off":false},{"n":100,"t":"    u64            mask;","off":false},{"n":101,"t":"    u32            mult;","off":false,"k":"mult","refs":["s-mult"],"state":null},{"n":102,"t":"    u32            shift;","off":false},{"n":103,"t":"","off":false},{"n":104,"t":"    union {","off":false},{"n":105,"t":"        struct vdso_timestamp    basetime[VDSO_BASES];","off":false,"k":"base","refs":["s-base"],"state":null},{"n":106,"t":"        struct timens_offset    offset[VDSO_BASES];","off":false},{"n":107,"t":"    };","off":false},{"n":108,"t":"};","off":false}],"focus":{"seq":93,"last":96,"mult":101,"base":105},"note":null},{"type":"p","html":"寫的一方（timekeeping 更新時呼叫 \u003ccode>update_vsyscall()\u003c/code>）把序號加成\u003cb>奇數\u003c/b>、改資料、再加成\u003cb>偶數\u003c/b>，中間用寫入 barrier 固定順序："},{"type":"code","file":"include/vdso/helpers.h","abs":"/Volumes/LinuxSrc/linux/include/vdso/helpers.h","title":"static __always_inline void vdso_write_begin(struct vdso_time_data *vd)","start":94,"end":102,"lines":[{"n":94,"t":"static __always_inline void vdso_write_begin(struct vdso_time_data *vd)","off":false},{"n":95,"t":"{","off":false},{"n":96,"t":"    struct vdso_clock *vc = vd->clock_data;","off":false},{"n":97,"t":"","off":false},{"n":98,"t":"    vdso_write_seq_begin(&vc[CS_HRES_COARSE]);","off":false,"k":"a","refs":[],"state":null},{"n":99,"t":"    vdso_write_seq_begin(&vc[CS_RAW]);","off":false},{"n":100,"t":"    /* Ensure the sequence invalidation is visible before data is modified */","off":false},{"n":101,"t":"    smp_wmb();","off":false,"k":"b","refs":[],"state":null},{"n":102,"t":"}","off":false}],"focus":{"a":98,"b":101},"note":null},{"type":"p","html":"讀的一方等到偶數才開始，讀完再比一次："},{"type":"code","file":"include/vdso/helpers.h","abs":"/Volumes/LinuxSrc/linux/include/vdso/helpers.h","title":"static __always_inline u32 vdso_read_begin(const struct vdso_clock *vc)","start":17,"end":26,"lines":[{"n":17,"t":"static __always_inline u32 vdso_read_begin(const struct vdso_clock *vc)","off":false},{"n":18,"t":"{","off":false},{"n":19,"t":"    u32 seq;","off":false},{"n":20,"t":"","off":false},{"n":21,"t":"    while (unlikely((seq = READ_ONCE(vc->seq)) & 1))","off":false,"k":"w","refs":["s-seq"],"state":null},{"n":22,"t":"        cpu_relax();","off":false},{"n":23,"t":"","off":false},{"n":24,"t":"    smp_rmb();","off":false,"k":"mb","refs":[],"state":null},{"n":25,"t":"    return seq;","off":false},{"n":26,"t":"}","off":false}],"focus":{"w":21,"mb":24},"note":null},{"type":"code","file":"include/vdso/helpers.h","abs":"/Volumes/LinuxSrc/linux/include/vdso/helpers.h","title":"static __always_inline u32 vdso_read_retry(const struct vdso_clock *vc, …)","start":50,"end":58,"lines":[{"n":50,"t":"static __always_inline u32 vdso_read_retry(const struct vdso_clock *vc,","off":false},{"n":51,"t":"                       u32 start)","off":false},{"n":52,"t":"{","off":false},{"n":53,"t":"    u32 seq;","off":false},{"n":54,"t":"","off":false},{"n":55,"t":"    smp_rmb();","off":false},{"n":56,"t":"    seq = READ_ONCE(vc->seq);","off":false},{"n":57,"t":"    return unlikely(seq != start);","off":false,"k":"c","refs":[],"state":null},{"n":58,"t":"}","off":false}],"focus":{"c":57},"note":null},{"type":"fig","fig":{"type":"struct","id":"vc","name":"struct vdso_clock（224 位元組）","fields":[{"id":"s-seq","name":"seq","val":"偶數 = 穩定","note":"讀寫雙方唯一的協調","cls":"hot"},{"id":"s-base","name":"cycle_last、basetime[]","val":"上次更新時的計數值與時間"},{"id":"s-mult","name":"mult、shift","val":"2^27、23","note":"計數值換算奈秒"}]}},{"type":"p","html":"把寫者和讀者放在同一條時間軸上。看讀者的兩次嘗試，各自前後讀到的序號一不一樣："},{"type":"fig","fig":{"type":"timeline","id":"ov","title":"讀到一半被改過，前後序號就會不同","alt":"時間軸：寫者改資料時序號從 238 變成 239，改完變成 240。讀者第一次讀跨過這段更新，前後讀到 238 和 240，丟掉重讀；第二次讀整段都在更新之後，前後都是 240，採用","width":390,"height":276,"legend":"橫軸是時間，不按比例，序號的數字是舉例。虛線是讀者讀序號的時刻，兩條虛線之間讀資料。如果讀者來的時候序號是奇數，它會先等到偶數才開始讀資料（圖中沒有畫）。","items":{"r1":{"shape":"vline","x":118,"y":159,"h":126},"r2":{"shape":"vline","x":228,"y":159,"h":126},"r3":{"shape":"vline","x":274,"y":159,"h":126},"r4":{"shape":"vline","x":366,"y":159,"h":126},"lw":{"shape":"text","x":12,"y":18,"label":"寫者（kernel）","anchor":"start","size":14},"w":{"shape":"bar","x":148,"y":44,"w":60,"h":26,"label":"改資料","tone":"accent"},"ls":{"shape":"text","x":12,"y":78,"label":"序號（奇數＝正在改）","anchor":"start","size":14},"s0":{"shape":"bar","x":12,"y":104,"w":130,"h":26,"label":"238"},"s1":{"shape":"bar","x":142,"y":104,"w":72,"h":26,"label":"239","tone":"warn"},"s2":{"shape":"bar","x":214,"y":104,"w":164,"h":26,"label":"240"},"lr":{"shape":"text","x":12,"y":142,"label":"讀者（user）","anchor":"start","size":14},"a":{"shape":"bar","x":118,"y":168,"w":110,"h":26,"label":"第一次讀","tone":"red"},"b":{"shape":"bar","x":274,"y":168,"w":92,"h":26,"label":"第二次讀","tone":"ok"},"ln":{"shape":"text","x":12,"y":234,"label":"讀到的序號","anchor":"start","size":14},"n1":{"shape":"text","x":118,"y":234,"label":"238","size":14},"n2":{"shape":"text","x":228,"y":234,"label":"240","size":14},"n3":{"shape":"text","x":274,"y":234,"label":"240","size":14},"n4":{"shape":"text","x":366,"y":234,"label":"240","size":14},"va":{"shape":"text","x":173,"y":260,"label":"不同，丟掉重讀","size":14},"vb":{"shape":"text","x":320,"y":260,"label":"相同，採用","size":14}},"edges":{},"hot":["s1"]}},{"type":"p","html":"讀資料的那段時間只要碰到寫者改資料，結束時的序號就跟開始時不同，讀者自己就能發現。這叫 \u003cb>seqcount\u003c/b>。讀者可能重試，寫者永遠不等讀者。"},{"type":"p","html":"結構裡的 \u003cspan data-ref=\"s-mult\">\u003ccode>mult\u003c/code>\u003c/span> 和 \u003ccode>shift\u003c/code> 是計數值換算奈秒的定點數係數。這樣 user 端只需要乘法和移位。"},{"type":"aside","kind":"warn","html":"\u003cp>\u003cb>seqcount 的使用條件。\u003c/b>讀區段要能重做，不能有副作用。資料裡不能有「讀了就去解參考」的指標：讀到一半的指標可能是垃圾。寫者之間需要另外互斥（這裡由 timekeeping 的 lock 保證）。kernel 裡的 \u003ccode>seqcount_t\u003c/code> 與 \u003ccode>seqlock_t\u003c/code> 是同一招。\u003c/p>","limit":null,"title":null},{"type":"p","html":"注意兩個 barrier 是成對的。寫者的 \u003ccode>smp_wmb()\u003c/code> 保證「序號變奇數」先於資料寫入、資料寫入先於「序號變偶數」。讀者的 \u003ccode>smp_rmb()\u003c/code> 保證資料讀取夾在兩次序號讀取之間。只放一邊沒有用：CPU 仍然可能讓另一邊看到重排後的結果。arm64 上它們分別是 \u003ccode>dmb ishst\u003c/code> 和 \u003ccode>dmb ishld\u003c/code>。"},{"type":"conclude","html":"\u003cb>手法：讀多寫少又不能擋寫者時，用序號讓讀者自己驗證、重試。\u003c/b>","proof":"GDB 在 \u003ccode>update_vsyscall\u003c/code> 一次前後：\u003ccode>seq\u003c/code> 由偶數加 2，\u003ccode>cycle_last\u003c/code> 前進。"}]},{"title":"在 user space 把時間算完","goal":"一次 \u003ccode>clock_gettime(CLOCK_MONOTONIC)\u003c/code> 只靠記憶體讀取和一個暫存器讀取。","problem":"資料頁裡的基準時間是上次 tick 時的。要得到「現在」，得知道之後又過了多久。必須有一個 user 能直接讀、且持續前進的計數器。","lead":null,"blocks":[{"type":"p","html":"arm64 有 \u003ccode>CNTVCT_EL0\u003c/code>，一個 EL0 可讀的計數暫存器。高解析度時鐘的讀法："},{"type":"code","file":"lib/vdso/gettimeofday.c","abs":"/Volumes/LinuxSrc/linux/lib/vdso/gettimeofday.c","title":"do_hres()（節錄）","start":176,"end":197,"lines":[{"n":186,"t":"    do {","off":false},{"n":187,"t":"        if (vdso_read_begin_timens(vc, &seq))","off":false,"k":"b","refs":["f-seq"],"state":null},{"n":188,"t":"            return do_hres_timens(vd, vc, clk, ts);","off":false},{"n":189,"t":"","off":false},{"n":190,"t":"        if (!vdso_get_timestamp(vd, vc, clk, &sec, &ns))","off":false,"k":"ts","refs":["f-cnt"],"state":null},{"n":191,"t":"            return false;","off":false},{"n":192,"t":"    } while (vdso_read_retry(vc, seq));","off":false,"k":"re","refs":["f-re"],"state":null},{"n":193,"t":"","off":false},{"n":194,"t":"    vdso_set_timespec(ts, sec, ns);","off":false}],"focus":{"b":187,"ts":190,"re":192},"note":null},{"type":"p","html":"\u003ccode>vdso_get_timestamp()\u003c/code> 讀計數器，再用 \u003ccode>(cycles − cycle_last) × mult + 基準\u003c/code>，右移 \u003ccode>shift\u003c/code> 位得到奈秒。\u003cb>計數器的讀取必須夾在兩次讀序號之間\u003c/b>，arm64 為此加了順序限制："},{"type":"code","file":"arch/arm64/include/asm/arch_timer.h","abs":"/Volumes/LinuxSrc/linux/arch/arm64/include/asm/arch_timer.h","title":"static __always_inline u64 __arch_counter_get_cntvct(void)","start":196,"end":202,"lines":[{"n":196,"t":"static __always_inline u64 __arch_counter_get_cntvct(void)","off":false},{"n":197,"t":"{","off":false},{"n":198,"t":"    u64 cnt = arch_timer_read_cntvct_el0();","off":false,"k":"rd","refs":[],"state":null},{"n":199,"t":"","off":false},{"n":200,"t":"    arch_counter_enforce_ordering(cnt);","off":false,"k":"ord","refs":[],"state":null},{"n":201,"t":"    return cnt;","off":false},{"n":202,"t":"}","off":false}],"focus":{"rd":198,"ord":200},"note":null},{"type":"p","html":"讀系統暫存器不受一般記憶體 barrier 約束。第一行在沒有 \u003ccode>FEAT_ECV\u003c/code> 的 CPU（例如 cortex-a57）上是 \u003ccode>isb\u003c/code> 加 \u003ccode>mrs cntvct_el0\u003c/code>，\u003ccode>isb\u003c/code> 避免提早讀計數器；有 ECV 的 CPU 開機時改寫成自帶同步的 \u003ccode>CNTVCTSS_EL0\u003c/code>，不需要 \u003ccode>isb\u003c/code>；第二行用讀到的值造出一個假的位址相依，讓後面讀序號的動作排在它之後。"},{"type":"fig","fig":{"type":"chain","id":"fc","title":"B1 的 __kernel_clock_gettime 反組譯出來的主幹","items":[{"id":"f-seq","fn":"ldr w7, [x3] ; tbnz w7, #0 ; dmb ishld","depth":0,"note":"讀 seq，奇數就重來"},{"id":"f-cnt","fn":"isb ; mrs x2, cntvct_el0 ; …假相依","depth":0,"note":"讀計數器","cls":"hot"},{"id":"f-re","fn":"dmb ishld ; ldr w4, [x3] ; cmp w7, w4 ; b.ne","depth":0,"note":"序號變了就回頭"}]}},{"type":"p","html":"整條路徑沒有 \u003ccode>svc\u003c/code>。在 QEMU 這台機器上計數器頻率是 62.5 MHz，一格 16 奈秒；資料頁裡 \u003ccode>mult = 2^27\u003c/code>、\u003ccode>shift = 23\u003c/code>，正好是乘 16。"},{"type":"aside","kind":"deep","html":"\u003cp>\u003ccode>vdso_read_begin_timens()\u003c/code> 處理 time namespace：container 裡的 process 映射到一張特殊的資料頁，它的 \u003ccode>seq\u003c/code> 固定是 1。一般 process 只有在寫者正在更新時才會多看一眼是不是這種頁，常見路徑不多花成本。\u003c/p>","limit":null,"title":null},{"type":"p","html":"這裡也看得出「不灌進資料頁」的取捨。如果讓 kernel 每微秒更新一次「現在時間」，讀的一方更簡單，但 CPU 會一直被更新工作叫醒。改成基準加計數器，kernel 只要偶爾更新，精度由硬體計數器決定。\u003ccode>*_COARSE\u003c/code> 時鐘則刻意只回基準值：少讀一次計數器，換來只精確到上次更新。"},{"type":"conclude","html":"時間 = kernel 給的基準 + 自己讀計數器算出的差，全部在 EL0 完成。","proof":"反組譯 \u003ccode>__kernel_clock_gettime\u003c/code> 的高解析度路徑只有 \u003ccode>ldr\u003c/code>、\u003ccode>mrs cntvct_el0\u003c/code>、barrier 和算術；\u003ccode>CNTFRQ_EL0 = 62500000\u003c/code>。"}]},{"title":"做不到的時候退回真正的系統呼叫","goal":"任何 clock ID、任何硬體上，呼叫端拿到的行為都正確。","problem":"vDSO 只能算資料頁裡有基準的時鐘。某個 process 自己用掉的 CPU 時間，資料頁裡沒有。時鐘源若不能從 user 讀，算出來也不對。","lead":null,"blocks":[{"type":"code","file":"lib/vdso/gettimeofday.c","abs":"/Volumes/LinuxSrc/linux/lib/vdso/gettimeofday.c","title":"__cvdso_clock_gettime_data(const struct vdso_time_data *vd, clockid_t clock, …)","start":309,"end":319,"lines":[{"n":309,"t":"__cvdso_clock_gettime_data(const struct vdso_time_data *vd, clockid_t clock,","off":false},{"n":310,"t":"               struct __kernel_timespec *ts)","off":false},{"n":311,"t":"{","off":false},{"n":312,"t":"    bool ok;","off":false},{"n":313,"t":"","off":false},{"n":314,"t":"    ok = __cvdso_clock_gettime_common(vd, clock, ts);","off":false,"k":"try","refs":[],"state":null},{"n":315,"t":"","off":false},{"n":316,"t":"    if (unlikely(!ok))","off":false},{"n":317,"t":"        return clock_gettime_fallback(clock, ts);","off":false,"k":"fb","refs":[],"state":null},{"n":318,"t":"    return 0;","off":false},{"n":319,"t":"}","off":false}],"focus":{"try":314,"fb":317},"note":null},{"type":"p","html":"\u003ccode>__cvdso_clock_gettime_common()\u003c/code> 用 bit mask 判斷：高解析度和 coarse 類在 user 算，其他回 \u003ccode>false\u003c/code>。退路就是一般的 \u003ccode>svc #0\u003c/code>，x8 放 \u003ccode>__NR_clock_gettime\u003c/code>："},{"type":"code","file":"arch/arm64/include/asm/vdso/gettimeofday.h","abs":"/Volumes/LinuxSrc/linux/arch/arm64/include/asm/vdso/gettimeofday.h","title":"long clock_gettime_fallback(clockid_t _clkid, struct __kernel_timespec *_ts)","start":41,"end":55,"lines":[{"n":41,"t":"long clock_gettime_fallback(clockid_t _clkid, struct __kernel_timespec *_ts)","off":false},{"n":42,"t":"{","off":false},{"n":43,"t":"    register struct __kernel_timespec *ts asm(\"x1\") = _ts;","off":false},{"n":44,"t":"    register clockid_t clkid asm(\"x0\") = _clkid;","off":false},{"n":45,"t":"    register long ret asm (\"x0\");","off":false},{"n":46,"t":"    register long nr asm(\"x8\") = __NR_clock_gettime;","off":false,"k":"nr","refs":[],"state":null},{"n":47,"t":"","off":false},{"n":48,"t":"    asm volatile(","off":false},{"n":49,"t":"    \"       svc #0\\n\"","off":false,"k":"svc","refs":[],"state":null},{"n":50,"t":"    : \"=r\" (ret)","off":false},{"n":51,"t":"    : \"r\" (clkid), \"r\" (ts), \"r\" (nr)","off":false},{"n":52,"t":"    : \"memory\");","off":false},{"n":53,"t":"","off":false},{"n":54,"t":"    return ret;","off":false},{"n":55,"t":"}","off":false}],"focus":{"nr":46,"svc":49},"note":null},{"type":"fig","fig":{"type":"table","id":"ids","cols":["clock ID","誰算","seccomp 擋掉 syscall 時"],"rows":[{"cells":["\u003ccode>MONOTONIC\u003c/code>、\u003ccode>REALTIME\u003c/code>","vDSO（讀計數器）","照常"],"cls":"ok"},{"cells":["\u003ccode>*_COARSE\u003c/code>","vDSO（只讀基準，不讀計數器）","照常"],"cls":"ok"},{"cells":["\u003ccode>PROCESS_CPUTIME_ID\u003c/code>","kernel","失敗"],"cls":"bad"}]}},{"type":"p","html":"這帶來觀測上的後果：\u003ccode>strace\u003c/code> 看不到走 vDSO 的 \u003ccode>clock_gettime\u003c/code>，seccomp 也管不到。把它當 syscall 來追蹤或限制會漏掉。"},{"type":"p","html":"這裡還藏著一個相容性承諾：新 kernel 換掉資料頁格式沒關係，因為讀它的程式跟 kernel 一起出貨。user 只依賴函式簽名。"},{"type":"conclude","html":"\u003cb>手法：快路徑只處理自己確定能答對的情況，其餘交回完整路徑。\u003c/b>","proof":"lab 實測：filter 擋掉 \u003ccode>clock_gettime\u003c/code> 後，\u003ccode>MONOTONIC\u003c/code>、\u003ccode>MONOTONIC_COARSE\u003c/code> 仍 \u003ccode>ok\u003c/code>，\u003ccode>PROCESS_CPUTIME_ID\u003c/code> 回 \u003ccode>Operation not permitted\u003c/code>。"}]}],"minutes":12,"prev":{"n":4,"title":"回去之前的待辦","href":"04-return.html","ready":true},"nextCh":null,"toc":[{"n":1,"title":"svc 落地：換到 kernel 並存好現場","href":"01-vector-entry.html"},{"n":2,"title":"從例外原因到那一個函式","href":"02-dispatch.html"},{"n":3,"title":"碰 user 的記憶體","href":"03-uaccess.html"},{"n":4,"title":"回去之前的待辦","href":"04-return.html"},{"n":5,"title":"不進 kernel 就拿到時間","href":"05-vdso.html"}],"meta":{"branch":"HEAD","commit":"87b69755cfd3","sha":"87b69755cfd30f028f8f8822a7f1ea88036f7d88","dirty":[],"generated":"2026-12-25 13:47","config":{"path":"/Users/robert/Desktop/linux-tutor/builds/b1/.config","hash":"fb5e04752e0cf64f"},"files":["arch/arm64/kernel/vdso.c","include/vdso/datapage.h","include/vdso/helpers.h","lib/vdso/gettimeofday.c","arch/arm64/include/asm/arch_timer.h","arch/arm64/include/asm/vdso/gettimeofday.h"],"variant":"Linux 7.4（87b69755cfd3），arm64，build B1；QEMU virt（TCG），cortex-a57 × 2（部分量測用 -cpu max），nokaslr","root":"/Volumes/LinuxSrc/linux"}};
 /*__END__*/
 (function () {
 'use strict';
@@ -340,7 +1487,10 @@ function drawMemory(f, host, stateName) {
 }
 
 function drawFlow(f, host, ctx) {
-  const nodes = f.nodes, cols = Math.max(...nodes.map(n => n.col)) + 1, rows = Math.max(...nodes.map(n => n.row)) + 1;
+  // 有些圖的 col/row 從 1 開始：減掉最小值，左邊和上面才不會空一格
+  const c0 = Math.min(...f.nodes.map(n => n.col)), r0 = Math.min(...f.nodes.map(n => n.row));
+  const nodes = f.nodes.map(n => ({ ...n, col: n.col - c0, row: n.row - r0 }));
+  const cols = Math.max(...nodes.map(n => n.col + (n.span || 1))), rows = Math.max(...nodes.map(n => n.row)) + 1;
   const W = 820, padX = 12, nw = Math.min(f.nodeW || 168, (W - padX * 2) / cols - 22), nh = f.nodeH || 54, rowH = nh + (f.gapY || 46);
   const colW = (W - padX * 2) / cols, H = rows * rowH - (f.gapY || 46) + 24;
   // a node is as wide as its label needs (up to its column span), centred in its cell
@@ -438,7 +1588,7 @@ const FIGS = {}; // id -> {f, host, sel}
 function figure(f, ctx) {
   const box = document.createElement('figure'); box.className = 'fig'; box.id = 'fig-' + f.id; box.dataset.ref = f.id;
   const states = f.type === 'memory' && f.states && f.states.length > 1 ? f.states : null;
-  box.innerHTML = `<div class="ft">${f.title ? `<span class="t">${esc(f.title)}</span>` : ''}${states ? `<div class="tabs">${states.map((s, i) => `<button type="button" data-st="${esc(s.name)}" class="${i ? '' : 'on'}">${esc(s.name)}</button>`).join('')}</div>` : ''}${f.hint !== false && (states || f.type === 'flow' || f.type === 'memory') ? '<span class="fx-hint">滑過程式碼或虛線字，圖上會亮</span>' : ''}</div><div class="body"></div>${f.type === 'memory' ? '<p class="stnote"></p>' : ''}${f.caption ? `<figcaption>${f.caption}</figcaption>` : ''}`;
+  box.innerHTML = `<div class="ft">${f.title ? `<span class="t">${esc(f.title)}</span>` : ''}${['flow', 'memory', 'queue'].includes(f.type) ? '<span class="fx-swipe">可左右滑動</span>' : ''}${states ? `<div class="tabs">${states.map((s, i) => `<button type="button" data-st="${esc(s.name)}" class="${i ? '' : 'on'}">${esc(s.name)}</button>`).join('')}</div>` : ''}${f.hint !== false && (states || f.type === 'flow' || f.type === 'memory') ? '<span class="fx-hint">滑過程式碼或虛線字，圖上會亮</span>' : ''}</div><div class="body"></div>${f.type === 'memory' ? '<p class="stnote"></p>' : ''}${f.caption ? `<figcaption>${f.caption}</figcaption>` : ''}`;
   const host = $('.body', box);
   const rec = FIGS[f.id] = { f, host, box, sel: states ? states[0].name : null };
   rec.show = name => {

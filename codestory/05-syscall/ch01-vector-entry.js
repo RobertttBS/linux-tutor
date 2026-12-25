@@ -25,17 +25,51 @@ P.chapter({ series, n: 1 })
 .section('讓 CPU 落在對的入口', {
   goal: '不同來源、不同種類的例外，各自落在自己的程式。',
   problem: 'svc、page fault、硬體中斷都會打斷 CPU。來自 user 和來自 kernel 自己，要做的事也不同。如果只有一個入口，第一步就得先分類，但此時沒有空暫存器可以做比較。' })
-.p('arm64 讓硬體先分好類。系統暫存器 <code>VBAR_EL1</code> 指向一張<b>向量表</b>，開機時寫一次：')
+.p('arm64 讓硬體先分好類。系統暫存器 <code>VBAR_EL1</code> 指向一張<b>向量表</b>，開機時設好：')
 .code({ file: 'arch/arm64/kernel/head.S', fn: 'SYM_FUNC_START_LOCAL(__primary_switched)', end: 'SYM_FUNC_END(__primary_switched)', from: 'adr_l	x8, vectors', to: 'isb', title: '__primary_switched（節錄）', focus: { a: 'adr_l	x8, vectors', b: 'msr	vbar_el1, x8' } })
 .p('表有 16 格。硬體用兩件事挑格子：<b>從哪裡來</b>（4 組）和<b>哪一種</b>（sync、IRQ、FIQ、SError）。')
 .code({ file: E, fn: 'SYM_CODE_START(vectors)', end: 'SYM_CODE_END(vectors)', title: 'vectors', focus: {
-  k: { has: 'kernel_ventry	1, h, 64, sync', refs: ['g-el1h'] }, u: { has: 'kernel_ventry	0, t, 64, sync', refs: ['g-el0'] } } })
+  k: { has: 'kernel_ventry	1, h, 64, sync', refs: ['vec-b0'] }, u: { has: 'kernel_ventry	0, t, 64, sync', refs: ['vec-c0'] } } })
 .p('跟課本的向量表不同，每一格放的<b>不是位址，是指令</b>，最多 128 位元組。CPU 直接跳到「表的起點 + 格號 × 0x80」開始執行。')
-.fig({ type: 'table', id: 'grp', cols: ['組', '意思', 'svc 走這裡？'], rows: [
-  { id: 'g-el1t', cells: ['<code>1, t</code>', '來自 kernel，用的是 SP_EL0', 'kernel 不這樣跑，全部 panic'] },
-  { id: 'g-el1h', cells: ['<code>1, h</code>', '來自 kernel，用的是 SP_EL1', '否'] },
-  { id: 'g-el0', cells: ['<code>0, t, 64</code>', '來自 64 位元 user', '<b>是</b>，sync 那一格，偏移 <code>0x400</code>'], cls: 'hot' },
-  { id: 'g-el32', cells: ['<code>0, t, 32</code>', '來自 32 位元 user', '否'] } ] })
+.p('把 16 格排成 4 × 4，看 <code>svc</code> 落在哪一格。四列由上到下，就是上面程式碼的 <code>1, t</code>、<code>1, h</code>、<code>0, t, 64</code>、<code>0, t, 32</code>：')
+.fig({ type: 'tree', id: 'vec',
+  title: '16 個入口：看來源選列，看種類選欄',
+  alt: '4 乘 4 的向量表。列是從哪裡來：kernel 用 SP_EL0、kernel 用 SP_EL1、64 位元 user、32 位元 user。欄是 sync、IRQ、FIQ、SError。64 位元 user 的 svc 落在第三列第一欄，偏移 0x400',
+  width: 390, height: 276,
+  legend: '格子裡是離 VBAR_EL1 的偏移，每格 0x80（128）位元組。sync 是正在執行的指令引起的例外，例如 svc 和 page fault；IRQ、FIQ 是中斷；SError 是非同步的硬體錯誤。虛線那一列 kernel 不會用到，走到就 panic。',
+  items: {
+    ax: { shape: 'text', x: 6, y: 36, label: '從哪裡來', size: 14, anchor: 'start' },
+    ay: { shape: 'text', x: 235, y: 13, label: '哪一種', size: 14 },
+    h0: { shape: 'text', x: 127, y: 36, label: 'sync', size: 15 },
+    h1: { shape: 'text', x: 199, y: 36, label: 'IRQ', size: 15 },
+    h2: { shape: 'text', x: 271, y: 36, label: 'FIQ', size: 15 },
+    h3: { shape: 'text', x: 343, y: 36, label: 'SError', size: 15 },
+    an: { shape: 'text', x: 6, y: 63, label: 'kernel', size: 15, anchor: 'start' },
+    as: { shape: 'text', x: 6, y: 82, label: '用 SP_EL0', size: 14, anchor: 'start' },
+    a0: { shape: 'box', x: 127, y: 72, w: 66, h: 48, label: '0x000', tone: 'mute' },
+    a1: { shape: 'box', x: 199, y: 72, w: 66, h: 48, label: '0x080', tone: 'mute' },
+    a2: { shape: 'box', x: 271, y: 72, w: 66, h: 48, label: '0x100', tone: 'mute' },
+    a3: { shape: 'box', x: 343, y: 72, w: 66, h: 48, label: '0x180', tone: 'mute' },
+    bn: { shape: 'text', x: 6, y: 121, label: 'kernel', size: 15, anchor: 'start' },
+    bs: { shape: 'text', x: 6, y: 140, label: '用 SP_EL1', size: 14, anchor: 'start' },
+    b0: { shape: 'box', x: 127, y: 130, w: 66, h: 48, label: '0x200', tone: 'plain' },
+    b1: { shape: 'box', x: 199, y: 130, w: 66, h: 48, label: '0x280', tone: 'plain' },
+    b2: { shape: 'box', x: 271, y: 130, w: 66, h: 48, label: '0x300', tone: 'plain' },
+    b3: { shape: 'box', x: 343, y: 130, w: 66, h: 48, label: '0x380', tone: 'plain' },
+    cn: { shape: 'text', x: 6, y: 179, label: 'user', size: 15, anchor: 'start' },
+    cs: { shape: 'text', x: 6, y: 198, label: '64 位元', size: 14, anchor: 'start' },
+    c0: { shape: 'box', x: 127, y: 188, w: 66, h: 48, label: '0x400', sub: 'svc', tone: 'accent' },
+    c1: { shape: 'box', x: 199, y: 188, w: 66, h: 48, label: '0x480', tone: 'plain' },
+    c2: { shape: 'box', x: 271, y: 188, w: 66, h: 48, label: '0x500', tone: 'plain' },
+    c3: { shape: 'box', x: 343, y: 188, w: 66, h: 48, label: '0x580', tone: 'plain' },
+    dn: { shape: 'text', x: 6, y: 237, label: 'user', size: 15, anchor: 'start' },
+    ds: { shape: 'text', x: 6, y: 256, label: '32 位元', size: 14, anchor: 'start' },
+    d0: { shape: 'box', x: 127, y: 246, w: 66, h: 48, label: '0x600', tone: 'plain' },
+    d1: { shape: 'box', x: 199, y: 246, w: 66, h: 48, label: '0x680', tone: 'plain' },
+    d2: { shape: 'box', x: 271, y: 246, w: 66, h: 48, label: '0x700', tone: 'plain' },
+    d3: { shape: 'box', x: 343, y: 246, w: 66, h: 48, label: '0x780', tone: 'plain' } },
+  edges: {}, hot: ['c0'] })
+.p(`64 位元 user 的 <code>svc</code> 固定落在 ${r('vec-c0', '<code>0x400</code>')}。user 的 page fault 也是 sync，落在同一格，所以下一回還要再分一次。kernel 自己讀 user 記憶體時發生的 page fault，則落在 ${r('vec-b0', '<code>0x200</code>')}（第 3 回會用到）。`)
 .aside('<p>為什麼 SP_EL0 那一組 kernel 不用卻要填：硬體規定 16 格都存在。kernel 放的是會報告狀況後停下來的處理函式（<code>UNHANDLED</code> 巨集），真的走到表示有嚴重錯誤。</p>', { kind: 'deep' })
 .conclude('<b>手法：讓硬體的分派替你做第一層判斷</b>，每個入口的程式碼就能假設自己的來源。',
   { proof: 'GDB 停在 <code>vectors+0x400</code>（第 9 格），<code>VBAR_EL1 == &amp;vectors</code> 為 1。', cite: ['arch/arm64/kernel/entry-common.c', 'UNHANDLED(el1t, 64, sync)'] })
@@ -46,7 +80,7 @@ P.chapter({ series, n: 1 })
 .p('每個向量格的內容由 <code>kernel_ventry</code> 這個<b>組語巨集</b>展開。巨集是組譯時的文字代換，不是函式呼叫。先看它切空間和檢查的部分：')
 .code({ file: E, fn: '.macro kernel_ventry', end: '.org .Lventry_start\\@ + 128', from: 'sub	sp, sp, #PT_REGS_SIZE', to: 'b	el\\el\\ht\\()_\\regsize\\()_\\label', title: 'kernel_ventry（節錄：切空間與檢查）', focus: {
   sub: { has: 'sub	sp, sp, #PT_REGS_SIZE', refs: ['s-regs'] }, chk: 'tbnz	x0, #THREAD_SHIFT, 0f', go: 'b	el\\el\\ht\\()_\\regsize\\()_\\label' } })
-.p('第一行把 <code>sp</code> 往下移一個 <code>pt_regs</code> 的大小。中間三行是一個小把戲：用加減法讓 <code>sp</code> 和 <code>x0</code> 暫時交換角色，才能對 <code>sp</code> 的值測試一個 bit（測 bit 的指令 <code>tbnz</code> 不能直接吃 <code>sp</code>），測完再換回來。沒有用到任何額外的暫存器。')
+.p('第一行把 <code>sp</code> 往下移一個 <code>pt_regs</code> 的大小。接下來五行是一個小把戲，因為測 bit 的指令 <code>tbnz</code> 不能直接吃 <code>sp</code>。前兩行用加減法讓 <code>sp</code> 暫存兩者的和、<code>x0</code> 變成原本的 <code>sp</code>；第三行用 <code>tbnz</code> 測 <code>x0</code>；沒有溢位的話，後兩行再用減法把 <code>x0</code> 和 <code>sp</code> 依序還原。沒有用到任何額外的暫存器。逐步的動畫在 Ch4 第 4 回。')
 .p('測的是第 <code>THREAD_SHIFT</code>（14）個 bit。kernel stack 大小 16 KiB，配置時對齊到 32 KiB。所以合法範圍內這個 bit 一定是 0；往下掉出堆疊底端，它就變成 1。')
 .fig({ type: 'memory', id: 'st', title: '一條 kernel stack（左邊是低位址）', regions: [
   { id: 's-guard', label: '下面的 16 KiB', sub: 'bit 14 = 1', w: 4, cls: 'bad' },

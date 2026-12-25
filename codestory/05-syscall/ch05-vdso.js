@@ -13,12 +13,32 @@ P.chapter({ series, n: 5 })
   problem: '讀時間很頻繁：log、timeout、效能量測都在做。每次付一趟進出 kernel 的成本不划算。但時間的基準由 kernel 維護，user 不能自己生出來。需要一個「kernel 寫、user 讀」的通道。' })
 .p('kernel 在 <code>exec</code> 載入程式時，多映射兩段東西。一段叫 <b>vDSO</b>（virtual dynamic shared object）：一個真正的 ELF 共享函式庫，內容跟著 kernel 映像走。另一段是它要讀的資料頁，<code>/proc/self/maps</code> 裡叫 <code>[vvar]</code>。')
 .code({ file: V, fn: 'static int __setup_additional_pages(enum vdso_abi abi,', from: 'vdso_text_len = vdso_info[abi].vdso_pages << PAGE_SHIFT;', to: 'vdso_info[abi].cm);', title: '__setup_additional_pages()（節錄）', skip: [['if (IS_ERR_VALUE(vdso_base)) {', '}']], focus: {
-  data: { has: 'ret = vdso_install_vvar_mapping(mm, vdso_base);', refs: ['m-data'] }, ctx: 'mm->context.vdso = (void *)vdso_base;', text: { has: 'VM_READ|VM_EXEC|gp_flags|', refs: ['m-text'] } } })
-.fig({ type: 'memory', id: 'map', title: '一個 process 裡的兩段映射', regions: [
-  { id: 'm-data', label: '[vvar]', sub: 'r--  16 KiB', w: 4, cls: 'meta' },
-  { id: 'm-text', label: '[vdso]', sub: 'r-x  8 KiB', w: 2, cls: 'data' } ],
-  caption: '大小是 B1 上 /proc/self/maps 量到的。位址每次隨機。' })
+  data: { has: 'ret = vdso_install_vvar_mapping(mm, vdso_base);', refs: ['pg-ad'] }, ctx: 'mm->context.vdso = (void *)vdso_base;', text: { has: 'VM_READ|VM_EXEC|gp_flags|', refs: ['pg-at'] } } })
 .p('程式怎麼找到它？<code>exec</code> 時 kernel 在 auxiliary vector 放一項 <code>AT_SYSINFO_EHDR</code>，值就是 <code>mm-&gt;context.vdso</code>。C library 解析那份 ELF，找到 <code>__kernel_clock_gettime</code>。所有 process 映射的是<b>同一批實體頁</b>。')
+.p('下圖看兩個 process 的四段映射，各自指到哪一頁：')
+.fig({ type: 'tree', id: 'pg',
+  title: '兩個 process 看到的是同一批實體頁',
+  alt: 'process A 和 process B 的 [vvar] 都指向同一張時間資料頁，[vdso] 都指向同一份 vDSO 程式頁；kernel 只寫時間資料頁',
+  width: 390, height: 282,
+  legend: '同一種頁在兩個 process 裡的位址不同。[vvar] 有 4 頁（16 KiB），只畫存時間的那一頁；[vdso] 在 B1 是 2 頁（8 KiB），畫成一格。在 time namespace 裡的 process，[vvar] 的這一格會改指另一張特別的頁。',
+  items: {
+    pa: { shape: 'box', x: 60, y: 168, w: 108, h: 154 }, pb: { shape: 'box', x: 330, y: 168, w: 108, h: 154 },
+    ph: { shape: 'box', x: 195, y: 168, w: 122, h: 154 },
+    ta: { shape: 'text', x: 60, y: 262, label: 'process A', size: 14 }, tb: { shape: 'text', x: 330, y: 262, label: 'process B', size: 14 },
+    tp: { shape: 'text', x: 195, y: 262, label: '實體記憶體', size: 14 },
+    k: { shape: 'box', x: 195, y: 30, w: 118, h: 40, label: 'kernel' },
+    ad: { shape: 'box', x: 60, y: 130, w: 84, h: 50, label: '[vvar]', sub: '唯讀' },
+    at: { shape: 'box', x: 60, y: 206, w: 84, h: 50, label: '[vdso]', sub: '可執行' },
+    bd: { shape: 'box', x: 330, y: 130, w: 84, h: 50, label: '[vvar]', sub: '唯讀' },
+    bt: { shape: 'box', x: 330, y: 206, w: 84, h: 50, label: '[vdso]', sub: '可執行' },
+    d: { shape: 'box', x: 195, y: 130, w: 104, h: 50, label: '時間資料頁', tone: 'accent' },
+    t: { shape: 'box', x: 195, y: 206, w: 104, h: 50, label: 'vDSO 程式頁' } },
+  edges: {
+    'k-d': { from: 'k', to: 'd', label: '更新時間' },
+    'ad-d': { from: 'ad', to: 'd' }, 'bd-d': { from: 'bd', to: 'd' },
+    'at-t': { from: 'at', to: 't' }, 'bt-t': { from: 'bt', to: 't' } },
+  hot: ['d'] })
+.p('kernel 只要寫一次時間資料頁，所有 process 就都讀得到新的值。兩段映射在各個 process 裡的位址是隨機的，所以要靠 <code>AT_SYSINFO_EHDR</code> 告訴程式。')
 .aside('<p>vDSO 匯出的符號和版本是穩定的 user ABI。同一份 vDSO 裡還有 <code>__kernel_rt_sigreturn</code>：上一回訊號 handler 返回時，就是回到這裡再發系統呼叫。</p>', { kind: 'deep' })
 .conclude('<b>手法：把 kernel 的程式以函式庫形式借給 user</b>，介面是函式呼叫，實作仍由 kernel 版本決定。',
   { proof: '<code>/proc/self/maps</code> 有 <code>r--p … [vvar]</code>（16 KiB）和 <code>r-xp … [vdso]</code>（8 KiB）。', cite: ['Documentation/ABI/stable/vdso', 'maps an ELF DSO into that program\'s address space.'] })
@@ -38,13 +58,30 @@ P.chapter({ series, n: 5 })
   { id: 's-seq', name: 'seq', val: '偶數 = 穩定', note: '讀寫雙方唯一的協調', cls: 'hot' },
   { id: 's-base', name: 'cycle_last、basetime[]', val: '上次更新時的計數值與時間' },
   { id: 's-mult', name: 'mult、shift', val: '2^27、23', note: '計數值換算奈秒' } ] })
-.fig({ type: 'table', id: 'sq', title: '一次撞上更新的讀', cols: ['寫者（kernel）', 'seq', '讀者（user）'], rows: [
-  { cells: ['', '238', '讀 seq=238（偶數），開始讀資料'] },
-  { cells: ['<code>write_begin</code>', '239', ''] },
-  { cells: ['改 cycle_last、basetime', '239', '讀到一部分新、一部分舊'], cls: 'bad' },
-  { cells: ['<code>write_end</code>', '240', ''] },
-  { cells: ['', '240', '再讀 seq=240 ≠ 238，丟掉重讀'], cls: 'ok' } ],
-  caption: '這叫 seqcount。讀者可能重試，寫者永遠不等。' })
+.p('把寫者和讀者放在同一條時間軸上。看讀者的兩次嘗試，各自前後讀到的序號一不一樣：')
+.fig({ type: 'timeline', id: 'ov',
+  title: '讀到一半被改過，前後序號就會不同',
+  alt: '時間軸：寫者改資料時序號從 238 變成 239，改完變成 240。讀者第一次讀跨過這段更新，前後讀到 238 和 240，丟掉重讀；第二次讀整段都在更新之後，前後都是 240，採用',
+  width: 390, height: 276,
+  legend: '橫軸是時間，不按比例，序號的數字是舉例。虛線是讀者讀序號的時刻，兩條虛線之間讀資料。如果讀者來的時候序號是奇數，它會先等到偶數才開始讀資料（圖中沒有畫）。',
+  items: {
+    r1: { shape: 'vline', x: 118, y: 159, h: 126 }, r2: { shape: 'vline', x: 228, y: 159, h: 126 },
+    r3: { shape: 'vline', x: 274, y: 159, h: 126 }, r4: { shape: 'vline', x: 366, y: 159, h: 126 },
+    lw: { shape: 'text', x: 12, y: 18, label: '寫者（kernel）', anchor: 'start', size: 14 },
+    w: { shape: 'bar', x: 148, y: 44, w: 60, h: 26, label: '改資料', tone: 'accent' },
+    ls: { shape: 'text', x: 12, y: 78, label: '序號（奇數＝正在改）', anchor: 'start', size: 14 },
+    s0: { shape: 'bar', x: 12, y: 104, w: 130, h: 26, label: '238' },
+    s1: { shape: 'bar', x: 142, y: 104, w: 72, h: 26, label: '239', tone: 'warn' },
+    s2: { shape: 'bar', x: 214, y: 104, w: 164, h: 26, label: '240' },
+    lr: { shape: 'text', x: 12, y: 142, label: '讀者（user）', anchor: 'start', size: 14 },
+    a: { shape: 'bar', x: 118, y: 168, w: 110, h: 26, label: '第一次讀', tone: 'red' },
+    b: { shape: 'bar', x: 274, y: 168, w: 92, h: 26, label: '第二次讀', tone: 'ok' },
+    ln: { shape: 'text', x: 12, y: 234, label: '讀到的序號', anchor: 'start', size: 14 },
+    n1: { shape: 'text', x: 118, y: 234, label: '238', size: 14 }, n2: { shape: 'text', x: 228, y: 234, label: '240', size: 14 },
+    n3: { shape: 'text', x: 274, y: 234, label: '240', size: 14 }, n4: { shape: 'text', x: 366, y: 234, label: '240', size: 14 },
+    va: { shape: 'text', x: 173, y: 260, label: '不同，丟掉重讀', size: 14 }, vb: { shape: 'text', x: 320, y: 260, label: '相同，採用', size: 14 } },
+  edges: {}, hot: ['s1'] })
+.p('讀資料的那段時間只要碰到寫者改資料，結束時的序號就跟開始時不同，讀者自己就能發現。這叫 <b>seqcount</b>。讀者可能重試，寫者永遠不等讀者。')
 .p('結構裡的 ' + r('s-mult', '<code>mult</code>') + ' 和 <code>shift</code> 是計數值換算奈秒的定點數係數。這樣 user 端只需要乘法和移位。')
 .aside('<p><b>seqcount 的使用條件。</b>讀區段要能重做，不能有副作用。資料裡不能有「讀了就去解參考」的指標：讀到一半的指標可能是垃圾。寫者之間需要另外互斥（這裡由 timekeeping 的 lock 保證）。kernel 裡的 <code>seqcount_t</code> 與 <code>seqlock_t</code> 是同一招。</p>', { kind: 'warn' })
 .p('注意兩個 barrier 是成對的。寫者的 <code>smp_wmb()</code> 保證「序號變奇數」先於資料寫入、資料寫入先於「序號變偶數」。讀者的 <code>smp_rmb()</code> 保證資料讀取夾在兩次序號讀取之間。只放一邊沒有用：CPU 仍然可能讓另一邊看到重排後的結果。arm64 上它們分別是 <code>dmb ishst</code> 和 <code>dmb ishld</code>。')

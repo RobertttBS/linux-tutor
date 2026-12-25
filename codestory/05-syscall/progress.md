@@ -193,3 +193,7 @@
 - vc：三組欄位的用途。
 - fc：實際指令的主幹。
 - ids：查結果用的表。
+
+#### 補圖結果（2026-12-25）
+- 完成：vec、win、spec、fix、perm（表格）、lost、sig、life、ov、pg。取代的舊圖：grp、order、ex、ld、rs、tl、sq、map。
+- 事實審查：圖沒有 P1；`nos` 圖對 `csdb` 的說明有 1 個 P1，已修。新手審查：沒有 P1。P2 已處理。

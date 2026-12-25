@@ -41,6 +41,9 @@ repo：`/Users/robert/Desktop/linux-tutor`。原始碼：`/Volumes/LinuxSrc/linu
 - static key 改指令：Ch1 r5 `flip`、`wait`；ftrace 函式入口：Ch17 r3 `site`
 - lazy mm：Ch4 r5 `lazy`；on_cpu 等待：Ch4 r5 `oncpu`（Ch6 r4 避開）
 - 讀者與寬限期：Ch10 r2 `gp`
+- full／lazy 搶佔時機：Ch6 第 5 回 `when`；`preempt_count` 與 need_resched 反著存：Ch6 第 5 回 `pc`。
+- 「先檢查再宣告會漏叫」：Ch7 第 2 回 `miss`（只教程式順序，barrier 在 Ch9）；鎖住 rq 後要再比一次：Ch7 第 1 回 `again`。
+- seqcount 讀寫重疊：Ch5 第 5 回 `ov` 已完成，可以引用。
 
 ## 規劃者（只讀不改專案檔案）
 1. 讀完整章：`series.json`、每一個 `chNN-*.js`、`progress.md`，並看 `codeviz/<章>/` 有哪些逐步頁（不要做一樣的東西）。

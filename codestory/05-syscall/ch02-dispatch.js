@@ -30,16 +30,39 @@ P.chapter({ series, n: 2 })
   problem: 'kernel 裡有幾套系統在追蹤「這顆 CPU 現在在做什麼」：lockdep 記中斷開關、RCU 要知道 CPU 是不是在 user space、tracing 記事件。硬體切到 EL1 時它們不會自動知道。在更新完之前呼叫會用到這些系統的程式，結果是錯的。' })
 .p('svc 這一支很短，順序就是重點：')
 .code({ file: C, fn: 'static void noinstr el0_svc(struct pt_regs *regs)', focus: {
-  in: { has: 'arm64_syscall_enter_from_user_mode(regs);', refs: ['o-in'] }, irq: { has: 'local_daif_restore(DAIF_PROCCTX);', refs: ['o-irq'] }, run: { has: 'do_el0_svc(regs);', refs: ['o-run'] }, out: { has: 'arm64_syscall_exit_to_user_mode(regs);', refs: ['o-out'] } } })
+  in: { has: 'arm64_syscall_enter_from_user_mode(regs);', refs: ['win-t1', 'win-k1'] }, irq: { has: 'local_daif_restore(DAIF_PROCCTX);', refs: ['win-t2', 'win-k2'] }, run: { has: 'do_el0_svc(regs);', refs: ['win-i2'] }, out: { has: 'arm64_syscall_exit_to_user_mode(regs);', refs: ['win-t3', 'win-k3', 'win-t4', 'win-k4'] } } })
 .p('<code>arm64_syscall_enter_from_user_mode()</code> 裡做狀態更新的是通用程式 <code>enter_from_user_mode()</code>。arm64 選了 <code>GENERIC_IRQ_ENTRY</code>，所以進出狀態管理跟其他架構共用：')
 .code({ file: 'include/linux/irq-entry-common.h', fn: 'static __always_inline void enter_from_user_mode(struct pt_regs *regs)', focus: {
   ld: 'lockdep_hardirqs_off(CALLER_ADDR0);', ct: 'user_exit_irqoff();', tr: 'trace_hardirqs_off_finish();' } })
-.fig({ type: 'flow', id: 'order', title: 'el0_svc 的順序', nodes: [
-  { id: 'o-in', label: '更新追蹤狀態', sub: '中斷仍關', kind: 'code', col: 1, row: 1 },
-  { id: 'o-irq', label: '打開中斷', sub: '之後可被搶占', kind: 'note', col: 1, row: 2 },
-  { id: 'o-run', label: '執行系統呼叫', kind: 'code', col: 1, row: 3 },
-  { id: 'o-out', label: '回 user 的收尾', sub: '關中斷、待辦', kind: 'code', col: 1, row: 4 } ],
-  edges: [ { from: 'o-in', to: 'o-irq', kind: 'call' }, { from: 'o-irq', to: 'o-run', kind: 'call' }, { from: 'o-run', to: 'o-out', kind: 'call' } ] })
+.p('看中斷打開的那一段，和追蹤狀態正確的那一段，誰包住誰：')
+.fig({ type: 'timeline', id: 'win',
+  title: '中斷打開的那一段，包在「狀態正確」裡面',
+  alt: '時間軸：進 kernel 後先把追蹤狀態更新完，再打開中斷執行系統呼叫；離開時先關中斷，最後才把追蹤狀態切回 user。只有追蹤狀態正確的那一段能跑一般 C 程式，頭尾兩段受限',
+  width: 390, height: 336,
+  legend: '橫軸由左到右是 el0_svc() 由上到下，示意不按比例。「追蹤狀態」是 lockdep、RCU、tracing 對這顆 CPU 的紀錄。「受限」是只能跑 noinstr 函式，不能直接呼叫一般函式。③ 之後處理待辦時會短暫再打開中斷（第 4 回），圖中沒有畫。',
+  items: {
+    t1: { shape: 'vline', x: 78, y: 124, h: 192, label: '①' },
+    t2: { shape: 'vline', x: 126, y: 124, h: 192, label: '②' },
+    t3: { shape: 'vline', x: 264, y: 124, h: 192, label: '③' },
+    t4: { shape: 'vline', x: 312, y: 124, h: 192, label: '④' },
+    l1: { shape: 'text', x: 8, y: 42, label: '追蹤狀態', anchor: 'start', size: 14 },
+    s1: { shape: 'bar', x: 8, y: 68, w: 70, h: 30, tone: 'warn', label: '還沒更新' },
+    s2: { shape: 'bar', x: 78, y: 68, w: 234, h: 30, tone: 'ok', label: '正確' },
+    s3: { shape: 'bar', x: 312, y: 68, w: 70, h: 30, tone: 'warn', label: '已切回' },
+    l2: { shape: 'text', x: 8, y: 106, label: '中斷', anchor: 'start', size: 14 },
+    i1: { shape: 'bar', x: 8, y: 132, w: 118, h: 30, tone: 'black', label: '關' },
+    i2: { shape: 'bar', x: 126, y: 132, w: 138, h: 30, tone: 'accent', label: '開：執行系統呼叫' },
+    i3: { shape: 'bar', x: 264, y: 132, w: 118, h: 30, tone: 'black', label: '關' },
+    l3: { shape: 'text', x: 8, y: 170, label: '能跑什麼', anchor: 'start', size: 14 },
+    c1: { shape: 'bar', x: 8, y: 196, w: 70, h: 30, tone: 'red', label: '受限' },
+    c2: { shape: 'bar', x: 78, y: 196, w: 234, h: 30, tone: 'ok', label: '一般 C 程式' },
+    c3: { shape: 'bar', x: 312, y: 196, w: 70, h: 30, tone: 'red', label: '受限' },
+    k1: { shape: 'text', x: 8, y: 244, label: '① 追蹤狀態更新完', anchor: 'start', size: 14 },
+    k2: { shape: 'text', x: 8, y: 268, label: '② 打開中斷', anchor: 'start', size: 14 },
+    k3: { shape: 'text', x: 8, y: 292, label: '③ 關中斷，處理回 user 前的待辦', anchor: 'start', size: 14 },
+    k4: { shape: 'text', x: 8, y: 316, label: '④ 追蹤狀態切回 user', anchor: 'start', size: 14 } },
+  edges: {}, hot: ['i2'] })
+.p('進來時先更新狀態，再開中斷；離開時先關中斷，最後才切回狀態。所以中斷進來時，追蹤狀態一定已經正確。頭尾兩小段還不能呼叫一般函式。')
 .p('<code>DAIF_PROCCTX</code> 的值是 0，四個遮罩位全部清掉。<b>系統呼叫執行期間，中斷是開著的，也可以被搶占、可以睡覺。</b>它跑在呼叫者自己的 process context，不是中斷 context。')
 .p('函式上的 <code>noinstr</code> 把它放進 <code>.noinstr.text</code> 區段，並且關掉追蹤與各種檢測的插樁。原因就是上面那個問題：追蹤掛點本身需要 RCU 已經在看。')
 .aside('<p><b>改 entry 路徑時的規則。</b>在 <code>noinstr</code> 函式裡呼叫一般函式，要包在 <code>instrumentation_begin()</code> / <code>instrumentation_end()</code> 之間，而且只能放在狀態已經建立之後。<code>CONFIG_NOINSTR_VALIDATION</code> 的自動檢查要架構選 <code>HAVE_NOINSTR_VALIDATION</code>；<code>arch/arm64/Kconfig</code> 沒有選，所以 arm64 上這條規則靠 review 守。</p>', { kind: 'deep' })
@@ -68,10 +91,30 @@ P.chapter({ series, n: 2 })
   problem: '號碼完全由 user 控制。課本做法是「比大小，然後查表」。現代 CPU 會在比較完成前就推測執行下去：用一個超大的索引讀表，讀到什麼就影響了 cache，攻擊者能從 cache 量出內容。' })
 .code({ file: SC, fn: 'static void invoke_syscall(struct pt_regs *regs, unsigned int scno,', focus: {
   kst: 'add_random_kstack_offset();', chk: { has: 'if (likely(scno < sc_nr)) {', refs: ['n-cmp'] }, idx: { has: 'syscall_fn = syscall_table[array_index_nospec(scno, sc_nr)];', refs: ['n-mask'] }, ni: 'ret = do_ni_syscall(regs, scno);', ret: 'syscall_set_return_value(current, regs, 0, ret);' } })
-.p('<code>array_index_nospec()</code> 不靠分支，用算術算出遮罩：索引合法時全 1，不合法時全 0。遮罩跟索引做 AND。<b>資料相依沒辦法被猜</b>，所以猜錯的路徑也只能讀到第 0 格。')
+.p('<code>array_index_nospec()</code> 不靠分支，用算術算出遮罩：索引合法時全 1，不合法時全 0。遮罩跟索引做 AND。<b>遮罩是算出來的，不靠猜分支</b>；後面的 <code>csdb</code> 確保 CPU 不會先拿預測的遮罩來用。兩者合起來，猜錯的路徑也只能讀到第 0 格。')
+.p('看一個越界的號碼。在「發現越界」之前，兩種寫法各讀到哪裡：')
+.fig({ type: 'timeline', id: 'spec',
+  title: '偷跑擋不住，但遮罩讓它只能讀到第 0 格',
+  alt: '時間軸：越界的號碼還在比大小時，CPU 已先往下讀表。沒有遮罩時讀到表外的值，結果丟掉後 cache 仍留下痕跡；有遮罩時索引先變成 0，只讀到第 0 格',
+  width: 390, height: 262,
+  legend: '橫軸是時間，示意不按比例；號碼是越界的。讀到的值要再被拿去用一次，cache 的痕跡才會洩漏它的內容，圖中合併成一段。索引合法時遮罩是全 1，AND 之後不變。這是硬體行為，本機沒有量測。',
+  items: {
+    end: { shape: 'vline', x: 226, y: 140, h: 224, label: '發現越界' },
+    l0: { shape: 'text', x: 8, y: 42, label: '比大小', anchor: 'start', size: 14 },
+    cmp: { shape: 'bar', x: 8, y: 68, w: 218, h: 30, label: '結果還沒算出來' },
+    drop: { shape: 'text', x: 304, y: 68, label: '丟掉偷跑的結果', size: 14 },
+    l1: { shape: 'text', x: 8, y: 114, label: '沒有遮罩', anchor: 'start', size: 14 },
+    bad: { shape: 'bar', x: 40, y: 146, w: 186, h: 30, tone: 'red', label: '偷跑：讀表外的值' },
+    leak: { shape: 'bar', x: 226, y: 146, w: 156, h: 30, tone: 'warn', label: 'cache 留下痕跡' },
+    l2: { shape: 'text', x: 8, y: 192, label: '有遮罩', anchor: 'start', size: 14 },
+    mask: { shape: 'bar', x: 40, y: 224, w: 94, h: 30, tone: 'accent', label: '索引 AND 0' },
+    zero: { shape: 'bar', x: 134, y: 224, w: 92, h: 30, tone: 'ok', label: '讀第 0 格' },
+    safe: { shape: 'bar', x: 226, y: 224, w: 156, h: 30, tone: 'mute', label: '沒碰到表外的值' } },
+  edges: {}, hot: ['bad', 'zero'] })
+.p('結果可以丟掉，cache 的痕跡收不回來。遮罩不阻止偷跑，只讓偷跑讀不到表外。下面的指令先比大小，再算遮罩、夾住索引：')
 .fig({ type: 'chain', id: 'nos', items: [
   { id: 'n-cmp', fn: 'cmp w1, #0x1d8', depth: 0, note: '編譯結果：分支版的檢查，超過就走 ni_syscall' },
-  { id: 'n-mask', fn: 'cmp x0, #0x1d9 ; ngc x0, xzr ; csdb', depth: 0, note: '不分支算遮罩；csdb 擋住往後的推測', cls: 'hot' },
+  { id: 'n-mask', fn: 'cmp x0, #0x1d9 ; ngc x0, xzr ; csdb', depth: 0, note: '不分支算遮罩；csdb 保證後面用的遮罩不是預測值', cls: 'hot' },
   { id: 'n-and', fn: 'and w1, w1, w0', depth: 0, note: '索引被遮罩', cls: 'hot' },
   { id: 'n-ld', fn: 'ldr x1, [x2, x1, lsl #3] ; blr x1', depth: 0, note: '取函式指標並呼叫' } ] })
 .p('上面的指令是 <code>B1</code> 的 <code>invoke_syscall</code> 實際反組譯出來的。<code>0x1d9</code> 是 473，表的項數。')

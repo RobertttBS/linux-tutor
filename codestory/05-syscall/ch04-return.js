@@ -40,6 +40,28 @@ P.chapter({ series, n: 4 })
   off: 'local_irq_disable();', prep: 'syscall_exit_to_user_mode_prepare(regs);', mask: 'local_daif_mask();', out: 'exit_to_user_mode();' } })
 .p('中斷和 page fault 用的 <code>arm64_exit_to_user_mode()</code> 長得幾乎一樣。兩者都會走到通用的迴圈 <code>exit_to_user_mode_loop()</code>。')
 .p('先<b>關中斷再讀旗標</b>是關鍵。若讀完「沒事」之後、返回之前中斷還開著，一個訊號可能剛好插進來，process 就帶著未處理的訊號回 user，直到下次進 kernel 才發現。關著中斷讀，IPI 會掛著，等 <code>eret</code> 後立刻觸發。', { walk: { href: '../../codeviz/05-syscall/write.html', label: '逐步看：一次 write() 從 svc 到 eret' } })
+.p('下圖比較兩種順序。訊號都在「讀完旗標、還沒返回」時到達，看 IPI 什麼時候被處理。')
+.fig({ type: 'timeline', id: 'lost',
+  title: '先關中斷再讀旗標，晚到的訊號才不會漏掉',
+  alt: '時間軸：中斷開著時，讀完旗標才到的 IPI 在 kernel 裡就處理掉，訊號留到 user 沒人處理；先關中斷時 IPI 會掛著，返回 user 立刻再進 kernel 送訊號',
+  width: 390, height: 242,
+  legend: '橫軸是時間，示意不按比例。上組是假想的寫法，kernel 沒有這樣做。訊號由另一顆 CPU 送來：先設旗標，再送 IPI。',
+  items: {
+    v1: { shape: 'vline', x: 164, y: 132, h: 192 }, v2: { shape: 'vline', x: 236, y: 132, h: 192 },
+    t1: { shape: 'text', x: 164, y: 20, label: '訊號到', size: 14 }, t2: { shape: 'text', x: 236, y: 20, label: '返回 user', size: 14 },
+    a: { shape: 'text', x: 12, y: 52, label: '錯：中斷還開著', anchor: 'start', size: 14 },
+    ai: { shape: 'bar', x: 12, y: 78, w: 224, h: 26, label: '中斷：開', tone: 'accent' },
+    ar: { shape: 'bar', x: 66, y: 110, w: 92, h: 26, label: '讀旗標：沒事' },
+    ap: { shape: 'bar', x: 164, y: 110, w: 72, h: 26, label: '處理 IPI' },
+    au: { shape: 'bar', x: 236, y: 110, w: 142, h: 26, label: '訊號沒人處理', tone: 'red' },
+    b: { shape: 'text', x: 12, y: 152, label: '對：先關中斷再讀', anchor: 'start', size: 14 },
+    bo: { shape: 'bar', x: 12, y: 178, w: 42, h: 26, label: '開', tone: 'accent' },
+    bi: { shape: 'bar', x: 54, y: 178, w: 182, h: 26, label: '中斷：關', tone: 'black' },
+    br: { shape: 'bar', x: 66, y: 210, w: 92, h: 26, label: '讀旗標：沒事' },
+    bp: { shape: 'bar', x: 164, y: 210, w: 72, h: 26, label: 'IPI 掛著', tone: 'warn' },
+    bu: { shape: 'bar', x: 236, y: 210, w: 142, h: 26, label: '再進 kernel 送訊號', tone: 'ok' } },
+  edges: {}, hot: ['au', 'bu'] })
+.p('上組的 IPI 打斷的是 kernel 自己。從這種中斷返回時，kernel 只看要不要換人，不送訊號，所以 IPI 白白用掉了。下組的 IPI 等到 user 才觸發，回程會再走一次出口，就看到旗標。', { cite: ['include/linux/irq-entry-common.h', 'static inline void irqentry_exit_to_kernel_mode_preempt(struct pt_regs *regs,'] })
 .p('這也說明了一個常見現象：process 睡在不可中斷狀態（<code>D</code>）時，<code>SIGKILL</code> 看起來「沒用」。旗標已經設好，但它還沒走到出口。要讓等待能被訊號打斷，driver 得用 <code>wait_event_interruptible()</code> 或 <code>wait_event_killable()</code>。')
 .p('改這條路徑的程式時，守住一個不變量：<b>任何回 user 的路徑都必須經過旗標檢查</b>。新加的旗標要放進 <code>EXIT_TO_USER_MODE_WORK</code>，否則設了也沒人看。')
 .conclude('<b>手法：非同步事件只設旗標，由接收者在安全的固定點處理。</b>',
@@ -68,12 +90,55 @@ P.chapter({ series, n: 4 })
   problem: '<code>read()</code> 睡在空的 pipe 上，訊號來了。它必須醒來讓 handler 執行。handler 跑完後，這個 <code>read()</code> 要怎麼辦？回錯誤給 user，還是當作沒發生？' })
 .p('睡眠的程式被訊號叫醒時回 <code>-ERESTARTSYS</code>。這個值大於一般 errno（512），只在 kernel 內部用。出口的訊號處理看到它：')
 .code({ file: SIG, fn: 'void arch_do_signal_or_restart(struct pt_regs *regs)', from: 'continue_addr = regs->pc;', to: 'handle_signal(&ksig, regs);', title: 'arch_do_signal_or_restart()（節錄）', skip: [['/*', '*/', 1632, 1635], ['/*', '*/', 1647, 1650]], focus: {
-  rv: 'retval = regs->regs[0];', f: 'forget_syscall(regs);', x0: { has: 'regs->regs[0] = regs->orig_x0;', refs: ['rs-x0'] }, pc: { has: 'regs->pc = restart_addr;', refs: ['rs-pc'] }, intr: 'syscall_set_return_value(current, regs, -EINTR, 0);' } })
+  rv: 'retval = regs->regs[0];', f: 'forget_syscall(regs);', x0: { has: 'regs->regs[0] = regs->orig_x0;', refs: ['sig-x0'] }, pc: { has: 'regs->pc = restart_addr;', refs: ['sig-pc'] }, intr: 'syscall_set_return_value(current, regs, -EINTR, 0);' } })
 .p('它<b>先假設要重做</b>：<code>x0</code> 還原成 <code>orig_x0</code>，<code>pc</code> 往回 4，指向 <code>svc</code> 本身。取出訊號後發現 handler 沒設 <code>SA_RESTART</code>，再改回 <code>-EINTR</code> 和原本的 pc。')
-.fig({ type: 'struct', id: 'rs', structs: [
-  { name: '準備重做', fields: [ { id: 'rs-pc', name: 'pc', val: 'svc + 4 → svc', cls: 'hot' }, { id: 'rs-x0', name: 'regs[0]', val: '-512 → 原本的 fd', cls: 'hot' } ] },
-  { name: 'handler 沒有 SA_RESTART', fields: [ { id: 'rs-pc2', name: 'pc', val: 'svc + 4' }, { id: 'rs-x02', name: 'regs[0]', val: '-EINTR', cls: 'bad' } ] } ] })
 .p('接著 <code>handle_signal()</code> 在 user 堆疊上寫一個訊號框（保存目前的 <code>pt_regs</code>），再把 <code>pc</code> 改成 handler 位址。<code>eret</code> 就「回」到 handler。handler 返回時走 <code>rt_sigreturn</code> 系統呼叫，把存的現場裝回來。')
+.p('下圖走完有 <code>SA_RESTART</code> 的情況。看 <code>pc</code> 每一步指到哪裡，以及倒回後的現場寄放在哪裡。')
+.fig({ type: 'anim', id: 'sig',
+  title: '先跑 handler，再重做同一個 read()',
+  alt: 'pt_regs 的 pc 先倒回 svc，抄一份到 user 堆疊的訊號框，再改指 handler；handler 結束後訊號框裝回 pt_regs，CPU 重新執行 svc',
+  width: 390, height: 330,
+  legend: 'pt_regs 只畫 pc 和 x0；訊號框還存了其他暫存器、訊號遮罩和浮點狀態。例子是 read(fd, …) 睡在空的 pipe，handler 設了 SA_RESTART。程式碼取自不同函式，「…」是省略。',
+  code: { cite: 'arch/arm64/kernel/signal.c', lines: [
+    'retval = regs->regs[0];',
+    'regs->regs[0] = regs->orig_x0;',
+    'regs->pc = restart_addr;',
+    '__put_user_error(regs->pc, …pc, err);',
+    'regs->pc = …ksig->ka.sa.sa_handler;',
+    '__get_user_error(regs->pc, …pc, err);' ],
+  src: [null, null, null,
+    '__put_user_error(regs->pc, &sf->uc.uc_mcontext.pc, err);',
+    'regs->pc = (unsigned long)ksig->ka.sa.sa_handler;',
+    '__get_user_error(regs->pc, &sf->uc.uc_mcontext.pc, err);'] },
+  items: {
+    rt: { shape: 'text', x: 88, y: 18, label: 'pt_regs（存好的現場）', size: 14 },
+    ut: { shape: 'text', x: 306, y: 18, label: 'user 程式', size: 14 },
+    regs: { shape: 'box', x: 88, y: 106, w: 156, h: 148 },
+    pc: { shape: 'box', x: 88, y: 72, w: 136, h: 56, label: 'pc', sub: 'svc 的下一條' },
+    x0: { shape: 'box', x: 88, y: 140, w: 136, h: 56, label: 'x0', sub: 'fd' },
+    svc: { shape: 'box', x: 306, y: 54, w: 136, h: 40, label: 'svc', tone: 'accent' },
+    nx: { shape: 'box', x: 306, y: 104, w: 136, h: 40, label: 'svc 的下一條', tone: 'accent' },
+    h: { shape: 'box', x: 306, y: 166, w: 136, h: 40, label: 'handler', tone: 'accent' },
+    stk: { shape: 'box', x: 195, y: 280, w: 370, h: 76 },
+    st: { shape: 'text', x: 290, y: 280, label: 'user 堆疊', size: 14 },
+    sf: { shape: 'box', x: 100, y: 280, w: 164, h: 54, label: '訊號框', sub: 'pc＝svc，x0＝fd', tone: 'ok' } },
+  edges: { 'pc-svc': { from: 'pc', to: 'svc' }, 'pc-nx': { from: 'pc', to: 'nx' }, 'pc-h': { from: 'pc', to: 'h' },
+    'regs-sf': { from: 'regs', to: 'sf', label: '抄一份' }, 'sf-regs': { from: 'sf', to: 'regs', label: '裝回' } },
+  hidden: ['pc-svc', 'pc-h', 'sf', 'regs-sf', 'sf-regs'],
+  steps: [
+    { say: 'read() 正在 kernel 裡睡覺。進來時存好的 pc 指向 svc 的下一條，x0 是第一個參數 fd。', hot: ['pc-nx'] },
+    { say: '訊號叫醒它，它回 -ERESTARTSYS（-512），寫進 x0。出口讀到這個值，user 不會看到。', line: 0, set: { x0: { sub: '-512', tone: 'red' } }, hot: ['x0'] },
+    { say: '出口先假設要重做：x0 還原成 fd，取自進門時另外留的 orig_x0。', line: 1, set: { x0: { sub: 'fd', tone: 'plain' } }, hot: ['x0'] },
+    { say: 'pc 減 4，倒回 svc 本身。現在的現場等於「還沒呼叫 read()」。', line: 2, set: { pc: { sub: 'svc' } }, show: ['pc-svc'], hide: ['pc-nx'], hot: ['pc', 'pc-svc'] },
+    { say: 'handler 設了 SA_RESTART，維持重做。kernel 把這份現場抄到 user 堆疊，叫訊號框。', line: 3, show: ['sf', 'regs-sf'], hot: ['sf', 'regs-sf'] },
+    { say: '現場有備份了，才改 pt_regs：pc 換成 handler，x0 換成訊號編號。回 user 就會執行 handler。', line: 4,
+      set: { pc: { sub: 'handler', tone: 'warn' }, x0: { sub: '訊號編號', tone: 'warn' } }, show: ['pc-h'], hide: ['pc-svc', 'regs-sf'], hot: ['pc', 'pc-h'] },
+    { say: 'handler 結束，發出系統呼叫 rt_sigreturn。kernel 把訊號框裝回 pt_regs。', line: 5,
+      set: { pc: { sub: 'svc', tone: 'plain' }, x0: { sub: 'fd', tone: 'plain' } }, show: ['pc-svc', 'sf-regs'], hide: ['pc-h'], hot: ['pc', 'x0', 'sf-regs'] },
+    { say: '回到 user，CPU 再執行一次 svc，重新進 kernel。現場跟第 1 步一樣，read() 從頭來過。',
+      set: { pc: { sub: 'svc 的下一條' } }, show: ['pc-nx'], hide: ['pc-svc', 'sf-regs', 'sf'], hot: ['svc', 'pc-nx'] } ],
+})
+.p('kernel 從頭到尾只改了 <code>pt_regs</code>，還有 user 堆疊上的那份備份。訊號框裡存的是<b>已經倒回</b>的 <code>pc</code>，所以 handler 一結束，<code>svc</code> 就自動重做。handler 自己不必呼叫 <code>rt_sigreturn</code>：它返回時會跳到 C library 或 vDSO 準備的一小段程式，由那段程式發出。')
 .aside('<p><b>寫會睡覺的 driver 時的規則。</b><code>wait_event_interruptible()</code> 回非 0 時，把 <code>-ERESTARTSYS</code> 往上傳，不要自己改成 <code>-EINTR</code>，否則 <code>SA_RESTART</code> 失效。已經做了一部分（例如讀到幾個位元組）就回那個數字，不要回錯誤：重做會讓資料重複或遺失。</p>', { kind: 'warn' })
 .conclude('<b>手法：重做系統呼叫不需要任何特殊機制，把存好的 pc 往回一條指令就行。</b>',
   { proof: 'lab 實測：沒有 <code>SA_RESTART</code> → <code>read -&gt; -1 Interrupted system call</code>；有 → <code>read -&gt; 1</code>。' , cite: ['Documentation/kernel-hacking/hacking.rst', '``-ERESTARTSYS`` error. The system call entry code will switch back to'] })
@@ -95,16 +160,34 @@ P.chapter({ series, n: 4 })
 .p('接著 <code>add sp, sp, #PT_REGS_SIZE</code> 讓 kernel stack 回到全空，<code>eret</code> 一次完成跳轉和降權：pc 取自 <code>ELR_EL1</code>，PSTATE 取自 <code>SPSR_EL1</code>。')
 .p('<code>eret</code> 後面緊跟一條 <code>sb</code>（speculation barrier），擋住 CPU 越過 <code>eret</code> 往下推測執行。')
 .aside('<p><code>kernel_exit</code> 中間還有 MTE、指標驗證金鑰、SSBD 的切換，以及 KPTI 的跳板返回。KPTI 開啟時最後幾步改到跳板頁做，因為切掉 kernel 映射後，原本這段程式就取不到了。</p>', { kind: 'deep' })
-.p('把整趟進出排成一張表。每一列只寫這一刻改變了什麼能用。順序取自原始碼，PAC 那幾格在本機的 cortex-a57 上沒有量測。')
-.fig({ type: 'table', id: 'tl', title: '從 svc 到 eret：什麼在哪一刻有效', cols: ['時刻', 'SP_EL0', 'current', 'DAIF', 'PAC IA 金鑰', 'FP/ASIMD 暫存器'], rows: [
-  { cells: ['向量入口', 'user sp', '不能用', '全遮', 'user', 'user 的值'] },
-  { cells: ['<code>msr sp_el0, tsk</code> 之後', '<code>current</code>', '可用', '全遮', 'user', 'user 的值'] },
-  { cells: ['<code>kernel_entry</code> 結束', '<code>current</code>', '可用', '全遮', 'kernel', 'user 的值'] },
-  { cells: ['執行系統呼叫', '<code>current</code>（換任務時跟著換）', '可用', '開', 'kernel', '換走過就是別人的，旗標 <code>FOREIGN_FPSTATE</code>'] },
-  { cells: ['出口迴圈之後', '<code>current</code>', '可用', '關中斷', 'kernel', '有旗標就在這裡載入'] },
-  { cells: ['<code>msr sp_el0, x23</code> 之後', 'user sp', '不能用', '全遮', 'kernel', 'user 的值'] },
-  { cells: ['裝回 user 金鑰之後', 'user sp', '不能用', '全遮', 'user', 'user 的值'] },
-  { cells: ['<code>eret</code> 之後', 'user sp', '（EL0）', '取自 <code>SPSR_EL1</code>', 'user', 'user 的值'] } ] })
+.p('最後把整趟進出畫在同一條時間軸上。看每一列在什麼時候換成 kernel 的狀態、什麼時候換回來。')
+.fig({ type: 'timeline', id: 'life',
+  title: '開中斷的那一段，完整落在 current 可用的時間裡',
+  alt: '時間軸：從 svc 到 eret，SP_EL0、IA 金鑰、中斷和浮點暫存器各自在什麼時候換成 kernel 的狀態、什麼時候換回來',
+  width: 390, height: 262,
+  legend: '橫軸是時間，示意不按比例。出口迴圈有待辦時會短暫再開中斷，沒有畫。金鑰那一列指 IA 這一把，只在有指標驗證的 CPU 上成立，本機的 cortex-a57 沒有量測。',
+  items: {
+    v1: { shape: 'vline', x: 124, y: 142, h: 212 }, v2: { shape: 'vline', x: 236, y: 142, h: 212 },
+    ts: { shape: 'text', x: 12, y: 20, label: 'svc', anchor: 'start', size: 14 }, t1: { shape: 'text', x: 124, y: 20, label: '開中斷', size: 14 },
+    t2: { shape: 'text', x: 236, y: 20, label: '關中斷', size: 14 }, te: { shape: 'text', x: 364, y: 20, label: 'eret', size: 14 },
+    l1: { shape: 'text', x: 12, y: 50, label: 'SP_EL0', anchor: 'start', size: 14 },
+    s1: { shape: 'bar', x: 12, y: 74, w: 62, h: 26, label: 'user sp' },
+    s2: { shape: 'bar', x: 74, y: 74, w: 222, h: 26, label: 'current', tone: 'accent' },
+    s3: { shape: 'bar', x: 296, y: 74, w: 82, h: 26, label: 'user sp' },
+    l2: { shape: 'text', x: 12, y: 104, label: '驗證金鑰 IA', anchor: 'start', size: 14 },
+    k1: { shape: 'bar', x: 12, y: 128, w: 86, h: 26, label: 'user' },
+    k2: { shape: 'bar', x: 98, y: 128, w: 224, h: 26, label: 'kernel', tone: 'accent' },
+    k3: { shape: 'bar', x: 322, y: 128, w: 56, h: 26, label: 'user' },
+    l3: { shape: 'text', x: 12, y: 158, label: '中斷', anchor: 'start', size: 14 },
+    i1: { shape: 'bar', x: 12, y: 182, w: 112, h: 26, label: '關', tone: 'black' },
+    i2: { shape: 'bar', x: 124, y: 182, w: 112, h: 26, label: '開', tone: 'accent' },
+    i3: { shape: 'bar', x: 236, y: 182, w: 142, h: 26, label: '關', tone: 'black' },
+    l4: { shape: 'text', x: 12, y: 212, label: '浮點暫存器', anchor: 'start', size: 14 },
+    f1: { shape: 'bar', x: 12, y: 236, w: 112, h: 26, label: 'user 的值' },
+    f2: { shape: 'bar', x: 124, y: 236, w: 140, h: 26, label: '可能是別人的', tone: 'warn' },
+    f3: { shape: 'bar', x: 264, y: 236, w: 114, h: 26, label: 'user 的值' } },
+  edges: {}, hot: ['s2', 'i2'] })
+.p('先讓 <code>current</code> 可用，才開中斷；先關中斷，才把 <code>SP_EL0</code> 還給 user。所以中斷處理程式一定拿得到 <code>current</code>。浮點暫存器如果已經不是這個任務的，旗標 <code>FOREIGN_FPSTATE</code> 會是 1，出口迴圈會把它裝回。')
 .conclude('回程是進門的鏡像：一切都從 <code>pt_regs</code> 裝回，kernel 裡任何對它的修改在這一刻生效。',
   { proof: '停在 <code>eret</code>：<code>x0=-14</code>、<code>ELR_EL1=0x4155a4</code>、<code>SPSR_EL1=0x20000000</code>（遮掉 SSBS 位元後）；單步之後 <code>pc=0x4155a4</code>、PSTATE <code>0x20000000</code>（EL0）。' })
 
