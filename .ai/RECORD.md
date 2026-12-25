@@ -175,9 +175,9 @@ Verification: 不適用。
   Next action: 同時 3 個章節 subagent（說明在 `tools/chapter-brief.md`），回來就驗收、審查、commit、派下一章。
 - TODO: 第二輪 Ch18–Ch26（大綱已寫進 `OUTLINE.md`，Ch18、Ch19 撰寫中）。
   Priority: 2
-- TODO: 全部完成後做跨章審查（術語、互相引用、README 建議閱讀順序）。
+- TODO: 全部完成後做跨章審查（術語、互相引用、README 建議閱讀順序）。改 Ch1–Ch21 正文前先傳訊息給補圖 session（uds:/tmp/cc-socks/10687.sock）確認哪些章可改。
   Priority: 3
-- TODO: 檢查版型在 390px 寬是否橫向溢出（Ch15、Ch16 審查量到 scrollWidth 481–915，成因未確認）。全部章節寫完後一起修模板。
+- TODO: 檢查版型在 390px 寬是否橫向溢出（Ch15、Ch16 審查量到 scrollWidth 481–915，成因未確認）。由補圖 session 修（2026-12-25 同意），修好會通知。
   Priority: 3
 - TODO: 全書補圖（Ch1–Ch26）。2026-12-25 09:45 起由「補圖 session」執行，其他 session 不要做這一項。
   Priority: 2
