@@ -50,17 +50,33 @@ P.chapter({ series, n: 3 })
 .p('64 bit 的暫存器複製（<code>mov</code>）時，verifier 讓兩邊共用同一個 <code>id</code>。log 裡的 <code>R0=scalar(id=1) R2=scalar(id=1)</code> 就是這個。比較其中一個之後，把新範圍抄給同 id 的其他成員：')
 .code({ file: V, fn: 'static void sync_linked_regs(struct bpf_verifier_env *env, struct bpf_verifier_state *vstate,', from: 'for (i = 0; i < linked_regs->cnt; ++i) {', to: '*reg = *known_reg;', toNear: 18921, title: 'sync_linked_regs()（節錄）',
   focus: { t: 'if (reg->type != SCALAR_VALUE || reg == known_reg)', id: 'if ((reg->id & ~BPF_ADD_CONST) != (known_reg->id & ~BPF_ADD_CONST))', cp: { has: '*reg = *known_reg;', near: 18921 } } })
-.p('連結只在「兩個值的關係仍然已知」時保留。<code>mov</code> 和加減常數保留。<code>&amp;=</code> 這類其他運算會呼叫 <code>clear_scalar_id()</code> 拆掉連結：<code>r2 = r0; r2 &amp;= 1</code> 之後比較 <code>r2</code>，<code>r0</code> 什麼也學不到。兩支小程式（<code>run.sh linked</code>）的 log：')
-.fig({ type: 'table', id: 'ml', title: '比較 r2 之後，r0 知道什麼', cols: ['程式', '比較', '另一條路上的 R0'], rows: [
-    { cells: ['<code>linked_mov</code>', '<code>r2 = r0; if r2 &lt; 16</code>', '<code>scalar(id=1,…umax=15)</code>'], cls: 'ok' },
-    { cells: ['<code>linked_and</code>', '<code>r2 = r0; r2 &amp;= 1; if r2 == 0</code>', '<code>scalar(id=1)</code>，沒有範圍'], cls: 'bad' } ] })
+.p('連結只在「兩個值的關係仍然已知」時保留。<code>mov</code> 保留；加減常數可以保留一次，再加減第二次就拆掉。<code>&amp;=</code> 這類其他運算會呼叫 <code>clear_scalar_id()</code> 拆掉連結：<code>r2 = r0; r2 &amp;= 1</code> 之後比較 <code>r2</code>，<code>r0</code> 什麼也學不到。下圖是兩支小程式（<code>run.sh linked</code>）的結果，看 <code>r0</code> 有沒有跟著收窄。')
+.fig({ type: 'tree', id: 'lk', title: '比較 r2，r0 跟著知道；關係斷了就不知道',
+    alt: '左邊 r2 是 r0 的複製品，有同一個 id，比較 r2 之後兩個都是 0 到 15。右邊 r2 先和 1 做 and，id 拿掉，比較後 r0 仍然未知',
+    width: 390,
+    height: 306,
+    legend: '取自 linked_mov 和 linked_and 兩支實驗程式，畫的是條件成立的那一邊。',
+    items: {
+      h1: { shape: 'text', x: 98, y: 18, label: 'r2 = r0', size: 14, tone: 'accent' },
+      a0: { shape: 'box', x: 52, y: 66, w: 84, h: 50, label: 'r0', sub: 'id 1' },
+      a2: { shape: 'box', x: 148, y: 66, w: 84, h: 50, label: 'r2', sub: 'id 1' },
+      aq: { shape: 'box', x: 98, y: 150, w: 160, h: 40, label: 'if r2 < 16', tone: 'accent' },
+      b0: { shape: 'box', x: 52, y: 234, w: 84, h: 50, label: 'r0', sub: '0 ～ 15', tone: 'ok' },
+      b2: { shape: 'box', x: 148, y: 234, w: 84, h: 50, label: 'r2', sub: '0 ～ 15', tone: 'ok' },
+      at: { shape: 'text', x: 98, y: 284, label: 'id 相同，一起收窄', size: 13 },
+      h2: { shape: 'text', x: 292, y: 18, label: 'r2 = r0，r2 &= 1', size: 14, tone: 'accent' },
+      c0: { shape: 'box', x: 246, y: 66, w: 84, h: 50, label: 'r0', sub: 'id 1' },
+      c2: { shape: 'box', x: 342, y: 66, w: 84, h: 50, label: 'r2', sub: '沒有 id' },
+      cq: { shape: 'box', x: 292, y: 150, w: 160, h: 40, label: 'if r2 == 0', tone: 'accent' },
+      d0: { shape: 'box', x: 246, y: 234, w: 84, h: 50, label: 'r0', sub: '還是未知', tone: 'warn' },
+      d2: { shape: 'box', x: 342, y: 234, w: 84, h: 50, label: 'r2', sub: '0', tone: 'ok' },
+      ct: { shape: 'text', x: 292, y: 284, label: '關係斷了，r0 沒學到', size: 13 } },
+    edges: {
+      a: { from: 'a2', to: 'aq' }, b: { from: 'aq', to: 'b0' }, c: { from: 'aq', to: 'b2' }, d: { from: 'c2', to: 'cq' },
+      e: { from: 'cq', to: 'd2' } },
+    hot: ['b0', 'd0'] })
+.p('log 裡，<code>linked_mov</code> 的 R0 變成 <code>scalar(id=1,…umax=15)</code>。<code>linked_and</code> 的 R0 還是 <code>scalar(id=1)</code>，沒有範圍。')
 .p('<code>BPF_ADD_CONST</code> 是另一個細節。<code>r2 = r1; r2 += 4</code> 之後兩者差固定值 4，仍然連著，只是抄範圍時要加上差值 <code>delta</code>。stack 上 spill 的值也在清單裡。')
-.fig({ type: 'flow', id: 'lk', title: '一次比較，兩個暫存器受益', nodes: [
-    { id: 'a', label: 'r1 = scalar(id=7)', kind: 'mem', col: 1, row: 1 },
-    { id: 'b', label: 'r2 = scalar(id=7)', sub: 'r2 = r1', kind: 'mem', col: 2, row: 1 },
-    { id: 'c', label: 'if r2 < 16', kind: 'note', col: 2, row: 2 },
-    { id: 'd', label: 'r1, r2 都在 0..15', kind: 'ok', col: 1, row: 3, span: 2 } ],
-  edges: [ { from: 'b', to: 'c', kind: 'call' }, { from: 'c', to: 'd', kind: 'data' } ] })
 .aside('<p>這也影響 pruning。<code>regsafe()</code> 用 <code>check_scalar_ids()</code> 要求：舊狀態裡兩個暫存器有連結，新狀態裡對應的兩個也要有一樣的連結。否則舊路徑靠「一起收窄」才安全的推理，在新路徑上不成立。</p>', { kind: 'deep' })
 .conclude('<b>手法：追蹤「這兩個值的關係」，而不只各自的範圍。</b>',
   { proof: '<code>linked_mov</code>：<code>if r2 &lt; 0x10</code> 之後 <code>R0=scalar(id=1,…umax=15)</code>。<code>linked_and</code>：<code>r2 &amp;= 1</code> 之後 <code>R2</code> 沒有 <code>id</code>。', cite: [V, 'static void sync_linked_regs(struct bpf_verifier_env *env, struct bpf_verifier_state *vstate,', 18897] })
@@ -76,6 +92,29 @@ P.chapter({ series, n: 3 })
   title: 'regsafe() 的 SCALAR_VALUE 部分（節錄）',
   focus: { imp: 'if (!rold->precise && exact == NOT_EXACT)', rng: 'return range_within(rold, rcur) && tnum_in(rold->var_off, rcur->var_off);' } })
 .p('第一個判斷是整個效能的關鍵：舊狀態裡<b>不精確</b>（<code>precise</code> 沒設）的純量，不管新值是什麼都算相容。第二行才比範圍。指標類另有規則，例如封包指標要求舊的 <code>range</code> 不大於新的。')
+.p('下圖把純量的兩個判斷畫在同一把尺上。看新的範圍有沒有超出舊的。')
+.fig({ type: 'tree', id: 'cover', title: '舊的範圍裝得下新的，就不用再走',
+    alt: '舊狀態的 r1 是 0 到 15，走到結束都安全。新狀態 3 到 7 在裡面，可以停；0 到 20 超出，要繼續走。r1 沒標 precise 時不比範圍',
+    width: 390,
+    height: 292,
+    legend: '只畫一個純量暫存器，真正比較時所有暫存器、stack、引用和鎖都要通過。迴圈裡的比較更嚴，下一回講。',
+    items: {
+      h1: { shape: 'text', x: 8, y: 18, label: '舊狀態的 r1 標了 precise', size: 14, anchor: 'start', tone: 'accent' },
+      l0: { shape: 'text', x: 8, y: 50, label: '舊：走過了', size: 14, anchor: 'start' },
+      o: { shape: 'bar', x: 120, y: 50, w: 189, h: 28, label: '0 ～ 15，安全', tone: 'ok' },
+      l1: { shape: 'text', x: 8, y: 92, label: '新 A', size: 14, anchor: 'start' },
+      a: { shape: 'bar', x: 157.8, y: 92, w: 50.4, h: 28, label: '3～7', tone: 'accent' },
+      r1: { shape: 'text', x: 220.8, y: 92, label: '裝得下，停', size: 14, anchor: 'start', tone: 'ok' },
+      l2: { shape: 'text', x: 8, y: 134, label: '新 B', size: 14, anchor: 'start' },
+      b: { shape: 'bar', x: 120, y: 134, w: 252, h: 28, label: '0 ～ 20', tone: 'warn' },
+      r2: { shape: 'text', x: 120, y: 164, label: '16 ～ 20 沒證明過，繼續走', size: 14, anchor: 'start' },
+      h2: { shape: 'text', x: 8, y: 208, label: '舊狀態的 r1 沒標 precise', size: 14, anchor: 'start', tone: 'accent' },
+      l3: { shape: 'text', x: 8, y: 240, label: '新 A、新 B', size: 14, anchor: 'start' },
+      c: { shape: 'bar', x: 120, y: 240, w: 252, h: 28, label: '不比範圍，都算裝得下', tone: 'ok' },
+      r3: { shape: 'text', x: 8, y: 274, label: '沒標，代表那條路的安全沒有靠 r1 的值。', size: 14, anchor: 'start' } },
+    edges: {},
+    hot: ['o'] })
+.p('所以舊狀態越寬、標了 precise 的暫存器越少，就越容易停。')
 .aside('<p>新狀態不是每個指令都存。要自上次存檔以來至少 2 次跳躍和 8 條指令，省記憶體。很少命中的舊狀態會被淘汰（<code>miss_cnt &gt; hit_cnt * n + n</code>）。沒有 <code>CAP_BPF</code> 時，每個指令最多留 64 個。</p><p>比較前，<code>clean_verifier_state()</code> 先用靜態的 liveness 分析把之後不會再讀的暫存器和 stack 標成不存在。死掉的值不會讓兩個狀態看起來不同。</p>', { kind: 'deep' })
 .conclude('<b>手法：記住「已經證明過的前置條件」，新問題被它蓋住就不重算。</b>這就是記憶化，加上子集合判斷。',
   { proof: '<code>ok_check</code> 的兩個分支會合時 log 印 <code>from 8 to 10: safe</code>。<code>run.sh safe</code> 的輸出裡，<code>branches</code> 有 45 行含 <code>safe</code>，<code>branches_precise</code> 有 57 行。' })
@@ -97,13 +136,38 @@ P.chapter({ series, n: 3 })
 .section('只對影響安全的數字斤斤計較', {
   goal: '多數數值當成「不重要」以便合併；重要的那些事後補記。',
   problem: '一開始就把所有純量當精確，路徑合不起來。全部當不精確，又會誤放：某條路徑的索引 8 能過，另一條的索引 800 不能。verifier 事先不知道哪個數字重要。' })
-.p('解法是<b>先樂觀</b>。所有純量預設不精確。當某條指令的安全性真的取決於一個值（當指標偏移、當長度、決定分支一定跳不跳），才往回追「這個值從哪裡來」，沿途把父狀態裡的相關暫存器標成 precise。')
-.p('這個回溯是 <code>bpf_mark_chain_precision()</code>。它沿著記下來的跳躍歷史倒著走指令，遇到 <code>r1 = r2</code> 就改追 <code>r2</code>。log 裡看得到：')
-.fig({ type: 'table', id: 'mp', title: 'r0 += r1 需要知道 r1（branches_precise）', cols: ['回溯步驟（log）', '意思'], rows: [
-    { cells: ['<code>43: (0f) r0 += r1</code>', 'r1 拿來當 map value 偏移，必須精確'] },
-    { cells: ['<code>regs=r1 … before 42: (07) r1 += 1</code>', 'r1 是由加法算出來的'] },
-    { cells: ['<code>parent state … R1=P5</code>', '父狀態的 R1 被補上 P（precise）'] },
-    { cells: ['<code>before 15: (b7) r1 = 1</code>', '一路追到給定常數的地方'] } ] })
+.p('解法是<b>先樂觀</b>。所有純量預設不精確。當某條指令的安全性真的取決於一個值（當指標偏移、當長度、決定分支一定跳不跳），才往回追「這個值從哪裡來」，沿途把父狀態（前一個存檔）裡的相關暫存器標成 precise。')
+.p('這個回溯是 <code>bpf_mark_chain_precision()</code>。它沿著記下來的跳躍歷史倒著走指令，遇到 <code>r1 = r2</code> 就改追 <code>r2</code>。下圖用 <code>branches_precise</code> 走一次，看標記什麼時候補上、補在哪裡。')
+.fig({ type: 'anim', id: 'mp', title: '用到 r1 的值，才回頭把它標成重要',
+    alt: '第 43 條用 r1 當偏移，verifier 往回走，把兩個存檔裡的 r1 標成 precise，追到 r1 = 1 才停。之後別條路到同一個存檔點，就要比範圍',
+    width: 390,
+    height: 338,
+    legend: '數字取自 branches_precise 的 log，4 個存檔只畫 2 個，P 是 precise 的記號。程式碼有省略，reg 是存檔裡正在追的暫存器，早就標過就不用再追。第 1 步和最後 2 步不在這段程式碼裡，所以沒有標行。',
+    code: { cite: 'kernel/bpf/backtrack.c', lines: ['// 倒退一條指令', 'err = backtrack_insn(env, i, …);', 'if (bt_empty(bt))   // 沒有要追的了', '    return 0;', '// 這一段倒退完，換到前一個存檔', 'st = st->parent;', 'if (reg->precise) {', '    bt_clear_frame_reg(bt, fr, …);', '} else {', '    reg->precise = true;', '    *changed = true;', '}'], src: [[], 'err = backtrack_insn(env, i, subseq_idx, hist, bt);', 'if (bt_empty(bt))', null, [], null, null, 'bt_clear_frame_reg(bt, fr, i);', null, null, null, null] },
+    items: {
+      h1: { shape: 'text', x: 100, y: 16, label: '指令（往下走）', size: 13 },
+      h2: { shape: 'text', x: 296, y: 16, label: '狀態（上兩個是存檔）', size: 13 },
+      i1: { shape: 'box', x: 100, y: 50, w: 184, h: 38, label: '15：r1 = 1' },
+      i2: { shape: 'box', x: 100, y: 128, w: 184, h: 38, label: '19～31：加 1，4 次' },
+      i3: { shape: 'box', x: 100, y: 206, w: 184, h: 38, label: '35～42：加 1，3 次' },
+      i4: { shape: 'box', x: 100, y: 290, w: 184, h: 44, label: '43：r0 += r1' },
+      s1: { shape: 'box', x: 296, y: 89, w: 160, h: 46, label: '18 之前：r1 = 1', sub: '沒有標記' },
+      s2: { shape: 'box', x: 296, y: 167, w: 160, h: 46, label: '34 之前：r1 = 5', sub: '沒有標記' },
+      me: { shape: 'box', x: 296, y: 290, w: 160, h: 44, label: '現在：r1 = 8', tone: 'accent' },
+      nw: { shape: 'box', x: 296, y: 270, w: 160, h: 46, label: '另一條路到 34 之前', sub: 'r1 = 4', tone: 'warn' } },
+    edges: {
+      d1: { from: 'i1', to: 'i2' }, d2: { from: 'i2', to: 'i3' }, d3: { from: 'i3', to: 'i4' }, c: { from: 'nw', to: 's2', label: '比範圍' } },
+    hidden: ['me', 'nw', 'c'],
+    steps: [
+      { say: '第 43 條把 r1 加到 map value 的指標上。下一條要用它讀記憶體，value 只有 16 bytes，讀不讀得到全看 r1。', set: { i4: { tone: 'accent' } }, show: ['me'], hot: ['i4', 'me'] },
+      { say: '所以在這裡就往回追 r1。前面 3 次都是加法，值還是從 r1 來，繼續追。', line: 1, set: { i4: { tone: 'plain' }, i3: { tone: 'accent' } }, hot: ['i3'] },
+      { say: '退到存檔。那裡的 r1 補上 P，表示它的值很重要。', line: 9, set: { i3: { tone: 'plain' }, s2: { sub: 'P：重要', tone: 'ok' } }, hot: ['s2'] },
+      { say: '再往前 4 次加法，值還是從 r1 來。', line: 1, set: { i2: { tone: 'accent' } }, hot: ['i2'] },
+      { say: '更早的存檔也補上 P。', line: 9, set: { i2: { tone: 'plain' }, s1: { sub: 'P：重要', tone: 'ok' } }, hot: ['s1'] },
+      { say: '第 15 條把常數 1 放進 r1。值的來源找到了，沒有要追的，停。', line: 3, set: { i1: { tone: 'accent' } }, hot: ['i1'] },
+      { say: '之後，另一條少加一次的路也走到第 34 條之前，r1 是 4。', set: { i1: { tone: 'plain' } }, hide: ['me'], show: ['nw'], hot: ['nw'] },
+      { say: '舊的有 P，所以要比範圍。5 裝不下 4，這條路要自己走下去。沒有 P 的話，在這裡就停了。', show: ['c'], hot: ['c', 's2'] } ] })
+.p('log 裡看得到同樣的過程。<code>regs=r1 … before 42: (07) r1 += 1</code> 是倒退一條指令，<code>parent state … R1=P5</code> 是父狀態的 R1 補上 P。')
 .code({ file: BT, fn: 'int bpf_mark_chain_precision(struct bpf_verifier_env *env,', from: 'if (!env->bpf_capable)', to: 'if (regno >= 0) {', focus: { cap: 'if (!env->bpf_capable)' }, title: 'bpf_mark_chain_precision() 開頭（節錄）' })
 .p('沒有 <code>CAP_BPF</code> 時整個機制關掉，函式直接回傳。這時狀態裡的純量從一開始就是精確的，pruning 效果差很多，換來實作面積小。')
 .p('實驗比三支程式，都有 8 個獨立分支：')
@@ -113,6 +177,41 @@ P.chapter({ series, n: 3 })
     { cells: ['<code>branches_precise</code>', '當 map value 的索引', '322'] } ],
   caption: '三支程式的長度差不多，差在有多少狀態能合併。' })
 .p('第二、三列比第一列多，因為 acc 被標成 precise 後，acc 不同的路徑不能合併。好在 acc 的可能值只有「前 k 個 bit 中有幾個 1」，也就是 k+1 種，不是 2^k 種。所以仍然遠低於 256 條路徑各走一遍。')
+.p('下圖比較兩種情形，看每過一個 if，要分開走的狀態多了幾種。')
+.fig({ type: 'tree', id: 'lat', title: '路徑會合，要分開走的只剩 acc 的不同值',
+    alt: '三個 if 有八條路徑。acc 要精確時，三個 if 之後只剩 0、1、2、3 四種狀態；acc 不重要時，每個會合點只剩一種',
+    width: 390,
+    height: 356,
+    legend: '圈裡的數字是 acc 的值，「任意」表示值不同也當成同一種。只畫 3 個 if。實際上不是每個會合點都會存狀態，所以會多走一些指令。',
+    items: {
+      h1: { shape: 'text', x: 118, y: 18, label: 'acc 的值重要', size: 14, tone: 'accent' },
+      h2: { shape: 'text', x: 322, y: 18, label: 'acc 的值不重要', size: 14, tone: 'ok' },
+      k: { shape: 'text', x: 118, y: 42, label: '每個 if 可能讓 acc 加 1', size: 12 },
+      n00: { shape: 'circle', x: 118, y: 78, r: 17, label: '0', tone: 'accent' },
+      m0: { shape: 'circle', x: 322, y: 78, r: 21, label: '0', tone: 'ok' },
+      n10: { shape: 'circle', x: 92, y: 144, r: 17, label: '0', tone: 'accent' },
+      n11: { shape: 'circle', x: 144, y: 144, r: 17, label: '1', tone: 'accent' },
+      m1: { shape: 'circle', x: 322, y: 144, r: 21, label: '任意', tone: 'ok' },
+      n20: { shape: 'circle', x: 66, y: 210, r: 17, label: '0', tone: 'accent' },
+      n21: { shape: 'circle', x: 118, y: 210, r: 17, label: '1', tone: 'accent' },
+      n22: { shape: 'circle', x: 170, y: 210, r: 17, label: '2', tone: 'accent' },
+      m2: { shape: 'circle', x: 322, y: 210, r: 21, label: '任意', tone: 'ok' },
+      n30: { shape: 'circle', x: 40, y: 276, r: 17, label: '0', tone: 'accent' },
+      n31: { shape: 'circle', x: 92, y: 276, r: 17, label: '1', tone: 'accent' },
+      n32: { shape: 'circle', x: 144, y: 276, r: 17, label: '2', tone: 'accent' },
+      n33: { shape: 'circle', x: 196, y: 276, r: 17, label: '3', tone: 'accent' },
+      m3: { shape: 'circle', x: 322, y: 276, r: 21, label: '任意', tone: 'ok' },
+      f1: { shape: 'text', x: 118, y: 316, label: '8 條路徑，剩 4 種', size: 14 },
+      f2: { shape: 'text', x: 322, y: 316, label: '8 條路徑，剩 1 種', size: 14 },
+      g1: { shape: 'text', x: 118, y: 340, label: 'k 個 if 是 k + 1 種', size: 13 },
+      g2: { shape: 'text', x: 322, y: 340, label: 'k 個 if 還是 1 種', size: 13 } },
+    edges: {
+      s00: { from: 'n00', to: 'n10' }, t00: { from: 'n00', to: 'n11' }, s10: { from: 'n10', to: 'n20' }, t10: { from: 'n10', to: 'n21' },
+      s11: { from: 'n11', to: 'n21' }, t11: { from: 'n11', to: 'n22' }, u1: { from: 'm0', to: 'm1' }, s20: { from: 'n20', to: 'n30' },
+      t20: { from: 'n20', to: 'n31' }, s21: { from: 'n21', to: 'n31' }, t21: { from: 'n21', to: 'n32' }, s22: { from: 'n22', to: 'n32' },
+      t22: { from: 'n22', to: 'n33' }, u2: { from: 'm1', to: 'm2' }, u3: { from: 'm2', to: 'm3' } },
+    hot: ['n30', 'n31', 'n32', 'n33', 'm3'] })
+.p('左邊每層只多一種，右邊一直是一種。所以前面表裡的 276 和 322 都比 60 多。')
 .aside('<p>backtrack 註解有一個微妙處：precise 標記只在「已經存檔的舊狀態」上有意義。目前狀態隨時可能被丟掉，所以在它身上不記。存檔前還會主動把繼承來的 precise 清掉（<code>mark_all_scalars_imprecise</code>），讓舊狀態更寬、更容易命中。子路徑需要時，回溯會再補上。</p>', { kind: 'deep' })
 .conclude('<b>手法：延後決定「哪些細節重要」。</b>先用最寬的假設，被實際用到時才回頭收緊。',
   { proof: '<code>run.sh loop</code>：60、276、322。', cite: [BT, 'if (!env->bpf_capable)', 858] })

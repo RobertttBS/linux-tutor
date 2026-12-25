@@ -14,12 +14,6 @@ P.chapter({ series, n: 1 })
 .p('編譯器遇到帶 <code>preserve_access_index</code> 屬性的結構，除了照常產生指令，還多寫一筆紀錄：「第幾條指令、讀的是哪個型別的哪個成員」。紀錄的格式是核心 UAPI：')
 .code({ walk: W, file: 'include/uapi/linux/bpf.h', fn: 'struct bpf_core_relo {', focus: { off: '__u32 insn_off;', ty: '__u32 type_id;', str: '__u32 access_str_off;', kind: 'enum bpf_core_relo_kind kind;' } })
 .p('四個欄位回答四個問題：改哪條指令、哪個型別、走哪條成員路徑、要的是什麼值。最後一個不只有「偏移」。也可以問欄位在不在、有多大、有沒有正負號。')
-.fig({ type: 'memory', id: 'relo', title: '同一條指令，偏移在載入時換掉', states: [
-    { name: '編譯後', note: '偏移來自編譯時的假定義', regions: [
-      { id: 'op', label: 'ldx w', sub: 'code/regs', w: 3, cls: 'info' }, { id: 'off', label: 'off = 4', w: 3, cls: 'hot' }, { id: 'imm', label: 'imm', w: 3, cls: 'dim' } ] },
-    { name: 'libbpf 改寫後', note: '偏移來自目標核心的 BTF', regions: [
-      { id: 'op', label: 'ldx w', sub: 'code/regs', w: 3, cls: 'info' }, { id: 'off', label: 'off = 1660', w: 3, cls: 'ok' }, { id: 'imm', label: 'imm', w: 3, cls: 'dim' } ] } ],
-  caption: '8 byte 指令的示意。off 欄位是 16 bit，所以偏移超過 32767 就不能這樣改。' })
 .conclude('交給核心的是指令加上一張「哪裡要改」的表。偏移在載入前都只是暫定值。',
   { proof: '<code>LIBBPF_DEBUG=1</code> 時 libbpf 印出 <code>[5] struct task_struct.tgid (0:1 @ offset 4)</code>，也就是本地定義的偏移。', cite: [RELO, 'if (new_val > SHRT_MAX) {'] })
 
@@ -28,11 +22,30 @@ P.chapter({ series, n: 1 })
   problem: '需要一份「這顆核心的結構長什麼樣」的資料。除錯資訊 DWARF 太大，不能帶在執行中的系統上。需要精簡版，而且要能按名字找型別。' })
 .p('這份精簡版叫 <b>BTF</b>（BPF Type Format）。每個型別是一筆固定大小的紀錄，名字放在共用的字串表：')
 .code({ file: 'include/uapi/linux/btf.h', fn: 'struct btf_type {', focus: { n: '__u32 name_off;', i: '__u32 info;', s: '__u32 size;' } })
-.p('核心建置時把 BTF 放進 image 裡，並用 <code>/sys/kernel/btf/vmlinux</code> 匯出。libbpf 讀它，依<b>名字</b>找候選型別。名字比對會忽略 <code>___</code> 後面的尾巴，所以程式可以同時宣告 <code>task_struct___old</code> 之類的多個版本。找到後比對成員路徑，算出新的值，再改指令：')
+.p('核心建置時把 BTF 放進 image 裡，並用 <code>/sys/kernel/btf/vmlinux</code> 匯出。libbpf 讀它，依<b>名字</b>找候選型別。名字比對會忽略 <code>___</code> 後面的尾巴，所以程式可以同時宣告 <code>task_struct___old</code> 之類的多個版本。找到後比對成員路徑，算出新的值，再改指令。')
+.p('下圖看 <code>tgid</code> 的偏移怎麼從 4 變成 1660：是哪一筆資料讓 libbpf 知道要改成多少。')
+.fig({ type: 'tree', id: 'relo', title: '指令裡的數字是暫定的，靠名字查出真的',
+  alt: '.o 檔裡有一條讀欄位的指令，偏移是 4，還有一筆紀錄，寫著這條指令要的是 task_struct 的 tgid。libbpf 拿名字到目標核心的 BTF 查到 1660，把指令裡的 4 換成 1660',
+  width: 390, height: 322,
+  legend: '黃色是暫定的偏移，綠色是改好的。數字來自本回的實驗：假定義裡 tgid 排在 pid 後面，所以是 4。',
+  items: {
+    ob: { shape: 'box', x: 195, y: 80, w: 384, h: 144 },
+    ot: { shape: 'text', x: 10, y: 22, label: '編譯出來的 .o 檔', anchor: 'start', size: 14 },
+    it0: { shape: 'text', x: 18, y: 46, label: '指令', anchor: 'start', size: 13 },
+    rt: { shape: 'text', x: 212, y: 46, label: '紀錄：這條要什麼', anchor: 'start', size: 13 },
+    i0: { shape: 'box', x: 98, y: 88, w: 160, h: 56, label: '讀欄位', sub: '偏移 4', tone: 'warn' },
+    rc: { shape: 'box', x: 292, y: 88, w: 160, h: 56, label: 'tgid 的偏移', sub: '在 task_struct 裡', tone: 'accent' },
+    i1: { shape: 'box', x: 98, y: 254, w: 160, h: 56, label: '讀欄位', sub: '偏移 1660', tone: 'ok' },
+    bt: { shape: 'box', x: 292, y: 254, w: 160, h: 56, label: 'tgid 在 1660', sub: 'task_struct' },
+    it: { shape: 'text', x: 18, y: 302, label: '交給核心的指令', anchor: 'start', size: 13 },
+    tt: { shape: 'text', x: 212, y: 302, label: '目標核心的 BTF', anchor: 'start', size: 13 } },
+  edges: { a: { from: 'rc', to: 'i0' }, b: { from: 'rc', to: 'bt', label: '用名字找' }, c: { from: 'bt', to: 'i1' } },
+  hot: ['rc'] })
+.p('指令裡放偏移的 <code>off</code> 欄位是 16 bit，所以偏移超過 32767 就不能這樣改。改 <code>off</code> 的是這一段：')
 .code({ file: RELO, fn: 'int bpf_core_patch_insn(const char *prog_name, struct bpf_insn *insn,', from: 'case BPF_LDX:', to: 'orig_val = insn->off;',
   focus: { poi: { has: 'return bpf_core_poison_insn(prog_name, relo_idx, insn, insn_idx);', near: 1089 }, val: 'if (res->validate && insn->off != orig_val) {', big: 'if (new_val > SHRT_MAX) {' } })
 .p('三個保護各解決一種錯。指令裡原本的值和預期不符，代表紀錄和指令對不上，直接失敗。新偏移放不進 16 bit，也失敗。欄位在目標核心<b>不存在</b>時不失敗，而是把指令「下毒」：換成一個呼叫不存在 helper 的指令。')
-.aside('<p>下毒而不報錯是為了這種寫法：<code>if (bpf_core_field_exists(t-&gt;newfield)) 讀 newfield;</code>。在舊核心上這個分支永遠不走。verifier 不會走到死掉的分支，所以毒指令不造成影響。如果分支其實走得到，verifier 就會在那條指令拒絕。</p><p>同一份 <code>relo_core.c</code> 也編進核心（<code>kernel/bpf/relo_core.c</code> 整個檔就是 <code>#include</code> 它）。核心版給 light skeleton 使用：載入程序本身是一支 BPF 程式時，沒有 user space 的 libbpf 可用，改由 <code>bpf_check_core_relo()</code> 呼叫 <code>bpf_core_apply()</code> 來做。</p>', { kind: 'deep' })
+.aside('<p>下毒而不報錯是為了這種寫法：<code>if (bpf_core_field_exists(t-&gt;newfield)) 讀 newfield;</code>。在舊核心上這個分支永遠不走。verifier 不會走到死掉的分支，所以毒指令不造成影響。如果分支其實走得到，verifier 就會在那條指令拒絕。</p><p>同一份 <code>relo_core.c</code> 也編進核心（<code>kernel/bpf/relo_core.c</code> 整個檔就是 <code>#include</code> 它）。核心版給 light skeleton 使用：載入程式本身是一支 BPF 程式時，沒有 user space 的 libbpf 可用，改由 <code>bpf_check_core_relo()</code> 呼叫 <code>bpf_core_apply()</code> 來做。</p>', { kind: 'deep' })
 .p('CO-RE（Compile Once, Run Everywhere）就是這整套。它只處理「同名成員換位置或大小」。成員改名、語意改變、函式消失，它都救不了。')
 .conclude('<b>手法：把會變的常數延後到載入時決定，並在編譯時留下「怎麼重算」的紀錄。</b>',
   { proof: 'libbpf 印 <code>matching candidate #0 &lt;byte_off&gt; [166803] struct task_struct.tgid (0:87 @ offset 1660)</code> 和 <code>patched insn #1 (LDX/ST/STX) off 4 -&gt; 1660</code>。', cite: ['kernel/bpf/relo_core.c', '#include "../../tools/lib/bpf/relo_core.c"'] })
@@ -54,7 +67,7 @@ P.chapter({ series, n: 1 })
     { cells: ['網路類 program type（含 XDP、TC）', '再要 CAP_NET_ADMIN'] },
     { cells: ['追蹤類 program type', '再要 CAP_PERFMON'] } ],
   caption: '本章的 build 開了 CONFIG_BPF_UNPRIV_DEFAULT_OFF，這個 sysctl 的預設值是 2。' })
-.aside('<p><code>BPF_F_TOKEN_FD</code> 是另一條路：容器裡的程序沒有全域的 <code>CAP_BPF</code>，但管理者用 bpffs 掛載發一個 token，授權特定的 cmd 和 program type。<code>bpf_token_capable()</code> 就是「有 token 就看 token 所在的 user namespace，沒有就看全域」。</p>', { kind: 'deep' })
+.aside('<p><code>BPF_F_TOKEN_FD</code> 是另一條路：容器裡的行程沒有全域的 <code>CAP_BPF</code>，但管理者用 bpffs 掛載發一個 token，授權特定的 cmd 和 program type。<code>bpf_token_capable()</code> 就是「有 token 就看 token 所在的 user namespace，沒有就看全域」。</p>', { kind: 'deep' })
 .conclude('權限檢查排在配置記憶體和跑 verifier 之前。沒資格的請求幾乎不花成本。',
   { proof: 'root 載入一百萬圈的迴圈時走到了 verifier（印出 <code>Processed 1000001 insn</code>），表示它通過了 1M 的上限。沒權限的路徑未實測：用非 root 呼叫 <code>bpf()</code> 可確認。', cite: [SYS, 'IS_BUILTIN(CONFIG_BPF_UNPRIV_DEFAULT_OFF) ? 2 : 0;'] })
 
@@ -81,25 +94,43 @@ P.chapter({ series, n: 1 })
 
 .section('把通過驗證的程式變成一個 fd', {
   goal: 'user space 拿到一個可以掛載、也可以直接關掉的代號。',
-  problem: '載入成功的程式是一塊核心記憶體。要有東西指向它，而且要在沒人用時釋放。程序當掉時也不能漏。' })
+  problem: '載入成功的程式是一塊核心記憶體。要有東西指向它，而且要在沒人用時釋放。行程當掉時也不能漏。' })
 .p('<code>bpf_prog_load()</code> 的尾段依序做：跑 verifier、分配全域 id、最後建 fd。順序是刻意的：')
 .code({ file: SYS, fn: 'static int bpf_prog_load(union bpf_attr *attr, bpfptr_t uattr, struct bpf_log_attr *attr_log)', from: 'err = bpf_check(&prog, attr, uattr, attr_log);', to: 'return err;', toNear: 3206,
   skip: [['err = bpf_prog_mark_insn_arrays_ready(prog);', 'bpf_prog_kallsyms_add(prog);']],
   focus: { v: 'err = bpf_check(&prog, attr, uattr, attr_log);', id: 'err = bpf_prog_alloc_id(prog);', fd: 'err = bpf_prog_new_fd(prog);', put: 'bpf_prog_put(prog);' } })
-.p('一旦有了 id，別的程序就能用 <code>BPF_PROG_GET_FD_BY_ID</code> 拿到它。所以註解要求：所有通知要在建 fd 之前做完，之後的錯誤處理只能用 <code>bpf_prog_put()</code> 放掉引用，不能直接釋放。')
+.p('一旦有了 id，別的行程就能用 <code>BPF_PROG_GET_FD_BY_ID</code> 拿到它。所以註解要求：所有通知要在建 fd 之前做完，之後的錯誤處理只能用 <code>bpf_prog_put()</code> 放掉引用，不能直接釋放。')
 .p('fd 背後是一個匿名 inode。關掉 fd 就是放掉一個引用：')
 .code({ file: SYS, fn: 'int bpf_prog_new_fd(struct bpf_prog *prog)', focus: { anon: 'return anon_inode_getfd("bpf-prog", &bpf_prog_fops, prog,' } })
 .p('除了 fd，還有兩種東西能持有引用：掛載（attach 或 <code>bpf_link</code>），以及 pin 到 bpffs 的檔案。引用歸零才釋放，而且分兩步：')
 .code({ file: SYS, fn: 'static void __bpf_prog_put_noref(struct bpf_prog *prog, bool deferred)', from: 'if (deferred) {', to: '__bpf_prog_put_rcu(&prog->aux->rcu);', toNear: 2504, title: '__bpf_prog_put_noref()（節錄）',
   focus: { rcu: 'call_rcu(&prog->aux->rcu, __bpf_prog_put_rcu);', sl: 'call_rcu_tasks_trace(&prog->aux->rcu, __bpf_prog_put_rcu);' } })
-.p('引用歸零時，可能還有 CPU 正在跑這支程式。執行端不拿引用，只靠 RCU 的讀端保護。所以機器碼要等一個 grace period 才能收。會睡的程式要等 RCU Tasks Trace（Ch10 的另一種 grace period）。')
-.fig({ type: 'flow', id: 'life', title: '一支程式的引用', nodes: [
-    { id: 'fd', label: 'fd', sub: 'close 或 exit 放掉', kind: 'note', col: 1, row: 1 },
-    { id: 'pin', label: 'bpffs 的 pin', sub: 'rm 放掉', kind: 'note', col: 2, row: 1 },
-    { id: 'link', label: 'bpf_link / attach', sub: 'detach 放掉', kind: 'note', col: 3, row: 1 },
-    { id: 'prog', label: 'struct bpf_prog', sub: 'aux->refcnt', kind: 'mem', col: 2, row: 2 },
-    { id: 'gp', label: 'RCU grace period', sub: '之後釋放', kind: 'code', col: 2, row: 3 } ],
-  edges: [ { from: 'fd', to: 'prog', kind: 'data' }, { from: 'pin', to: 'prog', kind: 'data' }, { from: 'link', to: 'prog', kind: 'data' }, { from: 'prog', to: 'gp', kind: 'call', label: 'refcnt 0' } ] })
+.p('引用歸零時，可能還有 CPU 正在跑這支程式。執行端不拿引用，只靠 RCU 的讀端保護。所以機器碼要等一個寬限期（grace period）才能收。會睡的程式用另一種 RCU，它的讀者可以睡，所以改用 <code>call_rcu_tasks_trace()</code> 等。掛過 trampoline 的程式要先多等一段（<code>call_rcu_tasks()</code>），因為可能有 task 停在 trampoline 裡，還沒進到讀端保護。')
+.p('下圖看持有者數變成 0 的那一刻：CPU 0 還在跑，記憶體多留了一段時間。')
+.fig({ type: 'timeline', id: 'hold', title: '沒有持有者之後，還要等正在跑的 CPU',
+  alt: '時間軸：fd 和掛載各是一個持有者。關掉 fd 後還剩掛載，拆下掛載後持有者數是 0，但 CPU 0 還在執行，等寬限期結束才釋放程式碼',
+  width: 390, height: 292,
+  legend: '橫軸是時間，不按比例。XDP 掛載時 driver（或 generic XDP）也握一個引用，沒畫。pin 也是持有者，畫法和掛載一樣。',
+  items: {
+    l0: { shape: 'text', x: 6, y: 30, label: 'fd', anchor: 'start', size: 14 },
+    fd: { shape: 'bar', x: 84, y: 30, w: 102, h: 28, label: '開著', tone: 'accent' },
+    l1: { shape: 'text', x: 6, y: 72, label: '掛載', anchor: 'start', size: 14 },
+    lk: { shape: 'bar', x: 134, y: 72, w: 118, h: 28, label: 'bpf_link', tone: 'accent' },
+    l2: { shape: 'text', x: 6, y: 114, label: '持有者數', anchor: 'start', size: 14 },
+    c1: { shape: 'bar', x: 84, y: 114, w: 48, h: 28, label: '1' },
+    c2: { shape: 'bar', x: 134, y: 114, w: 52, h: 28, label: '2' },
+    c3: { shape: 'bar', x: 188, y: 114, w: 64, h: 28, label: '1' },
+    c4: { shape: 'bar', x: 254, y: 114, w: 130, h: 28, label: '0', tone: 'mute' },
+    l3: { shape: 'text', x: 6, y: 156, label: 'CPU 0', anchor: 'start', size: 14 },
+    run: { shape: 'bar', x: 222, y: 156, w: 74, h: 28, label: '正在執行', tone: 'warn' },
+    l4: { shape: 'text', x: 6, y: 198, label: '寬限期', anchor: 'start', size: 14 },
+    gp: { shape: 'bar', x: 254, y: 198, w: 68, h: 28, label: '等它跑完', tone: 'warn' },
+    l5: { shape: 'text', x: 6, y: 240, label: '程式碼', anchor: 'start', size: 14 },
+    mem: { shape: 'bar', x: 84, y: 240, w: 238, h: 28, label: '記憶體還在', tone: 'ok' },
+    fr: { shape: 'bar', x: 324, y: 240, w: 60, h: 28, label: '已釋放', tone: 'mute' },
+    n: { shape: 'text', x: 6, y: 274, label: 'CPU 0 執行時不加引用，所以數到 0 還不能收。', anchor: 'start', size: 14 } },
+  edges: {}, hot: ['run', 'gp'] })
+.p('本回的實驗用 pin 代替掛載：GDB 量到的 2、1、0 是 fd 加 pin，走法相同。寬限期怎麼知道讀者都離開了，見 Ch10 第 2 回。')
 .aside('<p><code>bpf_link</code> 是把「掛載」也做成一個有 fd 的物件。關掉 link 的 fd（而且沒有 pin）就自動 detach。<code>bpf_link_put()</code> 可能在 atomic context 被呼叫，所以用 workqueue 延後到可睡的環境。</p>', { kind: 'deep' })
 .conclude('<b>手法：生命週期全部用同一個引用計數表達</b>，fd、檔案、掛載點都只是持有者。',
   { proof: '<code>lab hold</code> 載入後 pin 住再結束：GDB 看到 loader 關 fd 時 <code>__bpf_prog_put</code> 的 refcnt 是 2；<code>rm</code> 掉 pin 時是 1；進 <code>bpf_prog_put_deferred</code> 時是 0。', cite: [SYS, 'call_rcu_tasks_trace(&prog->aux->rcu, __bpf_prog_put_rcu);'] })
@@ -118,8 +149,8 @@ P.chapter({ series, n: 1 })
     { cells: ['<code>SO_ATTACH_BPF</code>（socket filter）', 'socket 關閉'] },
     { cells: ['<code>PERF_EVENT_IOC_SET_BPF</code>（perf event）', 'perf event 的 fd 關閉'] },
     { cells: ['<code>BPF_PROG_ATTACH</code>（cgroup 等）、netlink 掛 XDP 或 tc', '明確 detach，或掛載目標消失；loader 結束不影響'], cls: 'bad' } ],
-  caption: '中間兩列的 fd 在程序結束時會被關閉。沒有別的程序持有同一個 socket 或 event 時，也會拆下。' })
-.conclude('<b>手法：把「掛著」也做成一個可引用計數的物件</b>，程序死掉時核心自動收拾；要留下就 pin。',
+  caption: '中間兩列的 fd 在行程結束時會被關閉。沒有別的行程持有同一個 socket 或 event 時，也會拆下。' })
+.conclude('<b>手法：把「掛著」也做成一個可引用計數的物件</b>，行程死掉時核心自動收拾；要留下就 pin。',
   { proof: '未確認：本章 lab 只量了 pin，沒有量 attach。掛一個 XDP link 後結束 loader，用 <code>bpftool link</code> 查即可確認。', cite: [[SYS, 'static int link_create(union bpf_attr *attr, bpfptr_t uattr)'], ['kernel/events/core.c', 'perf_event_free_bpf_prog(event);', 5907]] })
 
 .verify('<p><code>apps/ch21-lab/run.sh core</code> 與 <code>run.sh life</code> 的輸出（節錄）：</p><pre>prog \'read_pid\': relo #0: patched insn #1 (LDX/ST/STX) off 4 -&gt; 1660\n==&gt; core.bpf.o read_pid: 載入成功\n已 pin 到 /sys/fs/bpf/count\n--- loader 已結束，pin 還在\n61: xdp  name count  tag 97f5644f5ac7c461  gpl\n--- 刪掉 pin 之後\n(空白代表已釋放)</pre><p>GDB 量測 <code>verify/run.sh ch21-life-b3</code>：</p><pre>ch21 new_fd: name=count len=19 jited=1 jited_len=184 refcnt=1\nch21 __bpf_prog_put refcnt=2  ... bpf_prog_release\nch21 __bpf_prog_put refcnt=1  ... bpf_any_put &lt;- bpf_destroy_inode\nch21 bpf_prog_put_deferred refcnt=0</pre><p>對照目標：指令在載入前被改成這顆核心的偏移；核心收下它；它在最後一個持有者放手後才消失。</p>')

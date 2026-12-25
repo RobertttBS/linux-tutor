@@ -107,8 +107,8 @@ ref：全章沒有 `r()`、`data-ref`、`refs:`、`data-state` 指到任何圖�
 - 看完會懂：值被用在安全判斷時，才沿原路退回去，把每個存檔裡的 r1 標成重要。之後別條路到這裡就要比範圍。
 - 位置：第 6 節，現在 `mp` 的位置（第 101 行之後）。
 - 步驟草稿：
-  1. 走到 43，r1 = 6 當位移，在 16 bytes 內。
-  2. 開始追 r1。42 是加法，繼續。`backtrack_insn()`
+  1. 走到 43，r1 = 8 當位移，在 16 bytes 內。（重跑 `run.sh loop` 的 log 為準，規劃時誤寫 6）
+  2. 開始追 r1。34 到 43 之間有 3 次加法（35、39、42），繼續。`backtrack_insn()`
   3. 退到存檔，r1 補上 P。`bpf_mark_chain_precision()`
   4. 再退 4 次加法，還是 r1。
   5. 更早的存檔也補 P。
@@ -266,3 +266,9 @@ ref：全章沒有 `r()`、`data-ref`、`refs:`、`data-state` 指到任何圖�
 ### 主 agent 定案（2026-12-25）
 - 做 18 張：第 1 回 relo、hold；第 2 回 fork、bill、stale；第 3 回 lk、cover、mp（動畫）、lat；第 4 回 open、wd（動畫）、iter；第 5 回 ctx、idx、jit（動畫）；第 6 回 upd（動畫）、rb、mm。移除 `life`、`ml`、`arr`、`nul`、`reuse`、`perm`。
 - 正文修正 1–8、10 全部採用，由該回製作者改；`series.json` 由主 agent 改。
+
+### 補圖結果（2026-12-25）
+- 18 張圖：動畫 mp、wd、jit、upd；其餘是靜態圖。取代 `life`、`ml`、`lk`、`mp`、`wd`、`iter`、`arr`、`rb`、`perm`、`relo`，移除 `nul`、`reuse`。沒有刪掉新圖。
+- 事實審查：0 個 P1，9 個 P2 都已處理。新手審查：0 個 P1，9 個 P2；沒改的是手機上 `jit`、`mp` 整張偏長，和 `wd`、`jit` 前幾步的空白（要留位置給後面出現的方塊）。
+- 正文 P1（規劃時發現）已修：hash map 更新途中，查找可能新舊兩個都錯過、回 NULL。
+- 未驗證：查找落空、元素重用、`iter` 四次走法、`stale` 的時序都是讀碼結論；`mp` 第 8 步「沒有 P 就停」沒有實測。`run.sh` 的 life、ref、core、maps 和 GDB 量測這次沒有重跑。

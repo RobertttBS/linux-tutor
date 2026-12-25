@@ -14,7 +14,26 @@ P.chapter({ series, n: 5 })
 .p('<code>bpf_convert_ctx_accesses()</code> 走過每條指令。verifier 記著「這條讀的是 context」的話，就呼叫該 program type 的 <code>convert_ctx_access</code>，把一條指令換成若干條：')
 .code({ file: FL, fn: 'static u32 xdp_convert_ctx_access(enum bpf_access_type type,', from: 'case offsetof(struct xdp_md, data):', to: 'case offsetof(struct xdp_md, data_meta):',
   focus: { d: 'offsetof(struct xdp_buff, data));' }, title: 'xdp_convert_ctx_access()（節錄）' })
-.p('<code>rx_queue_index</code> 更遠：核心裡它在 <code>xdp_buff-&gt;rxq-&gt;queue_index</code>，所以一條 load 變兩條。用 <code>bpftool prog dump xlated</code> 看得到結果：')
+.p('<code>rx_queue_index</code> 更遠：核心裡它在 <code>xdp_buff-&gt;rxq-&gt;queue_index</code>，所以一條 load 變兩條。上半是程式寫的，下半是核心改寫後真正讀的地方：')
+.fig({ type: 'tree', id: 'ctx', title: '程式看到的結構不存在，一次讀取變成兩次',
+  alt: '程式以為 ctx 指向 xdp_md，讀偏移 16 的 rx_queue_index。實際上 r1 指向 xdp_buff，先讀偏移 32 的 rxq，再到 xdp_rxq_info 讀偏移 8 的 queue_index',
+  width: 390, height: 356, legend: '灰色的 xdp_md 只是一份格式，記憶體裡沒有這個物件。+ 後面是欄位的偏移，xdp_buff 和 xdp_rxq_info 的數字是本 build 的值。',
+  items: {
+    h1: { shape: 'text', x: 8, y: 18, label: '程式寫的', size: 14, anchor: 'start', tone: 'accent' },
+    c: { shape: 'box', x: 54, y: 82, w: 84, h: 44, label: 'ctx' },
+    md: { shape: 'box', x: 274, y: 72, w: 210, h: 76, tone: 'mute' },
+    mt: { shape: 'text', x: 274, y: 48, label: 'struct xdp_md', size: 13 },
+    mf: { shape: 'box', x: 274, y: 82, w: 190, h: 36, label: '+16 rx_queue_index', tone: 'mute' },
+    h2: { shape: 'text', x: 8, y: 142, label: '核心改寫後', size: 14, anchor: 'start', tone: 'ok' },
+    r: { shape: 'box', x: 54, y: 204, w: 84, h: 44, label: 'r1', sub: '就是 ctx' },
+    xb: { shape: 'box', x: 274, y: 194, w: 210, h: 82 },
+    xt: { shape: 'text', x: 274, y: 168, label: 'struct xdp_buff', size: 13 },
+    xf: { shape: 'box', x: 274, y: 204, w: 190, h: 36, label: '+32 rxq', tone: 'accent' },
+    rb: { shape: 'box', x: 274, y: 306, w: 210, h: 80 },
+    rt: { shape: 'text', x: 274, y: 328, label: 'struct xdp_rxq_info', size: 13 },
+    rf: { shape: 'box', x: 274, y: 292, w: 190, h: 36, label: '+8 queue_index', tone: 'ok' } },
+  edges: { a: { from: 'c', to: 'mf', label: '讀 1 次' }, b: { from: 'r', to: 'xf', label: '第 1 次' }, d: { from: 'xf', to: 'rf', label: '第 2 次' } }, hot: ['xf', 'rf'] })
+.p('用 <code>bpftool prog dump xlated</code> 看得到這兩次讀取：')
 .fig({ type: 'table', id: 'xl', title: 'count 程式的改寫（xlated）', cols: ['原始意思', '核心改成'], rows: [
     { cells: ['讀 <code>ctx-&gt;rx_queue_index</code>（UAPI offset 16）', '<code>r1 = *(u64 *)(r1 +32)</code> 然後 <code>r1 = *(u32 *)(r1 +8)</code>'], cls: 'hot' },
     { cells: ['載入 map fd', '<code>r1 = map[id:1]</code>（實際是 map 的核心位址）'] },
@@ -29,7 +48,7 @@ P.chapter({ series, n: 5 })
 .p('verifier 對「解參考可能 fault」的指標型別做一個改寫：把一般的 load 換成 <code>BPF_PROBE_MEM</code>。')
 .code({ file: FX, fn: 'int bpf_convert_ctx_accesses(struct bpf_verifier_env *env)', from: 'if (bpf_is_ptr_to_mem_or_btf_id(ptr_type) &&', to: 'env->prog->aux->num_exentries++;', toNear: 1163, title: 'bpf_convert_ctx_accesses() 的 default 分支（節錄）',
   focus: { p: 'insn->code = BPF_LDX | BPF_PROBE_MEM |', e: { has: 'env->prog->aux->num_exentries++;', near: 1163 } } })
-.p('<code>num_exentries</code> 是給 JIT 的數量：它要在機器碼旁邊產生一張 exception table，每個危險的 load 一筆。fault 時核心查表、把目的暫存器清 0、跳到下一條。')
+.p('<code>num_exentries</code> 是給 JIT 的數量：它要在機器碼旁邊產生一張 exception table，每個危險的 load 一筆。fault 時核心查表、把目的暫存器清 0、跳到下一條。查表後改返回位址的過程，見 Ch5 第 3 回的動畫。')
 .p('另一個由 verifier 插入的指令是 <code>BPF_ST_NOSPEC</code>。它擋住 CPU 在推測執行時越過邊界檢查（Spectre）。arm64 的 JIT 把它翻成一個 speculation barrier：')
 .code({ file: JIT, fn: 'static int build_insn(const struct bpf_verifier_env *env, const struct bpf_insn *insn,', near: 1440, from: 'case BPF_ST | BPF_NOSPEC:', to: 'emit(A64_ISB, ctx);',
   title: 'build_insn() 的 BPF_NOSPEC（節錄）', focus: { sb: 'emit(A64_SB, ctx);', fb: 'emit(A64_DSB_NSH, ctx);' } })
@@ -44,11 +63,26 @@ P.chapter({ series, n: 5 })
   focus: { base: '*insn++ = BPF_ALU64_IMM(BPF_ADD, map_ptr, offsetof(struct bpf_array, value));', sp: '*insn++ = BPF_ALU32_IMM(BPF_AND, ret, array->index_mask);', chk: '*insn++ = BPF_JMP_IMM(BPF_JGE, ret, map->max_entries, 3);' } })
 .p('兩條分支差在 <code>index_mask</code> 那一行。<code>bypass_spec_v1</code> 為假（沒有 <code>CAP_PERFMON</code>）時，除了比較上限，還用遮罩把索引限制住，推測執行也越不出去。root 載入的程式走另一條。')
 .p('對得上 xlated 的輸出：<code>r1 += 304</code>（<code>offsetof(struct bpf_array, value)</code>）、<code>if r0 &gt;= 0x4</code>、<code>r0 &lt;&lt;= 3</code>。')
-.fig({ type: 'struct', id: 'arr', name: 'struct bpf_array（示意）', fields: [
-    { id: 'a-map', name: 'map', type: 'struct bpf_map', note: '型別、max_entries、ops', cls: 'info' },
-    { gap: '到 offset 304' },
-    { id: 'a-val', name: 'value[0]', note: '元素一個接一個', cls: 'hot' },
-    { id: 'a-val1', name: 'value[1]', note: 'value[0] + elem_size', cls: 'data' } ] })
+.p('同一個 map，看 key 是 2 和 4 時各會怎樣：')
+.fig({ type: 'tree', id: 'idx', title: '查一個 key，只是把位址加起來',
+  alt: '元素從 bpf_array 的偏移 304 開始，每個 8 byte。key 是 2 時，位址是 map 加 304 加 2 乘 8。key 是 4 時不小於 max_entries，回 NULL',
+  width: 390, height: 262, legend: '這個 map 有 4 個元素，每個 8 byte，[0] 就是 value[0]。長條下面的數字是從開頭算的偏移，前面 304 byte 沒有按比例。',
+  items: {
+    m: { shape: 'text', x: 8, y: 18, label: 'struct bpf_array', size: 14, anchor: 'start' },
+    hd: { shape: 'bar', x: 8, y: 48, w: 120, h: 28, label: 'map 等欄位', tone: 'plain' },
+    v0: { shape: 'bar', x: 130, y: 48, w: 62, h: 28, label: '[0]', tone: 'plain' },
+    v1: { shape: 'bar', x: 194, y: 48, w: 62, h: 28, label: '[1]', tone: 'plain' },
+    v2: { shape: 'bar', x: 258, y: 48, w: 62, h: 28, label: '[2]', tone: 'ok' },
+    v3: { shape: 'bar', x: 322, y: 48, w: 62, h: 28, label: '[3]', tone: 'plain' },
+    p0: { shape: 'text', x: 14, y: 78, label: '0', size: 13 },
+    p1: { shape: 'text', x: 142, y: 78, label: '304', size: 13 },
+    p2: { shape: 'text', x: 270, y: 78, label: '320', size: 13 },
+    q: { shape: 'box', x: 56, y: 142, w: 96, h: 44, label: 'key = 2', tone: 'accent' },
+    f: { shape: 'box', x: 289, y: 142, w: 190, h: 44, label: 'map + 304 + 2 × 8', sub: '2 < 4，算位址', tone: 'accent' },
+    q4: { shape: 'box', x: 56, y: 222, w: 96, h: 44, label: 'key = 4', tone: 'warn' },
+    f4: { shape: 'box', x: 289, y: 222, w: 190, h: 44, label: 'NULL', sub: '4 >= 4，不算位址', tone: 'warn' } },
+  edges: { a: { from: 'q', to: 'f' }, b: { from: 'f', to: 'v2' }, c: { from: 'q4', to: 'f4' } }, hot: ['v2'] })
+.p('比上限、乘大小（左移 3 就是乘 8）、加起來，幾條指令就做完，所以不必呼叫函式。前面的「map 等欄位」放型別、<code>max_entries</code> 和 <code>ops</code>。')
 .p('沒有內建展開的 helper 保留呼叫。最後的步驟把指令裡的 helper 編號換成函式位址的相對值：<code>insn-&gt;imm = BPF_CALL_IMM(fn-&gt;func)</code>。這就是編號只在載入前有意義的原因。')
 .conclude('<b>手法：型別在載入時已知，就把泛型的間接呼叫特化掉。</b>',
   { proof: 'xlated 第 7～13 條是展開的查找，沒有 <code>call</code>。', cite: [FX, 'insn->imm = BPF_CALL_IMM(fn->func);'] })
@@ -59,7 +93,44 @@ P.chapter({ series, n: 5 })
 .p('<code>bpf_check()</code> 最後呼叫 <code>__bpf_prog_select_runtime()</code>，走到 <code>bpf_int_jit_compile()</code>。它跑多趟：')
 .code({ file: JIT, fn: 'struct bpf_prog *bpf_int_jit_compile(struct bpf_verifier_env *env, struct bpf_prog *prog)', from: '/* Pass 1: Estimate the maximum image size.', to: 'ro_header = bpf_jit_binary_pack_alloc(image_size, &ro_image_ptr,',
   focus: { p: 'if (build_prologue(&ctx, was_classic))', b: 'if (build_body(env, &ctx, extra_pass))', a: 'ro_header = bpf_jit_binary_pack_alloc(image_size, &ro_image_ptr,' }, title: 'Pass 1（節錄）' })
-.p('第一趟不寫任何東西，只數指令。第二趟記下每條虛擬指令落在哪個位置。第三趟依位置填跳躍偏移並寫入。寫的是另一塊可寫緩衝區，最後 <code>bpf_jit_binary_pack_finalize()</code> 複製到只能執行的位置。')
+.p('第一趟不寫任何東西，只數指令。第二趟寫好 prologue，並記下每條虛擬指令落在哪個位置。第三趟依位置填跳躍偏移並寫入。寫的是另一塊可寫緩衝區，最後 <code>bpf_jit_binary_pack_finalize()</code> 複製到只能執行的位置。')
+.p('用 <code>count</code> 裡的一個跳躍走一次。看「要跳多遠」什麼時候才算得出來，以及機器碼先寫在哪裡：')
+.fig({ type: 'anim', id: 'jit', title: '先量長度，再填跳躍，最後才搬去執行',
+  alt: '第一趟只數出長度上限，據此配置兩塊記憶體；第二趟定出每條的位置；第三趟算出要跳 8 條並寫進可寫緩衝區；最後複製到唯讀可執行區',
+  width: 390, height: 372, legend: '位置是第幾條 arm64 指令，從 prologue 開頭的 0 算起；只畫 count 的其中 4 條虛擬指令。程式碼節錄自一個函式，三行 Pass 註解各代表一趟。第 1 步還沒開始翻，所以沒有重點行。',
+  code: { cite: 'arch/arm64/net/bpf_jit_comp.c',
+    lines: ['/* Pass 1: Estimate … image size … */', 'ro_header = …_binary_pack_alloc(…);', '/* Pass 2: Determine … position … */', '/* Dont write body … for now */', '/* Pass 3: Adjust … and write … */', '// 在這裡複製；失敗才進 if', 'if (WARN_ON(…_finalize(…))) {', '    goto out_free_hdr;', '}', 'prog->bpf_func = …ctx.ro_image …;'],
+    src: ['/* Pass 1: Estimate the maximum image size.', ['ro_header = bpf_jit_binary_pack_alloc(image_size, &ro_image_ptr,', 'sizeof(u64), &header, &image_ptr,', 'jit_fill_hole, was_classic);'], '/* Pass 2: Determine jited position and result for each instruction */', '/* Dont write body instructions to memory for now */', '/* Pass 3: Adjust jump offset and write final image */', [], 'if (WARN_ON(bpf_jit_binary_pack_finalize(ro_header, header))) {', null, null, 'prog->bpf_func = (void *)ctx.ro_image + cfi_get_offset();'] },
+  items: {
+    h1: { shape: 'text', x: 96, y: 14, label: '虛擬指令', size: 13 },
+    h2: { shape: 'text', x: 230, y: 14, label: '位置', size: 13 },
+    h3: { shape: 'text', x: 326, y: 14, label: '要跳多遠', size: 13 },
+    a: { shape: 'box', x: 96, y: 50, w: 176, h: 36, label: '查不到就跳到放行' },
+    b: { shape: 'box', x: 96, y: 96, w: 176, h: 36, label: '準備數字 1' },
+    c: { shape: 'box', x: 96, y: 142, w: 176, h: 36, label: '原子加' },
+    d: { shape: 'box', x: 96, y: 188, w: 176, h: 36, label: '放行' },
+    pa: { shape: 'box', x: 230, y: 50, w: 64, h: 36, label: '？' },
+    pb: { shape: 'box', x: 230, y: 96, w: 64, h: 36, label: '？' },
+    pc: { shape: 'box', x: 230, y: 142, w: 64, h: 36, label: '？' },
+    pd: { shape: 'box', x: 230, y: 188, w: 64, h: 36, label: '？' },
+    j: { shape: 'box', x: 326, y: 50, w: 100, h: 36, label: '跳 ？ 條' },
+    to: { shape: 'box', x: 326, y: 188, w: 100, h: 36, label: '跳到這裡' },
+    n: { shape: 'text', x: 8, y: 228, label: '長度上限：？', size: 14, anchor: 'start' },
+    rw: { shape: 'box', x: 83, y: 278, w: 150, h: 52, label: '可寫緩衝區', sub: '還沒寫' },
+    ro: { shape: 'box', x: 307, y: 278, w: 150, h: 52, label: '唯讀可執行區', sub: '還沒有這支程式' },
+    f: { shape: 'box', x: 307, y: 348, w: 150, h: 36, label: 'prog->bpf_func', tone: 'accent' } },
+  edges: { jp: { from: 'j', to: 'to' }, cp: { from: 'rw', to: 'ro' }, fp: { from: 'f', to: 'ro' } },
+  hidden: ['rw', 'ro', 'cp', 'fp', 'f'],
+  steps: [
+    { say: '第 1 條要跳到第 4 條。中間會翻成幾條 arm64 指令還不知道，所以不知道要跳多遠。', hot: ['j', 'jp', 'to'] },
+    { say: '第一趟：翻一次但不寫，只數最多會有幾條。', line: 0, set: { n: { label: '長度上限：知道了' } }, hot: ['n'] },
+    { say: '有了長度才能配置。兩塊一樣大：一塊可寫、不能執行；一塊可執行、不能寫。', line: 1, show: ['rw', 'ro'], hot: ['rw', 'ro'] },
+    { say: '第二趟：定下每條的位置。只先寫好 prologue，本體還不寫，因為往後跳的目標要等走到那裡才有位置。', line: 2, set: { pa: { label: '26', tone: 'ok' }, pb: { label: '28', tone: 'ok' }, pc: { label: '29', tone: 'ok' }, pd: { label: '35', tone: 'ok' }, rw: { sub: '只有 prologue' } }, hot: ['pa', 'pb', 'pc', 'pd'] },
+    { say: '第三趟：第 1 條翻成兩條，26 是比較，27 才是跳躍。放行在 35，所以要跳 35 − 27 = 8 條。', line: 4, set: { j: { label: '跳 8 條', tone: 'ok' } }, hot: ['j', 'pd'] },
+    { say: '同一趟邊算邊寫進可寫緩衝區。連同開頭、結尾和預留的跳板，共 46 條。', line: 4, set: { rw: { sub: '46 條指令', tone: 'ok' } }, hot: ['rw'] },
+    { say: '全部寫好，才整段複製到唯讀可執行區。', line: 6, set: { ro: { sub: '46 條指令', tone: 'ok' } }, show: ['cp'], hot: ['cp', 'ro'] },
+    { say: 'bpf_func 指向唯讀可執行區，之後呼叫程式就是跳到這裡。可寫緩衝區在複製完就釋放了。', line: 9, set: { rw: { sub: '已釋放', tone: 'mute' } }, hide: ['cp'], show: ['f', 'fp'], hot: ['f', 'fp'] } ] })
+.p('三趟各解決一個問題：長度、位置、跳躍距離。寫的地方和執行的地方分開，所以沒有一塊記憶體同時可寫又可執行。<code>count</code> 沒有子程式；有子程式時，要等再翻一次之後才搬。')
 .p('暫存器是一對一的固定對應：')
 .fig({ type: 'table', id: 'regmap', title: 'bpf2a64（節錄）', cols: ['BPF', 'arm64', '用途'], rows: [
     { cells: ['R0', 'x8', '回傳值（epilogue 搬到 x0）'] },
@@ -87,7 +158,7 @@ P.chapter({ series, n: 5 })
   { proof: 'expected 的第 0～9 條與 36～42 條。', cite: [JIT, 'emit(A64_MOV(1, A64_R(0), r0), ctx);'] })
 
 .section('讓機器碼改不動、猜不中、查得到名字', {
-  goal: '產生出來的程式碼不能被事後改寫，除錯時看得出是哪支程式。',
+  goal: '產生出來的程式碼不能被隨意改寫，除錯時看得出是哪支程式。',
   problem: 'JIT 是「在核心裡生出新的可執行碼」。攻擊者最想要的就是這個。另外，堆疊回溯裡出現一段沒有符號的位址，沒人查得出來源。' })
 .p('多支小程式共用大頁面（prog pack），節省 iTLB。頁面是 read-only + executable。沒用到的部分填滿會立刻 fault 的指令：')
 .code({ file: JIT, fn: 'static void jit_fill_hole(void *area, unsigned int size)', focus: { f: '*ptr++ = cpu_to_le32(AARCH64_BREAK_FAULT);' } })
@@ -96,7 +167,7 @@ P.chapter({ series, n: 5 })
 .fig({ type: 'memory', id: 'pack', title: '一個 prog pack（示意）', regions: [
     { id: 'p1', label: 'prog A', w: 3, cls: 'ok' }, { id: 'h1', label: 'BRK', sub: '填洞', w: 1, cls: 'bad' }, { id: 'p2', label: 'count', sub: '184 byte', w: 3, cls: 'hot' }, { id: 'h2', label: 'BRK …', w: 5, cls: 'bad' } ],
   caption: '整頁是 RX。分配單位是 64 byte 的 chunk。' })
-.conclude('<b>手法：W^X。</b>先在可寫緩衝區生好，一次複製到唯讀可執行區；之後不再修改。',
+.conclude('<b>手法：W^X。</b>先在可寫緩衝區生好，一次複製到唯讀可執行區；之後只有核心能透過專用介面改。',
   { proof: '原始碼。<code>bpftool prog show name count</code> 印出 <code>tag 97f5644f5ac7c461</code>。kallsyms 裡的符號本章未查：在 guest 裡 <code>grep bpf_prog_ /proc/kallsyms</code> 可確認。', cite: ['kernel/bpf/core.c', 'ptr = bpf_arch_text_copy(ro_header, rw_header, rw_header->size);'] })
 
 .verify('<p><code>bpftool prog show</code>：<code>xlated 152B  jited 184B</code>。19 條虛擬指令（152 byte）變成 46 條 arm64 指令（184 byte）。</p><pre>ch21 jited: len=19 jited_len=184 stack_depth=8\n10  ldr x0, [x0, #32]\n19  ldr w8, [x1]\n20  cmp x8, #0x4\n30  ldxr x0, [x8]\n32  stlxr w12, x11, [x8]\n42  ret</pre><p>改寫和翻譯後的指令，每一段都能對回原始 C 的一行。</p>')

@@ -62,8 +62,25 @@ P.chapter({ series, n: 2 })
   skip: [['/* Examples for register markings:', 'bpf_for_each_reg_in_vstate(vstate, state, reg, ({']],
   focus: { o: 'if (reg_umax(dst_reg) > MAX_PACKET_OFF)', n: 'new_range = reg_umax(dst_reg);', p: 'new_range++;', a: 'reg->range = max(reg->range, new_range);' }, title: 'find_good_pkt_pointers()（節錄）' })
 .p('重點有兩個。第一，<code>range</code> 不只寫給比較用的那個暫存器。略過的迴圈走過<b>所有</b>暫存器和 stack slot，<code>id</code> 相同的封包指標全部拿到。上表第 5 步之後，<code>r1</code> 也有 <code>r=14</code>。第二，<code>MAX_PACKET_OFF</code> 那一行擋的是指標溢位：很大的偏移加上去可能繞回來，讓比較看起來成立。')
+.p('下圖把兩邊並排。看左邊有幾個暫存器變了，右邊又變了幾個。')
+.fig({ type: 'tree', id: 'fork', title: '同一次比較，兩邊學到的東西不同',
+  alt: 'r3 等於 r1 加 14。r3 大於 r2 不成立的一邊，r1 和 r3 的 range 都變成 14；成立的一邊，r1 仍然是 0，r3 被標成超過封包結尾',
+  width: 390, height: 300, legend: 'r1 是封包開頭，r3 是 r1 + 14，r2 是封包結尾。比較前，r1 和 r3 的 range 都是 0。range 從封包開頭算，14 代表前 14 bytes 保證讀得到。',
+  items: {
+    q: { shape: 'box', x: 195, y: 36, w: 200, h: 50, label: 'if r3 > r2', sub: '封包不到 14 bytes 嗎' },
+    y: { shape: 'text', x: 98, y: 104, size: 14, label: '不成立：繼續往下', tone: 'ok' },
+    n: { shape: 'text', x: 292, y: 104, size: 14, label: '成立：跳去丟包' },
+    yb: { shape: 'box', x: 98, y: 204, w: 184, h: 176 }, nb: { shape: 'box', x: 292, y: 204, w: 184, h: 176 },
+    y1: { shape: 'box', x: 98, y: 156, w: 160, h: 52, label: 'r1', sub: 'range 14', tone: 'ok' },
+    y3: { shape: 'box', x: 98, y: 224, w: 160, h: 52, label: 'r3', sub: 'range 14', tone: 'ok' },
+    yt: { shape: 'text', x: 98, y: 274, size: 13, label: 'id 相同，一起更新' },
+    n1: { shape: 'box', x: 292, y: 156, w: 160, h: 52, label: 'r1', sub: 'range 0' },
+    n3: { shape: 'box', x: 292, y: 224, w: 160, h: 52, label: 'r3', sub: '已超過封包結尾' },
+    nt: { shape: 'text', x: 292, y: 274, size: 13, label: '只改被比較的 r3' } },
+  edges: { a: { from: 'q', to: 'y' }, b: { from: 'q', to: 'n' } }, hot: ['y1', 'y3'] })
+.p('所以往下走的那邊可以用 <code>r1</code> 讀前 14 bytes。跳走的那邊只知道封包太短，用 <code>r1</code> 讀任何一個 byte 都會被拒絕。')
 .aside('<p>16 種寫法（4 種比較，指標在左或右，兩個分支）都在原始碼那段註解裡列出。<code>&gt;</code> 和 <code>&gt;=</code> 的差別就是 <code>range_right_open</code> 多加的 1。</p><p>所以邊界檢查要寫成指標和 <code>data_end</code> 的比較。把它改寫成 <code>len = data_end - data; if (len &lt; 14)</code> 的形式，走的是純量比較，不會更新任何指標的 <code>range</code>。這一點本章未實測：改 <code>ok_check</code> 重編即可確認。</p>', { kind: 'deep' })
-.conclude('比較指令是程式給 verifier 的證明。<b>證明只在比較成立的那一邊有效。</b>',
+.conclude('比較指令是程式給 verifier 的證明。<b>證明只在其中一邊有效：確定封包夠長的那一邊。</b>',
   { proof: 'GDB <code>verify/run.sh ch21-check-b3</code>：<code>find_good_pkt_pointers: umax=14 right_open=0</code>。' })
 
 .section('在讀取的那一刻核對長度', {
@@ -97,6 +114,22 @@ P.chapter({ series, n: 2 })
 .code({ file: V, fn: 'static int check_reference_leak(struct bpf_verifier_env *env, bool exception_exit)', from: 'for (i = 0; i < state->acquired_refs; i++) {', to: 'return refs_lingering ? -EINVAL : 0;',
   focus: { msg: 'verbose(env, "Unreleased reference id=%d alloc_insn=%d\\n",' } })
 .p('<code>leak</code> 那支只是少呼叫 <code>bpf_task_release()</code>，得到 <code>Unreleased reference id=2 alloc_insn=1</code>。lock 也用類似的帳本：持有 <code>bpf_spin_lock</code> 時不能結束。')
+.p('下圖沿著每條路看帳上還欠幾筆。')
+.fig({ type: 'tree', id: 'bill', title: '借一次記一筆，每條路結束時帳上都要是空的',
+  alt: '取得 task 引用時帳上欠一筆。t 是 NULL 的那條路自動清空；t 不是 NULL 時，有還就通過，忘了還就被拒絕',
+  width: 390, height: 342, legend: '綠色是帳上沒有欠，黃色是還欠一筆，紅色是被拒絕。「有還」是 paired，「忘了還」是 leak，兩支程式畫在一起。',
+  items: {
+    g: { shape: 'box', x: 195, y: 36, w: 236, h: 50, label: 't = bpf_task_acquire()', sub: '帳上：欠 1 筆', tone: 'warn' },
+    z: { shape: 'box', x: 68, y: 146, w: 120, h: 50, label: 't 是 NULL', sub: '帳上：自動清空', tone: 'ok' },
+    nz: { shape: 'box', x: 261, y: 146, w: 150, h: 50, label: 't 不是 NULL', sub: '帳上：欠 1 筆', tone: 'warn' },
+    rel: { shape: 'box', x: 196, y: 232, w: 116, h: 50, label: '有還', sub: '帳上：空', tone: 'ok' },
+    no: { shape: 'box', x: 326, y: 232, w: 116, h: 50, label: '忘了還', sub: '帳上：欠 1 筆', tone: 'warn' },
+    e0: { shape: 'box', x: 68, y: 312, w: 120, h: 40, label: '結束：通過', tone: 'ok' },
+    e1: { shape: 'box', x: 196, y: 312, w: 116, h: 40, label: '結束：通過', tone: 'ok' },
+    e2: { shape: 'box', x: 326, y: 312, w: 116, h: 40, label: '結束：拒絕', tone: 'red' } },
+  edges: { a: { from: 'g', to: 'z' }, b: { from: 'g', to: 'nz' }, c: { from: 'nz', to: 'rel' }, d: { from: 'nz', to: 'no' },
+    f: { from: 'z', to: 'e0' }, h: { from: 'rel', to: 'e1' }, i: { from: 'no', to: 'e2' } }, hot: ['e2'] })
+.p('只要有一條路結束時還欠著，整支程式就不能載入。')
 .conclude('<b>手法：把「必須做的事」記成狀態裡的一筆帳，結束時帳本要是空的。</b>',
   { proof: '<code>run.sh ref</code>：<code>paired</code> 載入成功，<code>leak</code> 得到 <code>Invalid argument</code> 和上面那行訊息。', cite: [V, 'bpf_diag_leak(env, state->refs[i].id, state->refs[i].insn_idx, env->insn_idx);'] })
 
@@ -104,11 +137,27 @@ P.chapter({ series, n: 2 })
   goal: '呼叫過會搬動封包的 helper 之後，舊的封包指標不能再用。',
   problem: '<code>bpf_skb_pull_data()</code> 之類的 helper 可能重新配置封包緩衝區。之前算好的指標和 <code>range</code> 都指向舊記憶體。' })
 .code({ file: V, fn: 'static void clear_all_pkt_pointers(struct bpf_verifier_env *env)', focus: { x: 'mark_reg_invalid(env, reg);' } })
+.p('下圖的 <code>r6</code> 存著呼叫前讀到的 <code>ctx-&gt;data</code>。看呼叫之後它指向哪裡。')
+.fig({ type: 'tree', id: 'stale', title: '封包搬家後，暫存器裡還是舊位址',
+  alt: '呼叫前 ctx->data 和 r6 都指向舊緩衝區。假設呼叫時搬了家，ctx->data 改指新緩衝區，r6 仍是舊位址，指向已釋放的記憶體，verifier 把 r6 作廢',
+  width: 390, height: 222, legend: '灰色是不能再用的。圖中假設舊緩衝區沒有別人在用，所以搬完就釋放。',
+  items: {
+    t1: { shape: 'text', x: 98, y: 18, size: 14, label: '呼叫前', tone: 'accent' },
+    a: { shape: 'box', x: 53, y: 72, w: 94, h: 48, label: 'ctx->data' },
+    r: { shape: 'box', x: 148, y: 72, w: 80, h: 48, label: 'r6', sub: '之前讀的', tone: 'ok' },
+    o: { shape: 'box', x: 98, y: 184, w: 150, h: 50, label: '舊緩衝區' },
+    t2: { shape: 'text', x: 293, y: 18, size: 14, label: '呼叫後（假設有搬）', tone: 'accent' },
+    a2: { shape: 'box', x: 247, y: 72, w: 94, h: 48, label: 'ctx->data' },
+    r2: { shape: 'box', x: 343, y: 72, w: 80, h: 48, label: 'r6', sub: '作廢', tone: 'mute' },
+    n: { shape: 'box', x: 247, y: 184, w: 94, h: 50, label: '新緩衝區', tone: 'ok' },
+    o2: { shape: 'box', x: 343, y: 184, w: 86, h: 50, label: '舊緩衝區', sub: '已釋放', tone: 'mute' } },
+  edges: { e1: { from: 'a', to: 'o' }, e2: { from: 'r', to: 'o' }, e3: { from: 'a2', to: 'n' }, e4: { from: 'r2', to: 'o2', dashed: true } }, hot: ['r2'] })
+.p('verifier 只知道這個 helper 可能搬，不知道這次有沒有搬。所以就算沒搬，封包指標也一樣全部作廢。')
 .p('哪些 helper 會搬，寫在一個清單函式裡：')
 .code({ file: 'net/core/filter.c', fn: 'bool bpf_helper_changes_pkt_data(enum bpf_func_id func_id)', from: 'switch (func_id) {', to: 'case BPF_FUNC_skb_vlan_push:', title: 'bpf_helper_changes_pkt_data()（節錄）',
   focus: { p: 'case BPF_FUNC_skb_pull_data:' } })
 .p('如果你在核心加一個會動到封包緩衝區的 helper 或 kfunc，<b>忘了登記就是一個 use-after-free 的洞</b>。程式拿舊指標讀寫，verifier 認為它仍然合法。子程式也一樣：<code>bpf_check_cfg()</code> 沿呼叫圖把「會改封包」往上傳給呼叫者。')
-.conclude('指標失效不是執行期檢查，是型別系統把那些暫存器改成不可用。重新讀 <code>ctx-&gt;data</code> 並重做邊界檢查才能繼續。',
+.conclude('指標失效不是執行期檢查，是型別系統把那些暫存器改成不能拿來讀寫記憶體。重新讀 <code>ctx-&gt;data</code> 並重做邊界檢查才能繼續。',
   { proof: '未確認：XDP 程式在 <code>bpf_xdp_adjust_head()</code> 之後沿用舊的 <code>data</code> 指標，預期被拒絕。在 <code>verif.bpf.c</code> 加一支即可確認。', cite: [CFG, 'static void mark_subprog_changes_pkt_data(struct bpf_verifier_env *env, int off)'] })
 
 .verify('<p><code>apps/ch21-lab/run.sh verify</code>（節錄）：</p><pre>==&gt; verif.bpf.o ok_check: 載入成功\ninvalid access to packet, off=12 size=1, R1(id=0,off=12,r=0)\n==&gt; verif.bpf.o no_check: Permission denied\ninvalid access to packet, off=14 size=1, R2(id=0,off=14,r=14)\n==&gt; verif.bpf.o off_by_one: Permission denied\n==&gt; verif.bpf.o no_null: 載入成功\nR0 invalid mem access \'map_value_or_null\'\n==&gt; verif.bpf.o no_null_var: Permission denied</pre><p>GDB：<code>check_packet_access: off=12 size=1 reg-&gt;range=14</code>。三個目標都看到了：越界、空指標、未歸還的引用。</p>')

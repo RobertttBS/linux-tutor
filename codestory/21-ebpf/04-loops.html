@@ -204,13 +204,438 @@ svg g.go{cursor:pointer}
   .hero h1{font-size:26px} .ix-hero h1{font-size:28px}
   .pn{grid-template-columns:1fr}
 }
-@media (max-width:640px){ .tbl th{min-width:4.5em} figure.fig .body{overflow-x:auto} figure.fig svg{width:auto;min-width:680px} }
+figure.fig .fx-swipe{display:none;font-size:13px;color:var(--mute)}
+@media (max-width:640px){ figure.fig .fx-swipe{display:inline} figure.fig{padding-left:7px;padding-right:7px;margin-left:-12px;margin-right:-12px} .tbl th{min-width:4.5em} figure.fig .body{overflow-x:auto} figure.fig svg{width:auto;min-width:680px} }
 @media print{ .top,nav.toc{display:none} .wrap{display:block} body{background:#fff} }
 @media (prefers-reduced-motion: reduce){
   html{scroll-behavior:auto}
   svg [data-ref]{transition:none}
 }
 /* anim / tree / timeline：播放器樣式只在用到的頁面內嵌，外觀沿用本頁的 token */
+/* anim-figure player styles. Host vars (--panel --ink --mute --line --accent --active --chg) win when defined. */
+:root {
+  --af-bg: #f6f7f9;
+  --af-panel: #ffffff;
+  --af-ink: #1c2330;
+  --af-mute: #545e6e;
+  --af-line: #dfe3ea;
+  --af-accent: #174699;
+  --af-accent-stroke: #2f6fdd;
+  --af-active: #fff3bf;
+  --af-chg: #8f6000;
+  --af-plain-fill: #f8f9fb;
+  --af-plain-stroke: #9aa4b4;
+  --af-accent-fill: #edf3fe;
+  --af-ok-fill: #ebf7ef;
+  --af-ok-stroke: #257a44;
+  --af-ok-ink: #196134;
+  --af-warn-fill: #fff7df;
+  --af-warn-stroke: #a06a00;
+  --af-warn-ink: #7a5200;
+  --af-red-fill: #c23030;
+  --af-red-stroke: #8e1f1f;
+  --af-red-ink: #ffffff;
+  --af-red-text: #a32626;
+  --af-blk-fill: #2b3340;
+  --af-blk-stroke: #1c2330;
+  --af-blk-ink: #ffffff;
+  --af-mute-fill: #f1f3f6;
+  --af-mute-stroke: #7a8494;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --af-bg: #12151b;
+    --af-panel: #1b2029;
+    --af-ink: #e4e8ef;
+    --af-mute: #9aa7ba;
+    --af-line: #2c3441;
+    --af-accent: #a8c9ff;
+    --af-accent-stroke: #6ea3ff;
+    --af-active: #3d3510;
+    --af-chg: #e8b931;
+    --af-plain-fill: #232a35;
+    --af-plain-stroke: #586477;
+    --af-accent-fill: #1b2b4a;
+    --af-ok-fill: #173124;
+    --af-ok-stroke: #4ac97a;
+    --af-ok-ink: #8de0ad;
+    --af-warn-fill: #382c10;
+    --af-warn-stroke: #e0ac22;
+    --af-warn-ink: #f7d26a;
+    --af-red-fill: #b82d2d;
+    --af-red-stroke: #e57070;
+    --af-red-ink: #ffffff;
+    --af-red-text: #ff9d9d;
+    --af-blk-fill: #090c10;
+    --af-blk-stroke: #6e7b91;
+    --af-blk-ink: #f2f5fa;
+    --af-mute-fill: #1e242e;
+    --af-mute-stroke: #6c788b;
+  }
+}
+
+:root[data-theme="dark"] {
+  --af-bg: #12151b;
+  --af-panel: #1b2029;
+  --af-ink: #e4e8ef;
+  --af-mute: #9aa7ba;
+  --af-line: #2c3441;
+  --af-accent: #a8c9ff;
+  --af-accent-stroke: #6ea3ff;
+  --af-active: #3d3510;
+  --af-chg: #e8b931;
+  --af-plain-fill: #232a35;
+  --af-plain-stroke: #586477;
+  --af-accent-fill: #1b2b4a;
+  --af-ok-fill: #173124;
+  --af-ok-stroke: #4ac97a;
+  --af-ok-ink: #8de0ad;
+  --af-warn-fill: #382c10;
+  --af-warn-stroke: #e0ac22;
+  --af-warn-ink: #f7d26a;
+  --af-red-fill: #b82d2d;
+  --af-red-stroke: #e57070;
+  --af-red-ink: #ffffff;
+  --af-red-text: #ff9d9d;
+  --af-blk-fill: #090c10;
+  --af-blk-stroke: #6e7b91;
+  --af-blk-ink: #f2f5fa;
+  --af-mute-fill: #1e242e;
+  --af-mute-stroke: #6c788b;
+}
+
+.af-fig {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 16px;
+  background: var(--panel, var(--af-panel));
+  color: var(--ink, var(--af-ink));
+  border: 1px solid var(--line, var(--af-line));
+  border-radius: 10px;
+  font: 16px/1.6 system-ui, "PingFang TC", "Noto Sans TC", sans-serif;
+  overflow-x: hidden;
+}
+
+.af-fig:focus-visible {
+  outline: 2px solid var(--accent, var(--af-accent-stroke));
+  outline-offset: 2px;
+}
+
+.af-title {
+  margin: 0 0 10px;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.af-stage {
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.af-svg {
+  display: block;
+  margin: 0 auto;
+  width: 100%;
+  height: auto;
+  font-family: system-ui, "PingFang TC", "Noto Sans TC", sans-serif;
+}
+
+.af-legend {
+  margin: 8px 0 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--mute, var(--af-mute));
+}
+
+.af-code-wrap {
+  margin: 10px 0 0;
+  border: 1px solid var(--line, var(--af-line));
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.af-cite {
+  padding: 3px 10px;
+  font: 12px/1.4 ui-monospace, Menlo, Consolas, monospace;
+  color: var(--mute, var(--af-mute));
+  border-bottom: 1px solid var(--line, var(--af-line));
+  background: var(--af-plain-fill);
+}
+
+.af-code {
+  margin: 0;
+  padding: 4px 0;
+  font: 13px/1.65 ui-monospace, Menlo, Consolas, monospace;
+  overflow-x: auto;
+  max-width: 100%;
+}
+
+.af-line {
+  display: block;
+  width: max-content;
+  min-width: 100%;
+  box-sizing: border-box;
+  padding: 0 10px;
+  border-left: 3px solid transparent;
+  white-space: pre;
+}
+
+.af-line.af-on {
+  background: var(--active, var(--af-active));
+  border-left-color: var(--chg, var(--af-chg));
+  font-weight: 600;
+}
+
+.af-cap {
+  display: grid;
+  margin: 10px 0 8px;
+  line-height: 1.65;
+}
+
+.af-cap > span {
+  grid-area: 1 / 1;
+}
+
+.af-cap-sizer {
+  visibility: hidden;
+}
+
+.af-cap-live {
+  visibility: visible;
+}
+
+.af-ctrl {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.af-btn {
+  font: inherit;
+  font-size: 14px;
+  color: var(--ink, var(--af-ink));
+  background: transparent;
+  border: 1px solid var(--line, var(--af-line));
+  border-radius: 6px;
+  padding: 4px 14px;
+  cursor: pointer;
+}
+
+.af-btn:hover:not(:disabled) {
+  border-color: var(--mute, var(--af-mute));
+}
+
+.af-btn:focus-visible {
+  outline: 2px solid var(--accent, var(--af-accent-stroke));
+  outline-offset: 2px;
+}
+
+.af-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.af-count {
+  margin-left: 4px;
+  font-size: 14px;
+  color: var(--mute, var(--af-mute));
+  font-variant-numeric: tabular-nums;
+}
+
+/* SVG shapes and tones */
+.af-arr {
+  fill: var(--mute, var(--af-mute));
+}
+
+.af-arr-hot {
+  fill: var(--chg, var(--af-chg));
+}
+
+.af-edge line {
+  stroke: var(--mute, var(--af-mute));
+  stroke-width: 2;
+}
+
+.af-edge.af-dashed line {
+  stroke-dasharray: 6 4;
+}
+
+.af-edge.af-hot line {
+  stroke: var(--chg, var(--af-chg));
+  stroke-width: 4;
+}
+
+.af-edge-label {
+  font-size: 13px;
+  font-weight: 600;
+  fill: var(--ink, var(--af-ink));
+  paint-order: stroke fill;
+  stroke: var(--panel, var(--af-panel));
+  stroke-width: 5px;
+  stroke-linejoin: round;
+}
+
+.af-edge-label.af-hot {
+  font-weight: 700;
+}
+
+.af-body {
+  stroke-width: 2;
+}
+
+.af-label {
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.af-sub {
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.af-bar-label {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.af-free-text {
+  font-weight: 600;
+  fill: var(--ink, var(--af-ink));
+}
+.af-tone-accent .af-free-text { fill: var(--af-accent); }
+.af-tone-ok .af-free-text { fill: var(--af-ok-ink); }
+.af-tone-warn .af-free-text { fill: var(--af-warn-ink); }
+.af-tone-red .af-free-text { fill: var(--af-red-text); }
+.af-tone-mute .af-free-text { fill: var(--mute, var(--af-mute)); }
+
+.af-hot-ring {
+  fill: none;
+  stroke: var(--chg, var(--af-chg));
+  stroke-width: 2;
+  stroke-dasharray: 4 3;
+}
+
+.af-text-hot {
+  fill: var(--active, var(--af-active));
+  stroke: var(--chg, var(--af-chg));
+  stroke-width: 2;
+}
+
+.af-item.af-hot .af-body {
+  stroke: var(--chg, var(--af-chg));
+  stroke-width: 3.5;
+}
+
+.af-shape-vline .af-body {
+  stroke: var(--mute, var(--af-mute));
+  stroke-width: 2;
+  stroke-dasharray: 5 4;
+}
+
+.af-shape-vline.af-hot .af-body {
+  stroke: var(--chg, var(--af-chg));
+  stroke-width: 4;
+  stroke-dasharray: none;
+}
+
+/* Tones */
+.af-tone-plain .af-body {
+  fill: var(--af-plain-fill);
+  stroke: var(--af-plain-stroke);
+}
+.af-tone-plain .af-label,
+.af-tone-plain .af-sub,
+.af-tone-plain .af-bar-label {
+  fill: var(--ink, var(--af-ink));
+}
+
+.af-tone-accent .af-body {
+  fill: var(--af-accent-fill);
+  stroke: var(--af-accent-stroke);
+}
+.af-tone-accent .af-label,
+.af-tone-accent .af-sub,
+.af-tone-accent .af-bar-label {
+  fill: var(--af-accent);
+}
+
+.af-tone-ok .af-body {
+  fill: var(--af-ok-fill);
+  stroke: var(--af-ok-stroke);
+}
+.af-tone-ok .af-label,
+.af-tone-ok .af-sub,
+.af-tone-ok .af-bar-label {
+  fill: var(--af-ok-ink);
+}
+
+.af-tone-warn .af-body {
+  fill: var(--af-warn-fill);
+  stroke: var(--af-warn-stroke);
+}
+.af-tone-warn .af-label,
+.af-tone-warn .af-sub,
+.af-tone-warn .af-bar-label {
+  fill: var(--af-warn-ink);
+}
+
+.af-tone-red .af-body {
+  fill: var(--af-red-fill);
+  stroke: var(--af-red-stroke);
+}
+.af-tone-red .af-label,
+.af-tone-red .af-sub,
+.af-tone-red .af-bar-label {
+  fill: var(--af-red-ink);
+}
+
+.af-tone-black .af-body {
+  fill: var(--af-blk-fill);
+  stroke: var(--af-blk-stroke);
+}
+.af-tone-black .af-label,
+.af-tone-black .af-sub,
+.af-tone-black .af-bar-label {
+  fill: var(--af-blk-ink);
+}
+
+.af-tone-mute .af-body {
+  fill: var(--af-mute-fill);
+  stroke: var(--af-mute-stroke);
+  stroke-dasharray: 5 4;
+}
+.af-tone-mute .af-label,
+.af-tone-mute .af-sub,
+.af-tone-mute .af-bar-label {
+  fill: var(--mute, var(--af-mute));
+}
+
+/* 手機：長程式碼行自動換行，重點不會被切掉 */
+@media (max-width: 520px) {
+  .af-code {
+    font-size: 12px;
+  }
+  .af-line {
+    width: auto;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    padding-left: 26px;
+    text-indent: -16px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .af-fig, .af-fig * {
+    transition: none !important;
+    animation: none !important;
+  }
+}
 
 figure.fig .af-fig{max-width:none;overflow:visible;padding:0;border:0;background:none;--mute:var(--ink2);--chg:var(--need-ink)}
 figure.fig .af-svg{width:100%;overflow:visible}
@@ -223,9 +648,731 @@ figure.fig .af-next{border-color:var(--accent);color:var(--accent)}
 <body>
 <div class="top"><a id="home" href="index.html">⌂</a><span id="crumb"></span><span class="sp"></span><button id="theme" type="button" title="切換深淺色">◐</button></div>
 <div class="wrap" id="wrap"></div>
-<script></script>
+<script>/* 從 ~/.claude/skills/anim-figure 複製後修改；本專案以這份為準。
+   差異：mount(host, spec, {ref, onDraw}) 讓圖上的元素能跟正文互相點亮；沒有 steps 的 spec 畫成靜態圖，不顯示按鈕；
+   最後一步的播放鈕寫「重播」。
+   anim-figure player: classic script defining global AnimFigure = { mount }.
+   Also loadable in Node via require() for { stateAt, frameAt }. */
+(function (root) {
+  'use strict';
+
+  var SVG_NS = 'http://www.w3.org/2000/svg';
+  var TRANSITION_MS = 700;
+  // The line stops at the arrowhead's base, so a thick line never covers the tip.
+  var HEAD = 11, HEAD_HOT = 17, TIP_GAP = 2;
+  var figSeq = 0;
+
+  var SHAPE_DEFAULTS = {
+    circle: { r: 26, tone: 'plain' },
+    box: { w: 120, h: 44, tone: 'plain' },
+    tri: { w: 64, h: 54, tone: 'plain' },
+    bar: { w: 1, h: 24, tone: 'plain' },
+    vline: { h: 40, tone: 'plain' },
+    text: { size: 16, anchor: 'middle', tone: 'plain' },
+  };
+
+  function isWide(cp) {
+    return (
+      (cp >= 0x1100 && cp <= 0x115f) ||
+      (cp >= 0x2e80 && cp <= 0x303e) ||
+      (cp >= 0x3040 && cp <= 0xa4cf) ||
+      (cp >= 0xac00 && cp <= 0xd7a3) ||
+      (cp >= 0xf900 && cp <= 0xfaff) ||
+      (cp >= 0xfe10 && cp <= 0xfe6f) ||
+      (cp >= 0xff00 && cp <= 0xff60) ||
+      (cp >= 0xffe0 && cp <= 0xffe6) ||
+      (cp >= 0x20000 && cp <= 0x2fffd) ||
+      (cp >= 0x30000 && cp <= 0x3fffd)
+    );
+  }
+
+  function estTextWidth(text, size) {
+    var w = 0;
+    var s = String(text || '');
+    for (var i = 0; i < s.length; ) {
+      var cp = s.codePointAt(i);
+      w += isWide(cp) ? size : size * 0.58;
+      i += cp > 0xffff ? 2 : 1;
+    }
+    return w;
+  }
+
+  function clamp(v, lo, hi) {
+    return v < lo ? lo : v > hi ? hi : v;
+  }
+
+  function mix(a, b, k) {
+    return a + (b - a) * k;
+  }
+
+  function holdMs(say) {
+    return Math.max(1800, 90 * String(say || '').length);
+  }
+
+  function itemBox(it) {
+    var x = it.x, y = it.y;
+    if (it.shape === 'circle') {
+      var r = it.r;
+      return { x1: x - r, y1: y - r, x2: x + r, y2: y + r, cx: x, cy: y };
+    }
+    if (it.shape === 'box' || it.shape === 'tri') {
+      var hw = it.w / 2, hh = it.h / 2;
+      return { x1: x - hw, y1: y - hh, x2: x + hw, y2: y + hh, cx: x, cy: y };
+    }
+    if (it.shape === 'bar') {
+      var bh = it.h / 2;
+      return { x1: x, y1: y - bh, x2: x + it.w, y2: y + bh, cx: x + it.w / 2, cy: y };
+    }
+    if (it.shape === 'vline') {
+      var vh = it.h / 2;
+      return { x1: x, y1: y - vh, x2: x, y2: y + vh, cx: x, cy: y };
+    }
+    // text
+    var sz = it.size || 16;
+    var tw = estTextWidth(it.label, sz);
+    var anchor = it.anchor || 'middle';
+    var x1 = anchor === 'start' ? x : anchor === 'end' ? x - tw : x - tw / 2;
+    return {
+      x1: x1,
+      y1: y - sz * 0.5,
+      x2: x1 + tw,
+      y2: y + sz * 0.5,
+      cx: x1 + tw / 2,
+      cy: y,
+    };
+  }
+
+  // Ray from (cx, cy) along unit vector (dx, dy) against triangle edges.
+  function triBorder(it, dx, dy) {
+    var cx = it.x, cy = it.y, hw = it.w / 2, hh = it.h / 2;
+    var pts = [
+      [cx, cy - hh],
+      [cx + hw, cy + hh],
+      [cx - hw, cy + hh],
+    ];
+    var best = Infinity;
+    for (var i = 0; i < 3; i++) {
+      var p1 = pts[i], p2 = pts[(i + 1) % 3];
+      var sx = p2[0] - p1[0], sy = p2[1] - p1[1];
+      var denom = dx * sy - dy * sx;
+      if (Math.abs(denom) < 1e-9) continue;
+      var qx = p1[0] - cx, qy = p1[1] - cy;
+      var t = (qx * sy - qy * sx) / denom;
+      var u = (qx * dy - qy * dx) / denom;
+      if (t > 0 && u >= -1e-6 && u <= 1 + 1e-6 && t < best) best = t;
+    }
+    return isFinite(best) ? [cx + dx * best, cy + dy * best] : [cx, cy];
+  }
+
+  function boxBorder(b, dx, dy, pad) {
+    var hw = Math.max(0, (b.x2 - b.x1) / 2) + (pad || 0);
+    var hh = Math.max(0, (b.y2 - b.y1) / 2) + (pad || 0);
+    var tx = Math.abs(dx) > 1e-9 ? hw / Math.abs(dx) : Infinity;
+    var ty = Math.abs(dy) > 1e-9 ? hh / Math.abs(dy) : Infinity;
+    var t = Math.min(tx, ty);
+    if (!isFinite(t)) return [b.cx, b.cy];
+    return [b.cx + dx * t, b.cy + dy * t];
+  }
+
+  function borderPoint(it, dx, dy) {
+    if (it.shape === 'circle') {
+      return [it.x + dx * it.r, it.y + dy * it.r];
+    }
+    if (it.shape === 'tri') {
+      return triBorder(it, dx, dy);
+    }
+    var pad = it.shape === 'text' ? 2 : 0;
+    return boxBorder(itemBox(it), dx, dy, pad);
+  }
+
+  function stateAt(spec, stepIndex) {
+    var steps = spec.steps || [];
+    var idx = clamp(Math.floor(stepIndex), 0, Math.max(0, steps.length - 1));
+    var items = {};
+    var id;
+    for (id in spec.items) {
+      if (!Object.prototype.hasOwnProperty.call(spec.items, id)) continue;
+      var raw = spec.items[id];
+      var def = SHAPE_DEFAULTS[raw.shape] || {};
+      var it = {};
+      var k;
+      for (k in def) it[k] = def[k];
+      for (k in raw) {
+        if (Object.prototype.hasOwnProperty.call(raw, k)) it[k] = raw[k];
+      }
+      items[id] = it;
+    }
+
+    var hidden = Object.create(null);
+    if (Array.isArray(spec.hidden)) {
+      for (var h = 0; h < spec.hidden.length; h++) hidden[spec.hidden[h]] = true;
+    }
+
+    for (var s = 0; s <= idx; s++) {
+      var st = steps[s] || {};
+      if (st.set) {
+        for (id in st.set) {
+          if (!Object.prototype.hasOwnProperty.call(st.set, id) || !items[id]) continue;
+          var patch = st.set[id];
+          for (var p in patch) {
+            if (Object.prototype.hasOwnProperty.call(patch, p)) items[id][p] = patch[p];
+          }
+        }
+      }
+      if (Array.isArray(st.show)) {
+        for (var si = 0; si < st.show.length; si++) delete hidden[st.show[si]];
+      }
+      if (Array.isArray(st.hide)) {
+        for (var hi = 0; hi < st.hide.length; hi++) hidden[st.hide[hi]] = true;
+      }
+    }
+
+    for (id in items) items[id].visible = !hidden[id];
+
+    var edges = {};
+    if (spec.edges) {
+      for (id in spec.edges) {
+        if (!Object.prototype.hasOwnProperty.call(spec.edges, id)) continue;
+        var e = spec.edges[id];
+        var fromIt = items[e.from];
+        var toIt = items[e.to];
+        edges[id] = {
+          from: e.from,
+          to: e.to,
+          label: e.label,
+          dashed: !!e.dashed,
+          visible: !hidden[id] && !!(fromIt && fromIt.visible) && !!(toIt && toIt.visible),
+        };
+      }
+    }
+
+    var curStep = steps[idx] || {};
+    var hot = Array.isArray(curStep.hot) ? curStep.hot.slice() : [];
+    return {
+      step: idx,
+      say: curStep.say || '',
+      line: typeof curStep.line === 'number' ? curStep.line : null,
+      hot: hot,
+      items: items,
+      edges: edges,
+    };
+  }
+
+  var NUM_FIELDS = { x: 1, y: 1, w: 1, h: 1, r: 1, size: 1 };
+
+  function frameAt(spec, t) {
+    var steps = spec.steps || [];
+    var last = Math.max(0, steps.length - 1);
+    var ct = clamp(t, 0, last);
+    var i = Math.floor(ct);
+    var j = Math.min(i + 1, last);
+    var q = ct - i;
+    var k = q * q * (3 - 2 * q); // smoothstep
+
+    var a = stateAt(spec, i);
+    var b = stateAt(spec, j);
+    var cur = k < 0.5 ? a : b;
+    var hotSet = Object.create(null);
+    for (var hi = 0; hi < cur.hot.length; hi++) hotSet[cur.hot[hi]] = true;
+
+    var items = {};
+    var id;
+    for (id in a.items) {
+      var ai = a.items[id], bi = b.items[id], ci = k < 0.5 ? ai : bi;
+      var out = {};
+      var key;
+      for (key in ci) {
+        if (key === 'visible') continue;
+        if (NUM_FIELDS[key] && typeof ai[key] === 'number' && typeof bi[key] === 'number') {
+          out[key] = mix(ai[key], bi[key], k);
+        } else {
+          out[key] = ci[key];
+        }
+      }
+      out.opacity = mix(ai.visible ? 1 : 0, bi.visible ? 1 : 0, k);
+      out.visible = out.opacity > 0;
+      out.hot = !!hotSet[id];
+      items[id] = out;
+    }
+
+    var edges = {};
+    for (id in a.edges) {
+      var ae = a.edges[id], be = b.edges[id];
+      var op = mix(ae.visible ? 1 : 0, be.visible ? 1 : 0, k);
+      edges[id] = {
+        from: ae.from,
+        to: ae.to,
+        label: ae.label,
+        dashed: ae.dashed,
+        opacity: op,
+        visible: op > 0,
+        hot: !!hotSet[id],
+      };
+    }
+
+    return {
+      t: ct,
+      k: k,
+      step: cur.step,
+      say: cur.say,
+      line: cur.line,
+      hot: cur.hot,
+      items: items,
+      edges: edges,
+    };
+  }
+
+  function svgEl(tag, attrs, text) {
+    var node = document.createElementNS(SVG_NS, tag);
+    if (attrs) {
+      for (var k in attrs) {
+        if (attrs[k] !== undefined && attrs[k] !== null) {
+          node.setAttribute(k, String(attrs[k]));
+        }
+      }
+    }
+    if (text !== undefined && text !== null) node.textContent = String(text);
+    return node;
+  }
+
+  function htmlEl(tag, cls, text) {
+    var node = document.createElement(tag);
+    if (cls) node.className = cls;
+    if (text !== undefined && text !== null) node.textContent = String(text);
+    return node;
+  }
+
+  // 箭頭兩端與標籤中心。標籤離線的距離看方向：水平線留半個字高，垂直線留半個字寬。
+  function edgeGeom(edge, items) {
+    if (!edge.visible) return null;
+    var fIt = items[edge.from], tIt = items[edge.to];
+    if (!fIt || !tIt) return null;
+    var fb = itemBox(fIt), tb = itemBox(tIt);
+    var vx = tb.cx - fb.cx, vy = tb.cy - fb.cy;
+    var dist = Math.hypot(vx, vy);
+    if (dist < 1e-3) return null;
+    var dx = vx / dist, dy = vy / dist;
+    var p1 = borderPoint(fIt, dx, dy);
+    var p2 = borderPoint(tIt, -dx, -dy);
+    var back = (edge.hot ? HEAD_HOT : HEAD) + TIP_GAP;
+    var ex = p2[0] - dx * back;
+    var ey = p2[1] - dy * back;
+    if ((ex - p1[0]) * dx + (ey - p1[1]) * dy < 2) {
+      ex = p2[0];
+      ey = p2[1];
+    }
+    var nx = -dy, ny = dx;
+    if (ny > 0.1 || (Math.abs(ny) <= 0.1 && nx < 0)) {
+      nx = -nx;
+      ny = -ny;
+    }
+    var off = Math.abs(ny) * 12 + Math.abs(nx) * (estTextWidth(edge.label, 13) / 2 + 6);
+    return { p1: p1, ex: ex, ey: ey, lx: (p1[0] + ex) / 2 + nx * off, ly: (p1[1] + ey) / 2 + ny * off };
+  }
+
+  function renderEdge(edge, items, uid) {
+    var m = edgeGeom(edge, items);
+    if (!m) return null;
+    var p1 = m.p1, ex = m.ex, ey = m.ey;
+    var g = svgEl('g', {
+      class: 'af-edge' + (edge.hot ? ' af-hot' : '') + (edge.dashed ? ' af-dashed' : ''),
+      opacity: edge.opacity < 1 ? edge.opacity.toFixed(3) : undefined,
+    });
+    var markerId = uid + (edge.hot ? '-arr-hot' : '-arr');
+    g.appendChild(svgEl('line', {
+      x1: p1[0].toFixed(2),
+      y1: p1[1].toFixed(2),
+      x2: ex.toFixed(2),
+      y2: ey.toFixed(2),
+      'marker-end': 'url(#' + markerId + ')',
+    }));
+    if (edge.label) {
+      g.appendChild(svgEl('text', {
+        class: 'af-edge-label' + (edge.hot ? ' af-hot' : ''),
+        x: m.lx.toFixed(2),
+        y: m.ly.toFixed(2),
+        'text-anchor': 'middle',
+        'dominant-baseline': 'central',
+      }, edge.label));
+    }
+    return g;
+  }
+
+  function triPoints(x, y, hw, hh) {
+    return (
+      x.toFixed(2) + ',' + (y - hh).toFixed(2) + ' ' +
+      (x + hw).toFixed(2) + ',' + (y + hh).toFixed(2) + ' ' +
+      (x - hw).toFixed(2) + ',' + (y + hh).toFixed(2)
+    );
+  }
+
+  function renderItem(it) {
+    if (!it.visible) return null;
+    var tone = it.tone || 'plain';
+    var cls = 'af-item af-shape-' + it.shape + ' af-tone-' + tone + (it.hot ? ' af-hot' : '');
+    var g = svgEl('g', {
+      class: cls,
+      opacity: it.opacity < 1 ? it.opacity.toFixed(3) : undefined,
+    });
+    var x = it.x, y = it.y;
+
+    if (it.shape === 'circle') {
+      var r = it.r;
+      if (it.hot) {
+        g.appendChild(svgEl('circle', { class: 'af-hot-ring', cx: x, cy: y, r: r + 5 }));
+      }
+      g.appendChild(svgEl('circle', { class: 'af-body', cx: x, cy: y, r: r }));
+      if (it.label) {
+        g.appendChild(svgEl('text', {
+          class: 'af-label', x: x, y: it.sub ? y - 7 : y,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.label));
+      }
+      if (it.sub) {
+        g.appendChild(svgEl('text', {
+          class: 'af-sub', x: x, y: y + 10,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.sub));
+      }
+    } else if (it.shape === 'box') {
+      var hw = it.w / 2, hh = it.h / 2;
+      if (it.hot) {
+        g.appendChild(svgEl('rect', {
+          class: 'af-hot-ring', x: x - hw - 4.5, y: y - hh - 4.5,
+          width: it.w + 9, height: it.h + 9, rx: 10,
+        }));
+      }
+      g.appendChild(svgEl('rect', {
+        class: 'af-body', x: x - hw, y: y - hh, width: it.w, height: it.h, rx: 7,
+      }));
+      if (it.label) {
+        g.appendChild(svgEl('text', {
+          class: 'af-label', x: x, y: it.sub ? y - 9 : y,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.label));
+      }
+      if (it.sub) {
+        g.appendChild(svgEl('text', {
+          class: 'af-sub', x: x, y: y + 11,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.sub));
+      }
+    } else if (it.shape === 'tri') {
+      var thw = it.w / 2, thh = it.h / 2;
+      if (it.hot) {
+        g.appendChild(svgEl('polygon', {
+          class: 'af-hot-ring',
+          points: triPoints(x, y, thw + 6, thh + 6),
+        }));
+      }
+      g.appendChild(svgEl('polygon', {
+        class: 'af-body', points: triPoints(x, y, thw, thh),
+      }));
+      if (it.label) {
+        g.appendChild(svgEl('text', {
+          class: 'af-label', x: x, y: y + it.h * 0.16,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.label));
+      }
+    } else if (it.shape === 'bar') {
+      var bh = it.h / 2;
+      if (it.hot) {
+        g.appendChild(svgEl('rect', {
+          class: 'af-hot-ring', x: x - 3.5, y: y - bh - 3.5,
+          width: it.w + 7, height: it.h + 7, rx: 7,
+        }));
+      }
+      g.appendChild(svgEl('rect', {
+        class: 'af-body', x: x, y: y - bh, width: it.w, height: it.h, rx: 4,
+      }));
+      if (it.label) {
+        g.appendChild(svgEl('text', {
+          class: 'af-bar-label', x: x + it.w / 2, y: y,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.label));
+      }
+    } else if (it.shape === 'vline') {
+      var vh = it.h / 2;
+      g.appendChild(svgEl('line', {
+        class: 'af-body', x1: x, y1: y - vh, x2: x, y2: y + vh,
+      }));
+      if (it.label) {
+        g.appendChild(svgEl('text', {
+          class: 'af-sub', x: x, y: y - vh - 10,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.label));
+      }
+    } else if (it.shape === 'text') {
+      var sz = it.size || 16;
+      if (it.hot) {
+        var b = itemBox(it);
+        g.appendChild(svgEl('rect', {
+          class: 'af-text-hot',
+          x: b.x1 - 6, y: b.y1 - 4,
+          width: (b.x2 - b.x1) + 12, height: (b.y2 - b.y1) + 8, rx: 5,
+        }));
+      }
+      g.appendChild(svgEl('text', {
+        class: 'af-free-text',
+        x: x, y: y,
+        'font-size': sz,
+        'text-anchor': it.anchor || 'middle',
+        'dominant-baseline': 'central',
+      }, it.label || ''));
+    }
+    return g;
+  }
+
+  function mount(host, spec, opt) {
+    opt = opt || {};
+    var isStatic = !spec.steps;
+    if (isStatic) spec = Object.assign({}, spec, { steps: [{ say: '', hot: spec.hot || [] }] });
+    var uid = 'af-' + (++figSeq);
+    var steps = spec.steps || [];
+    var last = Math.max(0, steps.length - 1);
+    var still = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    host.classList.add('af-fig');
+    if (!isStatic) host.setAttribute('tabindex', '0');
+    host.setAttribute('role', 'region');
+    host.setAttribute('aria-label', spec.title || spec.alt || '');
+    host.replaceChildren();
+
+    if (spec.title) {
+      host.appendChild(htmlEl('h2', 'af-title', spec.title));
+    }
+
+    var stage = htmlEl('div', 'af-stage');
+    var svg = svgEl('svg', {
+      class: 'af-svg',
+      viewBox: '-6 -6 ' + (spec.width + 12) + ' ' + (spec.height + 12),   // 留 6 給靠邊物件的強調外框
+      role: 'img',
+      'aria-label': spec.alt || '',
+    });
+    svg.style.minWidth = (spec.width * 0.8) + 'px';
+    svg.style.maxWidth = (spec.width * 1.4) + 'px';
+
+    var defs = svgEl('defs');
+    function makeMarker(id, cls, size) {
+      var m = svgEl('marker', {
+        id: id,
+        viewBox: '0 0 10 10',
+        refX: '0',
+        refY: '5',
+        markerWidth: size,
+        markerHeight: size,
+        markerUnits: 'userSpaceOnUse',
+        orient: 'auto',
+      });
+      m.appendChild(svgEl('path', { d: 'M0 1 L10 5 L0 9 Z', class: cls }));
+      return m;
+    }
+    defs.appendChild(makeMarker(uid + '-arr', 'af-arr', HEAD));
+    defs.appendChild(makeMarker(uid + '-arr-hot', 'af-arr-hot', HEAD_HOT));
+    svg.appendChild(defs);
+
+    var scene = svgEl('g', { class: 'af-scene' });
+    svg.appendChild(scene);
+    stage.appendChild(svg);
+    host.appendChild(stage);
+
+    if (spec.legend) {
+      host.appendChild(htmlEl('p', 'af-legend', spec.legend));
+    }
+
+    var lineEls = [];
+    if (spec.code && Array.isArray(spec.code.lines) && spec.code.lines.length) {
+      var codeWrap = htmlEl('div', 'af-code-wrap');
+      if (spec.code.cite) {
+        codeWrap.appendChild(htmlEl('div', 'af-cite', spec.code.cite));
+      }
+      var pre = htmlEl('pre', 'af-code');
+      for (var li = 0; li < spec.code.lines.length; li++) {
+        var ln = htmlEl('span', 'af-line', (spec.code.lines[li] || ' ').replace(/([^\t]*)\t/g, function (m, a) { return a + '        '.slice(a.length % 8); }));
+        lineEls.push(ln);
+        pre.appendChild(ln);
+      }
+      codeWrap.appendChild(pre);
+      host.appendChild(codeWrap);
+    }
+
+    // Reserve height for longest caption using stacked CSS grid cells.
+    var cap = htmlEl('div', 'af-cap');
+    for (var ci = 0; ci < steps.length; ci++) {
+      var sizer = htmlEl('span', 'af-cap-sizer', steps[ci].say || '');
+      sizer.setAttribute('aria-hidden', 'true');
+      cap.appendChild(sizer);
+    }
+    var capLive = htmlEl('span', 'af-cap-live', '');
+    capLive.setAttribute('aria-live', 'polite');
+    cap.appendChild(capLive);
+    if (!isStatic) host.appendChild(cap);
+
+    var ctrl = htmlEl('div', 'af-ctrl');
+    var prevBtn = htmlEl('button', 'af-btn af-prev', '上一步');
+    prevBtn.type = 'button';
+    var nextBtn = htmlEl('button', 'af-btn af-next', '下一步');
+    nextBtn.type = 'button';
+    var playBtn = htmlEl('button', 'af-btn af-play', '播放');
+    playBtn.type = 'button';
+    var countEl = htmlEl('span', 'af-count', '1 / ' + steps.length);
+    ctrl.appendChild(prevBtn);
+    ctrl.appendChild(nextBtn);
+    ctrl.appendChild(playBtn);
+    ctrl.appendChild(countEl);
+    if (!isStatic) host.appendChild(ctrl);
+
+    var at = 0;
+    var curT = 0;
+    var run = 0;
+    var rafId = 0;
+    var timer = 0;
+    var playing = false;
+
+    function draw(t) {
+      var fr = frameAt(spec, t);
+      curT = fr.t;
+      var nodes = [];
+      var id, node;
+      function addItem(k) {
+        var n = renderItem(fr.items[k]);
+        if (n) { if (opt.ref) n.setAttribute('data-ref', opt.ref + k); nodes.push(n); }
+      }
+      // 沒有 label 的 box 是外框：最先畫，箭頭才不會被它蓋住。其餘物件畫在箭頭上面，蓋住接點。
+      function isFrame(it) { return it.shape === 'box' && !it.label; }
+      for (id in fr.items) if (isFrame(fr.items[id])) addItem(id);
+      for (id in fr.edges) {
+        node = renderEdge(fr.edges[id], fr.items, uid);
+        if (node) { if (opt.ref) node.setAttribute('data-ref', opt.ref + id); nodes.push(node); }
+      }
+      for (id in fr.items) if (!isFrame(fr.items[id])) addItem(id);
+      scene.replaceChildren.apply(scene, nodes);
+
+      for (var m = 0; m < lineEls.length; m++) {
+        lineEls[m].classList.toggle('af-on', fr.line === m);
+      }
+      if (capLive.textContent !== fr.say) capLive.textContent = fr.say;
+      countEl.textContent = (fr.step + 1) + ' / ' + steps.length;
+      prevBtn.disabled = fr.step <= 0;
+      nextBtn.disabled = fr.step >= last;
+      if (!playing) playBtn.textContent = fr.step >= last ? '重播' : '播放';
+      if (opt.onDraw) opt.onDraw();
+    }
+
+    function cancelAnim() {
+      run++;
+      if (rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+    }
+
+    function stop() {
+      playing = false;
+      if (timer) {
+        clearTimeout(timer);
+        timer = 0;
+      }
+      playBtn.textContent = at >= last ? '重播' : '播放';
+    }
+
+    function go(to, onDone) {
+      var target = clamp(to, 0, last);
+      var from = curT;
+      cancelAnim();
+      var myRun = run;
+      at = target;
+      if (still || target < from || target === from) {
+        draw(target);
+        if (onDone) onDone();
+        return;
+      }
+      var t0 = performance.now();
+      function tick(now) {
+        if (myRun !== run) return;
+        var p = clamp((now - t0) / TRANSITION_MS, 0, 1);
+        draw(p < 1 ? mix(from, target, p) : target);
+        if (p < 1) {
+          rafId = requestAnimationFrame(tick);
+        } else {
+          rafId = 0;
+          if (onDone) onDone();
+        }
+      }
+      rafId = requestAnimationFrame(tick);
+    }
+
+    function scheduleNext() {
+      if (!playing) return;
+      if (at >= last) {
+        stop();
+        return;
+      }
+      timer = setTimeout(function () {
+        timer = 0;
+        if (!playing) return;
+        go(at + 1, scheduleNext);
+      }, holdMs(steps[at].say));
+    }
+
+    prevBtn.addEventListener('click', function () {
+      stop();
+      go(Math.max(0, at - 1));
+    });
+    nextBtn.addEventListener('click', function () {
+      stop();
+      go(Math.min(last, at + 1));
+    });
+    playBtn.addEventListener('click', function () {
+      if (playing) {
+        stop();
+        return;
+      }
+      playing = true;
+      playBtn.textContent = '暫停';
+      if (at >= last) {
+        go(0, scheduleNext);
+      } else {
+        go(at + 1, scheduleNext);
+      }
+    });
+    host.addEventListener('keydown', function (e) {
+      if (e.altKey || e.ctrlKey || e.metaKey) return;
+      if (!host.contains(document.activeElement)) return;
+      if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        stop();
+        go(Math.max(0, at - 1));
+      } else if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        stop();
+        go(Math.min(last, at + 1));
+      }
+    });
+
+    draw(0);
+
+    return {
+      seek: function (t) {
+        stop();
+        cancelAnim();
+        var ct = clamp(Number(t) || 0, 0, last);
+        at = Math.round(ct);
+        draw(ct);
+      },
+      steps: steps.length,
+    };
+  }
+
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = { stateAt: stateAt, frameAt: frameAt, estTextWidth: estTextWidth, itemBox: itemBox, edgeGeom: edgeGeom, mount: mount };
+  } else {
+    root.AnimFigure = { mount: mount };
+  }
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+</script>
 <script>
-const D = {"v":1,"kind":"chapter","nav":{"prev":{"title":"Ch20 XDP 與 AF_XDP","href":"../20-xdp/index.html"},"next":{"title":"Ch22 io_uring 與非同步 I/O","href":"../22-io-uring/index.html"},"viz":[{"title":"eBPF 的角色","href":"../../codeviz/21-ebpf/intro.html"},{"title":"一支 eBPF 程式從 bpf() 到可以執行","href":"../../codeviz/21-ebpf/overview.html"},{"title":"verifier 走一支「先檢查邊界再讀」的 XDP 程式","href":"../../codeviz/21-ebpf/verifier.html"}]},"lab":null,"series":{"title":"Ch21 eBPF","subtitle":"使用者的程式進到核心裡跑，核心憑什麼放心","count":6},"n":4,"title":"迴圈要能被證明會結束","predict":{"q":"兩個迴圈都跑一百萬圈。一個每圈 sum += 3，一個每圈 sum += i。verifier 對它們一樣嗎？","a":"不一樣。第一個的 verifier 只處理 9 條指令。第二個處理到一百萬條上限後被拒絕。"},"goal":"讓有迴圈的程式通過驗證，而且保證跑得完。","done":"你能預測一個迴圈會通過、超過指令上限，還是超過分支上限。","question":null,"recall":"上回說到，verifier 在會合點比較狀態，被舊狀態蓋住就停。沒有迴圈時，這保證走得完。有迴圈時，同一條指令會帶著一直在變的值重複出現。","next":"程式通過了。但它還是虛擬指令，裡面的 context 欄位和 helper 編號都還是抽象的。下回看核心怎麼改寫並翻成 arm64。","verify":"\u003cp>\u003ccode>apps/ch21-lab/run.sh loop stack\u003c/code>（節錄）：\u003c/p>\u003cpre>loop.bpf.o    bounded  : processed 403 insns      成功\nloopbig.bpf.o bounded  : processed 1000001 insns  太大\nloop.bpf.o    linear   : processed 9 insns        成功\nloopbig.bpf.o linear   : processed 9 insns        成功\nloop.bpf.o    unbounded: sequence of 8193 jumps   太複雜\nstack768 (jit=1) 成功；(jit=0) invalid write to stack\u003c/pre>\u003cp>三種結局都可以從迴圈的寫法預測。\u003c/p>","verifyFig":null,"sections":[{"title":"只在有權限時允許往回跳","goal":"迴圈可以寫，但「能寫迴圈」不是人人都有的權利。","problem":"最簡單的保證是禁止往回跳：程式長度就是執行上限。早期的 BPF 就是這樣。代價是連 \u003ccode>for (i = 0; i \u003c 16; i++)\u003c/code> 都要靠編譯器展開。","lead":null,"blocks":[{"type":"p","html":"\u003ccode>bpf_check_cfg()\u003c/code> 的 DFS 遇到指向「還在堆疊上的節點」的邊，就是 back-edge："},{"type":"code","file":"kernel/bpf/cfg.c","abs":"/Volumes/LinuxSrc/linux/kernel/bpf/cfg.c","title":"push_insn() 的 back-edge 分支（節錄）","start":105,"end":161,"lines":[{"n":141,"t":"    } else if ((insn_state[w] & 0xF0) == DISCOVERED) {","off":false},{"n":142,"t":"        if (env->bpf_capable)","off":false,"k":"cap","refs":[],"state":null},{"n":143,"t":"            return DONE_EXPLORING;","off":false},{"n":144,"t":"        verbose_linfo(env, t, \"%d: \", t);","off":false},{"n":145,"t":"        verbose_linfo(env, w, \"%d: \", w);","off":false},{"n":146,"t":"        verbose(env, \"back-edge from insn %d to %d\\n\", t, w);","off":false,"k":"msg","refs":[],"state":null},{"n":147,"t":"        bpf_diag_program_structure(","off":false},{"n":148,"t":"            env, t, \"back-edge is not allowed\",","off":false},{"n":149,"t":"            \"Load with privileges that allow this back-edge, or rewrite the control flow so it does not branch backward.\",","off":false},{"n":150,"t":"            \"Instruction %d branches back to instruction %d. This program is being rejected without the privilege needed for this back-edge.\",","off":false},{"n":151,"t":"            t, w);","off":false},{"n":152,"t":"        return -EINVAL;","off":false},{"n":153,"t":"    } else if (insn_state[w] == EXPLORED) {","off":false}],"focus":{"cap":142,"msg":146},"note":null},{"type":"p","html":"有 \u003ccode>CAP_BPF\u003c/code> 時接受。這一關只檢查圖的形狀。「會不會結束」留給後面的模擬判斷。沒有權限才在這裡直接拒絕。所以「verifier 不准迴圈」這句話只對無特權程式成立。"},{"type":"p","html":"另外，\u003ccode>do_check()\u003c/code> 對模擬過的指令數設上限 1,000,000。不管迴圈長什麼樣，verifier 本身一定停得下來。"},{"type":"conclude","html":"「會不會停」是不可判定的。verifier 的做法是\u003cb>設預算\u003c/b>：在預算內證不出來就拒絕。","proof":"\u003ccode>run.sh loop\u003c/code>：\u003ccode>bounded\u003c/code>（100 圈）載入成功。","cite":[{"file":"kernel/bpf/verifier.c","abs":"/Volumes/LinuxSrc/linux/kernel/bpf/verifier.c","has":"if (env->insn_processed > BPF_COMPLEXITY_LIMIT_INSNS) {","line":20682,"approx":null}]}]},{"title":"照實一圈一圈走","goal":"理解最基本的做法，以及它什麼時候不夠。","problem":"迴圈每一圈的狀態不同：\u003ccode>i\u003c/code> 是 0、1、2……它們互相不被蓋住，pruning 幫不上忙。","lead":null,"blocks":[{"type":"p","html":"基本做法就是模擬到迴圈條件變成假。\u003ccode>bounded\u003c/code> 每圈 \u003ccode>sum += i\u003c/code>，100 圈："},{"type":"fig","fig":{"type":"table","id":"un","title":"bounded 的處理量","cols":["圈數","processed insns","結果"],"rows":[{"cells":["100","403","通過"],"cls":"ok"},{"cells":["1,000,000","1,000,001（超過上限）","\u003ccode>BPF program is too large\u003c/code>"],"cls":"bad"}],"caption":"程式本身只有 8 條指令。上限算的是模擬次數。實測失敗那次 verifier 花了約 3 秒（QEMU TCG，只看數量級）。"}},{"type":"p","html":"每圈大約 4 條指令，所以 100 圈是 400 出頭。\u003ccode>total_states\u003c/code> 有 12 個：迴圈裡存的狀態彼此不能互相涵蓋，只能堆著。"},{"type":"conclude","html":"逐圈模擬的成本和圈數成正比。圈數大就超出預算，即使迴圈明顯會結束。","proof":"\u003ccode>loopbig.bpf.o bounded\u003c/code>：\u003ccode>processed 1000001 insns\u003c/code>，\u003ccode>total_states 25001\u003c/code>。","cite":[{"file":"kernel/bpf/verifier.c","abs":"/Volumes/LinuxSrc/linux/kernel/bpf/verifier.c","has":"\"BPF program is too large. Processed %d insn\\n\",","line":20684,"approx":null}]}]},{"title":"早一點認出走不完的迴圈","goal":"狀態完全沒有前進時，立刻拒絕，不要燒完預算。","problem":"\u003ccode>while (x != 1)\u003c/code> 如果 x 不變，verifier 會一直看到一模一樣的狀態。這時「被舊狀態蓋住」不能當成安全：舊狀態自己還沒走到結束。","lead":null,"blocks":[{"type":"p","html":"每個存下的狀態記著 \u003ccode>branches\u003c/code>：它底下還有幾條路沒走完。大於 0 表示「我還在這個狀態的子路徑裡」。這時又回到同一個指令，而且狀態\u003cb>完全相同\u003c/b>，就是無窮迴圈："},{"type":"code","file":"kernel/bpf/states.c","abs":"/Volumes/LinuxSrc/linux/kernel/bpf/states.c","title":"迴圈偵測（節錄）","start":1404,"end":1767,"lines":[{"n":1576,"t":"            if (states_maybe_looping(&sl->state, cur) &&","off":false},{"n":1577,"t":"                states_equal(env, &sl->state, cur, EXACT) &&","off":false,"k":"eq","refs":[],"state":null},{"n":1578,"t":"                !iter_active_depths_differ(&sl->state, cur) &&","off":false},{"n":1579,"t":"                sl->state.may_goto_depth == cur->may_goto_depth &&","off":false},{"n":1580,"t":"                sl->state.callback_unroll_depth == cur->callback_unroll_depth) {","off":false},{"n":1581,"t":"                verbose_linfo(env, insn_idx, \"; \");","off":false},{"n":1582,"t":"                verbose(env, \"infinite loop detected at insn %d\\n\", insn_idx);","off":false,"k":"msg","refs":[],"state":null},{"n":1583,"t":"                verbose(env, \"cur state:\");","off":false},{"n":1584,"t":"                print_verifier_state(env, cur, cur->curframe, true);","off":false},{"n":1585,"t":"                verbose(env, \"old state:\");","off":false},{"n":1586,"t":"                print_verifier_state(env, &sl->state, cur->curframe, true);","off":false},{"n":1587,"t":"                return -EINVAL;","off":false}],"focus":{"eq":1577,"msg":1582},"note":null},{"type":"p","html":"用 \u003ccode>EXACT\u003c/code> 比較是必要的。平常的「舊的涵蓋新的」在這裡是錯的推理：它假設舊狀態已經證明安全。"},{"type":"p","html":"如果每一圈值都在變，這個檢查抓不到。實驗的 \u003ccode>unbounded\u003c/code> 是一個沒有上界的迴圈，最後撞到另一個上限：待走的分支太多。"},{"type":"code","file":"kernel/bpf/verifier.c","abs":"/Volumes/LinuxSrc/linux/kernel/bpf/verifier.c","title":"push_stack()（節錄）","start":1898,"end":1939,"lines":[{"n":1921,"t":"    if (env->stack_size > BPF_COMPLEXITY_LIMIT_JMP_SEQ) {","off":false,"k":"c","refs":[],"state":null},{"n":1922,"t":"        verbose(env, \"The sequence of %d jumps is too complex.\\n\",","off":false},{"n":1923,"t":"            env->stack_size);","off":false},{"n":1924,"t":"        return ERR_PTR(-E2BIG);","off":false}],"focus":{"c":1921},"note":null},{"type":"p","html":"每個「另一邊還沒走」的分支都排進一個堆疊。上限 8192。迴圈每一圈多排一個，所以在指令預算用完之前就先爆了。"},{"type":"conclude","html":"拒絕的訊息告訴你撞到哪一道牆：\u003ccode>infinite loop detected\u003c/code>、\u003ccode>sequence of N jumps is too complex\u003c/code>、\u003ccode>BPF program is too large\u003c/code>。","proof":"\u003ccode>unbounded\u003c/code>：\u003ccode>The sequence of 8193 jumps is too complex.\u003c/code>，此時 \u003ccode>processed 114678 insns\u003c/code>。\u003ccode>infinite loop detected\u003c/code> 本章未實測：寫一個值不變的迴圈可確認。","cite":[{"file":"kernel/bpf/verifier.c","abs":"/Volumes/LinuxSrc/linux/kernel/bpf/verifier.c","has":"verbose(env, \"The sequence of %d jumps is too complex.\\n\",","line":1922,"approx":null}]}]},{"title":"算出圈數，把整個迴圈一次看完","goal":"能看出規律的迴圈，不管跑幾圈，驗證成本都一樣。","problem":"\u003ccode>for (i = 0; i \u003c 1000000; i++) sum += 3;\u003c/code> 的行為一眼就能看完：i 從 0 到上限，sum 是 3 的倍數。為什麼要模擬一百萬次？","lead":null,"blocks":[{"type":"p","html":"這個版本的 verifier 在載入時先做 \u003cb>scalar evolution\u003c/b>（SCEV）分析：找出哪些暫存器是「起點 + 固定步長 × 圈數」。模擬走到迴圈頭時："},{"type":"code","file":"kernel/bpf/verifier.c","abs":"/Volumes/LinuxSrc/linux/kernel/bpf/verifier.c","title":"handle_loop_entry_exit()（節錄）","start":20596,"end":20645,"lines":[{"n":20624,"t":"    err = bpf_compute_loop_iters(env, env->cur_state, &iters);","off":false,"k":"it","refs":[],"state":null},{"n":20625,"t":"    if (err \u003c 0)","off":false},{"n":20626,"t":"        return err;","off":false},{"n":20627,"t":"","off":false},{"n":20628,"t":"    terminates = err == 1;","off":false},{"n":20629,"t":"    if (!terminates)","off":false,"k":"t","refs":[],"state":null},{"n":20630,"t":"        return 0;","off":false},{"n":20631,"t":"","off":false},{"n":20632,"t":"    /* Create a loop_entry checkpoint before widening */","off":false},{"n":20633,"t":"    err = bpf_split_cur_state(env);","off":false,"k":"sp","refs":[],"state":null},{"n":20634,"t":"    if (err)","off":false},{"n":20635,"t":"        return err;","off":false},{"n":20636,"t":"","off":false},{"n":20637,"t":"    entry->min_header_count = iters.min_header_count;","off":false},{"n":20638,"t":"    entry->max_header_count = iters.max_header_count;","off":false},{"n":20639,"t":"    entry->entry_state = cur->parent;","off":false},{"n":20640,"t":"    entry->terminates = true;","off":false},{"n":20641,"t":"    err = bpf_widen_scev_regs(env, cur, cur->parent, &iters);","off":false,"k":"w","refs":[],"state":null}],"focus":{"it":20624,"t":20629,"sp":20633,"w":20641},"note":null},{"type":"p","html":"三步。先算圈數。算不出來就照舊逐圈走。算得出來，存一個檢查點，然後把會變的暫存器\u003cb>放寬\u003c/b>成整個迴圈可能出現的範圍。放寬後的狀態走一圈，再回到迴圈頭時就被檢查點蓋住。"},{"type":"fig","fig":{"type":"memory","id":"wd","title":"sum 在迴圈頭的描述","states":[{"name":"逐圈","note":"每圈一個新的常數，一百萬個狀態","regions":[{"id":"s0","label":"0","w":2},{"id":"s3","label":"3","w":2},{"id":"s6","label":"6","w":2},{"id":"sn","label":"…","w":6,"cls":"dim"}]},{"name":"放寬後","note":"log：widening r0 to 0..0x2dc6bd step 3","regions":[{"id":"all","label":"0 .. 2999997，step 3","sub":"一個狀態","w":12,"cls":"ok"}]}]}},{"type":"p","html":"log 裡的字是 \u003ccode>loop header at 2, header_count is 1000000\u003c/code>，接著 \u003ccode>widening r0 to 0..0x2dc6bd step 3\u003c/code>。0x2dc6bd 就是 3 × 999999。\u003ccode>bpf_reg_state\u003c/code> 的 \u003ccode>step\u003c/code> 欄位在這裡派上用場：範圍之外還記得「一定是 3 的倍數」。"},{"type":"p","html":"放棄的情況要知道。不可約迴圈、多條 back-edge、找不到線性的離開條件、有暫存器的變化不是線性的，都回到逐圈模擬。\u003ccode>bounded\u003c/code> 就是最後一種："},{"type":"code","file":"kernel/bpf/scev.c","abs":"/Volumes/LinuxSrc/linux/kernel/bpf/scev.c","title":"bpf_compute_loop_iters() 的 cant_widen（節錄）","start":2580,"end":2762,"lines":[{"n":2736,"t":"cant_widen:","off":false},{"n":2737,"t":"        if (log->level & BPF_LOG_LEVEL2) {","off":false},{"n":2738,"t":"            r_expr = header_env->reg2expr[r];","off":false},{"n":2739,"t":"            bpf_log(log, \"loop header at %d, can't widen \", insn_idx);","off":false,"k":"m","refs":[],"state":null},{"n":2740,"t":"            log_reg(env, r);","off":false},{"n":2741,"t":"            bpf_log(log, \", expr is \");","off":false},{"n":2742,"t":"            log_expr(env, r_expr);","off":false},{"n":2743,"t":"            if (spill_base)","off":false},{"n":2744,"t":"                bpf_log(log, \", requires exact stack-offset tracking\");","off":false},{"n":2745,"t":"            bpf_log(log, \"\\n\");","off":false},{"n":2746,"t":"        }","off":false},{"n":2747,"t":"        return 0;","off":false}],"focus":{"m":2739},"note":null},{"type":"p","html":"\u003ccode>log_level=2\u003c/code> 時會印 \u003ccode>can't widen r0, expr is (zext32 (+ r0 r1))\u003c/code>。r0 是 sum，r1 是 i：加數每圈在變，不是固定步長。想讓迴圈好驗證，\u003cb>讓每個跨圈的變數都是固定步長\u003c/b>。"},{"type":"code","file":"kernel/bpf/scev.c","abs":"/Volumes/LinuxSrc/linux/kernel/bpf/scev.c","title":"bpf_compute_loop_iters() 的第一個檢查","start":2580,"end":2762,"lines":[{"n":2600,"t":"    if (!env->allow_uninit_stack)","off":false,"k":"a","refs":[],"state":null},{"n":2601,"t":"        return 0;","off":false}],"focus":{"a":2600},"note":null},{"type":"p","html":"還有一個前提：\u003ccode>allow_uninit_stack\u003c/code> 就是「有 \u003ccode>CAP_PERFMON\u003c/code>」。沒有的話完全不做放寬。"},{"type":"conclude","html":"\u003cb>手法：能推出封閉形式就不要逐步模擬。\u003c/b>代價是分析器變複雜，而且寫法稍微不同就退回慢路徑。","proof":"\u003ccode>linear\u003c/code>，100 圈和一百萬圈都是 \u003ccode>processed 9 insns\u003c/code>。GDB \u003ccode>verify/run.sh ch21-loop-b3\u003c/code>：\u003ccode>widen: header=2 min_header_count=1000000 max_header_count=1000000\u003c/code>。"}]},{"title":"圈數不知道時，把終止交給核心保證","goal":"走訪長度執行期才知道的東西，verifier 仍能收斂。","problem":"圈數來自封包、來自走訪核心資料結構，SCEV 算不出上限。但我們知道一件事：某些走訪\u003cb>一定會走完\u003c/b>。讓核心函式背書，verifier 就不用自己證明終止。","lead":null,"blocks":[{"type":"p","html":"這叫 open-coded iterator。程式呼叫三個 kfunc：\u003ccode>_new\u003c/code>、\u003ccode>_next\u003c/code>、\u003ccode>_destroy\u003c/code>。\u003ccode>_next\u003c/code> 最後一定回 NULL。verifier 依賴的合約寫在原始碼註解裡："},{"type":"code","file":"kernel/bpf/verifier.c","abs":"/Volumes/LinuxSrc/linux/kernel/bpf/verifier.c","title":"process_iter_next_call()（節錄）","start":8976,"end":9029,"lines":[{"n":8994,"t":"    if (cur_iter->iter.state == BPF_ITER_STATE_ACTIVE) {","off":false},{"n":8995,"t":"        /* Because iter_next() call is a checkpoint is_state_visitied()","off":false},{"n":8996,"t":"         * should guarantee parent state with same call sites and insn_idx.","off":false},{"n":8997,"t":"         */","off":false},{"n":8998,"t":"        if (!cur_st->parent || cur_st->parent->insn_idx != insn_idx ||","off":false},{"n":8999,"t":"            !same_callsites(cur_st->parent, cur_st)) {","off":false},{"n":9000,"t":"            verifier_bug(env, \"bad parent state for iter next call\");","off":false},{"n":9001,"t":"            return -EFAULT;","off":false},{"n":9002,"t":"        }","off":false},{"n":9003,"t":"        /* Note cur_st->parent in the call below, it is necessary to skip","off":false},{"n":9004,"t":"         * checkpoint created for cur_st by is_state_visited()","off":false},{"n":9005,"t":"         * right at this instruction.","off":false},{"n":9006,"t":"         */","off":false},{"n":9007,"t":"        prev_st = find_prev_entry(env, cur_st->parent, insn_idx);","off":false},{"n":9008,"t":"        /* branch out active iter state */","off":false},{"n":9009,"t":"        queued_st = push_stack(env, insn_idx + 1, insn_idx, false);","off":false,"k":"q","refs":[],"state":null},{"n":9010,"t":"        if (IS_ERR(queued_st))","off":false},{"n":9011,"t":"            return PTR_ERR(queued_st);","off":false},{"n":9012,"t":"","off":false},{"n":9013,"t":"        queued_iter = get_iter_from_state(queued_st, meta);","off":false},{"n":9014,"t":"        queued_iter->iter.state = BPF_ITER_STATE_ACTIVE;","off":false,"k":"a","refs":[],"state":null},{"n":9015,"t":"        queued_iter->iter.depth++;","off":false},{"n":9016,"t":"        if (prev_st)","off":false},{"n":9017,"t":"            widen_imprecise_scalars(env, prev_st, queued_st);","off":false,"k":"w","refs":[],"state":null},{"n":9018,"t":"","off":false},{"n":9019,"t":"        queued_fr = queued_st->frame[queued_st->curframe];","off":false},{"n":9020,"t":"        mark_ptr_not_null_reg(&queued_fr->regs[BPF_REG_0]);","off":false},{"n":9021,"t":"    }","off":false},{"n":9022,"t":"","off":false},{"n":9023,"t":"    /* switch to DRAINED state, but keep the depth unchanged */","off":false},{"n":9024,"t":"    /* mark current iter state as drained and assume returned NULL */","off":false},{"n":9025,"t":"    cur_iter->iter.state = BPF_ITER_STATE_DRAINED;","off":false,"k":"d","refs":[],"state":null}],"focus":{"q":9009,"a":9014,"w":9017,"d":9025},"note":null},{"type":"p","html":"每次遇到 \u003ccode>_next\u003c/code>，狀態分成兩個。目前這個當作「回了 NULL」，走向出口。另一個排進堆疊，當作「還有元素」，深度加一。回到 \u003ccode>_next\u003c/code> 時如果狀態收斂，就停。"},{"type":"p","html":"收斂靠 \u003ccode>widen_imprecise_scalars()\u003c/code>：和上一圈比，沒被標 precise 又變了的純量，直接放寬成未知。所以迴圈裡的 \u003ccode>i++\u003c/code> 不會讓每圈都不同。代價寫在註解裡：第一圈造出的值，第二圈才拿來當索引的寫法，安全但會被拒絕。"},{"type":"p","html":"使用端通常用 libbpf 的 \u003ccode>bpf_for(i, start, end)\u003c/code> 巨集，它建在 \u003ccode>bpf_iter_num_*\u003c/code> 上。"},{"type":"fig","fig":{"type":"flow","id":"iter","title":"_next 呼叫在 verifier 裡分成兩條","nodes":[{"id":"n","label":"bpf_iter_num_next()","kind":"code","col":2,"row":1},{"id":"d","label":"DRAINED","sub":"回 NULL，離開迴圈","kind":"ok","col":1,"row":2},{"id":"a","label":"ACTIVE","sub":"回非 NULL，跑迴圈本體","kind":"note","col":3,"row":2}],"edges":[{"from":"n","to":"d","kind":"pass"},{"from":"n","to":"a","kind":"pass"},{"from":"a","to":"n","kind":"back","label":"收斂才停","route":"vh"}]}},{"type":"aside","kind":"deep","html":"\u003cp>同類工具還有 \u003ccode>bpf_loop()\u003c/code> helper（迴圈本體寫成 callback）和 \u003ccode>may_goto\u003c/code> 指令（一個有內建次數上限的跳躍）。兩者都不展開。\u003c/p>","limit":null,"title":null},{"type":"conclude","html":"\u003cb>手法：分析器證不出來的性質，改由受信任的介面用合約保證。\u003c/b>分析器只需要驗合約的用法。","proof":"未確認：本章沒有跑 iterator 的實驗。用 \u003ccode>bpf_for\u003c/code> 寫一個上限來自 \u003ccode>ctx\u003c/code> 的迴圈，看 processed insns 即可確認。","cite":[{"file":"kernel/bpf/helpers.c","abs":"/Volumes/LinuxSrc/linux/kernel/bpf/helpers.c","has":"BTF_ID_FLAGS(func, bpf_iter_num_next, KF_ITER_NEXT | KF_RET_NULL | KF_SPINLOCK_SAFE)","line":5205,"approx":null}]}]},{"title":"限制每個程式能用多少 stack","goal":"載入時就知道最壞情況的 stack 用量。","problem":"核心堆疊只有十幾 KB。BPF 程式可能在中斷、在很深的呼叫鏈底部執行。執行期沒有辦法「長出更多堆疊」。","lead":null,"blocks":[{"type":"p","html":"verifier 追蹤每個子程式用到的最深位置，沿呼叫圖加總。上限由這個函式決定："},{"type":"code","file":"include/linux/bpf_verifier.h","abs":"/Volumes/LinuxSrc/linux/include/linux/bpf_verifier.h","title":"static inline u32 bpf_prog_stack_limit(const struct bpf_prog *prog)","start":1457,"end":1464,"lines":[{"n":1457,"t":"static inline u32 bpf_prog_stack_limit(const struct bpf_prog *prog)","off":false},{"n":1458,"t":"{","off":false},{"n":1459,"t":"    /* an offloaded program never runs on the host JIT, whatever it supports */","off":false},{"n":1460,"t":"    if (prog->jit_requested && !bpf_prog_is_offloaded(prog->aux) &&","off":false},{"n":1461,"t":"        bpf_jit_supports_large_stack() && bpf_jit_supports_subprog_tailcalls())","off":false,"k":"j","refs":[],"state":null},{"n":1462,"t":"        return MAX_BPF_STACK_JIT;","off":false,"k":"big","refs":[],"state":null},{"n":1463,"t":"    return MAX_BPF_STACK;","off":false,"k":"sm","refs":[],"state":null},{"n":1464,"t":"}","off":false}],"focus":{"j":1461,"big":1462,"sm":1463},"note":null},{"type":"p","html":"\u003ccode>MAX_BPF_STACK\u003c/code> 是 512，\u003ccode>MAX_BPF_STACK_JIT\u003c/code> 是 2048。大上限只給會 JIT、而且 JIT 支援大 frame 的程式。arm64 支援。直譯器用固定 512 的陣列。"},{"type":"fig","fig":{"type":"table","id":"st","title":"768 byte 的區域陣列","cols":["bpf_jit_enable","上限","結果"],"rows":[{"cells":["1","2048","載入成功，\u003ccode>stack depth 768\u003c/code>"],"cls":"ok"},{"cells":["0（走直譯器）","512","\u003ccode>invalid write to stack R1 off=-768 size=768\u003c/code>"],"cls":"bad"}],"caption":"同一個 .o 檔。clang 要加 -mllvm -bpf-stack-size=1024 才肯編出超過 512 的 frame。"}},{"type":"p","html":"呼叫深度另有上限 \u003ccode>MAX_CALL_FRAMES\u003c/code>（16）。遞迴直接拒絕。"},{"type":"aside","kind":"deep","html":"\u003cp>還有一個例外：會從資料路徑內部再次進入的程式（\u003ccode>bpf_prog_reenters_datapath()\u003c/code>），即使 JIT 支援也只給 512。有些追蹤類程式在 JIT 支援時改用 per-CPU 的私有 stack，避免吃掉核心堆疊。\u003c/p>","limit":null,"title":null},{"type":"conclude","html":"stack 上限是「執行環境給的」，不是指令集固定的。同一支程式可能因為 JIT 開關而載入失敗。","proof":"\u003ccode>run.sh stack\u003c/code> 的兩次結果如上表。","cite":[{"file":"kernel/bpf/verifier.c","abs":"/Volumes/LinuxSrc/linux/kernel/bpf/verifier.c","has":"env->stack_limit = bpf_prog_stack_limit(env->prog);","line":24032,"approx":null}]}]}],"minutes":12,"prev":{"n":3,"title":"用範圍代替數值，用比較省掉路徑","href":"03-ranges.html","ready":true},"nextCh":{"n":5,"title":"改寫成機器看得懂的樣子","href":"05-jit.html","ready":true},"toc":[{"n":1,"title":"把一支程式交給核心","href":"01-load.html"},{"n":2,"title":"讀之前先證明讀得到","href":"02-safety.html"},{"n":3,"title":"用範圍代替數值，用比較省掉路徑","href":"03-ranges.html"},{"n":4,"title":"迴圈要能被證明會結束","href":"04-loops.html"},{"n":5,"title":"改寫成機器看得懂的樣子","href":"05-jit.html"},{"n":6,"title":"讓資料活過一次執行","href":"06-maps.html"}],"meta":{"branch":"HEAD","commit":"87b69755cfd3","sha":"87b69755cfd30f028f8f8822a7f1ea88036f7d88","dirty":[],"generated":"2026-12-25 09:48","config":{"path":"/Users/robert/Desktop/linux-tutor/builds/b3/.config","hash":"11bfbc94145caa1a"},"files":["kernel/bpf/cfg.c","kernel/bpf/states.c","kernel/bpf/verifier.c","kernel/bpf/scev.c","include/linux/bpf_verifier.h"],"variant":"Linux 7.4（87b69755cfd3），arm64，build B3：CONFIG_BPF_JIT=y、CONFIG_BPF_JIT_ALWAYS_ON 未開、CONFIG_DEBUG_INFO_BTF=y；實驗以 root 載入（有 CAP_BPF、CAP_PERFMON）","root":"/Volumes/LinuxSrc/linux"}};
+const D = {"v":1,"kind":"chapter","nav":{"prev":{"title":"Ch20 XDP 與 AF_XDP","href":"../20-xdp/index.html"},"next":{"title":"Ch22 io_uring 與非同步 I/O","href":"../22-io-uring/index.html"},"viz":[{"title":"eBPF 的角色","href":"../../codeviz/21-ebpf/intro.html"},{"title":"一支 eBPF 程式從 bpf() 到可以執行","href":"../../codeviz/21-ebpf/overview.html"},{"title":"verifier 走一支「先檢查邊界再讀」的 XDP 程式","href":"../../codeviz/21-ebpf/verifier.html"}]},"lab":null,"series":{"title":"Ch21 eBPF","subtitle":"使用者的程式進到核心裡跑，核心憑什麼放心","count":6},"n":4,"title":"迴圈要能被證明會結束","predict":{"q":"兩個迴圈都跑一百萬圈。一個每圈 sum += 3，一個每圈 sum += i。verifier 對它們一樣嗎？","a":"不一樣。第一個的 verifier 只處理 9 條指令。第二個處理到一百萬條上限後被拒絕。"},"goal":"讓有迴圈的程式通過驗證，而且保證跑得完。","done":"你能預測一個迴圈會通過、超過指令上限，還是超過分支上限。","question":null,"recall":"上回說到，verifier 在會合點比較狀態，被舊狀態蓋住就停。沒有迴圈時，這保證走得完。有迴圈時，同一條指令會帶著一直在變的值重複出現。","next":"程式通過了。但它還是虛擬指令，裡面的 context 欄位和 helper 編號都還是抽象的。下回看核心怎麼改寫並翻成 arm64。","verify":"\u003cp>\u003ccode>apps/ch21-lab/run.sh loop stack\u003c/code>（節錄）：\u003c/p>\u003cpre>loop.bpf.o    bounded  : processed 403 insns      成功\nloopbig.bpf.o bounded  : processed 1000001 insns  太大\nloop.bpf.o    linear   : processed 9 insns        成功\nloopbig.bpf.o linear   : processed 9 insns        成功\nloop.bpf.o    unbounded: sequence of 8193 jumps   太複雜\nstack768 (jit=1) 成功；(jit=0) invalid write to stack\u003c/pre>\u003cp>三種結局都可以從迴圈的寫法預測。\u003c/p>","verifyFig":null,"sections":[{"title":"只在有權限時允許往回跳","goal":"迴圈可以寫，但「能寫迴圈」不是人人都有的權利。","problem":"最簡單的保證是禁止往回跳：程式長度就是執行上限。早期的 BPF 就是這樣。代價是連 \u003ccode>for (i = 0; i \u003c 16; i++)\u003c/code> 都要靠編譯器展開。","lead":null,"blocks":[{"type":"p","html":"\u003ccode>bpf_check_cfg()\u003c/code> 的 DFS 遇到指向「還在堆疊上的節點」的邊，就是 back-edge："},{"type":"code","file":"kernel/bpf/cfg.c","abs":"/Volumes/LinuxSrc/linux/kernel/bpf/cfg.c","title":"push_insn() 的 back-edge 分支（節錄）","start":105,"end":161,"lines":[{"n":141,"t":"    } else if ((insn_state[w] & 0xF0) == DISCOVERED) {","off":false},{"n":142,"t":"        if (env->bpf_capable)","off":false,"k":"cap","refs":[],"state":null},{"n":143,"t":"            return DONE_EXPLORING;","off":false},{"n":144,"t":"        verbose_linfo(env, t, \"%d: \", t);","off":false},{"n":145,"t":"        verbose_linfo(env, w, \"%d: \", w);","off":false},{"n":146,"t":"        verbose(env, \"back-edge from insn %d to %d\\n\", t, w);","off":false,"k":"msg","refs":[],"state":null},{"n":147,"t":"        bpf_diag_program_structure(","off":false},{"n":148,"t":"            env, t, \"back-edge is not allowed\",","off":false},{"n":149,"t":"            \"Load with privileges that allow this back-edge, or rewrite the control flow so it does not branch backward.\",","off":false},{"n":150,"t":"            \"Instruction %d branches back to instruction %d. This program is being rejected without the privilege needed for this back-edge.\",","off":false},{"n":151,"t":"            t, w);","off":false},{"n":152,"t":"        return -EINVAL;","off":false},{"n":153,"t":"    } else if (insn_state[w] == EXPLORED) {","off":false}],"focus":{"cap":142,"msg":146},"note":null},{"type":"p","html":"有 \u003ccode>CAP_BPF\u003c/code> 時接受。這一關只檢查圖的形狀。「會不會結束」留給後面的模擬判斷。沒有權限才在這裡直接拒絕。所以「verifier 不准迴圈」這句話只對無特權程式成立。"},{"type":"p","html":"另外，\u003ccode>do_check()\u003c/code> 對模擬過的指令數設上限 1,000,000。不管迴圈長什麼樣，verifier 本身一定停得下來。"},{"type":"conclude","html":"「會不會停」是不可判定的。verifier 的做法是\u003cb>設預算\u003c/b>：在預算內證不出來就拒絕。","proof":"\u003ccode>run.sh loop\u003c/code>：\u003ccode>bounded\u003c/code>（100 圈）載入成功。","cite":[{"file":"kernel/bpf/verifier.c","abs":"/Volumes/LinuxSrc/linux/kernel/bpf/verifier.c","has":"if (env->insn_processed > BPF_COMPLEXITY_LIMIT_INSNS) {","line":20682,"approx":null}]}]},{"title":"照實一圈一圈走","goal":"理解最基本的做法，以及它什麼時候不夠。","problem":"迴圈每一圈的狀態不同：\u003ccode>i\u003c/code> 是 0、1、2……它們互相不被蓋住，pruning 幫不上忙。","lead":null,"blocks":[{"type":"p","html":"基本做法就是模擬到迴圈條件變成假。\u003ccode>bounded\u003c/code> 每圈 \u003ccode>sum += i\u003c/code>，100 圈："},{"type":"fig","fig":{"type":"table","id":"un","title":"bounded 的處理量","cols":["圈數","processed insns","結果"],"rows":[{"cells":["100","403","通過"],"cls":"ok"},{"cells":["1,000,000","1,000,001（超過上限）","\u003ccode>BPF program is too large\u003c/code>"],"cls":"bad"}],"caption":"程式本身只有 8 條指令。上限算的是模擬次數。實測失敗那次 verifier 花了約 3 秒（QEMU TCG，只看數量級）。"}},{"type":"p","html":"每圈大約 4 條指令，所以 100 圈是 400 出頭。\u003ccode>total_states\u003c/code> 有 12 個：迴圈裡存的狀態彼此不能互相涵蓋，只能堆著。"},{"type":"conclude","html":"逐圈模擬的成本和圈數成正比。圈數大就超出預算，即使迴圈明顯會結束。","proof":"\u003ccode>loopbig.bpf.o bounded\u003c/code>：\u003ccode>processed 1000001 insns\u003c/code>，\u003ccode>total_states 25001\u003c/code>。","cite":[{"file":"kernel/bpf/verifier.c","abs":"/Volumes/LinuxSrc/linux/kernel/bpf/verifier.c","has":"\"BPF program is too large. Processed %d insn\\n\",","line":20684,"approx":null}]}]},{"title":"早一點認出走不完的迴圈","goal":"狀態完全沒有前進時，立刻拒絕，不要燒完預算。","problem":"\u003ccode>while (x != 1)\u003c/code> 如果 x 不變，verifier 會一直看到一模一樣的狀態。這時「被舊狀態蓋住」不能當成安全：舊狀態自己還沒走到結束。","lead":null,"blocks":[{"type":"p","html":"每個存下的狀態記著 \u003ccode>branches\u003c/code>：它底下還有幾條路沒走完。大於 0 表示「我還在這個狀態的子路徑裡」。這時又回到同一個指令，而且狀態\u003cb>完全相同\u003c/b>，就是無窮迴圈："},{"type":"code","file":"kernel/bpf/states.c","abs":"/Volumes/LinuxSrc/linux/kernel/bpf/states.c","title":"迴圈偵測（節錄）","start":1404,"end":1767,"lines":[{"n":1576,"t":"            if (states_maybe_looping(&sl->state, cur) &&","off":false},{"n":1577,"t":"                states_equal(env, &sl->state, cur, EXACT) &&","off":false,"k":"eq","refs":[],"state":null},{"n":1578,"t":"                !iter_active_depths_differ(&sl->state, cur) &&","off":false},{"n":1579,"t":"                sl->state.may_goto_depth == cur->may_goto_depth &&","off":false},{"n":1580,"t":"                sl->state.callback_unroll_depth == cur->callback_unroll_depth) {","off":false},{"n":1581,"t":"                verbose_linfo(env, insn_idx, \"; \");","off":false},{"n":1582,"t":"                verbose(env, \"infinite loop detected at insn %d\\n\", insn_idx);","off":false,"k":"msg","refs":[],"state":null},{"n":1583,"t":"                verbose(env, \"cur state:\");","off":false},{"n":1584,"t":"                print_verifier_state(env, cur, cur->curframe, true);","off":false},{"n":1585,"t":"                verbose(env, \"old state:\");","off":false},{"n":1586,"t":"                print_verifier_state(env, &sl->state, cur->curframe, true);","off":false},{"n":1587,"t":"                return -EINVAL;","off":false}],"focus":{"eq":1577,"msg":1582},"note":null},{"type":"p","html":"用 \u003ccode>EXACT\u003c/code> 比較是必要的。平常的「舊的涵蓋新的」在這裡是錯的推理：它假設舊狀態已經證明安全。"},{"type":"p","html":"看下圖兩邊的舊狀態，差別在它底下的路走完了沒有："},{"type":"fig","fig":{"type":"tree","id":"open","title":"還沒走完的舊狀態，不能拿來當證明","alt":"左邊舊狀態底下的路都走完了，新狀態可以靠它停下。右邊舊狀態是目前狀態的祖先，還沒走完，拿它當證明等於自己證明自己","width":390,"height":312,"legend":"實線是模擬走過的路，標「比對」的線是新狀態拿舊狀態來比。例外是已經另外知道會結束的迴圈，例如第 4 節算得出圈數的迴圈，和第 5 節的 iterator。","items":{"h1":{"shape":"text","x":98,"y":18,"label":"分支會合","size":14,"tone":"ok"},"s":{"shape":"box","x":98,"y":66,"w":164,"h":50,"label":"舊狀態","sub":"底下的路都走完了","tone":"ok"},"p":{"shape":"box","x":52,"y":166,"w":84,"h":40,"label":"程式結束","tone":"ok"},"c":{"shape":"box","x":148,"y":166,"w":84,"h":40,"label":"新狀態","tone":"accent"},"t1":{"shape":"text","x":98,"y":232,"label":"裝得下新狀態就能停","size":13},"t2":{"shape":"text","x":98,"y":254,"label":"舊狀態已經走到底過","size":13},"h2":{"shape":"text","x":292,"y":18,"label":"迴圈","size":14,"tone":"warn"},"o":{"shape":"box","x":292,"y":66,"w":164,"h":50,"label":"舊狀態","sub":"底下還有路沒走完","tone":"warn"},"m":{"shape":"box","x":244,"y":166,"w":76,"h":40,"label":"迴圈本體"},"n":{"shape":"box","x":346,"y":166,"w":76,"h":40,"label":"目前狀態","tone":"accent"},"t3":{"shape":"text","x":292,"y":232,"label":"沒走完的就是自己","size":13},"t4":{"shape":"text","x":292,"y":254,"label":"完全一樣：無窮迴圈","size":13,"tone":"red"},"t5":{"shape":"text","x":292,"y":276,"label":"有變化：再走一圈","size":13}},"edges":{"sp":{"from":"s","to":"p"},"cs":{"from":"c","to":"s","label":"比對","dashed":true},"om":{"from":"o","to":"m"},"mn":{"from":"m","to":"n"},"no":{"from":"n","to":"o","label":"比對","dashed":true}},"hot":["o","n"]}},{"type":"p","html":"所以在迴圈裡，涵蓋不能當成停下來的理由。完全相同則是壞消息：再走一圈也不會有進展。"},{"type":"p","html":"如果每一圈值都在變，這個檢查抓不到。實驗的 \u003ccode>unbounded\u003c/code> 是一個沒有上界的迴圈，最後撞到另一個上限：待走的分支太多。"},{"type":"code","file":"kernel/bpf/verifier.c","abs":"/Volumes/LinuxSrc/linux/kernel/bpf/verifier.c","title":"push_stack()（節錄）","start":1898,"end":1939,"lines":[{"n":1921,"t":"    if (env->stack_size > BPF_COMPLEXITY_LIMIT_JMP_SEQ) {","off":false,"k":"c","refs":[],"state":null},{"n":1922,"t":"        verbose(env, \"The sequence of %d jumps is too complex.\\n\",","off":false},{"n":1923,"t":"            env->stack_size);","off":false},{"n":1924,"t":"        return ERR_PTR(-E2BIG);","off":false}],"focus":{"c":1921},"note":null},{"type":"p","html":"每個「另一邊還沒走」的分支都排進一個堆疊。上限 8192。迴圈每一圈多排一個，所以在指令預算用完之前就先爆了。"},{"type":"conclude","html":"拒絕的訊息告訴你撞到哪一道牆：\u003ccode>infinite loop detected\u003c/code>、\u003ccode>sequence of N jumps is too complex\u003c/code>、\u003ccode>BPF program is too large\u003c/code>。","proof":"\u003ccode>unbounded\u003c/code>：\u003ccode>The sequence of 8193 jumps is too complex.\u003c/code>，此時 \u003ccode>processed 114678 insns\u003c/code>。\u003ccode>infinite loop detected\u003c/code> 本章未實測：寫一個值不變的迴圈可確認。","cite":[{"file":"kernel/bpf/verifier.c","abs":"/Volumes/LinuxSrc/linux/kernel/bpf/verifier.c","has":"verbose(env, \"The sequence of %d jumps is too complex.\\n\",","line":1922,"approx":null}]}]},{"title":"算出圈數，把整個迴圈一次看完","goal":"能看出規律的迴圈，不管跑幾圈，驗證成本都一樣。","problem":"\u003ccode>for (i = 0; i \u003c 1000000; i++) sum += 3;\u003c/code> 的行為一眼就能看完：i 從 0 到上限，sum 是 3 的倍數。為什麼要模擬一百萬次？","lead":null,"blocks":[{"type":"p","html":"這個版本的 verifier 在載入時先做 \u003cb>scalar evolution\u003c/b>（SCEV）分析：找出哪些暫存器是「起點 + 固定步長 × 圈數」。模擬走到迴圈頭時："},{"type":"code","file":"kernel/bpf/verifier.c","abs":"/Volumes/LinuxSrc/linux/kernel/bpf/verifier.c","title":"handle_loop_entry_exit()（節錄）","start":20596,"end":20645,"lines":[{"n":20624,"t":"    err = bpf_compute_loop_iters(env, env->cur_state, &iters);","off":false,"k":"it","refs":[],"state":null},{"n":20625,"t":"    if (err \u003c 0)","off":false},{"n":20626,"t":"        return err;","off":false},{"n":20627,"t":"","off":false},{"n":20628,"t":"    terminates = err == 1;","off":false},{"n":20629,"t":"    if (!terminates)","off":false,"k":"t","refs":[],"state":null},{"n":20630,"t":"        return 0;","off":false},{"n":20631,"t":"","off":false},{"n":20632,"t":"    /* Create a loop_entry checkpoint before widening */","off":false},{"n":20633,"t":"    err = bpf_split_cur_state(env);","off":false,"k":"sp","refs":[],"state":null},{"n":20634,"t":"    if (err)","off":false},{"n":20635,"t":"        return err;","off":false},{"n":20636,"t":"","off":false},{"n":20637,"t":"    entry->min_header_count = iters.min_header_count;","off":false},{"n":20638,"t":"    entry->max_header_count = iters.max_header_count;","off":false},{"n":20639,"t":"    entry->entry_state = cur->parent;","off":false},{"n":20640,"t":"    entry->terminates = true;","off":false},{"n":20641,"t":"    err = bpf_widen_scev_regs(env, cur, cur->parent, &iters);","off":false,"k":"w","refs":[],"state":null}],"focus":{"it":20624,"t":20629,"sp":20633,"w":20641},"note":null},{"type":"p","html":"三步。先算圈數。算不出來就照舊逐圈走。算得出來，先存一份放寬前的狀態，再把會變的暫存器\u003cb>放寬\u003c/b>成整個迴圈可能出現的範圍，也存一份。走一圈回到迴圈頭時，從放寬前那份重算範圍，結果和放寬後那份一樣。"},{"type":"p","html":"下面用一百萬圈的 \u003ccode>sum += 3\u003c/code> 走一次。看 sum 的描述怎麼變，和它跟哪一份存檔比："},{"type":"fig","fig":{"type":"anim","id":"wd","title":"先算圈數，再用一份描述蓋住所有圈","alt":"verifier 在迴圈頭算出一百萬圈，把 sum 從 0 放寬成 0 到 2999997，走一次本體，回到迴圈頭重算範圍後和存檔一樣，就停下來","width":390,"height":300,"legend":"只畫 sum；離開迴圈的那條路另外走一次，沒畫。程式碼節錄自 2 個函式，省略錯誤處理和參數；!pushed 是「從本體繞回來的，不是新進迴圈」。第 6 步是在模擬 BPF 程式自己的指令，所以沒有重點行。","code":{"cite":"kernel/bpf/verifier.c","lines":["// handle_loop_entry_exit()","if (!pushed)","    return maybe_clamp_scev_regs(env);","err = bpf_compute_loop_iters(…);","terminates = err == 1;","if (!terminates)","    return 0;","err = bpf_split_cur_state(env);","err = bpf_widen_scev_regs(…);","// do_check()：上面返回後接著做","if (bpf_is_prune_point(…))","    err = bpf_is_state_visited(…);"],"src":[[],null,null,"err = bpf_compute_loop_iters(env, env->cur_state, &iters);",null,null,null,null,"err = bpf_widen_scev_regs(env, cur, cur->parent, &iters);",[],"if (bpf_is_prune_point(env, env->insn_idx)) {","err = bpf_is_state_visited(env, env->insn_idx);"],"abs":"/Volumes/LinuxSrc/linux/kernel/bpf/verifier.c"},"items":{"hd":{"shape":"box","x":90,"y":60,"w":150,"h":50,"label":"迴圈頭","tone":"accent"},"bd":{"shape":"box","x":90,"y":236,"w":150,"h":50,"label":"本體","sub":"sum += 3"},"ct":{"shape":"text","x":196,"y":16,"label":"目前的 sum","size":13,"anchor":"start"},"cur":{"shape":"box","x":286,"y":56,"w":184,"h":44,"label":"0","tone":"accent"},"st":{"shape":"text","x":196,"y":110,"label":"存下的","size":13,"anchor":"start"},"k1":{"shape":"box","x":286,"y":150,"w":184,"h":44,"label":"0 ～ 2999997","sub":"3 的倍數","tone":"ok"},"k0":{"shape":"box","x":286,"y":206,"w":184,"h":44,"label":"0","sub":"放寬前"},"it":{"shape":"box","x":286,"y":264,"w":184,"h":40,"label":"1,000,000 圈","tone":"warn"}},"edges":{"dn":{"from":"hd","to":"bd"},"up":{"from":"bd","to":"hd"},"eq":{"from":"cur","to":"k1","label":"一樣"}},"hidden":["k0","k1","it","dn","up","eq"],"steps":[{"say":"第一次走到迴圈頭，sum 是 0。這是新進迴圈，不走第一個 if，往下做。","line":1,"hot":["hd","cur"]},{"say":"從離開條件和步長算出圈數：1,000,000。算不出來就在下面返回，照舊一圈一圈走。","line":3,"show":["it"],"hot":["it"]},{"say":"先把放寬前的樣子存下來。等一下繞回來時，要從它重算範圍。","line":7,"show":["k0"],"hot":["k0"]},{"say":"放寬：0 到 3 × 999,999，而且一定是 3 的倍數。","line":8,"set":{"cur":{"label":"0 ～ 2999997","sub":"3 的倍數"}},"hot":["cur"]},{"say":"沒有存過一樣的，所以放寬後的樣子也存一份。它包含每一圈剛到迴圈頭的 sum。","line":11,"show":["k1"],"hot":["k1"]},{"say":"走一次本體，整個範圍加 3。","set":{"cur":{"label":"3 ～ 3000000"}},"show":["dn"],"hot":["bd","cur"]},{"say":"繞回迴圈頭。會繞回來的 sum 最多 2999997，3000000 那次已經離開迴圈。所以從放寬前那份重算，又得到 0 到 2999997。","line":2,"set":{"cur":{"label":"0 ～ 2999997"}},"hide":["dn"],"show":["up"],"hot":["up","cur"]},{"say":"和存下的一樣，這條路停在這裡。本體只走了一次。","line":11,"show":["eq"],"hot":["cur","k1"]}]}},{"type":"p","html":"逐圈走時 sum 有一百萬個不同的值，這裡只存了 2 個狀態。程式有 8 條指令，各走一次，加上繞回迴圈頭那一次，共 9 條，和實測的 \u003ccode>processed 9 insns\u003c/code> 相符。"},{"type":"p","html":"log 裡的字是 \u003ccode>loop header at 2, header_count is 1000000\u003c/code>，接著 \u003ccode>widening r0 to 0..0x2dc6bd step 3\u003c/code>。0x2dc6bd 就是 3 × 999999。\u003ccode>bpf_reg_state\u003c/code> 的 \u003ccode>step\u003c/code> 欄位在這裡派上用場：範圍之外還記得「一定是 3 的倍數」。"},{"type":"p","html":"放棄的情況要知道。不可約迴圈、多條 back-edge、找不到線性的離開條件、有暫存器的變化不是線性的，都回到逐圈模擬。\u003ccode>bounded\u003c/code> 就是最後一種："},{"type":"code","file":"kernel/bpf/scev.c","abs":"/Volumes/LinuxSrc/linux/kernel/bpf/scev.c","title":"bpf_compute_loop_iters() 的 cant_widen（節錄）","start":2580,"end":2762,"lines":[{"n":2736,"t":"cant_widen:","off":false},{"n":2737,"t":"        if (log->level & BPF_LOG_LEVEL2) {","off":false},{"n":2738,"t":"            r_expr = header_env->reg2expr[r];","off":false},{"n":2739,"t":"            bpf_log(log, \"loop header at %d, can't widen \", insn_idx);","off":false,"k":"m","refs":[],"state":null},{"n":2740,"t":"            log_reg(env, r);","off":false},{"n":2741,"t":"            bpf_log(log, \", expr is \");","off":false},{"n":2742,"t":"            log_expr(env, r_expr);","off":false},{"n":2743,"t":"            if (spill_base)","off":false},{"n":2744,"t":"                bpf_log(log, \", requires exact stack-offset tracking\");","off":false},{"n":2745,"t":"            bpf_log(log, \"\\n\");","off":false},{"n":2746,"t":"        }","off":false},{"n":2747,"t":"        return 0;","off":false}],"focus":{"m":2739},"note":null},{"type":"p","html":"\u003ccode>log_level=2\u003c/code> 時會印 \u003ccode>can't widen r0, expr is (zext32 (+ r0 r1))\u003c/code>。r0 是 sum，r1 是 i：加數每圈在變，不是固定步長。想讓迴圈好驗證，\u003cb>讓每個跨圈的變數都是固定步長\u003c/b>。"},{"type":"code","file":"kernel/bpf/scev.c","abs":"/Volumes/LinuxSrc/linux/kernel/bpf/scev.c","title":"bpf_compute_loop_iters() 的第一個檢查","start":2580,"end":2762,"lines":[{"n":2600,"t":"    if (!env->allow_uninit_stack)","off":false,"k":"a","refs":[],"state":null},{"n":2601,"t":"        return 0;","off":false}],"focus":{"a":2600},"note":null},{"type":"p","html":"還有一個前提：\u003ccode>allow_uninit_stack\u003c/code> 就是「有 \u003ccode>CAP_PERFMON\u003c/code>」。沒有的話完全不做放寬。"},{"type":"conclude","html":"\u003cb>手法：能推出封閉形式就不要逐步模擬。\u003c/b>代價是分析器變複雜，而且寫法稍微不同就退回慢路徑。","proof":"\u003ccode>linear\u003c/code>，100 圈和一百萬圈都是 \u003ccode>processed 9 insns\u003c/code>。GDB \u003ccode>verify/run.sh ch21-loop-b3\u003c/code>：\u003ccode>widen: header=2 min_header_count=1000000 max_header_count=1000000\u003c/code>。"}]},{"title":"圈數不知道時，把終止交給核心保證","goal":"走訪長度執行期才知道的東西，verifier 仍能收斂。","problem":"圈數來自封包、來自走訪核心資料結構，SCEV 算不出上限。但我們知道一件事：某些走訪\u003cb>一定會走完\u003c/b>。讓核心函式背書，verifier 就不用自己證明終止。","lead":null,"blocks":[{"type":"p","html":"這叫 open-coded iterator。程式呼叫三個 kfunc：\u003ccode>_new\u003c/code>、\u003ccode>_next\u003c/code>、\u003ccode>_destroy\u003c/code>。\u003ccode>_next\u003c/code> 最後一定回 NULL。verifier 依賴的合約寫在原始碼註解裡："},{"type":"code","file":"kernel/bpf/verifier.c","abs":"/Volumes/LinuxSrc/linux/kernel/bpf/verifier.c","title":"process_iter_next_call()（節錄）","start":8976,"end":9029,"lines":[{"n":8994,"t":"    if (cur_iter->iter.state == BPF_ITER_STATE_ACTIVE) {","off":false},{"n":8995,"t":"        /* Because iter_next() call is a checkpoint is_state_visitied()","off":false},{"n":8996,"t":"         * should guarantee parent state with same call sites and insn_idx.","off":false},{"n":8997,"t":"         */","off":false},{"n":8998,"t":"        if (!cur_st->parent || cur_st->parent->insn_idx != insn_idx ||","off":false},{"n":8999,"t":"            !same_callsites(cur_st->parent, cur_st)) {","off":false},{"n":9000,"t":"            verifier_bug(env, \"bad parent state for iter next call\");","off":false},{"n":9001,"t":"            return -EFAULT;","off":false},{"n":9002,"t":"        }","off":false},{"n":9003,"t":"        /* Note cur_st->parent in the call below, it is necessary to skip","off":false},{"n":9004,"t":"         * checkpoint created for cur_st by is_state_visited()","off":false},{"n":9005,"t":"         * right at this instruction.","off":false},{"n":9006,"t":"         */","off":false},{"n":9007,"t":"        prev_st = find_prev_entry(env, cur_st->parent, insn_idx);","off":false},{"n":9008,"t":"        /* branch out active iter state */","off":false},{"n":9009,"t":"        queued_st = push_stack(env, insn_idx + 1, insn_idx, false);","off":false,"k":"q","refs":[],"state":null},{"n":9010,"t":"        if (IS_ERR(queued_st))","off":false},{"n":9011,"t":"            return PTR_ERR(queued_st);","off":false},{"n":9012,"t":"","off":false},{"n":9013,"t":"        queued_iter = get_iter_from_state(queued_st, meta);","off":false},{"n":9014,"t":"        queued_iter->iter.state = BPF_ITER_STATE_ACTIVE;","off":false,"k":"a","refs":[],"state":null},{"n":9015,"t":"        queued_iter->iter.depth++;","off":false},{"n":9016,"t":"        if (prev_st)","off":false},{"n":9017,"t":"            widen_imprecise_scalars(env, prev_st, queued_st);","off":false,"k":"w","refs":[],"state":null},{"n":9018,"t":"","off":false},{"n":9019,"t":"        queued_fr = queued_st->frame[queued_st->curframe];","off":false},{"n":9020,"t":"        mark_ptr_not_null_reg(&queued_fr->regs[BPF_REG_0]);","off":false},{"n":9021,"t":"    }","off":false},{"n":9022,"t":"","off":false},{"n":9023,"t":"    /* switch to DRAINED state, but keep the depth unchanged */","off":false},{"n":9024,"t":"    /* mark current iter state as drained and assume returned NULL */","off":false},{"n":9025,"t":"    cur_iter->iter.state = BPF_ITER_STATE_DRAINED;","off":false,"k":"d","refs":[],"state":null}],"focus":{"q":9009,"a":9014,"w":9017,"d":9025},"note":null},{"type":"p","html":"每次遇到 \u003ccode>_next\u003c/code>，狀態分成兩個。目前這個當作「回了 NULL」，走向出口。另一個排進堆疊，當作「還有元素」，深度加一。回到 \u003ccode>_next\u003c/code> 時如果狀態收斂，就停。"},{"type":"p","html":"收斂靠 \u003ccode>widen_imprecise_scalars()\u003c/code>：和上一圈比，沒被標 precise 又變了的純量，直接放寬成未知。所以迴圈裡的 \u003ccode>i++\u003c/code> 不會讓每圈都不同。代價寫在註解裡：第一圈造出的值，第二圈才拿來當索引的寫法，安全但會被拒絕。"},{"type":"p","html":"用一個只做 \u003ccode>i++\u003c/code> 的迴圈看它怎麼收斂："},{"type":"fig","fig":{"type":"tree","id":"iter","title":"不知道幾圈，也能在第四次停下來","alt":"每次走到 _next，一條當作回 NULL，往迴圈出口走；一條當作還有元素，跑迴圈本體。i 第一次是 0，第二次是 1，之後放寬成任意值，第四次和第三次一樣，停止","width":390,"height":372,"legend":"假設本體只有 i++，迴圈後還會用到 i，但沒有拿 i 做安全判斷。往下的箭頭是「還有元素」的那條。","items":{"h1":{"shape":"text","x":106,"y":18,"label":"走到 _next 時的 i","size":13},"h2":{"shape":"text","x":312,"y":18,"label":"當作回 NULL","size":13},"a":{"shape":"box","x":106,"y":58,"w":180,"h":48,"label":"第 1 次","sub":"i = 0","tone":"accent"},"b":{"shape":"box","x":106,"y":144,"w":180,"h":48,"label":"第 2 次","sub":"i = 1","tone":"accent"},"c":{"shape":"box","x":106,"y":230,"w":180,"h":48,"label":"第 3 次","sub":"i = 任意值","tone":"warn"},"d":{"shape":"box","x":106,"y":316,"w":180,"h":48,"label":"第 4 次","sub":"i = 任意值，一樣，停","tone":"ok"},"x":{"shape":"box","x":312,"y":58,"w":120,"h":40,"label":"往迴圈出口"},"y":{"shape":"box","x":312,"y":144,"w":120,"h":40,"label":"往迴圈出口"},"z":{"shape":"box","x":312,"y":230,"w":120,"h":40,"label":"往迴圈出口"},"n1":{"shape":"text","x":196,"y":187,"label":"第 2 次變了：往下放寬 i","size":13,"anchor":"start"},"n2":{"shape":"text","x":206,"y":316,"label":"不用再走","size":14,"anchor":"start","tone":"ok"},"n3":{"shape":"text","x":10,"y":360,"label":"會不會真的走完，由 _next 保證，不是 verifier 證的。","size":13,"anchor":"start"}},"edges":{"ab":{"from":"a","to":"b","label":"i++"},"bc":{"from":"b","to":"c","label":"i++"},"cd":{"from":"c","to":"d","label":"i++"},"ax":{"from":"a","to":"x"},"by":{"from":"b","to":"y"},"cz":{"from":"c","to":"z"}},"hot":["c","d"]}},{"type":"p","html":"程式碼裡，「當作回 NULL」是 \u003ccode>DRAINED\u003c/code>，「還有元素」是 \u003ccode>ACTIVE\u003c/code>。這張圖是照原始碼推演的，沒有實測。"},{"type":"p","html":"使用端通常用 libbpf 的 \u003ccode>bpf_for(i, start, end)\u003c/code> 巨集，它建在 \u003ccode>bpf_iter_num_*\u003c/code> 上。"},{"type":"aside","kind":"deep","html":"\u003cp>同類工具還有 \u003ccode>bpf_loop()\u003c/code> helper（迴圈本體寫成 callback）和 \u003ccode>may_goto\u003c/code> 指令（一個有內建次數上限的跳躍）。兩者都不展開。\u003c/p>","limit":null,"title":null},{"type":"conclude","html":"\u003cb>手法：分析器證不出來的性質，改由受信任的介面用合約保證。\u003c/b>分析器只需要驗合約的用法。","proof":"未確認：本章沒有跑 iterator 的實驗。用 \u003ccode>bpf_for\u003c/code> 寫一個上限來自 \u003ccode>ctx\u003c/code> 的迴圈，看 processed insns 即可確認。","cite":[{"file":"kernel/bpf/helpers.c","abs":"/Volumes/LinuxSrc/linux/kernel/bpf/helpers.c","has":"BTF_ID_FLAGS(func, bpf_iter_num_next, KF_ITER_NEXT | KF_RET_NULL | KF_SPINLOCK_SAFE)","line":5205,"approx":null}]}]},{"title":"限制每個程式能用多少 stack","goal":"載入時就知道最壞情況的 stack 用量。","problem":"核心堆疊只有十幾 KB。BPF 程式可能在中斷、在很深的呼叫鏈底部執行。執行期沒有辦法「長出更多堆疊」。","lead":null,"blocks":[{"type":"p","html":"verifier 追蹤每個子程式用到的最深位置，沿呼叫圖加總。上限由這個函式決定："},{"type":"code","file":"include/linux/bpf_verifier.h","abs":"/Volumes/LinuxSrc/linux/include/linux/bpf_verifier.h","title":"static inline u32 bpf_prog_stack_limit(const struct bpf_prog *prog)","start":1457,"end":1464,"lines":[{"n":1457,"t":"static inline u32 bpf_prog_stack_limit(const struct bpf_prog *prog)","off":false},{"n":1458,"t":"{","off":false},{"n":1459,"t":"    /* an offloaded program never runs on the host JIT, whatever it supports */","off":false},{"n":1460,"t":"    if (prog->jit_requested && !bpf_prog_is_offloaded(prog->aux) &&","off":false},{"n":1461,"t":"        bpf_jit_supports_large_stack() && bpf_jit_supports_subprog_tailcalls())","off":false,"k":"j","refs":[],"state":null},{"n":1462,"t":"        return MAX_BPF_STACK_JIT;","off":false,"k":"big","refs":[],"state":null},{"n":1463,"t":"    return MAX_BPF_STACK;","off":false,"k":"sm","refs":[],"state":null},{"n":1464,"t":"}","off":false}],"focus":{"j":1461,"big":1462,"sm":1463},"note":null},{"type":"p","html":"\u003ccode>MAX_BPF_STACK\u003c/code> 是 512，\u003ccode>MAX_BPF_STACK_JIT\u003c/code> 是 2048。大上限只給會 JIT、而且 JIT 支援大 frame 的程式。arm64 支援。直譯器用固定 512 的陣列。"},{"type":"fig","fig":{"type":"table","id":"st","title":"768 byte 的區域陣列","cols":["bpf_jit_enable","上限","結果"],"rows":[{"cells":["1","2048","載入成功，\u003ccode>stack depth 768\u003c/code>"],"cls":"ok"},{"cells":["0（走直譯器）","512","\u003ccode>invalid write to stack R1 off=-768 size=768\u003c/code>"],"cls":"bad"}],"caption":"同一個 .o 檔。clang 要加 -mllvm -bpf-stack-size=1024 才肯編出超過 512 的 frame。"}},{"type":"p","html":"呼叫深度另有上限 \u003ccode>MAX_CALL_FRAMES\u003c/code>（16）。遞迴直接拒絕。"},{"type":"aside","kind":"deep","html":"\u003cp>還有一個例外：會從資料路徑內部再次進入的程式（\u003ccode>bpf_prog_reenters_datapath()\u003c/code>），即使 JIT 支援也只給 512。有些追蹤類程式在 JIT 支援時改用 per-CPU 的私有 stack，避免吃掉核心堆疊。\u003c/p>","limit":null,"title":null},{"type":"conclude","html":"stack 上限是「執行環境給的」，不是指令集固定的。同一支程式可能因為 JIT 開關而載入失敗。","proof":"\u003ccode>run.sh stack\u003c/code> 的兩次結果如上表。","cite":[{"file":"kernel/bpf/verifier.c","abs":"/Volumes/LinuxSrc/linux/kernel/bpf/verifier.c","has":"env->stack_limit = bpf_prog_stack_limit(env->prog);","line":24032,"approx":null}]}]}],"minutes":13,"prev":{"n":3,"title":"用範圍代替數值，用比較省掉路徑","href":"03-ranges.html","ready":true},"nextCh":{"n":5,"title":"改寫成機器看得懂的樣子","href":"05-jit.html","ready":true},"toc":[{"n":1,"title":"把一支程式交給核心","href":"01-load.html"},{"n":2,"title":"讀之前先證明讀得到","href":"02-safety.html"},{"n":3,"title":"用範圍代替數值，用比較省掉路徑","href":"03-ranges.html"},{"n":4,"title":"迴圈要能被證明會結束","href":"04-loops.html"},{"n":5,"title":"改寫成機器看得懂的樣子","href":"05-jit.html"},{"n":6,"title":"讓資料活過一次執行","href":"06-maps.html"}],"meta":{"branch":"HEAD","commit":"87b69755cfd3","sha":"87b69755cfd30f028f8f8822a7f1ea88036f7d88","dirty":[],"generated":"2026-12-25 18:35","config":{"path":"/Users/robert/Desktop/linux-tutor/builds/b3/.config","hash":"11bfbc94145caa1a"},"files":["kernel/bpf/cfg.c","kernel/bpf/states.c","kernel/bpf/verifier.c","kernel/bpf/scev.c","include/linux/bpf_verifier.h"],"variant":"Linux 7.4（87b69755cfd3），arm64，build B3：CONFIG_BPF_JIT=y、CONFIG_BPF_JIT_ALWAYS_ON 未開、CONFIG_DEBUG_INFO_BTF=y；實驗以 root 載入（有 CAP_BPF、CAP_PERFMON）","root":"/Volumes/LinuxSrc/linux"}};
 /*__END__*/
 (function () {
 'use strict';
@@ -340,7 +1487,10 @@ function drawMemory(f, host, stateName) {
 }
 
 function drawFlow(f, host, ctx) {
-  const nodes = f.nodes, cols = Math.max(...nodes.map(n => n.col)) + 1, rows = Math.max(...nodes.map(n => n.row)) + 1;
+  // 有些圖的 col/row 從 1 開始：減掉最小值，左邊和上面才不會空一格
+  const c0 = Math.min(...f.nodes.map(n => n.col)), r0 = Math.min(...f.nodes.map(n => n.row));
+  const nodes = f.nodes.map(n => ({ ...n, col: n.col - c0, row: n.row - r0 }));
+  const cols = Math.max(...nodes.map(n => n.col + (n.span || 1))), rows = Math.max(...nodes.map(n => n.row)) + 1;
   const W = 820, padX = 12, nw = Math.min(f.nodeW || 168, (W - padX * 2) / cols - 22), nh = f.nodeH || 54, rowH = nh + (f.gapY || 46);
   const colW = (W - padX * 2) / cols, H = rows * rowH - (f.gapY || 46) + 24;
   // a node is as wide as its label needs (up to its column span), centred in its cell
@@ -438,7 +1588,7 @@ const FIGS = {}; // id -> {f, host, sel}
 function figure(f, ctx) {
   const box = document.createElement('figure'); box.className = 'fig'; box.id = 'fig-' + f.id; box.dataset.ref = f.id;
   const states = f.type === 'memory' && f.states && f.states.length > 1 ? f.states : null;
-  box.innerHTML = `<div class="ft">${f.title ? `<span class="t">${esc(f.title)}</span>` : ''}${states ? `<div class="tabs">${states.map((s, i) => `<button type="button" data-st="${esc(s.name)}" class="${i ? '' : 'on'}">${esc(s.name)}</button>`).join('')}</div>` : ''}${f.hint !== false && (states || f.type === 'flow' || f.type === 'memory') ? '<span class="fx-hint">滑過程式碼或虛線字，圖上會亮</span>' : ''}</div><div class="body"></div>${f.type === 'memory' ? '<p class="stnote"></p>' : ''}${f.caption ? `<figcaption>${f.caption}</figcaption>` : ''}`;
+  box.innerHTML = `<div class="ft">${f.title ? `<span class="t">${esc(f.title)}</span>` : ''}${['flow', 'memory', 'queue'].includes(f.type) ? '<span class="fx-swipe">可左右滑動</span>' : ''}${states ? `<div class="tabs">${states.map((s, i) => `<button type="button" data-st="${esc(s.name)}" class="${i ? '' : 'on'}">${esc(s.name)}</button>`).join('')}</div>` : ''}${f.hint !== false && (states || f.type === 'flow' || f.type === 'memory') ? '<span class="fx-hint">滑過程式碼或虛線字，圖上會亮</span>' : ''}</div><div class="body"></div>${f.type === 'memory' ? '<p class="stnote"></p>' : ''}${f.caption ? `<figcaption>${f.caption}</figcaption>` : ''}`;
   const host = $('.body', box);
   const rec = FIGS[f.id] = { f, host, box, sel: states ? states[0].name : null };
   rec.show = name => {

@@ -204,13 +204,438 @@ svg g.go{cursor:pointer}
   .hero h1{font-size:26px} .ix-hero h1{font-size:28px}
   .pn{grid-template-columns:1fr}
 }
-@media (max-width:640px){ .tbl th{min-width:4.5em} figure.fig .body{overflow-x:auto} figure.fig svg{width:auto;min-width:680px} }
+figure.fig .fx-swipe{display:none;font-size:13px;color:var(--mute)}
+@media (max-width:640px){ figure.fig .fx-swipe{display:inline} figure.fig{padding-left:7px;padding-right:7px;margin-left:-12px;margin-right:-12px} .tbl th{min-width:4.5em} figure.fig .body{overflow-x:auto} figure.fig svg{width:auto;min-width:680px} }
 @media print{ .top,nav.toc{display:none} .wrap{display:block} body{background:#fff} }
 @media (prefers-reduced-motion: reduce){
   html{scroll-behavior:auto}
   svg [data-ref]{transition:none}
 }
 /* anim / tree / timeline：播放器樣式只在用到的頁面內嵌，外觀沿用本頁的 token */
+/* anim-figure player styles. Host vars (--panel --ink --mute --line --accent --active --chg) win when defined. */
+:root {
+  --af-bg: #f6f7f9;
+  --af-panel: #ffffff;
+  --af-ink: #1c2330;
+  --af-mute: #545e6e;
+  --af-line: #dfe3ea;
+  --af-accent: #174699;
+  --af-accent-stroke: #2f6fdd;
+  --af-active: #fff3bf;
+  --af-chg: #8f6000;
+  --af-plain-fill: #f8f9fb;
+  --af-plain-stroke: #9aa4b4;
+  --af-accent-fill: #edf3fe;
+  --af-ok-fill: #ebf7ef;
+  --af-ok-stroke: #257a44;
+  --af-ok-ink: #196134;
+  --af-warn-fill: #fff7df;
+  --af-warn-stroke: #a06a00;
+  --af-warn-ink: #7a5200;
+  --af-red-fill: #c23030;
+  --af-red-stroke: #8e1f1f;
+  --af-red-ink: #ffffff;
+  --af-red-text: #a32626;
+  --af-blk-fill: #2b3340;
+  --af-blk-stroke: #1c2330;
+  --af-blk-ink: #ffffff;
+  --af-mute-fill: #f1f3f6;
+  --af-mute-stroke: #7a8494;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --af-bg: #12151b;
+    --af-panel: #1b2029;
+    --af-ink: #e4e8ef;
+    --af-mute: #9aa7ba;
+    --af-line: #2c3441;
+    --af-accent: #a8c9ff;
+    --af-accent-stroke: #6ea3ff;
+    --af-active: #3d3510;
+    --af-chg: #e8b931;
+    --af-plain-fill: #232a35;
+    --af-plain-stroke: #586477;
+    --af-accent-fill: #1b2b4a;
+    --af-ok-fill: #173124;
+    --af-ok-stroke: #4ac97a;
+    --af-ok-ink: #8de0ad;
+    --af-warn-fill: #382c10;
+    --af-warn-stroke: #e0ac22;
+    --af-warn-ink: #f7d26a;
+    --af-red-fill: #b82d2d;
+    --af-red-stroke: #e57070;
+    --af-red-ink: #ffffff;
+    --af-red-text: #ff9d9d;
+    --af-blk-fill: #090c10;
+    --af-blk-stroke: #6e7b91;
+    --af-blk-ink: #f2f5fa;
+    --af-mute-fill: #1e242e;
+    --af-mute-stroke: #6c788b;
+  }
+}
+
+:root[data-theme="dark"] {
+  --af-bg: #12151b;
+  --af-panel: #1b2029;
+  --af-ink: #e4e8ef;
+  --af-mute: #9aa7ba;
+  --af-line: #2c3441;
+  --af-accent: #a8c9ff;
+  --af-accent-stroke: #6ea3ff;
+  --af-active: #3d3510;
+  --af-chg: #e8b931;
+  --af-plain-fill: #232a35;
+  --af-plain-stroke: #586477;
+  --af-accent-fill: #1b2b4a;
+  --af-ok-fill: #173124;
+  --af-ok-stroke: #4ac97a;
+  --af-ok-ink: #8de0ad;
+  --af-warn-fill: #382c10;
+  --af-warn-stroke: #e0ac22;
+  --af-warn-ink: #f7d26a;
+  --af-red-fill: #b82d2d;
+  --af-red-stroke: #e57070;
+  --af-red-ink: #ffffff;
+  --af-red-text: #ff9d9d;
+  --af-blk-fill: #090c10;
+  --af-blk-stroke: #6e7b91;
+  --af-blk-ink: #f2f5fa;
+  --af-mute-fill: #1e242e;
+  --af-mute-stroke: #6c788b;
+}
+
+.af-fig {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 16px;
+  background: var(--panel, var(--af-panel));
+  color: var(--ink, var(--af-ink));
+  border: 1px solid var(--line, var(--af-line));
+  border-radius: 10px;
+  font: 16px/1.6 system-ui, "PingFang TC", "Noto Sans TC", sans-serif;
+  overflow-x: hidden;
+}
+
+.af-fig:focus-visible {
+  outline: 2px solid var(--accent, var(--af-accent-stroke));
+  outline-offset: 2px;
+}
+
+.af-title {
+  margin: 0 0 10px;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.af-stage {
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.af-svg {
+  display: block;
+  margin: 0 auto;
+  width: 100%;
+  height: auto;
+  font-family: system-ui, "PingFang TC", "Noto Sans TC", sans-serif;
+}
+
+.af-legend {
+  margin: 8px 0 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--mute, var(--af-mute));
+}
+
+.af-code-wrap {
+  margin: 10px 0 0;
+  border: 1px solid var(--line, var(--af-line));
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.af-cite {
+  padding: 3px 10px;
+  font: 12px/1.4 ui-monospace, Menlo, Consolas, monospace;
+  color: var(--mute, var(--af-mute));
+  border-bottom: 1px solid var(--line, var(--af-line));
+  background: var(--af-plain-fill);
+}
+
+.af-code {
+  margin: 0;
+  padding: 4px 0;
+  font: 13px/1.65 ui-monospace, Menlo, Consolas, monospace;
+  overflow-x: auto;
+  max-width: 100%;
+}
+
+.af-line {
+  display: block;
+  width: max-content;
+  min-width: 100%;
+  box-sizing: border-box;
+  padding: 0 10px;
+  border-left: 3px solid transparent;
+  white-space: pre;
+}
+
+.af-line.af-on {
+  background: var(--active, var(--af-active));
+  border-left-color: var(--chg, var(--af-chg));
+  font-weight: 600;
+}
+
+.af-cap {
+  display: grid;
+  margin: 10px 0 8px;
+  line-height: 1.65;
+}
+
+.af-cap > span {
+  grid-area: 1 / 1;
+}
+
+.af-cap-sizer {
+  visibility: hidden;
+}
+
+.af-cap-live {
+  visibility: visible;
+}
+
+.af-ctrl {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.af-btn {
+  font: inherit;
+  font-size: 14px;
+  color: var(--ink, var(--af-ink));
+  background: transparent;
+  border: 1px solid var(--line, var(--af-line));
+  border-radius: 6px;
+  padding: 4px 14px;
+  cursor: pointer;
+}
+
+.af-btn:hover:not(:disabled) {
+  border-color: var(--mute, var(--af-mute));
+}
+
+.af-btn:focus-visible {
+  outline: 2px solid var(--accent, var(--af-accent-stroke));
+  outline-offset: 2px;
+}
+
+.af-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.af-count {
+  margin-left: 4px;
+  font-size: 14px;
+  color: var(--mute, var(--af-mute));
+  font-variant-numeric: tabular-nums;
+}
+
+/* SVG shapes and tones */
+.af-arr {
+  fill: var(--mute, var(--af-mute));
+}
+
+.af-arr-hot {
+  fill: var(--chg, var(--af-chg));
+}
+
+.af-edge line {
+  stroke: var(--mute, var(--af-mute));
+  stroke-width: 2;
+}
+
+.af-edge.af-dashed line {
+  stroke-dasharray: 6 4;
+}
+
+.af-edge.af-hot line {
+  stroke: var(--chg, var(--af-chg));
+  stroke-width: 4;
+}
+
+.af-edge-label {
+  font-size: 13px;
+  font-weight: 600;
+  fill: var(--ink, var(--af-ink));
+  paint-order: stroke fill;
+  stroke: var(--panel, var(--af-panel));
+  stroke-width: 5px;
+  stroke-linejoin: round;
+}
+
+.af-edge-label.af-hot {
+  font-weight: 700;
+}
+
+.af-body {
+  stroke-width: 2;
+}
+
+.af-label {
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.af-sub {
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.af-bar-label {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.af-free-text {
+  font-weight: 600;
+  fill: var(--ink, var(--af-ink));
+}
+.af-tone-accent .af-free-text { fill: var(--af-accent); }
+.af-tone-ok .af-free-text { fill: var(--af-ok-ink); }
+.af-tone-warn .af-free-text { fill: var(--af-warn-ink); }
+.af-tone-red .af-free-text { fill: var(--af-red-text); }
+.af-tone-mute .af-free-text { fill: var(--mute, var(--af-mute)); }
+
+.af-hot-ring {
+  fill: none;
+  stroke: var(--chg, var(--af-chg));
+  stroke-width: 2;
+  stroke-dasharray: 4 3;
+}
+
+.af-text-hot {
+  fill: var(--active, var(--af-active));
+  stroke: var(--chg, var(--af-chg));
+  stroke-width: 2;
+}
+
+.af-item.af-hot .af-body {
+  stroke: var(--chg, var(--af-chg));
+  stroke-width: 3.5;
+}
+
+.af-shape-vline .af-body {
+  stroke: var(--mute, var(--af-mute));
+  stroke-width: 2;
+  stroke-dasharray: 5 4;
+}
+
+.af-shape-vline.af-hot .af-body {
+  stroke: var(--chg, var(--af-chg));
+  stroke-width: 4;
+  stroke-dasharray: none;
+}
+
+/* Tones */
+.af-tone-plain .af-body {
+  fill: var(--af-plain-fill);
+  stroke: var(--af-plain-stroke);
+}
+.af-tone-plain .af-label,
+.af-tone-plain .af-sub,
+.af-tone-plain .af-bar-label {
+  fill: var(--ink, var(--af-ink));
+}
+
+.af-tone-accent .af-body {
+  fill: var(--af-accent-fill);
+  stroke: var(--af-accent-stroke);
+}
+.af-tone-accent .af-label,
+.af-tone-accent .af-sub,
+.af-tone-accent .af-bar-label {
+  fill: var(--af-accent);
+}
+
+.af-tone-ok .af-body {
+  fill: var(--af-ok-fill);
+  stroke: var(--af-ok-stroke);
+}
+.af-tone-ok .af-label,
+.af-tone-ok .af-sub,
+.af-tone-ok .af-bar-label {
+  fill: var(--af-ok-ink);
+}
+
+.af-tone-warn .af-body {
+  fill: var(--af-warn-fill);
+  stroke: var(--af-warn-stroke);
+}
+.af-tone-warn .af-label,
+.af-tone-warn .af-sub,
+.af-tone-warn .af-bar-label {
+  fill: var(--af-warn-ink);
+}
+
+.af-tone-red .af-body {
+  fill: var(--af-red-fill);
+  stroke: var(--af-red-stroke);
+}
+.af-tone-red .af-label,
+.af-tone-red .af-sub,
+.af-tone-red .af-bar-label {
+  fill: var(--af-red-ink);
+}
+
+.af-tone-black .af-body {
+  fill: var(--af-blk-fill);
+  stroke: var(--af-blk-stroke);
+}
+.af-tone-black .af-label,
+.af-tone-black .af-sub,
+.af-tone-black .af-bar-label {
+  fill: var(--af-blk-ink);
+}
+
+.af-tone-mute .af-body {
+  fill: var(--af-mute-fill);
+  stroke: var(--af-mute-stroke);
+  stroke-dasharray: 5 4;
+}
+.af-tone-mute .af-label,
+.af-tone-mute .af-sub,
+.af-tone-mute .af-bar-label {
+  fill: var(--mute, var(--af-mute));
+}
+
+/* 手機：長程式碼行自動換行，重點不會被切掉 */
+@media (max-width: 520px) {
+  .af-code {
+    font-size: 12px;
+  }
+  .af-line {
+    width: auto;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    padding-left: 26px;
+    text-indent: -16px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .af-fig, .af-fig * {
+    transition: none !important;
+    animation: none !important;
+  }
+}
 
 figure.fig .af-fig{max-width:none;overflow:visible;padding:0;border:0;background:none;--mute:var(--ink2);--chg:var(--need-ink)}
 figure.fig .af-svg{width:100%;overflow:visible}
@@ -223,9 +648,731 @@ figure.fig .af-next{border-color:var(--accent);color:var(--accent)}
 <body>
 <div class="top"><a id="home" href="index.html">⌂</a><span id="crumb"></span><span class="sp"></span><button id="theme" type="button" title="切換深淺色">◐</button></div>
 <div class="wrap" id="wrap"></div>
-<script></script>
+<script>/* 從 ~/.claude/skills/anim-figure 複製後修改；本專案以這份為準。
+   差異：mount(host, spec, {ref, onDraw}) 讓圖上的元素能跟正文互相點亮；沒有 steps 的 spec 畫成靜態圖，不顯示按鈕；
+   最後一步的播放鈕寫「重播」。
+   anim-figure player: classic script defining global AnimFigure = { mount }.
+   Also loadable in Node via require() for { stateAt, frameAt }. */
+(function (root) {
+  'use strict';
+
+  var SVG_NS = 'http://www.w3.org/2000/svg';
+  var TRANSITION_MS = 700;
+  // The line stops at the arrowhead's base, so a thick line never covers the tip.
+  var HEAD = 11, HEAD_HOT = 17, TIP_GAP = 2;
+  var figSeq = 0;
+
+  var SHAPE_DEFAULTS = {
+    circle: { r: 26, tone: 'plain' },
+    box: { w: 120, h: 44, tone: 'plain' },
+    tri: { w: 64, h: 54, tone: 'plain' },
+    bar: { w: 1, h: 24, tone: 'plain' },
+    vline: { h: 40, tone: 'plain' },
+    text: { size: 16, anchor: 'middle', tone: 'plain' },
+  };
+
+  function isWide(cp) {
+    return (
+      (cp >= 0x1100 && cp <= 0x115f) ||
+      (cp >= 0x2e80 && cp <= 0x303e) ||
+      (cp >= 0x3040 && cp <= 0xa4cf) ||
+      (cp >= 0xac00 && cp <= 0xd7a3) ||
+      (cp >= 0xf900 && cp <= 0xfaff) ||
+      (cp >= 0xfe10 && cp <= 0xfe6f) ||
+      (cp >= 0xff00 && cp <= 0xff60) ||
+      (cp >= 0xffe0 && cp <= 0xffe6) ||
+      (cp >= 0x20000 && cp <= 0x2fffd) ||
+      (cp >= 0x30000 && cp <= 0x3fffd)
+    );
+  }
+
+  function estTextWidth(text, size) {
+    var w = 0;
+    var s = String(text || '');
+    for (var i = 0; i < s.length; ) {
+      var cp = s.codePointAt(i);
+      w += isWide(cp) ? size : size * 0.58;
+      i += cp > 0xffff ? 2 : 1;
+    }
+    return w;
+  }
+
+  function clamp(v, lo, hi) {
+    return v < lo ? lo : v > hi ? hi : v;
+  }
+
+  function mix(a, b, k) {
+    return a + (b - a) * k;
+  }
+
+  function holdMs(say) {
+    return Math.max(1800, 90 * String(say || '').length);
+  }
+
+  function itemBox(it) {
+    var x = it.x, y = it.y;
+    if (it.shape === 'circle') {
+      var r = it.r;
+      return { x1: x - r, y1: y - r, x2: x + r, y2: y + r, cx: x, cy: y };
+    }
+    if (it.shape === 'box' || it.shape === 'tri') {
+      var hw = it.w / 2, hh = it.h / 2;
+      return { x1: x - hw, y1: y - hh, x2: x + hw, y2: y + hh, cx: x, cy: y };
+    }
+    if (it.shape === 'bar') {
+      var bh = it.h / 2;
+      return { x1: x, y1: y - bh, x2: x + it.w, y2: y + bh, cx: x + it.w / 2, cy: y };
+    }
+    if (it.shape === 'vline') {
+      var vh = it.h / 2;
+      return { x1: x, y1: y - vh, x2: x, y2: y + vh, cx: x, cy: y };
+    }
+    // text
+    var sz = it.size || 16;
+    var tw = estTextWidth(it.label, sz);
+    var anchor = it.anchor || 'middle';
+    var x1 = anchor === 'start' ? x : anchor === 'end' ? x - tw : x - tw / 2;
+    return {
+      x1: x1,
+      y1: y - sz * 0.5,
+      x2: x1 + tw,
+      y2: y + sz * 0.5,
+      cx: x1 + tw / 2,
+      cy: y,
+    };
+  }
+
+  // Ray from (cx, cy) along unit vector (dx, dy) against triangle edges.
+  function triBorder(it, dx, dy) {
+    var cx = it.x, cy = it.y, hw = it.w / 2, hh = it.h / 2;
+    var pts = [
+      [cx, cy - hh],
+      [cx + hw, cy + hh],
+      [cx - hw, cy + hh],
+    ];
+    var best = Infinity;
+    for (var i = 0; i < 3; i++) {
+      var p1 = pts[i], p2 = pts[(i + 1) % 3];
+      var sx = p2[0] - p1[0], sy = p2[1] - p1[1];
+      var denom = dx * sy - dy * sx;
+      if (Math.abs(denom) < 1e-9) continue;
+      var qx = p1[0] - cx, qy = p1[1] - cy;
+      var t = (qx * sy - qy * sx) / denom;
+      var u = (qx * dy - qy * dx) / denom;
+      if (t > 0 && u >= -1e-6 && u <= 1 + 1e-6 && t < best) best = t;
+    }
+    return isFinite(best) ? [cx + dx * best, cy + dy * best] : [cx, cy];
+  }
+
+  function boxBorder(b, dx, dy, pad) {
+    var hw = Math.max(0, (b.x2 - b.x1) / 2) + (pad || 0);
+    var hh = Math.max(0, (b.y2 - b.y1) / 2) + (pad || 0);
+    var tx = Math.abs(dx) > 1e-9 ? hw / Math.abs(dx) : Infinity;
+    var ty = Math.abs(dy) > 1e-9 ? hh / Math.abs(dy) : Infinity;
+    var t = Math.min(tx, ty);
+    if (!isFinite(t)) return [b.cx, b.cy];
+    return [b.cx + dx * t, b.cy + dy * t];
+  }
+
+  function borderPoint(it, dx, dy) {
+    if (it.shape === 'circle') {
+      return [it.x + dx * it.r, it.y + dy * it.r];
+    }
+    if (it.shape === 'tri') {
+      return triBorder(it, dx, dy);
+    }
+    var pad = it.shape === 'text' ? 2 : 0;
+    return boxBorder(itemBox(it), dx, dy, pad);
+  }
+
+  function stateAt(spec, stepIndex) {
+    var steps = spec.steps || [];
+    var idx = clamp(Math.floor(stepIndex), 0, Math.max(0, steps.length - 1));
+    var items = {};
+    var id;
+    for (id in spec.items) {
+      if (!Object.prototype.hasOwnProperty.call(spec.items, id)) continue;
+      var raw = spec.items[id];
+      var def = SHAPE_DEFAULTS[raw.shape] || {};
+      var it = {};
+      var k;
+      for (k in def) it[k] = def[k];
+      for (k in raw) {
+        if (Object.prototype.hasOwnProperty.call(raw, k)) it[k] = raw[k];
+      }
+      items[id] = it;
+    }
+
+    var hidden = Object.create(null);
+    if (Array.isArray(spec.hidden)) {
+      for (var h = 0; h < spec.hidden.length; h++) hidden[spec.hidden[h]] = true;
+    }
+
+    for (var s = 0; s <= idx; s++) {
+      var st = steps[s] || {};
+      if (st.set) {
+        for (id in st.set) {
+          if (!Object.prototype.hasOwnProperty.call(st.set, id) || !items[id]) continue;
+          var patch = st.set[id];
+          for (var p in patch) {
+            if (Object.prototype.hasOwnProperty.call(patch, p)) items[id][p] = patch[p];
+          }
+        }
+      }
+      if (Array.isArray(st.show)) {
+        for (var si = 0; si < st.show.length; si++) delete hidden[st.show[si]];
+      }
+      if (Array.isArray(st.hide)) {
+        for (var hi = 0; hi < st.hide.length; hi++) hidden[st.hide[hi]] = true;
+      }
+    }
+
+    for (id in items) items[id].visible = !hidden[id];
+
+    var edges = {};
+    if (spec.edges) {
+      for (id in spec.edges) {
+        if (!Object.prototype.hasOwnProperty.call(spec.edges, id)) continue;
+        var e = spec.edges[id];
+        var fromIt = items[e.from];
+        var toIt = items[e.to];
+        edges[id] = {
+          from: e.from,
+          to: e.to,
+          label: e.label,
+          dashed: !!e.dashed,
+          visible: !hidden[id] && !!(fromIt && fromIt.visible) && !!(toIt && toIt.visible),
+        };
+      }
+    }
+
+    var curStep = steps[idx] || {};
+    var hot = Array.isArray(curStep.hot) ? curStep.hot.slice() : [];
+    return {
+      step: idx,
+      say: curStep.say || '',
+      line: typeof curStep.line === 'number' ? curStep.line : null,
+      hot: hot,
+      items: items,
+      edges: edges,
+    };
+  }
+
+  var NUM_FIELDS = { x: 1, y: 1, w: 1, h: 1, r: 1, size: 1 };
+
+  function frameAt(spec, t) {
+    var steps = spec.steps || [];
+    var last = Math.max(0, steps.length - 1);
+    var ct = clamp(t, 0, last);
+    var i = Math.floor(ct);
+    var j = Math.min(i + 1, last);
+    var q = ct - i;
+    var k = q * q * (3 - 2 * q); // smoothstep
+
+    var a = stateAt(spec, i);
+    var b = stateAt(spec, j);
+    var cur = k < 0.5 ? a : b;
+    var hotSet = Object.create(null);
+    for (var hi = 0; hi < cur.hot.length; hi++) hotSet[cur.hot[hi]] = true;
+
+    var items = {};
+    var id;
+    for (id in a.items) {
+      var ai = a.items[id], bi = b.items[id], ci = k < 0.5 ? ai : bi;
+      var out = {};
+      var key;
+      for (key in ci) {
+        if (key === 'visible') continue;
+        if (NUM_FIELDS[key] && typeof ai[key] === 'number' && typeof bi[key] === 'number') {
+          out[key] = mix(ai[key], bi[key], k);
+        } else {
+          out[key] = ci[key];
+        }
+      }
+      out.opacity = mix(ai.visible ? 1 : 0, bi.visible ? 1 : 0, k);
+      out.visible = out.opacity > 0;
+      out.hot = !!hotSet[id];
+      items[id] = out;
+    }
+
+    var edges = {};
+    for (id in a.edges) {
+      var ae = a.edges[id], be = b.edges[id];
+      var op = mix(ae.visible ? 1 : 0, be.visible ? 1 : 0, k);
+      edges[id] = {
+        from: ae.from,
+        to: ae.to,
+        label: ae.label,
+        dashed: ae.dashed,
+        opacity: op,
+        visible: op > 0,
+        hot: !!hotSet[id],
+      };
+    }
+
+    return {
+      t: ct,
+      k: k,
+      step: cur.step,
+      say: cur.say,
+      line: cur.line,
+      hot: cur.hot,
+      items: items,
+      edges: edges,
+    };
+  }
+
+  function svgEl(tag, attrs, text) {
+    var node = document.createElementNS(SVG_NS, tag);
+    if (attrs) {
+      for (var k in attrs) {
+        if (attrs[k] !== undefined && attrs[k] !== null) {
+          node.setAttribute(k, String(attrs[k]));
+        }
+      }
+    }
+    if (text !== undefined && text !== null) node.textContent = String(text);
+    return node;
+  }
+
+  function htmlEl(tag, cls, text) {
+    var node = document.createElement(tag);
+    if (cls) node.className = cls;
+    if (text !== undefined && text !== null) node.textContent = String(text);
+    return node;
+  }
+
+  // 箭頭兩端與標籤中心。標籤離線的距離看方向：水平線留半個字高，垂直線留半個字寬。
+  function edgeGeom(edge, items) {
+    if (!edge.visible) return null;
+    var fIt = items[edge.from], tIt = items[edge.to];
+    if (!fIt || !tIt) return null;
+    var fb = itemBox(fIt), tb = itemBox(tIt);
+    var vx = tb.cx - fb.cx, vy = tb.cy - fb.cy;
+    var dist = Math.hypot(vx, vy);
+    if (dist < 1e-3) return null;
+    var dx = vx / dist, dy = vy / dist;
+    var p1 = borderPoint(fIt, dx, dy);
+    var p2 = borderPoint(tIt, -dx, -dy);
+    var back = (edge.hot ? HEAD_HOT : HEAD) + TIP_GAP;
+    var ex = p2[0] - dx * back;
+    var ey = p2[1] - dy * back;
+    if ((ex - p1[0]) * dx + (ey - p1[1]) * dy < 2) {
+      ex = p2[0];
+      ey = p2[1];
+    }
+    var nx = -dy, ny = dx;
+    if (ny > 0.1 || (Math.abs(ny) <= 0.1 && nx < 0)) {
+      nx = -nx;
+      ny = -ny;
+    }
+    var off = Math.abs(ny) * 12 + Math.abs(nx) * (estTextWidth(edge.label, 13) / 2 + 6);
+    return { p1: p1, ex: ex, ey: ey, lx: (p1[0] + ex) / 2 + nx * off, ly: (p1[1] + ey) / 2 + ny * off };
+  }
+
+  function renderEdge(edge, items, uid) {
+    var m = edgeGeom(edge, items);
+    if (!m) return null;
+    var p1 = m.p1, ex = m.ex, ey = m.ey;
+    var g = svgEl('g', {
+      class: 'af-edge' + (edge.hot ? ' af-hot' : '') + (edge.dashed ? ' af-dashed' : ''),
+      opacity: edge.opacity < 1 ? edge.opacity.toFixed(3) : undefined,
+    });
+    var markerId = uid + (edge.hot ? '-arr-hot' : '-arr');
+    g.appendChild(svgEl('line', {
+      x1: p1[0].toFixed(2),
+      y1: p1[1].toFixed(2),
+      x2: ex.toFixed(2),
+      y2: ey.toFixed(2),
+      'marker-end': 'url(#' + markerId + ')',
+    }));
+    if (edge.label) {
+      g.appendChild(svgEl('text', {
+        class: 'af-edge-label' + (edge.hot ? ' af-hot' : ''),
+        x: m.lx.toFixed(2),
+        y: m.ly.toFixed(2),
+        'text-anchor': 'middle',
+        'dominant-baseline': 'central',
+      }, edge.label));
+    }
+    return g;
+  }
+
+  function triPoints(x, y, hw, hh) {
+    return (
+      x.toFixed(2) + ',' + (y - hh).toFixed(2) + ' ' +
+      (x + hw).toFixed(2) + ',' + (y + hh).toFixed(2) + ' ' +
+      (x - hw).toFixed(2) + ',' + (y + hh).toFixed(2)
+    );
+  }
+
+  function renderItem(it) {
+    if (!it.visible) return null;
+    var tone = it.tone || 'plain';
+    var cls = 'af-item af-shape-' + it.shape + ' af-tone-' + tone + (it.hot ? ' af-hot' : '');
+    var g = svgEl('g', {
+      class: cls,
+      opacity: it.opacity < 1 ? it.opacity.toFixed(3) : undefined,
+    });
+    var x = it.x, y = it.y;
+
+    if (it.shape === 'circle') {
+      var r = it.r;
+      if (it.hot) {
+        g.appendChild(svgEl('circle', { class: 'af-hot-ring', cx: x, cy: y, r: r + 5 }));
+      }
+      g.appendChild(svgEl('circle', { class: 'af-body', cx: x, cy: y, r: r }));
+      if (it.label) {
+        g.appendChild(svgEl('text', {
+          class: 'af-label', x: x, y: it.sub ? y - 7 : y,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.label));
+      }
+      if (it.sub) {
+        g.appendChild(svgEl('text', {
+          class: 'af-sub', x: x, y: y + 10,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.sub));
+      }
+    } else if (it.shape === 'box') {
+      var hw = it.w / 2, hh = it.h / 2;
+      if (it.hot) {
+        g.appendChild(svgEl('rect', {
+          class: 'af-hot-ring', x: x - hw - 4.5, y: y - hh - 4.5,
+          width: it.w + 9, height: it.h + 9, rx: 10,
+        }));
+      }
+      g.appendChild(svgEl('rect', {
+        class: 'af-body', x: x - hw, y: y - hh, width: it.w, height: it.h, rx: 7,
+      }));
+      if (it.label) {
+        g.appendChild(svgEl('text', {
+          class: 'af-label', x: x, y: it.sub ? y - 9 : y,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.label));
+      }
+      if (it.sub) {
+        g.appendChild(svgEl('text', {
+          class: 'af-sub', x: x, y: y + 11,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.sub));
+      }
+    } else if (it.shape === 'tri') {
+      var thw = it.w / 2, thh = it.h / 2;
+      if (it.hot) {
+        g.appendChild(svgEl('polygon', {
+          class: 'af-hot-ring',
+          points: triPoints(x, y, thw + 6, thh + 6),
+        }));
+      }
+      g.appendChild(svgEl('polygon', {
+        class: 'af-body', points: triPoints(x, y, thw, thh),
+      }));
+      if (it.label) {
+        g.appendChild(svgEl('text', {
+          class: 'af-label', x: x, y: y + it.h * 0.16,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.label));
+      }
+    } else if (it.shape === 'bar') {
+      var bh = it.h / 2;
+      if (it.hot) {
+        g.appendChild(svgEl('rect', {
+          class: 'af-hot-ring', x: x - 3.5, y: y - bh - 3.5,
+          width: it.w + 7, height: it.h + 7, rx: 7,
+        }));
+      }
+      g.appendChild(svgEl('rect', {
+        class: 'af-body', x: x, y: y - bh, width: it.w, height: it.h, rx: 4,
+      }));
+      if (it.label) {
+        g.appendChild(svgEl('text', {
+          class: 'af-bar-label', x: x + it.w / 2, y: y,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.label));
+      }
+    } else if (it.shape === 'vline') {
+      var vh = it.h / 2;
+      g.appendChild(svgEl('line', {
+        class: 'af-body', x1: x, y1: y - vh, x2: x, y2: y + vh,
+      }));
+      if (it.label) {
+        g.appendChild(svgEl('text', {
+          class: 'af-sub', x: x, y: y - vh - 10,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.label));
+      }
+    } else if (it.shape === 'text') {
+      var sz = it.size || 16;
+      if (it.hot) {
+        var b = itemBox(it);
+        g.appendChild(svgEl('rect', {
+          class: 'af-text-hot',
+          x: b.x1 - 6, y: b.y1 - 4,
+          width: (b.x2 - b.x1) + 12, height: (b.y2 - b.y1) + 8, rx: 5,
+        }));
+      }
+      g.appendChild(svgEl('text', {
+        class: 'af-free-text',
+        x: x, y: y,
+        'font-size': sz,
+        'text-anchor': it.anchor || 'middle',
+        'dominant-baseline': 'central',
+      }, it.label || ''));
+    }
+    return g;
+  }
+
+  function mount(host, spec, opt) {
+    opt = opt || {};
+    var isStatic = !spec.steps;
+    if (isStatic) spec = Object.assign({}, spec, { steps: [{ say: '', hot: spec.hot || [] }] });
+    var uid = 'af-' + (++figSeq);
+    var steps = spec.steps || [];
+    var last = Math.max(0, steps.length - 1);
+    var still = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    host.classList.add('af-fig');
+    if (!isStatic) host.setAttribute('tabindex', '0');
+    host.setAttribute('role', 'region');
+    host.setAttribute('aria-label', spec.title || spec.alt || '');
+    host.replaceChildren();
+
+    if (spec.title) {
+      host.appendChild(htmlEl('h2', 'af-title', spec.title));
+    }
+
+    var stage = htmlEl('div', 'af-stage');
+    var svg = svgEl('svg', {
+      class: 'af-svg',
+      viewBox: '-6 -6 ' + (spec.width + 12) + ' ' + (spec.height + 12),   // 留 6 給靠邊物件的強調外框
+      role: 'img',
+      'aria-label': spec.alt || '',
+    });
+    svg.style.minWidth = (spec.width * 0.8) + 'px';
+    svg.style.maxWidth = (spec.width * 1.4) + 'px';
+
+    var defs = svgEl('defs');
+    function makeMarker(id, cls, size) {
+      var m = svgEl('marker', {
+        id: id,
+        viewBox: '0 0 10 10',
+        refX: '0',
+        refY: '5',
+        markerWidth: size,
+        markerHeight: size,
+        markerUnits: 'userSpaceOnUse',
+        orient: 'auto',
+      });
+      m.appendChild(svgEl('path', { d: 'M0 1 L10 5 L0 9 Z', class: cls }));
+      return m;
+    }
+    defs.appendChild(makeMarker(uid + '-arr', 'af-arr', HEAD));
+    defs.appendChild(makeMarker(uid + '-arr-hot', 'af-arr-hot', HEAD_HOT));
+    svg.appendChild(defs);
+
+    var scene = svgEl('g', { class: 'af-scene' });
+    svg.appendChild(scene);
+    stage.appendChild(svg);
+    host.appendChild(stage);
+
+    if (spec.legend) {
+      host.appendChild(htmlEl('p', 'af-legend', spec.legend));
+    }
+
+    var lineEls = [];
+    if (spec.code && Array.isArray(spec.code.lines) && spec.code.lines.length) {
+      var codeWrap = htmlEl('div', 'af-code-wrap');
+      if (spec.code.cite) {
+        codeWrap.appendChild(htmlEl('div', 'af-cite', spec.code.cite));
+      }
+      var pre = htmlEl('pre', 'af-code');
+      for (var li = 0; li < spec.code.lines.length; li++) {
+        var ln = htmlEl('span', 'af-line', (spec.code.lines[li] || ' ').replace(/([^\t]*)\t/g, function (m, a) { return a + '        '.slice(a.length % 8); }));
+        lineEls.push(ln);
+        pre.appendChild(ln);
+      }
+      codeWrap.appendChild(pre);
+      host.appendChild(codeWrap);
+    }
+
+    // Reserve height for longest caption using stacked CSS grid cells.
+    var cap = htmlEl('div', 'af-cap');
+    for (var ci = 0; ci < steps.length; ci++) {
+      var sizer = htmlEl('span', 'af-cap-sizer', steps[ci].say || '');
+      sizer.setAttribute('aria-hidden', 'true');
+      cap.appendChild(sizer);
+    }
+    var capLive = htmlEl('span', 'af-cap-live', '');
+    capLive.setAttribute('aria-live', 'polite');
+    cap.appendChild(capLive);
+    if (!isStatic) host.appendChild(cap);
+
+    var ctrl = htmlEl('div', 'af-ctrl');
+    var prevBtn = htmlEl('button', 'af-btn af-prev', '上一步');
+    prevBtn.type = 'button';
+    var nextBtn = htmlEl('button', 'af-btn af-next', '下一步');
+    nextBtn.type = 'button';
+    var playBtn = htmlEl('button', 'af-btn af-play', '播放');
+    playBtn.type = 'button';
+    var countEl = htmlEl('span', 'af-count', '1 / ' + steps.length);
+    ctrl.appendChild(prevBtn);
+    ctrl.appendChild(nextBtn);
+    ctrl.appendChild(playBtn);
+    ctrl.appendChild(countEl);
+    if (!isStatic) host.appendChild(ctrl);
+
+    var at = 0;
+    var curT = 0;
+    var run = 0;
+    var rafId = 0;
+    var timer = 0;
+    var playing = false;
+
+    function draw(t) {
+      var fr = frameAt(spec, t);
+      curT = fr.t;
+      var nodes = [];
+      var id, node;
+      function addItem(k) {
+        var n = renderItem(fr.items[k]);
+        if (n) { if (opt.ref) n.setAttribute('data-ref', opt.ref + k); nodes.push(n); }
+      }
+      // 沒有 label 的 box 是外框：最先畫，箭頭才不會被它蓋住。其餘物件畫在箭頭上面，蓋住接點。
+      function isFrame(it) { return it.shape === 'box' && !it.label; }
+      for (id in fr.items) if (isFrame(fr.items[id])) addItem(id);
+      for (id in fr.edges) {
+        node = renderEdge(fr.edges[id], fr.items, uid);
+        if (node) { if (opt.ref) node.setAttribute('data-ref', opt.ref + id); nodes.push(node); }
+      }
+      for (id in fr.items) if (!isFrame(fr.items[id])) addItem(id);
+      scene.replaceChildren.apply(scene, nodes);
+
+      for (var m = 0; m < lineEls.length; m++) {
+        lineEls[m].classList.toggle('af-on', fr.line === m);
+      }
+      if (capLive.textContent !== fr.say) capLive.textContent = fr.say;
+      countEl.textContent = (fr.step + 1) + ' / ' + steps.length;
+      prevBtn.disabled = fr.step <= 0;
+      nextBtn.disabled = fr.step >= last;
+      if (!playing) playBtn.textContent = fr.step >= last ? '重播' : '播放';
+      if (opt.onDraw) opt.onDraw();
+    }
+
+    function cancelAnim() {
+      run++;
+      if (rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+    }
+
+    function stop() {
+      playing = false;
+      if (timer) {
+        clearTimeout(timer);
+        timer = 0;
+      }
+      playBtn.textContent = at >= last ? '重播' : '播放';
+    }
+
+    function go(to, onDone) {
+      var target = clamp(to, 0, last);
+      var from = curT;
+      cancelAnim();
+      var myRun = run;
+      at = target;
+      if (still || target < from || target === from) {
+        draw(target);
+        if (onDone) onDone();
+        return;
+      }
+      var t0 = performance.now();
+      function tick(now) {
+        if (myRun !== run) return;
+        var p = clamp((now - t0) / TRANSITION_MS, 0, 1);
+        draw(p < 1 ? mix(from, target, p) : target);
+        if (p < 1) {
+          rafId = requestAnimationFrame(tick);
+        } else {
+          rafId = 0;
+          if (onDone) onDone();
+        }
+      }
+      rafId = requestAnimationFrame(tick);
+    }
+
+    function scheduleNext() {
+      if (!playing) return;
+      if (at >= last) {
+        stop();
+        return;
+      }
+      timer = setTimeout(function () {
+        timer = 0;
+        if (!playing) return;
+        go(at + 1, scheduleNext);
+      }, holdMs(steps[at].say));
+    }
+
+    prevBtn.addEventListener('click', function () {
+      stop();
+      go(Math.max(0, at - 1));
+    });
+    nextBtn.addEventListener('click', function () {
+      stop();
+      go(Math.min(last, at + 1));
+    });
+    playBtn.addEventListener('click', function () {
+      if (playing) {
+        stop();
+        return;
+      }
+      playing = true;
+      playBtn.textContent = '暫停';
+      if (at >= last) {
+        go(0, scheduleNext);
+      } else {
+        go(at + 1, scheduleNext);
+      }
+    });
+    host.addEventListener('keydown', function (e) {
+      if (e.altKey || e.ctrlKey || e.metaKey) return;
+      if (!host.contains(document.activeElement)) return;
+      if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        stop();
+        go(Math.max(0, at - 1));
+      } else if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        stop();
+        go(Math.min(last, at + 1));
+      }
+    });
+
+    draw(0);
+
+    return {
+      seek: function (t) {
+        stop();
+        cancelAnim();
+        var ct = clamp(Number(t) || 0, 0, last);
+        at = Math.round(ct);
+        draw(ct);
+      },
+      steps: steps.length,
+    };
+  }
+
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = { stateAt: stateAt, frameAt: frameAt, estTextWidth: estTextWidth, itemBox: itemBox, edgeGeom: edgeGeom, mount: mount };
+  } else {
+    root.AnimFigure = { mount: mount };
+  }
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+</script>
 <script>
-const D = {"v":1,"kind":"chapter","nav":{"prev":{"title":"Ch20 XDP 與 AF_XDP","href":"../20-xdp/index.html"},"next":{"title":"Ch22 io_uring 與非同步 I/O","href":"../22-io-uring/index.html"},"viz":[{"title":"eBPF 的角色","href":"../../codeviz/21-ebpf/intro.html"},{"title":"一支 eBPF 程式從 bpf() 到可以執行","href":"../../codeviz/21-ebpf/overview.html"},{"title":"verifier 走一支「先檢查邊界再讀」的 XDP 程式","href":"../../codeviz/21-ebpf/verifier.html"}]},"lab":null,"series":{"title":"Ch21 eBPF","subtitle":"使用者的程式進到核心裡跑，核心憑什麼放心","count":6},"n":2,"title":"讀之前先證明讀得到","predict":{"q":"程式先寫 if (data + 14 > data_end) return; 再讀第 15 個 byte。verifier 怎麼知道這樣不行？","a":"比較指令讓 verifier 記下「從這個指標起 14 byte 一定在封包內」。讀 offset 14 需要 15 byte，超過記下的數字，就拒絕。"},"goal":"讓 verifier 在不執行程式的情況下，擋掉越界、空指標和沒歸還的資源。","done":"你能看懂 verifier log 的暫存器狀態，並說出 range 從哪裡來。","question":null,"recall":"上回說到，程式的指令和 program type 都交進核心了。\u003ccode>bpf_prog_load()\u003c/code> 在給出 fd 之前呼叫 \u003ccode>bpf_check()\u003c/code>。它就是 verifier。","next":"到目前為止每個值要嘛是指標，要嘛是「0～255 的某個數」。分支一多，路徑數會爆炸。下回看 verifier 怎麼用範圍和比較把它壓下來。","verify":"\u003cp>\u003ccode>apps/ch21-lab/run.sh verify\u003c/code>（節錄）：\u003c/p>\u003cpre>==&gt; verif.bpf.o ok_check: 載入成功\ninvalid access to packet, off=12 size=1, R1(id=0,off=12,r=0)\n==&gt; verif.bpf.o no_check: Permission denied\ninvalid access to packet, off=14 size=1, R2(id=0,off=14,r=14)\n==&gt; verif.bpf.o off_by_one: Permission denied\n==&gt; verif.bpf.o no_null: 載入成功\nR0 invalid mem access 'map_value_or_null'\n==&gt; verif.bpf.o no_null_var: Permission denied\u003c/pre>\u003cp>GDB：\u003ccode>check_packet_access: off=12 size=1 reg-&gt;range=14\u003c/code>。三個目標都看到了：越界、空指標、未歸還的引用。\u003c/p>","verifyFig":null,"sections":[{"title":"先確認控制流是一張走得完的圖","goal":"在模擬任何一條指令之前，確定每條指令都走得到，跳躍都落在程式裡。","problem":"後面要沿著跳躍一路模擬。跳到程式外面、跳到 16 byte 指令的後半段、或有永遠走不到的指令，分析器的前提就不成立。","lead":null,"blocks":[{"type":"p","html":"\u003ccode>bpf_check_cfg()\u003c/code> 用自己的堆疊做 DFS（核心堆疊很小，不能用遞迴）。走完之後逐條檢查："},{"type":"code","file":"kernel/bpf/cfg.c","abs":"/Volumes/LinuxSrc/linux/kernel/bpf/cfg.c","title":"bpf_check_cfg()（節錄）","start":675,"end":770,"lines":[{"n":735,"t":"    for (i = 0; i \u003c insn_cnt; i++) {","off":false},{"n":736,"t":"        struct bpf_insn *insn = &env->prog->insnsi[i];","off":false},{"n":737,"t":"","off":false},{"n":738,"t":"        if (insn_state[i] != EXPLORED) {","off":false,"k":"un","refs":[],"state":null},{"n":739,"t":"            verbose(env, \"unreachable insn %d\\n\", i);","off":false},{"gap":4},{"n":744,"t":"            ret = -EINVAL;","off":false},{"n":745,"t":"            goto err_free;","off":false},{"n":746,"t":"        }","off":false},{"n":747,"t":"        if (bpf_is_ldimm64(insn)) {","off":false},{"n":748,"t":"            if (insn_state[i + 1] != 0) {","off":false,"k":"mid","refs":[],"state":null},{"n":749,"t":"                verbose(env, \"jump into the middle of ldimm64 insn %d\\n\", i);","off":false},{"gap":5},{"n":755,"t":"                ret = -EINVAL;","off":false},{"n":756,"t":"                goto err_free;","off":false},{"n":757,"t":"            }","off":false},{"n":758,"t":"            i++; /* skip second half of ldimm64 */","off":false},{"n":759,"t":"        }","off":false},{"n":760,"t":"    }","off":false},{"n":761,"t":"    ret = 0; /* cfg looks good */","off":false}],"focus":{"un":738,"mid":748},"note":null},{"type":"p","html":"\u003ccode>ldimm64\u003c/code> 是唯一佔兩格的指令：載入 64 bit 常數，例如 map 的指標。跳到它第二格等於把半個常數當指令解。"},{"type":"p","html":"跳躍目標同時被標成「修剪點」。第 3 回的 pruning 只在這些點比較狀態。"},{"type":"fig","fig":{"type":"flow","id":"pipe","title":"bpf_check() 的主要階段","nodes":[{"id":"a","label":"解析 map fd、子程式、kfunc","sub":"check_and_resolve_insns","kind":"code","col":1,"row":1},{"id":"b","label":"控制流","sub":"bpf_check_cfg","kind":"code","col":1,"row":2},{"id":"c","label":"靜態分析","sub":"常數、活著的暫存器、迴圈、SCEV","kind":"code","col":1,"row":3},{"id":"d","label":"逐路徑模擬","sub":"do_check_main","kind":"code","col":2,"row":3},{"id":"e","label":"stack 深度","sub":"check_max_stack_depth","kind":"code","col":2,"row":2},{"id":"f","label":"改寫與 JIT","sub":"convert_ctx_accesses 等","kind":"code","col":2,"row":1}],"edges":[{"from":"a","to":"b","kind":"call"},{"from":"b","to":"c","kind":"call"},{"from":"c","to":"d","kind":"call"},{"from":"d","to":"e","kind":"call"},{"from":"e","to":"f","kind":"call"}],"caption":"本回和第 3、4 回在講「逐路徑模擬」。第 5 回講右上角。"}},{"type":"conclude","html":"控制流有問題的程式在模擬開始前就被擋掉。模擬器可以假設圖是完好的。","proof":"原始碼：不可達指令回 \u003ccode>-EINVAL\u003c/code> 並印 \u003ccode>unreachable insn N\u003c/code>。這個錯誤本章未實測：手寫一條 \u003ccode>goto\u003c/code> 跳過一條指令即可確認。","cite":[{"file":"kernel/bpf/cfg.c","abs":"/Volumes/LinuxSrc/linux/kernel/bpf/cfg.c","has":"verbose(env, \"unreachable insn %d\\n\", i);","line":739,"approx":null}]}]},{"title":"替每個暫存器記住它是什麼東西","goal":"不執行程式，也能知道每條指令讀寫的是哪一類記憶體。","problem":"一條 \u003ccode>r1 = *(u8 *)(r2 + 12)\u003c/code> 安不安全，完全取決於 \u003ccode>r2\u003c/code> 裡是什麼。指令本身沒有型別。","lead":null,"blocks":[{"type":"p","html":"verifier 幫 R0～R10 和每個 stack slot 各維護一個 \u003ccode>struct bpf_reg_state\u003c/code>。主要是型別，加上數值範圍。程式進入點只有兩個暫存器有值：R1 是 context 指標，R10 是 frame 指標。"},{"type":"p","html":"然後它像 CPU 一樣一條一條「執行」，但只更新這些描述："},{"type":"code","file":"kernel/bpf/verifier.c","abs":"/Volumes/LinuxSrc/linux/kernel/bpf/verifier.c","title":"do_check() 主迴圈（節錄）","start":20647,"end":20877,"lines":[{"n":20677,"t":"        insn = &insns[env->insn_idx];","off":false},{"n":20678,"t":"        insn_aux = &env->insn_aux_data[env->insn_idx];","off":false},{"n":20679,"t":"","off":false},{"n":20680,"t":"        account_processed_insn(env);","off":false,"k":"n","refs":[],"state":null},{"n":20681,"t":"","off":false},{"n":20682,"t":"        if (env->insn_processed > BPF_COMPLEXITY_LIMIT_INSNS) {","off":false,"k":"lim","refs":[],"state":null},{"n":20683,"t":"            verbose(env,","off":false},{"n":20684,"t":"                \"BPF program is too large. Processed %d insn\\n\",","off":false},{"n":20685,"t":"                env->insn_processed);","off":false},{"n":20686,"t":"            return -E2BIG;","off":false}],"focus":{"n":20680,"lim":20682},"note":null},{"type":"p","html":"注意上限算的是\u003cb>模擬過的指令次數\u003c/b>，不是程式長度。同一條指令在 10 條路徑上被模擬就算 10 次。"},{"type":"p","html":"下面是 \u003ccode>ok_check\u003c/code> 的 log（\u003ccode>log_level=2\u003c/code>）。原始 C 只有三行：檢查 14 byte，讀第 13 個 byte，回傳。"},{"type":"fig","fig":{"type":"table","id":"log","title":"ok_check 的暫存器描述怎麼變","cols":["指令","之後的狀態"],"rows":[{"cells":["\u003ccode>0: w0 = 1\u003c/code>","R0=1"]},{"id":"l1","cells":["\u003ccode>1: r2 = *(u32 *)(r1 +4)\u003c/code>","R1=ctx()　R2=pkt_end()"]},{"id":"l2","cells":["\u003ccode>2: r1 = *(u32 *)(r1 +0)\u003c/code>","R1=pkt(r=0)"]},{"cells":["\u003ccode>3: r3 = r1\u003c/code>","R3=pkt(r=0)"]},{"cells":["\u003ccode>4: r3 += 14\u003c/code>","R3=pkt(r=0,imm=14)"]},{"id":"l5","cells":["\u003ccode>5: if r3 &gt; r2 goto pc+4\u003c/code>","R3=pkt(\u003cb>r=14\u003c/b>,imm=14)"],"cls":"hot"},{"id":"l6","cells":["\u003ccode>6: r1 = *(u8 *)(r1 +12)\u003c/code>","R1=scalar(…umax=255)"]}],"caption":"pkt_end() 是「封包結尾」指標。imm=14 是固定偏移。r 是「保證讀得到的 byte 數」。第 1、2 行原本是 xdp_md 的 __u32 欄位，讀出來卻是指標型別，這是由 XDP 的 is_valid_access 宣告的。"}},{"type":"conclude","html":"\u003cb>型別跟著資料流走。\u003c/b>指標加常數還是指標；讀出來的封包 byte 是 0～255 的純量。","proof":"\u003ccode>ok_check\u003c/code> 通過，log 印 \u003ccode>processed 13 insns\u003c/code>。程式有 11 條指令，多出來的 2 次是兩個分支會合後再到 \u003ccode>exit\u003c/code>。"}]},{"title":"從一次比較推出可讀的長度","goal":"程式寫了邊界檢查之後，verifier 能記住哪幾個 byte 是安全的。","problem":"封包長度在載入時不知道。verifier 不能要求「長度夠」。它只能從程式自己做的比較裡學到東西。","lead":null,"blocks":[{"type":"p","html":"遇到條件跳躍時，verifier 先複製一份狀態，兩邊分別走。如果比較的一邊是封包指標、另一邊是 \u003ccode>pkt_end\u003c/code>，就進 \u003ccode>try_match_pkt_pointers()\u003c/code>。\u003ccode>if (data + 14 &gt; data_end)\u003c/code> 走這個分支："},{"type":"code","file":"kernel/bpf/verifier.c","abs":"/Volumes/LinuxSrc/linux/kernel/bpf/verifier.c","title":"try_match_pkt_pointers() 的 JGT 分支（節錄）","start":18735,"end":18838,"lines":[{"n":18749,"t":"    case BPF_JGT:","off":false},{"n":18750,"t":"        if ((dst_reg->type == PTR_TO_PACKET &&","off":false},{"n":18751,"t":"             src_reg->type == PTR_TO_PACKET_END) ||","off":false},{"n":18752,"t":"            (dst_reg->type == PTR_TO_PACKET_META &&","off":false},{"n":18753,"t":"             reg_is_init_pkt_pointer(src_reg, PTR_TO_PACKET))) {","off":false},{"n":18754,"t":"            /* pkt_data' > pkt_end, pkt_meta' > pkt_data */","off":false},{"n":18755,"t":"            find_good_pkt_pointers(this_branch, dst_reg,","off":false,"k":"f","refs":[],"state":null},{"n":18756,"t":"                           dst_reg->type, false);","off":false},{"n":18757,"t":"            mark_pkt_end(other_branch, insn->dst_reg, true);","off":false,"k":"m","refs":[],"state":null},{"n":18758,"t":"        } else if ((dst_reg->type == PTR_TO_PACKET_END &&","off":false},{"n":18759,"t":"                src_reg->type == PTR_TO_PACKET) ||","off":false},{"n":18760,"t":"               (reg_is_init_pkt_pointer(dst_reg, PTR_TO_PACKET) &&","off":false},{"n":18761,"t":"                src_reg->type == PTR_TO_PACKET_META)) {","off":false},{"n":18762,"t":"            /* pkt_end > pkt_data', pkt_data > pkt_meta' */","off":false},{"n":18763,"t":"            find_good_pkt_pointers(other_branch, src_reg,","off":false},{"n":18764,"t":"                           src_reg->type, true);","off":false},{"n":18765,"t":"            mark_pkt_end(this_branch, insn->src_reg, false);","off":false}],"focus":{"f":18755,"m":18757},"note":null,"walk":{"href":"../../codeviz/21-ebpf/verifier.html","label":"逐步看：verifier 逐條走 ok_check，再走拿掉檢查的版本"}},{"type":"p","html":"\u003ccode>JGT\u003c/code> 成立代表 \u003ccode>data+14 &gt; data_end\u003c/code>，跳到丟包那邊。所以「好消息」屬於\u003cb>沒跳\u003c/b>的那邊。跳走的那邊也記一件事：\u003ccode>mark_pkt_end()\u003c/code> 把\u003cb>被比較的那個指標\u003c/b>（這裡是 \u003ccode>r3\u003c/code>）的 \u003ccode>range\u003c/code> 設成 \u003ccode>BEYOND_PKT_END\u003c/code>，表示它超過封包結尾。之後再比同一個指標，verifier 能直接判定結果。同 id 的其他指標不受影響。接著看「沒跳」那邊怎麼記："},{"type":"code","file":"kernel/bpf/verifier.c","abs":"/Volumes/LinuxSrc/linux/kernel/bpf/verifier.c","title":"find_good_pkt_pointers()（節錄）","start":18110,"end":18185,"lines":[{"n":18119,"t":"    if (reg_umax(dst_reg) == 0 && range_right_open)","off":false},{"n":18120,"t":"        /* This doesn't give us any range */","off":false},{"n":18121,"t":"        return;","off":false},{"n":18122,"t":"","off":false},{"n":18123,"t":"    if (reg_umax(dst_reg) > MAX_PACKET_OFF)","off":false,"k":"o","refs":[],"state":null},{"n":18124,"t":"        /* Risk of overflow.  For instance, ptr + (1\u003c\u003c63) may be less","off":false},{"n":18125,"t":"         * than pkt_end, but that's because it's also less than pkt.","off":false},{"n":18126,"t":"         */","off":false},{"n":18127,"t":"        return;","off":false},{"n":18128,"t":"","off":false},{"n":18129,"t":"    new_range = reg_umax(dst_reg);","off":false,"k":"n","refs":[],"state":null},{"n":18130,"t":"    if (range_right_open)","off":false},{"n":18131,"t":"        new_range++;","off":false,"k":"p","refs":[],"state":null},{"n":18132,"t":"","off":false},{"gap":48},{"n":18181,"t":"        if (reg->type == type && reg->id == dst_reg->id)","off":false},{"n":18182,"t":"            /* keep the maximum range already checked */","off":false},{"n":18183,"t":"            reg->range = max(reg->range, new_range);","off":false,"k":"a","refs":[],"state":null}],"focus":{"o":18123,"n":18129,"p":18131,"a":18183},"note":null},{"type":"p","html":"重點有兩個。第一，\u003ccode>range\u003c/code> 不只寫給比較用的那個暫存器。略過的迴圈走過\u003cb>所有\u003c/b>暫存器和 stack slot，\u003ccode>id\u003c/code> 相同的封包指標全部拿到。上表第 5 步之後，\u003ccode>r1\u003c/code> 也有 \u003ccode>r=14\u003c/code>。第二，\u003ccode>MAX_PACKET_OFF\u003c/code> 那一行擋的是指標溢位：很大的偏移加上去可能繞回來，讓比較看起來成立。"},{"type":"aside","kind":"deep","html":"\u003cp>16 種寫法（4 種比較，指標在左或右，兩個分支）都在原始碼那段註解裡列出。\u003ccode>&gt;\u003c/code> 和 \u003ccode>&gt;=\u003c/code> 的差別就是 \u003ccode>range_right_open\u003c/code> 多加的 1。\u003c/p>\u003cp>所以邊界檢查要寫成指標和 \u003ccode>data_end\u003c/code> 的比較。把它改寫成 \u003ccode>len = data_end - data; if (len &lt; 14)\u003c/code> 的形式，走的是純量比較，不會更新任何指標的 \u003ccode>range\u003c/code>。這一點本章未實測：改 \u003ccode>ok_check\u003c/code> 重編即可確認。\u003c/p>","limit":null,"title":null},{"type":"conclude","html":"比較指令是程式給 verifier 的證明。\u003cb>證明只在比較成立的那一邊有效。\u003c/b>","proof":"GDB \u003ccode>verify/run.sh ch21-check-b3\u003c/code>：\u003ccode>find_good_pkt_pointers: umax=14 right_open=0\u003c/code>。"}]},{"title":"在讀取的那一刻核對長度","goal":"任何超出已證明範圍的存取都在載入時被拒絕。","problem":"有了 \u003ccode>range\u003c/code>，還要在每次記憶體存取用它。固定偏移、指令偏移、可變偏移都要算進去。","lead":null,"blocks":[{"type":"code","file":"kernel/bpf/verifier.c","abs":"/Volumes/LinuxSrc/linux/kernel/bpf/verifier.c","title":"check_packet_access()（前半）","start":5333,"end":5358,"lines":[{"n":5338,"t":"    if (reg->range \u003c 0) {","off":false},{"n":5339,"t":"        verbose(env, \"%s offset is outside of the packet\\n\", reg_arg_name(env, argno));","off":false},{"n":5340,"t":"        return -EINVAL;","off":false},{"n":5341,"t":"    }","off":false},{"n":5342,"t":"","off":false},{"n":5343,"t":"    err = check_mem_region_access(env, reg, argno, off, size, reg->range, zero_size_allowed);","off":false,"k":"n","refs":[],"state":null}],"focus":{"n":5343},"note":null},{"type":"p","html":"關鍵是把 \u003ccode>reg-&gt;range\u003c/code> 當成記憶體區域的大小。之後的檢查和 map value、stack 是同一個函式。最後落到一行判斷："},{"type":"code","file":"kernel/bpf/verifier.c","abs":"/Volumes/LinuxSrc/linux/kernel/bpf/verifier.c","title":"__check_mem_access() 的判斷式（節錄）","start":4785,"end":4820,"lines":[{"n":4791,"t":"    if (off >= 0 && size_ok && (u64)off + size \u003c= mem_size)","off":false,"k":"c","refs":[],"state":null},{"n":4792,"t":"        return 0;","off":false}],"focus":{"c":4791},"note":null},{"type":"p","html":"拿三個版本比一下。"},{"type":"fig","fig":{"type":"table","id":"three","title":"同一支程式的三種寫法","cols":["寫法","off + size 對 range","結果"],"rows":[{"cells":["有檢查，讀 \u003ccode>p[12]\u003c/code>","12 + 1 ≤ 14","通過"],"cls":"ok"},{"cells":["沒檢查，讀 \u003ccode>p[12]\u003c/code>","12 + 1 &gt; 0","\u003ccode>off=12 size=1, R1(…r=0)\u003c/code>"],"cls":"bad"},{"cells":["檢查 14，讀 \u003ccode>p[14]\u003c/code>","14 + 1 &gt; 14","\u003ccode>off=14 size=1, R2(…r=14)\u003c/code>"],"cls":"bad"}]}},{"type":"p","html":"錯誤 log 很直接。下面是 \u003ccode>off_by_one\u003c/code> 的前幾行："},{"type":"p","html":"\u003ccode>5: (71) r1 = *(u8 *)(r2 +0)\u003c/code>\u003cbr>\u003ccode>invalid access to packet, off=14 size=1, R2(id=0,off=14,r=14)\u003c/code>\u003cbr>這個版本的核心後面還會附上分類（\u003ccode>Memory Safety\u003c/code>）、原因、原始碼行，和一條「Causal path」列出 R2 在哪幾條指令變成現在的值。先看第一行的 \u003ccode>off\u003c/code>、\u003ccode>size\u003c/code>、\u003ccode>r\u003c/code> 三個數字就夠了。"},{"type":"conclude","html":"\u003cb>手法：把「安全」化成一條能對每次存取重複套用的不等式。\u003c/b>","proof":"\u003ccode>apps/ch21-lab/run.sh verify\u003c/code>：\u003ccode>ok_check\u003c/code> 載入成功，\u003ccode>no_check\u003c/code> 和 \u003ccode>off_by_one\u003c/code> 得到 \u003ccode>Permission denied\u003c/code>。","cite":[{"file":"kernel/bpf/verifier.c","abs":"/Volumes/LinuxSrc/linux/kernel/bpf/verifier.c","has":"verbose(env, \"invalid access to packet, off=%d size=%d, %s(id=%d,off=%d,r=%d)\\n\",","line":4806,"approx":null}]}]},{"title":"逼程式處理每一個可能的失敗和每一份借來的資源","goal":"沒判斷 NULL 就解參考、借了不還，都在載入時被拒絕。","problem":"\u003ccode>bpf_map_lookup_elem()\u003c/code> 查不到時回 NULL。kfunc 拿到的 task 引用要還。核心程式沒有例外處理，這些錯誤一旦發生就是 oops 或洩漏。","lead":null,"blocks":[{"type":"p","html":"helper 回傳「可能是 NULL」的指標時，verifier 給它 \u003ccode>map_value_or_null\u003c/code> 這種型別。這種型別不能解參考。直到遇到和 0 的比較，才分成兩邊："},{"type":"code","file":"kernel/bpf/verifier.c","abs":"/Volumes/LinuxSrc/linux/kernel/bpf/verifier.c","title":"static void mark_ptr_or_null_regs(struct bpf_verifier_state *vstate, u32 regno, …)","start":18716,"end":18733,"lines":[{"n":18716,"t":"static void mark_ptr_or_null_regs(struct bpf_verifier_state *vstate, u32 regno,","off":false},{"n":18717,"t":"                  bool is_null)","off":false},{"n":18718,"t":"{","off":false},{"n":18719,"t":"    struct bpf_func_state *state = vstate->frame[vstate->curframe];","off":false},{"n":18720,"t":"    struct bpf_reg_state *regs = state->regs, *reg;","off":false},{"n":18721,"t":"    u32 id = regs[regno].id;","off":false},{"n":18722,"t":"","off":false},{"n":18723,"t":"    if (is_null && find_reference_state(vstate, id))","off":false},{"n":18724,"t":"        /* regs[regno] is in the \" == NULL\" branch.","off":false},{"n":18725,"t":"         * No one could have freed the reference state before","off":false},{"n":18726,"t":"         * doing the NULL check.","off":false},{"n":18727,"t":"         */","off":false},{"n":18728,"t":"        WARN_ON_ONCE(__release_reference_nomark(vstate, id));","off":false,"k":"ref","refs":[],"state":null},{"n":18729,"t":"","off":false},{"n":18730,"t":"    bpf_for_each_reg_in_vstate(vstate, state, reg, ({","off":false},{"n":18731,"t":"        mark_ptr_or_null_reg(state, reg, id, is_null);","off":false,"k":"all","refs":[],"state":null},{"n":18732,"t":"    }));","off":false},{"n":18733,"t":"}","off":false}],"focus":{"ref":18728,"all":18731},"note":null},{"type":"p","html":"同樣靠 \u003ccode>id\u003c/code>：複製到別的暫存器的指標一起升級。NULL 那一邊還順便把引用記錄刪掉，因為沒拿到東西就不用還。"},{"type":"p","html":"這裡有一個例外。實驗裡的 \u003ccode>no_null\u003c/code> 沒判斷 NULL，卻\u003cb>通過\u003c/b>了："},{"type":"code","file":"kernel/bpf/verifier.c","abs":"/Volumes/LinuxSrc/linux/kernel/bpf/verifier.c","title":"static bool can_elide_value_nullness(const struct bpf_map *map)","start":12611,"end":12623,"lines":[{"n":12611,"t":"static bool can_elide_value_nullness(const struct bpf_map *map)","off":false},{"n":12612,"t":"{","off":false},{"n":12613,"t":"    if (map->map_flags & BPF_F_INNER_MAP)","off":false},{"n":12614,"t":"        return false;","off":false},{"n":12615,"t":"","off":false},{"n":12616,"t":"    switch (map->map_type) {","off":false},{"n":12617,"t":"    case BPF_MAP_TYPE_ARRAY:","off":false,"k":"a","refs":[],"state":null},{"n":12618,"t":"    case BPF_MAP_TYPE_PERCPU_ARRAY:","off":false,"k":"p","refs":[],"state":null},{"n":12619,"t":"        return true;","off":false},{"n":12620,"t":"    default:","off":false},{"n":12621,"t":"        return false;","off":false},{"n":12622,"t":"    }","off":false},{"n":12623,"t":"}","off":false}],"focus":{"a":12617,"p":12618},"note":null},{"type":"p","html":"array map 的元素在建立時就全部存在。key 是編譯期就看得出來的常數、而且小於 \u003ccode>max_entries\u003c/code> 時，查找不可能失敗。把 key 換成執行期的值（\u003ccode>no_null_var\u003c/code>），同一段程式就被拒絕：\u003ccode>R0 invalid mem access 'map_value_or_null'\u003c/code>。"},{"type":"p","html":"引用的部分在程式結束時對帳："},{"type":"code","file":"kernel/bpf/verifier.c","abs":"/Volumes/LinuxSrc/linux/kernel/bpf/verifier.c","title":"static int check_reference_leak(struct bpf_verifier_env *env, bool exception_exit)","start":12432,"end":12458,"lines":[{"n":12443,"t":"    for (i = 0; i \u003c state->acquired_refs; i++) {","off":false},{"n":12444,"t":"        if (state->refs[i].type != REF_TYPE_PTR)","off":false},{"n":12445,"t":"            continue;","off":false},{"n":12446,"t":"        /* Allow struct_ops programs to return a referenced kptr back to","off":false},{"n":12447,"t":"         * kernel. Type checks are performed later in check_return_code.","off":false},{"n":12448,"t":"         */","off":false},{"n":12449,"t":"        if (type == BPF_PROG_TYPE_STRUCT_OPS && !exception_exit &&","off":false},{"n":12450,"t":"            reg->id == state->refs[i].id)","off":false},{"n":12451,"t":"            continue;","off":false},{"n":12452,"t":"        verbose(env, \"Unreleased reference id=%d alloc_insn=%d\\n\",","off":false,"k":"msg","refs":[],"state":null},{"n":12453,"t":"            state->refs[i].id, state->refs[i].insn_idx);","off":false},{"n":12454,"t":"        bpf_diag_leak(env, state->refs[i].id, state->refs[i].insn_idx, env->insn_idx);","off":false},{"n":12455,"t":"        refs_lingering = true;","off":false},{"n":12456,"t":"    }","off":false},{"n":12457,"t":"    return refs_lingering ? -EINVAL : 0;","off":false}],"focus":{"msg":12452},"note":null},{"type":"p","html":"\u003ccode>leak\u003c/code> 那支只是少呼叫 \u003ccode>bpf_task_release()\u003c/code>，得到 \u003ccode>Unreleased reference id=2 alloc_insn=1\u003c/code>。lock 也用類似的帳本：持有 \u003ccode>bpf_spin_lock\u003c/code> 時不能結束。"},{"type":"conclude","html":"\u003cb>手法：把「必須做的事」記成狀態裡的一筆帳，結束時帳本要是空的。\u003c/b>","proof":"\u003ccode>run.sh ref\u003c/code>：\u003ccode>paired\u003c/code> 載入成功，\u003ccode>leak\u003c/code> 得到 \u003ccode>Invalid argument\u003c/code> 和上面那行訊息。","cite":[{"file":"kernel/bpf/verifier.c","abs":"/Volumes/LinuxSrc/linux/kernel/bpf/verifier.c","has":"bpf_diag_leak(env, state->refs[i].id, state->refs[i].insn_idx, env->insn_idx);","line":12454,"approx":null}]}]},{"title":"讓過期的指標在型別上失效","goal":"呼叫過會搬動封包的 helper 之後，舊的封包指標不能再用。","problem":"\u003ccode>bpf_skb_pull_data()\u003c/code> 之類的 helper 可能重新配置封包緩衝區。之前算好的指標和 \u003ccode>range\u003c/code> 都指向舊記憶體。","lead":null,"blocks":[{"type":"code","file":"kernel/bpf/verifier.c","abs":"/Volumes/LinuxSrc/linux/kernel/bpf/verifier.c","title":"static void clear_all_pkt_pointers(struct bpf_verifier_env *env)","start":11028,"end":11039,"lines":[{"n":11028,"t":"static void clear_all_pkt_pointers(struct bpf_verifier_env *env)","off":false},{"n":11029,"t":"{","off":false},{"n":11030,"t":"    struct bpf_func_state *state;","off":false},{"n":11031,"t":"    struct bpf_reg_state *reg;","off":false},{"n":11032,"t":"","off":false},{"n":11033,"t":"    bpf_for_each_reg_in_vstate(env->cur_state, state, reg, ({","off":false},{"n":11034,"t":"        if (reg_is_pkt_pointer_any(reg) || reg_is_dynptr_slice_pkt(reg)) {","off":false},{"n":11035,"t":"            bpf_diag_record_scrub(env, reg, BPF_DIAG_MOD_PKT_DATA_CHANGE);","off":false},{"n":11036,"t":"            mark_reg_invalid(env, reg);","off":false,"k":"x","refs":[],"state":null},{"n":11037,"t":"        }","off":false},{"n":11038,"t":"    }));","off":false},{"n":11039,"t":"}","off":false}],"focus":{"x":11036},"note":null},{"type":"p","html":"哪些 helper 會搬，寫在一個清單函式裡："},{"type":"code","file":"net/core/filter.c","abs":"/Volumes/LinuxSrc/linux/net/core/filter.c","title":"bpf_helper_changes_pkt_data()（節錄）","start":8534,"end":8565,"lines":[{"n":8536,"t":"    switch (func_id) {","off":false},{"n":8537,"t":"    case BPF_FUNC_clone_redirect:","off":false},{"n":8538,"t":"    case BPF_FUNC_l3_csum_replace:","off":false},{"n":8539,"t":"    case BPF_FUNC_l4_csum_replace:","off":false},{"n":8540,"t":"    case BPF_FUNC_lwt_push_encap:","off":false},{"n":8541,"t":"    case BPF_FUNC_lwt_seg6_action:","off":false},{"n":8542,"t":"    case BPF_FUNC_lwt_seg6_adjust_srh:","off":false},{"n":8543,"t":"    case BPF_FUNC_lwt_seg6_store_bytes:","off":false},{"n":8544,"t":"    case BPF_FUNC_msg_pop_data:","off":false},{"n":8545,"t":"    case BPF_FUNC_msg_pull_data:","off":false},{"n":8546,"t":"    case BPF_FUNC_msg_push_data:","off":false},{"n":8547,"t":"    case BPF_FUNC_skb_adjust_room:","off":false},{"n":8548,"t":"    case BPF_FUNC_skb_change_head:","off":false},{"n":8549,"t":"    case BPF_FUNC_skb_change_proto:","off":false},{"n":8550,"t":"    case BPF_FUNC_skb_change_tail:","off":false},{"n":8551,"t":"    case BPF_FUNC_skb_pull_data:","off":false,"k":"p","refs":[],"state":null},{"n":8552,"t":"    case BPF_FUNC_skb_store_bytes:","off":false},{"n":8553,"t":"    case BPF_FUNC_skb_vlan_pop:","off":false},{"n":8554,"t":"    case BPF_FUNC_skb_vlan_push:","off":false}],"focus":{"p":8551},"note":null},{"type":"p","html":"如果你在核心加一個會動到封包緩衝區的 helper 或 kfunc，\u003cb>忘了登記就是一個 use-after-free 的洞\u003c/b>。程式拿舊指標讀寫，verifier 認為它仍然合法。子程式也一樣：\u003ccode>bpf_check_cfg()\u003c/code> 沿呼叫圖把「會改封包」往上傳給呼叫者。"},{"type":"conclude","html":"指標失效不是執行期檢查，是型別系統把那些暫存器改成不可用。重新讀 \u003ccode>ctx-&gt;data\u003c/code> 並重做邊界檢查才能繼續。","proof":"未確認：XDP 程式在 \u003ccode>bpf_xdp_adjust_head()\u003c/code> 之後沿用舊的 \u003ccode>data\u003c/code> 指標，預期被拒絕。在 \u003ccode>verif.bpf.c\u003c/code> 加一支即可確認。","cite":[{"file":"kernel/bpf/cfg.c","abs":"/Volumes/LinuxSrc/linux/kernel/bpf/cfg.c","has":"static void mark_subprog_changes_pkt_data(struct bpf_verifier_env *env, int off)","line":54,"approx":null}]}]}],"minutes":13,"prev":{"n":1,"title":"把一支程式交給核心","href":"01-load.html","ready":true},"nextCh":{"n":3,"title":"用範圍代替數值，用比較省掉路徑","href":"03-ranges.html","ready":true},"toc":[{"n":1,"title":"把一支程式交給核心","href":"01-load.html"},{"n":2,"title":"讀之前先證明讀得到","href":"02-safety.html"},{"n":3,"title":"用範圍代替數值，用比較省掉路徑","href":"03-ranges.html"},{"n":4,"title":"迴圈要能被證明會結束","href":"04-loops.html"},{"n":5,"title":"改寫成機器看得懂的樣子","href":"05-jit.html"},{"n":6,"title":"讓資料活過一次執行","href":"06-maps.html"}],"meta":{"branch":"HEAD","commit":"87b69755cfd3","sha":"87b69755cfd30f028f8f8822a7f1ea88036f7d88","dirty":[],"generated":"2026-12-25 09:48","config":{"path":"/Users/robert/Desktop/linux-tutor/builds/b3/.config","hash":"11bfbc94145caa1a"},"files":["kernel/bpf/cfg.c","kernel/bpf/verifier.c","net/core/filter.c"],"variant":"Linux 7.4（87b69755cfd3），arm64，build B3：CONFIG_BPF_JIT=y、CONFIG_BPF_JIT_ALWAYS_ON 未開、CONFIG_DEBUG_INFO_BTF=y；實驗以 root 載入（有 CAP_BPF、CAP_PERFMON）","root":"/Volumes/LinuxSrc/linux"}};
+const D = {"v":1,"kind":"chapter","nav":{"prev":{"title":"Ch20 XDP 與 AF_XDP","href":"../20-xdp/index.html"},"next":{"title":"Ch22 io_uring 與非同步 I/O","href":"../22-io-uring/index.html"},"viz":[{"title":"eBPF 的角色","href":"../../codeviz/21-ebpf/intro.html"},{"title":"一支 eBPF 程式從 bpf() 到可以執行","href":"../../codeviz/21-ebpf/overview.html"},{"title":"verifier 走一支「先檢查邊界再讀」的 XDP 程式","href":"../../codeviz/21-ebpf/verifier.html"}]},"lab":null,"series":{"title":"Ch21 eBPF","subtitle":"使用者的程式進到核心裡跑，核心憑什麼放心","count":6},"n":2,"title":"讀之前先證明讀得到","predict":{"q":"程式先寫 if (data + 14 > data_end) return; 再讀第 15 個 byte。verifier 怎麼知道這樣不行？","a":"比較指令讓 verifier 記下「從這個指標起 14 byte 一定在封包內」。讀 offset 14 需要 15 byte，超過記下的數字，就拒絕。"},"goal":"讓 verifier 在不執行程式的情況下，擋掉越界、空指標和沒歸還的資源。","done":"你能看懂 verifier log 的暫存器狀態，並說出 range 從哪裡來。","question":null,"recall":"上回說到，程式的指令和 program type 都交進核心了。\u003ccode>bpf_prog_load()\u003c/code> 在給出 fd 之前呼叫 \u003ccode>bpf_check()\u003c/code>。它就是 verifier。","next":"到目前為止每個值要嘛是指標，要嘛是「0～255 的某個數」。分支一多，路徑數會爆炸。下回看 verifier 怎麼用範圍和比較把它壓下來。","verify":"\u003cp>\u003ccode>apps/ch21-lab/run.sh verify\u003c/code>（節錄）：\u003c/p>\u003cpre>==&gt; verif.bpf.o ok_check: 載入成功\ninvalid access to packet, off=12 size=1, R1(id=0,off=12,r=0)\n==&gt; verif.bpf.o no_check: Permission denied\ninvalid access to packet, off=14 size=1, R2(id=0,off=14,r=14)\n==&gt; verif.bpf.o off_by_one: Permission denied\n==&gt; verif.bpf.o no_null: 載入成功\nR0 invalid mem access 'map_value_or_null'\n==&gt; verif.bpf.o no_null_var: Permission denied\u003c/pre>\u003cp>GDB：\u003ccode>check_packet_access: off=12 size=1 reg-&gt;range=14\u003c/code>。三個目標都看到了：越界、空指標、未歸還的引用。\u003c/p>","verifyFig":null,"sections":[{"title":"先確認控制流是一張走得完的圖","goal":"在模擬任何一條指令之前，確定每條指令都走得到，跳躍都落在程式裡。","problem":"後面要沿著跳躍一路模擬。跳到程式外面、跳到 16 byte 指令的後半段、或有永遠走不到的指令，分析器的前提就不成立。","lead":null,"blocks":[{"type":"p","html":"\u003ccode>bpf_check_cfg()\u003c/code> 用自己的堆疊做 DFS（核心堆疊很小，不能用遞迴）。走完之後逐條檢查："},{"type":"code","file":"kernel/bpf/cfg.c","abs":"/Volumes/LinuxSrc/linux/kernel/bpf/cfg.c","title":"bpf_check_cfg()（節錄）","start":675,"end":770,"lines":[{"n":735,"t":"    for (i = 0; i \u003c insn_cnt; i++) {","off":false},{"n":736,"t":"        struct bpf_insn *insn = &env->prog->insnsi[i];","off":false},{"n":737,"t":"","off":false},{"n":738,"t":"        if (insn_state[i] != EXPLORED) {","off":false,"k":"un","refs":[],"state":null},{"n":739,"t":"            verbose(env, \"unreachable insn %d\\n\", i);","off":false},{"gap":4},{"n":744,"t":"            ret = -EINVAL;","off":false},{"n":745,"t":"            goto err_free;","off":false},{"n":746,"t":"        }","off":false},{"n":747,"t":"        if (bpf_is_ldimm64(insn)) {","off":false},{"n":748,"t":"            if (insn_state[i + 1] != 0) {","off":false,"k":"mid","refs":[],"state":null},{"n":749,"t":"                verbose(env, \"jump into the middle of ldimm64 insn %d\\n\", i);","off":false},{"gap":5},{"n":755,"t":"                ret = -EINVAL;","off":false},{"n":756,"t":"                goto err_free;","off":false},{"n":757,"t":"            }","off":false},{"n":758,"t":"            i++; /* skip second half of ldimm64 */","off":false},{"n":759,"t":"        }","off":false},{"n":760,"t":"    }","off":false},{"n":761,"t":"    ret = 0; /* cfg looks good */","off":false}],"focus":{"un":738,"mid":748},"note":null},{"type":"p","html":"\u003ccode>ldimm64\u003c/code> 是唯一佔兩格的指令：載入 64 bit 常數，例如 map 的指標。跳到它第二格等於把半個常數當指令解。"},{"type":"p","html":"跳躍目標同時被標成「修剪點」。第 3 回的 pruning 只在這些點比較狀態。"},{"type":"fig","fig":{"type":"flow","id":"pipe","title":"bpf_check() 的主要階段","nodes":[{"id":"a","label":"解析 map fd、子程式、kfunc","sub":"check_and_resolve_insns","kind":"code","col":1,"row":1},{"id":"b","label":"控制流","sub":"bpf_check_cfg","kind":"code","col":1,"row":2},{"id":"c","label":"靜態分析","sub":"常數、活著的暫存器、迴圈、SCEV","kind":"code","col":1,"row":3},{"id":"d","label":"逐路徑模擬","sub":"do_check_main","kind":"code","col":2,"row":3},{"id":"e","label":"stack 深度","sub":"check_max_stack_depth","kind":"code","col":2,"row":2},{"id":"f","label":"改寫與 JIT","sub":"convert_ctx_accesses 等","kind":"code","col":2,"row":1}],"edges":[{"from":"a","to":"b","kind":"call"},{"from":"b","to":"c","kind":"call"},{"from":"c","to":"d","kind":"call"},{"from":"d","to":"e","kind":"call"},{"from":"e","to":"f","kind":"call"}],"caption":"本回和第 3、4 回在講「逐路徑模擬」。第 5 回講右上角。"}},{"type":"conclude","html":"控制流有問題的程式在模擬開始前就被擋掉。模擬器可以假設圖是完好的。","proof":"原始碼：不可達指令回 \u003ccode>-EINVAL\u003c/code> 並印 \u003ccode>unreachable insn N\u003c/code>。這個錯誤本章未實測：手寫一條 \u003ccode>goto\u003c/code> 跳過一條指令即可確認。","cite":[{"file":"kernel/bpf/cfg.c","abs":"/Volumes/LinuxSrc/linux/kernel/bpf/cfg.c","has":"verbose(env, \"unreachable insn %d\\n\", i);","line":739,"approx":null}]}]},{"title":"替每個暫存器記住它是什麼東西","goal":"不執行程式，也能知道每條指令讀寫的是哪一類記憶體。","problem":"一條 \u003ccode>r1 = *(u8 *)(r2 + 12)\u003c/code> 安不安全，完全取決於 \u003ccode>r2\u003c/code> 裡是什麼。指令本身沒有型別。","lead":null,"blocks":[{"type":"p","html":"verifier 幫 R0～R10 和每個 stack slot 各維護一個 \u003ccode>struct bpf_reg_state\u003c/code>。主要是型別，加上數值範圍。程式進入點只有兩個暫存器有值：R1 是 context 指標，R10 是 frame 指標。"},{"type":"p","html":"然後它像 CPU 一樣一條一條「執行」，但只更新這些描述："},{"type":"code","file":"kernel/bpf/verifier.c","abs":"/Volumes/LinuxSrc/linux/kernel/bpf/verifier.c","title":"do_check() 主迴圈（節錄）","start":20647,"end":20877,"lines":[{"n":20677,"t":"        insn = &insns[env->insn_idx];","off":false},{"n":20678,"t":"        insn_aux = &env->insn_aux_data[env->insn_idx];","off":false},{"n":20679,"t":"","off":false},{"n":20680,"t":"        account_processed_insn(env);","off":false,"k":"n","refs":[],"state":null},{"n":20681,"t":"","off":false},{"n":20682,"t":"        if (env->insn_processed > BPF_COMPLEXITY_LIMIT_INSNS) {","off":false,"k":"lim","refs":[],"state":null},{"n":20683,"t":"            verbose(env,","off":false},{"n":20684,"t":"                \"BPF program is too large. Processed %d insn\\n\",","off":false},{"n":20685,"t":"                env->insn_processed);","off":false},{"n":20686,"t":"            return -E2BIG;","off":false}],"focus":{"n":20680,"lim":20682},"note":null},{"type":"p","html":"注意上限算的是\u003cb>模擬過的指令次數\u003c/b>，不是程式長度。同一條指令在 10 條路徑上被模擬就算 10 次。"},{"type":"p","html":"下面是 \u003ccode>ok_check\u003c/code> 的 log（\u003ccode>log_level=2\u003c/code>）。原始 C 只有三行：檢查 14 byte，讀第 13 個 byte，回傳。"},{"type":"fig","fig":{"type":"table","id":"log","title":"ok_check 的暫存器描述怎麼變","cols":["指令","之後的狀態"],"rows":[{"cells":["\u003ccode>0: w0 = 1\u003c/code>","R0=1"]},{"id":"l1","cells":["\u003ccode>1: r2 = *(u32 *)(r1 +4)\u003c/code>","R1=ctx()　R2=pkt_end()"]},{"id":"l2","cells":["\u003ccode>2: r1 = *(u32 *)(r1 +0)\u003c/code>","R1=pkt(r=0)"]},{"cells":["\u003ccode>3: r3 = r1\u003c/code>","R3=pkt(r=0)"]},{"cells":["\u003ccode>4: r3 += 14\u003c/code>","R3=pkt(r=0,imm=14)"]},{"id":"l5","cells":["\u003ccode>5: if r3 &gt; r2 goto pc+4\u003c/code>","R3=pkt(\u003cb>r=14\u003c/b>,imm=14)"],"cls":"hot"},{"id":"l6","cells":["\u003ccode>6: r1 = *(u8 *)(r1 +12)\u003c/code>","R1=scalar(…umax=255)"]}],"caption":"pkt_end() 是「封包結尾」指標。imm=14 是固定偏移。r 是「保證讀得到的 byte 數」。第 1、2 行原本是 xdp_md 的 __u32 欄位，讀出來卻是指標型別，這是由 XDP 的 is_valid_access 宣告的。"}},{"type":"conclude","html":"\u003cb>型別跟著資料流走。\u003c/b>指標加常數還是指標；讀出來的封包 byte 是 0～255 的純量。","proof":"\u003ccode>ok_check\u003c/code> 通過，log 印 \u003ccode>processed 13 insns\u003c/code>。程式有 11 條指令，多出來的 2 次是兩個分支會合後再到 \u003ccode>exit\u003c/code>。"}]},{"title":"從一次比較推出可讀的長度","goal":"程式寫了邊界檢查之後，verifier 能記住哪幾個 byte 是安全的。","problem":"封包長度在載入時不知道。verifier 不能要求「長度夠」。它只能從程式自己做的比較裡學到東西。","lead":null,"blocks":[{"type":"p","html":"遇到條件跳躍時，verifier 先複製一份狀態，兩邊分別走。如果比較的一邊是封包指標、另一邊是 \u003ccode>pkt_end\u003c/code>，就進 \u003ccode>try_match_pkt_pointers()\u003c/code>。\u003ccode>if (data + 14 &gt; data_end)\u003c/code> 走這個分支："},{"type":"code","file":"kernel/bpf/verifier.c","abs":"/Volumes/LinuxSrc/linux/kernel/bpf/verifier.c","title":"try_match_pkt_pointers() 的 JGT 分支（節錄）","start":18735,"end":18838,"lines":[{"n":18749,"t":"    case BPF_JGT:","off":false},{"n":18750,"t":"        if ((dst_reg->type == PTR_TO_PACKET &&","off":false},{"n":18751,"t":"             src_reg->type == PTR_TO_PACKET_END) ||","off":false},{"n":18752,"t":"            (dst_reg->type == PTR_TO_PACKET_META &&","off":false},{"n":18753,"t":"             reg_is_init_pkt_pointer(src_reg, PTR_TO_PACKET))) {","off":false},{"n":18754,"t":"            /* pkt_data' > pkt_end, pkt_meta' > pkt_data */","off":false},{"n":18755,"t":"            find_good_pkt_pointers(this_branch, dst_reg,","off":false,"k":"f","refs":[],"state":null},{"n":18756,"t":"                           dst_reg->type, false);","off":false},{"n":18757,"t":"            mark_pkt_end(other_branch, insn->dst_reg, true);","off":false,"k":"m","refs":[],"state":null},{"n":18758,"t":"        } else if ((dst_reg->type == PTR_TO_PACKET_END &&","off":false},{"n":18759,"t":"                src_reg->type == PTR_TO_PACKET) ||","off":false},{"n":18760,"t":"               (reg_is_init_pkt_pointer(dst_reg, PTR_TO_PACKET) &&","off":false},{"n":18761,"t":"                src_reg->type == PTR_TO_PACKET_META)) {","off":false},{"n":18762,"t":"            /* pkt_end > pkt_data', pkt_data > pkt_meta' */","off":false},{"n":18763,"t":"            find_good_pkt_pointers(other_branch, src_reg,","off":false},{"n":18764,"t":"                           src_reg->type, true);","off":false},{"n":18765,"t":"            mark_pkt_end(this_branch, insn->src_reg, false);","off":false}],"focus":{"f":18755,"m":18757},"note":null,"walk":{"href":"../../codeviz/21-ebpf/verifier.html","label":"逐步看：verifier 逐條走 ok_check，再走拿掉檢查的版本"}},{"type":"p","html":"\u003ccode>JGT\u003c/code> 成立代表 \u003ccode>data+14 &gt; data_end\u003c/code>，跳到丟包那邊。所以「好消息」屬於\u003cb>沒跳\u003c/b>的那邊。跳走的那邊也記一件事：\u003ccode>mark_pkt_end()\u003c/code> 把\u003cb>被比較的那個指標\u003c/b>（這裡是 \u003ccode>r3\u003c/code>）的 \u003ccode>range\u003c/code> 設成 \u003ccode>BEYOND_PKT_END\u003c/code>，表示它超過封包結尾。之後再比同一個指標，verifier 能直接判定結果。同 id 的其他指標不受影響。接著看「沒跳」那邊怎麼記："},{"type":"code","file":"kernel/bpf/verifier.c","abs":"/Volumes/LinuxSrc/linux/kernel/bpf/verifier.c","title":"find_good_pkt_pointers()（節錄）","start":18110,"end":18185,"lines":[{"n":18119,"t":"    if (reg_umax(dst_reg) == 0 && range_right_open)","off":false},{"n":18120,"t":"        /* This doesn't give us any range */","off":false},{"n":18121,"t":"        return;","off":false},{"n":18122,"t":"","off":false},{"n":18123,"t":"    if (reg_umax(dst_reg) > MAX_PACKET_OFF)","off":false,"k":"o","refs":[],"state":null},{"n":18124,"t":"        /* Risk of overflow.  For instance, ptr + (1\u003c\u003c63) may be less","off":false},{"n":18125,"t":"         * than pkt_end, but that's because it's also less than pkt.","off":false},{"n":18126,"t":"         */","off":false},{"n":18127,"t":"        return;","off":false},{"n":18128,"t":"","off":false},{"n":18129,"t":"    new_range = reg_umax(dst_reg);","off":false,"k":"n","refs":[],"state":null},{"n":18130,"t":"    if (range_right_open)","off":false},{"n":18131,"t":"        new_range++;","off":false,"k":"p","refs":[],"state":null},{"n":18132,"t":"","off":false},{"gap":48},{"n":18181,"t":"        if (reg->type == type && reg->id == dst_reg->id)","off":false},{"n":18182,"t":"            /* keep the maximum range already checked */","off":false},{"n":18183,"t":"            reg->range = max(reg->range, new_range);","off":false,"k":"a","refs":[],"state":null}],"focus":{"o":18123,"n":18129,"p":18131,"a":18183},"note":null},{"type":"p","html":"重點有兩個。第一，\u003ccode>range\u003c/code> 不只寫給比較用的那個暫存器。略過的迴圈走過\u003cb>所有\u003c/b>暫存器和 stack slot，\u003ccode>id\u003c/code> 相同的封包指標全部拿到。上表第 5 步之後，\u003ccode>r1\u003c/code> 也有 \u003ccode>r=14\u003c/code>。第二，\u003ccode>MAX_PACKET_OFF\u003c/code> 那一行擋的是指標溢位：很大的偏移加上去可能繞回來，讓比較看起來成立。"},{"type":"p","html":"下圖把兩邊並排。看左邊有幾個暫存器變了，右邊又變了幾個。"},{"type":"fig","fig":{"type":"tree","id":"fork","title":"同一次比較，兩邊學到的東西不同","alt":"r3 等於 r1 加 14。r3 大於 r2 不成立的一邊，r1 和 r3 的 range 都變成 14；成立的一邊，r1 仍然是 0，r3 被標成超過封包結尾","width":390,"height":300,"legend":"r1 是封包開頭，r3 是 r1 + 14，r2 是封包結尾。比較前，r1 和 r3 的 range 都是 0。range 從封包開頭算，14 代表前 14 bytes 保證讀得到。","items":{"q":{"shape":"box","x":195,"y":36,"w":200,"h":50,"label":"if r3 > r2","sub":"封包不到 14 bytes 嗎"},"y":{"shape":"text","x":98,"y":104,"size":14,"label":"不成立：繼續往下","tone":"ok"},"n":{"shape":"text","x":292,"y":104,"size":14,"label":"成立：跳去丟包"},"yb":{"shape":"box","x":98,"y":204,"w":184,"h":176},"nb":{"shape":"box","x":292,"y":204,"w":184,"h":176},"y1":{"shape":"box","x":98,"y":156,"w":160,"h":52,"label":"r1","sub":"range 14","tone":"ok"},"y3":{"shape":"box","x":98,"y":224,"w":160,"h":52,"label":"r3","sub":"range 14","tone":"ok"},"yt":{"shape":"text","x":98,"y":274,"size":13,"label":"id 相同，一起更新"},"n1":{"shape":"box","x":292,"y":156,"w":160,"h":52,"label":"r1","sub":"range 0"},"n3":{"shape":"box","x":292,"y":224,"w":160,"h":52,"label":"r3","sub":"已超過封包結尾"},"nt":{"shape":"text","x":292,"y":274,"size":13,"label":"只改被比較的 r3"}},"edges":{"a":{"from":"q","to":"y"},"b":{"from":"q","to":"n"}},"hot":["y1","y3"]}},{"type":"p","html":"所以往下走的那邊可以用 \u003ccode>r1\u003c/code> 讀前 14 bytes。跳走的那邊只知道封包太短，用 \u003ccode>r1\u003c/code> 讀任何一個 byte 都會被拒絕。"},{"type":"aside","kind":"deep","html":"\u003cp>16 種寫法（4 種比較，指標在左或右，兩個分支）都在原始碼那段註解裡列出。\u003ccode>&gt;\u003c/code> 和 \u003ccode>&gt;=\u003c/code> 的差別就是 \u003ccode>range_right_open\u003c/code> 多加的 1。\u003c/p>\u003cp>所以邊界檢查要寫成指標和 \u003ccode>data_end\u003c/code> 的比較。把它改寫成 \u003ccode>len = data_end - data; if (len &lt; 14)\u003c/code> 的形式，走的是純量比較，不會更新任何指標的 \u003ccode>range\u003c/code>。這一點本章未實測：改 \u003ccode>ok_check\u003c/code> 重編即可確認。\u003c/p>","limit":null,"title":null},{"type":"conclude","html":"比較指令是程式給 verifier 的證明。\u003cb>證明只在其中一邊有效：確定封包夠長的那一邊。\u003c/b>","proof":"GDB \u003ccode>verify/run.sh ch21-check-b3\u003c/code>：\u003ccode>find_good_pkt_pointers: umax=14 right_open=0\u003c/code>。"}]},{"title":"在讀取的那一刻核對長度","goal":"任何超出已證明範圍的存取都在載入時被拒絕。","problem":"有了 \u003ccode>range\u003c/code>，還要在每次記憶體存取用它。固定偏移、指令偏移、可變偏移都要算進去。","lead":null,"blocks":[{"type":"code","file":"kernel/bpf/verifier.c","abs":"/Volumes/LinuxSrc/linux/kernel/bpf/verifier.c","title":"check_packet_access()（前半）","start":5333,"end":5358,"lines":[{"n":5338,"t":"    if (reg->range \u003c 0) {","off":false},{"n":5339,"t":"        verbose(env, \"%s offset is outside of the packet\\n\", reg_arg_name(env, argno));","off":false},{"n":5340,"t":"        return -EINVAL;","off":false},{"n":5341,"t":"    }","off":false},{"n":5342,"t":"","off":false},{"n":5343,"t":"    err = check_mem_region_access(env, reg, argno, off, size, reg->range, zero_size_allowed);","off":false,"k":"n","refs":[],"state":null}],"focus":{"n":5343},"note":null},{"type":"p","html":"關鍵是把 \u003ccode>reg-&gt;range\u003c/code> 當成記憶體區域的大小。之後的檢查和 map value、stack 是同一個函式。最後落到一行判斷："},{"type":"code","file":"kernel/bpf/verifier.c","abs":"/Volumes/LinuxSrc/linux/kernel/bpf/verifier.c","title":"__check_mem_access() 的判斷式（節錄）","start":4785,"end":4820,"lines":[{"n":4791,"t":"    if (off >= 0 && size_ok && (u64)off + size \u003c= mem_size)","off":false,"k":"c","refs":[],"state":null},{"n":4792,"t":"        return 0;","off":false}],"focus":{"c":4791},"note":null},{"type":"p","html":"拿三個版本比一下。"},{"type":"fig","fig":{"type":"table","id":"three","title":"同一支程式的三種寫法","cols":["寫法","off + size 對 range","結果"],"rows":[{"cells":["有檢查，讀 \u003ccode>p[12]\u003c/code>","12 + 1 ≤ 14","通過"],"cls":"ok"},{"cells":["沒檢查，讀 \u003ccode>p[12]\u003c/code>","12 + 1 &gt; 0","\u003ccode>off=12 size=1, R1(…r=0)\u003c/code>"],"cls":"bad"},{"cells":["檢查 14，讀 \u003ccode>p[14]\u003c/code>","14 + 1 &gt; 14","\u003ccode>off=14 size=1, R2(…r=14)\u003c/code>"],"cls":"bad"}]}},{"type":"p","html":"錯誤 log 很直接。下面是 \u003ccode>off_by_one\u003c/code> 的前幾行："},{"type":"p","html":"\u003ccode>5: (71) r1 = *(u8 *)(r2 +0)\u003c/code>\u003cbr>\u003ccode>invalid access to packet, off=14 size=1, R2(id=0,off=14,r=14)\u003c/code>\u003cbr>這個版本的核心後面還會附上分類（\u003ccode>Memory Safety\u003c/code>）、原因、原始碼行，和一條「Causal path」列出 R2 在哪幾條指令變成現在的值。先看第一行的 \u003ccode>off\u003c/code>、\u003ccode>size\u003c/code>、\u003ccode>r\u003c/code> 三個數字就夠了。"},{"type":"conclude","html":"\u003cb>手法：把「安全」化成一條能對每次存取重複套用的不等式。\u003c/b>","proof":"\u003ccode>apps/ch21-lab/run.sh verify\u003c/code>：\u003ccode>ok_check\u003c/code> 載入成功，\u003ccode>no_check\u003c/code> 和 \u003ccode>off_by_one\u003c/code> 得到 \u003ccode>Permission denied\u003c/code>。","cite":[{"file":"kernel/bpf/verifier.c","abs":"/Volumes/LinuxSrc/linux/kernel/bpf/verifier.c","has":"verbose(env, \"invalid access to packet, off=%d size=%d, %s(id=%d,off=%d,r=%d)\\n\",","line":4806,"approx":null}]}]},{"title":"逼程式處理每一個可能的失敗和每一份借來的資源","goal":"沒判斷 NULL 就解參考、借了不還，都在載入時被拒絕。","problem":"\u003ccode>bpf_map_lookup_elem()\u003c/code> 查不到時回 NULL。kfunc 拿到的 task 引用要還。核心程式沒有例外處理，這些錯誤一旦發生就是 oops 或洩漏。","lead":null,"blocks":[{"type":"p","html":"helper 回傳「可能是 NULL」的指標時，verifier 給它 \u003ccode>map_value_or_null\u003c/code> 這種型別。這種型別不能解參考。直到遇到和 0 的比較，才分成兩邊："},{"type":"code","file":"kernel/bpf/verifier.c","abs":"/Volumes/LinuxSrc/linux/kernel/bpf/verifier.c","title":"static void mark_ptr_or_null_regs(struct bpf_verifier_state *vstate, u32 regno, …)","start":18716,"end":18733,"lines":[{"n":18716,"t":"static void mark_ptr_or_null_regs(struct bpf_verifier_state *vstate, u32 regno,","off":false},{"n":18717,"t":"                  bool is_null)","off":false},{"n":18718,"t":"{","off":false},{"n":18719,"t":"    struct bpf_func_state *state = vstate->frame[vstate->curframe];","off":false},{"n":18720,"t":"    struct bpf_reg_state *regs = state->regs, *reg;","off":false},{"n":18721,"t":"    u32 id = regs[regno].id;","off":false},{"n":18722,"t":"","off":false},{"n":18723,"t":"    if (is_null && find_reference_state(vstate, id))","off":false},{"n":18724,"t":"        /* regs[regno] is in the \" == NULL\" branch.","off":false},{"n":18725,"t":"         * No one could have freed the reference state before","off":false},{"n":18726,"t":"         * doing the NULL check.","off":false},{"n":18727,"t":"         */","off":false},{"n":18728,"t":"        WARN_ON_ONCE(__release_reference_nomark(vstate, id));","off":false,"k":"ref","refs":[],"state":null},{"n":18729,"t":"","off":false},{"n":18730,"t":"    bpf_for_each_reg_in_vstate(vstate, state, reg, ({","off":false},{"n":18731,"t":"        mark_ptr_or_null_reg(state, reg, id, is_null);","off":false,"k":"all","refs":[],"state":null},{"n":18732,"t":"    }));","off":false},{"n":18733,"t":"}","off":false}],"focus":{"ref":18728,"all":18731},"note":null},{"type":"p","html":"同樣靠 \u003ccode>id\u003c/code>：複製到別的暫存器的指標一起升級。NULL 那一邊還順便把引用記錄刪掉，因為沒拿到東西就不用還。"},{"type":"p","html":"這裡有一個例外。實驗裡的 \u003ccode>no_null\u003c/code> 沒判斷 NULL，卻\u003cb>通過\u003c/b>了："},{"type":"code","file":"kernel/bpf/verifier.c","abs":"/Volumes/LinuxSrc/linux/kernel/bpf/verifier.c","title":"static bool can_elide_value_nullness(const struct bpf_map *map)","start":12611,"end":12623,"lines":[{"n":12611,"t":"static bool can_elide_value_nullness(const struct bpf_map *map)","off":false},{"n":12612,"t":"{","off":false},{"n":12613,"t":"    if (map->map_flags & BPF_F_INNER_MAP)","off":false},{"n":12614,"t":"        return false;","off":false},{"n":12615,"t":"","off":false},{"n":12616,"t":"    switch (map->map_type) {","off":false},{"n":12617,"t":"    case BPF_MAP_TYPE_ARRAY:","off":false,"k":"a","refs":[],"state":null},{"n":12618,"t":"    case BPF_MAP_TYPE_PERCPU_ARRAY:","off":false,"k":"p","refs":[],"state":null},{"n":12619,"t":"        return true;","off":false},{"n":12620,"t":"    default:","off":false},{"n":12621,"t":"        return false;","off":false},{"n":12622,"t":"    }","off":false},{"n":12623,"t":"}","off":false}],"focus":{"a":12617,"p":12618},"note":null},{"type":"p","html":"array map 的元素在建立時就全部存在。key 是編譯期就看得出來的常數、而且小於 \u003ccode>max_entries\u003c/code> 時，查找不可能失敗。把 key 換成執行期的值（\u003ccode>no_null_var\u003c/code>），同一段程式就被拒絕：\u003ccode>R0 invalid mem access 'map_value_or_null'\u003c/code>。"},{"type":"p","html":"引用的部分在程式結束時對帳："},{"type":"code","file":"kernel/bpf/verifier.c","abs":"/Volumes/LinuxSrc/linux/kernel/bpf/verifier.c","title":"static int check_reference_leak(struct bpf_verifier_env *env, bool exception_exit)","start":12432,"end":12458,"lines":[{"n":12443,"t":"    for (i = 0; i \u003c state->acquired_refs; i++) {","off":false},{"n":12444,"t":"        if (state->refs[i].type != REF_TYPE_PTR)","off":false},{"n":12445,"t":"            continue;","off":false},{"n":12446,"t":"        /* Allow struct_ops programs to return a referenced kptr back to","off":false},{"n":12447,"t":"         * kernel. Type checks are performed later in check_return_code.","off":false},{"n":12448,"t":"         */","off":false},{"n":12449,"t":"        if (type == BPF_PROG_TYPE_STRUCT_OPS && !exception_exit &&","off":false},{"n":12450,"t":"            reg->id == state->refs[i].id)","off":false},{"n":12451,"t":"            continue;","off":false},{"n":12452,"t":"        verbose(env, \"Unreleased reference id=%d alloc_insn=%d\\n\",","off":false,"k":"msg","refs":[],"state":null},{"n":12453,"t":"            state->refs[i].id, state->refs[i].insn_idx);","off":false},{"n":12454,"t":"        bpf_diag_leak(env, state->refs[i].id, state->refs[i].insn_idx, env->insn_idx);","off":false},{"n":12455,"t":"        refs_lingering = true;","off":false},{"n":12456,"t":"    }","off":false},{"n":12457,"t":"    return refs_lingering ? -EINVAL : 0;","off":false}],"focus":{"msg":12452},"note":null},{"type":"p","html":"\u003ccode>leak\u003c/code> 那支只是少呼叫 \u003ccode>bpf_task_release()\u003c/code>，得到 \u003ccode>Unreleased reference id=2 alloc_insn=1\u003c/code>。lock 也用類似的帳本：持有 \u003ccode>bpf_spin_lock\u003c/code> 時不能結束。"},{"type":"p","html":"下圖沿著每條路看帳上還欠幾筆。"},{"type":"fig","fig":{"type":"tree","id":"bill","title":"借一次記一筆，每條路結束時帳上都要是空的","alt":"取得 task 引用時帳上欠一筆。t 是 NULL 的那條路自動清空；t 不是 NULL 時，有還就通過，忘了還就被拒絕","width":390,"height":342,"legend":"綠色是帳上沒有欠，黃色是還欠一筆，紅色是被拒絕。「有還」是 paired，「忘了還」是 leak，兩支程式畫在一起。","items":{"g":{"shape":"box","x":195,"y":36,"w":236,"h":50,"label":"t = bpf_task_acquire()","sub":"帳上：欠 1 筆","tone":"warn"},"z":{"shape":"box","x":68,"y":146,"w":120,"h":50,"label":"t 是 NULL","sub":"帳上：自動清空","tone":"ok"},"nz":{"shape":"box","x":261,"y":146,"w":150,"h":50,"label":"t 不是 NULL","sub":"帳上：欠 1 筆","tone":"warn"},"rel":{"shape":"box","x":196,"y":232,"w":116,"h":50,"label":"有還","sub":"帳上：空","tone":"ok"},"no":{"shape":"box","x":326,"y":232,"w":116,"h":50,"label":"忘了還","sub":"帳上：欠 1 筆","tone":"warn"},"e0":{"shape":"box","x":68,"y":312,"w":120,"h":40,"label":"結束：通過","tone":"ok"},"e1":{"shape":"box","x":196,"y":312,"w":116,"h":40,"label":"結束：通過","tone":"ok"},"e2":{"shape":"box","x":326,"y":312,"w":116,"h":40,"label":"結束：拒絕","tone":"red"}},"edges":{"a":{"from":"g","to":"z"},"b":{"from":"g","to":"nz"},"c":{"from":"nz","to":"rel"},"d":{"from":"nz","to":"no"},"f":{"from":"z","to":"e0"},"h":{"from":"rel","to":"e1"},"i":{"from":"no","to":"e2"}},"hot":["e2"]}},{"type":"p","html":"只要有一條路結束時還欠著，整支程式就不能載入。"},{"type":"conclude","html":"\u003cb>手法：把「必須做的事」記成狀態裡的一筆帳，結束時帳本要是空的。\u003c/b>","proof":"\u003ccode>run.sh ref\u003c/code>：\u003ccode>paired\u003c/code> 載入成功，\u003ccode>leak\u003c/code> 得到 \u003ccode>Invalid argument\u003c/code> 和上面那行訊息。","cite":[{"file":"kernel/bpf/verifier.c","abs":"/Volumes/LinuxSrc/linux/kernel/bpf/verifier.c","has":"bpf_diag_leak(env, state->refs[i].id, state->refs[i].insn_idx, env->insn_idx);","line":12454,"approx":null}]}]},{"title":"讓過期的指標在型別上失效","goal":"呼叫過會搬動封包的 helper 之後，舊的封包指標不能再用。","problem":"\u003ccode>bpf_skb_pull_data()\u003c/code> 之類的 helper 可能重新配置封包緩衝區。之前算好的指標和 \u003ccode>range\u003c/code> 都指向舊記憶體。","lead":null,"blocks":[{"type":"code","file":"kernel/bpf/verifier.c","abs":"/Volumes/LinuxSrc/linux/kernel/bpf/verifier.c","title":"static void clear_all_pkt_pointers(struct bpf_verifier_env *env)","start":11028,"end":11039,"lines":[{"n":11028,"t":"static void clear_all_pkt_pointers(struct bpf_verifier_env *env)","off":false},{"n":11029,"t":"{","off":false},{"n":11030,"t":"    struct bpf_func_state *state;","off":false},{"n":11031,"t":"    struct bpf_reg_state *reg;","off":false},{"n":11032,"t":"","off":false},{"n":11033,"t":"    bpf_for_each_reg_in_vstate(env->cur_state, state, reg, ({","off":false},{"n":11034,"t":"        if (reg_is_pkt_pointer_any(reg) || reg_is_dynptr_slice_pkt(reg)) {","off":false},{"n":11035,"t":"            bpf_diag_record_scrub(env, reg, BPF_DIAG_MOD_PKT_DATA_CHANGE);","off":false},{"n":11036,"t":"            mark_reg_invalid(env, reg);","off":false,"k":"x","refs":[],"state":null},{"n":11037,"t":"        }","off":false},{"n":11038,"t":"    }));","off":false},{"n":11039,"t":"}","off":false}],"focus":{"x":11036},"note":null},{"type":"p","html":"下圖的 \u003ccode>r6\u003c/code> 存著呼叫前讀到的 \u003ccode>ctx-&gt;data\u003c/code>。看呼叫之後它指向哪裡。"},{"type":"fig","fig":{"type":"tree","id":"stale","title":"封包搬家後，暫存器裡還是舊位址","alt":"呼叫前 ctx->data 和 r6 都指向舊緩衝區。假設呼叫時搬了家，ctx->data 改指新緩衝區，r6 仍是舊位址，指向已釋放的記憶體，verifier 把 r6 作廢","width":390,"height":222,"legend":"灰色是不能再用的。圖中假設舊緩衝區沒有別人在用，所以搬完就釋放。","items":{"t1":{"shape":"text","x":98,"y":18,"size":14,"label":"呼叫前","tone":"accent"},"a":{"shape":"box","x":53,"y":72,"w":94,"h":48,"label":"ctx->data"},"r":{"shape":"box","x":148,"y":72,"w":80,"h":48,"label":"r6","sub":"之前讀的","tone":"ok"},"o":{"shape":"box","x":98,"y":184,"w":150,"h":50,"label":"舊緩衝區"},"t2":{"shape":"text","x":293,"y":18,"size":14,"label":"呼叫後（假設有搬）","tone":"accent"},"a2":{"shape":"box","x":247,"y":72,"w":94,"h":48,"label":"ctx->data"},"r2":{"shape":"box","x":343,"y":72,"w":80,"h":48,"label":"r6","sub":"作廢","tone":"mute"},"n":{"shape":"box","x":247,"y":184,"w":94,"h":50,"label":"新緩衝區","tone":"ok"},"o2":{"shape":"box","x":343,"y":184,"w":86,"h":50,"label":"舊緩衝區","sub":"已釋放","tone":"mute"}},"edges":{"e1":{"from":"a","to":"o"},"e2":{"from":"r","to":"o"},"e3":{"from":"a2","to":"n"},"e4":{"from":"r2","to":"o2","dashed":true}},"hot":["r2"]}},{"type":"p","html":"verifier 只知道這個 helper 可能搬，不知道這次有沒有搬。所以就算沒搬，封包指標也一樣全部作廢。"},{"type":"p","html":"哪些 helper 會搬，寫在一個清單函式裡："},{"type":"code","file":"net/core/filter.c","abs":"/Volumes/LinuxSrc/linux/net/core/filter.c","title":"bpf_helper_changes_pkt_data()（節錄）","start":8534,"end":8565,"lines":[{"n":8536,"t":"    switch (func_id) {","off":false},{"n":8537,"t":"    case BPF_FUNC_clone_redirect:","off":false},{"n":8538,"t":"    case BPF_FUNC_l3_csum_replace:","off":false},{"n":8539,"t":"    case BPF_FUNC_l4_csum_replace:","off":false},{"n":8540,"t":"    case BPF_FUNC_lwt_push_encap:","off":false},{"n":8541,"t":"    case BPF_FUNC_lwt_seg6_action:","off":false},{"n":8542,"t":"    case BPF_FUNC_lwt_seg6_adjust_srh:","off":false},{"n":8543,"t":"    case BPF_FUNC_lwt_seg6_store_bytes:","off":false},{"n":8544,"t":"    case BPF_FUNC_msg_pop_data:","off":false},{"n":8545,"t":"    case BPF_FUNC_msg_pull_data:","off":false},{"n":8546,"t":"    case BPF_FUNC_msg_push_data:","off":false},{"n":8547,"t":"    case BPF_FUNC_skb_adjust_room:","off":false},{"n":8548,"t":"    case BPF_FUNC_skb_change_head:","off":false},{"n":8549,"t":"    case BPF_FUNC_skb_change_proto:","off":false},{"n":8550,"t":"    case BPF_FUNC_skb_change_tail:","off":false},{"n":8551,"t":"    case BPF_FUNC_skb_pull_data:","off":false,"k":"p","refs":[],"state":null},{"n":8552,"t":"    case BPF_FUNC_skb_store_bytes:","off":false},{"n":8553,"t":"    case BPF_FUNC_skb_vlan_pop:","off":false},{"n":8554,"t":"    case BPF_FUNC_skb_vlan_push:","off":false}],"focus":{"p":8551},"note":null},{"type":"p","html":"如果你在核心加一個會動到封包緩衝區的 helper 或 kfunc，\u003cb>忘了登記就是一個 use-after-free 的洞\u003c/b>。程式拿舊指標讀寫，verifier 認為它仍然合法。子程式也一樣：\u003ccode>bpf_check_cfg()\u003c/code> 沿呼叫圖把「會改封包」往上傳給呼叫者。"},{"type":"conclude","html":"指標失效不是執行期檢查，是型別系統把那些暫存器改成不能拿來讀寫記憶體。重新讀 \u003ccode>ctx-&gt;data\u003c/code> 並重做邊界檢查才能繼續。","proof":"未確認：XDP 程式在 \u003ccode>bpf_xdp_adjust_head()\u003c/code> 之後沿用舊的 \u003ccode>data\u003c/code> 指標，預期被拒絕。在 \u003ccode>verif.bpf.c\u003c/code> 加一支即可確認。","cite":[{"file":"kernel/bpf/cfg.c","abs":"/Volumes/LinuxSrc/linux/kernel/bpf/cfg.c","has":"static void mark_subprog_changes_pkt_data(struct bpf_verifier_env *env, int off)","line":54,"approx":null}]}]}],"minutes":14,"prev":{"n":1,"title":"把一支程式交給核心","href":"01-load.html","ready":true},"nextCh":{"n":3,"title":"用範圍代替數值，用比較省掉路徑","href":"03-ranges.html","ready":true},"toc":[{"n":1,"title":"把一支程式交給核心","href":"01-load.html"},{"n":2,"title":"讀之前先證明讀得到","href":"02-safety.html"},{"n":3,"title":"用範圍代替數值，用比較省掉路徑","href":"03-ranges.html"},{"n":4,"title":"迴圈要能被證明會結束","href":"04-loops.html"},{"n":5,"title":"改寫成機器看得懂的樣子","href":"05-jit.html"},{"n":6,"title":"讓資料活過一次執行","href":"06-maps.html"}],"meta":{"branch":"HEAD","commit":"87b69755cfd3","sha":"87b69755cfd30f028f8f8822a7f1ea88036f7d88","dirty":[],"generated":"2026-12-25 18:35","config":{"path":"/Users/robert/Desktop/linux-tutor/builds/b3/.config","hash":"11bfbc94145caa1a"},"files":["kernel/bpf/cfg.c","kernel/bpf/verifier.c","net/core/filter.c"],"variant":"Linux 7.4（87b69755cfd3），arm64，build B3：CONFIG_BPF_JIT=y、CONFIG_BPF_JIT_ALWAYS_ON 未開、CONFIG_DEBUG_INFO_BTF=y；實驗以 root 載入（有 CAP_BPF、CAP_PERFMON）","root":"/Volumes/LinuxSrc/linux"}};
 /*__END__*/
 (function () {
 'use strict';
@@ -340,7 +1487,10 @@ function drawMemory(f, host, stateName) {
 }
 
 function drawFlow(f, host, ctx) {
-  const nodes = f.nodes, cols = Math.max(...nodes.map(n => n.col)) + 1, rows = Math.max(...nodes.map(n => n.row)) + 1;
+  // 有些圖的 col/row 從 1 開始：減掉最小值，左邊和上面才不會空一格
+  const c0 = Math.min(...f.nodes.map(n => n.col)), r0 = Math.min(...f.nodes.map(n => n.row));
+  const nodes = f.nodes.map(n => ({ ...n, col: n.col - c0, row: n.row - r0 }));
+  const cols = Math.max(...nodes.map(n => n.col + (n.span || 1))), rows = Math.max(...nodes.map(n => n.row)) + 1;
   const W = 820, padX = 12, nw = Math.min(f.nodeW || 168, (W - padX * 2) / cols - 22), nh = f.nodeH || 54, rowH = nh + (f.gapY || 46);
   const colW = (W - padX * 2) / cols, H = rows * rowH - (f.gapY || 46) + 24;
   // a node is as wide as its label needs (up to its column span), centred in its cell
@@ -438,7 +1588,7 @@ const FIGS = {}; // id -> {f, host, sel}
 function figure(f, ctx) {
   const box = document.createElement('figure'); box.className = 'fig'; box.id = 'fig-' + f.id; box.dataset.ref = f.id;
   const states = f.type === 'memory' && f.states && f.states.length > 1 ? f.states : null;
-  box.innerHTML = `<div class="ft">${f.title ? `<span class="t">${esc(f.title)}</span>` : ''}${states ? `<div class="tabs">${states.map((s, i) => `<button type="button" data-st="${esc(s.name)}" class="${i ? '' : 'on'}">${esc(s.name)}</button>`).join('')}</div>` : ''}${f.hint !== false && (states || f.type === 'flow' || f.type === 'memory') ? '<span class="fx-hint">滑過程式碼或虛線字，圖上會亮</span>' : ''}</div><div class="body"></div>${f.type === 'memory' ? '<p class="stnote"></p>' : ''}${f.caption ? `<figcaption>${f.caption}</figcaption>` : ''}`;
+  box.innerHTML = `<div class="ft">${f.title ? `<span class="t">${esc(f.title)}</span>` : ''}${['flow', 'memory', 'queue'].includes(f.type) ? '<span class="fx-swipe">可左右滑動</span>' : ''}${states ? `<div class="tabs">${states.map((s, i) => `<button type="button" data-st="${esc(s.name)}" class="${i ? '' : 'on'}">${esc(s.name)}</button>`).join('')}</div>` : ''}${f.hint !== false && (states || f.type === 'flow' || f.type === 'memory') ? '<span class="fx-hint">滑過程式碼或虛線字，圖上會亮</span>' : ''}</div><div class="body"></div>${f.type === 'memory' ? '<p class="stnote"></p>' : ''}${f.caption ? `<figcaption>${f.caption}</figcaption>` : ''}`;
   const host = $('.body', box);
   const rec = FIGS[f.id] = { f, host, box, sel: states ? states[0].name : null };
   rec.show = name => {
