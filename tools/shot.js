@@ -48,7 +48,8 @@ async function browser(fn) {
   await acquire();
   sweep();
   const prof = fs.mkdtempSync(path.join(os.tmpdir(), `lt-shot-${process.pid}-`));
-  const proc = spawn(CHROME, ['--headless=new', '--disable-gpu', '--no-first-run', '--no-default-browser-check', '--disable-background-networking', '--disable-extensions', '--hide-scrollbars', '--allow-file-access-from-files', '--remote-debugging-port=0', `--user-data-dir=${prof}`, 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] });
+  // MacAppCodeSignClone：不關掉的話，每次啟動都會在 /var/folders/…/X 留下一份 Chrome 副本
+  const proc = spawn(CHROME, ['--headless=new', '--disable-gpu', '--no-first-run', '--no-default-browser-check', '--disable-background-networking', '--disable-extensions', '--disable-features=MacAppCodeSignClone', '--hide-scrollbars', '--allow-file-access-from-files', '--remote-debugging-port=0', `--user-data-dir=${prof}`, 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] });
   live = { proc, prof };
   try {
     const url = await new Promise((ok, no) => {
