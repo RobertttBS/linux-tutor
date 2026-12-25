@@ -1,0 +1,29 @@
+From 7def2653756a8e6b9c1580c0f9e1141f74cf3c5b Mon Sep 17 00:00:00 2001
+From: Ring Dev <dev@example.com>
+Date: Sat, 10 Jan 2026 10:00:00 +0000
+Subject: [PATCH 10/16] ringlog: record the time of each message
+
+---
+ ringlog.c | 2 ++
+ 1 file changed, 2 insertions(+)
+
+diff --git a/ringlog.c b/ringlog.c
+index 9ab2de9..4a16250 100644
+--- a/ringlog.c
++++ b/ringlog.c
+@@ -11,6 +11,7 @@
+ 
+ struct entry {
+ 	char text[MSG_LEN];
++	u64 time_ns;
+ };
+ 
+ static struct entry ring[RING_SIZE];
+@@ -39,6 +40,7 @@ static ssize_t push_write(struct file *file, const char __user *ubuf,
+ 
+ 	mutex_lock(&ring_lock);
+ 	strscpy(ring_slot(head)->text, buf);
++	ring_slot(head)->time_ns = ktime_get_ns();
+ 	head++;
+ 	mutex_unlock(&ring_lock);
+ 	return len;

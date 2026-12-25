@@ -1,0 +1,81 @@
+'use strict';
+const path = require('path');
+const S = require('../../tools/code-story/scripts/story-lib.js');
+const P = S.project({ root: '/Volumes/LinuxSrc/linux', config: path.resolve(__dirname, '../../builds/b2/.config') });
+const M = 'apps/ch26-ftrace/batch.c';
+
+P.chapter({ series: __dirname + '/series.json', n: 4 })
+.recall('<p>前三回都有東西替你喊：oops、KASAN、lockdep。這回的 module <code>batch</code> 什麼都不喊。<code>dmesg</code> 乾淨，每次寫入都成功。ftrace 的原理在 Ch17 講過。</p>')
+
+.section('把不對勁寫成一條算式', {
+  goal: '有一個固定工作量，和「正確時應該是多少」的預期值。',
+  problem: '回報是「同步寫入比預期慢，而且跑久了記憶體一直長」。兩個形容詞都不能測。<code>batch</code> 有四個計數器：請求數、同步請求數、flush 次數、未歸還的 buffer 數。先決定它們之間<b>應該</b>有什麼關係。' })
+.p('規格很簡單：每個請求借一塊 buffer、用完歸還；同步請求（<code>s</code>）flush 一次，一般請求（<code>w</code>）不 flush。所以任何時候都要 <code>flushes == sync</code>、<code>outstanding == 0</code>。工作量固定為 5 個 <code>w 64</code>、3 個 <code>s 64</code>、2 個 <code>w 0</code>（長度 0 的寫入）：')
+.p('<pre>== workload: 5 x \'w 64\', 3 x \'s 64\', 2 x \'w 0\'\nreqs=10 sync=3 flushes=6 outstanding=2</pre>')
+.p('兩條算式都不成立：<code>flushes</code> 是 <code>sync</code> 的兩倍，<code>outstanding</code> 是 2。而 2 剛好等於 <code>w 0</code> 的個數，這是一條線索，還不是證據。')
+.conclude('<b>先寫下不變量，再量</b>。「慢」和「一直長」要換成兩個可比較的數字。',
+  { proof: '固定工作量下 <code>flushes=6</code>（應為 3）、<code>outstanding=2</code>（應為 0）。' })
+
+.section('確認要追的函式真的追得到', {
+  goal: '知道哪些函式在 ftrace 眼裡存在，哪些消失了。',
+  problem: '下一步想看一個請求走過哪些函式。但編譯器會 inline，被併掉的函式沒有自己的入口，ftrace 看不到。如果不先確認，「trace 裡沒有它」會被讀成「它沒被呼叫」。' })
+.p('列出這個 module 可追蹤的函式：')
+.p('<pre>$ grep \'\\[batch\\]\' /sys/kernel/tracing/available_filter_functions\nbatch_flush  batch_commit  stats_open  stats_show  batch_fill\nbatch_get    batch_put     batch_handle  req_write\n_sub_D_65535_0  _sub_I_65535_1</pre>')
+.p('原始碼裡還有一個 <code>op_is_sync()</code>，清單上沒有：')
+.code({ file: M, fn: 'static inline bool op_is_sync(char op)', title: 'op_is_sync()（案例程式）' })
+.p('就算編譯器沒有併掉它，也追不到。kernel 把 <code>inline</code> 關鍵字重新定義過，所有標 <code>inline</code> 的函式都帶 <code>notrace</code>：')
+.code({ file: 'include/linux/compiler_types.h', fn: '#define inline inline __gnu_inline __inline_maybe_unused notrace', end: '#define inline inline __gnu_inline __inline_maybe_unused notrace', focus: { n: '#define inline inline __gnu_inline __inline_maybe_unused notrace' } })
+.p('兩個 <code>_sub_…</code> 是 KASAN 在 <code>B2</code> 幫 module 產生的建構／解構函式，和本案無關；<code>B3</code> 的清單沒有它們。')
+.conclude('<b>先看清單，再解讀 trace</b>。<code>inline</code> 和被併掉的函式不會出現。',
+  { proof: '<code>available_filter_functions</code> 有 <code>batch_*</code> 6 個可追的入口，沒有 <code>op_is_sync</code>。' })
+
+.section('比較三種請求的呼叫樹', {
+  goal: '一眼看出哪種請求多做了事、哪種少做了事。',
+  problem: '六次 flush 和兩塊沒還的 buffer，是哪個分支造成的？把三種請求各送一次，並排看。' })
+.p('只追這個 module 的函式。<code>set_ftrace_filter</code> 支援 <code>:mod:</code>，tracer 用 <code>function_graph</code>，再關掉時間欄位（QEMU 的時間沒有參考價值）：')
+.p('<pre>echo \':mod:batch\' &gt; set_ftrace_filter\necho function_graph &gt; current_tracer\necho 0 &gt; options/funcgraph-duration\necho "w 64" &gt; req; echo "s 64" &gt; req; echo "w 0" &gt; req\ncat trace</pre>')
+.p('<pre>w 64                    s 64                          w 0\nreq_write() {           req_write() {                 req_write() {\n  batch_handle() {        batch_handle() {              batch_handle() {\n    batch_get();            batch_get();                  batch_get();\n    batch_fill();           batch_fill();               }\n    batch_commit();         batch_commit() {          }\n    batch_put();              batch_flush();\n  }                         }                             (沒有 batch_put)\n}                           batch_flush();   &lt;- 多一次\n                            batch_put();\n                          }\n                        }</pre>')
+.p('（三棵樹在真正的輸出裡是上下排列，這裡併排。）中間那棵有兩次 <code>batch_flush</code>：一次在 <code>batch_commit</code> 裡，一次直接在 <code>batch_handle</code> 裡。右邊那棵只有 <code>batch_get</code>，沒有 <code>batch_put</code>。兩個症狀各對到一棵樹。')
+.code({ file: M, fn: 'static noinline int batch_handle(', from: '#else', to: '#endif', title: 'batch_handle()（案例程式，節錄：原版那一支）', focus: { z: { has: 'if (!len)', near: 75 }, r: { has: 'return 0;', near: 76 }, c: { has: 'batch_commit(op_is_sync(op));', near: 78 }, f: { has: 'batch_flush();', near: 80 } } })
+.fig({ type: 'flow', id: 'paths', title: 'batch_handle 的三條路', nodes: [
+    { id: 'get', label: 'batch_get', sub: '借 buffer', kind: 'code', col: 2, row: 1 },
+    { id: 'early', label: 'return 0', sub: 'len 為 0', kind: 'bad', col: 3, row: 2 },
+    { id: 'commit', label: 'batch_commit', sub: 's 時 flush 一次', kind: 'code', col: 1, row: 2 },
+    { id: 'extra', label: 'batch_flush', sub: 's 時又一次', kind: 'bad', col: 1, row: 3 },
+    { id: 'put', label: 'batch_put', sub: '歸還', kind: 'ok', col: 2, row: 4 } ],
+  edges: [ { from: 'get', to: 'early', kind: 'drop', label: '漏掉歸還', route: 'hv' }, { from: 'get', to: 'commit', kind: 'call', route: 'hv' }, { from: 'commit', to: 'extra', kind: 'call' }, { from: 'extra', to: 'put', kind: 'call', route: 'vh' } ] })
+.p('漏呼叫是一個<b>提早 return</b>：配置之後、歸還之前離開。多呼叫是兩層都以為自己負責 flush。')
+.aside('<p>函式很多的子系統裡，改用 <code>set_graph_function</code> 指定根函式，就只記它底下的呼叫。已經知道模組名時，<code>:mod:</code> 是最快的起點。</p>', { kind: 'deep' })
+.conclude('<b>拿好的請求當對照組</b>，差異直接指到分支。',
+  { proof: '<code>s 64</code> 的樹有 2 個 <code>batch_flush</code>；<code>w 0</code> 的樹沒有 <code>batch_put</code>；GDB 在跑完整個腳本時數到 <code>batch_handle=18 batch_flush=12 batch_put=13</code>。' })
+
+.section('找出多出來那次呼叫是誰發的', {
+  goal: '不知道呼叫樹時，也能從被呼叫端反查呼叫者。',
+  problem: '上一節靠的是整棵樹。真實情況常常相反：你只知道某個函式被呼叫太多次，而呼叫它的地方有十幾個。' })
+.p('只追被呼叫的那個函式，打開 <code>func_stack_trace</code>，每次呼叫都印出當時的 stack。文件提醒要先設好 filter，不然整台機器每個函式都印 stack：')
+.p('<pre>echo batch_flush &gt; set_ftrace_filter\necho function &gt; current_tracer\necho 1 &gt; options/func_stack_trace\necho "s 64" &gt; req</pre>')
+.p('<pre>batch_flush &lt;-batch_commit\n =&gt; batch_flush =&gt; batch_commit =&gt; batch_handle =&gt; req_write =&gt; full_proxy_write =&gt; vfs_write …\nbatch_flush &lt;-batch_handle\n =&gt; batch_flush =&gt; batch_handle =&gt; req_write =&gt; full_proxy_write =&gt; vfs_write …</pre>')
+.p('一個同步請求、兩個呼叫者。第二個就是多出來的那次。')
+.p('如果要看<b>參數</b>，ftrace 的函式追蹤給不了，要用 kprobe event。<code>B2</code> 沒開 <code>CONFIG_KPROBES</code>，換 <code>B3</code>：')
+.p('<pre>echo \'p:handle batch:batch_handle op=$arg1:u8 len=$arg2:u32\' &gt;&gt; kprobe_events\necho \'p:flush batch:batch_flush\' &gt;&gt; kprobe_events\n…\nhandle: (batch_handle+0x0/0xc0 [batch]) op=119 len=64\nhandle: (batch_handle+0x0/0xc0 [batch]) op=115 len=64\nflush: (batch_flush+0x0/0x28 [batch])\nflush: (batch_flush+0x0/0x28 [batch])\nhandle: (batch_handle+0x0/0xc0 [batch]) op=119 len=0</pre>')
+.p('119 是 <code>w</code>，115 是 <code>s</code>。兩次 flush 都落在 <code>s</code> 之後。出問題的輸入是 <code>len=0</code>，不用猜。')
+.conclude('<b>多呼叫：追被呼叫端加 stack。要參數：kprobe event</b>。',
+  { proof: '<code>func_stack_trace</code> 列出兩個不同的呼叫者 <code>batch_commit</code>、<code>batch_handle</code>；<code>B3</code> 的 kprobe 記到 <code>len=0</code> 那次沒有伴隨任何 <code>flush</code>。' })
+
+.section('用配置事件抓出沒歸還的那幾塊', {
+  goal: '列出「配置了、沒有釋放」的物件，並知道現成的洩漏偵測器這次沒幫上忙。',
+  problem: '函式追蹤看的是呼叫，不是物件。同一個函式借了很多塊，哪一塊沒還？核心的 slab 配置有現成的 tracepoint，可以逐筆對帳。' })
+.p('<code>kmem:kmalloc</code> 和 <code>kmem:kfree</code> 事件都帶呼叫點 <code>call_site</code> 和指標 <code>ptr</code>。整機的配置太多，用 filter 只留本 module 的兩個呼叫點。<code>.function</code> 後綴讓一個位址跟「整個函式的範圍」比較：')
+.p('<pre>echo \'call_site.function == batch_get\' &gt; events/kmem/kmalloc/filter\necho \'call_site.function == batch_put\' &gt; events/kmem/kfree/filter\necho 1 &gt; events/kmem/kmalloc/enable\necho 1 &gt; events/kmem/kfree/enable\nfor op in "w 64" "w 0" "s 64" "w 0"; do echo "$op" &gt; req; done</pre>')
+.p('<pre>kmalloc: call_site=batch_get+0x44 ptr=0000000029d1dce2 bytes_req=192 bytes_alloc=256\nkfree:   call_site=batch_put+0x2c ptr=0000000029d1dce2\nkmalloc: call_site=batch_get+0x44 ptr=00000000de8f817e\nkmalloc: call_site=batch_get+0x44 ptr=00000000b558e6ff\nkfree:   call_site=batch_put+0x2c ptr=00000000b558e6ff\nkmalloc: call_site=batch_get+0x44 ptr=00000000267be986</pre>')
+.p('逐筆配對，<code>de8f817e</code> 和 <code>267be986</code> 沒有對應的 <code>kfree</code>，就是兩個 <code>w 0</code>。指標是雜湊過的值，只能拿來配對，不能拿來解參考。對帳要照時間順序：釋放過的位址可能馬上被下一次配置重用。')
+.p('<code>B2</code> 其實開了 <code>CONFIG_DEBUG_KMEMLEAK</code>。跑完工作量後手動掃描四次，每次間隔 6 秒：<code>suspects: 0</code>。此時 <code>outstanding</code> 是 5。kmemleak 是保守掃描：記憶體裡任何看起來像指向該區塊的值，都算「還有人指著」，文件也寫了這會造成漏報。本例漏掉的確切原因<b>未確認</b>。')
+.fig({ type: 'table', id: 'tools', title: '同一個洩漏，兩種工具', cols: ['方法', '看的是', '本例結果'], rows: [
+  { cells: ['kmalloc／kfree 事件配對', '每一次配置與釋放', '抓到，逐筆有呼叫點'], cls: 'ok' },
+  { cells: ['kmemleak 掃描', '有沒有指標還指著', '0 筆'], cls: 'bad' } ] })
+.conclude('<b>工具沒報不等於沒有洩漏</b>。已知呼叫點時，直接對帳最可靠。',
+  { proof: '四筆 <code>kmalloc</code> 只有兩筆有 <code>kfree</code>；kmemleak 四次掃描都是 <code>suspects: 0</code>。', cite: ['Documentation/dev-tools/kmemleak.rst', 'To keep the algorithm simple, kmemleak scans for values pointing to any'] })
+
+.verify('<p><code>verify/run.sh ch26-ftrace-b2</code> 用 <code>add-symbol-file</code> 把 <code>batch.ko</code> 的符號載到 module 的實際位址，在三個函式下中斷點數次數：</p><pre>ch26 module=batch num_ftrace_callsites=12\nch26 batch_handle=18 batch_flush=12 batch_put=13</pre><p>18 個請求裡 6 個同步，應該 flush 6 次、歸還 18 次；實際 12 次和 13 次。修正版（提早 return 前先歸還、拿掉第二次 flush）跑原本的工作量：<code>reqs=10 sync=3 flushes=3 outstanding=0</code>。</p>')
+.next('到這裡都是「讀現在的程式找 bug」。如果只知道上個版本是好的，可以反過來：讓機器找出是哪次改動。')
+.emit();

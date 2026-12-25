@@ -1,0 +1,42 @@
+From 03e564ad5895b7d6693570a1fc46c5264b12924c Mon Sep 17 00:00:00 2001
+From: Ring Dev <dev@example.com>
+Date: Mon, 5 Jan 2026 10:00:00 +0000
+Subject: [PATCH 05/16] ringlog: add clear file
+
+---
+ ringlog.c | 15 +++++++++++++++
+ 1 file changed, 15 insertions(+)
+
+diff --git a/ringlog.c b/ringlog.c
+index 59d7272..76d37c8 100644
+--- a/ringlog.c
++++ b/ringlog.c
+@@ -37,6 +37,20 @@ static ssize_t push_write(struct file *file, const char __user *ubuf,
+ 	return len;
+ }
+ 
++static ssize_t clear_write(struct file *file, const char __user *ubuf,
++			   size_t len, loff_t *ppos)
++{
++	mutex_lock(&ring_lock);
++	head = 0;
++	mutex_unlock(&ring_lock);
++	return len;
++}
++
++static const struct file_operations clear_fops = {
++	.owner = THIS_MODULE,
++	.write = clear_write,
++};
++
+ static const struct file_operations push_fops = {
+ 	.owner = THIS_MODULE,
+ 	.write = push_write,
+@@ -68,6 +82,7 @@ static int __init ringlog_init(void)
+ 	debugfs_create_file("push", 0200, dir, NULL, &push_fops);
+ 	debugfs_create_file("dump", 0400, dir, NULL, &dump_fops);
+ 	debugfs_create_file("stats", 0400, dir, NULL, &stats_fops);
++	debugfs_create_file("clear", 0200, dir, NULL, &clear_fops);
+ 	return 0;
+ }
+ 

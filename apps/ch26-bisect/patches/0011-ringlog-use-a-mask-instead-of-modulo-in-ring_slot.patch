@@ -1,0 +1,23 @@
+From 7f3303c4734b7ab23fe8820a04e10d99dfbbfd6f Mon Sep 17 00:00:00 2001
+From: Ring Dev <dev@example.com>
+Date: Sun, 11 Jan 2026 10:00:00 +0000
+Subject: [PATCH 11/16] ringlog: use a mask instead of modulo in ring_slot()
+
+Division is slow on the push path.
+---
+ ringlog.c | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/ringlog.c b/ringlog.c
+index 4a16250..0df98b5 100644
+--- a/ringlog.c
++++ b/ringlog.c
+@@ -21,7 +21,7 @@ static struct dentry *dir;
+ 
+ static struct entry *ring_slot(unsigned long seq)
+ {
+-	return &ring[seq % RING_SIZE];
++	return &ring[seq & (RING_SIZE - 1)];
+ }
+ 
+ static ssize_t push_write(struct file *file, const char __user *ubuf,

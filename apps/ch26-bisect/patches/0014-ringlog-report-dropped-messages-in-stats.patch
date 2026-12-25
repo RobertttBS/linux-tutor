@@ -1,0 +1,25 @@
+From 1182d8d58d6acff878a977a5f6073d715e35b589 Mon Sep 17 00:00:00 2001
+From: Ring Dev <dev@example.com>
+Date: Wed, 14 Jan 2026 10:00:00 +0000
+Subject: [PATCH 14/16] ringlog: report dropped messages in stats
+
+---
+ ringlog.c | 5 ++++-
+ 1 file changed, 4 insertions(+), 1 deletion(-)
+
+diff --git a/ringlog.c b/ringlog.c
+index dc75db4..6c1c318 100644
+--- a/ringlog.c
++++ b/ringlog.c
+@@ -89,7 +89,10 @@ DEFINE_SHOW_ATTRIBUTE(dump);
+ 
+ static int stats_show(struct seq_file *m, void *unused)
+ {
+-	seq_printf(m, "pushed=%lu\n", READ_ONCE(head));
++	unsigned long n = READ_ONCE(head);
++
++	seq_printf(m, "pushed=%lu dropped=%lu\n", n,
++		   n > RING_SIZE ? n - RING_SIZE : 0);
+ 	return 0;
+ }
+ DEFINE_SHOW_ATTRIBUTE(stats);

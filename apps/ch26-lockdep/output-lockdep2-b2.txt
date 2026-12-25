@@ -1,0 +1,101 @@
+linux-tutor boot ok: 7.4.0
+[    6.536295] ledger: loading out-of-tree module taints kernel.
+== reload, rotate
+[    6.562320] 
+[    6.562497] ======================================================
+[    6.562596] WARNING: possible circular locking dependency detected
+[    6.562920] 7.4.0 #1 Tainted: G           O       
+[    6.563072] ------------------------------------------------------
+[    6.563159] test/71 is trying to acquire lock:
+[    6.563249] ffff800009782400 (cfg_lock){+.+.}-{4:4}, at: do_rotate+0x3c/0x80 [ledger]
+[    6.564405] 
+[    6.564405] but task is already holding lock:
+[    6.564507] ffff8000097824c0 (log_lock){+.+.}-{4:4}, at: do_rotate+0x30/0x80 [ledger]
+[    6.564659] 
+[    6.564659] which lock already depends on the new lock.
+[    6.564659] 
+[    6.564765] 
+[    6.564765] the existing dependency chain (in reverse order) is:
+[    6.564870] 
+[    6.564870] -> #1 (log_lock){+.+.}-{4:4}:
+[    6.565079]        lock_acquire+0x38c/0x3c8
+[    6.565467]        __mutex_lock+0x1ac/0x1400
+[    6.565561]        mutex_lock_nested+0x2c/0x40
+[    6.565652]        do_reload+0x3c/0x78 [ledger]
+[    6.565737]        cmd_write+0x338/0x3b8 [ledger]
+[    6.565820]        full_proxy_write+0xe0/0x170
+[    6.566087]        vfs_write+0x1dc/0xc80
+[    6.566173]        ksys_write+0xf0/0x1e0
+[    6.566242]        __arm64_sys_write+0x74/0xc0
+[    6.566319]        invoke_syscall.constprop.0+0x64/0x330
+[    6.566417]        el0_svc_common.constprop.0+0xa8/0x250
+[    6.566520]        do_el0_svc+0x44/0x68
+[    6.566596]        el0_svc+0x4c/0x198
+[    6.566663]        el0t_64_sync_handler+0xa0/0xf0
+[    6.566739]        el0t_64_sync+0x198/0x1a0
+[    6.566842] 
+[    6.566842] -> #0 (cfg_lock){+.+.}-{4:4}:
+[    6.566974]        check_prev_add+0x10c/0xdc0
+[    6.567051]        __lock_acquire+0x1330/0x1618
+[    6.567126]        lock_acquire+0x38c/0x3c8
+[    6.567198]        __mutex_lock+0x1ac/0x1400
+[    6.567272]        mutex_lock_nested+0x2c/0x40
+[    6.567352]        do_rotate+0x3c/0x80 [ledger]
+[    6.567432]        cmd_write+0x330/0x3b8 [ledger]
+[    6.567509]        full_proxy_write+0xe0/0x170
+[    6.567594]        vfs_write+0x1dc/0xc80
+[    6.567665]        ksys_write+0xf0/0x1e0
+[    6.567732]        __arm64_sys_write+0x74/0xc0
+[    6.567805]        invoke_syscall.constprop.0+0x64/0x330
+[    6.567886]        el0_svc_common.constprop.0+0xa8/0x250
+[    6.567971]        do_el0_svc+0x44/0x68
+[    6.568038]        el0_svc+0x4c/0x198
+[    6.568104]        el0t_64_sync_handler+0xa0/0xf0
+[    6.568181]        el0t_64_sync+0x198/0x1a0
+[    6.568258] 
+[    6.568258] other info that might help us debug this:
+[    6.568258] 
+[    6.568385]  Possible unsafe locking scenario:
+[    6.568385] 
+[    6.568466]        CPU0                    CPU1
+[    6.568532]        ----                    ----
+[    6.568614]   lock(log_lock);
+[    6.568695]                                lock(cfg_lock);
+[    6.568796]                                lock(log_lock);
+[    6.568899]   lock(cfg_lock);
+[    6.568974] 
+[    6.568974]  *** DEADLOCK ***
+[    6.568974] 
+[    6.569099] locks held by test/71: 2, on CPU#1:
+[    6.569184]  #0: ffff00000aed6450 (sb_writers#4){.+.+}-{0:0}, at: vfs_write+0x6b4/0xc80
+[    6.569483]  #1: ffff8000097824c0 (log_lock){+.+.}-{4:4}, at: do_rotate+0x30/0x80 [ledger]
+[    6.569689] 
+[    6.569689] stack backtrace:
+[    6.570032] CPU: 1 UID: 0 PID: 71 Comm: test Tainted: G           O        7.4.0 #1 PREEMPT(full) 
+[    6.570197] Tainted: [O]=OOT_MODULE
+[    6.570263] Hardware name: linux,dummy-virt (DT)
+[    6.570456] Call trace:
+[    6.570606]  show_stack+0x20/0x40 (C)
+[    6.570733]  dump_stack_lvl+0x70/0x98
+[    6.570800]  dump_stack+0x1c/0x28
+[    6.570864]  print_circular_bug+0x324/0x3b0
+[    6.570938]  check_noncircular+0x178/0x198
+[    6.571013]  check_prev_add+0x10c/0xdc0
+[    6.571085]  __lock_acquire+0x1330/0x1618
+[    6.571157]  lock_acquire+0x38c/0x3c8
+[    6.571227]  __mutex_lock+0x1ac/0x1400
+[    6.571296]  mutex_lock_nested+0x2c/0x40
+[    6.571367]  do_rotate+0x3c/0x80 [ledger]
+[    6.571442]  cmd_write+0x330/0x3b8 [ledger]
+[    6.571518]  full_proxy_write+0xe0/0x170
+[    6.571592]  vfs_write+0x1dc/0xc80
+[    6.571658]  ksys_write+0xf0/0x1e0
+[    6.571721]  __arm64_sys_write+0x74/0xc0
+[    6.571790]  invoke_syscall.constprop.0+0x64/0x330
+[    6.571868]  el0_svc_common.constprop.0+0xa8/0x250
+[    6.571948]  do_el0_svc+0x44/0x68
+[    6.572014]  el0_svc+0x4c/0x198
+[    6.572076]  el0t_64_sync_handler+0xa0/0xf0
+[    6.572147]  el0t_64_sync+0x198/0x1a0
+== possible circular reports: 1
+[    6.628741] reboot: Power down

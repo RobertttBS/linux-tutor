@@ -1,0 +1,32 @@
+From 03ad73e9f305f8722abeeedb2a863f76ec0a3f73 Mon Sep 17 00:00:00 2001
+From: Ring Dev <dev@example.com>
+Date: Tue, 13 Jan 2026 10:00:00 +0000
+Subject: [PATCH 13/16] ringlog: add verbose module parameter
+
+---
+ ringlog.c | 5 +++++
+ 1 file changed, 5 insertions(+)
+
+diff --git a/ringlog.c b/ringlog.c
+index 6eefa87..dc75db4 100644
+--- a/ringlog.c
++++ b/ringlog.c
+@@ -18,6 +18,9 @@ struct entry {
+ 	u64 time_ns;
+ };
+ 
++static bool verbose;
++module_param(verbose, bool, 0644);
++
+ static struct entry ring[RING_SIZE];
+ static unsigned long head;	/* number of messages ever pushed */
+ static DEFINE_MUTEX(ring_lock);
+@@ -46,6 +49,8 @@ static ssize_t push_write(struct file *file, const char __user *ubuf,
+ 	strscpy(ring_slot(head)->text, buf);
+ 	ring_slot(head)->time_ns = ktime_get_ns();
+ 	head++;
++	if (verbose)
++		pr_info("ringlog: push %s\n", buf);
+ 	mutex_unlock(&ring_lock);
+ 	return len;
+ }

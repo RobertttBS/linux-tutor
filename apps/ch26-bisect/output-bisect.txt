@@ -1,0 +1,145 @@
+$ make-repo.sh
+c4f6f5e ringlog: add in-memory message ring
+cca164a ringlog: truncate long messages instead of rejecting them
+a4d1b2f ringlog: add stats file
+fd07d30 ringlog: shrink the ring to 6 entries to save memory
+03e564a ringlog: add clear file
+0aa9278 ringlog: reject empty messages
+61dce19 ringlog: factor out ring_slot()
+8f6a344 ringlog: rename entry::msg to entry::text
+1bdc6d4 ringlog: fix build after the rename
+7def265 ringlog: record the time of each message
+7f3303c ringlog: use a mask instead of modulo in ring_slot()
+6709525 ringlog: document the debugfs files
+03ad73e ringlog: add verbose module parameter
+1182d8d ringlog: report dropped messages in stats
+bae2e89 ringlog: wipe old messages on clear
+0330fec ringlog: release 1.1
+
+$ test.sh (v1.0)
+ringlog-test: dump = m3 m4 m5 m6 m7 m8 m9 m10
+ringlog-test: PASS
+ringlog-test: done
+exit=0
+
+$ test.sh (main)
+ringlog-test: dump = m7 m8 m7 m8 m9 m10
+ringlog-test: FAIL
+ringlog-test: done
+exit=1
+
+$ git bisect run test-naive.sh
+Bisecting: 7 revisions left to test after this (roughly 3 steps)
+[8f6a344b4bb342286eda436b7b4b089e500e79df] ringlog: rename entry::msg to entry::text
+running '/Users/robert/Desktop/linux-tutor/apps/ch26-bisect/test-naive.sh'
+ringlog.c:73:53: error: ‘struct entry’ has no member named ‘msg’
+Bisecting: 3 revisions left to test after this (roughly 2 steps)
+[fd07d30bdf0e0c35bc78f3f330e45855b15af281] ringlog: shrink the ring to 6 entries to save memory
+running '/Users/robert/Desktop/linux-tutor/apps/ch26-bisect/test-naive.sh'
+ringlog-test: dump = m5 m6 m7 m8 m9 m10
+ringlog-test: PASS
+ringlog-test: done
+Bisecting: 1 revision left to test after this (roughly 1 step)
+[0aa9278d1995cada7b5522280a47fa538508de33] ringlog: reject empty messages
+running '/Users/robert/Desktop/linux-tutor/apps/ch26-bisect/test-naive.sh'
+ringlog-test: dump = m5 m6 m7 m8 m9 m10
+ringlog-test: PASS
+ringlog-test: done
+Bisecting: 0 revisions left to test after this (roughly 0 steps)
+[61dce198e46bdadb228a1c537c0d81caf79b05a9] ringlog: factor out ring_slot()
+running '/Users/robert/Desktop/linux-tutor/apps/ch26-bisect/test-naive.sh'
+ringlog-test: dump = m5 m6 m7 m8 m9 m10
+ringlog-test: PASS
+ringlog-test: done
+8f6a344b4bb342286eda436b7b4b089e500e79df is the first bad commit
+commit 8f6a344b4bb342286eda436b7b4b089e500e79df
+Author: Ring Dev <dev@example.com>
+Date:   Thu Jan 8 10:00:00 2026 +0000
+
+    ringlog: rename entry::msg to entry::text
+
+ ringlog.c | 4 ++--
+ 1 file changed, 2 insertions(+), 2 deletions(-)
+bisect found first bad commit
+
+real	0m37.011s
+user	0m41.376s
+sys	0m3.022s
+
+$ git bisect log
+# bad: [0330fec3477705658e17d594e898d5e790df5cf6] ringlog: release 1.1
+# good: [c4f6f5ebddcaa120b955c10294905c6995aeef14] ringlog: add in-memory message ring
+git bisect start 'main' 'v1.0'
+# bad: [8f6a344b4bb342286eda436b7b4b089e500e79df] ringlog: rename entry::msg to entry::text
+git bisect bad 8f6a344b4bb342286eda436b7b4b089e500e79df
+# good: [fd07d30bdf0e0c35bc78f3f330e45855b15af281] ringlog: shrink the ring to 6 entries to save memory
+git bisect good fd07d30bdf0e0c35bc78f3f330e45855b15af281
+# good: [0aa9278d1995cada7b5522280a47fa538508de33] ringlog: reject empty messages
+git bisect good 0aa9278d1995cada7b5522280a47fa538508de33
+# good: [61dce198e46bdadb228a1c537c0d81caf79b05a9] ringlog: factor out ring_slot()
+git bisect good 61dce198e46bdadb228a1c537c0d81caf79b05a9
+# first bad commit: [8f6a344b4bb342286eda436b7b4b089e500e79df] ringlog: rename entry::msg to entry::text
+
+$ git bisect run test.sh
+Previous HEAD position was 61dce19 ringlog: factor out ring_slot()
+Switched to branch 'main'
+Bisecting: 7 revisions left to test after this (roughly 3 steps)
+[8f6a344b4bb342286eda436b7b4b089e500e79df] ringlog: rename entry::msg to entry::text
+running '/Users/robert/Desktop/linux-tutor/apps/ch26-bisect/test.sh'
+ringlog.c:73:53: error: ‘struct entry’ has no member named ‘msg’
+Bisecting: 6 revisions left to test after this (roughly 3 steps)
+[1bdc6d46564d736bf1af0079315c831a7fed7ff3] ringlog: fix build after the rename
+running '/Users/robert/Desktop/linux-tutor/apps/ch26-bisect/test.sh'
+ringlog-test: dump = m5 m6 m7 m8 m9 m10
+ringlog-test: PASS
+ringlog-test: done
+Bisecting: 2 revisions left to test after this (roughly 2 steps)
+[03ad73e9f305f8722abeeedb2a863f76ec0a3f73] ringlog: add verbose module parameter
+running '/Users/robert/Desktop/linux-tutor/apps/ch26-bisect/test.sh'
+ringlog-test: dump = m7 m8 m7 m8 m9 m10
+ringlog-test: FAIL
+ringlog-test: done
+Bisecting: 1 revision left to test after this (roughly 1 step)
+[7f3303c4734b7ab23fe8820a04e10d99dfbbfd6f] ringlog: use a mask instead of modulo in ring_slot()
+running '/Users/robert/Desktop/linux-tutor/apps/ch26-bisect/test.sh'
+ringlog-test: dump = m7 m8 m7 m8 m9 m10
+ringlog-test: FAIL
+ringlog-test: done
+Bisecting: 0 revisions left to test after this (roughly 0 steps)
+[7def2653756a8e6b9c1580c0f9e1141f74cf3c5b] ringlog: record the time of each message
+running '/Users/robert/Desktop/linux-tutor/apps/ch26-bisect/test.sh'
+ringlog-test: dump = m5 m6 m7 m8 m9 m10
+ringlog-test: PASS
+ringlog-test: done
+7f3303c4734b7ab23fe8820a04e10d99dfbbfd6f is the first bad commit
+commit 7f3303c4734b7ab23fe8820a04e10d99dfbbfd6f
+Author: Ring Dev <dev@example.com>
+Date:   Sun Jan 11 10:00:00 2026 +0000
+
+    ringlog: use a mask instead of modulo in ring_slot()
+    
+    Division is slow on the push path.
+
+ ringlog.c | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+bisect found first bad commit
+
+
+real	0m47.791s
+user	0m52.682s
+sys	0m3.860s
+$ git bisect log
+# bad: [0330fec3477705658e17d594e898d5e790df5cf6] ringlog: release 1.1
+# good: [c4f6f5ebddcaa120b955c10294905c6995aeef14] ringlog: add in-memory message ring
+git bisect start 'main' 'v1.0'
+# skip: [8f6a344b4bb342286eda436b7b4b089e500e79df] ringlog: rename entry::msg to entry::text
+git bisect skip 8f6a344b4bb342286eda436b7b4b089e500e79df
+# good: [1bdc6d46564d736bf1af0079315c831a7fed7ff3] ringlog: fix build after the rename
+git bisect good 1bdc6d46564d736bf1af0079315c831a7fed7ff3
+# bad: [03ad73e9f305f8722abeeedb2a863f76ec0a3f73] ringlog: add verbose module parameter
+git bisect bad 03ad73e9f305f8722abeeedb2a863f76ec0a3f73
+# bad: [7f3303c4734b7ab23fe8820a04e10d99dfbbfd6f] ringlog: use a mask instead of modulo in ring_slot()
+git bisect bad 7f3303c4734b7ab23fe8820a04e10d99dfbbfd6f
+# good: [7def2653756a8e6b9c1580c0f9e1141f74cf3c5b] ringlog: record the time of each message
+git bisect good 7def2653756a8e6b9c1580c0f9e1141f74cf3c5b
+# first bad commit: [7f3303c4734b7ab23fe8820a04e10d99dfbbfd6f] ringlog: use a mask instead of modulo in ring_slot()

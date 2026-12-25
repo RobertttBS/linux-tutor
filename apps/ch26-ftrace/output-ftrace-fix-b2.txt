@@ -1,0 +1,70 @@
+linux-tutor boot ok: 7.4.0[    7.120915] batch: loading out-of-tree module taints kernel.
+
+== workload: 5 x 'w 64', 3 x 's 64', 2 x 'w 0'
+reqs=10 sync=3 flushes=3 outstanding=0
+== tainted=4096
+== which batch functions can be traced
+batch_flush [batch]
+batch_commit [batch]
+stats_open [batch]
+stats_show [batch]
+batch_fill [batch]
+batch_get [batch]
+batch_put [batch]
+batch_handle [batch]
+req_write [batch]
+_sub_D_65535_0 [batch]
+_sub_I_65535_1 [batch]
+== function_graph: one request of each kind
+ 0) req_write [batch]() {
+ 0)   batch_handle [batch]() {
+ 0)     batch_get [batch]();
+ 0)     batch_fill [batch]();
+ 0)     batch_commit [batch]();
+ 0)     batch_put [batch]();
+ 0)   }
+ 0) }
+ 0) req_write [batch]() {
+ 0)   batch_handle [batch]() {
+ 0)     batch_get [batch]();
+ 0)     batch_fill [batch]();
+ 0)     batch_commit [batch]() {
+ 0)       batch_flush [batch]();
+ 0)     }
+ 0)     batch_put [batch]();
+ 0)   }
+ 0) }
+ 0) req_write [batch]() {
+ 0)   batch_handle [batch]() {
+ 0)     batch_get [batch]();
+ 0)     batch_put [batch]();
+ 0)   }
+ 0) }
+== who calls batch_flush
+            test-71      [000] .....     9.158398: batch_flush <-batch_commit
+            test-71      [000] .....     9.159006: <stack trace>
+ => batch_flush
+ => batch_commit
+ => batch_handle
+ => req_write
+ => full_proxy_write
+ => vfs_write
+ => ksys_write
+ => __arm64_sys_write
+ => invoke_syscall.constprop.0
+ => el0_svc_common.constprop.0
+ => do_el0_svc
+ => el0_svc
+ => el0t_64_sync_handler
+ => el0t_64_sync
+== tracepoints: kmalloc from batch_get, every kfree
+            test-71      [001] .....     9.650492: kmalloc: call_site=batch_get+0x44/0x80 [batch] ptr=00000000edfba369 bytes_req=192 bytes_alloc=256 gfp_flags=GFP_KERNEL node=-1 accounted=false
+            test-71      [001] .....     9.653780: kfree: call_site=batch_put+0x2c/0x40 [batch] ptr=00000000edfba369
+            test-71      [001] .....     9.655400: kmalloc: call_site=batch_get+0x44/0x80 [batch] ptr=000000009541fd60 bytes_req=192 bytes_alloc=256 gfp_flags=GFP_KERNEL node=-1 accounted=false
+            test-71      [001] .....     9.655424: kfree: call_site=batch_put+0x2c/0x40 [batch] ptr=000000009541fd60
+            test-71      [001] .....     9.656083: kmalloc: call_site=batch_get+0x44/0x80 [batch] ptr=0000000075ea266f bytes_req=192 bytes_alloc=256 gfp_flags=GFP_KERNEL node=-1 accounted=false
+            test-71      [001] .....     9.656116: kfree: call_site=batch_put+0x2c/0x40 [batch] ptr=0000000075ea266f
+            test-71      [001] .....     9.656614: kmalloc: call_site=batch_get+0x44/0x80 [batch] ptr=00000000dd19d14e bytes_req=192 bytes_alloc=256 gfp_flags=GFP_KERNEL node=-1 accounted=false
+            test-71      [001] .....     9.656625: kfree: call_site=batch_put+0x2c/0x40 [batch] ptr=00000000dd19d14e
+reqs=18 sync=6 flushes=6 outstanding=0
+[    9.827354] reboot: Power down

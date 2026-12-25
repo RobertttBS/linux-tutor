@@ -1,0 +1,89 @@
+linux-tutor boot ok: 7.4.0
+[    8.550489] batch: loading out-of-tree module taints kernel.
+== workload: 5 x 'w 64', 3 x 's 64', 2 x 'w 0'
+reqs=10 sync=3 flushes=6 outstanding=2
+== tainted=4096
+== which batch functions can be traced
+batch_flush [batch]
+batch_commit [batch]
+stats_open [batch]
+stats_show [batch]
+batch_fill [batch]
+batch_get [batch]
+batch_put [batch]
+batch_handle [batch]
+req_write [batch]
+_sub_D_65535_0 [batch]
+_sub_I_65535_1 [batch]
+== function_graph: one request of each kind
+ 1) req_write [batch]() {
+ 1)   batch_handle [batch]() {
+ 1)     batch_get [batch]();
+ 1)     batch_fill [batch]();
+ 1)     batch_commit [batch]();
+ 1)     batch_put [batch]();
+ 1)   }
+ 1) }
+ 1) req_write [batch]() {
+ 1)   batch_handle [batch]() {
+ 1)     batch_get [batch]();
+ 1)     batch_fill [batch]();
+ 1)     batch_commit [batch]() {
+ 1)       batch_flush [batch]();
+ 1)     }
+ 1)     batch_flush [batch]();
+ 1)     batch_put [batch]();
+ 1)   }
+ 1) }
+ 1) req_write [batch]() {
+ 1)   batch_handle [batch]() {
+ 1)     batch_get [batch]();
+ 1)   }
+ 1) }
+== who calls batch_flush
+            test-71      [001] .....    10.851601: batch_flush <-batch_commit
+            test-71      [001] .....    10.851903: <stack trace>
+ => batch_flush
+ => batch_commit
+ => batch_handle
+ => req_write
+ => full_proxy_write
+ => vfs_write
+ => ksys_write
+ => __arm64_sys_write
+ => invoke_syscall.constprop.0
+ => el0_svc_common.constprop.0
+ => do_el0_svc
+ => el0_svc
+ => el0t_64_sync_handler
+ => el0t_64_sync
+            test-71      [001] .....    10.852095: batch_flush <-batch_handle
+            test-71      [001] .....    10.852101: <stack trace>
+ => batch_flush
+ => batch_handle
+ => req_write
+ => full_proxy_write
+ => vfs_write
+ => ksys_write
+ => __arm64_sys_write
+ => invoke_syscall.constprop.0
+ => el0_svc_common.constprop.0
+ => do_el0_svc
+ => el0_svc
+ => el0t_64_sync_handler
+ => el0t_64_sync
+== tracepoints: kmalloc from batch_get, every kfree
+            test-71      [001] .....    11.188781: kmalloc: call_site=batch_get+0x44/0x80 [batch] ptr=000000005128df20 bytes_req=192 bytes_alloc=256 gfp_flags=GFP_KERNEL node=-1 accounted=false
+            test-71      [001] .....    11.189050: kfree: call_site=batch_put+0x2c/0x40 [batch] ptr=000000005128df20
+            test-71      [001] .....    11.189629: kmalloc: call_site=batch_get+0x44/0x80 [batch] ptr=000000002ee71dbd bytes_req=192 bytes_alloc=256 gfp_flags=GFP_KERNEL node=-1 accounted=false
+            test-71      [001] .....    11.190112: kmalloc: call_site=batch_get+0x44/0x80 [batch] ptr=00000000d2420c08 bytes_req=192 bytes_alloc=256 gfp_flags=GFP_KERNEL node=-1 accounted=false
+            test-71      [001] .....    11.190131: kfree: call_site=batch_put+0x2c/0x40 [batch] ptr=00000000d2420c08
+            test-71      [001] .....    11.190577: kmalloc: call_site=batch_get+0x44/0x80 [batch] ptr=00000000a5306c27 bytes_req=192 bytes_alloc=256 gfp_flags=GFP_KERNEL node=-1 accounted=false
+reqs=18 sync=6 flushes=12 outstanding=5
+== kmemleak
+== scan 1 suspects: 0
+== scan 2 suspects: 0
+== scan 3 suspects: 0
+== scan 4 suspects: 0
+== suspects: 0
+[   55.733979] reboot: Power down

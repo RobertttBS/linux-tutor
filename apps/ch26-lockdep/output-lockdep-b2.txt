@@ -1,0 +1,139 @@
+linux-tutor boot ok: 7.4.0
+[    5.544697] ledger: loading out-of-tree module taints kernel.
+ debug_locks:                             1
+== deposit
+== audit
+[    5.596518] 
+[    5.596693] ======================================================
+[    5.596788] WARNING: possible circular locking dependency detected
+[    5.597128] 7.4.0 #1 Tainted: G           O       
+[    5.597282] ------------------------------------------------------
+[    5.597421] test/71 is trying to acquire lock:
+[    5.597550] ffff800009782280 (account_lock){+.+.}-{4:4}, at: do_audit+0x48/0x78 [ledger]
+[    5.598723] 
+[    5.598723] but task is already holding lock:
+[    5.598829] ffff800009782340 (audit_lock){+.+.}-{4:4}, at: do_audit+0x34/0x78 [ledger]
+[    5.599001] 
+[    5.599001] which lock already depends on the new lock.
+[    5.599001] 
+[    5.599111] 
+[    5.599111] the existing dependency chain (in reverse order) is:
+[    5.599222] 
+[    5.599222] -> #1 (audit_lock){+.+.}-{4:4}:
+[    5.599377]        lock_acquire+0x38c/0x3c8
+[    5.599688]        __mutex_lock+0x1ac/0x1400
+[    5.599770]        mutex_lock_nested+0x2c/0x40
+[    5.599850]        do_deposit+0x4c/0x90 [ledger]
+[    5.599935]        cmd_write+0x140/0x3b8 [ledger]
+[    5.600016]        full_proxy_write+0xe0/0x170
+[    5.600095]        vfs_write+0x1dc/0xc80
+[    5.600162]        ksys_write+0xf0/0x1e0
+[    5.600232]        __arm64_sys_write+0x74/0xc0
+[    5.600304]        invoke_syscall.constprop.0+0x64/0x330
+[    5.600389]        el0_svc_common.constprop.0+0xa8/0x250
+[    5.600473]        do_el0_svc+0x44/0x68
+[    5.600541]        el0_svc+0x4c/0x198
+[    5.600606]        el0t_64_sync_handler+0xa0/0xf0
+[    5.600683]        el0t_64_sync+0x198/0x1a0
+[    5.600771] 
+[    5.600771] -> #0 (account_lock){+.+.}-{4:4}:
+[    5.600886]        check_prev_add+0x10c/0xdc0
+[    5.600971]        __lock_acquire+0x1330/0x1618
+[    5.601049]        lock_acquire+0x38c/0x3c8
+[    5.601124]        __mutex_lock+0x1ac/0x1400
+[    5.601198]        mutex_lock_nested+0x2c/0x40
+[    5.601276]        do_audit+0x48/0x78 [ledger]
+[    5.601354]        cmd_write+0x1d4/0x3b8 [ledger]
+[    5.601550]        full_proxy_write+0xe0/0x170
+[    5.601677]        vfs_write+0x1dc/0xc80
+[    5.601750]        ksys_write+0xf0/0x1e0
+[    5.601827]        __arm64_sys_write+0x74/0xc0
+[    5.601905]        invoke_syscall.constprop.0+0x64/0x330
+[    5.601996]        el0_svc_common.constprop.0+0xa8/0x250
+[    5.602089]        do_el0_svc+0x44/0x68
+[    5.602162]        el0_svc+0x4c/0x198
+[    5.602231]        el0t_64_sync_handler+0xa0/0xf0
+[    5.602310]        el0t_64_sync+0x198/0x1a0
+[    5.602399] 
+[    5.602399] other info that might help us debug this:
+[    5.602399] 
+[    5.602530]  Possible unsafe locking scenario:
+[    5.602530] 
+[    5.602617]        CPU0                    CPU1
+[    5.602734]        ----                    ----
+[    5.602815]   lock(audit_lock);
+[    5.602908]                                lock(account_lock);
+[    5.603057]                                lock(audit_lock);
+[    5.603171]   lock(account_lock);
+[    5.603251] 
+[    5.603251]  *** DEADLOCK ***
+[    5.603251] 
+[    5.603377] locks held by test/71: 2, on CPU#1:
+[    5.603456]  #0: ffff00000ae48450 (sb_writers#4){.+.+}-{0:0}, at: vfs_write+0x6b4/0xc80
+[    5.603650]  #1: ffff800009782340 (audit_lock){+.+.}-{4:4}, at: do_audit+0x34/0x78 [ledger]
+[    5.603817] 
+[    5.603817] stack backtrace:
+[    5.604145] CPU: 1 UID: 0 PID: 71 Comm: test Tainted: G           O        7.4.0 #1 PREEMPT(full) 
+[    5.604316] Tainted: [O]=OOT_MODULE
+[    5.604382] Hardware name: linux,dummy-virt (DT)
+[    5.604575] Call trace:
+[    5.604712]  show_stack+0x20/0x40 (C)
+[    5.604838]  dump_stack_lvl+0x70/0x98
+[    5.604907]  dump_stack+0x1c/0x28
+[    5.604981]  print_circular_bug+0x324/0x3b0
+[    5.605057]  check_noncircular+0x178/0x198
+[    5.605131]  check_prev_add+0x10c/0xdc0
+[    5.605210]  __lock_acquire+0x1330/0x1618
+[    5.605284]  lock_acquire+0x38c/0x3c8
+[    5.605352]  __mutex_lock+0x1ac/0x1400
+[    5.605513]  mutex_lock_nested+0x2c/0x40
+[    5.605643]  do_audit+0x48/0x78 [ledger]
+[    5.605715]  cmd_write+0x1d4/0x3b8 [ledger]
+[    5.605790]  full_proxy_write+0xe0/0x170
+[    5.605861]  vfs_write+0x1dc/0xc80
+[    5.605937]  ksys_write+0xf0/0x1e0
+[    5.606002]  __arm64_sys_write+0x74/0xc0
+[    5.606074]  invoke_syscall.constprop.0+0x64/0x330
+[    5.606156]  el0_svc_common.constprop.0+0xa8/0x250
+[    5.606238]  do_el0_svc+0x44/0x68
+[    5.606301]  el0_svc+0x4c/0x198
+[    5.606364]  el0t_64_sync_handler+0xa0/0xf0
+[    5.606435]  el0t_64_sync+0x198/0x1a0
+== after audit
+ debug_locks:                             0
+== reload, rotate
+== queue, flush
+[    7.661573] BUG: sleeping function called from invalid context at include/linux/sched/mm.h:322
+[    7.662233] in_atomic(): 1, irqs_disabled(): 0, non_block: 0, pid: 71, name: test
+[    7.662416] preempt_count: 1, expected: 0
+[    7.662481] RCU nest depth: 0, expected: 0
+[    7.662566] INFO: lockdep is turned off.
+[    7.662696] CPU: 1 UID: 0 PID: 71 Comm: test Tainted: G           O        7.4.0 #1 PREEMPT(full) 
+[    7.662758] Tainted: [O]=OOT_MODULE
+[    7.662777] Hardware name: linux,dummy-virt (DT)
+[    7.662809] Call trace:
+[    7.662833]  show_stack+0x20/0x40 (C)
+[    7.662971]  dump_stack_lvl+0x70/0x98
+[    7.663014]  dump_stack+0x1c/0x28
+[    7.663052]  __might_resched+0x390/0x588
+[    7.663099]  __might_sleep+0x94/0x1a0
+[    7.663137]  __kmalloc_node_track_caller_noprof+0x418/0x690
+[    7.663187]  kvasprintf+0xd0/0x180
+[    7.663236]  kasprintf+0xa8/0xf8
+[    7.663272]  record_line+0x44/0x60 [ledger]
+[    7.663349]  do_flush+0xfc/0x208 [ledger]
+[    7.663392]  cmd_write+0x300/0x3b8 [ledger]
+[    7.663435]  full_proxy_write+0xe0/0x170
+[    7.663478]  vfs_write+0x1dc/0xc80
+[    7.663518]  ksys_write+0xf0/0x1e0
+[    7.663553]  __arm64_sys_write+0x74/0xc0
+[    7.663588]  invoke_syscall.constprop.0+0x64/0x330
+[    7.663635]  el0_svc_common.constprop.0+0xa8/0x250
+[    7.663692]  do_el0_svc+0x44/0x68
+[    7.663728]  el0_svc+0x4c/0x198
+[    7.663781]  el0t_64_sync_handler+0xa0/0xf0
+[    7.663817]  el0t_64_sync+0x198/0x1a0
+== tainted=4608
+ debug_locks:                             0
+== possible circular reports: 1
+[    7.773751] reboot: Power down

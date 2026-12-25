@@ -1,0 +1,43 @@
+From 61dce198e46bdadb228a1c537c0d81caf79b05a9 Mon Sep 17 00:00:00 2001
+From: Ring Dev <dev@example.com>
+Date: Wed, 7 Jan 2026 10:00:00 +0000
+Subject: [PATCH 07/16] ringlog: factor out ring_slot()
+
+---
+ ringlog.c | 9 +++++++--
+ 1 file changed, 7 insertions(+), 2 deletions(-)
+
+diff --git a/ringlog.c b/ringlog.c
+index 65167ad..0b1fe92 100644
+--- a/ringlog.c
++++ b/ringlog.c
+@@ -18,6 +18,11 @@ static unsigned long head;	/* number of messages ever pushed */
+ static DEFINE_MUTEX(ring_lock);
+ static struct dentry *dir;
+ 
++static struct entry *ring_slot(unsigned long seq)
++{
++	return &ring[seq % RING_SIZE];
++}
++
+ static ssize_t push_write(struct file *file, const char __user *ubuf,
+ 			  size_t len, loff_t *ppos)
+ {
+@@ -33,7 +38,7 @@ static ssize_t push_write(struct file *file, const char __user *ubuf,
+ 		return -EINVAL;
+ 
+ 	mutex_lock(&ring_lock);
+-	strscpy(ring[head % RING_SIZE].msg, buf);
++	strscpy(ring_slot(head)->msg, buf);
+ 	head++;
+ 	mutex_unlock(&ring_lock);
+ 	return len;
+@@ -65,7 +70,7 @@ static int dump_show(struct seq_file *m, void *unused)
+ 	mutex_lock(&ring_lock);
+ 	seq = head > RING_SIZE ? head - RING_SIZE : 0;
+ 	for (; seq < head; seq++)
+-		seq_printf(m, "%s\n", ring[seq % RING_SIZE].msg);
++		seq_printf(m, "%s\n", ring_slot(seq)->msg);
+ 	mutex_unlock(&ring_lock);
+ 	return 0;
+ }

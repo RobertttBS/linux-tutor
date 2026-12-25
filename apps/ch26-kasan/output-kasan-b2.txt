@@ -1,0 +1,132 @@
+linux-tutor boot ok: 7.4.0
+[    5.506304] notes: loading out-of-tree module taints kernel.
+== add alice (13 bytes of text)
+[    5.532543] ==================================================================
+== add bob, open alice[    5.532739] BUG: KASAN: slab-out-of-bounds in note_add+0xb4/0x198 [notes]
+[    5.533203] Write of size 14 at addr ffff0000127b3940 by task test/71
+
+[    5.533250] 
+[    5.533742] CPU: 1 UID: 0 PID: 71 Comm: test Tainted: G           O        7.4.0 #1 PREEMPT(full) 
+[    5.533851] Tainted: [O]=OOT_MODULE
+[    5.533867] Hardware name: linux,dummy-virt (DT)
+[    5.533997] Call trace:
+[    5.534089]  show_stack+0x20/0x40 (C)
+[    5.534359]  dump_stack_lvl+0x70/0x98
+[    5.534378]  print_report+0x17c/0x4d0
+[    5.534396]  kasan_report+0xb0/0x1f8
+[    5.534414]  kasan_check_range+0xfc/0x1b0
+[    5.534430]  __asan_memcpy+0x54/0xa0
+[    5.534447]  note_add+0xb4/0x198 [notes]
+[    5.534466]  cmd_write+0x378/0x3e0 [notes]
+[    5.534483]  full_proxy_write+0xe0/0x170
+[    5.534501]  vfs_write+0x1dc/0xc80
+[    5.534518]  ksys_write+0xf0/0x1e0
+[    5.534532]  __arm64_sys_write+0x74/0xc0
+[    5.534547]  invoke_syscall.constprop.0+0x64/0x330
+[    5.534564]  el0_svc_common.constprop.0+0xa8/0x250
+[    5.534580]  do_el0_svc+0x44/0x68
+[    5.534595]  el0_svc+0x4c/0x198
+[    5.534613]  el0t_64_sync_handler+0xa0/0xf0
+[    5.534628]  el0t_64_sync+0x198/0x1a0
+[    5.534712] 
+[    5.534732] Allocated by task 71:
+[    5.534807]  kasan_save_stack+0x40/0x70
+[    5.534835]  kasan_save_track+0x20/0x50
+[    5.534848]  kasan_save_alloc_info+0x44/0x60
+[    5.534862]  __kasan_kmalloc+0xbc/0xd8
+[    5.534874]  __kmalloc_noprof+0x29c/0x6a0
+[    5.534887]  note_add+0x78/0x198 [notes]
+[    5.534902]  cmd_write+0x378/0x3e0 [notes]
+[    5.534921]  full_proxy_write+0xe0/0x170
+[    5.534934]  vfs_write+0x1dc/0xc80
+[    5.534945]  ksys_write+0xf0/0x1e0
+[    5.534957]  __arm64_sys_write+0x74/0xc0
+[    5.534968]  invoke_syscall.constprop.0+0x64/0x330
+[    5.534982]  el0_svc_common.constprop.0+0xa8/0x250
+[    5.534996]  do_el0_svc+0x44/0x68
+[    5.535008]  el0_svc+0x4c/0x198
+[    5.535019]  el0t_64_sync_handler+0xa0/0xf0
+[    5.535031]  el0t_64_sync+0x198/0x1a0
+[    5.535054] 
+[    5.535081] The buggy address belongs to the object at ffff0000127b3940
+[    5.535081]  which belongs to the cache kmalloc-16 of size 16
+[    5.535108] The buggy address is located 0 bytes inside of
+[    5.535108]  allocated 13-byte region [ffff0000127b3940, ffff0000127b394d)
+[    5.535122] 
+[    5.535155] The buggy address belongs to the physical page:
+[    5.535331] page: refcount:0 mapcount:0 mapping:0000000000000000 index:0xffff0000127b3b80 pfn:0x527b3
+[    5.535450] flags: 0x3fffe0000000200(workingset|node=0|zone=0|lastcpupid=0x1ffff)
+[    5.535618] page_type: f5(slab)
+[    5.535776] raw: 03fffe0000000200 ffff00000a001640 fffffdffc02b7010 ffff00000a000408
+[    5.535799] raw: ffff0000127b3b80 000000000080005c 00000000f5000000 0000000000000000
+[    5.535838] page dumped because: kasan: bad access detected
+[    5.535852] 
+[    5.535861] Memory state around the buggy address:
+[    5.535956]  ffff0000127b3800: fc fc fc fc fc fc fc fc fc fc fc fc fc fc fc fc
+[    5.535977]  ffff0000127b3880: fc fc fc fc fc fc fc fc fc fc fc fc fc fc fc fc
+[    5.535987] >ffff0000127b3900: fc fc fc fc fc fc fc fc 00 05 fc fc 00 04 fc fc
+[    5.536000]                                               ^
+[    5.536032]  ffff0000127b3980: 00 03 fc fc 00 03 fc fc 00 04 fc fc 00 03 fc fc
+[    5.536041]  ffff0000127b3a00: 00 03 fc fc 00 02 fc fc 00 04 fc fc 00 00 fc fc
+[    5.536071] ==================================================================
+[    5.536134] Disabling lock debugging due to kernel taint
+opens=1 name=alice text=
+== del alice, add carol
+== cat last
+[    5.570655] ==================================================================
+[    5.570730] BUG: KFENCE: use-after-free read in last_show+0x6c/0x120 [notes]
+[    5.570730] 
+[    5.570774] Use-after-free read at 0x000000005c1a56b7 (in kfence-#246):
+[    5.570851]  last_show+0x6c/0x120 [notes]
+[    5.570871]  seq_read_iter+0x26c/0xed0
+[    5.570897]  seq_read+0x25c/0x460
+[    5.570918]  full_proxy_read+0xe0/0x170
+[    5.570933]  vfs_read+0x194/0xac0
+[    5.570945]  ksys_read+0xf0/0x1e0
+[    5.570957]  __arm64_sys_read+0x74/0xc0
+[    5.570969]  invoke_syscall.constprop.0+0x64/0x330
+[    5.570985]  el0_svc_common.constprop.0+0xa8/0x250
+[    5.570998]  do_el0_svc+0x44/0x68
+opens=1 name=alice text=[    5.571010]  el0_svc+0x4c/0x198
+[    5.571025]  el0t_64_sync_handler+0xa0/0xf0
+
+[    5.571037]  el0t_64_sync+0x198/0x1a0
+[    5.571062] 
+[    5.571149] kfence-#246: 0x000000008b46eabf-0x00000000bd3a6037, size=48, cache=kmalloc-64
+[    5.571149] 
+[    5.571219] allocated by task 71 on cpu 1 at 5.532364s (0.038828s ago):
+[    5.571386]  note_add+0x64/0x198 [notes]
+[    5.571415]  cmd_write+0x378/0x3e0 [notes]
+[    5.571430]  full_proxy_write+0xe0/0x170
+[    5.571442]  vfs_write+0x1dc/0xc80
+[    5.571454]  ksys_write+0xf0/0x1e0
+[    5.571465]  __arm64_sys_write+0x74/0xc0
+[    5.571476]  invoke_syscall.constprop.0+0x64/0x330
+[    5.571489]  el0_svc_common.constprop.0+0xa8/0x250
+[    5.571502]  do_el0_svc+0x44/0x68
+[    5.571514]  el0_svc+0x4c/0x198
+[    5.571525]  el0t_64_sync_handler+0xa0/0xf0
+[    5.571536]  el0t_64_sync+0x198/0x1a0
+[    5.571565] 
+[    5.571614] freed by task 71 on cpu 0 at 5.558300s (0.013281s ago):
+[    5.571659]  note_del+0xf4/0x198 [notes]
+[    5.571674]  cmd_write+0x2f8/0x3e0 [notes]
+[    5.571687]  full_proxy_write+0xe0/0x170
+[    5.571699]  vfs_write+0x1dc/0xc80
+[    5.571710]  ksys_write+0xf0/0x1e0
+[    5.571721]  __arm64_sys_write+0x74/0xc0
+[    5.571732]  invoke_syscall.constprop.0+0x64/0x330
+[    5.571744]  el0_svc_common.constprop.0+0xa8/0x250
+[    5.571757]  do_el0_svc+0x44/0x68
+[    5.571769]  el0_svc+0x4c/0x198
+[    5.571779]  el0t_64_sync_handler+0xa0/0xf0
+[    5.571790]  el0t_64_sync+0x198/0x1a0
+[    5.571807] 
+[    5.571844] CPU: 0 UID: 0 PID: 78 Comm: cat Tainted: G    B      O        7.4.0 #1 PREEMPT(full) 
+[    5.571867] Tainted: [B]=BAD_PAGE, [O]=OOT_MODULE
+[    5.571874] Hardware name: linux,dummy-virt (DT)
+[    5.571904] ==================================================================
+== tainted=4128
+ debug_locks:                             0
+== KASAN reports: 1
+[    5.664125] reboot: Power down

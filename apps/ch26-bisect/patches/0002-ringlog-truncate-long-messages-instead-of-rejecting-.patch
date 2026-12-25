@@ -1,0 +1,31 @@
+From cca164a587cb8dc645e953de12fd5943d64af5f6 Mon Sep 17 00:00:00 2001
+From: Ring Dev <dev@example.com>
+Date: Fri, 2 Jan 2026 10:00:00 +0000
+Subject: [PATCH 02/16] ringlog: truncate long messages instead of rejecting
+ them
+
+---
+ ringlog.c | 8 ++++----
+ 1 file changed, 4 insertions(+), 4 deletions(-)
+
+diff --git a/ringlog.c b/ringlog.c
+index c089bb0..df7ea9f 100644
+--- a/ringlog.c
++++ b/ringlog.c
+@@ -22,12 +22,12 @@ static ssize_t push_write(struct file *file, const char __user *ubuf,
+ 			  size_t len, loff_t *ppos)
+ {
+ 	char buf[MSG_LEN];
++	size_t n;
+ 
+-	if (len >= sizeof(buf))
+-		return -EINVAL;
+-	if (copy_from_user(buf, ubuf, len))
++	n = min(len, sizeof(buf) - 1);
++	if (copy_from_user(buf, ubuf, n))
+ 		return -EFAULT;
+-	buf[len] = '\0';
++	buf[n] = '\0';
+ 	strim(buf);
+ 
+ 	mutex_lock(&ring_lock);

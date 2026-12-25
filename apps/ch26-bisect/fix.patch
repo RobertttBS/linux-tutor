@@ -1,0 +1,72 @@
+From 177b3355bb44cc2f56963e96b1ccc52c10e5552e Mon Sep 17 00:00:00 2001
+From: Ring Dev <dev@example.com>
+Date: Tue, 20 Jan 2026 10:00:00 +0000
+Subject: [PATCH] ringlog: fix slot lookup when RING_SIZE is not a power of two
+
+Reading dump after ten pushes returns duplicated and out-of-order
+messages:
+
+    m7 m8 m7 m8 m9 m10
+
+ring_slot() uses "seq & (RING_SIZE - 1)", which equals
+"seq % RING_SIZE" only when RING_SIZE is a power of two. RING_SIZE has
+been 6 since the ring was shrunk, so sequence numbers map to slots
+0, 1, 0, 1, 4, 5 and two of the six slots are never used.
+
+Go back to the modulo. Add a test that checks dump below, at and
+beyond the wrap point.
+
+Fixes: 7f3303c4734b ("ringlog: use a mask instead of modulo in ring_slot()")
+Signed-off-by: Ring Dev <dev@example.com>
+---
+ ringlog.c        |  2 +-
+ tests/regress.sh | 27 +++++++++++++++++++++++++++
+ 2 files changed, 28 insertions(+), 1 deletion(-)
+ create mode 100755 tests/regress.sh
+
+diff --git a/ringlog.c b/ringlog.c
+index 6fed9a9..159593f 100644
+--- a/ringlog.c
++++ b/ringlog.c
+@@ -28,7 +28,7 @@ static struct dentry *dir;
+ 
+ static struct entry *ring_slot(unsigned long seq)
+ {
+-	return &ring[seq & (RING_SIZE - 1)];
++	return &ring[seq % RING_SIZE];
+ }
+ 
+ static ssize_t push_write(struct file *file, const char __user *ubuf,
+diff --git a/tests/regress.sh b/tests/regress.sh
+new file mode 100755
+index 0000000..7e3b327
+--- /dev/null
++++ b/tests/regress.sh
+@@ -0,0 +1,27 @@
++#!/bin/sh
++# SPDX-License-Identifier: GPL-2.0
++# ringlog regression test。在 initramfs 裡執行。
++# 在「還沒繞圈、剛好滿、剛繞圈、繞很多圈」四類邊界上檢查 dump。
++dmesg -n 7
++mount -t debugfs none /sys/kernel/debug
++D=/sys/kernel/debug/ringlog
++insmod /ringlog.ko || { echo "ringlog-test: done"; echo "ringlog-test: FAIL insmod"; exit; }
++bad=0; cases=0
++for n in 1 5 6 7 13 20; do
++	echo 1 > $D/clear
++	i=1; while [ $i -le $n ]; do echo "m$i" > $D/push; i=$((i + 1)); done
++	got=$(cat $D/dump)
++	c=$(echo "$got" | wc -l)		# 實際印幾行
++	min=$n; [ $n -le 6 ] || min=6		# 約定：至少要有這麼多行
++	want=$(seq $((n - c + 1)) $n | sed 's/^/m/')
++	cases=$((cases + 1))
++	if [ $c -lt $min ] || [ "$got" != "$want" ]; then
++		bad=$((bad + 1)); echo "ringlog-test: n=$n got: $(echo $got)"
++	fi
++done
++if ! grep -q 'debug_locks: *1' /proc/lockdep_stats; then
++	bad=$((bad + 1)); echo "ringlog-test: lockdep is off"
++fi
++echo "ringlog-test: cases=$cases bad=$bad tainted=$(cat /proc/sys/kernel/tainted)"
++[ $cases -eq 6 ] && [ $bad -eq 0 ] && echo "ringlog-test: PASS" || echo "ringlog-test: FAIL"
++echo "ringlog-test: done"

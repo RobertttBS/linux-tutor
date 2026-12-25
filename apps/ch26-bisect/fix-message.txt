@@ -1,0 +1,17 @@
+ringlog: fix slot lookup when RING_SIZE is not a power of two
+
+Reading dump after ten pushes returns duplicated and out-of-order
+messages:
+
+    m7 m8 m7 m8 m9 m10
+
+ring_slot() uses "seq & (RING_SIZE - 1)", which equals
+"seq % RING_SIZE" only when RING_SIZE is a power of two. RING_SIZE has
+been 6 since the ring was shrunk, so sequence numbers map to slots
+0, 1, 0, 1, 4, 5 and two of the six slots are never used.
+
+Go back to the modulo. Add a test that checks dump below, at and
+beyond the wrap point.
+
+Fixes: 7f3303c4734b ("ringlog: use a mask instead of modulo in ring_slot()")
+Signed-off-by: Ring Dev <dev@example.com>
