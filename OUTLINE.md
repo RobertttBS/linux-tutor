@@ -739,6 +739,7 @@
 - 課本差異：課本講 trap-and-emulate 與 shadow page table。arm64 有硬體虛擬化與兩階段位址轉換，效能重點是減少 exit，以及用半虛擬化裝置取代模擬真實硬體。
 - ⚠ 修正：「每次 VM exit 都回到 QEMU」改為 `KVM_RUN` 在核心裡迴圈，`handle_exit` 能處理就直接再進 guest，依據 `arch/arm64/kvm/arm.c:1439`、`arch/arm64/kvm/arm.c:1589`。
 - ⚠ 修正 2：「guest 存取 MMIO 一定由 user space 模擬」改為先交給核心的 `KVM_MMIO_BUS`，沒有人認領才設 `KVM_EXIT_MMIO`，依據 `arch/arm64/kvm/mmio.c:232`、`arch/arm64/kvm/mmio.c:260`。
+- ⚠ 補充（2026-12-25 寫作時實測）：QEMU TCG 內巢狀 KVM 可跑（cortex-a57 走 nVHE、`-cpu max` 走 VHE）；WFI 不一定 trap（`kvm-arm.wfi_trap_policy`）；memslot 外的存取不一定是 MMIO；B3 的 `CONFIG_VHOST_NET=m`，vhost 只讀原始碼。
 - 檔案：
   - `virt/kvm/kvm_main.c`
   - `virt/kvm/eventfd.c`
