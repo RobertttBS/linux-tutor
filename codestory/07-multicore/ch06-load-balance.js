@@ -2,6 +2,62 @@
 const { P, series, r, CORE, FAIR } = require('./common.js');
 const TOPO = 'kernel/sched/topology.c';
 const SBR = 'static int sched_balance_rq(int this_cpu, struct rq *this_rq,';
+const T = (x, y, label, o) => ({ shape: 'text', x, y, label, size: 14, ...o }), L = { anchor: 'start' };
+const cpu = (n, tone) => ({ shape: 'box', x: 38 + n * 40 + (n > 1 ? 8 : 0) + (n > 3 ? 18 : 0) + (n > 5 ? 8 : 0), y: 104, w: 34, h: 36, label: String(n), ...(tone && { tone }) });
+const LAYERS = { type: 'tree', id: 'layers', title: '範圍一圈比一圈大，每圈比的是裡面的小組',
+  alt: '八顆 CPU 的巢狀範圍。SMT 包 CPU0 和 1，MC 包 0 到 3，NUMA 包 0 到 7。每一層比較的是裡面的兩個小組：SMT 比 0 和 1，MC 比 0–1 和 2–3，NUMA 比 0–3 和 4–7',
+  width: 390, height: 262,
+  legend: '示意機器：2 個 node，每個 2 顆核心、每顆核心 2 個 thread；不是實測的 QEMU 配置。間隔是起始值，實際以 tick 為單位進位；CPU 忙的時候再乘 16。',
+  items: {
+    numa: { shape: 'box', x: 195, y: 83, w: 382, h: 154, tone: 'accent' },
+    mc: { shape: 'box', x: 102, y: 90, w: 180, h: 124, tone: 'accent' }, mc2: { shape: 'box', x: 289, y: 90, w: 178, h: 124 },
+    smt: { shape: 'box', x: 58, y: 96, w: 82, h: 92, tone: 'accent' }, smt2: { shape: 'box', x: 146, y: 96, w: 82, h: 92 },
+    ln: T(12, 17, 'NUMA：全部 8 顆', L), lm: T(18, 40, 'MC：0–3', L), ls: T(24, 64, 'SMT：0–1', L),
+    lm2: T(206, 40, '另一個 node', L), ls2: T(110, 64, '另一顆核心', L),
+    c0: cpu(0, 'accent'), c1: cpu(1), c2: cpu(2), c3: cpu(3), c4: cpu(4), c5: cpu(5), c6: cpu(6), c7: cpu(7),
+    h1: T(10, 182, '哪一層', L), h2: T(90, 182, '哪兩個小組在比', L), h3: T(270, 182, '多久比一次', L),
+    a1: T(10, 204, 'SMT', L), a2: T(90, 204, '0 和 1', L), a3: T(270, 204, '2 ms', L),
+    b1: T(10, 226, 'MC', L), b2: T(90, 226, '0–1 和 2–3', L), b3: T(270, 226, '4 ms', L),
+    d1: T(10, 248, 'NUMA', L), d2: T(90, 248, '0–3 和 4–7', L), d3: T(270, 248, '8 ms', L) },
+  edges: {} };
+const bar = (x, y, w, label, tone) => ({ shape: 'bar', x, y, w, h: 26, label, ...(tone && { tone }) });
+const MIG = { type: 'timeline', id: 'mig', title: '兩把鎖不重疊，中間靠「搬移中」擋人',
+  alt: '時間軸：拉的人先拿來源 rq 的鎖，放掉後才拿目標 rq 的鎖。task 的 on_rq 從第一把鎖中間變成搬移中，到第二把鎖中間才變回 1。中間來的人先等標記，再等目標 rq 的鎖',
+  width: 390, height: 238,
+  legend: '示意，不按比例。只畫一個 task；實際上先把一批都摘下，再換鎖一起掛上。',
+  items: {
+    v1: { shape: 'vline', x: 152, y: 128, h: 190 }, v2: { shape: 'vline', x: 238, y: 128, h: 190 },
+    g: T(195, 20, '一把鎖都沒拿'),
+    l1: T(12, 52, '拉的人拿著的鎖', L), k1: bar(12, 78, 140, '來源 rq 的鎖', 'accent'), k2: bar(238, 78, 140, '目標 rq 的鎖', 'accent'),
+    l2: T(12, 116, 'on_rq', L), q1: bar(12, 142, 70, '1', 'ok'), m: bar(82, 142, 226, '2（搬移中）', 'warn'), q2: bar(308, 142, 70, '1', 'ok'),
+    l3: T(12, 180, '這時想改它的人', L), w1: bar(172, 206, 136, '等標記消失'), w2: bar(308, 206, 70, '再等鎖') },
+  edges: {}, hot: ['m'] };
+const ACTIVE = { type: 'anim', id: 'active', title: '正在跑的拉不走，要請那顆 CPU 自己放下它',
+  alt: 'CPU1 拉不走 CPU0 上正在跑的 T，連續失敗後請 CPU0 的 stopper 佔住 CPU0，T 變成排隊，再被摘下掛到 CPU1',
+  width: 390, height: 300,
+  legend: '情境是舉例：MC 層，每次來拉時剛好都是 T 在跑。閒置前那種平衡（new idle）的失敗不計次數。程式碼節錄自四個函式。',
+  code: { cite: 'kernel/sched/fair.c', lines: [
+    'if (task_on_cpu(env->src_rq, p) ||', '(sd->nr_balance_failed > sd->cache_nice_tries+2))', 'busiest->push_cpu = this_cpu;', 'stop_one_cpu_nowait(cpu_of(busiest),', 'p = detach_one_task(&env);', 'attach_one_task(target_rq, p);' ] },
+  items: {
+    f0: { shape: 'box', x: 100, y: 137, w: 176, h: 206 }, f1: { shape: 'box', x: 290, y: 137, w: 176, h: 206 },
+    n0: T(100, 18, 'CPU0（忙）'), n1: T(290, 18, 'CPU1（閒）'),
+    r0: T(20, 48, '正在跑', L), r1: T(210, 48, '正在跑', L), q0: T(20, 124, '排隊', L), q1: T(340, 124, '排隊', L),
+    idle: { shape: 'box', x: 290, y: 86, w: 140, h: 44, label: '沒事做', tone: 'mute' },
+    p: { shape: 'box', x: 100, y: 212, w: 140, h: 44, label: 'P', sub: '只准在 CPU0' },
+    t: { shape: 'box', x: 100, y: 86, w: 140, h: 44, label: 'T', sub: '可以去 CPU1', tone: 'accent' },
+    s: { shape: 'box', x: 100, y: 160, w: 140, h: 44, label: 'stopper', sub: '優先權最高', tone: 'warn' },
+    n: T(290, 214, '失敗次數：0', { size: 15 }) },
+  edges: { pull: { from: 'idle', to: 't', dashed: true }, ask: { from: 'idle', to: 's' } },
+  hidden: ['s', 'pull', 'ask'],
+  steps: [
+    { say: 'CPU0 正在跑 T。P 在排隊，但它只准在 CPU0 跑。CPU1 閒著。', hot: ['t', 'p'] },
+    { say: 'CPU1 來拉。P 不准過來，T 正在跑，兩個都拿不走。失敗次數變成 1。', line: 0, show: ['pull'], set: { n: { label: '失敗次數：1' } }, hot: ['pull', 'n'] },
+    { say: '後來又失敗三次。MC 層的門檻是 1 + 2 = 3，第 4 次就超過了。', line: 1, set: { n: { label: '失敗次數：4' } }, hot: ['n'] },
+    { say: 'CPU1 改請 CPU0 自己動手：記下要推給 CPU1，在 CPU0 排一個 stopper 工作。', line: 3, hide: ['pull'], show: ['s', 'ask'], hot: ['s', 'ask'] },
+    { say: 'stopper 優先權最高，馬上佔住 CPU0。T 被擠下來，從「正在跑」變成「排隊」。', hide: ['ask'], set: { s: { y: 86 }, t: { y: 160 } }, hot: ['s', 't'] },
+    { say: 'T 沒在跑，就搬得動了。stopper 把 T 從 CPU0 的隊伍摘下，失敗次數歸零。', line: 4, set: { t: { x: 195, y: 270, sub: '搬移中' }, n: { label: '失敗次數：0' } }, hot: ['t'] },
+    { say: 'stopper 放掉 CPU0 的 rq 鎖，再拿 CPU1 的，把 T 掛進 CPU1 的隊伍。', line: 5, set: { t: { x: 290, y: 160, sub: '在 CPU1 排隊' } }, hot: ['t'] },
+    { say: 'stopper 做完就讓開。CPU0 改跑 P，CPU1 跑 T，兩顆都有事做。', hide: ['s', 'idle'], set: { p: { y: 86 }, t: { y: 86, sub: '搬過來了' }, n1: { label: 'CPU1' }, n0: { label: 'CPU0' } }, hot: ['p', 't'] } ] };
 
 P.chapter({ series, n: 6 })
 .recall('上回說到：每條 <code>cfs_rq</code> 有 <code>load_avg</code>、<code>util_avg</code>、<code>runnable_avg</code>。喚醒時的放置只看附近。時間一久還是會不平衡，需要有人主動搬。')
@@ -15,6 +71,9 @@ P.chapter({ series, n: 6 })
 .code({ file: TOPO, fn: 'sd_init(struct sched_domain_topology_level *tl,', from: 'if (sd->flags & SD_SHARE_CPUCAPACITY) {', to: 'sd->flags |= SD_SERIALIZE;', title: 'sd_init()（節錄）',
   focus: { a: 'sd->imbalance_pct = 110;', b: 'sd->imbalance_pct = 117;', n: 'sd->cache_nice_tries = 2;', se: 'sd->flags |= SD_SERIALIZE;' } })
 .p('SMT 層門檻低（110）、<code>cache_nice_tries=0</code>：搬了沒損失。NUMA 層不願意搬熱的 task（2 次），而且 <code>SD_SERIALIZE</code> 讓整個系統同時只有一個人在做跨 node 平衡。')
+.p('下圖從 CPU0 往外看。先找藍框，再看每一層拿哪兩個小組來比。')
+.fig(LAYERS)
+.p('小組（<code>sched_group</code>）通常就是下一層的範圍，不是單顆 CPU。越外圈看得越少，也越不願意搬：失敗次數要超過 <code>cache_nice_tries</code>（MC 是 1，NUMA 是 2），才搬 cache 還熱的 task（第 4 節）。')
 .p('沒有作用的層會被刪掉：跟下一層範圍相同、或只有一顆 CPU。所以你看到的層數跟著機器變。同一個 <code>B1</code> kernel，換 QEMU 參數量到：', { cite: [TOPO, '/* Remove the sched domains which do not contribute to scheduling. */'] })
 .fig({ type: 'table', id: 'topo', cols: ['QEMU <code>-smp</code>', 'cpu0 的 domain（由下到上）'], rows: [
     { cells: ['<code>4</code>', 'MC'] },
@@ -69,15 +128,16 @@ P.chapter({ series, n: 6 })
 .p('搬移分兩段，<b>不同時持兩把鎖</b>：')
 .code({ file: FAIR, fn: SBR, from: 'rq_lock_irqsave(busiest, &rf);', to: 'ld_moved += cur_ld_moved;', title: 'sched_balance_rq()（節錄）',
   focus: { lk: 'rq_lock_irqsave(busiest, &rf);', d: 'cur_ld_moved = detach_tasks(&env);', ul: 'rq_unlock(busiest, &rf);', at: 'attach_tasks(&env);' } })
-.fig({ type: 'flow', id: 'mig', title: 'detach 和 attach 之間', nodes: [
-    { id: 'a', label: '鎖來源 rq', sub: 'on_rq=MIGRATING', kind: 'code', col: 0, row: 0 },
-    { id: 'b', label: '私有串列', sub: 'env->tasks', kind: 'mem', col: 0, row: 1 },
-    { id: 'c', label: '鎖目標 rq', sub: '入隊', kind: 'ok', col: 0, row: 2 } ],
-  edges: [ { from: 'a', to: 'b', kind: 'data' }, { from: 'b', to: 'c', kind: 'data' } ] })
+.p('看兩條虛線之間：兩把鎖都沒人拿時，是什麼在擋別人。')
+.fig(MIG)
 .p('中間那段 task 不在任何隊伍上，靠 <code>TASK_ON_RQ_MIGRATING</code> 讓 <code>task_rq_lock()</code> 的人等它。<code>new idle</code> 時在可搶占的 kernel 上拉到一個就停，縮短關中斷的時間。', { cite: [FAIR, 'NEWIDLE balancing is a source of latency'] })
-.p('多次都搬不動時（<code>need_active_balance()</code>），改用 stopper thread：在忙的 CPU 上排一個最高優先權的工作，它一跑起來，原本在跑的 task 就自然變成「沒在跑」，再推給閒的那顆。')
+.p('等的人拿到鎖以後，會再比一次 task 在哪條隊伍（第 1 回）。')
+.p('搬不動時，<code>need_active_balance()</code> 決定要不要改用 stopper thread。一種是要搬的是 task 個數，而且失敗次數超過 <code>cache_nice_tries + 2</code>；另外幾種不必等失敗累積：要換到優先的 CPU（asym packing）、來源 CPU 能力下降、task 放不進小核（misfit）、要搬到偏好的 LLC。有開 cache 感知排程時，如果搬走會破壞 LLC 偏好，會先被否決（asym packing 除外）。做法是：在忙的 CPU 上排一個最高優先權的工作，它一跑起來，原本在跑的 task 就自然變成「沒在跑」，再推給閒的那顆。')
 .code({ file: FAIR, fn: SBR, from: 'busiest->active_balance = 1;', to: '&busiest->active_balance_work);', title: 'sched_balance_rq()（節錄：active balance）',
   focus: { f: 'busiest->active_balance = 1;', s: 'stop_one_cpu_nowait(cpu_of(busiest),' } })
+.p('看 T 的位置：它從「正在跑」變成「排隊」以後，才搬得走。')
+.fig(ACTIVE)
+.p('CPU1 從頭到尾沒有碰正在跑的 T。讓 T 停下來的是 CPU0 自己的 stopper。')
 .aside('<p>新手改 balance 邏輯常踩的坑：<code>LBF_ALL_PINNED</code>。所有候選都因 affinity 不能搬時，要把那條 rq 從候選拿掉重找，否則每次都選到同一條、每次都失敗。搬移失敗計數 <code>nr_balance_failed</code> 也要分清楚：new idle 很頻繁，它的失敗不計入，不然熱 task 很快就被強制搬走。</p>', { kind: 'warn', title: '改這段前要知道' })
 .conclude('<b>手法：兩段式搬移：摘下、解鎖、掛上</b>，中間用一個狀態值表示「搬移中」。',
   { proof: '實驗中 4 個忙迴圈放開 affinity 的瞬間仍全在 cpu0，500 ms 後分散到 cpu0 到 cpu3。' })

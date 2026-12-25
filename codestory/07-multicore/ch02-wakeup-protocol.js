@@ -12,6 +12,30 @@ P.chapter({ series, n: 2 })
 .code({ file: CORE, fn: ' * Consider @p being inside a wait loop:', end: ' *   __set_current_state(TASK_RUNNING);', title: '等待迴圈的標準寫法（原始碼註解）',
   focus: { s: ' *      set_current_state(TASK_UNINTERRUPTIBLE);', c: ' *      if (CONDITION)', sch: ' *      schedule();' } })
 .p('先宣告「我要睡了」，<b>再</b>檢查條件，條件不成立才 <code>schedule()</code>。<code>set_current_state()</code> 內含 memory barrier，保證宣告在檢查之前被其他 CPU 看到。', { cite: ['include/linux/sched.h', 'set_current_state() includes a barrier so that the write of current->__state'] })
+.p('下圖把兩種順序上下對照。喚醒都在同一刻到達，看它落在哪兩步之間。')
+.fig({ type: 'timeline', id: 'miss',
+  title: '先宣告再檢查，喚醒才不會白叫',
+  alt: '時間軸：先檢查再宣告時，喚醒落在兩步之間，對方還沒宣告要睡，所以白叫，之後一直睡；先宣告再檢查時，同一刻的喚醒會把狀態改回可執行，不會睡著',
+  width: 390, height: 238,
+  legend: '示意，不按比例。這裡只看程式順序；CPU 自己重排讀寫的問題要靠 memory barrier，見第 9 章第 2 回。',
+  items: {
+    v: { shape: 'vline', x: 190, y: 130, h: 190 },
+    t: { shape: 'text', x: 190, y: 20, label: '條件成立，來叫醒', size: 14 },
+    a: { shape: 'text', x: 12, y: 54, label: '錯：先檢查，再宣告', anchor: 'start', size: 14 },
+    ac: { shape: 'bar', x: 84, y: 80, w: 100, h: 26, label: '檢查：還沒好' },
+    ad: { shape: 'bar', x: 196, y: 80, w: 82, h: 26, label: '宣告要睡', tone: 'accent' },
+    as: { shape: 'bar', x: 278, y: 80, w: 100, h: 26, label: '一直睡', tone: 'red' },
+    aw: { shape: 'text', x: 98, y: 110, label: '叫的人看到：', anchor: 'start', size: 14 },
+    ar: { shape: 'text', x: 200, y: 110, label: '它沒說要睡，不用叫', anchor: 'start', size: 14 },
+    b: { shape: 'text', x: 12, y: 150, label: '對：先宣告，再檢查', anchor: 'start', size: 14 },
+    bd: { shape: 'bar', x: 12, y: 176, w: 72, h: 26, label: '宣告要睡', tone: 'accent' },
+    bc: { shape: 'bar', x: 84, y: 176, w: 100, h: 26, label: '檢查：還沒好' },
+    bk: { shape: 'bar', x: 196, y: 176, w: 82, h: 26, label: '改回可執行', tone: 'ok' },
+    bn: { shape: 'bar', x: 278, y: 176, w: 100, h: 26, label: '不會睡著', tone: 'ok' },
+    bw: { shape: 'text', x: 98, y: 206, label: '叫的人看到：', anchor: 'start', size: 14 },
+    br: { shape: 'text', x: 200, y: 206, label: '它要睡了，改狀態', anchor: 'start', size: 14 } },
+  edges: {}, hot: ['as', 'bn'] })
+.p('下組的喚醒如果來得更早，落在宣告和檢查之間，檢查就會看到條件成立，也不會睡。')
 .p('有一條更短的路：<code>p == current</code>（例如中斷處理常式叫醒剛被它打斷、已宣告要睡的 task）。此時 task 一定還在本 CPU 的隊伍上，只比 mask 就把狀態改回 <code>TASK_RUNNING</code>，不拿 <code>pi_lock</code> 也不拿 rq 鎖。', { cite: [CORE, "We're waking current, this means 'p->on_rq' and 'task_cpu(p)"] })
 .p('其他情況，喚醒的一方進 <code>try_to_wake_up()</code> 後，先拿 <code>p-&gt;pi_lock</code>，補上對應的 barrier，再比狀態：')
 .code({ file: CORE, fn: TTWU, from: 'scoped_guard (raw_spinlock_irqsave, &p->pi_lock) {', to: 'trace_sched_waking(p);', toNear: 4401, title: 'try_to_wake_up()（節錄）',
@@ -49,8 +73,8 @@ P.chapter({ series, n: 2 })
 .code({ file: CORE, fn: 'static inline void finish_task(struct task_struct *prev)', focus: { rel: 'smp_store_release(&prev->on_cpu, 0);' } })
 .p('<code>smp_store_release</code> 保證：之前對 <code>prev</code> 的所有存取（含 <code>switch_to</code> 寫的暫存器），在別人看到 <code>on_cpu=0</code> 之前都已經生效。喚醒端用 acquire 配對：')
 .code({ file: CORE, fn: TTWU, from: 'WRITE_ONCE(p->__state, TASK_WAKING);', to: 'smp_cond_load_acquire(&p->on_cpu, !VAL);',
-  focus: { wk: { has: 'WRITE_ONCE(p->__state, TASK_WAKING);', refs: ['s2'] }, q: { has: 'ttwu_queue_wakelist(p, task_cpu(p), wake_flags))', refs: ['s3'] }, w: { has: 'smp_cond_load_acquire(&p->on_cpu, !VAL);', refs: ['s4'] } } })
-.p(`三件事。第一，狀態改成 ${r('s2', '<code>TASK_WAKING</code>')}：之後其他喚醒者的 mask 對不上，只有我繼續。第二，如果舊 CPU 還沒放手，先試 ${r('s3', '把 task 交給舊 CPU 自己排')}（第 4 回），喚醒者不用等。第三，交不出去才 ${r('s4', '原地空轉')}，等 <code>on_cpu</code> 變 0。`)
+  focus: { wk: 'WRITE_ONCE(p->__state, TASK_WAKING);', q: { has: 'ttwu_queue_wakelist(p, task_cpu(p), wake_flags))', refs: ['when-w2'] }, w: { has: 'smp_cond_load_acquire(&p->on_cpu, !VAL);', refs: ['when-w2'] } } })
+.p(`三件事。第一，狀態改成 <code>TASK_WAKING</code>：之後其他喚醒者的 mask 對不上，只有我繼續。第二，如果舊 CPU 還沒放手，先試 ${r('when-w2', '把 task 交給舊 CPU 自己排')}（第 4 回），喚醒者不用等。第三，交不出去才 ${r('when-w2', '原地空轉')}，等 <code>on_cpu</code> 變 0。`)
 .p('第二步讀 <code>on_cpu</code> 用 <code>smp_load_acquire()</code>，保證之後讀到的 <code>task_cpu(p)</code> 不會比它舊：如果看到 <code>on_cpu=1</code>，拿到的 CPU 編號就是正在跑它的那顆，交接才不會送錯地方。', { cite: [CORE, 'Ensure we load task_cpu(p) after p->on_cpu:'] })
 .p('把整個交握排成時間表。CPU A 是 task 原本在跑的那顆，CPU B 是喚醒者：')
 .fig({ type: 'table', id: 'ord', cols: ['順序', 'CPU A（task 這邊）寫', 'CPU B（喚醒者）讀寫', '靠什麼配對'], rows: [
@@ -60,15 +84,34 @@ P.chapter({ series, n: 2 })
     { id: 'o3', cells: ['3 接手', '（不再看自己的 <code>__state</code>）', '<code>__state=TASK_WAKING</code>', '<code>pi_lock</code> 擋住其他喚醒者'] },
     { id: 'o4', cells: ['4 放手', '<code>finish_task()</code>：<code>smp_store_release(&amp;prev-&gt;on_cpu, 0)</code>', '<code>smp_cond_load_acquire(&amp;p-&gt;on_cpu, !VAL)</code>', 'release / acquire：暫存器存完才看得到 0'] } ],
   caption: '步驟 2 到 4 在真實系統上會和喚醒端交錯，表格列的是每一對讀寫的依賴，不是固定的全域順序。' })
-.fig({ type: 'queue', id: 'tl', slots: [
-    { id: 's1', label: '__state=睡眠', idx: '舊' }, { id: 's2', label: 'TASK_WAKING', cls: 'hot' }, { id: 's3', label: '交給舊 CPU？', cls: 'info' }, { id: 's4', label: '等 on_cpu=0', cls: 'info' }, { id: 's5', label: 'TASK_RUNNING', cls: 'ok' } ],
-  caption: '喚醒端看到的 __state 與動作順序。' })
+.p('把睡下去的過程切成三段來看。喚醒落在哪一段，就決定走哪條路。圖中 1 代表是，0 代表否。中間那一段為什麼不能直接接手，見 Ch4 第 5 回。')
+.fig({ type: 'timeline', id: 'when',
+  title: '喚醒落在哪一段，就走哪條路',
+  alt: '時間軸分三段。出隊前 on_rq 和 on_cpu 都是 1，喚醒只改狀態；出隊後 CPU 放手前 on_rq 是 0、on_cpu 還是 1，喚醒交給舊 CPU 或原地等；CPU 放手後兩者都是 0，喚醒挑 CPU 再入隊',
+  width: 390, height: 238,
+  legend: '不按比例。中段先試著把 task 交給舊 CPU，條件不合才原地等。延後出隊的 task 睡了 on_rq 仍是 1，也走第一段的路，只是先取消延後出隊。',
+  items: {
+    v1: { shape: 'vline', x: 116, y: 130, h: 190 }, v2: { shape: 'vline', x: 268, y: 130, h: 190 },
+    t0: { shape: 'text', x: 12, y: 20, label: '宣告要睡', anchor: 'start', size: 14 },
+    t1: { shape: 'text', x: 116, y: 20, label: '出隊', size: 14 }, t2: { shape: 'text', x: 268, y: 20, label: 'CPU 放手', size: 14 },
+    l1: { shape: 'text', x: 12, y: 52, label: 'on_rq 在隊伍', anchor: 'start', size: 14 },
+    q1: { shape: 'bar', x: 12, y: 78, w: 104, h: 26, label: '1', tone: 'ok' },
+    q0: { shape: 'bar', x: 116, y: 78, w: 262, h: 26, label: '0' },
+    l2: { shape: 'text', x: 12, y: 116, label: 'on_cpu 在用', anchor: 'start', size: 14 },
+    c1: { shape: 'bar', x: 12, y: 142, w: 256, h: 26, label: '1', tone: 'accent' },
+    c0: { shape: 'bar', x: 268, y: 142, w: 110, h: 26, label: '0' },
+    l3: { shape: 'text', x: 12, y: 180, label: '被叫醒時', anchor: 'start', size: 14 },
+    w1: { shape: 'bar', x: 12, y: 206, w: 104, h: 26, label: '只改狀態', tone: 'ok' },
+    w2: { shape: 'bar', x: 116, y: 206, w: 152, h: 26, label: '交給舊 CPU，或等', tone: 'warn' },
+    w3: { shape: 'bar', x: 268, y: 206, w: 110, h: 26, label: '挑 CPU 再入隊', tone: 'accent' } },
+  edges: {}, hot: ['w2'] })
+.p('後兩段都會先把狀態改成 <code>TASK_WAKING</code>，所以別的喚醒者不會插手。中段如果原地等，等到 CPU 放手後，接著做第三段的事。')
 .aside('<p>為什麼讀 <code>on_cpu</code> 之前要有 <code>smp_acquire__after_ctrl_dep()</code>？必須先讀到 <code>on_rq=0</code>，再讀 <code>on_cpu</code>。反過來讀，可能看到「舊的 on_cpu=0」加「新的 on_rq=0」，於是沒等就搬走。原始碼在那裡畫了兩邊 CPU 的時間表，改這段前要先讀懂。</p>', { kind: 'deep', title: '進階（可跳過）：讀的順序' })
 .conclude('<b>手法：用一個 release／acquire 配對的旗標交接整個物件的擁有權。</b>',
   { proof: '下面驗收的斷點停在目標 CPU 時，<code>__state=0x200</code>（<code>TASK_WAKING</code>）。', cite: [CORE, '1) smp_store_release(X->on_cpu, 0)   -- finish_task()'] })
 
 .section('選好 CPU 才搬過去入隊', {
-  goal: 'task 進到目標 CPU 的隊伍，狀態變成可執行；整條路只拿一把 rq 鎖。',
+  goal: 'task 進到目標 CPU 的隊伍，狀態變成可執行；對 fair task，整條路同時最多只拿一把 rq 鎖。',
   problem: '到這裡，task 不在任何隊伍上，也沒有 CPU 在用它，而且它的狀態是 <code>TASK_WAKING</code>。沒有人能同時動它。剩下：選 CPU、必要時改歸屬、入隊。' })
 .code({ file: CORE, fn: TTWU, from: 'cpu = select_task_rq(p, p->wake_cpu, &wake_flags);', to: 'ttwu_queue(p, cpu, wake_flags);',
   focus: { sel: 'cpu = select_task_rq(p, p->wake_cpu, &wake_flags);', mig: 'wake_flags |= WF_MIGRATED;', set: { has: 'set_task_cpu(p, cpu);', near: 4500 }, q: 'ttwu_queue(p, cpu, wake_flags);' } })
@@ -77,7 +120,8 @@ P.chapter({ series, n: 2 })
 .code({ file: CORE, fn: 'ttwu_do_activate(struct rq *rq, struct task_struct *p, int wake_flags,', from: 'lockdep_assert_rq_held(rq);', to: 'ttwu_do_wakeup(p);',
   focus: { lk: 'lockdep_assert_rq_held(rq);', unint: 'rq->nr_uninterruptible--;', act: 'activate_task(rq, p, en_flags);', pre: 'wakeup_preempt(rq, p, wake_flags);', wk: 'ttwu_do_wakeup(p);' } })
 .p('順序是：入隊、問「要不要 preempt 現在的 task」、最後才把狀態改成 <code>TASK_RUNNING</code>。<code>nr_uninterruptible</code> 是 load average 用的計數，只看全部 CPU 的總和才有意義。', { cite: [SCHED, 'This is part of a global counter where only the total sum'] })
-.conclude('喚醒路徑上最多同時持有 <code>pi_lock</code> 和<b>一把</b> rq 鎖，不需要 <code>double_rq_lock()</code>。',
+.p('RT 和 deadline 的 task 是例外：入隊後如果本 CPU 輪不到它，會立刻試著推去別顆 CPU，那一步會同時拿兩把 rq 鎖。', { cite: ['kernel/sched/rt.c', 'if (double_lock_balance(rq, lowest_rq)) {'] })
+.conclude('喚醒 fair task 時，最多同時持有 <code>pi_lock</code> 和<b>一把</b> rq 鎖，不需要 <code>double_rq_lock()</code>。',
   { proof: '驗收中 <code>ttwu_do_activate()</code> 返回後 <code>__state=0x0</code>、<code>on_rq=1</code>。', cite: [CORE, 'Tries really hard to only take one task_rq(p)->lock for performance.'] })
 
 .section('一次要叫很多人時先記下來', {

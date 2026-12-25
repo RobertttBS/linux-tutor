@@ -23,6 +23,35 @@ P.chapter({ series, n: 5 })
   goal: '越久以前的行為影響越小，而且不用保存歷史。',
   problem: '要反映「近期」，最直覺是存最近 N 毫秒的紀錄做滑動平均。每個 task 存一個陣列太貴，每次更新也要掃一遍。' })
 .p('PELT（Per Entity Load Tracking）把時間切成 1024 µs 的 period。往前第 n 個 period 的貢獻乘上 <code>y^n</code>，<code>y</code> 選成 <code>y^32 = 0.5</code>。幾何級數的好處：<b>舊的總和整個乘一次 <code>y^n</code> 就等於所有舊紀錄都老了 n 格</b>，只要存一個數字。', { cite: [PELT, 'y^32 = 0.5'] })
+.p('下圖是一個 task 先連續跑 128 ms、再睡 64 ms 的 <code>util_avg</code>。看每過 32 ms 長條變多少：')
+.fig({ type: 'timeline', id: 'half',
+  title: '一直跑，每 32 ms 補上剩下的一半；睡著，每 32 ms 掉一半',
+  alt: '橫條圖：從 0 開始一直跑，util_avg 每過 32 ms 依序是 512、768、896、960，越來越接近上限 1024；接著睡著，每 32 ms 減半成 480、240',
+  width: 390, height: 262,
+  legend: '長條是 util_avg，由上往下是時間順序。綠色是這 32 ms 增加的，虛線框是這 32 ms 掉掉的。數字是由 y³² = 0.5 算出的理想值，不是量測；1 ms 在這裡指一個 1024 µs 的 period。',
+  items: {
+    max: { shape: 'vline', x: 272, y: 142, h: 212 },
+    lm: { shape: 'text', x: 272, y: 20, label: '上限 1024', size: 14 },
+    na: { shape: 'text', x: 10, y: 56, label: '跑 32 ms', anchor: 'start', size: 14 },
+    a: { shape: 'bar', x: 92, y: 56, w: 90, tone: 'ok' },
+    va: { shape: 'text', x: 282, y: 56, label: '512 (+512)', anchor: 'start', size: 14 },
+    nb: { shape: 'text', x: 10, y: 90, label: '跑 64 ms', anchor: 'start', size: 14 },
+    b0: { shape: 'bar', x: 92, y: 90, w: 90, tone: 'accent' }, b: { shape: 'bar', x: 182, y: 90, w: 45, tone: 'ok' },
+    vb: { shape: 'text', x: 282, y: 90, label: '768 (+256)', anchor: 'start', size: 14 },
+    nc: { shape: 'text', x: 10, y: 124, label: '跑 96 ms', anchor: 'start', size: 14 },
+    c0: { shape: 'bar', x: 92, y: 124, w: 135, tone: 'accent' }, c: { shape: 'bar', x: 227, y: 124, w: 23, tone: 'ok' },
+    vc: { shape: 'text', x: 282, y: 124, label: '896 (+128)', anchor: 'start', size: 14 },
+    nd: { shape: 'text', x: 10, y: 158, label: '跑 128 ms', anchor: 'start', size: 14 },
+    d0: { shape: 'bar', x: 92, y: 158, w: 158, tone: 'accent' }, d: { shape: 'bar', x: 250, y: 158, w: 11, tone: 'ok' },
+    vd: { shape: 'text', x: 282, y: 158, label: '960 (+64)', anchor: 'start', size: 14 },
+    ne: { shape: 'text', x: 10, y: 202, label: '再睡 32 ms', anchor: 'start', size: 14 },
+    e0: { shape: 'bar', x: 92, y: 202, w: 84, tone: 'accent' }, e: { shape: 'bar', x: 176, y: 202, w: 85, tone: 'mute' },
+    ve: { shape: 'text', x: 282, y: 202, label: '480 (−480)', anchor: 'start', size: 14 },
+    nf: { shape: 'text', x: 10, y: 236, label: '再睡 64 ms', anchor: 'start', size: 14 },
+    f0: { shape: 'bar', x: 92, y: 236, w: 42, tone: 'accent' }, f: { shape: 'bar', x: 134, y: 236, w: 42, tone: 'mute' },
+    vf: { shape: 'text', x: 282, y: 236, label: '240 (−240)', anchor: 'start', size: 14 } },
+  edges: {} })
+.p('不用保存這段歷史：每一列都只由上一列的一個數字，加上這 32 ms 有沒有在跑算出來。乘上 <code>y^n</code> 這一步由 <code>decay_load()</code> 做：')
 .code({ file: PELT, fn: 'static u64 decay_load(u64 val, u64 n)',
   focus: { z: 'if (unlikely(n > LOAD_AVG_PERIOD * 63))', sh: { has: 'val >>= local_n / LOAD_AVG_PERIOD;', refs: ['h'] }, t: { has: 'val = mul_u64_u32_shr(val, runnable_avg_yN_inv[local_n], 32);', refs: ['t'] } } })
 .p(`因為 ${r('h', '每 32 格剛好減半')}，整數部分用右移；剩下不到 32 格${r('t', '查表')}，表裡是 <code>y^i × 2^32</code>。超過 63 個半衰期直接歸零。整個函式沒有迴圈、沒有浮點。`)
@@ -40,10 +69,31 @@ P.chapter({ series, n: 5 })
   focus: { d: 'delta = now - sa->last_update_time;', sh: 'delta >>= 10;', up: 'sa->last_update_time += delta << 10;' } })
 .p('時間單位是 1024 ns，除法就是右移。更新 <code>last_update_time</code> 時只加用掉的整數單位，零頭留到下次，不會累積誤差。')
 .code({ file: PELT, fn: 'accumulate_sum(u64 delta, struct sched_avg *sa,', from: 'delta += sa->period_contrib;', to: 'sa->util_sum += contrib << SCHED_CAPACITY_SHIFT;',
-  focus: { p: 'periods = delta / 1024;', d1: { has: 'sa->load_sum = decay_load(sa->load_sum, periods);', refs: ['s1'] }, seg: { has: 'contrib = __accumulate_pelt_segments(periods,', refs: ['s2'] }, pc: 'sa->period_contrib = delta;', u: 'if (running)' }, title: 'accumulate_sum()（節錄）' })
-.p(`${r('s1', '第一步衰減舊總和')}，${r('s2', '第二步把這段時間的新貢獻加上')}。新貢獻分三段：上次那格沒填滿的部分、中間的完整格、目前這格的零頭。<code>period_contrib</code> 記住目前這格填到哪。`)
-.fig({ type: 'memory', id: 'seg', title: '一段時間分成三截', regions: [
-    { id: 's1', label: '舊總和', sub: '整個乘 y^p', w: 6, cls: 'dim' }, { id: 's2', label: 'd1 | 完整格 | d3', sub: '新貢獻', w: 7, cls: 'hot' } ] })
+  focus: { p: 'periods = delta / 1024;', d1: { has: 'sa->load_sum = decay_load(sa->load_sum, periods);', refs: ['seg-old'] }, seg: { has: 'contrib = __accumulate_pelt_segments(periods,', refs: ['seg-d1', 'seg-f1', 'seg-f2', 'seg-d3'] }, pc: 'sa->period_contrib = delta;', u: 'if (running)' }, title: 'accumulate_sum()（節錄）' })
+.p(`${r('seg-old', '第一步衰減舊總和')}，${r('seg-d1 seg-f1 seg-f2 seg-d3', '第二步把這段時間的新貢獻加上')}。新貢獻分三段：上次那格沒填滿的部分、中間的完整格、目前這格的零頭。<code>period_contrib</code> 記住目前這格填到哪。`)
+.p('看格線把「上次更新」到「現在」切成哪幾截，每一截各打幾折：')
+.fig({ type: 'timeline', id: 'seg',
+  title: '補算的時間切成三截，越早打的折越多',
+  alt: '時間軸：每格 1024。上次更新在第 1 格的 600 處，現在在第 4 格的 300 處。舊總和與第 1 格剩下的 424 乘 y 的 3 次方，中間兩個完整格分別乘 y 平方和 y，目前這格的 300 不打折',
+  width: 390, height: 210,
+  legend: '由左到右是時間，兩條格線之間是 1024（約 1 ms）；數字是舉例，假設這段時間 task 都在跑，舊總和也含更早的所有紀錄。經過 424 + 2048 + 300 = 2772，跨過 3 條格線，所以 periods = 3。更新後 period_contrib 從 600 變成 300。',
+  items: {
+    g0: { shape: 'vline', x: 14, y: 68, h: 50 }, g1: { shape: 'vline', x: 104, y: 68, h: 50 }, g2: { shape: 'vline', x: 194, y: 68, h: 50 },
+    g3: { shape: 'vline', x: 284, y: 68, h: 50 }, g4: { shape: 'vline', x: 374, y: 68, h: 50 },
+    last: { shape: 'vline', x: 67, y: 58, h: 60 }, now: { shape: 'vline', x: 310, y: 58, h: 60 },
+    ll: { shape: 'text', x: 67, y: 18, label: '上次更新', size: 14 }, ln: { shape: 'text', x: 310, y: 18, label: '現在', size: 14 },
+    old: { shape: 'bar', x: 14, y: 68, w: 53, h: 30, label: '舊總和' },
+    d1: { shape: 'bar', x: 67, y: 68, w: 37, h: 30, label: 'd1', tone: 'warn' },
+    f1: { shape: 'bar', x: 104, y: 68, w: 90, h: 30, label: '完整格', tone: 'accent' },
+    f2: { shape: 'bar', x: 194, y: 68, w: 90, h: 30, label: '完整格', tone: 'accent' },
+    d3: { shape: 'bar', x: 284, y: 68, w: 26, h: 30, label: 'd3', tone: 'ok' },
+    n1: { shape: 'text', x: 86, y: 110, label: '424', size: 14 }, n2: { shape: 'text', x: 149, y: 110, label: '1024', size: 14 }, n3: { shape: 'text', x: 239, y: 110, label: '1024', size: 14 }, n4: { shape: 'text', x: 298, y: 110, label: '300', size: 14 },
+    lz: { shape: 'text', x: 14, y: 142, label: '累加前先打折：', anchor: 'start', size: 14 },
+    z0: { shape: 'text', x: 38, y: 168, label: '× y³', size: 14 }, z1: { shape: 'text', x: 86, y: 168, label: '× y³', size: 14 },
+    z2: { shape: 'text', x: 149, y: 168, label: '× y²', size: 14 }, z3: { shape: 'text', x: 239, y: 168, label: '× y', size: 14 }, z4: { shape: 'text', x: 302, y: 168, label: '不打折', size: 14 },
+    q1: { shape: 'text', x: 62, y: 192, label: '約 0.94', size: 14 }, q2: { shape: 'text', x: 149, y: 192, label: '約 0.96', size: 14 }, q3: { shape: 'text', x: 239, y: 192, label: '約 0.98', size: 14 } },
+  edges: {} })
+.p('每跨過一條格線就多乘一次 <code>y</code>。舊總和（裡面含更早的所有紀錄）和 d1 都跨過 3 條，所以乘 <code>y^3</code>；d3 還在目前這格，不打折。')
 .p('<code>load</code>、<code>runnable</code>、<code>running</code> 三個參數決定哪個總和要加。睡著時三個都是 0，只衰減。')
 .conclude('<b>手法：惰性更新：存時間戳，用到時一次算到現在。</b>',
   { proof: '未確認：用 ftrace 的 <code>pelt_se_tp</code> tracepoint 看更新時機，需要自己寫 probe module。' })
@@ -63,16 +113,37 @@ P.chapter({ series, n: 5 })
   goal: 'task 換 CPU 後，舊 cfs_rq 扣掉它，新 cfs_rq 立刻加上它。',
   problem: '<code>cfs_rq</code> 的平均是上面所有實體的總和，包含睡著的。task 搬走後不處理，舊 CPU 要等衰減很久才顯得空，新 CPU 則顯得比實際閒，下一個 task 又被放過去。喚醒端此時沒拿舊 rq 的鎖，不能直接改舊 <code>cfs_rq</code>。' })
 .p('搬移分兩種。持著舊 rq 鎖搬（load balance）時，先把 <code>on_rq</code> 設成 <code>TASK_ON_RQ_MIGRATING</code> 再出隊，<code>dequeue_entity()</code> 當場用 <code>DO_DETACH</code> 把份量扣掉，不經過待扣區。喚醒端沒有舊 rq 的鎖，才需要下面這條延後扣除的路。', { cite: [FAIR, 'action |= DO_DETACH;'] })
-.p('上一回的 <code>set_task_cpu()</code> 會呼叫類別的回呼：')
-.code({ file: FAIR, fn: 'static void migrate_task_rq_fair(struct task_struct *p, int new_cpu)', focus: { c: 'if (!task_on_rq_migrating(p)) {', rm: { has: 'remove_entity_load_avg(se);', refs: ['m1'] }, z: { has: 'se->avg.last_update_time = 0;', refs: ['m3'] } } })
+.p('第 1 回的 <code>set_task_cpu()</code> 會呼叫類別的回呼：')
+.code({ file: FAIR, fn: 'static void migrate_task_rq_fair(struct task_struct *p, int new_cpu)', focus: { c: 'if (!task_on_rq_migrating(p)) {', rm: { has: 'remove_entity_load_avg(se);', refs: ['mv-rm'] }, z: { has: 'se->avg.last_update_time = 0;', refs: ['mv-ts'] } } })
 .code({ file: FAIR, fn: 'static void remove_entity_load_avg(struct sched_entity *se)', focus: { l: 'raw_spin_lock_irqsave(&cfs_rq->removed.lock, flags);', u: 'cfs_rq->removed.util_avg	+= se->avg.util_avg;' } })
-.p(`不拿舊 rq 鎖，只把數字記到 ${r('m1', '<code>removed</code> 這個待扣區')}（自己有一把小鎖）。舊 CPU 下次 <code>update_cfs_rq_load_avg()</code> 時${r('m2', '一次扣掉')}。${r('m3', '<code>last_update_time = 0</code>')} 是給新 CPU 的記號：入隊時看到 0，就用 <code>attach_entity_load_avg()</code> 把這個 task 的平均加進新的 <code>cfs_rq</code>。`, { cite: [FAIR, 'attach_entity_load_avg(cfs_rq, se);', 6035] })
-.fig({ type: 'flow', id: 'mv', title: '份量的搬移', nodes: [
-    { id: 'm1', label: '舊 removed', sub: '先記帳', kind: 'mem', col: 0, row: 0 },
-    { id: 'm2', label: '舊 cfs_rq 扣除', sub: '下次更新時', kind: 'code', col: 0, row: 1 },
-    { id: 'm3', label: 'se 標記', sub: 'last_update_time=0', kind: 'note', col: 1, row: 0 },
-    { id: 'm4', label: '新 cfs_rq 加上', sub: '入隊時 attach', kind: 'ok', col: 1, row: 1 } ],
-  edges: [ { from: 'm1', to: 'm2', kind: 'data' }, { from: 'm3', to: 'm4', kind: 'data' } ] })
+.p(`不拿舊 rq 鎖，只把數字記到 ${r('mv-rm', '<code>removed</code> 這個待扣區')}（自己有一把小鎖）。舊 CPU 下次 <code>update_cfs_rq_load_avg()</code> 時${r('mv-s0', '一次扣掉')}。${r('mv-ts', '<code>last_update_time = 0</code>')} 是給新 CPU 的記號：入隊時看到 0，就用 <code>attach_entity_load_avg()</code> 把這個 task 的平均加進新的 <code>cfs_rq</code>。`, { cite: [FAIR, 'attach_entity_load_avg(cfs_rq, se);', 6035] })
+.p('下圖中，喚醒的人把 T 從 CPU0 改到 CPU1。看兩邊的總和各在哪一步變：')
+.fig({ type: 'anim', id: 'mv',
+  title: '舊 CPU 的份量要等它自己扣，中間可能兩邊都算',
+  alt: '動畫：喚醒的人把 T 的份量 200 記在 CPU0 的待扣區；CPU1 讓 T 入隊時加上 200；CPU0 下次更新才扣掉 200，中間兩邊都算了 T',
+  width: 390, height: 300,
+  legend: '數字是舉例，只畫 util_avg，並忽略這段時間的衰減。第 4 步（CPU1 加上）和第 6 步（CPU0 扣掉）誰先發生不一定。程式碼節錄自四個函式。',
+  code: { cite: 'kernel/sched/fair.c', lines: ['cfs_rq->removed.util_avg\t+= se->avg.util_avg;', 'se->avg.last_update_time = 0;', 'attach_entity_load_avg(cfs_rq, se);', '__update_sa(sa, util, -r, -r*divider);'] },
+  items: {
+    o0: { shape: 'box', x: 97, y: 208, w: 174, h: 166 }, o1: { shape: 'box', x: 293, y: 208, w: 174, h: 166 },
+    n0: { shape: 'text', x: 97, y: 142, label: 'CPU0 的 cfs_rq', size: 14 }, n1: { shape: 'text', x: 293, y: 142, label: 'CPU1 的 cfs_rq', size: 14 },
+    T: { shape: 'box', x: 97, y: 32, w: 150, h: 46, label: 'T（睡著）', sub: '份量 200' },
+    ts: { shape: 'text', x: 97, y: 74, label: '更新時間：上次的', size: 14 },
+    s0: { shape: 'box', x: 97, y: 182, w: 146, h: 48, label: '總和 600', sub: '含 T 的 200', tone: 'accent' },
+    rm: { shape: 'box', x: 97, y: 258, w: 146, h: 40, label: '待扣區 0' },
+    s1: { shape: 'box', x: 293, y: 182, w: 146, h: 48, label: '總和 100', sub: '不含 T', tone: 'accent' } },
+  edges: { 'rm-s0': { from: 'rm', to: 's0' } },
+  hidden: ['rm-s0'],
+  steps: [
+    { say: 'T 睡著了，上次在 CPU0 跑。CPU0 的總和 600 裡，還有 T 的 200。' },
+    { say: '喚醒的人要把 T 改到 CPU1。它沒有 CPU0 的 rq 鎖，不能改總和，只在待扣區記下 200。', line: 0, hot: ['rm'], set: { rm: { label: '待扣區 200', tone: 'warn' } } },
+    { say: '接著把 T 的更新時間設成 0。這是留給新 CPU 看的記號。', line: 1, hot: ['ts'], set: { ts: { label: '更新時間：0' } } },
+    { say: 'CPU1 讓 T 入隊，看到 0，就把 T 的更新時間改成跟自己一致，並把 200 加進自己的總和。', line: 2, hot: ['s1'],
+      set: { T: { x: 293, label: 'T（可執行）' }, ts: { x: 293, label: '更新時間：同 CPU1' }, s1: { label: '總和 300', sub: '含 T 的 200' } } },
+    { say: '這時 CPU0 的總和還是 600。同一個 T 在兩邊各算了一次，CPU0 看起來比實際忙。', hot: ['s0', 's1'] },
+    { say: 'CPU0 下次更新負載時，取出待扣的 200，從總和扣掉：600 變成 400。', line: 3, show: ['rm-s0'], hot: ['s0'],
+      set: { s0: { label: '總和 400', sub: '不含 T' }, rm: { label: '待扣區 0', tone: 'plain' } } } ] })
+.p('所以舊 CPU 的總和要等它自己下次更新才變小。份量不會漏掉，只是有一小段時間可能兩邊都算了它。')
 .p('另外，只靠 <code>util_avg</code> 會低估睡很久才醒一次的大工作。出隊時 <code>util_est_update()</code> 另存一份估計：新值較高就直接採用，較低才用 1/4 的權重慢慢降。', { cite: [FAIR, 'Reset EWMA on utilization increases, the moving average is used only'] })
 .code({ file: FAIR, fn: 'static inline void util_est_update(struct sched_entity *se)', from: 'if (ewma <= dequeued) {', to: 'ewma >>= UTIL_EST_WEIGHT_SHIFT;', title: 'util_est_update()（節錄）',
   focus: { up: 'if (ewma <= dequeued) {', skip: 'if ((dequeued + UTIL_EST_MARGIN) < READ_ONCE(se->avg.runnable_avg))', w: 'ewma  -= last_ewma_diff;' } })

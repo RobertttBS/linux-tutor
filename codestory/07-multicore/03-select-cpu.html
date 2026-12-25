@@ -204,13 +204,438 @@ svg g.go{cursor:pointer}
   .hero h1{font-size:26px} .ix-hero h1{font-size:28px}
   .pn{grid-template-columns:1fr}
 }
-@media (max-width:640px){ .tbl th{min-width:4.5em} figure.fig .body{overflow-x:auto} figure.fig svg{width:auto;min-width:680px} }
+figure.fig .fx-swipe{display:none;font-size:13px;color:var(--mute)}
+@media (max-width:640px){ figure.fig .fx-swipe{display:inline} figure.fig{padding-left:8px;padding-right:8px} .tbl th{min-width:4.5em} figure.fig .body{overflow-x:auto} figure.fig svg{width:auto;min-width:680px} }
 @media print{ .top,nav.toc{display:none} .wrap{display:block} body{background:#fff} }
 @media (prefers-reduced-motion: reduce){
   html{scroll-behavior:auto}
   svg [data-ref]{transition:none}
 }
 /* anim / tree / timeline：播放器樣式只在用到的頁面內嵌，外觀沿用本頁的 token */
+/* anim-figure player styles. Host vars (--panel --ink --mute --line --accent --active --chg) win when defined. */
+:root {
+  --af-bg: #f6f7f9;
+  --af-panel: #ffffff;
+  --af-ink: #1c2330;
+  --af-mute: #545e6e;
+  --af-line: #dfe3ea;
+  --af-accent: #174699;
+  --af-accent-stroke: #2f6fdd;
+  --af-active: #fff3bf;
+  --af-chg: #8f6000;
+  --af-plain-fill: #f8f9fb;
+  --af-plain-stroke: #9aa4b4;
+  --af-accent-fill: #edf3fe;
+  --af-ok-fill: #ebf7ef;
+  --af-ok-stroke: #257a44;
+  --af-ok-ink: #196134;
+  --af-warn-fill: #fff7df;
+  --af-warn-stroke: #a06a00;
+  --af-warn-ink: #7a5200;
+  --af-red-fill: #c23030;
+  --af-red-stroke: #8e1f1f;
+  --af-red-ink: #ffffff;
+  --af-red-text: #a32626;
+  --af-blk-fill: #2b3340;
+  --af-blk-stroke: #1c2330;
+  --af-blk-ink: #ffffff;
+  --af-mute-fill: #f1f3f6;
+  --af-mute-stroke: #7a8494;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --af-bg: #12151b;
+    --af-panel: #1b2029;
+    --af-ink: #e4e8ef;
+    --af-mute: #9aa7ba;
+    --af-line: #2c3441;
+    --af-accent: #a8c9ff;
+    --af-accent-stroke: #6ea3ff;
+    --af-active: #3d3510;
+    --af-chg: #e8b931;
+    --af-plain-fill: #232a35;
+    --af-plain-stroke: #586477;
+    --af-accent-fill: #1b2b4a;
+    --af-ok-fill: #173124;
+    --af-ok-stroke: #4ac97a;
+    --af-ok-ink: #8de0ad;
+    --af-warn-fill: #382c10;
+    --af-warn-stroke: #e0ac22;
+    --af-warn-ink: #f7d26a;
+    --af-red-fill: #b82d2d;
+    --af-red-stroke: #e57070;
+    --af-red-ink: #ffffff;
+    --af-red-text: #ff9d9d;
+    --af-blk-fill: #090c10;
+    --af-blk-stroke: #6e7b91;
+    --af-blk-ink: #f2f5fa;
+    --af-mute-fill: #1e242e;
+    --af-mute-stroke: #6c788b;
+  }
+}
+
+:root[data-theme="dark"] {
+  --af-bg: #12151b;
+  --af-panel: #1b2029;
+  --af-ink: #e4e8ef;
+  --af-mute: #9aa7ba;
+  --af-line: #2c3441;
+  --af-accent: #a8c9ff;
+  --af-accent-stroke: #6ea3ff;
+  --af-active: #3d3510;
+  --af-chg: #e8b931;
+  --af-plain-fill: #232a35;
+  --af-plain-stroke: #586477;
+  --af-accent-fill: #1b2b4a;
+  --af-ok-fill: #173124;
+  --af-ok-stroke: #4ac97a;
+  --af-ok-ink: #8de0ad;
+  --af-warn-fill: #382c10;
+  --af-warn-stroke: #e0ac22;
+  --af-warn-ink: #f7d26a;
+  --af-red-fill: #b82d2d;
+  --af-red-stroke: #e57070;
+  --af-red-ink: #ffffff;
+  --af-red-text: #ff9d9d;
+  --af-blk-fill: #090c10;
+  --af-blk-stroke: #6e7b91;
+  --af-blk-ink: #f2f5fa;
+  --af-mute-fill: #1e242e;
+  --af-mute-stroke: #6c788b;
+}
+
+.af-fig {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 16px;
+  background: var(--panel, var(--af-panel));
+  color: var(--ink, var(--af-ink));
+  border: 1px solid var(--line, var(--af-line));
+  border-radius: 10px;
+  font: 16px/1.6 system-ui, "PingFang TC", "Noto Sans TC", sans-serif;
+  overflow-x: hidden;
+}
+
+.af-fig:focus-visible {
+  outline: 2px solid var(--accent, var(--af-accent-stroke));
+  outline-offset: 2px;
+}
+
+.af-title {
+  margin: 0 0 10px;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.af-stage {
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.af-svg {
+  display: block;
+  margin: 0 auto;
+  width: 100%;
+  height: auto;
+  font-family: system-ui, "PingFang TC", "Noto Sans TC", sans-serif;
+}
+
+.af-legend {
+  margin: 8px 0 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--mute, var(--af-mute));
+}
+
+.af-code-wrap {
+  margin: 10px 0 0;
+  border: 1px solid var(--line, var(--af-line));
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.af-cite {
+  padding: 3px 10px;
+  font: 12px/1.4 ui-monospace, Menlo, Consolas, monospace;
+  color: var(--mute, var(--af-mute));
+  border-bottom: 1px solid var(--line, var(--af-line));
+  background: var(--af-plain-fill);
+}
+
+.af-code {
+  margin: 0;
+  padding: 4px 0;
+  font: 13px/1.65 ui-monospace, Menlo, Consolas, monospace;
+  overflow-x: auto;
+  max-width: 100%;
+}
+
+.af-line {
+  display: block;
+  width: max-content;
+  min-width: 100%;
+  box-sizing: border-box;
+  padding: 0 10px;
+  border-left: 3px solid transparent;
+  white-space: pre;
+}
+
+.af-line.af-on {
+  background: var(--active, var(--af-active));
+  border-left-color: var(--chg, var(--af-chg));
+  font-weight: 600;
+}
+
+.af-cap {
+  display: grid;
+  margin: 10px 0 8px;
+  line-height: 1.65;
+}
+
+.af-cap > span {
+  grid-area: 1 / 1;
+}
+
+.af-cap-sizer {
+  visibility: hidden;
+}
+
+.af-cap-live {
+  visibility: visible;
+}
+
+.af-ctrl {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.af-btn {
+  font: inherit;
+  font-size: 14px;
+  color: var(--ink, var(--af-ink));
+  background: transparent;
+  border: 1px solid var(--line, var(--af-line));
+  border-radius: 6px;
+  padding: 4px 14px;
+  cursor: pointer;
+}
+
+.af-btn:hover:not(:disabled) {
+  border-color: var(--mute, var(--af-mute));
+}
+
+.af-btn:focus-visible {
+  outline: 2px solid var(--accent, var(--af-accent-stroke));
+  outline-offset: 2px;
+}
+
+.af-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.af-count {
+  margin-left: 4px;
+  font-size: 14px;
+  color: var(--mute, var(--af-mute));
+  font-variant-numeric: tabular-nums;
+}
+
+/* SVG shapes and tones */
+.af-arr {
+  fill: var(--mute, var(--af-mute));
+}
+
+.af-arr-hot {
+  fill: var(--chg, var(--af-chg));
+}
+
+.af-edge line {
+  stroke: var(--mute, var(--af-mute));
+  stroke-width: 2;
+}
+
+.af-edge.af-dashed line {
+  stroke-dasharray: 6 4;
+}
+
+.af-edge.af-hot line {
+  stroke: var(--chg, var(--af-chg));
+  stroke-width: 4;
+}
+
+.af-edge-label {
+  font-size: 13px;
+  font-weight: 600;
+  fill: var(--ink, var(--af-ink));
+  paint-order: stroke fill;
+  stroke: var(--panel, var(--af-panel));
+  stroke-width: 5px;
+  stroke-linejoin: round;
+}
+
+.af-edge-label.af-hot {
+  font-weight: 700;
+}
+
+.af-body {
+  stroke-width: 2;
+}
+
+.af-label {
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.af-sub {
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.af-bar-label {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.af-free-text {
+  font-weight: 600;
+  fill: var(--ink, var(--af-ink));
+}
+.af-tone-accent .af-free-text { fill: var(--af-accent); }
+.af-tone-ok .af-free-text { fill: var(--af-ok-ink); }
+.af-tone-warn .af-free-text { fill: var(--af-warn-ink); }
+.af-tone-red .af-free-text { fill: var(--af-red-text); }
+.af-tone-mute .af-free-text { fill: var(--af-mute-ink, var(--mute)); }
+
+.af-hot-ring {
+  fill: none;
+  stroke: var(--chg, var(--af-chg));
+  stroke-width: 2;
+  stroke-dasharray: 4 3;
+}
+
+.af-text-hot {
+  fill: var(--active, var(--af-active));
+  stroke: var(--chg, var(--af-chg));
+  stroke-width: 2;
+}
+
+.af-item.af-hot .af-body {
+  stroke: var(--chg, var(--af-chg));
+  stroke-width: 3.5;
+}
+
+.af-shape-vline .af-body {
+  stroke: var(--mute, var(--af-mute));
+  stroke-width: 2;
+  stroke-dasharray: 5 4;
+}
+
+.af-shape-vline.af-hot .af-body {
+  stroke: var(--chg, var(--af-chg));
+  stroke-width: 4;
+  stroke-dasharray: none;
+}
+
+/* Tones */
+.af-tone-plain .af-body {
+  fill: var(--af-plain-fill);
+  stroke: var(--af-plain-stroke);
+}
+.af-tone-plain .af-label,
+.af-tone-plain .af-sub,
+.af-tone-plain .af-bar-label {
+  fill: var(--ink, var(--af-ink));
+}
+
+.af-tone-accent .af-body {
+  fill: var(--af-accent-fill);
+  stroke: var(--af-accent-stroke);
+}
+.af-tone-accent .af-label,
+.af-tone-accent .af-sub,
+.af-tone-accent .af-bar-label {
+  fill: var(--af-accent);
+}
+
+.af-tone-ok .af-body {
+  fill: var(--af-ok-fill);
+  stroke: var(--af-ok-stroke);
+}
+.af-tone-ok .af-label,
+.af-tone-ok .af-sub,
+.af-tone-ok .af-bar-label {
+  fill: var(--af-ok-ink);
+}
+
+.af-tone-warn .af-body {
+  fill: var(--af-warn-fill);
+  stroke: var(--af-warn-stroke);
+}
+.af-tone-warn .af-label,
+.af-tone-warn .af-sub,
+.af-tone-warn .af-bar-label {
+  fill: var(--af-warn-ink);
+}
+
+.af-tone-red .af-body {
+  fill: var(--af-red-fill);
+  stroke: var(--af-red-stroke);
+}
+.af-tone-red .af-label,
+.af-tone-red .af-sub,
+.af-tone-red .af-bar-label {
+  fill: var(--af-red-ink);
+}
+
+.af-tone-black .af-body {
+  fill: var(--af-blk-fill);
+  stroke: var(--af-blk-stroke);
+}
+.af-tone-black .af-label,
+.af-tone-black .af-sub,
+.af-tone-black .af-bar-label {
+  fill: var(--af-blk-ink);
+}
+
+.af-tone-mute .af-body {
+  fill: var(--af-mute-fill);
+  stroke: var(--af-mute-stroke);
+  stroke-dasharray: 5 4;
+}
+.af-tone-mute .af-label,
+.af-tone-mute .af-sub,
+.af-tone-mute .af-bar-label {
+  fill: var(--mute, var(--af-mute));
+}
+
+/* 手機：長程式碼行自動換行，重點不會被切掉 */
+@media (max-width: 520px) {
+  .af-code {
+    font-size: 12px;
+  }
+  .af-line {
+    width: auto;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    padding-left: 26px;
+    text-indent: -16px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .af-fig, .af-fig * {
+    transition: none !important;
+    animation: none !important;
+  }
+}
 
 figure.fig .af-fig{max-width:none;overflow:visible;padding:0;border:0;background:none;--mute:var(--ink2);--chg:var(--need-ink)}
 figure.fig .af-svg{width:100%;overflow:visible}
@@ -223,9 +648,731 @@ figure.fig .af-next{border-color:var(--accent);color:var(--accent)}
 <body>
 <div class="top"><a id="home" href="index.html">⌂</a><span id="crumb"></span><span class="sp"></span><button id="theme" type="button" title="切換深淺色">◐</button></div>
 <div class="wrap" id="wrap"></div>
-<script></script>
+<script>/* 從 ~/.claude/skills/anim-figure 複製後修改；本專案以這份為準。
+   差異：mount(host, spec, {ref, onDraw}) 讓圖上的元素能跟正文互相點亮；沒有 steps 的 spec 畫成靜態圖，不顯示按鈕；
+   最後一步的播放鈕寫「重播」。
+   anim-figure player: classic script defining global AnimFigure = { mount }.
+   Also loadable in Node via require() for { stateAt, frameAt }. */
+(function (root) {
+  'use strict';
+
+  var SVG_NS = 'http://www.w3.org/2000/svg';
+  var TRANSITION_MS = 700;
+  // The line stops at the arrowhead's base, so a thick line never covers the tip.
+  var HEAD = 11, HEAD_HOT = 17, TIP_GAP = 2;
+  var figSeq = 0;
+
+  var SHAPE_DEFAULTS = {
+    circle: { r: 26, tone: 'plain' },
+    box: { w: 120, h: 44, tone: 'plain' },
+    tri: { w: 64, h: 54, tone: 'plain' },
+    bar: { w: 1, h: 24, tone: 'plain' },
+    vline: { h: 40, tone: 'plain' },
+    text: { size: 16, anchor: 'middle', tone: 'plain' },
+  };
+
+  function isWide(cp) {
+    return (
+      (cp >= 0x1100 && cp <= 0x115f) ||
+      (cp >= 0x2e80 && cp <= 0x303e) ||
+      (cp >= 0x3040 && cp <= 0xa4cf) ||
+      (cp >= 0xac00 && cp <= 0xd7a3) ||
+      (cp >= 0xf900 && cp <= 0xfaff) ||
+      (cp >= 0xfe10 && cp <= 0xfe6f) ||
+      (cp >= 0xff00 && cp <= 0xff60) ||
+      (cp >= 0xffe0 && cp <= 0xffe6) ||
+      (cp >= 0x20000 && cp <= 0x2fffd) ||
+      (cp >= 0x30000 && cp <= 0x3fffd)
+    );
+  }
+
+  function estTextWidth(text, size) {
+    var w = 0;
+    var s = String(text || '');
+    for (var i = 0; i < s.length; ) {
+      var cp = s.codePointAt(i);
+      w += isWide(cp) ? size : size * 0.58;
+      i += cp > 0xffff ? 2 : 1;
+    }
+    return w;
+  }
+
+  function clamp(v, lo, hi) {
+    return v < lo ? lo : v > hi ? hi : v;
+  }
+
+  function mix(a, b, k) {
+    return a + (b - a) * k;
+  }
+
+  function holdMs(say) {
+    return Math.max(1800, 90 * String(say || '').length);
+  }
+
+  function itemBox(it) {
+    var x = it.x, y = it.y;
+    if (it.shape === 'circle') {
+      var r = it.r;
+      return { x1: x - r, y1: y - r, x2: x + r, y2: y + r, cx: x, cy: y };
+    }
+    if (it.shape === 'box' || it.shape === 'tri') {
+      var hw = it.w / 2, hh = it.h / 2;
+      return { x1: x - hw, y1: y - hh, x2: x + hw, y2: y + hh, cx: x, cy: y };
+    }
+    if (it.shape === 'bar') {
+      var bh = it.h / 2;
+      return { x1: x, y1: y - bh, x2: x + it.w, y2: y + bh, cx: x + it.w / 2, cy: y };
+    }
+    if (it.shape === 'vline') {
+      var vh = it.h / 2;
+      return { x1: x, y1: y - vh, x2: x, y2: y + vh, cx: x, cy: y };
+    }
+    // text
+    var sz = it.size || 16;
+    var tw = estTextWidth(it.label, sz);
+    var anchor = it.anchor || 'middle';
+    var x1 = anchor === 'start' ? x : anchor === 'end' ? x - tw : x - tw / 2;
+    return {
+      x1: x1,
+      y1: y - sz * 0.5,
+      x2: x1 + tw,
+      y2: y + sz * 0.5,
+      cx: x1 + tw / 2,
+      cy: y,
+    };
+  }
+
+  // Ray from (cx, cy) along unit vector (dx, dy) against triangle edges.
+  function triBorder(it, dx, dy) {
+    var cx = it.x, cy = it.y, hw = it.w / 2, hh = it.h / 2;
+    var pts = [
+      [cx, cy - hh],
+      [cx + hw, cy + hh],
+      [cx - hw, cy + hh],
+    ];
+    var best = Infinity;
+    for (var i = 0; i < 3; i++) {
+      var p1 = pts[i], p2 = pts[(i + 1) % 3];
+      var sx = p2[0] - p1[0], sy = p2[1] - p1[1];
+      var denom = dx * sy - dy * sx;
+      if (Math.abs(denom) < 1e-9) continue;
+      var qx = p1[0] - cx, qy = p1[1] - cy;
+      var t = (qx * sy - qy * sx) / denom;
+      var u = (qx * dy - qy * dx) / denom;
+      if (t > 0 && u >= -1e-6 && u <= 1 + 1e-6 && t < best) best = t;
+    }
+    return isFinite(best) ? [cx + dx * best, cy + dy * best] : [cx, cy];
+  }
+
+  function boxBorder(b, dx, dy, pad) {
+    var hw = Math.max(0, (b.x2 - b.x1) / 2) + (pad || 0);
+    var hh = Math.max(0, (b.y2 - b.y1) / 2) + (pad || 0);
+    var tx = Math.abs(dx) > 1e-9 ? hw / Math.abs(dx) : Infinity;
+    var ty = Math.abs(dy) > 1e-9 ? hh / Math.abs(dy) : Infinity;
+    var t = Math.min(tx, ty);
+    if (!isFinite(t)) return [b.cx, b.cy];
+    return [b.cx + dx * t, b.cy + dy * t];
+  }
+
+  function borderPoint(it, dx, dy) {
+    if (it.shape === 'circle') {
+      return [it.x + dx * it.r, it.y + dy * it.r];
+    }
+    if (it.shape === 'tri') {
+      return triBorder(it, dx, dy);
+    }
+    var pad = it.shape === 'text' ? 2 : 0;
+    return boxBorder(itemBox(it), dx, dy, pad);
+  }
+
+  function stateAt(spec, stepIndex) {
+    var steps = spec.steps || [];
+    var idx = clamp(Math.floor(stepIndex), 0, Math.max(0, steps.length - 1));
+    var items = {};
+    var id;
+    for (id in spec.items) {
+      if (!Object.prototype.hasOwnProperty.call(spec.items, id)) continue;
+      var raw = spec.items[id];
+      var def = SHAPE_DEFAULTS[raw.shape] || {};
+      var it = {};
+      var k;
+      for (k in def) it[k] = def[k];
+      for (k in raw) {
+        if (Object.prototype.hasOwnProperty.call(raw, k)) it[k] = raw[k];
+      }
+      items[id] = it;
+    }
+
+    var hidden = Object.create(null);
+    if (Array.isArray(spec.hidden)) {
+      for (var h = 0; h < spec.hidden.length; h++) hidden[spec.hidden[h]] = true;
+    }
+
+    for (var s = 0; s <= idx; s++) {
+      var st = steps[s] || {};
+      if (st.set) {
+        for (id in st.set) {
+          if (!Object.prototype.hasOwnProperty.call(st.set, id) || !items[id]) continue;
+          var patch = st.set[id];
+          for (var p in patch) {
+            if (Object.prototype.hasOwnProperty.call(patch, p)) items[id][p] = patch[p];
+          }
+        }
+      }
+      if (Array.isArray(st.show)) {
+        for (var si = 0; si < st.show.length; si++) delete hidden[st.show[si]];
+      }
+      if (Array.isArray(st.hide)) {
+        for (var hi = 0; hi < st.hide.length; hi++) hidden[st.hide[hi]] = true;
+      }
+    }
+
+    for (id in items) items[id].visible = !hidden[id];
+
+    var edges = {};
+    if (spec.edges) {
+      for (id in spec.edges) {
+        if (!Object.prototype.hasOwnProperty.call(spec.edges, id)) continue;
+        var e = spec.edges[id];
+        var fromIt = items[e.from];
+        var toIt = items[e.to];
+        edges[id] = {
+          from: e.from,
+          to: e.to,
+          label: e.label,
+          dashed: !!e.dashed,
+          visible: !hidden[id] && !!(fromIt && fromIt.visible) && !!(toIt && toIt.visible),
+        };
+      }
+    }
+
+    var curStep = steps[idx] || {};
+    var hot = Array.isArray(curStep.hot) ? curStep.hot.slice() : [];
+    return {
+      step: idx,
+      say: curStep.say || '',
+      line: typeof curStep.line === 'number' ? curStep.line : null,
+      hot: hot,
+      items: items,
+      edges: edges,
+    };
+  }
+
+  var NUM_FIELDS = { x: 1, y: 1, w: 1, h: 1, r: 1, size: 1 };
+
+  function frameAt(spec, t) {
+    var steps = spec.steps || [];
+    var last = Math.max(0, steps.length - 1);
+    var ct = clamp(t, 0, last);
+    var i = Math.floor(ct);
+    var j = Math.min(i + 1, last);
+    var q = ct - i;
+    var k = q * q * (3 - 2 * q); // smoothstep
+
+    var a = stateAt(spec, i);
+    var b = stateAt(spec, j);
+    var cur = k < 0.5 ? a : b;
+    var hotSet = Object.create(null);
+    for (var hi = 0; hi < cur.hot.length; hi++) hotSet[cur.hot[hi]] = true;
+
+    var items = {};
+    var id;
+    for (id in a.items) {
+      var ai = a.items[id], bi = b.items[id], ci = k < 0.5 ? ai : bi;
+      var out = {};
+      var key;
+      for (key in ci) {
+        if (key === 'visible') continue;
+        if (NUM_FIELDS[key] && typeof ai[key] === 'number' && typeof bi[key] === 'number') {
+          out[key] = mix(ai[key], bi[key], k);
+        } else {
+          out[key] = ci[key];
+        }
+      }
+      out.opacity = mix(ai.visible ? 1 : 0, bi.visible ? 1 : 0, k);
+      out.visible = out.opacity > 0;
+      out.hot = !!hotSet[id];
+      items[id] = out;
+    }
+
+    var edges = {};
+    for (id in a.edges) {
+      var ae = a.edges[id], be = b.edges[id];
+      var op = mix(ae.visible ? 1 : 0, be.visible ? 1 : 0, k);
+      edges[id] = {
+        from: ae.from,
+        to: ae.to,
+        label: ae.label,
+        dashed: ae.dashed,
+        opacity: op,
+        visible: op > 0,
+        hot: !!hotSet[id],
+      };
+    }
+
+    return {
+      t: ct,
+      k: k,
+      step: cur.step,
+      say: cur.say,
+      line: cur.line,
+      hot: cur.hot,
+      items: items,
+      edges: edges,
+    };
+  }
+
+  function svgEl(tag, attrs, text) {
+    var node = document.createElementNS(SVG_NS, tag);
+    if (attrs) {
+      for (var k in attrs) {
+        if (attrs[k] !== undefined && attrs[k] !== null) {
+          node.setAttribute(k, String(attrs[k]));
+        }
+      }
+    }
+    if (text !== undefined && text !== null) node.textContent = String(text);
+    return node;
+  }
+
+  function htmlEl(tag, cls, text) {
+    var node = document.createElement(tag);
+    if (cls) node.className = cls;
+    if (text !== undefined && text !== null) node.textContent = String(text);
+    return node;
+  }
+
+  // 箭頭兩端與標籤中心。標籤離線的距離看方向：水平線留半個字高，垂直線留半個字寬。
+  function edgeGeom(edge, items) {
+    if (!edge.visible) return null;
+    var fIt = items[edge.from], tIt = items[edge.to];
+    if (!fIt || !tIt) return null;
+    var fb = itemBox(fIt), tb = itemBox(tIt);
+    var vx = tb.cx - fb.cx, vy = tb.cy - fb.cy;
+    var dist = Math.hypot(vx, vy);
+    if (dist < 1e-3) return null;
+    var dx = vx / dist, dy = vy / dist;
+    var p1 = borderPoint(fIt, dx, dy);
+    var p2 = borderPoint(tIt, -dx, -dy);
+    var back = (edge.hot ? HEAD_HOT : HEAD) + TIP_GAP;
+    var ex = p2[0] - dx * back;
+    var ey = p2[1] - dy * back;
+    if ((ex - p1[0]) * dx + (ey - p1[1]) * dy < 2) {
+      ex = p2[0];
+      ey = p2[1];
+    }
+    var nx = -dy, ny = dx;
+    if (ny > 0.1 || (Math.abs(ny) <= 0.1 && nx < 0)) {
+      nx = -nx;
+      ny = -ny;
+    }
+    var off = Math.abs(ny) * 12 + Math.abs(nx) * (estTextWidth(edge.label, 13) / 2 + 6);
+    return { p1: p1, ex: ex, ey: ey, lx: (p1[0] + ex) / 2 + nx * off, ly: (p1[1] + ey) / 2 + ny * off };
+  }
+
+  function renderEdge(edge, items, uid) {
+    var m = edgeGeom(edge, items);
+    if (!m) return null;
+    var p1 = m.p1, ex = m.ex, ey = m.ey;
+    var g = svgEl('g', {
+      class: 'af-edge' + (edge.hot ? ' af-hot' : '') + (edge.dashed ? ' af-dashed' : ''),
+      opacity: edge.opacity < 1 ? edge.opacity.toFixed(3) : undefined,
+    });
+    var markerId = uid + (edge.hot ? '-arr-hot' : '-arr');
+    g.appendChild(svgEl('line', {
+      x1: p1[0].toFixed(2),
+      y1: p1[1].toFixed(2),
+      x2: ex.toFixed(2),
+      y2: ey.toFixed(2),
+      'marker-end': 'url(#' + markerId + ')',
+    }));
+    if (edge.label) {
+      g.appendChild(svgEl('text', {
+        class: 'af-edge-label' + (edge.hot ? ' af-hot' : ''),
+        x: m.lx.toFixed(2),
+        y: m.ly.toFixed(2),
+        'text-anchor': 'middle',
+        'dominant-baseline': 'central',
+      }, edge.label));
+    }
+    return g;
+  }
+
+  function triPoints(x, y, hw, hh) {
+    return (
+      x.toFixed(2) + ',' + (y - hh).toFixed(2) + ' ' +
+      (x + hw).toFixed(2) + ',' + (y + hh).toFixed(2) + ' ' +
+      (x - hw).toFixed(2) + ',' + (y + hh).toFixed(2)
+    );
+  }
+
+  function renderItem(it) {
+    if (!it.visible) return null;
+    var tone = it.tone || 'plain';
+    var cls = 'af-item af-shape-' + it.shape + ' af-tone-' + tone + (it.hot ? ' af-hot' : '');
+    var g = svgEl('g', {
+      class: cls,
+      opacity: it.opacity < 1 ? it.opacity.toFixed(3) : undefined,
+    });
+    var x = it.x, y = it.y;
+
+    if (it.shape === 'circle') {
+      var r = it.r;
+      if (it.hot) {
+        g.appendChild(svgEl('circle', { class: 'af-hot-ring', cx: x, cy: y, r: r + 5 }));
+      }
+      g.appendChild(svgEl('circle', { class: 'af-body', cx: x, cy: y, r: r }));
+      if (it.label) {
+        g.appendChild(svgEl('text', {
+          class: 'af-label', x: x, y: it.sub ? y - 7 : y,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.label));
+      }
+      if (it.sub) {
+        g.appendChild(svgEl('text', {
+          class: 'af-sub', x: x, y: y + 10,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.sub));
+      }
+    } else if (it.shape === 'box') {
+      var hw = it.w / 2, hh = it.h / 2;
+      if (it.hot) {
+        g.appendChild(svgEl('rect', {
+          class: 'af-hot-ring', x: x - hw - 4.5, y: y - hh - 4.5,
+          width: it.w + 9, height: it.h + 9, rx: 10,
+        }));
+      }
+      g.appendChild(svgEl('rect', {
+        class: 'af-body', x: x - hw, y: y - hh, width: it.w, height: it.h, rx: 7,
+      }));
+      if (it.label) {
+        g.appendChild(svgEl('text', {
+          class: 'af-label', x: x, y: it.sub ? y - 9 : y,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.label));
+      }
+      if (it.sub) {
+        g.appendChild(svgEl('text', {
+          class: 'af-sub', x: x, y: y + 11,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.sub));
+      }
+    } else if (it.shape === 'tri') {
+      var thw = it.w / 2, thh = it.h / 2;
+      if (it.hot) {
+        g.appendChild(svgEl('polygon', {
+          class: 'af-hot-ring',
+          points: triPoints(x, y, thw + 6, thh + 6),
+        }));
+      }
+      g.appendChild(svgEl('polygon', {
+        class: 'af-body', points: triPoints(x, y, thw, thh),
+      }));
+      if (it.label) {
+        g.appendChild(svgEl('text', {
+          class: 'af-label', x: x, y: y + it.h * 0.16,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.label));
+      }
+    } else if (it.shape === 'bar') {
+      var bh = it.h / 2;
+      if (it.hot) {
+        g.appendChild(svgEl('rect', {
+          class: 'af-hot-ring', x: x - 3.5, y: y - bh - 3.5,
+          width: it.w + 7, height: it.h + 7, rx: 7,
+        }));
+      }
+      g.appendChild(svgEl('rect', {
+        class: 'af-body', x: x, y: y - bh, width: it.w, height: it.h, rx: 4,
+      }));
+      if (it.label) {
+        g.appendChild(svgEl('text', {
+          class: 'af-bar-label', x: x + it.w / 2, y: y,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.label));
+      }
+    } else if (it.shape === 'vline') {
+      var vh = it.h / 2;
+      g.appendChild(svgEl('line', {
+        class: 'af-body', x1: x, y1: y - vh, x2: x, y2: y + vh,
+      }));
+      if (it.label) {
+        g.appendChild(svgEl('text', {
+          class: 'af-sub', x: x, y: y - vh - 10,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.label));
+      }
+    } else if (it.shape === 'text') {
+      var sz = it.size || 16;
+      if (it.hot) {
+        var b = itemBox(it);
+        g.appendChild(svgEl('rect', {
+          class: 'af-text-hot',
+          x: b.x1 - 6, y: b.y1 - 4,
+          width: (b.x2 - b.x1) + 12, height: (b.y2 - b.y1) + 8, rx: 5,
+        }));
+      }
+      g.appendChild(svgEl('text', {
+        class: 'af-free-text',
+        x: x, y: y,
+        'font-size': sz,
+        'text-anchor': it.anchor || 'middle',
+        'dominant-baseline': 'central',
+      }, it.label || ''));
+    }
+    return g;
+  }
+
+  function mount(host, spec, opt) {
+    opt = opt || {};
+    var isStatic = !spec.steps;
+    if (isStatic) spec = Object.assign({}, spec, { steps: [{ say: '', hot: spec.hot || [] }] });
+    var uid = 'af-' + (++figSeq);
+    var steps = spec.steps || [];
+    var last = Math.max(0, steps.length - 1);
+    var still = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    host.classList.add('af-fig');
+    if (!isStatic) host.setAttribute('tabindex', '0');
+    host.setAttribute('role', 'region');
+    host.setAttribute('aria-label', spec.title || spec.alt || '');
+    host.replaceChildren();
+
+    if (spec.title) {
+      host.appendChild(htmlEl('h2', 'af-title', spec.title));
+    }
+
+    var stage = htmlEl('div', 'af-stage');
+    var svg = svgEl('svg', {
+      class: 'af-svg',
+      viewBox: '-6 -6 ' + (spec.width + 12) + ' ' + (spec.height + 12),   // 留 6 給靠邊物件的強調外框
+      role: 'img',
+      'aria-label': spec.alt || '',
+    });
+    svg.style.minWidth = (spec.width * 0.8) + 'px';
+    svg.style.maxWidth = (spec.width * 1.4) + 'px';
+
+    var defs = svgEl('defs');
+    function makeMarker(id, cls, size) {
+      var m = svgEl('marker', {
+        id: id,
+        viewBox: '0 0 10 10',
+        refX: '0',
+        refY: '5',
+        markerWidth: size,
+        markerHeight: size,
+        markerUnits: 'userSpaceOnUse',
+        orient: 'auto',
+      });
+      m.appendChild(svgEl('path', { d: 'M0 1 L10 5 L0 9 Z', class: cls }));
+      return m;
+    }
+    defs.appendChild(makeMarker(uid + '-arr', 'af-arr', HEAD));
+    defs.appendChild(makeMarker(uid + '-arr-hot', 'af-arr-hot', HEAD_HOT));
+    svg.appendChild(defs);
+
+    var scene = svgEl('g', { class: 'af-scene' });
+    svg.appendChild(scene);
+    stage.appendChild(svg);
+    host.appendChild(stage);
+
+    if (spec.legend) {
+      host.appendChild(htmlEl('p', 'af-legend', spec.legend));
+    }
+
+    var lineEls = [];
+    if (spec.code && Array.isArray(spec.code.lines) && spec.code.lines.length) {
+      var codeWrap = htmlEl('div', 'af-code-wrap');
+      if (spec.code.cite) {
+        codeWrap.appendChild(htmlEl('div', 'af-cite', spec.code.cite));
+      }
+      var pre = htmlEl('pre', 'af-code');
+      for (var li = 0; li < spec.code.lines.length; li++) {
+        var ln = htmlEl('span', 'af-line', (spec.code.lines[li] || ' ').replace(/([^\t]*)\t/g, function (m, a) { return a + '        '.slice(a.length % 8); }));
+        lineEls.push(ln);
+        pre.appendChild(ln);
+      }
+      codeWrap.appendChild(pre);
+      host.appendChild(codeWrap);
+    }
+
+    // Reserve height for longest caption using stacked CSS grid cells.
+    var cap = htmlEl('div', 'af-cap');
+    for (var ci = 0; ci < steps.length; ci++) {
+      var sizer = htmlEl('span', 'af-cap-sizer', steps[ci].say || '');
+      sizer.setAttribute('aria-hidden', 'true');
+      cap.appendChild(sizer);
+    }
+    var capLive = htmlEl('span', 'af-cap-live', '');
+    capLive.setAttribute('aria-live', 'polite');
+    cap.appendChild(capLive);
+    if (!isStatic) host.appendChild(cap);
+
+    var ctrl = htmlEl('div', 'af-ctrl');
+    var prevBtn = htmlEl('button', 'af-btn af-prev', '上一步');
+    prevBtn.type = 'button';
+    var nextBtn = htmlEl('button', 'af-btn af-next', '下一步');
+    nextBtn.type = 'button';
+    var playBtn = htmlEl('button', 'af-btn af-play', '播放');
+    playBtn.type = 'button';
+    var countEl = htmlEl('span', 'af-count', '1 / ' + steps.length);
+    ctrl.appendChild(prevBtn);
+    ctrl.appendChild(nextBtn);
+    ctrl.appendChild(playBtn);
+    ctrl.appendChild(countEl);
+    if (!isStatic) host.appendChild(ctrl);
+
+    var at = 0;
+    var curT = 0;
+    var run = 0;
+    var rafId = 0;
+    var timer = 0;
+    var playing = false;
+
+    function draw(t) {
+      var fr = frameAt(spec, t);
+      curT = fr.t;
+      var nodes = [];
+      var id, node;
+      function addItem(k) {
+        var n = renderItem(fr.items[k]);
+        if (n) { if (opt.ref) n.setAttribute('data-ref', opt.ref + k); nodes.push(n); }
+      }
+      // 沒有 label 的 box 是外框：最先畫，箭頭才不會被它蓋住。其餘物件畫在箭頭上面，蓋住接點。
+      function isFrame(it) { return it.shape === 'box' && !it.label; }
+      for (id in fr.items) if (isFrame(fr.items[id])) addItem(id);
+      for (id in fr.edges) {
+        node = renderEdge(fr.edges[id], fr.items, uid);
+        if (node) { if (opt.ref) node.setAttribute('data-ref', opt.ref + id); nodes.push(node); }
+      }
+      for (id in fr.items) if (!isFrame(fr.items[id])) addItem(id);
+      scene.replaceChildren.apply(scene, nodes);
+
+      for (var m = 0; m < lineEls.length; m++) {
+        lineEls[m].classList.toggle('af-on', fr.line === m);
+      }
+      if (capLive.textContent !== fr.say) capLive.textContent = fr.say;
+      countEl.textContent = (fr.step + 1) + ' / ' + steps.length;
+      prevBtn.disabled = fr.step <= 0;
+      nextBtn.disabled = fr.step >= last;
+      if (!playing) playBtn.textContent = fr.step >= last ? '重播' : '播放';
+      if (opt.onDraw) opt.onDraw();
+    }
+
+    function cancelAnim() {
+      run++;
+      if (rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+    }
+
+    function stop() {
+      playing = false;
+      if (timer) {
+        clearTimeout(timer);
+        timer = 0;
+      }
+      playBtn.textContent = at >= last ? '重播' : '播放';
+    }
+
+    function go(to, onDone) {
+      var target = clamp(to, 0, last);
+      var from = curT;
+      cancelAnim();
+      var myRun = run;
+      at = target;
+      if (still || target < from || target === from) {
+        draw(target);
+        if (onDone) onDone();
+        return;
+      }
+      var t0 = performance.now();
+      function tick(now) {
+        if (myRun !== run) return;
+        var p = clamp((now - t0) / TRANSITION_MS, 0, 1);
+        draw(p < 1 ? mix(from, target, p) : target);
+        if (p < 1) {
+          rafId = requestAnimationFrame(tick);
+        } else {
+          rafId = 0;
+          if (onDone) onDone();
+        }
+      }
+      rafId = requestAnimationFrame(tick);
+    }
+
+    function scheduleNext() {
+      if (!playing) return;
+      if (at >= last) {
+        stop();
+        return;
+      }
+      timer = setTimeout(function () {
+        timer = 0;
+        if (!playing) return;
+        go(at + 1, scheduleNext);
+      }, holdMs(steps[at].say));
+    }
+
+    prevBtn.addEventListener('click', function () {
+      stop();
+      go(Math.max(0, at - 1));
+    });
+    nextBtn.addEventListener('click', function () {
+      stop();
+      go(Math.min(last, at + 1));
+    });
+    playBtn.addEventListener('click', function () {
+      if (playing) {
+        stop();
+        return;
+      }
+      playing = true;
+      playBtn.textContent = '暫停';
+      if (at >= last) {
+        go(0, scheduleNext);
+      } else {
+        go(at + 1, scheduleNext);
+      }
+    });
+    host.addEventListener('keydown', function (e) {
+      if (e.altKey || e.ctrlKey || e.metaKey) return;
+      if (!host.contains(document.activeElement)) return;
+      if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        stop();
+        go(Math.max(0, at - 1));
+      } else if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        stop();
+        go(Math.min(last, at + 1));
+      }
+    });
+
+    draw(0);
+
+    return {
+      seek: function (t) {
+        stop();
+        cancelAnim();
+        var ct = clamp(Number(t) || 0, 0, last);
+        at = Math.round(ct);
+        draw(ct);
+      },
+      steps: steps.length,
+    };
+  }
+
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = { stateAt: stateAt, frameAt: frameAt, estTextWidth: estTextWidth, itemBox: itemBox, edgeGeom: edgeGeom, mount: mount };
+  } else {
+    root.AnimFigure = { mount: mount };
+  }
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+</script>
 <script>
-const D = {"v":1,"kind":"chapter","nav":{"prev":{"title":"Ch6 排程器","href":"../06-scheduler/index.html"},"next":{"title":"Ch8 中斷與延遲執行","href":"../08-interrupts/index.html"},"viz":[{"title":"喚醒：誰碰誰的資料","href":"../../codeviz/07-multicore/intro.html"},{"title":"一次跨 CPU 喚醒，從 try_to_wake_up 到換人","href":"../../codeviz/07-multicore/overview.html"}]},"lab":null,"series":{"title":"Ch7 多核排程","subtitle":"一個 task 該放到哪顆 CPU，放好以後又怎麼搬","count":6},"n":3,"title":"挑一顆 CPU","predict":{"q":"被叫醒的 task 上次在 CPU3 跑，叫醒它的人在 CPU0。機器有 128 顆 CPU。要把 128 顆都比一遍嗎？","a":"不比。喚醒太頻繁，全掃描的成本高過好處。先在 CPU0 和 CPU3 之間選一邊，再只在那一邊共享 LLC 的 CPU 裡找閒的，而且掃描顆數通常有上限（SMT 上找整顆閒核心時例外）。"},"goal":"在喚醒路徑上用很少的讀取，挑到一顆能馬上跑、cache 又還熱的 CPU。","done":"你能依序說出 select_task_rq_fair() 的候選，以及它什麼時候放棄搜尋。","question":null,"recall":"上回說到：\u003ccode>try_to_wake_up()\u003c/code> 把 task 標成 \u003ccode>TASK_WAKING\u003c/code>，它不在任何隊伍上。下一步是 \u003ccode>select_task_rq()\u003c/code> 挑 CPU。這一回只看挑選。","next":"CPU 選好了，例如 CPU1，而你現在在 CPU0。下回看 task 怎麼送過去，以及 CPU1 怎麼知道該換人。","verify":"\u003cp>用 QEMU 開 4 顆 CPU，跑 \u003ccode>verify/run.sh ch07-select-b1\u003c/code>：停在開機後前三次喚醒放置，檢查回傳的 CPU。某一次的完整輸出（哪個 task、哪顆 CPU 每次開機會不同）：\u003c/p>\u003cpre>wake rcu_preempt: prev=cpu1 waker=cpu2 flags=0x8 -&gt; cpu1\nwake kworker/u16:4: prev=cpu1 waker=cpu2 flags=0x18 -&gt; cpu1\nwake rcu_preempt: prev=cpu1 waker=cpu1 flags=0x8 -&gt; cpu0\u003c/pre>\u003cp>\u003ccode>0x8\u003c/code> 是 \u003ccode>WF_TTWU\u003c/code>，\u003ccode>0x18\u003c/code> 多了 \u003ccode>WF_SYNC\u003c/code>。固定不變、寫進 expected 的部分是三次回傳的 CPU 都在允許範圍內。第三次喚醒者就在 \u003ccode>prev\u003c/code>（cpu1）上，所以起點只能是 cpu1；結果是 cpu0，是起點之後在同一個 LLC 裡的挑選讓它離開了 \u003ccode>prev\u003c/code>。\u003c/p>","verifyFig":null,"sections":[{"title":"先排除不准去的 CPU","goal":"不管排程類別怎麼挑，最後的 CPU 一定在 task 允許的範圍內。","problem":"task 可能被 \u003ccode>sched_setaffinity()\u003c/code>、cpuset 或 \u003ccode>migrate_disable()\u003c/code> 限制。每個排程類別各自檢查一次，很容易漏。CPU 熱拔除時，允許的範圍還可能整個是空的。","lead":null,"blocks":[{"type":"p","html":"共同的外層在 \u003ccode>core.c\u003c/code>："},{"type":"code","file":"kernel/sched/core.c","abs":"/Volumes/LinuxSrc/linux/kernel/sched/core.c","title":"int select_task_rq(struct task_struct *p, int cpu, int *wake_flags)","start":3686,"end":3711,"lines":[{"n":3686,"t":"int select_task_rq(struct task_struct *p, int cpu, int *wake_flags)","off":false},{"n":3687,"t":"{","off":false},{"n":3688,"t":"    lockdep_assert_held(&p->pi_lock);","off":false,"k":"lk","refs":[],"state":null},{"n":3689,"t":"","off":false},{"n":3690,"t":"    if (p->nr_cpus_allowed > 1 && !is_migration_disabled(p)) {","off":false,"k":"one","refs":[],"state":null},{"n":3691,"t":"        cpu = p->sched_class->select_task_rq(p, cpu, *wake_flags);","off":false,"k":"cls","refs":[],"state":null},{"n":3692,"t":"        *wake_flags |= WF_RQ_SELECTED;","off":false},{"n":3693,"t":"    } else {","off":false},{"n":3694,"t":"        cpu = cpumask_any(p->cpus_ptr);","off":false,"k":"any","refs":[],"state":null},{"n":3695,"t":"    }","off":false},{"n":3696,"t":"","off":false},{"n":3697,"t":"    /*","off":false},{"n":3698,"t":"     * In order not to call set_task_cpu() on a blocking task we need","off":false},{"n":3699,"t":"     * to rely on ttwu() to place the task on a valid ->cpus_ptr","off":false},{"n":3700,"t":"     * CPU.","off":false},{"n":3701,"t":"     *","off":false},{"n":3702,"t":"     * Since this is common to all placement strategies, this lives here.","off":false},{"n":3703,"t":"     *","off":false},{"n":3704,"t":"     * [ this allows ->select_task() to simply return task_cpu(p) and","off":false},{"n":3705,"t":"     *   not worry about this generic constraint ]","off":false},{"n":3706,"t":"     */","off":false},{"n":3707,"t":"    if (unlikely(!is_cpu_allowed(p, cpu)))","off":false},{"n":3708,"t":"        cpu = select_fallback_rq(task_cpu(p), p);","off":false,"k":"fb","refs":[],"state":null},{"n":3709,"t":"","off":false},{"n":3710,"t":"    return cpu;","off":false},{"n":3711,"t":"}","off":false}],"focus":{"lk":3688,"one":3690,"cls":3691,"any":3694,"fb":3708},"note":null},{"type":"p","html":"只能在一顆 CPU 上跑的 task 根本不問排程類別。挑完再檢查一次 \u003ccode>is_cpu_allowed()\u003c/code>，不合格就走 fallback。這讓類別的實作可以偷懶回傳任何候選。"},{"type":"p","html":"fallback 一層層放寬：同一個 NUMA node、任何允許且 online 的 CPU、放寬 cpuset、最後強制改 affinity。最後兩步會改掉使用者的設定，user process 會在 dmesg 看到 \u003ccode>no longer affine to cpu\u003c/code>。","cite":[{"file":"kernel/sched/core.c","abs":"/Volumes/LinuxSrc/linux/kernel/sched/core.c","has":"process %d (%s) no longer affine to cpu%d","line":3668,"approx":null}]},{"type":"conclude","html":"\u003cb>手法：通用的限制放在呼叫回呼的外層檢查\u003c/b>，回呼只管偏好。","proof":"驗收的 GDB 對三次喚醒檢查回傳的 CPU 都在 \u003ccode>p-&gt;cpus_ptr\u003c/code> 裡（值為 1）。"}]},{"title":"在喚醒者和原位之間選一邊","goal":"決定搜尋的起點：叫人的那顆 CPU，或 task 上次跑的那顆。","problem":"兩邊各有道理。task 上次那顆可能還留著它的 cache 內容；喚醒者那顆有剛寫好、等它去讀的資料。如果每次都拉到喚醒者身邊，一個叫很多人的 server thread 會把所有 worker 吸到同一塊 cache。","lead":null,"blocks":[{"type":"p","html":"先擋掉「一叫多」的關係。每個 task 記自己換過幾次喚醒對象（\u003ccode>wakee_flips\u003c/code>，每秒折半）："},{"type":"code","file":"kernel/sched/fair.c","abs":"/Volumes/LinuxSrc/linux/kernel/sched/fair.c","title":"static void record_wakee(struct task_struct *p)","start":8471,"end":8486,"lines":[{"n":8471,"t":"static void record_wakee(struct task_struct *p)","off":false},{"n":8472,"t":"{","off":false},{"n":8473,"t":"    /*","off":false},{"n":8474,"t":"     * Only decay a single time; tasks that have less then 1 wakeup per","off":false},{"n":8475,"t":"     * jiffy will not have built up many flips.","off":false},{"n":8476,"t":"     */","off":false},{"n":8477,"t":"    if (time_after(jiffies, current->wakee_flip_decay_ts + HZ)) {","off":false},{"n":8478,"t":"        current->wakee_flips >>= 1;","off":false,"k":"d","refs":[],"state":null},{"n":8479,"t":"        current->wakee_flip_decay_ts = jiffies;","off":false},{"n":8480,"t":"    }","off":false},{"n":8481,"t":"","off":false},{"n":8482,"t":"    if (current->last_wakee != p) {","off":false,"k":"n","refs":[],"state":null},{"n":8483,"t":"        current->last_wakee = p;","off":false},{"n":8484,"t":"        current->wakee_flips++;","off":false,"k":"c","refs":[],"state":null},{"n":8485,"t":"    }","off":false},{"n":8486,"t":"}","off":false}],"focus":{"d":8478,"n":8482,"c":8484},"note":null},{"type":"p","html":"只有「這次叫的人跟上次不同」才加一。固定跟一個對象乒乓的 pipe 兩端，數字停在很小；一個輪流叫幾十個 worker 的 dispatcher，數字一直長。折半讓很久以前的行為失效。注意它寫在 \u003ccode>current\u003c/code> 上，不需要鎖。"},{"type":"code","file":"kernel/sched/fair.c","abs":"/Volumes/LinuxSrc/linux/kernel/sched/fair.c","title":"static int wake_wide(struct task_struct *p)","start":8505,"end":8516,"lines":[{"n":8505,"t":"static int wake_wide(struct task_struct *p)","off":false},{"n":8506,"t":"{","off":false},{"n":8507,"t":"    unsigned int master = current->wakee_flips;","off":false},{"n":8508,"t":"    unsigned int slave = p->wakee_flips;","off":false},{"n":8509,"t":"    int factor = __this_cpu_read(sd_llc_size);","off":false,"k":"f","refs":[],"state":null},{"n":8510,"t":"","off":false},{"n":8511,"t":"    if (master \u003c slave)","off":false},{"n":8512,"t":"        swap(master, slave);","off":false},{"n":8513,"t":"    if (slave \u003c factor || master \u003c slave * factor)","off":false,"k":"r","refs":[],"state":null},{"n":8514,"t":"        return 0;","off":false},{"n":8515,"t":"    return 1;","off":false},{"n":8516,"t":"}","off":false}],"focus":{"f":8509,"r":8513},"note":null},{"type":"p","html":"\u003ccode>factor\u003c/code> 是共享 LLC 的 CPU 數。兩邊的切換次數都超過它、而且相差那麼多倍，就判定是一對多，不做拉近。"},{"type":"p","html":"否則比較兩顆。第一個判斷看\u003cb>現在\u003c/b>誰閒："},{"type":"code","file":"kernel/sched/fair.c","abs":"/Volumes/LinuxSrc/linux/kernel/sched/fair.c","title":"wake_affine_idle(int this_cpu, int prev_cpu, int sync)","start":8531,"end":8559,"lines":[{"n":8531,"t":"wake_affine_idle(int this_cpu, int prev_cpu, int sync)","off":false},{"n":8532,"t":"{","off":false},{"n":8533,"t":"    /*","off":false},{"n":8534,"t":"     * If this_cpu is idle, it implies the wakeup is from interrupt","off":false},{"n":8535,"t":"     * context. Only allow the move if cache is shared. Otherwise an","off":false},{"n":8536,"t":"     * interrupt intensive workload could force all tasks onto one","off":false},{"n":8537,"t":"     * node depending on the IO topology or IRQ affinity settings.","off":false},{"n":8538,"t":"     *","off":false},{"n":8539,"t":"     * If the prev_cpu is idle and cache affine then avoid a migration.","off":false},{"n":8540,"t":"     * There is no guarantee that the cache hot data from an interrupt","off":false},{"n":8541,"t":"     * is more important than cache hot data on the prev_cpu and from","off":false},{"n":8542,"t":"     * a cpufreq perspective, it's better to have higher utilisation","off":false},{"n":8543,"t":"     * on one CPU.","off":false},{"n":8544,"t":"     */","off":false},{"n":8545,"t":"    if (available_idle_cpu(this_cpu) && cpus_share_cache(this_cpu, prev_cpu))","off":false,"k":"a","refs":[],"state":null},{"n":8546,"t":"        return available_idle_cpu(prev_cpu) ? prev_cpu : this_cpu;","off":false},{"n":8547,"t":"","off":false},{"n":8548,"t":"    if (sync) {","off":false,"k":"s","refs":[],"state":null},{"n":8549,"t":"        struct rq *rq = cpu_rq(this_cpu);","off":false},{"n":8550,"t":"","off":false},{"n":8551,"t":"        if ((rq->nr_running - cfs_h_nr_delayed(rq)) == 1)","off":false},{"n":8552,"t":"            return this_cpu;","off":false},{"n":8553,"t":"    }","off":false},{"n":8554,"t":"","off":false},{"n":8555,"t":"    if (available_idle_cpu(prev_cpu))","off":false,"k":"p","refs":[],"state":null},{"n":8556,"t":"        return prev_cpu;","off":false},{"n":8557,"t":"","off":false},{"n":8558,"t":"    return nr_cpumask_bits;","off":false},{"n":8559,"t":"}","off":false}],"focus":{"a":8545,"s":8548,"p":8555},"note":null},{"type":"p","html":"\u003ccode>this_cpu\u003c/code> 閒代表喚醒來自中斷；只在共享 cache 時才考慮搬，避免網卡中斷把所有 task 拖到同一個 node。\u003ccode>sync\u003c/code> 是喚醒者說「我馬上要睡了」（\u003ccode>WF_SYNC\u003c/code>，pipe 寫入這類情況會帶），而且喚醒者是那條隊伍上唯一一個 task，那就讓被叫的人接手。"},{"type":"p","html":"兩邊都沒結論時，比加權負載："},{"type":"code","file":"kernel/sched/fair.c","abs":"/Volumes/LinuxSrc/linux/kernel/sched/fair.c","title":"wake_affine_weight()（節錄）","start":8562,"end":8602,"lines":[{"n":8568,"t":"    this_eff_load = cpu_load(cpu_rq(this_cpu));","off":false},{"n":8569,"t":"","off":false},{"n":8570,"t":"    if (sync) {","off":false},{"n":8571,"t":"        unsigned long current_load = task_h_load(current);","off":false},{"n":8572,"t":"","off":false},{"n":8573,"t":"        if (current_load > this_eff_load)","off":false},{"n":8574,"t":"            return this_cpu;","off":false},{"n":8575,"t":"","off":false},{"n":8576,"t":"        this_eff_load -= current_load;","off":false},{"n":8577,"t":"    }","off":false},{"n":8578,"t":"","off":false},{"n":8579,"t":"    task_load = task_h_load(p);","off":false},{"n":8580,"t":"","off":false},{"n":8581,"t":"    this_eff_load += task_load;","off":false,"k":"add","refs":[],"state":null},{"n":8582,"t":"    if (sched_feat(WA_BIAS))","off":false},{"n":8583,"t":"        this_eff_load *= 100;","off":false},{"n":8584,"t":"    this_eff_load *= capacity_of(prev_cpu);","off":false,"k":"cap","refs":[],"state":null},{"n":8585,"t":"","off":false},{"n":8586,"t":"    prev_eff_load = cpu_load(cpu_rq(prev_cpu));","off":false},{"n":8587,"t":"    prev_eff_load -= task_load;","off":false},{"n":8588,"t":"    if (sched_feat(WA_BIAS))","off":false},{"n":8589,"t":"        prev_eff_load *= 100 + (sd->imbalance_pct - 100) / 2;","off":false,"k":"bias","refs":[],"state":null},{"n":8590,"t":"    prev_eff_load *= capacity_of(this_cpu);","off":false},{"n":8591,"t":"","off":false},{"n":8592,"t":"    /*","off":false},{"n":8593,"t":"     * If sync, adjust the weight of prev_eff_load such that if","off":false},{"n":8594,"t":"     * prev_eff == this_eff that select_idle_sibling() will consider","off":false},{"n":8595,"t":"     * stacking the wakee on top of the waker if no other CPU is","off":false},{"n":8596,"t":"     * idle.","off":false},{"n":8597,"t":"     */","off":false},{"n":8598,"t":"    if (sync)","off":false},{"n":8599,"t":"        prev_eff_load += 1;","off":false},{"n":8600,"t":"","off":false},{"n":8601,"t":"    return this_eff_load \u003c prev_eff_load ? this_cpu : nr_cpumask_bits;","off":false}],"focus":{"add":8581,"cap":8584,"bias":8589},"note":null},{"type":"p","html":"想成：搬過來後 \u003ccode>this_cpu\u003c/code> 的負載，對比搬走後 \u003ccode>prev_cpu\u003c/code> 的負載，\u003ccode>this\u003c/code> 較小就搬。交叉乘上對方的 capacity，避免除法。注意偏壓乘在哪一邊：\u003ccode>this\u003c/code> 乘 100，\u003ccode>prev\u003c/code> 乘 108（\u003ccode>imbalance_pct\u003c/code> 117 時）。放大 \u003ccode>prev\u003c/code> 讓條件更容易成立，所以這是\u003cb>偏向喚醒者\u003c/b>：capacity 相同時，\u003ccode>this\u003c/code> 即使比 \u003ccode>prev\u003c/code> 高出約 8% 以內，仍然把 task 拉過來。它不是「差距夠大才搬」的門檻。","cite":[{"file":"kernel/sched/fair.c","abs":"/Volumes/LinuxSrc/linux/kernel/sched/fair.c","has":"prev_eff_load *= 100 + (sd->imbalance_pct - 100) / 2;","line":8589,"approx":null}]},{"type":"conclude","html":"\u003cb>手法：在比較式裡用固定百分比偏壓表達偏好\u003c/b>：這裡偏向喚醒者那顆，換取生產者和消費者共用 cache。防止一對多把 task 全吸過來的是前面的 \u003ccode>wake_wide()\u003c/code>。","proof":"debugfs 讀到 \u003ccode>B1\u003c/code> 上 MC domain 的 \u003ccode>imbalance_pct=117\u003c/code>。"}]},{"title":"在同一個 LLC 裡找一顆閒 CPU","goal":"從起點附近挑一顆現在就閒的 CPU，先試最便宜的幾個候選。","problem":"起點選好了，但它可能正忙。掃整個機器太貴，而且跨 LLC 搬會丟掉 cache。所以範圍限制在共享最後一級 cache 的那群 CPU。","lead":null,"blocks":[{"type":"code","file":"kernel/sched/fair.c","abs":"/Volumes/LinuxSrc/linux/kernel/sched/fair.c","title":"select_idle_sibling()（節錄：快速候選）","start":9151,"end":9296,"lines":[{"n":9174,"t":"    if (choose_idle_cpu(target, p) &&","off":false,"k":"t","refs":["c1"],"state":null},{"n":9175,"t":"        asym_fits_cpu(task_util, util_min, util_max, target))","off":false},{"n":9176,"t":"        goto select_smt_priority;","off":false},{"n":9177,"t":"","off":false},{"n":9178,"t":"    /*","off":false},{"n":9179,"t":"     * If the previous CPU is cache affine and idle, don't be stupid:","off":false},{"n":9180,"t":"     */","off":false},{"n":9181,"t":"    if (prev != target && cpus_share_cache(prev, target) &&","off":false,"k":"p","refs":["c2"],"state":null},{"n":9182,"t":"        choose_idle_cpu(prev, p) &&","off":false},{"n":9183,"t":"        asym_fits_cpu(task_util, util_min, util_max, prev)) {","off":false},{"n":9184,"t":"","off":false},{"n":9185,"t":"        if (!static_branch_unlikely(&sched_cluster_active) ||","off":false},{"n":9186,"t":"            cpus_share_resources(prev, target)) {","off":false},{"n":9187,"t":"            target = prev;","off":false},{"n":9188,"t":"            goto select_smt_priority;","off":false},{"n":9189,"t":"        }","off":false},{"n":9190,"t":"","off":false},{"n":9191,"t":"        prev_aff = prev;","off":false}],"focus":{"t":9174,"p":9181},"note":null},{"type":"p","html":"依序試：\u003cspan data-ref=\"c1\">起點本身\u003c/span>、\u003cspan data-ref=\"c2\">prev\u003c/span>、幾個特例、最近用過的 CPU。任一個閒就結束，只讀一兩條遠端 cache line。都不行才掃描："},{"type":"code","file":"kernel/sched/fair.c","abs":"/Volumes/LinuxSrc/linux/kernel/sched/fair.c","title":"select_idle_sibling()（節錄：掃描）","start":9151,"end":9296,"lines":[{"n":9255,"t":"    sd = rcu_dereference_all(per_cpu(sd_llc, target));","off":false,"k":"llc","refs":["c3"],"state":null},{"n":9256,"t":"    if (!sd)","off":false},{"n":9257,"t":"        return target;","off":false},{"n":9258,"t":"","off":false},{"n":9259,"t":"    if (sched_smt_active()) {","off":false},{"n":9260,"t":"        has_idle_core = test_idle_cores(target);","off":false,"k":"ic","refs":[],"state":null},{"n":9261,"t":"","off":false},{"n":9262,"t":"        if (!has_idle_core && cpus_share_cache(prev, target)) {","off":false},{"n":9263,"t":"            i = select_idle_smt(p, sd, prev);","off":false,"k":"smt","refs":[],"state":null},{"n":9264,"t":"            if ((unsigned int)i \u003c nr_cpumask_bits) {","off":false},{"n":9265,"t":"                target = i;","off":false},{"n":9266,"t":"                goto select_smt_priority;","off":false},{"n":9267,"t":"            }","off":false},{"n":9268,"t":"        }","off":false},{"n":9269,"t":"    }","off":false},{"n":9270,"t":"","off":false},{"n":9271,"t":"    i = select_idle_cpu(p, sd, has_idle_core, target);","off":false}],"focus":{"llc":9255,"ic":9260,"smt":9263},"note":null},{"type":"fig","fig":{"type":"flow","id":"cands","title":"快速路徑的候選順序","nodes":[{"id":"c1","label":"target","sub":"wake_affine 選的","kind":"code","col":0,"row":0},{"id":"c2","label":"prev / recent","sub":"上次用過的","kind":"code","col":0,"row":1},{"id":"c3","label":"掃 sd_llc","sub":"通常有上限","kind":"code","col":0,"row":2},{"id":"c4","label":"回傳 target","sub":"忙也認了","kind":"note","col":0,"row":3}],"edges":[{"from":"c1","to":"c2","kind":"pass","label":"忙"},{"from":"c2","to":"c3","kind":"pass","label":"忙"},{"from":"c3","to":"c4","kind":"pass","label":"沒找到"}]}},{"type":"code","file":"kernel/sched/fair.c","abs":"/Volumes/LinuxSrc/linux/kernel/sched/fair.c","title":"static int select_idle_core(struct task_struct *p, int core, struct cpumask *cpus, int *idle_cpu)","start":8827,"end":8854,"lines":[{"n":8827,"t":"static int select_idle_core(struct task_struct *p, int core, struct cpumask *cpus, int *idle_cpu)","off":false},{"n":8828,"t":"{","off":false},{"n":8829,"t":"    bool idle = true;","off":false},{"n":8830,"t":"    int cpu;","off":false},{"n":8831,"t":"","off":false},{"n":8832,"t":"    for_each_cpu(cpu, cpu_smt_mask(core)) {","off":false,"k":"it","refs":[],"state":null},{"n":8833,"t":"        if (!available_idle_cpu(cpu)) {","off":false},{"n":8834,"t":"            idle = false;","off":false},{"n":8835,"t":"            if (*idle_cpu == -1) {","off":false},{"n":8836,"t":"                if (choose_sched_idle_rq(cpu_rq(cpu), p) &&","off":false},{"n":8837,"t":"                    cpumask_test_cpu(cpu, cpus)) {","off":false},{"n":8838,"t":"                    *idle_cpu = cpu;","off":false},{"n":8839,"t":"                    break;","off":false},{"n":8840,"t":"                }","off":false},{"n":8841,"t":"                continue;","off":false},{"n":8842,"t":"            }","off":false},{"n":8843,"t":"            break;","off":false},{"n":8844,"t":"        }","off":false},{"n":8845,"t":"        if (*idle_cpu == -1 && cpumask_test_cpu(cpu, cpus))","off":false},{"n":8846,"t":"            *idle_cpu = cpu;","off":false},{"n":8847,"t":"    }","off":false},{"n":8848,"t":"","off":false},{"n":8849,"t":"    if (idle)","off":false},{"n":8850,"t":"        return core;","off":false,"k":"ret","refs":[],"state":null},{"n":8851,"t":"","off":false},{"n":8852,"t":"    cpumask_andnot(cpus, cpus, cpu_smt_mask(core));","off":false,"k":"rm","refs":[],"state":null},{"n":8853,"t":"    return -1;","off":false},{"n":8854,"t":"}","off":false}],"focus":{"it":8832,"ret":8850,"rm":8852},"note":null},{"type":"p","html":"找整顆閒核心時，一次檢查它的所有 thread。全閒就回傳；不是的話把整顆核心從候選 mask 拿掉，後面不會重看。順手記下第一顆閒的 thread 當備胎（\u003ccode>idle_cpu\u003c/code>）。"},{"type":"p","html":"SMT 機器上另有一個提示 \u003ccode>has_idle_cores\u003c/code>：有沒有整顆實體核心全閒。有的話掃描改找整顆核心，避免兩個忙 thread 擠在同一顆。這個提示由進入 idle 的 CPU 設定。","cite":[{"file":"kernel/sched/fair.c","abs":"/Volumes/LinuxSrc/linux/kernel/sched/fair.c","has":"Scans the local SMT mask to see if the entire core is idle","line":8793,"approx":null}]},{"type":"conclude","html":"\u003cb>手法：由便宜到貴排好候選，命中就停\u003c/b>；附近沒有就接受忙的那顆，交給 load balance 之後補救。","proof":"驗收的輸出中，兩次喚醒回到 \u003ccode>prev=cpu1\u003c/code>，一次換到別顆。"}]},{"title":"讓掃描的成本跟收益成比例","goal":"LLC 越忙，掃描的顆數越少；滿了就不掃。","problem":"LLC 有幾十顆 CPU 時，掃一遍要讀幾十條別人的 cache line。系統越忙，找到閒 CPU 的機率越低，卻剛好是喚醒最頻繁的時候。","lead":null,"blocks":[{"type":"code","file":"kernel/sched/fair.c","abs":"/Volumes/LinuxSrc/linux/kernel/sched/fair.c","title":"select_idle_cpu()（節錄）","start":8884,"end":8951,"lines":[{"n":8889,"t":"    if (sched_feat(SIS_UTIL) && sd->shared) {","off":false},{"n":8890,"t":"        /*","off":false},{"n":8891,"t":"         * Increment because !--nr is the condition to stop scan.","off":false},{"n":8892,"t":"         *","off":false},{"n":8893,"t":"         * Since \"sd\" is \"sd_llc\" for target CPU dereferenced in the","off":false},{"n":8894,"t":"         * caller, it is safe to directly dereference \"sd->shared\".","off":false},{"n":8895,"t":"         * Topology bits always ensure it assigned for \"sd_llc\" abd it","off":false},{"n":8896,"t":"         * cannot disappear as long as we have a RCU protected","off":false},{"n":8897,"t":"         * reference to one the associated \"sd\" here.","off":false},{"n":8898,"t":"         */","off":false},{"n":8899,"t":"        nr = READ_ONCE(sd->shared->nr_idle_scan) + 1;","off":false,"k":"nr","refs":[],"state":null},{"n":8900,"t":"        /* overloaded LLC is unlikely to have idle cpu/core */","off":false},{"n":8901,"t":"        if (nr == 1)","off":false,"k":"z","refs":[],"state":null},{"n":8902,"t":"            return -1;","off":false},{"n":8903,"t":"    }","off":false},{"n":8904,"t":"","off":false},{"n":8905,"t":"    if (!cpumask_and(cpus, sched_domain_span(sd), p->cpus_ptr))","off":false},{"n":8906,"t":"        return -1;","off":false}],"focus":{"nr":8899,"z":8901},"note":null},{"type":"p","html":"\u003ccode>nr_idle_scan\u003c/code> 是整個 LLC 共享的一個數字。它不在喚醒時算，而是 load balance 掃統計時順便依利用率更新；喚醒路徑只讀一次。找單顆閒 CPU 時，掃描迴圈每看一顆就 \u003ccode>--nr\u003c/code>，用完就放棄。\u003ccode>has_idle_core\u003c/code> 為真時走另一個分支，找整顆閒核心，\u003cb>不扣 \u003ccode>nr\u003c/code>\u003c/b>，可能掃完整個 mask（\u003ccode>nr_idle_scan=0\u003c/code> 的直接放棄仍然有效）。","cite":[{"file":"kernel/sched/fair.c","abs":"/Volumes/LinuxSrc/linux/kernel/sched/fair.c","has":"if (--nr \u003c= 0)","line":8921,"approx":8921}]},{"type":"conclude","html":"\u003cb>手法：慢路徑算好預算，快路徑只讀預算\u003c/b>。","proof":"\u003ccode>/sys/kernel/debug/sched/features\u003c/code> 列出 \u003ccode>SIS_UTIL\u003c/code> 是開的。"}]},{"title":"新的 task 才做全系統比較","goal":"fork 和 exec 時花較多時間找最閒的群組；一般喚醒走快速路徑。","problem":"新 fork 的 task 沒有 cache 可留，也沒有「上次的 CPU」。exec 剛丟掉整個位址空間，同樣是搬移最便宜的時候。這兩種時機值得看遠一點。","lead":null,"blocks":[{"type":"p","html":"\u003ccode>select_task_rq_fair()\u003c/code> 由下往上走 domain 樹，決定走哪條路："},{"type":"code","file":"kernel/sched/fair.c","abs":"/Volumes/LinuxSrc/linux/kernel/sched/fair.c","title":"select_task_rq_fair(struct task_struct *p, int prev_cpu, int wake_flags)","start":9915,"end":9982,"lines":[{"n":9946,"t":"    for_each_domain(cpu, tmp) {","off":false},{"n":9947,"t":"        /*","off":false},{"n":9948,"t":"         * If both 'cpu' and 'prev_cpu' are part of this domain,","off":false},{"n":9949,"t":"         * cpu is a valid SD_WAKE_AFFINE target.","off":false},{"n":9950,"t":"         */","off":false},{"n":9951,"t":"        if (want_affine && (tmp->flags & SD_WAKE_AFFINE) &&","off":false},{"n":9952,"t":"            cpumask_test_cpu(prev_cpu, sched_domain_span(tmp))) {","off":false},{"n":9953,"t":"            if (cpu != prev_cpu)","off":false},{"n":9954,"t":"                new_cpu = wake_affine(tmp, p, cpu, prev_cpu, sync);","off":false,"k":"wa","refs":[],"state":null},{"n":9955,"t":"","off":false},{"n":9956,"t":"            sd = NULL; /* Prefer wake_affine over balance flags */","off":false},{"n":9957,"t":"            break;","off":false},{"n":9958,"t":"        }","off":false},{"n":9959,"t":"","off":false},{"n":9960,"t":"        /*","off":false},{"n":9961,"t":"         * Usually only true for WF_EXEC and WF_FORK, as sched_domains","off":false},{"n":9962,"t":"         * usually do not have SD_BALANCE_WAKE set. That means wakeup","off":false},{"n":9963,"t":"         * will usually go to the fast path.","off":false},{"n":9964,"t":"         */","off":false},{"n":9965,"t":"        if (tmp->flags & sd_flag)","off":false,"k":"fl","refs":[],"state":null},{"n":9966,"t":"            sd = tmp;","off":false},{"n":9967,"t":"        else if (!want_affine)","off":false},{"n":9968,"t":"            break;","off":false},{"n":9969,"t":"    }","off":false},{"n":9970,"t":"","off":false},{"n":9971,"t":"    /* Slow path */","off":false},{"n":9972,"t":"    if (unlikely(sd)) {","off":false},{"n":9973,"t":"        new_cpu = sched_balance_find_dst_cpu(sd, p, cpu, prev_cpu, sd_flag);","off":false,"k":"slow","refs":[],"state":null},{"n":9974,"t":"        return select_idle_smt_cpu(p, new_cpu);","off":false},{"n":9975,"t":"    }","off":false},{"n":9976,"t":"","off":false},{"n":9977,"t":"    /* Fast path */","off":false},{"n":9978,"t":"    if (wake_flags & WF_TTWU)","off":false},{"n":9979,"t":"        return select_idle_sibling(p, prev_cpu, new_cpu);","off":false,"k":"fast","refs":[],"state":null}],"focus":{"wa":9954,"fl":9965,"slow":9973,"fast":9979},"note":null},{"type":"p","html":"\u003ccode>sd_flag\u003c/code> 來自 \u003ccode>wake_flags\u003c/code> 的低 4 bit：\u003ccode>WF_EXEC\u003c/code>、\u003ccode>WF_FORK\u003c/code>、\u003ccode>WF_TTWU\u003c/code> 的值刻意等於對應的 \u003ccode>SD_BALANCE_*\u003c/code>。預設的 domain 開了 \u003ccode>SD_BALANCE_FORK\u003c/code>、\u003ccode>EXEC\u003c/code>，沒開 \u003ccode>WAKE\u003c/code>，所以喚醒走快速路徑，fork／exec 走 \u003ccode>sched_balance_find_dst_cpu()\u003c/code> 一層層找最閒的 group。","cite":[{"file":"kernel/sched/topology.c","abs":"/Volumes/LinuxSrc/linux/kernel/sched/topology.c","has":"| 0*SD_BALANCE_WAKE","line":1988,"approx":null}]},{"type":"aside","kind":"deep","html":"\u003cp>\u003cb>非對稱 capacity 與 energy aware\u003c/b>（big.LITTLE 這類機器，\u003ccode>B1\u003c/code> 的 QEMU 沒有）。喚醒時如果系統沒有 overutilized，先呼叫 \u003ccode>find_energy_efficient_cpu()\u003c/code>，用 energy model 估每個候選的耗電增量。判斷「task 放得下這顆嗎」用 \u003ccode>fits_capacity()\u003c/code>：\u003ccode>util * 1280 &lt; capacity * 1024\u003c/code>，也就是留 20% 餘裕。\u003ccode>select_idle_sibling()\u003c/code> 在這種機器上改走 \u003ccode>select_idle_capacity()\u003c/code>。詳見 \u003ccode>Documentation/scheduler/sched-energy.rst\u003c/code>。\u003c/p>","limit":null,"title":"進階（可跳過）：EAS 與 big.LITTLE"},{"type":"aside","kind":"note","html":"\u003cp>要改放置邏輯時的觀察方法：\u003ccode>sched:sched_wakeup\u003c/code> 給出 \u003ccode>target_cpu\u003c/code>，\u003ccode>sched:sched_migrate_task\u003c/code> 給出 \u003ccode>orig_cpu\u003c/code> 和 \u003ccode>dest_cpu\u003c/code>。開 \u003ccode>CONFIG_SCHEDSTATS\u003c/code>（\u003ccode>B1\u003c/code> 沒開）以後，\u003ccode>/proc/&lt;pid&gt;/sched\u003c/code> 有 \u003ccode>nr_wakeups_affine\u003c/code>、\u003ccode>nr_migrations\u003c/code> 這類計數。改了啟發式要拿這些數字比較前後；只看跑分看不出是哪一步變了。\u003c/p>","limit":null,"title":"怎麼觀察放置決定"},{"type":"conclude","html":"\u003cb>手法：依「現在搬移有多便宜」決定願意花多少搜尋成本。\u003c/b>","proof":"未確認：EAS 路徑需要非對稱 capacity 的 device tree，這一回沒有量。"}]}],"minutes":13,"prev":{"n":2,"title":"喚醒一個可能還沒睡著的 task","href":"02-wakeup-protocol.html","ready":true},"nextCh":{"n":4,"title":"把 task 交給另一顆 CPU","href":"04-remote-enqueue.html","ready":true},"toc":[{"n":1,"title":"每顆 CPU 一條隊伍","href":"01-per-cpu-rq.html"},{"n":2,"title":"喚醒一個可能還沒睡著的 task","href":"02-wakeup-protocol.html"},{"n":3,"title":"挑一顆 CPU","href":"03-select-cpu.html"},{"n":4,"title":"把 task 交給另一顆 CPU","href":"04-remote-enqueue.html"},{"n":5,"title":"用歷史估計負載","href":"05-pelt.html"},{"n":6,"title":"照硬體拓撲分層搬移","href":"06-load-balance.html"}],"meta":{"branch":"HEAD","commit":"87b69755cfd3","sha":"87b69755cfd30f028f8f8822a7f1ea88036f7d88","dirty":[],"generated":"2026-12-25 09:47","config":{"path":"/Users/robert/Desktop/linux-tutor/builds/b1/.config","hash":"fb5e04752e0cf64f"},"files":["kernel/sched/core.c","kernel/sched/fair.c"],"variant":"Linux 7.4（87b69755cfd3），arm64，build B1：CONFIG_SCHED_CACHE、CONFIG_SCHED_SMT、CONFIG_SCHED_CLUSTER、CONFIG_SCHED_MC、CONFIG_NUMA 有開；CONFIG_SCHED_PROXY_EXEC、CONFIG_SCHED_CORE、CONFIG_SCHEDSTATS、CONFIG_UCLAMP_TASK 沒開","root":"/Volumes/LinuxSrc/linux"}};
+const D = {"v":1,"kind":"chapter","nav":{"prev":{"title":"Ch6 排程器","href":"../06-scheduler/index.html"},"next":{"title":"Ch8 中斷與延遲執行","href":"../08-interrupts/index.html"},"viz":[{"title":"喚醒：誰碰誰的資料","href":"../../codeviz/07-multicore/intro.html"},{"title":"一次跨 CPU 喚醒，從 try_to_wake_up 到換人","href":"../../codeviz/07-multicore/overview.html"}]},"lab":null,"series":{"title":"Ch7 多核排程","subtitle":"一個 task 該放到哪顆 CPU，放好以後又怎麼搬","count":6},"n":3,"title":"挑一顆 CPU","predict":{"q":"被叫醒的 task 上次在 CPU3 跑，叫醒它的人在 CPU0。機器有 128 顆 CPU。要把 128 顆都比一遍嗎？","a":"不比。喚醒太頻繁，全掃描的成本高過好處。先在 CPU0 和 CPU3 之間選一邊，再只在那一邊共享 LLC 的 CPU 裡找閒的，而且掃描顆數通常有上限（SMT 上找整顆閒核心時例外）。"},"goal":"在喚醒路徑上用很少的讀取，挑到一顆能馬上跑、cache 又還熱的 CPU。","done":"你能依序說出 select_task_rq_fair() 的候選，以及它什麼時候放棄搜尋。","question":null,"recall":"上回說到：\u003ccode>try_to_wake_up()\u003c/code> 把 task 標成 \u003ccode>TASK_WAKING\u003c/code>，它不在任何隊伍上。下一步是 \u003ccode>select_task_rq()\u003c/code> 挑 CPU。這一回只看挑選。","next":"CPU 選好了，例如 CPU1，而你現在在 CPU0。下回看 task 怎麼送過去，以及 CPU1 怎麼知道該換人。","verify":"\u003cp>用 QEMU 開 4 顆 CPU，跑 \u003ccode>verify/run.sh ch07-select-b1\u003c/code>：停在開機後前三次喚醒放置，檢查回傳的 CPU。某一次的完整輸出（哪個 task、哪顆 CPU 每次開機會不同）：\u003c/p>\u003cpre>wake rcu_preempt: prev=cpu1 waker=cpu2 flags=0x8 -&gt; cpu1\nwake kworker/u16:4: prev=cpu1 waker=cpu2 flags=0x18 -&gt; cpu1\nwake rcu_preempt: prev=cpu1 waker=cpu1 flags=0x8 -&gt; cpu0\u003c/pre>\u003cp>\u003ccode>0x8\u003c/code> 是 \u003ccode>WF_TTWU\u003c/code>，\u003ccode>0x18\u003c/code> 多了 \u003ccode>WF_SYNC\u003c/code>。固定不變、寫進 expected 的部分是三次回傳的 CPU 都在允許範圍內。第三次喚醒者就在 \u003ccode>prev\u003c/code>（cpu1）上，所以起點只能是 cpu1；結果是 cpu0，是起點之後在同一個 LLC 裡的挑選讓它離開了 \u003ccode>prev\u003c/code>。\u003c/p>","verifyFig":null,"sections":[{"title":"先排除不准去的 CPU","goal":"不管排程類別怎麼挑，最後的 CPU 一定在 task 允許的範圍內。","problem":"task 可能被 \u003ccode>sched_setaffinity()\u003c/code>、cpuset 或 \u003ccode>migrate_disable()\u003c/code> 限制。每個排程類別各自檢查一次，很容易漏。CPU 熱拔除時，允許的範圍還可能整個是空的。","lead":null,"blocks":[{"type":"p","html":"共同的外層在 \u003ccode>core.c\u003c/code>："},{"type":"code","file":"kernel/sched/core.c","abs":"/Volumes/LinuxSrc/linux/kernel/sched/core.c","title":"int select_task_rq(struct task_struct *p, int cpu, int *wake_flags)","start":3686,"end":3711,"lines":[{"n":3686,"t":"int select_task_rq(struct task_struct *p, int cpu, int *wake_flags)","off":false},{"n":3687,"t":"{","off":false},{"n":3688,"t":"    lockdep_assert_held(&p->pi_lock);","off":false,"k":"lk","refs":[],"state":null},{"n":3689,"t":"","off":false},{"n":3690,"t":"    if (p->nr_cpus_allowed > 1 && !is_migration_disabled(p)) {","off":false,"k":"one","refs":[],"state":null},{"n":3691,"t":"        cpu = p->sched_class->select_task_rq(p, cpu, *wake_flags);","off":false,"k":"cls","refs":[],"state":null},{"n":3692,"t":"        *wake_flags |= WF_RQ_SELECTED;","off":false},{"n":3693,"t":"    } else {","off":false},{"n":3694,"t":"        cpu = cpumask_any(p->cpus_ptr);","off":false,"k":"any","refs":[],"state":null},{"n":3695,"t":"    }","off":false},{"n":3696,"t":"","off":false},{"n":3697,"t":"    /*","off":false},{"n":3698,"t":"     * In order not to call set_task_cpu() on a blocking task we need","off":false},{"n":3699,"t":"     * to rely on ttwu() to place the task on a valid ->cpus_ptr","off":false},{"n":3700,"t":"     * CPU.","off":false},{"n":3701,"t":"     *","off":false},{"n":3702,"t":"     * Since this is common to all placement strategies, this lives here.","off":false},{"n":3703,"t":"     *","off":false},{"n":3704,"t":"     * [ this allows ->select_task() to simply return task_cpu(p) and","off":false},{"n":3705,"t":"     *   not worry about this generic constraint ]","off":false},{"n":3706,"t":"     */","off":false},{"n":3707,"t":"    if (unlikely(!is_cpu_allowed(p, cpu)))","off":false},{"n":3708,"t":"        cpu = select_fallback_rq(task_cpu(p), p);","off":false,"k":"fb","refs":[],"state":null},{"n":3709,"t":"","off":false},{"n":3710,"t":"    return cpu;","off":false},{"n":3711,"t":"}","off":false}],"focus":{"lk":3688,"one":3690,"cls":3691,"any":3694,"fb":3708},"note":null},{"type":"p","html":"只能在一顆 CPU 上跑的 task 根本不問排程類別。挑完再檢查一次 \u003ccode>is_cpu_allowed()\u003c/code>，不合格就走 fallback。這讓類別的實作可以偷懶回傳任何候選。"},{"type":"p","html":"fallback 一層層放寬：同一個 NUMA node、任何允許且 online 的 CPU、放寬 cpuset、最後強制改 affinity。最後兩步會改掉使用者的設定，user process 會在 dmesg 看到 \u003ccode>no longer affine to cpu\u003c/code>。","cite":[{"file":"kernel/sched/core.c","abs":"/Volumes/LinuxSrc/linux/kernel/sched/core.c","has":"process %d (%s) no longer affine to cpu%d","line":3668,"approx":null}]},{"type":"conclude","html":"\u003cb>手法：通用的限制放在呼叫回呼的外層檢查\u003c/b>，回呼只管偏好。","proof":"驗收的 GDB 對三次喚醒檢查回傳的 CPU 都在 \u003ccode>p-&gt;cpus_ptr\u003c/code> 裡（值為 1）。"}]},{"title":"在喚醒者和原位之間選一邊","goal":"決定搜尋的起點：叫人的那顆 CPU，或 task 上次跑的那顆。","problem":"兩邊各有道理。task 上次那顆可能還留著它的 cache 內容；喚醒者那顆有剛寫好、等它去讀的資料。如果每次都拉到喚醒者身邊，一個叫很多人的 server thread 會把所有 worker 吸到同一塊 cache。","lead":null,"blocks":[{"type":"p","html":"先擋掉「一叫多」的關係。每個 task 記自己換過幾次喚醒對象（\u003ccode>wakee_flips\u003c/code>，每秒折半）："},{"type":"code","file":"kernel/sched/fair.c","abs":"/Volumes/LinuxSrc/linux/kernel/sched/fair.c","title":"static void record_wakee(struct task_struct *p)","start":8471,"end":8486,"lines":[{"n":8471,"t":"static void record_wakee(struct task_struct *p)","off":false},{"n":8472,"t":"{","off":false},{"n":8473,"t":"    /*","off":false},{"n":8474,"t":"     * Only decay a single time; tasks that have less then 1 wakeup per","off":false},{"n":8475,"t":"     * jiffy will not have built up many flips.","off":false},{"n":8476,"t":"     */","off":false},{"n":8477,"t":"    if (time_after(jiffies, current->wakee_flip_decay_ts + HZ)) {","off":false},{"n":8478,"t":"        current->wakee_flips >>= 1;","off":false,"k":"d","refs":[],"state":null},{"n":8479,"t":"        current->wakee_flip_decay_ts = jiffies;","off":false},{"n":8480,"t":"    }","off":false},{"n":8481,"t":"","off":false},{"n":8482,"t":"    if (current->last_wakee != p) {","off":false,"k":"n","refs":[],"state":null},{"n":8483,"t":"        current->last_wakee = p;","off":false},{"n":8484,"t":"        current->wakee_flips++;","off":false,"k":"c","refs":[],"state":null},{"n":8485,"t":"    }","off":false},{"n":8486,"t":"}","off":false}],"focus":{"d":8478,"n":8482,"c":8484},"note":null},{"type":"p","html":"只有「這次叫的人跟上次不同」才加一。固定跟一個對象乒乓的 pipe 兩端，數字停在很小；一個輪流叫幾十個 worker 的 dispatcher，數字一直長。折半讓很久以前的行為失效。注意它寫在 \u003ccode>current\u003c/code> 上，不需要鎖。"},{"type":"code","file":"kernel/sched/fair.c","abs":"/Volumes/LinuxSrc/linux/kernel/sched/fair.c","title":"static int wake_wide(struct task_struct *p)","start":8505,"end":8516,"lines":[{"n":8505,"t":"static int wake_wide(struct task_struct *p)","off":false},{"n":8506,"t":"{","off":false},{"n":8507,"t":"    unsigned int master = current->wakee_flips;","off":false},{"n":8508,"t":"    unsigned int slave = p->wakee_flips;","off":false},{"n":8509,"t":"    int factor = __this_cpu_read(sd_llc_size);","off":false,"k":"f","refs":[],"state":null},{"n":8510,"t":"","off":false},{"n":8511,"t":"    if (master \u003c slave)","off":false},{"n":8512,"t":"        swap(master, slave);","off":false},{"n":8513,"t":"    if (slave \u003c factor || master \u003c slave * factor)","off":false,"k":"r","refs":[],"state":null},{"n":8514,"t":"        return 0;","off":false},{"n":8515,"t":"    return 1;","off":false},{"n":8516,"t":"}","off":false}],"focus":{"f":8509,"r":8513},"note":null},{"type":"p","html":"\u003ccode>factor\u003c/code> 是共享 LLC 的 CPU 數。兩邊的切換次數都超過它、而且相差那麼多倍，就判定是一對多，不做拉近。"},{"type":"p","html":"否則比較兩顆。第一個判斷看\u003cb>現在\u003c/b>誰閒："},{"type":"code","file":"kernel/sched/fair.c","abs":"/Volumes/LinuxSrc/linux/kernel/sched/fair.c","title":"wake_affine_idle(int this_cpu, int prev_cpu, int sync)","start":8531,"end":8559,"lines":[{"n":8531,"t":"wake_affine_idle(int this_cpu, int prev_cpu, int sync)","off":false},{"n":8532,"t":"{","off":false},{"n":8533,"t":"    /*","off":false},{"n":8534,"t":"     * If this_cpu is idle, it implies the wakeup is from interrupt","off":false},{"n":8535,"t":"     * context. Only allow the move if cache is shared. Otherwise an","off":false},{"n":8536,"t":"     * interrupt intensive workload could force all tasks onto one","off":false},{"n":8537,"t":"     * node depending on the IO topology or IRQ affinity settings.","off":false},{"n":8538,"t":"     *","off":false},{"n":8539,"t":"     * If the prev_cpu is idle and cache affine then avoid a migration.","off":false},{"n":8540,"t":"     * There is no guarantee that the cache hot data from an interrupt","off":false},{"n":8541,"t":"     * is more important than cache hot data on the prev_cpu and from","off":false},{"n":8542,"t":"     * a cpufreq perspective, it's better to have higher utilisation","off":false},{"n":8543,"t":"     * on one CPU.","off":false},{"n":8544,"t":"     */","off":false},{"n":8545,"t":"    if (available_idle_cpu(this_cpu) && cpus_share_cache(this_cpu, prev_cpu))","off":false,"k":"a","refs":[],"state":null},{"n":8546,"t":"        return available_idle_cpu(prev_cpu) ? prev_cpu : this_cpu;","off":false},{"n":8547,"t":"","off":false},{"n":8548,"t":"    if (sync) {","off":false,"k":"s","refs":[],"state":null},{"n":8549,"t":"        struct rq *rq = cpu_rq(this_cpu);","off":false},{"n":8550,"t":"","off":false},{"n":8551,"t":"        if ((rq->nr_running - cfs_h_nr_delayed(rq)) == 1)","off":false},{"n":8552,"t":"            return this_cpu;","off":false},{"n":8553,"t":"    }","off":false},{"n":8554,"t":"","off":false},{"n":8555,"t":"    if (available_idle_cpu(prev_cpu))","off":false,"k":"p","refs":[],"state":null},{"n":8556,"t":"        return prev_cpu;","off":false},{"n":8557,"t":"","off":false},{"n":8558,"t":"    return nr_cpumask_bits;","off":false},{"n":8559,"t":"}","off":false}],"focus":{"a":8545,"s":8548,"p":8555},"note":null},{"type":"p","html":"\u003ccode>this_cpu\u003c/code> 閒代表喚醒來自中斷；只在共享 cache 時，才因為它閒就直接搬，避免網卡中斷把所有 task 拖到同一個 node。不共享 cache 就跳過這條捷徑，往下用其他條件比。\u003ccode>sync\u003c/code> 是喚醒者說「我馬上要睡了」（\u003ccode>WF_SYNC\u003c/code>，pipe 寫入這類情況會帶），而且喚醒者是那條隊伍上唯一一個 task，那就讓被叫的人接手。"},{"type":"p","html":"兩邊都沒結論時，比加權負載："},{"type":"code","file":"kernel/sched/fair.c","abs":"/Volumes/LinuxSrc/linux/kernel/sched/fair.c","title":"wake_affine_weight()（節錄）","start":8562,"end":8602,"lines":[{"n":8568,"t":"    this_eff_load = cpu_load(cpu_rq(this_cpu));","off":false},{"n":8569,"t":"","off":false},{"n":8570,"t":"    if (sync) {","off":false},{"n":8571,"t":"        unsigned long current_load = task_h_load(current);","off":false},{"n":8572,"t":"","off":false},{"n":8573,"t":"        if (current_load > this_eff_load)","off":false},{"n":8574,"t":"            return this_cpu;","off":false},{"n":8575,"t":"","off":false},{"n":8576,"t":"        this_eff_load -= current_load;","off":false},{"n":8577,"t":"    }","off":false},{"n":8578,"t":"","off":false},{"n":8579,"t":"    task_load = task_h_load(p);","off":false},{"n":8580,"t":"","off":false},{"n":8581,"t":"    this_eff_load += task_load;","off":false,"k":"add","refs":[],"state":null},{"n":8582,"t":"    if (sched_feat(WA_BIAS))","off":false},{"n":8583,"t":"        this_eff_load *= 100;","off":false},{"n":8584,"t":"    this_eff_load *= capacity_of(prev_cpu);","off":false,"k":"cap","refs":[],"state":null},{"n":8585,"t":"","off":false},{"n":8586,"t":"    prev_eff_load = cpu_load(cpu_rq(prev_cpu));","off":false},{"n":8587,"t":"    prev_eff_load -= task_load;","off":false},{"n":8588,"t":"    if (sched_feat(WA_BIAS))","off":false},{"n":8589,"t":"        prev_eff_load *= 100 + (sd->imbalance_pct - 100) / 2;","off":false,"k":"bias","refs":[],"state":null},{"n":8590,"t":"    prev_eff_load *= capacity_of(this_cpu);","off":false},{"n":8591,"t":"","off":false},{"n":8592,"t":"    /*","off":false},{"n":8593,"t":"     * If sync, adjust the weight of prev_eff_load such that if","off":false},{"n":8594,"t":"     * prev_eff == this_eff that select_idle_sibling() will consider","off":false},{"n":8595,"t":"     * stacking the wakee on top of the waker if no other CPU is","off":false},{"n":8596,"t":"     * idle.","off":false},{"n":8597,"t":"     */","off":false},{"n":8598,"t":"    if (sync)","off":false},{"n":8599,"t":"        prev_eff_load += 1;","off":false},{"n":8600,"t":"","off":false},{"n":8601,"t":"    return this_eff_load \u003c prev_eff_load ? this_cpu : nr_cpumask_bits;","off":false}],"focus":{"add":8581,"cap":8584,"bias":8589},"note":null},{"type":"p","html":"想成：搬過來後 \u003ccode>this_cpu\u003c/code> 的負載，對比搬走後 \u003ccode>prev_cpu\u003c/code> 的負載，\u003ccode>this\u003c/code> 較小就搬。交叉乘上對方的 capacity，避免除法。注意偏壓乘在哪一邊：\u003ccode>this\u003c/code> 乘 100，\u003ccode>prev\u003c/code> 乘 108（\u003ccode>imbalance_pct\u003c/code> 117 時）。放大 \u003ccode>prev\u003c/code> 讓條件更容易成立，所以這是\u003cb>偏向喚醒者\u003c/b>：capacity 相同時，\u003ccode>this\u003c/code> 即使比 \u003ccode>prev\u003c/code> 高出約 8% 以內，仍然把 task 拉過來。它不是「差距夠大才搬」的門檻。","cite":[{"file":"kernel/sched/fair.c","abs":"/Volumes/LinuxSrc/linux/kernel/sched/fair.c","has":"prev_eff_load *= 100 + (sd->imbalance_pct - 100) / 2;","line":8589,"approx":null}]},{"type":"p","html":"看下圖上下兩組：喚醒者那條的長度沒變，變長的是對手。"},{"type":"fig","fig":{"type":"timeline","id":"bias","title":"重一點也能贏：108% 乘在對手那邊","alt":"喚醒者這顆負載 105，上次那顆 100，原本喚醒者較重。上次那顆乘 108% 變成 108，喚醒者的 105 反而較小，所以選喚醒者","width":390,"height":312,"legend":"數字是舉例，橫軸從 80 開始，不是 0。喚醒者這顆已加上這個 task 的負載，上次那顆已扣掉。假設兩顆 capacity 相同。","items":{"ax":{"shape":"vline","x":96,"y":79,"h":92},"ax2":{"shape":"vline","x":96,"y":226,"h":108},"a0":{"shape":"text","x":96,"y":296,"label":"80","size":14},"h1":{"shape":"text","x":8,"y":16,"label":"實際負載：喚醒者這顆比較重","anchor":"start"},"n1":{"shape":"text","x":8,"y":46,"label":"喚醒者","anchor":"start"},"s1":{"shape":"text","x":8,"y":65,"label":"this","anchor":"start","size":14},"t1":{"shape":"bar","x":96,"y":55,"w":200,"h":28},"v1":{"shape":"text","x":304,"y":55,"label":"105","anchor":"start"},"n2":{"shape":"text","x":8,"y":94,"label":"上次那顆","anchor":"start"},"s2":{"shape":"text","x":8,"y":113,"label":"prev","anchor":"start","size":14},"p1":{"shape":"bar","x":96,"y":103,"w":160,"h":28},"v2":{"shape":"text","x":264,"y":103,"label":"100","anchor":"start"},"h2":{"shape":"text","x":8,"y":158,"label":"乘上偏壓再比：喚醒者這顆變成比較輕","anchor":"start"},"n3":{"shape":"text","x":8,"y":188,"label":"喚醒者","anchor":"start"},"s3":{"shape":"text","x":8,"y":207,"label":"this","anchor":"start","size":14},"t2":{"shape":"bar","x":96,"y":197,"w":200,"h":28,"tone":"ok","label":"105 × 100%，選它"},"v3":{"shape":"text","x":304,"y":197,"label":"= 105","anchor":"start"},"n4":{"shape":"text","x":8,"y":236,"label":"上次那顆","anchor":"start"},"s4":{"shape":"text","x":8,"y":255,"label":"prev","anchor":"start","size":14},"p2":{"shape":"bar","x":96,"y":245,"w":224,"h":28,"tone":"warn","label":"100 × 108%"},"v4":{"shape":"text","x":328,"y":245,"label":"= 108","anchor":"start"}},"edges":{},"hot":["t2"]}},{"type":"p","html":"如果喚醒者這顆重到 108，就不再小於對手，搜尋的起點留在上次那顆。"},{"type":"conclude","html":"\u003cb>手法：在比較式裡用固定百分比偏壓表達偏好\u003c/b>：這裡偏向喚醒者那顆，換取生產者和消費者共用 cache。防止一對多把 task 全吸過來的是前面的 \u003ccode>wake_wide()\u003c/code>。","proof":"debugfs 讀到 \u003ccode>B1\u003c/code> 上 MC domain 的 \u003ccode>imbalance_pct=117\u003c/code>。"}]},{"title":"在同一個 LLC 裡找一顆閒 CPU","goal":"從起點附近挑一顆現在就閒的 CPU，先試最便宜的幾個候選。","problem":"起點選好了，但它可能正忙。掃整個機器太貴，而且跨 LLC 搬會丟掉 cache。所以範圍限制在共享最後一級 cache 的那群 CPU。","lead":null,"blocks":[{"type":"code","file":"kernel/sched/fair.c","abs":"/Volumes/LinuxSrc/linux/kernel/sched/fair.c","title":"select_idle_sibling()（節錄：快速候選）","start":9151,"end":9296,"lines":[{"n":9174,"t":"    if (choose_idle_cpu(target, p) &&","off":false,"k":"t","refs":["pick-c5"],"state":null},{"n":9175,"t":"        asym_fits_cpu(task_util, util_min, util_max, target))","off":false},{"n":9176,"t":"        goto select_smt_priority;","off":false},{"n":9177,"t":"","off":false},{"n":9178,"t":"    /*","off":false},{"n":9179,"t":"     * If the previous CPU is cache affine and idle, don't be stupid:","off":false},{"n":9180,"t":"     */","off":false},{"n":9181,"t":"    if (prev != target && cpus_share_cache(prev, target) &&","off":false,"k":"p","refs":["pick-c5"],"state":null},{"n":9182,"t":"        choose_idle_cpu(prev, p) &&","off":false},{"n":9183,"t":"        asym_fits_cpu(task_util, util_min, util_max, prev)) {","off":false},{"n":9184,"t":"","off":false},{"n":9185,"t":"        if (!static_branch_unlikely(&sched_cluster_active) ||","off":false},{"n":9186,"t":"            cpus_share_resources(prev, target)) {","off":false},{"n":9187,"t":"            target = prev;","off":false},{"n":9188,"t":"            goto select_smt_priority;","off":false},{"n":9189,"t":"        }","off":false},{"n":9190,"t":"","off":false},{"n":9191,"t":"        prev_aff = prev;","off":false}],"focus":{"t":9174,"p":9181},"note":null},{"type":"p","html":"依序試：\u003cspan data-ref=\"pick-c5\">起點本身\u003c/span>、\u003cspan data-ref=\"pick-c5\">prev\u003c/span>、幾個特例、\u003cspan data-ref=\"pick-c4\">最近用過的 CPU\u003c/span>。任一個閒就結束，只讀一兩條遠端 cache line。都不行才掃描："},{"type":"code","file":"kernel/sched/fair.c","abs":"/Volumes/LinuxSrc/linux/kernel/sched/fair.c","title":"select_idle_sibling()（節錄：掃描）","start":9151,"end":9296,"lines":[{"n":9255,"t":"    sd = rcu_dereference_all(per_cpu(sd_llc, target));","off":false,"k":"llc","refs":["pick-lb"],"state":null},{"n":9256,"t":"    if (!sd)","off":false},{"n":9257,"t":"        return target;","off":false},{"n":9258,"t":"","off":false},{"n":9259,"t":"    if (sched_smt_active()) {","off":false},{"n":9260,"t":"        has_idle_core = test_idle_cores(target);","off":false,"k":"ic","refs":[],"state":null},{"n":9261,"t":"","off":false},{"n":9262,"t":"        if (!has_idle_core && cpus_share_cache(prev, target)) {","off":false},{"n":9263,"t":"            i = select_idle_smt(p, sd, prev);","off":false,"k":"smt","refs":[],"state":null},{"n":9264,"t":"            if ((unsigned int)i \u003c nr_cpumask_bits) {","off":false},{"n":9265,"t":"                target = i;","off":false},{"n":9266,"t":"                goto select_smt_priority;","off":false},{"n":9267,"t":"            }","off":false},{"n":9268,"t":"        }","off":false},{"n":9269,"t":"    }","off":false},{"n":9270,"t":"","off":false},{"n":9271,"t":"    i = select_idle_cpu(p, sd, has_idle_core, target);","off":false}],"focus":{"llc":9255,"ic":9260,"smt":9263},"note":null},{"type":"p","html":"把兩步接起來看：先選一邊，再依序試。注意 CPU2 和 CPU7 都閒著，最後選了哪一顆。"},{"type":"fig","fig":{"type":"anim","id":"pick","title":"先選一邊，再依序試那一邊的幾顆，碰到閒的就停","alt":"CPU0 要叫醒上次在 CPU5 跑的 T。選了 CPU5 這一邊後，依序試 CPU5、CPU4、CPU6，都忙，最後選中閒著的 CPU7。另一邊的 CPU2 也閒，但沒有被檢查","width":390,"height":346,"legend":"情境是舉例：沒有 SMT，T 可以去任何 CPU，掃描上限夠看兩顆。省略「試 prev」（這次它就是起點）和 per-CPU kthread 的特例。橘色是試過、忙。程式碼節錄自三個函式。","code":{"cite":"kernel/sched/fair.c","lines":["new_cpu = wake_affine(tmp, p, cpu, prev_cpu, sync);","if (choose_idle_cpu(target, p) &&","choose_idle_cpu(recent_used_cpu, p) &&","for_each_cpu_wrap(cpu, cpus, target + 1) {","idle_cpu = __select_idle_cpu(cpu, p);"],"abs":"/Volumes/LinuxSrc/linux/kernel/sched/fair.c"},"items":{"fa":{"shape":"box","x":195,"y":78,"w":374,"h":92},"fb":{"shape":"box","x":195,"y":218,"w":374,"h":116},"la":{"shape":"text","x":8,"y":16,"label":"LLC A：這 4 顆共用一塊 cache","anchor":"start"},"lb":{"shape":"text","x":8,"y":144,"label":"LLC B：這 4 顆共用另一塊 cache","anchor":"start"},"c0":{"shape":"box","x":60,"y":66,"w":80,"h":48,"label":"CPU0","sub":"忙","tone":"accent"},"c1":{"shape":"box","x":150,"y":66,"w":80,"h":48,"label":"CPU1","sub":"忙","tone":"plain"},"c2":{"shape":"box","x":240,"y":66,"w":80,"h":48,"label":"CPU2","sub":"閒","tone":"ok"},"c3":{"shape":"box","x":330,"y":66,"w":80,"h":48,"label":"CPU3","sub":"忙","tone":"plain"},"w":{"shape":"text","x":60,"y":106,"label":"喚醒者","size":14},"p":{"shape":"text","x":150,"y":174,"label":"上次在這","size":14},"u":{"shape":"text","x":60,"y":174,"label":"更早在這","size":14},"c4":{"shape":"box","x":60,"y":212,"w":80,"h":48,"label":"CPU4","sub":"忙","tone":"plain"},"c5":{"shape":"box","x":150,"y":212,"w":80,"h":48,"label":"CPU5","sub":"忙","tone":"accent"},"c6":{"shape":"box","x":240,"y":212,"w":80,"h":48,"label":"CPU6","sub":"忙","tone":"plain"},"c7":{"shape":"box","x":330,"y":212,"w":80,"h":48,"label":"CPU7","sub":"閒","tone":"ok"},"n5":{"shape":"text","x":150,"y":254,"label":"① 起點","size":14},"n4":{"shape":"text","x":60,"y":254,"label":"② 用過的","size":14},"n6":{"shape":"text","x":240,"y":254,"label":"③ 掃描","size":14},"n7":{"shape":"text","x":330,"y":254,"label":"④ 掃描","size":14},"t":{"shape":"box","x":195,"y":316,"w":130,"h":40,"label":"T：要去哪？","tone":"black"}},"edges":{},"hidden":["n4","n5","n6","n7"],"steps":[{"say":"T 上次在 CPU5 跑，現在 CPU0 要叫醒它。8 顆裡只有 CPU2 和 CPU7 閒著。","hot":["c0","c5"]},{"say":"先選一邊。CPU0 和 CPU5 都忙，所以比負載；這次 CPU5 勝出，成為起點。LLC A 從這裡起不再看。","line":0,"hot":["c5"],"set":{"c0":{"tone":"mute"},"c1":{"tone":"mute"},"c2":{"tone":"mute"},"c3":{"tone":"mute"},"fa":{"tone":"mute"}}},{"say":"第一個試起點 CPU5 自己：忙，換下一個。","line":1,"show":["n5"],"set":{"c5":{"tone":"warn"}},"hot":["c5"]},{"say":"再試 T 更早用過的 CPU4，它可能也留著 T 的資料：忙。","line":2,"show":["n4"],"set":{"c4":{"tone":"warn"}},"hot":["c4"]},{"say":"便宜的候選試完了，開始掃描 LLC B。從起點的下一顆 CPU6 看起：忙。","line":3,"show":["n6"],"set":{"c6":{"tone":"warn"}},"hot":["c6"]},{"say":"再下一顆是 CPU7：閒。立刻停止掃描，T 就去 CPU7。","line":4,"show":["n7"],"set":{"t":{"x":317,"label":"T：去 CPU7","tone":"ok"}},"hot":["c7","t"]},{"say":"CPU2 其實也閒著，但它在 LLC A。從頭到尾沒有人檢查過它。","hot":["c2"]}]}},{"type":"p","html":"所以它找的不是全機最閒的 CPU，而是起點附近第一顆閒的。如果 CPU7 也忙，就回傳起點 CPU5：忙也認了，之後交給 load balance。"},{"type":"code","file":"kernel/sched/fair.c","abs":"/Volumes/LinuxSrc/linux/kernel/sched/fair.c","title":"static int select_idle_core(struct task_struct *p, int core, struct cpumask *cpus, int *idle_cpu)","start":8827,"end":8854,"lines":[{"n":8827,"t":"static int select_idle_core(struct task_struct *p, int core, struct cpumask *cpus, int *idle_cpu)","off":false},{"n":8828,"t":"{","off":false},{"n":8829,"t":"    bool idle = true;","off":false},{"n":8830,"t":"    int cpu;","off":false},{"n":8831,"t":"","off":false},{"n":8832,"t":"    for_each_cpu(cpu, cpu_smt_mask(core)) {","off":false,"k":"it","refs":[],"state":null},{"n":8833,"t":"        if (!available_idle_cpu(cpu)) {","off":false},{"n":8834,"t":"            idle = false;","off":false},{"n":8835,"t":"            if (*idle_cpu == -1) {","off":false},{"n":8836,"t":"                if (choose_sched_idle_rq(cpu_rq(cpu), p) &&","off":false},{"n":8837,"t":"                    cpumask_test_cpu(cpu, cpus)) {","off":false},{"n":8838,"t":"                    *idle_cpu = cpu;","off":false},{"n":8839,"t":"                    break;","off":false},{"n":8840,"t":"                }","off":false},{"n":8841,"t":"                continue;","off":false},{"n":8842,"t":"            }","off":false},{"n":8843,"t":"            break;","off":false},{"n":8844,"t":"        }","off":false},{"n":8845,"t":"        if (*idle_cpu == -1 && cpumask_test_cpu(cpu, cpus))","off":false},{"n":8846,"t":"            *idle_cpu = cpu;","off":false},{"n":8847,"t":"    }","off":false},{"n":8848,"t":"","off":false},{"n":8849,"t":"    if (idle)","off":false},{"n":8850,"t":"        return core;","off":false,"k":"ret","refs":[],"state":null},{"n":8851,"t":"","off":false},{"n":8852,"t":"    cpumask_andnot(cpus, cpus, cpu_smt_mask(core));","off":false,"k":"rm","refs":[],"state":null},{"n":8853,"t":"    return -1;","off":false},{"n":8854,"t":"}","off":false}],"focus":{"it":8832,"ret":8850,"rm":8852},"note":null},{"type":"p","html":"找整顆閒核心時，一次檢查它的所有 thread。全閒就回傳；不是的話把整顆核心從候選 mask 拿掉，後面不會重看。順手記下第一顆閒的 thread 當備胎（\u003ccode>idle_cpu\u003c/code>）。"},{"type":"p","html":"SMT 機器上另有一個提示 \u003ccode>has_idle_cores\u003c/code>：有沒有整顆實體核心全閒。有的話掃描改找整顆核心，避免兩個忙 thread 擠在同一顆。這個提示由進入 idle 的 CPU 設定。","cite":[{"file":"kernel/sched/fair.c","abs":"/Volumes/LinuxSrc/linux/kernel/sched/fair.c","has":"Scans the local SMT mask to see if the entire core is idle","line":8793,"approx":null}]},{"type":"conclude","html":"\u003cb>手法：由便宜到貴排好候選，命中就停\u003c/b>；附近沒有就接受忙的那顆，交給 load balance 之後補救。","proof":"驗收的輸出中，兩次喚醒回到 \u003ccode>prev=cpu1\u003c/code>，一次換到別顆。"}]},{"title":"讓掃描的成本跟收益成比例","goal":"LLC 越忙，掃描的顆數越少；滿了就不掃。","problem":"LLC 有幾十顆 CPU 時，掃一遍要讀幾十條別人的 cache line。系統越忙，找到閒 CPU 的機率越低，卻剛好是喚醒最頻繁的時候。","lead":null,"blocks":[{"type":"code","file":"kernel/sched/fair.c","abs":"/Volumes/LinuxSrc/linux/kernel/sched/fair.c","title":"select_idle_cpu()（節錄）","start":8884,"end":8951,"lines":[{"n":8889,"t":"    if (sched_feat(SIS_UTIL) && sd->shared) {","off":false},{"n":8890,"t":"        /*","off":false},{"n":8891,"t":"         * Increment because !--nr is the condition to stop scan.","off":false},{"n":8892,"t":"         *","off":false},{"n":8893,"t":"         * Since \"sd\" is \"sd_llc\" for target CPU dereferenced in the","off":false},{"n":8894,"t":"         * caller, it is safe to directly dereference \"sd->shared\".","off":false},{"n":8895,"t":"         * Topology bits always ensure it assigned for \"sd_llc\" abd it","off":false},{"n":8896,"t":"         * cannot disappear as long as we have a RCU protected","off":false},{"n":8897,"t":"         * reference to one the associated \"sd\" here.","off":false},{"n":8898,"t":"         */","off":false},{"n":8899,"t":"        nr = READ_ONCE(sd->shared->nr_idle_scan) + 1;","off":false,"k":"nr","refs":[],"state":null},{"n":8900,"t":"        /* overloaded LLC is unlikely to have idle cpu/core */","off":false},{"n":8901,"t":"        if (nr == 1)","off":false,"k":"z","refs":[],"state":null},{"n":8902,"t":"            return -1;","off":false},{"n":8903,"t":"    }","off":false},{"n":8904,"t":"","off":false},{"n":8905,"t":"    if (!cpumask_and(cpus, sched_domain_span(sd), p->cpus_ptr))","off":false},{"n":8906,"t":"        return -1;","off":false}],"focus":{"nr":8899,"z":8901},"note":null},{"type":"p","html":"\u003ccode>nr_idle_scan\u003c/code> 是整個 LLC 共享的一個數字。它不在喚醒時算，而是 load balance 掃統計時順便依利用率更新；喚醒路徑只讀一次。找單顆閒 CPU 時，掃描迴圈每看一顆就 \u003ccode>--nr\u003c/code>，用完就放棄。\u003ccode>has_idle_core\u003c/code> 為真時走另一個分支，找整顆閒核心，\u003cb>不扣 \u003ccode>nr\u003c/code>\u003c/b>，可能掃完整個 mask（\u003ccode>nr_idle_scan=0\u003c/code> 的直接放棄仍然有效）。","cite":[{"file":"kernel/sched/fair.c","abs":"/Volumes/LinuxSrc/linux/kernel/sched/fair.c","has":"if (--nr \u003c= 0)","line":8921,"approx":8921}]},{"type":"conclude","html":"\u003cb>手法：慢路徑算好預算，快路徑只讀預算\u003c/b>。","proof":"\u003ccode>/sys/kernel/debug/sched/features\u003c/code> 列出 \u003ccode>SIS_UTIL\u003c/code> 是開的。"}]},{"title":"新的 task 才做全系統比較","goal":"fork 和 exec 時花較多時間找最閒的群組；一般喚醒走快速路徑。","problem":"新 fork 的 task 沒有 cache 可留，也沒有「上次的 CPU」。exec 剛丟掉整個位址空間，同樣是搬移最便宜的時候。這兩種時機值得看遠一點。","lead":null,"blocks":[{"type":"p","html":"\u003ccode>select_task_rq_fair()\u003c/code> 由下往上走 domain 樹，決定走哪條路："},{"type":"code","file":"kernel/sched/fair.c","abs":"/Volumes/LinuxSrc/linux/kernel/sched/fair.c","title":"select_task_rq_fair(struct task_struct *p, int prev_cpu, int wake_flags)","start":9915,"end":9982,"lines":[{"n":9946,"t":"    for_each_domain(cpu, tmp) {","off":false},{"n":9947,"t":"        /*","off":false},{"n":9948,"t":"         * If both 'cpu' and 'prev_cpu' are part of this domain,","off":false},{"n":9949,"t":"         * cpu is a valid SD_WAKE_AFFINE target.","off":false},{"n":9950,"t":"         */","off":false},{"n":9951,"t":"        if (want_affine && (tmp->flags & SD_WAKE_AFFINE) &&","off":false},{"n":9952,"t":"            cpumask_test_cpu(prev_cpu, sched_domain_span(tmp))) {","off":false},{"n":9953,"t":"            if (cpu != prev_cpu)","off":false},{"n":9954,"t":"                new_cpu = wake_affine(tmp, p, cpu, prev_cpu, sync);","off":false,"k":"wa","refs":[],"state":null},{"n":9955,"t":"","off":false},{"n":9956,"t":"            sd = NULL; /* Prefer wake_affine over balance flags */","off":false},{"n":9957,"t":"            break;","off":false},{"n":9958,"t":"        }","off":false},{"n":9959,"t":"","off":false},{"n":9960,"t":"        /*","off":false},{"n":9961,"t":"         * Usually only true for WF_EXEC and WF_FORK, as sched_domains","off":false},{"n":9962,"t":"         * usually do not have SD_BALANCE_WAKE set. That means wakeup","off":false},{"n":9963,"t":"         * will usually go to the fast path.","off":false},{"n":9964,"t":"         */","off":false},{"n":9965,"t":"        if (tmp->flags & sd_flag)","off":false,"k":"fl","refs":[],"state":null},{"n":9966,"t":"            sd = tmp;","off":false},{"n":9967,"t":"        else if (!want_affine)","off":false},{"n":9968,"t":"            break;","off":false},{"n":9969,"t":"    }","off":false},{"n":9970,"t":"","off":false},{"n":9971,"t":"    /* Slow path */","off":false},{"n":9972,"t":"    if (unlikely(sd)) {","off":false},{"n":9973,"t":"        new_cpu = sched_balance_find_dst_cpu(sd, p, cpu, prev_cpu, sd_flag);","off":false,"k":"slow","refs":[],"state":null},{"n":9974,"t":"        return select_idle_smt_cpu(p, new_cpu);","off":false},{"n":9975,"t":"    }","off":false},{"n":9976,"t":"","off":false},{"n":9977,"t":"    /* Fast path */","off":false},{"n":9978,"t":"    if (wake_flags & WF_TTWU)","off":false},{"n":9979,"t":"        return select_idle_sibling(p, prev_cpu, new_cpu);","off":false,"k":"fast","refs":[],"state":null}],"focus":{"wa":9954,"fl":9965,"slow":9973,"fast":9979},"note":null},{"type":"p","html":"\u003ccode>sd_flag\u003c/code> 來自 \u003ccode>wake_flags\u003c/code> 的低 4 bit：\u003ccode>WF_EXEC\u003c/code>、\u003ccode>WF_FORK\u003c/code>、\u003ccode>WF_TTWU\u003c/code> 的值刻意等於對應的 \u003ccode>SD_BALANCE_*\u003c/code>。預設的 domain 開了 \u003ccode>SD_BALANCE_FORK\u003c/code>、\u003ccode>EXEC\u003c/code>，沒開 \u003ccode>WAKE\u003c/code>，所以喚醒走快速路徑，fork／exec 走 \u003ccode>sched_balance_find_dst_cpu()\u003c/code> 一層層找最閒的 group。","cite":[{"file":"kernel/sched/topology.c","abs":"/Volumes/LinuxSrc/linux/kernel/sched/topology.c","has":"| 0*SD_BALANCE_WAKE","line":1988,"approx":null}]},{"type":"aside","kind":"deep","html":"\u003cp>\u003cb>非對稱 capacity 與 energy aware\u003c/b>（big.LITTLE 這類機器，\u003ccode>B1\u003c/code> 的 QEMU 沒有）。喚醒時如果系統沒有 overutilized，先呼叫 \u003ccode>find_energy_efficient_cpu()\u003c/code>，用 energy model 估每個候選的耗電增量。判斷「task 放得下這顆嗎」用 \u003ccode>fits_capacity()\u003c/code>：\u003ccode>util * 1280 &lt; capacity * 1024\u003c/code>，也就是留 20% 餘裕。\u003ccode>select_idle_sibling()\u003c/code> 在這種機器上改走 \u003ccode>select_idle_capacity()\u003c/code>。詳見 \u003ccode>Documentation/scheduler/sched-energy.rst\u003c/code>。\u003c/p>","limit":null,"title":"進階（可跳過）：EAS 與 big.LITTLE"},{"type":"aside","kind":"note","html":"\u003cp>要改放置邏輯時的觀察方法：\u003ccode>sched:sched_wakeup\u003c/code> 給出 \u003ccode>target_cpu\u003c/code>，\u003ccode>sched:sched_migrate_task\u003c/code> 給出 \u003ccode>orig_cpu\u003c/code> 和 \u003ccode>dest_cpu\u003c/code>。開 \u003ccode>CONFIG_SCHEDSTATS\u003c/code>（\u003ccode>B1\u003c/code> 沒開）以後，\u003ccode>/proc/&lt;pid&gt;/sched\u003c/code> 有 \u003ccode>nr_wakeups_affine\u003c/code>、\u003ccode>nr_migrations\u003c/code> 這類計數。改了啟發式要拿這些數字比較前後；只看跑分看不出是哪一步變了。\u003c/p>","limit":null,"title":"怎麼觀察放置決定"},{"type":"conclude","html":"\u003cb>手法：依「現在搬移有多便宜」決定願意花多少搜尋成本。\u003c/b>","proof":"未確認：EAS 路徑需要非對稱 capacity 的 device tree，這一回沒有量。"}]}],"minutes":14,"prev":{"n":2,"title":"喚醒一個可能還沒睡著的 task","href":"02-wakeup-protocol.html","ready":true},"nextCh":{"n":4,"title":"把 task 交給另一顆 CPU","href":"04-remote-enqueue.html","ready":true},"toc":[{"n":1,"title":"每顆 CPU 一條隊伍","href":"01-per-cpu-rq.html"},{"n":2,"title":"喚醒一個可能還沒睡著的 task","href":"02-wakeup-protocol.html"},{"n":3,"title":"挑一顆 CPU","href":"03-select-cpu.html"},{"n":4,"title":"把 task 交給另一顆 CPU","href":"04-remote-enqueue.html"},{"n":5,"title":"用歷史估計負載","href":"05-pelt.html"},{"n":6,"title":"照硬體拓撲分層搬移","href":"06-load-balance.html"}],"meta":{"branch":"HEAD","commit":"87b69755cfd3","sha":"87b69755cfd30f028f8f8822a7f1ea88036f7d88","dirty":[],"generated":"2026-12-25 14:01","config":{"path":"/Users/robert/Desktop/linux-tutor/builds/b1/.config","hash":"fb5e04752e0cf64f"},"files":["kernel/sched/core.c","kernel/sched/fair.c"],"variant":"Linux 7.4（87b69755cfd3），arm64，build B1：CONFIG_SCHED_CACHE、CONFIG_SCHED_SMT、CONFIG_SCHED_CLUSTER、CONFIG_SCHED_MC、CONFIG_NUMA 有開；CONFIG_SCHED_PROXY_EXEC、CONFIG_SCHED_CORE、CONFIG_SCHEDSTATS、CONFIG_UCLAMP_TASK 沒開","root":"/Volumes/LinuxSrc/linux"}};
 /*__END__*/
 (function () {
 'use strict';
@@ -340,7 +1487,10 @@ function drawMemory(f, host, stateName) {
 }
 
 function drawFlow(f, host, ctx) {
-  const nodes = f.nodes, cols = Math.max(...nodes.map(n => n.col)) + 1, rows = Math.max(...nodes.map(n => n.row)) + 1;
+  // 有些圖的 col/row 從 1 開始：減掉最小值，左邊和上面才不會空一格
+  const c0 = Math.min(...f.nodes.map(n => n.col)), r0 = Math.min(...f.nodes.map(n => n.row));
+  const nodes = f.nodes.map(n => ({ ...n, col: n.col - c0, row: n.row - r0 }));
+  const cols = Math.max(...nodes.map(n => n.col + (n.span || 1))), rows = Math.max(...nodes.map(n => n.row)) + 1;
   const W = 820, padX = 12, nw = Math.min(f.nodeW || 168, (W - padX * 2) / cols - 22), nh = f.nodeH || 54, rowH = nh + (f.gapY || 46);
   const colW = (W - padX * 2) / cols, H = rows * rowH - (f.gapY || 46) + 24;
   // a node is as wide as its label needs (up to its column span), centred in its cell
@@ -438,7 +1588,7 @@ const FIGS = {}; // id -> {f, host, sel}
 function figure(f, ctx) {
   const box = document.createElement('figure'); box.className = 'fig'; box.id = 'fig-' + f.id; box.dataset.ref = f.id;
   const states = f.type === 'memory' && f.states && f.states.length > 1 ? f.states : null;
-  box.innerHTML = `<div class="ft">${f.title ? `<span class="t">${esc(f.title)}</span>` : ''}${states ? `<div class="tabs">${states.map((s, i) => `<button type="button" data-st="${esc(s.name)}" class="${i ? '' : 'on'}">${esc(s.name)}</button>`).join('')}</div>` : ''}${f.hint !== false && (states || f.type === 'flow' || f.type === 'memory') ? '<span class="fx-hint">滑過程式碼或虛線字，圖上會亮</span>' : ''}</div><div class="body"></div>${f.type === 'memory' ? '<p class="stnote"></p>' : ''}${f.caption ? `<figcaption>${f.caption}</figcaption>` : ''}`;
+  box.innerHTML = `<div class="ft">${f.title ? `<span class="t">${esc(f.title)}</span>` : ''}${['flow', 'memory', 'queue'].includes(f.type) ? '<span class="fx-swipe">可左右滑動</span>' : ''}${states ? `<div class="tabs">${states.map((s, i) => `<button type="button" data-st="${esc(s.name)}" class="${i ? '' : 'on'}">${esc(s.name)}</button>`).join('')}</div>` : ''}${f.hint !== false && (states || f.type === 'flow' || f.type === 'memory') ? '<span class="fx-hint">滑過程式碼或虛線字，圖上會亮</span>' : ''}</div><div class="body"></div>${f.type === 'memory' ? '<p class="stnote"></p>' : ''}${f.caption ? `<figcaption>${f.caption}</figcaption>` : ''}`;
   const host = $('.body', box);
   const rec = FIGS[f.id] = { f, host, box, sel: states ? states[0].name : null };
   rec.show = name => {

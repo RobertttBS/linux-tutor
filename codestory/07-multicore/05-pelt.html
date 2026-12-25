@@ -204,13 +204,438 @@ svg g.go{cursor:pointer}
   .hero h1{font-size:26px} .ix-hero h1{font-size:28px}
   .pn{grid-template-columns:1fr}
 }
-@media (max-width:640px){ .tbl th{min-width:4.5em} figure.fig .body{overflow-x:auto} figure.fig svg{width:auto;min-width:680px} }
+figure.fig .fx-swipe{display:none;font-size:13px;color:var(--mute)}
+@media (max-width:640px){ figure.fig .fx-swipe{display:inline} figure.fig{padding-left:8px;padding-right:8px} .tbl th{min-width:4.5em} figure.fig .body{overflow-x:auto} figure.fig svg{width:auto;min-width:680px} }
 @media print{ .top,nav.toc{display:none} .wrap{display:block} body{background:#fff} }
 @media (prefers-reduced-motion: reduce){
   html{scroll-behavior:auto}
   svg [data-ref]{transition:none}
 }
 /* anim / tree / timeline：播放器樣式只在用到的頁面內嵌，外觀沿用本頁的 token */
+/* anim-figure player styles. Host vars (--panel --ink --mute --line --accent --active --chg) win when defined. */
+:root {
+  --af-bg: #f6f7f9;
+  --af-panel: #ffffff;
+  --af-ink: #1c2330;
+  --af-mute: #545e6e;
+  --af-line: #dfe3ea;
+  --af-accent: #174699;
+  --af-accent-stroke: #2f6fdd;
+  --af-active: #fff3bf;
+  --af-chg: #8f6000;
+  --af-plain-fill: #f8f9fb;
+  --af-plain-stroke: #9aa4b4;
+  --af-accent-fill: #edf3fe;
+  --af-ok-fill: #ebf7ef;
+  --af-ok-stroke: #257a44;
+  --af-ok-ink: #196134;
+  --af-warn-fill: #fff7df;
+  --af-warn-stroke: #a06a00;
+  --af-warn-ink: #7a5200;
+  --af-red-fill: #c23030;
+  --af-red-stroke: #8e1f1f;
+  --af-red-ink: #ffffff;
+  --af-red-text: #a32626;
+  --af-blk-fill: #2b3340;
+  --af-blk-stroke: #1c2330;
+  --af-blk-ink: #ffffff;
+  --af-mute-fill: #f1f3f6;
+  --af-mute-stroke: #7a8494;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --af-bg: #12151b;
+    --af-panel: #1b2029;
+    --af-ink: #e4e8ef;
+    --af-mute: #9aa7ba;
+    --af-line: #2c3441;
+    --af-accent: #a8c9ff;
+    --af-accent-stroke: #6ea3ff;
+    --af-active: #3d3510;
+    --af-chg: #e8b931;
+    --af-plain-fill: #232a35;
+    --af-plain-stroke: #586477;
+    --af-accent-fill: #1b2b4a;
+    --af-ok-fill: #173124;
+    --af-ok-stroke: #4ac97a;
+    --af-ok-ink: #8de0ad;
+    --af-warn-fill: #382c10;
+    --af-warn-stroke: #e0ac22;
+    --af-warn-ink: #f7d26a;
+    --af-red-fill: #b82d2d;
+    --af-red-stroke: #e57070;
+    --af-red-ink: #ffffff;
+    --af-red-text: #ff9d9d;
+    --af-blk-fill: #090c10;
+    --af-blk-stroke: #6e7b91;
+    --af-blk-ink: #f2f5fa;
+    --af-mute-fill: #1e242e;
+    --af-mute-stroke: #6c788b;
+  }
+}
+
+:root[data-theme="dark"] {
+  --af-bg: #12151b;
+  --af-panel: #1b2029;
+  --af-ink: #e4e8ef;
+  --af-mute: #9aa7ba;
+  --af-line: #2c3441;
+  --af-accent: #a8c9ff;
+  --af-accent-stroke: #6ea3ff;
+  --af-active: #3d3510;
+  --af-chg: #e8b931;
+  --af-plain-fill: #232a35;
+  --af-plain-stroke: #586477;
+  --af-accent-fill: #1b2b4a;
+  --af-ok-fill: #173124;
+  --af-ok-stroke: #4ac97a;
+  --af-ok-ink: #8de0ad;
+  --af-warn-fill: #382c10;
+  --af-warn-stroke: #e0ac22;
+  --af-warn-ink: #f7d26a;
+  --af-red-fill: #b82d2d;
+  --af-red-stroke: #e57070;
+  --af-red-ink: #ffffff;
+  --af-red-text: #ff9d9d;
+  --af-blk-fill: #090c10;
+  --af-blk-stroke: #6e7b91;
+  --af-blk-ink: #f2f5fa;
+  --af-mute-fill: #1e242e;
+  --af-mute-stroke: #6c788b;
+}
+
+.af-fig {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 16px;
+  background: var(--panel, var(--af-panel));
+  color: var(--ink, var(--af-ink));
+  border: 1px solid var(--line, var(--af-line));
+  border-radius: 10px;
+  font: 16px/1.6 system-ui, "PingFang TC", "Noto Sans TC", sans-serif;
+  overflow-x: hidden;
+}
+
+.af-fig:focus-visible {
+  outline: 2px solid var(--accent, var(--af-accent-stroke));
+  outline-offset: 2px;
+}
+
+.af-title {
+  margin: 0 0 10px;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.af-stage {
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.af-svg {
+  display: block;
+  margin: 0 auto;
+  width: 100%;
+  height: auto;
+  font-family: system-ui, "PingFang TC", "Noto Sans TC", sans-serif;
+}
+
+.af-legend {
+  margin: 8px 0 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--mute, var(--af-mute));
+}
+
+.af-code-wrap {
+  margin: 10px 0 0;
+  border: 1px solid var(--line, var(--af-line));
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.af-cite {
+  padding: 3px 10px;
+  font: 12px/1.4 ui-monospace, Menlo, Consolas, monospace;
+  color: var(--mute, var(--af-mute));
+  border-bottom: 1px solid var(--line, var(--af-line));
+  background: var(--af-plain-fill);
+}
+
+.af-code {
+  margin: 0;
+  padding: 4px 0;
+  font: 13px/1.65 ui-monospace, Menlo, Consolas, monospace;
+  overflow-x: auto;
+  max-width: 100%;
+}
+
+.af-line {
+  display: block;
+  width: max-content;
+  min-width: 100%;
+  box-sizing: border-box;
+  padding: 0 10px;
+  border-left: 3px solid transparent;
+  white-space: pre;
+}
+
+.af-line.af-on {
+  background: var(--active, var(--af-active));
+  border-left-color: var(--chg, var(--af-chg));
+  font-weight: 600;
+}
+
+.af-cap {
+  display: grid;
+  margin: 10px 0 8px;
+  line-height: 1.65;
+}
+
+.af-cap > span {
+  grid-area: 1 / 1;
+}
+
+.af-cap-sizer {
+  visibility: hidden;
+}
+
+.af-cap-live {
+  visibility: visible;
+}
+
+.af-ctrl {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.af-btn {
+  font: inherit;
+  font-size: 14px;
+  color: var(--ink, var(--af-ink));
+  background: transparent;
+  border: 1px solid var(--line, var(--af-line));
+  border-radius: 6px;
+  padding: 4px 14px;
+  cursor: pointer;
+}
+
+.af-btn:hover:not(:disabled) {
+  border-color: var(--mute, var(--af-mute));
+}
+
+.af-btn:focus-visible {
+  outline: 2px solid var(--accent, var(--af-accent-stroke));
+  outline-offset: 2px;
+}
+
+.af-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.af-count {
+  margin-left: 4px;
+  font-size: 14px;
+  color: var(--mute, var(--af-mute));
+  font-variant-numeric: tabular-nums;
+}
+
+/* SVG shapes and tones */
+.af-arr {
+  fill: var(--mute, var(--af-mute));
+}
+
+.af-arr-hot {
+  fill: var(--chg, var(--af-chg));
+}
+
+.af-edge line {
+  stroke: var(--mute, var(--af-mute));
+  stroke-width: 2;
+}
+
+.af-edge.af-dashed line {
+  stroke-dasharray: 6 4;
+}
+
+.af-edge.af-hot line {
+  stroke: var(--chg, var(--af-chg));
+  stroke-width: 4;
+}
+
+.af-edge-label {
+  font-size: 13px;
+  font-weight: 600;
+  fill: var(--ink, var(--af-ink));
+  paint-order: stroke fill;
+  stroke: var(--panel, var(--af-panel));
+  stroke-width: 5px;
+  stroke-linejoin: round;
+}
+
+.af-edge-label.af-hot {
+  font-weight: 700;
+}
+
+.af-body {
+  stroke-width: 2;
+}
+
+.af-label {
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.af-sub {
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.af-bar-label {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.af-free-text {
+  font-weight: 600;
+  fill: var(--ink, var(--af-ink));
+}
+.af-tone-accent .af-free-text { fill: var(--af-accent); }
+.af-tone-ok .af-free-text { fill: var(--af-ok-ink); }
+.af-tone-warn .af-free-text { fill: var(--af-warn-ink); }
+.af-tone-red .af-free-text { fill: var(--af-red-text); }
+.af-tone-mute .af-free-text { fill: var(--af-mute-ink, var(--mute)); }
+
+.af-hot-ring {
+  fill: none;
+  stroke: var(--chg, var(--af-chg));
+  stroke-width: 2;
+  stroke-dasharray: 4 3;
+}
+
+.af-text-hot {
+  fill: var(--active, var(--af-active));
+  stroke: var(--chg, var(--af-chg));
+  stroke-width: 2;
+}
+
+.af-item.af-hot .af-body {
+  stroke: var(--chg, var(--af-chg));
+  stroke-width: 3.5;
+}
+
+.af-shape-vline .af-body {
+  stroke: var(--mute, var(--af-mute));
+  stroke-width: 2;
+  stroke-dasharray: 5 4;
+}
+
+.af-shape-vline.af-hot .af-body {
+  stroke: var(--chg, var(--af-chg));
+  stroke-width: 4;
+  stroke-dasharray: none;
+}
+
+/* Tones */
+.af-tone-plain .af-body {
+  fill: var(--af-plain-fill);
+  stroke: var(--af-plain-stroke);
+}
+.af-tone-plain .af-label,
+.af-tone-plain .af-sub,
+.af-tone-plain .af-bar-label {
+  fill: var(--ink, var(--af-ink));
+}
+
+.af-tone-accent .af-body {
+  fill: var(--af-accent-fill);
+  stroke: var(--af-accent-stroke);
+}
+.af-tone-accent .af-label,
+.af-tone-accent .af-sub,
+.af-tone-accent .af-bar-label {
+  fill: var(--af-accent);
+}
+
+.af-tone-ok .af-body {
+  fill: var(--af-ok-fill);
+  stroke: var(--af-ok-stroke);
+}
+.af-tone-ok .af-label,
+.af-tone-ok .af-sub,
+.af-tone-ok .af-bar-label {
+  fill: var(--af-ok-ink);
+}
+
+.af-tone-warn .af-body {
+  fill: var(--af-warn-fill);
+  stroke: var(--af-warn-stroke);
+}
+.af-tone-warn .af-label,
+.af-tone-warn .af-sub,
+.af-tone-warn .af-bar-label {
+  fill: var(--af-warn-ink);
+}
+
+.af-tone-red .af-body {
+  fill: var(--af-red-fill);
+  stroke: var(--af-red-stroke);
+}
+.af-tone-red .af-label,
+.af-tone-red .af-sub,
+.af-tone-red .af-bar-label {
+  fill: var(--af-red-ink);
+}
+
+.af-tone-black .af-body {
+  fill: var(--af-blk-fill);
+  stroke: var(--af-blk-stroke);
+}
+.af-tone-black .af-label,
+.af-tone-black .af-sub,
+.af-tone-black .af-bar-label {
+  fill: var(--af-blk-ink);
+}
+
+.af-tone-mute .af-body {
+  fill: var(--af-mute-fill);
+  stroke: var(--af-mute-stroke);
+  stroke-dasharray: 5 4;
+}
+.af-tone-mute .af-label,
+.af-tone-mute .af-sub,
+.af-tone-mute .af-bar-label {
+  fill: var(--mute, var(--af-mute));
+}
+
+/* 手機：長程式碼行自動換行，重點不會被切掉 */
+@media (max-width: 520px) {
+  .af-code {
+    font-size: 12px;
+  }
+  .af-line {
+    width: auto;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    padding-left: 26px;
+    text-indent: -16px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .af-fig, .af-fig * {
+    transition: none !important;
+    animation: none !important;
+  }
+}
 
 figure.fig .af-fig{max-width:none;overflow:visible;padding:0;border:0;background:none;--mute:var(--ink2);--chg:var(--need-ink)}
 figure.fig .af-svg{width:100%;overflow:visible}
@@ -223,9 +648,731 @@ figure.fig .af-next{border-color:var(--accent);color:var(--accent)}
 <body>
 <div class="top"><a id="home" href="index.html">⌂</a><span id="crumb"></span><span class="sp"></span><button id="theme" type="button" title="切換深淺色">◐</button></div>
 <div class="wrap" id="wrap"></div>
-<script></script>
+<script>/* 從 ~/.claude/skills/anim-figure 複製後修改；本專案以這份為準。
+   差異：mount(host, spec, {ref, onDraw}) 讓圖上的元素能跟正文互相點亮；沒有 steps 的 spec 畫成靜態圖，不顯示按鈕；
+   最後一步的播放鈕寫「重播」。
+   anim-figure player: classic script defining global AnimFigure = { mount }.
+   Also loadable in Node via require() for { stateAt, frameAt }. */
+(function (root) {
+  'use strict';
+
+  var SVG_NS = 'http://www.w3.org/2000/svg';
+  var TRANSITION_MS = 700;
+  // The line stops at the arrowhead's base, so a thick line never covers the tip.
+  var HEAD = 11, HEAD_HOT = 17, TIP_GAP = 2;
+  var figSeq = 0;
+
+  var SHAPE_DEFAULTS = {
+    circle: { r: 26, tone: 'plain' },
+    box: { w: 120, h: 44, tone: 'plain' },
+    tri: { w: 64, h: 54, tone: 'plain' },
+    bar: { w: 1, h: 24, tone: 'plain' },
+    vline: { h: 40, tone: 'plain' },
+    text: { size: 16, anchor: 'middle', tone: 'plain' },
+  };
+
+  function isWide(cp) {
+    return (
+      (cp >= 0x1100 && cp <= 0x115f) ||
+      (cp >= 0x2e80 && cp <= 0x303e) ||
+      (cp >= 0x3040 && cp <= 0xa4cf) ||
+      (cp >= 0xac00 && cp <= 0xd7a3) ||
+      (cp >= 0xf900 && cp <= 0xfaff) ||
+      (cp >= 0xfe10 && cp <= 0xfe6f) ||
+      (cp >= 0xff00 && cp <= 0xff60) ||
+      (cp >= 0xffe0 && cp <= 0xffe6) ||
+      (cp >= 0x20000 && cp <= 0x2fffd) ||
+      (cp >= 0x30000 && cp <= 0x3fffd)
+    );
+  }
+
+  function estTextWidth(text, size) {
+    var w = 0;
+    var s = String(text || '');
+    for (var i = 0; i < s.length; ) {
+      var cp = s.codePointAt(i);
+      w += isWide(cp) ? size : size * 0.58;
+      i += cp > 0xffff ? 2 : 1;
+    }
+    return w;
+  }
+
+  function clamp(v, lo, hi) {
+    return v < lo ? lo : v > hi ? hi : v;
+  }
+
+  function mix(a, b, k) {
+    return a + (b - a) * k;
+  }
+
+  function holdMs(say) {
+    return Math.max(1800, 90 * String(say || '').length);
+  }
+
+  function itemBox(it) {
+    var x = it.x, y = it.y;
+    if (it.shape === 'circle') {
+      var r = it.r;
+      return { x1: x - r, y1: y - r, x2: x + r, y2: y + r, cx: x, cy: y };
+    }
+    if (it.shape === 'box' || it.shape === 'tri') {
+      var hw = it.w / 2, hh = it.h / 2;
+      return { x1: x - hw, y1: y - hh, x2: x + hw, y2: y + hh, cx: x, cy: y };
+    }
+    if (it.shape === 'bar') {
+      var bh = it.h / 2;
+      return { x1: x, y1: y - bh, x2: x + it.w, y2: y + bh, cx: x + it.w / 2, cy: y };
+    }
+    if (it.shape === 'vline') {
+      var vh = it.h / 2;
+      return { x1: x, y1: y - vh, x2: x, y2: y + vh, cx: x, cy: y };
+    }
+    // text
+    var sz = it.size || 16;
+    var tw = estTextWidth(it.label, sz);
+    var anchor = it.anchor || 'middle';
+    var x1 = anchor === 'start' ? x : anchor === 'end' ? x - tw : x - tw / 2;
+    return {
+      x1: x1,
+      y1: y - sz * 0.5,
+      x2: x1 + tw,
+      y2: y + sz * 0.5,
+      cx: x1 + tw / 2,
+      cy: y,
+    };
+  }
+
+  // Ray from (cx, cy) along unit vector (dx, dy) against triangle edges.
+  function triBorder(it, dx, dy) {
+    var cx = it.x, cy = it.y, hw = it.w / 2, hh = it.h / 2;
+    var pts = [
+      [cx, cy - hh],
+      [cx + hw, cy + hh],
+      [cx - hw, cy + hh],
+    ];
+    var best = Infinity;
+    for (var i = 0; i < 3; i++) {
+      var p1 = pts[i], p2 = pts[(i + 1) % 3];
+      var sx = p2[0] - p1[0], sy = p2[1] - p1[1];
+      var denom = dx * sy - dy * sx;
+      if (Math.abs(denom) < 1e-9) continue;
+      var qx = p1[0] - cx, qy = p1[1] - cy;
+      var t = (qx * sy - qy * sx) / denom;
+      var u = (qx * dy - qy * dx) / denom;
+      if (t > 0 && u >= -1e-6 && u <= 1 + 1e-6 && t < best) best = t;
+    }
+    return isFinite(best) ? [cx + dx * best, cy + dy * best] : [cx, cy];
+  }
+
+  function boxBorder(b, dx, dy, pad) {
+    var hw = Math.max(0, (b.x2 - b.x1) / 2) + (pad || 0);
+    var hh = Math.max(0, (b.y2 - b.y1) / 2) + (pad || 0);
+    var tx = Math.abs(dx) > 1e-9 ? hw / Math.abs(dx) : Infinity;
+    var ty = Math.abs(dy) > 1e-9 ? hh / Math.abs(dy) : Infinity;
+    var t = Math.min(tx, ty);
+    if (!isFinite(t)) return [b.cx, b.cy];
+    return [b.cx + dx * t, b.cy + dy * t];
+  }
+
+  function borderPoint(it, dx, dy) {
+    if (it.shape === 'circle') {
+      return [it.x + dx * it.r, it.y + dy * it.r];
+    }
+    if (it.shape === 'tri') {
+      return triBorder(it, dx, dy);
+    }
+    var pad = it.shape === 'text' ? 2 : 0;
+    return boxBorder(itemBox(it), dx, dy, pad);
+  }
+
+  function stateAt(spec, stepIndex) {
+    var steps = spec.steps || [];
+    var idx = clamp(Math.floor(stepIndex), 0, Math.max(0, steps.length - 1));
+    var items = {};
+    var id;
+    for (id in spec.items) {
+      if (!Object.prototype.hasOwnProperty.call(spec.items, id)) continue;
+      var raw = spec.items[id];
+      var def = SHAPE_DEFAULTS[raw.shape] || {};
+      var it = {};
+      var k;
+      for (k in def) it[k] = def[k];
+      for (k in raw) {
+        if (Object.prototype.hasOwnProperty.call(raw, k)) it[k] = raw[k];
+      }
+      items[id] = it;
+    }
+
+    var hidden = Object.create(null);
+    if (Array.isArray(spec.hidden)) {
+      for (var h = 0; h < spec.hidden.length; h++) hidden[spec.hidden[h]] = true;
+    }
+
+    for (var s = 0; s <= idx; s++) {
+      var st = steps[s] || {};
+      if (st.set) {
+        for (id in st.set) {
+          if (!Object.prototype.hasOwnProperty.call(st.set, id) || !items[id]) continue;
+          var patch = st.set[id];
+          for (var p in patch) {
+            if (Object.prototype.hasOwnProperty.call(patch, p)) items[id][p] = patch[p];
+          }
+        }
+      }
+      if (Array.isArray(st.show)) {
+        for (var si = 0; si < st.show.length; si++) delete hidden[st.show[si]];
+      }
+      if (Array.isArray(st.hide)) {
+        for (var hi = 0; hi < st.hide.length; hi++) hidden[st.hide[hi]] = true;
+      }
+    }
+
+    for (id in items) items[id].visible = !hidden[id];
+
+    var edges = {};
+    if (spec.edges) {
+      for (id in spec.edges) {
+        if (!Object.prototype.hasOwnProperty.call(spec.edges, id)) continue;
+        var e = spec.edges[id];
+        var fromIt = items[e.from];
+        var toIt = items[e.to];
+        edges[id] = {
+          from: e.from,
+          to: e.to,
+          label: e.label,
+          dashed: !!e.dashed,
+          visible: !hidden[id] && !!(fromIt && fromIt.visible) && !!(toIt && toIt.visible),
+        };
+      }
+    }
+
+    var curStep = steps[idx] || {};
+    var hot = Array.isArray(curStep.hot) ? curStep.hot.slice() : [];
+    return {
+      step: idx,
+      say: curStep.say || '',
+      line: typeof curStep.line === 'number' ? curStep.line : null,
+      hot: hot,
+      items: items,
+      edges: edges,
+    };
+  }
+
+  var NUM_FIELDS = { x: 1, y: 1, w: 1, h: 1, r: 1, size: 1 };
+
+  function frameAt(spec, t) {
+    var steps = spec.steps || [];
+    var last = Math.max(0, steps.length - 1);
+    var ct = clamp(t, 0, last);
+    var i = Math.floor(ct);
+    var j = Math.min(i + 1, last);
+    var q = ct - i;
+    var k = q * q * (3 - 2 * q); // smoothstep
+
+    var a = stateAt(spec, i);
+    var b = stateAt(spec, j);
+    var cur = k < 0.5 ? a : b;
+    var hotSet = Object.create(null);
+    for (var hi = 0; hi < cur.hot.length; hi++) hotSet[cur.hot[hi]] = true;
+
+    var items = {};
+    var id;
+    for (id in a.items) {
+      var ai = a.items[id], bi = b.items[id], ci = k < 0.5 ? ai : bi;
+      var out = {};
+      var key;
+      for (key in ci) {
+        if (key === 'visible') continue;
+        if (NUM_FIELDS[key] && typeof ai[key] === 'number' && typeof bi[key] === 'number') {
+          out[key] = mix(ai[key], bi[key], k);
+        } else {
+          out[key] = ci[key];
+        }
+      }
+      out.opacity = mix(ai.visible ? 1 : 0, bi.visible ? 1 : 0, k);
+      out.visible = out.opacity > 0;
+      out.hot = !!hotSet[id];
+      items[id] = out;
+    }
+
+    var edges = {};
+    for (id in a.edges) {
+      var ae = a.edges[id], be = b.edges[id];
+      var op = mix(ae.visible ? 1 : 0, be.visible ? 1 : 0, k);
+      edges[id] = {
+        from: ae.from,
+        to: ae.to,
+        label: ae.label,
+        dashed: ae.dashed,
+        opacity: op,
+        visible: op > 0,
+        hot: !!hotSet[id],
+      };
+    }
+
+    return {
+      t: ct,
+      k: k,
+      step: cur.step,
+      say: cur.say,
+      line: cur.line,
+      hot: cur.hot,
+      items: items,
+      edges: edges,
+    };
+  }
+
+  function svgEl(tag, attrs, text) {
+    var node = document.createElementNS(SVG_NS, tag);
+    if (attrs) {
+      for (var k in attrs) {
+        if (attrs[k] !== undefined && attrs[k] !== null) {
+          node.setAttribute(k, String(attrs[k]));
+        }
+      }
+    }
+    if (text !== undefined && text !== null) node.textContent = String(text);
+    return node;
+  }
+
+  function htmlEl(tag, cls, text) {
+    var node = document.createElement(tag);
+    if (cls) node.className = cls;
+    if (text !== undefined && text !== null) node.textContent = String(text);
+    return node;
+  }
+
+  // 箭頭兩端與標籤中心。標籤離線的距離看方向：水平線留半個字高，垂直線留半個字寬。
+  function edgeGeom(edge, items) {
+    if (!edge.visible) return null;
+    var fIt = items[edge.from], tIt = items[edge.to];
+    if (!fIt || !tIt) return null;
+    var fb = itemBox(fIt), tb = itemBox(tIt);
+    var vx = tb.cx - fb.cx, vy = tb.cy - fb.cy;
+    var dist = Math.hypot(vx, vy);
+    if (dist < 1e-3) return null;
+    var dx = vx / dist, dy = vy / dist;
+    var p1 = borderPoint(fIt, dx, dy);
+    var p2 = borderPoint(tIt, -dx, -dy);
+    var back = (edge.hot ? HEAD_HOT : HEAD) + TIP_GAP;
+    var ex = p2[0] - dx * back;
+    var ey = p2[1] - dy * back;
+    if ((ex - p1[0]) * dx + (ey - p1[1]) * dy < 2) {
+      ex = p2[0];
+      ey = p2[1];
+    }
+    var nx = -dy, ny = dx;
+    if (ny > 0.1 || (Math.abs(ny) <= 0.1 && nx < 0)) {
+      nx = -nx;
+      ny = -ny;
+    }
+    var off = Math.abs(ny) * 12 + Math.abs(nx) * (estTextWidth(edge.label, 13) / 2 + 6);
+    return { p1: p1, ex: ex, ey: ey, lx: (p1[0] + ex) / 2 + nx * off, ly: (p1[1] + ey) / 2 + ny * off };
+  }
+
+  function renderEdge(edge, items, uid) {
+    var m = edgeGeom(edge, items);
+    if (!m) return null;
+    var p1 = m.p1, ex = m.ex, ey = m.ey;
+    var g = svgEl('g', {
+      class: 'af-edge' + (edge.hot ? ' af-hot' : '') + (edge.dashed ? ' af-dashed' : ''),
+      opacity: edge.opacity < 1 ? edge.opacity.toFixed(3) : undefined,
+    });
+    var markerId = uid + (edge.hot ? '-arr-hot' : '-arr');
+    g.appendChild(svgEl('line', {
+      x1: p1[0].toFixed(2),
+      y1: p1[1].toFixed(2),
+      x2: ex.toFixed(2),
+      y2: ey.toFixed(2),
+      'marker-end': 'url(#' + markerId + ')',
+    }));
+    if (edge.label) {
+      g.appendChild(svgEl('text', {
+        class: 'af-edge-label' + (edge.hot ? ' af-hot' : ''),
+        x: m.lx.toFixed(2),
+        y: m.ly.toFixed(2),
+        'text-anchor': 'middle',
+        'dominant-baseline': 'central',
+      }, edge.label));
+    }
+    return g;
+  }
+
+  function triPoints(x, y, hw, hh) {
+    return (
+      x.toFixed(2) + ',' + (y - hh).toFixed(2) + ' ' +
+      (x + hw).toFixed(2) + ',' + (y + hh).toFixed(2) + ' ' +
+      (x - hw).toFixed(2) + ',' + (y + hh).toFixed(2)
+    );
+  }
+
+  function renderItem(it) {
+    if (!it.visible) return null;
+    var tone = it.tone || 'plain';
+    var cls = 'af-item af-shape-' + it.shape + ' af-tone-' + tone + (it.hot ? ' af-hot' : '');
+    var g = svgEl('g', {
+      class: cls,
+      opacity: it.opacity < 1 ? it.opacity.toFixed(3) : undefined,
+    });
+    var x = it.x, y = it.y;
+
+    if (it.shape === 'circle') {
+      var r = it.r;
+      if (it.hot) {
+        g.appendChild(svgEl('circle', { class: 'af-hot-ring', cx: x, cy: y, r: r + 5 }));
+      }
+      g.appendChild(svgEl('circle', { class: 'af-body', cx: x, cy: y, r: r }));
+      if (it.label) {
+        g.appendChild(svgEl('text', {
+          class: 'af-label', x: x, y: it.sub ? y - 7 : y,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.label));
+      }
+      if (it.sub) {
+        g.appendChild(svgEl('text', {
+          class: 'af-sub', x: x, y: y + 10,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.sub));
+      }
+    } else if (it.shape === 'box') {
+      var hw = it.w / 2, hh = it.h / 2;
+      if (it.hot) {
+        g.appendChild(svgEl('rect', {
+          class: 'af-hot-ring', x: x - hw - 4.5, y: y - hh - 4.5,
+          width: it.w + 9, height: it.h + 9, rx: 10,
+        }));
+      }
+      g.appendChild(svgEl('rect', {
+        class: 'af-body', x: x - hw, y: y - hh, width: it.w, height: it.h, rx: 7,
+      }));
+      if (it.label) {
+        g.appendChild(svgEl('text', {
+          class: 'af-label', x: x, y: it.sub ? y - 9 : y,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.label));
+      }
+      if (it.sub) {
+        g.appendChild(svgEl('text', {
+          class: 'af-sub', x: x, y: y + 11,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.sub));
+      }
+    } else if (it.shape === 'tri') {
+      var thw = it.w / 2, thh = it.h / 2;
+      if (it.hot) {
+        g.appendChild(svgEl('polygon', {
+          class: 'af-hot-ring',
+          points: triPoints(x, y, thw + 6, thh + 6),
+        }));
+      }
+      g.appendChild(svgEl('polygon', {
+        class: 'af-body', points: triPoints(x, y, thw, thh),
+      }));
+      if (it.label) {
+        g.appendChild(svgEl('text', {
+          class: 'af-label', x: x, y: y + it.h * 0.16,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.label));
+      }
+    } else if (it.shape === 'bar') {
+      var bh = it.h / 2;
+      if (it.hot) {
+        g.appendChild(svgEl('rect', {
+          class: 'af-hot-ring', x: x - 3.5, y: y - bh - 3.5,
+          width: it.w + 7, height: it.h + 7, rx: 7,
+        }));
+      }
+      g.appendChild(svgEl('rect', {
+        class: 'af-body', x: x, y: y - bh, width: it.w, height: it.h, rx: 4,
+      }));
+      if (it.label) {
+        g.appendChild(svgEl('text', {
+          class: 'af-bar-label', x: x + it.w / 2, y: y,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.label));
+      }
+    } else if (it.shape === 'vline') {
+      var vh = it.h / 2;
+      g.appendChild(svgEl('line', {
+        class: 'af-body', x1: x, y1: y - vh, x2: x, y2: y + vh,
+      }));
+      if (it.label) {
+        g.appendChild(svgEl('text', {
+          class: 'af-sub', x: x, y: y - vh - 10,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.label));
+      }
+    } else if (it.shape === 'text') {
+      var sz = it.size || 16;
+      if (it.hot) {
+        var b = itemBox(it);
+        g.appendChild(svgEl('rect', {
+          class: 'af-text-hot',
+          x: b.x1 - 6, y: b.y1 - 4,
+          width: (b.x2 - b.x1) + 12, height: (b.y2 - b.y1) + 8, rx: 5,
+        }));
+      }
+      g.appendChild(svgEl('text', {
+        class: 'af-free-text',
+        x: x, y: y,
+        'font-size': sz,
+        'text-anchor': it.anchor || 'middle',
+        'dominant-baseline': 'central',
+      }, it.label || ''));
+    }
+    return g;
+  }
+
+  function mount(host, spec, opt) {
+    opt = opt || {};
+    var isStatic = !spec.steps;
+    if (isStatic) spec = Object.assign({}, spec, { steps: [{ say: '', hot: spec.hot || [] }] });
+    var uid = 'af-' + (++figSeq);
+    var steps = spec.steps || [];
+    var last = Math.max(0, steps.length - 1);
+    var still = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    host.classList.add('af-fig');
+    if (!isStatic) host.setAttribute('tabindex', '0');
+    host.setAttribute('role', 'region');
+    host.setAttribute('aria-label', spec.title || spec.alt || '');
+    host.replaceChildren();
+
+    if (spec.title) {
+      host.appendChild(htmlEl('h2', 'af-title', spec.title));
+    }
+
+    var stage = htmlEl('div', 'af-stage');
+    var svg = svgEl('svg', {
+      class: 'af-svg',
+      viewBox: '-6 -6 ' + (spec.width + 12) + ' ' + (spec.height + 12),   // 留 6 給靠邊物件的強調外框
+      role: 'img',
+      'aria-label': spec.alt || '',
+    });
+    svg.style.minWidth = (spec.width * 0.8) + 'px';
+    svg.style.maxWidth = (spec.width * 1.4) + 'px';
+
+    var defs = svgEl('defs');
+    function makeMarker(id, cls, size) {
+      var m = svgEl('marker', {
+        id: id,
+        viewBox: '0 0 10 10',
+        refX: '0',
+        refY: '5',
+        markerWidth: size,
+        markerHeight: size,
+        markerUnits: 'userSpaceOnUse',
+        orient: 'auto',
+      });
+      m.appendChild(svgEl('path', { d: 'M0 1 L10 5 L0 9 Z', class: cls }));
+      return m;
+    }
+    defs.appendChild(makeMarker(uid + '-arr', 'af-arr', HEAD));
+    defs.appendChild(makeMarker(uid + '-arr-hot', 'af-arr-hot', HEAD_HOT));
+    svg.appendChild(defs);
+
+    var scene = svgEl('g', { class: 'af-scene' });
+    svg.appendChild(scene);
+    stage.appendChild(svg);
+    host.appendChild(stage);
+
+    if (spec.legend) {
+      host.appendChild(htmlEl('p', 'af-legend', spec.legend));
+    }
+
+    var lineEls = [];
+    if (spec.code && Array.isArray(spec.code.lines) && spec.code.lines.length) {
+      var codeWrap = htmlEl('div', 'af-code-wrap');
+      if (spec.code.cite) {
+        codeWrap.appendChild(htmlEl('div', 'af-cite', spec.code.cite));
+      }
+      var pre = htmlEl('pre', 'af-code');
+      for (var li = 0; li < spec.code.lines.length; li++) {
+        var ln = htmlEl('span', 'af-line', (spec.code.lines[li] || ' ').replace(/([^\t]*)\t/g, function (m, a) { return a + '        '.slice(a.length % 8); }));
+        lineEls.push(ln);
+        pre.appendChild(ln);
+      }
+      codeWrap.appendChild(pre);
+      host.appendChild(codeWrap);
+    }
+
+    // Reserve height for longest caption using stacked CSS grid cells.
+    var cap = htmlEl('div', 'af-cap');
+    for (var ci = 0; ci < steps.length; ci++) {
+      var sizer = htmlEl('span', 'af-cap-sizer', steps[ci].say || '');
+      sizer.setAttribute('aria-hidden', 'true');
+      cap.appendChild(sizer);
+    }
+    var capLive = htmlEl('span', 'af-cap-live', '');
+    capLive.setAttribute('aria-live', 'polite');
+    cap.appendChild(capLive);
+    if (!isStatic) host.appendChild(cap);
+
+    var ctrl = htmlEl('div', 'af-ctrl');
+    var prevBtn = htmlEl('button', 'af-btn af-prev', '上一步');
+    prevBtn.type = 'button';
+    var nextBtn = htmlEl('button', 'af-btn af-next', '下一步');
+    nextBtn.type = 'button';
+    var playBtn = htmlEl('button', 'af-btn af-play', '播放');
+    playBtn.type = 'button';
+    var countEl = htmlEl('span', 'af-count', '1 / ' + steps.length);
+    ctrl.appendChild(prevBtn);
+    ctrl.appendChild(nextBtn);
+    ctrl.appendChild(playBtn);
+    ctrl.appendChild(countEl);
+    if (!isStatic) host.appendChild(ctrl);
+
+    var at = 0;
+    var curT = 0;
+    var run = 0;
+    var rafId = 0;
+    var timer = 0;
+    var playing = false;
+
+    function draw(t) {
+      var fr = frameAt(spec, t);
+      curT = fr.t;
+      var nodes = [];
+      var id, node;
+      function addItem(k) {
+        var n = renderItem(fr.items[k]);
+        if (n) { if (opt.ref) n.setAttribute('data-ref', opt.ref + k); nodes.push(n); }
+      }
+      // 沒有 label 的 box 是外框：最先畫，箭頭才不會被它蓋住。其餘物件畫在箭頭上面，蓋住接點。
+      function isFrame(it) { return it.shape === 'box' && !it.label; }
+      for (id in fr.items) if (isFrame(fr.items[id])) addItem(id);
+      for (id in fr.edges) {
+        node = renderEdge(fr.edges[id], fr.items, uid);
+        if (node) { if (opt.ref) node.setAttribute('data-ref', opt.ref + id); nodes.push(node); }
+      }
+      for (id in fr.items) if (!isFrame(fr.items[id])) addItem(id);
+      scene.replaceChildren.apply(scene, nodes);
+
+      for (var m = 0; m < lineEls.length; m++) {
+        lineEls[m].classList.toggle('af-on', fr.line === m);
+      }
+      if (capLive.textContent !== fr.say) capLive.textContent = fr.say;
+      countEl.textContent = (fr.step + 1) + ' / ' + steps.length;
+      prevBtn.disabled = fr.step <= 0;
+      nextBtn.disabled = fr.step >= last;
+      if (!playing) playBtn.textContent = fr.step >= last ? '重播' : '播放';
+      if (opt.onDraw) opt.onDraw();
+    }
+
+    function cancelAnim() {
+      run++;
+      if (rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+    }
+
+    function stop() {
+      playing = false;
+      if (timer) {
+        clearTimeout(timer);
+        timer = 0;
+      }
+      playBtn.textContent = at >= last ? '重播' : '播放';
+    }
+
+    function go(to, onDone) {
+      var target = clamp(to, 0, last);
+      var from = curT;
+      cancelAnim();
+      var myRun = run;
+      at = target;
+      if (still || target < from || target === from) {
+        draw(target);
+        if (onDone) onDone();
+        return;
+      }
+      var t0 = performance.now();
+      function tick(now) {
+        if (myRun !== run) return;
+        var p = clamp((now - t0) / TRANSITION_MS, 0, 1);
+        draw(p < 1 ? mix(from, target, p) : target);
+        if (p < 1) {
+          rafId = requestAnimationFrame(tick);
+        } else {
+          rafId = 0;
+          if (onDone) onDone();
+        }
+      }
+      rafId = requestAnimationFrame(tick);
+    }
+
+    function scheduleNext() {
+      if (!playing) return;
+      if (at >= last) {
+        stop();
+        return;
+      }
+      timer = setTimeout(function () {
+        timer = 0;
+        if (!playing) return;
+        go(at + 1, scheduleNext);
+      }, holdMs(steps[at].say));
+    }
+
+    prevBtn.addEventListener('click', function () {
+      stop();
+      go(Math.max(0, at - 1));
+    });
+    nextBtn.addEventListener('click', function () {
+      stop();
+      go(Math.min(last, at + 1));
+    });
+    playBtn.addEventListener('click', function () {
+      if (playing) {
+        stop();
+        return;
+      }
+      playing = true;
+      playBtn.textContent = '暫停';
+      if (at >= last) {
+        go(0, scheduleNext);
+      } else {
+        go(at + 1, scheduleNext);
+      }
+    });
+    host.addEventListener('keydown', function (e) {
+      if (e.altKey || e.ctrlKey || e.metaKey) return;
+      if (!host.contains(document.activeElement)) return;
+      if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        stop();
+        go(Math.max(0, at - 1));
+      } else if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        stop();
+        go(Math.min(last, at + 1));
+      }
+    });
+
+    draw(0);
+
+    return {
+      seek: function (t) {
+        stop();
+        cancelAnim();
+        var ct = clamp(Number(t) || 0, 0, last);
+        at = Math.round(ct);
+        draw(ct);
+      },
+      steps: steps.length,
+    };
+  }
+
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = { stateAt: stateAt, frameAt: frameAt, estTextWidth: estTextWidth, itemBox: itemBox, edgeGeom: edgeGeom, mount: mount };
+  } else {
+    root.AnimFigure = { mount: mount };
+  }
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+</script>
 <script>
-const D = {"v":1,"kind":"chapter","nav":{"prev":{"title":"Ch6 排程器","href":"../06-scheduler/index.html"},"next":{"title":"Ch8 中斷與延遲執行","href":"../08-interrupts/index.html"},"viz":[{"title":"喚醒：誰碰誰的資料","href":"../../codeviz/07-multicore/intro.html"},{"title":"一次跨 CPU 喚醒，從 try_to_wake_up 到換人","href":"../../codeviz/07-multicore/overview.html"}]},"lab":null,"series":{"title":"Ch7 多核排程","subtitle":"一個 task 該放到哪顆 CPU，放好以後又怎麼搬","count":6},"n":5,"title":"用歷史估計負載","predict":{"q":"兩顆 CPU 各有一個可執行的 task：一個一直算，一個每 10 ms 只醒來 0.1 ms。只看隊伍長度，它們一樣忙。該改看什麼？","a":"看每個 task 過去有多少比例的時間在跑，而且越近的紀錄權重越大。Linux 用幾何衰減累加，叫 PELT。"},"goal":"給每個 task 和每條隊伍一個反映近期行為的負載數字，搬移時可以帶著走。","done":"你能手算 util_avg 的意義、半衰期，以及搬 CPU 時哪些欄位要歸零。","question":null,"recall":"上回說到：挑 CPU 和比較兩顆時用的是 \u003ccode>cpu_load()\u003c/code>，它回傳 \u003ccode>cfs_rq\u003c/code> 上的 \u003ccode>load_avg\u003c/code>。這一回看這個數字怎麼算。","next":"有了可以比較的負載，最後一塊是：誰在什麼時候發現不平衡，從哪裡拉 task。下回看 sched domain 和 load balance。","verify":"\u003cp>兩個量測。先用 GDB（\u003ccode>verify/run.sh ch07-pelt-b1\u003c/code>）讀 kernel 裡的表：\u003c/p>\u003cpre>ch07 runnable_avg_yN_inv[1]=0xfa83b2da [31]=0x82cd8698\nch07 fixed point of s = s*y + 1024: 47742\nch07 sizeof(struct sched_avg)=64\nch07 cpu0 cfs.avg: period_contrib&lt;1024: 1, util_avg&lt;=1024: 1\u003c/pre>\u003cp>再用 lab 的 \u003ccode>duty\u003c/code>（某一次開機）：\u003c/p>\u003cpre>duty=25%  load_avg=336  runnable_avg=336  util_avg=334\nduty=50%  load_avg=561  runnable_avg=561  util_avg=540\nduty=100%  load_avg=1023  runnable_avg=1024  util_avg=1023\u003c/pre>\u003cp>對照總目標：數字大致跟忙碌比例成正比；nice 0 且不用排隊時，三個平均幾乎相同。中間值的誤差來自 TCG 的時間抖動和取樣瞬間落在忙或閒的哪一段。\u003c/p>","verifyFig":null,"sections":[{"title":"用歷史比例代替隊伍長度","goal":"每個排程實體和每條 cfs_rq 都帶著一組反映近期行為的數字。","problem":"課本的 load balance 比 ready queue 長度。一個一直算的 task 和一個偶爾醒來一下的 task，在隊伍裡都算 1。更糟的是：某個瞬間隊伍是空的，不代表那顆 CPU 閒，可能只是它的 task 剛好在等 I/O。","lead":null,"blocks":[{"type":"p","html":"數字放在 \u003ccode>struct sched_avg\u003c/code>，\u003ccode>sched_entity\u003c/code> 和 \u003ccode>cfs_rq\u003c/code> 各嵌一份："},{"type":"code","file":"include/linux/sched.h","abs":"/Volumes/LinuxSrc/linux/include/linux/sched.h","title":"struct sched_avg","start":510,"end":520,"lines":[{"n":510,"t":"struct sched_avg {","off":false},{"n":511,"t":"    u64                last_update_time;","off":false,"k":"t","refs":[],"state":null},{"n":512,"t":"    u64                load_sum;","off":false,"k":"ls","refs":["r-load"],"state":null},{"n":513,"t":"    u64                runnable_sum;","off":false,"k":"rs","refs":["r-run"],"state":null},{"n":514,"t":"    u32                util_sum;","off":false,"k":"us","refs":["r-util"],"state":null},{"n":515,"t":"    u32                period_contrib;","off":false},{"n":516,"t":"    unsigned long            load_avg;","off":false},{"n":517,"t":"    unsigned long            runnable_avg;","off":false},{"n":518,"t":"    unsigned long            util_avg;","off":false},{"n":519,"t":"    unsigned int            util_est;","off":false,"k":"est","refs":[],"state":null},{"n":520,"t":"} ____cacheline_aligned;","off":false}],"focus":{"t":511,"ls":512,"rs":513,"us":514,"est":519},"note":null},{"type":"fig","fig":{"type":"table","id":"three","cols":["平均","量的是","誰用"],"rows":[{"id":"r-load","cells":["\u003ccode>load_avg\u003c/code>","可執行時間比例 × weight（nice）","load balance 比較負載"]},{"id":"r-run","cells":["\u003ccode>runnable_avg\u003c/code>","可執行（含排隊）的比例。task 上限 1024；\u003ccode>cfs_rq\u003c/code> 按可執行 task 數累加，可到約 N×1024","看出有沒有 task 在排隊"]},{"id":"r-util","cells":["\u003ccode>util_avg\u003c/code>","真的在跑的比例，上限 1024","需要多少 CPU capacity、調頻"]}]}},{"type":"p","html":"\u003ccode>_sum\u003c/code> 是累加值，\u003ccode>_avg\u003c/code> 是換算後的結果。1024 代表一顆最強的 CPU 全速的量（\u003ccode>SCHED_CAPACITY_SCALE\u003c/code>）。","cite":[{"file":"include/linux/sched.h","abs":"/Volumes/LinuxSrc/linux/include/linux/sched.h","has":"util_avg = running% * SCHED_CAPACITY_SCALE","line":479,"approx":null}]},{"type":"p","html":"\u003ccode>runnable_avg\u003c/code> 在 \u003ccode>cfs_rq\u003c/code> 上可以超過 1024，因為累加時傳的是 \u003ccode>h_nr_runnable\u003c/code>。load balance 的 \u003ccode>group_is_overloaded()\u003c/code> 就靠 \u003ccode>group_runnable\u003c/code> 超過 capacity 的門檻發現「很多 task 在排隊」，單看上限 1024 的 util 看不出來。","cite":[{"file":"kernel/sched/pelt.c","abs":"/Volumes/LinuxSrc/linux/kernel/sched/pelt.c","has":"cfs_rq->h_nr_runnable,","line":325,"approx":null}]},{"type":"conclude","html":"\u003cb>手法：把「多忙」和「多重要」分開量\u003c/b>：util 不看 nice，load 看。","proof":"GDB 讀到 \u003ccode>sizeof(struct sched_avg)=64\u003c/code>，剛好一條 cache line。"}]},{"title":"讓舊紀錄自己變淡","goal":"越久以前的行為影響越小，而且不用保存歷史。","problem":"要反映「近期」，最直覺是存最近 N 毫秒的紀錄做滑動平均。每個 task 存一個陣列太貴，每次更新也要掃一遍。","lead":null,"blocks":[{"type":"p","html":"PELT（Per Entity Load Tracking）把時間切成 1024 µs 的 period。往前第 n 個 period 的貢獻乘上 \u003ccode>y^n\u003c/code>，\u003ccode>y\u003c/code> 選成 \u003ccode>y^32 = 0.5\u003c/code>。幾何級數的好處：\u003cb>舊的總和整個乘一次 \u003ccode>y^n\u003c/code> 就等於所有舊紀錄都老了 n 格\u003c/b>，只要存一個數字。","cite":[{"file":"kernel/sched/pelt.c","abs":"/Volumes/LinuxSrc/linux/kernel/sched/pelt.c","has":"y^32 = 0.5","line":169,"approx":null}]},{"type":"code","file":"kernel/sched/pelt.c","abs":"/Volumes/LinuxSrc/linux/kernel/sched/pelt.c","title":"static u64 decay_load(u64 val, u64 n)","start":32,"end":56,"lines":[{"n":32,"t":"static u64 decay_load(u64 val, u64 n)","off":false},{"n":33,"t":"{","off":false},{"n":34,"t":"    unsigned int local_n;","off":false},{"n":35,"t":"","off":false},{"n":36,"t":"    if (unlikely(n > LOAD_AVG_PERIOD * 63))","off":false,"k":"z","refs":[],"state":null},{"n":37,"t":"        return 0;","off":false},{"n":38,"t":"","off":false},{"n":39,"t":"    /* after bounds checking we can collapse to 32-bit */","off":false},{"n":40,"t":"    local_n = n;","off":false},{"n":41,"t":"","off":false},{"n":42,"t":"    /*","off":false},{"n":43,"t":"     * As y^PERIOD = 1/2, we can combine","off":false},{"n":44,"t":"     *    y^n = 1/2^(n/PERIOD) * y^(n%PERIOD)","off":false},{"n":45,"t":"     * With a look-up table which covers y^n (n\u003cPERIOD)","off":false},{"n":46,"t":"     *","off":false},{"n":47,"t":"     * To achieve constant time decay_load.","off":false},{"n":48,"t":"     */","off":false},{"n":49,"t":"    if (unlikely(local_n >= LOAD_AVG_PERIOD)) {","off":false},{"n":50,"t":"        val >>= local_n / LOAD_AVG_PERIOD;","off":false,"k":"sh","refs":["h"],"state":null},{"n":51,"t":"        local_n %= LOAD_AVG_PERIOD;","off":false},{"n":52,"t":"    }","off":false},{"n":53,"t":"","off":false},{"n":54,"t":"    val = mul_u64_u32_shr(val, runnable_avg_yN_inv[local_n], 32);","off":false,"k":"t","refs":["t"],"state":null},{"n":55,"t":"    return val;","off":false},{"n":56,"t":"}","off":false}],"focus":{"z":36,"sh":50,"t":54},"note":null},{"type":"p","html":"因為 \u003cspan data-ref=\"h\">每 32 格剛好減半\u003c/span>，整數部分用右移；剩下不到 32 格\u003cspan data-ref=\"t\">查表\u003c/span>，表裡是 \u003ccode>y^i × 2^32\u003c/code>。超過 63 個半衰期直接歸零。整個函式沒有迴圈、沒有浮點。"},{"type":"fig","fig":{"type":"memory","id":"dec","title":"y^n = 右移 × 查表","regions":[{"id":"h","label":"n / 32","sub":"右移幾位","w":5,"cls":"info"},{"id":"t","label":"n % 32","sub":"查 32 格的表","w":5,"cls":"data"}]}},{"type":"p","html":"表在 \u003ccode>sched-pelt.h\u003c/code>，由 \u003ccode>Documentation/scheduler/sched-pelt.c\u003c/code> 產生。同一個檔還有 \u003ccode>LOAD_AVG_MAX 47742\u003c/code>：一直在跑的 task，累加值收斂到的上限。","cite":[{"file":"kernel/sched/sched-pelt.h","abs":"/Volumes/LinuxSrc/linux/kernel/sched/sched-pelt.h","has":"#define LOAD_AVG_MAX 47742","line":15,"approx":null}]},{"type":"conclude","html":"\u003cb>手法：選衰減率讓半衰期是 2 的冪，乘法就退化成移位加小表。\u003c/b>","proof":"驗收用 kernel 裡的表反覆算 \u003ccode>s = s*y + 1024\u003c/code>，收斂到 \u003ccode>47742\u003c/code>。"}]},{"title":"只在有事發生時補算","goal":"不需要每 1 ms 更新每個 task；睡很久的 task 醒來時一次補上。","problem":"系統裡可能有上萬個 task，大部分在睡。定時幫所有 task 衰減是純浪費。","lead":null,"blocks":[{"type":"p","html":"每份 \u003ccode>sched_avg\u003c/code> 記 \u003ccode>last_update_time\u003c/code>。入隊、出隊、tick 這些事件發生時，算出經過多久，一次補齊："},{"type":"code","file":"kernel/sched/pelt.c","abs":"/Volumes/LinuxSrc/linux/kernel/sched/pelt.c","title":"___update_load_sum()（節錄）","start":181,"end":231,"lines":[{"n":186,"t":"    delta = now - sa->last_update_time;","off":false,"k":"d","refs":[],"state":null},{"n":187,"t":"    /*","off":false},{"n":188,"t":"     * This should only happen when time goes backwards, which it","off":false},{"n":189,"t":"     * unfortunately does during sched clock init when we swap over to TSC.","off":false},{"n":190,"t":"     */","off":false},{"n":191,"t":"    if ((s64)delta \u003c 0) {","off":false},{"n":192,"t":"        sa->last_update_time = now;","off":false},{"n":193,"t":"        return 0;","off":false},{"n":194,"t":"    }","off":false},{"n":195,"t":"","off":false},{"n":196,"t":"    /*","off":false},{"n":197,"t":"     * Use 1024ns as the unit of measurement since it's a reasonable","off":false},{"n":198,"t":"     * approximation of 1us and fast to compute.","off":false},{"n":199,"t":"     */","off":false},{"n":200,"t":"    delta >>= 10;","off":false,"k":"sh","refs":[],"state":null},{"n":201,"t":"    if (!delta)","off":false},{"n":202,"t":"        return 0;","off":false},{"n":203,"t":"","off":false},{"n":204,"t":"    sa->last_update_time += delta \u003c\u003c 10;","off":false,"k":"up","refs":[],"state":null}],"focus":{"d":186,"sh":200,"up":204},"note":null},{"type":"p","html":"時間單位是 1024 ns，除法就是右移。更新 \u003ccode>last_update_time\u003c/code> 時只加用掉的整數單位，零頭留到下次，不會累積誤差。"},{"type":"code","file":"kernel/sched/pelt.c","abs":"/Volumes/LinuxSrc/linux/kernel/sched/pelt.c","title":"accumulate_sum()（節錄）","start":103,"end":150,"lines":[{"n":109,"t":"    delta += sa->period_contrib;","off":false},{"n":110,"t":"    periods = delta / 1024; /* A period is 1024us (~1ms) */","off":false,"k":"p","refs":[],"state":null},{"n":111,"t":"","off":false},{"n":112,"t":"    /*","off":false},{"n":113,"t":"     * Step 1: decay old *_sum if we crossed period boundaries.","off":false},{"n":114,"t":"     */","off":false},{"n":115,"t":"    if (periods) {","off":false},{"n":116,"t":"        sa->load_sum = decay_load(sa->load_sum, periods);","off":false,"k":"d1","refs":["s1"],"state":null},{"n":117,"t":"        sa->runnable_sum =","off":false},{"n":118,"t":"            decay_load(sa->runnable_sum, periods);","off":false},{"n":119,"t":"        sa->util_sum = decay_load((u64)(sa->util_sum), periods);","off":false},{"n":120,"t":"","off":false},{"n":121,"t":"        /*","off":false},{"n":122,"t":"         * Step 2","off":false},{"n":123,"t":"         */","off":false},{"n":124,"t":"        delta %= 1024;","off":false},{"n":125,"t":"        if (load) {","off":false},{"n":126,"t":"            /*","off":false},{"n":127,"t":"             * This relies on the:","off":false},{"n":128,"t":"             *","off":false},{"n":129,"t":"             * if (!load)","off":false},{"n":130,"t":"             *    runnable = running = 0;","off":false},{"n":131,"t":"             *","off":false},{"n":132,"t":"             * clause from ___update_load_sum(); this results in","off":false},{"n":133,"t":"             * the below usage of @contrib to disappear entirely,","off":false},{"n":134,"t":"             * so no point in calculating it.","off":false},{"n":135,"t":"             */","off":false},{"n":136,"t":"            contrib = __accumulate_pelt_segments(periods,","off":false,"k":"seg","refs":["s2"],"state":null},{"n":137,"t":"                    1024 - sa->period_contrib, delta);","off":false},{"n":138,"t":"        }","off":false},{"n":139,"t":"    }","off":false},{"n":140,"t":"    sa->period_contrib = delta;","off":false,"k":"pc","refs":[],"state":null},{"n":141,"t":"","off":false},{"n":142,"t":"    if (load)","off":false},{"n":143,"t":"        sa->load_sum += (u64)load * contrib;","off":false},{"n":144,"t":"    if (runnable)","off":false},{"n":145,"t":"        sa->runnable_sum += (u64)runnable * contrib \u003c\u003c SCHED_CAPACITY_SHIFT;","off":false},{"n":146,"t":"    if (running)","off":false,"k":"u","refs":[],"state":null},{"n":147,"t":"        sa->util_sum += contrib \u003c\u003c SCHED_CAPACITY_SHIFT;","off":false}],"focus":{"p":110,"d1":116,"seg":136,"pc":140,"u":146},"note":null},{"type":"p","html":"\u003cspan data-ref=\"s1\">第一步衰減舊總和\u003c/span>，\u003cspan data-ref=\"s2\">第二步把這段時間的新貢獻加上\u003c/span>。新貢獻分三段：上次那格沒填滿的部分、中間的完整格、目前這格的零頭。\u003ccode>period_contrib\u003c/code> 記住目前這格填到哪。"},{"type":"fig","fig":{"type":"memory","id":"seg","title":"一段時間分成三截","regions":[{"id":"s1","label":"舊總和","sub":"整個乘 y^p","w":6,"cls":"dim"},{"id":"s2","label":"d1 | 完整格 | d3","sub":"新貢獻","w":7,"cls":"hot"}]}},{"type":"p","html":"\u003ccode>load\u003c/code>、\u003ccode>runnable\u003c/code>、\u003ccode>running\u003c/code> 三個參數決定哪個總和要加。睡著時三個都是 0，只衰減。"},{"type":"conclude","html":"\u003cb>手法：惰性更新：存時間戳，用到時一次算到現在。\u003c/b>","proof":"未確認：用 ftrace 的 \u003ccode>pelt_se_tp\u003c/code> tracepoint 看更新時機，需要自己寫 probe module。"}]},{"title":"換算成可以直接比較的比例","goal":"\u003ccode>util_avg\u003c/code> 落在 0 到 1024，一直在跑就貼近 1024，不隨目前這格填多少而抖動。","problem":"\u003ccode>_sum\u003c/code> 的上限不是常數：目前這格才剛開始時，一直在跑的 task 的總和也比較小。用固定的除數，數字會在格子邊界上下跳。","lead":null,"blocks":[{"type":"code","file":"kernel/sched/pelt.c","abs":"/Volumes/LinuxSrc/linux/kernel/sched/pelt.c","title":"___update_load_avg(struct sched_avg *sa, unsigned long load)","start":258,"end":268,"lines":[{"n":258,"t":"___update_load_avg(struct sched_avg *sa, unsigned long load)","off":false},{"n":259,"t":"{","off":false},{"n":260,"t":"    u32 divider = get_pelt_divider(sa);","off":false,"k":"dv","refs":[],"state":null},{"n":261,"t":"","off":false},{"n":262,"t":"    /*","off":false},{"n":263,"t":"     * Step 2: update *_avg.","off":false},{"n":264,"t":"     */","off":false},{"n":265,"t":"    sa->load_avg = div_u64(load * sa->load_sum, divider);","off":false,"k":"l","refs":[],"state":null},{"n":266,"t":"    sa->runnable_avg = div_u64(sa->runnable_sum, divider);","off":false},{"n":267,"t":"    WRITE_ONCE(sa->util_avg, sa->util_sum / divider);","off":false,"k":"u","refs":[],"state":null},{"n":268,"t":"}","off":false}],"focus":{"dv":260,"l":265,"u":267},"note":null},{"type":"p","html":"除數是 \u003ccode>PELT_MIN_DIVIDER + period_contrib\u003c/code>，也就是 \u003ccode>LOAD_AVG_MAX - 1024 + 目前這格已經過的量\u003c/code>：跟著當下的最大可能值走。","cite":[{"file":"kernel/sched/pelt.h","abs":"/Volumes/LinuxSrc/linux/kernel/sched/pelt.h","has":"return PELT_MIN_DIVIDER + avg->period_contrib;","line":49,"approx":null}]},{"type":"p","html":"\u003ccode>load\u003c/code> 參數：task 傳 weight，\u003ccode>cfs_rq\u003c/code> 傳 1（weight 已經在累加時乘進去了）。"},{"type":"p","html":"還有一個容易忽略的前提：時間是 \u003ccode>rq_clock_pelt\u003c/code>，不是牆上時間。在比較弱或降頻的 CPU 上，同樣 1 ms 做的事比較少，kernel 把經過時間按 capacity 和頻率縮小後才累加。這樣 util 代表「工作量」，搬到另一種 CPU 上仍然可比。","cite":[{"file":"kernel/sched/pelt.h","abs":"/Volumes/LinuxSrc/linux/kernel/sched/pelt.h","has":"delta = cap_scale(delta, arch_scale_cpu_capacity(cpu_of(rq)));","line":123,"approx":null}]},{"type":"aside","kind":"deep","html":"\u003cp>半衰期 32 ms 代表：一個原本是 0 的訊號開始一直跑，約 32 ms 到一半；睡 32 ms 掉一半。新 fork 的 fair task 不從 0 起：\u003ccode>post_init_entity_util_avg()\u003c/code> 依 \u003ccode>cfs_rq\u003c/code> 現況推估初值，上限是這顆 CPU 剩餘 capacity 的一半。想讓排程器更快反應的需求（手機、遊戲）靠 \u003ccode>util_est\u003c/code> 和 uclamp 補，而不是改 \u003ccode>y\u003c/code>。\u003c/p>","limit":null,"title":"進階（可跳過）：反應速度"},{"type":"conclude","html":"\u003cb>手法：定義訊號時先固定它的單位和上限\u003c/b>（0–1024、與頻率無關），使用者才能寫門檻。","proof":"lab 的 \u003ccode>duty\u003c/code> 程式：忙 25% 在幾次開機量到 \u003ccode>util_avg\u003c/code> 約 280–335，50% 約 420–540，100% 是 1023–1024。前兩項在 TCG 上每次開機不同。"}]},{"title":"搬家時把自己的份量帶走","goal":"task 換 CPU 後，舊 cfs_rq 扣掉它，新 cfs_rq 立刻加上它。","problem":"\u003ccode>cfs_rq\u003c/code> 的平均是上面所有實體的總和，包含睡著的。task 搬走後不處理，舊 CPU 要等衰減很久才顯得空，新 CPU 則顯得比實際閒，下一個 task 又被放過去。喚醒端此時沒拿舊 rq 的鎖，不能直接改舊 \u003ccode>cfs_rq\u003c/code>。","lead":null,"blocks":[{"type":"p","html":"搬移分兩種。持著舊 rq 鎖搬（load balance）時，先把 \u003ccode>on_rq\u003c/code> 設成 \u003ccode>TASK_ON_RQ_MIGRATING\u003c/code> 再出隊，\u003ccode>dequeue_entity()\u003c/code> 當場用 \u003ccode>DO_DETACH\u003c/code> 把份量扣掉，不經過待扣區。喚醒端沒有舊 rq 的鎖，才需要下面這條延後扣除的路。","cite":[{"file":"kernel/sched/fair.c","abs":"/Volumes/LinuxSrc/linux/kernel/sched/fair.c","has":"action |= DO_DETACH;","line":6602,"approx":null}]},{"type":"p","html":"上一回的 \u003ccode>set_task_cpu()\u003c/code> 會呼叫類別的回呼："},{"type":"code","file":"kernel/sched/fair.c","abs":"/Volumes/LinuxSrc/linux/kernel/sched/fair.c","title":"static void migrate_task_rq_fair(struct task_struct *p, int new_cpu)","start":9989,"end":10013,"lines":[{"n":9989,"t":"static void migrate_task_rq_fair(struct task_struct *p, int new_cpu)","off":false},{"n":9990,"t":"{","off":false},{"n":9991,"t":"    struct sched_entity *se = &p->se;","off":false},{"n":9992,"t":"","off":false},{"n":9993,"t":"    if (!task_on_rq_migrating(p)) {","off":false,"k":"c","refs":[],"state":null},{"n":9994,"t":"        remove_entity_load_avg(se);","off":false,"k":"rm","refs":["m1"],"state":null},{"n":9995,"t":"","off":false},{"n":9996,"t":"        /*","off":false},{"n":9997,"t":"         * Here, the task's PELT values have been updated according to","off":false},{"n":9998,"t":"         * the current rq's clock. But if that clock hasn't been","off":false},{"n":9999,"t":"         * updated in a while, a substantial idle time will be missed,","off":false},{"n":10000,"t":"         * leading to an inflation after wake-up on the new rq.","off":false},{"n":10001,"t":"         *","off":false},{"n":10002,"t":"         * Estimate the missing time from the cfs_rq last_update_time","off":false},{"n":10003,"t":"         * and update sched_avg to improve the PELT continuity after","off":false},{"n":10004,"t":"         * migration.","off":false},{"n":10005,"t":"         */","off":false},{"n":10006,"t":"        migrate_se_pelt_lag(se);","off":false},{"n":10007,"t":"    }","off":false},{"n":10008,"t":"","off":false},{"n":10009,"t":"    /* Tell new CPU we are migrated */","off":false},{"n":10010,"t":"    se->avg.last_update_time = 0;","off":false,"k":"z","refs":["m3"],"state":null},{"n":10011,"t":"","off":false},{"n":10012,"t":"    update_scan_period(p, new_cpu);","off":false},{"n":10013,"t":"}","off":false}],"focus":{"c":9993,"rm":9994,"z":10010},"note":null},{"type":"code","file":"kernel/sched/fair.c","abs":"/Volumes/LinuxSrc/linux/kernel/sched/fair.c","title":"static void remove_entity_load_avg(struct sched_entity *se)","start":6073,"end":6092,"lines":[{"n":6073,"t":"static void remove_entity_load_avg(struct sched_entity *se)","off":false},{"n":6074,"t":"{","off":false},{"n":6075,"t":"    struct cfs_rq *cfs_rq = cfs_rq_of(se);","off":false},{"n":6076,"t":"    unsigned long flags;","off":false},{"n":6077,"t":"","off":false},{"n":6078,"t":"    /*","off":false},{"n":6079,"t":"     * tasks cannot exit without having gone through wake_up_new_task() ->","off":false},{"n":6080,"t":"     * enqueue_task_fair() which will have added things to the cfs_rq,","off":false},{"n":6081,"t":"     * so we can remove unconditionally.","off":false},{"n":6082,"t":"     */","off":false},{"n":6083,"t":"","off":false},{"n":6084,"t":"    sync_entity_load_avg(se);","off":false},{"n":6085,"t":"","off":false},{"n":6086,"t":"    raw_spin_lock_irqsave(&cfs_rq->removed.lock, flags);","off":false,"k":"l","refs":[],"state":null},{"n":6087,"t":"    ++cfs_rq->removed.nr;","off":false},{"n":6088,"t":"    cfs_rq->removed.util_avg    += se->avg.util_avg;","off":false,"k":"u","refs":[],"state":null},{"n":6089,"t":"    cfs_rq->removed.load_avg    += se->avg.load_avg;","off":false},{"n":6090,"t":"    cfs_rq->removed.runnable_avg    += se->avg.runnable_avg;","off":false},{"n":6091,"t":"    raw_spin_unlock_irqrestore(&cfs_rq->removed.lock, flags);","off":false},{"n":6092,"t":"}","off":false}],"focus":{"l":6086,"u":6088},"note":null},{"type":"p","html":"不拿舊 rq 鎖，只把數字記到 \u003cspan data-ref=\"m1\">\u003ccode>removed\u003c/code> 這個待扣區\u003c/span>（自己有一把小鎖）。舊 CPU 下次 \u003ccode>update_cfs_rq_load_avg()\u003c/code> 時\u003cspan data-ref=\"m2\">一次扣掉\u003c/span>。\u003cspan data-ref=\"m3\">\u003ccode>last_update_time = 0\u003c/code>\u003c/span> 是給新 CPU 的記號：入隊時看到 0，就用 \u003ccode>attach_entity_load_avg()\u003c/code> 把這個 task 的平均加進新的 \u003ccode>cfs_rq\u003c/code>。","cite":[{"file":"kernel/sched/fair.c","abs":"/Volumes/LinuxSrc/linux/kernel/sched/fair.c","has":"attach_entity_load_avg(cfs_rq, se);","line":6035,"approx":6035}]},{"type":"fig","fig":{"type":"flow","id":"mv","title":"份量的搬移","nodes":[{"id":"m1","label":"舊 removed","sub":"先記帳","kind":"mem","col":0,"row":0},{"id":"m2","label":"舊 cfs_rq 扣除","sub":"下次更新時","kind":"code","col":0,"row":1},{"id":"m3","label":"se 標記","sub":"last_update_time=0","kind":"note","col":1,"row":0},{"id":"m4","label":"新 cfs_rq 加上","sub":"入隊時 attach","kind":"ok","col":1,"row":1}],"edges":[{"from":"m1","to":"m2","kind":"data"},{"from":"m3","to":"m4","kind":"data"}]}},{"type":"p","html":"另外，只靠 \u003ccode>util_avg\u003c/code> 會低估睡很久才醒一次的大工作。出隊時 \u003ccode>util_est_update()\u003c/code> 另存一份估計：新值較高就直接採用，較低才用 1/4 的權重慢慢降。","cite":[{"file":"kernel/sched/fair.c","abs":"/Volumes/LinuxSrc/linux/kernel/sched/fair.c","has":"Reset EWMA on utilization increases, the moving average is used only","line":5952,"approx":null}]},{"type":"code","file":"kernel/sched/fair.c","abs":"/Volumes/LinuxSrc/linux/kernel/sched/fair.c","title":"util_est_update()（節錄）","start":5931,"end":5999,"lines":[{"n":5955,"t":"    if (ewma \u003c= dequeued) {","off":false,"k":"up","refs":[],"state":null},{"n":5956,"t":"        ewma = dequeued;","off":false},{"n":5957,"t":"        goto done;","off":false},{"n":5958,"t":"    }","off":false},{"n":5959,"t":"","off":false},{"n":5960,"t":"    /*","off":false},{"n":5961,"t":"     * Skip update of task's estimated utilization when its members are","off":false},{"n":5962,"t":"     * already ~1% close to its last activation value.","off":false},{"n":5963,"t":"     */","off":false},{"n":5964,"t":"    last_ewma_diff = ewma - dequeued;","off":false},{"n":5965,"t":"    if (last_ewma_diff \u003c UTIL_EST_MARGIN)","off":false},{"n":5966,"t":"        goto done;","off":false},{"n":5967,"t":"","off":false},{"n":5968,"t":"    /*","off":false},{"n":5969,"t":"     * To avoid underestimate of task utilization, skip updates of EWMA if","off":false},{"n":5970,"t":"     * we cannot grant that thread got all CPU time it wanted.","off":false},{"n":5971,"t":"     */","off":false},{"n":5972,"t":"    if ((dequeued + UTIL_EST_MARGIN) \u003c READ_ONCE(se->avg.runnable_avg))","off":false,"k":"skip","refs":[],"state":null},{"n":5973,"t":"        goto done;","off":false},{"n":5974,"t":"","off":false},{"n":5975,"t":"    /*","off":false},{"n":5976,"t":"     * Update Task's estimated utilization","off":false},{"n":5977,"t":"     *","off":false},{"n":5978,"t":"     * When *p completes an activation we can consolidate another sample","off":false},{"n":5979,"t":"     * of the task size. This is done by using this value to update the","off":false},{"n":5980,"t":"     * Exponential Weighted Moving Average (EWMA):","off":false},{"n":5981,"t":"     *","off":false},{"n":5982,"t":"     *  ewma(t) = w *  task_util(p) + (1-w) * ewma(t-1)","off":false},{"n":5983,"t":"     *          = w *  task_util(p) +         ewma(t-1)  - w * ewma(t-1)","off":false},{"n":5984,"t":"     *          = w * (task_util(p) -         ewma(t-1)) +     ewma(t-1)","off":false},{"n":5985,"t":"     *          = w * (      -last_ewma_diff           ) +     ewma(t-1)","off":false},{"n":5986,"t":"     *          = w * (-last_ewma_diff +  ewma(t-1) / w)","off":false},{"n":5987,"t":"     *","off":false},{"n":5988,"t":"     * Where 'w' is the weight of new samples, which is configured to be","off":false},{"n":5989,"t":"     * 0.25, thus making w=1/4 ( >>= UTIL_EST_WEIGHT_SHIFT)","off":false},{"n":5990,"t":"     */","off":false},{"n":5991,"t":"    ewma \u003c\u003c= UTIL_EST_WEIGHT_SHIFT;","off":false},{"n":5992,"t":"    ewma  -= last_ewma_diff;","off":false,"k":"w","refs":[],"state":null},{"n":5993,"t":"    ewma >>= UTIL_EST_WEIGHT_SHIFT;","off":false}],"focus":{"up":5955,"skip":5972,"w":5992},"note":null},{"type":"p","html":"中間有一個細節值得學：如果 \u003ccode>runnable_avg\u003c/code> 明顯高於 \u003ccode>util_avg\u003c/code>，代表這個 task 一直在排隊、沒拿到想要的 CPU 時間，這次的 util 偏低，不拿來更新估計。整段只用移位做 1/4 權重的指數平均。"},{"type":"aside","kind":"warn","html":"\u003cp>改排程程式時的不變量：每個 attach 都要有對應的 detach 或 removed。漏掉一邊，\u003ccode>cfs_rq\u003c/code> 的 \u003ccode>load_avg\u003c/code> 會永久偏高或扣成負數（程式用 \u003ccode>lsub_positive\u003c/code> 之類的手法夾在 0，錯誤因此不會當掉，只會讓放置變差）。症狀是某顆 CPU 長期被避開。\u003c/p>","limit":null,"title":"常見錯法"},{"type":"conclude","html":"\u003cb>手法：不能拿對方的鎖時，把差值記在對方的待處理欄位，讓擁有者自己套用。\u003c/b>","proof":"未確認：搬移前後的 \u003ccode>cfs_rq\u003c/code> 值沒有量。可用 GDB 在 \u003ccode>migrate_task_rq_fair\u003c/code> 與下一次 \u003ccode>update_cfs_rq_load_avg\u003c/code> 讀 \u003ccode>removed\u003c/code>。"}]}],"minutes":13,"prev":{"n":4,"title":"把 task 交給另一顆 CPU","href":"04-remote-enqueue.html","ready":true},"nextCh":{"n":6,"title":"照硬體拓撲分層搬移","href":"06-load-balance.html","ready":true},"toc":[{"n":1,"title":"每顆 CPU 一條隊伍","href":"01-per-cpu-rq.html"},{"n":2,"title":"喚醒一個可能還沒睡著的 task","href":"02-wakeup-protocol.html"},{"n":3,"title":"挑一顆 CPU","href":"03-select-cpu.html"},{"n":4,"title":"把 task 交給另一顆 CPU","href":"04-remote-enqueue.html"},{"n":5,"title":"用歷史估計負載","href":"05-pelt.html"},{"n":6,"title":"照硬體拓撲分層搬移","href":"06-load-balance.html"}],"meta":{"branch":"HEAD","commit":"87b69755cfd3","sha":"87b69755cfd30f028f8f8822a7f1ea88036f7d88","dirty":[],"generated":"2026-12-25 09:47","config":{"path":"/Users/robert/Desktop/linux-tutor/builds/b1/.config","hash":"fb5e04752e0cf64f"},"files":["include/linux/sched.h","kernel/sched/pelt.c","kernel/sched/fair.c"],"variant":"Linux 7.4（87b69755cfd3），arm64，build B1：CONFIG_SCHED_CACHE、CONFIG_SCHED_SMT、CONFIG_SCHED_CLUSTER、CONFIG_SCHED_MC、CONFIG_NUMA 有開；CONFIG_SCHED_PROXY_EXEC、CONFIG_SCHED_CORE、CONFIG_SCHEDSTATS、CONFIG_UCLAMP_TASK 沒開","root":"/Volumes/LinuxSrc/linux"}};
+const D = {"v":1,"kind":"chapter","nav":{"prev":{"title":"Ch6 排程器","href":"../06-scheduler/index.html"},"next":{"title":"Ch8 中斷與延遲執行","href":"../08-interrupts/index.html"},"viz":[{"title":"喚醒：誰碰誰的資料","href":"../../codeviz/07-multicore/intro.html"},{"title":"一次跨 CPU 喚醒，從 try_to_wake_up 到換人","href":"../../codeviz/07-multicore/overview.html"}]},"lab":null,"series":{"title":"Ch7 多核排程","subtitle":"一個 task 該放到哪顆 CPU，放好以後又怎麼搬","count":6},"n":5,"title":"用歷史估計負載","predict":{"q":"兩顆 CPU 各有一個可執行的 task：一個一直算，一個每 10 ms 只醒來 0.1 ms。只看隊伍長度，它們一樣忙。該改看什麼？","a":"看每個 task 過去有多少比例的時間在跑，而且越近的紀錄權重越大。Linux 用幾何衰減累加，叫 PELT。"},"goal":"給每個 task 和每條隊伍一個反映近期行為的負載數字，搬移時可以帶著走。","done":"你能手算 util_avg 的意義、半衰期，以及搬 CPU 時哪些欄位要歸零。","question":null,"recall":"上回說到：挑 CPU 和比較兩顆時用的是 \u003ccode>cpu_load()\u003c/code>，它回傳 \u003ccode>cfs_rq\u003c/code> 上的 \u003ccode>load_avg\u003c/code>。這一回看這個數字怎麼算。","next":"有了可以比較的負載，最後一塊是：誰在什麼時候發現不平衡，從哪裡拉 task。下回看 sched domain 和 load balance。","verify":"\u003cp>兩個量測。先用 GDB（\u003ccode>verify/run.sh ch07-pelt-b1\u003c/code>）讀 kernel 裡的表：\u003c/p>\u003cpre>ch07 runnable_avg_yN_inv[1]=0xfa83b2da [31]=0x82cd8698\nch07 fixed point of s = s*y + 1024: 47742\nch07 sizeof(struct sched_avg)=64\nch07 cpu0 cfs.avg: period_contrib&lt;1024: 1, util_avg&lt;=1024: 1\u003c/pre>\u003cp>再用 lab 的 \u003ccode>duty\u003c/code>（某一次開機）：\u003c/p>\u003cpre>duty=25%  load_avg=336  runnable_avg=336  util_avg=334\nduty=50%  load_avg=561  runnable_avg=561  util_avg=540\nduty=100%  load_avg=1023  runnable_avg=1024  util_avg=1023\u003c/pre>\u003cp>對照總目標：數字大致跟忙碌比例成正比；nice 0 且不用排隊時，三個平均幾乎相同。中間值的誤差來自 TCG 的時間抖動和取樣瞬間落在忙或閒的哪一段。\u003c/p>","verifyFig":null,"sections":[{"title":"用歷史比例代替隊伍長度","goal":"每個排程實體和每條 cfs_rq 都帶著一組反映近期行為的數字。","problem":"課本的 load balance 比 ready queue 長度。一個一直算的 task 和一個偶爾醒來一下的 task，在隊伍裡都算 1。更糟的是：某個瞬間隊伍是空的，不代表那顆 CPU 閒，可能只是它的 task 剛好在等 I/O。","lead":null,"blocks":[{"type":"p","html":"數字放在 \u003ccode>struct sched_avg\u003c/code>，\u003ccode>sched_entity\u003c/code> 和 \u003ccode>cfs_rq\u003c/code> 各嵌一份："},{"type":"code","file":"include/linux/sched.h","abs":"/Volumes/LinuxSrc/linux/include/linux/sched.h","title":"struct sched_avg","start":510,"end":520,"lines":[{"n":510,"t":"struct sched_avg {","off":false},{"n":511,"t":"    u64                last_update_time;","off":false,"k":"t","refs":[],"state":null},{"n":512,"t":"    u64                load_sum;","off":false,"k":"ls","refs":["r-load"],"state":null},{"n":513,"t":"    u64                runnable_sum;","off":false,"k":"rs","refs":["r-run"],"state":null},{"n":514,"t":"    u32                util_sum;","off":false,"k":"us","refs":["r-util"],"state":null},{"n":515,"t":"    u32                period_contrib;","off":false},{"n":516,"t":"    unsigned long            load_avg;","off":false},{"n":517,"t":"    unsigned long            runnable_avg;","off":false},{"n":518,"t":"    unsigned long            util_avg;","off":false},{"n":519,"t":"    unsigned int            util_est;","off":false,"k":"est","refs":[],"state":null},{"n":520,"t":"} ____cacheline_aligned;","off":false}],"focus":{"t":511,"ls":512,"rs":513,"us":514,"est":519},"note":null},{"type":"fig","fig":{"type":"table","id":"three","cols":["平均","量的是","誰用"],"rows":[{"id":"r-load","cells":["\u003ccode>load_avg\u003c/code>","可執行時間比例 × weight（nice）","load balance 比較負載"]},{"id":"r-run","cells":["\u003ccode>runnable_avg\u003c/code>","可執行（含排隊）的比例。task 上限 1024；\u003ccode>cfs_rq\u003c/code> 按可執行 task 數累加，可到約 N×1024","看出有沒有 task 在排隊"]},{"id":"r-util","cells":["\u003ccode>util_avg\u003c/code>","真的在跑的比例，上限 1024","需要多少 CPU capacity、調頻"]}]}},{"type":"p","html":"\u003ccode>_sum\u003c/code> 是累加值，\u003ccode>_avg\u003c/code> 是換算後的結果。1024 代表一顆最強的 CPU 全速的量（\u003ccode>SCHED_CAPACITY_SCALE\u003c/code>）。","cite":[{"file":"include/linux/sched.h","abs":"/Volumes/LinuxSrc/linux/include/linux/sched.h","has":"util_avg = running% * SCHED_CAPACITY_SCALE","line":479,"approx":null}]},{"type":"p","html":"\u003ccode>runnable_avg\u003c/code> 在 \u003ccode>cfs_rq\u003c/code> 上可以超過 1024，因為累加時傳的是 \u003ccode>h_nr_runnable\u003c/code>。load balance 的 \u003ccode>group_is_overloaded()\u003c/code> 就靠 \u003ccode>group_runnable\u003c/code> 超過 capacity 的門檻發現「很多 task 在排隊」，單看上限 1024 的 util 看不出來。","cite":[{"file":"kernel/sched/pelt.c","abs":"/Volumes/LinuxSrc/linux/kernel/sched/pelt.c","has":"cfs_rq->h_nr_runnable,","line":325,"approx":null}]},{"type":"conclude","html":"\u003cb>手法：把「多忙」和「多重要」分開量\u003c/b>：util 不看 nice，load 看。","proof":"GDB 讀到 \u003ccode>sizeof(struct sched_avg)=64\u003c/code>，剛好一條 cache line。"}]},{"title":"讓舊紀錄自己變淡","goal":"越久以前的行為影響越小，而且不用保存歷史。","problem":"要反映「近期」，最直覺是存最近 N 毫秒的紀錄做滑動平均。每個 task 存一個陣列太貴，每次更新也要掃一遍。","lead":null,"blocks":[{"type":"p","html":"PELT（Per Entity Load Tracking）把時間切成 1024 µs 的 period。往前第 n 個 period 的貢獻乘上 \u003ccode>y^n\u003c/code>，\u003ccode>y\u003c/code> 選成 \u003ccode>y^32 = 0.5\u003c/code>。幾何級數的好處：\u003cb>舊的總和整個乘一次 \u003ccode>y^n\u003c/code> 就等於所有舊紀錄都老了 n 格\u003c/b>，只要存一個數字。","cite":[{"file":"kernel/sched/pelt.c","abs":"/Volumes/LinuxSrc/linux/kernel/sched/pelt.c","has":"y^32 = 0.5","line":169,"approx":null}]},{"type":"p","html":"下圖是一個 task 先連續跑 128 ms、再睡 64 ms 的 \u003ccode>util_avg\u003c/code>。看每過 32 ms 長條變多少："},{"type":"fig","fig":{"type":"timeline","id":"half","title":"一直跑，每 32 ms 補上剩下的一半；睡著，每 32 ms 掉一半","alt":"橫條圖：從 0 開始一直跑，util_avg 每過 32 ms 依序是 512、768、896、960，越來越接近上限 1024；接著睡著，每 32 ms 減半成 480、240","width":390,"height":262,"legend":"長條是 util_avg，由上往下是時間順序。綠色是這 32 ms 增加的，虛線框是這 32 ms 掉掉的。數字是由 y³² = 0.5 算出的理想值，不是量測；1 ms 在這裡指一個 1024 µs 的 period。","items":{"max":{"shape":"vline","x":272,"y":142,"h":212},"lm":{"shape":"text","x":272,"y":20,"label":"上限 1024","size":14},"na":{"shape":"text","x":10,"y":56,"label":"跑 32 ms","anchor":"start","size":14},"a":{"shape":"bar","x":92,"y":56,"w":90,"tone":"ok"},"va":{"shape":"text","x":282,"y":56,"label":"512 (+512)","anchor":"start","size":14},"nb":{"shape":"text","x":10,"y":90,"label":"跑 64 ms","anchor":"start","size":14},"b0":{"shape":"bar","x":92,"y":90,"w":90,"tone":"accent"},"b":{"shape":"bar","x":182,"y":90,"w":45,"tone":"ok"},"vb":{"shape":"text","x":282,"y":90,"label":"768 (+256)","anchor":"start","size":14},"nc":{"shape":"text","x":10,"y":124,"label":"跑 96 ms","anchor":"start","size":14},"c0":{"shape":"bar","x":92,"y":124,"w":135,"tone":"accent"},"c":{"shape":"bar","x":227,"y":124,"w":23,"tone":"ok"},"vc":{"shape":"text","x":282,"y":124,"label":"896 (+128)","anchor":"start","size":14},"nd":{"shape":"text","x":10,"y":158,"label":"跑 128 ms","anchor":"start","size":14},"d0":{"shape":"bar","x":92,"y":158,"w":158,"tone":"accent"},"d":{"shape":"bar","x":250,"y":158,"w":11,"tone":"ok"},"vd":{"shape":"text","x":282,"y":158,"label":"960 (+64)","anchor":"start","size":14},"ne":{"shape":"text","x":10,"y":202,"label":"再睡 32 ms","anchor":"start","size":14},"e0":{"shape":"bar","x":92,"y":202,"w":84,"tone":"accent"},"e":{"shape":"bar","x":176,"y":202,"w":85,"tone":"mute"},"ve":{"shape":"text","x":282,"y":202,"label":"480 (−480)","anchor":"start","size":14},"nf":{"shape":"text","x":10,"y":236,"label":"再睡 64 ms","anchor":"start","size":14},"f0":{"shape":"bar","x":92,"y":236,"w":42,"tone":"accent"},"f":{"shape":"bar","x":134,"y":236,"w":42,"tone":"mute"},"vf":{"shape":"text","x":282,"y":236,"label":"240 (−240)","anchor":"start","size":14}},"edges":{}}},{"type":"p","html":"不用保存這段歷史：每一列都只由上一列的一個數字，加上這 32 ms 有沒有在跑算出來。乘上 \u003ccode>y^n\u003c/code> 這一步由 \u003ccode>decay_load()\u003c/code> 做："},{"type":"code","file":"kernel/sched/pelt.c","abs":"/Volumes/LinuxSrc/linux/kernel/sched/pelt.c","title":"static u64 decay_load(u64 val, u64 n)","start":32,"end":56,"lines":[{"n":32,"t":"static u64 decay_load(u64 val, u64 n)","off":false},{"n":33,"t":"{","off":false},{"n":34,"t":"    unsigned int local_n;","off":false},{"n":35,"t":"","off":false},{"n":36,"t":"    if (unlikely(n > LOAD_AVG_PERIOD * 63))","off":false,"k":"z","refs":[],"state":null},{"n":37,"t":"        return 0;","off":false},{"n":38,"t":"","off":false},{"n":39,"t":"    /* after bounds checking we can collapse to 32-bit */","off":false},{"n":40,"t":"    local_n = n;","off":false},{"n":41,"t":"","off":false},{"n":42,"t":"    /*","off":false},{"n":43,"t":"     * As y^PERIOD = 1/2, we can combine","off":false},{"n":44,"t":"     *    y^n = 1/2^(n/PERIOD) * y^(n%PERIOD)","off":false},{"n":45,"t":"     * With a look-up table which covers y^n (n\u003cPERIOD)","off":false},{"n":46,"t":"     *","off":false},{"n":47,"t":"     * To achieve constant time decay_load.","off":false},{"n":48,"t":"     */","off":false},{"n":49,"t":"    if (unlikely(local_n >= LOAD_AVG_PERIOD)) {","off":false},{"n":50,"t":"        val >>= local_n / LOAD_AVG_PERIOD;","off":false,"k":"sh","refs":["h"],"state":null},{"n":51,"t":"        local_n %= LOAD_AVG_PERIOD;","off":false},{"n":52,"t":"    }","off":false},{"n":53,"t":"","off":false},{"n":54,"t":"    val = mul_u64_u32_shr(val, runnable_avg_yN_inv[local_n], 32);","off":false,"k":"t","refs":["t"],"state":null},{"n":55,"t":"    return val;","off":false},{"n":56,"t":"}","off":false}],"focus":{"z":36,"sh":50,"t":54},"note":null},{"type":"p","html":"因為 \u003cspan data-ref=\"h\">每 32 格剛好減半\u003c/span>，整數部分用右移；剩下不到 32 格\u003cspan data-ref=\"t\">查表\u003c/span>，表裡是 \u003ccode>y^i × 2^32\u003c/code>。超過 63 個半衰期直接歸零。整個函式沒有迴圈、沒有浮點。"},{"type":"fig","fig":{"type":"memory","id":"dec","title":"y^n = 右移 × 查表","regions":[{"id":"h","label":"n / 32","sub":"右移幾位","w":5,"cls":"info"},{"id":"t","label":"n % 32","sub":"查 32 格的表","w":5,"cls":"data"}]}},{"type":"p","html":"表在 \u003ccode>sched-pelt.h\u003c/code>，由 \u003ccode>Documentation/scheduler/sched-pelt.c\u003c/code> 產生。同一個檔還有 \u003ccode>LOAD_AVG_MAX 47742\u003c/code>：一直在跑的 task，累加值收斂到的上限。","cite":[{"file":"kernel/sched/sched-pelt.h","abs":"/Volumes/LinuxSrc/linux/kernel/sched/sched-pelt.h","has":"#define LOAD_AVG_MAX 47742","line":15,"approx":null}]},{"type":"conclude","html":"\u003cb>手法：選衰減率讓半衰期是 2 的冪，乘法就退化成移位加小表。\u003c/b>","proof":"驗收用 kernel 裡的表反覆算 \u003ccode>s = s*y + 1024\u003c/code>，收斂到 \u003ccode>47742\u003c/code>。"}]},{"title":"只在有事發生時補算","goal":"不需要每 1 ms 更新每個 task；睡很久的 task 醒來時一次補上。","problem":"系統裡可能有上萬個 task，大部分在睡。定時幫所有 task 衰減是純浪費。","lead":null,"blocks":[{"type":"p","html":"每份 \u003ccode>sched_avg\u003c/code> 記 \u003ccode>last_update_time\u003c/code>。入隊、出隊、tick 這些事件發生時，算出經過多久，一次補齊："},{"type":"code","file":"kernel/sched/pelt.c","abs":"/Volumes/LinuxSrc/linux/kernel/sched/pelt.c","title":"___update_load_sum()（節錄）","start":181,"end":231,"lines":[{"n":186,"t":"    delta = now - sa->last_update_time;","off":false,"k":"d","refs":[],"state":null},{"n":187,"t":"    /*","off":false},{"n":188,"t":"     * This should only happen when time goes backwards, which it","off":false},{"n":189,"t":"     * unfortunately does during sched clock init when we swap over to TSC.","off":false},{"n":190,"t":"     */","off":false},{"n":191,"t":"    if ((s64)delta \u003c 0) {","off":false},{"n":192,"t":"        sa->last_update_time = now;","off":false},{"n":193,"t":"        return 0;","off":false},{"n":194,"t":"    }","off":false},{"n":195,"t":"","off":false},{"n":196,"t":"    /*","off":false},{"n":197,"t":"     * Use 1024ns as the unit of measurement since it's a reasonable","off":false},{"n":198,"t":"     * approximation of 1us and fast to compute.","off":false},{"n":199,"t":"     */","off":false},{"n":200,"t":"    delta >>= 10;","off":false,"k":"sh","refs":[],"state":null},{"n":201,"t":"    if (!delta)","off":false},{"n":202,"t":"        return 0;","off":false},{"n":203,"t":"","off":false},{"n":204,"t":"    sa->last_update_time += delta \u003c\u003c 10;","off":false,"k":"up","refs":[],"state":null}],"focus":{"d":186,"sh":200,"up":204},"note":null},{"type":"p","html":"時間單位是 1024 ns，除法就是右移。更新 \u003ccode>last_update_time\u003c/code> 時只加用掉的整數單位，零頭留到下次，不會累積誤差。"},{"type":"code","file":"kernel/sched/pelt.c","abs":"/Volumes/LinuxSrc/linux/kernel/sched/pelt.c","title":"accumulate_sum()（節錄）","start":103,"end":150,"lines":[{"n":109,"t":"    delta += sa->period_contrib;","off":false},{"n":110,"t":"    periods = delta / 1024; /* A period is 1024us (~1ms) */","off":false,"k":"p","refs":[],"state":null},{"n":111,"t":"","off":false},{"n":112,"t":"    /*","off":false},{"n":113,"t":"     * Step 1: decay old *_sum if we crossed period boundaries.","off":false},{"n":114,"t":"     */","off":false},{"n":115,"t":"    if (periods) {","off":false},{"n":116,"t":"        sa->load_sum = decay_load(sa->load_sum, periods);","off":false,"k":"d1","refs":["seg-old"],"state":null},{"n":117,"t":"        sa->runnable_sum =","off":false},{"n":118,"t":"            decay_load(sa->runnable_sum, periods);","off":false},{"n":119,"t":"        sa->util_sum = decay_load((u64)(sa->util_sum), periods);","off":false},{"n":120,"t":"","off":false},{"n":121,"t":"        /*","off":false},{"n":122,"t":"         * Step 2","off":false},{"n":123,"t":"         */","off":false},{"n":124,"t":"        delta %= 1024;","off":false},{"n":125,"t":"        if (load) {","off":false},{"n":126,"t":"            /*","off":false},{"n":127,"t":"             * This relies on the:","off":false},{"n":128,"t":"             *","off":false},{"n":129,"t":"             * if (!load)","off":false},{"n":130,"t":"             *    runnable = running = 0;","off":false},{"n":131,"t":"             *","off":false},{"n":132,"t":"             * clause from ___update_load_sum(); this results in","off":false},{"n":133,"t":"             * the below usage of @contrib to disappear entirely,","off":false},{"n":134,"t":"             * so no point in calculating it.","off":false},{"n":135,"t":"             */","off":false},{"n":136,"t":"            contrib = __accumulate_pelt_segments(periods,","off":false,"k":"seg","refs":["seg-d1","seg-f1","seg-f2","seg-d3"],"state":null},{"n":137,"t":"                    1024 - sa->period_contrib, delta);","off":false},{"n":138,"t":"        }","off":false},{"n":139,"t":"    }","off":false},{"n":140,"t":"    sa->period_contrib = delta;","off":false,"k":"pc","refs":[],"state":null},{"n":141,"t":"","off":false},{"n":142,"t":"    if (load)","off":false},{"n":143,"t":"        sa->load_sum += (u64)load * contrib;","off":false},{"n":144,"t":"    if (runnable)","off":false},{"n":145,"t":"        sa->runnable_sum += (u64)runnable * contrib \u003c\u003c SCHED_CAPACITY_SHIFT;","off":false},{"n":146,"t":"    if (running)","off":false,"k":"u","refs":[],"state":null},{"n":147,"t":"        sa->util_sum += contrib \u003c\u003c SCHED_CAPACITY_SHIFT;","off":false}],"focus":{"p":110,"d1":116,"seg":136,"pc":140,"u":146},"note":null},{"type":"p","html":"\u003cspan data-ref=\"seg-old\">第一步衰減舊總和\u003c/span>，\u003cspan data-ref=\"seg-d1 seg-f1 seg-f2 seg-d3\">第二步把這段時間的新貢獻加上\u003c/span>。新貢獻分三段：上次那格沒填滿的部分、中間的完整格、目前這格的零頭。\u003ccode>period_contrib\u003c/code> 記住目前這格填到哪。"},{"type":"p","html":"看格線把「上次更新」到「現在」切成哪幾截，每一截各打幾折："},{"type":"fig","fig":{"type":"timeline","id":"seg","title":"補算的時間切成三截，越早打的折越多","alt":"時間軸：每格 1024。上次更新在第 1 格的 600 處，現在在第 4 格的 300 處。舊總和與第 1 格剩下的 424 乘 y 的 3 次方，中間兩個完整格分別乘 y 平方和 y，目前這格的 300 不打折","width":390,"height":210,"legend":"由左到右是時間，兩條格線之間是 1024（約 1 ms）；數字是舉例，假設這段時間 task 都在跑，舊總和也含更早的所有紀錄。經過 424 + 2048 + 300 = 2772，跨過 3 條格線，所以 periods = 3。更新後 period_contrib 從 600 變成 300。","items":{"g0":{"shape":"vline","x":14,"y":68,"h":50},"g1":{"shape":"vline","x":104,"y":68,"h":50},"g2":{"shape":"vline","x":194,"y":68,"h":50},"g3":{"shape":"vline","x":284,"y":68,"h":50},"g4":{"shape":"vline","x":374,"y":68,"h":50},"last":{"shape":"vline","x":67,"y":58,"h":60},"now":{"shape":"vline","x":310,"y":58,"h":60},"ll":{"shape":"text","x":67,"y":18,"label":"上次更新","size":14},"ln":{"shape":"text","x":310,"y":18,"label":"現在","size":14},"old":{"shape":"bar","x":14,"y":68,"w":53,"h":30,"label":"舊總和"},"d1":{"shape":"bar","x":67,"y":68,"w":37,"h":30,"label":"d1","tone":"warn"},"f1":{"shape":"bar","x":104,"y":68,"w":90,"h":30,"label":"完整格","tone":"accent"},"f2":{"shape":"bar","x":194,"y":68,"w":90,"h":30,"label":"完整格","tone":"accent"},"d3":{"shape":"bar","x":284,"y":68,"w":26,"h":30,"label":"d3","tone":"ok"},"n1":{"shape":"text","x":86,"y":110,"label":"424","size":14},"n2":{"shape":"text","x":149,"y":110,"label":"1024","size":14},"n3":{"shape":"text","x":239,"y":110,"label":"1024","size":14},"n4":{"shape":"text","x":298,"y":110,"label":"300","size":14},"lz":{"shape":"text","x":14,"y":142,"label":"累加前先打折：","anchor":"start","size":14},"z0":{"shape":"text","x":38,"y":168,"label":"× y³","size":14},"z1":{"shape":"text","x":86,"y":168,"label":"× y³","size":14},"z2":{"shape":"text","x":149,"y":168,"label":"× y²","size":14},"z3":{"shape":"text","x":239,"y":168,"label":"× y","size":14},"z4":{"shape":"text","x":302,"y":168,"label":"不打折","size":14},"q1":{"shape":"text","x":62,"y":192,"label":"約 0.94","size":14},"q2":{"shape":"text","x":149,"y":192,"label":"約 0.96","size":14},"q3":{"shape":"text","x":239,"y":192,"label":"約 0.98","size":14}},"edges":{}}},{"type":"p","html":"每跨過一條格線就多乘一次 \u003ccode>y\u003c/code>。舊總和（裡面含更早的所有紀錄）和 d1 都跨過 3 條，所以乘 \u003ccode>y^3\u003c/code>；d3 還在目前這格，不打折。"},{"type":"p","html":"\u003ccode>load\u003c/code>、\u003ccode>runnable\u003c/code>、\u003ccode>running\u003c/code> 三個參數決定哪個總和要加。睡著時三個都是 0，只衰減。"},{"type":"conclude","html":"\u003cb>手法：惰性更新：存時間戳，用到時一次算到現在。\u003c/b>","proof":"未確認：用 ftrace 的 \u003ccode>pelt_se_tp\u003c/code> tracepoint 看更新時機，需要自己寫 probe module。"}]},{"title":"換算成可以直接比較的比例","goal":"\u003ccode>util_avg\u003c/code> 落在 0 到 1024，一直在跑就貼近 1024，不隨目前這格填多少而抖動。","problem":"\u003ccode>_sum\u003c/code> 的上限不是常數：目前這格才剛開始時，一直在跑的 task 的總和也比較小。用固定的除數，數字會在格子邊界上下跳。","lead":null,"blocks":[{"type":"code","file":"kernel/sched/pelt.c","abs":"/Volumes/LinuxSrc/linux/kernel/sched/pelt.c","title":"___update_load_avg(struct sched_avg *sa, unsigned long load)","start":258,"end":268,"lines":[{"n":258,"t":"___update_load_avg(struct sched_avg *sa, unsigned long load)","off":false},{"n":259,"t":"{","off":false},{"n":260,"t":"    u32 divider = get_pelt_divider(sa);","off":false,"k":"dv","refs":[],"state":null},{"n":261,"t":"","off":false},{"n":262,"t":"    /*","off":false},{"n":263,"t":"     * Step 2: update *_avg.","off":false},{"n":264,"t":"     */","off":false},{"n":265,"t":"    sa->load_avg = div_u64(load * sa->load_sum, divider);","off":false,"k":"l","refs":[],"state":null},{"n":266,"t":"    sa->runnable_avg = div_u64(sa->runnable_sum, divider);","off":false},{"n":267,"t":"    WRITE_ONCE(sa->util_avg, sa->util_sum / divider);","off":false,"k":"u","refs":[],"state":null},{"n":268,"t":"}","off":false}],"focus":{"dv":260,"l":265,"u":267},"note":null},{"type":"p","html":"除數是 \u003ccode>PELT_MIN_DIVIDER + period_contrib\u003c/code>，也就是 \u003ccode>LOAD_AVG_MAX - 1024 + 目前這格已經過的量\u003c/code>：跟著當下的最大可能值走。","cite":[{"file":"kernel/sched/pelt.h","abs":"/Volumes/LinuxSrc/linux/kernel/sched/pelt.h","has":"return PELT_MIN_DIVIDER + avg->period_contrib;","line":49,"approx":null}]},{"type":"p","html":"\u003ccode>load\u003c/code> 參數：task 傳 weight，\u003ccode>cfs_rq\u003c/code> 傳 1（weight 已經在累加時乘進去了）。"},{"type":"p","html":"還有一個容易忽略的前提：時間是 \u003ccode>rq_clock_pelt\u003c/code>，不是牆上時間。在比較弱或降頻的 CPU 上，同樣 1 ms 做的事比較少，kernel 把經過時間按 capacity 和頻率縮小後才累加。這樣 util 代表「工作量」，搬到另一種 CPU 上仍然可比。","cite":[{"file":"kernel/sched/pelt.h","abs":"/Volumes/LinuxSrc/linux/kernel/sched/pelt.h","has":"delta = cap_scale(delta, arch_scale_cpu_capacity(cpu_of(rq)));","line":123,"approx":null}]},{"type":"aside","kind":"deep","html":"\u003cp>半衰期 32 ms 代表：一個原本是 0 的訊號開始一直跑，約 32 ms 到一半；睡 32 ms 掉一半。新 fork 的 fair task 不從 0 起：\u003ccode>post_init_entity_util_avg()\u003c/code> 依 \u003ccode>cfs_rq\u003c/code> 現況推估初值，上限是這顆 CPU 剩餘 capacity 的一半。想讓排程器更快反應的需求（手機、遊戲）靠 \u003ccode>util_est\u003c/code> 和 uclamp 補，而不是改 \u003ccode>y\u003c/code>。\u003c/p>","limit":null,"title":"進階（可跳過）：反應速度"},{"type":"conclude","html":"\u003cb>手法：定義訊號時先固定它的單位和上限\u003c/b>（0–1024、與頻率無關），使用者才能寫門檻。","proof":"lab 的 \u003ccode>duty\u003c/code> 程式：忙 25% 在幾次開機量到 \u003ccode>util_avg\u003c/code> 約 280–335，50% 約 420–540，100% 是 1023–1024。前兩項在 TCG 上每次開機不同。"}]},{"title":"搬家時把自己的份量帶走","goal":"task 換 CPU 後，舊 cfs_rq 扣掉它，新 cfs_rq 立刻加上它。","problem":"\u003ccode>cfs_rq\u003c/code> 的平均是上面所有實體的總和，包含睡著的。task 搬走後不處理，舊 CPU 要等衰減很久才顯得空，新 CPU 則顯得比實際閒，下一個 task 又被放過去。喚醒端此時沒拿舊 rq 的鎖，不能直接改舊 \u003ccode>cfs_rq\u003c/code>。","lead":null,"blocks":[{"type":"p","html":"搬移分兩種。持著舊 rq 鎖搬（load balance）時，先把 \u003ccode>on_rq\u003c/code> 設成 \u003ccode>TASK_ON_RQ_MIGRATING\u003c/code> 再出隊，\u003ccode>dequeue_entity()\u003c/code> 當場用 \u003ccode>DO_DETACH\u003c/code> 把份量扣掉，不經過待扣區。喚醒端沒有舊 rq 的鎖，才需要下面這條延後扣除的路。","cite":[{"file":"kernel/sched/fair.c","abs":"/Volumes/LinuxSrc/linux/kernel/sched/fair.c","has":"action |= DO_DETACH;","line":6602,"approx":null}]},{"type":"p","html":"第 1 回的 \u003ccode>set_task_cpu()\u003c/code> 會呼叫類別的回呼："},{"type":"code","file":"kernel/sched/fair.c","abs":"/Volumes/LinuxSrc/linux/kernel/sched/fair.c","title":"static void migrate_task_rq_fair(struct task_struct *p, int new_cpu)","start":9989,"end":10013,"lines":[{"n":9989,"t":"static void migrate_task_rq_fair(struct task_struct *p, int new_cpu)","off":false},{"n":9990,"t":"{","off":false},{"n":9991,"t":"    struct sched_entity *se = &p->se;","off":false},{"n":9992,"t":"","off":false},{"n":9993,"t":"    if (!task_on_rq_migrating(p)) {","off":false,"k":"c","refs":[],"state":null},{"n":9994,"t":"        remove_entity_load_avg(se);","off":false,"k":"rm","refs":["mv-rm"],"state":null},{"n":9995,"t":"","off":false},{"n":9996,"t":"        /*","off":false},{"n":9997,"t":"         * Here, the task's PELT values have been updated according to","off":false},{"n":9998,"t":"         * the current rq's clock. But if that clock hasn't been","off":false},{"n":9999,"t":"         * updated in a while, a substantial idle time will be missed,","off":false},{"n":10000,"t":"         * leading to an inflation after wake-up on the new rq.","off":false},{"n":10001,"t":"         *","off":false},{"n":10002,"t":"         * Estimate the missing time from the cfs_rq last_update_time","off":false},{"n":10003,"t":"         * and update sched_avg to improve the PELT continuity after","off":false},{"n":10004,"t":"         * migration.","off":false},{"n":10005,"t":"         */","off":false},{"n":10006,"t":"        migrate_se_pelt_lag(se);","off":false},{"n":10007,"t":"    }","off":false},{"n":10008,"t":"","off":false},{"n":10009,"t":"    /* Tell new CPU we are migrated */","off":false},{"n":10010,"t":"    se->avg.last_update_time = 0;","off":false,"k":"z","refs":["mv-ts"],"state":null},{"n":10011,"t":"","off":false},{"n":10012,"t":"    update_scan_period(p, new_cpu);","off":false},{"n":10013,"t":"}","off":false}],"focus":{"c":9993,"rm":9994,"z":10010},"note":null},{"type":"code","file":"kernel/sched/fair.c","abs":"/Volumes/LinuxSrc/linux/kernel/sched/fair.c","title":"static void remove_entity_load_avg(struct sched_entity *se)","start":6073,"end":6092,"lines":[{"n":6073,"t":"static void remove_entity_load_avg(struct sched_entity *se)","off":false},{"n":6074,"t":"{","off":false},{"n":6075,"t":"    struct cfs_rq *cfs_rq = cfs_rq_of(se);","off":false},{"n":6076,"t":"    unsigned long flags;","off":false},{"n":6077,"t":"","off":false},{"n":6078,"t":"    /*","off":false},{"n":6079,"t":"     * tasks cannot exit without having gone through wake_up_new_task() ->","off":false},{"n":6080,"t":"     * enqueue_task_fair() which will have added things to the cfs_rq,","off":false},{"n":6081,"t":"     * so we can remove unconditionally.","off":false},{"n":6082,"t":"     */","off":false},{"n":6083,"t":"","off":false},{"n":6084,"t":"    sync_entity_load_avg(se);","off":false},{"n":6085,"t":"","off":false},{"n":6086,"t":"    raw_spin_lock_irqsave(&cfs_rq->removed.lock, flags);","off":false,"k":"l","refs":[],"state":null},{"n":6087,"t":"    ++cfs_rq->removed.nr;","off":false},{"n":6088,"t":"    cfs_rq->removed.util_avg    += se->avg.util_avg;","off":false,"k":"u","refs":[],"state":null},{"n":6089,"t":"    cfs_rq->removed.load_avg    += se->avg.load_avg;","off":false},{"n":6090,"t":"    cfs_rq->removed.runnable_avg    += se->avg.runnable_avg;","off":false},{"n":6091,"t":"    raw_spin_unlock_irqrestore(&cfs_rq->removed.lock, flags);","off":false},{"n":6092,"t":"}","off":false}],"focus":{"l":6086,"u":6088},"note":null},{"type":"p","html":"不拿舊 rq 鎖，只把數字記到 \u003cspan data-ref=\"mv-rm\">\u003ccode>removed\u003c/code> 這個待扣區\u003c/span>（自己有一把小鎖）。舊 CPU 下次 \u003ccode>update_cfs_rq_load_avg()\u003c/code> 時\u003cspan data-ref=\"mv-s0\">一次扣掉\u003c/span>。\u003cspan data-ref=\"mv-ts\">\u003ccode>last_update_time = 0\u003c/code>\u003c/span> 是給新 CPU 的記號：入隊時看到 0，就用 \u003ccode>attach_entity_load_avg()\u003c/code> 把這個 task 的平均加進新的 \u003ccode>cfs_rq\u003c/code>。","cite":[{"file":"kernel/sched/fair.c","abs":"/Volumes/LinuxSrc/linux/kernel/sched/fair.c","has":"attach_entity_load_avg(cfs_rq, se);","line":6035,"approx":6035}]},{"type":"p","html":"下圖中，喚醒的人把 T 從 CPU0 改到 CPU1。看兩邊的總和各在哪一步變："},{"type":"fig","fig":{"type":"anim","id":"mv","title":"舊 CPU 的份量要等它自己扣，中間可能兩邊都算","alt":"動畫：喚醒的人把 T 的份量 200 記在 CPU0 的待扣區；CPU1 讓 T 入隊時加上 200；CPU0 下次更新才扣掉 200，中間兩邊都算了 T","width":390,"height":300,"legend":"數字是舉例，只畫 util_avg，並忽略這段時間的衰減。第 4 步（CPU1 加上）和第 6 步（CPU0 扣掉）誰先發生不一定。程式碼節錄自四個函式。","code":{"cite":"kernel/sched/fair.c","lines":["cfs_rq->removed.util_avg\t+= se->avg.util_avg;","se->avg.last_update_time = 0;","attach_entity_load_avg(cfs_rq, se);","__update_sa(sa, util, -r, -r*divider);"],"abs":"/Volumes/LinuxSrc/linux/kernel/sched/fair.c"},"items":{"o0":{"shape":"box","x":97,"y":208,"w":174,"h":166},"o1":{"shape":"box","x":293,"y":208,"w":174,"h":166},"n0":{"shape":"text","x":97,"y":142,"label":"CPU0 的 cfs_rq","size":14},"n1":{"shape":"text","x":293,"y":142,"label":"CPU1 的 cfs_rq","size":14},"T":{"shape":"box","x":97,"y":32,"w":150,"h":46,"label":"T（睡著）","sub":"份量 200"},"ts":{"shape":"text","x":97,"y":74,"label":"更新時間：上次的","size":14},"s0":{"shape":"box","x":97,"y":182,"w":146,"h":48,"label":"總和 600","sub":"含 T 的 200","tone":"accent"},"rm":{"shape":"box","x":97,"y":258,"w":146,"h":40,"label":"待扣區 0"},"s1":{"shape":"box","x":293,"y":182,"w":146,"h":48,"label":"總和 100","sub":"不含 T","tone":"accent"}},"edges":{"rm-s0":{"from":"rm","to":"s0"}},"hidden":["rm-s0"],"steps":[{"say":"T 睡著了，上次在 CPU0 跑。CPU0 的總和 600 裡，還有 T 的 200。"},{"say":"喚醒的人要把 T 改到 CPU1。它沒有 CPU0 的 rq 鎖，不能改總和，只在待扣區記下 200。","line":0,"hot":["rm"],"set":{"rm":{"label":"待扣區 200","tone":"warn"}}},{"say":"接著把 T 的更新時間設成 0。這是留給新 CPU 看的記號。","line":1,"hot":["ts"],"set":{"ts":{"label":"更新時間：0"}}},{"say":"CPU1 讓 T 入隊，看到 0，就把 T 的更新時間改成跟自己一致，並把 200 加進自己的總和。","line":2,"hot":["s1"],"set":{"T":{"x":293,"label":"T（可執行）"},"ts":{"x":293,"label":"更新時間：同 CPU1"},"s1":{"label":"總和 300","sub":"含 T 的 200"}}},{"say":"這時 CPU0 的總和還是 600。同一個 T 在兩邊各算了一次，CPU0 看起來比實際忙。","hot":["s0","s1"]},{"say":"CPU0 下次更新負載時，取出待扣的 200，從總和扣掉：600 變成 400。","line":3,"show":["rm-s0"],"hot":["s0"],"set":{"s0":{"label":"總和 400","sub":"不含 T"},"rm":{"label":"待扣區 0","tone":"plain"}}}]}},{"type":"p","html":"所以舊 CPU 的總和要等它自己下次更新才變小。份量不會漏掉，只是有一小段時間可能兩邊都算了它。"},{"type":"p","html":"另外，只靠 \u003ccode>util_avg\u003c/code> 會低估睡很久才醒一次的大工作。出隊時 \u003ccode>util_est_update()\u003c/code> 另存一份估計：新值較高就直接採用，較低才用 1/4 的權重慢慢降。","cite":[{"file":"kernel/sched/fair.c","abs":"/Volumes/LinuxSrc/linux/kernel/sched/fair.c","has":"Reset EWMA on utilization increases, the moving average is used only","line":5952,"approx":null}]},{"type":"code","file":"kernel/sched/fair.c","abs":"/Volumes/LinuxSrc/linux/kernel/sched/fair.c","title":"util_est_update()（節錄）","start":5931,"end":5999,"lines":[{"n":5955,"t":"    if (ewma \u003c= dequeued) {","off":false,"k":"up","refs":[],"state":null},{"n":5956,"t":"        ewma = dequeued;","off":false},{"n":5957,"t":"        goto done;","off":false},{"n":5958,"t":"    }","off":false},{"n":5959,"t":"","off":false},{"n":5960,"t":"    /*","off":false},{"n":5961,"t":"     * Skip update of task's estimated utilization when its members are","off":false},{"n":5962,"t":"     * already ~1% close to its last activation value.","off":false},{"n":5963,"t":"     */","off":false},{"n":5964,"t":"    last_ewma_diff = ewma - dequeued;","off":false},{"n":5965,"t":"    if (last_ewma_diff \u003c UTIL_EST_MARGIN)","off":false},{"n":5966,"t":"        goto done;","off":false},{"n":5967,"t":"","off":false},{"n":5968,"t":"    /*","off":false},{"n":5969,"t":"     * To avoid underestimate of task utilization, skip updates of EWMA if","off":false},{"n":5970,"t":"     * we cannot grant that thread got all CPU time it wanted.","off":false},{"n":5971,"t":"     */","off":false},{"n":5972,"t":"    if ((dequeued + UTIL_EST_MARGIN) \u003c READ_ONCE(se->avg.runnable_avg))","off":false,"k":"skip","refs":[],"state":null},{"n":5973,"t":"        goto done;","off":false},{"n":5974,"t":"","off":false},{"n":5975,"t":"    /*","off":false},{"n":5976,"t":"     * Update Task's estimated utilization","off":false},{"n":5977,"t":"     *","off":false},{"n":5978,"t":"     * When *p completes an activation we can consolidate another sample","off":false},{"n":5979,"t":"     * of the task size. This is done by using this value to update the","off":false},{"n":5980,"t":"     * Exponential Weighted Moving Average (EWMA):","off":false},{"n":5981,"t":"     *","off":false},{"n":5982,"t":"     *  ewma(t) = w *  task_util(p) + (1-w) * ewma(t-1)","off":false},{"n":5983,"t":"     *          = w *  task_util(p) +         ewma(t-1)  - w * ewma(t-1)","off":false},{"n":5984,"t":"     *          = w * (task_util(p) -         ewma(t-1)) +     ewma(t-1)","off":false},{"n":5985,"t":"     *          = w * (      -last_ewma_diff           ) +     ewma(t-1)","off":false},{"n":5986,"t":"     *          = w * (-last_ewma_diff +  ewma(t-1) / w)","off":false},{"n":5987,"t":"     *","off":false},{"n":5988,"t":"     * Where 'w' is the weight of new samples, which is configured to be","off":false},{"n":5989,"t":"     * 0.25, thus making w=1/4 ( >>= UTIL_EST_WEIGHT_SHIFT)","off":false},{"n":5990,"t":"     */","off":false},{"n":5991,"t":"    ewma \u003c\u003c= UTIL_EST_WEIGHT_SHIFT;","off":false},{"n":5992,"t":"    ewma  -= last_ewma_diff;","off":false,"k":"w","refs":[],"state":null},{"n":5993,"t":"    ewma >>= UTIL_EST_WEIGHT_SHIFT;","off":false}],"focus":{"up":5955,"skip":5972,"w":5992},"note":null},{"type":"p","html":"中間有一個細節值得學：如果 \u003ccode>runnable_avg\u003c/code> 明顯高於 \u003ccode>util_avg\u003c/code>，代表這個 task 一直在排隊、沒拿到想要的 CPU 時間，這次的 util 偏低，不拿來更新估計。整段只用移位做 1/4 權重的指數平均。"},{"type":"aside","kind":"warn","html":"\u003cp>改排程程式時的不變量：每個 attach 都要有對應的 detach 或 removed。漏掉一邊，\u003ccode>cfs_rq\u003c/code> 的 \u003ccode>load_avg\u003c/code> 會永久偏高或扣成負數（程式用 \u003ccode>lsub_positive\u003c/code> 之類的手法夾在 0，錯誤因此不會當掉，只會讓放置變差）。症狀是某顆 CPU 長期被避開。\u003c/p>","limit":null,"title":"常見錯法"},{"type":"conclude","html":"\u003cb>手法：不能拿對方的鎖時，把差值記在對方的待處理欄位，讓擁有者自己套用。\u003c/b>","proof":"未確認：搬移前後的 \u003ccode>cfs_rq\u003c/code> 值沒有量。可用 GDB 在 \u003ccode>migrate_task_rq_fair\u003c/code> 與下一次 \u003ccode>update_cfs_rq_load_avg\u003c/code> 讀 \u003ccode>removed\u003c/code>。"}]}],"minutes":14,"prev":{"n":4,"title":"把 task 交給另一顆 CPU","href":"04-remote-enqueue.html","ready":true},"nextCh":{"n":6,"title":"照硬體拓撲分層搬移","href":"06-load-balance.html","ready":true},"toc":[{"n":1,"title":"每顆 CPU 一條隊伍","href":"01-per-cpu-rq.html"},{"n":2,"title":"喚醒一個可能還沒睡著的 task","href":"02-wakeup-protocol.html"},{"n":3,"title":"挑一顆 CPU","href":"03-select-cpu.html"},{"n":4,"title":"把 task 交給另一顆 CPU","href":"04-remote-enqueue.html"},{"n":5,"title":"用歷史估計負載","href":"05-pelt.html"},{"n":6,"title":"照硬體拓撲分層搬移","href":"06-load-balance.html"}],"meta":{"branch":"HEAD","commit":"87b69755cfd3","sha":"87b69755cfd30f028f8f8822a7f1ea88036f7d88","dirty":[],"generated":"2026-12-25 14:01","config":{"path":"/Users/robert/Desktop/linux-tutor/builds/b1/.config","hash":"fb5e04752e0cf64f"},"files":["include/linux/sched.h","kernel/sched/pelt.c","kernel/sched/fair.c"],"variant":"Linux 7.4（87b69755cfd3），arm64，build B1：CONFIG_SCHED_CACHE、CONFIG_SCHED_SMT、CONFIG_SCHED_CLUSTER、CONFIG_SCHED_MC、CONFIG_NUMA 有開；CONFIG_SCHED_PROXY_EXEC、CONFIG_SCHED_CORE、CONFIG_SCHEDSTATS、CONFIG_UCLAMP_TASK 沒開","root":"/Volumes/LinuxSrc/linux"}};
 /*__END__*/
 (function () {
 'use strict';
@@ -340,7 +1487,10 @@ function drawMemory(f, host, stateName) {
 }
 
 function drawFlow(f, host, ctx) {
-  const nodes = f.nodes, cols = Math.max(...nodes.map(n => n.col)) + 1, rows = Math.max(...nodes.map(n => n.row)) + 1;
+  // 有些圖的 col/row 從 1 開始：減掉最小值，左邊和上面才不會空一格
+  const c0 = Math.min(...f.nodes.map(n => n.col)), r0 = Math.min(...f.nodes.map(n => n.row));
+  const nodes = f.nodes.map(n => ({ ...n, col: n.col - c0, row: n.row - r0 }));
+  const cols = Math.max(...nodes.map(n => n.col + (n.span || 1))), rows = Math.max(...nodes.map(n => n.row)) + 1;
   const W = 820, padX = 12, nw = Math.min(f.nodeW || 168, (W - padX * 2) / cols - 22), nh = f.nodeH || 54, rowH = nh + (f.gapY || 46);
   const colW = (W - padX * 2) / cols, H = rows * rowH - (f.gapY || 46) + 24;
   // a node is as wide as its label needs (up to its column span), centred in its cell
@@ -438,7 +1588,7 @@ const FIGS = {}; // id -> {f, host, sel}
 function figure(f, ctx) {
   const box = document.createElement('figure'); box.className = 'fig'; box.id = 'fig-' + f.id; box.dataset.ref = f.id;
   const states = f.type === 'memory' && f.states && f.states.length > 1 ? f.states : null;
-  box.innerHTML = `<div class="ft">${f.title ? `<span class="t">${esc(f.title)}</span>` : ''}${states ? `<div class="tabs">${states.map((s, i) => `<button type="button" data-st="${esc(s.name)}" class="${i ? '' : 'on'}">${esc(s.name)}</button>`).join('')}</div>` : ''}${f.hint !== false && (states || f.type === 'flow' || f.type === 'memory') ? '<span class="fx-hint">滑過程式碼或虛線字，圖上會亮</span>' : ''}</div><div class="body"></div>${f.type === 'memory' ? '<p class="stnote"></p>' : ''}${f.caption ? `<figcaption>${f.caption}</figcaption>` : ''}`;
+  box.innerHTML = `<div class="ft">${f.title ? `<span class="t">${esc(f.title)}</span>` : ''}${['flow', 'memory', 'queue'].includes(f.type) ? '<span class="fx-swipe">可左右滑動</span>' : ''}${states ? `<div class="tabs">${states.map((s, i) => `<button type="button" data-st="${esc(s.name)}" class="${i ? '' : 'on'}">${esc(s.name)}</button>`).join('')}</div>` : ''}${f.hint !== false && (states || f.type === 'flow' || f.type === 'memory') ? '<span class="fx-hint">滑過程式碼或虛線字，圖上會亮</span>' : ''}</div><div class="body"></div>${f.type === 'memory' ? '<p class="stnote"></p>' : ''}${f.caption ? `<figcaption>${f.caption}</figcaption>` : ''}`;
   const host = $('.body', box);
   const rec = FIGS[f.id] = { f, host, box, sel: states ? states[0].name : null };
   rec.show = name => {

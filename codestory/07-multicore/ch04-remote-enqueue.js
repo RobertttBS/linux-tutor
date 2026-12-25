@@ -23,14 +23,45 @@ P.chapter({ series, n: 4 })
   goal: '交接不拿任何 rq 鎖；一批交接只發一次中斷。',
   problem: '交接需要一個多個 CPU 可以同時寫、只有目標 CPU 讀的容器。用有鎖的串列，又回到爭鎖。每交一個就發一次中斷，中斷本身也很貴。' })
 .code({ file: CORE, fn: 'static void __ttwu_queue_wakelist(struct task_struct *p, int cpu, int wake_flags)',
-  focus: { m: 'p->sched_remote_wakeup = !!(wake_flags & WF_MIGRATED);', pend: { has: 'WRITE_ONCE(rq->ttwu_pending, 1);', refs: ['q-pend'] }, q: { has: '__smp_call_single_queue(cpu, &p->wake_entry.llist);', refs: ['q-list'] } } })
+  focus: { m: 'p->sched_remote_wakeup = !!(wake_flags & WF_MIGRATED);', pend: { has: 'WRITE_ONCE(rq->ttwu_pending, 1);', refs: ['inbox-pend'] }, q: { has: '__smp_call_single_queue(cpu, &p->wake_entry.llist);', refs: ['inbox-list'] } } })
 .p('<code>p-&gt;wake_entry</code> 是嵌在 task 裡的 lockless list 節點。<code>WF_MIGRATED</code> 得先存進 task，因為參數帶不過去。<code>ttwu_pending</code> 讓別人知道「這顆 CPU 馬上有事做了」，挑 CPU 時不再當它是閒的。')
 .p('入列函式是所有跨 CPU 函式呼叫共用的：')
 .code({ file: 'kernel/smp.c', fn: 'void __smp_call_single_queue(int cpu, struct llist_node *node)', from: 'if (llist_add(node, &per_cpu(call_single_queue, cpu)))', to: 'send_call_function_single_ipi(cpu);', title: '__smp_call_single_queue()（節錄）', focus: { a: 'if (llist_add(node, &per_cpu(call_single_queue, cpu)))' } })
 .p('<code>llist_add()</code> 用 <code>cmpxchg</code> 推到串列頭，回傳「原本是不是空的」。<b>只有第一個放的人發 IPI</b>；之後的人知道中斷已經在路上。')
-.fig({ type: 'memory', id: 'wl', title: '交接前後', states: [
-    { name: '交接前', regions: [ { id: 'q-list', label: 'CPU1 call_single_queue', sub: '空', w: 6, cls: 'free' }, { id: 'q-pend', label: 'rq1->ttwu_pending', sub: '0', w: 4, cls: 'info' } ] },
-    { name: '交接後', note: '串列由空變非空的那次寫入者負責發 IPI。', regions: [ { id: 'q-list', label: 'CPU1 call_single_queue', sub: 'task.wake_entry', w: 6, cls: 'hot' }, { id: 'q-pend', label: 'rq1->ttwu_pending', sub: '1', w: 4, cls: 'hot' } ] } ] })
+.p('下圖把 CPU1 的 <code>call_single_queue</code> 畫成收件匣。看兩顆 CPU 先後放 task 時，誰要發 IPI。')
+.fig({ type: 'anim', id: 'inbox',
+  title: '收件匣原本是空的，才需要發 IPI',
+  alt: 'CPU0 和 CPU2 各放一個 task 進 CPU1 的收件匣，只有先放的 CPU0 送 IPI；CPU1 一次取走兩個，放進自己的隊伍',
+  width: 390, height: 316,
+  legend: '情境是舉例：T0、T2 都只准在 CPU1 上跑。CPU2 也會寫 ttwu_pending，圖中省略。前兩行由放的人執行，第三行由 CPU1 執行。',
+  code: { cite: 'kernel/smp.c', lines: [
+    'if (llist_add(node, &per_cpu(call_single_queue, cpu)))', 'send_call_function_single_ipi(cpu);', 'entry = llist_del_all(head);' ] },
+  items: {
+    c0: { shape: 'box', x: 56, y: 32, w: 92, h: 46, label: 'CPU0', sub: '要叫醒 T0' },
+    c2: { shape: 'box', x: 56, y: 94, w: 92, h: 46, label: 'CPU2', sub: '要叫醒 T2' },
+    c1: { shape: 'box', x: 322, y: 32, w: 112, h: 46, label: 'CPU1', sub: '睡著', tone: 'mute' },
+    n: { shape: 'text', x: 212, y: 63, label: 'IPI 次數：0', size: 15 },
+    list: { shape: 'box', x: 195, y: 170, w: 374, h: 78 },
+    ln: { shape: 'text', x: 18, y: 147, label: 'CPU1 的收件匣（call_single_queue）', anchor: 'start', size: 14 },
+    empty: { shape: 'text', x: 46, y: 184, label: '空的', size: 14 },
+    rq: { shape: 'box', x: 195, y: 264, w: 374, h: 84 },
+    rn: { shape: 'text', x: 18, y: 239, label: 'CPU1 的隊伍（rq）', anchor: 'start', size: 14 },
+    pend: { shape: 'box', x: 294, y: 278, w: 156, h: 34, label: 'ttwu_pending：0' },
+    t0: { shape: 'box', x: 136, y: 32, w: 46, h: 32, label: 'T0', tone: 'accent' },
+    t2: { shape: 'box', x: 136, y: 94, w: 46, h: 32, label: 'T2', tone: 'accent' } },
+  edges: { ipi: { from: 'c0', to: 'c1', label: 'IPI' } },
+  hidden: ['ipi'],
+  steps: [
+    { say: 'CPU1 閒著。CPU0 和 CPU2 各有一個 task 要交給它。收件匣是空的。' },
+    { say: 'CPU0 先把 ttwu_pending 設成 1。別人挑 CPU 時，不再當 CPU1 是閒的。', set: { pend: { label: 'ttwu_pending：1', tone: 'warn' } }, hot: ['pend'] },
+    { say: 'CPU0 把 T0 放進收件匣。放之前是空的，所以 llist_add() 回傳 true。', line: 0, set: { t0: { x: 46, y: 184 }, c0: { sub: '已交出 T0' } }, hide: ['empty'], hot: ['t0'] },
+    { say: '第一個放的人負責通知：CPU0 送出一次 IPI。', line: 1, show: ['ipi'], set: { n: { label: 'IPI 次數：1' } }, hot: ['ipi', 'n'] },
+    { say: 'CPU2 也放進 T2。收件匣原本就有東西，表示已經有人負責送 IPI，不必再送。', line: 0, set: { t2: { x: 104, y: 184 }, c2: { sub: '已交出 T2' } }, hot: ['t2'] },
+    { say: 'CPU1 進中斷，一次把整串取走。收件匣又空了。', line: 2, hide: ['ipi'], show: ['empty'], set: { c1: { sub: '處理中斷', tone: 'ok' }, t0: { x: 293, y: 94 }, t2: { x: 351, y: 94 } }, hot: ['t0', 't2'] },
+    { say: 'CPU1 拿一次自己的 rq 鎖，把 T0、T2 都放進自己的隊伍。', set: { t0: { x: 46, y: 278 }, t2: { x: 104, y: 278 } }, hot: ['t0', 't2'] },
+    { say: '最後才把 ttwu_pending 清成 0。兩次交接，只用了一次 IPI。', set: { pend: { label: 'ttwu_pending：0', tone: 'plain' } }, hot: ['pend'] } ],
+})
+.p('後面的人只要放進去就能走。CPU1 取走整串之後才來的人，會看到空的收件匣，再發一次 IPI。')
 .conclude('<b>手法：lockless list 加上「空變非空才通知」</b>，多個生產者的通知自動合併。',
   { proof: '驗收的 GDB 停在目標端時 <code>rq-&gt;ttwu_pending=1</code>。' })
 
@@ -73,13 +104,41 @@ P.chapter({ series, n: 4 })
 .code({ file: 'kernel/sched/idle.c', fn: 'static void do_idle(void)', from: 'preempt_set_need_resched();', to: 'schedule_idle();', title: 'do_idle()（節錄：離開迴圈之後）',
   focus: { c: '__current_clr_polling();', mb: 'smp_mb__after_atomic();', f: 'flush_smp_call_function_queue();', s: 'schedule_idle();' } })
 .p('呼叫 <code>schedule_idle()</code> 之前，先把串列上還沒處理的項目清一次，這樣剛交來的 task 能進這一次的挑選。')
-.fig({ type: 'flow', id: 'path', title: '一次跨 CPU 喚醒（走 wakelist）', nodes: [
-    { id: 'a', label: 'CPU0 try_to_wake_up', sub: 'TASK_WAKING', kind: 'code', col: 0, row: 0 },
-    { id: 'b', label: '掛上 CPU1 串列', sub: '發 IPI', kind: 'mem', col: 1, row: 0 },
-    { id: 'c', label: 'CPU1 中斷', sub: 'sched_ttwu_pending', kind: 'hw', col: 1, row: 1 },
-    { id: 'd', label: 'schedule_idle()', sub: '換到被叫醒的 task', kind: 'ok', col: 0, row: 1 } ],
-  edges: [ { from: 'a', to: 'b', kind: 'data' }, { from: 'b', to: 'c', kind: 'call', label: 'IPI' }, { from: 'c', to: 'd', kind: 'call' } ] })
-.aside('<p>有些架構（例如 x86 的 <code>mwait</code>）讓 idle CPU 輪詢 <code>thread_info</code> flags。這種 CPU 設了 <code>TIF_POLLING_NRFLAG</code>，喚醒者只要寫旗標就能叫醒它，不用送 IPI；<code>call_function_single_prep_ipi()</code> 就是做這個判斷，ftrace 事件是 <code>sched_wake_idle_without_ipi</code>。arm64 走不到這條路，所以你在這裡量到的是「每次都有 IPI」。</p>', { kind: 'deep', title: '進階（可跳過）：有 polling 的架構' })
+.p('把整次喚醒排在時間軸上，比較兩種做法。看藍色的「入隊」落在哪一顆 CPU。')
+.fig({ type: 'timeline', id: 'who',
+  title: '入隊由誰做，決定送哪一種 IPI',
+  alt: '兩組時間軸。自己放：CPU0 拿 CPU1 的鎖入隊、設旗標，送 reschedule IPI。交給對方：CPU0 只掛收件匣，送 function call IPI，CPU1 在中斷裡入隊、設旗標',
+  width: 390, height: 292,
+  legend: '示意，不按比例，也不表示哪一種比較快。假設 CPU1 閒著，正在跑 idle task。設旗標時鎖還在手上，之後才放（沒有畫）。',
+  items: {
+    ta: { shape: 'text', x: 8, y: 16, label: '自己放（NO_TTWU_QUEUE）', anchor: 'start', size: 15 },
+    a0: { shape: 'text', x: 8, y: 66, label: 'CPU0', anchor: 'start', size: 14 },
+    a1: { shape: 'text', x: 8, y: 104, label: 'CPU1', anchor: 'start', size: 14 },
+    aenq: { shape: 'bar', x: 52, y: 66, w: 150, h: 28, label: '拿 CPU1 的鎖，入隊', tone: 'accent' },
+    aflag: { shape: 'bar', x: 202, y: 66, w: 56, h: 28, label: '設旗標', tone: 'warn' },
+    afree: { shape: 'bar', x: 258, y: 66, w: 124, h: 28, label: '去做別的事', tone: 'mute' },
+    asleep: { shape: 'bar', x: 52, y: 104, w: 206, h: 28, label: '睡著', tone: 'mute' },
+    airq: { shape: 'bar', x: 258, y: 104, w: 46, h: 28, label: '中斷' },
+    arun: { shape: 'bar', x: 304, y: 104, w: 78, h: 28, label: '換人', tone: 'ok' },
+    aipi: { shape: 'vline', x: 258, y: 85, h: 74 },
+    ail: { shape: 'text', x: 258, y: 38, label: 'IPI：reschedule', size: 14 },
+    tb: { shape: 'text', x: 8, y: 156, label: '交給對方（預設）', anchor: 'start', size: 15 },
+    b0: { shape: 'text', x: 8, y: 206, label: 'CPU0', anchor: 'start', size: 14 },
+    b1: { shape: 'text', x: 8, y: 244, label: 'CPU1', anchor: 'start', size: 14 },
+    bput: { shape: 'bar', x: 52, y: 206, w: 72, h: 28, label: '放收件匣' },
+    bfree: { shape: 'bar', x: 124, y: 206, w: 258, h: 28, label: '去做別的事', tone: 'mute' },
+    bsleep: { shape: 'bar', x: 52, y: 244, w: 72, h: 28, label: '睡著', tone: 'mute' },
+    benq: { shape: 'bar', x: 124, y: 244, w: 150, h: 28, label: '拿 CPU1 的鎖，入隊', tone: 'accent' },
+    bflag: { shape: 'bar', x: 274, y: 244, w: 56, h: 28, label: '設旗標', tone: 'warn' },
+    brun: { shape: 'bar', x: 330, y: 244, w: 52, h: 28, label: '換人', tone: 'ok' },
+    bipi: { shape: 'vline', x: 124, y: 225, h: 74 },
+    bil: { shape: 'text', x: 124, y: 178, label: 'IPI：function call', size: 14 },
+    birq: { shape: 'text', x: 227, y: 274, label: '這兩件都在中斷裡做', size: 14 } },
+  edges: {},
+  hot: ['aenq', 'benq'],
+})
+.p('兩種做法都要入隊和設旗標。CPU0 自己做，就只需要叫 CPU1 換人；交給 CPU1 做，就要叫它來收。<code>sched_wakeup</code> 由做入隊的那顆 CPU 印出，所以下面驗收裡，自己放的印在 <code>[000]</code>，交給對方的印在 <code>[001]</code>。', { cite: [CORE, 'trace_sched_wakeup(p);'] })
+.aside('<p>有些架構（例如 x86 的 <code>mwait</code>）讓 idle CPU 輪詢 <code>thread_info</code> flags。這種 CPU 設了 <code>TIF_POLLING_NRFLAG</code>，喚醒者只要寫旗標就能叫醒它，不用送 IPI；<code>call_function_single_prep_ipi()</code> 就是做這個判斷，ftrace 事件是 <code>sched_wake_idle_without_ipi</code>。arm64 走不到這條路，所以叫醒 idle CPU 不能省掉 IPI。</p>', { kind: 'deep', title: '進階（可跳過）：有 polling 的架構' })
 .conclude('喚醒延遲包含 IPI、離開 idle、入隊、挑選四段；量延遲時要知道自己量到哪幾段。',
   { proof: 'ftrace 中一次喚醒的 <code>sched_waking</code>（CPU0）到 <code>sched_wakeup</code>（CPU1）相差約 0.1 ms。這是 TCG 的數字，只用來看順序，不代表實機。' })
 

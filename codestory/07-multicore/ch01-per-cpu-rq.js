@@ -48,7 +48,7 @@ P.chapter({ series, n: 1 })
 .p('task 記著自己的 CPU 編號，<code>task_cpu(p)</code> 讀它，<code>task_rq(p)</code> 由它換算出 rq。已經上過隊伍的 task 改編號走 <code>set_task_cpu()</code>（例外：新 task 在 <code>wake_up_new_task()</code> 還沒初始化完，直接用 <code>__set_task_cpu()</code>，跳過類別回呼）：')
 .code({ file: CORE, fn: 'void set_task_cpu(struct task_struct *p, unsigned int new_cpu)', from: 'trace_sched_migrate_task(p, new_cpu);', to: '__set_task_cpu(p, new_cpu);',
   focus: { tp: 'trace_sched_migrate_task(p, new_cpu);', cb: 'p->sched_class->migrate_task_rq(p, new_cpu);', nm: 'p->se.nr_migrations++;', set: '__set_task_cpu(p, new_cpu);' } })
-.p('它做三件事：發 tracepoint、讓排程類別在<b>舊</b> CPU 上結帳（fair 類要把負載統計帶走，第 5 回）、最後寫新編號。順序不能換，因為回呼裡還要用舊的 <code>task_cpu(p)</code> 找舊的 <code>cfs_rq</code>。')
+.p('它做三件事：發 tracepoint、讓排程類別把帳記到<b>舊</b>的 <code>cfs_rq</code> 上結清（執行的是呼叫 <code>set_task_cpu()</code> 的那顆 CPU，不一定是舊 CPU；fair 類要把負載統計帶走，第 5 回）、最後寫新編號。順序不能換，因為回呼裡還要用舊的 <code>task_cpu(p)</code> 找舊的 <code>cfs_rq</code>。')
 .p('函式開頭（畫面外）有一串 <code>WARN_ON_ONCE</code>，它們就是呼叫者要守的不變量：被 <code>block</code> 的 task 不能改 CPU；目標 CPU 要 online；被 <code>migrate_disable()</code> 釘住的 task 不能搬。', { cite: [CORE, 'We should never call set_task_cpu() on a blocked task,'] })
 .p('搭配兩個欄位才能讀懂一個 task 的位置：')
 .fig({ type: 'table', id: 'onrq', cols: ['欄位', '值', '意思'], rows: [
@@ -56,6 +56,29 @@ P.chapter({ series, n: 1 })
     { cells: ['', '1 <code>TASK_ON_RQ_QUEUED</code>', '在 <code>task_cpu(p)</code> 的隊伍上'] },
     { cells: ['', '2 <code>TASK_ON_RQ_MIGRATING</code>', '正在搬，<code>task_cpu(p)</code> 不穩定'], cls: 'hot' },
     { cells: ['<code>p-&gt;on_cpu</code>', '1', '某顆 CPU 正在用它的 stack 和暫存器狀態'] } ] })
+.p('兩個欄位不是同時變的。看一個 task 從排隊到睡著，注意「正要睡」那一段：')
+.fig({ type: 'timeline', id: 'life',
+  title: '先離開隊伍，CPU 才放手',
+  alt: '時間軸：一個 task 依序排隊、執行、正要睡、睡著、又排隊。on_rq 在正要睡時已經變 0，on_cpu 到睡著時才變 0',
+  width: 390, height: 206,
+  legend: '示意，不按比例。省略搬移中（on_rq = 2），以及睡了仍留在隊伍上的延後出隊（第 6 章第 4 回）。',
+  items: {
+    v1: { shape: 'vline', x: 158, y: 106, h: 132 }, v2: { shape: 'vline', x: 231, y: 106, h: 132 },
+    s1: { shape: 'text', x: 48, y: 20, label: '排隊', size: 14 }, s2: { shape: 'text', x: 121, y: 20, label: '執行', size: 14 },
+    s3: { shape: 'text', x: 194, y: 20, label: '正要睡', size: 14 }, s4: { shape: 'text', x: 267, y: 20, label: '睡著', size: 14 },
+    s5: { shape: 'text', x: 340, y: 20, label: '又排隊', size: 14 },
+    l1: { shape: 'text', x: 12, y: 52, label: 'on_rq：在隊伍上嗎', anchor: 'start', size: 14 },
+    q1: { shape: 'bar', x: 12, y: 78, w: 146, h: 26, label: '1', tone: 'ok' },
+    q0: { shape: 'bar', x: 158, y: 78, w: 73, h: 26, label: '已是 0' },
+    q3: { shape: 'bar', x: 231, y: 78, w: 73, h: 26, label: '0' },
+    q2: { shape: 'bar', x: 304, y: 78, w: 73, h: 26, label: '1', tone: 'ok' },
+    l2: { shape: 'text', x: 12, y: 116, label: 'on_cpu：CPU 在用嗎', anchor: 'start', size: 14 },
+    c0: { shape: 'bar', x: 12, y: 142, w: 73, h: 26, label: '0' },
+    c1: { shape: 'bar', x: 85, y: 142, w: 73, h: 26, label: '1', tone: 'accent' },
+    c3: { shape: 'bar', x: 158, y: 142, w: 73, h: 26, label: '還是 1', tone: 'accent' },
+    c2: { shape: 'bar', x: 231, y: 142, w: 146, h: 26, label: '0' },
+    n: { shape: 'text', x: 194, y: 190, label: '出隊了，CPU 還在用它', size: 14 } },
+  edges: {}, hot: ['q0', 'c3'] })
 .p('<code>on_rq</code> 和 <code>on_cpu</code> 是兩回事。排隊等 CPU 的 task：<code>on_rq=1, on_cpu=0</code>。正在睡下去的 task 可能短暫是 <code>on_rq=0, on_cpu=1</code>，第 2 回靠這個組合避免出事。', { cite: [CORE, 'is set by prepare_task() and cleared by finish_task()'] })
 .aside('<p><code>task_cpu()</code> 在不拿鎖時只是一個快照。印 log、做啟發式可以用；要依它改資料結構，先用下一節的 <code>task_rq_lock()</code>。睡著的 task 的 <code>task_cpu()</code> 是「上次在哪」，那顆 CPU 甚至可能已經 offline。</p>', { kind: 'deep' })
 .conclude('<b>手法：讓一個會牽動統計的欄位只有一個寫入函式</b>，不變量寫成它開頭的斷言。',
@@ -68,6 +91,49 @@ P.chapter({ series, n: 1 })
 .code({ file: CORE, fn: 'struct rq *___task_rq_lock(struct task_struct *p, struct rq_flags *rf)',
   focus: { g: 'lockdep_assert_held(&p->pi_lock);', lk: 'raw_spin_rq_lock(rq);', chk: 'if (likely(rq == task_rq(p) && !task_on_rq_migrating(p))) {', wait: 'while (unlikely(task_on_rq_migrating(p)))' } })
 .p('鎖到以後重讀一次 <code>task_rq(p)</code>，對不上就放掉重來。正在搬的 task 用 <code>cpu_relax()</code> 原地等。呼叫者要先拿 <code>p-&gt;pi_lock</code>（每個 task 一把），它擋住喚醒路徑。')
+.p('看一次鎖錯隊伍的過程。注意 CPU0 等鎖的時候，p 去了哪裡：')
+.fig({ type: 'anim', id: 'again',
+  title: '拿到鎖以後再比一次，才知道鎖對隊伍',
+  alt: 'CPU0 讀到 p 在 rq1，等鎖時 CPU2 把 p 搬走。CPU0 拿到 rq1 的鎖後發現 p 已不在，放掉重來，最後鎖住 rq2',
+  width: 390, height: 326,
+  legend: '情境是舉例。CPU0 已經拿著 p 的 pi_lock：它擋得住喚醒，擋不住只拿 rq 鎖的 load balance。',
+  code: { cite: 'kernel/sched/core.c', lines: [
+    'rq = task_rq(p);',
+    'raw_spin_rq_lock(rq);',
+    'if (likely(rq == task_rq(p) && !task_on_rq_migrating(p))) {',
+    '\trq_pin_lock(rq, rf);',
+    '\treturn rq;',
+    '}',
+    'raw_spin_rq_unlock(rq);',
+    'while (unlikely(task_on_rq_migrating(p)))',
+    '\tcpu_relax();' ] },
+  items: {
+    f1: { shape: 'box', x: 100, y: 180, w: 176, h: 156 },
+    f2: { shape: 'box', x: 290, y: 180, w: 176, h: 156 },
+    n1: { shape: 'text', x: 100, y: 244, label: 'rq1（CPU1 的隊伍）', size: 14 },
+    n2: { shape: 'text', x: 290, y: 244, label: 'rq2（CPU2 的隊伍）', size: 14 },
+    c0: { shape: 'box', x: 100, y: 32, w: 176, h: 50, label: 'CPU0：想改 p', sub: '還沒讀 p 在哪', tone: 'accent' },
+    c2: { shape: 'box', x: 290, y: 32, w: 176, h: 50, label: 'CPU2：來拉 p', sub: '要把 p 搬到 rq2', tone: 'warn' },
+    k1: { shape: 'box', x: 100, y: 126, w: 140, h: 32, label: '鎖：CPU2', tone: 'warn' },
+    k2: { shape: 'box', x: 290, y: 126, w: 140, h: 32, label: '鎖：沒人' },
+    p: { shape: 'box', x: 100, y: 194, w: 150, h: 50, label: 'p 記的 CPU：1', sub: 'on_rq = 1', tone: 'ok' } },
+  edges: { r1: { from: 'c0', to: 'k1' }, r2: { from: 'c0', to: 'k2' } },
+  hidden: ['r1', 'r2'],
+  steps: [
+    { say: 'p 在 rq1 排隊。CPU2 已經拿著 rq1 的鎖，準備把 p 拉走。CPU0 不知道這件事。' },
+    { say: 'CPU0 讀 p 在哪條隊伍，得到 rq1。', line: 0, show: ['r1'], hot: ['c0', 'r1'], set: { c0: { sub: '我讀到 rq1' } } },
+    { say: 'CPU0 去拿 rq1 的鎖。鎖在 CPU2 手上，只能原地等。', line: 1, hot: ['c0', 'k1'], set: { c0: { sub: '讀到 rq1，等鎖' } } },
+    { say: 'CPU2 把 p 移出 rq1：on_rq 改成 2（搬移中），p 記的 CPU 改成 2。CPU0 還在等鎖，不知道這件事。', line: 1, hot: ['p'],
+      set: { p: { x: 195, y: 292, label: 'p 記的 CPU：2', sub: 'on_rq = 2 搬移中', tone: 'warn' } } },
+    { say: 'CPU2 放掉 rq1 的鎖，換 CPU0 拿到。可是 p 已經不在 rq1 了。', line: 1, hot: ['k1'],
+      set: { k1: { label: '鎖：CPU0', tone: 'accent' }, c0: { sub: '讀到 rq1，鎖到了' } } },
+    { say: 'CPU0 再比一次：手上是 rq1，現在讀到的是 rq2，不相等。放掉 rq1 的鎖，準備重來。', line: 2, hot: ['c0', 'k1'], hide: ['r1'],
+      set: { k1: { label: '鎖：沒人', tone: 'plain' }, c0: { sub: '鎖錯了，放掉' } } },
+    { say: 'CPU0 等 p 搬完。CPU2 拿 rq2 的鎖，把 p 放進去，on_rq 變回 1。', line: 7, hot: ['p', 'k2'],
+      set: { k2: { label: '鎖：CPU2', tone: 'warn' }, p: { x: 290, y: 194, sub: 'on_rq = 1', tone: 'ok' }, c0: { sub: '等 p 搬完' } } },
+    { say: 'CPU2 放掉鎖。CPU0 重來：讀到 rq2，鎖住 rq2，再比一次，相等。現在可以改 p。', line: 4, show: ['r2'], hot: ['c0', 'k2'],
+      set: { k2: { label: '鎖：CPU0', tone: 'accent' }, c2: { sub: '搬完了' }, c0: { sub: '鎖對了，可以改 p' } } } ] })
+.p('等鎖的時間裡答案會變，所以拿到鎖以後要再比一次。條件裡還要檢查「不在搬移中」，因為 p 記的 CPU 先改成 2，過一會兒才真的進 rq2；這時就算讀到 rq2 並鎖住它，p 也還不在裡面。')
 .p('第二個問題的解法是<b>固定順序</b>。kernel 把全部的順序寫在 <code>core.c</code> 開頭的註解裡：')
 .fig({ type: 'chain', id: 'order', items: [
     { id: 'l1', fn: 'p->pi_lock', depth: 0, note: '最外層' },
