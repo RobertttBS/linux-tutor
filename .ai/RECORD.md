@@ -196,7 +196,7 @@ Verification: 不適用。
   Next action: 同時 3 個章節 subagent（說明在 `tools/chapter-brief.md`），回來就驗收、審查、commit、派下一章。
 - TODO: 第二輪 Ch18–Ch26（大綱已寫進 `OUTLINE.md`，Ch18、Ch19 撰寫中）。
   Priority: 2
-- TODO: 全部完成後做跨章審查（術語、互相引用、README 建議閱讀順序）。改 Ch1–Ch21 正文前先傳訊息給補圖 session（uds:/tmp/cc-socks/10687.sock）確認哪些章可改。
+- TODO: 全部完成後做跨章審查（術語、互相引用、README 建議閱讀順序）。跨章修改分工（補圖 session 通知）：codestory/01–09 可改正文（不動圖的 `.fig` 資料與圖前後段落）；Ch10–Ch25 的意見整理成「檔案:行、原文、建議」傳給它代改；引用寫「ChN 第 M 回」；commit 用 `git commit -- <路徑>`。
   Priority: 3
 - TODO: 全書補圖（Ch1–Ch26）。2026-12-25 09:45 起由「補圖 session」執行，其他 session 不要做這一項。
   Priority: 2
