@@ -1,0 +1,444 @@
+{
+  "page": "codestory/08-interrupts/04-threaded-irq.html",
+  "title": "讓 handler 可以睡覺",
+  "vocab": [
+    "Linux",
+    "kernel",
+    "threaded IRQ",
+    "request_threaded_irq",
+    "request_irq",
+    "primary handler",
+    "thread_fn",
+    "irq thread",
+    "IRQ_WAKE_THREAD",
+    "IRQF_ONESHOT",
+    "IRQF_NO_THREAD",
+    "IRQTF_RUNTHREAD",
+    "threads_oneshot",
+    "threads_active",
+    "synchronize_irq",
+    "SCHED_FIFO",
+    "EEVDF",
+    "chrt",
+    "ksoftirqd",
+    "I2C",
+    "GIC",
+    "mask",
+    "unmask",
+    "eoi",
+    "level",
+    "edge",
+    "threadirqs",
+    "PREEMPT_RT",
+    "hardirq",
+    "softirq",
+    "BH",
+    "spinlock_t",
+    "raw_spinlock_t",
+    "mutex",
+    "forced threading",
+    "喚醒遺失",
+    "即時排程"
+  ],
+  "sections": [
+    {
+      "n": 1,
+      "title": "用兩個函式註冊一條中斷",
+      "probe": {
+        "id": "s1-probe",
+        "q": "假設 kernel 沒有提供現成的做法。每個 driver 都自己建一個 thread，中斷來了就叫醒它。你覺得最大的麻煩是什麼？",
+        "options": [
+          {
+            "text": "沒什麼麻煩，叫醒 thread 只要呼叫一個函式",
+            "level": "misconception",
+            "reply": "叫醒本身確實只要呼叫一個函式。再想一下：thread 正在忙的時候叫醒它，或 driver 要卸載的時候，還要處理什麼？"
+          },
+          {
+            "text": "thread 會變得很多，CPU 會被它們占滿",
+            "level": "partial",
+            "reply": "thread 會變多沒錯，但睡著的 thread 不用 CPU。往下讀時想想：每個 driver 還得各自寫對哪些事？"
+          },
+          {
+            "text": "喚醒、拆除的細節都要自己寫，很容易寫錯",
+            "level": "solid",
+            "reply": "對。往下讀時留意：交給 kernel 之後，driver 只要交出哪些東西？"
+          },
+          {
+            "text": "不確定",
+            "level": "unsure",
+            "reply": "先想一下：從建立 thread、叫醒它，到卸載 driver 時收掉它，中間有哪些步驟可能出錯？"
+          }
+        ],
+        "evidence": [
+          "自己建 thread 的話，每個 driver 都要寫一次睡眠與喚醒、喚醒遺失的處理、拆除順序，還要決定什麼時候重新打開裝置的中斷。很容易寫錯。"
+        ]
+      },
+      "confirm": [
+        {
+          "id": "s1-c1",
+          "q": "單核機器，threaded IRQ 用預設的優先權。一個 `SCHED_FIFO` 40 的 task 正在 user space 計算。primary handler 剛回傳 `IRQ_WAKE_THREAD`。接下來誰先跑？",
+          "options": [
+            {
+              "text": "FIFO 40 的 task，因為它本來就在跑",
+              "misconception": "以為 FIFO 的 task 開始跑就不會被搶",
+              "why": "FIFO 的 task 正在跑，不代表不會被搶。優先權更高的 task 一醒來，就可以搶走 CPU。"
+            },
+            {
+              "text": "irq thread，因為它的優先權是 50",
+              "correct": true,
+              "why": "`sched_set_fifo()` 把 irq thread 設成 FIFO 50，比 40 高。它被叫醒之後就先跑。"
+            },
+            {
+              "text": "兩個輪流跑，因為都是 `SCHED_FIFO`",
+              "misconception": "以為同一種排程類別就會輪流",
+              "why": "兩者優先權不同，不會平分時間。高的先跑，直到它睡下去或讓出 CPU。"
+            },
+            {
+              "text": "FIFO 40 的 task，因為數字小的優先",
+              "misconception": "把 RT 優先權的數字方向記反",
+              "why": "`SCHED_FIFO` 的優先權是數字大的先跑。"
+            }
+          ],
+          "evidence": [
+            "irq thread | SCHED_FIFO 50 | 優先權更高的 RT、deadline task",
+            "它一開始就把自己設成即時排程"
+          ]
+        },
+        {
+          "id": "s1-c2",
+          "q": "單核，非 RT，沒開 threadirqs。管理者把一個 task 設成 `SCHED_FIFO` 70，正在 user space 計算。threaded IRQ 的中斷來了，primary 要叫醒 thread。會怎樣？",
+          "options": [
+            {
+              "text": "primary 和 thread_fn 都馬上執行",
+              "misconception": "以為中斷的兩個部分都不歸排程器管",
+              "why": "primary 會馬上執行。但 thread_fn 在 thread 裡，要和其他 task 比優先權，50 比不過 70。"
+            },
+            {
+              "text": "primary 和 thread_fn 都要等這個 task",
+              "misconception": "以為 RT 優先權高，就可以擋住硬中斷",
+              "why": "primary 在 hardirq 裡跑，不歸排程器管。優先權再高的 task 也會被它打斷。"
+            },
+            {
+              "text": "primary 要等，thread_fn 馬上執行",
+              "misconception": "把兩個部分的執行環境記反",
+              "why": "順序反了。thread_fn 是由 primary 叫醒的，不會比它先跑。"
+            },
+            {
+              "text": "primary 馬上執行，thread_fn 要等",
+              "correct": true,
+              "why": "primary 是硬中斷，直接打斷 task。thread_fn 在 FIFO 50 的 thread 裡，要等 FIFO 70 的 task 讓出 CPU。"
+            }
+          ],
+          "evidence": [
+            "hardirq、softirq（中斷返回路徑上） | 不歸排程器管 | 只有 hardirq",
+            "irq thread | SCHED_FIFO 50 | 優先權更高的 RT、deadline task"
+          ]
+        }
+      ],
+      "reteach": "想像醫院的急診。門口的護士一看到人來，就馬上停下手邊的事登記，誰都不能叫他等。登記完，病人拿到一張等級牌，再依等級排隊看醫生。做題時分兩段看：這一段是門口登記，還是排隊看診？排隊的話，就比牌子上的等級。比喻到這裡為止：kernel 裡等級高的一來，會請正在看診的人先讓開，不等他看完。",
+      "deeper": {
+        "q": "driver 把 primary handler 填成 NULL，會發生什麼事？",
+        "a": "kernel 會換上預設的 primary handler，它只有一行，就是回傳 `IRQ_WAKE_THREAD`。這樣所有工作都在 thread_fn 裡做。這種寫法通常還要給 `IRQF_ONESHOT`，第 3 節會說明原因。"
+      }
+    },
+    {
+      "n": 2,
+      "title": "叫醒 thread 而且不漏掉",
+      "probe": {
+        "id": "s2-probe",
+        "q": "irq thread 正在處理上一次的事件，這時又來一次中斷。如果 kernel 只做「叫醒 thread」這個動作，你覺得會發生什麼事？",
+        "options": [
+          {
+            "text": "thread 會自動重跑一次，不會漏掉",
+            "level": "misconception",
+            "reply": "叫醒的對象是睡著的 task。thread 現在正在跑，往下讀時想想：這次叫醒會留下什麼痕跡？"
+          },
+          {
+            "text": "叫醒沒有效果，這次事件可能漏掉",
+            "level": "solid",
+            "reply": "對。往下讀時留意：要留下什麼記號，thread 才知道還有事要做？"
+          },
+          {
+            "text": "kernel 會再建一個 thread 來處理",
+            "level": "partial",
+            "reply": "不漏掉事件這個目標是對的。但每次都多建一個 thread 太貴了，往下看有沒有更省的方法。"
+          },
+          {
+            "text": "不確定",
+            "level": "unsure",
+            "reply": "先想一個畫面：你去叫一個本來就醒著的人起床。他做完手上的事，會知道你來過嗎？"
+          }
+        ],
+        "evidence": [
+          "只用「叫醒」的話，對一個正在跑的 thread 叫醒沒有效果，它做完就睡了。需要一個記得住的旗標。"
+        ]
+      },
+      "confirm": [
+        {
+          "id": "s2-c1",
+          "q": "edge 中斷，沒有 `IRQF_ONESHOT`。thread 已經取走旗標，正在跑 thread_fn。這時又來了 5 次中斷，每次都回傳 `IRQ_WAKE_THREAD`，之後就沒有了。thread_fn 還會再跑幾次？",
+          "options": [
+            {
+              "text": "5 次，每次中斷對應一次 thread_fn",
+              "misconception": "把旗標當成計數器",
+              "why": "`IRQTF_RUNTHREAD` 只有一個 bit，記不得來過幾次。"
+            },
+            {
+              "text": "0 次，因為 thread 本來就醒著",
+              "misconception": "以為 thread 忙的時候，新的中斷不會留下紀錄",
+              "why": "叫醒確實沒有效果，但旗標已經設成 1。thread 睡之前會檢查它。"
+            },
+            {
+              "text": "1 次，因為旗標只記得還有事要做",
+              "correct": true,
+              "why": "第一次中斷把旗標設成 1，後面 4 次看到已經是 1 就返回。thread 取走旗標，再跑一次。"
+            },
+            {
+              "text": "4 次，第一次中斷併到正在跑的那次",
+              "misconception": "以為只有第一次中斷會被合併",
+              "why": "旗標在這次 thread_fn 開始前就取走了，所以新的中斷會重新設旗標。但旗標不會累加。"
+            }
+          ],
+          "evidence": [
+            "注意 IRQTF_RUNTHREAD 是一個 bit 不是計數器。",
+            "test_and_set_bit(IRQTF_RUNTHREAD, &action->thread_flags)"
+          ]
+        },
+        {
+          "id": "s2-c2",
+          "q": "同樣是 edge 中斷、沒有 ONESHOT。有人寫的 thread_fn 每次只從裝置取一筆資料。第一次執行取完第一筆後還沒返回，裝置又來 3 次中斷，每次多一筆資料。等 thread 睡著後，裝置裡還剩幾筆？",
+          "options": [
+            {
+              "text": "剩 2 筆，要等下次中斷才會再取",
+              "correct": true,
+              "why": "3 次中斷只換來再跑一次 thread_fn，取走 1 筆，剩下 2 筆。所以 thread_fn 要一次把積著的事件都處理完。"
+            },
+            {
+              "text": "剩 0 筆，因為 3 次中斷會再跑 3 次",
+              "misconception": "以為中斷次數和 thread_fn 次數相同",
+              "why": "跑幾次由旗標決定，而旗標只有 0 和 1。3 次中斷會合併。"
+            },
+            {
+              "text": "剩 3 筆，因為忙的時候來的都不算",
+              "misconception": "以為 thread 忙的時候，新的中斷完全被忽略",
+              "why": "旗標仍會設成 1，所以 thread_fn 會再跑一次。"
+            },
+            {
+              "text": "剩 1 筆，正在跑的那次會多取一筆",
+              "misconception": "以為正在跑的 thread_fn 會自動接手新的資料",
+              "why": "題目說每次執行只取一筆，正在跑的這次已經取完了。"
+            }
+          ],
+          "evidence": [
+            "所以 thread_fn 要把裝置裡積著的事件全部處理完，不能假設一次呼叫對一個事件。",
+            "第二次 thread_fn 要一次收完這三次的事件。"
+          ]
+        }
+      ],
+      "reteach": "想像信箱上有一面小旗子。郵差放信之後把旗子立起來，如果旗子已經立著，他放完信就走。你看到旗子立著，就把旗子放倒，再去開信箱。旗子只告訴你「有信」，沒有告訴你有幾封。做題時先分清楚：題目問的是旗子，還是信箱裡的信？比喻到這裡為止：真的信箱你會順手全部拿完，thread_fn 會不會全部拿完，要看 driver 怎麼寫。",
+      "deeper": {
+        "q": "thread 睡下去之前，為什麼要先設成 `TASK_INTERRUPTIBLE`，再檢查旗標？",
+        "a": "如果先檢查再設狀態，中斷可能剛好落在中間：旗標設了，叫醒也做了，但 thread 那時還醒著，接著就睡下去，錯過這次叫醒。先設狀態，這段時間的叫醒就會把它改回可執行。"
+      }
+    },
+    {
+      "n": 3,
+      "title": "做完之前遮住這條線",
+      "probe": {
+        "id": "s3-probe",
+        "q": "裝置用 level 觸發，把中斷線拉著不放。CPU 處理完，寫 eoi 告訴 GIC。你覺得這個動作會讓裝置放開中斷線嗎？",
+        "options": [
+          {
+            "text": "不會，要去裝置那邊把原因清掉",
+            "level": "solid",
+            "reply": "對。往下讀時留意：如果清除的動作只能在 thread 裡做，中間這段時間要怎麼辦？"
+          },
+          {
+            "text": "會，eoi 就是通知裝置已經處理完",
+            "level": "misconception",
+            "reply": "eoi 是寫給中斷控制器的，裝置不知道這件事。往下讀時看看，裝置的線一直拉著會怎樣。"
+          },
+          {
+            "text": "不會，但 GIC 會記得，不會再送",
+            "level": "partial",
+            "reply": "前半對。後半先存疑：GIC 在 eoi 之後再看一次這條線，會看到什麼？"
+          },
+          {
+            "text": "不確定",
+            "level": "unsure",
+            "reply": "先想一下：這條線是誰拉的？誰才有辦法讓它放開？"
+          }
+        ],
+        "evidence": [
+          "硬中斷 eoi 之後，裝置的線還是拉著的，GIC 立刻再送一次。"
+        ]
+      },
+      "confirm": [
+        {
+          "id": "s3-c1",
+          "q": "GICv3 上的 level 中斷，driver 給了 `IRQF_ONESHOT`。primary 回傳 `IRQ_WAKE_THREAD`，thread 還沒開始跑。這次硬中斷的結尾，kernel 會對 GIC 做什麼？",
+          "options": [
+            {
+              "text": "做 eoi，並且馬上解開遮罩",
+              "misconception": "以為硬中斷結束時就可以解開遮罩",
+              "why": "遮罩這時解開的話，裝置的線還拉著，馬上又會再中斷。"
+            },
+            {
+              "text": "eoi 和遮罩都留著，等 thread 一起處理",
+              "misconception": "以為 eoi 也要等到 thread 做完",
+              "why": "等 thread 處理的只有遮罩。這裡的 chip 會在硬中斷的結尾做 eoi。"
+            },
+            {
+              "text": "先不做 eoi，只解開遮罩",
+              "misconception": "把 eoi 和解開遮罩的時機對調",
+              "why": "兩件事剛好弄反了。這次收下來的中斷要做 eoi，遮罩才是要留著的。"
+            },
+            {
+              "text": "做 eoi，但繼續遮著這條線",
+              "correct": true,
+              "why": "還有 thread 要跑，所以結尾只做 eoi，遮罩先留著。這時解開的話，線還拉著，馬上又會再中斷。"
+            }
+          ],
+          "evidence": [
+            "threads_oneshot 非 0（有 thread 要跑）就保持 mask，只做 eoi。解開的責任交給 thread"
+          ]
+        },
+        {
+          "id": "s3-c2",
+          "q": "兩個 driver 共用一條 level 中斷線，都給了 `IRQF_ONESHOT`。一次中斷把兩邊的 thread 都叫醒。甲的 thread 先做完，乙的還在跑，期間沒有新的中斷。這條線現在怎樣？",
+          "options": [
+            {
+              "text": "已經解開，由先做完的甲負責",
+              "misconception": "以為只要有一個 thread 做完就解開",
+              "why": "甲做完時只清掉自己的 bit。`threads_oneshot` 還不是 0，不會解開。"
+            },
+            {
+              "text": "還遮著，要等乙也做完",
+              "correct": true,
+              "why": "`threads_oneshot` 每個 thread 一個 bit。乙的 bit 還在，條件不成立。乙的來源可能還沒清掉，太早解開會馬上再中斷。"
+            },
+            {
+              "text": "還遮著，要等下一次硬中斷來解開",
+              "misconception": "以為解開遮罩是硬中斷的工作",
+              "why": "遮著的時候，這條線不會再送硬中斷進來，等不到。"
+            },
+            {
+              "text": "已經解開，因為硬中斷早就返回了",
+              "misconception": "把硬中斷返回當成解開遮罩的時間點",
+              "why": "硬中斷返回時，看到還有 thread 要跑，就把遮罩留著。"
+            }
+          ],
+          "evidence": [
+            "desc->threads_oneshot &= ~action->thread_mask;",
+            "if (!desc->threads_oneshot && !irqd_irq_disabled(&desc->irq_data) &&"
+          ]
+        }
+      ],
+      "reteach": "想像門鈴的按鈕卡住了，會一直響。你先把門鈴靜音，再去找工具修按鈕，修好才取消靜音。如果還沒修就取消靜音，它馬上又響，你就沒辦法專心修。比喻到這裡為止：「我聽到了」和「取消靜音」在 kernel 裡是兩個不同的動作，對應 eoi 和 unmask。",
+      "deeper": {
+        "q": "只給 thread_fn、primary 填 NULL，又忘了給 `IRQF_ONESHOT`，會怎樣？",
+        "a": "一般情況下註冊會直接失敗，回傳 `-EINVAL`，並在 dmesg 留下訊息。因為預設的 primary 不會去清裝置，遇到 level 中斷就會一直重來。例外是 chip 標了 `IRQCHIP_ONESHOT_SAFE`。"
+      }
+    },
+    {
+      "n": 4,
+      "title": "不改 driver 就把所有 handler 搬進 thread",
+      "probe": {
+        "id": "s4-probe",
+        "q": "某個即時系統希望 handler 都搬到 thread 裡跑，但樹裡有幾千個 driver，不可能一個一個改。你覺得 kernel 可以從哪裡下手？",
+        "options": [
+          {
+            "text": "請排程器攔住 handler，改排到 thread 裡跑",
+            "level": "misconception",
+            "reply": "硬中斷的 handler 不歸排程器管，排程器攔不到它。再想一下：所有 driver 要接上中斷，都得經過哪個入口？"
+          },
+          {
+            "text": "中斷來的時候，再臨時建 thread 去跑",
+            "level": "partial",
+            "reply": "不改 driver 這一點有做到。但每次中斷都建 thread 太慢了，有沒有更早的時機？"
+          },
+          {
+            "text": "在 driver 登記 handler 時，把它換掉",
+            "level": "solid",
+            "reply": "對。往下讀時留意：原本的 handler 以為自己在什麼環境裡跑？換了地方要補上什麼？"
+          },
+          {
+            "text": "不確定",
+            "level": "unsure",
+            "reply": "先想一下：每個 driver 要接上中斷，都得呼叫哪個函式？kernel 在那裡看得到哪些資訊？"
+          }
+        ],
+        "evidence": [
+          "讓 __setup_irq() 改寫註冊內容：原本的 handler 搬到 thread_fn。"
+        ]
+      },
+      "confirm": [
+        {
+          "id": "s4-c1",
+          "q": "非 RT kernel，用 `threadirqs` 開機。driver 用 `request_irq()` 註冊一條一般的裝置中斷，沒有給特別的旗標。它的 handler 在哪裡跑？可以睡嗎？",
+          "options": [
+            {
+              "text": "在 irq thread 裡跑，而且可以睡",
+              "misconception": "以為搬進 thread 就可以睡",
+              "why": "在 irq thread 沒錯。但呼叫它之前先關了 BH 和中斷，所以不能睡。"
+            },
+            {
+              "text": "在 hardirq 裡跑，不能睡",
+              "misconception": "以為用 `request_irq()` 註冊的都在 hardirq 跑",
+              "why": "`threadirqs` 會在註冊時，把這種 handler 搬到 thread_fn。"
+            },
+            {
+              "text": "在 irq thread 裡跑，但不能睡",
+              "correct": true,
+              "why": "註冊時 handler 被搬到 thread。非 RT 時，kernel 會先關 BH 和中斷再呼叫它，重建原本的環境。"
+            },
+            {
+              "text": "在 softirq 裡跑，不能睡",
+              "misconception": "把 irq thread 和 softirq 當成同一種脈絡",
+              "why": "`threadirqs` 搬去的地方是 irq thread，不是 softirq。"
+            }
+          ],
+          "evidence": [
+            "原本的 handler 搬到 thread_fn。",
+            "非 RT 時關 BH 和中斷，handler 裡照樣不能睡。"
+          ]
+        },
+        {
+          "id": "s4-c2",
+          "q": "同一個用 `threadirqs` 開機的非 RT kernel。另一個 driver 自己給了 primary 和 thread_fn，並且帶 `IRQF_ONESHOT`。它的 primary 在哪裡跑？可以睡嗎？",
+          "options": [
+            {
+              "text": "在 hardirq 裡跑，不能睡",
+              "correct": true,
+              "why": "`irq_setup_forced_threading()` 看到 `IRQF_ONESHOT` 就直接返回，不搬它。所以 primary 留在 hardirq。"
+            },
+            {
+              "text": "在 irq thread 裡跑，不能睡",
+              "misconception": "以為 `threadirqs` 會搬走所有的 primary",
+              "why": "會被搬走的是沒有那幾種旗標的 handler。這裡帶了 `IRQF_ONESHOT`。"
+            },
+            {
+              "text": "在 irq thread 裡跑，可以睡",
+              "misconception": "把 thread_fn 的環境當成 primary 的環境",
+              "why": "這說的是 thread_fn。題目問的是 primary。"
+            },
+            {
+              "text": "在 hardirq 裡跑，可以睡",
+              "misconception": "以為有 thread_fn 配合，primary 就可以睡",
+              "why": "在 hardirq 沒錯，但 hardirq 裡不能睡，和有沒有 thread_fn 無關。"
+            }
+          ],
+          "evidence": [
+            "if (new->flags & (IRQF_NO_THREAD | IRQF_PERCPU | IRQF_ONESHOT))",
+            "primary 加 thread_fn，帶 IRQF_ONESHOT | hardirq，不能睡 | hardirq，不能睡 | hardirq，不能睡"
+          ]
+        }
+      ],
+      "reteach": "想像公司規定訪客一律改到二樓接待。櫃台在登記時就把地點改掉，訪客自己不用改資料。二樓的房間還特地布置成和一樓一樣，讓訪客照原本的方式做事。但登記表上有幾種註記，櫃台看到就不改。做題時先看表上寫了什麼，再決定人在哪一樓。比喻到這裡為止：房間布置得一樣，代表原本不能做的事，搬過去也還是不能做。",
+      "deeper": {
+        "q": "為什麼 `request_irq()` 的 handler 和 task 共用資料時，task 端建議用 `spin_lock_irqsave()`？",
+        "a": "因為 handler 在三種開機方式下，執行的地方不同。task 端用 `spin_lock_irqsave()`，搭配 handler 端的 `spin_lock()`，三種都是對的，driver 不必知道這台機器怎麼開機。"
+      }
+    }
+  ]
+}

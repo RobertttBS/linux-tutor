@@ -35,7 +35,7 @@ Current blocking issue: 無
 - [x] 搬架構、改掉 Zephyr 字樣、圖轉文字、動畫控制、進度標記的程式
 - [x] 測試、審題關卡、文件
 - [x] Ch2 第 1 回範本（題庫、審題、注入、CLI 走完一堂課）
-- [ ] 26 章題庫。完成的章：2
+- [ ] 26 章題庫。完成的章：2、8
 - [ ] 全部頁面 1440、390 檢查；模擬學生試用；pm-review；PARITY 逐項驗收；完工前再看 Zephyr 有沒有新改動
 
 決定（都可以改）：
@@ -49,6 +49,15 @@ Current blocking issue: 無
 
 發現的教材問題（不改正文，只記錄）：
 - 2-5 第 2 節（不是錯，不夠完整）：找空位只寫 `mas_empty_area()`，原始碼另有由高往低找的 `mas_empty_area_rev()`（`mm/vma.h:689`）。
+- **7-3 第 5 節「問題」（錯）**：寫「exec 剛丟掉整個位址空間」，選 CPU 時其實還沒丟。`fs/exec.c:1858` 先 `sched_exec()`，`:1865` 才 `exec_binprm()`。建議改「exec 即將丟掉」。改了要重審 7-3 s5-c1（`evidence` 引用這句）。
+- 5-1 第 4 節（容易誤解）：`current`「每次進 kernel 時放進去一次」，只有從 EL0 進來才寫 `SP_EL0`。
+- 25-6 第 3 節表格（可更精確）：等一週是重送或詢問的下限；加 `RESEND` 重寄是「a couple of weeks」後（`submitting-patches.rst` 374–378 行）。
+- **10-5 第 6 節〔1〕（少條件）**：「Tree SRCU 一開始沒有樹，爭用嚴重時才配置」只在 `nr_cpu_ids` 小於 `big_cpu_lim`（預設 128）時成立（`kernel/rcu/srcutree.c` 62–66、2463–2468）。
+- **19-1 第 4 節（錯）**：listener「上次在這個 CPU 收過的」分數較高，不成立。`tcp_v4_rcv()` 在 `TCP_LISTEN` 就先跳走，不會執行 `sk_incoming_cpu_update()`。建議改「用 `SO_INCOMING_CPU` 指定為這個 CPU 的」。
+- 19-1 第 3 節（未確認）：hash 秘密值看起來是第一次用到時產生，不是開機時（`net/ipv4/inet_hashtables.c:34`）。
+- 8-2 第 5 節（可更精確）：100000 次一輪，從出現沒人認領的中斷後才開始數（`kernel/irq/spurious.c` 355–359）。
+- 11-5 第 6 節（錯，輕微）：「解釋了上一節的數字」應為第 2 節；節錄寫 `capacity = 26`、實測 28，差距來自進位到 kmalloc 大小（`mm/slub.c` 8039–8046），正文沒說。
+- **18-5 第 2 節表格（太絕對）**：「ethtool_ops 只持 instance lock」是預設；`op_needs_rtnl` 要求的操作和會改 features 的 ioctl 仍先拿 rtnl（`net/ethtool/ioctl.c` 3604–3641、`netdevices.rst` 375–382）。建議改「預設只持 instance lock」。
 
 ## Architecture and decisions
 

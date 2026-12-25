@@ -1,0 +1,444 @@
+{
+  "page": "codestory/08-interrupts/03-softirq.html",
+  "title": "回去之前把剩下的做完",
+  "vocab": [
+    "Linux",
+    "kernel",
+    "softirq",
+    "hardirq",
+    "bottom half",
+    "BH",
+    "raise_softirq",
+    "pending",
+    "bitmask",
+    "ksoftirqd",
+    "NET_RX",
+    "NET_TX",
+    "TASKLET",
+    "tasklet",
+    "HRTIMER",
+    "RCU",
+    "preempt_count",
+    "SOFTIRQ_OFFSET",
+    "handle_softirqs",
+    "need_resched",
+    "jiffies",
+    "HZ",
+    "per-CPU",
+    "cache",
+    "spinlock",
+    "spin_lock_bh",
+    "spin_lock_irqsave",
+    "local_bh_disable",
+    "local_bh_enable",
+    "process context",
+    "死結",
+    "待辦",
+    "向量",
+    "預算"
+  ],
+  "sections": [
+    {
+      "n": 1,
+      "title": "準備一張固定的待辦表",
+      "probe": {
+        "id": "s1-probe",
+        "q": "handler 想登記一件「待會要做」的工作。假設每次登記都要先配置一個節點，這時記憶體剛好不夠。你覺得會怎樣？",
+        "options": [
+          {
+            "text": "登記失敗，這件工作可能就漏掉了",
+            "level": "solid",
+            "reply": "對。往下讀時想一下：如果工作的種類很少又固定，登記一次最少要做多少事？"
+          },
+          {
+            "text": "沒關係，handler 睡一下，等記憶體空出來",
+            "level": "misconception",
+            "reply": "handler 裡不能睡，它借用的是別人的身分。再想一下：等不了的話，這次登記會怎樣？"
+          },
+          {
+            "text": "多試幾次，通常就拿得到記憶體",
+            "level": "partial",
+            "reply": "有時候試得到，但這時中斷是關著的，試越久，別的中斷等越久。再想一下：有沒有辦法不用配置？"
+          },
+          {
+            "text": "不確定",
+            "level": "unsure",
+            "reply": "先回想第 1 回：handler 裡不能睡。拿不到記憶體又不能等，還剩下什麼選擇？"
+          }
+        ],
+        "evidence": [
+          "queue 要配置節點、要鎖。",
+          "登記只要一次 OR，不可能失敗。"
+        ]
+      },
+      "confirm": [
+        {
+          "id": "s1-c1",
+          "q": "CPU2 的 handler 在同一次中斷裡，連續登記了兩次 `NET_RX` softirq。登記前待辦是空的，之後也沒有別人登記。`net_rx_action()` 會因此被呼叫幾次？",
+          "options": [
+            {
+              "text": "兩次，登記幾次就會執行幾次",
+              "misconception": "把 bitmask 當成會排隊的佇列",
+              "why": "待辦是一組 bit，不是佇列。它記得有沒有登記，記不得登記了幾次。"
+            },
+            {
+              "text": "一次，因為兩次設的是同一個 bit",
+              "correct": true,
+              "why": "登記是在 CPU2 的 bitmask 上 OR 一個 bit。第二次 OR 時那個 bit 已經是 1，結果不變。"
+            },
+            {
+              "text": "零次，第二次登記會取消第一次",
+              "misconception": "把 OR 當成切換開關",
+              "why": "OR 只會把 bit 設成 1，不會把它翻回 0。"
+            },
+            {
+              "text": "每顆 CPU 各一次，因為函式是共用的",
+              "misconception": "以為登記會通知所有的 CPU",
+              "why": "登記的是 CPU2 自己的 bitmask，別顆 CPU 的待辦沒有變。"
+            }
+          ],
+          "evidence": [
+            "登記（raise）就是在本 CPU 的一個 bitmask 上 OR 一個 bit",
+            "pending bitmask 是 per-CPU 的，而且在哪顆 CPU raise，就在哪顆 CPU 執行。"
+          ]
+        },
+        {
+          "id": "s1-c2",
+          "q": "CPU0 和 CPU1 幾乎同時收到中斷，兩邊的 handler 各登記一次 `NET_RX`。兩顆 CPU 都沒有關 BH。接下來 `net_rx_action()` 會怎麼執行？",
+          "options": [
+            {
+              "text": "合併成一次，由先登記的 CPU 執行",
+              "misconception": "以為全機共用一份待辦",
+              "why": "同一個 bitmask 裡才會合併。這裡是兩顆 CPU 各自的 bitmask。"
+            },
+            {
+              "text": "跑兩次，但第二顆要等第一顆做完",
+              "misconception": "以為同一種 softirq 在全機會排隊執行",
+              "why": "softirq 本身沒有這種保證。共用的資料要由函式自己保護。"
+            },
+            {
+              "text": "合併成一次，由最閒的 CPU 執行",
+              "misconception": "以為 kernel 會替 softirq 挑選 CPU",
+              "why": "在哪顆 CPU 登記，就在哪顆 CPU 執行，不會另外挑 CPU。"
+            },
+            {
+              "text": "兩顆 CPU 各跑一次，而且可能同時跑",
+              "correct": true,
+              "why": "兩顆 CPU 各有自己的待辦，各自在返回前處理。所以函式裡共用的資料要自己保護。"
+            }
+          ],
+          "evidence": [
+            "pending bitmask 是 per-CPU 的，而且在哪顆 CPU raise，就在哪顆 CPU 執行。",
+            "代價是同一個 softirq 可以同時在不同 CPU 上跑，裡面的共用資料要自己保護。"
+          ]
+        }
+      ],
+      "reteach": "想像每個人桌上有一張印好的檢查表，表上固定 10 格。想起一件待辦，就在自己那張表的格子上打勾。打勾很快，不用拿新的紙，也不用問別人。判斷題目時先問兩件事：這是誰的表？那一格原本勾了沒？比喻到這裡為止：真的檢查表做完一格擦一格，softirq 是先把整張抄走，再一次清空。",
+      "deeper": {
+        "q": "在一般的 process context 登記 softirq，為什麼有時要叫醒 ksoftirqd？",
+        "a": "因為這時沒有「中斷返回」這條路可以順便處理。如果只設 bit，要等到下一次中斷才會被看到。叫醒 ksoftirqd，可以讓它早一點執行。"
+      }
+    },
+    {
+      "n": 2,
+      "title": "開著中斷把待辦做完",
+      "probe": {
+        "id": "s2-probe",
+        "q": "handler 把不急的工作延到後面才做。如果做這些工作時仍然關著中斷，你覺得延後還有用嗎？",
+        "options": [
+          {
+            "text": "有用，handler 變短就已經達到目的",
+            "level": "misconception",
+            "reply": "handler 是變短了，但關中斷的總時間呢？往下讀時算一下，新的中斷要等到什麼時候。"
+          },
+          {
+            "text": "有用，但這些工作只能做很少一點",
+            "level": "partial",
+            "reply": "做少一點確實會減少影響。再想一下：有沒有辦法讓工作可以多做，又不擋住新的中斷？"
+          },
+          {
+            "text": "沒什麼用，新的中斷一樣要等",
+            "level": "solid",
+            "reply": "對。往下讀時留意：開了中斷之後，做到一半又有人登記，kernel 怎麼避免漏掉？"
+          },
+          {
+            "text": "不確定",
+            "level": "unsure",
+            "reply": "先想一下：另一個裝置在這段時間舉手，CPU 如果還關著中斷，會聽到嗎？"
+          }
+        ],
+        "evidence": [
+          "如果仍關著中斷做，延後就沒有意義。"
+        ]
+      },
+      "confirm": [
+        {
+          "id": "s2-c1",
+          "q": "非 RT kernel。CPU 在中斷尾端跑一輪 softirq，抄走的待辦有 `TASKLET` 和 `RCU`。正在跑 `TASKLET` 時，另一個中斷登記了 `NET_RX`。預算還夠，`NET_RX` 什麼時候執行？",
+          "options": [
+            {
+              "text": "這個中斷返回前，先插隊把它做完",
+              "misconception": "以為每個中斷返回時都會處理 softirq",
+              "why": "返回前會檢查是不是打斷了 softirq。這裡是，所以它只留下登記就走。"
+            },
+            {
+              "text": "`TASKLET` 一跑完就執行，排在 `RCU` 前面",
+              "misconception": "以為這一輪會隨時查看最新的待辦",
+              "why": "這一輪只看先前抄走的那份，裡面沒有 `NET_RX`。所以 `TASKLET` 之後接的是 `RCU`。"
+            },
+            {
+              "text": "`RCU` 也跑完，再看一次待辦的時候",
+              "correct": true,
+              "why": "待辦在開中斷之前就清過，新登記的 bit 會留著。這一輪做完後再看一次，就會再做一輪。"
+            },
+            {
+              "text": "要等到下一次有中斷來，才會處理",
+              "misconception": "以為錯過這一輪，就要等別的中斷",
+              "why": "不必等別的中斷。外層的迴圈結束前，會自己再檢查。"
+            }
+          ],
+          "evidence": [
+            "先把整份 bitmask 拿走並清零，才開中斷。之後新 raise 的 bit 落在乾淨的 mask 上，這一輪做完再看一次。",
+            "再看一次待辦：不是空的。抄過來，跳回 restart 再做一輪，剛才那次登記就補到了。"
+          ]
+        },
+        {
+          "id": "s2-c2",
+          "q": "有人把順序改成：抄走待辦、開中斷、把待辦清成 0、執行這一輪。抄走的只有 `TIMER`。剛開中斷、還沒清零時，一個中斷登記了 `NET_RX`。結果會怎樣？",
+          "options": [
+            {
+              "text": "`NET_RX` 的登記被清掉，沒有人去執行",
+              "correct": true,
+              "why": "抄走的那份裡沒有它，待辦裡的 bit 又馬上被清成 0。要等下次有人再登記 `NET_RX`，它才會執行。"
+            },
+            {
+              "text": "`NET_RX` 晚一輪執行，不會漏掉",
+              "misconception": "以為登記過的工作，之後都找得回來",
+              "why": "晚一輪執行，靠的是 bit 還留在待辦裡。這個順序會把它清掉。"
+            },
+            {
+              "text": "`NET_RX` 在這一輪執行，因為登記得早",
+              "misconception": "以為執行的時候看的是待辦本身",
+              "why": "這一輪用的是抄走的那一份。抄的時候，它還沒有登記。"
+            },
+            {
+              "text": "`NET_RX` 執行兩次，因為有兩份待辦",
+              "misconception": "以為登記會同時寫進兩份待辦",
+              "why": "兩份裡都沒有留下它：抄走的那份沒抄到，待辦這份被清掉。"
+            }
+          ],
+          "evidence": [
+            "順序是關鍵：先把整份 bitmask 拿走並清零，才開中斷。",
+            "待辦馬上清成 0。要做的事已經抄走了，不會掉。"
+          ]
+        }
+      ],
+      "reteach": "想像門口有一塊留言板，你要照著留言辦事。做法是：先把留言抄到自己的紙上，擦乾淨板子，再打開門讓人進來。之後別人寫的新留言會留在板子上，你辦完手上這張紙，再回去看板子。遇到順序被改掉的題目，就一步一步問：這條留言現在在紙上，還是在板子上？比喻到這裡為止：門就是硬中斷的開關，只管這一顆 CPU。",
+      "deeper": {
+        "q": "跑 softirq 的時候又來一個中斷，它返回前怎麼知道不要再開一層 softirq？",
+        "a": "跑 softirq 時，`preempt_count` 的 softirq 欄不是 0。返回路徑要求 `irq_count()` 剛好等於 `HARDIRQ_OFFSET`，這時不成立，所以它直接返回。"
+      }
+    },
+    {
+      "n": 3,
+      "title": "超過預算就交給普通的 thread",
+      "probe": {
+        "id": "s3-probe",
+        "q": "假設中斷尾端規定只能做一輪 softirq，做完就回到被打斷的 task，也沒有別人接手。這一輪期間新登記的工作，你覺得會怎樣？",
+        "options": [
+          {
+            "text": "馬上會做，task 一回去就先處理它",
+            "level": "misconception",
+            "reply": "task 回去之後，接著跑的是它自己的程式，它不知道有新的登記。往下讀時想一下：那要靠誰來處理？"
+          },
+          {
+            "text": "還登記著，但可能要等到下一個中斷",
+            "level": "solid",
+            "reply": "對。往下讀時留意：只做一輪會讓工作等太久，一直做又會有什麼問題？"
+          },
+          {
+            "text": "會一直等，除非有人再登記一次同樣的工作",
+            "level": "partial",
+            "reply": "要等是對的，但登記還留著，不必再登記一次。再想一下：下一次會看待辦的是什麼時候？"
+          },
+          {
+            "text": "不確定",
+            "level": "unsure",
+            "reply": "先想一下：待辦是在中斷返回的路上看的。這次已經走完了，下一次走這條路是什麼時候？"
+          }
+        ],
+        "evidence": [
+          "一次只做一輪又會讓封包等到下一個中斷。"
+        ]
+      },
+      "confirm": [
+        {
+          "id": "s3-c1",
+          "q": "非 RT kernel。中斷尾端做完第 3 輪 softirq，待辦裡還有工作。時間還沒到期限，但是 `need_resched()` 已經成立。接下來會怎樣？",
+          "options": [
+            {
+              "text": "繼續做到第 10 輪，再讓別人排程",
+              "misconception": "以為停下來的條件只有做滿 10 輪",
+              "why": "10 輪只是上限之一。有人需要排程時，會更早停下來。"
+            },
+            {
+              "text": "停下來，剩下的登記清掉重來",
+              "misconception": "把停下來當成取消剩下的工作",
+              "why": "停下來時沒有清掉待辦的 bit，工作還登記著。"
+            },
+            {
+              "text": "繼續做完所有待辦，之後才排程",
+              "misconception": "以為 softirq 要全部做完才會停",
+              "why": "這樣就沒有預算可言了。待辦可能一直補進來，做不完。"
+            },
+            {
+              "text": "停下來，叫醒 ksoftirqd 接手剩下的",
+              "correct": true,
+              "why": "三個停止條件只要有一個成立就停。剩下的 bit 還在，交給本 CPU 的 ksoftirqd。"
+            }
+          ],
+          "evidence": [
+            "三個條件任一成立就停：時間到（原始碼寫 2 ms）、有人需要排程、已經做滿 10 輪。停下來不是丟掉工作，bit 還在，只是叫醒本 CPU 的 ksoftirqd/N。"
+          ]
+        },
+        {
+          "id": "s3-c2",
+          "q": "非 RT kernel。某個 softirq 每輪做完又登記自己，總共要跑 14 輪。每輪都很短，沒超過時間，沒人要排程，也沒有其他中斷。這 14 輪怎麼分配？",
+          "options": [
+            {
+              "text": "14 輪都在中斷尾端做完",
+              "misconception": "以為每輪夠短，就不會用完預算",
+              "why": "輪數到了上限就會停，不會因為剩下不多就做完。"
+            },
+            {
+              "text": "中斷尾端 1 輪，ksoftirqd 13 輪",
+              "misconception": "以為只要又登記一次，就立刻換手",
+              "why": "待辦還有工作時，只要預算還夠，就會跳回去再做一輪，不是做一輪就換手。"
+            },
+            {
+              "text": "中斷尾端 10 輪，ksoftirqd 4 輪",
+              "correct": true,
+              "why": "另外兩個條件都不成立，所以由輪數上限決定。做滿 10 輪換手，14 減 10 剩 4 輪。"
+            },
+            {
+              "text": "中斷尾端 0 輪，ksoftirqd 14 輪",
+              "misconception": "以為 softirq 一開始就交給 ksoftirqd",
+              "why": "中斷返回時先自己做，超過預算才交出去。"
+            }
+          ],
+          "evidence": [
+            "#define MAX_SOFTIRQ_RESTART 10",
+            "已經做滿 10 輪",
+            "if (time_before(jiffies, end) && !need_resched() &&"
+          ]
+        }
+      ],
+      "reteach": "想像你在上班途中順路幫鄰居寄信。先講好界線：最多跑幾趟、最晚幾點、公司一打電話就停。碰到任何一條，就把剩下的信交給專門的人，自己先去上班。看題目時，把三條界線一條一條檢查，看哪一條先碰到。比喻到這裡為止：接手的 ksoftirqd 和你共用同一顆 CPU，要和你輪流，不是另外有人同時在跑。",
+      "deeper": {
+        "q": "`top` 裡 ksoftirqd 用了很多 CPU，下一步查什麼？",
+        "a": "這表示 softirq 的量超過中斷返回時消化得了的量。先看 `/proc/softirqs`，找出哪一個向量增加得最快，再往那個子系統查。"
+      }
+    },
+    {
+      "n": 4,
+      "title": "用關掉 BH 保護共用資料",
+      "probe": {
+        "id": "s4-probe",
+        "q": "同一顆 CPU 上，一個 task 拿著 spinlock 時被打斷。打斷它的程式也要拿同一把鎖。你覺得會怎樣？",
+        "options": [
+          {
+            "text": "會卡死，因為 task 沒有機會放鎖",
+            "level": "solid",
+            "reply": "對。往下讀時留意：要避免它，可以從哪一邊下手？"
+          },
+          {
+            "text": "等一下就好，task 很快會放鎖",
+            "level": "misconception",
+            "reply": "在別顆 CPU 上等，確實是這樣。但這裡只有一顆 CPU，想想看：等鎖的時候，task 有機會跑嗎？"
+          },
+          {
+            "text": "會出錯，spinlock 不能在中斷裡用",
+            "level": "partial",
+            "reply": "會出事是對的，但中斷裡可以用 spinlock。真正的問題在於：打斷了誰？"
+          },
+          {
+            "text": "不確定",
+            "level": "unsure",
+            "reply": "先把兩個人的處境寫下來：一個在等鎖，一個拿著鎖但被打斷。誰能先往前走？"
+          }
+        ],
+        "evidence": [
+          "持鎖的人是被它打斷的程式，永遠等不到。"
+        ]
+      },
+      "confirm": [
+        {
+          "id": "s4-c1",
+          "q": "非 RT kernel。task 和 softirq 共用一份資料。task 端用 `spin_lock_bh()`，softirq 端用 `spin_lock()`。為什麼在同一顆 CPU 上不會死結？",
+          "options": [
+            {
+              "text": "task 持鎖期間，這顆 CPU 不跑 softirq",
+              "correct": true,
+              "why": "關掉 BH 之後，softirq 會先欠著，等 task 放鎖並打開 BH 才跑。它不會打斷拿著鎖的 task。"
+            },
+            {
+              "text": "softirq 等不到鎖時，會先睡著讓出 CPU",
+              "misconception": "以為 softirq 等鎖時可以睡眠",
+              "why": "softirq 不能睡。`spin_lock()` 等鎖的時候是在原地打轉。"
+            },
+            {
+              "text": "task 持鎖期間，softirq 改到別顆 CPU 跑",
+              "misconception": "以為關掉 BH 會把 softirq 搬到別顆 CPU",
+              "why": "在哪顆 CPU 登記，就在哪顆 CPU 執行。這裡只是延後，沒有搬走。"
+            },
+            {
+              "text": "softirq 發現鎖被拿走，會先放棄再重試",
+              "misconception": "把 `spin_lock()` 當成拿不到就返回的版本",
+              "why": "`spin_lock()` 不會放棄，它會一直等到拿到為止。"
+            }
+          ],
+          "evidence": [
+            "spin_lock_bh() 會在持鎖期間關掉 BH，也就是不准本 CPU 跑 softirq。",
+            "softirq 延到 A 放鎖之後才跑，等的就不會是被它自己打斷的人。"
+          ]
+        },
+        {
+          "id": "s4-c2",
+          "q": "非 RT。這次是 task 和硬中斷 handler 共用資料。task 端用 `spin_lock_bh()`，handler 端用 `spin_lock()`。task 持鎖時，同一顆 CPU 來了這個中斷，會怎樣？",
+          "options": [
+            {
+              "text": "沒事，handler 會延到 task 放鎖之後才跑",
+              "misconception": "以為關掉 BH 也會擋住硬中斷",
+              "why": "會被延後的是 softirq。關掉 BH 沒有關掉硬中斷，handler 照常進來。"
+            },
+            {
+              "text": "沒事，handler 等一下就拿得到鎖",
+              "misconception": "以為被打斷的 task 還能繼續執行",
+              "why": "拿鎖的 task 就在這顆 CPU 上，而且正被 handler 打斷，沒有機會放鎖。"
+            },
+            {
+              "text": "死結，要改用 `spin_lock_irqsave()`",
+              "correct": true,
+              "why": "能打斷 task 的是硬中斷，但 `_bh` 版只擋 softirq。handler 進來後會一直等鎖，所以持鎖期間要關中斷。"
+            },
+            {
+              "text": "死結，要改成 handler 端用 `spin_lock_bh()`",
+              "misconception": "以為要由打斷別人的那一方加上保護",
+              "why": "會死結是對的，但改錯邊了。handler 已經打斷了 task，這時再關 BH 也沒有用。"
+            }
+          ],
+          "evidence": [
+            "process ↔ hardirq | spin_lock_irqsave() | spin_lock()",
+            "規則：能打斷你的那一方，要在你持鎖期間被擋住。",
+            "中斷本身照常進來（BH 只擋 softirq）。"
+          ]
+        }
+      ],
+      "reteach": "想像你走進一間只有一把鑰匙的房間，鑰匙在你口袋裡。如果有人把你按住不准動，然後站在門口等你交出鑰匙，兩個人就都動不了。所以進房間前要先掛牌，擋住會來按住你的那個人。做題時先問：會打斷我的是誰？比喻到這裡為止：在別顆 CPU 上等鎖的人沒有按住你，他等一下就拿得到。",
+      "deeper": {
+        "q": "為什麼 `local_bh_enable()` 有時候會花很久？",
+        "a": "關掉 BH 的期間，softirq 可能累積了工作。打開的那一刻，如果可以執行，就會當場把累積的工作做掉。所以不要在拿著其他 spinlock 或關中斷的時候呼叫它。"
+      }
+    }
+  ]
+}

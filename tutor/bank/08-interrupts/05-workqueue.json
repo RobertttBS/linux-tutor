@@ -1,0 +1,544 @@
+{
+  "page": "codestory/08-interrupts/05-workqueue.html",
+  "title": "交給共用的 worker",
+  "vocab": [
+    "Linux",
+    "kernel",
+    "workqueue",
+    "work_struct",
+    "work item",
+    "worker_pool",
+    "kworker",
+    "cmwq",
+    "highpri",
+    "unbound",
+    "queue_work",
+    "schedule_work",
+    "PENDING",
+    "INIT_WORK",
+    "process_one_work",
+    "nr_running",
+    "kick_pool",
+    "CPU_INTENSIVE",
+    "system_percpu_wq",
+    "system_dfl_wq",
+    "system_bh_wq",
+    "WQ_BH",
+    "WQ_MEM_RECLAIM",
+    "rescuer",
+    "softirq",
+    "tasklet",
+    "mutex",
+    "cancel_work_sync",
+    "disable_work_sync",
+    "free_irq",
+    "devm_free_irq",
+    "timer_shutdown_sync",
+    "use-after-free",
+    "kfree",
+    "併發",
+    "待辦清單",
+    "拆除順序"
+  ],
+  "sections": [
+    {
+      "n": 1,
+      "title": "用共用的 thread 池執行任意函式",
+      "probe": {
+        "id": "s1-probe",
+        "q": "kernel 裡有上百個子系統，偶爾都有工作要延後做。如果全機只建一個 thread，讓大家把工作都交給它，你覺得會有什麼問題？",
+        "options": [
+          {
+            "text": "沒問題，工作排隊一個一個做就好",
+            "level": "misconception",
+            "reply": "如果每個工作都很快，這樣還可以。往下讀時想一下：其中一個工作要等磁碟，後面的會怎樣？"
+          },
+          {
+            "text": "工作只用得到一顆 CPU，其他的幫不上忙",
+            "level": "partial",
+            "reply": "只有一個 thread 時，同一時間確實只用得到一顆 CPU。再想一下：正在做的那個工作如果去等磁碟，後面的會怎樣？"
+          },
+          {
+            "text": "一個工作睡很久，後面全部被卡住",
+            "level": "solid",
+            "reply": "對。往下讀時留意：反過來每個子系統各建 thread，又會有什麼浪費？"
+          },
+          {
+            "text": "不確定",
+            "level": "unsure",
+            "reply": "先想一個畫面：全公司只有一個窗口。前面的人要等一份文件送來才能辦完，後面的人怎麼辦？"
+          }
+        ],
+        "evidence": [
+          "只建一個全域 thread，又會讓一個睡很久的工作卡住全部。"
+        ]
+      },
+      "confirm": [
+        {
+          "id": "s1-c1",
+          "q": "兩個 driver 各建了一個 per-CPU、一般優先權的 workqueue。它們都在 CPU1 上呼叫 `queue_work()`，沒有指定 CPU，工作也都是第一次排。這兩個工作通常由誰執行？",
+          "options": [
+            {
+              "text": "CPU1 上兩批不同的 kworker，各做各的",
+              "misconception": "以為每個 workqueue 都有自己的 kworker",
+              "why": "workqueue 不擁有 kworker。兩個 workqueue 的工作會進同一個 pool。"
+            },
+            {
+              "text": "全機共用的同一批 kworker，哪裡有空就去",
+              "misconception": "以為全機只有一個 pool",
+              "why": "這是 per-CPU 的 workqueue，pool 也是每顆 CPU 分開的，不會隨便換 CPU。"
+            },
+            {
+              "text": "呼叫 `queue_work()` 的那個 task 自己",
+              "misconception": "把排入工作當成直接呼叫函式",
+              "why": "`queue_work()` 只把工作放進清單就返回，不會在原地執行。"
+            },
+            {
+              "text": "CPU1 上同一個 pool 裡的那批 kworker",
+              "correct": true,
+              "why": "兩個 workqueue 的規矩相同，在 CPU1 上對應到同一個一般優先權的 pool，由裡面的 kworker 來做。"
+            }
+          ],
+          "evidence": [
+            "多個 workqueue 的工作排進同一個 pool，由同一批 kworker 做。queue_work() 沒有指定 CPU，工作通常就進呼叫端那顆 CPU 的 pool。"
+          ]
+        },
+        {
+          "id": "s1-c2",
+          "q": "機器有 4 顆 CPU，每顆有一般和 highpri 兩個 pool（unbound 和 BH 的不算）。driver 又建了 3 個 per-CPU、一般優先權的 workqueue。pool 會變成幾個？",
+          "options": [
+            {
+              "text": "8 個，和原本一樣",
+              "correct": true,
+              "why": "4 顆 CPU 各 2 個，共 8 個。新的 workqueue 只是新的規矩，工作仍然進原本的 pool。"
+            },
+            {
+              "text": "11 個，每個 workqueue 多一個",
+              "misconception": "以為每建一個 workqueue 就多一個 pool",
+              "why": "3 個 workqueue 不會各帶來一個 pool。pool 按 CPU 和優先權分，大家共用。"
+            },
+            {
+              "text": "20 個，每顆 CPU 再多 3 個",
+              "misconception": "以為每個 workqueue 在每顆 CPU 上都有專用的 pool",
+              "why": "這是把 3 個 workqueue 乘上 4 顆 CPU，再加上原本的 8 個。pool 不是這樣配的。"
+            },
+            {
+              "text": "4 個，一般優先權的才算",
+              "misconception": "以為每顆 CPU 只有一個 pool",
+              "why": "每顆 CPU 還有一個 highpri 的 pool，要一起算。"
+            }
+          ],
+          "evidence": [
+            "背後執行的是 worker_pool：每顆 CPU 兩個（一般與 highpri），裡面是 kworker thread。",
+            "workqueue 是「這批工作的規矩」，pool 是「誰來做」。"
+          ]
+        }
+      ],
+      "reteach": "想像一棟辦公大樓，每層樓有自己的收發室和幾位收發員。各部門有自己的送件規定，例如急不急、能不能換樓層，但都把件交到同一間收發室，沒有自己的收發員。做題時分開問：這是部門的規定，還是收發室的人手？比喻到這裡為止：收發室的人手平常固定，kworker 的數量會隨工作的情況增減。",
+      "deeper": {
+        "q": "`schedule_work()` 用的是哪一個 workqueue？",
+        "a": "它用系統提供的 `system_percpu_wq`。所以不用自己建 workqueue，也可以把工作延後執行。如果工作會長時間忙算，比較適合用不綁 CPU 的 workqueue，例如 `system_dfl_wq`。"
+      }
+    },
+    {
+      "n": 2,
+      "title": "重複排同一個工作只算一次",
+      "probe": {
+        "id": "s2-probe",
+        "q": "一個 `work_struct` 裡只有一個串列節點。它已經掛在待辦清單上、還沒執行，這時又有人想把它掛一次。你覺得直接再掛會怎樣？",
+        "options": [
+          {
+            "text": "清單上會有兩份，之後執行兩次",
+            "level": "misconception",
+            "reply": "節點只有一個，沒辦法同時在兩個位置。回想第 2 章：同一個節點插入兩次，它的指標會變成什麼樣子？"
+          },
+          {
+            "text": "會弄壞串列，要先擋下來才行",
+            "level": "solid",
+            "reply": "對。往下讀時留意：用什麼來判斷「已經在排隊」，而且兩顆 CPU 同時來也不會出錯？"
+          },
+          {
+            "text": "沒有影響，第二次會蓋掉第一次",
+            "level": "partial",
+            "reply": "最後希望的效果確實是只算一次。但直接再掛，清單前後的鄰居不會自動修好，要有人先檢查。"
+          },
+          {
+            "text": "不確定",
+            "level": "unsure",
+            "reply": "先回想第 2 章的 `list_head`：一個節點只有一組 next 和 prev。它能同時排在兩個位置嗎？"
+          }
+        ],
+        "evidence": [
+          "同一個 work_struct 只有一個串列節點，掛兩次會弄壞串列。"
+        ]
+      },
+      "confirm": [
+        {
+          "id": "s2-c1",
+          "q": "某個 work 已經在待辦清單上，還沒開始執行。這時中斷 handler 又對它呼叫了 3 次 `queue_work()`，用的是同一個 workqueue。這 4 次排入，總共會讓函式執行幾次？",
+          "options": [
+            {
+              "text": "4 次，每次排入都會執行一次",
+              "misconception": "把 PENDING 當成計數器",
+              "why": "PENDING 是一個 bit，不會記次數。後面 3 次都沒有搶到它。"
+            },
+            {
+              "text": "2 次，後面 3 次合併成一次",
+              "misconception": "以為後面來的會合併成另一次",
+              "why": "後面 3 次來的時候，work 還在排隊，沒有新的一次可以排。"
+            },
+            {
+              "text": "1 次，後面 3 次都直接返回",
+              "correct": true,
+              "why": "PENDING 已經是 1，後面 3 次搶不到，直接回傳 false。work 還是只在清單上一次。"
+            },
+            {
+              "text": "0 次，重複排入會取消原本的工作",
+              "misconception": "以為重複排入會造成取消",
+              "why": "搶不到 PENDING 時什麼都不做，不會動到已經在清單上的那一次。"
+            }
+          ],
+          "evidence": [
+            "PENDING bit 是這個 work 的所有權。搶到的人才能把它掛進串列；沒搶到代表它已經在排隊，直接回 false。"
+          ]
+        },
+        {
+          "id": "s2-c2",
+          "q": "另一個 work 的函式已經在 kworker 上執行到一半，清單上沒有它。這時 handler 對它呼叫 2 次 `queue_work()`，用同一個 workqueue。之後會怎樣？",
+          "options": [
+            {
+              "text": "目前這次跑完後，再執行 1 次",
+              "correct": true,
+              "why": "PENDING 在呼叫函式之前就清掉了，所以第 1 次排得進去。第 2 次看到它又在排隊，就直接返回。"
+            },
+            {
+              "text": "不會再執行，因為它正在跑",
+              "misconception": "把正在執行當成還在排隊",
+              "why": "正在執行不等於正在排隊。執行前 PENDING 已經清掉，可以再排一次。"
+            },
+            {
+              "text": "目前這次跑完後，再執行 2 次",
+              "misconception": "以為執行期間的每次排入都會算",
+              "why": "第 1 次排入又把 PENDING 設成 1，第 2 次就搶不到了。"
+            },
+            {
+              "text": "另一個 kworker 馬上同時執行它",
+              "misconception": "以為排入成功就會馬上平行執行",
+              "why": "同一個 work 不會同時在兩個 worker 上跑。它會等目前這次結束。"
+            }
+          ],
+          "evidence": [
+            "process_one_work() 在呼叫函式之前清 PENDING。所以函式執行中又有事件，queue_work() 會成功，跑完再跑一次。"
+          ]
+        }
+      ],
+      "reteach": "想像診所的掛號牌，每位病人只有一張。牌子掛在板子上時，再來說要掛號，櫃台會說「你已經在排了」。牌子不在板子上，才能再掛。所以做題時不要數喊了幾次，要問的是：這一刻，牌子在不在板子上？比喻到這裡為止：真的病人看診時要自己記得拿回牌子，kernel 什麼時候拿下牌子，要看程式怎麼寫。",
+      "deeper": {
+        "q": "work 的函式裡，可以直接 `kfree()` 包住這個 work 的結構嗎？",
+        "a": "可以。函式被呼叫之後，kernel 就不再碰這個 work。但反過來，只要它還可能在排隊或執行，別的地方就不能釋放它。"
+      }
+    },
+    {
+      "n": 3,
+      "title": "只在沒人在跑的時候多叫一個",
+      "probe": {
+        "id": "s3-probe",
+        "q": "pool 想知道自己的 worker 現在是在跑，還是睡著了。你覺得這個消息由誰來通知最可靠？",
+        "options": [
+          {
+            "text": "排程器，worker 睡著和醒來都經過它",
+            "level": "solid",
+            "reply": "對。往下讀時留意：pool 收到「有人睡著了」之後，會先檢查什麼，再決定下一步？"
+          },
+          {
+            "text": "work 函式自己，睡之前先呼叫 pool",
+            "level": "partial",
+            "reply": "時機是對的，睡之前就要通知。但函式常常不知道自己呼叫的東西會不會睡。再想一下：每次睡著，一定會經過哪裡？"
+          },
+          {
+            "text": "timer，固定每隔一段時間去看一次",
+            "level": "misconception",
+            "reply": "定時去看，兩次之間發生的事就會晚知道，這段時間 CPU 可能閒著。往下讀時找找看：誰在 worker 睡著的當下就知道？"
+          },
+          {
+            "text": "不確定",
+            "level": "unsure",
+            "reply": "先想一下：一個 task 睡著時，要換別的 task 上來跑。這件事是誰在做的？"
+          }
+        ],
+        "evidence": [
+          "pool 需要知道 worker「現在是在跑還是睡了」，這件事只有排程器知道。",
+          "任何 worker 進 schedule() 前會通知 workqueue："
+        ]
+      },
+      "confirm": [
+        {
+          "id": "s3-c1",
+          "q": "某顆 CPU 的一般 pool 裡，有 2 個 worker 都在跑，`nr_running` 是 2。清單上還有 1 個工作。這時其中一個 worker 睡著了。pool 會因此叫醒閒著的 worker 嗎？",
+          "options": [
+            {
+              "text": "會，因為有人睡著，要補一個進來",
+              "misconception": "以為每次有人睡著就補一個人",
+              "why": "睡著時確實會通知 pool，但 pool 還要看條件。現在另一個人還在跑。"
+            },
+            {
+              "text": "會，因為清單上還有工作沒有做",
+              "misconception": "以為只要清單不是空的就叫人",
+              "why": "清單有東西只是條件之一，還要看有沒有人在跑。"
+            },
+            {
+              "text": "不會，因為睡著的人還算在跑",
+              "misconception": "以為睡著的 worker 還算在 `nr_running` 裡",
+              "why": "睡著之前就先從 `nr_running` 減掉了。這裡會從 2 變成 1。"
+            },
+            {
+              "text": "不會，因為還有另一個人在跑",
+              "correct": true,
+              "why": "睡著後 `nr_running` 變成 1，不是 0。條件是清單非空，而且沒有人在跑。"
+            }
+          ],
+          "evidence": [
+            "kick_pool() 只在一個條件下叫醒 idle worker：清單非空，而且沒有任何人在跑。",
+            "return !list_empty(&pool->worklist) && !pool->nr_running;"
+          ]
+        },
+        {
+          "id": "s3-c2",
+          "q": "同一顆 CPU 的一般 pool 裡有 3 個工作。每個都先忙算 10 ms，再睡 100 ms，然後結束。CPU intensive 的門檻是 1 秒，worker 夠用，切換時間不計。全部做完大約要多久？",
+          "options": [
+            {
+              "text": "約 110 ms，三個工作同時開始",
+              "misconception": "以為清單有幾個工作就同時開工幾個",
+              "why": "同時開始要有三個 worker 一起跑。但第一個還在忙算時，pool 不會叫第二個。"
+            },
+            {
+              "text": "約 130 ms，忙算排隊，睡眠重疊",
+              "correct": true,
+              "why": "三段忙算一個接一個，共 30 ms。最後一個從第 30 ms 開始睡，再加 100 ms，就是 130 ms。"
+            },
+            {
+              "text": "約 330 ms，一個做完才換下一個",
+              "misconception": "以為 pool 要等工作做完才換下一個",
+              "why": "前一個睡著時，`nr_running` 變成 0，pool 就會叫下一個，不必等它做完。"
+            },
+            {
+              "text": "約 210 ms，一次最多兩個一起做",
+              "misconception": "以為同一顆 CPU 上的 worker 數量有固定上限",
+              "why": "沒有「最多兩個」的限制。只要沒有人在跑、清單還有東西，就會再叫人。"
+            }
+          ],
+          "evidence": [
+            "在跑的人睡著，才叫下一個",
+            "清單非空，而且沒有任何人在跑。",
+            "超過門檻的 worker 被標成 CPU_INTENSIVE，從併發計數拿掉，下一個工作就能開始。"
+          ]
+        }
+      ],
+      "reteach": "想像一間只有一個爐子的廚房。正在用爐子的廚師，如果要等烤箱，就離開爐子去旁邊等。領班看爐子前面有沒有人：沒有人，而且還有菜單，才叫下一位廚師過來。做題時先數一數：這一刻，爐子前面有幾個人？比喻到這裡為止：等完烤箱的廚師回來時，爐子前可能暫時有兩個人，kernel 會讓他們輪流用。",
+      "deeper": {
+        "q": "要長時間忙算的工作，為什麼建議放 unbound 的 workqueue？",
+        "a": "綁 CPU 的 pool 要等在跑的人睡著，才叫下一個。一直忙算不睡的工作，會讓後面的排隊，直到超過門檻。unbound 的 pool 不做這種併發管理，由排程器把 worker 分散到各個 CPU。"
+      }
+    },
+    {
+      "n": 4,
+      "title": "需要快又不需要睡的改用 BH",
+      "probe": {
+        "id": "s4-probe",
+        "q": "從硬中斷裡排一個工作，希望它盡快開始。交給一般的 kworker 做，你覺得可能慢在哪裡？",
+        "options": [
+          {
+            "text": "每次都要重新建立一個 thread",
+            "level": "partial",
+            "reply": "平常會重複使用已有的 kworker，不是每次都建。真正每次都要經過的是另一步。"
+          },
+          {
+            "text": "不會慢，排進去之後就會馬上執行",
+            "level": "misconception",
+            "reply": "排進去只是放到清單上。往下讀時想一下：要讓一個 thread 跑起來，還缺哪一步？"
+          },
+          {
+            "text": "kworker 要先被排程器選到，才能跑",
+            "level": "solid",
+            "reply": "對。往下讀時留意：如果不經過排程器，工作會在哪種脈絡裡執行？要付出什麼代價？"
+          },
+          {
+            "text": "不確定",
+            "level": "unsure",
+            "reply": "先回想 kworker 是什麼：它是一個普通的 thread。CPU 上正好有別的 task 在跑時，它要怎麼拿到 CPU？"
+          }
+        ],
+        "evidence": [
+          "kworker 要經過排程器，延遲比 softirq 高。"
+        ]
+      },
+      "confirm": [
+        {
+          "id": "s4-c1",
+          "q": "你在讀別人的 driver，看到一個 work 函式。你想在裡面加一個 `mutex_lock()`，但不確定能不能睡。只看哪一件事最能判斷？",
+          "options": [
+            {
+              "text": "函式的參數是不是 `work_struct`",
+              "misconception": "以為只要是 work 函式，脈絡就都一樣",
+              "why": "不管排到哪一種 workqueue，work 函式收到的都是 `work_struct` 的位址，分不出來。"
+            },
+            {
+              "text": "排入它的地方是不是在硬中斷裡",
+              "misconception": "把排入時的脈絡當成執行時的脈絡",
+              "why": "從哪裡排入，不影響它在哪裡執行。硬中斷也可以把工作排給一般的 kworker。"
+            },
+            {
+              "text": "它被排進的是哪一種 workqueue",
+              "correct": true,
+              "why": "脈絡由 workqueue 的種類決定。同樣的函式，排進不同的 workqueue，可以做的事就不同。"
+            },
+            {
+              "text": "函式執行的時間會不會超過 10 ms",
+              "misconception": "把執行時間和能不能睡混在一起",
+              "why": "時間長短影響的是併發管理，不會改變能不能睡。"
+            }
+          ],
+          "evidence": [
+            "看到 work 函式不代表可以睡：要查它排在哪個 workqueue。"
+          ]
+        },
+        {
+          "id": "s4-c2",
+          "q": "一個 work 函式裡有 `msleep()`，排在 `system_percpu_wq` 時一直正常。有人為了縮短延遲，把它改排到 `system_bh_wq`，函式沒有改。會怎樣？",
+          "options": [
+            {
+              "text": "正常，因為 work 函式都由 kworker 執行",
+              "misconception": "以為所有 workqueue 背後都是 kworker",
+              "why": "`WQ_BH` 的 workqueue 不用 thread。這個函式不會在 kworker 裡跑。"
+            },
+            {
+              "text": "正常，只是 `msleep()` 期間會換人跑",
+              "misconception": "以為 softirq 裡也能換別人跑",
+              "why": "softirq 借用被打斷的 task 的身分，沒有自己可以換出去，不能睡。"
+            },
+            {
+              "text": "`queue_work()` 會回傳 false，拒絕排入",
+              "misconception": "以為 kernel 排入時會檢查函式會不會睡",
+              "why": "回傳 false 表示它已經在排隊。排入時不會檢查函式裡寫了什麼。"
+            },
+            {
+              "text": "出錯，因為它變成在 softirq 裡睡眠",
+              "correct": true,
+              "why": "`system_bh_wq` 的工作在 softirq 脈絡執行，那裡不能睡。要保留 `msleep()`，就要留在一般的 workqueue。"
+            }
+          ],
+          "evidence": [
+            "WQ_BH 的 workqueue 不用 thread，work 函式在排入那顆 CPU 的 softirq 脈絡執行",
+            "WQ_BH 給你 workqueue 的 API 和 softirq 的脈絡，不能睡。"
+          ]
+        }
+      ],
+      "reteach": "想像同一張工作單，可以交給兩個櫃台。一個櫃台的人坐在辦公室，可以邊做邊等電話。另一個櫃台的人站在走道上順手處理，不能停下來等。單子長得一樣，能不能等，要看你交到哪個櫃台。比喻到這裡為止：真的櫃台會先看單子能不能收，kernel 排入工作時不會檢查函式的內容。",
+      "deeper": {
+        "q": "`WQ_BH` 的工作掛在哪裡執行？",
+        "a": "它掛在原有的 TASKLET 和 HI 兩個 softirq 向量上。`tasklet_action()` 的第一行就會去處理 BH workqueue 的工作。所以它的脈絡和 tasklet 一樣，預算的規則也和 softirq 同款。"
+      }
+    },
+    {
+      "n": 5,
+      "title": "收尾時保證沒有人還在用",
+      "probe": {
+        "id": "s5-probe",
+        "q": "driver 要移除了，它呼叫 `kfree()` 釋放自己的資料。之前排出去的 work 還沒有執行。你覺得會發生什麼事？",
+        "options": [
+          {
+            "text": "沒事，釋放資料時會一起取消 work",
+            "level": "misconception",
+            "reply": "`kfree()` 只負責還記憶體，不知道裡面有一個排隊中的 work。往下讀時看看，誰要負責取消它。"
+          },
+          {
+            "text": "可能出錯，work 之後會碰到舊資料",
+            "level": "solid",
+            "reply": "對。往下讀時留意：除了先取消 work，還要注意誰有可能再把它排進去？"
+          },
+          {
+            "text": "會出錯，而且每次都會馬上當機",
+            "level": "partial",
+            "reply": "會出錯是對的。但那塊記憶體可能還沒被別人用到，所以不一定每次都看得出來，這樣反而更難查。"
+          },
+          {
+            "text": "不確定",
+            "level": "unsure",
+            "reply": "先想一下時間順序：資料先釋放，work 晚一點才執行。work 執行時會去讀哪裡？"
+          }
+        ],
+        "evidence": [
+          "中斷、thread、softirq、work 都可能在 kfree 之後才跑，結果是偶發的 use-after-free。"
+        ]
+      },
+      "confirm": [
+        {
+          "id": "s5-c1",
+          "q": "裝置的中斷 handler 會把 work 排進一般的 workqueue，handler 和 work 都會讀 driver 的資料。裝置端沒有先關中斷。拆除時，哪一個順序才安全？",
+          "options": [
+            {
+              "text": "`cancel_work_sync()`、`free_irq()`、`kfree()`",
+              "misconception": "以為 work 取消一次之後就不會再被排入",
+              "why": "取消 work 之後，中斷還可能進來，handler 又排一次。這一次就沒有人等它了。"
+            },
+            {
+              "text": "`free_irq()`、`cancel_work_sync()`、`kfree()`",
+              "correct": true,
+              "why": "先停掉 handler，它就不會再排入 work。接著等 work 結束，最後釋放資料。"
+            },
+            {
+              "text": "`free_irq()`、`kfree()`、`cancel_work_sync()`",
+              "misconception": "以為停掉中斷，已經排入的 work 也會跟著消失",
+              "why": "handler 停了，但之前排的 work 可能還在，會在釋放之後讀到資料。"
+            },
+            {
+              "text": "`kfree()`、`free_irq()`、`cancel_work_sync()`",
+              "misconception": "以為先釋放資料，再慢慢收尾也沒關係",
+              "why": "資料最先釋放，handler 和 work 都還可能去讀它。"
+            }
+          ],
+          "evidence": [
+            "順序要從事件來源往下游拆。先停源頭，下游才不會在你等完之後又被排入",
+            "free_irq()（用 devm 註冊的要 devm_free_irq()） | handler 和 irq thread 都跑完"
+          ]
+        },
+        {
+          "id": "s5-c2",
+          "q": "另一個 driver 由 timer 到期時把 work 排進一般的 workqueue。拆除時依序做：`cancel_work_sync()`、`timer_shutdown_sync()`、`kfree()`。會有什麼問題？",
+          "options": [
+            {
+              "text": "沒問題，三個步驟都有做到就安全",
+              "misconception": "以為每種機制都取消過，順序就不重要",
+              "why": "三個步驟都需要，但順序也重要。這裡有一段空檔沒有顧到。"
+            },
+            {
+              "text": "沒問題，取消過的 work 排不進去",
+              "misconception": "把 cancel 版當成 disable 版",
+              "why": "`cancel_work_sync()` 不擋之後的排入。連之後也擋掉的是 `disable_work_sync()`。"
+            },
+            {
+              "text": "timer 可能在空檔又排入 work，釋放後才跑",
+              "correct": true,
+              "why": "取消 work 之後、停掉 timer 之前，timer 還可能到期。它排的 work 沒有人等，就可能讀到已釋放的資料。"
+            },
+            {
+              "text": "timer 停不下來，釋放後還會再到期",
+              "misconception": "以為 `timer_shutdown_sync()` 只停這一次",
+              "why": "`timer_shutdown_sync()` 之後，timer 不會再啟動。出問題的是它之前排出去的東西。"
+            }
+          ],
+          "evidence": [
+            "timer_shutdown_sync() | timer 不會再啟動",
+            "cancel_work_sync() 或 disable_work_sync() | work 不在排隊也不在執行；disable 版本連之後的排入也擋掉",
+            "先停源頭，下游才不會在你等完之後又被排入"
+          ]
+        }
+      ],
+      "reteach": "想像地板上有水，上面的水龍頭還開著。只拖地的話，剛拖乾又會濕。遇到拆除的題目，先畫一條線：是誰把工作交給誰？找到最上面還會滴水的地方，再一路往下檢查。比喻到這裡為止：地板濕了看得見，太早釋放資料的錯誤不一定每次都會出現，所以不能靠「試過沒事」來判斷。",
+      "deeper": {
+        "q": "用 `devm_request_irq()` 註冊中斷，為什麼在 `remove()` 裡釋放資料會有危險？",
+        "a": "因為 devm 在 `remove()` 返回之後才呼叫 `free_irq()`。資料如果在 `remove()` 裡就釋放了，中間這段時間 handler 還可能進來。可以在 `remove()` 開頭先呼叫 `devm_free_irq()`。"
+      }
+    }
+  ]
+}
