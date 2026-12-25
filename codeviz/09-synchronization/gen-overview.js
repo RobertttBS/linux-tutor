@@ -33,5 +33,6 @@ T.phase('② 放鎖與交接');
 v.c0 = '已放鎖'; v['lk.locked'] = '0';
 s('rel', 0, '放鎖', '放鎖只是把一個位元組寫成零。', '<code>smp_store_release(&amp;lock-&gt;locked, 0)</code>。不知道也不管有沒有人排隊。', { active: ['w0'], focus: ['lk.locked'] });
 v.c1 = '已放鎖'; v.c2 = '持有'; v['lk.pend'] = '0'; v['lk.locked'] = '1';
+v.c3 = '隊首';
 s('hand', 2, '交棒', '隊首拿到鎖時，順手把隊首身分交給下一位。', '寫 <code>next-&gt;locked</code>。', { active: ['hand'], focus: ['n3.l'] });
 T.emit(path.join(__dirname, 'overview.html'));

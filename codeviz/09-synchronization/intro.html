@@ -114,7 +114,7 @@ main.nocode #codeWrap{display:none}
 #lanes .cur text{fill:var(--ink);font-weight:600}
 #diag{display:flex;flex-direction:column;gap:12px}
 .dwrap{overflow-x:auto;padding:8px 10px 4px}
-.dwrap svg{display:block;width:100%;min-width:600px;height:auto}
+.dwrap svg{display:block;margin:0 auto;width:100%;min-width:600px;height:auto}
 .dlegend{display:flex;flex-wrap:wrap;gap:4px 14px;padding:0 10px 8px;font-size:13px;color:var(--mute)}
 .dlegend span{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
 @media (max-width:640px){.dlegend span{white-space:normal}}
@@ -271,7 +271,7 @@ label.tg{font-size:13px;color:var(--mute);display:flex;align-items:center;gap:4p
 }
 /* diagrams keep a readable minimum width and scroll sideways; say so where they overflow */
 @media (max-width:640px){
-  #diag .panel>h2::after{content:'（圖可左右滑動）';font-weight:400;color:var(--mute);margin-left:4px}
+  #diag .panel.wide>h2::after{content:'（圖可左右滑動）';font-weight:400;color:var(--mute);margin-left:4px}
 }
 @media (prefers-reduced-motion: reduce){
   *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition:none!important;scroll-behavior:auto!important}
@@ -307,7 +307,7 @@ label.tg{font-size:13px;color:var(--mute);display:flex;align-items:center;gap:4p
   <label class="tg"><input type="checkbox" id="predict"> 預測模式</label>
 </footer>
 <script>
-const D = {"v":3,"kind":"intro","title":"排隊的 spinlock：誰、什麼資料、怎麼通知","lanes":null,"panels":[{"id":"map","type":"diagram","title":"角色","layout":{"boxes":[{"id":"c0","label":"CPU0","kind":"code","at":[0,0],"span":[2.7,1.8],"value":true},{"id":"c1","label":"CPU1","kind":"code","at":[3.1,0],"span":[2.7,1.8],"value":true},{"id":"c2","label":"CPU2","kind":"code","at":[6.2,0],"span":[2.7,1.8],"value":true},{"id":"c3","label":"CPU3","kind":"code","at":[9.3,0],"span":[2.7,1.8],"value":true},{"id":"lk","label":"鎖字 qspinlock（32 bit）","kind":"struct","at":[0,3.6],"span":[5.8,2.8],"fields":[{"id":"tail","name":"tail","off":"16-31"},{"id":"pend","name":"pending","off":"8-15"},{"id":"locked","name":"locked","off":"0-7"}]},{"id":"n2","label":"CPU2 的 qnodes[0]","kind":"struct","at":[6,7.6],"span":[2.7,2.2],"fields":[{"id":"l","name":"locked","off":""},{"id":"next","name":"next","off":""}]},{"id":"n3","label":"CPU3 的 qnodes[0]","kind":"struct","at":[9.6,7.6],"span":[2.4,2.2],"fields":[{"id":"l","name":"locked","off":""},{"id":"next","name":"next","off":""}]}],"links":[{"id":"w0","from":"c0","to":"lk","kind":"mem-w","label":"寫鎖字"},{"id":"w1","from":"c1","to":"lk","kind":"mem-w","label":"寫鎖字"},{"id":"r1","from":"c1","to":"lk","kind":"mem-r","label":"等 locked","off":0.8},{"id":"w2","from":"c2","to":"lk","kind":"mem-w","label":"寫鎖字","route":"vh","off":0.3,"offTo":0.35},{"id":"r2","from":"c2","to":"lk","kind":"mem-r","label":"盯鎖字","route":"vh","off":0.6,"offTo":0.35},{"id":"w3","from":"c3","to":"lk","kind":"mem-w","label":"寫鎖字","route":"vh","off":0.5,"offTo":0.75},{"id":"link","from":"c3","to":"n2","kind":"mem-w","label":"接 next","route":"vh","off":0.02,"offTo":0.5},{"id":"spin3","from":"c3","to":"n3","kind":"mem-r","label":"盯自己","off":0.8},{"id":"hand","from":"c2","to":"n3","kind":"mem-w","label":"交棒","route":"vh","off":0.97,"offTo":0.3}]},"show":["c0","c1","c2","c3","lk","n2","n3","w0","w1","r1","w2","r2","w3","link","spin3","hand","lk.tail","lk.pend","lk.locked","n2.l","n2.next","n3.l","n3.next"]}],"fns":{},"steps":[{"ph":"","fn":null,"line":null,"text":"四顆 CPU 搶同一把 \u003ccode>spinlock_t\u003c/code>。等的人不睡，一直佔著 CPU。","exec":"concept","short":"四顆 CPU","simple":"有幾顆處理器要用同一份資料。","P":{"map":{"values":{},"focus":["c0","c1","c2","c3"]}}},{"ph":"","fn":null,"line":null,"text":"\u003ccode>locked\u003c/code>：有人持有。\u003ccode>pending\u003c/code>：下一位已經在等。\u003ccode>tail\u003c/code>：隊伍最後一個是誰。","exec":"concept","short":"鎖字","simple":"鎖只有四個位元組，分三欄。","P":{"map":{"values":{},"focus":["lk"]}}},{"ph":"","fn":null,"line":null,"text":"per-CPU 的 \u003ccode>qnodes[4]\u003c/code>：task、softirq、hardirq、NMI 各一層。拿鎖時不配置記憶體。","exec":"concept","short":"節點","simple":"每顆處理器預先有自己的排隊牌。","P":{"map":{"values":{},"focus":["n2","n3"]}}},{"ph":"","fn":null,"line":null,"text":"放鎖者寫鎖字；隊首寫下一位節點的 \u003ccode>locked\u003c/code>。寫方用 release，讀方用 acquire。","exec":"concept","short":"通知","simple":"沒有中斷、沒有喚醒，全靠寫記憶體讓對方看見。","P":{"map":{"values":{},"active":["hand"],"focus":["n3"]}}},{"ph":"","fn":null,"line":null,"text":"先猜再往下。","exec":"concept","ask":"持有者放鎖時，需要知道誰在排隊嗎？","answer":"不需要。它只把 \u003ccode>locked\u003c/code> 寫 0。等的人自己在看。","short":"問題一","simple":"想一想：排第三的人放鎖時要通知誰。","P":{"map":{"values":{},"focus":["lk"]}}},{"ph":"","fn":null,"line":null,"text":"接著看總覽。","exec":"concept","ask":"只有一個持有者、一個等待者時，會碰幾個節點？","answer":"0 個。只用鎖字的 pending 欄。","link":{"href":"overview.html","label":"下一頁：三條路"},"short":"問題二","simple":"想一想：第二個人為什麼不用排隊牌。","P":{"map":{"values":{},"focus":["lk.pend"]}}}],"meta":{"encoding":"utf8","branch":"HEAD","commit":"87b69755cfd3","sha":"87b69755cfd30f028f8f8822a7f1ea88036f7d88","dirty":[],"generated":"2026-12-25 18:38","variant":"Linux 7.4（87b69755cfd3），arm64，build B1","scale":"4 顆 CPU","gist":"鎖本身很小，只記誰拿著和隊尾；排隊的人把節點放在自己那顆處理器上。","model":null,"notes":[],"up":null,"files":[],"config":{"path":"/Users/robert/Desktop/linux-tutor/builds/b1/.config","hash":"fb5e04752e0cf64f"},"count":{"run":0,"model":0,"narr":0,"concept":6}}};
+const D = {"v":3,"kind":"intro","title":"排隊的 spinlock：誰、什麼資料、怎麼通知","lanes":null,"panels":[{"id":"map","type":"diagram","title":"角色","layout":{"boxes":[{"id":"c0","label":"CPU0","kind":"code","at":[0,0],"span":[2.25,0.95],"value":true},{"id":"c1","label":"CPU1","kind":"code","at":[2.45,0],"span":[2.25,0.95],"value":true},{"id":"lk","label":"鎖字 qspinlock（32 bit）","kind":"struct","at":[0,1.85],"span":[4.7,1.97],"fields":[{"id":"tail","name":"tail","off":"16-31"},{"id":"pend","name":"pending","off":"8-15"},{"id":"locked","name":"locked","off":"0-7"}]},{"id":"c2","label":"CPU2","kind":"code","at":[0,4.72],"span":[2.25,0.95],"value":true},{"id":"c3","label":"CPU3","kind":"code","at":[2.45,4.72],"span":[2.25,0.95],"value":true},{"id":"n2","label":"CPU2 的 qnodes[0]","kind":"struct","at":[0.65,6.57],"span":[2.5,1.53],"fields":[{"id":"l","name":"locked","off":""},{"id":"next","name":"next","off":""}]},{"id":"n3","label":"CPU3 的 qnodes[0]","kind":"struct","at":[0,8.65],"span":[4.7,1.53],"fields":[{"id":"l","name":"locked","off":""},{"id":"next","name":"next","off":""}]}],"links":[{"id":"w0","from":"c0","to":"lk","kind":"mem-w","label":"寫鎖字"},{"id":"w1","from":"c1","to":"lk","kind":"mem-w","label":"寫鎖字","off":0.3},{"id":"r1","from":"c1","to":"lk","kind":"mem-r","label":"等 locked","off":0.7},{"id":"w2","from":"c2","to":"lk","kind":"mem-w","label":"寫鎖字","off":0.3},{"id":"r2","from":"c2","to":"lk","kind":"mem-r","label":"盯鎖字","off":0.7},{"id":"w3","from":"c3","to":"lk","kind":"mem-w","label":"寫鎖字","off":0.3},{"id":"r3","from":"c3","to":"lk","kind":"mem-r","label":"盯鎖字","off":0.7},{"id":"link","from":"c3","to":"n2","kind":"mem-w","label":"接 next"},{"id":"spin3","from":"c3","to":"n3","kind":"mem-r","label":"盯自己","off":0.75},{"id":"hand","from":"c2","to":"n3","kind":"mem-w","label":"交棒","off":0.14}]},"show":["c0","c1","lk","c2","c3","n2","n3","w0","w1","r1","w2","r2","w3","r3","link","spin3","hand","lk.tail","lk.pend","lk.locked","n2.l","n2.next","n3.l","n3.next"]}],"fns":{},"steps":[{"ph":"","fn":null,"line":null,"text":"四顆 CPU 搶同一把 \u003ccode>spinlock_t\u003c/code>。等的人不睡，一直佔著 CPU。","exec":"concept","short":"四顆 CPU","simple":"有幾顆處理器要用同一份資料。","P":{"map":{"values":{},"focus":["c0","c1","c2","c3"]}}},{"ph":"","fn":null,"line":null,"text":"\u003ccode>locked\u003c/code>：有人持有。\u003ccode>pending\u003c/code>：下一位已經在等。\u003ccode>tail\u003c/code>：隊伍最後一個是誰。","exec":"concept","short":"鎖字","simple":"鎖只有四個位元組，分三欄。","P":{"map":{"values":{},"focus":["lk"]}}},{"ph":"","fn":null,"line":null,"text":"per-CPU 的 \u003ccode>qnodes[4]\u003c/code>：task、softirq、hardirq、NMI 各一層。拿鎖時不配置記憶體。","exec":"concept","short":"節點","simple":"每顆處理器預先有自己的排隊牌。","P":{"map":{"values":{},"focus":["n2","n3"]}}},{"ph":"","fn":null,"line":null,"text":"放鎖者寫鎖字；隊首寫下一位節點的 \u003ccode>locked\u003c/code>。寫方用 release，讀方用 acquire。","exec":"concept","short":"通知","simple":"沒有中斷、沒有喚醒，全靠寫記憶體讓對方看見。","P":{"map":{"values":{},"active":["hand"],"focus":["n3"]}}},{"ph":"","fn":null,"line":null,"text":"先猜再往下。","exec":"concept","ask":"持有者放鎖時，需要知道誰在排隊嗎？","answer":"不需要。它只把 \u003ccode>locked\u003c/code> 寫 0。等的人自己在看。","short":"問題一","simple":"想一想：排第三的人放鎖時要通知誰。","P":{"map":{"values":{},"focus":["lk"]}}},{"ph":"","fn":null,"line":null,"text":"接著看總覽。","exec":"concept","ask":"只有一個持有者、一個等待者時，會碰幾個節點？","answer":"0 個。只用鎖字的 pending 欄。","link":{"href":"overview.html","label":"下一頁：三條路"},"short":"問題二","simple":"想一想：第二個人為什麼不用排隊牌。","P":{"map":{"values":{},"focus":["lk.pend"]}}}],"meta":{"encoding":"utf8","branch":"HEAD","commit":"87b69755cfd3","sha":"87b69755cfd30f028f8f8822a7f1ea88036f7d88","dirty":[],"generated":"2026-12-25 21:53","variant":"Linux 7.4（87b69755cfd3），arm64，build B1","scale":"4 顆 CPU","gist":"鎖本身很小，只記誰拿著和隊尾；排隊的人把節點放在自己那顆處理器上。","model":null,"notes":[],"up":null,"files":[],"config":{"path":"/Users/robert/Desktop/linux-tutor/builds/b1/.config","hash":"fb5e04752e0cf64f"},"count":{"run":0,"model":0,"narr":0,"concept":6}}};
 const S = D.steps, M = D.meta;
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -516,7 +516,7 @@ function geom(p) {
     paths[l.id] = { pts, lx: (pts[li][0] + pts[li + 1][0]) / 2 + (horiz ? 0 : dk * 4), ly: (pts[li][1] + pts[li + 1][1]) / 2 + (horiz ? dk : 0) };
     H = Math.max(H, ...pts.map(q => q[1]));
   }
-  const W = Math.min(12 * CW, Math.max(8 * CW, ...Object.values(R).map(r => r.x + r.w + INSET)));
+  const W = Math.min(12 * CW, Math.max(4.75 * CW, ...Object.values(R).map(r => r.x + r.w + INSET)));
   return (p._g = { el, R, vis, links, paths, W, H: H + 6 });
 }
 
@@ -594,7 +594,7 @@ function drawBox(id, r, e, gh, vals, pv, foc, showHl) {
 function renderDiagram(p, d, pd, showHl) {
   const G = geom(p), d0 = d || {}, pv = (showHl && pd) || null;
   const act = new Set(d0.active || []), foc = new Set(d0.focus || []), vals = d0.values || {}, lab = d0.label || {}, rings = d0.rings || {};
-  let h = `<svg class="dg" viewBox="0 0 ${G.W} ${G.H}" style="min-width:${Math.round(Math.max(Math.min(600, G.W), G.W * 0.85))}px;max-width:${Math.round(G.W * 1.2)}px" role="img"><defs>`;
+  let h = `<svg class="dg" viewBox="0 0 ${G.W} ${G.H}" style="min-width:${Math.round(Math.max(Math.min(600, G.W * 0.95), G.W * 0.85))}px;max-width:${Math.round(G.W * 1.2)}px" role="img"><defs>`;
   for (const g of Object.keys(GROUPN)) h += `<marker id="m_${p.id}_${g}" viewBox="0 0 10 10" refX="8.5" refY="5" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="11" orient="auto-start-reverse"><path class="m-${g}" d="M0,0.5L10,5L0,9.5z"/></marker>`;
   h += '</defs>';
   // boxes and rings, parents first; elements outside this panel's `show` are drawn as faint ghosts so the map keeps its shape
@@ -639,7 +639,7 @@ function renderDiagram(p, d, pd, showHl) {
   const anyAct = act.size > 0, order = [...G.links].sort((a, b) => act.has(a.id) - act.has(b.id));
   const pend = [];
   for (const l of order) {
-    const K = KIND[l.kind], P = G.paths[l.id], on = act.has(l.id);
+    const K = l.verb ? { ...KIND[l.kind], t: l.verb } : KIND[l.kind], P = G.paths[l.id], on = act.has(l.id);
     const cls = `lk k-${K.g} ${on ? 'on' : anyAct ? 'dim' : 'idle'}`;
     h += `<polyline class="${cls}" points="${P.pts.map(q => q.join(',')).join(' ')}" stroke-width="${on ? K.w + 0.8 : K.w}"${K.d ? ` stroke-dasharray="${K.d}"` : ''} marker-end="url(#m_${p.id}_${K.g})"><title>${esc(K.t + (l.label ? '：' + l.label : ''))}</title></polyline>`;
     if (on) {
@@ -973,6 +973,22 @@ function dsNodes(it, pit, foc, showHl, legendFlags) {
   return { w: W, h: Htot, draw };
 }
 
+// widest step of a ds panel: every step uses this width, so the picture does not rescale while stepping
+function dsPanelW(p) {
+  if (p.dsW) return p.dsW;
+  let W = 300;
+  for (const s of S) {
+    const d = s.P && s.P[p.id]; if (!d) continue;
+    let x = 0;
+    for (const it of d.items) {
+      const L = it.shape === 'array' ? dsArray(it, null, new Set(), false) : it.shape === 'memory' ? dsMemory(it, null, new Set(), false) : dsNodes(it, null, new Set(), false, {});
+      const w = Math.max(L.w, it.label ? tw(it.label, 13) : 0) + 16;
+      if (x > 0 && x + w > DSW) x = 0;
+      x += w + 26; W = Math.max(W, x - 26);
+    }
+  }
+  return p.dsW = Math.ceil(W);
+}
 function renderDs(p, d, pd, showHl) {
   const box = $('p_' + p.id);
   if (!d) { box.innerHTML = '<span class="legend">（這一步還沒用到）</span>'; $('lg_' + p.id).innerHTML = ''; return; }
@@ -984,11 +1000,11 @@ function renderDs(p, d, pd, showHl) {
     return { it, L };
   });
   // flow the items left to right, wrapping at the panel width
-  let x = 0, y = 0, rowH = 0, W = 600; const at = [];
+  let x = 0, y = 0, rowH = 0; const W = dsPanelW(p), at = [];
   for (const { it, L } of lays) {
     const lh = it.label ? 20 : 0, w = Math.max(L.w, it.label ? tw(it.label, 13) : 0) + 16;   // never let a title run into the next item
     if (x > 0 && x + w > DSW) { x = 0; y += rowH + 22; rowH = 0; }
-    at.push({ x: x + 8, y: y + lh + 8, lx: x + 8, ly: y + 14 }); x += w + 26; rowH = Math.max(rowH, L.h + lh + 16); W = Math.max(W, x);
+    at.push({ x: x + 8, y: y + lh + 8, lx: x + 8, ly: y + 14 }); x += w + 26; rowH = Math.max(rowH, L.h + lh + 16);
   }
   const H = y + rowH + 4;
   let h = `<svg class="dg" viewBox="0 0 ${W} ${H}" style="min-width:${Math.round(Math.max(Math.min(600, W), W * 0.85))}px;max-width:${Math.round(W * 1.2)}px" role="img"><defs>` +
@@ -1006,7 +1022,7 @@ function renderDs(p, d, pd, showHl) {
     if (rs.length) {
       const o = box.getBoundingClientRect().left - box.scrollLeft, W = box.clientWidth;
       const a = Math.min(...rs.map(r => r.left)) - o, b = Math.max(...rs.map(r => r.right)) - o;
-      box.scrollLeft = b - a > W - 16 ? a - 8 : (a + b - W) / 2;
+      box.scrollLeft = b <= W - 8 ? 0 : b - a > W - 16 ? a - 8 : (a + b - W) / 2;
     }
   }
   const lg = ['<span>● → 指標（從存放它的欄位出發）</span>'];
@@ -1072,6 +1088,7 @@ function render() {
   }
   say.innerHTML = `<span class="ph">${esc(s.ph)}${bdg}</span>` + body;
   for (const p of D.panels) (p.type === 'kv' ? renderKv : p.type === 'diagram' ? renderDiagram : p.type === 'ds' ? renderDs : renderGrid)(p, st.P[p.id], prev && prev.P[p.id], !pending);
+  for (const w of document.querySelectorAll('#diag .dwrap')) w.parentNode.classList.toggle('wide', w.scrollWidth > w.clientWidth + 1);
   renderLanes();
   if (s.fn) showCode(s.fn, s.line); // 說明和泳道排完，程式碼框的高度才確定
   $('slider').value = cur;

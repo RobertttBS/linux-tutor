@@ -2,7 +2,7 @@
 const path = require('path');
 const assert = require('assert');
 const { trace, VARIANT } = require('./project');
-const T = trace({ kind: 'detail', title: '三顆 CPU 排隊搶同一把 qspinlock',
+const T = trace({ kind: 'detail', title: '四顆 CPU 搶同一把 qspinlock',
   gist: '第一個直接拿，第二個在鎖上留記號，之後的人各在自己的節點上排隊，依序交接。',
   lanes: ['CPU0', 'CPU1', 'CPU2', 'CPU3'], variant: VARIANT + '；非 PREEMPT_RT、非 paravirt',
   scale: '4 顆 CPU，各拿一次，到達順序固定（跟 apps/ch09-sync 的 test=qspin 相同）',
@@ -91,7 +91,7 @@ val = (val | LOCKED) >>> 0; cpu[2] = '持有鎖'; assert(hex(val) === '0x100001'
 st('setl', 2, 'CPU2 拿鎖', '隊首看到後面還有人，只改持有欄位。', `tail（<code>${hex(val & TAIL_MASK)}</code>）不是自己的 <code>${hex(t2)}</code>，不能清掉。只呼叫 <code>set_locked()</code>。`, { active: ['w2'], focus: ['lk.locked', 'lk.tail'] });
 node[3].locked = 1; cpu[3] = '隊首';
 st('hand', 2, 'CPU2 交棒', '拿到鎖的當下，就通知下一位升為隊首。', '寫 <code>next-&gt;locked</code>。之後 CPU2 的節點就還回去了，放鎖時不用再管佇列。', { active: ['hand'], focus: ['n3.l'] });
-st('head', 3, 'CPU3 盯鎖字', '新隊首改盯鎖字，等持有者離開。', '這時 CPU2 還拿著鎖，<code>locked=1</code>。', { active: ['w3'], focus: ['lk.locked'] });
+st('head', 3, 'CPU3 盯鎖字', '新隊首改盯鎖字，等持有者離開。', '這時 CPU2 還拿著鎖，<code>locked=1</code>。', { active: ['r3'], focus: ['lk.locked'] });
 val = (val & ~0xff) >>> 0; cpu[2] = '已放鎖';
 st('rel', 2, 'CPU2 放鎖', '第三位放鎖。', '鎖字只剩 CPU3 的 tail。', { active: ['w2'], focus: ['lk.locked'] });
 assert((val & TAIL_MASK) === t3); old = val; val = LOCKED; cpu[3] = '持有鎖';
