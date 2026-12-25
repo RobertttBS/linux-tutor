@@ -221,3 +221,7 @@
 - 要讀的原始碼：`arch/arm64/kernel/process.c` 的 `__switch_to()`、`entry_task_switch()`；`arch/arm64/kernel/entry.S` 的 `kernel_entry`（233–235 行）、`kernel_exit`（`msr sp_el0, x23`，378 行）、`cpu_switch_to`（`msr sp_el0, x1`，854 行）。
 #### 不改的舊圖：fpt：查「哪種情況要載」，是查值。own 講的是為什麼要記兩邊。
 #### 不加圖的段落：第 1 節是一串獨立的小函式；第 4 節只有「先存回、再作廢記號」兩步，文字就夠。
+
+#### 補圖結果（2026-12-25）
+- 完成：share、life、dup、seen、first、cow、tlb、pin、jump、swap、sw、lazy、oncpu、own、cur。取代的舊圖：dup（flow）、ctx、frame、cc、amm、tl、cur（flow）。`ovf` 沒有改。
+- 事實審查和新手審查都沒有 P1。P2 已處理，主 agent 看過改過的 pin、first、cow。

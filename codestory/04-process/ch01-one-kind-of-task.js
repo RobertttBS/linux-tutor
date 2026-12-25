@@ -38,6 +38,34 @@ P.chapter({ series: __dirname + '/series.json', n: 1 })
 .code({ file: FORK, fn: 'static int copy_mm(u64 clone_flags, struct task_struct *tsk)', from: 'oldmm = current->mm;', title: 'copy_mm()（節錄：後半）', focus: {
     kt: 'if (!oldmm)', share: 'mmget(oldmm);', dup: 'mm = dup_mm(tsk, current->mm);' } })
 .p('第一個判斷是 kernel thread：父代沒有 <code>mm</code>，子代也沒有。<code>dup_mm()</code> 是第 3 回的主角。')
+.p('把兩個分支畫出來。看新的 task 的箭頭指到哪裡：')
+.fig({ type: 'tree', id: 'share',
+  title: '差別只在指向新的一份，還是同一份',
+  alt: '上格 fork：父和子的 task 各自指向自己的 mm 和 files。下格 pthread_create：呼叫者和新的 task 指向同一個 mm 和同一個 files',
+  width: 390, height: 372,
+  legend: '只畫兩種資源。fs、訊號處理函式也是各看一個旗標。fork 複製的是 mm 這個管理結構，不是把資料頁全部抄一份（第 3 回）。',
+  items: {
+    af: { shape: 'box', x: 195, y: 92, w: 382, h: 172 },
+    at: { shape: 'text', x: 16, y: 26, label: 'fork()：沒有共享旗標', anchor: 'start', size: 15 },
+    ap: { shape: 'box', x: 48, y: 108, w: 68, h: 48, label: 'task', sub: '父' },
+    ac: { shape: 'box', x: 342, y: 108, w: 68, h: 48, label: 'task', sub: '子', tone: 'accent' },
+    apm: { shape: 'box', x: 151, y: 74, w: 76, h: 48, label: 'mm', sub: '位址空間' },
+    apf: { shape: 'box', x: 151, y: 142, w: 76, h: 48, label: 'files', sub: '檔案表' },
+    acm: { shape: 'box', x: 239, y: 74, w: 76, h: 48, label: 'mm', sub: '複製的', tone: 'accent' },
+    acf: { shape: 'box', x: 239, y: 142, w: 76, h: 48, label: 'files', sub: '複製的', tone: 'accent' },
+    bf: { shape: 'box', x: 195, y: 280, w: 382, h: 172 },
+    bt: { shape: 'text', x: 16, y: 214, label: 'pthread_create()：帶共享旗標', anchor: 'start', size: 15 },
+    bp: { shape: 'box', x: 48, y: 296, w: 68, h: 48, label: 'task', sub: '呼叫者' },
+    bc: { shape: 'box', x: 342, y: 296, w: 68, h: 48, label: 'task', sub: '新的', tone: 'accent' },
+    bm: { shape: 'box', x: 195, y: 262, w: 100, h: 48, label: 'mm', sub: '同一份' },
+    bfi: { shape: 'box', x: 195, y: 330, w: 100, h: 48, label: 'files', sub: '同一份' } },
+  edges: {
+    'ap-m': { from: 'ap', to: 'apm' }, 'ap-f': { from: 'ap', to: 'apf' },
+    'ac-m': { from: 'ac', to: 'acm' }, 'ac-f': { from: 'ac', to: 'acf' },
+    'bp-m': { from: 'bp', to: 'bm' }, 'bp-f': { from: 'bp', to: 'bfi' },
+    'bc-m': { from: 'bc', to: 'bm' }, 'bc-f': { from: 'bc', to: 'bfi' } },
+  hot: ['bm', 'bfi'] })
+.p('兩邊都多了一個 task。差別只在新 task 的指標：<code>fork()</code> 指向複製出來的一份，<code>pthread_create()</code> 指向原來那一份。')
 .p('旗標不是任意組合。<code>copy_process()</code> 一開始就擋掉語意不成立的組合：')
 .code({ file: FORK, fn: '__latent_entropy struct task_struct *copy_process(', from: 'if ((clone_flags & CLONE_THREAD) && !(clone_flags & CLONE_SIGHAND))', to: 'if ((clone_flags & CLONE_SIGHAND) && !(clone_flags & CLONE_VM))',
   skip: [], focus: { t: 'if ((clone_flags & CLONE_THREAD) && !(clone_flags & CLONE_SIGHAND))', s: 'if ((clone_flags & CLONE_SIGHAND) && !(clone_flags & CLONE_VM))' } })
@@ -72,6 +100,29 @@ P.chapter({ series: __dirname + '/series.json', n: 1 })
 .code({ file: 'kernel/pid.c', fn: 'struct task_struct *find_get_task_by_vpid(pid_t nr)', focus: {
     lock: 'rcu_read_lock();', find: 'task = find_task_by_vpid(nr);', get: 'get_task_struct(task);', un: 'rcu_read_unlock();' } })
 .p('用完一定要 <code>put_task_struct()</code>。這個參考只保住 <code>task_struct</code> 本身。它不保證 task 還活著，也不保住 <code>mm</code>（要用 <code>get_task_mm()</code>）和 kernel stack（第 4 回）。')
+.p('下圖是一個 task 退出的過程，你從它還活著時就拿著參考。看你放手之前，哪些東西已經沒了：')
+.fig({ type: 'timeline', id: 'life',
+  title: '你的參考只留住 task_struct',
+  alt: '時間軸：你拿著參考的期間，task 的 mm 先變成 NULL，接著 kernel stack 釋放、PID 查不到，只有 task_struct 留到你呼叫 put_task_struct',
+  width: 390, height: 308,
+  legend: '橫軸是時間，示意不按比例。實心是還在，虛線是已經沒了。畫的是由父行程 wait 回收的主 thread。父行程可能在最後一次切換之前就回收，這時 stack 和 PID 的先後相反。mm 可能還有別的 thread 在用，這裡只表示這個 task 的指標。放手之後，task_struct 要等其他參考也放掉才釋放。',
+  items: {
+    l1: { shape: 'text', x: 12, y: 16, label: 'task->mm', anchor: 'start', size: 14 },
+    mm: { shape: 'bar', x: 12, y: 40, w: 118, h: 26, tone: 'ok' },
+    mmx: { shape: 'bar', x: 130, y: 40, w: 220, h: 26, tone: 'mute', label: 'exit_mm() 設成 NULL' },
+    l2: { shape: 'text', x: 12, y: 72, label: 'kernel stack', anchor: 'start', size: 14 },
+    st: { shape: 'bar', x: 12, y: 96, w: 154, h: 26, tone: 'ok' },
+    stx: { shape: 'bar', x: 166, y: 96, w: 184, h: 26, tone: 'mute', label: '最後一次切換後釋放' },
+    l3: { shape: 'text', x: 12, y: 128, label: '用 PID 找得到', anchor: 'start', size: 14 },
+    pid: { shape: 'bar', x: 12, y: 152, w: 192, h: 26, tone: 'ok' },
+    pidx: { shape: 'bar', x: 204, y: 152, w: 146, h: 26, tone: 'mute', label: '父行程 wait 後移除' },
+    l4: { shape: 'text', x: 12, y: 184, label: 'task_struct', anchor: 'start', size: 14 },
+    ts: { shape: 'bar', x: 12, y: 214, w: 338, h: 26, tone: 'accent', label: '參考還在，就不會被釋放' },
+    ref: { shape: 'bar', x: 64, y: 262, w: 286, h: 26, tone: 'accent', label: '你拿著參考' },
+    get: { shape: 'text', x: 64, y: 292, label: 'get_task_struct()', anchor: 'start', size: 14 },
+    put: { shape: 'text', x: 292, y: 292, label: 'put_task_struct()', size: 14 } },
+  edges: {}, hot: ['ts'] })
+.p('只有 <code>task_struct</code> 撐到你放手。其他三樣各有自己的結束時間，不會等你。')
 .p('常見錯法有三種：把指標存起來卻沒加參考；加了參考卻在錯誤路徑忘了放；拿到參考就以為 <code>task-&gt;mm</code> 一定非 <code>NULL</code>。')
 .conclude('<b>手法：在保護下查到，離開保護前換成參考。</b>每一種資源的生命期各自管理。',
   { proof: '未確認：開 build <code>B2</code>（KASAN），寫一個不加參考就保存指標的 module，可觀察到 use-after-free 報告。' })

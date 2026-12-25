@@ -37,6 +37,33 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
 .code({ file: 'mm/vmalloc.c', fn: 'struct vm_struct *__get_vm_area_node(unsigned long size,', from: 'if (!(flags & VM_NO_GUARD))', to: 'size += PAGE_SIZE;', title: '__get_vm_area_node()（節錄）', focus: { g: 'size += PAGE_SIZE;' } })
 .p('stack 往低位址長，所以 overflow 撞到的<b>不是自己的 guard</b>，而是下面那一區尾端的 guard，或一段還沒配置的空隙。原始碼註解說「你的 top guard 是別人的 bottom guard」，因此 vmalloc 不准省掉它。', { cite: ['mm/vmalloc.c', "Your top guard is someone else's bottom guard."] })
 .p('保證沒映射的只有<b>一頁</b>。一個超過 4 KiB 的 frame 可能整個跳過它，寫進更下面的別人的記憶體而不 fault。這是不能在 kernel stack 放大陣列的另一個理由。')
+.p('下圖三列只差 frame 的大小。看它的左端，也就是新的 <code>sp</code>，落在哪一塊：')
+.fig({ type: 'tree', id: 'jump',
+  title: 'guard 只有一頁，大的 frame 會跳過它',
+  alt: '三列記憶體，左邊是低位址，由左到右是別人的記憶體、沒映射的頁、kernel stack。第一列的 frame 留在 stack 裡；第二列的左端落在沒映射的頁；第三列的左端跨過沒映射的頁，落在別人的記憶體',
+  width: 390, height: 374,
+  legend: '左邊是低位址，寬度不按比例。橫條是新的 frame，左端是新的 sp。第三列畫的是只寫到 frame 左端的情況；只要有一次存取落在 guard，還是會 fault。guard 和 stack 之間還可能有沒映射的空隙，那時要跳得更遠才會寫到別人。',
+  items: {
+    at: { shape: 'text', x: 8, y: 16, label: '正常：frame 還在 stack 裡', anchor: 'start', size: 15 },
+    an: { shape: 'box', x: 63, y: 52, w: 110, h: 46, label: '別的配置', sub: '別人的記憶體' },
+    ag: { shape: 'box', x: 168, y: 52, w: 100, h: 46, label: '沒映射', sub: 'guard 4 KiB', tone: 'mute' },
+    as: { shape: 'box', x: 300, y: 52, w: 164, h: 46, label: 'kernel stack', sub: '16 KiB', tone: 'accent' },
+    af: { shape: 'bar', x: 262, y: 92, w: 84, label: 'frame', tone: 'ok' },
+    ap: { shape: 'text', x: 246, y: 92, label: 'sp', size: 14 },
+    bt: { shape: 'text', x: 8, y: 144, label: '小幅越界：寫到沒映射的頁，當場 fault', anchor: 'start', size: 15 },
+    bn: { shape: 'box', x: 63, y: 180, w: 110, h: 46, label: '別的配置', sub: '別人的記憶體' },
+    bg: { shape: 'box', x: 168, y: 180, w: 100, h: 46, label: '沒映射', sub: 'guard 4 KiB', tone: 'mute' },
+    bs: { shape: 'box', x: 300, y: 180, w: 164, h: 46, label: 'kernel stack', sub: '16 KiB', tone: 'accent' },
+    bf: { shape: 'bar', x: 176, y: 220, w: 170, label: 'frame', tone: 'warn' },
+    bp: { shape: 'text', x: 160, y: 220, label: 'sp', size: 14 },
+    ct: { shape: 'text', x: 8, y: 272, label: '一次跳過：寫到別人的記憶體，沒有 fault', anchor: 'start', size: 15 },
+    cn: { shape: 'box', x: 63, y: 312, w: 110, h: 46, label: '別的配置', sub: '被寫壞', tone: 'red' },
+    cg: { shape: 'box', x: 168, y: 312, w: 100, h: 46, label: '沒映射', sub: 'guard 4 KiB', tone: 'mute' },
+    cs: { shape: 'box', x: 300, y: 312, w: 164, h: 46, label: 'kernel stack', sub: '16 KiB', tone: 'accent' },
+    cf: { shape: 'bar', x: 60, y: 352, w: 286, label: '超過 4 KiB 的 frame', tone: 'red' },
+    cp: { shape: 'text', x: 44, y: 352, label: 'sp', size: 14 } },
+  edges: {}, hot: ['cn'] })
+.p('第三列最危險：下一次例外的入口檢查也許會發現 <code>sp</code> 超出範圍，但那時資料已經被寫壞。')
 .p('task 死掉時，stack 不能當場釋放：它正在上面跑。要等下一個 task 在 <code>finish_task_switch()</code> 裡替它放掉。放的時候先試著塞回快取：')
 .code({ file: FORK, fn: 'static bool try_release_thread_stack_to_cache(struct vm_struct *vm_area)', from: 'for (i = 0; i < NR_CACHED_STACKS; i++) {', fromNear: 265, to: 'return true;', title: 'try_release_thread_stack_to_cache()（節錄）', focus: { x: 'if (this_cpu_try_cmpxchg(cached_stacks[i], &tmp, vm_area))' } })
 .p('每個 CPU 最多留 <code>NR_CACHED_STACKS</code>（2）個。用 per-CPU 的 cmpxchg，不需要鎖。')
@@ -50,6 +77,40 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
 .p('arm64 的例外入口在碰 stack 之前先檢查 <code>sp</code>。此時沒有任何暫存器可以借用，所以用加減法把值換來換去：')
 .code({ file: ENTRY, fn: '.macro kernel_ventry, el:req, ht:req, regsize:req, label:req', end: 'Did we overflow the ventry slot?', from: 'sub	sp, sp, #PT_REGS_SIZE', to: 'b	el\\el\\ht\\()_\\regsize\\()_\\label', title: 'kernel_ventry（節錄：overflow 檢查）', focus: {
     sub: 'sub	sp, sp, #PT_REGS_SIZE', bit: { has: 'tbnz	x0, #THREAD_SHIFT, 0f', refs: ['g-bit'] } } })
+.p('下圖一步一步看兩個暫存器的內容，注意 <code>x0</code> 原本的值一直算得回來：')
+.fig({ type: 'anim', id: 'swap',
+  title: '不用第三個暫存器，也能檢查 sp',
+  alt: 'sp 和 x0 兩格。先把 x0 加進 sp，再相減，讓 x0 暫時變成 sp 的值；測完 bit 14 之後再用兩個減法把兩格都還原',
+  width: 390, height: 150,
+  legend: 'S＝減去 pt_regs 大小之後的 sp。X＝被打斷的程式留在 x0 的值。只畫沒有 overflow 的路。省略 EL0 入口開頭多出的指令和行尾註解。',
+  code: { cite: 'arch/arm64/kernel/entry.S', lines: [
+    'sub	sp, sp, #PT_REGS_SIZE',
+    'add	sp, sp, x0',
+    'sub	x0, sp, x0',
+    'tbnz	x0, #THREAD_SHIFT, 0f',
+    'sub	x0, sp, x0',
+    'sub	sp, sp, x0' ],
+  src: [ null,
+    "add	sp, sp, x0			// sp' = sp + x0",
+    "sub	x0, sp, x0			// x0' = sp' - x0 = (sp + x0) - x0 = sp",
+    null,
+    "sub	x0, sp, x0			// x0'' = sp' - x0' = (sp + x0) - sp = x0",
+    "sub	sp, sp, x0			// sp'' = sp' - x0 = (sp + x0) - x0 = sp" ] },
+  items: {
+    sp: { shape: 'box', x: 100, y: 56, w: 170, h: 72, label: 'sp', sub: '舊的 sp' },
+    x0: { shape: 'box', x: 290, y: 56, w: 170, h: 72, label: 'x0', sub: 'X', tone: 'accent' },
+    calc: { shape: 'text', x: 195, y: 128, label: '', size: 16 },
+    bit: { shape: 'text', x: 290, y: 128, label: 'bit 14＝0：沒爆掉', size: 14, tone: 'ok' } },
+  edges: {}, hidden: ['calc', 'bit'],
+  steps: [
+    { say: '例外進來。x0 裡是被打斷的程式的值 X，不能弄丟。tbnz 又不能直接測 sp。', hot: ['x0'] },
+    { say: '先在 stack 上留出 pt_regs 的位置。只改 sp，還沒有寫記憶體。', line: 0, set: { sp: { sub: 'S' } }, hot: ['sp'] },
+    { say: '把 x0 加進 sp。現在 sp 同時記著 S 和 X，減掉一個就得到另一個。', line: 1, show: ['calc'], set: { sp: { sub: 'S＋X', tone: 'warn' }, calc: { label: 'sp＝S＋X' } }, hot: ['sp'] },
+    { say: '用 sp 減掉 X，x0 就變成 S。X 沒有遺失，它還在 sp 的總和裡。', line: 2, set: { x0: { sub: 'S', tone: 'warn' }, calc: { label: 'x0＝(S＋X)－X＝S' } }, hot: ['x0'] },
+    { say: 'S 在 x0 裡，可以測 bit 14 了。1 代表掉出 stack，會跳走；這裡是 0，往下走。', line: 3, show: ['bit'], hide: ['calc'], hot: ['x0'] },
+    { say: '測完，還原 x0：用總和減掉 S，得到 X。', line: 4, show: ['calc'], hide: ['bit'], set: { x0: { sub: 'X', tone: 'accent' }, calc: { label: 'x0＝(S＋X)－S＝X' } }, hot: ['x0'] },
+    { say: '再還原 sp：用總和減掉 X，得到 S。兩格都回到檢查前的值，接著正常處理例外。', line: 5, set: { sp: { sub: 'S', tone: 'plain' }, calc: { label: 'sp＝(S＋X)－X＝S' } }, hot: ['sp'] } ] })
+.p('檢查完，<code>sp</code> 和 <code>x0</code> 都還原了，沒有動到別的暫存器。bit 14 的結果決定接下來走哪條路：')
 .fig({ type: 'flow', id: 'ovf', title: '例外入口的分岔', nodes: [
     { id: 'g-in', label: '例外進來', sub: 'sp 減去 pt_regs', kind: 'code', col: 1, row: 1 },
     { id: 'g-bit', label: 'sp 的 bit 14 是 1？', kind: 'note', col: 2, row: 1 },

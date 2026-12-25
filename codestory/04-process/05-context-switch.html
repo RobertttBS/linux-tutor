@@ -204,13 +204,429 @@ svg g.go{cursor:pointer}
   .hero h1{font-size:26px} .ix-hero h1{font-size:28px}
   .pn{grid-template-columns:1fr}
 }
-@media (max-width:640px){ .tbl th{min-width:4.5em} figure.fig .body{overflow-x:auto} figure.fig svg{width:auto;min-width:680px} }
+@media (max-width:640px){ figure.fig{padding-left:8px;padding-right:8px} .tbl th{min-width:4.5em} figure.fig .body{overflow-x:auto} figure.fig svg{width:auto;min-width:680px} }
 @media print{ .top,nav.toc{display:none} .wrap{display:block} body{background:#fff} }
 @media (prefers-reduced-motion: reduce){
   html{scroll-behavior:auto}
   svg [data-ref]{transition:none}
 }
 /* anim / tree / timeline：播放器樣式只在用到的頁面內嵌，外觀沿用本頁的 token */
+/* anim-figure player styles. Host vars (--panel --ink --mute --line --accent --active --chg) win when defined. */
+:root {
+  --af-bg: #f6f7f9;
+  --af-panel: #ffffff;
+  --af-ink: #1c2330;
+  --af-mute: #545e6e;
+  --af-line: #dfe3ea;
+  --af-accent: #174699;
+  --af-accent-stroke: #2f6fdd;
+  --af-active: #fff3bf;
+  --af-chg: #8f6000;
+  --af-plain-fill: #f8f9fb;
+  --af-plain-stroke: #9aa4b4;
+  --af-accent-fill: #edf3fe;
+  --af-ok-fill: #ebf7ef;
+  --af-ok-stroke: #257a44;
+  --af-ok-ink: #196134;
+  --af-warn-fill: #fff7df;
+  --af-warn-stroke: #a06a00;
+  --af-warn-ink: #7a5200;
+  --af-red-fill: #c23030;
+  --af-red-stroke: #8e1f1f;
+  --af-red-ink: #ffffff;
+  --af-blk-fill: #2b3340;
+  --af-blk-stroke: #1c2330;
+  --af-blk-ink: #ffffff;
+  --af-mute-fill: #f1f3f6;
+  --af-mute-stroke: #7a8494;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --af-bg: #12151b;
+    --af-panel: #1b2029;
+    --af-ink: #e4e8ef;
+    --af-mute: #9aa7ba;
+    --af-line: #2c3441;
+    --af-accent: #a8c9ff;
+    --af-accent-stroke: #6ea3ff;
+    --af-active: #3d3510;
+    --af-chg: #e8b931;
+    --af-plain-fill: #232a35;
+    --af-plain-stroke: #586477;
+    --af-accent-fill: #1b2b4a;
+    --af-ok-fill: #173124;
+    --af-ok-stroke: #4ac97a;
+    --af-ok-ink: #8de0ad;
+    --af-warn-fill: #382c10;
+    --af-warn-stroke: #e0ac22;
+    --af-warn-ink: #f7d26a;
+    --af-red-fill: #b82d2d;
+    --af-red-stroke: #e57070;
+    --af-red-ink: #ffffff;
+    --af-blk-fill: #090c10;
+    --af-blk-stroke: #6e7b91;
+    --af-blk-ink: #f2f5fa;
+    --af-mute-fill: #1e242e;
+    --af-mute-stroke: #6c788b;
+  }
+}
+
+:root[data-theme="dark"] {
+  --af-bg: #12151b;
+  --af-panel: #1b2029;
+  --af-ink: #e4e8ef;
+  --af-mute: #9aa7ba;
+  --af-line: #2c3441;
+  --af-accent: #a8c9ff;
+  --af-accent-stroke: #6ea3ff;
+  --af-active: #3d3510;
+  --af-chg: #e8b931;
+  --af-plain-fill: #232a35;
+  --af-plain-stroke: #586477;
+  --af-accent-fill: #1b2b4a;
+  --af-ok-fill: #173124;
+  --af-ok-stroke: #4ac97a;
+  --af-ok-ink: #8de0ad;
+  --af-warn-fill: #382c10;
+  --af-warn-stroke: #e0ac22;
+  --af-warn-ink: #f7d26a;
+  --af-red-fill: #b82d2d;
+  --af-red-stroke: #e57070;
+  --af-red-ink: #ffffff;
+  --af-blk-fill: #090c10;
+  --af-blk-stroke: #6e7b91;
+  --af-blk-ink: #f2f5fa;
+  --af-mute-fill: #1e242e;
+  --af-mute-stroke: #6c788b;
+}
+
+.af-fig {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 16px;
+  background: var(--panel, var(--af-panel));
+  color: var(--ink, var(--af-ink));
+  border: 1px solid var(--line, var(--af-line));
+  border-radius: 10px;
+  font: 16px/1.6 system-ui, "PingFang TC", "Noto Sans TC", sans-serif;
+  overflow-x: hidden;
+}
+
+.af-fig:focus-visible {
+  outline: 2px solid var(--accent, var(--af-accent-stroke));
+  outline-offset: 2px;
+}
+
+.af-title {
+  margin: 0 0 10px;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.af-stage {
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.af-svg {
+  display: block;
+  margin: 0 auto;
+  width: 100%;
+  height: auto;
+  font-family: system-ui, "PingFang TC", "Noto Sans TC", sans-serif;
+}
+
+.af-legend {
+  margin: 8px 0 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--mute, var(--af-mute));
+}
+
+.af-code-wrap {
+  margin: 10px 0 0;
+  border: 1px solid var(--line, var(--af-line));
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.af-cite {
+  padding: 3px 10px;
+  font: 12px/1.4 ui-monospace, Menlo, Consolas, monospace;
+  color: var(--mute, var(--af-mute));
+  border-bottom: 1px solid var(--line, var(--af-line));
+  background: var(--af-plain-fill);
+}
+
+.af-code {
+  margin: 0;
+  padding: 4px 0;
+  font: 13px/1.65 ui-monospace, Menlo, Consolas, monospace;
+  overflow-x: auto;
+  max-width: 100%;
+}
+
+.af-line {
+  display: block;
+  width: max-content;
+  min-width: 100%;
+  box-sizing: border-box;
+  padding: 0 10px;
+  border-left: 3px solid transparent;
+  white-space: pre;
+}
+
+.af-line.af-on {
+  background: var(--active, var(--af-active));
+  border-left-color: var(--chg, var(--af-chg));
+  font-weight: 600;
+}
+
+.af-cap {
+  display: grid;
+  margin: 10px 0 8px;
+  line-height: 1.65;
+}
+
+.af-cap > span {
+  grid-area: 1 / 1;
+}
+
+.af-cap-sizer {
+  visibility: hidden;
+}
+
+.af-cap-live {
+  visibility: visible;
+}
+
+.af-ctrl {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.af-btn {
+  font: inherit;
+  font-size: 14px;
+  color: var(--ink, var(--af-ink));
+  background: transparent;
+  border: 1px solid var(--line, var(--af-line));
+  border-radius: 6px;
+  padding: 4px 14px;
+  cursor: pointer;
+}
+
+.af-btn:hover:not(:disabled) {
+  border-color: var(--mute, var(--af-mute));
+}
+
+.af-btn:focus-visible {
+  outline: 2px solid var(--accent, var(--af-accent-stroke));
+  outline-offset: 2px;
+}
+
+.af-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.af-count {
+  margin-left: 4px;
+  font-size: 14px;
+  color: var(--mute, var(--af-mute));
+  font-variant-numeric: tabular-nums;
+}
+
+/* SVG shapes and tones */
+.af-arr {
+  fill: var(--mute, var(--af-mute));
+}
+
+.af-arr-hot {
+  fill: var(--chg, var(--af-chg));
+}
+
+.af-edge line {
+  stroke: var(--mute, var(--af-mute));
+  stroke-width: 2;
+}
+
+.af-edge.af-dashed line {
+  stroke-dasharray: 6 4;
+}
+
+.af-edge.af-hot line {
+  stroke: var(--chg, var(--af-chg));
+  stroke-width: 4;
+}
+
+.af-edge-label {
+  font-size: 13px;
+  font-weight: 600;
+  fill: var(--ink, var(--af-ink));
+  paint-order: stroke fill;
+  stroke: var(--panel, var(--af-panel));
+  stroke-width: 5px;
+  stroke-linejoin: round;
+}
+
+.af-edge-label.af-hot {
+  font-weight: 700;
+}
+
+.af-body {
+  stroke-width: 2;
+}
+
+.af-label {
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.af-sub {
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.af-bar-label {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.af-free-text {
+  font-weight: 600;
+  fill: var(--ink, var(--af-ink));
+}
+
+.af-hot-ring {
+  fill: none;
+  stroke: var(--chg, var(--af-chg));
+  stroke-width: 2;
+  stroke-dasharray: 4 3;
+}
+
+.af-text-hot {
+  fill: var(--active, var(--af-active));
+  stroke: var(--chg, var(--af-chg));
+  stroke-width: 2;
+}
+
+.af-item.af-hot .af-body {
+  stroke: var(--chg, var(--af-chg));
+  stroke-width: 3.5;
+}
+
+.af-shape-vline .af-body {
+  stroke: var(--mute, var(--af-mute));
+  stroke-width: 2;
+  stroke-dasharray: 5 4;
+}
+
+.af-shape-vline.af-hot .af-body {
+  stroke: var(--chg, var(--af-chg));
+  stroke-width: 4;
+  stroke-dasharray: none;
+}
+
+/* Tones */
+.af-tone-plain .af-body {
+  fill: var(--af-plain-fill);
+  stroke: var(--af-plain-stroke);
+}
+.af-tone-plain .af-label,
+.af-tone-plain .af-sub,
+.af-tone-plain .af-bar-label {
+  fill: var(--ink, var(--af-ink));
+}
+
+.af-tone-accent .af-body {
+  fill: var(--af-accent-fill);
+  stroke: var(--af-accent-stroke);
+}
+.af-tone-accent .af-label,
+.af-tone-accent .af-sub,
+.af-tone-accent .af-bar-label {
+  fill: var(--af-accent);
+}
+
+.af-tone-ok .af-body {
+  fill: var(--af-ok-fill);
+  stroke: var(--af-ok-stroke);
+}
+.af-tone-ok .af-label,
+.af-tone-ok .af-sub,
+.af-tone-ok .af-bar-label {
+  fill: var(--af-ok-ink);
+}
+
+.af-tone-warn .af-body {
+  fill: var(--af-warn-fill);
+  stroke: var(--af-warn-stroke);
+}
+.af-tone-warn .af-label,
+.af-tone-warn .af-sub,
+.af-tone-warn .af-bar-label {
+  fill: var(--af-warn-ink);
+}
+
+.af-tone-red .af-body {
+  fill: var(--af-red-fill);
+  stroke: var(--af-red-stroke);
+}
+.af-tone-red .af-label,
+.af-tone-red .af-sub,
+.af-tone-red .af-bar-label {
+  fill: var(--af-red-ink);
+}
+
+.af-tone-black .af-body {
+  fill: var(--af-blk-fill);
+  stroke: var(--af-blk-stroke);
+}
+.af-tone-black .af-label,
+.af-tone-black .af-sub,
+.af-tone-black .af-bar-label {
+  fill: var(--af-blk-ink);
+}
+
+.af-tone-mute .af-body {
+  fill: var(--af-mute-fill);
+  stroke: var(--af-mute-stroke);
+  stroke-dasharray: 5 4;
+}
+.af-tone-mute .af-label,
+.af-tone-mute .af-sub,
+.af-tone-mute .af-bar-label {
+  fill: var(--mute, var(--af-mute));
+}
+
+/* 手機：長程式碼行自動換行，重點不會被切掉 */
+@media (max-width: 520px) {
+  .af-code {
+    font-size: 12px;
+  }
+  .af-line {
+    width: auto;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    padding-left: 26px;
+    text-indent: -16px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .af-fig, .af-fig * {
+    transition: none !important;
+    animation: none !important;
+  }
+}
 
 figure.fig .af-fig{max-width:none;overflow:visible;padding:0;border:0;background:none;--mute:var(--ink2);--chg:var(--need-ink)}
 figure.fig .af-svg{width:100%;overflow:visible}
@@ -223,9 +639,731 @@ figure.fig .af-next{border-color:var(--accent);color:var(--accent)}
 <body>
 <div class="top"><a id="home" href="index.html">⌂</a><span id="crumb"></span><span class="sp"></span><button id="theme" type="button" title="切換深淺色">◐</button></div>
 <div class="wrap" id="wrap"></div>
-<script></script>
+<script>/* 從 ~/.claude/skills/anim-figure 複製後修改；本專案以這份為準。
+   差異：mount(host, spec, {ref, onDraw}) 讓圖上的元素能跟正文互相點亮；沒有 steps 的 spec 畫成靜態圖，不顯示按鈕；
+   最後一步的播放鈕寫「重播」。
+   anim-figure player: classic script defining global AnimFigure = { mount }.
+   Also loadable in Node via require() for { stateAt, frameAt }. */
+(function (root) {
+  'use strict';
+
+  var SVG_NS = 'http://www.w3.org/2000/svg';
+  var TRANSITION_MS = 700;
+  // The line stops at the arrowhead's base, so a thick line never covers the tip.
+  var HEAD = 11, HEAD_HOT = 17, TIP_GAP = 2;
+  var figSeq = 0;
+
+  var SHAPE_DEFAULTS = {
+    circle: { r: 26, tone: 'plain' },
+    box: { w: 120, h: 44, tone: 'plain' },
+    tri: { w: 64, h: 54, tone: 'plain' },
+    bar: { w: 1, h: 24, tone: 'plain' },
+    vline: { h: 40, tone: 'plain' },
+    text: { size: 16, anchor: 'middle', tone: 'plain' },
+  };
+
+  function isWide(cp) {
+    return (
+      (cp >= 0x1100 && cp <= 0x115f) ||
+      (cp >= 0x2e80 && cp <= 0x303e) ||
+      (cp >= 0x3040 && cp <= 0xa4cf) ||
+      (cp >= 0xac00 && cp <= 0xd7a3) ||
+      (cp >= 0xf900 && cp <= 0xfaff) ||
+      (cp >= 0xfe10 && cp <= 0xfe6f) ||
+      (cp >= 0xff00 && cp <= 0xff60) ||
+      (cp >= 0xffe0 && cp <= 0xffe6) ||
+      (cp >= 0x20000 && cp <= 0x2fffd) ||
+      (cp >= 0x30000 && cp <= 0x3fffd)
+    );
+  }
+
+  function estTextWidth(text, size) {
+    var w = 0;
+    var s = String(text || '');
+    for (var i = 0; i < s.length; ) {
+      var cp = s.codePointAt(i);
+      w += isWide(cp) ? size : size * 0.58;
+      i += cp > 0xffff ? 2 : 1;
+    }
+    return w;
+  }
+
+  function clamp(v, lo, hi) {
+    return v < lo ? lo : v > hi ? hi : v;
+  }
+
+  function mix(a, b, k) {
+    return a + (b - a) * k;
+  }
+
+  function holdMs(say) {
+    return Math.max(1800, 90 * String(say || '').length);
+  }
+
+  function itemBox(it) {
+    var x = it.x, y = it.y;
+    if (it.shape === 'circle') {
+      var r = it.r;
+      return { x1: x - r, y1: y - r, x2: x + r, y2: y + r, cx: x, cy: y };
+    }
+    if (it.shape === 'box' || it.shape === 'tri') {
+      var hw = it.w / 2, hh = it.h / 2;
+      return { x1: x - hw, y1: y - hh, x2: x + hw, y2: y + hh, cx: x, cy: y };
+    }
+    if (it.shape === 'bar') {
+      var bh = it.h / 2;
+      return { x1: x, y1: y - bh, x2: x + it.w, y2: y + bh, cx: x + it.w / 2, cy: y };
+    }
+    if (it.shape === 'vline') {
+      var vh = it.h / 2;
+      return { x1: x, y1: y - vh, x2: x, y2: y + vh, cx: x, cy: y };
+    }
+    // text
+    var sz = it.size || 16;
+    var tw = estTextWidth(it.label, sz);
+    var anchor = it.anchor || 'middle';
+    var x1 = anchor === 'start' ? x : anchor === 'end' ? x - tw : x - tw / 2;
+    return {
+      x1: x1,
+      y1: y - sz * 0.5,
+      x2: x1 + tw,
+      y2: y + sz * 0.5,
+      cx: x1 + tw / 2,
+      cy: y,
+    };
+  }
+
+  // Ray from (cx, cy) along unit vector (dx, dy) against triangle edges.
+  function triBorder(it, dx, dy) {
+    var cx = it.x, cy = it.y, hw = it.w / 2, hh = it.h / 2;
+    var pts = [
+      [cx, cy - hh],
+      [cx + hw, cy + hh],
+      [cx - hw, cy + hh],
+    ];
+    var best = Infinity;
+    for (var i = 0; i < 3; i++) {
+      var p1 = pts[i], p2 = pts[(i + 1) % 3];
+      var sx = p2[0] - p1[0], sy = p2[1] - p1[1];
+      var denom = dx * sy - dy * sx;
+      if (Math.abs(denom) < 1e-9) continue;
+      var qx = p1[0] - cx, qy = p1[1] - cy;
+      var t = (qx * sy - qy * sx) / denom;
+      var u = (qx * dy - qy * dx) / denom;
+      if (t > 0 && u >= -1e-6 && u <= 1 + 1e-6 && t < best) best = t;
+    }
+    return isFinite(best) ? [cx + dx * best, cy + dy * best] : [cx, cy];
+  }
+
+  function boxBorder(b, dx, dy, pad) {
+    var hw = Math.max(0, (b.x2 - b.x1) / 2) + (pad || 0);
+    var hh = Math.max(0, (b.y2 - b.y1) / 2) + (pad || 0);
+    var tx = Math.abs(dx) > 1e-9 ? hw / Math.abs(dx) : Infinity;
+    var ty = Math.abs(dy) > 1e-9 ? hh / Math.abs(dy) : Infinity;
+    var t = Math.min(tx, ty);
+    if (!isFinite(t)) return [b.cx, b.cy];
+    return [b.cx + dx * t, b.cy + dy * t];
+  }
+
+  function borderPoint(it, dx, dy) {
+    if (it.shape === 'circle') {
+      return [it.x + dx * it.r, it.y + dy * it.r];
+    }
+    if (it.shape === 'tri') {
+      return triBorder(it, dx, dy);
+    }
+    var pad = it.shape === 'text' ? 2 : 0;
+    return boxBorder(itemBox(it), dx, dy, pad);
+  }
+
+  function stateAt(spec, stepIndex) {
+    var steps = spec.steps || [];
+    var idx = clamp(Math.floor(stepIndex), 0, Math.max(0, steps.length - 1));
+    var items = {};
+    var id;
+    for (id in spec.items) {
+      if (!Object.prototype.hasOwnProperty.call(spec.items, id)) continue;
+      var raw = spec.items[id];
+      var def = SHAPE_DEFAULTS[raw.shape] || {};
+      var it = {};
+      var k;
+      for (k in def) it[k] = def[k];
+      for (k in raw) {
+        if (Object.prototype.hasOwnProperty.call(raw, k)) it[k] = raw[k];
+      }
+      items[id] = it;
+    }
+
+    var hidden = Object.create(null);
+    if (Array.isArray(spec.hidden)) {
+      for (var h = 0; h < spec.hidden.length; h++) hidden[spec.hidden[h]] = true;
+    }
+
+    for (var s = 0; s <= idx; s++) {
+      var st = steps[s] || {};
+      if (st.set) {
+        for (id in st.set) {
+          if (!Object.prototype.hasOwnProperty.call(st.set, id) || !items[id]) continue;
+          var patch = st.set[id];
+          for (var p in patch) {
+            if (Object.prototype.hasOwnProperty.call(patch, p)) items[id][p] = patch[p];
+          }
+        }
+      }
+      if (Array.isArray(st.show)) {
+        for (var si = 0; si < st.show.length; si++) delete hidden[st.show[si]];
+      }
+      if (Array.isArray(st.hide)) {
+        for (var hi = 0; hi < st.hide.length; hi++) hidden[st.hide[hi]] = true;
+      }
+    }
+
+    for (id in items) items[id].visible = !hidden[id];
+
+    var edges = {};
+    if (spec.edges) {
+      for (id in spec.edges) {
+        if (!Object.prototype.hasOwnProperty.call(spec.edges, id)) continue;
+        var e = spec.edges[id];
+        var fromIt = items[e.from];
+        var toIt = items[e.to];
+        edges[id] = {
+          from: e.from,
+          to: e.to,
+          label: e.label,
+          dashed: !!e.dashed,
+          visible: !hidden[id] && !!(fromIt && fromIt.visible) && !!(toIt && toIt.visible),
+        };
+      }
+    }
+
+    var curStep = steps[idx] || {};
+    var hot = Array.isArray(curStep.hot) ? curStep.hot.slice() : [];
+    return {
+      step: idx,
+      say: curStep.say || '',
+      line: typeof curStep.line === 'number' ? curStep.line : null,
+      hot: hot,
+      items: items,
+      edges: edges,
+    };
+  }
+
+  var NUM_FIELDS = { x: 1, y: 1, w: 1, h: 1, r: 1, size: 1 };
+
+  function frameAt(spec, t) {
+    var steps = spec.steps || [];
+    var last = Math.max(0, steps.length - 1);
+    var ct = clamp(t, 0, last);
+    var i = Math.floor(ct);
+    var j = Math.min(i + 1, last);
+    var q = ct - i;
+    var k = q * q * (3 - 2 * q); // smoothstep
+
+    var a = stateAt(spec, i);
+    var b = stateAt(spec, j);
+    var cur = k < 0.5 ? a : b;
+    var hotSet = Object.create(null);
+    for (var hi = 0; hi < cur.hot.length; hi++) hotSet[cur.hot[hi]] = true;
+
+    var items = {};
+    var id;
+    for (id in a.items) {
+      var ai = a.items[id], bi = b.items[id], ci = k < 0.5 ? ai : bi;
+      var out = {};
+      var key;
+      for (key in ci) {
+        if (key === 'visible') continue;
+        if (NUM_FIELDS[key] && typeof ai[key] === 'number' && typeof bi[key] === 'number') {
+          out[key] = mix(ai[key], bi[key], k);
+        } else {
+          out[key] = ci[key];
+        }
+      }
+      out.opacity = mix(ai.visible ? 1 : 0, bi.visible ? 1 : 0, k);
+      out.visible = out.opacity > 0;
+      out.hot = !!hotSet[id];
+      items[id] = out;
+    }
+
+    var edges = {};
+    for (id in a.edges) {
+      var ae = a.edges[id], be = b.edges[id];
+      var op = mix(ae.visible ? 1 : 0, be.visible ? 1 : 0, k);
+      edges[id] = {
+        from: ae.from,
+        to: ae.to,
+        label: ae.label,
+        dashed: ae.dashed,
+        opacity: op,
+        visible: op > 0,
+        hot: !!hotSet[id],
+      };
+    }
+
+    return {
+      t: ct,
+      k: k,
+      step: cur.step,
+      say: cur.say,
+      line: cur.line,
+      hot: cur.hot,
+      items: items,
+      edges: edges,
+    };
+  }
+
+  function svgEl(tag, attrs, text) {
+    var node = document.createElementNS(SVG_NS, tag);
+    if (attrs) {
+      for (var k in attrs) {
+        if (attrs[k] !== undefined && attrs[k] !== null) {
+          node.setAttribute(k, String(attrs[k]));
+        }
+      }
+    }
+    if (text !== undefined && text !== null) node.textContent = String(text);
+    return node;
+  }
+
+  function htmlEl(tag, cls, text) {
+    var node = document.createElement(tag);
+    if (cls) node.className = cls;
+    if (text !== undefined && text !== null) node.textContent = String(text);
+    return node;
+  }
+
+  // 箭頭兩端與標籤中心。標籤離線的距離看方向：水平線留半個字高，垂直線留半個字寬。
+  function edgeGeom(edge, items) {
+    if (!edge.visible) return null;
+    var fIt = items[edge.from], tIt = items[edge.to];
+    if (!fIt || !tIt) return null;
+    var fb = itemBox(fIt), tb = itemBox(tIt);
+    var vx = tb.cx - fb.cx, vy = tb.cy - fb.cy;
+    var dist = Math.hypot(vx, vy);
+    if (dist < 1e-3) return null;
+    var dx = vx / dist, dy = vy / dist;
+    var p1 = borderPoint(fIt, dx, dy);
+    var p2 = borderPoint(tIt, -dx, -dy);
+    var back = (edge.hot ? HEAD_HOT : HEAD) + TIP_GAP;
+    var ex = p2[0] - dx * back;
+    var ey = p2[1] - dy * back;
+    if ((ex - p1[0]) * dx + (ey - p1[1]) * dy < 2) {
+      ex = p2[0];
+      ey = p2[1];
+    }
+    var nx = -dy, ny = dx;
+    if (ny > 0.1 || (Math.abs(ny) <= 0.1 && nx < 0)) {
+      nx = -nx;
+      ny = -ny;
+    }
+    var off = Math.abs(ny) * 12 + Math.abs(nx) * (estTextWidth(edge.label, 13) / 2 + 6);
+    return { p1: p1, ex: ex, ey: ey, lx: (p1[0] + ex) / 2 + nx * off, ly: (p1[1] + ey) / 2 + ny * off };
+  }
+
+  function renderEdge(edge, items, uid) {
+    var m = edgeGeom(edge, items);
+    if (!m) return null;
+    var p1 = m.p1, ex = m.ex, ey = m.ey;
+    var g = svgEl('g', {
+      class: 'af-edge' + (edge.hot ? ' af-hot' : '') + (edge.dashed ? ' af-dashed' : ''),
+      opacity: edge.opacity < 1 ? edge.opacity.toFixed(3) : undefined,
+    });
+    var markerId = uid + (edge.hot ? '-arr-hot' : '-arr');
+    g.appendChild(svgEl('line', {
+      x1: p1[0].toFixed(2),
+      y1: p1[1].toFixed(2),
+      x2: ex.toFixed(2),
+      y2: ey.toFixed(2),
+      'marker-end': 'url(#' + markerId + ')',
+    }));
+    if (edge.label) {
+      g.appendChild(svgEl('text', {
+        class: 'af-edge-label' + (edge.hot ? ' af-hot' : ''),
+        x: m.lx.toFixed(2),
+        y: m.ly.toFixed(2),
+        'text-anchor': 'middle',
+        'dominant-baseline': 'central',
+      }, edge.label));
+    }
+    return g;
+  }
+
+  function triPoints(x, y, hw, hh) {
+    return (
+      x.toFixed(2) + ',' + (y - hh).toFixed(2) + ' ' +
+      (x + hw).toFixed(2) + ',' + (y + hh).toFixed(2) + ' ' +
+      (x - hw).toFixed(2) + ',' + (y + hh).toFixed(2)
+    );
+  }
+
+  function renderItem(it) {
+    if (!it.visible) return null;
+    var tone = it.tone || 'plain';
+    var cls = 'af-item af-shape-' + it.shape + ' af-tone-' + tone + (it.hot ? ' af-hot' : '');
+    var g = svgEl('g', {
+      class: cls,
+      opacity: it.opacity < 1 ? it.opacity.toFixed(3) : undefined,
+    });
+    var x = it.x, y = it.y;
+
+    if (it.shape === 'circle') {
+      var r = it.r;
+      if (it.hot) {
+        g.appendChild(svgEl('circle', { class: 'af-hot-ring', cx: x, cy: y, r: r + 5 }));
+      }
+      g.appendChild(svgEl('circle', { class: 'af-body', cx: x, cy: y, r: r }));
+      if (it.label) {
+        g.appendChild(svgEl('text', {
+          class: 'af-label', x: x, y: it.sub ? y - 7 : y,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.label));
+      }
+      if (it.sub) {
+        g.appendChild(svgEl('text', {
+          class: 'af-sub', x: x, y: y + 10,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.sub));
+      }
+    } else if (it.shape === 'box') {
+      var hw = it.w / 2, hh = it.h / 2;
+      if (it.hot) {
+        g.appendChild(svgEl('rect', {
+          class: 'af-hot-ring', x: x - hw - 4.5, y: y - hh - 4.5,
+          width: it.w + 9, height: it.h + 9, rx: 10,
+        }));
+      }
+      g.appendChild(svgEl('rect', {
+        class: 'af-body', x: x - hw, y: y - hh, width: it.w, height: it.h, rx: 7,
+      }));
+      if (it.label) {
+        g.appendChild(svgEl('text', {
+          class: 'af-label', x: x, y: it.sub ? y - 9 : y,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.label));
+      }
+      if (it.sub) {
+        g.appendChild(svgEl('text', {
+          class: 'af-sub', x: x, y: y + 11,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.sub));
+      }
+    } else if (it.shape === 'tri') {
+      var thw = it.w / 2, thh = it.h / 2;
+      if (it.hot) {
+        g.appendChild(svgEl('polygon', {
+          class: 'af-hot-ring',
+          points: triPoints(x, y, thw + 6, thh + 6),
+        }));
+      }
+      g.appendChild(svgEl('polygon', {
+        class: 'af-body', points: triPoints(x, y, thw, thh),
+      }));
+      if (it.label) {
+        g.appendChild(svgEl('text', {
+          class: 'af-label', x: x, y: y + it.h * 0.16,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.label));
+      }
+    } else if (it.shape === 'bar') {
+      var bh = it.h / 2;
+      if (it.hot) {
+        g.appendChild(svgEl('rect', {
+          class: 'af-hot-ring', x: x - 3.5, y: y - bh - 3.5,
+          width: it.w + 7, height: it.h + 7, rx: 7,
+        }));
+      }
+      g.appendChild(svgEl('rect', {
+        class: 'af-body', x: x, y: y - bh, width: it.w, height: it.h, rx: 4,
+      }));
+      if (it.label) {
+        g.appendChild(svgEl('text', {
+          class: 'af-bar-label', x: x + it.w / 2, y: y,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.label));
+      }
+    } else if (it.shape === 'vline') {
+      var vh = it.h / 2;
+      g.appendChild(svgEl('line', {
+        class: 'af-body', x1: x, y1: y - vh, x2: x, y2: y + vh,
+      }));
+      if (it.label) {
+        g.appendChild(svgEl('text', {
+          class: 'af-sub', x: x, y: y - vh - 10,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.label));
+      }
+    } else if (it.shape === 'text') {
+      var sz = it.size || 16;
+      if (it.hot) {
+        var b = itemBox(it);
+        g.appendChild(svgEl('rect', {
+          class: 'af-text-hot',
+          x: b.x1 - 6, y: b.y1 - 4,
+          width: (b.x2 - b.x1) + 12, height: (b.y2 - b.y1) + 8, rx: 5,
+        }));
+      }
+      g.appendChild(svgEl('text', {
+        class: 'af-free-text',
+        x: x, y: y,
+        'font-size': sz,
+        'text-anchor': it.anchor || 'middle',
+        'dominant-baseline': 'central',
+      }, it.label || ''));
+    }
+    return g;
+  }
+
+  function mount(host, spec, opt) {
+    opt = opt || {};
+    var isStatic = !spec.steps;
+    if (isStatic) spec = Object.assign({}, spec, { steps: [{ say: '', hot: spec.hot || [] }] });
+    var uid = 'af-' + (++figSeq);
+    var steps = spec.steps || [];
+    var last = Math.max(0, steps.length - 1);
+    var still = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    host.classList.add('af-fig');
+    if (!isStatic) host.setAttribute('tabindex', '0');
+    host.setAttribute('role', 'region');
+    host.setAttribute('aria-label', spec.title || spec.alt || '');
+    host.replaceChildren();
+
+    if (spec.title) {
+      host.appendChild(htmlEl('h2', 'af-title', spec.title));
+    }
+
+    var stage = htmlEl('div', 'af-stage');
+    var svg = svgEl('svg', {
+      class: 'af-svg',
+      viewBox: '-6 -6 ' + (spec.width + 12) + ' ' + (spec.height + 12),   // 留 6 給靠邊物件的強調外框
+      role: 'img',
+      'aria-label': spec.alt || '',
+    });
+    svg.style.minWidth = (spec.width * 0.8) + 'px';
+    svg.style.maxWidth = (spec.width * 1.4) + 'px';
+
+    var defs = svgEl('defs');
+    function makeMarker(id, cls, size) {
+      var m = svgEl('marker', {
+        id: id,
+        viewBox: '0 0 10 10',
+        refX: '0',
+        refY: '5',
+        markerWidth: size,
+        markerHeight: size,
+        markerUnits: 'userSpaceOnUse',
+        orient: 'auto',
+      });
+      m.appendChild(svgEl('path', { d: 'M0 1 L10 5 L0 9 Z', class: cls }));
+      return m;
+    }
+    defs.appendChild(makeMarker(uid + '-arr', 'af-arr', HEAD));
+    defs.appendChild(makeMarker(uid + '-arr-hot', 'af-arr-hot', HEAD_HOT));
+    svg.appendChild(defs);
+
+    var scene = svgEl('g', { class: 'af-scene' });
+    svg.appendChild(scene);
+    stage.appendChild(svg);
+    host.appendChild(stage);
+
+    if (spec.legend) {
+      host.appendChild(htmlEl('p', 'af-legend', spec.legend));
+    }
+
+    var lineEls = [];
+    if (spec.code && Array.isArray(spec.code.lines) && spec.code.lines.length) {
+      var codeWrap = htmlEl('div', 'af-code-wrap');
+      if (spec.code.cite) {
+        codeWrap.appendChild(htmlEl('div', 'af-cite', spec.code.cite));
+      }
+      var pre = htmlEl('pre', 'af-code');
+      for (var li = 0; li < spec.code.lines.length; li++) {
+        var ln = htmlEl('span', 'af-line', spec.code.lines[li] || ' ');
+        lineEls.push(ln);
+        pre.appendChild(ln);
+      }
+      codeWrap.appendChild(pre);
+      host.appendChild(codeWrap);
+    }
+
+    // Reserve height for longest caption using stacked CSS grid cells.
+    var cap = htmlEl('div', 'af-cap');
+    for (var ci = 0; ci < steps.length; ci++) {
+      var sizer = htmlEl('span', 'af-cap-sizer', steps[ci].say || '');
+      sizer.setAttribute('aria-hidden', 'true');
+      cap.appendChild(sizer);
+    }
+    var capLive = htmlEl('span', 'af-cap-live', '');
+    capLive.setAttribute('aria-live', 'polite');
+    cap.appendChild(capLive);
+    if (!isStatic) host.appendChild(cap);
+
+    var ctrl = htmlEl('div', 'af-ctrl');
+    var prevBtn = htmlEl('button', 'af-btn af-prev', '上一步');
+    prevBtn.type = 'button';
+    var nextBtn = htmlEl('button', 'af-btn af-next', '下一步');
+    nextBtn.type = 'button';
+    var playBtn = htmlEl('button', 'af-btn af-play', '播放');
+    playBtn.type = 'button';
+    var countEl = htmlEl('span', 'af-count', '1 / ' + steps.length);
+    ctrl.appendChild(prevBtn);
+    ctrl.appendChild(nextBtn);
+    ctrl.appendChild(playBtn);
+    ctrl.appendChild(countEl);
+    if (!isStatic) host.appendChild(ctrl);
+
+    var at = 0;
+    var curT = 0;
+    var run = 0;
+    var rafId = 0;
+    var timer = 0;
+    var playing = false;
+
+    function draw(t) {
+      var fr = frameAt(spec, t);
+      curT = fr.t;
+      var nodes = [];
+      var id, node;
+      function addItem(k) {
+        var n = renderItem(fr.items[k]);
+        if (n) { if (opt.ref) n.setAttribute('data-ref', opt.ref + k); nodes.push(n); }
+      }
+      // 沒有 label 的 box 是外框：最先畫，箭頭才不會被它蓋住。其餘物件畫在箭頭上面，蓋住接點。
+      function isFrame(it) { return it.shape === 'box' && !it.label; }
+      for (id in fr.items) if (isFrame(fr.items[id])) addItem(id);
+      for (id in fr.edges) {
+        node = renderEdge(fr.edges[id], fr.items, uid);
+        if (node) { if (opt.ref) node.setAttribute('data-ref', opt.ref + id); nodes.push(node); }
+      }
+      for (id in fr.items) if (!isFrame(fr.items[id])) addItem(id);
+      scene.replaceChildren.apply(scene, nodes);
+
+      for (var m = 0; m < lineEls.length; m++) {
+        lineEls[m].classList.toggle('af-on', fr.line === m);
+      }
+      if (capLive.textContent !== fr.say) capLive.textContent = fr.say;
+      countEl.textContent = (fr.step + 1) + ' / ' + steps.length;
+      prevBtn.disabled = fr.step <= 0;
+      nextBtn.disabled = fr.step >= last;
+      if (!playing) playBtn.textContent = fr.step >= last ? '重播' : '播放';
+      if (opt.onDraw) opt.onDraw();
+    }
+
+    function cancelAnim() {
+      run++;
+      if (rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+    }
+
+    function stop() {
+      playing = false;
+      if (timer) {
+        clearTimeout(timer);
+        timer = 0;
+      }
+      playBtn.textContent = at >= last ? '重播' : '播放';
+    }
+
+    function go(to, onDone) {
+      var target = clamp(to, 0, last);
+      var from = curT;
+      cancelAnim();
+      var myRun = run;
+      at = target;
+      if (still || target < from || target === from) {
+        draw(target);
+        if (onDone) onDone();
+        return;
+      }
+      var t0 = performance.now();
+      function tick(now) {
+        if (myRun !== run) return;
+        var p = clamp((now - t0) / TRANSITION_MS, 0, 1);
+        draw(p < 1 ? mix(from, target, p) : target);
+        if (p < 1) {
+          rafId = requestAnimationFrame(tick);
+        } else {
+          rafId = 0;
+          if (onDone) onDone();
+        }
+      }
+      rafId = requestAnimationFrame(tick);
+    }
+
+    function scheduleNext() {
+      if (!playing) return;
+      if (at >= last) {
+        stop();
+        return;
+      }
+      timer = setTimeout(function () {
+        timer = 0;
+        if (!playing) return;
+        go(at + 1, scheduleNext);
+      }, holdMs(steps[at].say));
+    }
+
+    prevBtn.addEventListener('click', function () {
+      stop();
+      go(Math.max(0, at - 1));
+    });
+    nextBtn.addEventListener('click', function () {
+      stop();
+      go(Math.min(last, at + 1));
+    });
+    playBtn.addEventListener('click', function () {
+      if (playing) {
+        stop();
+        return;
+      }
+      playing = true;
+      playBtn.textContent = '暫停';
+      if (at >= last) {
+        go(0, scheduleNext);
+      } else {
+        go(at + 1, scheduleNext);
+      }
+    });
+    host.addEventListener('keydown', function (e) {
+      if (e.altKey || e.ctrlKey || e.metaKey) return;
+      if (!host.contains(document.activeElement)) return;
+      if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        stop();
+        go(Math.max(0, at - 1));
+      } else if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        stop();
+        go(Math.min(last, at + 1));
+      }
+    });
+
+    draw(0);
+
+    return {
+      seek: function (t) {
+        stop();
+        cancelAnim();
+        var ct = clamp(Number(t) || 0, 0, last);
+        at = Math.round(ct);
+        draw(ct);
+      },
+      steps: steps.length,
+    };
+  }
+
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = { stateAt: stateAt, frameAt: frameAt, estTextWidth: estTextWidth, itemBox: itemBox, edgeGeom: edgeGeom, mount: mount };
+  } else {
+    root.AnimFigure = { mount: mount };
+  }
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+</script>
 <script>
-const D = {"v":1,"kind":"chapter","nav":{"prev":{"title":"Ch3 開機","href":"../03-boot/index.html"},"next":{"title":"Ch5 system call 與 exception entry","href":"../05-syscall/index.html"},"viz":[{"title":"fork：誰被複製，誰被共用","href":"../../codeviz/04-process/intro.html"},{"title":"一次 fork，從系統呼叫到第一次寫入","href":"../../codeviz/04-process/overview.html"},{"title":"fork 到第一次寫入：VMA、PTE 權限、folio 參照","href":"../../codeviz/04-process/cow.html"}]},"lab":null,"series":{"title":"Ch4 process 與 thread","subtitle":"kernel 只有 task：共享多少，決定你叫它 process 還是 thread","count":6},"n":5,"title":"換到另一個 task","predict":{"q":"arm64 有 31 個通用暫存器。context switch 的組合語言要存幾個？","a":"只存 x19 到 x28、fp、sp 和返回位址。其他暫存器依照呼叫慣例，呼叫這個函式的 C 程式本來就不期待它們被保留。user 的暫存器在進 kernel 時已經存過了。"},"goal":"讓 CPU 換上下一個 task 的位址空間和 kernel stack。","done":"你能解釋 kernel thread 為什麼沒有自己的位址空間也能跑，以及 cpu_switch_to 為什麼只存 13 個暫存器。","question":null,"recall":"現在每個 task 有自己的位址空間（\u003ccode>mm\u003c/code>）和自己的 kernel stack。排程器挑好了下一個 task（怎麼挑是第 6 章），這一回看怎麼換過去。","next":"\u003ccode>cpu_switch_to\u003c/code> 只換了最少的暫存器。thread pointer、FP/SIMD 這些呢？下回看它外面那層 \u003ccode>__switch_to()\u003c/code>。","verify":"\u003cp>\u003ccode>verify/run.sh ch04-switch-b1\u003c/code> 在 \u003ccode>cpu_switch_to\u003c/code> 停兩次（條件中斷點：user→kernel thread、kernel thread→user）：\u003c/p>\u003cpre>ch04 user-&gt;kernel: next-&gt;mm=0: 1, next-&gt;active_mm == prev-&gt;mm: 1\nch04 user-&gt;kernel: mm_users=1 mm_count=2\nch04 next resumes at 0xffff800081468cfc &lt;__switch_to+252&gt;\nch04 kernel-&gt;user: prev-&gt;active_mm=0: 1, next-&gt;active_mm == next-&gt;mm: 1\nch04 sizeof cpu_context=104\u003c/pre>\u003cp>對照總目標：換到 kernel thread 時借用位址空間；換回 user 時歸還。在自己的系統上觀察切換次數：\u003ccode>/proc/&lt;pid&gt;/status\u003c/code> 的 \u003ccode>voluntary_ctxt_switches\u003c/code>，或 ftrace 的 \u003ccode>sched:sched_switch\u003c/code> 事件。\u003c/p>","verifyFig":null,"sections":[{"title":"只在需要時換位址空間","goal":"下一個是 user task 就換上它的 page table；是 kernel thread 就什麼都不換。","problem":"換 page table 有代價（要處理 TLB）。kernel thread 只碰 kernel 位址，而 kernel 位址在每個行程的翻譯裡都一樣。它沒有 \u003ccode>mm\u003c/code>，那 CPU 上掛著誰的 page table？","lead":null,"blocks":[{"type":"p","html":"\u003ccode>context_switch()\u003c/code> 看 \u003ccode>next-&gt;mm\u003c/code>。kernel thread 沒有，就\u003cb>借用\u003c/b>前一個的，記在 \u003ccode>active_mm\u003c/code>："},{"type":"code","file":"kernel/sched/core.c","abs":"/Volumes/LinuxSrc/linux/kernel/sched/core.c","title":"context_switch()（節錄：換到 kernel thread）","start":5552,"end":5615,"lines":[{"n":5572,"t":"    if (!next->mm) {                // to kernel","off":false},{"n":5573,"t":"        enter_lazy_tlb(prev->active_mm, next);","off":false,"k":"lazy","refs":[],"state":null},{"n":5574,"t":"","off":false},{"n":5575,"t":"        next->active_mm = prev->active_mm;","off":false,"k":"borrow","refs":["a-k"],"state":null},{"n":5576,"t":"        if (prev->mm)                // from user","off":false},{"n":5577,"t":"            mmgrab_lazy_tlb(prev->active_mm);","off":false,"k":"grab","refs":[],"state":null},{"n":5578,"t":"        else","off":false},{"n":5579,"t":"            prev->active_mm = NULL;","off":false},{"n":5580,"t":"    } else {                    // to user","off":false}],"focus":{"lazy":5573,"borrow":5575,"grab":5577},"note":null},{"type":"p","html":"借用時要多拿一個參考，否則原本的行程在別的 CPU 退出，\u003ccode>mm_struct\u003c/code> 和它最上層的 page table（pgd）會被釋放，這顆 CPU 卻還掛著。換回 user task 時歸還："},{"type":"code","file":"kernel/sched/core.c","abs":"/Volumes/LinuxSrc/linux/kernel/sched/core.c","title":"context_switch()（節錄：換到 user task）","start":5552,"end":5615,"lines":[{"n":5590,"t":"        switch_mm_irqs_off(prev->active_mm, next->mm, next);","off":false,"k":"sw","refs":[],"state":null},{"n":5591,"t":"        lru_gen_use_mm(next->mm);","off":false},{"n":5592,"t":"","off":false},{"n":5593,"t":"        if (!prev->mm) {            // from kernel","off":false},{"n":5594,"t":"            /* will mmdrop_lazy_tlb() in finish_task_switch(). */","off":false},{"n":5595,"t":"            rq->prev_mm = prev->active_mm;","off":false,"k":"back","refs":[],"state":null},{"n":5596,"t":"            prev->active_mm = NULL;","off":false}],"focus":{"sw":5590,"back":5595},"note":null},{"type":"fig","fig":{"type":"table","id":"amm","cols":["task","mm","active_mm"],"rows":[{"id":"a-u","cells":["user process A（換出前）","A","A"]},{"id":"a-k","cells":["接著換上的 kworker","NULL","A（借來的）"],"cls":"hot"},{"id":"a-b","cells":["再換到 user process B","B","B；A 的借用歸還"]}]}},{"type":"p","html":"\u003ccode>mm_struct\u003c/code> 有兩個計數。\u003ccode>mm_users\u003c/code> 是「有幾個人在用這份 user 位址空間」，歸零就拆掉所有映射。\u003ccode>mm_count\u003c/code> 是「這個結構本身還有誰指著」。借用只增加後者。"},{"type":"p","html":"跟著單一 thread 的行程 A 走一輪「A → kworker → B」，看 A 的兩個計數："},{"type":"fig","fig":{"type":"table","id":"tl","cols":["時間點","A 的 mm_users","A 的 mm_count","這顆 CPU 掛的位址空間"],"rows":[{"cells":["A 在跑","1","1（所有 users 合算一個）","A"]},{"cells":["換到 kworker：\u003ccode>mmgrab_lazy_tlb()\u003c/code>","1","2","A（借用）"],"cls":"hot"},{"cells":["換到 B：\u003ccode>switch_mm\u003c/code>，記下 \u003ccode>rq-&gt;prev_mm = A\u003c/code>","1","2","B"]},{"cells":["B 的 \u003ccode>finish_task_switch()\u003c/code>：\u003ccode>mmdrop_lazy_tlb\u003c/code>","1","1","B"]}]}},{"type":"p","html":"歸還一定發生在新 task 的 stack 上，page table 已經換走之後："},{"type":"code","file":"kernel/sched/core.c","abs":"/Volumes/LinuxSrc/linux/kernel/sched/core.c","title":"finish_task_switch()（節錄：歸還借用）","start":5419,"end":5515,"lines":[{"n":5491,"t":"    if (mm) {","off":false},{"n":5492,"t":"        membarrier_mm_sync_core_before_usermode(mm);","off":false},{"n":5493,"t":"        mmdrop_lazy_tlb_sched(mm);","off":false,"k":"drop","refs":[],"state":null}],"focus":{"drop":5493},"note":null},{"type":"p","html":"不變量：kernel thread 的 \u003ccode>mm\u003c/code> 永遠是 \u003ccode>NULL\u003c/code>，不要拿 \u003ccode>active_mm\u003c/code> 當成「它的位址空間」去讀寫 user 位址。要存取某個行程的 user 記憶體，用 \u003ccode>kthread_use_mm()\u003c/code>。"},{"type":"aside","kind":"deep","html":"\u003cp>兩個 thread 屬於同一行程時 \u003ccode>prev-&gt;active_mm == next-&gt;mm\u003c/code>，arm64 的 \u003ccode>switch_mm()\u003c/code> 直接跳過。不同行程時，\u003ccode>check_and_switch_context()\u003c/code> 給每個 \u003ccode>mm\u003c/code> 一個 ASID 標籤，TLB 不必每次清空；ASID 用完一輪才清（細節在記憶體章）。\u003c/p>","limit":null,"title":null},{"type":"conclude","html":"\u003cb>手法：延後切換（lazy）。\u003c/b>不會用到的狀態就留著不換，只記下「現在掛的是誰」並保住它的生命期。","proof":"GDB 在 user→kernel 切換：\u003ccode>next-&gt;mm=0\u003c/code>、\u003ccode>next-&gt;active_mm == prev-&gt;mm\u003c/code>，該 mm 的 \u003ccode>mm_users=1\u003c/code>、\u003ccode>mm_count=2\u003c/code>。","cite":[{"file":"Documentation/mm/active_mm.rst","abs":"/Volumes/LinuxSrc/linux/Documentation/mm/active_mm.rst","has":"we have \"real address spaces\" and \"anonymous address spaces\"","line":30,"approx":null}]}]},{"title":"換 stack 和暫存器","goal":"CPU 改用下一個 task 的 kernel stack，從它上次停下的地方繼續。","problem":"課本說「存下全部暫存器，載入另一組」。這裡的切換是 C 程式呼叫的一個函式。編譯器依照呼叫慣例產生程式時，哪些暫存器本來就假設會被函式改掉？","lead":null,"blocks":[{"type":"p","html":"AAPCS64 規定被呼叫的函式要保留 \u003ccode>x19\u003c/code>–\u003ccode>x28\u003c/code>、\u003ccode>fp\u003c/code>、\u003ccode>sp\u003c/code>，還有 SIMD 暫存器 \u003ccode>d8\u003c/code>–\u003ccode>d15\u003c/code>。kernel 用 \u003ccode>-mgeneral-regs-only\u003c/code> 編譯，自己的 C 程式不把值放在 SIMD 暫存器，所以 \u003ccode>d8\u003c/code>–\u003ccode>d15\u003c/code> 不在這裡存（user 的值另外處理，第 6 回）。\u003ccode>lr\u003c/code> 嚴格說不是 callee-saved，存它是因為它就是「下次從哪裡繼續」。\u003ccode>cpu_switch_to(prev, next)\u003c/code> 就只存這些，存在 \u003ccode>task-&gt;thread.cpu_context\u003c/code>："},{"type":"code","file":"arch/arm64/kernel/entry.S","abs":"/Volumes/LinuxSrc/linux/arch/arm64/kernel/entry.S","title":"SYM_FUNC_START(cpu_switch_to)","start":833,"end":860,"lines":[{"n":833,"t":"SYM_FUNC_START(cpu_switch_to)","off":false},{"n":834,"t":"    save_and_disable_daif x11","off":false},{"n":835,"t":"    mov    x10, #THREAD_CPU_CONTEXT","off":false,"k":"base","refs":[],"state":null},{"n":836,"t":"    add    x8, x0, x10","off":false},{"n":837,"t":"    mov    x9, sp","off":false},{"n":838,"t":"    stp    x19, x20, [x8], #16        // store callee-saved registers","off":false,"k":"save","refs":["c-prev"],"state":null},{"n":839,"t":"    stp    x21, x22, [x8], #16","off":false},{"n":840,"t":"    stp    x23, x24, [x8], #16","off":false},{"n":841,"t":"    stp    x25, x26, [x8], #16","off":false},{"n":842,"t":"    stp    x27, x28, [x8], #16","off":false},{"n":843,"t":"    stp    x29, x9, [x8], #16","off":false},{"n":844,"t":"    str    lr, [x8]","off":false,"k":"savelr","refs":[],"state":null},{"n":845,"t":"    add    x8, x1, x10","off":false},{"n":846,"t":"    ldp    x19, x20, [x8], #16        // restore callee-saved registers","off":false,"k":"load","refs":["c-next"],"state":null},{"n":847,"t":"    ldp    x21, x22, [x8], #16","off":false},{"n":848,"t":"    ldp    x23, x24, [x8], #16","off":false},{"n":849,"t":"    ldp    x25, x26, [x8], #16","off":false},{"n":850,"t":"    ldp    x27, x28, [x8], #16","off":false},{"n":851,"t":"    ldp    x29, x9, [x8], #16","off":false},{"n":852,"t":"    ldr    lr, [x8]","off":false},{"n":853,"t":"    mov    sp, x9","off":false,"k":"sp","refs":["c-sp"],"state":null},{"n":854,"t":"    msr    sp_el0, x1","off":false,"k":"cur","refs":[],"state":null},{"n":855,"t":"    ptrauth_keys_install_kernel x1, x8, x9, x10","off":false},{"n":856,"t":"    scs_save x0","off":false},{"n":857,"t":"    scs_load_current","off":false},{"n":858,"t":"    restore_irq x11","off":false},{"n":859,"t":"    ret","off":false,"k":"ret","refs":[],"state":null},{"n":860,"t":"SYM_FUNC_END(cpu_switch_to)","off":false}],"focus":{"base":835,"save":838,"savelr":844,"load":846,"sp":853,"cur":854,"ret":859},"note":null},{"type":"p","html":"\u003ccode>mov sp, x9\u003c/code> 那一行之後，CPU 已經在 \u003cspan data-ref=\"c-next\">next\u003c/span> 的 stack 上。最後的 \u003ccode>ret\u003c/code> 用剛載入的 \u003ccode>lr\u003c/code>，所以「返回」到 next 上次呼叫 \u003ccode>cpu_switch_to\u003c/code> 的地方。\u003ccode>msr sp_el0, x1\u003c/code> 讓 \u003ccode>current\u003c/code> 指向 next。"},{"type":"fig","fig":{"type":"struct","id":"cc","structs":[{"name":"prev->thread.cpu_context","fields":[{"id":"c-prev","name":"x19–x28, fp, sp, pc","val":"現在的值寫進來","cls":"hot"}]},{"name":"next->thread.cpu_context","fields":[{"id":"c-next","name":"x19–x28, fp","val":"讀回 CPU","cls":"meta"},{"id":"c-sp","name":"sp","val":"換 stack 的瞬間","cls":"meta"},{"id":"c-pc","name":"pc","val":"__switch_to 裡的返回點"}]}],"caption":"13 個 64 位元欄位，共 104 位元組。"}},{"type":"p","html":"其他暫存器去哪了？呼叫端的 C 程式已把需要的暫時值存在自己的 stack 上。user 的暫存器在進 kernel 時就存進 \u003ccode>pt_regs\u003c/code>，也在同一塊 stack 上。"},{"type":"conclude","html":"\u003cb>手法：把切換做成普通函式呼叫\u003c/b>，讓編譯器替你存大部分暫存器。","proof":"GDB：\u003ccode>sizeof(struct cpu_context)=104\u003c/code>；睡著的下一個 task，存的 \u003ccode>pc\u003c/code> 是 \u003ccode>__switch_to+252\u003c/code>。"}]},{"title":"在新的 stack 上替前一個收尾","goal":"前一個 task 確實離開 CPU 之後，別的 CPU 才能接手它；死掉的 task 才能回收。","problem":"runqueue 的鎖在切換前拿了，切換後誰來放？前一個 task 的 stack 在切換完成前還在用，誰能釋放它？","lead":null,"blocks":[{"type":"p","html":"\u003ccode>switch_to(prev, next, prev)\u003c/code> 第三個參數接回「實際上剛離開的是誰」。一個 task 醒來時，它區域變數裡的 \u003ccode>next\u003c/code> 早已過時："},{"type":"code","file":"kernel/sched/core.c","abs":"/Volumes/LinuxSrc/linux/kernel/sched/core.c","title":"context_switch()（節錄：結尾）","start":5552,"end":5615,"lines":[{"n":5610,"t":"    /* Here we just switch the register state and the stack. */","off":false},{"n":5611,"t":"    switch_to(prev, next, prev);","off":false,"k":"sw","refs":[],"state":null},{"n":5612,"t":"    barrier();","off":false},{"n":5613,"t":"","off":false},{"n":5614,"t":"    return finish_task_switch(prev);","off":false,"k":"fin","refs":[],"state":null}],"focus":{"sw":5611,"fin":5614},"note":null},{"type":"code","file":"kernel/sched/core.c","abs":"/Volumes/LinuxSrc/linux/kernel/sched/core.c","title":"finish_task_switch()（節錄：交接）","start":5419,"end":5515,"lines":[{"n":5455,"t":"    prev_state = READ_ONCE(prev->__state);","off":false,"k":"st","refs":[],"state":null},{"n":5456,"t":"    vtime_task_switch(prev);","off":false},{"n":5457,"t":"    perf_event_task_sched_in(prev, current);","off":false},{"n":5458,"t":"    finish_task(prev);","off":false,"k":"off","refs":[],"state":null},{"n":5459,"t":"    tick_nohz_task_switch();","off":false},{"n":5460,"t":"    finish_lock_switch(rq);","off":false,"k":"un","refs":[],"state":null}],"focus":{"st":5455,"off":5458,"un":5460},"note":null},{"type":"code","file":"kernel/sched/core.c","abs":"/Volumes/LinuxSrc/linux/kernel/sched/core.c","title":"finish_task_switch()（節錄：回收死掉的 task）","start":5419,"end":5515,"lines":[{"n":5496,"t":"    if (unlikely(prev_state == TASK_DEAD)) {","off":false},{"n":5497,"t":"        if (prev->sched_class->task_dead)","off":false},{"n":5498,"t":"            prev->sched_class->task_dead(prev);","off":false},{"n":5499,"t":"","off":false},{"n":5500,"t":"        /*","off":false},{"n":5501,"t":"         * sched_ext_dead() must come before cgroup_task_dead() to","off":false},{"n":5502,"t":"         * prevent cgroups from being removed while its member tasks are","off":false},{"n":5503,"t":"         * visible to SCX schedulers.","off":false},{"n":5504,"t":"         */","off":false},{"n":5505,"t":"        sched_ext_dead(prev);","off":false},{"n":5506,"t":"        cgroup_task_dead(prev);","off":false},{"n":5507,"t":"","off":false},{"n":5508,"t":"        /* Task is done with its stack. */","off":false},{"n":5509,"t":"        put_task_stack(prev);","off":false,"k":"s","refs":[],"state":null},{"n":5510,"t":"","off":false},{"n":5511,"t":"        put_task_struct_rcu_user(prev);","off":false,"k":"t","refs":[],"state":null}],"focus":{"s":5509,"t":5511},"note":null},{"type":"p","html":"\u003ccode>finish_task()\u003c/code> 用 release 語意寫 \u003ccode>prev-&gt;on_cpu = 0\u003c/code>。想喚醒 \u003ccode>prev\u003c/code> 的另一顆 CPU 會等這個欄位變 0，才把它放到別處執行。順序很重要：\u003cb>先讀 \u003ccode>__state\u003c/code>，再清 \u003ccode>on_cpu\u003c/code>\u003c/b>。清掉之後，\u003ccode>prev\u003c/code> 隨時可能在別處跑起來。"},{"type":"p","html":"改排程相關程式時的規則：切換前後這一段持有 runqueue lock，中斷關著，不能睡眠。"},{"type":"aside","kind":"deep","html":"\u003cp>新建的 task 沒有「上次呼叫 \u003ccode>context_switch\u003c/code>」可返回，所以第 2 回的 \u003ccode>ret_from_fork\u003c/code> 先呼叫 \u003ccode>schedule_tail()\u003c/code>，它做的就是 \u003ccode>finish_task_switch()\u003c/code>。\u003c/p>","limit":null,"title":null},{"type":"conclude","html":"\u003cb>手法：自己拆不掉的東西，交給下一個執行者收尾。\u003c/b>stack、鎖、借來的 \u003ccode>mm\u003c/code> 都在切換之後處理。","proof":"原始碼：\u003ccode>finish_task()\u003c/code> 是 \u003ccode>smp_store_release(&amp;prev-&gt;on_cpu, 0)\u003c/code>。","cite":[{"file":"kernel/sched/core.c","abs":"/Volumes/LinuxSrc/linux/kernel/sched/core.c","has":"smp_store_release(&prev->on_cpu, 0);","line":5191,"approx":null},{"file":"kernel/sched/core.c","abs":"/Volumes/LinuxSrc/linux/kernel/sched/core.c","has":"This must be the very last reference to @prev from this CPU.","line":5181,"approx":null}]}]},{"title":"在不能切換的地方睡覺會被抓到","goal":"持有 spinlock 或關掉搶佔時呼叫了會睡的函式，kernel 立刻指出來。","problem":"切換走之後，鎖仍被持有，等它的 CPU 會一直轉。這是寫 driver 最常見的錯之一：在 \u003ccode>spin_lock()\u003c/code> 裡呼叫 \u003ccode>kmalloc(GFP_KERNEL)\u003c/code>、\u003ccode>mutex_lock()\u003c/code>、\u003ccode>msleep()\u003c/code>。","lead":null,"blocks":[{"type":"p","html":"\u003ccode>__schedule()\u003c/code> 一開始的 \u003ccode>schedule_debug()\u003c/code> 檢查搶佔計數。spinlock 和 \u003ccode>preempt_disable()\u003c/code> 都會增加它："},{"type":"code","file":"kernel/sched/core.c","abs":"/Volumes/LinuxSrc/linux/kernel/sched/core.c","title":"schedule_debug()（節錄）","start":6177,"end":6206,"lines":[{"n":6196,"t":"    if (unlikely(in_atomic_preempt_off())) {","off":false,"k":"c","refs":[],"state":null},{"n":6197,"t":"        __schedule_bug(prev);","off":false,"k":"b","refs":[],"state":null},{"n":6198,"t":"        preempt_count_set(PREEMPT_DISABLED);","off":false}],"focus":{"c":6196,"b":6197},"note":null},{"type":"p","html":"訊息是 \u003ccode>BUG: scheduling while atomic: 名稱/pid/preempt_count\u003c/code>。它只在\u003cb>真的切換\u003c/b>時才出現，沒睡到就漏掉。開發時用 \u003ccode>CONFIG_DEBUG_ATOMIC_SLEEP\u003c/code>（build \u003ccode>B2\u003c/code> 一類）加上 \u003ccode>might_sleep()\u003c/code>，沒睡到也會報。"},{"type":"conclude","html":"\u003cb>手法：在單一必經之處檢查不變量\u003c/b>，比在每個呼叫點檢查可靠。","proof":"實測：\u003ccode>insmod stk.ko atomic=1\u003c/code> 印出 \u003ccode>BUG: scheduling while atomic: insmod/78/0x00000002\u003c/code>。"}]}],"minutes":10,"prev":{"n":4,"title":"每個 task 的 kernel stack","href":"04-kernel-stack.html","ready":true},"nextCh":{"n":6,"title":"暫存器以外的狀態","href":"06-switch-state.html","ready":true},"toc":[{"n":1,"title":"process 和 thread 是同一種東西","href":"01-one-kind-of-task.html"},{"n":2,"title":"造出一個新的 task","href":"02-copy-process.html"},{"n":3,"title":"fork 並沒有複製記憶體","href":"03-fork-cow.html"},{"n":4,"title":"每個 task 的 kernel stack","href":"04-kernel-stack.html"},{"n":5,"title":"換到另一個 task","href":"05-context-switch.html"},{"n":6,"title":"暫存器以外的狀態","href":"06-switch-state.html"}],"meta":{"branch":"HEAD","commit":"87b69755cfd3","sha":"87b69755cfd30f028f8f8822a7f1ea88036f7d88","dirty":[],"generated":"2026-12-25 09:47","config":{"path":"/Users/robert/Desktop/linux-tutor/builds/b1/.config","hash":"fb5e04752e0cf64f"},"files":["kernel/sched/core.c","arch/arm64/kernel/entry.S"],"variant":"Linux 7.4（87b69755cfd3），arm64，build B1：CONFIG_VMAP_STACK=y、CONFIG_KASAN 與 CONFIG_SCHED_STACK_END_CHECK 沒有開、4 KiB page、PREEMPT=full","root":"/Volumes/LinuxSrc/linux"}};
+const D = {"v":1,"kind":"chapter","nav":{"prev":{"title":"Ch3 開機","href":"../03-boot/index.html"},"next":{"title":"Ch5 system call 與 exception entry","href":"../05-syscall/index.html"},"viz":[{"title":"fork：誰被複製，誰被共用","href":"../../codeviz/04-process/intro.html"},{"title":"一次 fork，從系統呼叫到第一次寫入","href":"../../codeviz/04-process/overview.html"},{"title":"fork 到第一次寫入：VMA、PTE 權限、folio 參照","href":"../../codeviz/04-process/cow.html"}]},"lab":null,"series":{"title":"Ch4 process 與 thread","subtitle":"kernel 只有 task：共享多少，決定你叫它 process 還是 thread","count":6},"n":5,"title":"換到另一個 task","predict":{"q":"arm64 有 31 個通用暫存器。context switch 的組合語言要存幾個？","a":"只存 x19 到 x28、fp、sp 和返回位址。其他暫存器依照呼叫慣例，呼叫這個函式的 C 程式本來就不期待它們被保留。user 的暫存器在進 kernel 時已經存過了。"},"goal":"讓 CPU 換上下一個 task 的位址空間和 kernel stack。","done":"你能解釋 kernel thread 為什麼沒有自己的位址空間也能跑，以及 cpu_switch_to 為什麼只存 13 個暫存器。","question":null,"recall":"現在每個 task 有自己的位址空間（\u003ccode>mm\u003c/code>）和自己的 kernel stack。排程器挑好了下一個 task（怎麼挑是第 6 章），這一回看怎麼換過去。","next":"\u003ccode>cpu_switch_to\u003c/code> 只換了最少的暫存器。thread pointer、FP/SIMD 這些呢？下回看它外面那層 \u003ccode>__switch_to()\u003c/code>。","verify":"\u003cp>\u003ccode>verify/run.sh ch04-switch-b1\u003c/code> 在 \u003ccode>cpu_switch_to\u003c/code> 停兩次（條件中斷點：user→kernel thread、kernel thread→user）：\u003c/p>\u003cpre>ch04 user-&gt;kernel: next-&gt;mm=0: 1, next-&gt;active_mm == prev-&gt;mm: 1\nch04 user-&gt;kernel: mm_users=1 mm_count=2\nch04 next resumes at 0xffff800081468cfc &lt;__switch_to+252&gt;\nch04 kernel-&gt;user: prev-&gt;active_mm=0: 1, next-&gt;active_mm == next-&gt;mm: 1\nch04 sizeof cpu_context=104\u003c/pre>\u003cp>對照總目標：換到 kernel thread 時借用位址空間；換回 user 時歸還。在自己的系統上觀察切換次數：\u003ccode>/proc/&lt;pid&gt;/status\u003c/code> 的 \u003ccode>voluntary_ctxt_switches\u003c/code>，或 ftrace 的 \u003ccode>sched:sched_switch\u003c/code> 事件。\u003c/p>","verifyFig":null,"sections":[{"title":"只在需要時換位址空間","goal":"下一個是 user task 就換上它的 page table；是 kernel thread 就什麼都不換。","problem":"換 page table 有代價（要處理 TLB）。kernel thread 只碰 kernel 位址，而 kernel 位址在每個行程的翻譯裡都一樣。它沒有 \u003ccode>mm\u003c/code>，那 CPU 上掛著誰的 page table？","lead":null,"blocks":[{"type":"p","html":"\u003ccode>context_switch()\u003c/code> 看 \u003ccode>next-&gt;mm\u003c/code>。kernel thread 沒有，就\u003cb>借用\u003c/b>前一個的，記在 \u003ccode>active_mm\u003c/code>："},{"type":"code","file":"kernel/sched/core.c","abs":"/Volumes/LinuxSrc/linux/kernel/sched/core.c","title":"context_switch()（節錄：換到 kernel thread）","start":5552,"end":5615,"lines":[{"n":5572,"t":"    if (!next->mm) {                // to kernel","off":false},{"n":5573,"t":"        enter_lazy_tlb(prev->active_mm, next);","off":false,"k":"lazy","refs":[],"state":null},{"n":5574,"t":"","off":false},{"n":5575,"t":"        next->active_mm = prev->active_mm;","off":false,"k":"borrow","refs":["lazy-mk"],"state":null},{"n":5576,"t":"        if (prev->mm)                // from user","off":false},{"n":5577,"t":"            mmgrab_lazy_tlb(prev->active_mm);","off":false,"k":"grab","refs":[],"state":null},{"n":5578,"t":"        else","off":false},{"n":5579,"t":"            prev->active_mm = NULL;","off":false},{"n":5580,"t":"    } else {                    // to user","off":false}],"focus":{"lazy":5573,"borrow":5575,"grab":5577},"note":null},{"type":"p","html":"借用時要多拿一個參考，否則原本的行程在別的 CPU 退出，\u003ccode>mm_struct\u003c/code> 和它最上層的 page table（pgd）會被釋放，這顆 CPU 卻還掛著。換回 user task 時歸還："},{"type":"code","file":"kernel/sched/core.c","abs":"/Volumes/LinuxSrc/linux/kernel/sched/core.c","title":"context_switch()（節錄：換到 user task）","start":5552,"end":5615,"lines":[{"n":5590,"t":"        switch_mm_irqs_off(prev->active_mm, next->mm, next);","off":false,"k":"sw","refs":[],"state":null},{"n":5591,"t":"        lru_gen_use_mm(next->mm);","off":false},{"n":5592,"t":"","off":false},{"n":5593,"t":"        if (!prev->mm) {            // from kernel","off":false},{"n":5594,"t":"            /* will mmdrop_lazy_tlb() in finish_task_switch(). */","off":false},{"n":5595,"t":"            rq->prev_mm = prev->active_mm;","off":false,"k":"back","refs":[],"state":null},{"n":5596,"t":"            prev->active_mm = NULL;","off":false}],"focus":{"sw":5590,"back":5595},"note":null},{"type":"p","html":"\u003ccode>mm_struct\u003c/code> 有兩個計數。\u003ccode>mm_users\u003c/code> 是「有幾個人在用這份 user 位址空間」，歸零就拆掉所有映射。\u003ccode>mm_count\u003c/code> 是「這個結構本身還有誰指著」。借用只增加後者。"},{"type":"p","html":"跟著單一 thread 的行程 A 走一輪「A → kworker → B」，看 \u003ccode>mm_count\u003c/code> 多的那個 1 撐到什麼時候："},{"type":"fig","fig":{"type":"timeline","id":"lazy","title":"kworker 借用 A 的位址空間，B 上來之後才還","alt":"時間軸：A 換到 kworker 時 mm_count 從 1 變 2，kworker 期間 CPU 仍掛 A 的位址空間，換成 B 並收尾之後 mm_count 才回到 1","width":390,"height":238,"legend":"橫軸是時間，示意不按比例。A 只有一個 thread，這段時間在睡，沒有退出，所以 A 的 mm_users 一直是 1。所有 mm_users 合起來只算一個 mm_count。切到 B 時先換位址空間，再換 stack，所以第二列早一點變。","items":{"v1":{"shape":"vline","x":146,"y":128,"h":172},"v2":{"shape":"vline","x":334,"y":128,"h":172},"g":{"shape":"text","x":146,"y":20,"label":"借：mmgrab","size":14},"d":{"shape":"text","x":334,"y":20,"label":"還：mmdrop","size":14},"l1":{"shape":"text","x":12,"y":54,"label":"在跑的 task","anchor":"start","size":14},"ta":{"shape":"bar","x":12,"y":80,"w":142,"h":26,"label":"A","tone":"accent"},"tk":{"shape":"bar","x":154,"y":80,"w":152,"h":26,"label":"kworker，mm＝NULL"},"tb":{"shape":"bar","x":306,"y":80,"w":72,"h":26,"label":"B","tone":"ok"},"l2":{"shape":"text","x":12,"y":116,"label":"CPU 掛的位址空間","anchor":"start","size":14},"ma":{"shape":"bar","x":12,"y":142,"w":134,"h":26,"label":"A","tone":"accent"},"mk":{"shape":"bar","x":146,"y":142,"w":134,"h":26,"label":"A（借用）","tone":"warn"},"mb":{"shape":"bar","x":280,"y":142,"w":98,"h":26,"label":"B","tone":"ok"},"l3":{"shape":"text","x":12,"y":178,"label":"A 的 mm_count","anchor":"start","size":14},"c1":{"shape":"bar","x":12,"y":204,"w":134,"h":26,"label":"1"},"c2":{"shape":"bar","x":146,"y":204,"w":188,"h":26,"label":"2","tone":"warn"},"c3":{"shape":"bar","x":334,"y":204,"w":44,"h":26,"label":"1"}},"edges":{},"hot":["mk"]}},{"type":"p","html":"在這條切換路徑上，歸還發生在新 task 的 stack 上，page table 已經換走之後："},{"type":"code","file":"kernel/sched/core.c","abs":"/Volumes/LinuxSrc/linux/kernel/sched/core.c","title":"finish_task_switch()（節錄：歸還借用）","start":5419,"end":5515,"lines":[{"n":5491,"t":"    if (mm) {","off":false},{"n":5492,"t":"        membarrier_mm_sync_core_before_usermode(mm);","off":false},{"n":5493,"t":"        mmdrop_lazy_tlb_sched(mm);","off":false,"k":"drop","refs":[],"state":null}],"focus":{"drop":5493},"note":null},{"type":"p","html":"不變量：kernel thread 的 \u003ccode>mm\u003c/code> 平常是 \u003ccode>NULL\u003c/code>，不要拿 \u003ccode>active_mm\u003c/code> 當成「它的位址空間」去讀寫 user 位址。要存取某個行程的 user 記憶體，用 \u003ccode>kthread_use_mm()\u003c/code>。它會暫時把 \u003ccode>mm\u003c/code> 設成那個行程的，用完呼叫 \u003ccode>kthread_unuse_mm()\u003c/code> 設回 \u003ccode>NULL\u003c/code>。"},{"type":"aside","kind":"deep","html":"\u003cp>兩個 thread 屬於同一行程時 \u003ccode>prev-&gt;active_mm == next-&gt;mm\u003c/code>，arm64 的 \u003ccode>switch_mm()\u003c/code> 直接跳過。不同行程時，\u003ccode>check_and_switch_context()\u003c/code> 給每個 \u003ccode>mm\u003c/code> 一個 ASID 標籤，TLB 不必每次清空；ASID 用完一輪才清（細節在記憶體章）。\u003c/p>","limit":null,"title":null},{"type":"conclude","html":"\u003cb>手法：延後切換（lazy）。\u003c/b>不會用到的狀態就留著不換，只記下「現在掛的是誰」並保住它的生命期。","proof":"GDB 在 user→kernel 切換：\u003ccode>next-&gt;mm=0\u003c/code>、\u003ccode>next-&gt;active_mm == prev-&gt;mm\u003c/code>，該 mm 的 \u003ccode>mm_users=1\u003c/code>、\u003ccode>mm_count=2\u003c/code>。","cite":[{"file":"Documentation/mm/active_mm.rst","abs":"/Volumes/LinuxSrc/linux/Documentation/mm/active_mm.rst","has":"we have \"real address spaces\" and \"anonymous address spaces\"","line":30,"approx":null}]}]},{"title":"換 stack 和暫存器","goal":"CPU 改用下一個 task 的 kernel stack，從它上次停下的地方繼續。","problem":"課本說「存下全部暫存器，載入另一組」。這裡的切換是 C 程式呼叫的一個函式。編譯器依照呼叫慣例產生程式時，哪些暫存器本來就假設會被函式改掉？","lead":null,"blocks":[{"type":"p","html":"AAPCS64 規定被呼叫的函式要保留 \u003ccode>x19\u003c/code>–\u003ccode>x28\u003c/code>、\u003ccode>fp\u003c/code>、\u003ccode>sp\u003c/code>，還有 SIMD 暫存器 \u003ccode>d8\u003c/code>–\u003ccode>d15\u003c/code>。kernel 用 \u003ccode>-mgeneral-regs-only\u003c/code> 編譯，自己的 C 程式不把值放在 SIMD 暫存器，所以 \u003ccode>d8\u003c/code>–\u003ccode>d15\u003c/code> 不在這裡存（user 的值另外處理，第 6 回）。\u003ccode>lr\u003c/code> 嚴格說不是 callee-saved，存它是因為它就是「下次從哪裡繼續」。\u003ccode>cpu_switch_to(prev, next)\u003c/code> 就只存這些，存在 \u003ccode>task-&gt;thread.cpu_context\u003c/code>："},{"type":"code","file":"arch/arm64/kernel/entry.S","abs":"/Volumes/LinuxSrc/linux/arch/arm64/kernel/entry.S","title":"SYM_FUNC_START(cpu_switch_to)","start":833,"end":860,"lines":[{"n":833,"t":"SYM_FUNC_START(cpu_switch_to)","off":false},{"n":834,"t":"    save_and_disable_daif x11","off":false},{"n":835,"t":"    mov    x10, #THREAD_CPU_CONTEXT","off":false,"k":"base","refs":[],"state":null},{"n":836,"t":"    add    x8, x0, x10","off":false},{"n":837,"t":"    mov    x9, sp","off":false},{"n":838,"t":"    stp    x19, x20, [x8], #16        // store callee-saved registers","off":false,"k":"save","refs":["sw-pr"],"state":null},{"n":839,"t":"    stp    x21, x22, [x8], #16","off":false},{"n":840,"t":"    stp    x23, x24, [x8], #16","off":false},{"n":841,"t":"    stp    x25, x26, [x8], #16","off":false},{"n":842,"t":"    stp    x27, x28, [x8], #16","off":false},{"n":843,"t":"    stp    x29, x9, [x8], #16","off":false},{"n":844,"t":"    str    lr, [x8]","off":false,"k":"savelr","refs":[],"state":null},{"n":845,"t":"    add    x8, x1, x10","off":false},{"n":846,"t":"    ldp    x19, x20, [x8], #16        // restore callee-saved registers","off":false,"k":"load","refs":["sw-nr"],"state":null},{"n":847,"t":"    ldp    x21, x22, [x8], #16","off":false},{"n":848,"t":"    ldp    x23, x24, [x8], #16","off":false},{"n":849,"t":"    ldp    x25, x26, [x8], #16","off":false},{"n":850,"t":"    ldp    x27, x28, [x8], #16","off":false},{"n":851,"t":"    ldp    x29, x9, [x8], #16","off":false},{"n":852,"t":"    ldr    lr, [x8]","off":false},{"n":853,"t":"    mov    sp, x9","off":false,"k":"sp","refs":["sw-sp"],"state":null},{"n":854,"t":"    msr    sp_el0, x1","off":false,"k":"cur","refs":[],"state":null},{"n":855,"t":"    ptrauth_keys_install_kernel x1, x8, x9, x10","off":false},{"n":856,"t":"    scs_save x0","off":false},{"n":857,"t":"    scs_load_current","off":false},{"n":858,"t":"    restore_irq x11","off":false},{"n":859,"t":"    ret","off":false,"k":"ret","refs":[],"state":null},{"n":860,"t":"SYM_FUNC_END(cpu_switch_to)","off":false}],"focus":{"base":835,"save":838,"savelr":844,"load":846,"sp":853,"cur":854,"ret":859},"note":null},{"type":"p","html":"\u003ccode>mov sp, x9\u003c/code> 那一行之後，CPU 已經在 \u003cspan data-ref=\"sw-ns\">next\u003c/span> 的 stack 上。最後的 \u003ccode>ret\u003c/code> 用剛載入的 \u003ccode>lr\u003c/code>，所以「返回」到 next 上次呼叫 \u003ccode>cpu_switch_to\u003c/code> 的地方。\u003ccode>msr sp_el0, x1\u003c/code> 讓 \u003ccode>current\u003c/code> 指向 next。"},{"type":"p","html":"逐步看 sp 和返回位址（lr）各在哪一步換成 next 的："},{"type":"fig","fig":{"type":"anim","id":"sw","title":"同一條 ret，回到的是另一個 task","alt":"CPU 先把 prev 的暫存器、sp 和返回位址存進 prev 的存檔，再載入 next 的；sp 和 current 依序改指 next，最後 ret 讓 next 從上次停下的地方繼續","width":390,"height":288,"legend":"藍色屬於 prev，綠色屬於 next。task 框裡的兩格就是存檔（cpu_context）。圖中的 next 以前跑過；新建的 task 第一次會回到 ret_from_fork（第 2 回）。程式碼是節錄，整串 stp、ldp 只列頭尾，行尾註解省略。也省略中斷開關、指標驗證金鑰和 shadow call stack。","code":{"cite":"arch/arm64/kernel/entry.S","lines":["mov\tx9, sp","stp\tx19, x20, [x8], #16","stp\tx29, x9, [x8], #16","str\tlr, [x8]","ldp\tx19, x20, [x8], #16","ldp\tx29, x9, [x8], #16","ldr\tlr, [x8]","mov\tsp, x9","msr\tsp_el0, x1","ret"],"src":[null,"stp\tx19, x20, [x8], #16\t\t// store callee-saved registers",null,null,"ldp\tx19, x20, [x8], #16\t\t// restore callee-saved registers",null,null,null,null,null],"abs":"/Volumes/LinuxSrc/linux/arch/arm64/kernel/entry.S"},"items":{"pt":{"shape":"box","x":68,"y":199,"w":128,"h":166},"nt":{"shape":"box","x":322,"y":199,"w":128,"h":166},"cpu":{"shape":"box","x":195,"y":157,"w":86,"h":250},"t2":{"shape":"text","x":195,"y":16,"label":"CPU","size":14},"t1":{"shape":"text","x":68,"y":132,"label":"prev 的 task","size":14},"t3":{"shape":"text","x":322,"y":132,"label":"next 的 task","size":14},"ps":{"shape":"box","x":68,"y":62,"w":128,"h":44,"label":"prev 的 stack","tone":"accent"},"ns":{"shape":"box","x":322,"y":62,"w":128,"h":44,"label":"next 的 stack","tone":"ok"},"sp":{"shape":"box","x":195,"y":62,"w":76,"h":44,"label":"sp","sub":"prev 的","tone":"accent"},"cur":{"shape":"box","x":195,"y":132,"w":76,"h":44,"label":"current","sub":"prev","tone":"accent"},"lr":{"shape":"box","x":195,"y":246,"w":76,"h":44,"label":"lr","sub":"prev 的","tone":"accent"},"pr":{"shape":"box","x":68,"y":180,"w":116,"h":50,"label":"暫存器和 sp","sub":"舊值","tone":"mute"},"pl":{"shape":"box","x":68,"y":246,"w":116,"h":50,"label":"返回位址","sub":"舊值","tone":"mute"},"nr":{"shape":"box","x":322,"y":180,"w":116,"h":50,"label":"暫存器和 sp","sub":"上次停下時存的","tone":"ok"},"nl":{"shape":"box","x":322,"y":246,"w":116,"h":50,"label":"返回位址","sub":"上次停下時存的","tone":"ok"}},"edges":{"sp-ps":{"from":"sp","to":"ps"},"sp-ns":{"from":"sp","to":"ns"},"cur-prev":{"from":"cur","to":"t1"},"cur-next":{"from":"cur","to":"t3"},"lr-pl":{"from":"lr","to":"pl"},"nl-lr":{"from":"nl","to":"lr"}},"hidden":["sp-ns","cur-next","lr-pl","nl-lr"],"steps":[{"say":"prev 呼叫了 cpu_switch_to(prev, next)。CPU 還在 prev 的 stack 上，lr 是 prev 要回去的地方。"},{"say":"把 x19–x28、fp 和 sp 存進 prev 的存檔。sp 先抄到 x9 才能存。","line":1,"set":{"pr":{"sub":"剛存好","tone":"accent"}},"hot":["pr"]},{"say":"返回位址也存進去。prev 下次會從這裡繼續。","line":3,"show":["lr-pl"],"set":{"pl":{"sub":"剛存好","tone":"accent"}},"hot":["lr-pl","pl"]},{"say":"從 next 的存檔讀回來，lr 變成 next 要回去的地方。next 的 sp 先放在 x9，stack 還沒換。","line":6,"hide":["lr-pl"],"show":["nl-lr"],"set":{"lr":{"sub":"next 的","tone":"ok"}},"hot":["nl-lr","lr"]},{"say":"換 stack 的瞬間：sp 改指 next 的 stack。","line":7,"hide":["nl-lr","sp-ps"],"show":["sp-ns"],"set":{"sp":{"sub":"next 的","tone":"ok"}},"hot":["sp-ns","sp"]},{"say":"current 改指 next。","line":8,"hide":["cur-prev"],"show":["cur-next"],"set":{"cur":{"sub":"next","tone":"ok"}},"hot":["cur-next","cur"]},{"say":"ret 跳到 lr。next 從上次停下的地方繼續，對它來說，就像那次 cpu_switch_to 剛剛返回。","line":9,"hot":["lr","ns"]}]}},{"type":"p","html":"存檔共 13 個 64 位元欄位，104 位元組。兩邊存的返回位址常常是同一個數字，都在 \u003ccode>__switch_to()\u003c/code> 裡。分出你我的是 stack：\u003ccode>__switch_to()\u003c/code> 再往上返回時，讀的是 next 自己 stack 上的內容。"},{"type":"p","html":"其他暫存器去哪了？呼叫端的 C 程式已把需要的暫時值存在自己的 stack 上。user 的暫存器在進 kernel 時就存進 \u003ccode>pt_regs\u003c/code>，也在同一塊 stack 上。"},{"type":"conclude","html":"\u003cb>手法：把切換做成普通函式呼叫\u003c/b>，讓編譯器替你存大部分暫存器。","proof":"GDB：\u003ccode>sizeof(struct cpu_context)=104\u003c/code>；睡著的下一個 task，存的 \u003ccode>pc\u003c/code> 是 \u003ccode>__switch_to+252\u003c/code>。"}]},{"title":"在新的 stack 上替前一個收尾","goal":"前一個 task 確實離開 CPU 之後，別的 CPU 才能接手它；死掉的 task 才能回收。","problem":"runqueue 的鎖在切換前拿了，切換後誰來放？前一個 task 的 stack 在切換完成前還在用，誰能釋放它？","lead":null,"blocks":[{"type":"p","html":"\u003ccode>switch_to(prev, next, prev)\u003c/code> 第三個參數接回「實際上剛離開的是誰」。一個 task 醒來時，它區域變數裡的 \u003ccode>next\u003c/code> 早已過時："},{"type":"code","file":"kernel/sched/core.c","abs":"/Volumes/LinuxSrc/linux/kernel/sched/core.c","title":"context_switch()（節錄：結尾）","start":5552,"end":5615,"lines":[{"n":5610,"t":"    /* Here we just switch the register state and the stack. */","off":false},{"n":5611,"t":"    switch_to(prev, next, prev);","off":false,"k":"sw","refs":[],"state":null},{"n":5612,"t":"    barrier();","off":false},{"n":5613,"t":"","off":false},{"n":5614,"t":"    return finish_task_switch(prev);","off":false,"k":"fin","refs":[],"state":null}],"focus":{"sw":5611,"fin":5614},"note":null},{"type":"code","file":"kernel/sched/core.c","abs":"/Volumes/LinuxSrc/linux/kernel/sched/core.c","title":"finish_task_switch()（節錄：交接）","start":5419,"end":5515,"lines":[{"n":5455,"t":"    prev_state = READ_ONCE(prev->__state);","off":false,"k":"st","refs":[],"state":null},{"n":5456,"t":"    vtime_task_switch(prev);","off":false},{"n":5457,"t":"    perf_event_task_sched_in(prev, current);","off":false},{"n":5458,"t":"    finish_task(prev);","off":false,"k":"off","refs":[],"state":null},{"n":5459,"t":"    tick_nohz_task_switch();","off":false},{"n":5460,"t":"    finish_lock_switch(rq);","off":false,"k":"un","refs":[],"state":null}],"focus":{"st":5455,"off":5458,"un":5460},"note":null},{"type":"code","file":"kernel/sched/core.c","abs":"/Volumes/LinuxSrc/linux/kernel/sched/core.c","title":"finish_task_switch()（節錄：回收死掉的 task）","start":5419,"end":5515,"lines":[{"n":5496,"t":"    if (unlikely(prev_state == TASK_DEAD)) {","off":false},{"n":5497,"t":"        if (prev->sched_class->task_dead)","off":false},{"n":5498,"t":"            prev->sched_class->task_dead(prev);","off":false},{"n":5499,"t":"","off":false},{"n":5500,"t":"        /*","off":false},{"n":5501,"t":"         * sched_ext_dead() must come before cgroup_task_dead() to","off":false},{"n":5502,"t":"         * prevent cgroups from being removed while its member tasks are","off":false},{"n":5503,"t":"         * visible to SCX schedulers.","off":false},{"n":5504,"t":"         */","off":false},{"n":5505,"t":"        sched_ext_dead(prev);","off":false},{"n":5506,"t":"        cgroup_task_dead(prev);","off":false},{"n":5507,"t":"","off":false},{"n":5508,"t":"        /* Task is done with its stack. */","off":false},{"n":5509,"t":"        put_task_stack(prev);","off":false,"k":"s","refs":[],"state":null},{"n":5510,"t":"","off":false},{"n":5511,"t":"        put_task_struct_rcu_user(prev);","off":false,"k":"t","refs":[],"state":null}],"focus":{"s":5509,"t":5511},"note":null},{"type":"p","html":"\u003ccode>finish_task()\u003c/code> 用 release 語意寫 \u003ccode>prev-&gt;on_cpu = 0\u003c/code>。想喚醒 \u003ccode>prev\u003c/code> 的另一顆 CPU 會等這個欄位變 0，才把它放到別處執行。順序很重要：\u003cb>先讀 \u003ccode>__state\u003c/code>，再清 \u003ccode>on_cpu\u003c/code>\u003c/b>。清掉之後，\u003ccode>prev\u003c/code> 隨時可能在別處跑起來。"},{"type":"p","html":"看 \u003ccode>prev\u003c/code> 剛睡著就被另一顆 CPU 喚醒的情形，注意換完 stack 之後 \u003ccode>on_cpu\u003c/code> 還是 1 的那一段："},{"type":"fig","fig":{"type":"timeline","id":"oncpu","title":"on_cpu 變 0 之前，別的 CPU 不能接手 prev","alt":"時間軸：CPU0 換到 next 的 stack 之後，prev 的 on_cpu 仍是 1，直到 finish_task() 才變 0；CPU1 等到這時才把 prev 排進 runqueue","width":390,"height":238,"legend":"橫軸是時間，示意不按比例。prev 剛睡著就被喚醒。CPU1 也可能不等，改成請 CPU0 稍後代為喚醒（ttwu_queue_wakelist）；圖中畫等待的那條路。","items":{"v1":{"shape":"vline","x":160,"y":128,"h":172},"v2":{"shape":"vline","x":250,"y":128,"h":172},"g":{"shape":"text","x":150,"y":20,"label":"換 stack","size":14},"d":{"shape":"text","x":262,"y":20,"label":"finish_task()","size":14},"l1":{"shape":"text","x":12,"y":54,"label":"CPU0 用的 stack","anchor":"start","size":14},"sp":{"shape":"bar","x":12,"y":80,"w":148,"h":26,"label":"prev 的","tone":"accent"},"sn":{"shape":"bar","x":160,"y":80,"w":218,"h":26,"label":"next 的","tone":"ok"},"l2":{"shape":"text","x":12,"y":116,"label":"prev 的 on_cpu","anchor":"start","size":14},"o1":{"shape":"bar","x":12,"y":142,"w":148,"h":26,"label":"1","tone":"warn"},"o2":{"shape":"bar","x":160,"y":142,"w":90,"h":26,"label":"還是 1","tone":"warn"},"o0":{"shape":"bar","x":250,"y":142,"w":128,"h":26,"label":"0"},"l3":{"shape":"text","x":12,"y":178,"label":"CPU1 想喚醒 prev","anchor":"start","size":14},"w":{"shape":"bar","x":80,"y":204,"w":170,"h":26,"label":"等 on_cpu 變 0","tone":"mute"},"q":{"shape":"bar","x":250,"y":204,"w":128,"h":26,"label":"排進 runqueue","tone":"accent"}},"edges":{},"hot":["o2"]}},{"type":"p","html":"\u003ccode>on_cpu\u003c/code> 變 0，表示 CPU0 已經離開 \u003ccode>prev\u003c/code> 的 stack，存檔也寫好了。提早接手，就可能有兩顆 CPU 用同一塊 stack。"},{"type":"p","html":"改排程相關程式時的規則：切換前後這一段持有 runqueue lock，中斷關著，不能睡眠。"},{"type":"aside","kind":"deep","html":"\u003cp>新建的 task 沒有「上次呼叫 \u003ccode>context_switch\u003c/code>」可返回，所以第 2 回的 \u003ccode>ret_from_fork\u003c/code> 先呼叫 \u003ccode>schedule_tail()\u003c/code>，它做的就是 \u003ccode>finish_task_switch()\u003c/code>。\u003c/p>","limit":null,"title":null},{"type":"conclude","html":"\u003cb>手法：自己拆不掉的東西，交給下一個執行者收尾。\u003c/b>stack、鎖、借來的 \u003ccode>mm\u003c/code> 都在切換之後處理。","proof":"原始碼：\u003ccode>finish_task()\u003c/code> 是 \u003ccode>smp_store_release(&amp;prev-&gt;on_cpu, 0)\u003c/code>。","cite":[{"file":"kernel/sched/core.c","abs":"/Volumes/LinuxSrc/linux/kernel/sched/core.c","has":"smp_store_release(&prev->on_cpu, 0);","line":5191,"approx":null},{"file":"kernel/sched/core.c","abs":"/Volumes/LinuxSrc/linux/kernel/sched/core.c","has":"This must be the very last reference to @prev from this CPU.","line":5181,"approx":null}]}]},{"title":"在不能切換的地方睡覺會被抓到","goal":"持有 spinlock 或關掉搶佔時呼叫了會睡的函式，kernel 立刻指出來。","problem":"切換走之後，鎖仍被持有，等它的 CPU 會一直轉。這是寫 driver 最常見的錯之一：在 \u003ccode>spin_lock()\u003c/code> 裡呼叫 \u003ccode>kmalloc(GFP_KERNEL)\u003c/code>、\u003ccode>mutex_lock()\u003c/code>、\u003ccode>msleep()\u003c/code>。","lead":null,"blocks":[{"type":"p","html":"\u003ccode>__schedule()\u003c/code> 一開始的 \u003ccode>schedule_debug()\u003c/code> 檢查搶佔計數。spinlock 和 \u003ccode>preempt_disable()\u003c/code> 都會增加它："},{"type":"code","file":"kernel/sched/core.c","abs":"/Volumes/LinuxSrc/linux/kernel/sched/core.c","title":"schedule_debug()（節錄）","start":6177,"end":6206,"lines":[{"n":6196,"t":"    if (unlikely(in_atomic_preempt_off())) {","off":false,"k":"c","refs":[],"state":null},{"n":6197,"t":"        __schedule_bug(prev);","off":false,"k":"b","refs":[],"state":null},{"n":6198,"t":"        preempt_count_set(PREEMPT_DISABLED);","off":false}],"focus":{"c":6196,"b":6197},"note":null},{"type":"p","html":"訊息是 \u003ccode>BUG: scheduling while atomic: 名稱/pid/preempt_count\u003c/code>。它只在\u003cb>真的切換\u003c/b>時才出現，沒睡到就漏掉。開發時用 \u003ccode>CONFIG_DEBUG_ATOMIC_SLEEP\u003c/code>（build \u003ccode>B2\u003c/code> 一類）加上 \u003ccode>might_sleep()\u003c/code>，沒睡到也會報。"},{"type":"conclude","html":"\u003cb>手法：在單一必經之處檢查不變量\u003c/b>，比在每個呼叫點檢查可靠。","proof":"實測：\u003ccode>insmod stk.ko atomic=1\u003c/code> 印出 \u003ccode>BUG: scheduling while atomic: insmod/78/0x00000002\u003c/code>。"}]}],"minutes":11,"prev":{"n":4,"title":"每個 task 的 kernel stack","href":"04-kernel-stack.html","ready":true},"nextCh":{"n":6,"title":"暫存器以外的狀態","href":"06-switch-state.html","ready":true},"toc":[{"n":1,"title":"process 和 thread 是同一種東西","href":"01-one-kind-of-task.html"},{"n":2,"title":"造出一個新的 task","href":"02-copy-process.html"},{"n":3,"title":"fork 並沒有複製記憶體","href":"03-fork-cow.html"},{"n":4,"title":"每個 task 的 kernel stack","href":"04-kernel-stack.html"},{"n":5,"title":"換到另一個 task","href":"05-context-switch.html"},{"n":6,"title":"暫存器以外的狀態","href":"06-switch-state.html"}],"meta":{"branch":"HEAD","commit":"87b69755cfd3","sha":"87b69755cfd30f028f8f8822a7f1ea88036f7d88","dirty":[],"generated":"2026-12-25 13:38","config":{"path":"/Users/robert/Desktop/linux-tutor/builds/b1/.config","hash":"fb5e04752e0cf64f"},"files":["kernel/sched/core.c","arch/arm64/kernel/entry.S"],"variant":"Linux 7.4（87b69755cfd3），arm64，build B1：CONFIG_VMAP_STACK=y、CONFIG_KASAN 與 CONFIG_SCHED_STACK_END_CHECK 沒有開、4 KiB page、PREEMPT=full","root":"/Volumes/LinuxSrc/linux"}};
 /*__END__*/
 (function () {
 'use strict';
@@ -340,7 +1478,10 @@ function drawMemory(f, host, stateName) {
 }
 
 function drawFlow(f, host, ctx) {
-  const nodes = f.nodes, cols = Math.max(...nodes.map(n => n.col)) + 1, rows = Math.max(...nodes.map(n => n.row)) + 1;
+  // 有些圖的 col/row 從 1 開始：減掉最小值，左邊和上面才不會空一格
+  const c0 = Math.min(...f.nodes.map(n => n.col)), r0 = Math.min(...f.nodes.map(n => n.row));
+  const nodes = f.nodes.map(n => ({ ...n, col: n.col - c0, row: n.row - r0 }));
+  const cols = Math.max(...nodes.map(n => n.col + (n.span || 1))), rows = Math.max(...nodes.map(n => n.row)) + 1;
   const W = 820, padX = 12, nw = Math.min(f.nodeW || 168, (W - padX * 2) / cols - 22), nh = f.nodeH || 54, rowH = nh + (f.gapY || 46);
   const colW = (W - padX * 2) / cols, H = rows * rowH - (f.gapY || 46) + 24;
   // a node is as wide as its label needs (up to its column span), centred in its cell

@@ -43,16 +43,35 @@ P.chapter({ series: __dirname + '/series.json', n: 3 })
   problem: '複製資料頁很貴，而且子行程常常馬上 <code>exec</code>，整份丟掉。但共用同一頁之後，任何一方寫入都會被另一方看到。' })
 .p('逐個 PTE 處理時，如果這段是 copy-on-write 映射（private 而且可能寫），<b>先把父行程自己的 PTE 改成唯讀</b>，再把唯讀的值寫給子行程：')
 .code({ file: MEM, fn: 'static __always_inline void __copy_present_ptes(struct vm_area_struct *dst_vma,', from: 'if (vma_is_cow_mapping(src_vma) && writable) {', to: 'set_ptes(dst_vma->vm_mm, addr, dst_pte, pte, nr);', title: '__copy_present_ptes()（節錄）', focus: {
-    cow: 'if (vma_is_cow_mapping(src_vma) && writable) {', parent: { has: 'wrprotect_ptes(src_mm, addr, src_pte, nr);', refs: ['f-pp'] }, child: { has: 'pte = pte_wrprotect(pte);', refs: ['f-cp'] }, set: 'set_ptes(dst_vma->vm_mm, addr, dst_pte, pte, nr);' } })
+    cow: 'if (vma_is_cow_mapping(src_vma) && writable) {', parent: { has: 'wrprotect_ptes(src_mm, addr, src_pte, nr);', refs: ['tlb-pr'] }, child: 'pte = pte_wrprotect(pte);', set: 'set_ptes(dst_vma->vm_mm, addr, dst_pte, pte, nr);' } })
 .p('這一步還清掉頁上的「獨占」記號 <code>PageAnonExclusive</code>。它之後決定寫入時能不能直接重用：')
 .code({ file: 'include/linux/rmap.h', fn: 'static __always_inline int __folio_try_dup_anon_rmap(struct folio *folio,', from: 'if (!folio_test_large(folio)) {', to: 'break;', title: '__folio_try_dup_anon_rmap()（節錄：小頁）', focus: {
     ex: 'ClearPageAnonExclusive(page);', mc: 'atomic_inc(&folio->_mapcount);' } })
 .p('父行程的 TLB 裡可能還留著「可寫」的舊翻譯。所以 <code>dup_mmap()</code> 在解鎖父行程之前一定做一次 flush：')
-.code({ file: MMAP, fn: '__latent_entropy int dup_mmap(struct mm_struct *mm, struct mm_struct *oldmm)', from: 'mmap_write_unlock(mm);', to: 'mmap_write_unlock(oldmm);', title: 'dup_mmap()（節錄：結尾）', focus: { tlb: 'flush_tlb_mm(oldmm);' } })
-.fig({ type: 'table', id: 'frame', title: 'fork 前後的一個匿名頁', cols: ['', 'fork 之前', 'fork 之後'], rows: [
-    { id: 'f-pp', cells: ['父 PTE', '可寫', '唯讀'], cls: 'hot' },
-    { id: 'f-cp', cells: ['子 PTE', '（沒有）', '唯讀，同一頁'] },
-    { id: 'f-pg', cells: ['實體頁', 'mapcount 1、獨占', 'mapcount 2、不獨占'] } ] })
+.code({ file: MMAP, fn: '__latent_entropy int dup_mmap(struct mm_struct *mm, struct mm_struct *oldmm)', from: 'mmap_write_unlock(mm);', to: 'mmap_write_unlock(oldmm);', title: 'dup_mmap()（節錄：結尾）', focus: { tlb: { has: 'flush_tlb_mm(oldmm);', refs: ['tlb-tr'] } } })
+.p('看中間那一段：父 PTE 已經是唯讀，CPU 用的卻可能還是舊權限。')
+.fig({ type: 'timeline', id: 'tlb',
+  title: '改了 PTE，CPU 還可能照舊的權限寫',
+  alt: '時間軸：父 PTE 先改成唯讀，CPU 的 TLB 可能還留著可寫的舊翻譯，直到 flush TLB；子行程在 flush 之後才開始跑',
+  width: 390, height: 212,
+  legend: '橫軸是時間，示意不按比例。RW＝可寫，RO＝唯讀。只看一個匿名頁。TLB 不一定留著舊翻譯，圖上畫的是留著的情況。少了 flush，父行程這時的寫入會被子行程看到。父行程的其他 thread 在別的 CPU 上時，那些 CPU 的 TLB 也一起清。',
+  items: {
+    v1: { shape: 'vline', x: 104, y: 118, h: 180 },
+    v2: { shape: 'vline', x: 236, y: 118, h: 180 },
+    t1: { shape: 'text', x: 104, y: 14, label: '改 PTE', size: 14 },
+    t2: { shape: 'text', x: 236, y: 14, label: 'flush TLB', size: 14 },
+    l1: { shape: 'text', x: 12, y: 42, label: '父 PTE', anchor: 'start', size: 14 },
+    pw: { shape: 'bar', x: 12, y: 66, w: 92, h: 26, tone: 'ok', label: 'RW' },
+    pr: { shape: 'bar', x: 104, y: 66, w: 274, h: 26, tone: 'warn', label: 'RO' },
+    l2: { shape: 'text', x: 12, y: 104, label: 'CPU 的 TLB', anchor: 'start', size: 14 },
+    tw: { shape: 'bar', x: 12, y: 128, w: 92, h: 26, tone: 'ok', label: 'RW' },
+    old: { shape: 'bar', x: 104, y: 128, w: 132, h: 26, tone: 'ok', label: '舊翻譯，還是 RW' },
+    tr: { shape: 'bar', x: 236, y: 128, w: 142, h: 26, tone: 'warn', label: '重新讀 PTE：RO' },
+    l3: { shape: 'text', x: 12, y: 166, label: '子行程', anchor: 'start', size: 14 },
+    cx: { shape: 'bar', x: 12, y: 190, w: 276, h: 26, tone: 'mute', label: '還沒開始跑' },
+    cr: { shape: 'bar', x: 288, y: 190, w: 90, h: 26, tone: 'accent', label: '可以跑了' } },
+  edges: {}, hot: ['old'] })
+.p('在這段時間，父行程的其他 thread 還可能直接寫進這一頁。子行程還沒開始跑，所以看不到中間的變化。少了 flush，這段會延伸到子行程執行之後，父行程的寫入就會被子行程看到。')
 .aside('<p><code>copy_page_range()</code> 另外用 <code>write_protect_seq</code> 讓不拿鎖的 GUP-fast 知道 fork 正在改權限。</p>', { kind: 'deep' })
 .conclude('<b>手法：改權限的一方要負責讓舊的快取失效。</b>寫保護之後不 flush TLB，父行程還能偷偷寫進共用的頁。',
   { proof: '實測：fork 後子行程第 0 頁的 frame 編號與父相同（<code>pagemap</code>）。', cite: [MMAP, 'flush_tlb_mm(oldmm);'] })
@@ -62,7 +81,35 @@ P.chapter({ series: __dirname + '/series.json', n: 3 })
   problem: 'driver 用 <code>pin_user_pages()</code> 拿到實體頁讓裝置做 DMA。如果 fork 後父子共用這頁，父行程下一次寫入會換到新頁，裝置卻還在寫舊頁。資料就「不見」了。' })
 .p('<code>copy_present_ptes()</code> 嘗試共用匿名頁。可能被 pin 住時這個嘗試失敗，改成馬上複製給子行程：')
 .code({ file: MEM, fn: 'copy_present_ptes(struct vm_area_struct *dst_vma, struct vm_area_struct *src_vma,', from: 'if (unlikely(folio_try_dup_anon_rmap_pte(folio, page, dst_vma, src_vma))) {', to: 'return err ? err : 1;', title: 'copy_present_ptes()（節錄：pin 住的頁）', focus: {
-    t: 'if (unlikely(folio_try_dup_anon_rmap_pte(folio, page, dst_vma, src_vma))) {', c: 'err = copy_present_page(dst_vma, src_vma, dst_pte, src_pte,' } })
+    t: 'if (unlikely(folio_try_dup_anon_rmap_pte(folio, page, dst_vma, src_vma))) {', c: { has: 'err = copy_present_page(dst_vma, src_vma, dst_pte, src_pte,', refs: ['pin-b2', 'pin-c2b'] } } })
+.p('比較兩種做法，看父行程和裝置是不是用同一頁。上格是假設，kernel 不會這樣做；下格才是實際的行為。')
+.fig({ type: 'tree', id: 'pin',
+  title: '父行程要和裝置留在同一頁',
+  alt: '上格是假設：照樣共用，父行程寫入後改用頁 B，裝置還在寫頁 A。下格是實際：fork 時就把頁 B 給子行程，父行程和裝置都用頁 A',
+  width: 390, height: 432,
+  legend: 'RW＝可寫，RO＝唯讀。只畫一個小頁的匿名頁，父行程本來可以寫它。kernel 判斷的是「可能被釘住」，所以沒被釘住的頁偶爾也會當場複製。',
+  items: {
+    f1: { shape: 'box', x: 195, y: 106, w: 378, h: 200 },
+    h1: { shape: 'text', x: 18, y: 24, label: '假設照樣共用：父行程寫入之後', anchor: 'start', size: 15 },
+    c1: { shape: 'box', x: 62, y: 142, w: 88, h: 50, label: '子 PTE', sub: 'RO', tone: 'warn' },
+    a1: { shape: 'box', x: 202, y: 142, w: 104, h: 50, label: '頁 A', sub: '裝置寫在這裡', tone: 'accent' },
+    d1: { shape: 'box', x: 332, y: 142, w: 84, h: 50, label: '裝置', sub: '釘住頁 A' },
+    p1: { shape: 'box', x: 62, y: 70, w: 88, h: 50, label: '父 PTE', sub: 'RW', tone: 'ok' },
+    b1: { shape: 'box', x: 202, y: 70, w: 104, h: 50, label: '頁 B', sub: 'A 的副本', tone: 'accent' },
+    r1: { shape: 'text', x: 18, y: 188, label: '裝置之後寫的資料，父行程讀不到', anchor: 'start', size: 15 },
+    f2: { shape: 'box', x: 195, y: 324, w: 378, h: 200 },
+    h2: { shape: 'text', x: 18, y: 242, label: '實際：fork 時就複製給子行程', anchor: 'start', size: 15 },
+    p2: { shape: 'box', x: 62, y: 288, w: 88, h: 50, label: '父 PTE', sub: 'RW', tone: 'ok' },
+    a2: { shape: 'box', x: 202, y: 288, w: 104, h: 50, label: '頁 A', sub: '裝置寫在這裡', tone: 'accent' },
+    d2: { shape: 'box', x: 332, y: 288, w: 84, h: 50, label: '裝置', sub: '釘住頁 A' },
+    c2: { shape: 'box', x: 62, y: 360, w: 88, h: 50, label: '子 PTE', sub: 'RW', tone: 'ok' },
+    b2: { shape: 'box', x: 202, y: 360, w: 104, h: 50, label: '頁 B', sub: 'A 的副本', tone: 'accent' },
+    r2: { shape: 'text', x: 18, y: 406, label: '裝置之後寫的資料，父行程讀得到', anchor: 'start', size: 15 } },
+  edges: {
+    c1a: { from: 'c1', to: 'a1' }, d1a: { from: 'd1', to: 'a1' }, p1b: { from: 'p1', to: 'b1' },
+    p2a: { from: 'p2', to: 'a2' }, d2a: { from: 'd2', to: 'a2' }, c2b: { from: 'c2', to: 'b2' } },
+  hot: ['p2a', 'd2a'] })
+.p('fork 把新頁給子行程，父行程的 PTE 完全不動。之後父行程寫入時，不會因為這次 fork 而換頁。')
 .p('寫 driver 時的規則：要長期讓硬體存取的 user 頁，用 <code>pin_user_pages()</code>（搭配 <code>FOLL_LONGTERM</code>），放的時候用 <code>unpin_user_pages()</code>。<code>get_user_pages()</code> 只加普通參考，fork 的這個判斷認不出來。')
 .conclude('<b>手法：分清楚「有人指著它」和「有人要靠它的位址不變」</b>，兩者用不同的計數方式。',
   { proof: '實測：一頁註冊成 io_uring 固定緩衝區後 fork，子行程拿到<b>不同</b>的 frame，父行程的 frame 不變。', cite: [['Documentation/core-api/pin_user_pages.rst', 'FOLL_PIN and FOLL_LONGTERM are flags that can be passed to the get_user_pages'], [MEM, 'Page may be pinned, we have to copy.']] })
@@ -72,7 +119,7 @@ P.chapter({ series: __dirname + '/series.json', n: 3 })
   problem: '唯讀 PTE 被寫會 fault。但唯讀有兩種原因：真的不准寫，或是 COW。即使是 COW，另一方可能早就退出了，再複製就白做。' })
 .p('先看一個頁從 fork 到兩邊都寫過的完整過程。注意兩次寫入的結果不同：一次複製，一次沒有。')
 .fig({ type: 'anim', id: 'cow',
-  title: 'fork 之後，誰寫入誰才複製',
+  title: 'fork 之後，寫入時還有人共用才複製',
   alt: '父子行程的 PTE 先唯讀指向同一個實體頁；子行程寫入時複製出新頁；父行程再寫入時直接重用舊頁',
   width: 390, height: 270,
   legend: '只畫一個私有匿名頁，沒有被釘住，也沒有其他使用者。RO＝唯讀，RW＝可寫。',
@@ -97,9 +144,9 @@ P.chapter({ series: __dirname + '/series.json', n: 3 })
     { say: '子行程拿到一份同樣唯讀的 PTE，兩邊共用頁 A。讀取不會觸發 fault。', line: 1, show: ['cp', 'cp-A'], hot: ['cp-A'] },
     { say: '子行程寫入，權限不符，觸發 page fault。kernel 配置頁 B，並把 A 的內容複製過去。', line: 2, show: ['B'], hot: ['B'] },
     { say: '子 PTE 改指頁 B，並且可寫。回到使用者空間重做剛才的寫入。', line: 3, show: ['cp-B'], hide: ['cp-A'],
-      set: { cp: { sub: 'RW', tone: 'ok' } }, hot: ['cp-B'] },
-    { say: '父行程後來也寫入。頁 A 已經沒有別人在用，所以不複製，直接改回可寫。', line: 4,
-      set: { pp: { sub: 'RW', tone: 'ok' }, B: { sub: '內容：新資料' } }, hot: ['pp'] } ],
+      set: { cp: { sub: 'RW', tone: 'ok' }, B: { sub: '內容：子寫的' } }, hot: ['cp-B'] },
+    { say: '父行程後來也寫入。頁 A 已經沒有別人在用，所以不複製，直接改回可寫，再寫進頁 A。', line: 4,
+      set: { pp: { sub: 'RW', tone: 'ok' }, A: { sub: '內容：父寫的' } }, hot: ['pp'] } ],
 })
 .p('差別在寫入那一刻還有沒有別人用頁 A。下面看 kernel 怎麼判斷。')
 .p('VMA 不准寫的情況在更早的 fault 處理就被擋掉。走到 <code>handle_pte_fault()</code> 時，寫入一個不可寫的 PTE 會進 <code>do_wp_page()</code>。private 映射走的就是 COW：')

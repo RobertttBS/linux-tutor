@@ -19,19 +19,38 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
 .code({ file: PROC, fn: 'int arch_dup_task_struct(struct task_struct *dst, struct task_struct *src)', to: 'dst->thread.sve_state = NULL;', title: 'arch_dup_task_struct()（節錄：前半）', focus: {
     save: 'fpsimd_save_and_flush_current_state();', copy: '*dst = *src;', fix: 'dst->thread.sve_state = NULL;' } })
 .p('照抄之後，<code>sve_state</code> 這類指標指著父行程的緩衝區，必須清掉。<b>這是「照抄再修正」的代價：每多一個指標欄位，就要想它該不該清。</b>')
-.fig({ type: 'flow', id: 'dup', title: '照抄，再換掉自己的部分', nodes: [
-    { id: 'p', label: '父 task_struct', sub: 'mm、files、stack…', kind: 'mem', col: 1, row: 1 },
-    { id: 'c', label: '子 task_struct', sub: '先跟父完全一樣', kind: 'mem', col: 2, row: 1 },
-    { id: 'st', label: '新的 kernel stack', kind: 'mem', col: 2, row: 2 },
-    { id: 'fix', label: '清掉不能共享的指標', sub: 'sve_state、seccomp…', kind: 'note', col: 3, row: 1 } ],
-  edges: [ { from: 'p', to: 'c', kind: 'data' }, { from: 'c', to: 'st', kind: 'data', label: 'stack 指向新的' }, { from: 'c', to: 'fix', kind: 'pass' } ] })
+.p('下圖畫兩個這樣的指標。看子的箭頭：剛抄完時指到哪裡，最後又指到哪裡。')
+.fig({ type: 'tree', id: 'dup',
+  title: '照抄之後，子的指標還指著父的東西',
+  alt: '子 task_struct 剛抄完時，stack 和 sve_state 兩個指標都指向父的東西；接著 stack 換成新的 kernel stack，sve_state 清成 NULL',
+  width: 390, height: 330,
+  legend: '虛線箭頭只在剛抄完時成立，實線箭頭是最後的樣子。只畫兩個指標。mm、files 這些可以共用的，下一節逐項處理。SVE 是可選的向量暫存器，本章模擬的 cortex-a57 沒有，它的 sve_state 本來就是 NULL。',
+  items: {
+    pv: { shape: 'box', x: 84, y: 34, w: 150, h: 48, label: 'SVE 緩衝區', sub: '父的' },
+    cv: { shape: 'box', x: 306, y: 34, w: 150, h: 48, label: 'NULL', sub: '清掉', tone: 'accent' },
+    pf: { shape: 'box', x: 84, y: 165, w: 150, h: 134 },
+    cf: { shape: 'box', x: 306, y: 165, w: 150, h: 134 },
+    pp: { shape: 'box', x: 84, y: 124, w: 120, h: 34, label: 'sve_state' },
+    pt: { shape: 'text', x: 84, y: 165, label: '父 task_struct', size: 15 },
+    ps: { shape: 'box', x: 84, y: 206, w: 120, h: 34, label: 'stack' },
+    cp: { shape: 'box', x: 306, y: 124, w: 120, h: 34, label: 'sve_state' },
+    ct: { shape: 'text', x: 306, y: 165, label: '子 task_struct', size: 15 },
+    cs: { shape: 'box', x: 306, y: 206, w: 120, h: 34, label: 'stack' },
+    pk: { shape: 'box', x: 84, y: 296, w: 150, h: 48, label: 'kernel stack', sub: '父的' },
+    ck: { shape: 'box', x: 306, y: 296, w: 150, h: 48, label: 'kernel stack', sub: '子的，新配置', tone: 'accent' } },
+  edges: {
+    'p-v': { from: 'pp', to: 'pv' }, 'p-k': { from: 'ps', to: 'pk' },
+    'c-pv': { from: 'cp', to: 'pv', dashed: true }, 'c-pk': { from: 'cs', to: 'pk', dashed: true },
+    'c-v': { from: 'cp', to: 'cv' }, 'c-k': { from: 'cs', to: 'ck' } },
+  hot: ['cv', 'ck'] })
+.p('<code>stack</code> 換成新配置的一塊，<code>sve_state</code> 清成 <code>NULL</code>。兩個都不再碰到父的東西。')
 .conclude('子 task 從父的副本開始，只改必須不同的欄位。',
   { proof: '<code>sizeof(task_struct)</code> 在 B1 上是 4160 位元組，一次結構指派完成抄寫。' })
 
 .section('把資源一項一項接上', {
   goal: '子 task 拿到憑證、檔案、位址空間和自己的 PID；任何一步失敗都能完整退回。',
   problem: '接下來有二十幾個步驟，每一步都可能因為記憶體不足或限額失敗。失敗時不能漏掉已經配置的東西，也不能讓別人看到做到一半的 task。' })
-.p('<code>copy_process()</code> 對每一步用同一個形狀：呼叫、失敗就跳到對應標籤。標籤按<b>相反順序</b>排列，掉下去就依序撤銷前面的步驟。')
+.p('<code>copy_process()</code> 對每一步用同一個形狀：呼叫、失敗就跳到對應標籤。標籤大致按<b>相反順序</b>排列，掉下去就依序撤銷前面的步驟。例外是 <code>exit_files()</code>：它移到 <code>sched_cancel_fork()</code> 之後，因為開了 sched_ext（<code>CONFIG_SCHED_CLASS_EXT</code>）時，關檔可能要拿排程器在 fork 期間持有的鎖。')
 .code({ file: FORK, fn: CP, from: 'retval = copy_files(clone_flags, p, args->no_files);', to: 'retval = copy_thread(p, args);', title: 'copy_process()（節錄：複製資源）', focus: {
     f: 'retval = copy_files(clone_flags, p, args->no_files);', m: 'retval = copy_mm(clone_flags, p);', t: 'retval = copy_thread(p, args);' } })
 .code({ file: FORK, fn: CP, from: 'bad_fork_cleanup_thread:', to: 'exit_nsproxy_namespaces(p);', title: 'copy_process()（節錄：錯誤路徑的一段）', focus: {
@@ -64,6 +83,27 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
 .p('最後由 <code>kernel_clone()</code> 喚醒它。<code>wake_up_new_task()</code> 把狀態改成 <code>TASK_RUNNING</code>、挑一顆 CPU、放進 runqueue：')
 .code({ file: FORK, fn: 'pid_t kernel_clone(struct kernel_clone_args *args)', from: 'pid = get_task_pid(p, PIDTYPE_PID);', to: 'wake_up_new_task(p);', title: 'kernel_clone()（節錄）', skip: [['if (clone_flags & CLONE_VFORK) {', 'task_unlock(p);']], focus: {
     nr: 'nr = pid_vnr(pid);', w: 'wake_up_new_task(p);' } })
+.p('下圖把這幾個時刻排在一起。看「公開」和「喚醒」之間的空檔。')
+.fig({ type: 'timeline', id: 'seen',
+  title: '先讓別人找得到，再讓它能跑',
+  alt: '時間軸：過了最後一次檢查，fork 不再失敗；接著公開，用 PID 找得到子 task；喚醒之後它才能被 CPU 執行。公開到喚醒之間找得到但不能跑',
+  width: 390, height: 262,
+  legend: '橫軸是時間，示意不按比例。虛線框是不成立的期間。「公開」指 attach_pid()，「喚醒」指 wake_up_new_task()。最後檢查和公開都在同一次持有 tasklist_lock 的期間內。空檔裡的狀態是 TASK_NEW，它從 sched_fork() 就設好，比圖上的空檔早。',
+  items: {
+    pub: { shape: 'vline', x: 148, y: 138, h: 216, label: '公開' },
+    wake: { shape: 'vline', x: 276, y: 138, h: 216, label: '喚醒' },
+    l1: { shape: 'text', x: 8, y: 40, label: 'fork 會不會失敗', anchor: 'start', size: 14 },
+    f: { shape: 'bar', x: 8, y: 66, w: 126, h: 28, tone: 'warn', label: '還可能失敗' },
+    fx: { shape: 'bar', x: 134, y: 66, w: 248, h: 28, tone: 'mute', label: '不會再失敗' },
+    l2: { shape: 'text', x: 8, y: 100, label: '用 PID 找得到嗎', anchor: 'start', size: 14 },
+    nx: { shape: 'bar', x: 8, y: 126, w: 140, h: 28, tone: 'mute', label: '找不到' },
+    n: { shape: 'bar', x: 148, y: 126, w: 234, h: 28, tone: 'accent', label: '找得到' },
+    l3: { shape: 'text', x: 8, y: 160, label: 'CPU 能執行嗎', anchor: 'start', size: 14 },
+    rx: { shape: 'bar', x: 8, y: 186, w: 268, h: 28, tone: 'mute', label: '不能' },
+    r: { shape: 'bar', x: 276, y: 186, w: 106, h: 28, tone: 'ok', label: '能' },
+    gap: { shape: 'bar', x: 148, y: 230, w: 128, h: 28, tone: 'accent', label: '找得到但不能跑' } },
+  edges: {}, hot: ['gap'] })
+.p('空檔裡有人送 <code>kill</code>，也不會把它排進 runqueue：一般的喚醒只認睡眠狀態，不認 <code>TASK_NEW</code>。fork 會失敗的檢查，在公開之前就全部做完了。')
 .p('注意順序：<b>PID 號碼在喚醒之前就讀好</b>。喚醒後子 task 可能立刻跑完並釋放。改這段程式時，喚醒之後不能再解參考 <code>p</code>，除非自己先拿了參考（<code>vfork</code> 就用 <code>get_task_struct()</code>）。')
 .conclude('公開（加進串列與 PID 表）和啟動（放進 runqueue）是兩個分開的步驟。',
   { proof: '原始碼：喚醒前 <code>__state</code> 是 <code>TASK_NEW</code>；<code>wake_up_new_task()</code> 第一件事是設成 <code>TASK_RUNNING</code>。', cite: [['kernel/sched/core.c', 'WRITE_ONCE(p->__state, TASK_RUNNING);', 5047], ['kernel/fork.c', 'Do this prior waking up the new thread']] })
@@ -75,17 +115,52 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
 .code({ file: PROC, fn: 'int copy_thread(struct task_struct *p, const struct kernel_clone_args *args)', from: 'if (likely(!args->fn)) {', to: 'childregs->regs[0] = 0;', title: 'copy_thread()（節錄：user task 分支）', focus: {
     cp: '*childregs = *current_pt_regs();', zero: 'childregs->regs[0] = 0;' } })
 .code({ file: PROC, fn: 'int copy_thread(struct task_struct *p, const struct kernel_clone_args *args)', from: 'p->thread.cpu_context.pc = (unsigned long)ret_from_fork;', to: 'p->thread.cpu_context.sp = (unsigned long)childregs;', title: 'copy_thread()（節錄：結尾）', focus: {
-    pc: { has: 'p->thread.cpu_context.pc = (unsigned long)ret_from_fork;', refs: ['m-pc'] }, sp: { has: 'p->thread.cpu_context.sp = (unsigned long)childregs;', refs: ['m-sp'] } } })
-.p(`<code>pt_regs</code> 的 ${r('m-x0', '<code>x0</code>')} 是系統呼叫的回傳值。子行程抄了父的暫存器，只把這一格改成 0。kernel thread 走另一個分支：沒有 user 暫存器可抄，改把函式位址放在 <code>cpu_context.x19</code>、參數放 <code>x20</code>。`)
-.fig({ type: 'struct', id: 'ctx', structs: [
-    { name: 'task_struct.thread.cpu_context', fields: [
-      { id: 'm-pc', name: 'pc', val: 'ret_from_fork', cls: 'hot' },
-      { id: 'm-sp', name: 'sp', val: '指向右邊的 pt_regs' },
-      { id: 'm-x19', name: 'x19', val: '0（user task）' } ] },
-    { name: 'pt_regs（kernel stack 頂端，336 B）', fields: [
-      { id: 'm-x0', name: 'regs[0]', val: '0', note: 'fork() 的回傳值', cls: 'hot' },
-      { id: 'm-rest', name: '其他暫存器、pc、sp', val: '跟父行程一樣' } ] } ],
-  caption: '左邊給 context switch 用，右邊給「回 user」用。' })
+    pc: { has: 'p->thread.cpu_context.pc = (unsigned long)ret_from_fork;', refs: ['first-pc'] }, sp: { has: 'p->thread.cpu_context.sp = (unsigned long)childregs;', refs: ['first-sp'] } } })
+.p(`<code>pt_regs</code> 的 ${r('first-x0', '<code>x0</code>')} 是系統呼叫的回傳值。子行程抄了父的暫存器，只把這一格改成 0。kernel thread 走另一個分支：沒有 user 暫存器可抄，改把函式位址放在 <code>cpu_context.x19</code>、參數放 <code>x20</code>。`)
+.p('下圖把兩份存檔依序填好，再看 CPU 怎麼用它們。注意父和子的 <code>pt_regs</code> 最後差在哪一格。')
+.fig({ type: 'anim', id: 'first',
+  title: '填好兩份存檔，子行程就像剛從 fork() 回來',
+  alt: '父的 pt_regs 整份抄給子，只把 x0 改成 0；再填子的 cpu_context，讓 CPU 第一次切到子時從 ret_from_fork 開始，最後用子的 pt_regs 回到 user',
+  width: 390, height: 322,
+  legend: '程式碼是節錄。只畫 fork 的 user task，kernel thread 走另一個分支。pt_regs 和 cpu_context 只畫關鍵的兩格，其他暫存器省略。整個 cpu_context 先清成 0，所以沒畫的 x19 也是 0。x0 的舊值是系統呼叫的第一個參數。',
+  code: { cite: 'arch/arm64/kernel/process.c', lines: [
+    '*childregs = *current_pt_regs();',
+    'childregs->regs[0] = 0;',
+    'p->thread.cpu_context.pc = (unsigned long)ret_from_fork;',
+    'p->thread.cpu_context.sp = (unsigned long)childregs;' ] },
+  items: {
+    pf: { shape: 'box', x: 77, y: 68, w: 146, h: 122 },
+    pt: { shape: 'text', x: 77, y: 22, label: '父的 pt_regs', size: 14 },
+    ppc: { shape: 'box', x: 77, y: 56, w: 138, h: 34, label: 'pc：fork 返回處' },
+    px: { shape: 'box', x: 77, y: 100, w: 138, h: 34, label: 'x0：舊值' },
+    regs: { shape: 'box', x: 299, y: 68, w: 174, h: 122 },
+    ct: { shape: 'text', x: 299, y: 22, label: '子的 pt_regs', size: 14 },
+    cpc: { shape: 'box', x: 299, y: 56, w: 164, h: 34, label: 'pc：fork 返回處' },
+    x0: { shape: 'box', x: 299, y: 100, w: 164, h: 34, label: 'x0：舊值' },
+    ctx: { shape: 'box', x: 299, y: 246, w: 174, h: 122 },
+    sp: { shape: 'box', x: 299, y: 214, w: 164, h: 34, label: 'sp：0' },
+    pc: { shape: 'box', x: 299, y: 258, w: 164, h: 34, label: 'pc：0' },
+    xt: { shape: 'text', x: 299, y: 292, label: '子的 cpu_context', size: 14 },
+    cpu: { shape: 'box', x: 77, y: 246, w: 146, h: 60, label: '之後跑子的 CPU', sub: '正在跑別的 task' } },
+  edges: {
+    copy: { from: 'pf', to: 'regs', label: '整份抄' },
+    'sp-regs': { from: 'sp', to: 'regs' },
+    load: { from: 'ctx', to: 'cpu', label: '載入' },
+    ret: { from: 'regs', to: 'cpu', label: '載回' } },
+  hidden: ['regs', 'ct', 'cpc', 'x0', 'ctx', 'sp', 'pc', 'xt', 'copy', 'sp-regs', 'load', 'ret'],
+  steps: [
+    { say: '父行程正在 fork 系統呼叫裡。它的 user 暫存器已經存在自己的 kernel stack 上，這份存檔叫 pt_regs。' },
+    { say: '整份抄到子的 kernel stack 頂端。子也有了同一個 user 返回位置。', line: 0, show: ['regs', 'ct', 'cpc', 'x0', 'copy'], hot: ['copy'] },
+    { say: '只改 x0。回到 user 時，x0 就是 fork() 的回傳值。', line: 1, hide: ['copy'], set: { x0: { label: 'x0：0', tone: 'accent' } }, hot: ['x0'] },
+    { say: '第二份存檔 cpu_context 給 context switch 用。pc 填 ret_from_fork，這是子第一次執行的起點。', line: 2,
+      show: ['ctx', 'sp', 'pc', 'xt'], set: { pc: { label: 'pc：ret_from_fork', tone: 'accent' } }, hot: ['pc'] },
+    { say: 'sp 指向子的 pt_regs。這樣 ret_from_fork 就找得到第一份存檔。', line: 3, show: ['sp-regs'],
+      set: { sp: { label: 'sp：子的 pt_regs', tone: 'accent' } }, hot: ['sp-regs'] },
+    { say: '子行程第一次被排到。CPU 載入 cpu_context，從 ret_from_fork 開始跑，還在 kernel 裡。', show: ['load'],
+      set: { cpu: { sub: '跑 ret_from_fork', tone: 'accent' } }, hot: ['load'] },
+    { say: 'ret_from_fork 收尾後，從子的 pt_regs 載回暫存器並回到 user。位置和父相同，x0 是 0。', hide: ['load'], show: ['ret'],
+      set: { cpu: { sub: '回到 user，x0＝0', tone: 'ok' } }, hot: ['ret'] } ] })
+.p('子行程沒有真的執行過 <code>fork()</code>，只是從同一個位置回到 user，拿到的 <code>x0</code> 是 0。父和子誰先回到 user 並不固定。')
 .p('第一次切到它時，CPU 跳到 <code>ret_from_fork</code>：')
 .code({ file: 'arch/arm64/kernel/entry.S', fn: 'SYM_CODE_START(ret_from_fork)', end: 'SYM_CODE_END(ret_from_fork)', focus: {
     tail: 'bl	schedule_tail', br: 'cbz	x19, 1f', call: 'blr	x19', ret: 'b	ret_to_user' } })
