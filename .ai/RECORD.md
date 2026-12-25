@@ -186,7 +186,15 @@ Verification: 不適用。
   範圍：補圖 session 改 `tools/code-story/`、`tools/shot*`，以及已 commit 章節（Ch1–Ch21）的 `codestory/`、`codeviz/`。Ch22 以後由撰寫 session 寫完並 commit 後才接手。
   使用者決定：試點樣式已確認，直接推到所有章；每回最多 1 個動畫；最多 6 個 subagent；不用 AI 生圖；GIF 只當匯出格式；不 push。
   階段：0 權限 → 1 產生器與三個試點 → 2 規劃 → 3 製作 → 4 兩種審查 → 5 codeviz 版面。
-  目前：階段 0、1 完成（新圖型 anim/tree/timeline、`tools/shot.js`、三個試點、390px 溢出修正）。階段 2 規劃進行中。各章定案寫在該章 `progress.md` 的「補圖」段。
+  目前（2026-12-25 用量上限中斷）：階段 0、1 完成。角色說明在 `tools/figure-brief.md`；試建一回用 `tools/try-chapter.sh`。
+  - 階段 2 已定案：Ch1、Ch4、Ch5（計畫在各章 `progress.md` 的「補圖」段）。Ch2、Ch3 規劃中斷，要重派。Ch6–Ch21 未規劃。
+  - 階段 3：Ch1 第 1 回（`el`、`mode`）、第 2 回（`gate`）已寫進 JS 並可建置，製作者的驗收沒有做完，要重看截圖。Ch1 第 3–5 回、Ch4、Ch5 未做。
+  - 階段 4：都還沒做。
+  - 階段 5：Ch2 的 `layout.js` 已改，只看過一部分步驟，要重看。其他章未做。
+  - 跨章定案：sp/x0 交換的動畫只放 Ch4 第 4 回 `swap`；seqcount 重疊圖只放 Ch5 第 5 回 `ov`，Ch14 第 2 回、Ch16 第 2 回連過來。
+  - 收尾時主 agent 要對過原始碼再改的正文：Ch1 `ch04:39`（`memory_open()` 直接寫 `f_op`）、`ch05:55`（IPI 是「其他每顆 CPU」）；Ch4 `ch05:34`（`kthread_use_mm()` 例外）、`ch06:58`（深度 idle 會清記號）、`ch02:34`（`exit_files()` 位置例外）；Ch5 `ch01:49`（五行，sp 暫存兩者的和）、`ch03:72-73`（+544 先試讀 1 byte 才到 +560）。
+  - flow 圖左上空一格已在模板修正，Ch2 以後各章下次 `build.js` 時套用。
+  下一步：重看 Ch1 第 1、2 回截圖 → 派 Ch1 第 3–5 回 → Ch4、Ch5 各回 → 重派 Ch2、Ch3 規劃。Ch22 以後等撰寫 session 審查完並 commit。
 
 ## Handoff summary
 

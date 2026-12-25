@@ -63,6 +63,35 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
 .p('第二種寫法是 <code>IS_ENABLED()</code>。它在 C 的 <code>if</code> 裡用，<code>y</code> 和 <code>m</code> 都算真：')
 .code({ file: 'include/linux/kconfig.h', fn: '#define IS_ENABLED(option) __or(IS_BUILTIN(option), IS_MODULE(option))', end: '#define IS_ENABLED(option) __or(IS_BUILTIN(option), IS_MODULE(option))', focus: { e: '#define IS_ENABLED(option) __or(IS_BUILTIN(option), IS_MODULE(option))' } })
 .p('兩者產生的機器碼可以一樣，因為編譯器會刪掉 <code>if (0)</code>。差別在<b>編譯器有沒有看到那段程式</b>。coding style 建議優先用 <code>IS_ENABLED()</code>：被關掉的分支仍然要通過語法和型別檢查，不會放到某天有人打開選項才發現壞了。')
+.p('把這兩節合起來，就能判斷任何一行程式在不在映像裡。順著粗箭頭往下看，再看每一關有誰從右邊離開：')
+.fig({ type: 'tree', id: 'gate',
+  title: '一行程式要過兩關，才會在 vmlinux 裡',
+  alt: '由上往下兩個問題：檔案有沒有編、外面的 #ifdef 成不成立。兩關都過才進 vmlinux，沒過就從右邊離開，每個出口附一個 B1 的例子',
+  width: 390, height: 418,
+  legend: '粗箭頭是留在 vmlinux 的路。方框旁的小字是 B1 的真實例子。=y、=m、沒開，指 .config 裡管這個檔案的選項。.ko 要另外跑 make modules 才會產生。上層目錄也要在清單裡，這裡沒畫。編進 .ko 的檔案也要過第二關，這裡沒畫。過了兩關，編譯器仍可能刪掉永遠不成立的分支，例如 IS_ENABLED() 為 0 的 if。',
+  items: {
+    src: { shape: 'box', x: 88, y: 28, w: 150, h: 36, label: '任選一行程式' },
+    q1: { shape: 'box', x: 88, y: 130, w: 164, h: 60, label: '① 檔案有沒有編？', sub: 'Makefile 決定', tone: 'accent' },
+    ko: { shape: 'box', x: 304, y: 92, w: 160, h: 36, label: '只進 .ko 檔', tone: 'mute' },
+    koE: { shape: 'text', x: 304, y: 124, label: 'fs/btrfs/inode.c', size: 13 },
+    no: { shape: 'box', x: 304, y: 176, w: 160, h: 36, label: '整個檔案不編', tone: 'mute' },
+    noE: { shape: 'text', x: 304, y: 208, label: 'fs/ext4/verity.c', size: 13 },
+    a1: { shape: 'text', x: 100, y: 200, label: '=y，或固定要編', size: 14, anchor: 'start' },
+    q2: { shape: 'box', x: 88, y: 270, w: 164, h: 60, label: '② #ifdef 成立嗎？', sub: '前處理器決定', tone: 'accent' },
+    cut: { shape: 'box', x: 304, y: 270, w: 160, h: 36, label: '這一段被刪掉', tone: 'mute' },
+    cutE: { shape: 'text', x: 304, y: 302, label: 'ext4_dax_read_iter(…)', size: 13 },
+    a2: { shape: 'text', x: 100, y: 332, label: '是，或沒有 #ifdef', size: 14, anchor: 'start' },
+    yes: { shape: 'box', x: 88, y: 386, w: 164, h: 44, label: '編進 vmlinux', tone: 'ok' },
+    yesE: { shape: 'text', x: 182, y: 386, label: 'generic_file_read_iter(…)', size: 13, anchor: 'start' } },
+  edges: {
+    'src-q1': { from: 'src', to: 'q1' },
+    'q1-ko': { from: 'q1', to: 'ko', label: '=m' },
+    'q1-no': { from: 'q1', to: 'no', label: '沒開' },
+    'q1-q2': { from: 'q1', to: 'q2' },
+    'q2-cut': { from: 'q2', to: 'cut', label: '否' },
+    'q2-yes': { from: 'q2', to: 'yes' } },
+  hot: ['q1-q2', 'q2-yes'] })
+.p('下面兩個例子都在 <code>ext4_file_read_iter()</code> 裡：同一個檔案、同一個函式，一行留下，一行被刪掉。所以<b>檔案有編，不代表裡面每一行都在</b>。')
 .aside('<p>如果分支裡用到的符號在選項關閉時根本不存在（例如某個只在該選項下宣告的欄位），只能用 <code>#ifdef</code>。改程式時，最常見的疏漏是只用自己的 <code>.config</code> 編過。改到 <code>#ifdef</code> 區塊時，開和關各編一次。</p>', { kind: 'warn' })
 .conclude('讀任何函式前先問：<b>這個 build 的 <code>.config</code> 是什麼</b>。沒有 <code>.config</code>，原始碼只是一組可能性。',
   { proof: '<code>autoconf.h</code> 裡是 <code>#define CONFIG_EXT4_FS 1</code> 和 <code>#define CONFIG_BTRFS_FS_MODULE 1</code>。<code>make Image</code> 之後 <code>fs/btrfs</code> 底下是 0 個 <code>.o</code>。', cite: ['Documentation/process/coding-style.rst', 'Within code, where possible, use the IS_ENABLED macro'] })

@@ -70,18 +70,48 @@ P.chapter({ series: __dirname + '/series.json', n: 1 })
   { id: 't1', cells: ['（預設，<code>-cpu cortex-a57</code>）', 'EL1', '<b>EL1</b>', '<code>HYP mode not available</code>'] },
   { id: 't2', cells: ['<code>-M virt,virtualization=on</code>', 'EL2', '<b>EL1</b>（a57 沒有 VHE）', '<code>Hyp nVHE mode initialized</code>'] },
   { id: 't3', cells: ['<code>-M virt,virtualization=on -cpu max</code>', 'EL2', '<b>EL2</b>', '<code>VHE mode initialized</code>'], cls: 'hot' } ] })
-.p('把有 VHE、從 EL2 開機的路徑按時間排開。「MMU」指當時所在那一層的位址轉換。')
-.fig({ type: 'chain', id: 'tl', title: 'EL2 → EL1 → EL2（-cpu max，預設命令列）', items: [
-  { id: 'tl-b', fn: 'primary_entry', depth: 0, note: '1. EL2｜MMU 關｜向量：kernel 還沒設' },
-  { id: 'tl-s', fn: 'init_el2', depth: 0, note: '2. EL2｜關｜EL2 裝 hyp stub' },
-  { id: 'tl-c', fn: '__cpu_setup', depth: 0, note: '3. <b>EL1</b>｜關｜EL1 未設' },
-  { id: 'tl-m', fn: '__enable_mmu', depth: 0, note: '4. EL1｜開｜EL1 未設' },
-  { id: 'tl-p', fn: '__primary_switched', depth: 0, note: '5. EL1｜開｜EL1 裝 vectors' },
-  { id: 'tl-h', fn: '__finalise_el2', depth: 0, note: '6. <b>EL2</b>｜關｜經 stub 進來' },
-  { id: 'tl-v', fn: 'enter_vhe', depth: 0, note: '7. EL2｜關→開｜EL2 用 vectors' },
-  { id: 'tl-k', fn: 'start_kernel()', depth: 0, note: '8. <b>EL2</b>｜開｜EL2 用 vectors', cls: 'hot' } ] })
-.p('每一列依序是 EL、MMU、向量表。第 1 步的 MMU 關閉是 <code>booting.rst</code> 的要求。第 3 步用 <code>eret</code> 降到 EL1，第 6 步用 <code>hvc</code> 回到 EL2。stub 指 <code>__hyp_stub_vectors</code>。')
-.aside('<p>第 6 步先設定 <code>HCR_EL2</code> 開啟 VHE。之後寫 <code>vbar_el1</code> 這個名字，實際寫到的是 EL2 的暫存器。原本 EL1 的值要用 <code>vbar_el12</code> 這類名字讀。</p>', { kind: 'deep' })
+.p('最後一種設定從 EL2 進來，最後也在 EL2，中間卻先降到 EL1。看 CPU 在哪一層，以及每一層的 MMU 和向量表何時準備好：')
+.fig({ type: 'anim', id: 'el',
+  title: '先在 EL1 設好環境，再整套搬上 EL2（-cpu max，預設命令列）',
+  alt: '開機的 CPU 從 EL2 降到 EL1，在 EL1 打開 MMU、裝好向量表，再經由留在 EL2 的 stub 回到 EL2，並把 EL1 的設定搬上去',
+  width: 390, height: 296,
+  legend: '只畫開機的那顆 CPU，並假設韌體交棒時 MMU 是關的（EFI 開機時可能是開的）。省略一起搬的頁表位址等暫存器，和程式碼行尾的註解。CPU 沒有 VHE 時沒有第 7、8 步的搬移：stub 回傳錯誤，CPU 回到 EL1 繼續開機。',
+  code: { cite: 'arch/arm64/kernel/head.S', lines: [
+    'mrs	x1, CurrentEL',
+    'msr	vbar_el2, x0',
+    'eret',
+    'bl	__enable_mmu',
+    'msr	vbar_el1, x8',
+    'bl	finalise_el2',
+    'bl	start_kernel' ],
+    src: [ null, null, null, null, 'msr	vbar_el1, x8			// vector table address', 'bl	finalise_el2			// Prefer VHE if possible', null ] },
+  items: {
+    b2: { shape: 'box', x: 195, y: 66, w: 380, h: 116 },
+    b1: { shape: 'box', x: 195, y: 230, w: 380, h: 116 },
+    t2: { shape: 'text', x: 18, y: 24, label: 'EL2（權限較高）', size: 14, anchor: 'start' },
+    t1: { shape: 'text', x: 18, y: 188, label: 'EL1', size: 14, anchor: 'start' },
+    cpu: { shape: 'circle', x: 52, y: 78, r: 28, label: 'CPU', tone: 'black' },
+    m2: { shape: 'box', x: 158, y: 78, w: 100, h: 56, label: 'MMU', sub: '關' },
+    v2: { shape: 'box', x: 298, y: 78, w: 140, h: 56, label: '向量表', sub: '未設' },
+    m1: { shape: 'box', x: 158, y: 242, w: 100, h: 56, label: 'MMU', sub: '關' },
+    v1: { shape: 'box', x: 298, y: 242, w: 140, h: 56, label: '向量表', sub: '未設' },
+    how: { shape: 'text', x: 52, y: 148, label: 'eret ↓', size: 16 },
+    mv: { shape: 'text', x: 228, y: 148, label: '↑ 設定搬上去 ↑', size: 16 } },
+  edges: {},
+  hidden: ['how', 'mv'],
+  steps: [
+    { say: '韌體把 CPU 交給 kernel。kernel 讀 CurrentEL，發現自己在 EL2。', line: 0, hot: ['cpu'] },
+    { say: '離開前先在 EL2 裝一張小向量表 hyp stub。降下去之後，要靠它才回得來。', line: 1, set: { v2: { sub: 'hyp stub', tone: 'warn' } }, hot: ['v2'] },
+    { say: 'eret 讓 CPU 降到 EL1。stub 留在 EL2 等著。', line: 2, show: ['how'], set: { cpu: { y: 242 } }, hot: ['cpu'] },
+    { say: '在 EL1 打開 MMU。只有 EL1 的開了，EL2 的仍是關。', line: 3, hide: ['how'], set: { m1: { sub: '開', tone: 'ok' } }, hot: ['m1'] },
+    { say: '裝上 kernel 真正的向量表 vectors。EL1 的環境設好了。', line: 4, set: { v1: { sub: 'vectors', tone: 'ok' } }, hot: ['v1'] },
+    { say: 'finalise_el2 執行 hvc，CPU 進入 EL2 的 stub。這一層的 MMU 還是關的。', line: 5, show: ['how'], set: { how: { label: 'hvc ↑' }, cpu: { y: 78 } }, hot: ['cpu'] },
+    { say: 'stub 確認 CPU 有 VHE，把 EL1 的設定搬上來：先是向量表，最後打開 MMU。EL1 那套不再使用。', line: 5, hide: ['how'], show: ['mv'],
+      set: { m2: { sub: '開', tone: 'ok' }, v2: { sub: 'vectors', tone: 'ok' }, m1: { sub: '關', tone: 'mute' }, v1: { sub: '不再使用', tone: 'mute' } }, hot: ['mv', 'm2', 'v2'] },
+    { say: 'stub 也改了 eret 的返回層，所以這次 eret 不會降回 EL1。CPU 留在 EL2，進入 start_kernel()。', line: 6, hide: ['mv'], hot: ['cpu'] } ],
+})
+.p('先降再升，是為了讓所有機器共用同一段 EL1 設定程式。有 VHE 的 CPU 最後才把結果搬到 EL2。第 1 步 MMU 關著，是 <code>booting.rst</code> 的要求。', { cite: ['Documentation/arch/arm64/booting.rst', 'The MMU must be off.'] })
+.aside('<p>第 7 步先設定 <code>HCR_EL2</code> 開啟 VHE。之後寫 <code>vbar_el1</code> 這個名字，實際寫到的是 EL2 的暫存器。原本 EL1 的值要用 <code>vbar_el12</code> 這類名字讀。</p>', { kind: 'deep' })
 .aside('<p>寫 arch 相關程式時不要假設 kernel 在 EL1。用 <code>is_kernel_in_hyp_mode()</code>（讀 <code>CurrentEL</code>）或 <code>has_vhe()</code> 判斷。開機訊息 <code>CPU: All CPU(s) started at EL2</code> 說的是<b>進入點</b>，不是 kernel 現在的位置。中間那一列就是例子。</p>', { kind: 'warn' })
 .aside('<p>升級只在 kernel 支援 VHE 的路徑上做。另有 <code>hVHE</code> 覆寫：只讓 hypervisor 用 VHE 格式，kernel 留在 EL1。上面略過的那一段就在檢查它。</p>', { kind: 'deep' })
 .conclude('<b>kernel 在哪一層是開機時決定的</b>。預設情況：從 EL2 開機且 CPU 有 VHE，kernel 在 EL2；否則在 EL1。命令列 <code>kvm-arm.mode=nvhe</code> 可以讓允許的 CPU 留在 EL1。課本的「kernel = EL1」只對一部分機器成立。',
@@ -113,6 +143,18 @@ P.chapter({ series: __dirname + '/series.json', n: 1 })
 .p('<code>__boot_cpu_mode</code> 有<b>兩格</b>。進 EL1 的 CPU 寫第 0 格，進 EL2 的寫第 1 格：')
 .code({ file: HEAD, fn: 'SYM_FUNC_START_LOCAL(set_cpu_boot_mode_flag)', end: 'SYM_FUNC_END(set_cpu_boot_mode_flag)', focus: { el2: 'add	x1, x1, #4', st: 'str	w0, [x1]			// Save CPU boot mode' } })
 .p('兩格的初值分別是 EL2 和 EL1 的代碼。所有 CPU 都寫過之後，兩格相等才代表大家一樣：', { cite: ['arch/arm64/mm/mmu.c', 'u32 __boot_cpu_mode[] = { BOOT_CPU_MODE_EL2, BOOT_CPU_MODE_EL1 };'] })
+.p('初值故意填成相反的兩個值。切換四種情況，看兩格何時相等：')
+.fig({ type: 'memory', id: 'mode', title: '__boot_cpu_mode 的兩格，何時相等', states: [
+  { name: '初值', note: '還沒有 CPU 寫過。兩格不相等。', regions: [
+    { id: 'md0', label: '[0] = EL2', sub: '初值', w: 1, cls: 'dim' }, { id: 'md1', label: '[1] = EL1', sub: '初值', w: 1, cls: 'dim' } ] },
+  { name: '全部從 EL1 進', note: '只有 [0] 被寫。兩格都是 EL1：大家一致，EL2 不可用。', regions: [
+    { id: 'md0', label: '[0] = EL1', sub: 'CPU 寫入', w: 1, cls: 'hot' }, { id: 'md1', label: '[1] = EL1', sub: '仍是初值', w: 1, cls: 'dim' } ] },
+  { name: '全部從 EL2 進', note: '只有 [1] 被寫。兩格都是 EL2：大家一致，EL2 可用。', regions: [
+    { id: 'md0', label: '[0] = EL2', sub: '仍是初值', w: 1, cls: 'dim' }, { id: 'md1', label: '[1] = EL2', sub: 'CPU 寫入', w: 1, cls: 'hot' } ] },
+  { name: '有的 EL1、有的 EL2', note: '兩格都被寫，結果不相等：kernel 警告，EL2 當成不可用。', regions: [
+    { id: 'md0', label: '[0] = EL1', sub: 'EL1 進來的寫', w: 1, cls: 'hot' }, { id: 'md1', label: '[1] = EL2', sub: 'EL2 進來的寫', w: 1, cls: 'hot' } ] } ],
+  caption: '從 EL1 進來的 CPU 只寫 [0]，從 EL2 進來的只寫 [1]。記憶體裡的數值：EL1 是 0xe11，EL2 是 0xe12。' })
+.p('所以只要讀這兩格，就知道全機是否一致，不必記錄每一顆 CPU。能不能用 EL2，就看兩格是不是都是 EL2：')
 .code({ file: 'arch/arm64/include/asm/virt.h', fn: 'static inline bool is_hyp_mode_available(void)', focus: { both: 'return (__boot_cpu_mode[0] == BOOT_CPU_MODE_EL2 &&' } })
 .p('次要 CPU 全部上線後，<code>smp_cpus_done()</code> 印出結論。不一致時不當機，只是警告並把核心標成不合規格（taint）：')
 .code({ file: 'arch/arm64/kernel/smp.c', fn: 'static void __init hyp_mode_check(void)', focus: { ok: 'pr_info("CPU: All CPU(s) started at EL2\\n");', bad: '"CPU: CPUs started in inconsistent modes");' } })
