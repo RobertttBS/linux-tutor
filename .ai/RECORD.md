@@ -35,7 +35,7 @@ Current blocking issue: 無
 - [x] 搬架構、改掉 Zephyr 字樣、圖轉文字、動畫控制、進度標記的程式
 - [x] 測試、審題關卡、文件
 - [x] Ch2 第 1 回範本（題庫、審題、注入、CLI 走完一堂課）
-- [ ] 26 章題庫。完成的章：2、3、8、22
+- [ ] 26 章題庫。完成的章：2、3、5、8、22
 - [ ] 全部頁面 1440、390 檢查；模擬學生試用；pm-review；PARITY 逐項驗收；完工前再看 Zephyr 有沒有新改動
 
 決定（都可以改）：
@@ -59,6 +59,7 @@ Current blocking issue: 無
 - 11-5 第 6 節（錯，輕微）：「解釋了上一節的數字」應為第 2 節；節錄寫 `capacity = 26`、實測 28，差距來自進位到 kmalloc 大小（`mm/slub.c` 8039–8046），正文沒說。
 - **18-5 第 2 節表格（太絕對）**：「ethtool_ops 只持 instance lock」是預設；`op_needs_rtnl` 要求的操作和會改 features 的 ioctl 仍先拿 rtnl（`net/ethtool/ioctl.c` 3604–3641、`netdevices.rst` 375–382）。建議改「預設只持 instance lock」。
 - 5-2 第 2 節（少條件）：RCU 追蹤 user/kernel 只在 `CONFIG_CONTEXT_TRACKING_USER` 開啟時才有，B1–B3 沒開，正文沒說。
+- **26-4 第 4 節與【結果】（錯）**：「ftrace 的函式追蹤給不了參數」。v7.4 有 `func-args`、`funcgraph-args`，需要 `CONFIG_FUNCTION_TRACE_ARGS`（`kernel/trace/Kconfig:298`）；B2 沒有，B3 有。建議改「B2 的函式追蹤給不了參數」。
 
 ## Architecture and decisions
 
