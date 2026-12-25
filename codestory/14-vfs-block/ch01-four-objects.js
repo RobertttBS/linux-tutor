@@ -3,6 +3,9 @@ const path = require('path');
 const S = require('../../tools/code-story/scripts/story-lib.js');
 const P = S.project({ root: '/Volumes/LinuxSrc/linux', config: path.resolve(__dirname, '../../builds/b1/.config') });
 const FS = 'include/linux/fs.h';
+const B = (x, y, w, h, label, o = {}) => ({ shape: 'box', x, y, w, h, label, ...o });
+const T = (x, y, label, o = {}) => ({ shape: 'text', x, y, label, size: 14, ...o });
+const bar = (x1, x2, y, label, tone) => ({ shape: 'bar', x: x1, y, w: x2 - x1, h: 28, label, tone });
 
 P.chapter({ series: __dirname + '/series.json', n: 1 })
 
@@ -32,16 +35,27 @@ P.chapter({ series: __dirname + '/series.json', n: 1 })
 .code({ file: FS, fn: 'struct file {', title: 'struct file（節錄：前半）', from: 'struct file {', to: 'loff_t				f_pos;',
   focus: { op: 'const struct file_operations	*f_op;', map: 'struct address_space		*f_mapping;', path: 'const struct path	f_path;', pos: 'loff_t				f_pos;' } })
 .p('<code>path</code> 是 (掛載點, dentry) 這一對。同一個 dentry 可以因為 bind mount 出現在兩個地方，所以光有 dentry 不知道自己在哪。')
-.fig({ type: 'flow', id: 'chain', title: '一個 fd 背後的指標鏈', nodes: [
-  { id: 'fd', label: 'fd', sub: 'process 的整數', kind: 'note', col: 1, row: 1 },
-  { id: 'file', label: 'struct file', sub: 'f_pos, f_op', kind: 'mem', col: 2, row: 1 },
-  { id: 'dentry', label: 'dentry', sub: '父目錄 + 名字', kind: 'mem', col: 3, row: 1 },
-  { id: 'inode', label: 'inode', sub: '內容與屬性', kind: 'mem', col: 3, row: 2 },
-  { id: 'sb', label: 'super_block', sub: '一個掛載的檔案系統', kind: 'mem', col: 2, row: 2 },
-  { id: 'as', label: 'address_space', sub: 'page cache', kind: 'mem', col: 3, row: 3 } ],
- edges: [ { from: 'fd', to: 'file', kind: 'pass' }, { from: 'file', to: 'dentry', kind: 'pass', label: 'f_path' }, { from: 'dentry', to: 'inode', kind: 'pass', label: 'd_inode' }, { from: 'inode', to: 'sb', kind: 'pass', label: 'i_sb' }, { from: 'inode', to: 'as', kind: 'pass', label: 'i_mapping' } ],
- caption: 'hard link：兩個 dentry 指向同一個 inode。open 兩次：兩個 file 指向同一個 dentry。' })
-.aside('<p>生命週期靠 reference count。<code>dup()</code> 和 <code>fork()</code> 讓多個 fd 指向同一個 <code>struct file</code>，所以它們共用 <code>f_pos</code>。分開 <code>open()</code> 則各有一個。<code>struct file</code> 持有 dentry 的 reference，dentry 持有 inode 的 reference，所以只要檔案開著，名字和內容都不會被回收。<code>unlink()</code> 只是把名字拿掉。</p>', { kind: 'deep' })
+.p('先看四個 fd 各自通到哪裡。粗框的 file 由 fd 3 和 fd 4 共用，所以讀寫位置也共用：')
+.fig({ type: 'tree', id: 'share', title: '讀寫位置跟著「開啟」走，內容只有一份', alt: 'fd 3 和 fd 4 由 dup 共用一個 file，fd 5 再 open 一次有自己的 file，fd 6 從 hard link 打開；三個 file 經過兩個 dentry 指向同一個 inode',
+  width: 390, height: 420, legend: 'link 是 data 的 hard link。省略掛載點。數字是例子。',
+  items: {
+    f3: B(38, 30, 66, 46, 'fd 3', { sub: 'open' }), f4: B(112, 30, 66, 46, 'fd 4', { sub: 'dup' }), f5: B(195, 30, 68, 46, 'fd 5', { sub: '再 open' }), f6: B(330, 30, 84, 46, 'fd 6', { sub: 'open link' }),
+    A: B(62, 118, 112, 48, 'struct file', { sub: '位置 8192', tone: 'accent' }), Bf: B(195, 118, 112, 48, 'struct file', { sub: '位置 0', tone: 'accent' }), C: B(328, 118, 112, 48, 'struct file', { sub: '位置 4096', tone: 'accent' }),
+    d1: B(128, 208, 120, 48, 'dentry', { sub: '名字 data' }), d2: B(328, 208, 116, 48, 'dentry', { sub: '名字 link' }),
+    ino: B(228, 298, 150, 48, 'inode', { sub: '大小、權限、函式表', tone: 'ok' }),
+    sb: B(110, 388, 170, 48, 'super_block', { sub: '這個檔案系統' }), pc: B(300, 388, 150, 48, 'address_space', { sub: 'page cache' }) },
+  edges: { a: { from: 'f3', to: 'A' }, b: { from: 'f4', to: 'A' }, c: { from: 'f5', to: 'Bf' }, d: { from: 'f6', to: 'C' }, e: { from: 'A', to: 'd1' }, f: { from: 'Bf', to: 'd1' }, g: { from: 'C', to: 'd2' }, h: { from: 'd1', to: 'ino' }, i: { from: 'd2', to: 'ino' }, j: { from: 'ino', to: 'sb' }, k: { from: 'ino', to: 'pc' } }, hot: ['A'] })
+.p('再 <code>open</code> 一次，就多一個 file，位置各走各的。hard link 是另一個 dentry，最後仍到同一個 inode。從 file 往下，箭頭依序是這些欄位：<code>f_path</code>、<code>d_inode</code>，再從 inode 分出 <code>i_sb</code> 和 <code>i_mapping</code>。')
+.p('三個物件分開後，活多久也各自不同。看 <code>unlink</code> 之後，哪一條先斷：')
+.fig({ type: 'timeline', id: 'life', title: '刪掉名字，開著的檔案還讀得到', alt: 'unlink 後名字查不到，但 file 還開著，所以 inode 和資料留到 close 才釋放',
+  width: 390, height: 226, legend: '不按比例。假設只有一個名字、只有這一個 fd，也沒有 mmap。',
+  items: { e1: T(130, 14, 'open'), e2: T(220, 14, 'unlink'), e3: T(316, 14, 'close'), v1: { shape: 'vline', x: 130, y: 88, h: 128 }, v2: { shape: 'vline', x: 220, y: 88, h: 128 }, v3: { shape: 'vline', x: 316, y: 88, h: 128 },
+    l1: T(6, 50, '名字', { anchor: 'start' }), l2: T(6, 92, '開啟', { anchor: 'start' }), l3: T(6, 134, '內容', { anchor: 'start' }),
+    a: bar(56, 220, 50, '路徑查得到', 'plain'), a2: bar(224, 384, 50, '查不到了', 'mute'), b: bar(130, 316, 92, 'file 還在，內容就不能丟', 'accent'), c: bar(56, 316, 134, 'inode 和資料都還在', 'ok'), c2: bar(320, 384, 134, '釋放', 'mute'),
+    t: T(6, 180, 'unlink 到 close 之間：路徑打不開，fd 照樣讀寫。', { anchor: 'start', tone: 'ok' }), t2: T(6, 208, '最後一個引用放掉，inode 才釋放。', { anchor: 'start' }) },
+  edges: {}, hot: ['c'] })
+.p('<code>unlink</code> 只斷了名字。inode 要等連結數是 0、最後一個引用也放掉，才連同資料一起釋放。')
+.aside('<p>生命週期靠 reference count。<code>dup()</code> 和 <code>fork()</code> 讓多個 fd 指向同一個 <code>struct file</code>，所以它們共用 <code>f_pos</code>。分開 <code>open()</code> 則各有一個。<code>struct file</code> 持有 dentry 的 reference，dentry 持有 inode 的 reference，所以只要檔案開著，dentry 物件和內容都不會被回收。<code>unlink()</code> 只是把名字拿掉：之後用路徑查不到，已經開著的 fd 照樣能用。</p>', { kind: 'deep' })
 .conclude('名字（dentry）、內容（inode）、開啟狀態（file）是三個物件，各有自己的生命週期。',
   { proof: 'B1 上量到 <code>sizeof(dentry)=192</code>、<code>sizeof(inode)=560</code>、<code>sizeof(file)=176</code>、<code>sizeof(super_block)=1408</code>。' })
 
@@ -94,7 +108,7 @@ P.chapter({ series: __dirname + '/series.json', n: 1 })
   { id: 'a', name: 'i_op', val: 'ext4_file_inode_operations', note: '屬性、權限' },
   { id: 'b', name: 'i_fop', val: 'ext4_file_operations', note: 'open 時抄到 file', cls: 'hot' },
   { id: 'c', name: 'i_mapping->a_ops', val: 'ext4_*_aops', note: 'page cache 怎麼向磁碟要資料', cls: 'hot' } ] })
-.p('第三張表 <code>address_space_operations</code> 是檔案系統和 page cache 的介面：<code>read_folio</code>、<code>readahead</code>、寫回相關的函式。ext4 依掛載模式在幾張 aops 之間選。回 3 會走到這裡。')
+.p('第三張表 <code>address_space_operations</code> 是檔案系統和 page cache 的介面：<code>read_folio</code>、<code>readahead</code>、寫回相關的函式。ext4 依掛載模式在幾張 aops 之間選。第 3 回會走到這裡。')
 .aside('<p><code>ext4_set_aops()</code> 依 journal 模式、DAX、是否走 iomap、delalloc 挑一張表。改檔案系統時，若只改了其中一張表的某個函式，要確認其他幾張是否也需要同樣的修改。</p>', { kind: 'deep', })
 .conclude('讀一個檔案系統時，先找它的 <code>file_system_type</code>，再找建立 inode 時填的 <code>i_op</code>、<code>i_fop</code>、<code>a_ops</code>。',
   { proof: '實驗裡 <code>dd</code> 冷讀時，<code>ext4_readahead</code> 被呼叫 4 次，<code>ext4_read_folio</code> 0 次。', cite: ['fs/ext4/inode.c', 'void ext4_set_aops(struct inode *inode)'] })

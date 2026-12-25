@@ -204,13 +204,438 @@ svg g.go{cursor:pointer}
   .hero h1{font-size:26px} .ix-hero h1{font-size:28px}
   .pn{grid-template-columns:1fr}
 }
-@media (max-width:640px){ .tbl th{min-width:4.5em} figure.fig .body{overflow-x:auto} figure.fig svg{width:auto;min-width:680px} }
+figure.fig .fx-swipe{display:none;font-size:13px;color:var(--mute)}
+@media (max-width:640px){ figure.fig .fx-swipe{display:inline} figure.fig{padding-left:7px;padding-right:7px;margin-left:-12px;margin-right:-12px} .tbl th{min-width:4.5em} figure.fig .body{overflow-x:auto} figure.fig svg{width:auto;min-width:680px} }
 @media print{ .top,nav.toc{display:none} .wrap{display:block} body{background:#fff} }
 @media (prefers-reduced-motion: reduce){
   html{scroll-behavior:auto}
   svg [data-ref]{transition:none}
 }
 /* anim / tree / timeline：播放器樣式只在用到的頁面內嵌，外觀沿用本頁的 token */
+/* anim-figure player styles. Host vars (--panel --ink --mute --line --accent --active --chg) win when defined. */
+:root {
+  --af-bg: #f6f7f9;
+  --af-panel: #ffffff;
+  --af-ink: #1c2330;
+  --af-mute: #545e6e;
+  --af-line: #dfe3ea;
+  --af-accent: #174699;
+  --af-accent-stroke: #2f6fdd;
+  --af-active: #fff3bf;
+  --af-chg: #8f6000;
+  --af-plain-fill: #f8f9fb;
+  --af-plain-stroke: #9aa4b4;
+  --af-accent-fill: #edf3fe;
+  --af-ok-fill: #ebf7ef;
+  --af-ok-stroke: #257a44;
+  --af-ok-ink: #196134;
+  --af-warn-fill: #fff7df;
+  --af-warn-stroke: #a06a00;
+  --af-warn-ink: #7a5200;
+  --af-red-fill: #c23030;
+  --af-red-stroke: #8e1f1f;
+  --af-red-ink: #ffffff;
+  --af-red-text: #a32626;
+  --af-blk-fill: #2b3340;
+  --af-blk-stroke: #1c2330;
+  --af-blk-ink: #ffffff;
+  --af-mute-fill: #f1f3f6;
+  --af-mute-stroke: #7a8494;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --af-bg: #12151b;
+    --af-panel: #1b2029;
+    --af-ink: #e4e8ef;
+    --af-mute: #9aa7ba;
+    --af-line: #2c3441;
+    --af-accent: #a8c9ff;
+    --af-accent-stroke: #6ea3ff;
+    --af-active: #3d3510;
+    --af-chg: #e8b931;
+    --af-plain-fill: #232a35;
+    --af-plain-stroke: #586477;
+    --af-accent-fill: #1b2b4a;
+    --af-ok-fill: #173124;
+    --af-ok-stroke: #4ac97a;
+    --af-ok-ink: #8de0ad;
+    --af-warn-fill: #382c10;
+    --af-warn-stroke: #e0ac22;
+    --af-warn-ink: #f7d26a;
+    --af-red-fill: #b82d2d;
+    --af-red-stroke: #e57070;
+    --af-red-ink: #ffffff;
+    --af-red-text: #ff9d9d;
+    --af-blk-fill: #090c10;
+    --af-blk-stroke: #6e7b91;
+    --af-blk-ink: #f2f5fa;
+    --af-mute-fill: #1e242e;
+    --af-mute-stroke: #6c788b;
+  }
+}
+
+:root[data-theme="dark"] {
+  --af-bg: #12151b;
+  --af-panel: #1b2029;
+  --af-ink: #e4e8ef;
+  --af-mute: #9aa7ba;
+  --af-line: #2c3441;
+  --af-accent: #a8c9ff;
+  --af-accent-stroke: #6ea3ff;
+  --af-active: #3d3510;
+  --af-chg: #e8b931;
+  --af-plain-fill: #232a35;
+  --af-plain-stroke: #586477;
+  --af-accent-fill: #1b2b4a;
+  --af-ok-fill: #173124;
+  --af-ok-stroke: #4ac97a;
+  --af-ok-ink: #8de0ad;
+  --af-warn-fill: #382c10;
+  --af-warn-stroke: #e0ac22;
+  --af-warn-ink: #f7d26a;
+  --af-red-fill: #b82d2d;
+  --af-red-stroke: #e57070;
+  --af-red-ink: #ffffff;
+  --af-red-text: #ff9d9d;
+  --af-blk-fill: #090c10;
+  --af-blk-stroke: #6e7b91;
+  --af-blk-ink: #f2f5fa;
+  --af-mute-fill: #1e242e;
+  --af-mute-stroke: #6c788b;
+}
+
+.af-fig {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 16px;
+  background: var(--panel, var(--af-panel));
+  color: var(--ink, var(--af-ink));
+  border: 1px solid var(--line, var(--af-line));
+  border-radius: 10px;
+  font: 16px/1.6 system-ui, "PingFang TC", "Noto Sans TC", sans-serif;
+  overflow-x: hidden;
+}
+
+.af-fig:focus-visible {
+  outline: 2px solid var(--accent, var(--af-accent-stroke));
+  outline-offset: 2px;
+}
+
+.af-title {
+  margin: 0 0 10px;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.af-stage {
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.af-svg {
+  display: block;
+  margin: 0 auto;
+  width: 100%;
+  height: auto;
+  font-family: system-ui, "PingFang TC", "Noto Sans TC", sans-serif;
+}
+
+.af-legend {
+  margin: 8px 0 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--mute, var(--af-mute));
+}
+
+.af-code-wrap {
+  margin: 10px 0 0;
+  border: 1px solid var(--line, var(--af-line));
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.af-cite {
+  padding: 3px 10px;
+  font: 12px/1.4 ui-monospace, Menlo, Consolas, monospace;
+  color: var(--mute, var(--af-mute));
+  border-bottom: 1px solid var(--line, var(--af-line));
+  background: var(--af-plain-fill);
+}
+
+.af-code {
+  margin: 0;
+  padding: 4px 0;
+  font: 13px/1.65 ui-monospace, Menlo, Consolas, monospace;
+  overflow-x: auto;
+  max-width: 100%;
+}
+
+.af-line {
+  display: block;
+  width: max-content;
+  min-width: 100%;
+  box-sizing: border-box;
+  padding: 0 10px;
+  border-left: 3px solid transparent;
+  white-space: pre;
+}
+
+.af-line.af-on {
+  background: var(--active, var(--af-active));
+  border-left-color: var(--chg, var(--af-chg));
+  font-weight: 600;
+}
+
+.af-cap {
+  display: grid;
+  margin: 10px 0 8px;
+  line-height: 1.65;
+}
+
+.af-cap > span {
+  grid-area: 1 / 1;
+}
+
+.af-cap-sizer {
+  visibility: hidden;
+}
+
+.af-cap-live {
+  visibility: visible;
+}
+
+.af-ctrl {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.af-btn {
+  font: inherit;
+  font-size: 14px;
+  color: var(--ink, var(--af-ink));
+  background: transparent;
+  border: 1px solid var(--line, var(--af-line));
+  border-radius: 6px;
+  padding: 4px 14px;
+  cursor: pointer;
+}
+
+.af-btn:hover:not(:disabled) {
+  border-color: var(--mute, var(--af-mute));
+}
+
+.af-btn:focus-visible {
+  outline: 2px solid var(--accent, var(--af-accent-stroke));
+  outline-offset: 2px;
+}
+
+.af-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.af-count {
+  margin-left: 4px;
+  font-size: 14px;
+  color: var(--mute, var(--af-mute));
+  font-variant-numeric: tabular-nums;
+}
+
+/* SVG shapes and tones */
+.af-arr {
+  fill: var(--mute, var(--af-mute));
+}
+
+.af-arr-hot {
+  fill: var(--chg, var(--af-chg));
+}
+
+.af-edge line {
+  stroke: var(--mute, var(--af-mute));
+  stroke-width: 2;
+}
+
+.af-edge.af-dashed line {
+  stroke-dasharray: 6 4;
+}
+
+.af-edge.af-hot line {
+  stroke: var(--chg, var(--af-chg));
+  stroke-width: 4;
+}
+
+.af-edge-label {
+  font-size: 13px;
+  font-weight: 600;
+  fill: var(--ink, var(--af-ink));
+  paint-order: stroke fill;
+  stroke: var(--panel, var(--af-panel));
+  stroke-width: 5px;
+  stroke-linejoin: round;
+}
+
+.af-edge-label.af-hot {
+  font-weight: 700;
+}
+
+.af-body {
+  stroke-width: 2;
+}
+
+.af-label {
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.af-sub {
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.af-bar-label {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.af-free-text {
+  font-weight: 600;
+  fill: var(--ink, var(--af-ink));
+}
+.af-tone-accent .af-free-text { fill: var(--af-accent); }
+.af-tone-ok .af-free-text { fill: var(--af-ok-ink); }
+.af-tone-warn .af-free-text { fill: var(--af-warn-ink); }
+.af-tone-red .af-free-text { fill: var(--af-red-text); }
+.af-tone-mute .af-free-text { fill: var(--af-mute-ink, var(--mute)); }
+
+.af-hot-ring {
+  fill: none;
+  stroke: var(--chg, var(--af-chg));
+  stroke-width: 2;
+  stroke-dasharray: 4 3;
+}
+
+.af-text-hot {
+  fill: var(--active, var(--af-active));
+  stroke: var(--chg, var(--af-chg));
+  stroke-width: 2;
+}
+
+.af-item.af-hot .af-body {
+  stroke: var(--chg, var(--af-chg));
+  stroke-width: 3.5;
+}
+
+.af-shape-vline .af-body {
+  stroke: var(--mute, var(--af-mute));
+  stroke-width: 2;
+  stroke-dasharray: 5 4;
+}
+
+.af-shape-vline.af-hot .af-body {
+  stroke: var(--chg, var(--af-chg));
+  stroke-width: 4;
+  stroke-dasharray: none;
+}
+
+/* Tones */
+.af-tone-plain .af-body {
+  fill: var(--af-plain-fill);
+  stroke: var(--af-plain-stroke);
+}
+.af-tone-plain .af-label,
+.af-tone-plain .af-sub,
+.af-tone-plain .af-bar-label {
+  fill: var(--ink, var(--af-ink));
+}
+
+.af-tone-accent .af-body {
+  fill: var(--af-accent-fill);
+  stroke: var(--af-accent-stroke);
+}
+.af-tone-accent .af-label,
+.af-tone-accent .af-sub,
+.af-tone-accent .af-bar-label {
+  fill: var(--af-accent);
+}
+
+.af-tone-ok .af-body {
+  fill: var(--af-ok-fill);
+  stroke: var(--af-ok-stroke);
+}
+.af-tone-ok .af-label,
+.af-tone-ok .af-sub,
+.af-tone-ok .af-bar-label {
+  fill: var(--af-ok-ink);
+}
+
+.af-tone-warn .af-body {
+  fill: var(--af-warn-fill);
+  stroke: var(--af-warn-stroke);
+}
+.af-tone-warn .af-label,
+.af-tone-warn .af-sub,
+.af-tone-warn .af-bar-label {
+  fill: var(--af-warn-ink);
+}
+
+.af-tone-red .af-body {
+  fill: var(--af-red-fill);
+  stroke: var(--af-red-stroke);
+}
+.af-tone-red .af-label,
+.af-tone-red .af-sub,
+.af-tone-red .af-bar-label {
+  fill: var(--af-red-ink);
+}
+
+.af-tone-black .af-body {
+  fill: var(--af-blk-fill);
+  stroke: var(--af-blk-stroke);
+}
+.af-tone-black .af-label,
+.af-tone-black .af-sub,
+.af-tone-black .af-bar-label {
+  fill: var(--af-blk-ink);
+}
+
+.af-tone-mute .af-body {
+  fill: var(--af-mute-fill);
+  stroke: var(--af-mute-stroke);
+  stroke-dasharray: 5 4;
+}
+.af-tone-mute .af-label,
+.af-tone-mute .af-sub,
+.af-tone-mute .af-bar-label {
+  fill: var(--mute, var(--af-mute));
+}
+
+/* 手機：長程式碼行自動換行，重點不會被切掉 */
+@media (max-width: 520px) {
+  .af-code {
+    font-size: 12px;
+  }
+  .af-line {
+    width: auto;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    padding-left: 26px;
+    text-indent: -16px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .af-fig, .af-fig * {
+    transition: none !important;
+    animation: none !important;
+  }
+}
 
 figure.fig .af-fig{max-width:none;overflow:visible;padding:0;border:0;background:none;--mute:var(--ink2);--chg:var(--need-ink)}
 figure.fig .af-svg{width:100%;overflow:visible}
@@ -223,9 +648,731 @@ figure.fig .af-next{border-color:var(--accent);color:var(--accent)}
 <body>
 <div class="top"><a id="home" href="index.html">⌂</a><span id="crumb"></span><span class="sp"></span><button id="theme" type="button" title="切換深淺色">◐</button></div>
 <div class="wrap" id="wrap"></div>
-<script></script>
+<script>/* 從 ~/.claude/skills/anim-figure 複製後修改；本專案以這份為準。
+   差異：mount(host, spec, {ref, onDraw}) 讓圖上的元素能跟正文互相點亮；沒有 steps 的 spec 畫成靜態圖，不顯示按鈕；
+   最後一步的播放鈕寫「重播」。
+   anim-figure player: classic script defining global AnimFigure = { mount }.
+   Also loadable in Node via require() for { stateAt, frameAt }. */
+(function (root) {
+  'use strict';
+
+  var SVG_NS = 'http://www.w3.org/2000/svg';
+  var TRANSITION_MS = 700;
+  // The line stops at the arrowhead's base, so a thick line never covers the tip.
+  var HEAD = 11, HEAD_HOT = 17, TIP_GAP = 2;
+  var figSeq = 0;
+
+  var SHAPE_DEFAULTS = {
+    circle: { r: 26, tone: 'plain' },
+    box: { w: 120, h: 44, tone: 'plain' },
+    tri: { w: 64, h: 54, tone: 'plain' },
+    bar: { w: 1, h: 24, tone: 'plain' },
+    vline: { h: 40, tone: 'plain' },
+    text: { size: 16, anchor: 'middle', tone: 'plain' },
+  };
+
+  function isWide(cp) {
+    return (
+      (cp >= 0x1100 && cp <= 0x115f) ||
+      (cp >= 0x2e80 && cp <= 0x303e) ||
+      (cp >= 0x3040 && cp <= 0xa4cf) ||
+      (cp >= 0xac00 && cp <= 0xd7a3) ||
+      (cp >= 0xf900 && cp <= 0xfaff) ||
+      (cp >= 0xfe10 && cp <= 0xfe6f) ||
+      (cp >= 0xff00 && cp <= 0xff60) ||
+      (cp >= 0xffe0 && cp <= 0xffe6) ||
+      (cp >= 0x20000 && cp <= 0x2fffd) ||
+      (cp >= 0x30000 && cp <= 0x3fffd)
+    );
+  }
+
+  function estTextWidth(text, size) {
+    var w = 0;
+    var s = String(text || '');
+    for (var i = 0; i < s.length; ) {
+      var cp = s.codePointAt(i);
+      w += isWide(cp) ? size : size * 0.58;
+      i += cp > 0xffff ? 2 : 1;
+    }
+    return w;
+  }
+
+  function clamp(v, lo, hi) {
+    return v < lo ? lo : v > hi ? hi : v;
+  }
+
+  function mix(a, b, k) {
+    return a + (b - a) * k;
+  }
+
+  function holdMs(say) {
+    return Math.max(1800, 90 * String(say || '').length);
+  }
+
+  function itemBox(it) {
+    var x = it.x, y = it.y;
+    if (it.shape === 'circle') {
+      var r = it.r;
+      return { x1: x - r, y1: y - r, x2: x + r, y2: y + r, cx: x, cy: y };
+    }
+    if (it.shape === 'box' || it.shape === 'tri') {
+      var hw = it.w / 2, hh = it.h / 2;
+      return { x1: x - hw, y1: y - hh, x2: x + hw, y2: y + hh, cx: x, cy: y };
+    }
+    if (it.shape === 'bar') {
+      var bh = it.h / 2;
+      return { x1: x, y1: y - bh, x2: x + it.w, y2: y + bh, cx: x + it.w / 2, cy: y };
+    }
+    if (it.shape === 'vline') {
+      var vh = it.h / 2;
+      return { x1: x, y1: y - vh, x2: x, y2: y + vh, cx: x, cy: y };
+    }
+    // text
+    var sz = it.size || 16;
+    var tw = estTextWidth(it.label, sz);
+    var anchor = it.anchor || 'middle';
+    var x1 = anchor === 'start' ? x : anchor === 'end' ? x - tw : x - tw / 2;
+    return {
+      x1: x1,
+      y1: y - sz * 0.5,
+      x2: x1 + tw,
+      y2: y + sz * 0.5,
+      cx: x1 + tw / 2,
+      cy: y,
+    };
+  }
+
+  // Ray from (cx, cy) along unit vector (dx, dy) against triangle edges.
+  function triBorder(it, dx, dy) {
+    var cx = it.x, cy = it.y, hw = it.w / 2, hh = it.h / 2;
+    var pts = [
+      [cx, cy - hh],
+      [cx + hw, cy + hh],
+      [cx - hw, cy + hh],
+    ];
+    var best = Infinity;
+    for (var i = 0; i < 3; i++) {
+      var p1 = pts[i], p2 = pts[(i + 1) % 3];
+      var sx = p2[0] - p1[0], sy = p2[1] - p1[1];
+      var denom = dx * sy - dy * sx;
+      if (Math.abs(denom) < 1e-9) continue;
+      var qx = p1[0] - cx, qy = p1[1] - cy;
+      var t = (qx * sy - qy * sx) / denom;
+      var u = (qx * dy - qy * dx) / denom;
+      if (t > 0 && u >= -1e-6 && u <= 1 + 1e-6 && t < best) best = t;
+    }
+    return isFinite(best) ? [cx + dx * best, cy + dy * best] : [cx, cy];
+  }
+
+  function boxBorder(b, dx, dy, pad) {
+    var hw = Math.max(0, (b.x2 - b.x1) / 2) + (pad || 0);
+    var hh = Math.max(0, (b.y2 - b.y1) / 2) + (pad || 0);
+    var tx = Math.abs(dx) > 1e-9 ? hw / Math.abs(dx) : Infinity;
+    var ty = Math.abs(dy) > 1e-9 ? hh / Math.abs(dy) : Infinity;
+    var t = Math.min(tx, ty);
+    if (!isFinite(t)) return [b.cx, b.cy];
+    return [b.cx + dx * t, b.cy + dy * t];
+  }
+
+  function borderPoint(it, dx, dy) {
+    if (it.shape === 'circle') {
+      return [it.x + dx * it.r, it.y + dy * it.r];
+    }
+    if (it.shape === 'tri') {
+      return triBorder(it, dx, dy);
+    }
+    var pad = it.shape === 'text' ? 2 : 0;
+    return boxBorder(itemBox(it), dx, dy, pad);
+  }
+
+  function stateAt(spec, stepIndex) {
+    var steps = spec.steps || [];
+    var idx = clamp(Math.floor(stepIndex), 0, Math.max(0, steps.length - 1));
+    var items = {};
+    var id;
+    for (id in spec.items) {
+      if (!Object.prototype.hasOwnProperty.call(spec.items, id)) continue;
+      var raw = spec.items[id];
+      var def = SHAPE_DEFAULTS[raw.shape] || {};
+      var it = {};
+      var k;
+      for (k in def) it[k] = def[k];
+      for (k in raw) {
+        if (Object.prototype.hasOwnProperty.call(raw, k)) it[k] = raw[k];
+      }
+      items[id] = it;
+    }
+
+    var hidden = Object.create(null);
+    if (Array.isArray(spec.hidden)) {
+      for (var h = 0; h < spec.hidden.length; h++) hidden[spec.hidden[h]] = true;
+    }
+
+    for (var s = 0; s <= idx; s++) {
+      var st = steps[s] || {};
+      if (st.set) {
+        for (id in st.set) {
+          if (!Object.prototype.hasOwnProperty.call(st.set, id) || !items[id]) continue;
+          var patch = st.set[id];
+          for (var p in patch) {
+            if (Object.prototype.hasOwnProperty.call(patch, p)) items[id][p] = patch[p];
+          }
+        }
+      }
+      if (Array.isArray(st.show)) {
+        for (var si = 0; si < st.show.length; si++) delete hidden[st.show[si]];
+      }
+      if (Array.isArray(st.hide)) {
+        for (var hi = 0; hi < st.hide.length; hi++) hidden[st.hide[hi]] = true;
+      }
+    }
+
+    for (id in items) items[id].visible = !hidden[id];
+
+    var edges = {};
+    if (spec.edges) {
+      for (id in spec.edges) {
+        if (!Object.prototype.hasOwnProperty.call(spec.edges, id)) continue;
+        var e = spec.edges[id];
+        var fromIt = items[e.from];
+        var toIt = items[e.to];
+        edges[id] = {
+          from: e.from,
+          to: e.to,
+          label: e.label,
+          dashed: !!e.dashed,
+          visible: !hidden[id] && !!(fromIt && fromIt.visible) && !!(toIt && toIt.visible),
+        };
+      }
+    }
+
+    var curStep = steps[idx] || {};
+    var hot = Array.isArray(curStep.hot) ? curStep.hot.slice() : [];
+    return {
+      step: idx,
+      say: curStep.say || '',
+      line: typeof curStep.line === 'number' ? curStep.line : null,
+      hot: hot,
+      items: items,
+      edges: edges,
+    };
+  }
+
+  var NUM_FIELDS = { x: 1, y: 1, w: 1, h: 1, r: 1, size: 1 };
+
+  function frameAt(spec, t) {
+    var steps = spec.steps || [];
+    var last = Math.max(0, steps.length - 1);
+    var ct = clamp(t, 0, last);
+    var i = Math.floor(ct);
+    var j = Math.min(i + 1, last);
+    var q = ct - i;
+    var k = q * q * (3 - 2 * q); // smoothstep
+
+    var a = stateAt(spec, i);
+    var b = stateAt(spec, j);
+    var cur = k < 0.5 ? a : b;
+    var hotSet = Object.create(null);
+    for (var hi = 0; hi < cur.hot.length; hi++) hotSet[cur.hot[hi]] = true;
+
+    var items = {};
+    var id;
+    for (id in a.items) {
+      var ai = a.items[id], bi = b.items[id], ci = k < 0.5 ? ai : bi;
+      var out = {};
+      var key;
+      for (key in ci) {
+        if (key === 'visible') continue;
+        if (NUM_FIELDS[key] && typeof ai[key] === 'number' && typeof bi[key] === 'number') {
+          out[key] = mix(ai[key], bi[key], k);
+        } else {
+          out[key] = ci[key];
+        }
+      }
+      out.opacity = mix(ai.visible ? 1 : 0, bi.visible ? 1 : 0, k);
+      out.visible = out.opacity > 0;
+      out.hot = !!hotSet[id];
+      items[id] = out;
+    }
+
+    var edges = {};
+    for (id in a.edges) {
+      var ae = a.edges[id], be = b.edges[id];
+      var op = mix(ae.visible ? 1 : 0, be.visible ? 1 : 0, k);
+      edges[id] = {
+        from: ae.from,
+        to: ae.to,
+        label: ae.label,
+        dashed: ae.dashed,
+        opacity: op,
+        visible: op > 0,
+        hot: !!hotSet[id],
+      };
+    }
+
+    return {
+      t: ct,
+      k: k,
+      step: cur.step,
+      say: cur.say,
+      line: cur.line,
+      hot: cur.hot,
+      items: items,
+      edges: edges,
+    };
+  }
+
+  function svgEl(tag, attrs, text) {
+    var node = document.createElementNS(SVG_NS, tag);
+    if (attrs) {
+      for (var k in attrs) {
+        if (attrs[k] !== undefined && attrs[k] !== null) {
+          node.setAttribute(k, String(attrs[k]));
+        }
+      }
+    }
+    if (text !== undefined && text !== null) node.textContent = String(text);
+    return node;
+  }
+
+  function htmlEl(tag, cls, text) {
+    var node = document.createElement(tag);
+    if (cls) node.className = cls;
+    if (text !== undefined && text !== null) node.textContent = String(text);
+    return node;
+  }
+
+  // 箭頭兩端與標籤中心。標籤離線的距離看方向：水平線留半個字高，垂直線留半個字寬。
+  function edgeGeom(edge, items) {
+    if (!edge.visible) return null;
+    var fIt = items[edge.from], tIt = items[edge.to];
+    if (!fIt || !tIt) return null;
+    var fb = itemBox(fIt), tb = itemBox(tIt);
+    var vx = tb.cx - fb.cx, vy = tb.cy - fb.cy;
+    var dist = Math.hypot(vx, vy);
+    if (dist < 1e-3) return null;
+    var dx = vx / dist, dy = vy / dist;
+    var p1 = borderPoint(fIt, dx, dy);
+    var p2 = borderPoint(tIt, -dx, -dy);
+    var back = (edge.hot ? HEAD_HOT : HEAD) + TIP_GAP;
+    var ex = p2[0] - dx * back;
+    var ey = p2[1] - dy * back;
+    if ((ex - p1[0]) * dx + (ey - p1[1]) * dy < 2) {
+      ex = p2[0];
+      ey = p2[1];
+    }
+    var nx = -dy, ny = dx;
+    if (ny > 0.1 || (Math.abs(ny) <= 0.1 && nx < 0)) {
+      nx = -nx;
+      ny = -ny;
+    }
+    var off = Math.abs(ny) * 12 + Math.abs(nx) * (estTextWidth(edge.label, 13) / 2 + 6);
+    return { p1: p1, ex: ex, ey: ey, lx: (p1[0] + ex) / 2 + nx * off, ly: (p1[1] + ey) / 2 + ny * off };
+  }
+
+  function renderEdge(edge, items, uid) {
+    var m = edgeGeom(edge, items);
+    if (!m) return null;
+    var p1 = m.p1, ex = m.ex, ey = m.ey;
+    var g = svgEl('g', {
+      class: 'af-edge' + (edge.hot ? ' af-hot' : '') + (edge.dashed ? ' af-dashed' : ''),
+      opacity: edge.opacity < 1 ? edge.opacity.toFixed(3) : undefined,
+    });
+    var markerId = uid + (edge.hot ? '-arr-hot' : '-arr');
+    g.appendChild(svgEl('line', {
+      x1: p1[0].toFixed(2),
+      y1: p1[1].toFixed(2),
+      x2: ex.toFixed(2),
+      y2: ey.toFixed(2),
+      'marker-end': 'url(#' + markerId + ')',
+    }));
+    if (edge.label) {
+      g.appendChild(svgEl('text', {
+        class: 'af-edge-label' + (edge.hot ? ' af-hot' : ''),
+        x: m.lx.toFixed(2),
+        y: m.ly.toFixed(2),
+        'text-anchor': 'middle',
+        'dominant-baseline': 'central',
+      }, edge.label));
+    }
+    return g;
+  }
+
+  function triPoints(x, y, hw, hh) {
+    return (
+      x.toFixed(2) + ',' + (y - hh).toFixed(2) + ' ' +
+      (x + hw).toFixed(2) + ',' + (y + hh).toFixed(2) + ' ' +
+      (x - hw).toFixed(2) + ',' + (y + hh).toFixed(2)
+    );
+  }
+
+  function renderItem(it) {
+    if (!it.visible) return null;
+    var tone = it.tone || 'plain';
+    var cls = 'af-item af-shape-' + it.shape + ' af-tone-' + tone + (it.hot ? ' af-hot' : '');
+    var g = svgEl('g', {
+      class: cls,
+      opacity: it.opacity < 1 ? it.opacity.toFixed(3) : undefined,
+    });
+    var x = it.x, y = it.y;
+
+    if (it.shape === 'circle') {
+      var r = it.r;
+      if (it.hot) {
+        g.appendChild(svgEl('circle', { class: 'af-hot-ring', cx: x, cy: y, r: r + 5 }));
+      }
+      g.appendChild(svgEl('circle', { class: 'af-body', cx: x, cy: y, r: r }));
+      if (it.label) {
+        g.appendChild(svgEl('text', {
+          class: 'af-label', x: x, y: it.sub ? y - 7 : y,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.label));
+      }
+      if (it.sub) {
+        g.appendChild(svgEl('text', {
+          class: 'af-sub', x: x, y: y + 10,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.sub));
+      }
+    } else if (it.shape === 'box') {
+      var hw = it.w / 2, hh = it.h / 2;
+      if (it.hot) {
+        g.appendChild(svgEl('rect', {
+          class: 'af-hot-ring', x: x - hw - 4.5, y: y - hh - 4.5,
+          width: it.w + 9, height: it.h + 9, rx: 10,
+        }));
+      }
+      g.appendChild(svgEl('rect', {
+        class: 'af-body', x: x - hw, y: y - hh, width: it.w, height: it.h, rx: 7,
+      }));
+      if (it.label) {
+        g.appendChild(svgEl('text', {
+          class: 'af-label', x: x, y: it.sub ? y - 9 : y,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.label));
+      }
+      if (it.sub) {
+        g.appendChild(svgEl('text', {
+          class: 'af-sub', x: x, y: y + 11,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.sub));
+      }
+    } else if (it.shape === 'tri') {
+      var thw = it.w / 2, thh = it.h / 2;
+      if (it.hot) {
+        g.appendChild(svgEl('polygon', {
+          class: 'af-hot-ring',
+          points: triPoints(x, y, thw + 6, thh + 6),
+        }));
+      }
+      g.appendChild(svgEl('polygon', {
+        class: 'af-body', points: triPoints(x, y, thw, thh),
+      }));
+      if (it.label) {
+        g.appendChild(svgEl('text', {
+          class: 'af-label', x: x, y: y + it.h * 0.16,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.label));
+      }
+    } else if (it.shape === 'bar') {
+      var bh = it.h / 2;
+      if (it.hot) {
+        g.appendChild(svgEl('rect', {
+          class: 'af-hot-ring', x: x - 3.5, y: y - bh - 3.5,
+          width: it.w + 7, height: it.h + 7, rx: 7,
+        }));
+      }
+      g.appendChild(svgEl('rect', {
+        class: 'af-body', x: x, y: y - bh, width: it.w, height: it.h, rx: 4,
+      }));
+      if (it.label) {
+        g.appendChild(svgEl('text', {
+          class: 'af-bar-label', x: x + it.w / 2, y: y,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.label));
+      }
+    } else if (it.shape === 'vline') {
+      var vh = it.h / 2;
+      g.appendChild(svgEl('line', {
+        class: 'af-body', x1: x, y1: y - vh, x2: x, y2: y + vh,
+      }));
+      if (it.label) {
+        g.appendChild(svgEl('text', {
+          class: 'af-sub', x: x, y: y - vh - 10,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.label));
+      }
+    } else if (it.shape === 'text') {
+      var sz = it.size || 16;
+      if (it.hot) {
+        var b = itemBox(it);
+        g.appendChild(svgEl('rect', {
+          class: 'af-text-hot',
+          x: b.x1 - 6, y: b.y1 - 4,
+          width: (b.x2 - b.x1) + 12, height: (b.y2 - b.y1) + 8, rx: 5,
+        }));
+      }
+      g.appendChild(svgEl('text', {
+        class: 'af-free-text',
+        x: x, y: y,
+        'font-size': sz,
+        'text-anchor': it.anchor || 'middle',
+        'dominant-baseline': 'central',
+      }, it.label || ''));
+    }
+    return g;
+  }
+
+  function mount(host, spec, opt) {
+    opt = opt || {};
+    var isStatic = !spec.steps;
+    if (isStatic) spec = Object.assign({}, spec, { steps: [{ say: '', hot: spec.hot || [] }] });
+    var uid = 'af-' + (++figSeq);
+    var steps = spec.steps || [];
+    var last = Math.max(0, steps.length - 1);
+    var still = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    host.classList.add('af-fig');
+    if (!isStatic) host.setAttribute('tabindex', '0');
+    host.setAttribute('role', 'region');
+    host.setAttribute('aria-label', spec.title || spec.alt || '');
+    host.replaceChildren();
+
+    if (spec.title) {
+      host.appendChild(htmlEl('h2', 'af-title', spec.title));
+    }
+
+    var stage = htmlEl('div', 'af-stage');
+    var svg = svgEl('svg', {
+      class: 'af-svg',
+      viewBox: '-6 -6 ' + (spec.width + 12) + ' ' + (spec.height + 12),   // 留 6 給靠邊物件的強調外框
+      role: 'img',
+      'aria-label': spec.alt || '',
+    });
+    svg.style.minWidth = (spec.width * 0.8) + 'px';
+    svg.style.maxWidth = (spec.width * 1.4) + 'px';
+
+    var defs = svgEl('defs');
+    function makeMarker(id, cls, size) {
+      var m = svgEl('marker', {
+        id: id,
+        viewBox: '0 0 10 10',
+        refX: '0',
+        refY: '5',
+        markerWidth: size,
+        markerHeight: size,
+        markerUnits: 'userSpaceOnUse',
+        orient: 'auto',
+      });
+      m.appendChild(svgEl('path', { d: 'M0 1 L10 5 L0 9 Z', class: cls }));
+      return m;
+    }
+    defs.appendChild(makeMarker(uid + '-arr', 'af-arr', HEAD));
+    defs.appendChild(makeMarker(uid + '-arr-hot', 'af-arr-hot', HEAD_HOT));
+    svg.appendChild(defs);
+
+    var scene = svgEl('g', { class: 'af-scene' });
+    svg.appendChild(scene);
+    stage.appendChild(svg);
+    host.appendChild(stage);
+
+    if (spec.legend) {
+      host.appendChild(htmlEl('p', 'af-legend', spec.legend));
+    }
+
+    var lineEls = [];
+    if (spec.code && Array.isArray(spec.code.lines) && spec.code.lines.length) {
+      var codeWrap = htmlEl('div', 'af-code-wrap');
+      if (spec.code.cite) {
+        codeWrap.appendChild(htmlEl('div', 'af-cite', spec.code.cite));
+      }
+      var pre = htmlEl('pre', 'af-code');
+      for (var li = 0; li < spec.code.lines.length; li++) {
+        var ln = htmlEl('span', 'af-line', (spec.code.lines[li] || ' ').replace(/([^\t]*)\t/g, function (m, a) { return a + '        '.slice(a.length % 8); }));
+        lineEls.push(ln);
+        pre.appendChild(ln);
+      }
+      codeWrap.appendChild(pre);
+      host.appendChild(codeWrap);
+    }
+
+    // Reserve height for longest caption using stacked CSS grid cells.
+    var cap = htmlEl('div', 'af-cap');
+    for (var ci = 0; ci < steps.length; ci++) {
+      var sizer = htmlEl('span', 'af-cap-sizer', steps[ci].say || '');
+      sizer.setAttribute('aria-hidden', 'true');
+      cap.appendChild(sizer);
+    }
+    var capLive = htmlEl('span', 'af-cap-live', '');
+    capLive.setAttribute('aria-live', 'polite');
+    cap.appendChild(capLive);
+    if (!isStatic) host.appendChild(cap);
+
+    var ctrl = htmlEl('div', 'af-ctrl');
+    var prevBtn = htmlEl('button', 'af-btn af-prev', '上一步');
+    prevBtn.type = 'button';
+    var nextBtn = htmlEl('button', 'af-btn af-next', '下一步');
+    nextBtn.type = 'button';
+    var playBtn = htmlEl('button', 'af-btn af-play', '播放');
+    playBtn.type = 'button';
+    var countEl = htmlEl('span', 'af-count', '1 / ' + steps.length);
+    ctrl.appendChild(prevBtn);
+    ctrl.appendChild(nextBtn);
+    ctrl.appendChild(playBtn);
+    ctrl.appendChild(countEl);
+    if (!isStatic) host.appendChild(ctrl);
+
+    var at = 0;
+    var curT = 0;
+    var run = 0;
+    var rafId = 0;
+    var timer = 0;
+    var playing = false;
+
+    function draw(t) {
+      var fr = frameAt(spec, t);
+      curT = fr.t;
+      var nodes = [];
+      var id, node;
+      function addItem(k) {
+        var n = renderItem(fr.items[k]);
+        if (n) { if (opt.ref) n.setAttribute('data-ref', opt.ref + k); nodes.push(n); }
+      }
+      // 沒有 label 的 box 是外框：最先畫，箭頭才不會被它蓋住。其餘物件畫在箭頭上面，蓋住接點。
+      function isFrame(it) { return it.shape === 'box' && !it.label; }
+      for (id in fr.items) if (isFrame(fr.items[id])) addItem(id);
+      for (id in fr.edges) {
+        node = renderEdge(fr.edges[id], fr.items, uid);
+        if (node) { if (opt.ref) node.setAttribute('data-ref', opt.ref + id); nodes.push(node); }
+      }
+      for (id in fr.items) if (!isFrame(fr.items[id])) addItem(id);
+      scene.replaceChildren.apply(scene, nodes);
+
+      for (var m = 0; m < lineEls.length; m++) {
+        lineEls[m].classList.toggle('af-on', fr.line === m);
+      }
+      if (capLive.textContent !== fr.say) capLive.textContent = fr.say;
+      countEl.textContent = (fr.step + 1) + ' / ' + steps.length;
+      prevBtn.disabled = fr.step <= 0;
+      nextBtn.disabled = fr.step >= last;
+      if (!playing) playBtn.textContent = fr.step >= last ? '重播' : '播放';
+      if (opt.onDraw) opt.onDraw();
+    }
+
+    function cancelAnim() {
+      run++;
+      if (rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+    }
+
+    function stop() {
+      playing = false;
+      if (timer) {
+        clearTimeout(timer);
+        timer = 0;
+      }
+      playBtn.textContent = at >= last ? '重播' : '播放';
+    }
+
+    function go(to, onDone) {
+      var target = clamp(to, 0, last);
+      var from = curT;
+      cancelAnim();
+      var myRun = run;
+      at = target;
+      if (still || target < from || target === from) {
+        draw(target);
+        if (onDone) onDone();
+        return;
+      }
+      var t0 = performance.now();
+      function tick(now) {
+        if (myRun !== run) return;
+        var p = clamp((now - t0) / TRANSITION_MS, 0, 1);
+        draw(p < 1 ? mix(from, target, p) : target);
+        if (p < 1) {
+          rafId = requestAnimationFrame(tick);
+        } else {
+          rafId = 0;
+          if (onDone) onDone();
+        }
+      }
+      rafId = requestAnimationFrame(tick);
+    }
+
+    function scheduleNext() {
+      if (!playing) return;
+      if (at >= last) {
+        stop();
+        return;
+      }
+      timer = setTimeout(function () {
+        timer = 0;
+        if (!playing) return;
+        go(at + 1, scheduleNext);
+      }, holdMs(steps[at].say));
+    }
+
+    prevBtn.addEventListener('click', function () {
+      stop();
+      go(Math.max(0, at - 1));
+    });
+    nextBtn.addEventListener('click', function () {
+      stop();
+      go(Math.min(last, at + 1));
+    });
+    playBtn.addEventListener('click', function () {
+      if (playing) {
+        stop();
+        return;
+      }
+      playing = true;
+      playBtn.textContent = '暫停';
+      if (at >= last) {
+        go(0, scheduleNext);
+      } else {
+        go(at + 1, scheduleNext);
+      }
+    });
+    host.addEventListener('keydown', function (e) {
+      if (e.altKey || e.ctrlKey || e.metaKey) return;
+      if (!host.contains(document.activeElement)) return;
+      if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        stop();
+        go(Math.max(0, at - 1));
+      } else if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        stop();
+        go(Math.min(last, at + 1));
+      }
+    });
+
+    draw(0);
+
+    return {
+      seek: function (t) {
+        stop();
+        cancelAnim();
+        var ct = clamp(Number(t) || 0, 0, last);
+        at = Math.round(ct);
+        draw(ct);
+      },
+      steps: steps.length,
+    };
+  }
+
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = { stateAt: stateAt, frameAt: frameAt, estTextWidth: estTextWidth, itemBox: itemBox, edgeGeom: edgeGeom, mount: mount };
+  } else {
+    root.AnimFigure = { mount: mount };
+  }
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+</script>
 <script>
-const D = {"v":1,"kind":"chapter","nav":{"prev":{"title":"Ch13 page cache、回收與 OOM","href":"../13-reclaim/index.html"},"next":{"title":"Ch15 device model 與 driver","href":"../15-device-model/index.html"},"viz":[{"title":"VFS 與 block 層：先認識角色","href":"../../codeviz/14-vfs-block/intro.html"},{"title":"一次冷讀：從 open 到磁碟再回來","href":"../../codeviz/14-vfs-block/overview.html"},{"title":"開 /mnt/a/b/c/data：RCU-walk 走到沒快取時換軌","href":"../../codeviz/14-vfs-block/walk.html"}]},"lab":null,"series":{"title":"Ch14 VFS 與 block 層","subtitle":"同一個 read/write 介面怎麼接上各種檔案系統與裝置，又不在多核上塞住","count":5},"n":2,"title":"把路徑字串變成 dentry","predict":{"q":"幾十個 CPU 同時打開 /usr/lib 底下不同的檔案。路徑的前兩層大家都要走，哪裡會變成瓶頸？","a":"每走一層就對那個目錄項目加減 reference count 或拿鎖，會讓同一條 cache line 在 CPU 之間搬來搬去。解法是只讀不寫，事後用序號檢查。"},"goal":"把一條多層路徑走成一個 dentry，熱路徑上不寫任何共享記憶體。","done":"你能說出 RCU-walk 靠什麼發現自己讀到舊資料，以及什麼時候退回 ref-walk。","question":null,"recall":"上回看到四個物件：\u003ccode>file\u003c/code> 指向 \u003ccode>dentry\u003c/code>，\u003ccode>dentry\u003c/code> 指向 \u003ccode>inode\u003c/code>。\u003ccode>open()\u003c/code> 拿到的只是一串字元，例如 \u003ccode>/mnt/a/b/c/data\u003c/code>。這回把這串字元變成 dentry。","next":"拿到 dentry 之後就能開檔。下回跟著 \u003ccode>read()\u003c/code> 走進 page cache，看資料不在的時候誰去磁碟拿。","verify":"\u003cp>\u003ccode>apps/ch14-lab\u003c/code> 用小程式 \u003ccode>onelookup\u003c/code> 只追一次 \u003ccode>open()\u003c/code>（\u003ccode>函式 &lt;- 呼叫者\u003c/code>）：\u003c/p>\u003cpre>cold:  lookup_fast &lt;-link_path_walk        # mnt 命中（RCU-walk）\n       lookup_fast &lt;-link_path_walk        # a 沒中\n       try_to_unlazy &lt;-lookup_fast         # 換軌到 ref-walk\n       lookup_slow &lt;-link_path_walk\n       ext4_lookup &lt;-__lookup_slow         # b、c 同樣各一次\n       lookup_fast &lt;-path_openat           # 最後一個成分\n       ext4_lookup &lt;-lookup_open\nwarm:  lookup_fast x4（link_path_walk）+ 1（path_openat）\n       try_to_unlazy &lt;-complete_walk       # 走到底才拿 reference\u003c/pre>\u003cp>對照目標：快路徑全程沒寫任何共享資料，直到最後一步要交出結果。\u003c/p>","verifyFig":null,"sections":[{"title":"用父目錄和名字找到快取的項目","goal":"走過的路徑第二次走時，不用呼叫檔案系統，也不用讀磁碟。","problem":"名稱查找要一層一層做。每一層都向磁碟目錄要答案的話，\u003ccode>/usr/lib\u003c/code> 這種熱門路徑會被讀上百萬次。需要一個快取，鍵是「哪個目錄」加「什麼名字」。","lead":null,"blocks":[{"type":"p","html":"dentry cache 是一張全域 hash table。鍵是 (parent dentry, 名字的 hash)。走訪時先切出一個路徑成分並算 hash，再到對應的 bucket 找。這是持鎖版本的查找："},{"type":"code","file":"fs/dcache.c","abs":"/Volumes/LinuxSrc/linux/fs/dcache.c","title":"__d_lookup()（節錄：走訪 bucket）","start":2705,"end":2759,"lines":[{"n":2735,"t":"    hlist_bl_for_each_entry_rcu(dentry, node, b, d_hash) {","off":false},{"n":2736,"t":"","off":false},{"n":2737,"t":"        if (dentry->d_name.hash != hash)","off":false,"k":"h","refs":[],"state":null},{"n":2738,"t":"            continue;","off":false},{"n":2739,"t":"","off":false},{"n":2740,"t":"        spin_lock(&dentry->d_lock);","off":false},{"n":2741,"t":"        if (dentry->d_parent != parent)","off":false,"k":"p","refs":[],"state":null},{"n":2742,"t":"            goto next;","off":false},{"n":2743,"t":"        if (d_unhashed(dentry))","off":false,"k":"u","refs":[],"state":null},{"n":2744,"t":"            goto next;","off":false},{"n":2745,"t":"","off":false},{"n":2746,"t":"        if (!d_same_name(dentry, parent, name))","off":false},{"n":2747,"t":"            goto next;","off":false},{"n":2748,"t":"","off":false},{"n":2749,"t":"        dentry->d_lockref.count++;","off":false,"k":"ref","refs":[],"state":null},{"n":2750,"t":"        found = dentry;","off":false},{"n":2751,"t":"        spin_unlock(&dentry->d_lock);","off":false},{"n":2752,"t":"        break;","off":false}],"focus":{"h":2737,"p":2741,"u":2743,"ref":2749},"note":null},{"type":"p","html":"比對順序由便宜到貴：hash 值、父目錄、是否已移出 hash、最後才比字串。找到後增加 reference count，之後呼叫端必須 \u003ccode>dput()\u003c/code>。reference count 只保住 dentry 的生命週期，不阻止 \u003ccode>d_move()\u003c/code> 改它的名字或父目錄。"},{"type":"fig","fig":{"type":"flow","id":"ht","title":"鍵是（父目錄, 名字）","nodes":[{"id":"root","label":"/","sub":"dentry","kind":"mem","col":1,"row":1},{"id":"mnt","label":"mnt","sub":"掛載點","kind":"mem","col":2,"row":1},{"id":"a","label":"a","kind":"mem","col":3,"row":1},{"id":"b","label":"b","kind":"mem","col":4,"row":1},{"id":"h","label":"dentry_hashtable","sub":"hash(parent, name)","kind":"mem","col":2,"row":2,"span":2}],"edges":[{"from":"root","to":"mnt","kind":"pass"},{"from":"mnt","to":"a","kind":"pass"},{"from":"a","to":"b","kind":"pass"},{"from":"h","to":"b","kind":"data","label":"查 (a, \"b\")"}]}},{"type":"aside","kind":"deep","html":"\u003cp>沒人使用的 dentry（count 為 0）不會立刻釋放，放在 LRU 上，記憶體吃緊時才回收。\u003ccode>retain_dentry()\u003c/code> 決定要不要留：已經移出 hash、或設了 \u003ccode>DCACHE_DONTCACHE\u003c/code> 的不留。\u003c/p>","limit":null,"title":null},{"type":"conclude","html":"名稱查找結果被快取成 dentry，鍵是（父目錄, 名字），不是整條路徑字串。","proof":"實驗裡第二次開同一個檔案，5 次 \u003ccode>lookup_fast\u003c/code>，沒有任何 \u003ccode>ext4_lookup\u003c/code>。","cite":[{"file":"fs/dcache.c","abs":"/Volumes/LinuxSrc/linux/fs/dcache.c","has":"struct hlist_bl_head *b = d_hash(hash);","line":2708,"approx":null}]}]},{"title":"把「不存在」也記下來","goal":"重複查不存在的檔名，不再問檔案系統。","problem":"程式找設定檔或函式庫時，會沿著一串目錄試很多個不存在的名字。快取只記「存在」的話，每次失敗都要問一次磁碟。","lead":null,"blocks":[{"type":"p","html":"dentry 的 \u003ccode>d_inode\u003c/code> 可以是 \u003ccode>NULL\u003c/code>。這種叫 \u003cb>negative dentry\u003c/b>：名字查過了，裡面沒有東西。走到它時直接回 \u003ccode>-ENOENT\u003c/code>："},{"type":"code","file":"fs/namei.c","abs":"/Volumes/LinuxSrc/linux/fs/namei.c","title":"step_into()（快路徑）","start":2141,"end":2164,"lines":[{"n":2141,"t":"static __always_inline const char *step_into(struct nameidata *nd, int flags,","off":false},{"n":2142,"t":"                    struct dentry *dentry)","off":false},{"n":2143,"t":"{","off":false},{"n":2144,"t":"    /*","off":false},{"n":2145,"t":"     * In the common case we are in rcu-walk and traversing over a non-mounted on","off":false},{"n":2146,"t":"     * directory (as opposed to e.g., a symlink).","off":false},{"n":2147,"t":"     *","off":false},{"n":2148,"t":"     * We can handle that and negative entries with the checks below.","off":false},{"n":2149,"t":"     */","off":false},{"n":2150,"t":"    if (likely((nd->flags & LOOKUP_RCU) &&","off":false,"k":"rcu","refs":[],"state":null},{"n":2151,"t":"        !d_managed(dentry) && !d_is_symlink(dentry))) {","off":false},{"n":2152,"t":"        struct inode *inode = dentry->d_inode;","off":false,"k":"inode","refs":[],"state":null},{"n":2153,"t":"        if (read_seqcount_retry(&dentry->d_seq, nd->next_seq))","off":false,"k":"chk","refs":[],"state":null},{"n":2154,"t":"            return ERR_PTR(-ECHILD);","off":false},{"n":2155,"t":"        if (unlikely(!inode))","off":false,"k":"neg","refs":[],"state":null},{"n":2156,"t":"            return ERR_PTR(-ENOENT);","off":false},{"n":2157,"t":"        nd->path.dentry = dentry;","off":false},{"n":2158,"t":"        /* nd->path.mnt remains unchanged as no mount point was crossed */","off":false},{"n":2159,"t":"        nd->inode = inode;","off":false},{"n":2160,"t":"        nd->seq = nd->next_seq;","off":false},{"n":2161,"t":"        return NULL;","off":false},{"n":2162,"t":"    }","off":false},{"n":2163,"t":"    return step_into_slowpath(nd, flags, dentry);","off":false},{"n":2164,"t":"}","off":false}],"focus":{"rcu":2150,"inode":2152,"chk":2153,"neg":2155},"note":null},{"type":"p","html":"這段同時示範了下一節的手法：先讀 \u003ccode>d_inode\u003c/code>，再用 \u003ccode>d_seq\u003c/code> 確認讀的期間沒人改過它，最後才判斷是不是 \u003ccode>NULL\u003c/code>。順序不能反過來。"},{"type":"fig","fig":{"type":"struct","id":"neg","name":"同一個 struct dentry 的兩種狀態","fields":[{"id":"n1","name":"d_name","val":"\"data\" / \"nothing\""},{"id":"n2","name":"d_inode","val":"指向 inode / NULL","note":"NULL 就是 negative","cls":"hot"}]}},{"type":"aside","kind":"deep","html":"\u003cp>不是每個檔案系統都想留 negative dentry。ramfs 這類用 \u003ccode>simple_lookup()\u003c/code> 的，會設 \u003ccode>DCACHE_DONTCACHE\u003c/code>：名字本來就全在記憶體裡，留著只是浪費。所以在 initramfs 裡量查不到的行為，和在 ext4 上量到的不一樣。\u003c/p>","limit":null,"title":null},{"type":"conclude","html":"負面結果也值得快取，它和正面結果用同一個結構，差別只在 \u003ccode>d_inode\u003c/code> 是不是 \u003ccode>NULL\u003c/code>。","proof":"對不存在的 \u003ccode>/mnt/a/b/c/nothing\u003c/code>：第一次 \u003ccode>open\u003c/code> 呼叫 \u003ccode>ext4_lookup\u003c/code> 一次，第二次 0 次，兩次都回 \u003ccode>ENOENT\u003c/code>。","cite":[{"file":"fs/libfs.c","abs":"/Volumes/LinuxSrc/linux/fs/libfs.c","has":"dentry->d_flags |= DCACHE_DONTCACHE;","line":75,"approx":75}]}]},{"title":"讓熱路徑只讀不寫","goal":"許多 CPU 同時走 \u003ccode>/usr/lib\u003c/code> 時，不因為鎖和 reference count 搶同一條 cache line。","problem":"上面的查找要拿 \u003ccode>d_lock\u003c/code>、加 reference count。根目錄和熱門目錄每個 CPU 都要經過，這兩個寫入讓同一條 cache line 在 CPU 之間搬來搬去。查找本身只是讀，寫入只是為了讓 dentry 在比對中途不被改、用完前不被回收。","lead":null,"blocks":[{"type":"p","html":"kernel 換一種保證法：\u003cb>不阻止別人改，事後檢查有沒有被改過\u003c/b>。整趟走訪放在 \u003ccode>rcu_read_lock()\u003c/code> 裡，保證 dentry 的記憶體不會被釋放。每個 dentry 有一個序號 \u003ccode>d_seq\u003c/code>，改名、刪除、換 inode 時會遞增。讀者記下序號，讀完欄位，再比一次："},{"type":"code","file":"fs/dcache.c","abs":"/Volumes/LinuxSrc/linux/fs/dcache.c","title":"__d_lookup_rcu()（節錄：走訪 bucket）","start":2587,"end":2662,"lines":[{"n":2620,"t":"    hlist_bl_for_each_entry_rcu(dentry, node, b, d_hash) {","off":false},{"n":2621,"t":"        unsigned seq;","off":false},{"n":2622,"t":"","off":false},{"n":2623,"t":"        /*","off":false},{"n":2624,"t":"         * The dentry sequence count protects us from concurrent","off":false},{"n":2625,"t":"         * renames, and thus protects parent and name fields.","off":false},{"n":2626,"t":"         *","off":false},{"n":2627,"t":"         * The caller must perform a seqcount check in order","off":false},{"n":2628,"t":"         * to do anything useful with the returned dentry.","off":false},{"n":2629,"t":"         *","off":false},{"n":2630,"t":"         * NOTE! We do a \"raw\" seqcount_begin here. That means that","off":false},{"n":2631,"t":"         * we don't wait for the sequence count to stabilize if it","off":false},{"n":2632,"t":"         * is in the middle of a sequence change. If we do the slow","off":false},{"n":2633,"t":"         * dentry compare, we will do seqretries until it is stable,","off":false},{"n":2634,"t":"         * and if we end up with a successful lookup, we actually","off":false},{"n":2635,"t":"         * want to exit RCU lookup anyway.","off":false},{"n":2636,"t":"         *","off":false},{"n":2637,"t":"         * Note that raw_seqcount_begin still *does* smp_rmb(), so","off":false},{"n":2638,"t":"         * we are still guaranteed NUL-termination of ->d_name.name.","off":false},{"n":2639,"t":"         */","off":false},{"n":2640,"t":"        seq = raw_seqcount_begin(&dentry->d_seq);","off":false,"k":"s","refs":[],"state":null},{"n":2641,"t":"        if (dentry->d_parent != parent)","off":false,"k":"p","refs":[],"state":null},{"n":2642,"t":"            continue;","off":false},{"n":2643,"t":"        if (dentry->d_name.hash_len != hashlen)","off":false},{"n":2644,"t":"            continue;","off":false},{"n":2645,"t":"        if (unlikely(dentry_cmp(dentry, str, hashlen_len(hashlen)) != 0))","off":false},{"n":2646,"t":"            continue;","off":false},{"n":2647,"t":"        /*","off":false},{"n":2648,"t":"         * Check for the dentry being unhashed.","off":false},{"n":2649,"t":"         *","off":false},{"n":2650,"t":"         * As tempting as it is, we *can't* skip it because of a race window","off":false},{"n":2651,"t":"         * between us finding the dentry before it gets unhashed and loading","off":false},{"n":2652,"t":"         * the sequence counter after unhashing is finished.","off":false},{"n":2653,"t":"         *","off":false},{"n":2654,"t":"         * We can at least predict on it.","off":false},{"n":2655,"t":"         */","off":false},{"n":2656,"t":"        if (unlikely(d_unhashed(dentry)))","off":false},{"n":2657,"t":"            continue;","off":false},{"n":2658,"t":"        *seqp = seq;","off":false,"k":"o","refs":[],"state":null},{"n":2659,"t":"        return dentry;","off":false}],"focus":{"s":2640,"p":2641,"o":2658},"note":null},{"type":"p","html":"注意沒有 \u003ccode>spin_lock\u003c/code>，也沒有 \u003ccode>count++\u003c/code>。回傳 dentry 的同時回傳序號。呼叫端用完資料後，必須用 \u003ccode>read_seqcount_retry()\u003c/code> 驗證序號。"},{"type":"p","html":"這叫 \u003cb>RCU-walk\u003c/b>。上一節那種拿鎖加 count 的叫 \u003cb>ref-walk\u003c/b>。"},{"type":"fig","fig":{"type":"table","id":"t2","title":"兩種走法","cols":["","RCU-walk","ref-walk"],"rows":[{"cells":["保護記憶體","\u003ccode>rcu_read_lock()\u003c/code>","reference count"]},{"cells":["比對時的改名","\u003ccode>d_seq\u003c/code> 重讀比對","拿 \u003ccode>d_lock\u003c/code> 比對"]},{"cells":["寫共享資料","不寫","寫 \u003ccode>d_lockref\u003c/code>"]},{"cells":["可以睡眠","不可以","可以"]}]}},{"type":"p","html":"ref-walk 放掉 \u003ccode>d_lock\u003c/code> 之後，手上的 reference 擋不住改名。要讀穩定的名字，拿 \u003ccode>d_lock\u003c/code> 或用 \u003ccode>take_dentry_name_snapshot()\u003c/code>。要擋住某目錄裡的改名，拿父目錄的 \u003ccode>i_rwsem\u003c/code>。"},{"type":"aside","kind":"deep","html":"\u003cp>\u003ccode>d_seq\u003c/code> 保護的是單一 dentry 的父子關係和名字。走到 \u003ccode>..\u003c/code> 這類情況要靠全域的 \u003ccode>rename_lock\u003c/code>、掛載點靠 \u003ccode>mount_lock\u003c/code>。\u003ccode>path_init()\u003c/code> 一開始就記下這兩個序號。\u003ccode>Documentation/filesystems/path-lookup.rst\u003c/code> 有完整推導。\u003c/p>","limit":null,"title":null},{"type":"conclude","html":"\u003cb>手法：讀多寫少的結構，用「RCU 保命、序號驗證」取代鎖和 reference count。\u003c/b>","proof":"開已快取的檔案時，整趟只有最後一次 \u003ccode>try_to_unlazy\u003c/code>（把結果轉成有 reference 的），中間沒有任何一次。","cite":[{"file":"fs/namei.c","abs":"/Volumes/LinuxSrc/linux/fs/namei.c","has":"nd->r_seq = __read_seqcount_begin(&rename_lock.seqcount);","line":2714,"approx":null}]}]},{"title":"無法保證時換一套走法，而不是重來一遍","goal":"RCU-walk 碰到做不到的事時，把已經走好的部分保留下來。","problem":"RCU-walk 不能睡眠。快取沒命中要讀磁碟、\u003ccode>d_revalidate\u003c/code> 要問網路檔案系統、走到終點要把結果交給呼叫端，全都需要 reference。整條路徑從頭用 ref-walk 走一次會浪費前面的工作。","lead":null,"blocks":[{"type":"p","html":"\u003ccode>try_to_unlazy()\u003c/code> 把目前位置「合法化」：替手上的 (mount, dentry) 加 reference，然後檢查序號。加不到或序號變了就放棄："},{"type":"code","file":"fs/namei.c","abs":"/Volumes/LinuxSrc/linux/fs/namei.c","title":"static bool try_to_unlazy(struct nameidata *nd)","start":946,"end":973,"lines":[{"n":946,"t":"static bool try_to_unlazy(struct nameidata *nd)","off":false},{"n":947,"t":"{","off":false},{"n":948,"t":"    struct dentry *parent = nd->path.dentry;","off":false,"k":"p","refs":[],"state":null},{"n":949,"t":"","off":false},{"n":950,"t":"    VFS_BUG_ON(!(nd->flags & LOOKUP_RCU));","off":false},{"n":951,"t":"","off":false},{"n":952,"t":"    if (unlikely(nd->flags & LOOKUP_CACHED)) {","off":false},{"n":953,"t":"        drop_links(nd);","off":false},{"n":954,"t":"        nd->depth = 0;","off":false},{"n":955,"t":"        goto out1;","off":false},{"n":956,"t":"    }","off":false},{"n":957,"t":"    if (unlikely(nd->depth && !legitimize_links(nd)))","off":false},{"n":958,"t":"        goto out1;","off":false},{"n":959,"t":"    if (unlikely(!legitimize_path(nd, &nd->path, nd->seq)))","off":false,"k":"leg","refs":[],"state":null},{"n":960,"t":"        goto out;","off":false},{"n":961,"t":"    if (unlikely(!legitimize_root(nd)))","off":false},{"n":962,"t":"        goto out;","off":false},{"n":963,"t":"    leave_rcu(nd);","off":false,"k":"leave","refs":[],"state":null},{"n":964,"t":"    BUG_ON(nd->inode != parent->d_inode);","off":false},{"n":965,"t":"    return true;","off":false},{"n":966,"t":"","off":false},{"n":967,"t":"out1:","off":false},{"n":968,"t":"    nd->path.mnt = NULL;","off":false},{"n":969,"t":"    nd->path.dentry = NULL;","off":false},{"n":970,"t":"out:","off":false},{"n":971,"t":"    leave_rcu(nd);","off":false},{"n":972,"t":"    return false;","off":false},{"n":973,"t":"}","off":false}],"focus":{"p":948,"leg":959,"leave":963},"note":null},{"type":"code","file":"fs/namei.c","abs":"/Volumes/LinuxSrc/linux/fs/namei.c","title":"static bool __legitimize_path(struct path *path, unsigned seq, unsigned mseq)","start":876,"end":890,"lines":[{"n":876,"t":"static bool __legitimize_path(struct path *path, unsigned seq, unsigned mseq)","off":false},{"n":877,"t":"{","off":false},{"n":878,"t":"    int res = __legitimize_mnt(path->mnt, mseq);","off":false,"k":"m","refs":[],"state":null},{"n":879,"t":"    if (unlikely(res)) {","off":false},{"n":880,"t":"        if (res > 0)","off":false},{"n":881,"t":"            path->mnt = NULL;","off":false},{"n":882,"t":"        path->dentry = NULL;","off":false},{"n":883,"t":"        return false;","off":false},{"n":884,"t":"    }","off":false},{"n":885,"t":"    if (unlikely(!lockref_get_not_dead(&path->dentry->d_lockref))) {","off":false,"k":"ref","refs":[],"state":null},{"n":886,"t":"        path->dentry = NULL;","off":false},{"n":887,"t":"        return false;","off":false},{"n":888,"t":"    }","off":false},{"n":889,"t":"    return !read_seqcount_retry(&path->dentry->d_seq, seq);","off":false,"k":"chk","refs":[],"state":null},{"n":890,"t":"}","off":false}],"focus":{"m":878,"ref":885,"chk":889},"note":null},{"type":"p","html":"順序是「先拿 reference，再比序號」。反過來的話，比完和拿之間還可以被改掉。\u003ccode>lockref_get_not_dead()\u003c/code> 拒絕已經開始回收的 dentry。"},{"type":"p","html":"這個「換軌」失敗時，函式回 \u003ccode>-ECHILD\u003c/code>。最外層收到它，整條路徑用 ref-walk 重走一次："},{"type":"code","file":"fs/namei.c","abs":"/Volumes/LinuxSrc/linux/fs/namei.c","title":"struct file *do_file_open(int dfd, struct filename *pathname, …)","start":5046,"end":5063,"lines":[{"n":5046,"t":"struct file *do_file_open(int dfd, struct filename *pathname,","off":false},{"n":5047,"t":"        const struct open_flags *op)","off":false},{"n":5048,"t":"{","off":false},{"n":5049,"t":"    struct nameidata nd;","off":false},{"n":5050,"t":"    int flags = op->lookup_flags;","off":false},{"n":5051,"t":"    struct file *filp;","off":false},{"n":5052,"t":"","off":false},{"n":5053,"t":"    if (IS_ERR(pathname))","off":false},{"n":5054,"t":"        return ERR_CAST(pathname);","off":false},{"n":5055,"t":"    set_nameidata(&nd, dfd, pathname, NULL);","off":false},{"n":5056,"t":"    filp = path_openat(&nd, op, flags | LOOKUP_RCU);","off":false,"k":"a","refs":[],"state":null},{"n":5057,"t":"    if (unlikely(filp == ERR_PTR(-ECHILD)))","off":false},{"n":5058,"t":"        filp = path_openat(&nd, op, flags);","off":false,"k":"b","refs":[],"state":null},{"n":5059,"t":"    if (unlikely(filp == ERR_PTR(-ESTALE)))","off":false},{"n":5060,"t":"        filp = path_openat(&nd, op, flags | LOOKUP_REVAL);","off":false,"k":"c","refs":[],"state":null},{"n":5061,"t":"    restore_nameidata();","off":false},{"n":5062,"t":"    return filp;","off":false},{"n":5063,"t":"}","off":false}],"focus":{"a":5056,"b":5058,"c":5060},"note":null},{"type":"p","html":"三次嘗試逐步放寬：先 RCU-walk，再 ref-walk，最後 \u003ccode>LOOKUP_REVAL\u003c/code>（網路檔案系統的資料過期時，全部重新驗證）。"},{"type":"fig","fig":{"type":"flow","id":"fb","title":"退路有兩層","nodes":[{"id":"r","label":"RCU-walk","sub":"不寫共享資料","kind":"code","col":1,"row":1},{"id":"u","label":"try_to_unlazy","sub":"目前位置加 reference","kind":"note","col":2,"row":1},{"id":"f","label":"ref-walk","sub":"從目前位置繼續","kind":"code","col":3,"row":1},{"id":"e","label":"-ECHILD","sub":"整條重走 ref-walk","kind":"bad","col":2,"row":2}],"edges":[{"from":"r","to":"u","kind":"pass"},{"from":"u","to":"f","kind":"pass","label":"成功"},{"from":"u","to":"e","kind":"drop","label":"失敗"}]}},{"type":"conclude","html":"\u003cb>手法：快路徑寫成「樂觀、可放棄」，放棄時分兩級：就地升級，或整個重做。\u003c/b>","proof":"清掉快取後第一次開檔，trace 裡有 \u003ccode>try_to_unlazy &lt;- lookup_fast\u003c/code> 一次，之後三次 \u003ccode>lookup_slow\u003c/code> 不再嘗試 RCU。","cite":[{"file":"fs/namei.c","abs":"/Volumes/LinuxSrc/linux/fs/namei.c","has":"return ERR_PTR(-ECHILD);","line":1868,"approx":1868}]}]},{"title":"快取沒有時讓同名查找只做一次","goal":"兩個 task 同時查同一個不在快取的名字，檔案系統只被問一次。","problem":"快取沒命中要呼叫 \u003ccode>i_op->lookup\u003c/code>，可能睡很久。同時，別人可能正在查同一個名字。兩邊各自讀磁碟、各自建一個 dentry，就會有兩個物件代表同一個名字。","lead":null,"blocks":[{"type":"code","file":"fs/namei.c","abs":"/Volumes/LinuxSrc/linux/fs/namei.c","title":"static struct dentry *__lookup_slow(const struct qstr *name, …)","start":1904,"end":1938,"lines":[{"n":1904,"t":"static struct dentry *__lookup_slow(const struct qstr *name,","off":false},{"n":1905,"t":"                    struct dentry *dir,","off":false},{"n":1906,"t":"                    unsigned int flags)","off":false},{"n":1907,"t":"{","off":false},{"n":1908,"t":"    struct dentry *dentry, *old;","off":false},{"n":1909,"t":"    struct inode *inode = dir->d_inode;","off":false},{"n":1910,"t":"","off":false},{"n":1911,"t":"    /* Don't go there if it's already dead */","off":false},{"n":1912,"t":"    if (unlikely(IS_DEADDIR(inode)))","off":false,"k":"dead","refs":[],"state":null},{"n":1913,"t":"        return ERR_PTR(-ENOENT);","off":false},{"n":1914,"t":"again:","off":false},{"n":1915,"t":"    dentry = d_alloc_parallel(dir, name);","off":false,"k":"al","refs":[],"state":null},{"n":1916,"t":"    if (IS_ERR(dentry))","off":false},{"n":1917,"t":"        return dentry;","off":false},{"n":1918,"t":"    if (unlikely(!d_in_lookup(dentry))) {","off":false,"k":"in","refs":[],"state":null},{"n":1919,"t":"        int error = d_revalidate(inode, name, dentry, flags);","off":false},{"n":1920,"t":"        if (unlikely(error \u003c= 0)) {","off":false},{"n":1921,"t":"            if (!error) {","off":false},{"n":1922,"t":"                d_invalidate(dentry);","off":false},{"n":1923,"t":"                dput(dentry);","off":false},{"n":1924,"t":"                goto again;","off":false},{"n":1925,"t":"            }","off":false},{"n":1926,"t":"            dput(dentry);","off":false},{"n":1927,"t":"            dentry = ERR_PTR(error);","off":false},{"n":1928,"t":"        }","off":false},{"n":1929,"t":"    } else {","off":false},{"n":1930,"t":"        old = inode->i_op->lookup(inode, dentry, flags);","off":false,"k":"lk","refs":[],"state":null},{"n":1931,"t":"        d_lookup_done(dentry);","off":false,"k":"done","refs":[],"state":null},{"n":1932,"t":"        if (unlikely(old)) {","off":false},{"n":1933,"t":"            dput(dentry);","off":false},{"n":1934,"t":"            dentry = old;","off":false},{"n":1935,"t":"        }","off":false},{"n":1936,"t":"    }","off":false},{"n":1937,"t":"    return dentry;","off":false},{"n":1938,"t":"}","off":false}],"focus":{"dead":1912,"al":1915,"in":1918,"lk":1930,"done":1931},"note":null},{"type":"p","html":"\u003ccode>d_alloc_parallel()\u003c/code> 先掛一個標記「查找中」（\u003ccode>d_in_lookup\u003c/code>）的 dentry。第一個來的呼叫 \u003ccode>->lookup\u003c/code>，之後來的看到標記就等它完成。"},{"type":"p","html":"呼叫端用目錄 inode 的 \u003ccode>i_rwsem\u003c/code> 保護："},{"type":"code","file":"fs/namei.c","abs":"/Volumes/LinuxSrc/linux/fs/namei.c","title":"static noinline struct dentry *lookup_slow(const struct qstr *name, …)","start":1940,"end":1950,"lines":[{"n":1940,"t":"static noinline struct dentry *lookup_slow(const struct qstr *name,","off":false},{"n":1941,"t":"                  struct dentry *dir,","off":false},{"n":1942,"t":"                  unsigned int flags)","off":false},{"n":1943,"t":"{","off":false},{"n":1944,"t":"    struct inode *inode = dir->d_inode;","off":false},{"n":1945,"t":"    struct dentry *res;","off":false},{"n":1946,"t":"    inode_lock_shared(inode);","off":false,"k":"l","refs":[],"state":null},{"n":1947,"t":"    res = __lookup_slow(name, dir, flags | LOOKUP_SHARED);","off":false,"k":"c","refs":[],"state":null},{"n":1948,"t":"    inode_unlock_shared(inode);","off":false},{"n":1949,"t":"    return res;","off":false},{"n":1950,"t":"}","off":false}],"focus":{"l":1946,"c":1947},"note":null},{"type":"p","html":"查找用\u003cb>共享\u003c/b>模式，多個不同名字可以同時查；建立和刪除拿\u003cb>獨占\u003c/b>模式，所以查找期間，經由 VFS 的建立和刪除不會插進來（網路檔案系統的遠端修改不受它管）。寫檔案系統的 \u003ccode>->lookup\u003c/code> 時要假設：同一個目錄可能同時有多個 \u003ccode>lookup\u003c/code> 在跑。"},{"type":"fig","fig":{"type":"chain","id":"slow","items":[{"id":"s1","fn":"lookup_slow()","depth":0,"note":"i_rwsem 共享"},{"id":"s2","fn":"d_alloc_parallel()","depth":1,"note":"掛「查找中」的 dentry"},{"id":"s3","fn":"i_op->lookup() = ext4_lookup()","depth":1,"cls":"hot","note":"讀目錄區塊"},{"id":"s4","fn":"d_lookup_done()","depth":1,"note":"喚醒等的人"}]}},{"type":"aside","kind":"deep","html":"\u003cp>\u003ccode>->lookup\u003c/code> 通常用 \u003ccode>d_splice_alias()\u003c/code> 回傳結果，它可能回傳另一個已存在的 dentry（例如 NFS 匯出時的目錄），所以上面要處理 \u003ccode>old\u003c/code>。\u003c/p>","limit":null,"title":null},{"type":"conclude","html":"\u003cb>手法：先放一個「處理中」的佔位物件，讓後來者等它，而不是拿一把大鎖擋所有人。\u003c/b>","proof":"清快取後第一次開 \u003ccode>/mnt/a/b/c/data\u003c/code>：\u003ccode>ext4_lookup\u003c/code> 4 次（\u003ccode>a\u003c/code>、\u003ccode>b\u003c/code>、\u003ccode>c\u003c/code>、\u003ccode>data\u003c/code>），\u003ccode>mnt\u003c/code> 是掛載點，本來就在快取裡。"}]}],"minutes":13,"prev":{"n":1,"title":"一個 read 接上所有檔案系統","href":"01-four-objects.html","ready":true},"nextCh":{"n":3,"title":"從 openat 到 page cache","href":"03-open-read.html","ready":true},"toc":[{"n":1,"title":"一個 read 接上所有檔案系統","href":"01-four-objects.html"},{"n":2,"title":"把路徑字串變成 dentry","href":"02-path-walk.html"},{"n":3,"title":"從 openat 到 page cache","href":"03-open-read.html"},{"n":4,"title":"bio：一段 I/O 的描述","href":"04-bio.html"},{"n":5,"title":"blk-mq：多佇列的送出與完成","href":"05-blk-mq.html"}],"meta":{"branch":"HEAD","commit":"87b69755cfd3","sha":"87b69755cfd30f028f8f8822a7f1ea88036f7d88","dirty":[],"generated":"2026-12-25 09:48","config":{"path":"/Users/robert/Desktop/linux-tutor/builds/b1/.config","hash":"fb5e04752e0cf64f"},"files":["fs/dcache.c","fs/namei.c"],"variant":"Linux 7.4（87b69755cfd3），arm64，build B1","root":"/Volumes/LinuxSrc/linux"}};
+const D = {"v":1,"kind":"chapter","nav":{"prev":{"title":"Ch13 page cache、回收與 OOM","href":"../13-reclaim/index.html"},"next":{"title":"Ch15 device model 與 driver","href":"../15-device-model/index.html"},"viz":[{"title":"VFS 與 block 層：先認識角色","href":"../../codeviz/14-vfs-block/intro.html"},{"title":"一次冷讀：從 open 到磁碟再回來","href":"../../codeviz/14-vfs-block/overview.html"},{"title":"開 /mnt/a/b/c/data：RCU-walk 走到沒快取時換軌","href":"../../codeviz/14-vfs-block/walk.html"}]},"lab":null,"series":{"title":"Ch14 VFS 與 block 層","subtitle":"同一個 read/write 介面怎麼接上各種檔案系統與裝置，又不在多核上塞住","count":5},"n":2,"title":"把路徑字串變成 dentry","predict":{"q":"幾十個 CPU 同時打開 /usr/lib 底下不同的檔案。路徑的前兩層大家都要走，哪裡會變成瓶頸？","a":"每走一層就對那個目錄項目加減 reference count 或拿鎖，會讓同一條 cache line 在 CPU 之間搬來搬去。解法是只讀不寫，事後用序號檢查。"},"goal":"把一條多層路徑走成一個 dentry，熱路徑上不寫任何共享記憶體。","done":"你能說出 RCU-walk 靠什麼發現自己讀到舊資料，以及什麼時候退回 ref-walk。","question":null,"recall":"上回看到四個物件：\u003ccode>file\u003c/code> 指向 \u003ccode>dentry\u003c/code>，\u003ccode>dentry\u003c/code> 指向 \u003ccode>inode\u003c/code>。\u003ccode>open()\u003c/code> 拿到的只是一串字元，例如 \u003ccode>/mnt/a/b/c/data\u003c/code>。這回把這串字元變成 dentry。","next":"拿到 dentry 之後就能開檔。下回跟著 \u003ccode>read()\u003c/code> 走進 page cache，看資料不在的時候誰去磁碟拿。","verify":"\u003cp>\u003ccode>apps/ch14-lab\u003c/code> 用小程式 \u003ccode>onelookup\u003c/code> 只追一次 \u003ccode>open()\u003c/code>（\u003ccode>函式 &lt;- 呼叫者\u003c/code>）：\u003c/p>\u003cpre>cold:  lookup_fast &lt;-link_path_walk        # mnt 命中（RCU-walk）\n       lookup_fast &lt;-link_path_walk        # a 沒中\n       try_to_unlazy &lt;-lookup_fast         # 換軌到 ref-walk\n       lookup_slow &lt;-link_path_walk\n       ext4_lookup &lt;-__lookup_slow         # b、c 同樣各一次\n       lookup_fast &lt;-path_openat           # 最後一個成分\n       ext4_lookup &lt;-lookup_open\nwarm:  lookup_fast x4（link_path_walk）+ 1（path_openat）\n       try_to_unlazy &lt;-complete_walk       # 走到底才拿 reference\u003c/pre>\u003cp>對照目標：快路徑全程沒寫任何共享資料，直到最後一步要交出結果。\u003c/p>","verifyFig":null,"sections":[{"title":"用父目錄和名字找到快取的項目","goal":"走過的路徑第二次走時，不用呼叫檔案系統，也不用讀磁碟。","problem":"名稱查找要一層一層做。每一層都向磁碟目錄要答案的話，\u003ccode>/usr/lib\u003c/code> 這種熱門路徑會被讀上百萬次。需要一個快取，鍵是「哪個目錄」加「什麼名字」。","lead":null,"blocks":[{"type":"p","html":"dentry cache 是一張全域 hash table。鍵是 (parent dentry, 名字的 hash)。走訪時先切出一個路徑成分並算 hash，再到對應的 bucket 找。這是持鎖版本的查找："},{"type":"code","file":"fs/dcache.c","abs":"/Volumes/LinuxSrc/linux/fs/dcache.c","title":"__d_lookup()（節錄：走訪 bucket）","start":2705,"end":2759,"lines":[{"n":2735,"t":"    hlist_bl_for_each_entry_rcu(dentry, node, b, d_hash) {","off":false},{"n":2736,"t":"","off":false},{"n":2737,"t":"        if (dentry->d_name.hash != hash)","off":false,"k":"h","refs":[],"state":null},{"n":2738,"t":"            continue;","off":false},{"n":2739,"t":"","off":false},{"n":2740,"t":"        spin_lock(&dentry->d_lock);","off":false},{"n":2741,"t":"        if (dentry->d_parent != parent)","off":false,"k":"p","refs":[],"state":null},{"n":2742,"t":"            goto next;","off":false},{"n":2743,"t":"        if (d_unhashed(dentry))","off":false,"k":"u","refs":[],"state":null},{"n":2744,"t":"            goto next;","off":false},{"n":2745,"t":"","off":false},{"n":2746,"t":"        if (!d_same_name(dentry, parent, name))","off":false},{"n":2747,"t":"            goto next;","off":false},{"n":2748,"t":"","off":false},{"n":2749,"t":"        dentry->d_lockref.count++;","off":false,"k":"ref","refs":[],"state":null},{"n":2750,"t":"        found = dentry;","off":false},{"n":2751,"t":"        spin_unlock(&dentry->d_lock);","off":false},{"n":2752,"t":"        break;","off":false}],"focus":{"h":2737,"p":2741,"u":2743,"ref":2749},"note":null},{"type":"p","html":"比對順序由便宜到貴：hash 值、父目錄、是否已移出 hash、最後才比字串。找到後增加 reference count，之後呼叫端必須 \u003ccode>dput()\u003c/code>。reference count 只保住 dentry 的生命週期，不阻止 \u003ccode>d_move()\u003c/code> 改它的名字或父目錄。"},{"type":"p","html":"從 \u003ccode>/mnt\u003c/code> 往下走 \u003ccode>a/b/c\u003c/code>，要查三次。看每次的父目錄從哪裡來："},{"type":"fig","fig":{"type":"tree","id":"ht","title":"這次查到的，就是下次的父目錄","alt":"依序用 mnt 與 a、dentry a 與 b、dentry b 與 c 當鍵查 hash table，每次查到的 dentry 當下一次的父目錄","width":390,"height":266,"legend":"每一列查同一張全域 hash table。mnt 指掛在那裡的檔案系統的根目錄。","items":{"h1":{"shape":"text","x":124,"y":16,"label":"查表用的鍵","size":14},"h2":{"shape":"text","x":324,"y":16,"label":"結果","size":14},"p0":{"shape":"box","x":60,"y":56,"w":96,"h":44,"label":"mnt","sub":"父目錄"},"s0":{"shape":"text","x":129,"y":56,"label":"＋","size":14},"n0":{"shape":"box","x":192,"y":56,"w":84,"h":44,"label":"「a」","sub":"名字"},"r0":{"shape":"box","x":324,"y":56,"w":112,"h":44,"label":"dentry a","sub":"查到","tone":"ok"},"p1":{"shape":"box","x":60,"y":140,"w":96,"h":44,"label":"dentry a","sub":"父目錄"},"s1":{"shape":"text","x":129,"y":140,"label":"＋","size":14},"n1":{"shape":"box","x":192,"y":140,"w":84,"h":44,"label":"「b」","sub":"名字"},"r1":{"shape":"box","x":324,"y":140,"w":112,"h":44,"label":"dentry b","sub":"查到","tone":"ok"},"p2":{"shape":"box","x":60,"y":224,"w":96,"h":44,"label":"dentry b","sub":"父目錄"},"s2":{"shape":"text","x":129,"y":224,"label":"＋","size":14},"n2":{"shape":"box","x":192,"y":224,"w":84,"h":44,"label":"「c」","sub":"名字"},"r2":{"shape":"box","x":324,"y":224,"w":112,"h":44,"label":"dentry c","sub":"查到","tone":"ok"}},"edges":{"q0":{"from":"n0","to":"r0"},"q1":{"from":"n1","to":"r1"},"q2":{"from":"n2","to":"r2"},"u0":{"from":"r0","to":"p1","dashed":true},"u1":{"from":"r1","to":"p2","dashed":true}},"hot":["u0","u1"]}},{"type":"p","html":"前面走過的路已經濃縮在父目錄這個 dentry 裡，所以鍵不必是整條路徑。"},{"type":"aside","kind":"deep","html":"\u003cp>沒人使用的 dentry（count 為 0）不會立刻釋放，放在 LRU 上，記憶體吃緊時才回收。\u003ccode>retain_dentry()\u003c/code> 決定要不要留：已經移出 hash、或設了 \u003ccode>DCACHE_DONTCACHE\u003c/code> 的不留。\u003c/p>","limit":null,"title":null},{"type":"conclude","html":"名稱查找結果被快取成 dentry，鍵是（父目錄, 名字），不是整條路徑字串。","proof":"實驗裡第二次開同一個檔案，5 次 \u003ccode>lookup_fast\u003c/code>，沒有任何 \u003ccode>ext4_lookup\u003c/code>。","cite":[{"file":"fs/dcache.c","abs":"/Volumes/LinuxSrc/linux/fs/dcache.c","has":"struct hlist_bl_head *b = d_hash(hash);","line":2708,"approx":null}]}]},{"title":"把「不存在」也記下來","goal":"重複查不存在的檔名，不再問檔案系統。","problem":"程式找設定檔或函式庫時，會沿著一串目錄試很多個不存在的名字。快取只記「存在」的話，每次失敗都要問一次磁碟。","lead":null,"blocks":[{"type":"p","html":"dentry 的 \u003ccode>d_inode\u003c/code> 可以是 \u003ccode>NULL\u003c/code>。這種叫 \u003cb>negative dentry\u003c/b>：名字查過了，裡面沒有東西。走到它時直接回 \u003ccode>-ENOENT\u003c/code>："},{"type":"code","file":"fs/namei.c","abs":"/Volumes/LinuxSrc/linux/fs/namei.c","title":"step_into()（快路徑）","start":2141,"end":2164,"lines":[{"n":2141,"t":"static __always_inline const char *step_into(struct nameidata *nd, int flags,","off":false},{"n":2142,"t":"                    struct dentry *dentry)","off":false},{"n":2143,"t":"{","off":false},{"n":2144,"t":"    /*","off":false},{"n":2145,"t":"     * In the common case we are in rcu-walk and traversing over a non-mounted on","off":false},{"n":2146,"t":"     * directory (as opposed to e.g., a symlink).","off":false},{"n":2147,"t":"     *","off":false},{"n":2148,"t":"     * We can handle that and negative entries with the checks below.","off":false},{"n":2149,"t":"     */","off":false},{"n":2150,"t":"    if (likely((nd->flags & LOOKUP_RCU) &&","off":false,"k":"rcu","refs":[],"state":null},{"n":2151,"t":"        !d_managed(dentry) && !d_is_symlink(dentry))) {","off":false},{"n":2152,"t":"        struct inode *inode = dentry->d_inode;","off":false,"k":"inode","refs":[],"state":null},{"n":2153,"t":"        if (read_seqcount_retry(&dentry->d_seq, nd->next_seq))","off":false,"k":"chk","refs":[],"state":null},{"n":2154,"t":"            return ERR_PTR(-ECHILD);","off":false},{"n":2155,"t":"        if (unlikely(!inode))","off":false,"k":"neg","refs":[],"state":null},{"n":2156,"t":"            return ERR_PTR(-ENOENT);","off":false},{"n":2157,"t":"        nd->path.dentry = dentry;","off":false},{"n":2158,"t":"        /* nd->path.mnt remains unchanged as no mount point was crossed */","off":false},{"n":2159,"t":"        nd->inode = inode;","off":false},{"n":2160,"t":"        nd->seq = nd->next_seq;","off":false},{"n":2161,"t":"        return NULL;","off":false},{"n":2162,"t":"    }","off":false},{"n":2163,"t":"    return step_into_slowpath(nd, flags, dentry);","off":false},{"n":2164,"t":"}","off":false}],"focus":{"rcu":2150,"inode":2152,"chk":2153,"neg":2155},"note":null},{"type":"p","html":"這段同時示範了下一節的手法：先讀 \u003ccode>d_inode\u003c/code>，再用 \u003ccode>d_seq\u003c/code> 確認讀的期間沒人改過它，最後才判斷是不是 \u003ccode>NULL\u003c/code>。順序不能反過來。"},{"type":"fig","fig":{"type":"struct","id":"neg","name":"同一個 struct dentry 的兩種狀態","fields":[{"id":"n1","name":"d_name","val":"\"data\" / \"nothing\""},{"id":"n2","name":"d_inode","val":"指向 inode / NULL","note":"NULL 就是 negative","cls":"hot"}]}},{"type":"aside","kind":"deep","html":"\u003cp>不是每個檔案系統都想留 negative dentry。ramfs 這類用 \u003ccode>simple_lookup()\u003c/code> 的，會設 \u003ccode>DCACHE_DONTCACHE\u003c/code>：名字本來就全在記憶體裡，留著只是浪費。所以在 initramfs 裡量查不到的行為，和在 ext4 上量到的不一樣。\u003c/p>","limit":null,"title":null},{"type":"conclude","html":"負面結果也值得快取，它和正面結果用同一個結構，差別只在 \u003ccode>d_inode\u003c/code> 是不是 \u003ccode>NULL\u003c/code>。","proof":"對不存在的 \u003ccode>/mnt/a/b/c/nothing\u003c/code>：第一次 \u003ccode>open\u003c/code> 呼叫 \u003ccode>ext4_lookup\u003c/code> 一次，第二次 0 次，兩次都回 \u003ccode>ENOENT\u003c/code>。","cite":[{"file":"fs/libfs.c","abs":"/Volumes/LinuxSrc/linux/fs/libfs.c","has":"dentry->d_flags |= DCACHE_DONTCACHE;","line":75,"approx":75}]}]},{"title":"讓熱路徑只讀不寫","goal":"許多 CPU 同時走 \u003ccode>/usr/lib\u003c/code> 時，不因為鎖和 reference count 搶同一條 cache line。","problem":"上面的查找要拿 \u003ccode>d_lock\u003c/code>、加 reference count。根目錄和熱門目錄每個 CPU 都要經過，這兩個寫入讓同一條 cache line 在 CPU 之間搬來搬去。查找本身只是讀，寫入只是為了讓 dentry 在比對中途不被改、用完前不被回收。","lead":null,"blocks":[{"type":"p","html":"kernel 換一種保證法：\u003cb>不阻止別人改，事後檢查有沒有被改過\u003c/b>。整趟走訪放在 \u003ccode>rcu_read_lock()\u003c/code> 裡，保證 dentry 的記憶體不會被釋放。每個 dentry 有一個序號 \u003ccode>d_seq\u003c/code>，改名、刪除、換 inode 時會遞增。讀者記下序號，讀完欄位，再比一次："},{"type":"code","file":"fs/dcache.c","abs":"/Volumes/LinuxSrc/linux/fs/dcache.c","title":"__d_lookup_rcu()（節錄：走訪 bucket）","start":2587,"end":2662,"lines":[{"n":2620,"t":"    hlist_bl_for_each_entry_rcu(dentry, node, b, d_hash) {","off":false},{"n":2621,"t":"        unsigned seq;","off":false},{"n":2622,"t":"","off":false},{"n":2623,"t":"        /*","off":false},{"n":2624,"t":"         * The dentry sequence count protects us from concurrent","off":false},{"n":2625,"t":"         * renames, and thus protects parent and name fields.","off":false},{"n":2626,"t":"         *","off":false},{"n":2627,"t":"         * The caller must perform a seqcount check in order","off":false},{"n":2628,"t":"         * to do anything useful with the returned dentry.","off":false},{"n":2629,"t":"         *","off":false},{"n":2630,"t":"         * NOTE! We do a \"raw\" seqcount_begin here. That means that","off":false},{"n":2631,"t":"         * we don't wait for the sequence count to stabilize if it","off":false},{"n":2632,"t":"         * is in the middle of a sequence change. If we do the slow","off":false},{"n":2633,"t":"         * dentry compare, we will do seqretries until it is stable,","off":false},{"n":2634,"t":"         * and if we end up with a successful lookup, we actually","off":false},{"n":2635,"t":"         * want to exit RCU lookup anyway.","off":false},{"n":2636,"t":"         *","off":false},{"n":2637,"t":"         * Note that raw_seqcount_begin still *does* smp_rmb(), so","off":false},{"n":2638,"t":"         * we are still guaranteed NUL-termination of ->d_name.name.","off":false},{"n":2639,"t":"         */","off":false},{"n":2640,"t":"        seq = raw_seqcount_begin(&dentry->d_seq);","off":false,"k":"s","refs":[],"state":null},{"n":2641,"t":"        if (dentry->d_parent != parent)","off":false,"k":"p","refs":[],"state":null},{"n":2642,"t":"            continue;","off":false},{"n":2643,"t":"        if (dentry->d_name.hash_len != hashlen)","off":false},{"n":2644,"t":"            continue;","off":false},{"n":2645,"t":"        if (unlikely(dentry_cmp(dentry, str, hashlen_len(hashlen)) != 0))","off":false},{"n":2646,"t":"            continue;","off":false},{"n":2647,"t":"        /*","off":false},{"n":2648,"t":"         * Check for the dentry being unhashed.","off":false},{"n":2649,"t":"         *","off":false},{"n":2650,"t":"         * As tempting as it is, we *can't* skip it because of a race window","off":false},{"n":2651,"t":"         * between us finding the dentry before it gets unhashed and loading","off":false},{"n":2652,"t":"         * the sequence counter after unhashing is finished.","off":false},{"n":2653,"t":"         *","off":false},{"n":2654,"t":"         * We can at least predict on it.","off":false},{"n":2655,"t":"         */","off":false},{"n":2656,"t":"        if (unlikely(d_unhashed(dentry)))","off":false},{"n":2657,"t":"            continue;","off":false},{"n":2658,"t":"        *seqp = seq;","off":false,"k":"o","refs":[],"state":null},{"n":2659,"t":"        return dentry;","off":false}],"focus":{"s":2640,"p":2641,"o":2658},"note":null},{"type":"p","html":"注意沒有 \u003ccode>spin_lock\u003c/code>，也沒有 \u003ccode>count++\u003c/code>。回傳 dentry 的同時回傳序號。呼叫端用完資料後，必須用 \u003ccode>read_seqcount_retry()\u003c/code> 驗證序號。"},{"type":"p","html":"這叫 \u003cb>RCU-walk\u003c/b>。上一節那種拿鎖加 count 的叫 \u003cb>ref-walk\u003c/b>。"},{"type":"p","html":"4 顆 CPU 同時開 \u003ccode>/usr/lib\u003c/code> 下四個不同的檔案。比較兩邊上面三層，也就是大家都要經過的目錄："},{"type":"fig","fig":{"type":"tree","id":"hot","title":"大家都經過的目錄，有沒有人在寫","alt":"左邊 ref-walk 時四顆 CPU 都寫根目錄、usr、lib；右邊 RCU-walk 時這三層只讀，各 CPU 只寫自己那個檔案的 dentry","width":390,"height":344,"legend":"f0 到 f3 是四個檔案，全部在快取裡。省略掛載點的計數。","items":{"ta":{"shape":"text","x":97,"y":20,"label":"ref-walk","size":16},"tb":{"shape":"text","x":293,"y":20,"label":"RCU-walk","size":16},"ar":{"shape":"box","x":97,"y":76,"w":120,"h":44,"label":"/","sub":"4 顆 CPU 都寫","tone":"red"},"au":{"shape":"box","x":97,"y":146,"w":120,"h":44,"label":"usr","sub":"4 顆 CPU 都寫","tone":"red"},"al":{"shape":"box","x":97,"y":216,"w":120,"h":44,"label":"lib","sub":"4 顆 CPU 都寫","tone":"red"},"a0":{"shape":"circle","x":31,"y":292,"r":18,"label":"f0","tone":"warn"},"a1":{"shape":"circle","x":75,"y":292,"r":18,"label":"f1","tone":"warn"},"a2":{"shape":"circle","x":119,"y":292,"r":18,"label":"f2","tone":"warn"},"a3":{"shape":"circle","x":163,"y":292,"r":18,"label":"f3","tone":"warn"},"at":{"shape":"text","x":97,"y":328,"label":"各寫自己的 dentry","size":13},"br":{"shape":"box","x":293,"y":76,"w":120,"h":44,"label":"/","sub":"4 顆 CPU 只讀","tone":"ok"},"bu":{"shape":"box","x":293,"y":146,"w":120,"h":44,"label":"usr","sub":"4 顆 CPU 只讀","tone":"ok"},"bl":{"shape":"box","x":293,"y":216,"w":120,"h":44,"label":"lib","sub":"4 顆 CPU 只讀","tone":"ok"},"b0":{"shape":"circle","x":227,"y":292,"r":18,"label":"f0","tone":"warn"},"b1":{"shape":"circle","x":271,"y":292,"r":18,"label":"f1","tone":"warn"},"b2":{"shape":"circle","x":315,"y":292,"r":18,"label":"f2","tone":"warn"},"b3":{"shape":"circle","x":359,"y":292,"r":18,"label":"f3","tone":"warn"},"bt":{"shape":"text","x":293,"y":328,"label":"各寫自己的 dentry","size":13}},"edges":{"aru":{"from":"ar","to":"au"},"aul":{"from":"au","to":"al"},"ae0":{"from":"al","to":"a0"},"ae1":{"from":"al","to":"a1"},"ae2":{"from":"al","to":"a2"},"ae3":{"from":"al","to":"a3"},"bru":{"from":"br","to":"bu"},"bul":{"from":"bu","to":"bl"},"be0":{"from":"bl","to":"b0"},"be1":{"from":"bl","to":"b1"},"be2":{"from":"bl","to":"b2"},"be3":{"from":"bl","to":"b3"}}}},{"type":"p","html":"寫的是 dentry 的 \u003ccode>d_lockref\u003c/code>（鎖和計數）。右邊終點那次寫入，是 \u003ccode>complete_walk()\u003c/code> 叫 \u003ccode>try_to_unlazy()\u003c/code> 做的，對應實驗 warm 段的最後一行。讀到一半被改會怎樣，看 \u003ca href=\"../05-syscall/05-vdso.html\">Ch5 第 5 回\u003c/a>的序號重疊圖。"},{"type":"fig","fig":{"type":"table","id":"t2","title":"兩種走法","cols":["","RCU-walk","ref-walk"],"rows":[{"cells":["保護記憶體","\u003ccode>rcu_read_lock()\u003c/code>","reference count"]},{"cells":["比對時的改名","\u003ccode>d_seq\u003c/code> 重讀比對","拿 \u003ccode>d_lock\u003c/code> 比對"]},{"cells":["寫共享資料","不寫","寫 \u003ccode>d_lockref\u003c/code>"]},{"cells":["可以睡眠","不可以","可以"]}]}},{"type":"p","html":"ref-walk 放掉 \u003ccode>d_lock\u003c/code> 之後，手上的 reference 擋不住改名。要讀穩定的名字，拿 \u003ccode>d_lock\u003c/code> 或用 \u003ccode>take_dentry_name_snapshot()\u003c/code>。要擋住某目錄裡的改名，拿父目錄的 \u003ccode>i_rwsem\u003c/code>。"},{"type":"aside","kind":"deep","html":"\u003cp>\u003ccode>d_seq\u003c/code> 保護的是單一 dentry 的父子關係和名字。走到 \u003ccode>..\u003c/code> 這類情況要靠全域的 \u003ccode>rename_lock\u003c/code>、掛載點靠 \u003ccode>mount_lock\u003c/code>。\u003ccode>path_init()\u003c/code> 一開始就記下這兩個序號。\u003ccode>Documentation/filesystems/path-lookup.rst\u003c/code> 有完整推導。\u003c/p>","limit":null,"title":null},{"type":"conclude","html":"\u003cb>手法：讀多寫少的結構，用「RCU 保命、序號驗證」取代鎖和 reference count。\u003c/b>","proof":"開已快取的檔案時，整趟只有最後一次 \u003ccode>try_to_unlazy\u003c/code>（把結果轉成有 reference 的），中間沒有任何一次。","cite":[{"file":"fs/namei.c","abs":"/Volumes/LinuxSrc/linux/fs/namei.c","has":"nd->r_seq = __read_seqcount_begin(&rename_lock.seqcount);","line":2714,"approx":null}]}]},{"title":"無法保證時換一套走法，而不是重來一遍","goal":"RCU-walk 碰到做不到的事時，把已經走好的部分保留下來。","problem":"RCU-walk 不能睡眠。快取沒命中要讀磁碟、\u003ccode>d_revalidate\u003c/code> 要問網路檔案系統、走到終點要把結果交給呼叫端，全都需要 reference。整條路徑從頭用 ref-walk 走一次會浪費前面的工作。","lead":null,"blocks":[{"type":"p","html":"\u003ccode>try_to_unlazy()\u003c/code> 把目前位置「合法化」：替手上的 (mount, dentry) 加 reference，然後檢查序號。加不到或序號變了就放棄："},{"type":"code","file":"fs/namei.c","abs":"/Volumes/LinuxSrc/linux/fs/namei.c","title":"static bool try_to_unlazy(struct nameidata *nd)","start":946,"end":973,"lines":[{"n":946,"t":"static bool try_to_unlazy(struct nameidata *nd)","off":false},{"n":947,"t":"{","off":false},{"n":948,"t":"    struct dentry *parent = nd->path.dentry;","off":false,"k":"p","refs":[],"state":null},{"n":949,"t":"","off":false},{"n":950,"t":"    VFS_BUG_ON(!(nd->flags & LOOKUP_RCU));","off":false},{"n":951,"t":"","off":false},{"n":952,"t":"    if (unlikely(nd->flags & LOOKUP_CACHED)) {","off":false},{"n":953,"t":"        drop_links(nd);","off":false},{"n":954,"t":"        nd->depth = 0;","off":false},{"n":955,"t":"        goto out1;","off":false},{"n":956,"t":"    }","off":false},{"n":957,"t":"    if (unlikely(nd->depth && !legitimize_links(nd)))","off":false},{"n":958,"t":"        goto out1;","off":false},{"n":959,"t":"    if (unlikely(!legitimize_path(nd, &nd->path, nd->seq)))","off":false,"k":"leg","refs":[],"state":null},{"n":960,"t":"        goto out;","off":false},{"n":961,"t":"    if (unlikely(!legitimize_root(nd)))","off":false},{"n":962,"t":"        goto out;","off":false},{"n":963,"t":"    leave_rcu(nd);","off":false,"k":"leave","refs":[],"state":null},{"n":964,"t":"    BUG_ON(nd->inode != parent->d_inode);","off":false},{"n":965,"t":"    return true;","off":false},{"n":966,"t":"","off":false},{"n":967,"t":"out1:","off":false},{"n":968,"t":"    nd->path.mnt = NULL;","off":false},{"n":969,"t":"    nd->path.dentry = NULL;","off":false},{"n":970,"t":"out:","off":false},{"n":971,"t":"    leave_rcu(nd);","off":false},{"n":972,"t":"    return false;","off":false},{"n":973,"t":"}","off":false}],"focus":{"p":948,"leg":959,"leave":963},"note":null},{"type":"code","file":"fs/namei.c","abs":"/Volumes/LinuxSrc/linux/fs/namei.c","title":"static bool __legitimize_path(struct path *path, unsigned seq, unsigned mseq)","start":876,"end":890,"lines":[{"n":876,"t":"static bool __legitimize_path(struct path *path, unsigned seq, unsigned mseq)","off":false},{"n":877,"t":"{","off":false},{"n":878,"t":"    int res = __legitimize_mnt(path->mnt, mseq);","off":false,"k":"m","refs":[],"state":null},{"n":879,"t":"    if (unlikely(res)) {","off":false},{"n":880,"t":"        if (res > 0)","off":false},{"n":881,"t":"            path->mnt = NULL;","off":false},{"n":882,"t":"        path->dentry = NULL;","off":false},{"n":883,"t":"        return false;","off":false},{"n":884,"t":"    }","off":false},{"n":885,"t":"    if (unlikely(!lockref_get_not_dead(&path->dentry->d_lockref))) {","off":false,"k":"ref","refs":[],"state":null},{"n":886,"t":"        path->dentry = NULL;","off":false},{"n":887,"t":"        return false;","off":false},{"n":888,"t":"    }","off":false},{"n":889,"t":"    return !read_seqcount_retry(&path->dentry->d_seq, seq);","off":false,"k":"chk","refs":[],"state":null},{"n":890,"t":"}","off":false}],"focus":{"m":878,"ref":885,"chk":889},"note":null},{"type":"p","html":"順序是「先拿 reference，再比序號」。反過來的話，比完和拿之間還可以被改掉。\u003ccode>lockref_get_not_dead()\u003c/code> 拒絕已經開始回收的 dentry。"},{"type":"p","html":"這個「換軌」失敗時，函式回 \u003ccode>-ECHILD\u003c/code>。途中發現序號變了，也直接回 \u003ccode>-ECHILD\u003c/code>。最外層收到它，整條路徑用 ref-walk 重走一次："},{"type":"code","file":"fs/namei.c","abs":"/Volumes/LinuxSrc/linux/fs/namei.c","title":"struct file *do_file_open(int dfd, struct filename *pathname, …)","start":5046,"end":5063,"lines":[{"n":5046,"t":"struct file *do_file_open(int dfd, struct filename *pathname,","off":false},{"n":5047,"t":"        const struct open_flags *op)","off":false},{"n":5048,"t":"{","off":false},{"n":5049,"t":"    struct nameidata nd;","off":false},{"n":5050,"t":"    int flags = op->lookup_flags;","off":false},{"n":5051,"t":"    struct file *filp;","off":false},{"n":5052,"t":"","off":false},{"n":5053,"t":"    if (IS_ERR(pathname))","off":false},{"n":5054,"t":"        return ERR_CAST(pathname);","off":false},{"n":5055,"t":"    set_nameidata(&nd, dfd, pathname, NULL);","off":false},{"n":5056,"t":"    filp = path_openat(&nd, op, flags | LOOKUP_RCU);","off":false,"k":"a","refs":[],"state":null},{"n":5057,"t":"    if (unlikely(filp == ERR_PTR(-ECHILD)))","off":false},{"n":5058,"t":"        filp = path_openat(&nd, op, flags);","off":false,"k":"b","refs":[],"state":null},{"n":5059,"t":"    if (unlikely(filp == ERR_PTR(-ESTALE)))","off":false},{"n":5060,"t":"        filp = path_openat(&nd, op, flags | LOOKUP_REVAL);","off":false,"k":"c","refs":[],"state":null},{"n":5061,"t":"    restore_nameidata();","off":false},{"n":5062,"t":"    return filp;","off":false},{"n":5063,"t":"}","off":false}],"focus":{"a":5056,"b":5058,"c":5060},"note":null},{"type":"p","html":"三次嘗試逐步放寬：先 RCU-walk，再 ref-walk，最後 \u003ccode>LOOKUP_REVAL\u003c/code>（網路檔案系統的資料過期時，全部重新驗證）。"},{"type":"p","html":"用實驗的路徑看兩種結果差在哪裡。RCU-walk 走到 \u003ccode>a\u003c/code> 時，快取裡沒有："},{"type":"fig","fig":{"type":"tree","id":"fb","title":"換成功就從這裡接著走，換失敗就整條重來","alt":"RCU-walk 走到 a 沒有命中；成功時只用 ref-walk 走剩下的 a、b、c，失敗時從根目錄全部重走","width":390,"height":306,"legend":"只畫到 c。綠色是 RCU-walk 走過的，黃色是沒命中的，藍色是要用 ref-walk 走的，灰色是還沒走到。","items":{"t1":{"shape":"text","x":6,"y":18,"label":"RCU-walk 走到 a，快取裡沒有","size":14,"anchor":"start"},"x0":{"shape":"box","x":46,"y":52,"w":58,"h":36,"label":"/","tone":"ok"},"x1":{"shape":"box","x":120,"y":52,"w":58,"h":36,"label":"mnt","tone":"ok"},"x2":{"shape":"box","x":194,"y":52,"w":58,"h":36,"label":"a","tone":"warn"},"x3":{"shape":"box","x":268,"y":52,"w":58,"h":36,"label":"b","tone":"mute"},"x4":{"shape":"box","x":342,"y":52,"w":58,"h":36,"label":"c","tone":"mute"},"t2":{"shape":"text","x":6,"y":118,"label":"成功：抓住 mnt，剩下的換 ref-walk","size":14,"anchor":"start","tone":"ok"},"y0":{"shape":"box","x":46,"y":152,"w":58,"h":36,"label":"/","tone":"ok"},"y1":{"shape":"box","x":120,"y":152,"w":58,"h":36,"label":"mnt","tone":"ok"},"y2":{"shape":"box","x":194,"y":152,"w":58,"h":36,"label":"a","tone":"accent"},"y3":{"shape":"box","x":268,"y":152,"w":58,"h":36,"label":"b","tone":"accent"},"y4":{"shape":"box","x":342,"y":152,"w":58,"h":36,"label":"c","tone":"accent"},"t3":{"shape":"text","x":6,"y":218,"label":"失敗（-ECHILD）：整條用 ref-walk 重走","size":14,"anchor":"start","tone":"red"},"z0":{"shape":"box","x":46,"y":252,"w":58,"h":36,"label":"/","tone":"accent"},"z1":{"shape":"box","x":120,"y":252,"w":58,"h":36,"label":"mnt","tone":"accent"},"z2":{"shape":"box","x":194,"y":252,"w":58,"h":36,"label":"a","tone":"accent"},"z3":{"shape":"box","x":268,"y":252,"w":58,"h":36,"label":"b","tone":"accent"},"z4":{"shape":"box","x":342,"y":252,"w":58,"h":36,"label":"c","tone":"accent"}},"edges":{"xe0":{"from":"x0","to":"x1"},"xe1":{"from":"x1","to":"x2"},"xe2":{"from":"x2","to":"x3"},"xe3":{"from":"x3","to":"x4"},"ye0":{"from":"y0","to":"y1"},"ye1":{"from":"y1","to":"y2"},"ye2":{"from":"y2","to":"y3"},"ye3":{"from":"y3","to":"y4"},"ze0":{"from":"z0","to":"z1"},"ze1":{"from":"z1","to":"z2"},"ze2":{"from":"z2","to":"z3"},"ze3":{"from":"z3","to":"z4"}},"hot":["y1","z0"]}},{"type":"p","html":"「抓住」就是前面的「先拿 reference，再比序號」，理由和 \u003ca href=\"../12-virtual-memory/02-fault-entry.html\">Ch12 第 2 回\u003c/a>「先加計數，再比號碼」相同。"},{"type":"conclude","html":"\u003cb>手法：快路徑寫成「樂觀、可放棄」，放棄時分兩級：就地升級，或整個重做。\u003c/b>","proof":"清掉快取後第一次開檔，trace 裡有 \u003ccode>try_to_unlazy &lt;- lookup_fast\u003c/code> 一次，之後三次 \u003ccode>lookup_slow\u003c/code> 不再嘗試 RCU。","cite":[{"file":"fs/namei.c","abs":"/Volumes/LinuxSrc/linux/fs/namei.c","has":"return ERR_PTR(-ECHILD);","line":1868,"approx":1868}]}]},{"title":"快取沒有時讓同名查找只做一次","goal":"兩個 task 同時查同一個不在快取的名字，檔案系統只被問一次。","problem":"快取沒命中要呼叫 \u003ccode>i_op->lookup\u003c/code>，可能睡很久。同時，別人可能正在查同一個名字。兩邊各自讀磁碟、各自建一個 dentry，就會有兩個物件代表同一個名字。","lead":null,"blocks":[{"type":"code","file":"fs/namei.c","abs":"/Volumes/LinuxSrc/linux/fs/namei.c","title":"static struct dentry *__lookup_slow(const struct qstr *name, …)","start":1904,"end":1938,"lines":[{"n":1904,"t":"static struct dentry *__lookup_slow(const struct qstr *name,","off":false},{"n":1905,"t":"                    struct dentry *dir,","off":false},{"n":1906,"t":"                    unsigned int flags)","off":false},{"n":1907,"t":"{","off":false},{"n":1908,"t":"    struct dentry *dentry, *old;","off":false},{"n":1909,"t":"    struct inode *inode = dir->d_inode;","off":false},{"n":1910,"t":"","off":false},{"n":1911,"t":"    /* Don't go there if it's already dead */","off":false},{"n":1912,"t":"    if (unlikely(IS_DEADDIR(inode)))","off":false,"k":"dead","refs":[],"state":null},{"n":1913,"t":"        return ERR_PTR(-ENOENT);","off":false},{"n":1914,"t":"again:","off":false},{"n":1915,"t":"    dentry = d_alloc_parallel(dir, name);","off":false,"k":"al","refs":[],"state":null},{"n":1916,"t":"    if (IS_ERR(dentry))","off":false},{"n":1917,"t":"        return dentry;","off":false},{"n":1918,"t":"    if (unlikely(!d_in_lookup(dentry))) {","off":false,"k":"in","refs":[],"state":null},{"n":1919,"t":"        int error = d_revalidate(inode, name, dentry, flags);","off":false},{"n":1920,"t":"        if (unlikely(error \u003c= 0)) {","off":false},{"n":1921,"t":"            if (!error) {","off":false},{"n":1922,"t":"                d_invalidate(dentry);","off":false},{"n":1923,"t":"                dput(dentry);","off":false},{"n":1924,"t":"                goto again;","off":false},{"n":1925,"t":"            }","off":false},{"n":1926,"t":"            dput(dentry);","off":false},{"n":1927,"t":"            dentry = ERR_PTR(error);","off":false},{"n":1928,"t":"        }","off":false},{"n":1929,"t":"    } else {","off":false},{"n":1930,"t":"        old = inode->i_op->lookup(inode, dentry, flags);","off":false,"k":"lk","refs":[],"state":null},{"n":1931,"t":"        d_lookup_done(dentry);","off":false,"k":"done","refs":[],"state":null},{"n":1932,"t":"        if (unlikely(old)) {","off":false},{"n":1933,"t":"            dput(dentry);","off":false},{"n":1934,"t":"            dentry = old;","off":false},{"n":1935,"t":"        }","off":false},{"n":1936,"t":"    }","off":false},{"n":1937,"t":"    return dentry;","off":false},{"n":1938,"t":"}","off":false}],"focus":{"dead":1912,"al":1915,"in":1918,"lk":1930,"done":1931},"note":null},{"type":"p","html":"\u003ccode>d_alloc_parallel()\u003c/code> 先掛一個標記「查找中」（\u003ccode>d_in_lookup\u003c/code>）的 dentry。第一個來的呼叫 \u003ccode>->lookup\u003c/code>，之後來的看到標記就等它完成。"},{"type":"p","html":"呼叫端用目錄 inode 的 \u003ccode>i_rwsem\u003c/code> 保護："},{"type":"code","file":"fs/namei.c","abs":"/Volumes/LinuxSrc/linux/fs/namei.c","title":"static noinline struct dentry *lookup_slow(const struct qstr *name, …)","start":1940,"end":1950,"lines":[{"n":1940,"t":"static noinline struct dentry *lookup_slow(const struct qstr *name,","off":false},{"n":1941,"t":"                  struct dentry *dir,","off":false},{"n":1942,"t":"                  unsigned int flags)","off":false},{"n":1943,"t":"{","off":false},{"n":1944,"t":"    struct inode *inode = dir->d_inode;","off":false},{"n":1945,"t":"    struct dentry *res;","off":false},{"n":1946,"t":"    inode_lock_shared(inode);","off":false,"k":"l","refs":[],"state":null},{"n":1947,"t":"    res = __lookup_slow(name, dir, flags | LOOKUP_SHARED);","off":false,"k":"c","refs":[],"state":null},{"n":1948,"t":"    inode_unlock_shared(inode);","off":false},{"n":1949,"t":"    return res;","off":false},{"n":1950,"t":"}","off":false}],"focus":{"l":1946,"c":1947},"note":null},{"type":"p","html":"查找用\u003cb>共享\u003c/b>模式，多個不同名字可以同時查；建立和刪除拿\u003cb>獨占\u003c/b>模式，所以查找期間，經由 VFS 的建立和刪除不會插進來（網路檔案系統的遠端修改不受它管）。寫檔案系統的 \u003ccode>->lookup\u003c/code> 時要假設：同一個目錄可能同時有多個 \u003ccode>lookup\u003c/code> 在跑。"},{"type":"p","html":"兩個 task 查同一個目錄下的同一個名字。看後到的那個在等什麼："},{"type":"fig","fig":{"type":"timeline","id":"par","title":"第一個去問，後到的等同一個答案","alt":"先來的掛上查找中的 dentry 並呼叫 ext4_lookup，後到的看到它就睡著等，完成後兩邊用同一個 dentry","width":390,"height":226,"legend":"不按比例。省略後到的醒來後核對名字和父目錄，不符就重查。","items":{"l1":{"shape":"text","x":6,"y":34,"label":"先來的","size":14,"anchor":"start"},"l2":{"shape":"text","x":6,"y":80,"label":"後到的","size":14,"anchor":"start"},"l3":{"shape":"text","x":6,"y":126,"label":"dentry","size":14,"anchor":"start"},"a1":{"shape":"bar","x":62,"y":34,"w":60,"h":28,"label":"先佔位","tone":"accent"},"a2":{"shape":"bar","x":126,"y":34,"w":162,"h":28,"label":"ext4_lookup()，讀磁碟","tone":"warn"},"a3":{"shape":"bar","x":292,"y":34,"w":92,"h":28,"label":"拿到結果","tone":"ok"},"b1":{"shape":"bar","x":150,"y":80,"w":62,"h":28,"label":"看到佔位","tone":"plain"},"b2":{"shape":"bar","x":216,"y":80,"w":72,"h":28,"label":"睡著等","tone":"mute"},"b3":{"shape":"bar","x":292,"y":80,"w":92,"h":28,"label":"用同一個","tone":"ok"},"c1":{"shape":"bar","x":126,"y":126,"w":162,"h":28,"label":"查找中","tone":"warn"},"c2":{"shape":"bar","x":292,"y":126,"w":92,"h":28,"label":"可以用了","tone":"ok"},"t":{"shape":"text","x":6,"y":176,"label":"ext4_lookup() 只呼叫一次，dentry 只留一個。","size":14,"anchor":"start","tone":"ok"},"t2":{"shape":"text","x":6,"y":204,"label":"查別的名字的人不必等這一個。","size":14,"anchor":"start"}},"edges":{},"hot":["c1","b2"]}},{"type":"p","html":"兩個 task 拿的都是目錄 \u003ccode>i_rwsem\u003c/code> 的共享模式，所以後到的進得來，才看得到佔位的 dentry。"},{"type":"aside","kind":"deep","html":"\u003cp>\u003ccode>->lookup\u003c/code> 通常用 \u003ccode>d_splice_alias()\u003c/code> 回傳結果，它可能回傳另一個已存在的 dentry（例如 NFS 匯出時的目錄），所以上面要處理 \u003ccode>old\u003c/code>。\u003c/p>","limit":null,"title":null},{"type":"conclude","html":"\u003cb>手法：先放一個「處理中」的佔位物件，讓後來者等它，而不是拿一把大鎖擋所有人。\u003c/b>","proof":"清快取後第一次開 \u003ccode>/mnt/a/b/c/data\u003c/code>：\u003ccode>ext4_lookup\u003c/code> 4 次（\u003ccode>a\u003c/code>、\u003ccode>b\u003c/code>、\u003ccode>c\u003c/code>、\u003ccode>data\u003c/code>），\u003ccode>mnt\u003c/code> 是掛載點，本來就在快取裡。"}]}],"minutes":15,"prev":{"n":1,"title":"一個 read 接上所有檔案系統","href":"01-four-objects.html","ready":true},"nextCh":{"n":3,"title":"從 openat 到 page cache","href":"03-open-read.html","ready":true},"toc":[{"n":1,"title":"一個 read 接上所有檔案系統","href":"01-four-objects.html"},{"n":2,"title":"把路徑字串變成 dentry","href":"02-path-walk.html"},{"n":3,"title":"從 openat 到 page cache","href":"03-open-read.html"},{"n":4,"title":"bio：一段 I/O 的描述","href":"04-bio.html"},{"n":5,"title":"blk-mq：多佇列的送出與完成","href":"05-blk-mq.html"}],"meta":{"branch":"HEAD","commit":"87b69755cfd3","sha":"87b69755cfd30f028f8f8822a7f1ea88036f7d88","dirty":[],"generated":"2026-12-25 14:51","config":{"path":"/Users/robert/Desktop/linux-tutor/builds/b1/.config","hash":"fb5e04752e0cf64f"},"files":["fs/dcache.c","fs/namei.c"],"variant":"Linux 7.4（87b69755cfd3），arm64，build B1","root":"/Volumes/LinuxSrc/linux"}};
 /*__END__*/
 (function () {
 'use strict';
@@ -340,7 +1487,10 @@ function drawMemory(f, host, stateName) {
 }
 
 function drawFlow(f, host, ctx) {
-  const nodes = f.nodes, cols = Math.max(...nodes.map(n => n.col)) + 1, rows = Math.max(...nodes.map(n => n.row)) + 1;
+  // 有些圖的 col/row 從 1 開始：減掉最小值，左邊和上面才不會空一格
+  const c0 = Math.min(...f.nodes.map(n => n.col)), r0 = Math.min(...f.nodes.map(n => n.row));
+  const nodes = f.nodes.map(n => ({ ...n, col: n.col - c0, row: n.row - r0 }));
+  const cols = Math.max(...nodes.map(n => n.col + (n.span || 1))), rows = Math.max(...nodes.map(n => n.row)) + 1;
   const W = 820, padX = 12, nw = Math.min(f.nodeW || 168, (W - padX * 2) / cols - 22), nh = f.nodeH || 54, rowH = nh + (f.gapY || 46);
   const colW = (W - padX * 2) / cols, H = rows * rowH - (f.gapY || 46) + 24;
   // a node is as wide as its label needs (up to its column span), centred in its cell
@@ -438,7 +1588,7 @@ const FIGS = {}; // id -> {f, host, sel}
 function figure(f, ctx) {
   const box = document.createElement('figure'); box.className = 'fig'; box.id = 'fig-' + f.id; box.dataset.ref = f.id;
   const states = f.type === 'memory' && f.states && f.states.length > 1 ? f.states : null;
-  box.innerHTML = `<div class="ft">${f.title ? `<span class="t">${esc(f.title)}</span>` : ''}${states ? `<div class="tabs">${states.map((s, i) => `<button type="button" data-st="${esc(s.name)}" class="${i ? '' : 'on'}">${esc(s.name)}</button>`).join('')}</div>` : ''}${f.hint !== false && (states || f.type === 'flow' || f.type === 'memory') ? '<span class="fx-hint">滑過程式碼或虛線字，圖上會亮</span>' : ''}</div><div class="body"></div>${f.type === 'memory' ? '<p class="stnote"></p>' : ''}${f.caption ? `<figcaption>${f.caption}</figcaption>` : ''}`;
+  box.innerHTML = `<div class="ft">${f.title ? `<span class="t">${esc(f.title)}</span>` : ''}${['flow', 'memory', 'queue'].includes(f.type) ? '<span class="fx-swipe">可左右滑動</span>' : ''}${states ? `<div class="tabs">${states.map((s, i) => `<button type="button" data-st="${esc(s.name)}" class="${i ? '' : 'on'}">${esc(s.name)}</button>`).join('')}</div>` : ''}${f.hint !== false && (states || f.type === 'flow' || f.type === 'memory') ? '<span class="fx-hint">滑過程式碼或虛線字，圖上會亮</span>' : ''}</div><div class="body"></div>${f.type === 'memory' ? '<p class="stnote"></p>' : ''}${f.caption ? `<figcaption>${f.caption}</figcaption>` : ''}`;
   const host = $('.body', box);
   const rec = FIGS[f.id] = { f, host, box, sel: states ? states[0].name : null };
   rec.show = name => {

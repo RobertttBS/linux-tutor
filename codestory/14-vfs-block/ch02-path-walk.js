@@ -3,6 +3,17 @@ const path = require('path');
 const S = require('../../tools/code-story/scripts/story-lib.js');
 const P = S.project({ root: '/Volumes/LinuxSrc/linux', config: path.resolve(__dirname, '../../builds/b1/.config') });
 const N = 'fs/namei.c', D = 'fs/dcache.c';
+// 圖用的小工具：文字、方塊、時間條、一列相連的路徑
+const T = (x, y, label, o = {}) => ({ shape: 'text', x, y, label, size: 14, ...o });
+const L = (y, label, o = {}) => T(6, y, label, { anchor: 'start', ...o });
+const B = (x, y, w, h, label, o = {}) => ({ shape: 'box', x, y, w, h, label, ...o });
+const bar = (x1, x2, y, label, tone) => ({ shape: 'bar', x: x1, y, w: x2 - x1, h: 28, label, tone });
+const row = (i, p, n, res) => { const y = 56 + 84 * i; return { ['p' + i]: B(60, y, 96, 44, p, { sub: '父目錄' }), ['s' + i]: T(129, y, '＋'), ['n' + i]: B(192, y, 84, 44, `「${n}」`, { sub: '名字' }), ['r' + i]: B(324, y, 112, 44, 'dentry ' + res, { sub: '查到', tone: 'ok' }) }; };
+const walk = (k, y, tones) => Object.fromEntries(['/', 'mnt', 'a', 'b', 'c'].map((t, i) => [k + i, B(46 + 74 * i, y, 58, 36, t, { tone: tones[i] })]));
+const walkE = k => Object.fromEntries([0, 1, 2, 3].map(i => [k + 'e' + i, { from: k + i, to: k + (i + 1) }]));
+const side = (k, cx, sub, tone) => ({ [k + 'r']: B(cx, 76, 120, 44, '/', { sub, tone }), [k + 'u']: B(cx, 146, 120, 44, 'usr', { sub, tone }), [k + 'l']: B(cx, 216, 120, 44, 'lib', { sub, tone }),
+  ...Object.fromEntries([0, 1, 2, 3].map(i => [k + i, { shape: 'circle', x: cx - 66 + 44 * i, y: 292, r: 18, label: 'f' + i, tone: 'warn' }])), [k + 't']: T(cx, 328, '各寫自己的 dentry', { size: 13 }) });
+const sideE = k => ({ [k + 'ru']: { from: k + 'r', to: k + 'u' }, [k + 'ul']: { from: k + 'u', to: k + 'l' }, ...Object.fromEntries([0, 1, 2, 3].map(i => [k + 'e' + i, { from: k + 'l', to: k + i }])) });
 
 P.chapter({ series: __dirname + '/series.json', n: 2 })
 .recall('上回看到四個物件：<code>file</code> 指向 <code>dentry</code>，<code>dentry</code> 指向 <code>inode</code>。<code>open()</code> 拿到的只是一串字元，例如 <code>/mnt/a/b/c/data</code>。這回把這串字元變成 dentry。')
@@ -15,11 +26,12 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
   from: 'hlist_bl_for_each_entry_rcu(dentry, node, b, d_hash) {', to: 'spin_unlock(&dentry->d_lock);\n\t\tbreak;'.split('\n')[1], toNear: 2752,
   focus: { h: 'if (dentry->d_name.hash != hash)', p: 'if (dentry->d_parent != parent)', u: 'if (d_unhashed(dentry))', ref: 'dentry->d_lockref.count++;' } })
 .p('比對順序由便宜到貴：hash 值、父目錄、是否已移出 hash、最後才比字串。找到後增加 reference count，之後呼叫端必須 <code>dput()</code>。reference count 只保住 dentry 的生命週期，不阻止 <code>d_move()</code> 改它的名字或父目錄。')
-.fig({ type: 'flow', id: 'ht', title: '鍵是（父目錄, 名字）', nodes: [
-  { id: 'root', label: '/', sub: 'dentry', kind: 'mem', col: 1, row: 1 }, { id: 'mnt', label: 'mnt', sub: '掛載點', kind: 'mem', col: 2, row: 1 },
-  { id: 'a', label: 'a', kind: 'mem', col: 3, row: 1 }, { id: 'b', label: 'b', kind: 'mem', col: 4, row: 1 },
-  { id: 'h', label: 'dentry_hashtable', sub: 'hash(parent, name)', kind: 'mem', col: 2, row: 2, span: 2 } ],
- edges: [ { from: 'root', to: 'mnt', kind: 'pass' }, { from: 'mnt', to: 'a', kind: 'pass' }, { from: 'a', to: 'b', kind: 'pass' }, { from: 'h', to: 'b', kind: 'data', label: '查 (a, "b")' } ] })
+.p('從 <code>/mnt</code> 往下走 <code>a/b/c</code>，要查三次。看每次的父目錄從哪裡來：')
+.fig({ type: 'tree', id: 'ht', title: '這次查到的，就是下次的父目錄', alt: '依序用 mnt 與 a、dentry a 與 b、dentry b 與 c 當鍵查 hash table，每次查到的 dentry 當下一次的父目錄',
+  width: 390, height: 266, legend: '每一列查同一張全域 hash table。mnt 指掛在那裡的檔案系統的根目錄。',
+  items: { h1: T(124, 16, '查表用的鍵'), h2: T(324, 16, '結果'), ...row(0, 'mnt', 'a', 'a'), ...row(1, 'dentry a', 'b', 'b'), ...row(2, 'dentry b', 'c', 'c') },
+  edges: { q0: { from: 'n0', to: 'r0' }, q1: { from: 'n1', to: 'r1' }, q2: { from: 'n2', to: 'r2' }, u0: { from: 'r0', to: 'p1', dashed: true }, u1: { from: 'r1', to: 'p2', dashed: true } }, hot: ['u0', 'u1'] })
+.p('前面走過的路已經濃縮在父目錄這個 dentry 裡，所以鍵不必是整條路徑。')
 .aside('<p>沒人使用的 dentry（count 為 0）不會立刻釋放，放在 LRU 上，記憶體吃緊時才回收。<code>retain_dentry()</code> 決定要不要留：已經移出 hash、或設了 <code>DCACHE_DONTCACHE</code> 的不留。</p>', { kind: 'deep' })
 .conclude('名稱查找結果被快取成 dentry，鍵是（父目錄, 名字），不是整條路徑字串。',
   { proof: '實驗裡第二次開同一個檔案，5 次 <code>lookup_fast</code>，沒有任何 <code>ext4_lookup</code>。', cite: [D, 'struct hlist_bl_head *b = d_hash(hash);'] })
@@ -46,6 +58,12 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
   focus: { s: 'seq = raw_seqcount_begin(&dentry->d_seq);', p: 'if (dentry->d_parent != parent)', o: '*seqp = seq;' } })
 .p('注意沒有 <code>spin_lock</code>，也沒有 <code>count++</code>。回傳 dentry 的同時回傳序號。呼叫端用完資料後，必須用 <code>read_seqcount_retry()</code> 驗證序號。')
 .p('這叫 <b>RCU-walk</b>。上一節那種拿鎖加 count 的叫 <b>ref-walk</b>。')
+.p('4 顆 CPU 同時開 <code>/usr/lib</code> 下四個不同的檔案。比較兩邊上面三層，也就是大家都要經過的目錄：')
+.fig({ type: 'tree', id: 'hot', title: '大家都經過的目錄，有沒有人在寫', alt: '左邊 ref-walk 時四顆 CPU 都寫根目錄、usr、lib；右邊 RCU-walk 時這三層只讀，各 CPU 只寫自己那個檔案的 dentry',
+  width: 390, height: 344, legend: 'f0 到 f3 是四個檔案，全部在快取裡。省略掛載點的計數。',
+  items: { ta: T(97, 20, 'ref-walk', { size: 16 }), tb: T(293, 20, 'RCU-walk', { size: 16 }), ...side('a', 97, '4 顆 CPU 都寫', 'red'), ...side('b', 293, '4 顆 CPU 只讀', 'ok') },
+  edges: { ...sideE('a'), ...sideE('b') } })
+.p('寫的是 dentry 的 <code>d_lockref</code>（鎖和計數）。右邊終點那次寫入，是 <code>complete_walk()</code> 叫 <code>try_to_unlazy()</code> 做的，對應實驗 warm 段的最後一行。讀到一半被改會怎樣，看 Ch5 第 5 回的序號重疊圖。')
 .fig({ type: 'table', id: 't2', title: '兩種走法', cols: ['', 'RCU-walk', 'ref-walk'], rows: [
   { cells: ['保護記憶體', '<code>rcu_read_lock()</code>', 'reference count'] },
   { cells: ['比對時的改名', '<code>d_seq</code> 重讀比對', '拿 <code>d_lock</code> 比對'] },
@@ -65,15 +83,17 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
 .code({ file: N, fn: 'static bool __legitimize_path(struct path *path, unsigned seq, unsigned mseq)',
   focus: { m: 'int res = __legitimize_mnt(path->mnt, mseq);', ref: 'if (unlikely(!lockref_get_not_dead(&path->dentry->d_lockref))) {', chk: 'return !read_seqcount_retry(&path->dentry->d_seq, seq);' } })
 .p('順序是「先拿 reference，再比序號」。反過來的話，比完和拿之間還可以被改掉。<code>lockref_get_not_dead()</code> 拒絕已經開始回收的 dentry。')
-.p('這個「換軌」失敗時，函式回 <code>-ECHILD</code>。最外層收到它，整條路徑用 ref-walk 重走一次：')
+.p('這個「換軌」失敗時，函式回 <code>-ECHILD</code>。途中發現序號變了，也直接回 <code>-ECHILD</code>。最外層收到它，整條路徑用 ref-walk 重走一次：')
 .code({ file: N, fn: 'struct file *do_file_open(int dfd, struct filename *pathname,', focus: { a: 'filp = path_openat(&nd, op, flags | LOOKUP_RCU);', b: 'filp = path_openat(&nd, op, flags);', c: 'filp = path_openat(&nd, op, flags | LOOKUP_REVAL);' } })
 .p('三次嘗試逐步放寬：先 RCU-walk，再 ref-walk，最後 <code>LOOKUP_REVAL</code>（網路檔案系統的資料過期時，全部重新驗證）。')
-.fig({ type: 'flow', id: 'fb', title: '退路有兩層', nodes: [
-  { id: 'r', label: 'RCU-walk', sub: '不寫共享資料', kind: 'code', col: 1, row: 1 },
-  { id: 'u', label: 'try_to_unlazy', sub: '目前位置加 reference', kind: 'note', col: 2, row: 1 },
-  { id: 'f', label: 'ref-walk', sub: '從目前位置繼續', kind: 'code', col: 3, row: 1 },
-  { id: 'e', label: '-ECHILD', sub: '整條重走 ref-walk', kind: 'bad', col: 2, row: 2 } ],
- edges: [ { from: 'r', to: 'u', kind: 'pass' }, { from: 'u', to: 'f', kind: 'pass', label: '成功' }, { from: 'u', to: 'e', kind: 'drop', label: '失敗' } ] })
+.p('用實驗的路徑看兩種結果差在哪裡。RCU-walk 走到 <code>a</code> 時，快取裡沒有：')
+.fig({ type: 'tree', id: 'fb', title: '換成功就從這裡接著走，換失敗就整條重來', alt: 'RCU-walk 走到 a 沒有命中；成功時只用 ref-walk 走剩下的 a、b、c，失敗時從根目錄全部重走',
+  width: 390, height: 306, legend: '只畫到 c。綠色是 RCU-walk 走過的，黃色是沒命中的，藍色是要用 ref-walk 走的，灰色是還沒走到。',
+  items: { t1: L(18, 'RCU-walk 走到 a，快取裡沒有'), ...walk('x', 52, ['ok', 'ok', 'warn', 'mute', 'mute']),
+    t2: L(118, '成功：抓住 mnt，剩下的換 ref-walk', { tone: 'ok' }), ...walk('y', 152, ['ok', 'ok', 'accent', 'accent', 'accent']),
+    t3: L(218, '失敗（-ECHILD）：整條用 ref-walk 重走', { tone: 'red' }), ...walk('z', 252, ['accent', 'accent', 'accent', 'accent', 'accent']) },
+  edges: { ...walkE('x'), ...walkE('y'), ...walkE('z') }, hot: ['y1', 'z0'] })
+.p('「抓住」就是前面的「先拿 reference，再比序號」，理由和 Ch12 第 2 回「先加計數，再比號碼」相同。')
 .conclude('<b>手法：快路徑寫成「樂觀、可放棄」，放棄時分兩級：就地升級，或整個重做。</b>',
   { proof: '清掉快取後第一次開檔，trace 裡有 <code>try_to_unlazy &lt;- lookup_fast</code> 一次，之後三次 <code>lookup_slow</code> 不再嘗試 RCU。', cite: [N, 'return ERR_PTR(-ECHILD);', 1868] })
 
@@ -86,8 +106,16 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
 .p('呼叫端用目錄 inode 的 <code>i_rwsem</code> 保護：')
 .code({ file: N, fn: 'static noinline struct dentry *lookup_slow(const struct qstr *name,', focus: { l: 'inode_lock_shared(inode);', c: 'res = __lookup_slow(name, dir, flags | LOOKUP_SHARED);' } })
 .p('查找用<b>共享</b>模式，多個不同名字可以同時查；建立和刪除拿<b>獨占</b>模式，所以查找期間，經由 VFS 的建立和刪除不會插進來（網路檔案系統的遠端修改不受它管）。寫檔案系統的 <code>->lookup</code> 時要假設：同一個目錄可能同時有多個 <code>lookup</code> 在跑。')
-.fig({ type: 'chain', id: 'slow', items: [
-  { id: 's1', fn: 'lookup_slow()', depth: 0, note: 'i_rwsem 共享' }, { id: 's2', fn: 'd_alloc_parallel()', depth: 1, note: '掛「查找中」的 dentry' }, { id: 's3', fn: 'i_op->lookup() = ext4_lookup()', depth: 1, cls: 'hot', note: '讀目錄區塊' }, { id: 's4', fn: 'd_lookup_done()', depth: 1, note: '喚醒等的人' } ] })
+.p('兩個 task 查同一個目錄下的同一個名字。看後到的那個在等什麼：')
+.fig({ type: 'timeline', id: 'par', title: '第一個去問，後到的等同一個答案', alt: '先來的掛上查找中的 dentry 並呼叫 ext4_lookup，後到的看到它就睡著等，完成後兩邊用同一個 dentry',
+  width: 390, height: 226, legend: '不按比例。省略後到的醒來後核對名字和父目錄，不符就重查。',
+  items: { l1: L(34, '先來的'), l2: L(80, '後到的'), l3: L(126, 'dentry'),
+    a1: bar(62, 122, 34, '先佔位', 'accent'), a2: bar(126, 288, 34, 'ext4_lookup()，讀磁碟', 'warn'), a3: bar(292, 384, 34, '拿到結果', 'ok'),
+    b1: bar(150, 212, 80, '看到佔位', 'plain'), b2: bar(216, 288, 80, '睡著等', 'mute'), b3: bar(292, 384, 80, '用同一個', 'ok'),
+    c1: bar(126, 288, 126, '查找中', 'warn'), c2: bar(292, 384, 126, '可以用了', 'ok'),
+    t: L(176, 'ext4_lookup() 只呼叫一次，dentry 只留一個。', { tone: 'ok' }), t2: L(204, '查別的名字的人不必等這一個。') },
+  edges: {}, hot: ['c1', 'b2'] })
+.p('兩個 task 拿的都是目錄 <code>i_rwsem</code> 的共享模式，所以後到的進得來，才看得到佔位的 dentry。')
 .aside('<p><code>->lookup</code> 通常用 <code>d_splice_alias()</code> 回傳結果，它可能回傳另一個已存在的 dentry（例如 NFS 匯出時的目錄），所以上面要處理 <code>old</code>。</p>', { kind: 'deep' })
 .conclude('<b>手法：先放一個「處理中」的佔位物件，讓後來者等它，而不是拿一把大鎖擋所有人。</b>',
   { proof: '清快取後第一次開 <code>/mnt/a/b/c/data</code>：<code>ext4_lookup</code> 4 次（<code>a</code>、<code>b</code>、<code>c</code>、<code>data</code>），<code>mnt</code> 是掛載點，本來就在快取裡。' })

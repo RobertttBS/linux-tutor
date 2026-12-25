@@ -4,6 +4,16 @@ const S = require('../../tools/code-story/scripts/story-lib.js');
 const P = S.project({ root: '/Volumes/LinuxSrc/linux', config: path.resolve(__dirname, '../../builds/b1/.config') });
 const C = 'block/blk-core.c', MQ = 'block/blk-mq.c', M = 'block/blk-merge.c';
 
+// 圖用的小工具：文字、方塊、靠左文字、時間區間
+const T = (x, y, label, o = {}) => ({ shape: 'text', x, y, label, size: 14, ...o });
+const B = (x, y, w, h, label, o = {}) => ({ shape: 'box', x, y, w, h, ...(label ? { label } : {}), ...o });
+const L = (y, label, o = {}) => T(6, y, label, { anchor: 'start', ...o });
+const bar = (x1, x2, y, label, tone = 'plain') => ({ shape: 'bar', x: x1, y, w: x2 - x1, h: 28, ...(label ? { label } : {}), tone });
+const fr = (x, y, label, tone = 'plain') => B(x, y, 156, 36, label, { tone });
+const endG = (k, y, title, first) => ({ [k + 't']: L(y, title), [k + 'l1']: L(y + 32, '前半'), [k + 'l2']: L(y + 70, '後半'), [k + 'l3']: L(y + 108, '計數'),
+  [k + 'a']: bar(52, first ? 150 : 296, y + 32, '讀取中', 'accent'), [k + 'b']: bar(66, first ? 296 : 150, y + 70, '讀取中', 'warn'),
+  [k + 'c2']: bar(52, 150, y + 108, '2'), [k + 'c1']: bar(154, 296, y + 108, '1：還不通知'), [k + 'c0']: bar(300, 384, y + 108, '0：通知', 'ok') });
+
 P.chapter({ series: __dirname + '/series.json', n: 4 })
 .recall('冷讀 1 MiB 時，<code>ext4</code> 送出 46 個 <code>bio</code>，其中只有 4 個是檔案資料。每個 <code>bio</code> 帶著裝置、sector、記憶體和完成函式。這回跟著它走進 block 層。')
 
@@ -31,6 +41,14 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
 .code({ file: C, fn: 'void submit_bio_noacct_nocheck(struct bio *bio, bool split)', from: 'if (current->bio_list) {', to: '__submit_bio_noacct(bio);', title: 'submit_bio_noacct_nocheck()（節錄：分派）',
   focus: { q: 'if (current->bio_list) {', head: 'bio_list_add_head(&current->bio_list[0], bio);', tail: 'bio_list_add(&current->bio_list[0], bio);', mq: '__submit_bio_noacct_mq(bio);' } })
 .code({ file: C, fn: 'static void __submit_bio_noacct_mq(struct bio *bio)', focus: { set: 'current->bio_list = bio_list;', loop: '} while ((bio = bio_list_pop(&bio_list[0])));', clr: 'current->bio_list = NULL;' } })
+.p('看圖比較兩種做法各用掉幾段 stack（待送清單就是 <code>current->bio_list</code>）：')
+.fig({ type: 'tree', id: 'rec', title: '疊再多層，stack 也不會變深', alt: '左邊直接呼叫時每多一層裝置就多一段 stack。右邊把下一層的 bio 記進待送清單就返回，由外層迴圈再送，stack 深度固定',
+  width: 390, height: 316, legend: '例子是邏輯磁區疊在 RAID 0 上。除了待送清單，每個長方形是一段 stack，不按比例。',
+  items: { t1: T(92, 16, '假設：直接呼叫下一層', { tone: 'red' }), t2: T(298, 16, '實際：先記進待送清單', { tone: 'ok' }),
+    a0: fr(92, 52, '檔案系統'), a1: fr(92, 108, '邏輯磁區', 'warn'), a2: fr(92, 164, 'RAID 0', 'warn'), a3: fr(92, 220, '磁碟', 'red'), a4: T(92, 256, '每多一層，再深一段', { size: 13 }),
+    b0: fr(298, 52, '檔案系統'), b1: fr(298, 108, '外層迴圈', 'accent'), b2: fr(298, 164, '這一層：邏輯磁區', 'ok'), li: B(298, 246, 156, 46, '待送清單', { sub: '記著 RAID 0 的 bio' }), b4: T(298, 290, '返回後，迴圈拿出來再送', { size: 13 }) },
+  edges: { x0: { from: 'a0', to: 'a1' }, x1: { from: 'a1', to: 'a2' }, x2: { from: 'a2', to: 'a3' }, y0: { from: 'b0', to: 'b1' }, y1: { from: 'b1', to: 'b2' }, y2: { from: 'b2', to: 'li', label: '記下就返回' } }, hot: ['li', 'y2'] })
+.p('下一層的 bio 要等目前這一層返回後才送，所以疊幾層 stack 都一樣深。')
 .p('沒有自己 <code>submit_bio</code> 的裝置（一般的 <code>blk-mq</code> 磁碟）走上面這個短迴圈。虛擬裝置走較長的版本，它把新 bio 依「同一層」和「下一層」排序，先做下層。')
 .aside('<p><code>split</code> 參數決定插在清單頭或尾：切割剩下的部分要排在最前面，才能緊接著原本的順序處理。</p>', { kind: 'deep' })
 .conclude('<b>手法：把遞迴換成 task 上的工作清單。</b>',
@@ -46,8 +64,15 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
   focus: { s: 'struct bio *split = bio_split(bio, split_sectors, GFP_NOIO, bs);', ch: 'bio_chain(split, bio);', re: 'submit_bio_noacct_nocheck(bio, true);', ret: 'return split;' } })
 .p('<code>bio_split()</code> 複製出前半段，原本的 <code>bio</code> 游標往後推成剩下的部分。前半直接繼續走，後半放回清單。')
 .code({ file: 'block/bio.c', fn: 'void bio_chain(struct bio *bio, struct bio *parent)', focus: { p: 'bio->bi_private = parent;', inc: 'bio_inc_remaining(parent);' } })
-.p('<code>bio_chain()</code> 讓前半完成時先通知後半。後半的 <code>__bi_remaining</code> 要歸零，上層的 <code>bi_end_io</code> 才會被呼叫一次。')
-.fig({ type: 'memory', id: 'sp', title: 'max_sectors 是 256 時，一個 512 sector 的 bio', regions: [ { id: 'f', label: 'split：2074 + 256', w: 4, cls: 'hot' }, { id: 'r', label: '剩下的 bio：2330 + 256', w: 4, cls: 'data' } ], caption: '前半是新的 clone，後半是原本那個物件。sector 號碼取決於檔案配置，每次執行可能不同。' })
+.p('<code>bio_chain()</code> 讓前半完成時先通知後半。後半的 <code>__bi_remaining</code> 原本是 1，<code>bio_chain()</code> 再加 1，所以從 2 開始。它要歸零，上層的 <code>bi_end_io</code> 才會被呼叫一次。')
+.p('看切開前後，哪些東西變了、哪些沒變：')
+.fig({ type: 'tree', id: 'sp', title: '切一刀，記憶體片段清單不動', alt: '八格記憶體片段清單只有一份，切開後新的 bio 看前四格，原本的 bio 看後四格',
+  width: 390, height: 262, legend: '裝置上限是 256 個 sector，圖上的長度也以 sector 計。片段數是例子，這裡剛好切在片段邊界。sector 號碼每次執行可能不同。',
+  items: { t0: L(14, '記憶體片段清單（bi_io_vec），只有一份'), ...Object.fromEntries([0, 1, 2, 3, 4, 5, 6, 7].map(i => ['v' + i, B(28 + 47.7 * i, 46, 44, 34, String(i), { tone: i < 4 ? 'accent' : 'warn' })])),
+    t1: L(90, '切之前'), o: bar(6, 384, 116, '原本的 bio：2074 起，512 個'), t2: L(152, '切之後'),
+    s: bar(6, 193, 184, '新的：2074 起，256', 'accent'), r: bar(197, 384, 184, '原本的：2330 起，256', 'warn'), n1: T(100, 216, '先往下送'), n2: T(290, 216, '排回待送清單'), n3: L(246, '兩個 bio 指向同一份片段清單，各看自己那一段。') },
+  edges: {}, hot: ['s', 'r'] })
+.p('切割不搬資料，也不複製片段清單：新的 bio 是前半的 clone，原本的 bio 只把游標往後推。')
 .conclude('<b>手法：上限放在下層，由下層切割；用引用計數把多個完成合成一個。</b>',
   { proof: '把 <code>max_sectors_kb</code> 從 4096 改成 128 後，direct 讀 1 MiB 出現 4 次 <code>block_split</code>：<code>2074 / 2330</code>、<code>2586 / 2842</code>、<code>3098 / 3354</code>、<code>3610 / 3866</code>，<code>rq_issue</code> 從 10 個變 14 個。', cite: [M, 'bio = bio_submit_split_bioset(bio, split_sectors,'] })
 
@@ -61,9 +86,24 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
 .p('只看尾端（單一佇列時），成本固定。plug 不會無限長大：')
 .code({ file: MQ, fn: 'static void blk_add_rq_to_plug(struct blk_plug *plug, struct request *rq)', focus: { cnt: '} else if (plug->rq_count >= blk_plug_max_rq_count(plug) ||', sz: 'blk_rq_bytes(last) >= BLK_PLUG_FLUSH_SIZE)) {', fl: 'blk_mq_flush_plug_list(plug, false);' } })
 .p('單一佇列時超過 32 個請求（跨多個佇列時是 64），或在允許合併的佇列上尾端請求已達 128 KiB，就先送出。')
-.fig({ type: 'queue', id: 'q', title: 'ext2 讀 inode 表：32 個 1 KiB 的 bio', slots: [ { id: 's1', label: '16396', cls: 'hot' }, { id: 's2', label: '16398' }, { id: 's3', label: '16400' }, { id: 's4', label: '…' }, { id: 's5', label: '16458' } ] })
+.p('看 32 個相鄰的 <code>bio</code> 怎麼變成一個請求（程式碼節錄自 <code>blk_mq_submit_bio()</code>）：')
+.fig({ type: 'anim', id: 'plug', title: '先攢在手上，相鄰的就黏成一個', alt: '第一個 bio 在 plug 裡變成請求，後面相鄰的 bio 一個個接上去，清空時只送出一個請求',
+  width: 390, height: 268, legend: '數字是「起始 sector + 長度」。例子是檔案系統讀 inode 表，32 個 1 KiB 的 bio。省略 scheduler、合併函式的參數、建立請求的程式碼，和同一個 plug 裡另一個 1 KiB 的讀取。',
+  code: { cite: 'block/blk-mq.c', lines: ['if (blk_mq_attempt_bio_merge(…))', '    goto queue_exit;', 'if (plug) {', '    blk_add_rq_to_plug(plug, rq);', '    return;'],
+    src: ['if (blk_mq_attempt_bio_merge(q, bio, nr_segs))', null, null, null, null] },
+  items: { fr: B(195, 136, 370, 76), nm: T(286, 86, 'plug（送出者自己的）'), rq: B(80, 136, 110, 44, '98312 + 2', { sub: '請求', tone: 'accent' }),
+    bio: B(80, 36, 130, 44, 'bio 98312 + 2', { tone: 'warn' }), n: T(286, 36, '已處理 0 個 bio'), dev: B(195, 236, 150, 44, '磁碟', { sub: '收到 0 個請求' }) },
+  edges: { in: { from: 'bio', to: 'rq' }, out: { from: 'rq', to: 'dev' } }, hidden: ['rq', 'in', 'out'],
+  steps: [
+    { say: '檔案系統先掛上 plug，意思是「我還有很多要送」。第一個 bio 來了。', hot: ['bio'] },
+    { say: 'plug 是空的，沒得接。這個 bio 做成一個請求，留在 plug 裡，還不給磁碟。', line: 3, set: { n: { label: '已處理 1 個 bio' } }, hide: ['bio'], show: ['rq'], hot: ['rq'] },
+    { say: '第二個 bio 來了，先試著合併。它從 98314 開始，正好是請求的結尾（98312 + 2）。', line: 0, set: { bio: { label: 'bio 98314 + 2' } }, show: ['bio', 'in'], hot: ['bio', 'in'] },
+    { say: '合併成功：接在後面，請求變長。不必再做新的請求，直接跳到結尾。', line: 1, set: { rq: { label: '98312 + 4', x: 95, w: 140 }, n: { label: '已處理 2 個 bio' } }, hide: ['bio', 'in'], hot: ['rq'] },
+    { say: '後面 30 個也都相鄰，一個個接上去。還是只有一個請求，離 32 個請求的上限很遠。', line: 1, set: { rq: { label: '98312 + 64', x: 195, w: 330 }, n: { label: '已處理 32 個 bio' } }, hot: ['rq'] },
+    { say: '檔案系統說「送完了」，plug 清空。這 32 個 bio，磁碟只收到一個 32 KiB 的請求。', set: { rq: { sub: '送走了', tone: 'mute' }, dev: { sub: '收到 1 個請求', tone: 'ok' } }, show: ['out'], hot: ['out', 'dev'] } ] })
+.p('如果送出者還沒送完就要睡覺，排程器會替它清空 plug，見下一節。')
 .conclude('<b>手法：批次化。呼叫端用 plug 宣告「我還有很多要送」，下層才知道可以等一下。</b>',
-  { proof: '冷讀時 trace 有 32 個連續的 <code>RA ... + 2</code>，31 個 <code>block_bio_backmerge</code>，最後一次 <code>block_rq_issue: RA 32768 () 16396 + 64</code>。本章列出的 sector 號碼取決於檔案系統配置，每次執行可能不同。', cite: [M, 'bool blk_attempt_plug_merge(struct request_queue *q, struct bio *bio,'] })
+  { proof: '冷讀時 trace 有 32 個連續的 <code>RA ... + 2</code>，31 個 <code>block_bio_backmerge</code>，最後一次 <code>block_rq_issue: RA 32768 () 98312 + 64</code>。本章列出的 sector 號碼取決於檔案系統配置，每次執行可能不同。', cite: [M, 'bool blk_attempt_plug_merge(struct request_queue *q, struct bio *bio,'] })
 
 .section('讓攢著的請求在睡覺前送出去', {
   goal: '送出者在等結果時，不會因為請求還攢在自己手上而永遠等不到。',
@@ -89,14 +129,15 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
   focus: { rem: 'if (!bio_remaining_done(bio))', chain: 'if (bio->bi_end_io == bio_chain_endio) {', loop: 'bio = __bio_chain_endio(bio);' } })
 .p('鏈上的子 <code>bio</code> 完成時，用迴圈往上走到父 <code>bio</code>，不用遞迴（原始碼註解說明：避免 stack 爆掉）。')
 .p('反方向的合併由 request 處理：一個 <code>request</code> 串著多個 <code>bio</code>（<code>bi_next</code>），完成時 <code>blk_update_request()</code> 依完成的位元組數逐個呼叫。裝置只完成一部分時，只有前面那些 <code>bio</code> 被結束。')
-.fig({ type: 'flow', id: 'end', title: '一個大的 bio 切成兩半', nodes: [
-  { id: 'c', label: 'split 完成', sub: '子', kind: 'code', col: 1, row: 1 }, { id: 'p', label: '剩下的完成', sub: '父', kind: 'code', col: 3, row: 1 },
-  { id: 'r', label: '__bi_remaining', sub: '歸零才往下', kind: 'mem', col: 2, row: 2 }, { id: 'e', label: 'bi_end_io', sub: '呼叫一次', kind: 'ok', col: 2, row: 3 } ],
- edges: [ { from: 'c', to: 'r', kind: 'call' }, { from: 'p', to: 'r', kind: 'call' }, { from: 'r', to: 'e', kind: 'pass' } ] })
+.p('回到切成兩半的 <code>bio</code>，看先完成的那一半發生什麼事：')
+.fig({ type: 'timeline', id: 'end', title: '不管哪一半先完成，歸零那次才通知上層', alt: '前半先完成或後半先完成，計數都從 2 減到 1 再到 0，歸零時才呼叫一次上層的完成函式',
+  width: 390, height: 294, legend: '由左到右是時間，不按比例。計數是後半（原本的 bio）的 __bi_remaining。',
+  items: { ...endG('p', 14, '前半先完成', true), ...endG('q', 160, '後半先完成', false) }, edges: {}, hot: ['pc0', 'qc0'] })
+.p('先完成的一半只把計數減 1，後完成的那一半讓計數歸零，上層的 <code>bi_end_io</code> 才被呼叫一次。')
 .aside('<p>寫 bio-based driver 的常見錯法：收到 <code>bio</code> 後某條錯誤路徑直接 <code>return</code>，忘了 <code>bio_endio()</code> 或 <code>bio_io_error()</code>。結果等在 folio 上的 task 永遠睡著。反過來，呼叫兩次會讓記憶體被重複使用。</p>', { kind: 'note' })
 .conclude('<b>手法：切割時建父子鏈，用一個原子計數把 N 個完成收成 1 個。</b>',
   { proof: '原始碼。可觀察點：<code>block_bio_complete</code> tracepoint。未確認：在上面的切割實驗打開它，確認每個原始 <code>bio</code> 只出現一次。', cite: [['block/bio.c', 'bio_inc_remaining(parent);'], ['block/blk-mq.c', 'bool blk_update_request(struct request *req, blk_status_t error,']] })
 
-.verify('<p>實驗的 <code>first-cold</code> 段落（<code>dd bs=4k</code> 冷讀）。46 個 <code>bio</code>、31 次合併、15 個請求：</p><pre>block_bio_queue: RA 16396 + 2\nblock_bio_queue: RA 16398 + 2\nblock_bio_backmerge: RA 16398 + 2\n...（共 31 次）\nblock_rq_issue: RA 32768 () 16396 + 64 [dd]\nblock_rq_issue: R 1024 () 548 + 2 [kworker/2:1H]</pre><p>對照目標：上層照自己的粒度送，裝置收到的是合併後的請求。46 − 31 = 15，數字對得起來。</p>')
+.verify('<p>實驗的 <code>first-cold</code> 段落（<code>dd bs=4k</code> 冷讀）。46 個 <code>bio</code>、31 次合併、15 個請求：</p><pre>block_bio_queue: RA 98312 + 2\nblock_bio_queue: RA 98314 + 2\nblock_bio_backmerge: RA 98314 + 2\n...（共 31 次）\nblock_rq_issue: RA 32768 () 98312 + 64 [dd]\nblock_rq_issue: R 1024 () 548 + 2 [kworker/3:1H]</pre><p>對照目標：上層照自己的粒度送，裝置收到的是合併後的請求。46 − 31 = 15，數字對得起來。</p>')
 .next('請求離開 plug 之後，要在很多 CPU 和很少的硬體佇列之間分配。下回看 <code>blk-mq</code>。')
 .emit();

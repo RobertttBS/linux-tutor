@@ -204,13 +204,438 @@ svg g.go{cursor:pointer}
   .hero h1{font-size:26px} .ix-hero h1{font-size:28px}
   .pn{grid-template-columns:1fr}
 }
-@media (max-width:640px){ .tbl th{min-width:4.5em} figure.fig .body{overflow-x:auto} figure.fig svg{width:auto;min-width:680px} }
+figure.fig .fx-swipe{display:none;font-size:13px;color:var(--mute)}
+@media (max-width:640px){ figure.fig .fx-swipe{display:inline} figure.fig{padding-left:7px;padding-right:7px;margin-left:-12px;margin-right:-12px} .tbl th{min-width:4.5em} figure.fig .body{overflow-x:auto} figure.fig svg{width:auto;min-width:680px} }
 @media print{ .top,nav.toc{display:none} .wrap{display:block} body{background:#fff} }
 @media (prefers-reduced-motion: reduce){
   html{scroll-behavior:auto}
   svg [data-ref]{transition:none}
 }
 /* anim / tree / timeline：播放器樣式只在用到的頁面內嵌，外觀沿用本頁的 token */
+/* anim-figure player styles. Host vars (--panel --ink --mute --line --accent --active --chg) win when defined. */
+:root {
+  --af-bg: #f6f7f9;
+  --af-panel: #ffffff;
+  --af-ink: #1c2330;
+  --af-mute: #545e6e;
+  --af-line: #dfe3ea;
+  --af-accent: #174699;
+  --af-accent-stroke: #2f6fdd;
+  --af-active: #fff3bf;
+  --af-chg: #8f6000;
+  --af-plain-fill: #f8f9fb;
+  --af-plain-stroke: #9aa4b4;
+  --af-accent-fill: #edf3fe;
+  --af-ok-fill: #ebf7ef;
+  --af-ok-stroke: #257a44;
+  --af-ok-ink: #196134;
+  --af-warn-fill: #fff7df;
+  --af-warn-stroke: #a06a00;
+  --af-warn-ink: #7a5200;
+  --af-red-fill: #c23030;
+  --af-red-stroke: #8e1f1f;
+  --af-red-ink: #ffffff;
+  --af-red-text: #a32626;
+  --af-blk-fill: #2b3340;
+  --af-blk-stroke: #1c2330;
+  --af-blk-ink: #ffffff;
+  --af-mute-fill: #f1f3f6;
+  --af-mute-stroke: #7a8494;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --af-bg: #12151b;
+    --af-panel: #1b2029;
+    --af-ink: #e4e8ef;
+    --af-mute: #9aa7ba;
+    --af-line: #2c3441;
+    --af-accent: #a8c9ff;
+    --af-accent-stroke: #6ea3ff;
+    --af-active: #3d3510;
+    --af-chg: #e8b931;
+    --af-plain-fill: #232a35;
+    --af-plain-stroke: #586477;
+    --af-accent-fill: #1b2b4a;
+    --af-ok-fill: #173124;
+    --af-ok-stroke: #4ac97a;
+    --af-ok-ink: #8de0ad;
+    --af-warn-fill: #382c10;
+    --af-warn-stroke: #e0ac22;
+    --af-warn-ink: #f7d26a;
+    --af-red-fill: #b82d2d;
+    --af-red-stroke: #e57070;
+    --af-red-ink: #ffffff;
+    --af-red-text: #ff9d9d;
+    --af-blk-fill: #090c10;
+    --af-blk-stroke: #6e7b91;
+    --af-blk-ink: #f2f5fa;
+    --af-mute-fill: #1e242e;
+    --af-mute-stroke: #6c788b;
+  }
+}
+
+:root[data-theme="dark"] {
+  --af-bg: #12151b;
+  --af-panel: #1b2029;
+  --af-ink: #e4e8ef;
+  --af-mute: #9aa7ba;
+  --af-line: #2c3441;
+  --af-accent: #a8c9ff;
+  --af-accent-stroke: #6ea3ff;
+  --af-active: #3d3510;
+  --af-chg: #e8b931;
+  --af-plain-fill: #232a35;
+  --af-plain-stroke: #586477;
+  --af-accent-fill: #1b2b4a;
+  --af-ok-fill: #173124;
+  --af-ok-stroke: #4ac97a;
+  --af-ok-ink: #8de0ad;
+  --af-warn-fill: #382c10;
+  --af-warn-stroke: #e0ac22;
+  --af-warn-ink: #f7d26a;
+  --af-red-fill: #b82d2d;
+  --af-red-stroke: #e57070;
+  --af-red-ink: #ffffff;
+  --af-red-text: #ff9d9d;
+  --af-blk-fill: #090c10;
+  --af-blk-stroke: #6e7b91;
+  --af-blk-ink: #f2f5fa;
+  --af-mute-fill: #1e242e;
+  --af-mute-stroke: #6c788b;
+}
+
+.af-fig {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 16px;
+  background: var(--panel, var(--af-panel));
+  color: var(--ink, var(--af-ink));
+  border: 1px solid var(--line, var(--af-line));
+  border-radius: 10px;
+  font: 16px/1.6 system-ui, "PingFang TC", "Noto Sans TC", sans-serif;
+  overflow-x: hidden;
+}
+
+.af-fig:focus-visible {
+  outline: 2px solid var(--accent, var(--af-accent-stroke));
+  outline-offset: 2px;
+}
+
+.af-title {
+  margin: 0 0 10px;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.af-stage {
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.af-svg {
+  display: block;
+  margin: 0 auto;
+  width: 100%;
+  height: auto;
+  font-family: system-ui, "PingFang TC", "Noto Sans TC", sans-serif;
+}
+
+.af-legend {
+  margin: 8px 0 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--mute, var(--af-mute));
+}
+
+.af-code-wrap {
+  margin: 10px 0 0;
+  border: 1px solid var(--line, var(--af-line));
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.af-cite {
+  padding: 3px 10px;
+  font: 12px/1.4 ui-monospace, Menlo, Consolas, monospace;
+  color: var(--mute, var(--af-mute));
+  border-bottom: 1px solid var(--line, var(--af-line));
+  background: var(--af-plain-fill);
+}
+
+.af-code {
+  margin: 0;
+  padding: 4px 0;
+  font: 13px/1.65 ui-monospace, Menlo, Consolas, monospace;
+  overflow-x: auto;
+  max-width: 100%;
+}
+
+.af-line {
+  display: block;
+  width: max-content;
+  min-width: 100%;
+  box-sizing: border-box;
+  padding: 0 10px;
+  border-left: 3px solid transparent;
+  white-space: pre;
+}
+
+.af-line.af-on {
+  background: var(--active, var(--af-active));
+  border-left-color: var(--chg, var(--af-chg));
+  font-weight: 600;
+}
+
+.af-cap {
+  display: grid;
+  margin: 10px 0 8px;
+  line-height: 1.65;
+}
+
+.af-cap > span {
+  grid-area: 1 / 1;
+}
+
+.af-cap-sizer {
+  visibility: hidden;
+}
+
+.af-cap-live {
+  visibility: visible;
+}
+
+.af-ctrl {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.af-btn {
+  font: inherit;
+  font-size: 14px;
+  color: var(--ink, var(--af-ink));
+  background: transparent;
+  border: 1px solid var(--line, var(--af-line));
+  border-radius: 6px;
+  padding: 4px 14px;
+  cursor: pointer;
+}
+
+.af-btn:hover:not(:disabled) {
+  border-color: var(--mute, var(--af-mute));
+}
+
+.af-btn:focus-visible {
+  outline: 2px solid var(--accent, var(--af-accent-stroke));
+  outline-offset: 2px;
+}
+
+.af-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.af-count {
+  margin-left: 4px;
+  font-size: 14px;
+  color: var(--mute, var(--af-mute));
+  font-variant-numeric: tabular-nums;
+}
+
+/* SVG shapes and tones */
+.af-arr {
+  fill: var(--mute, var(--af-mute));
+}
+
+.af-arr-hot {
+  fill: var(--chg, var(--af-chg));
+}
+
+.af-edge line {
+  stroke: var(--mute, var(--af-mute));
+  stroke-width: 2;
+}
+
+.af-edge.af-dashed line {
+  stroke-dasharray: 6 4;
+}
+
+.af-edge.af-hot line {
+  stroke: var(--chg, var(--af-chg));
+  stroke-width: 4;
+}
+
+.af-edge-label {
+  font-size: 13px;
+  font-weight: 600;
+  fill: var(--ink, var(--af-ink));
+  paint-order: stroke fill;
+  stroke: var(--panel, var(--af-panel));
+  stroke-width: 5px;
+  stroke-linejoin: round;
+}
+
+.af-edge-label.af-hot {
+  font-weight: 700;
+}
+
+.af-body {
+  stroke-width: 2;
+}
+
+.af-label {
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.af-sub {
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.af-bar-label {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.af-free-text {
+  font-weight: 600;
+  fill: var(--ink, var(--af-ink));
+}
+.af-tone-accent .af-free-text { fill: var(--af-accent); }
+.af-tone-ok .af-free-text { fill: var(--af-ok-ink); }
+.af-tone-warn .af-free-text { fill: var(--af-warn-ink); }
+.af-tone-red .af-free-text { fill: var(--af-red-text); }
+.af-tone-mute .af-free-text { fill: var(--af-mute-ink, var(--mute)); }
+
+.af-hot-ring {
+  fill: none;
+  stroke: var(--chg, var(--af-chg));
+  stroke-width: 2;
+  stroke-dasharray: 4 3;
+}
+
+.af-text-hot {
+  fill: var(--active, var(--af-active));
+  stroke: var(--chg, var(--af-chg));
+  stroke-width: 2;
+}
+
+.af-item.af-hot .af-body {
+  stroke: var(--chg, var(--af-chg));
+  stroke-width: 3.5;
+}
+
+.af-shape-vline .af-body {
+  stroke: var(--mute, var(--af-mute));
+  stroke-width: 2;
+  stroke-dasharray: 5 4;
+}
+
+.af-shape-vline.af-hot .af-body {
+  stroke: var(--chg, var(--af-chg));
+  stroke-width: 4;
+  stroke-dasharray: none;
+}
+
+/* Tones */
+.af-tone-plain .af-body {
+  fill: var(--af-plain-fill);
+  stroke: var(--af-plain-stroke);
+}
+.af-tone-plain .af-label,
+.af-tone-plain .af-sub,
+.af-tone-plain .af-bar-label {
+  fill: var(--ink, var(--af-ink));
+}
+
+.af-tone-accent .af-body {
+  fill: var(--af-accent-fill);
+  stroke: var(--af-accent-stroke);
+}
+.af-tone-accent .af-label,
+.af-tone-accent .af-sub,
+.af-tone-accent .af-bar-label {
+  fill: var(--af-accent);
+}
+
+.af-tone-ok .af-body {
+  fill: var(--af-ok-fill);
+  stroke: var(--af-ok-stroke);
+}
+.af-tone-ok .af-label,
+.af-tone-ok .af-sub,
+.af-tone-ok .af-bar-label {
+  fill: var(--af-ok-ink);
+}
+
+.af-tone-warn .af-body {
+  fill: var(--af-warn-fill);
+  stroke: var(--af-warn-stroke);
+}
+.af-tone-warn .af-label,
+.af-tone-warn .af-sub,
+.af-tone-warn .af-bar-label {
+  fill: var(--af-warn-ink);
+}
+
+.af-tone-red .af-body {
+  fill: var(--af-red-fill);
+  stroke: var(--af-red-stroke);
+}
+.af-tone-red .af-label,
+.af-tone-red .af-sub,
+.af-tone-red .af-bar-label {
+  fill: var(--af-red-ink);
+}
+
+.af-tone-black .af-body {
+  fill: var(--af-blk-fill);
+  stroke: var(--af-blk-stroke);
+}
+.af-tone-black .af-label,
+.af-tone-black .af-sub,
+.af-tone-black .af-bar-label {
+  fill: var(--af-blk-ink);
+}
+
+.af-tone-mute .af-body {
+  fill: var(--af-mute-fill);
+  stroke: var(--af-mute-stroke);
+  stroke-dasharray: 5 4;
+}
+.af-tone-mute .af-label,
+.af-tone-mute .af-sub,
+.af-tone-mute .af-bar-label {
+  fill: var(--mute, var(--af-mute));
+}
+
+/* 手機：長程式碼行自動換行，重點不會被切掉 */
+@media (max-width: 520px) {
+  .af-code {
+    font-size: 12px;
+  }
+  .af-line {
+    width: auto;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    padding-left: 26px;
+    text-indent: -16px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .af-fig, .af-fig * {
+    transition: none !important;
+    animation: none !important;
+  }
+}
 
 figure.fig .af-fig{max-width:none;overflow:visible;padding:0;border:0;background:none;--mute:var(--ink2);--chg:var(--need-ink)}
 figure.fig .af-svg{width:100%;overflow:visible}
@@ -223,9 +648,731 @@ figure.fig .af-next{border-color:var(--accent);color:var(--accent)}
 <body>
 <div class="top"><a id="home" href="index.html">⌂</a><span id="crumb"></span><span class="sp"></span><button id="theme" type="button" title="切換深淺色">◐</button></div>
 <div class="wrap" id="wrap"></div>
-<script></script>
+<script>/* 從 ~/.claude/skills/anim-figure 複製後修改；本專案以這份為準。
+   差異：mount(host, spec, {ref, onDraw}) 讓圖上的元素能跟正文互相點亮；沒有 steps 的 spec 畫成靜態圖，不顯示按鈕；
+   最後一步的播放鈕寫「重播」。
+   anim-figure player: classic script defining global AnimFigure = { mount }.
+   Also loadable in Node via require() for { stateAt, frameAt }. */
+(function (root) {
+  'use strict';
+
+  var SVG_NS = 'http://www.w3.org/2000/svg';
+  var TRANSITION_MS = 700;
+  // The line stops at the arrowhead's base, so a thick line never covers the tip.
+  var HEAD = 11, HEAD_HOT = 17, TIP_GAP = 2;
+  var figSeq = 0;
+
+  var SHAPE_DEFAULTS = {
+    circle: { r: 26, tone: 'plain' },
+    box: { w: 120, h: 44, tone: 'plain' },
+    tri: { w: 64, h: 54, tone: 'plain' },
+    bar: { w: 1, h: 24, tone: 'plain' },
+    vline: { h: 40, tone: 'plain' },
+    text: { size: 16, anchor: 'middle', tone: 'plain' },
+  };
+
+  function isWide(cp) {
+    return (
+      (cp >= 0x1100 && cp <= 0x115f) ||
+      (cp >= 0x2e80 && cp <= 0x303e) ||
+      (cp >= 0x3040 && cp <= 0xa4cf) ||
+      (cp >= 0xac00 && cp <= 0xd7a3) ||
+      (cp >= 0xf900 && cp <= 0xfaff) ||
+      (cp >= 0xfe10 && cp <= 0xfe6f) ||
+      (cp >= 0xff00 && cp <= 0xff60) ||
+      (cp >= 0xffe0 && cp <= 0xffe6) ||
+      (cp >= 0x20000 && cp <= 0x2fffd) ||
+      (cp >= 0x30000 && cp <= 0x3fffd)
+    );
+  }
+
+  function estTextWidth(text, size) {
+    var w = 0;
+    var s = String(text || '');
+    for (var i = 0; i < s.length; ) {
+      var cp = s.codePointAt(i);
+      w += isWide(cp) ? size : size * 0.58;
+      i += cp > 0xffff ? 2 : 1;
+    }
+    return w;
+  }
+
+  function clamp(v, lo, hi) {
+    return v < lo ? lo : v > hi ? hi : v;
+  }
+
+  function mix(a, b, k) {
+    return a + (b - a) * k;
+  }
+
+  function holdMs(say) {
+    return Math.max(1800, 90 * String(say || '').length);
+  }
+
+  function itemBox(it) {
+    var x = it.x, y = it.y;
+    if (it.shape === 'circle') {
+      var r = it.r;
+      return { x1: x - r, y1: y - r, x2: x + r, y2: y + r, cx: x, cy: y };
+    }
+    if (it.shape === 'box' || it.shape === 'tri') {
+      var hw = it.w / 2, hh = it.h / 2;
+      return { x1: x - hw, y1: y - hh, x2: x + hw, y2: y + hh, cx: x, cy: y };
+    }
+    if (it.shape === 'bar') {
+      var bh = it.h / 2;
+      return { x1: x, y1: y - bh, x2: x + it.w, y2: y + bh, cx: x + it.w / 2, cy: y };
+    }
+    if (it.shape === 'vline') {
+      var vh = it.h / 2;
+      return { x1: x, y1: y - vh, x2: x, y2: y + vh, cx: x, cy: y };
+    }
+    // text
+    var sz = it.size || 16;
+    var tw = estTextWidth(it.label, sz);
+    var anchor = it.anchor || 'middle';
+    var x1 = anchor === 'start' ? x : anchor === 'end' ? x - tw : x - tw / 2;
+    return {
+      x1: x1,
+      y1: y - sz * 0.5,
+      x2: x1 + tw,
+      y2: y + sz * 0.5,
+      cx: x1 + tw / 2,
+      cy: y,
+    };
+  }
+
+  // Ray from (cx, cy) along unit vector (dx, dy) against triangle edges.
+  function triBorder(it, dx, dy) {
+    var cx = it.x, cy = it.y, hw = it.w / 2, hh = it.h / 2;
+    var pts = [
+      [cx, cy - hh],
+      [cx + hw, cy + hh],
+      [cx - hw, cy + hh],
+    ];
+    var best = Infinity;
+    for (var i = 0; i < 3; i++) {
+      var p1 = pts[i], p2 = pts[(i + 1) % 3];
+      var sx = p2[0] - p1[0], sy = p2[1] - p1[1];
+      var denom = dx * sy - dy * sx;
+      if (Math.abs(denom) < 1e-9) continue;
+      var qx = p1[0] - cx, qy = p1[1] - cy;
+      var t = (qx * sy - qy * sx) / denom;
+      var u = (qx * dy - qy * dx) / denom;
+      if (t > 0 && u >= -1e-6 && u <= 1 + 1e-6 && t < best) best = t;
+    }
+    return isFinite(best) ? [cx + dx * best, cy + dy * best] : [cx, cy];
+  }
+
+  function boxBorder(b, dx, dy, pad) {
+    var hw = Math.max(0, (b.x2 - b.x1) / 2) + (pad || 0);
+    var hh = Math.max(0, (b.y2 - b.y1) / 2) + (pad || 0);
+    var tx = Math.abs(dx) > 1e-9 ? hw / Math.abs(dx) : Infinity;
+    var ty = Math.abs(dy) > 1e-9 ? hh / Math.abs(dy) : Infinity;
+    var t = Math.min(tx, ty);
+    if (!isFinite(t)) return [b.cx, b.cy];
+    return [b.cx + dx * t, b.cy + dy * t];
+  }
+
+  function borderPoint(it, dx, dy) {
+    if (it.shape === 'circle') {
+      return [it.x + dx * it.r, it.y + dy * it.r];
+    }
+    if (it.shape === 'tri') {
+      return triBorder(it, dx, dy);
+    }
+    var pad = it.shape === 'text' ? 2 : 0;
+    return boxBorder(itemBox(it), dx, dy, pad);
+  }
+
+  function stateAt(spec, stepIndex) {
+    var steps = spec.steps || [];
+    var idx = clamp(Math.floor(stepIndex), 0, Math.max(0, steps.length - 1));
+    var items = {};
+    var id;
+    for (id in spec.items) {
+      if (!Object.prototype.hasOwnProperty.call(spec.items, id)) continue;
+      var raw = spec.items[id];
+      var def = SHAPE_DEFAULTS[raw.shape] || {};
+      var it = {};
+      var k;
+      for (k in def) it[k] = def[k];
+      for (k in raw) {
+        if (Object.prototype.hasOwnProperty.call(raw, k)) it[k] = raw[k];
+      }
+      items[id] = it;
+    }
+
+    var hidden = Object.create(null);
+    if (Array.isArray(spec.hidden)) {
+      for (var h = 0; h < spec.hidden.length; h++) hidden[spec.hidden[h]] = true;
+    }
+
+    for (var s = 0; s <= idx; s++) {
+      var st = steps[s] || {};
+      if (st.set) {
+        for (id in st.set) {
+          if (!Object.prototype.hasOwnProperty.call(st.set, id) || !items[id]) continue;
+          var patch = st.set[id];
+          for (var p in patch) {
+            if (Object.prototype.hasOwnProperty.call(patch, p)) items[id][p] = patch[p];
+          }
+        }
+      }
+      if (Array.isArray(st.show)) {
+        for (var si = 0; si < st.show.length; si++) delete hidden[st.show[si]];
+      }
+      if (Array.isArray(st.hide)) {
+        for (var hi = 0; hi < st.hide.length; hi++) hidden[st.hide[hi]] = true;
+      }
+    }
+
+    for (id in items) items[id].visible = !hidden[id];
+
+    var edges = {};
+    if (spec.edges) {
+      for (id in spec.edges) {
+        if (!Object.prototype.hasOwnProperty.call(spec.edges, id)) continue;
+        var e = spec.edges[id];
+        var fromIt = items[e.from];
+        var toIt = items[e.to];
+        edges[id] = {
+          from: e.from,
+          to: e.to,
+          label: e.label,
+          dashed: !!e.dashed,
+          visible: !hidden[id] && !!(fromIt && fromIt.visible) && !!(toIt && toIt.visible),
+        };
+      }
+    }
+
+    var curStep = steps[idx] || {};
+    var hot = Array.isArray(curStep.hot) ? curStep.hot.slice() : [];
+    return {
+      step: idx,
+      say: curStep.say || '',
+      line: typeof curStep.line === 'number' ? curStep.line : null,
+      hot: hot,
+      items: items,
+      edges: edges,
+    };
+  }
+
+  var NUM_FIELDS = { x: 1, y: 1, w: 1, h: 1, r: 1, size: 1 };
+
+  function frameAt(spec, t) {
+    var steps = spec.steps || [];
+    var last = Math.max(0, steps.length - 1);
+    var ct = clamp(t, 0, last);
+    var i = Math.floor(ct);
+    var j = Math.min(i + 1, last);
+    var q = ct - i;
+    var k = q * q * (3 - 2 * q); // smoothstep
+
+    var a = stateAt(spec, i);
+    var b = stateAt(spec, j);
+    var cur = k < 0.5 ? a : b;
+    var hotSet = Object.create(null);
+    for (var hi = 0; hi < cur.hot.length; hi++) hotSet[cur.hot[hi]] = true;
+
+    var items = {};
+    var id;
+    for (id in a.items) {
+      var ai = a.items[id], bi = b.items[id], ci = k < 0.5 ? ai : bi;
+      var out = {};
+      var key;
+      for (key in ci) {
+        if (key === 'visible') continue;
+        if (NUM_FIELDS[key] && typeof ai[key] === 'number' && typeof bi[key] === 'number') {
+          out[key] = mix(ai[key], bi[key], k);
+        } else {
+          out[key] = ci[key];
+        }
+      }
+      out.opacity = mix(ai.visible ? 1 : 0, bi.visible ? 1 : 0, k);
+      out.visible = out.opacity > 0;
+      out.hot = !!hotSet[id];
+      items[id] = out;
+    }
+
+    var edges = {};
+    for (id in a.edges) {
+      var ae = a.edges[id], be = b.edges[id];
+      var op = mix(ae.visible ? 1 : 0, be.visible ? 1 : 0, k);
+      edges[id] = {
+        from: ae.from,
+        to: ae.to,
+        label: ae.label,
+        dashed: ae.dashed,
+        opacity: op,
+        visible: op > 0,
+        hot: !!hotSet[id],
+      };
+    }
+
+    return {
+      t: ct,
+      k: k,
+      step: cur.step,
+      say: cur.say,
+      line: cur.line,
+      hot: cur.hot,
+      items: items,
+      edges: edges,
+    };
+  }
+
+  function svgEl(tag, attrs, text) {
+    var node = document.createElementNS(SVG_NS, tag);
+    if (attrs) {
+      for (var k in attrs) {
+        if (attrs[k] !== undefined && attrs[k] !== null) {
+          node.setAttribute(k, String(attrs[k]));
+        }
+      }
+    }
+    if (text !== undefined && text !== null) node.textContent = String(text);
+    return node;
+  }
+
+  function htmlEl(tag, cls, text) {
+    var node = document.createElement(tag);
+    if (cls) node.className = cls;
+    if (text !== undefined && text !== null) node.textContent = String(text);
+    return node;
+  }
+
+  // 箭頭兩端與標籤中心。標籤離線的距離看方向：水平線留半個字高，垂直線留半個字寬。
+  function edgeGeom(edge, items) {
+    if (!edge.visible) return null;
+    var fIt = items[edge.from], tIt = items[edge.to];
+    if (!fIt || !tIt) return null;
+    var fb = itemBox(fIt), tb = itemBox(tIt);
+    var vx = tb.cx - fb.cx, vy = tb.cy - fb.cy;
+    var dist = Math.hypot(vx, vy);
+    if (dist < 1e-3) return null;
+    var dx = vx / dist, dy = vy / dist;
+    var p1 = borderPoint(fIt, dx, dy);
+    var p2 = borderPoint(tIt, -dx, -dy);
+    var back = (edge.hot ? HEAD_HOT : HEAD) + TIP_GAP;
+    var ex = p2[0] - dx * back;
+    var ey = p2[1] - dy * back;
+    if ((ex - p1[0]) * dx + (ey - p1[1]) * dy < 2) {
+      ex = p2[0];
+      ey = p2[1];
+    }
+    var nx = -dy, ny = dx;
+    if (ny > 0.1 || (Math.abs(ny) <= 0.1 && nx < 0)) {
+      nx = -nx;
+      ny = -ny;
+    }
+    var off = Math.abs(ny) * 12 + Math.abs(nx) * (estTextWidth(edge.label, 13) / 2 + 6);
+    return { p1: p1, ex: ex, ey: ey, lx: (p1[0] + ex) / 2 + nx * off, ly: (p1[1] + ey) / 2 + ny * off };
+  }
+
+  function renderEdge(edge, items, uid) {
+    var m = edgeGeom(edge, items);
+    if (!m) return null;
+    var p1 = m.p1, ex = m.ex, ey = m.ey;
+    var g = svgEl('g', {
+      class: 'af-edge' + (edge.hot ? ' af-hot' : '') + (edge.dashed ? ' af-dashed' : ''),
+      opacity: edge.opacity < 1 ? edge.opacity.toFixed(3) : undefined,
+    });
+    var markerId = uid + (edge.hot ? '-arr-hot' : '-arr');
+    g.appendChild(svgEl('line', {
+      x1: p1[0].toFixed(2),
+      y1: p1[1].toFixed(2),
+      x2: ex.toFixed(2),
+      y2: ey.toFixed(2),
+      'marker-end': 'url(#' + markerId + ')',
+    }));
+    if (edge.label) {
+      g.appendChild(svgEl('text', {
+        class: 'af-edge-label' + (edge.hot ? ' af-hot' : ''),
+        x: m.lx.toFixed(2),
+        y: m.ly.toFixed(2),
+        'text-anchor': 'middle',
+        'dominant-baseline': 'central',
+      }, edge.label));
+    }
+    return g;
+  }
+
+  function triPoints(x, y, hw, hh) {
+    return (
+      x.toFixed(2) + ',' + (y - hh).toFixed(2) + ' ' +
+      (x + hw).toFixed(2) + ',' + (y + hh).toFixed(2) + ' ' +
+      (x - hw).toFixed(2) + ',' + (y + hh).toFixed(2)
+    );
+  }
+
+  function renderItem(it) {
+    if (!it.visible) return null;
+    var tone = it.tone || 'plain';
+    var cls = 'af-item af-shape-' + it.shape + ' af-tone-' + tone + (it.hot ? ' af-hot' : '');
+    var g = svgEl('g', {
+      class: cls,
+      opacity: it.opacity < 1 ? it.opacity.toFixed(3) : undefined,
+    });
+    var x = it.x, y = it.y;
+
+    if (it.shape === 'circle') {
+      var r = it.r;
+      if (it.hot) {
+        g.appendChild(svgEl('circle', { class: 'af-hot-ring', cx: x, cy: y, r: r + 5 }));
+      }
+      g.appendChild(svgEl('circle', { class: 'af-body', cx: x, cy: y, r: r }));
+      if (it.label) {
+        g.appendChild(svgEl('text', {
+          class: 'af-label', x: x, y: it.sub ? y - 7 : y,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.label));
+      }
+      if (it.sub) {
+        g.appendChild(svgEl('text', {
+          class: 'af-sub', x: x, y: y + 10,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.sub));
+      }
+    } else if (it.shape === 'box') {
+      var hw = it.w / 2, hh = it.h / 2;
+      if (it.hot) {
+        g.appendChild(svgEl('rect', {
+          class: 'af-hot-ring', x: x - hw - 4.5, y: y - hh - 4.5,
+          width: it.w + 9, height: it.h + 9, rx: 10,
+        }));
+      }
+      g.appendChild(svgEl('rect', {
+        class: 'af-body', x: x - hw, y: y - hh, width: it.w, height: it.h, rx: 7,
+      }));
+      if (it.label) {
+        g.appendChild(svgEl('text', {
+          class: 'af-label', x: x, y: it.sub ? y - 9 : y,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.label));
+      }
+      if (it.sub) {
+        g.appendChild(svgEl('text', {
+          class: 'af-sub', x: x, y: y + 11,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.sub));
+      }
+    } else if (it.shape === 'tri') {
+      var thw = it.w / 2, thh = it.h / 2;
+      if (it.hot) {
+        g.appendChild(svgEl('polygon', {
+          class: 'af-hot-ring',
+          points: triPoints(x, y, thw + 6, thh + 6),
+        }));
+      }
+      g.appendChild(svgEl('polygon', {
+        class: 'af-body', points: triPoints(x, y, thw, thh),
+      }));
+      if (it.label) {
+        g.appendChild(svgEl('text', {
+          class: 'af-label', x: x, y: y + it.h * 0.16,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.label));
+      }
+    } else if (it.shape === 'bar') {
+      var bh = it.h / 2;
+      if (it.hot) {
+        g.appendChild(svgEl('rect', {
+          class: 'af-hot-ring', x: x - 3.5, y: y - bh - 3.5,
+          width: it.w + 7, height: it.h + 7, rx: 7,
+        }));
+      }
+      g.appendChild(svgEl('rect', {
+        class: 'af-body', x: x, y: y - bh, width: it.w, height: it.h, rx: 4,
+      }));
+      if (it.label) {
+        g.appendChild(svgEl('text', {
+          class: 'af-bar-label', x: x + it.w / 2, y: y,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.label));
+      }
+    } else if (it.shape === 'vline') {
+      var vh = it.h / 2;
+      g.appendChild(svgEl('line', {
+        class: 'af-body', x1: x, y1: y - vh, x2: x, y2: y + vh,
+      }));
+      if (it.label) {
+        g.appendChild(svgEl('text', {
+          class: 'af-sub', x: x, y: y - vh - 10,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.label));
+      }
+    } else if (it.shape === 'text') {
+      var sz = it.size || 16;
+      if (it.hot) {
+        var b = itemBox(it);
+        g.appendChild(svgEl('rect', {
+          class: 'af-text-hot',
+          x: b.x1 - 6, y: b.y1 - 4,
+          width: (b.x2 - b.x1) + 12, height: (b.y2 - b.y1) + 8, rx: 5,
+        }));
+      }
+      g.appendChild(svgEl('text', {
+        class: 'af-free-text',
+        x: x, y: y,
+        'font-size': sz,
+        'text-anchor': it.anchor || 'middle',
+        'dominant-baseline': 'central',
+      }, it.label || ''));
+    }
+    return g;
+  }
+
+  function mount(host, spec, opt) {
+    opt = opt || {};
+    var isStatic = !spec.steps;
+    if (isStatic) spec = Object.assign({}, spec, { steps: [{ say: '', hot: spec.hot || [] }] });
+    var uid = 'af-' + (++figSeq);
+    var steps = spec.steps || [];
+    var last = Math.max(0, steps.length - 1);
+    var still = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    host.classList.add('af-fig');
+    if (!isStatic) host.setAttribute('tabindex', '0');
+    host.setAttribute('role', 'region');
+    host.setAttribute('aria-label', spec.title || spec.alt || '');
+    host.replaceChildren();
+
+    if (spec.title) {
+      host.appendChild(htmlEl('h2', 'af-title', spec.title));
+    }
+
+    var stage = htmlEl('div', 'af-stage');
+    var svg = svgEl('svg', {
+      class: 'af-svg',
+      viewBox: '-6 -6 ' + (spec.width + 12) + ' ' + (spec.height + 12),   // 留 6 給靠邊物件的強調外框
+      role: 'img',
+      'aria-label': spec.alt || '',
+    });
+    svg.style.minWidth = (spec.width * 0.8) + 'px';
+    svg.style.maxWidth = (spec.width * 1.4) + 'px';
+
+    var defs = svgEl('defs');
+    function makeMarker(id, cls, size) {
+      var m = svgEl('marker', {
+        id: id,
+        viewBox: '0 0 10 10',
+        refX: '0',
+        refY: '5',
+        markerWidth: size,
+        markerHeight: size,
+        markerUnits: 'userSpaceOnUse',
+        orient: 'auto',
+      });
+      m.appendChild(svgEl('path', { d: 'M0 1 L10 5 L0 9 Z', class: cls }));
+      return m;
+    }
+    defs.appendChild(makeMarker(uid + '-arr', 'af-arr', HEAD));
+    defs.appendChild(makeMarker(uid + '-arr-hot', 'af-arr-hot', HEAD_HOT));
+    svg.appendChild(defs);
+
+    var scene = svgEl('g', { class: 'af-scene' });
+    svg.appendChild(scene);
+    stage.appendChild(svg);
+    host.appendChild(stage);
+
+    if (spec.legend) {
+      host.appendChild(htmlEl('p', 'af-legend', spec.legend));
+    }
+
+    var lineEls = [];
+    if (spec.code && Array.isArray(spec.code.lines) && spec.code.lines.length) {
+      var codeWrap = htmlEl('div', 'af-code-wrap');
+      if (spec.code.cite) {
+        codeWrap.appendChild(htmlEl('div', 'af-cite', spec.code.cite));
+      }
+      var pre = htmlEl('pre', 'af-code');
+      for (var li = 0; li < spec.code.lines.length; li++) {
+        var ln = htmlEl('span', 'af-line', (spec.code.lines[li] || ' ').replace(/([^\t]*)\t/g, function (m, a) { return a + '        '.slice(a.length % 8); }));
+        lineEls.push(ln);
+        pre.appendChild(ln);
+      }
+      codeWrap.appendChild(pre);
+      host.appendChild(codeWrap);
+    }
+
+    // Reserve height for longest caption using stacked CSS grid cells.
+    var cap = htmlEl('div', 'af-cap');
+    for (var ci = 0; ci < steps.length; ci++) {
+      var sizer = htmlEl('span', 'af-cap-sizer', steps[ci].say || '');
+      sizer.setAttribute('aria-hidden', 'true');
+      cap.appendChild(sizer);
+    }
+    var capLive = htmlEl('span', 'af-cap-live', '');
+    capLive.setAttribute('aria-live', 'polite');
+    cap.appendChild(capLive);
+    if (!isStatic) host.appendChild(cap);
+
+    var ctrl = htmlEl('div', 'af-ctrl');
+    var prevBtn = htmlEl('button', 'af-btn af-prev', '上一步');
+    prevBtn.type = 'button';
+    var nextBtn = htmlEl('button', 'af-btn af-next', '下一步');
+    nextBtn.type = 'button';
+    var playBtn = htmlEl('button', 'af-btn af-play', '播放');
+    playBtn.type = 'button';
+    var countEl = htmlEl('span', 'af-count', '1 / ' + steps.length);
+    ctrl.appendChild(prevBtn);
+    ctrl.appendChild(nextBtn);
+    ctrl.appendChild(playBtn);
+    ctrl.appendChild(countEl);
+    if (!isStatic) host.appendChild(ctrl);
+
+    var at = 0;
+    var curT = 0;
+    var run = 0;
+    var rafId = 0;
+    var timer = 0;
+    var playing = false;
+
+    function draw(t) {
+      var fr = frameAt(spec, t);
+      curT = fr.t;
+      var nodes = [];
+      var id, node;
+      function addItem(k) {
+        var n = renderItem(fr.items[k]);
+        if (n) { if (opt.ref) n.setAttribute('data-ref', opt.ref + k); nodes.push(n); }
+      }
+      // 沒有 label 的 box 是外框：最先畫，箭頭才不會被它蓋住。其餘物件畫在箭頭上面，蓋住接點。
+      function isFrame(it) { return it.shape === 'box' && !it.label; }
+      for (id in fr.items) if (isFrame(fr.items[id])) addItem(id);
+      for (id in fr.edges) {
+        node = renderEdge(fr.edges[id], fr.items, uid);
+        if (node) { if (opt.ref) node.setAttribute('data-ref', opt.ref + id); nodes.push(node); }
+      }
+      for (id in fr.items) if (!isFrame(fr.items[id])) addItem(id);
+      scene.replaceChildren.apply(scene, nodes);
+
+      for (var m = 0; m < lineEls.length; m++) {
+        lineEls[m].classList.toggle('af-on', fr.line === m);
+      }
+      if (capLive.textContent !== fr.say) capLive.textContent = fr.say;
+      countEl.textContent = (fr.step + 1) + ' / ' + steps.length;
+      prevBtn.disabled = fr.step <= 0;
+      nextBtn.disabled = fr.step >= last;
+      if (!playing) playBtn.textContent = fr.step >= last ? '重播' : '播放';
+      if (opt.onDraw) opt.onDraw();
+    }
+
+    function cancelAnim() {
+      run++;
+      if (rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+    }
+
+    function stop() {
+      playing = false;
+      if (timer) {
+        clearTimeout(timer);
+        timer = 0;
+      }
+      playBtn.textContent = at >= last ? '重播' : '播放';
+    }
+
+    function go(to, onDone) {
+      var target = clamp(to, 0, last);
+      var from = curT;
+      cancelAnim();
+      var myRun = run;
+      at = target;
+      if (still || target < from || target === from) {
+        draw(target);
+        if (onDone) onDone();
+        return;
+      }
+      var t0 = performance.now();
+      function tick(now) {
+        if (myRun !== run) return;
+        var p = clamp((now - t0) / TRANSITION_MS, 0, 1);
+        draw(p < 1 ? mix(from, target, p) : target);
+        if (p < 1) {
+          rafId = requestAnimationFrame(tick);
+        } else {
+          rafId = 0;
+          if (onDone) onDone();
+        }
+      }
+      rafId = requestAnimationFrame(tick);
+    }
+
+    function scheduleNext() {
+      if (!playing) return;
+      if (at >= last) {
+        stop();
+        return;
+      }
+      timer = setTimeout(function () {
+        timer = 0;
+        if (!playing) return;
+        go(at + 1, scheduleNext);
+      }, holdMs(steps[at].say));
+    }
+
+    prevBtn.addEventListener('click', function () {
+      stop();
+      go(Math.max(0, at - 1));
+    });
+    nextBtn.addEventListener('click', function () {
+      stop();
+      go(Math.min(last, at + 1));
+    });
+    playBtn.addEventListener('click', function () {
+      if (playing) {
+        stop();
+        return;
+      }
+      playing = true;
+      playBtn.textContent = '暫停';
+      if (at >= last) {
+        go(0, scheduleNext);
+      } else {
+        go(at + 1, scheduleNext);
+      }
+    });
+    host.addEventListener('keydown', function (e) {
+      if (e.altKey || e.ctrlKey || e.metaKey) return;
+      if (!host.contains(document.activeElement)) return;
+      if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        stop();
+        go(Math.max(0, at - 1));
+      } else if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        stop();
+        go(Math.min(last, at + 1));
+      }
+    });
+
+    draw(0);
+
+    return {
+      seek: function (t) {
+        stop();
+        cancelAnim();
+        var ct = clamp(Number(t) || 0, 0, last);
+        at = Math.round(ct);
+        draw(ct);
+      },
+      steps: steps.length,
+    };
+  }
+
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = { stateAt: stateAt, frameAt: frameAt, estTextWidth: estTextWidth, itemBox: itemBox, edgeGeom: edgeGeom, mount: mount };
+  } else {
+    root.AnimFigure = { mount: mount };
+  }
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+</script>
 <script>
-const D = {"v":1,"kind":"chapter","nav":{"prev":{"title":"Ch13 page cache、回收與 OOM","href":"../13-reclaim/index.html"},"next":{"title":"Ch15 device model 與 driver","href":"../15-device-model/index.html"},"viz":[{"title":"VFS 與 block 層：先認識角色","href":"../../codeviz/14-vfs-block/intro.html"},{"title":"一次冷讀：從 open 到磁碟再回來","href":"../../codeviz/14-vfs-block/overview.html"},{"title":"開 /mnt/a/b/c/data：RCU-walk 走到沒快取時換軌","href":"../../codeviz/14-vfs-block/walk.html"}]},"lab":{"title":"同一個 1 MiB 檔案，磁碟實際收到什麼","html":"\u003cp>\u003ccode>apps/ch14-lab\u003c/code> 在 VM 裡給 QEMU 一顆 64 MiB 的空磁碟，建檔案系統，再用 ftrace 和 block tracepoint 看讀取過程。先猜兩件事：冷讀時有幾個 \u003ccode>bio\u003c/code>、幾個 request？第二次讀呢？\u003c/p>\u003cpre>tools/vm.sh apps/ch14-lab/lab.sh      # 1 個 hardware queue\ntools/vm.sh apps/ch14-lab/lab.sh 4    # 4 個 hardware queue\u003c/pre>\u003cp>第二個指令跑完後比較第一行的 \u003ccode>scheduler=\u003c/code> 和下面的 \u003ccode>hctx\u003c/code>。想看別的大小，改 \u003ccode>apps/ch14-lab/guest.sh\u003c/code> 裡的 \u003ccode>events\u003c/code> 呼叫。\u003c/p>","answer":"\u003cpre>ch14 queue: scheduler=none [mq-deadline] kyber bfq  nr_requests=256 max_sectors_kb=4096 read_ahead_kb=8192\nch14 hctx 0: cpus=0, 1, 2, 3 nr_tags=1024\nch14 read-cold: filemap_read=257 ... submit_bio=46 blk_mq_submit_bio=46 virtio_queue_rq=6\nch14 read-warm: filemap_read=257 ... submit_bio=0 blk_mq_submit_bio=0 virtio_queue_rq=0\u003c/pre>\u003cp>\u003ccode>first-cold\u003c/code> 段落裡有 46 個 \u003ccode>block_bio_queue\u003c/code>、31 個 \u003ccode>backmerge\u003c/code>、15 個 \u003ccode>block_rq_issue\u003c/code>。\u003ccode>virtio_queue_rq=6\u003c/code> 比 15 少，因為 ftrace 只追 \u003ccode>dd\u003c/code> 自己；另外 9 個是 \u003ccode>kworker\u003c/code> 送的。最後兩行 \u003ccode>async run_hw_queue\u003c/code> 顯示這 9 個的來源：5 次清 plug，4 次 \u003ccode>blk_mq_submit_bio\u003c/code>。第二次讀完全不碰 block 層。\u003c/p>\u003cp>4 個 queue 時：\u003ccode>scheduler=[none]\u003c/code>、\u003ccode>nr_requests=1024\u003c/code>，每個 \u003ccode>hctx\u003c/code> 只服務一個 CPU。\u003c/p>"},"series":{"title":"Ch14 VFS 與 block 層","subtitle":"同一個 read/write 介面怎麼接上各種檔案系統與裝置，又不在多核上塞住","count":5},"n":5,"title":"blk-mq：多佇列的送出與完成","predict":{"q":"硬體佇列最多只能放固定數量的命令。kernel 怎麼知道還有沒有空位，又怎麼在完成時找回原本的請求？","a":"每個請求送到硬體前先拿一個 tag。tag 的總數就是硬體佇列的深度，拿不到就等；完成時硬體回報的編號能找回請求。"},"goal":"讓很多 CPU 同時送 I/O 時少搶鎖，又不超過硬體能收的數量。","done":"你能說出 software queue、hardware queue、tag 各管什麼，以及寫 driver 時 queue_rq 的規則。","question":null,"recall":"上回的 \u003ccode>bio\u003c/code> 經過切割和合併，變成 \u003ccode>struct request\u003c/code>，從 plug 出來。裝置只有少數幾個硬體佇列，CPU 卻有很多個。這回看中間這層怎麼分配。","next":null,"verify":"\u003cp>\u003ccode>verify/run.sh ch14-bio-b1\u003c/code>（QEMU 掛一顆 \u003ccode>null-co\u003c/code> 的 virtio 磁碟，停在開機的分割表讀取）：\u003c/p>\u003cpre>ch14 bio op=0 sector=0 size=4096 vcnt=1\nch14 queue nr_hw_queues=1 max_sectors=8192 max_segments=254 logical_block_size=512\nch14 elevator=mq-deadline\nch14 virtio_queue_rq hctx=0 driver tag&gt;=0: 1 sched tag&gt;=0: 1 sector=0 bytes=4096 last=1\nch14 bt #1 blk_mq_dispatch_rq_list\nch14 bt #6 blk_mq_run_work_fn\u003c/pre>\u003cp>對照目標：一個佇列、預設 \u003ccode>mq-deadline\u003c/code>、請求帶兩個 tag、最後一個請求 \u003ccode>last=1\u003c/code>。\u003c/p>","verifyFig":null,"sections":[{"title":"讓每個 CPU 有自己的入口","goal":"多個 CPU 同時送 I/O 時，盡量不搶同一把鎖。","problem":"課本的磁碟有一個 request queue，加一個 elevator 依磁頭位置排序。文件說這個舊設計只有一把鎖，在多核上不能擴展；SSD 又不需要排磁頭。","lead":null,"blocks":[{"type":"p","html":"\u003ccode>blk-mq\u003c/code> 分兩層。每個 CPU 一個\u003cb>軟體佇列\u003c/b> \u003ccode>blk_mq_ctx\u003c/code>。每個硬體佇列一個 \u003ccode>blk_mq_hw_ctx\u003c/code>。多個軟體佇列對到一個硬體佇列："},{"type":"code","file":"block/blk-mq.h","abs":"/Volumes/LinuxSrc/linux/block/blk-mq.h","title":"struct blk_mq_ctx","start":19,"end":32,"lines":[{"n":19,"t":"struct blk_mq_ctx {","off":false},{"n":20,"t":"    struct {","off":false},{"n":21,"t":"        spinlock_t        lock;","off":false,"k":"l","refs":[],"state":null},{"n":22,"t":"        struct list_head    rq_lists[HCTX_MAX_TYPES];","off":false,"k":"q","refs":[],"state":null},{"n":23,"t":"    } ____cacheline_aligned_in_smp;","off":false},{"n":24,"t":"","off":false},{"n":25,"t":"    unsigned int        cpu;","off":false,"k":"cpu","refs":[],"state":null},{"n":26,"t":"    unsigned short        index_hw[HCTX_MAX_TYPES];","off":false},{"n":27,"t":"    struct blk_mq_hw_ctx     *hctxs[HCTX_MAX_TYPES];","off":false,"k":"h","refs":[],"state":null},{"n":28,"t":"","off":false},{"n":29,"t":"    struct request_queue    *queue;","off":false},{"n":30,"t":"    struct blk_mq_ctxs      *ctxs;","off":false},{"n":31,"t":"    struct kobject        kobj;","off":false},{"n":32,"t":"} ____cacheline_aligned_in_smp;","off":false}],"focus":{"l":21,"q":22,"cpu":25,"h":27},"note":null},{"type":"p","html":"\u003ccode>hctxs[]\u003c/code> 依類型分三種：一般、讀、輪詢。查表就知道要去哪個硬體佇列："},{"type":"code","file":"block/blk-mq.h","abs":"/Volumes/LinuxSrc/linux/block/blk-mq.h","title":"static inline enum hctx_type blk_mq_get_hctx_type(blk_opf_t opf)","start":90,"end":102,"lines":[{"n":90,"t":"static inline enum hctx_type blk_mq_get_hctx_type(blk_opf_t opf)","off":false},{"n":91,"t":"{","off":false},{"n":92,"t":"    enum hctx_type type = HCTX_TYPE_DEFAULT;","off":false},{"n":93,"t":"","off":false},{"n":94,"t":"    /*","off":false},{"n":95,"t":"     * The caller ensure that if REQ_POLLED, poll must be enabled.","off":false},{"n":96,"t":"     */","off":false},{"n":97,"t":"    if (opf & REQ_POLLED)","off":false},{"n":98,"t":"        type = HCTX_TYPE_POLL;","off":false,"k":"p","refs":[],"state":null},{"n":99,"t":"    else if ((opf & REQ_OP_MASK) == REQ_OP_READ)","off":false},{"n":100,"t":"        type = HCTX_TYPE_READ;","off":false,"k":"r","refs":[],"state":null},{"n":101,"t":"    return type;","off":false},{"n":102,"t":"}","off":false}],"focus":{"p":98,"r":100},"note":null},{"type":"fig","fig":{"type":"table","id":"map","title":"本章實驗：4 個 CPU 對到哪個 hctx","cols":["CPU","ctx","num-queues=1","num-queues=4"],"rows":[{"cells":["CPU 0","ctx 0","hctx 0","hctx 0"]},{"cells":["CPU 1","ctx 1","hctx 0","hctx 1"]},{"cells":["CPU 2","ctx 2","hctx 0","hctx 2"]},{"cells":["CPU 3","ctx 3","hctx 0","hctx 3"]}]}},{"type":"p","html":"有 ctx 不代表請求一定排在裡面。掛了 I/O scheduler 時，請求插進 elevator，不進 \u003ccode>ctx->rq_lists\u003c/code>。\u003ccode>mq-deadline\u003c/code> 整個裝置只有一把 \u003ccode>dd->lock\u003c/code>，插入、合併、派送都要拿。本章單佇列的實驗正是這個設定。"},{"type":"code","file":"block/blk-mq.c","abs":"/Volumes/LinuxSrc/linux/block/blk-mq.c","title":"blk_mq_insert_request()（節錄：一般請求的兩條路）","start":2616,"end":2676,"lines":[{"n":2657,"t":"    } else if (q->elevator) {","off":false},{"n":2658,"t":"        LIST_HEAD(list);","off":false},{"n":2659,"t":"","off":false},{"n":2660,"t":"        WARN_ON_ONCE(rq->tag != BLK_MQ_NO_TAG);","off":false},{"n":2661,"t":"","off":false},{"n":2662,"t":"        list_add(&rq->queuelist, &list);","off":false},{"n":2663,"t":"        q->elevator->type->ops.insert_requests(hctx, &list, flags);","off":false,"k":"el","refs":[],"state":null},{"n":2664,"t":"    } else {","off":false},{"n":2665,"t":"        trace_block_rq_insert(rq);","off":false},{"n":2666,"t":"","off":false},{"n":2667,"t":"        spin_lock(&ctx->lock);","off":false,"k":"lk","refs":[],"state":null},{"n":2668,"t":"        if (flags & BLK_MQ_INSERT_AT_HEAD)","off":false},{"n":2669,"t":"            list_add(&rq->queuelist, &ctx->rq_lists[hctx->type]);","off":false,"k":"q","refs":[],"state":null},{"n":2670,"t":"        else","off":false},{"n":2671,"t":"            list_add_tail(&rq->queuelist,","off":false},{"n":2672,"t":"                      &ctx->rq_lists[hctx->type]);","off":false},{"n":2673,"t":"        blk_mq_hctx_mark_pending(hctx, ctx);","off":false},{"n":2674,"t":"        spin_unlock(&ctx->lock);","off":false}],"focus":{"el":2663,"lk":2667,"q":2669},"note":null},{"type":"fig","fig":{"type":"table","id":"sched","title":"有沒有 scheduler 的差別（一般讀寫請求）","cols":["","mq-deadline","none"],"rows":[{"cells":["排在哪","elevator 的排序樹和 FIFO","\u003ccode>ctx->rq_lists\u003c/code>；能直接派送就不排"]},{"cells":["佇列的鎖","\u003ccode>dd->lock\u003c/code>，全裝置共用","\u003ccode>ctx->lock\u003c/code>，每 CPU 一把"]},{"cells":["配置 request 時拿","\u003ccode>internal_tag\u003c/code>（\u003ccode>sched_tags\u003c/code>）","\u003ccode>tag\u003c/code>（\u003ccode>hctx->tags\u003c/code>）"]},{"cells":["派送時拿","\u003ccode>tag\u003c/code>","已經有了"]}]}},{"type":"p","html":"改用 \u003ccode>none\u003c/code>，拿掉的只有 scheduler 那把共用鎖。flush、passthrough 和重送的請求仍走 \u003ccode>hctx->dispatch\u003c/code>。driver 自己也可能有鎖，例如 virtio 每個硬體佇列一把；只有一個硬體佇列時，所有 CPU 還是共用它。"},{"type":"aside","kind":"deep","html":"\u003cp>對照表在 \u003ccode>blk_mq_map_swqueue()\u003c/code> 建立。用 \u003ccode>possible\u003c/code> CPU 而不是 \u003ccode>online\u003c/code>，熱插拔的 CPU 也先有對應。\u003c/p>","limit":null,"title":null},{"type":"conclude","html":"\u003cb>手法：送出端按 CPU 分開，用固定的對照表匯聚到硬體佇列。鎖能分開到哪裡，看有沒有 scheduler。\u003c/b>","proof":"\u003ccode>num-queues=1\u003c/code>：\u003ccode>hctx 0: cpus=0, 1, 2, 3\u003c/code>；\u003ccode>num-queues=4\u003c/code>：\u003ccode>hctx 0..3\u003c/code> 各一個 CPU。","cite":[{"file":"Documentation/block/blk-mq.rst","abs":"/Volumes/LinuxSrc/linux/Documentation/block/blk-mq.rst","has":"The former design had a single queue to store block IO requests with a single","line":32,"approx":null}]}]},{"title":"用 tag 限制同時在路上的請求數","goal":"送到裝置的請求永遠不超過它收得下的數量，完成時能找回是哪一個。","problem":"硬體佇列有固定深度。多個 CPU 一起送，需要一個便宜的方法認領位置。裝置完成時只回報一個編號，要能對回請求。","lead":null,"blocks":[{"type":"p","html":"每個硬體佇列有一組 \u003cb>tag\u003c/b>：\u003ccode>0..depth-1\u003c/code> 的整數。請求要先拿到 tag 才能送。用 \u003ccode>sbitmap\u003c/code>（分散在多條 cache line 的位元圖）管理："},{"type":"code","file":"block/blk-mq-tag.c","abs":"/Volumes/LinuxSrc/linux/block/blk-mq-tag.c","title":"blk_mq_get_tag()（節錄：拿不到就睡）","start":145,"end":239,"lines":[{"n":166,"t":"    tag = __blk_mq_get_tag(data, bt);","off":false,"k":"fast","refs":[],"state":null},{"n":167,"t":"    if (tag != BLK_MQ_NO_TAG)","off":false},{"n":168,"t":"        goto found_tag;","off":false},{"n":169,"t":"","off":false},{"n":170,"t":"    if (data->flags & BLK_MQ_REQ_NOWAIT)","off":false,"k":"nw","refs":[],"state":null},{"n":171,"t":"        return BLK_MQ_NO_TAG;","off":false},{"n":172,"t":"","off":false},{"n":173,"t":"    ws = bt_wait_ptr(bt, data->hctx);","off":false},{"n":174,"t":"    do {","off":false},{"n":175,"t":"        struct sbitmap_queue *bt_prev;","off":false},{"n":176,"t":"","off":false},{"n":177,"t":"        /*","off":false},{"n":178,"t":"         * We're out of tags on this hardware queue, kick any","off":false},{"n":179,"t":"         * pending IO submits before going to sleep waiting for","off":false},{"n":180,"t":"         * some to complete.","off":false},{"n":181,"t":"         */","off":false},{"n":182,"t":"        blk_mq_run_hw_queue(data->hctx, false);","off":false,"k":"run","refs":[],"state":null},{"n":183,"t":"","off":false},{"n":184,"t":"        /*","off":false},{"n":185,"t":"         * Retry tag allocation after running the hardware queue,","off":false},{"n":186,"t":"         * as running the queue may also have found completions.","off":false},{"n":187,"t":"         */","off":false},{"n":188,"t":"        tag = __blk_mq_get_tag(data, bt);","off":false},{"n":189,"t":"        if (tag != BLK_MQ_NO_TAG)","off":false},{"n":190,"t":"            break;","off":false},{"n":191,"t":"","off":false},{"n":192,"t":"        /* Log the starvation event before altering task state */","off":false},{"n":193,"t":"        trace_block_rq_tag_wait(data->q, data->hctx,","off":false},{"n":194,"t":"                    data->rq_flags & RQF_SCHED_TAGS,","off":false},{"n":195,"t":"                    data->flags);","off":false},{"n":196,"t":"","off":false},{"n":197,"t":"        sbitmap_prepare_to_wait(bt, ws, &wait, TASK_UNINTERRUPTIBLE);","off":false,"k":"wait","refs":[],"state":null},{"n":198,"t":"","off":false},{"n":199,"t":"        tag = __blk_mq_get_tag(data, bt);","off":false},{"n":200,"t":"        if (tag != BLK_MQ_NO_TAG)","off":false},{"n":201,"t":"            break;","off":false},{"n":202,"t":"","off":false},{"n":203,"t":"        bt_prev = bt;","off":false},{"n":204,"t":"        io_schedule();","off":false,"k":"sl","refs":[],"state":null}],"focus":{"fast":166,"nw":170,"run":182,"wait":197,"sl":204},"note":null},{"type":"p","html":"沒位置時的順序：先跑一次硬體佇列（讓等待中的請求出去，也可能順便收完成），再試；還沒有就睡。\u003ccode>REQ_NOWAIT\u003c/code> 的呼叫端直接拿到失敗，所以非阻塞的呼叫端不會在這裡睡。"},{"type":"p","html":"睡醒後會重新查 \u003ccode>ctx\u003c/code> 和 \u003ccode>hctx\u003c/code>：睡著期間這個 task 可能被搬到別的 CPU。"},{"type":"p","html":"完成時反過來歸還，順便喚醒等 tag 的人："},{"type":"code","file":"block/blk-mq.c","abs":"/Volumes/LinuxSrc/linux/block/blk-mq.c","title":"static void __blk_mq_free_request(struct request *rq)","start":819,"end":838,"lines":[{"n":819,"t":"static void __blk_mq_free_request(struct request *rq)","off":false},{"n":820,"t":"{","off":false},{"n":821,"t":"    struct request_queue *q = rq->q;","off":false},{"n":822,"t":"    struct blk_mq_ctx *ctx = rq->mq_ctx;","off":false},{"n":823,"t":"    struct blk_mq_hw_ctx *hctx = rq->mq_hctx;","off":false},{"n":824,"t":"    const int sched_tag = rq->internal_tag;","off":false},{"n":825,"t":"","off":false},{"n":826,"t":"    blk_crypto_free_request(rq);","off":false},{"n":827,"t":"    blk_pm_mark_last_busy(rq);","off":false},{"n":828,"t":"    rq->mq_hctx = NULL;","off":false},{"n":829,"t":"","off":false},{"n":830,"t":"    if (rq->tag != BLK_MQ_NO_TAG) {","off":false},{"n":831,"t":"        blk_mq_dec_active_requests(hctx);","off":false},{"n":832,"t":"        blk_mq_put_tag(hctx->tags, ctx, rq->tag);","off":false,"k":"d","refs":[],"state":null},{"n":833,"t":"    }","off":false},{"n":834,"t":"    if (sched_tag != BLK_MQ_NO_TAG)","off":false},{"n":835,"t":"        blk_mq_put_tag(hctx->sched_tags, ctx, sched_tag);","off":false,"k":"s","refs":[],"state":null},{"n":836,"t":"    blk_mq_sched_restart(hctx);","off":false,"k":"r","refs":[],"state":null},{"n":837,"t":"    blk_queue_exit(q);","off":false,"k":"x","refs":[],"state":null},{"n":838,"t":"}","off":false}],"focus":{"d":832,"s":835,"r":836,"x":837},"note":null},{"type":"p","html":"有兩種 tag：\u003ccode>rq->tag\u003c/code> 是硬體的；掛了 I/O scheduler 時，請求先拿 \u003ccode>internal_tag\u003c/code>（scheduler 的），要送出時才拿硬體的。所以 scheduler 可以握著很多請求排序，不佔硬體位置。"},{"type":"fig","fig":{"type":"struct","id":"tags","name":"一個 request 的兩個編號（有 scheduler 時）","fields":[{"id":"t1","name":"internal_tag","val":"sched tag","note":"配置時拿","cls":"meta"},{"id":"t2","name":"tag","val":"driver tag","note":"派送時拿","cls":"hot"}]}},{"type":"aside","kind":"note","html":"\u003cp>最後的 \u003ccode>blk_queue_exit()\u003c/code> 放掉 \u003ccode>q_usage_counter\u003c/code>。切換 scheduler 或改硬體佇列數時，kernel 先凍結佇列，等這個計數歸零。所以自己拿了 request 一定要釋放，否則凍結永遠等不到。\u003c/p>","limit":null,"title":null},{"type":"conclude","html":"\u003cb>手法：用固定大小的編號池同時做流量控制和查表。\u003c/b>","proof":"GDB 在 \u003ccode>virtio_queue_rq\u003c/code> 看到同一個請求 \u003ccode>tag&gt;=0\u003c/code> 且 \u003ccode>internal_tag&gt;=0\u003c/code>；lab 從 sysfs 的 \u003ccode>mq/0/nr_tags\u003c/code> 讀到 1024。tag 的實際值每次開機不同。","cite":[{"file":"block/blk-mq.c","abs":"/Volumes/LinuxSrc/linux/block/blk-mq.c","has":"WARN_ON_ONCE(rq->tag != BLK_MQ_NO_TAG);","line":2660,"approx":null}]}]},{"title":"在直接送出和排序之間二選一","goal":"快裝置走最短路徑，單佇列的慢裝置仍有排序和公平性。","problem":"排序和合併要花 CPU，也要鎖。SSD 上可能比省下的時間還貴；旋轉磁碟或單一佇列的裝置又可能需要它。","lead":null,"blocks":[{"type":"p","html":"\u003ccode>blk_mq_submit_bio()\u003c/code> 的結尾分三條路："},{"type":"code","file":"block/blk-mq.c","abs":"/Volumes/LinuxSrc/linux/block/blk-mq.c","title":"blk_mq_submit_bio()（節錄：結尾）","start":3115,"end":3251,"lines":[{"n":3231,"t":"    if (plug) {","off":false},{"n":3232,"t":"        blk_add_rq_to_plug(plug, rq);","off":false,"k":"pl","refs":[],"state":null},{"n":3233,"t":"        return;","off":false},{"n":3234,"t":"    }","off":false},{"n":3235,"t":"","off":false},{"n":3236,"t":"    hctx = rq->mq_hctx;","off":false},{"n":3237,"t":"    if ((rq->rq_flags & RQF_USE_SCHED) ||","off":false},{"n":3238,"t":"        (hctx->dispatch_busy && (q->nr_hw_queues == 1 || !is_sync))) {","off":false},{"n":3239,"t":"        blk_mq_insert_request(rq, 0);","off":false,"k":"ins","refs":[],"state":null},{"n":3240,"t":"        blk_mq_run_hw_queue(hctx, true);","off":false,"k":"as","refs":[],"state":null},{"n":3241,"t":"    } else {","off":false},{"n":3242,"t":"        blk_mq_run_dispatch_ops(q, blk_mq_try_issue_directly(hctx, rq));","off":false,"k":"dir","refs":[],"state":null}],"focus":{"pl":3232,"ins":3239,"as":3240,"dir":3242},"note":null},{"type":"p","html":"沒有 plug 時，兩種情況插入佇列、非同步跑：請求掛了 scheduler（\u003ccode>RQF_USE_SCHED\u003c/code>）；或 \u003ccode>hctx->dispatch_busy\u003c/code>，而且只有一個硬體佇列或是非同步請求。其他情況走 \u003ccode>blk_mq_try_issue_directly()\u003c/code>，在目前的 task 上呼叫 driver。佇列停住或拿不到 budget、tag 時，它仍會改成插入。"},{"type":"p","html":"預設的 scheduler 看硬體佇列數。只有一個佇列（或共用 tag）時用 \u003ccode>mq-deadline\u003c/code>，否則是 \u003ccode>none\u003c/code>："},{"type":"code","file":"block/elevator.c","abs":"/Volumes/LinuxSrc/linux/block/elevator.c","title":"elevator_set_default()（節錄）","start":729,"end":760,"lines":[{"n":740,"t":"    if (q->tag_set->flags & BLK_MQ_F_NO_SCHED_BY_DEFAULT)","off":false},{"n":741,"t":"        return;","off":false},{"n":742,"t":"","off":false},{"n":743,"t":"    /*","off":false},{"n":744,"t":"     * For single queue devices, default to using mq-deadline. If we","off":false},{"n":745,"t":"     * have multiple queues or mq-deadline is not available, default","off":false},{"n":746,"t":"     * to \"none\".","off":false},{"n":747,"t":"     */","off":false},{"n":748,"t":"    ctx.type = elevator_find_get(ctx.name);","off":false},{"n":749,"t":"    if (!ctx.type)","off":false},{"n":750,"t":"        return;","off":false},{"n":751,"t":"","off":false},{"n":752,"t":"    if ((q->nr_hw_queues == 1 ||","off":false,"k":"one","refs":[],"state":null},{"n":753,"t":"            blk_mq_is_shared_tags(q->tag_set->flags))) {","off":false},{"n":754,"t":"        err = elevator_change(q, &ctx);","off":false}],"focus":{"one":752},"note":null},{"type":"p","html":"\u003ccode>mq-deadline\u003c/code> 保留兩種序列：依 sector 排好的，和依到達時間的 FIFO。它一次照 sector 順序送一批，最多 \u003ccode>fifo_batch\u003c/code> 個。批次結束才重選方向：有讀就選讀；但有寫在等、而且讀已經連選 \u003ccode>writes_starved\u003c/code> 次，就改選寫。期限只在選定的方向裡生效：該方向最舊的請求過期，下一批就從它開始。寫過期不會讓方向提前切換。"},{"type":"code","file":"block/mq-deadline.c","abs":"/Volumes/LinuxSrc/linux/block/mq-deadline.c","title":"__dd_dispatch_request()（節錄）","start":322,"end":411,"lines":[{"n":334,"t":"    rq = deadline_next_request(per_prio, dd->last_dir);","off":false},{"n":335,"t":"    if (rq && dd->batching \u003c dd->fifo_batch) {","off":false,"k":"b","refs":[],"state":null},{"n":336,"t":"        /* we have a next request and are still entitled to batch */","off":false},{"n":337,"t":"        data_dir = rq_data_dir(rq);","off":false},{"n":338,"t":"        goto dispatch_request;","off":false},{"n":339,"t":"    }","off":false},{"n":340,"t":"","off":false},{"n":341,"t":"    /*","off":false},{"n":342,"t":"     * at this point we are not running a batch. select the appropriate","off":false},{"n":343,"t":"     * data direction (read / write)","off":false},{"n":344,"t":"     */","off":false},{"n":345,"t":"","off":false},{"n":346,"t":"    if (!list_empty(&per_prio->fifo_list[DD_READ])) {","off":false,"k":"rd","refs":[],"state":null},{"n":347,"t":"        BUG_ON(RB_EMPTY_ROOT(&per_prio->sort_list[DD_READ]));","off":false},{"n":348,"t":"","off":false},{"n":349,"t":"        if (deadline_fifo_request(per_prio, DD_WRITE) &&","off":false},{"n":350,"t":"            (dd->starved++ >= dd->writes_starved))","off":false,"k":"w","refs":[],"state":null},{"n":351,"t":"            goto dispatch_writes;","off":false}],"focus":{"b":335,"rd":346,"w":350},"note":null},{"type":"fig","fig":{"type":"table","id":"dl","title":"mq-deadline 的預設值","cols":["參數","值","意義"],"rows":[{"cells":["\u003ccode>read_expire\u003c/code>","HZ/2","讀請求的軟性期限"]},{"cells":["\u003ccode>write_expire\u003c/code>","5 HZ","寫請求的軟性期限"]},{"cells":["\u003ccode>fifo_batch\u003c/code>","16","一批照順序送幾個"]},{"cells":["\u003ccode>writes_starved\u003c/code>","2","寫在等時，讀最多連選幾批"]}]}},{"type":"aside","kind":"deep","html":"\u003cp>這些值在 \u003ccode>/sys/block/&lt;dev&gt;/queue/iosched/\u003c/code> 可調。改了只影響該裝置。原始碼註解寫明期限是軟性的（\u003ccode>these limits are SOFT\u003c/code>）。\u003c/p>","limit":null,"title":null},{"type":"conclude","html":"排序是可換的模組；多佇列的裝置預設不用它，單佇列的預設用 \u003ccode>mq-deadline\u003c/code>。","proof":"1 個佇列：\u003ccode>scheduler=none [mq-deadline] kyber bfq\u003c/code>；4 個佇列：\u003ccode>scheduler=[none] mq-deadline kyber bfq\u003c/code>，\u003ccode>nr_requests\u003c/code> 從 256 變 1024。","cite":[{"file":"block/elevator.c","abs":"/Volumes/LinuxSrc/linux/block/elevator.c","has":"For single queue devices, default to using mq-deadline. If we","line":744,"approx":null}]}]},{"title":"讓裝置拒絕時請求不遺失","goal":"driver 暫時收不下時，請求回到佇列，稍後重送。","problem":"tag 只保證數量。driver 仍可能缺 DMA 映射、缺硬體資源。此時不能丟掉請求，也不能忙等。","lead":null,"blocks":[{"type":"p","html":"派送迴圈呼叫 driver 的 \u003ccode>->queue_rq()\u003c/code>，依回傳值處理："},{"type":"code","file":"block/blk-mq.c","abs":"/Volumes/LinuxSrc/linux/block/blk-mq.c","title":"blk_mq_dispatch_rq_list()（節錄）","start":2109,"end":2235,"lines":[{"n":2138,"t":"        bd.rq = rq;","off":false},{"n":2139,"t":"        bd.last = list_empty(list);","off":false,"k":"last","refs":[],"state":null},{"n":2140,"t":"","off":false},{"n":2141,"t":"        ret = q->mq_ops->queue_rq(hctx, &bd);","off":false,"k":"call","refs":[],"state":null},{"n":2142,"t":"        switch (ret) {","off":false},{"n":2143,"t":"        case BLK_STS_OK:","off":false},{"n":2144,"t":"            queued++;","off":false},{"n":2145,"t":"            break;","off":false},{"n":2146,"t":"        case BLK_STS_RESOURCE:","off":false,"k":"res","refs":[],"state":null},{"n":2147,"t":"            needs_resource = true;","off":false},{"n":2148,"t":"            fallthrough;","off":false},{"n":2149,"t":"        case BLK_STS_DEV_RESOURCE:","off":false,"k":"dev","refs":[],"state":null},{"n":2150,"t":"            blk_mq_handle_dev_resource(rq, list);","off":false},{"n":2151,"t":"            goto out;","off":false},{"n":2152,"t":"        default:","off":false},{"n":2153,"t":"            blk_mq_end_request(rq, ret);","off":false,"k":"err","refs":[],"state":null},{"n":2154,"t":"        }","off":false},{"n":2155,"t":"    } while (!list_empty(list));","off":false},{"n":2156,"t":"out:","off":false},{"n":2157,"t":"    /* If we didn't flush the entire list, we could have told the driver","off":false},{"n":2158,"t":"     * there was more coming, but that turned out to be a lie.","off":false},{"n":2159,"t":"     */","off":false},{"n":2160,"t":"    if (!list_empty(list) || ret != BLK_STS_OK)","off":false},{"n":2161,"t":"        blk_mq_commit_rqs(hctx, queued, false);","off":false,"k":"com","refs":[],"state":null}],"focus":{"last":2139,"call":2141,"res":2146,"dev":2149,"err":2153,"com":2161},"note":null},{"type":"p","html":"\u003ccode>BLK_STS_OK\u003c/code>：driver 收下了。\u003ccode>RESOURCE\u003c/code> 和 \u003ccode>DEV_RESOURCE\u003c/code>：暫時沒資源，剩下的請求放回 \u003ccode>hctx->dispatch\u003c/code>。兩者差在誰負責重跑：\u003ccode>DEV_RESOURCE\u003c/code> 是 driver 保證之後會再跑佇列（通常靠在途 I/O 的完成）；\u003ccode>RESOURCE\u003c/code> 是系統層級資源不足，可能沒有任何在途 I/O，由 core 安排重跑。其他值是錯誤，當場結束請求。","cite":[{"file":"include/linux/blk_types.h","abs":"/Volumes/LinuxSrc/linux/include/linux/blk_types.h","has":"device related resources are unavailable, but the driver can guarantee","line":121,"approx":null}]},{"type":"p","html":"\u003ccode>bd.last\u003c/code> 讓 driver 只在最後一個時敲硬體門鈴。中途失敗時，「最後一個」永遠不會到，所以有 \u003ccode>->commit_rqs()\u003c/code> 補敲。"},{"type":"p","html":"virtio 的實作示範了 driver 要守的順序："},{"type":"code","file":"drivers/block/virtio_blk.c","abs":"/Volumes/LinuxSrc/linux/drivers/block/virtio_blk.c","title":"virtio_queue_rq()（節錄）","start":433,"end":470,"lines":[{"n":445,"t":"    status = virtblk_prep_rq(hctx, vblk, req, vbr);","off":false,"k":"prep","refs":[],"state":null},{"n":446,"t":"    if (unlikely(status))","off":false},{"n":447,"t":"        return status;","off":false},{"n":448,"t":"","off":false},{"n":449,"t":"    spin_lock_irqsave(&vblk->vqs[qid].lock, flags);","off":false},{"n":450,"t":"    err = virtblk_add_req(vblk->vqs[qid].vq, vbr);","off":false,"k":"add","refs":[],"state":null},{"n":451,"t":"    if (err) {","off":false},{"n":452,"t":"        virtqueue_kick(vblk->vqs[qid].vq);","off":false},{"n":453,"t":"        /* Don't stop the queue if -ENOMEM: we may have failed to","off":false},{"n":454,"t":"         * bounce the buffer due to global resource outage.","off":false},{"n":455,"t":"         */","off":false},{"n":456,"t":"        if (err == -ENOSPC)","off":false},{"n":457,"t":"            blk_mq_stop_hw_queue(hctx);","off":false,"k":"stop","refs":[],"state":null},{"n":458,"t":"        spin_unlock_irqrestore(&vblk->vqs[qid].lock, flags);","off":false},{"n":459,"t":"        virtblk_unmap_data(req, vbr);","off":false},{"n":460,"t":"        return virtblk_fail_to_queue(req, err);","off":false},{"n":461,"t":"    }","off":false},{"n":462,"t":"","off":false},{"n":463,"t":"    if (bd->last && virtqueue_kick_prepare(vblk->vqs[qid].vq))","off":false,"k":"kick","refs":[],"state":null},{"n":464,"t":"        notify = true;","off":false}],"focus":{"prep":445,"add":450,"stop":457,"kick":463},"note":null},{"type":"code","file":"drivers/block/virtio_blk.c","abs":"/Volumes/LinuxSrc/linux/drivers/block/virtio_blk.c","title":"static blk_status_t virtblk_prep_rq(struct blk_mq_hw_ctx *hctx, …)","start":411,"end":431,"lines":[{"n":411,"t":"static blk_status_t virtblk_prep_rq(struct blk_mq_hw_ctx *hctx,","off":false},{"n":412,"t":"                    struct virtio_blk *vblk,","off":false},{"n":413,"t":"                    struct request *req,","off":false},{"n":414,"t":"                    struct virtblk_req *vbr)","off":false},{"n":415,"t":"{","off":false},{"n":416,"t":"    blk_status_t status;","off":false},{"n":417,"t":"    int num;","off":false},{"n":418,"t":"","off":false},{"n":419,"t":"    status = virtblk_setup_cmd(vblk->vdev, req, vbr);","off":false},{"n":420,"t":"    if (unlikely(status))","off":false},{"n":421,"t":"        return status;","off":false},{"n":422,"t":"","off":false},{"n":423,"t":"    num = virtblk_map_data(hctx, req, vbr);","off":false,"k":"map","refs":[],"state":null},{"n":424,"t":"    if (unlikely(num \u003c 0))","off":false},{"n":425,"t":"        return virtblk_fail_to_queue(req, -ENOMEM);","off":false},{"n":426,"t":"    vbr->sg_table.nents = num;","off":false},{"n":427,"t":"","off":false},{"n":428,"t":"    blk_mq_start_request(req);","off":false,"k":"start","refs":[],"state":null},{"n":429,"t":"","off":false},{"n":430,"t":"    return BLK_STS_OK;","off":false},{"n":431,"t":"}","off":false}],"focus":{"map":423,"start":428},"note":null},{"type":"p","html":"\u003ccode>blk_mq_start_request()\u003c/code> 啟動逾時計時並把請求標成 in-flight。driver 收下請求前必須呼叫它，否則逾時處理不會看它。環滿了（\u003ccode>-ENOSPC\u003c/code>）時停掉硬體佇列，完成中斷再啟動。停和啟動都在 \u003ccode>vblk->vqs[qid].lock\u003c/code> 裡做。沒有同一把鎖的話，重啟可能插在「發現環滿」和「停佇列」之間，佇列就沒人再啟動。"},{"type":"fig","fig":{"type":"table","id":"ct","title":"寫 queue_rq 的規則","cols":["狀況","回傳","還要做"],"rows":[{"cells":["收下","\u003ccode>BLK_STS_OK\u003c/code>","先 \u003ccode>blk_mq_start_request()\u003c/code>；\u003ccode>bd->last\u003c/code> 時敲門鈴"]},{"cells":["暫時滿","\u003ccode>BLK_STS_DEV_RESOURCE\u003c/code>","停佇列，完成時重啟；兩邊拿同一把鎖"]},{"cells":["缺記憶體","\u003ccode>BLK_STS_RESOURCE\u003c/code>","不停佇列，core 稍後重試"]},{"cells":["硬錯誤","其他值","core 結束請求"]}]}},{"type":"aside","kind":"note","html":"\u003cp>\u003ccode>queue_rq\u003c/code> 在 \u003ccode>blk_mq_run_dispatch_ops()\u003c/code> 裡呼叫，多數情況拿著 RCU read lock，不能睡眠。要睡的 driver 必須設 \u003ccode>BLK_MQ_F_BLOCKING\u003c/code>。有 \u003ccode>->queue_rqs()\u003c/code> 時（virtio 有），plug 清空的批次可能走它而不經過 \u003ccode>queue_rq\u003c/code>。\u003c/p>","limit":null,"title":null},{"type":"conclude","html":"\u003cb>手法：把「暫時失敗」和「永久失敗」用不同的回傳值分開，暫時的由核心排隊重送。\u003c/b>","proof":"GDB 的 backtrace：\u003ccode>virtio_queue_rq\u003c/code> ← \u003ccode>blk_mq_dispatch_rq_list\u003c/code> ← \u003ccode>__blk_mq_do_dispatch_sched\u003c/code> ← ... ← \u003ccode>blk_mq_run_work_fn\u003c/code>（在 kworker 上）。","cite":[{"file":"include/linux/blk-mq.h","abs":"/Volumes/LinuxSrc/linux/include/linux/blk-mq.h","has":"requests to hardware, it must define this function. In case of errors","line":589,"approx":null}]}]},{"title":"讓完成回到送出請求的那顆 CPU","goal":"完成處理用的是送出者快取裡還熱的資料。","problem":"中斷落在哪顆 CPU 由硬體和中斷路由決定。在別顆 CPU 上做完成，請求、bio、等待的 task 全要跨 CPU 搬 cache line。","lead":null,"blocks":[{"type":"p","html":"virtio 的中斷處理把完成的請求逐一取出，交給 \u003ccode>blk_mq_complete_request()\u003c/code>："},{"type":"code","file":"drivers/block/virtio_blk.c","abs":"/Volumes/LinuxSrc/linux/drivers/block/virtio_blk.c","title":"static void virtblk_done(struct virtqueue *vq)","start":357,"end":382,"lines":[{"n":357,"t":"static void virtblk_done(struct virtqueue *vq)","off":false},{"n":358,"t":"{","off":false},{"n":359,"t":"    struct virtio_blk *vblk = vq->vdev->priv;","off":false},{"n":360,"t":"    bool req_done = false;","off":false},{"n":361,"t":"    int qid = vq->index;","off":false},{"n":362,"t":"    struct virtblk_req *vbr;","off":false},{"n":363,"t":"    unsigned long flags;","off":false},{"n":364,"t":"    unsigned int len;","off":false},{"n":365,"t":"","off":false},{"n":366,"t":"    spin_lock_irqsave(&vblk->vqs[qid].lock, flags);","off":false,"k":"lk","refs":[],"state":null},{"n":367,"t":"    do {","off":false},{"n":368,"t":"        virtqueue_disable_cb(vq);","off":false},{"n":369,"t":"        while ((vbr = virtqueue_get_buf(vblk->vqs[qid].vq, &len)) != NULL) {","off":false,"k":"get","refs":[],"state":null},{"n":370,"t":"            struct request *req = blk_mq_rq_from_pdu(vbr);","off":false},{"n":371,"t":"","off":false},{"n":372,"t":"            if (likely(!blk_should_fake_timeout(req->q)))","off":false},{"n":373,"t":"                blk_mq_complete_request(req);","off":false,"k":"c","refs":[],"state":null},{"n":374,"t":"            req_done = true;","off":false},{"n":375,"t":"        }","off":false},{"n":376,"t":"    } while (!virtqueue_enable_cb(vq));","off":false},{"n":377,"t":"","off":false},{"n":378,"t":"    /* In case queue is stopped waiting for more buffers. */","off":false},{"n":379,"t":"    if (req_done)","off":false},{"n":380,"t":"        blk_mq_start_stopped_hw_queues(vblk->disk->queue, true);","off":false,"k":"st","refs":[],"state":null},{"n":381,"t":"    spin_unlock_irqrestore(&vblk->vqs[qid].lock, flags);","off":false},{"n":382,"t":"}","off":false}],"focus":{"lk":366,"get":369,"c":373,"st":380},"note":null},{"type":"code","file":"block/blk-mq.c","abs":"/Volumes/LinuxSrc/linux/block/blk-mq.c","title":"bool blk_mq_complete_request_remote(struct request *rq)","start":1308,"end":1332,"lines":[{"n":1308,"t":"bool blk_mq_complete_request_remote(struct request *rq)","off":false},{"n":1309,"t":"{","off":false},{"n":1310,"t":"    WRITE_ONCE(rq->state, MQ_RQ_COMPLETE);","off":false,"k":"st","refs":[],"state":null},{"n":1311,"t":"","off":false},{"n":1312,"t":"    /*","off":false},{"n":1313,"t":"     * For request which hctx has only one ctx mapping,","off":false},{"n":1314,"t":"     * or a polled request, always complete locally,","off":false},{"n":1315,"t":"     * it's pointless to redirect the completion.","off":false},{"n":1316,"t":"     */","off":false},{"n":1317,"t":"    if ((rq->mq_hctx->nr_ctx == 1 &&","off":false},{"n":1318,"t":"         rq->mq_ctx->cpu == raw_smp_processor_id()) ||","off":false},{"n":1319,"t":"         rq->cmd_flags & REQ_POLLED)","off":false},{"n":1320,"t":"        return false;","off":false,"k":"loc","refs":[],"state":null},{"n":1321,"t":"","off":false},{"n":1322,"t":"    if (blk_mq_complete_need_ipi(rq)) {","off":false},{"n":1323,"t":"        blk_mq_complete_send_ipi(rq);","off":false,"k":"ipi","refs":[],"state":null},{"n":1324,"t":"        return true;","off":false},{"n":1325,"t":"    }","off":false},{"n":1326,"t":"","off":false},{"n":1327,"t":"    if (rq->q->nr_hw_queues == 1) {","off":false},{"n":1328,"t":"        blk_mq_raise_softirq(rq);","off":false,"k":"sirq","refs":[],"state":null},{"n":1329,"t":"        return true;","off":false},{"n":1330,"t":"    }","off":false},{"n":1331,"t":"    return false;","off":false},{"n":1332,"t":"}","off":false}],"focus":{"st":1310,"loc":1320,"ipi":1323,"sirq":1328},"note":null},{"type":"p","html":"三種結果：就在原地完成；送 IPI 給送出 CPU；單一硬體佇列時改到 softirq。是否需要 IPI 由 \u003ccode>blk_mq_complete_need_ipi()\u003c/code> 決定：同一顆 CPU，或共享快取且算力相同時，就地處理。"},{"type":"p","html":"最後走到 \u003ccode>virtblk_request_done()\u003c/code> 和 \u003ccode>blk_mq_end_request()\u003c/code>。它分兩步。\u003ccode>blk_update_request()\u003c/code> 對讀寫完的每個 \u003ccode>bio\u003c/code> 呼叫 \u003ccode>bio_endio()\u003c/code>，再到 \u003ccode>bi_end_io\u003c/code>，接回回 3 的 \u003ccode>folio_end_read()\u003c/code>（flush 序列裡的 bio 延後處理）。\u003ccode>__blk_mq_end_request()\u003c/code> 之後才收掉 \u003ccode>request\u003c/code>。"},{"type":"code","file":"block/blk-mq.c","abs":"/Volumes/LinuxSrc/linux/block/blk-mq.c","title":"void blk_mq_end_request(struct request *rq, blk_status_t error)","start":1165,"end":1170,"lines":[{"n":1165,"t":"void blk_mq_end_request(struct request *rq, blk_status_t error)","off":false},{"n":1166,"t":"{","off":false},{"n":1167,"t":"    if (blk_update_request(rq, error, blk_rq_bytes(rq)))","off":false,"k":"u","refs":[],"state":null},{"n":1168,"t":"        BUG();","off":false},{"n":1169,"t":"    __blk_mq_end_request(rq, error);","off":false,"k":"e","refs":[],"state":null},{"n":1170,"t":"}","off":false}],"focus":{"u":1167,"e":1169},"note":null},{"type":"fig","fig":{"type":"chain","id":"cc","items":[{"id":"a","fn":"virtblk_done()","depth":0,"note":"中斷"},{"id":"b","fn":"blk_mq_complete_request()","depth":1},{"id":"c","fn":"virtblk_request_done()","depth":2,"note":"原地、IPI 或 softirq"},{"id":"d","fn":"blk_mq_end_request()","depth":3},{"id":"e","fn":"blk_update_request() → bio_endio() → bi_end_io → folio_end_read()","depth":4,"cls":"hot"}]}},{"type":"aside","kind":"deep","html":"\u003cp>完成路徑常在中斷或 softirq 裡，所以 \u003ccode>bi_end_io\u003c/code> 不能睡眠。需要睡眠的收尾（例如 fsverity 驗證）要丟給 workqueue；上回的 \u003ccode>mpage_end_io()\u003c/code> 就是這樣。\u003c/p>","limit":null,"title":null},{"type":"conclude","html":"\u003cb>手法：記下是誰送的，完成時把工作搬回它的快取附近。\u003c/b>","proof":"原始碼。未確認：在 QEMU 開 \u003ccode>irq_handler_entry\u003c/code> 和 \u003ccode>block_rq_complete\u003c/code> 事件比較兩者的 CPU 編號，可看到是否換 CPU。","cite":[{"file":"block/blk-mq.c","abs":"/Volumes/LinuxSrc/linux/block/blk-mq.c","has":"/* same CPU or cache domain and capacity?  Complete locally */","line":1277,"approx":null}]}]}],"minutes":16,"prev":{"n":4,"title":"bio：一段 I/O 的描述","href":"04-bio.html","ready":true},"nextCh":null,"toc":[{"n":1,"title":"一個 read 接上所有檔案系統","href":"01-four-objects.html"},{"n":2,"title":"把路徑字串變成 dentry","href":"02-path-walk.html"},{"n":3,"title":"從 openat 到 page cache","href":"03-open-read.html"},{"n":4,"title":"bio：一段 I/O 的描述","href":"04-bio.html"},{"n":5,"title":"blk-mq：多佇列的送出與完成","href":"05-blk-mq.html"}],"meta":{"branch":"HEAD","commit":"87b69755cfd3","sha":"87b69755cfd30f028f8f8822a7f1ea88036f7d88","dirty":[],"generated":"2026-12-25 09:48","config":{"path":"/Users/robert/Desktop/linux-tutor/builds/b1/.config","hash":"fb5e04752e0cf64f"},"files":["block/blk-mq.h","block/blk-mq.c","block/blk-mq-tag.c","block/elevator.c","block/mq-deadline.c","drivers/block/virtio_blk.c"],"variant":"Linux 7.4（87b69755cfd3），arm64，build B1","root":"/Volumes/LinuxSrc/linux"}};
+const D = {"v":1,"kind":"chapter","nav":{"prev":{"title":"Ch13 page cache、回收與 OOM","href":"../13-reclaim/index.html"},"next":{"title":"Ch15 device model 與 driver","href":"../15-device-model/index.html"},"viz":[{"title":"VFS 與 block 層：先認識角色","href":"../../codeviz/14-vfs-block/intro.html"},{"title":"一次冷讀：從 open 到磁碟再回來","href":"../../codeviz/14-vfs-block/overview.html"},{"title":"開 /mnt/a/b/c/data：RCU-walk 走到沒快取時換軌","href":"../../codeviz/14-vfs-block/walk.html"}]},"lab":{"title":"同一個 1 MiB 檔案，磁碟實際收到什麼","html":"\u003cp>\u003ccode>apps/ch14-lab\u003c/code> 在 VM 裡給 QEMU 一顆 64 MiB 的空磁碟，建檔案系統，再用 ftrace 和 block tracepoint 看讀取過程。先猜兩件事：冷讀時有幾個 \u003ccode>bio\u003c/code>、幾個 request？第二次讀呢？\u003c/p>\u003cpre>tools/vm.sh apps/ch14-lab/lab.sh      # 1 個 hardware queue\ntools/vm.sh apps/ch14-lab/lab.sh 4    # 4 個 hardware queue\u003c/pre>\u003cp>第二個指令跑完後比較第一行的 \u003ccode>scheduler=\u003c/code> 和下面的 \u003ccode>hctx\u003c/code>。想看別的大小，改 \u003ccode>apps/ch14-lab/guest.sh\u003c/code> 裡的 \u003ccode>events\u003c/code> 呼叫。\u003c/p>","answer":"\u003cpre>ch14 queue: scheduler=none [mq-deadline] kyber bfq  nr_requests=256 max_sectors_kb=4096 read_ahead_kb=8192\nch14 hctx 0: cpus=0, 1, 2, 3 nr_tags=1024\nch14 read-cold: filemap_read=257 ... submit_bio=46 blk_mq_submit_bio=46 virtio_queue_rq=6\nch14 read-warm: filemap_read=257 ... submit_bio=0 blk_mq_submit_bio=0 virtio_queue_rq=0\u003c/pre>\u003cp>\u003ccode>first-cold\u003c/code> 段落裡有 46 個 \u003ccode>block_bio_queue\u003c/code>、31 個 \u003ccode>backmerge\u003c/code>、15 個 \u003ccode>block_rq_issue\u003c/code>。\u003ccode>virtio_queue_rq=6\u003c/code> 比 15 少，因為 ftrace 只追 \u003ccode>dd\u003c/code> 自己；另外 9 個是 \u003ccode>kworker\u003c/code> 送的。最後兩行 \u003ccode>async run_hw_queue\u003c/code> 顯示這 9 個的來源：5 次清 plug，4 次 \u003ccode>blk_mq_submit_bio\u003c/code>。第二次讀完全不碰 block 層。\u003c/p>\u003cp>4 個 queue 時：\u003ccode>scheduler=[none]\u003c/code>、\u003ccode>nr_requests=1024\u003c/code>，每個 \u003ccode>hctx\u003c/code> 只服務一個 CPU。\u003c/p>"},"series":{"title":"Ch14 VFS 與 block 層","subtitle":"同一個 read/write 介面怎麼接上各種檔案系統與裝置，又不在多核上塞住","count":5},"n":5,"title":"blk-mq：多佇列的送出與完成","predict":{"q":"硬體佇列最多只能放固定數量的命令。kernel 怎麼知道還有沒有空位，又怎麼在完成時找回原本的請求？","a":"每個請求送到硬體前先拿一個 tag。tag 的總數就是硬體佇列的深度，拿不到就等；完成時硬體回報的編號能找回請求。"},"goal":"讓很多 CPU 同時送 I/O 時少搶鎖，又不超過硬體能收的數量。","done":"你能說出 software queue、hardware queue、tag 各管什麼，以及寫 driver 時 queue_rq 的規則。","question":null,"recall":"上回的 \u003ccode>bio\u003c/code> 經過切割和合併，變成 \u003ccode>struct request\u003c/code>，從 plug 出來。裝置只有少數幾個硬體佇列，CPU 卻有很多個。這回看中間這層怎麼分配。","next":null,"verify":"\u003cp>\u003ccode>verify/run.sh ch14-bio-b1\u003c/code>（QEMU 掛一顆 \u003ccode>null-co\u003c/code> 的 virtio 磁碟，停在開機的分割表讀取）：\u003c/p>\u003cpre>ch14 bio op=0 sector=0 size=4096 vcnt=1\nch14 queue nr_hw_queues=1 max_sectors=8192 max_segments=254 logical_block_size=512\nch14 elevator=mq-deadline\nch14 virtio_queue_rq hctx=0 driver tag&gt;=0: 1 sched tag&gt;=0: 1 sector=0 bytes=4096 last=1\nch14 bt #1 blk_mq_dispatch_rq_list\nch14 bt #6 blk_mq_run_work_fn\u003c/pre>\u003cp>對照目標：一個佇列、預設 \u003ccode>mq-deadline\u003c/code>、請求帶兩個 tag、最後一個請求 \u003ccode>last=1\u003c/code>。\u003c/p>","verifyFig":null,"sections":[{"title":"讓每個 CPU 有自己的入口","goal":"多個 CPU 同時送 I/O 時，盡量不搶同一把鎖。","problem":"課本的磁碟有一個 request queue，加一個 elevator 依磁頭位置排序。文件說這個舊設計只有一把鎖，在多核上不能擴展；SSD 又不需要排磁頭。","lead":null,"blocks":[{"type":"p","html":"\u003ccode>blk-mq\u003c/code> 分兩層。每個 CPU 一個\u003cb>軟體佇列\u003c/b> \u003ccode>blk_mq_ctx\u003c/code>。每個硬體佇列一個 \u003ccode>blk_mq_hw_ctx\u003c/code>。多個軟體佇列對到一個硬體佇列："},{"type":"code","file":"block/blk-mq.h","abs":"/Volumes/LinuxSrc/linux/block/blk-mq.h","title":"struct blk_mq_ctx","start":19,"end":32,"lines":[{"n":19,"t":"struct blk_mq_ctx {","off":false},{"n":20,"t":"    struct {","off":false},{"n":21,"t":"        spinlock_t        lock;","off":false,"k":"l","refs":[],"state":null},{"n":22,"t":"        struct list_head    rq_lists[HCTX_MAX_TYPES];","off":false,"k":"q","refs":[],"state":null},{"n":23,"t":"    } ____cacheline_aligned_in_smp;","off":false},{"n":24,"t":"","off":false},{"n":25,"t":"    unsigned int        cpu;","off":false,"k":"cpu","refs":[],"state":null},{"n":26,"t":"    unsigned short        index_hw[HCTX_MAX_TYPES];","off":false},{"n":27,"t":"    struct blk_mq_hw_ctx     *hctxs[HCTX_MAX_TYPES];","off":false,"k":"h","refs":[],"state":null},{"n":28,"t":"","off":false},{"n":29,"t":"    struct request_queue    *queue;","off":false},{"n":30,"t":"    struct blk_mq_ctxs      *ctxs;","off":false},{"n":31,"t":"    struct kobject        kobj;","off":false},{"n":32,"t":"} ____cacheline_aligned_in_smp;","off":false}],"focus":{"l":21,"q":22,"cpu":25,"h":27},"note":null},{"type":"p","html":"\u003ccode>hctxs[]\u003c/code> 依類型分三種：一般、讀、輪詢。查表就知道要去哪個硬體佇列："},{"type":"code","file":"block/blk-mq.h","abs":"/Volumes/LinuxSrc/linux/block/blk-mq.h","title":"static inline enum hctx_type blk_mq_get_hctx_type(blk_opf_t opf)","start":90,"end":102,"lines":[{"n":90,"t":"static inline enum hctx_type blk_mq_get_hctx_type(blk_opf_t opf)","off":false},{"n":91,"t":"{","off":false},{"n":92,"t":"    enum hctx_type type = HCTX_TYPE_DEFAULT;","off":false},{"n":93,"t":"","off":false},{"n":94,"t":"    /*","off":false},{"n":95,"t":"     * The caller ensure that if REQ_POLLED, poll must be enabled.","off":false},{"n":96,"t":"     */","off":false},{"n":97,"t":"    if (opf & REQ_POLLED)","off":false},{"n":98,"t":"        type = HCTX_TYPE_POLL;","off":false,"k":"p","refs":[],"state":null},{"n":99,"t":"    else if ((opf & REQ_OP_MASK) == REQ_OP_READ)","off":false},{"n":100,"t":"        type = HCTX_TYPE_READ;","off":false,"k":"r","refs":[],"state":null},{"n":101,"t":"    return type;","off":false},{"n":102,"t":"}","off":false}],"focus":{"p":98,"r":100},"note":null},{"type":"p","html":"本章實驗開兩種裝置：\u003ccode>num-queues=1\u003c/code> 和 \u003ccode>num-queues=4\u003c/code>。看四個軟體佇列各連到哪一條硬體佇列："},{"type":"fig","fig":{"type":"tree","id":"map","title":"軟體佇列跟著 CPU，硬體佇列看裝置","alt":"裝置有 1 條硬體佇列時，四個軟體佇列匯到同一條；有 4 條時一對一","width":390,"height":330,"legend":"本章實驗的兩種設定，4 顆 CPU。","items":{"t1":{"shape":"text","x":6,"y":14,"label":"裝置有 1 條硬體佇列：四個匯到一條","size":14,"anchor":"start"},"a0":{"shape":"box","x":51,"y":52,"w":84,"h":44,"label":"CPU 0","sub":"軟體佇列 0","tone":"accent"},"a1":{"shape":"box","x":147,"y":52,"w":84,"h":44,"label":"CPU 1","sub":"軟體佇列 1","tone":"accent"},"a2":{"shape":"box","x":243,"y":52,"w":84,"h":44,"label":"CPU 2","sub":"軟體佇列 2","tone":"accent"},"a3":{"shape":"box","x":339,"y":52,"w":84,"h":44,"label":"CPU 3","sub":"軟體佇列 3","tone":"accent"},"h":{"shape":"box","x":195,"y":134,"w":200,"h":44,"label":"硬體佇列 0","sub":"4 顆 CPU 共用","tone":"warn"},"t2":{"shape":"text","x":6,"y":190,"label":"裝置有 4 條硬體佇列：各走各的","size":14,"anchor":"start"},"b0":{"shape":"box","x":51,"y":228,"w":84,"h":44,"label":"CPU 0","sub":"軟體佇列 0","tone":"accent"},"b1":{"shape":"box","x":147,"y":228,"w":84,"h":44,"label":"CPU 1","sub":"軟體佇列 1","tone":"accent"},"b2":{"shape":"box","x":243,"y":228,"w":84,"h":44,"label":"CPU 2","sub":"軟體佇列 2","tone":"accent"},"b3":{"shape":"box","x":339,"y":228,"w":84,"h":44,"label":"CPU 3","sub":"軟體佇列 3","tone":"accent"},"g0":{"shape":"box","x":51,"y":304,"w":92,"h":40,"label":"硬體佇列 0","tone":"ok"},"g1":{"shape":"box","x":147,"y":304,"w":92,"h":40,"label":"硬體佇列 1","tone":"ok"},"g2":{"shape":"box","x":243,"y":304,"w":92,"h":40,"label":"硬體佇列 2","tone":"ok"},"g3":{"shape":"box","x":339,"y":304,"w":92,"h":40,"label":"硬體佇列 3","tone":"ok"}},"edges":{"x0":{"from":"a0","to":"h"},"x1":{"from":"a1","to":"h"},"x2":{"from":"a2","to":"h"},"x3":{"from":"a3","to":"h"},"y0":{"from":"b0","to":"g0"},"y1":{"from":"b1","to":"g1"},"y2":{"from":"b2","to":"g2"},"y3":{"from":"b3","to":"g3"}},"hot":["h"]}},{"type":"p","html":"軟體佇列的數量跟著 CPU，硬體佇列的數量看裝置。四個匯到一條時，鎖能不能分開，要再看有沒有 scheduler。"},{"type":"p","html":"有 ctx 不代表請求一定排在裡面。掛了 I/O scheduler 時，請求插進 elevator，不進 \u003ccode>ctx->rq_lists\u003c/code>。\u003ccode>mq-deadline\u003c/code> 整個裝置只有一把 \u003ccode>dd->lock\u003c/code>，插入、合併、派送都要拿。本章單佇列的實驗正是這個設定。"},{"type":"code","file":"block/blk-mq.c","abs":"/Volumes/LinuxSrc/linux/block/blk-mq.c","title":"blk_mq_insert_request()（節錄：一般請求的兩條路）","start":2616,"end":2676,"lines":[{"n":2657,"t":"    } else if (q->elevator) {","off":false},{"n":2658,"t":"        LIST_HEAD(list);","off":false},{"n":2659,"t":"","off":false},{"n":2660,"t":"        WARN_ON_ONCE(rq->tag != BLK_MQ_NO_TAG);","off":false},{"n":2661,"t":"","off":false},{"n":2662,"t":"        list_add(&rq->queuelist, &list);","off":false},{"n":2663,"t":"        q->elevator->type->ops.insert_requests(hctx, &list, flags);","off":false,"k":"el","refs":[],"state":null},{"n":2664,"t":"    } else {","off":false},{"n":2665,"t":"        trace_block_rq_insert(rq);","off":false},{"n":2666,"t":"","off":false},{"n":2667,"t":"        spin_lock(&ctx->lock);","off":false,"k":"lk","refs":[],"state":null},{"n":2668,"t":"        if (flags & BLK_MQ_INSERT_AT_HEAD)","off":false},{"n":2669,"t":"            list_add(&rq->queuelist, &ctx->rq_lists[hctx->type]);","off":false,"k":"q","refs":[],"state":null},{"n":2670,"t":"        else","off":false},{"n":2671,"t":"            list_add_tail(&rq->queuelist,","off":false},{"n":2672,"t":"                      &ctx->rq_lists[hctx->type]);","off":false},{"n":2673,"t":"        blk_mq_hctx_mark_pending(hctx, ctx);","off":false},{"n":2674,"t":"        spin_unlock(&ctx->lock);","off":false}],"focus":{"el":2663,"lk":2667,"q":2669},"note":null},{"type":"fig","fig":{"type":"table","id":"sched","title":"有沒有 scheduler 的差別（一般讀寫請求）","cols":["","mq-deadline","none"],"rows":[{"cells":["排在哪","elevator 的排序樹和 FIFO","\u003ccode>ctx->rq_lists\u003c/code>；能直接派送就不排"]},{"cells":["佇列的鎖","\u003ccode>dd->lock\u003c/code>，全裝置共用","\u003ccode>ctx->lock\u003c/code>，每 CPU 一把"]},{"cells":["配置 request 時拿","\u003ccode>internal_tag\u003c/code>（\u003ccode>sched_tags\u003c/code>）","\u003ccode>tag\u003c/code>（\u003ccode>hctx->tags\u003c/code>）"]},{"cells":["派送時拿","\u003ccode>tag\u003c/code>","已經有了"]}]}},{"type":"p","html":"改用 \u003ccode>none\u003c/code>，拿掉的只有 scheduler 那把共用鎖。flush、passthrough 和重送的請求仍走 \u003ccode>hctx->dispatch\u003c/code>。driver 自己也可能有鎖，例如 virtio 每個硬體佇列一把；只有一個硬體佇列時，所有 CPU 還是共用它。"},{"type":"aside","kind":"deep","html":"\u003cp>對照表在 \u003ccode>blk_mq_map_swqueue()\u003c/code> 建立。用 \u003ccode>possible\u003c/code> CPU 而不是 \u003ccode>online\u003c/code>，熱插拔的 CPU 也先有對應。\u003c/p>","limit":null,"title":null},{"type":"conclude","html":"\u003cb>手法：送出端按 CPU 分開，用固定的對照表匯聚到硬體佇列。鎖能分開到哪裡，看有沒有 scheduler。\u003c/b>","proof":"\u003ccode>num-queues=1\u003c/code>：\u003ccode>hctx 0: cpus=0, 1, 2, 3\u003c/code>；\u003ccode>num-queues=4\u003c/code>：\u003ccode>hctx 0..3\u003c/code> 各一個 CPU。","cite":[{"file":"Documentation/block/blk-mq.rst","abs":"/Volumes/LinuxSrc/linux/Documentation/block/blk-mq.rst","has":"The former design had a single queue to store block IO requests with a single","line":32,"approx":null}]}]},{"title":"用 tag 限制同時在路上的請求數","goal":"送到裝置的請求永遠不超過它收得下的數量，完成時能找回是哪一個。","problem":"硬體佇列有固定深度。多個 CPU 一起送，需要一個便宜的方法認領位置。裝置完成時只回報一個編號，要能對回請求。","lead":null,"blocks":[{"type":"p","html":"每個硬體佇列有一組 \u003cb>tag\u003c/b>：\u003ccode>0..depth-1\u003c/code> 的整數。請求要先拿到 tag 才能送。用 \u003ccode>sbitmap\u003c/code>（分散在多條 cache line 的位元圖）管理："},{"type":"code","file":"block/blk-mq-tag.c","abs":"/Volumes/LinuxSrc/linux/block/blk-mq-tag.c","title":"blk_mq_get_tag()（節錄：拿不到就睡）","start":145,"end":239,"lines":[{"n":166,"t":"    tag = __blk_mq_get_tag(data, bt);","off":false,"k":"fast","refs":[],"state":null},{"n":167,"t":"    if (tag != BLK_MQ_NO_TAG)","off":false},{"n":168,"t":"        goto found_tag;","off":false},{"n":169,"t":"","off":false},{"n":170,"t":"    if (data->flags & BLK_MQ_REQ_NOWAIT)","off":false,"k":"nw","refs":[],"state":null},{"n":171,"t":"        return BLK_MQ_NO_TAG;","off":false},{"n":172,"t":"","off":false},{"n":173,"t":"    ws = bt_wait_ptr(bt, data->hctx);","off":false},{"n":174,"t":"    do {","off":false},{"n":175,"t":"        struct sbitmap_queue *bt_prev;","off":false},{"n":176,"t":"","off":false},{"n":177,"t":"        /*","off":false},{"n":178,"t":"         * We're out of tags on this hardware queue, kick any","off":false},{"n":179,"t":"         * pending IO submits before going to sleep waiting for","off":false},{"n":180,"t":"         * some to complete.","off":false},{"n":181,"t":"         */","off":false},{"n":182,"t":"        blk_mq_run_hw_queue(data->hctx, false);","off":false,"k":"run","refs":[],"state":null},{"n":183,"t":"","off":false},{"n":184,"t":"        /*","off":false},{"n":185,"t":"         * Retry tag allocation after running the hardware queue,","off":false},{"n":186,"t":"         * as running the queue may also have found completions.","off":false},{"n":187,"t":"         */","off":false},{"n":188,"t":"        tag = __blk_mq_get_tag(data, bt);","off":false},{"n":189,"t":"        if (tag != BLK_MQ_NO_TAG)","off":false},{"n":190,"t":"            break;","off":false},{"n":191,"t":"","off":false},{"n":192,"t":"        /* Log the starvation event before altering task state */","off":false},{"n":193,"t":"        trace_block_rq_tag_wait(data->q, data->hctx,","off":false},{"n":194,"t":"                    data->rq_flags & RQF_SCHED_TAGS,","off":false},{"n":195,"t":"                    data->flags);","off":false},{"n":196,"t":"","off":false},{"n":197,"t":"        sbitmap_prepare_to_wait(bt, ws, &wait, TASK_UNINTERRUPTIBLE);","off":false,"k":"wait","refs":[],"state":null},{"n":198,"t":"","off":false},{"n":199,"t":"        tag = __blk_mq_get_tag(data, bt);","off":false},{"n":200,"t":"        if (tag != BLK_MQ_NO_TAG)","off":false},{"n":201,"t":"            break;","off":false},{"n":202,"t":"","off":false},{"n":203,"t":"        bt_prev = bt;","off":false},{"n":204,"t":"        io_schedule();","off":false,"k":"sl","refs":[],"state":null}],"focus":{"fast":166,"nw":170,"run":182,"wait":197,"sl":204},"note":null},{"type":"p","html":"沒位置時的順序：先跑一次硬體佇列（讓等待中的請求出去，也可能順便收完成），再試；還沒有就睡。\u003ccode>REQ_NOWAIT\u003c/code> 的呼叫端直接拿到失敗，所以非阻塞的呼叫端不會在這裡睡。"},{"type":"p","html":"睡醒後會重新查 \u003ccode>ctx\u003c/code> 和 \u003ccode>hctx\u003c/code>：睡著期間這個 task 可能被搬到別的 CPU。"},{"type":"p","html":"完成時反過來歸還，順便喚醒等 tag 的人："},{"type":"code","file":"block/blk-mq.c","abs":"/Volumes/LinuxSrc/linux/block/blk-mq.c","title":"static void __blk_mq_free_request(struct request *rq)","start":819,"end":838,"lines":[{"n":819,"t":"static void __blk_mq_free_request(struct request *rq)","off":false},{"n":820,"t":"{","off":false},{"n":821,"t":"    struct request_queue *q = rq->q;","off":false},{"n":822,"t":"    struct blk_mq_ctx *ctx = rq->mq_ctx;","off":false},{"n":823,"t":"    struct blk_mq_hw_ctx *hctx = rq->mq_hctx;","off":false},{"n":824,"t":"    const int sched_tag = rq->internal_tag;","off":false},{"n":825,"t":"","off":false},{"n":826,"t":"    blk_crypto_free_request(rq);","off":false},{"n":827,"t":"    blk_pm_mark_last_busy(rq);","off":false},{"n":828,"t":"    rq->mq_hctx = NULL;","off":false},{"n":829,"t":"","off":false},{"n":830,"t":"    if (rq->tag != BLK_MQ_NO_TAG) {","off":false},{"n":831,"t":"        blk_mq_dec_active_requests(hctx);","off":false},{"n":832,"t":"        blk_mq_put_tag(hctx->tags, ctx, rq->tag);","off":false,"k":"d","refs":[],"state":null},{"n":833,"t":"    }","off":false},{"n":834,"t":"    if (sched_tag != BLK_MQ_NO_TAG)","off":false},{"n":835,"t":"        blk_mq_put_tag(hctx->sched_tags, ctx, sched_tag);","off":false,"k":"s","refs":[],"state":null},{"n":836,"t":"    blk_mq_sched_restart(hctx);","off":false,"k":"r","refs":[],"state":null},{"n":837,"t":"    blk_queue_exit(q);","off":false,"k":"x","refs":[],"state":null},{"n":838,"t":"}","off":false}],"focus":{"d":832,"s":835,"r":836,"x":837},"note":null},{"type":"p","html":"把領和還接起來看。注意磁碟只回報號碼，以及號碼用完時誰在等："},{"type":"fig","fig":{"type":"anim","id":"tag","title":"先領號碼才能送，完成時靠號碼找回請求","alt":"四個號碼都發出去後，I/O E 只能等；磁碟回報 2 號完成，用 2 號找到請求 C，歸還號碼後 E 醒來領走 2 號","width":390,"height":292,"legend":"深度 4 是例子，沒掛 scheduler，領到幾號也不一定照順序。程式碼節錄自 2 個函式，省略「不肯等就失敗」的分支和睡前的準備。佇列深時，累積幾次歸還才叫醒人。","code":{"cite":"block/blk-mq-tag.c","lines":["tag = __blk_mq_get_tag(data, bt);","if (tag != BLK_MQ_NO_TAG)","    goto found_tag;","do {","    tag = __blk_mq_get_tag(data, bt);","    if (tag != BLK_MQ_NO_TAG)","        break;","    io_schedule();","} while (1);","/* 歸還的人 */","if (!blk_mq_tag_is_reserved(…)) {","    sbitmap_queue_clear(…);"],"src":[null,null,null,null,null,null,null,null,null,[],"if (!blk_mq_tag_is_reserved(tags, tag)) {","sbitmap_queue_clear(&tags->bitmap_tags, real_tag, ctx->cpu);"],"abs":"/Volumes/LinuxSrc/linux/block/blk-mq-tag.c"},"items":{"t0":{"shape":"box","x":60,"y":130,"w":80,"h":50,"label":"0 號","sub":"請求 A","tone":"accent"},"t1":{"shape":"box","x":150,"y":130,"w":80,"h":50,"label":"1 號","sub":"請求 B","tone":"accent"},"t2":{"shape":"box","x":240,"y":130,"w":80,"h":50,"label":"2 號","sub":"請求 C","tone":"accent"},"t3":{"shape":"box","x":330,"y":130,"w":80,"h":50,"label":"3 號","sub":"空的","tone":"ok"},"nm":{"shape":"text","x":20,"y":90,"label":"號碼池（號碼 → 請求）","size":14,"anchor":"start"},"d":{"shape":"box","x":330,"y":36,"w":104,"h":44,"label":"I/O D","sub":"想送","tone":"warn"},"e":{"shape":"box","x":200,"y":36,"w":116,"h":44,"label":"I/O E","sub":"領不到，睡著","tone":"mute"},"dev":{"shape":"box","x":195,"y":246,"w":250,"h":48,"label":"磁碟","sub":"手上有 3 個"}},"edges":{"dt":{"from":"d","to":"t3"},"back":{"from":"dev","to":"t2"},"et":{"from":"e","to":"t2"},"send":{"from":"t3","to":"dev"}},"hidden":["e","dt","back","et","send"],"steps":[{"say":"磁碟同時最多收 4 個。0、1、2 號已經發出去，只剩 3 號。","hot":["t3"]},{"say":"I/O D 領到 3 號。別人不能再領這一號。","line":0,"set":{"t3":{"sub":"領走了","tone":"accent"},"d":{"sub":"領到 3 號"}},"show":["dt"],"hot":["dt","t3"]},{"say":"送出前先記下「3 號是請求 D」。","set":{"t3":{"sub":"請求 D"}},"hide":["d","dt"],"hot":["t3"]},{"say":"交給磁碟。磁碟手上有 4 個，滿了。","set":{"dev":{"sub":"手上有 4 個（滿）","tone":"warn"}},"show":["send"],"hot":["send","dev"]},{"say":"I/O E 來了。沒有號碼就不能送，送出者睡著等。","line":7,"hide":["send"],"show":["e"],"hot":["e"]},{"say":"磁碟說「2 號做完了」。用 2 號查號碼池，就知道是請求 C。","set":{"dev":{"sub":"手上有 3 個","tone":"plain"}},"show":["back"],"hot":["back","t2"]},{"say":"C 收尾，歸還 2 號，並叫醒在等的人。","line":11,"set":{"t2":{"sub":"空的","tone":"ok"},"e":{"sub":"醒了","tone":"warn"}},"hide":["back"],"hot":["t2","e"]},{"say":"E 回到迴圈開頭再領一次，拿到 2 號，可以送了。","line":4,"set":{"t2":{"sub":"領走了","tone":"accent"},"e":{"sub":"領到 2 號"}},"show":["et"],"hot":["et","t2"]}]}},{"type":"p","html":"同一個號碼管兩件事：有沒有位置，和這是哪個請求。沒掛 scheduler 時，\u003ccode>request\u003c/code> 結構本身也是用號碼挑的，所以圖上還沒領到號碼的 D、E，其實還是 \u003ccode>bio\u003c/code>。用號碼查請求的是 \u003ccode>blk_mq_tag_to_rq()\u003c/code>，NVMe 就這樣做。virtio 是例外：\u003ccode>virtblk_done()\u003c/code> 從 virtqueue 直接拿回請求的指標，tag 仍用來限制數量。"},{"type":"p","html":"有兩種 tag：\u003ccode>rq->tag\u003c/code> 是硬體的；掛了 I/O scheduler 時，請求先拿 \u003ccode>internal_tag\u003c/code>（scheduler 的），要送出時才拿硬體的。所以 scheduler 可以握著很多請求排序，不佔硬體位置。"},{"type":"fig","fig":{"type":"struct","id":"tags","name":"一個 request 的兩個編號（有 scheduler 時）","fields":[{"id":"t1","name":"internal_tag","val":"sched tag","note":"配置時拿","cls":"meta"},{"id":"t2","name":"tag","val":"driver tag","note":"派送時拿","cls":"hot"}]}},{"type":"aside","kind":"note","html":"\u003cp>最後的 \u003ccode>blk_queue_exit()\u003c/code> 放掉 \u003ccode>q_usage_counter\u003c/code>。切換 scheduler 或改硬體佇列數時，kernel 先凍結佇列，等這個計數歸零。所以自己拿了 request 一定要釋放，否則凍結永遠等不到。\u003c/p>","limit":null,"title":null},{"type":"conclude","html":"\u003cb>手法：用固定大小的編號池同時做流量控制和查表。\u003c/b>","proof":"GDB 在 \u003ccode>virtio_queue_rq\u003c/code> 看到同一個請求 \u003ccode>tag&gt;=0\u003c/code> 且 \u003ccode>internal_tag&gt;=0\u003c/code>；lab 從 sysfs 的 \u003ccode>mq/0/nr_tags\u003c/code> 讀到 1024。tag 的實際值每次開機不同。","cite":[{"file":"block/blk-mq.c","abs":"/Volumes/LinuxSrc/linux/block/blk-mq.c","has":"WARN_ON_ONCE(rq->tag != BLK_MQ_NO_TAG);","line":2660,"approx":null}]}]},{"title":"在直接送出和排序之間二選一","goal":"快裝置走最短路徑，單佇列的慢裝置仍有排序和公平性。","problem":"排序和合併要花 CPU，也要鎖。SSD 上可能比省下的時間還貴；旋轉磁碟或單一佇列的裝置又可能需要它。","lead":null,"blocks":[{"type":"p","html":"\u003ccode>blk_mq_submit_bio()\u003c/code> 的結尾分三條路："},{"type":"code","file":"block/blk-mq.c","abs":"/Volumes/LinuxSrc/linux/block/blk-mq.c","title":"blk_mq_submit_bio()（節錄：結尾）","start":3115,"end":3251,"lines":[{"n":3231,"t":"    if (plug) {","off":false},{"n":3232,"t":"        blk_add_rq_to_plug(plug, rq);","off":false,"k":"pl","refs":[],"state":null},{"n":3233,"t":"        return;","off":false},{"n":3234,"t":"    }","off":false},{"n":3235,"t":"","off":false},{"n":3236,"t":"    hctx = rq->mq_hctx;","off":false},{"n":3237,"t":"    if ((rq->rq_flags & RQF_USE_SCHED) ||","off":false},{"n":3238,"t":"        (hctx->dispatch_busy && (q->nr_hw_queues == 1 || !is_sync))) {","off":false},{"n":3239,"t":"        blk_mq_insert_request(rq, 0);","off":false,"k":"ins","refs":[],"state":null},{"n":3240,"t":"        blk_mq_run_hw_queue(hctx, true);","off":false,"k":"as","refs":[],"state":null},{"n":3241,"t":"    } else {","off":false},{"n":3242,"t":"        blk_mq_run_dispatch_ops(q, blk_mq_try_issue_directly(hctx, rq));","off":false,"k":"dir","refs":[],"state":null}],"focus":{"pl":3232,"ins":3239,"as":3240,"dir":3242},"note":null},{"type":"p","html":"沒有 plug 時，兩種情況插入佇列、非同步跑：請求掛了 scheduler（\u003ccode>RQF_USE_SCHED\u003c/code>）；或 \u003ccode>hctx->dispatch_busy\u003c/code>，而且只有一個硬體佇列或是非同步請求。其他情況走 \u003ccode>blk_mq_try_issue_directly()\u003c/code>，在目前的 task 上呼叫 driver。佇列停住或拿不到 budget、tag 時，它仍會改成插入。"},{"type":"p","html":"預設的 scheduler 看硬體佇列數。只有一個佇列（或共用 tag）時用 \u003ccode>mq-deadline\u003c/code>，否則是 \u003ccode>none\u003c/code>："},{"type":"code","file":"block/elevator.c","abs":"/Volumes/LinuxSrc/linux/block/elevator.c","title":"elevator_set_default()（節錄）","start":729,"end":760,"lines":[{"n":740,"t":"    if (q->tag_set->flags & BLK_MQ_F_NO_SCHED_BY_DEFAULT)","off":false},{"n":741,"t":"        return;","off":false},{"n":742,"t":"","off":false},{"n":743,"t":"    /*","off":false},{"n":744,"t":"     * For single queue devices, default to using mq-deadline. If we","off":false},{"n":745,"t":"     * have multiple queues or mq-deadline is not available, default","off":false},{"n":746,"t":"     * to \"none\".","off":false},{"n":747,"t":"     */","off":false},{"n":748,"t":"    ctx.type = elevator_find_get(ctx.name);","off":false},{"n":749,"t":"    if (!ctx.type)","off":false},{"n":750,"t":"        return;","off":false},{"n":751,"t":"","off":false},{"n":752,"t":"    if ((q->nr_hw_queues == 1 ||","off":false,"k":"one","refs":[],"state":null},{"n":753,"t":"            blk_mq_is_shared_tags(q->tag_set->flags))) {","off":false},{"n":754,"t":"        err = elevator_change(q, &ctx);","off":false}],"focus":{"one":752},"note":null},{"type":"p","html":"\u003ccode>mq-deadline\u003c/code> 保留兩種序列：依 sector 排好的，和依到達時間的 FIFO。它一次照 sector 順序送一批，最多 \u003ccode>fifo_batch\u003c/code> 個。批次結束才重選方向：有讀就選讀；但有寫在等、而且讀已經連選 \u003ccode>writes_starved\u003c/code> 次，就改選寫。期限只在選定的方向裡生效：該方向最舊的請求過期，下一批就從它開始。寫過期不會讓方向提前切換。"},{"type":"code","file":"block/mq-deadline.c","abs":"/Volumes/LinuxSrc/linux/block/mq-deadline.c","title":"__dd_dispatch_request()（節錄）","start":322,"end":411,"lines":[{"n":334,"t":"    rq = deadline_next_request(per_prio, dd->last_dir);","off":false},{"n":335,"t":"    if (rq && dd->batching \u003c dd->fifo_batch) {","off":false,"k":"b","refs":[],"state":null},{"n":336,"t":"        /* we have a next request and are still entitled to batch */","off":false},{"n":337,"t":"        data_dir = rq_data_dir(rq);","off":false},{"n":338,"t":"        goto dispatch_request;","off":false},{"n":339,"t":"    }","off":false},{"n":340,"t":"","off":false},{"n":341,"t":"    /*","off":false},{"n":342,"t":"     * at this point we are not running a batch. select the appropriate","off":false},{"n":343,"t":"     * data direction (read / write)","off":false},{"n":344,"t":"     */","off":false},{"n":345,"t":"","off":false},{"n":346,"t":"    if (!list_empty(&per_prio->fifo_list[DD_READ])) {","off":false,"k":"rd","refs":[],"state":null},{"n":347,"t":"        BUG_ON(RB_EMPTY_ROOT(&per_prio->sort_list[DD_READ]));","off":false},{"n":348,"t":"","off":false},{"n":349,"t":"        if (deadline_fifo_request(per_prio, DD_WRITE) &&","off":false},{"n":350,"t":"            (dd->starved++ >= dd->writes_starved))","off":false,"k":"w","refs":[],"state":null},{"n":351,"t":"            goto dispatch_writes;","off":false}],"focus":{"b":335,"rd":346,"w":350},"note":null},{"type":"p","html":"看寫在第一批讀的中間過期之後，要等到第幾批："},{"type":"fig","fig":{"type":"timeline","id":"bat","title":"寫過期也不插隊，等讀選過兩批才輪到","alt":"讀寫都一直有請求時，順序是讀、讀、寫、讀、讀、寫；寫在第一批讀的中間過期，仍等到第三批","width":390,"height":236,"legend":"不按比例。假設讀和寫一直都有請求在等，優先權相同。每格是一批，最多 16 個請求。","items":{"e":{"shape":"text","x":70,"y":14,"label":"寫過期","size":14},"v":{"shape":"vline","x":70,"y":70,"h":96},"l1":{"shape":"text","x":6,"y":56,"label":"讀","size":14,"anchor":"start"},"l2":{"shape":"text","x":6,"y":98,"label":"寫","size":14,"anchor":"start"},"r0":{"shape":"bar","x":44,"y":56,"w":53,"h":28,"label":"一批","tone":"accent"},"r1":{"shape":"bar","x":101,"y":56,"w":53,"h":28,"label":"一批","tone":"accent"},"w0":{"shape":"bar","x":158,"y":98,"w":53,"h":28,"label":"一批","tone":"warn"},"r2":{"shape":"bar","x":215,"y":56,"w":53,"h":28,"label":"一批","tone":"accent"},"r3":{"shape":"bar","x":272,"y":56,"w":53,"h":28,"label":"一批","tone":"accent"},"w1":{"shape":"bar","x":329,"y":98,"w":53,"h":28,"label":"一批","tone":"warn"},"t1":{"shape":"text","x":6,"y":150,"label":"每批結束才重選方向：有讀就先選讀。","size":14,"anchor":"start"},"t2":{"shape":"text","x":6,"y":178,"label":"讀已經連選 2 批，寫還在等，就換寫。","size":14,"anchor":"start","tone":"ok"},"t3":{"shape":"text","x":6,"y":206,"label":"輪到寫時，從最早過期的那個開始送。","size":14,"anchor":"start"}},"edges":{},"hot":["w0","v"]}},{"type":"p","html":"過期只決定「輪到寫時從哪個開始」，不決定「什麼時候輪到寫」。下面是這幾個參數的預設值："},{"type":"fig","fig":{"type":"table","id":"dl","title":"mq-deadline 的預設值","cols":["參數","值","意義"],"rows":[{"cells":["\u003ccode>read_expire\u003c/code>","HZ/2","讀請求的軟性期限"]},{"cells":["\u003ccode>write_expire\u003c/code>","5 HZ","寫請求的軟性期限"]},{"cells":["\u003ccode>fifo_batch\u003c/code>","16","一批照順序送幾個"]},{"cells":["\u003ccode>writes_starved\u003c/code>","2","寫在等時，讀最多連選幾批"]}]}},{"type":"aside","kind":"deep","html":"\u003cp>這些值在 \u003ccode>/sys/block/&lt;dev&gt;/queue/iosched/\u003c/code> 可調。改了只影響該裝置。原始碼註解寫明期限是軟性的（\u003ccode>these limits are SOFT\u003c/code>）。\u003c/p>","limit":null,"title":null},{"type":"conclude","html":"排序是可換的模組；多佇列的裝置預設不用它，單佇列的預設用 \u003ccode>mq-deadline\u003c/code>。","proof":"1 個佇列：\u003ccode>scheduler=none [mq-deadline] kyber bfq\u003c/code>；4 個佇列：\u003ccode>scheduler=[none] mq-deadline kyber bfq\u003c/code>，\u003ccode>nr_requests\u003c/code> 從 256 變 1024。","cite":[{"file":"block/elevator.c","abs":"/Volumes/LinuxSrc/linux/block/elevator.c","has":"For single queue devices, default to using mq-deadline. If we","line":744,"approx":null}]}]},{"title":"讓裝置拒絕時請求不遺失","goal":"driver 暫時收不下時，請求回到佇列，稍後重送。","problem":"tag 只保證數量。driver 仍可能缺 DMA 映射、缺硬體資源。此時不能丟掉請求，也不能忙等。","lead":null,"blocks":[{"type":"p","html":"派送迴圈呼叫 driver 的 \u003ccode>->queue_rq()\u003c/code>，依回傳值處理："},{"type":"code","file":"block/blk-mq.c","abs":"/Volumes/LinuxSrc/linux/block/blk-mq.c","title":"blk_mq_dispatch_rq_list()（節錄）","start":2109,"end":2235,"lines":[{"n":2138,"t":"        bd.rq = rq;","off":false},{"n":2139,"t":"        bd.last = list_empty(list);","off":false,"k":"last","refs":[],"state":null},{"n":2140,"t":"","off":false},{"n":2141,"t":"        ret = q->mq_ops->queue_rq(hctx, &bd);","off":false,"k":"call","refs":[],"state":null},{"n":2142,"t":"        switch (ret) {","off":false},{"n":2143,"t":"        case BLK_STS_OK:","off":false},{"n":2144,"t":"            queued++;","off":false},{"n":2145,"t":"            break;","off":false},{"n":2146,"t":"        case BLK_STS_RESOURCE:","off":false,"k":"res","refs":[],"state":null},{"n":2147,"t":"            needs_resource = true;","off":false},{"n":2148,"t":"            fallthrough;","off":false},{"n":2149,"t":"        case BLK_STS_DEV_RESOURCE:","off":false,"k":"dev","refs":[],"state":null},{"n":2150,"t":"            blk_mq_handle_dev_resource(rq, list);","off":false},{"n":2151,"t":"            goto out;","off":false},{"n":2152,"t":"        default:","off":false},{"n":2153,"t":"            blk_mq_end_request(rq, ret);","off":false,"k":"err","refs":[],"state":null},{"n":2154,"t":"        }","off":false},{"n":2155,"t":"    } while (!list_empty(list));","off":false},{"n":2156,"t":"out:","off":false},{"n":2157,"t":"    /* If we didn't flush the entire list, we could have told the driver","off":false},{"n":2158,"t":"     * there was more coming, but that turned out to be a lie.","off":false},{"n":2159,"t":"     */","off":false},{"n":2160,"t":"    if (!list_empty(list) || ret != BLK_STS_OK)","off":false},{"n":2161,"t":"        blk_mq_commit_rqs(hctx, queued, false);","off":false,"k":"com","refs":[],"state":null}],"focus":{"last":2139,"call":2141,"res":2146,"dev":2149,"err":2153,"com":2161},"note":null},{"type":"p","html":"\u003ccode>BLK_STS_OK\u003c/code>：driver 收下了。\u003ccode>RESOURCE\u003c/code> 和 \u003ccode>DEV_RESOURCE\u003c/code>：暫時沒資源，剩下的請求放回 \u003ccode>hctx->dispatch\u003c/code>。兩者差在誰負責重跑：\u003ccode>DEV_RESOURCE\u003c/code> 是 driver 保證之後會再跑佇列（通常靠在途 I/O 的完成）；\u003ccode>RESOURCE\u003c/code> 是系統層級資源不足，可能沒有任何在途 I/O，由 core 安排重跑。其他值是錯誤，當場結束請求。","cite":[{"file":"include/linux/blk_types.h","abs":"/Volumes/LinuxSrc/linux/include/linux/blk_types.h","has":"device related resources are unavailable, but the driver can guarantee","line":121,"approx":null}]},{"type":"p","html":"\u003ccode>bd.last\u003c/code> 讓 driver 只在最後一個時敲硬體門鈴。中途失敗時，「最後一個」永遠不會到，所以有 \u003ccode>->commit_rqs()\u003c/code> 補敲。"},{"type":"p","html":"virtio 的實作示範了 driver 要守的順序："},{"type":"code","file":"drivers/block/virtio_blk.c","abs":"/Volumes/LinuxSrc/linux/drivers/block/virtio_blk.c","title":"virtio_queue_rq()（節錄）","start":433,"end":470,"lines":[{"n":445,"t":"    status = virtblk_prep_rq(hctx, vblk, req, vbr);","off":false,"k":"prep","refs":[],"state":null},{"n":446,"t":"    if (unlikely(status))","off":false},{"n":447,"t":"        return status;","off":false},{"n":448,"t":"","off":false},{"n":449,"t":"    spin_lock_irqsave(&vblk->vqs[qid].lock, flags);","off":false},{"n":450,"t":"    err = virtblk_add_req(vblk->vqs[qid].vq, vbr);","off":false,"k":"add","refs":[],"state":null},{"n":451,"t":"    if (err) {","off":false},{"n":452,"t":"        virtqueue_kick(vblk->vqs[qid].vq);","off":false},{"n":453,"t":"        /* Don't stop the queue if -ENOMEM: we may have failed to","off":false},{"n":454,"t":"         * bounce the buffer due to global resource outage.","off":false},{"n":455,"t":"         */","off":false},{"n":456,"t":"        if (err == -ENOSPC)","off":false},{"n":457,"t":"            blk_mq_stop_hw_queue(hctx);","off":false,"k":"stop","refs":[],"state":null},{"n":458,"t":"        spin_unlock_irqrestore(&vblk->vqs[qid].lock, flags);","off":false},{"n":459,"t":"        virtblk_unmap_data(req, vbr);","off":false},{"n":460,"t":"        return virtblk_fail_to_queue(req, err);","off":false},{"n":461,"t":"    }","off":false},{"n":462,"t":"","off":false},{"n":463,"t":"    if (bd->last && virtqueue_kick_prepare(vblk->vqs[qid].vq))","off":false,"k":"kick","refs":[],"state":null},{"n":464,"t":"        notify = true;","off":false}],"focus":{"prep":445,"add":450,"stop":457,"kick":463},"note":null},{"type":"code","file":"drivers/block/virtio_blk.c","abs":"/Volumes/LinuxSrc/linux/drivers/block/virtio_blk.c","title":"static blk_status_t virtblk_prep_rq(struct blk_mq_hw_ctx *hctx, …)","start":411,"end":431,"lines":[{"n":411,"t":"static blk_status_t virtblk_prep_rq(struct blk_mq_hw_ctx *hctx,","off":false},{"n":412,"t":"                    struct virtio_blk *vblk,","off":false},{"n":413,"t":"                    struct request *req,","off":false},{"n":414,"t":"                    struct virtblk_req *vbr)","off":false},{"n":415,"t":"{","off":false},{"n":416,"t":"    blk_status_t status;","off":false},{"n":417,"t":"    int num;","off":false},{"n":418,"t":"","off":false},{"n":419,"t":"    status = virtblk_setup_cmd(vblk->vdev, req, vbr);","off":false},{"n":420,"t":"    if (unlikely(status))","off":false},{"n":421,"t":"        return status;","off":false},{"n":422,"t":"","off":false},{"n":423,"t":"    num = virtblk_map_data(hctx, req, vbr);","off":false,"k":"map","refs":[],"state":null},{"n":424,"t":"    if (unlikely(num \u003c 0))","off":false},{"n":425,"t":"        return virtblk_fail_to_queue(req, -ENOMEM);","off":false},{"n":426,"t":"    vbr->sg_table.nents = num;","off":false},{"n":427,"t":"","off":false},{"n":428,"t":"    blk_mq_start_request(req);","off":false,"k":"start","refs":[],"state":null},{"n":429,"t":"","off":false},{"n":430,"t":"    return BLK_STS_OK;","off":false},{"n":431,"t":"}","off":false}],"focus":{"map":423,"start":428},"note":null},{"type":"p","html":"\u003ccode>blk_mq_start_request()\u003c/code> 啟動逾時計時並把請求標成 in-flight。driver 收下請求前必須呼叫它，否則逾時處理不會看它。「環」是 virtqueue 放描述的固定格子。一個請求有時佔不只一格，所以還有 tag 時，環也可能滿。環滿了（\u003ccode>-ENOSPC\u003c/code>）時停掉硬體佇列，完成中斷再啟動。停和啟動都在 \u003ccode>vblk->vqs[qid].lock\u003c/code> 裡做。沒有同一把鎖的話，重啟可能插在「發現環滿」和「停佇列」之間，佇列就沒人再啟動。"},{"type":"p","html":"比較兩組的「完成」那一列，看重啟落在停佇列之前還是之後："},{"type":"fig","fig":{"type":"timeline","id":"stop","title":"「發現環滿」和「停佇列」中間不能插進重啟","alt":"沒有同一把鎖時，完成端在發現環滿和停佇列之間重啟，之後佇列停住沒人啟動；有鎖時重啟一定在停之後","width":390,"height":410,"legend":"不按比例，第一組是反例，不是現在的程式。情形是只有 1 條硬體佇列，在途的請求剛好全部做完，之後不會再有完成中斷。外框是送出端拿著鎖的時間。","items":{"t1":{"shape":"text","x":6,"y":14,"label":"沒有同一把鎖","size":14,"anchor":"start","tone":"red"},"l1":{"shape":"text","x":6,"y":46,"label":"送出","size":14,"anchor":"start"},"l2":{"shape":"text","x":6,"y":86,"label":"完成","size":14,"anchor":"start"},"l3":{"shape":"text","x":6,"y":126,"label":"佇列","size":14,"anchor":"start"},"a1":{"shape":"bar","x":52,"y":46,"w":82,"h":28,"label":"發現環滿","tone":"plain"},"a2":{"shape":"bar","x":260,"y":46,"w":70,"h":28,"label":"停佇列","tone":"warn"},"b1":{"shape":"bar","x":138,"y":86,"w":118,"h":28,"label":"全收完，重啟","tone":"ok"},"c1":{"shape":"bar","x":52,"y":126,"w":240,"h":28,"label":"開著","tone":"ok"},"c2":{"shape":"bar","x":296,"y":126,"w":88,"h":28,"label":"停著","tone":"red"},"r0":{"shape":"text","x":6,"y":160,"label":"重啟時佇列還開著，等於沒做。","size":14,"anchor":"start"},"r1":{"shape":"text","x":6,"y":186,"label":"接著才停下來，之後沒有人會再啟動它。","size":14,"anchor":"start","tone":"red"},"t2":{"shape":"text","x":6,"y":236,"label":"兩邊拿同一把鎖","size":14,"anchor":"start","tone":"ok"},"l4":{"shape":"text","x":6,"y":270,"label":"送出","size":14,"anchor":"start"},"l5":{"shape":"text","x":6,"y":310,"label":"完成","size":14,"anchor":"start"},"l6":{"shape":"text","x":6,"y":350,"label":"佇列","size":14,"anchor":"start"},"d0":{"shape":"bar","x":48,"y":270,"w":164,"h":36,"tone":"plain"},"d1":{"shape":"bar","x":52,"y":270,"w":82,"h":28,"label":"發現環滿","tone":"plain"},"d2":{"shape":"bar","x":138,"y":270,"w":70,"h":28,"label":"停佇列","tone":"warn"},"e1":{"shape":"bar","x":138,"y":310,"w":74,"h":28,"label":"等鎖","tone":"mute"},"e2":{"shape":"bar","x":216,"y":310,"w":118,"h":28,"label":"全收完，重啟","tone":"ok"},"f1":{"shape":"bar","x":52,"y":350,"w":118,"h":28,"label":"開著","tone":"ok"},"f2":{"shape":"bar","x":174,"y":350,"w":116,"h":28,"label":"停著","tone":"warn"},"f3":{"shape":"bar","x":294,"y":350,"w":90,"h":28,"label":"開著","tone":"ok"},"r2":{"shape":"text","x":6,"y":386,"label":"重啟一定在停之後，佇列會再跑。","size":14,"anchor":"start","tone":"ok"}},"edges":{},"hot":["b1","e2"]}},{"type":"p","html":"有同一把鎖，「發現環滿」和「停佇列」對完成端來說是一步，重啟插不進去。整理成規則："},{"type":"fig","fig":{"type":"table","id":"ct","title":"寫 queue_rq 的規則","cols":["狀況","回傳","還要做"],"rows":[{"cells":["收下","\u003ccode>BLK_STS_OK\u003c/code>","先 \u003ccode>blk_mq_start_request()\u003c/code>；\u003ccode>bd->last\u003c/code> 時敲門鈴"]},{"cells":["暫時滿","\u003ccode>BLK_STS_DEV_RESOURCE\u003c/code>","停佇列，完成時重啟；兩邊拿同一把鎖"]},{"cells":["缺記憶體","\u003ccode>BLK_STS_RESOURCE\u003c/code>","不停佇列，core 稍後重試"]},{"cells":["硬錯誤","其他值","core 結束請求"]}]}},{"type":"aside","kind":"note","html":"\u003cp>\u003ccode>queue_rq\u003c/code> 在 \u003ccode>blk_mq_run_dispatch_ops()\u003c/code> 裡呼叫，多數情況拿著 RCU read lock，不能睡眠。要睡的 driver 必須設 \u003ccode>BLK_MQ_F_BLOCKING\u003c/code>。有 \u003ccode>->queue_rqs()\u003c/code> 時（virtio 有），plug 清空的批次可能走它而不經過 \u003ccode>queue_rq\u003c/code>。\u003c/p>","limit":null,"title":null},{"type":"conclude","html":"\u003cb>手法：把「暫時失敗」和「永久失敗」用不同的回傳值分開，暫時的由核心排隊重送。\u003c/b>","proof":"GDB 的 backtrace：\u003ccode>virtio_queue_rq\u003c/code> ← \u003ccode>blk_mq_dispatch_rq_list\u003c/code> ← \u003ccode>__blk_mq_do_dispatch_sched\u003c/code> ← ... ← \u003ccode>blk_mq_run_work_fn\u003c/code>（在 kworker 上）。","cite":[{"file":"include/linux/blk-mq.h","abs":"/Volumes/LinuxSrc/linux/include/linux/blk-mq.h","has":"requests to hardware, it must define this function. In case of errors","line":589,"approx":null}]}]},{"title":"讓完成回到送出請求的那顆 CPU","goal":"完成處理用的是送出者快取裡還熱的資料。","problem":"中斷落在哪顆 CPU 由硬體和中斷路由決定。在別顆 CPU 上做完成，請求、bio、等待的 task 全要跨 CPU 搬 cache line。","lead":null,"blocks":[{"type":"p","html":"virtio 的中斷處理把完成的請求逐一取出，交給 \u003ccode>blk_mq_complete_request()\u003c/code>："},{"type":"code","file":"drivers/block/virtio_blk.c","abs":"/Volumes/LinuxSrc/linux/drivers/block/virtio_blk.c","title":"static void virtblk_done(struct virtqueue *vq)","start":357,"end":382,"lines":[{"n":357,"t":"static void virtblk_done(struct virtqueue *vq)","off":false},{"n":358,"t":"{","off":false},{"n":359,"t":"    struct virtio_blk *vblk = vq->vdev->priv;","off":false},{"n":360,"t":"    bool req_done = false;","off":false},{"n":361,"t":"    int qid = vq->index;","off":false},{"n":362,"t":"    struct virtblk_req *vbr;","off":false},{"n":363,"t":"    unsigned long flags;","off":false},{"n":364,"t":"    unsigned int len;","off":false},{"n":365,"t":"","off":false},{"n":366,"t":"    spin_lock_irqsave(&vblk->vqs[qid].lock, flags);","off":false,"k":"lk","refs":[],"state":null},{"n":367,"t":"    do {","off":false},{"n":368,"t":"        virtqueue_disable_cb(vq);","off":false},{"n":369,"t":"        while ((vbr = virtqueue_get_buf(vblk->vqs[qid].vq, &len)) != NULL) {","off":false,"k":"get","refs":[],"state":null},{"n":370,"t":"            struct request *req = blk_mq_rq_from_pdu(vbr);","off":false},{"n":371,"t":"","off":false},{"n":372,"t":"            if (likely(!blk_should_fake_timeout(req->q)))","off":false},{"n":373,"t":"                blk_mq_complete_request(req);","off":false,"k":"c","refs":[],"state":null},{"n":374,"t":"            req_done = true;","off":false},{"n":375,"t":"        }","off":false},{"n":376,"t":"    } while (!virtqueue_enable_cb(vq));","off":false},{"n":377,"t":"","off":false},{"n":378,"t":"    /* In case queue is stopped waiting for more buffers. */","off":false},{"n":379,"t":"    if (req_done)","off":false},{"n":380,"t":"        blk_mq_start_stopped_hw_queues(vblk->disk->queue, true);","off":false,"k":"st","refs":[],"state":null},{"n":381,"t":"    spin_unlock_irqrestore(&vblk->vqs[qid].lock, flags);","off":false},{"n":382,"t":"}","off":false}],"focus":{"lk":366,"get":369,"c":373,"st":380},"note":null},{"type":"code","file":"block/blk-mq.c","abs":"/Volumes/LinuxSrc/linux/block/blk-mq.c","title":"bool blk_mq_complete_request_remote(struct request *rq)","start":1308,"end":1332,"lines":[{"n":1308,"t":"bool blk_mq_complete_request_remote(struct request *rq)","off":false},{"n":1309,"t":"{","off":false},{"n":1310,"t":"    WRITE_ONCE(rq->state, MQ_RQ_COMPLETE);","off":false,"k":"st","refs":[],"state":null},{"n":1311,"t":"","off":false},{"n":1312,"t":"    /*","off":false},{"n":1313,"t":"     * For request which hctx has only one ctx mapping,","off":false},{"n":1314,"t":"     * or a polled request, always complete locally,","off":false},{"n":1315,"t":"     * it's pointless to redirect the completion.","off":false},{"n":1316,"t":"     */","off":false},{"n":1317,"t":"    if ((rq->mq_hctx->nr_ctx == 1 &&","off":false},{"n":1318,"t":"         rq->mq_ctx->cpu == raw_smp_processor_id()) ||","off":false},{"n":1319,"t":"         rq->cmd_flags & REQ_POLLED)","off":false},{"n":1320,"t":"        return false;","off":false,"k":"loc","refs":[],"state":null},{"n":1321,"t":"","off":false},{"n":1322,"t":"    if (blk_mq_complete_need_ipi(rq)) {","off":false},{"n":1323,"t":"        blk_mq_complete_send_ipi(rq);","off":false,"k":"ipi","refs":[],"state":null},{"n":1324,"t":"        return true;","off":false},{"n":1325,"t":"    }","off":false},{"n":1326,"t":"","off":false},{"n":1327,"t":"    if (rq->q->nr_hw_queues == 1) {","off":false},{"n":1328,"t":"        blk_mq_raise_softirq(rq);","off":false,"k":"sirq","refs":[],"state":null},{"n":1329,"t":"        return true;","off":false},{"n":1330,"t":"    }","off":false},{"n":1331,"t":"    return false;","off":false},{"n":1332,"t":"}","off":false}],"focus":{"st":1310,"loc":1320,"ipi":1323,"sirq":1328},"note":null},{"type":"p","html":"三種結果：就在原地完成；送 IPI 給送出 CPU；單一硬體佇列時改到 softirq。輪詢的請求，或硬體佇列只對到目前這顆 CPU 時，直接就地完成。其餘的由 \u003ccode>blk_mq_complete_need_ipi()\u003c/code> 決定要不要送 IPI。預設設定下，同一顆 CPU，或共享快取且算力相同時，不送：多佇列就地處理，單佇列改到 softirq。"},{"type":"p","html":"最後走到 \u003ccode>virtblk_request_done()\u003c/code> 和 \u003ccode>blk_mq_end_request()\u003c/code>。它分兩步。\u003ccode>blk_update_request()\u003c/code> 對讀寫完的每個 \u003ccode>bio\u003c/code> 呼叫 \u003ccode>bio_endio()\u003c/code>，再到 \u003ccode>bi_end_io\u003c/code>，接回第 3 回的 \u003ccode>folio_end_read()\u003c/code>（flush 序列裡的 bio 延後處理）。\u003ccode>__blk_mq_end_request()\u003c/code> 之後才收掉 \u003ccode>request\u003c/code>。"},{"type":"code","file":"block/blk-mq.c","abs":"/Volumes/LinuxSrc/linux/block/blk-mq.c","title":"void blk_mq_end_request(struct request *rq, blk_status_t error)","start":1165,"end":1170,"lines":[{"n":1165,"t":"void blk_mq_end_request(struct request *rq, blk_status_t error)","off":false},{"n":1166,"t":"{","off":false},{"n":1167,"t":"    if (blk_update_request(rq, error, blk_rq_bytes(rq)))","off":false,"k":"u","refs":[],"state":null},{"n":1168,"t":"        BUG();","off":false},{"n":1169,"t":"    __blk_mq_end_request(rq, error);","off":false,"k":"e","refs":[],"state":null},{"n":1170,"t":"}","off":false}],"focus":{"u":1167,"e":1169},"note":null},{"type":"fig","fig":{"type":"chain","id":"cc","items":[{"id":"a","fn":"virtblk_done()","depth":0,"note":"中斷"},{"id":"b","fn":"blk_mq_complete_request()","depth":1},{"id":"c","fn":"virtblk_request_done()","depth":2,"note":"原地、IPI 或 softirq"},{"id":"d","fn":"blk_mq_end_request()","depth":3},{"id":"e","fn":"blk_update_request() → bio_endio() → bi_end_io → folio_end_read()","depth":4,"cls":"hot"}]}},{"type":"aside","kind":"deep","html":"\u003cp>完成路徑常在中斷或 softirq 裡，所以 \u003ccode>bi_end_io\u003c/code> 不能睡眠。需要睡眠的收尾（例如 fsverity 驗證）要丟給 workqueue；上回的 \u003ccode>mpage_end_io()\u003c/code> 就是這樣。\u003c/p>","limit":null,"title":null},{"type":"conclude","html":"\u003cb>手法：記下是誰送的，完成時把工作搬回它的快取附近。\u003c/b>","proof":"原始碼。未確認：在 QEMU 開 \u003ccode>irq_handler_entry\u003c/code> 和 \u003ccode>block_rq_complete\u003c/code> 事件比較兩者的 CPU 編號，可看到是否換 CPU。","cite":[{"file":"block/blk-mq.c","abs":"/Volumes/LinuxSrc/linux/block/blk-mq.c","has":"/* same CPU or cache domain and capacity?  Complete locally */","line":1277,"approx":null}]}]}],"minutes":19,"prev":{"n":4,"title":"bio：一段 I/O 的描述","href":"04-bio.html","ready":true},"nextCh":null,"toc":[{"n":1,"title":"一個 read 接上所有檔案系統","href":"01-four-objects.html"},{"n":2,"title":"把路徑字串變成 dentry","href":"02-path-walk.html"},{"n":3,"title":"從 openat 到 page cache","href":"03-open-read.html"},{"n":4,"title":"bio：一段 I/O 的描述","href":"04-bio.html"},{"n":5,"title":"blk-mq：多佇列的送出與完成","href":"05-blk-mq.html"}],"meta":{"branch":"HEAD","commit":"87b69755cfd3","sha":"87b69755cfd30f028f8f8822a7f1ea88036f7d88","dirty":[],"generated":"2026-12-25 14:51","config":{"path":"/Users/robert/Desktop/linux-tutor/builds/b1/.config","hash":"fb5e04752e0cf64f"},"files":["block/blk-mq.h","block/blk-mq.c","block/blk-mq-tag.c","block/elevator.c","block/mq-deadline.c","drivers/block/virtio_blk.c"],"variant":"Linux 7.4（87b69755cfd3），arm64，build B1","root":"/Volumes/LinuxSrc/linux"}};
 /*__END__*/
 (function () {
 'use strict';
@@ -340,7 +1487,10 @@ function drawMemory(f, host, stateName) {
 }
 
 function drawFlow(f, host, ctx) {
-  const nodes = f.nodes, cols = Math.max(...nodes.map(n => n.col)) + 1, rows = Math.max(...nodes.map(n => n.row)) + 1;
+  // 有些圖的 col/row 從 1 開始：減掉最小值，左邊和上面才不會空一格
+  const c0 = Math.min(...f.nodes.map(n => n.col)), r0 = Math.min(...f.nodes.map(n => n.row));
+  const nodes = f.nodes.map(n => ({ ...n, col: n.col - c0, row: n.row - r0 }));
+  const cols = Math.max(...nodes.map(n => n.col + (n.span || 1))), rows = Math.max(...nodes.map(n => n.row)) + 1;
   const W = 820, padX = 12, nw = Math.min(f.nodeW || 168, (W - padX * 2) / cols - 22), nh = f.nodeH || 54, rowH = nh + (f.gapY || 46);
   const colW = (W - padX * 2) / cols, H = rows * rowH - (f.gapY || 46) + 24;
   // a node is as wide as its label needs (up to its column span), centred in its cell
@@ -438,7 +1588,7 @@ const FIGS = {}; // id -> {f, host, sel}
 function figure(f, ctx) {
   const box = document.createElement('figure'); box.className = 'fig'; box.id = 'fig-' + f.id; box.dataset.ref = f.id;
   const states = f.type === 'memory' && f.states && f.states.length > 1 ? f.states : null;
-  box.innerHTML = `<div class="ft">${f.title ? `<span class="t">${esc(f.title)}</span>` : ''}${states ? `<div class="tabs">${states.map((s, i) => `<button type="button" data-st="${esc(s.name)}" class="${i ? '' : 'on'}">${esc(s.name)}</button>`).join('')}</div>` : ''}${f.hint !== false && (states || f.type === 'flow' || f.type === 'memory') ? '<span class="fx-hint">滑過程式碼或虛線字，圖上會亮</span>' : ''}</div><div class="body"></div>${f.type === 'memory' ? '<p class="stnote"></p>' : ''}${f.caption ? `<figcaption>${f.caption}</figcaption>` : ''}`;
+  box.innerHTML = `<div class="ft">${f.title ? `<span class="t">${esc(f.title)}</span>` : ''}${['flow', 'memory', 'queue'].includes(f.type) ? '<span class="fx-swipe">可左右滑動</span>' : ''}${states ? `<div class="tabs">${states.map((s, i) => `<button type="button" data-st="${esc(s.name)}" class="${i ? '' : 'on'}">${esc(s.name)}</button>`).join('')}</div>` : ''}${f.hint !== false && (states || f.type === 'flow' || f.type === 'memory') ? '<span class="fx-hint">滑過程式碼或虛線字，圖上會亮</span>' : ''}</div><div class="body"></div>${f.type === 'memory' ? '<p class="stnote"></p>' : ''}${f.caption ? `<figcaption>${f.caption}</figcaption>` : ''}`;
   const host = $('.body', box);
   const rec = FIGS[f.id] = { f, host, box, sel: states ? states[0].name : null };
   rec.show = name => {

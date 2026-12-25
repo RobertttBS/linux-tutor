@@ -204,13 +204,438 @@ svg g.go{cursor:pointer}
   .hero h1{font-size:26px} .ix-hero h1{font-size:28px}
   .pn{grid-template-columns:1fr}
 }
-@media (max-width:640px){ .tbl th{min-width:4.5em} figure.fig .body{overflow-x:auto} figure.fig svg{width:auto;min-width:680px} }
+figure.fig .fx-swipe{display:none;font-size:13px;color:var(--mute)}
+@media (max-width:640px){ figure.fig .fx-swipe{display:inline} figure.fig{padding-left:7px;padding-right:7px;margin-left:-12px;margin-right:-12px} .tbl th{min-width:4.5em} figure.fig .body{overflow-x:auto} figure.fig svg{width:auto;min-width:680px} }
 @media print{ .top,nav.toc{display:none} .wrap{display:block} body{background:#fff} }
 @media (prefers-reduced-motion: reduce){
   html{scroll-behavior:auto}
   svg [data-ref]{transition:none}
 }
 /* anim / tree / timeline：播放器樣式只在用到的頁面內嵌，外觀沿用本頁的 token */
+/* anim-figure player styles. Host vars (--panel --ink --mute --line --accent --active --chg) win when defined. */
+:root {
+  --af-bg: #f6f7f9;
+  --af-panel: #ffffff;
+  --af-ink: #1c2330;
+  --af-mute: #545e6e;
+  --af-line: #dfe3ea;
+  --af-accent: #174699;
+  --af-accent-stroke: #2f6fdd;
+  --af-active: #fff3bf;
+  --af-chg: #8f6000;
+  --af-plain-fill: #f8f9fb;
+  --af-plain-stroke: #9aa4b4;
+  --af-accent-fill: #edf3fe;
+  --af-ok-fill: #ebf7ef;
+  --af-ok-stroke: #257a44;
+  --af-ok-ink: #196134;
+  --af-warn-fill: #fff7df;
+  --af-warn-stroke: #a06a00;
+  --af-warn-ink: #7a5200;
+  --af-red-fill: #c23030;
+  --af-red-stroke: #8e1f1f;
+  --af-red-ink: #ffffff;
+  --af-red-text: #a32626;
+  --af-blk-fill: #2b3340;
+  --af-blk-stroke: #1c2330;
+  --af-blk-ink: #ffffff;
+  --af-mute-fill: #f1f3f6;
+  --af-mute-stroke: #7a8494;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --af-bg: #12151b;
+    --af-panel: #1b2029;
+    --af-ink: #e4e8ef;
+    --af-mute: #9aa7ba;
+    --af-line: #2c3441;
+    --af-accent: #a8c9ff;
+    --af-accent-stroke: #6ea3ff;
+    --af-active: #3d3510;
+    --af-chg: #e8b931;
+    --af-plain-fill: #232a35;
+    --af-plain-stroke: #586477;
+    --af-accent-fill: #1b2b4a;
+    --af-ok-fill: #173124;
+    --af-ok-stroke: #4ac97a;
+    --af-ok-ink: #8de0ad;
+    --af-warn-fill: #382c10;
+    --af-warn-stroke: #e0ac22;
+    --af-warn-ink: #f7d26a;
+    --af-red-fill: #b82d2d;
+    --af-red-stroke: #e57070;
+    --af-red-ink: #ffffff;
+    --af-red-text: #ff9d9d;
+    --af-blk-fill: #090c10;
+    --af-blk-stroke: #6e7b91;
+    --af-blk-ink: #f2f5fa;
+    --af-mute-fill: #1e242e;
+    --af-mute-stroke: #6c788b;
+  }
+}
+
+:root[data-theme="dark"] {
+  --af-bg: #12151b;
+  --af-panel: #1b2029;
+  --af-ink: #e4e8ef;
+  --af-mute: #9aa7ba;
+  --af-line: #2c3441;
+  --af-accent: #a8c9ff;
+  --af-accent-stroke: #6ea3ff;
+  --af-active: #3d3510;
+  --af-chg: #e8b931;
+  --af-plain-fill: #232a35;
+  --af-plain-stroke: #586477;
+  --af-accent-fill: #1b2b4a;
+  --af-ok-fill: #173124;
+  --af-ok-stroke: #4ac97a;
+  --af-ok-ink: #8de0ad;
+  --af-warn-fill: #382c10;
+  --af-warn-stroke: #e0ac22;
+  --af-warn-ink: #f7d26a;
+  --af-red-fill: #b82d2d;
+  --af-red-stroke: #e57070;
+  --af-red-ink: #ffffff;
+  --af-red-text: #ff9d9d;
+  --af-blk-fill: #090c10;
+  --af-blk-stroke: #6e7b91;
+  --af-blk-ink: #f2f5fa;
+  --af-mute-fill: #1e242e;
+  --af-mute-stroke: #6c788b;
+}
+
+.af-fig {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 16px;
+  background: var(--panel, var(--af-panel));
+  color: var(--ink, var(--af-ink));
+  border: 1px solid var(--line, var(--af-line));
+  border-radius: 10px;
+  font: 16px/1.6 system-ui, "PingFang TC", "Noto Sans TC", sans-serif;
+  overflow-x: hidden;
+}
+
+.af-fig:focus-visible {
+  outline: 2px solid var(--accent, var(--af-accent-stroke));
+  outline-offset: 2px;
+}
+
+.af-title {
+  margin: 0 0 10px;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.af-stage {
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.af-svg {
+  display: block;
+  margin: 0 auto;
+  width: 100%;
+  height: auto;
+  font-family: system-ui, "PingFang TC", "Noto Sans TC", sans-serif;
+}
+
+.af-legend {
+  margin: 8px 0 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--mute, var(--af-mute));
+}
+
+.af-code-wrap {
+  margin: 10px 0 0;
+  border: 1px solid var(--line, var(--af-line));
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.af-cite {
+  padding: 3px 10px;
+  font: 12px/1.4 ui-monospace, Menlo, Consolas, monospace;
+  color: var(--mute, var(--af-mute));
+  border-bottom: 1px solid var(--line, var(--af-line));
+  background: var(--af-plain-fill);
+}
+
+.af-code {
+  margin: 0;
+  padding: 4px 0;
+  font: 13px/1.65 ui-monospace, Menlo, Consolas, monospace;
+  overflow-x: auto;
+  max-width: 100%;
+}
+
+.af-line {
+  display: block;
+  width: max-content;
+  min-width: 100%;
+  box-sizing: border-box;
+  padding: 0 10px;
+  border-left: 3px solid transparent;
+  white-space: pre;
+}
+
+.af-line.af-on {
+  background: var(--active, var(--af-active));
+  border-left-color: var(--chg, var(--af-chg));
+  font-weight: 600;
+}
+
+.af-cap {
+  display: grid;
+  margin: 10px 0 8px;
+  line-height: 1.65;
+}
+
+.af-cap > span {
+  grid-area: 1 / 1;
+}
+
+.af-cap-sizer {
+  visibility: hidden;
+}
+
+.af-cap-live {
+  visibility: visible;
+}
+
+.af-ctrl {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.af-btn {
+  font: inherit;
+  font-size: 14px;
+  color: var(--ink, var(--af-ink));
+  background: transparent;
+  border: 1px solid var(--line, var(--af-line));
+  border-radius: 6px;
+  padding: 4px 14px;
+  cursor: pointer;
+}
+
+.af-btn:hover:not(:disabled) {
+  border-color: var(--mute, var(--af-mute));
+}
+
+.af-btn:focus-visible {
+  outline: 2px solid var(--accent, var(--af-accent-stroke));
+  outline-offset: 2px;
+}
+
+.af-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.af-count {
+  margin-left: 4px;
+  font-size: 14px;
+  color: var(--mute, var(--af-mute));
+  font-variant-numeric: tabular-nums;
+}
+
+/* SVG shapes and tones */
+.af-arr {
+  fill: var(--mute, var(--af-mute));
+}
+
+.af-arr-hot {
+  fill: var(--chg, var(--af-chg));
+}
+
+.af-edge line {
+  stroke: var(--mute, var(--af-mute));
+  stroke-width: 2;
+}
+
+.af-edge.af-dashed line {
+  stroke-dasharray: 6 4;
+}
+
+.af-edge.af-hot line {
+  stroke: var(--chg, var(--af-chg));
+  stroke-width: 4;
+}
+
+.af-edge-label {
+  font-size: 13px;
+  font-weight: 600;
+  fill: var(--ink, var(--af-ink));
+  paint-order: stroke fill;
+  stroke: var(--panel, var(--af-panel));
+  stroke-width: 5px;
+  stroke-linejoin: round;
+}
+
+.af-edge-label.af-hot {
+  font-weight: 700;
+}
+
+.af-body {
+  stroke-width: 2;
+}
+
+.af-label {
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.af-sub {
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.af-bar-label {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.af-free-text {
+  font-weight: 600;
+  fill: var(--ink, var(--af-ink));
+}
+.af-tone-accent .af-free-text { fill: var(--af-accent); }
+.af-tone-ok .af-free-text { fill: var(--af-ok-ink); }
+.af-tone-warn .af-free-text { fill: var(--af-warn-ink); }
+.af-tone-red .af-free-text { fill: var(--af-red-text); }
+.af-tone-mute .af-free-text { fill: var(--af-mute-ink, var(--mute)); }
+
+.af-hot-ring {
+  fill: none;
+  stroke: var(--chg, var(--af-chg));
+  stroke-width: 2;
+  stroke-dasharray: 4 3;
+}
+
+.af-text-hot {
+  fill: var(--active, var(--af-active));
+  stroke: var(--chg, var(--af-chg));
+  stroke-width: 2;
+}
+
+.af-item.af-hot .af-body {
+  stroke: var(--chg, var(--af-chg));
+  stroke-width: 3.5;
+}
+
+.af-shape-vline .af-body {
+  stroke: var(--mute, var(--af-mute));
+  stroke-width: 2;
+  stroke-dasharray: 5 4;
+}
+
+.af-shape-vline.af-hot .af-body {
+  stroke: var(--chg, var(--af-chg));
+  stroke-width: 4;
+  stroke-dasharray: none;
+}
+
+/* Tones */
+.af-tone-plain .af-body {
+  fill: var(--af-plain-fill);
+  stroke: var(--af-plain-stroke);
+}
+.af-tone-plain .af-label,
+.af-tone-plain .af-sub,
+.af-tone-plain .af-bar-label {
+  fill: var(--ink, var(--af-ink));
+}
+
+.af-tone-accent .af-body {
+  fill: var(--af-accent-fill);
+  stroke: var(--af-accent-stroke);
+}
+.af-tone-accent .af-label,
+.af-tone-accent .af-sub,
+.af-tone-accent .af-bar-label {
+  fill: var(--af-accent);
+}
+
+.af-tone-ok .af-body {
+  fill: var(--af-ok-fill);
+  stroke: var(--af-ok-stroke);
+}
+.af-tone-ok .af-label,
+.af-tone-ok .af-sub,
+.af-tone-ok .af-bar-label {
+  fill: var(--af-ok-ink);
+}
+
+.af-tone-warn .af-body {
+  fill: var(--af-warn-fill);
+  stroke: var(--af-warn-stroke);
+}
+.af-tone-warn .af-label,
+.af-tone-warn .af-sub,
+.af-tone-warn .af-bar-label {
+  fill: var(--af-warn-ink);
+}
+
+.af-tone-red .af-body {
+  fill: var(--af-red-fill);
+  stroke: var(--af-red-stroke);
+}
+.af-tone-red .af-label,
+.af-tone-red .af-sub,
+.af-tone-red .af-bar-label {
+  fill: var(--af-red-ink);
+}
+
+.af-tone-black .af-body {
+  fill: var(--af-blk-fill);
+  stroke: var(--af-blk-stroke);
+}
+.af-tone-black .af-label,
+.af-tone-black .af-sub,
+.af-tone-black .af-bar-label {
+  fill: var(--af-blk-ink);
+}
+
+.af-tone-mute .af-body {
+  fill: var(--af-mute-fill);
+  stroke: var(--af-mute-stroke);
+  stroke-dasharray: 5 4;
+}
+.af-tone-mute .af-label,
+.af-tone-mute .af-sub,
+.af-tone-mute .af-bar-label {
+  fill: var(--mute, var(--af-mute));
+}
+
+/* 手機：長程式碼行自動換行，重點不會被切掉 */
+@media (max-width: 520px) {
+  .af-code {
+    font-size: 12px;
+  }
+  .af-line {
+    width: auto;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    padding-left: 26px;
+    text-indent: -16px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .af-fig, .af-fig * {
+    transition: none !important;
+    animation: none !important;
+  }
+}
 
 figure.fig .af-fig{max-width:none;overflow:visible;padding:0;border:0;background:none;--mute:var(--ink2);--chg:var(--need-ink)}
 figure.fig .af-svg{width:100%;overflow:visible}
@@ -223,9 +648,731 @@ figure.fig .af-next{border-color:var(--accent);color:var(--accent)}
 <body>
 <div class="top"><a id="home" href="index.html">⌂</a><span id="crumb"></span><span class="sp"></span><button id="theme" type="button" title="切換深淺色">◐</button></div>
 <div class="wrap" id="wrap"></div>
-<script></script>
+<script>/* 從 ~/.claude/skills/anim-figure 複製後修改；本專案以這份為準。
+   差異：mount(host, spec, {ref, onDraw}) 讓圖上的元素能跟正文互相點亮；沒有 steps 的 spec 畫成靜態圖，不顯示按鈕；
+   最後一步的播放鈕寫「重播」。
+   anim-figure player: classic script defining global AnimFigure = { mount }.
+   Also loadable in Node via require() for { stateAt, frameAt }. */
+(function (root) {
+  'use strict';
+
+  var SVG_NS = 'http://www.w3.org/2000/svg';
+  var TRANSITION_MS = 700;
+  // The line stops at the arrowhead's base, so a thick line never covers the tip.
+  var HEAD = 11, HEAD_HOT = 17, TIP_GAP = 2;
+  var figSeq = 0;
+
+  var SHAPE_DEFAULTS = {
+    circle: { r: 26, tone: 'plain' },
+    box: { w: 120, h: 44, tone: 'plain' },
+    tri: { w: 64, h: 54, tone: 'plain' },
+    bar: { w: 1, h: 24, tone: 'plain' },
+    vline: { h: 40, tone: 'plain' },
+    text: { size: 16, anchor: 'middle', tone: 'plain' },
+  };
+
+  function isWide(cp) {
+    return (
+      (cp >= 0x1100 && cp <= 0x115f) ||
+      (cp >= 0x2e80 && cp <= 0x303e) ||
+      (cp >= 0x3040 && cp <= 0xa4cf) ||
+      (cp >= 0xac00 && cp <= 0xd7a3) ||
+      (cp >= 0xf900 && cp <= 0xfaff) ||
+      (cp >= 0xfe10 && cp <= 0xfe6f) ||
+      (cp >= 0xff00 && cp <= 0xff60) ||
+      (cp >= 0xffe0 && cp <= 0xffe6) ||
+      (cp >= 0x20000 && cp <= 0x2fffd) ||
+      (cp >= 0x30000 && cp <= 0x3fffd)
+    );
+  }
+
+  function estTextWidth(text, size) {
+    var w = 0;
+    var s = String(text || '');
+    for (var i = 0; i < s.length; ) {
+      var cp = s.codePointAt(i);
+      w += isWide(cp) ? size : size * 0.58;
+      i += cp > 0xffff ? 2 : 1;
+    }
+    return w;
+  }
+
+  function clamp(v, lo, hi) {
+    return v < lo ? lo : v > hi ? hi : v;
+  }
+
+  function mix(a, b, k) {
+    return a + (b - a) * k;
+  }
+
+  function holdMs(say) {
+    return Math.max(1800, 90 * String(say || '').length);
+  }
+
+  function itemBox(it) {
+    var x = it.x, y = it.y;
+    if (it.shape === 'circle') {
+      var r = it.r;
+      return { x1: x - r, y1: y - r, x2: x + r, y2: y + r, cx: x, cy: y };
+    }
+    if (it.shape === 'box' || it.shape === 'tri') {
+      var hw = it.w / 2, hh = it.h / 2;
+      return { x1: x - hw, y1: y - hh, x2: x + hw, y2: y + hh, cx: x, cy: y };
+    }
+    if (it.shape === 'bar') {
+      var bh = it.h / 2;
+      return { x1: x, y1: y - bh, x2: x + it.w, y2: y + bh, cx: x + it.w / 2, cy: y };
+    }
+    if (it.shape === 'vline') {
+      var vh = it.h / 2;
+      return { x1: x, y1: y - vh, x2: x, y2: y + vh, cx: x, cy: y };
+    }
+    // text
+    var sz = it.size || 16;
+    var tw = estTextWidth(it.label, sz);
+    var anchor = it.anchor || 'middle';
+    var x1 = anchor === 'start' ? x : anchor === 'end' ? x - tw : x - tw / 2;
+    return {
+      x1: x1,
+      y1: y - sz * 0.5,
+      x2: x1 + tw,
+      y2: y + sz * 0.5,
+      cx: x1 + tw / 2,
+      cy: y,
+    };
+  }
+
+  // Ray from (cx, cy) along unit vector (dx, dy) against triangle edges.
+  function triBorder(it, dx, dy) {
+    var cx = it.x, cy = it.y, hw = it.w / 2, hh = it.h / 2;
+    var pts = [
+      [cx, cy - hh],
+      [cx + hw, cy + hh],
+      [cx - hw, cy + hh],
+    ];
+    var best = Infinity;
+    for (var i = 0; i < 3; i++) {
+      var p1 = pts[i], p2 = pts[(i + 1) % 3];
+      var sx = p2[0] - p1[0], sy = p2[1] - p1[1];
+      var denom = dx * sy - dy * sx;
+      if (Math.abs(denom) < 1e-9) continue;
+      var qx = p1[0] - cx, qy = p1[1] - cy;
+      var t = (qx * sy - qy * sx) / denom;
+      var u = (qx * dy - qy * dx) / denom;
+      if (t > 0 && u >= -1e-6 && u <= 1 + 1e-6 && t < best) best = t;
+    }
+    return isFinite(best) ? [cx + dx * best, cy + dy * best] : [cx, cy];
+  }
+
+  function boxBorder(b, dx, dy, pad) {
+    var hw = Math.max(0, (b.x2 - b.x1) / 2) + (pad || 0);
+    var hh = Math.max(0, (b.y2 - b.y1) / 2) + (pad || 0);
+    var tx = Math.abs(dx) > 1e-9 ? hw / Math.abs(dx) : Infinity;
+    var ty = Math.abs(dy) > 1e-9 ? hh / Math.abs(dy) : Infinity;
+    var t = Math.min(tx, ty);
+    if (!isFinite(t)) return [b.cx, b.cy];
+    return [b.cx + dx * t, b.cy + dy * t];
+  }
+
+  function borderPoint(it, dx, dy) {
+    if (it.shape === 'circle') {
+      return [it.x + dx * it.r, it.y + dy * it.r];
+    }
+    if (it.shape === 'tri') {
+      return triBorder(it, dx, dy);
+    }
+    var pad = it.shape === 'text' ? 2 : 0;
+    return boxBorder(itemBox(it), dx, dy, pad);
+  }
+
+  function stateAt(spec, stepIndex) {
+    var steps = spec.steps || [];
+    var idx = clamp(Math.floor(stepIndex), 0, Math.max(0, steps.length - 1));
+    var items = {};
+    var id;
+    for (id in spec.items) {
+      if (!Object.prototype.hasOwnProperty.call(spec.items, id)) continue;
+      var raw = spec.items[id];
+      var def = SHAPE_DEFAULTS[raw.shape] || {};
+      var it = {};
+      var k;
+      for (k in def) it[k] = def[k];
+      for (k in raw) {
+        if (Object.prototype.hasOwnProperty.call(raw, k)) it[k] = raw[k];
+      }
+      items[id] = it;
+    }
+
+    var hidden = Object.create(null);
+    if (Array.isArray(spec.hidden)) {
+      for (var h = 0; h < spec.hidden.length; h++) hidden[spec.hidden[h]] = true;
+    }
+
+    for (var s = 0; s <= idx; s++) {
+      var st = steps[s] || {};
+      if (st.set) {
+        for (id in st.set) {
+          if (!Object.prototype.hasOwnProperty.call(st.set, id) || !items[id]) continue;
+          var patch = st.set[id];
+          for (var p in patch) {
+            if (Object.prototype.hasOwnProperty.call(patch, p)) items[id][p] = patch[p];
+          }
+        }
+      }
+      if (Array.isArray(st.show)) {
+        for (var si = 0; si < st.show.length; si++) delete hidden[st.show[si]];
+      }
+      if (Array.isArray(st.hide)) {
+        for (var hi = 0; hi < st.hide.length; hi++) hidden[st.hide[hi]] = true;
+      }
+    }
+
+    for (id in items) items[id].visible = !hidden[id];
+
+    var edges = {};
+    if (spec.edges) {
+      for (id in spec.edges) {
+        if (!Object.prototype.hasOwnProperty.call(spec.edges, id)) continue;
+        var e = spec.edges[id];
+        var fromIt = items[e.from];
+        var toIt = items[e.to];
+        edges[id] = {
+          from: e.from,
+          to: e.to,
+          label: e.label,
+          dashed: !!e.dashed,
+          visible: !hidden[id] && !!(fromIt && fromIt.visible) && !!(toIt && toIt.visible),
+        };
+      }
+    }
+
+    var curStep = steps[idx] || {};
+    var hot = Array.isArray(curStep.hot) ? curStep.hot.slice() : [];
+    return {
+      step: idx,
+      say: curStep.say || '',
+      line: typeof curStep.line === 'number' ? curStep.line : null,
+      hot: hot,
+      items: items,
+      edges: edges,
+    };
+  }
+
+  var NUM_FIELDS = { x: 1, y: 1, w: 1, h: 1, r: 1, size: 1 };
+
+  function frameAt(spec, t) {
+    var steps = spec.steps || [];
+    var last = Math.max(0, steps.length - 1);
+    var ct = clamp(t, 0, last);
+    var i = Math.floor(ct);
+    var j = Math.min(i + 1, last);
+    var q = ct - i;
+    var k = q * q * (3 - 2 * q); // smoothstep
+
+    var a = stateAt(spec, i);
+    var b = stateAt(spec, j);
+    var cur = k < 0.5 ? a : b;
+    var hotSet = Object.create(null);
+    for (var hi = 0; hi < cur.hot.length; hi++) hotSet[cur.hot[hi]] = true;
+
+    var items = {};
+    var id;
+    for (id in a.items) {
+      var ai = a.items[id], bi = b.items[id], ci = k < 0.5 ? ai : bi;
+      var out = {};
+      var key;
+      for (key in ci) {
+        if (key === 'visible') continue;
+        if (NUM_FIELDS[key] && typeof ai[key] === 'number' && typeof bi[key] === 'number') {
+          out[key] = mix(ai[key], bi[key], k);
+        } else {
+          out[key] = ci[key];
+        }
+      }
+      out.opacity = mix(ai.visible ? 1 : 0, bi.visible ? 1 : 0, k);
+      out.visible = out.opacity > 0;
+      out.hot = !!hotSet[id];
+      items[id] = out;
+    }
+
+    var edges = {};
+    for (id in a.edges) {
+      var ae = a.edges[id], be = b.edges[id];
+      var op = mix(ae.visible ? 1 : 0, be.visible ? 1 : 0, k);
+      edges[id] = {
+        from: ae.from,
+        to: ae.to,
+        label: ae.label,
+        dashed: ae.dashed,
+        opacity: op,
+        visible: op > 0,
+        hot: !!hotSet[id],
+      };
+    }
+
+    return {
+      t: ct,
+      k: k,
+      step: cur.step,
+      say: cur.say,
+      line: cur.line,
+      hot: cur.hot,
+      items: items,
+      edges: edges,
+    };
+  }
+
+  function svgEl(tag, attrs, text) {
+    var node = document.createElementNS(SVG_NS, tag);
+    if (attrs) {
+      for (var k in attrs) {
+        if (attrs[k] !== undefined && attrs[k] !== null) {
+          node.setAttribute(k, String(attrs[k]));
+        }
+      }
+    }
+    if (text !== undefined && text !== null) node.textContent = String(text);
+    return node;
+  }
+
+  function htmlEl(tag, cls, text) {
+    var node = document.createElement(tag);
+    if (cls) node.className = cls;
+    if (text !== undefined && text !== null) node.textContent = String(text);
+    return node;
+  }
+
+  // 箭頭兩端與標籤中心。標籤離線的距離看方向：水平線留半個字高，垂直線留半個字寬。
+  function edgeGeom(edge, items) {
+    if (!edge.visible) return null;
+    var fIt = items[edge.from], tIt = items[edge.to];
+    if (!fIt || !tIt) return null;
+    var fb = itemBox(fIt), tb = itemBox(tIt);
+    var vx = tb.cx - fb.cx, vy = tb.cy - fb.cy;
+    var dist = Math.hypot(vx, vy);
+    if (dist < 1e-3) return null;
+    var dx = vx / dist, dy = vy / dist;
+    var p1 = borderPoint(fIt, dx, dy);
+    var p2 = borderPoint(tIt, -dx, -dy);
+    var back = (edge.hot ? HEAD_HOT : HEAD) + TIP_GAP;
+    var ex = p2[0] - dx * back;
+    var ey = p2[1] - dy * back;
+    if ((ex - p1[0]) * dx + (ey - p1[1]) * dy < 2) {
+      ex = p2[0];
+      ey = p2[1];
+    }
+    var nx = -dy, ny = dx;
+    if (ny > 0.1 || (Math.abs(ny) <= 0.1 && nx < 0)) {
+      nx = -nx;
+      ny = -ny;
+    }
+    var off = Math.abs(ny) * 12 + Math.abs(nx) * (estTextWidth(edge.label, 13) / 2 + 6);
+    return { p1: p1, ex: ex, ey: ey, lx: (p1[0] + ex) / 2 + nx * off, ly: (p1[1] + ey) / 2 + ny * off };
+  }
+
+  function renderEdge(edge, items, uid) {
+    var m = edgeGeom(edge, items);
+    if (!m) return null;
+    var p1 = m.p1, ex = m.ex, ey = m.ey;
+    var g = svgEl('g', {
+      class: 'af-edge' + (edge.hot ? ' af-hot' : '') + (edge.dashed ? ' af-dashed' : ''),
+      opacity: edge.opacity < 1 ? edge.opacity.toFixed(3) : undefined,
+    });
+    var markerId = uid + (edge.hot ? '-arr-hot' : '-arr');
+    g.appendChild(svgEl('line', {
+      x1: p1[0].toFixed(2),
+      y1: p1[1].toFixed(2),
+      x2: ex.toFixed(2),
+      y2: ey.toFixed(2),
+      'marker-end': 'url(#' + markerId + ')',
+    }));
+    if (edge.label) {
+      g.appendChild(svgEl('text', {
+        class: 'af-edge-label' + (edge.hot ? ' af-hot' : ''),
+        x: m.lx.toFixed(2),
+        y: m.ly.toFixed(2),
+        'text-anchor': 'middle',
+        'dominant-baseline': 'central',
+      }, edge.label));
+    }
+    return g;
+  }
+
+  function triPoints(x, y, hw, hh) {
+    return (
+      x.toFixed(2) + ',' + (y - hh).toFixed(2) + ' ' +
+      (x + hw).toFixed(2) + ',' + (y + hh).toFixed(2) + ' ' +
+      (x - hw).toFixed(2) + ',' + (y + hh).toFixed(2)
+    );
+  }
+
+  function renderItem(it) {
+    if (!it.visible) return null;
+    var tone = it.tone || 'plain';
+    var cls = 'af-item af-shape-' + it.shape + ' af-tone-' + tone + (it.hot ? ' af-hot' : '');
+    var g = svgEl('g', {
+      class: cls,
+      opacity: it.opacity < 1 ? it.opacity.toFixed(3) : undefined,
+    });
+    var x = it.x, y = it.y;
+
+    if (it.shape === 'circle') {
+      var r = it.r;
+      if (it.hot) {
+        g.appendChild(svgEl('circle', { class: 'af-hot-ring', cx: x, cy: y, r: r + 5 }));
+      }
+      g.appendChild(svgEl('circle', { class: 'af-body', cx: x, cy: y, r: r }));
+      if (it.label) {
+        g.appendChild(svgEl('text', {
+          class: 'af-label', x: x, y: it.sub ? y - 7 : y,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.label));
+      }
+      if (it.sub) {
+        g.appendChild(svgEl('text', {
+          class: 'af-sub', x: x, y: y + 10,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.sub));
+      }
+    } else if (it.shape === 'box') {
+      var hw = it.w / 2, hh = it.h / 2;
+      if (it.hot) {
+        g.appendChild(svgEl('rect', {
+          class: 'af-hot-ring', x: x - hw - 4.5, y: y - hh - 4.5,
+          width: it.w + 9, height: it.h + 9, rx: 10,
+        }));
+      }
+      g.appendChild(svgEl('rect', {
+        class: 'af-body', x: x - hw, y: y - hh, width: it.w, height: it.h, rx: 7,
+      }));
+      if (it.label) {
+        g.appendChild(svgEl('text', {
+          class: 'af-label', x: x, y: it.sub ? y - 9 : y,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.label));
+      }
+      if (it.sub) {
+        g.appendChild(svgEl('text', {
+          class: 'af-sub', x: x, y: y + 11,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.sub));
+      }
+    } else if (it.shape === 'tri') {
+      var thw = it.w / 2, thh = it.h / 2;
+      if (it.hot) {
+        g.appendChild(svgEl('polygon', {
+          class: 'af-hot-ring',
+          points: triPoints(x, y, thw + 6, thh + 6),
+        }));
+      }
+      g.appendChild(svgEl('polygon', {
+        class: 'af-body', points: triPoints(x, y, thw, thh),
+      }));
+      if (it.label) {
+        g.appendChild(svgEl('text', {
+          class: 'af-label', x: x, y: y + it.h * 0.16,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.label));
+      }
+    } else if (it.shape === 'bar') {
+      var bh = it.h / 2;
+      if (it.hot) {
+        g.appendChild(svgEl('rect', {
+          class: 'af-hot-ring', x: x - 3.5, y: y - bh - 3.5,
+          width: it.w + 7, height: it.h + 7, rx: 7,
+        }));
+      }
+      g.appendChild(svgEl('rect', {
+        class: 'af-body', x: x, y: y - bh, width: it.w, height: it.h, rx: 4,
+      }));
+      if (it.label) {
+        g.appendChild(svgEl('text', {
+          class: 'af-bar-label', x: x + it.w / 2, y: y,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.label));
+      }
+    } else if (it.shape === 'vline') {
+      var vh = it.h / 2;
+      g.appendChild(svgEl('line', {
+        class: 'af-body', x1: x, y1: y - vh, x2: x, y2: y + vh,
+      }));
+      if (it.label) {
+        g.appendChild(svgEl('text', {
+          class: 'af-sub', x: x, y: y - vh - 10,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.label));
+      }
+    } else if (it.shape === 'text') {
+      var sz = it.size || 16;
+      if (it.hot) {
+        var b = itemBox(it);
+        g.appendChild(svgEl('rect', {
+          class: 'af-text-hot',
+          x: b.x1 - 6, y: b.y1 - 4,
+          width: (b.x2 - b.x1) + 12, height: (b.y2 - b.y1) + 8, rx: 5,
+        }));
+      }
+      g.appendChild(svgEl('text', {
+        class: 'af-free-text',
+        x: x, y: y,
+        'font-size': sz,
+        'text-anchor': it.anchor || 'middle',
+        'dominant-baseline': 'central',
+      }, it.label || ''));
+    }
+    return g;
+  }
+
+  function mount(host, spec, opt) {
+    opt = opt || {};
+    var isStatic = !spec.steps;
+    if (isStatic) spec = Object.assign({}, spec, { steps: [{ say: '', hot: spec.hot || [] }] });
+    var uid = 'af-' + (++figSeq);
+    var steps = spec.steps || [];
+    var last = Math.max(0, steps.length - 1);
+    var still = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    host.classList.add('af-fig');
+    if (!isStatic) host.setAttribute('tabindex', '0');
+    host.setAttribute('role', 'region');
+    host.setAttribute('aria-label', spec.title || spec.alt || '');
+    host.replaceChildren();
+
+    if (spec.title) {
+      host.appendChild(htmlEl('h2', 'af-title', spec.title));
+    }
+
+    var stage = htmlEl('div', 'af-stage');
+    var svg = svgEl('svg', {
+      class: 'af-svg',
+      viewBox: '-6 -6 ' + (spec.width + 12) + ' ' + (spec.height + 12),   // 留 6 給靠邊物件的強調外框
+      role: 'img',
+      'aria-label': spec.alt || '',
+    });
+    svg.style.minWidth = (spec.width * 0.8) + 'px';
+    svg.style.maxWidth = (spec.width * 1.4) + 'px';
+
+    var defs = svgEl('defs');
+    function makeMarker(id, cls, size) {
+      var m = svgEl('marker', {
+        id: id,
+        viewBox: '0 0 10 10',
+        refX: '0',
+        refY: '5',
+        markerWidth: size,
+        markerHeight: size,
+        markerUnits: 'userSpaceOnUse',
+        orient: 'auto',
+      });
+      m.appendChild(svgEl('path', { d: 'M0 1 L10 5 L0 9 Z', class: cls }));
+      return m;
+    }
+    defs.appendChild(makeMarker(uid + '-arr', 'af-arr', HEAD));
+    defs.appendChild(makeMarker(uid + '-arr-hot', 'af-arr-hot', HEAD_HOT));
+    svg.appendChild(defs);
+
+    var scene = svgEl('g', { class: 'af-scene' });
+    svg.appendChild(scene);
+    stage.appendChild(svg);
+    host.appendChild(stage);
+
+    if (spec.legend) {
+      host.appendChild(htmlEl('p', 'af-legend', spec.legend));
+    }
+
+    var lineEls = [];
+    if (spec.code && Array.isArray(spec.code.lines) && spec.code.lines.length) {
+      var codeWrap = htmlEl('div', 'af-code-wrap');
+      if (spec.code.cite) {
+        codeWrap.appendChild(htmlEl('div', 'af-cite', spec.code.cite));
+      }
+      var pre = htmlEl('pre', 'af-code');
+      for (var li = 0; li < spec.code.lines.length; li++) {
+        var ln = htmlEl('span', 'af-line', (spec.code.lines[li] || ' ').replace(/([^\t]*)\t/g, function (m, a) { return a + '        '.slice(a.length % 8); }));
+        lineEls.push(ln);
+        pre.appendChild(ln);
+      }
+      codeWrap.appendChild(pre);
+      host.appendChild(codeWrap);
+    }
+
+    // Reserve height for longest caption using stacked CSS grid cells.
+    var cap = htmlEl('div', 'af-cap');
+    for (var ci = 0; ci < steps.length; ci++) {
+      var sizer = htmlEl('span', 'af-cap-sizer', steps[ci].say || '');
+      sizer.setAttribute('aria-hidden', 'true');
+      cap.appendChild(sizer);
+    }
+    var capLive = htmlEl('span', 'af-cap-live', '');
+    capLive.setAttribute('aria-live', 'polite');
+    cap.appendChild(capLive);
+    if (!isStatic) host.appendChild(cap);
+
+    var ctrl = htmlEl('div', 'af-ctrl');
+    var prevBtn = htmlEl('button', 'af-btn af-prev', '上一步');
+    prevBtn.type = 'button';
+    var nextBtn = htmlEl('button', 'af-btn af-next', '下一步');
+    nextBtn.type = 'button';
+    var playBtn = htmlEl('button', 'af-btn af-play', '播放');
+    playBtn.type = 'button';
+    var countEl = htmlEl('span', 'af-count', '1 / ' + steps.length);
+    ctrl.appendChild(prevBtn);
+    ctrl.appendChild(nextBtn);
+    ctrl.appendChild(playBtn);
+    ctrl.appendChild(countEl);
+    if (!isStatic) host.appendChild(ctrl);
+
+    var at = 0;
+    var curT = 0;
+    var run = 0;
+    var rafId = 0;
+    var timer = 0;
+    var playing = false;
+
+    function draw(t) {
+      var fr = frameAt(spec, t);
+      curT = fr.t;
+      var nodes = [];
+      var id, node;
+      function addItem(k) {
+        var n = renderItem(fr.items[k]);
+        if (n) { if (opt.ref) n.setAttribute('data-ref', opt.ref + k); nodes.push(n); }
+      }
+      // 沒有 label 的 box 是外框：最先畫，箭頭才不會被它蓋住。其餘物件畫在箭頭上面，蓋住接點。
+      function isFrame(it) { return it.shape === 'box' && !it.label; }
+      for (id in fr.items) if (isFrame(fr.items[id])) addItem(id);
+      for (id in fr.edges) {
+        node = renderEdge(fr.edges[id], fr.items, uid);
+        if (node) { if (opt.ref) node.setAttribute('data-ref', opt.ref + id); nodes.push(node); }
+      }
+      for (id in fr.items) if (!isFrame(fr.items[id])) addItem(id);
+      scene.replaceChildren.apply(scene, nodes);
+
+      for (var m = 0; m < lineEls.length; m++) {
+        lineEls[m].classList.toggle('af-on', fr.line === m);
+      }
+      if (capLive.textContent !== fr.say) capLive.textContent = fr.say;
+      countEl.textContent = (fr.step + 1) + ' / ' + steps.length;
+      prevBtn.disabled = fr.step <= 0;
+      nextBtn.disabled = fr.step >= last;
+      if (!playing) playBtn.textContent = fr.step >= last ? '重播' : '播放';
+      if (opt.onDraw) opt.onDraw();
+    }
+
+    function cancelAnim() {
+      run++;
+      if (rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+    }
+
+    function stop() {
+      playing = false;
+      if (timer) {
+        clearTimeout(timer);
+        timer = 0;
+      }
+      playBtn.textContent = at >= last ? '重播' : '播放';
+    }
+
+    function go(to, onDone) {
+      var target = clamp(to, 0, last);
+      var from = curT;
+      cancelAnim();
+      var myRun = run;
+      at = target;
+      if (still || target < from || target === from) {
+        draw(target);
+        if (onDone) onDone();
+        return;
+      }
+      var t0 = performance.now();
+      function tick(now) {
+        if (myRun !== run) return;
+        var p = clamp((now - t0) / TRANSITION_MS, 0, 1);
+        draw(p < 1 ? mix(from, target, p) : target);
+        if (p < 1) {
+          rafId = requestAnimationFrame(tick);
+        } else {
+          rafId = 0;
+          if (onDone) onDone();
+        }
+      }
+      rafId = requestAnimationFrame(tick);
+    }
+
+    function scheduleNext() {
+      if (!playing) return;
+      if (at >= last) {
+        stop();
+        return;
+      }
+      timer = setTimeout(function () {
+        timer = 0;
+        if (!playing) return;
+        go(at + 1, scheduleNext);
+      }, holdMs(steps[at].say));
+    }
+
+    prevBtn.addEventListener('click', function () {
+      stop();
+      go(Math.max(0, at - 1));
+    });
+    nextBtn.addEventListener('click', function () {
+      stop();
+      go(Math.min(last, at + 1));
+    });
+    playBtn.addEventListener('click', function () {
+      if (playing) {
+        stop();
+        return;
+      }
+      playing = true;
+      playBtn.textContent = '暫停';
+      if (at >= last) {
+        go(0, scheduleNext);
+      } else {
+        go(at + 1, scheduleNext);
+      }
+    });
+    host.addEventListener('keydown', function (e) {
+      if (e.altKey || e.ctrlKey || e.metaKey) return;
+      if (!host.contains(document.activeElement)) return;
+      if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        stop();
+        go(Math.max(0, at - 1));
+      } else if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        stop();
+        go(Math.min(last, at + 1));
+      }
+    });
+
+    draw(0);
+
+    return {
+      seek: function (t) {
+        stop();
+        cancelAnim();
+        var ct = clamp(Number(t) || 0, 0, last);
+        at = Math.round(ct);
+        draw(ct);
+      },
+      steps: steps.length,
+    };
+  }
+
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = { stateAt: stateAt, frameAt: frameAt, estTextWidth: estTextWidth, itemBox: itemBox, edgeGeom: edgeGeom, mount: mount };
+  } else {
+    root.AnimFigure = { mount: mount };
+  }
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+</script>
 <script>
-const D = {"v":1,"kind":"chapter","nav":{"prev":{"title":"Ch13 page cache、回收與 OOM","href":"../13-reclaim/index.html"},"next":{"title":"Ch15 device model 與 driver","href":"../15-device-model/index.html"},"viz":[{"title":"VFS 與 block 層：先認識角色","href":"../../codeviz/14-vfs-block/intro.html"},{"title":"一次冷讀：從 open 到磁碟再回來","href":"../../codeviz/14-vfs-block/overview.html"},{"title":"開 /mnt/a/b/c/data：RCU-walk 走到沒快取時換軌","href":"../../codeviz/14-vfs-block/walk.html"}]},"lab":null,"series":{"title":"Ch14 VFS 與 block 層","subtitle":"同一個 read/write 介面怎麼接上各種檔案系統與裝置，又不在多核上塞住","count":5},"n":3,"title":"從 openat 到 page cache","predict":{"q":"用 4 KiB 一次讀完 1 MiB 的檔案，一共 256 次 read。第一次冷讀時，磁碟會收到 256 個 4 KiB 的資料讀取嗎？","a":"不會。預讀一次配好一段 page cache，資料只用 4 個大的 bio 讀進來。其他的小讀取是檔案系統在讀自己的 metadata。"},"goal":"讓一次 read 在資料已經快取時只做複製，沒快取時變成幾個大的讀取請求。","done":"你能說出冷讀 1 MiB 時 page cache、readahead、檔案系統各做了哪一步。","question":null,"recall":"路徑走完得到 dentry，\u003ccode>do_dentry_open()\u003c/code> 抄好函式表。回 1 看到 ext4 的 \u003ccode>read_iter\u003c/code> 把緩衝讀取交給 \u003ccode>generic_file_read_iter()\u003c/code>。這回看它怎麼拿資料。","next":"\u003ccode>ext4\u003c/code> 送出 46 個 \u003ccode>bio\u003c/code>，裝置收到的請求卻少很多。下回看 block 層怎麼處理 \u003ccode>bio\u003c/code>。","verify":"\u003cp>\u003ccode>apps/ch14-lab\u003c/code> 用 ftrace 數一次 \u003ccode>dd bs=4k\u003c/code>（1 MiB）呼叫各函式幾次：\u003c/p>\u003cpre>ch14 read-cold: filemap_read=257 page_cache_sync_ra=1 ext4_read_folio=0 ext4_readahead=4 submit_bio=46 blk_mq_submit_bio=46 virtio_queue_rq=6\nch14 read-warm: filemap_read=257 page_cache_sync_ra=0 ext4_read_folio=0 ext4_readahead=0 submit_bio=0 blk_mq_submit_bio=0 virtio_queue_rq=0\u003c/pre>\u003cp>對照目標：暖讀只做複製。冷讀由 1 次同步預讀起頭，後面 3 次由 \u003ccode>PG_readahead\u003c/code> 觸發。46 個 \u003ccode>bio\u003c/code> 裡只有 4 個是檔案資料，其他是檔案系統讀自己的 metadata。\u003c/p>","verifyFig":null,"sections":[{"title":"讓開檔失敗時不留下半成品","goal":"別的 thread 能用這個 fd 的那一刻，背後的 \u003ccode>struct file\u003c/code> 已經完整可用。","problem":"開檔有很多失敗點：路徑不存在、沒權限、driver 的 \u003ccode>open\u003c/code> 回錯。如果太早把 \u003ccode>file\u003c/code> 放進 fd table，別的 thread 會看到開到一半的物件。","lead":null,"blocks":[{"type":"p","html":"順序是三步：先保留一個 fd 編號，再開檔，最後才把 \u003ccode>file\u003c/code> 放進 fd table。系統呼叫的尾端把三步包成一行："},{"type":"code","file":"fs/open.c","abs":"/Volumes/LinuxSrc/linux/fs/open.c","title":"static int do_sys_openat2(int dfd, const char __user *filename, …)","start":1440,"end":1450,"lines":[{"n":1440,"t":"static int do_sys_openat2(int dfd, const char __user *filename,","off":false},{"n":1441,"t":"              struct open_how *how)","off":false},{"n":1442,"t":"{","off":false},{"n":1443,"t":"    struct open_flags op;","off":false},{"n":1444,"t":"    int err = build_open_flags(how, &op);","off":false,"k":"b","refs":[],"state":null},{"n":1445,"t":"    if (unlikely(err))","off":false},{"n":1446,"t":"        return err;","off":false},{"n":1447,"t":"","off":false},{"n":1448,"t":"    CLASS(filename_flags, name)(filename, op.lookup_flags);","off":false},{"n":1449,"t":"    return FD_ADD(how->flags, do_file_open(dfd, name, &op));","off":false,"k":"fd","refs":[],"state":null},{"n":1450,"t":"}","off":false}],"focus":{"b":1444,"fd":1449},"note":null},{"type":"p","html":"\u003ccode>FD_ADD()\u003c/code> 是巨集。第二個參數 \u003ccode>do_file_open()\u003c/code> 只在拿到 fd 編號後才執行："},{"type":"code","file":"include/linux/file.h","abs":"/Volumes/LinuxSrc/linux/include/linux/file.h","title":"__FD_PREPARE()（節錄）","start":195,"end":200,"lines":[{"n":195,"t":"#define __FD_PREPARE(_guard, _fdf, _fd_flags, _file_owned)        \\","off":false},{"n":196,"t":"    struct fd_prepare _guard __cleanup(__fd_prepare_cleanup) = ({    \\","off":false},{"n":197,"t":"        int __fd = get_unused_fd_flags(_fd_flags);        \\","off":false,"k":"fd","refs":[],"state":null},{"n":198,"t":"        __fd_prepare(__fd, __fd \u003c 0 ? NULL : (_file_owned));    \\","off":false,"k":"op","refs":[],"state":null},{"n":199,"t":"    });                                \\","off":false},{"n":200,"t":"    const struct fd_prepare *const _fdf = &_guard","off":false}],"focus":{"fd":197,"op":198},"note":null},{"type":"p","html":"\u003ccode>get_unused_fd_flags()\u003c/code> 只佔住編號，這時用這個編號查不到任何 \u003ccode>file\u003c/code>。開檔成功後 \u003ccode>fd_publish()\u003c/code> 呼叫 \u003ccode>fd_install()\u003c/code>，別人才看得到。開檔失敗時 \u003ccode>put_unused_fd()\u003c/code> 把編號還回去。編號用完時回傳錯誤，根本不會開檔。"},{"type":"p","html":"\u003ccode>path_openat()\u003c/code> 在走路徑之前先配好空的 \u003ccode>struct file\u003c/code>，走完才呼叫 \u003ccode>do_open()\u003c/code>。失敗時用 \u003ccode>fput_close()\u003c/code> 丟掉："},{"type":"code","file":"fs/namei.c","abs":"/Volumes/LinuxSrc/linux/fs/namei.c","title":"path_openat()（節錄：主要路徑）","start":5007,"end":5044,"lines":[{"n":5013,"t":"    file = alloc_empty_file(op->open_flag, current_cred());","off":false,"k":"a","refs":[],"state":null},{"n":5014,"t":"    if (IS_ERR(file))","off":false},{"n":5015,"t":"        return file;","off":false},{"n":5016,"t":"","off":false},{"n":5017,"t":"    if (unlikely(file->f_flags & __O_TMPFILE)) {","off":false},{"n":5018,"t":"        error = do_tmpfile(nd, flags, op, file);","off":false},{"n":5019,"t":"    } else if (unlikely(file->f_flags & O_PATH)) {","off":false},{"n":5020,"t":"        error = do_o_path(nd, flags, file);","off":false},{"n":5021,"t":"    } else {","off":false},{"n":5022,"t":"        const char *s = path_init(nd, flags);","off":false},{"n":5023,"t":"        while (!(error = link_path_walk(s, nd)) &&","off":false,"k":"w","refs":[],"state":null},{"n":5024,"t":"               (s = open_last_lookups(nd, file, op)) != NULL)","off":false},{"n":5025,"t":"            ;","off":false},{"n":5026,"t":"        if (!error)","off":false},{"n":5027,"t":"            error = do_open(nd, file, op);","off":false,"k":"o","refs":[],"state":null},{"n":5028,"t":"        terminate_walk(nd);","off":false}],"focus":{"a":5013,"w":5023,"o":5027},"note":null},{"type":"p","html":"\u003ccode>while\u003c/code> 迴圈是 symlink：\u003ccode>open_last_lookups()\u003c/code> 遇到 symlink 回傳新字串，再走一次。"},{"type":"fig","fig":{"type":"chain","id":"oc","items":[{"id":"a","fn":"openat()","depth":0},{"id":"n","fn":"get_unused_fd_flags()","depth":1,"note":"只保留編號"},{"id":"b","fn":"do_file_open()","depth":1,"note":"RCU → ref → REVAL"},{"id":"c","fn":"path_openat()","depth":2},{"id":"d","fn":"link_path_walk()","depth":3},{"id":"e","fn":"do_open() → vfs_open() → do_dentry_open()","depth":3,"cls":"hot"},{"id":"f","fn":"fd_install()","depth":1,"note":"最後才讓 fd 可見"}]}},{"type":"conclude","html":"\u003cb>手法：先把物件組完整，最後一步才讓別人看得到。\u003c/b>","proof":"\u003ccode>FD_ADD()\u003c/code> 的展開順序是 \u003ccode>get_unused_fd_flags()\u003c/code>、\u003ccode>do_file_open()\u003c/code>、\u003ccode>fd_install()\u003c/code>；開不存在的檔回 \u003ccode>ENOENT\u003c/code>（實驗裡 \u003ccode>nothing\u003c/code> 兩次都是）。","cite":[{"file":"fs/namei.c","abs":"/Volumes/LinuxSrc/linux/fs/namei.c","has":"fput_close(file);","line":5036,"approx":null}]}]},{"title":"讓已經讀過的資料只做複製","goal":"第二次讀同一段，不發任何 I/O。","problem":"磁碟比記憶體慢很多個量級。課本的做法是「buffer cache」。需要決定快取的鍵是什麼、誰負責填。","lead":null,"blocks":[{"type":"p","html":"Linux 的 page cache 以（inode 的 \u003ccode>address_space\u003c/code>, 頁索引）為鍵，裡面存 \u003cb>folio\u003c/b>（一個或多個連續 page）。\u003ccode>filemap_read()\u003c/code> 是一個迴圈：拿到一批 folio、複製到使用者空間、更新位置："},{"type":"code","file":"mm/filemap.c","abs":"/Volumes/LinuxSrc/linux/mm/filemap.c","title":"filemap_read()（節錄：迴圈前半）","start":2816,"end":2928,"lines":[{"n":2853,"t":"        error = filemap_get_pages(iocb, iter->count, &fbatch, false);","off":false,"k":"g","refs":[],"state":null},{"n":2854,"t":"        if (error \u003c 0)","off":false},{"n":2855,"t":"            break;","off":false},{"n":2856,"t":"","off":false},{"n":2857,"t":"        /*","off":false},{"n":2858,"t":"         * i_size must be checked after we know the pages are Uptodate.","off":false},{"n":2859,"t":"         *","off":false},{"n":2860,"t":"         * Checking i_size after the check allows us to calculate","off":false},{"n":2861,"t":"         * the correct value for \"nr\", which means the zero-filled","off":false},{"n":2862,"t":"         * part of the page is not copied back to userspace (unless","off":false},{"n":2863,"t":"         * another truncate extends the file - this is desired though).","off":false},{"n":2864,"t":"         */","off":false},{"n":2865,"t":"        isize = i_size_read(inode);","off":false,"k":"size","refs":[],"state":null},{"gap":17},{"n":2883,"t":"","off":false},{"n":2884,"t":"        for (i = 0; i \u003c folio_batch_count(&fbatch); i++) {","off":false},{"n":2885,"t":"            struct folio *folio = fbatch.folios[i];","off":false},{"n":2886,"t":"            size_t fsize = folio_size(folio);","off":false},{"n":2887,"t":"            size_t offset = iocb->ki_pos & (fsize - 1);","off":false},{"n":2888,"t":"            size_t bytes = min_t(loff_t, end_offset - iocb->ki_pos,","off":false},{"n":2889,"t":"                         fsize - offset);","off":false},{"n":2890,"t":"            size_t copied;","off":false},{"n":2891,"t":"","off":false},{"gap":11},{"n":2903,"t":"","off":false},{"n":2904,"t":"            copied = copy_folio_to_iter(folio, offset, bytes, iter);","off":false,"k":"c","refs":[],"state":null}],"focus":{"g":2853,"size":2865,"c":2904},"note":null},{"type":"p","html":"\u003ccode>i_size\u003c/code> 的檢查放在\u003cb>拿到 uptodate 的頁之後\u003c/b>。原始碼註解解釋：這樣算出的長度才不會把超過檔尾、只是補零的部分複製出去。"},{"type":"p","html":"找頁的部分在 \u003ccode>filemap_get_pages()\u003c/code>："},{"type":"code","file":"mm/filemap.c","abs":"/Volumes/LinuxSrc/linux/mm/filemap.c","title":"filemap_get_pages()（節錄：查找段）","start":2715,"end":2782,"lines":[{"n":2733,"t":"    filemap_get_read_batch(mapping, index, last_index - 1, fbatch);","off":false,"k":"hit","refs":[],"state":null},{"n":2734,"t":"    if (!folio_batch_count(fbatch)) {","off":false},{"n":2735,"t":"        DEFINE_READAHEAD(ractl, filp, &filp->f_ra, mapping, index);","off":false},{"n":2736,"t":"","off":false},{"n":2737,"t":"        if (iocb->ki_flags & IOCB_NOIO)","off":false},{"n":2738,"t":"            return -EAGAIN;","off":false},{"n":2739,"t":"        if (iocb->ki_flags & IOCB_NOWAIT)","off":false},{"n":2740,"t":"            flags = memalloc_noio_save();","off":false},{"n":2741,"t":"        if (iocb->ki_flags & IOCB_DONTCACHE)","off":false},{"n":2742,"t":"            ractl.dropbehind = 1;","off":false},{"n":2743,"t":"        page_cache_sync_ra(&ractl, last_index - index);","off":false,"k":"miss","refs":[],"state":null},{"n":2744,"t":"        if (iocb->ki_flags & IOCB_NOWAIT)","off":false},{"n":2745,"t":"            memalloc_noio_restore(flags);","off":false},{"n":2746,"t":"        filemap_get_read_batch(mapping, index, last_index - 1, fbatch);","off":false},{"n":2747,"t":"    }","off":false},{"n":2748,"t":"    if (!folio_batch_count(fbatch)) {","off":false},{"n":2749,"t":"        err = filemap_create_folio(iocb, fbatch);","off":false,"k":"alt","refs":[],"state":null}],"focus":{"hit":2733,"miss":2743,"alt":2749},"note":null},{"type":"p","html":"三段式：先查 cache；沒中就發起預讀再查一次；還是沒有（例如記憶體不足）才自己配一頁。"},{"type":"fig","fig":{"type":"flow","id":"pc","title":"命中和沒命中","nodes":[{"id":"r","label":"filemap_get_read_batch","sub":"查 cache","kind":"code","col":1,"row":1},{"id":"h","label":"命中","sub":"複製到 user","kind":"ok","col":2,"row":1},{"id":"m","label":"page_cache_sync_ra","sub":"配頁、發 I/O","kind":"code","col":1,"row":2},{"id":"w","label":"等 uptodate","sub":"folio lock","kind":"note","col":2,"row":2}],"edges":[{"from":"r","to":"h","kind":"pass"},{"from":"r","to":"m","kind":"drop","label":"沒有"},{"from":"m","to":"w","kind":"pass"}]}},{"type":"conclude","html":"緩衝 \u003ccode>read\u003c/code> 的資料一律從 page cache 複製；cache 沒有時才向檔案系統要資料。","proof":"暖讀：\u003ccode>filemap_read=257\u003c/code>，\u003ccode>ext4_readahead=0\u003c/code>，\u003ccode>submit_bio=0\u003c/code>。","cite":[{"file":"mm/filemap.c","abs":"/Volumes/LinuxSrc/linux/mm/filemap.c","has":"filemap_get_read_batch(mapping, index, last_index - 1, fbatch);","line":2733,"approx":2737}]}]},{"title":"把很多小讀取併成幾個大讀取","goal":"用 4 KiB 一段一段讀 1 MiB，資料部分只需要幾次 I/O。","problem":"應用程式常用小緩衝區循序讀。每次缺頁只讀一頁的話，磁碟被問 256 次。kernel 看得出這是循序讀取，可以先讀後面的。","lead":null,"blocks":[{"type":"p","html":"\u003cb>readahead\u003c/b>（預讀）依存取模式決定這次要多讀多少。第一次從檔頭讀，大小由 \u003ccode>get_init_ra_size()\u003c/code> 決定；之後每次視窗加倍（或乘 4），直到上限："},{"type":"code","file":"mm/readahead.c","abs":"/Volumes/LinuxSrc/linux/mm/readahead.c","title":"static unsigned long get_init_ra_size(unsigned long size, unsigned long max)","start":390,"end":402,"lines":[{"n":390,"t":"static unsigned long get_init_ra_size(unsigned long size, unsigned long max)","off":false},{"n":391,"t":"{","off":false},{"n":392,"t":"    unsigned long newsize = roundup_pow_of_two(size);","off":false},{"n":393,"t":"","off":false},{"n":394,"t":"    if (newsize \u003c= max / 32)","off":false},{"n":395,"t":"        newsize = newsize * 4;","off":false},{"n":396,"t":"    else if (newsize \u003c= max / 4)","off":false},{"n":397,"t":"        newsize = newsize * 2;","off":false},{"n":398,"t":"    else","off":false},{"n":399,"t":"        newsize = max;","off":false},{"n":400,"t":"","off":false},{"n":401,"t":"    return newsize;","off":false},{"n":402,"t":"}","off":false}],"focus":{},"note":null},{"type":"code","file":"mm/readahead.c","abs":"/Volumes/LinuxSrc/linux/mm/readahead.c","title":"static unsigned long get_next_ra_size(struct file_ra_state *ra, …)","start":408,"end":418,"lines":[{"n":408,"t":"static unsigned long get_next_ra_size(struct file_ra_state *ra,","off":false},{"n":409,"t":"                      unsigned long max)","off":false},{"n":410,"t":"{","off":false},{"n":411,"t":"    unsigned long cur = ra->size;","off":false},{"n":412,"t":"","off":false},{"n":413,"t":"    if (cur \u003c max / 16)","off":false},{"n":414,"t":"        return 4 * cur;","off":false},{"n":415,"t":"    if (cur \u003c= max / 2)","off":false},{"n":416,"t":"        return 2 * cur;","off":false},{"n":417,"t":"    return max;","off":false},{"n":418,"t":"}","off":false}],"focus":{},"note":null},{"type":"p","html":"預讀進來的某一頁會標上 \u003ccode>PG_readahead\u003c/code>。之後讀到它時，\u003ccode>filemap_get_pages()\u003c/code> 就在還沒缺頁前先發下一輪："},{"type":"code","file":"mm/filemap.c","abs":"/Volumes/LinuxSrc/linux/mm/filemap.c","title":"filemap_get_pages()（節錄：觸發下一輪）","start":2715,"end":2782,"lines":[{"n":2756,"t":"    if (folio_test_readahead(folio)) {","off":false,"k":"t","refs":[],"state":null},{"n":2757,"t":"        err = filemap_readahead(iocb, filp, mapping, folio, last_index);","off":false,"k":"a","refs":[],"state":null},{"n":2758,"t":"        if (err)","off":false},{"n":2759,"t":"            goto err;","off":false}],"focus":{"t":2756,"a":2757},"note":null},{"type":"fig","fig":{"type":"memory","id":"ra","title":"1 MiB 檔案的 4 個資料請求（寬度比例）","regions":[{"id":"w1","label":"16 KiB","w":2,"cls":"hot"},{"id":"w2","label":"64 KiB","w":3,"cls":"data"},{"id":"w3","label":"240 KiB","w":8,"cls":"data"},{"id":"w4","label":"704 KiB","w":14,"cls":"data"}],"caption":"寬度有下限，只表示大小順序。"}},{"type":"p","html":"送出時，\u003ccode>read_pages()\u003c/code> 用 \u003ccode>blk_start_plug()\u003c/code> 把整批請求攢起來，回 4 再看："},{"type":"code","file":"mm/readahead.c","abs":"/Volumes/LinuxSrc/linux/mm/readahead.c","title":"static void read_pages(struct readahead_control *rac)","start":160,"end":193,"lines":[{"n":171,"t":"    blk_start_plug(&plug);","off":false,"k":"p","refs":[],"state":null},{"n":172,"t":"","off":false},{"n":173,"t":"    if (aops->readahead) {","off":false},{"n":174,"t":"        aops->readahead(rac);","off":false,"k":"ra","refs":[],"state":null},{"n":175,"t":"        /* Clean up the remaining folios. */","off":false},{"n":176,"t":"        while ((folio = readahead_folio(rac)) != NULL) {","off":false},{"n":177,"t":"            folio_get(folio);","off":false},{"n":178,"t":"            filemap_remove_folio(folio);","off":false},{"n":179,"t":"            folio_unlock(folio);","off":false},{"n":180,"t":"            folio_put(folio);","off":false},{"n":181,"t":"        }","off":false},{"n":182,"t":"    } else {","off":false},{"n":183,"t":"        while ((folio = readahead_folio(rac)) != NULL)","off":false},{"n":184,"t":"            aops->read_folio(rac->file, folio);","off":false},{"n":185,"t":"    }","off":false},{"n":186,"t":"","off":false},{"n":187,"t":"    blk_finish_plug(&plug);","off":false,"k":"f","refs":[],"state":null}],"focus":{"p":171,"ra":174,"f":187},"note":null},{"type":"conclude","html":"\u003cb>手法：依歷史行為猜下一步，用一個標記頁讓下一輪在用到之前就開始。\u003c/b>","proof":"冷讀 1 MiB：\u003ccode>page_cache_sync_ra=1\u003c/code>、\u003ccode>ext4_readahead=4\u003c/code>，資料 bio 是 32、128、480、1408 個 sector（16、64、240、704 KiB）。","cite":[{"file":"mm/readahead.c","abs":"/Volumes/LinuxSrc/linux/mm/readahead.c","has":"void page_cache_sync_ra(struct readahead_control *ractl,","line":577,"approx":null}]}]},{"title":"讓檔案系統把檔案位移換成磁碟位置","goal":"每個 folio 都知道要從裝置的哪個 sector 讀。","problem":"page cache 只認識檔案內的索引。磁碟只認識 sector。中間的對應是檔案系統的知識，而且檔案在磁碟上可能不連續。","lead":null,"blocks":[{"type":"p","html":"這次量到的 inode 走 \u003ccode>ext4_readahead()\u003c/code>，它呼叫 \u003ccode>ext4_mpage_readpages()\u003c/code>（走 iomap 的 inode 用另一條路）。它用 \u003ccode>ext4_map_blocks()\u003c/code> 把邏輯區塊換成實體區塊，能接在上一個 \u003ccode>bio\u003c/code> 後面就接，不能就送出舊的、開新的："},{"type":"code","file":"fs/ext4/readpage.c","abs":"/Volumes/LinuxSrc/linux/fs/ext4/readpage.c","title":"ext4_mpage_readpages()（節錄：組 bio）","start":137,"end":319,"lines":[{"n":271,"t":"        if (bio && (last_block_in_bio != first_block - 1 ||","off":false,"k":"c","refs":[],"state":null},{"n":272,"t":"                !fscrypt_mergeable_bio(bio, inode, pos))) {","off":false},{"n":273,"t":"        submit_and_realloc:","off":false},{"n":274,"t":"            blk_crypto_submit_bio(bio);","off":false},{"n":275,"t":"            bio = NULL;","off":false},{"n":276,"t":"        }","off":false},{"n":277,"t":"        if (bio == NULL) {","off":false},{"n":278,"t":"            /*","off":false},{"n":279,"t":"             * bio_alloc will _always_ be able to allocate a bio if","off":false},{"n":280,"t":"             * __GFP_DIRECT_RECLAIM is set, see bio_alloc_bioset().","off":false},{"n":281,"t":"             */","off":false},{"n":282,"t":"            bio = bio_alloc(bdev, bio_max_segs(nr_pages),","off":false,"k":"al","refs":[],"state":null},{"n":283,"t":"                    REQ_OP_READ, GFP_KERNEL);","off":false},{"n":284,"t":"            fscrypt_set_bio_crypt_ctx(bio, inode, pos, GFP_KERNEL);","off":false},{"n":285,"t":"            ext4_set_verity_work(bio, vi);","off":false},{"n":286,"t":"            bio->bi_iter.bi_sector = first_block \u003c\u003c (blkbits - 9);","off":false,"k":"sec","refs":[],"state":null},{"n":287,"t":"            bio->bi_end_io = mpage_end_io;","off":false,"k":"end","refs":[],"state":null},{"n":288,"t":"            if (rac)","off":false},{"n":289,"t":"                bio->bi_opf |= REQ_RAHEAD;","off":false,"k":"ra","refs":[],"state":null},{"n":290,"t":"        }","off":false},{"n":291,"t":"","off":false},{"n":292,"t":"        length = first_hole \u003c\u003c blkbits;","off":false},{"n":293,"t":"        if (!bio_add_folio(bio, folio, length, 0))","off":false,"k":"add","refs":[],"state":null},{"n":294,"t":"            goto submit_and_realloc;","off":false}],"focus":{"c":271,"al":282,"sec":286,"end":287,"ra":289,"add":293},"note":null},{"type":"p","html":"四件事寫在 \u003ccode>bio\u003c/code> 裡：裝置、起始 sector、記憶體（folio）、完成後叫誰（\u003ccode>bi_end_io\u003c/code>）。\u003ccode>REQ_RAHEAD\u003c/code> 告訴下層這是預讀，資源不夠時可以放棄。"},{"type":"fig","fig":{"type":"struct","id":"b","name":"這時的一個 bio","fields":[{"id":"x","name":"bi_bdev","val":"vda"},{"id":"y","name":"bi_iter.bi_sector","val":"2050","note":"第一個區塊 \u003c\u003c 1","cls":"hot"},{"id":"z","name":"bi_opf","val":"REQ_OP_READ | REQ_RAHEAD"},{"id":"w","name":"bi_end_io","val":"mpage_end_io","cls":"hot"}]}},{"type":"aside","kind":"deep","html":"\u003cp>ext2/3 格式的檔案不用 extent，用間接區塊。讀資料前要先讀間接區塊，這些小讀取在 trace 裡是 \u003ccode>R 548 + 2\u003c/code> 這種（1 KiB）。所以檔案的資料 bio 會在區塊邊界斷開。\u003c/p>","limit":null,"title":null},{"type":"conclude","html":"檔案系統的主要工作是「位移到 sector 的對應」，其餘交給 page cache 和 block 層。","proof":"trace 第一個資料 bio 是 \u003ccode>RA 2050 + 32\u003c/code>，\u003ccode>RA\u003c/code> 就是讀取加 \u003ccode>REQ_RAHEAD\u003c/code>。"}]},{"title":"讓等資料的人睡著，完成時一次叫醒","goal":"I/O 還在路上時不忙等，完成後所有等同一頁的人都被喚醒。","problem":"頁已經在 cache 裡，但內容還沒到。可能有好幾個 task 同時要它。","lead":null,"blocks":[{"type":"p","html":"預讀配頁時把 folio \u003cb>鎖住\u003c/b>。讀者看到沒 uptodate 的頁，就在鎖上睡覺："},{"type":"code","file":"mm/filemap.c","abs":"/Volumes/LinuxSrc/linux/mm/filemap.c","title":"filemap_update_page()（節錄：等鎖）","start":2592,"end":2646,"lines":[{"n":2605,"t":"    if (!folio_trylock(folio)) {","off":false,"k":"t","refs":[],"state":null},{"n":2606,"t":"        error = -EAGAIN;","off":false},{"n":2607,"t":"        if (iocb->ki_flags & (IOCB_NOWAIT | IOCB_NOIO))","off":false,"k":"nw","refs":[],"state":null},{"n":2608,"t":"            goto unlock_mapping;","off":false},{"n":2609,"t":"        if (!(iocb->ki_flags & IOCB_WAITQ)) {","off":false},{"n":2610,"t":"            filemap_invalidate_unlock_shared(mapping);","off":false},{"n":2611,"t":"            /*","off":false},{"n":2612,"t":"             * This is where we usually end up waiting for a","off":false},{"n":2613,"t":"             * previously submitted readahead to finish.","off":false},{"n":2614,"t":"             */","off":false},{"n":2615,"t":"            folio_put_wait_locked(folio, TASK_KILLABLE);","off":false,"k":"w","refs":[],"state":null},{"n":2616,"t":"            return AOP_TRUNCATED_PAGE;","off":false}],"focus":{"t":2605,"nw":2607,"w":2615},"note":null},{"type":"p","html":"睡之前放掉 reference，醒來後回傳 \u003ccode>AOP_TRUNCATED_PAGE\u003c/code> 讓呼叫端重新查 cache：睡著期間這頁可能已經被移除。"},{"type":"p","html":"I/O 完成時，\u003ccode>bi_end_io\u003c/code> 被呼叫："},{"type":"code","file":"fs/ext4/readpage.c","abs":"/Volumes/LinuxSrc/linux/fs/ext4/readpage.c","title":"static void __read_end_io(struct bio *bio)","start":61,"end":70,"lines":[{"n":61,"t":"static void __read_end_io(struct bio *bio)","off":false},{"n":62,"t":"{","off":false},{"n":63,"t":"    struct folio_iter fi;","off":false},{"n":64,"t":"","off":false},{"n":65,"t":"    bio_for_each_folio_all(fi, bio)","off":false},{"n":66,"t":"        folio_end_read(fi.folio, bio->bi_status == 0);","off":false,"k":"e","refs":[],"state":null},{"n":67,"t":"    if (bio->bi_private)","off":false},{"n":68,"t":"        mempool_free(bio->bi_private, ext4_verity_work_pool);","off":false},{"n":69,"t":"    bio_put(bio);","off":false,"k":"put","refs":[],"state":null},{"n":70,"t":"}","off":false}],"focus":{"e":66,"put":69},"note":null},{"type":"code","file":"mm/filemap.c","abs":"/Volumes/LinuxSrc/linux/mm/filemap.c","title":"void folio_end_read(struct folio *folio, bool success)","start":1545,"end":1558,"lines":[{"n":1545,"t":"void folio_end_read(struct folio *folio, bool success)","off":false},{"n":1546,"t":"{","off":false},{"n":1547,"t":"    unsigned long mask = 1 \u003c\u003c PG_locked;","off":false},{"n":1548,"t":"","off":false},{"n":1549,"t":"    /* Must be in bottom byte for x86 to work */","off":false},{"n":1550,"t":"    BUILD_BUG_ON(PG_uptodate > 7);","off":false},{"n":1551,"t":"    VM_BUG_ON_FOLIO(!folio_test_locked(folio), folio);","off":false},{"n":1552,"t":"    VM_BUG_ON_FOLIO(success && folio_test_uptodate(folio), folio);","off":false},{"n":1553,"t":"","off":false},{"n":1554,"t":"    if (likely(success))","off":false},{"n":1555,"t":"        mask |= 1 \u003c\u003c PG_uptodate;","off":false,"k":"u","refs":[],"state":null},{"n":1556,"t":"    if (folio_xor_flags_has_waiters(folio, mask))","off":false},{"n":1557,"t":"        folio_wake_bit(folio, PG_locked);","off":false,"k":"w","refs":[],"state":null},{"n":1558,"t":"}","off":false}],"focus":{"u":1555,"w":1557},"note":null},{"type":"p","html":"一次原子操作同時設 uptodate、清 locked，再喚醒等待者。出錯時不設 uptodate，讀者看到後回錯誤。"},{"type":"fig","fig":{"type":"flow","id":"done","title":"誰鎖、誰開","nodes":[{"id":"l","label":"預讀配頁","sub":"folio 上鎖","kind":"code","col":1,"row":1},{"id":"s","label":"讀者","sub":"睡在 PG_locked","kind":"note","col":2,"row":1},{"id":"d","label":"裝置完成","sub":"中斷","kind":"hw","col":1,"row":2},{"id":"e","label":"folio_end_read","sub":"uptodate + 解鎖 + 喚醒","kind":"code","col":2,"row":2}],"edges":[{"from":"l","to":"d","kind":"data","label":"bio"},{"from":"d","to":"e","kind":"call"},{"from":"e","to":"s","kind":"pass","label":"喚醒"}]}},{"type":"conclude","html":"\u003cb>手法：用物件自己的一個鎖位元表示「內容還沒到」，完成者解鎖即通知。\u003c/b>","proof":"\u003ccode>filemap_read\u003c/code> 在暖讀和冷讀都呼叫 257 次（256 次資料加 1 次檔尾），差別只在有沒有 \u003ccode>ext4_readahead\u003c/code> 和 \u003ccode>submit_bio\u003c/code>。","cite":[{"file":"mm/filemap.c","abs":"/Volumes/LinuxSrc/linux/mm/filemap.c","has":"folio_put_wait_locked(folio, TASK_KILLABLE);","line":2615,"approx":null}]}]},{"title":"讓讀取在出錯和並發截斷時仍然正確","goal":"讀到一半出錯時，呼叫端拿到已經讀到的部分；檔案同時被截斷時，不把舊內容重新放回 cache。","problem":"課本的 read 只有成功和失敗。實際上，1 MiB 的讀取可能前半成功、後半壞軌。另一個 CPU 也可能正在 \u003ccode>truncate\u003c/code> 或打洞，把你剛要載入的區塊收回。","lead":null,"blocks":[{"type":"p","html":"\u003ccode>filemap_read()\u003c/code> 的回傳值先看有沒有讀到東西："},{"type":"code","file":"mm/filemap.c","abs":"/Volumes/LinuxSrc/linux/mm/filemap.c","title":"filemap_read()（節錄：結尾）","start":2816,"end":2928,"lines":[{"n":2925,"t":"    file_accessed(filp);","off":false},{"n":2926,"t":"    ra->prev_pos = last_pos;","off":false,"k":"ra","refs":[],"state":null},{"n":2927,"t":"    return already_read ? already_read : error;","off":false,"k":"r","refs":[],"state":null}],"focus":{"r":2927,"ra":2926},"note":null},{"type":"p","html":"有讀到任何位元組就回傳長度，錯誤留到下一次 \u003ccode>read\u003c/code> 再出現。所以呼叫端看到比要求短的回傳值，不能當成檔尾。"},{"type":"p","html":"同步讀單一 folio 的錯誤路徑在 \u003ccode>filemap_read_folio()\u003c/code>："},{"type":"code","file":"mm/filemap.c","abs":"/Volumes/LinuxSrc/linux/mm/filemap.c","title":"static int filemap_read_folio(struct file *file, filler_t filler, …)","start":2539,"end":2563,"lines":[{"n":2539,"t":"static int filemap_read_folio(struct file *file, filler_t filler,","off":false},{"n":2540,"t":"        struct folio *folio)","off":false},{"n":2541,"t":"{","off":false},{"n":2542,"t":"    bool workingset = folio_test_workingset(folio);","off":false},{"n":2543,"t":"    unsigned long pflags;","off":false},{"n":2544,"t":"    int error;","off":false},{"n":2545,"t":"","off":false},{"n":2546,"t":"    /* Start the actual read. The read will unlock the page. */","off":false},{"n":2547,"t":"    if (unlikely(workingset))","off":false},{"n":2548,"t":"        psi_memstall_enter(&pflags);","off":false},{"n":2549,"t":"    error = filler(file, folio);","off":false,"k":"f","refs":[],"state":null},{"n":2550,"t":"    if (unlikely(workingset))","off":false},{"n":2551,"t":"        psi_memstall_leave(&pflags);","off":false},{"n":2552,"t":"    if (error)","off":false},{"n":2553,"t":"        return error;","off":false},{"n":2554,"t":"","off":false},{"n":2555,"t":"    error = folio_wait_locked_killable(folio);","off":false,"k":"w","refs":[],"state":null},{"n":2556,"t":"    if (error)","off":false},{"n":2557,"t":"        return error;","off":false},{"n":2558,"t":"    if (folio_test_uptodate(folio))","off":false,"k":"u","refs":[],"state":null},{"n":2559,"t":"        return 0;","off":false},{"n":2560,"t":"    if (file)","off":false},{"n":2561,"t":"        shrink_readahead_size_eio(&file->f_ra);","off":false,"k":"s","refs":[],"state":null},{"n":2562,"t":"    return -EIO;","off":false,"k":"e","refs":[],"state":null},{"n":2563,"t":"}","off":false}],"focus":{"f":2549,"w":2555,"u":2558,"s":2561,"e":2562},"note":null},{"type":"p","html":"沒有 uptodate 就是失敗。順手把預讀視窗縮小：裝置有壞塊時，大視窗會讓一個壞塊拖垮一大段。"},{"type":"p","html":"改檔案系統時要守兩條文件寫明的規則。第一，\u003ccode>->read_folio\u003c/code> 收到的 folio 是鎖住的，不管成功或失敗都要解鎖；漏掉解鎖，讀者會永遠睡著。第二，截斷或打洞之前要\u003cb>獨占\u003c/b>拿 \u003ccode>mapping->invalidate_lock\u003c/code>；從磁碟載入頁的一方拿共享模式。"},{"type":"fig","fig":{"type":"table","id":"lk","title":"誰拿 invalidate_lock","cols":["動作","模式","擋住什麼"],"rows":[{"cells":["read、fault、readahead 載入頁","共享","不讓截斷在載入中途收回區塊"]},{"cells":["truncate、hole punch","獨占","不讓舊的磁碟內容被重新載入"]}]}},{"type":"conclude","html":"\u003cb>手法：部分成功就回報部分成功；「填 cache」和「作廢 cache」用一把讀寫鎖分開。\u003c/b>","proof":"原始碼層面的規則；這個實驗沒有注入 I/O 錯誤。未確認：用 \u003ccode>fail_make_request\u003c/code>（需要 \u003ccode>CONFIG_FAIL_MAKE_REQUEST\u003c/code>）注入後觀察 \u003ccode>read\u003c/code> 的回傳值。","cite":[{"file":"Documentation/filesystems/locking.rst","abs":"/Volumes/LinuxSrc/linux/Documentation/filesystems/locking.rst","has":"invalidate_lock before invalidating page cache in truncate / hole punch","line":326,"approx":null},{"file":"Documentation/filesystems/vfs.rst","abs":"/Volumes/LinuxSrc/linux/Documentation/filesystems/vfs.rst","has":"once the read has completed, whether it was successful or not.","line":793,"approx":null}]}]}],"minutes":13,"prev":{"n":2,"title":"把路徑字串變成 dentry","href":"02-path-walk.html","ready":true},"nextCh":{"n":4,"title":"bio：一段 I/O 的描述","href":"04-bio.html","ready":true},"toc":[{"n":1,"title":"一個 read 接上所有檔案系統","href":"01-four-objects.html"},{"n":2,"title":"把路徑字串變成 dentry","href":"02-path-walk.html"},{"n":3,"title":"從 openat 到 page cache","href":"03-open-read.html"},{"n":4,"title":"bio：一段 I/O 的描述","href":"04-bio.html"},{"n":5,"title":"blk-mq：多佇列的送出與完成","href":"05-blk-mq.html"}],"meta":{"branch":"HEAD","commit":"87b69755cfd3","sha":"87b69755cfd30f028f8f8822a7f1ea88036f7d88","dirty":[],"generated":"2026-12-25 09:48","config":{"path":"/Users/robert/Desktop/linux-tutor/builds/b1/.config","hash":"fb5e04752e0cf64f"},"files":["fs/open.c","include/linux/file.h","fs/namei.c","mm/filemap.c","mm/readahead.c","fs/ext4/readpage.c"],"variant":"Linux 7.4（87b69755cfd3），arm64，build B1","root":"/Volumes/LinuxSrc/linux"}};
+const D = {"v":1,"kind":"chapter","nav":{"prev":{"title":"Ch13 page cache、回收與 OOM","href":"../13-reclaim/index.html"},"next":{"title":"Ch15 device model 與 driver","href":"../15-device-model/index.html"},"viz":[{"title":"VFS 與 block 層：先認識角色","href":"../../codeviz/14-vfs-block/intro.html"},{"title":"一次冷讀：從 open 到磁碟再回來","href":"../../codeviz/14-vfs-block/overview.html"},{"title":"開 /mnt/a/b/c/data：RCU-walk 走到沒快取時換軌","href":"../../codeviz/14-vfs-block/walk.html"}]},"lab":null,"series":{"title":"Ch14 VFS 與 block 層","subtitle":"同一個 read/write 介面怎麼接上各種檔案系統與裝置，又不在多核上塞住","count":5},"n":3,"title":"從 openat 到 page cache","predict":{"q":"用 4 KiB 一次讀完 1 MiB 的檔案，一共 256 次 read。第一次冷讀時，磁碟會收到 256 個 4 KiB 的資料讀取嗎？","a":"不會。預讀一次配好一段 page cache，資料只用 4 個大的 bio 讀進來。其他的小讀取是檔案系統在讀自己的 metadata。"},"goal":"讓一次 read 在資料已經快取時只做複製，沒快取時變成幾個大的讀取請求。","done":"你能說出冷讀 1 MiB 時 page cache、readahead、檔案系統各做了哪一步。","question":null,"recall":"路徑走完得到 dentry，\u003ccode>do_dentry_open()\u003c/code> 抄好函式表。第 1 回看到 ext4 的 \u003ccode>read_iter\u003c/code> 把緩衝讀取交給 \u003ccode>generic_file_read_iter()\u003c/code>。這回看它怎麼拿資料。","next":"\u003ccode>ext4\u003c/code> 送出 46 個 \u003ccode>bio\u003c/code>，裝置收到的請求卻少很多。下回看 block 層怎麼處理 \u003ccode>bio\u003c/code>。","verify":"\u003cp>\u003ccode>apps/ch14-lab\u003c/code> 用 ftrace 數一次 \u003ccode>dd bs=4k\u003c/code>（1 MiB）呼叫各函式幾次：\u003c/p>\u003cpre>ch14 read-cold: filemap_read=257 page_cache_sync_ra=1 ext4_read_folio=0 ext4_readahead=4 submit_bio=46 blk_mq_submit_bio=46 virtio_queue_rq=6\nch14 read-warm: filemap_read=257 page_cache_sync_ra=0 ext4_read_folio=0 ext4_readahead=0 submit_bio=0 blk_mq_submit_bio=0 virtio_queue_rq=0\u003c/pre>\u003cp>對照目標：暖讀只做複製。冷讀由 1 次同步預讀起頭，後面 3 次由 \u003ccode>PG_readahead\u003c/code> 觸發。46 個 \u003ccode>bio\u003c/code> 裡只有 4 個是檔案資料，其他是檔案系統讀自己的 metadata。\u003c/p>","verifyFig":null,"sections":[{"title":"讓開檔失敗時不留下半成品","goal":"別的 thread 能用這個 fd 的那一刻，背後的 \u003ccode>struct file\u003c/code> 已經完整可用。","problem":"開檔有很多失敗點：路徑不存在、沒權限、driver 的 \u003ccode>open\u003c/code> 回錯。如果太早把 \u003ccode>file\u003c/code> 放進 fd table，別的 thread 會看到開到一半的物件。","lead":null,"blocks":[{"type":"p","html":"順序是三步：先保留一個 fd 編號，再開檔，最後才把 \u003ccode>file\u003c/code> 放進 fd table。系統呼叫的尾端把三步包成一行："},{"type":"code","file":"fs/open.c","abs":"/Volumes/LinuxSrc/linux/fs/open.c","title":"static int do_sys_openat2(int dfd, const char __user *filename, …)","start":1440,"end":1450,"lines":[{"n":1440,"t":"static int do_sys_openat2(int dfd, const char __user *filename,","off":false},{"n":1441,"t":"              struct open_how *how)","off":false},{"n":1442,"t":"{","off":false},{"n":1443,"t":"    struct open_flags op;","off":false},{"n":1444,"t":"    int err = build_open_flags(how, &op);","off":false,"k":"b","refs":[],"state":null},{"n":1445,"t":"    if (unlikely(err))","off":false},{"n":1446,"t":"        return err;","off":false},{"n":1447,"t":"","off":false},{"n":1448,"t":"    CLASS(filename_flags, name)(filename, op.lookup_flags);","off":false},{"n":1449,"t":"    return FD_ADD(how->flags, do_file_open(dfd, name, &op));","off":false,"k":"fd","refs":[],"state":null},{"n":1450,"t":"}","off":false}],"focus":{"b":1444,"fd":1449},"note":null},{"type":"p","html":"\u003ccode>FD_ADD()\u003c/code> 是巨集。第二個參數 \u003ccode>do_file_open()\u003c/code> 只在拿到 fd 編號後才執行："},{"type":"code","file":"include/linux/file.h","abs":"/Volumes/LinuxSrc/linux/include/linux/file.h","title":"__FD_PREPARE()（節錄）","start":195,"end":200,"lines":[{"n":195,"t":"#define __FD_PREPARE(_guard, _fdf, _fd_flags, _file_owned)        \\","off":false},{"n":196,"t":"    struct fd_prepare _guard __cleanup(__fd_prepare_cleanup) = ({    \\","off":false},{"n":197,"t":"        int __fd = get_unused_fd_flags(_fd_flags);        \\","off":false,"k":"fd","refs":[],"state":null},{"n":198,"t":"        __fd_prepare(__fd, __fd \u003c 0 ? NULL : (_file_owned));    \\","off":false,"k":"op","refs":[],"state":null},{"n":199,"t":"    });                                \\","off":false},{"n":200,"t":"    const struct fd_prepare *const _fdf = &_guard","off":false}],"focus":{"fd":197,"op":198},"note":null},{"type":"p","html":"\u003ccode>get_unused_fd_flags()\u003c/code> 只佔住編號，這時用這個編號查不到任何 \u003ccode>file\u003c/code>。開檔成功後 \u003ccode>fd_publish()\u003c/code> 呼叫 \u003ccode>fd_install()\u003c/code>，別人才看得到。開檔失敗時 \u003ccode>put_unused_fd()\u003c/code> 把編號還回去。編號用完時回傳錯誤，根本不會開檔。"},{"type":"p","html":"\u003ccode>path_openat()\u003c/code> 在走路徑之前先配好空的 \u003ccode>struct file\u003c/code>，走完才呼叫 \u003ccode>do_open()\u003c/code>。失敗時用 \u003ccode>fput_close()\u003c/code> 丟掉："},{"type":"code","file":"fs/namei.c","abs":"/Volumes/LinuxSrc/linux/fs/namei.c","title":"path_openat()（節錄：主要路徑）","start":5007,"end":5044,"lines":[{"n":5013,"t":"    file = alloc_empty_file(op->open_flag, current_cred());","off":false,"k":"a","refs":[],"state":null},{"n":5014,"t":"    if (IS_ERR(file))","off":false},{"n":5015,"t":"        return file;","off":false},{"n":5016,"t":"","off":false},{"n":5017,"t":"    if (unlikely(file->f_flags & __O_TMPFILE)) {","off":false},{"n":5018,"t":"        error = do_tmpfile(nd, flags, op, file);","off":false},{"n":5019,"t":"    } else if (unlikely(file->f_flags & O_PATH)) {","off":false},{"n":5020,"t":"        error = do_o_path(nd, flags, file);","off":false},{"n":5021,"t":"    } else {","off":false},{"n":5022,"t":"        const char *s = path_init(nd, flags);","off":false},{"n":5023,"t":"        while (!(error = link_path_walk(s, nd)) &&","off":false,"k":"w","refs":[],"state":null},{"n":5024,"t":"               (s = open_last_lookups(nd, file, op)) != NULL)","off":false},{"n":5025,"t":"            ;","off":false},{"n":5026,"t":"        if (!error)","off":false},{"n":5027,"t":"            error = do_open(nd, file, op);","off":false,"k":"o","refs":[],"state":null},{"n":5028,"t":"        terminate_walk(nd);","off":false}],"focus":{"a":5013,"w":5023,"o":5027},"note":null},{"type":"p","html":"\u003ccode>while\u003c/code> 迴圈是 symlink：\u003ccode>open_last_lookups()\u003c/code> 遇到 symlink 回傳新字串，再走一次。"},{"type":"fig","fig":{"type":"chain","id":"oc","items":[{"id":"a","fn":"openat()","depth":0},{"id":"n","fn":"get_unused_fd_flags()","depth":1,"note":"只保留編號"},{"id":"b","fn":"do_file_open()","depth":1,"note":"RCU → ref → REVAL"},{"id":"c","fn":"path_openat()","depth":2},{"id":"d","fn":"link_path_walk()","depth":3},{"id":"e","fn":"do_open() → vfs_open() → do_dentry_open()","depth":3,"cls":"hot"},{"id":"f","fn":"fd_install()","depth":1,"note":"最後才讓 fd 可見"}]}},{"type":"conclude","html":"\u003cb>手法：先把物件組完整，最後一步才讓別人看得到。\u003c/b>","proof":"\u003ccode>FD_ADD()\u003c/code> 的展開順序是 \u003ccode>get_unused_fd_flags()\u003c/code>、\u003ccode>do_file_open()\u003c/code>、\u003ccode>fd_install()\u003c/code>；開不存在的檔回 \u003ccode>ENOENT\u003c/code>（實驗裡 \u003ccode>nothing\u003c/code> 兩次都是）。","cite":[{"file":"fs/namei.c","abs":"/Volumes/LinuxSrc/linux/fs/namei.c","has":"fput_close(file);","line":5036,"approx":null}]}]},{"title":"讓已經讀過的資料只做複製","goal":"第二次讀同一段，不發任何 I/O。","problem":"磁碟比記憶體慢很多個量級。課本的做法是「buffer cache」。需要決定快取的鍵是什麼、誰負責填。","lead":null,"blocks":[{"type":"p","html":"Linux 的 page cache 以（inode 的 \u003ccode>address_space\u003c/code>, 頁索引）為鍵，裡面存 \u003cb>folio\u003c/b>（一個或多個連續 page）。page cache 怎麼找頁、怎麼預讀，\u003ca href=\"../13-reclaim/01-page-cache.html\">Ch13 第 1 回\u003c/a>講過。\u003ccode>filemap_read()\u003c/code> 是一個迴圈：拿到一批 folio、複製到使用者空間、更新位置："},{"type":"code","file":"mm/filemap.c","abs":"/Volumes/LinuxSrc/linux/mm/filemap.c","title":"filemap_read()（節錄：迴圈前半）","start":2816,"end":2928,"lines":[{"n":2853,"t":"        error = filemap_get_pages(iocb, iter->count, &fbatch, false);","off":false,"k":"g","refs":[],"state":null},{"n":2854,"t":"        if (error \u003c 0)","off":false},{"n":2855,"t":"            break;","off":false},{"n":2856,"t":"","off":false},{"n":2857,"t":"        /*","off":false},{"n":2858,"t":"         * i_size must be checked after we know the pages are Uptodate.","off":false},{"n":2859,"t":"         *","off":false},{"n":2860,"t":"         * Checking i_size after the check allows us to calculate","off":false},{"n":2861,"t":"         * the correct value for \"nr\", which means the zero-filled","off":false},{"n":2862,"t":"         * part of the page is not copied back to userspace (unless","off":false},{"n":2863,"t":"         * another truncate extends the file - this is desired though).","off":false},{"n":2864,"t":"         */","off":false},{"n":2865,"t":"        isize = i_size_read(inode);","off":false,"k":"size","refs":[],"state":null},{"gap":17},{"n":2883,"t":"","off":false},{"n":2884,"t":"        for (i = 0; i \u003c folio_batch_count(&fbatch); i++) {","off":false},{"n":2885,"t":"            struct folio *folio = fbatch.folios[i];","off":false},{"n":2886,"t":"            size_t fsize = folio_size(folio);","off":false},{"n":2887,"t":"            size_t offset = iocb->ki_pos & (fsize - 1);","off":false},{"n":2888,"t":"            size_t bytes = min_t(loff_t, end_offset - iocb->ki_pos,","off":false},{"n":2889,"t":"                         fsize - offset);","off":false},{"n":2890,"t":"            size_t copied;","off":false},{"n":2891,"t":"","off":false},{"gap":11},{"n":2903,"t":"","off":false},{"n":2904,"t":"            copied = copy_folio_to_iter(folio, offset, bytes, iter);","off":false,"k":"c","refs":[],"state":null}],"focus":{"g":2853,"size":2865,"c":2904},"note":null},{"type":"p","html":"\u003ccode>i_size\u003c/code> 的檢查放在\u003cb>拿到 uptodate 的頁之後\u003c/b>。原始碼註解解釋：這樣算出的長度才不會把超過檔尾、只是補零的部分複製出去。"},{"type":"p","html":"找頁的部分在 \u003ccode>filemap_get_pages()\u003c/code>："},{"type":"code","file":"mm/filemap.c","abs":"/Volumes/LinuxSrc/linux/mm/filemap.c","title":"filemap_get_pages()（節錄：查找段）","start":2715,"end":2782,"lines":[{"n":2733,"t":"    filemap_get_read_batch(mapping, index, last_index - 1, fbatch);","off":false,"k":"hit","refs":[],"state":null},{"n":2734,"t":"    if (!folio_batch_count(fbatch)) {","off":false},{"n":2735,"t":"        DEFINE_READAHEAD(ractl, filp, &filp->f_ra, mapping, index);","off":false},{"n":2736,"t":"","off":false},{"n":2737,"t":"        if (iocb->ki_flags & IOCB_NOIO)","off":false},{"n":2738,"t":"            return -EAGAIN;","off":false},{"n":2739,"t":"        if (iocb->ki_flags & IOCB_NOWAIT)","off":false},{"n":2740,"t":"            flags = memalloc_noio_save();","off":false},{"n":2741,"t":"        if (iocb->ki_flags & IOCB_DONTCACHE)","off":false},{"n":2742,"t":"            ractl.dropbehind = 1;","off":false},{"n":2743,"t":"        page_cache_sync_ra(&ractl, last_index - index);","off":false,"k":"miss","refs":[],"state":null},{"n":2744,"t":"        if (iocb->ki_flags & IOCB_NOWAIT)","off":false},{"n":2745,"t":"            memalloc_noio_restore(flags);","off":false},{"n":2746,"t":"        filemap_get_read_batch(mapping, index, last_index - 1, fbatch);","off":false},{"n":2747,"t":"    }","off":false},{"n":2748,"t":"    if (!folio_batch_count(fbatch)) {","off":false},{"n":2749,"t":"        err = filemap_create_folio(iocb, fbatch);","off":false,"k":"alt","refs":[],"state":null}],"focus":{"hit":2733,"miss":2743,"alt":2749},"note":null},{"type":"p","html":"三段式：先查 cache；沒中就發起預讀再查一次；還是沒有（例如記憶體不足）才自己配一頁。"},{"type":"fig","fig":{"type":"flow","id":"pc","title":"命中和沒命中","nodes":[{"id":"r","label":"filemap_get_read_batch","sub":"查 cache","kind":"code","col":1,"row":1},{"id":"h","label":"命中","sub":"複製到 user","kind":"ok","col":2,"row":1},{"id":"m","label":"page_cache_sync_ra","sub":"配頁、發 I/O","kind":"code","col":1,"row":2},{"id":"w","label":"等 uptodate","sub":"folio lock","kind":"note","col":2,"row":2}],"edges":[{"from":"r","to":"h","kind":"pass"},{"from":"r","to":"m","kind":"drop","label":"沒有"},{"from":"m","to":"w","kind":"pass"}]}},{"type":"conclude","html":"緩衝 \u003ccode>read\u003c/code> 的資料一律從 page cache 複製；cache 沒有時才向檔案系統要資料。","proof":"暖讀：\u003ccode>filemap_read=257\u003c/code>，\u003ccode>ext4_readahead=0\u003c/code>，\u003ccode>submit_bio=0\u003c/code>。","cite":[{"file":"mm/filemap.c","abs":"/Volumes/LinuxSrc/linux/mm/filemap.c","has":"filemap_get_read_batch(mapping, index, last_index - 1, fbatch);","line":2733,"approx":2737}]}]},{"title":"把很多小讀取併成幾個大讀取","goal":"用 4 KiB 一段一段讀 1 MiB，資料部分只需要幾次 I/O。","problem":"應用程式常用小緩衝區循序讀。每次缺頁只讀一頁的話，磁碟被問 256 次。kernel 看得出這是循序讀取，可以先讀後面的。","lead":null,"blocks":[{"type":"p","html":"\u003cb>readahead\u003c/b>（預讀）依存取模式決定這次要多讀多少。第一次從檔頭讀，大小由 \u003ccode>get_init_ra_size()\u003c/code> 決定；之後每次大約乘 4 或加倍，結尾會往下對齊，上限通常是 \u003ccode>ra_pages\u003c/code>："},{"type":"code","file":"mm/readahead.c","abs":"/Volumes/LinuxSrc/linux/mm/readahead.c","title":"static unsigned long get_init_ra_size(unsigned long size, unsigned long max)","start":390,"end":402,"lines":[{"n":390,"t":"static unsigned long get_init_ra_size(unsigned long size, unsigned long max)","off":false},{"n":391,"t":"{","off":false},{"n":392,"t":"    unsigned long newsize = roundup_pow_of_two(size);","off":false},{"n":393,"t":"","off":false},{"n":394,"t":"    if (newsize \u003c= max / 32)","off":false},{"n":395,"t":"        newsize = newsize * 4;","off":false},{"n":396,"t":"    else if (newsize \u003c= max / 4)","off":false},{"n":397,"t":"        newsize = newsize * 2;","off":false},{"n":398,"t":"    else","off":false},{"n":399,"t":"        newsize = max;","off":false},{"n":400,"t":"","off":false},{"n":401,"t":"    return newsize;","off":false},{"n":402,"t":"}","off":false}],"focus":{},"note":null},{"type":"code","file":"mm/readahead.c","abs":"/Volumes/LinuxSrc/linux/mm/readahead.c","title":"static unsigned long get_next_ra_size(struct file_ra_state *ra, …)","start":408,"end":418,"lines":[{"n":408,"t":"static unsigned long get_next_ra_size(struct file_ra_state *ra,","off":false},{"n":409,"t":"                      unsigned long max)","off":false},{"n":410,"t":"{","off":false},{"n":411,"t":"    unsigned long cur = ra->size;","off":false},{"n":412,"t":"","off":false},{"n":413,"t":"    if (cur \u003c max / 16)","off":false},{"n":414,"t":"        return 4 * cur;","off":false},{"n":415,"t":"    if (cur \u003c= max / 2)","off":false},{"n":416,"t":"        return 2 * cur;","off":false},{"n":417,"t":"    return max;","off":false},{"n":418,"t":"}","off":false}],"focus":{},"note":null},{"type":"p","html":"預讀進來的某一頁會標上 \u003ccode>PG_readahead\u003c/code>。之後讀到它時，\u003ccode>filemap_get_pages()\u003c/code> 就在還沒缺頁前先發下一輪："},{"type":"code","file":"mm/filemap.c","abs":"/Volumes/LinuxSrc/linux/mm/filemap.c","title":"filemap_get_pages()（節錄：觸發下一輪）","start":2715,"end":2782,"lines":[{"n":2756,"t":"    if (folio_test_readahead(folio)) {","off":false,"k":"t","refs":[],"state":null},{"n":2757,"t":"        err = filemap_readahead(iocb, filp, mapping, folio, last_index);","off":false,"k":"a","refs":[],"state":null},{"n":2758,"t":"        if (err)","off":false},{"n":2759,"t":"            goto err;","off":false}],"focus":{"t":2756,"a":2757},"note":null},{"type":"p","html":"循序讀完實驗的 1 MiB 檔案，看磁碟收到的請求怎麼變大："},{"type":"fig","fig":{"type":"tree","id":"ra","title":"256 次小讀取，變成 4 次大讀取","alt":"1 MiB 檔案由 16、64、240、704 KiB 四個請求讀完，每個都接在前一個後面","width":390,"height":232,"legend":"長度按比例，整條是 1 MiB；1 頁是 4 KiB。大小是實測；「讀到第幾頁時送出」由公式推得，沒有實測。","items":{"t0":{"shape":"text","x":6,"y":14,"label":"程式：4 KiB 讀一次，共 256 次","size":14,"anchor":"start"},"all":{"shape":"bar","x":3,"y":42,"w":384,"h":28,"label":"檔案 1 MiB","tone":"plain"},"t1":{"shape":"text","x":6,"y":82,"label":"磁碟收到的檔案資料請求","size":14,"anchor":"start"},"r1":{"shape":"bar","x":3,"y":112,"w":6,"h":28,"tone":"accent"},"n1":{"shape":"text","x":16,"y":112,"label":"16 KiB（讀第 0 頁時）","size":14,"anchor":"start"},"r2":{"shape":"bar","x":9,"y":144,"w":24,"h":28,"tone":"ok"},"n2":{"shape":"text","x":40,"y":144,"label":"64 KiB（讀到第 1 頁時）","size":14,"anchor":"start"},"r3":{"shape":"bar","x":33,"y":176,"w":90,"h":28,"tone":"ok"},"n3":{"shape":"text","x":130,"y":176,"label":"240 KiB（讀到第 4 頁時）","size":14,"anchor":"start"},"r4":{"shape":"bar","x":123,"y":208,"w":264,"h":28,"label":"704 KiB（讀到第 20 頁時）","tone":"ok"}},"edges":{}}},{"type":"p","html":"越往後，一次拿得越多，所以 256 次讀取只需要 4 個資料請求。第一批扣掉正要讀的第 0 頁，所以記號在第 1 頁；之後每一批的記號都在自己的第一頁（第 4、20 頁）。記號怎麼觸發下一批，看 \u003ca href=\"../13-reclaim/01-page-cache.html\">Ch13 第 1 回\u003c/a>。"},{"type":"p","html":"送出時，\u003ccode>read_pages()\u003c/code> 用 \u003ccode>blk_start_plug()\u003c/code> 把整批請求攢起來，第 4 回再看："},{"type":"code","file":"mm/readahead.c","abs":"/Volumes/LinuxSrc/linux/mm/readahead.c","title":"static void read_pages(struct readahead_control *rac)","start":160,"end":193,"lines":[{"n":171,"t":"    blk_start_plug(&plug);","off":false,"k":"p","refs":[],"state":null},{"n":172,"t":"","off":false},{"n":173,"t":"    if (aops->readahead) {","off":false},{"n":174,"t":"        aops->readahead(rac);","off":false,"k":"ra","refs":[],"state":null},{"n":175,"t":"        /* Clean up the remaining folios. */","off":false},{"n":176,"t":"        while ((folio = readahead_folio(rac)) != NULL) {","off":false},{"n":177,"t":"            folio_get(folio);","off":false},{"n":178,"t":"            filemap_remove_folio(folio);","off":false},{"n":179,"t":"            folio_unlock(folio);","off":false},{"n":180,"t":"            folio_put(folio);","off":false},{"n":181,"t":"        }","off":false},{"n":182,"t":"    } else {","off":false},{"n":183,"t":"        while ((folio = readahead_folio(rac)) != NULL)","off":false},{"n":184,"t":"            aops->read_folio(rac->file, folio);","off":false},{"n":185,"t":"    }","off":false},{"n":186,"t":"","off":false},{"n":187,"t":"    blk_finish_plug(&plug);","off":false,"k":"f","refs":[],"state":null}],"focus":{"p":171,"ra":174,"f":187},"note":null},{"type":"conclude","html":"\u003cb>手法：依歷史行為猜下一步，用一個標記頁讓下一輪在用到之前就開始。\u003c/b>","proof":"冷讀 1 MiB：\u003ccode>page_cache_sync_ra=1\u003c/code>、\u003ccode>ext4_readahead=4\u003c/code>，資料 bio 是 32、128、480、1408 個 sector（16、64、240、704 KiB）。","cite":[{"file":"mm/readahead.c","abs":"/Volumes/LinuxSrc/linux/mm/readahead.c","has":"void page_cache_sync_ra(struct readahead_control *ractl,","line":577,"approx":null}]}]},{"title":"讓檔案系統把檔案位移換成磁碟位置","goal":"每個 folio 都知道要從裝置的哪個 sector 讀。","problem":"page cache 只認識檔案內的索引。磁碟只認識 sector。中間的對應是檔案系統的知識，而且檔案在磁碟上可能不連續。","lead":null,"blocks":[{"type":"p","html":"這次量到的 inode 走 \u003ccode>ext4_readahead()\u003c/code>，它呼叫 \u003ccode>ext4_mpage_readpages()\u003c/code>（走 iomap 的 inode 用另一條路）。它用 \u003ccode>ext4_map_blocks()\u003c/code> 把邏輯區塊換成實體區塊，能接在上一個 \u003ccode>bio\u003c/code> 後面就接，不能就送出舊的、開新的："},{"type":"code","file":"fs/ext4/readpage.c","abs":"/Volumes/LinuxSrc/linux/fs/ext4/readpage.c","title":"ext4_mpage_readpages()（節錄：組 bio）","start":137,"end":319,"lines":[{"n":271,"t":"        if (bio && (last_block_in_bio != first_block - 1 ||","off":false,"k":"c","refs":[],"state":null},{"n":272,"t":"                !fscrypt_mergeable_bio(bio, inode, pos))) {","off":false},{"n":273,"t":"        submit_and_realloc:","off":false},{"n":274,"t":"            blk_crypto_submit_bio(bio);","off":false},{"n":275,"t":"            bio = NULL;","off":false},{"n":276,"t":"        }","off":false},{"n":277,"t":"        if (bio == NULL) {","off":false},{"n":278,"t":"            /*","off":false},{"n":279,"t":"             * bio_alloc will _always_ be able to allocate a bio if","off":false},{"n":280,"t":"             * __GFP_DIRECT_RECLAIM is set, see bio_alloc_bioset().","off":false},{"n":281,"t":"             */","off":false},{"n":282,"t":"            bio = bio_alloc(bdev, bio_max_segs(nr_pages),","off":false,"k":"al","refs":[],"state":null},{"n":283,"t":"                    REQ_OP_READ, GFP_KERNEL);","off":false},{"n":284,"t":"            fscrypt_set_bio_crypt_ctx(bio, inode, pos, GFP_KERNEL);","off":false},{"n":285,"t":"            ext4_set_verity_work(bio, vi);","off":false},{"n":286,"t":"            bio->bi_iter.bi_sector = first_block \u003c\u003c (blkbits - 9);","off":false,"k":"sec","refs":[],"state":null},{"n":287,"t":"            bio->bi_end_io = mpage_end_io;","off":false,"k":"end","refs":[],"state":null},{"n":288,"t":"            if (rac)","off":false},{"n":289,"t":"                bio->bi_opf |= REQ_RAHEAD;","off":false,"k":"ra","refs":[],"state":null},{"n":290,"t":"        }","off":false},{"n":291,"t":"","off":false},{"n":292,"t":"        length = first_hole \u003c\u003c blkbits;","off":false},{"n":293,"t":"        if (!bio_add_folio(bio, folio, length, 0))","off":false,"k":"add","refs":[],"state":null},{"n":294,"t":"            goto submit_and_realloc;","off":false}],"focus":{"c":271,"al":282,"sec":286,"end":287,"ra":289,"add":293},"note":null},{"type":"p","html":"四件事寫在 \u003ccode>bio\u003c/code> 裡：裝置、起始 sector、記憶體（folio）、完成後叫誰（\u003ccode>bi_end_io\u003c/code>）。\u003ccode>REQ_RAHEAD\u003c/code> 告訴下層這是預讀，資源不夠時可以放棄。"},{"type":"fig","fig":{"type":"struct","id":"b","name":"這時的一個 bio","fields":[{"id":"x","name":"bi_bdev","val":"vda"},{"id":"y","name":"bi_iter.bi_sector","val":"2050","note":"第一個區塊 \u003c\u003c 1","cls":"hot"},{"id":"z","name":"bi_opf","val":"REQ_OP_READ | REQ_RAHEAD"},{"id":"w","name":"bi_end_io","val":"mpage_end_io","cls":"hot"}]}},{"type":"aside","kind":"deep","html":"\u003cp>ext2/3 格式的檔案不用 extent，用間接區塊。讀資料前要先讀間接區塊，這些小讀取在 trace 裡是 \u003ccode>R 548 + 2\u003c/code> 這種（1 KiB）。direct 讀的 trace 裡，第一個 bio 停在第 12 個區塊結尾（\u003ccode>2050 + 24\u003c/code>）；緩衝讀取沒有在那裡斷開（\u003ccode>2050 + 32\u003c/code>）。\u003c/p>","limit":null,"title":null},{"type":"conclude","html":"檔案系統的主要工作是「位移到 sector 的對應」，其餘交給 page cache 和 block 層。","proof":"trace 第一個資料 bio 是 \u003ccode>RA 2050 + 32\u003c/code>，\u003ccode>RA\u003c/code> 就是讀取加 \u003ccode>REQ_RAHEAD\u003c/code>。"}]},{"title":"讓等資料的人睡著，完成時一次叫醒","goal":"I/O 還在路上時不忙等，完成後所有等同一頁的人都被喚醒。","problem":"頁已經在 cache 裡，但內容還沒到。可能有好幾個 task 同時要它。","lead":null,"blocks":[{"type":"p","html":"預讀配頁時把 folio \u003cb>鎖住\u003c/b>。讀者看到沒 uptodate 的頁，就在鎖上睡覺："},{"type":"code","file":"mm/filemap.c","abs":"/Volumes/LinuxSrc/linux/mm/filemap.c","title":"filemap_update_page()（節錄：等鎖）","start":2592,"end":2646,"lines":[{"n":2605,"t":"    if (!folio_trylock(folio)) {","off":false,"k":"t","refs":[],"state":null},{"n":2606,"t":"        error = -EAGAIN;","off":false},{"n":2607,"t":"        if (iocb->ki_flags & (IOCB_NOWAIT | IOCB_NOIO))","off":false,"k":"nw","refs":[],"state":null},{"n":2608,"t":"            goto unlock_mapping;","off":false},{"n":2609,"t":"        if (!(iocb->ki_flags & IOCB_WAITQ)) {","off":false},{"n":2610,"t":"            filemap_invalidate_unlock_shared(mapping);","off":false},{"n":2611,"t":"            /*","off":false},{"n":2612,"t":"             * This is where we usually end up waiting for a","off":false},{"n":2613,"t":"             * previously submitted readahead to finish.","off":false},{"n":2614,"t":"             */","off":false},{"n":2615,"t":"            folio_put_wait_locked(folio, TASK_KILLABLE);","off":false,"k":"w","refs":[],"state":null},{"n":2616,"t":"            return AOP_TRUNCATED_PAGE;","off":false}],"focus":{"t":2605,"nw":2607,"w":2615},"note":null},{"type":"p","html":"睡之前放掉 reference，醒來後回傳 \u003ccode>AOP_TRUNCATED_PAGE\u003c/code> 讓呼叫端重新查 cache：睡著期間這頁可能已經被移除。"},{"type":"p","html":"I/O 完成時，\u003ccode>bi_end_io\u003c/code> 被呼叫："},{"type":"code","file":"fs/ext4/readpage.c","abs":"/Volumes/LinuxSrc/linux/fs/ext4/readpage.c","title":"static void __read_end_io(struct bio *bio)","start":61,"end":70,"lines":[{"n":61,"t":"static void __read_end_io(struct bio *bio)","off":false},{"n":62,"t":"{","off":false},{"n":63,"t":"    struct folio_iter fi;","off":false},{"n":64,"t":"","off":false},{"n":65,"t":"    bio_for_each_folio_all(fi, bio)","off":false},{"n":66,"t":"        folio_end_read(fi.folio, bio->bi_status == 0);","off":false,"k":"e","refs":[],"state":null},{"n":67,"t":"    if (bio->bi_private)","off":false},{"n":68,"t":"        mempool_free(bio->bi_private, ext4_verity_work_pool);","off":false},{"n":69,"t":"    bio_put(bio);","off":false,"k":"put","refs":[],"state":null},{"n":70,"t":"}","off":false}],"focus":{"e":66,"put":69},"note":null},{"type":"code","file":"mm/filemap.c","abs":"/Volumes/LinuxSrc/linux/mm/filemap.c","title":"void folio_end_read(struct folio *folio, bool success)","start":1545,"end":1558,"lines":[{"n":1545,"t":"void folio_end_read(struct folio *folio, bool success)","off":false},{"n":1546,"t":"{","off":false},{"n":1547,"t":"    unsigned long mask = 1 \u003c\u003c PG_locked;","off":false},{"n":1548,"t":"","off":false},{"n":1549,"t":"    /* Must be in bottom byte for x86 to work */","off":false},{"n":1550,"t":"    BUILD_BUG_ON(PG_uptodate > 7);","off":false},{"n":1551,"t":"    VM_BUG_ON_FOLIO(!folio_test_locked(folio), folio);","off":false},{"n":1552,"t":"    VM_BUG_ON_FOLIO(success && folio_test_uptodate(folio), folio);","off":false},{"n":1553,"t":"","off":false},{"n":1554,"t":"    if (likely(success))","off":false},{"n":1555,"t":"        mask |= 1 \u003c\u003c PG_uptodate;","off":false,"k":"u","refs":[],"state":null},{"n":1556,"t":"    if (folio_xor_flags_has_waiters(folio, mask))","off":false},{"n":1557,"t":"        folio_wake_bit(folio, PG_locked);","off":false,"k":"w","refs":[],"state":null},{"n":1558,"t":"}","off":false}],"focus":{"u":1555,"w":1557},"note":null},{"type":"p","html":"一次原子操作同時設 uptodate、清 locked，再喚醒等待者。出錯時不設 uptodate，讀者醒來會自己再讀一次，還是失敗才回錯誤。"},{"type":"p","html":"兩個讀者要同一頁時，看這一頁的鎖怎麼變、誰在等它："},{"type":"fig","fig":{"type":"anim","id":"wait","title":"鎖著代表還沒到，解鎖就是通知","alt":"讀者 A 把鎖住的頁放進快取並送出讀取，A 和 B 都睡在這個鎖上，磁碟完成後一次標好並解鎖，兩個人醒來重查快取","width":390,"height":262,"legend":"程式碼節錄自 2 個函式。假設讀取成功。省略非阻塞讀取的分支和 invalidate_lock。","code":{"cite":"mm/filemap.c","lines":["/* 等的人 */","if (!folio_trylock(folio)) {","    if (!(iocb->ki_flags & IOCB_WAITQ)) {","        folio_put_wait_locked(folio, …);","        return AOP_TRUNCATED_PAGE; /* 重查 */","/* 完成的人 */","if (likely(success))","    mask |= 1 \u003c\u003c PG_uptodate;","if (folio_xor_flags_has_waiters(folio, mask))","    folio_wake_bit(folio, PG_locked);"],"src":[[],null,null,"folio_put_wait_locked(folio, TASK_KILLABLE);","return AOP_TRUNCATED_PAGE;",[],null,null,null,null],"abs":"/Volumes/LinuxSrc/linux/mm/filemap.c"},"items":{"a":{"shape":"box","x":66,"y":40,"w":112,"h":52,"label":"讀者 A","sub":"要第 0 頁","tone":"accent"},"b":{"shape":"box","x":324,"y":40,"w":112,"h":52,"label":"讀者 B","sub":"還沒來","tone":"mute"},"f":{"shape":"box","x":195,"y":136,"w":200,"h":56,"label":"第 0 頁：還沒有","sub":"不在快取裡","tone":"mute"},"d":{"shape":"box","x":195,"y":228,"w":150,"h":48,"label":"磁碟","sub":"沒事"}},"edges":{"af":{"from":"a","to":"f"},"bf":{"from":"b","to":"f"},"fd":{"from":"f","to":"d"},"df":{"from":"d","to":"f"},"fa":{"from":"f","to":"a"},"fb":{"from":"f","to":"b"}},"hidden":["bf","fd","df","fa","fb"],"steps":[{"say":"A 要讀第 0 頁。快取裡沒有。","hot":["af"]},{"say":"A 配一頁，先鎖住，放進快取，再送出讀取。","set":{"f":{"label":"第 0 頁：鎖著","sub":"內容還沒到","tone":"warn"},"d":{"sub":"讀取中","tone":"accent"}},"show":["fd"],"hot":["f","fd"]},{"say":"A 再查快取，找到了，但內容沒到。鎖要等磁碟讀完，由完成的那一方解開，所以 A 睡在這個鎖上。","line":3,"set":{"a":{"sub":"睡著等","tone":"mute"}},"hot":["af"]},{"say":"B 也要第 0 頁。頁已經在快取裡，所以不會再送一次讀取，跟 A 一起睡。","line":3,"set":{"b":{"sub":"睡著等"}},"show":["bf"],"hot":["bf"]},{"say":"磁碟讀完，發中斷。資料已經在這一頁裡。","set":{"d":{"sub":"讀完了","tone":"ok"}},"hide":["fd"],"show":["df"],"hot":["df"]},{"say":"if 括號裡的呼叫是一次原子操作，同時做兩件事：標成「內容可用」，並且解鎖。","line":8,"set":{"f":{"label":"第 0 頁：沒鎖","sub":"內容可用","tone":"ok"}},"hide":["df"],"hot":["f"]},{"say":"回傳值說有人在等，就把 A 和 B 都叫醒。","line":9,"set":{"a":{"sub":"醒了","tone":"accent"},"b":{"sub":"醒了","tone":"accent"}},"hide":["af","bf"],"show":["fa","fb"],"hot":["fa","fb"]},{"say":"睡前放掉了這一頁的引用，它可能已被移走，所以兩人都重查快取。這次命中，複製資料。","line":4,"set":{"a":{"sub":"重查，命中","tone":"ok"},"b":{"sub":"重查，命中","tone":"ok"}},"hide":["fa","fb"],"show":["af","bf"],"hot":["af","bf"]}]}},{"type":"p","html":"磁碟只讀一次，兩個人都拿到資料。讀取失敗時只解鎖、不標可用；讀者醒來重查，看到內容仍不可用，會自己再讀一次，還是失敗才回錯誤。"},{"type":"conclude","html":"\u003cb>手法：用物件自己的一個鎖位元表示「內容還沒到」，完成者解鎖即通知。\u003c/b>","proof":"\u003ccode>filemap_read\u003c/code> 在暖讀和冷讀都呼叫 257 次（256 次資料加 1 次檔尾），差別只在有沒有 \u003ccode>ext4_readahead\u003c/code> 和 \u003ccode>submit_bio\u003c/code>。","cite":[{"file":"mm/filemap.c","abs":"/Volumes/LinuxSrc/linux/mm/filemap.c","has":"folio_put_wait_locked(folio, TASK_KILLABLE);","line":2615,"approx":null}]}]},{"title":"讓讀取在出錯和並發截斷時仍然正確","goal":"讀到一半出錯時，呼叫端拿到已經讀到的部分；檔案同時被截斷時，不把舊內容重新放回 cache。","problem":"課本的 read 只有成功和失敗。實際上，1 MiB 的讀取可能前半成功、後半壞軌。另一個 CPU 也可能正在 \u003ccode>truncate\u003c/code> 或打洞，把你剛要載入的區塊收回。","lead":null,"blocks":[{"type":"p","html":"\u003ccode>filemap_read()\u003c/code> 的回傳值先看有沒有讀到東西："},{"type":"code","file":"mm/filemap.c","abs":"/Volumes/LinuxSrc/linux/mm/filemap.c","title":"filemap_read()（節錄：結尾）","start":2816,"end":2928,"lines":[{"n":2925,"t":"    file_accessed(filp);","off":false},{"n":2926,"t":"    ra->prev_pos = last_pos;","off":false,"k":"ra","refs":[],"state":null},{"n":2927,"t":"    return already_read ? already_read : error;","off":false,"k":"r","refs":[],"state":null}],"focus":{"r":2927,"ra":2926},"note":null},{"type":"p","html":"有讀到任何位元組就回傳長度，錯誤留到下一次 \u003ccode>read\u003c/code> 再出現。所以呼叫端看到比要求短的回傳值，不能當成檔尾。"},{"type":"p","html":"同步讀單一 folio 的錯誤路徑在 \u003ccode>filemap_read_folio()\u003c/code>："},{"type":"code","file":"mm/filemap.c","abs":"/Volumes/LinuxSrc/linux/mm/filemap.c","title":"static int filemap_read_folio(struct file *file, filler_t filler, …)","start":2539,"end":2563,"lines":[{"n":2539,"t":"static int filemap_read_folio(struct file *file, filler_t filler,","off":false},{"n":2540,"t":"        struct folio *folio)","off":false},{"n":2541,"t":"{","off":false},{"n":2542,"t":"    bool workingset = folio_test_workingset(folio);","off":false},{"n":2543,"t":"    unsigned long pflags;","off":false},{"n":2544,"t":"    int error;","off":false},{"n":2545,"t":"","off":false},{"n":2546,"t":"    /* Start the actual read. The read will unlock the page. */","off":false},{"n":2547,"t":"    if (unlikely(workingset))","off":false},{"n":2548,"t":"        psi_memstall_enter(&pflags);","off":false},{"n":2549,"t":"    error = filler(file, folio);","off":false,"k":"f","refs":[],"state":null},{"n":2550,"t":"    if (unlikely(workingset))","off":false},{"n":2551,"t":"        psi_memstall_leave(&pflags);","off":false},{"n":2552,"t":"    if (error)","off":false},{"n":2553,"t":"        return error;","off":false},{"n":2554,"t":"","off":false},{"n":2555,"t":"    error = folio_wait_locked_killable(folio);","off":false,"k":"w","refs":[],"state":null},{"n":2556,"t":"    if (error)","off":false},{"n":2557,"t":"        return error;","off":false},{"n":2558,"t":"    if (folio_test_uptodate(folio))","off":false,"k":"u","refs":[],"state":null},{"n":2559,"t":"        return 0;","off":false},{"n":2560,"t":"    if (file)","off":false},{"n":2561,"t":"        shrink_readahead_size_eio(&file->f_ra);","off":false,"k":"s","refs":[],"state":null},{"n":2562,"t":"    return -EIO;","off":false,"k":"e","refs":[],"state":null},{"n":2563,"t":"}","off":false}],"focus":{"f":2549,"w":2555,"u":2558,"s":2561,"e":2562},"note":null},{"type":"p","html":"沒有 uptodate 就是失敗。順手把預讀視窗縮小：裝置有壞塊時，大視窗會讓一個壞塊拖垮一大段。"},{"type":"p","html":"改檔案系統時要守兩條文件寫明的規則。第一，\u003ccode>->read_folio\u003c/code> 收到的 folio 是鎖住的，不管成功或失敗都要解鎖；漏掉解鎖，讀者會永遠睡著。第二，截斷或打洞之前要\u003cb>獨占\u003c/b>拿 \u003ccode>mapping->invalidate_lock\u003c/code>；從磁碟載入頁的一方拿共享模式。"},{"type":"p","html":"以打洞為例，看讀者插在兩步中間會怎樣，加了鎖又怎樣："},{"type":"fig","fig":{"type":"timeline","id":"inv","title":"丟快取和釋放區塊之間，不能讓人把舊頁載回來","alt":"沒有鎖時，讀者在丟快取和釋放區塊之間把舊內容載回快取；獨占鎖把兩步包在一起，讀者只能等打洞完成","width":390,"height":372,"legend":"不按比例。打洞：把檔案中間一段的區塊還給檔案系統，之後讀到的應該是 0。包住兩步的灰框：握著獨占鎖的時間。","items":{"t1":{"shape":"text","x":6,"y":14,"label":"假設沒有這把鎖","size":14,"anchor":"start","tone":"red"},"l1":{"shape":"text","x":6,"y":46,"label":"打洞","size":14,"anchor":"start"},"l2":{"shape":"text","x":6,"y":86,"label":"讀者","size":14,"anchor":"start"},"l3":{"shape":"text","x":6,"y":126,"label":"快取","size":14,"anchor":"start"},"a1":{"shape":"bar","x":52,"y":46,"w":86,"h":28,"label":"丟掉快取頁","tone":"warn"},"a2":{"shape":"bar","x":262,"y":46,"w":86,"h":28,"label":"釋放區塊","tone":"warn"},"b1":{"shape":"bar","x":142,"y":86,"w":116,"h":28,"label":"從舊區塊讀進來","tone":"plain"},"c1":{"shape":"bar","x":52,"y":126,"w":42,"h":28,"label":"舊頁","tone":"plain"},"c2":{"shape":"bar","x":98,"y":126,"w":102,"h":28,"label":"沒有","tone":"mute"},"c3":{"shape":"bar","x":204,"y":126,"w":180,"h":28,"label":"舊頁又回來，留著","tone":"red"},"r1":{"shape":"text","x":6,"y":158,"label":"區塊已經不屬於這個檔案，快取卻還有舊內容。","size":14,"anchor":"start","tone":"red"},"t2":{"shape":"text","x":6,"y":204,"label":"用 invalidate_lock：打洞獨占，讀者共享","size":14,"anchor":"start","tone":"ok"},"l4":{"shape":"text","x":6,"y":236,"label":"打洞","size":14,"anchor":"start"},"l5":{"shape":"text","x":6,"y":276,"label":"讀者","size":14,"anchor":"start"},"l6":{"shape":"text","x":6,"y":316,"label":"快取","size":14,"anchor":"start"},"d0":{"shape":"bar","x":48,"y":236,"w":182,"h":36,"tone":"plain"},"d1":{"shape":"bar","x":52,"y":236,"w":86,"h":28,"label":"丟掉快取頁","tone":"warn"},"d2":{"shape":"bar","x":142,"y":236,"w":84,"h":28,"label":"釋放區塊","tone":"warn"},"e1":{"shape":"bar","x":142,"y":276,"w":88,"h":28,"label":"等鎖","tone":"mute"},"e2":{"shape":"bar","x":234,"y":276,"w":150,"h":28,"label":"查到是洞，填 0","tone":"ok"},"f1":{"shape":"bar","x":52,"y":316,"w":42,"h":28,"label":"舊頁","tone":"plain"},"f2":{"shape":"bar","x":98,"y":316,"w":192,"h":28,"label":"沒有","tone":"mute"},"f3":{"shape":"bar","x":294,"y":316,"w":90,"h":28,"label":"全是 0","tone":"ok"},"r2":{"shape":"text","x":6,"y":350,"label":"兩步包在鎖裡，中間插不進來。","size":14,"anchor":"start","tone":"ok"}},"edges":{},"hot":["b1","e1"]}},{"type":"p","html":"拿共享的是 read、缺頁、預讀載入頁的一方；拿獨占的是 truncate 和打洞。"},{"type":"conclude","html":"\u003cb>手法：部分成功就回報部分成功；「填 cache」和「作廢 cache」用一把讀寫鎖分開。\u003c/b>","proof":"原始碼層面的規則；這個實驗沒有注入 I/O 錯誤。未確認：用 \u003ccode>fail_make_request\u003c/code>（需要 \u003ccode>CONFIG_FAIL_MAKE_REQUEST\u003c/code>）注入後觀察 \u003ccode>read\u003c/code> 的回傳值。","cite":[{"file":"Documentation/filesystems/locking.rst","abs":"/Volumes/LinuxSrc/linux/Documentation/filesystems/locking.rst","has":"invalidate_lock before invalidating page cache in truncate / hole punch","line":326,"approx":null},{"file":"Documentation/filesystems/vfs.rst","abs":"/Volumes/LinuxSrc/linux/Documentation/filesystems/vfs.rst","has":"once the read has completed, whether it was successful or not.","line":793,"approx":null}]}]}],"minutes":15,"prev":{"n":2,"title":"把路徑字串變成 dentry","href":"02-path-walk.html","ready":true},"nextCh":{"n":4,"title":"bio：一段 I/O 的描述","href":"04-bio.html","ready":true},"toc":[{"n":1,"title":"一個 read 接上所有檔案系統","href":"01-four-objects.html"},{"n":2,"title":"把路徑字串變成 dentry","href":"02-path-walk.html"},{"n":3,"title":"從 openat 到 page cache","href":"03-open-read.html"},{"n":4,"title":"bio：一段 I/O 的描述","href":"04-bio.html"},{"n":5,"title":"blk-mq：多佇列的送出與完成","href":"05-blk-mq.html"}],"meta":{"branch":"HEAD","commit":"87b69755cfd3","sha":"87b69755cfd30f028f8f8822a7f1ea88036f7d88","dirty":[],"generated":"2026-12-25 14:51","config":{"path":"/Users/robert/Desktop/linux-tutor/builds/b1/.config","hash":"fb5e04752e0cf64f"},"files":["fs/open.c","include/linux/file.h","fs/namei.c","mm/filemap.c","mm/readahead.c","fs/ext4/readpage.c"],"variant":"Linux 7.4（87b69755cfd3），arm64，build B1","root":"/Volumes/LinuxSrc/linux"}};
 /*__END__*/
 (function () {
 'use strict';
@@ -340,7 +1487,10 @@ function drawMemory(f, host, stateName) {
 }
 
 function drawFlow(f, host, ctx) {
-  const nodes = f.nodes, cols = Math.max(...nodes.map(n => n.col)) + 1, rows = Math.max(...nodes.map(n => n.row)) + 1;
+  // 有些圖的 col/row 從 1 開始：減掉最小值，左邊和上面才不會空一格
+  const c0 = Math.min(...f.nodes.map(n => n.col)), r0 = Math.min(...f.nodes.map(n => n.row));
+  const nodes = f.nodes.map(n => ({ ...n, col: n.col - c0, row: n.row - r0 }));
+  const cols = Math.max(...nodes.map(n => n.col + (n.span || 1))), rows = Math.max(...nodes.map(n => n.row)) + 1;
   const W = 820, padX = 12, nw = Math.min(f.nodeW || 168, (W - padX * 2) / cols - 22), nh = f.nodeH || 54, rowH = nh + (f.gapY || 46);
   const colW = (W - padX * 2) / cols, H = rows * rowH - (f.gapY || 46) + 24;
   // a node is as wide as its label needs (up to its column span), centred in its cell
@@ -438,7 +1588,7 @@ const FIGS = {}; // id -> {f, host, sel}
 function figure(f, ctx) {
   const box = document.createElement('figure'); box.className = 'fig'; box.id = 'fig-' + f.id; box.dataset.ref = f.id;
   const states = f.type === 'memory' && f.states && f.states.length > 1 ? f.states : null;
-  box.innerHTML = `<div class="ft">${f.title ? `<span class="t">${esc(f.title)}</span>` : ''}${states ? `<div class="tabs">${states.map((s, i) => `<button type="button" data-st="${esc(s.name)}" class="${i ? '' : 'on'}">${esc(s.name)}</button>`).join('')}</div>` : ''}${f.hint !== false && (states || f.type === 'flow' || f.type === 'memory') ? '<span class="fx-hint">滑過程式碼或虛線字，圖上會亮</span>' : ''}</div><div class="body"></div>${f.type === 'memory' ? '<p class="stnote"></p>' : ''}${f.caption ? `<figcaption>${f.caption}</figcaption>` : ''}`;
+  box.innerHTML = `<div class="ft">${f.title ? `<span class="t">${esc(f.title)}</span>` : ''}${['flow', 'memory', 'queue'].includes(f.type) ? '<span class="fx-swipe">可左右滑動</span>' : ''}${states ? `<div class="tabs">${states.map((s, i) => `<button type="button" data-st="${esc(s.name)}" class="${i ? '' : 'on'}">${esc(s.name)}</button>`).join('')}</div>` : ''}${f.hint !== false && (states || f.type === 'flow' || f.type === 'memory') ? '<span class="fx-hint">滑過程式碼或虛線字，圖上會亮</span>' : ''}</div><div class="body"></div>${f.type === 'memory' ? '<p class="stnote"></p>' : ''}${f.caption ? `<figcaption>${f.caption}</figcaption>` : ''}`;
   const host = $('.body', box);
   const rec = FIGS[f.id] = { f, host, box, sel: states ? states[0].name : null };
   rec.show = name => {
