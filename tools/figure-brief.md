@@ -63,6 +63,7 @@ repo：`/Users/robert/Desktop/linux-tutor`。原始碼：`/Volumes/LinuxSrc/linu
 - cgroup 與 namespace：一個行程多個號碼 Ch23 第 1 回 `pid`；先關入口再清場 Ch23 第 1 回 `zap`；掛載傳播 Ch23 第 2 回 `peer`；自己持有自己所在的容器形成環 Ch23 第 2 回 `loop`；capability 往上找 Ch23 第 3 回 `walk`；共用指標組合 Ch23 第 4 回 `set`；fork 和搬組互斥 Ch23 第 4 回 `fk`；中介指標一次過繼 Ch23 第 4 回 `die`；`cpu.max` 延後節流 Ch23 第 5 回 `th`；OOM 掃描範圍 Ch23 第 5 回 `scope`；疊層查找 Ch23 第 6 回 `ov`；open 時整檔複製 Ch23 第 6 回 `cu`；換根 Ch23 第 6 回 `pr`。
 - KVM 與 virtio：讀一次裝置要兩次 `KVM_RUN` Ch24 第 1 回 `proto`；存 host、載 guest Ch24 第 2 回 `rt`；檢查後才到的要求靠 IPI 拉出 Ch24 第 3 回 `kick`；兩段位址轉換 Ch24 第 4 回 `two`；拿頁不上鎖、寫入前比序號 Ch24 第 4 回 `race`；LR 分批裝填 Ch24 第 5 回 `lr`；vCPU 睡著由 hrtimer 代班 Ch24 第 5 回 `bg`；門檻落在新放的範圍才通知 Ch24 第 6 回 `need`。
 - 開發流程：linux-next 是旁路 Ch25 第 1 回 `next`；修正先進 mainline 再抄回 Ch25 第 1 回 `back`；收件人名單怎麼來 Ch25 第 2 回 `list`；留一格分辨空和滿 Ch25 第 3 回 `ring`；中間的 commit 編不過 Ch25 第 3 回 `mid`；測試 thread 死掉、呼叫端還在 Ch25 第 5 回 `tc`；amend 與 range-diff Ch25 第 6 回 `v2`。
+- 除錯案例：從影子位址倒推到壞的欄位 Ch26 第 1 回 `obj`；併進來的函式不在 trace 上 Ch26 第 1 回 `inl`；持鎖的 task 死掉、鎖還記著它 Ch26 第 1 回 `fallout`；同一塊記憶體換主人（沒開 KASAN）Ch26 第 2 回 `reuse`；從回報那一列算出越界的位元組 Ch26 第 2 回 `row`；指標比物件多活一段 Ch26 第 2 回 `life`；兩個 task 各拿一把鎖互等的時間軸 Ch26 第 3 回 `abba`；splat 文字對到環的哪一段 Ch26 第 3 回 `splat`；拆鎖後兩邊搶同一個指標 Ch26 第 3 回 `race`、`splice`；用 ptr 配對找洩漏 Ch26 第 4 回 `pair`；bisect 判錯一步 Ch26 第 5 回 `hist`；容量不是 2 的次方卻用遮罩 Ch26 第 5 回 `mask`；測試先紅再綠 Ch26 第 6 回 `red`。
 
 ## 規劃者（只讀不改專案檔案）
 1. 讀完整章：`series.json`、每一個 `chNN-*.js`、`progress.md`，並看 `codeviz/<章>/` 有哪些逐步頁（不要做一樣的東西）。
