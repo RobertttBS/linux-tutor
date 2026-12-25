@@ -43,7 +43,7 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
     { id: 'e-ec', name: 'EC', val: '0x25', note: 'DABT (current EL)：kernel 自己的資料存取' },
     { id: 'e-fsc', name: 'FSC', val: '0x06', note: 'level 2 translation fault：PMD 是空的' },
     { id: 'e-wnr', name: 'WnR', val: '0', note: '0 是讀，1 是寫' } ] })
-.conclude('訊息第一行的分類就是第一個線索：<b>位址很小是 NULL 加偏移</b>，權限錯誤是寫到唯讀區，其他是野指標。',
+.conclude('訊息第一行的分類就是第一個線索：<b>位址很小是 NULL 加偏移</b>，權限錯誤再分寫唯讀、執行不可執行、讀不可讀三種，其他是野指標。',
   { proof: '<code>mode=null</code> 印出 <code>NULL pointer dereference at virtual address 0000000000000008</code>、<code>WnR = 0</code>；<code>value</code> 在 <code>struct box</code> 的偏移正是 8。', cite: [FA, 'msg = "NULL pointer dereference";'] })
 
 .section('在印現場之後決定機器能不能繼續', {
@@ -92,7 +92,7 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
     { cells: ['<code>scripts/decode_stacktrace.sh</code>', 'vmlinux、原始碼路徑、模組目錄；log 從 stdin', '整段 log 一次解，也反組譯 <code>Code:</code>'] } ] })
 .p('<code>Code:</code> 行是出錯指令和它前面四條，括號內是 <code>pc</code> 指的那一條：')
 .code({ file: TR, fn: 'void dump_kernel_instr(unsigned long kaddr)', from: 'for (i = -4; i < 1; i++) {', to: 'printk(KERN_EMERG "Code: %s\\n", str);', title: 'dump_kernel_instr()（節錄）', focus: { loop: 'for (i = -4; i < 1; i++) {', paren: 'p += sprintf(p, i == 0 ? "(%08x) " : "%08x ", val);' } })
-.p('這五個字是從記憶體<b>當下</b>讀的。它和磁碟上的 <code>vmlinux</code> 不一定一樣：函式入口可能被 ftrace 改過、分支點可能被 static key 改過（第 3 回）。對不起來時，先想到這件事，再懷疑拿錯檔。')
+.p('這五個字是從記憶體<b>當下</b>讀的。它和磁碟上的 <code>vmlinux</code> 不一定一樣：函式入口可能被 ftrace 改過、分支點可能被 static key 改過（第 3 回）。對不起來時，先想到這件事，再懷疑拿錯檔。另外，出錯指令靠近函式開頭時，前面的字可能不是指令：<code>mode=leaf</code> 印出 <code>814e2528 ffff8000 aa1e03e9 d503201f (f9400400)</code>，前兩個字是函式前面那 8 位元組的 <code>ftrace_ops</code> 指標（第 3 回）。')
 .conclude('回到原始碼需要<b>同一次 build 的除錯資訊</b>。出貨時要把 <code>vmlinux</code> 和 <code>.ko</code> 照版本存起來。',
   { proof: '<code>faddr2line oops.ko box_value+0x8/0x18</code> 回 <code>oops.c:21</code>；<code>decode_stacktrace.sh</code> 把 <code>(f9400400)</code> 解成 <code>ldr x0, [x0, #8]</code>，標為 trapping instruction。', cite: ['scripts/faddr2line', '# Translate stack dump function offsets.'] })
 

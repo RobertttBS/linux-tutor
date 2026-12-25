@@ -84,11 +84,11 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
 .p('<code>gate</code> 由計時器週期性打開（<code>CONFIG_KFENCE_SAMPLE_INTERVAL=100</code> 毫秒），一個週期只放行一次配置。被選中的物件獨佔一頁，兩側各有一個沒有映射的 guard page；<b>隨機靠左或靠右放</b>：')
 .code({ file: KF, fn: 'static void *kfence_guarded_alloc(struct kmem_cache *cache, size_t size, gfp_t gfp,', from: 'if (random_right_allocate) {', to: 'meta->addr = ALIGN_DOWN(meta->addr, cache->align);', title: 'kfence_guarded_alloc()（節錄：擺放位置）', focus: { r: 'meta->addr += PAGE_SIZE - size;', al: 'meta->addr = ALIGN_DOWN(meta->addr, cache->align);' } })
 .fig({ type: 'memory', id: 'kf', title: '寫 p[128]（size = 100）', states: [
-    { name: '靠右放', note: '物件從 3968 起，p+128 是下一頁：guard page，當場 fault。', regions: [
-      { id: 'g1', label: 'guard', w: 3, cls: 'bad' }, { id: 'pad', label: 'canary', w: 5, cls: 'meta' }, { id: 'o', label: '物件 100', sub: 'offset 3968', w: 3, cls: 'data' }, { id: 'g2', label: 'guard', sub: 'p+128', w: 3, cls: 'hot' } ], ptrs: [ { id: 'p', label: 'p', at: 'o' } ] },
+    { name: '靠右放', note: '物件占 3968～4067。p+128 是下一頁的 guard page，當場 fault。但 p[100]～p[127] 落在右側 canary，要到 kfree 才報。', regions: [
+      { id: 'g1', label: 'guard', w: 3, cls: 'bad' }, { id: 'pad', label: 'canary', w: 5, cls: 'meta' }, { id: 'o', label: '物件 100', sub: 'offset 3968', w: 3, cls: 'data' }, { id: 'pad2', label: 'canary', sub: 'p[100]～p[127]', w: 4, cls: 'meta' }, { id: 'g2', label: 'guard', sub: 'p+128', w: 3, cls: 'hot' } ], ptrs: [ { id: 'p', label: 'p', at: 'o' } ] },
     { name: '靠左放', note: 'p+128 還在同一頁，當下沒事。釋放時檢查 canary 才發現被改過。', regions: [
       { id: 'g1', label: 'guard', w: 3, cls: 'bad' }, { id: 'o', label: '物件 100', sub: 'offset 0', w: 3, cls: 'data' }, { id: 'pad', label: 'canary', sub: 'p+128 在這裡', w: 5, cls: 'hot' }, { id: 'g2', label: 'guard', w: 3, cls: 'bad' } ], ptrs: [ { id: 'p', label: 'p', at: 'o' } ] } ] })
-.p('頁中沒被用到的位元組先填上固定的 <b>canary</b> 樣式。所以同一個 bug 有兩種報告：<code>out-of-bounds write</code>（當場）或 <code>memory corruption</code>（<code>kfree</code> 時）。fault 的處理接在第 2 回的 <code>__do_kernel_fault()</code> 裡，報完解除保護、讓程式繼續跑。')
+.p('頁中沒被用到的位元組先填上固定的 <b>canary</b> 樣式。物件兩側都有：靠右放時，右邊仍可能因對齊剩下一段。所以同一類越界有兩種報告：<code>out-of-bounds write</code>（當場）或 <code>memory corruption</code>（<code>kfree</code> 時）。fault 的處理接在第 2 回的 <code>__do_kernel_fault()</code> 裡，報完解除保護、讓程式繼續跑。')
 .conclude('<b>手法：用抽樣換取常開</b>。單機抓到的機率低，靠長時間和大量機器累積。',
   { proof: '模組連續 <code>kmalloc(100)</code> 並寫 <code>p[128]</code>：第 3 個抽中的物件 offset 是 3968，回報 <code>out-of-bounds write … 128B right of kfence-#235</code>；其餘 offset 0 的回報 <code>memory corruption</code>。', cite: ['Documentation/dev-tools/kfence.rst', 'performance overhead. Compared to KASAN, KFENCE trades performance for'] })
 
@@ -104,7 +104,7 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
 .fig({ type: 'table', id: 'pick', title: '怎麼選', cols: ['情境', '用'], rows: [
     { cells: ['開發、CI、能重現的 bug', 'KASAN（另外的除錯核心）'], cls: 'ok' },
     { cells: ['正式環境、偶發、重現不出來', 'KFENCE 常開，收集報告'] },
-    { cells: ['未初始化的讀取', 'KMSAN（兩者都不抓）'] },
+    { cells: ['未初始化的讀取', 'KMSAN（KASAN、KFENCE 都不抓）。arm64 不支援 KMSAN，要在 x86_64 或 s390 上重現'] },
     { cells: ['資料競爭', 'KCSAN'] } ] })
 .conclude('<b>沒有報告不代表沒有問題</b>。用 KFENCE 時把 stats 一起收回來。',
   { proof: '上表數字來自 <code>apps/ch17-kasan/output-kfence-full-b2.txt</code>（滿）和 <code>output-kfence-b2.txt</code>。', cite: [KF, 'atomic_long_inc(&counters[KFENCE_COUNTER_SKIP_CAPACITY]);'] })

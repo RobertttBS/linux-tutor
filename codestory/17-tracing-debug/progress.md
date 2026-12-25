@@ -14,5 +14,8 @@
 - codeviz/17-tracing-debug：intro、overview、kprobe-hit（build.js ok）
 - verify 三項重跑 ok，apps/ 的 .ko 已刪
 
+- 審查意見 P1-1～5、P2 已修；兩個 build.js、check.js、verify 三項 ok
+
 ## 剩下
 - 無（待主 agent 審查）
+2026-12-25：審查 5 個 P1 與 P2 已修。本章完成。

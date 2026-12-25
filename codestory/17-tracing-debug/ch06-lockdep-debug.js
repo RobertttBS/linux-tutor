@@ -11,15 +11,18 @@ P.chapter({ series: __dirname + '/series.json', n: 6 })
 .section('抓出牽涉記憶體回收的隱形死結', {
   goal: '在記憶體充足的測試機上，就發現「低記憶體時才會發生」的死結。',
   problem: '配置記憶體時如果不夠，核心會當場回收，回收途中會呼叫檔案系統和各種 shrinker。如果它們要的鎖正是你配置時握著的那把，就自己等自己。測試機記憶體很多，回收幾乎不發生，跑一萬次都不會中。' })
-.p('解法是把「可能回收」當成拿一把<b>假的鎖</b>。可以回收的配置，不管這次有沒有真的回收，都在 lockdep 上拿放一次：')
+.p('解法是把「可能回收」當成拿一把<b>假的鎖</b>。可以直接回收、而且帶 <code>__GFP_FS</code> 的配置，不管這次有沒有真的回收，都在 lockdep 上拿放一次：')
 .code({ file: PA, fn: 'void fs_reclaim_acquire(gfp_t gfp_mask)', focus: { ctx: 'gfp_mask = current_gfp_context(gfp_mask);', need: 'if (__need_reclaim(gfp_mask)) {', fs: 'if (gfp_mask & __GFP_FS)', acq: '__fs_reclaim_acquire(_RET_IP_);' } })
 .p('回收端也拿同一把假鎖。於是「拿著 <code>cache_lock</code> 配置」記下一條邊 <code>cache_lock → fs_reclaim</code>，「回收中拿 <code>cache_lock</code>」記下 <code>fs_reclaim → cache_lock</code>，兩條湊成環。')
 .p('測試模組三步：先模擬 shrinker 拿一次鎖，再用 <code>GFP_NOFS</code> 持鎖配置，最後用 <code>GFP_KERNEL</code> 持鎖配置：')
 .fig({ type: 'chain', id: 'seq', items: [
     { id: 's1', fn: 'demo_shrink()', depth: 0, note: '邊 fs_reclaim → cache_lock' },
-    { id: 's2', fn: 'demo_insert(GFP_NOFS)', depth: 0, note: '沒有 __GFP_FS，不拿假鎖，不報', cls: 'ok' },
+    { id: 's2', fn: 'demo_insert(GFP_NOFS)', depth: 0, note: '沒有 __GFP_FS，不拿假鎖，lockdep 不報；不代表安全', cls: 'meta' },
     { id: 's3', fn: 'demo_insert(GFP_KERNEL)', depth: 0, note: '邊 cache_lock → fs_reclaim，成環', cls: 'hot' } ] })
-.aside('<p>實務上的修法有兩種：配置移到鎖外面（首選），或在那段區間用 <code>memalloc_nofs_save()</code>／<code>memalloc_noio_save()</code> 宣告「這裡不可進 FS／IO 回收」，讓裡面所有配置自動降級。後者比到處寫 <code>GFP_NOFS</code> 清楚。</p>', { kind: 'deep' })
+.p('沒報不代表沒事。<code>GFP_NOFS</code> 只是清掉 <code>__GFP_FS</code>，直接回收照樣會呼叫 shrinker。只有<b>自己檢查這個旗標</b>的 shrinker 會退出，例如檔案系統的：')
+.code({ file: 'fs/super.c', fn: 'static unsigned long super_cache_scan(struct shrinker *shrink,', from: 'if (!(sc->gfp_mask & __GFP_FS))', to: 'return SHRINK_STOP;', title: 'super_cache_scan()（節錄）', focus: { fs: 'if (!(sc->gfp_mask & __GFP_FS))' } })
+.p('一般 driver 的 shrinker 多半不看它。本例的 <code>demo_shrink()</code> 就是這種：<code>GFP_NOFS</code> 持 <code>cache_lock</code> 配置，回收仍可能走進它而自己等自己。修法是<b>把配置移到鎖外面</b>，或在 shrinker 裡用 <code>mutex_trylock()</code>，拿不到就放棄這次回收。')
+.aside('<p>要擋的對象確定是檢查 <code>__GFP_FS</code>／<code>__GFP_IO</code> 的程式時，用 <code>memalloc_nofs_save()</code>／<code>memalloc_noio_save()</code> 包住整段區間，比到處寫旗標清楚。</p>', { kind: 'deep' })
 .conclude('<b>手法：替看不見的相依（回收、flush、等 worker）做 lockdep 標註</b>，讓少見路徑變成每次都被檢查。',
   { proof: '模組印出 <code>shrink path done</code>、<code>insert GFP_NOFS done</code> 之後，<code>GFP_KERNEL</code> 那次回報 <code>possible circular locking dependency detected</code>。全程沒有真的發生回收或卡住。', cite: [PA, 'static bool __need_reclaim(gfp_t gfp_mask)'] })
 
@@ -49,6 +52,11 @@ P.chapter({ series: __dirname + '/series.json', n: 6 })
 .p('<code>{+.+.}</code> 是這個鎖類別<b>被用過的情境紀錄</b>（hardirq、softirq 內外），<code>-{4:4}</code> 是 wait type。多數時候要看的是兩個 stack：一個是現在這條，另一個是<b>以前</b>記下反向邊的那條。修掉任一條邊，環就斷了。')
 .p('lockdep 回報一次就把自己關掉：<code>debug_locks</code> 變 0，之後的錯誤全部看不到。第一次 oops 或 KASAN 報告也會關掉它。')
 .code({ file: 'lib/debug_locks.c', fn: 'int debug_locks_off(void)', focus: { c: 'if (debug_locks && __debug_locks_off()) {' } })
+.fig({ type: 'table', id: 'quiet', title: 'lockdep 沒報，和「安全」的差別', cols: ['沒報的原因', '為什麼仍可能死結', '怎麼確認'], rows: [
+    { cells: ['那條路徑沒跑過', '沒有記下那條邊', '讓測試走到，含錯誤路徑'] },
+    { cells: ['<code>debug_locks</code> 已是 0', '之後完全不查', '看 <code>/proc/lockdep_stats</code>'] },
+    { cells: ['<code>GFP_NOFS</code> 配置', '不掛 <code>fs_reclaim</code>，shrinker 照樣可能被呼叫', '讀 shrinker 有沒有檢查 <code>gfp_mask</code>'] },
+    { cells: ['等的是沒標註的事件', '圖上沒有這種相依', 'blocked task 的 stack（下一節）'] } ] })
 .conclude('<b>看兩個 stack，切斷其中一條邊</b>。修完要重開機，確認 <code>debug_locks</code> 仍是 1 才算驗過。',
   { proof: '回收範例跑完 <code>/proc/lockdep_stats</code> 是 <code>debug_locks: 0</code>；assert 範例是 <code>debug_locks: 1</code>。', cite: ['lib/debug_locks.c', 'int debug_locks_off(void)'] })
 
@@ -106,7 +114,7 @@ P.chapter({ series: __dirname + '/series.json', n: 6 })
   problem: '改完跑一次沒事，是最弱的證據。偶發 bug 本來就多半沒事，工具也可能早已關掉。' })
 .p('除錯核心上，讓警告直接讓測試失敗比較不會漏看。<code>panic_on_warn</code> 就是做這個的：')
 .code({ file: 'kernel/panic.c', fn: 'void check_panic_on_warn(const char *origin)', focus: { p: 'if (panic_on_warn)', l: 'if (atomic_inc_return(&warn_count) >= limit && limit)' } })
-.p('<code>WARN</code>、KASAN、KFENCE 的回報都走這裡。CI 開它，任何警告都會讓測試失敗。')
+.p('<code>WARN</code>、KASAN、KFENCE 的回報走這裡。lockdep 的相依回報是用 <code>pr_warn()</code> 直接印的，<b>不走這裡</b>，開了 <code>panic_on_warn</code> 也照樣繼續跑。CI 除了開它，還要掃 log 裡的 lockdep 標頭（例如 <code>possible circular locking dependency detected</code>），並在測試結束時確認 <code>debug_locks</code> 仍是 1。實測：回收範例加開機參數 <code>panic_on_warn=1</code>，splat 印完模組照常跑完（<code>output-reclaim-pow-b2.txt</code>）。')
 .fig({ type: 'table', id: 'ver', title: '驗收清單', cols: ['檢查', '為什麼'], rows: [
     { cells: ['修之前，重現步驟確實會失敗', '否則修後通過沒有意義'] },
     { cells: ['修之後，同樣步驟跑的次數遠多於原本的失敗間隔', '偶發問題要統計'] },
@@ -115,7 +123,7 @@ P.chapter({ series: __dirname + '/series.json', n: 6 })
     { cells: ['一般核心（<code>B1</code> 這類）也通過', '除錯選項改變時序與佈局'] },
     { cells: ['能說出被破壞的條件和修法如何恢復它', '否則可能只是改了時序'] } ] })
 .conclude('<b>修正的證據是：原本會失敗的實驗現在不失敗，而且你能解釋原因。</b>',
-  { proof: 'Ch9 的 lockdep lab 就是這個形式：改順序前有 splat、<code>debug_locks: 0</code>；改後沒有 WARNING、<code>debug_locks: 1</code>。', cite: ['kernel/panic.c', 'panic("%s: panic_on_warn set ...\\n", origin);'] })
+  { proof: 'Ch9 的 lockdep lab 就是這個形式：改順序前有 splat、<code>debug_locks: 0</code>；改後沒有 WARNING、<code>debug_locks: 1</code>。', cite: [['kernel/panic.c', 'panic("%s: panic_on_warn set ...\\n", origin);'], ['kernel/locking/lockdep.c', 'pr_warn("WARNING: possible circular locking dependency detected\\n");']] })
 
 .verify('<p>跑 <code>apps/ch17-lockdep</code>（完整輸出 <code>output-reclaim-b2.txt</code>、<code>output-assert-b2.txt</code>、<code>output-stuck-b2.txt</code>）：</p><pre>tools/module.sh apps/ch17-lockdep b2\ntools/vm.sh env MODS=apps/ch17-lockdep/dbg.ko \\\n  TEST=apps/ch17-lockdep/run.sh \\\n  tools/qemu.sh b2 \\\n  -append "console=ttyAMA0 nokaslr panic=-1 ch17=reclaim"\n# ch17= 可換 assert、stuck</pre>' +
  '<pre>ch17 shrink path done\nch17 insert GFP_NOFS done\nWARNING: possible circular locking dependency detected\nch17 insert GFP_KERNEL done\n debug_locks:                             0</pre><pre>ch17 locked call done\nWARNING: dbg.c:43 at add_locked+0x68/0xa0 [dbg], CPU#0: insmod/72\nch17 unlocked call done\n debug_locks:                             1</pre>')

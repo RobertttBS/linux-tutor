@@ -82,14 +82,18 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
 .p('<code>fprobe</code> 直接疊在 ftrace 上：入口就是上一回的 <code>bl</code>，返回用 function graph 的機制攔。沒有 <code>exit_handler</code> 的只掛入口；有的話走這條：')
 .code({ file: FP, fn: 'static int fprobe_fgraph_entry(struct ftrace_graph_ent *trace,', near: 536, from: 'ret_ip = ftrace_regs_get_return_address(fregs);', to: 'return used != 0;', skip: [['data_size = fp->entry_data_size;', 'data = NULL;'], ['/* Terminate the list', '*(u64 *)&fgraph_data[used] = 0;']], title: 'fprobe_fgraph_entry()（節錄：呼叫 entry_handler）',
   focus: { h: 'ret = __fprobe_handler(func, ret_ip, fp, fregs, data);', keep: 'if (!ret && fp->exit_handler) {', use: 'return used != 0;' } })
-.p('入口和出口之間要傳的資料（例如參數）放在 <code>entry_data_size</code> 宣告的空間，由核心替每次呼叫保留。返回值非 0 表示「請在返回時也叫我」。')
+.p('入口和出口之間要傳的資料（例如參數）放在 <code>entry_data_size</code> 宣告的空間，由核心替每次呼叫保留。<code>entry_handler</code> 回傳 0 才會呼叫 <code>exit_handler</code>，回傳非 0 是取消這次的返回回呼。容易混淆的是上面這個 <code>fprobe_fgraph_entry()</code> 自己的回傳值：它是給 function graph 機制看的，方向相反。')
+.fig({ type: 'table', id: 'rv', title: '兩層回傳值，意思相反', cols: ['誰回傳', '回 0', '回非 0'], rows: [
+    { cells: ['fprobe 的 <code>entry_handler</code>（你寫的）', '會呼叫 <code>exit_handler</code>', '取消 <code>exit_handler</code>'] },
+    { cells: ['function graph 的 entry 回呼（<code>fprobe_fgraph_entry</code>）', '不攔這次返回', '攔返回'] } ] })
+.p('<code>entry_handler</code> 取消返回回呼時不計入 <code>nmissed</code>。', { cite: ['Documentation/trace/fprobe.rst', 'will be cancelled.'] })
 .fig({ type: 'table', id: 'vs', title: '怎麼選', cols: ['', 'tracepoint', 'fprobe', 'kprobe'], rows: [
     { cells: ['能放哪裡', '作者挑的點', '可 ftrace 的函式進出', '幾乎任意指令'] },
     { cells: ['命中機制', 'b 到冷區', 'bl 到 ftrace 跳板', '兩次 brk 例外'] },
     { cells: ['裝卸成本', '改分支點', '改函式入口', 'stop_machine'] },
     { cells: ['拿到什麼', '整理好的欄位', '參數、返回值', '全部暫存器'] } ] })
 .p('這張表也是選擇順序：<b>能用 tracepoint 就用它</b>，函式層級用 fprobe，只有需要函式中間的狀態才用 kprobe。eBPF 程式掛的也是這幾種點（第二輪 eBPF 章）。')
-.aside('<p>不想寫模組時，tracefs 的 <code>kprobe_events</code>、<code>fprobe_events</code>（寫進 <code>dynamic_events</code>）可以直接用文字定義探針並抓參數。開機參數 <code>kprobe_event=</code> 能在開機早期就掛上。</p>', { kind: 'deep' })
+.aside('<p>不想寫模組時，tracefs 的 <code>kprobe_events</code> 和 <code>dynamic_events</code>（fprobe 用 <code>f:</code> 開頭的行）可以直接用文字定義探針並抓參數。開機參數 <code>kprobe_event=</code> 能在開機早期就掛上。</p>', { kind: 'deep' })
 .conclude('fprobe 用 ftrace 的入口取代例外，<b>函式層級的觀察選它</b>。',
   { proof: '同一個函式上 fprobe 生效時第二條指令是 <code>9515cca3</code>（<code>bl</code>），第一、三條不變；<code>fprobe exit: arg=13 ret=40</code>。', cite: ['Documentation/trace/fprobe.rst', 'instrumentation for multiple functions with single handler. This document'] })
 

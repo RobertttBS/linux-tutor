@@ -95,7 +95,8 @@ P.chapter({ series: __dirname + '/series.json', n: 3 })
     { cells: ['<code>events/*/enable</code>', '開關 tracepoint'] },
     { cells: ['<code>trace</code>、<code>trace_pipe</code>', '讀快照、串流讀取'] },
     { cells: ['<code>tracing_on</code>', '暫停寫入 buffer，保留現有內容'] } ] })
-.p('注意兩個陷阱。<b>切換 <code>current_tracer</code> 會清掉 buffer</b>，要先 <code>echo 0 &gt; tracing_on</code> 再讀。不設 filter 就開 <code>function</code>，所有入口都被改寫，系統明顯變慢，時間相關的 bug 可能消失。')
+.p('注意兩個陷阱。<b>切換 <code>current_tracer</code> 會清掉 buffer</b>，<code>tracing_on</code> 設 0 也擋不住。要先把 <code>trace</code> 讀完或另存，再切 tracer。', { cite: ['kernel/trace/trace.c', 'tracing_reset_online_cpus(&tr->array_buffer);', 4721] })
+.p('不設 filter 就開 <code>function</code>，所有入口都被改寫，系統明顯變慢，時間相關的 bug 可能消失。')
 .p('當掉時，<code>oops_enter()</code> 已停止寫入。加上開機參數 <code>ftrace_dump_on_oops</code>，核心會把 buffer 印到 console：')
 .code({ file: 'kernel/trace/trace.c', fn: 'static int trace_die_panic_handler(struct notifier_block *self,', near: 9474, focus: { dump: 'ftrace_dump(DUMP_PARAM);' } })
 .aside('<p>開機早期的問題用 <code>ftrace=function_graph</code>、<code>trace_event=…</code> 這類開機參數，在 user space 起來之前就開始記。</p>', { kind: 'deep' })
