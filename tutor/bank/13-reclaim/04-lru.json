@@ -1,0 +1,531 @@
+{
+  "page": "codestory/13-reclaim/04-lru.html",
+  "title": "丟誰：兩條串列和被趕走者的紀錄",
+  "vocab": [
+    "LRU",
+    "MGLRU",
+    "active",
+    "inactive",
+    "folio",
+    "referenced",
+    "accessed",
+    "workingset",
+    "refault",
+    "refault distance",
+    "shadow",
+    "nonresident_age",
+    "folio_mark_accessed",
+    "folio_batch",
+    "mmap",
+    "read",
+    "PTE",
+    "cgroup",
+    "swap",
+    "CONFIG_LRU_GEN",
+    "世代",
+    "tier",
+    "降級",
+    "升級",
+    "反向映射",
+    "串流",
+    "工作集"
+  ],
+  "sections": [
+    {
+      "n": 1,
+      "title": "讓只用一次的資料先走",
+      "probe": {
+        "id": "s1-probe",
+        "q": "課本的純 LRU 永遠丟最久沒用的頁。記憶體裡有一批常用資料，這時有人從頭到尾讀一個很大的檔案，每頁只用一次。會怎樣？",
+        "options": [
+          {
+            "text": "常用資料不受影響，因為它用過很多次",
+            "level": "misconception",
+            "reply": "純 LRU 只看最近一次使用的時間，不數次數。往下讀時想一下：剛讀進來的頁排在哪裡？"
+          },
+          {
+            "text": "常用資料也會被擠出去",
+            "level": "solid",
+            "reply": "對，這就是一次性大掃描的問題。往下讀時留意：Linux 讓新來的頁先待在哪裡？"
+          },
+          {
+            "text": "會擠掉一些，但掃完就自動回來",
+            "level": "partial",
+            "reply": "會被擠掉這一點對了。再想一下：被擠掉的頁要回來，得付出什麼代價？"
+          },
+          {
+            "text": "不確定",
+            "level": "unsure",
+            "reply": "先想一個問題：純 LRU 眼中，剛讀進來的一頁和常用的一頁，哪個比較「新」？"
+          }
+        ],
+        "evidence": [
+          "純 LRU 遇到一次性的大掃描會全軍覆沒。"
+        ]
+      },
+      "confirm": [
+        {
+          "id": "s1-c1",
+          "q": "用這一節的兩條串列來看。一個檔案頁第一次讀進快取，之後再也沒有人用它。它會經過哪些地方？",
+          "options": [
+            {
+              "text": "進 active 的頭，慢慢降到 inactive",
+              "misconception": "以為新讀進來的頁一開始就被當成常用",
+              "why": "新頁要先待在 inactive。active 是留給證明過自己的頁。"
+            },
+            {
+              "text": "進 inactive 的尾，下一個就輪到它",
+              "misconception": "把進來的那一端和被拿走的那一端弄反",
+              "why": "新頁從 inactive 的頭進來，要一路滑到尾端才會被拿走，中間還有時間再被用到。"
+            },
+            {
+              "text": "進 inactive 的頭，滑到尾端被回收",
+              "correct": true,
+              "why": "新頁先試用。沒有再被用到，就跟著後面進來的頁往尾端移，最後被拿走。"
+            },
+            {
+              "text": "進 inactive 的頭，滿了就搬到 active",
+              "misconception": "以為 inactive 滿了，頁就會升級",
+              "why": "升級要靠再次被用到，和串列滿不滿無關。沒人用的頁不會搬過去。"
+            }
+          ],
+          "evidence": [
+            "新進快取的頁放 inactive。回收只從 inactive 尾端摘。",
+            "沒再被用到的頁會一路滑到 inactive 尾端，被回收拿走。"
+          ]
+        },
+        {
+          "id": "s1-c2",
+          "q": "常用資料都在 active，inactive 也夠長，不需要從 active 補。現在有人把一個大檔案讀一遍，每頁只用一次。回收主要會拿走什麼？",
+          "options": [
+            {
+              "text": "inactive 尾端的頁，多半是大檔案先讀的",
+              "correct": true,
+              "why": "大檔案的頁都進 inactive，用一次就往尾端滑。它們依序流進又流出，碰不到 active。"
+            },
+            {
+              "text": "active 尾端的頁，也就是最久沒用的熱資料",
+              "misconception": "以為回收會直接從 active 拿頁",
+              "why": "回收只從 inactive 尾端拿。inactive 夠長時，active 的頁也不會被搬下來。"
+            },
+            {
+              "text": "兩條串列各拿一半，這樣比較公平",
+              "misconception": "以為回收會平均分配給兩條串列",
+              "why": "兩條串列的用途不同。active 是要留用的，回收不從那裡直接拿。"
+            },
+            {
+              "text": "inactive 頭端的頁，也就是剛讀進來的",
+              "misconception": "把回收的那一端弄反",
+              "why": "剛進來的頁在頭端，還在試用。回收從尾端拿，尾端的頁待得比較久。"
+            }
+          ],
+          "evidence": [
+            "回收只從 inactive 尾端摘。",
+            "串流資料自己也只用一次，所以兩者一起依進入順序流出。"
+          ]
+        }
+      ],
+      "reteach": "想像一家店有試用區和正職區。新人都先到試用區，表現過才轉正職；一直沒有表現的人，待久了就離開。如果忽然來了一大批只做一天的臨時工，會是誰離開？自己想想看。比喻到這裡為止：如果試用區的人太少，kernel 會把一些正職的頁調回試用區，這是第 3 節的事。",
+      "deeper": {
+        "q": "`folio_add_lru()` 剛回來，folio 就已經在 LRU 串列上了嗎？",
+        "a": "不一定。它先進這顆 CPU 的小批次 `folio_batch`，滿了才拿一次 `lru_lock` 整批掛上。這樣就不用每一頁都搶鎖。"
+      }
+    },
+    {
+      "n": 2,
+      "title": "第二次被用才升級",
+      "probe": {
+        "id": "s2-probe",
+        "q": "行程用 `mmap` 的位址，把已經對應好的一頁讀了很多次。kernel 知道它常被用嗎？",
+        "options": [
+          {
+            "text": "知道，每次讀 kernel 都會記一筆",
+            "level": "misconception",
+            "reply": "這些讀取是普通的硬體指令，不會進 kernel。往下讀時看：誰會留下痕跡？"
+          },
+          {
+            "text": "不知道，而且之後也查不出來",
+            "level": "partial",
+            "reply": "當場確實不知道。但硬體替 kernel 留了一點線索，往下找找看是什麼。"
+          },
+          {
+            "text": "當場不知道，但事後查得到痕跡",
+            "level": "solid",
+            "reply": "對。往下讀時留意：kernel 選在什麼時候去看這個痕跡？"
+          },
+          {
+            "text": "不確定",
+            "level": "unsure",
+            "reply": "先比較兩種讀法：呼叫 `read()` 和直接讀記憶體位址。哪一種會經過 kernel？"
+          }
+        ],
+        "evidence": [
+          "透過 mmap 的位址直接讀寫的，kernel 看不到，只有硬體在 PTE 上留下一個 accessed 位元。"
+        ]
+      },
+      "confirm": [
+        {
+          "id": "s2-c1",
+          "q": "傳統 LRU。某一頁第一次被 `read()` 讀到，只設了 referenced，沒有搬到 active。為什麼不直接升級？",
+          "options": [
+            {
+              "text": "內容還在從磁碟讀進來，不能搬動",
+              "misconception": "把「還沒升級」當成「還沒讀好」",
+              "why": "`read()` 要等內容讀好，才會記錄這次使用。沒有升級和讀取進度無關。"
+            },
+            {
+              "text": "只用過一次，還看不出它是否常用",
+              "correct": true,
+              "why": "只掃過一次的資料也會被讀到一次。等第二次再用到，才比較像真的常用。"
+            },
+            {
+              "text": "active 已經滿了，要等空位才能升",
+              "misconception": "以為 active 有固定的名額",
+              "why": "升級看的是有沒有再次用到。active 太長時，另有機制從它的尾端搬頁下來。"
+            },
+            {
+              "text": "用 `read()` 讀的頁，只能留在 inactive",
+              "misconception": "以為只有 `mmap` 的頁可以進 active",
+              "why": "`read()` 每次都會呼叫 `folio_mark_accessed()`，累積夠了就會升級。"
+            }
+          ],
+          "evidence": [
+            "第一次只記 referenced。第二次才移到 active，並清掉 referenced。",
+            "手法：用次數門檻過濾一次性存取。"
+          ]
+        },
+        {
+          "id": "s2-c2",
+          "q": "傳統 LRU。一個不可執行的檔案頁只有一個映射，缺頁讀進來後沒再用。回收第一次掃到它：accessed 是 1，referenced 是 0。它會怎樣？",
+          "options": [
+            {
+              "text": "升到 active，因為 accessed 是 1",
+              "misconception": "以為看到一次參照就會升級",
+              "why": "映射進來的那次缺頁，本身就會留下一次參照。只有這一次，還不算常用。"
+            },
+            {
+              "text": "馬上收掉，因為之後沒有人再用",
+              "misconception": "以為回收知道之後沒有人用它",
+              "why": "回收只看得到 accessed 是 1，分不出這是缺頁留下的，還是後來又用過，所以先不收。"
+            },
+            {
+              "text": "升到 active，因為有行程映射它",
+              "misconception": "以為有映射的頁就比較重要",
+              "why": "有沒有映射不是條件，要看參照了幾次。可執行檔的頁才有用一次就升的例外。"
+            },
+            {
+              "text": "留在 inactive，再繞一圈看看",
+              "correct": true,
+              "why": "一次參照只換到再繞一圈，並設上 referenced。下一圈又被用到，才會升級。"
+            }
+          ],
+          "evidence": [
+            "一次 PTE 參照只換到「再繞 inactive 一圈」。因為映射進來的那次缺頁本身就會留下參照。"
+          ]
+        }
+      ],
+      "reteach": "想像店家想找出常客。第一次來的人，只在名單上打個勾；名單上已經有勾的人再來，才發會員卡。只來一次的觀光客，就不會佔掉會員名額。如果店門口沒有人看著，就等要整理名單時，再去看門口的腳印。比喻到這裡為止：店家的勾會一直留著，kernel 的這些標記在檢查或升級時會被清掉。",
+      "deeper": {
+        "q": "同一個開啟的檔案，一次讀 100 個位元組，連續把同一頁讀完。這一頁會因此升到 active 嗎？",
+        "a": "不會。`filemap_read()` 發現還在上次那個 folio 裡，就不再呼叫 `folio_mark_accessed()`。所以小塊小塊地讀，不會讓每頁都看起來像熱資料。"
+      }
+    },
+    {
+      "n": 3,
+      "title": "只在有需要時降級",
+      "probe": {
+        "id": "s3-probe",
+        "q": "假設 inactive 短到只放得下幾頁，新讀進來的頁又都先放這裡。你覺得新來的頁會怎樣？",
+        "options": [
+          {
+            "text": "沒有影響，常用的頁自然會進 active",
+            "level": "misconception",
+            "reply": "要進 active，得先被用到第二次。往下讀時想一下：它撐得到第二次嗎？"
+          },
+          {
+            "text": "很快被趕走，讀回來就算是常用的頁",
+            "level": "partial",
+            "reply": "很快被趕走這點對了。後半句先存疑：讀回來時，kernel 怎麼判斷它常不常用？第 4 節會看。"
+          },
+          {
+            "text": "還沒等到第二次使用，就先被回收了",
+            "level": "solid",
+            "reply": "對，它沒有機會證明自己。往下讀時留意：kernel 怎麼判斷 inactive 算不算太短？"
+          },
+          {
+            "text": "不確定",
+            "level": "unsure",
+            "reply": "先回想第 1 節：頁從 inactive 的哪一端進來，又從哪一端被拿走？串列很短時，這段路有多長？"
+          }
+        ],
+        "evidence": [
+          "如果永遠不搬，新資料沒有空間證明自己，工作集換了也跟不上。"
+        ]
+      },
+      "confirm": [
+        {
+          "id": "s3-c1",
+          "q": "傳統 LRU，統計值準確，只看長度這個條件。檔案頁的 inactive 有 100 MiB，active 有 300 MiB。這次回收會掃 active，讓一些頁降級嗎？",
+          "options": [
+            {
+              "text": "不會，active 裡的都是常用的頁",
+              "misconception": "以為進了 active 就不會再降級",
+              "why": "active 的保護是有條件的。inactive 太短時，還是會從 active 的尾端搬下來。"
+            },
+            {
+              "text": "不會，inactive 還有 100 MiB 可以收",
+              "misconception": "以為要等 inactive 收光才會補",
+              "why": "判斷的是兩條的比例，不是 inactive 剩多少。太短的話，新頁來不及證明自己。"
+            },
+            {
+              "text": "會，每次回收都會從 active 搬一些",
+              "misconception": "以為降級是回收的固定步驟",
+              "why": "結論碰巧對了，但理由不對。inactive 夠長時，這次回收就不會去掃 active。"
+            },
+            {
+              "text": "會，inactive 比 active 短太多了",
+              "correct": true,
+              "why": "合計不到 1 GiB 時，inactive 要不小於 active 才算夠長。100 小於 300，所以太短。"
+            }
+          ],
+          "evidence": [
+            "這一對串列合計不到 1 GiB 時，inactive 要不小於 active。",
+            "return inactive * inactive_ratio < active;"
+          ]
+        },
+        {
+          "id": "s3-c2",
+          "q": "傳統 LRU，統計值準確，只看長度這個條件。檔案頁的 inactive 有 2 GiB，active 有 8 GiB。這次回收會掃 active 嗎？",
+          "options": [
+            {
+              "text": "會，inactive 比 active 短太多了",
+              "misconception": "把不到 1 GiB 時的規則套到大記憶體",
+              "why": "合計越大，容許的倍數越高。10 GiB 時不要求兩條一樣長。"
+            },
+            {
+              "text": "不會，active 可以多到 10 倍",
+              "correct": true,
+              "why": "合計 10 GiB，倍數是 10 × 10 的平方根，也就是 10。8 只是 2 的 4 倍，還在容許範圍。"
+            },
+            {
+              "text": "會，差 4 倍超過了容許的 3 倍",
+              "misconception": "把合計當成 1 GiB 來算倍數",
+              "why": "3 倍是合計 1 GiB 時的數字。要用 10 GiB 代進去算。"
+            },
+            {
+              "text": "不會，回收從來不會去掃 active",
+              "misconception": "以為兩條串列完全分開",
+              "why": "結論對了，但理由不對。inactive 太短時就會掃 active，只是這次還不算短。"
+            }
+          ],
+          "evidence": [
+            "越大，容許 active 是 inactive 的越多倍（sqrt(10 × GB) 倍）。",
+            "inactive_ratio = int_sqrt(10 * gb);"
+          ]
+        }
+      ],
+      "reteach": "把 inactive 想成候診室。候診室太小，新來的人還沒坐穩就被請走，沒有機會證明自己需要留下。所以候診室太小時，要從病房挪一些空間過來。候診室夠大時，就不去打擾病房。比喻到這裡為止：多大才算夠，不是固定的數字，要看兩邊合計有多少。",
+      "deeper": {
+        "q": "一頁被降到 inactive 之後，和剛讀進來的新頁完全一樣嗎？",
+        "a": "不一樣。降級時會設上 workingset，記住它當過 active。它在 inactive 上再被用到，可以很快回去。"
+      }
+    },
+    {
+      "n": 4,
+      "title": "記住趕走過誰",
+      "probe": {
+        "id": "s4-probe",
+        "q": "快取只放得下 64 MiB，每次都丟最早進來的頁。程式從頭到尾重複讀一個 80 MiB 的檔案。第二圈會怎樣？",
+        "options": [
+          {
+            "text": "幾乎每一頁都要從磁碟重讀",
+            "level": "solid",
+            "reply": "對，每一頁都在輪到它之前剛被趕走。往下讀時留意：什麼情況下，kernel 救得回這種頁？"
+          },
+          {
+            "text": "只有放不下的 16 MiB 要重讀",
+            "level": "partial",
+            "reply": "放不下這點對了。再想一下：重讀開頭的頁時，要先趕走誰？它是不是馬上就要用到？"
+          },
+          {
+            "text": "都不用重讀，第一圈已經讀過了",
+            "level": "misconception",
+            "reply": "讀過的頁不一定還在。往下讀時想一下：讀到第 64 MiB 之後，新的頁要放哪裡？"
+          },
+          {
+            "text": "不確定",
+            "level": "unsure",
+            "reply": "先用小數字試試：只放得下 4 頁，重複讀第 1 到第 5 頁。讀完第 5 頁時，誰不在了？"
+          }
+        ],
+        "evidence": [
+          "80 MiB 在 64 MiB 的限制裡：第 2、3 圈 refault +20480 activate +0，每圈全部重讀。"
+        ]
+      },
+      "confirm": [
+        {
+          "id": "s4-c1",
+          "q": "傳統 LRU，沒有 swap。某個檔案頁被趕走時，計數是 500；讀回來時，計數是 800。active 檔案頁有 1000 頁。它會放到哪裡？",
+          "options": [
+            {
+              "text": "直接進 active，距離 300 不超過 1000",
+              "correct": true,
+              "why": "800 減 500 是 300。active 讓出 300 頁就留得住它，所以讓它進去和原本的頁競爭。"
+            },
+            {
+              "text": "進 inactive，距離 300 比 1000 小太多",
+              "misconception": "把比較的方向弄反",
+              "why": "距離小，表示差一點就留得住它。這種頁正是值得升級的。"
+            },
+            {
+              "text": "進 inactive，讀回來的頁都要重新試用",
+              "misconception": "以為回來的頁和全新的頁一樣",
+              "why": "它的格子裡有 shadow，不是全新的頁。紀錄可以用來判斷要不要直接升。"
+            },
+            {
+              "text": "直接進 active，只要有 shadow 就會升",
+              "misconception": "以為有紀錄就等於常用",
+              "why": "結論碰巧對了，但理由不夠。shadow 只是用來算距離，算出來之後還要再比一次。"
+            }
+          ],
+          "evidence": [
+            "回來時的計數減掉趕走時的計數，就是距離。距離不超過 active 的大小，就直接升。"
+          ]
+        },
+        {
+          "id": "s4-c2",
+          "q": "傳統 LRU，沒有 swap。某個檔案頁被趕走時，計數是 2000；讀回來時，計數是 7000。active 檔案頁有 3000 頁。它會放到哪裡？",
+          "options": [
+            {
+              "text": "直接進 active，距離 5000 比 3000 大",
+              "misconception": "以為距離越大越值得升級",
+              "why": "距離大，表示中間又趕走或升級了很多頁。就算 active 全讓出來，也留不住它。"
+            },
+            {
+              "text": "直接進 active，它才剛被趕走就回來",
+              "misconception": "以為回來得快慢可以憑感覺判斷",
+              "why": "快慢要用計數來看。中間計數增加了 5000，已經超過 active 的大小。"
+            },
+            {
+              "text": "進 inactive，距離 5000 超過了 3000",
+              "correct": true,
+              "why": "7000 減 2000 是 5000。active 全部讓出 3000 頁也不夠，所以不直接升，照新頁處理。"
+            },
+            {
+              "text": "進 inactive，計數 7000 超過了 3000",
+              "misconception": "把讀回來時的計數直接去比",
+              "why": "結論碰巧對了，但比錯數字。要比的是兩個計數的差，不是計數本身。"
+            }
+          ],
+          "evidence": [
+            "回來時的計數減掉趕走時的計數，就是距離。距離不超過 active 的大小，就直接升。",
+            "距離比 active 大得多，晉升也沒用。"
+          ]
+        }
+      ],
+      "reteach": "想像排隊領號碼牌。你離開隊伍時記下目前叫到幾號，回來時再看一次，兩個號碼的差就是你錯過了幾個人。差得少，隊伍只要再長一點，你就還在裡面。如果差很多呢？自己想想看。比喻到這裡為止：叫號只有叫到人才加一，這裡的計數在趕走一頁或升級一頁時都會加。",
+      "deeper": {
+        "q": "80 MiB 的檔案，在 64 MiB 的上限裡一圈一圈重讀，實測每圈都要全部重讀。為什麼 refault 沒有幫上忙？",
+        "a": "因為每頁回來時的距離都比 active 大得多，不會升級。記憶體就是放不下整個迴圈，讓一部分頁進 active 也救不了全部。"
+      }
+    },
+    {
+      "n": 5,
+      "title": "換一種分代的做法",
+      "probe": {
+        "id": "s5-probe",
+        "q": "回收要知道一頁有沒有被用過，傳統做法是用反向映射去查。如果這一頁被一千個行程映射，查一次會怎樣？",
+        "options": [
+          {
+            "text": "一樣快，只要看 folio 上的一個旗標",
+            "level": "misconception",
+            "reply": "經過位址的讀寫，痕跡留在 PTE 上，不在 folio 上。往下讀時想一下：PTE 有幾個？"
+          },
+          {
+            "text": "很貴，要一個一個去看每個 PTE",
+            "level": "solid",
+            "reply": "對，映射越多越貴。往下讀時留意：另一套做法改從哪裡看起？"
+          },
+          {
+            "text": "很貴，要讓一千個行程都停下來",
+            "level": "partial",
+            "reply": "很貴這點對了，但不必讓行程都停下來。再想一下：痕跡留在哪裡，總共有幾份？"
+          },
+          {
+            "text": "不確定",
+            "level": "unsure",
+            "reply": "先回想第 2 節：硬體把「用過」記在哪裡？每個映射各有一份，還是大家共用一份？"
+          }
+        ],
+        "evidence": [
+          "傳統做法要靠反向映射一頁一頁查 PTE，映射多時很貴"
+        ]
+      },
+      "confirm": [
+        {
+          "id": "s5-c1",
+          "q": "機器啟用了 MGLRU。某一頁已經在快取裡，現在有人另外開檔，又用 `read()` 讀了它一次。當下會發生什麼事？",
+          "options": [
+            {
+              "text": "馬上從 inactive 搬到 active",
+              "misconception": "把傳統 LRU 的做法套到 MGLRU",
+              "why": "active 和 inactive 是傳統做法的分類。MGLRU 用世代來分類，也不在這時搬。"
+            },
+            {
+              "text": "馬上搬到最新的那個世代",
+              "misconception": "以為每次存取都會更新世代",
+              "why": "當下不換世代。搬動串列要搶鎖，MGLRU 刻意把這件事延後。"
+            },
+            {
+              "text": "什麼都不記，等於沒有讀過",
+              "misconception": "以為 MGLRU 完全不看 `read()`",
+              "why": "它會記下參照的次數。這個次數之後會用來分 tier。"
+            },
+            {
+              "text": "參照次數加一，位置先不動",
+              "correct": true,
+              "why": "平常只改旗標，不搬串列。淘汰掃到它時，才決定要不要往較新的世代移。"
+            }
+          ],
+          "evidence": [
+            "當下只加參照次數，不換世代；淘汰掃到時才決定要不要往較新的世代移"
+          ]
+        },
+        {
+          "id": "s5-c2",
+          "q": "某程式靠「把資料各讀兩次」保住快取，在傳統 LRU 上有效。換到啟用 MGLRU 的機器，讀兩次之後就來了大量串流讀取。這招還可靠嗎？",
+          "options": [
+            {
+              "text": "可靠，兩套做法都以讀兩次為門檻",
+              "misconception": "以為兩套做法的升級規則相同",
+              "why": "MGLRU 沒有「讀兩次就升級」這條規則。本節的實測裡，熱檔三輪都剩 0。"
+            },
+            {
+              "text": "更可靠，讀兩次會搬進最新的世代",
+              "misconception": "以為讀的次數會直接換成新的世代",
+              "why": "讀的當下只加次數，不會換世代。所以它不會因此離淘汰更遠。"
+            },
+            {
+              "text": "不可靠，讀兩次不保證被留下",
+              "correct": true,
+              "why": "它假設經 `read()` 的存取沒有時間局部性，除非 refault 顯示不是這樣。讀兩次不會直接升級。"
+            },
+            {
+              "text": "不可靠，MGLRU 不快取讀進來的檔案",
+              "misconception": "把淘汰規則不同當成不做快取",
+              "why": "檔案頁一樣進 page cache，也一樣能命中。不同的是由哪些頁先離開。"
+            }
+          ],
+          "evidence": [
+            "透過 file descriptor 的存取沒有時間局部性，除非 refault 顯示不是這樣。所以傳統 LRU 上「讀兩次就保住」的經驗不適用。"
+          ]
+        }
+      ],
+      "reteach": "想像圖書館整理書架。舊做法是有人第二次借同一本書，館員就馬上把它搬到熱門區。新做法是平常只在書上蓋章，不搬書；等到要清書架時，才拿章和其他線索來決定。平常省下很多走動。比喻到這裡為止：館員是一本一本看，kernel 會把參照次數相近的頁分成一層，再拿各層來比較。",
+      "deeper": {
+        "q": "MGLRU 為什麼要去走訪行程的 page table，不沿用反向映射逐頁查？",
+        "a": "一頁被很多行程映射時，反向映射要一個一個去找 PTE，很貴。順著 page table 走，可以一次看到相鄰很多頁的 accessed 位元。不過這要 CPU 會自己設這個位元。"
+      }
+    }
+  ]
+}
