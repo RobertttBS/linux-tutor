@@ -32,7 +32,40 @@ P.chapter({ series: __dirname + '/series.json', n: 1 })
 .code({ file: LIST, fn: 'static __always_inline void __list_add(', focus: {
     chk: 'if (!__list_add_valid(new, prev, next))',
     a: 'next->prev = new;', b: 'new->next = next;', c: 'new->prev = prev;', d: 'WRITE_ONCE(prev->next, new);' } })
-.p('四行指派接好四個指標。沒有 <code>if (空串列)</code>：空串列時 <code>prev</code> 和 <code>next</code> 都是頭自己，同樣四行就對了。<b>最後一行才改 <code>prev-&gt;next</code></b>，也就是往前走的人最後才看得到新節點。')
+.p('看四行各改了哪一個指標，以及順著 <code>next</code> 走的人什麼時候才會經過新節點：')
+.fig({ type: 'anim', id: 'ins', title: '插入一個節點，四個指標依序接上',
+  alt: '雙向串列插入：先改後一個的 prev，再填新節點，最後改前一個的 next',
+  width: 390, height: 285,
+  legend: '沒畫 A、B 接到其他節點的指標。省略 WRITE_ONCE 和 __list_add_valid() 檢查。',
+  code: { cite: 'include/linux/list.h', lines: ['next->prev = new;', 'new->next = next;', 'new->prev = prev;', 'prev->next = new;'], src: [null, null, null, 'WRITE_ONCE(prev->next, new);'] },
+  items: {
+    A: { shape: 'box', x: 72, y: 60, w: 136, h: 104, tone: 'plain' },
+    At: { shape: 'text', x: 72, y: 22, label: '前一個 A', size: 14 },
+    An: { shape: 'box', x: 105, y: 52, w: 58, h: 30, label: 'next' },
+    Ap: { shape: 'box', x: 39, y: 90, w: 58, h: 30, label: 'prev' },
+    B: { shape: 'box', x: 318, y: 60, w: 136, h: 104, tone: 'plain' },
+    Bt: { shape: 'text', x: 318, y: 22, label: '後一個 B', size: 14 },
+    Bn: { shape: 'box', x: 351, y: 52, w: 58, h: 30, label: 'next' },
+    Bp: { shape: 'box', x: 285, y: 90, w: 58, h: 30, label: 'prev' },
+    N: { shape: 'box', x: 195, y: 225, w: 136, h: 104, tone: 'accent' },
+    Nt: { shape: 'text', x: 195, y: 187, label: '新節點', size: 14 },
+    Nn: { shape: 'box', x: 228, y: 217, w: 58, h: 30, label: 'next' },
+    Np: { shape: 'box', x: 162, y: 255, w: 58, h: 30, label: 'prev' } },
+  edges: {
+    'A-B': { from: 'An', to: 'B' },
+    'B-A': { from: 'Bp', to: 'A' },
+    'B-N': { from: 'Bp', to: 'N' },
+    'N-B': { from: 'Nn', to: 'B' },
+    'N-A': { from: 'Np', to: 'A' },
+    'A-N': { from: 'An', to: 'N' } },
+  hidden: ['B-N', 'N-B', 'N-A', 'A-N'],
+  steps: [
+    { say: 'A 和 B 相鄰。新節點還沒有人指到，它自己的指標也還沒填。', hot: ['N'] },
+    { say: 'B 的 prev 改指新節點。順著 next 走的人仍由 A 直接到 B。', line: 0, show: ['B-N'], hide: ['B-A'], hot: ['B-N'] },
+    { say: '新節點的 next 指向 B。', line: 1, show: ['N-B'], hot: ['N-B'] },
+    { say: '新節點的 prev 指向 A。新節點自己的兩個指標都填好了。', line: 2, show: ['N-A'], hot: ['N-A'] },
+    { say: '最後才把 A 的 next 改指新節點。從這一刻起，順著 next 走的人才會經過它。', line: 3, show: ['A-N'], hide: ['A-B'], hot: ['A-N'] } ] })
+.p('四行指派接好四個指標。沒有 <code>if (空串列)</code>：空串列時 <code>prev</code> 和 <code>next</code> 都是頭自己，同樣四行就對了。<b>最後一行才改 <code>prev-&gt;next</code></b>，也就是順著 <code>next</code> 走的人最後才看得到新節點。')
 .p('<code>list_add_tail()</code> 只是選對那兩個參數。頭的 <code>prev</code> 就是尾端，所以不用從頭走到尾：')
 .code({ file: LIST, fn: 'static inline void list_add_tail(struct list_head *new, struct list_head *head)', focus: { t: '__list_add(new, head->prev, head);' } })
 .aside('<p><code>__list_add_valid()</code> 在開了 <code>CONFIG_LIST_HARDENED</code> 時，會檢查 <code>next-&gt;prev == prev</code> 和 <code>prev-&gt;next == next</code>，抓到被踩壞的串列。<code>B1</code> 沒開，它是一個只回傳 <code>true</code> 的函式，編譯後不留下程式碼。</p><p>只改最後一行的順序<b>還不足以</b>讓別的 CPU 不拿鎖走訪。那需要 memory barrier，kernel 另外提供 <code>list_add_rcu()</code>（RCU 章再講）。</p>', { kind: 'deep' })
@@ -71,12 +104,43 @@ P.chapter({ series: __dirname + '/series.json', n: 1 })
     { id: 'f-sibling', name: 'sibling', type: 'list_head', note: '掛在父行程 children 上的「節點」', cls: 'hot' },
     { gap: '…' },
     { id: 'f-tnode', name: 'thread_node', type: 'list_head', note: '掛在同一個 thread group 的串列' } ] })
-.p('注意 <code>children</code> 和 <code>sibling</code> 的分工：同一個型別，一個當<b>頭</b>，一個當<b>節點</b>。建立新 process 時，<code>copy_process()</code> 兩行就把它掛上兩條串列：')
+.p('注意 <code>children</code> 和 <code>sibling</code> 的分工：同一個型別，一個當<b>頭</b>，一個當<b>節點</b>。從每個箭頭的起點和終點，看它接的是哪一個欄位：')
+.fig({ type: 'tree', id: 'two', title: '同一個物件，同時在兩條串列上',
+  alt: '四個 task_struct：tasks 由上往下串起全部；init_task 的 children 接到 PID 1、PID 2 的 sibling；kthreadd 的 children 接到它的子行程的 sibling',
+  width: 390, height: 448,
+  legend: '一個大框是一個 task_struct，只畫用到的欄位。左欄的 tasks 是一條串列；從某個 children 接到 sibling 的是另一條，每個父行程各有一條。只畫 next，省略指回頭的箭頭和後面的 process。',
+  items: {
+    p0: { shape: 'box', x: 195, y: 50, w: 374, h: 84 },
+    t0: { shape: 'text', x: 372, y: 25, label: 'init_task（PID 0）', size: 14, anchor: 'end' },
+    k0: { shape: 'box', x: 66, y: 64, w: 92, h: 34, label: 'tasks', tone: 'accent' },
+    c0: { shape: 'box', x: 324, y: 64, w: 92, h: 34, label: 'children', tone: 'ok' },
+    p1: { shape: 'box', x: 195, y: 166, w: 374, h: 84 },
+    t1: { shape: 'text', x: 372, y: 141, label: 'PID 1', size: 14, anchor: 'end' },
+    k1: { shape: 'box', x: 66, y: 180, w: 92, h: 34, label: 'tasks', tone: 'accent' },
+    s1: { shape: 'box', x: 195, y: 180, w: 92, h: 34, label: 'sibling', tone: 'warn' },
+    p2: { shape: 'box', x: 195, y: 282, w: 374, h: 84 },
+    t2: { shape: 'text', x: 372, y: 257, label: 'PID 2 kthreadd', size: 14, anchor: 'end' },
+    k2: { shape: 'box', x: 66, y: 296, w: 92, h: 34, label: 'tasks', tone: 'accent' },
+    s2: { shape: 'box', x: 195, y: 296, w: 92, h: 34, label: 'sibling', tone: 'warn' },
+    c2: { shape: 'box', x: 324, y: 296, w: 92, h: 34, label: 'children', tone: 'ok' },
+    p3: { shape: 'box', x: 195, y: 398, w: 374, h: 84 },
+    t3: { shape: 'text', x: 372, y: 373, label: 'kthreadd 的子行程', size: 14, anchor: 'end' },
+    k3: { shape: 'box', x: 66, y: 412, w: 92, h: 34, label: 'tasks', tone: 'accent' },
+    s3: { shape: 'box', x: 195, y: 412, w: 92, h: 34, label: 'sibling', tone: 'warn' } },
+  edges: {
+    t01: { from: 'k0', to: 'k1' },
+    t12: { from: 'k1', to: 'k2' },
+    t23: { from: 'k2', to: 'k3' },
+    q1: { from: 'c0', to: 's1' },
+    q2: { from: 's1', to: 's2' },
+    q3: { from: 'c2', to: 's3' } } })
+.p('PID 1 和 PID 2 同時在 <code>tasks</code> 串列和 <code>init_task</code> 的 <code>children</code> 串列上，兩條串列各走各的欄位。最下面那個 process 也在 <code>tasks</code> 串列上，卻不在 <code>init_task</code> 的 <code>children</code> 串列上，因為它的父行程是 kthreadd。')
+.p('建立新 process 時，<code>copy_process()</code> 兩行就把它掛上兩條串列：')
 .code({ file: 'kernel/fork.c', fn: '__latent_entropy struct task_struct *copy_process(', from: 'if (thread_group_leader(p)) {', fromNear: 2533, to: '__this_cpu_inc(process_counts);', title: 'copy_process()（節錄：thread group leader 分支的前半）', near: 2440, skip: [['if (is_child_reaper(pid)) {', 'p->signal->autoreap = 1;']],
   focus: { sib: { has: 'list_add_tail(&p->sibling, &p->real_parent->children);', refs: ['f-sibling', 'f-children'] }, tasks: { has: 'list_add_tail_rcu(&p->tasks, &init_task.tasks);', refs: ['f-tasks'] } } })
 .p(`第一行把 ${r('f-sibling', '<code>p-&gt;sibling</code>')} 掛到父行程的 ${r('f-children', '<code>children</code>')}。第二行把 ${r('f-tasks', '<code>p-&gt;tasks</code>')} 掛到全系統串列。<b>兩次插入都不配置記憶體，所以這裡沒有任何失敗路徑。</b>`)
 .aside('<p>第二行是 <code>_rcu</code> 版本：讀全系統串列的人（<code>for_each_process</code>）可以不拿鎖。代價是拿掉節點後不能馬上釋放物件，要等所有讀者離開。</p>', { kind: 'deep' })
-.conclude('<b>手法：讓物件自帶「被組織起來」所需的欄位</b>，加入任何容器都不會失敗。',
+.conclude('<b>手法：讓物件自帶「被組織起來」所需的欄位</b>。加入串列、hlist、rbtree 都不用配置記憶體，所以不會失敗。',
   { proof: 'GDB 裡 <code>init_task.children.next</code> 減 1384、<code>init_task.tasks.next</code> 減 1128，得到同一個 <code>task_struct</code>。' })
 
 .section('讓移除不用搜尋，也讓誤用馬上爆炸', {

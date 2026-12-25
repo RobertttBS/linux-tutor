@@ -14,16 +14,42 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
   goal: '用一個位址走幾個節點就找到包住它的區間。',
   problem: '一個 process 有許多不重疊的映射（VMA）。page fault 給你一個位址。紅黑樹每個節點只放一段，走十幾層，每層讀一個散在各處的物件。' })
 .p('maple tree 是 B-tree：一個節點放一排分界值和一排子指標。節點固定 256 位元組：')
-.code({ file: MH, fn: 'struct maple_range_64 {', focus: { piv: { has: 'unsigned long pivot[MAPLE_RANGE64_SLOTS - 1];', refs: ['m-p'] }, slot: { has: 'void __rcu *slot[MAPLE_RANGE64_SLOTS];', refs: ['m-s'] } } })
+.code({ file: MH, fn: 'struct maple_range_64 {', focus: { piv: { has: 'unsigned long pivot[MAPLE_RANGE64_SLOTS - 1];', refs: ['mn-p1'] }, slot: { has: 'void __rcu *slot[MAPLE_RANGE64_SLOTS];', refs: ['mn-s1'] } } })
 .p('這是葉節點常用的格式：16 個 <code>slot</code>、15 個 <code>pivot</code>。<b><code>pivot[i]</code> 是 <code>slot[i]</code> 那一段的最後一個索引（包含）</b>。')
 .p('<code>mm_mt</code> 開了 <code>MT_FLAGS_ALLOC_RANGE</code>，它的非葉節點是另一種格式。只有 10 格，多一排 <code>gap[]</code>：記每個子樹裡最大的空洞。', { cite: ['include/linux/mm_types.h', '#define MM_MT_FLAGS'] })
 .code({ file: MH, fn: 'struct maple_arange_64 {', focus: { g: 'unsigned long gap[MAPLE_ARANGE64_SLOTS];' } })
 .p('兩種格式都有 <code>pivot</code> 和 <code>slot</code>，查找走同一個迴圈：在節點裡找第一個大於等於目標的 pivot。')
 .code({ file: MC, fn: 'static inline void *mtree_lookup_walk(struct ma_state *mas)', from: 'do {', to: '} while (!ma_is_leaf(type));', toNear: 3010,
   focus: { scan: 'if (pivots[offset] >= mas->index)', next: 'next = mt_slot(mas->tree, slots, offset);' } })
-.fig({ type: 'memory', id: 'mn', title: '一個葉節點（示意值）', regions: [
-  { id: 'm-p', label: 'pivot', sub: '0x0fff, 0x1fff, 0x3fff …', w: 6, cls: 'info' }, { id: 'm-s', label: 'slot', sub: 'NULL, VMA A, NULL, VMA B …', w: 6, cls: 'data' } ],
+.p('用位址 <code>0x1800</code> 走一次。看它跟哪幾個 pivot 比過，最後停在第幾格：')
+.fig({ type: 'tree', id: 'mn', title: '用 pivot 找出位址落在第幾格', alt: '四段位址對齊葉節點的四個 pivot 和四個 slot。0x0fff 比 0x1800 小，0x1fff 夠大，所以選第 1 格，也就是 VMA A', width: 390, height: 326,
+  items: {
+    frame: { shape: 'box', x: 195, y: 221, w: 382, h: 198, tone: 'plain' },
+    q: { shape: 'text', x: 150, y: 18, label: '找 0x1800', size: 14 },
+    at: { shape: 'text', x: 16, y: 102, label: '位址空間（寬度不按比例）', size: 14, anchor: 'start' },
+    pt: { shape: 'text', x: 18, y: 163, label: 'pivot[i]：這一段的最後一個位址', size: 14, anchor: 'start' },
+    st: { shape: 'text', x: 18, y: 302, label: 'slot[i]：這一段放什麼', size: 14, anchor: 'start' },
+    r0: { shape: 'bar', x: 16, y: 66, w: 88, h: 34, label: '空洞', tone: 'mute' },
+    i0: { shape: 'text', x: 60, y: 138, label: '第 0 格', size: 14 },
+    p0: { shape: 'box', x: 60, y: 204, w: 84, h: 50, label: '0x0fff', sub: '太小', tone: 'plain' },
+    s0: { shape: 'box', x: 60, y: 266, w: 84, h: 38, label: 'NULL', tone: 'mute' },
+    r1: { shape: 'bar', x: 106, y: 66, w: 88, h: 34, label: 'VMA A', tone: 'accent' },
+    i1: { shape: 'text', x: 150, y: 138, label: '第 1 格', size: 14 },
+    p1: { shape: 'box', x: 150, y: 204, w: 84, h: 50, label: '0x1fff', sub: '夠大，選它', tone: 'warn' },
+    s1: { shape: 'box', x: 150, y: 266, w: 84, h: 38, label: 'VMA A', tone: 'accent' },
+    r2: { shape: 'bar', x: 196, y: 66, w: 88, h: 34, label: '空洞', tone: 'mute' },
+    i2: { shape: 'text', x: 240, y: 138, label: '第 2 格', size: 14 },
+    p2: { shape: 'box', x: 240, y: 204, w: 84, h: 50, label: '0x3fff', sub: '不用看', tone: 'plain' },
+    s2: { shape: 'box', x: 240, y: 266, w: 84, h: 38, label: 'NULL', tone: 'mute' },
+    r3: { shape: 'bar', x: 286, y: 66, w: 88, h: 34, label: 'VMA B', tone: 'ok' },
+    i3: { shape: 'text', x: 330, y: 138, label: '第 3 格', size: 14 },
+    p3: { shape: 'box', x: 330, y: 204, w: 84, h: 50, label: '0x4fff', sub: '不用看', tone: 'plain' },
+    s3: { shape: 'box', x: 330, y: 266, w: 84, h: 38, label: 'VMA B', tone: 'ok' },
+  },
+  edges: { eq: { from: 'q', to: 'r1' } }, hot: ['r1', 'p1', 's1'],
+  legend: '外框是一個葉節點。示意值，只畫前 4 格；葉節點有 15 個 pivot、16 個 slot。',
   caption: '空洞也佔一格（NULL）。所以區間不相鄰時，格子用得比較快。' })
+.p('第 1 格的 pivot 是第一個大於等於 <code>0x1800</code> 的，所以答案是同一格的 slot：VMA A。VMA A 的範圍是 <code>[0x1000, 0x2000)</code>，存進樹時最後一個位址是 <code>vm_end - 1</code>，所以 pivot 是 <code>0x1fff</code>。如果位址落在空洞，查到的就是 <code>NULL</code>。', { cite: ['mm/vma.h', '__mas_set_range(&vmi->mas, vma->vm_start, vma->vm_end - 1);', 736] })
 .conclude('<b>手法：把比較用的值集中放在一個小節點裡</b>，讀一個節點就能在十到十六段裡分出方向。',
   { proof: 'module：<code>sizeof(struct maple_node)=256</code>，在 arm64 佔 4 條 64 B 的 cache line（葉節點的 <code>parent</code> 和 <code>pivot</code> 在前 2 條）。1024 個相鄰的單點區間，樹高 <code>3</code>；同樣資料的 rbtree 深度 <code>18</code>。' })
 

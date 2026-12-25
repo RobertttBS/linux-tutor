@@ -204,13 +204,422 @@ svg g.go{cursor:pointer}
   .hero h1{font-size:26px} .ix-hero h1{font-size:28px}
   .pn{grid-template-columns:1fr}
 }
-@media (max-width:640px){ .tbl th{min-width:4.5em} figure.fig .body{overflow-x:auto} figure.fig svg{width:auto;min-width:680px} }
+@media (max-width:640px){ figure.fig{padding-left:8px;padding-right:8px} .tbl th{min-width:4.5em} figure.fig .body{overflow-x:auto} figure.fig svg{width:auto;min-width:680px} }
 @media print{ .top,nav.toc{display:none} .wrap{display:block} body{background:#fff} }
 @media (prefers-reduced-motion: reduce){
   html{scroll-behavior:auto}
   svg [data-ref]{transition:none}
 }
 /* anim / tree / timeline：播放器樣式只在用到的頁面內嵌，外觀沿用本頁的 token */
+/* anim-figure player styles. Host vars (--panel --ink --mute --line --accent --active --chg) win when defined. */
+:root {
+  --af-bg: #f6f7f9;
+  --af-panel: #ffffff;
+  --af-ink: #1c2330;
+  --af-mute: #545e6e;
+  --af-line: #dfe3ea;
+  --af-accent: #174699;
+  --af-accent-stroke: #2f6fdd;
+  --af-active: #fff3bf;
+  --af-chg: #8f6000;
+  --af-plain-fill: #f8f9fb;
+  --af-plain-stroke: #9aa4b4;
+  --af-accent-fill: #edf3fe;
+  --af-ok-fill: #ebf7ef;
+  --af-ok-stroke: #257a44;
+  --af-ok-ink: #196134;
+  --af-warn-fill: #fff7df;
+  --af-warn-stroke: #a06a00;
+  --af-warn-ink: #7a5200;
+  --af-red-fill: #c23030;
+  --af-red-stroke: #8e1f1f;
+  --af-red-ink: #ffffff;
+  --af-blk-fill: #2b3340;
+  --af-blk-stroke: #1c2330;
+  --af-blk-ink: #ffffff;
+  --af-mute-fill: #f1f3f6;
+  --af-mute-stroke: #7a8494;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --af-bg: #12151b;
+    --af-panel: #1b2029;
+    --af-ink: #e4e8ef;
+    --af-mute: #9aa7ba;
+    --af-line: #2c3441;
+    --af-accent: #a8c9ff;
+    --af-accent-stroke: #6ea3ff;
+    --af-active: #3d3510;
+    --af-chg: #e8b931;
+    --af-plain-fill: #232a35;
+    --af-plain-stroke: #586477;
+    --af-accent-fill: #1b2b4a;
+    --af-ok-fill: #173124;
+    --af-ok-stroke: #4ac97a;
+    --af-ok-ink: #8de0ad;
+    --af-warn-fill: #382c10;
+    --af-warn-stroke: #e0ac22;
+    --af-warn-ink: #f7d26a;
+    --af-red-fill: #b82d2d;
+    --af-red-stroke: #e57070;
+    --af-red-ink: #ffffff;
+    --af-blk-fill: #090c10;
+    --af-blk-stroke: #6e7b91;
+    --af-blk-ink: #f2f5fa;
+    --af-mute-fill: #1e242e;
+    --af-mute-stroke: #6c788b;
+  }
+}
+
+:root[data-theme="dark"] {
+  --af-bg: #12151b;
+  --af-panel: #1b2029;
+  --af-ink: #e4e8ef;
+  --af-mute: #9aa7ba;
+  --af-line: #2c3441;
+  --af-accent: #a8c9ff;
+  --af-accent-stroke: #6ea3ff;
+  --af-active: #3d3510;
+  --af-chg: #e8b931;
+  --af-plain-fill: #232a35;
+  --af-plain-stroke: #586477;
+  --af-accent-fill: #1b2b4a;
+  --af-ok-fill: #173124;
+  --af-ok-stroke: #4ac97a;
+  --af-ok-ink: #8de0ad;
+  --af-warn-fill: #382c10;
+  --af-warn-stroke: #e0ac22;
+  --af-warn-ink: #f7d26a;
+  --af-red-fill: #b82d2d;
+  --af-red-stroke: #e57070;
+  --af-red-ink: #ffffff;
+  --af-blk-fill: #090c10;
+  --af-blk-stroke: #6e7b91;
+  --af-blk-ink: #f2f5fa;
+  --af-mute-fill: #1e242e;
+  --af-mute-stroke: #6c788b;
+}
+
+.af-fig {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 16px;
+  background: var(--panel, var(--af-panel));
+  color: var(--ink, var(--af-ink));
+  border: 1px solid var(--line, var(--af-line));
+  border-radius: 10px;
+  font: 16px/1.6 system-ui, "PingFang TC", "Noto Sans TC", sans-serif;
+  overflow-x: hidden;
+}
+
+.af-fig:focus-visible {
+  outline: 2px solid var(--accent, var(--af-accent-stroke));
+  outline-offset: 2px;
+}
+
+.af-title {
+  margin: 0 0 10px;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.af-stage {
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.af-svg {
+  display: block;
+  margin: 0 auto;
+  width: 100%;
+  height: auto;
+  font-family: system-ui, "PingFang TC", "Noto Sans TC", sans-serif;
+}
+
+.af-legend {
+  margin: 8px 0 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--mute, var(--af-mute));
+}
+
+.af-code-wrap {
+  margin: 10px 0 0;
+  border: 1px solid var(--line, var(--af-line));
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.af-cite {
+  padding: 3px 10px;
+  font: 12px/1.4 ui-monospace, Menlo, Consolas, monospace;
+  color: var(--mute, var(--af-mute));
+  border-bottom: 1px solid var(--line, var(--af-line));
+  background: var(--af-plain-fill);
+}
+
+.af-code {
+  margin: 0;
+  padding: 4px 0;
+  font: 13px/1.65 ui-monospace, Menlo, Consolas, monospace;
+  overflow-x: auto;
+  max-width: 100%;
+}
+
+.af-line {
+  display: block;
+  width: max-content;
+  min-width: 100%;
+  box-sizing: border-box;
+  padding: 0 10px;
+  border-left: 3px solid transparent;
+  white-space: pre;
+}
+
+.af-line.af-on {
+  background: var(--active, var(--af-active));
+  border-left-color: var(--chg, var(--af-chg));
+  font-weight: 600;
+}
+
+.af-cap {
+  display: grid;
+  margin: 10px 0 8px;
+  line-height: 1.65;
+}
+
+.af-cap > span {
+  grid-area: 1 / 1;
+}
+
+.af-cap-sizer {
+  visibility: hidden;
+}
+
+.af-cap-live {
+  visibility: visible;
+}
+
+.af-ctrl {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.af-btn {
+  font: inherit;
+  font-size: 14px;
+  color: var(--ink, var(--af-ink));
+  background: transparent;
+  border: 1px solid var(--line, var(--af-line));
+  border-radius: 6px;
+  padding: 4px 14px;
+  cursor: pointer;
+}
+
+.af-btn:hover:not(:disabled) {
+  border-color: var(--mute, var(--af-mute));
+}
+
+.af-btn:focus-visible {
+  outline: 2px solid var(--accent, var(--af-accent-stroke));
+  outline-offset: 2px;
+}
+
+.af-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.af-count {
+  margin-left: 4px;
+  font-size: 14px;
+  color: var(--mute, var(--af-mute));
+  font-variant-numeric: tabular-nums;
+}
+
+/* SVG shapes and tones */
+.af-arr {
+  fill: var(--mute, var(--af-mute));
+}
+
+.af-arr-hot {
+  fill: var(--chg, var(--af-chg));
+}
+
+.af-edge line {
+  stroke: var(--mute, var(--af-mute));
+  stroke-width: 2;
+}
+
+.af-edge.af-dashed line {
+  stroke-dasharray: 6 4;
+}
+
+.af-edge.af-hot line {
+  stroke: var(--chg, var(--af-chg));
+  stroke-width: 4;
+}
+
+.af-edge-label {
+  font-size: 13px;
+  font-weight: 600;
+  fill: var(--ink, var(--af-ink));
+  paint-order: stroke fill;
+  stroke: var(--panel, var(--af-panel));
+  stroke-width: 5px;
+  stroke-linejoin: round;
+}
+
+.af-edge-label.af-hot {
+  font-weight: 700;
+}
+
+.af-body {
+  stroke-width: 2;
+}
+
+.af-label {
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.af-sub {
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.af-bar-label {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.af-free-text {
+  font-weight: 600;
+  fill: var(--ink, var(--af-ink));
+}
+
+.af-hot-ring {
+  fill: none;
+  stroke: var(--chg, var(--af-chg));
+  stroke-width: 2;
+  stroke-dasharray: 4 3;
+}
+
+.af-text-hot {
+  fill: var(--active, var(--af-active));
+  stroke: var(--chg, var(--af-chg));
+  stroke-width: 2;
+}
+
+.af-item.af-hot .af-body {
+  stroke: var(--chg, var(--af-chg));
+  stroke-width: 3.5;
+}
+
+.af-shape-vline .af-body {
+  stroke: var(--mute, var(--af-mute));
+  stroke-width: 2;
+  stroke-dasharray: 5 4;
+}
+
+.af-shape-vline.af-hot .af-body {
+  stroke: var(--chg, var(--af-chg));
+  stroke-width: 4;
+  stroke-dasharray: none;
+}
+
+/* Tones */
+.af-tone-plain .af-body {
+  fill: var(--af-plain-fill);
+  stroke: var(--af-plain-stroke);
+}
+.af-tone-plain .af-label,
+.af-tone-plain .af-sub,
+.af-tone-plain .af-bar-label {
+  fill: var(--ink, var(--af-ink));
+}
+
+.af-tone-accent .af-body {
+  fill: var(--af-accent-fill);
+  stroke: var(--af-accent-stroke);
+}
+.af-tone-accent .af-label,
+.af-tone-accent .af-sub,
+.af-tone-accent .af-bar-label {
+  fill: var(--af-accent);
+}
+
+.af-tone-ok .af-body {
+  fill: var(--af-ok-fill);
+  stroke: var(--af-ok-stroke);
+}
+.af-tone-ok .af-label,
+.af-tone-ok .af-sub,
+.af-tone-ok .af-bar-label {
+  fill: var(--af-ok-ink);
+}
+
+.af-tone-warn .af-body {
+  fill: var(--af-warn-fill);
+  stroke: var(--af-warn-stroke);
+}
+.af-tone-warn .af-label,
+.af-tone-warn .af-sub,
+.af-tone-warn .af-bar-label {
+  fill: var(--af-warn-ink);
+}
+
+.af-tone-red .af-body {
+  fill: var(--af-red-fill);
+  stroke: var(--af-red-stroke);
+}
+.af-tone-red .af-label,
+.af-tone-red .af-sub,
+.af-tone-red .af-bar-label {
+  fill: var(--af-red-ink);
+}
+
+.af-tone-black .af-body {
+  fill: var(--af-blk-fill);
+  stroke: var(--af-blk-stroke);
+}
+.af-tone-black .af-label,
+.af-tone-black .af-sub,
+.af-tone-black .af-bar-label {
+  fill: var(--af-blk-ink);
+}
+
+.af-tone-mute .af-body {
+  fill: var(--af-mute-fill);
+  stroke: var(--af-mute-stroke);
+  stroke-dasharray: 5 4;
+}
+.af-tone-mute .af-label,
+.af-tone-mute .af-sub,
+.af-tone-mute .af-bar-label {
+  fill: var(--mute, var(--af-mute));
+}
+
+/* 手機：程式碼少一點橫向捲動 */
+@media (max-width: 520px) {
+  .af-code {
+    font-size: 12px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .af-fig, .af-fig * {
+    transition: none !important;
+    animation: none !important;
+  }
+}
 
 figure.fig .af-fig{max-width:none;overflow:visible;padding:0;border:0;background:none;--mute:var(--ink2);--chg:var(--need-ink)}
 figure.fig .af-svg{width:100%;overflow:visible}
@@ -223,9 +632,731 @@ figure.fig .af-next{border-color:var(--accent);color:var(--accent)}
 <body>
 <div class="top"><a id="home" href="index.html">⌂</a><span id="crumb"></span><span class="sp"></span><button id="theme" type="button" title="切換深淺色">◐</button></div>
 <div class="wrap" id="wrap"></div>
-<script></script>
+<script>/* 從 ~/.claude/skills/anim-figure 複製後修改；本專案以這份為準。
+   差異：mount(host, spec, {ref, onDraw}) 讓圖上的元素能跟正文互相點亮；沒有 steps 的 spec 畫成靜態圖，不顯示按鈕；
+   最後一步的播放鈕寫「重播」。
+   anim-figure player: classic script defining global AnimFigure = { mount }.
+   Also loadable in Node via require() for { stateAt, frameAt }. */
+(function (root) {
+  'use strict';
+
+  var SVG_NS = 'http://www.w3.org/2000/svg';
+  var TRANSITION_MS = 700;
+  // The line stops at the arrowhead's base, so a thick line never covers the tip.
+  var HEAD = 11, HEAD_HOT = 17, TIP_GAP = 2;
+  var figSeq = 0;
+
+  var SHAPE_DEFAULTS = {
+    circle: { r: 26, tone: 'plain' },
+    box: { w: 120, h: 44, tone: 'plain' },
+    tri: { w: 64, h: 54, tone: 'plain' },
+    bar: { w: 1, h: 24, tone: 'plain' },
+    vline: { h: 40, tone: 'plain' },
+    text: { size: 16, anchor: 'middle', tone: 'plain' },
+  };
+
+  function isWide(cp) {
+    return (
+      (cp >= 0x1100 && cp <= 0x115f) ||
+      (cp >= 0x2e80 && cp <= 0x303e) ||
+      (cp >= 0x3040 && cp <= 0xa4cf) ||
+      (cp >= 0xac00 && cp <= 0xd7a3) ||
+      (cp >= 0xf900 && cp <= 0xfaff) ||
+      (cp >= 0xfe10 && cp <= 0xfe6f) ||
+      (cp >= 0xff00 && cp <= 0xff60) ||
+      (cp >= 0xffe0 && cp <= 0xffe6) ||
+      (cp >= 0x20000 && cp <= 0x2fffd) ||
+      (cp >= 0x30000 && cp <= 0x3fffd)
+    );
+  }
+
+  function estTextWidth(text, size) {
+    var w = 0;
+    var s = String(text || '');
+    for (var i = 0; i < s.length; ) {
+      var cp = s.codePointAt(i);
+      w += isWide(cp) ? size : size * 0.58;
+      i += cp > 0xffff ? 2 : 1;
+    }
+    return w;
+  }
+
+  function clamp(v, lo, hi) {
+    return v < lo ? lo : v > hi ? hi : v;
+  }
+
+  function mix(a, b, k) {
+    return a + (b - a) * k;
+  }
+
+  function holdMs(say) {
+    return Math.max(1800, 90 * String(say || '').length);
+  }
+
+  function itemBox(it) {
+    var x = it.x, y = it.y;
+    if (it.shape === 'circle') {
+      var r = it.r;
+      return { x1: x - r, y1: y - r, x2: x + r, y2: y + r, cx: x, cy: y };
+    }
+    if (it.shape === 'box' || it.shape === 'tri') {
+      var hw = it.w / 2, hh = it.h / 2;
+      return { x1: x - hw, y1: y - hh, x2: x + hw, y2: y + hh, cx: x, cy: y };
+    }
+    if (it.shape === 'bar') {
+      var bh = it.h / 2;
+      return { x1: x, y1: y - bh, x2: x + it.w, y2: y + bh, cx: x + it.w / 2, cy: y };
+    }
+    if (it.shape === 'vline') {
+      var vh = it.h / 2;
+      return { x1: x, y1: y - vh, x2: x, y2: y + vh, cx: x, cy: y };
+    }
+    // text
+    var sz = it.size || 16;
+    var tw = estTextWidth(it.label, sz);
+    var anchor = it.anchor || 'middle';
+    var x1 = anchor === 'start' ? x : anchor === 'end' ? x - tw : x - tw / 2;
+    return {
+      x1: x1,
+      y1: y - sz * 0.5,
+      x2: x1 + tw,
+      y2: y + sz * 0.5,
+      cx: x1 + tw / 2,
+      cy: y,
+    };
+  }
+
+  // Ray from (cx, cy) along unit vector (dx, dy) against triangle edges.
+  function triBorder(it, dx, dy) {
+    var cx = it.x, cy = it.y, hw = it.w / 2, hh = it.h / 2;
+    var pts = [
+      [cx, cy - hh],
+      [cx + hw, cy + hh],
+      [cx - hw, cy + hh],
+    ];
+    var best = Infinity;
+    for (var i = 0; i < 3; i++) {
+      var p1 = pts[i], p2 = pts[(i + 1) % 3];
+      var sx = p2[0] - p1[0], sy = p2[1] - p1[1];
+      var denom = dx * sy - dy * sx;
+      if (Math.abs(denom) < 1e-9) continue;
+      var qx = p1[0] - cx, qy = p1[1] - cy;
+      var t = (qx * sy - qy * sx) / denom;
+      var u = (qx * dy - qy * dx) / denom;
+      if (t > 0 && u >= -1e-6 && u <= 1 + 1e-6 && t < best) best = t;
+    }
+    return isFinite(best) ? [cx + dx * best, cy + dy * best] : [cx, cy];
+  }
+
+  function boxBorder(b, dx, dy, pad) {
+    var hw = Math.max(0, (b.x2 - b.x1) / 2) + (pad || 0);
+    var hh = Math.max(0, (b.y2 - b.y1) / 2) + (pad || 0);
+    var tx = Math.abs(dx) > 1e-9 ? hw / Math.abs(dx) : Infinity;
+    var ty = Math.abs(dy) > 1e-9 ? hh / Math.abs(dy) : Infinity;
+    var t = Math.min(tx, ty);
+    if (!isFinite(t)) return [b.cx, b.cy];
+    return [b.cx + dx * t, b.cy + dy * t];
+  }
+
+  function borderPoint(it, dx, dy) {
+    if (it.shape === 'circle') {
+      return [it.x + dx * it.r, it.y + dy * it.r];
+    }
+    if (it.shape === 'tri') {
+      return triBorder(it, dx, dy);
+    }
+    var pad = it.shape === 'text' ? 2 : 0;
+    return boxBorder(itemBox(it), dx, dy, pad);
+  }
+
+  function stateAt(spec, stepIndex) {
+    var steps = spec.steps || [];
+    var idx = clamp(Math.floor(stepIndex), 0, Math.max(0, steps.length - 1));
+    var items = {};
+    var id;
+    for (id in spec.items) {
+      if (!Object.prototype.hasOwnProperty.call(spec.items, id)) continue;
+      var raw = spec.items[id];
+      var def = SHAPE_DEFAULTS[raw.shape] || {};
+      var it = {};
+      var k;
+      for (k in def) it[k] = def[k];
+      for (k in raw) {
+        if (Object.prototype.hasOwnProperty.call(raw, k)) it[k] = raw[k];
+      }
+      items[id] = it;
+    }
+
+    var hidden = Object.create(null);
+    if (Array.isArray(spec.hidden)) {
+      for (var h = 0; h < spec.hidden.length; h++) hidden[spec.hidden[h]] = true;
+    }
+
+    for (var s = 0; s <= idx; s++) {
+      var st = steps[s] || {};
+      if (st.set) {
+        for (id in st.set) {
+          if (!Object.prototype.hasOwnProperty.call(st.set, id) || !items[id]) continue;
+          var patch = st.set[id];
+          for (var p in patch) {
+            if (Object.prototype.hasOwnProperty.call(patch, p)) items[id][p] = patch[p];
+          }
+        }
+      }
+      if (Array.isArray(st.show)) {
+        for (var si = 0; si < st.show.length; si++) delete hidden[st.show[si]];
+      }
+      if (Array.isArray(st.hide)) {
+        for (var hi = 0; hi < st.hide.length; hi++) hidden[st.hide[hi]] = true;
+      }
+    }
+
+    for (id in items) items[id].visible = !hidden[id];
+
+    var edges = {};
+    if (spec.edges) {
+      for (id in spec.edges) {
+        if (!Object.prototype.hasOwnProperty.call(spec.edges, id)) continue;
+        var e = spec.edges[id];
+        var fromIt = items[e.from];
+        var toIt = items[e.to];
+        edges[id] = {
+          from: e.from,
+          to: e.to,
+          label: e.label,
+          dashed: !!e.dashed,
+          visible: !hidden[id] && !!(fromIt && fromIt.visible) && !!(toIt && toIt.visible),
+        };
+      }
+    }
+
+    var curStep = steps[idx] || {};
+    var hot = Array.isArray(curStep.hot) ? curStep.hot.slice() : [];
+    return {
+      step: idx,
+      say: curStep.say || '',
+      line: typeof curStep.line === 'number' ? curStep.line : null,
+      hot: hot,
+      items: items,
+      edges: edges,
+    };
+  }
+
+  var NUM_FIELDS = { x: 1, y: 1, w: 1, h: 1, r: 1, size: 1 };
+
+  function frameAt(spec, t) {
+    var steps = spec.steps || [];
+    var last = Math.max(0, steps.length - 1);
+    var ct = clamp(t, 0, last);
+    var i = Math.floor(ct);
+    var j = Math.min(i + 1, last);
+    var q = ct - i;
+    var k = q * q * (3 - 2 * q); // smoothstep
+
+    var a = stateAt(spec, i);
+    var b = stateAt(spec, j);
+    var cur = k < 0.5 ? a : b;
+    var hotSet = Object.create(null);
+    for (var hi = 0; hi < cur.hot.length; hi++) hotSet[cur.hot[hi]] = true;
+
+    var items = {};
+    var id;
+    for (id in a.items) {
+      var ai = a.items[id], bi = b.items[id], ci = k < 0.5 ? ai : bi;
+      var out = {};
+      var key;
+      for (key in ci) {
+        if (key === 'visible') continue;
+        if (NUM_FIELDS[key] && typeof ai[key] === 'number' && typeof bi[key] === 'number') {
+          out[key] = mix(ai[key], bi[key], k);
+        } else {
+          out[key] = ci[key];
+        }
+      }
+      out.opacity = mix(ai.visible ? 1 : 0, bi.visible ? 1 : 0, k);
+      out.visible = out.opacity > 0;
+      out.hot = !!hotSet[id];
+      items[id] = out;
+    }
+
+    var edges = {};
+    for (id in a.edges) {
+      var ae = a.edges[id], be = b.edges[id];
+      var op = mix(ae.visible ? 1 : 0, be.visible ? 1 : 0, k);
+      edges[id] = {
+        from: ae.from,
+        to: ae.to,
+        label: ae.label,
+        dashed: ae.dashed,
+        opacity: op,
+        visible: op > 0,
+        hot: !!hotSet[id],
+      };
+    }
+
+    return {
+      t: ct,
+      k: k,
+      step: cur.step,
+      say: cur.say,
+      line: cur.line,
+      hot: cur.hot,
+      items: items,
+      edges: edges,
+    };
+  }
+
+  function svgEl(tag, attrs, text) {
+    var node = document.createElementNS(SVG_NS, tag);
+    if (attrs) {
+      for (var k in attrs) {
+        if (attrs[k] !== undefined && attrs[k] !== null) {
+          node.setAttribute(k, String(attrs[k]));
+        }
+      }
+    }
+    if (text !== undefined && text !== null) node.textContent = String(text);
+    return node;
+  }
+
+  function htmlEl(tag, cls, text) {
+    var node = document.createElement(tag);
+    if (cls) node.className = cls;
+    if (text !== undefined && text !== null) node.textContent = String(text);
+    return node;
+  }
+
+  // 箭頭兩端與標籤中心。標籤離線的距離看方向：水平線留半個字高，垂直線留半個字寬。
+  function edgeGeom(edge, items) {
+    if (!edge.visible) return null;
+    var fIt = items[edge.from], tIt = items[edge.to];
+    if (!fIt || !tIt) return null;
+    var fb = itemBox(fIt), tb = itemBox(tIt);
+    var vx = tb.cx - fb.cx, vy = tb.cy - fb.cy;
+    var dist = Math.hypot(vx, vy);
+    if (dist < 1e-3) return null;
+    var dx = vx / dist, dy = vy / dist;
+    var p1 = borderPoint(fIt, dx, dy);
+    var p2 = borderPoint(tIt, -dx, -dy);
+    var back = (edge.hot ? HEAD_HOT : HEAD) + TIP_GAP;
+    var ex = p2[0] - dx * back;
+    var ey = p2[1] - dy * back;
+    if ((ex - p1[0]) * dx + (ey - p1[1]) * dy < 2) {
+      ex = p2[0];
+      ey = p2[1];
+    }
+    var nx = -dy, ny = dx;
+    if (ny > 0.1 || (Math.abs(ny) <= 0.1 && nx < 0)) {
+      nx = -nx;
+      ny = -ny;
+    }
+    var off = Math.abs(ny) * 12 + Math.abs(nx) * (estTextWidth(edge.label, 13) / 2 + 6);
+    return { p1: p1, ex: ex, ey: ey, lx: (p1[0] + ex) / 2 + nx * off, ly: (p1[1] + ey) / 2 + ny * off };
+  }
+
+  function renderEdge(edge, items, uid) {
+    var m = edgeGeom(edge, items);
+    if (!m) return null;
+    var p1 = m.p1, ex = m.ex, ey = m.ey;
+    var g = svgEl('g', {
+      class: 'af-edge' + (edge.hot ? ' af-hot' : '') + (edge.dashed ? ' af-dashed' : ''),
+      opacity: edge.opacity < 1 ? edge.opacity.toFixed(3) : undefined,
+    });
+    var markerId = uid + (edge.hot ? '-arr-hot' : '-arr');
+    g.appendChild(svgEl('line', {
+      x1: p1[0].toFixed(2),
+      y1: p1[1].toFixed(2),
+      x2: ex.toFixed(2),
+      y2: ey.toFixed(2),
+      'marker-end': 'url(#' + markerId + ')',
+    }));
+    if (edge.label) {
+      g.appendChild(svgEl('text', {
+        class: 'af-edge-label' + (edge.hot ? ' af-hot' : ''),
+        x: m.lx.toFixed(2),
+        y: m.ly.toFixed(2),
+        'text-anchor': 'middle',
+        'dominant-baseline': 'central',
+      }, edge.label));
+    }
+    return g;
+  }
+
+  function triPoints(x, y, hw, hh) {
+    return (
+      x.toFixed(2) + ',' + (y - hh).toFixed(2) + ' ' +
+      (x + hw).toFixed(2) + ',' + (y + hh).toFixed(2) + ' ' +
+      (x - hw).toFixed(2) + ',' + (y + hh).toFixed(2)
+    );
+  }
+
+  function renderItem(it) {
+    if (!it.visible) return null;
+    var tone = it.tone || 'plain';
+    var cls = 'af-item af-shape-' + it.shape + ' af-tone-' + tone + (it.hot ? ' af-hot' : '');
+    var g = svgEl('g', {
+      class: cls,
+      opacity: it.opacity < 1 ? it.opacity.toFixed(3) : undefined,
+    });
+    var x = it.x, y = it.y;
+
+    if (it.shape === 'circle') {
+      var r = it.r;
+      if (it.hot) {
+        g.appendChild(svgEl('circle', { class: 'af-hot-ring', cx: x, cy: y, r: r + 5 }));
+      }
+      g.appendChild(svgEl('circle', { class: 'af-body', cx: x, cy: y, r: r }));
+      if (it.label) {
+        g.appendChild(svgEl('text', {
+          class: 'af-label', x: x, y: it.sub ? y - 7 : y,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.label));
+      }
+      if (it.sub) {
+        g.appendChild(svgEl('text', {
+          class: 'af-sub', x: x, y: y + 10,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.sub));
+      }
+    } else if (it.shape === 'box') {
+      var hw = it.w / 2, hh = it.h / 2;
+      if (it.hot) {
+        g.appendChild(svgEl('rect', {
+          class: 'af-hot-ring', x: x - hw - 4.5, y: y - hh - 4.5,
+          width: it.w + 9, height: it.h + 9, rx: 10,
+        }));
+      }
+      g.appendChild(svgEl('rect', {
+        class: 'af-body', x: x - hw, y: y - hh, width: it.w, height: it.h, rx: 7,
+      }));
+      if (it.label) {
+        g.appendChild(svgEl('text', {
+          class: 'af-label', x: x, y: it.sub ? y - 9 : y,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.label));
+      }
+      if (it.sub) {
+        g.appendChild(svgEl('text', {
+          class: 'af-sub', x: x, y: y + 11,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.sub));
+      }
+    } else if (it.shape === 'tri') {
+      var thw = it.w / 2, thh = it.h / 2;
+      if (it.hot) {
+        g.appendChild(svgEl('polygon', {
+          class: 'af-hot-ring',
+          points: triPoints(x, y, thw + 6, thh + 6),
+        }));
+      }
+      g.appendChild(svgEl('polygon', {
+        class: 'af-body', points: triPoints(x, y, thw, thh),
+      }));
+      if (it.label) {
+        g.appendChild(svgEl('text', {
+          class: 'af-label', x: x, y: y + it.h * 0.16,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.label));
+      }
+    } else if (it.shape === 'bar') {
+      var bh = it.h / 2;
+      if (it.hot) {
+        g.appendChild(svgEl('rect', {
+          class: 'af-hot-ring', x: x - 3.5, y: y - bh - 3.5,
+          width: it.w + 7, height: it.h + 7, rx: 7,
+        }));
+      }
+      g.appendChild(svgEl('rect', {
+        class: 'af-body', x: x, y: y - bh, width: it.w, height: it.h, rx: 4,
+      }));
+      if (it.label) {
+        g.appendChild(svgEl('text', {
+          class: 'af-bar-label', x: x + it.w / 2, y: y,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.label));
+      }
+    } else if (it.shape === 'vline') {
+      var vh = it.h / 2;
+      g.appendChild(svgEl('line', {
+        class: 'af-body', x1: x, y1: y - vh, x2: x, y2: y + vh,
+      }));
+      if (it.label) {
+        g.appendChild(svgEl('text', {
+          class: 'af-sub', x: x, y: y - vh - 10,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.label));
+      }
+    } else if (it.shape === 'text') {
+      var sz = it.size || 16;
+      if (it.hot) {
+        var b = itemBox(it);
+        g.appendChild(svgEl('rect', {
+          class: 'af-text-hot',
+          x: b.x1 - 6, y: b.y1 - 4,
+          width: (b.x2 - b.x1) + 12, height: (b.y2 - b.y1) + 8, rx: 5,
+        }));
+      }
+      g.appendChild(svgEl('text', {
+        class: 'af-free-text',
+        x: x, y: y,
+        'font-size': sz,
+        'text-anchor': it.anchor || 'middle',
+        'dominant-baseline': 'central',
+      }, it.label || ''));
+    }
+    return g;
+  }
+
+  function mount(host, spec, opt) {
+    opt = opt || {};
+    var isStatic = !spec.steps;
+    if (isStatic) spec = Object.assign({}, spec, { steps: [{ say: '', hot: spec.hot || [] }] });
+    var uid = 'af-' + (++figSeq);
+    var steps = spec.steps || [];
+    var last = Math.max(0, steps.length - 1);
+    var still = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    host.classList.add('af-fig');
+    if (!isStatic) host.setAttribute('tabindex', '0');
+    host.setAttribute('role', 'region');
+    host.setAttribute('aria-label', spec.title || spec.alt || '');
+    host.replaceChildren();
+
+    if (spec.title) {
+      host.appendChild(htmlEl('h2', 'af-title', spec.title));
+    }
+
+    var stage = htmlEl('div', 'af-stage');
+    var svg = svgEl('svg', {
+      class: 'af-svg',
+      viewBox: '-6 -6 ' + (spec.width + 12) + ' ' + (spec.height + 12),   // 留 6 給靠邊物件的強調外框
+      role: 'img',
+      'aria-label': spec.alt || '',
+    });
+    svg.style.minWidth = (spec.width * 0.8) + 'px';
+    svg.style.maxWidth = (spec.width * 1.4) + 'px';
+
+    var defs = svgEl('defs');
+    function makeMarker(id, cls, size) {
+      var m = svgEl('marker', {
+        id: id,
+        viewBox: '0 0 10 10',
+        refX: '0',
+        refY: '5',
+        markerWidth: size,
+        markerHeight: size,
+        markerUnits: 'userSpaceOnUse',
+        orient: 'auto',
+      });
+      m.appendChild(svgEl('path', { d: 'M0 1 L10 5 L0 9 Z', class: cls }));
+      return m;
+    }
+    defs.appendChild(makeMarker(uid + '-arr', 'af-arr', HEAD));
+    defs.appendChild(makeMarker(uid + '-arr-hot', 'af-arr-hot', HEAD_HOT));
+    svg.appendChild(defs);
+
+    var scene = svgEl('g', { class: 'af-scene' });
+    svg.appendChild(scene);
+    stage.appendChild(svg);
+    host.appendChild(stage);
+
+    if (spec.legend) {
+      host.appendChild(htmlEl('p', 'af-legend', spec.legend));
+    }
+
+    var lineEls = [];
+    if (spec.code && Array.isArray(spec.code.lines) && spec.code.lines.length) {
+      var codeWrap = htmlEl('div', 'af-code-wrap');
+      if (spec.code.cite) {
+        codeWrap.appendChild(htmlEl('div', 'af-cite', spec.code.cite));
+      }
+      var pre = htmlEl('pre', 'af-code');
+      for (var li = 0; li < spec.code.lines.length; li++) {
+        var ln = htmlEl('span', 'af-line', spec.code.lines[li] || ' ');
+        lineEls.push(ln);
+        pre.appendChild(ln);
+      }
+      codeWrap.appendChild(pre);
+      host.appendChild(codeWrap);
+    }
+
+    // Reserve height for longest caption using stacked CSS grid cells.
+    var cap = htmlEl('div', 'af-cap');
+    for (var ci = 0; ci < steps.length; ci++) {
+      var sizer = htmlEl('span', 'af-cap-sizer', steps[ci].say || '');
+      sizer.setAttribute('aria-hidden', 'true');
+      cap.appendChild(sizer);
+    }
+    var capLive = htmlEl('span', 'af-cap-live', '');
+    capLive.setAttribute('aria-live', 'polite');
+    cap.appendChild(capLive);
+    if (!isStatic) host.appendChild(cap);
+
+    var ctrl = htmlEl('div', 'af-ctrl');
+    var prevBtn = htmlEl('button', 'af-btn af-prev', '上一步');
+    prevBtn.type = 'button';
+    var nextBtn = htmlEl('button', 'af-btn af-next', '下一步');
+    nextBtn.type = 'button';
+    var playBtn = htmlEl('button', 'af-btn af-play', '播放');
+    playBtn.type = 'button';
+    var countEl = htmlEl('span', 'af-count', '1 / ' + steps.length);
+    ctrl.appendChild(prevBtn);
+    ctrl.appendChild(nextBtn);
+    ctrl.appendChild(playBtn);
+    ctrl.appendChild(countEl);
+    if (!isStatic) host.appendChild(ctrl);
+
+    var at = 0;
+    var curT = 0;
+    var run = 0;
+    var rafId = 0;
+    var timer = 0;
+    var playing = false;
+
+    function draw(t) {
+      var fr = frameAt(spec, t);
+      curT = fr.t;
+      var nodes = [];
+      var id, node;
+      function addItem(k) {
+        var n = renderItem(fr.items[k]);
+        if (n) { if (opt.ref) n.setAttribute('data-ref', opt.ref + k); nodes.push(n); }
+      }
+      // 沒有 label 的 box 是外框：最先畫，箭頭才不會被它蓋住。其餘物件畫在箭頭上面，蓋住接點。
+      function isFrame(it) { return it.shape === 'box' && !it.label; }
+      for (id in fr.items) if (isFrame(fr.items[id])) addItem(id);
+      for (id in fr.edges) {
+        node = renderEdge(fr.edges[id], fr.items, uid);
+        if (node) { if (opt.ref) node.setAttribute('data-ref', opt.ref + id); nodes.push(node); }
+      }
+      for (id in fr.items) if (!isFrame(fr.items[id])) addItem(id);
+      scene.replaceChildren.apply(scene, nodes);
+
+      for (var m = 0; m < lineEls.length; m++) {
+        lineEls[m].classList.toggle('af-on', fr.line === m);
+      }
+      if (capLive.textContent !== fr.say) capLive.textContent = fr.say;
+      countEl.textContent = (fr.step + 1) + ' / ' + steps.length;
+      prevBtn.disabled = fr.step <= 0;
+      nextBtn.disabled = fr.step >= last;
+      if (!playing) playBtn.textContent = fr.step >= last ? '重播' : '播放';
+      if (opt.onDraw) opt.onDraw();
+    }
+
+    function cancelAnim() {
+      run++;
+      if (rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+    }
+
+    function stop() {
+      playing = false;
+      if (timer) {
+        clearTimeout(timer);
+        timer = 0;
+      }
+      playBtn.textContent = at >= last ? '重播' : '播放';
+    }
+
+    function go(to, onDone) {
+      var target = clamp(to, 0, last);
+      var from = curT;
+      cancelAnim();
+      var myRun = run;
+      at = target;
+      if (still || target < from || target === from) {
+        draw(target);
+        if (onDone) onDone();
+        return;
+      }
+      var t0 = performance.now();
+      function tick(now) {
+        if (myRun !== run) return;
+        var p = clamp((now - t0) / TRANSITION_MS, 0, 1);
+        draw(p < 1 ? mix(from, target, p) : target);
+        if (p < 1) {
+          rafId = requestAnimationFrame(tick);
+        } else {
+          rafId = 0;
+          if (onDone) onDone();
+        }
+      }
+      rafId = requestAnimationFrame(tick);
+    }
+
+    function scheduleNext() {
+      if (!playing) return;
+      if (at >= last) {
+        stop();
+        return;
+      }
+      timer = setTimeout(function () {
+        timer = 0;
+        if (!playing) return;
+        go(at + 1, scheduleNext);
+      }, holdMs(steps[at].say));
+    }
+
+    prevBtn.addEventListener('click', function () {
+      stop();
+      go(Math.max(0, at - 1));
+    });
+    nextBtn.addEventListener('click', function () {
+      stop();
+      go(Math.min(last, at + 1));
+    });
+    playBtn.addEventListener('click', function () {
+      if (playing) {
+        stop();
+        return;
+      }
+      playing = true;
+      playBtn.textContent = '暫停';
+      if (at >= last) {
+        go(0, scheduleNext);
+      } else {
+        go(at + 1, scheduleNext);
+      }
+    });
+    host.addEventListener('keydown', function (e) {
+      if (e.altKey || e.ctrlKey || e.metaKey) return;
+      if (!host.contains(document.activeElement)) return;
+      if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        stop();
+        go(Math.max(0, at - 1));
+      } else if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        stop();
+        go(Math.min(last, at + 1));
+      }
+    });
+
+    draw(0);
+
+    return {
+      seek: function (t) {
+        stop();
+        cancelAnim();
+        var ct = clamp(Number(t) || 0, 0, last);
+        at = Math.round(ct);
+        draw(ct);
+      },
+      steps: steps.length,
+    };
+  }
+
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = { stateAt: stateAt, frameAt: frameAt, estTextWidth: estTextWidth, itemBox: itemBox, edgeGeom: edgeGeom, mount: mount };
+  } else {
+    root.AnimFigure = { mount: mount };
+  }
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+</script>
 <script>
-const D = {"v":1,"kind":"chapter","nav":{"prev":{"title":"Ch1 系統全貌與讀原始碼的方法","href":"../01-overview/index.html"},"next":{"title":"Ch3 開機","href":"../03-boot/index.html"},"viz":[{"title":"augmented rbtree：誰在維護摘要","href":"../../codeviz/02-data-structures/intro.html"},{"title":"一個 task 排進 augmented rbtree","href":"../../codeviz/02-data-structures/overview.html"},{"title":"augmented rbtree 插入：子樹摘要怎麼跟著變","href":"../../codeviz/02-data-structures/augmented-insert.html"}]},"lab":{"title":"同一批鍵，三種樹的形狀","html":"\u003cp>module \u003ccode>apps/ch02-lab\u003c/code> 把 \u003ccode>n\u003c/code> 個鍵依序放進 rbtree、XArray、maple tree，印出各自的高度。先猜：把鍵的間距 \u003ccode>stride\u003c/code> 從 1 改成 4096，哪幾棵樹的形狀會變？\u003c/p>\u003cpre>tools/module.sh apps/ch02-lab b1\ntools/vm.sh env MODS=apps/ch02-lab/lab.ko TEST=apps/ch02-lab/run.sh tools/qemu.sh b1\u003c/pre>\u003cp>第一行會印很多 \u003ccode>modpost: ... undefined!\u003c/code> 警告，可以忽略：這個 build 只做了 \u003ccode>modules_prepare\u003c/code>，沒有 \u003ccode>Module.symvers\u003c/code>。看到 \u003ccode>LD [M]  lab.ko\u003c/code> 就是成功。\u003c/p>\u003cp>想看別的組合，改 \u003ccode>apps/ch02-lab/run.sh\u003c/code> 裡的 \u003ccode>n=\u003c/code>、\u003ccode>stride=\u003c/code>。\u003c/p>","answer":"\u003cpre>n=1024 stride=1:    rbtree depth=18   xarray levels=2 nodes=17     maple height=3\nn=1024 stride=4096: rbtree depth=18   xarray levels=4 nodes=2065   maple height=4\u003c/pre>\u003cp>rbtree 只比大小，間距無關。XArray 用索引的 bit 當路線，稀疏時節點暴增（2065 × 576 B，約 1.1 MiB）。maple tree 存區間，空洞也佔格子，所以多一層，但遠比 XArray 平緩。\u003c/p>"},"series":{"title":"Ch2 kernel 的資料結構","subtitle":"C 沒有泛型，kernel 怎麼寫一次資料結構讓所有子系統用","count":5},"n":5,"title":"用區間找物件","predict":{"q":"一個 process 有幾百段不重疊的記憶體映射。page fault 時要用一個位址找到那一段。紅黑樹做得到，為什麼還要換？","a":"紅黑樹每走一層就讀一個散落各處的物件，cache miss 多，而且旋轉時不好讓讀的一方不拿鎖。一個節點放很多區間的 B-tree 兩者都比較好。"},"goal":"讓一個位址快速查到它落在哪一段區間，而且讀的一方可以用 RCU。","done":"你能說出 VMA 為什麼從 rbtree 加串列改成 maple tree。","question":null,"recall":"上回說到，XArray 用整數索引的每 6 bit 當路線。記憶體映射不是一個點，是一段區間，而且區間之間有空洞。","next":null,"verify":"\u003cp>在 \u003ccode>B1\u003c/code> 跑 \u003ccode>apps/ch02-lab\u003c/code>（\u003ccode>n=1024\u003c/code>）：\u003c/p>\u003cpre>stride=1     ch02 rbtree depth=18 …   ch02 maple height=3\nstride=4096  ch02 rbtree depth=18 …   ch02 maple height=4\nch02 vma comm=insmod count=8 map_count=8 mt_height=1\nch02 vma find_vma(start-1) returns a vma above addr: 1\u003c/pre>\u003cp>rbtree 的形狀只看鍵的大小順序，間距不影響。maple tree 在間距變大時多一層，因為每個空洞也佔一格。\u003c/p>","verifyFig":null,"sections":[{"title":"讓一個節點管很多段區間","goal":"用一個位址走幾個節點就找到包住它的區間。","problem":"一個 process 有許多不重疊的映射（VMA）。page fault 給你一個位址。紅黑樹每個節點只放一段，走十幾層，每層讀一個散在各處的物件。","lead":null,"blocks":[{"type":"p","html":"maple tree 是 B-tree：一個節點放一排分界值和一排子指標。節點固定 256 位元組："},{"type":"code","file":"include/linux/maple_tree.h","abs":"/Volumes/LinuxSrc/linux/include/linux/maple_tree.h","title":"struct maple_range_64","start":101,"end":111,"lines":[{"n":101,"t":"struct maple_range_64 {","off":false},{"n":102,"t":"    struct maple_pnode *parent;","off":false},{"n":103,"t":"    unsigned long pivot[MAPLE_RANGE64_SLOTS - 1];","off":false,"k":"piv","refs":["m-p"],"state":null},{"n":104,"t":"    union {","off":false},{"n":105,"t":"        void __rcu *slot[MAPLE_RANGE64_SLOTS];","off":false,"k":"slot","refs":["m-s"],"state":null},{"n":106,"t":"        struct {","off":false},{"n":107,"t":"            void __rcu *pad[MAPLE_RANGE64_SLOTS - 1];","off":false},{"n":108,"t":"            struct maple_metadata meta;","off":false},{"n":109,"t":"        };","off":false},{"n":110,"t":"    };","off":false},{"n":111,"t":"};","off":false}],"focus":{"piv":103,"slot":105},"note":null},{"type":"p","html":"這是葉節點常用的格式：16 個 \u003ccode>slot\u003c/code>、15 個 \u003ccode>pivot\u003c/code>。\u003cb>\u003ccode>pivot[i]\u003c/code> 是 \u003ccode>slot[i]\u003c/code> 那一段的最後一個索引（包含）\u003c/b>。"},{"type":"p","html":"\u003ccode>mm_mt\u003c/code> 開了 \u003ccode>MT_FLAGS_ALLOC_RANGE\u003c/code>，它的非葉節點是另一種格式。只有 10 格，多一排 \u003ccode>gap[]\u003c/code>：記每個子樹裡最大的空洞。","cite":[{"file":"include/linux/mm_types.h","abs":"/Volumes/LinuxSrc/linux/include/linux/mm_types.h","has":"#define MM_MT_FLAGS","line":1500,"approx":null}]},{"type":"code","file":"include/linux/maple_tree.h","abs":"/Volumes/LinuxSrc/linux/include/linux/maple_tree.h","title":"struct maple_arange_64","start":122,"end":128,"lines":[{"n":122,"t":"struct maple_arange_64 {","off":false},{"n":123,"t":"    struct maple_pnode *parent;","off":false},{"n":124,"t":"    unsigned long pivot[MAPLE_ARANGE64_SLOTS - 1];","off":false},{"n":125,"t":"    void __rcu *slot[MAPLE_ARANGE64_SLOTS];","off":false},{"n":126,"t":"    unsigned long gap[MAPLE_ARANGE64_SLOTS];","off":false,"k":"g","refs":[],"state":null},{"n":127,"t":"    struct maple_metadata meta;","off":false},{"n":128,"t":"};","off":false}],"focus":{"g":126},"note":null},{"type":"p","html":"兩種格式都有 \u003ccode>pivot\u003c/code> 和 \u003ccode>slot\u003c/code>，查找走同一個迴圈：在節點裡找第一個大於等於目標的 pivot。"},{"type":"code","file":"lib/maple_tree.c","abs":"/Volumes/LinuxSrc/linux/lib/maple_tree.c","title":"static inline void *mtree_lookup_walk(struct ma_state *mas)","start":2988,"end":3021,"lines":[{"n":2999,"t":"    do {","off":false},{"n":3000,"t":"        node = mte_to_node(next);","off":false},{"n":3001,"t":"        type = mte_node_type(next);","off":false},{"n":3002,"t":"        pivots = ma_pivots(node, type);","off":false},{"n":3003,"t":"        end = mt_pivots[type];","off":false},{"n":3004,"t":"        offset = 0;","off":false},{"n":3005,"t":"        do {","off":false},{"n":3006,"t":"            if (pivots[offset] >= mas->index)","off":false,"k":"scan","refs":[],"state":null},{"n":3007,"t":"                break;","off":false},{"n":3008,"t":"        } while (++offset \u003c end);","off":false},{"n":3009,"t":"","off":false},{"n":3010,"t":"        slots = ma_slots(node, type);","off":false},{"n":3011,"t":"        next = mt_slot(mas->tree, slots, offset);","off":false,"k":"next","refs":[],"state":null},{"n":3012,"t":"        if (unlikely(ma_dead_node(node)))","off":false},{"n":3013,"t":"            goto dead_node;","off":false},{"n":3014,"t":"    } while (!ma_is_leaf(type));","off":false}],"focus":{"scan":3006,"next":3011},"note":null},{"type":"fig","fig":{"type":"memory","id":"mn","title":"一個葉節點（示意值）","regions":[{"id":"m-p","label":"pivot","sub":"0x0fff, 0x1fff, 0x3fff …","w":6,"cls":"info"},{"id":"m-s","label":"slot","sub":"NULL, VMA A, NULL, VMA B …","w":6,"cls":"data"}],"caption":"空洞也佔一格（NULL）。所以區間不相鄰時，格子用得比較快。"}},{"type":"conclude","html":"\u003cb>手法：把比較用的值集中放在一個小節點裡\u003c/b>，讀一個節點就能在十到十六段裡分出方向。","proof":"module：\u003ccode>sizeof(struct maple_node)=256\u003c/code>，在 arm64 佔 4 條 64 B 的 cache line（葉節點的 \u003ccode>parent\u003c/code> 和 \u003ccode>pivot\u003c/code> 在前 2 條）。1024 個相鄰的單點區間，樹高 \u003ccode>3\u003c/code>；同樣資料的 rbtree 深度 \u003ccode>18\u003c/code>。"}]},{"title":"知道 VMA 樹為什麼換掉舊結構","goal":"你能說出舊做法要維護哪些東西，以及換成一棵樹換到什麼。","problem":"很多教材寫「VMA 用紅黑樹加串列」。7.4 的 \u003ccode>mm_struct\u003c/code> 裡沒有這兩個東西。","lead":null,"blocks":[{"type":"p","html":"現在只有一個欄位："},{"type":"code","file":"include/linux/mm_types.h","abs":"/Volumes/LinuxSrc/linux/include/linux/mm_types.h","title":"struct mm_struct","start":1214,"end":1468,"lines":[{"n":1231,"t":"        struct maple_tree mm_mt;","off":false,"k":"mt","refs":[],"state":null}],"focus":{"mt":1231},"note":null},{"type":"p","html":"引入它的 \u003ca href=\"https://github.com/torvalds/linux/commit/54a611b605901c7d5d05b6b8f5d04a6ceb0962aa\">commit 54a611b6\u003c/a> 說明：maple tree 是 RCU-safe 的區間 B-tree，分支數非葉節點 10、葉節點 16，樹比紅黑樹矮，cache miss 較少。第一個使用者是 VMA，取代原本的 augmented rbtree、VMA 快取和串列，長期目標是減少 \u003ccode>mmap_lock\u003c/code> 爭用。"},{"type":"p","html":"舊的 augmented rbtree 是第 3 回那一招：每個節點的摘要 \u003ccode>rb_subtree_gap\u003c/code> 記子樹裡最大的空洞，讓 \u003ccode>mmap()\u003c/code> 找空閒位址時能剪枝（見 \u003ca href=\"https://github.com/torvalds/linux/blob/v6.0/include/linux/mm_types.h\">v6.0 的 mm_types.h\u003c/a>）。現在這個摘要就是 \u003ccode>gap[]\u003c/code>，找空位呼叫 \u003ccode>mas_empty_area()\u003c/code>：","cite":[{"file":"Documentation/core-api/maple_tree.rst","abs":"/Volumes/LinuxSrc/linux/Documentation/core-api/maple_tree.rst","has":"mas_empty_area() searches for a gap","line":206,"approx":null}]},{"type":"code","file":"mm/vma.h","abs":"/Volumes/LinuxSrc/linux/mm/vma.h","title":"static inline int vma_iter_area_lowest(struct vma_iterator *vmi, unsigned long min, …)","start":680,"end":684,"lines":[{"n":680,"t":"static inline int vma_iter_area_lowest(struct vma_iterator *vmi, unsigned long min,","off":false},{"n":681,"t":"                       unsigned long max, unsigned long size)","off":false},{"n":682,"t":"{","off":false},{"n":683,"t":"    return mas_empty_area(&vmi->mas, min, max - 1, size);","off":false,"k":"e","refs":[],"state":null},{"n":684,"t":"}","off":false}],"focus":{"e":683},"note":null},{"type":"p","html":"走訪 VMA 用 iterator，不再沿串列走："},{"type":"code","file":"include/linux/mm.h","abs":"/Volumes/LinuxSrc/linux/include/linux/mm.h","title":"#define for_each_vma(__vmi, __vma)","start":1880,"end":1881,"lines":[{"n":1880,"t":"#define for_each_vma(__vmi, __vma)                    \\","off":false},{"n":1881,"t":"    while (((__vma) = vma_next(&(__vmi))) != NULL)","off":false,"k":"n","refs":[],"state":null}],"focus":{"n":1881},"note":null},{"type":"fig","fig":{"type":"table","id":"cmp","title":"舊和新","cols":["需要","以前","現在"],"rows":[{"cells":["用位址找","augmented rbtree 加 VMA 快取","maple tree"]},{"cells":["找空位（\u003ccode>mmap()\u003c/code>）","augmented rbtree 的 \u003ccode>rb_subtree_gap\u003c/code>","\u003ccode>maple_arange_64\u003c/code> 的 \u003ccode>gap[]\u003c/code>"]},{"cells":["照順序走","串列","同一棵樹的 iterator"]},{"cells":["改動時要同步","多個結構","一棵樹"],"cls":"ok"}]}},{"type":"conclude","html":"\u003cb>手法：一個結構能回答全部查詢，就不必讓多個結構保持一致。\u003c/b>","proof":"module 走訪 \u003ccode>insmod\u003c/code> 行程的 \u003ccode>mm_mt\u003c/code>：\u003ccode>count=8 map_count=8 mt_height=1\u003c/code>，8 個 VMA 全在一個節點裡。"}]},{"title":"讓 page fault 不搶整個位址空間的鎖","goal":"多條 thread 同時 page fault，只鎖各自的 VMA。","problem":"\u003ccode>mmap_lock\u003c/code> 是整個 \u003ccode>mm\u003c/code> 一把。讀鎖雖然能共享，計數仍要在多核之間搬 cache line，而且一個 \u003ccode>mmap()\u003c/code> 的寫鎖會擋住所有 fault。","lead":null,"blocks":[{"type":"p","html":"arm64 的 fault handler 先試不拿 \u003ccode>mmap_lock\u003c/code> 的路徑："},{"type":"code","file":"mm/mmap_lock.c","abs":"/Volumes/LinuxSrc/linux/mm/mmap_lock.c","title":"struct vm_area_struct *lock_vma_under_rcu(struct mm_struct *mm, …)","start":322,"end":370,"lines":[{"n":330,"t":"retry:","off":false},{"n":331,"t":"    rcu_read_lock();","off":false,"k":"rcu","refs":[],"state":null},{"n":332,"t":"    vma = mas_walk(&mas);","off":false,"k":"walk","refs":[],"state":null},{"n":333,"t":"    if (!vma) {","off":false},{"n":334,"t":"        rcu_read_unlock();","off":false},{"n":335,"t":"        goto inval;","off":false},{"n":336,"t":"    }","off":false},{"n":337,"t":"","off":false},{"n":338,"t":"    vma = vma_start_read(mm, vma);","off":false,"k":"lk","refs":[],"state":null}],"focus":{"rcu":331,"walk":332,"lk":338},"note":null},{"type":"p","html":"RCU 下走樹，找到 VMA 後鎖它自己。鎖到之後再檢查位址還在範圍內，因為中間 VMA 可能被改過："},{"type":"code","file":"mm/mmap_lock.c","abs":"/Volumes/LinuxSrc/linux/mm/mmap_lock.c","title":"struct vm_area_struct *lock_vma_under_rcu(struct mm_struct *mm, …)","start":322,"end":370,"lines":[{"n":359,"t":"    /* Check if the vma we locked is the right one. */","off":false},{"n":360,"t":"    if (unlikely(address \u003c vma->vm_start || address >= vma->vm_end)) {","off":false,"k":"c","refs":[],"state":null},{"n":361,"t":"        vma_end_read(vma);","off":false},{"n":362,"t":"        goto inval;","off":false},{"n":363,"t":"    }","off":false},{"n":364,"t":"","off":false},{"n":365,"t":"    return vma;","off":false}],"focus":{"c":360},"note":null},{"type":"p","html":"\u003ccode>vma_start_read()\u003c/code> 回 \u003ccode>-EAGAIN\u003c/code> 代表這個 VMA 剛被換掉，函式 \u003ccode>goto retry\u003c/code> 重走樹。其他失敗回傳 \u003ccode>NULL\u003c/code>，呼叫者改走拿 \u003ccode>mmap_lock\u003c/code> 的舊路徑。","cite":[{"file":"arch/arm64/mm/fault.c","abs":"/Volumes/LinuxSrc/linux/arch/arm64/mm/fault.c","has":"vma = lock_vma_under_rcu(mm, addr);","line":692,"approx":null}]},{"type":"p","html":"讀者不拿鎖，節點可能正被換掉。maple tree 的規定是：拿掉的節點把 \u003ccode>parent\u003c/code> 指向自己，讀者讀完就檢查這個標記："},{"type":"code","file":"lib/maple_tree.c","abs":"/Volumes/LinuxSrc/linux/lib/maple_tree.c","title":"static __always_inline bool ma_dead_node(const struct maple_node *node)","start":499,"end":507,"lines":[{"n":499,"t":"static __always_inline bool ma_dead_node(const struct maple_node *node)","off":false},{"n":500,"t":"{","off":false},{"n":501,"t":"    struct maple_node *parent;","off":false},{"n":502,"t":"","off":false},{"n":503,"t":"    /* Do not reorder reads from the node prior to the parent check */","off":false},{"n":504,"t":"    smp_rmb();","off":false,"k":"rmb","refs":[],"state":null},{"n":505,"t":"    parent = (void *)((unsigned long) node->parent & ~MAPLE_NODE_MASK);","off":false},{"n":506,"t":"    return (parent == node);","off":false,"k":"eq","refs":[],"state":null},{"n":507,"t":"}","off":false}],"focus":{"rmb":504,"eq":506},"note":null},{"type":"fig","fig":{"type":"chain","id":"flt","items":[{"id":"f1","fn":"rcu_read_lock()","depth":0},{"id":"f2","fn":"mas_walk()","depth":1,"note":"遇到死節點就重走"},{"id":"f3","fn":"vma_start_read()","depth":1,"note":"只鎖這一段","cls":"hot"},{"id":"f4","fn":"rcu_read_unlock()","depth":0},{"id":"f5","fn":"檢查 vm_start / vm_end","depth":0,"cls":"hot"}]}},{"type":"aside","kind":"warn","html":"\u003cp>\u003ccode>mm_mt\u003c/code> 的旗標是 \u003ccode>MT_FLAGS_ALLOC_RANGE | MT_FLAGS_LOCK_EXTERN | MT_FLAGS_USE_RCU\u003c/code>。寫的一方不用樹內建的 spinlock，用 \u003ccode>mmap_lock\u003c/code>。要改 VMA 樹，先拿 \u003ccode>mmap_lock\u003c/code> 寫鎖，再對要改的 VMA 呼叫 \u003ccode>vma_start_write()\u003c/code>。細節在 \u003ccode>Documentation/mm/process_addrs.rst\u003c/code>。\u003c/p>","limit":null,"title":null},{"type":"conclude","html":"\u003cb>手法：先樂觀地查、鎖小的、再驗證；失敗就退回大鎖。\u003c/b>","proof":"路徑由原始碼讀出。命中率沒有實測：未確認，可開 \u003ccode>CONFIG_PER_VMA_LOCK_STATS\u003c/code> 後讀 \u003ccode>/proc/vmstat\u003c/code> 的 \u003ccode>vma_lock_*\u003c/code>。","cite":[{"file":"include/linux/mm_types.h","abs":"/Volumes/LinuxSrc/linux/include/linux/mm_types.h","has":"#define MM_MT_FLAGS","line":1500,"approx":null}]}]},{"title":"用對查找函式","goal":"查到的 VMA 真的包住你的位址。","problem":"\u003ccode>find_vma()\u003c/code> 的名字像「找包住 addr 的 VMA」，但它的合約不是這樣。","lead":null,"blocks":[{"type":"code","file":"mm/mmap.c","abs":"/Volumes/LinuxSrc/linux/mm/mmap.c","title":"struct vm_area_struct *find_vma(struct mm_struct *mm, unsigned long addr)","start":918,"end":924,"lines":[{"n":918,"t":"struct vm_area_struct *find_vma(struct mm_struct *mm, unsigned long addr)","off":false},{"n":919,"t":"{","off":false},{"n":920,"t":"    unsigned long index = addr;","off":false},{"n":921,"t":"","off":false},{"n":922,"t":"    mmap_assert_locked(mm);","off":false,"k":"a","refs":[],"state":null},{"n":923,"t":"    return mt_find(&mm->mm_mt, &index, ULONG_MAX);","off":false,"k":"f","refs":[],"state":null},{"n":924,"t":"}","off":false}],"focus":{"a":922,"f":923},"note":null},{"type":"p","html":"它回傳「包住 \u003ccode>addr\u003c/code>，\u003cb>或 \u003ccode>addr\u003c/code> 之後的第一段\u003c/b>」。所以呼叫端要自己比較 \u003ccode>vm_start &lt;= addr\u003c/code>。也要先拿 \u003ccode>mmap_lock\u003c/code>。","cite":[{"file":"mm/mmap.c","abs":"/Volumes/LinuxSrc/linux/mm/mmap.c","has":"* Returns: The VMA associated with addr, or the next VMA.","line":915,"approx":null}]},{"type":"fig","fig":{"type":"memory","id":"gap","title":"addr 落在空洞時","regions":[{"id":"g-a","label":"VMA A","w":4,"cls":"data"},{"id":"g-h","label":"空洞","sub":"addr 在這","w":3,"cls":"bad"},{"id":"g-b","label":"VMA B","sub":"find_vma 回傳它","w":4,"cls":"hot"}],"ptrs":[{"id":"g-addr","label":"addr","at":"g-h"}]}},{"type":"conclude","html":"\u003cb>常見錯法：以為 \u003ccode>find_vma()\u003c/code> 回傳非 NULL 就代表 \u003ccode>addr\u003c/code> 合法。\u003c/b>","proof":"module 把 \u003ccode>addr\u003c/code> 設在第二段開頭前 1 byte，\u003ccode>find_vma\u003c/code> 回傳的 VMA 起點在 \u003ccode>addr\u003c/code> 之上（印出 \u003ccode>1\u003c/code>）。"}]},{"title":"依問題挑結構","goal":"寫新程式時，能從查詢方式挑出結構。","problem":"這一章有五種結構。選錯了，以後改很貴。","lead":null,"blocks":[{"type":"p","html":"先問三件事：用什麼找？要不要順序？誰在併發讀？"},{"type":"fig","fig":{"type":"table","id":"pick","title":"對照表","cols":["你的查詢","用","要付的代價"],"rows":[{"cells":["只需要「全部走一遍」或拿著物件刪掉","\u003ccode>list_head\u003c/code>","查找是 O(n)"]},{"cells":["任意鍵，只要相等查找","\u003ccode>hlist\u003c/code> / \u003ccode>hashtable.h\u003c/code>","沒有順序；表大小要自己定"]},{"cells":["任意鍵，要順序或最小值","rbtree","自己寫比較和鎖；旋轉時無鎖讀者可能漏掉"]},{"cells":["整數索引，密集","XArray","稀疏時很費記憶體"]},{"cells":["不重疊的區間","maple tree","節點要配置，插入可能失敗"]}]}},{"type":"p","html":"最後一欄的「可能失敗」是重要差別。\u003ccode>list_add()\u003c/code> 不配置記憶體，不會失敗。\u003ccode>xa_store()\u003c/code> 和 \u003ccode>mtree_store_range()\u003c/code> 要檢查回傳值。","cite":[{"file":"include/linux/xarray.h","abs":"/Volumes/LinuxSrc/linux/include/linux/xarray.h","has":"static inline int xa_err(void *entry)","line":223,"approx":null},{"file":"lib/maple_tree.c","abs":"/Volumes/LinuxSrc/linux/lib/maple_tree.c","has":"int mtree_store_range(struct maple_tree *mt, unsigned long index,","line":5870,"approx":null}]},{"type":"conclude","html":"\u003cb>先看查詢型態和併發需求，再看複雜度。\u003c/b>","proof":"同樣 1024 個鍵：rbtree 深度 18，XArray 2 層，maple tree 高 3（\u003ccode>apps/ch02-lab\u003c/code>）。"}]}],"minutes":9,"prev":{"n":4,"title":"用整數當索引找物件","href":"04-xarray.html","ready":true},"nextCh":null,"toc":[{"n":1,"title":"節點住在物件裡","href":"01-intrusive-list.html"},{"n":2,"title":"hash table 的串列只放一個頭指標","href":"02-hlist.html"},{"n":3,"title":"要排序時換成紅黑樹","href":"03-rbtree.html"},{"n":4,"title":"用整數當索引找物件","href":"04-xarray.html"},{"n":5,"title":"用區間找物件","href":"05-maple-tree.html"}],"meta":{"branch":"HEAD","commit":"87b69755cfd3","sha":"87b69755cfd30f028f8f8822a7f1ea88036f7d88","dirty":[],"generated":"2026-12-25 09:47","config":{"path":"/Users/robert/Desktop/linux-tutor/builds/b1/.config","hash":"fb5e04752e0cf64f"},"files":["include/linux/maple_tree.h","lib/maple_tree.c","include/linux/mm_types.h","mm/vma.h","include/linux/mm.h","mm/mmap_lock.c","mm/mmap.c"],"variant":"Linux 7.4（87b69755cfd3），arm64，build B1：CONFIG_DEBUG_LIST 與 CONFIG_LIST_HARDENED 都沒有開","root":"/Volumes/LinuxSrc/linux"}};
+const D = {"v":1,"kind":"chapter","nav":{"prev":{"title":"Ch1 系統全貌與讀原始碼的方法","href":"../01-overview/index.html"},"next":{"title":"Ch3 開機","href":"../03-boot/index.html"},"viz":[{"title":"augmented rbtree：誰在維護摘要","href":"../../codeviz/02-data-structures/intro.html"},{"title":"一個 task 排進 augmented rbtree","href":"../../codeviz/02-data-structures/overview.html"},{"title":"augmented rbtree 插入：子樹摘要怎麼跟著變","href":"../../codeviz/02-data-structures/augmented-insert.html"}]},"lab":{"title":"同一批鍵，三種樹的形狀","html":"\u003cp>module \u003ccode>apps/ch02-lab\u003c/code> 把 \u003ccode>n\u003c/code> 個鍵依序放進 rbtree、XArray、maple tree，印出各自的高度。先猜：把鍵的間距 \u003ccode>stride\u003c/code> 從 1 改成 4096，哪幾棵樹的形狀會變？\u003c/p>\u003cpre>tools/module.sh apps/ch02-lab b1\ntools/vm.sh env MODS=apps/ch02-lab/lab.ko TEST=apps/ch02-lab/run.sh tools/qemu.sh b1\u003c/pre>\u003cp>第一行會印很多 \u003ccode>modpost: ... undefined!\u003c/code> 警告，可以忽略：這個 build 只做了 \u003ccode>modules_prepare\u003c/code>，沒有 \u003ccode>Module.symvers\u003c/code>。看到 \u003ccode>LD [M]  lab.ko\u003c/code> 就是成功。\u003c/p>\u003cp>想看別的組合，改 \u003ccode>apps/ch02-lab/run.sh\u003c/code> 裡的 \u003ccode>n=\u003c/code>、\u003ccode>stride=\u003c/code>。\u003c/p>","answer":"\u003cpre>n=1024 stride=1:    rbtree depth=18   xarray levels=2 nodes=17     maple height=3\nn=1024 stride=4096: rbtree depth=18   xarray levels=4 nodes=2065   maple height=4\u003c/pre>\u003cp>rbtree 只比大小，間距無關。XArray 用索引的 bit 當路線，稀疏時節點暴增（2065 × 576 B，約 1.1 MiB）。maple tree 存區間，空洞也佔格子，所以多一層，但遠比 XArray 平緩。\u003c/p>"},"series":{"title":"Ch2 kernel 的資料結構","subtitle":"C 沒有泛型，kernel 怎麼寫一次資料結構讓所有子系統用","count":5},"n":5,"title":"用區間找物件","predict":{"q":"一個 process 有幾百段不重疊的記憶體映射。page fault 時要用一個位址找到那一段。紅黑樹做得到，為什麼還要換？","a":"紅黑樹每走一層就讀一個散落各處的物件，cache miss 多，而且旋轉時不好讓讀的一方不拿鎖。一個節點放很多區間的 B-tree 兩者都比較好。"},"goal":"讓一個位址快速查到它落在哪一段區間，而且讀的一方可以用 RCU。","done":"你能說出 VMA 為什麼從 rbtree 加串列改成 maple tree。","question":null,"recall":"上回說到，XArray 用整數索引的每 6 bit 當路線。記憶體映射不是一個點，是一段區間，而且區間之間有空洞。","next":null,"verify":"\u003cp>在 \u003ccode>B1\u003c/code> 跑 \u003ccode>apps/ch02-lab\u003c/code>（\u003ccode>n=1024\u003c/code>）：\u003c/p>\u003cpre>stride=1     ch02 rbtree depth=18 …   ch02 maple height=3\nstride=4096  ch02 rbtree depth=18 …   ch02 maple height=4\nch02 vma comm=insmod count=8 map_count=8 mt_height=1\nch02 vma find_vma(start-1) returns a vma above addr: 1\u003c/pre>\u003cp>rbtree 的形狀只看鍵的大小順序，間距不影響。maple tree 在間距變大時多一層，因為每個空洞也佔一格。\u003c/p>","verifyFig":null,"sections":[{"title":"讓一個節點管很多段區間","goal":"用一個位址走幾個節點就找到包住它的區間。","problem":"一個 process 有許多不重疊的映射（VMA）。page fault 給你一個位址。紅黑樹每個節點只放一段，走十幾層，每層讀一個散在各處的物件。","lead":null,"blocks":[{"type":"p","html":"maple tree 是 B-tree：一個節點放一排分界值和一排子指標。節點固定 256 位元組："},{"type":"code","file":"include/linux/maple_tree.h","abs":"/Volumes/LinuxSrc/linux/include/linux/maple_tree.h","title":"struct maple_range_64","start":101,"end":111,"lines":[{"n":101,"t":"struct maple_range_64 {","off":false},{"n":102,"t":"    struct maple_pnode *parent;","off":false},{"n":103,"t":"    unsigned long pivot[MAPLE_RANGE64_SLOTS - 1];","off":false,"k":"piv","refs":["mn-p1"],"state":null},{"n":104,"t":"    union {","off":false},{"n":105,"t":"        void __rcu *slot[MAPLE_RANGE64_SLOTS];","off":false,"k":"slot","refs":["mn-s1"],"state":null},{"n":106,"t":"        struct {","off":false},{"n":107,"t":"            void __rcu *pad[MAPLE_RANGE64_SLOTS - 1];","off":false},{"n":108,"t":"            struct maple_metadata meta;","off":false},{"n":109,"t":"        };","off":false},{"n":110,"t":"    };","off":false},{"n":111,"t":"};","off":false}],"focus":{"piv":103,"slot":105},"note":null},{"type":"p","html":"這是葉節點常用的格式：16 個 \u003ccode>slot\u003c/code>、15 個 \u003ccode>pivot\u003c/code>。\u003cb>\u003ccode>pivot[i]\u003c/code> 是 \u003ccode>slot[i]\u003c/code> 那一段的最後一個索引（包含）\u003c/b>。"},{"type":"p","html":"\u003ccode>mm_mt\u003c/code> 開了 \u003ccode>MT_FLAGS_ALLOC_RANGE\u003c/code>，它的非葉節點是另一種格式。只有 10 格，多一排 \u003ccode>gap[]\u003c/code>：記每個子樹裡最大的空洞。","cite":[{"file":"include/linux/mm_types.h","abs":"/Volumes/LinuxSrc/linux/include/linux/mm_types.h","has":"#define MM_MT_FLAGS","line":1500,"approx":null}]},{"type":"code","file":"include/linux/maple_tree.h","abs":"/Volumes/LinuxSrc/linux/include/linux/maple_tree.h","title":"struct maple_arange_64","start":122,"end":128,"lines":[{"n":122,"t":"struct maple_arange_64 {","off":false},{"n":123,"t":"    struct maple_pnode *parent;","off":false},{"n":124,"t":"    unsigned long pivot[MAPLE_ARANGE64_SLOTS - 1];","off":false},{"n":125,"t":"    void __rcu *slot[MAPLE_ARANGE64_SLOTS];","off":false},{"n":126,"t":"    unsigned long gap[MAPLE_ARANGE64_SLOTS];","off":false,"k":"g","refs":[],"state":null},{"n":127,"t":"    struct maple_metadata meta;","off":false},{"n":128,"t":"};","off":false}],"focus":{"g":126},"note":null},{"type":"p","html":"兩種格式都有 \u003ccode>pivot\u003c/code> 和 \u003ccode>slot\u003c/code>，查找走同一個迴圈：在節點裡找第一個大於等於目標的 pivot。"},{"type":"code","file":"lib/maple_tree.c","abs":"/Volumes/LinuxSrc/linux/lib/maple_tree.c","title":"static inline void *mtree_lookup_walk(struct ma_state *mas)","start":2988,"end":3021,"lines":[{"n":2999,"t":"    do {","off":false},{"n":3000,"t":"        node = mte_to_node(next);","off":false},{"n":3001,"t":"        type = mte_node_type(next);","off":false},{"n":3002,"t":"        pivots = ma_pivots(node, type);","off":false},{"n":3003,"t":"        end = mt_pivots[type];","off":false},{"n":3004,"t":"        offset = 0;","off":false},{"n":3005,"t":"        do {","off":false},{"n":3006,"t":"            if (pivots[offset] >= mas->index)","off":false,"k":"scan","refs":[],"state":null},{"n":3007,"t":"                break;","off":false},{"n":3008,"t":"        } while (++offset \u003c end);","off":false},{"n":3009,"t":"","off":false},{"n":3010,"t":"        slots = ma_slots(node, type);","off":false},{"n":3011,"t":"        next = mt_slot(mas->tree, slots, offset);","off":false,"k":"next","refs":[],"state":null},{"n":3012,"t":"        if (unlikely(ma_dead_node(node)))","off":false},{"n":3013,"t":"            goto dead_node;","off":false},{"n":3014,"t":"    } while (!ma_is_leaf(type));","off":false}],"focus":{"scan":3006,"next":3011},"note":null},{"type":"p","html":"用位址 \u003ccode>0x1800\u003c/code> 走一次。看它跟哪幾個 pivot 比過，最後停在第幾格："},{"type":"fig","fig":{"type":"tree","id":"mn","title":"用 pivot 找出位址落在第幾格","alt":"四段位址對齊葉節點的四個 pivot 和四個 slot。0x0fff 比 0x1800 小，0x1fff 夠大，所以選第 1 格，也就是 VMA A","width":390,"height":326,"items":{"frame":{"shape":"box","x":195,"y":221,"w":382,"h":198,"tone":"plain"},"q":{"shape":"text","x":150,"y":18,"label":"找 0x1800","size":14},"at":{"shape":"text","x":16,"y":102,"label":"位址空間（寬度不按比例）","size":14,"anchor":"start"},"pt":{"shape":"text","x":18,"y":163,"label":"pivot[i]：這一段的最後一個位址","size":14,"anchor":"start"},"st":{"shape":"text","x":18,"y":302,"label":"slot[i]：這一段放什麼","size":14,"anchor":"start"},"r0":{"shape":"bar","x":16,"y":66,"w":88,"h":34,"label":"空洞","tone":"mute"},"i0":{"shape":"text","x":60,"y":138,"label":"第 0 格","size":14},"p0":{"shape":"box","x":60,"y":204,"w":84,"h":50,"label":"0x0fff","sub":"太小","tone":"plain"},"s0":{"shape":"box","x":60,"y":266,"w":84,"h":38,"label":"NULL","tone":"mute"},"r1":{"shape":"bar","x":106,"y":66,"w":88,"h":34,"label":"VMA A","tone":"accent"},"i1":{"shape":"text","x":150,"y":138,"label":"第 1 格","size":14},"p1":{"shape":"box","x":150,"y":204,"w":84,"h":50,"label":"0x1fff","sub":"夠大，選它","tone":"warn"},"s1":{"shape":"box","x":150,"y":266,"w":84,"h":38,"label":"VMA A","tone":"accent"},"r2":{"shape":"bar","x":196,"y":66,"w":88,"h":34,"label":"空洞","tone":"mute"},"i2":{"shape":"text","x":240,"y":138,"label":"第 2 格","size":14},"p2":{"shape":"box","x":240,"y":204,"w":84,"h":50,"label":"0x3fff","sub":"不用看","tone":"plain"},"s2":{"shape":"box","x":240,"y":266,"w":84,"h":38,"label":"NULL","tone":"mute"},"r3":{"shape":"bar","x":286,"y":66,"w":88,"h":34,"label":"VMA B","tone":"ok"},"i3":{"shape":"text","x":330,"y":138,"label":"第 3 格","size":14},"p3":{"shape":"box","x":330,"y":204,"w":84,"h":50,"label":"0x4fff","sub":"不用看","tone":"plain"},"s3":{"shape":"box","x":330,"y":266,"w":84,"h":38,"label":"VMA B","tone":"ok"}},"edges":{"eq":{"from":"q","to":"r1"}},"hot":["r1","p1","s1"],"legend":"外框是一個葉節點。示意值，只畫前 4 格；葉節點有 15 個 pivot、16 個 slot。","caption":"空洞也佔一格（NULL）。所以區間不相鄰時，格子用得比較快。"}},{"type":"p","html":"第 1 格的 pivot 是第一個大於等於 \u003ccode>0x1800\u003c/code> 的，所以答案是同一格的 slot：VMA A。VMA A 的範圍是 \u003ccode>[0x1000, 0x2000)\u003c/code>，存進樹時最後一個位址是 \u003ccode>vm_end - 1\u003c/code>，所以 pivot 是 \u003ccode>0x1fff\u003c/code>。如果位址落在空洞，查到的就是 \u003ccode>NULL\u003c/code>。","cite":[{"file":"mm/vma.h","abs":"/Volumes/LinuxSrc/linux/mm/vma.h","has":"__mas_set_range(&vmi->mas, vma->vm_start, vma->vm_end - 1);","line":736,"approx":736}]},{"type":"conclude","html":"\u003cb>手法：把比較用的值集中放在一個小節點裡\u003c/b>，讀一個節點就能在十到十六段裡分出方向。","proof":"module：\u003ccode>sizeof(struct maple_node)=256\u003c/code>，在 arm64 佔 4 條 64 B 的 cache line（葉節點的 \u003ccode>parent\u003c/code> 和 \u003ccode>pivot\u003c/code> 在前 2 條）。1024 個相鄰的單點區間，樹高 \u003ccode>3\u003c/code>；同樣資料的 rbtree 深度 \u003ccode>18\u003c/code>。"}]},{"title":"知道 VMA 樹為什麼換掉舊結構","goal":"你能說出舊做法要維護哪些東西，以及換成一棵樹換到什麼。","problem":"很多教材寫「VMA 用紅黑樹加串列」。7.4 的 \u003ccode>mm_struct\u003c/code> 裡沒有這兩個東西。","lead":null,"blocks":[{"type":"p","html":"現在只有一個欄位："},{"type":"code","file":"include/linux/mm_types.h","abs":"/Volumes/LinuxSrc/linux/include/linux/mm_types.h","title":"struct mm_struct","start":1214,"end":1468,"lines":[{"n":1231,"t":"        struct maple_tree mm_mt;","off":false,"k":"mt","refs":[],"state":null}],"focus":{"mt":1231},"note":null},{"type":"p","html":"引入它的 \u003ca href=\"https://github.com/torvalds/linux/commit/54a611b605901c7d5d05b6b8f5d04a6ceb0962aa\">commit 54a611b6\u003c/a> 說明：maple tree 是 RCU-safe 的區間 B-tree，分支數非葉節點 10、葉節點 16，樹比紅黑樹矮，cache miss 較少。第一個使用者是 VMA，取代原本的 augmented rbtree、VMA 快取和串列，長期目標是減少 \u003ccode>mmap_lock\u003c/code> 爭用。"},{"type":"p","html":"舊的 augmented rbtree 是第 3 回那一招：每個節點的摘要 \u003ccode>rb_subtree_gap\u003c/code> 記子樹裡最大的空洞，讓 \u003ccode>mmap()\u003c/code> 找空閒位址時能剪枝（見 \u003ca href=\"https://github.com/torvalds/linux/blob/v6.0/include/linux/mm_types.h\">v6.0 的 mm_types.h\u003c/a>）。現在這個摘要就是 \u003ccode>gap[]\u003c/code>，找空位呼叫 \u003ccode>mas_empty_area()\u003c/code>：","cite":[{"file":"Documentation/core-api/maple_tree.rst","abs":"/Volumes/LinuxSrc/linux/Documentation/core-api/maple_tree.rst","has":"mas_empty_area() searches for a gap","line":206,"approx":null}]},{"type":"code","file":"mm/vma.h","abs":"/Volumes/LinuxSrc/linux/mm/vma.h","title":"static inline int vma_iter_area_lowest(struct vma_iterator *vmi, unsigned long min, …)","start":680,"end":684,"lines":[{"n":680,"t":"static inline int vma_iter_area_lowest(struct vma_iterator *vmi, unsigned long min,","off":false},{"n":681,"t":"                       unsigned long max, unsigned long size)","off":false},{"n":682,"t":"{","off":false},{"n":683,"t":"    return mas_empty_area(&vmi->mas, min, max - 1, size);","off":false,"k":"e","refs":[],"state":null},{"n":684,"t":"}","off":false}],"focus":{"e":683},"note":null},{"type":"p","html":"走訪 VMA 用 iterator，不再沿串列走："},{"type":"code","file":"include/linux/mm.h","abs":"/Volumes/LinuxSrc/linux/include/linux/mm.h","title":"#define for_each_vma(__vmi, __vma)","start":1880,"end":1881,"lines":[{"n":1880,"t":"#define for_each_vma(__vmi, __vma)                    \\","off":false},{"n":1881,"t":"    while (((__vma) = vma_next(&(__vmi))) != NULL)","off":false,"k":"n","refs":[],"state":null}],"focus":{"n":1881},"note":null},{"type":"fig","fig":{"type":"table","id":"cmp","title":"舊和新","cols":["需要","以前","現在"],"rows":[{"cells":["用位址找","augmented rbtree 加 VMA 快取","maple tree"]},{"cells":["找空位（\u003ccode>mmap()\u003c/code>）","augmented rbtree 的 \u003ccode>rb_subtree_gap\u003c/code>","\u003ccode>maple_arange_64\u003c/code> 的 \u003ccode>gap[]\u003c/code>"]},{"cells":["照順序走","串列","同一棵樹的 iterator"]},{"cells":["改動時要同步","多個結構","一棵樹"],"cls":"ok"}]}},{"type":"conclude","html":"\u003cb>手法：一個結構能回答全部查詢，就不必讓多個結構保持一致。\u003c/b>","proof":"module 走訪 \u003ccode>insmod\u003c/code> 行程的 \u003ccode>mm_mt\u003c/code>：\u003ccode>count=8 map_count=8 mt_height=1\u003c/code>，8 個 VMA 全在一個節點裡。"}]},{"title":"讓 page fault 不搶整個位址空間的鎖","goal":"多條 thread 同時 page fault，只鎖各自的 VMA。","problem":"\u003ccode>mmap_lock\u003c/code> 是整個 \u003ccode>mm\u003c/code> 一把。讀鎖雖然能共享，計數仍要在多核之間搬 cache line，而且一個 \u003ccode>mmap()\u003c/code> 的寫鎖會擋住所有 fault。","lead":null,"blocks":[{"type":"p","html":"arm64 的 fault handler 先試不拿 \u003ccode>mmap_lock\u003c/code> 的路徑："},{"type":"code","file":"mm/mmap_lock.c","abs":"/Volumes/LinuxSrc/linux/mm/mmap_lock.c","title":"struct vm_area_struct *lock_vma_under_rcu(struct mm_struct *mm, …)","start":322,"end":370,"lines":[{"n":330,"t":"retry:","off":false},{"n":331,"t":"    rcu_read_lock();","off":false,"k":"rcu","refs":[],"state":null},{"n":332,"t":"    vma = mas_walk(&mas);","off":false,"k":"walk","refs":[],"state":null},{"n":333,"t":"    if (!vma) {","off":false},{"n":334,"t":"        rcu_read_unlock();","off":false},{"n":335,"t":"        goto inval;","off":false},{"n":336,"t":"    }","off":false},{"n":337,"t":"","off":false},{"n":338,"t":"    vma = vma_start_read(mm, vma);","off":false,"k":"lk","refs":[],"state":null}],"focus":{"rcu":331,"walk":332,"lk":338},"note":null},{"type":"p","html":"RCU 下走樹，找到 VMA 後鎖它自己。鎖到之後再檢查位址還在範圍內，因為中間 VMA 可能被改過："},{"type":"code","file":"mm/mmap_lock.c","abs":"/Volumes/LinuxSrc/linux/mm/mmap_lock.c","title":"struct vm_area_struct *lock_vma_under_rcu(struct mm_struct *mm, …)","start":322,"end":370,"lines":[{"n":359,"t":"    /* Check if the vma we locked is the right one. */","off":false},{"n":360,"t":"    if (unlikely(address \u003c vma->vm_start || address >= vma->vm_end)) {","off":false,"k":"c","refs":[],"state":null},{"n":361,"t":"        vma_end_read(vma);","off":false},{"n":362,"t":"        goto inval;","off":false},{"n":363,"t":"    }","off":false},{"n":364,"t":"","off":false},{"n":365,"t":"    return vma;","off":false}],"focus":{"c":360},"note":null},{"type":"p","html":"\u003ccode>vma_start_read()\u003c/code> 回 \u003ccode>-EAGAIN\u003c/code> 代表這個 VMA 剛被換掉，函式 \u003ccode>goto retry\u003c/code> 重走樹。其他失敗回傳 \u003ccode>NULL\u003c/code>，呼叫者改走拿 \u003ccode>mmap_lock\u003c/code> 的舊路徑。","cite":[{"file":"arch/arm64/mm/fault.c","abs":"/Volumes/LinuxSrc/linux/arch/arm64/mm/fault.c","has":"vma = lock_vma_under_rcu(mm, addr);","line":692,"approx":null}]},{"type":"p","html":"讀者不拿鎖，節點可能正被換掉。maple tree 的規定是：拿掉的節點把 \u003ccode>parent\u003c/code> 指向自己，讀者讀完就檢查這個標記："},{"type":"code","file":"lib/maple_tree.c","abs":"/Volumes/LinuxSrc/linux/lib/maple_tree.c","title":"static __always_inline bool ma_dead_node(const struct maple_node *node)","start":499,"end":507,"lines":[{"n":499,"t":"static __always_inline bool ma_dead_node(const struct maple_node *node)","off":false},{"n":500,"t":"{","off":false},{"n":501,"t":"    struct maple_node *parent;","off":false},{"n":502,"t":"","off":false},{"n":503,"t":"    /* Do not reorder reads from the node prior to the parent check */","off":false},{"n":504,"t":"    smp_rmb();","off":false,"k":"rmb","refs":[],"state":null},{"n":505,"t":"    parent = (void *)((unsigned long) node->parent & ~MAPLE_NODE_MASK);","off":false},{"n":506,"t":"    return (parent == node);","off":false,"k":"eq","refs":[],"state":null},{"n":507,"t":"}","off":false}],"focus":{"rmb":504,"eq":506},"note":null},{"type":"fig","fig":{"type":"chain","id":"flt","items":[{"id":"f1","fn":"rcu_read_lock()","depth":0},{"id":"f2","fn":"mas_walk()","depth":1,"note":"遇到死節點就重走"},{"id":"f3","fn":"vma_start_read()","depth":1,"note":"只鎖這一段","cls":"hot"},{"id":"f4","fn":"rcu_read_unlock()","depth":0},{"id":"f5","fn":"檢查 vm_start / vm_end","depth":0,"cls":"hot"}]}},{"type":"aside","kind":"warn","html":"\u003cp>\u003ccode>mm_mt\u003c/code> 的旗標是 \u003ccode>MT_FLAGS_ALLOC_RANGE | MT_FLAGS_LOCK_EXTERN | MT_FLAGS_USE_RCU\u003c/code>。寫的一方不用樹內建的 spinlock，用 \u003ccode>mmap_lock\u003c/code>。要改 VMA 樹，先拿 \u003ccode>mmap_lock\u003c/code> 寫鎖，再對要改的 VMA 呼叫 \u003ccode>vma_start_write()\u003c/code>。細節在 \u003ccode>Documentation/mm/process_addrs.rst\u003c/code>。\u003c/p>","limit":null,"title":null},{"type":"conclude","html":"\u003cb>手法：先樂觀地查、鎖小的、再驗證；失敗就退回大鎖。\u003c/b>","proof":"路徑由原始碼讀出。命中率沒有實測：未確認，可開 \u003ccode>CONFIG_PER_VMA_LOCK_STATS\u003c/code> 後讀 \u003ccode>/proc/vmstat\u003c/code> 的 \u003ccode>vma_lock_*\u003c/code>。","cite":[{"file":"include/linux/mm_types.h","abs":"/Volumes/LinuxSrc/linux/include/linux/mm_types.h","has":"#define MM_MT_FLAGS","line":1500,"approx":null}]}]},{"title":"用對查找函式","goal":"查到的 VMA 真的包住你的位址。","problem":"\u003ccode>find_vma()\u003c/code> 的名字像「找包住 addr 的 VMA」，但它的合約不是這樣。","lead":null,"blocks":[{"type":"code","file":"mm/mmap.c","abs":"/Volumes/LinuxSrc/linux/mm/mmap.c","title":"struct vm_area_struct *find_vma(struct mm_struct *mm, unsigned long addr)","start":918,"end":924,"lines":[{"n":918,"t":"struct vm_area_struct *find_vma(struct mm_struct *mm, unsigned long addr)","off":false},{"n":919,"t":"{","off":false},{"n":920,"t":"    unsigned long index = addr;","off":false},{"n":921,"t":"","off":false},{"n":922,"t":"    mmap_assert_locked(mm);","off":false,"k":"a","refs":[],"state":null},{"n":923,"t":"    return mt_find(&mm->mm_mt, &index, ULONG_MAX);","off":false,"k":"f","refs":[],"state":null},{"n":924,"t":"}","off":false}],"focus":{"a":922,"f":923},"note":null},{"type":"p","html":"它回傳「包住 \u003ccode>addr\u003c/code>，\u003cb>或 \u003ccode>addr\u003c/code> 之後的第一段\u003c/b>」。所以呼叫端要自己比較 \u003ccode>vm_start &lt;= addr\u003c/code>。也要先拿 \u003ccode>mmap_lock\u003c/code>。","cite":[{"file":"mm/mmap.c","abs":"/Volumes/LinuxSrc/linux/mm/mmap.c","has":"* Returns: The VMA associated with addr, or the next VMA.","line":915,"approx":null}]},{"type":"fig","fig":{"type":"memory","id":"gap","title":"addr 落在空洞時","regions":[{"id":"g-a","label":"VMA A","w":4,"cls":"data"},{"id":"g-h","label":"空洞","sub":"addr 在這","w":3,"cls":"bad"},{"id":"g-b","label":"VMA B","sub":"find_vma 回傳它","w":4,"cls":"hot"}],"ptrs":[{"id":"g-addr","label":"addr","at":"g-h"}]}},{"type":"conclude","html":"\u003cb>常見錯法：以為 \u003ccode>find_vma()\u003c/code> 回傳非 NULL 就代表 \u003ccode>addr\u003c/code> 合法。\u003c/b>","proof":"module 把 \u003ccode>addr\u003c/code> 設在第二段開頭前 1 byte，\u003ccode>find_vma\u003c/code> 回傳的 VMA 起點在 \u003ccode>addr\u003c/code> 之上（印出 \u003ccode>1\u003c/code>）。"}]},{"title":"依問題挑結構","goal":"寫新程式時，能從查詢方式挑出結構。","problem":"這一章有五種結構。選錯了，以後改很貴。","lead":null,"blocks":[{"type":"p","html":"先問三件事：用什麼找？要不要順序？誰在併發讀？"},{"type":"fig","fig":{"type":"table","id":"pick","title":"對照表","cols":["你的查詢","用","要付的代價"],"rows":[{"cells":["只需要「全部走一遍」或拿著物件刪掉","\u003ccode>list_head\u003c/code>","查找是 O(n)"]},{"cells":["任意鍵，只要相等查找","\u003ccode>hlist\u003c/code> / \u003ccode>hashtable.h\u003c/code>","沒有順序；表大小要自己定"]},{"cells":["任意鍵，要順序或最小值","rbtree","自己寫比較和鎖；旋轉時無鎖讀者可能漏掉"]},{"cells":["整數索引，密集","XArray","稀疏時很費記憶體"]},{"cells":["不重疊的區間","maple tree","節點要配置，插入可能失敗"]}]}},{"type":"p","html":"最後一欄的「可能失敗」是重要差別。\u003ccode>list_add()\u003c/code> 不配置記憶體，不會失敗。\u003ccode>xa_store()\u003c/code> 和 \u003ccode>mtree_store_range()\u003c/code> 要檢查回傳值。","cite":[{"file":"include/linux/xarray.h","abs":"/Volumes/LinuxSrc/linux/include/linux/xarray.h","has":"static inline int xa_err(void *entry)","line":223,"approx":null},{"file":"lib/maple_tree.c","abs":"/Volumes/LinuxSrc/linux/lib/maple_tree.c","has":"int mtree_store_range(struct maple_tree *mt, unsigned long index,","line":5870,"approx":null}]},{"type":"conclude","html":"\u003cb>先看查詢型態和併發需求，再看複雜度。\u003c/b>","proof":"同樣 1024 個鍵：rbtree 深度 18，XArray 2 層，maple tree 高 3（\u003ccode>apps/ch02-lab\u003c/code>）。"}]}],"minutes":9,"prev":{"n":4,"title":"用整數當索引找物件","href":"04-xarray.html","ready":true},"nextCh":null,"toc":[{"n":1,"title":"節點住在物件裡","href":"01-intrusive-list.html"},{"n":2,"title":"hash table 的串列只放一個頭指標","href":"02-hlist.html"},{"n":3,"title":"要排序時換成紅黑樹","href":"03-rbtree.html"},{"n":4,"title":"用整數當索引找物件","href":"04-xarray.html"},{"n":5,"title":"用區間找物件","href":"05-maple-tree.html"}],"meta":{"branch":"HEAD","commit":"87b69755cfd3","sha":"87b69755cfd30f028f8f8822a7f1ea88036f7d88","dirty":[],"generated":"2026-12-25 13:36","config":{"path":"/Users/robert/Desktop/linux-tutor/builds/b1/.config","hash":"fb5e04752e0cf64f"},"files":["include/linux/maple_tree.h","lib/maple_tree.c","include/linux/mm_types.h","mm/vma.h","include/linux/mm.h","mm/mmap_lock.c","mm/mmap.c"],"variant":"Linux 7.4（87b69755cfd3），arm64，build B1：CONFIG_DEBUG_LIST 與 CONFIG_LIST_HARDENED 都沒有開","root":"/Volumes/LinuxSrc/linux"}};
 /*__END__*/
 (function () {
 'use strict';
@@ -340,7 +1471,10 @@ function drawMemory(f, host, stateName) {
 }
 
 function drawFlow(f, host, ctx) {
-  const nodes = f.nodes, cols = Math.max(...nodes.map(n => n.col)) + 1, rows = Math.max(...nodes.map(n => n.row)) + 1;
+  // 有些圖的 col/row 從 1 開始：減掉最小值，左邊和上面才不會空一格
+  const c0 = Math.min(...f.nodes.map(n => n.col)), r0 = Math.min(...f.nodes.map(n => n.row));
+  const nodes = f.nodes.map(n => ({ ...n, col: n.col - c0, row: n.row - r0 }));
+  const cols = Math.max(...nodes.map(n => n.col + (n.span || 1))), rows = Math.max(...nodes.map(n => n.row)) + 1;
   const W = 820, padX = 12, nw = Math.min(f.nodeW || 168, (W - padX * 2) / cols - 22), nh = f.nodeH || 54, rowH = nh + (f.gapY || 46);
   const colW = (W - padX * 2) / cols, H = rows * rowH - (f.gapY || 46) + 24;
   // a node is as wide as its label needs (up to its column span), centred in its cell

@@ -204,13 +204,422 @@ svg g.go{cursor:pointer}
   .hero h1{font-size:26px} .ix-hero h1{font-size:28px}
   .pn{grid-template-columns:1fr}
 }
-@media (max-width:640px){ .tbl th{min-width:4.5em} figure.fig .body{overflow-x:auto} figure.fig svg{width:auto;min-width:680px} }
+@media (max-width:640px){ figure.fig{padding-left:8px;padding-right:8px} .tbl th{min-width:4.5em} figure.fig .body{overflow-x:auto} figure.fig svg{width:auto;min-width:680px} }
 @media print{ .top,nav.toc{display:none} .wrap{display:block} body{background:#fff} }
 @media (prefers-reduced-motion: reduce){
   html{scroll-behavior:auto}
   svg [data-ref]{transition:none}
 }
 /* anim / tree / timeline：播放器樣式只在用到的頁面內嵌，外觀沿用本頁的 token */
+/* anim-figure player styles. Host vars (--panel --ink --mute --line --accent --active --chg) win when defined. */
+:root {
+  --af-bg: #f6f7f9;
+  --af-panel: #ffffff;
+  --af-ink: #1c2330;
+  --af-mute: #545e6e;
+  --af-line: #dfe3ea;
+  --af-accent: #174699;
+  --af-accent-stroke: #2f6fdd;
+  --af-active: #fff3bf;
+  --af-chg: #8f6000;
+  --af-plain-fill: #f8f9fb;
+  --af-plain-stroke: #9aa4b4;
+  --af-accent-fill: #edf3fe;
+  --af-ok-fill: #ebf7ef;
+  --af-ok-stroke: #257a44;
+  --af-ok-ink: #196134;
+  --af-warn-fill: #fff7df;
+  --af-warn-stroke: #a06a00;
+  --af-warn-ink: #7a5200;
+  --af-red-fill: #c23030;
+  --af-red-stroke: #8e1f1f;
+  --af-red-ink: #ffffff;
+  --af-blk-fill: #2b3340;
+  --af-blk-stroke: #1c2330;
+  --af-blk-ink: #ffffff;
+  --af-mute-fill: #f1f3f6;
+  --af-mute-stroke: #7a8494;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --af-bg: #12151b;
+    --af-panel: #1b2029;
+    --af-ink: #e4e8ef;
+    --af-mute: #9aa7ba;
+    --af-line: #2c3441;
+    --af-accent: #a8c9ff;
+    --af-accent-stroke: #6ea3ff;
+    --af-active: #3d3510;
+    --af-chg: #e8b931;
+    --af-plain-fill: #232a35;
+    --af-plain-stroke: #586477;
+    --af-accent-fill: #1b2b4a;
+    --af-ok-fill: #173124;
+    --af-ok-stroke: #4ac97a;
+    --af-ok-ink: #8de0ad;
+    --af-warn-fill: #382c10;
+    --af-warn-stroke: #e0ac22;
+    --af-warn-ink: #f7d26a;
+    --af-red-fill: #b82d2d;
+    --af-red-stroke: #e57070;
+    --af-red-ink: #ffffff;
+    --af-blk-fill: #090c10;
+    --af-blk-stroke: #6e7b91;
+    --af-blk-ink: #f2f5fa;
+    --af-mute-fill: #1e242e;
+    --af-mute-stroke: #6c788b;
+  }
+}
+
+:root[data-theme="dark"] {
+  --af-bg: #12151b;
+  --af-panel: #1b2029;
+  --af-ink: #e4e8ef;
+  --af-mute: #9aa7ba;
+  --af-line: #2c3441;
+  --af-accent: #a8c9ff;
+  --af-accent-stroke: #6ea3ff;
+  --af-active: #3d3510;
+  --af-chg: #e8b931;
+  --af-plain-fill: #232a35;
+  --af-plain-stroke: #586477;
+  --af-accent-fill: #1b2b4a;
+  --af-ok-fill: #173124;
+  --af-ok-stroke: #4ac97a;
+  --af-ok-ink: #8de0ad;
+  --af-warn-fill: #382c10;
+  --af-warn-stroke: #e0ac22;
+  --af-warn-ink: #f7d26a;
+  --af-red-fill: #b82d2d;
+  --af-red-stroke: #e57070;
+  --af-red-ink: #ffffff;
+  --af-blk-fill: #090c10;
+  --af-blk-stroke: #6e7b91;
+  --af-blk-ink: #f2f5fa;
+  --af-mute-fill: #1e242e;
+  --af-mute-stroke: #6c788b;
+}
+
+.af-fig {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 16px;
+  background: var(--panel, var(--af-panel));
+  color: var(--ink, var(--af-ink));
+  border: 1px solid var(--line, var(--af-line));
+  border-radius: 10px;
+  font: 16px/1.6 system-ui, "PingFang TC", "Noto Sans TC", sans-serif;
+  overflow-x: hidden;
+}
+
+.af-fig:focus-visible {
+  outline: 2px solid var(--accent, var(--af-accent-stroke));
+  outline-offset: 2px;
+}
+
+.af-title {
+  margin: 0 0 10px;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.af-stage {
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.af-svg {
+  display: block;
+  margin: 0 auto;
+  width: 100%;
+  height: auto;
+  font-family: system-ui, "PingFang TC", "Noto Sans TC", sans-serif;
+}
+
+.af-legend {
+  margin: 8px 0 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--mute, var(--af-mute));
+}
+
+.af-code-wrap {
+  margin: 10px 0 0;
+  border: 1px solid var(--line, var(--af-line));
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.af-cite {
+  padding: 3px 10px;
+  font: 12px/1.4 ui-monospace, Menlo, Consolas, monospace;
+  color: var(--mute, var(--af-mute));
+  border-bottom: 1px solid var(--line, var(--af-line));
+  background: var(--af-plain-fill);
+}
+
+.af-code {
+  margin: 0;
+  padding: 4px 0;
+  font: 13px/1.65 ui-monospace, Menlo, Consolas, monospace;
+  overflow-x: auto;
+  max-width: 100%;
+}
+
+.af-line {
+  display: block;
+  width: max-content;
+  min-width: 100%;
+  box-sizing: border-box;
+  padding: 0 10px;
+  border-left: 3px solid transparent;
+  white-space: pre;
+}
+
+.af-line.af-on {
+  background: var(--active, var(--af-active));
+  border-left-color: var(--chg, var(--af-chg));
+  font-weight: 600;
+}
+
+.af-cap {
+  display: grid;
+  margin: 10px 0 8px;
+  line-height: 1.65;
+}
+
+.af-cap > span {
+  grid-area: 1 / 1;
+}
+
+.af-cap-sizer {
+  visibility: hidden;
+}
+
+.af-cap-live {
+  visibility: visible;
+}
+
+.af-ctrl {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.af-btn {
+  font: inherit;
+  font-size: 14px;
+  color: var(--ink, var(--af-ink));
+  background: transparent;
+  border: 1px solid var(--line, var(--af-line));
+  border-radius: 6px;
+  padding: 4px 14px;
+  cursor: pointer;
+}
+
+.af-btn:hover:not(:disabled) {
+  border-color: var(--mute, var(--af-mute));
+}
+
+.af-btn:focus-visible {
+  outline: 2px solid var(--accent, var(--af-accent-stroke));
+  outline-offset: 2px;
+}
+
+.af-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.af-count {
+  margin-left: 4px;
+  font-size: 14px;
+  color: var(--mute, var(--af-mute));
+  font-variant-numeric: tabular-nums;
+}
+
+/* SVG shapes and tones */
+.af-arr {
+  fill: var(--mute, var(--af-mute));
+}
+
+.af-arr-hot {
+  fill: var(--chg, var(--af-chg));
+}
+
+.af-edge line {
+  stroke: var(--mute, var(--af-mute));
+  stroke-width: 2;
+}
+
+.af-edge.af-dashed line {
+  stroke-dasharray: 6 4;
+}
+
+.af-edge.af-hot line {
+  stroke: var(--chg, var(--af-chg));
+  stroke-width: 4;
+}
+
+.af-edge-label {
+  font-size: 13px;
+  font-weight: 600;
+  fill: var(--ink, var(--af-ink));
+  paint-order: stroke fill;
+  stroke: var(--panel, var(--af-panel));
+  stroke-width: 5px;
+  stroke-linejoin: round;
+}
+
+.af-edge-label.af-hot {
+  font-weight: 700;
+}
+
+.af-body {
+  stroke-width: 2;
+}
+
+.af-label {
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.af-sub {
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.af-bar-label {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.af-free-text {
+  font-weight: 600;
+  fill: var(--ink, var(--af-ink));
+}
+
+.af-hot-ring {
+  fill: none;
+  stroke: var(--chg, var(--af-chg));
+  stroke-width: 2;
+  stroke-dasharray: 4 3;
+}
+
+.af-text-hot {
+  fill: var(--active, var(--af-active));
+  stroke: var(--chg, var(--af-chg));
+  stroke-width: 2;
+}
+
+.af-item.af-hot .af-body {
+  stroke: var(--chg, var(--af-chg));
+  stroke-width: 3.5;
+}
+
+.af-shape-vline .af-body {
+  stroke: var(--mute, var(--af-mute));
+  stroke-width: 2;
+  stroke-dasharray: 5 4;
+}
+
+.af-shape-vline.af-hot .af-body {
+  stroke: var(--chg, var(--af-chg));
+  stroke-width: 4;
+  stroke-dasharray: none;
+}
+
+/* Tones */
+.af-tone-plain .af-body {
+  fill: var(--af-plain-fill);
+  stroke: var(--af-plain-stroke);
+}
+.af-tone-plain .af-label,
+.af-tone-plain .af-sub,
+.af-tone-plain .af-bar-label {
+  fill: var(--ink, var(--af-ink));
+}
+
+.af-tone-accent .af-body {
+  fill: var(--af-accent-fill);
+  stroke: var(--af-accent-stroke);
+}
+.af-tone-accent .af-label,
+.af-tone-accent .af-sub,
+.af-tone-accent .af-bar-label {
+  fill: var(--af-accent);
+}
+
+.af-tone-ok .af-body {
+  fill: var(--af-ok-fill);
+  stroke: var(--af-ok-stroke);
+}
+.af-tone-ok .af-label,
+.af-tone-ok .af-sub,
+.af-tone-ok .af-bar-label {
+  fill: var(--af-ok-ink);
+}
+
+.af-tone-warn .af-body {
+  fill: var(--af-warn-fill);
+  stroke: var(--af-warn-stroke);
+}
+.af-tone-warn .af-label,
+.af-tone-warn .af-sub,
+.af-tone-warn .af-bar-label {
+  fill: var(--af-warn-ink);
+}
+
+.af-tone-red .af-body {
+  fill: var(--af-red-fill);
+  stroke: var(--af-red-stroke);
+}
+.af-tone-red .af-label,
+.af-tone-red .af-sub,
+.af-tone-red .af-bar-label {
+  fill: var(--af-red-ink);
+}
+
+.af-tone-black .af-body {
+  fill: var(--af-blk-fill);
+  stroke: var(--af-blk-stroke);
+}
+.af-tone-black .af-label,
+.af-tone-black .af-sub,
+.af-tone-black .af-bar-label {
+  fill: var(--af-blk-ink);
+}
+
+.af-tone-mute .af-body {
+  fill: var(--af-mute-fill);
+  stroke: var(--af-mute-stroke);
+  stroke-dasharray: 5 4;
+}
+.af-tone-mute .af-label,
+.af-tone-mute .af-sub,
+.af-tone-mute .af-bar-label {
+  fill: var(--mute, var(--af-mute));
+}
+
+/* 手機：程式碼少一點橫向捲動 */
+@media (max-width: 520px) {
+  .af-code {
+    font-size: 12px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .af-fig, .af-fig * {
+    transition: none !important;
+    animation: none !important;
+  }
+}
 
 figure.fig .af-fig{max-width:none;overflow:visible;padding:0;border:0;background:none;--mute:var(--ink2);--chg:var(--need-ink)}
 figure.fig .af-svg{width:100%;overflow:visible}
@@ -223,9 +632,731 @@ figure.fig .af-next{border-color:var(--accent);color:var(--accent)}
 <body>
 <div class="top"><a id="home" href="index.html">⌂</a><span id="crumb"></span><span class="sp"></span><button id="theme" type="button" title="切換深淺色">◐</button></div>
 <div class="wrap" id="wrap"></div>
-<script></script>
+<script>/* 從 ~/.claude/skills/anim-figure 複製後修改；本專案以這份為準。
+   差異：mount(host, spec, {ref, onDraw}) 讓圖上的元素能跟正文互相點亮；沒有 steps 的 spec 畫成靜態圖，不顯示按鈕；
+   最後一步的播放鈕寫「重播」。
+   anim-figure player: classic script defining global AnimFigure = { mount }.
+   Also loadable in Node via require() for { stateAt, frameAt }. */
+(function (root) {
+  'use strict';
+
+  var SVG_NS = 'http://www.w3.org/2000/svg';
+  var TRANSITION_MS = 700;
+  // The line stops at the arrowhead's base, so a thick line never covers the tip.
+  var HEAD = 11, HEAD_HOT = 17, TIP_GAP = 2;
+  var figSeq = 0;
+
+  var SHAPE_DEFAULTS = {
+    circle: { r: 26, tone: 'plain' },
+    box: { w: 120, h: 44, tone: 'plain' },
+    tri: { w: 64, h: 54, tone: 'plain' },
+    bar: { w: 1, h: 24, tone: 'plain' },
+    vline: { h: 40, tone: 'plain' },
+    text: { size: 16, anchor: 'middle', tone: 'plain' },
+  };
+
+  function isWide(cp) {
+    return (
+      (cp >= 0x1100 && cp <= 0x115f) ||
+      (cp >= 0x2e80 && cp <= 0x303e) ||
+      (cp >= 0x3040 && cp <= 0xa4cf) ||
+      (cp >= 0xac00 && cp <= 0xd7a3) ||
+      (cp >= 0xf900 && cp <= 0xfaff) ||
+      (cp >= 0xfe10 && cp <= 0xfe6f) ||
+      (cp >= 0xff00 && cp <= 0xff60) ||
+      (cp >= 0xffe0 && cp <= 0xffe6) ||
+      (cp >= 0x20000 && cp <= 0x2fffd) ||
+      (cp >= 0x30000 && cp <= 0x3fffd)
+    );
+  }
+
+  function estTextWidth(text, size) {
+    var w = 0;
+    var s = String(text || '');
+    for (var i = 0; i < s.length; ) {
+      var cp = s.codePointAt(i);
+      w += isWide(cp) ? size : size * 0.58;
+      i += cp > 0xffff ? 2 : 1;
+    }
+    return w;
+  }
+
+  function clamp(v, lo, hi) {
+    return v < lo ? lo : v > hi ? hi : v;
+  }
+
+  function mix(a, b, k) {
+    return a + (b - a) * k;
+  }
+
+  function holdMs(say) {
+    return Math.max(1800, 90 * String(say || '').length);
+  }
+
+  function itemBox(it) {
+    var x = it.x, y = it.y;
+    if (it.shape === 'circle') {
+      var r = it.r;
+      return { x1: x - r, y1: y - r, x2: x + r, y2: y + r, cx: x, cy: y };
+    }
+    if (it.shape === 'box' || it.shape === 'tri') {
+      var hw = it.w / 2, hh = it.h / 2;
+      return { x1: x - hw, y1: y - hh, x2: x + hw, y2: y + hh, cx: x, cy: y };
+    }
+    if (it.shape === 'bar') {
+      var bh = it.h / 2;
+      return { x1: x, y1: y - bh, x2: x + it.w, y2: y + bh, cx: x + it.w / 2, cy: y };
+    }
+    if (it.shape === 'vline') {
+      var vh = it.h / 2;
+      return { x1: x, y1: y - vh, x2: x, y2: y + vh, cx: x, cy: y };
+    }
+    // text
+    var sz = it.size || 16;
+    var tw = estTextWidth(it.label, sz);
+    var anchor = it.anchor || 'middle';
+    var x1 = anchor === 'start' ? x : anchor === 'end' ? x - tw : x - tw / 2;
+    return {
+      x1: x1,
+      y1: y - sz * 0.5,
+      x2: x1 + tw,
+      y2: y + sz * 0.5,
+      cx: x1 + tw / 2,
+      cy: y,
+    };
+  }
+
+  // Ray from (cx, cy) along unit vector (dx, dy) against triangle edges.
+  function triBorder(it, dx, dy) {
+    var cx = it.x, cy = it.y, hw = it.w / 2, hh = it.h / 2;
+    var pts = [
+      [cx, cy - hh],
+      [cx + hw, cy + hh],
+      [cx - hw, cy + hh],
+    ];
+    var best = Infinity;
+    for (var i = 0; i < 3; i++) {
+      var p1 = pts[i], p2 = pts[(i + 1) % 3];
+      var sx = p2[0] - p1[0], sy = p2[1] - p1[1];
+      var denom = dx * sy - dy * sx;
+      if (Math.abs(denom) < 1e-9) continue;
+      var qx = p1[0] - cx, qy = p1[1] - cy;
+      var t = (qx * sy - qy * sx) / denom;
+      var u = (qx * dy - qy * dx) / denom;
+      if (t > 0 && u >= -1e-6 && u <= 1 + 1e-6 && t < best) best = t;
+    }
+    return isFinite(best) ? [cx + dx * best, cy + dy * best] : [cx, cy];
+  }
+
+  function boxBorder(b, dx, dy, pad) {
+    var hw = Math.max(0, (b.x2 - b.x1) / 2) + (pad || 0);
+    var hh = Math.max(0, (b.y2 - b.y1) / 2) + (pad || 0);
+    var tx = Math.abs(dx) > 1e-9 ? hw / Math.abs(dx) : Infinity;
+    var ty = Math.abs(dy) > 1e-9 ? hh / Math.abs(dy) : Infinity;
+    var t = Math.min(tx, ty);
+    if (!isFinite(t)) return [b.cx, b.cy];
+    return [b.cx + dx * t, b.cy + dy * t];
+  }
+
+  function borderPoint(it, dx, dy) {
+    if (it.shape === 'circle') {
+      return [it.x + dx * it.r, it.y + dy * it.r];
+    }
+    if (it.shape === 'tri') {
+      return triBorder(it, dx, dy);
+    }
+    var pad = it.shape === 'text' ? 2 : 0;
+    return boxBorder(itemBox(it), dx, dy, pad);
+  }
+
+  function stateAt(spec, stepIndex) {
+    var steps = spec.steps || [];
+    var idx = clamp(Math.floor(stepIndex), 0, Math.max(0, steps.length - 1));
+    var items = {};
+    var id;
+    for (id in spec.items) {
+      if (!Object.prototype.hasOwnProperty.call(spec.items, id)) continue;
+      var raw = spec.items[id];
+      var def = SHAPE_DEFAULTS[raw.shape] || {};
+      var it = {};
+      var k;
+      for (k in def) it[k] = def[k];
+      for (k in raw) {
+        if (Object.prototype.hasOwnProperty.call(raw, k)) it[k] = raw[k];
+      }
+      items[id] = it;
+    }
+
+    var hidden = Object.create(null);
+    if (Array.isArray(spec.hidden)) {
+      for (var h = 0; h < spec.hidden.length; h++) hidden[spec.hidden[h]] = true;
+    }
+
+    for (var s = 0; s <= idx; s++) {
+      var st = steps[s] || {};
+      if (st.set) {
+        for (id in st.set) {
+          if (!Object.prototype.hasOwnProperty.call(st.set, id) || !items[id]) continue;
+          var patch = st.set[id];
+          for (var p in patch) {
+            if (Object.prototype.hasOwnProperty.call(patch, p)) items[id][p] = patch[p];
+          }
+        }
+      }
+      if (Array.isArray(st.show)) {
+        for (var si = 0; si < st.show.length; si++) delete hidden[st.show[si]];
+      }
+      if (Array.isArray(st.hide)) {
+        for (var hi = 0; hi < st.hide.length; hi++) hidden[st.hide[hi]] = true;
+      }
+    }
+
+    for (id in items) items[id].visible = !hidden[id];
+
+    var edges = {};
+    if (spec.edges) {
+      for (id in spec.edges) {
+        if (!Object.prototype.hasOwnProperty.call(spec.edges, id)) continue;
+        var e = spec.edges[id];
+        var fromIt = items[e.from];
+        var toIt = items[e.to];
+        edges[id] = {
+          from: e.from,
+          to: e.to,
+          label: e.label,
+          dashed: !!e.dashed,
+          visible: !hidden[id] && !!(fromIt && fromIt.visible) && !!(toIt && toIt.visible),
+        };
+      }
+    }
+
+    var curStep = steps[idx] || {};
+    var hot = Array.isArray(curStep.hot) ? curStep.hot.slice() : [];
+    return {
+      step: idx,
+      say: curStep.say || '',
+      line: typeof curStep.line === 'number' ? curStep.line : null,
+      hot: hot,
+      items: items,
+      edges: edges,
+    };
+  }
+
+  var NUM_FIELDS = { x: 1, y: 1, w: 1, h: 1, r: 1, size: 1 };
+
+  function frameAt(spec, t) {
+    var steps = spec.steps || [];
+    var last = Math.max(0, steps.length - 1);
+    var ct = clamp(t, 0, last);
+    var i = Math.floor(ct);
+    var j = Math.min(i + 1, last);
+    var q = ct - i;
+    var k = q * q * (3 - 2 * q); // smoothstep
+
+    var a = stateAt(spec, i);
+    var b = stateAt(spec, j);
+    var cur = k < 0.5 ? a : b;
+    var hotSet = Object.create(null);
+    for (var hi = 0; hi < cur.hot.length; hi++) hotSet[cur.hot[hi]] = true;
+
+    var items = {};
+    var id;
+    for (id in a.items) {
+      var ai = a.items[id], bi = b.items[id], ci = k < 0.5 ? ai : bi;
+      var out = {};
+      var key;
+      for (key in ci) {
+        if (key === 'visible') continue;
+        if (NUM_FIELDS[key] && typeof ai[key] === 'number' && typeof bi[key] === 'number') {
+          out[key] = mix(ai[key], bi[key], k);
+        } else {
+          out[key] = ci[key];
+        }
+      }
+      out.opacity = mix(ai.visible ? 1 : 0, bi.visible ? 1 : 0, k);
+      out.visible = out.opacity > 0;
+      out.hot = !!hotSet[id];
+      items[id] = out;
+    }
+
+    var edges = {};
+    for (id in a.edges) {
+      var ae = a.edges[id], be = b.edges[id];
+      var op = mix(ae.visible ? 1 : 0, be.visible ? 1 : 0, k);
+      edges[id] = {
+        from: ae.from,
+        to: ae.to,
+        label: ae.label,
+        dashed: ae.dashed,
+        opacity: op,
+        visible: op > 0,
+        hot: !!hotSet[id],
+      };
+    }
+
+    return {
+      t: ct,
+      k: k,
+      step: cur.step,
+      say: cur.say,
+      line: cur.line,
+      hot: cur.hot,
+      items: items,
+      edges: edges,
+    };
+  }
+
+  function svgEl(tag, attrs, text) {
+    var node = document.createElementNS(SVG_NS, tag);
+    if (attrs) {
+      for (var k in attrs) {
+        if (attrs[k] !== undefined && attrs[k] !== null) {
+          node.setAttribute(k, String(attrs[k]));
+        }
+      }
+    }
+    if (text !== undefined && text !== null) node.textContent = String(text);
+    return node;
+  }
+
+  function htmlEl(tag, cls, text) {
+    var node = document.createElement(tag);
+    if (cls) node.className = cls;
+    if (text !== undefined && text !== null) node.textContent = String(text);
+    return node;
+  }
+
+  // 箭頭兩端與標籤中心。標籤離線的距離看方向：水平線留半個字高，垂直線留半個字寬。
+  function edgeGeom(edge, items) {
+    if (!edge.visible) return null;
+    var fIt = items[edge.from], tIt = items[edge.to];
+    if (!fIt || !tIt) return null;
+    var fb = itemBox(fIt), tb = itemBox(tIt);
+    var vx = tb.cx - fb.cx, vy = tb.cy - fb.cy;
+    var dist = Math.hypot(vx, vy);
+    if (dist < 1e-3) return null;
+    var dx = vx / dist, dy = vy / dist;
+    var p1 = borderPoint(fIt, dx, dy);
+    var p2 = borderPoint(tIt, -dx, -dy);
+    var back = (edge.hot ? HEAD_HOT : HEAD) + TIP_GAP;
+    var ex = p2[0] - dx * back;
+    var ey = p2[1] - dy * back;
+    if ((ex - p1[0]) * dx + (ey - p1[1]) * dy < 2) {
+      ex = p2[0];
+      ey = p2[1];
+    }
+    var nx = -dy, ny = dx;
+    if (ny > 0.1 || (Math.abs(ny) <= 0.1 && nx < 0)) {
+      nx = -nx;
+      ny = -ny;
+    }
+    var off = Math.abs(ny) * 12 + Math.abs(nx) * (estTextWidth(edge.label, 13) / 2 + 6);
+    return { p1: p1, ex: ex, ey: ey, lx: (p1[0] + ex) / 2 + nx * off, ly: (p1[1] + ey) / 2 + ny * off };
+  }
+
+  function renderEdge(edge, items, uid) {
+    var m = edgeGeom(edge, items);
+    if (!m) return null;
+    var p1 = m.p1, ex = m.ex, ey = m.ey;
+    var g = svgEl('g', {
+      class: 'af-edge' + (edge.hot ? ' af-hot' : '') + (edge.dashed ? ' af-dashed' : ''),
+      opacity: edge.opacity < 1 ? edge.opacity.toFixed(3) : undefined,
+    });
+    var markerId = uid + (edge.hot ? '-arr-hot' : '-arr');
+    g.appendChild(svgEl('line', {
+      x1: p1[0].toFixed(2),
+      y1: p1[1].toFixed(2),
+      x2: ex.toFixed(2),
+      y2: ey.toFixed(2),
+      'marker-end': 'url(#' + markerId + ')',
+    }));
+    if (edge.label) {
+      g.appendChild(svgEl('text', {
+        class: 'af-edge-label' + (edge.hot ? ' af-hot' : ''),
+        x: m.lx.toFixed(2),
+        y: m.ly.toFixed(2),
+        'text-anchor': 'middle',
+        'dominant-baseline': 'central',
+      }, edge.label));
+    }
+    return g;
+  }
+
+  function triPoints(x, y, hw, hh) {
+    return (
+      x.toFixed(2) + ',' + (y - hh).toFixed(2) + ' ' +
+      (x + hw).toFixed(2) + ',' + (y + hh).toFixed(2) + ' ' +
+      (x - hw).toFixed(2) + ',' + (y + hh).toFixed(2)
+    );
+  }
+
+  function renderItem(it) {
+    if (!it.visible) return null;
+    var tone = it.tone || 'plain';
+    var cls = 'af-item af-shape-' + it.shape + ' af-tone-' + tone + (it.hot ? ' af-hot' : '');
+    var g = svgEl('g', {
+      class: cls,
+      opacity: it.opacity < 1 ? it.opacity.toFixed(3) : undefined,
+    });
+    var x = it.x, y = it.y;
+
+    if (it.shape === 'circle') {
+      var r = it.r;
+      if (it.hot) {
+        g.appendChild(svgEl('circle', { class: 'af-hot-ring', cx: x, cy: y, r: r + 5 }));
+      }
+      g.appendChild(svgEl('circle', { class: 'af-body', cx: x, cy: y, r: r }));
+      if (it.label) {
+        g.appendChild(svgEl('text', {
+          class: 'af-label', x: x, y: it.sub ? y - 7 : y,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.label));
+      }
+      if (it.sub) {
+        g.appendChild(svgEl('text', {
+          class: 'af-sub', x: x, y: y + 10,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.sub));
+      }
+    } else if (it.shape === 'box') {
+      var hw = it.w / 2, hh = it.h / 2;
+      if (it.hot) {
+        g.appendChild(svgEl('rect', {
+          class: 'af-hot-ring', x: x - hw - 4.5, y: y - hh - 4.5,
+          width: it.w + 9, height: it.h + 9, rx: 10,
+        }));
+      }
+      g.appendChild(svgEl('rect', {
+        class: 'af-body', x: x - hw, y: y - hh, width: it.w, height: it.h, rx: 7,
+      }));
+      if (it.label) {
+        g.appendChild(svgEl('text', {
+          class: 'af-label', x: x, y: it.sub ? y - 9 : y,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.label));
+      }
+      if (it.sub) {
+        g.appendChild(svgEl('text', {
+          class: 'af-sub', x: x, y: y + 11,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.sub));
+      }
+    } else if (it.shape === 'tri') {
+      var thw = it.w / 2, thh = it.h / 2;
+      if (it.hot) {
+        g.appendChild(svgEl('polygon', {
+          class: 'af-hot-ring',
+          points: triPoints(x, y, thw + 6, thh + 6),
+        }));
+      }
+      g.appendChild(svgEl('polygon', {
+        class: 'af-body', points: triPoints(x, y, thw, thh),
+      }));
+      if (it.label) {
+        g.appendChild(svgEl('text', {
+          class: 'af-label', x: x, y: y + it.h * 0.16,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.label));
+      }
+    } else if (it.shape === 'bar') {
+      var bh = it.h / 2;
+      if (it.hot) {
+        g.appendChild(svgEl('rect', {
+          class: 'af-hot-ring', x: x - 3.5, y: y - bh - 3.5,
+          width: it.w + 7, height: it.h + 7, rx: 7,
+        }));
+      }
+      g.appendChild(svgEl('rect', {
+        class: 'af-body', x: x, y: y - bh, width: it.w, height: it.h, rx: 4,
+      }));
+      if (it.label) {
+        g.appendChild(svgEl('text', {
+          class: 'af-bar-label', x: x + it.w / 2, y: y,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.label));
+      }
+    } else if (it.shape === 'vline') {
+      var vh = it.h / 2;
+      g.appendChild(svgEl('line', {
+        class: 'af-body', x1: x, y1: y - vh, x2: x, y2: y + vh,
+      }));
+      if (it.label) {
+        g.appendChild(svgEl('text', {
+          class: 'af-sub', x: x, y: y - vh - 10,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.label));
+      }
+    } else if (it.shape === 'text') {
+      var sz = it.size || 16;
+      if (it.hot) {
+        var b = itemBox(it);
+        g.appendChild(svgEl('rect', {
+          class: 'af-text-hot',
+          x: b.x1 - 6, y: b.y1 - 4,
+          width: (b.x2 - b.x1) + 12, height: (b.y2 - b.y1) + 8, rx: 5,
+        }));
+      }
+      g.appendChild(svgEl('text', {
+        class: 'af-free-text',
+        x: x, y: y,
+        'font-size': sz,
+        'text-anchor': it.anchor || 'middle',
+        'dominant-baseline': 'central',
+      }, it.label || ''));
+    }
+    return g;
+  }
+
+  function mount(host, spec, opt) {
+    opt = opt || {};
+    var isStatic = !spec.steps;
+    if (isStatic) spec = Object.assign({}, spec, { steps: [{ say: '', hot: spec.hot || [] }] });
+    var uid = 'af-' + (++figSeq);
+    var steps = spec.steps || [];
+    var last = Math.max(0, steps.length - 1);
+    var still = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    host.classList.add('af-fig');
+    if (!isStatic) host.setAttribute('tabindex', '0');
+    host.setAttribute('role', 'region');
+    host.setAttribute('aria-label', spec.title || spec.alt || '');
+    host.replaceChildren();
+
+    if (spec.title) {
+      host.appendChild(htmlEl('h2', 'af-title', spec.title));
+    }
+
+    var stage = htmlEl('div', 'af-stage');
+    var svg = svgEl('svg', {
+      class: 'af-svg',
+      viewBox: '-6 -6 ' + (spec.width + 12) + ' ' + (spec.height + 12),   // 留 6 給靠邊物件的強調外框
+      role: 'img',
+      'aria-label': spec.alt || '',
+    });
+    svg.style.minWidth = (spec.width * 0.8) + 'px';
+    svg.style.maxWidth = (spec.width * 1.4) + 'px';
+
+    var defs = svgEl('defs');
+    function makeMarker(id, cls, size) {
+      var m = svgEl('marker', {
+        id: id,
+        viewBox: '0 0 10 10',
+        refX: '0',
+        refY: '5',
+        markerWidth: size,
+        markerHeight: size,
+        markerUnits: 'userSpaceOnUse',
+        orient: 'auto',
+      });
+      m.appendChild(svgEl('path', { d: 'M0 1 L10 5 L0 9 Z', class: cls }));
+      return m;
+    }
+    defs.appendChild(makeMarker(uid + '-arr', 'af-arr', HEAD));
+    defs.appendChild(makeMarker(uid + '-arr-hot', 'af-arr-hot', HEAD_HOT));
+    svg.appendChild(defs);
+
+    var scene = svgEl('g', { class: 'af-scene' });
+    svg.appendChild(scene);
+    stage.appendChild(svg);
+    host.appendChild(stage);
+
+    if (spec.legend) {
+      host.appendChild(htmlEl('p', 'af-legend', spec.legend));
+    }
+
+    var lineEls = [];
+    if (spec.code && Array.isArray(spec.code.lines) && spec.code.lines.length) {
+      var codeWrap = htmlEl('div', 'af-code-wrap');
+      if (spec.code.cite) {
+        codeWrap.appendChild(htmlEl('div', 'af-cite', spec.code.cite));
+      }
+      var pre = htmlEl('pre', 'af-code');
+      for (var li = 0; li < spec.code.lines.length; li++) {
+        var ln = htmlEl('span', 'af-line', spec.code.lines[li] || ' ');
+        lineEls.push(ln);
+        pre.appendChild(ln);
+      }
+      codeWrap.appendChild(pre);
+      host.appendChild(codeWrap);
+    }
+
+    // Reserve height for longest caption using stacked CSS grid cells.
+    var cap = htmlEl('div', 'af-cap');
+    for (var ci = 0; ci < steps.length; ci++) {
+      var sizer = htmlEl('span', 'af-cap-sizer', steps[ci].say || '');
+      sizer.setAttribute('aria-hidden', 'true');
+      cap.appendChild(sizer);
+    }
+    var capLive = htmlEl('span', 'af-cap-live', '');
+    capLive.setAttribute('aria-live', 'polite');
+    cap.appendChild(capLive);
+    if (!isStatic) host.appendChild(cap);
+
+    var ctrl = htmlEl('div', 'af-ctrl');
+    var prevBtn = htmlEl('button', 'af-btn af-prev', '上一步');
+    prevBtn.type = 'button';
+    var nextBtn = htmlEl('button', 'af-btn af-next', '下一步');
+    nextBtn.type = 'button';
+    var playBtn = htmlEl('button', 'af-btn af-play', '播放');
+    playBtn.type = 'button';
+    var countEl = htmlEl('span', 'af-count', '1 / ' + steps.length);
+    ctrl.appendChild(prevBtn);
+    ctrl.appendChild(nextBtn);
+    ctrl.appendChild(playBtn);
+    ctrl.appendChild(countEl);
+    if (!isStatic) host.appendChild(ctrl);
+
+    var at = 0;
+    var curT = 0;
+    var run = 0;
+    var rafId = 0;
+    var timer = 0;
+    var playing = false;
+
+    function draw(t) {
+      var fr = frameAt(spec, t);
+      curT = fr.t;
+      var nodes = [];
+      var id, node;
+      function addItem(k) {
+        var n = renderItem(fr.items[k]);
+        if (n) { if (opt.ref) n.setAttribute('data-ref', opt.ref + k); nodes.push(n); }
+      }
+      // 沒有 label 的 box 是外框：最先畫，箭頭才不會被它蓋住。其餘物件畫在箭頭上面，蓋住接點。
+      function isFrame(it) { return it.shape === 'box' && !it.label; }
+      for (id in fr.items) if (isFrame(fr.items[id])) addItem(id);
+      for (id in fr.edges) {
+        node = renderEdge(fr.edges[id], fr.items, uid);
+        if (node) { if (opt.ref) node.setAttribute('data-ref', opt.ref + id); nodes.push(node); }
+      }
+      for (id in fr.items) if (!isFrame(fr.items[id])) addItem(id);
+      scene.replaceChildren.apply(scene, nodes);
+
+      for (var m = 0; m < lineEls.length; m++) {
+        lineEls[m].classList.toggle('af-on', fr.line === m);
+      }
+      if (capLive.textContent !== fr.say) capLive.textContent = fr.say;
+      countEl.textContent = (fr.step + 1) + ' / ' + steps.length;
+      prevBtn.disabled = fr.step <= 0;
+      nextBtn.disabled = fr.step >= last;
+      if (!playing) playBtn.textContent = fr.step >= last ? '重播' : '播放';
+      if (opt.onDraw) opt.onDraw();
+    }
+
+    function cancelAnim() {
+      run++;
+      if (rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+    }
+
+    function stop() {
+      playing = false;
+      if (timer) {
+        clearTimeout(timer);
+        timer = 0;
+      }
+      playBtn.textContent = at >= last ? '重播' : '播放';
+    }
+
+    function go(to, onDone) {
+      var target = clamp(to, 0, last);
+      var from = curT;
+      cancelAnim();
+      var myRun = run;
+      at = target;
+      if (still || target < from || target === from) {
+        draw(target);
+        if (onDone) onDone();
+        return;
+      }
+      var t0 = performance.now();
+      function tick(now) {
+        if (myRun !== run) return;
+        var p = clamp((now - t0) / TRANSITION_MS, 0, 1);
+        draw(p < 1 ? mix(from, target, p) : target);
+        if (p < 1) {
+          rafId = requestAnimationFrame(tick);
+        } else {
+          rafId = 0;
+          if (onDone) onDone();
+        }
+      }
+      rafId = requestAnimationFrame(tick);
+    }
+
+    function scheduleNext() {
+      if (!playing) return;
+      if (at >= last) {
+        stop();
+        return;
+      }
+      timer = setTimeout(function () {
+        timer = 0;
+        if (!playing) return;
+        go(at + 1, scheduleNext);
+      }, holdMs(steps[at].say));
+    }
+
+    prevBtn.addEventListener('click', function () {
+      stop();
+      go(Math.max(0, at - 1));
+    });
+    nextBtn.addEventListener('click', function () {
+      stop();
+      go(Math.min(last, at + 1));
+    });
+    playBtn.addEventListener('click', function () {
+      if (playing) {
+        stop();
+        return;
+      }
+      playing = true;
+      playBtn.textContent = '暫停';
+      if (at >= last) {
+        go(0, scheduleNext);
+      } else {
+        go(at + 1, scheduleNext);
+      }
+    });
+    host.addEventListener('keydown', function (e) {
+      if (e.altKey || e.ctrlKey || e.metaKey) return;
+      if (!host.contains(document.activeElement)) return;
+      if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        stop();
+        go(Math.max(0, at - 1));
+      } else if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        stop();
+        go(Math.min(last, at + 1));
+      }
+    });
+
+    draw(0);
+
+    return {
+      seek: function (t) {
+        stop();
+        cancelAnim();
+        var ct = clamp(Number(t) || 0, 0, last);
+        at = Math.round(ct);
+        draw(ct);
+      },
+      steps: steps.length,
+    };
+  }
+
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = { stateAt: stateAt, frameAt: frameAt, estTextWidth: estTextWidth, itemBox: itemBox, edgeGeom: edgeGeom, mount: mount };
+  } else {
+    root.AnimFigure = { mount: mount };
+  }
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+</script>
 <script>
-const D = {"v":1,"kind":"chapter","nav":{"prev":{"title":"Ch1 系統全貌與讀原始碼的方法","href":"../01-overview/index.html"},"next":{"title":"Ch3 開機","href":"../03-boot/index.html"},"viz":[{"title":"augmented rbtree：誰在維護摘要","href":"../../codeviz/02-data-structures/intro.html"},{"title":"一個 task 排進 augmented rbtree","href":"../../codeviz/02-data-structures/overview.html"},{"title":"augmented rbtree 插入：子樹摘要怎麼跟著變","href":"../../codeviz/02-data-structures/augmented-insert.html"}]},"lab":null,"series":{"title":"Ch2 kernel 的資料結構","subtitle":"C 沒有泛型，kernel 怎麼寫一次資料結構讓所有子系統用","count":5},"n":4,"title":"用整數當索引找物件","predict":{"q":"索引範圍是 0 到 2^64，但實際只用到幾千個。用陣列太浪費，用 hash table 又沒有順序。還能怎麼做？","a":"用多層陣列：索引每幾個 bit 決定一層的位置，沒用到的子樹不配置。這叫 radix tree，Linux 現在的介面叫 XArray。"},"goal":"讓整數索引查到物件，讀的一方不用拿鎖。","done":"你能解釋 XArray 怎麼依索引一層層往下走，以及 page cache 和 IDR 為什麼用它。","question":null,"recall":"上回說到，rbtree 靠使用者寫的比較決定往左或往右。很多 kernel 物件的鍵本來就是整數：檔案的第幾頁、PID、各種 ID。整數可以直接拿來當路線。","next":"XArray 用一個整數找一個物件。如果要問的是「這個位址落在哪一段區間」呢？下回看 maple tree。","verify":"\u003cp>\u003ccode>verify/run.sh ch02-xarray-b1\u003c/code>：\u003c/p>\u003cpre>ch02 idr_base=0 xa_head low bits=2\nch02 root shift=0 count=61\nch02 index 1: offset=1 entry low bits=0\nch02 index 1 -&gt; struct pid nr=1, comm of that task: swapper/0\u003c/pre>\u003cp>開機這個時間點 PID 不到 64 個，一個節點就放完（\u003ccode>shift=0\u003c/code>、\u003ccode>count=61\u003c/code>）。\u003ccode>apps/ch02-lab\u003c/code> 則看得到長高：\u003c/p>\u003cpre>stride=1     ch02 xarray head_is_node=1 levels=2 nodes=17\nstride=4096  ch02 xarray head_is_node=1 levels=4 nodes=2065\u003c/pre>\u003cp>XArray 適合\u003cb>密集\u003c/b>的索引。稀疏時幾乎每個物件獨佔一條路徑。\u003c/p>","verifyFig":null,"sections":[{"title":"讓索引自己決定往哪裡走","goal":"查一個整數索引，每層只做移位和遮罩，不比較任何鍵。","problem":"陣列查得快，但索引範圍是 64 位元，不能整個配置。hash table 沒有順序。紅黑樹每層要讀一個物件、比一次鍵。","lead":null,"blocks":[{"type":"p","html":"把索引切成幾段，每段 6 bit，對應一層。節點就是一個 64 格的指標陣列："},{"type":"code","file":"include/linux/xarray.h","abs":"/Volumes/LinuxSrc/linux/include/linux/xarray.h","title":"struct xa_node","start":1168,"end":1184,"lines":[{"n":1168,"t":"struct xa_node {","off":false},{"n":1169,"t":"    unsigned char    shift;        /* Bits remaining in each slot */","off":false,"k":"sh","refs":["x-root","x-leaf"],"state":null},{"n":1170,"t":"    unsigned char    offset;        /* Slot offset in parent */","off":false},{"n":1171,"t":"    unsigned char    count;        /* Total entry count */","off":false},{"n":1172,"t":"    unsigned char    nr_values;    /* Value entry count */","off":false},{"n":1173,"t":"    struct xa_node __rcu *parent;    /* NULL at top of tree */","off":false},{"n":1174,"t":"    struct xarray    *array;        /* The array we belong to */","off":false},{"n":1175,"t":"    union {","off":false},{"n":1176,"t":"        struct list_head private_list;    /* For tree user */","off":false},{"n":1177,"t":"        struct rcu_head    rcu_head;    /* Used when freeing node */","off":false},{"n":1178,"t":"    };","off":false},{"n":1179,"t":"    void __rcu    *slots[XA_CHUNK_SIZE];","off":false,"k":"sl","refs":[],"state":null},{"n":1180,"t":"    union {","off":false},{"n":1181,"t":"        unsigned long    tags[XA_MAX_MARKS][XA_MARK_LONGS];","off":false},{"n":1182,"t":"        unsigned long    marks[XA_MAX_MARKS][XA_MARK_LONGS];","off":false},{"n":1183,"t":"    };","off":false},{"n":1184,"t":"};","off":false}],"focus":{"sh":1169,"sl":1179},"note":null},{"type":"p","html":"\u003ccode>shift\u003c/code> 說明這個節點看索引的哪一段。取格子就是一行："},{"type":"code","file":"lib/xarray.c","abs":"/Volumes/LinuxSrc/linux/lib/xarray.c","title":"static unsigned int get_offset(unsigned long index, struct xa_node *node)","start":145,"end":148,"lines":[{"n":145,"t":"static unsigned int get_offset(unsigned long index, struct xa_node *node)","off":false},{"n":146,"t":"{","off":false},{"n":147,"t":"    return (index >> node->shift) & XA_CHUNK_MASK;","off":false,"k":"o","refs":[],"state":null},{"n":148,"t":"}","off":false}],"focus":{"o":147},"note":null},{"type":"p","html":"64 格來自 \u003ccode>XA_CHUNK_SHIFT\u003c/code> = 6（\u003ccode>B1\u003c/code> 沒開 \u003ccode>CONFIG_BASE_SMALL\u003c/code>）。","cite":[{"file":"include/linux/xarray.h","abs":"/Volumes/LinuxSrc/linux/include/linux/xarray.h","has":"(IS_ENABLED(CONFIG_BASE_SMALL) ? 4 : 6)","line":1154,"approx":null}]},{"type":"fig","fig":{"type":"memory","id":"idx","title":"索引 4096 怎麼切（兩層節點之上再一層）","regions":[{"id":"x-top","label":"bit 17…12","sub":"offset = 1","w":3,"cls":"meta"},{"id":"x-root","label":"bit 11…6","sub":"offset = 0","w":3,"cls":"info"},{"id":"x-leaf","label":"bit 5…0","sub":"offset = 0","w":3,"cls":"hot"}],"caption":"4096 = 1 × 64² + 0 × 64 + 0。shift 依序是 12、6、0。"}},{"type":"conclude","html":"索引的每 6 bit 是一層的格子號碼，查找是「移位、遮罩、讀一格」的重複。","proof":"module 放入索引 0…1023：\u003ccode>levels=2 nodes=17\u003c/code>（16 個葉節點加 1 個根）。"}]},{"title":"讓樹只長到需要的高度","goal":"空陣列不配置任何節點；索引變大時，樹往上長。","problem":"固定高度要能放 64 位元索引，需要 11 層。多數陣列只有幾百個連續索引。","lead":null,"blocks":[{"type":"p","html":"起點是一個很小的結構，只有鎖、旗標和一個根指標："},{"type":"code","file":"include/linux/xarray.h","abs":"/Volumes/LinuxSrc/linux/include/linux/xarray.h","title":"struct xarray","start":300,"end":305,"lines":[{"n":300,"t":"struct xarray {","off":false},{"n":301,"t":"    spinlock_t    xa_lock;","off":false},{"n":302,"t":"/* private: The rest of the data structure is not to be used directly. */","off":false},{"n":303,"t":"    gfp_t        xa_flags;","off":false},{"n":304,"t":"    void __rcu *    xa_head;","off":false,"k":"head","refs":[],"state":null},{"n":305,"t":"};","off":false}],"focus":{"head":304},"note":null},{"type":"p","html":"\u003ccode>xa_head\u003c/code> 有三種可能：\u003ccode>NULL\u003c/code>（空）、唯一的 entry（只有索引 0 時，直接存物件指標）、指向 \u003ccode>xa_node\u003c/code>。","cite":[{"file":"include/linux/xarray.h","abs":"/Volumes/LinuxSrc/linux/include/linux/xarray.h","has":"If the only non-NULL entry in the array is at index 0, @xa_head is that","line":296,"approx":null}]},{"type":"p","html":"怎麼分辨指標和節點？\u003cb>看低位\u003c/b>。節點位址對齊，低兩位本來是 00；存進樹裡時 OR 上 2，變成二進位 \u003ccode>10\u003c/code>："},{"type":"code","file":"include/linux/xarray.h","abs":"/Volumes/LinuxSrc/linux/include/linux/xarray.h","title":"static inline void *xa_mk_node(const struct xa_node *node)","start":1256,"end":1259,"lines":[{"n":1256,"t":"static inline void *xa_mk_node(const struct xa_node *node)","off":false},{"n":1257,"t":"{","off":false},{"n":1258,"t":"    return (void *)((unsigned long)node | 2);","off":false,"k":"m","refs":[],"state":null},{"n":1259,"t":"}","off":false}],"focus":{"m":1258},"note":null},{"type":"p","html":"一般物件指標至少 4 byte 對齊，低兩位是 00。這跟上回的顏色是同一招。整數值也可以直接存（\u003ccode>xa_mk_value()\u003c/code>），不必配置物件。","cite":[{"file":"Documentation/core-api/xarray.rst","abs":"/Volumes/LinuxSrc/linux/Documentation/core-api/xarray.rst","has":"Normal pointers may be stored in the XArray directly.  They must be 4-byte","line":28,"approx":null}]},{"type":"p","html":"索引超過目前範圍時，\u003ccode>xas_expand()\u003c/code> 在舊根上面疊新節點：舊根變成新節點的第 0 格。"},{"type":"code","file":"lib/xarray.c","abs":"/Volumes/LinuxSrc/linux/lib/xarray.c","title":"static int xas_expand(struct xa_state *xas, void *head)","start":568,"end":633,"lines":[{"n":587,"t":"    while (max > max_index(head)) {","off":false},{"n":588,"t":"        xa_mark_t mark = 0;","off":false},{"n":589,"t":"","off":false},{"n":590,"t":"        XA_NODE_BUG_ON(node, shift > BITS_PER_LONG);","off":false},{"n":591,"t":"        node = xas_alloc(xas, shift);","off":false},{"n":592,"t":"        if (!node)","off":false},{"n":593,"t":"            return -ENOMEM;","off":false},{"n":594,"t":"","off":false},{"n":595,"t":"        node->count = 1;","off":false},{"n":596,"t":"        if (xa_is_value(head))","off":false},{"n":597,"t":"            node->nr_values = 1;","off":false},{"n":598,"t":"        RCU_INIT_POINTER(node->slots[0], head);","off":false,"k":"z","refs":[],"state":null},{"n":599,"t":"","off":false},{"gap":14},{"n":614,"t":"        }","off":false},{"n":615,"t":"","off":false},{"n":616,"t":"        /*","off":false},{"n":617,"t":"         * Now that the new node is fully initialised, we can add","off":false},{"n":618,"t":"         * it to the tree","off":false},{"n":619,"t":"         */","off":false},{"n":620,"t":"        if (xa_is_node(head)) {","off":false},{"n":621,"t":"            xa_to_node(head)->offset = 0;","off":false},{"n":622,"t":"            rcu_assign_pointer(xa_to_node(head)->parent, node);","off":false},{"n":623,"t":"        }","off":false},{"n":624,"t":"        head = xa_mk_node(node);","off":false},{"n":625,"t":"        rcu_assign_pointer(xa->xa_head, head);","off":false,"k":"pub","refs":[],"state":null}],"focus":{"z":598,"pub":625},"note":null},{"type":"p","html":"新節點填好之後，才用 \u003ccode>rcu_assign_pointer()\u003c/code> 換掉根。不拿鎖的讀者看到的永遠是舊樹或完整的新樹。"},{"type":"fig","fig":{"type":"flow","id":"grow","title":"往上長，不搬資料","nodes":[{"id":"g-old","label":"舊根","sub":"shift 0","kind":"mem","col":1,"row":2},{"id":"g-new","label":"新根","sub":"shift 6","kind":"ok","col":1,"row":1},{"id":"g-new2","label":"新葉","sub":"shift 0","kind":"mem","col":2,"row":2}],"edges":[{"from":"g-new","to":"g-old","kind":"data","label":"slots[0]"},{"from":"g-new","to":"g-new2","kind":"data","label":"slots[n]"}]}},{"type":"conclude","html":"\u003cb>手法：高度隨最大索引長；長高只是在頂端加節點，舊資料原地不動。\u003c/b>","proof":"1024 個索引，間距 1：2 層 17 個節點。間距 4096：4 層 2065 個節點，每個 576 B。"}]},{"title":"讓讀的一方不拿鎖","goal":"查找和修改可以同時發生，讀者不會拿到被釋放的節點或錯的物件。","problem":"寫的一方會換節點、移除 entry。讀者如果不拿鎖，手上的指標可能剛好被換掉。","lead":null,"blocks":[{"type":"p","html":"一般介面 \u003ccode>xa_load()\u003c/code> 自己包了 RCU："},{"type":"code","file":"lib/xarray.c","abs":"/Volumes/LinuxSrc/linux/lib/xarray.c","title":"void *xa_load(struct xarray *xa, unsigned long index)","start":1618,"end":1630,"lines":[{"n":1618,"t":"void *xa_load(struct xarray *xa, unsigned long index)","off":false},{"n":1619,"t":"{","off":false},{"n":1620,"t":"    XA_STATE(xas, xa, index);","off":false},{"n":1621,"t":"    void *entry;","off":false},{"n":1622,"t":"","off":false},{"n":1623,"t":"    rcu_read_lock();","off":false,"k":"l","refs":[],"state":null},{"n":1624,"t":"    do {","off":false},{"n":1625,"t":"        entry = xa_zero_to_null(xas_load(&xas));","off":false,"k":"w","refs":[],"state":null},{"n":1626,"t":"    } while (xas_retry(&xas, entry));","off":false,"k":"re","refs":[],"state":null},{"n":1627,"t":"    rcu_read_unlock();","off":false},{"n":1628,"t":"","off":false},{"n":1629,"t":"    return entry;","off":false},{"n":1630,"t":"}","off":false}],"focus":{"l":1623,"w":1625,"re":1626},"note":null},{"type":"p","html":"\u003ccode>xas_retry()\u003c/code> 處理一個特殊值：寫者改樹時可能讓讀者看到 retry entry，看到就從根重走。"},{"type":"p","html":"RCU 只保證節點記憶體還在，不保證\u003cb>物件\u003c/b>還在原處。page cache 是 XArray 最大的使用者，它的查找多做兩步："},{"type":"code","file":"mm/filemap.c","abs":"/Volumes/LinuxSrc/linux/mm/filemap.c","title":"void *filemap_get_entry(struct address_space *mapping, pgoff_t index)","start":1928,"end":1957,"lines":[{"n":1933,"t":"    rcu_read_lock();","off":false},{"n":1934,"t":"repeat:","off":false},{"n":1935,"t":"    xas_reset(&xas);","off":false},{"n":1936,"t":"    folio = xas_load(&xas);","off":false},{"n":1937,"t":"    if (xas_retry(&xas, folio))","off":false},{"n":1938,"t":"        goto repeat;","off":false},{"n":1939,"t":"    /*","off":false},{"n":1940,"t":"     * A shadow entry of a recently evicted page, or a swap entry from","off":false},{"n":1941,"t":"     * shmem/tmpfs.  Return it without attempting to raise page count.","off":false},{"n":1942,"t":"     */","off":false},{"n":1943,"t":"    if (!folio || xa_is_value(folio))","off":false},{"n":1944,"t":"        goto out;","off":false},{"n":1945,"t":"","off":false},{"n":1946,"t":"    if (!folio_try_get(folio))","off":false,"k":"get","refs":[],"state":null},{"n":1947,"t":"        goto repeat;","off":false},{"n":1948,"t":"","off":false},{"n":1949,"t":"    if (unlikely(folio != xas_reload(&xas))) {","off":false,"k":"chk","refs":[],"state":null},{"n":1950,"t":"        folio_put(folio);","off":false},{"n":1951,"t":"        goto repeat;","off":false},{"n":1952,"t":"    }","off":false},{"n":1953,"t":"out:","off":false}],"focus":{"get":1946,"chk":1949},"note":null},{"type":"p","html":"先試著加 refcount（\u003ccode>folio_try_get\u003c/code>，已經歸零就失敗）。再重讀同一格，確認還是同一個 folio。任一步失敗就重來。"},{"type":"fig","fig":{"type":"chain","id":"steps","items":[{"id":"s1","fn":"rcu_read_lock()","depth":0},{"id":"s2","fn":"xas_load()","depth":1,"note":"找到 folio"},{"id":"s3","fn":"folio_try_get()","depth":1,"note":"拿 reference，可能失敗","cls":"hot"},{"id":"s4","fn":"xas_reload()","depth":1,"note":"再讀一次，要相同","cls":"hot"},{"id":"s5","fn":"rcu_read_unlock()","depth":0}]}},{"type":"aside","kind":"warn","html":"\u003cp>\u003cb>鎖的規則：\u003c/b>\u003ccode>xa_load()\u003c/code> 這類讀取用 RCU；\u003ccode>xa_store()\u003c/code>、\u003ccode>xa_erase()\u003c/code> 自己拿 \u003ccode>xa_lock\u003c/code>；\u003ccode>__xa_store()\u003c/code> 這類雙底線版本假設呼叫者已經拿著。中斷也會改陣列時，要用 \u003ccode>_irq\u003c/code> 或 \u003ccode>_bh\u003c/code> 版本。\u003c/p>","limit":null,"title":null},{"type":"conclude","html":"\u003cb>手法：RCU 找到物件後，「拿 reference，再驗證一次」\u003c/b>。","proof":"程式本身可讀出這三步。併發情況沒有實測：未確認，可在 \u003ccode>filemap_get_entry\u003c/code> 的 \u003ccode>goto repeat\u003c/code> 下 kprobe 計數。","cite":[{"file":"Documentation/core-api/xarray.rst","abs":"/Volumes/LinuxSrc/linux/Documentation/core-api/xarray.rst","has":"Takes RCU read lock:","line":197,"approx":null}]}]},{"title":"看出同一棵樹藏在哪些地方","goal":"看到 page cache 或 ID 分配時，知道底下都是 XArray。","problem":"讀原始碼會遇到 \u003ccode>i_pages\u003c/code>、\u003ccode>idr_find\u003c/code>、\u003ccode>radix_tree_lookup\u003c/code> 三種名字。","lead":null,"blocks":[{"type":"p","html":"page cache 把每個檔案的頁放在 \u003ccode>address_space\u003c/code> 的 \u003ccode>i_pages\u003c/code>，索引是檔案內第幾頁："},{"type":"code","file":"include/linux/fs.h","abs":"/Volumes/LinuxSrc/linux/include/linux/fs.h","title":"struct address_space（節錄）","start":472,"end":486,"lines":[{"n":472,"t":"struct address_space {","off":false},{"n":473,"t":"    struct inode        *host;","off":false},{"n":474,"t":"    struct xarray        i_pages;","off":false,"k":"p","refs":[],"state":null}],"focus":{"p":474},"note":null},{"type":"p","html":"IDR 是「給我一個沒用過的整數 ID」的舊介面，文件標為 deprecated，新程式改用 XArray。讀舊程式仍會遇到，它的本體也是這棵樹：","cite":[{"file":"Documentation/core-api/idr.rst","abs":"/Volumes/LinuxSrc/linux/Documentation/core-api/idr.rst","has":"The IDR interface is deprecated","line":20,"approx":null}]},{"type":"code","file":"include/linux/idr.h","abs":"/Volumes/LinuxSrc/linux/include/linux/idr.h","title":"struct idr","start":21,"end":25,"lines":[{"n":21,"t":"struct idr {","off":false},{"n":22,"t":"    struct radix_tree_root    idr_rt;","off":false,"k":"rt","refs":[],"state":null},{"n":23,"t":"    unsigned int        idr_base;","off":false},{"n":24,"t":"    unsigned int        idr_next;","off":false},{"n":25,"t":"};","off":false}],"focus":{"rt":22},"note":null},{"type":"p","html":"而 \u003ccode>radix_tree_root\u003c/code> 現在只是 \u003ccode>xarray\u003c/code> 的別名："},{"type":"code","file":"include/linux/radix-tree.h","abs":"/Volumes/LinuxSrc/linux/include/linux/radix-tree.h","title":"#define radix_tree_root\t\txarray","start":25,"end":25,"lines":[{"n":25,"t":"#define radix_tree_root        xarray","off":false,"k":"a","refs":[],"state":null}],"focus":{"a":25},"note":null},{"type":"p","html":"PID 用 IDR 找 \u003ccode>struct pid\u003c/code>。所以你可以在 GDB 裡用手走一次這棵樹：讀 \u003ccode>xa_head\u003c/code>，去掉低位得到節點，用索引 1 算格子。"},{"type":"fig","fig":{"type":"flow","id":"who","title":"名字不同，本體相同","nodes":[{"id":"w-pc","label":"page cache","sub":"i_pages","kind":"code","col":1,"row":1},{"id":"w-idr","label":"IDR","sub":"PID 等","kind":"code","col":2,"row":1},{"id":"w-old","label":"radix tree API","sub":"舊名","kind":"note","col":3,"row":1},{"id":"w-xa","label":"struct xarray","kind":"mem","col":2,"row":2}],"edges":[{"from":"w-pc","to":"w-xa","kind":"data"},{"from":"w-idr","to":"w-xa","kind":"data"},{"from":"w-old","to":"w-xa","kind":"data"}]}},{"type":"conclude","html":"新程式用整數查物件時用 XArray（配 ID 用 \u003ccode>xa_alloc()\u003c/code>，不要在新程式用 IDR）；看到 \u003ccode>radix_tree_*\u003c/code> 就當它是同一棵樹。","proof":"GDB 手走 \u003ccode>init_pid_ns.idr\u003c/code>：\u003ccode>xa_head\u003c/code> 低兩位是 \u003ccode>2\u003c/code>，索引 1 走到 \u003ccode>struct pid\u003c/code> 的 \u003ccode>nr=1\u003c/code>。","cite":[{"file":"Documentation/core-api/xarray.rst","abs":"/Volumes/LinuxSrc/linux/Documentation/core-api/xarray.rst","has":"important user of the XArray is the page cache.","line":26,"approx":null}]}]}],"minutes":8,"prev":{"n":3,"title":"要排序時換成紅黑樹","href":"03-rbtree.html","ready":true},"nextCh":{"n":5,"title":"用區間找物件","href":"05-maple-tree.html","ready":true},"toc":[{"n":1,"title":"節點住在物件裡","href":"01-intrusive-list.html"},{"n":2,"title":"hash table 的串列只放一個頭指標","href":"02-hlist.html"},{"n":3,"title":"要排序時換成紅黑樹","href":"03-rbtree.html"},{"n":4,"title":"用整數當索引找物件","href":"04-xarray.html"},{"n":5,"title":"用區間找物件","href":"05-maple-tree.html"}],"meta":{"branch":"HEAD","commit":"87b69755cfd3","sha":"87b69755cfd30f028f8f8822a7f1ea88036f7d88","dirty":[],"generated":"2026-12-25 09:47","config":{"path":"/Users/robert/Desktop/linux-tutor/builds/b1/.config","hash":"fb5e04752e0cf64f"},"files":["include/linux/xarray.h","lib/xarray.c","mm/filemap.c","include/linux/fs.h","include/linux/idr.h","include/linux/radix-tree.h"],"variant":"Linux 7.4（87b69755cfd3），arm64，build B1：CONFIG_DEBUG_LIST 與 CONFIG_LIST_HARDENED 都沒有開","root":"/Volumes/LinuxSrc/linux"}};
+const D = {"v":1,"kind":"chapter","nav":{"prev":{"title":"Ch1 系統全貌與讀原始碼的方法","href":"../01-overview/index.html"},"next":{"title":"Ch3 開機","href":"../03-boot/index.html"},"viz":[{"title":"augmented rbtree：誰在維護摘要","href":"../../codeviz/02-data-structures/intro.html"},{"title":"一個 task 排進 augmented rbtree","href":"../../codeviz/02-data-structures/overview.html"},{"title":"augmented rbtree 插入：子樹摘要怎麼跟著變","href":"../../codeviz/02-data-structures/augmented-insert.html"}]},"lab":null,"series":{"title":"Ch2 kernel 的資料結構","subtitle":"C 沒有泛型，kernel 怎麼寫一次資料結構讓所有子系統用","count":5},"n":4,"title":"用整數當索引找物件","predict":{"q":"索引範圍是 0 到 2^64，但實際只用到幾千個。用陣列太浪費，用 hash table 又沒有順序。還能怎麼做？","a":"用多層陣列：索引每幾個 bit 決定一層的位置，沒用到的子樹不配置。這叫 radix tree，Linux 現在的介面叫 XArray。"},"goal":"讓整數索引查到物件，讀的一方不用拿鎖。","done":"你能解釋 XArray 怎麼依索引一層層往下走，以及 page cache 和 IDR 為什麼用它。","question":null,"recall":"上回說到，rbtree 靠使用者寫的比較決定往左或往右。很多 kernel 物件的鍵本來就是整數：檔案的第幾頁、PID、各種 ID。整數可以直接拿來當路線。","next":"XArray 用一個整數找一個物件。如果要問的是「這個位址落在哪一段區間」呢？下回看 maple tree。","verify":"\u003cp>\u003ccode>verify/run.sh ch02-xarray-b1\u003c/code>：\u003c/p>\u003cpre>ch02 idr_base=0 xa_head low bits=2\nch02 root shift=0 count=61\nch02 index 1: offset=1 entry low bits=0\nch02 index 1 -&gt; struct pid nr=1, comm of that task: swapper/0\u003c/pre>\u003cp>開機這個時間點 PID 不到 64 個，一個節點就放完（\u003ccode>shift=0\u003c/code>、\u003ccode>count=61\u003c/code>）。\u003ccode>apps/ch02-lab\u003c/code> 則看得到長高：\u003c/p>\u003cpre>stride=1     ch02 xarray head_is_node=1 levels=2 nodes=17\nstride=4096  ch02 xarray head_is_node=1 levels=4 nodes=2065\u003c/pre>\u003cp>XArray 適合\u003cb>密集\u003c/b>的索引。稀疏時幾乎每個物件獨佔一條路徑。\u003c/p>","verifyFig":null,"sections":[{"title":"讓索引自己決定往哪裡走","goal":"查一個整數索引，每層只做移位和遮罩，不比較任何鍵。","problem":"陣列查得快，但索引範圍是 64 位元，不能整個配置。hash table 沒有順序。紅黑樹每層要讀一個物件、比一次鍵。","lead":null,"blocks":[{"type":"p","html":"把索引切成幾段，每段 6 bit，對應一層。節點就是一個 64 格的指標陣列："},{"type":"code","file":"include/linux/xarray.h","abs":"/Volumes/LinuxSrc/linux/include/linux/xarray.h","title":"struct xa_node","start":1168,"end":1184,"lines":[{"n":1168,"t":"struct xa_node {","off":false},{"n":1169,"t":"    unsigned char    shift;        /* Bits remaining in each slot */","off":false,"k":"sh","refs":["walk-t0","walk-t1","walk-t2"],"state":null},{"n":1170,"t":"    unsigned char    offset;        /* Slot offset in parent */","off":false},{"n":1171,"t":"    unsigned char    count;        /* Total entry count */","off":false},{"n":1172,"t":"    unsigned char    nr_values;    /* Value entry count */","off":false},{"n":1173,"t":"    struct xa_node __rcu *parent;    /* NULL at top of tree */","off":false},{"n":1174,"t":"    struct xarray    *array;        /* The array we belong to */","off":false},{"n":1175,"t":"    union {","off":false},{"n":1176,"t":"        struct list_head private_list;    /* For tree user */","off":false},{"n":1177,"t":"        struct rcu_head    rcu_head;    /* Used when freeing node */","off":false},{"n":1178,"t":"    };","off":false},{"n":1179,"t":"    void __rcu    *slots[XA_CHUNK_SIZE];","off":false,"k":"sl","refs":[],"state":null},{"n":1180,"t":"    union {","off":false},{"n":1181,"t":"        unsigned long    tags[XA_MAX_MARKS][XA_MARK_LONGS];","off":false},{"n":1182,"t":"        unsigned long    marks[XA_MAX_MARKS][XA_MARK_LONGS];","off":false},{"n":1183,"t":"    };","off":false},{"n":1184,"t":"};","off":false}],"focus":{"sh":1169,"sl":1179},"note":null},{"type":"p","html":"\u003ccode>shift\u003c/code> 說明這個節點看索引的哪一段。取格子就是一行："},{"type":"code","file":"lib/xarray.c","abs":"/Volumes/LinuxSrc/linux/lib/xarray.c","title":"static unsigned int get_offset(unsigned long index, struct xa_node *node)","start":145,"end":148,"lines":[{"n":145,"t":"static unsigned int get_offset(unsigned long index, struct xa_node *node)","off":false},{"n":146,"t":"{","off":false},{"n":147,"t":"    return (index >> node->shift) & XA_CHUNK_MASK;","off":false,"k":"o","refs":[],"state":null},{"n":148,"t":"}","off":false}],"focus":{"o":147},"note":null},{"type":"p","html":"64 格來自 \u003ccode>XA_CHUNK_SHIFT\u003c/code> = 6（\u003ccode>B1\u003c/code> 沒開 \u003ccode>CONFIG_BASE_SMALL\u003c/code>）。","cite":[{"file":"include/linux/xarray.h","abs":"/Volumes/LinuxSrc/linux/include/linux/xarray.h","has":"(IS_ENABLED(CONFIG_BASE_SMALL) ? 4 : 6)","line":1154,"approx":null}]},{"type":"p","html":"看索引 4230 的三段 bit 各選中哪一格。同一種顏色是同一段："},{"type":"fig","fig":{"type":"tree","id":"walk","title":"索引 4230 的三段 bit，就是三層的格子號碼","alt":"索引切成 1、2、6，依序選三層節點的格子，最後到物件","width":390,"height":415,"items":{"w0":{"shape":"box","x":70,"y":40,"w":120,"h":50,"label":"bit 17…12","sub":"值 = 1","tone":"accent"},"n0":{"shape":"box","x":230,"y":135,"w":300,"h":48},"t0":{"shape":"text","x":8,"y":135,"label":"shift 12","size":14,"anchor":"start"},"s00":{"shape":"box","x":106,"y":135,"w":38,"h":30,"label":"0","tone":"plain"},"s01":{"shape":"box","x":147,"y":135,"w":38,"h":30,"label":"1","tone":"accent"},"s02":{"shape":"box","x":188,"y":135,"w":38,"h":30,"label":"2","tone":"plain"},"s03":{"shape":"box","x":229,"y":135,"w":38,"h":30,"label":"⋯","tone":"plain"},"s04":{"shape":"box","x":270,"y":135,"w":38,"h":30,"label":"6","tone":"plain"},"s05":{"shape":"box","x":311,"y":135,"w":38,"h":30,"label":"⋯","tone":"plain"},"s06":{"shape":"box","x":352,"y":135,"w":38,"h":30,"label":"63","tone":"plain"},"w1":{"shape":"box","x":195,"y":40,"w":120,"h":50,"label":"bit 11…6","sub":"值 = 2","tone":"ok"},"n1":{"shape":"box","x":230,"y":220,"w":300,"h":48},"t1":{"shape":"text","x":8,"y":220,"label":"shift 6","size":14,"anchor":"start"},"s10":{"shape":"box","x":106,"y":220,"w":38,"h":30,"label":"0","tone":"plain"},"s11":{"shape":"box","x":147,"y":220,"w":38,"h":30,"label":"1","tone":"plain"},"s12":{"shape":"box","x":188,"y":220,"w":38,"h":30,"label":"2","tone":"ok"},"s13":{"shape":"box","x":229,"y":220,"w":38,"h":30,"label":"⋯","tone":"plain"},"s14":{"shape":"box","x":270,"y":220,"w":38,"h":30,"label":"6","tone":"plain"},"s15":{"shape":"box","x":311,"y":220,"w":38,"h":30,"label":"⋯","tone":"plain"},"s16":{"shape":"box","x":352,"y":220,"w":38,"h":30,"label":"63","tone":"plain"},"w2":{"shape":"box","x":320,"y":40,"w":120,"h":50,"label":"bit 5…0","sub":"值 = 6","tone":"warn"},"n2":{"shape":"box","x":230,"y":305,"w":300,"h":48},"t2":{"shape":"text","x":8,"y":305,"label":"shift 0","size":14,"anchor":"start"},"s20":{"shape":"box","x":106,"y":305,"w":38,"h":30,"label":"0","tone":"plain"},"s21":{"shape":"box","x":147,"y":305,"w":38,"h":30,"label":"1","tone":"plain"},"s22":{"shape":"box","x":188,"y":305,"w":38,"h":30,"label":"2","tone":"plain"},"s23":{"shape":"box","x":229,"y":305,"w":38,"h":30,"label":"⋯","tone":"plain"},"s24":{"shape":"box","x":270,"y":305,"w":38,"h":30,"label":"6","tone":"warn"},"s25":{"shape":"box","x":311,"y":305,"w":38,"h":30,"label":"⋯","tone":"plain"},"s26":{"shape":"box","x":352,"y":305,"w":38,"h":30,"label":"63","tone":"plain"},"obj":{"shape":"box","x":270,"y":388,"w":120,"h":40,"label":"物件","tone":"plain"}},"edges":{"e0":{"from":"s01","to":"n1"},"e1":{"from":"s12","to":"n2"},"e2":{"from":"s24","to":"obj"}},"legend":"4230 = 1 × 4096 + 2 × 64 + 6。每個節點有 64 格，只畫幾格。shift 是取格子號碼前要右移的 bit 數。從最上面的節點開始查。"}},{"type":"p","html":"最上層用最高的一段選格子。三段走完，手上就是物件。"},{"type":"conclude","html":"索引的每 6 bit 是一層的格子號碼，查找是「移位、遮罩、讀一格」的重複。","proof":"module 放入索引 0…1023：\u003ccode>levels=2 nodes=17\u003c/code>（16 個葉節點加 1 個根）。"}]},{"title":"讓樹只長到需要的高度","goal":"空陣列不配置任何節點；索引變大時，樹往上長。","problem":"固定高度要能放 64 位元索引，需要 11 層。多數陣列只有幾百個連續索引。","lead":null,"blocks":[{"type":"p","html":"起點是一個很小的結構，只有鎖、旗標和一個根指標："},{"type":"code","file":"include/linux/xarray.h","abs":"/Volumes/LinuxSrc/linux/include/linux/xarray.h","title":"struct xarray","start":300,"end":305,"lines":[{"n":300,"t":"struct xarray {","off":false},{"n":301,"t":"    spinlock_t    xa_lock;","off":false},{"n":302,"t":"/* private: The rest of the data structure is not to be used directly. */","off":false},{"n":303,"t":"    gfp_t        xa_flags;","off":false},{"n":304,"t":"    void __rcu *    xa_head;","off":false,"k":"head","refs":[],"state":null},{"n":305,"t":"};","off":false}],"focus":{"head":304},"note":null},{"type":"p","html":"\u003ccode>xa_head\u003c/code> 有三種可能：\u003ccode>NULL\u003c/code>（空）、唯一的 entry（只有索引 0 時，直接存物件指標）、指向 \u003ccode>xa_node\u003c/code>。","cite":[{"file":"include/linux/xarray.h","abs":"/Volumes/LinuxSrc/linux/include/linux/xarray.h","has":"If the only non-NULL entry in the array is at index 0, @xa_head is that","line":296,"approx":null}]},{"type":"p","html":"怎麼分辨指標和節點？\u003cb>看低位\u003c/b>。節點位址對齊，低兩位本來是 00；存進樹裡時 OR 上 2，變成二進位 \u003ccode>10\u003c/code>："},{"type":"code","file":"include/linux/xarray.h","abs":"/Volumes/LinuxSrc/linux/include/linux/xarray.h","title":"static inline void *xa_mk_node(const struct xa_node *node)","start":1256,"end":1259,"lines":[{"n":1256,"t":"static inline void *xa_mk_node(const struct xa_node *node)","off":false},{"n":1257,"t":"{","off":false},{"n":1258,"t":"    return (void *)((unsigned long)node | 2);","off":false,"k":"m","refs":[],"state":null},{"n":1259,"t":"}","off":false}],"focus":{"m":1258},"note":null},{"type":"p","html":"一般物件指標至少 4 byte 對齊，低兩位是 00。這跟上回的顏色是同一招。整數值也可以直接存（\u003ccode>xa_mk_value()\u003c/code>），不必配置物件。","cite":[{"file":"Documentation/core-api/xarray.rst","abs":"/Volumes/LinuxSrc/linux/Documentation/core-api/xarray.rst","has":"Normal pointers may be stored in the XArray directly.  They must be 4-byte","line":28,"approx":null}]},{"type":"p","html":"索引超過目前範圍時，\u003ccode>xas_expand()\u003c/code> 在舊根上面疊新節點：舊根變成新節點的第 0 格。"},{"type":"code","file":"lib/xarray.c","abs":"/Volumes/LinuxSrc/linux/lib/xarray.c","title":"static int xas_expand(struct xa_state *xas, void *head)","start":568,"end":633,"lines":[{"n":587,"t":"    while (max > max_index(head)) {","off":false},{"n":588,"t":"        xa_mark_t mark = 0;","off":false},{"n":589,"t":"","off":false},{"n":590,"t":"        XA_NODE_BUG_ON(node, shift > BITS_PER_LONG);","off":false},{"n":591,"t":"        node = xas_alloc(xas, shift);","off":false},{"n":592,"t":"        if (!node)","off":false},{"n":593,"t":"            return -ENOMEM;","off":false},{"n":594,"t":"","off":false},{"n":595,"t":"        node->count = 1;","off":false},{"n":596,"t":"        if (xa_is_value(head))","off":false},{"n":597,"t":"            node->nr_values = 1;","off":false},{"n":598,"t":"        RCU_INIT_POINTER(node->slots[0], head);","off":false,"k":"z","refs":[],"state":null},{"n":599,"t":"","off":false},{"gap":14},{"n":614,"t":"        }","off":false},{"n":615,"t":"","off":false},{"n":616,"t":"        /*","off":false},{"n":617,"t":"         * Now that the new node is fully initialised, we can add","off":false},{"n":618,"t":"         * it to the tree","off":false},{"n":619,"t":"         */","off":false},{"n":620,"t":"        if (xa_is_node(head)) {","off":false},{"n":621,"t":"            xa_to_node(head)->offset = 0;","off":false},{"n":622,"t":"            rcu_assign_pointer(xa_to_node(head)->parent, node);","off":false},{"n":623,"t":"        }","off":false},{"n":624,"t":"        head = xa_mk_node(node);","off":false},{"n":625,"t":"        rcu_assign_pointer(xa->xa_head, head);","off":false,"k":"pub","refs":[],"state":null}],"focus":{"z":598,"pub":625},"note":null},{"type":"p","html":"新節點填好之後，才用 \u003ccode>rcu_assign_pointer()\u003c/code> 換掉根。不拿鎖的讀者看到的永遠是舊樹或完整的新樹。"},{"type":"p","html":"依序放進索引 0、5、70。看新節點加在哪裡，還有 \u003ccode>xa_head\u003c/code> 什麼時候換："},{"type":"fig","fig":{"type":"anim","id":"grow","title":"索引變大時，樹從上面長高，舊的不搬","alt":"XArray 依序放入索引 0、5、70，先加一個節點，再在上面加一層","width":390,"height":345,"items":{"xh":{"shape":"box","x":52,"y":28,"w":88,"h":36,"label":"xa_head","tone":"warn"},"r1":{"shape":"box","x":262,"y":115,"w":236,"h":62},"r1t":{"shape":"text","x":262,"y":97,"label":"節點 shift 6","size":14},"r10":{"shape":"box","x":182,"y":127,"w":52,"h":28,"label":"0"},"r11":{"shape":"box","x":328,"y":127,"w":52,"h":28,"label":"1"},"n0":{"shape":"box","x":160,"y":215,"w":136,"h":62},"n0t":{"shape":"text","x":160,"y":197,"label":"節點 shift 0","size":14},"n00":{"shape":"box","x":124,"y":227,"w":44,"h":28,"label":"0"},"n05":{"shape":"box","x":196,"y":227,"w":44,"h":28,"label":"5"},"n2":{"shape":"box","x":328,"y":215,"w":112,"h":62},"n2t":{"shape":"text","x":328,"y":197,"label":"節點 shift 0","size":14},"n26":{"shape":"box","x":328,"y":227,"w":44,"h":28,"label":"6"},"a":{"shape":"box","x":52,"y":315,"w":88,"h":40,"label":"物件 0","tone":"accent"},"b":{"shape":"box","x":196,"y":315,"w":88,"h":40,"label":"物件 5","tone":"accent"},"c":{"shape":"box","x":328,"y":315,"w":96,"h":40,"label":"物件 70","tone":"accent"}},"edges":{"ha":{"from":"xh","to":"a"},"n0a":{"from":"n00","to":"a"},"hn":{"from":"xh","to":"n0"},"n5b":{"from":"n05","to":"b"},"rn":{"from":"r10","to":"n0"},"hr":{"from":"xh","to":"r1"},"r2":{"from":"r11","to":"n2"},"n2c":{"from":"n26","to":"c"}},"hidden":["r1","r1t","r10","r11","n0","n0t","n00","n05","n2","n2t","n26","b","c","n0a","hn","n5b","rn","hr","r2","n2c"],"code":{"cite":"lib/xarray.c","lines":["RCU_INIT_POINTER(node->slots[0], head);","rcu_assign_pointer(xa->xa_head, head);","rcu_assign_pointer(*slot, xa_mk_node(node));","rcu_assign_pointer(*slot, entry);"],"abs":"/Volumes/LinuxSrc/linux/lib/xarray.c"},"steps":[{"say":"只有索引 0。xa_head 直接指向物件 0，一個節點都沒有。"},{"say":"要放索引 5。先配一個節點，第 0 格指向物件 0。xa_head 還沒變，讀者走的仍是舊路。","line":0,"show":["n0","n0t","n00","n05","n0a"],"hot":["n0a"]},{"say":"節點填好了，才把 xa_head 換過去。","line":1,"show":["hn"],"hide":["ha"],"hot":["hn"]},{"say":"第 5 格指向物件 5。這個節點管索引 0 到 63。","line":3,"show":["b","n5b"],"hot":["n5b"]},{"say":"要放索引 70，超過 63。在上面加一個節點，第 0 格指向目前的頂端（head），也就是舊節點。xa_head 還沒變。","line":0,"show":["r1","r1t","r10","r11","rn"],"hot":["rn"]},{"say":"節點填好了，再換一次 xa_head。樹變成兩層。","line":1,"show":["hr"],"hide":["hn"],"hot":["hr"]},{"say":"70 = 1 × 64 + 6。上層第 1 格是空的，配一個新的下層節點，接上去。","line":2,"show":["n2","n2t","n26","r2"],"hot":["r2"]},{"say":"下層第 6 格指向物件 70。從頭到尾，舊節點和物件都沒有搬過。","line":3,"show":["c","n2c"],"hot":["n2c"]}],"legend":"每個節點有 64 格，只畫用到的。第 2、3、5、6 步是 xas_expand()，第 7 步是 xas_create()，第 4、8 步是 xas_store()。省略 parent 指標、mark，以及節點指標低位 OR 的 2。"}},{"type":"p","html":"兩次長高都是同樣兩步：新節點的第 0 格先指向舊根，再換 \u003ccode>xa_head\u003c/code>。"},{"type":"conclude","html":"\u003cb>手法：高度隨最大索引長；長高只是在頂端加節點，舊資料原地不動。\u003c/b>","proof":"1024 個索引，間距 1：2 層 17 個節點。間距 4096：4 層 2065 個節點，每個 576 B。"}]},{"title":"讓讀的一方不拿鎖","goal":"查找和修改可以同時發生，讀者不會拿到被釋放的節點或錯的物件。","problem":"寫的一方會換節點、移除 entry。讀者如果不拿鎖，手上的指標可能剛好被換掉。","lead":null,"blocks":[{"type":"p","html":"一般介面 \u003ccode>xa_load()\u003c/code> 自己包了 RCU："},{"type":"code","file":"lib/xarray.c","abs":"/Volumes/LinuxSrc/linux/lib/xarray.c","title":"void *xa_load(struct xarray *xa, unsigned long index)","start":1618,"end":1630,"lines":[{"n":1618,"t":"void *xa_load(struct xarray *xa, unsigned long index)","off":false},{"n":1619,"t":"{","off":false},{"n":1620,"t":"    XA_STATE(xas, xa, index);","off":false},{"n":1621,"t":"    void *entry;","off":false},{"n":1622,"t":"","off":false},{"n":1623,"t":"    rcu_read_lock();","off":false,"k":"l","refs":[],"state":null},{"n":1624,"t":"    do {","off":false},{"n":1625,"t":"        entry = xa_zero_to_null(xas_load(&xas));","off":false,"k":"w","refs":[],"state":null},{"n":1626,"t":"    } while (xas_retry(&xas, entry));","off":false,"k":"re","refs":[],"state":null},{"n":1627,"t":"    rcu_read_unlock();","off":false},{"n":1628,"t":"","off":false},{"n":1629,"t":"    return entry;","off":false},{"n":1630,"t":"}","off":false}],"focus":{"l":1623,"w":1625,"re":1626},"note":null},{"type":"p","html":"\u003ccode>xas_retry()\u003c/code> 處理一個特殊值：寫者改樹時可能讓讀者看到 retry entry，看到就從根重走。"},{"type":"p","html":"RCU 只保證節點記憶體還在，不保證\u003cb>物件\u003c/b>還在原處。page cache 是 XArray 最大的使用者，它的查找多做兩步："},{"type":"code","file":"mm/filemap.c","abs":"/Volumes/LinuxSrc/linux/mm/filemap.c","title":"void *filemap_get_entry(struct address_space *mapping, pgoff_t index)","start":1928,"end":1957,"lines":[{"n":1933,"t":"    rcu_read_lock();","off":false},{"n":1934,"t":"repeat:","off":false},{"n":1935,"t":"    xas_reset(&xas);","off":false},{"n":1936,"t":"    folio = xas_load(&xas);","off":false},{"n":1937,"t":"    if (xas_retry(&xas, folio))","off":false},{"n":1938,"t":"        goto repeat;","off":false},{"n":1939,"t":"    /*","off":false},{"n":1940,"t":"     * A shadow entry of a recently evicted page, or a swap entry from","off":false},{"n":1941,"t":"     * shmem/tmpfs.  Return it without attempting to raise page count.","off":false},{"n":1942,"t":"     */","off":false},{"n":1943,"t":"    if (!folio || xa_is_value(folio))","off":false},{"n":1944,"t":"        goto out;","off":false},{"n":1945,"t":"","off":false},{"n":1946,"t":"    if (!folio_try_get(folio))","off":false,"k":"get","refs":[],"state":null},{"n":1947,"t":"        goto repeat;","off":false},{"n":1948,"t":"","off":false},{"n":1949,"t":"    if (unlikely(folio != xas_reload(&xas))) {","off":false,"k":"chk","refs":[],"state":null},{"n":1950,"t":"        folio_put(folio);","off":false},{"n":1951,"t":"        goto repeat;","off":false},{"n":1952,"t":"    }","off":false},{"n":1953,"t":"out:","off":false}],"focus":{"get":1946,"chk":1949},"note":null},{"type":"p","html":"先試著加 refcount（\u003ccode>folio_try_get\u003c/code>，已經歸零就失敗）。再重讀同一格，確認還是同一個 folio。任一步失敗就重來。"},{"type":"fig","fig":{"type":"chain","id":"steps","items":[{"id":"s1","fn":"rcu_read_lock()","depth":0},{"id":"s2","fn":"xas_load()","depth":1,"note":"找到 folio"},{"id":"s3","fn":"folio_try_get()","depth":1,"note":"拿 reference，可能失敗","cls":"hot"},{"id":"s4","fn":"xas_reload()","depth":1,"note":"再讀一次，要相同","cls":"hot"},{"id":"s5","fn":"rcu_read_unlock()","depth":0}]}},{"type":"aside","kind":"warn","html":"\u003cp>\u003cb>鎖的規則：\u003c/b>\u003ccode>xa_load()\u003c/code> 這類讀取用 RCU；\u003ccode>xa_store()\u003c/code>、\u003ccode>xa_erase()\u003c/code> 自己拿 \u003ccode>xa_lock\u003c/code>；\u003ccode>__xa_store()\u003c/code> 這類雙底線版本假設呼叫者已經拿著。中斷也會改陣列時，要用 \u003ccode>_irq\u003c/code> 或 \u003ccode>_bh\u003c/code> 版本。\u003c/p>","limit":null,"title":null},{"type":"conclude","html":"\u003cb>手法：RCU 找到物件後，「拿 reference，再驗證一次」\u003c/b>。","proof":"程式本身可讀出這三步。併發情況沒有實測：未確認，可在 \u003ccode>filemap_get_entry\u003c/code> 的 \u003ccode>goto repeat\u003c/code> 下 kprobe 計數。","cite":[{"file":"Documentation/core-api/xarray.rst","abs":"/Volumes/LinuxSrc/linux/Documentation/core-api/xarray.rst","has":"Takes RCU read lock:","line":197,"approx":null}]}]},{"title":"看出同一棵樹藏在哪些地方","goal":"看到 page cache 或 ID 分配時，知道底下都是 XArray。","problem":"讀原始碼會遇到 \u003ccode>i_pages\u003c/code>、\u003ccode>idr_find\u003c/code>、\u003ccode>radix_tree_lookup\u003c/code> 三種名字。","lead":null,"blocks":[{"type":"p","html":"page cache 把每個檔案的頁放在 \u003ccode>address_space\u003c/code> 的 \u003ccode>i_pages\u003c/code>，索引是檔案內第幾頁："},{"type":"code","file":"include/linux/fs.h","abs":"/Volumes/LinuxSrc/linux/include/linux/fs.h","title":"struct address_space（節錄）","start":472,"end":486,"lines":[{"n":472,"t":"struct address_space {","off":false},{"n":473,"t":"    struct inode        *host;","off":false},{"n":474,"t":"    struct xarray        i_pages;","off":false,"k":"p","refs":[],"state":null}],"focus":{"p":474},"note":null},{"type":"p","html":"IDR 是「給我一個沒用過的整數 ID」的舊介面，文件標為 deprecated，新程式改用 XArray。讀舊程式仍會遇到，它的本體也是這棵樹：","cite":[{"file":"Documentation/core-api/idr.rst","abs":"/Volumes/LinuxSrc/linux/Documentation/core-api/idr.rst","has":"The IDR interface is deprecated","line":20,"approx":null}]},{"type":"code","file":"include/linux/idr.h","abs":"/Volumes/LinuxSrc/linux/include/linux/idr.h","title":"struct idr","start":21,"end":25,"lines":[{"n":21,"t":"struct idr {","off":false},{"n":22,"t":"    struct radix_tree_root    idr_rt;","off":false,"k":"rt","refs":[],"state":null},{"n":23,"t":"    unsigned int        idr_base;","off":false},{"n":24,"t":"    unsigned int        idr_next;","off":false},{"n":25,"t":"};","off":false}],"focus":{"rt":22},"note":null},{"type":"p","html":"而 \u003ccode>radix_tree_root\u003c/code> 現在只是 \u003ccode>xarray\u003c/code> 的別名："},{"type":"code","file":"include/linux/radix-tree.h","abs":"/Volumes/LinuxSrc/linux/include/linux/radix-tree.h","title":"#define radix_tree_root\t\txarray","start":25,"end":25,"lines":[{"n":25,"t":"#define radix_tree_root        xarray","off":false,"k":"a","refs":[],"state":null}],"focus":{"a":25},"note":null},{"type":"p","html":"PID 用 IDR 找 \u003ccode>struct pid\u003c/code>。所以你可以在 GDB 裡用手走一次這棵樹：讀 \u003ccode>xa_head\u003c/code>，去掉低位得到節點，用索引 1 算格子。"},{"type":"fig","fig":{"type":"flow","id":"who","title":"名字不同，本體相同","nodes":[{"id":"w-pc","label":"page cache","sub":"i_pages","kind":"code","col":1,"row":1},{"id":"w-idr","label":"IDR","sub":"PID 等","kind":"code","col":2,"row":1},{"id":"w-old","label":"radix tree API","sub":"舊名","kind":"note","col":3,"row":1},{"id":"w-xa","label":"struct xarray","kind":"mem","col":2,"row":2}],"edges":[{"from":"w-pc","to":"w-xa","kind":"data"},{"from":"w-idr","to":"w-xa","kind":"data"},{"from":"w-old","to":"w-xa","kind":"data"}]}},{"type":"conclude","html":"新程式用整數查物件時用 XArray（配 ID 用 \u003ccode>xa_alloc()\u003c/code>，不要在新程式用 IDR）；看到 \u003ccode>radix_tree_*\u003c/code> 就當它是同一棵樹。","proof":"GDB 手走 \u003ccode>init_pid_ns.idr\u003c/code>：\u003ccode>xa_head\u003c/code> 低兩位是 \u003ccode>2\u003c/code>，索引 1 走到 \u003ccode>struct pid\u003c/code> 的 \u003ccode>nr=1\u003c/code>。","cite":[{"file":"Documentation/core-api/xarray.rst","abs":"/Volumes/LinuxSrc/linux/Documentation/core-api/xarray.rst","has":"important user of the XArray is the page cache.","line":26,"approx":null}]}]}],"minutes":9,"prev":{"n":3,"title":"要排序時換成紅黑樹","href":"03-rbtree.html","ready":true},"nextCh":{"n":5,"title":"用區間找物件","href":"05-maple-tree.html","ready":true},"toc":[{"n":1,"title":"節點住在物件裡","href":"01-intrusive-list.html"},{"n":2,"title":"hash table 的串列只放一個頭指標","href":"02-hlist.html"},{"n":3,"title":"要排序時換成紅黑樹","href":"03-rbtree.html"},{"n":4,"title":"用整數當索引找物件","href":"04-xarray.html"},{"n":5,"title":"用區間找物件","href":"05-maple-tree.html"}],"meta":{"branch":"HEAD","commit":"87b69755cfd3","sha":"87b69755cfd30f028f8f8822a7f1ea88036f7d88","dirty":[],"generated":"2026-12-25 13:36","config":{"path":"/Users/robert/Desktop/linux-tutor/builds/b1/.config","hash":"fb5e04752e0cf64f"},"files":["include/linux/xarray.h","lib/xarray.c","mm/filemap.c","include/linux/fs.h","include/linux/idr.h","include/linux/radix-tree.h"],"variant":"Linux 7.4（87b69755cfd3），arm64，build B1：CONFIG_DEBUG_LIST 與 CONFIG_LIST_HARDENED 都沒有開","root":"/Volumes/LinuxSrc/linux"}};
 /*__END__*/
 (function () {
 'use strict';
@@ -340,7 +1471,10 @@ function drawMemory(f, host, stateName) {
 }
 
 function drawFlow(f, host, ctx) {
-  const nodes = f.nodes, cols = Math.max(...nodes.map(n => n.col)) + 1, rows = Math.max(...nodes.map(n => n.row)) + 1;
+  // 有些圖的 col/row 從 1 開始：減掉最小值，左邊和上面才不會空一格
+  const c0 = Math.min(...f.nodes.map(n => n.col)), r0 = Math.min(...f.nodes.map(n => n.row));
+  const nodes = f.nodes.map(n => ({ ...n, col: n.col - c0, row: n.row - r0 }));
+  const cols = Math.max(...nodes.map(n => n.col + (n.span || 1))), rows = Math.max(...nodes.map(n => n.row)) + 1;
   const W = 820, padX = 12, nw = Math.min(f.nodeW || 168, (W - padX * 2) / cols - 22), nh = f.nodeH || 54, rowH = nh + (f.gapY || 46);
   const colW = (W - padX * 2) / cols, H = rows * rowH - (f.gapY || 46) + 24;
   // a node is as wide as its label needs (up to its column span), centred in its cell

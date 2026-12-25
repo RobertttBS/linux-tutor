@@ -27,20 +27,42 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
   goal: '手上只有節點，用同一段程式就能把它從 bucket 裡拿掉。',
   problem: '頭和節點型別不同，節點的 <code>prev</code> 就不能指向頭。第一個節點的前面是頭的 <code>first</code>，其他節點的前面是別的節點的 <code>next</code>。如果節點記「前一個節點」，刪第一個節點就要特別處理，還得知道是哪個 bucket。' })
 .p('解法：節點不記「前一個是誰」，改記<b>「指向我的那個指標在哪裡」</b>。那個指標可能是頭的 <code>first</code>，也可能是前一個節點的 <code>next</code>。兩者型別相同，都是 <code>struct hlist_node *</code>。所以 <code>pprev</code> 是指標的指標。')
-.fig({ type: 'memory', id: 'chain', title: '一個 bucket 和兩個節點', states: [
-  { name: '刪除前', regions: [
-      { id: 'c-h', label: 'head.first', sub: '指向 A', w: 3, cls: 'head' }, { id: 'c-a', label: '節點 A', sub: 'next 指 B', w: 4, cls: 'data' }, { id: 'c-b', label: '節點 B', sub: 'next = NULL', w: 4, cls: 'data' } ],
-    ptrs: [ { id: 'c-pa', label: 'A.pprev', at: 'c-h' }, { id: 'c-pb', label: 'B.pprev', at: 'c-a', side: 'top' } ] },
-  { name: '刪掉 A 後', note: '<code>*pprev = next</code> 改到 <code>head.first</code>；B 的 <code>pprev</code> 接手 A 的值。', regions: [
-      { id: 'c-h', label: 'head.first', sub: '指向 B', w: 3, cls: 'hot' }, { id: 'c-a', label: '節點 A', sub: '已移除', w: 4, cls: 'dim' }, { id: 'c-b', label: '節點 B', sub: 'next = NULL', w: 4, cls: 'data' } ],
-    ptrs: [ { id: 'c-pb', label: 'B.pprev', at: 'c-h' } ] } ],
-  caption: '格子是示意，實際節點散在記憶體各處。指標指著的是「存放下一個位址的那一格」。' })
+.p('下圖刪掉第一個節點 A。看 <code>pprev</code> 的箭頭：它停在一個小格上，不是停在整個節點上。')
+.fig({ type: 'anim', id: 'unlink',
+  title: 'pprev 指向「存著我的位址」的那一格',
+  alt: '從 bucket 刪除第一個節點 A：head.first 改指節點 B，B 的 pprev 改指 head.first',
+  width: 390, height: 290,
+  legend: '大框是節點，小框是存指標的一格。B 是最後一個，next 是 NULL，不畫箭頭。省略 WRITE_ONCE。第 4 步拿掉 A 的箭頭只是為了畫面清楚，這段程式不清 A 的欄位。',
+  code: { cite: 'include/linux/list.h', lines: ['*pprev = next;', 'if (next)', '    next->pprev = pprev;'],
+    src: ['WRITE_ONCE(*pprev, next);', null, 'WRITE_ONCE(next->pprev, pprev);'] },
+  items: {
+    A: { shape: 'box', x: 190, y: 56, w: 260, h: 88 },
+    At: { shape: 'text', x: 190, y: 30, label: '節點 A', size: 14 },
+    Ap: { shape: 'box', x: 105, y: 74, w: 70, h: 34, label: 'pprev', tone: 'accent' },
+    An: { shape: 'box', x: 275, y: 74, w: 70, h: 34, label: 'next', tone: 'plain' },
+    hf: { shape: 'box', x: 60, y: 226, w: 106, h: 40, label: 'head.first', tone: 'warn' },
+    B: { shape: 'box', x: 286, y: 226, w: 192, h: 96 },
+    Bt: { shape: 'text', x: 286, y: 197, label: '節點 B', size: 14 },
+    Bp: { shape: 'box', x: 233, y: 248, w: 70, h: 34, label: 'pprev', tone: 'accent' },
+    Bn: { shape: 'box', x: 335, y: 248, w: 70, h: 34, label: 'next', tone: 'plain' } },
+  edges: {
+    'h-A': { from: 'hf', to: 'A' }, 'A-B': { from: 'An', to: 'B' }, 'A-h': { from: 'Ap', to: 'hf' },
+    'B-A': { from: 'Bp', to: 'An' }, 'h-B': { from: 'hf', to: 'B' }, 'B-h': { from: 'Bp', to: 'hf' } },
+  hidden: ['h-B', 'B-h'],
+  steps: [
+    { say: 'pprev 指的不是前一個節點，而是「存著我的位址」的那一格。A 的那一格是 head.first，B 的是 A 的 next。', hot: ['A-h', 'B-A'] },
+    { say: '要刪 A。順著 A 的 pprev 找到 head.first，把這一格改成 A 的 next，也就是 B。', line: 0, show: ['h-B'], hide: ['h-A'], hot: ['h-B'] },
+    { say: 'A 後面有 B。現在接到 B 的是 head.first，所以 B 的 pprev 接手 A 的 pprev 的值。', line: 2, show: ['B-h'], hide: ['B-A'], hot: ['B-h'] },
+    { say: 'A 已經不在串列上。全程沒有問「A 是不是第一個」：pprev 指到哪一格，就改哪一格。',
+      set: { A: { tone: 'mute' }, An: { tone: 'mute' }, Ap: { tone: 'mute' } }, hide: ['A-B', 'A-h'] } ],
+})
+.p('A 的 <code>pprev</code> 指到頭裡的一格，B 的 <code>pprev</code> 原本指到節點裡的一格。程式只管改那一格，不管它屬於誰：')
 .code({ file: LIST, fn: 'static inline void __hlist_del(struct hlist_node *n)', focus: {
-  a: { has: 'WRITE_ONCE(*pprev, next);', refs: ['c-h'], state: 'chain:刪掉 A 後' }, b: { has: 'WRITE_ONCE(next->pprev, pprev);', refs: ['c-pb'] } } })
+  a: { has: 'WRITE_ONCE(*pprev, next);', refs: ['unlink-hf'] }, b: { has: 'WRITE_ONCE(next->pprev, pprev);', refs: ['unlink-Bp'] } } })
 .p('沒有「我是第一個嗎」的分支，也不需要 bucket 的位址。只有一個 <code>if</code> 處理「後面沒有人」。插入也一樣簡單：')
 .code({ file: LIST, fn: 'static inline void hlist_add_head(struct hlist_node *n, struct hlist_head *h)', focus: {
-  p1: { has: 'WRITE_ONCE(first->pprev, &n->next);', refs: ['c-pb'] }, p2: { has: 'WRITE_ONCE(n->pprev, &h->first);', refs: ['c-pa'] } } })
-.p(`舊的第一個節點把 ${r('c-pb', '<code>pprev</code>')} 改指 <code>n-&gt;next</code>，新節點的 ${r('c-pa', '<code>pprev</code>')} 指向 <code>head.first</code>。`)
+  p1: { has: 'WRITE_ONCE(first->pprev, &n->next);', refs: ['unlink-Bp'] }, p2: { has: 'WRITE_ONCE(n->pprev, &h->first);', refs: ['unlink-Ap'] } } })
+.p(`舊的第一個節點把 ${r('unlink-Bp', '<code>pprev</code>')} 改指 <code>n-&gt;next</code>，新節點的 ${r('unlink-Ap', '<code>pprev</code>')} 指向 <code>head.first</code>。`)
 .aside('<p>手法的本質是「記住要改寫的那個位置」，而不是「記住鄰居」。你自己寫單向串列的刪除時，用 <code>struct node **pp</code> 走訪，也能去掉「刪的是頭」那個特例。</p>', { kind: 'note' })
 .conclude('<b>手法：存「要改寫的指標的位址」</b>，頭和節點就能用同一段程式處理。',
   { proof: 'GDB：<code>root_user.uidhash_node.pprev == &amp;uidhash_table[0].first</code> 為 <code>1</code>，<code>*pprev == &amp;root_user.uidhash_node</code> 為 <code>1</code>。' })

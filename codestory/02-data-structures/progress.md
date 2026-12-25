@@ -35,7 +35,7 @@
   - `tasks` 欄由上往下三個箭頭。
   - `init_task.children` → PID 1 的 `sibling` → PID 2 的 `sibling`，到此為止。
   - `kthreadd.children` → 最後一列的 `sibling`。最後一列在 `tasks` 串列上，但不在 `init_task` 的 `children` 串列上。這是重點，寫在圖後一句。
-- 說明：前三列的 `next` 關係有實測（`verify/ch02-list-b1`）。最後一列依原始碼推得，所以不標 PID。它在 `tasks` 上接在 PID 2 後面，是因為 `list_add_tail_rcu()` 照建立順序排。
+- 說明：實測（`verify/ch02-list-b1`）只涵蓋 `init_task.tasks` → PID 1 → PID 2 和 `init_task.children` → PID 1。最後一列依原始碼推得，所以不標 PID。它在 `tasks` 上接在 PID 2 後面，是因為 `list_add_tail_rcu()` 照建立順序排。
 - 要讀的原始碼：`kernel/fork.c` 的 `copy_process()`（`real_parent` 的設定、兩個 `list_add_tail`）；`init/main.c` 的 `rest_init()`；`kernel/kthread.c` 的 `create_kthread()`。
 #### 圖 2：ins（anim，新增）
 - 看完會懂：插入只是四次指標寫入，往前走的人要到最後一次寫入才看得到新節點。
@@ -141,3 +141,7 @@
 - cmp、pick：比較與查值，表格合適。
 - flt：呼叫順序，夠用；細節在 Ch12 第 2 回。
 - gap：一眼看出 `find_vma()` 回傳的是後面那段。
+
+#### 補圖結果（2026-12-25）
+- 完成：two、ins、unlink、prune、word、rot、walk、grow、mn。取代的舊圖：chain、prune（flow）、word（table）、idx、grow（flow）、mn（memory）。
+- 事實審查和新手審查都沒有 P1。P2 已處理；手機上長程式碼行仍要橫向捲動（原文照抄，不縮短）。

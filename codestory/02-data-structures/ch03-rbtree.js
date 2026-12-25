@@ -19,12 +19,12 @@ P.chapter({ series: __dirname + '/series.json', n: 3 })
 .code({ file: RB, fn: 'static inline void rb_link_node(struct rb_node *node, struct rb_node *parent,', focus: { a: 'node->__rb_parent_color = (unsigned long)parent;', b: '*rb_link = node;' } })
 .p('<code>rb_link_node()</code> 把新節點掛到空位上，之後呼叫 <code>rb_insert_color()</code> 重新平衡。不想自己寫迴圈就用 <code>rb_add()</code>，你只給一個 <code>less</code>：')
 .code({ file: RB, fn: '__rb_add(struct rb_node *node, struct rb_root *tree,', focus: { less: 'if (less(node, parent))', link: 'rb_link_node(node, parent, link);', col: 'rb_insert_color(node, tree);' } })
-.p('<code>rb_insert_color()</code> 裡面做的就是旋轉。下圖是最常見的一種情況，看三件事：哪個指標先改、中間哪一刻有節點走不到、最後左右順序有沒有變。')
+.p('<code>rb_insert_color()</code> 用變色和旋轉把樹修好。下圖是其中一種要旋轉的情況，看三件事：哪個指標先改、中間哪一刻有節點走不到、最後左右順序有沒有變。')
 .fig({ type: 'anim', id: 'rot',
   title: '兩個紅節點相連，怎麼用一次左旋修好',
   alt: '紅黑樹左旋：G 下降到左邊，P 上升成為子樹的根，P 原本的左子樹 T 改掛到 G 右邊',
   width: 390, height: 320,
-  legend: '圓是節點，三角形是整棵子樹（樹根是黑色）。N 的子樹省略。程式碼省略 WRITE_ONCE。',
+  legend: '圓是節點，三角形是整棵子樹（可能是空的；不空時樹根是黑色）。N 的子樹和 parent 指標的更新省略。程式碼省略 WRITE_ONCE。',
   code: { cite: 'lib/rbtree.c', lines: [
     'gparent->rb_right = tmp;   /* tmp = T */',
     'parent->rb_left = gparent;',
@@ -67,11 +67,26 @@ P.chapter({ series: __dirname + '/series.json', n: 3 })
   problem: '顏色只要 1 bit，但加一個欄位會因為對齊吃掉 8 位元組。三個指標裡有沒有一直是 0 的 bit？' })
 .p('節點有 <code>aligned(sizeof(long))</code>，位址的最低幾個 bit 一定是 0。parent 指標的 bit 0 就拿來放顏色：0 是紅，1 是黑。')
 .code({ file: AUG, fn: '#define	RB_RED', from: '#define	RB_RED', to: '#define __rb_color(pc)     ((pc) & 1)', title: '顏色編碼', focus: { red: '#define	RB_RED		0', blk: '#define	RB_BLACK	1', par: '#define __rb_parent(pc)    ((struct rb_node *)(pc & ~3))' } })
-.p('取 parent 要把低 2 位清掉。所以<b>不能直接把 <code>__rb_parent_color</code> 當指標用</b>，一律用 <code>rb_parent()</code>。')
-.fig({ type: 'table', id: 'word', title: '__rb_parent_color 的 64 個 bit', cols: ['bit', '內容'], rows: [
-  { id: 'w-ptr', cells: ['63…2', 'parent 的位址'] }, { id: 'w-x', cells: ['1', '沒用'], cls: 'dim' }, { id: 'w-c', cells: ['0', '顏色'], cls: 'hot' } ] })
+.p('取 parent 要把低 2 位清掉。所以<b>不能直接把 <code>__rb_parent_color</code> 當指標用</b>，使用者一律用 <code>rb_parent()</code>。')
+.p('看右邊兩格：parent 位址用不到的低位，拿一個來放顏色。')
+.fig({ type: 'tree', id: 'word',
+  title: '一個 64-bit 欄位，放了位址和顏色',
+  alt: '__rb_parent_color 由左到右分成三段：bit 63 到 2 是 parent 的位址，bit 1 沒用，bit 0 是顏色，0 紅 1 黑',
+  width: 390, height: 150,
+  legend: '左邊是高位元。寬度不按比例。',
+  items: {
+    nm: { shape: 'text', x: 10, y: 16, label: '__rb_parent_color', size: 14, anchor: 'start' },
+    ptr: { shape: 'box', x: 125, y: 62, w: 230, h: 48, label: 'parent 的位址', tone: 'accent' },
+    x: { shape: 'box', x: 275, y: 62, w: 62, h: 48, label: '沒用', tone: 'mute' },
+    c: { shape: 'box', x: 343, y: 62, w: 66, h: 48, label: '顏色', tone: 'warn' },
+    bp: { shape: 'text', x: 125, y: 102, label: 'bit 63…2', size: 14 },
+    bx: { shape: 'text', x: 275, y: 102, label: 'bit 1', size: 14 },
+    bc: { shape: 'text', x: 343, y: 102, label: 'bit 0', size: 14 },
+    cv: { shape: 'text', x: 343, y: 128, label: '0 紅、1 黑', size: 14 } },
+  edges: {} })
+.p('這兩個 bit 在位址裡本來就是 0，清掉它們就得到完整的 parent 位址，沒有丟掉任何東西。')
 .aside(`<p>同一個欄位還表示「不在任何樹上」：<code>RB_CLEAR_NODE()</code> 把它寫成節點自己的位址。刪除後想用 <code>RB_EMPTY_NODE()</code> 判斷，必須自己呼叫 <code>RB_CLEAR_NODE()</code>，<code>rb_erase()</code> 不會幫你寫。<code>timerqueue_del()</code> 就是這樣做。</p>`, { kind: 'warn' })
-.conclude(`<b>手法：利用對齊，把旗標藏在指標的低位</b>（${r('w-c', 'bit 0')} 放顏色）。`,
+.conclude(`<b>手法：利用對齊，把旗標藏在指標的低位</b>（${r('word-c', 'bit 0')} 放顏色）。`,
   { proof: 'module 印出樹根的 <code>__rb_parent_color=1</code>：parent 是 NULL，顏色是黑。', cite: [TY, '} __attribute__((aligned(sizeof(long))));'] })
 
 .section('讓取最小值不用每次往下走', {
@@ -107,12 +122,31 @@ P.chapter({ series: __dirname + '/series.json', n: 3 })
 .p('挑 task 時就能剪枝：左子樹的最小 <code>vruntime</code> 都沒資格，整棵左子樹直接跳過。')
 .code({ file: 'kernel/sched/fair.c', fn: 'static struct sched_entity *pick_eevdf(', from: 'while (node) {', to: 'node = node->rb_right;', title: 'pick_eevdf()（節錄：往下找的迴圈）',
   focus: { p: '__node_2_se(left)->min_vruntime)) {' } })
-.fig({ type: 'flow', id: 'prune', title: '一次往下走就找到', nodes: [
-  { id: 'q', label: '左子樹的摘要有資格？', kind: 'note', col: 1, row: 1 },
-  { id: 'L', label: '進左子樹', sub: 'deadline 更早', kind: 'ok', col: 2, row: 1 },
-  { id: 'c', label: '看目前節點', kind: 'code', col: 1, row: 2 },
-  { id: 'R', label: '進右子樹', kind: 'code', col: 1, row: 3 } ],
-  edges: [ { from: 'q', to: 'L', kind: 'call', label: '是' }, { from: 'q', to: 'c', kind: 'call', label: '否' }, { from: 'c', to: 'R', kind: 'call', label: '不合格' } ] })
+.p('下圖假設平均是 50，<code>vruntime</code> 不超過 50 才有資格。從樹根往下走，看左邊三個節點為什麼不用逐一檢查。')
+.fig({ type: 'tree', id: 'prune',
+  title: '看一個數字，就跳過整棵左子樹',
+  alt: '七個節點的樹。根的左子樹 min 65，超過平均 50，三個節點全部跳過；往右到 D60，再往左到 D50，D50 有資格，選它',
+  width: 390, height: 310,
+  legend: 'D 是 deadline（排序鍵），v 是自己的 vruntime，min 是整棵子樹最小的 v。要選有資格（v ≤ 50）裡 D 最小的，所以左邊有人合格就先往左。數字是編的，權重都相同，平均只算圖中 7 個；實際上正在執行的 task 也會算進去。進迴圈前會先看最左邊的節點（這裡 D10 沒資格）。',
+  items: {
+    r: { shape: 'box', x: 195, y: 32, w: 88, h: 48, label: 'D40 v55', sub: 'min 10', tone: 'accent' },
+    l: { shape: 'box', x: 95, y: 142, w: 88, h: 48, label: 'D20 v75', sub: 'min 65', tone: 'mute' },
+    g: { shape: 'box', x: 295, y: 142, w: 88, h: 48, label: 'D60 v45', sub: 'min 10', tone: 'accent' },
+    a: { shape: 'box', x: 48, y: 242, w: 88, h: 48, label: 'D10 v70', sub: 'min 70', tone: 'mute' },
+    b: { shape: 'box', x: 142, y: 242, w: 88, h: 48, label: 'D30 v65', sub: 'min 65', tone: 'mute' },
+    c: { shape: 'box', x: 248, y: 242, w: 88, h: 48, label: 'D50 v30', sub: 'min 30', tone: 'ok' },
+    d: { shape: 'box', x: 342, y: 242, w: 88, h: 48, label: 'D70 v10', sub: 'min 10', tone: 'plain' },
+    tl: { shape: 'text', x: 72, y: 84, label: 'min 65 > 50，跳過', size: 14 },
+    tr: { shape: 'text', x: 320, y: 84, label: 'v55 > 50，往右', size: 14 },
+    tg: { shape: 'text', x: 198, y: 190, label: 'min 30 ≤ 50，往左', size: 14 },
+    tc: { shape: 'text', x: 248, y: 288, label: 'v30 ≤ 50，選它', size: 14 },
+    ts: { shape: 'text', x: 95, y: 288, label: '不用逐一檢查', size: 14 } },
+  edges: {
+    rl: { from: 'r', to: 'l', dashed: true }, rg: { from: 'r', to: 'g' },
+    la: { from: 'l', to: 'a', dashed: true }, lb: { from: 'l', to: 'b', dashed: true },
+    gc: { from: 'g', to: 'c' }, gd: { from: 'g', to: 'd', dashed: true } },
+  hot: ['rg', 'gc'] })
+.p('左子樹的 <code>min</code> 是 65，裡面每個節點都至少是 65，所以看這一個數字就夠了。D70 也有資格，但 deadline 比 D50 晚，所以不選。')
 .aside('<p><b>改這類程式要守的不變量：</b>每個節點的摘要等於「自己的值」和兩個子節點摘要合併的結果。節點在樹上時如果改了它的值，要呼叫 <code>augment-&gt;propagate()</code> 往上修，或者先拿出來、改完再插回去。</p><p><b>鎖：</b>rbtree 本身不管鎖，由使用者負責。不拿鎖走訪可能漏掉整棵子樹。</p>', { kind: 'warn' })
 .p('逐步頁面用 8 個節點示範插入和旋轉時摘要怎麼變。', { walk: { href: '../../codeviz/02-data-structures/augmented-insert.html', label: '逐步看 augmented rbtree 插入' } })
 .conclude('<b>手法：把「子樹裡有沒有」變成節點上的一個欄位</b>，讓搜尋可以剪掉整棵子樹。',
