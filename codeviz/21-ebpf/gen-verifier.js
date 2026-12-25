@@ -92,7 +92,7 @@ visit(4); s.regs.R3 = { t: 'pkt', r: 0, imm: 14 };
 st('alu', '<code>r3 += 14</code>。指標加常數仍是指標，多記一個固定偏移 <code>imm=14</code>。', { short: '4 加 14',
   simple: '指標往後移 14，仍然記得它指向封包。', h: { links: ['upd'], w: ['R3'] } });
 visit(5); s.todo.push({ to: 10, from: 5, regs: { ...s.regs, R3: { ...s.regs.R3 } } });
-st('push', '<code>if r3 &gt; r2</code>。結果載入時不知道，兩邊都要驗。「成立」那邊（指令 10）排進堆疊，先往下走「不成立」。', { short: '5 分岔',
+st('push', '<code>if r3 &gt; r2</code>。結果載入時不知道，兩邊都要驗。「成立」那邊（指令 10）排進 stack，先往下走「不成立」。', { short: '5 分岔',
   simple: '兩種結果都可能，一條先記下來等一下走。', h: { links: ['push'], focus: ['todo'] },
   ask: '往下走的這一邊，verifier 學到什麼？', answer: '往下代表 data+14 沒有超過 data_end，下一步 range 變成 14。' });
 s.readable = 14; s.regs.R1 = { t: 'pkt', r: 14 }; s.regs.R3 = { t: 'pkt', r: 14, imm: 14 };
@@ -103,22 +103,22 @@ visit(6);
 st('pkt', '讀 <code>r1 + 12</code>。<code>R1</code> 是封包指標，走 <code>check_packet_access()</code>。', { short: '6 存取檢查',
   simple: '要讀第 13 個 byte，先查可讀長度。', h: { links: ['read'], byte: 12, focus: ['cur.R1'] } });
 st('region', '要求 <code>off + size &lt;= range</code>：12 + 1 &lt;= 14，通過。', { short: '6 通過',
-  simple: '13 不超過 14，可以讀。', h: { byte: 12 } });
+  simple: '13 不超過 14，可以讀。', h: { byte: 12, focus: ['cur.R1'] } });
 s.regs.R1 = { t: 'scalar', v: '0..255' };
 st('unk', '讀出來的內容來自網路，什麼都可能。<code>R1</code> 變成 0～255 的純量。', { short: '6 內容未知',
   simple: '讀到的內容只知道是一個 byte。', h: { links: ['upd'], w: ['R1'] } });
 visit(7); s.regs.R0 = { t: 'scalar', v: '2' };
 st('alu', '<code>w0 = 2</code>。', { short: '7 常數', simple: '回傳值改成放行。', h: { links: ['upd'], w: ['R0'] } });
 visit(8); s.todo.push({ to: 10, from: 8, regs: { ...s.regs } });
-st('push', '<code>if w1 == 0x8</code>。又分兩邊，跳到 10 的那邊排進堆疊。', { short: '8 分岔',
+st('push', '<code>if w1 == 0x8</code>。又分兩邊，跳到 10 的那邊排進 stack。', { short: '8 分岔',
   simple: '又一個分岔，再記一條。', h: { links: ['push'], focus: ['todo'] } });
 visit(9); s.regs.R0 = { t: 'scalar', v: '3' };
 st('alu', '<code>w0 = 3</code>。', { short: '9 常數', simple: '回傳值改成原路送回。', h: { links: ['upd'], w: ['R0'] } });
 visit(10); s.seen = 10;
 st('look', '指令 10 是跳躍目標。第一次到，而且距離上次存檔夠遠，把目前狀態存下來。', { short: '10 存狀態',
-  simple: '在會合點記下目前的樣子。', h: { links: ['look'], focus: ['seen'] } });
-st('exit', '<code>exit</code>。這條路徑走完，從堆疊拿下一條。', { short: '10 exit',
-  simple: '第一條路走到底，沒有問題。', h: {} });
+  simple: '在會合點記下目前的樣子。', h: { links: ['save'], focus: ['seen'] } });
+st('exit', '<code>exit</code>。這條路徑走完，從 stack 拿下一條。', { short: '10 exit',
+  simple: '第一條路走到底，沒有問題。', h: { focus: ['ver'] } });
 let b = s.todo.pop(); s.regs = { ...b.regs, R1: { t: 'scalar', v: '0..255' } }; visit(10);
 st('safe', '取出「8 跳到 10」。這裡 <code>R0=2</code>，存下的是 <code>R0=3</code>。XDP 不限制回傳值範圍，<code>R0</code> 沒有被標成精確；<code>R1</code>～<code>R3</code> 之後不再讀。所以舊狀態蓋得住它：<code>from 8 to 10: safe</code>。', { short: '第二條 safe',
   simple: '第二條路和走過的一樣安全，不用再走。', h: { links: ['look'], focus: ['seen', 'todo'] },

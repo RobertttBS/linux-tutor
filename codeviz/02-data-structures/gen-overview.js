@@ -29,7 +29,7 @@ s('call', '交給 <code>rb_add_augmented_cached()</code>，帶著比較函式和
 s('merge', '往下找位置時，每經過一個節點就把新節點的值併進它。這個節點之後一定是新節點的祖先。', { lane: 1, short: '併摘要', simple: '往下走時順手更新每個經過的祖先。', drill: { page: 'augmented-insert.html', short: '併 30', label: '併摘要與旋轉' }, P: { map: { active: ['merge'], focus: ['tree'] } } });
 s('link', '掛到空位，之後交給平衡程式。', { lane: 1, short: '掛上', simple: '把節點掛到空位上。', P: { map: { active: ['merge'], values: { tree: '新節點是紅色' } } } });
 T.phase('② 平衡');
-s('bal', 'parent 是黑色就結束。否則看 uncle：紅色就變色往上，黑色就旋轉。', { lane: 1, short: '檢查顏色', simple: '只有出現連續兩個紅節點時才需要修。', P: { map: { active: ['fix'], focus: ['core'] } } });
+s('bal', 'parent 是黑色就結束。否則看 uncle：紅色就變色往上，黑色就旋轉。', { lane: 1, short: '檢查顏色', simple: '只有出現連續兩個紅節點時才需要修。', P: { map: { active: ['fix'], focus: ['helper', 'core'] } } });
 s('r3', '旋轉後呼叫使用者的 rotate callback，參數是舊的子樹根和新的子樹根。', { lane: 1, short: '旋轉', simple: '旋轉一次讓高的那邊降下來。', drill: { page: 'augmented-insert.html', short: '旋轉 40', label: '旋轉時的摘要' }, P: { map: { active: ['rot', 'aug'], focus: ['core', 'cb'] } } });
 s('cpy', '新根抄舊根的摘要（子樹內容相同），舊根用它的新子節點重算。', { lane: 1, short: '修兩個', simple: '新的子樹根抄舊值，降下去的節點重算。', P: { map: { active: ['cbw'], focus: ['cb'] } } });
 T.phase('③ 查詢');
