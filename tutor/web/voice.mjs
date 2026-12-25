@@ -201,6 +201,8 @@ let card = null, where = null, claudeLessonId = null;
 let finishClaudeLesson = null;
 let autoPointed = false; // 這一題作答後，服務已經標好接下來要講的地方
 const receivedText = () => (autoPointed ? '已收到，看標示的地方聽講解' : '已收到，等家教接話');
+// 確認題會和講解一起出現，先請使用者聽完
+const askText = () => (card?.q.kind === 'confirm' ? '先聽講解，再作答' : '等你作答');
 function dismissCard() {
   if (!card) return;
   const { el } = card;
@@ -221,7 +223,7 @@ function showQuestion(q) {
   if (isClaude && card) dismissCard();
   talk = null; autoPointed = false;
   const el = document.createElement('div'); el.className = 'tq'; el.dataset.qid = q.question_id; el.setAttribute('role', 'group');
-  el.innerHTML = `<div class="tq-h"><b>${q.kind === 'probe' ? '先想一想' : '確認一下'}</b><span>${isClaude ? '點選，或在通話裡說出答案' : '點選，或直接說出答案'}</span></div><p class="tq-q">${fmt(q.question)}</p>
+  el.innerHTML = `<div class="tq-h"><b>${q.kind === 'probe' ? '先想一想' : '確認一下'}</b><span>${isClaude ? '點選後家教會接著講' : '點選，或直接說出答案'}</span></div><p class="tq-q">${fmt(q.question)}</p>
     <div class="tq-opts">${q.options.map(o => `<button type="button" class="tq-opt" data-k="${o.key}"><span class="k">${o.key}</span><span>${fmt(o.text)}</span></button>`).join('')}</div><div class="tq-out"></div>`;
   el.querySelectorAll('.tq-opt').forEach(b => b.addEventListener('click', async () => {
     el.querySelectorAll('.tq-opt').forEach(x => { x.disabled = true; });
@@ -402,7 +404,7 @@ if (isClaude) {
   es.addEventListener('open', () => {
     if (claudeEnded) st.textContent = '已結束';
     else if (movedText) st.textContent = movedText;
-    else if (card) st.textContent = '等你作答';
+    else if (card) st.textContent = askText();
     else if (!claudeLessonId) st.textContent = '等待上課';
     else if (!st.textContent || st.textContent.startsWith('連線中斷') || st.textContent.startsWith('等待')) st.textContent = '上課中';
   });
@@ -431,9 +433,9 @@ if (isClaude) {
         const targets = ev.result?.targets?.length ? ev.result.targets : ev.result?.target;
         pointAt(targets);
         autoPointed = !!ev.result?.auto && !ev.replay;
-        if (!claudeEnded) st.textContent = card ? '等你作答' : autoPointed ? receivedText() : '上課中';
+        if (!claudeEnded) st.textContent = card ? askText() : autoPointed ? receivedText() : '上課中';
       } else if (ev.name === 'show_question') {
-        if (!claudeEnded) { showQuestion(ev.result); st.textContent = '等你作答'; }
+        if (!claudeEnded) { showQuestion(ev.result); st.textContent = askText(); }
       } else if (ev.name === 'submit_answer') {
         showGrade(ev.result);
         if (!claudeEnded) st.textContent = receivedText();

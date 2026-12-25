@@ -139,7 +139,7 @@ test('讀不到課堂狀態時報錯，不會當成沒有課堂而重開', async
   const seen = [];
   const mute = require('http').createServer((req, res) => {
     seen.push(req.url);
-    if (req.url.endsWith('/status')) return res.end(JSON.stringify({ tutor: true, remote: 5, course: 'linux' }));
+    if (req.url.endsWith('/status')) return res.end(JSON.stringify({ tutor: true, remote: 6, course: 'linux' }));
     res.writeHead(200, { 'content-type': 'text/event-stream' }); res.flushHeaders();
   });
   await new Promise(x => mute.listen(0, '127.0.0.1', x));
@@ -170,7 +170,7 @@ test('API：previous 只在存了舊課堂時出現；非 remote 課堂不影響
   assert.deepEqual(s2.previous, { bank: A, file: r.notes()[0] });
   await r.post('end', { id: s2.id });
   assert.equal((await r.post('start', { bank: A, remote: true })).body.previous, undefined);
-  assert.equal((await (await fetch(`${r.base}/api/tutor/status`)).json()).remote, 5);
+  assert.equal((await (await fetch(`${r.base}/api/tutor/status`)).json()).remote, 6);
 });
 
 test('上完一回會印下一回：同章、跨章、最後一回', async t => {
@@ -253,4 +253,23 @@ test('程式碼沒有寫死某一回', () => {
   const files = ['claude.js', 'server.js', ...['lib', 'web'].flatMap(d => fs.readdirSync(path.join(dir, d)).map(f => `${d}/${f}`))];
   assert.ok(files.length > 10);
   for (const f of files) assert.doesNotMatch(fs.readFileSync(path.join(dir, f), 'utf8'), /05-sched|mq-best|02-data-structures|intrusive-list|03-boot/, f);
+});
+
+test('遠端語音：每一步都交代下一題，不用口頭問題收尾', async t => {
+  const r = await rig(t, [C]);
+  const total = makeBank(C).sections.length;
+  ok(await r.cli('start', '3-1'));
+  for (let n = 1; n <= total; n++) {
+    ok(await r.cli('ask', 'probe'));
+    const p = JSON.parse(ok(await r.cli('answer', 'A', 'solid')));
+    assert.doesNotMatch(p.directive, /小問題|show_question/);
+    assert.match(p.next_step, /ask confirm --wait/);
+    ok(await r.cli('ask', 'confirm'));
+    const c = makeBank(C).sections[n - 1].confirm[0], i = c.options.findIndex(o => o.correct);
+    const g = JSON.parse(ok(await r.cli('answer', 'ABC'[i], c.options[i].text)));
+    assert.equal(g.correct, true);
+    assert.doesNotMatch(g.directive, /可以問一次|還有沒有想補充/);
+    if (n < total) { assert.match(g.next_step, /claude\.js next.*ask probe --wait/); ok(await r.cli('next')); }
+    else assert.match(g.next_step, /claude\.js end/);
+  }
 });

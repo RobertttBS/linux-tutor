@@ -233,7 +233,7 @@ function createServer(cfg) {
       const bank = loadBank(id), page = loadPage(bank.page);
       const err = checkBank(bank, page);
       if (err.length) throw new HttpError(409, `題庫和頁面對不上，請先執行 node tutor/check.js：${err[0]}`);
-      const lesson = new Lesson({ id: crypto.randomUUID(), bank, start: Number(section) });
+      const lesson = new Lesson({ id: crypto.randomUUID(), bank, start: Number(section), remote: remote === true });
       // 新課堂確定開得成，才結束舊的。換到另一回時一律存筆記
       const prev = activeRemote;
       let previous;
@@ -355,7 +355,7 @@ function createServer(cfg) {
       const { pathname } = new URL(req.url, 'http://localhost');
       if (pathname.startsWith('/api/tutor/')) {
         const name = pathname.slice('/api/tutor/'.length);
-        if (name === 'status' && req.method === 'GET') return json(200, { tutor: true, hasKey: !!cfg.key, model: cfg.model, mock: !!cfg.mock, remote: 5, course: COURSE.tag });
+        if (name === 'status' && req.method === 'GET') return json(200, { tutor: true, hasKey: !!cfg.key, model: cfg.model, mock: !!cfg.mock, remote: 6, course: COURSE.tag });
         if (name === 'progress' && req.method === 'GET') return json(200, progressMap());
         if (name === 'events' && req.method === 'GET') {
           res.writeHead(200, { 'content-type': 'text/event-stream; charset=utf-8', 'cache-control': 'no-store', connection: 'keep-alive', 'x-accel-buffering': 'no' });

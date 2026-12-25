@@ -9,7 +9,7 @@ const { readProgress, suggest, leftText } = require('./lib/progress');
 
 const { port, notesDir } = loadConfig();
 const BASE = `http://127.0.0.1:${port}`;
-const OLD_SERVER_MSG = '目前的本機服務是舊版（不支援新版遠端上課，需要 remote >= 5）。請重新啟動 node tutor/server.js';
+const OLD_SERVER_MSG = '目前的本機服務是舊版（不支援新版遠端上課，需要 remote >= 6）。請重新啟動 node tutor/server.js';
 const USAGE = '用法：node tutor/claude.js <progress | list [章] | start [<章>-<回> [節]] [--new] | point <區塊>[:行號、動畫步數或圖上的字]… | ask probe|confirm [--skip-probe] [--wait] | wait | answer <A-D> <選項內容片段> | answer unsure | next [--skip] | goto <節> | end [--summary 文字] [--takeaway 文字]… | defer <話題> <理由> [--user] | status>';
 const POINT_USAGE = `用法：node tutor/claude.js point <區塊>[:<位置>] …（1 到 3 處）
   程式碼：3:65 或 3:65-70（行號）
@@ -21,8 +21,10 @@ const TYPE_LABEL = { p: '段落', code: '程式碼', fig: '圖表', aside: '補�
 const WAIT_LIMIT_MS = 15 * 60 * 1000;
 // 代理記得的 skill 可能是舊版，所以關鍵步驟由指令當場提醒
 const ASK_NEXT = '（給家教，不要唸）下一步：在背景執行 node tutor/claude.js wait（Claude Code 用 run_in_background，Antigravity 用 WaitMsBeforeAsync 500），然後立刻結束這一輪，把題目唸給使用者。在前景等會讓使用者聽不到任何話。';
-const ANSWER_NEXT = '使用者正在等你開口。最多先跑一次 point，就直接回話。';
-const POINTED_NEXT = '使用者正在等你開口。不要跑任何指令，直接講這幾處。';
+// 語音前台會自己接話，不一定轉給家教；使用者點選畫面上的題目才一定叫得醒。所以每一輪都要留一題在畫面上
+const CONFIRM_NEXT = '先在背景執行 node tutor/claude.js ask confirm --wait，再開口。同一輪講完重點，最後唸 next_question 的題目。不要另外問問題，也不要停下來問「清楚嗎」。';
+const SECTION_NEXT = '執行 node tutor/claude.js next，再在背景執行 node tutor/claude.js ask probe --wait，然後開口：先回應這一題，再帶到新的一節和它的探底題。不要另外問問題。';
+const LAST_NEXT = '這是最後一節。執行 node tutor/claude.js end 存筆記，再回應這一題並收尾。';
 const UPCOMING_NOTE = '（給家教）這一節的下一題。出題時才唸；在那之前不要說出題目，也不要暗示答案。';
 const KNOWN_CMDS = new Set(['progress', 'list', 'start', 'point', 'ask', 'wait', 'answer', 'next', 'goto', 'end', 'defer', 'status']);
 
@@ -42,7 +44,7 @@ async function checkServer() {
   }
   const j = await res.json().catch(() => ({}));
   if (j.tutor && j.course !== COURSE.tag) die(`連接埠 ${port} 上跑的不是「${COURSE.name}」的服務（可能是另一套教材）。請在 tutor/.env 改 TUTOR_PORT，再執行 node tutor/server.js`);
-  if (!res.ok || !(j.remote >= 5)) die(OLD_SERVER_MSG);
+  if (!res.ok || !(j.remote >= 6)) die(OLD_SERVER_MSG);
 }
 
 async function post(name, body) {
@@ -178,15 +180,17 @@ function linesLabel(t) {
 const pointName = ({ block, from, to, step }) => `〔${block}〕${step ? `動畫第 ${step} 步` : linesLabel({ lines: from == null ? null : [from, to] })}`;
 const readerText = view => view.map(v => `讀者自己把〔${v.block}〕的動畫停在第 ${v.step} 步`).join('；');
 
-/** 作答結果加上「現在該做什麼」。已標好就直接開口，不用再跑 point */
-function printAnswer(result) {
+/** 作答結果加上「現在該做什麼」 */
+function printAnswer(result, last) {
   const { pointed, reader_view, ...rest } = result;
   const marks = pointed?.map((p, i) => (pointed.length > 1 ? CIRCLED[i] : '') + pointName(p));
-  const next_step = marks ? `頁面已經標好 ${marks.join('、')}。${POINTED_NEXT}` : ANSWER_NEXT;
+  const todo = rest.next_question ? CONFIRM_NEXT : last ? LAST_NEXT : SECTION_NEXT;
+  const next_step = `使用者正在等你開口。${marks ? `頁面已經標好 ${marks.join('、')}，不用再跑 point。` : rest.next_question ? '開口前最多先跑一次 point。' : ''}${todo}`;
   console.log(JSON.stringify({ ...rest, ...(marks && { pointed: marks }), ...(reader_view && { reader_view: `${readerText(reader_view)}。先從他看的那一步講起。` }), ...(rest.next_question && { next_question_note: UPCOMING_NOTE }), next_step }, null, 2));
 }
 
-async function waitAnswer(id, question_id) {
+async function waitAnswer({ id, bank, section }, question_id) {
+  const last = section.n === loadBank(bank).sections.length;
   const deadline = Date.now() + WAIT_LIMIT_MS;
   for (;;) {
     const remain = deadline - Date.now();
@@ -194,7 +198,7 @@ async function waitAnswer(id, question_id) {
     const result = await post('wait', { id, question_id, timeout_ms: Math.min(90000, Math.max(1, remain)) });
     if (result.waiting) continue;
     if (result.cancelled || result.already_delivered) return console.log(JSON.stringify(result, null, 2));
-    return printAnswer(result);
+    return printAnswer(result, last);
   }
 }
 
@@ -362,7 +366,7 @@ async function main([cmd, ...args]) {
       const toolArgs = skipProbe ? { kind, skip_probe: true } : { kind };
       const { result } = await post('tool', { id: lesson.id, name: 'show_question', args: toolArgs });
       if (result?.error) die(result.error);
-      if (wait) { await waitAnswer(lesson.id, result.question_id); break; }
+      if (wait) { await waitAnswer(lesson, result.question_id); break; }
       printQuestion(result);
       console.log(ASK_NEXT);
       break;
@@ -373,7 +377,7 @@ async function main([cmd, ...args]) {
       const lesson = await requireLesson();
       const qid = lesson.pending?.question_id || lesson.last_question;
       if (!qid) die('還沒有出題。請先執行 ask probe 或 ask confirm');
-      await waitAnswer(lesson.id, qid);
+      await waitAnswer(lesson, qid);
       break;
     }
     case 'answer': {
@@ -406,7 +410,7 @@ async function main([cmd, ...args]) {
       }
       const { result } = await post('tool', { id: lesson.id, name: 'submit_answer', args: { question_id: lesson.pending.question_id, choice } });
       if (result?.error) die(result.error);
-      printAnswer(result);
+      printAnswer(result, lesson.section.n === loadBank(lesson.bank).sections.length);
       break;
     }
     case 'next': {

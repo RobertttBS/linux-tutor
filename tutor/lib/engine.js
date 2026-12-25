@@ -3,18 +3,22 @@
 const KEYS = ['A', 'B', 'C', 'D'];
 
 const DEPTH = {
-  solid: '使用者的方向正確。講解可以精簡，直接談機制和實際數字，再問一個比較深的小問題。',
+  solid: '使用者的方向正確。講解可以精簡，直接談機制和實際數字。',
   partial: '使用者懂一部分。從他說對的地方接下去，補上缺的那一塊。',
   misconception: '使用者有常見的誤解。先不要說「錯」，用一個反例讓他自己發現，再講解。',
   unsure: '使用者還沒有想法。從最簡單的例子或類比開始，一次只講一個概念。',
   skipped: '沒有做探底題，直接進入確認。',
 };
 
+const ASK_DEEPER = '再問一個比較深的小問題。';
+
 class ToolError extends Error {}
 
 class Lesson {
-  constructor({ id, bank, start = 1, now = new Date() }) {
+  constructor({ id, bank, start = 1, now = new Date(), remote = false }) {
     if (!bank.sections[start - 1]) throw new ToolError('沒有這一節');
+    // 遠端語音（Antigravity、Claude Code）的前台會自己接話，口頭問題叫不醒家教；只有畫面上的題目可以
+    this.remote = remote;
     this.id = id; this.bank = bank; this.start = start; this.startedAt = now;
     this.idx = start - 1;
     this.furthest = start;
@@ -28,6 +32,8 @@ class Lesson {
   get section() { return this.bank.sections[this.idx]; }
   get record() { return this.records[this.idx]; }
   get last() { return this.idx === this.bank.sections.length - 1; }
+  /** 探底後怎麼講 */
+  depth(level) { return DEPTH[level] + (level === 'solid' && !this.remote ? ASK_DEEPER : ''); }
   /** 這堂課範圍內的紀錄：從開始的那一節到最後一節 */
   get scope() { return this.records.slice(this.start - 1); }
   get complete() { return this.scope.every(r => r.status === 'passed'); }
@@ -96,7 +102,7 @@ class Lesson {
     const o = unsure ? { text: '不確定', level: 'unsure', reply: '' } : q.options[i];
     const res = { question_id: q.id, kind: 'probe', choice: unsure ? null : KEYS[i], level: o.level, source };
     this.record.probe = { ...res, text: o.text, question: q.q };
-    return { ...res, reply: o.reply, directive: `${DEPTH[o.level]}講完後呼叫 show_question（kind=confirm）。` };
+    return { ...res, reply: o.reply, directive: this.depth(o.level) + (this.remote ? '' : '講完後呼叫 show_question（kind=confirm）。') };
   }
 
   gradeConfirm(q, i, unsure, source) {
@@ -108,11 +114,13 @@ class Lesson {
     r.confirm.push({ ...res, text: o ? o.text : '不確定', question: q.q, misconception: o && !correct ? o.misconception : null });
     if (correct) {
       r.status = 'passed';
-      return { ...res, why: o.why, deeper: s.deeper, directive: `答對了。用一句話具體說明他哪裡想對了。可以問一次加深問題，但不要強迫他回答。接著${this.last ? '問他還有沒有想補充的，然後呼叫 end_session' : '呼叫 next_section'}。` };
+      return { ...res, why: o.why, deeper: s.deeper, directive: this.remote
+        ? `答對了。用一句話具體說明他哪裡想對了，不要另外問問題。想補充時，把 deeper 的問題和答案一起說完。接著${this.last ? '呼叫 end_session' : '呼叫 next_section'}。`
+        : `答對了。用一句話具體說明他哪裡想對了。可以問一次加深問題，但不要強迫他回答。接著${this.last ? '問他還有沒有想補充的，然後呼叫 end_session' : '呼叫 next_section'}。` };
     }
     const base = { ...res, why: o ? o.why : '使用者說不確定。', misconception: o ? o.misconception : null };
     if (attempt < s.confirm.length) {
-      return { ...base, reteach: s.reteach, directive: '溫和地指出這個想法常見在哪裡，用 why 當反例。再用 reteach 的角度重講一次，然後呼叫 show_question（kind=confirm）換一題。' };
+      return { ...base, reteach: s.reteach, directive: `溫和地指出這個想法常見在哪裡，用 why 當反例。再用 reteach 的角度重講一次${this.remote ? '' : '，然後呼叫 show_question（kind=confirm）換一題'}。` };
     }
     r.status = 'review';
     const right = q.options.find(x => x.correct);
@@ -176,7 +184,7 @@ class Lesson {
     const r = this.record;
     if (this.pending) out.push(`目前進度：畫面上有一題 ${this.pending.q.id} 在等使用者回答。先請他回答。`);
     else if (!r.probe) out.push('目前進度：這一節剛開始。先用一句話說這一節要解決什麼，然後呼叫 show_question（kind=probe）。');
-    else if (r.status === 'open' && !r.confirm.length) out.push(`目前進度：探底已經做完，使用者選了「${r.probe.text}」。${DEPTH[r.probe.level]}講完後呼叫 show_question（kind=confirm）。`);
+    else if (r.status === 'open' && !r.confirm.length) out.push(`目前進度：探底已經做完，使用者選了「${r.probe.text}」。${this.depth(r.probe.level)}講完後呼叫 show_question（kind=confirm）。`);
     else if (r.status === 'open') out.push(`目前進度：第一題確認題答錯，誤解是「${r.confirm[0].misconception || '不確定'}」。換個角度重講，然後呼叫 show_question（kind=confirm）。`);
     else out.push(`目前進度：這一節已經確認完。${this.last ? '請收尾並呼叫 end_session。' : '請呼叫 next_section。'}`);
     return out.join('\n');

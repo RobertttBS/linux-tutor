@@ -270,10 +270,10 @@ test('比 wait 早點選，wait 仍拿得到含 directive 的完整結果', asyn
   assert.ok(got.reply);
 });
 
-test('status 回傳 remote: 5 和教材名稱；goto_section 會換節並清掉 lastPoint', async t => {
+test('status 回傳 remote: 6 和教材名稱；goto_section 會換節並清掉 lastPoint', async t => {
   const r = await rig(t);
   const st = await (await fetch(`${r.base}/api/tutor/status`)).json();
-  assert.equal(st.remote, 5);
+  assert.equal(st.remote, 6);
   assert.equal(st.course, 'linux');
 
   const snap = await r.api('start', { bank: BANK, section: 1, remote: true });
