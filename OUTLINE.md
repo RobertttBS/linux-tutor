@@ -537,7 +537,7 @@
   - 記憶體壓力：`sk_forward_alloc`、`tcp_mem` 三段門檻、memcg 記帳、collapse 與 prune
 - 課本差異：課本講三向交握、sliding window、AIMD。Linux 的工程重點是鎖的分工、佇列上限、可抽換的擁塞控制，以及全系統記憶體不足時誰先被限制。
 - ⚠ 修正：「socket 被使用者鎖住時，新封包就等鎖」改為 softirq 不等待，封包放進 backlog，上限約為 2 倍 `sk_rcvbuf` 加半個 `sk_sndbuf` 加 64KB，超過就丟棄，依據 `net/ipv4/tcp_ipv4.c:2062`、`net/ipv4/tcp_ipv4.c:2301`。
-- ⚠ 修正 2：「擁塞控制模組只負責算 cwnd 成長，減窗由 TCP 核心做」改為有 `cong_control` 的模組（例如 BBR）接手全部行為，依據 `net/ipv4/tcp_input.c:3903`、`net/ipv4/tcp_bbr.c:1156`。
+- ⚠ 修正 2：「擁塞控制模組只負責算 cwnd 成長，減窗由 TCP 核心做」改為有 `cong_control` 的模組（例如 BBR）接手每個 ACK 的 cwnd 與 pacing 決定（RTO 時核心仍改 cwnd，恢復時仍呼叫它的 `ssthresh`），依據 `net/ipv4/tcp_input.c:3903`、`net/ipv4/tcp_bbr.c:1156`。
 - ⚠ 修正 3：「`tcp_mem` 的單位是 byte」改為單位是 page，依據 `Documentation/networking/ip-sysctl.rst:668`。
 - ⚠ 修正 4：「Linux 預設是 Reno」改為 Kconfig 的預設是 cubic，依據 `net/ipv4/Kconfig:754`。
 - ⚠ 修正 5：「所有 socket 都受 `tcp_mem` 全域上限管」改為 `net.core.bypass_prot_mem` 開啟後建立的 socket 可略過全域記帳，只受 memcg 限制，依據 `net/core/sock.c:2348`、`net/core/sock.c:3438`。

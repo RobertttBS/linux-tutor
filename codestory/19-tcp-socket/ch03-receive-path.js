@@ -1,0 +1,91 @@
+'use strict';
+const { P, r, series } = require('./lib');
+const IN = 'net/ipv4/tcp_input.c';
+
+P.chapter({ series, n: 3 })
+
+.recall('上回說到：segment 找到 socket 之後，socket 沒人持有就直接進 <code>tcp_v4_do_rcv()</code>，有人持有就先進 backlog、稍後處理。兩條路最後都呼叫同一批函式，而且都在「只有自己能改這個 socket」的前提下。')
+
+.section('讓「下一個該到的封包」只做一次比對', {
+  goal: '連線順利時，大部分封包只走很短的一段程式。',
+  problem: '接收端要檢查旗標、序號、視窗、timestamp、ACK、亂序、緊急資料。大量傳輸時，絕大多數封包的答案都一樣：「是下一個、沒有意外」。每個封包都跑完整套檢查太浪費。' })
+.p('<code>ESTABLISHED</code> 狀態的封包進 <code>tcp_rcv_established()</code>。它先做 <b>header prediction</b>：kernel 事先把「下一個正常封包的 header 第 4 個 32-bit word」算好，存在 <code>tp-&gt;pred_flags</code>。這個 word 包含 header 長度、flag 和視窗值。')
+.code({ file: IN, fn: 'void tcp_rcv_established(struct sock *sk, struct sk_buff *skb)', from: 'if ((tcp_flag_word(th) & TCP_HP_BITS) == tp->pred_flags &&', to: 'int flag = 0;', title: 'tcp_rcv_established()（節錄：三個條件）', focus: {
+    w: { has: 'if ((tcp_flag_word(th) & TCP_HP_BITS) == tp->pred_flags &&', refs: ['p-word'] }, s: { has: 'TCP_SKB_CB(skb)->seq == tp->rcv_nxt &&', refs: ['p-seq'] }, a: { has: 'between(TCP_SKB_CB(skb)->ack_seq, tp->snd_una, tp->snd_nxt)) {', refs: ['p-ack'] } } })
+.p(`三個比對：${r('p-word', 'header 長相')}、${r('p-seq', '序號剛好是 <code>rcv_nxt</code>')}、${r('p-ack', 'ACK 落在送出中的範圍')}。全部成立就走快速路徑。之後仍要檢查 timestamp、checksum、是否超出接收視窗，以及這個 skb 的記憶體夠不夠。任何一項不過就跳回慢速路徑。`)
+.fig({ type: 'flow', id: 'pred', title: '快速路徑的出入口', nodes: [
+    { id: 'p-word', label: 'header word', sub: '== pred_flags', kind: 'note', col: 1, row: 1 },
+    { id: 'p-seq', label: 'seq', sub: '== rcv_nxt', kind: 'note', col: 2, row: 1 },
+    { id: 'p-ack', label: 'ack', sub: '在 una..nxt', kind: 'note', col: 3, row: 1 },
+    { id: 'p-fast', label: '快速路徑', sub: '純 ACK 或排入資料', kind: 'ok', col: 2, row: 2 },
+    { id: 'p-slow', label: '慢速路徑', sub: '完整驗證、亂序處理', kind: 'code', col: 3, row: 2 } ],
+  edges: [ { from: 'p-word', to: 'p-fast', kind: 'pass' }, { from: 'p-seq', to: 'p-fast', kind: 'pass' }, { from: 'p-ack', to: 'p-slow', kind: 'drop', label: '任一不符' } ] })
+.p('什麼時候把快速路徑打開？只有「現在沒有任何需要特別處理的事」的時候：')
+.code({ file: 'include/net/tcp.h', fn: 'static inline void tcp_fast_path_check(struct sock *sk)', focus: { o: 'if (RB_EMPTY_ROOT(&tp->out_of_order_queue) &&', w: 'tp->rcv_wnd &&', m: 'atomic_read(&sk->sk_rmem_alloc) < sk->sk_rcvbuf &&', u: '!tp->urg_data)' } })
+.p('有亂序資料、接收視窗是 0、接收緩衝滿了、有 urgent data，都讓 <code>pred_flags</code> 保持 0，每個封包走慢速路徑。<b>異常狀態只要在「設定 pred_flags」這一個地方處理</b>，快速路徑不用一一檢查。')
+.aside('<p><code>pred_flags</code> 為 0 時一定比不中，因為每個 TCP segment 的那個 word 至少有 header 長度，不會是 0。pure ACK 也走快速路徑：呼叫 <code>tcp_ack()</code>、釋放 skb、看看能不能多送。</p><p>視窗值寫在 <code>pred_flags</code> 裡，所以對端通告的視窗一變，那個封包就走慢速路徑一次。</p>', { kind: 'deep' })
+.conclude('<b>手法：把多個條件預先編碼成一個可比較的值，讓熱路徑用一次比較排除所有異常。</b>',
+  { proof: 'GDB 停在第一個進 <code>tcp_rcv_established</code> 的資料段：<code>pred_flags != 0</code>，<code>seq == rcv_nxt</code>，<code>len=16416</code>。lab 的無 netem 傳輸，<code>TCPHPHits</code> 是上千次。' })
+
+.section('讓依序的資料排進佇列就好', {
+  goal: '依序到達的資料掛到 receive queue 尾端，喚醒在等的 thread。',
+  problem: 'receive queue 裡每個 skb 有自己的管理開銷。對端送很多小 segment 時，開銷可能比資料本身大。' })
+.code({ file: IN, fn: 'static int __must_check tcp_queue_rcv(struct sock *sk, struct sk_buff *skb,', focus: {
+    co: 'tcp_try_coalesce(sk, tail,', nxt: 'tcp_rcv_nxt_update(tcp_sk(sk), TCP_SKB_CB(skb)->end_seq);', add: 'tcp_add_receive_queue(sk, skb);', own: 'skb_set_owner_r(skb, sk);' } })
+.p('先試著併進尾端那個 skb。併得進去（<code>eaten</code>）就不用多掛一個，呼叫端把空殼釋放。併不進去才掛上，並用 <code>skb_set_owner_r()</code> 把這塊記憶體記到這個 socket 的 <code>sk_rmem_alloc</code>。<code>rcv_nxt</code> 往前移，代表這些 bytes 可以被 ACK、也可以被讀了。')
+.fig({ type: 'memory', id: 'seq', title: '接收端的序號空間', regions: [
+    { id: 'q-read', label: 'app 已讀走', w: 4, cls: 'dim' },
+    { id: 'q-rq', label: 'receive queue', sub: '已 ACK，待讀', w: 5, cls: 'data' },
+    { id: 'q-wnd', label: '接收視窗', sub: '還可以收', w: 6, cls: 'head' } ],
+  ptrs: [ { id: 'q-cop', label: 'copied_seq', at: 'q-rq' }, { id: 'q-nxt', label: 'rcv_nxt', at: 'q-wnd' }, { id: 'q-end', label: 'rcv_wup + rcv_wnd', at: 'q-wnd:end' } ],
+  caption: 'copied_seq 由讀的一方推進，rcv_nxt 由收封包推進。寬度是示意。' })
+.aside('<p>收到資料後呼叫 <code>tcp_data_ready()</code>。它只在夠滿足 <code>SO_RCVLOWAT</code>、或緩衝快滿等情況才真的呼叫 <code>sk-&gt;sk_data_ready</code> 喚醒。<code>sk_data_ready</code> 是函式指標：epoll、BPF sockmap、kernel 內的使用者（NVMe/TCP 之類）都從這裡接手。</p>', { kind: 'deep' })
+.conclude('<b>手法：入列時就合併，把「每個封包一份開銷」攤成「每段連續資料一份」。</b>',
+  { proof: 'GDB：第一個資料段三個條件都中，但 <code>sk_forward_alloc=0</code>、小於 skb 的 <code>truesize</code>，所以跳回慢速路徑，<code>tcp_queue_rcv</code> 是從 <code>tcp_data_queue ← tcp_rcv_established</code> 進來的。第一個封包要先去記帳（回 6）。', cite: [IN, 'if ((int)skb->truesize > sk->sk_forward_alloc)'] })
+
+.section('讓亂序的資料先按序號排好', {
+  goal: '中間缺一段時，後面到的資料先存起來，缺口補上後一次接回去。',
+  problem: '掉一個封包時，後面整個視窗的資料都會先到。丟掉它們要重傳一大堆。放進 receive queue 又會讓讀的人讀到有洞的資料。需要一個能依序號插入、查重疊的結構。' })
+.p('亂序資料放進 <code>out_of_order_queue</code>，是一棵以序號排序的 rbtree。最常見的情況是一個接一個往後長，所以先看最後一個節點 <code>ooo_last_skb</code>：')
+.code({ file: IN, fn: 'static void tcp_data_queue_ofo(struct sock *sk, struct sk_buff *skb)', from: 'if (tcp_ooo_try_coalesce(sk, tp->ooo_last_skb,', to: 'goto insert;', toNear: 5507, title: 'tcp_data_queue_ofo()（節錄：快路）', focus: { a: 'if (tcp_ooo_try_coalesce(sk, tp->ooo_last_skb,', b: 'if (!before(seq, TCP_SKB_CB(tp->ooo_last_skb)->end_seq)) {' } })
+.p('併得進最後一個就併；接在它後面就直接掛右子節點。兩者都不用走樹。走樹的那段再處理重疊：被完全蓋住的丟掉並記 D-SACK，新的蓋住舊的就替換。插完後把涵蓋的範圍記進 SACK block，隨下一個 ACK 告訴對端「這些我有了，只缺前面」。')
+.p('缺口補上時，<code>tcp_data_queue()</code> 呼叫 <code>tcp_ofo_queue()</code>，從最小的序號開始搬：')
+.code({ file: IN, fn: 'static void tcp_ofo_queue(struct sock *sk)', from: 'p = rb_first(&tp->out_of_order_queue);', to: 'tcp_rcv_nxt_update(tp, TCP_SKB_CB(skb)->end_seq);', title: 'tcp_ofo_queue()（節錄）', focus: { stop: 'if (after(TCP_SKB_CB(skb)->seq, tp->rcv_nxt))', er: 'rb_erase(&skb->rbnode, &tp->out_of_order_queue);', nxt: 'tcp_rcv_nxt_update(tp, TCP_SKB_CB(skb)->end_seq);' } })
+.fig({ type: 'memory', id: 'ofo', title: '缺口補上前後', states: [
+    { name: '有缺口', regions: [ { id: 'o-rq', label: 'receive queue', w: 4, cls: 'data' }, { id: 'o-hole', label: '缺', sub: '還沒到', w: 2, cls: 'bad' }, { id: 'o-ofo', label: 'ofo rbtree', sub: '已 SACK', w: 5, cls: 'meta' } ], ptrs: [ { id: 'o-nxt', label: 'rcv_nxt', at: 'o-hole' } ], spans: [] },
+    { name: '補上了', regions: [ { id: 'o-rq', label: 'receive queue', w: 4, cls: 'data' }, { id: 'o-hole', label: '剛到', w: 2, cls: 'hot' }, { id: 'o-ofo', label: '搬進 receive queue', w: 5, cls: 'data' } ], ptrs: [ { id: 'o-nxt', label: 'rcv_nxt', at: 'o-ofo:end' } ], spans: [] } ] })
+.aside('<p>ofo queue 裡的資料<b>已經用 SACK 告訴對端收到了，但沒有累積 ACK</b>。記憶體不夠時 kernel 仍可能把它丟掉（回 6）。所以送端不能因為收到 SACK 就釋放資料，要等累積 ACK。</p><p>觀察：<code>TCPOFOQueue</code>、<code>TCPOFOMerge</code>、<code>TCPOFODrop</code>、<code>OfoPruned</code>。</p>', { kind: 'deep' })
+.conclude('<b>手法：依最常見的到達模式加一個指標快取，把 O(log n) 的插入變成 O(1)。</b>',
+  { proof: 'lab 在 20 ms 延遲、25% 重排時，一次傳輸的 <code>TCPOFOQueue</code> 是 494（另兩次 514、526）。' })
+
+.section('讓 ACK 不太多也不太少', {
+  goal: '對端要 ACK 才能往前送；但每個封包回一個 ACK 太浪費。',
+  problem: 'ACK 立刻送，往返快、丟包偵測快。延後送，可以合併，或搭回程資料的便車。兩個目標互斥，要看當下的狀況選。' })
+.code({ file: IN, fn: 'static void __tcp_ack_snd_check(struct sock *sk, int ofo_possible)', from: 'if (((tp->rcv_nxt - tp->rcv_wup) > inet_csk(sk)->icsk_ack.rcv_mss &&', to: 'tcp_send_delayed_ack(sk);', title: '__tcp_ack_snd_check()（節錄）', focus: {
+    two: 'if (((tp->rcv_nxt - tp->rcv_wup) > inet_csk(sk)->icsk_ack.rcv_mss &&', q: 'tcp_in_quickack_mode(sk) ||', now: 'inet_csk(sk)->icsk_ack.pending & ICSK_ACK_NOW) {', def: 'set_bit(TCP_ACK_DEFERRED, &sk->sk_tsq_flags);', del: 'tcp_send_delayed_ack(sk);' } })
+.fig({ type: 'table', id: 'ack', title: '這次要怎麼 ACK', cols: ['情況', '行為'], rows: [
+    { cells: ['超過一個 MSS 沒確認（且視窗條件成立）、quickack 模式、必須立刻（例如缺口剛補完）', '立刻送；處理 backlog 中則延到 <code>release_sock()</code>'] },
+    { cells: ['沒有亂序資料的其他情況', '排 delayed ACK'] },
+    { cells: ['有亂序資料、有 SACK', '前幾個重複 ACK 立刻送，之後用 hrtimer 壓縮'] },
+    { cells: ['有亂序資料、沒有 SACK', '立刻送'] } ] })
+.p('亂序時立刻送重複 ACK 是刻意的：送端靠它偵測丟包。SACK 已經帶了完整資訊，之後的就可以壓縮。')
+.aside('<p>quickack 模式在連線剛開始、或偵測到對端重傳時開啟（<code>tcp_enter_quickack_mode()</code>），讓慢啟動的對端拿到較多 ACK。delayed ACK 的計時器碰到 socket 被持有時，走回 2 的 <code>DELACK_TIMER_DEFERRED</code>。</p>', { kind: 'deep' })
+.conclude('<b>手法：預設延後、遇到「對端正在等資訊」的訊號就立刻。</b>',
+  { proof: '回 2 的量測抓到一個延到 <code>tcp_release_cb</code> 才送的 ACK。', cite: [IN, 'tp->compressed_ack >= READ_ONCE(net->ipv4.sysctl_tcp_comp_sack_nr))'] })
+
+.section('讓讀走的資料換回接收空間', {
+  goal: '<code>recv()</code> 依序複製 bytes、釋放 skb，必要時告訴對端視窗變大了。',
+  problem: '讀的一方和收封包的一方同時碰 receive queue。讀的一方還要處理：不夠讀時睡覺、睡的時候封包怎麼進來、讀完後對端不知道有空位。' })
+.p('<code>tcp_recvmsg()</code> 只做 <code>lock_sock()</code>、呼叫 <code>tcp_recvmsg_locked()</code>、<code>release_sock()</code>。所以<b>整個複製迴圈期間 <code>owned = 1</code></b>，softirq 新收的封包都在 backlog。佇列裡沒東西時：')
+.code({ file: 'net/ipv4/tcp.c', fn: 'static int tcp_recvmsg_locked(struct sock *sk, struct msghdr *msg, size_t len,', near: 2677, from: 'if (copied >= target) {', to: 'err = sk_wait_data(sk, &timeo, last);', title: 'tcp_recvmsg_locked()（節錄）', focus: { fl: '__sk_flush_backlog(sk);', cl: 'tcp_cleanup_rbuf(sk, copied);', wt: 'err = sk_wait_data(sk, &timeo, last);' } })
+.p('已經讀到 <code>target</code> 就只清 backlog、不睡。還不夠才睡。睡之前先 <code>tcp_cleanup_rbuf()</code>，因為自己要等對端送資料，得先讓對端知道有空位。<code>target</code> 來自 <code>SO_RCVLOWAT</code> 或 <code>MSG_WAITALL</code>。')
+.code({ file: 'net/ipv4/tcp.c', fn: 'void __tcp_cleanup_rbuf(struct sock *sk, int copied)', from: 'if (copied > 0 && !time_to_ack && !(sk->sk_shutdown & RCV_SHUTDOWN)) {', to: 'tcp_send_ack(sk);', title: '__tcp_cleanup_rbuf()（節錄）', focus: { half: 'if (2*rcv_window_now <= tp->window_clamp) {', dbl: 'if (new_window && new_window >= 2 * rcv_window_now)' } })
+.p('不是每次讀完都送 window update。新視窗至少是舊的兩倍才值得多送一個 ACK。這避免一次讀幾個 bytes、就回一個小視窗的浪費。')
+.fig({ type: 'chain', id: 'rc', items: [ { id: 'c1', fn: 'tcp_recvmsg()', depth: 0, note: 'lock_sock / release_sock' }, { id: 'c2', fn: 'tcp_recvmsg_locked()', depth: 1, cls: 'hot' }, { id: 'c3', fn: 'skb_copy_datagram_msg()', depth: 2, note: '複製到 user，可能 page fault' }, { id: 'c4', fn: 'tcp_rcv_space_adjust()', depth: 2, note: '自動調大接收緩衝' }, { id: 'c5', fn: 'tcp_cleanup_rbuf()', depth: 2, note: 'ACK / window update' } ] })
+.aside('<p><code>tcp_rcv_space_adjust()</code> 看 app 在一個 RTT 內讀走多少，需要時調大 <code>sk_rcvbuf</code>，上限是 <code>tcp_rmem[2]</code>。自己用 <code>SO_RCVBUF</code> 設過大小的 socket 不再自動調。</p>', { kind: 'deep' })
+.conclude('<b>手法：讀的一方持有整個 socket，簡單；長操作中主動清 backlog、睡前先回報，避免自己卡住自己。</b>',
+  { proof: '回 2 的量測有時看到 <code>tcp_recvmsg_locked → __sk_flush_backlog</code>；有時延後的工作改在 <code>release_sock()</code> 尾端做，看時序。', cite: ['net/ipv4/tcp.c', 'target = sock_rcvlowat(sk, flags & MSG_WAITALL, len);'] })
+
+.verify('<p>跑 <code>verify/run.sh ch19-rxtx-b3</code> 的接收部分：</p><pre>ch19 rcv_established len=16416 pred_set=1 seq_is_rcv_nxt=1 rx_dst_cached=1\nch19 rcv_established truesize_gt_forward_alloc=1 forward_alloc=0\nch19 tcp_queue_rcv bt tcp_queue_rcv &lt;- tcp_data_queue &lt;- tcp_rcv_established</pre><p>計數器看整體：<code>apps/ch19-lab/lab.sh</code> 一次無 netem 的傳輸是 <code>TCPHPHits=2342 TCPBacklogCoalesce=2159</code>；25% 重排時是 <code>TCPOFOQueue=494 RetransSegs=337</code>。重排讓送端誤判丟包，重傳很多。</p>')
+.next('資料收得進來了。下一回反過來：<code>write()</code> 之後，哪幾道關卡決定一個封包現在能不能走。')
+.emit();
