@@ -75,7 +75,7 @@ P.chapter({ series: __dirname + '/series.json', n: 6 })
 .code({ file: BL, fn: 'static blk_status_t virtio_queue_rq(struct blk_mq_hw_ctx *hctx,', from: 'if (bd->last && virtqueue_kick_prepare(vblk->vqs[qid].vq))', to: 'virtqueue_notify(vblk->vqs[qid].vq);', title: 'virtio_queue_rq()（節錄）', focus: { p: 'if (bd->last && virtqueue_kick_prepare(vblk->vqs[qid].vq))', n: 'virtqueue_notify(vblk->vqs[qid].vq);' } })
 .p('<code>bd-&gt;last</code> 讓一批要求只敲一次。敲門會退出到 host，拿著 spinlock 做會讓其他 vCPU 空轉更久。')
 .conclude('<b>手法：雙方各自公布「我需要通知的門檻」</b>，加上批次。',
-  { proof: '<code>ch24-vq-b3</code>：<code>kick_prepare: event=1 avail_event==old 1</code>，裝置正等著下一筆，所以要敲。', cite: [[VM, 'writel(vq->index, vm_dev->base + VIRTIO_MMIO_QUEUE_NOTIFY);'], [BL, 'if (notify)']] })
+  { proof: '<code>ch24-vq-b3</code>：<code>kick_prepare: event=1</code>，判斷走 <code>avail_event</code> 那一支。要不要敲看裝置當下處理到哪裡，兩種結果都可能：<code>avail_event</code> 等於舊索引就敲；停在更舊的值就不敲。這個值和時序有關，量測不斷言它。', cite: [[VM, 'writel(vq->index, vm_dev->base + VIRTIO_MMIO_QUEUE_NOTIFY);'], [BL, 'if (notify)']] })
 
 .section('決定裝置端放在哪裡', {
   goal: '敲門之後由誰處理環：VMM 行程，或直接在 host 核心。',
@@ -120,7 +120,7 @@ P.chapter({ series: __dirname + '/series.json', n: 6 })
   { proof: '<code>ch24-vq-b3</code>：收完後 <code>used_event==last_used_idx 0</code>、<code>avail.flags=0</code>。lab 100 次 <code>O_DIRECT</code> 讀收到 100 個中斷：逐筆讀時沒有可以合併的。', cite: [[VR, 'return !virtqueue_poll(_vq, last_used_idx);'], [BL, 'blk_mq_complete_request(req);']] })
 
 .verify('<p><code>verify/run.sh ch24-vq-b3</code> 與 <code>apps/ch24-lab/run.sh virtio</code>：</p>' +
-  '<pre>ch24 vq add: ring num=1024 total_sg=3 out_sgs=1 in_sgs=2\nch24 vq head desc: flags=4 len=48 (indirect=1)\nch24 vq   indirect[0]: len=16 flags=1 next=1\nch24 vq   indirect[1]: len=4096 flags=3 next=2\nch24 vq   indirect[2]: len=1 flags=2 next=-\nch24 vq avail: idx +1 ring[old]==head 1 num_free -1\nch24 vq kick_prepare: event=1 avail_event==old 1\nch24 vq vring_interrupt: used-&gt;idx - last_used_idx = 1, used.id==head 1, used.len=4097\nch24 vq get_buf: num_free back 1, free_head==head 1, used_event==last_used_idx 0, avail.flags=0, shadow.NO_INTERRUPT=1</pre>' +
+  '<pre>ch24 vq add: ring num=1024 total_sg=3 out_sgs=1 in_sgs=2\nch24 vq head desc: flags=4 len=48 (indirect=1)\nch24 vq   indirect[0]: len=16 flags=1 next=1\nch24 vq   indirect[1]: len=4096 flags=3 next=2\nch24 vq   indirect[2]: len=1 flags=2 next=-\nch24 vq avail: idx +1 ring[old]==head 1 num_free -1\nch24 vq kick_prepare: event=1\nch24 vq vring_interrupt: used-&gt;idx - last_used_idx = 1, used.id==head 1, used.len=4097\nch24 vq get_buf: num_free back 1, free_head==head 1, used_event==last_used_idx 0, avail.flags=0, shadow.NO_INTERRUPT=1</pre>' +
   '<p>對照目標：填格子、發布、敲門、完成、收回，每一步都在共享記憶體上看得到。</p>')
 .next('本章結束。你現在能順著一次 <code>KVM_RUN</code> 和一次 virtio 要求，走到每一個改狀態的地方。')
 .emit();

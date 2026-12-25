@@ -39,9 +39,8 @@ for i in range(total_sg):
     print("ch24 vq   indirect[%d]: len=%d flags=%d next=%s" % (i, int(e["len"]), int(e["flags"]), int(e["next"]) if int(e["flags"]) & 1 else "-"))
 print("ch24 vq avail: idx +%d ring[old]==head %d num_free -%d" % (int(ring["avail"]["idx"]) - avail0 & 0xffff,
       int(ring["avail"]["ring"][avail0 % num]) == head, free0 - int(vq["vq"]["num_free"])))
-avail_event = int(v("*(unsigned short *)&((struct vring_virtqueue *)%d)->split.vring.used->ring[%d]" % (int(vq), num)))
-new = int(vq["split"]["avail_idx_shadow"])
-print("ch24 vq kick_prepare: event=%d avail_event==old %d" % (int(vq["event"]), avail_event == (new - 1) & 0xffff))
+# avail_event 是否等於舊索引，取決於裝置當下處理到哪裡，不斷言。
+print("ch24 vq kick_prepare: event=%d" % int(vq["event"]))
 used0 = int(vq["last_used_idx"])
 once("vring_interrupt if $x1 == %d" % int(vq))
 u = ring["used"]

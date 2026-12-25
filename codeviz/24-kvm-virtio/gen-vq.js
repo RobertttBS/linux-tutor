@@ -108,7 +108,7 @@ st('idx', 'avail idx', 0, '索引加一，要求正式發布。', `<code>avail-&
 st('kmb', 'mb', 0, '先讓索引寫出去，才去看對方要不要被叫。', '<code>virtio_mb()</code> 是 full barrier：寫 <code>idx</code> 之後才讀 <code>avail_event</code>。', { focus: ['drv'] });
 const nk = need(sh.avail_event, sh.avail_idx, sh.avail_idx - g.num_added); const oldk = sh.avail_idx - g.num_added; g.num_added = 0;
 box.drv = 'needs_kick=' + (nk ? 1 : 0);
-st('need', '要敲嗎', 0, '需要時才叫對方：這次跨過了它設的門檻。', `<code>vring_need_event(${sh.avail_event}, ${sh.avail_idx}, ${oldk})</code> = ${nk}。`, { focus: ['drv', 'avail'] },
+st('need', '要敲嗎', 0, '需要時才叫對方：這次跨過了它設的門檻。', `<code>vring_need_event(${sh.avail_event}, ${sh.avail_idx}, ${oldk})</code> = ${nk}。這裡假設裝置已經在等下一筆。實機兩種結果都可能，看裝置當下處理到哪裡；不敲時跳過下一步的寫入。`, { focus: ['drv', 'avail'] },
   { ask: '裝置還在忙、avail_event 停在舊值時，下一個要求要敲嗎？', answer: `條件是 <code>(u16)(new - event - 1) &lt; (u16)(new - old)</code>。例如 event=0、old=1、new=2：左邊 1、右邊 1，不成立，不敲。` });
 box.kvm = 'MMIO 退出';
 st('wl', 'writel', 0, '敲門是寫一個裝置暫存器。', '<code>writel()</code> 寫 <code>QUEUE_NOTIFY</code>。在虛擬機裡這是一次退出；KVM 的 <code>ioeventfd</code> 可以在核心裡把它變成 eventfd 訊號。', { focus: ['kvm'], active: ['kick'] },
