@@ -1,0 +1,538 @@
+{
+  "page": "codestory/20-xdp/01-hook.html",
+  "title": "在 sk_buff 之前決定封包命運",
+  "vocab": [
+    "Linux",
+    "kernel",
+    "XDP",
+    "sk_buff",
+    "skb",
+    "xdp_buff",
+    "xdp_frame",
+    "headroom",
+    "tailroom",
+    "metadata",
+    "data_end",
+    "data_hard_start",
+    "frame_sz",
+    "skb_shared_info",
+    "XDP_DROP",
+    "XDP_PASS",
+    "XDP_TX",
+    "XDP_REDIRECT",
+    "XDP_ABORTED",
+    "tracepoint",
+    "virtio_net",
+    "veth",
+    "generic XDP",
+    "native XDP",
+    "NAPI",
+    "RCU",
+    "寬限期",
+    "verifier",
+    "driver",
+    "DMA",
+    "header"
+  ],
+  "sections": [
+    {
+      "n": 1,
+      "title": "讓程式在協定 stack 碰到封包之前就看到它",
+      "probe": {
+        "id": "s1-probe",
+        "q": "網卡用 DMA 收完一個封包，driver 剛被叫起來處理，還沒有建 `sk_buff`。你覺得這時封包的內容在哪裡？",
+        "options": [
+          {
+            "text": "還在網卡上，建好 `sk_buff` 才搬進記憶體",
+            "level": "misconception",
+            "reply": "DMA 是網卡直接寫進記憶體，不用等 `sk_buff`。往下看 driver 這時手上有什麼。"
+          },
+          {
+            "text": "header 在記憶體，後面的資料還在網卡上",
+            "level": "partial",
+            "reply": "header 在記憶體裡，這點對了。不過 DMA 完成時，後面的資料也已經寫進記憶體。往下看怎麼描述它。"
+          },
+          {
+            "text": "已經在記憶體裡，只是還沒有人描述它",
+            "level": "solid",
+            "reply": "對。往下讀時數一數：要描述這塊 buffer，得標出哪些分界？各留給誰用？"
+          },
+          {
+            "text": "不確定",
+            "level": "unsure",
+            "reply": "先想：網卡用 DMA 收封包時，是把資料寫到哪裡？寫完才通知 driver。"
+          }
+        ],
+        "evidence": [
+          "只描述 buffer，不擁有任何東西",
+          "driver 手上其實只有一塊 buffer 和一個長度。"
+        ]
+      },
+      "confirm": [
+        {
+          "id": "s1-c1",
+          "q": "一個不分段的封包放在一整塊 buffer 裡。XDP 程式想把封包往後加長，一路用到這塊 buffer 的最後一個位元組，kernel 不允許。原因是什麼？",
+          "options": [
+            {
+              "text": "最後一段放著 `xdp_buff` 的四個指標",
+              "misconception": "以為描述 buffer 的結構就存在那塊 buffer 裡",
+              "why": "`xdp_buff` 放在 driver 的 stack 上或 driver 的結構裡，不佔 buffer 尾端。"
+            },
+            {
+              "text": "最後一段要留給 `sk_buff` 的附屬資訊",
+              "correct": true,
+              "why": "放行之後，`sk_buff` 會直接沿用這塊 buffer，附屬資訊 `skb_shared_info` 就放在尾端。所以那一段先保留，程式碰不到。"
+            },
+            {
+              "text": "最後一段是 metadata，程式只能讀不能寫",
+              "misconception": "把 metadata 的位置記成在封包後面",
+              "why": "metadata 在封包前面，介於 `data_meta` 和 `data` 之間，而且程式也能寫。"
+            },
+            {
+              "text": "最後一段留給網卡，用來接下一個封包",
+              "misconception": "以為保留區是給硬體收下一個封包用的",
+              "why": "這塊 buffer 裝的是目前這個封包。尾端保留區是給 kernel 自己的資料用的，不是給網卡的。"
+            }
+          ],
+          "evidence": [
+            "sk_buff 的附屬資訊 skb_shared_info 要放在 buffer 尾端，所以程式碰不到那一段"
+          ]
+        },
+        {
+          "id": "s1-c2",
+          "q": "假設一塊 buffer 共 4096 bytes，封包前面留 256，封包長 1500，尾端保留區佔 320，封包沒有分段。程式最多能把封包往後加長多少 bytes？",
+          "options": [
+            {
+              "text": "2340 bytes",
+              "misconception": "以為封包後面剩下的空間全部能用",
+              "why": "這是 4096 減 256 再減 1500，忘了扣掉尾端的保留區 320。"
+            },
+            {
+              "text": "2276 bytes",
+              "misconception": "以為封包從 buffer 的最前面開始放",
+              "why": "這是 4096 減 1500 再減 320，忘了封包前面還有 256。"
+            },
+            {
+              "text": "2596 bytes",
+              "misconception": "以為前面的空間和尾端保留區都不用扣",
+              "why": "這是 4096 減 1500。封包前面的 256 和尾端的 320 都要扣掉。"
+            },
+            {
+              "text": "2020 bytes",
+              "correct": true,
+              "why": "4096 減 256、減 1500、再減 320，剩下 2020。這一段就是封包後面的 tailroom。"
+            }
+          ],
+          "evidence": [
+            "一塊 buffer 由低位址到高位址是 headroom、metadata、封包、tailroom、保留區",
+            "((xdp)->data_hard_start + (xdp)->frame_sz -"
+          ]
+        }
+      ],
+      "reteach": "把 buffer 想成一條已經鋪好的長桌，封包放在中間。`xdp_buff` 是幾張小紙條，寫著「從這裡開始」「到這裡為止」。交出紙條不用搬動桌上的東西，但桌子最尾端貼著「已預約」，不能把東西擺過去。比喻到這裡為止：真正的分界是記憶體位址，由 kernel 的 helper 檢查。",
+      "deeper": {
+        "q": "driver 不支援 metadata 時，為什麼把 `data_meta` 設成比 `data` 大 1，而不是設成一樣？",
+        "a": "兩者相等代表「有支援，只是目前是空的」。設成比 `data` 大，才能和空的 metadata 區分開，當成不支援的記號。"
+      }
+    },
+    {
+      "n": 2,
+      "title": "用一個回傳值決定封包的去向",
+      "probe": {
+        "id": "s2-probe",
+        "q": "XDP 程式決定丟掉一個封包。你覺得裝這個封包的 buffer，接下來該怎麼處理？",
+        "options": [
+          {
+            "text": "不用管它，網卡收下一個封包時會直接蓋掉",
+            "level": "misconception",
+            "reply": "沒有人把 buffer 還回去，網卡不會知道它可以再用。往下看每種決定之後，buffer 的下場。"
+          },
+          {
+            "text": "收回來，留給之後的封包使用",
+            "level": "solid",
+            "reply": "對。往下讀時留意：換成別的決定，buffer 還能這麼快收回來嗎？"
+          },
+          {
+            "text": "先把內容清成 0，再收回來使用",
+            "level": "partial",
+            "reply": "要收回來，這點對了。不過丟棄要快，往下看表格裡有沒有清空內容這一步。"
+          },
+          {
+            "text": "不確定",
+            "level": "unsure",
+            "reply": "先想：driver 的 buffer 數量有限。丟掉封包之後，如果 buffer 一直沒有還回去，會怎樣？"
+          }
+        ],
+        "evidence": [
+          "XDP_DROP | 什麼都不做 | 立刻回收"
+        ]
+      },
+      "confirm": [
+        {
+          "id": "s2-c1",
+          "q": "virtio_net 上掛了一支 XDP 程式。它有一條路徑寫錯，回傳了 99，這不是五個動作裡的任何一個。這個封包會怎樣？",
+          "options": [
+            {
+              "text": "照常交給協定 stack，當作程式沒有意見",
+              "misconception": "以為看不懂的回傳值會被當成放行",
+              "why": "放行要明確回傳 `XDP_PASS`。不認識的值不會走到那條路。"
+            },
+            {
+              "text": "driver 把程式卸下，後面的封包都不再經過它",
+              "misconception": "以為回傳錯誤的值會讓程式被拿掉",
+              "why": "driver 只處理這一個封包，程式還掛著，下一個封包照樣執行它。"
+            },
+            {
+              "text": "封包被丟掉，並觸發 `xdp_exception` 這個 tracepoint",
+              "correct": true,
+              "why": "不認識的值會落到 `default`，再往下走進 `XDP_ABORTED` 那條路：留下紀錄，然後丟棄。"
+            },
+            {
+              "text": "封包被丟掉，和正常丟棄一樣不留特別紀錄",
+              "misconception": "把不認識的值當成 XDP_DROP",
+              "why": "封包確實會丟掉，但程式碼先經過 `trace_xdp_exception()`，所以查得到異常。"
+            }
+          ],
+          "evidence": [
+            "XDP_ABORTED 或不認識的值 | 記 tracepoint xdp:xdp_exception，丟棄 | 立刻回收",
+            "bpf_warn_invalid_xdp_action(dev, xdp_prog, act);"
+          ]
+        },
+        {
+          "id": "s2-c2",
+          "q": "virtio_net 上的程式只回傳三種值：放行、`XDP_DROP`，出錯時回傳 0。最近封包變少，而且 `xdp_exception` 一直被觸發。最該先查哪裡？",
+          "options": [
+            {
+              "text": "程式裡回傳 0 的出錯路徑，為什麼一直走到",
+              "correct": true,
+              "why": "0 是 `XDP_ABORTED`，會觸發這個 tracepoint。另外兩種回傳值在 driver 裡都不會觸發它。"
+            },
+            {
+              "text": "程式的過濾規則，是不是故意擋掉更多封包",
+              "misconception": "以為所有被丟棄的封包都會觸發這個 tracepoint",
+              "why": "故意擋掉的封包回傳 `XDP_DROP`，不會觸發 `xdp_exception`。"
+            },
+            {
+              "text": "協定 stack 的設定，是不是把放行的封包丟了",
+              "misconception": "把協定 stack 的丟棄和 XDP 的異常紀錄混在一起",
+              "why": "放行後的封包不歸這個 tracepoint 管。它記的是 driver 處理回傳值時遇到的異常。"
+            },
+            {
+              "text": "網卡的接收佇列，是不是滿了才漏收封包",
+              "misconception": "以為 xdp_exception 記的是網卡漏收的封包",
+              "why": "網卡漏收的封包不會進到程式，也就沒有回傳值，不會走到這個 tracepoint。"
+            }
+          ],
+          "evidence": [
+            "XDP_ABORTED 是 0。程式出錯的路徑容易回傳 0，所以它跟「故意丟棄」分開記錄。兩者都丟封包，只有前者觸發 tracepoint。"
+          ]
+        }
+      ],
+      "reteach": "想像倉庫的檢查員在每個包裹上貼一張處理單，後面的工人照單處理。工人的手冊上只有幾種單子。拿到手冊上沒有的單子時，工人不會猜它的意思，而是走手冊裡「異常」那一頁。比喻到這裡為止：真正的處理單是一個整數，工人是 driver 裡的 switch。",
+      "deeper": {
+        "q": "回傳 `XDP_TX` 之後，buffer 能不能像 `XDP_DROP` 那樣立刻回收？",
+        "a": "不能。封包還要從這塊 buffer 送出去，要等送完才能回收。`XDP_DROP` 沒有後續工作，所以可以立刻回收。"
+      }
+    },
+    {
+      "n": 3,
+      "title": "讓沒有改過的 driver 也能掛 XDP",
+      "probe": {
+        "id": "s3-probe",
+        "q": "native XDP 保證封包前面有 256 bytes 空間，而且內容連續。generic 模式拿到的是已經建好的 `sk_buff`。你覺得這兩個條件會自動成立嗎？",
+        "options": [
+          {
+            "text": "不一定，它是替一般收包路徑準備的",
+            "level": "solid",
+            "reply": "對。往下讀時找一下：kernel 檢查了哪幾項，又是在什麼時候檢查？"
+          },
+          {
+            "text": "內容會連續，只有前面空間可能不夠",
+            "level": "partial",
+            "reply": "前面空間可能不夠，這點對了。再想想：Ch18 的 `sk_buff` 內容都放在同一塊記憶體裡嗎？"
+          },
+          {
+            "text": "會，`sk_buff` 都照 XDP 的規格配置",
+            "level": "misconception",
+            "reply": "沒有掛 XDP 的 driver 不會特地照這個規格準備。往下看 kernel 怎麼面對這個落差。"
+          },
+          {
+            "text": "不確定",
+            "level": "unsure",
+            "reply": "先回想：這個 driver 完全不知道有 XDP。它配置 buffer 時，會考慮 XDP 想要多少空間嗎？"
+          }
+        ],
+        "evidence": [
+          "XDP 保證程式有 256 位元組 headroom、封包是線性的。已經建好的 skb 不一定符合，只好補救"
+        ]
+      },
+      "confirm": [
+        {
+          "id": "s3-c1",
+          "q": "網卡掛的是 generic XDP。收到的 `sk_buff` 內容連續、沒有 clone，但檢查時封包前面只剩 16 bytes。記憶體足夠。接下來會怎樣？",
+          "options": [
+            {
+              "text": "照樣執行程式，要加 header 時才回報錯誤",
+              "misconception": "以為空間不夠會留給程式自己處理",
+              "why": "XDP 對程式保證有 256 bytes，所以 kernel 在執行程式之前就要處理好。"
+            },
+            {
+              "text": "先複製成前面空間足夠的版本，再執行程式",
+              "correct": true,
+              "why": "前面空間不到 256 就不符合約定。kernel 先補救，程式看到的才會是約定好的形狀。"
+            },
+            {
+              "text": "跳過這支程式，直接把封包交給協定 stack",
+              "misconception": "以為不符合條件的封包就不經過 XDP",
+              "why": "這樣過濾程式會漏看封包。kernel 選擇補救，不是略過。"
+            },
+            {
+              "text": "把封包丟掉，因為它不符合 XDP 的要求",
+              "misconception": "以為不符合約定的封包會被直接丟棄",
+              "why": "補救失敗時才會丟棄。題目說記憶體足夠，補救可以完成。"
+            }
+          ],
+          "evidence": [
+            "clone、非線性、headroom 不足，任何一項成立就要複製。"
+          ]
+        },
+        {
+          "id": "s3-c2",
+          "q": "generic XDP 執行程式之前，會檢查 `sk_buff`。下面四個 `sk_buff`，哪一個不用複製就能直接交給程式？",
+          "options": [
+            {
+              "text": "內容連續、有 clone，前面空間 320 bytes",
+              "misconception": "以為空間夠又連續就好，clone 沒有影響",
+              "why": "clone 代表內容和別人共用。程式會改封包，所以要先複製出自己的一份。"
+            },
+            {
+              "text": "內容分散、沒有 clone，前面空間 512 bytes",
+              "misconception": "以為前面空間夠大就能彌補內容不連續",
+              "why": "程式需要連續的內容。前面空間再大，分散的內容還是要先整理。"
+            },
+            {
+              "text": "內容連續、沒有 clone，前面空間 128 bytes",
+              "misconception": "以為只要前面有留空間就符合要求",
+              "why": "門檻是 256 bytes，128 不夠。"
+            },
+            {
+              "text": "內容連續、沒有 clone，前面空間 288 bytes",
+              "correct": true,
+              "why": "三項檢查都沒有踩到：沒有 clone、內容連續、空間超過 256。所以可以直接執行程式。"
+            }
+          ],
+          "evidence": [
+            "clone、非線性、headroom 不足，任何一項成立就要複製。",
+            "skb_headroom(skb) < XDP_PACKET_HEADROOM"
+          ]
+        }
+      ],
+      "reteach": "想像一台只收標準箱子的機器。有的工廠從一開始就用標準箱裝貨，可以直接上機。別的工廠用各種箱子，貨送到機器前，得先有人看一眼，不合規格的就換箱。generic 模式就是後面這種。比喻到這裡為止：換箱在這裡是配置記憶體和複製封包，每個不合規格的封包都要付一次。",
+      "deeper": {
+        "q": "沒有任何裝置掛 generic 程式時，每個封包經過這個檢查點要付多少成本？",
+        "a": "幾乎沒有。這裡用 static key，分支在機器碼裡是一個 nop。有裝置掛上 generic 程式時，kernel 才改寫成真的會跳過去的指令。"
+      }
+    },
+    {
+      "n": 4,
+      "title": "讓程式能在收包中途被換掉",
+      "probe": {
+        "id": "s4-probe",
+        "q": "一顆 CPU 正在收包，每個封包都要讀「目前掛的是哪支程式」。另一顆 CPU 隨時可能換掉它。你覺得收包這邊需要每次都拿鎖嗎？",
+        "options": [
+          {
+            "text": "不用，換程式時封包一定已經收完了",
+            "level": "misconception",
+            "reply": "收包和換程式在不同 CPU 上，可以同時發生。往下看兩邊怎麼避免互相踩到。"
+          },
+          {
+            "text": "要，不然會讀到換到一半的程式",
+            "level": "partial",
+            "reply": "擔心兩邊同時動作是對的。但每個封包都拿鎖太貴。往下看 kernel 把等待的成本放到哪一邊。"
+          },
+          {
+            "text": "不用，可以讓換程式的那一邊多做一點",
+            "level": "solid",
+            "reply": "對，封包很多、換程式很少。往下讀時想清楚：換的那一邊要多做哪件事？"
+          },
+          {
+            "text": "不確定",
+            "level": "unsure",
+            "reply": "先比較兩件事發生的次數：收到封包，和更換程式。成本該放在哪一邊比較划算？"
+          }
+        ],
+        "evidence": [
+          "每個封包拿鎖太貴。",
+          "讀側靠執行環境（softirq）提供 RCU 保護"
+        ]
+      },
+      "confirm": [
+        {
+          "id": "s4-c1",
+          "q": "假設某個 driver 換程式時不暫停收包。CPU 甲的 poll 剛讀到舊程式的指標，正在執行它。這時 CPU 乙把指標清成 NULL。舊程式的記憶體最早何時能釋放？",
+          "options": [
+            {
+              "text": "等甲這類還在用舊指標的讀者都離開",
+              "correct": true,
+              "why": "清掉指標只影響之後才來讀的人。甲手上已經有舊指標，要等這些讀者離開，也就是一個寬限期。"
+            },
+            {
+              "text": "指標一清成 NULL，馬上就能釋放",
+              "misconception": "以為改掉指標，正在執行的人就會停下來",
+              "why": "甲早就讀到舊指標了，不會因為指標改變而停下來。"
+            },
+            {
+              "text": "等所有接收佇列裡的封包都處理完",
+              "misconception": "以為要等佇列清空，舊程式才沒人用",
+              "why": "封包可以一直來，佇列不一定會空。需要等的是正在用舊指標的讀者。"
+            },
+            {
+              "text": "等下一支新程式掛上去之後才能釋放",
+              "misconception": "以為舊程式要等新程式接手才能離開",
+              "why": "也可以只拿掉程式、不掛新的。能不能釋放，要看還有沒有人在用舊的。"
+            }
+          ],
+          "evidence": [
+            "寫側換指標後等一個寬限期。",
+            "等還在用舊指標的 RCU 讀者離開。"
+          ]
+        },
+        {
+          "id": "s4-c2",
+          "q": "有人改寫一個換程式時不暫停收包的 driver。拿掉程式時，他先等一個寬限期，再把指標清成 NULL，然後馬上釋放程式。這樣有什麼問題？",
+          "options": [
+            {
+              "text": "沒有問題，等待和清指標這兩步都做到了",
+              "misconception": "以為兩步都有做就好，順序不重要",
+              "why": "順序會決定等的是哪些讀者。先等再清，等的那段時間裡指標還是有效的。"
+            },
+            {
+              "text": "舊讀者不會離開，寬限期會一直等不完",
+              "misconception": "以為指標還在，寬限期就不會結束",
+              "why": "寬限期只等開始等待時就在的讀者。它們處理完就會離開，不受指標有沒有清掉影響。"
+            },
+            {
+              "text": "等待期間才來的 poll 仍會讀到舊程式，之後誤用",
+              "correct": true,
+              "why": "指標還沒清掉，所以新的讀者照樣拿到舊程式。釋放時它們可能還在執行，而剛才的等待沒有涵蓋它們。"
+            },
+            {
+              "text": "等待期間收到的封包，會因為沒有程式而丟掉",
+              "misconception": "以為開始等待時程式就已經失效",
+              "why": "等待時指標還指著舊程式，封包照常執行它。而且沒有掛程式時，封包會走一般路徑，不會因此丟掉。"
+            }
+          ],
+          "evidence": [
+            "寫側換指標後等一個寬限期。",
+            "再 synchronize_net() 等還在用舊指標的 RCU 讀者離開。"
+          ]
+        }
+      ],
+      "reteach": "想像公告欄上貼著一張地圖，路過的人抄下來就照著走。你要撤掉地圖指的那條小路。撕掉地圖，只能擋住之後才來抄的人，已經抄走的人還在路上。所以拆路之前，要想清楚路上還有誰。比喻到這裡為止：讀者是 softirq 裡的 poll，等待由 RCU 負責，不用一個一個去問。",
+      "deeper": {
+        "q": "掛程式時沒有指定模式，結果成功了。能不能斷定現在跑的是 native 模式？",
+        "a": "不能。driver 沒有 `ndo_bpf` 時會自動選 generic。要確定是 native，就明確給 `XDP_FLAGS_DRV_MODE`，driver 不支援時會回報 `-EOPNOTSUPP`。"
+      }
+    },
+    {
+      "n": 5,
+      "title": "讓程式安全地讀和改封包內容",
+      "probe": {
+        "id": "s5-probe",
+        "q": "XDP 程式想讀封包的第 30 個 byte，但有人送來只有 14 bytes 的封包。你覺得該由誰擋下這次讀取？",
+        "options": [
+          {
+            "text": "網卡，它會先把太短的封包濾掉",
+            "level": "misconception",
+            "reply": "不能靠這個。封包內容可能是偽造的，header 裡自稱的長度也不能相信。往下看是誰負責。"
+          },
+          {
+            "text": "kernel，在每次讀取時替程式檢查",
+            "level": "partial",
+            "reply": "有人要檢查，這點對了。但程式拿到的是裸指標，直接讀記憶體。往下看檢查寫在哪裡。"
+          },
+          {
+            "text": "程式自己，讀之前先和封包終點比較",
+            "level": "solid",
+            "reply": "對。往下讀時想一下：如果作者忘了寫這個比較，kernel 會在什麼時候發現？"
+          },
+          {
+            "text": "不確定",
+            "level": "unsure",
+            "reply": "先想：第 1 節的四個指標裡，哪一個能告訴你封包在哪裡結束？讀之前可以拿它做什麼？"
+          }
+        ],
+        "evidence": [
+          "每次解參考前，程式要自己比較 data_end。"
+        ]
+      },
+      "confirm": [
+        {
+          "id": "s5-c1",
+          "q": "程式只確認過「封包開頭 14 bytes 放得下」，就直接去讀後面 20 bytes 的 IP header。它把這樣的程式載入 kernel，會發生什麼事？",
+          "options": [
+            {
+              "text": "載入成功，遇到太短的封包時讀到 0",
+              "misconception": "以為讀到界外會自動得到 0",
+              "why": "XDP 直接讀記憶體，沒有自動補 0 這回事。這支程式也過不了載入檢查。"
+            },
+            {
+              "text": "載入成功，遇到太短的封包時 kernel 當機",
+              "misconception": "以為這種錯誤要到執行時才會出事",
+              "why": "這正是 verifier 要防的事。它在載入時就檢查，不會等到短封包出現。"
+            },
+            {
+              "text": "載入成功，遇到太短的封包時中止並丟棄",
+              "misconception": "以為執行時會有保護機制替程式收尾",
+              "why": "kernel 沒有在執行時替每次讀取把關。檢查發生在更早的時候。"
+            },
+            {
+              "text": "載入就被拒絕，不必等到短封包出現",
+              "correct": true,
+              "why": "程式只證明了前 14 bytes 可以讀，卻要讀到第 34 byte。verifier 看出這段沒有比較過，所以不讓它載入。"
+            }
+          ],
+          "evidence": [
+            "拿掉這一行，程式載入時就被拒絕，不會等到執行期。",
+            "每一次用新的 offset 都要重新跟 data_end 比。"
+          ]
+        },
+        {
+          "id": "s5-c2",
+          "q": "封包依序是 14 bytes 的 Ethernet header、IP header、TCP header。IP header 自稱長 32。要讀 TCP header 前 20 bytes，至少要確認封包有多長？",
+          "options": [
+            {
+              "text": "54 bytes",
+              "misconception": "以為 IP header 的長度固定是 20",
+              "why": "這是 14 加 20 再加 20。這個封包的 IP header 是 32 bytes，要用實際的長度算。"
+            },
+            {
+              "text": "66 bytes",
+              "correct": true,
+              "why": "14 加 32 再加 20 等於 66。起點隨 IP header 長度改變，所以要用這次算出來的終點再比一次。"
+            },
+            {
+              "text": "52 bytes",
+              "misconception": "以為從 IP header 開始算就好",
+              "why": "這是 32 加 20，漏掉最前面 14 bytes 的 Ethernet header。封包是從那裡開始的。"
+            },
+            {
+              "text": "34 bytes",
+              "misconception": "以為比過 IP header 的前 20 bytes 就夠了",
+              "why": "這是 14 加 20，只證明 IP header 的固定部分可以讀，還沒涵蓋 TCP header。"
+            }
+          ],
+          "evidence": [
+            "每一次用新的 offset 都要重新跟 data_end 比。",
+            "比過 34 不算數，要用 74 再比"
+          ]
+        }
+      ],
+      "reteach": "把封包想成一座長度不明的棧橋，走在上面看不到盡頭。每次要往前踏，先用量尺量出落腳點，再確認橋真的有那麼長。上次量過的距離，只保證那一段能走。比喻到這裡為止：真正的橋長是 `data_end`，而且量的動作要寫在程式裡，不是走的時候才想到。",
+      "deeper": {
+        "q": "程式用 `XDP_TX` 前交換了封包的 MAC 位址。改到的是副本，還是網卡收進來的那塊記憶體？",
+        "a": "就是 DMA 收到的那塊記憶體。這裡沒有 `sk_buff`，也沒有 copy-on-write，所以改完可以直接送出去。"
+      }
+    }
+  ]
+}

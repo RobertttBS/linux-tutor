@@ -1,0 +1,538 @@
+{
+  "page": "codestory/20-xdp/02-driver.html",
+  "title": "driver 為 XDP 付出什麼",
+  "vocab": [
+    "Linux",
+    "kernel",
+    "XDP",
+    "sk_buff",
+    "skb",
+    "xdp_buff",
+    "xdp_frame",
+    "headroom",
+    "tailroom",
+    "metadata",
+    "page pool",
+    "ptr_ring",
+    "veth",
+    "virtio_net",
+    "NAPI",
+    "GRO",
+    "frags",
+    "MTU",
+    "XDP_TX",
+    "XDP_DROP",
+    "XDP_REDIRECT",
+    "rxq",
+    "poll",
+    "EINVAL",
+    "ENXIO",
+    "bpf_xdp_adjust_head",
+    "bpf_xdp_adjust_tail",
+    "verifier",
+    "driver",
+    "stack",
+    "header",
+    "tracepoint"
+  ],
+  "sections": [
+    {
+      "n": 1,
+      "title": "讓每塊收包 buffer 都長得符合約定",
+      "probe": {
+        "id": "s1-probe",
+        "q": "封包放在一塊 buffer 裡，前面只剩 16 bytes，但約定要有 256 bytes。這塊 buffer 可能還有別人在用。你覺得最穩當的補救是什麼？",
+        "options": [
+          {
+            "text": "改寫起點的記錄，讓它看起來有 256 bytes",
+            "level": "misconception",
+            "reply": "記錄改了，記憶體不會變多。程式照著往前寫，就會寫到 buffer 外面。"
+          },
+          {
+            "text": "在原本的 buffer 裡，把封包往後搬",
+            "level": "partial",
+            "reply": "後面剛好夠大時可以騰出空間，但後面也有約定要留的位置，而且會動到別人正在看的內容。往下看 veth 怎麼做。"
+          },
+          {
+            "text": "另外準備一塊夠大的 buffer，把封包複製過去",
+            "level": "solid",
+            "reply": "這樣確實穩當，但每複製一次都有成本。往下讀時比較：veth 和 virtio_net 各要付幾次？"
+          },
+          {
+            "text": "不確定",
+            "level": "unsure",
+            "reply": "先想：封包前面的空間不夠，又不能打擾別人正在用的內容。還有哪裡可以放這個封包？"
+          }
+        ],
+        "evidence": [
+          "檢查四個條件，任何一個不成立就複製到自己的 page pool"
+        ]
+      },
+      "confirm": [
+        {
+          "id": "s1-c1",
+          "q": "veth 掛了 native 程式，對每個封包都回傳 `XDP_DROP`。本機行程從另一端送來的封包，前面只有 16 bytes 空間。每個封包在被丟掉之前，付了哪些成本？",
+          "options": [
+            {
+              "text": "只跑了程式，因為 native 不用配置記憶體",
+              "misconception": "以為 native 模式在任何裝置上都省下配置",
+              "why": "veth 收到的本來就是 `sk_buff`，前面空間又不夠。名稱是 native，不代表沒有配置和複製。"
+            },
+            {
+              "text": "先跑程式，確定要丟之後才複製一次",
+              "misconception": "以為 driver 會先看結果，再決定要不要複製",
+              "why": "程式執行前就要給它符合約定的 buffer。這時還不知道程式會回傳什麼。"
+            },
+            {
+              "text": "先複製成符合約定的樣子，再跑程式",
+              "correct": true,
+              "why": "空間不夠，veth 就先複製到自己的 page pool，然後才執行程式。就算結果是丟掉，複製的成本也已經付了。"
+            },
+            {
+              "text": "只跑了程式，但它看到的空間是 16 bytes",
+              "misconception": "以為 driver 會把不符合約定的 buffer 直接交出去",
+              "why": "程式能指望前面有 256 bytes。veth 檢查到不夠，不會原樣交給它。"
+            }
+          ],
+          "evidence": [
+            "檢查四個條件，任何一個不成立就複製到自己的 page pool",
+            "本機行程送出的封包，headroom 通常不夠，每個都要複製一次。"
+          ]
+        },
+        {
+          "id": "s1-c2",
+          "q": "virtio_net 剛掛上第一支 XDP 程式。ring 裡還有掛上之前放進去的 buffer，前面沒有留 256 bytes。之後網卡繼續收包，哪一種說法對？",
+          "options": [
+            {
+              "text": "舊 buffer 收到封包時要搬，新補的不用搬",
+              "correct": true,
+              "why": "舊 buffer 在交給程式之前搬到新頁。掛上之後補進去的 buffer 已經留好空間，所以不必再搬。"
+            },
+            {
+              "text": "每個封包都要搬，直到把程式拿掉為止",
+              "misconception": "把 veth 每個封包都可能複製的情況套到 virtio_net",
+              "why": "virtio_net 掛上程式後，會改變之後配 buffer 的方式，新的 buffer 本來就符合約定。"
+            },
+            {
+              "text": "都不用搬，舊 buffer 的封包不經過程式",
+              "misconception": "以為舊 buffer 的封包會繞過剛掛上的程式",
+              "why": "封包一樣要經過程式，所以要先整理成符合約定的樣子。"
+            },
+            {
+              "text": "都不用搬，掛上時舊 buffer 已全部換掉",
+              "misconception": "以為掛上程式時會清空 ring 重新配置",
+              "why": "舊 buffer 還留在 ring 裡，要等它收到封包時才處理。"
+            }
+          ],
+          "evidence": [
+            "只有掛上之前就放進 ring 的舊 buffer 要在收到時搬一次",
+            "之後補進 ring 的 buffer 都留好空間"
+          ]
+        }
+      ],
+      "reteach": "想像自助洗車機只收一種寬度的車道。有的車開到入口前才量，不合就先換到標準台車上。有的車廠事先知道要進洗車機，出廠時就做成標準寬度。機器本身只要會處理一種寬度。比喻到這裡為止：在這裡換台車是配置加複製，封包越多，付的次數可能越多。",
+      "deeper": {
+        "q": "為什麼介面的 MTU 太大時，沒有宣告支援 frags 的程式會掛不上去？",
+        "a": "一塊 buffer 要放下前面的 256 bytes、整個封包和尾端保留區，又不能超過一頁。封包太大就放不下。宣告支援 frags 的程式可以接受封包分成幾段。"
+      }
+    },
+    {
+      "n": 2,
+      "title": "讓丟掉的 buffer 不經過頁配置器就重用",
+      "probe": {
+        "id": "s2-probe",
+        "q": "假設 driver 每丟一個封包就把那一頁還給頁配置器，收下一個時再要一頁。遇到大量攻擊封包時，你覺得這筆成本會怎樣？",
+        "options": [
+          {
+            "text": "很小，配置器給一頁很快，可以忽略",
+            "level": "partial",
+            "reply": "單看一次確實不慢。但每個封包都要付，而且新的一頁還要重新做 DMA 對映。往下看怎麼省。"
+          },
+          {
+            "text": "很可觀，可能比跑那支程式還花時間",
+            "level": "solid",
+            "reply": "對。往下讀時留意：頁改放到別的地方時，什麼情況不用上鎖？"
+          },
+          {
+            "text": "只有第一個封包要付，後面的都免費",
+            "level": "misconception",
+            "reply": "照這個做法，每個封包都還一次、要一次，不會只付第一次。往下看要改掉哪一步。"
+          },
+          {
+            "text": "不確定",
+            "level": "unsure",
+            "reply": "先數一數：丟一個封包，要還幾次頁、要幾次頁？再乘上每秒的封包數。"
+          }
+        ],
+        "evidence": [
+          "每次丟都 free_page()、下次又 alloc_page() 加 DMA map，成本會蓋過程式本身。"
+        ]
+      },
+      "confirm": [
+        {
+          "id": "s2-c1",
+          "q": "某個接收佇列的 NAPI 正在處理封包。它丟掉一個封包，把沒有別人引用的那一頁放回 page pool 的快取，過程沒有上鎖。為什麼這樣是安全的？",
+          "options": [
+            {
+              "text": "這一頁已經沒有別人引用，不會有人來搶",
+              "misconception": "把「頁沒有人用」當成「快取沒有人碰」",
+              "why": "頁沒有別人引用，才有資格重用。但要不要上鎖，看的是有沒有人同時改動快取本身。"
+            },
+            {
+              "text": "快取用 atomic 指令更新，所以不需要鎖",
+              "misconception": "以為沒有鎖就一定是靠 atomic",
+              "why": "快取只是陣列加上一個計數，用一般的寫入更新。安全的理由不在指令。"
+            },
+            {
+              "text": "快取每顆 CPU 各有一份，不會互相影響",
+              "misconception": "把每佇列的快取當成每顆 CPU 一份",
+              "why": "這個快取屬於 page pool，也就是跟著接收佇列，不是每顆 CPU 各一份。"
+            },
+            {
+              "text": "只有這個佇列的 NAPI 會動到這個快取",
+              "correct": true,
+              "why": "存和取都由同一個 NAPI 做，不會有兩個執行者同時改它。這個前提成立，才能省掉鎖。"
+            }
+          ],
+          "evidence": [
+            "每佇列一個私有快取，靠「只有這個 NAPI 會用」省掉鎖",
+            "「我正在這個 pool 的 NAPI 裡，可以放進不加鎖的那層」"
+          ]
+        },
+        {
+          "id": "s2-c2",
+          "q": "封包從一個佇列收進來，後來由另一顆 CPU 處理完，要歸還那一頁。它不在原佇列的 NAPI 裡，頁也沒有別人引用，ring 還有空位。這一頁先回到哪裡？",
+          "options": [
+            {
+              "text": "原佇列的快取，因為頁本來就屬於那裡",
+              "misconception": "以為頁的歸屬決定能不能直接放進快取",
+              "why": "頁確實屬於那個 page pool，但能直接放進快取的只有那個佇列的 NAPI。從別處放會和它互相踩到。"
+            },
+            {
+              "text": "原佇列的 ring，放進去時要上鎖",
+              "correct": true,
+              "why": "不在原佇列的 NAPI 裡，就不能碰免鎖的快取。改放 ring 並上鎖，之後原佇列的快取空了，再整批補回去。"
+            },
+            {
+              "text": "那顆 CPU 自己佇列的快取，就近重用",
+              "misconception": "以為頁會留在最後使用它的 CPU 上",
+              "why": "頁要還給它原本的 page pool，不會因為在哪裡處理完就換主人。"
+            },
+            {
+              "text": "頁配置器，因為已經離開原本的 CPU",
+              "misconception": "以為離開收包的 CPU 就不能再重用",
+              "why": "頁還是可以重用。直接退出 page pool 的是還有別人引用的頁。"
+            }
+          ],
+          "evidence": [
+            "別的 CPU 還的頁上鎖放進 ptr_ring",
+            "離開這個前提就走有鎖的 ring。"
+          ]
+        }
+      ],
+      "reteach": "想像廚師自己的工作檯，上面放著空盤。只有他會在這張檯子上拿盤、放盤，所以不用排隊，也不用登記。這個做法的關鍵是「只有他」，不是盤子特別乾淨。比喻到這裡為止：真正的工作檯是 page pool 裡的一個陣列，會動到它的是那個佇列的 NAPI。",
+      "deeper": {
+        "q": "丟掉封包時，發現那一頁還有別人引用。page pool 會怎麼處理它？",
+        "a": "不能重用，讓它直接退出 page pool。還有人在讀的頁如果拿去收新封包，內容會被蓋掉。"
+      }
+    },
+    {
+      "n": 3,
+      "title": "讓封包原路彈回去",
+      "probe": {
+        "id": "s3-probe",
+        "q": "`xdp_buff` 記著封包的位置，它放在 poll 函式的 stack 上。封包要排隊等網卡送出。你覺得位置資訊該放哪裡，才能等到送完？",
+        "options": [
+          {
+            "text": "放進封包那塊 buffer 裡空著的地方",
+            "level": "solid",
+            "reply": "對。往下讀時留意：除了封包的位置，還有什麼資訊也得一起帶走？"
+          },
+          {
+            "text": "另外配置一小塊記憶體來放",
+            "level": "partial",
+            "reply": "這樣活得夠久，但每送一個封包就多配置一次。往下看有沒有現成的空間可以用。"
+          },
+          {
+            "text": "留在 stack 上就好，送出很快就完成",
+            "level": "misconception",
+            "reply": "先問一件事：網卡讀取封包的時候，poll 函式還在執行嗎？往下看動畫的後半段。"
+          },
+          {
+            "text": "不確定",
+            "level": "unsure",
+            "reply": "先想：哪一塊記憶體會和封包活得一樣久？上一節看過的 buffer，哪一段是空著的？"
+          }
+        ],
+        "evidence": [
+          "把非同步操作需要的描述資訊放進資料本身的閒置空間，生命週期自動跟著 buffer。"
+        ]
+      },
+      "confirm": [
+        {
+          "id": "s3-c1",
+          "q": "程式回傳 `XDP_TX`。假設 driver 為了省事，讓送出佇列直接記下 stack 上那個 `xdp_buff` 的位址，不轉成 `xdp_frame`。會出什麼問題？",
+          "options": [
+            {
+              "text": "poll 返回後那個位址已失效，送完時找不回資料",
+              "correct": true,
+              "why": "送出是非同步的。網卡讀完時 poll 可能早就返回，stack 上的 `xdp_buff` 已經沒了，佇列手上只剩失效的位址。"
+            },
+            {
+              "text": "封包內容會跟著消失，網卡讀到的是空的",
+              "misconception": "以為封包內容存在 xdp_buff 裡",
+              "why": "`xdp_buff` 只描述位置。封包內容在另一塊 buffer 裡，不會因為 poll 返回而消失。"
+            },
+            {
+              "text": "`xdp_buff` 比 `xdp_frame` 大，佇列放不下",
+              "misconception": "以為問題出在結構的大小",
+              "why": "佇列記的是位址，不是整個結構，大小不影響。問題在那個位址能用多久。"
+            },
+            {
+              "text": "網卡看不懂 `xdp_buff`，所以送不出去",
+              "misconception": "以為網卡會自己解讀 kernel 的描述結構",
+              "why": "網卡讀的是封包內容。`xdp_buff` 和 `xdp_frame` 都是給 kernel 自己看的。"
+            }
+          ],
+          "evidence": [
+            "poll 返回，stack 上的 xdp_buff 沒了。xdp_frame 還在。",
+            "送出是非同步的：硬體稍後才讀完 buffer。"
+          ]
+        },
+        {
+          "id": "s3-c2",
+          "q": "有人改寫轉換函式：`xdp_frame` 裡照抄封包的位置和長度，但不抄記憶體種類，只留一個指向 `rxq` 的指標，等送完再去查。這樣有什麼風險？",
+          "options": [
+            {
+              "text": "送出前找不到封包開頭，網卡會讀錯位置",
+              "misconception": "以為 rxq 也負責記錄封包的位置",
+              "why": "位置和長度已經抄進 `xdp_frame`，網卡要讀的地方不受影響。"
+            },
+            {
+              "text": "多一個指標就放不下，轉換一定會失敗",
+              "misconception": "以為轉換失敗是因為多了一個欄位",
+              "why": "前面通常有足夠空間。就算放得下，這個做法的問題還是存在。"
+            },
+            {
+              "text": "送完時 `rxq` 指標可能失效，不知該還給誰",
+              "correct": true,
+              "why": "`rxq` 只在這次 NAPI 內有效，送完卻可能在那之後。所以要趁還有效時，把記憶體種類抄下來。"
+            },
+            {
+              "text": "別的 CPU 看不到 `rxq`，只能在原 CPU 送出",
+              "misconception": "以為指標換一顆 CPU 就不能讀",
+              "why": "kernel 的位址在每顆 CPU 上都能讀。問題在時間，不在哪一顆 CPU。"
+            }
+          ],
+          "evidence": [
+            "rxq 指標只在這次 NAPI 內有效，所以把記憶體種類抄一份進 frame。"
+          ]
+        }
+      ],
+      "reteach": "想像你在櫃台寄包裹，櫃員把收件資料寫在自己手邊的便條上。他下班時便條就丟了，但包裹明天才上車。所以重要資料要貼在包裹上，跟著包裹走。比喻到這裡為止：貼的位置是封包前面的空間，讀這張標籤的是 kernel，不是網卡。",
+      "deeper": {
+        "q": "virtio_net 開 XDP 時，為什麼想替每顆 CPU 多要一個送出佇列？",
+        "a": "一般送包也要用送出佇列。每顆 CPU 獨占一個 XDP 專用的佇列，就不用和別人搶。佇列不夠時退回共用，這時要上鎖，速度較慢。"
+      }
+    },
+    {
+      "n": 4,
+      "title": "讓 XDP_TX 的失敗看得見",
+      "probe": {
+        "id": "s4-probe",
+        "q": "veth 是一對虛擬網卡，中間沒有真的線路。甲端的程式回傳 `XDP_TX` 之後，你覺得「送出」實際上是做什麼？",
+        "options": [
+          {
+            "text": "交給甲端的協定 stack，由它轉送過去",
+            "level": "misconception",
+            "reply": "`XDP_TX` 不經過協定 stack，封包也沒有建 `sk_buff`。往下看 driver 直接把它交到哪裡。"
+          },
+          {
+            "text": "甲端直接執行乙端的收包程式碼，當場處理完",
+            "level": "partial",
+            "reply": "最後確實由乙端的收包程式碼處理，但不是甲端當場執行。往下看中間隔著什麼。"
+          },
+          {
+            "text": "放進乙端的一個佇列，再通知乙端來拿",
+            "level": "solid",
+            "reply": "對。往下讀時想一下：通知送到乙端之後，是誰來拿封包？"
+          },
+          {
+            "text": "不確定",
+            "level": "unsure",
+            "reply": "先回想上一節：veth 把封包收集起來，一批一批交給誰？"
+          }
+        ],
+        "evidence": [
+          "veth 的「送出」是把 frame 放進對端的 ring，再叫醒對端的 NAPI。"
+        ]
+      },
+      "confirm": [
+        {
+          "id": "s4-c1",
+          "q": "一對 veth 都已啟用。甲端的程式一律回傳 `XDP_TX`，乙端沒掛程式也沒開 GRO。乙端送出的封包一個都沒彈回來。封包是在哪一步被丟掉的？",
+          "options": [
+            {
+              "text": "乙端收下後，協定 stack 認為 MAC 位址不對",
+              "misconception": "以為封包已經送進乙端，才在協定 stack 被丟",
+              "why": "封包沒有走到乙端的協定 stack。更早就停下來了。"
+            },
+            {
+              "text": "甲端執行程式前，掛載時就關掉了 `XDP_TX`",
+              "misconception": "以為 kernel 會在掛載時先檢查對端能不能收",
+              "why": "掛載會成功，程式也會執行並回傳 `XDP_TX`。問題到送出時才出現。"
+            },
+            {
+              "text": "甲端要放進乙端的 ring 之前，查到沒人能收",
+              "correct": true,
+              "why": "`veth_xdp_xmit()` 先看對端有沒有 NAPI。沒有就回傳 `-ENXIO`，frame 直接釋放，不會放進 ring。"
+            },
+            {
+              "text": "乙端的 ring 被放滿，後來的封包放不進去",
+              "misconception": "以為封包先堆在 ring 裡，滿了才開始丟",
+              "why": "如果是這樣，前面的封包會先留在 ring 裡。實際上從第一個封包就沒有放進去。"
+            }
+          ],
+          "evidence": [
+            "對端沒有 NAPI 就沒人收",
+            "這時回傳值是 -ENXIO，frame 被釋放，只增加 xdp_tx_errors 統計和 tracepoint。"
+          ]
+        },
+        {
+          "id": "s4-c2",
+          "q": "同一對 veth，甲端的 native 程式仍然一律回傳 `XDP_TX`，乙端什麼都沒開，收不到彈回的封包。只改一個設定，哪個能讓乙端收到？",
+          "options": [
+            {
+              "text": "在甲端打開 GRO",
+              "misconception": "以為送出的那一端要有 NAPI",
+              "why": "要有人收的是乙端。甲端掛著程式，本來就有 NAPI，再開 GRO 幫不上忙。"
+            },
+            {
+              "text": "在乙端打開 GRO",
+              "correct": true,
+              "why": "veth 在掛了程式或開了 GRO 時會建立 NAPI。乙端開 GRO 之後就有 NAPI 可以收。"
+            },
+            {
+              "text": "在乙端開啟抓包程式",
+              "misconception": "以為有人監聽，封包就會送進來",
+              "why": "抓包程式只能看到已經收進來的封包。它不會替乙端建立 NAPI。"
+            },
+            {
+              "text": "在乙端調大 MTU",
+              "misconception": "以為封包是因為太大才收不到",
+              "why": "這裡少的是接收的 NAPI，和封包大小無關。"
+            }
+          ],
+          "evidence": [
+            "veth 只在兩種情況建 NAPI：掛了 XDP 程式，或開了 GRO。"
+          ]
+        }
+      ],
+      "reteach": "想像把包裹送到隔壁的收貨窗口。寄件的人會先看窗口有沒有開，沒開就當場把包裹處理掉，只在自己的本子上記一筆。包裹不會先堆在窗口外面等。比喻到這裡為止：真正檢查的是一個 NAPI 指標，記帳的是統計和 tracepoint。",
+      "deeper": {
+        "q": "程式自己的計數器顯示 `XDP_TX` 回傳了 100 次。能不能據此說送出了 100 個封包？",
+        "a": "不能。計數器只記下程式的決定。送出是 driver 之後做的，失敗時要看 driver 的統計或 `xdp_bulk_tx` 這個 tracepoint。"
+      }
+    },
+    {
+      "n": 5,
+      "title": "讓程式改變封包大小而不越界",
+      "probe": {
+        "id": "s5-probe",
+        "q": "XDP 程式想在封包最前面加一層外層 header。你覺得 kernel 的 helper 要怎麼替它讓出位置？",
+        "options": [
+          {
+            "text": "配一塊更大的 buffer，再把封包搬過去",
+            "level": "partial",
+            "reply": "這樣確實有位置，但又回到每個封包都配置和複製。想想第 1 節保留的空間是做什麼用的。"
+          },
+          {
+            "text": "把封包起點往前移，用掉前面的空間",
+            "level": "solid",
+            "reply": "對。往下讀時算一下：前面的空間能不能全部用完？"
+          },
+          {
+            "text": "把整個封包往後搬，空出最前面",
+            "level": "misconception",
+            "reply": "封包可能有一千多 bytes，每次都搬很貴。往下看有沒有辦法一個 byte 都不動。"
+          },
+          {
+            "text": "不確定",
+            "level": "unsure",
+            "reply": "先回想第 1 節：為什麼要求封包前面一定要有 256 bytes 空著？"
+          }
+        ],
+        "evidence": [
+          "bpf_xdp_adjust_head() 只移動 data，不搬封包"
+        ]
+      },
+      "confirm": [
+        {
+          "id": "s5-c1",
+          "q": "假設封包前面有 128 bytes 空間，沒有 metadata，`xdp_frame` 佔 40 bytes。程式呼叫 `bpf_xdp_adjust_head()`，想往前長 100 bytes。結果是什麼？",
+          "options": [
+            {
+              "text": "成功，前面還剩下 28 bytes",
+              "misconception": "以為前面的空間可以全部拿來用",
+              "why": "128 減 100 剩 28，比 `xdp_frame` 需要的 40 還少。之後要轉換時就沒有地方放了。"
+            },
+            {
+              "text": "成功，但只往前長了 88 bytes",
+              "misconception": "以為空間不夠時，helper 會盡量給",
+              "why": "helper 不會給一部分。要嘛照你要的長度移動，要嘛完全不動。"
+            },
+            {
+              "text": "失敗，而且封包會被直接丟掉",
+              "misconception": "以為 helper 失敗就代表封包不能用了",
+              "why": "helper 只回報錯誤。封包還在，接下來怎麼做由程式決定。"
+            },
+            {
+              "text": "失敗，封包的起點維持不變",
+              "correct": true,
+              "why": "能用的只有 128 減 40，也就是 88 bytes。要 100 超過額度，helper 回報 `-EINVAL`，不移動起點。"
+            }
+          ],
+          "evidence": [
+            "下限是 data_hard_start 加一個 struct xdp_frame，留給上一節的轉換用。",
+            "檢查不過時 helper 只回錯誤，data 不動。"
+          ]
+        },
+        {
+          "id": "s5-c2",
+          "q": "封包前面原本有 256 bytes 空間，沒有 metadata，`xdp_frame` 佔 40 bytes。程式已經成功往前長了 100 bytes。接下來最多還能再往前長多少？",
+          "options": [
+            {
+              "text": "116 bytes",
+              "correct": true,
+              "why": "256 減 40 得到總額度 216，已經用掉 100，還剩 116。"
+            },
+            {
+              "text": "156 bytes",
+              "misconception": "以為前面的空間可以用到一點不剩",
+              "why": "這是 256 減 100，忘了留 40 bytes 給 `xdp_frame`。"
+            },
+            {
+              "text": "216 bytes",
+              "misconception": "以為每次呼叫都重新算一次額度",
+              "why": "這是還沒移動時的額度。起點已經往前移了 100，剩下的空間也跟著變少。"
+            },
+            {
+              "text": "76 bytes",
+              "misconception": "以為每呼叫一次就要多保留 40 bytes",
+              "why": "這是把 40 扣了兩次。保留給 `xdp_frame` 的只有最前面那一份，不會隨呼叫次數增加。"
+            }
+          ],
+          "evidence": [
+            "負的 offset 是往前長。下限是 data_hard_start 加一個 struct xdp_frame",
+            "最前面 40 bytes 留給 xdp_frame。"
+          ]
+        }
+      ],
+      "reteach": "想像在牆邊的書架上往左邊加書。左邊有空位，但最靠牆的一小格貼著「保留」。你一次說出要加幾本，放得下就全放，會壓到保留格就一本都不放。比喻到這裡為止：真正移動的是封包起點的位址，封包本身沒有動。",
+      "deeper": {
+        "q": "用 helper 把封包往後加長時，為什麼 kernel 要把新長出來的部分清成 0？",
+        "a": "那塊記憶體可能留著別的封包或 kernel 資料。不清掉的話，程式會讀到它，也可能把它送到網路上。"
+      }
+    }
+  ]
+}
