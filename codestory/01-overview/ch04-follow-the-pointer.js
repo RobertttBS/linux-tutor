@@ -42,7 +42,7 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
   title: 'f_op 換了兩次，i_fop 一直沒變',
   alt: '開 /dev/zero 時，struct file 的 f_op 依序指向 def_chr_fops、memory_fops、zero_fops；inode 的 i_fop 始終指向 def_chr_fops',
   width: 390, height: 316,
-  legend: '右邊三張表各只寫一個欄位。三行程式碼都在 chrdev_open() 裡。省略參考計數、鎖和安全檢查。只登記一張表的 driver，第 5 步的 open 不會再換 f_op；主號 1 由好幾個裝置共用，才要再用次號選一次。',
+  legend: '右邊三張表各只寫一個欄位。三行程式碼都在 chrdev_open() 裡。省略引用計數、鎖和安全檢查。只登記一張表的 driver，第 5 步的 open 不會再換 f_op；主號 1 由好幾個裝置共用，才要再用次號選一次。',
   code: { cite: 'fs/char_dev.c', lines: [
     'fops = fops_get(p->ops);',
     'replace_fops(filp, fops);',
