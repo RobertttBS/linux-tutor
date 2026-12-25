@@ -242,3 +242,9 @@ ref：全章沒有 `r()`、`data-ref`、`refs:`、`data-state`。**沒有任何 
 - 動畫節錄混了多個函式或多個角色時，在該段開頭放一行註解（src 同格放 `[]`）。程式碼行在 390 寬不能折行。一步只變一件事。
 - 假想的錯誤情形要在圖內標「假設」。legend 用「灰色」指灰色格子。
 - 計畫裡列的跨章引用（Ch11 第 6 回、Ch5 第 3 回、Ch1 第 5 回、本章第 1 回、Ch26）由該回製作者加。
+
+#### 補圖結果（2026-12-25）
+- 完成 19 張：pipe、nmi（動畫）、who、leaf（動畫）、bug、words、site、half、tramp（動畫）、miss、xol、rel、stop、obj、qr、kf、nofs、wait、hung。
+- 事實審查、新手審查：都沒有 P1，P2 已處理。
+- 正文修正：printk 遞迴最多 4 層；oops 會 panic 的例外（idle task、init、oops_limit）；扣留區在下一次可睡眠的配置才真正釋放；`ldr` literal 可以模擬；`slub_debug=` 改 `slab_debug=`。
+- 未驗證：`nmi` 沒在 VM 重現（`B1`、`B2` 都沒開 `CONFIG_ARM64_PSEUDO_NMI`）；`half`、`miss` 上半、`rel` 下排、`qr` 上半是假想情形；`nofs` 右路、`hung` 的秒數、`stop` 的時序只依原始碼。

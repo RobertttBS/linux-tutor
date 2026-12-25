@@ -15,14 +15,22 @@ P.chapter({ series: __dirname + '/series.json', n: 1 })
 .code({ file: PK, fn: 'asmlinkage int vprintk_emit(', from: 'printk_get_console_flush_type(&ft);', to: 'return printed_len;', skip: [['/* If called from the scheduler', 'ft.legacy_direct = false;']], toNear: 2489, title: 'vprintk_emit()（節錄）',
   focus: { store: 'printed_len = vprintk_store(facility, level, dev_info, fmt, args);', atomic: 'nbcon_atomic_flush_pending();', off: 'nbcon_kthreads_wake();', direct: 'if (console_trylock_spinning())', defer: 'defer_console_output();' } })
 .p('注意順序：<b>訊息在任何輸出動作之前就已經存好</b>。之後四條路都只是「把已經存好的東西送出去」。送不成功，訊息仍在 buffer 裡。<code>legacy_direct</code> 那條路用的是 <code>trylock</code>：拿不到 console 就走，讓持有者順便印。')
-.fig({ type: 'flow', id: 'pipe', title: '一句訊息的兩段路', nodes: [
-    { id: 'c', label: '呼叫 printk()', sub: '任何情境', kind: 'code', col: 1, row: 1 },
-    { id: 'rb', label: 'ring buffer', sub: '不用鎖寫入', kind: 'mem', col: 2, row: 1 },
-    { id: 'kt', label: 'nbcon thread', sub: 'pr/ttyAMA0', kind: 'code', col: 3, row: 1 },
-    { id: 'uart', label: 'serial port', sub: '慢', kind: 'hw', col: 3, row: 2 },
-    { id: 'user', label: '/dev/kmsg', sub: 'dmesg 讀這裡', kind: 'code', col: 2, row: 2 } ],
-  edges: [ { from: 'c', to: 'rb', kind: 'data', label: '1 存' }, { from: 'rb', to: 'kt', kind: 'data', label: '2 送' }, { from: 'kt', to: 'uart', kind: 'data' }, { from: 'rb', to: 'user', kind: 'data' } ],
-  caption: '讀 buffer 的人彼此獨立。console 落後不會擋住寫的人，落後太多時舊訊息被覆蓋。' })
+.p('看下圖每個讀者的箭頭指到哪一則。寫的人和讀的人各在不同的位置：')
+.fig({ type: 'tree', id: 'pipe', title: '寫的人只管往前寫，每個讀者各記自己讀到哪',
+  alt: 'buffer 裡有五則紀錄。printk() 剛存下 #44。printer thread 輪到 #41，/dev/kmsg 的讀者輪到 #43，各走各的',
+  width: 390, height: 262, legend: '號碼是舉例。buffer 其實是一個環，寫滿一圈後會蓋掉最舊的紀錄。',
+  items: {
+    w: { shape: 'box', x: 320, y: 32, w: 132, h: 44, label: 'printk()', sub: '存完就回去', tone: 'accent' },
+    r40: { shape: 'box', x: 43, y: 122, w: 66, h: 42, label: '#40' },
+    r41: { shape: 'box', x: 119, y: 122, w: 66, h: 42, label: '#41' },
+    r42: { shape: 'box', x: 195, y: 122, w: 66, h: 42, label: '#42' },
+    r43: { shape: 'box', x: 271, y: 122, w: 66, h: 42, label: '#43' },
+    r44: { shape: 'box', x: 347, y: 122, w: 66, h: 42, label: '#44', tone: 'accent' },
+    kt: { shape: 'box', x: 100, y: 224, w: 172, h: 52, label: 'printer thread', sub: '裝置慢，輪到 #41', tone: 'warn' },
+    us: { shape: 'box', x: 292, y: 224, w: 172, h: 52, label: '/dev/kmsg 的讀者', sub: '讀得快，輪到 #43', tone: 'ok' } },
+  edges: { a: { from: 'w', to: 'r44', label: '存' }, b: { from: 'kt', to: 'r41', label: '讀' }, c: { from: 'us', to: 'r43', label: '讀' } },
+  hot: ['r44', 'r41', 'r43'] })
+.p('讀 buffer 的人彼此獨立。console 落後不會擋住寫的人，落後太多時舊訊息被覆蓋。printer thread 是把訊息送到 serial port 的 kernel thread，<code>dmesg</code> 這類程式可以從 <code>/dev/kmsg</code> 讀。')
 .aside('<p><code>printk_delay()</code> 是除錯用的旋鈕：讓每則訊息後停一下。開機訊息刷太快時可以用 <code>boot_delay=</code>（需要 <code>CONFIG_BOOT_PRINTK_DELAY</code>）。panic 之後，非 panic CPU 的訊息預設被丟掉，避免蓋住原因。</p>', { kind: 'deep' })
 .conclude('<b>手法：把「產生紀錄」和「消費紀錄」用一個 buffer 拆開</b>，生產端就不必等任何慢的東西。',
   { proof: '<code>ps</code> 看得到一個 <code>[pr/ttyAMA0]</code> kernel thread（PID 34），它就是送這個 console 的人。', cite: ['kernel/printk/nbcon.c', 'static int nbcon_kthread_func(void *__console)'] })
@@ -44,8 +52,35 @@ P.chapter({ series: __dirname + '/series.json', n: 1 })
 .code({ file: PK, fn: 'int vprintk_store(int facility, int level,', from: 'prb_rec_init_wr(&r, reserve_size);', fromNear: 2355, to: 'prb_final_commit(&e);', toNear: 2397, title: 'vprintk_store()（節錄：保留到提交）', skip: [['r.info->facility = facility;', 'printk_store_execution_ctx(r.info);'], ['if (trunc_msg_len)', 'memcpy(&r.text_buf[text_len], trunc_msg, trunc_msg_len);']],
   focus: { r1: 'if (!prb_reserve(&e, prb, &r)) {', fill: 'text_len = printk_sprint(&r.text_buf[0], reserve_size, facility, &flags, fmt, args);', c1: 'prb_commit(&e);', c2: 'prb_final_commit(&e);' } })
 .p('結尾<b>沒有換行</b>的訊息只做 <code>prb_commit()</code>，之後的 <code>pr_cont()</code> 才接得上去。有換行就直接定稿。')
+.p('最難的情況是填到一半被 NMI 打斷。看下圖的 #41：它還沒定稿時，後來的寫者和讀者各怎麼做。')
+.fig({ type: 'anim', id: 'nmi', title: '填到一半被打斷，後來的人不用等',
+  alt: '寫者 A 佔住 #41，填到一半被 NMI 打斷。NMI 直接拿 #42，寫完定稿。讀者停在 #41，等 A 定稿後才讀 #41，再前進到 #42',
+  width: 390, height: 250, legend: '程式碼有省略。一格是一個 descriptor（字串在另一個環），灰色是還沒佔用的格子。例外：發生 panic 的 CPU 讀取時，通常會跳過沒定稿的紀錄。',
+  code: { cite: PK,
+    lines: ['/* A 和 NMI 各自跑這一段 */', 'if (!prb_reserve(&e, prb, &r)) {', '    /* 佔不到：截短再試一次 */', '    if (!prb_reserve(&e, prb, &r))', '        goto out;', '}', 'text_len = printk_sprint(…);', 'if (!(flags & LOG_NEWLINE))', '    prb_commit(&e);', 'else', '    prb_final_commit(&e);'],
+    src: [[], null, ['truncate_msg(&reserve_size, &trunc_msg_len);', 'prb_rec_init_wr(&r, reserve_size + trunc_msg_len);'], null, null, null, 'text_len = printk_sprint(&r.text_buf[0], reserve_size, facility, &flags, fmt, args);', null, null, null, null] },
+  items: {
+    A: { shape: 'box', x: 100, y: 34, w: 150, h: 48, label: '寫者 A', sub: '一般程式', tone: 'accent' },
+    N: { shape: 'box', x: 290, y: 34, w: 150, h: 48, label: 'NMI', sub: '打斷了 A', tone: 'warn' },
+    s40: { shape: 'box', x: 54, y: 130, w: 84, h: 50, label: '#40', sub: '定稿', tone: 'ok' },
+    s41: { shape: 'box', x: 148, y: 130, w: 84, h: 50, label: '#41', sub: '空', tone: 'mute' },
+    s42: { shape: 'box', x: 242, y: 130, w: 84, h: 50, label: '#42', sub: '空', tone: 'mute' },
+    s43: { shape: 'box', x: 336, y: 130, w: 84, h: 50, label: '#43', sub: '空', tone: 'mute' },
+    R: { shape: 'box', x: 54, y: 220, w: 84, h: 48, label: '讀者', sub: '別顆 CPU' } },
+  edges: { a: { from: 'A', to: 's41' }, n: { from: 'N', to: 's42' }, r: { from: 'R', to: 's40' }, r1: { from: 'R', to: 's41' }, r2: { from: 'R', to: 's42' } },
+  hidden: ['a', 'n', 'N', 'r1', 'r2'],
+  steps: [
+    { say: 'A 先佔下 #41。佔下之後，別的寫者就不會再拿到這一格。', line: 1, set: { s41: { sub: '填寫中', tone: 'accent' } }, show: ['a'], hot: ['s41'] },
+    { say: 'A 正在填內容，NMI 打斷它。A 停在原地，要等 NMI 結束才能繼續。', line: 6, set: { A: { sub: '停在一半', tone: 'plain' } }, show: ['N'], hot: ['N', 'A'] },
+    { say: 'NMI 也要印訊息。#41 有人了，它直接拿下一格 #42，不等 A。', line: 1, set: { s42: { sub: '填寫中', tone: 'warn' } }, show: ['n'], hot: ['s42'] },
+    { say: 'NMI 填完了。這則訊息有換行，所以直接把 #42 定稿。', line: 10, set: { s42: { sub: '定稿', tone: 'ok' } }, hot: ['s42'] },
+    { say: '讀者讀完 #40，來到 #41。它還沒定稿，讀者就停在這裡，不會跳去讀 #42。', set: { R: { x: 148 } }, hide: ['r'], show: ['r1'], hot: ['R', 's41'] },
+    { say: 'NMI 結束，A 從停下的地方接著填 #41。', line: 6, set: { A: { sub: '繼續填', tone: 'accent' } }, hide: ['N', 'n'], hot: ['A'] },
+    { say: 'A 填完，把 #41 定稿。', line: 10, set: { A: { sub: '填完了' }, s41: { sub: '定稿', tone: 'ok' } }, hot: ['s41'] },
+    { say: '#41 讀完了，讀者前進到 #42。順序沒有亂，也沒有人拿過鎖。', set: { R: { x: 242 } }, hide: ['r1'], show: ['r2'], hot: ['R', 's42'] } ] })
+.p('寫者之間不互等，因為每個人佔的是不同的格子。會等的只有讀者，它等的是「定稿」這個狀態。')
 .aside('<p>保留到提交之間中斷是關的。註解說明原因：停在 reserved 的 descriptor 在環繞一圈後會擋住之後所有的保留。</p>', { kind: 'deep', title: '進階（可跳過）：為什麼 reserve 期間要關中斷' })
-.p('遞迴深度有上限（<code>PRINTK_MAX_RECURSION</code> 是 3）。printk 路徑自己觸發 WARN 時，超過上限的那一層直接丟掉。')
+.p('遞迴深度有上限。printk 路徑自己觸發 WARN 時，會再進來一層。<code>printk_enter_irqsave()</code> 先檢查計數是否大於 <code>PRINTK_MAX_RECURSION</code>（3），再加一。所以同一顆 CPU 上，連最外層最多疊 4 層，第 5 層直接丟掉。NMI 用另一個計數器。')
 .conclude('紀錄靠狀態欄位和原子操作協調，不靠鎖。<b>保留、填寫、發布</b>分三步，讀者只看得到發布後的東西。',
   { proof: 'GDB 讀到 <code>B1</code> 的 descriptor 環 4096 格、text 環 131072 位元組（<code>CONFIG_LOG_BUF_SHIFT=17</code>）。', cite: [RB, 'Descriptors have four states:'] })
 
@@ -56,10 +91,27 @@ P.chapter({ series: __dirname + '/series.json', n: 1 })
 .code({ file: IN, fn: 'static inline void printk_get_console_flush_type(', from: 'switch (nbcon_get_default_prio()) {', to: 'case NBCON_PRIO_EMERGENCY:', title: 'printk_get_console_flush_type()（節錄：NORMAL 分支）',
   focus: { n: 'case NBCON_PRIO_NORMAL:', off: 'ft->nbcon_offload = true;', at: 'ft->nbcon_atomic = true;', leg: 'ft->legacy_direct = true;' } })
 .p('一般情況（<code>NORMAL</code>）且 printer thread 已在跑：只叫醒 thread（offload）。WARN 和 oops 的處理程式會先呼叫 <code>nbcon_cpu_emergency_enter()</code> 把這顆 CPU 升到 <code>EMERGENCY</code>，之後的訊息就走 <code>nbcon_atomic</code>：當場印完。panic 再升一級。')
-.fig({ type: 'table', id: 'prio', title: '三種優先權', cols: ['情境', 'nbcon console 怎麼印'], rows: [
-    { cells: ['平常的 pr_info()', '叫醒 printer thread'] },
-    { cells: ['WARN、oops', '在呼叫者的 CPU 上直接寫硬體'] },
-    { cells: ['panic', '直接寫硬體，必要時強行接管 console'] } ] })
+.p('下圖比較同一個呼叫者在兩種情況下，存完訊息之後做什麼：')
+.fig({ type: 'timeline', id: 'who', title: '平常交給別人印，出事時自己印完才走',
+  alt: '平常呼叫者存完就繼續做事，由 printer thread 慢慢印。WARN 或 oops 時呼叫者存完後自己印，printer thread 停住',
+  width: 390, height: 268, legend: '不按比例，由左到右是時間。畫的是 nbcon console，而且 printer thread 已經建立。WARN、oops 有很多則訊息，這裡只畫一則。',
+  items: {
+    h1: { shape: 'text', x: 8, y: 18, label: '平常的 pr_info()', size: 14, anchor: 'start' },
+    a0: { shape: 'text', x: 8, y: 54, label: '呼叫者', size: 14, anchor: 'start' },
+    a1: { shape: 'bar', x: 84, y: 54, w: 38, h: 28, label: '存', tone: 'accent' },
+    a2: { shape: 'bar', x: 126, y: 54, w: 256, h: 28, label: '繼續做事', tone: 'ok' },
+    b0: { shape: 'text', x: 8, y: 96, label: 'thread', size: 14, anchor: 'start' },
+    b1: { shape: 'bar', x: 84, y: 96, w: 58, h: 28, label: '睡', tone: 'mute' },
+    b2: { shape: 'bar', x: 146, y: 96, w: 204, h: 28, label: '慢慢印', tone: 'warn' },
+    h2: { shape: 'text', x: 8, y: 152, label: 'WARN、oops', size: 14, anchor: 'start' },
+    c0: { shape: 'text', x: 8, y: 188, label: '呼叫者', size: 14, anchor: 'start' },
+    c1: { shape: 'bar', x: 84, y: 188, w: 38, h: 28, label: '存', tone: 'accent' },
+    c2: { shape: 'bar', x: 126, y: 188, w: 204, h: 28, label: '自己印', tone: 'warn' },
+    c3: { shape: 'bar', x: 334, y: 188, w: 48, h: 28, label: '往下', tone: 'ok' },
+    d0: { shape: 'text', x: 8, y: 230, label: 'thread', size: 14, anchor: 'start' },
+    d1: { shape: 'bar', x: 84, y: 230, w: 246, h: 28, label: '停住，不插手', tone: 'mute' } },
+  edges: {}, hot: ['a2', 'c2'] })
+.p('有 CPU 正在處理 WARN 或 oops 時，thread 會故意停住，免得一則訊息印到一半被優先權更高的人搶走 console。panic 也是由呼叫者直接寫硬體，優先權最高，必要時還會強行接管 console。')
 .p('<code>ttyAMA0</code> 在這個版本就是 nbcon console：driver 提供兩個寫入函式，一個給 thread 用（<code>write_thread</code>），一個給緊急情況用（<code>write_atomic</code>）。介面的註解要求緊急版本能在任何情境被呼叫（含 NMI），不能用任何 lock。', { cite: ['include/linux/console.h', 'The callback can be called from any context (including NMI).'] })
 .aside('<p>舊式（legacy）console 仍用全域的 <code>console_lock</code>，由呼叫 printk() 的人代印。<code>console_trylock_spinning()</code> 讓下一個呼叫者接棒，避免一個倒楣的 CPU 永遠在印別人的訊息。</p>', { kind: 'deep' })
 .conclude('<b>手法：同一件事準備兩條路</b>：平時走便宜的非同步路，故障時走不依賴排程器的同步路。',

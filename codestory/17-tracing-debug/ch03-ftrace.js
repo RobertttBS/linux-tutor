@@ -17,11 +17,18 @@ P.chapter({ series: __dirname + '/series.json', n: 3 })
   focus: { four: 'CC_FLAGS_FTRACE := -fpatchable-function-entry=4,2', two: { has: 'CC_FLAGS_FTRACE := -fpatchable-function-entry=2', near: 143 } } })
 .p('<code>=4,2</code> 是「總共 4 個 NOP，其中 2 個放在函式入口<b>之前</b>」。前面那 8 個位元組不是指令，是一個<b>資料欄位</b>（第三節說明用途）。<code>B1</code> 走這一行。開機時 ftrace 把入口第一個 NOP 改成 <code>mov x9, x30</code>，永遠保留：')
 .code({ file: FT, fn: 'int ftrace_init_nop(struct module *mod, struct dyn_ftrace *rec)', focus: { old: 'old = aarch64_insn_gen_nop();', mov: 'new = aarch64_insn_gen_move_reg(AARCH64_INSN_REG_9,', mod: 'return ftrace_modify_code(pc, old, new, true);' } })
-.fig({ type: 'memory', id: 'site', title: '一個函式入口', states: [
-    { name: '關閉', note: '多執行 mov 和 nop 兩條指令，沒有分支、沒有讀記憶體。', regions: [
-      { id: 'lit', label: '-8：ops 指標', w: 3, cls: 'meta' }, { id: 'i0', label: 'mov x9, x30', w: 3, cls: 'info' }, { id: 'i1', label: 'nop', w: 2, cls: 'dim' }, { id: 'body', label: '函式本體', w: 5, cls: 'data' } ], ptrs: [ { id: 'fn', label: '函式位址', at: 'i0' } ] },
-    { name: '開啟', note: '只有第二條指令變成 bl；前面的指標換成要服務的 ops。', regions: [
-      { id: 'lit', label: '-8：ops 指標', w: 3, cls: 'hot' }, { id: 'i0', label: 'mov x9, x30', w: 3, cls: 'info' }, { id: 'i1', label: 'bl ftrace_caller', w: 2, cls: 'hot' }, { id: 'body', label: '函式本體', w: 5, cls: 'data' } ], ptrs: [ { id: 'fn', label: '函式位址', at: 'i0' } ] } ] })
+.p('下圖上下兩排是同一個函式，看打開追蹤後哪幾格不同：')
+.fig({ type: 'tree', id: 'site', title: '開和關只差兩格',
+  alt: '關閉時入口是 mov 和 nop，前面的指標指向什麼都不做的 ops。開啟時 nop 換成 bl，指標換成要服務的 ops，mov 不變',
+  width: 390, height: 238, legend: '以 function tracer 為例。寬度不按比例：指標 8 個位元組，mov 和 nop 各 4 個。',
+  items: {
+    o0: { shape: 'text', x: 59, y: 18, label: '−8', size: 13 }, o1: { shape: 'text', x: 175, y: 18, label: '+0 函式位址', size: 13 }, o2: { shape: 'text', x: 288, y: 18, label: '+4', size: 13 },
+    h1: { shape: 'text', x: 4, y: 46, label: '關閉', size: 14, anchor: 'start' },
+    a0: { shape: 'box', x: 59, y: 86, w: 114, h: 50, label: 'ops 指標', sub: 'ftrace_nop_ops' }, a1: { shape: 'box', x: 175, y: 86, w: 112, h: 50, label: 'mov x9, x30' }, a2: { shape: 'box', x: 288, y: 86, w: 108, h: 50, label: 'nop' }, a3: { shape: 'box', x: 367, y: 86, w: 44, h: 50, label: '本體' },
+    h2: { shape: 'text', x: 4, y: 146, label: '開啟', size: 14, anchor: 'start' },
+    b0: { shape: 'box', x: 59, y: 186, w: 114, h: 50, label: 'ops 指標', sub: 'global_ops', tone: 'warn' }, b1: { shape: 'box', x: 175, y: 186, w: 112, h: 50, label: 'mov x9, x30' }, b2: { shape: 'box', x: 288, y: 186, w: 108, h: 50, label: 'bl', sub: 'ftrace_caller', tone: 'warn' }, b3: { shape: 'box', x: 367, y: 186, w: 44, h: 50, label: '本體' } },
+  edges: { p: { from: 'a0', to: 'b0' }, i: { from: 'a2', to: 'b2' } }, hot: ['b0', 'b2'] })
+.p('關閉時只多執行 <code>mov</code> 和 <code>nop</code> 兩條指令，沒有分支，也沒有讀記憶體。開啟時只有第二條指令變成 <code>bl</code>，前面的指標換成要服務的 ops。')
 .p('<code>mov x9, x30</code> 為什麼要先放好？<code>bl</code> 會覆蓋 <code>x30</code>，原本的返回位址得先存起來。函式呼叫約定中 <code>x9</code> 在入口不帶任何東西，所以隨時可用。')
 .conclude('<b>手法：編譯期留洞，執行期填洞。</b>關閉時的成本只是兩條不碰記憶體的指令。',
   { proof: '模組函式關閉追蹤時讀到 <code>aa1e03e9</code>（<code>mov x9, x30</code>）、<code>d503201f</code>（<code>nop</code>）。<code>B1</code> 上可追蹤的紀錄有 65345 筆。', cite: [FT, '* | Compiled | Disabled   | Enabled    |'] })
@@ -29,6 +36,21 @@ P.chapter({ series: __dirname + '/series.json', n: 3 })
 .section('在別的 CPU 正在執行時換掉一條指令', {
   goal: '開啟追蹤只改一條指令，別的 CPU 執行到它時看到的不是舊的就是新的。',
   problem: '程式碼正在被其他 CPU 執行。一次改兩條以上，有 CPU 可能剛好執行完第一條舊的、接著讀到第二條新的。把前一條固定下來後，需要改的就只剩一條 4 位元組對齊的指令。' })
+.p('先看兩條一起換會怎樣。假設入口還是兩條 <code>nop</code>：第 1 條要換成 <code>mov</code>，第 2 條要換成 <code>bl</code>。CPU 1 剛好在兩條指令之間被中斷打斷，CPU 0 趁這段時間改指令：')
+.fig({ type: 'timeline', id: 'half', title: '兩條一起換，會有人只吃到一半',
+  alt: '假設兩條一起換，CPU 1 可能先跑舊的 nop，被中斷打斷，回來跑新的 bl，返回位址沒有存就被蓋掉。先把 mov 固定，CPU 1 接著看到 nop 或 bl 都沒事',
+  width: 390, height: 300, legend: '不按比例，①② 是函式入口的第 1、2 條指令。下半是核心的做法，mov 在開機或載入模組時就換好了。',
+  items: {
+    h1: { shape: 'text', x: 8, y: 18, label: '假設：兩條一起換（核心不這樣做）', size: 14, anchor: 'start' },
+    a0: { shape: 'text', x: 8, y: 54, label: 'CPU 1', size: 14, anchor: 'start' }, a1: { shape: 'bar', x: 66, y: 54, w: 78, h: 28, label: '跑 ① nop', tone: 'plain' }, a3: { shape: 'bar', x: 148, y: 54, w: 146, h: 28, label: '被中斷打斷', tone: 'mute' }, a2: { shape: 'bar', x: 298, y: 54, w: 86, h: 28, label: '跑 ② bl', tone: 'red' },
+    b0: { shape: 'text', x: 8, y: 94, label: 'CPU 0', size: 14, anchor: 'start' }, b1: { shape: 'bar', x: 154, y: 94, w: 64, h: 28, label: '① mov', tone: 'accent' }, b2: { shape: 'bar', x: 222, y: 94, w: 64, h: 28, label: '② bl', tone: 'accent' },
+    r1: { shape: 'text', x: 66, y: 128, label: 'x30 被 bl 蓋掉，x9 又沒存：回不去了', size: 14, anchor: 'start', tone: 'red' },
+    h2: { shape: 'text', x: 8, y: 176, label: '實際：mov 早就在了，只換一條', size: 14, anchor: 'start' },
+    c0: { shape: 'text', x: 8, y: 212, label: 'CPU 1', size: 14, anchor: 'start' }, c1: { shape: 'bar', x: 66, y: 212, w: 78, h: 28, label: '跑 ① mov', tone: 'ok' }, c3: { shape: 'bar', x: 148, y: 212, w: 146, h: 28, label: '被中斷打斷', tone: 'mute' }, c2: { shape: 'bar', x: 298, y: 212, w: 86, h: 28, label: '② nop/bl', tone: 'ok' },
+    d0: { shape: 'text', x: 8, y: 252, label: 'CPU 0', size: 14, anchor: 'start' }, d1: { shape: 'bar', x: 222, y: 252, w: 64, h: 28, label: '② bl', tone: 'accent' },
+    r2: { shape: 'text', x: 66, y: 286, label: '返回位址已在 x9，看到哪一個都沒事', size: 14, anchor: 'start', tone: 'ok' } },
+  edges: {}, hot: ['a2', 'c2'] })
+.p('所以 <code>mov</code> 要先固定下來。開啟追蹤時，指令只需要換一條：')
 .code({ file: FT, fn: 'int ftrace_make_call(struct dyn_ftrace *rec, unsigned long addr)', focus: { ops: 'ret = ftrace_rec_update_ops(rec);', old: 'old = aarch64_insn_gen_nop();', new: 'new = aarch64_insn_gen_branch_imm(pc, addr, AARCH64_INSN_BRANCH_LINK);', mod: 'return ftrace_modify_code(pc, old, new, true);' } })
 .p('順序是<b>先放好 ops 指標，再改指令</b>。真正寫入前還要核對舊指令：')
 .code({ file: FT, fn: 'static int ftrace_modify_code(unsigned long pc, u32 old, u32 new,', focus: { rd: 'if (aarch64_insn_read((void *)pc, &replaced))', cmp: 'if (replaced != old)', wr: 'if (aarch64_insn_patch_text_nosync((void *)pc, new))' } })
@@ -45,6 +67,29 @@ P.chapter({ series: __dirname + '/series.json', n: 3 })
 .p('接著存下函式的參數暫存器（<code>x0</code>～<code>x8</code>）、建兩層 frame record，然後呼叫 <code>ops-&gt;func</code>：')
 .code({ file: EA, fn: 'SYM_CODE_START(ftrace_caller)', end: 'SYM_CODE_END(ftrace_caller)', from: '/* Prepare arguments for the tracer func */', to: 'blr	x4					// op->func(ip, parent_ip, op, regs)', title: 'ftrace_caller（節錄：呼叫 callback）', focus: { ip: 'sub	x0, x30, #AARCH64_INSN_SIZE		// ip (callsite\'s BL insn)', par: 'mov	x1, x9					// parent_ip (callsite\'s LR)', call: 'blr	x4					// op->func(ip, parent_ip, op, regs)' } })
 .p('<code>ip</code> 是被追蹤的函式，<code>parent_ip</code> 是它的呼叫者（剛才存在 <code>x9</code> 的值）。這就是 function tracer 每一行 <code>A &lt;- B</code> 的來源。一個呼叫點只有一個使用者時，指標直接指到它的 ops；有好幾個時指到 <code>ftrace_list_ops</code>，由它逐一分派。')
+.p('下面從函式被呼叫開始走一遍。看跳板怎麼只靠 <code>x30</code> 找到 ops，又怎麼回到函式本體。')
+.fig({ type: 'anim', id: 'tramp', title: '從返回位址往回退，就找到要叫誰',
+  alt: '函式入口先把返回位址存到 x9，bl 把 F+8 寫進 x30。跳板從 F+8 往回退 16 個位元組讀到 ops，存好 x9 和 x30，呼叫 callback，再還原 x30 並回到函式本體',
+  width: 390, height: 326, legend: 'F 是函式位址，以 function tracer 為例。省略其他暫存器的存取、把 ops->func 讀進 x4，以及 ops 帶 direct call 時的另一條路。前兩步還沒進跳板，所以沒有重點行。',
+  code: { cite: 'arch/arm64/kernel/entry-ftrace.S',
+    lines: ['bic x11, x30, 0x7', 'ldr x11, [x11, #-(4 * …)] // 減 16', 'str x9,  [sp, #FREGS_LR]', 'str x30, [sp, #FREGS_PC]', 'sub x0, x30, … // ip：F+4', 'mov x1, x9 // parent_ip', 'blr x4 // op->func(…)', 'ldr x30, [sp, #FREGS_LR]', 'ldr x9,  [sp, #FREGS_PC]', 'ret x9'],
+    src: [null, 'ldr	x11, [x11, #-(4 * AARCH64_INSN_SIZE)]		// op', null, null, 'sub	x0, x30, #AARCH64_INSN_SIZE		// ip (callsite\'s BL insn)', 'mov	x1, x9					// parent_ip (callsite\'s LR)', 'blr	x4					// op->func(ip, parent_ip, op, regs)', null, null, null] },
+  items: {
+    o0: { shape: 'text', x: 4, y: 30, label: 'F−8', size: 13, anchor: 'start' }, o1: { shape: 'text', x: 4, y: 82, label: 'F+0', size: 13, anchor: 'start' }, o2: { shape: 'text', x: 4, y: 134, label: 'F+4', size: 13, anchor: 'start' }, o3: { shape: 'text', x: 4, y: 206, label: 'F+8', size: 13, anchor: 'start' },
+    i0: { shape: 'box', x: 110, y: 30, w: 130, h: 46, label: 'ops 指標' }, i1: { shape: 'box', x: 110, y: 82, w: 130, h: 46, label: 'mov x9, x30' }, i2: { shape: 'box', x: 110, y: 134, w: 130, h: 46, label: 'bl 跳板' }, i3: { shape: 'box', x: 110, y: 206, w: 130, h: 46, label: '函式本體' },
+    tr: { shape: 'box', x: 312, y: 100, w: 140, h: 50, label: 'ftrace_caller', sub: '共用的跳板', tone: 'mute' }, cb: { shape: 'box', x: 312, y: 206, w: 140, h: 50, label: 'callback', sub: '記一筆', tone: 'mute' },
+    x9: { shape: 'box', x: 66, y: 292, w: 116, h: 48, label: 'x9', sub: '沒有用到', tone: 'mute' }, x30: { shape: 'box', x: 192, y: 292, w: 116, h: 48, label: 'x30', sub: '呼叫者', tone: 'accent' }, sk: { shape: 'box', x: 320, y: 292, w: 124, h: 48, label: 'stack', sub: '還沒存', tone: 'mute' } },
+  edges: { go: { from: 'i2', to: 'tr' }, find: { from: 'tr', to: 'i0' }, call: { from: 'tr', to: 'cb' }, back: { from: 'tr', to: 'i3' } }, hidden: ['go', 'find', 'call', 'back'],
+  steps: [
+    { say: '有人呼叫這個函式，x30 是呼叫者的返回位址。第一條指令把它抄到 x9。', set: { x9: { sub: '呼叫者', tone: 'accent' } }, hot: ['i1', 'x9'] },
+    { say: 'bl 跳到跳板，同時把 x30 改成 bl 的下一條，也就是 F+8。', set: { x30: { sub: 'F+8', tone: 'warn' }, tr: { tone: 'plain' } }, show: ['go'], hot: ['x30', 'go'] },
+    { say: '跳板拿 x30 的 F+8 減 16，得到 F−8，讀出這個函式自己的 ops 指標。不用查表。', line: 1, hide: ['go'], show: ['find'], hot: ['find', 'i0'] },
+    { say: '等一下要呼叫別的函式，x9 和 x30 會被蓋掉。連續兩行 str 把兩個值存到 stack。', line: 3, hide: ['find'], set: { sk: { sub: '呼叫者、F+8', tone: 'accent' } }, hot: ['sk'] },
+    { say: '呼叫 ops 裡的 callback，它記下一筆：F 被呼叫，以及是誰呼叫的。', line: 6, set: { cb: { tone: 'ok' }, x9: { sub: '可能被蓋掉', tone: 'mute' }, x30: { sub: '被 blr 蓋掉', tone: 'mute' } }, show: ['call'], hot: ['call', 'cb'] },
+    { say: 'callback 回來後，從 stack 把 x30 還原成呼叫者的返回位址。', line: 7, set: { x30: { sub: '呼叫者', tone: 'accent' }, cb: { tone: 'mute' } }, hide: ['call'], hot: ['x30'] },
+    { say: 'x30 要留給呼叫者的返回位址，所以跳板要回去的位置 F+8 改放在 x9。', line: 8, set: { x9: { sub: 'F+8', tone: 'warn' } }, hot: ['x9'] },
+    { say: '跳回 F+8，函式照常執行。它看到的 x30 和沒被追蹤時一樣。', line: 9, show: ['back'], hot: ['back', 'i3'] } ] })
+.p('跳板不必查表：<code>bl</code> 留下的 <code>x30</code> 指出是哪個函式進來，那個函式前面就放著自己的 ops 指標。第一行 <code>bic</code> 處理函式開頭多一條 <code>bti</code> 的情形：這時 <code>x30</code> 是 F+12，對齊到 8 之後一樣減 16。')
 .p('callback 本身可能又呼叫到被追蹤的函式。所以每個 callback 開頭都要防遞迴：')
 .code({ file: 'kernel/trace/trace_functions.c', fn: 'function_trace_call(unsigned long ip, unsigned long parent_ip,', near: 200, focus: { bit: 'bit = ftrace_test_recursion_trylock(ip, parent_ip);', rec: 'trace_function(tr, ip, parent_ip, trace_ctx, NULL);', un: 'ftrace_test_recursion_unlock(bit);' } })
 .conclude('<b>把「要叫誰」放在呼叫點旁邊</b>，熱路徑省掉查表。寫 ftrace callback 時一定要做遞迴保護。',
@@ -56,7 +101,7 @@ P.chapter({ series: __dirname + '/series.json', n: 3 })
 .p('這就是 <code>tracepoint</code>：原始碼裡一行 <code>trace_sched_process_fork(current, p);</code>，展開後是一個受 <b>static key</b> 控制的分支：')
 .code({ file: TP, fn: '#define __DECLARE_TRACE(name, proto, args, cond, data_proto)', near: 309, end: 'static inline void trace_call__##name(proto)', from: 'static inline void trace_##name(proto)				\\', to: '__do_trace_##name(args);			\\', title: '__DECLARE_TRACE（節錄）',
   focus: { key: 'if (static_branch_unlikely(&__tracepoint_##name.key))	\\' } })
-.p('<code>static_branch_unlikely()</code> 和 <code>if (flag)</code> 不同：它編出一個 <b>NOP</b>，不讀任何變數。啟用時把那個 NOP 改寫成跳到冷區的 <code>b</code>：')
+.p('<code>static_branch_unlikely()</code> 和 <code>if (flag)</code> 不同：它編出一個 <b>NOP</b>，不讀任何變數。啟用時把那個 NOP 改寫成跳到冷區的 <code>b</code>（改寫的過程見 Ch1 第 5 回的動畫）：')
 .code({ file: 'arch/arm64/kernel/jump_label.c', fn: 'bool arch_jump_label_transform_queue(struct jump_entry *entry,', focus: { b: 'insn = aarch64_insn_gen_branch_imm(jump_entry_code(entry),', nop: 'insn = aarch64_insn_gen_nop();', w: 'aarch64_insn_patch_text_nosync(addr, insn);' } })
 .fig({ type: 'table', id: 'cmp', title: '兩種追蹤來源', cols: ['', 'function tracer', 'tracepoint'], rows: [
     { cells: ['位置', '幾乎每個函式入口', '作者挑的位置'] },
@@ -70,7 +115,7 @@ P.chapter({ series: __dirname + '/series.json', n: 3 })
 .section('讓記錄本身便宜，而且不追到自己', {
   goal: '高頻事件寫得進去，寫的人不互相爭鎖，追蹤程式也不會遞迴爆掉。',
   problem: '開了 function tracer，每秒可能有上百萬筆。若寫進一個全域 buffer，CPU 之間一直搶同一條 cache line，量到的行為已經不是原本的行為。而寫 buffer 的程式本身也是核心函式，被追蹤到就無限遞迴。' })
-.p('trace ring buffer <b>每顆 CPU 一份</b>。寫入分保留和提交兩步，和 printk 一樣，但寫者只跟「打斷自己的人」協調：')
+.p('trace ring buffer <b>每顆 CPU 一份</b>。寫入分保留和提交兩步，和 printk 一樣（第 1 回的動畫），但寫者只跟「打斷自己的人」協調：')
 .code({ file: 'kernel/trace/ring_buffer.c', fn: 'ring_buffer_lock_reserve(struct trace_buffer *buffer, unsigned long length)',
   focus: { pre: 'preempt_disable_notrace();', cpu: 'cpu_buffer = buffer->buffers[cpu];', rec: 'if (unlikely(trace_recursive_lock(cpu_buffer)))', rsv: 'event = rb_reserve_next_event(buffer, cpu_buffer, length);' } })
 .p('注意用的是 <code>preempt_disable_notrace()</code>。一般版本本身可能被追蹤。同樣的道理，追蹤子系統的目錄在編譯時<b>拿掉 ftrace 的編譯旗標</b>：')

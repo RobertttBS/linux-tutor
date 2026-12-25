@@ -32,14 +32,67 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
 .section('斷點留著，原指令搬到別處執行', {
   goal: '原本那條指令照樣生效，而且斷點從不拿掉。',
   problem: '最簡單的做法：命中時換回原指令、單步、再換成斷點。可是換回去的那一瞬間，別的 CPU 執行同一個函式就直接穿過，漏掉事件。' })
+.p('先看斷點拿掉的那段時間，CPU 1 會遇到什麼：')
+.fig({ type: 'timeline', id: 'miss', title: '斷點拿掉的那一刻，別的 CPU 就溜過去了',
+  alt: '假設命中後換回原指令，CPU 1 在這段時間執行同一處，不會進例外，事件就漏掉。實際上斷點一直留著，兩顆 CPU 都會命中',
+  width: 390, height: 324, legend: '上半是假設的做法，核心沒有這樣做。不按比例。',
+  items: {
+    h1: { shape: 'text', x: 8, y: 18, size: 14, anchor: 'start', label: '假設：命中後把原指令換回去' },
+    a0: { shape: 'text', x: 8, y: 54, size: 14, anchor: 'start', label: '探點' },
+    a1: { shape: 'bar', x: 66, y: 54, w: 84, h: 28, label: '斷點', tone: 'warn' },
+    a2: { shape: 'bar', x: 154, y: 54, w: 136, h: 28, label: '原指令' },
+    a3: { shape: 'bar', x: 294, y: 54, w: 90, h: 28, label: '斷點', tone: 'warn' },
+    b0: { shape: 'text', x: 8, y: 94, size: 14, anchor: 'start', label: 'CPU 0' },
+    b1: { shape: 'bar', x: 100, y: 94, w: 50, h: 28, label: '命中', tone: 'ok' },
+    b2: { shape: 'bar', x: 154, y: 94, w: 136, h: 28, label: '原地跑原指令' },
+    c0: { shape: 'text', x: 8, y: 134, size: 14, anchor: 'start', label: 'CPU 1' },
+    c1: { shape: 'bar', x: 190, y: 134, w: 72, h: 28, label: '直接通過', tone: 'red' },
+    r1: { shape: 'text', x: 270, y: 134, size: 14, anchor: 'start', label: '漏掉一次', tone: 'red' },
+    h2: { shape: 'text', x: 8, y: 188, size: 14, anchor: 'start', label: '實際：斷點一直留著' },
+    d0: { shape: 'text', x: 8, y: 224, size: 14, anchor: 'start', label: '探點' },
+    d1: { shape: 'bar', x: 66, y: 224, w: 318, h: 28, label: '斷點', tone: 'warn' },
+    e0: { shape: 'text', x: 8, y: 264, size: 14, anchor: 'start', label: 'CPU 0' },
+    e1: { shape: 'bar', x: 100, y: 264, w: 50, h: 28, label: '命中', tone: 'ok' },
+    e2: { shape: 'bar', x: 154, y: 264, w: 136, h: 28, label: '到別處跑原指令' },
+    f0: { shape: 'text', x: 8, y: 304, size: 14, anchor: 'start', label: 'CPU 1' },
+    f1: { shape: 'bar', x: 190, y: 304, w: 72, h: 28, label: '命中', tone: 'ok' } },
+  edges: {}, hot: ['c1', 'f1'] })
+.p('所以探點上的斷點不能拿掉，原指令要另外找地方執行。')
 .p('註冊時就把原指令<b>複製到另一塊可執行記憶體</b>（XOL slot，execute out of line），後面緊接第二個斷點：')
 .code({ file: AK, fn: 'static void __kprobes arch_prepare_ss_slot(struct kprobe *p)', focus: { c: 'aarch64_insn_patch_text_nosync(addr, le32_to_cpu(p->opcode));', s: 'aarch64_insn_patch_text_nosync(addr + 1, BRK64_OPCODE_KPROBES_SS);', r: 'p->ainsn.xol_restore = (unsigned long) p->addr +' } })
-.fig({ type: 'memory', id: 'xol', title: 'armed 之後的兩塊記憶體（探 +0）', regions: [
-    { id: 'm-brk', label: 'brk #0x4', sub: 'kp_target+0', w: 3, cls: 'hot' }, { id: 'm-rest', label: '其餘指令', sub: '不動', w: 4, cls: 'data' }, { id: 'gap', label: '⋯', w: 1, cls: 'dim' }, { id: 'm-copy', label: 'mov x9, x30', sub: 'slot+0', w: 3, cls: 'meta' }, { id: 'm-ss', label: 'brk #0x6', sub: 'slot+4', w: 3, cls: 'hot' } ],
-  ptrs: [ { id: 'p1', label: 'probe 位址', at: 'm-brk' }, { id: 'p2', label: 'xol_insn', at: 'm-copy' } ] })
+.p('探 <code>kp_target+0</code> 時，一次命中會這樣繞一圈：')
+.fig({ type: 'tree', id: 'xol', title: '繞去旁邊跑一條，再回到下一條',
+  alt: '探點 kp_target+0 是 brk。第一次例外後改到 slot 執行抄來的原指令，slot 的第二條 brk 引發第二次例外，回到 kp_target+4 繼續',
+  width: 390, height: 262, legend: '探點在 kp_target+0。兩塊記憶體不相鄰，間距沒有畫出來。灰色那格的內容沒有改，之後照常執行。',
+  items: {
+    h1: { shape: 'text', x: 30, y: 18, size: 14, anchor: 'start', label: 'kp_target' },
+    h2: { shape: 'text', x: 244, y: 18, size: 14, anchor: 'start', label: 'slot（另一塊記憶體）' },
+    l0: { shape: 'text', x: 4, y: 66, size: 13, anchor: 'start', label: '+0' },
+    l4: { shape: 'text', x: 4, y: 136, size: 13, anchor: 'start', label: '+4' },
+    l8: { shape: 'text', x: 4, y: 206, size: 13, anchor: 'start', label: '+8' },
+    p0: { shape: 'box', x: 92, y: 66, w: 124, h: 48, label: 'brk #0x4', sub: '探點', tone: 'warn' },
+    p4: { shape: 'box', x: 92, y: 136, w: 124, h: 48, label: 'nop', sub: '從這裡繼續', tone: 'ok' },
+    p8: { shape: 'box', x: 92, y: 206, w: 124, h: 48, label: 'add', tone: 'mute' },
+    s0: { shape: 'box', x: 314, y: 66, w: 124, h: 48, label: 'mov x9, x30', sub: '抄來的原指令', tone: 'accent' },
+    s4: { shape: 'box', x: 314, y: 136, w: 124, h: 48, label: 'brk #0x6', sub: '第二個斷點', tone: 'warn' } },
+  edges: { a: { from: 'p0', to: 's0', label: '例外 1' }, b: { from: 's0', to: 's4' }, c: { from: 's4', to: 'p4', label: '例外 2' } }, hot: ['a', 'c'] })
+.p('slot 的位址記在 <code>xol_insn</code>，回來的位址記在 <code>xol_restore</code>。中間什麼時候跑 handler，下一節再看。')
 .p('但有些指令搬家後意思就變了：分支的目標是<b>相對 PC</b> 的、讀 literal 的也是。解碼器先分類：')
 .code({ file: DE, fn: 'static bool __kprobes aarch64_insn_is_steppable(u32 insn)', from: 'if (aarch64_insn_uses_literal(insn) ||', to: 'aarch64_insn_is_mops(insn))', title: 'aarch64_insn_is_steppable()（節錄：不能搬的類別）', focus: { lit: 'if (aarch64_insn_uses_literal(insn) ||', ex: 'aarch64_insn_is_exclusive(insn) ||' } })
-.p('不能搬但好模擬的（<code>b</code>、<code>bl</code>、<code>cbz</code>、<code>adr</code>、<code>ret</code>…）用 C 函式<b>直接改暫存器和 pc</b>，不配 slot。兩者都不行就拒絕註冊。<code>ldxr</code>／<code>stxr</code> 之間也不能探：單步的例外會讓 exclusive 失敗，迴圈永遠不結束。')
+.p('以分支指令 <code>b</code> 為例，看它搬家後跳到哪裡：')
+.fig({ type: 'tree', id: 'rel', title: '「往前跳 0x40」搬家後就跳錯地方',
+  alt: 'b 指令記的是距離。在探點執行會跳到 F+0x40；假設抄到 slot 執行，會跳到 S+0x40，那裡不是要去的程式',
+  width: 390, height: 210, legend: 'F 是探點位址，S 是 slot 位址，0x40 是舉例。下排是假設，核心不會把分支指令放進 slot。',
+  items: {
+    h1: { shape: 'text', x: 8, y: 18, size: 14, anchor: 'start', label: '在探點執行' },
+    a: { shape: 'box', x: 90, y: 62, w: 160, h: 48, label: 'b +0x40', sub: '位址 F' },
+    at: { shape: 'box', x: 302, y: 62, w: 160, h: 48, label: 'F+0x40', sub: '要去的地方', tone: 'ok' },
+    h2: { shape: 'text', x: 8, y: 120, size: 14, anchor: 'start', label: '假設：抄到 slot 執行' },
+    b: { shape: 'box', x: 90, y: 166, w: 160, h: 48, label: 'b +0x40', sub: '位址 S', tone: 'warn' },
+    bt: { shape: 'box', x: 302, y: 166, w: 160, h: 48, label: 'S+0x40', sub: '不相干的位置', tone: 'red' } },
+  edges: { x: { from: 'a', to: 'at' }, y: { from: 'b', to: 'bt' } }, hot: ['bt', 'y'] })
+.p('指令一個位元都沒變，目標卻變了。所以同一個函式在這段節錄之前，已經先把分支指令排除。')
+.p('不能搬但好模擬的（<code>b</code>、<code>bl</code>、<code>cbz</code>、<code>adr</code>、<code>ret</code>、讀 literal 的 <code>ldr</code>…）用 C 函式<b>直接改暫存器和 pc</b>，不配 slot。兩者都不行就拒絕註冊。<code>ldxr</code>／<code>stxr</code> 之間也不能探：單步的例外會讓 exclusive 失敗，迴圈永遠不結束。')
 .conclude('<b>手法：原地只放轉向的指令，原內容搬去別處執行</b>；搬不動的就用軟體模擬。',
   { proof: '探 +0 後讀到 <code>+0=d4200080</code>（<code>brk</code>），保存的 <code>opcode=aa1e03e9</code>，slot 內容是 <code>aa1e03e9 d42000c0</code>。', cite: [DE, '* Instructions which load PC relative literals are not going to work'] })
 
@@ -72,6 +125,32 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
 .code({ file: AK, fn: 'void __kprobes arch_arm_kprobe(struct kprobe *p)', focus: { p: 'aarch64_insn_patch_text(&addr, &insn, 1);' } })
 .code({ file: 'arch/arm64/kernel/patching.c', fn: 'static int __kprobes aarch64_insn_patch_text_cb(void *arg)', focus: { m: 'if (atomic_inc_return(&pp->cpu_count) == num_online_cpus()) {', w: 'ret = aarch64_insn_patch_text_nosync(pp->text_addrs[i],', spin: 'cpu_relax();', isb: 'isb();' } })
 .p('這個 callback 經 <code>stop_machine</code> 在<b>每一顆 CPU</b> 上同時執行。最後到的那顆動手改，其他人原地等，改完各做一次 <code>isb()</code> 丟掉已預取的指令。所以註冊和移除很貴，而且會打擾整台機器。')
+.p('兩顆 CPU 的時間排起來是這樣：')
+.fig({ type: 'timeline', id: 'stop', title: '全部停下來，只有一顆動手換指令',
+  alt: 'CPU 1 先停下來等 CPU 0。兩顆都停下後一起關中斷，最後到的 CPU 0 換指令，CPU 1 原地等。換好後 CPU 1 做一次 isb，兩顆才一起繼續',
+  width: 390, height: 232, legend: '以兩顆 CPU 為例，不按比例。「最後到」是關中斷之後再數一次，和誰最後停下無關，哪一顆都有可能。',
+  items: {
+    n1: { shape: 'text', x: 150, y: 14, size: 14, label: '都停下了' },
+    n2: { shape: 'text', x: 258, y: 14, size: 14, label: '換好了' },
+    v1: { shape: 'vline', x: 150, y: 96, h: 140 },
+    v2: { shape: 'vline', x: 258, y: 96, h: 140 },
+    a0: { shape: 'text', x: 4, y: 52, size: 14, anchor: 'start', label: 'CPU 0' },
+    a1: { shape: 'bar', x: 56, y: 52, w: 92, h: 28, label: '原本的工作' },
+    a2: { shape: 'bar', x: 152, y: 52, w: 104, h: 28, label: '換指令', tone: 'accent' },
+    a3: { shape: 'bar', x: 260, y: 52, w: 50, h: 28, label: '等' },
+    a4: { shape: 'bar', x: 314, y: 52, w: 72, h: 28, label: '繼續', tone: 'ok' },
+    b0: { shape: 'text', x: 4, y: 100, size: 14, anchor: 'start', label: 'CPU 1' },
+    b1: { shape: 'bar', x: 56, y: 100, w: 44, h: 28, label: '工作' },
+    b2: { shape: 'bar', x: 104, y: 100, w: 44, h: 28, label: '等' },
+    b3: { shape: 'bar', x: 152, y: 100, w: 104, h: 28, label: '原地等', tone: 'warn' },
+    b4: { shape: 'bar', x: 260, y: 100, w: 50, h: 28, label: 'isb', tone: 'accent' },
+    b5: { shape: 'bar', x: 314, y: 100, w: 72, h: 28, label: '繼續', tone: 'ok' },
+    c0: { shape: 'text', x: 4, y: 148, size: 14, anchor: 'start', label: '中斷' },
+    c1: { shape: 'bar', x: 152, y: 148, w: 158, h: 28, label: '兩顆都關著' },
+    t1: { shape: 'text', x: 4, y: 190, size: 14, anchor: 'start', label: '這次最後到的是 CPU 0，由它動手改。' },
+    t2: { shape: 'text', x: 4, y: 214, size: 14, anchor: 'start', label: '換的時候，CPU 1 只在原地等，不會跑到那條指令。', tone: 'ok' } },
+  edges: {}, hot: ['a2', 'b3'] })
+.p('沒有 CPU 會在換到一半時執行那條指令，代價是每顆 CPU 都要停下手上的工作。')
 .aside('<p>移除時 <code>unregister_kprobe()</code> 還要等 RCU grace period，確定沒有 CPU 還在 handler 或 slot 裡，才能釋放。模組卸載前必須先 unregister。</p>', { kind: 'deep' })
 .conclude('<b>手法：改得了的範圍越廣，同步成本越高</b>。註冊 kprobe 一次叫停全機，別在熱路徑上反覆註冊。',
   { proof: '<code>removed: +0=aa1e03e9 +4=d503201f +8=8b000400</code>：移除後指令與註冊前完全相同。', cite: ['arch/arm64/kernel/patching.c', 'return stop_machine_cpuslocked(aarch64_insn_patch_text_cb, &patch,'] })

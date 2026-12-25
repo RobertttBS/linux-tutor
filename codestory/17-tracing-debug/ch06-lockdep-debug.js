@@ -10,10 +10,10 @@ P.chapter({ series: __dirname + '/series.json', n: 6 })
 
 .section('抓出牽涉記憶體回收的隱形死結', {
   goal: '在記憶體充足的測試機上，就發現「低記憶體時才會發生」的死結。',
-  problem: '配置記憶體時如果不夠，核心會當場回收，回收途中會呼叫檔案系統和各種 shrinker。如果它們要的鎖正是你配置時握著的那把，就自己等自己。測試機記憶體很多，回收幾乎不發生，跑一萬次都不會中。' })
+  problem: '配置記憶體時如果不夠，核心會當場回收，回收途中會呼叫檔案系統和各種 shrinker（負責交還快取的函式）。如果它們要的鎖正是你配置時握著的那把，就自己等自己。測試機記憶體很多，回收幾乎不發生，跑一萬次都不會中。' })
 .p('解法是把「可能回收」當成拿一把<b>假的鎖</b>。可以直接回收、而且帶 <code>__GFP_FS</code> 的配置，不管這次有沒有真的回收，都在 lockdep 上拿放一次：')
 .code({ file: PA, fn: 'void fs_reclaim_acquire(gfp_t gfp_mask)', focus: { ctx: 'gfp_mask = current_gfp_context(gfp_mask);', need: 'if (__need_reclaim(gfp_mask)) {', fs: 'if (gfp_mask & __GFP_FS)', acq: '__fs_reclaim_acquire(_RET_IP_);' } })
-.p('回收端也拿同一把假鎖。於是「拿著 <code>cache_lock</code> 配置」記下一條邊 <code>cache_lock → fs_reclaim</code>，「回收中拿 <code>cache_lock</code>」記下 <code>fs_reclaim → cache_lock</code>，兩條湊成環。')
+.p('回收端也拿同一把假鎖。於是「拿著 <code>cache_lock</code> 配置」記下一條邊 <code>cache_lock → fs_reclaim</code>，「回收中拿 <code>cache_lock</code>」記下 <code>fs_reclaim → cache_lock</code>，兩條湊成環。這個環的圖見 Ch11 第 6 回。')
 .p('測試模組三步：先模擬 shrinker 拿一次鎖，再用 <code>GFP_NOFS</code> 持鎖配置，最後用 <code>GFP_KERNEL</code> 持鎖配置：')
 .fig({ type: 'chain', id: 'seq', items: [
     { id: 's1', fn: 'demo_shrink()', depth: 0, note: '邊 fs_reclaim → cache_lock' },
@@ -22,6 +22,20 @@ P.chapter({ series: __dirname + '/series.json', n: 6 })
 .p('沒報不代表沒事。<code>GFP_NOFS</code> 只是清掉 <code>__GFP_FS</code>，直接回收照樣會呼叫 shrinker。只有<b>自己檢查這個旗標</b>的 shrinker 會退出，例如檔案系統的：')
 .code({ file: 'fs/super.c', fn: 'static unsigned long super_cache_scan(struct shrinker *shrink,', from: 'if (!(sc->gfp_mask & __GFP_FS))', to: 'return SHRINK_STOP;', title: 'super_cache_scan()（節錄）', focus: { fs: 'if (!(sc->gfp_mask & __GFP_FS))' } })
 .p('一般 driver 的 shrinker 多半不看它。本例的 <code>demo_shrink()</code> 就是這種：<code>GFP_NOFS</code> 持 <code>cache_lock</code> 配置，回收仍可能走進它而自己等自己。修法是<b>把配置移到鎖外面</b>，或在 shrinker 裡用 <code>mutex_trylock()</code>，拿不到就放棄這次回收。')
+.p('下圖看 <code>GFP_NOFS</code> 配置真的走進回收時，兩種 shrinker 各會怎樣：')
+.fig({ type: 'tree', id: 'nofs', title: 'GFP_NOFS 只讓會看旗標的 shrinker 退出',
+  alt: '假設記憶體不夠。拿著 cache_lock 用 GFP_NOFS 配置，直接回收仍會呼叫 shrinker。會看旗標的發現沒有 __GFP_FS 就退出。不看旗標的去拿 cache_lock，自己等自己',
+  width: 390, height: 382, legend: '這條路沒有實測。範例模組的 demo_shrink() 只是模擬，沒有真的登記成 shrinker。',
+  items: {
+    t: { shape: 'text', x: 195, y: 16, size: 14, label: '假設：記憶體不夠，demo_shrink() 有登記' },
+    a: { shape: 'box', x: 195, y: 64, w: 236, h: 50, label: '拿著 cache_lock', sub: 'kmalloc(…, GFP_NOFS)', tone: 'accent' },
+    r: { shape: 'box', x: 195, y: 156, w: 236, h: 50, label: '直接回收', sub: '照樣會呼叫 shrinker' },
+    f: { shape: 'box', x: 98, y: 254, w: 172, h: 52, label: '會看旗標的', sub: '例如檔案系統' },
+    d: { shape: 'box', x: 292, y: 254, w: 172, h: 52, label: '不看旗標的', sub: '例如 demo_shrink()', tone: 'warn' },
+    fo: { shape: 'box', x: 98, y: 352, w: 172, h: 42, label: '退出，沒事', tone: 'ok' },
+    dd: { shape: 'box', x: 292, y: 352, w: 172, h: 42, label: '自己等自己', tone: 'red' } },
+  edges: { ar: { from: 'a', to: 'r' }, rf: { from: 'r', to: 'f' }, rd: { from: 'r', to: 'd' }, ff: { from: 'f', to: 'fo', label: '沒 __GFP_FS' }, dx: { from: 'd', to: 'dd', label: '拿 cache_lock' } }, hot: ['dd'] })
+.p('對 shrinker 來說旗標只是提示，所以 lockdep 對 <code>GFP_NOFS</code> 安靜時，右邊那條路仍然在。')
 .aside('<p>要擋的對象確定是檢查 <code>__GFP_FS</code>／<code>__GFP_IO</code> 的程式時，用 <code>memalloc_nofs_save()</code>／<code>memalloc_noio_save()</code> 包住整段區間，比到處寫旗標清楚。</p>', { kind: 'deep' })
 .conclude('<b>手法：替看不見的相依（回收、flush、等 worker）做 lockdep 標註</b>，讓少見路徑變成每次都被檢查。',
   { proof: '模組印出 <code>shrink path done</code>、<code>insert GFP_NOFS done</code> 之後，<code>GFP_KERNEL</code> 那次回報 <code>possible circular locking dependency detected</code>。全程沒有真的發生回收或卡住。', cite: [PA, 'static bool __need_reclaim(gfp_t gfp_mask)'] })
@@ -64,14 +78,39 @@ P.chapter({ series: __dirname + '/series.json', n: 6 })
   goal: '兩個 task 一直不動時，不靠事先的檢查也能看出誰在等什麼。',
   problem: 'lockdep 只認得有標註的相依。拿著鎖去等一個永遠不會來的事件，鎖的順序完全正確，它不會說話。這時要看現場：誰在睡、睡在哪。' })
 .p('模組開兩個 thread：第一個拿著 <code>cache_lock</code> 等 completion，第二個搶同一把鎖。然後用 SysRq 的 <code>w</code> 傾印所有 blocked（<code>D</code> 狀態）task 的 stack：')
-.fig({ type: 'flow', id: 'wait', title: '一條等待鏈', nodes: [
-    { id: 'w', label: 'ch17_waiter', sub: '__mutex_lock', kind: 'code', col: 1, row: 1 },
-    { id: 'h', label: 'ch17_holder', sub: '等 completion', kind: 'code', col: 3, row: 1 },
-    { id: 'e', label: 'complete()', sub: '永遠沒人呼叫', kind: 'bad', col: 5, row: 1 } ],
-  edges: [ { from: 'w', to: 'h', kind: 'pass', label: '等鎖' }, { from: 'h', to: 'e', kind: 'pass', label: '等事件' } ],
-  caption: '讀 blocked task 清單的方法：從睡在 mutex 的往上找持有者，直到找到一個不是在等鎖的人。' })
+.fig({ type: 'tree', id: 'wait', title: '沿著「在等誰」走，找到不是在等鎖的人',
+  alt: 'ch17_waiter 等 cache_lock，cache_lock 在 ch17_holder 手上，ch17_holder 等 complete()，但沒有人會呼叫它',
+  width: 390, height: 338, legend: '灰色格子是不會發生的呼叫。',
+  items: {
+    w: { shape: 'box', x: 110, y: 34, w: 192, h: 50, label: 'ch17_waiter', sub: '停在 __mutex_lock' },
+    l: { shape: 'box', x: 110, y: 124, w: 192, h: 44, label: 'cache_lock', tone: 'accent' },
+    h: { shape: 'box', x: 110, y: 214, w: 192, h: 50, label: 'ch17_holder', sub: '停在 wait_for_completion', tone: 'warn' },
+    c: { shape: 'box', x: 110, y: 306, w: 192, h: 44, label: 'complete()', tone: 'mute' },
+    t1: { shape: 'text', x: 222, y: 113, size: 14, anchor: 'start', label: 'lockdep 認得這把鎖，' },
+    t2: { shape: 'text', x: 222, y: 135, size: 14, anchor: 'start', label: '順序也沒有錯' },
+    t3: { shape: 'text', x: 222, y: 203, size: 14, anchor: 'start', label: '不是在等鎖，', tone: 'warn' },
+    t4: { shape: 'text', x: 222, y: 225, size: 14, anchor: 'start', label: '問題從這裡查', tone: 'warn' },
+    t5: { shape: 'text', x: 222, y: 306, size: 14, anchor: 'start', label: '沒有人會呼叫', tone: 'red' } },
+  edges: { a: { from: 'w', to: 'l', label: '等' }, b: { from: 'l', to: 'h', label: '在它手上' }, d: { from: 'h', to: 'c', label: '等' } }, hot: ['h'] })
+.p('讀 blocked task 清單的方法：從睡在 mutex 的往上找持有者，直到找到一個不是在等鎖的人。')
 .p('核心可以自動做這件事。<code>CONFIG_DETECT_HUNG_TASK</code> 定期掃描，判斷準則是「不可中斷睡眠，而且這段時間一次都沒被切換過」：')
 .code({ file: 'kernel/hung_task.c', fn: 'static bool task_is_hung(struct task_struct *t, unsigned long timeout)', from: 'if (!(state & TASK_UNINTERRUPTIBLE) ||', to: 'return true;', skip: [['* When a freshly created task is scheduled once', 'return false;']], title: 'task_is_hung()（節錄）', focus: { st: 'if (!(state & TASK_UNINTERRUPTIBLE) ||', sw: 'if (switch_count != t->last_switch_count) {', tm: 'if (time_is_after_jiffies(t->last_switch_time + timeout * HZ))' } })
+.p('把這段判斷放到時間軸上，看卡住之後要經過幾次掃描才回報：')
+.fig({ type: 'timeline', id: 'hung', title: '第一次掃描只記下，下一次還沒動才回報',
+  alt: '假設 task 在第 50 秒卡住。第 120 秒的掃描看到切換次數變了，只記下來。第 240 秒次數沒變才回報，這時實際卡了 190 秒，報告寫約 120 秒',
+  width: 390, height: 274, legend: '逾時用預設的 120 秒，掃描間隔也是 120 秒。省略掃描本身花的時間。沒有實測：B1、B2 沒開這個選項。',
+  items: {
+    v0: { shape: 'vline', x: 30, y: 114, h: 164 }, v1: { shape: 'vline', x: 174, y: 114, h: 164 }, v2: { shape: 'vline', x: 318, y: 114, h: 164 },
+    n0: { shape: 'text', x: 30, y: 18, size: 14, label: '0 秒' }, n1: { shape: 'text', x: 174, y: 18, size: 14, label: '120 秒掃描' }, n2: { shape: 'text', x: 318, y: 18, size: 14, label: '240 秒掃描' },
+    k0: { shape: 'text', x: 36, y: 50, size: 14, anchor: 'start', label: '假設第 50 秒卡住' },
+    a1: { shape: 'bar', x: 30, y: 80, w: 60, h: 28, label: '正常', tone: 'ok' },
+    a2: { shape: 'bar', x: 90, y: 80, w: 294, h: 28, label: '卡在 D 狀態，沒再被切換', tone: 'warn' },
+    b1: { shape: 'bar', x: 90, y: 124, w: 228, h: 28, label: '實際卡了 190 秒' },
+    b2: { shape: 'bar', x: 174, y: 162, w: 144, h: 28, label: '報告寫約 120 秒', tone: 'accent' },
+    c1: { shape: 'box', x: 128, y: 226, w: 184, h: 54, label: '切換次數變了', sub: '記下次數和時間，先放過' },
+    c2: { shape: 'box', x: 310, y: 226, w: 152, h: 54, label: '次數沒變', sub: '滿 120 秒，回報', tone: 'accent' } },
+  edges: {}, hot: ['c2'] })
+.p('回報時已經卡了 190 秒，報告寫的卻是約 120 秒，因為它從第一次記下的時間算起。')
 .p('arm64 defconfig 出來的 <code>B1</code>、<code>B2</code> <b>沒有開</b>這個選項，也沒開 soft lockup 偵測（CPU 一直不讓出的另一類卡住）。查卡死問題時自己加進 config。')
 .aside('<p>卡到連 shell 都不能用時，從 serial console 送 SysRq（break 再按 <code>w</code>、<code>l</code>、<code>t</code>）。能不能用看 <code>kernel.sysrq</code> 的設定。</p>', { kind: 'deep' })
 .conclude('<b>lockdep 證明順序，blocked task 清單顯示現場</b>。兩者互補。',
@@ -102,7 +141,7 @@ P.chapter({ series: __dirname + '/series.json', n: 6 })
     { cells: ['<code>PROVE_LOCKING</code>', '鎖順序、情境錯誤', '每次拿放鎖記錄相依'] },
     { cells: ['<code>DEBUG_ATOMIC_SLEEP</code>', '在不可睡的地方睡', '每個可能睡的點多一次檢查'] },
     { cells: ['<code>DEBUG_LIST</code>', '串列指標毀損', '每次增刪檢查鄰居'] },
-    { cells: ['<code>SLUB_DEBUG</code>', 'redzone、poison（開機 <code>slub_debug=</code> 啟用）', '啟用後配置變慢、物件變大'] },
+    { cells: ['<code>SLUB_DEBUG</code>', 'redzone、poison（開機 <code>slab_debug=</code> 啟用）', '啟用後配置變慢、物件變大'] },
     { cells: ['<code>DEBUG_KMEMLEAK</code>', '沒人指到卻沒釋放的配置', '記錄每次配置；要掃描記憶體'] },
     { cells: ['<code>KFENCE</code>', '抽樣的記憶體錯誤', '固定大小的 pool，可常開'] } ] })
 .p('送 patch 前，在開了這些選項的核心上把你改過的路徑跑一遍，包含錯誤處理路徑。<code>Documentation/process/submit-checklist.rst</code> 列了建議開啟的清單。')

@@ -7,6 +7,11 @@ const CM = 'mm/kasan/common.c';
 const QU = 'mm/kasan/quarantine.c';
 const KF = 'mm/kfence/core.c';
 const DOC = 'Documentation/dev-tools/kasan.rst';
+// 靜態圖的物件：文字（置中、靠左）、方塊、時間條（起點到終點）
+const T = (x, y, label, o = {}) => ({ shape: 'text', x, y, label, size: 14, ...o });
+const L = (x, y, label, o = {}) => T(x, y, label, { anchor: 'start', ...o });
+const B = (x, y, w, h, label, o = {}) => ({ shape: 'box', x, y, w, h, label, ...o });
+const bar = (x1, x2, y, label, tone = 'plain') => ({ shape: 'bar', x: x1, y, w: x2 - x1, h: 28, label, tone });
 
 P.chapter({ series: __dirname + '/series.json', n: 5 })
 .recall('<p>ftrace 和 kprobe 回答「程式走了哪裡」。這回的問題是記憶體寫壞：越界寫入或釋放後使用當下不會出事，很久以後才在無關的地方當掉，那時的 oops 指不到兇手。這回用 build <code>B2</code>（<code>CONFIG_KASAN</code>、<code>CONFIG_KFENCE</code>）。</p>')
@@ -25,10 +30,18 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
 .p('編譯器在每次讀寫前插入檢查。邏輯是這樣（1 位元組版本）：')
 .code({ file: GE, fn: 'static __always_inline bool memory_is_poisoned_1(const void *addr)', focus: { r: 's8 shadow_value = *(s8 *)kasan_mem_to_shadow(addr);', z: 'if (unlikely(shadow_value)) {', last: 'return unlikely(last_accessible_byte >= shadow_value);' } })
 .p('<code>s8</code> 是<b>有號</b>的：<code>0xfc</code> 這類毒值是負數，「位元組序號 ≥ 負數」永遠成立，所以同一個比較同時處理了「部分可用」和「完全不可用」。')
-.p('用模組直接讀 shadow，看 <code>kmalloc(100)</code> 前後：')
-.fig({ type: 'memory', id: 'obj', title: 'kmalloc(100) 的格子與它的 shadow', regions: [
-    { id: 'z0', label: '前一格的尾端', sub: 'fc', w: 2, cls: 'dim' }, { id: 'ok', label: '位元組 0～95', sub: '00 ×12', w: 9, cls: 'ok' }, { id: 'part', label: '96～103', sub: '04', w: 2, cls: 'hot' }, { id: 'red', label: '104～127', sub: 'fc', w: 3, cls: 'bad' } ],
-  ptrs: [ { id: 'p100', label: 'p[100] 落在這格的後半', at: 'part' } ] })
+.p('用模組直接讀 shadow，看 <code>kmalloc(100)</code> 前後。下圖取尾端三格，看影子怎麼決定放行或報錯：')
+.fig({ type: 'tree', id: 'obj', title: '一格 8 個位元組，影子記著前幾個能碰',
+  alt: 'kmalloc(100) 的尾端三格。88 到 95 的影子是 00，96 到 103 是 04，104 到 111 是 fc。寫 p[99] 放行，寫 p[100] 和 p[104] 報錯',
+  width: 390, height: 318, legend: '只畫尾端三格：前面 0～87 的影子都是 00，後面到 127 都是 fc。灰色是整格都不能碰的 redzone。序號從 0 算起，fc 當成有號數是 −4。',
+  items: { h1: L(8, 18, 'p 的第幾個位元組'), m0: B(70, 56, 116, 44, '88～95', { tone: 'ok' }), m1: B(195, 56, 116, 44, '96～103', { tone: 'warn' }), m2: B(320, 56, 116, 44, '104～111', { tone: 'mute' }),
+    h2: L(8, 108, '影子'), s0: B(70, 142, 60, 40, '00', { tone: 'ok' }), s1: B(195, 142, 60, 40, '04', { tone: 'warn' }), s2: B(320, 142, 60, 40, 'fc', { tone: 'mute' }),
+    h3: L(8, 196, '寫 1 個位元組時，拿格內的序號和影子比'),
+    r1: L(8, 228, 'p[99]'), q1: L(72, 228, '格內序號 3，3 ≥ 4 不成立'), z1: L(290, 228, '放行', { tone: 'ok' }),
+    r2: L(8, 260, 'p[100]'), q2: L(72, 260, '格內序號 4，4 ≥ 4 成立'), z2: L(290, 260, '報錯', { tone: 'red' }),
+    r3: L(8, 292, 'p[104]'), q3: L(72, 292, '格內序號 0，0 ≥ −4 成立'), z3: L(290, 292, '報錯', { tone: 'red' }) },
+  edges: { a: { from: 'm0', to: 's0' }, b: { from: 'm1', to: 's1' }, c: { from: 'm2', to: 's2' } }, hot: ['s1'] })
+.p('影子是 <code>00</code> 時直接放行，不必比序號。')
 .conclude('<b>手法：另開一份縮小的影子資料描述本體</b>。1/8 的記憶體換到位元組等級的精確度。',
   { proof: '模組讀到 <code>fc 00 00 … 00 04 fc fc fc fc</code>（從 <code>p-8</code> 起每 8 位元組一個值）。寫 <code>p[99]</code> 沒事，寫 <code>p[100]</code> 立刻回報 <code>slab-out-of-bounds</code>。', cite: [DOC, 'Generic KASAN dedicates 1/8th of kernel memory to its shadow memory (16TB'] })
 
@@ -37,8 +50,18 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
   problem: 'SLUB 剛釋放的物件通常馬上配給下一個人。之後舊指標讀到的是合法的新物件，shadow 是 00，什麼都檢查不出來。' })
 .p('<code>kfree()</code> 時 KASAN 先把物件塗成 <code>fb</code> 並記下釋放者，接著<b>扣住物件</b>不還給 SLUB：')
 .code({ file: CM, fn: 'bool __kasan_slab_free(struct kmem_cache *cache, void *object, bool init,', from: 'poison_slab_object(cache, object, init);', to: 'return true;', title: '__kasan_slab_free()（節錄）', focus: { p: 'poison_slab_object(cache, object, init);', q: 'if (kasan_quarantine_put(cache, object))' } })
-.p('扣住的地方叫 <code>quarantine</code>：先放 per-CPU 清單，滿了再整批搬到全域清單。全域清單超過上限才把最舊的真正釋放：')
+.p('扣住的地方叫 <code>quarantine</code>：先放 per-CPU 清單，滿了再整批搬到全域清單。全域清單超過上限後，下一次可以睡眠的配置會把最舊的真正釋放：')
 .code({ file: QU, fn: 'bool kasan_quarantine_put(struct kmem_cache *cache, void *object)', from: 'q = this_cpu_ptr(&cpu_quarantine);', to: 'qlist_move_all(q, &temp);', title: 'kasan_quarantine_put()（節錄）', focus: { pc: 'qlist_put(q, &meta->quarantine_link, cache->size);', lim: 'if (unlikely(q->bytes > QUARANTINE_PERCPU_SIZE)) {' } })
+.p('同一塊記憶體，比較不扣住和扣住時，舊指標會讀到什麼：')
+.fig({ type: 'timeline', id: 'qr', title: '扣住期間用舊指標，就會被抓到',
+  alt: '假設不扣住：釋放後馬上配給別人，舊指標讀到合法物件，沒有報告。KASAN 扣住期間影子是 fb，讀了就報錯。離開扣留區又配給別人之後，就抓不到',
+  width: 390, height: 312, legend: '同一塊記憶體由左到右的狀態，不按比例。灰色是已釋放、不能碰，開頭那格的影子可能是 fa。省略一段：離開扣留區後、配給別人之前，影子還沒清掉，讀了仍會報錯。',
+  items: { h1: L(8, 16, '假設：有影子，但釋放後不扣住'), a1: bar(8, 108, 48, '第一個主人'), a2: bar(112, 384, 48, '第二個主人，影子 00', 'accent'),
+    u1: B(196, 106, 112, 36, '用舊指標讀'), t1: L(262, 106, '沒報，漏掉', { tone: 'warn' }),
+    h2: L(8, 168, '實際：KASAN 先扣住'), b1: bar(8, 108, 200, '第一個主人'), b2: bar(112, 280, 200, '扣住，影子 fb', 'mute'), b3: bar(284, 384, 200, '第二個主人', 'accent'),
+    u2: B(196, 258, 112, 36, '用舊指標讀'), t2: T(196, 292, '報錯', { tone: 'red' }), u3: B(328, 258, 112, 36, '這時才讀'), t3: T(328, 292, '沒報，漏掉', { tone: 'warn' }) },
+  edges: { e1: { from: 'u1', to: 'a2' }, e2: { from: 'u2', to: 'b2' }, e3: { from: 'u3', to: 'b3' } }, hot: ['b2'] })
+.p('扣住越久，抓到的機會越大；實際追一個 use-after-free 的過程在 Ch26 第 2 回。')
 .p('配置紀錄放在 KASAN 把格子放大後多出來的 <b>metadata</b> 裡，釋放紀錄通常就寫在已釋放的物件本身（call stack 內容存在另一個共用的 stack depot）。所以 <code>B2</code> 上每個 slab 物件都比 <code>B1</code> 佔更多記憶體，佈局也不同。這是「加了除錯選項 bug 就消失」的原因之一。')
 .conclude('<b>手法：延後重用，讓錯誤有時間被看見</b>。quarantine 有上限，間隔太久的 use-after-free 仍可能漏掉。',
   { proof: '同一個模組 free 後立刻再 <code>kmalloc</code>：<code>B1</code> 拿到<b>同一個位址</b>（<code>same address after free+alloc: 1</code>），<code>B2</code> 是 <code>0</code>；<code>B2</code> 再讀舊指標回報 <code>slab-use-after-free</code>。', cite: [DOC, 'Generic KASAN is the only mode that delays the reuse of freed objects via'] })
@@ -83,11 +106,16 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
 .code({ file: 'include/linux/kfence.h', fn: 'static __always_inline void *kfence_alloc(struct kmem_cache *s, size_t size, gfp_t flags)', focus: { k: 'if (!static_branch_likely(&kfence_allocation_key))', g: 'if (likely(atomic_read(&kfence_allocation_gate) > 0))', a: 'return __kfence_alloc(s, size, flags);' } })
 .p('<code>gate</code> 由計時器週期性打開（<code>CONFIG_KFENCE_SAMPLE_INTERVAL=100</code> 毫秒），一個週期只放行一次配置。被選中的物件獨佔一頁，兩側各有一個沒有映射的 guard page；<b>隨機靠左或靠右放</b>：')
 .code({ file: KF, fn: 'static void *kfence_guarded_alloc(struct kmem_cache *cache, size_t size, gfp_t gfp,', from: 'if (random_right_allocate) {', to: 'meta->addr = ALIGN_DOWN(meta->addr, cache->align);', title: 'kfence_guarded_alloc()（節錄：擺放位置）', focus: { r: 'meta->addr += PAGE_SIZE - size;', al: 'meta->addr = ALIGN_DOWN(meta->addr, cache->align);' } })
-.fig({ type: 'memory', id: 'kf', title: '寫 p[128]（size = 100）', states: [
-    { name: '靠右放', note: '物件占 3968～4067。p+128 是下一頁的 guard page，當場 fault。但 p[100]～p[127] 落在右側 canary，要到 kfree 才報。', regions: [
-      { id: 'g1', label: 'guard', w: 3, cls: 'bad' }, { id: 'pad', label: 'canary', w: 5, cls: 'meta' }, { id: 'o', label: '物件 100', sub: 'offset 3968', w: 3, cls: 'data' }, { id: 'pad2', label: 'canary', sub: 'p[100]～p[127]', w: 4, cls: 'meta' }, { id: 'g2', label: 'guard', sub: 'p+128', w: 3, cls: 'hot' } ], ptrs: [ { id: 'p', label: 'p', at: 'o' } ] },
-    { name: '靠左放', note: 'p+128 還在同一頁，當下沒事。釋放時檢查 canary 才發現被改過。', regions: [
-      { id: 'g1', label: 'guard', w: 3, cls: 'bad' }, { id: 'o', label: '物件 100', sub: 'offset 0', w: 3, cls: 'data' }, { id: 'pad', label: 'canary', sub: 'p+128 在這裡', w: 5, cls: 'hot' }, { id: 'g2', label: 'guard', w: 3, cls: 'bad' } ], ptrs: [ { id: 'p', label: 'p', at: 'o' } ] } ] })
+.p('兩種放法都寫 <code>p[128]</code>，比較落在哪裡：')
+.fig({ type: 'tree', id: 'kf', title: '同樣寫 p[128]，靠哪邊放決定何時發現',
+  alt: '靠右放時 p[128] 落在下一頁的 guard，當場報錯。靠左放時落在同一頁的 canary，kfree 檢查時才報錯',
+  width: 390, height: 312, legend: '寬度不按比例，數字是位元組。guard 是沒有映射的頁，一碰就出錯。canary 是預先填好的固定內容，平常到 kfree 時才檢查有沒有被改。',
+  items: { h1: L(8, 18, '靠右放：物件從頁內 3968 開始'), a0: B(36, 56, 60, 44, 'guard', { tone: 'mute' }), a1: B(120, 56, 100, 44, 'canary', { sub: '3968' }), a2: B(212, 56, 76, 44, '物件', { sub: '100', tone: 'accent' }), a3: B(288, 56, 68, 44, 'canary', { sub: '28' }), a4: B(356, 56, 60, 44, 'guard', { tone: 'red' }),
+    w1: B(318, 126, 136, 36, '寫 p[128]'), r1: L(8, 126, '碰到 guard，當場報錯', { tone: 'red' }),
+    h2: L(8, 180, '靠左放：物件從頁內 0 開始'), b0: B(36, 218, 60, 44, 'guard', { tone: 'mute' }), b1: B(108, 218, 76, 44, '物件', { sub: '100', tone: 'accent' }), b2: B(236, 218, 172, 44, 'canary', { sub: '3996', tone: 'warn' }), b3: B(356, 218, 60, 44, 'guard', { tone: 'mute' }),
+    w2: B(236, 288, 116, 36, '寫 p[128]'), r2: L(8, 288, '當場沒事，kfree 才報', { tone: 'warn' }) },
+  edges: { e1: { from: 'w1', to: 'a4' }, e2: { from: 'w2', to: 'b2' } }, hot: ['a4', 'b2'] })
+.p('靠右放時要往下對齊 128，物件占 3968～4067，所以 <code>p[100]</code>～<code>p[127]</code> 落在右側 canary，也要到 <code>kfree</code> 才報。')
 .p('頁中沒被用到的位元組先填上固定的 <b>canary</b> 樣式。物件兩側都有：靠右放時，右邊仍可能因對齊剩下一段。所以同一類越界有兩種報告：<code>out-of-bounds write</code>（當場）或 <code>memory corruption</code>（<code>kfree</code> 時）。fault 的處理接在第 2 回的 <code>__do_kernel_fault()</code> 裡，報完解除保護、讓程式繼續跑。')
 .conclude('<b>手法：用抽樣換取常開</b>。單機抓到的機率低，靠長時間和大量機器累積。',
   { proof: '模組連續 <code>kmalloc(100)</code> 並寫 <code>p[128]</code>：第 3 個抽中的物件 offset 是 3968，回報 <code>out-of-bounds write … 128B right of kfence-#235</code>；其餘 offset 0 的回報 <code>memory corruption</code>。', cite: ['Documentation/dev-tools/kfence.rst', 'performance overhead. Compared to KASAN, KFENCE trades performance for'] })
