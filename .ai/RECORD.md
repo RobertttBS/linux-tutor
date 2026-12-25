@@ -2,7 +2,7 @@
 
 ## Current state
 
-Status: 26 章的正文、圖和圖解頁都完成，已全部 commit，沒有 push。
+Status: 26 章的正文、圖和圖解頁都完成，已全部 commit。2026-12-25 使用者同意後 push 到私人 repo `RobertttBS/linux-tutor`（origin/main）；之後的 push 仍要先問。
 Last meaningful update: 2026-12-25（全書補圖與圖解頁檢查完成）
 Current milestone: 第一輪完成
 Current blocking issue: 無
