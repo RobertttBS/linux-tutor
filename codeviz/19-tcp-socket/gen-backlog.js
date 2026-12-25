@@ -89,7 +89,7 @@ const list = s.bl.splice(0);
 st('take', '<code>__release_sock()</code> 把整條清單摘下，放開 <code>slock</code> 再逐一處理。新到的封包可以同時掛到已清空的清單上。',
   { lane: 0, short: '摘清單', simple: '整串拿走，讓新來的能繼續排。', deep: '<code>sk_backlog.len</code> 要等整個迴圈結束才歸 0，避免惡意來源讓迴圈永遠跑不完。', cite: [S, 'Doing the zeroing here guarantee we can not loop forever'] },
   { active: ['take'], focus: ['bl', 'tcp'] });
-st('run', '每個 skb 交給 <code>sk_backlog_rcv()</code>，也就是 <code>tcp_v4_do_rcv()</code>。和平常 softirq 走的是同一支函式，只是這次跑在 process context。',
+st('run', '每個 skb 交給 <code>sk_backlog_rcv()</code>，也就是 <code>tcp_v4_do_rcv()</code>。和平常 softirq 走的是同一支函式，只是這次跑在 process 脈絡。',
   { lane: 0, short: '處理', simple: '用同一套收包程式處理排隊的資料。' }, { focus: ['tcp'] });
 for (const x of list) { s.rq.push(x); s.rcv_nxt = x.end; }
 st('queue', '資料依序，<code>tcp_queue_rcv()</code> 更新 <code>rcv_nxt</code> 並排進 receive queue。',
@@ -109,7 +109,7 @@ s.slock = '已放開';
 const x = s.rq.shift(); s.app += x.end - x.seq; s.copied_seq = x.end;
 st('copy2', `迴圈 <code>continue</code>，這次 receive queue 有 ${x.n}，複製給應用。<code>copied_seq</code> 到 ${s.copied_seq}。`,
   { lane: 0, short: '複製 B+C', simple: '剛處理好的資料同一次呼叫就拿到。' }, { active: ['copy'], focus: ['rq', 'rapp'] });
-s.owned = 0;
-st('own0', '返回前 <code>release_sock()</code> 清 <code>owned</code>。它清之前會再看一次 backlog 和延後旗標，有等鎖的人就叫醒。',
+s.owned = 0; s.slock = 'process 持有';
+st('own0', '返回前 <code>release_sock()</code> 清 <code>owned</code>。它清之前會再看一次 backlog 和延後旗標，有等鎖的人就叫醒，最後才放開 <code>slock</code>。',
   { lane: 0, short: '解鎖', simple: '拿掉「使用中」，下一個人可以進來。', cite: [S, 'if (unlikely(sk->sk_backlog.tail))'] }, { focus: ['lock.owned'] });
 T.emit(require('path').join(__dirname, 'backlog.html'));
