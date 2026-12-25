@@ -29,7 +29,7 @@ P.chapter({ series, n: 5 })
 .code({ file: 'lib/tests/list-test.c', fn: 'static void list_test_list_add_tail(struct kunit *test)', focus: { e: 'KUNIT_EXPECT_PTR_EQ(test, list.next, &a);' } })
 .p('我們的三個 case 分別測空、滿、繞回。邊界值是這類環形緩衝區最容易錯的地方。註冊用一個巨集：')
 .code({ file: 'include/kunit/test.h', fn: '#define __kunit_test_suites(unique_array, ...)', end: '__used __section(".kunit_test_suites") = { __VA_ARGS__ }', focus: { s: '__section(".kunit_test_suites")' } })
-.p('<code>kunit_test_suite()</code> 展開後只是把指標放進一個特定的 section。編成 module 時，載入就執行；編進 kernel 時，開機晚期執行。所以新增測試不用改任何中央清單。')
+.p('<code>kunit_test_suite()</code> 展開後只是把指標放進一個特定的 section。編成 module 時，載入就執行；編進 kernel 時，開機晚期執行。所以新增測試不用改任何中央清單。這和 Ch1 第 3 回的 initcall 表是同一招。')
 .p('把 <code>- 1</code> 拿掉再編、再開機載入：')
 .p(pre(`
 $ tools/module.sh apps/ch25-lab b3
@@ -72,13 +72,19 @@ Internal error: Oops: 0000000096000046 [#1]  SMP
     # oops_in_test: internal error occurred preventing test case from running: -4
     not ok 3 oops_in_test
     ok 4 still_runs`))
-.fig({ type: 'flow', id: 'tc', title: '一個 case 的生命週期', nodes: [
-    { id: 't-run', label: 'kunit_run_tests', sub: '逐個 case', kind: 'code', col: 1, row: 1 },
-    { id: 't-th', label: 'try thread', sub: '跑 case 本體', kind: 'code', col: 2, row: 1 },
-    { id: 't-cl', label: 'cleanup thread', sub: 'exit 與資源清理', kind: 'code', col: 2, row: 2 },
-    { id: 't-end', label: 'ok / not ok', kind: 'ok', col: 3, row: 1 } ],
-  edges: [ { from: 't-run', to: 't-th', kind: 'call', label: '建立、等' }, { from: 't-run', to: 't-cl', kind: 'call', label: '再建一條', route: 'vh' }, { from: 't-th', to: 't-end', kind: 'pass' } ],
-  caption: '本體正常結束、abort、oops、逾時，都回到同一個呼叫端。' })
+.p('把這四個 case 按時間排開。看每一列停在哪裡，再看最上面那條有沒有斷：')
+.fig({ type: 'timeline', id: 'tc', title: '測試本體死了，等它的人還在',
+  alt: '呼叫端從頭到尾都在。四個 case 由上到下依序執行，每個先開一條 thread 跑本體，再開另一條做清理，最後才由呼叫端印結果。EXPECT 失敗會跑完，ASSERT 失敗和 oops 停在半路，但清理和下一個 case 都照常進行',
+  width: 390, height: 280, legend: '四個 case 由上到下一個接一個跑，除了最上面那條，每條橫條（包括清理）都是一條新的 thread。黃色是有失敗但跑完，紅色是停在半路。寬度不按比例。',
+  items: {
+    k: { shape: 'bar', x: 8, y: 22, w: 374, h: 28, label: '呼叫端 kunit_run_tests：一直在', tone: 'accent' },
+    h1: { shape: 'text', x: 116, y: 58, label: '先跑本體', size: 13, anchor: 'start' }, h2: { shape: 'text', x: 252, y: 58, label: '再清理', size: 13, anchor: 'start' }, h3: { shape: 'text', x: 326, y: 58, label: '才印結果', size: 13, anchor: 'start' },
+    n1: { shape: 'text', x: 8, y: 92, label: '1 EXPECT 失敗', size: 13, anchor: 'start' }, a1: { shape: 'bar', x: 116, y: 92, w: 124, h: 28, label: '記下來，跑完', tone: 'warn' }, c1: { shape: 'bar', x: 252, y: 92, w: 64, h: 28, label: '清理' }, r1: { shape: 'text', x: 330, y: 92, label: 'not ok', size: 13, anchor: 'start' },
+    n2: { shape: 'text', x: 8, y: 146, label: '2 ASSERT 失敗', size: 13, anchor: 'start' }, a2: { shape: 'bar', x: 116, y: 146, w: 68, h: 28, label: '停在這', tone: 'red' }, c2: { shape: 'bar', x: 252, y: 146, w: 64, h: 28, label: '清理' }, r2: { shape: 'text', x: 330, y: 146, label: 'not ok', size: 13, anchor: 'start' },
+    n3: { shape: 'text', x: 8, y: 200, label: '3 寫 NULL', size: 13, anchor: 'start' }, a3: { shape: 'bar', x: 116, y: 200, w: 68, h: 28, label: 'oops', tone: 'red' }, c3: { shape: 'bar', x: 252, y: 200, w: 64, h: 28, label: '清理' }, r3: { shape: 'text', x: 330, y: 200, label: 'not ok', size: 13, anchor: 'start' },
+    n4: { shape: 'text', x: 8, y: 254, label: '4 正常', size: 13, anchor: 'start' }, a4: { shape: 'bar', x: 116, y: 254, w: 124, h: 28, label: '照樣執行', tone: 'ok' }, c4: { shape: 'bar', x: 252, y: 254, w: 64, h: 28, label: '清理' }, r4: { shape: 'text', x: 330, y: 254, label: 'ok', size: 13, anchor: 'start', tone: 'ok' } },
+  edges: {}, hot: ['k', 'a4'] })
+.p('死掉的是跑測試的那條 thread，呼叫端還在，所以能接著清理、印結果、跑下一個 case。逾時的時候，呼叫端會要求那條 thread 停下，等它結束後也走同一條路；它一直不結束，呼叫端就一直等。')
 .aside('<p>oops 並非沒有代價。死掉的 thread 可能還拿著鎖、留著沒釋放的記憶體；後面的 case 照跑，但結果未必可信。而且 <code>panic_on_oops</code> 開著時整台會停。跑完本例，<code>/proc/sys/kernel/tainted</code> 是 266368，包含 out-of-tree module、oops、test 三個旗標。</p>', { kind: 'warn', title: '能繼續，不代表乾淨' })
 .p('case 本體之後，清理（suite 的 <code>exit</code> 和 <code>kunit_kmalloc()</code> 這類受管資源）在<b>另一條</b> thread 做。用 GDB 在開機時數：<code>B3</code> 內建的 list 測試有 39+18+8 = 65 個 case，到 <code>/init</code> 之前一共起了 130 條。',
   { cite: [KT, 'kunit_try_catch_init(try_catch,', 594] })

@@ -50,6 +50,21 @@ Use '--' to separate paths from revisions, like this:
 .p('單一樣式怎麼比對：')
 .code({ file: GM, fn: 'sub file_match_pattern {', focus: { sl: "if (substr($pattern, -1) eq \"/\") {", depth: 'if ($s1 == $s2 || $pattern =~ /\\(\\?:/) {' } })
 .p('樣式結尾是 <code>/</code>：路徑開頭符合就算，子目錄全包。否則還要求兩邊的 <code>/</code> 數量相同。所以 <code>lib/*</code> 比得到 <code>lib/list_debug.c</code>，比不到 <code>lib/tests/list-test.c</code>。')
+.p('下圖的兩個檔案都在 <code>lib/</code> 底下，看各自落在哪個框裡。')
+.fig({ type: 'tree', id: 'pat', title: 'lib/* 只包到這一層，lib/ 才包到底',
+  alt: 'lib 目錄裡有 list_debug.c 和子目錄 tests，tests 裡有 list-test.c。樣式 lib/* 只比得到第一層的 list_debug.c；假設寫成結尾是斜線的 lib/，連 tests 裡的檔案都比得到',
+  width: 390, height: 256, legend: 'LIBRARY CODE 實際寫的是 lib/*，最外框的 lib/ 是拿來對照的假設寫法。綠色是 lib/* 比得到的檔案，灰色是比不到的。',
+  items: {
+    o: { shape: 'box', x: 195, y: 128, w: 374, h: 240 },
+    ot: { shape: 'text', x: 20, y: 26, label: '如果改寫成 lib/：兩個檔案都算', size: 14, anchor: 'start' },
+    i: { shape: 'box', x: 195, y: 92, w: 342, h: 82, tone: 'accent' },
+    it: { shape: 'text', x: 36, y: 68, label: '實際寫 lib/*：只有這一格算', size: 14, anchor: 'start' },
+    f1: { shape: 'box', x: 195, y: 104, w: 230, h: 40, label: 'lib/list_debug.c', tone: 'ok' },
+    d: { shape: 'box', x: 195, y: 192, w: 342, h: 92, tone: 'mute' },
+    dt: { shape: 'text', x: 36, y: 166, label: '子目錄 lib/tests/：多一條斜線', size: 14, anchor: 'start' },
+    f2: { shape: 'box', x: 195, y: 206, w: 230, h: 40, label: 'lib/tests/list-test.c', tone: 'mute' } },
+  edges: {}, hot: ['f2'] })
+.p('<code>MAINTAINERS</code> 另有一節指名 <code>lib/tests/list-test.c</code>，所以它有自己的收件人。')
 .code({ file: GM, fn: '# THE REST matches every file, so only fall back to it when no', end: 'delete $hash{$the_rest};' })
 .p('<code>THE REST</code> 只是保底：只要有別的節提供了 mailing list，它就被丟掉。三個實測：')
 .fig({ type: 'table', id: 'match', title: '同樣的指令，-f 三個不同檔案', cols: ['檔案', '中的節', '名單'], rows: [
@@ -76,12 +91,40 @@ Bob Refactor <bob@example.org> (blamed_fixes:1/1=100%)
 linux-kernel@vger.kernel.org (open list:LIBRARY CODE)`))
 .p('多了一個人：<code>Bob Refactor</code>，就是那個把 <code>- 1</code> 刪掉的 commit 的簽名者。所以 <code>Fixes:</code> 不只是紀錄，它會改變誰看得到你的修正。')
 .p('腳本另外會在<b>沒有精確比中</b>的檔案上，用最近一年的 git 簽名者補人（git fallback）。本教材的原始碼是 <code>--depth 1</code> 的 shallow clone，歷史只有一個 commit。在 <code>kernel/groups.c</code> 上不加 <code>--nogit</code>，腳本印出 <code>Bad divisor in main::vcs_assign: 0</code>，沒有補到任何人。<b>要寄真的 patch，用有完整歷史的 clone。</b>')
-.fig({ type: 'flow', id: 'src', title: '名單的三個來源', nodes: [
-    { id: 's-m', label: 'MAINTAINERS', sub: 'M: R: L:', kind: 'mem', col: 1, row: 1 },
-    { id: 's-f', label: 'Fixes: 指的 commit', sub: 'blamed_fixes', kind: 'mem', col: 1, row: 2 },
-    { id: 's-g', label: '近期 git 簽名者', sub: '沒精確比中時', kind: 'note', col: 1, row: 3 },
-    { id: 's-o', label: '收件人', kind: 'ok', col: 2, row: 2 } ],
-  edges: [ { from: 's-m', to: 's-o', kind: 'data' }, { from: 's-f', to: 's-o', kind: 'data' }, { from: 's-g', to: 's-o', kind: 'data', dashed: true } ] })
+.p('回到剛才那個 patch。下圖從頭走一次，看名單上的每個人是哪一步加進來的。程式碼是 Perl：<code>push(@x, 值)</code> 把值加進陣列，<code>$1</code> 是剛才比對抓到的字，<code>$hash{…}</code> 是查表。')
+.fig({ type: 'anim', id: 'list', title: '名單是從 patch 一步一步長出來的',
+  alt: '從 patch 讀出 Fixes 的 ID 和檔案路徑。路徑比中 LIBRARY CODE 和 THE REST 兩節，THE REST 被丟掉，留下的一節給出 Andrew Morton 和 linux-kernel，最後再加上 Fixes 指到的 commit 的簽名者 Bob',
+  width: 390, height: 324, legend: '結果和本節的實測輸出相同。程式碼節錄自主程式和 get_maintainers()，「…」是省略的部分；第 1 步還沒開始讀，所以沒有標出哪一行。這個 patch 有精確比中的節，不會用近期的 git 簽名者補人，所以沒畫。',
+  code: { cite: GM,
+    lines: ['# 主程式：先讀到 Fixes:，再讀到 +++', 'push(@fixes, $1) if ($email_fixes);', 'push(@files, $filename);',
+      '# get_maintainers()：$tvi 是某一節', 'if (file_match_pattern(…) && …) {', '    $hash{$tvi} = $value_pd; }',
+      'if (… $_ != $the_rest &&', '    section_has_list($_) …) {', '    delete $hash{$the_rest}; }', 'add_categories($line, ""); # 留下的節',
+      'foreach my $fix (@fixes) {', '    vcs_add_commit_signers($fix, …); }'],
+    src: [[], null, null, [], ['if (file_match_pattern($file, $value)) {', 'if ($pattern_depth == 0 ||'], ['$hash{$tvi} = $value_pd;', '}'],
+      ['if (defined($the_rest) &&', 'grep { $_ != $the_rest && section_has_list($_) } keys %hash) {'], ['grep { $_ != $the_rest && section_has_list($_) } keys %hash) {'], ['delete $hash{$the_rest};', '}'], 'add_categories($line, "");',
+      null, ['vcs_add_commit_signers($fix, "blamed_fixes");', '}']] },
+  items: {
+    p: { shape: 'box', x: 195, y: 30, w: 180, h: 44, label: '你的 patch', tone: 'accent' },
+    f: { shape: 'box', x: 100, y: 110, w: 170, h: 40, label: 'lib/ch25_ring.c' },
+    x: { shape: 'box', x: 300, y: 110, w: 160, h: 40, label: 'Fixes: fa845bf' },
+    s1: { shape: 'box', x: 68, y: 196, w: 126, h: 48, label: 'LIBRARY CODE', sub: '樣式 lib/*' },
+    s2: { shape: 'box', x: 195, y: 196, w: 98, h: 48, label: 'THE REST', sub: '樣式 */' },
+    c: { shape: 'box', x: 322, y: 196, w: 122, h: 48, label: '那個 commit', sub: '簽名的是 Bob' },
+    o1: { shape: 'box', x: 76, y: 290, w: 140, h: 48, label: 'Andrew Morton', sub: '和 linux-kernel', tone: 'ok' },
+    o2: { shape: 'box', x: 320, y: 290, w: 124, h: 48, label: 'Bob Refactor', sub: 'blamed_fixes', tone: 'ok' },
+    ol: { shape: 'text', x: 202, y: 290, label: '收件人', size: 14 } },
+  edges: { a: { from: 'p', to: 'f' }, b: { from: 'p', to: 'x' }, m1: { from: 'f', to: 's1' }, m2: { from: 'f', to: 's2' },
+    g1: { from: 's1', to: 'o1' }, n1: { from: 'x', to: 'c' }, g2: { from: 'c', to: 'o2' } },
+  hidden: ['f', 'x', 's1', 's2', 'c', 'o1', 'o2', 'ol', 'a', 'b', 'm1', 'm2', 'g1', 'n1', 'g2'],
+  steps: [
+    { say: '手上只有一個 patch 檔，還不知道要寄給誰。', hot: ['p'] },
+    { say: '讀到 Fixes: 那一行，先記下 commit ID，最後才用。', line: 1, show: ['x', 'b'], hot: ['x'] },
+    { say: '再往下讀到 diff，記下改了哪個檔。', line: 2, show: ['f', 'a'], hot: ['f'] },
+    { say: '拿路徑比對 MAINTAINERS 的每一節。中了兩節，因為 THE REST 什麼檔案都比得到。', line: 5, show: ['s1', 's2', 'm1', 'm2'], hot: ['s1', 's2'] },
+    { say: 'THE REST 以外還有一節有 mailing list，所以保底的 THE REST 被丟掉。', line: 8, hide: ['m2'], set: { s2: { tone: 'mute', sub: '丟掉' } }, hot: ['s2'] },
+    { say: '留下的那一節給出一個人和一個 list。', line: 9, show: ['o1', 'g1', 'ol'], hot: ['o1'] },
+    { say: '最後去 git 找 Fixes: 指的 commit，把簽名的人也加進名單。', line: 11, show: ['c', 'n1', 'o2', 'g2'], hot: ['c', 'o2'] } ] })
+.p('名單有兩個主要來源：<code>MAINTAINERS</code> 依路徑給出負責人，<code>Fixes:</code> 依歷史給出寫了那個 bug 的人。')
 .conclude('<b>手法：清單給固定的負責人，歷史給最了解那幾行的人</b>，兩者合起來。',
   { proof: '假 tree 裡的輸出多出 <code>Bob Refactor ... (blamed_fixes:1/1=100%)</code>。' })
 

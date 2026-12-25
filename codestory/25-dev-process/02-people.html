@@ -212,6 +212,430 @@ figure.fig .fx-swipe{display:none;font-size:13px;color:var(--mute)}
   svg [data-ref]{transition:none}
 }
 /* anim / tree / timeline：播放器樣式只在用到的頁面內嵌，外觀沿用本頁的 token */
+/* anim-figure player styles. Host vars (--panel --ink --mute --line --accent --active --chg) win when defined. */
+:root {
+  --af-bg: #f6f7f9;
+  --af-panel: #ffffff;
+  --af-ink: #1c2330;
+  --af-mute: #545e6e;
+  --af-line: #dfe3ea;
+  --af-accent: #174699;
+  --af-accent-stroke: #2f6fdd;
+  --af-active: #fff3bf;
+  --af-chg: #8f6000;
+  --af-plain-fill: #f8f9fb;
+  --af-plain-stroke: #9aa4b4;
+  --af-accent-fill: #edf3fe;
+  --af-ok-fill: #ebf7ef;
+  --af-ok-stroke: #257a44;
+  --af-ok-ink: #196134;
+  --af-warn-fill: #fff7df;
+  --af-warn-stroke: #a06a00;
+  --af-warn-ink: #7a5200;
+  --af-red-fill: #c23030;
+  --af-red-stroke: #8e1f1f;
+  --af-red-ink: #ffffff;
+  --af-red-text: #a32626;
+  --af-blk-fill: #2b3340;
+  --af-blk-stroke: #1c2330;
+  --af-blk-ink: #ffffff;
+  --af-mute-fill: #f1f3f6;
+  --af-mute-stroke: #7a8494;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --af-bg: #12151b;
+    --af-panel: #1b2029;
+    --af-ink: #e4e8ef;
+    --af-mute: #9aa7ba;
+    --af-line: #2c3441;
+    --af-accent: #a8c9ff;
+    --af-accent-stroke: #6ea3ff;
+    --af-active: #3d3510;
+    --af-chg: #e8b931;
+    --af-plain-fill: #232a35;
+    --af-plain-stroke: #586477;
+    --af-accent-fill: #1b2b4a;
+    --af-ok-fill: #173124;
+    --af-ok-stroke: #4ac97a;
+    --af-ok-ink: #8de0ad;
+    --af-warn-fill: #382c10;
+    --af-warn-stroke: #e0ac22;
+    --af-warn-ink: #f7d26a;
+    --af-red-fill: #b82d2d;
+    --af-red-stroke: #e57070;
+    --af-red-ink: #ffffff;
+    --af-red-text: #ff9d9d;
+    --af-blk-fill: #090c10;
+    --af-blk-stroke: #6e7b91;
+    --af-blk-ink: #f2f5fa;
+    --af-mute-fill: #1e242e;
+    --af-mute-stroke: #6c788b;
+  }
+}
+
+:root[data-theme="dark"] {
+  --af-bg: #12151b;
+  --af-panel: #1b2029;
+  --af-ink: #e4e8ef;
+  --af-mute: #9aa7ba;
+  --af-line: #2c3441;
+  --af-accent: #a8c9ff;
+  --af-accent-stroke: #6ea3ff;
+  --af-active: #3d3510;
+  --af-chg: #e8b931;
+  --af-plain-fill: #232a35;
+  --af-plain-stroke: #586477;
+  --af-accent-fill: #1b2b4a;
+  --af-ok-fill: #173124;
+  --af-ok-stroke: #4ac97a;
+  --af-ok-ink: #8de0ad;
+  --af-warn-fill: #382c10;
+  --af-warn-stroke: #e0ac22;
+  --af-warn-ink: #f7d26a;
+  --af-red-fill: #b82d2d;
+  --af-red-stroke: #e57070;
+  --af-red-ink: #ffffff;
+  --af-red-text: #ff9d9d;
+  --af-blk-fill: #090c10;
+  --af-blk-stroke: #6e7b91;
+  --af-blk-ink: #f2f5fa;
+  --af-mute-fill: #1e242e;
+  --af-mute-stroke: #6c788b;
+}
+
+.af-fig {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 16px;
+  background: var(--panel, var(--af-panel));
+  color: var(--ink, var(--af-ink));
+  border: 1px solid var(--line, var(--af-line));
+  border-radius: 10px;
+  font: 16px/1.6 system-ui, "PingFang TC", "Noto Sans TC", sans-serif;
+  overflow-x: hidden;
+}
+
+.af-fig:focus-visible {
+  outline: 2px solid var(--accent, var(--af-accent-stroke));
+  outline-offset: 2px;
+}
+
+.af-title {
+  margin: 0 0 10px;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.af-stage {
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.af-svg {
+  display: block;
+  margin: 0 auto;
+  width: 100%;
+  height: auto;
+  font-family: system-ui, "PingFang TC", "Noto Sans TC", sans-serif;
+}
+
+.af-legend {
+  margin: 8px 0 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--mute, var(--af-mute));
+}
+
+.af-code-wrap {
+  margin: 10px 0 0;
+  border: 1px solid var(--line, var(--af-line));
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.af-cite {
+  padding: 3px 10px;
+  font: 12px/1.4 ui-monospace, Menlo, Consolas, monospace;
+  color: var(--mute, var(--af-mute));
+  border-bottom: 1px solid var(--line, var(--af-line));
+  background: var(--af-plain-fill);
+}
+
+.af-code {
+  margin: 0;
+  padding: 4px 0;
+  font: 13px/1.65 ui-monospace, Menlo, Consolas, monospace;
+  overflow-x: auto;
+  max-width: 100%;
+}
+
+.af-line {
+  display: block;
+  width: max-content;
+  min-width: 100%;
+  box-sizing: border-box;
+  padding: 0 10px;
+  border-left: 3px solid transparent;
+  white-space: pre;
+}
+
+.af-line.af-on {
+  background: var(--active, var(--af-active));
+  border-left-color: var(--chg, var(--af-chg));
+  font-weight: 600;
+}
+
+.af-cap {
+  display: grid;
+  margin: 10px 0 8px;
+  line-height: 1.65;
+}
+
+.af-cap > span {
+  grid-area: 1 / 1;
+}
+
+.af-cap-sizer {
+  visibility: hidden;
+}
+
+.af-cap-live {
+  visibility: visible;
+}
+
+.af-ctrl {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.af-btn {
+  font: inherit;
+  font-size: 14px;
+  color: var(--ink, var(--af-ink));
+  background: transparent;
+  border: 1px solid var(--line, var(--af-line));
+  border-radius: 6px;
+  padding: 4px 14px;
+  cursor: pointer;
+}
+
+.af-btn:hover:not(:disabled) {
+  border-color: var(--mute, var(--af-mute));
+}
+
+.af-btn:focus-visible {
+  outline: 2px solid var(--accent, var(--af-accent-stroke));
+  outline-offset: 2px;
+}
+
+.af-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.af-count {
+  margin-left: 4px;
+  font-size: 14px;
+  color: var(--mute, var(--af-mute));
+  font-variant-numeric: tabular-nums;
+}
+
+/* SVG shapes and tones */
+.af-arr {
+  fill: var(--mute, var(--af-mute));
+}
+
+.af-arr-hot {
+  fill: var(--chg, var(--af-chg));
+}
+
+.af-edge line {
+  stroke: var(--mute, var(--af-mute));
+  stroke-width: 2;
+}
+
+.af-edge.af-dashed line {
+  stroke-dasharray: 6 4;
+}
+
+.af-edge.af-hot line {
+  stroke: var(--chg, var(--af-chg));
+  stroke-width: 4;
+}
+
+.af-edge-label {
+  font-size: 13px;
+  font-weight: 600;
+  fill: var(--ink, var(--af-ink));
+  paint-order: stroke fill;
+  stroke: var(--panel, var(--af-panel));
+  stroke-width: 5px;
+  stroke-linejoin: round;
+}
+
+.af-edge-label.af-hot {
+  font-weight: 700;
+}
+
+.af-body {
+  stroke-width: 2;
+}
+
+.af-label {
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.af-sub {
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.af-bar-label {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.af-free-text {
+  font-weight: 600;
+  fill: var(--ink, var(--af-ink));
+}
+.af-tone-accent .af-free-text { fill: var(--af-accent); }
+.af-tone-ok .af-free-text { fill: var(--af-ok-ink); }
+.af-tone-warn .af-free-text { fill: var(--af-warn-ink); }
+.af-tone-red .af-free-text { fill: var(--af-red-text); }
+.af-tone-mute .af-free-text { fill: var(--mute, var(--af-mute)); }
+
+.af-hot-ring {
+  fill: none;
+  stroke: var(--chg, var(--af-chg));
+  stroke-width: 2;
+  stroke-dasharray: 4 3;
+}
+
+.af-text-hot {
+  fill: var(--active, var(--af-active));
+  stroke: var(--chg, var(--af-chg));
+  stroke-width: 2;
+}
+
+.af-item.af-hot .af-body {
+  stroke: var(--chg, var(--af-chg));
+  stroke-width: 3.5;
+}
+
+.af-shape-vline .af-body {
+  stroke: var(--mute, var(--af-mute));
+  stroke-width: 2;
+  stroke-dasharray: 5 4;
+}
+
+.af-shape-vline.af-hot .af-body {
+  stroke: var(--chg, var(--af-chg));
+  stroke-width: 4;
+  stroke-dasharray: none;
+}
+
+/* Tones */
+.af-tone-plain .af-body {
+  fill: var(--af-plain-fill);
+  stroke: var(--af-plain-stroke);
+}
+.af-tone-plain .af-label,
+.af-tone-plain .af-sub,
+.af-tone-plain .af-bar-label {
+  fill: var(--ink, var(--af-ink));
+}
+
+.af-tone-accent .af-body {
+  fill: var(--af-accent-fill);
+  stroke: var(--af-accent-stroke);
+}
+.af-tone-accent .af-label,
+.af-tone-accent .af-sub,
+.af-tone-accent .af-bar-label {
+  fill: var(--af-accent);
+}
+
+.af-tone-ok .af-body {
+  fill: var(--af-ok-fill);
+  stroke: var(--af-ok-stroke);
+}
+.af-tone-ok .af-label,
+.af-tone-ok .af-sub,
+.af-tone-ok .af-bar-label {
+  fill: var(--af-ok-ink);
+}
+
+.af-tone-warn .af-body {
+  fill: var(--af-warn-fill);
+  stroke: var(--af-warn-stroke);
+}
+.af-tone-warn .af-label,
+.af-tone-warn .af-sub,
+.af-tone-warn .af-bar-label {
+  fill: var(--af-warn-ink);
+}
+
+.af-tone-red .af-body {
+  fill: var(--af-red-fill);
+  stroke: var(--af-red-stroke);
+}
+.af-tone-red .af-label,
+.af-tone-red .af-sub,
+.af-tone-red .af-bar-label {
+  fill: var(--af-red-ink);
+}
+
+.af-tone-black .af-body {
+  fill: var(--af-blk-fill);
+  stroke: var(--af-blk-stroke);
+}
+.af-tone-black .af-label,
+.af-tone-black .af-sub,
+.af-tone-black .af-bar-label {
+  fill: var(--af-blk-ink);
+}
+
+.af-tone-mute .af-body {
+  fill: var(--af-mute-fill);
+  stroke: var(--af-mute-stroke);
+  stroke-dasharray: 5 4;
+}
+.af-tone-mute .af-label,
+.af-tone-mute .af-sub,
+.af-tone-mute .af-bar-label {
+  fill: var(--mute, var(--af-mute));
+}
+
+/* 手機：長程式碼行自動換行，重點不會被切掉 */
+@media (max-width: 520px) {
+  .af-code {
+    font-size: 12px;
+  }
+  .af-line {
+    width: auto;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    padding-left: 26px;
+    text-indent: -16px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .af-fig, .af-fig * {
+    transition: none !important;
+    animation: none !important;
+  }
+}
 
 figure.fig .af-fig{max-width:none;overflow:visible;padding:0;border:0;background:none;--mute:var(--ink2);--chg:var(--need-ink)}
 figure.fig .af-svg{width:100%;overflow:visible}
@@ -224,9 +648,731 @@ figure.fig .af-next{border-color:var(--accent);color:var(--accent)}
 <body>
 <div class="top"><a id="home" href="index.html">⌂</a><span id="crumb"></span><span class="sp"></span><button id="theme" type="button" title="切換深淺色">◐</button></div>
 <div class="wrap" id="wrap"></div>
-<script></script>
+<script>/* 從 ~/.claude/skills/anim-figure 複製後修改；本專案以這份為準。
+   差異：mount(host, spec, {ref, onDraw}) 讓圖上的元素能跟正文互相點亮；沒有 steps 的 spec 畫成靜態圖，不顯示按鈕；
+   最後一步的播放鈕寫「重播」。
+   anim-figure player: classic script defining global AnimFigure = { mount }.
+   Also loadable in Node via require() for { stateAt, frameAt }. */
+(function (root) {
+  'use strict';
+
+  var SVG_NS = 'http://www.w3.org/2000/svg';
+  var TRANSITION_MS = 700;
+  // The line stops at the arrowhead's base, so a thick line never covers the tip.
+  var HEAD = 11, HEAD_HOT = 17, TIP_GAP = 2;
+  var figSeq = 0;
+
+  var SHAPE_DEFAULTS = {
+    circle: { r: 26, tone: 'plain' },
+    box: { w: 120, h: 44, tone: 'plain' },
+    tri: { w: 64, h: 54, tone: 'plain' },
+    bar: { w: 1, h: 24, tone: 'plain' },
+    vline: { h: 40, tone: 'plain' },
+    text: { size: 16, anchor: 'middle', tone: 'plain' },
+  };
+
+  function isWide(cp) {
+    return (
+      (cp >= 0x1100 && cp <= 0x115f) ||
+      (cp >= 0x2e80 && cp <= 0x303e) ||
+      (cp >= 0x3040 && cp <= 0xa4cf) ||
+      (cp >= 0xac00 && cp <= 0xd7a3) ||
+      (cp >= 0xf900 && cp <= 0xfaff) ||
+      (cp >= 0xfe10 && cp <= 0xfe6f) ||
+      (cp >= 0xff00 && cp <= 0xff60) ||
+      (cp >= 0xffe0 && cp <= 0xffe6) ||
+      (cp >= 0x20000 && cp <= 0x2fffd) ||
+      (cp >= 0x30000 && cp <= 0x3fffd)
+    );
+  }
+
+  function estTextWidth(text, size) {
+    var w = 0;
+    var s = String(text || '');
+    for (var i = 0; i < s.length; ) {
+      var cp = s.codePointAt(i);
+      w += isWide(cp) ? size : size * 0.58;
+      i += cp > 0xffff ? 2 : 1;
+    }
+    return w;
+  }
+
+  function clamp(v, lo, hi) {
+    return v < lo ? lo : v > hi ? hi : v;
+  }
+
+  function mix(a, b, k) {
+    return a + (b - a) * k;
+  }
+
+  function holdMs(say) {
+    return Math.max(1800, 90 * String(say || '').length);
+  }
+
+  function itemBox(it) {
+    var x = it.x, y = it.y;
+    if (it.shape === 'circle') {
+      var r = it.r;
+      return { x1: x - r, y1: y - r, x2: x + r, y2: y + r, cx: x, cy: y };
+    }
+    if (it.shape === 'box' || it.shape === 'tri') {
+      var hw = it.w / 2, hh = it.h / 2;
+      return { x1: x - hw, y1: y - hh, x2: x + hw, y2: y + hh, cx: x, cy: y };
+    }
+    if (it.shape === 'bar') {
+      var bh = it.h / 2;
+      return { x1: x, y1: y - bh, x2: x + it.w, y2: y + bh, cx: x + it.w / 2, cy: y };
+    }
+    if (it.shape === 'vline') {
+      var vh = it.h / 2;
+      return { x1: x, y1: y - vh, x2: x, y2: y + vh, cx: x, cy: y };
+    }
+    // text
+    var sz = it.size || 16;
+    var tw = estTextWidth(it.label, sz);
+    var anchor = it.anchor || 'middle';
+    var x1 = anchor === 'start' ? x : anchor === 'end' ? x - tw : x - tw / 2;
+    return {
+      x1: x1,
+      y1: y - sz * 0.5,
+      x2: x1 + tw,
+      y2: y + sz * 0.5,
+      cx: x1 + tw / 2,
+      cy: y,
+    };
+  }
+
+  // Ray from (cx, cy) along unit vector (dx, dy) against triangle edges.
+  function triBorder(it, dx, dy) {
+    var cx = it.x, cy = it.y, hw = it.w / 2, hh = it.h / 2;
+    var pts = [
+      [cx, cy - hh],
+      [cx + hw, cy + hh],
+      [cx - hw, cy + hh],
+    ];
+    var best = Infinity;
+    for (var i = 0; i < 3; i++) {
+      var p1 = pts[i], p2 = pts[(i + 1) % 3];
+      var sx = p2[0] - p1[0], sy = p2[1] - p1[1];
+      var denom = dx * sy - dy * sx;
+      if (Math.abs(denom) < 1e-9) continue;
+      var qx = p1[0] - cx, qy = p1[1] - cy;
+      var t = (qx * sy - qy * sx) / denom;
+      var u = (qx * dy - qy * dx) / denom;
+      if (t > 0 && u >= -1e-6 && u <= 1 + 1e-6 && t < best) best = t;
+    }
+    return isFinite(best) ? [cx + dx * best, cy + dy * best] : [cx, cy];
+  }
+
+  function boxBorder(b, dx, dy, pad) {
+    var hw = Math.max(0, (b.x2 - b.x1) / 2) + (pad || 0);
+    var hh = Math.max(0, (b.y2 - b.y1) / 2) + (pad || 0);
+    var tx = Math.abs(dx) > 1e-9 ? hw / Math.abs(dx) : Infinity;
+    var ty = Math.abs(dy) > 1e-9 ? hh / Math.abs(dy) : Infinity;
+    var t = Math.min(tx, ty);
+    if (!isFinite(t)) return [b.cx, b.cy];
+    return [b.cx + dx * t, b.cy + dy * t];
+  }
+
+  function borderPoint(it, dx, dy) {
+    if (it.shape === 'circle') {
+      return [it.x + dx * it.r, it.y + dy * it.r];
+    }
+    if (it.shape === 'tri') {
+      return triBorder(it, dx, dy);
+    }
+    var pad = it.shape === 'text' ? 2 : 0;
+    return boxBorder(itemBox(it), dx, dy, pad);
+  }
+
+  function stateAt(spec, stepIndex) {
+    var steps = spec.steps || [];
+    var idx = clamp(Math.floor(stepIndex), 0, Math.max(0, steps.length - 1));
+    var items = {};
+    var id;
+    for (id in spec.items) {
+      if (!Object.prototype.hasOwnProperty.call(spec.items, id)) continue;
+      var raw = spec.items[id];
+      var def = SHAPE_DEFAULTS[raw.shape] || {};
+      var it = {};
+      var k;
+      for (k in def) it[k] = def[k];
+      for (k in raw) {
+        if (Object.prototype.hasOwnProperty.call(raw, k)) it[k] = raw[k];
+      }
+      items[id] = it;
+    }
+
+    var hidden = Object.create(null);
+    if (Array.isArray(spec.hidden)) {
+      for (var h = 0; h < spec.hidden.length; h++) hidden[spec.hidden[h]] = true;
+    }
+
+    for (var s = 0; s <= idx; s++) {
+      var st = steps[s] || {};
+      if (st.set) {
+        for (id in st.set) {
+          if (!Object.prototype.hasOwnProperty.call(st.set, id) || !items[id]) continue;
+          var patch = st.set[id];
+          for (var p in patch) {
+            if (Object.prototype.hasOwnProperty.call(patch, p)) items[id][p] = patch[p];
+          }
+        }
+      }
+      if (Array.isArray(st.show)) {
+        for (var si = 0; si < st.show.length; si++) delete hidden[st.show[si]];
+      }
+      if (Array.isArray(st.hide)) {
+        for (var hi = 0; hi < st.hide.length; hi++) hidden[st.hide[hi]] = true;
+      }
+    }
+
+    for (id in items) items[id].visible = !hidden[id];
+
+    var edges = {};
+    if (spec.edges) {
+      for (id in spec.edges) {
+        if (!Object.prototype.hasOwnProperty.call(spec.edges, id)) continue;
+        var e = spec.edges[id];
+        var fromIt = items[e.from];
+        var toIt = items[e.to];
+        edges[id] = {
+          from: e.from,
+          to: e.to,
+          label: e.label,
+          dashed: !!e.dashed,
+          visible: !hidden[id] && !!(fromIt && fromIt.visible) && !!(toIt && toIt.visible),
+        };
+      }
+    }
+
+    var curStep = steps[idx] || {};
+    var hot = Array.isArray(curStep.hot) ? curStep.hot.slice() : [];
+    return {
+      step: idx,
+      say: curStep.say || '',
+      line: typeof curStep.line === 'number' ? curStep.line : null,
+      hot: hot,
+      items: items,
+      edges: edges,
+    };
+  }
+
+  var NUM_FIELDS = { x: 1, y: 1, w: 1, h: 1, r: 1, size: 1 };
+
+  function frameAt(spec, t) {
+    var steps = spec.steps || [];
+    var last = Math.max(0, steps.length - 1);
+    var ct = clamp(t, 0, last);
+    var i = Math.floor(ct);
+    var j = Math.min(i + 1, last);
+    var q = ct - i;
+    var k = q * q * (3 - 2 * q); // smoothstep
+
+    var a = stateAt(spec, i);
+    var b = stateAt(spec, j);
+    var cur = k < 0.5 ? a : b;
+    var hotSet = Object.create(null);
+    for (var hi = 0; hi < cur.hot.length; hi++) hotSet[cur.hot[hi]] = true;
+
+    var items = {};
+    var id;
+    for (id in a.items) {
+      var ai = a.items[id], bi = b.items[id], ci = k < 0.5 ? ai : bi;
+      var out = {};
+      var key;
+      for (key in ci) {
+        if (key === 'visible') continue;
+        if (NUM_FIELDS[key] && typeof ai[key] === 'number' && typeof bi[key] === 'number') {
+          out[key] = mix(ai[key], bi[key], k);
+        } else {
+          out[key] = ci[key];
+        }
+      }
+      out.opacity = mix(ai.visible ? 1 : 0, bi.visible ? 1 : 0, k);
+      out.visible = out.opacity > 0;
+      out.hot = !!hotSet[id];
+      items[id] = out;
+    }
+
+    var edges = {};
+    for (id in a.edges) {
+      var ae = a.edges[id], be = b.edges[id];
+      var op = mix(ae.visible ? 1 : 0, be.visible ? 1 : 0, k);
+      edges[id] = {
+        from: ae.from,
+        to: ae.to,
+        label: ae.label,
+        dashed: ae.dashed,
+        opacity: op,
+        visible: op > 0,
+        hot: !!hotSet[id],
+      };
+    }
+
+    return {
+      t: ct,
+      k: k,
+      step: cur.step,
+      say: cur.say,
+      line: cur.line,
+      hot: cur.hot,
+      items: items,
+      edges: edges,
+    };
+  }
+
+  function svgEl(tag, attrs, text) {
+    var node = document.createElementNS(SVG_NS, tag);
+    if (attrs) {
+      for (var k in attrs) {
+        if (attrs[k] !== undefined && attrs[k] !== null) {
+          node.setAttribute(k, String(attrs[k]));
+        }
+      }
+    }
+    if (text !== undefined && text !== null) node.textContent = String(text);
+    return node;
+  }
+
+  function htmlEl(tag, cls, text) {
+    var node = document.createElement(tag);
+    if (cls) node.className = cls;
+    if (text !== undefined && text !== null) node.textContent = String(text);
+    return node;
+  }
+
+  // 箭頭兩端與標籤中心。標籤離線的距離看方向：水平線留半個字高，垂直線留半個字寬。
+  function edgeGeom(edge, items) {
+    if (!edge.visible) return null;
+    var fIt = items[edge.from], tIt = items[edge.to];
+    if (!fIt || !tIt) return null;
+    var fb = itemBox(fIt), tb = itemBox(tIt);
+    var vx = tb.cx - fb.cx, vy = tb.cy - fb.cy;
+    var dist = Math.hypot(vx, vy);
+    if (dist < 1e-3) return null;
+    var dx = vx / dist, dy = vy / dist;
+    var p1 = borderPoint(fIt, dx, dy);
+    var p2 = borderPoint(tIt, -dx, -dy);
+    var back = (edge.hot ? HEAD_HOT : HEAD) + TIP_GAP;
+    var ex = p2[0] - dx * back;
+    var ey = p2[1] - dy * back;
+    if ((ex - p1[0]) * dx + (ey - p1[1]) * dy < 2) {
+      ex = p2[0];
+      ey = p2[1];
+    }
+    var nx = -dy, ny = dx;
+    if (ny > 0.1 || (Math.abs(ny) <= 0.1 && nx < 0)) {
+      nx = -nx;
+      ny = -ny;
+    }
+    var off = Math.abs(ny) * 12 + Math.abs(nx) * (estTextWidth(edge.label, 13) / 2 + 6);
+    return { p1: p1, ex: ex, ey: ey, lx: (p1[0] + ex) / 2 + nx * off, ly: (p1[1] + ey) / 2 + ny * off };
+  }
+
+  function renderEdge(edge, items, uid) {
+    var m = edgeGeom(edge, items);
+    if (!m) return null;
+    var p1 = m.p1, ex = m.ex, ey = m.ey;
+    var g = svgEl('g', {
+      class: 'af-edge' + (edge.hot ? ' af-hot' : '') + (edge.dashed ? ' af-dashed' : ''),
+      opacity: edge.opacity < 1 ? edge.opacity.toFixed(3) : undefined,
+    });
+    var markerId = uid + (edge.hot ? '-arr-hot' : '-arr');
+    g.appendChild(svgEl('line', {
+      x1: p1[0].toFixed(2),
+      y1: p1[1].toFixed(2),
+      x2: ex.toFixed(2),
+      y2: ey.toFixed(2),
+      'marker-end': 'url(#' + markerId + ')',
+    }));
+    if (edge.label) {
+      g.appendChild(svgEl('text', {
+        class: 'af-edge-label' + (edge.hot ? ' af-hot' : ''),
+        x: m.lx.toFixed(2),
+        y: m.ly.toFixed(2),
+        'text-anchor': 'middle',
+        'dominant-baseline': 'central',
+      }, edge.label));
+    }
+    return g;
+  }
+
+  function triPoints(x, y, hw, hh) {
+    return (
+      x.toFixed(2) + ',' + (y - hh).toFixed(2) + ' ' +
+      (x + hw).toFixed(2) + ',' + (y + hh).toFixed(2) + ' ' +
+      (x - hw).toFixed(2) + ',' + (y + hh).toFixed(2)
+    );
+  }
+
+  function renderItem(it) {
+    if (!it.visible) return null;
+    var tone = it.tone || 'plain';
+    var cls = 'af-item af-shape-' + it.shape + ' af-tone-' + tone + (it.hot ? ' af-hot' : '');
+    var g = svgEl('g', {
+      class: cls,
+      opacity: it.opacity < 1 ? it.opacity.toFixed(3) : undefined,
+    });
+    var x = it.x, y = it.y;
+
+    if (it.shape === 'circle') {
+      var r = it.r;
+      if (it.hot) {
+        g.appendChild(svgEl('circle', { class: 'af-hot-ring', cx: x, cy: y, r: r + 5 }));
+      }
+      g.appendChild(svgEl('circle', { class: 'af-body', cx: x, cy: y, r: r }));
+      if (it.label) {
+        g.appendChild(svgEl('text', {
+          class: 'af-label', x: x, y: it.sub ? y - 7 : y,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.label));
+      }
+      if (it.sub) {
+        g.appendChild(svgEl('text', {
+          class: 'af-sub', x: x, y: y + 10,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.sub));
+      }
+    } else if (it.shape === 'box') {
+      var hw = it.w / 2, hh = it.h / 2;
+      if (it.hot) {
+        g.appendChild(svgEl('rect', {
+          class: 'af-hot-ring', x: x - hw - 4.5, y: y - hh - 4.5,
+          width: it.w + 9, height: it.h + 9, rx: 10,
+        }));
+      }
+      g.appendChild(svgEl('rect', {
+        class: 'af-body', x: x - hw, y: y - hh, width: it.w, height: it.h, rx: 7,
+      }));
+      if (it.label) {
+        g.appendChild(svgEl('text', {
+          class: 'af-label', x: x, y: it.sub ? y - 9 : y,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.label));
+      }
+      if (it.sub) {
+        g.appendChild(svgEl('text', {
+          class: 'af-sub', x: x, y: y + 11,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.sub));
+      }
+    } else if (it.shape === 'tri') {
+      var thw = it.w / 2, thh = it.h / 2;
+      if (it.hot) {
+        g.appendChild(svgEl('polygon', {
+          class: 'af-hot-ring',
+          points: triPoints(x, y, thw + 6, thh + 6),
+        }));
+      }
+      g.appendChild(svgEl('polygon', {
+        class: 'af-body', points: triPoints(x, y, thw, thh),
+      }));
+      if (it.label) {
+        g.appendChild(svgEl('text', {
+          class: 'af-label', x: x, y: y + it.h * 0.16,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.label));
+      }
+    } else if (it.shape === 'bar') {
+      var bh = it.h / 2;
+      if (it.hot) {
+        g.appendChild(svgEl('rect', {
+          class: 'af-hot-ring', x: x - 3.5, y: y - bh - 3.5,
+          width: it.w + 7, height: it.h + 7, rx: 7,
+        }));
+      }
+      g.appendChild(svgEl('rect', {
+        class: 'af-body', x: x, y: y - bh, width: it.w, height: it.h, rx: 4,
+      }));
+      if (it.label) {
+        g.appendChild(svgEl('text', {
+          class: 'af-bar-label', x: x + it.w / 2, y: y,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.label));
+      }
+    } else if (it.shape === 'vline') {
+      var vh = it.h / 2;
+      g.appendChild(svgEl('line', {
+        class: 'af-body', x1: x, y1: y - vh, x2: x, y2: y + vh,
+      }));
+      if (it.label) {
+        g.appendChild(svgEl('text', {
+          class: 'af-sub', x: x, y: y - vh - 10,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.label));
+      }
+    } else if (it.shape === 'text') {
+      var sz = it.size || 16;
+      if (it.hot) {
+        var b = itemBox(it);
+        g.appendChild(svgEl('rect', {
+          class: 'af-text-hot',
+          x: b.x1 - 6, y: b.y1 - 4,
+          width: (b.x2 - b.x1) + 12, height: (b.y2 - b.y1) + 8, rx: 5,
+        }));
+      }
+      g.appendChild(svgEl('text', {
+        class: 'af-free-text',
+        x: x, y: y,
+        'font-size': sz,
+        'text-anchor': it.anchor || 'middle',
+        'dominant-baseline': 'central',
+      }, it.label || ''));
+    }
+    return g;
+  }
+
+  function mount(host, spec, opt) {
+    opt = opt || {};
+    var isStatic = !spec.steps;
+    if (isStatic) spec = Object.assign({}, spec, { steps: [{ say: '', hot: spec.hot || [] }] });
+    var uid = 'af-' + (++figSeq);
+    var steps = spec.steps || [];
+    var last = Math.max(0, steps.length - 1);
+    var still = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    host.classList.add('af-fig');
+    if (!isStatic) host.setAttribute('tabindex', '0');
+    host.setAttribute('role', 'region');
+    host.setAttribute('aria-label', spec.title || spec.alt || '');
+    host.replaceChildren();
+
+    if (spec.title) {
+      host.appendChild(htmlEl('h2', 'af-title', spec.title));
+    }
+
+    var stage = htmlEl('div', 'af-stage');
+    var svg = svgEl('svg', {
+      class: 'af-svg',
+      viewBox: '-6 -6 ' + (spec.width + 12) + ' ' + (spec.height + 12),   // 留 6 給靠邊物件的強調外框
+      role: 'img',
+      'aria-label': spec.alt || '',
+    });
+    svg.style.minWidth = (spec.width * 0.8) + 'px';
+    svg.style.maxWidth = (spec.width * 1.4) + 'px';
+
+    var defs = svgEl('defs');
+    function makeMarker(id, cls, size) {
+      var m = svgEl('marker', {
+        id: id,
+        viewBox: '0 0 10 10',
+        refX: '0',
+        refY: '5',
+        markerWidth: size,
+        markerHeight: size,
+        markerUnits: 'userSpaceOnUse',
+        orient: 'auto',
+      });
+      m.appendChild(svgEl('path', { d: 'M0 1 L10 5 L0 9 Z', class: cls }));
+      return m;
+    }
+    defs.appendChild(makeMarker(uid + '-arr', 'af-arr', HEAD));
+    defs.appendChild(makeMarker(uid + '-arr-hot', 'af-arr-hot', HEAD_HOT));
+    svg.appendChild(defs);
+
+    var scene = svgEl('g', { class: 'af-scene' });
+    svg.appendChild(scene);
+    stage.appendChild(svg);
+    host.appendChild(stage);
+
+    if (spec.legend) {
+      host.appendChild(htmlEl('p', 'af-legend', spec.legend));
+    }
+
+    var lineEls = [];
+    if (spec.code && Array.isArray(spec.code.lines) && spec.code.lines.length) {
+      var codeWrap = htmlEl('div', 'af-code-wrap');
+      if (spec.code.cite) {
+        codeWrap.appendChild(htmlEl('div', 'af-cite', spec.code.cite));
+      }
+      var pre = htmlEl('pre', 'af-code');
+      for (var li = 0; li < spec.code.lines.length; li++) {
+        var ln = htmlEl('span', 'af-line', (spec.code.lines[li] || ' ').replace(/([^\t]*)\t/g, function (m, a) { return a + '        '.slice(a.length % 8); }));
+        lineEls.push(ln);
+        pre.appendChild(ln);
+      }
+      codeWrap.appendChild(pre);
+      host.appendChild(codeWrap);
+    }
+
+    // Reserve height for longest caption using stacked CSS grid cells.
+    var cap = htmlEl('div', 'af-cap');
+    for (var ci = 0; ci < steps.length; ci++) {
+      var sizer = htmlEl('span', 'af-cap-sizer', steps[ci].say || '');
+      sizer.setAttribute('aria-hidden', 'true');
+      cap.appendChild(sizer);
+    }
+    var capLive = htmlEl('span', 'af-cap-live', '');
+    capLive.setAttribute('aria-live', 'polite');
+    cap.appendChild(capLive);
+    if (!isStatic) host.appendChild(cap);
+
+    var ctrl = htmlEl('div', 'af-ctrl');
+    var prevBtn = htmlEl('button', 'af-btn af-prev', '上一步');
+    prevBtn.type = 'button';
+    var nextBtn = htmlEl('button', 'af-btn af-next', '下一步');
+    nextBtn.type = 'button';
+    var playBtn = htmlEl('button', 'af-btn af-play', '播放');
+    playBtn.type = 'button';
+    var countEl = htmlEl('span', 'af-count', '1 / ' + steps.length);
+    ctrl.appendChild(prevBtn);
+    ctrl.appendChild(nextBtn);
+    ctrl.appendChild(playBtn);
+    ctrl.appendChild(countEl);
+    if (!isStatic) host.appendChild(ctrl);
+
+    var at = 0;
+    var curT = 0;
+    var run = 0;
+    var rafId = 0;
+    var timer = 0;
+    var playing = false;
+
+    function draw(t) {
+      var fr = frameAt(spec, t);
+      curT = fr.t;
+      var nodes = [];
+      var id, node;
+      function addItem(k) {
+        var n = renderItem(fr.items[k]);
+        if (n) { if (opt.ref) n.setAttribute('data-ref', opt.ref + k); nodes.push(n); }
+      }
+      // 沒有 label 的 box 是外框：最先畫，箭頭才不會被它蓋住。其餘物件畫在箭頭上面，蓋住接點。
+      function isFrame(it) { return it.shape === 'box' && !it.label; }
+      for (id in fr.items) if (isFrame(fr.items[id])) addItem(id);
+      for (id in fr.edges) {
+        node = renderEdge(fr.edges[id], fr.items, uid);
+        if (node) { if (opt.ref) node.setAttribute('data-ref', opt.ref + id); nodes.push(node); }
+      }
+      for (id in fr.items) if (!isFrame(fr.items[id])) addItem(id);
+      scene.replaceChildren.apply(scene, nodes);
+
+      for (var m = 0; m < lineEls.length; m++) {
+        lineEls[m].classList.toggle('af-on', fr.line === m);
+      }
+      if (capLive.textContent !== fr.say) capLive.textContent = fr.say;
+      countEl.textContent = (fr.step + 1) + ' / ' + steps.length;
+      prevBtn.disabled = fr.step <= 0;
+      nextBtn.disabled = fr.step >= last;
+      if (!playing) playBtn.textContent = fr.step >= last ? '重播' : '播放';
+      if (opt.onDraw) opt.onDraw();
+    }
+
+    function cancelAnim() {
+      run++;
+      if (rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+    }
+
+    function stop() {
+      playing = false;
+      if (timer) {
+        clearTimeout(timer);
+        timer = 0;
+      }
+      playBtn.textContent = at >= last ? '重播' : '播放';
+    }
+
+    function go(to, onDone) {
+      var target = clamp(to, 0, last);
+      var from = curT;
+      cancelAnim();
+      var myRun = run;
+      at = target;
+      if (still || target < from || target === from) {
+        draw(target);
+        if (onDone) onDone();
+        return;
+      }
+      var t0 = performance.now();
+      function tick(now) {
+        if (myRun !== run) return;
+        var p = clamp((now - t0) / TRANSITION_MS, 0, 1);
+        draw(p < 1 ? mix(from, target, p) : target);
+        if (p < 1) {
+          rafId = requestAnimationFrame(tick);
+        } else {
+          rafId = 0;
+          if (onDone) onDone();
+        }
+      }
+      rafId = requestAnimationFrame(tick);
+    }
+
+    function scheduleNext() {
+      if (!playing) return;
+      if (at >= last) {
+        stop();
+        return;
+      }
+      timer = setTimeout(function () {
+        timer = 0;
+        if (!playing) return;
+        go(at + 1, scheduleNext);
+      }, holdMs(steps[at].say));
+    }
+
+    prevBtn.addEventListener('click', function () {
+      stop();
+      go(Math.max(0, at - 1));
+    });
+    nextBtn.addEventListener('click', function () {
+      stop();
+      go(Math.min(last, at + 1));
+    });
+    playBtn.addEventListener('click', function () {
+      if (playing) {
+        stop();
+        return;
+      }
+      playing = true;
+      playBtn.textContent = '暫停';
+      if (at >= last) {
+        go(0, scheduleNext);
+      } else {
+        go(at + 1, scheduleNext);
+      }
+    });
+    host.addEventListener('keydown', function (e) {
+      if (e.altKey || e.ctrlKey || e.metaKey) return;
+      if (!host.contains(document.activeElement)) return;
+      if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        stop();
+        go(Math.max(0, at - 1));
+      } else if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        stop();
+        go(Math.min(last, at + 1));
+      }
+    });
+
+    draw(0);
+
+    return {
+      seek: function (t) {
+        stop();
+        cancelAnim();
+        var ct = clamp(Number(t) || 0, 0, last);
+        at = Math.round(ct);
+        draw(ct);
+      },
+      steps: steps.length,
+    };
+  }
+
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = { stateAt: stateAt, frameAt: frameAt, estTextWidth: estTextWidth, itemBox: itemBox, edgeGeom: edgeGeom, mount: mount };
+  } else {
+    root.AnimFigure = { mount: mount };
+  }
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+</script>
 <script>
-const D = {"v":1,"kind":"chapter","nav":{"prev":{"title":"Ch24 虛擬化：KVM 與 virtio","href":"../24-kvm-virtio/index.html"},"next":{"title":"Ch26 實戰除錯案例","href":"../26-debug-cases/index.html"},"viz":[{"title":"patch 的旅程：先認識角色","href":"../../codeviz/25-dev-process/intro.html"},{"title":"一個 bug fix 走到 mainline 與 stable","href":"../../codeviz/25-dev-process/overview.html"}]},"lab":null,"series":{"title":"Ch25 kernel 開發流程","subtitle":"沒有中央的 pull request 網頁，幾千人怎麼把修改合進同一棵樹","count":6},"n":2,"title":"把信寄給對的人","predict":{"q":"kernel 沒有「自動指派 reviewer」的伺服器。寄 patch 的人怎麼知道該寄給誰？","a":"樹裡有一個純文字檔 MAINTAINERS，記錄哪些路徑歸誰。一支 Perl 腳本讀 patch 改了哪些檔，查表列出人和 mailing list。"},"goal":"從一個 patch 檔自動算出收件人名單，並看得懂為什麼是這些人。","done":"你能讀 MAINTAINERS 的一節、跑 get_maintainer.pl、解釋輸出裡每個角色，也知道它在 shallow clone 上會少什麼。","question":null,"recall":"上回說到：patch 要基於正確的樹，再經過 maintainer 一層一層往上收。假設你在 \u003ccode>lib/\u003c/code> 修好了一個 bug。第一個實際問題是：這封信要寄給誰？","next":"收件人有了。下一回寫內容：找出弄壞它的 commit，寫出一個審得下去的 patch。","verify":"\u003cp>對 v7.4 的原始碼樹實際跑過：\u003c/p>\u003cpre style=\"white-space:pre;overflow-x:auto;font-size:13px;line-height:1.55;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin:8px 0\">$ ./scripts/get_maintainer.pl --nogit --nogit-fallback -f mm/slub.c\nVlastimil Babka &lt;vbabka@kernel.org&gt; (maintainer:MEMORY MANAGEMENT - SLAB ALLOCATOR)\nHarry Yoo &lt;harry@kernel.org&gt; (maintainer:MEMORY MANAGEMENT - SLAB ALLOCATOR)\nHao Li &lt;hao.li@linux.dev&gt; (reviewer:MEMORY MANAGEMENT - SLAB ALLOCATOR)\nChristoph Lameter &lt;cl@gentwo.org&gt; (reviewer:MEMORY MANAGEMENT - SLAB ALLOCATOR)\nDavid Rientjes &lt;rientjes@google.com&gt; (reviewer:MEMORY MANAGEMENT - SLAB ALLOCATOR)\nRoman Gushchin &lt;roman.gushchin@linux.dev&gt; (reviewer:MEMORY MANAGEMENT - SLAB ALLOCATOR)\nAndrew Morton &lt;akpm@linux-foundation.org&gt; (maintainer:MEMORY MANAGEMENT)\nlinux-mm@kvack.org (open list:MEMORY MANAGEMENT - SLAB ALLOCATOR)\u003c/pre>\u003cp>對照本回目標：你能看出前兩個是 slab 的 maintainer（\u003ccode>M:\u003c/code>），四個是 reviewer（\u003ccode>R:\u003c/code>），akpm 因為上一層的記憶體管理節而在名單上，最後是 list。\u003c/p>","verifyFig":null,"sections":[{"title":"讓每個檔案都查得到負責人","goal":"你能讀懂 \u003ccode>MAINTAINERS\u003c/code> 的一節，知道每一行是什麼意思。","problem":"kernel 沒有自動指派 reviewer 的伺服器。幾千個子系統、幾萬個檔案，誰管哪裡這件事會一直變動。需要一份跟程式碼放在一起、能用工具讀、改它也走同一套審查流程的清單。","lead":null,"blocks":[{"type":"p","html":"答案是頂層的純文字檔 \u003ccode>MAINTAINERS\u003c/code>。檔頭定義了每個欄位："},{"type":"code","file":"MAINTAINERS","abs":"/Volumes/LinuxSrc/linux/MAINTAINERS","title":"M: *Mail* patches to","start":7,"end":27,"lines":[{"n":7,"t":"    M: *Mail* patches to: FullName \u003caddress@domain>","off":false,"k":"m","refs":[],"state":null},{"n":8,"t":"    R: Designated *Reviewer*: FullName \u003caddress@domain>","off":false,"k":"rv","refs":[],"state":null},{"n":9,"t":"       These reviewers should be CCed on patches.","off":false},{"n":10,"t":"    L: *Mailing list* that is relevant to this area","off":false,"k":"l","refs":[],"state":null},{"n":11,"t":"    S: *Status*, one of the following:","off":false,"k":"s","refs":[],"state":null},{"n":12,"t":"       Supported:    Someone is actually paid to look after this.","off":false},{"n":13,"t":"       Maintained:    Someone actually looks after it.","off":false},{"n":14,"t":"       Odd Fixes:    It has a maintainer but they don't have time to do","off":false},{"n":15,"t":"            much other than throw the odd patch in. See below..","off":false},{"n":16,"t":"       Orphan:    No current maintainer [but maybe you could take the","off":false,"k":"o","refs":[],"state":null},{"n":17,"t":"            role as you write your new code].","off":false},{"n":18,"t":"       Obsolete:    Old code. Something tagged obsolete generally means","off":false},{"n":19,"t":"            it has been replaced by a better system and you","off":false},{"n":20,"t":"            should be using that.","off":false},{"n":21,"t":"    W: *Web-page* with status/info","off":false},{"n":22,"t":"    Q: *Patchwork* web based patch tracking system site","off":false},{"n":23,"t":"    B: URI for where to file *bugs*. A web-page with detailed bug","off":false},{"n":24,"t":"       filing info, a direct bug tracker link, or a mailto: URI.","off":false},{"n":25,"t":"    C: URI for *chat* protocol, server and channel where developers","off":false},{"n":26,"t":"       usually hang out, for example irc://server/channel.","off":false},{"n":27,"t":"    P: *Subsystem Profile* document for more details submitting","off":false}],"focus":{"m":7,"rv":8,"l":10,"s":11,"o":16},"note":null},{"type":"p","html":"\u003ccode>S:\u003c/code> 是現況，寄之前值得看一眼。\u003ccode>Supported\u003c/code> 表示有人領薪水照顧；\u003ccode>Maintained\u003c/code> 表示有人在看；\u003ccode>Odd Fixes\u003c/code> 只偶爾收；\u003ccode>Orphan\u003c/code> 沒有人。往後面是比對規則的欄位："},{"type":"code","file":"MAINTAINERS","abs":"/Volumes/LinuxSrc/linux/MAINTAINERS","title":"F: *Files* and directories wildcard patterns.","start":33,"end":47,"lines":[{"n":33,"t":"    F: *Files* and directories wildcard patterns.","off":false},{"n":34,"t":"       A trailing slash includes all files and subdirectory files.","off":false,"k":"slash","refs":[],"state":null},{"n":35,"t":"       F:    drivers/net/    all files in and below drivers/net","off":false,"k":"dir","refs":[],"state":null},{"n":36,"t":"       F:    drivers/net/*    all files in drivers/net, but not below","off":false,"k":"star","refs":[],"state":null},{"n":37,"t":"       F:    */net/*        all files in \"any top level directory\"/net","off":false},{"n":38,"t":"       F:    fs/**/*foo*.c    all *foo*.c files in any subdirectory of fs","off":false},{"n":39,"t":"       One pattern per line.  Multiple F: lines acceptable.","off":false},{"n":40,"t":"    X: *Excluded* files and directories that are NOT maintained, same","off":false,"k":"x","refs":[],"state":null},{"n":41,"t":"       rules as F:. Files exclusions are tested before file matches.","off":false},{"n":42,"t":"       Can be useful for excluding a specific subdirectory, for instance:","off":false},{"n":43,"t":"       F:    net/","off":false},{"n":44,"t":"       X:    net/ipv6/","off":false},{"n":45,"t":"       matches all files in and below net excluding net/ipv6/","off":false},{"n":46,"t":"    N: Files and directories *Regex* patterns.","off":false},{"n":47,"t":"       N:    [^a-z]tegra    all files whose path contains tegra","off":false}],"focus":{"slash":34,"dir":35,"star":36,"x":40},"note":null},{"type":"p","html":"\u003ccode>F:\u003c/code> 是路徑樣式，\u003ccode>X:\u003c/code> 是排除，\u003ccode>N:\u003c/code> 是對路徑做 regex。注意結尾：\u003ccode>drivers/net/\u003c/code> 包含子目錄，\u003ccode>drivers/net/*\u003c/code> 不包含。這個差別等一下會真的影響收件人。"},{"type":"fig","fig":{"type":"struct","id":"sec","name":"LIBRARY CODE（完整一節）","fields":[{"id":"f-m","name":"M:","val":"Andrew Morton","note":"寄給他"},{"id":"f-l","name":"L:","val":"linux-kernel@vger.kernel.org","note":"副本給這個 list"},{"id":"f-s","name":"S:","val":"Supported"},{"id":"f-t","name":"T:","val":"akpm/mm.git mm-nonmm-unstable","note":"他的樹"},{"id":"f-f","name":"F:","val":"lib/*","note":"只有 lib/ 這一層","cls":"hot"}]}},{"type":"conclude","html":"\u003cb>手法：把「誰負責」寫成版本控制裡的資料\u003c/b>，改負責人就是送一個 patch。","proof":"v7.4 的 \u003ccode>MAINTAINERS\u003c/code>：\u003ccode>S:\tMaintained\u003c/code> 2285 行、\u003ccode>Supported\u003c/code> 825 行、\u003ccode>Orphan\u003c/code> 145 行。","cite":[{"file":"MAINTAINERS","abs":"/Volumes/LinuxSrc/linux/MAINTAINERS","has":"LIBRARY CODE","line":15377,"approx":null}]}]},{"title":"讓 patch 自己決定收件人","goal":"把 patch 檔丟給一支腳本，直接得到名單。","problem":"手動查表會漏：一個 patch 常常改好幾個目錄，每個目錄屬於不同的節。要有工具從 patch 本身讀出改了哪些檔案。","lead":null,"blocks":[{"type":"p","html":"\u003ccode>scripts/get_maintainer.pl\u003c/code> 吃 patch 檔或（加 \u003ccode>-f\u003c/code>）原始碼路徑。給 patch 時，它一行一行掃："},{"type":"code","file":"scripts/get_maintainer.pl","abs":"/Volumes/LinuxSrc/linux/scripts/get_maintainer.pl","title":"} elsif (m/^Fixes:\\s+([0-9a-fA-F]{6,40})/)","start":607,"end":615,"lines":[{"n":607,"t":"        } elsif (m/^Fixes:\\s+([0-9a-fA-F]{6,40})/) {","off":false},{"n":608,"t":"        push(@fixes, $1) if ($email_fixes);","off":false,"k":"fx","refs":[],"state":null},{"n":609,"t":"        } elsif (m/^\\+\\+\\+\\s+(\\S+)/ or m/^---\\s+(\\S+)/) {","off":false,"k":"pp","refs":[],"state":null},{"n":610,"t":"        my $filename = $1;","off":false},{"n":611,"t":"        $filename =~ s@^[^/]*/@@;","off":false},{"n":612,"t":"        $filename =~ s@\\n@@;","off":false},{"n":613,"t":"        $lastfile = $filename;","off":false},{"n":614,"t":"        push(@files, $filename);","off":false,"k":"push","refs":[],"state":null},{"n":615,"t":"        $patch_prefix = \"^[+-].*\";    #Now parsing the actual patch","off":false}],"focus":{"fx":608,"pp":609,"push":614},"note":null},{"type":"p","html":"\u003ccode>+++\u003c/code> 和 \u003ccode>---\u003c/code> 開頭的行給出檔案路徑。它也順手記下 \u003ccode>Fixes:\u003c/code> 後面的 commit ID，下一節用到。用我們的例子跑一次（在原始碼樹根目錄）："},{"type":"p","html":"\u003cpre style=\"white-space:pre;overflow-x:auto;font-size:13px;line-height:1.55;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin:8px 0\">$ ./scripts/get_maintainer.pl --nogit --nogit-fallback ~/ch25-lab/out/0001-*.patch\nAndrew Morton &lt;akpm@linux-foundation.org&gt; (maintainer:LIBRARY CODE)\nlinux-kernel@vger.kernel.org (open list:LIBRARY CODE)\nfatal: ambiguous argument 'fa845bf9e880': unknown revision or path not in the working tree.\nUse '--' to separate paths from revisions, like this:\n'git &lt;command&gt; [&lt;revision&gt;...] -- [&lt;file&gt;...]'\u003c/pre>"},{"type":"p","html":"前兩行就是名單：一個人、一個 list，括號說明理由。下面的 \u003ccode>fatal:\u003c/code> 也有意義：腳本拿著 \u003ccode>Fixes:\u003c/code> 的 ID 去問 git，而這棵樹裡沒有那個 commit（它在我們的練習 repo）。結束碼仍是 0，名單照樣可用。\u003ccode>lib/ch25_ring.c\u003c/code> 這個檔在 kernel tree 裡也不存在；給 patch 時腳本只比對路徑字串。"},{"type":"aside","kind":"note","html":"\u003cp>\u003ccode>--nogit\u003c/code> 和 \u003ccode>--nogit-fallback\u003c/code> 叫腳本不要翻 git 歷史。為什麼在這份教材要加，第 4 節說明。\u003c/p>","limit":null,"title":null},{"type":"conclude","html":"\u003cb>手法：收件人從修改內容推導，不靠作者的記憶\u003c/b>。","proof":"上面的實際輸出：\u003ccode>akpm\u003c/code>（maintainer）和 \u003ccode>linux-kernel\u003c/code>（open list），都來自 \u003ccode>LIBRARY CODE\u003c/code> 一節。"}]},{"title":"讓樣式比對只抓到真正負責的節","goal":"你能解釋為什麼兩個都在 \u003ccode>lib/\u003c/code> 底下的檔案，收件人完全不同。","problem":"\u003ccode>MAINTAINERS\u003c/code> 最後有一節 \u003ccode>THE REST\u003c/code>，樣式是 \u003ccode>*\u003c/code> 和 \u003ccode>*/\u003c/code>，比到所有檔案。如果照單全收，每個 patch 都會寄給 Linus。樣式之間也會重疊。","lead":null,"blocks":[{"type":"p","html":"單一樣式怎麼比對："},{"type":"code","file":"scripts/get_maintainer.pl","abs":"/Volumes/LinuxSrc/linux/scripts/get_maintainer.pl","title":"sub file_match_pattern","start":1067,"end":1083,"lines":[{"n":1067,"t":"sub file_match_pattern {","off":false},{"n":1068,"t":"    my ($file, $pattern) = @_;","off":false},{"n":1069,"t":"    if (substr($pattern, -1) eq \"/\") {","off":false,"k":"sl","refs":[],"state":null},{"n":1070,"t":"    if ($file =~ m@^$pattern@) {","off":false},{"n":1071,"t":"        return 1;","off":false},{"n":1072,"t":"    }","off":false},{"n":1073,"t":"    } else {","off":false},{"n":1074,"t":"    if ($file =~ m@^$pattern@) {","off":false},{"n":1075,"t":"        my $s1 = ($file =~ tr@/@@);","off":false},{"n":1076,"t":"        my $s2 = ($pattern =~ tr@/@@);","off":false},{"n":1077,"t":"        if ($s1 == $s2 || $pattern =~ /\\(\\?:/) {","off":false,"k":"depth","refs":[],"state":null},{"n":1078,"t":"        return 1;","off":false},{"n":1079,"t":"        }","off":false},{"n":1080,"t":"    }","off":false},{"n":1081,"t":"    }","off":false},{"n":1082,"t":"    return 0;","off":false},{"n":1083,"t":"}","off":false}],"focus":{"sl":1069,"depth":1077},"note":null},{"type":"p","html":"樣式結尾是 \u003ccode>/\u003c/code>：路徑開頭符合就算，子目錄全包。否則還要求兩邊的 \u003ccode>/\u003c/code> 數量相同。所以 \u003ccode>lib/*\u003c/code> 比得到 \u003ccode>lib/list_debug.c\u003c/code>，比不到 \u003ccode>lib/tests/list-test.c\u003c/code>。"},{"type":"code","file":"scripts/get_maintainer.pl","abs":"/Volumes/LinuxSrc/linux/scripts/get_maintainer.pl","title":"# THE REST matches every file, so only fall back to it when no","start":962,"end":968,"lines":[{"n":962,"t":"    # THE REST matches every file, so only fall back to it when no","off":false},{"n":963,"t":"    # other matching section provides a mailing list for this file","off":false},{"n":964,"t":"    # that we would actually output with the current options.","off":false},{"n":965,"t":"    my ($the_rest) = grep { get_section_name($_) eq \"THE REST\" } keys %hash;","off":false},{"n":966,"t":"    if (defined($the_rest) &&","off":false},{"n":967,"t":"        grep { $_ != $the_rest && section_has_list($_) } keys %hash) {","off":false},{"n":968,"t":"        delete $hash{$the_rest};","off":false}],"focus":{},"note":null},{"type":"p","html":"\u003ccode>THE REST\u003c/code> 只是保底：只要有別的節提供了 mailing list，它就被丟掉。三個實測："},{"type":"fig","fig":{"type":"table","id":"match","title":"同樣的指令，-f 三個不同檔案","cols":["檔案","中的節","名單"],"rows":[{"id":"m1","cells":["\u003ccode>lib/list_debug.c\u003c/code>","LIBRARY CODE（\u003ccode>lib/*\u003c/code>）","akpm、linux-kernel"]},{"id":"m2","cells":["\u003ccode>lib/tests/list-test.c\u003c/code>","LIST KUNIT TEST（指名這個檔）","David Gow、linux-kselftest、kunit-dev"]},{"id":"m3","cells":["\u003ccode>kernel/groups.c\u003c/code>","只剩 THE REST","linux-kernel（沒有人名）"]}],"caption":"指令：./scripts/get_maintainer.pl --nogit --nogit-fallback -f \u003c檔案>"}},{"type":"p","html":"第三列值得注意。\u003ccode>THE REST\u003c/code> 的 \u003ccode>M:\u003c/code> 是 Linus，但腳本預設把他從收件人拿掉。結果只有一個 list。投稿指南也要你盡量\u003cb>不要\u003c/b>寄給他。","cite":[{"file":"Documentation/process/submitting-patches.rst","abs":"/Volumes/LinuxSrc/linux/Documentation/process/submitting-patches.rst","has":"so typically you should do your best to -avoid-","line":256,"approx":null},{"file":"scripts/get_maintainer.pl","abs":"/Volumes/LinuxSrc/linux/scripts/get_maintainer.pl","has":"@email_to = grep($_->[0] !~ /${email_address}/, @email_to);","line":1031,"approx":null}]},{"type":"aside","kind":"deep","html":"\u003cp>找不到任何 maintainer 時，投稿指南指定的最後收件人是 Andrew Morton；list 的保底是 linux-kernel。\u003c/p>","limit":null,"title":null},{"type":"conclude","html":"\u003cb>手法：有一個比到所有東西的保底規則，但只在沒有更精確的規則時才用\u003c/b>。","proof":"\u003ccode>-f lib/tests/list-test.c\u003c/code> 的輸出裡沒有 akpm；\u003ccode>-f lib/list_debug.c\u003c/code> 有。"}]},{"title":"讓引入 bug 的人也收到信","goal":"知道 \u003ccode>Fixes:\u003c/code> 會改變名單，以及 shallow clone 上的限制。","problem":"最有能力判斷你的修正對不對的人，常常是寫出那個 bug 的人。\u003ccode>MAINTAINERS\u003c/code> 裡不一定有他。git 歷史裡有。","lead":null,"blocks":[{"type":"p","html":"腳本在最後對每個記下的 \u003ccode>Fixes:\u003c/code> ID，去 git 找那個 commit 的簽名者，加上 \u003ccode>blamed_fixes\u003c/code> 角色："},{"type":"code","file":"scripts/get_maintainer.pl","abs":"/Volumes/LinuxSrc/linux/scripts/get_maintainer.pl","title":"foreach my $fix (@fixes)","start":1046,"end":1047,"lines":[{"n":1046,"t":"    foreach my $fix (@fixes) {","off":false},{"n":1047,"t":"    vcs_add_commit_signers($fix, \"blamed_fixes\");","off":false,"k":"c","refs":[],"state":null}],"focus":{"c":1047},"note":null},{"type":"p","html":"這需要 repo 裡真的有那個 commit。\u003ccode>apps/ch25-lab/maintainer-demo.sh\u003c/code> 做一個暫時的假 kernel tree：用練習 repo 的歷史，加上指向真原始碼頂層檔案的連結。在裡面跑同一個 patch："},{"type":"p","html":"\u003cpre style=\"white-space:pre;overflow-x:auto;font-size:13px;line-height:1.55;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin:8px 0\">$ sh apps/ch25-lab/maintainer-demo.sh ~/ch25-lab/out/0001-*.patch\nAndrew Morton &lt;akpm@linux-foundation.org&gt; (maintainer:LIBRARY CODE)\nBob Refactor &lt;bob@example.org&gt; (blamed_fixes:1/1=100%)\nlinux-kernel@vger.kernel.org (open list:LIBRARY CODE)\u003c/pre>"},{"type":"p","html":"多了一個人：\u003ccode>Bob Refactor\u003c/code>，就是那個把 \u003ccode>- 1\u003c/code> 刪掉的 commit 的簽名者。所以 \u003ccode>Fixes:\u003c/code> 不只是紀錄，它會改變誰看得到你的修正。"},{"type":"p","html":"腳本另外會在\u003cb>沒有精確比中\u003c/b>的檔案上，用最近一年的 git 簽名者補人（git fallback）。本教材的原始碼是 \u003ccode>--depth 1\u003c/code> 的 shallow clone，歷史只有一個 commit。在 \u003ccode>kernel/groups.c\u003c/code> 上不加 \u003ccode>--nogit\u003c/code>，腳本印出 \u003ccode>Bad divisor in main::vcs_assign: 0\u003c/code>，沒有補到任何人。\u003cb>要寄真的 patch，用有完整歷史的 clone。\u003c/b>"},{"type":"fig","fig":{"type":"flow","id":"src","title":"名單的三個來源","nodes":[{"id":"s-m","label":"MAINTAINERS","sub":"M: R: L:","kind":"mem","col":1,"row":1},{"id":"s-f","label":"Fixes: 指的 commit","sub":"blamed_fixes","kind":"mem","col":1,"row":2},{"id":"s-g","label":"近期 git 簽名者","sub":"沒精確比中時","kind":"note","col":1,"row":3},{"id":"s-o","label":"收件人","kind":"ok","col":2,"row":2}],"edges":[{"from":"s-m","to":"s-o","kind":"data"},{"from":"s-f","to":"s-o","kind":"data"},{"from":"s-g","to":"s-o","kind":"data","dashed":true}]}},{"type":"conclude","html":"\u003cb>手法：清單給固定的負責人，歷史給最了解那幾行的人\u003c/b>，兩者合起來。","proof":"假 tree 裡的輸出多出 \u003ccode>Bob Refactor ... (blamed_fixes:1/1=100%)\u003c/code>。"}]},{"title":"讓討論公開而且查得到","goal":"知道信寄到 list 之後發生什麼事，以及什麼時候不能公開寄。","problem":"名單裡有 mailing list。只寄給 maintainer 本人不是比較不打擾嗎？","lead":null,"blocks":[{"type":"p","html":"審查意見、拒絕理由、設計取捨，都留在 list 的信裡。私下寄的話，別人看不到，也沒辦法補充。netdev 的文件明講：不要私下聯絡 maintainer 或 reviewer 要求特別注意。","cite":[{"file":"Documentation/process/maintainer-netdev.rst","abs":"/Volumes/LinuxSrc/linux/Documentation/process/maintainer-netdev.rst","has":"Don't reach out to maintainers or reviewers via private email","line":229,"approx":null}]},{"type":"p","html":"list 有公開存檔 \u003cb>lore.kernel.org\u003c/b>。每封信有唯一的 \u003ccode>Message-ID\u003c/code>，拿它就能組出永久連結 \u003ccode>https://lore.kernel.org/&lt;Message-ID&gt;\u003c/code>。commit message 裡的 \u003ccode>Link:\u003c/code> 就是這樣指回討論。","cite":[{"file":"Documentation/process/submitting-patches.rst","abs":"/Volumes/LinuxSrc/linux/Documentation/process/submitting-patches.rst","has":"When linking to mailing list archives, preferably use the lore.kernel.org","line":120,"approx":null}]},{"type":"p","html":"收件原則：一定寄給子系統的 maintainer 和 list。沒有專屬 list 的才用 linux-kernel。不要灑給不相關的人。回覆時保留原本所有的 \u003ccode>Cc:\u003c/code>。","cite":[{"file":"Documentation/process/submitting-patches.rst","abs":"/Volumes/LinuxSrc/linux/Documentation/process/submitting-patches.rst","has":"You should also normally choose at least one mailing list","line":242,"approx":null},{"file":"Documentation/process/2.Process.rst","abs":"/Volumes/LinuxSrc/linux/Documentation/process/2.Process.rst","has":"preserve","line":423,"approx":null}]},{"type":"aside","kind":"warn","html":"\u003cp>\u003cb>例外：安全問題。\u003c/b>投稿指南要你先讀 \u003ccode>security-bugs.rst\u003c/code>，它說明哪些 bug 要私下處理、寄給誰。大多數這類修正仍然公開寄，但\u003cb>重現程式和 exploit 絕對不能公開貼\u003c/b>。\u003c/p>","limit":null,"title":"寄之前先判斷"},{"type":"conclude","html":"\u003cb>手法：讓審查紀錄變成公開、可引用的資料\u003c/b>，幾年後追 bug 的人能讀到當時的理由。","proof":"投稿指南給的連結格式：\u003ccode>Link: https://lore.kernel.org/30th.anniversary.repost@klaava.Helsinki.FI\u003c/code>。","cite":[{"file":"Documentation/process/submitting-patches.rst","abs":"/Volumes/LinuxSrc/linux/Documentation/process/submitting-patches.rst","has":"Link: https://lore.kernel.org/30th.anniversary.repost","line":125,"approx":null}]}]}],"minutes":13,"prev":{"n":1,"title":"一個修改要進哪一棵樹","href":"01-trees.html","ready":true},"nextCh":{"n":3,"title":"寫一個審得下去的 patch","href":"03-patch.html","ready":true},"toc":[{"n":1,"title":"一個修改要進哪一棵樹","href":"01-trees.html"},{"n":2,"title":"把信寄給對的人","href":"02-people.html"},{"n":3,"title":"寫一個審得下去的 patch","href":"03-patch.html"},{"n":4,"title":"寄出前讓工具先挑毛病","href":"04-checks.html"},{"n":5,"title":"用測試證明它修好了","href":"05-testing.html"},{"n":6,"title":"寄出去，改到被收下","href":"06-send.html"}],"meta":{"branch":"HEAD","commit":"87b69755cfd3","sha":"87b69755cfd30f028f8f8822a7f1ea88036f7d88","dirty":[],"generated":"2026-12-25 18:38","config":{"path":"/Users/robert/Desktop/linux-tutor/builds/b3/.config","hash":"11bfbc94145caa1a"},"files":["MAINTAINERS","scripts/get_maintainer.pl"],"variant":"Linux 7.4（87b69755cfd3），arm64，build B3。工具版本：git 2.53.0、b4 0.14.3（Lima VM 的 Ubuntu）","root":"/Volumes/LinuxSrc/linux"}};
+const D = {"v":1,"kind":"chapter","nav":{"prev":{"title":"Ch24 虛擬化：KVM 與 virtio","href":"../24-kvm-virtio/index.html"},"next":{"title":"Ch26 實戰除錯案例","href":"../26-debug-cases/index.html"},"viz":[{"title":"patch 的旅程：先認識角色","href":"../../codeviz/25-dev-process/intro.html"},{"title":"一個 bug fix 走到 mainline 與 stable","href":"../../codeviz/25-dev-process/overview.html"}]},"lab":null,"series":{"title":"Ch25 kernel 開發流程","subtitle":"沒有中央的 pull request 網頁，幾千人怎麼把修改合進同一棵樹","count":6},"n":2,"title":"把信寄給對的人","predict":{"q":"kernel 沒有「自動指派 reviewer」的伺服器。寄 patch 的人怎麼知道該寄給誰？","a":"樹裡有一個純文字檔 MAINTAINERS，記錄哪些路徑歸誰。一支 Perl 腳本讀 patch 改了哪些檔，查表列出人和 mailing list。"},"goal":"從一個 patch 檔自動算出收件人名單，並看得懂為什麼是這些人。","done":"你能讀 MAINTAINERS 的一節、跑 get_maintainer.pl、解釋輸出裡每個角色，也知道它在 shallow clone 上會少什麼。","question":null,"recall":"上回說到：patch 要基於正確的樹，再經過 maintainer 一層一層往上收。假設你在 \u003ccode>lib/\u003c/code> 修好了一個 bug。第一個實際問題是：這封信要寄給誰？","next":"收件人有了。下一回寫內容：找出弄壞它的 commit，寫出一個審得下去的 patch。","verify":"\u003cp>對 v7.4 的原始碼樹實際跑過：\u003c/p>\u003cpre style=\"white-space:pre;overflow-x:auto;font-size:13px;line-height:1.55;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin:8px 0\">$ ./scripts/get_maintainer.pl --nogit --nogit-fallback -f mm/slub.c\nVlastimil Babka &lt;vbabka@kernel.org&gt; (maintainer:MEMORY MANAGEMENT - SLAB ALLOCATOR)\nHarry Yoo &lt;harry@kernel.org&gt; (maintainer:MEMORY MANAGEMENT - SLAB ALLOCATOR)\nHao Li &lt;hao.li@linux.dev&gt; (reviewer:MEMORY MANAGEMENT - SLAB ALLOCATOR)\nChristoph Lameter &lt;cl@gentwo.org&gt; (reviewer:MEMORY MANAGEMENT - SLAB ALLOCATOR)\nDavid Rientjes &lt;rientjes@google.com&gt; (reviewer:MEMORY MANAGEMENT - SLAB ALLOCATOR)\nRoman Gushchin &lt;roman.gushchin@linux.dev&gt; (reviewer:MEMORY MANAGEMENT - SLAB ALLOCATOR)\nAndrew Morton &lt;akpm@linux-foundation.org&gt; (maintainer:MEMORY MANAGEMENT)\nlinux-mm@kvack.org (open list:MEMORY MANAGEMENT - SLAB ALLOCATOR)\u003c/pre>\u003cp>對照本回目標：你能看出前兩個是 slab 的 maintainer（\u003ccode>M:\u003c/code>），四個是 reviewer（\u003ccode>R:\u003c/code>），akpm 因為上一層的記憶體管理節而在名單上，最後是 list。\u003c/p>","verifyFig":null,"sections":[{"title":"讓每個檔案都查得到負責人","goal":"你能讀懂 \u003ccode>MAINTAINERS\u003c/code> 的一節，知道每一行是什麼意思。","problem":"kernel 沒有自動指派 reviewer 的伺服器。幾千個子系統、幾萬個檔案，誰管哪裡這件事會一直變動。需要一份跟程式碼放在一起、能用工具讀、改它也走同一套審查流程的清單。","lead":null,"blocks":[{"type":"p","html":"答案是頂層的純文字檔 \u003ccode>MAINTAINERS\u003c/code>。檔頭定義了每個欄位："},{"type":"code","file":"MAINTAINERS","abs":"/Volumes/LinuxSrc/linux/MAINTAINERS","title":"M: *Mail* patches to","start":7,"end":27,"lines":[{"n":7,"t":"    M: *Mail* patches to: FullName \u003caddress@domain>","off":false,"k":"m","refs":[],"state":null},{"n":8,"t":"    R: Designated *Reviewer*: FullName \u003caddress@domain>","off":false,"k":"rv","refs":[],"state":null},{"n":9,"t":"       These reviewers should be CCed on patches.","off":false},{"n":10,"t":"    L: *Mailing list* that is relevant to this area","off":false,"k":"l","refs":[],"state":null},{"n":11,"t":"    S: *Status*, one of the following:","off":false,"k":"s","refs":[],"state":null},{"n":12,"t":"       Supported:    Someone is actually paid to look after this.","off":false},{"n":13,"t":"       Maintained:    Someone actually looks after it.","off":false},{"n":14,"t":"       Odd Fixes:    It has a maintainer but they don't have time to do","off":false},{"n":15,"t":"            much other than throw the odd patch in. See below..","off":false},{"n":16,"t":"       Orphan:    No current maintainer [but maybe you could take the","off":false,"k":"o","refs":[],"state":null},{"n":17,"t":"            role as you write your new code].","off":false},{"n":18,"t":"       Obsolete:    Old code. Something tagged obsolete generally means","off":false},{"n":19,"t":"            it has been replaced by a better system and you","off":false},{"n":20,"t":"            should be using that.","off":false},{"n":21,"t":"    W: *Web-page* with status/info","off":false},{"n":22,"t":"    Q: *Patchwork* web based patch tracking system site","off":false},{"n":23,"t":"    B: URI for where to file *bugs*. A web-page with detailed bug","off":false},{"n":24,"t":"       filing info, a direct bug tracker link, or a mailto: URI.","off":false},{"n":25,"t":"    C: URI for *chat* protocol, server and channel where developers","off":false},{"n":26,"t":"       usually hang out, for example irc://server/channel.","off":false},{"n":27,"t":"    P: *Subsystem Profile* document for more details submitting","off":false}],"focus":{"m":7,"rv":8,"l":10,"s":11,"o":16},"note":null},{"type":"p","html":"\u003ccode>S:\u003c/code> 是現況，寄之前值得看一眼。\u003ccode>Supported\u003c/code> 表示有人領薪水照顧；\u003ccode>Maintained\u003c/code> 表示有人在看；\u003ccode>Odd Fixes\u003c/code> 只偶爾收；\u003ccode>Orphan\u003c/code> 沒有人。往後面是比對規則的欄位："},{"type":"code","file":"MAINTAINERS","abs":"/Volumes/LinuxSrc/linux/MAINTAINERS","title":"F: *Files* and directories wildcard patterns.","start":33,"end":47,"lines":[{"n":33,"t":"    F: *Files* and directories wildcard patterns.","off":false},{"n":34,"t":"       A trailing slash includes all files and subdirectory files.","off":false,"k":"slash","refs":[],"state":null},{"n":35,"t":"       F:    drivers/net/    all files in and below drivers/net","off":false,"k":"dir","refs":[],"state":null},{"n":36,"t":"       F:    drivers/net/*    all files in drivers/net, but not below","off":false,"k":"star","refs":[],"state":null},{"n":37,"t":"       F:    */net/*        all files in \"any top level directory\"/net","off":false},{"n":38,"t":"       F:    fs/**/*foo*.c    all *foo*.c files in any subdirectory of fs","off":false},{"n":39,"t":"       One pattern per line.  Multiple F: lines acceptable.","off":false},{"n":40,"t":"    X: *Excluded* files and directories that are NOT maintained, same","off":false,"k":"x","refs":[],"state":null},{"n":41,"t":"       rules as F:. Files exclusions are tested before file matches.","off":false},{"n":42,"t":"       Can be useful for excluding a specific subdirectory, for instance:","off":false},{"n":43,"t":"       F:    net/","off":false},{"n":44,"t":"       X:    net/ipv6/","off":false},{"n":45,"t":"       matches all files in and below net excluding net/ipv6/","off":false},{"n":46,"t":"    N: Files and directories *Regex* patterns.","off":false},{"n":47,"t":"       N:    [^a-z]tegra    all files whose path contains tegra","off":false}],"focus":{"slash":34,"dir":35,"star":36,"x":40},"note":null},{"type":"p","html":"\u003ccode>F:\u003c/code> 是路徑樣式，\u003ccode>X:\u003c/code> 是排除，\u003ccode>N:\u003c/code> 是對路徑做 regex。注意結尾：\u003ccode>drivers/net/\u003c/code> 包含子目錄，\u003ccode>drivers/net/*\u003c/code> 不包含。這個差別等一下會真的影響收件人。"},{"type":"fig","fig":{"type":"struct","id":"sec","name":"LIBRARY CODE（完整一節）","fields":[{"id":"f-m","name":"M:","val":"Andrew Morton","note":"寄給他"},{"id":"f-l","name":"L:","val":"linux-kernel@vger.kernel.org","note":"副本給這個 list"},{"id":"f-s","name":"S:","val":"Supported"},{"id":"f-t","name":"T:","val":"akpm/mm.git mm-nonmm-unstable","note":"他的樹"},{"id":"f-f","name":"F:","val":"lib/*","note":"只有 lib/ 這一層","cls":"hot"}]}},{"type":"conclude","html":"\u003cb>手法：把「誰負責」寫成版本控制裡的資料\u003c/b>，改負責人就是送一個 patch。","proof":"v7.4 的 \u003ccode>MAINTAINERS\u003c/code>：\u003ccode>S:\tMaintained\u003c/code> 2285 行、\u003ccode>Supported\u003c/code> 825 行、\u003ccode>Orphan\u003c/code> 145 行。","cite":[{"file":"MAINTAINERS","abs":"/Volumes/LinuxSrc/linux/MAINTAINERS","has":"LIBRARY CODE","line":15377,"approx":null}]}]},{"title":"讓 patch 自己決定收件人","goal":"把 patch 檔丟給一支腳本，直接得到名單。","problem":"手動查表會漏：一個 patch 常常改好幾個目錄，每個目錄屬於不同的節。要有工具從 patch 本身讀出改了哪些檔案。","lead":null,"blocks":[{"type":"p","html":"\u003ccode>scripts/get_maintainer.pl\u003c/code> 吃 patch 檔或（加 \u003ccode>-f\u003c/code>）原始碼路徑。給 patch 時，它一行一行掃："},{"type":"code","file":"scripts/get_maintainer.pl","abs":"/Volumes/LinuxSrc/linux/scripts/get_maintainer.pl","title":"} elsif (m/^Fixes:\\s+([0-9a-fA-F]{6,40})/)","start":607,"end":615,"lines":[{"n":607,"t":"        } elsif (m/^Fixes:\\s+([0-9a-fA-F]{6,40})/) {","off":false},{"n":608,"t":"        push(@fixes, $1) if ($email_fixes);","off":false,"k":"fx","refs":[],"state":null},{"n":609,"t":"        } elsif (m/^\\+\\+\\+\\s+(\\S+)/ or m/^---\\s+(\\S+)/) {","off":false,"k":"pp","refs":[],"state":null},{"n":610,"t":"        my $filename = $1;","off":false},{"n":611,"t":"        $filename =~ s@^[^/]*/@@;","off":false},{"n":612,"t":"        $filename =~ s@\\n@@;","off":false},{"n":613,"t":"        $lastfile = $filename;","off":false},{"n":614,"t":"        push(@files, $filename);","off":false,"k":"push","refs":[],"state":null},{"n":615,"t":"        $patch_prefix = \"^[+-].*\";    #Now parsing the actual patch","off":false}],"focus":{"fx":608,"pp":609,"push":614},"note":null},{"type":"p","html":"\u003ccode>+++\u003c/code> 和 \u003ccode>---\u003c/code> 開頭的行給出檔案路徑。它也順手記下 \u003ccode>Fixes:\u003c/code> 後面的 commit ID，下一節用到。用我們的例子跑一次（在原始碼樹根目錄）："},{"type":"p","html":"\u003cpre style=\"white-space:pre;overflow-x:auto;font-size:13px;line-height:1.55;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin:8px 0\">$ ./scripts/get_maintainer.pl --nogit --nogit-fallback ~/ch25-lab/out/0001-*.patch\nAndrew Morton &lt;akpm@linux-foundation.org&gt; (maintainer:LIBRARY CODE)\nlinux-kernel@vger.kernel.org (open list:LIBRARY CODE)\nfatal: ambiguous argument 'fa845bf9e880': unknown revision or path not in the working tree.\nUse '--' to separate paths from revisions, like this:\n'git &lt;command&gt; [&lt;revision&gt;...] -- [&lt;file&gt;...]'\u003c/pre>"},{"type":"p","html":"前兩行就是名單：一個人、一個 list，括號說明理由。下面的 \u003ccode>fatal:\u003c/code> 也有意義：腳本拿著 \u003ccode>Fixes:\u003c/code> 的 ID 去問 git，而這棵樹裡沒有那個 commit（它在我們的練習 repo）。結束碼仍是 0，名單照樣可用。\u003ccode>lib/ch25_ring.c\u003c/code> 這個檔在 kernel tree 裡也不存在；給 patch 時腳本只比對路徑字串。"},{"type":"aside","kind":"note","html":"\u003cp>\u003ccode>--nogit\u003c/code> 和 \u003ccode>--nogit-fallback\u003c/code> 叫腳本不要翻 git 歷史。為什麼在這份教材要加，第 4 節說明。\u003c/p>","limit":null,"title":null},{"type":"conclude","html":"\u003cb>手法：收件人從修改內容推導，不靠作者的記憶\u003c/b>。","proof":"上面的實際輸出：\u003ccode>akpm\u003c/code>（maintainer）和 \u003ccode>linux-kernel\u003c/code>（open list），都來自 \u003ccode>LIBRARY CODE\u003c/code> 一節。"}]},{"title":"讓樣式比對只抓到真正負責的節","goal":"你能解釋為什麼兩個都在 \u003ccode>lib/\u003c/code> 底下的檔案，收件人完全不同。","problem":"\u003ccode>MAINTAINERS\u003c/code> 最後有一節 \u003ccode>THE REST\u003c/code>，樣式是 \u003ccode>*\u003c/code> 和 \u003ccode>*/\u003c/code>，比到所有檔案。如果照單全收，每個 patch 都會寄給 Linus。樣式之間也會重疊。","lead":null,"blocks":[{"type":"p","html":"單一樣式怎麼比對："},{"type":"code","file":"scripts/get_maintainer.pl","abs":"/Volumes/LinuxSrc/linux/scripts/get_maintainer.pl","title":"sub file_match_pattern","start":1067,"end":1083,"lines":[{"n":1067,"t":"sub file_match_pattern {","off":false},{"n":1068,"t":"    my ($file, $pattern) = @_;","off":false},{"n":1069,"t":"    if (substr($pattern, -1) eq \"/\") {","off":false,"k":"sl","refs":[],"state":null},{"n":1070,"t":"    if ($file =~ m@^$pattern@) {","off":false},{"n":1071,"t":"        return 1;","off":false},{"n":1072,"t":"    }","off":false},{"n":1073,"t":"    } else {","off":false},{"n":1074,"t":"    if ($file =~ m@^$pattern@) {","off":false},{"n":1075,"t":"        my $s1 = ($file =~ tr@/@@);","off":false},{"n":1076,"t":"        my $s2 = ($pattern =~ tr@/@@);","off":false},{"n":1077,"t":"        if ($s1 == $s2 || $pattern =~ /\\(\\?:/) {","off":false,"k":"depth","refs":[],"state":null},{"n":1078,"t":"        return 1;","off":false},{"n":1079,"t":"        }","off":false},{"n":1080,"t":"    }","off":false},{"n":1081,"t":"    }","off":false},{"n":1082,"t":"    return 0;","off":false},{"n":1083,"t":"}","off":false}],"focus":{"sl":1069,"depth":1077},"note":null},{"type":"p","html":"樣式結尾是 \u003ccode>/\u003c/code>：路徑開頭符合就算，子目錄全包。否則還要求兩邊的 \u003ccode>/\u003c/code> 數量相同。所以 \u003ccode>lib/*\u003c/code> 比得到 \u003ccode>lib/list_debug.c\u003c/code>，比不到 \u003ccode>lib/tests/list-test.c\u003c/code>。"},{"type":"p","html":"下圖的兩個檔案都在 \u003ccode>lib/\u003c/code> 底下，看各自落在哪個框裡。"},{"type":"fig","fig":{"type":"tree","id":"pat","title":"lib/* 只包到這一層，lib/ 才包到底","alt":"lib 目錄裡有 list_debug.c 和子目錄 tests，tests 裡有 list-test.c。樣式 lib/* 只比得到第一層的 list_debug.c；假設寫成結尾是斜線的 lib/，連 tests 裡的檔案都比得到","width":390,"height":256,"legend":"LIBRARY CODE 實際寫的是 lib/*，最外框的 lib/ 是拿來對照的假設寫法。綠色是 lib/* 比得到的檔案，灰色是比不到的。","items":{"o":{"shape":"box","x":195,"y":128,"w":374,"h":240},"ot":{"shape":"text","x":20,"y":26,"label":"如果改寫成 lib/：兩個檔案都算","size":14,"anchor":"start"},"i":{"shape":"box","x":195,"y":92,"w":342,"h":82,"tone":"accent"},"it":{"shape":"text","x":36,"y":68,"label":"實際寫 lib/*：只有這一格算","size":14,"anchor":"start"},"f1":{"shape":"box","x":195,"y":104,"w":230,"h":40,"label":"lib/list_debug.c","tone":"ok"},"d":{"shape":"box","x":195,"y":192,"w":342,"h":92,"tone":"mute"},"dt":{"shape":"text","x":36,"y":166,"label":"子目錄 lib/tests/：多一條斜線","size":14,"anchor":"start"},"f2":{"shape":"box","x":195,"y":206,"w":230,"h":40,"label":"lib/tests/list-test.c","tone":"mute"}},"edges":{},"hot":["f2"]}},{"type":"p","html":"\u003ccode>MAINTAINERS\u003c/code> 另有一節指名 \u003ccode>lib/tests/list-test.c\u003c/code>，所以它有自己的收件人。"},{"type":"code","file":"scripts/get_maintainer.pl","abs":"/Volumes/LinuxSrc/linux/scripts/get_maintainer.pl","title":"# THE REST matches every file, so only fall back to it when no","start":962,"end":968,"lines":[{"n":962,"t":"    # THE REST matches every file, so only fall back to it when no","off":false},{"n":963,"t":"    # other matching section provides a mailing list for this file","off":false},{"n":964,"t":"    # that we would actually output with the current options.","off":false},{"n":965,"t":"    my ($the_rest) = grep { get_section_name($_) eq \"THE REST\" } keys %hash;","off":false},{"n":966,"t":"    if (defined($the_rest) &&","off":false},{"n":967,"t":"        grep { $_ != $the_rest && section_has_list($_) } keys %hash) {","off":false},{"n":968,"t":"        delete $hash{$the_rest};","off":false}],"focus":{},"note":null},{"type":"p","html":"\u003ccode>THE REST\u003c/code> 只是保底：只要有別的節提供了 mailing list，它就被丟掉。三個實測："},{"type":"fig","fig":{"type":"table","id":"match","title":"同樣的指令，-f 三個不同檔案","cols":["檔案","中的節","名單"],"rows":[{"id":"m1","cells":["\u003ccode>lib/list_debug.c\u003c/code>","LIBRARY CODE（\u003ccode>lib/*\u003c/code>）","akpm、linux-kernel"]},{"id":"m2","cells":["\u003ccode>lib/tests/list-test.c\u003c/code>","LIST KUNIT TEST（指名這個檔）","David Gow、linux-kselftest、kunit-dev"]},{"id":"m3","cells":["\u003ccode>kernel/groups.c\u003c/code>","只剩 THE REST","linux-kernel（沒有人名）"]}],"caption":"指令：./scripts/get_maintainer.pl --nogit --nogit-fallback -f \u003c檔案>"}},{"type":"p","html":"第三列值得注意。\u003ccode>THE REST\u003c/code> 的 \u003ccode>M:\u003c/code> 是 Linus，但腳本預設把他從收件人拿掉。結果只有一個 list。投稿指南也要你盡量\u003cb>不要\u003c/b>寄給他。","cite":[{"file":"Documentation/process/submitting-patches.rst","abs":"/Volumes/LinuxSrc/linux/Documentation/process/submitting-patches.rst","has":"so typically you should do your best to -avoid-","line":256,"approx":null},{"file":"scripts/get_maintainer.pl","abs":"/Volumes/LinuxSrc/linux/scripts/get_maintainer.pl","has":"@email_to = grep($_->[0] !~ /${email_address}/, @email_to);","line":1031,"approx":null}]},{"type":"aside","kind":"deep","html":"\u003cp>找不到任何 maintainer 時，投稿指南指定的最後收件人是 Andrew Morton；list 的保底是 linux-kernel。\u003c/p>","limit":null,"title":null},{"type":"conclude","html":"\u003cb>手法：有一個比到所有東西的保底規則，但只在沒有更精確的規則時才用\u003c/b>。","proof":"\u003ccode>-f lib/tests/list-test.c\u003c/code> 的輸出裡沒有 akpm；\u003ccode>-f lib/list_debug.c\u003c/code> 有。"}]},{"title":"讓引入 bug 的人也收到信","goal":"知道 \u003ccode>Fixes:\u003c/code> 會改變名單，以及 shallow clone 上的限制。","problem":"最有能力判斷你的修正對不對的人，常常是寫出那個 bug 的人。\u003ccode>MAINTAINERS\u003c/code> 裡不一定有他。git 歷史裡有。","lead":null,"blocks":[{"type":"p","html":"腳本在最後對每個記下的 \u003ccode>Fixes:\u003c/code> ID，去 git 找那個 commit 的簽名者，加上 \u003ccode>blamed_fixes\u003c/code> 角色："},{"type":"code","file":"scripts/get_maintainer.pl","abs":"/Volumes/LinuxSrc/linux/scripts/get_maintainer.pl","title":"foreach my $fix (@fixes)","start":1046,"end":1047,"lines":[{"n":1046,"t":"    foreach my $fix (@fixes) {","off":false},{"n":1047,"t":"    vcs_add_commit_signers($fix, \"blamed_fixes\");","off":false,"k":"c","refs":[],"state":null}],"focus":{"c":1047},"note":null},{"type":"p","html":"這需要 repo 裡真的有那個 commit。\u003ccode>apps/ch25-lab/maintainer-demo.sh\u003c/code> 做一個暫時的假 kernel tree：用練習 repo 的歷史，加上指向真原始碼頂層檔案的連結。在裡面跑同一個 patch："},{"type":"p","html":"\u003cpre style=\"white-space:pre;overflow-x:auto;font-size:13px;line-height:1.55;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin:8px 0\">$ sh apps/ch25-lab/maintainer-demo.sh ~/ch25-lab/out/0001-*.patch\nAndrew Morton &lt;akpm@linux-foundation.org&gt; (maintainer:LIBRARY CODE)\nBob Refactor &lt;bob@example.org&gt; (blamed_fixes:1/1=100%)\nlinux-kernel@vger.kernel.org (open list:LIBRARY CODE)\u003c/pre>"},{"type":"p","html":"多了一個人：\u003ccode>Bob Refactor\u003c/code>，就是那個把 \u003ccode>- 1\u003c/code> 刪掉的 commit 的簽名者。所以 \u003ccode>Fixes:\u003c/code> 不只是紀錄，它會改變誰看得到你的修正。"},{"type":"p","html":"腳本另外會在\u003cb>沒有精確比中\u003c/b>的檔案上，用最近一年的 git 簽名者補人（git fallback）。本教材的原始碼是 \u003ccode>--depth 1\u003c/code> 的 shallow clone，歷史只有一個 commit。在 \u003ccode>kernel/groups.c\u003c/code> 上不加 \u003ccode>--nogit\u003c/code>，腳本印出 \u003ccode>Bad divisor in main::vcs_assign: 0\u003c/code>，沒有補到任何人。\u003cb>要寄真的 patch，用有完整歷史的 clone。\u003c/b>"},{"type":"p","html":"回到剛才那個 patch。下圖從頭走一次，看名單上的每個人是哪一步加進來的。程式碼是 Perl：\u003ccode>push(@x, 值)\u003c/code> 把值加進陣列，\u003ccode>$1\u003c/code> 是剛才比對抓到的字，\u003ccode>$hash{…}\u003c/code> 是查表。"},{"type":"fig","fig":{"type":"anim","id":"list","title":"名單是從 patch 一步一步長出來的","alt":"從 patch 讀出 Fixes 的 ID 和檔案路徑。路徑比中 LIBRARY CODE 和 THE REST 兩節，THE REST 被丟掉，留下的一節給出 Andrew Morton 和 linux-kernel，最後再加上 Fixes 指到的 commit 的簽名者 Bob","width":390,"height":324,"legend":"結果和本節的實測輸出相同。程式碼節錄自主程式和 get_maintainers()，「…」是省略的部分；第 1 步還沒開始讀，所以沒有標出哪一行。這個 patch 有精確比中的節，不會用近期的 git 簽名者補人，所以沒畫。","code":{"cite":"scripts/get_maintainer.pl","lines":["# 主程式：先讀到 Fixes:，再讀到 +++","push(@fixes, $1) if ($email_fixes);","push(@files, $filename);","# get_maintainers()：$tvi 是某一節","if (file_match_pattern(…) && …) {","    $hash{$tvi} = $value_pd; }","if (… $_ != $the_rest &&","    section_has_list($_) …) {","    delete $hash{$the_rest}; }","add_categories($line, \"\"); # 留下的節","foreach my $fix (@fixes) {","    vcs_add_commit_signers($fix, …); }"],"src":[[],null,null,[],["if (file_match_pattern($file, $value)) {","if ($pattern_depth == 0 ||"],["$hash{$tvi} = $value_pd;","}"],["if (defined($the_rest) &&","grep { $_ != $the_rest && section_has_list($_) } keys %hash) {"],["grep { $_ != $the_rest && section_has_list($_) } keys %hash) {"],["delete $hash{$the_rest};","}"],"add_categories($line, \"\");",null,["vcs_add_commit_signers($fix, \"blamed_fixes\");","}"]],"abs":"/Volumes/LinuxSrc/linux/scripts/get_maintainer.pl"},"items":{"p":{"shape":"box","x":195,"y":30,"w":180,"h":44,"label":"你的 patch","tone":"accent"},"f":{"shape":"box","x":100,"y":110,"w":170,"h":40,"label":"lib/ch25_ring.c"},"x":{"shape":"box","x":300,"y":110,"w":160,"h":40,"label":"Fixes: fa845bf"},"s1":{"shape":"box","x":68,"y":196,"w":126,"h":48,"label":"LIBRARY CODE","sub":"樣式 lib/*"},"s2":{"shape":"box","x":195,"y":196,"w":98,"h":48,"label":"THE REST","sub":"樣式 */"},"c":{"shape":"box","x":322,"y":196,"w":122,"h":48,"label":"那個 commit","sub":"簽名的是 Bob"},"o1":{"shape":"box","x":76,"y":290,"w":140,"h":48,"label":"Andrew Morton","sub":"和 linux-kernel","tone":"ok"},"o2":{"shape":"box","x":320,"y":290,"w":124,"h":48,"label":"Bob Refactor","sub":"blamed_fixes","tone":"ok"},"ol":{"shape":"text","x":202,"y":290,"label":"收件人","size":14}},"edges":{"a":{"from":"p","to":"f"},"b":{"from":"p","to":"x"},"m1":{"from":"f","to":"s1"},"m2":{"from":"f","to":"s2"},"g1":{"from":"s1","to":"o1"},"n1":{"from":"x","to":"c"},"g2":{"from":"c","to":"o2"}},"hidden":["f","x","s1","s2","c","o1","o2","ol","a","b","m1","m2","g1","n1","g2"],"steps":[{"say":"手上只有一個 patch 檔，還不知道要寄給誰。","hot":["p"]},{"say":"讀到 Fixes: 那一行，先記下 commit ID，最後才用。","line":1,"show":["x","b"],"hot":["x"]},{"say":"再往下讀到 diff，記下改了哪個檔。","line":2,"show":["f","a"],"hot":["f"]},{"say":"拿路徑比對 MAINTAINERS 的每一節。中了兩節，因為 THE REST 什麼檔案都比得到。","line":5,"show":["s1","s2","m1","m2"],"hot":["s1","s2"]},{"say":"THE REST 以外還有一節有 mailing list，所以保底的 THE REST 被丟掉。","line":8,"hide":["m2"],"set":{"s2":{"tone":"mute","sub":"丟掉"}},"hot":["s2"]},{"say":"留下的那一節給出一個人和一個 list。","line":9,"show":["o1","g1","ol"],"hot":["o1"]},{"say":"最後去 git 找 Fixes: 指的 commit，把簽名的人也加進名單。","line":11,"show":["c","n1","o2","g2"],"hot":["c","o2"]}]}},{"type":"p","html":"名單有兩個主要來源：\u003ccode>MAINTAINERS\u003c/code> 依路徑給出負責人，\u003ccode>Fixes:\u003c/code> 依歷史給出寫了那個 bug 的人。"},{"type":"conclude","html":"\u003cb>手法：清單給固定的負責人，歷史給最了解那幾行的人\u003c/b>，兩者合起來。","proof":"假 tree 裡的輸出多出 \u003ccode>Bob Refactor ... (blamed_fixes:1/1=100%)\u003c/code>。"}]},{"title":"讓討論公開而且查得到","goal":"知道信寄到 list 之後發生什麼事，以及什麼時候不能公開寄。","problem":"名單裡有 mailing list。只寄給 maintainer 本人不是比較不打擾嗎？","lead":null,"blocks":[{"type":"p","html":"審查意見、拒絕理由、設計取捨，都留在 list 的信裡。私下寄的話，別人看不到，也沒辦法補充。netdev 的文件明講：不要私下聯絡 maintainer 或 reviewer 要求特別注意。","cite":[{"file":"Documentation/process/maintainer-netdev.rst","abs":"/Volumes/LinuxSrc/linux/Documentation/process/maintainer-netdev.rst","has":"Don't reach out to maintainers or reviewers via private email","line":229,"approx":null}]},{"type":"p","html":"list 有公開存檔 \u003cb>lore.kernel.org\u003c/b>。每封信有唯一的 \u003ccode>Message-ID\u003c/code>，拿它就能組出永久連結 \u003ccode>https://lore.kernel.org/&lt;Message-ID&gt;\u003c/code>。commit message 裡的 \u003ccode>Link:\u003c/code> 就是這樣指回討論。","cite":[{"file":"Documentation/process/submitting-patches.rst","abs":"/Volumes/LinuxSrc/linux/Documentation/process/submitting-patches.rst","has":"When linking to mailing list archives, preferably use the lore.kernel.org","line":120,"approx":null}]},{"type":"p","html":"收件原則：一定寄給子系統的 maintainer 和 list。沒有專屬 list 的才用 linux-kernel。不要灑給不相關的人。回覆時保留原本所有的 \u003ccode>Cc:\u003c/code>。","cite":[{"file":"Documentation/process/submitting-patches.rst","abs":"/Volumes/LinuxSrc/linux/Documentation/process/submitting-patches.rst","has":"You should also normally choose at least one mailing list","line":242,"approx":null},{"file":"Documentation/process/2.Process.rst","abs":"/Volumes/LinuxSrc/linux/Documentation/process/2.Process.rst","has":"preserve","line":423,"approx":null}]},{"type":"aside","kind":"warn","html":"\u003cp>\u003cb>例外：安全問題。\u003c/b>投稿指南要你先讀 \u003ccode>security-bugs.rst\u003c/code>，它說明哪些 bug 要私下處理、寄給誰。大多數這類修正仍然公開寄，但\u003cb>重現程式和 exploit 絕對不能公開貼\u003c/b>。\u003c/p>","limit":null,"title":"寄之前先判斷"},{"type":"conclude","html":"\u003cb>手法：讓審查紀錄變成公開、可引用的資料\u003c/b>，幾年後追 bug 的人能讀到當時的理由。","proof":"投稿指南給的連結格式：\u003ccode>Link: https://lore.kernel.org/30th.anniversary.repost@klaava.Helsinki.FI\u003c/code>。","cite":[{"file":"Documentation/process/submitting-patches.rst","abs":"/Volumes/LinuxSrc/linux/Documentation/process/submitting-patches.rst","has":"Link: https://lore.kernel.org/30th.anniversary.repost","line":125,"approx":null}]}]}],"minutes":14,"prev":{"n":1,"title":"一個修改要進哪一棵樹","href":"01-trees.html","ready":true},"nextCh":{"n":3,"title":"寫一個審得下去的 patch","href":"03-patch.html","ready":true},"toc":[{"n":1,"title":"一個修改要進哪一棵樹","href":"01-trees.html"},{"n":2,"title":"把信寄給對的人","href":"02-people.html"},{"n":3,"title":"寫一個審得下去的 patch","href":"03-patch.html"},{"n":4,"title":"寄出前讓工具先挑毛病","href":"04-checks.html"},{"n":5,"title":"用測試證明它修好了","href":"05-testing.html"},{"n":6,"title":"寄出去，改到被收下","href":"06-send.html"}],"meta":{"branch":"HEAD","commit":"87b69755cfd3","sha":"87b69755cfd30f028f8f8822a7f1ea88036f7d88","dirty":[],"generated":"2026-12-25 18:53","config":{"path":"/Users/robert/Desktop/linux-tutor/builds/b3/.config","hash":"11bfbc94145caa1a"},"files":["MAINTAINERS","scripts/get_maintainer.pl"],"variant":"Linux 7.4（87b69755cfd3），arm64，build B3。工具版本：git 2.53.0、b4 0.14.3（Lima VM 的 Ubuntu）","root":"/Volumes/LinuxSrc/linux"}};
 /*__END__*/
 (function () {
 'use strict';

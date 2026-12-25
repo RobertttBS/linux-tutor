@@ -192,3 +192,8 @@ P2
 ### 主 agent 定案（2026-12-25）
 - 做 16 張：第 1 回 fan、cycle、next、back；第 2 回 pat、list（動畫）；第 3 回 ring、hist、mid；第 4 回 where、skip；第 5 回 tc；第 6 回 cut、v2、thread、life。
 - 正文修正全部採用，由該回製作者改；`series.json` 由主 agent 改。
+
+### 審查與修正（2026-12-25）
+- 事實審查：1 個 P1（第 3 回示範 commit message 說「會蓋掉還沒讀的資料」，實際是滿的 ring 看起來像空的），已改；在 VM 重跑 commit、checkpatch、range-diff，第 4、6 回換成新的 commit ID 和行號。4 個 P2 已修。
+- 新手審查：1 個 P1（`list` 第 5 步節錄省掉 `$_ != $the_rest`，會讀反），已修。9 個 P2 修了 8 個半；`tc` 沒加「依序」箭頭，圖例和編號已說明。
+- 未驗證：`skip` 左邊「sparse 能用」的路；KUnit 逾時的情形；真的寄信。

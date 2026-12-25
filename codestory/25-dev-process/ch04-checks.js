@@ -51,24 +51,38 @@ WARNING: line length of 106 exceeds 80 columns`))
 .section('讓誤報不會牽著你走', {
   goal: '能分辨 checkpatch 的真問題、誤報和它看不到的東西。',
   problem: '新手常把 checkpatch 的輸出當成必須清零的清單。它是一堆 regex，不懂程式。' })
-.p('實際遇到的例子。做一個只有一個 patch 的第二版：amend 時手改訊息（多寫一句、加 <code>Reviewed-by:</code>），再用 <code>git format-patch -v2 --range-diff=main..v1 -1</code> 產生（<code>v1</code> 是 amend 前留的分支）。range-diff 會附在信尾。checkpatch 報四個 warning：')
+.p('實際遇到的例子。做一個只有一個 patch 的第二版：amend 時手改訊息（多寫一句、加 <code>Reviewed-by:</code>），再用 <code>git format-patch -v2 --range-diff=main..v1 -1</code> 產生（<code>v1</code> 是 amend 前留的分支）。range-diff 是新舊兩版 patch 的逐行比較，會附在信尾。checkpatch 報四個 warning：')
 .p(pre(`
 WARNING: Prefer a maximum 75 chars per line (possible unwrapped commit description?)
 #14:
 ch25_ring on arm64 QEMU: the 3 original cases fail before this change and all 4
 
 WARNING: Please use correct Fixes: style 'Fixes: <12+ chars of sha1> ("<title line>")' - ie: 'Fixes: fa845bf9e880 ("lib: ch25_ring: simplify space calculation")'
-#53:
+#51:
          Fixes: fa845bf9e880 ("lib: ch25_ring: simplify space calculation")
 
 WARNING: Do not use whitespace before Signed-off-by:
-#55:
+#53:
          Signed-off-by: Stu Dent <student@example.org>
 
 WARNING: Duplicate signature
-#55:
+#53:
          Signed-off-by: Stu Dent <student@example.org>`))
-.p('第一個是真的：amend 時手改訊息，那一行超過 75 欄。後三個是誤報：第 53、55 行在信尾的 range-diff 區段裡，是舊版訊息的引用，前面本來就有縮排，同一個簽名也因此被算成重複。<b>看行號指到信的哪一段</b>。')
+.p('第一個是真的：amend 時手改訊息，那一行超過 75 欄。後三個是誤報：第 51、53 行在信尾的 range-diff 區段裡，是舊版訊息的引用，前面本來就有縮排，同一個簽名也因此被算成重複。<b>看行號指到信的哪一段</b>。')
+.p('把行號對回信裡的位置，就分得出真假：')
+.fig({ type: 'tree', id: 'where', title: '先看行號落在信的哪一段',
+  alt: '第二版的信由上到下是說明和 tag、diff、range-diff。第 14 行在說明裡，是這次寫的字，警告是真的。第 51 和 53 行在信尾的 range-diff 裡，是引用舊版的訊息，三個警告都是誤報',
+  width: 390, height: 266, legend: '箭頭從警告指向它說的那一段。行號是本節實測。高度不按比例，diffstat 沒畫。',
+  items: {
+    h: { shape: 'text', x: 16, y: 16, label: '第二版這封信', size: 14, anchor: 'start' },
+    h2: { shape: 'text', x: 236, y: 16, label: 'checkpatch 的警告', size: 14, anchor: 'start' },
+    m: { shape: 'box', x: 106, y: 64, w: 180, h: 64, label: '說明和 tag', sub: '這次寫的', tone: 'accent' },
+    d: { shape: 'box', x: 106, y: 140, w: 180, h: 64, label: 'diff', sub: '這次改的程式', tone: 'accent' },
+    r: { shape: 'box', x: 106, y: 216, w: 180, h: 64, label: 'range-diff', sub: '引用舊版的訊息', tone: 'mute' },
+    w1: { shape: 'box', x: 306, y: 64, w: 144, h: 52, label: '第 14 行太長', sub: '真的，要改', tone: 'warn' },
+    w2: { shape: 'box', x: 306, y: 216, w: 144, h: 52, label: '第 51、53 行', sub: '共 3 個，都是誤報', tone: 'mute' } },
+  edges: { a: { from: 'w1', to: 'm' }, b: { from: 'w2', to: 'r' } }, hot: ['r', 'w2'] })
+.p('同樣是 WARNING，落在這次寫的那一段才需要改；落在 range-diff 的，改了也沒有意義。')
 .p('反過來，它看不到的更多：邏輯錯誤、鎖用錯、訊息沒講清楚。對既有檔案用 <code>-f --strict</code> 也會列出很多條（<code>kernel/fork.c</code> 就有「Alignment should match open parenthesis」19 次）。不要為此送清理 patch：netdev 明講不歡迎單獨修 checkpatch 警告的 patch。',
   { cite: [[DOC + 'maintainer-netdev.rst', 'Addressing ``checkpatch.pl``, and other trivial coding style warnings'], ['Documentation/dev-tools/checkpatch.rst', 'Checkpatch is not always right.']] })
 .conclude('<b>留下的每個警告要能說出理由</b>；說不出就改。',
@@ -109,7 +123,20 @@ $ make O=~/build/b3 M=$PWD C=1 modules
   focus: { chk: 'checker-valid.sh', off: 'KBUILD_CHECKSRC = 0' } })
 .p('VM 裝了發行版的 <code>sparse 0.6.4</code>，但它解不了腳本拿來試的 <code>__typeof_unqual__</code>，於是 build <b>印一行警告後把檢查關掉，照樣成功</b>。如果沒讀到那一行，你會以為 sparse 通過了。需要更新的 sparse 時，從它的 git 樹編。',
   { cite: [['scripts/checker-valid.sh', '__typeof_unqual__(*q) v = *q;'], ['Documentation/dev-tools/sparse.rst', 'git://git.kernel.org/pub/scm/devel/sparse/sparse.git']] })
-.p('submit checklist 還有幾項是工具以外的：改 Kconfig 要試 <code>=y</code>、<code>=m</code>、<code>=n</code>；memory barrier 要有註解說明配對對象；把鎖和 sleep 相關的除錯選項一起開起來跑（第 17 章的 lockdep、KASAN；本教材的 <code>B2</code>）。新的使用者介面要有文件。',
+.p('看 build 在哪裡分成兩條路，又在哪裡會合：')
+.fig({ type: 'tree', id: 'skip', title: '檢查被關掉，編譯一樣成功',
+  alt: 'make C=1 先拿一小段程式試 sparse。能用就邊編邊檢查，不能用就印一行警告、關掉檢查。兩條路最後都編譯成功',
+  width: 390, height: 362, legend: '這台 VM 走右邊，左邊沒有實測。',
+  items: {
+    c: { shape: 'box', x: 195, y: 30, w: 200, h: 44, label: 'make C=1', tone: 'accent' },
+    t: { shape: 'box', x: 195, y: 114, w: 250, h: 48, label: '先試 sparse 能不能用', sub: 'checker-valid.sh' },
+    y: { shape: 'box', x: 98, y: 236, w: 164, h: 52, label: '邊編邊檢查', sub: '有問題會印出來', tone: 'ok' },
+    n: { shape: 'box', x: 292, y: 236, w: 164, h: 52, label: '印一行警告', sub: '然後關掉檢查', tone: 'warn' },
+    e: { shape: 'box', x: 195, y: 332, w: 250, h: 44, label: 'LD [M] demo.ko：成功' } },
+  edges: { a: { from: 'c', to: 't' }, b: { from: 't', to: 'y', label: '能用' }, d: { from: 't', to: 'n', label: '不能用' },
+    f: { from: 'y', to: 'e' }, g: { from: 'n', to: 'e' } }, hot: ['n'] })
+.p('只看最後一行的「成功」，分不出走的是哪一條。要往上找那一行 <code>C=1 specified, but …</code>。')
+.p('submit checklist 還有幾項是工具以外的：改 Kconfig 要試 <code>=y</code>、<code>=m</code>、<code>=n</code>；memory barrier 要有註解說明配對對象；把鎖和 sleep 相關的除錯選項一起開起來跑（Ch17 第 6 回的 lockdep、Ch17 第 5 回的 KASAN；本教材的 <code>B2</code>）。新的使用者介面要有文件。',
   { cite: [[DOC + 'submit-checklist.rst', 'All memory barriers'], [DOC + 'submit-checklist.rst', 'Has been tested with ``CONFIG_PREEMPT``']] })
 .aside('<p><code>__user</code> 那一行在預設與 <code>W=1</code> 的輸出都沒有被提到。要看到 sparse 對它的訊息需要能用的 sparse；本章未實跑（<b>未確認</b>：編一個新版 sparse 後用 <code>make C=1 CHECK=&lt;路徑&gt;</code> 重跑）。</p>', { kind: 'note' })
 .conclude('<b>手法：工具沒抱怨時，先確認它有執行</b>。',
@@ -119,7 +146,7 @@ $ make O=~/build/b3 M=$PWD C=1 modules
 $ checkpatch.pl -g fix-ring-space
 total: 0 errors, 0 warnings, 8 lines checked
 
-Commit 780f0e97620d ("lib: ch25_ring: fix off-by-one in ch25_ring_space()") has no obvious style problems and is ready for submission.`) +
+Commit cb247e7a0d2b ("lib: ch25_ring: fix off-by-one in ch25_ring_space()") has no obvious style problems and is ready for submission.`) +
 '<p>對照本回目標：checkpatch 通過、知道誤報怎麼認、<code>W=1</code> 有實際比較、sparse 這一項<b>沒有跑成</b>，要在投稿時誠實寫或先換新版工具。</p>')
 .next('格式沒問題不代表行為正確。下一回寫測試：KUnit 和 kselftest。')
 .emit();

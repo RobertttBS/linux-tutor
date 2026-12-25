@@ -9,6 +9,25 @@ P.chapter({ series, n: 3 })
 .section('找出是哪個 commit 弄壞的', {
   goal: '手上有引入 bug 的 commit ID 和標題。',
   problem: '知道現在哪一行錯，還不知道它何時、為何變成這樣。修法可能只是還原，也可能原本的改動有它的理由。還有 <code>Fixes:</code> 需要 commit ID。' })
+.p('先看這個函式原本要算什麼。<code>head</code> 是下一個要寫的格子，<code>tail</code> 是下一個要讀的格子：')
+.fig({ type: 'tree', id: 'ring', title: '留一格不用，才分得出空和滿',
+  alt: '8 格的環形緩衝區。空的時候 head 和 tail 都在第 0 格，算式得 7，少了 -1 會得 0。放 7 筆就算滿，head 在第 7 格、tail 在第 0 格，算式得 0，少了 -1 會得 1。假設第 7 格也放，head 繞回第 0 格，和空的時候一模一樣',
+  width: 390, height: 408, legend: '藍色是還沒讀走的資料，灰色是空格。算式是 (tail − head − 1) & (size − 1)，size 是 8。第 5 回會測前兩排。',
+  items: {
+    t1: { shape: 'text', x: 12, y: 18, label: '空：一筆都沒放', size: 14, anchor: 'start' },
+    a0: { shape: 'box', x: 33, y: 50, w: 40, h: 34, label: '0', tone: 'mute' }, a1: { shape: 'box', x: 79, y: 50, w: 40, h: 34, label: '1', tone: 'mute' }, a2: { shape: 'box', x: 125, y: 50, w: 40, h: 34, label: '2', tone: 'mute' }, a3: { shape: 'box', x: 171, y: 50, w: 40, h: 34, label: '3', tone: 'mute' },
+    a4: { shape: 'box', x: 217, y: 50, w: 40, h: 34, label: '4', tone: 'mute' }, a5: { shape: 'box', x: 263, y: 50, w: 40, h: 34, label: '5', tone: 'mute' }, a6: { shape: 'box', x: 309, y: 50, w: 40, h: 34, label: '6', tone: 'mute' }, a7: { shape: 'box', x: 355, y: 50, w: 40, h: 34, label: '7', tone: 'mute' },
+    p1: { shape: 'text', x: 26, y: 84, label: '↑ head、tail', size: 14, anchor: 'start' }, r1: { shape: 'text', x: 12, y: 110, label: '(0 − 0 − 1) & 7 = 7，還能寫 7 格', size: 14, anchor: 'start', tone: 'ok' }, w1: { shape: 'text', x: 12, y: 132, label: '少了 − 1：(0 − 0) & 7 = 0，誤當成滿', size: 14, anchor: 'start', tone: 'red' },
+    t2: { shape: 'text', x: 12, y: 172, label: '滿：放了 7 筆，第 7 格留空', size: 14, anchor: 'start' },
+    b0: { shape: 'box', x: 33, y: 204, w: 40, h: 34, label: '0', tone: 'accent' }, b1: { shape: 'box', x: 79, y: 204, w: 40, h: 34, label: '1', tone: 'accent' }, b2: { shape: 'box', x: 125, y: 204, w: 40, h: 34, label: '2', tone: 'accent' }, b3: { shape: 'box', x: 171, y: 204, w: 40, h: 34, label: '3', tone: 'accent' },
+    b4: { shape: 'box', x: 217, y: 204, w: 40, h: 34, label: '4', tone: 'accent' }, b5: { shape: 'box', x: 263, y: 204, w: 40, h: 34, label: '5', tone: 'accent' }, b6: { shape: 'box', x: 309, y: 204, w: 40, h: 34, label: '6', tone: 'accent' }, b7: { shape: 'box', x: 355, y: 204, w: 40, h: 34, label: '7', tone: 'mute' },
+    p2: { shape: 'text', x: 26, y: 238, label: '↑ tail', size: 14, anchor: 'start' }, q2: { shape: 'text', x: 362, y: 238, label: 'head ↑', size: 14, anchor: 'end' }, r2: { shape: 'text', x: 12, y: 264, label: '(0 − 7 − 1) & 7 = 0，不能再寫', size: 14, anchor: 'start', tone: 'ok' }, w2: { shape: 'text', x: 12, y: 286, label: '少了 − 1：(0 − 7) & 7 = 1，會多寫一格', size: 14, anchor: 'start', tone: 'red' },
+    t3: { shape: 'text', x: 12, y: 326, label: '假設第 7 格也放：head 繞回第 0 格', size: 14, anchor: 'start' },
+    c0: { shape: 'box', x: 33, y: 358, w: 40, h: 34, label: '0', tone: 'accent' }, c1: { shape: 'box', x: 79, y: 358, w: 40, h: 34, label: '1', tone: 'accent' }, c2: { shape: 'box', x: 125, y: 358, w: 40, h: 34, label: '2', tone: 'accent' }, c3: { shape: 'box', x: 171, y: 358, w: 40, h: 34, label: '3', tone: 'accent' },
+    c4: { shape: 'box', x: 217, y: 358, w: 40, h: 34, label: '4', tone: 'accent' }, c5: { shape: 'box', x: 263, y: 358, w: 40, h: 34, label: '5', tone: 'accent' }, c6: { shape: 'box', x: 309, y: 358, w: 40, h: 34, label: '6', tone: 'accent' }, c7: { shape: 'box', x: 355, y: 358, w: 40, h: 34, label: '7', tone: 'accent' },
+    p3: { shape: 'text', x: 26, y: 392, label: '↑ head、tail 同一格：算出 7，誤當成空', size: 14, anchor: 'start', tone: 'red' } },
+  edges: {}, hot: ['b7'] })
+.p('所以 <code>- 1</code> 是在扣掉那個留空的格子。io_uring 用另一種做法：index 一直往上加，不繞回 0，8 格都能用，見 Ch22 第 1 回。那邊的名稱剛好相反：寫的一方動 <code>tail</code>，讀的一方動 <code>head</code>。')
 .p('兩個工具。<code>git blame</code> 回答「這一行最後是誰改的」。<code>git log -S&lt;字串&gt;</code> 回答「哪些 commit 讓這個字串的<b>出現次數改變</b>」，也就是加進來或拿掉它。')
 .p(pre(`
 $ git log -S"tail - head - 1" --oneline -- lib/ch25_ring.c
@@ -21,11 +40,15 @@ $ git blame -L "/ch25_ring_space(unsigned/,+4" lib/ch25_ring.c
 ^f32c5c3956d2 (Ada Author   2026-01-05 10:00:00 +0000 12) {
 fa845bf9e8808 (Bob Refactor 2026-03-02 10:00:00 +0000 13)       return (tail - head) & (size - 1);`))
 .p('<code>log -S</code> 由新到舊：<code>fa845bf9e880</code> 拿掉了 <code>- 1</code>，<code>f32c5c3956d2</code> 加進它。<code>blame</code> 指向同一個 <code>fa845bf9e880</code>。接著用 <code>git show fa845bf9e880</code> 讀它的說明：它只寫「拿掉多餘的常數」，沒有理由。所以這是單純的錯誤。')
-.fig({ type: 'chain', id: 'hist', items: [
-    { id: 'h1', fn: 'f32c5c3956d2', file: 'add ring space helper', depth: 0, note: '有 - 1，正確' },
-    { id: 'h2', fn: 'fa845bf9e880', file: 'simplify space calculation', depth: 1, note: '拿掉 - 1，壞了', cls: 'hot' },
-    { id: 'h3', fn: '9d5e6d4dcb44', file: 'shorten header comment', depth: 2, note: '只改註解' },
-    { id: 'h4', fn: '你的修正', depth: 3, note: 'Fixes: 指回 fa845bf9e880' } ] })
+.p('把這段歷史畫出來，看你的修正要指向哪一個：')
+.fig({ type: 'tree', id: 'hist', title: 'Fixes: 指回弄壞它的那一次',
+  alt: '由舊到新三個 commit：加入函式的是對的，第二個拿掉 -1 弄壞了，第三個只改註解。你的修正接在第三個後面，但 Fixes 指回第二個',
+  width: 390, height: 292, legend: '實線箭頭由舊到新。標著 Fixes: 的箭頭是 commit 訊息裡寫的 ID。ID 是練習 repo 的實際值。',
+  items: {
+    h1: { shape: 'box', x: 90, y: 34, w: 164, h: 48, label: 'f32c5c3956d2', sub: '加入函式，是對的', tone: 'ok' }, h2: { shape: 'box', x: 90, y: 116, w: 164, h: 48, label: 'fa845bf9e880', sub: '拿掉 − 1，壞了', tone: 'red' },
+    h3: { shape: 'box', x: 90, y: 198, w: 164, h: 48, label: '9d5e6d4dcb44', sub: '只改註解，還是壞的' }, h4: { shape: 'box', x: 302, y: 254, w: 160, h: 48, label: '你的修正', sub: '把 − 1 加回來', tone: 'accent' } },
+  edges: { a: { from: 'h1', to: 'h2' }, b: { from: 'h2', to: 'h3' }, c: { from: 'h3', to: 'h4' }, f: { from: 'h4', to: 'h2', label: 'Fixes:', dashed: true } }, hot: ['f', 'h2'] })
+.p('修正接在最新的 commit 後面，<code>Fixes:</code> 卻要跳過它，指向真正弄壞的 <code>fa845bf9e880</code>。')
 .aside('<p><code>blame</code> 只看最後一次改動。如果中間有人調整縮排或搬檔案，blame 會停在那個無關的 commit。這時用 <code>git blame -w</code> 忽略空白，或改用 <code>log -S</code> 追字串。</p><p><code>-S</code> 看的是出現次數有沒有變。同一個 commit 只把字串在檔案裡搬位置，次數不變，<code>-S</code> 不會列出它。要找「diff 行有比到樣式」用 <code>-G</code>。</p>', { kind: 'deep' })
 .conclude('<b>手法：先查歷史再動手</b>，你改掉的東西可能是別人刻意加的。',
   { proof: '<code>git log -1 --pretty=\'Fixes: %h ("%s")\' fa845bf9e880</code> 在 <code>core.abbrev=12</code> 下印出 <code>Fixes: fa845bf9e880 ("lib: ch25_ring: simplify space calculation")</code>。', cite: [SP, 'fixes = Fixes: %h'] })
@@ -37,6 +60,19 @@ fa845bf9e8808 (Bob Refactor 2026-03-02 10:00:00 +0000 13)       return (tail - h
   focus: { l: '**logical change**', one: 'is contained within a single patch.' } })
 .p('單位是<b>邏輯上的一個改動</b>，不是檔案數。改十個檔做同一件事，是一個 patch。一個檔裡做兩件事，是兩個。另一條硬規則：series 裡<b>每一個 patch 套完都要能編、能跑</b>，因為追 bug 的人用 <code>git bisect</code> 時會停在任何一個中間點。',
   { cite: [SP, 'introduce bugs in the middle'] })
+.p('下圖是三個 patch 的 series，看 <code>git bisect</code> 停在第 2 個時會怎樣：')
+.fig({ type: 'tree', id: 'mid', title: '中間那個編不過，追 bug 的人就卡住',
+  alt: '假設三個 patch 的第 2 個套完編不過，第 3 個才補好。bisect 停在第 2 個時，測不出 bug 在不在。實際的要求是每一個套完都能編、能跑，停在哪裡都能測',
+  width: 390, height: 300, legend: '每格是套完那個 patch 之後的狀態。bisect 用二分法找第一個壞掉的 commit，停在哪裡不由你決定。',
+  items: {
+    t1: { shape: 'text', x: 10, y: 18, label: '假設：第 2 個要靠第 3 個才編得過', size: 14, anchor: 'start' },
+    a1: { shape: 'box', x: 68, y: 58, w: 100, h: 40, label: '1 編得過', tone: 'ok' }, a2: { shape: 'box', x: 195, y: 58, w: 100, h: 40, label: '2 編不過', tone: 'red' }, a3: { shape: 'box', x: 322, y: 58, w: 100, h: 40, label: '3 編得過', tone: 'ok' },
+    q1: { shape: 'box', x: 195, y: 126, w: 270, h: 40, label: 'bisect 停在 2：測不出好壞', tone: 'red' },
+    t2: { shape: 'text', x: 10, y: 176, label: '要求：每一個套完都能編、能跑', size: 14, anchor: 'start' },
+    b1: { shape: 'box', x: 68, y: 212, w: 100, h: 40, label: '1 編得過', tone: 'ok' }, b2: { shape: 'box', x: 195, y: 212, w: 100, h: 40, label: '2 編得過', tone: 'ok' }, b3: { shape: 'box', x: 322, y: 212, w: 100, h: 40, label: '3 編得過', tone: 'ok' },
+    q2: { shape: 'box', x: 195, y: 276, w: 270, h: 40, label: 'bisect 停在 2：測得出好壞', tone: 'ok' } },
+  edges: { x1: { from: 'a1', to: 'a2' }, x2: { from: 'a2', to: 'a3' }, x3: { from: 'q1', to: 'a2' }, y1: { from: 'b1', to: 'b2' }, y2: { from: 'b2', to: 'b3' }, y3: { from: 'q2', to: 'b2' } }, hot: ['a2', 'q1'] })
+.p('所以一組 patch 不只最後的結果要對，中間每一步都要對。常見的情況怎麼切：')
 .fig({ type: 'table', id: 'split', title: '怎麼切', cols: ['情況', '作法'], rows: [
     { cells: ['修 bug，順便清排版', '兩個 patch；修正排前面'] },
     { cells: ['搬程式到另一個檔，同時改內容', '先原樣搬，下一個 patch 再改'] },
@@ -55,9 +91,9 @@ fa845bf9e8808 (Bob Refactor 2026-03-02 10:00:00 +0000 13)       return (tail - h
 lib: ch25_ring: fix off-by-one in ch25_ring_space()
 
 ch25_ring_space() returns 0 for an empty ring and 1 for a full ring,
-so a producer stalls on an empty ring and overwrites unread data on a
-full one. One slot has to stay unused to tell the two states apart,
-which is what the "- 1" removed by the commit below accounted for.
+so a producer stalls on an empty ring and makes a full one look empty.
+One slot has to stay unused to tell the two states apart, which is
+what the "- 1" removed by the commit below accounted for.
 
 Restore it.
 

@@ -212,6 +212,430 @@ figure.fig .fx-swipe{display:none;font-size:13px;color:var(--mute)}
   svg [data-ref]{transition:none}
 }
 /* anim / tree / timeline：播放器樣式只在用到的頁面內嵌，外觀沿用本頁的 token */
+/* anim-figure player styles. Host vars (--panel --ink --mute --line --accent --active --chg) win when defined. */
+:root {
+  --af-bg: #f6f7f9;
+  --af-panel: #ffffff;
+  --af-ink: #1c2330;
+  --af-mute: #545e6e;
+  --af-line: #dfe3ea;
+  --af-accent: #174699;
+  --af-accent-stroke: #2f6fdd;
+  --af-active: #fff3bf;
+  --af-chg: #8f6000;
+  --af-plain-fill: #f8f9fb;
+  --af-plain-stroke: #9aa4b4;
+  --af-accent-fill: #edf3fe;
+  --af-ok-fill: #ebf7ef;
+  --af-ok-stroke: #257a44;
+  --af-ok-ink: #196134;
+  --af-warn-fill: #fff7df;
+  --af-warn-stroke: #a06a00;
+  --af-warn-ink: #7a5200;
+  --af-red-fill: #c23030;
+  --af-red-stroke: #8e1f1f;
+  --af-red-ink: #ffffff;
+  --af-red-text: #a32626;
+  --af-blk-fill: #2b3340;
+  --af-blk-stroke: #1c2330;
+  --af-blk-ink: #ffffff;
+  --af-mute-fill: #f1f3f6;
+  --af-mute-stroke: #7a8494;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --af-bg: #12151b;
+    --af-panel: #1b2029;
+    --af-ink: #e4e8ef;
+    --af-mute: #9aa7ba;
+    --af-line: #2c3441;
+    --af-accent: #a8c9ff;
+    --af-accent-stroke: #6ea3ff;
+    --af-active: #3d3510;
+    --af-chg: #e8b931;
+    --af-plain-fill: #232a35;
+    --af-plain-stroke: #586477;
+    --af-accent-fill: #1b2b4a;
+    --af-ok-fill: #173124;
+    --af-ok-stroke: #4ac97a;
+    --af-ok-ink: #8de0ad;
+    --af-warn-fill: #382c10;
+    --af-warn-stroke: #e0ac22;
+    --af-warn-ink: #f7d26a;
+    --af-red-fill: #b82d2d;
+    --af-red-stroke: #e57070;
+    --af-red-ink: #ffffff;
+    --af-red-text: #ff9d9d;
+    --af-blk-fill: #090c10;
+    --af-blk-stroke: #6e7b91;
+    --af-blk-ink: #f2f5fa;
+    --af-mute-fill: #1e242e;
+    --af-mute-stroke: #6c788b;
+  }
+}
+
+:root[data-theme="dark"] {
+  --af-bg: #12151b;
+  --af-panel: #1b2029;
+  --af-ink: #e4e8ef;
+  --af-mute: #9aa7ba;
+  --af-line: #2c3441;
+  --af-accent: #a8c9ff;
+  --af-accent-stroke: #6ea3ff;
+  --af-active: #3d3510;
+  --af-chg: #e8b931;
+  --af-plain-fill: #232a35;
+  --af-plain-stroke: #586477;
+  --af-accent-fill: #1b2b4a;
+  --af-ok-fill: #173124;
+  --af-ok-stroke: #4ac97a;
+  --af-ok-ink: #8de0ad;
+  --af-warn-fill: #382c10;
+  --af-warn-stroke: #e0ac22;
+  --af-warn-ink: #f7d26a;
+  --af-red-fill: #b82d2d;
+  --af-red-stroke: #e57070;
+  --af-red-ink: #ffffff;
+  --af-red-text: #ff9d9d;
+  --af-blk-fill: #090c10;
+  --af-blk-stroke: #6e7b91;
+  --af-blk-ink: #f2f5fa;
+  --af-mute-fill: #1e242e;
+  --af-mute-stroke: #6c788b;
+}
+
+.af-fig {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 16px;
+  background: var(--panel, var(--af-panel));
+  color: var(--ink, var(--af-ink));
+  border: 1px solid var(--line, var(--af-line));
+  border-radius: 10px;
+  font: 16px/1.6 system-ui, "PingFang TC", "Noto Sans TC", sans-serif;
+  overflow-x: hidden;
+}
+
+.af-fig:focus-visible {
+  outline: 2px solid var(--accent, var(--af-accent-stroke));
+  outline-offset: 2px;
+}
+
+.af-title {
+  margin: 0 0 10px;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.af-stage {
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.af-svg {
+  display: block;
+  margin: 0 auto;
+  width: 100%;
+  height: auto;
+  font-family: system-ui, "PingFang TC", "Noto Sans TC", sans-serif;
+}
+
+.af-legend {
+  margin: 8px 0 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--mute, var(--af-mute));
+}
+
+.af-code-wrap {
+  margin: 10px 0 0;
+  border: 1px solid var(--line, var(--af-line));
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.af-cite {
+  padding: 3px 10px;
+  font: 12px/1.4 ui-monospace, Menlo, Consolas, monospace;
+  color: var(--mute, var(--af-mute));
+  border-bottom: 1px solid var(--line, var(--af-line));
+  background: var(--af-plain-fill);
+}
+
+.af-code {
+  margin: 0;
+  padding: 4px 0;
+  font: 13px/1.65 ui-monospace, Menlo, Consolas, monospace;
+  overflow-x: auto;
+  max-width: 100%;
+}
+
+.af-line {
+  display: block;
+  width: max-content;
+  min-width: 100%;
+  box-sizing: border-box;
+  padding: 0 10px;
+  border-left: 3px solid transparent;
+  white-space: pre;
+}
+
+.af-line.af-on {
+  background: var(--active, var(--af-active));
+  border-left-color: var(--chg, var(--af-chg));
+  font-weight: 600;
+}
+
+.af-cap {
+  display: grid;
+  margin: 10px 0 8px;
+  line-height: 1.65;
+}
+
+.af-cap > span {
+  grid-area: 1 / 1;
+}
+
+.af-cap-sizer {
+  visibility: hidden;
+}
+
+.af-cap-live {
+  visibility: visible;
+}
+
+.af-ctrl {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.af-btn {
+  font: inherit;
+  font-size: 14px;
+  color: var(--ink, var(--af-ink));
+  background: transparent;
+  border: 1px solid var(--line, var(--af-line));
+  border-radius: 6px;
+  padding: 4px 14px;
+  cursor: pointer;
+}
+
+.af-btn:hover:not(:disabled) {
+  border-color: var(--mute, var(--af-mute));
+}
+
+.af-btn:focus-visible {
+  outline: 2px solid var(--accent, var(--af-accent-stroke));
+  outline-offset: 2px;
+}
+
+.af-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.af-count {
+  margin-left: 4px;
+  font-size: 14px;
+  color: var(--mute, var(--af-mute));
+  font-variant-numeric: tabular-nums;
+}
+
+/* SVG shapes and tones */
+.af-arr {
+  fill: var(--mute, var(--af-mute));
+}
+
+.af-arr-hot {
+  fill: var(--chg, var(--af-chg));
+}
+
+.af-edge line {
+  stroke: var(--mute, var(--af-mute));
+  stroke-width: 2;
+}
+
+.af-edge.af-dashed line {
+  stroke-dasharray: 6 4;
+}
+
+.af-edge.af-hot line {
+  stroke: var(--chg, var(--af-chg));
+  stroke-width: 4;
+}
+
+.af-edge-label {
+  font-size: 13px;
+  font-weight: 600;
+  fill: var(--ink, var(--af-ink));
+  paint-order: stroke fill;
+  stroke: var(--panel, var(--af-panel));
+  stroke-width: 5px;
+  stroke-linejoin: round;
+}
+
+.af-edge-label.af-hot {
+  font-weight: 700;
+}
+
+.af-body {
+  stroke-width: 2;
+}
+
+.af-label {
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.af-sub {
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.af-bar-label {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.af-free-text {
+  font-weight: 600;
+  fill: var(--ink, var(--af-ink));
+}
+.af-tone-accent .af-free-text { fill: var(--af-accent); }
+.af-tone-ok .af-free-text { fill: var(--af-ok-ink); }
+.af-tone-warn .af-free-text { fill: var(--af-warn-ink); }
+.af-tone-red .af-free-text { fill: var(--af-red-text); }
+.af-tone-mute .af-free-text { fill: var(--mute, var(--af-mute)); }
+
+.af-hot-ring {
+  fill: none;
+  stroke: var(--chg, var(--af-chg));
+  stroke-width: 2;
+  stroke-dasharray: 4 3;
+}
+
+.af-text-hot {
+  fill: var(--active, var(--af-active));
+  stroke: var(--chg, var(--af-chg));
+  stroke-width: 2;
+}
+
+.af-item.af-hot .af-body {
+  stroke: var(--chg, var(--af-chg));
+  stroke-width: 3.5;
+}
+
+.af-shape-vline .af-body {
+  stroke: var(--mute, var(--af-mute));
+  stroke-width: 2;
+  stroke-dasharray: 5 4;
+}
+
+.af-shape-vline.af-hot .af-body {
+  stroke: var(--chg, var(--af-chg));
+  stroke-width: 4;
+  stroke-dasharray: none;
+}
+
+/* Tones */
+.af-tone-plain .af-body {
+  fill: var(--af-plain-fill);
+  stroke: var(--af-plain-stroke);
+}
+.af-tone-plain .af-label,
+.af-tone-plain .af-sub,
+.af-tone-plain .af-bar-label {
+  fill: var(--ink, var(--af-ink));
+}
+
+.af-tone-accent .af-body {
+  fill: var(--af-accent-fill);
+  stroke: var(--af-accent-stroke);
+}
+.af-tone-accent .af-label,
+.af-tone-accent .af-sub,
+.af-tone-accent .af-bar-label {
+  fill: var(--af-accent);
+}
+
+.af-tone-ok .af-body {
+  fill: var(--af-ok-fill);
+  stroke: var(--af-ok-stroke);
+}
+.af-tone-ok .af-label,
+.af-tone-ok .af-sub,
+.af-tone-ok .af-bar-label {
+  fill: var(--af-ok-ink);
+}
+
+.af-tone-warn .af-body {
+  fill: var(--af-warn-fill);
+  stroke: var(--af-warn-stroke);
+}
+.af-tone-warn .af-label,
+.af-tone-warn .af-sub,
+.af-tone-warn .af-bar-label {
+  fill: var(--af-warn-ink);
+}
+
+.af-tone-red .af-body {
+  fill: var(--af-red-fill);
+  stroke: var(--af-red-stroke);
+}
+.af-tone-red .af-label,
+.af-tone-red .af-sub,
+.af-tone-red .af-bar-label {
+  fill: var(--af-red-ink);
+}
+
+.af-tone-black .af-body {
+  fill: var(--af-blk-fill);
+  stroke: var(--af-blk-stroke);
+}
+.af-tone-black .af-label,
+.af-tone-black .af-sub,
+.af-tone-black .af-bar-label {
+  fill: var(--af-blk-ink);
+}
+
+.af-tone-mute .af-body {
+  fill: var(--af-mute-fill);
+  stroke: var(--af-mute-stroke);
+  stroke-dasharray: 5 4;
+}
+.af-tone-mute .af-label,
+.af-tone-mute .af-sub,
+.af-tone-mute .af-bar-label {
+  fill: var(--mute, var(--af-mute));
+}
+
+/* 手機：長程式碼行自動換行，重點不會被切掉 */
+@media (max-width: 520px) {
+  .af-code {
+    font-size: 12px;
+  }
+  .af-line {
+    width: auto;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    padding-left: 26px;
+    text-indent: -16px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .af-fig, .af-fig * {
+    transition: none !important;
+    animation: none !important;
+  }
+}
 
 figure.fig .af-fig{max-width:none;overflow:visible;padding:0;border:0;background:none;--mute:var(--ink2);--chg:var(--need-ink)}
 figure.fig .af-svg{width:100%;overflow:visible}
@@ -224,9 +648,731 @@ figure.fig .af-next{border-color:var(--accent);color:var(--accent)}
 <body>
 <div class="top"><a id="home" href="index.html">⌂</a><span id="crumb"></span><span class="sp"></span><button id="theme" type="button" title="切換深淺色">◐</button></div>
 <div class="wrap" id="wrap"></div>
-<script></script>
+<script>/* 從 ~/.claude/skills/anim-figure 複製後修改；本專案以這份為準。
+   差異：mount(host, spec, {ref, onDraw}) 讓圖上的元素能跟正文互相點亮；沒有 steps 的 spec 畫成靜態圖，不顯示按鈕；
+   最後一步的播放鈕寫「重播」。
+   anim-figure player: classic script defining global AnimFigure = { mount }.
+   Also loadable in Node via require() for { stateAt, frameAt }. */
+(function (root) {
+  'use strict';
+
+  var SVG_NS = 'http://www.w3.org/2000/svg';
+  var TRANSITION_MS = 700;
+  // The line stops at the arrowhead's base, so a thick line never covers the tip.
+  var HEAD = 11, HEAD_HOT = 17, TIP_GAP = 2;
+  var figSeq = 0;
+
+  var SHAPE_DEFAULTS = {
+    circle: { r: 26, tone: 'plain' },
+    box: { w: 120, h: 44, tone: 'plain' },
+    tri: { w: 64, h: 54, tone: 'plain' },
+    bar: { w: 1, h: 24, tone: 'plain' },
+    vline: { h: 40, tone: 'plain' },
+    text: { size: 16, anchor: 'middle', tone: 'plain' },
+  };
+
+  function isWide(cp) {
+    return (
+      (cp >= 0x1100 && cp <= 0x115f) ||
+      (cp >= 0x2e80 && cp <= 0x303e) ||
+      (cp >= 0x3040 && cp <= 0xa4cf) ||
+      (cp >= 0xac00 && cp <= 0xd7a3) ||
+      (cp >= 0xf900 && cp <= 0xfaff) ||
+      (cp >= 0xfe10 && cp <= 0xfe6f) ||
+      (cp >= 0xff00 && cp <= 0xff60) ||
+      (cp >= 0xffe0 && cp <= 0xffe6) ||
+      (cp >= 0x20000 && cp <= 0x2fffd) ||
+      (cp >= 0x30000 && cp <= 0x3fffd)
+    );
+  }
+
+  function estTextWidth(text, size) {
+    var w = 0;
+    var s = String(text || '');
+    for (var i = 0; i < s.length; ) {
+      var cp = s.codePointAt(i);
+      w += isWide(cp) ? size : size * 0.58;
+      i += cp > 0xffff ? 2 : 1;
+    }
+    return w;
+  }
+
+  function clamp(v, lo, hi) {
+    return v < lo ? lo : v > hi ? hi : v;
+  }
+
+  function mix(a, b, k) {
+    return a + (b - a) * k;
+  }
+
+  function holdMs(say) {
+    return Math.max(1800, 90 * String(say || '').length);
+  }
+
+  function itemBox(it) {
+    var x = it.x, y = it.y;
+    if (it.shape === 'circle') {
+      var r = it.r;
+      return { x1: x - r, y1: y - r, x2: x + r, y2: y + r, cx: x, cy: y };
+    }
+    if (it.shape === 'box' || it.shape === 'tri') {
+      var hw = it.w / 2, hh = it.h / 2;
+      return { x1: x - hw, y1: y - hh, x2: x + hw, y2: y + hh, cx: x, cy: y };
+    }
+    if (it.shape === 'bar') {
+      var bh = it.h / 2;
+      return { x1: x, y1: y - bh, x2: x + it.w, y2: y + bh, cx: x + it.w / 2, cy: y };
+    }
+    if (it.shape === 'vline') {
+      var vh = it.h / 2;
+      return { x1: x, y1: y - vh, x2: x, y2: y + vh, cx: x, cy: y };
+    }
+    // text
+    var sz = it.size || 16;
+    var tw = estTextWidth(it.label, sz);
+    var anchor = it.anchor || 'middle';
+    var x1 = anchor === 'start' ? x : anchor === 'end' ? x - tw : x - tw / 2;
+    return {
+      x1: x1,
+      y1: y - sz * 0.5,
+      x2: x1 + tw,
+      y2: y + sz * 0.5,
+      cx: x1 + tw / 2,
+      cy: y,
+    };
+  }
+
+  // Ray from (cx, cy) along unit vector (dx, dy) against triangle edges.
+  function triBorder(it, dx, dy) {
+    var cx = it.x, cy = it.y, hw = it.w / 2, hh = it.h / 2;
+    var pts = [
+      [cx, cy - hh],
+      [cx + hw, cy + hh],
+      [cx - hw, cy + hh],
+    ];
+    var best = Infinity;
+    for (var i = 0; i < 3; i++) {
+      var p1 = pts[i], p2 = pts[(i + 1) % 3];
+      var sx = p2[0] - p1[0], sy = p2[1] - p1[1];
+      var denom = dx * sy - dy * sx;
+      if (Math.abs(denom) < 1e-9) continue;
+      var qx = p1[0] - cx, qy = p1[1] - cy;
+      var t = (qx * sy - qy * sx) / denom;
+      var u = (qx * dy - qy * dx) / denom;
+      if (t > 0 && u >= -1e-6 && u <= 1 + 1e-6 && t < best) best = t;
+    }
+    return isFinite(best) ? [cx + dx * best, cy + dy * best] : [cx, cy];
+  }
+
+  function boxBorder(b, dx, dy, pad) {
+    var hw = Math.max(0, (b.x2 - b.x1) / 2) + (pad || 0);
+    var hh = Math.max(0, (b.y2 - b.y1) / 2) + (pad || 0);
+    var tx = Math.abs(dx) > 1e-9 ? hw / Math.abs(dx) : Infinity;
+    var ty = Math.abs(dy) > 1e-9 ? hh / Math.abs(dy) : Infinity;
+    var t = Math.min(tx, ty);
+    if (!isFinite(t)) return [b.cx, b.cy];
+    return [b.cx + dx * t, b.cy + dy * t];
+  }
+
+  function borderPoint(it, dx, dy) {
+    if (it.shape === 'circle') {
+      return [it.x + dx * it.r, it.y + dy * it.r];
+    }
+    if (it.shape === 'tri') {
+      return triBorder(it, dx, dy);
+    }
+    var pad = it.shape === 'text' ? 2 : 0;
+    return boxBorder(itemBox(it), dx, dy, pad);
+  }
+
+  function stateAt(spec, stepIndex) {
+    var steps = spec.steps || [];
+    var idx = clamp(Math.floor(stepIndex), 0, Math.max(0, steps.length - 1));
+    var items = {};
+    var id;
+    for (id in spec.items) {
+      if (!Object.prototype.hasOwnProperty.call(spec.items, id)) continue;
+      var raw = spec.items[id];
+      var def = SHAPE_DEFAULTS[raw.shape] || {};
+      var it = {};
+      var k;
+      for (k in def) it[k] = def[k];
+      for (k in raw) {
+        if (Object.prototype.hasOwnProperty.call(raw, k)) it[k] = raw[k];
+      }
+      items[id] = it;
+    }
+
+    var hidden = Object.create(null);
+    if (Array.isArray(spec.hidden)) {
+      for (var h = 0; h < spec.hidden.length; h++) hidden[spec.hidden[h]] = true;
+    }
+
+    for (var s = 0; s <= idx; s++) {
+      var st = steps[s] || {};
+      if (st.set) {
+        for (id in st.set) {
+          if (!Object.prototype.hasOwnProperty.call(st.set, id) || !items[id]) continue;
+          var patch = st.set[id];
+          for (var p in patch) {
+            if (Object.prototype.hasOwnProperty.call(patch, p)) items[id][p] = patch[p];
+          }
+        }
+      }
+      if (Array.isArray(st.show)) {
+        for (var si = 0; si < st.show.length; si++) delete hidden[st.show[si]];
+      }
+      if (Array.isArray(st.hide)) {
+        for (var hi = 0; hi < st.hide.length; hi++) hidden[st.hide[hi]] = true;
+      }
+    }
+
+    for (id in items) items[id].visible = !hidden[id];
+
+    var edges = {};
+    if (spec.edges) {
+      for (id in spec.edges) {
+        if (!Object.prototype.hasOwnProperty.call(spec.edges, id)) continue;
+        var e = spec.edges[id];
+        var fromIt = items[e.from];
+        var toIt = items[e.to];
+        edges[id] = {
+          from: e.from,
+          to: e.to,
+          label: e.label,
+          dashed: !!e.dashed,
+          visible: !hidden[id] && !!(fromIt && fromIt.visible) && !!(toIt && toIt.visible),
+        };
+      }
+    }
+
+    var curStep = steps[idx] || {};
+    var hot = Array.isArray(curStep.hot) ? curStep.hot.slice() : [];
+    return {
+      step: idx,
+      say: curStep.say || '',
+      line: typeof curStep.line === 'number' ? curStep.line : null,
+      hot: hot,
+      items: items,
+      edges: edges,
+    };
+  }
+
+  var NUM_FIELDS = { x: 1, y: 1, w: 1, h: 1, r: 1, size: 1 };
+
+  function frameAt(spec, t) {
+    var steps = spec.steps || [];
+    var last = Math.max(0, steps.length - 1);
+    var ct = clamp(t, 0, last);
+    var i = Math.floor(ct);
+    var j = Math.min(i + 1, last);
+    var q = ct - i;
+    var k = q * q * (3 - 2 * q); // smoothstep
+
+    var a = stateAt(spec, i);
+    var b = stateAt(spec, j);
+    var cur = k < 0.5 ? a : b;
+    var hotSet = Object.create(null);
+    for (var hi = 0; hi < cur.hot.length; hi++) hotSet[cur.hot[hi]] = true;
+
+    var items = {};
+    var id;
+    for (id in a.items) {
+      var ai = a.items[id], bi = b.items[id], ci = k < 0.5 ? ai : bi;
+      var out = {};
+      var key;
+      for (key in ci) {
+        if (key === 'visible') continue;
+        if (NUM_FIELDS[key] && typeof ai[key] === 'number' && typeof bi[key] === 'number') {
+          out[key] = mix(ai[key], bi[key], k);
+        } else {
+          out[key] = ci[key];
+        }
+      }
+      out.opacity = mix(ai.visible ? 1 : 0, bi.visible ? 1 : 0, k);
+      out.visible = out.opacity > 0;
+      out.hot = !!hotSet[id];
+      items[id] = out;
+    }
+
+    var edges = {};
+    for (id in a.edges) {
+      var ae = a.edges[id], be = b.edges[id];
+      var op = mix(ae.visible ? 1 : 0, be.visible ? 1 : 0, k);
+      edges[id] = {
+        from: ae.from,
+        to: ae.to,
+        label: ae.label,
+        dashed: ae.dashed,
+        opacity: op,
+        visible: op > 0,
+        hot: !!hotSet[id],
+      };
+    }
+
+    return {
+      t: ct,
+      k: k,
+      step: cur.step,
+      say: cur.say,
+      line: cur.line,
+      hot: cur.hot,
+      items: items,
+      edges: edges,
+    };
+  }
+
+  function svgEl(tag, attrs, text) {
+    var node = document.createElementNS(SVG_NS, tag);
+    if (attrs) {
+      for (var k in attrs) {
+        if (attrs[k] !== undefined && attrs[k] !== null) {
+          node.setAttribute(k, String(attrs[k]));
+        }
+      }
+    }
+    if (text !== undefined && text !== null) node.textContent = String(text);
+    return node;
+  }
+
+  function htmlEl(tag, cls, text) {
+    var node = document.createElement(tag);
+    if (cls) node.className = cls;
+    if (text !== undefined && text !== null) node.textContent = String(text);
+    return node;
+  }
+
+  // 箭頭兩端與標籤中心。標籤離線的距離看方向：水平線留半個字高，垂直線留半個字寬。
+  function edgeGeom(edge, items) {
+    if (!edge.visible) return null;
+    var fIt = items[edge.from], tIt = items[edge.to];
+    if (!fIt || !tIt) return null;
+    var fb = itemBox(fIt), tb = itemBox(tIt);
+    var vx = tb.cx - fb.cx, vy = tb.cy - fb.cy;
+    var dist = Math.hypot(vx, vy);
+    if (dist < 1e-3) return null;
+    var dx = vx / dist, dy = vy / dist;
+    var p1 = borderPoint(fIt, dx, dy);
+    var p2 = borderPoint(tIt, -dx, -dy);
+    var back = (edge.hot ? HEAD_HOT : HEAD) + TIP_GAP;
+    var ex = p2[0] - dx * back;
+    var ey = p2[1] - dy * back;
+    if ((ex - p1[0]) * dx + (ey - p1[1]) * dy < 2) {
+      ex = p2[0];
+      ey = p2[1];
+    }
+    var nx = -dy, ny = dx;
+    if (ny > 0.1 || (Math.abs(ny) <= 0.1 && nx < 0)) {
+      nx = -nx;
+      ny = -ny;
+    }
+    var off = Math.abs(ny) * 12 + Math.abs(nx) * (estTextWidth(edge.label, 13) / 2 + 6);
+    return { p1: p1, ex: ex, ey: ey, lx: (p1[0] + ex) / 2 + nx * off, ly: (p1[1] + ey) / 2 + ny * off };
+  }
+
+  function renderEdge(edge, items, uid) {
+    var m = edgeGeom(edge, items);
+    if (!m) return null;
+    var p1 = m.p1, ex = m.ex, ey = m.ey;
+    var g = svgEl('g', {
+      class: 'af-edge' + (edge.hot ? ' af-hot' : '') + (edge.dashed ? ' af-dashed' : ''),
+      opacity: edge.opacity < 1 ? edge.opacity.toFixed(3) : undefined,
+    });
+    var markerId = uid + (edge.hot ? '-arr-hot' : '-arr');
+    g.appendChild(svgEl('line', {
+      x1: p1[0].toFixed(2),
+      y1: p1[1].toFixed(2),
+      x2: ex.toFixed(2),
+      y2: ey.toFixed(2),
+      'marker-end': 'url(#' + markerId + ')',
+    }));
+    if (edge.label) {
+      g.appendChild(svgEl('text', {
+        class: 'af-edge-label' + (edge.hot ? ' af-hot' : ''),
+        x: m.lx.toFixed(2),
+        y: m.ly.toFixed(2),
+        'text-anchor': 'middle',
+        'dominant-baseline': 'central',
+      }, edge.label));
+    }
+    return g;
+  }
+
+  function triPoints(x, y, hw, hh) {
+    return (
+      x.toFixed(2) + ',' + (y - hh).toFixed(2) + ' ' +
+      (x + hw).toFixed(2) + ',' + (y + hh).toFixed(2) + ' ' +
+      (x - hw).toFixed(2) + ',' + (y + hh).toFixed(2)
+    );
+  }
+
+  function renderItem(it) {
+    if (!it.visible) return null;
+    var tone = it.tone || 'plain';
+    var cls = 'af-item af-shape-' + it.shape + ' af-tone-' + tone + (it.hot ? ' af-hot' : '');
+    var g = svgEl('g', {
+      class: cls,
+      opacity: it.opacity < 1 ? it.opacity.toFixed(3) : undefined,
+    });
+    var x = it.x, y = it.y;
+
+    if (it.shape === 'circle') {
+      var r = it.r;
+      if (it.hot) {
+        g.appendChild(svgEl('circle', { class: 'af-hot-ring', cx: x, cy: y, r: r + 5 }));
+      }
+      g.appendChild(svgEl('circle', { class: 'af-body', cx: x, cy: y, r: r }));
+      if (it.label) {
+        g.appendChild(svgEl('text', {
+          class: 'af-label', x: x, y: it.sub ? y - 7 : y,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.label));
+      }
+      if (it.sub) {
+        g.appendChild(svgEl('text', {
+          class: 'af-sub', x: x, y: y + 10,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.sub));
+      }
+    } else if (it.shape === 'box') {
+      var hw = it.w / 2, hh = it.h / 2;
+      if (it.hot) {
+        g.appendChild(svgEl('rect', {
+          class: 'af-hot-ring', x: x - hw - 4.5, y: y - hh - 4.5,
+          width: it.w + 9, height: it.h + 9, rx: 10,
+        }));
+      }
+      g.appendChild(svgEl('rect', {
+        class: 'af-body', x: x - hw, y: y - hh, width: it.w, height: it.h, rx: 7,
+      }));
+      if (it.label) {
+        g.appendChild(svgEl('text', {
+          class: 'af-label', x: x, y: it.sub ? y - 9 : y,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.label));
+      }
+      if (it.sub) {
+        g.appendChild(svgEl('text', {
+          class: 'af-sub', x: x, y: y + 11,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.sub));
+      }
+    } else if (it.shape === 'tri') {
+      var thw = it.w / 2, thh = it.h / 2;
+      if (it.hot) {
+        g.appendChild(svgEl('polygon', {
+          class: 'af-hot-ring',
+          points: triPoints(x, y, thw + 6, thh + 6),
+        }));
+      }
+      g.appendChild(svgEl('polygon', {
+        class: 'af-body', points: triPoints(x, y, thw, thh),
+      }));
+      if (it.label) {
+        g.appendChild(svgEl('text', {
+          class: 'af-label', x: x, y: y + it.h * 0.16,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.label));
+      }
+    } else if (it.shape === 'bar') {
+      var bh = it.h / 2;
+      if (it.hot) {
+        g.appendChild(svgEl('rect', {
+          class: 'af-hot-ring', x: x - 3.5, y: y - bh - 3.5,
+          width: it.w + 7, height: it.h + 7, rx: 7,
+        }));
+      }
+      g.appendChild(svgEl('rect', {
+        class: 'af-body', x: x, y: y - bh, width: it.w, height: it.h, rx: 4,
+      }));
+      if (it.label) {
+        g.appendChild(svgEl('text', {
+          class: 'af-bar-label', x: x + it.w / 2, y: y,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.label));
+      }
+    } else if (it.shape === 'vline') {
+      var vh = it.h / 2;
+      g.appendChild(svgEl('line', {
+        class: 'af-body', x1: x, y1: y - vh, x2: x, y2: y + vh,
+      }));
+      if (it.label) {
+        g.appendChild(svgEl('text', {
+          class: 'af-sub', x: x, y: y - vh - 10,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.label));
+      }
+    } else if (it.shape === 'text') {
+      var sz = it.size || 16;
+      if (it.hot) {
+        var b = itemBox(it);
+        g.appendChild(svgEl('rect', {
+          class: 'af-text-hot',
+          x: b.x1 - 6, y: b.y1 - 4,
+          width: (b.x2 - b.x1) + 12, height: (b.y2 - b.y1) + 8, rx: 5,
+        }));
+      }
+      g.appendChild(svgEl('text', {
+        class: 'af-free-text',
+        x: x, y: y,
+        'font-size': sz,
+        'text-anchor': it.anchor || 'middle',
+        'dominant-baseline': 'central',
+      }, it.label || ''));
+    }
+    return g;
+  }
+
+  function mount(host, spec, opt) {
+    opt = opt || {};
+    var isStatic = !spec.steps;
+    if (isStatic) spec = Object.assign({}, spec, { steps: [{ say: '', hot: spec.hot || [] }] });
+    var uid = 'af-' + (++figSeq);
+    var steps = spec.steps || [];
+    var last = Math.max(0, steps.length - 1);
+    var still = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    host.classList.add('af-fig');
+    if (!isStatic) host.setAttribute('tabindex', '0');
+    host.setAttribute('role', 'region');
+    host.setAttribute('aria-label', spec.title || spec.alt || '');
+    host.replaceChildren();
+
+    if (spec.title) {
+      host.appendChild(htmlEl('h2', 'af-title', spec.title));
+    }
+
+    var stage = htmlEl('div', 'af-stage');
+    var svg = svgEl('svg', {
+      class: 'af-svg',
+      viewBox: '-6 -6 ' + (spec.width + 12) + ' ' + (spec.height + 12),   // 留 6 給靠邊物件的強調外框
+      role: 'img',
+      'aria-label': spec.alt || '',
+    });
+    svg.style.minWidth = (spec.width * 0.8) + 'px';
+    svg.style.maxWidth = (spec.width * 1.4) + 'px';
+
+    var defs = svgEl('defs');
+    function makeMarker(id, cls, size) {
+      var m = svgEl('marker', {
+        id: id,
+        viewBox: '0 0 10 10',
+        refX: '0',
+        refY: '5',
+        markerWidth: size,
+        markerHeight: size,
+        markerUnits: 'userSpaceOnUse',
+        orient: 'auto',
+      });
+      m.appendChild(svgEl('path', { d: 'M0 1 L10 5 L0 9 Z', class: cls }));
+      return m;
+    }
+    defs.appendChild(makeMarker(uid + '-arr', 'af-arr', HEAD));
+    defs.appendChild(makeMarker(uid + '-arr-hot', 'af-arr-hot', HEAD_HOT));
+    svg.appendChild(defs);
+
+    var scene = svgEl('g', { class: 'af-scene' });
+    svg.appendChild(scene);
+    stage.appendChild(svg);
+    host.appendChild(stage);
+
+    if (spec.legend) {
+      host.appendChild(htmlEl('p', 'af-legend', spec.legend));
+    }
+
+    var lineEls = [];
+    if (spec.code && Array.isArray(spec.code.lines) && spec.code.lines.length) {
+      var codeWrap = htmlEl('div', 'af-code-wrap');
+      if (spec.code.cite) {
+        codeWrap.appendChild(htmlEl('div', 'af-cite', spec.code.cite));
+      }
+      var pre = htmlEl('pre', 'af-code');
+      for (var li = 0; li < spec.code.lines.length; li++) {
+        var ln = htmlEl('span', 'af-line', (spec.code.lines[li] || ' ').replace(/([^\t]*)\t/g, function (m, a) { return a + '        '.slice(a.length % 8); }));
+        lineEls.push(ln);
+        pre.appendChild(ln);
+      }
+      codeWrap.appendChild(pre);
+      host.appendChild(codeWrap);
+    }
+
+    // Reserve height for longest caption using stacked CSS grid cells.
+    var cap = htmlEl('div', 'af-cap');
+    for (var ci = 0; ci < steps.length; ci++) {
+      var sizer = htmlEl('span', 'af-cap-sizer', steps[ci].say || '');
+      sizer.setAttribute('aria-hidden', 'true');
+      cap.appendChild(sizer);
+    }
+    var capLive = htmlEl('span', 'af-cap-live', '');
+    capLive.setAttribute('aria-live', 'polite');
+    cap.appendChild(capLive);
+    if (!isStatic) host.appendChild(cap);
+
+    var ctrl = htmlEl('div', 'af-ctrl');
+    var prevBtn = htmlEl('button', 'af-btn af-prev', '上一步');
+    prevBtn.type = 'button';
+    var nextBtn = htmlEl('button', 'af-btn af-next', '下一步');
+    nextBtn.type = 'button';
+    var playBtn = htmlEl('button', 'af-btn af-play', '播放');
+    playBtn.type = 'button';
+    var countEl = htmlEl('span', 'af-count', '1 / ' + steps.length);
+    ctrl.appendChild(prevBtn);
+    ctrl.appendChild(nextBtn);
+    ctrl.appendChild(playBtn);
+    ctrl.appendChild(countEl);
+    if (!isStatic) host.appendChild(ctrl);
+
+    var at = 0;
+    var curT = 0;
+    var run = 0;
+    var rafId = 0;
+    var timer = 0;
+    var playing = false;
+
+    function draw(t) {
+      var fr = frameAt(spec, t);
+      curT = fr.t;
+      var nodes = [];
+      var id, node;
+      function addItem(k) {
+        var n = renderItem(fr.items[k]);
+        if (n) { if (opt.ref) n.setAttribute('data-ref', opt.ref + k); nodes.push(n); }
+      }
+      // 沒有 label 的 box 是外框：最先畫，箭頭才不會被它蓋住。其餘物件畫在箭頭上面，蓋住接點。
+      function isFrame(it) { return it.shape === 'box' && !it.label; }
+      for (id in fr.items) if (isFrame(fr.items[id])) addItem(id);
+      for (id in fr.edges) {
+        node = renderEdge(fr.edges[id], fr.items, uid);
+        if (node) { if (opt.ref) node.setAttribute('data-ref', opt.ref + id); nodes.push(node); }
+      }
+      for (id in fr.items) if (!isFrame(fr.items[id])) addItem(id);
+      scene.replaceChildren.apply(scene, nodes);
+
+      for (var m = 0; m < lineEls.length; m++) {
+        lineEls[m].classList.toggle('af-on', fr.line === m);
+      }
+      if (capLive.textContent !== fr.say) capLive.textContent = fr.say;
+      countEl.textContent = (fr.step + 1) + ' / ' + steps.length;
+      prevBtn.disabled = fr.step <= 0;
+      nextBtn.disabled = fr.step >= last;
+      if (!playing) playBtn.textContent = fr.step >= last ? '重播' : '播放';
+      if (opt.onDraw) opt.onDraw();
+    }
+
+    function cancelAnim() {
+      run++;
+      if (rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+    }
+
+    function stop() {
+      playing = false;
+      if (timer) {
+        clearTimeout(timer);
+        timer = 0;
+      }
+      playBtn.textContent = at >= last ? '重播' : '播放';
+    }
+
+    function go(to, onDone) {
+      var target = clamp(to, 0, last);
+      var from = curT;
+      cancelAnim();
+      var myRun = run;
+      at = target;
+      if (still || target < from || target === from) {
+        draw(target);
+        if (onDone) onDone();
+        return;
+      }
+      var t0 = performance.now();
+      function tick(now) {
+        if (myRun !== run) return;
+        var p = clamp((now - t0) / TRANSITION_MS, 0, 1);
+        draw(p < 1 ? mix(from, target, p) : target);
+        if (p < 1) {
+          rafId = requestAnimationFrame(tick);
+        } else {
+          rafId = 0;
+          if (onDone) onDone();
+        }
+      }
+      rafId = requestAnimationFrame(tick);
+    }
+
+    function scheduleNext() {
+      if (!playing) return;
+      if (at >= last) {
+        stop();
+        return;
+      }
+      timer = setTimeout(function () {
+        timer = 0;
+        if (!playing) return;
+        go(at + 1, scheduleNext);
+      }, holdMs(steps[at].say));
+    }
+
+    prevBtn.addEventListener('click', function () {
+      stop();
+      go(Math.max(0, at - 1));
+    });
+    nextBtn.addEventListener('click', function () {
+      stop();
+      go(Math.min(last, at + 1));
+    });
+    playBtn.addEventListener('click', function () {
+      if (playing) {
+        stop();
+        return;
+      }
+      playing = true;
+      playBtn.textContent = '暫停';
+      if (at >= last) {
+        go(0, scheduleNext);
+      } else {
+        go(at + 1, scheduleNext);
+      }
+    });
+    host.addEventListener('keydown', function (e) {
+      if (e.altKey || e.ctrlKey || e.metaKey) return;
+      if (!host.contains(document.activeElement)) return;
+      if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        stop();
+        go(Math.max(0, at - 1));
+      } else if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        stop();
+        go(Math.min(last, at + 1));
+      }
+    });
+
+    draw(0);
+
+    return {
+      seek: function (t) {
+        stop();
+        cancelAnim();
+        var ct = clamp(Number(t) || 0, 0, last);
+        at = Math.round(ct);
+        draw(ct);
+      },
+      steps: steps.length,
+    };
+  }
+
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = { stateAt: stateAt, frameAt: frameAt, estTextWidth: estTextWidth, itemBox: itemBox, edgeGeom: edgeGeom, mount: mount };
+  } else {
+    root.AnimFigure = { mount: mount };
+  }
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+</script>
 <script>
-const D = {"v":1,"kind":"chapter","nav":{"prev":{"title":"Ch24 虛擬化：KVM 與 virtio","href":"../24-kvm-virtio/index.html"},"next":{"title":"Ch26 實戰除錯案例","href":"../26-debug-cases/index.html"},"viz":[{"title":"patch 的旅程：先認識角色","href":"../../codeviz/25-dev-process/intro.html"},{"title":"一個 bug fix 走到 mainline 與 stable","href":"../../codeviz/25-dev-process/overview.html"}]},"lab":null,"series":{"title":"Ch25 kernel 開發流程","subtitle":"沒有中央的 pull request 網頁，幾千人怎麼把修改合進同一棵樹","count":6},"n":5,"title":"用測試證明它修好了","predict":{"q":"測試程式跑在 kernel 裡面。一個 test case 解參考 NULL，整台機器會怎樣？後面的 case 還跑嗎？","a":"在本章的設定下會印出 oops，但死掉的只是跑這個 case 的 kernel thread。KUnit 把該 case 記為失敗，後面的 case 照跑。"},"goal":"寫一個會因為這個 bug 而失敗的測試，跑過修改前和修改後。","done":"你能寫 KUnit case、讀 KTAP 輸出、跑一組 kselftest，並在 commit message 寫出測了什麼。","question":null,"recall":"上回的工具只看程式的樣子。這回要回答：修好了嗎？拿掉你的修改，測試要失敗；加上去，要通過。這個對照就是 commit message 裡「怎麼測的」那一段。","next":"測試過了。最後一回：寄出去、回應審查、改版，直到被收下。","verify":"\u003cp>兩組輸出並排，就是能寫進 commit message 的測試聲明：\u003c/p>\u003cpre style=\"white-space:pre;overflow-x:auto;font-size:13px;line-height:1.55;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin:8px 0\">修改前  # Totals: pass:0 fail:3 skip:0 total:3\n修改後  # Totals: pass:3 fail:0 skip:0 total:3\u003c/pre>\u003cp>對照本回目標：有一個會因這個 bug 失敗的 KUnit case，讀得懂 KTAP，跑過一組 kselftest。聲明要寫清楚\u003cb>在什麼環境\u003c/b>測（arm64 QEMU）、有沒有為了重現而改 kernel。netdev 明確要求後者。\u003c/p>","verifyFig":null,"sections":[{"title":"選對測試框架","goal":"知道什麼 bug 用 KUnit 測，什麼用 kselftest。","problem":"有的錯在一個內部函式裡，使用者空間根本呼叫不到。有的錯在系統呼叫的行為上，要開 process、開檔案才看得到。一種框架很難兩邊都方便。","lead":null,"blocks":[{"type":"fig","fig":{"type":"table","id":"pick","title":"兩個主要框架","cols":["","KUnit","kselftest"],"rows":[{"cells":["跑在哪","kernel 裡","使用者空間的程式或腳本"]},{"cells":["看得到什麼","內部函式和結構（white box）","系統呼叫、\u003ccode>/proc\u003c/code>、\u003ccode>/sys\u003c/code> 等公開介面"]},{"cells":["適合","一個函式、一條錯誤路徑","整個功能；新系統呼叫都應該附"]},{"cells":["程式放哪","跟著子系統（例 \u003ccode>lib/tests/\u003c/code>）","\u003ccode>tools/testing/selftests/\u003c/code>"]}],"caption":"依 Documentation/dev-tools/testing-overview.rst。"}},{"type":"p","html":"我們的 bug 在一個純計算的函式，用 KUnit。KASAN、lockdep 這類除錯功能不是「會通過」的測試，但可以開著跑上面兩種。","cite":[{"file":"Documentation/dev-tools/testing-overview.rst","abs":"/Volumes/LinuxSrc/linux/Documentation/dev-tools/testing-overview.rst","has":"They can be combined with KUnit or kselftest by","line":113,"approx":null}]},{"type":"conclude","html":"\u003cb>手法：能在最小範圍重現就在最小範圍測\u003c/b>。","proof":"文件舉例：「all new system calls should be accompanied by kselftest tests」。","cite":[{"file":"Documentation/dev-tools/testing-overview.rst","abs":"/Volumes/LinuxSrc/linux/Documentation/dev-tools/testing-overview.rst","has":"all new system calls should be accompanied by kselftest","line":64,"approx":null}]}]},{"title":"寫一個會因為這個 bug 失敗的 case","goal":"在 \u003ccode>B3\u003c/code> 上看到 3 個 \u003ccode>not ok\u003c/code>，改回正確版本後看到 3 個 \u003ccode>ok\u003c/code>。","problem":"用眼睛看出的 bug，需要一段能重複執行的證明。而且之後有人再「簡化」它時要擋得下來。","lead":null,"blocks":[{"type":"p","html":"\u003ccode>apps/ch25-lab/ch25_ring.c\u003c/code> 把被測函式和測試放在一起。一個 \u003cb>case\u003c/b> 是一個接收 \u003ccode>struct kunit *\u003c/code> 的函式，\u003ccode>KUNIT_EXPECT_EQ\u003c/code> 比較兩個值。case 列成陣列，組成一個 \u003cb>suite\u003c/b>。kernel 自己的 list 測試長一樣："},{"type":"code","file":"lib/tests/list-test.c","abs":"/Volumes/LinuxSrc/linux/lib/tests/list-test.c","title":"static void list_test_list_add_tail(struct kunit *test)","start":61,"end":73,"lines":[{"n":61,"t":"static void list_test_list_add_tail(struct kunit *test)","off":false},{"n":62,"t":"{","off":false},{"n":63,"t":"    struct list_head a, b;","off":false},{"n":64,"t":"    LIST_HEAD(list);","off":false},{"n":65,"t":"","off":false},{"n":66,"t":"    list_add_tail(&a, &list);","off":false},{"n":67,"t":"    list_add_tail(&b, &list);","off":false},{"n":68,"t":"","off":false},{"n":69,"t":"    /* should be [list] -> a -> b */","off":false},{"n":70,"t":"    KUNIT_EXPECT_PTR_EQ(test, list.next, &a);","off":false,"k":"e","refs":[],"state":null},{"n":71,"t":"    KUNIT_EXPECT_PTR_EQ(test, a.prev, &list);","off":false},{"n":72,"t":"    KUNIT_EXPECT_PTR_EQ(test, a.next, &b);","off":false},{"n":73,"t":"}","off":false}],"focus":{"e":70},"note":null},{"type":"p","html":"我們的三個 case 分別測空、滿、繞回。邊界值是這類環形緩衝區最容易錯的地方。註冊用一個巨集："},{"type":"code","file":"include/kunit/test.h","abs":"/Volumes/LinuxSrc/linux/include/kunit/test.h","title":"#define __kunit_test_suites(unique_array, ...)","start":410,"end":413,"lines":[{"n":410,"t":"#define __kunit_test_suites(unique_array, ...)                       \\","off":false},{"n":411,"t":"    static struct kunit_suite *unique_array[]                   \\","off":false},{"n":412,"t":"    __aligned(sizeof(struct kunit_suite *))                       \\","off":false},{"n":413,"t":"    __used __section(\".kunit_test_suites\") = { __VA_ARGS__ }","off":false,"k":"s","refs":[],"state":null}],"focus":{"s":413},"note":null},{"type":"p","html":"\u003ccode>kunit_test_suite()\u003c/code> 展開後只是把指標放進一個特定的 section。編成 module 時，載入就執行；編進 kernel 時，開機晚期執行。所以新增測試不用改任何中央清單。"},{"type":"p","html":"把 \u003ccode>- 1\u003c/code> 拿掉再編、再開機載入："},{"type":"p","html":"\u003cpre style=\"white-space:pre;overflow-x:auto;font-size:13px;line-height:1.55;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin:8px 0\">$ tools/module.sh apps/ch25-lab b3\n$ tools/vm.sh env MODS=apps/ch25-lab/ch25_ring.ko TEST=apps/ch25-lab/run.sh tools/qemu.sh b3\n    # Subtest: ch25_ring\n    1..3\n    # ch25_ring_empty: EXPECTATION FAILED at ch25_ring.c:18\n    Expected ch25_ring_space(0, 0, 8) == 7u, but\n        ch25_ring_space(0, 0, 8) == 0 (0x0)\n        7u == 7 (0x7)\n    not ok 1 ch25_ring_empty\n    ...\n# ch25_ring: pass:0 fail:3 skip:0 total:3\nnot ok 1 ch25_ring\u003c/pre>"},{"type":"p","html":"輸出格式叫 \u003cb>KTAP\u003c/b>：\u003ccode>1..3\u003c/code> 宣告有 3 個，每個以 \u003ccode>ok\u003c/code> 或 \u003ccode>not ok\u003c/code> 收尾，\u003ccode>#\u003c/code> 開頭是診斷訊息。失敗訊息直接給檔名行號、運算式和兩邊的實際值。"},{"type":"conclude","html":"\u003cb>手法：先讓測試失敗一次\u003c/b>，通過才有意義。","proof":"有 bug：\u003ccode>pass:0 fail:3\u003c/code>；修好：\u003ccode>pass:3 fail:0 skip:0 total:3\u003c/code>。"}]},{"title":"讓一個失敗的 case 拖不垮其他人","goal":"能解釋 \u003ccode>EXPECT\u003c/code>、\u003ccode>ASSERT\u003c/code>、oops 三種失敗各停在哪裡。","problem":"測試跑在 kernel 裡。C 沒有例外處理。一個 case 發現前提不成立、再往下跑會解參考壞指標，要怎麼中止它，又不中止整台機器？","lead":null,"blocks":[{"type":"p","html":"答案：每個 case 開一條\u003cb>專屬的 kernel thread\u003c/b> 來跑，「中止」就是讓這條 thread 結束。"},{"type":"code","file":"lib/kunit/try-catch.c","abs":"/Volumes/LinuxSrc/linux/lib/kunit/try-catch.c","title":"void kunit_try_catch_run(struct kunit_try_catch *try_catch, void *context)","start":37,"end":90,"lines":[{"n":46,"t":"    task_struct = kthread_create(kunit_generic_run_threadfn_adapter,","off":false,"k":"mk","refs":[],"state":null},{"n":47,"t":"                     try_catch, \"kunit_try_catch_thread\");","off":false},{"n":48,"t":"    if (IS_ERR(task_struct)) {","off":false},{"n":49,"t":"        try_catch->try_result = PTR_ERR(task_struct);","off":false},{"n":50,"t":"        try_catch->catch(try_catch->context);","off":false},{"n":51,"t":"        return;","off":false},{"n":52,"t":"    }","off":false},{"n":53,"t":"    get_task_struct(task_struct);","off":false},{"n":54,"t":"    /*","off":false},{"n":55,"t":"     * As for a vfork(2), task_struct->vfork_done (pointing to the","off":false},{"n":56,"t":"     * underlying kthread->exited) can be used to wait for the end of a","off":false},{"n":57,"t":"     * kernel thread. It is set to NULL when the thread exits, so we","off":false},{"n":58,"t":"     * keep a copy here.","off":false},{"n":59,"t":"     */","off":false},{"n":60,"t":"    task_done = task_struct->vfork_done;","off":false},{"n":61,"t":"    wake_up_process(task_struct);","off":false,"k":"wk","refs":[],"state":null},{"n":62,"t":"","off":false},{"n":63,"t":"    time_remaining = wait_for_completion_timeout(","off":false,"k":"wait","refs":[],"state":null}],"focus":{"mk":46,"wk":61,"wait":63},"note":null},{"type":"p","html":"呼叫端建立 thread、叫醒它、等它結束或逾時。\u003ccode>ASSERT\u003c/code> 失敗時走這裡："},{"type":"code","file":"include/kunit/test.h","abs":"/Volumes/LinuxSrc/linux/include/kunit/test.h","title":"const struct assert_class __assertion = INITIALIZER;","start":735,"end":748,"lines":[{"n":736,"t":"    __kunit_do_failed_assertion(test,                       \\","off":false,"k":"rec","refs":[],"state":null},{"n":737,"t":"                    &__loc,                       \\","off":false},{"n":738,"t":"                    assert_type,                   \\","off":false},{"n":739,"t":"                    &__assertion.assert,               \\","off":false},{"n":740,"t":"                    assert_format,                   \\","off":false},{"n":741,"t":"                    fmt,                       \\","off":false},{"n":742,"t":"                    ##__VA_ARGS__);                   \\","off":false},{"n":743,"t":"    if (assert_type == KUNIT_ASSERTION)                       \\","off":false},{"n":744,"t":"        __kunit_abort(test);                           \\","off":false,"k":"ab","refs":[],"state":null}],"focus":{"rec":736,"ab":744},"note":null},{"type":"p","html":"兩種巨集都先記錄失敗。差別只在最後兩行：\u003ccode>ASSERT\u003c/code> 再呼叫 \u003ccode>__kunit_abort()\u003c/code>，它結束目前的 thread；\u003ccode>EXPECT\u003c/code> 繼續往下。"},{"type":"p","html":"\u003ccode>apps/ch25-abort\u003c/code> 有四個 case：第一個有兩個失敗的 \u003ccode>EXPECT\u003c/code>，第二個用 \u003ccode>ASSERT\u003c/code> 失敗，第三個寫 NULL 指標，第四個正常。實際輸出（省略 oops 傾印）："},{"type":"p","html":"\u003cpre style=\"white-space:pre;overflow-x:auto;font-size:13px;line-height:1.55;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin:8px 0\">    # expect_keeps_going: EXPECTATION FAILED at ch25_abort.c:8\n    # expect_keeps_going: EXPECTATION FAILED at ch25_abort.c:9\n    # expect_keeps_going: reached the end\n    not ok 1 expect_keeps_going\n    # assert_stops_here: ASSERTION FAILED at ch25_abort.c:15\n    not ok 2 assert_stops_here\nUnable to handle kernel NULL pointer dereference at virtual address 0000000000000000\nInternal error: Oops: 0000000096000046 [#1]  SMP\n    # oops_in_test: try faulted\n    # oops_in_test: internal error occurred preventing test case from running: -4\n    not ok 3 oops_in_test\n    ok 4 still_runs\u003c/pre>"},{"type":"fig","fig":{"type":"flow","id":"tc","title":"一個 case 的生命週期","nodes":[{"id":"t-run","label":"kunit_run_tests","sub":"逐個 case","kind":"code","col":1,"row":1},{"id":"t-th","label":"try thread","sub":"跑 case 本體","kind":"code","col":2,"row":1},{"id":"t-cl","label":"cleanup thread","sub":"exit 與資源清理","kind":"code","col":2,"row":2},{"id":"t-end","label":"ok / not ok","kind":"ok","col":3,"row":1}],"edges":[{"from":"t-run","to":"t-th","kind":"call","label":"建立、等"},{"from":"t-run","to":"t-cl","kind":"call","label":"再建一條","route":"vh"},{"from":"t-th","to":"t-end","kind":"pass"}],"caption":"本體正常結束、abort、oops、逾時，都回到同一個呼叫端。"}},{"type":"aside","kind":"warn","html":"\u003cp>oops 並非沒有代價。死掉的 thread 可能還拿著鎖、留著沒釋放的記憶體；後面的 case 照跑，但結果未必可信。而且 \u003ccode>panic_on_oops\u003c/code> 開著時整台會停。跑完本例，\u003ccode>/proc/sys/kernel/tainted\u003c/code> 是 266368，包含 out-of-tree module、oops、test 三個旗標。\u003c/p>","limit":null,"title":"能繼續，不代表乾淨"},{"type":"p","html":"case 本體之後，清理（suite 的 \u003ccode>exit\u003c/code> 和 \u003ccode>kunit_kmalloc()\u003c/code> 這類受管資源）在\u003cb>另一條\u003c/b> thread 做。用 GDB 在開機時數：\u003ccode>B3\u003c/code> 內建的 list 測試有 39+18+8 = 65 個 case，到 \u003ccode>/init\u003c/code> 之前一共起了 130 條。","cite":[{"file":"lib/kunit/test.c","abs":"/Volumes/LinuxSrc/linux/lib/kunit/test.c","has":"kunit_try_catch_init(try_catch,","line":594,"approx":594}]},{"type":"conclude","html":"\u003cb>手法：把可能失敗的工作放在可以丟棄的 thread 上\u003c/b>。","proof":"GDB（\u003ccode>verify/run.sh ch25-kunit-b3\u003c/code>）：\u003ccode>comm=kunit_try_catch\u003c/code>、\u003ccode>threads created before init=130\u003c/code>。","cite":[{"file":"lib/kunit/try-catch.c","abs":"/Volumes/LinuxSrc/linux/lib/kunit/try-catch.c","has":"kunit_try_catch_thread","line":47,"approx":null}]}]},{"title":"不重編 kernel 就取得結果","goal":"會用 debugfs 和 \u003ccode>kunit.py\u003c/code> 讀結果。","problem":"開機訊息很長，而且會被其他訊息打斷。CI 需要能判斷的結果。","lead":null,"blocks":[{"type":"p","html":"kernel 裡跑過的 suite，在 debugfs 有各自的結果檔（\u003ccode>CONFIG_KUNIT_DEBUGFS=y\u003c/code>）："},{"type":"p","html":"\u003cpre style=\"white-space:pre;overflow-x:auto;font-size:13px;line-height:1.55;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin:8px 0\"># mount -t debugfs none /sys/kernel/debug\n# ls /sys/kernel/debug/kunit\nhlist            klist            list-kunit-test\n# ls /sys/kernel/debug/kunit/list-kunit-test\nresults  run\u003c/pre>"},{"type":"p","html":"在開發機上用樹裡的 \u003ccode>tools/testing/kunit/kunit.py\u003c/code>。\u003ccode>parse\u003c/code> 只讀一份開機 log："},{"type":"p","html":"\u003cpre style=\"white-space:pre;overflow-x:auto;font-size:13px;line-height:1.55;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin:8px 0\">$ PYTHONDONTWRITEBYTECODE=1 tools/testing/kunit/kunit.py parse boot.log\n...\nTesting complete. Ran 65 tests: passed: 65\u003c/pre>"},{"type":"p","html":"\u003ccode>exec\u003c/code> 拿\u003cb>已經編好的\u003c/b> kernel 開 QEMU 跑，可以用名稱過濾；\u003ccode>run\u003c/code> 則是設定、編譯、執行一次做完。"},{"type":"p","html":"\u003cpre style=\"white-space:pre;overflow-x:auto;font-size:13px;line-height:1.55;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin:8px 0\">$ kunit.py exec --arch=arm64 --build_dir=~/ch25-w/kb \"hlist.*add*\"\n[PASSED] hlist_test_add\nTesting complete. Ran 1 tests: passed: 1\u003c/pre>"},{"type":"aside","kind":"deep","html":"\u003cp>\u003ccode>~/ch25-w/kb\u003c/code> 是複製出來的目錄，裡面放 \u003ccode>.config\u003c/code> 和改名成 \u003ccode>arch/arm64/boot/Image.gz\u003c/code> 的 \u003ccode>Image\u003c/code>（arm64 的 QEMU 設定指定這個路徑），避免在共用的 build 目錄寫檔。\u003ccode>PYTHONDONTWRITEBYTECODE=1\u003c/code> 是因為原始碼樹只讀。\u003c/p>\u003cp>常見的起手式是 \u003ccode>kunit.py run\u003c/code>。它預設用 UML 編在 \u003ccode>.kunit/\u003c/code>；arm64 要加 \u003ccode>--arch=arm64\u003c/code> 走 QEMU。\u003ccode>run\u003c/code> 本章未實跑。\u003c/p>","limit":null,"title":null},{"type":"conclude","html":"\u003cb>手法：輸出有固定格式，人和機器讀同一份\u003c/b>。","proof":"\u003ccode>kunit.py parse\u003c/code> 對 \u003ccode>B3\u003c/code> 開機 log：\u003ccode>Ran 65 tests: passed: 65\u003c/code>。"}]},{"title":"跑一組 kselftest 並讀懂它怎麼隔離","goal":"編出 \u003ccode>core\u003c/code> 這組測試，在 QEMU 的 \u003ccode>B3\u003c/code> 上跑完。","problem":"系統呼叫的行為要從使用者空間測。一個 case 改了自己的 fd table 或 crash，不能影響下一個。","lead":null,"blocks":[{"type":"p","html":"harness 的 \u003ccode>TEST(名稱) { ... }\u003c/code> 巨集定義一個函式，並用 constructor 在 \u003ccode>main()\u003c/code> 之前把它登記起來。執行時每個 case \u003cb>fork 一個子行程\u003c/b>："},{"type":"code","file":"tools/testing/selftests/kselftest_harness.h","abs":"/Volumes/LinuxSrc/linux/tools/testing/selftests/kselftest_harness.h","title":"__run_test()（節錄）","start":1198,"end":1263,"lines":[{"n":1223,"t":"    child = fork();","off":false,"k":"f","refs":[],"state":null},{"n":1224,"t":"    if (child \u003c 0) {","off":false},{"n":1225,"t":"        ksft_print_msg(\"ERROR SPAWNING TEST CHILD\\n\");","off":false},{"n":1226,"t":"        t->exit_code = KSFT_FAIL;","off":false},{"n":1227,"t":"    } else if (child == 0) {","off":false},{"n":1228,"t":"        setpgrp();","off":false},{"n":1229,"t":"","off":false},{"n":1230,"t":"        /* Reset state inherited from the harness */","off":false},{"n":1231,"t":"        ksft_reset_state();","off":false},{"n":1232,"t":"","off":false},{"n":1233,"t":"        t->fn(t, variant);","off":false,"k":"run","refs":[],"state":null},{"n":1234,"t":"","off":false},{"n":1235,"t":"        if (__test_passed(t) && (ksft_get_fail_cnt() || ksft_get_error_cnt())) {","off":false},{"n":1236,"t":"            ksft_print_msg(\"Illegal usage of low-level ksft APIs in harness test\\n\");","off":false},{"n":1237,"t":"            t->exit_code = KSFT_FAIL;","off":false},{"n":1238,"t":"        }","off":false},{"n":1239,"t":"        _exit(t->exit_code);","off":false,"k":"x","refs":[],"state":null},{"n":1240,"t":"    } else {","off":false},{"n":1241,"t":"        t->pid = child;","off":false},{"n":1242,"t":"        __wait_for_test(t);","off":false,"k":"w","refs":[],"state":null}],"focus":{"f":1223,"run":1233,"x":1239,"w":1242},"note":null},{"type":"p","html":"子行程跑測試本體、用結束碼回報。父行程用 \u003ccode>pidfd\u003c/code> 加 \u003ccode>poll()\u003c/code> 等，預設上限 30 秒。跟 KUnit 同一個想法，換成使用者空間的隔離單位。","cite":[{"file":"tools/testing/selftests/kselftest_harness.h","abs":"/Volumes/LinuxSrc/linux/tools/testing/selftests/kselftest_harness.h","has":"#define TEST_TIMEOUT_DEFAULT 30","line":82,"approx":null}]},{"type":"p","html":"編譯要先產生給使用者空間用的 kernel header。原始碼只讀，所以全部指到自己的目錄："},{"type":"p","html":"\u003cpre style=\"white-space:pre;overflow-x:auto;font-size:13px;line-height:1.55;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin:8px 0\">$ make -C $K O=$HOME/ch25-w/hdr ARCH=arm64 headers\n$ make -C $K/tools/testing/selftests O=$HOME/ch25-w/hdr ARCH=arm64 \\\n       TARGETS=core USERLDFLAGS=-static\n  CC       close_range_test\n  CC       unshare_test\u003c/pre>"},{"type":"p","html":"靜態連結是因為 QEMU 的 initramfs 只有 busybox。編出的執行檔在 \u003ccode>O\u003c/code> 目錄的 \u003ccode>kselftest/core/\u003c/code>。用 \u003ccode>MODS=\u003c/code> 帶進 QEMU，\u003ccode>TEST=\u003c/code> 指定開機後要跑的腳本。整段在 VM 裡（\u003ccode>tools/vm.sh bash\u003c/code>，停在教材根目錄）照順序跑："},{"type":"p","html":"\u003cpre style=\"white-space:pre;overflow-x:auto;font-size:13px;line-height:1.55;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin:8px 0\">K=/Volumes/LinuxSrc/linux; O=$HOME/ch25-ks\nmake -C $K O=$O ARCH=arm64 headers\nmake -C $K/tools/testing/selftests O=$O ARCH=arm64 TARGETS=core USERLDFLAGS=-static\nMODS=\"$O/kselftest/core/close_range_test $O/kselftest/core/unshare_test\" \\\n    TEST=apps/ch25-lab/kselftest.sh tools/qemu.sh b3\nrm -rf $O\u003c/pre>"},{"type":"p","html":"實際輸出（節錄）："},{"type":"p","html":"\u003cpre style=\"white-space:pre;overflow-x:auto;font-size:13px;line-height:1.55;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin:8px 0\">TAP version 13\n1..22\n#  RUN           global.core_close_range ...\n#            OK  global.core_close_range\nok 1 global.core_close_range\n...\n# PASSED: 22 / 22 tests passed.\n# Totals: pass:22 fail:0 xfail:0 xpass:0 skip:0 error:0\u003c/pre>"},{"type":"p","html":"\u003ccode>-t core_close_range\u003c/code> 只跑一個。結果還有 \u003ccode>SKIP\u003c/code>：kernel 沒開某個功能時，測試要跳過而不是失敗。看到 \u003ccode>skip:\u003c/code> 不是 0 時，先查為什麼。","cite":[{"file":"Documentation/dev-tools/kselftest.rst","abs":"/Volumes/LinuxSrc/linux/Documentation/dev-tools/kselftest.rst","has":"Don't cause the top-level \"make run_tests\" to fail if your feature is","line":300,"approx":null}]},{"type":"conclude","html":"\u003cb>手法：每個測試一個乾淨的隔離單位\u003c/b>，一個失敗不污染下一個。","proof":"\u003ccode>close_range_test\u003c/code> 22/22、\u003ccode>unshare_test\u003c/code> 1/1，兩支 exit 0。"}]}],"minutes":15,"prev":{"n":4,"title":"寄出前讓工具先挑毛病","href":"04-checks.html","ready":true},"nextCh":{"n":6,"title":"寄出去，改到被收下","href":"06-send.html","ready":true},"toc":[{"n":1,"title":"一個修改要進哪一棵樹","href":"01-trees.html"},{"n":2,"title":"把信寄給對的人","href":"02-people.html"},{"n":3,"title":"寫一個審得下去的 patch","href":"03-patch.html"},{"n":4,"title":"寄出前讓工具先挑毛病","href":"04-checks.html"},{"n":5,"title":"用測試證明它修好了","href":"05-testing.html"},{"n":6,"title":"寄出去，改到被收下","href":"06-send.html"}],"meta":{"branch":"HEAD","commit":"87b69755cfd3","sha":"87b69755cfd30f028f8f8822a7f1ea88036f7d88","dirty":[],"generated":"2026-12-25 18:38","config":{"path":"/Users/robert/Desktop/linux-tutor/builds/b3/.config","hash":"11bfbc94145caa1a"},"files":["lib/tests/list-test.c","include/kunit/test.h","lib/kunit/try-catch.c","tools/testing/selftests/kselftest_harness.h"],"variant":"Linux 7.4（87b69755cfd3），arm64，build B3。工具版本：git 2.53.0、b4 0.14.3（Lima VM 的 Ubuntu）","root":"/Volumes/LinuxSrc/linux"}};
+const D = {"v":1,"kind":"chapter","nav":{"prev":{"title":"Ch24 虛擬化：KVM 與 virtio","href":"../24-kvm-virtio/index.html"},"next":{"title":"Ch26 實戰除錯案例","href":"../26-debug-cases/index.html"},"viz":[{"title":"patch 的旅程：先認識角色","href":"../../codeviz/25-dev-process/intro.html"},{"title":"一個 bug fix 走到 mainline 與 stable","href":"../../codeviz/25-dev-process/overview.html"}]},"lab":null,"series":{"title":"Ch25 kernel 開發流程","subtitle":"沒有中央的 pull request 網頁，幾千人怎麼把修改合進同一棵樹","count":6},"n":5,"title":"用測試證明它修好了","predict":{"q":"測試程式跑在 kernel 裡面。一個 test case 解參考 NULL，整台機器會怎樣？後面的 case 還跑嗎？","a":"在本章的設定下會印出 oops，但死掉的只是跑這個 case 的 kernel thread。KUnit 把該 case 記為失敗，後面的 case 照跑。"},"goal":"寫一個會因為這個 bug 而失敗的測試，跑過修改前和修改後。","done":"你能寫 KUnit case、讀 KTAP 輸出、跑一組 kselftest，並在 commit message 寫出測了什麼。","question":null,"recall":"上回的工具只看程式的樣子。這回要回答：修好了嗎？拿掉你的修改，測試要失敗；加上去，要通過。這個對照就是 commit message 裡「怎麼測的」那一段。","next":"測試過了。最後一回：寄出去、回應審查、改版，直到被收下。","verify":"\u003cp>兩組輸出並排，就是能寫進 commit message 的測試聲明：\u003c/p>\u003cpre style=\"white-space:pre;overflow-x:auto;font-size:13px;line-height:1.55;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin:8px 0\">修改前  # Totals: pass:0 fail:3 skip:0 total:3\n修改後  # Totals: pass:3 fail:0 skip:0 total:3\u003c/pre>\u003cp>對照本回目標：有一個會因這個 bug 失敗的 KUnit case，讀得懂 KTAP，跑過一組 kselftest。聲明要寫清楚\u003cb>在什麼環境\u003c/b>測（arm64 QEMU）、有沒有為了重現而改 kernel。netdev 明確要求後者。\u003c/p>","verifyFig":null,"sections":[{"title":"選對測試框架","goal":"知道什麼 bug 用 KUnit 測，什麼用 kselftest。","problem":"有的錯在一個內部函式裡，使用者空間根本呼叫不到。有的錯在系統呼叫的行為上，要開 process、開檔案才看得到。一種框架很難兩邊都方便。","lead":null,"blocks":[{"type":"fig","fig":{"type":"table","id":"pick","title":"兩個主要框架","cols":["","KUnit","kselftest"],"rows":[{"cells":["跑在哪","kernel 裡","使用者空間的程式或腳本"]},{"cells":["看得到什麼","內部函式和結構（white box）","系統呼叫、\u003ccode>/proc\u003c/code>、\u003ccode>/sys\u003c/code> 等公開介面"]},{"cells":["適合","一個函式、一條錯誤路徑","整個功能；新系統呼叫都應該附"]},{"cells":["程式放哪","跟著子系統（例 \u003ccode>lib/tests/\u003c/code>）","\u003ccode>tools/testing/selftests/\u003c/code>"]}],"caption":"依 Documentation/dev-tools/testing-overview.rst。"}},{"type":"p","html":"我們的 bug 在一個純計算的函式，用 KUnit。KASAN、lockdep 這類除錯功能不是「會通過」的測試，但可以開著跑上面兩種。","cite":[{"file":"Documentation/dev-tools/testing-overview.rst","abs":"/Volumes/LinuxSrc/linux/Documentation/dev-tools/testing-overview.rst","has":"They can be combined with KUnit or kselftest by","line":113,"approx":null}]},{"type":"conclude","html":"\u003cb>手法：能在最小範圍重現就在最小範圍測\u003c/b>。","proof":"文件舉例：「all new system calls should be accompanied by kselftest tests」。","cite":[{"file":"Documentation/dev-tools/testing-overview.rst","abs":"/Volumes/LinuxSrc/linux/Documentation/dev-tools/testing-overview.rst","has":"all new system calls should be accompanied by kselftest","line":64,"approx":null}]}]},{"title":"寫一個會因為這個 bug 失敗的 case","goal":"在 \u003ccode>B3\u003c/code> 上看到 3 個 \u003ccode>not ok\u003c/code>，改回正確版本後看到 3 個 \u003ccode>ok\u003c/code>。","problem":"用眼睛看出的 bug，需要一段能重複執行的證明。而且之後有人再「簡化」它時要擋得下來。","lead":null,"blocks":[{"type":"p","html":"\u003ccode>apps/ch25-lab/ch25_ring.c\u003c/code> 把被測函式和測試放在一起。一個 \u003cb>case\u003c/b> 是一個接收 \u003ccode>struct kunit *\u003c/code> 的函式，\u003ccode>KUNIT_EXPECT_EQ\u003c/code> 比較兩個值。case 列成陣列，組成一個 \u003cb>suite\u003c/b>。kernel 自己的 list 測試長一樣："},{"type":"code","file":"lib/tests/list-test.c","abs":"/Volumes/LinuxSrc/linux/lib/tests/list-test.c","title":"static void list_test_list_add_tail(struct kunit *test)","start":61,"end":73,"lines":[{"n":61,"t":"static void list_test_list_add_tail(struct kunit *test)","off":false},{"n":62,"t":"{","off":false},{"n":63,"t":"    struct list_head a, b;","off":false},{"n":64,"t":"    LIST_HEAD(list);","off":false},{"n":65,"t":"","off":false},{"n":66,"t":"    list_add_tail(&a, &list);","off":false},{"n":67,"t":"    list_add_tail(&b, &list);","off":false},{"n":68,"t":"","off":false},{"n":69,"t":"    /* should be [list] -> a -> b */","off":false},{"n":70,"t":"    KUNIT_EXPECT_PTR_EQ(test, list.next, &a);","off":false,"k":"e","refs":[],"state":null},{"n":71,"t":"    KUNIT_EXPECT_PTR_EQ(test, a.prev, &list);","off":false},{"n":72,"t":"    KUNIT_EXPECT_PTR_EQ(test, a.next, &b);","off":false},{"n":73,"t":"}","off":false}],"focus":{"e":70},"note":null},{"type":"p","html":"我們的三個 case 分別測空、滿、繞回。邊界值是這類環形緩衝區最容易錯的地方。註冊用一個巨集："},{"type":"code","file":"include/kunit/test.h","abs":"/Volumes/LinuxSrc/linux/include/kunit/test.h","title":"#define __kunit_test_suites(unique_array, ...)","start":410,"end":413,"lines":[{"n":410,"t":"#define __kunit_test_suites(unique_array, ...)                       \\","off":false},{"n":411,"t":"    static struct kunit_suite *unique_array[]                   \\","off":false},{"n":412,"t":"    __aligned(sizeof(struct kunit_suite *))                       \\","off":false},{"n":413,"t":"    __used __section(\".kunit_test_suites\") = { __VA_ARGS__ }","off":false,"k":"s","refs":[],"state":null}],"focus":{"s":413},"note":null},{"type":"p","html":"\u003ccode>kunit_test_suite()\u003c/code> 展開後只是把指標放進一個特定的 section。編成 module 時，載入就執行；編進 kernel 時，開機晚期執行。所以新增測試不用改任何中央清單。這和 \u003ca href=\"../01-overview/03-builtin-or-module.html\">Ch1 第 3 回\u003c/a>的 initcall 表是同一招。"},{"type":"p","html":"把 \u003ccode>- 1\u003c/code> 拿掉再編、再開機載入："},{"type":"p","html":"\u003cpre style=\"white-space:pre;overflow-x:auto;font-size:13px;line-height:1.55;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin:8px 0\">$ tools/module.sh apps/ch25-lab b3\n$ tools/vm.sh env MODS=apps/ch25-lab/ch25_ring.ko TEST=apps/ch25-lab/run.sh tools/qemu.sh b3\n    # Subtest: ch25_ring\n    1..3\n    # ch25_ring_empty: EXPECTATION FAILED at ch25_ring.c:18\n    Expected ch25_ring_space(0, 0, 8) == 7u, but\n        ch25_ring_space(0, 0, 8) == 0 (0x0)\n        7u == 7 (0x7)\n    not ok 1 ch25_ring_empty\n    ...\n# ch25_ring: pass:0 fail:3 skip:0 total:3\nnot ok 1 ch25_ring\u003c/pre>"},{"type":"p","html":"輸出格式叫 \u003cb>KTAP\u003c/b>：\u003ccode>1..3\u003c/code> 宣告有 3 個，每個以 \u003ccode>ok\u003c/code> 或 \u003ccode>not ok\u003c/code> 收尾，\u003ccode>#\u003c/code> 開頭是診斷訊息。失敗訊息直接給檔名行號、運算式和兩邊的實際值。"},{"type":"conclude","html":"\u003cb>手法：先讓測試失敗一次\u003c/b>，通過才有意義。","proof":"有 bug：\u003ccode>pass:0 fail:3\u003c/code>；修好：\u003ccode>pass:3 fail:0 skip:0 total:3\u003c/code>。"}]},{"title":"讓一個失敗的 case 拖不垮其他人","goal":"能解釋 \u003ccode>EXPECT\u003c/code>、\u003ccode>ASSERT\u003c/code>、oops 三種失敗各停在哪裡。","problem":"測試跑在 kernel 裡。C 沒有例外處理。一個 case 發現前提不成立、再往下跑會解參考壞指標，要怎麼中止它，又不中止整台機器？","lead":null,"blocks":[{"type":"p","html":"答案：每個 case 開一條\u003cb>專屬的 kernel thread\u003c/b> 來跑，「中止」就是讓這條 thread 結束。"},{"type":"code","file":"lib/kunit/try-catch.c","abs":"/Volumes/LinuxSrc/linux/lib/kunit/try-catch.c","title":"void kunit_try_catch_run(struct kunit_try_catch *try_catch, void *context)","start":37,"end":90,"lines":[{"n":46,"t":"    task_struct = kthread_create(kunit_generic_run_threadfn_adapter,","off":false,"k":"mk","refs":[],"state":null},{"n":47,"t":"                     try_catch, \"kunit_try_catch_thread\");","off":false},{"n":48,"t":"    if (IS_ERR(task_struct)) {","off":false},{"n":49,"t":"        try_catch->try_result = PTR_ERR(task_struct);","off":false},{"n":50,"t":"        try_catch->catch(try_catch->context);","off":false},{"n":51,"t":"        return;","off":false},{"n":52,"t":"    }","off":false},{"n":53,"t":"    get_task_struct(task_struct);","off":false},{"n":54,"t":"    /*","off":false},{"n":55,"t":"     * As for a vfork(2), task_struct->vfork_done (pointing to the","off":false},{"n":56,"t":"     * underlying kthread->exited) can be used to wait for the end of a","off":false},{"n":57,"t":"     * kernel thread. It is set to NULL when the thread exits, so we","off":false},{"n":58,"t":"     * keep a copy here.","off":false},{"n":59,"t":"     */","off":false},{"n":60,"t":"    task_done = task_struct->vfork_done;","off":false},{"n":61,"t":"    wake_up_process(task_struct);","off":false,"k":"wk","refs":[],"state":null},{"n":62,"t":"","off":false},{"n":63,"t":"    time_remaining = wait_for_completion_timeout(","off":false,"k":"wait","refs":[],"state":null}],"focus":{"mk":46,"wk":61,"wait":63},"note":null},{"type":"p","html":"呼叫端建立 thread、叫醒它、等它結束或逾時。\u003ccode>ASSERT\u003c/code> 失敗時走這裡："},{"type":"code","file":"include/kunit/test.h","abs":"/Volumes/LinuxSrc/linux/include/kunit/test.h","title":"const struct assert_class __assertion = INITIALIZER;","start":735,"end":748,"lines":[{"n":736,"t":"    __kunit_do_failed_assertion(test,                       \\","off":false,"k":"rec","refs":[],"state":null},{"n":737,"t":"                    &__loc,                       \\","off":false},{"n":738,"t":"                    assert_type,                   \\","off":false},{"n":739,"t":"                    &__assertion.assert,               \\","off":false},{"n":740,"t":"                    assert_format,                   \\","off":false},{"n":741,"t":"                    fmt,                       \\","off":false},{"n":742,"t":"                    ##__VA_ARGS__);                   \\","off":false},{"n":743,"t":"    if (assert_type == KUNIT_ASSERTION)                       \\","off":false},{"n":744,"t":"        __kunit_abort(test);                           \\","off":false,"k":"ab","refs":[],"state":null}],"focus":{"rec":736,"ab":744},"note":null},{"type":"p","html":"兩種巨集都先記錄失敗。差別只在最後兩行：\u003ccode>ASSERT\u003c/code> 再呼叫 \u003ccode>__kunit_abort()\u003c/code>，它結束目前的 thread；\u003ccode>EXPECT\u003c/code> 繼續往下。"},{"type":"p","html":"\u003ccode>apps/ch25-abort\u003c/code> 有四個 case：第一個有兩個失敗的 \u003ccode>EXPECT\u003c/code>，第二個用 \u003ccode>ASSERT\u003c/code> 失敗，第三個寫 NULL 指標，第四個正常。實際輸出（省略 oops 傾印）："},{"type":"p","html":"\u003cpre style=\"white-space:pre;overflow-x:auto;font-size:13px;line-height:1.55;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin:8px 0\">    # expect_keeps_going: EXPECTATION FAILED at ch25_abort.c:8\n    # expect_keeps_going: EXPECTATION FAILED at ch25_abort.c:9\n    # expect_keeps_going: reached the end\n    not ok 1 expect_keeps_going\n    # assert_stops_here: ASSERTION FAILED at ch25_abort.c:15\n    not ok 2 assert_stops_here\nUnable to handle kernel NULL pointer dereference at virtual address 0000000000000000\nInternal error: Oops: 0000000096000046 [#1]  SMP\n    # oops_in_test: try faulted\n    # oops_in_test: internal error occurred preventing test case from running: -4\n    not ok 3 oops_in_test\n    ok 4 still_runs\u003c/pre>"},{"type":"p","html":"把這四個 case 按時間排開。看每一列停在哪裡，再看最上面那條有沒有斷："},{"type":"fig","fig":{"type":"timeline","id":"tc","title":"測試本體死了，等它的人還在","alt":"呼叫端從頭到尾都在。四個 case 由上到下依序執行，每個先開一條 thread 跑本體，再開另一條做清理，最後才由呼叫端印結果。EXPECT 失敗會跑完，ASSERT 失敗和 oops 停在半路，但清理和下一個 case 都照常進行","width":390,"height":280,"legend":"四個 case 由上到下一個接一個跑，除了最上面那條，每條橫條（包括清理）都是一條新的 thread。黃色是有失敗但跑完，紅色是停在半路。寬度不按比例。","items":{"k":{"shape":"bar","x":8,"y":22,"w":374,"h":28,"label":"呼叫端 kunit_run_tests：一直在","tone":"accent"},"h1":{"shape":"text","x":116,"y":58,"label":"先跑本體","size":13,"anchor":"start"},"h2":{"shape":"text","x":252,"y":58,"label":"再清理","size":13,"anchor":"start"},"h3":{"shape":"text","x":326,"y":58,"label":"才印結果","size":13,"anchor":"start"},"n1":{"shape":"text","x":8,"y":92,"label":"1 EXPECT 失敗","size":13,"anchor":"start"},"a1":{"shape":"bar","x":116,"y":92,"w":124,"h":28,"label":"記下來，跑完","tone":"warn"},"c1":{"shape":"bar","x":252,"y":92,"w":64,"h":28,"label":"清理"},"r1":{"shape":"text","x":330,"y":92,"label":"not ok","size":13,"anchor":"start"},"n2":{"shape":"text","x":8,"y":146,"label":"2 ASSERT 失敗","size":13,"anchor":"start"},"a2":{"shape":"bar","x":116,"y":146,"w":68,"h":28,"label":"停在這","tone":"red"},"c2":{"shape":"bar","x":252,"y":146,"w":64,"h":28,"label":"清理"},"r2":{"shape":"text","x":330,"y":146,"label":"not ok","size":13,"anchor":"start"},"n3":{"shape":"text","x":8,"y":200,"label":"3 寫 NULL","size":13,"anchor":"start"},"a3":{"shape":"bar","x":116,"y":200,"w":68,"h":28,"label":"oops","tone":"red"},"c3":{"shape":"bar","x":252,"y":200,"w":64,"h":28,"label":"清理"},"r3":{"shape":"text","x":330,"y":200,"label":"not ok","size":13,"anchor":"start"},"n4":{"shape":"text","x":8,"y":254,"label":"4 正常","size":13,"anchor":"start"},"a4":{"shape":"bar","x":116,"y":254,"w":124,"h":28,"label":"照樣執行","tone":"ok"},"c4":{"shape":"bar","x":252,"y":254,"w":64,"h":28,"label":"清理"},"r4":{"shape":"text","x":330,"y":254,"label":"ok","size":13,"anchor":"start","tone":"ok"}},"edges":{},"hot":["k","a4"]}},{"type":"p","html":"死掉的是跑測試的那條 thread，呼叫端還在，所以能接著清理、印結果、跑下一個 case。逾時的時候，呼叫端會要求那條 thread 停下，等它結束後也走同一條路；它一直不結束，呼叫端就一直等。"},{"type":"aside","kind":"warn","html":"\u003cp>oops 並非沒有代價。死掉的 thread 可能還拿著鎖、留著沒釋放的記憶體；後面的 case 照跑，但結果未必可信。而且 \u003ccode>panic_on_oops\u003c/code> 開著時整台會停。跑完本例，\u003ccode>/proc/sys/kernel/tainted\u003c/code> 是 266368，包含 out-of-tree module、oops、test 三個旗標。\u003c/p>","limit":null,"title":"能繼續，不代表乾淨"},{"type":"p","html":"case 本體之後，清理（suite 的 \u003ccode>exit\u003c/code> 和 \u003ccode>kunit_kmalloc()\u003c/code> 這類受管資源）在\u003cb>另一條\u003c/b> thread 做。用 GDB 在開機時數：\u003ccode>B3\u003c/code> 內建的 list 測試有 39+18+8 = 65 個 case，到 \u003ccode>/init\u003c/code> 之前一共起了 130 條。","cite":[{"file":"lib/kunit/test.c","abs":"/Volumes/LinuxSrc/linux/lib/kunit/test.c","has":"kunit_try_catch_init(try_catch,","line":594,"approx":594}]},{"type":"conclude","html":"\u003cb>手法：把可能失敗的工作放在可以丟棄的 thread 上\u003c/b>。","proof":"GDB（\u003ccode>verify/run.sh ch25-kunit-b3\u003c/code>）：\u003ccode>comm=kunit_try_catch\u003c/code>、\u003ccode>threads created before init=130\u003c/code>。","cite":[{"file":"lib/kunit/try-catch.c","abs":"/Volumes/LinuxSrc/linux/lib/kunit/try-catch.c","has":"kunit_try_catch_thread","line":47,"approx":null}]}]},{"title":"不重編 kernel 就取得結果","goal":"會用 debugfs 和 \u003ccode>kunit.py\u003c/code> 讀結果。","problem":"開機訊息很長，而且會被其他訊息打斷。CI 需要能判斷的結果。","lead":null,"blocks":[{"type":"p","html":"kernel 裡跑過的 suite，在 debugfs 有各自的結果檔（\u003ccode>CONFIG_KUNIT_DEBUGFS=y\u003c/code>）："},{"type":"p","html":"\u003cpre style=\"white-space:pre;overflow-x:auto;font-size:13px;line-height:1.55;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin:8px 0\"># mount -t debugfs none /sys/kernel/debug\n# ls /sys/kernel/debug/kunit\nhlist            klist            list-kunit-test\n# ls /sys/kernel/debug/kunit/list-kunit-test\nresults  run\u003c/pre>"},{"type":"p","html":"在開發機上用樹裡的 \u003ccode>tools/testing/kunit/kunit.py\u003c/code>。\u003ccode>parse\u003c/code> 只讀一份開機 log："},{"type":"p","html":"\u003cpre style=\"white-space:pre;overflow-x:auto;font-size:13px;line-height:1.55;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin:8px 0\">$ PYTHONDONTWRITEBYTECODE=1 tools/testing/kunit/kunit.py parse boot.log\n...\nTesting complete. Ran 65 tests: passed: 65\u003c/pre>"},{"type":"p","html":"\u003ccode>exec\u003c/code> 拿\u003cb>已經編好的\u003c/b> kernel 開 QEMU 跑，可以用名稱過濾；\u003ccode>run\u003c/code> 則是設定、編譯、執行一次做完。"},{"type":"p","html":"\u003cpre style=\"white-space:pre;overflow-x:auto;font-size:13px;line-height:1.55;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin:8px 0\">$ kunit.py exec --arch=arm64 --build_dir=~/ch25-w/kb \"hlist.*add*\"\n[PASSED] hlist_test_add\nTesting complete. Ran 1 tests: passed: 1\u003c/pre>"},{"type":"aside","kind":"deep","html":"\u003cp>\u003ccode>~/ch25-w/kb\u003c/code> 是複製出來的目錄，裡面放 \u003ccode>.config\u003c/code> 和改名成 \u003ccode>arch/arm64/boot/Image.gz\u003c/code> 的 \u003ccode>Image\u003c/code>（arm64 的 QEMU 設定指定這個路徑），避免在共用的 build 目錄寫檔。\u003ccode>PYTHONDONTWRITEBYTECODE=1\u003c/code> 是因為原始碼樹只讀。\u003c/p>\u003cp>常見的起手式是 \u003ccode>kunit.py run\u003c/code>。它預設用 UML 編在 \u003ccode>.kunit/\u003c/code>；arm64 要加 \u003ccode>--arch=arm64\u003c/code> 走 QEMU。\u003ccode>run\u003c/code> 本章未實跑。\u003c/p>","limit":null,"title":null},{"type":"conclude","html":"\u003cb>手法：輸出有固定格式，人和機器讀同一份\u003c/b>。","proof":"\u003ccode>kunit.py parse\u003c/code> 對 \u003ccode>B3\u003c/code> 開機 log：\u003ccode>Ran 65 tests: passed: 65\u003c/code>。"}]},{"title":"跑一組 kselftest 並讀懂它怎麼隔離","goal":"編出 \u003ccode>core\u003c/code> 這組測試，在 QEMU 的 \u003ccode>B3\u003c/code> 上跑完。","problem":"系統呼叫的行為要從使用者空間測。一個 case 改了自己的 fd table 或 crash，不能影響下一個。","lead":null,"blocks":[{"type":"p","html":"harness 的 \u003ccode>TEST(名稱) { ... }\u003c/code> 巨集定義一個函式，並用 constructor 在 \u003ccode>main()\u003c/code> 之前把它登記起來。執行時每個 case \u003cb>fork 一個子行程\u003c/b>："},{"type":"code","file":"tools/testing/selftests/kselftest_harness.h","abs":"/Volumes/LinuxSrc/linux/tools/testing/selftests/kselftest_harness.h","title":"__run_test()（節錄）","start":1198,"end":1263,"lines":[{"n":1223,"t":"    child = fork();","off":false,"k":"f","refs":[],"state":null},{"n":1224,"t":"    if (child \u003c 0) {","off":false},{"n":1225,"t":"        ksft_print_msg(\"ERROR SPAWNING TEST CHILD\\n\");","off":false},{"n":1226,"t":"        t->exit_code = KSFT_FAIL;","off":false},{"n":1227,"t":"    } else if (child == 0) {","off":false},{"n":1228,"t":"        setpgrp();","off":false},{"n":1229,"t":"","off":false},{"n":1230,"t":"        /* Reset state inherited from the harness */","off":false},{"n":1231,"t":"        ksft_reset_state();","off":false},{"n":1232,"t":"","off":false},{"n":1233,"t":"        t->fn(t, variant);","off":false,"k":"run","refs":[],"state":null},{"n":1234,"t":"","off":false},{"n":1235,"t":"        if (__test_passed(t) && (ksft_get_fail_cnt() || ksft_get_error_cnt())) {","off":false},{"n":1236,"t":"            ksft_print_msg(\"Illegal usage of low-level ksft APIs in harness test\\n\");","off":false},{"n":1237,"t":"            t->exit_code = KSFT_FAIL;","off":false},{"n":1238,"t":"        }","off":false},{"n":1239,"t":"        _exit(t->exit_code);","off":false,"k":"x","refs":[],"state":null},{"n":1240,"t":"    } else {","off":false},{"n":1241,"t":"        t->pid = child;","off":false},{"n":1242,"t":"        __wait_for_test(t);","off":false,"k":"w","refs":[],"state":null}],"focus":{"f":1223,"run":1233,"x":1239,"w":1242},"note":null},{"type":"p","html":"子行程跑測試本體、用結束碼回報。父行程用 \u003ccode>pidfd\u003c/code> 加 \u003ccode>poll()\u003c/code> 等，預設上限 30 秒。跟 KUnit 同一個想法，換成使用者空間的隔離單位。","cite":[{"file":"tools/testing/selftests/kselftest_harness.h","abs":"/Volumes/LinuxSrc/linux/tools/testing/selftests/kselftest_harness.h","has":"#define TEST_TIMEOUT_DEFAULT 30","line":82,"approx":null}]},{"type":"p","html":"編譯要先產生給使用者空間用的 kernel header。原始碼只讀，所以全部指到自己的目錄："},{"type":"p","html":"\u003cpre style=\"white-space:pre;overflow-x:auto;font-size:13px;line-height:1.55;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin:8px 0\">$ make -C $K O=$HOME/ch25-w/hdr ARCH=arm64 headers\n$ make -C $K/tools/testing/selftests O=$HOME/ch25-w/hdr ARCH=arm64 \\\n       TARGETS=core USERLDFLAGS=-static\n  CC       close_range_test\n  CC       unshare_test\u003c/pre>"},{"type":"p","html":"靜態連結是因為 QEMU 的 initramfs 只有 busybox。編出的執行檔在 \u003ccode>O\u003c/code> 目錄的 \u003ccode>kselftest/core/\u003c/code>。用 \u003ccode>MODS=\u003c/code> 帶進 QEMU，\u003ccode>TEST=\u003c/code> 指定開機後要跑的腳本。整段在 VM 裡（\u003ccode>tools/vm.sh bash\u003c/code>，停在教材根目錄）照順序跑："},{"type":"p","html":"\u003cpre style=\"white-space:pre;overflow-x:auto;font-size:13px;line-height:1.55;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin:8px 0\">K=/Volumes/LinuxSrc/linux; O=$HOME/ch25-ks\nmake -C $K O=$O ARCH=arm64 headers\nmake -C $K/tools/testing/selftests O=$O ARCH=arm64 TARGETS=core USERLDFLAGS=-static\nMODS=\"$O/kselftest/core/close_range_test $O/kselftest/core/unshare_test\" \\\n    TEST=apps/ch25-lab/kselftest.sh tools/qemu.sh b3\nrm -rf $O\u003c/pre>"},{"type":"p","html":"實際輸出（節錄）："},{"type":"p","html":"\u003cpre style=\"white-space:pre;overflow-x:auto;font-size:13px;line-height:1.55;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin:8px 0\">TAP version 13\n1..22\n#  RUN           global.core_close_range ...\n#            OK  global.core_close_range\nok 1 global.core_close_range\n...\n# PASSED: 22 / 22 tests passed.\n# Totals: pass:22 fail:0 xfail:0 xpass:0 skip:0 error:0\u003c/pre>"},{"type":"p","html":"\u003ccode>-t core_close_range\u003c/code> 只跑一個。結果還有 \u003ccode>SKIP\u003c/code>：kernel 沒開某個功能時，測試要跳過而不是失敗。看到 \u003ccode>skip:\u003c/code> 不是 0 時，先查為什麼。","cite":[{"file":"Documentation/dev-tools/kselftest.rst","abs":"/Volumes/LinuxSrc/linux/Documentation/dev-tools/kselftest.rst","has":"Don't cause the top-level \"make run_tests\" to fail if your feature is","line":300,"approx":null}]},{"type":"conclude","html":"\u003cb>手法：每個測試一個乾淨的隔離單位\u003c/b>，一個失敗不污染下一個。","proof":"\u003ccode>close_range_test\u003c/code> 22/22、\u003ccode>unshare_test\u003c/code> 1/1，兩支 exit 0。"}]}],"minutes":15,"prev":{"n":4,"title":"寄出前讓工具先挑毛病","href":"04-checks.html","ready":true},"nextCh":{"n":6,"title":"寄出去，改到被收下","href":"06-send.html","ready":true},"toc":[{"n":1,"title":"一個修改要進哪一棵樹","href":"01-trees.html"},{"n":2,"title":"把信寄給對的人","href":"02-people.html"},{"n":3,"title":"寫一個審得下去的 patch","href":"03-patch.html"},{"n":4,"title":"寄出前讓工具先挑毛病","href":"04-checks.html"},{"n":5,"title":"用測試證明它修好了","href":"05-testing.html"},{"n":6,"title":"寄出去，改到被收下","href":"06-send.html"}],"meta":{"branch":"HEAD","commit":"87b69755cfd3","sha":"87b69755cfd30f028f8f8822a7f1ea88036f7d88","dirty":[],"generated":"2026-12-25 18:53","config":{"path":"/Users/robert/Desktop/linux-tutor/builds/b3/.config","hash":"11bfbc94145caa1a"},"files":["lib/tests/list-test.c","include/kunit/test.h","lib/kunit/try-catch.c","tools/testing/selftests/kselftest_harness.h"],"variant":"Linux 7.4（87b69755cfd3），arm64，build B3。工具版本：git 2.53.0、b4 0.14.3（Lima VM 的 Ubuntu）","root":"/Volumes/LinuxSrc/linux"}};
 /*__END__*/
 (function () {
 'use strict';
