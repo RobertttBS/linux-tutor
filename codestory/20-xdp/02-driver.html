@@ -204,13 +204,438 @@ svg g.go{cursor:pointer}
   .hero h1{font-size:26px} .ix-hero h1{font-size:28px}
   .pn{grid-template-columns:1fr}
 }
-@media (max-width:640px){ .tbl th{min-width:4.5em} figure.fig .body{overflow-x:auto} figure.fig svg{width:auto;min-width:680px} }
+figure.fig .fx-swipe{display:none;font-size:13px;color:var(--mute)}
+@media (max-width:640px){ figure.fig .fx-swipe{display:inline} figure.fig{padding-left:7px;padding-right:7px;margin-left:-12px;margin-right:-12px} .tbl th{min-width:4.5em} figure.fig .body{overflow-x:auto} figure.fig svg{width:auto;min-width:680px} }
 @media print{ .top,nav.toc{display:none} .wrap{display:block} body{background:#fff} }
 @media (prefers-reduced-motion: reduce){
   html{scroll-behavior:auto}
   svg [data-ref]{transition:none}
 }
 /* anim / tree / timeline：播放器樣式只在用到的頁面內嵌，外觀沿用本頁的 token */
+/* anim-figure player styles. Host vars (--panel --ink --mute --line --accent --active --chg) win when defined. */
+:root {
+  --af-bg: #f6f7f9;
+  --af-panel: #ffffff;
+  --af-ink: #1c2330;
+  --af-mute: #545e6e;
+  --af-line: #dfe3ea;
+  --af-accent: #174699;
+  --af-accent-stroke: #2f6fdd;
+  --af-active: #fff3bf;
+  --af-chg: #8f6000;
+  --af-plain-fill: #f8f9fb;
+  --af-plain-stroke: #9aa4b4;
+  --af-accent-fill: #edf3fe;
+  --af-ok-fill: #ebf7ef;
+  --af-ok-stroke: #257a44;
+  --af-ok-ink: #196134;
+  --af-warn-fill: #fff7df;
+  --af-warn-stroke: #a06a00;
+  --af-warn-ink: #7a5200;
+  --af-red-fill: #c23030;
+  --af-red-stroke: #8e1f1f;
+  --af-red-ink: #ffffff;
+  --af-red-text: #a32626;
+  --af-blk-fill: #2b3340;
+  --af-blk-stroke: #1c2330;
+  --af-blk-ink: #ffffff;
+  --af-mute-fill: #f1f3f6;
+  --af-mute-stroke: #7a8494;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --af-bg: #12151b;
+    --af-panel: #1b2029;
+    --af-ink: #e4e8ef;
+    --af-mute: #9aa7ba;
+    --af-line: #2c3441;
+    --af-accent: #a8c9ff;
+    --af-accent-stroke: #6ea3ff;
+    --af-active: #3d3510;
+    --af-chg: #e8b931;
+    --af-plain-fill: #232a35;
+    --af-plain-stroke: #586477;
+    --af-accent-fill: #1b2b4a;
+    --af-ok-fill: #173124;
+    --af-ok-stroke: #4ac97a;
+    --af-ok-ink: #8de0ad;
+    --af-warn-fill: #382c10;
+    --af-warn-stroke: #e0ac22;
+    --af-warn-ink: #f7d26a;
+    --af-red-fill: #b82d2d;
+    --af-red-stroke: #e57070;
+    --af-red-ink: #ffffff;
+    --af-red-text: #ff9d9d;
+    --af-blk-fill: #090c10;
+    --af-blk-stroke: #6e7b91;
+    --af-blk-ink: #f2f5fa;
+    --af-mute-fill: #1e242e;
+    --af-mute-stroke: #6c788b;
+  }
+}
+
+:root[data-theme="dark"] {
+  --af-bg: #12151b;
+  --af-panel: #1b2029;
+  --af-ink: #e4e8ef;
+  --af-mute: #9aa7ba;
+  --af-line: #2c3441;
+  --af-accent: #a8c9ff;
+  --af-accent-stroke: #6ea3ff;
+  --af-active: #3d3510;
+  --af-chg: #e8b931;
+  --af-plain-fill: #232a35;
+  --af-plain-stroke: #586477;
+  --af-accent-fill: #1b2b4a;
+  --af-ok-fill: #173124;
+  --af-ok-stroke: #4ac97a;
+  --af-ok-ink: #8de0ad;
+  --af-warn-fill: #382c10;
+  --af-warn-stroke: #e0ac22;
+  --af-warn-ink: #f7d26a;
+  --af-red-fill: #b82d2d;
+  --af-red-stroke: #e57070;
+  --af-red-ink: #ffffff;
+  --af-red-text: #ff9d9d;
+  --af-blk-fill: #090c10;
+  --af-blk-stroke: #6e7b91;
+  --af-blk-ink: #f2f5fa;
+  --af-mute-fill: #1e242e;
+  --af-mute-stroke: #6c788b;
+}
+
+.af-fig {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 16px;
+  background: var(--panel, var(--af-panel));
+  color: var(--ink, var(--af-ink));
+  border: 1px solid var(--line, var(--af-line));
+  border-radius: 10px;
+  font: 16px/1.6 system-ui, "PingFang TC", "Noto Sans TC", sans-serif;
+  overflow-x: hidden;
+}
+
+.af-fig:focus-visible {
+  outline: 2px solid var(--accent, var(--af-accent-stroke));
+  outline-offset: 2px;
+}
+
+.af-title {
+  margin: 0 0 10px;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.af-stage {
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.af-svg {
+  display: block;
+  margin: 0 auto;
+  width: 100%;
+  height: auto;
+  font-family: system-ui, "PingFang TC", "Noto Sans TC", sans-serif;
+}
+
+.af-legend {
+  margin: 8px 0 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--mute, var(--af-mute));
+}
+
+.af-code-wrap {
+  margin: 10px 0 0;
+  border: 1px solid var(--line, var(--af-line));
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.af-cite {
+  padding: 3px 10px;
+  font: 12px/1.4 ui-monospace, Menlo, Consolas, monospace;
+  color: var(--mute, var(--af-mute));
+  border-bottom: 1px solid var(--line, var(--af-line));
+  background: var(--af-plain-fill);
+}
+
+.af-code {
+  margin: 0;
+  padding: 4px 0;
+  font: 13px/1.65 ui-monospace, Menlo, Consolas, monospace;
+  overflow-x: auto;
+  max-width: 100%;
+}
+
+.af-line {
+  display: block;
+  width: max-content;
+  min-width: 100%;
+  box-sizing: border-box;
+  padding: 0 10px;
+  border-left: 3px solid transparent;
+  white-space: pre;
+}
+
+.af-line.af-on {
+  background: var(--active, var(--af-active));
+  border-left-color: var(--chg, var(--af-chg));
+  font-weight: 600;
+}
+
+.af-cap {
+  display: grid;
+  margin: 10px 0 8px;
+  line-height: 1.65;
+}
+
+.af-cap > span {
+  grid-area: 1 / 1;
+}
+
+.af-cap-sizer {
+  visibility: hidden;
+}
+
+.af-cap-live {
+  visibility: visible;
+}
+
+.af-ctrl {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.af-btn {
+  font: inherit;
+  font-size: 14px;
+  color: var(--ink, var(--af-ink));
+  background: transparent;
+  border: 1px solid var(--line, var(--af-line));
+  border-radius: 6px;
+  padding: 4px 14px;
+  cursor: pointer;
+}
+
+.af-btn:hover:not(:disabled) {
+  border-color: var(--mute, var(--af-mute));
+}
+
+.af-btn:focus-visible {
+  outline: 2px solid var(--accent, var(--af-accent-stroke));
+  outline-offset: 2px;
+}
+
+.af-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.af-count {
+  margin-left: 4px;
+  font-size: 14px;
+  color: var(--mute, var(--af-mute));
+  font-variant-numeric: tabular-nums;
+}
+
+/* SVG shapes and tones */
+.af-arr {
+  fill: var(--mute, var(--af-mute));
+}
+
+.af-arr-hot {
+  fill: var(--chg, var(--af-chg));
+}
+
+.af-edge line {
+  stroke: var(--mute, var(--af-mute));
+  stroke-width: 2;
+}
+
+.af-edge.af-dashed line {
+  stroke-dasharray: 6 4;
+}
+
+.af-edge.af-hot line {
+  stroke: var(--chg, var(--af-chg));
+  stroke-width: 4;
+}
+
+.af-edge-label {
+  font-size: 13px;
+  font-weight: 600;
+  fill: var(--ink, var(--af-ink));
+  paint-order: stroke fill;
+  stroke: var(--panel, var(--af-panel));
+  stroke-width: 5px;
+  stroke-linejoin: round;
+}
+
+.af-edge-label.af-hot {
+  font-weight: 700;
+}
+
+.af-body {
+  stroke-width: 2;
+}
+
+.af-label {
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.af-sub {
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.af-bar-label {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.af-free-text {
+  font-weight: 600;
+  fill: var(--ink, var(--af-ink));
+}
+.af-tone-accent .af-free-text { fill: var(--af-accent); }
+.af-tone-ok .af-free-text { fill: var(--af-ok-ink); }
+.af-tone-warn .af-free-text { fill: var(--af-warn-ink); }
+.af-tone-red .af-free-text { fill: var(--af-red-text); }
+.af-tone-mute .af-free-text { fill: var(--mute, var(--af-mute)); }
+
+.af-hot-ring {
+  fill: none;
+  stroke: var(--chg, var(--af-chg));
+  stroke-width: 2;
+  stroke-dasharray: 4 3;
+}
+
+.af-text-hot {
+  fill: var(--active, var(--af-active));
+  stroke: var(--chg, var(--af-chg));
+  stroke-width: 2;
+}
+
+.af-item.af-hot .af-body {
+  stroke: var(--chg, var(--af-chg));
+  stroke-width: 3.5;
+}
+
+.af-shape-vline .af-body {
+  stroke: var(--mute, var(--af-mute));
+  stroke-width: 2;
+  stroke-dasharray: 5 4;
+}
+
+.af-shape-vline.af-hot .af-body {
+  stroke: var(--chg, var(--af-chg));
+  stroke-width: 4;
+  stroke-dasharray: none;
+}
+
+/* Tones */
+.af-tone-plain .af-body {
+  fill: var(--af-plain-fill);
+  stroke: var(--af-plain-stroke);
+}
+.af-tone-plain .af-label,
+.af-tone-plain .af-sub,
+.af-tone-plain .af-bar-label {
+  fill: var(--ink, var(--af-ink));
+}
+
+.af-tone-accent .af-body {
+  fill: var(--af-accent-fill);
+  stroke: var(--af-accent-stroke);
+}
+.af-tone-accent .af-label,
+.af-tone-accent .af-sub,
+.af-tone-accent .af-bar-label {
+  fill: var(--af-accent);
+}
+
+.af-tone-ok .af-body {
+  fill: var(--af-ok-fill);
+  stroke: var(--af-ok-stroke);
+}
+.af-tone-ok .af-label,
+.af-tone-ok .af-sub,
+.af-tone-ok .af-bar-label {
+  fill: var(--af-ok-ink);
+}
+
+.af-tone-warn .af-body {
+  fill: var(--af-warn-fill);
+  stroke: var(--af-warn-stroke);
+}
+.af-tone-warn .af-label,
+.af-tone-warn .af-sub,
+.af-tone-warn .af-bar-label {
+  fill: var(--af-warn-ink);
+}
+
+.af-tone-red .af-body {
+  fill: var(--af-red-fill);
+  stroke: var(--af-red-stroke);
+}
+.af-tone-red .af-label,
+.af-tone-red .af-sub,
+.af-tone-red .af-bar-label {
+  fill: var(--af-red-ink);
+}
+
+.af-tone-black .af-body {
+  fill: var(--af-blk-fill);
+  stroke: var(--af-blk-stroke);
+}
+.af-tone-black .af-label,
+.af-tone-black .af-sub,
+.af-tone-black .af-bar-label {
+  fill: var(--af-blk-ink);
+}
+
+.af-tone-mute .af-body {
+  fill: var(--af-mute-fill);
+  stroke: var(--af-mute-stroke);
+  stroke-dasharray: 5 4;
+}
+.af-tone-mute .af-label,
+.af-tone-mute .af-sub,
+.af-tone-mute .af-bar-label {
+  fill: var(--mute, var(--af-mute));
+}
+
+/* 手機：長程式碼行自動換行，重點不會被切掉 */
+@media (max-width: 520px) {
+  .af-code {
+    font-size: 12px;
+  }
+  .af-line {
+    width: auto;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    padding-left: 26px;
+    text-indent: -16px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .af-fig, .af-fig * {
+    transition: none !important;
+    animation: none !important;
+  }
+}
 
 figure.fig .af-fig{max-width:none;overflow:visible;padding:0;border:0;background:none;--mute:var(--ink2);--chg:var(--need-ink)}
 figure.fig .af-svg{width:100%;overflow:visible}
@@ -223,9 +648,731 @@ figure.fig .af-next{border-color:var(--accent);color:var(--accent)}
 <body>
 <div class="top"><a id="home" href="index.html">⌂</a><span id="crumb"></span><span class="sp"></span><button id="theme" type="button" title="切換深淺色">◐</button></div>
 <div class="wrap" id="wrap"></div>
-<script></script>
+<script>/* 從 ~/.claude/skills/anim-figure 複製後修改；本專案以這份為準。
+   差異：mount(host, spec, {ref, onDraw}) 讓圖上的元素能跟正文互相點亮；沒有 steps 的 spec 畫成靜態圖，不顯示按鈕；
+   最後一步的播放鈕寫「重播」。
+   anim-figure player: classic script defining global AnimFigure = { mount }.
+   Also loadable in Node via require() for { stateAt, frameAt }. */
+(function (root) {
+  'use strict';
+
+  var SVG_NS = 'http://www.w3.org/2000/svg';
+  var TRANSITION_MS = 700;
+  // The line stops at the arrowhead's base, so a thick line never covers the tip.
+  var HEAD = 11, HEAD_HOT = 17, TIP_GAP = 2;
+  var figSeq = 0;
+
+  var SHAPE_DEFAULTS = {
+    circle: { r: 26, tone: 'plain' },
+    box: { w: 120, h: 44, tone: 'plain' },
+    tri: { w: 64, h: 54, tone: 'plain' },
+    bar: { w: 1, h: 24, tone: 'plain' },
+    vline: { h: 40, tone: 'plain' },
+    text: { size: 16, anchor: 'middle', tone: 'plain' },
+  };
+
+  function isWide(cp) {
+    return (
+      (cp >= 0x1100 && cp <= 0x115f) ||
+      (cp >= 0x2e80 && cp <= 0x303e) ||
+      (cp >= 0x3040 && cp <= 0xa4cf) ||
+      (cp >= 0xac00 && cp <= 0xd7a3) ||
+      (cp >= 0xf900 && cp <= 0xfaff) ||
+      (cp >= 0xfe10 && cp <= 0xfe6f) ||
+      (cp >= 0xff00 && cp <= 0xff60) ||
+      (cp >= 0xffe0 && cp <= 0xffe6) ||
+      (cp >= 0x20000 && cp <= 0x2fffd) ||
+      (cp >= 0x30000 && cp <= 0x3fffd)
+    );
+  }
+
+  function estTextWidth(text, size) {
+    var w = 0;
+    var s = String(text || '');
+    for (var i = 0; i < s.length; ) {
+      var cp = s.codePointAt(i);
+      w += isWide(cp) ? size : size * 0.58;
+      i += cp > 0xffff ? 2 : 1;
+    }
+    return w;
+  }
+
+  function clamp(v, lo, hi) {
+    return v < lo ? lo : v > hi ? hi : v;
+  }
+
+  function mix(a, b, k) {
+    return a + (b - a) * k;
+  }
+
+  function holdMs(say) {
+    return Math.max(1800, 90 * String(say || '').length);
+  }
+
+  function itemBox(it) {
+    var x = it.x, y = it.y;
+    if (it.shape === 'circle') {
+      var r = it.r;
+      return { x1: x - r, y1: y - r, x2: x + r, y2: y + r, cx: x, cy: y };
+    }
+    if (it.shape === 'box' || it.shape === 'tri') {
+      var hw = it.w / 2, hh = it.h / 2;
+      return { x1: x - hw, y1: y - hh, x2: x + hw, y2: y + hh, cx: x, cy: y };
+    }
+    if (it.shape === 'bar') {
+      var bh = it.h / 2;
+      return { x1: x, y1: y - bh, x2: x + it.w, y2: y + bh, cx: x + it.w / 2, cy: y };
+    }
+    if (it.shape === 'vline') {
+      var vh = it.h / 2;
+      return { x1: x, y1: y - vh, x2: x, y2: y + vh, cx: x, cy: y };
+    }
+    // text
+    var sz = it.size || 16;
+    var tw = estTextWidth(it.label, sz);
+    var anchor = it.anchor || 'middle';
+    var x1 = anchor === 'start' ? x : anchor === 'end' ? x - tw : x - tw / 2;
+    return {
+      x1: x1,
+      y1: y - sz * 0.5,
+      x2: x1 + tw,
+      y2: y + sz * 0.5,
+      cx: x1 + tw / 2,
+      cy: y,
+    };
+  }
+
+  // Ray from (cx, cy) along unit vector (dx, dy) against triangle edges.
+  function triBorder(it, dx, dy) {
+    var cx = it.x, cy = it.y, hw = it.w / 2, hh = it.h / 2;
+    var pts = [
+      [cx, cy - hh],
+      [cx + hw, cy + hh],
+      [cx - hw, cy + hh],
+    ];
+    var best = Infinity;
+    for (var i = 0; i < 3; i++) {
+      var p1 = pts[i], p2 = pts[(i + 1) % 3];
+      var sx = p2[0] - p1[0], sy = p2[1] - p1[1];
+      var denom = dx * sy - dy * sx;
+      if (Math.abs(denom) < 1e-9) continue;
+      var qx = p1[0] - cx, qy = p1[1] - cy;
+      var t = (qx * sy - qy * sx) / denom;
+      var u = (qx * dy - qy * dx) / denom;
+      if (t > 0 && u >= -1e-6 && u <= 1 + 1e-6 && t < best) best = t;
+    }
+    return isFinite(best) ? [cx + dx * best, cy + dy * best] : [cx, cy];
+  }
+
+  function boxBorder(b, dx, dy, pad) {
+    var hw = Math.max(0, (b.x2 - b.x1) / 2) + (pad || 0);
+    var hh = Math.max(0, (b.y2 - b.y1) / 2) + (pad || 0);
+    var tx = Math.abs(dx) > 1e-9 ? hw / Math.abs(dx) : Infinity;
+    var ty = Math.abs(dy) > 1e-9 ? hh / Math.abs(dy) : Infinity;
+    var t = Math.min(tx, ty);
+    if (!isFinite(t)) return [b.cx, b.cy];
+    return [b.cx + dx * t, b.cy + dy * t];
+  }
+
+  function borderPoint(it, dx, dy) {
+    if (it.shape === 'circle') {
+      return [it.x + dx * it.r, it.y + dy * it.r];
+    }
+    if (it.shape === 'tri') {
+      return triBorder(it, dx, dy);
+    }
+    var pad = it.shape === 'text' ? 2 : 0;
+    return boxBorder(itemBox(it), dx, dy, pad);
+  }
+
+  function stateAt(spec, stepIndex) {
+    var steps = spec.steps || [];
+    var idx = clamp(Math.floor(stepIndex), 0, Math.max(0, steps.length - 1));
+    var items = {};
+    var id;
+    for (id in spec.items) {
+      if (!Object.prototype.hasOwnProperty.call(spec.items, id)) continue;
+      var raw = spec.items[id];
+      var def = SHAPE_DEFAULTS[raw.shape] || {};
+      var it = {};
+      var k;
+      for (k in def) it[k] = def[k];
+      for (k in raw) {
+        if (Object.prototype.hasOwnProperty.call(raw, k)) it[k] = raw[k];
+      }
+      items[id] = it;
+    }
+
+    var hidden = Object.create(null);
+    if (Array.isArray(spec.hidden)) {
+      for (var h = 0; h < spec.hidden.length; h++) hidden[spec.hidden[h]] = true;
+    }
+
+    for (var s = 0; s <= idx; s++) {
+      var st = steps[s] || {};
+      if (st.set) {
+        for (id in st.set) {
+          if (!Object.prototype.hasOwnProperty.call(st.set, id) || !items[id]) continue;
+          var patch = st.set[id];
+          for (var p in patch) {
+            if (Object.prototype.hasOwnProperty.call(patch, p)) items[id][p] = patch[p];
+          }
+        }
+      }
+      if (Array.isArray(st.show)) {
+        for (var si = 0; si < st.show.length; si++) delete hidden[st.show[si]];
+      }
+      if (Array.isArray(st.hide)) {
+        for (var hi = 0; hi < st.hide.length; hi++) hidden[st.hide[hi]] = true;
+      }
+    }
+
+    for (id in items) items[id].visible = !hidden[id];
+
+    var edges = {};
+    if (spec.edges) {
+      for (id in spec.edges) {
+        if (!Object.prototype.hasOwnProperty.call(spec.edges, id)) continue;
+        var e = spec.edges[id];
+        var fromIt = items[e.from];
+        var toIt = items[e.to];
+        edges[id] = {
+          from: e.from,
+          to: e.to,
+          label: e.label,
+          dashed: !!e.dashed,
+          visible: !hidden[id] && !!(fromIt && fromIt.visible) && !!(toIt && toIt.visible),
+        };
+      }
+    }
+
+    var curStep = steps[idx] || {};
+    var hot = Array.isArray(curStep.hot) ? curStep.hot.slice() : [];
+    return {
+      step: idx,
+      say: curStep.say || '',
+      line: typeof curStep.line === 'number' ? curStep.line : null,
+      hot: hot,
+      items: items,
+      edges: edges,
+    };
+  }
+
+  var NUM_FIELDS = { x: 1, y: 1, w: 1, h: 1, r: 1, size: 1 };
+
+  function frameAt(spec, t) {
+    var steps = spec.steps || [];
+    var last = Math.max(0, steps.length - 1);
+    var ct = clamp(t, 0, last);
+    var i = Math.floor(ct);
+    var j = Math.min(i + 1, last);
+    var q = ct - i;
+    var k = q * q * (3 - 2 * q); // smoothstep
+
+    var a = stateAt(spec, i);
+    var b = stateAt(spec, j);
+    var cur = k < 0.5 ? a : b;
+    var hotSet = Object.create(null);
+    for (var hi = 0; hi < cur.hot.length; hi++) hotSet[cur.hot[hi]] = true;
+
+    var items = {};
+    var id;
+    for (id in a.items) {
+      var ai = a.items[id], bi = b.items[id], ci = k < 0.5 ? ai : bi;
+      var out = {};
+      var key;
+      for (key in ci) {
+        if (key === 'visible') continue;
+        if (NUM_FIELDS[key] && typeof ai[key] === 'number' && typeof bi[key] === 'number') {
+          out[key] = mix(ai[key], bi[key], k);
+        } else {
+          out[key] = ci[key];
+        }
+      }
+      out.opacity = mix(ai.visible ? 1 : 0, bi.visible ? 1 : 0, k);
+      out.visible = out.opacity > 0;
+      out.hot = !!hotSet[id];
+      items[id] = out;
+    }
+
+    var edges = {};
+    for (id in a.edges) {
+      var ae = a.edges[id], be = b.edges[id];
+      var op = mix(ae.visible ? 1 : 0, be.visible ? 1 : 0, k);
+      edges[id] = {
+        from: ae.from,
+        to: ae.to,
+        label: ae.label,
+        dashed: ae.dashed,
+        opacity: op,
+        visible: op > 0,
+        hot: !!hotSet[id],
+      };
+    }
+
+    return {
+      t: ct,
+      k: k,
+      step: cur.step,
+      say: cur.say,
+      line: cur.line,
+      hot: cur.hot,
+      items: items,
+      edges: edges,
+    };
+  }
+
+  function svgEl(tag, attrs, text) {
+    var node = document.createElementNS(SVG_NS, tag);
+    if (attrs) {
+      for (var k in attrs) {
+        if (attrs[k] !== undefined && attrs[k] !== null) {
+          node.setAttribute(k, String(attrs[k]));
+        }
+      }
+    }
+    if (text !== undefined && text !== null) node.textContent = String(text);
+    return node;
+  }
+
+  function htmlEl(tag, cls, text) {
+    var node = document.createElement(tag);
+    if (cls) node.className = cls;
+    if (text !== undefined && text !== null) node.textContent = String(text);
+    return node;
+  }
+
+  // 箭頭兩端與標籤中心。標籤離線的距離看方向：水平線留半個字高，垂直線留半個字寬。
+  function edgeGeom(edge, items) {
+    if (!edge.visible) return null;
+    var fIt = items[edge.from], tIt = items[edge.to];
+    if (!fIt || !tIt) return null;
+    var fb = itemBox(fIt), tb = itemBox(tIt);
+    var vx = tb.cx - fb.cx, vy = tb.cy - fb.cy;
+    var dist = Math.hypot(vx, vy);
+    if (dist < 1e-3) return null;
+    var dx = vx / dist, dy = vy / dist;
+    var p1 = borderPoint(fIt, dx, dy);
+    var p2 = borderPoint(tIt, -dx, -dy);
+    var back = (edge.hot ? HEAD_HOT : HEAD) + TIP_GAP;
+    var ex = p2[0] - dx * back;
+    var ey = p2[1] - dy * back;
+    if ((ex - p1[0]) * dx + (ey - p1[1]) * dy < 2) {
+      ex = p2[0];
+      ey = p2[1];
+    }
+    var nx = -dy, ny = dx;
+    if (ny > 0.1 || (Math.abs(ny) <= 0.1 && nx < 0)) {
+      nx = -nx;
+      ny = -ny;
+    }
+    var off = Math.abs(ny) * 12 + Math.abs(nx) * (estTextWidth(edge.label, 13) / 2 + 6);
+    return { p1: p1, ex: ex, ey: ey, lx: (p1[0] + ex) / 2 + nx * off, ly: (p1[1] + ey) / 2 + ny * off };
+  }
+
+  function renderEdge(edge, items, uid) {
+    var m = edgeGeom(edge, items);
+    if (!m) return null;
+    var p1 = m.p1, ex = m.ex, ey = m.ey;
+    var g = svgEl('g', {
+      class: 'af-edge' + (edge.hot ? ' af-hot' : '') + (edge.dashed ? ' af-dashed' : ''),
+      opacity: edge.opacity < 1 ? edge.opacity.toFixed(3) : undefined,
+    });
+    var markerId = uid + (edge.hot ? '-arr-hot' : '-arr');
+    g.appendChild(svgEl('line', {
+      x1: p1[0].toFixed(2),
+      y1: p1[1].toFixed(2),
+      x2: ex.toFixed(2),
+      y2: ey.toFixed(2),
+      'marker-end': 'url(#' + markerId + ')',
+    }));
+    if (edge.label) {
+      g.appendChild(svgEl('text', {
+        class: 'af-edge-label' + (edge.hot ? ' af-hot' : ''),
+        x: m.lx.toFixed(2),
+        y: m.ly.toFixed(2),
+        'text-anchor': 'middle',
+        'dominant-baseline': 'central',
+      }, edge.label));
+    }
+    return g;
+  }
+
+  function triPoints(x, y, hw, hh) {
+    return (
+      x.toFixed(2) + ',' + (y - hh).toFixed(2) + ' ' +
+      (x + hw).toFixed(2) + ',' + (y + hh).toFixed(2) + ' ' +
+      (x - hw).toFixed(2) + ',' + (y + hh).toFixed(2)
+    );
+  }
+
+  function renderItem(it) {
+    if (!it.visible) return null;
+    var tone = it.tone || 'plain';
+    var cls = 'af-item af-shape-' + it.shape + ' af-tone-' + tone + (it.hot ? ' af-hot' : '');
+    var g = svgEl('g', {
+      class: cls,
+      opacity: it.opacity < 1 ? it.opacity.toFixed(3) : undefined,
+    });
+    var x = it.x, y = it.y;
+
+    if (it.shape === 'circle') {
+      var r = it.r;
+      if (it.hot) {
+        g.appendChild(svgEl('circle', { class: 'af-hot-ring', cx: x, cy: y, r: r + 5 }));
+      }
+      g.appendChild(svgEl('circle', { class: 'af-body', cx: x, cy: y, r: r }));
+      if (it.label) {
+        g.appendChild(svgEl('text', {
+          class: 'af-label', x: x, y: it.sub ? y - 7 : y,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.label));
+      }
+      if (it.sub) {
+        g.appendChild(svgEl('text', {
+          class: 'af-sub', x: x, y: y + 10,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.sub));
+      }
+    } else if (it.shape === 'box') {
+      var hw = it.w / 2, hh = it.h / 2;
+      if (it.hot) {
+        g.appendChild(svgEl('rect', {
+          class: 'af-hot-ring', x: x - hw - 4.5, y: y - hh - 4.5,
+          width: it.w + 9, height: it.h + 9, rx: 10,
+        }));
+      }
+      g.appendChild(svgEl('rect', {
+        class: 'af-body', x: x - hw, y: y - hh, width: it.w, height: it.h, rx: 7,
+      }));
+      if (it.label) {
+        g.appendChild(svgEl('text', {
+          class: 'af-label', x: x, y: it.sub ? y - 9 : y,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.label));
+      }
+      if (it.sub) {
+        g.appendChild(svgEl('text', {
+          class: 'af-sub', x: x, y: y + 11,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.sub));
+      }
+    } else if (it.shape === 'tri') {
+      var thw = it.w / 2, thh = it.h / 2;
+      if (it.hot) {
+        g.appendChild(svgEl('polygon', {
+          class: 'af-hot-ring',
+          points: triPoints(x, y, thw + 6, thh + 6),
+        }));
+      }
+      g.appendChild(svgEl('polygon', {
+        class: 'af-body', points: triPoints(x, y, thw, thh),
+      }));
+      if (it.label) {
+        g.appendChild(svgEl('text', {
+          class: 'af-label', x: x, y: y + it.h * 0.16,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.label));
+      }
+    } else if (it.shape === 'bar') {
+      var bh = it.h / 2;
+      if (it.hot) {
+        g.appendChild(svgEl('rect', {
+          class: 'af-hot-ring', x: x - 3.5, y: y - bh - 3.5,
+          width: it.w + 7, height: it.h + 7, rx: 7,
+        }));
+      }
+      g.appendChild(svgEl('rect', {
+        class: 'af-body', x: x, y: y - bh, width: it.w, height: it.h, rx: 4,
+      }));
+      if (it.label) {
+        g.appendChild(svgEl('text', {
+          class: 'af-bar-label', x: x + it.w / 2, y: y,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.label));
+      }
+    } else if (it.shape === 'vline') {
+      var vh = it.h / 2;
+      g.appendChild(svgEl('line', {
+        class: 'af-body', x1: x, y1: y - vh, x2: x, y2: y + vh,
+      }));
+      if (it.label) {
+        g.appendChild(svgEl('text', {
+          class: 'af-sub', x: x, y: y - vh - 10,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.label));
+      }
+    } else if (it.shape === 'text') {
+      var sz = it.size || 16;
+      if (it.hot) {
+        var b = itemBox(it);
+        g.appendChild(svgEl('rect', {
+          class: 'af-text-hot',
+          x: b.x1 - 6, y: b.y1 - 4,
+          width: (b.x2 - b.x1) + 12, height: (b.y2 - b.y1) + 8, rx: 5,
+        }));
+      }
+      g.appendChild(svgEl('text', {
+        class: 'af-free-text',
+        x: x, y: y,
+        'font-size': sz,
+        'text-anchor': it.anchor || 'middle',
+        'dominant-baseline': 'central',
+      }, it.label || ''));
+    }
+    return g;
+  }
+
+  function mount(host, spec, opt) {
+    opt = opt || {};
+    var isStatic = !spec.steps;
+    if (isStatic) spec = Object.assign({}, spec, { steps: [{ say: '', hot: spec.hot || [] }] });
+    var uid = 'af-' + (++figSeq);
+    var steps = spec.steps || [];
+    var last = Math.max(0, steps.length - 1);
+    var still = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    host.classList.add('af-fig');
+    if (!isStatic) host.setAttribute('tabindex', '0');
+    host.setAttribute('role', 'region');
+    host.setAttribute('aria-label', spec.title || spec.alt || '');
+    host.replaceChildren();
+
+    if (spec.title) {
+      host.appendChild(htmlEl('h2', 'af-title', spec.title));
+    }
+
+    var stage = htmlEl('div', 'af-stage');
+    var svg = svgEl('svg', {
+      class: 'af-svg',
+      viewBox: '-6 -6 ' + (spec.width + 12) + ' ' + (spec.height + 12),   // 留 6 給靠邊物件的強調外框
+      role: 'img',
+      'aria-label': spec.alt || '',
+    });
+    svg.style.minWidth = (spec.width * 0.8) + 'px';
+    svg.style.maxWidth = (spec.width * 1.4) + 'px';
+
+    var defs = svgEl('defs');
+    function makeMarker(id, cls, size) {
+      var m = svgEl('marker', {
+        id: id,
+        viewBox: '0 0 10 10',
+        refX: '0',
+        refY: '5',
+        markerWidth: size,
+        markerHeight: size,
+        markerUnits: 'userSpaceOnUse',
+        orient: 'auto',
+      });
+      m.appendChild(svgEl('path', { d: 'M0 1 L10 5 L0 9 Z', class: cls }));
+      return m;
+    }
+    defs.appendChild(makeMarker(uid + '-arr', 'af-arr', HEAD));
+    defs.appendChild(makeMarker(uid + '-arr-hot', 'af-arr-hot', HEAD_HOT));
+    svg.appendChild(defs);
+
+    var scene = svgEl('g', { class: 'af-scene' });
+    svg.appendChild(scene);
+    stage.appendChild(svg);
+    host.appendChild(stage);
+
+    if (spec.legend) {
+      host.appendChild(htmlEl('p', 'af-legend', spec.legend));
+    }
+
+    var lineEls = [];
+    if (spec.code && Array.isArray(spec.code.lines) && spec.code.lines.length) {
+      var codeWrap = htmlEl('div', 'af-code-wrap');
+      if (spec.code.cite) {
+        codeWrap.appendChild(htmlEl('div', 'af-cite', spec.code.cite));
+      }
+      var pre = htmlEl('pre', 'af-code');
+      for (var li = 0; li < spec.code.lines.length; li++) {
+        var ln = htmlEl('span', 'af-line', (spec.code.lines[li] || ' ').replace(/([^\t]*)\t/g, function (m, a) { return a + '        '.slice(a.length % 8); }));
+        lineEls.push(ln);
+        pre.appendChild(ln);
+      }
+      codeWrap.appendChild(pre);
+      host.appendChild(codeWrap);
+    }
+
+    // Reserve height for longest caption using stacked CSS grid cells.
+    var cap = htmlEl('div', 'af-cap');
+    for (var ci = 0; ci < steps.length; ci++) {
+      var sizer = htmlEl('span', 'af-cap-sizer', steps[ci].say || '');
+      sizer.setAttribute('aria-hidden', 'true');
+      cap.appendChild(sizer);
+    }
+    var capLive = htmlEl('span', 'af-cap-live', '');
+    capLive.setAttribute('aria-live', 'polite');
+    cap.appendChild(capLive);
+    if (!isStatic) host.appendChild(cap);
+
+    var ctrl = htmlEl('div', 'af-ctrl');
+    var prevBtn = htmlEl('button', 'af-btn af-prev', '上一步');
+    prevBtn.type = 'button';
+    var nextBtn = htmlEl('button', 'af-btn af-next', '下一步');
+    nextBtn.type = 'button';
+    var playBtn = htmlEl('button', 'af-btn af-play', '播放');
+    playBtn.type = 'button';
+    var countEl = htmlEl('span', 'af-count', '1 / ' + steps.length);
+    ctrl.appendChild(prevBtn);
+    ctrl.appendChild(nextBtn);
+    ctrl.appendChild(playBtn);
+    ctrl.appendChild(countEl);
+    if (!isStatic) host.appendChild(ctrl);
+
+    var at = 0;
+    var curT = 0;
+    var run = 0;
+    var rafId = 0;
+    var timer = 0;
+    var playing = false;
+
+    function draw(t) {
+      var fr = frameAt(spec, t);
+      curT = fr.t;
+      var nodes = [];
+      var id, node;
+      function addItem(k) {
+        var n = renderItem(fr.items[k]);
+        if (n) { if (opt.ref) n.setAttribute('data-ref', opt.ref + k); nodes.push(n); }
+      }
+      // 沒有 label 的 box 是外框：最先畫，箭頭才不會被它蓋住。其餘物件畫在箭頭上面，蓋住接點。
+      function isFrame(it) { return it.shape === 'box' && !it.label; }
+      for (id in fr.items) if (isFrame(fr.items[id])) addItem(id);
+      for (id in fr.edges) {
+        node = renderEdge(fr.edges[id], fr.items, uid);
+        if (node) { if (opt.ref) node.setAttribute('data-ref', opt.ref + id); nodes.push(node); }
+      }
+      for (id in fr.items) if (!isFrame(fr.items[id])) addItem(id);
+      scene.replaceChildren.apply(scene, nodes);
+
+      for (var m = 0; m < lineEls.length; m++) {
+        lineEls[m].classList.toggle('af-on', fr.line === m);
+      }
+      if (capLive.textContent !== fr.say) capLive.textContent = fr.say;
+      countEl.textContent = (fr.step + 1) + ' / ' + steps.length;
+      prevBtn.disabled = fr.step <= 0;
+      nextBtn.disabled = fr.step >= last;
+      if (!playing) playBtn.textContent = fr.step >= last ? '重播' : '播放';
+      if (opt.onDraw) opt.onDraw();
+    }
+
+    function cancelAnim() {
+      run++;
+      if (rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+    }
+
+    function stop() {
+      playing = false;
+      if (timer) {
+        clearTimeout(timer);
+        timer = 0;
+      }
+      playBtn.textContent = at >= last ? '重播' : '播放';
+    }
+
+    function go(to, onDone) {
+      var target = clamp(to, 0, last);
+      var from = curT;
+      cancelAnim();
+      var myRun = run;
+      at = target;
+      if (still || target < from || target === from) {
+        draw(target);
+        if (onDone) onDone();
+        return;
+      }
+      var t0 = performance.now();
+      function tick(now) {
+        if (myRun !== run) return;
+        var p = clamp((now - t0) / TRANSITION_MS, 0, 1);
+        draw(p < 1 ? mix(from, target, p) : target);
+        if (p < 1) {
+          rafId = requestAnimationFrame(tick);
+        } else {
+          rafId = 0;
+          if (onDone) onDone();
+        }
+      }
+      rafId = requestAnimationFrame(tick);
+    }
+
+    function scheduleNext() {
+      if (!playing) return;
+      if (at >= last) {
+        stop();
+        return;
+      }
+      timer = setTimeout(function () {
+        timer = 0;
+        if (!playing) return;
+        go(at + 1, scheduleNext);
+      }, holdMs(steps[at].say));
+    }
+
+    prevBtn.addEventListener('click', function () {
+      stop();
+      go(Math.max(0, at - 1));
+    });
+    nextBtn.addEventListener('click', function () {
+      stop();
+      go(Math.min(last, at + 1));
+    });
+    playBtn.addEventListener('click', function () {
+      if (playing) {
+        stop();
+        return;
+      }
+      playing = true;
+      playBtn.textContent = '暫停';
+      if (at >= last) {
+        go(0, scheduleNext);
+      } else {
+        go(at + 1, scheduleNext);
+      }
+    });
+    host.addEventListener('keydown', function (e) {
+      if (e.altKey || e.ctrlKey || e.metaKey) return;
+      if (!host.contains(document.activeElement)) return;
+      if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        stop();
+        go(Math.max(0, at - 1));
+      } else if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        stop();
+        go(Math.min(last, at + 1));
+      }
+    });
+
+    draw(0);
+
+    return {
+      seek: function (t) {
+        stop();
+        cancelAnim();
+        var ct = clamp(Number(t) || 0, 0, last);
+        at = Math.round(ct);
+        draw(ct);
+      },
+      steps: steps.length,
+    };
+  }
+
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = { stateAt: stateAt, frameAt: frameAt, estTextWidth: estTextWidth, itemBox: itemBox, edgeGeom: edgeGeom, mount: mount };
+  } else {
+    root.AnimFigure = { mount: mount };
+  }
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+</script>
 <script>
-const D = {"v":1,"kind":"chapter","nav":{"prev":{"title":"Ch19 TCP/IP 與 socket","href":"../19-tcp-socket/index.html"},"next":{"title":"Ch21 eBPF","href":"../21-ebpf/index.html"},"viz":[{"title":"AF_XDP：先建立畫面","href":"../../codeviz/20-xdp/intro.html"},{"title":"AF_XDP copy 模式收一個封包","href":"../../codeviz/20-xdp/overview.html"},{"title":"copy 模式收三個封包：第三個沒有 chunk 可用","href":"../../codeviz/20-xdp/rx.html"}]},"lab":null,"series":{"title":"Ch20 XDP 與 AF_XDP","subtitle":"在 driver 裡就決定封包命運，又不把整張網卡交出去","count":6},"n":2,"title":"driver 為 XDP 付出什麼","predict":{"q":"veth 的一端掛了回傳 XDP_TX 的程式，另一端什麼都沒掛。送 100 個封包進去，另一端會收回幾個？","a":"0 個。veth 要對端有 XDP 程式或開了 GRO 才有 NAPI 可收 xdp_frame，否則全部丟掉，只在 tracepoint 和統計留下紀錄。"},"goal":"看懂 driver 要保證哪些條件，XDP 程式才能安全地改封包、彈回封包。","done":"你能解釋 headroom 與 tailroom 的要求、頁怎麼回收，以及 XDP_TX 為什麼會靜默失敗。","question":null,"recall":"\u003cp>XDP 的輸入是 \u003ccode>xdp_buff\u003c/code>：四個指標描述一塊 buffer。driver 依回傳值處理。native 模式跑在 driver 的收包迴圈裡。\u003c/p>","next":"\u003ccode>XDP_TX\u003c/code> 只能從原路回去。要送到別的裝置、別的 CPU 或 user space，需要 redirect。","verify":"\u003cp>\u003ccode>apps/ch20-lab/run.sh veth\u003c/code> 的 D 組：\u003c/p>\u003cpre>ch20 D XDP_TX 對端沒程式  程式看到 100，veth0 收到 0\nch20     trace xdp_bulk_tx: ifindex=3 action=TX sent=0 drops=1 err=-6\nch20 D XDP_TX 對端掛 PASS  程式看到 100，veth0 收到 100\nch20     trace xdp_bulk_tx: ifindex=3 action=TX sent=1 drops=0 err=0\u003c/pre>\u003cp>兩次程式都跑了 100 次。差別完全在接收端。除錯順序：先看程式有沒有跑（map 計數），再看 \u003ccode>events/xdp/\u003c/code> 底下的 tracepoint。\u003c/p>\u003cp>\u003cb>怎麼觀察。\u003c/b>出問題時依這個順序看：\u003c/p>\u003cul>\u003cli>程式有沒有跑：自己放的 map 計數器。\u003c/li>\u003cli>程式回了什麼之後發生什麼事：\u003ccode>ethtool -S\u003c/code>。veth 有 \u003ccode>xdp_packets\u003c/code>、\u003ccode>xdp_drops\u003c/code>、\u003ccode>xdp_tx\u003c/code>、\u003ccode>xdp_tx_errors\u003c/code>、\u003ccode>xdp_redirect\u003c/code>。virtio_net 有 \u003ccode>xdp_drops\u003c/code>、\u003ccode>xdp_redirects\u003c/code>、\u003ccode>xdp_tx_drops\u003c/code>。名稱由各 driver 自訂，不能假設一樣。\u003c/li>\u003cli>異常動作和送出失敗：\u003ccode>events/xdp/xdp_exception\u003c/code> 和 \u003ccode>xdp_bulk_tx\u003c/code>。\u003c/li>\u003c/ul>\u003cp>\u003cb>寫 driver 時的常見錯誤\u003c/b>：\u003ccode>XDP_TX\u003c/code> 轉 \u003ccode>xdp_frame\u003c/code> 失敗後沒歸還 buffer；把 \u003ccode>allow_direct=true\u003c/code> 用在不屬於目前 NAPI 的 pool；調整指標後仍用舊的 \u003ccode>len\u003c/code> 建 skb。\u003c/p>","verifyFig":null,"sections":[{"title":"讓每塊收包 buffer 都長得符合約定","goal":"沒宣告 frags 的程式看到的封包一定是線性的，前面有 256 位元組可用，後面留得下 \u003ccode>skb_shared_info\u003c/code>。","problem":"一般收包路徑為了省記憶體，可能把幾個封包塞在一頁，或把一個大封包分散在幾塊。上一回實測到 veth 收進來的 skb 只有 16 位元組 headroom。要加一層 header 就沒地方放。不符合約定的封包怎麼辦？","lead":null,"blocks":[{"type":"p","html":"\u003ccode>veth\u003c/code> 的做法最直白：檢查四個條件，任何一個不成立就\u003cb>複製\u003c/b>到自己的 page pool："},{"type":"code","file":"drivers/net/veth.c","abs":"/Volumes/LinuxSrc/linux/drivers/net/veth.c","title":"static int veth_convert_skb_to_xdp_buff(struct veth_rq *rq, …)","start":767,"end":804,"lines":[{"n":774,"t":"    if (skb_shared(skb) || skb_head_is_locked(skb) ||","off":false},{"n":775,"t":"        skb_is_nonlinear(skb) ||","off":false},{"n":776,"t":"        skb_headroom(skb) \u003c XDP_PACKET_HEADROOM) {","off":false,"k":"cond","refs":[],"state":null},{"n":777,"t":"        if (skb_pp_cow_data(rq->page_pool, pskb, XDP_PACKET_HEADROOM))","off":false,"k":"cow","refs":[],"state":null},{"n":778,"t":"            goto drop;","off":false},{"n":779,"t":"","off":false},{"n":780,"t":"        skb = *pskb;","off":false},{"n":781,"t":"    }","off":false},{"n":782,"t":"","off":false},{"n":783,"t":"    /* SKB \"head\" area always have tailroom for skb_shared_info */","off":false},{"n":784,"t":"    frame_sz = skb_end_pointer(skb) - skb->head;","off":false,"k":"fsz","refs":[],"state":null},{"n":785,"t":"    frame_sz += SKB_DATA_ALIGN(sizeof(struct skb_shared_info));","off":false},{"n":786,"t":"    xdp_init_buff(xdp, frame_sz, &rq->xdp_rxq);","off":false},{"n":787,"t":"    xdp_prepare_buff(xdp, skb->head, skb_headroom(skb),","off":false}],"focus":{"cond":776,"cow":777,"fsz":784},"note":null},{"type":"p","html":"所以 veth 上的 native XDP \u003cb>不一定省下配置\u003c/b>。本機行程送出的封包，headroom 通常不夠，每個都要複製一次。veth 上量到的數字不能套到實體網卡。"},{"type":"p","html":"\u003ccode>virtio_net\u003c/code> 走另一條路：程式掛上時就改變配 buffer 的方式。\u003ccode>virtnet_get_headroom()\u003c/code> 在開 XDP 後回傳 256，之後補進 ring 的 buffer 都留好空間。只有掛上之前就放進 ring 的舊 buffer 要在收到時搬一次（\u003ccode>xdp_linearize_page()\u003c/code>）。"},{"type":"p","html":"MTU 也因此受限。一塊 buffer 要放下 headroom、整個封包、tailroom，而且不超過一頁："},{"type":"code","file":"drivers/net/virtio_net.c","abs":"/Volumes/LinuxSrc/linux/drivers/net/virtio_net.c","title":"virtnet_xdp_set（節錄）","start":6073,"end":6187,"lines":[{"n":6101,"t":"    if (prog && !prog->aux->xdp_has_frags && dev->mtu > max_sz) {","off":false,"k":"c","refs":[],"state":null},{"n":6102,"t":"        NL_SET_ERR_MSG_MOD(extack, \"MTU too large to enable XDP without frags\");","off":false},{"n":6103,"t":"        netdev_warn(dev, \"single-buffer XDP requires MTU less than %u\\n\", max_sz);","off":false},{"n":6104,"t":"        return -EINVAL;","off":false}],"focus":{"c":6101},"note":null},{"type":"p","html":"要收更大的封包，程式得宣告支援 frags（section 名稱 \u003ccode>xdp.frags\u003c/code>）。這時 \u003ccode>data\u003c/code> 到 \u003ccode>data_end\u003c/code> 只涵蓋第一段，其他段放在 tailroom 的 \u003ccode>skb_shared_info\u003c/code> 裡，要用 helper 讀。"},{"type":"fig","fig":{"type":"table","id":"t1","title":"不符合約定時各 driver 怎麼辦","cols":["情況","veth","virtio_net"],"rows":[{"cells":["headroom 不足","\u003ccode>skb_pp_cow_data()\u003c/code> 複製","舊 buffer 用 \u003ccode>xdp_linearize_page()\u003c/code> 搬到新頁"]},{"cells":["非線性","複製","程式沒宣告 frags 就併成一頁"]},{"cells":["MTU 太大","掛載時回 \u003ccode>-ERANGE\u003c/code>（依對端 MTU）","掛載時回 \u003ccode>-EINVAL\u003c/code>"]},{"cells":["硬體 offload 開著","掛載時改對端的 feature","掛載時關 guest offload；關不掉就拒絕"]}]}},{"type":"conclude","html":"\u003cb>手法：把例外情況在進入熱路徑的入口一次轉成標準形狀\u003c/b>，程式和後面的碼只處理一種版面。","proof":"\u003ccode>verify/ch20-hook-b3\u003c/code>：headroom=16 的 skb 走進 \u003ccode>skb_pp_cow_data ← veth_convert_skb_to_xdp_buff\u003c/code>。\u003ccode>verify/ch20-xsk-b3\u003c/code>：virtio 的 xdp_buff headroom=268（256 加 12 位元組 virtio header），frame_sz=4096。","cite":[{"file":"drivers/net/veth.c","abs":"/Volumes/LinuxSrc/linux/drivers/net/veth.c","has":"if (prog->aux->xdp_has_frags)","line":1623,"approx":null}]}]},{"title":"讓丟掉的 buffer 不經過頁配置器就重用","goal":"丟棄一個封包的成本只有跑程式加上把指標放回 cache。","problem":"DDoS 時幾乎每個封包都丟。每次丟都 \u003ccode>free_page()\u003c/code>、下次又 \u003ccode>alloc_page()\u003c/code> 加 DMA map，成本會蓋過程式本身。buffer 該還給誰？","lead":null,"blocks":[{"type":"p","html":"native XDP driver 通常用 \u003ccode>page_pool\u003c/code>（\u003ca href=\"../11-page-alloc/index.html\">Ch11\u003c/a> 的配置器之上再加一層每佇列的快取）。丟棄路徑直接放回："},{"type":"code","file":"drivers/net/virtio_net.c","abs":"/Volumes/LinuxSrc/linux/drivers/net/virtio_net.c","title":"static struct sk_buff *receive_small_xdp(struct net_device *dev, …)","start":1867,"end":1957,"lines":[{"n":1950,"t":"err_xdp:","off":false},{"n":1951,"t":"    u64_stats_inc(&stats->xdp_drops);","off":false},{"n":1952,"t":"err:","off":false},{"n":1953,"t":"    u64_stats_inc(&stats->drops);","off":false},{"n":1954,"t":"    page_pool_put_page(rq->page_pool, page, -1, true);","off":false,"k":"put","refs":[],"state":null},{"n":1955,"t":"xdp_xmit:","off":false},{"n":1956,"t":"    return NULL;","off":false}],"focus":{"put":1954},"note":null},{"type":"p","html":"最後一個參數 \u003ccode>true\u003c/code> 是 \u003ccode>allow_direct\u003c/code>：「我正在這個 pool 的 NAPI 裡，可以放進不加鎖的那層」。pool 內部有兩層："},{"type":"code","file":"net/core/page_pool.c","abs":"/Volumes/LinuxSrc/linux/net/core/page_pool.c","title":"__page_pool_put_page(struct page_pool *pool, netmem_ref netmem, …)","start":840,"end":883,"lines":[{"n":854,"t":"    if (likely(__page_pool_page_can_be_recycled(netmem))) {","off":false,"k":"ok","refs":[],"state":null},{"n":855,"t":"        /* Read barrier done in page_ref_count / READ_ONCE */","off":false},{"n":856,"t":"","off":false},{"n":857,"t":"        page_pool_dma_sync_for_device(pool, netmem, dma_sync_size);","off":false},{"n":858,"t":"","off":false},{"n":859,"t":"        if (allow_direct && page_pool_recycle_in_cache(netmem, pool))","off":false,"k":"direct","refs":[],"state":null},{"n":860,"t":"            return 0;","off":false},{"n":861,"t":"","off":false},{"n":862,"t":"        /* Page found as candidate for recycling */","off":false},{"n":863,"t":"        return netmem;","off":false},{"n":864,"t":"    }","off":false},{"n":865,"t":"","off":false},{"n":866,"t":"    /* Fallback/non-XDP mode: API user have elevated refcnt.","off":false},{"n":867,"t":"     *","off":false},{"n":868,"t":"     * Many drivers split up the page into fragments, and some","off":false},{"n":869,"t":"     * want to keep doing this to save memory and do refcnt based","off":false},{"n":870,"t":"     * recycling. Support this use case too, to ease drivers","off":false},{"n":871,"t":"     * switching between XDP/non-XDP.","off":false},{"n":872,"t":"     *","off":false},{"n":873,"t":"     * In-case page_pool maintains the DMA mapping, API user must","off":false},{"n":874,"t":"     * call page_pool_put_page once.  In this elevated refcnt","off":false},{"n":875,"t":"     * case, the DMA is unmapped/released, as driver is likely","off":false},{"n":876,"t":"     * doing refcnt based recycle tricks, meaning another process","off":false},{"n":877,"t":"     * will be invoking put_page.","off":false},{"n":878,"t":"     */","off":false},{"n":879,"t":"    recycle_stat_inc(pool, released_refcnt);","off":false},{"n":880,"t":"    page_pool_return_netmem(pool, netmem);","off":false,"k":"other","refs":[],"state":null},{"n":881,"t":"","off":false},{"n":882,"t":"    return 0;","off":false}],"focus":{"ok":854,"direct":859,"other":880},"note":null},{"type":"fig","fig":{"type":"flow","id":"pp","title":"一頁的回收路線","nodes":[{"id":"put","label":"page_pool_put_page","kind":"code","col":2,"row":1},{"id":"cache","label":"alloc cache","sub":"陣列，不加鎖","kind":"mem","col":1,"row":2},{"id":"ring","label":"ptr_ring","sub":"跨 CPU 歸還","kind":"mem","col":2,"row":2},{"id":"buddy","label":"頁配置器","sub":"還有別人引用","kind":"stack","col":3,"row":2}],"edges":[{"from":"put","to":"cache","kind":"data","label":"direct"},{"from":"put","to":"ring","kind":"data","label":"否則"},{"from":"put","to":"buddy","kind":"drop","label":"refcnt>1"}]}},{"type":"p","html":"封包離開收包的 CPU 之後，要靠 buffer 自帶的資訊歸還。\u003ccode>xdp_rxq_info\u003c/code> 註冊時記下記憶體種類，\u003ccode>__xdp_return()\u003c/code> 依它分派："},{"type":"code","file":"net/core/xdp.c","abs":"/Volumes/LinuxSrc/linux/net/core/xdp.c","title":"__xdp_return（節錄）","start":433,"end":462,"lines":[{"n":436,"t":"    switch (mem_type) {","off":false},{"n":437,"t":"    case MEM_TYPE_PAGE_POOL:","off":false,"k":"pp","refs":[],"state":null},{"n":438,"t":"        netmem = netmem_compound_head(netmem);","off":false},{"n":439,"t":"        if (napi_direct && xdp_return_frame_no_direct())","off":false,"k":"nd","refs":[],"state":null},{"n":440,"t":"            napi_direct = false;","off":false},{"n":441,"t":"        /* No need to check netmem_is_pp() as mem->type knows this a","off":false},{"n":442,"t":"         * page_pool page","off":false},{"n":443,"t":"         */","off":false},{"n":444,"t":"        page_pool_put_full_netmem(netmem_get_pp(netmem), netmem,","off":false},{"n":445,"t":"                      napi_direct);","off":false},{"n":446,"t":"        break;","off":false},{"n":447,"t":"    case MEM_TYPE_PAGE_SHARED:","off":false,"k":"sh","refs":[],"state":null},{"n":448,"t":"        page_frag_free(__netmem_address(netmem));","off":false},{"n":449,"t":"        break;","off":false},{"n":450,"t":"    case MEM_TYPE_PAGE_ORDER0:","off":false},{"n":451,"t":"        put_page(__netmem_to_page(netmem));","off":false},{"n":452,"t":"        break;","off":false},{"n":453,"t":"    case MEM_TYPE_XSK_BUFF_POOL:","off":false,"k":"xsk","refs":[],"state":null},{"n":454,"t":"        /* NB! Only valid from an xdp_buff! */","off":false},{"n":455,"t":"        xsk_buff_free(xdp);","off":false}],"focus":{"pp":437,"nd":439,"sh":447,"xsk":453},"note":null},{"type":"aside","kind":"deep","html":"\u003cp>\u003ccode>xdp_return_frame_no_direct()\u003c/code> 讓某些呼叫者否決 direct 回收。\u003ccode>veth_poll()\u003c/code> 和 cpumap 處理別人交來的 frame，frame 的 pool 不屬於目前的 NAPI，所以先設這個旗標。\u003c/p>","limit":null,"title":null},{"type":"conclude","html":"\u003cb>手法：每佇列一個私有快取，靠「只有這個 NAPI 會用」省掉鎖；離開這個前提就走有鎖的 ring。\u003c/b>","proof":"\u003ccode>verify/ch20-xsk-b3\u003c/code>：AF_XDP 複製完後歸還原 buffer，\u003ccode>mem_type=2\u003c/code>（\u003ccode>MEM_TYPE_PAGE_POOL\u003c/code>）、\u003ccode>napi_direct=1\u003c/code>。","cite":[{"file":"Documentation/networking/page_pool.rst","abs":"/Volumes/LinuxSrc/linux/Documentation/networking/page_pool.rst","has":"The number of pools created **must** match the number of NAPI contexts","line":60,"approx":null}]}]},{"title":"讓封包原路彈回去","goal":"改好 MAC 位址的封包從收到它的網卡送出，不建 \u003ccode>sk_buff\u003c/code>。","problem":"\u003ccode>xdp_buff\u003c/code> 在 driver 的 stack 上，poll 函式一返回就沒了。送出是非同步的：硬體稍後才讀完 buffer。描述資訊要放哪裡才活得夠久，又不多配置？","lead":null,"blocks":[{"type":"p","html":"放在 buffer 自己的 headroom 裡。\u003ccode>xdp_buff\u003c/code> 轉成 \u003ccode>struct xdp_frame\u003c/code>："},{"type":"code","file":"include/net/xdp.h","abs":"/Volumes/LinuxSrc/linux/include/net/xdp.h","title":"struct xdp_frame *xdp_convert_buff_to_frame(struct xdp_buff *xdp)","start":448,"end":464,"lines":[{"n":448,"t":"struct xdp_frame *xdp_convert_buff_to_frame(struct xdp_buff *xdp)","off":false},{"n":449,"t":"{","off":false},{"n":450,"t":"    struct xdp_frame *xdp_frame;","off":false},{"n":451,"t":"","off":false},{"n":452,"t":"    if (xdp->rxq->mem.type == MEM_TYPE_XSK_BUFF_POOL)","off":false},{"n":453,"t":"        return xdp_convert_zc_to_xdp_frame(xdp);","off":false,"k":"zc","refs":[],"state":null},{"n":454,"t":"","off":false},{"n":455,"t":"    /* Store info in top of packet */","off":false},{"n":456,"t":"    xdp_frame = xdp->data_hard_start;","off":false,"k":"top","refs":["f-frame"],"state":null},{"n":457,"t":"    if (unlikely(xdp_update_frame_from_buff(xdp, xdp_frame) \u003c 0))","off":false},{"n":458,"t":"        return NULL;","off":false},{"n":459,"t":"","off":false},{"n":460,"t":"    /* rxq only valid until napi_schedule ends, convert to xdp_mem_type */","off":false},{"n":461,"t":"    xdp_frame->mem_type = xdp->rxq->mem.type;","off":false,"k":"mem","refs":[],"state":null},{"n":462,"t":"","off":false},{"n":463,"t":"    return xdp_frame;","off":false},{"n":464,"t":"}","off":false}],"focus":{"zc":453,"top":456,"mem":461},"note":null},{"type":"fig","fig":{"type":"memory","id":"frm","title":"xdp_frame 住在 headroom 頂端","regions":[{"id":"f-frame","label":"xdp_frame","sub":"描述自己","w":3,"cls":"hot"},{"id":"f-head","label":"剩下的 headroom","w":3,"cls":"head"},{"id":"f-pkt","label":"封包","w":6,"cls":"data"},{"id":"f-sh","label":"shared_info","w":3,"cls":"info"}],"ptrs":[{"id":"f-hs","label":"data_hard_start","at":"f-frame"},{"id":"f-d","label":"xdpf->data","at":"f-pkt"}],"caption":"headroom 小於 sizeof(xdp_frame) 時轉換失敗，回傳 NULL。"}},{"type":"p","html":"\u003ccode>rxq\u003c/code> 指標只在這次 NAPI 內有效，所以把記憶體種類抄一份進 frame。之後在任何 CPU 上都能歸還。"},{"type":"p","html":"\u003ccode>veth\u003c/code> 把 frame 先收集起來，16 個一批交給對端："},{"type":"code","file":"drivers/net/veth.c","abs":"/Volumes/LinuxSrc/linux/drivers/net/veth.c","title":"static int veth_xdp_tx(struct veth_rq *rq, struct xdp_buff *xdp, …)","start":638,"end":652,"lines":[{"n":638,"t":"static int veth_xdp_tx(struct veth_rq *rq, struct xdp_buff *xdp,","off":false},{"n":639,"t":"               struct veth_xdp_tx_bq *bq)","off":false},{"n":640,"t":"{","off":false},{"n":641,"t":"    struct xdp_frame *frame = xdp_convert_buff_to_frame(xdp);","off":false,"k":"conv","refs":[],"state":null},{"n":642,"t":"","off":false},{"n":643,"t":"    if (unlikely(!frame))","off":false},{"n":644,"t":"        return -EOVERFLOW;","off":false},{"n":645,"t":"","off":false},{"n":646,"t":"    if (unlikely(bq->count == VETH_XDP_TX_BULK_SIZE))","off":false,"k":"full","refs":[],"state":null},{"n":647,"t":"        veth_xdp_flush_bq(rq, bq);","off":false},{"n":648,"t":"","off":false},{"n":649,"t":"    bq->q[bq->count++] = frame;","off":false,"k":"put","refs":[],"state":null},{"n":650,"t":"","off":false},{"n":651,"t":"    return 0;","off":false},{"n":652,"t":"}","off":false}],"focus":{"conv":641,"full":646,"put":649},"note":null},{"type":"p","html":"實體網卡沒有「對端」，要放進 TX queue。問題是 TX queue 也給一般送包用。\u003ccode>virtio_net\u003c/code> 的解法是開 XDP 時多要「CPU 數」個佇列，每顆 CPU 獨占一個。要不到時退回跟一般送包共用並上鎖："},{"type":"code","file":"drivers/net/virtio_net.c","abs":"/Volumes/LinuxSrc/linux/drivers/net/virtio_net.c","title":"virtnet_xdp_set（節錄）","start":6073,"end":6187,"lines":[{"n":6107,"t":"    curr_qp = vi->curr_queue_pairs - vi->xdp_queue_pairs;","off":false},{"n":6108,"t":"    if (prog)","off":false},{"n":6109,"t":"        xdp_qp = nr_cpu_ids;","off":false,"k":"q","refs":[],"state":null},{"n":6110,"t":"","off":false},{"n":6111,"t":"    /* XDP requires extra queues for XDP_TX */","off":false},{"n":6112,"t":"    if (curr_qp + xdp_qp > vi->max_queue_pairs) {","off":false},{"n":6113,"t":"        netdev_warn_once(dev, \"XDP request %i queues but max is %i. XDP_TX and XDP_REDIRECT will operate in a slower locked tx mode.\\n\",","off":false,"k":"warn","refs":[],"state":null},{"n":6114,"t":"                 curr_qp + xdp_qp, vi->max_queue_pairs);","off":false},{"n":6115,"t":"        xdp_qp = 0;","off":false}],"focus":{"q":6109,"warn":6113},"note":null},{"type":"conclude","html":"\u003cb>手法：把非同步操作需要的描述資訊放進資料本身的閒置空間\u003c/b>，生命週期自動跟著 buffer。","proof":"QEMU 的單佇列 virtio 網卡掛 XDP 時印出 \u003ccode>XDP request 3 queues but max is 1. XDP_TX and XDP_REDIRECT will operate in a slower locked tx mode.\u003c/code>（2 個 CPU 加原本 1 個）。","cite":[{"file":"drivers/net/virtio_net.c","abs":"/Volumes/LinuxSrc/linux/drivers/net/virtio_net.c","has":"Caller handle free/refcnt","line":1585,"approx":null}]}]},{"title":"讓 XDP_TX 的失敗看得見","goal":"知道 veth 上 \u003ccode>XDP_TX\u003c/code> 什麼條件下才會真的送到。","problem":"程式回傳 \u003ccode>XDP_TX\u003c/code>，verifier 沒有意見，掛載也成功。封包卻可能一個都到不了。在哪裡丟的？","lead":null,"blocks":[{"type":"p","html":"\u003ccode>veth\u003c/code> 的「送出」是把 frame 放進對端的 ring，再叫醒對端的 NAPI。對端沒有 NAPI 就沒人收："},{"type":"code","file":"drivers/net/veth.c","abs":"/Volumes/LinuxSrc/linux/drivers/net/veth.c","title":"static int veth_xdp_xmit(struct net_device *dev, int n, …)","start":519,"end":574,"lines":[{"n":537,"t":"    rcv_priv = netdev_priv(rcv);","off":false},{"n":538,"t":"    rq = &rcv_priv->rq[veth_select_rxq(rcv)];","off":false},{"n":539,"t":"    /* The napi pointer is set if NAPI is enabled, which ensures that","off":false},{"n":540,"t":"     * xdp_ring is initialized on receive side and the peer device is up.","off":false},{"n":541,"t":"     */","off":false},{"n":542,"t":"    if (!rcu_access_pointer(rq->napi))","off":false,"k":"napi","refs":[],"state":null},{"n":543,"t":"        goto out;","off":false,"k":"out","refs":[],"state":null}],"focus":{"napi":542,"out":543},"note":null},{"type":"p","html":"veth 只在兩種情況建 NAPI：掛了 XDP 程式，或開了 GRO。新建的 veth 兩者都沒有。這時回傳值是 \u003ccode>-ENXIO\u003c/code>，frame 被釋放，只增加 \u003ccode>xdp_tx_errors\u003c/code> 統計和 tracepoint。"},{"type":"aside","kind":"deep","html":"\u003cp>同一個條件也決定裝置宣告的能力。\u003ccode>veth_set_xdp_features()\u003c/code> 只在對端有程式或要求了 GRO 時設 \u003ccode>NETDEV_XDP_ACT_NDO_XMIT\u003c/code>，而且要求對端的 TX 佇列數不多於本端的 RX 佇列數。\u003c/p>","limit":null,"title":null},{"type":"conclude","html":"在 veth 上用 \u003ccode>XDP_TX\u003c/code> 或 redirect，\u003cb>接收端要掛一支 \u003ccode>XDP_PASS\u003c/code> 程式（或開 GRO）\u003c/b>。","proof":"實測：對端沒程式時 \u003ccode>veth0 收到 0\u003c/code>，tracepoint \u003ccode>xdp_bulk_tx: sent=0 drops=1 err=-6\u003c/code> 出現 100 次；掛 PASS 後收到 100，\u003ccode>sent=1 err=0\u003c/code>。","cite":[{"file":"drivers/net/veth.c","abs":"/Volumes/LinuxSrc/linux/drivers/net/veth.c","has":"val |= NETDEV_XDP_ACT_NDO_XMIT |","line":1325,"approx":null}]}]},{"title":"讓程式改變封包大小而不越界","goal":"程式能加外層 header、剝掉 header 或截短封包，且不會蓋到 buffer 以外。","problem":"隧道封裝要在封包前面長出幾十個位元組。driver 保留的 headroom 有限，最前面之後還要放 \u003ccode>xdp_frame\u003c/code>。指標一移動，程式先前算好的位址又怎麼辦？","lead":null,"blocks":[{"type":"p","html":"\u003ccode>bpf_xdp_adjust_head()\u003c/code> 只移動 \u003ccode>data\u003c/code>，不搬封包："},{"type":"code","file":"net/core/filter.c","abs":"/Volumes/LinuxSrc/linux/net/core/filter.c","title":"BPF_CALL_2(bpf_xdp_adjust_head, struct xdp_buff *, xdp, int, offset)","start":4254,"end":4272,"lines":[{"n":4254,"t":"BPF_CALL_2(bpf_xdp_adjust_head, struct xdp_buff *, xdp, int, offset)","off":false},{"n":4255,"t":"{","off":false},{"n":4256,"t":"    void *xdp_frame_end = xdp->data_hard_start + sizeof(struct xdp_frame);","off":false,"k":"lim","refs":[],"state":null},{"n":4257,"t":"    unsigned long metalen = xdp_get_metalen(xdp);","off":false},{"n":4258,"t":"    void *data_start = xdp_frame_end + metalen;","off":false},{"n":4259,"t":"    void *data = xdp->data + offset;","off":false},{"n":4260,"t":"","off":false},{"n":4261,"t":"    if (unlikely(data \u003c data_start ||","off":false,"k":"chk","refs":[],"state":null},{"n":4262,"t":"             data > xdp->data_end - ETH_HLEN))","off":false},{"n":4263,"t":"        return -EINVAL;","off":false},{"n":4264,"t":"","off":false},{"n":4265,"t":"    if (metalen)","off":false},{"n":4266,"t":"        memmove(xdp->data_meta + offset,","off":false,"k":"mv","refs":[],"state":null},{"n":4267,"t":"            xdp->data_meta, metalen);","off":false},{"n":4268,"t":"    xdp->data_meta += offset;","off":false},{"n":4269,"t":"    xdp->data = data;","off":false,"k":"set","refs":[],"state":null},{"n":4270,"t":"","off":false},{"n":4271,"t":"    return 0;","off":false},{"n":4272,"t":"}","off":false}],"focus":{"lim":4256,"chk":4261,"mv":4266,"set":4269},"note":null},{"type":"p","html":"負的 offset 是往前長。下限是 \u003ccode>data_hard_start\u003c/code> 加一個 \u003ccode>struct xdp_frame\u003c/code>，留給上一節的轉換用。metadata 要跟著搬。尾端用 \u003ccode>bpf_xdp_adjust_tail()\u003c/code>："},{"type":"code","file":"net/core/filter.c","abs":"/Volumes/LinuxSrc/linux/net/core/filter.c","title":"BPF_CALL_2(bpf_xdp_adjust_tail)（節錄）","start":4522,"end":4548,"lines":[{"n":4534,"t":"    /* Notice that xdp_data_hard_end have reserved some tailroom */","off":false},{"n":4535,"t":"    if (unlikely(data_end > data_hard_end))","off":false,"k":"hi","refs":[],"state":null},{"n":4536,"t":"        return -EINVAL;","off":false},{"n":4537,"t":"","off":false},{"n":4538,"t":"    if (unlikely(data_end \u003c xdp->data + ETH_HLEN))","off":false,"k":"lo","refs":[],"state":null},{"n":4539,"t":"        return -EINVAL;","off":false},{"n":4540,"t":"","off":false},{"n":4541,"t":"    /* Clear memory area on grow, can contain uninit kernel memory */","off":false},{"n":4542,"t":"    if (offset > 0)","off":false},{"n":4543,"t":"        memset(xdp->data_end, 0, offset);","off":false,"k":"zero","refs":[],"state":null},{"n":4544,"t":"","off":false},{"n":4545,"t":"    xdp->data_end = data_end;","off":false}],"focus":{"hi":4535,"lo":4538,"zero":4543},"note":null},{"type":"p","html":"往後長出來的部分要清零。那塊記憶體可能留著別的封包或核心資料。兩個 helper 都保證至少剩一個 Ethernet header。"},{"type":"p","html":"helper 回來後，程式先前取得的封包指標全部失效。verifier 知道哪些 helper 會改封包，要求重新讀 \u003ccode>ctx-&gt;data\u003c/code> 並重做邊界檢查。"},{"type":"conclude","html":"headroom 與 tailroom 的保證，就是這兩個 helper 能成功的額度。失敗回 \u003ccode>-EINVAL\u003c/code>，程式要檢查。","proof":"讀碼依據如上；lab 沒有量這兩個 helper。","cite":[{"file":"net/core/filter.c","abs":"/Volumes/LinuxSrc/linux/net/core/filter.c","has":"bool bpf_helper_changes_pkt_data(enum bpf_func_id func_id)","line":8534,"approx":null}]}]}],"minutes":12,"prev":{"n":1,"title":"在 sk_buff 之前決定封包命運","href":"01-hook.html","ready":true},"nextCh":{"n":3,"title":"redirect 分兩階段","href":"03-redirect.html","ready":true},"toc":[{"n":1,"title":"在 sk_buff 之前決定封包命運","href":"01-hook.html"},{"n":2,"title":"driver 為 XDP 付出什麼","href":"02-driver.html"},{"n":3,"title":"redirect 分兩階段","href":"03-redirect.html"},{"n":4,"title":"跟 user space 共用緩衝區","href":"04-af-xdp.html"},{"n":5,"title":"讓網卡直接寫進 UMEM","href":"05-zero-copy.html"},{"n":6,"title":"真實網卡 mlx5 的路徑","href":"06-mlx5.html"}],"meta":{"branch":"HEAD","commit":"87b69755cfd3","sha":"87b69755cfd30f028f8f8822a7f1ea88036f7d88","dirty":[],"generated":"2026-12-25 09:48","config":{"path":"/Users/robert/Desktop/linux-tutor/builds/b3/.config","hash":"11bfbc94145caa1a"},"files":["drivers/net/veth.c","drivers/net/virtio_net.c","net/core/page_pool.c","net/core/xdp.c","include/net/xdp.h","net/core/filter.c"],"variant":"Linux 7.4（87b69755cfd3），arm64，build B3：CONFIG_XDP_SOCKETS、CONFIG_VIRTIO_NET、CONFIG_VETH、CONFIG_PAGE_POOL、CONFIG_MLX5_CORE_EN 開啟；CONFIG_PREEMPT_RT、CONFIG_DEBUG_NET 未開。QEMU TCG，2 vCPU，1 GiB。","root":"/Volumes/LinuxSrc/linux"}};
+const D = {"v":1,"kind":"chapter","nav":{"prev":{"title":"Ch19 TCP/IP 與 socket","href":"../19-tcp-socket/index.html"},"next":{"title":"Ch21 eBPF","href":"../21-ebpf/index.html"},"viz":[{"title":"AF_XDP：先建立畫面","href":"../../codeviz/20-xdp/intro.html"},{"title":"AF_XDP copy 模式收一個封包","href":"../../codeviz/20-xdp/overview.html"},{"title":"copy 模式收三個封包：第三個沒有 chunk 可用","href":"../../codeviz/20-xdp/rx.html"}]},"lab":null,"series":{"title":"Ch20 XDP 與 AF_XDP","subtitle":"在 driver 裡就決定封包命運，又不把整張網卡交出去","count":6},"n":2,"title":"driver 為 XDP 付出什麼","predict":{"q":"veth 的一端掛了回傳 XDP_TX 的程式，另一端什麼都沒掛。送 100 個封包進去，另一端會收回幾個？","a":"0 個。veth 要對端有 XDP 程式或開了 GRO 才有 NAPI 可收 xdp_frame，否則全部丟掉，只在 tracepoint 和統計留下紀錄。"},"goal":"看懂 driver 要保證哪些條件，XDP 程式才能安全地改封包、彈回封包。","done":"你能解釋 headroom 與 tailroom 的要求、頁怎麼回收，以及 XDP_TX 為什麼會靜默失敗。","question":null,"recall":"\u003cp>XDP 的輸入是 \u003ccode>xdp_buff\u003c/code>：四個指標描述一塊 buffer。driver 依回傳值處理。native 模式跑在 driver 的收包迴圈裡。\u003c/p>","next":"\u003ccode>XDP_TX\u003c/code> 只能從原路回去。要送到別的裝置、別的 CPU 或 user space，需要 redirect。","verify":"\u003cp>\u003ccode>apps/ch20-lab/run.sh veth\u003c/code> 的 D 組：\u003c/p>\u003cpre>ch20 D XDP_TX 對端沒程式  程式看到 100，veth0 收到 0\nch20     trace xdp_bulk_tx: ifindex=3 action=TX sent=0 drops=1 err=-6\nch20 D XDP_TX 對端掛 PASS  程式看到 100，veth0 收到 100\nch20     trace xdp_bulk_tx: ifindex=3 action=TX sent=1 drops=0 err=0\u003c/pre>\u003cp>兩次程式都跑了 100 次。差別完全在接收端。除錯順序：先看程式有沒有跑（map 計數），再看 \u003ccode>events/xdp/\u003c/code> 底下的 tracepoint。\u003c/p>\u003cp>\u003cb>怎麼觀察。\u003c/b>出問題時依這個順序看：\u003c/p>\u003cul>\u003cli>程式有沒有跑：自己放的 map 計數器。\u003c/li>\u003cli>程式回了什麼之後發生什麼事：\u003ccode>ethtool -S\u003c/code>。veth 有 \u003ccode>xdp_packets\u003c/code>、\u003ccode>xdp_drops\u003c/code>、\u003ccode>xdp_tx\u003c/code>、\u003ccode>xdp_tx_errors\u003c/code>、\u003ccode>xdp_redirect\u003c/code>。virtio_net 有 \u003ccode>xdp_drops\u003c/code>、\u003ccode>xdp_redirects\u003c/code>、\u003ccode>xdp_tx_drops\u003c/code>。名稱由各 driver 自訂，不能假設一樣。\u003c/li>\u003cli>異常動作和送出失敗：\u003ccode>events/xdp/xdp_exception\u003c/code> 和 \u003ccode>xdp_bulk_tx\u003c/code>。\u003c/li>\u003c/ul>\u003cp>\u003cb>寫 driver 時的常見錯誤\u003c/b>：\u003ccode>XDP_TX\u003c/code> 轉 \u003ccode>xdp_frame\u003c/code> 失敗後沒歸還 buffer；把 \u003ccode>allow_direct=true\u003c/code> 用在不屬於目前 NAPI 的 pool；調整指標後仍用舊的 \u003ccode>len\u003c/code> 建 skb。\u003c/p>","verifyFig":null,"sections":[{"title":"讓每塊收包 buffer 都長得符合約定","goal":"沒宣告 frags 的程式看到的封包一定是線性的，前面有 256 位元組可用，後面留得下 \u003ccode>skb_shared_info\u003c/code>。","problem":"一般收包路徑為了省記憶體，可能把幾個封包塞在一頁，或把一個大封包分散在幾塊。上一回實測到 veth 收進來的 skb 只有 16 位元組 headroom。要加一層 header 就沒地方放。不符合約定的封包怎麼辦？","lead":null,"blocks":[{"type":"p","html":"\u003ccode>veth\u003c/code> 的做法最直白：檢查四個條件，任何一個不成立就\u003cb>複製\u003c/b>到自己的 page pool："},{"type":"code","file":"drivers/net/veth.c","abs":"/Volumes/LinuxSrc/linux/drivers/net/veth.c","title":"static int veth_convert_skb_to_xdp_buff(struct veth_rq *rq, …)","start":767,"end":804,"lines":[{"n":774,"t":"    if (skb_shared(skb) || skb_head_is_locked(skb) ||","off":false},{"n":775,"t":"        skb_is_nonlinear(skb) ||","off":false},{"n":776,"t":"        skb_headroom(skb) \u003c XDP_PACKET_HEADROOM) {","off":false,"k":"cond","refs":[],"state":null},{"n":777,"t":"        if (skb_pp_cow_data(rq->page_pool, pskb, XDP_PACKET_HEADROOM))","off":false,"k":"cow","refs":[],"state":null},{"n":778,"t":"            goto drop;","off":false},{"n":779,"t":"","off":false},{"n":780,"t":"        skb = *pskb;","off":false},{"n":781,"t":"    }","off":false},{"n":782,"t":"","off":false},{"n":783,"t":"    /* SKB \"head\" area always have tailroom for skb_shared_info */","off":false},{"n":784,"t":"    frame_sz = skb_end_pointer(skb) - skb->head;","off":false,"k":"fsz","refs":[],"state":null},{"n":785,"t":"    frame_sz += SKB_DATA_ALIGN(sizeof(struct skb_shared_info));","off":false},{"n":786,"t":"    xdp_init_buff(xdp, frame_sz, &rq->xdp_rxq);","off":false},{"n":787,"t":"    xdp_prepare_buff(xdp, skb->head, skb_headroom(skb),","off":false}],"focus":{"cond":776,"cow":777,"fsz":784},"note":null},{"type":"p","html":"所以 veth 上的 native XDP \u003cb>不一定省下配置\u003c/b>。本機行程送出的封包，headroom 通常不夠，每個都要複製一次。veth 上量到的數字不能套到實體網卡。"},{"type":"p","html":"\u003ccode>virtio_net\u003c/code> 走另一條路：程式掛上時就改變配 buffer 的方式。\u003ccode>virtnet_get_headroom()\u003c/code> 在開 XDP 後回傳 256，之後補進 ring 的 buffer 都留好空間。只有掛上之前就放進 ring 的舊 buffer 要在收到時搬一次（\u003ccode>xdp_linearize_page()\u003c/code>）。"},{"type":"p","html":"MTU 也因此受限。一塊 buffer 要放下 headroom、整個封包、tailroom，而且不超過一頁："},{"type":"code","file":"drivers/net/virtio_net.c","abs":"/Volumes/LinuxSrc/linux/drivers/net/virtio_net.c","title":"virtnet_xdp_set（節錄）","start":6073,"end":6187,"lines":[{"n":6101,"t":"    if (prog && !prog->aux->xdp_has_frags && dev->mtu > max_sz) {","off":false,"k":"c","refs":[],"state":null},{"n":6102,"t":"        NL_SET_ERR_MSG_MOD(extack, \"MTU too large to enable XDP without frags\");","off":false},{"n":6103,"t":"        netdev_warn(dev, \"single-buffer XDP requires MTU less than %u\\n\", max_sz);","off":false},{"n":6104,"t":"        return -EINVAL;","off":false}],"focus":{"c":6101},"note":null},{"type":"p","html":"要收更大的封包，程式得宣告支援 frags（section 名稱 \u003ccode>xdp.frags\u003c/code>）。這時 \u003ccode>data\u003c/code> 到 \u003ccode>data_end\u003c/code> 只涵蓋第一段，其他段放在 tailroom 的 \u003ccode>skb_shared_info\u003c/code> 裡，要用 helper 讀。"},{"type":"fig","fig":{"type":"table","id":"t1","title":"不符合約定時各 driver 怎麼辦","cols":["情況","veth","virtio_net"],"rows":[{"cells":["headroom 不足","\u003ccode>skb_pp_cow_data()\u003c/code> 複製","舊 buffer 用 \u003ccode>xdp_linearize_page()\u003c/code> 搬到新頁"]},{"cells":["非線性","複製","程式沒宣告 frags 就併成一頁"]},{"cells":["MTU 太大","掛載時回 \u003ccode>-ERANGE\u003c/code>（依對端 MTU）","掛載時回 \u003ccode>-EINVAL\u003c/code>"]},{"cells":["硬體 offload 開著","掛載時改對端的 feature","掛載時關 guest offload；關不掉就拒絕"]}]}},{"type":"conclude","html":"\u003cb>手法：把例外情況在進入熱路徑的入口一次轉成標準形狀\u003c/b>，程式和後面的碼只處理一種版面。","proof":"\u003ccode>verify/ch20-hook-b3\u003c/code>：headroom=16 的 skb 走進 \u003ccode>skb_pp_cow_data ← veth_convert_skb_to_xdp_buff\u003c/code>。\u003ccode>verify/ch20-xsk-b3\u003c/code>：virtio 的 xdp_buff headroom=268（256 加 12 位元組 virtio header），frame_sz=4096。","cite":[{"file":"drivers/net/veth.c","abs":"/Volumes/LinuxSrc/linux/drivers/net/veth.c","has":"if (prog->aux->xdp_has_frags)","line":1623,"approx":null}]}]},{"title":"讓丟掉的 buffer 不經過頁配置器就重用","goal":"丟棄一個封包的成本只有跑程式加上把指標放回 cache。","problem":"DDoS 時幾乎每個封包都丟。每次丟都 \u003ccode>free_page()\u003c/code>、下次又 \u003ccode>alloc_page()\u003c/code> 加 DMA map，成本會蓋過程式本身。buffer 該還給誰？","lead":null,"blocks":[{"type":"p","html":"native XDP driver 通常用 \u003ccode>page_pool\u003c/code>（\u003ca href=\"../11-page-alloc/index.html\">Ch11\u003c/a> 的配置器之上再加一層每佇列的快取）。丟棄路徑直接放回："},{"type":"code","file":"drivers/net/virtio_net.c","abs":"/Volumes/LinuxSrc/linux/drivers/net/virtio_net.c","title":"static struct sk_buff *receive_small_xdp(struct net_device *dev, …)","start":1867,"end":1957,"lines":[{"n":1950,"t":"err_xdp:","off":false},{"n":1951,"t":"    u64_stats_inc(&stats->xdp_drops);","off":false},{"n":1952,"t":"err:","off":false},{"n":1953,"t":"    u64_stats_inc(&stats->drops);","off":false},{"n":1954,"t":"    page_pool_put_page(rq->page_pool, page, -1, true);","off":false,"k":"put","refs":[],"state":null},{"n":1955,"t":"xdp_xmit:","off":false},{"n":1956,"t":"    return NULL;","off":false}],"focus":{"put":1954},"note":null},{"type":"p","html":"最後一個參數 \u003ccode>true\u003c/code> 是 \u003ccode>allow_direct\u003c/code>：「我正在這個 pool 的 NAPI 裡，可以放進不加鎖的那層」。pool 內部有兩層："},{"type":"code","file":"net/core/page_pool.c","abs":"/Volumes/LinuxSrc/linux/net/core/page_pool.c","title":"__page_pool_put_page(struct page_pool *pool, netmem_ref netmem, …)","start":840,"end":883,"lines":[{"n":854,"t":"    if (likely(__page_pool_page_can_be_recycled(netmem))) {","off":false,"k":"ok","refs":[],"state":null},{"n":855,"t":"        /* Read barrier done in page_ref_count / READ_ONCE */","off":false},{"n":856,"t":"","off":false},{"n":857,"t":"        page_pool_dma_sync_for_device(pool, netmem, dma_sync_size);","off":false},{"n":858,"t":"","off":false},{"n":859,"t":"        if (allow_direct && page_pool_recycle_in_cache(netmem, pool))","off":false,"k":"direct","refs":[],"state":null},{"n":860,"t":"            return 0;","off":false},{"n":861,"t":"","off":false},{"n":862,"t":"        /* Page found as candidate for recycling */","off":false},{"n":863,"t":"        return netmem;","off":false},{"n":864,"t":"    }","off":false},{"n":865,"t":"","off":false},{"n":866,"t":"    /* Fallback/non-XDP mode: API user have elevated refcnt.","off":false},{"n":867,"t":"     *","off":false},{"n":868,"t":"     * Many drivers split up the page into fragments, and some","off":false},{"n":869,"t":"     * want to keep doing this to save memory and do refcnt based","off":false},{"n":870,"t":"     * recycling. Support this use case too, to ease drivers","off":false},{"n":871,"t":"     * switching between XDP/non-XDP.","off":false},{"n":872,"t":"     *","off":false},{"n":873,"t":"     * In-case page_pool maintains the DMA mapping, API user must","off":false},{"n":874,"t":"     * call page_pool_put_page once.  In this elevated refcnt","off":false},{"n":875,"t":"     * case, the DMA is unmapped/released, as driver is likely","off":false},{"n":876,"t":"     * doing refcnt based recycle tricks, meaning another process","off":false},{"n":877,"t":"     * will be invoking put_page.","off":false},{"n":878,"t":"     */","off":false},{"n":879,"t":"    recycle_stat_inc(pool, released_refcnt);","off":false},{"n":880,"t":"    page_pool_return_netmem(pool, netmem);","off":false,"k":"other","refs":[],"state":null},{"n":881,"t":"","off":false},{"n":882,"t":"    return 0;","off":false}],"focus":{"ok":854,"direct":859,"other":880},"note":null},{"type":"p","html":"看兩條歸還的路：哪一條不用上鎖，頁之後又從哪裡被拿出來。"},{"type":"fig","fig":{"type":"tree","id":"pp","title":"自己丟的頁走不加鎖的快取，別人還的頁走 ring","alt":"這個佇列的 NAPI 丟棄的頁直接放回快取，補收包 buffer 時再從快取拿；別的 CPU 還的頁上鎖放進 ptr_ring；快取空了整批從 ring 補，都空了才找頁配置器","width":390,"height":340,"legend":"箭頭是頁移動的方向。快取滿了改放 ring，ring 也滿了才還給頁配置器，這兩條沒畫。","items":{"o":{"shape":"box","x":98,"y":170,"w":184,"h":308},"ot":{"shape":"text","x":98,"y":34,"label":"這個佇列的 NAPI","size":13},"drop":{"shape":"box","x":98,"y":74,"w":140,"h":44,"label":"丟棄封包","tone":"accent"},"cache":{"shape":"box","x":98,"y":164,"w":140,"h":48,"label":"快取","sub":"只有這裡會碰","tone":"ok"},"rx":{"shape":"box","x":98,"y":288,"w":140,"h":44,"label":"補收包 buffer"},"far":{"shape":"box","x":304,"y":74,"w":140,"h":44,"label":"別的 CPU","sub":"送完或釋放 skb"},"ring":{"shape":"box","x":304,"y":164,"w":140,"h":48,"label":"ptr_ring","sub":"放進去要上鎖","tone":"warn"},"al":{"shape":"box","x":304,"y":288,"w":140,"h":44,"label":"頁配置器","sub":"最慢"}},"edges":{"a":{"from":"drop","to":"cache","label":"不加鎖"},"b":{"from":"far","to":"ring","label":"上鎖"},"c":{"from":"ring","to":"cache","label":"整批補"},"d":{"from":"al","to":"cache","label":"都空了才要"},"e":{"from":"cache","to":"rx","label":"先拿"}},"hot":["cache","a"]}},{"type":"p","html":"圖上只有別人還頁的那一條要上鎖。沒畫的第三種結果是：頁還有別人引用時（\u003ccode>page_ref_count\u003c/code> 不是 1）不能重用，直接退出 pool。"},{"type":"p","html":"封包離開收包的 CPU 之後，要靠 buffer 自帶的資訊歸還。\u003ccode>xdp_rxq_info\u003c/code> 註冊時記下記憶體種類，\u003ccode>__xdp_return()\u003c/code> 依它分派："},{"type":"code","file":"net/core/xdp.c","abs":"/Volumes/LinuxSrc/linux/net/core/xdp.c","title":"__xdp_return（節錄）","start":433,"end":462,"lines":[{"n":436,"t":"    switch (mem_type) {","off":false},{"n":437,"t":"    case MEM_TYPE_PAGE_POOL:","off":false,"k":"pp","refs":[],"state":null},{"n":438,"t":"        netmem = netmem_compound_head(netmem);","off":false},{"n":439,"t":"        if (napi_direct && xdp_return_frame_no_direct())","off":false,"k":"nd","refs":[],"state":null},{"n":440,"t":"            napi_direct = false;","off":false},{"n":441,"t":"        /* No need to check netmem_is_pp() as mem->type knows this a","off":false},{"n":442,"t":"         * page_pool page","off":false},{"n":443,"t":"         */","off":false},{"n":444,"t":"        page_pool_put_full_netmem(netmem_get_pp(netmem), netmem,","off":false},{"n":445,"t":"                      napi_direct);","off":false},{"n":446,"t":"        break;","off":false},{"n":447,"t":"    case MEM_TYPE_PAGE_SHARED:","off":false,"k":"sh","refs":[],"state":null},{"n":448,"t":"        page_frag_free(__netmem_address(netmem));","off":false},{"n":449,"t":"        break;","off":false},{"n":450,"t":"    case MEM_TYPE_PAGE_ORDER0:","off":false},{"n":451,"t":"        put_page(__netmem_to_page(netmem));","off":false},{"n":452,"t":"        break;","off":false},{"n":453,"t":"    case MEM_TYPE_XSK_BUFF_POOL:","off":false,"k":"xsk","refs":[],"state":null},{"n":454,"t":"        /* NB! Only valid from an xdp_buff! */","off":false},{"n":455,"t":"        xsk_buff_free(xdp);","off":false}],"focus":{"pp":437,"nd":439,"sh":447,"xsk":453},"note":null},{"type":"aside","kind":"deep","html":"\u003cp>\u003ccode>xdp_return_frame_no_direct()\u003c/code> 讓某些呼叫者否決 direct 回收。\u003ccode>veth_poll()\u003c/code> 和 cpumap 處理別人交來的 frame，frame 的 pool 不屬於目前的 NAPI，所以先設這個旗標。\u003c/p>","limit":null,"title":null},{"type":"conclude","html":"\u003cb>手法：每佇列一個私有快取，靠「只有這個 NAPI 會用」省掉鎖；離開這個前提就走有鎖的 ring。\u003c/b>","proof":"\u003ccode>verify/ch20-xsk-b3\u003c/code>：AF_XDP 複製完後歸還原 buffer，\u003ccode>mem_type=2\u003c/code>（\u003ccode>MEM_TYPE_PAGE_POOL\u003c/code>）、\u003ccode>napi_direct=1\u003c/code>。","cite":[{"file":"Documentation/networking/page_pool.rst","abs":"/Volumes/LinuxSrc/linux/Documentation/networking/page_pool.rst","has":"The number of pools created **must** match the number of NAPI contexts","line":60,"approx":null}]}]},{"title":"讓封包原路彈回去","goal":"改好 MAC 位址的封包從收到它的網卡送出，不建 \u003ccode>sk_buff\u003c/code>。","problem":"\u003ccode>xdp_buff\u003c/code> 在 driver 的 stack 上，poll 函式一返回就沒了。送出是非同步的：硬體稍後才讀完 buffer。描述資訊要放哪裡才活得夠久，又不多配置？","lead":null,"blocks":[{"type":"p","html":"放在 buffer 自己的 headroom 裡。\u003ccode>xdp_buff\u003c/code> 轉成 \u003ccode>struct xdp_frame\u003c/code>："},{"type":"code","file":"include/net/xdp.h","abs":"/Volumes/LinuxSrc/linux/include/net/xdp.h","title":"struct xdp_frame *xdp_convert_buff_to_frame(struct xdp_buff *xdp)","start":448,"end":464,"lines":[{"n":448,"t":"struct xdp_frame *xdp_convert_buff_to_frame(struct xdp_buff *xdp)","off":false},{"n":449,"t":"{","off":false},{"n":450,"t":"    struct xdp_frame *xdp_frame;","off":false},{"n":451,"t":"","off":false},{"n":452,"t":"    if (xdp->rxq->mem.type == MEM_TYPE_XSK_BUFF_POOL)","off":false},{"n":453,"t":"        return xdp_convert_zc_to_xdp_frame(xdp);","off":false,"k":"zc","refs":[],"state":null},{"n":454,"t":"","off":false},{"n":455,"t":"    /* Store info in top of packet */","off":false},{"n":456,"t":"    xdp_frame = xdp->data_hard_start;","off":false,"k":"top","refs":["frm-fr"],"state":null},{"n":457,"t":"    if (unlikely(xdp_update_frame_from_buff(xdp, xdp_frame) \u003c 0))","off":false},{"n":458,"t":"        return NULL;","off":false},{"n":459,"t":"","off":false},{"n":460,"t":"    /* rxq only valid until napi_schedule ends, convert to xdp_mem_type */","off":false},{"n":461,"t":"    xdp_frame->mem_type = xdp->rxq->mem.type;","off":false,"k":"mem","refs":[],"state":null},{"n":462,"t":"","off":false},{"n":463,"t":"    return xdp_frame;","off":false},{"n":464,"t":"}","off":false}],"focus":{"zc":453,"top":456,"mem":461},"note":null},{"type":"p","html":"逐步看：\u003ccode>xdp_buff\u003c/code> 消失之後，還有誰記得封包在哪裡、該還給誰。"},{"type":"fig","fig":{"type":"anim","id":"frm","title":"poll 返回後，描述資訊還留在 buffer 裡","alt":"xdp_buff 的內容抄進 buffer 最前面的 xdp_frame。poll 返回後 xdp_buff 消失，送出佇列靠 xdp_frame 找回 buffer，再依它記的種類還給 page pool","width":390,"height":290,"legend":"畫的是有送出佇列的網卡，不按比例，省略 zero-copy 的分支。灰色是已經消失。步驟 1 和 5 到 8 不在這個函式裡，所以沒有重點行。","code":{"cite":"include/net/xdp.h","lines":["// xdp_convert_buff_to_frame()","xdp_frame = xdp->data_hard_start;","if (xdp_update_frame_from_buff(…) \u003c 0)","    return NULL;","xdp_frame->mem_type = …->mem.type;"],"src":[[],null,"if (unlikely(xdp_update_frame_from_buff(xdp, xdp_frame) \u003c 0))",null,"xdp_frame->mem_type = xdp->rxq->mem.type;"],"abs":"/Volumes/LinuxSrc/linux/include/net/xdp.h"},"items":{"tx":{"shape":"box","x":76,"y":48,"w":116,"h":40,"label":"送出佇列"},"so":{"shape":"box","x":76,"y":128,"w":136,"h":84},"st":{"shape":"text","x":76,"y":100,"label":"poll 的 stack","size":13},"xb":{"shape":"box","x":76,"y":138,"w":112,"h":44,"label":"xdp_buff","tone":"accent"},"nic":{"shape":"box","x":76,"y":232,"w":116,"h":40,"label":"網卡"},"bo":{"shape":"box","x":286,"y":110,"w":188,"h":200},"bt":{"shape":"text","x":286,"y":22,"label":"同一塊 buffer","size":13},"fr":{"shape":"box","x":286,"y":62,"w":172,"h":44,"label":"xdp_frame","tone":"warn"},"hd":{"shape":"box","x":286,"y":84,"w":172,"h":88,"label":"headroom"},"pkt":{"shape":"box","x":286,"y":166,"w":172,"h":64,"label":"封包"},"pool":{"shape":"box","x":286,"y":264,"w":172,"h":36,"label":"page pool"}},"edges":{"xp":{"from":"xb","to":"pkt"},"tf":{"from":"tx","to":"fr"},"np":{"from":"nic","to":"pkt","label":"讀"},"back":{"from":"bo","to":"pool"}},"hidden":["fr","tf","np","back"],"steps":[{"say":"程式回傳 XDP_TX。記著封包在哪裡的只有 xdp_buff，它在 poll 的 stack 上。","hot":["xb","xp"]},{"say":"從 headroom 最前面劃出 xdp_frame，不另外配置記憶體。","line":1,"set":{"hd":{"y":109,"h":38,"label":"剩下的 headroom"}},"show":["fr"],"hot":["fr"]},{"say":"把封包的位置和長度抄進去。","line":2,"set":{"fr":{"sub":"位置、長度"}},"hot":["fr"]},{"say":"再抄「這塊記憶體是哪一種」，之後才知道還給誰。","line":4,"set":{"fr":{"sub":"位置、長度、記憶體種類"}},"hot":["fr"]},{"say":"送出佇列記下 xdp_frame 的位址，送完要靠它找回來。","show":["tf"],"hot":["tx","tf"]},{"say":"poll 返回，stack 上的 xdp_buff 沒了。xdp_frame 還在。","set":{"xb":{"tone":"mute"}},"hide":["xp"],"hot":["xb"]},{"say":"網卡可能到這時才來讀封包，所以 buffer 還不能還。","show":["np"],"hot":["nic","np"]},{"say":"送完，從佇列找回 xdp_frame，依它記的種類，把整塊 buffer 還給 page pool。","hide":["np"],"show":["back"],"hot":["back","pool"]}]}},{"type":"p","html":"描述資訊跟著 buffer 走，所以 poll 返回後還找得到。headroom 扣掉 metadata 後小於 \u003ccode>sizeof(xdp_frame)\u003c/code> 時轉換失敗，回傳 NULL。driver 沒留夠 tailroom 時也會失敗，那是 driver 的 bug。"},{"type":"p","html":"\u003ccode>rxq\u003c/code> 指標只在這次 NAPI 內有效，所以把記憶體種類抄一份進 frame。之後在任何 CPU 上都能歸還。"},{"type":"p","html":"\u003ccode>veth\u003c/code> 把 frame 先收集起來，16 個一批交給對端："},{"type":"code","file":"drivers/net/veth.c","abs":"/Volumes/LinuxSrc/linux/drivers/net/veth.c","title":"static int veth_xdp_tx(struct veth_rq *rq, struct xdp_buff *xdp, …)","start":638,"end":652,"lines":[{"n":638,"t":"static int veth_xdp_tx(struct veth_rq *rq, struct xdp_buff *xdp,","off":false},{"n":639,"t":"               struct veth_xdp_tx_bq *bq)","off":false},{"n":640,"t":"{","off":false},{"n":641,"t":"    struct xdp_frame *frame = xdp_convert_buff_to_frame(xdp);","off":false,"k":"conv","refs":[],"state":null},{"n":642,"t":"","off":false},{"n":643,"t":"    if (unlikely(!frame))","off":false},{"n":644,"t":"        return -EOVERFLOW;","off":false},{"n":645,"t":"","off":false},{"n":646,"t":"    if (unlikely(bq->count == VETH_XDP_TX_BULK_SIZE))","off":false,"k":"full","refs":[],"state":null},{"n":647,"t":"        veth_xdp_flush_bq(rq, bq);","off":false},{"n":648,"t":"","off":false},{"n":649,"t":"    bq->q[bq->count++] = frame;","off":false,"k":"put","refs":[],"state":null},{"n":650,"t":"","off":false},{"n":651,"t":"    return 0;","off":false},{"n":652,"t":"}","off":false}],"focus":{"conv":641,"full":646,"put":649},"note":null},{"type":"p","html":"實體網卡沒有「對端」，要放進 TX queue。問題是 TX queue 也給一般送包用。\u003ccode>virtio_net\u003c/code> 的解法是開 XDP 時多要「CPU 數」個佇列，每顆 CPU 獨占一個。要不到時退回跟一般送包共用並上鎖："},{"type":"code","file":"drivers/net/virtio_net.c","abs":"/Volumes/LinuxSrc/linux/drivers/net/virtio_net.c","title":"virtnet_xdp_set（節錄）","start":6073,"end":6187,"lines":[{"n":6107,"t":"    curr_qp = vi->curr_queue_pairs - vi->xdp_queue_pairs;","off":false},{"n":6108,"t":"    if (prog)","off":false},{"n":6109,"t":"        xdp_qp = nr_cpu_ids;","off":false,"k":"q","refs":[],"state":null},{"n":6110,"t":"","off":false},{"n":6111,"t":"    /* XDP requires extra queues for XDP_TX */","off":false},{"n":6112,"t":"    if (curr_qp + xdp_qp > vi->max_queue_pairs) {","off":false},{"n":6113,"t":"        netdev_warn_once(dev, \"XDP request %i queues but max is %i. XDP_TX and XDP_REDIRECT will operate in a slower locked tx mode.\\n\",","off":false,"k":"warn","refs":[],"state":null},{"n":6114,"t":"                 curr_qp + xdp_qp, vi->max_queue_pairs);","off":false},{"n":6115,"t":"        xdp_qp = 0;","off":false}],"focus":{"q":6109,"warn":6113},"note":null},{"type":"conclude","html":"\u003cb>手法：把非同步操作需要的描述資訊放進資料本身的閒置空間\u003c/b>，生命週期自動跟著 buffer。","proof":"QEMU 的單佇列 virtio 網卡掛 XDP 時印出 \u003ccode>XDP request 3 queues but max is 1. XDP_TX and XDP_REDIRECT will operate in a slower locked tx mode.\u003c/code>（2 個 CPU 加原本 1 個）。","cite":[{"file":"drivers/net/virtio_net.c","abs":"/Volumes/LinuxSrc/linux/drivers/net/virtio_net.c","has":"Caller handle free/refcnt","line":1585,"approx":null}]}]},{"title":"讓 XDP_TX 的失敗看得見","goal":"知道 veth 上 \u003ccode>XDP_TX\u003c/code> 什麼條件下才會真的送到。","problem":"程式回傳 \u003ccode>XDP_TX\u003c/code>，verifier 沒有意見，掛載也成功。封包卻可能一個都到不了。在哪裡丟的？","lead":null,"blocks":[{"type":"p","html":"\u003ccode>veth\u003c/code> 的「送出」是把 frame 放進對端的 ring，再叫醒對端的 NAPI。對端沒有 NAPI 就沒人收："},{"type":"code","file":"drivers/net/veth.c","abs":"/Volumes/LinuxSrc/linux/drivers/net/veth.c","title":"static int veth_xdp_xmit(struct net_device *dev, int n, …)","start":519,"end":574,"lines":[{"n":537,"t":"    rcv_priv = netdev_priv(rcv);","off":false},{"n":538,"t":"    rq = &rcv_priv->rq[veth_select_rxq(rcv)];","off":false},{"n":539,"t":"    /* The napi pointer is set if NAPI is enabled, which ensures that","off":false},{"n":540,"t":"     * xdp_ring is initialized on receive side and the peer device is up.","off":false},{"n":541,"t":"     */","off":false},{"n":542,"t":"    if (!rcu_access_pointer(rq->napi))","off":false,"k":"napi","refs":[],"state":null},{"n":543,"t":"        goto out;","off":false,"k":"out","refs":[],"state":null}],"focus":{"napi":542,"out":543},"note":null},{"type":"p","html":"veth 只在兩種情況建 NAPI：掛了 XDP 程式，或開了 GRO。新建的 veth 兩者都沒有。這時回傳值是 \u003ccode>-ENXIO\u003c/code>，frame 被釋放，只增加 \u003ccode>xdp_tx_errors\u003c/code> 統計和 tracepoint。"},{"type":"aside","kind":"deep","html":"\u003cp>同一個條件也決定裝置宣告的能力。\u003ccode>veth_set_xdp_features()\u003c/code> 只在對端有程式或要求了 GRO 時設 \u003ccode>NETDEV_XDP_ACT_NDO_XMIT\u003c/code>，而且要求對端的 TX 佇列數不多於本端的 RX 佇列數。\u003c/p>","limit":null,"title":null},{"type":"conclude","html":"在 veth 上用 \u003ccode>XDP_TX\u003c/code> 或 redirect，\u003cb>接收端要掛一支 \u003ccode>XDP_PASS\u003c/code> 程式（或開 GRO）\u003c/b>。","proof":"實測：對端沒程式時 \u003ccode>veth0 收到 0\u003c/code>，tracepoint \u003ccode>xdp_bulk_tx: sent=0 drops=1 err=-6\u003c/code> 出現 100 次；掛 PASS 後收到 100，\u003ccode>sent=1 err=0\u003c/code>。","cite":[{"file":"drivers/net/veth.c","abs":"/Volumes/LinuxSrc/linux/drivers/net/veth.c","has":"val |= NETDEV_XDP_ACT_NDO_XMIT |","line":1325,"approx":null}]}]},{"title":"讓程式改變封包大小而不越界","goal":"程式能加外層 header、剝掉 header 或截短封包，且不會蓋到 buffer 以外。","problem":"隧道封裝要在封包前面長出幾十個位元組。driver 保留的 headroom 有限，最前面之後還要放 \u003ccode>xdp_frame\u003c/code>。指標一移動，程式先前算好的位址又怎麼辦？","lead":null,"blocks":[{"type":"p","html":"\u003ccode>bpf_xdp_adjust_head()\u003c/code> 只移動 \u003ccode>data\u003c/code>，不搬封包："},{"type":"code","file":"net/core/filter.c","abs":"/Volumes/LinuxSrc/linux/net/core/filter.c","title":"BPF_CALL_2(bpf_xdp_adjust_head, struct xdp_buff *, xdp, int, offset)","start":4254,"end":4272,"lines":[{"n":4254,"t":"BPF_CALL_2(bpf_xdp_adjust_head, struct xdp_buff *, xdp, int, offset)","off":false},{"n":4255,"t":"{","off":false},{"n":4256,"t":"    void *xdp_frame_end = xdp->data_hard_start + sizeof(struct xdp_frame);","off":false,"k":"lim","refs":[],"state":null},{"n":4257,"t":"    unsigned long metalen = xdp_get_metalen(xdp);","off":false},{"n":4258,"t":"    void *data_start = xdp_frame_end + metalen;","off":false},{"n":4259,"t":"    void *data = xdp->data + offset;","off":false},{"n":4260,"t":"","off":false},{"n":4261,"t":"    if (unlikely(data \u003c data_start ||","off":false,"k":"chk","refs":[],"state":null},{"n":4262,"t":"             data > xdp->data_end - ETH_HLEN))","off":false},{"n":4263,"t":"        return -EINVAL;","off":false},{"n":4264,"t":"","off":false},{"n":4265,"t":"    if (metalen)","off":false},{"n":4266,"t":"        memmove(xdp->data_meta + offset,","off":false,"k":"mv","refs":[],"state":null},{"n":4267,"t":"            xdp->data_meta, metalen);","off":false},{"n":4268,"t":"    xdp->data_meta += offset;","off":false},{"n":4269,"t":"    xdp->data = data;","off":false,"k":"set","refs":[],"state":null},{"n":4270,"t":"","off":false},{"n":4271,"t":"    return 0;","off":false},{"n":4272,"t":"}","off":false}],"focus":{"lim":4256,"chk":4261,"mv":4266,"set":4269},"note":null},{"type":"p","html":"負的 offset 是往前長。下限是 \u003ccode>data_hard_start\u003c/code> 加一個 \u003ccode>struct xdp_frame\u003c/code>，留給上一節的轉換用。metadata 要跟著搬。"},{"type":"p","html":"用 256 bytes 的 headroom 算一次，看往前長多少會被擋下："},{"type":"fig","fig":{"type":"tree","id":"grow","title":"256 bytes 的 headroom，程式只能往前長 216","alt":"最前面 40 bytes 留給 xdp_frame。往前長 50 bytes 可以；往前長 230 bytes 會踩到那 40 bytes，helper 回 -EINVAL","width":390,"height":290,"legend":"左邊是低位址，除了封包都按比例。假設沒有 metadata，有的話還要再扣掉它的長度。","items":{"t1":{"shape":"text","x":12,"y":16,"label":"一開始：256 ＝ 40 ＋ 216","size":14,"anchor":"start"},"a1":{"shape":"bar","x":12,"y":42,"w":40,"h":28,"label":"40","tone":"warn"},"b1":{"shape":"bar","x":54,"y":42,"w":214,"h":28,"label":"216","tone":"plain"},"c1":{"shape":"bar","x":270,"y":42,"w":108,"h":28,"label":"封包","tone":"accent"},"t2":{"shape":"text","x":12,"y":86,"label":"offset = −50：可以","size":14,"anchor":"start","tone":"ok"},"a2":{"shape":"bar","x":12,"y":112,"w":40,"h":28,"label":"40","tone":"warn"},"b2":{"shape":"bar","x":54,"y":112,"w":164,"h":28,"label":"剩 166","tone":"plain"},"n2":{"shape":"bar","x":220,"y":112,"w":48,"h":28,"label":"＋50","tone":"ok"},"c2":{"shape":"bar","x":270,"y":112,"w":108,"h":28,"label":"封包","tone":"accent"},"t3":{"shape":"text","x":12,"y":156,"label":"offset = −230：回 -EINVAL","size":14,"anchor":"start","tone":"red"},"a3":{"shape":"bar","x":12,"y":182,"w":40,"h":28,"label":"40","tone":"warn"},"b3":{"shape":"bar","x":54,"y":182,"w":214,"h":28,"label":"216","tone":"plain"},"c3":{"shape":"bar","x":270,"y":182,"w":108,"h":28,"label":"封包","tone":"accent"},"n3":{"shape":"bar","x":38,"y":214,"w":230,"h":28,"label":"想要 230，多了 14","tone":"red"},"r1":{"shape":"text","x":12,"y":252,"label":"40 是 struct xdp_frame 的大小。","size":14,"anchor":"start"},"r2":{"shape":"text","x":12,"y":274,"label":"之後 XDP_TX 或 redirect 要寫在那裡。","size":14,"anchor":"start"}},"edges":{},"hot":["n2","n3"]}},{"type":"p","html":"檢查不過時 helper 只回錯誤，\u003ccode>data\u003c/code> 不動。尾端用 \u003ccode>bpf_xdp_adjust_tail()\u003c/code>："},{"type":"code","file":"net/core/filter.c","abs":"/Volumes/LinuxSrc/linux/net/core/filter.c","title":"BPF_CALL_2(bpf_xdp_adjust_tail)（節錄）","start":4522,"end":4548,"lines":[{"n":4534,"t":"    /* Notice that xdp_data_hard_end have reserved some tailroom */","off":false},{"n":4535,"t":"    if (unlikely(data_end > data_hard_end))","off":false,"k":"hi","refs":[],"state":null},{"n":4536,"t":"        return -EINVAL;","off":false},{"n":4537,"t":"","off":false},{"n":4538,"t":"    if (unlikely(data_end \u003c xdp->data + ETH_HLEN))","off":false,"k":"lo","refs":[],"state":null},{"n":4539,"t":"        return -EINVAL;","off":false},{"n":4540,"t":"","off":false},{"n":4541,"t":"    /* Clear memory area on grow, can contain uninit kernel memory */","off":false},{"n":4542,"t":"    if (offset > 0)","off":false},{"n":4543,"t":"        memset(xdp->data_end, 0, offset);","off":false,"k":"zero","refs":[],"state":null},{"n":4544,"t":"","off":false},{"n":4545,"t":"    xdp->data_end = data_end;","off":false}],"focus":{"hi":4535,"lo":4538,"zero":4543},"note":null},{"type":"p","html":"往後長出來的部分要清零。那塊記憶體可能留著別的封包或核心資料。兩個 helper 都保證至少剩一個 Ethernet header。"},{"type":"p","html":"helper 回來後，程式先前取得的封包指標全部失效。verifier 知道哪些 helper 會改封包，要求重新讀 \u003ccode>ctx-&gt;data\u003c/code> 並重做邊界檢查。"},{"type":"conclude","html":"headroom 與 tailroom 的保證，就是這兩個 helper 能成功的額度。失敗回 \u003ccode>-EINVAL\u003c/code>，程式要檢查。","proof":"讀碼依據如上；lab 沒有量這兩個 helper。","cite":[{"file":"net/core/filter.c","abs":"/Volumes/LinuxSrc/linux/net/core/filter.c","has":"bool bpf_helper_changes_pkt_data(enum bpf_func_id func_id)","line":8534,"approx":null}]}]}],"minutes":13,"prev":{"n":1,"title":"在 sk_buff 之前決定封包命運","href":"01-hook.html","ready":true},"nextCh":{"n":3,"title":"redirect 分兩階段","href":"03-redirect.html","ready":true},"toc":[{"n":1,"title":"在 sk_buff 之前決定封包命運","href":"01-hook.html"},{"n":2,"title":"driver 為 XDP 付出什麼","href":"02-driver.html"},{"n":3,"title":"redirect 分兩階段","href":"03-redirect.html"},{"n":4,"title":"跟 user space 共用緩衝區","href":"04-af-xdp.html"},{"n":5,"title":"讓網卡直接寫進 UMEM","href":"05-zero-copy.html"},{"n":6,"title":"真實網卡 mlx5 的路徑","href":"06-mlx5.html"}],"meta":{"branch":"HEAD","commit":"87b69755cfd3","sha":"87b69755cfd30f028f8f8822a7f1ea88036f7d88","dirty":[],"generated":"2026-12-25 18:27","config":{"path":"/Users/robert/Desktop/linux-tutor/builds/b3/.config","hash":"11bfbc94145caa1a"},"files":["drivers/net/veth.c","drivers/net/virtio_net.c","net/core/page_pool.c","net/core/xdp.c","include/net/xdp.h","net/core/filter.c"],"variant":"Linux 7.4（87b69755cfd3），arm64，build B3：CONFIG_XDP_SOCKETS、CONFIG_VIRTIO_NET、CONFIG_VETH、CONFIG_PAGE_POOL、CONFIG_MLX5_CORE_EN 開啟；CONFIG_PREEMPT_RT、CONFIG_DEBUG_NET 未開。QEMU TCG，2 vCPU，1 GiB。","root":"/Volumes/LinuxSrc/linux"}};
 /*__END__*/
 (function () {
 'use strict';
@@ -340,7 +1487,10 @@ function drawMemory(f, host, stateName) {
 }
 
 function drawFlow(f, host, ctx) {
-  const nodes = f.nodes, cols = Math.max(...nodes.map(n => n.col)) + 1, rows = Math.max(...nodes.map(n => n.row)) + 1;
+  // 有些圖的 col/row 從 1 開始：減掉最小值，左邊和上面才不會空一格
+  const c0 = Math.min(...f.nodes.map(n => n.col)), r0 = Math.min(...f.nodes.map(n => n.row));
+  const nodes = f.nodes.map(n => ({ ...n, col: n.col - c0, row: n.row - r0 }));
+  const cols = Math.max(...nodes.map(n => n.col + (n.span || 1))), rows = Math.max(...nodes.map(n => n.row)) + 1;
   const W = 820, padX = 12, nw = Math.min(f.nodeW || 168, (W - padX * 2) / cols - 22), nh = f.nodeH || 54, rowH = nh + (f.gapY || 46);
   const colW = (W - padX * 2) / cols, H = rows * rowH - (f.gapY || 46) + 24;
   // a node is as wide as its label needs (up to its column span), centred in its cell
@@ -438,7 +1588,7 @@ const FIGS = {}; // id -> {f, host, sel}
 function figure(f, ctx) {
   const box = document.createElement('figure'); box.className = 'fig'; box.id = 'fig-' + f.id; box.dataset.ref = f.id;
   const states = f.type === 'memory' && f.states && f.states.length > 1 ? f.states : null;
-  box.innerHTML = `<div class="ft">${f.title ? `<span class="t">${esc(f.title)}</span>` : ''}${states ? `<div class="tabs">${states.map((s, i) => `<button type="button" data-st="${esc(s.name)}" class="${i ? '' : 'on'}">${esc(s.name)}</button>`).join('')}</div>` : ''}${f.hint !== false && (states || f.type === 'flow' || f.type === 'memory') ? '<span class="fx-hint">滑過程式碼或虛線字，圖上會亮</span>' : ''}</div><div class="body"></div>${f.type === 'memory' ? '<p class="stnote"></p>' : ''}${f.caption ? `<figcaption>${f.caption}</figcaption>` : ''}`;
+  box.innerHTML = `<div class="ft">${f.title ? `<span class="t">${esc(f.title)}</span>` : ''}${['flow', 'memory', 'queue'].includes(f.type) ? '<span class="fx-swipe">可左右滑動</span>' : ''}${states ? `<div class="tabs">${states.map((s, i) => `<button type="button" data-st="${esc(s.name)}" class="${i ? '' : 'on'}">${esc(s.name)}</button>`).join('')}</div>` : ''}${f.hint !== false && (states || f.type === 'flow' || f.type === 'memory') ? '<span class="fx-hint">滑過程式碼或虛線字，圖上會亮</span>' : ''}</div><div class="body"></div>${f.type === 'memory' ? '<p class="stnote"></p>' : ''}${f.caption ? `<figcaption>${f.caption}</figcaption>` : ''}`;
   const host = $('.body', box);
   const rec = FIGS[f.id] = { f, host, box, sel: states ? states[0].name : null };
   rec.show = name => {

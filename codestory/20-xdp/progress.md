@@ -263,3 +263,8 @@
 - 正文修正 1、2、4–12 全部採用，由該回製作者改。
 - legend 最多三句。沒有重點行的步驟要在 legend 說原因。一步只變一件事，同一件事的因果可以同時變。
 
+### 補圖結果（2026-12-25）
+- 19 張圖：動畫 frm、bulk、cq、swap；其餘是靜態圖。取代舊圖 q-bq、rxloop、txloop 和送出佇列的表格。沒有刪掉新圖。
+- 事實審查：2 個 P1 已修（`buf` 的保留區是留給 `skb_shared_info`，不是原地變 `sk_buff`；`kimg` 的「=m 檢查擋不到」只在沒開 KASLR 時成立）、4 個 P2 已處理。
+- 新手審查：2 個 P1 已修（`swap` 的 UMEM 框改成 fill ring；`buf` 的 metadata 標成可讀寫）。P2 沒採用：`bound` 的封包長度維持 60；`frm` 有 5 步沒有重點行，圖說已說明。
+- 未驗證：`frm` 第 5–8 步、`grow`、`swap`、`kimg` 的 =m、`safe` 下半、mlx5 四張圖、`cq` 的 CQ 滿，都是讀碼結論。別的裝置在 redirect 時還會讀 `rq->xdp_prog`，也是讀碼推論。

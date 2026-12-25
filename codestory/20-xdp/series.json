@@ -112,7 +112,7 @@
         "a": "能，走 generic 模式。它跑在 __netif_receive_skb_core，這時 sk_buff 已經建好，所以省不到配置的成本。"
       },
       "status": "written",
-      "minutes": 12,
+      "minutes": 14,
       "conclusions": [
         "XDP 的輸入是四個指標加一個佇列資訊，不含任何協定狀態。",
         "改 XDP driver 時的規則：每條失敗路徑都要收回 buffer，而且要留下可觀察的紀錄（tracepoint 或統計）。",
@@ -132,7 +132,7 @@
         "a": "0 個。veth 要對端有 XDP 程式或開了 GRO 才有 NAPI 可收 xdp_frame，否則全部丟掉，只在 tracepoint 和統計留下紀錄。"
       },
       "status": "written",
-      "minutes": 12,
+      "minutes": 13,
       "conclusions": [
         "手法：把例外情況在進入熱路徑的入口一次轉成標準形狀，程式和後面的碼只處理一種版面。",
         "手法：每佇列一個私有快取，靠「只有這個 NAPI 會用」省掉鎖；離開這個前提就走有鎖的 ring。",
@@ -152,7 +152,7 @@
         "a": "不是在 helper 裡。helper 只記下目標；driver 呼叫 xdp_do_redirect 排進 per-CPU 佇列；NAPI 迴圈結束前 xdp_do_flush 才送出。"
       },
       "status": "written",
-      "minutes": 12,
+      "minutes": 13,
       "conclusions": [
         "helper 的效果只有「寫 ri」。程式若最後不回傳 XDP_REDIRECT，什麼都不會發生。",
         "手法：per-CPU 批次佇列加「這一輪用過哪些佇列」的串列，flush 時只走用過的。",
@@ -172,7 +172,7 @@
         "a": "四個。收和送各要兩個方向：交出空 buffer（fill）、拿回收到的（rx）、交出要送的（tx）、拿回送完的（completion）。每個 ring 只有一個生產者和一個消費者。"
       },
       "status": "written",
-      "minutes": 14,
+      "minutes": 15,
       "conclusions": [
         "buffer 的所有權跟著 descriptor 走：放進 fill 或 TX 之後，user space 不該再碰，直到它從 RX 或 CQ 回來。",
         "手法：單生產者單消費者 ring 加 acquire/release，再把兩端索引分到不同 cache line。",
@@ -192,7 +192,7 @@
         "a": "不一定。driver 拒絕時核心默默退回 copy 模式。要用 getsockopt(XDP_OPTIONS) 查，或用 XDP_ZEROCOPY 旗標讓它直接失敗。"
       },
       "status": "written",
-      "minutes": 14,
+      "minutes": 16,
       "conclusions": [
         "zero-copy 把 fill ring 變成網卡的 buffer 來源。user 不補 fill ring，網卡就沒有地方收。",
         "改 buffer 來源前先停佇列、重置硬體 ring、收回所有舊 buffer。",
@@ -212,7 +212,7 @@
         "a": "不共用。zero-copy 時另開一個 xskrq 和 xsksq，在同一個 NAPI 裡一起輪詢。"
       },
       "status": "written",
-      "minutes": 13,
+      "minutes": 15,
       "conclusions": [
         "手法：多個完成佇列共用一個事件佇列，中斷裡只做分派。",
         "budget 只算 RX；TX 和 XDP 完成的回收不佔，但能讓 poll 回報「還很忙」。",

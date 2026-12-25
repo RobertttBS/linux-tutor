@@ -1,6 +1,11 @@
 'use strict';
 const C = require('./_common');
 const { r, XDP_H, VIO, VETH, XDPC, DEV } = C;
+const T = (x, y, label, o = {}) => ({ shape: 'text', x, y, label, size: 14, ...o });
+const L = (x, y, label, o = {}) => T(x, y, label, { anchor: 'start', ...o });
+const B = (x, y, w, h, label, o = {}) => ({ shape: 'box', x, y, w, h, ...(label ? { label } : {}), ...o });
+const bar = (x1, x2, y, label, tone = 'plain', h = 28) => ({ shape: 'bar', x: x1, y, w: x2 - x1, h, label, tone });
+const E = (from, to, label, o = {}) => ({ from, to, ...(label ? { label } : {}), ...o });
 
 C.chapter(2)
 .recall('<p>XDP 的輸入是 <code>xdp_buff</code>：四個指標描述一塊 buffer。driver 依回傳值處理。native 模式跑在 driver 的收包迴圈裡。</p>')
@@ -31,12 +36,14 @@ C.chapter(2)
 .p('最後一個參數 <code>true</code> 是 <code>allow_direct</code>：「我正在這個 pool 的 NAPI 裡，可以放進不加鎖的那層」。pool 內部有兩層：')
 .code({ file: 'net/core/page_pool.c', fn: '__page_pool_put_page(struct page_pool *pool, netmem_ref netmem,', from: 'if (likely(__page_pool_page_can_be_recycled(netmem))) {', to: 'return 0;', toNear: 883,
   focus: { ok: 'if (likely(__page_pool_page_can_be_recycled(netmem))) {', direct: 'if (allow_direct && page_pool_recycle_in_cache(netmem, pool))', other: 'page_pool_return_netmem(pool, netmem);' } })
-.fig({ type: 'flow', id: 'pp', title: '一頁的回收路線', nodes: [
-    { id: 'put', label: 'page_pool_put_page', kind: 'code', col: 2, row: 1 },
-    { id: 'cache', label: 'alloc cache', sub: '陣列，不加鎖', kind: 'mem', col: 1, row: 2 },
-    { id: 'ring', label: 'ptr_ring', sub: '跨 CPU 歸還', kind: 'mem', col: 2, row: 2 },
-    { id: 'buddy', label: '頁配置器', sub: '還有別人引用', kind: 'stack', col: 3, row: 2 } ],
-  edges: [ { from: 'put', to: 'cache', kind: 'data', label: 'direct' }, { from: 'put', to: 'ring', kind: 'data', label: '否則' }, { from: 'put', to: 'buddy', kind: 'drop', label: 'refcnt>1' } ] })
+.p('看兩條歸還的路：哪一條不用上鎖，頁之後又從哪裡被拿出來。')
+.fig({ type: 'tree', id: 'pp', title: '自己丟的頁走不加鎖的快取，別人還的頁走 ring',
+  alt: '這個佇列的 NAPI 丟棄的頁直接放回快取，補收包 buffer 時再從快取拿；別的 CPU 還的頁上鎖放進 ptr_ring；快取空了整批從 ring 補，都空了才找頁配置器',
+  width: 390, height: 340, legend: '箭頭是頁移動的方向。快取滿了改放 ring，ring 也滿了才還給頁配置器，這兩條沒畫。',
+  items: { o: B(98, 170, 184, 308), ot: T(98, 34, '這個佇列的 NAPI', { size: 13 }), drop: B(98, 74, 140, 44, '丟棄封包', { tone: 'accent' }), cache: B(98, 164, 140, 48, '快取', { sub: '只有這裡會碰', tone: 'ok' }), rx: B(98, 288, 140, 44, '補收包 buffer'),
+    far: B(304, 74, 140, 44, '別的 CPU', { sub: '送完或釋放 skb' }), ring: B(304, 164, 140, 48, 'ptr_ring', { sub: '放進去要上鎖', tone: 'warn' }), al: B(304, 288, 140, 44, '頁配置器', { sub: '最慢' }) },
+  edges: { a: E('drop', 'cache', '不加鎖'), b: E('far', 'ring', '上鎖'), c: E('ring', 'cache', '整批補'), d: E('al', 'cache', '都空了才要'), e: E('cache', 'rx', '先拿') }, hot: ['cache', 'a'] })
+.p('圖上只有別人還頁的那一條要上鎖。沒畫的第三種結果是：頁還有別人引用時（<code>page_ref_count</code> 不是 1）不能重用，直接退出 pool。')
 .p('封包離開收包的 CPU 之後，要靠 buffer 自帶的資訊歸還。<code>xdp_rxq_info</code> 註冊時記下記憶體種類，<code>__xdp_return()</code> 依它分派：')
 .code({ title: '__xdp_return（節錄）', file: XDPC, fn: 'void __xdp_return(netmem_ref netmem, enum xdp_mem_type mem_type,', from: 'switch (mem_type) {', to: 'xsk_buff_free(xdp);',
   focus: { pp: 'case MEM_TYPE_PAGE_POOL:', nd: 'if (napi_direct && xdp_return_frame_no_direct())', sh: 'case MEM_TYPE_PAGE_SHARED:', xsk: 'case MEM_TYPE_XSK_BUFF_POOL:' } })
@@ -48,12 +55,27 @@ C.chapter(2)
   problem: '<code>xdp_buff</code> 在 driver 的 stack 上，poll 函式一返回就沒了。送出是非同步的：硬體稍後才讀完 buffer。描述資訊要放哪裡才活得夠久，又不多配置？' })
 .p('放在 buffer 自己的 headroom 裡。<code>xdp_buff</code> 轉成 <code>struct xdp_frame</code>：')
 .code({ file: XDP_H, fn: 'struct xdp_frame *xdp_convert_buff_to_frame(struct xdp_buff *xdp)', focus: {
-  zc: 'return xdp_convert_zc_to_xdp_frame(xdp);', top: { has: 'xdp_frame = xdp->data_hard_start;', refs: ['f-frame'] }, mem: 'xdp_frame->mem_type = xdp->rxq->mem.type;' } })
-.fig({ type: 'memory', id: 'frm', title: 'xdp_frame 住在 headroom 頂端', regions: [
-    { id: 'f-frame', label: 'xdp_frame', sub: '描述自己', w: 3, cls: 'hot' }, { id: 'f-head', label: '剩下的 headroom', w: 3, cls: 'head' },
-    { id: 'f-pkt', label: '封包', w: 6, cls: 'data' }, { id: 'f-sh', label: 'shared_info', w: 3, cls: 'info' } ],
-  ptrs: [ { id: 'f-hs', label: 'data_hard_start', at: 'f-frame' }, { id: 'f-d', label: 'xdpf->data', at: 'f-pkt' } ],
-  caption: 'headroom 小於 sizeof(xdp_frame) 時轉換失敗，回傳 NULL。' })
+  zc: 'return xdp_convert_zc_to_xdp_frame(xdp);', top: { has: 'xdp_frame = xdp->data_hard_start;', refs: ['frm-fr'] }, mem: 'xdp_frame->mem_type = xdp->rxq->mem.type;' } })
+.p('逐步看：<code>xdp_buff</code> 消失之後，還有誰記得封包在哪裡、該還給誰。')
+.fig({ type: 'anim', id: 'frm', title: 'poll 返回後，描述資訊還留在 buffer 裡',
+  alt: 'xdp_buff 的內容抄進 buffer 最前面的 xdp_frame。poll 返回後 xdp_buff 消失，送出佇列靠 xdp_frame 找回 buffer，再依它記的種類還給 page pool',
+  width: 390, height: 290, legend: '畫的是有送出佇列的網卡，不按比例，省略 zero-copy 的分支。灰色是已經消失。步驟 1 和 5 到 8 不在這個函式裡，所以沒有重點行。',
+  code: { cite: 'include/net/xdp.h', lines: ['// xdp_convert_buff_to_frame()', 'xdp_frame = xdp->data_hard_start;', 'if (xdp_update_frame_from_buff(…) < 0)', '    return NULL;', 'xdp_frame->mem_type = …->mem.type;'],
+    src: [[], null, 'if (unlikely(xdp_update_frame_from_buff(xdp, xdp_frame) < 0))', null, 'xdp_frame->mem_type = xdp->rxq->mem.type;'] },
+  items: { tx: B(76, 48, 116, 40, '送出佇列'), so: B(76, 128, 136, 84), st: T(76, 100, 'poll 的 stack', { size: 13 }), xb: B(76, 138, 112, 44, 'xdp_buff', { tone: 'accent' }), nic: B(76, 232, 116, 40, '網卡'),
+    bo: B(286, 110, 188, 200), bt: T(286, 22, '同一塊 buffer', { size: 13 }), fr: B(286, 62, 172, 44, 'xdp_frame', { tone: 'warn' }), hd: B(286, 84, 172, 88, 'headroom'), pkt: B(286, 166, 172, 64, '封包'), pool: B(286, 264, 172, 36, 'page pool') },
+  edges: { xp: E('xb', 'pkt'), tf: E('tx', 'fr'), np: E('nic', 'pkt', '讀'), back: E('bo', 'pool') },
+  hidden: ['fr', 'tf', 'np', 'back'],
+  steps: [
+    { say: '程式回傳 XDP_TX。記著封包在哪裡的只有 xdp_buff，它在 poll 的 stack 上。', hot: ['xb', 'xp'] },
+    { say: '從 headroom 最前面劃出 xdp_frame，不另外配置記憶體。', line: 1, set: { hd: { y: 109, h: 38, label: '剩下的 headroom' } }, show: ['fr'], hot: ['fr'] },
+    { say: '把封包的位置和長度抄進去。', line: 2, set: { fr: { sub: '位置、長度' } }, hot: ['fr'] },
+    { say: '再抄「這塊記憶體是哪一種」，之後才知道還給誰。', line: 4, set: { fr: { sub: '位置、長度、記憶體種類' } }, hot: ['fr'] },
+    { say: '送出佇列記下 xdp_frame 的位址，送完要靠它找回來。', show: ['tf'], hot: ['tx', 'tf'] },
+    { say: 'poll 返回，stack 上的 xdp_buff 沒了。xdp_frame 還在。', set: { xb: { tone: 'mute' } }, hide: ['xp'], hot: ['xb'] },
+    { say: '網卡可能到這時才來讀封包，所以 buffer 還不能還。', show: ['np'], hot: ['nic', 'np'] },
+    { say: '送完，從佇列找回 xdp_frame，依它記的種類，把整塊 buffer 還給 page pool。', hide: ['np'], show: ['back'], hot: ['back', 'pool'] } ] })
+.p('描述資訊跟著 buffer 走，所以 poll 返回後還找得到。headroom 扣掉 metadata 後小於 <code>sizeof(xdp_frame)</code> 時轉換失敗，回傳 NULL。driver 沒留夠 tailroom 時也會失敗，那是 driver 的 bug。')
 .p('<code>rxq</code> 指標只在這次 NAPI 內有效，所以把記憶體種類抄一份進 frame。之後在任何 CPU 上都能歸還。')
 .p('<code>veth</code> 把 frame 先收集起來，16 個一批交給對端：')
 .code({ file: VETH, fn: 'static int veth_xdp_tx(struct veth_rq *rq, struct xdp_buff *xdp,', focus: { conv: 'struct xdp_frame *frame = xdp_convert_buff_to_frame(xdp);', full: 'if (unlikely(bq->count == VETH_XDP_TX_BULK_SIZE))', put: 'bq->q[bq->count++] = frame;' } })
@@ -79,7 +101,17 @@ C.chapter(2)
 .p('<code>bpf_xdp_adjust_head()</code> 只移動 <code>data</code>，不搬封包：')
 .code({ file: C.FILTER, fn: 'BPF_CALL_2(bpf_xdp_adjust_head, struct xdp_buff *, xdp, int, offset)', focus: {
   lim: 'void *xdp_frame_end = xdp->data_hard_start + sizeof(struct xdp_frame);', chk: 'if (unlikely(data < data_start ||', mv: 'memmove(xdp->data_meta + offset,', set: 'xdp->data = data;' } })
-.p('負的 offset 是往前長。下限是 <code>data_hard_start</code> 加一個 <code>struct xdp_frame</code>，留給上一節的轉換用。metadata 要跟著搬。尾端用 <code>bpf_xdp_adjust_tail()</code>：')
+.p('負的 offset 是往前長。下限是 <code>data_hard_start</code> 加一個 <code>struct xdp_frame</code>，留給上一節的轉換用。metadata 要跟著搬。')
+.p('用 256 bytes 的 headroom 算一次，看往前長多少會被擋下：')
+.fig({ type: 'tree', id: 'grow', title: '256 bytes 的 headroom，程式只能往前長 216',
+  alt: '最前面 40 bytes 留給 xdp_frame。往前長 50 bytes 可以；往前長 230 bytes 會踩到那 40 bytes，helper 回 -EINVAL',
+  width: 390, height: 290, legend: '左邊是低位址，除了封包都按比例。假設沒有 metadata，有的話還要再扣掉它的長度。',
+  items: { t1: L(12, 16, '一開始：256 ＝ 40 ＋ 216'), a1: bar(12, 52, 42, '40', 'warn'), b1: bar(54, 268, 42, '216', 'plain'), c1: bar(270, 378, 42, '封包', 'accent'),
+    t2: L(12, 86, 'offset = −50：可以', { tone: 'ok' }), a2: bar(12, 52, 112, '40', 'warn'), b2: bar(54, 218, 112, '剩 166', 'plain'), n2: bar(220, 268, 112, '＋50', 'ok'), c2: bar(270, 378, 112, '封包', 'accent'),
+    t3: L(12, 156, 'offset = −230：回 -EINVAL', { tone: 'red' }), a3: bar(12, 52, 182, '40', 'warn'), b3: bar(54, 268, 182, '216', 'plain'), c3: bar(270, 378, 182, '封包', 'accent'), n3: bar(38, 268, 214, '想要 230，多了 14', 'red'),
+    r1: L(12, 252, '40 是 struct xdp_frame 的大小。'), r2: L(12, 274, '之後 XDP_TX 或 redirect 要寫在那裡。') },
+  edges: {}, hot: ['n2', 'n3'] })
+.p('檢查不過時 helper 只回錯誤，<code>data</code> 不動。尾端用 <code>bpf_xdp_adjust_tail()</code>：')
 .code({ title: 'BPF_CALL_2(bpf_xdp_adjust_tail)（節錄）', file: C.FILTER, fn: 'BPF_CALL_2(bpf_xdp_adjust_tail, struct xdp_buff *, xdp, int, offset)', from: '/* Notice that xdp_data_hard_end have reserved some tailroom */', to: 'xdp->data_end = data_end;',
   focus: { hi: 'if (unlikely(data_end > data_hard_end))', lo: 'if (unlikely(data_end < xdp->data + ETH_HLEN))', zero: 'memset(xdp->data_end, 0, offset);' } })
 .p('往後長出來的部分要清零。那塊記憶體可能留著別的封包或核心資料。兩個 helper 都保證至少剩一個 Ethernet header。')
