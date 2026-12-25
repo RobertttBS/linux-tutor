@@ -1,0 +1,532 @@
+{
+  "page": "codestory/10-rcu-percpu/06-percpu.html",
+  "title": "每顆 CPU 寫自己的那份",
+  "vocab": [
+    "Linux",
+    "kernel",
+    "per-CPU",
+    "DEFINE_PER_CPU",
+    "alloc_percpu",
+    "per_cpu_ptr",
+    "this_cpu_ptr",
+    "this_cpu_inc",
+    "this_cpu_add",
+    "this_cpu_read",
+    "this_cpu_write",
+    "get_cpu_ptr",
+    "put_cpu_ptr",
+    "percpu_counter",
+    "percpu_counter_read",
+    "percpu_counter_sum",
+    "batch",
+    "preempt_disable",
+    "local_irq_save",
+    "local_lock",
+    "tpidr_el1",
+    "pcpu_gprs",
+    "pt_regs",
+    "LL/SC",
+    "LSE",
+    "cache line",
+    "false sharing",
+    "offset",
+    "差額",
+    "搶佔",
+    "返回路徑"
+  ],
+  "sections": [
+    {
+      "n": 1,
+      "title": "每顆 CPU 拿到同一個變數的自己那一份",
+      "probe": {
+        "id": "s1-probe",
+        "q": "有人用 `int hits[8]` 計數，8 顆 CPU 各寫自己的那一格，從不碰別人的格子。這些 CPU 會互相拖慢嗎？",
+        "options": [
+          {
+            "text": "會，相鄰的格子可能在同一條 cache line",
+            "level": "solid",
+            "reply": "對，這叫 false sharing。往下讀時留意：怎麼讓各顆 CPU 的資料分得夠開？"
+          },
+          {
+            "text": "會，但只有同時寫同一格才會",
+            "level": "partial",
+            "reply": "同時寫同一格確實會。再想一下：相鄰的兩格，在記憶體裡離得多遠？"
+          },
+          {
+            "text": "不會，各寫各的，沒有共用的資料",
+            "level": "misconception",
+            "reply": "程式看起來沒有共用。先回想第一回：CPU 之間搬來搬去的，是一個整數還是一整條 cache line？"
+          },
+          {
+            "text": "不確定",
+            "level": "unsure",
+            "reply": "先想一個 int 有多大，再想一條 cache line 放得下幾個。"
+          }
+        ],
+        "evidence": [
+          "相鄰元素落在同一條 cache line，每顆 CPU 寫自己的那格，仍然把整行搶來搶去（false sharing）。"
+        ]
+      },
+      "confirm": [
+        {
+          "id": "s1-c1",
+          "q": "某個 per-CPU 變數的位址是 1000。CPU0 的 offset 是 5000，CPU1 的 offset 是 9000，都用十進位。CPU1 的那一份在哪裡？",
+          "options": [
+            {
+              "text": "6000",
+              "misconception": "把別顆 CPU 的 offset 當成自己的",
+              "why": "6000 用了 CPU0 的 offset，得到的是 CPU0 的那一份。"
+            },
+            {
+              "text": "10000",
+              "correct": true,
+              "why": "變數位址 1000 加上 CPU1 的 offset 9000，就是 10000。"
+            },
+            {
+              "text": "9000",
+              "misconception": "把 offset 當成最後的位址",
+              "why": "9000 只是 offset，還沒加上變數位址。"
+            },
+            {
+              "text": "15000",
+              "misconception": "以為後面的 CPU 要累加前面的 offset",
+              "why": "15000 把兩顆 CPU 的 offset 都加進去了。每一份都是從變數位址直接加一次。"
+            }
+          ],
+          "evidence": [
+            "所以「我的那一份」等於「變數的位址加上本 CPU 的 offset」。"
+          ]
+        },
+        {
+          "id": "s1-c2",
+          "q": "`hits` 的變數位址是 1000，它在 CPU2 的那一份在 8000。另一個 per-CPU 變數 `misses` 的變數位址是 1064。`misses` 在 CPU2 的那一份在哪裡？",
+          "options": [
+            {
+              "text": "7064",
+              "misconception": "把 offset 當成 hits 那一份的位址",
+              "why": "7064 是把 `misses` 和 `hits` 的差 64，加到 offset 7000 上，漏掉了 1000。"
+            },
+            {
+              "text": "9064",
+              "misconception": "把某一份的位址當成 offset",
+              "why": "9064 是用 8000 加 1064。但 8000 是 `hits` 那一份的位址，不是 offset。"
+            },
+            {
+              "text": "算不出來",
+              "misconception": "以為每個變數各有自己的 offset",
+              "why": "同一顆 CPU 的所有 per-CPU 變數共用一個 offset，所以從 `hits` 就能推出來。"
+            },
+            {
+              "text": "8064",
+              "correct": true,
+              "why": "CPU2 的 offset 是 8000 減 1000，等於 7000。`misses` 的 1064 加 7000，就是 8064。"
+            }
+          ],
+          "evidence": [
+            "同一份版面複製 N 份，用一個 offset 暫存器切換。",
+            "程式裡只有一個變數位址，換 CPU 只要換 offset。"
+          ]
+        }
+      ],
+      "reteach": "想像連鎖飯店，每一棟的房間配置都一模一樣。你手上寫的是「從大門往裡走 30 公尺」。這句話本身不說是哪一棟，要先知道你站在哪一棟的大門。比喻到這裡為止：程式碼裡的變數位址是真的數字，要加上 CPU 的 offset 才能用來存取自己的那一份。",
+      "deeper": {
+        "q": "在 arm64 上，本 CPU 的 offset 放在哪裡？為什麼放那裡？",
+        "a": "放在系統暫存器 `tpidr_el1`，VHE 時是 `tpidr_el2`。每顆 CPU 有自己的暫存器，一個 `mrs` 指令就拿得到，不用讀記憶體。"
+      }
+    },
+    {
+      "n": 2,
+      "title": "更新自己那份時一次到位",
+      "probe": {
+        "id": "s2-probe",
+        "q": "C 程式裡寫一行 `v++`，更新記憶體裡的計數。CPU 通常要做幾個步驟？",
+        "options": [
+          {
+            "text": "一個步驟，因為程式只有一行",
+            "level": "misconception",
+            "reply": "一行 C 可以變成好幾個指令。先回想第一回 `__rcu_read_lock()` 的五個指令，加一用了哪幾個？"
+          },
+          {
+            "text": "兩個步驟：先讀出來，再加回記憶體",
+            "level": "partial",
+            "reply": "讀出來這一步沒錯。再想一下：加法是在記憶體裡做，還是在暫存器裡做？"
+          },
+          {
+            "text": "三個步驟：讀出來、加一、寫回去",
+            "level": "solid",
+            "reply": "對。往下讀時留意：步驟和步驟之間，可能插進什麼事？"
+          },
+          {
+            "text": "不確定",
+            "level": "unsure",
+            "reply": "先想：CPU 做加法時，數字要先放在哪裡？做完之後，記憶體裡的值會自己變嗎？"
+          }
+        ],
+        "evidence": [
+          "C 的 v++ 是讀、加、寫三步。"
+        ]
+      },
+      "confirm": [
+        {
+          "id": "s2-c1",
+          "q": "本 CPU 的計數是 7。一段程式用拆成讀、加、寫三步的 `v++`，剛讀到 7 就被中斷。中斷處理常式也做完一次 `v++`，然後返回。最後計數是多少？",
+          "options": [
+            {
+              "text": "9",
+              "misconception": "以為兩次加一都會保留",
+              "why": "9 是正確該有的結果。但被打斷的程式手上還是舊值 7，它會把中斷的那次蓋掉。"
+            },
+            {
+              "text": "7",
+              "misconception": "以為被打斷的更新不會寫回",
+              "why": "最後一步還是會寫回去，寫的是 7 加 1，不是 7。"
+            },
+            {
+              "text": "8",
+              "correct": true,
+              "why": "中斷把計數改成 8。被打斷的程式回來，用舊的 7 加一，又寫回 8。少了一次。"
+            },
+            {
+              "text": "10",
+              "misconception": "以為被打斷的動作會重做一次",
+              "why": "一共只加兩次，最多到 9。返回後不會重做已經完成的步驟。"
+            }
+          ],
+          "evidence": [
+            "C 的 v++ 是讀、加、寫三步。中間被中斷，中斷處理常式也加了一次，回來寫回舊值加一，一次更新就丟了。"
+          ]
+        },
+        {
+          "id": "s2-c2",
+          "q": "甲用 `this_cpu_read()` 讀到計數 20 後被搶走。乙在同一顆 CPU 做了三次 `this_cpu_inc()`。甲回到這顆 CPU，用 `this_cpu_write()` 寫入 21。最後是多少？",
+          "options": [
+            {
+              "text": "21",
+              "correct": true,
+              "why": "乙加到 23，但這次寫入直接把它蓋成 21。讀和寫各自都沒被拆開，中間的空隙卻沒有人保護。"
+            },
+            {
+              "text": "24",
+              "misconception": "以為 this_cpu 系列會自動合併更新",
+              "why": "24 是四次加一都保留的結果。但 `this_cpu_write()` 只會寫入指定的值，不會加上去。"
+            },
+            {
+              "text": "23",
+              "misconception": "以為值被改過時寫入會失敗",
+              "why": "23 是寫入之前的值。`this_cpu_write()` 不會發現值被改過，照樣寫下去。"
+            },
+            {
+              "text": "22",
+              "misconception": "以為只會遺失其中一部分的更新",
+              "why": "沒有哪個步驟會產生 22。寫入的內容在被搶走前後都是 20 加 1。"
+            }
+          ],
+          "evidence": [
+            "每個單獨的 this_cpu_read、this_cpu_write 都是安全的。兩個安全的操作接起來並不安全。"
+          ]
+        }
+      ],
+      "reteach": "想像你一個人記帳，本子只有你能寫。你看了餘額，正在心算，電話響了，你接完電話順手記了一筆。回來後，你把剛才心算的結果寫上去。問題不在別人，在你看餘額和寫下去之間有空隙。比喻到這裡為止：`this_cpu_inc()` 的做法是讓這個空隙對本 CPU 來說不存在。",
+      "deeper": {
+        "q": "真的需要「讀、判斷、再寫」好幾步時，該怎麼做？",
+        "a": "把整段包起來。只有 task 會碰時用 `preempt_disable()`。中斷也會碰時用 `local_irq_save()`。也可以用 `local_lock`。"
+      }
+    },
+    {
+      "n": 3,
+      "title": "算完位址後搬家也寫對地方",
+      "probe": {
+        "id": "s3-probe",
+        "q": "更新 per-CPU 變數時，暫存器裡有三個值：變數位址、目前 CPU 的 offset、相加得到的位址。task 被搬到另一顆 CPU 後，哪些值還是對的？",
+        "options": [
+          {
+            "text": "三個都對，因為暫存器會一起搬過去",
+            "level": "misconception",
+            "reply": "值會原封不動搬過去，這正是麻煩。往下讀時想一下：哪些值是照舊的 CPU 算出來的？"
+          },
+          {
+            "text": "只有變數位址，其他兩個都過期了",
+            "level": "solid",
+            "reply": "對。往下看是誰把那兩個值補正，又怎麼知道是哪兩個暫存器。"
+          },
+          {
+            "text": "變數位址和 offset，只有結果要重算",
+            "level": "partial",
+            "reply": "變數位址沒錯。再想一下：offset 是哪一顆 CPU 的？"
+          },
+          {
+            "text": "不確定",
+            "level": "unsure",
+            "reply": "先回想第一節：這三個值裡，哪些和「在哪一顆 CPU」有關？"
+          }
+        ],
+        "evidence": [
+          "因為只需要 原始指標 不變，其他兩個隨時能重建。"
+        ]
+      },
+      "confirm": [
+        {
+          "id": "s3-c1",
+          "q": "假設返回路徑有 bug：只更新放 offset 的暫存器，忘了更新放位址的。CPU0 那份是 10，CPU1 那份是 20。task 在 CPU0 算好位址，還沒加就被搬到 CPU1。做完加一後，兩份各是多少？",
+          "options": [
+            {
+              "text": "CPU0 是 10，CPU1 是 21",
+              "misconception": "以為 offset 更新後，位址也會跟著變",
+              "why": "offset 雖然更新了，但位址不會自己重算。最後的原子加用的是位址暫存器。"
+            },
+            {
+              "text": "CPU0 是 11，CPU1 是 21",
+              "misconception": "以為搬家後會在兩邊各加一次",
+              "why": "加一的動作只做一次，不會兩邊都加。"
+            },
+            {
+              "text": "CPU0 是 10，CPU1 是 20",
+              "misconception": "以為被打斷的更新會被放棄",
+              "why": "這次更新沒有被取消。回來後會接著把加一做完，只是位址有問題。"
+            },
+            {
+              "text": "CPU0 是 11，CPU1 是 20",
+              "correct": true,
+              "why": "位址暫存器還指著 CPU0 那份，而算位址的那一步不會重跑。所以加一落在舊的那份。"
+            }
+          ],
+          "evidence": [
+            "off 和 addr 都過期了，addr 仍指向 CPU0 那份。",
+            "再用 pcp 加新的 off 重算 addr。現在指向 CPU1 那份。"
+          ]
+        },
+        {
+          "id": "s3-c2",
+          "q": "返回路徑沒有 bug。task 在 CPU0 算好位址、還沒加時，被一個中斷打斷。中斷沒碰這個計數，結束後 task 留在 CPU0 繼續。返回路徑會怎麼處理那張紙條？",
+          "options": [
+            {
+              "text": "看到沒有換 CPU，就跳過不處理",
+              "misconception": "以為只有換了 CPU 才會重算",
+              "why": "它不比較前後是哪顆 CPU，只看有沒有紙條。有紙條就重算。"
+            },
+            {
+              "text": "照樣重算位址，得到一樣的結果",
+              "correct": true,
+              "why": "它一律用目前 CPU 的 offset 重算。還是在 CPU0，所以算出相同的位址，多寫一次也無害。"
+            },
+            {
+              "text": "讓整個操作從頭再做，計數多加一次",
+              "misconception": "以為返回後會把整個操作重跑",
+              "why": "它只修正兩個暫存器，不會從頭重做。而且加一還沒完成，不會多加。"
+            },
+            {
+              "text": "把紙條清掉，改由關搶佔來保護",
+              "misconception": "以為被打斷後會改用關搶佔",
+              "why": "紙條要留到操作做完才清。這個做法就是為了不用關搶佔。"
+            }
+          ],
+          "evidence": [
+            "不管有沒有真的換 CPU，都照目前的 CPU 重算，多寫一次無害。"
+          ]
+        }
+      ],
+      "reteach": "想像你抄了「公司總機加分機」要打電話，抄完還沒撥，就被調到另一間分公司。你事先在桌上留了紙條，寫明「這串號碼是用總機算出來的」。幫你搬家的人看到紙條，就用新的總機替你重寫號碼。比喻到這裡為止：真正的修正發生在例外返回時，task 自己不知道發生過這件事。",
+      "deeper": {
+        "q": "為什麼不直接用 `preempt_disable()` 把這幾個指令包起來？",
+        "a": "可以，結果也正確。但每次更新都要多付一進一出的成本，而真的被打斷很少見。留紙條的做法，讓少見的情況才花力氣。"
+      }
+    },
+    {
+      "n": 4,
+      "title": "拿指標出來用時自己固定 CPU",
+      "probe": {
+        "id": "s4-probe",
+        "q": "先回想上一節。例外返回時，返回路徑靠什麼知道哪幾個暫存器要重算？",
+        "options": [
+          {
+            "text": "看事先留下的紙條，上面寫了是哪幾個",
+            "level": "solid",
+            "reply": "對。往下讀時留意：自己存進 C 變數的指標，有沒有這樣的紙條？"
+          },
+          {
+            "text": "固定都是同樣的三個暫存器",
+            "level": "partial",
+            "reply": "三個這個數目對。再想一下：編譯器每次都會挑同樣的暫存器嗎？"
+          },
+          {
+            "text": "檢查每個暫存器，看像不像 per-CPU 位址",
+            "level": "misconception",
+            "reply": "位址只是一個數字，光看數字分不出用途。先回想：進入那段程式之前，先寫下了什麼？"
+          },
+          {
+            "text": "不確定",
+            "level": "unsure",
+            "reply": "先回想上一節的動畫：第一步在還沒算位址之前，先做了什麼？"
+          }
+        ],
+        "evidence": [
+          "編譯器可以把它放在任何暫存器或 stack，返回路徑不認得。"
+        ]
+      },
+      "confirm": [
+        {
+          "id": "s4-c1",
+          "q": "一個 per-CPU 結構有 `count` 和 `bytes`，只有 task 會改，而且兩個欄位要改在同一份裡。kernel 可搶佔，沒開 PREEMPT_RT。哪種寫法正確？",
+          "options": [
+            {
+              "text": "`get_cpu_ptr()` 拿指標，改完再 `put_cpu_ptr()`",
+              "correct": true,
+              "why": "`get_cpu_ptr()` 會先關搶佔，所以改兩個欄位時不會換 CPU，也不會被別的 task 插進來。"
+            },
+            {
+              "text": "`this_cpu_ptr()` 拿指標，接著直接改兩個欄位",
+              "misconception": "以為 this_cpu_ptr 會固定 CPU",
+              "why": "拿到指標後，隨時可能換 CPU，之後就會改到前一顆 CPU 的那份。"
+            },
+            {
+              "text": "兩個欄位各用一次 `this_cpu_add()` 來更新",
+              "misconception": "以為兩個安全的操作合起來也安全",
+              "why": "每一次各自正確，但兩次之間可能換 CPU，`count` 和 `bytes` 就落在不同的份裡。"
+            },
+            {
+              "text": "先查出 CPU 編號，再用 `per_cpu_ptr()` 拿指標",
+              "misconception": "以為先記下 CPU 編號就不怕搬走",
+              "why": "查到編號之後就可能換 CPU，編號會過期，和直接拿指標是同樣的問題。"
+            }
+          ],
+          "evidence": [
+            "改同一份裡的多個欄位 | get_cpu_ptr() … put_cpu_ptr()"
+          ]
+        },
+        {
+          "id": "s4-c2",
+          "q": "程式用 `get_cpu_ptr()` 拿到指標 p，改完兩個欄位就呼叫 `put_cpu_ptr()`。下一行又用 p 寫了一次 `last_time`。kernel 可搶佔。最後這次寫入有什麼問題？",
+          "options": [
+            {
+              "text": "沒問題，p 是在固定 CPU 時拿到的",
+              "misconception": "以為固定 CPU 時拿到的指標之後都能用",
+              "why": "拿的時候沒錯，但用的時候已經不固定了。重點是使用的那一刻。"
+            },
+            {
+              "text": "沒問題，換 CPU 時返回路徑會修正 p",
+              "misconception": "以為返回路徑會修正所有 per-CPU 指標",
+              "why": "返回路徑只修紙條上的暫存器。p 是一般的 C 變數，不在上面。"
+            },
+            {
+              "text": "有問題，可能寫到別顆 CPU 的那一份",
+              "correct": true,
+              "why": "`put_cpu_ptr()` 之後搶佔又打開了。task 可能換到別顆 CPU，p 卻還指著原來那份。"
+            },
+            {
+              "text": "有問題，p 指到的記憶體已經釋放了",
+              "misconception": "把 put_cpu_ptr 當成釋放記憶體",
+              "why": "`put_cpu_ptr()` 只是重新打開搶佔，沒有釋放任何記憶體。"
+            }
+          ],
+          "evidence": [
+            "指標活著多久，CPU 就要固定多久。"
+          ]
+        }
+      ],
+      "reteach": "想像在共用辦公室借座位，你要把兩樣東西放進同一個抽屜。放完第一樣，你可能就被換到別張桌子，第二樣便放進了別的抽屜。櫃台可以幫你保留座位。所以先問：從找到抽屜到放完兩樣，中間會不會換座位？比喻到這裡為止：真正的 CPU 不是借來的，是排程器決定你在哪一顆上面跑。",
+      "deeper": {
+        "q": "彙總所有 CPU 的計數時，為什麼用 `for_each_possible_cpu()`，不用 online 的版本？",
+        "a": "CPU 下線後，它之前累積的數字還留在自己那份。只掃上線的 CPU 就會漏掉。另外，彙總時沒有鎖，得到的是近似值。"
+      }
+    },
+    {
+      "n": 5,
+      "title": "讓總和便宜地近似可讀",
+      "probe": {
+        "id": "s5-probe",
+        "q": "換一個極端：256 顆 CPU 都直接改同一個全域計數，讀總數只要讀一個值。這樣的代價落在哪裡？",
+        "options": [
+          {
+            "text": "沒有代價，讀和寫都只碰一個值",
+            "level": "misconception",
+            "reply": "只碰一個值，聽起來很省。先回想第一回：很多 CPU 一直改同一個位置，會發生什麼事？"
+          },
+          {
+            "text": "讀的人要等所有寫的人都停下來",
+            "level": "partial",
+            "reply": "你想到讀和寫會互相影響。再想一下：256 顆 CPU 之中，一直在改這個值的是誰？"
+          },
+          {
+            "text": "寫的人會搶同一條 cache line",
+            "level": "solid",
+            "reply": "對，寫入又集中到一點。往下讀時留意：有沒有介於兩個極端之間的做法？"
+          },
+          {
+            "text": "不確定",
+            "level": "unsure",
+            "reply": "先回想第一回的讀寫鎖：資料沒人改，為什麼 CPU 一多還是會變慢？"
+          }
+        ],
+        "evidence": [
+          "反過來只用一個全域計數又回到爭用。"
+        ]
+      },
+      "confirm": [
+        {
+          "id": "s5-c1",
+          "q": "`percpu_counter` 的 batch 是 32。現在全域 count 是 100，本 CPU 的差額是 30。這顆 CPU 再加 5，途中沒有被打斷。結果是什麼？",
+          "options": [
+            {
+              "text": "全域是 100，本地差額是 35",
+              "misconception": "以為差額可以超過 batch 再說",
+              "why": "差額加起來是 35，已經達到門檻 32，不能再只留在本地。"
+            },
+            {
+              "text": "全域是 132，本地差額是 3",
+              "misconception": "以為每次只併入一個 batch 的量",
+              "why": "併入時不是只搬 32，而是把累積的差額全部搬過去。"
+            },
+            {
+              "text": "全域是 130，本地差額是 5",
+              "misconception": "以為只併入舊的差額，新的留在本地",
+              "why": "這次要加的 5 也會一起併入，不會留下來重新累積。"
+            },
+            {
+              "text": "全域是 135，本地差額是 0",
+              "correct": true,
+              "why": "30 加 5 是 35，達到門檻。整個 35 併入全域，本地的差額扣成 0。"
+            }
+          ],
+          "evidence": [
+            "差額到門檻 | 拿全域鎖，併入 count，本地扣掉",
+            "fbc->count += count + amount;"
+          ]
+        },
+        {
+          "id": "s5-c2",
+          "q": "batch 是 32，機器有 4 顆 CPU。全域 count 是 500，四顆 CPU 的差額各是 30，沒有人正在更新。這時呼叫 `percpu_counter_read()`，會得到多少？",
+          "options": [
+            {
+              "text": "500",
+              "correct": true,
+              "why": "它只讀全域值。四顆的差額都還沒到門檻，沒有併進去，所以看不到。真正的總數是 620。"
+            },
+            {
+              "text": "620",
+              "misconception": "把 percpu_counter_read 當成精確加總",
+              "why": "620 是真正的總數，要用 `percpu_counter_sum()` 掃過全部的 CPU 才拿得到。"
+            },
+            {
+              "text": "530",
+              "misconception": "以為讀的時候會加上自己那份差額",
+              "why": "它不會加上本 CPU 的差額，只讀全域的那個值。"
+            },
+            {
+              "text": "628",
+              "misconception": "把最大誤差加進讀到的結果",
+              "why": "628 是 500 加上 4 乘 32，那是誤差範圍的估計，不是讀到的值。"
+            }
+          ],
+          "evidence": [
+            "percpu_counter_read() 只讀全域值，快但最多差大約 CPU 數乘 batch"
+          ]
+        }
+      ],
+      "reteach": "想像好幾位店員各自收錢。每個人口袋先放著，累積到一定金額，才走到保險箱全部放進去。大家不用每收一筆就去排隊開保險箱。比喻到這裡為止：真正的差額可以是負的，因為計數也會減少，所以門檻看的是絕對值。",
+      "deeper": {
+        "q": "拿到全域鎖之後，為什麼要重新讀一次本地差額？",
+        "a": "拿鎖之前可能換到別顆 CPU，或有中斷改過值，先前讀到的數字就過期了。兩個安全的操作接起來，中間仍然要重新確認。"
+      }
+    }
+  ]
+}

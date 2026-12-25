@@ -1,0 +1,530 @@
+{
+  "page": "codestory/10-rcu-percpu/02-grace-period.html",
+  "title": "舊版本什麼時候能丟",
+  "vocab": [
+    "Linux",
+    "kernel",
+    "RCU",
+    "grace period",
+    "quiescent state",
+    "synchronize_rcu",
+    "call_rcu",
+    "kfree_rcu",
+    "rcu_barrier",
+    "queue_rcu_work",
+    "rcu_head",
+    "callback",
+    "gp_seq",
+    "rcu_core",
+    "context switch",
+    "preempt_count",
+    "softirq",
+    "tick",
+    "idle",
+    "cookie",
+    "module",
+    "workqueue",
+    "寬限期",
+    "讀端臨界區",
+    "寫者",
+    "讀者",
+    "序號",
+    "安全點"
+  ],
+  "sections": [
+    {
+      "n": 1,
+      "title": "只等換指標之前就開始的讀者",
+      "probe": {
+        "id": "s1-probe",
+        "q": "寫者把全域指標換成新物件，換好之後才有一個讀者進場。這個讀者會拿到哪一個物件？",
+        "options": [
+          {
+            "text": "可能是舊的，看寫者釋放了沒有",
+            "level": "misconception",
+            "reply": "讀者是順著全域指標找到物件的。往下讀時想一下：指標已經換掉之後，他還有路可以走到舊物件嗎？"
+          },
+          {
+            "text": "新的，但要先等舊讀者都離開",
+            "level": "partial",
+            "reply": "拿到新的，這點對。再想一下上一回：讀者進場時會不會等別人？"
+          },
+          {
+            "text": "新的，因為指標已經指向新物件",
+            "level": "solid",
+            "reply": "對。往下看動畫時留意：這種讀者會不會影響寫者要等多久？"
+          },
+          {
+            "text": "不確定",
+            "level": "unsure",
+            "reply": "先想讀者進場後做的第一件事：讀全域指標。往下看動畫裡的讀者 3 什麼時候進場。"
+          }
+        ],
+        "evidence": [
+          "它只看得到新物件，所以寫者不必等它。"
+        ]
+      },
+      "confirm": [
+        {
+          "id": "s1-c1",
+          "q": "讀者甲、乙正在臨界區裡。寫者換掉指標並呼叫 `synchronize_rcu()`，接著讀者丙才進場。之後離開的順序是甲、乙、丙。寫者最少要等到誰離開？",
+          "options": [
+            {
+              "text": "甲，只要有一個舊讀者走了就行",
+              "misconception": "以為等到第一個舊讀者離開就夠了",
+              "why": "乙也是換指標之前就在讀的人，手上可能還拿著舊物件。"
+            },
+            {
+              "text": "丙，他離開時系統裡才沒有讀者",
+              "misconception": "以為要等到完全沒有讀者",
+              "why": "丙是換指標之後才進場的，拿到的是新物件。他還在讀，不影響舊物件能不能釋放。"
+            },
+            {
+              "text": "乙，他是最後一個離開的舊讀者",
+              "correct": true,
+              "why": "甲和乙在換指標之前就在讀，兩個都要等。乙走了以後，就沒有人拿著舊物件。"
+            },
+            {
+              "text": "都不用等，指標換好就能釋放",
+              "misconception": "以為換了指標，舊讀者也會跟著換",
+              "why": "換指標只影響之後進場的人。甲和乙手上可能還是舊指標。"
+            }
+          ],
+          "evidence": [
+            "長到所有在它開始之前就已經在臨界區裡的讀者都離開了。之後才開始的讀者不算。"
+          ]
+        },
+        {
+          "id": "s1-c2",
+          "q": "每隔 1 毫秒就有新讀者進場，每個讀者停 3 毫秒，所以系統裡一直有人在讀。寫者換掉指標後呼叫 `synchronize_rcu()`，會怎樣？",
+          "options": [
+            {
+              "text": "一直醒不來，因為讀者數不會歸零",
+              "misconception": "以為寬限期要等讀者總數歸零",
+              "why": "寬限期不看讀者總數有沒有歸零，只看某一批讀者走了沒有。"
+            },
+            {
+              "text": "會醒來，寬限期到固定時間就強制結束",
+              "misconception": "以為寬限期是固定長度的計時器",
+              "why": "寬限期的長短由要等的讀者決定，不是固定時間。有讀者停很久，它就跟著變長。"
+            },
+            {
+              "text": "會醒來，因為新讀者會先被擋在外面",
+              "misconception": "以為寫者等待時會擋住新讀者",
+              "why": "讀者進場不等任何人，寫者也沒有擋住他們的手段。"
+            },
+            {
+              "text": "會醒來，只等一開始就在讀的那幾個",
+              "correct": true,
+              "why": "要等的那一批在寬限期開始時就固定了，之後只會變少。那幾個讀者幾毫秒內就會離開。"
+            }
+          ],
+          "evidence": [
+            "寬限期只需要蓋住已經存在的讀者，所以讀者源源不絕也不會讓寫者餓死。"
+          ]
+        }
+      ],
+      "reteach": "想像餐廳換了一鍋新湯，要收走裝舊湯的碗。桌上每位客人都在喝湯，光看有沒有人在喝，分不出來。所以要一位一位問：他這碗是換湯之前盛的，還是換湯之後才盛的？比喻到這裡為止：店員看得到客人，RCU 的寫者看不到讀者，要用下一節的方法推論。",
+      "deeper": {
+        "q": "在讀端臨界區裡呼叫 `synchronize_rcu()`，會發生什麼事？",
+        "a": "會卡住。它要等所有已經在讀的人離開，而呼叫者自己就是其中一個，他要等它返回才能離開。lockdep 會抓這種自我死結。"
+      }
+    },
+    {
+      "n": 2,
+      "title": "不追蹤讀者也知道他們走了",
+      "probe": {
+        "id": "s2-probe",
+        "q": "寫者看不到讀者，只能看 CPU 在做什麼。某顆 CPU 此刻正在執行使用者程式的指令。這段程式可能在 kernel 的讀端臨界區裡嗎？",
+        "options": [
+          {
+            "text": "可能，使用者程式也會讀共享資料",
+            "level": "misconception",
+            "reply": "使用者程式確實會讀資料，但這裡說的是 kernel 用 `rcu_read_lock()` 圍起來的那種區段。它在哪一邊執行？"
+          },
+          {
+            "text": "不可能，它執行時不在 kernel 裡",
+            "level": "solid",
+            "reply": "對，這就是可以拿來推論的線索。往下看還有哪些事件也有同樣的效果。"
+          },
+          {
+            "text": "可能，它呼叫系統呼叫時還沒結束",
+            "level": "partial",
+            "reply": "系統呼叫執行時，CPU 是在 kernel 裡。再想一下：題目說的是 CPU 正在執行使用者程式的指令。"
+          },
+          {
+            "text": "不確定",
+            "level": "unsure",
+            "reply": "先想 `rcu_read_lock()` 是誰在呼叫：kernel 的程式，還是使用者的程式？"
+          }
+        ],
+        "evidence": [
+          "使用者空間沒有 kernel 的臨界區"
+        ]
+      },
+      "confirm": [
+        {
+          "id": "s2-c1",
+          "q": "三顆 CPU，沒有讀者被搶佔。寬限期開始後，CPU0 做過一次切換，現在有新讀者。CPU1 的舊讀者還沒離開。CPU2 一直在 idle。寬限期還在等誰？",
+          "options": [
+            {
+              "text": "只等 CPU1",
+              "correct": true,
+              "why": "CPU0 切換過，CPU2 在 idle，兩顆都已經過了安全點。只剩 CPU1 還沒過。"
+            },
+            {
+              "text": "等 CPU0 和 CPU1",
+              "misconception": "以為有新讀者的 CPU 要重新等",
+              "why": "CPU0 做過切換，它身上的舊讀者就已經結束。現在的是新讀者，不用等。"
+            },
+            {
+              "text": "等 CPU1 和 CPU2",
+              "misconception": "以為只有切換才算過安全點",
+              "why": "idle loop 不在臨界區裡，所以 CPU2 不需要先做切換也算過。"
+            },
+            {
+              "text": "三顆都還要等",
+              "misconception": "以為要所有 CPU 同時沒有讀者",
+              "why": "每顆 CPU 各自過一次就算數，先過的不用等到大家同時都沒有讀者。"
+            }
+          ],
+          "evidence": [
+            "CPU0 上的新讀者還在讀，但 CPU0 早就算過了。"
+          ]
+        },
+        {
+          "id": "s2-c2",
+          "q": "在 B1 這種可搶佔的 kernel 上，一個 kthread 在臨界區外空轉 5 秒，沒有關中斷、搶佔或 softirq，tick 照常運作。這段期間，寬限期會被它擋住嗎？",
+          "options": [
+            {
+              "text": "會，因為它一直沒有切換到別的 task",
+              "misconception": "把 context switch 當成唯一的安全點",
+              "why": "切換只是其中一種安全點。還有別的事件也能證明這顆 CPU 不在臨界區裡。"
+            },
+            {
+              "text": "不會，tick 會看出它不在臨界區裡",
+              "correct": true,
+              "why": "tick 打斷它時，巢狀計數是 0，`preempt_count` 也沒有記錄，所以就能記成一次安全點。"
+            },
+            {
+              "text": "會，因為它一直沒有回到使用者空間",
+              "misconception": "以為 kernel 裡的長迴圈都會擋住寬限期",
+              "why": "回到使用者空間也只是其中一種安全點。kthread 本來就不跑使用者程式。"
+            },
+            {
+              "text": "不會，RCU 只等登記過的讀者",
+              "misconception": "以為讀者會向 RCU 登記自己",
+              "why": "結論對，理由不對。讀者沒有向別人登記，RCU 是看每顆 CPU 有沒有過安全點。"
+            }
+          ],
+          "evidence": [
+            "B1 這種可搶佔的 kernel，其他地方的長迴圈不會擋，因為 tick 會記成 QS。"
+          ]
+        }
+      ],
+      "reteach": "想像要確認昨晚留在各間教室的人都走了，但沒有簽到表。你在每間教室看到一件「有人留著就不可能發生」的事，例如門從外面上鎖，那一間就可以打勾。打勾之後又有人進來，也不用擦掉。比喻到這裡為止：真正的安全點有好幾種，被搶佔的讀者要另外處理。",
+      "deeper": {
+        "q": "在讀端臨界區外，但是關著中斷空轉很久，會擋住寬限期嗎？",
+        "a": "會。關中斷時，tick 和切換都進不來，這顆 CPU 沒有機會記下安全點。擋得太久會印出 RCU CPU stall 警告。"
+      }
+    },
+    {
+      "n": 3,
+      "title": "不能睡的寫者改用 callback",
+      "probe": {
+        "id": "s3-probe",
+        "q": "中斷處理常式把一個物件從串列摘下，要等舊讀者離開才能釋放它。它可以直接呼叫 `synchronize_rcu()` 來等嗎？",
+        "options": [
+          {
+            "text": "不可以，中斷處理時不能睡覺",
+            "level": "solid",
+            "reply": "對，所以需要一種不用睡的做法。往下看它把「之後要做的事」放在哪裡。"
+          },
+          {
+            "text": "可以，但是要先關掉其他的中斷",
+            "level": "partial",
+            "reply": "你注意到中斷裡有特別的限制。往下看：真正的限制是「能不能睡」。"
+          },
+          {
+            "text": "可以，寬限期通常很快就過去了",
+            "level": "misconception",
+            "reply": "時間長短不是重點。往下讀時想一下：等的時候，這個函式會讓呼叫者做什麼？"
+          },
+          {
+            "text": "不確定",
+            "level": "unsure",
+            "reply": "先回想第一節：`synchronize_rcu()` 等待的時候，呼叫它的 task 是什麼狀態？"
+          }
+        ],
+        "evidence": [
+          "call_rcu(head, func) 把一個 rcu_head 掛到本 CPU 的 callback 清單就返回。"
+        ]
+      },
+      "confirm": [
+        {
+          "id": "s3-c1",
+          "q": "有個舊讀者還會在臨界區裡停 200 毫秒。寫者摘下物件，呼叫 `call_rcu()` 登記釋放用的 callback。程式走到下一行時，是什麼狀況？",
+          "options": [
+            {
+              "text": "過了約 200 毫秒，物件已經釋放",
+              "misconception": "把 call_rcu 當成會等待的 synchronize_rcu",
+              "why": "等到寬限期過去才返回的是 `synchronize_rcu()`。`call_rcu()` 不會讓寫者等。"
+            },
+            {
+              "text": "馬上就到，物件也已經釋放了",
+              "misconception": "以為 call_rcu 會立刻執行 callback",
+              "why": "前半句對。但釋放要由 callback 來做，而舊讀者還在，callback 還不能執行。"
+            },
+            {
+              "text": "馬上就到，但要檢查登記有沒有失敗",
+              "misconception": "以為登記 callback 需要配置記憶體",
+              "why": "`rcu_head` 已經嵌在物件裡，登記時不必配置記憶體，所以沒有失敗這種結果。"
+            },
+            {
+              "text": "馬上就到，物件還沒有釋放",
+              "correct": true,
+              "why": "`call_rcu()` 只是把 callback 掛進清單就返回。callback 要等寬限期過後才會執行。"
+            }
+          ],
+          "evidence": [
+            "call_rcu(head, func) 把一個 rcu_head 掛到本 CPU 的 callback 清單就返回。",
+            "call_rcu returned after 0 ms，約 200 ms 後（讀者離開後）印 callback: softirq=1。"
+          ]
+        },
+        {
+          "id": "s3-c2",
+          "q": "寫者摘下物件，用 `call_rcu()` 登記釋放，下一行就把物件的欄位全部清成 0。他說：「反正已經登記要釋放了。」這樣寫有問題嗎？",
+          "options": [
+            {
+              "text": "有，舊讀者可能還在讀這些欄位",
+              "correct": true,
+              "why": "`call_rcu()` 返回時，寬限期可能還沒過。舊讀者手上的指標還有效，會讀到被清掉的內容。"
+            },
+            {
+              "text": "沒有，物件摘下後就沒有人讀它",
+              "misconception": "以為摘下之後就沒有讀者",
+              "why": "摘下只擋住之後進場的讀者。摘下之前就拿到指標的人，可能還在讀。"
+            },
+            {
+              "text": "沒有，函式返回就代表寬限期過了",
+              "misconception": "把 call_rcu 返回當成寬限期結束",
+              "why": "返回只代表登記好了。返回時寬限期已過的，是 `synchronize_rcu()`。"
+            },
+            {
+              "text": "有，登記後物件會變成唯讀的記憶體",
+              "misconception": "以為 call_rcu 會保護物件不被寫入",
+              "why": "`call_rcu()` 只把 `rcu_head` 掛進清單，沒有改記憶體的權限。寫入會成功，這才麻煩。"
+            }
+          ],
+          "evidence": [
+            "call_rcu(head, func) 把一個 rcu_head 掛到本 CPU 的 callback 清單就返回。",
+            "約 200 ms 後（讀者離開後）印 callback"
+          ]
+        }
+      ],
+      "reteach": "想像你要丟一張舊沙發，但還有人坐著。你可以站在旁邊等他起身，也可以貼一張「沒人坐時請收走」的單子，然後去忙別的。貼好單子的那一刻，沙發和坐著的人都還在原地。比喻到這裡為止：真正收走的動作在 softirq 裡執行，所以 callback 不能睡覺。",
+      "deeper": {
+        "q": "使用者空間可以不停觸發某條路徑，而它每次都呼叫 `call_rcu()`，有什麼風險？",
+        "a": "待釋放的記憶體會一直堆積。`call_rcu()` 不會讓呼叫者慢下來。清單太長時，kernel 會催寬限期並放大批次，但那是補救，不是保證。"
+      }
+    },
+    {
+      "n": 4,
+      "title": "讓一千個寫者共用同一個寬限期",
+      "probe": {
+        "id": "s4-probe",
+        "q": "從前面幾節學到的來想：跑完一次寬限期，代價主要花在哪裡？",
+        "options": [
+          {
+            "text": "要叫所有讀者停下來，再重新開始",
+            "level": "misconception",
+            "reply": "讀者不會被叫停，他們照常讀。往下讀時想一下：寫者能觀察的是什麼？"
+          },
+          {
+            "text": "寫者要睡著再醒來，切換很花時間",
+            "level": "partial",
+            "reply": "睡著和醒來確實有成本，但那只是寫者自己的。再想一下：寬限期要知道哪些 CPU 的狀況？"
+          },
+          {
+            "text": "要確認每顆 CPU 都過了安全點",
+            "level": "solid",
+            "reply": "對，CPU 越多，要確認的就越多。往下讀時留意：這個代價能不能由很多人分攤？"
+          },
+          {
+            "text": "不確定",
+            "level": "unsure",
+            "reply": "先回想第二節的圖：寬限期等到哪一刻才結束？那一刻之前要知道什麼？"
+          }
+        ],
+        "evidence": [
+          "寬限期要掃過全部 CPU，很貴。"
+        ]
+      },
+      "confirm": [
+        {
+          "id": "s4-c1",
+          "q": "`gp_seq` 的最低 2 bit 是階段，0 表示閒置。現在 `gp_seq` 是 13，第 4 個寬限期進行中。寫者剛換完指標，要等序號走到多少才安全？",
+          "options": [
+            {
+              "text": "14",
+              "misconception": "把序號每加一當成過了一個寬限期",
+              "why": "最低 2 bit 只表示階段，不是另一個寬限期。寬限期結束時，序號會進到下一個 4 的倍數。"
+            },
+            {
+              "text": "16",
+              "misconception": "以為正在跑的寬限期也算數",
+              "why": "16 是第 4 個寬限期結束。它比換指標更早開始，管不到它開始之後才進場、卻拿到舊物件的讀者。"
+            },
+            {
+              "text": "20",
+              "correct": true,
+              "why": "第 4 個已經在跑，不算。要等第 5 個完整跑完，也就是序號走到 20。用公式算：13 加 7 是 20，剛好是 4 的倍數。"
+            },
+            {
+              "text": "24",
+              "misconception": "以為要再多等兩個完整的寬限期",
+              "why": "24 是第 6 個寬限期結束。等到那時也安全，但多等了一個，不是需要的目標。"
+            }
+          ],
+          "evidence": [
+            "正在跑的那個不算，要再等下一個完整的",
+            "所以公式把目標往上進位到下一個完整寬限期的結束。"
+          ]
+        },
+        {
+          "id": "s4-c2",
+          "q": "規則相同。這次 `gp_seq` 是 24，最低 2 bit 是 0，沒有寬限期在進行。寫者剛換完指標，要等序號走到多少？",
+          "options": [
+            {
+              "text": "24",
+              "misconception": "以為閒置就代表沒有舊讀者",
+              "why": "24 是換指標之前就有的狀態。舊讀者可能還在，不能當成已經等過。"
+            },
+            {
+              "text": "28",
+              "correct": true,
+              "why": "下一個寬限期在換指標之後才開始，所以它就蓋得住所有舊讀者。它結束時序號是 28。"
+            },
+            {
+              "text": "25",
+              "misconception": "把寬限期開始當成寬限期結束",
+              "why": "25 只代表下一個寬限期剛開始。要等它結束，舊讀者才都離開。"
+            },
+            {
+              "text": "32",
+              "misconception": "以為不管有沒有在進行，都要跳過一個",
+              "why": "32 多等了一個寬限期。只有呼叫時已經有一個在進行，才需要跳過它。"
+            }
+          ],
+          "evidence": [
+            "下一個完整寬限期結束即可",
+            "s = (READ_ONCE(*sp) + 2 * RCU_SEQ_STATE_MASK + 1) & ~RCU_SEQ_STATE_MASK;"
+          ]
+        }
+      ],
+      "reteach": "想像收垃圾的車沿著社區繞圈，每一圈都從大門出發。你把垃圾拿出來時，車如果已經繞到一半，可能早就經過你家門口，所以這一圈不能當成收過。能算數的，是你放好之後才從大門出發的那一圈。比喻到這裡為止：`gp_seq` 還把每一圈的「進行中」和「閒置」編進了數字裡。",
+      "deeper": {
+        "q": "一千個寫者在同一個寬限期進行中時各自取得目標，需要跑一千個寬限期嗎？",
+        "a": "不需要。他們算出來的目標相同，所以共用下一個完整的寬限期。每個人只要記一個數字。"
+      }
+    },
+    {
+      "n": 5,
+      "title": "只要 kfree 的話不用寫 callback",
+      "probe": {
+        "id": "s5-probe",
+        "q": "一個 module 用 `call_rcu()` 登記了自己的 callback 函式，還沒執行，module 就卸載了。之後輪到這個 callback 時會怎樣？",
+        "options": [
+          {
+            "text": "kernel 會自動取消它，所以沒事",
+            "level": "misconception",
+            "reply": "聽起來合理，但 callback 清單只記了一個函式指標。往下讀時找找看：是誰要負責處理還沒跑的 callback？"
+          },
+          {
+            "text": "會跳進已經不存在的程式碼",
+            "level": "solid",
+            "reply": "對，這就是要處理的危險。往下看卸載前要等的是什麼。"
+          },
+          {
+            "text": "用到 module 的變數時才會出錯",
+            "level": "partial",
+            "reply": "變數確實也會消失。再想一下：callback 這個函式本身的程式碼放在哪裡？"
+          },
+          {
+            "text": "不確定",
+            "level": "unsure",
+            "reply": "先想 callback 清單裡存了什麼：一個函式指標。它指到的程式碼屬於誰？"
+          }
+        ],
+        "evidence": [
+          "用 call_rcu() 的 module，卸載時要先擋掉新的 call_rcu()"
+        ]
+      },
+      "confirm": [
+        {
+          "id": "s5-c1",
+          "q": "module 用過 `call_rcu()`。卸載時，它先停掉所有會登記 callback 的來源，再呼叫 `synchronize_rcu()`，返回後就移除程式碼。這樣安全嗎？",
+          "options": [
+            {
+              "text": "安全，寬限期過了 callback 也就跑完",
+              "misconception": "把寬限期結束當成 callback 執行完",
+              "why": "寬限期結束只是 callback 可以開始執行的條件。它們還要排隊，等 softirq 來處理。"
+            },
+            {
+              "text": "不安全，它只等本 CPU 上的讀者",
+              "misconception": "以為 synchronize_rcu 只管一顆 CPU",
+              "why": "`synchronize_rcu()` 等的是整個系統的舊讀者，不只本 CPU。問題不在這裡。"
+            },
+            {
+              "text": "不安全，module 的卸載函式不能睡",
+              "misconception": "以為卸載函式和中斷一樣不能睡",
+              "why": "卸載函式可以睡，等 callback 的函式也是在這裡呼叫的。"
+            },
+            {
+              "text": "不安全，callback 可能還沒執行",
+              "correct": true,
+              "why": "寬限期過後，callback 還可能排在清單裡。這時移除程式碼，輪到它時就會出錯。"
+            }
+          ],
+          "evidence": [
+            "synchronize_rcu() 不夠：寬限期結束不代表 callback 執行過了。"
+          ]
+        },
+        {
+          "id": "s5-c2",
+          "q": "另一個 module 有個 timer，會不停呼叫 `call_rcu()`。卸載時，它先呼叫 `rcu_barrier()`，返回後才停掉 timer，再移除程式碼。這樣安全嗎？",
+          "options": [
+            {
+              "text": "不安全，timer 可能又登記了新的",
+              "correct": true,
+              "why": "`rcu_barrier()` 只等當時已經排隊的 callback。它返回後 timer 還在跑，新登記的那些沒有人等。"
+            },
+            {
+              "text": "安全，`rcu_barrier()` 會擋住新登記",
+              "misconception": "以為 rcu_barrier 會禁止之後的 call_rcu",
+              "why": "它只負責等，不會讓別人的 `call_rcu()` 失敗。擋掉新登記是 module 自己的工作。"
+            },
+            {
+              "text": "安全，停掉 timer 就會取消 callback",
+              "misconception": "以為停掉 timer 會連帶取消 callback",
+              "why": "timer 停掉後不會再登記新的，但已經登記的 callback 還留在 RCU 的清單裡。"
+            },
+            {
+              "text": "不安全，它只等寬限期，不等 callback",
+              "misconception": "把 rcu_barrier 當成 synchronize_rcu",
+              "why": "結論對，理由不對。只等寬限期的是 `synchronize_rcu()`，`rcu_barrier()` 等的是 callback。"
+            }
+          ],
+          "evidence": [
+            "卸載時要先擋掉新的 call_rcu()（停掉會登記的 thread、timer、中斷來源），再呼叫 rcu_barrier()，等已經排隊的 callback 全部跑完。"
+          ]
+        }
+      ],
+      "reteach": "想像一家店要歇業拆除，手上還有客人留下的委託單。「可以開始處理」和「處理完了」是兩回事。拆店之前，要確定每張單子都真的做完，做事的人才不會回到一間空地。比喻到這裡為止：RCU 的 callback 在 softirq 裡一批一批執行，不是由 module 自己處理。",
+      "deeper": {
+        "q": "如果清理工作只是釋放記憶體，用 `kfree_rcu()` 比自己寫 callback 好在哪裡？",
+        "a": "它不帶函式指標，只記物件的位址。所以不必寫 callback，還能成批釋放。代價是記憶體可能比較晚才真的還回去。"
+      }
+    }
+  ]
+}
