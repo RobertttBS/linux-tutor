@@ -1,0 +1,610 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Code story</title>
+<style>
+:root{
+  --bg:#f6f7f9; --panel:#fff; --ink:#1c2330; --ink2:#3a4352; --mute:#6b7585; --line:#dfe3ea;
+  --accent:#2f6fdd; --accent-soft:#e3edff;
+  --good:#e8f5ec; --good-ink:#1d6b3a; --moved:#dbe8ff; --moved-ink:#1b4fae;
+  --need:#fff0cf; --need-ink:#8a5a00; --ff:#eceef2; --ff-ink:#8f98a6;
+  --bad:#fde3e3; --bad-ink:#b3261e; --pool:#efe4fb; --pool-ink:#6a2fb0;
+  --code-bg:#fbfbfd; --active:#fff3bf; --chg:#e0a800; --lit:#ffd43b;
+  --code-f:#e6efff; --code-s:#6f97de; --hw-f:#f1ebdd; --hw-s:#9a8556; --mem-f:#e4f4f2; --mem-s:#3a978f;
+  --stack-f:#eef0f4; --stack-s:#8a93a3; --ptr:#4a5566;
+  --e-call:#56606f; --e-data:#2f6fdd; --e-drop:#b3261e; --e-pass:#1d6b3a; --e-redirect:#8a3ffc; --e-back:#8f98a6;
+  --tk-kw:#8a3ffc; --tk-str:#1d6b3a; --tk-com:#8f98a6; --tk-num:#b35c00; --tk-pp:#0f7f86; --tk-ty:#1b4fae;
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+  --bg:#12151b; --panel:#1b2029; --ink:#e4e8ef; --ink2:#c3cad6; --mute:#93a0b3; --line:#2c3441;
+  --accent:#6ea3ff; --accent-soft:#1f2f4d;
+  --good:#16321f; --good-ink:#8fdba8; --moved:#1b3157; --moved-ink:#9ec2ff;
+  --need:#3d2f0c; --need-ink:#ffd27a; --ff:#242a34; --ff-ink:#6f7a8a;
+  --bad:#42191a; --bad-ink:#ff9d97; --pool:#2f2147; --pool-ink:#cfa8ff;
+  --code-bg:#161a21; --active:#3d3510; --chg:#d4a017; --lit:#b8860b;
+  --code-f:#1c2b47; --code-s:#5b86d2; --hw-f:#2d281d; --hw-s:#a8925f; --mem-f:#132e2c; --mem-s:#4fb3a9;
+  --stack-f:#232831; --stack-s:#6f7a8a; --ptr:#a9b4c4;
+  --e-call:#a3adbd; --e-data:#6ea3ff; --e-drop:#ff9d97; --e-pass:#8fdba8; --e-redirect:#b892ff; --e-back:#6f7a8a;
+  --tk-kw:#c4a1ff; --tk-str:#8fdba8; --tk-com:#6f7a8a; --tk-num:#ffb86b; --tk-pp:#4fc3c9; --tk-ty:#9ec2ff;
+}}
+:root[data-theme="dark"]{
+  --bg:#12151b; --panel:#1b2029; --ink:#e4e8ef; --ink2:#c3cad6; --mute:#93a0b3; --line:#2c3441;
+  --accent:#6ea3ff; --accent-soft:#1f2f4d;
+  --good:#16321f; --good-ink:#8fdba8; --moved:#1b3157; --moved-ink:#9ec2ff;
+  --need:#3d2f0c; --need-ink:#ffd27a; --ff:#242a34; --ff-ink:#6f7a8a;
+  --bad:#42191a; --bad-ink:#ff9d97; --pool:#2f2147; --pool-ink:#cfa8ff;
+  --code-bg:#161a21; --active:#3d3510; --chg:#d4a017; --lit:#b8860b;
+  --code-f:#1c2b47; --code-s:#5b86d2; --hw-f:#2d281d; --hw-s:#a8925f; --mem-f:#132e2c; --mem-s:#4fb3a9;
+  --stack-f:#232831; --stack-s:#6f7a8a; --ptr:#a9b4c4;
+  --e-call:#a3adbd; --e-data:#6ea3ff; --e-drop:#ff9d97; --e-pass:#8fdba8; --e-redirect:#b892ff; --e-back:#6f7a8a;
+  --tk-kw:#c4a1ff; --tk-str:#8fdba8; --tk-com:#6f7a8a; --tk-num:#ffb86b; --tk-pp:#4fc3c9; --tk-ty:#9ec2ff;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);overflow-wrap:break-word;font:16px/1.85 "Segoe UI","Microsoft JhengHei","PingFang TC",system-ui,sans-serif}
+code,.mono{font-family:Consolas,"Cascadia Mono","SF Mono",monospace}
+p code,li code,.aside code,.conclude code,td code,.q code{background:var(--accent-soft);border-radius:4px;padding:1px 5px;font-size:max(13px,.9em)}
+small{font-size:max(13px,.85em)}
+a{color:var(--accent)}
+.top{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:12px;padding:8px 16px;background:var(--panel);border-bottom:1px solid var(--line);font-size:14px}
+.top a{text-decoration:none}
+.top .sp{flex:1}
+.top button{border:1px solid var(--line);background:transparent;color:var(--mute);border-radius:6px;padding:2px 10px;font:inherit;font-size:13px;cursor:pointer}
+.wrap{display:grid;grid-template-columns:220px minmax(0,1fr);gap:32px;max-width:1180px;margin:0 auto;padding:24px 16px 80px}
+nav.toc{position:sticky;top:64px;align-self:start;font-size:14px;line-height:1.5;max-height:calc(100vh - 90px);overflow:auto}
+nav.toc .h{color:var(--mute);font-size:13px;letter-spacing:.08em;margin-bottom:6px}
+nav.toc a{display:block;padding:5px 10px;border-left:2px solid var(--line);color:var(--ink2);text-decoration:none}
+nav.toc a.on{border-color:var(--accent);color:var(--accent);background:var(--accent-soft)}
+nav.toc details{display:none}
+article{min-width:0;max-width:860px}
+.hero .no{display:inline-block;font-size:13px;font-weight:700;color:var(--accent);background:var(--accent-soft);border-radius:999px;padding:2px 12px;letter-spacing:.1em}
+.hero h1{font-size:32px;line-height:1.3;margin:12px 0 8px}
+.hero .q{font-size:18px;color:var(--ink2);margin:0}
+.hero .q b{color:var(--ink)}
+.hero .meta{color:var(--mute);font-size:13px;margin-top:6px}
+.recall{margin:24px 0 8px;padding:14px 18px;background:var(--panel);border:1px solid var(--line);border-radius:10px;color:var(--ink2)}
+.recall .lb{font-weight:700;color:var(--mute);font-size:13px;margin-bottom:2px}
+section.sec{margin-top:48px;scroll-margin-top:64px}
+section.sec h2{font-size:24px;line-height:1.4;margin:0 0 4px;display:flex;gap:10px;align-items:baseline}
+section.sec h2 .k{color:var(--accent);font-size:16px;font-weight:700;flex:none}
+section.sec .lead{color:var(--mute);margin:0 0 8px}
+article p{margin:14px 0}
+article pre{max-width:100%;overflow-x:auto}
+b,strong{font-weight:700}
+.blk-walk{display:inline-block;margin:2px 0 10px;font-size:13px;text-decoration:none;border:1px solid var(--accent);border-radius:999px;padding:1px 10px}
+.cite{font-size:13px;color:var(--mute);margin:-8px 0 12px}
+.cite span{font-family:Consolas,monospace}
+/* code */
+.code{margin:18px 0;border:1px solid var(--line);border-radius:10px;background:var(--code-bg);overflow:hidden}
+.code .hd{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap;padding:7px 14px;border-bottom:1px solid var(--line);background:var(--panel);font-size:13px}
+.code .hd b{font-family:Consolas,monospace}
+.code .hd .f{color:var(--mute);font-family:Consolas,monospace}
+.code pre{margin:0;padding:8px 0;overflow-x:auto;font:13.5px/1.6 Consolas,"Cascadia Mono",monospace}
+.code .ln{display:flex;padding:0 14px 0 0;min-width:max-content;border-left:3px solid transparent}
+.code .ln .no{flex:none;width:52px;text-align:right;padding-right:14px;color:var(--ff-ink);user-select:none}
+.code .ln .tx{white-space:pre;flex:1}
+.code .ln.off{opacity:.38}
+.code .ln.fx{background:var(--active);border-left-color:var(--chg)}
+.code .ln .tag{flex:none;margin-left:18px;font:600 13px/1.6 "Segoe UI",sans-serif;color:var(--need-ink);background:var(--need);border-radius:4px;padding:0 6px;align-self:center}
+.code .gap{padding:2px 0 2px 66px;color:var(--mute);font:italic 13px "Segoe UI",sans-serif}
+.code .note{padding:7px 14px;border-top:1px solid var(--line);font-size:14px;color:var(--ink2)}
+.tk-kw{color:var(--tk-kw)}.tk-str{color:var(--tk-str)}.tk-com{color:var(--tk-com);font-style:italic}.tk-num{color:var(--tk-num)}.tk-pp{color:var(--tk-pp)}.tk-ty{color:var(--tk-ty)}
+/* figures */
+figure.fig{margin:22px 0;padding:14px 16px 12px;background:var(--panel);border:1px solid var(--line);border-radius:12px}
+figure.fig .ft{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:8px}
+figure.fig .ft .t{font-weight:700;font-size:15px}
+figure.fig .tabs{display:flex;gap:6px;flex-wrap:wrap}
+figure.fig .tabs button{border:1px solid var(--line);background:transparent;color:var(--mute);border-radius:999px;padding:1px 12px;font:inherit;font-size:13px;cursor:pointer}
+figure.fig .tabs button.on{background:var(--accent);border-color:var(--accent);color:#fff}
+figure.fig .stnote{font-size:13.5px;color:var(--ink2);margin:6px 0 0;min-height:1.2em}
+figure.fig figcaption{font-size:13.5px;color:var(--mute);margin-top:8px;line-height:1.6}
+figure.fig svg{display:block;width:100%;height:auto;overflow:visible}
+svg text{font-family:"Segoe UI","Microsoft JhengHei",system-ui,sans-serif;fill:var(--ink)}
+svg .mono{font-family:Consolas,monospace}
+svg .m{fill:var(--mute)}
+svg [data-ref]{transition:opacity .15s}
+.c-head{fill:var(--stack-f);stroke:var(--stack-s)} .c-data{fill:var(--moved);stroke:var(--moved-ink)} .c-meta{fill:var(--pool);stroke:var(--pool-ink)}
+.c-free{fill:var(--ff);stroke:var(--ff-ink)} .c-tail{fill:var(--ff);stroke:var(--ff-ink)} .c-info{fill:var(--need);stroke:var(--need-ink)}
+.c-hot{fill:var(--active);stroke:var(--chg)} .c-ok{fill:var(--good);stroke:var(--good-ink)} .c-bad{fill:var(--bad);stroke:var(--bad-ink)} .c-dim{fill:var(--ff);stroke:var(--ff-ink);opacity:.6}
+.n-code{fill:var(--code-f);stroke:var(--code-s)} .n-hook{fill:var(--pool);stroke:var(--pool-ink);stroke-width:2.2} .n-hw{fill:var(--hw-f);stroke:var(--hw-s)}
+.n-mem{fill:var(--mem-f);stroke:var(--mem-s)} .n-stack{fill:var(--stack-f);stroke:var(--stack-s)} .n-ok{fill:var(--good);stroke:var(--good-ink)}
+.n-bad{fill:var(--bad);stroke:var(--bad-ink)} .n-note{fill:transparent;stroke:var(--mute);stroke-dasharray:4 3}
+svg .lit rect,svg rect.lit,svg .lit path.box{stroke:var(--chg)!important;stroke-width:3!important;filter:drop-shadow(0 0 4px var(--lit))}
+svg .lit text{font-weight:700}
+.hx .lit,.hx.lit{outline:3px solid var(--chg);outline-offset:-1px;background:var(--active)}
+.code .ln.lit{background:var(--lit);border-left-color:var(--chg)}
+span[data-ref],span[data-state]{border-bottom:2px dotted var(--chg);cursor:help}
+span[data-ref].lit{background:var(--active)}
+.fx-hint{font-size:13px;color:var(--mute);margin-left:auto}
+/* chain / struct / table */
+.chain{font-size:14px}
+.chain .it{display:flex;flex-wrap:wrap;gap:0 10px;align-items:baseline;padding:4px 8px;border-radius:6px;position:relative}
+.chain .it .fn{font-family:Consolas,monospace;font-weight:600;min-width:0}
+.chain .it .fl{font-family:Consolas,monospace;font-size:13px;color:var(--mute)}
+.chain .it .nt{color:var(--ink2);font-size:13.5px}
+.chain .it.d1,.chain .it.d2,.chain .it.d3,.chain .it.d4,.chain .it.d5{border-left:2px solid var(--line);border-radius:0 6px 6px 0}
+.chain .it.cl-hot{background:var(--active)} .chain .it.cl-ok{background:var(--good)} .chain .it.cl-bad{background:var(--bad)} .chain .it.cl-dim{opacity:.55} .chain .it.cl-info{background:var(--need)}
+.structs{display:flex;gap:14px;flex-wrap:wrap}
+.struct{border:1px solid var(--line);border-radius:8px;overflow:hidden;min-width:240px;flex:1 1 280px;font-size:13.5px}
+.struct .sn{background:var(--code-f);padding:5px 10px;font-family:Consolas,monospace;font-weight:700;border-bottom:1px solid var(--line)}
+.struct .fr{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;padding:4px 10px;border-top:1px solid var(--line)}
+.struct .fr:first-of-type{border-top:0}
+.struct .fr .nm{font-family:Consolas,monospace;font-weight:600}
+.struct .fr .ty{font-family:Consolas,monospace;color:var(--mute);font-size:13px;text-align:right}
+.struct .fr .vl{grid-column:1/-1;font-family:Consolas,monospace;color:var(--moved-ink)}
+.struct .fr .no{grid-column:1/-1;color:var(--ink2);font-size:13px;line-height:1.5}
+.struct .fr.gap{color:var(--mute);font-style:italic;display:block}
+.struct .fr.cl-hot{background:var(--active)} .struct .fr.cl-ok{background:var(--good)} .struct .fr.cl-bad{background:var(--bad)} .struct .fr.cl-info{background:var(--need)} .struct .fr.cl-data{background:var(--moved)} .struct .fr.cl-meta{background:var(--pool)} .struct .fr.cl-dim{opacity:.55}
+.tbl{overflow-x:auto}
+.tbl table{border-collapse:collapse;width:100%;font-size:14px;line-height:1.6}
+.tbl th{text-align:left;color:var(--mute);font-weight:600;border-bottom:2px solid var(--line);padding:6px 10px}
+.tbl td{border-bottom:1px solid var(--line);padding:6px 10px;vertical-align:top}
+.tbl tr.cl-ok td{background:var(--good)} .tbl tr.cl-bad td{background:var(--bad)} .tbl tr.cl-hot td{background:var(--active)} .tbl tr.cl-info td{background:var(--need)} .tbl tr.cl-data td{background:var(--moved)} .tbl tr.cl-meta td{background:var(--pool)} .tbl tr.cl-dim td{opacity:.55}
+/* asides and conclusions */
+.aside{margin:18px 0;padding:12px 16px;border-radius:10px;border:1px solid var(--line);background:var(--panel)}
+.aside .lb{font-weight:700;font-size:14px;margin-bottom:2px}
+.aside.analogy{border-color:var(--pool-ink);background:var(--pool)} .aside.analogy .lb{color:var(--pool-ink)}
+.aside.note .lb{color:var(--accent)}
+.aside.warn{border-color:var(--need-ink);background:var(--need)} .aside.warn .lb{color:var(--need-ink)}
+.aside.think{border-style:dashed} .aside.think .lb{color:var(--good-ink)}
+.aside .lim{margin-top:6px;font-size:14px;color:var(--ink2)}
+.aside .lim b{color:var(--pool-ink)}
+.gp{margin:6px 0 14px;padding:12px 16px;border:1px solid var(--line);border-radius:10px;background:var(--panel)}
+.gp p{margin:4px 0} .gp b.t{display:inline-block;min-width:4em;color:var(--accent)}
+.hero .gp{margin-top:12px;font-size:16px}
+details.aside.deep{border-style:dashed;background:transparent} details.aside.deep>summary{cursor:pointer;font-weight:700;font-size:14px;color:var(--mute)}
+.conclude details.proof summary{cursor:pointer;font-size:13px;color:var(--mute)}
+#lab pre{overflow-x:auto;padding:10px 14px;border:1px solid var(--line);border-radius:8px;background:var(--code-bg);font:13.5px/1.6 Consolas,monospace}
+.aside.think details{margin-top:6px} .aside.think summary{cursor:pointer;color:var(--good-ink);font-size:14px}
+.conclude .proof{display:block;margin-top:6px;font-weight:400;font-size:15px;color:var(--ink2)}
+.verify{margin-top:48px;padding:16px 20px;border:2px solid var(--good-ink);background:var(--good);border-radius:12px}
+.verify h2{margin:0 0 6px;font-size:22px;color:var(--good-ink)}
+.conclude{margin:22px 0 6px;padding:14px 18px;border-left:5px solid var(--accent);background:var(--accent-soft);border-radius:0 10px 10px 0;font-weight:700;font-size:17px;line-height:1.7}
+.conclude .lb{display:block;font-size:13px;letter-spacing:.1em;color:var(--accent);font-weight:700}
+.recap{margin-top:56px;padding:20px 22px;background:var(--panel);border:1px solid var(--line);border-radius:12px}
+.recap h2{margin:0 0 6px;font-size:22px}
+.recap ol{margin:8px 0 0;padding-left:22px}
+.recap li{margin:6px 0}
+.recap li a{color:var(--ink);text-decoration:none;border-bottom:1px dotted var(--mute)}
+.nextup{margin-top:18px;padding:14px 18px;border:1px dashed var(--accent);border-radius:10px;color:var(--ink2)}
+.nextup .lb{font-weight:700;color:var(--accent);font-size:13px}
+.pn{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:22px}
+.pn a,.pn span{display:block;padding:12px 16px;border:1px solid var(--line);border-radius:10px;background:var(--panel);text-decoration:none;color:var(--ink);font-size:14px;line-height:1.5}
+.pn .r{text-align:right}
+.pn small{display:block;color:var(--mute)}
+.pn span{opacity:.55}
+.stamp{margin-top:32px;font-size:13px;color:var(--mute);line-height:1.7}
+.stamp b{color:var(--ink2)}
+.stamp .w{color:var(--need-ink)}
+/* index */
+.ix-hero h1{font-size:36px;margin:8px 0 6px;line-height:1.25}
+.ix-hero .sub{color:var(--mute);font-size:17px}
+.ix-hero .gist{margin-top:16px;font-size:18px;font-weight:600;padding:14px 18px;border-left:5px solid var(--accent);background:var(--accent-soft);border-radius:0 10px 10px 0}
+.chs{display:grid;gap:12px;margin-top:16px}
+.ch{display:block;padding:14px 18px;border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--ink)}
+.ch .h{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
+.ch .h .no{font-weight:700;color:var(--accent);font-size:13px;flex:none}
+.ch .h .tt{font-weight:700;font-size:18px}
+.ch .h .st{margin-left:auto;font-size:13px;border-radius:999px;padding:0 10px;border:1px solid var(--line);color:var(--mute)}
+.ch .h .st.w{background:var(--good);color:var(--good-ink);border-color:transparent}
+.ch .q{color:var(--ink2);margin-top:2px}
+.ch .a{color:var(--mute);font-size:14px;margin-top:4px}
+.ch.plan{opacity:.72}
+.ch a.tt{color:var(--ink);text-decoration:none} .ch a.tt:hover{color:var(--accent)}
+.ch details.cl{margin-top:6px;font-size:14px;color:var(--ink2)} .ch details.cl summary{cursor:pointer;color:var(--accent)} .ch details.cl ol{margin:4px 0 0;padding-left:22px}
+svg g.go{cursor:pointer}
+@media (max-width:980px){
+  .wrap{grid-template-columns:minmax(0,1fr);gap:0;padding-top:12px}
+  nav.toc{position:static;max-height:none;margin-bottom:8px}
+  nav.toc .h,nav.toc>a{display:none}
+  nav.toc details{display:block;border:1px solid var(--line);border-radius:8px;padding:4px 10px;background:var(--panel)}
+  nav.toc details a{border-left:0;padding:4px 0}
+  .hero h1{font-size:26px} .ix-hero h1{font-size:28px}
+  .pn{grid-template-columns:1fr}
+}
+@media (max-width:640px){ .tbl th{min-width:4.5em} figure.fig .body{overflow-x:auto} figure.fig svg{width:auto;min-width:680px} }
+@media print{ .top,nav.toc{display:none} .wrap{display:block} body{background:#fff} }
+@media (prefers-reduced-motion: reduce){
+  html{scroll-behavior:auto}
+  svg [data-ref]{transition:none}
+}
+/* anim / tree / timeline：播放器樣式只在用到的頁面內嵌，外觀沿用本頁的 token */
+
+figure.fig .af-fig{max-width:none;overflow:visible;padding:0;border:0;background:none;--mute:var(--ink2);--chg:var(--need-ink)}
+figure.fig .af-svg{width:100%;overflow:visible}
+figure.fig .af-btn{min-height:40px}
+#theme{min-width:40px;min-height:40px}
+figure.fig .af-next{border-color:var(--accent);color:var(--accent)}
+.af-svg .lit .af-body{stroke:var(--chg);stroke-width:4} .af-svg .lit.af-edge line{stroke:var(--chg);stroke-width:4}
+</style>
+</head>
+<body>
+<div class="top"><a id="home" href="index.html">⌂</a><span id="crumb"></span><span class="sp"></span><button id="theme" type="button" title="切換深淺色">◐</button></div>
+<div class="wrap" id="wrap"></div>
+<script></script>
+<script>
+const D = {"v":1,"kind":"chapter","nav":{"prev":{"title":"Ch21 eBPF","href":"../21-ebpf/index.html"},"next":{"title":"Ch23 cgroup、namespace 與容器","href":"../23-cgroup-namespace/index.html"},"viz":[{"title":"io_uring 的角色","href":"../../codeviz/22-io-uring/intro.html"},{"title":"io_uring 一個請求的全程","href":"../../codeviz/22-io-uring/overview.html"},{"title":"一個 read SQE：page cache 命中與未命中","href":"../../codeviz/22-io-uring/detail.html"}]},"lab":null,"series":{"title":"Ch22 io_uring 與非同步 I/O","subtitle":"批次提交、非同步完成，沿用原本同步的檔案和 socket 程式碼","count":6},"n":5,"title":"把每個請求的固定成本再省掉","predict":{"q":"開了 SQPOLL，是不是從此不用任何 system call？","a":"不是。SQ thread 閒置超過設定時間會睡著，並在共享記憶體放旗標。應用程式看到旗標要呼叫 io_uring_enter 叫醒它。"},"goal":"讓高頻率 I/O 不用每次付 system call、查 fd、pin 記憶體和重新提交的代價。","done":"你能為一種負載選擇 SQPOLL、IOPOLL、registered resource、linked SQE 或 multishot，並說出各自的代價。","question":null,"recall":"上回說到：請求在提交者身上收尾，結果寫進 CQ，滿了就排隊。流程通了。這回看每個請求重複付的固定成本，以及五種省法。","next":"機制講完了。最後一回換個角度：這個介面能做的事幾乎等於整個 system call 表，誰來管它？","verify":"\u003cp>\u003ccode>apps/ch22-lab/run.sh fixed sqpoll link mshot iopoll\u003c/code>（節錄）：\u003c/p>\u003cpre>fixed file + fixed buf: user_data=1 res=4096\n閒置 500 ms 後 NEED_WAKEUP=1\n只寫 tail、不叫醒，200 ms 後 CQ 裡有 0 筆\nsoft: user_data=2 res=-125\n第 4 次 send 之後收到：res=-105 flags=0x0 MORE=0\niopoll: user_data=1 res=-95\u003c/pre>\u003cp>對照目標：五種省法各拿掉一項固定成本，各帶一個使用者一定要處理的條件：記憶體常駐、喚醒旗標、裝置要有 poll queue、短讀寫斷鏈、\u003ccode>F_MORE\u003c/code> 與緩衝區用完。\u003c/p>","verifyFig":null,"sections":[{"title":"把檔案和緩衝區先登記好","goal":"熱路徑上不再查 fd 表，也不再 pin 使用者的頁。","problem":"每個請求要把 fd 換成 \u003ccode>struct file *\u003c/code> 並拿引用，做完放掉。多 thread 共用檔案表時，這是一次原子操作搶同一條 cache line。直接 I/O 還要把使用者緩衝區的頁 pin 住、做完放開。同一批 fd 和緩衝區一直重複使用，這些都是白做的。","lead":null,"blocks":[{"type":"p","html":"\u003ccode>IORING_REGISTER_FILES\u003c/code> 和 \u003ccode>IORING_REGISTER_BUFFERS\u003c/code> 一次做完，存進 ring 的表。之後 SQE 用\u003cb>索引\u003c/b>指它：加 \u003ccode>IOSQE_FIXED_FILE\u003c/code>，\u003ccode>fd\u003c/code> 欄位就是表的索引。"},{"type":"code","file":"io_uring/io_uring.c","abs":"/Volumes/LinuxSrc/linux/io_uring/io_uring.c","title":"inline struct file *io_file_get_fixed(struct io_kiocb *req, int fd, …)","start":1718,"end":1735,"lines":[{"n":1718,"t":"inline struct file *io_file_get_fixed(struct io_kiocb *req, int fd,","off":false},{"n":1719,"t":"                      unsigned int issue_flags)","off":false},{"n":1720,"t":"{","off":false},{"n":1721,"t":"    struct io_ring_ctx *ctx = req->ctx;","off":false},{"n":1722,"t":"    struct io_rsrc_node *node;","off":false},{"n":1723,"t":"    struct file *file = NULL;","off":false},{"n":1724,"t":"","off":false},{"n":1725,"t":"    io_ring_submit_lock(ctx, issue_flags);","off":false,"k":"lk","refs":[],"state":null},{"n":1726,"t":"    node = io_rsrc_node_lookup(&ctx->file_table.data, fd);","off":false,"k":"look","refs":[],"state":null},{"n":1727,"t":"    if (node) {","off":false},{"n":1728,"t":"        node->refs++;","off":false,"k":"ref","refs":[],"state":null},{"n":1729,"t":"        req->file_node = node;","off":false},{"n":1730,"t":"        req->flags |= io_slot_flags(node);","off":false},{"n":1731,"t":"        file = io_slot_file(node);","off":false},{"n":1732,"t":"    }","off":false},{"n":1733,"t":"    io_ring_submit_unlock(ctx, issue_flags);","off":false},{"n":1734,"t":"    return file;","off":false},{"n":1735,"t":"}","off":false}],"focus":{"lk":1725,"look":1726,"ref":1728},"note":null},{"type":"p","html":"\u003ccode>node->refs++\u003c/code> 不是原子操作。它靠 \u003ccode>uring_lock\u003c/code> 保護，而提交時本來就持著這把鎖。\u003cb>這就是省下來的部分\u003c/b>。引用歸零才真的 \u003ccode>fput()\u003c/code>："},{"type":"code","file":"io_uring/rsrc.h","abs":"/Volumes/LinuxSrc/linux/io_uring/rsrc.h","title":"static inline void io_put_rsrc_node(struct io_ring_ctx *ctx, struct io_rsrc_node *node)","start":121,"end":126,"lines":[{"n":121,"t":"static inline void io_put_rsrc_node(struct io_ring_ctx *ctx, struct io_rsrc_node *node)","off":false},{"n":122,"t":"{","off":false},{"n":123,"t":"    lockdep_assert_held(&ctx->uring_lock);","off":false,"k":"la","refs":[],"state":null},{"n":124,"t":"    if (!--node->refs)","off":false,"k":"dec","refs":[],"state":null},{"n":125,"t":"        io_free_rsrc_node(ctx, node);","off":false},{"n":126,"t":"}","off":false}],"focus":{"la":123,"dec":124},"note":null},{"type":"p","html":"所以「取消註冊」或更新某一格時，還在飛的請求繼續握著舊節點，舊檔案到最後一個使用者做完才放掉。固定緩衝區用 \u003ccode>READ_FIXED\u003c/code>／\u003ccode>WRITE_FIXED\u003c/code>，核心只檢查位址落在登記範圍內："},{"type":"code","file":"io_uring/rsrc.c","abs":"/Volumes/LinuxSrc/linux/io_uring/rsrc.c","title":"io_import_fixed()（開頭）","start":1305,"end":1363,"lines":[{"n":1318,"t":"    ret = validate_fixed_range(buf_addr, len, imu);","off":false,"k":"v","refs":[],"state":null},{"n":1319,"t":"    if (unlikely(ret))","off":false},{"n":1320,"t":"        return ret;","off":false},{"n":1321,"t":"    if (!(imu->dir & (1 \u003c\u003c ddir)))","off":false,"k":"d","refs":[],"state":null},{"n":1322,"t":"        return -EFAULT;","off":false}],"focus":{"v":1318,"d":1321},"note":null},{"type":"aside","kind":"deep","html":"\u003cp>登記的緩衝區一直 pin 著，不能 swap，也不容易被搬移（compaction、NUMA balancing）。非特權使用者的 pin 量記在 \u003ccode>RLIMIT_MEMLOCK\u003c/code> 上。關閉 ring 時 \u003ccode>io_ring_ctx_wait_and_kill()\u003c/code> 會立刻解除註冊。\u003c/p>","limit":null,"title":null},{"type":"conclude","html":"\u003cb>手法：把每次都一樣的查找和 pin 提前做一次\u003c/b>，熱路徑只剩索引和非原子計數。代價是記憶體一直佔著。","proof":"\u003ccode>run.sh fixed\u003c/code>：登記後 \u003ccode>close(fd)\u003c/code>，用索引 0 讀仍回 4096；超出登記範圍回 \u003ccode>res=-14\u003c/code>；用原本的 fd 回 \u003ccode>res=-9\u003c/code>。","cite":[{"file":"io_uring/rsrc.c","abs":"/Volumes/LinuxSrc/linux/io_uring/rsrc.c","has":"int io_sqe_files_register(struct io_ring_ctx *ctx, void __user *arg,","line":678,"approx":null}]}]},{"title":"讓一個核心 thread 盯著提交圈","goal":"提交不需要 system call。","problem":"批次再大，每批還是要一次 \u003ccode>io_uring_enter\u003c/code>。開了多種硬體漏洞緩解的機器上，進出核心不便宜。可以讓核心那邊自己來看 \u003ccode>sq.tail\u003c/code>，但沒事做時不能一直燒 CPU。","lead":null,"blocks":[{"type":"p","html":"\u003ccode>IORING_SETUP_SQPOLL\u003c/code> 建一個 \u003ccode>iou-sqp-&lt;pid&gt;\u003c/code> thread。它迴圈檢查每個掛上來的 ring，有東西就呼叫同一個 \u003ccode>io_submit_sqes()\u003c/code>："},{"type":"code","file":"io_uring/sqpoll.c","abs":"/Volumes/LinuxSrc/linux/io_uring/sqpoll.c","title":"__io_sq_thread()（節錄）","start":223,"end":262,"lines":[{"n":234,"t":"    if (to_submit || !list_empty(&ctx->iopoll_list)) {","off":false},{"n":235,"t":"        const struct cred *creds = NULL;","off":false},{"n":236,"t":"","off":false},{"n":237,"t":"        io_sq_start_worktime(ist);","off":false},{"n":238,"t":"","off":false},{"n":239,"t":"        if (ctx->sq_creds != current_cred())","off":false},{"n":240,"t":"            creds = override_creds(ctx->sq_creds);","off":false,"k":"cred","refs":[],"state":null},{"n":241,"t":"","off":false},{"n":242,"t":"        mutex_lock(&ctx->uring_lock);","off":false},{"n":243,"t":"        if (!list_empty(&ctx->iopoll_list))","off":false},{"n":244,"t":"            io_do_iopoll(ctx, true);","off":false,"k":"poll","refs":[],"state":null},{"n":245,"t":"","off":false},{"n":246,"t":"        /*","off":false},{"n":247,"t":"         * Don't submit if refs are dying, good for io_uring_register(),","off":false},{"n":248,"t":"         * but also it is relied upon by io_ring_exit_work()","off":false},{"n":249,"t":"         */","off":false},{"n":250,"t":"        if (to_submit && likely(!percpu_ref_is_dying(&ctx->refs)) &&","off":false},{"n":251,"t":"            !(ctx->flags & IORING_SETUP_R_DISABLED))","off":false},{"n":252,"t":"            ret = io_submit_sqes(ctx, to_submit);","off":false,"k":"sub","refs":[],"state":null},{"n":253,"t":"        mutex_unlock(&ctx->uring_lock);","off":false}],"focus":{"cred":240,"poll":244,"sub":252},"note":null},{"type":"p","html":"它用建立 ring 的人的 \u003ccode>creds\u003c/code> 執行，權限不會變大。閒置超過 \u003ccode>sq_thread_idle\u003c/code>（沒指定是 1 秒）就準備睡。睡之前的順序很講究："},{"type":"code","file":"io_uring/sqpoll.c","abs":"/Volumes/LinuxSrc/linux/io_uring/sqpoll.c","title":"io_sq_thread()（節錄：睡前）","start":303,"end":472,"lines":[{"n":407,"t":"            bool needs_sched = true;","off":false},{"n":408,"t":"","off":false},{"n":409,"t":"            list_for_each_entry(ctx, &sqd->ctx_list, sqd_list) {","off":false},{"n":410,"t":"                atomic_or(IORING_SQ_NEED_WAKEUP,","off":false,"k":"flag","refs":[],"state":null},{"n":411,"t":"                        &ctx->rings->sq_flags);","off":false},{"n":412,"t":"                if ((ctx->flags & IORING_SETUP_IOPOLL) &&","off":false},{"n":413,"t":"                    !list_empty(&ctx->iopoll_list)) {","off":false},{"n":414,"t":"                    needs_sched = false;","off":false},{"n":415,"t":"                    break;","off":false},{"n":416,"t":"                }","off":false},{"n":417,"t":"","off":false},{"n":418,"t":"                /*","off":false},{"n":419,"t":"                 * Ensure the store of the wakeup flag is not","off":false},{"n":420,"t":"                 * reordered with the load of the SQ tail","off":false},{"n":421,"t":"                 */","off":false},{"n":422,"t":"                smp_mb__after_atomic();","off":false,"k":"mb","refs":[],"state":null},{"n":423,"t":"","off":false},{"n":424,"t":"                /*","off":false},{"n":425,"t":"                 * Nothing gets submitted before the ring is","off":false},{"n":426,"t":"                 * enabled, which comes with a wake up.","off":false},{"n":427,"t":"                 */","off":false},{"n":428,"t":"                if (READ_ONCE(ctx->flags) & IORING_SETUP_R_DISABLED)","off":false},{"n":429,"t":"                    continue;","off":false},{"n":430,"t":"","off":false},{"n":431,"t":"                if (io_sqring_entries(ctx)) {","off":false,"k":"chk","refs":[],"state":null}],"focus":{"flag":410,"mb":422,"chk":431},"note":null},{"type":"p","html":"先立旗標、放完整屏障、\u003cb>再看一次\u003c/b> tail。使用者那邊要對稱：寫完 tail、完整屏障、再看旗標。兩邊少任何一個屏障，就可能「使用者沒看到旗標、核心沒看到 tail」，請求沒人做。release/acquire 不夠，因為這是「我寫 A 讀 B、你寫 B 讀 A」的情形。"},{"type":"fig","fig":{"type":"table","id":"dekker","title":"兩邊的對稱寫法","cols":["步驟","使用者","SQ thread"],"rows":[{"cells":["1. 寫","\u003ccode>sq.tail\u003c/code>","\u003ccode>NEED_WAKEUP\u003c/code>"]},{"cells":["2. 屏障","完整屏障","\u003ccode>smp_mb__after_atomic()\u003c/code>"]},{"cells":["3. 讀","\u003ccode>NEED_WAKEUP\u003c/code>，有就 \u003ccode>enter(SQ_WAKEUP)\u003c/code>","\u003ccode>sq.tail\u003c/code>，有東西就不睡"]}]}},{"type":"conclude","html":"SQPOLL 只在持續忙碌時省掉 system call。\u003cb>旗標不能不看。\u003c/b>代價是一顆在忙時滿載的 CPU。","proof":"\u003ccode>run.sh sqpoll\u003c/code>：閒置 500 ms 後 \u003ccode>NEED_WAKEUP=1\u003c/code>；只寫 tail，200 ms 後 CQ 仍是 0 筆；\u003ccode>enter(SQ_WAKEUP)\u003c/code> 之後 1 筆。GDB 量到 \u003ccode>io_submit_sqes\u003c/code> 在 \u003ccode>iou-sqp\u003c/code> thread 裡執行。","cite":[{"file":"io_uring/sqpoll.c","abs":"/Volumes/LinuxSrc/linux/io_uring/sqpoll.c","has":"ctx->sq_thread_idle = HZ;","line":525,"approx":null}]}]},{"title":"用輪詢代替中斷收磁碟完成","goal":"極低延遲的裝置上，省掉完成中斷。","problem":"高速 NVMe 的一次讀取是微秒等級。中斷的進出、喚醒、排程加起來佔很大比例。如果 CPU 本來就打算等，不如直接問裝置「好了沒」。","lead":null,"blocks":[{"type":"p","html":"\u003ccode>IORING_SETUP_IOPOLL\u003c/code> 的 ring 只接受直接 I/O，且檔案要有 \u003ccode>->iopoll\u003c/code>。請求帶 \u003ccode>IOCB_HIPRI\u003c/code> 送下去，完成靠應用程式進核心時去撈："},{"type":"code","file":"io_uring/rw.c","abs":"/Volumes/LinuxSrc/linux/io_uring/rw.c","title":"io_do_iopoll()（節錄）","start":1323,"end":1390,"lines":[{"n":1343,"t":"    list_for_each_entry(req, &ctx->iopoll_list, iopoll_node) {","off":false,"k":"loop","refs":[],"state":null},{"n":1344,"t":"        int ret;","off":false},{"n":1345,"t":"","off":false},{"n":1346,"t":"        /*","off":false},{"n":1347,"t":"         * Move completed and retryable entries to our local lists.","off":false},{"n":1348,"t":"         * If we find a request that requires polling, break out","off":false},{"n":1349,"t":"         * and complete those lists first, if we have entries there.","off":false},{"n":1350,"t":"         */","off":false},{"n":1351,"t":"        if (READ_ONCE(req->iopoll_completed))","off":false,"k":"done","refs":[],"state":null},{"n":1352,"t":"            break;","off":false},{"n":1353,"t":"","off":false},{"n":1354,"t":"        if (ctx->flags & IORING_SETUP_HYBRID_IOPOLL)","off":false},{"n":1355,"t":"            ret = io_uring_hybrid_poll(req, &iob, poll_flags);","off":false},{"n":1356,"t":"        else","off":false},{"n":1357,"t":"            ret = io_uring_classic_poll(req, &iob, poll_flags);","off":false,"k":"p","refs":[],"state":null}],"focus":{"loop":1343,"done":1351,"p":1357},"note":null},{"type":"p","html":"block 裝置要有 poll queue 才行。沒有的話，帶 \u003ccode>REQ_POLLED\u003c/code> 的 bio 直接以「不支援」結束："},{"type":"code","file":"block/blk-core.c","abs":"/Volumes/LinuxSrc/linux/block/blk-core.c","title":"__submit_bio()（節錄）","start":669,"end":683,"lines":[{"n":676,"t":"        if ((bio->bi_opf & REQ_POLLED) &&","off":false},{"n":677,"t":"            !(disk->queue->limits.features & BLK_FEAT_POLL))","off":false},{"n":678,"t":"            bio_endio_status(bio, BLK_STS_NOTSUPP);","off":false}],"focus":{},"note":null},{"type":"p","html":"注意這個錯誤出現在 \u003cb>CQE 的 \u003ccode>res\u003c/code>\u003c/b>，不是 setup 或 enter。IOPOLL ring 上的非 I/O 操作（沒標 \u003ccode>.iopoll\u003c/code>）則在提交時回 \u003ccode>-EINVAL\u003c/code>。"},{"type":"aside","kind":"deep","html":"\u003cp>NVMe 用模組參數 \u003ccode>nvme.poll_queues\u003c/code>、virtio-blk 用 \u003ccode>virtio_blk.poll_queues\u003c/code> 開 poll queue。\u003ccode>IORING_SETUP_HYBRID_IOPOLL\u003c/code> 先睡一小段再開始輪詢，省 CPU。IOPOLL 和 SQPOLL 可以一起開，輪詢改由 SQ thread 做。\u003c/p>","limit":null,"title":null},{"type":"conclude","html":"IOPOLL 把「誰通知誰」反過來。\u003cb>需要裝置和驅動配合\u003c/b>，而且 CPU 在等的時候不能做別的事。本章不量效能：QEMU 的數字沒有意義。","proof":"\u003ccode>run.sh iopoll\u003c/code>：\u003ccode>iopoll: user_data=1 res=-95\u003c/code>（\u003ccode>EOPNOTSUPP\u003c/code>）。\u003ccode>POLLQ=1 run.sh iopoll\u003c/code>：\u003ccode>res=4096\u003c/code>。","cite":[{"file":"io_uring/rw.c","abs":"/Volumes/LinuxSrc/linux/io_uring/rw.c","has":"if (!(kiocb->ki_flags & IOCB_DIRECT) || !file->f_op->iopoll)","line":864,"approx":null}]}]},{"title":"把有先後關係的請求串起來","goal":"「寫完才 fsync」這種順序一次交出去，不用在使用者空間等。","problem":"同一批 SQE 之間沒有順序保證。有些操作就是有依賴。如果每一步都收 CQE 再交下一步，批次就沒了。","lead":null,"blocks":[{"type":"p","html":"SQE 加 \u003ccode>IOSQE_IO_LINK\u003c/code>，下一個 SQE 接在它後面。提交時只有鏈頭會 issue："},{"type":"code","file":"io_uring/io_uring.c","abs":"/Volumes/LinuxSrc/linux/io_uring/io_uring.c","title":"io_submit_sqe()（節錄：組鏈）","start":2015,"end":2069,"lines":[{"n":2041,"t":"    if (unlikely(link->head)) {","off":false},{"n":2042,"t":"        trace_io_uring_link(req, link->last);","off":false},{"n":2043,"t":"        io_req_sqe_copy(req, IO_URING_F_INLINE);","off":false},{"n":2044,"t":"        link->last->link = req;","off":false,"k":"add","refs":[],"state":null},{"n":2045,"t":"        link->last = req;","off":false},{"n":2046,"t":"","off":false},{"n":2047,"t":"        if (req->flags & IO_REQ_LINK_FLAGS)","off":false,"k":"more","refs":[],"state":null},{"n":2048,"t":"            return 0;","off":false},{"n":2049,"t":"        /* last request of the link, flush it */","off":false},{"n":2050,"t":"        req = link->head;","off":false,"k":"fl","refs":[],"state":null},{"n":2051,"t":"        link->head = NULL;","off":false},{"n":2052,"t":"        if (req->flags & (REQ_F_FORCE_ASYNC | REQ_F_FAIL))","off":false},{"n":2053,"t":"            goto fallback;","off":false}],"focus":{"add":2044,"more":2047,"fl":2050},"note":null},{"type":"p","html":"前一個完成、回收時，\u003ccode>io_queue_next()\u003c/code> 把下一個排成 task_work。前一個\u003cb>失敗\u003c/b>時，後面整串以 \u003ccode>-ECANCELED\u003c/code> 結束。"},{"type":"fig","fig":{"type":"table","id":"lnk","title":"短讀算不算失敗（量到的結果）","cols":["情況","鏈的第 2 個"],"rows":[{"cells":["讀滿 4096","照常執行"]},{"cells":["只讀到 10 byte，\u003ccode>IO_LINK\u003c/code>","\u003ccode>-ECANCELED\u003c/code>（-125），第 3 個也是"]},{"cells":["只讀到 10 byte，\u003ccode>IO_HARDLINK\u003c/code>","照常執行"]}],"caption":"讀寫的結果不等於要求的長度，就標記為失敗。"}},{"type":"code","file":"io_uring/rw.c","abs":"/Volumes/LinuxSrc/linux/io_uring/rw.c","title":"static void __io_complete_rw_common(struct io_kiocb *req, long res)","start":542,"end":552,"lines":[{"n":542,"t":"static void __io_complete_rw_common(struct io_kiocb *req, long res)","off":false},{"n":543,"t":"{","off":false},{"n":544,"t":"    if (res == req->cqe.res)","off":false,"k":"eq","refs":[],"state":null},{"n":545,"t":"        return;","off":false},{"n":546,"t":"    if ((res == -EOPNOTSUPP || res == -EAGAIN) && io_rw_should_reissue(req)) {","off":false},{"n":547,"t":"        req->flags |= REQ_F_REISSUE | REQ_F_BL_NO_RECYCLE;","off":false},{"n":548,"t":"    } else {","off":false},{"n":549,"t":"        req_set_fail(req);","off":false,"k":"f","refs":[],"state":null},{"n":550,"t":"        req->cqe.res = res;","off":false},{"n":551,"t":"    }","off":false},{"n":552,"t":"}","off":false}],"focus":{"eq":544,"f":549},"note":null},{"type":"p","html":"鏈只保證\u003cb>順序\u003c/b>，不傳資料。讀到的長度不會自動變成下一個寫入的長度。"},{"type":"conclude","html":"\u003ccode>IO_LINK\u003c/code> 是「成功才繼續」，短讀寫也算不成功。\u003cb>需要無論如何都做時用 \u003ccode>IO_HARDLINK\u003c/code>\u003c/b>。","proof":"\u003ccode>run.sh link\u003c/code>：\u003ccode>soft: user_data=2 res=-125\u003c/code>；\u003ccode>hard: user_data=2 res=0\u003c/code>。"}]},{"title":"讓一個請求持續產生結果","goal":"一個 accept 或 recv 的 SQE，每來一個事件出一個 CQE。","problem":"伺服器的接收是「做完馬上再交一個一模一樣的」。每次重交要付一次準備和掛 poll 的成本。另外，一萬個閒置連線如果各自先給一個緩衝區，大部分記憶體在空等。","lead":null,"blocks":[{"type":"p","html":"兩個機制一起解決。\u003cb>multishot\u003c/b>：請求做完不結束，CQE 帶 \u003ccode>IORING_CQE_F_MORE\u003c/code> 表示後面還有。\u003cb>provided buffer ring\u003c/b>：應用程式另外登記一圈緩衝區，資料\u003cb>到了\u003c/b>核心才挑一個："},{"type":"code","file":"io_uring/kbuf.c","abs":"/Volumes/LinuxSrc/linux/io_uring/kbuf.c","title":"static struct io_br_sel io_ring_buffer_select(struct io_kiocb *req, size_t *len, …)","start":193,"end":229,"lines":[{"n":203,"t":"    tail = smp_load_acquire(&br->tail);","off":false,"k":"t","refs":[],"state":null},{"n":204,"t":"    if (unlikely(tail == head))","off":false,"k":"e","refs":[],"state":null},{"n":205,"t":"        return sel;","off":false},{"n":206,"t":"","off":false},{"n":207,"t":"    if ((__u16)(head + 1) == tail)","off":false},{"n":208,"t":"        req->flags |= REQ_F_BL_EMPTY;","off":false},{"n":209,"t":"","off":false},{"n":210,"t":"    buf = io_ring_head_to_buf(br, head, bl->mask);","off":false},{"n":211,"t":"    buf_len = READ_ONCE(buf->len);","off":false},{"n":212,"t":"    if (*len == 0 || *len > buf_len)","off":false},{"n":213,"t":"        *len = buf_len;","off":false},{"n":214,"t":"    sel.addr = u64_to_user_ptr(READ_ONCE(buf->addr));","off":false},{"n":215,"t":"    if (unlikely(!access_ok(sel.addr, *len))) {","off":false,"k":"ok","refs":[],"state":null},{"n":216,"t":"        sel.addr = NULL;","off":false},{"n":217,"t":"        return sel;","off":false},{"n":218,"t":"    }","off":false},{"n":219,"t":"    req->flags |= REQ_F_BUFFER_RING | REQ_F_BUFFERS_COMMIT;","off":false},{"n":220,"t":"    req->buf_index = READ_ONCE(buf->bid);","off":false,"k":"bid","refs":[],"state":null}],"focus":{"t":203,"e":204,"ok":215,"bid":220},"note":null},{"type":"p","html":"這又是一個共享的圈：應用程式寫 \u003ccode>tail\u003c/code>，核心推進自己的 \u003ccode>head\u003c/code>。挑中的緩衝區編號放在 \u003ccode>cqe.flags\u003c/code> 高 16 位。收完一次，multishot 這樣決定要不要繼續："},{"type":"code","file":"io_uring/net.c","abs":"/Volumes/LinuxSrc/linux/io_uring/net.c","title":"io_recv_finish()（節錄）","start":870,"end":954,"lines":[{"n":929,"t":"    if ((req->flags & REQ_F_APOLL_MULTISHOT) && !mshot_finished &&","off":false},{"n":930,"t":"        io_req_post_cqe(req, sel->val, cflags | IORING_CQE_F_MORE)) {","off":false,"k":"post","refs":[],"state":null},{"n":931,"t":"        sel->val = IOU_RETRY;","off":false},{"n":932,"t":"        io_mshot_prep_retry(req, kmsg);","off":false},{"n":933,"t":"        /* Known not-empty or unknown state, retry */","off":false},{"n":934,"t":"        if (cflags & IORING_CQE_F_SOCK_NONEMPTY || kmsg->msg.msg_inq \u003c 0) {","off":false},{"n":935,"t":"            if (sr->nr_multishot_loops++ \u003c MULTISHOT_MAX_RETRY &&","off":false,"k":"cap","refs":[],"state":null},{"n":936,"t":"                !(sr->flags & IORING_RECV_MSHOT_CAP)) {","off":false},{"n":937,"t":"                return false;","off":false}],"focus":{"post":930,"cap":935},"note":null},{"type":"p","html":"\u003ccode>MULTISHOT_MAX_RETRY\u003c/code>（32）讓一個很忙的 socket 不能獨佔 task_work。緩衝區用完時，請求以 \u003ccode>-ENOBUFS\u003c/code> 結束，\u003cb>沒有 \u003ccode>F_MORE\u003c/code>\u003c/b>。應用程式要補緩衝區、重新交。"},{"type":"fig","fig":{"type":"queue","id":"br","title":"4 個緩衝區的圈","ring":true,"slots":[{"id":"b0","label":"bid 0 已用","cls":"hot","idx":0},{"id":"b1","label":"bid 1 已用","cls":"hot","idx":1},{"id":"b2","label":"bid 2 可用","cls":"ok","idx":2},{"id":"b3","label":"bid 3 可用","cls":"ok","idx":3}],"ptrs":[{"id":"bh","label":"head（核心）","at":2},{"id":"bt","label":"tail = 4","at":0}],"caption":"收了兩則訊息後。用完的緩衝區要應用程式放回圈裡、再推 tail。"}},{"type":"conclude","html":"\u003cb>手法：把「重新提交」和「事先配緩衝區」都拿掉。\u003c/b>處理 CQE 的程式一定要看 \u003ccode>F_MORE\u003c/code>：沒有就是這個請求結束了。","proof":"\u003ccode>run.sh mshot\u003c/code>：1 個 SQE，4 次 send 得到 4 個 \u003ccode>MORE=1\u003c/code> 的 CQE（bid 0～3）；第 4 次同時多一個 \u003ccode>res=-105\u003c/code>（\u003ccode>ENOBUFS\u003c/code>）、\u003ccode>MORE=0\u003c/code>。","cite":[{"file":"io_uring/net.c","abs":"/Volumes/LinuxSrc/linux/io_uring/net.c","has":"mshot_finished = ret \u003c= 0;","line":1305,"approx":null}]}]},{"title":"從外面看出一個 ring 在做什麼","goal":"服務變慢或卡住時，不改程式就知道請求停在哪。","problem":"這些省法都減少了 system call。\u003ccode>strace\u003c/code> 因此幾乎看不到東西：提交是寫記憶體，SQPOLL 模式下連 \u003ccode>enter\u003c/code> 都沒有。需要別的觀察點。","lead":null,"blocks":[{"type":"p","html":"第一個是 \u003ccode>/proc/&lt;pid&gt;/fdinfo/&lt;ring fd&gt;\u003c/code>。它列出 SQ／CQ 的 index、還沒收的 CQE、SQ thread 的 CPU 時間、登記的檔案和緩衝區，以及下面兩段："},{"type":"code","file":"io_uring/fdinfo.c","abs":"/Volumes/LinuxSrc/linux/io_uring/fdinfo.c","title":"__io_uring_show_fdinfo()（節錄）","start":60,"end":268,"lines":[{"n":247,"t":"    seq_puts(m, \"PollList:\\n\");","off":false,"k":"pl","refs":[],"state":null},{"n":248,"t":"    for (i = 0; i \u003c (1U \u003c\u003c ctx->cancel_table.hash_bits); i++) {","off":false},{"n":249,"t":"        struct io_hash_bucket *hb = &ctx->cancel_table.hbs[i];","off":false},{"n":250,"t":"        struct io_kiocb *req;","off":false},{"n":251,"t":"","off":false},{"n":252,"t":"        hlist_for_each_entry(req, &hb->list, hash_node)","off":false},{"n":253,"t":"            seq_printf(m, \"  op=%d, task_works=%d\\n\", req->opcode,","off":false,"k":"op","refs":[],"state":null},{"n":254,"t":"                    task_work_pending(req->tctx->task));","off":false},{"n":255,"t":"    }","off":false},{"n":256,"t":"","off":false},{"n":257,"t":"    seq_puts(m, \"CqOverflowList:\\n\");","off":false}],"focus":{"pl":247,"op":253},"note":null},{"type":"p","html":"\u003ccode>PollList\u003c/code> 是掛在 poll 上等事件的請求。\u003ccode>op=\u003c/code> 是 opcode 編號。整個內容要拿到 \u003ccode>uring_lock\u003c/code> 才印得出來，而且用 \u003ccode>mutex_trylock\u003c/code>：\u003cb>拿不到就什麼都不印\u003c/b>。空白輸出不代表 ring 是空的。"},{"type":"p","html":"第二個是 tracepoint（\u003ccode>events/io_uring/\u003c/code>）。前幾回用的就是它。"},{"type":"fig","fig":{"type":"table","id":"diag","title":"症狀對照","cols":["看到","代表","下一步"],"rows":[{"cells":["很多 \u003ccode>iou-wrk\u003c/code> thread","請求走最慢的路","查是不是 ext4 buffered 寫入、fsync、或檔案不支援 NOWAIT"]},{"cells":["\u003ccode>queue_async_work\u003c/code> 很多","同上","看 opcode 和目標檔案"]},{"cells":["\u003ccode>cqe_overflow\u003c/code>","CQ 收得太慢","限制在飛數量或加大 CQ（\u003ccode>IORING_SETUP_CQSIZE\u003c/code>）"]},{"cells":["\u003ccode>PollList\u003c/code> 一直在","對端沒送資料","考慮 linked timeout 或取消"]},{"cells":["CQ 不動、行程在使用者空間轉","DEFER_TASKRUN 沒呼叫 enter，或 SQPOLL 睡著","檢查 \u003ccode>sq_flags\u003c/code>"]}]}},{"type":"conclude","html":"\u003cb>先看請求走哪條路，再談調效能。\u003c/b>\u003ccode>fdinfo\u003c/code> 看目前停在哪，tracepoint 看走過哪裡。","proof":"\u003ccode>run.sh overflow\u003c/code>：\u003ccode>SqTail: 20\u003c/code>、\u003ccode>CqTail: 8\u003c/code>、\u003ccode>CqOverflowList\u003c/code> 從 \u003ccode>user_data=9\u003c/code> 開始。\u003ccode>run.sh cancel\u003c/code>：\u003ccode>PollList\u003c/code> 有 \u003ccode>op=22, task_works=0\u003c/code>（22 是 \u003ccode>IORING_OP_READ\u003c/code>）。","cite":[{"file":"io_uring/fdinfo.c","abs":"/Volumes/LinuxSrc/linux/io_uring/fdinfo.c","has":"if (mutex_trylock(&ctx->uring_lock)) {","line":283,"approx":null}]}]}],"minutes":13,"prev":{"n":4,"title":"把結果送回 CQ","href":"04-complete.html","ready":true},"nextCh":{"n":6,"title":"這個介面的邊界與風險","href":"06-boundary.html","ready":true},"toc":[{"n":1,"title":"用兩個共享的圈交工作和收結果","href":"01-shared-ring.html"},{"n":2,"title":"提交當下就先做一次","href":"02-submit.html"},{"n":3,"title":"不能馬上做完時的三條路","href":"03-eagain.html"},{"n":4,"title":"把結果送回 CQ","href":"04-complete.html"},{"n":5,"title":"把每個請求的固定成本再省掉","href":"05-cost.html"},{"n":6,"title":"這個介面的邊界與風險","href":"06-boundary.html"}],"meta":{"branch":"HEAD","commit":"87b69755cfd3","sha":"87b69755cfd30f028f8f8822a7f1ea88036f7d88","dirty":[],"generated":"2026-12-25 09:47","config":{"path":"/Users/robert/Desktop/linux-tutor/builds/b3/.config","hash":"11bfbc94145caa1a"},"files":["io_uring/io_uring.c","io_uring/rsrc.h","io_uring/rsrc.c","io_uring/sqpoll.c","io_uring/rw.c","block/blk-core.c","io_uring/kbuf.c","io_uring/net.c","io_uring/fdinfo.c"],"variant":"Linux 7.4（87b69755cfd3），arm64，build B3：CONFIG_IO_URING=y、CONFIG_IO_WQ=y、CONFIG_AIO=y、CONFIG_IO_URING_BPF=y、CONFIG_IO_URING_ZCRX=y、CONFIG_PREEMPT=y；QEMU TCG、2 核","root":"/Volumes/LinuxSrc/linux"}};
+/*__END__*/
+(function () {
+'use strict';
+const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const NUM = ['零','一','二','三','四','五','六','七','八','九','十','十一','十二','十三','十四','十五','十六','十七','十八','十九','二十'];
+const cn = n => NUM[n] || String(n);
+const SVGNS = 'http://www.w3.org/2000/svg';
+const tw = (s, size) => [...String(s)].reduce((w, ch) => w + (ch.charCodeAt(0) > 0x2e80 ? size : size * 0.58), 0);
+const ref = id => (id ? ` data-ref="${esc(id)}"` : '');
+
+// theme
+const root = document.documentElement;
+try { const t = localStorage.getItem('cs-theme'); if (t) root.dataset.theme = t; } catch (e) {}
+$('#theme').onclick = () => {
+  const dark = root.dataset.theme ? root.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+  root.dataset.theme = dark ? 'light' : 'dark';
+  try { localStorage.setItem('cs-theme', root.dataset.theme); } catch (e) {}
+};
+
+// ---------- C-ish syntax highlighting (per line, with block-comment state) ----------
+const KW = new Set('if else switch case default for while do break continue return goto struct union enum typedef static inline const volatile extern sizeof fallthrough unsigned signed void register __always_inline likely unlikely'.split(' '));
+const TY = /^(u8|u16|u32|u64|s8|s16|s32|s64|__u8|__u16|__u32|__u64|__be16|__be32|__le16|__le32|int|char|bool|long|short|size_t|ssize_t|uint\d+_t|int\d+_t|float|double)$/;
+function hl(line, st) {
+  let out = '', i = 0;
+  const push = (cls, s) => { out += cls ? `<span class="tk-${cls}">${esc(s)}</span>` : esc(s); };
+  if (!st.com && /^\s*#/.test(line)) { const m = line.match(/^(\s*#\s*\w+)(.*)$/); if (m) { push('pp', m[1]); line = m[2]; } }
+  while (i < line.length) {
+    if (st.com) { const e = line.indexOf('*/', i); if (e < 0) { push('com', line.slice(i)); return out; } push('com', line.slice(i, e + 2)); i = e + 2; st.com = false; continue; }
+    const r = line.slice(i);
+    let m;
+    if (r.startsWith('//')) { push('com', r); break; }
+    if (r.startsWith('/*')) { st.com = true; push('com', '/*'); i += 2; continue; }
+    if ((m = r.match(/^"(\\.|[^"\\])*"?/)) || (m = r.match(/^'(\\.|[^'\\])*'?/))) { push('str', m[0]); i += m[0].length; continue; }
+    if ((m = r.match(/^(0[xX][0-9a-fA-F]+|\d+)[uUlL]*\b/))) { push('num', m[0]); i += m[0].length; continue; }
+    if ((m = r.match(/^[A-Za-z_]\w*/))) { const w = m[0]; push(KW.has(w) ? 'kw' : TY.test(w) ? 'ty' : null, w); i += w.length; continue; }
+    push(null, line[i]); i++;
+  }
+  return out;
+}
+
+// ---------- figures ----------
+function el(tag, attrs, parent) { const e = document.createElementNS(SVGNS, tag); for (const [k, v] of Object.entries(attrs || {})) if (v != null) e.setAttribute(k, v); if (parent) parent.appendChild(e); return e; }
+function svgText(parent, x, y, s, o = {}) { const t = el('text', { x, y, 'text-anchor': o.anchor || 'middle', 'font-size': o.size || 13, 'font-weight': o.bold ? 700 : null, class: o.cls || null, 'dominant-baseline': 'middle' }, parent); t.textContent = s; return t; }
+function marker(svg, id, color) {
+  let defs = svg.querySelector('defs') || el('defs', {}, svg);
+  if (defs.querySelector('#' + id)) return;
+  const m = el('marker', { id, viewBox: '0 0 10 10', refX: 9, refY: 5, markerWidth: 7, markerHeight: 7, orient: 'auto-start-reverse' }, defs);
+  el('path', { d: 'M0,0 L10,5 L0,10 z', style: `fill:${color}` }, m);
+}
+let UID = 0;
+
+function drawMemory(f, host, stateName) {
+  const states = f.states || [{ name: '', regions: f.regions, ptrs: f.ptrs, spans: f.spans, note: f.note }];
+  const st = states.find(s => s.name === stateName) || states[0];
+  const W = 820, barH = 58;
+  const total = st.regions.reduce((n, r) => n + r.w, 0);
+  // proportional widths with a floor wide enough for a short label, then rescale to the full width
+  const minW = Math.min(110, W / st.regions.length - 4);
+  let ws = st.regions.map(r => Math.max(minW, (r.w / total) * W));
+  const k = W / ws.reduce((a, b) => a + b, 0); ws = ws.map(w => w * k);
+  const xs = []; ws.reduce((x, w, i) => (xs[i] = x, x + w), 0);
+  let ptrs = (st.ptrs || []).map(p => { const [rid, edge] = p.at.split(':'); const i = st.regions.findIndex(r => r.id === rid); return { ...p, x: xs[i] + (edge === 'end' ? ws[i] : 0), side: p.side || 'top' }; });
+  // pointers at the same address share one label: "data_meta = data"
+  const merged = [];
+  for (const p of ptrs) { const q = merged.find(m => Math.abs(m.x - p.x) < 0.5 && m.side === p.side); if (q) { q.label += ' = ' + p.label; q.id += ' ' + p.id; } else merged.push({ ...p }); }
+  ptrs = merged;
+  // stack labels so they do not overlap
+  const levels = { top: [], bottom: [] };
+  for (const p of ptrs.sort((a, b) => a.x - b.x)) {
+    const w = tw(p.label, 13) + 14, L = levels[p.side];
+    p.lx = Math.min(Math.max(p.x, w / 2 - 14), W + 14 - w / 2);
+    let lv = 0; while (L[lv] != null && L[lv] > p.lx - w / 2 - 4) lv++;
+    L[lv] = p.lx + w / 2; p.lv = lv; p.w = w;
+  }
+  // spans: a bracket under (or over) a run of regions, e.g. "headroom 256 B" from the first to the last region it covers
+  const spans = (st.spans || []).map(s => { const a = st.regions.findIndex(r => r.id === s.from), b = st.regions.findIndex(r => r.id === s.to); return { ...s, x1: xs[a] + 2, x2: xs[b] + ws[b] - 2, side: s.side || 'bottom' }; });
+  const spanH = side => (spans.some(s => s.side === side) ? 34 : 0);
+  const topH = levels.top.length * 26 + (levels.top.length ? 18 : 6) + spanH('top'), botH = levels.bottom.length * 26 + (levels.bottom.length ? 18 : 6) + spanH('bottom');
+  const H = topH + barH + botH + 4;
+  const svg = el('svg', { viewBox: `-14 0 ${W + 28} ${H}`, role: 'img' });
+  marker(svg, 'pa' + (++UID), 'var(--ptr)'); const mid = 'pa' + UID;
+  const y0 = topH;
+  st.regions.forEach((r, i) => {
+    const g = el('g', { 'data-ref': r.id }, svg);
+    el('rect', { x: xs[i] + 1, y: y0, width: ws[i] - 2, height: barH, rx: 4, class: 'c-' + (r.cls || 'data').split(' ')[0], 'stroke-width': 1.4 }, g);
+    // 13px when it fits; narrow boxes shrink before truncating, so no information is lost. Full text is in the tooltip.
+    const room = ws[i] - 10, size = s => (tw(s, 13) <= room ? 13 : tw(s, 11.5) <= room ? 11.5 : 10.5);
+    const fit = (s, z) => { let t = String(s); while (t.length > 1 && tw(t, z) > room) t = t.slice(0, -1); return t === String(s) ? t : t.slice(0, -1) + '…'; };
+    const zl = size(r.label), zs = r.sub ? size(r.sub) : 13;
+    svgText(g, xs[i] + ws[i] / 2, y0 + (r.sub ? barH / 2 - 10 : barH / 2), fit(r.label, zl), { bold: true, size: zl });
+    if (r.sub) svgText(g, xs[i] + ws[i] / 2, y0 + barH / 2 + 11, fit(r.sub, zs), { size: zs, cls: 'm' });
+    el('title', {}, g).textContent = r.label + (r.sub ? ' · ' + r.sub : '');
+  });
+  for (const s of spans) {
+    const g = el('g', { 'data-ref': s.id }, svg), dn = s.side === 'bottom';
+    const by = dn ? y0 + barH + 8 : y0 - 8, tick = dn ? -5 : 5;
+    el('path', { d: `M${s.x1},${by + tick} L${s.x1},${by} L${s.x2},${by} L${s.x2},${by + tick}`, style: 'fill:none;stroke:var(--mute);stroke-width:1.4' }, g);
+    svgText(g, (s.x1 + s.x2) / 2, by + (dn ? 13 : -13), s.label, { size: 13, cls: 'm' });
+  }
+  for (const p of ptrs) {
+    const g = el('g', { 'data-ref': p.id }, svg);
+    const ly = p.side === 'top' ? topH - spanH('top') - 16 - p.lv * 26 : y0 + barH + spanH('bottom') + 16 + p.lv * 26;
+    const ey = p.side === 'top' ? y0 - 1 : y0 + barH + 1;
+    const sy = ly + (p.side === 'top' ? 10 : -10);
+    el('path', { d: p.lx === p.x ? `M${p.x},${sy} L${p.x},${ey}` : `M${p.lx},${sy} L${p.lx},${(sy + ey) / 2} L${p.x},${(sy + ey) / 2} L${p.x},${ey}`, style: 'stroke:var(--ptr);stroke-width:1.5;fill:none', 'marker-end': `url(#${mid})` }, g);
+    el('rect', { x: p.lx - p.w / 2, y: ly - 10, width: p.w, height: 20, rx: 10, style: 'fill:var(--panel);stroke:var(--ptr);stroke-width:1' }, g);
+    svgText(g, p.lx, ly + 1, p.label, { size: 13, cls: 'mono' });
+  }
+  host.replaceChildren(svg);
+  return st;
+}
+
+function drawFlow(f, host, ctx) {
+  const nodes = f.nodes, cols = Math.max(...nodes.map(n => n.col)) + 1, rows = Math.max(...nodes.map(n => n.row)) + 1;
+  const W = 820, padX = 12, nw = Math.min(f.nodeW || 168, (W - padX * 2) / cols - 22), nh = f.nodeH || 54, rowH = nh + (f.gapY || 46);
+  const colW = (W - padX * 2) / cols, H = rows * rowH - (f.gapY || 46) + 24;
+  // a node is as wide as its label needs (up to its column span), centred in its cell
+  const pos = {};
+  for (const n of nodes) {
+    const cell = (n.span || 1) * colW, want = Math.max(nw, tw(n.label, 13.5) + 26, n.sub ? tw(n.sub, 13) + 20 : 0);
+    const w = n.span > 1 ? cell - (colW - nw) : Math.min(cell - 10, want);
+    pos[n.id] = { x: padX + n.col * colW + (cell - w) / 2, y: 12 + n.row * rowH, w, h: nh };
+  }
+  const svg = el('svg', { viewBox: `0 0 ${W} ${H}`, role: 'img' });
+  const COL = { call: 'var(--e-call)', data: 'var(--e-data)', drop: 'var(--e-drop)', pass: 'var(--e-pass)', redirect: 'var(--e-redirect)', back: 'var(--e-back)' };
+  for (const [k, c] of Object.entries(COL)) marker(svg, `fa-${k}-${UID + 1}`, c);
+  const mu = ++UID;
+  const edgeLayer = el('g', {}, svg), nodeLayer = el('g', {}, svg), labLayer = el('g', {}, svg);
+  const center = p => ({ x: p.x + p.w / 2, y: p.y + p.h / 2 });
+  const clip = (p, q) => { // point on p's border toward q
+    const c = center(p), dx = q.x - c.x, dy = q.y - c.y; if (!dx && !dy) return c;
+    const s = Math.min(Math.abs((p.w / 2 + 3) / (dx || 1e-9)), Math.abs((p.h / 2 + 3) / (dy || 1e-9)));
+    return { x: c.x + dx * s, y: c.y + dy * s };
+  };
+  for (const e of f.edges || []) {
+    const A = pos[e.from], B = pos[e.to], kind = e.kind || 'call';
+    let d, lx, ly;
+    if (e.route === 'hv' || e.route === 'vh') {
+      const a = center(A), b = center(B);
+      const corner = e.route === 'hv' ? { x: b.x, y: a.y } : { x: a.x, y: b.y };
+      const s = clip(A, corner), t = clip(B, corner);
+      d = `M${s.x},${s.y} L${corner.x},${corner.y} L${t.x},${t.y}`; lx = corner.x; ly = corner.y;
+    } else {
+      const s = clip(A, center(B)), t = clip(B, center(A));
+      d = `M${s.x},${s.y} L${t.x},${t.y}`; lx = (s.x + t.x) / 2; ly = (s.y + t.y) / 2;
+    }
+    const g = el('g', { 'data-ref': e.id || null }, edgeLayer);
+    el('path', { d, style: `fill:none;stroke:${COL[kind]};stroke-width:${kind === 'call' ? 1.5 : 2.2}`, 'stroke-dasharray': e.dashed || kind === 'back' ? '5 4' : null, 'marker-end': `url(#fa-${kind}-${mu})` }, g);
+    if (e.label) {
+      const lg = el('g', { 'data-ref': e.id || null }, labLayer);
+      const w = tw(e.label, 13) + 12;
+      el('rect', { x: lx - w / 2, y: ly - 10, width: w, height: 20, rx: 4, style: 'fill:var(--panel);opacity:.92' }, lg);
+      svgText(lg, lx, ly + 1, e.label, { size: 13, cls: kind === 'call' ? 'm' : null }).setAttribute('style', kind === 'call' ? '' : `fill:${COL[kind]};font-weight:600`);
+    }
+  }
+  for (const n of nodes) {
+    const p = pos[n.id], href = n.href || (n.ch != null && ctx && ctx.chHref ? ctx.chHref(n.ch) : null);
+    const g = el('g', { 'data-ref': n.id, class: href ? 'go' : null, style: n.dim ? 'opacity:.4' : null }, nodeLayer);
+    if (href) g.addEventListener('click', () => { location.href = href; });
+    const kind = n.kind || 'code';
+    el('rect', { x: p.x, y: p.y, width: p.w, height: p.h, rx: kind === 'hook' ? 12 : kind === 'hw' ? 2 : 7, class: 'n-' + kind, 'stroke-width': kind === 'hook' ? 2.2 : 1.4 }, g);
+    if (kind === 'hook' && n.badge) { el('rect', { x: p.x + p.w - 48, y: p.y - 9.5, width: 46, height: 19, rx: 9.5, style: 'fill:var(--pool-ink)' }, g); svgText(g, p.x + p.w - 25, p.y, n.badge, { size: 13, bold: true }).setAttribute('style', 'fill:var(--panel)'); }
+    const fit = (s, size) => { let t = String(s); while (t.length > 1 && tw(t, size) > p.w - 12) t = t.slice(0, -1); return t === String(s) ? t : t.slice(0, -1) + '…'; };
+    svgText(g, p.x + p.w / 2, p.y + (n.sub ? p.h / 2 - 9 : p.h / 2), fit(n.label, 13.5), { bold: true, size: 13.5, cls: /[_()]/.test(n.label) ? 'mono' : null });
+    if (n.sub) svgText(g, p.x + p.w / 2, p.y + p.h / 2 + 11, fit(n.sub, 13), { size: 13, cls: 'm' });
+    el('title', {}, g).textContent = n.label + (n.sub ? '\n' + n.sub : '');
+  }
+  host.replaceChildren(svg);
+}
+
+function drawQueue(f, host) {
+  const n = f.slots.length, W = 820, sw = Math.min(96, (W - 40) / n), x0 = (W - sw * n) / 2, y0 = f.ring ? 34 : 12, sh = 46;
+  const H = y0 + sh + 26 + ((f.ptrs || []).length ? 34 : 0);
+  const svg = el('svg', { viewBox: `0 0 ${W} ${H}` });
+  marker(svg, 'qa' + (++UID), 'var(--ptr)'); const mid = 'qa' + UID;
+  f.slots.forEach((s, i) => {
+    const g = el('g', { 'data-ref': s.id }, svg);
+    el('rect', { x: x0 + i * sw + 1, y: y0, width: sw - 2, height: sh, rx: 3, class: 'c-' + (s.cls || 'free'), 'stroke-width': 1.3 }, g);
+    svgText(g, x0 + i * sw + sw / 2, y0 + sh / 2, s.label, { size: 13, bold: !!s.cls && s.cls !== 'free' });
+    svgText(g, x0 + i * sw + sw / 2, y0 + sh + 11, String(s.idx ?? i), { size: 13, cls: 'm mono' });
+  });
+  if (f.ring) el('path', { d: `M${x0 + sw * n - sw / 2},${y0} C${x0 + sw * n},${y0 - 30} ${x0},${y0 - 30} ${x0 + sw / 2},${y0 - 2}`, style: 'fill:none;stroke:var(--e-back);stroke-dasharray:5 4;stroke-width:1.4', 'marker-end': `url(#${mid})` }, svg);
+  const used = {};
+  for (const p of f.ptrs || []) {
+    const lv = used[p.at] = (used[p.at] || 0) + 1, x = x0 + p.at * sw + sw / 2, y = y0 + sh + 22 + (lv - 1) * 0;
+    const g = el('g', { 'data-ref': p.id }, svg), w = tw(p.label, 13) + 12, ox = (lv - 1) * (w / 2 + 4);
+    el('path', { d: `M${x + ox},${y + 6} L${x},${y0 + sh + 18}`, style: 'stroke:var(--ptr);stroke-width:1.4;fill:none', 'marker-end': `url(#${mid})` }, g);
+    el('rect', { x: x + ox - w / 2, y: y + 6, width: w, height: 19, rx: 9, style: 'fill:var(--panel);stroke:var(--ptr)' }, g);
+    svgText(g, x + ox, y + 16, p.label, { size: 13, cls: 'mono' });
+  }
+  host.replaceChildren(svg);
+}
+
+function htmlFig(f) {
+  if (f.type === 'chain') {
+    return `<div class="chain hx">${f.items.map(it => `<div class="it d${it.depth || 0}${it.cls ? ' cl-' + it.cls : ''}" style="margin-left:${(it.depth || 0) * 22}px"${ref(it.id)}><span class="fn">${esc(it.fn)}</span>${it.file ? `<span class="fl">${esc(it.file)}</span>` : ''}${it.note ? `<span class="nt">${it.note}</span>` : ''}</div>`).join('')}</div>`;
+  }
+  if (f.type === 'struct') {
+    const list = f.structs || [{ name: f.name, fields: f.fields }];
+    return `<div class="structs hx">${list.map(s => `<div class="struct"><div class="sn">${esc(s.name)}</div>${s.fields.map(x => x.gap != null ? `<div class="fr gap">⋯ ${esc(x.gap || '')}</div>` : `<div class="fr${x.cls ? ' cl-' + x.cls : ''}"${ref(x.id)}><span class="nm">${esc(x.name)}</span><span class="ty">${esc(x.type || '')}</span>${x.val != null ? `<span class="vl">${esc(x.val)}</span>` : ''}${x.note ? `<span class="no">${x.note}</span>` : ''}</div>`).join('')}</div>`).join('')}</div>`;
+  }
+  if (f.type === 'table') {
+    return `<div class="tbl hx"><table><thead><tr>${f.cols.map(c => `<th>${c}</th>`).join('')}</tr></thead><tbody>${f.rows.map(r => `<tr${r.cls ? ` class="cl-${r.cls}"` : ''}${ref(r.id)}>${r.cells.map(c => `<td>${c}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+  }
+  return '';
+}
+
+const FIGS = {}; // id -> {f, host, sel}
+function figure(f, ctx) {
+  const box = document.createElement('figure'); box.className = 'fig'; box.id = 'fig-' + f.id; box.dataset.ref = f.id;
+  const states = f.type === 'memory' && f.states && f.states.length > 1 ? f.states : null;
+  box.innerHTML = `<div class="ft">${f.title ? `<span class="t">${esc(f.title)}</span>` : ''}${states ? `<div class="tabs">${states.map((s, i) => `<button type="button" data-st="${esc(s.name)}" class="${i ? '' : 'on'}">${esc(s.name)}</button>`).join('')}</div>` : ''}${f.hint !== false && (states || f.type === 'flow' || f.type === 'memory') ? '<span class="fx-hint">滑過程式碼或虛線字，圖上會亮</span>' : ''}</div><div class="body"></div>${f.type === 'memory' ? '<p class="stnote"></p>' : ''}${f.caption ? `<figcaption>${f.caption}</figcaption>` : ''}`;
+  const host = $('.body', box);
+  const rec = FIGS[f.id] = { f, host, box, sel: states ? states[0].name : null };
+  rec.show = name => {
+    const st = drawMemory(f, host, name);
+    const n = $('.stnote', box); if (n) n.innerHTML = st.note || '';
+    $$('.tabs button', box).forEach(b => b.classList.toggle('on', b.dataset.st === name));
+    relight();
+  };
+  if (f.type === 'memory') { rec.show(rec.sel); $$('.tabs button', box).forEach(b => b.onclick = () => { rec.sel = b.dataset.st; rec.show(rec.sel); }); }
+  else if (f.type === 'flow') drawFlow(f, host, ctx);
+  else if (f.type === 'queue') drawQueue(f, host);
+  else if (f.type === 'svg') host.innerHTML = f.svg;
+  else if (['anim', 'tree', 'timeline'].includes(f.type)) {
+    const el = document.createElement('div'); host.appendChild(el);
+    rec.anim = AnimFigure.mount(el, { ...f, title: '' }, { ref: f.id + '-', onDraw: () => { if (LIT) relight(); } });
+    if (f.title) el.setAttribute('aria-label', f.title);
+  }
+  else host.innerHTML = htmlFig(f);
+  return box;
+}
+
+// hover linking: anything with data-ref lights every element in the same section sharing an id; data-state previews a state
+let LIT = null;
+function relight() { if (LIT) light(LIT.scope, LIT.ids, true); }
+function light(scope, ids, on) {
+  $$('[data-ref]', scope).forEach(e => { if (e.matches('figure.fig')) return; const mine = e.dataset.ref.split(/\s+/); e.classList.toggle('lit', on && mine.some(x => ids.includes(x))); });
+}
+document.addEventListener('mouseover', ev => {
+  const t = ev.target.closest('[data-ref],[data-state]'); if (!t || t.matches('figure.fig')) return;
+  const scope = t.closest('section') || document;
+  if (t.dataset.state) { const [fid, name] = t.dataset.state.split(':'); const R = FIGS[fid]; if (R && R.show) { R.preview = true; R.show(name); } }
+  if (t.dataset.ref) { LIT = { scope, ids: t.dataset.ref.split(/\s+/) }; light(scope, LIT.ids, true); }
+});
+document.addEventListener('mouseout', ev => {
+  const t = ev.target.closest('[data-ref],[data-state]'); if (!t || t.matches('figure.fig')) return;
+  if (ev.relatedTarget && t.contains(ev.relatedTarget)) return;
+  if (t.dataset.state) { const R = FIGS[t.dataset.state.split(':')[0]]; if (R && R.preview) { R.preview = false; R.show(R.sel); } }
+  if (t.dataset.ref) { light(t.closest('section') || document, [], false); LIT = null; }
+});
+// touch: tap toggles the same thing
+document.addEventListener('click', ev => {
+  const t = ev.target.closest('.code .ln[data-ref],.code .ln[data-state],span[data-ref],span[data-state]'); if (!t) return;
+  const scope = t.closest('section') || document;
+  if (t.dataset.state) { const [fid, name] = t.dataset.state.split(':'); const R = FIGS[fid]; if (R) { R.sel = name; R.show(name); } }
+  if (t.dataset.ref) { LIT = { scope, ids: t.dataset.ref.split(/\s+/) }; light(scope, LIT.ids, true); }
+});
+
+// 線上讀者連到 GitHub 上固定 commit 的檔案；從本機開檔時連到 VS Code。build 產物與 module 沒有線上來源。
+function srcHref(file, abs, sha, n) {
+  if (location.protocol === 'file:') return `vscode://file/${encodeURI(abs)}:${n}`;
+  if (!file.startsWith('apps/') && /^[0-9a-f]{40}$/.test(sha || '')) return `https://github.com/torvalds/linux/blob/${sha}/${encodeURI(file)}#L${n}`;
+  return null;
+}
+const srcLink = (file, abs, n) => { const h = srcHref(file, abs || '', D.meta && D.meta.sha, n), t = `${esc(file)}:${n}`; return h ? `<a href="${h}">${t}</a>` : t; };
+// 章與章之間、連載與逐步圖解之間的連結
+function navHtml() {
+  const N = D.nav; if (!N) return '';
+  const viz = N.viz && N.viz.length ? `<div class="nextup"><div class="lb">本章逐步圖解</div><ul>${N.viz.map(v => `<li><a href="${esc(v.href)}">${esc(v.title)}</a></li>`).join('')}</ul></div>` : '';
+  const go = (l, dir, t) => (l ? `<a class="${dir}" href="${esc(l.href)}"><small>${t}</small>${esc(l.title)}</a>` : '<span style="visibility:hidden"></span>');
+  return `${viz}<div class="pn">${go(N.prev, 'l', '← 上一章')}${go(N.next, 'r', '下一章 →')}</div>`;
+}
+const labHtml = () => (D.lab ? `<section class="sec" id="lab"><h2><span>動手改：${esc(D.lab.title)}</span></h2>${D.lab.html}<details class="aside deep"><summary>看結果</summary>${D.lab.answer}</details></section>` : '');
+
+function codeBlock(b) {
+  const div = document.createElement('div'); div.className = 'code';
+  const st = { com: false };
+  const rows = b.lines.map((l, i) => {
+    // skipped lines may open or close a block comment: we are inside one only if the next marker is a close
+    if (l.gap) { const m = b.lines.slice(i + 1).map(x => x.t || '').join('\n').match(/\/\*|\*\//); st.com = !!m && m[0] === '*/'; }
+    if (l.gap) return `<div class="gap">⋯ 略過 ${l.gap} 行</div>`;
+    const h = hl(l.t, st);
+    const attrs = (l.refs && l.refs.length ? ` data-ref="${esc(l.refs.join(' '))}"` : '') + (l.state ? ` data-state="${esc(l.state)}"` : '');
+    return `<div class="ln${l.k ? ' fx' : ''}${l.off ? ' off' : ''}"${attrs}${l.off ? ' title="這段 #if 在所說明的組態下不會編進去"' : ''}><span class="no">${l.n}</span><span class="tx">${h || ' '}</span>${l.k ? `<span class="tag">${esc(l.k)}</span>` : ''}</div>`;
+  }).join('');
+  const first = b.lines.find(l => l.n);
+  div.innerHTML = `<div class="hd"><b>${esc(b.title)}</b><span class="f">${srcLink(b.file, b.abs, first ? first.n : b.start)}</span></div><pre>${rows}</pre>${b.note ? `<div class="note">${b.note}</div>` : ''}`;
+  return div;
+}
+const citeHtml = c => (c && c.length ? `<div class="cite">出處：${c.map(x => `<span title="${esc(x.has)}">${srcLink(x.file, x.abs, x.line)}</span>`).join('、')}</div>` : '');
+const walkHtml = w => (w ? `<a class="blk-walk" href="${esc(w.href)}">→ ${esc(w.label || '一步一步看')}</a>` : '');
+
+function chapter() {
+  document.title = `第${cn(D.n)}回 ${D.title} · ${D.series.title}`;
+  $('#crumb').innerHTML = `<a href="index.html">${esc(D.series.title)}</a> · 第${cn(D.n)}回 / 共 ${D.series.count} 回`;
+  const wrap = $('#wrap');
+  const toc = document.createElement('nav'); toc.className = 'toc';
+  const items = D.sections.map((s, i) => `<a href="#s${i + 1}" data-s="${i + 1}">${i + 1}. ${esc(s.title)}</a>`).join('') + (D.verify ? `<a href="#verify" data-s="verify">驗收</a>` : '') + `<a href="#recap" data-s="recap">本回小結</a>`;
+  toc.innerHTML = `<div class="h">第${cn(D.n)}回</div>${items}<details><summary>本回目錄</summary>${items}</details>`;
+  const art = document.createElement('article');
+  art.innerHTML = `<div class="hero"><span class="no">第${cn(D.n)}回</span><h1>${esc(D.title)}</h1>${D.predict ? `<div class="aside think"><div class="lb">先猜一題</div>${D.predict.q}<details><summary>看答案</summary>${D.predict.a}</details></div>` : ''}${D.goal ? `<div class="gp"><p><b class="t">總目標</b>${D.goal}</p>${D.done ? `<p><b class="t">完成後</b>${D.done}</p>` : ''}</div>` : `<p class="q">這一回要回答：<b>${D.question}</b></p>`}<div class="meta">約 ${D.minutes} 分鐘 · ${D.sections.length} 個小節</div></div>${D.recall ? `<div class="recall"><div class="lb">上回說到</div>${D.recall}</div>` : ''}`;
+  D.sections.forEach((s, i) => {
+    const sec = document.createElement('section'); sec.className = 'sec'; sec.id = 's' + (i + 1);
+    sec.innerHTML = `<h2><span class="k">${D.n}.${i + 1}</span><span>${esc(s.title)}</span></h2>${s.lead ? `<p class="lead">${s.lead}</p>` : ''}${s.goal ? `<div class="gp"><p><b class="t">目標</b>${s.goal}</p>${s.problem ? `<p><b class="t">問題</b>${s.problem}</p>` : ''}</div>` : ''}`;
+    for (const b of s.blocks) {
+      if (b.type === 'p') { const p = document.createElement('div'); p.innerHTML = `<p>${b.html}</p>${citeHtml(b.cite)}${walkHtml(b.walk)}`; sec.append(...p.childNodes); }
+      else if (b.type === 'code') { sec.appendChild(codeBlock(b)); if (b.walk) sec.insertAdjacentHTML('beforeend', walkHtml(b.walk)); }
+      else if (b.type === 'fig') { sec.appendChild(figure(b.fig)); if (b.walk) sec.insertAdjacentHTML('beforeend', walkHtml(b.walk)); }
+      else if (b.type === 'aside' && b.kind === 'deep') sec.insertAdjacentHTML('beforeend', `<details class="aside deep"><summary>${esc(b.title || '進階（可跳過）')}</summary>${b.html}</details>`);
+      else if (b.type === 'aside' && /^GDB 實測/.test(b.title || '')) sec.insertAdjacentHTML('beforeend', `<details class="aside deep"><summary>${esc(b.title)}</summary>${b.html}</details>`);
+      else if (b.type === 'aside') {
+        const L = { analogy: '打個比方', note: '小提醒', warn: '注意', think: '想一想' }[b.kind];
+        sec.insertAdjacentHTML('beforeend', `<div class="aside ${b.kind}"><div class="lb">${esc(b.title || L)}</div>${b.html}${b.limit ? `<div class="lim"><b>比喻到這裡為止：</b>${b.limit}</div>` : ''}</div>`);
+      } else if (b.type === 'conclude') sec.insertAdjacentHTML('beforeend', `<div class="conclude"><span class="lb">結果</span>${b.html}${b.proof ? (b.proof.startsWith('未確認') ? `<span class="proof">${b.proof}</span>` : `<details class="proof"><summary>看實測值</summary>${b.proof}</details>`) : ''}</div>${citeHtml(b.cite)}`);
+    }
+    art.appendChild(sec);
+  });
+  if (D.verify) {
+    const v = document.createElement('section'); v.className = 'verify'; v.id = 'verify';
+    v.innerHTML = `<h2>驗收</h2>${D.verify}`;
+    if (D.verifyFig) v.appendChild(figure(D.verifyFig));
+    art.appendChild(v);
+  }
+  const concl = D.sections.map((s, i) => `<li><a href="#s${i + 1}">${s.blocks.find(b => b.type === 'conclude').html}</a></li>`).join('');
+  const pn = (l, dir) => !l ? '<span style="visibility:hidden"></span>' : l.ready ? `<a class="${dir}" href="${esc(l.href)}"><small>${dir === 'r' ? '下一回 →' : '← 上一回'}</small>第${cn(l.n)}回 ${esc(l.title)}</a>` : `<span class="${dir}"><small>${dir === 'r' ? '下一回（還沒寫）' : '上一回（還沒寫）'}</small>第${cn(l.n)}回 ${esc(l.title)}</span>`;
+  const m = D.meta || {};
+  art.insertAdjacentHTML('beforeend', `<div class="recap" id="recap"><h2>本回小結</h2><ol>${concl}</ol>${D.next ? `<div class="nextup"><div class="lb">下回預告</div>${D.next}</div>` : ''}</div>
+    ${D.nextCh ? '' : labHtml()}
+    <div class="pn">${pn(D.prev, 'l')}${pn(D.nextCh, 'r')}</div>${D.nextCh ? '' : navHtml()}
+    <div class="stamp">原始碼：<b>${esc(m.root || '')}</b> · ${esc(m.branch || '?')} @ <b>${esc(m.commit || '?')}</b> · 產生於 ${esc(m.generated || '')}${m.variant ? `<br>組態：${esc(m.variant)}` : ''}${m.config ? `<br>.config：${esc(m.config.path)}` : ''}${m.dirty && m.dirty.length ? `<br><span class="w">產生時這些檔案有未提交的修改：${esc(m.dirty.join('、'))}</span>` : ''}<br>程式碼片段在產生時從原始檔讀出並核對過；之後原始碼改了，執行 check.js 會指出哪一段過期。</div>`);
+  wrap.append(toc, art);
+  // TOC follows the reader
+  const links = $$('nav.toc > a');
+  const obs = new IntersectionObserver(es => { for (const e of es) if (e.isIntersecting) links.forEach(a => a.classList.toggle('on', a.getAttribute('href') === '#' + e.target.id)); }, { rootMargin: '-20% 0px -70% 0px' });
+  $$('section.sec, #verify, #recap').forEach(s => obs.observe(s));
+}
+
+function index() {
+  document.title = D.series.title;
+  $('#crumb').textContent = D.series.title;
+  $('#home').href = '../../';
+  const wrap = $('#wrap'); wrap.style.gridTemplateColumns = 'minmax(0,1fr)';
+  const art = document.createElement('article'); art.style.width = '100%'; art.style.maxWidth = '900px'; art.style.margin = '0 auto';
+  art.innerHTML = `<div class="ix-hero"><h1>${esc(D.series.title)}</h1>${D.series.subtitle ? `<div class="sub">${esc(D.series.subtitle)}</div>` : ''}${D.gist ? `<div class="gist">${D.gist}</div>` : ''}</div>${D.intro ? `<div class="tbl" style="overflow-x:auto">${D.intro}</div>` : ''}`;
+  const byN = Object.fromEntries(D.chapters.map(c => [c.n, c]));
+  if (D.map) {
+    const sec = document.createElement('section'); sec.className = 'sec'; sec.style.marginTop = '28px';
+    sec.innerHTML = '<h2><span>本章地圖</span></h2><p class="lead">點圖上的方塊可以直接跳到那一回；灰掉的是還沒寫的回。</p>';
+    const m = JSON.parse(JSON.stringify(D.map));
+    m.hint = false;
+    for (const n of m.nodes || []) if (n.ch != null && byN[n.ch] && !byN[n.ch].ready) n.dim = true;
+    sec.appendChild(figure(m, { chHref: n => (byN[n] && byN[n].ready ? byN[n].href : null) }));
+    art.appendChild(sec);
+  }
+  const list = D.chapters.map(c => {
+    const head = `<div class="h"><span class="no">第${cn(c.n)}回</span>${c.ready ? `<a class="tt" href="${esc(c.href)}">${esc(c.title)}</a>` : `<span class="tt">${esc(c.title)}</span>`}<span class="st${c.ready ? ' w' : ''}">${c.ready ? `已寫 · 約 ${c.minutes || '?'} 分鐘` : '規劃中'}</span></div><div class="q">${c.goal || c.question}</div>${c.done || c.answer ? `<div class="a">${esc(c.done || c.answer)}</div>` : ''}`;
+    const cl = c.ready && c.conclusions && c.conclusions.length ? `<details class="cl"><summary>各節結果（${c.conclusions.length}）</summary><ol>${c.conclusions.map(x => `<li>${esc(x)}</li>`).join('')}</ol></details>` : '';
+    return `<div class="ch${c.ready ? '' : ' plan'}">${head}${cl}</div>`;
+  }).join('');
+  art.insertAdjacentHTML('beforeend', `<section class="sec" style="margin-top:28px"><h2><span>目錄</span></h2><div class="chs">${list}</div></section>${labHtml()}${navHtml()}<div class="stamp">${D.variant ? `組態：${esc(D.variant)}<br>` : ''}目錄產生於 ${esc(D.generated)}</div>`);
+  wrap.appendChild(art);
+}
+
+if (!D) { document.getElementById('wrap').textContent = 'no data'; return; }
+D.kind === 'index' ? index() : chapter();
+// ?main hides every 「進階（可跳過）」 aside: the main line must still read complete without them
+if (new URLSearchParams(location.search).has('main')) $$('.aside.deep').forEach(e => e.remove());
+// ?only=s3,recap shows just those parts (for sharing or screenshots of one section)
+const only = new URLSearchParams(location.search).get('only');
+if (only) { const keep = only.split(','); $$('section.sec, #recap, #verify, .hero, .recall, .pn, .stamp, nav.toc').forEach(e => { if (!keep.includes(e.id)) e.style.display = 'none'; }); $('#wrap').style.gridTemplateColumns = 'minmax(0,1fr)'; }
+// the page is rendered by script, so jump to #s3-style links ourselves
+else if (location.hash) { const t = document.getElementById(decodeURIComponent(location.hash.slice(1))); if (t) { root.style.scrollBehavior = 'auto'; t.scrollIntoView(); root.style.scrollBehavior = ''; } }
+// narrow screens scroll wide figures sideways: start at the drawing, not at the empty margin left of it
+$$('figure.fig .body').forEach(b => { const svg = b.querySelector('svg'); if (!svg || b.scrollWidth <= b.clientWidth) return;
+  const lefts = [...svg.querySelectorAll('rect, path, text')].map(e => e.getBoundingClientRect().left).filter(Boolean);
+  if (lefts.length) b.scrollLeft = Math.max(0, Math.min(...lefts) - b.getBoundingClientRect().left - 8); });
+})();
+</script>
+</body>
+</html>

@@ -663,6 +663,7 @@
   - 邊界與安全：`io_uring_disabled`、`uring_cmd`、zero-copy 網路收送
 - 課本差異：課本分 synchronous 與 asynchronous I/O 兩類，非同步由中斷通知。Linux 用一組共享 ring 統一多種操作，而且很多「非同步」請求其實在提交當下就完成。
 - ⚠ 修正：「io_uring 就是把請求丟給核心 thread 做」改為先在提交者脈絡 nonblocking 執行，回 `-EAGAIN` 才掛 poll，不能 poll 才進 io-wq，依據 `io_uring/io_uring.c:1803`、`io_uring/io_uring.c:1777`。
+- ⚠ 修正 1 的補充（2026-12-25 寫作時查證）：ext4、xfs、btrfs、f2fs、block device 的 buffered read 未命中不走 poll 也不走 io-wq，而是在 `io_read` 內掛 folio 解鎖回呼（`io_uring/rw.c` 的 `io_async_buf_func`）；ext4 buffered write 直接進 io-wq；seccomp 擋不到 SQE 裡的操作。
 - ⚠ 修正 2：「開 SQPOLL 後完全不用 system call」改為 SQ thread 閒置超過 `sq_thread_idle` 會睡眠並設 `IORING_SQ_NEED_WAKEUP`，應用程式要再呼叫 `io_uring_enter`，依據 `io_uring/sqpoll.c:410`。
 - ⚠ 修正 3：「CQ 滿了，完成事件就丟掉」改為先放進核心的 overflow list；只有連 overflow entry 都配置不到才丟棄並累加 `cq_overflow`，依據 `io_uring/io_uring.c:702`、`io_uring/io_uring.c:710`。
 - 檔案：
