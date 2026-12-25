@@ -230,3 +230,9 @@ ref：全章只有 `ch01-oops.js:70` 的兩個 `data-ref`（`m-stats`、`m-x19`�
 - 做 17 張：第 1 回 inl、obj、fallout（動畫）；第 2 回 reuse（動畫）、row、life；第 3 回 abba、splat、race（動畫）、splice；第 4 回 paths、pair；第 5 回 judge、hist、mask（動畫）；第 6 回 red、src。
 - 正文修正全部採用，由該回製作者改；`series.json` 由主 agent 改。
 - 行號以引文重新定位：全書用詞統一會改到正文。
+
+### 審查紀錄（補圖）
+- 事實審查：圖 0 P1；正文 1 P1 已修（第 4 版只在第一次 bisect 測過）；7 P2 已改。
+- 新手審查：2 P1 已修（splat 的小字改成 do_audit 想拿／握著；obj 標出兩個 16 只是巧合、箭頭加「讀自」「指向」）。P2 多數已改。
+- 製作時發現的正文錯誤：B2 那次 alice 的 `note` 由 KFENCE 扣著，不是 KASAN quarantine，已改。
+- 未驗證：沒有重跑 VM；race 第 5 步的洩漏、hist 第 2、3、5、12、14、15 版的顏色由程式碼推得；KFENCE 物件在 multi_shot 下不會有 KASAN 回報，只依原始碼。

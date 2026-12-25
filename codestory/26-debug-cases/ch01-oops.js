@@ -5,6 +5,10 @@ const P = S.project({ root: '/Volumes/LinuxSrc/linux', config: path.resolve(__di
 const M = 'apps/ch26-oops/tally.c';
 const F = 'arch/arm64/mm/fault.c';
 const T = 'arch/arm64/kernel/traps.c';
+const X = (x, y, label, o = {}) => ({ shape: 'text', x, y, label, size: 14, ...o });
+const L = (x, y, label, o = {}) => X(x, y, label, { anchor: 'start', ...o });
+const B = (x, y, w, h, label, o = {}) => ({ shape: 'box', x, y, w, h, ...(label ? { label } : {}), ...o });
+const E = (from, to, label) => ({ from, to, ...(label ? { label } : {}) });
 
 P.chapter({ series: __dirname + '/series.json', n: 1 })
 
@@ -35,16 +39,19 @@ P.chapter({ series: __dirname + '/series.json', n: 1 })
 .p('<pre>$ scripts/faddr2line ~/build/ch26-lab/b2/bug/tally.ko show_show+0x88/0x110\nshow_show+0x88/0x110:\ntally_line at …/tally.c:121\n(inlined by) show_show at …/tally.c:130</pre>')
 .p('讀法由上往下：出錯的指令屬於 <code>tally_line()</code> 第 121 行，而 <code>tally_line()</code> 被併進 <code>show_show()</code> 第 130 行。所以 call trace 上不會有 <code>tally_line</code>。原始碼：')
 .code({ file: M, fn: 'static void tally_line(', focus: { l: 'seq_printf(m, "%s %llu\\n", t->name, t->stats->hits);' }, title: 'tally_line()（案例程式）' })
+.p('看下圖：<code>pc</code> 落在 <code>show_show()</code> 的機器碼裡，那一段卻是從 <code>tally_line()</code> 來的。')
+.fig({ type: 'tree', id: 'inl', title: 'trace 只寫 show_show，出錯那段卻來自 tally_line',
+  alt: 'show_show 的機器碼分三段：拿鎖和取第一筆、印出這一筆、換下一筆和解鎖。pc 的偏移 0x88 落在中間那段，它來自被併進來的 tally_line，第 121 行',
+  width: 390, height: 262, legend: 'tally_line 在第 130 行被呼叫，編譯器把它併進 show_show（inline）。偏移取自 B2 的 tally.ko。函式進出的指令，和尾端幾條 KASAN 回報用的指令，沒有標出來。',
+  items: { h1: X(170, 18, 'show_show 的機器碼'), h2: X(328, 18, '來自 tally.c'),
+    a: B(170, 66, 146, 56, '拿鎖，取第一筆', { sub: '+0x00 到 +0x47' }), b: B(170, 144, 146, 56, '印出這一筆', { sub: '+0x48 到 +0x9f', tone: 'red' }), c: B(170, 222, 146, 56, '下一筆，解鎖', { sub: '從 +0xa0 開始' }),
+    pc: B(35, 144, 62, 48, 'pc', { sub: '+0x88', tone: 'red' }),
+    sa: B(328, 66, 112, 56, 'show_show', { sub: '第 128、129 行' }), sb: B(328, 144, 112, 56, 'tally_line', { sub: '第 121 行', tone: 'accent' }), sc: B(328, 222, 112, 56, 'show_show', { sub: '第 129、131 行' }) },
+  edges: { p: E('pc', 'b'), x: E('a', 'sa'), y: E('b', 'sb'), z: E('c', 'sc') }, hot: ['p', 'y'] })
+.p('這些偏移只對這一次 build 有效：重編過一次，偏移就可能對到別的指令。出貨或送測的每一版都要留下 <code>vmlinux</code> 和 <code>.ko</code>，kernel 的行查前者，module 的行查後者。')
 .p('整段 trace 一次翻譯用 <code>scripts/decode_stacktrace.sh</code>。它從標準輸入讀紀錄，三個參數是 <code>vmlinux</code>、原始碼根目錄（<code>auto</code> 自動推）、module 目錄：')
 .p('<pre>$ scripts/decode_stacktrace.sh ~/build/b2/vmlinux auto ~/build/ch26-lab/b2/bug &lt; oops.txt\npc : show_show (…/tally.c:121 …/tally.c:130) tally\nlr : show_show (…/tally.c:128) tally\n seq_read_iter (fs/seq_file.c:231)\n seq_read (fs/seq_file.c:163)\n full_proxy_read (fs/debugfs/file.c:379 (discriminator 7))\n vfs_read (fs/read_write.c:552)\n ksys_read (fs/read_write.c:696)</pre>')
 .p('同一件事 GDB 也能做，而且能繼續往下看指令。直接載入 <code>.ko</code>，不必開機：<code>gdb -batch -ex "list *(show_show+0x88)" tally.ko</code> 印出 <code>tally.c:121</code> 前後十行。')
-.fig({ type: 'flow', id: 'pipe', title: '從紀錄到原始碼需要同一次 build 的產物', nodes: [
-  { id: 'log', label: 'oops 紀錄', sub: '函式+偏移', kind: 'note', col: 1, row: 1 },
-  { id: 'ko', label: 'tally.ko', sub: 'DWARF', kind: 'mem', col: 2, row: 1 },
-  { id: 'vm', label: 'vmlinux', sub: 'DWARF', kind: 'mem', col: 2, row: 2 },
-  { id: 'src', label: '檔案:行', sub: '含 inline 鏈', kind: 'ok', col: 3, row: 1 } ],
-  edges: [ { from: 'log', to: 'ko', kind: 'data' }, { from: 'ko', to: 'src', kind: 'data', label: 'module 的行' }, { from: 'vm', to: 'src', kind: 'data', label: 'kernel 的行', route: 'hv' } ],
-  caption: '重編過一次，偏移就可能對到別的指令。出貨或送測的每一版都要留下 vmlinux 和 .ko。' })
 .aside('<p>call trace 裡 <code>(P)</code> 表示這一層的位址直接取自例外當下的 <code>pt_regs</code>，不是從 stack 回溯出來的。arm64 的其他標記有 <code>(C)</code>（取自呼叫者）、<code>(T)</code>（取自睡眠中 task 的存檔）、<code>F</code>（經 ftrace graph 還原）、<code>K</code>（經 kretprobe 還原）。x86 紀錄裡常見的 <code>?</code> 前綴，arm64 不印。</p>', { kind: 'deep' })
 .conclude('<b>偏移加上同一次 build 的除錯資訊，才等於一行原始碼</b>。inline 的函式要看 <code>(inlined by)</code> 鏈。',
   { proof: '<code>faddr2line</code>、<code>decode_stacktrace.sh</code>、<code>gdb list</code> 三者都指到 <code>tally.c:121</code>。', cite: ['scripts/faddr2line', 'If the address is part of an inlined function, the full inline call chain is'] })
@@ -54,20 +61,27 @@ P.chapter({ series: __dirname + '/series.json', n: 1 })
   problem: '第 121 行有 <code>t-&gt;name</code> 和 <code>t-&gt;stats-&gt;hits</code>。<code>t</code> 是 NULL，還是 <code>t-&gt;stats</code> 是 NULL？只看原始碼只能猜。紀錄裡還有兩樣沒用到的東西：暫存器，和 <code>Code:</code> 那一行。' })
 .p('<code>Code:</code> 是出錯指令和它前面四條的機器碼，括號裡的是出錯那條。kernel 直接從記憶體讀回來印出：')
 .code({ file: T, fn: 'void dump_kernel_instr(', focus: { l: 'for (i = -4; i < 1; i++) {', p: 'printk(KERN_EMERG "Code: %s\\n", str);' } })
+.p('這五個字怎麼對回函式裡的位置，見 Ch17 第 2 回的圖。')
 .p('用 <code>scripts/decodecode</code> 反組譯（把紀錄那一行餵給它）：')
 .p('<pre>   0:  35000321  cbnz  w1, 0x64\n   4:  f9400a61  ldr   x1, [x19, #16]\n   8:  91004020  add   x0, x1, #0x10\n   c:  d343fc03  lsr   x3, x0, #3\n  10:* 38f46863  ldrsb w3, [x3, x20]   &lt;-- trapping instruction</pre>')
 .p('由下往上讀。出錯指令讀 <code>x3 + x20</code>。<code>x20</code> 是 <code>dfff800000000000</code>，就是影子偏移。<code>x3</code> 是 <code>x0 &gt;&gt; 3</code>。<code>x0</code> 是 <code>x1 + 0x10</code>。<code>x1</code> 從 <code>[x19, #16]</code> 讀出來。紀錄裡的暫存器：<code>x19 = ffff000011f47f00</code>、<code>x1 = 0</code>、<code>x0 = 0x10</code>。')
 .p('所以 <code>x19</code> 是一個正常的指標，它偏移 16 的欄位是 0，而程式要讀那個 0 再加 16 的位置。欄位在哪個偏移，用 <code>pahole</code> 問 <code>.ko</code>，不要自己算：')
 .p('<pre>$ pahole -C tally tally.ko\nstruct list_head  node;    /*  0 16 */\nstruct tally_stats *stats; /* 16  8 */\nchar              name[16];/* 24 16 */\n$ pahole -C tally_stats tally.ko\nu64 first_ns;  /*  0  8 */\nu64 last_ns;   /*  8  8 */\nu64 hits;      /* 16  8 */</pre>')
-.fig({ type: 'memory', id: 'obj', title: '暫存器對到的物件', regions: [
-    { id: 'm-node', label: 'node', sub: '0–15', w: 4, cls: 'dim' },
-    { id: 'm-stats', label: 'stats = 0', sub: '偏移 16', w: 3, cls: 'bad' },
-    { id: 'm-name', label: 'name "rx"', sub: '偏移 24', w: 4, cls: 'info' } ],
-  ptrs: [ { id: 'm-x19', label: 'x19 (t)', at: 'm-node' }, { id: 'm-x1src', label: 'x1 ← [x19+16]', at: 'm-stats', side: 'top' }, { id: 'm-x2', label: 'x2', at: 'm-name' } ],
-  caption: 't 本身正常。t->stats 是 NULL，hits 在偏移 16，所以目標位址是 0x10。' })
+.p('看下圖：從出錯的位址開始，一步一步倒推，就走到壞掉的欄位。')
+.fig({ type: 'tree', id: 'obj', title: '從出錯的位址倒著走，走到 t->stats',
+  alt: '出錯位址 dfff800000000002 是影子，換回來是 0x10，也就是 x0。x0 是 x1 加 16，所以 x1 是 0。x1 讀自 x19 加 16，那是 tally 的 stats 欄位。x19 本身是正常的指標',
+  width: 390, height: 324, legend: '暫存器的值取自 oops 紀錄，欄位偏移取自 pahole。紅色是出錯的位址和壞掉的值，綠色是正常的指標。左邊的 16 是 hits 在 tally_stats 裡的偏移，和 stats 的偏移 16 只是巧合。',
+  items: { h1: X(98, 18, '線索，由上往下推'),
+    f: B(98, 58, 176, 52, '出錯的位址', { sub: 'dfff800000000002', tone: 'red' }), t1: L(110, 101, '從影子換算回來'),
+    x0: B(98, 144, 176, 52, 'x0 = 0x10', { sub: '程式要讀的位址' }), t2: L(110, 187, '減 hits 的 16'),
+    x1: B(98, 230, 176, 52, 'x1 = 0', { sub: 't->stats 的值', tone: 'red' }),
+    x19: B(306, 58, 152, 52, 'x19，就是 t', { sub: 'ffff000011f47f00', tone: 'ok' }),
+    box: B(306, 218, 152, 188), nm: X(306, 138, 'struct tally'), nd: B(306, 176, 132, 44, 'node', { sub: '偏移 0' }), st: B(306, 230, 132, 44, 'stats', { sub: '偏移 16', tone: 'red' }), na: B(306, 284, 132, 44, 'name', { sub: '偏移 24，「rx」' }) },
+  edges: { a: E('f', 'x0'), b: E('x0', 'x1'), c: E('x1', 'st', '讀自'), d: E('x19', 'box', '指向') }, hot: ['x1', 'st'] })
+.p('<code>t</code> 指著一個完好的 <code>struct tally</code>，壞的只有裡面的 <code>stats</code>。')
 .p('這一步也回答了「<code>x0 = 0x10</code> 為什麼和 <code>stats</code> 欄位的偏移一樣是 16」：只是巧合。<code>0x10</code> 是 <code>hits</code> 在 <code>tally_stats</code> 裡的偏移。')
 .aside('<p>KASAN 的檢查先於真正的讀取。出錯時，<code>ldr x3, [x1, #16]</code> 還沒執行。所以 <code>B2</code> 的 <code>pc</code> 停在影子載入，<code>B1</code> 的 <code>pc</code> 停在真正的 <code>ldr</code>。兩個 build 的偏移不能混用。</p>', { kind: 'deep' })
-.conclude(`<b>用指令回推暫存器，用 <code>pahole</code> 對偏移</b>：壞的是 ${'<span data-ref="m-stats">t-&gt;stats</span>'}，不是 ${'<span data-ref="m-x19">t</span>'}。`,
+.conclude(`<b>用指令回推暫存器，用 <code>pahole</code> 對偏移</b>：壞的是 ${'<span data-ref="obj-st">t-&gt;stats</span>'}，不是 ${'<span data-ref="obj-x19">t</span>'}。`,
   { proof: '紀錄中 <code>x19=ffff000011f47f00</code>、<code>x1=0000000000000000</code>、<code>x0=0000000000000010</code>；<code>pahole</code> 顯示 <code>stats</code> 在 16、<code>hits</code> 在 16。' })
 
 .section('看懂第一個錯誤之後冒出來的第二份回報', {
@@ -78,15 +92,27 @@ P.chapter({ series: __dirname + '/series.json', n: 1 })
 .p('<code>mutex</code> 的 owner 欄位存的是持有者的 <code>task_struct</code> 指標。下一個來拿鎖的人，先看持有者是否正在某顆 CPU 上跑，是的話就原地自旋等一下：')
 .code({ file: 'kernel/locking/mutex.c', fn: 'static inline int mutex_can_spin_on_owner(struct mutex *lock)', from: '* We already disabled preemption which is equal to the RCU read-side', to: 'retval = owner_on_cpu(owner);', title: 'mutex_can_spin_on_owner()（節錄）', focus: { a: '* We already disabled preemption which is equal to the RCU read-side', o: 'retval = owner_on_cpu(owner);' } })
 .p('註解說明它的前提：在 RCU 讀端臨界區內，owner 的 <code>task_struct</code> 不會消失。這個前提假設持有者還活著。死掉的 <code>cat</code> 早就被回收、<code>task_struct</code> 早就釋放了，鎖裡卻還留著它的位址。')
-.fig({ type: 'chain', id: 'fallout', items: [
-  { id: 'c1', fn: 'show_show()：mutex_lock(&tally_lock)', depth: 0 },
-  { id: 'c2', fn: 'oops，cat 被 make_task_dead() 結束', depth: 0, note: '鎖沒人解', cls: 'bad' },
-  { id: 'c3', fn: 'task_struct 經 RCU 釋放', depth: 0 },
-  { id: 'c4', fn: 'echo：mutex_lock() 讀 owner->on_cpu', depth: 0, note: 'KASAN：use-after-free', cls: 'hot' },
-  { id: 'c5', fn: 'echo 進入 D 狀態，永遠不醒', depth: 0, cls: 'bad' } ] })
+.p('看下圖：<code>cat</code> 一步步消失，鎖裡的 owner 卻從頭到尾沒有變。')
+.fig({ type: 'anim', id: 'fallout', title: '人死了，鎖還寫著它的名字',
+  alt: 'cat 拿著鎖當掉，鎖沒有解開，owner 還指著 cat 的 task_struct。task_struct 釋放後，echo 來拿鎖，沿著 owner 讀到已釋放的記憶體，最後永遠睡著',
+  width: 390, height: 308, legend: '程式碼節錄自 mutex_can_spin_on_owner()，只有第 6、7 步走到，其他步驟沒有重點行。灰色是還沒出現或已經不在的東西。D 是連 signal 都叫不醒的睡眠。',
+  code: { cite: 'kernel/locking/mutex.c', lines: ['owner = __mutex_owner(lock);', 'if (owner)', '    retval = owner_on_cpu(owner);'] },
+  items: { cat: B(76, 36, 132, 52, 'cat', { sub: '讀 show' }), echo: B(314, 36, 132, 52, 'echo', { sub: '還沒來', tone: 'mute' }),
+    lk: B(195, 156, 156, 52, 'tally_lock', { sub: '沒有人拿' }), ts: B(195, 264, 196, 52, 'cat 的 task_struct', { sub: '使用中' }) },
+  edges: { h: E('cat', 'lk', '拿著'), o: E('lk', 'ts', 'owner'), w: E('echo', 'lk', '要拿') }, hidden: ['h', 'o', 'w'],
+  steps: [
+    { say: 'show_show() 先拿鎖。鎖裡的 owner 記下持有者：cat 的 task_struct。', set: { lk: { sub: '鎖住', tone: 'accent' } }, show: ['h', 'o'], hot: ['h', 'o'] },
+    { say: '印到 rx 時 oops。kernel 結束 cat，它走不到 mutex_unlock()。', set: { cat: { sub: '當掉，被結束', tone: 'red' } }, hot: ['cat'] },
+    { say: '結束 task 的程式不會替它解鎖。拿鎖的人沒了，鎖還是鎖住，owner 也沒清。', set: { lk: { sub: '鎖住，沒人會解', tone: 'red' } }, hot: ['lk', 'o'] },
+    { say: 'shell 替 cat 收屍，這個 task 從系統裡消失。task_struct 要等 RCU 寬限期（現有讀者都離開）過後才釋放。', hide: ['h'], set: { cat: { sub: '不存在了', tone: 'mute' }, ts: { sub: '等著釋放' } }, hot: ['cat'] },
+    { say: '寬限期過了，task_struct 被釋放。owner 還是指著這塊記憶體。', set: { ts: { sub: '已釋放', tone: 'mute' } }, hot: ['ts', 'o'] },
+    { say: '下一個指令 echo 也要這把鎖。鎖有人拿，它先從 owner 找出持有者。', line: 0, set: { echo: { sub: 'hit tx', tone: 'accent' } }, show: ['w'], hot: ['w', 'o'] },
+    { say: '它想看持有者是不是正在跑，讀到的卻是釋放掉的記憶體。KASAN 印出第二份回報。', line: 2, set: { ts: { sub: '釋放後又被讀', tone: 'red' } }, hot: ['ts'] },
+    { say: 'echo 改成睡著等。會叫醒它的是解鎖的人，而那個人已經不在了。', set: { echo: { sub: '永遠睡著（D）', tone: 'red' } }, hot: ['echo', 'lk'] } ] })
+.p('第二份回報和睡不醒的 <code>echo</code>，都來自第 3 步那把沒人解的鎖。')
 .p('lockdep 不是應該在「task 結束時還握著鎖」時警告嗎？有這個檢查，在 <code>do_exit()</code> 裡：')
 .code({ file: 'kernel/locking/lockdep.c', fn: 'static void print_held_locks_bug(void)', from: 'if (!debug_locks_off())', to: 'return;', title: 'print_held_locks_bug()（節錄）', focus: { d: 'if (!debug_locks_off())' } })
-.p('它只有在 lockdep 還開著時才印。而前一節看到的 <code>die()</code>，在呼叫 <code>make_task_dead()</code> <b>之前</b>就用 <code>LOCKDEP_NOW_UNRELIABLE</code> 把 lockdep 關了。所以這次沒有任何持鎖警告。')
+.p('它只有在 lockdep 還開著時才印。而第 1 節看到的 <code>die()</code>，在呼叫 <code>make_task_dead()</code> <b>之前</b>就用 <code>LOCKDEP_NOW_UNRELIABLE</code> 把 lockdep 關了。所以這次沒有任何持鎖警告。')
 .conclude('<b>第一個 oops 之後的每一份回報都先當後遺症看</b>：查它牽涉的東西，死掉的 task 有沒有碰過。保存第一份紀錄，重開機再繼續查。',
   { proof: 'verify：<code>make_task_dead comm=cat debug_locks=0 tainted_DIE=1</code>；<code>second report: size=1 write=0 owner_is_dead_task=1</code>。被卡住的 <code>echo</code> 是 <code>State: D</code>，stack 停在 <code>cmd_write</code>。', cite: ['kernel/exit.c', 'debug_check_no_locks_held();'] })
 

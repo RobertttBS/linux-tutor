@@ -3,6 +3,12 @@ const path = require('path');
 const S = require('../../tools/code-story/scripts/story-lib.js');
 const P = S.project({ root: '/Volumes/LinuxSrc/linux', config: path.resolve(__dirname, '../../builds/b2/.config') });
 const M = 'apps/ch26-ftrace/batch.c';
+const X = (x, y, label, o = {}) => ({ shape: 'text', x, y, label, size: 14, ...o });
+const B = (x, y, w, h, label, o = {}) => ({ shape: 'box', x, y, w, h, label, ...o });
+// 一種請求一欄：[標籤, 顏色, 小字]
+const col = (p, x, rows) => Object.fromEntries(rows.map(([l, tone, sub], i) => [p + i, B(x, 58 + 50 * i, 122, 42, l, { tone, ...(sub ? { sub } : {}) })]));
+// 一次請求一列：[請求, ptr, 有沒有 kfree]
+const PAIR = [['w 64', '5128df20', 1], ['w 0', '2ee71dbd', 0], ['s 64', 'd2420c08', 1], ['w 0', 'a5306c27', 0]];
 
 P.chapter({ series: __dirname + '/series.json', n: 4 })
 .recall('<p>前三回都有東西替你喊：oops、KASAN、lockdep。這回的 module <code>batch</code> 什麼都不喊。<code>dmesg</code> 乾淨，每次寫入都成功。ftrace 的原理在 Ch17 講過。</p>')
@@ -10,7 +16,7 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
 .section('把不對勁寫成一條算式', {
   goal: '有一個固定工作量，和「正確時應該是多少」的預期值。',
   problem: '回報是「同步寫入比預期慢，而且跑久了記憶體一直長」。兩個形容詞都不能測。<code>batch</code> 有四個計數器：請求數、同步請求數、flush 次數、未歸還的 buffer 數。先決定它們之間<b>應該</b>有什麼關係。' })
-.p('規格很簡單：每個請求借一塊 buffer、用完歸還；同步請求（<code>s</code>）flush 一次，長度 0 也一樣，一般請求（<code>w</code>）不 flush。所以任何時候都要 <code>flushes == sync</code>、<code>outstanding == 0</code>。工作量固定為 5 個 <code>w 64</code>、3 個 <code>s 64</code>、2 個 <code>w 0</code>（長度 0 的寫入）：')
+.p('規格很簡單：每個請求借一塊 buffer、用完歸還；同步請求（<code>s</code>）flush 一次，長度 0 也一樣，一般請求（<code>w</code>）不 flush。所以沒有請求正在處理時，一定要 <code>flushes == sync</code>、<code>outstanding == 0</code>。工作量固定為 5 個 <code>w 64</code>、3 個 <code>s 64</code>、2 個 <code>w 0</code>（長度 0 的寫入）：')
 .p('<pre>== workload: 5 x \'w 64\', 3 x \'s 64\', 2 x \'w 0\'\nreqs=10 sync=3 flushes=6 outstanding=2</pre>')
 .p('兩條算式都不成立：<code>flushes</code> 是 <code>sync</code> 的兩倍，<code>outstanding</code> 是 2。而 2 剛好等於 <code>w 0</code> 的個數，這是一條線索，還不是證據。')
 .conclude('<b>先寫下不變量，再量</b>。「慢」和「一直長」要換成兩個可比較的數字。',
@@ -37,13 +43,16 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
 .p('<pre>w 64                    s 64                          w 0\nreq_write() {           req_write() {                 req_write() {\n  batch_handle() {        batch_handle() {              batch_handle() {\n    batch_get();            batch_get();                  batch_get();\n    batch_fill();           batch_fill();               }\n    batch_commit();         batch_commit() {          }\n    batch_put();              batch_flush();\n  }                         }                             (沒有 batch_put)\n}                           batch_flush();   &lt;- 多一次\n                            batch_put();\n                          }\n                        }</pre>')
 .p('（三棵樹在真正的輸出裡是上下排列，這裡併排。）中間那棵有兩次 <code>batch_flush</code>：一次在 <code>batch_commit</code> 裡，一次直接在 <code>batch_handle</code> 裡。右邊那棵只有 <code>batch_get</code>，沒有 <code>batch_put</code>。兩個症狀各對到一棵樹。')
 .code({ file: M, fn: 'static noinline int batch_handle(', from: '#else', to: '#endif', title: 'batch_handle()（案例程式，節錄：原版那一支）', focus: { z: { has: 'if (!len)', near: 72 }, r: { has: 'return 0;', near: 73 }, c: { has: 'batch_commit(op_is_sync(op));', near: 75 }, f: { has: 'batch_flush();', near: 77 } } })
-.fig({ type: 'flow', id: 'paths', title: 'batch_handle 的三條路', nodes: [
-    { id: 'get', label: 'batch_get', sub: '借 buffer', kind: 'code', col: 2, row: 1 },
-    { id: 'early', label: 'return 0', sub: 'len 為 0', kind: 'bad', col: 3, row: 2 },
-    { id: 'commit', label: 'batch_commit', sub: 's 時 flush 一次', kind: 'code', col: 1, row: 2 },
-    { id: 'extra', label: 'batch_flush', sub: 's 時又一次', kind: 'bad', col: 1, row: 3 },
-    { id: 'put', label: 'batch_put', sub: '歸還', kind: 'ok', col: 2, row: 4 } ],
-  edges: [ { from: 'get', to: 'early', kind: 'drop', label: '漏掉歸還', route: 'hv' }, { from: 'get', to: 'commit', kind: 'call', route: 'hv' }, { from: 'commit', to: 'extra', kind: 'call' }, { from: 'extra', to: 'put', kind: 'call', route: 'vh' } ] })
+.p('看下圖：以正常的 <code>w 64</code> 為準，橫著比每一列，看另外兩種請求在哪一列不一樣。')
+.fig({ type: 'tree', id: 'paths', title: '和正常的請求比，多一步和少一步都看得到',
+  alt: '三種請求的步驟由上往下對齊。w 64 借了有還，沒有 flush。s 64 在 batch_commit 裡 flush 一次，出來後又 flush 一次。w 0 借了 buffer 後因為長度是 0 直接 return，後面都沒走到，所以沒有歸還',
+  width: 390, height: 414, legend: '同一列是同一個步驟，由上往下執行。紅色是出錯的地方，灰色是沒有執行。省略 req_write 和 batch_handle 這兩層。',
+  items: { h1: X(68, 18, 'w 64（正常）'), h2: X(195, 18, 's 64'), h3: X(322, 18, 'w 0'),
+    ...col('w', 68, [['batch_get', 'plain', '借 buffer'], ['長度不是 0', 'plain', '往下走'], ['batch_fill', 'plain'], ['batch_commit', 'plain'], ['不 flush', 'mute', 'commit 裡'], ['不 flush', 'mute', '出來後'], ['batch_put', 'plain', '歸還']]),
+    ...col('s', 195, [['batch_get', 'plain', '借 buffer'], ['長度不是 0', 'plain', '往下走'], ['batch_fill', 'plain'], ['batch_commit', 'plain'], ['batch_flush', 'plain', '在 commit 裡'], ['batch_flush', 'red', '出來後又一次'], ['batch_put', 'plain', '歸還']]),
+    ...col('z', 322, [['batch_get', 'plain', '借 buffer'], ['長度是 0', 'red', '直接 return'], ['沒走到', 'mute'], ['沒走到', 'mute'], ['沒走到', 'mute'], ['沒走到', 'mute'], ['沒有歸還', 'red']]),
+    r1: X(68, 398, '借 1 還 1'), r2: X(195, 398, 'flush 2 次', { tone: 'red' }), r3: X(322, 398, '借 1 還 0', { tone: 'red' }) },
+  edges: {}, hot: ['s5', 'z1', 'z6'] })
 .p('漏呼叫是一個<b>提早 return</b>：配置之後、歸還之前離開。多呼叫是兩層都以為自己負責 flush。')
 .aside('<p>函式很多的子系統裡，改用 <code>set_graph_function</code> 指定根函式，就只記它底下的呼叫。已經知道 module 名時，<code>:mod:</code> 是最快的起點。</p>', { kind: 'deep' })
 .conclude('<b>拿好的請求當對照組</b>，差異直接指到分支。',
@@ -68,8 +77,15 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
   problem: '函式追蹤看的是呼叫，不是物件。同一個函式借了很多塊，哪一塊沒還？kernel 的 slab 配置有現成的 tracepoint，可以逐筆對帳。' })
 .p('<code>kmem:kmalloc</code> 和 <code>kmem:kfree</code> 事件都帶呼叫點 <code>call_site</code> 和指標 <code>ptr</code>。整機的配置太多，用 filter 只留本 module 的兩個呼叫點。<code>.function</code> 後綴讓一個位址跟「整個函式的範圍」比較：')
 .p('<pre>echo \'call_site.function == batch_get\' &gt; events/kmem/kmalloc/filter\necho \'call_site.function == batch_put\' &gt; events/kmem/kfree/filter\necho 1 &gt; events/kmem/kmalloc/enable\necho 1 &gt; events/kmem/kfree/enable\nfor op in "w 64" "w 0" "s 64" "w 0"; do echo "$op" &gt; req; done</pre>')
-.p('<pre>kmalloc: call_site=batch_get+0x44 ptr=0000000029d1dce2 bytes_req=192 bytes_alloc=256\nkfree:   call_site=batch_put+0x2c ptr=0000000029d1dce2\nkmalloc: call_site=batch_get+0x44 ptr=00000000de8f817e\nkmalloc: call_site=batch_get+0x44 ptr=00000000b558e6ff\nkfree:   call_site=batch_put+0x2c ptr=00000000b558e6ff\nkmalloc: call_site=batch_get+0x44 ptr=00000000267be986</pre>')
-.p('逐筆配對，<code>de8f817e</code> 和 <code>267be986</code> 沒有對應的 <code>kfree</code>，就是兩個 <code>w 0</code>。指標是雜湊過的值，只能拿來配對，不能拿來解參考。對帳要照時間順序：釋放過的位址可能馬上被下一次配置重用。')
+.p('<pre>kmalloc: call_site=batch_get+0x44 ptr=000000005128df20 bytes_req=192 bytes_alloc=256\nkfree:   call_site=batch_put+0x2c ptr=000000005128df20\nkmalloc: call_site=batch_get+0x44 ptr=000000002ee71dbd\nkmalloc: call_site=batch_get+0x44 ptr=00000000d2420c08\nkfree:   call_site=batch_put+0x2c ptr=00000000d2420c08\nkmalloc: call_site=batch_get+0x44 ptr=00000000a5306c27</pre>')
+.p('看下圖：每一筆 <code>kmalloc</code> 往右找同一個 <code>ptr</code> 的 <code>kfree</code>。')
+.fig({ type: 'tree', id: 'pair', title: '用 ptr 配對，剩下的就是沒還的',
+  alt: '四次 kmalloc，照時間由上往下。5128df20 和 d2420c08 有對應的 kfree。2ee71dbd 和 a5306c27 沒有，兩次都是 w 0',
+  width: 390, height: 246, legend: '由上往下是時間順序，ptr 只寫末八位。綠色是配對成功，紅色是沒有對應的 kfree。',
+  items: { h1: X(36, 18, '請求'), h2: X(150, 18, 'kmalloc 的 ptr'), h3: X(318, 18, 'kfree 的 ptr'),
+    ...Object.fromEntries(PAIR.flatMap(([q, p, ok], i) => { const y = 58 + 52 * i; return [['q' + i, X(36, y, q)], ['k' + i, B(150, y, 124, 40, p, { tone: ok ? 'ok' : 'red' })], ['f' + i, B(318, y, 124, 40, ok ? p : '沒有', { tone: ok ? 'ok' : 'mute' })]]; })) },
+  edges: { a: { from: 'k0', to: 'f0' }, b: { from: 'k2', to: 'f2' } }, hot: ['k1', 'k3'] })
+.p('逐筆配對，<code>2ee71dbd</code> 和 <code>a5306c27</code> 沒有對應的 <code>kfree</code>，就是兩個 <code>w 0</code>。指標是雜湊過的值，只能拿來配對，不能拿來解參考。對帳要照時間順序：釋放過的位址可能馬上被下一次配置重用。<code>B3</code> 的輸出就有兩次，例如 <code>1db63f46</code> 剛被 <code>w 64</code> 釋放，下一筆 <code>w 0</code> 的 <code>kmalloc</code> 又拿到它。')
 .p('<code>B2</code> 其實開了 <code>CONFIG_DEBUG_KMEMLEAK</code>。跑完工作量後手動掃描四次，每次間隔 6 秒：<code>suspects: 0</code>。此時 <code>outstanding</code> 是 5。kmemleak 是保守掃描：記憶體裡任何看起來像指向該區塊的值，都算「還有人指著」，文件也寫了這會造成漏報。本例漏掉的確切原因<b>未確認</b>。')
 .fig({ type: 'table', id: 'tools', title: '同一個洩漏，兩種工具', cols: ['方法', '看的是', '本例結果'], rows: [
   { cells: ['kmalloc／kfree 事件配對', '每一次配置與釋放', '抓到，逐筆有呼叫點'], cls: 'ok' },

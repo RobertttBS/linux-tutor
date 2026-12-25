@@ -212,6 +212,430 @@ figure.fig .fx-swipe{display:none;font-size:13px;color:var(--mute)}
   svg [data-ref]{transition:none}
 }
 /* anim / tree / timeline：播放器樣式只在用到的頁面內嵌，外觀沿用本頁的 token */
+/* anim-figure player styles. Host vars (--panel --ink --mute --line --accent --active --chg) win when defined. */
+:root {
+  --af-bg: #f6f7f9;
+  --af-panel: #ffffff;
+  --af-ink: #1c2330;
+  --af-mute: #545e6e;
+  --af-line: #dfe3ea;
+  --af-accent: #174699;
+  --af-accent-stroke: #2f6fdd;
+  --af-active: #fff3bf;
+  --af-chg: #8f6000;
+  --af-plain-fill: #f8f9fb;
+  --af-plain-stroke: #9aa4b4;
+  --af-accent-fill: #edf3fe;
+  --af-ok-fill: #ebf7ef;
+  --af-ok-stroke: #257a44;
+  --af-ok-ink: #196134;
+  --af-warn-fill: #fff7df;
+  --af-warn-stroke: #a06a00;
+  --af-warn-ink: #7a5200;
+  --af-red-fill: #c23030;
+  --af-red-stroke: #8e1f1f;
+  --af-red-ink: #ffffff;
+  --af-red-text: #a32626;
+  --af-blk-fill: #2b3340;
+  --af-blk-stroke: #1c2330;
+  --af-blk-ink: #ffffff;
+  --af-mute-fill: #f1f3f6;
+  --af-mute-stroke: #7a8494;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --af-bg: #12151b;
+    --af-panel: #1b2029;
+    --af-ink: #e4e8ef;
+    --af-mute: #9aa7ba;
+    --af-line: #2c3441;
+    --af-accent: #a8c9ff;
+    --af-accent-stroke: #6ea3ff;
+    --af-active: #3d3510;
+    --af-chg: #e8b931;
+    --af-plain-fill: #232a35;
+    --af-plain-stroke: #586477;
+    --af-accent-fill: #1b2b4a;
+    --af-ok-fill: #173124;
+    --af-ok-stroke: #4ac97a;
+    --af-ok-ink: #8de0ad;
+    --af-warn-fill: #382c10;
+    --af-warn-stroke: #e0ac22;
+    --af-warn-ink: #f7d26a;
+    --af-red-fill: #b82d2d;
+    --af-red-stroke: #e57070;
+    --af-red-ink: #ffffff;
+    --af-red-text: #ff9d9d;
+    --af-blk-fill: #090c10;
+    --af-blk-stroke: #6e7b91;
+    --af-blk-ink: #f2f5fa;
+    --af-mute-fill: #1e242e;
+    --af-mute-stroke: #6c788b;
+  }
+}
+
+:root[data-theme="dark"] {
+  --af-bg: #12151b;
+  --af-panel: #1b2029;
+  --af-ink: #e4e8ef;
+  --af-mute: #9aa7ba;
+  --af-line: #2c3441;
+  --af-accent: #a8c9ff;
+  --af-accent-stroke: #6ea3ff;
+  --af-active: #3d3510;
+  --af-chg: #e8b931;
+  --af-plain-fill: #232a35;
+  --af-plain-stroke: #586477;
+  --af-accent-fill: #1b2b4a;
+  --af-ok-fill: #173124;
+  --af-ok-stroke: #4ac97a;
+  --af-ok-ink: #8de0ad;
+  --af-warn-fill: #382c10;
+  --af-warn-stroke: #e0ac22;
+  --af-warn-ink: #f7d26a;
+  --af-red-fill: #b82d2d;
+  --af-red-stroke: #e57070;
+  --af-red-ink: #ffffff;
+  --af-red-text: #ff9d9d;
+  --af-blk-fill: #090c10;
+  --af-blk-stroke: #6e7b91;
+  --af-blk-ink: #f2f5fa;
+  --af-mute-fill: #1e242e;
+  --af-mute-stroke: #6c788b;
+}
+
+.af-fig {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 16px;
+  background: var(--panel, var(--af-panel));
+  color: var(--ink, var(--af-ink));
+  border: 1px solid var(--line, var(--af-line));
+  border-radius: 10px;
+  font: 16px/1.6 system-ui, "PingFang TC", "Noto Sans TC", sans-serif;
+  overflow-x: hidden;
+}
+
+.af-fig:focus-visible {
+  outline: 2px solid var(--accent, var(--af-accent-stroke));
+  outline-offset: 2px;
+}
+
+.af-title {
+  margin: 0 0 10px;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.af-stage {
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.af-svg {
+  display: block;
+  margin: 0 auto;
+  width: 100%;
+  height: auto;
+  font-family: system-ui, "PingFang TC", "Noto Sans TC", sans-serif;
+}
+
+.af-legend {
+  margin: 8px 0 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--mute, var(--af-mute));
+}
+
+.af-code-wrap {
+  margin: 10px 0 0;
+  border: 1px solid var(--line, var(--af-line));
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.af-cite {
+  padding: 3px 10px;
+  font: 12px/1.4 ui-monospace, Menlo, Consolas, monospace;
+  color: var(--mute, var(--af-mute));
+  border-bottom: 1px solid var(--line, var(--af-line));
+  background: var(--af-plain-fill);
+}
+
+.af-code {
+  margin: 0;
+  padding: 4px 0;
+  font: 13px/1.65 ui-monospace, Menlo, Consolas, monospace;
+  overflow-x: auto;
+  max-width: 100%;
+}
+
+.af-line {
+  display: block;
+  width: max-content;
+  min-width: 100%;
+  box-sizing: border-box;
+  padding: 0 10px;
+  border-left: 3px solid transparent;
+  white-space: pre;
+}
+
+.af-line.af-on {
+  background: var(--active, var(--af-active));
+  border-left-color: var(--chg, var(--af-chg));
+  font-weight: 600;
+}
+
+.af-cap {
+  display: grid;
+  margin: 10px 0 8px;
+  line-height: 1.65;
+}
+
+.af-cap > span {
+  grid-area: 1 / 1;
+}
+
+.af-cap-sizer {
+  visibility: hidden;
+}
+
+.af-cap-live {
+  visibility: visible;
+}
+
+.af-ctrl {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.af-btn {
+  font: inherit;
+  font-size: 14px;
+  color: var(--ink, var(--af-ink));
+  background: transparent;
+  border: 1px solid var(--line, var(--af-line));
+  border-radius: 6px;
+  padding: 4px 14px;
+  cursor: pointer;
+}
+
+.af-btn:hover:not(:disabled) {
+  border-color: var(--mute, var(--af-mute));
+}
+
+.af-btn:focus-visible {
+  outline: 2px solid var(--accent, var(--af-accent-stroke));
+  outline-offset: 2px;
+}
+
+.af-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.af-count {
+  margin-left: 4px;
+  font-size: 14px;
+  color: var(--mute, var(--af-mute));
+  font-variant-numeric: tabular-nums;
+}
+
+/* SVG shapes and tones */
+.af-arr {
+  fill: var(--mute, var(--af-mute));
+}
+
+.af-arr-hot {
+  fill: var(--chg, var(--af-chg));
+}
+
+.af-edge line {
+  stroke: var(--mute, var(--af-mute));
+  stroke-width: 2;
+}
+
+.af-edge.af-dashed line {
+  stroke-dasharray: 6 4;
+}
+
+.af-edge.af-hot line {
+  stroke: var(--chg, var(--af-chg));
+  stroke-width: 4;
+}
+
+.af-edge-label {
+  font-size: 13px;
+  font-weight: 600;
+  fill: var(--ink, var(--af-ink));
+  paint-order: stroke fill;
+  stroke: var(--panel, var(--af-panel));
+  stroke-width: 5px;
+  stroke-linejoin: round;
+}
+
+.af-edge-label.af-hot {
+  font-weight: 700;
+}
+
+.af-body {
+  stroke-width: 2;
+}
+
+.af-label {
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.af-sub {
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.af-bar-label {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.af-free-text {
+  font-weight: 600;
+  fill: var(--ink, var(--af-ink));
+}
+.af-tone-accent .af-free-text { fill: var(--af-accent); }
+.af-tone-ok .af-free-text { fill: var(--af-ok-ink); }
+.af-tone-warn .af-free-text { fill: var(--af-warn-ink); }
+.af-tone-red .af-free-text { fill: var(--af-red-text); }
+.af-tone-mute .af-free-text { fill: var(--mute, var(--af-mute)); }
+
+.af-hot-ring {
+  fill: none;
+  stroke: var(--chg, var(--af-chg));
+  stroke-width: 2;
+  stroke-dasharray: 4 3;
+}
+
+.af-text-hot {
+  fill: var(--active, var(--af-active));
+  stroke: var(--chg, var(--af-chg));
+  stroke-width: 2;
+}
+
+.af-item.af-hot .af-body {
+  stroke: var(--chg, var(--af-chg));
+  stroke-width: 3.5;
+}
+
+.af-shape-vline .af-body {
+  stroke: var(--mute, var(--af-mute));
+  stroke-width: 2;
+  stroke-dasharray: 5 4;
+}
+
+.af-shape-vline.af-hot .af-body {
+  stroke: var(--chg, var(--af-chg));
+  stroke-width: 4;
+  stroke-dasharray: none;
+}
+
+/* Tones */
+.af-tone-plain .af-body {
+  fill: var(--af-plain-fill);
+  stroke: var(--af-plain-stroke);
+}
+.af-tone-plain .af-label,
+.af-tone-plain .af-sub,
+.af-tone-plain .af-bar-label {
+  fill: var(--ink, var(--af-ink));
+}
+
+.af-tone-accent .af-body {
+  fill: var(--af-accent-fill);
+  stroke: var(--af-accent-stroke);
+}
+.af-tone-accent .af-label,
+.af-tone-accent .af-sub,
+.af-tone-accent .af-bar-label {
+  fill: var(--af-accent);
+}
+
+.af-tone-ok .af-body {
+  fill: var(--af-ok-fill);
+  stroke: var(--af-ok-stroke);
+}
+.af-tone-ok .af-label,
+.af-tone-ok .af-sub,
+.af-tone-ok .af-bar-label {
+  fill: var(--af-ok-ink);
+}
+
+.af-tone-warn .af-body {
+  fill: var(--af-warn-fill);
+  stroke: var(--af-warn-stroke);
+}
+.af-tone-warn .af-label,
+.af-tone-warn .af-sub,
+.af-tone-warn .af-bar-label {
+  fill: var(--af-warn-ink);
+}
+
+.af-tone-red .af-body {
+  fill: var(--af-red-fill);
+  stroke: var(--af-red-stroke);
+}
+.af-tone-red .af-label,
+.af-tone-red .af-sub,
+.af-tone-red .af-bar-label {
+  fill: var(--af-red-ink);
+}
+
+.af-tone-black .af-body {
+  fill: var(--af-blk-fill);
+  stroke: var(--af-blk-stroke);
+}
+.af-tone-black .af-label,
+.af-tone-black .af-sub,
+.af-tone-black .af-bar-label {
+  fill: var(--af-blk-ink);
+}
+
+.af-tone-mute .af-body {
+  fill: var(--af-mute-fill);
+  stroke: var(--af-mute-stroke);
+  stroke-dasharray: 5 4;
+}
+.af-tone-mute .af-label,
+.af-tone-mute .af-sub,
+.af-tone-mute .af-bar-label {
+  fill: var(--mute, var(--af-mute));
+}
+
+/* 手機：長程式碼行自動換行，重點不會被切掉 */
+@media (max-width: 520px) {
+  .af-code {
+    font-size: 12px;
+  }
+  .af-line {
+    width: auto;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    padding-left: 26px;
+    text-indent: -16px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .af-fig, .af-fig * {
+    transition: none !important;
+    animation: none !important;
+  }
+}
 
 figure.fig .af-fig{max-width:none;overflow:visible;padding:0;border:0;background:none;--mute:var(--ink2);--chg:var(--need-ink)}
 figure.fig .af-svg{width:100%;overflow:visible}
@@ -224,9 +648,731 @@ figure.fig .af-next{border-color:var(--accent);color:var(--accent)}
 <body>
 <div class="top"><a id="home" href="index.html">⌂</a><span id="crumb"></span><span class="sp"></span><button id="theme" type="button" title="切換深淺色">◐</button></div>
 <div class="wrap" id="wrap"></div>
-<script></script>
+<script>/* 從 ~/.claude/skills/anim-figure 複製後修改；本專案以這份為準。
+   差異：mount(host, spec, {ref, onDraw}) 讓圖上的元素能跟正文互相點亮；沒有 steps 的 spec 畫成靜態圖，不顯示按鈕；
+   最後一步的播放鈕寫「重播」。
+   anim-figure player: classic script defining global AnimFigure = { mount }.
+   Also loadable in Node via require() for { stateAt, frameAt }. */
+(function (root) {
+  'use strict';
+
+  var SVG_NS = 'http://www.w3.org/2000/svg';
+  var TRANSITION_MS = 700;
+  // The line stops at the arrowhead's base, so a thick line never covers the tip.
+  var HEAD = 11, HEAD_HOT = 17, TIP_GAP = 2;
+  var figSeq = 0;
+
+  var SHAPE_DEFAULTS = {
+    circle: { r: 26, tone: 'plain' },
+    box: { w: 120, h: 44, tone: 'plain' },
+    tri: { w: 64, h: 54, tone: 'plain' },
+    bar: { w: 1, h: 24, tone: 'plain' },
+    vline: { h: 40, tone: 'plain' },
+    text: { size: 16, anchor: 'middle', tone: 'plain' },
+  };
+
+  function isWide(cp) {
+    return (
+      (cp >= 0x1100 && cp <= 0x115f) ||
+      (cp >= 0x2e80 && cp <= 0x303e) ||
+      (cp >= 0x3040 && cp <= 0xa4cf) ||
+      (cp >= 0xac00 && cp <= 0xd7a3) ||
+      (cp >= 0xf900 && cp <= 0xfaff) ||
+      (cp >= 0xfe10 && cp <= 0xfe6f) ||
+      (cp >= 0xff00 && cp <= 0xff60) ||
+      (cp >= 0xffe0 && cp <= 0xffe6) ||
+      (cp >= 0x20000 && cp <= 0x2fffd) ||
+      (cp >= 0x30000 && cp <= 0x3fffd)
+    );
+  }
+
+  function estTextWidth(text, size) {
+    var w = 0;
+    var s = String(text || '');
+    for (var i = 0; i < s.length; ) {
+      var cp = s.codePointAt(i);
+      w += isWide(cp) ? size : size * 0.58;
+      i += cp > 0xffff ? 2 : 1;
+    }
+    return w;
+  }
+
+  function clamp(v, lo, hi) {
+    return v < lo ? lo : v > hi ? hi : v;
+  }
+
+  function mix(a, b, k) {
+    return a + (b - a) * k;
+  }
+
+  function holdMs(say) {
+    return Math.max(1800, 90 * String(say || '').length);
+  }
+
+  function itemBox(it) {
+    var x = it.x, y = it.y;
+    if (it.shape === 'circle') {
+      var r = it.r;
+      return { x1: x - r, y1: y - r, x2: x + r, y2: y + r, cx: x, cy: y };
+    }
+    if (it.shape === 'box' || it.shape === 'tri') {
+      var hw = it.w / 2, hh = it.h / 2;
+      return { x1: x - hw, y1: y - hh, x2: x + hw, y2: y + hh, cx: x, cy: y };
+    }
+    if (it.shape === 'bar') {
+      var bh = it.h / 2;
+      return { x1: x, y1: y - bh, x2: x + it.w, y2: y + bh, cx: x + it.w / 2, cy: y };
+    }
+    if (it.shape === 'vline') {
+      var vh = it.h / 2;
+      return { x1: x, y1: y - vh, x2: x, y2: y + vh, cx: x, cy: y };
+    }
+    // text
+    var sz = it.size || 16;
+    var tw = estTextWidth(it.label, sz);
+    var anchor = it.anchor || 'middle';
+    var x1 = anchor === 'start' ? x : anchor === 'end' ? x - tw : x - tw / 2;
+    return {
+      x1: x1,
+      y1: y - sz * 0.5,
+      x2: x1 + tw,
+      y2: y + sz * 0.5,
+      cx: x1 + tw / 2,
+      cy: y,
+    };
+  }
+
+  // Ray from (cx, cy) along unit vector (dx, dy) against triangle edges.
+  function triBorder(it, dx, dy) {
+    var cx = it.x, cy = it.y, hw = it.w / 2, hh = it.h / 2;
+    var pts = [
+      [cx, cy - hh],
+      [cx + hw, cy + hh],
+      [cx - hw, cy + hh],
+    ];
+    var best = Infinity;
+    for (var i = 0; i < 3; i++) {
+      var p1 = pts[i], p2 = pts[(i + 1) % 3];
+      var sx = p2[0] - p1[0], sy = p2[1] - p1[1];
+      var denom = dx * sy - dy * sx;
+      if (Math.abs(denom) < 1e-9) continue;
+      var qx = p1[0] - cx, qy = p1[1] - cy;
+      var t = (qx * sy - qy * sx) / denom;
+      var u = (qx * dy - qy * dx) / denom;
+      if (t > 0 && u >= -1e-6 && u <= 1 + 1e-6 && t < best) best = t;
+    }
+    return isFinite(best) ? [cx + dx * best, cy + dy * best] : [cx, cy];
+  }
+
+  function boxBorder(b, dx, dy, pad) {
+    var hw = Math.max(0, (b.x2 - b.x1) / 2) + (pad || 0);
+    var hh = Math.max(0, (b.y2 - b.y1) / 2) + (pad || 0);
+    var tx = Math.abs(dx) > 1e-9 ? hw / Math.abs(dx) : Infinity;
+    var ty = Math.abs(dy) > 1e-9 ? hh / Math.abs(dy) : Infinity;
+    var t = Math.min(tx, ty);
+    if (!isFinite(t)) return [b.cx, b.cy];
+    return [b.cx + dx * t, b.cy + dy * t];
+  }
+
+  function borderPoint(it, dx, dy) {
+    if (it.shape === 'circle') {
+      return [it.x + dx * it.r, it.y + dy * it.r];
+    }
+    if (it.shape === 'tri') {
+      return triBorder(it, dx, dy);
+    }
+    var pad = it.shape === 'text' ? 2 : 0;
+    return boxBorder(itemBox(it), dx, dy, pad);
+  }
+
+  function stateAt(spec, stepIndex) {
+    var steps = spec.steps || [];
+    var idx = clamp(Math.floor(stepIndex), 0, Math.max(0, steps.length - 1));
+    var items = {};
+    var id;
+    for (id in spec.items) {
+      if (!Object.prototype.hasOwnProperty.call(spec.items, id)) continue;
+      var raw = spec.items[id];
+      var def = SHAPE_DEFAULTS[raw.shape] || {};
+      var it = {};
+      var k;
+      for (k in def) it[k] = def[k];
+      for (k in raw) {
+        if (Object.prototype.hasOwnProperty.call(raw, k)) it[k] = raw[k];
+      }
+      items[id] = it;
+    }
+
+    var hidden = Object.create(null);
+    if (Array.isArray(spec.hidden)) {
+      for (var h = 0; h < spec.hidden.length; h++) hidden[spec.hidden[h]] = true;
+    }
+
+    for (var s = 0; s <= idx; s++) {
+      var st = steps[s] || {};
+      if (st.set) {
+        for (id in st.set) {
+          if (!Object.prototype.hasOwnProperty.call(st.set, id) || !items[id]) continue;
+          var patch = st.set[id];
+          for (var p in patch) {
+            if (Object.prototype.hasOwnProperty.call(patch, p)) items[id][p] = patch[p];
+          }
+        }
+      }
+      if (Array.isArray(st.show)) {
+        for (var si = 0; si < st.show.length; si++) delete hidden[st.show[si]];
+      }
+      if (Array.isArray(st.hide)) {
+        for (var hi = 0; hi < st.hide.length; hi++) hidden[st.hide[hi]] = true;
+      }
+    }
+
+    for (id in items) items[id].visible = !hidden[id];
+
+    var edges = {};
+    if (spec.edges) {
+      for (id in spec.edges) {
+        if (!Object.prototype.hasOwnProperty.call(spec.edges, id)) continue;
+        var e = spec.edges[id];
+        var fromIt = items[e.from];
+        var toIt = items[e.to];
+        edges[id] = {
+          from: e.from,
+          to: e.to,
+          label: e.label,
+          dashed: !!e.dashed,
+          visible: !hidden[id] && !!(fromIt && fromIt.visible) && !!(toIt && toIt.visible),
+        };
+      }
+    }
+
+    var curStep = steps[idx] || {};
+    var hot = Array.isArray(curStep.hot) ? curStep.hot.slice() : [];
+    return {
+      step: idx,
+      say: curStep.say || '',
+      line: typeof curStep.line === 'number' ? curStep.line : null,
+      hot: hot,
+      items: items,
+      edges: edges,
+    };
+  }
+
+  var NUM_FIELDS = { x: 1, y: 1, w: 1, h: 1, r: 1, size: 1 };
+
+  function frameAt(spec, t) {
+    var steps = spec.steps || [];
+    var last = Math.max(0, steps.length - 1);
+    var ct = clamp(t, 0, last);
+    var i = Math.floor(ct);
+    var j = Math.min(i + 1, last);
+    var q = ct - i;
+    var k = q * q * (3 - 2 * q); // smoothstep
+
+    var a = stateAt(spec, i);
+    var b = stateAt(spec, j);
+    var cur = k < 0.5 ? a : b;
+    var hotSet = Object.create(null);
+    for (var hi = 0; hi < cur.hot.length; hi++) hotSet[cur.hot[hi]] = true;
+
+    var items = {};
+    var id;
+    for (id in a.items) {
+      var ai = a.items[id], bi = b.items[id], ci = k < 0.5 ? ai : bi;
+      var out = {};
+      var key;
+      for (key in ci) {
+        if (key === 'visible') continue;
+        if (NUM_FIELDS[key] && typeof ai[key] === 'number' && typeof bi[key] === 'number') {
+          out[key] = mix(ai[key], bi[key], k);
+        } else {
+          out[key] = ci[key];
+        }
+      }
+      out.opacity = mix(ai.visible ? 1 : 0, bi.visible ? 1 : 0, k);
+      out.visible = out.opacity > 0;
+      out.hot = !!hotSet[id];
+      items[id] = out;
+    }
+
+    var edges = {};
+    for (id in a.edges) {
+      var ae = a.edges[id], be = b.edges[id];
+      var op = mix(ae.visible ? 1 : 0, be.visible ? 1 : 0, k);
+      edges[id] = {
+        from: ae.from,
+        to: ae.to,
+        label: ae.label,
+        dashed: ae.dashed,
+        opacity: op,
+        visible: op > 0,
+        hot: !!hotSet[id],
+      };
+    }
+
+    return {
+      t: ct,
+      k: k,
+      step: cur.step,
+      say: cur.say,
+      line: cur.line,
+      hot: cur.hot,
+      items: items,
+      edges: edges,
+    };
+  }
+
+  function svgEl(tag, attrs, text) {
+    var node = document.createElementNS(SVG_NS, tag);
+    if (attrs) {
+      for (var k in attrs) {
+        if (attrs[k] !== undefined && attrs[k] !== null) {
+          node.setAttribute(k, String(attrs[k]));
+        }
+      }
+    }
+    if (text !== undefined && text !== null) node.textContent = String(text);
+    return node;
+  }
+
+  function htmlEl(tag, cls, text) {
+    var node = document.createElement(tag);
+    if (cls) node.className = cls;
+    if (text !== undefined && text !== null) node.textContent = String(text);
+    return node;
+  }
+
+  // 箭頭兩端與標籤中心。標籤離線的距離看方向：水平線留半個字高，垂直線留半個字寬。
+  function edgeGeom(edge, items) {
+    if (!edge.visible) return null;
+    var fIt = items[edge.from], tIt = items[edge.to];
+    if (!fIt || !tIt) return null;
+    var fb = itemBox(fIt), tb = itemBox(tIt);
+    var vx = tb.cx - fb.cx, vy = tb.cy - fb.cy;
+    var dist = Math.hypot(vx, vy);
+    if (dist < 1e-3) return null;
+    var dx = vx / dist, dy = vy / dist;
+    var p1 = borderPoint(fIt, dx, dy);
+    var p2 = borderPoint(tIt, -dx, -dy);
+    var back = (edge.hot ? HEAD_HOT : HEAD) + TIP_GAP;
+    var ex = p2[0] - dx * back;
+    var ey = p2[1] - dy * back;
+    if ((ex - p1[0]) * dx + (ey - p1[1]) * dy < 2) {
+      ex = p2[0];
+      ey = p2[1];
+    }
+    var nx = -dy, ny = dx;
+    if (ny > 0.1 || (Math.abs(ny) <= 0.1 && nx < 0)) {
+      nx = -nx;
+      ny = -ny;
+    }
+    var off = Math.abs(ny) * 12 + Math.abs(nx) * (estTextWidth(edge.label, 13) / 2 + 6);
+    return { p1: p1, ex: ex, ey: ey, lx: (p1[0] + ex) / 2 + nx * off, ly: (p1[1] + ey) / 2 + ny * off };
+  }
+
+  function renderEdge(edge, items, uid) {
+    var m = edgeGeom(edge, items);
+    if (!m) return null;
+    var p1 = m.p1, ex = m.ex, ey = m.ey;
+    var g = svgEl('g', {
+      class: 'af-edge' + (edge.hot ? ' af-hot' : '') + (edge.dashed ? ' af-dashed' : ''),
+      opacity: edge.opacity < 1 ? edge.opacity.toFixed(3) : undefined,
+    });
+    var markerId = uid + (edge.hot ? '-arr-hot' : '-arr');
+    g.appendChild(svgEl('line', {
+      x1: p1[0].toFixed(2),
+      y1: p1[1].toFixed(2),
+      x2: ex.toFixed(2),
+      y2: ey.toFixed(2),
+      'marker-end': 'url(#' + markerId + ')',
+    }));
+    if (edge.label) {
+      g.appendChild(svgEl('text', {
+        class: 'af-edge-label' + (edge.hot ? ' af-hot' : ''),
+        x: m.lx.toFixed(2),
+        y: m.ly.toFixed(2),
+        'text-anchor': 'middle',
+        'dominant-baseline': 'central',
+      }, edge.label));
+    }
+    return g;
+  }
+
+  function triPoints(x, y, hw, hh) {
+    return (
+      x.toFixed(2) + ',' + (y - hh).toFixed(2) + ' ' +
+      (x + hw).toFixed(2) + ',' + (y + hh).toFixed(2) + ' ' +
+      (x - hw).toFixed(2) + ',' + (y + hh).toFixed(2)
+    );
+  }
+
+  function renderItem(it) {
+    if (!it.visible) return null;
+    var tone = it.tone || 'plain';
+    var cls = 'af-item af-shape-' + it.shape + ' af-tone-' + tone + (it.hot ? ' af-hot' : '');
+    var g = svgEl('g', {
+      class: cls,
+      opacity: it.opacity < 1 ? it.opacity.toFixed(3) : undefined,
+    });
+    var x = it.x, y = it.y;
+
+    if (it.shape === 'circle') {
+      var r = it.r;
+      if (it.hot) {
+        g.appendChild(svgEl('circle', { class: 'af-hot-ring', cx: x, cy: y, r: r + 5 }));
+      }
+      g.appendChild(svgEl('circle', { class: 'af-body', cx: x, cy: y, r: r }));
+      if (it.label) {
+        g.appendChild(svgEl('text', {
+          class: 'af-label', x: x, y: it.sub ? y - 7 : y,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.label));
+      }
+      if (it.sub) {
+        g.appendChild(svgEl('text', {
+          class: 'af-sub', x: x, y: y + 10,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.sub));
+      }
+    } else if (it.shape === 'box') {
+      var hw = it.w / 2, hh = it.h / 2;
+      if (it.hot) {
+        g.appendChild(svgEl('rect', {
+          class: 'af-hot-ring', x: x - hw - 4.5, y: y - hh - 4.5,
+          width: it.w + 9, height: it.h + 9, rx: 10,
+        }));
+      }
+      g.appendChild(svgEl('rect', {
+        class: 'af-body', x: x - hw, y: y - hh, width: it.w, height: it.h, rx: 7,
+      }));
+      if (it.label) {
+        g.appendChild(svgEl('text', {
+          class: 'af-label', x: x, y: it.sub ? y - 9 : y,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.label));
+      }
+      if (it.sub) {
+        g.appendChild(svgEl('text', {
+          class: 'af-sub', x: x, y: y + 11,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.sub));
+      }
+    } else if (it.shape === 'tri') {
+      var thw = it.w / 2, thh = it.h / 2;
+      if (it.hot) {
+        g.appendChild(svgEl('polygon', {
+          class: 'af-hot-ring',
+          points: triPoints(x, y, thw + 6, thh + 6),
+        }));
+      }
+      g.appendChild(svgEl('polygon', {
+        class: 'af-body', points: triPoints(x, y, thw, thh),
+      }));
+      if (it.label) {
+        g.appendChild(svgEl('text', {
+          class: 'af-label', x: x, y: y + it.h * 0.16,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.label));
+      }
+    } else if (it.shape === 'bar') {
+      var bh = it.h / 2;
+      if (it.hot) {
+        g.appendChild(svgEl('rect', {
+          class: 'af-hot-ring', x: x - 3.5, y: y - bh - 3.5,
+          width: it.w + 7, height: it.h + 7, rx: 7,
+        }));
+      }
+      g.appendChild(svgEl('rect', {
+        class: 'af-body', x: x, y: y - bh, width: it.w, height: it.h, rx: 4,
+      }));
+      if (it.label) {
+        g.appendChild(svgEl('text', {
+          class: 'af-bar-label', x: x + it.w / 2, y: y,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.label));
+      }
+    } else if (it.shape === 'vline') {
+      var vh = it.h / 2;
+      g.appendChild(svgEl('line', {
+        class: 'af-body', x1: x, y1: y - vh, x2: x, y2: y + vh,
+      }));
+      if (it.label) {
+        g.appendChild(svgEl('text', {
+          class: 'af-sub', x: x, y: y - vh - 10,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.label));
+      }
+    } else if (it.shape === 'text') {
+      var sz = it.size || 16;
+      if (it.hot) {
+        var b = itemBox(it);
+        g.appendChild(svgEl('rect', {
+          class: 'af-text-hot',
+          x: b.x1 - 6, y: b.y1 - 4,
+          width: (b.x2 - b.x1) + 12, height: (b.y2 - b.y1) + 8, rx: 5,
+        }));
+      }
+      g.appendChild(svgEl('text', {
+        class: 'af-free-text',
+        x: x, y: y,
+        'font-size': sz,
+        'text-anchor': it.anchor || 'middle',
+        'dominant-baseline': 'central',
+      }, it.label || ''));
+    }
+    return g;
+  }
+
+  function mount(host, spec, opt) {
+    opt = opt || {};
+    var isStatic = !spec.steps;
+    if (isStatic) spec = Object.assign({}, spec, { steps: [{ say: '', hot: spec.hot || [] }] });
+    var uid = 'af-' + (++figSeq);
+    var steps = spec.steps || [];
+    var last = Math.max(0, steps.length - 1);
+    var still = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    host.classList.add('af-fig');
+    if (!isStatic) host.setAttribute('tabindex', '0');
+    host.setAttribute('role', 'region');
+    host.setAttribute('aria-label', spec.title || spec.alt || '');
+    host.replaceChildren();
+
+    if (spec.title) {
+      host.appendChild(htmlEl('h2', 'af-title', spec.title));
+    }
+
+    var stage = htmlEl('div', 'af-stage');
+    var svg = svgEl('svg', {
+      class: 'af-svg',
+      viewBox: '-6 -6 ' + (spec.width + 12) + ' ' + (spec.height + 12),   // 留 6 給靠邊物件的強調外框
+      role: 'img',
+      'aria-label': spec.alt || '',
+    });
+    svg.style.minWidth = (spec.width * 0.8) + 'px';
+    svg.style.maxWidth = (spec.width * 1.4) + 'px';
+
+    var defs = svgEl('defs');
+    function makeMarker(id, cls, size) {
+      var m = svgEl('marker', {
+        id: id,
+        viewBox: '0 0 10 10',
+        refX: '0',
+        refY: '5',
+        markerWidth: size,
+        markerHeight: size,
+        markerUnits: 'userSpaceOnUse',
+        orient: 'auto',
+      });
+      m.appendChild(svgEl('path', { d: 'M0 1 L10 5 L0 9 Z', class: cls }));
+      return m;
+    }
+    defs.appendChild(makeMarker(uid + '-arr', 'af-arr', HEAD));
+    defs.appendChild(makeMarker(uid + '-arr-hot', 'af-arr-hot', HEAD_HOT));
+    svg.appendChild(defs);
+
+    var scene = svgEl('g', { class: 'af-scene' });
+    svg.appendChild(scene);
+    stage.appendChild(svg);
+    host.appendChild(stage);
+
+    if (spec.legend) {
+      host.appendChild(htmlEl('p', 'af-legend', spec.legend));
+    }
+
+    var lineEls = [];
+    if (spec.code && Array.isArray(spec.code.lines) && spec.code.lines.length) {
+      var codeWrap = htmlEl('div', 'af-code-wrap');
+      if (spec.code.cite) {
+        codeWrap.appendChild(htmlEl('div', 'af-cite', spec.code.cite));
+      }
+      var pre = htmlEl('pre', 'af-code');
+      for (var li = 0; li < spec.code.lines.length; li++) {
+        var ln = htmlEl('span', 'af-line', (spec.code.lines[li] || ' ').replace(/([^\t]*)\t/g, function (m, a) { return a + '        '.slice(a.length % 8); }));
+        lineEls.push(ln);
+        pre.appendChild(ln);
+      }
+      codeWrap.appendChild(pre);
+      host.appendChild(codeWrap);
+    }
+
+    // Reserve height for longest caption using stacked CSS grid cells.
+    var cap = htmlEl('div', 'af-cap');
+    for (var ci = 0; ci < steps.length; ci++) {
+      var sizer = htmlEl('span', 'af-cap-sizer', steps[ci].say || '');
+      sizer.setAttribute('aria-hidden', 'true');
+      cap.appendChild(sizer);
+    }
+    var capLive = htmlEl('span', 'af-cap-live', '');
+    capLive.setAttribute('aria-live', 'polite');
+    cap.appendChild(capLive);
+    if (!isStatic) host.appendChild(cap);
+
+    var ctrl = htmlEl('div', 'af-ctrl');
+    var prevBtn = htmlEl('button', 'af-btn af-prev', '上一步');
+    prevBtn.type = 'button';
+    var nextBtn = htmlEl('button', 'af-btn af-next', '下一步');
+    nextBtn.type = 'button';
+    var playBtn = htmlEl('button', 'af-btn af-play', '播放');
+    playBtn.type = 'button';
+    var countEl = htmlEl('span', 'af-count', '1 / ' + steps.length);
+    ctrl.appendChild(prevBtn);
+    ctrl.appendChild(nextBtn);
+    ctrl.appendChild(playBtn);
+    ctrl.appendChild(countEl);
+    if (!isStatic) host.appendChild(ctrl);
+
+    var at = 0;
+    var curT = 0;
+    var run = 0;
+    var rafId = 0;
+    var timer = 0;
+    var playing = false;
+
+    function draw(t) {
+      var fr = frameAt(spec, t);
+      curT = fr.t;
+      var nodes = [];
+      var id, node;
+      function addItem(k) {
+        var n = renderItem(fr.items[k]);
+        if (n) { if (opt.ref) n.setAttribute('data-ref', opt.ref + k); nodes.push(n); }
+      }
+      // 沒有 label 的 box 是外框：最先畫，箭頭才不會被它蓋住。其餘物件畫在箭頭上面，蓋住接點。
+      function isFrame(it) { return it.shape === 'box' && !it.label; }
+      for (id in fr.items) if (isFrame(fr.items[id])) addItem(id);
+      for (id in fr.edges) {
+        node = renderEdge(fr.edges[id], fr.items, uid);
+        if (node) { if (opt.ref) node.setAttribute('data-ref', opt.ref + id); nodes.push(node); }
+      }
+      for (id in fr.items) if (!isFrame(fr.items[id])) addItem(id);
+      scene.replaceChildren.apply(scene, nodes);
+
+      for (var m = 0; m < lineEls.length; m++) {
+        lineEls[m].classList.toggle('af-on', fr.line === m);
+      }
+      if (capLive.textContent !== fr.say) capLive.textContent = fr.say;
+      countEl.textContent = (fr.step + 1) + ' / ' + steps.length;
+      prevBtn.disabled = fr.step <= 0;
+      nextBtn.disabled = fr.step >= last;
+      if (!playing) playBtn.textContent = fr.step >= last ? '重播' : '播放';
+      if (opt.onDraw) opt.onDraw();
+    }
+
+    function cancelAnim() {
+      run++;
+      if (rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+    }
+
+    function stop() {
+      playing = false;
+      if (timer) {
+        clearTimeout(timer);
+        timer = 0;
+      }
+      playBtn.textContent = at >= last ? '重播' : '播放';
+    }
+
+    function go(to, onDone) {
+      var target = clamp(to, 0, last);
+      var from = curT;
+      cancelAnim();
+      var myRun = run;
+      at = target;
+      if (still || target < from || target === from) {
+        draw(target);
+        if (onDone) onDone();
+        return;
+      }
+      var t0 = performance.now();
+      function tick(now) {
+        if (myRun !== run) return;
+        var p = clamp((now - t0) / TRANSITION_MS, 0, 1);
+        draw(p < 1 ? mix(from, target, p) : target);
+        if (p < 1) {
+          rafId = requestAnimationFrame(tick);
+        } else {
+          rafId = 0;
+          if (onDone) onDone();
+        }
+      }
+      rafId = requestAnimationFrame(tick);
+    }
+
+    function scheduleNext() {
+      if (!playing) return;
+      if (at >= last) {
+        stop();
+        return;
+      }
+      timer = setTimeout(function () {
+        timer = 0;
+        if (!playing) return;
+        go(at + 1, scheduleNext);
+      }, holdMs(steps[at].say));
+    }
+
+    prevBtn.addEventListener('click', function () {
+      stop();
+      go(Math.max(0, at - 1));
+    });
+    nextBtn.addEventListener('click', function () {
+      stop();
+      go(Math.min(last, at + 1));
+    });
+    playBtn.addEventListener('click', function () {
+      if (playing) {
+        stop();
+        return;
+      }
+      playing = true;
+      playBtn.textContent = '暫停';
+      if (at >= last) {
+        go(0, scheduleNext);
+      } else {
+        go(at + 1, scheduleNext);
+      }
+    });
+    host.addEventListener('keydown', function (e) {
+      if (e.altKey || e.ctrlKey || e.metaKey) return;
+      if (!host.contains(document.activeElement)) return;
+      if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        stop();
+        go(Math.max(0, at - 1));
+      } else if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        stop();
+        go(Math.min(last, at + 1));
+      }
+    });
+
+    draw(0);
+
+    return {
+      seek: function (t) {
+        stop();
+        cancelAnim();
+        var ct = clamp(Number(t) || 0, 0, last);
+        at = Math.round(ct);
+        draw(ct);
+      },
+      steps: steps.length,
+    };
+  }
+
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = { stateAt: stateAt, frameAt: frameAt, estTextWidth: estTextWidth, itemBox: itemBox, edgeGeom: edgeGeom, mount: mount };
+  } else {
+    root.AnimFigure = { mount: mount };
+  }
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+</script>
 <script>
-const D = {"v":1,"kind":"chapter","nav":{"prev":{"title":"Ch25 kernel 開發流程","href":"../25-dev-process/index.html"},"viz":[{"title":"抓 use-after-free 的五個角色","href":"../../codeviz/26-debug-cases/intro.html"},{"title":"KASAN 怎麼認出 use-after-free","href":"../../codeviz/26-debug-cases/overview.html"},{"title":"use-after-free：從配置到回報的每一欄","href":"../../codeviz/26-debug-cases/uaf.html"}]},"lab":null,"series":{"title":"Ch26 實戰除錯案例","subtitle":"拿到一個壞掉的 kernel，一步一步走到那一行","count":6},"n":3,"title":"還沒卡死就抓到死結","predict":{"q":"兩條路徑用相反順序拿兩把鎖。你的測試一次跑一條，從不同時跑。lockdep 會報嗎？","a":"會。它記的是取得順序，不需要真的撞在一起。第二條路徑一拿第二把鎖，圖上就出現環。"},"goal":"從偶爾卡住的兩個 task，找到鎖順序和睡眠規則被違反的地方。","done":"你能讀懂 circular dependency 和 sleeping function 兩種回報，並知道什麼時候它會安靜下來。","question":null,"recall":"\u003cp>oops 和 KASAN 都在出事當下留下證據。這回的症狀是「偶爾卡住」。案例是一個記帳 module \u003ccode>ledger\u003c/code>：存款、對帳、排一筆紀錄、寫出紀錄。lockdep 的原理在 \u003ca href=\"../09-synchronization/index.html\">Ch9\u003c/a>、用法在 \u003ca href=\"../17-tracing-debug/index.html\">Ch17\u003c/a>，這回從症狀走到改哪一行。\u003c/p>","next":"前三個案例都有東西幫你喊出來。下一個案例什麼都沒喊：程式照常回傳成功，只有計數器不對。","verify":"\u003cp>\u003ccode>verify/run.sh ch26-lockdep-b2\u003c/code>：\u003c/p>\u003cpre>ch26 circular: acquiring=account_lock holding=audit_lock debug_locks=1\nch26 add_taint(TAINT_WARN): preempt_count=1 debug_locks=0\nch26 circular_reports=1 warn_taints=1\nch26 end: debug_locks=0 taint_W=1\u003c/pre>\u003cp>修正版（三處都改）同一個腳本：\u003ccode>debug_locks: 1\u003c/code> 從頭到尾、\u003ccode>possible circular reports: 0\u003c/code>、沒有 \u003ccode>BUG:\u003c/code>。第二行證明睡眠檢查在 lockdep 關掉之後照樣觸發。\u003c/p>","verifyFig":null,"sections":[{"title":"先看卡住的現場","goal":"知道誰卡在哪個函式，並承認光看現場還缺什麼。","problem":"回報是：「跑壓力測試時偶爾有兩個行程永遠不動，\u003ccode>kill -9\u003c/code> 也殺不掉。」在沒開檢查的 \u003ccode>B1\u003c/code> 上，把 \u003ccode>deposit\u003c/code> 和 \u003ccode>audit\u003c/code> 同時丟進去。為了讓時間窗大一點，module 有參數 \u003ccode>delay_ms\u003c/code>，拿到第一把鎖後先睡 200 ms。","lead":null,"blocks":[{"type":"p","html":"兩個行程都進了 \u003ccode>D\u003c/code> 狀態。\u003ccode>/proc/&lt;pid&gt;/stack\u003c/code>："},{"type":"p","html":"\u003cpre>pid 84 State: D (disk sleep)\n  do_deposit+0x3c/0x80 [ledger]\n  cmd_write+0x98/0x2d8 [ledger]\npid 85 State: D (disk sleep)\n  do_audit+0x3c/0x70 [ledger]\n  cmd_write+0x114/0x2d8 [ledger]\u003c/pre>"},{"type":"p","html":"\u003ccode>D\u003c/code> 是不可中斷睡眠，訊號叫不醒它，所以 \u003ccode>kill -9\u003c/code> 沒用。兩邊都停在自己函式裡的某個 \u003ccode>mutex_lock()\u003c/code>。這告訴你「在等鎖」，沒告訴你「誰握著什麼」。"},{"type":"code","file":"apps/ch26-lockdep/ledger.c","abs":"/Users/robert/Desktop/linux-tutor/apps/ch26-lockdep/ledger.c","title":"do_deposit()（案例程式，節錄）","start":43,"end":52,"lines":[{"n":45,"t":"    mutex_lock(&account_lock);","off":false,"k":"a","refs":[],"state":null},{"n":46,"t":"    msleep(delay_ms);","off":false},{"n":47,"t":"    mutex_lock(&audit_lock);","off":false,"k":"b","refs":[],"state":null}],"focus":{"a":45,"b":47},"note":null},{"type":"code","file":"apps/ch26-lockdep/ledger.c","abs":"/Users/robert/Desktop/linux-tutor/apps/ch26-lockdep/ledger.c","title":"do_audit()（案例程式，節錄：原版那一支）","start":54,"end":68,"lines":[{"n":60,"t":"#else","off":false},{"n":61,"t":"    mutex_lock(&audit_lock);","off":false,"k":"a","refs":[],"state":null},{"n":62,"t":"    msleep(delay_ms);","off":false},{"n":63,"t":"    mutex_lock(&account_lock);","off":false,"k":"b","refs":[],"state":null},{"n":64,"t":"#endif","off":false}],"focus":{"a":61,"b":63},"note":null},{"type":"fig","fig":{"type":"flow","id":"abba","title":"兩個 task 各拿一把，等另一把","nodes":[{"id":"d","label":"deposit","sub":"握 account_lock","kind":"code","col":1,"row":1},{"id":"a","label":"audit","sub":"握 audit_lock","kind":"code","col":2,"row":2}],"edges":[{"from":"d","to":"a","kind":"pass","label":"等 audit_lock","route":"hv"},{"from":"a","to":"d","kind":"back","label":"等 account_lock","route":"hv"}]}},{"type":"p","html":"在玩具程式裡看得出來。在大型子系統裡，兩條路徑可能隔著幾層 callback。而且這次重現靠的是人工放大的時間窗；沒有 \u003ccode>delay_ms\u003c/code> 時，可能跑幾天都不中。"},{"type":"conclude","html":"\u003cb>現場只能證明「這一次」在等什麼\u003c/b>。要抓的是規則被違反，不是等它撞上。","proof":"\u003ccode>B1\u003c/code> 並行跑後兩個 pid 都是 \u003ccode>State: D\u003c/code>；同一台上 \u003ccode>deposit\u003c/code>、\u003ccode>audit\u003c/code> 依序跑則正常結束，沒有任何訊息。"}]},{"title":"不必撞車就讓 kernel 指出順序錯誤","goal":"依序各跑一次，就拿到一份指名兩把鎖和兩條路徑的回報。","problem":"依序執行永遠不會死結。需要一個工具記住「拿 A 時又拿了 B」，之後看到相反的方向就喊。","lead":null,"blocks":[{"type":"p","html":"\u003ccode>B2\u003c/code> 開了 \u003ccode>CONFIG_PROVE_LOCKING\u003c/code>。\u003ccode>deposit\u003c/code> 跑完，記下邊 \u003ccode>account_lock → audit_lock\u003c/code>。接著跑 \u003ccode>audit\u003c/code>，它拿第二把鎖的那一刻："},{"type":"p","html":"\u003cpre>WARNING: possible circular locking dependency detected\ntest/71 is trying to acquire lock:\n… (account_lock){+.+.}-{4:4}, at: do_audit+0x48/0x78 [ledger]\nbut task is already holding lock:\n… (audit_lock){+.+.}-{4:4}, at: do_audit+0x34/0x78 [ledger]\nwhich lock already depends on the new lock.\nthe existing dependency chain (in reverse order) is:\n-&gt; #1 (audit_lock){+.+.}-{4:4}:  … mutex_lock_nested / do_deposit+0x4c / cmd_write\n-&gt; #0 (account_lock){+.+.}-{4:4}: … mutex_lock_nested / do_audit+0x48 / cmd_write\nPossible unsafe locking scenario:\n       CPU0                    CPU1\n  lock(audit_lock);\n                               lock(account_lock);\n                               lock(audit_lock);\n  lock(account_lock);\n *** DEADLOCK ***\nlocks held by test/71: 2\n  #0: … (sb_writers#4) at: vfs_write\n  #1: … (audit_lock) at: do_audit+0x34/0x78 [ledger]\u003c/pre>"},{"type":"p","html":"由上往下讀四段。\u003cb>第一段\u003c/b>是現在想拿什麼、手上有什麼。\u003cb>第二段\u003c/b>是 kernel 早就知道的反向依賴。\u003ccode>#1\u003c/code> 的 stack 是關鍵：它指出\u003cb>另一條路徑\u003c/b> \u003ccode>do_deposit\u003c/code>，那次早就跑完了。\u003cb>第三段\u003c/b>是假想的兩顆 CPU 時序。\u003cb>第四段\u003c/b>是目前持有的鎖；\u003ccode>sb_writers\u003c/code> 是 \u003ccode>write()\u003c/code> 路徑拿的，跟本案無關。"},{"type":"fig","fig":{"type":"table","id":"read","title":"讀 splat 要抄下的東西","cols":["段落","本例","用途"],"rows":[{"cells":["trying to acquire","\u003ccode>account_lock\u003c/code> 於 \u003ccode>do_audit+0x48\u003c/code>","新邊的終點"]},{"cells":["already holding","\u003ccode>audit_lock\u003c/code> 於 \u003ccode>do_audit+0x34\u003c/code>","新邊的起點"]},{"cells":["\u003ccode>#1\u003c/code> 的 stack","\u003ccode>do_deposit\u003c/code>","舊的反向邊是誰建立的"]}]}},{"type":"p","html":"回報來自建立新邊之前的圖搜尋。\u003ccode>check_prev_add()\u003c/code> 先問「從要拿的鎖出發，走得回手上的鎖嗎」："},{"type":"code","file":"kernel/locking/lockdep.c","abs":"/Volumes/LinuxSrc/linux/kernel/locking/lockdep.c","title":"check_prev_add()（節錄）","start":3166,"end":3293,"lines":[{"n":3200,"t":"     * Prove that the new \u003cprev> -> \u003cnext> dependency would not","off":false},{"n":3201,"t":"     * create a circular dependency in the graph. (We do this by","off":false},{"n":3202,"t":"     * a breadth-first search into the graph starting at \u003cnext>,","off":false},{"n":3203,"t":"     * and check whether we can reach \u003cprev>.)","off":false},{"n":3204,"t":"     *","off":false},{"n":3205,"t":"     * The search is limited by the size of the circular queue (i.e.,","off":false},{"n":3206,"t":"     * MAX_CIRCULAR_QUEUE_SIZE) which keeps track of a breadth of nodes","off":false},{"n":3207,"t":"     * in the graph whose neighbours are to be checked.","off":false},{"n":3208,"t":"     */","off":false},{"n":3209,"t":"    ret = check_noncircular(next, prev, trace);","off":false,"k":"p","refs":[],"state":null},{"n":3210,"t":"    if (unlikely(bfs_error(ret) || ret == BFS_RMATCH))","off":false},{"n":3211,"t":"        return 0;","off":false}],"focus":{"p":3209},"note":null},{"type":"p","html":"圖上的節點是\u003cb>鎖類別\u003c/b>，不是個別的鎖。同一個初始化位置的所有鎖算一類。所以一千個帳戶物件各有一把 \u003ccode>lock\u003c/code> 時，跑過一次就涵蓋全部。反過來，同類的兩把鎖巢狀取得需要另外標註（\u003ca href=\"../09-synchronization/05-lockdep.html\">Ch9 第 5 回\u003c/a>）。"},{"type":"conclude","html":"\u003cb>splat 裡「舊的那條」stack 和「現在這條」一樣重要\u003c/b>。修法是讓兩條路用同一個順序。","proof":"verify：\u003ccode>circular: acquiring=account_lock holding=audit_lock debug_locks=1\u003c/code>。","cite":[{"file":"kernel/locking/lockdep.c","abs":"/Volumes/LinuxSrc/linux/kernel/locking/lockdep.c","has":"ret = check_noncircular(next, prev, trace);","line":3209,"approx":null}]}]},{"title":"抓出在不能睡的地方睡覺","goal":"找出持有 spinlock 時呼叫可能睡眠函式的那一行。","problem":"第二個指令組合：\u003ccode>queue\u003c/code> 排一筆紀錄，\u003ccode>flush\u003c/code> 把它寫出。\u003ccode>B1\u003c/code> 上完全正常。\u003ccode>B2\u003c/code> 上跑一次就出現另一種回報。","lead":null,"blocks":[{"type":"p","html":"\u003cpre>BUG: sleeping function called from invalid context at include/linux/sched/mm.h:322\nin_atomic(): 1, irqs_disabled(): 0, non_block: 0, pid: 71, name: test\npreempt_count: 1, expected: 0\nlocks held by test/71: 2\n  #1: … (pending_lock){+.+.}-{3:3}, at: do_flush+0x2c/0x208 [ledger]\nCall trace: … __might_sleep / __kmalloc_node_track_caller_noprof / kvasprintf / kasprintf\n  record_line+0x44 [ledger] / do_flush+0xfc [ledger] / cmd_write …\u003c/pre>"},{"type":"p","html":"第一行的檔名和行號是\u003cb>檢查點\u003c/b>的位置，不是 bug 的位置。bug 要從 call trace 往下找第一個你的函式：\u003ccode>record_line\u003c/code>，它被 \u003ccode>do_flush\u003c/code> 呼叫。\u003ccode>preempt_count: 1\u003c/code> 表示現在不能被排走。\u003ccode>locks held\u003c/code> 告訴你是哪把鎖造成的。"},{"type":"code","file":"apps/ch26-lockdep/ledger.c","abs":"/Users/robert/Desktop/linux-tutor/apps/ch26-lockdep/ledger.c","title":"do_flush()（案例程式，節錄：原版那一支）","start":111,"end":134,"lines":[{"n":125,"t":"#else","off":false},{"n":126,"t":"    spin_lock(&pending_lock);","off":false,"k":"l","refs":[],"state":null},{"n":127,"t":"    list_for_each_entry_safe(p, n, &pending_list, node) {","off":false},{"n":128,"t":"        list_del(&p->node);","off":false},{"n":129,"t":"        record_line(p->amount);","off":false,"k":"r","refs":[],"state":null},{"n":130,"t":"        kfree(p);","off":false},{"n":131,"t":"    }","off":false},{"n":132,"t":"    spin_unlock(&pending_lock);","off":false,"k":"u","refs":[],"state":null},{"n":133,"t":"#endif","off":false}],"focus":{"l":126,"r":129,"u":132},"note":null},{"type":"code","file":"apps/ch26-lockdep/ledger.c","abs":"/Users/robert/Desktop/linux-tutor/apps/ch26-lockdep/ledger.c","title":"record_line()（案例程式，節錄：原版那一支）","start":94,"end":109,"lines":[{"n":105,"t":"#else","off":false},{"n":106,"t":"    kfree(last_line);","off":false},{"n":107,"t":"    last_line = kasprintf(GFP_KERNEL, \"amount=%ld\", amount);","off":false,"k":"k","refs":[],"state":null},{"n":108,"t":"#endif","off":false}],"focus":{"k":107},"note":null},{"type":"p","html":"\u003ccode>record_line\u003c/code> 看起來只是格式化字串。\u003ccode>GFP_KERNEL\u003c/code> 卻表示「記憶體不夠時可以睡著去回收」。檢查不等真的睡著才觸發。配置函式一進來就呼叫 \u003ccode>might_alloc()\u003c/code>："},{"type":"code","file":"include/linux/sched/mm.h","abs":"/Volumes/LinuxSrc/linux/include/linux/sched/mm.h","title":"static inline void might_alloc(gfp_t gfp_mask)","start":314,"end":323,"lines":[{"n":314,"t":"static inline void might_alloc(gfp_t gfp_mask)","off":false},{"n":315,"t":"{","off":false},{"n":316,"t":"    fs_reclaim_acquire(gfp_mask);","off":false},{"n":317,"t":"    fs_reclaim_release(gfp_mask);","off":false},{"n":318,"t":"","off":false},{"n":319,"t":"    if (current->flags & PF_MEMALLOC)","off":false},{"n":320,"t":"        return;","off":false},{"n":321,"t":"","off":false},{"n":322,"t":"    might_sleep_if(gfpflags_allow_blocking(gfp_mask));","off":false,"k":"s","refs":[],"state":null},{"n":323,"t":"}","off":false}],"focus":{"s":322},"note":null},{"type":"p","html":"所以每次走到都會抓到，不用等記憶體真的吃緊。修法有兩種：改 \u003ccode>GFP_ATOMIC\u003c/code>，或把配置移出鎖外。\u003ccode>GFP_ATOMIC\u003c/code> 配置失敗機率高很多，是沒有其他辦法時才用。本例移出鎖外。"},{"type":"p","html":"第一個想到的改法：用 \u003ccode>list_splice_init()\u003c/code> 把整批搬到區域串列，解鎖後逐筆呼叫\u003cb>原本的\u003c/b> \u003ccode>record_line()\u003c/code>。睡眠回報消失，單一行程的測試也通過。但它是錯的。拆鎖之前要先回答：\u003cb>這把鎖原本還保護了什麼？\u003c/b>看鎖內碰過的每一個資料，不只看鎖的名字。"},{"type":"fig","fig":{"type":"table","id":"owns","title":"ledger：每把鎖實際保護的欄位（原版）","cols":["鎖","保護的資料","怎麼看出來"],"rows":[{"cells":["\u003ccode>account_lock\u003c/code>＋\u003ccode>audit_lock\u003c/code>","\u003ccode>balance\u003c/code>、\u003ccode>audited\u003c/code>","\u003ccode>do_deposit()\u003c/code>、\u003ccode>do_audit()\u003c/code> 在兩把鎖內讀寫"]},{"cells":["\u003ccode>cfg_lock\u003c/code>＋\u003ccode>log_lock\u003c/code>","\u003ccode>cfg_gen\u003c/code>、\u003ccode>log_gen\u003c/code>","\u003ccode>do_reload()\u003c/code>、\u003ccode>do_rotate()\u003c/code>"]},{"cells":["\u003ccode>pending_lock\u003c/code>","\u003ccode>pending_list\u003c/code>","名字和 \u003ccode>do_queue()\u003c/code> 都看得出來"]},{"cells":["\u003ccode>pending_lock\u003c/code>","\u003ccode>last_line\u003c/code>","沒寫在任何地方。只因為 \u003ccode>record_line()\u003c/code> 恰好在鎖內被呼叫"],"cls":"hot"}]}},{"type":"p","html":"迴圈搬出去後，兩個同時跑的 \u003ccode>flush\u003c/code> 各有自己的 \u003ccode>batch\u003c/code>，卻共用 \u003ccode>last_line\u003c/code>："},{"type":"fig","fig":{"type":"table","id":"race","title":"只搬迴圈：兩個 flush 的時間軸","cols":["時間","flush A","flush B","last_line"],"rows":[{"cells":["1","\u003ccode>kfree(last_line)\u003c/code>，釋放 X","","仍指向 X"]},{"cells":["2","","\u003ccode>kfree(last_line)\u003c/code>，再釋放 X","double free"],"cls":"bad"},{"cells":["3","\u003ccode>kasprintf()\u003c/code>，存入 Y","","Y"]},{"cells":["4","","\u003ccode>kasprintf()\u003c/code>，存入 Z","Z；Y 沒人指著，洩漏"],"cls":"bad"}]}},{"type":"p","html":"這不是推論。\u003ccode>make FIX=y NAIVE=y\u003c/code> 編出這個版本，在 \u003ccode>B2\u003c/code> 用 4 個 shell 迴圈同時 \u003ccode>queue\u003c/code>、\u003ccode>flush\u003c/code>："},{"type":"p","html":"\u003cpre>BUG: KASAN: double-free in record_line+0x2c/0x60 [ledger]\n== KASAN reports: 1\n== double-free reports: 1\u003c/pre>"},{"type":"p","html":"修法是兩件事一起做。慢的配置在鎖外做，結果放區域變數。共享指標仍在鎖內交換。換出來的舊值只剩自己拿得到，鎖外釋放："},{"type":"code","file":"apps/ch26-lockdep/ledger.c","abs":"/Users/robert/Desktop/linux-tutor/apps/ch26-lockdep/ledger.c","title":"record_line()（案例程式，節錄：修正版那一支）","start":94,"end":109,"lines":[{"n":97,"t":"    char *line = kasprintf(GFP_KERNEL, \"amount=%ld\", amount);","off":false,"k":"a","refs":[],"state":null},{"n":98,"t":"","off":false},{"n":99,"t":"    if (!line)","off":false},{"n":100,"t":"        return;","off":false},{"n":101,"t":"    spin_lock(&pending_lock);","off":false},{"n":102,"t":"    swap(last_line, line);        /* last_line 仍由 pending_lock 保護 */","off":false,"k":"s","refs":[],"state":null},{"n":103,"t":"    spin_unlock(&pending_lock);","off":false},{"n":104,"t":"    kfree(line);            /* 換出來的舊值，只有自己拿得到 */","off":false,"k":"f","refs":[],"state":null}],"focus":{"a":97,"s":102,"f":104},"note":null},{"type":"fig","fig":{"type":"table","id":"splice","title":"修法：每一步持不持鎖","cols":["步驟","持有 pending_lock","可以睡嗎"],"rows":[{"cells":["\u003ccode>list_splice_init(&amp;pending_list, &amp;batch)\u003c/code>","是","否；只改幾個指標"]},{"cells":["\u003ccode>kasprintf()\u003c/code> 到區域變數","否","是"],"cls":"ok"},{"cells":["\u003ccode>swap(last_line, line)\u003c/code>","是","否；只換指標"]},{"cells":["\u003ccode>kfree(line)\u003c/code>（舊值）、\u003ccode>kfree(p)\u003c/code>","否","是"],"cls":"ok"}]}},{"type":"p","html":"兩個 flush 併發時，最後留在 \u003ccode>last_line\u003c/code> 的是後交換的那一行，不保證是金額佇列裡的最後一筆。本例只要求指標不壞。若順序也是約定，需要再用一把 mutex 讓整個 flush 序列化。"},{"type":"conclude","html":"\u003cb>手法：鎖內只搬指標，鎖外做慢事；拆鎖前先列出它保護的每一個欄位\u003c/b>。回報的行號是檢查點，往下找第一個自己的函式。","proof":"只跑 \u003ccode>queue\u003c/code>、\u003ccode>flush\u003c/code> 的映像印出睡眠回報。併發映像：只搬迴圈的版本 1 份 \u003ccode>double-free\u003c/code>；交換指標的版本 0 份 KASAN 回報。"}]},{"title":"知道 lockdep 什麼時候已經閉嘴","goal":"不把「沒有回報」誤認成「沒有問題」。","problem":"\u003ccode>ledger\u003c/code> 其實還埋了第三個 bug：\u003ccode>reload\u003c/code> 和 \u003ccode>rotate\u003c/code> 用相反順序拿另外兩把鎖。完整腳本跑完，回報只有一份循環依賴。","lead":null,"blocks":[{"type":"p","html":"\u003ccode>print_circular_bug()\u003c/code> 印之前先把 lockdep 關掉："},{"type":"code","file":"kernel/locking/lockdep.c","abs":"/Volumes/LinuxSrc/linux/kernel/locking/lockdep.c","title":"print_circular_bug()（節錄）","start":2049,"end":2090,"lines":[{"n":2059,"t":"    if (!debug_locks_off_graph_unlock() || debug_locks_silent)","off":false,"k":"o","refs":[],"state":null},{"n":2060,"t":"        return;","off":false}],"focus":{"o":2059},"note":null},{"type":"p","html":"之後的 \u003ccode>lock_acquire\u003c/code> 直接返回，不再記任何邊。\u003ccode>/proc/lockdep_stats\u003c/code> 的 \u003ccode>debug_locks\u003c/code> 從 1 變 0。kernel 因其他錯誤設 taint 時，多半也走同一個開關："},{"type":"code","file":"kernel/panic.c","abs":"/Volumes/LinuxSrc/linux/kernel/panic.c","title":"void add_taint(unsigned flag, enum lockdep_ok lockdep_ok)","start":954,"end":965,"lines":[{"n":956,"t":"    if (lockdep_ok == LOCKDEP_NOW_UNRELIABLE && __debug_locks_off())","off":false,"k":"c","refs":[],"state":null},{"n":957,"t":"        pr_warn(\"Disabling lock debugging due to kernel taint\\n\");","off":false}],"focus":{"c":956},"note":null},{"type":"p","html":"睡眠檢查是\u003cb>另一套機制\u003c/b>（\u003ccode>CONFIG_DEBUG_ATOMIC_SLEEP\u003c/code>，看 \u003ccode>preempt_count\u003c/code>），lockdep 關掉後仍然有效，只是列不出手上的鎖，改印 \u003ccode>INFO: lockdep is turned off.\u003c/code>。"},{"type":"fig","fig":{"type":"table","id":"quiet","title":"同一個 module，四種開機順序","cols":["這次開機跑了什麼","reload／rotate 的回報","睡眠回報"],"rows":[{"cells":["deposit、audit、reload、rotate、flush","沒有（已關）","有，沒有鎖清單"]},{"cells":["只跑 reload、rotate","有","—"],"cls":"ok"},{"cells":["只跑 queue、flush","—","有，列出 pending_lock"]},{"cells":["先觸發第一回的 oops，再跑 deposit、audit","沒有任何循環回報","—"],"cls":"bad"}]}},{"type":"aside","kind":"deep","html":"\u003cp>\u003ccode>__might_resched()\u003c/code> 對睡眠回報做速率限制：一秒內只印一次。迴圈裡有多筆時，不會洗版，但「只出現一次」也不表示只犯一次。它印完用 \u003ccode>LOCKDEP_STILL_OK\u003c/code> 加 \u003ccode>W\u003c/code> taint，所以不會反過來關掉 lockdep。\u003c/p>","limit":null,"title":null},{"type":"conclude","html":"\u003cb>一次開機只信第一份 lockdep 回報\u003c/b>。修完重開機，確認 \u003ccode>debug_locks: 1\u003c/code>，才能說沒有回報。","proof":"完整腳本結束時 \u003ccode>debug_locks: 0\u003c/code>、循環回報 1 份；只跑 \u003ccode>reload\u003c/code>、\u003ccode>rotate\u003c/code> 的開機出現 \u003ccode>cfg_lock\u003c/code>／\u003ccode>log_lock\u003c/code> 的回報；oops 後循環回報 0 份。","cite":[{"file":"kernel/sched/core.c","abs":"/Volumes/LinuxSrc/linux/kernel/sched/core.c","has":"if (time_before(jiffies, prev_jiffy + HZ) && prev_jiffy)","line":9216,"approx":9216}]}]}],"minutes":15,"prev":{"n":2,"title":"資料是別人的：追一個 use-after-free","href":"02-kasan.html","ready":true},"nextCh":{"n":4,"title":"沒有當掉，只是數字不對","href":"04-ftrace.html","ready":true},"toc":[{"n":1,"title":"從一段 oops 走到漏掉的那個狀態","href":"01-oops.html"},{"n":2,"title":"資料是別人的：追一個 use-after-free","href":"02-kasan.html"},{"n":3,"title":"還沒卡死就抓到死結","href":"03-lockdep.html"},{"n":4,"title":"沒有當掉，只是數字不對","href":"04-ftrace.html"},{"n":5,"title":"以前是好的：讓機器找出那個 commit","href":"05-bisect.html"},{"n":6,"title":"交出可以被接受的修正","href":"06-fix-and-test.html"}],"meta":{"branch":"HEAD","commit":"87b69755cfd3","sha":"87b69755cfd30f028f8f8822a7f1ea88036f7d88","dirty":[],"generated":"2026-12-25 18:38","config":{"path":"/Users/robert/Desktop/linux-tutor/builds/b2/.config","hash":"61c805552db4d3ef"},"files":["apps/ch26-lockdep/ledger.c","kernel/locking/lockdep.c","include/linux/sched/mm.h","kernel/panic.c"],"variant":"Linux 7.4（87b69755cfd3），arm64，build B2（KASAN inline、PROVE_LOCKING、DEBUG_ATOMIC_SLEEP）；對照用 B1、B3","root":"/Volumes/LinuxSrc/linux"}};
+const D = {"v":1,"kind":"chapter","nav":{"prev":{"title":"Ch25 kernel 開發流程","href":"../25-dev-process/index.html"},"viz":[{"title":"抓 use-after-free 的五個角色","href":"../../codeviz/26-debug-cases/intro.html"},{"title":"KASAN 怎麼認出 use-after-free","href":"../../codeviz/26-debug-cases/overview.html"},{"title":"use-after-free：從配置到回報的每一欄","href":"../../codeviz/26-debug-cases/uaf.html"}]},"lab":null,"series":{"title":"Ch26 實戰除錯案例","subtitle":"拿到一個壞掉的 kernel，一步一步走到那一行","count":6},"n":3,"title":"還沒卡死就抓到死結","predict":{"q":"兩條路徑用相反順序拿兩把鎖。你的測試一次跑一條，從不同時跑。lockdep 會報嗎？","a":"會。它記的是取得順序，不需要真的撞在一起。第二條路徑一拿第二把鎖，圖上就出現環。"},"goal":"從偶爾卡住的兩個 task，找到鎖順序和睡眠規則被違反的地方。","done":"你能讀懂 circular dependency 和 sleeping function 兩種回報，並知道什麼時候它會安靜下來。","question":null,"recall":"\u003cp>oops 和 KASAN 都在出事當下留下證據。這回的症狀是「偶爾卡住」。案例是一個記帳 module \u003ccode>ledger\u003c/code>：存款、對帳、排一筆紀錄、寫出紀錄。lockdep 的原理在 \u003ca href=\"../09-synchronization/05-lockdep.html\">Ch9 第 5 回\u003c/a>、用法在 \u003ca href=\"../17-tracing-debug/06-lockdep-debug.html\">Ch17 第 6 回\u003c/a>，這回從症狀走到改哪一行。\u003c/p>","next":"前三個案例都有東西幫你喊出來。下一個案例什麼都沒喊：程式照常回傳成功，只有計數器不對。","verify":"\u003cp>\u003ccode>verify/run.sh ch26-lockdep-b2\u003c/code>：\u003c/p>\u003cpre>ch26 circular: acquiring=account_lock holding=audit_lock debug_locks=1\nch26 add_taint(TAINT_WARN): preempt_count=1 debug_locks=0\nch26 circular_reports=1 warn_taints=1\nch26 end: debug_locks=0 taint_W=1\u003c/pre>\u003cp>修正版（三處都改）同一個腳本：\u003ccode>debug_locks: 1\u003c/code> 從頭到尾、\u003ccode>possible circular reports: 0\u003c/code>、沒有 \u003ccode>BUG:\u003c/code>。第二行證明睡眠檢查在 lockdep 關掉之後照樣觸發。\u003c/p>","verifyFig":null,"sections":[{"title":"先看卡住的現場","goal":"知道誰卡在哪個函式，並承認光看現場還缺什麼。","problem":"回報是：「跑壓力測試時偶爾有兩個行程永遠不動，\u003ccode>kill -9\u003c/code> 也殺不掉。」在沒開檢查的 \u003ccode>B1\u003c/code> 上，把 \u003ccode>deposit\u003c/code> 和 \u003ccode>audit\u003c/code> 同時丟進去。為了讓時間窗大一點，module 有參數 \u003ccode>delay_ms\u003c/code>，拿到第一把鎖後先睡 200 ms。","lead":null,"blocks":[{"type":"p","html":"兩個行程都進了 \u003ccode>D\u003c/code> 狀態。\u003ccode>/proc/&lt;pid&gt;/stack\u003c/code>："},{"type":"p","html":"\u003cpre>pid 84 State: D (disk sleep)\n  do_deposit+0x3c/0x80 [ledger]\n  cmd_write+0x98/0x2d8 [ledger]\npid 85 State: D (disk sleep)\n  do_audit+0x3c/0x70 [ledger]\n  cmd_write+0x114/0x2d8 [ledger]\u003c/pre>"},{"type":"p","html":"\u003ccode>D\u003c/code> 是不可中斷睡眠，訊號叫不醒它，所以 \u003ccode>kill -9\u003c/code> 沒用。兩邊都停在自己函式裡的某個 \u003ccode>mutex_lock()\u003c/code>。這告訴你「在等鎖」，沒告訴你「誰握著什麼」。從等鎖的人找到持有者的方法，見 \u003ca href=\"../17-tracing-debug/06-lockdep-debug.html\">Ch17 第 6 回\u003c/a>。"},{"type":"code","file":"apps/ch26-lockdep/ledger.c","abs":"/Users/robert/Desktop/linux-tutor/apps/ch26-lockdep/ledger.c","title":"do_deposit()（案例程式，節錄）","start":43,"end":52,"lines":[{"n":45,"t":"    mutex_lock(&account_lock);","off":false,"k":"a","refs":[],"state":null},{"n":46,"t":"    msleep(delay_ms);","off":false},{"n":47,"t":"    mutex_lock(&audit_lock);","off":false,"k":"b","refs":[],"state":null}],"focus":{"a":45,"b":47},"note":null},{"type":"code","file":"apps/ch26-lockdep/ledger.c","abs":"/Users/robert/Desktop/linux-tutor/apps/ch26-lockdep/ledger.c","title":"do_audit()（案例程式，節錄：原版那一支）","start":54,"end":68,"lines":[{"n":60,"t":"#else","off":false},{"n":61,"t":"    mutex_lock(&audit_lock);","off":false,"k":"a","refs":[],"state":null},{"n":62,"t":"    msleep(delay_ms);","off":false},{"n":63,"t":"    mutex_lock(&account_lock);","off":false,"k":"b","refs":[],"state":null},{"n":64,"t":"#endif","off":false}],"focus":{"a":61,"b":63},"note":null},{"type":"p","html":"兩個函式拿鎖的順序相反。看下圖上下兩半：一樣的兩個指令，差別只在有沒有重疊。"},{"type":"fig","fig":{"type":"timeline","id":"abba","title":"錯開就沒事，重疊才會卡住","alt":"依序執行時，存款做完才對帳，兩把鎖都拿得到。同時執行時，兩邊各拿一把再等對方那把，永遠等下去","width":390,"height":290,"legend":"不按比例。存款是 deposit 指令，對帳是 audit 指令；account、audit 是鎖名，省略 _lock。拿到的鎖會一直握著，做完才放。睡 200 ms 是 delay_ms 放大的時間窗。","items":{"t1":{"shape":"text","x":6,"y":18,"label":"依序跑：兩把都拿得到","size":14,"anchor":"start"},"l1":{"shape":"text","x":6,"y":52,"label":"存款","size":14,"anchor":"start"},"a1":{"shape":"bar","x":70,"y":52,"w":80,"h":28,"label":"拿 account","tone":"accent"},"a2":{"shape":"bar","x":154,"y":52,"w":64,"h":28,"label":"拿 audit","tone":"warn"},"l2":{"shape":"text","x":6,"y":90,"label":"對帳","size":14,"anchor":"start"},"b1":{"shape":"bar","x":232,"y":90,"w":64,"h":28,"label":"拿 audit","tone":"warn"},"b2":{"shape":"bar","x":300,"y":90,"w":80,"h":28,"label":"拿 account","tone":"accent"},"t2":{"shape":"text","x":6,"y":142,"label":"同時跑：B1 上卡住","size":14,"anchor":"start"},"l3":{"shape":"text","x":6,"y":176,"label":"存款","size":14,"anchor":"start"},"c1":{"shape":"bar","x":70,"y":176,"w":162,"h":28,"label":"拿 account，睡 200 ms","tone":"accent"},"c2":{"shape":"bar","x":236,"y":176,"w":144,"h":28,"label":"等 audit","tone":"red"},"l4":{"shape":"text","x":6,"y":214,"label":"對帳","size":14,"anchor":"start"},"d1":{"shape":"bar","x":70,"y":214,"w":162,"h":28,"label":"拿 audit，睡 200 ms","tone":"warn"},"d2":{"shape":"bar","x":236,"y":214,"w":144,"h":28,"label":"等 account","tone":"red"},"r":{"shape":"text","x":70,"y":250,"label":"兩邊都要對方先放手，誰也不會放","size":14,"anchor":"start","tone":"red"},"r2":{"shape":"text","x":70,"y":274,"label":"兩個 pid 都停在 D 狀態","size":14,"anchor":"start"}},"edges":{},"hot":["c2","d2"]}},{"type":"p","html":"要卡住，兩邊得剛好都拿到第一把、還沒拿第二把。"},{"type":"p","html":"在玩具程式裡看得出來。在大型子系統裡，兩條路徑可能隔著幾層 callback。而且這次重現靠的是人工放大的時間窗；沒有 \u003ccode>delay_ms\u003c/code> 時，可能跑幾天都不中。"},{"type":"conclude","html":"\u003cb>現場只能證明「這一次」在等什麼\u003c/b>。要抓的是規則被違反，不是等它撞上。","proof":"\u003ccode>B1\u003c/code> 並行跑後兩個 pid 都是 \u003ccode>State: D\u003c/code>；同一台上 \u003ccode>deposit\u003c/code>、\u003ccode>audit\u003c/code> 依序跑則正常結束，沒有任何訊息。"}]},{"title":"不必撞車就讓 kernel 指出順序錯誤","goal":"依序各跑一次，就拿到一份指名兩把鎖和兩條路徑的回報。","problem":"依序執行永遠不會死結。需要一個工具記住「拿 A 時又拿了 B」，之後看到相反的方向就喊。","lead":null,"blocks":[{"type":"p","html":"\u003ccode>B2\u003c/code> 開了 \u003ccode>CONFIG_PROVE_LOCKING\u003c/code>。\u003ccode>deposit\u003c/code> 跑完，記下邊 \u003ccode>account_lock → audit_lock\u003c/code>。接著跑 \u003ccode>audit\u003c/code>，它拿第二把鎖的那一刻："},{"type":"p","html":"\u003cpre>WARNING: possible circular locking dependency detected\ntest/71 is trying to acquire lock:\n… (account_lock){+.+.}-{4:4}, at: do_audit+0x48/0x78 [ledger]\nbut task is already holding lock:\n… (audit_lock){+.+.}-{4:4}, at: do_audit+0x34/0x78 [ledger]\nwhich lock already depends on the new lock.\nthe existing dependency chain (in reverse order) is:\n-&gt; #1 (audit_lock){+.+.}-{4:4}:  … mutex_lock_nested / do_deposit+0x4c / cmd_write\n-&gt; #0 (account_lock){+.+.}-{4:4}: … mutex_lock_nested / do_audit+0x48 / cmd_write\nPossible unsafe locking scenario:\n       CPU0                    CPU1\n  lock(audit_lock);\n                               lock(account_lock);\n                               lock(audit_lock);\n  lock(account_lock);\n *** DEADLOCK ***\nlocks held by test/71: 2\n  #0: … (sb_writers#4) at: vfs_write\n  #1: … (audit_lock) at: do_audit+0x34/0x78 [ledger]\u003c/pre>"},{"type":"p","html":"由上往下讀四段。\u003cb>第一段\u003c/b>是現在想拿什麼、手上有什麼。\u003cb>第二段\u003c/b>是 kernel 早就知道的反向依賴。\u003ccode>#1\u003c/code> 的 stack 是關鍵：它指出\u003cb>另一條路徑\u003c/b> \u003ccode>do_deposit\u003c/code>，那次早就跑完了。\u003cb>第三段\u003c/b>是假想的兩顆 CPU 時序。\u003cb>第四段\u003c/b>是目前持有的鎖；\u003ccode>sb_writers\u003c/code> 是 \u003ccode>write()\u003c/code> 路徑拿的，跟本案無關。"},{"type":"p","html":"把這幾段的鎖和函式接起來，就看得出為什麼叫 circular："},{"type":"fig","fig":{"type":"tree","id":"splat","title":"把回報的幾段拼起來，就是一個圈","alt":"舊的一段來自 do_deposit：拿著 account_lock 又拿 audit_lock。現在這段是 do_audit：拿著 audit_lock 又要 account_lock。兩條接成一圈","width":390,"height":322,"legend":"順著箭頭讀：拿著上一把鎖，在中間那個函式裡，去拿下一把。想拿的鎖在回報裡寫 trying to acquire，握著的寫 already holding。偏移取自 B2 的回報。","items":{"ac":{"shape":"box","x":195,"y":40,"w":184,"h":52,"label":"account_lock","sub":"do_audit 現在想拿"},"dep":{"shape":"box","x":92,"y":160,"w":164,"h":62,"label":"do_deposit+0x4c","sub":"#1 的 stack，早就跑完"},"aud":{"shape":"box","x":298,"y":160,"w":164,"h":62,"label":"do_audit+0x48","sub":"#0 的 stack，現在","tone":"accent"},"au":{"shape":"box","x":195,"y":280,"w":184,"h":52,"label":"audit_lock","sub":"do_audit 現在握著"}},"edges":{"a":{"from":"ac","to":"dep"},"b":{"from":"dep","to":"au"},"c":{"from":"au","to":"aud"},"d":{"from":"aud","to":"ac"}},"hot":["dep","aud"]}},{"type":"p","html":"讀 splat 要抄下的就是這四格，再加一個偏移：手上的 \u003ccode>audit_lock\u003c/code> 是在 \u003ccode>do_audit+0x34\u003c/code> 拿到的。"},{"type":"p","html":"回報來自建立新邊之前的圖搜尋。\u003ccode>check_prev_add()\u003c/code> 先問「從要拿的鎖出發，走得回手上的鎖嗎」："},{"type":"code","file":"kernel/locking/lockdep.c","abs":"/Volumes/LinuxSrc/linux/kernel/locking/lockdep.c","title":"check_prev_add()（節錄）","start":3166,"end":3293,"lines":[{"n":3200,"t":"     * Prove that the new \u003cprev> -> \u003cnext> dependency would not","off":false},{"n":3201,"t":"     * create a circular dependency in the graph. (We do this by","off":false},{"n":3202,"t":"     * a breadth-first search into the graph starting at \u003cnext>,","off":false},{"n":3203,"t":"     * and check whether we can reach \u003cprev>.)","off":false},{"n":3204,"t":"     *","off":false},{"n":3205,"t":"     * The search is limited by the size of the circular queue (i.e.,","off":false},{"n":3206,"t":"     * MAX_CIRCULAR_QUEUE_SIZE) which keeps track of a breadth of nodes","off":false},{"n":3207,"t":"     * in the graph whose neighbours are to be checked.","off":false},{"n":3208,"t":"     */","off":false},{"n":3209,"t":"    ret = check_noncircular(next, prev, trace);","off":false,"k":"p","refs":[],"state":null},{"n":3210,"t":"    if (unlikely(bfs_error(ret) || ret == BFS_RMATCH))","off":false},{"n":3211,"t":"        return 0;","off":false}],"focus":{"p":3209},"note":null},{"type":"p","html":"lockdep 怎麼一條一條加邊、怎麼找到環，見 \u003ca href=\"../09-synchronization/05-lockdep.html\">Ch9 第 5 回\u003c/a>。"},{"type":"p","html":"圖上的節點是\u003cb>鎖類別\u003c/b>，不是個別的鎖。同一個初始化位置的所有鎖算一類。所以一千個帳戶物件各有一把 \u003ccode>lock\u003c/code> 時，跑過一次就涵蓋全部。反過來，同類的兩把鎖巢狀取得需要另外標註（\u003ca href=\"../09-synchronization/05-lockdep.html\">Ch9 第 5 回\u003c/a>）。"},{"type":"conclude","html":"\u003cb>splat 裡「舊的那條」stack 和「現在這條」一樣重要\u003c/b>。修法是讓兩條路用同一個順序。","proof":"verify：\u003ccode>circular: acquiring=account_lock holding=audit_lock debug_locks=1\u003c/code>。","cite":[{"file":"kernel/locking/lockdep.c","abs":"/Volumes/LinuxSrc/linux/kernel/locking/lockdep.c","has":"ret = check_noncircular(next, prev, trace);","line":3209,"approx":null}]}]},{"title":"抓出在不能睡的地方睡覺","goal":"找出持有 spinlock 時呼叫可能睡眠函式的那一行。","problem":"第二個指令組合：\u003ccode>queue\u003c/code> 排一筆紀錄，\u003ccode>flush\u003c/code> 把它寫出。\u003ccode>B1\u003c/code> 上完全正常。\u003ccode>B2\u003c/code> 上跑一次就出現另一種回報。","lead":null,"blocks":[{"type":"p","html":"\u003cpre>BUG: sleeping function called from invalid context at include/linux/sched/mm.h:322\nin_atomic(): 1, irqs_disabled(): 0, non_block: 0, pid: 71, name: test\npreempt_count: 1, expected: 0\nlocks held by test/71: 2\n  #1: … (pending_lock){+.+.}-{3:3}, at: do_flush+0x2c/0x208 [ledger]\nCall trace: … __might_sleep / __kmalloc_node_track_caller_noprof / kvasprintf / kasprintf\n  record_line+0x44 [ledger] / do_flush+0xfc [ledger] / cmd_write …\u003c/pre>"},{"type":"p","html":"第一行的檔名和行號是\u003cb>檢查點\u003c/b>的位置，不是 bug 的位置。bug 要從 call trace 往下找第一個你的函式：\u003ccode>record_line\u003c/code>，它被 \u003ccode>do_flush\u003c/code> 呼叫。\u003ccode>preempt_count: 1\u003c/code> 表示現在不能被排走。\u003ccode>locks held\u003c/code> 告訴你是哪把鎖造成的。"},{"type":"code","file":"apps/ch26-lockdep/ledger.c","abs":"/Users/robert/Desktop/linux-tutor/apps/ch26-lockdep/ledger.c","title":"do_flush()（案例程式，節錄：原版那一支）","start":111,"end":134,"lines":[{"n":125,"t":"#else","off":false},{"n":126,"t":"    spin_lock(&pending_lock);","off":false,"k":"l","refs":[],"state":null},{"n":127,"t":"    list_for_each_entry_safe(p, n, &pending_list, node) {","off":false},{"n":128,"t":"        list_del(&p->node);","off":false},{"n":129,"t":"        record_line(p->amount);","off":false,"k":"r","refs":[],"state":null},{"n":130,"t":"        kfree(p);","off":false},{"n":131,"t":"    }","off":false},{"n":132,"t":"    spin_unlock(&pending_lock);","off":false,"k":"u","refs":[],"state":null},{"n":133,"t":"#endif","off":false}],"focus":{"l":126,"r":129,"u":132},"note":null},{"type":"code","file":"apps/ch26-lockdep/ledger.c","abs":"/Users/robert/Desktop/linux-tutor/apps/ch26-lockdep/ledger.c","title":"record_line()（案例程式，節錄：原版那一支）","start":94,"end":109,"lines":[{"n":105,"t":"#else","off":false},{"n":106,"t":"    kfree(last_line);","off":false},{"n":107,"t":"    last_line = kasprintf(GFP_KERNEL, \"amount=%ld\", amount);","off":false,"k":"k","refs":[],"state":null},{"n":108,"t":"#endif","off":false}],"focus":{"k":107},"note":null},{"type":"p","html":"\u003ccode>record_line\u003c/code> 看起來只是格式化字串。\u003ccode>GFP_KERNEL\u003c/code> 卻表示「記憶體不夠時可以睡著去回收」。檢查不等真的睡著才觸發。配置函式一進來就呼叫 \u003ccode>might_alloc()\u003c/code>："},{"type":"code","file":"include/linux/sched/mm.h","abs":"/Volumes/LinuxSrc/linux/include/linux/sched/mm.h","title":"static inline void might_alloc(gfp_t gfp_mask)","start":314,"end":323,"lines":[{"n":314,"t":"static inline void might_alloc(gfp_t gfp_mask)","off":false},{"n":315,"t":"{","off":false},{"n":316,"t":"    fs_reclaim_acquire(gfp_mask);","off":false},{"n":317,"t":"    fs_reclaim_release(gfp_mask);","off":false},{"n":318,"t":"","off":false},{"n":319,"t":"    if (current->flags & PF_MEMALLOC)","off":false},{"n":320,"t":"        return;","off":false},{"n":321,"t":"","off":false},{"n":322,"t":"    might_sleep_if(gfpflags_allow_blocking(gfp_mask));","off":false,"k":"s","refs":[],"state":null},{"n":323,"t":"}","off":false}],"focus":{"s":322},"note":null},{"type":"p","html":"所以每次走到都會抓到，不用等記憶體真的吃緊。修法有兩種：改 \u003ccode>GFP_ATOMIC\u003c/code>，或把配置移出鎖外。\u003ccode>GFP_ATOMIC\u003c/code> 配置失敗機率高很多，是沒有其他辦法時才用。本例移出鎖外。"},{"type":"p","html":"第一個想到的改法：用 \u003ccode>list_splice_init()\u003c/code> 把整批搬到區域串列，解鎖後逐筆呼叫\u003cb>原本的\u003c/b> \u003ccode>record_line()\u003c/code>。睡眠回報消失，單一行程的測試也通過。但它是錯的。拆鎖之前要先回答：\u003cb>這把鎖原本還保護了什麼？\u003c/b>看鎖內碰過的每一個資料，不只看鎖的名字。"},{"type":"fig","fig":{"type":"table","id":"owns","title":"ledger：每把鎖實際保護的欄位（原版）","cols":["鎖","保護的資料","怎麼看出來"],"rows":[{"cells":["\u003ccode>account_lock\u003c/code>＋\u003ccode>audit_lock\u003c/code>","\u003ccode>balance\u003c/code>、\u003ccode>audited\u003c/code>","\u003ccode>do_deposit()\u003c/code>、\u003ccode>do_audit()\u003c/code> 在兩把鎖內讀寫"]},{"cells":["\u003ccode>cfg_lock\u003c/code>＋\u003ccode>log_lock\u003c/code>","\u003ccode>cfg_gen\u003c/code>、\u003ccode>log_gen\u003c/code>","\u003ccode>do_reload()\u003c/code>、\u003ccode>do_rotate()\u003c/code>"]},{"cells":["\u003ccode>pending_lock\u003c/code>","\u003ccode>pending_list\u003c/code>","名字和 \u003ccode>do_queue()\u003c/code> 都看得出來"]},{"cells":["\u003ccode>pending_lock\u003c/code>","\u003ccode>last_line\u003c/code>","沒寫在任何地方。只因為 \u003ccode>record_line()\u003c/code> 恰好在鎖內被呼叫"],"cls":"hot"}]}},{"type":"p","html":"迴圈搬出去後，兩個同時跑的 \u003ccode>flush\u003c/code> 各有自己的 \u003ccode>batch\u003c/code>，卻共用 \u003ccode>last_line\u003c/code>："},{"type":"fig","fig":{"type":"anim","id":"race","title":"只搬迴圈：兩個 flush 搶同一個指標","alt":"兩個 flush 都在鎖外處理 last_line。A 放掉 X，B 又放一次 X；接著 A 存入 Y，B 用 Z 蓋掉 Y，Y 再也沒有人指著","width":390,"height":280,"legend":"這是 NAIVE=y 版，程式碼節錄自 2 個函式，「…」是省略的參數。X、Y、Z 是三個字串。灰色是還沒配置，或已經釋放。","code":{"cite":"apps/ch26-lockdep/ledger.c","lines":["// do_flush()","spin_unlock(&pending_lock);","// record_line()，這時沒有拿鎖","kfree(last_line);","last_line = kasprintf(GFP_KERNEL, …);"],"src":[[],null,[],null,"last_line = kasprintf(GFP_KERNEL, \"amount=%ld\", amount);"],"abs":"/Users/robert/Desktop/linux-tutor/apps/ch26-lockdep/ledger.c"},"items":{"a":{"shape":"box","x":72,"y":36,"w":128,"h":52,"label":"flush A","sub":"有自己的 batch"},"b":{"shape":"box","x":318,"y":36,"w":128,"h":52,"label":"flush B","sub":"有自己的 batch"},"ll":{"shape":"box","x":195,"y":128,"w":140,"h":48,"label":"last_line","tone":"accent"},"x":{"shape":"box","x":66,"y":238,"w":112,"h":56,"label":"X","sub":"上一行"},"y":{"shape":"box","x":195,"y":238,"w":112,"h":56,"label":"Y","sub":"還沒有","tone":"mute"},"z":{"shape":"box","x":324,"y":238,"w":112,"h":56,"label":"Z","sub":"還沒有","tone":"mute"}},"edges":{"px":{"from":"ll","to":"x"},"py":{"from":"ll","to":"y"},"pz":{"from":"ll","to":"z"}},"hidden":["py","pz"],"steps":[{"say":"兩個 flush 各搬走自己那批，都解鎖了。last_line 卻只有一個，兩邊共用。","line":1,"hot":["a","b"]},{"say":"A 先放掉舊字串 X。新的還沒存進去，所以 last_line 還指著 X。","line":3,"set":{"a":{"sub":"放掉 X"},"x":{"sub":"已釋放","tone":"mute"}},"hot":["a","x"]},{"say":"B 也走到同一行，讀到的還是 X，又放一次。KASAN 回報 double-free。","line":3,"set":{"b":{"sub":"又放掉 X","tone":"red"},"x":{"sub":"放了兩次","tone":"red"}},"hot":["b","x"]},{"say":"A 配置好 Y，存進 last_line。","line":4,"set":{"a":{"sub":"存入 Y"},"y":{"sub":"A 的新字串","tone":"ok"}},"show":["py"],"hide":["px"],"hot":["a","py"]},{"say":"B 存進自己的 Z，蓋掉 Y。沒有人指著 Y，它再也放不掉，這就是洩漏。","line":4,"set":{"b":{"sub":"存入 Z","tone":"plain"},"y":{"sub":"沒有人指著","tone":"red"},"z":{"sub":"B 的新字串","tone":"ok"}},"show":["pz"],"hide":["py"],"hot":["b","pz","y"]}]}},{"type":"p","html":"第 5 步的洩漏是讀程式碼推得的，沒有量。第 3 步的重複釋放就不一樣："},{"type":"p","html":"這不是推論。\u003ccode>make FIX=y NAIVE=y\u003c/code> 編出這個版本，在 \u003ccode>B2\u003c/code> 用 4 個 shell 迴圈同時 \u003ccode>queue\u003c/code>、\u003ccode>flush\u003c/code>："},{"type":"p","html":"\u003cpre>BUG: KASAN: double-free in record_line+0x2c/0x60 [ledger]\n== KASAN reports: 1\n== double-free reports: 1\u003c/pre>"},{"type":"p","html":"修法是兩件事一起做。慢的配置在鎖外做，結果放區域變數。共享指標仍在鎖內交換。換出來的舊值只剩自己拿得到，鎖外釋放："},{"type":"code","file":"apps/ch26-lockdep/ledger.c","abs":"/Users/robert/Desktop/linux-tutor/apps/ch26-lockdep/ledger.c","title":"record_line()（案例程式，節錄：修正版那一支）","start":94,"end":109,"lines":[{"n":97,"t":"    char *line = kasprintf(GFP_KERNEL, \"amount=%ld\", amount);","off":false,"k":"a","refs":[],"state":null},{"n":98,"t":"","off":false},{"n":99,"t":"    if (!line)","off":false},{"n":100,"t":"        return;","off":false},{"n":101,"t":"    spin_lock(&pending_lock);","off":false},{"n":102,"t":"    swap(last_line, line);        /* last_line 仍由 pending_lock 保護 */","off":false,"k":"s","refs":[],"state":null},{"n":103,"t":"    spin_unlock(&pending_lock);","off":false},{"n":104,"t":"    kfree(line);            /* 換出來的舊值，只有自己拿得到 */","off":false,"k":"f","refs":[],"state":null}],"focus":{"a":97,"s":102,"f":104},"note":null},{"type":"p","html":"再讓兩個 flush 同時跑一次，看哪些事可以重疊、哪些不行："},{"type":"fig","fig":{"type":"timeline","id":"splice","title":"慢的事可以重疊，換指標一定一前一後","alt":"兩個 flush 的配置在鎖外，可以同時進行。交換 last_line 在鎖內，A 先換出 X，B 後換出 Y，每個舊字串只有一個人拿到","width":390,"height":244,"legend":"A、B 是兩個 flush，各只畫一筆紀錄，不按比例。黃色是拿著 pending_lock，不能睡；藍色是沒拿鎖，可以睡。交換是存入新字串，換出舊字串。","items":{"l1":{"shape":"text","x":6,"y":34,"label":"A","size":14,"anchor":"start"},"a1":{"shape":"bar","x":26,"y":34,"w":54,"h":28,"label":"搬串列","tone":"warn"},"a2":{"shape":"bar","x":84,"y":34,"w":98,"h":28,"label":"配置 Y","tone":"accent"},"a3":{"shape":"bar","x":186,"y":34,"w":46,"h":28,"label":"交換","tone":"warn"},"a4":{"shape":"bar","x":236,"y":34,"w":70,"h":28,"label":"放掉 X","tone":"accent"},"l2":{"shape":"text","x":6,"y":86,"label":"B","size":14,"anchor":"start"},"b1":{"shape":"bar","x":84,"y":86,"w":54,"h":28,"label":"搬串列","tone":"warn"},"b2":{"shape":"bar","x":142,"y":86,"w":90,"h":28,"label":"配置 Z","tone":"accent"},"b3":{"shape":"bar","x":236,"y":86,"w":46,"h":28,"label":"交換","tone":"warn"},"b4":{"shape":"bar","x":286,"y":86,"w":70,"h":28,"label":"放掉 Y","tone":"accent"},"h":{"shape":"text","x":6,"y":130,"label":"last_line 指著誰","size":14,"anchor":"start"},"c1":{"shape":"bar","x":26,"y":160,"w":181,"h":28,"label":"X","tone":"plain"},"c2":{"shape":"bar","x":211,"y":160,"w":46,"h":28,"label":"Y","tone":"plain"},"c3":{"shape":"bar","x":261,"y":160,"w":123,"h":28,"label":"Z","tone":"plain"},"r":{"shape":"text","x":26,"y":202,"label":"換出來的 X 只有 A 拿到，Y 只有 B 拿到","size":14,"anchor":"start","tone":"ok"},"r2":{"shape":"text","x":26,"y":226,"label":"所以每個舊字串剛好放一次","size":14,"anchor":"start","tone":"ok"}},"edges":{},"hot":["a3","b3"]}},{"type":"p","html":"鎖內的 \u003ccode>list_splice_init()\u003c/code> 和 \u003ccode>swap()\u003c/code> 只改幾個指標，很快也不會睡。釋放紀錄的 \u003ccode>kfree(p)\u003c/code> 也在鎖外，圖上沒畫。"},{"type":"p","html":"兩個 flush 併發時，最後留在 \u003ccode>last_line\u003c/code> 的是後交換的那一行，不保證是金額佇列裡的最後一筆。本例只要求指標不壞。若順序也是約定，需要再用一把 mutex 讓整個 flush 序列化。"},{"type":"conclude","html":"\u003cb>手法：鎖內只搬指標，鎖外做慢事；拆鎖前先列出它保護的每一個欄位\u003c/b>。回報的行號是檢查點，往下找第一個自己的函式。","proof":"只跑 \u003ccode>queue\u003c/code>、\u003ccode>flush\u003c/code> 的映像印出睡眠回報。併發映像：只搬迴圈的版本 1 份 \u003ccode>double-free\u003c/code>；交換指標的版本 0 份 KASAN 回報。"}]},{"title":"知道 lockdep 什麼時候已經閉嘴","goal":"不把「沒有回報」誤認成「沒有問題」。","problem":"\u003ccode>ledger\u003c/code> 其實還埋了第三個 bug：\u003ccode>reload\u003c/code> 和 \u003ccode>rotate\u003c/code> 用相反順序拿另外兩把鎖。完整腳本跑完，回報只有一份循環依賴。","lead":null,"blocks":[{"type":"p","html":"\u003ccode>print_circular_bug()\u003c/code> 印之前先把 lockdep 關掉："},{"type":"code","file":"kernel/locking/lockdep.c","abs":"/Volumes/LinuxSrc/linux/kernel/locking/lockdep.c","title":"print_circular_bug()（節錄）","start":2049,"end":2090,"lines":[{"n":2059,"t":"    if (!debug_locks_off_graph_unlock() || debug_locks_silent)","off":false,"k":"o","refs":[],"state":null},{"n":2060,"t":"        return;","off":false}],"focus":{"o":2059},"note":null},{"type":"p","html":"之後的 \u003ccode>lock_acquire\u003c/code> 直接返回，不再記任何邊。\u003ccode>/proc/lockdep_stats\u003c/code> 的 \u003ccode>debug_locks\u003c/code> 從 1 變 0。kernel 因其他錯誤設 taint 時，多半也走同一個開關："},{"type":"code","file":"kernel/panic.c","abs":"/Volumes/LinuxSrc/linux/kernel/panic.c","title":"void add_taint(unsigned flag, enum lockdep_ok lockdep_ok)","start":954,"end":965,"lines":[{"n":956,"t":"    if (lockdep_ok == LOCKDEP_NOW_UNRELIABLE && __debug_locks_off())","off":false,"k":"c","refs":[],"state":null},{"n":957,"t":"        pr_warn(\"Disabling lock debugging due to kernel taint\\n\");","off":false}],"focus":{"c":956},"note":null},{"type":"p","html":"睡眠檢查是\u003cb>另一套機制\u003c/b>（\u003ccode>CONFIG_DEBUG_ATOMIC_SLEEP\u003c/code>，看 \u003ccode>preempt_count\u003c/code>），lockdep 關掉後仍然有效，只是列不出手上的鎖，改印 \u003ccode>INFO: lockdep is turned off.\u003c/code>。"},{"type":"fig","fig":{"type":"table","id":"quiet","title":"同一個 module，四種開機順序","cols":["這次開機跑了什麼","reload／rotate 的回報","睡眠回報"],"rows":[{"cells":["deposit、audit、reload、rotate、flush","沒有（已關）","有，沒有鎖清單"]},{"cells":["只跑 reload、rotate","有","—"],"cls":"ok"},{"cells":["只跑 queue、flush","—","有，列出 pending_lock"]},{"cells":["先觸發第 1 回的 oops，再跑 deposit、audit","沒有任何循環回報","—"],"cls":"bad"}]}},{"type":"aside","kind":"deep","html":"\u003cp>\u003ccode>__might_resched()\u003c/code> 對睡眠回報做速率限制：一秒內只印一次。迴圈裡有多筆時，不會洗版，但「只出現一次」也不表示只犯一次。它印完用 \u003ccode>LOCKDEP_STILL_OK\u003c/code> 加 \u003ccode>W\u003c/code> taint，所以不會反過來關掉 lockdep。\u003c/p>","limit":null,"title":null},{"type":"conclude","html":"\u003cb>一次開機只信第一份 lockdep 回報\u003c/b>。修完重開機，確認 \u003ccode>debug_locks: 1\u003c/code>，才能說沒有回報。","proof":"完整腳本結束時 \u003ccode>debug_locks: 0\u003c/code>、循環回報 1 份；只跑 \u003ccode>reload\u003c/code>、\u003ccode>rotate\u003c/code> 的開機出現 \u003ccode>cfg_lock\u003c/code>／\u003ccode>log_lock\u003c/code> 的回報；oops 後循環回報 0 份。","cite":[{"file":"kernel/sched/core.c","abs":"/Volumes/LinuxSrc/linux/kernel/sched/core.c","has":"if (time_before(jiffies, prev_jiffy + HZ) && prev_jiffy)","line":9216,"approx":9216}]}]}],"minutes":16,"prev":{"n":2,"title":"資料是別人的：追一個 use-after-free","href":"02-kasan.html","ready":true},"nextCh":{"n":4,"title":"沒有當掉，只是數字不對","href":"04-ftrace.html","ready":true},"toc":[{"n":1,"title":"從一段 oops 走到漏掉的那個狀態","href":"01-oops.html"},{"n":2,"title":"資料是別人的：追一個 use-after-free","href":"02-kasan.html"},{"n":3,"title":"還沒卡死就抓到死結","href":"03-lockdep.html"},{"n":4,"title":"沒有當掉，只是數字不對","href":"04-ftrace.html"},{"n":5,"title":"以前是好的：讓機器找出那個 commit","href":"05-bisect.html"},{"n":6,"title":"交出可以被接受的修正","href":"06-fix-and-test.html"}],"meta":{"branch":"HEAD","commit":"87b69755cfd3","sha":"87b69755cfd30f028f8f8822a7f1ea88036f7d88","dirty":[],"generated":"2026-12-25 21:49","config":{"path":"/Users/robert/Desktop/linux-tutor/builds/b2/.config","hash":"61c805552db4d3ef"},"files":["apps/ch26-lockdep/ledger.c","kernel/locking/lockdep.c","include/linux/sched/mm.h","kernel/panic.c"],"variant":"Linux 7.4（87b69755cfd3），arm64，build B2（KASAN inline、PROVE_LOCKING、DEBUG_ATOMIC_SLEEP）；對照用 B1、B3","root":"/Volumes/LinuxSrc/linux"}};
 /*__END__*/
 (function () {
 'use strict';

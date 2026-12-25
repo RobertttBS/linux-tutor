@@ -212,6 +212,430 @@ figure.fig .fx-swipe{display:none;font-size:13px;color:var(--mute)}
   svg [data-ref]{transition:none}
 }
 /* anim / tree / timeline：播放器樣式只在用到的頁面內嵌，外觀沿用本頁的 token */
+/* anim-figure player styles. Host vars (--panel --ink --mute --line --accent --active --chg) win when defined. */
+:root {
+  --af-bg: #f6f7f9;
+  --af-panel: #ffffff;
+  --af-ink: #1c2330;
+  --af-mute: #545e6e;
+  --af-line: #dfe3ea;
+  --af-accent: #174699;
+  --af-accent-stroke: #2f6fdd;
+  --af-active: #fff3bf;
+  --af-chg: #8f6000;
+  --af-plain-fill: #f8f9fb;
+  --af-plain-stroke: #9aa4b4;
+  --af-accent-fill: #edf3fe;
+  --af-ok-fill: #ebf7ef;
+  --af-ok-stroke: #257a44;
+  --af-ok-ink: #196134;
+  --af-warn-fill: #fff7df;
+  --af-warn-stroke: #a06a00;
+  --af-warn-ink: #7a5200;
+  --af-red-fill: #c23030;
+  --af-red-stroke: #8e1f1f;
+  --af-red-ink: #ffffff;
+  --af-red-text: #a32626;
+  --af-blk-fill: #2b3340;
+  --af-blk-stroke: #1c2330;
+  --af-blk-ink: #ffffff;
+  --af-mute-fill: #f1f3f6;
+  --af-mute-stroke: #7a8494;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --af-bg: #12151b;
+    --af-panel: #1b2029;
+    --af-ink: #e4e8ef;
+    --af-mute: #9aa7ba;
+    --af-line: #2c3441;
+    --af-accent: #a8c9ff;
+    --af-accent-stroke: #6ea3ff;
+    --af-active: #3d3510;
+    --af-chg: #e8b931;
+    --af-plain-fill: #232a35;
+    --af-plain-stroke: #586477;
+    --af-accent-fill: #1b2b4a;
+    --af-ok-fill: #173124;
+    --af-ok-stroke: #4ac97a;
+    --af-ok-ink: #8de0ad;
+    --af-warn-fill: #382c10;
+    --af-warn-stroke: #e0ac22;
+    --af-warn-ink: #f7d26a;
+    --af-red-fill: #b82d2d;
+    --af-red-stroke: #e57070;
+    --af-red-ink: #ffffff;
+    --af-red-text: #ff9d9d;
+    --af-blk-fill: #090c10;
+    --af-blk-stroke: #6e7b91;
+    --af-blk-ink: #f2f5fa;
+    --af-mute-fill: #1e242e;
+    --af-mute-stroke: #6c788b;
+  }
+}
+
+:root[data-theme="dark"] {
+  --af-bg: #12151b;
+  --af-panel: #1b2029;
+  --af-ink: #e4e8ef;
+  --af-mute: #9aa7ba;
+  --af-line: #2c3441;
+  --af-accent: #a8c9ff;
+  --af-accent-stroke: #6ea3ff;
+  --af-active: #3d3510;
+  --af-chg: #e8b931;
+  --af-plain-fill: #232a35;
+  --af-plain-stroke: #586477;
+  --af-accent-fill: #1b2b4a;
+  --af-ok-fill: #173124;
+  --af-ok-stroke: #4ac97a;
+  --af-ok-ink: #8de0ad;
+  --af-warn-fill: #382c10;
+  --af-warn-stroke: #e0ac22;
+  --af-warn-ink: #f7d26a;
+  --af-red-fill: #b82d2d;
+  --af-red-stroke: #e57070;
+  --af-red-ink: #ffffff;
+  --af-red-text: #ff9d9d;
+  --af-blk-fill: #090c10;
+  --af-blk-stroke: #6e7b91;
+  --af-blk-ink: #f2f5fa;
+  --af-mute-fill: #1e242e;
+  --af-mute-stroke: #6c788b;
+}
+
+.af-fig {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 16px;
+  background: var(--panel, var(--af-panel));
+  color: var(--ink, var(--af-ink));
+  border: 1px solid var(--line, var(--af-line));
+  border-radius: 10px;
+  font: 16px/1.6 system-ui, "PingFang TC", "Noto Sans TC", sans-serif;
+  overflow-x: hidden;
+}
+
+.af-fig:focus-visible {
+  outline: 2px solid var(--accent, var(--af-accent-stroke));
+  outline-offset: 2px;
+}
+
+.af-title {
+  margin: 0 0 10px;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.af-stage {
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.af-svg {
+  display: block;
+  margin: 0 auto;
+  width: 100%;
+  height: auto;
+  font-family: system-ui, "PingFang TC", "Noto Sans TC", sans-serif;
+}
+
+.af-legend {
+  margin: 8px 0 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--mute, var(--af-mute));
+}
+
+.af-code-wrap {
+  margin: 10px 0 0;
+  border: 1px solid var(--line, var(--af-line));
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.af-cite {
+  padding: 3px 10px;
+  font: 12px/1.4 ui-monospace, Menlo, Consolas, monospace;
+  color: var(--mute, var(--af-mute));
+  border-bottom: 1px solid var(--line, var(--af-line));
+  background: var(--af-plain-fill);
+}
+
+.af-code {
+  margin: 0;
+  padding: 4px 0;
+  font: 13px/1.65 ui-monospace, Menlo, Consolas, monospace;
+  overflow-x: auto;
+  max-width: 100%;
+}
+
+.af-line {
+  display: block;
+  width: max-content;
+  min-width: 100%;
+  box-sizing: border-box;
+  padding: 0 10px;
+  border-left: 3px solid transparent;
+  white-space: pre;
+}
+
+.af-line.af-on {
+  background: var(--active, var(--af-active));
+  border-left-color: var(--chg, var(--af-chg));
+  font-weight: 600;
+}
+
+.af-cap {
+  display: grid;
+  margin: 10px 0 8px;
+  line-height: 1.65;
+}
+
+.af-cap > span {
+  grid-area: 1 / 1;
+}
+
+.af-cap-sizer {
+  visibility: hidden;
+}
+
+.af-cap-live {
+  visibility: visible;
+}
+
+.af-ctrl {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.af-btn {
+  font: inherit;
+  font-size: 14px;
+  color: var(--ink, var(--af-ink));
+  background: transparent;
+  border: 1px solid var(--line, var(--af-line));
+  border-radius: 6px;
+  padding: 4px 14px;
+  cursor: pointer;
+}
+
+.af-btn:hover:not(:disabled) {
+  border-color: var(--mute, var(--af-mute));
+}
+
+.af-btn:focus-visible {
+  outline: 2px solid var(--accent, var(--af-accent-stroke));
+  outline-offset: 2px;
+}
+
+.af-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.af-count {
+  margin-left: 4px;
+  font-size: 14px;
+  color: var(--mute, var(--af-mute));
+  font-variant-numeric: tabular-nums;
+}
+
+/* SVG shapes and tones */
+.af-arr {
+  fill: var(--mute, var(--af-mute));
+}
+
+.af-arr-hot {
+  fill: var(--chg, var(--af-chg));
+}
+
+.af-edge line {
+  stroke: var(--mute, var(--af-mute));
+  stroke-width: 2;
+}
+
+.af-edge.af-dashed line {
+  stroke-dasharray: 6 4;
+}
+
+.af-edge.af-hot line {
+  stroke: var(--chg, var(--af-chg));
+  stroke-width: 4;
+}
+
+.af-edge-label {
+  font-size: 13px;
+  font-weight: 600;
+  fill: var(--ink, var(--af-ink));
+  paint-order: stroke fill;
+  stroke: var(--panel, var(--af-panel));
+  stroke-width: 5px;
+  stroke-linejoin: round;
+}
+
+.af-edge-label.af-hot {
+  font-weight: 700;
+}
+
+.af-body {
+  stroke-width: 2;
+}
+
+.af-label {
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.af-sub {
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.af-bar-label {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.af-free-text {
+  font-weight: 600;
+  fill: var(--ink, var(--af-ink));
+}
+.af-tone-accent .af-free-text { fill: var(--af-accent); }
+.af-tone-ok .af-free-text { fill: var(--af-ok-ink); }
+.af-tone-warn .af-free-text { fill: var(--af-warn-ink); }
+.af-tone-red .af-free-text { fill: var(--af-red-text); }
+.af-tone-mute .af-free-text { fill: var(--mute, var(--af-mute)); }
+
+.af-hot-ring {
+  fill: none;
+  stroke: var(--chg, var(--af-chg));
+  stroke-width: 2;
+  stroke-dasharray: 4 3;
+}
+
+.af-text-hot {
+  fill: var(--active, var(--af-active));
+  stroke: var(--chg, var(--af-chg));
+  stroke-width: 2;
+}
+
+.af-item.af-hot .af-body {
+  stroke: var(--chg, var(--af-chg));
+  stroke-width: 3.5;
+}
+
+.af-shape-vline .af-body {
+  stroke: var(--mute, var(--af-mute));
+  stroke-width: 2;
+  stroke-dasharray: 5 4;
+}
+
+.af-shape-vline.af-hot .af-body {
+  stroke: var(--chg, var(--af-chg));
+  stroke-width: 4;
+  stroke-dasharray: none;
+}
+
+/* Tones */
+.af-tone-plain .af-body {
+  fill: var(--af-plain-fill);
+  stroke: var(--af-plain-stroke);
+}
+.af-tone-plain .af-label,
+.af-tone-plain .af-sub,
+.af-tone-plain .af-bar-label {
+  fill: var(--ink, var(--af-ink));
+}
+
+.af-tone-accent .af-body {
+  fill: var(--af-accent-fill);
+  stroke: var(--af-accent-stroke);
+}
+.af-tone-accent .af-label,
+.af-tone-accent .af-sub,
+.af-tone-accent .af-bar-label {
+  fill: var(--af-accent);
+}
+
+.af-tone-ok .af-body {
+  fill: var(--af-ok-fill);
+  stroke: var(--af-ok-stroke);
+}
+.af-tone-ok .af-label,
+.af-tone-ok .af-sub,
+.af-tone-ok .af-bar-label {
+  fill: var(--af-ok-ink);
+}
+
+.af-tone-warn .af-body {
+  fill: var(--af-warn-fill);
+  stroke: var(--af-warn-stroke);
+}
+.af-tone-warn .af-label,
+.af-tone-warn .af-sub,
+.af-tone-warn .af-bar-label {
+  fill: var(--af-warn-ink);
+}
+
+.af-tone-red .af-body {
+  fill: var(--af-red-fill);
+  stroke: var(--af-red-stroke);
+}
+.af-tone-red .af-label,
+.af-tone-red .af-sub,
+.af-tone-red .af-bar-label {
+  fill: var(--af-red-ink);
+}
+
+.af-tone-black .af-body {
+  fill: var(--af-blk-fill);
+  stroke: var(--af-blk-stroke);
+}
+.af-tone-black .af-label,
+.af-tone-black .af-sub,
+.af-tone-black .af-bar-label {
+  fill: var(--af-blk-ink);
+}
+
+.af-tone-mute .af-body {
+  fill: var(--af-mute-fill);
+  stroke: var(--af-mute-stroke);
+  stroke-dasharray: 5 4;
+}
+.af-tone-mute .af-label,
+.af-tone-mute .af-sub,
+.af-tone-mute .af-bar-label {
+  fill: var(--mute, var(--af-mute));
+}
+
+/* 手機：長程式碼行自動換行，重點不會被切掉 */
+@media (max-width: 520px) {
+  .af-code {
+    font-size: 12px;
+  }
+  .af-line {
+    width: auto;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    padding-left: 26px;
+    text-indent: -16px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .af-fig, .af-fig * {
+    transition: none !important;
+    animation: none !important;
+  }
+}
 
 figure.fig .af-fig{max-width:none;overflow:visible;padding:0;border:0;background:none;--mute:var(--ink2);--chg:var(--need-ink)}
 figure.fig .af-svg{width:100%;overflow:visible}
@@ -224,9 +648,731 @@ figure.fig .af-next{border-color:var(--accent);color:var(--accent)}
 <body>
 <div class="top"><a id="home" href="index.html">⌂</a><span id="crumb"></span><span class="sp"></span><button id="theme" type="button" title="切換深淺色">◐</button></div>
 <div class="wrap" id="wrap"></div>
-<script></script>
+<script>/* 從 ~/.claude/skills/anim-figure 複製後修改；本專案以這份為準。
+   差異：mount(host, spec, {ref, onDraw}) 讓圖上的元素能跟正文互相點亮；沒有 steps 的 spec 畫成靜態圖，不顯示按鈕；
+   最後一步的播放鈕寫「重播」。
+   anim-figure player: classic script defining global AnimFigure = { mount }.
+   Also loadable in Node via require() for { stateAt, frameAt }. */
+(function (root) {
+  'use strict';
+
+  var SVG_NS = 'http://www.w3.org/2000/svg';
+  var TRANSITION_MS = 700;
+  // The line stops at the arrowhead's base, so a thick line never covers the tip.
+  var HEAD = 11, HEAD_HOT = 17, TIP_GAP = 2;
+  var figSeq = 0;
+
+  var SHAPE_DEFAULTS = {
+    circle: { r: 26, tone: 'plain' },
+    box: { w: 120, h: 44, tone: 'plain' },
+    tri: { w: 64, h: 54, tone: 'plain' },
+    bar: { w: 1, h: 24, tone: 'plain' },
+    vline: { h: 40, tone: 'plain' },
+    text: { size: 16, anchor: 'middle', tone: 'plain' },
+  };
+
+  function isWide(cp) {
+    return (
+      (cp >= 0x1100 && cp <= 0x115f) ||
+      (cp >= 0x2e80 && cp <= 0x303e) ||
+      (cp >= 0x3040 && cp <= 0xa4cf) ||
+      (cp >= 0xac00 && cp <= 0xd7a3) ||
+      (cp >= 0xf900 && cp <= 0xfaff) ||
+      (cp >= 0xfe10 && cp <= 0xfe6f) ||
+      (cp >= 0xff00 && cp <= 0xff60) ||
+      (cp >= 0xffe0 && cp <= 0xffe6) ||
+      (cp >= 0x20000 && cp <= 0x2fffd) ||
+      (cp >= 0x30000 && cp <= 0x3fffd)
+    );
+  }
+
+  function estTextWidth(text, size) {
+    var w = 0;
+    var s = String(text || '');
+    for (var i = 0; i < s.length; ) {
+      var cp = s.codePointAt(i);
+      w += isWide(cp) ? size : size * 0.58;
+      i += cp > 0xffff ? 2 : 1;
+    }
+    return w;
+  }
+
+  function clamp(v, lo, hi) {
+    return v < lo ? lo : v > hi ? hi : v;
+  }
+
+  function mix(a, b, k) {
+    return a + (b - a) * k;
+  }
+
+  function holdMs(say) {
+    return Math.max(1800, 90 * String(say || '').length);
+  }
+
+  function itemBox(it) {
+    var x = it.x, y = it.y;
+    if (it.shape === 'circle') {
+      var r = it.r;
+      return { x1: x - r, y1: y - r, x2: x + r, y2: y + r, cx: x, cy: y };
+    }
+    if (it.shape === 'box' || it.shape === 'tri') {
+      var hw = it.w / 2, hh = it.h / 2;
+      return { x1: x - hw, y1: y - hh, x2: x + hw, y2: y + hh, cx: x, cy: y };
+    }
+    if (it.shape === 'bar') {
+      var bh = it.h / 2;
+      return { x1: x, y1: y - bh, x2: x + it.w, y2: y + bh, cx: x + it.w / 2, cy: y };
+    }
+    if (it.shape === 'vline') {
+      var vh = it.h / 2;
+      return { x1: x, y1: y - vh, x2: x, y2: y + vh, cx: x, cy: y };
+    }
+    // text
+    var sz = it.size || 16;
+    var tw = estTextWidth(it.label, sz);
+    var anchor = it.anchor || 'middle';
+    var x1 = anchor === 'start' ? x : anchor === 'end' ? x - tw : x - tw / 2;
+    return {
+      x1: x1,
+      y1: y - sz * 0.5,
+      x2: x1 + tw,
+      y2: y + sz * 0.5,
+      cx: x1 + tw / 2,
+      cy: y,
+    };
+  }
+
+  // Ray from (cx, cy) along unit vector (dx, dy) against triangle edges.
+  function triBorder(it, dx, dy) {
+    var cx = it.x, cy = it.y, hw = it.w / 2, hh = it.h / 2;
+    var pts = [
+      [cx, cy - hh],
+      [cx + hw, cy + hh],
+      [cx - hw, cy + hh],
+    ];
+    var best = Infinity;
+    for (var i = 0; i < 3; i++) {
+      var p1 = pts[i], p2 = pts[(i + 1) % 3];
+      var sx = p2[0] - p1[0], sy = p2[1] - p1[1];
+      var denom = dx * sy - dy * sx;
+      if (Math.abs(denom) < 1e-9) continue;
+      var qx = p1[0] - cx, qy = p1[1] - cy;
+      var t = (qx * sy - qy * sx) / denom;
+      var u = (qx * dy - qy * dx) / denom;
+      if (t > 0 && u >= -1e-6 && u <= 1 + 1e-6 && t < best) best = t;
+    }
+    return isFinite(best) ? [cx + dx * best, cy + dy * best] : [cx, cy];
+  }
+
+  function boxBorder(b, dx, dy, pad) {
+    var hw = Math.max(0, (b.x2 - b.x1) / 2) + (pad || 0);
+    var hh = Math.max(0, (b.y2 - b.y1) / 2) + (pad || 0);
+    var tx = Math.abs(dx) > 1e-9 ? hw / Math.abs(dx) : Infinity;
+    var ty = Math.abs(dy) > 1e-9 ? hh / Math.abs(dy) : Infinity;
+    var t = Math.min(tx, ty);
+    if (!isFinite(t)) return [b.cx, b.cy];
+    return [b.cx + dx * t, b.cy + dy * t];
+  }
+
+  function borderPoint(it, dx, dy) {
+    if (it.shape === 'circle') {
+      return [it.x + dx * it.r, it.y + dy * it.r];
+    }
+    if (it.shape === 'tri') {
+      return triBorder(it, dx, dy);
+    }
+    var pad = it.shape === 'text' ? 2 : 0;
+    return boxBorder(itemBox(it), dx, dy, pad);
+  }
+
+  function stateAt(spec, stepIndex) {
+    var steps = spec.steps || [];
+    var idx = clamp(Math.floor(stepIndex), 0, Math.max(0, steps.length - 1));
+    var items = {};
+    var id;
+    for (id in spec.items) {
+      if (!Object.prototype.hasOwnProperty.call(spec.items, id)) continue;
+      var raw = spec.items[id];
+      var def = SHAPE_DEFAULTS[raw.shape] || {};
+      var it = {};
+      var k;
+      for (k in def) it[k] = def[k];
+      for (k in raw) {
+        if (Object.prototype.hasOwnProperty.call(raw, k)) it[k] = raw[k];
+      }
+      items[id] = it;
+    }
+
+    var hidden = Object.create(null);
+    if (Array.isArray(spec.hidden)) {
+      for (var h = 0; h < spec.hidden.length; h++) hidden[spec.hidden[h]] = true;
+    }
+
+    for (var s = 0; s <= idx; s++) {
+      var st = steps[s] || {};
+      if (st.set) {
+        for (id in st.set) {
+          if (!Object.prototype.hasOwnProperty.call(st.set, id) || !items[id]) continue;
+          var patch = st.set[id];
+          for (var p in patch) {
+            if (Object.prototype.hasOwnProperty.call(patch, p)) items[id][p] = patch[p];
+          }
+        }
+      }
+      if (Array.isArray(st.show)) {
+        for (var si = 0; si < st.show.length; si++) delete hidden[st.show[si]];
+      }
+      if (Array.isArray(st.hide)) {
+        for (var hi = 0; hi < st.hide.length; hi++) hidden[st.hide[hi]] = true;
+      }
+    }
+
+    for (id in items) items[id].visible = !hidden[id];
+
+    var edges = {};
+    if (spec.edges) {
+      for (id in spec.edges) {
+        if (!Object.prototype.hasOwnProperty.call(spec.edges, id)) continue;
+        var e = spec.edges[id];
+        var fromIt = items[e.from];
+        var toIt = items[e.to];
+        edges[id] = {
+          from: e.from,
+          to: e.to,
+          label: e.label,
+          dashed: !!e.dashed,
+          visible: !hidden[id] && !!(fromIt && fromIt.visible) && !!(toIt && toIt.visible),
+        };
+      }
+    }
+
+    var curStep = steps[idx] || {};
+    var hot = Array.isArray(curStep.hot) ? curStep.hot.slice() : [];
+    return {
+      step: idx,
+      say: curStep.say || '',
+      line: typeof curStep.line === 'number' ? curStep.line : null,
+      hot: hot,
+      items: items,
+      edges: edges,
+    };
+  }
+
+  var NUM_FIELDS = { x: 1, y: 1, w: 1, h: 1, r: 1, size: 1 };
+
+  function frameAt(spec, t) {
+    var steps = spec.steps || [];
+    var last = Math.max(0, steps.length - 1);
+    var ct = clamp(t, 0, last);
+    var i = Math.floor(ct);
+    var j = Math.min(i + 1, last);
+    var q = ct - i;
+    var k = q * q * (3 - 2 * q); // smoothstep
+
+    var a = stateAt(spec, i);
+    var b = stateAt(spec, j);
+    var cur = k < 0.5 ? a : b;
+    var hotSet = Object.create(null);
+    for (var hi = 0; hi < cur.hot.length; hi++) hotSet[cur.hot[hi]] = true;
+
+    var items = {};
+    var id;
+    for (id in a.items) {
+      var ai = a.items[id], bi = b.items[id], ci = k < 0.5 ? ai : bi;
+      var out = {};
+      var key;
+      for (key in ci) {
+        if (key === 'visible') continue;
+        if (NUM_FIELDS[key] && typeof ai[key] === 'number' && typeof bi[key] === 'number') {
+          out[key] = mix(ai[key], bi[key], k);
+        } else {
+          out[key] = ci[key];
+        }
+      }
+      out.opacity = mix(ai.visible ? 1 : 0, bi.visible ? 1 : 0, k);
+      out.visible = out.opacity > 0;
+      out.hot = !!hotSet[id];
+      items[id] = out;
+    }
+
+    var edges = {};
+    for (id in a.edges) {
+      var ae = a.edges[id], be = b.edges[id];
+      var op = mix(ae.visible ? 1 : 0, be.visible ? 1 : 0, k);
+      edges[id] = {
+        from: ae.from,
+        to: ae.to,
+        label: ae.label,
+        dashed: ae.dashed,
+        opacity: op,
+        visible: op > 0,
+        hot: !!hotSet[id],
+      };
+    }
+
+    return {
+      t: ct,
+      k: k,
+      step: cur.step,
+      say: cur.say,
+      line: cur.line,
+      hot: cur.hot,
+      items: items,
+      edges: edges,
+    };
+  }
+
+  function svgEl(tag, attrs, text) {
+    var node = document.createElementNS(SVG_NS, tag);
+    if (attrs) {
+      for (var k in attrs) {
+        if (attrs[k] !== undefined && attrs[k] !== null) {
+          node.setAttribute(k, String(attrs[k]));
+        }
+      }
+    }
+    if (text !== undefined && text !== null) node.textContent = String(text);
+    return node;
+  }
+
+  function htmlEl(tag, cls, text) {
+    var node = document.createElement(tag);
+    if (cls) node.className = cls;
+    if (text !== undefined && text !== null) node.textContent = String(text);
+    return node;
+  }
+
+  // 箭頭兩端與標籤中心。標籤離線的距離看方向：水平線留半個字高，垂直線留半個字寬。
+  function edgeGeom(edge, items) {
+    if (!edge.visible) return null;
+    var fIt = items[edge.from], tIt = items[edge.to];
+    if (!fIt || !tIt) return null;
+    var fb = itemBox(fIt), tb = itemBox(tIt);
+    var vx = tb.cx - fb.cx, vy = tb.cy - fb.cy;
+    var dist = Math.hypot(vx, vy);
+    if (dist < 1e-3) return null;
+    var dx = vx / dist, dy = vy / dist;
+    var p1 = borderPoint(fIt, dx, dy);
+    var p2 = borderPoint(tIt, -dx, -dy);
+    var back = (edge.hot ? HEAD_HOT : HEAD) + TIP_GAP;
+    var ex = p2[0] - dx * back;
+    var ey = p2[1] - dy * back;
+    if ((ex - p1[0]) * dx + (ey - p1[1]) * dy < 2) {
+      ex = p2[0];
+      ey = p2[1];
+    }
+    var nx = -dy, ny = dx;
+    if (ny > 0.1 || (Math.abs(ny) <= 0.1 && nx < 0)) {
+      nx = -nx;
+      ny = -ny;
+    }
+    var off = Math.abs(ny) * 12 + Math.abs(nx) * (estTextWidth(edge.label, 13) / 2 + 6);
+    return { p1: p1, ex: ex, ey: ey, lx: (p1[0] + ex) / 2 + nx * off, ly: (p1[1] + ey) / 2 + ny * off };
+  }
+
+  function renderEdge(edge, items, uid) {
+    var m = edgeGeom(edge, items);
+    if (!m) return null;
+    var p1 = m.p1, ex = m.ex, ey = m.ey;
+    var g = svgEl('g', {
+      class: 'af-edge' + (edge.hot ? ' af-hot' : '') + (edge.dashed ? ' af-dashed' : ''),
+      opacity: edge.opacity < 1 ? edge.opacity.toFixed(3) : undefined,
+    });
+    var markerId = uid + (edge.hot ? '-arr-hot' : '-arr');
+    g.appendChild(svgEl('line', {
+      x1: p1[0].toFixed(2),
+      y1: p1[1].toFixed(2),
+      x2: ex.toFixed(2),
+      y2: ey.toFixed(2),
+      'marker-end': 'url(#' + markerId + ')',
+    }));
+    if (edge.label) {
+      g.appendChild(svgEl('text', {
+        class: 'af-edge-label' + (edge.hot ? ' af-hot' : ''),
+        x: m.lx.toFixed(2),
+        y: m.ly.toFixed(2),
+        'text-anchor': 'middle',
+        'dominant-baseline': 'central',
+      }, edge.label));
+    }
+    return g;
+  }
+
+  function triPoints(x, y, hw, hh) {
+    return (
+      x.toFixed(2) + ',' + (y - hh).toFixed(2) + ' ' +
+      (x + hw).toFixed(2) + ',' + (y + hh).toFixed(2) + ' ' +
+      (x - hw).toFixed(2) + ',' + (y + hh).toFixed(2)
+    );
+  }
+
+  function renderItem(it) {
+    if (!it.visible) return null;
+    var tone = it.tone || 'plain';
+    var cls = 'af-item af-shape-' + it.shape + ' af-tone-' + tone + (it.hot ? ' af-hot' : '');
+    var g = svgEl('g', {
+      class: cls,
+      opacity: it.opacity < 1 ? it.opacity.toFixed(3) : undefined,
+    });
+    var x = it.x, y = it.y;
+
+    if (it.shape === 'circle') {
+      var r = it.r;
+      if (it.hot) {
+        g.appendChild(svgEl('circle', { class: 'af-hot-ring', cx: x, cy: y, r: r + 5 }));
+      }
+      g.appendChild(svgEl('circle', { class: 'af-body', cx: x, cy: y, r: r }));
+      if (it.label) {
+        g.appendChild(svgEl('text', {
+          class: 'af-label', x: x, y: it.sub ? y - 7 : y,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.label));
+      }
+      if (it.sub) {
+        g.appendChild(svgEl('text', {
+          class: 'af-sub', x: x, y: y + 10,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.sub));
+      }
+    } else if (it.shape === 'box') {
+      var hw = it.w / 2, hh = it.h / 2;
+      if (it.hot) {
+        g.appendChild(svgEl('rect', {
+          class: 'af-hot-ring', x: x - hw - 4.5, y: y - hh - 4.5,
+          width: it.w + 9, height: it.h + 9, rx: 10,
+        }));
+      }
+      g.appendChild(svgEl('rect', {
+        class: 'af-body', x: x - hw, y: y - hh, width: it.w, height: it.h, rx: 7,
+      }));
+      if (it.label) {
+        g.appendChild(svgEl('text', {
+          class: 'af-label', x: x, y: it.sub ? y - 9 : y,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.label));
+      }
+      if (it.sub) {
+        g.appendChild(svgEl('text', {
+          class: 'af-sub', x: x, y: y + 11,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.sub));
+      }
+    } else if (it.shape === 'tri') {
+      var thw = it.w / 2, thh = it.h / 2;
+      if (it.hot) {
+        g.appendChild(svgEl('polygon', {
+          class: 'af-hot-ring',
+          points: triPoints(x, y, thw + 6, thh + 6),
+        }));
+      }
+      g.appendChild(svgEl('polygon', {
+        class: 'af-body', points: triPoints(x, y, thw, thh),
+      }));
+      if (it.label) {
+        g.appendChild(svgEl('text', {
+          class: 'af-label', x: x, y: y + it.h * 0.16,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.label));
+      }
+    } else if (it.shape === 'bar') {
+      var bh = it.h / 2;
+      if (it.hot) {
+        g.appendChild(svgEl('rect', {
+          class: 'af-hot-ring', x: x - 3.5, y: y - bh - 3.5,
+          width: it.w + 7, height: it.h + 7, rx: 7,
+        }));
+      }
+      g.appendChild(svgEl('rect', {
+        class: 'af-body', x: x, y: y - bh, width: it.w, height: it.h, rx: 4,
+      }));
+      if (it.label) {
+        g.appendChild(svgEl('text', {
+          class: 'af-bar-label', x: x + it.w / 2, y: y,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.label));
+      }
+    } else if (it.shape === 'vline') {
+      var vh = it.h / 2;
+      g.appendChild(svgEl('line', {
+        class: 'af-body', x1: x, y1: y - vh, x2: x, y2: y + vh,
+      }));
+      if (it.label) {
+        g.appendChild(svgEl('text', {
+          class: 'af-sub', x: x, y: y - vh - 10,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.label));
+      }
+    } else if (it.shape === 'text') {
+      var sz = it.size || 16;
+      if (it.hot) {
+        var b = itemBox(it);
+        g.appendChild(svgEl('rect', {
+          class: 'af-text-hot',
+          x: b.x1 - 6, y: b.y1 - 4,
+          width: (b.x2 - b.x1) + 12, height: (b.y2 - b.y1) + 8, rx: 5,
+        }));
+      }
+      g.appendChild(svgEl('text', {
+        class: 'af-free-text',
+        x: x, y: y,
+        'font-size': sz,
+        'text-anchor': it.anchor || 'middle',
+        'dominant-baseline': 'central',
+      }, it.label || ''));
+    }
+    return g;
+  }
+
+  function mount(host, spec, opt) {
+    opt = opt || {};
+    var isStatic = !spec.steps;
+    if (isStatic) spec = Object.assign({}, spec, { steps: [{ say: '', hot: spec.hot || [] }] });
+    var uid = 'af-' + (++figSeq);
+    var steps = spec.steps || [];
+    var last = Math.max(0, steps.length - 1);
+    var still = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    host.classList.add('af-fig');
+    if (!isStatic) host.setAttribute('tabindex', '0');
+    host.setAttribute('role', 'region');
+    host.setAttribute('aria-label', spec.title || spec.alt || '');
+    host.replaceChildren();
+
+    if (spec.title) {
+      host.appendChild(htmlEl('h2', 'af-title', spec.title));
+    }
+
+    var stage = htmlEl('div', 'af-stage');
+    var svg = svgEl('svg', {
+      class: 'af-svg',
+      viewBox: '-6 -6 ' + (spec.width + 12) + ' ' + (spec.height + 12),   // 留 6 給靠邊物件的強調外框
+      role: 'img',
+      'aria-label': spec.alt || '',
+    });
+    svg.style.minWidth = (spec.width * 0.8) + 'px';
+    svg.style.maxWidth = (spec.width * 1.4) + 'px';
+
+    var defs = svgEl('defs');
+    function makeMarker(id, cls, size) {
+      var m = svgEl('marker', {
+        id: id,
+        viewBox: '0 0 10 10',
+        refX: '0',
+        refY: '5',
+        markerWidth: size,
+        markerHeight: size,
+        markerUnits: 'userSpaceOnUse',
+        orient: 'auto',
+      });
+      m.appendChild(svgEl('path', { d: 'M0 1 L10 5 L0 9 Z', class: cls }));
+      return m;
+    }
+    defs.appendChild(makeMarker(uid + '-arr', 'af-arr', HEAD));
+    defs.appendChild(makeMarker(uid + '-arr-hot', 'af-arr-hot', HEAD_HOT));
+    svg.appendChild(defs);
+
+    var scene = svgEl('g', { class: 'af-scene' });
+    svg.appendChild(scene);
+    stage.appendChild(svg);
+    host.appendChild(stage);
+
+    if (spec.legend) {
+      host.appendChild(htmlEl('p', 'af-legend', spec.legend));
+    }
+
+    var lineEls = [];
+    if (spec.code && Array.isArray(spec.code.lines) && spec.code.lines.length) {
+      var codeWrap = htmlEl('div', 'af-code-wrap');
+      if (spec.code.cite) {
+        codeWrap.appendChild(htmlEl('div', 'af-cite', spec.code.cite));
+      }
+      var pre = htmlEl('pre', 'af-code');
+      for (var li = 0; li < spec.code.lines.length; li++) {
+        var ln = htmlEl('span', 'af-line', (spec.code.lines[li] || ' ').replace(/([^\t]*)\t/g, function (m, a) { return a + '        '.slice(a.length % 8); }));
+        lineEls.push(ln);
+        pre.appendChild(ln);
+      }
+      codeWrap.appendChild(pre);
+      host.appendChild(codeWrap);
+    }
+
+    // Reserve height for longest caption using stacked CSS grid cells.
+    var cap = htmlEl('div', 'af-cap');
+    for (var ci = 0; ci < steps.length; ci++) {
+      var sizer = htmlEl('span', 'af-cap-sizer', steps[ci].say || '');
+      sizer.setAttribute('aria-hidden', 'true');
+      cap.appendChild(sizer);
+    }
+    var capLive = htmlEl('span', 'af-cap-live', '');
+    capLive.setAttribute('aria-live', 'polite');
+    cap.appendChild(capLive);
+    if (!isStatic) host.appendChild(cap);
+
+    var ctrl = htmlEl('div', 'af-ctrl');
+    var prevBtn = htmlEl('button', 'af-btn af-prev', '上一步');
+    prevBtn.type = 'button';
+    var nextBtn = htmlEl('button', 'af-btn af-next', '下一步');
+    nextBtn.type = 'button';
+    var playBtn = htmlEl('button', 'af-btn af-play', '播放');
+    playBtn.type = 'button';
+    var countEl = htmlEl('span', 'af-count', '1 / ' + steps.length);
+    ctrl.appendChild(prevBtn);
+    ctrl.appendChild(nextBtn);
+    ctrl.appendChild(playBtn);
+    ctrl.appendChild(countEl);
+    if (!isStatic) host.appendChild(ctrl);
+
+    var at = 0;
+    var curT = 0;
+    var run = 0;
+    var rafId = 0;
+    var timer = 0;
+    var playing = false;
+
+    function draw(t) {
+      var fr = frameAt(spec, t);
+      curT = fr.t;
+      var nodes = [];
+      var id, node;
+      function addItem(k) {
+        var n = renderItem(fr.items[k]);
+        if (n) { if (opt.ref) n.setAttribute('data-ref', opt.ref + k); nodes.push(n); }
+      }
+      // 沒有 label 的 box 是外框：最先畫，箭頭才不會被它蓋住。其餘物件畫在箭頭上面，蓋住接點。
+      function isFrame(it) { return it.shape === 'box' && !it.label; }
+      for (id in fr.items) if (isFrame(fr.items[id])) addItem(id);
+      for (id in fr.edges) {
+        node = renderEdge(fr.edges[id], fr.items, uid);
+        if (node) { if (opt.ref) node.setAttribute('data-ref', opt.ref + id); nodes.push(node); }
+      }
+      for (id in fr.items) if (!isFrame(fr.items[id])) addItem(id);
+      scene.replaceChildren.apply(scene, nodes);
+
+      for (var m = 0; m < lineEls.length; m++) {
+        lineEls[m].classList.toggle('af-on', fr.line === m);
+      }
+      if (capLive.textContent !== fr.say) capLive.textContent = fr.say;
+      countEl.textContent = (fr.step + 1) + ' / ' + steps.length;
+      prevBtn.disabled = fr.step <= 0;
+      nextBtn.disabled = fr.step >= last;
+      if (!playing) playBtn.textContent = fr.step >= last ? '重播' : '播放';
+      if (opt.onDraw) opt.onDraw();
+    }
+
+    function cancelAnim() {
+      run++;
+      if (rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+    }
+
+    function stop() {
+      playing = false;
+      if (timer) {
+        clearTimeout(timer);
+        timer = 0;
+      }
+      playBtn.textContent = at >= last ? '重播' : '播放';
+    }
+
+    function go(to, onDone) {
+      var target = clamp(to, 0, last);
+      var from = curT;
+      cancelAnim();
+      var myRun = run;
+      at = target;
+      if (still || target < from || target === from) {
+        draw(target);
+        if (onDone) onDone();
+        return;
+      }
+      var t0 = performance.now();
+      function tick(now) {
+        if (myRun !== run) return;
+        var p = clamp((now - t0) / TRANSITION_MS, 0, 1);
+        draw(p < 1 ? mix(from, target, p) : target);
+        if (p < 1) {
+          rafId = requestAnimationFrame(tick);
+        } else {
+          rafId = 0;
+          if (onDone) onDone();
+        }
+      }
+      rafId = requestAnimationFrame(tick);
+    }
+
+    function scheduleNext() {
+      if (!playing) return;
+      if (at >= last) {
+        stop();
+        return;
+      }
+      timer = setTimeout(function () {
+        timer = 0;
+        if (!playing) return;
+        go(at + 1, scheduleNext);
+      }, holdMs(steps[at].say));
+    }
+
+    prevBtn.addEventListener('click', function () {
+      stop();
+      go(Math.max(0, at - 1));
+    });
+    nextBtn.addEventListener('click', function () {
+      stop();
+      go(Math.min(last, at + 1));
+    });
+    playBtn.addEventListener('click', function () {
+      if (playing) {
+        stop();
+        return;
+      }
+      playing = true;
+      playBtn.textContent = '暫停';
+      if (at >= last) {
+        go(0, scheduleNext);
+      } else {
+        go(at + 1, scheduleNext);
+      }
+    });
+    host.addEventListener('keydown', function (e) {
+      if (e.altKey || e.ctrlKey || e.metaKey) return;
+      if (!host.contains(document.activeElement)) return;
+      if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        stop();
+        go(Math.max(0, at - 1));
+      } else if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        stop();
+        go(Math.min(last, at + 1));
+      }
+    });
+
+    draw(0);
+
+    return {
+      seek: function (t) {
+        stop();
+        cancelAnim();
+        var ct = clamp(Number(t) || 0, 0, last);
+        at = Math.round(ct);
+        draw(ct);
+      },
+      steps: steps.length,
+    };
+  }
+
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = { stateAt: stateAt, frameAt: frameAt, estTextWidth: estTextWidth, itemBox: itemBox, edgeGeom: edgeGeom, mount: mount };
+  } else {
+    root.AnimFigure = { mount: mount };
+  }
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+</script>
 <script>
-const D = {"v":1,"kind":"chapter","nav":{"prev":{"title":"Ch25 kernel 開發流程","href":"../25-dev-process/index.html"},"viz":[{"title":"抓 use-after-free 的五個角色","href":"../../codeviz/26-debug-cases/intro.html"},{"title":"KASAN 怎麼認出 use-after-free","href":"../../codeviz/26-debug-cases/overview.html"},{"title":"use-after-free：從配置到回報的每一欄","href":"../../codeviz/26-debug-cases/uaf.html"}]},"lab":null,"series":{"title":"Ch26 實戰除錯案例","subtitle":"拿到一個壞掉的 kernel，一步一步走到那一行","count":6},"n":2,"title":"資料是別人的：追一個 use-after-free","predict":{"q":"一個 module 同時有越界寫入和 use-after-free。開了 KASAN 跑一次，只看到一份越界回報。use-after-free 是不是不存在？","a":"不是。預設整次開機只回報第一個錯誤。要加開機參數 kasan_multi_shot，或修掉第一個、重開機再跑。"},"goal":"從「讀到不該看到的資料」找到是誰配置、誰釋放、誰還留著指標。","done":"你能讀懂一份 KASAN 回報的 shadow 位元組和三段 stack，並知道預設只看得到第一份。","question":null,"recall":"\u003cp>上回的 oops 把出錯的地方直接指給你看。記憶體寫壞的 bug 不會這麼客氣：寫錯的當下多半沒事，壞掉的是很久以後的另一個人。這回的案例是一個記事 module \u003ccode>notes\u003c/code>。\u003c/p>","next":"這兩個案例的證據都在出事當下。死結不一樣：兩條路徑要剛好撞在一起才會卡。下回看怎麼在沒撞上時就抓到它。","verify":"\u003cp>\u003ccode>verify/run.sh ch26-kasan-b2\u003c/code>：\u003c/p>\u003cpre>ch26 report: size=14 write=1 addr_align16=0\nch26 shadow at addr: 00 05 fc fc\nch26 before: debug_locks=1 tainted=4096\nch26 after: debug_locks=0 taint_B=1 kasan_reported=1\u003c/pre>\u003cp>三份完整輸出在 \u003ccode>apps/ch26-kasan/output-*.txt\u003c/code>。對照目標：shadow 和配置大小一致；預設只有一份；修正版零回報。\u003c/p>","verifyFig":null,"sections":[{"title":"先把症狀變成可重現的輸入","goal":"有一串固定指令，每次都得到同樣的錯誤結果。","problem":"回報只有一句：「\u003ccode>cat last\u003c/code> 偶爾印出別則筆記的內容。」\u003ccode>notes\u003c/code> 支援 \u003ccode>add\u003c/code>、\u003ccode>open\u003c/code>、\u003ccode>del\u003c/code>，\u003ccode>last\u003c/code> 顯示最後一次 \u003ccode>open\u003c/code> 的那則。「偶爾」的意思是跟記憶體配置的時機有關。要先找到一個一定發生的順序。","lead":null,"blocks":[{"type":"p","html":"從資料結構找懷疑對象。全域指標 \u003ccode>last\u003c/code> 指向某個 \u003ccode>note\u003c/code>，而 \u003ccode>del\u003c/code> 會釋放 \u003ccode>note\u003c/code>。所以順序是：open 一則、刪掉它、立刻新增一則、讀 \u003ccode>last\u003c/code>。在沒開任何檢查的 \u003ccode>B1\u003c/code> 上跑："},{"type":"p","html":"\u003cpre>== add alice (13 bytes of text)\n== add bob, open alice\nopens=1 name=alice text=meet-at-three\n== del alice, add carol\n== cat last\nopens=0 name=carol text=secret-pin-4711\n== tainted=4096\u003c/pre>"},{"type":"p","html":"你 \u003ccode>open\u003c/code> 的是 alice，\u003ccode>last\u003c/code> 卻印出 carol 的內容，而且是從沒被 \u003ccode>open\u003c/code> 過的那則。\u003cb>沒有任何 kernel 訊息\u003c/b>。換到真實系統，這就是資訊洩漏。"},{"type":"fig","fig":{"type":"memory","id":"reuse","title":"同一塊記憶體換了主人","states":[{"name":"open","note":"last 指向 alice 的 note。","regions":[{"id":"r-a","label":"note: alice","sub":"kmalloc-64","w":5,"cls":"data"},{"id":"r-b","label":"note: bob","w":5,"cls":"dim"}],"ptrs":[{"id":"r-last","label":"last","at":"r-a"}]},{"name":"del","note":"記憶體還給 allocator，last 沒有清掉。","regions":[{"id":"r-a","label":"已釋放","w":5,"cls":"free"},{"id":"r-b","label":"note: bob","w":5,"cls":"dim"}],"ptrs":[{"id":"r-last","label":"last（懸空）","at":"r-a"}]},{"name":"add","note":"下一次同大小的配置拿到同一塊。last 現在指著 carol。","regions":[{"id":"r-a","label":"note: carol","w":5,"cls":"bad"},{"id":"r-b","label":"note: bob","w":5,"cls":"dim"}],"ptrs":[{"id":"r-last","label":"last","at":"r-a"}]}]}},{"type":"conclude","html":"\u003cb>先把「偶爾」換成一串固定的指令\u003c/b>。用到已釋放記憶體的症狀，要在「釋放」和「使用」之間放一次同大小的配置才看得到。","proof":"\u003ccode>B1\u003c/code> 連跑 3 次，\u003ccode>last\u003c/code> 都印 \u003ccode>opens=0 name=carol text=secret-pin-4711\u003c/code>。"}]},{"title":"讀第一份回報的類型、位置和大小","goal":"從回報的前三行知道錯誤種類、出事的指令和被碰的範圍。","problem":"猜到是 use-after-free 了，換 \u003ccode>B2\u003c/code> 讓工具指出來。跑同一串指令，回報卻是另一個東西，而且出現在第一個 \u003ccode>add\u003c/code>：","lead":null,"blocks":[{"type":"p","html":"\u003cpre>BUG: KASAN: slab-out-of-bounds in note_add+0xb4/0x198 [notes]\nWrite of size 14 at addr ffff00000adc08e0 by task test/71\u003c/pre>"},{"type":"p","html":"三件事都在這兩行。類型是 \u003ccode>slab-out-of-bounds\u003c/code>：寫超出 slab 物件。位置是 \u003ccode>note_add+0xb4\u003c/code>。大小是寫入 14 位元組，而 \u003ccode>meet-at-three\u003c/code> 是 13 個字。call trace 上 \u003ccode>note_add\u003c/code> 底下是 \u003ccode>__asan_memcpy\u003c/code>："},{"type":"code","file":"apps/ch26-kasan/notes.c","abs":"/Users/robert/Desktop/linux-tutor/apps/ch26-kasan/notes.c","title":"note_add()（案例程式）","start":38,"end":58,"lines":[{"n":40,"t":"    size_t len = strlen(text);","off":false},{"n":41,"t":"    struct note *n = kzalloc_obj(*n);","off":false},{"n":42,"t":"","off":false},{"n":43,"t":"    if (!n)","off":false},{"n":44,"t":"        return -ENOMEM;","off":false},{"n":45,"t":"#ifdef FIXED","off":false},{"n":46,"t":"    n->text = kmalloc(len + 1, GFP_KERNEL);","off":false},{"n":47,"t":"#else","off":false},{"n":48,"t":"    n->text = kmalloc(len, GFP_KERNEL);","off":false,"k":"m","refs":[],"state":null},{"n":49,"t":"#endif","off":false},{"n":50,"t":"    if (!n->text) {","off":false},{"n":51,"t":"        kfree(n);","off":false},{"n":52,"t":"        return -ENOMEM;","off":false},{"n":53,"t":"    }","off":false},{"n":54,"t":"    memcpy(n->text, text, len + 1);","off":false,"k":"c","refs":[],"state":null}],"focus":{"m":48,"c":54},"note":null},{"type":"p","html":"配置 \u003ccode>len\u003c/code>，複製 \u003ccode>len + 1\u003c/code>。結尾的 \u003ccode>\\0\u003c/code> 寫到外面。這是第二個 bug，跟 use-after-free 無關，卻先被抓到。"},{"type":"p","html":"為什麼沒開 KASAN 時毫無症狀？\u003ccode>kmalloc(13)\u003c/code> 實際拿到 \u003ccode>kmalloc-16\u003c/code> 的一格，多出的 3 個位元組本來就沒人用。KASAN 知道你只要了 13 個："},{"type":"p","html":"\u003cpre>which belongs to the cache kmalloc-16 of size 16\nThe buggy address is located 0 bytes inside of\n allocated 13-byte region [ffff00000adc08e0, ffff00000adc08ed)\u003c/pre>"},{"type":"conclude","html":"\u003cb>類型、函式、讀寫與大小，是回報裡要先抄下來的四樣\u003c/b>。slab 的 bucket 會把小越界藏起來，byte 精度的檢查看得到。","proof":"verify 停在第一次 \u003ccode>kasan_report\u003c/code>：\u003ccode>size=14 write=1\u003c/code>。"}]},{"title":"用影子位元組確認邊界在哪一個位元組","goal":"看懂回報最後那張十六進位表。","problem":"回報最後有一段 \u003ccode>Memory state around the buggy address\u003c/code>。那些 \u003ccode>00 05 fc fc\u003c/code> 不是你的資料。要知道一格代表多少、數字是什麼意思，才能拿它檢查自己的推論。","lead":null,"blocks":[{"type":"p","html":"\u003ccode>B2\u003c/code> 用 generic KASAN：\u003cb>每 8 個位元組的記憶體，對應 1 個影子位元組\u003c/b>。回報的每一列有 16 格，所以一列是 128 位元組。出事那一列："},{"type":"p","html":"\u003cpre>&gt;ffff00000adc0880: 00 06 fc fc 00 06 fc fc fa fb fc fc 00 05 fc fc\n                                                          ^\u003c/pre>"},{"type":"p","html":"最後四格 \u003ccode>00 05 fc fc\u003c/code> 就是這個 32 位元組的槽（16 位元組物件加 16 位元組 redzone）。\u003ccode>00\u003c/code> 表示 8 個位元組全可用。\u003ccode>05\u003c/code> 表示只有前 5 個可用。8 + 5 = 13，和配置大小一致。箭頭停在 \u003ccode>05\u003c/code> 那格：寫入範圍的第 14 個位元組落在這裡。"},{"type":"fig","fig":{"type":"memory","id":"sh","title":"kmalloc(13) 的影子","regions":[{"id":"g0","label":"00","sub":"byte 0–7","w":8,"cls":"ok"},{"id":"g1","label":"05","sub":"byte 8–12 可用","w":8,"cls":"hot"},{"id":"g2","label":"fc","sub":"redzone","w":8,"cls":"bad"},{"id":"g3","label":"fc","sub":"redzone","w":8,"cls":"bad"}],"spans":[{"id":"sp","label":"memcpy 寫 14 bytes","from":"g0","to":"g1","side":"top"}],"caption":"第 14 個位元組（偏移 13）在第二格裡超過 05。"}},{"type":"p","html":"其他常見的值定義在 \u003ccode>mm/kasan/kasan.h\u003c/code>："},{"type":"code","file":"mm/kasan/kasan.h","abs":"/Volumes/LinuxSrc/linux/mm/kasan/kasan.h","title":"影子值（節錄）","start":143,"end":146,"lines":[{"n":143,"t":"#define KASAN_PAGE_FREE        0xFF  /* freed page */","off":false},{"n":144,"t":"#define KASAN_PAGE_REDZONE    0xFE  /* redzone for kmalloc_large allocation */","off":false},{"n":145,"t":"#define KASAN_SLAB_REDZONE    0xFC  /* redzone for slab object */","off":false,"k":"r","refs":[],"state":null},{"n":146,"t":"#define KASAN_SLAB_FREE        0xFB  /* freed slab object */","off":false,"k":"f","refs":[],"state":null}],"focus":{"r":145,"f":146},"note":null},{"type":"aside","kind":"deep","html":"\u003cp>\u003ccode>fa\u003c/code> 是 \u003ccode>KASAN_SLAB_FREE_META\u003c/code>（\u003ccode>0xFA\u003c/code>）：已釋放，而且 KASAN 在這裡存了釋放者的資訊。看到某格的第一個是 \u003ccode>fa\u003c/code>、後面接 \u003ccode>fb\u003c/code>，就是一個已釋放物件。\u003c/p>","limit":null,"title":null},{"type":"conclude","html":"\u003cb>影子值 \u003ccode>00\u003c/code> 全可用、\u003ccode>01–07\u003c/code> 部分可用、負值各有名字\u003c/b>。用它核對你算的大小。","proof":"verify 印出事位址起的影子：\u003ccode>00 05 fc fc\u003c/code>。","cite":[{"file":"mm/kasan/kasan.h","abs":"/Volumes/LinuxSrc/linux/mm/kasan/kasan.h","has":"#define KASAN_SLAB_FREE_META\t0xFA","line":158,"approx":null}]}]},{"title":"讓被蓋住的第二個錯誤現形","goal":"一次開機看到全部回報，並拿到 use-after-free 的配置與釋放紀錄。","problem":"原本要找的 use-after-free 呢？同一次開機裡 \u003ccode>cat last\u003c/code> 沒有任何 KASAN 回報，\u003ccode>KASAN reports: 1\u003c/code>。更奇怪的是它印出 \u003ccode>name=alice\u003c/code>、\u003ccode>text=\u003c/code> 是空的。","lead":null,"blocks":[{"type":"p","html":"KASAN 預設整次開機只回報第一個錯誤："},{"type":"code","file":"mm/kasan/report.c","abs":"/Volumes/LinuxSrc/linux/mm/kasan/report.c","title":"static bool report_enabled(void)","start":129,"end":134,"lines":[{"n":129,"t":"static bool report_enabled(void)","off":false},{"n":130,"t":"{","off":false},{"n":131,"t":"    if (test_bit(KASAN_BIT_MULTI_SHOT, &kasan_flags))","off":false,"k":"m","refs":[],"state":null},{"n":132,"t":"        return true;","off":false},{"n":133,"t":"    return !test_and_set_bit(KASAN_BIT_REPORTED, &kasan_flags);","off":false,"k":"once","refs":[],"state":null},{"n":134,"t":"}","off":false}],"focus":{"m":131,"once":133},"note":null},{"type":"p","html":"另外兩個怪現象也來自 KASAN。\u003ccode>alice\u003c/code> 還在，是因為 KASAN 把剛釋放的物件先放進 \u003cb>quarantine\u003c/b>，延後重用。\u003ccode>text\u003c/code> 這次是空的。原因是被回報的那一次 \u003ccode>memcpy\u003c/code> \u003cb>整個沒有執行\u003c/b>，緩衝區留著 \u003ccode>kmalloc()\u003c/code> 給的舊內容，換一次開機可能是亂碼："},{"type":"code","file":"mm/kasan/shadow.c","abs":"/Volumes/LinuxSrc/linux/mm/kasan/shadow.c","title":"void *__asan_memcpy(void *dest, const void *src, ssize_t len)","start":103,"end":110,"lines":[{"n":103,"t":"void *__asan_memcpy(void *dest, const void *src, ssize_t len)","off":false},{"n":104,"t":"{","off":false},{"n":105,"t":"    if (!kasan_check_range(src, len, false, _RET_IP_) ||","off":false},{"n":106,"t":"        !kasan_check_range(dest, len, true, _RET_IP_))","off":false,"k":"c","refs":[],"state":null},{"n":107,"t":"        return NULL;","off":false,"k":"r","refs":[],"state":null},{"n":108,"t":"","off":false},{"n":109,"t":"    return __memcpy(dest, src, len);","off":false},{"n":110,"t":"}","off":false}],"focus":{"c":106,"r":107},"note":null},{"type":"p","html":"不過這份輸出並非完全安靜。\u003ccode>cat last\u003c/code> 那裡有一份 \u003ccode>BUG: KFENCE: use-after-free read in last_show+0x6c\u003c/code>。KFENCE 是另一套偵測器，\u003ccode>B2\u003c/code> 也開著。它只抽樣一小部分配置（預設每 100 ms 一個），被抽中的物件放在專用頁面，由它自己檢查。抽不抽得中看時機，所以這次有，下次可能沒有。它不受 KASAN「只報第一份」的限制。要排除它的干擾，開機加 \u003ccode>kfence.sample_interval=0\u003c/code>。","cite":[{"file":"Documentation/dev-tools/kfence.rst","abs":"/Volumes/LinuxSrc/linux/Documentation/dev-tools/kfence.rst","has":"Kernel Electric-Fence (KFENCE) is a low-overhead sampling-based memory safety","line":7,"approx":null},{"file":"Documentation/dev-tools/kfence.rst","abs":"/Volumes/LinuxSrc/linux/Documentation/dev-tools/kfence.rst","has":"the kernel boot parameter ``kfence.sample_interval``","line":38,"approx":null}]},{"type":"p","html":"\u003cb>開了工具的 build，行為會和原本不同\u003c/b>。不要拿它的程式輸出當成 bug 的症狀，只看它的回報。"},{"type":"p","html":"加開機參數 \u003ccode>kasan_multi_shot\u003c/code> 重跑，回報變成 16 份：三個 \u003ccode>add\u003c/code> 各一次越界，加上 \u003ccode>cat last\u003c/code> 讀 freed 物件的好幾次。第一份 use-after-free 是："},{"type":"p","html":"\u003cpre>BUG: KASAN: slab-use-after-free in last_show+0x110/0x120 [notes]\nRead of size 4 at addr ffff000011cbb998 by task cat/78\nAllocated by task 71:\n  __kmalloc_cache_noprof / note_add+0x64 [notes] / cmd_write …\nFreed by task 71:\n  kfree / note_del+0xf4 [notes] / cmd_write …\nThe buggy address is located 24 bytes inside of\n freed 64-byte region [ffff000011cbb980, ffff000011cbb9c0)\nMemory state: &gt;ffff000011cbb980: fa fb fb fb fb fb fb fb fc fc …\u003c/pre>"},{"type":"p","html":"三段 stack 回答三個問題：誰在用（\u003ccode>last_show\u003c/code>）、誰配置的（\u003ccode>note_add\u003c/code>）、誰放掉的（\u003ccode>note_del\u003c/code>）。偏移 24、讀 4 位元組，對照結構是 \u003ccode>opens\u003c/code>：","walk":{"href":"../../codeviz/26-debug-cases/intro.html","label":"逐步看：KASAN 怎麼認出 use-after-free"}},{"type":"code","file":"apps/ch26-kasan/notes.c","abs":"/Users/robert/Desktop/linux-tutor/apps/ch26-kasan/notes.c","title":"struct note（案例程式，節錄）","start":16,"end":20,"lines":[{"n":16,"t":"struct note {","off":false},{"n":17,"t":"    struct list_head node;","off":false},{"n":18,"t":"    char *text;","off":false,"k":"t","refs":[],"state":null},{"n":19,"t":"    unsigned int opens;","off":false,"k":"o","refs":[],"state":null},{"n":20,"t":"    char name[16];","off":false}],"focus":{"t":18,"o":19},"note":null},{"type":"fig","fig":{"type":"table","id":"three","title":"一份 use-after-free 回報的三段","cols":["段落","本例","回答"],"rows":[{"cells":["\u003ccode>BUG:\u003c/code> 與第一個 call trace","\u003ccode>last_show\u003c/code> 讀 4 bytes","誰在用一塊不該用的記憶體"]},{"cells":["\u003ccode>Allocated by\u003c/code>","\u003ccode>note_add\u003c/code>","它原本是什麼"]},{"cells":["\u003ccode>Freed by\u003c/code>","\u003ccode>note_del\u003c/code>","什麼時候失效的。修法通常在這裡"]}]}},{"type":"aside","kind":"deep","html":"\u003cp>每份 report 結束時，\u003ccode>end_report()\u003c/code> 會加上 \u003ccode>B\u003c/code> taint 並關掉 lockdep。開了 \u003ccode>panic_on_warn\u003c/code>、又沒開 multi_shot 時，第一份回報就會 panic。\u003c/p>","limit":null,"title":null},{"type":"conclude","html":"\u003cb>只有一份回報，不代表只有一個 bug\u003c/b>。修掉第一個、重開機再跑；要一次看完就加 \u003ccode>kasan_multi_shot\u003c/code>。","proof":"預設開機 \u003ccode>KASAN reports: 1\u003c/code>；加 \u003ccode>kasan_multi_shot\u003c/code> 後是 16，其中第一份 use-after-free 指到 \u003ccode>note_del\u003c/code> 是釋放者。","cite":[{"file":"mm/kasan/report.c","abs":"/Volumes/LinuxSrc/linux/mm/kasan/report.c","has":"__setup(\"kasan_multi_shot\", kasan_set_multi_shot);","line":77,"approx":null},{"file":"mm/kasan/report.c","abs":"/Volumes/LinuxSrc/linux/mm/kasan/report.c","has":"add_taint(TAINT_BAD_PAGE, LOCKDEP_NOW_UNRELIABLE);","line":240,"approx":null}]}]},{"title":"修掉釋放者和持有者之間的約定","goal":"物件釋放前，每一個指向它的指標都已經拿掉。","problem":"\u003ccode>Freed by\u003c/code> 指到 \u003ccode>note_del()\u003c/code>。它做了兩件對的事：從串列拿掉、釋放。它漏了第三件。","lead":null,"blocks":[{"type":"code","file":"apps/ch26-kasan/notes.c","abs":"/Users/robert/Desktop/linux-tutor/apps/ch26-kasan/notes.c","title":"note_del()（案例程式，含 FIXED 版）","start":60,"end":69,"lines":[{"n":60,"t":"static noinline void note_del(struct note *n)","off":false},{"n":61,"t":"{","off":false},{"n":62,"t":"    list_del(&n->node);","off":false,"k":"d","refs":[],"state":null},{"n":63,"t":"#ifdef FIXED","off":false},{"n":64,"t":"    if (last == n)","off":false,"k":"fx","refs":[],"state":null},{"n":65,"t":"        last = NULL;","off":false},{"n":66,"t":"#endif","off":false},{"n":67,"t":"    kfree(n->text);","off":false},{"n":68,"t":"    kfree(n);","off":false,"k":"f","refs":[],"state":null},{"n":69,"t":"}","off":false}],"focus":{"d":62,"fx":64,"f":68},"note":null},{"type":"p","html":"\u003ccode>note\u003c/code> 有兩條路可以被找到：串列，和全域指標 \u003ccode>last\u003c/code>。\u003cb>刪除要拿掉所有的路\u003c/b>。修法是 \u003ccode>if (last == n) last = NULL;\u003c/code>，加上配置改成 \u003ccode>len + 1\u003c/code>。兩邊都在 \u003ccode>notes_lock\u003c/code> 內，不需要另外的同步。"},{"type":"p","html":"真實子系統裡「別的指標」常在另一顆 CPU、另一把鎖，或一個還沒跑的 timer、work 裡。那時候要用 reference count 或 RCU，不是清一個變數。"},{"type":"aside","kind":"deep","html":"\u003cp>另一類記憶體損壞是串列指標本身被寫壞。\u003ccode>B2\u003c/code> 開了 \u003ccode>CONFIG_LIST_HARDENED\u003c/code> 和 \u003ccode>CONFIG_DEBUG_LIST\u003c/code>，\u003ccode>list_add\u003c/code>、\u003ccode>list_del\u003c/code> 會先檢查鄰居是否互指，不對就印 \u003ccode>list_del corruption\u003c/code> 之類的訊息。它抓的是串列一致性，抓不到本例的懸空指標。\u003c/p>","limit":null,"title":null},{"type":"conclude","html":"\u003cb>手法：替每個物件列出「誰可能還指著它」\u003c/b>，刪除函式逐一處理。","proof":"修正版：\u003ccode>cat last\u003c/code> 印 \u003ccode>(none)\u003c/code>，\u003ccode>KASAN reports: 0\u003c/code>，\u003ccode>debug_locks: 1\u003c/code>，\u003ccode>tainted=4096\u003c/code>。","cite":[{"file":"lib/list_debug.c","abs":"/Volumes/LinuxSrc/linux/lib/list_debug.c","has":"\"list_del corruption. prev->next should be %px, but was %px. (prev=%px)\\n\",","line":63,"approx":null}]}]}],"minutes":13,"prev":{"n":1,"title":"從一段 oops 走到漏掉的那個狀態","href":"01-oops.html","ready":true},"nextCh":{"n":3,"title":"還沒卡死就抓到死結","href":"03-lockdep.html","ready":true},"toc":[{"n":1,"title":"從一段 oops 走到漏掉的那個狀態","href":"01-oops.html"},{"n":2,"title":"資料是別人的：追一個 use-after-free","href":"02-kasan.html"},{"n":3,"title":"還沒卡死就抓到死結","href":"03-lockdep.html"},{"n":4,"title":"沒有當掉，只是數字不對","href":"04-ftrace.html"},{"n":5,"title":"以前是好的：讓機器找出那個 commit","href":"05-bisect.html"},{"n":6,"title":"交出可以被接受的修正","href":"06-fix-and-test.html"}],"meta":{"branch":"HEAD","commit":"87b69755cfd3","sha":"87b69755cfd30f028f8f8822a7f1ea88036f7d88","dirty":[],"generated":"2026-12-25 18:38","config":{"path":"/Users/robert/Desktop/linux-tutor/builds/b2/.config","hash":"61c805552db4d3ef"},"files":["apps/ch26-kasan/notes.c","mm/kasan/kasan.h","mm/kasan/report.c","mm/kasan/shadow.c"],"variant":"Linux 7.4（87b69755cfd3），arm64，build B2（KASAN inline、PROVE_LOCKING、DEBUG_ATOMIC_SLEEP）；對照用 B1、B3","root":"/Volumes/LinuxSrc/linux"}};
+const D = {"v":1,"kind":"chapter","nav":{"prev":{"title":"Ch25 kernel 開發流程","href":"../25-dev-process/index.html"},"viz":[{"title":"抓 use-after-free 的五個角色","href":"../../codeviz/26-debug-cases/intro.html"},{"title":"KASAN 怎麼認出 use-after-free","href":"../../codeviz/26-debug-cases/overview.html"},{"title":"use-after-free：從配置到回報的每一欄","href":"../../codeviz/26-debug-cases/uaf.html"}]},"lab":null,"series":{"title":"Ch26 實戰除錯案例","subtitle":"拿到一個壞掉的 kernel，一步一步走到那一行","count":6},"n":2,"title":"資料是別人的：追一個 use-after-free","predict":{"q":"一個 module 同時有越界寫入和 use-after-free。開了 KASAN 跑一次，只看到一份越界回報。use-after-free 是不是不存在？","a":"不是。預設整次開機只回報第一個錯誤。要加開機參數 kasan_multi_shot，或修掉第一個、重開機再跑。"},"goal":"從「讀到不該看到的資料」找到是誰配置、誰釋放、誰還留著指標。","done":"你能讀懂一份 KASAN 回報的 shadow 位元組和三段 stack，並知道預設只看得到第一份。","question":null,"recall":"\u003cp>上回的 oops 把出錯的地方直接指給你看。記憶體寫壞的 bug 不會這麼客氣：寫錯的當下多半沒事，壞掉的是很久以後的另一個人。這回的案例是一個記事 module \u003ccode>notes\u003c/code>。\u003c/p>","next":"這兩個案例的證據都在出事當下。死結不一樣：兩條路徑要剛好撞在一起才會卡。下回看怎麼在沒撞上時就抓到它。","verify":"\u003cp>\u003ccode>verify/run.sh ch26-kasan-b2\u003c/code>：\u003c/p>\u003cpre>ch26 report: size=14 write=1 addr_align16=0\nch26 shadow at addr: 00 05 fc fc\nch26 before: debug_locks=1 tainted=4096\nch26 after: debug_locks=0 taint_B=1 kasan_reported=1\u003c/pre>\u003cp>四份完整輸出在 \u003ccode>apps/ch26-kasan/output-*.txt\u003c/code>。對照目標：shadow 和配置大小一致；預設只有一份；修正版零回報。\u003c/p>","verifyFig":null,"sections":[{"title":"先把症狀變成可重現的輸入","goal":"有一串固定指令，每次都得到同樣的錯誤結果。","problem":"回報只有一句：「\u003ccode>cat last\u003c/code> 偶爾印出別則筆記的內容。」\u003ccode>notes\u003c/code> 支援 \u003ccode>add\u003c/code>、\u003ccode>open\u003c/code>、\u003ccode>del\u003c/code>，\u003ccode>last\u003c/code> 顯示最後一次 \u003ccode>open\u003c/code> 的那則。「偶爾」的意思是跟記憶體配置的時機有關。要先找到一個一定發生的順序。","lead":null,"blocks":[{"type":"p","html":"從資料結構找懷疑對象。全域指標 \u003ccode>last\u003c/code> 指向某個 \u003ccode>note\u003c/code>，而 \u003ccode>del\u003c/code> 會釋放 \u003ccode>note\u003c/code>。所以順序是：open 一則、刪掉它、立刻新增一則、讀 \u003ccode>last\u003c/code>。在沒開任何檢查的 \u003ccode>B1\u003c/code> 上跑："},{"type":"p","html":"\u003cpre>== add alice (13 bytes of text)\n== add bob, open alice\nopens=1 name=alice text=meet-at-three\n== del alice, add carol\n== cat last\nopens=0 name=carol text=secret-pin-4711\n== tainted=4096\u003c/pre>"},{"type":"p","html":"你 \u003ccode>open\u003c/code> 的是 alice，\u003ccode>last\u003c/code> 卻印出 carol 的內容，而且是從沒被 \u003ccode>open\u003c/code> 過的那則。\u003cb>沒有任何 kernel 訊息\u003c/b>。換到真實系統，這就是資訊洩漏。"},{"type":"p","html":"看刪除 alice 時，指著它的兩條路斷了哪一條："},{"type":"fig","fig":{"type":"anim","id":"reuse","title":"指標沒動，它指的東西換了主人","alt":"last 和串列都指著 alice 那塊記憶體。刪除時只從串列拿掉，last 還指著。carol 拿到同一塊，從 last 就讀到 carol","width":390,"height":250,"legend":"這是沒開 KASAN 的 B1，黃色是後來的 carol。text 是另外配置的字串，圖和程式碼都略過它的配置和釋放。程式碼節錄自 3 個函式，是還沒修的版本；最後一步在 last_show()，沒有列出來。","code":{"cite":"apps/ch26-kasan/notes.c","lines":["// cmd_write()：n 是找到的 alice","else if (!strcmp(op, \"open\")) {","    last = n;","}","// note_del()：n 是 alice","list_del(&n->node);","kfree(n);","// note_add()：n 是新的一則","struct note *n = kzalloc_obj(*n);","list_add_tail(&n->node, &notes);"],"src":[[],null,"last = n;","} else if (!strcmp(op, \"del\"))",[],null,null,[],null,null],"abs":"/Users/robert/Desktop/linux-tutor/apps/ch26-kasan/notes.c"},"items":{"last":{"shape":"box","x":88,"y":36,"w":124,"h":48,"label":"last","sub":"NULL"},"ls":{"shape":"box","x":302,"y":36,"w":124,"h":48,"label":"串列 notes"},"s1":{"shape":"box","x":88,"y":156,"w":150,"h":56,"label":"alice","sub":"meet-at-three","tone":"accent"},"s2":{"shape":"box","x":302,"y":156,"w":150,"h":56,"label":"bob"},"out":{"shape":"text","x":195,"y":226,"label":"　","size":14}},"edges":{"l1":{"from":"ls","to":"s1"},"l2":{"from":"ls","to":"s2"},"p":{"from":"last","to":"s1"}},"hidden":["p"],"steps":[{"say":"新增 alice 和 bob，兩則都接在串列上。last 還沒指著誰。","line":9,"hot":["l1","l2"]},{"say":"open alice。現在有兩條路找得到 alice：串列，和 last。","line":2,"set":{"last":{"sub":"指著 alice"}},"show":["p"],"hot":["p"]},{"say":"del alice。先從串列拿掉，這條路斷了。","line":5,"hide":["l1"],"hot":["ls","s1"]},{"say":"再把記憶體還回去。last 沒有人清，還指著同一塊。","line":6,"set":{"s1":{"label":"已釋放","sub":"等下一個人來拿","tone":"mute"},"last":{"sub":"沒有改"}},"hot":["p","s1"]},{"say":"add carol。大小一樣，剛好拿到剛還回去的那一塊。","line":8,"set":{"s1":{"label":"新的一則","sub":"剛配置，還沒填","tone":"warn"}},"hot":["s1"]},{"say":"填好 carol 的內容，接上串列。到這裡沒有任何一步報錯。","line":9,"show":["l1"],"set":{"s1":{"label":"carol","sub":"secret-pin-4711"}},"hot":["l1","s1"]},{"say":"cat last。你開的是 alice，印出來的卻是 carol 的內容。","set":{"out":{"label":"印出 name=carol text=secret-pin-4711","tone":"red"},"s1":{"tone":"red"}},"hot":["p","s1","out"]}]}},{"type":"p","html":"一則 \u003ccode>note\u003c/code> 是 48 位元組，放在 \u003ccode>kmalloc-64\u003c/code> 的一格。carol 的 \u003ccode>note\u003c/code> 一樣大，所以拿得到 alice 剛還回去的那格。\u003ccode>open\u003c/code> 之後，\u003ccode>last\u003c/code> 再也沒有改過。"},{"type":"conclude","html":"\u003cb>先把「偶爾」換成一串固定的指令\u003c/b>。用到已釋放記憶體的症狀，要在「釋放」和「使用」之間放一次同大小的配置才看得到。","proof":"\u003ccode>B1\u003c/code> 連跑 3 次，\u003ccode>last\u003c/code> 都印 \u003ccode>opens=0 name=carol text=secret-pin-4711\u003c/code>。"}]},{"title":"讀第一份回報的類型、位置和大小","goal":"從回報的前三行知道錯誤種類、出事的指令和被碰的範圍。","problem":"猜到是 use-after-free 了，換 \u003ccode>B2\u003c/code> 讓工具指出來。跑同一串指令，回報卻是另一個東西，而且出現在第一個 \u003ccode>add\u003c/code>：","lead":null,"blocks":[{"type":"p","html":"\u003cpre>BUG: KASAN: slab-out-of-bounds in note_add+0xb4/0x198 [notes]\nWrite of size 14 at addr ffff0000127b3940 by task test/71\u003c/pre>"},{"type":"p","html":"三件事都在這兩行。類型是 \u003ccode>slab-out-of-bounds\u003c/code>：寫超出 slab 物件。位置是 \u003ccode>note_add+0xb4\u003c/code>。大小是寫入 14 位元組，而 \u003ccode>meet-at-three\u003c/code> 是 13 個字。call trace 上 \u003ccode>note_add\u003c/code> 底下是 \u003ccode>__asan_memcpy\u003c/code>："},{"type":"code","file":"apps/ch26-kasan/notes.c","abs":"/Users/robert/Desktop/linux-tutor/apps/ch26-kasan/notes.c","title":"note_add()（案例程式）","start":38,"end":58,"lines":[{"n":40,"t":"    size_t len = strlen(text);","off":false},{"n":41,"t":"    struct note *n = kzalloc_obj(*n);","off":false},{"n":42,"t":"","off":false},{"n":43,"t":"    if (!n)","off":false},{"n":44,"t":"        return -ENOMEM;","off":false},{"n":45,"t":"#ifdef FIXED","off":false},{"n":46,"t":"    n->text = kmalloc(len + 1, GFP_KERNEL);","off":false},{"n":47,"t":"#else","off":false},{"n":48,"t":"    n->text = kmalloc(len, GFP_KERNEL);","off":false,"k":"m","refs":[],"state":null},{"n":49,"t":"#endif","off":false},{"n":50,"t":"    if (!n->text) {","off":false},{"n":51,"t":"        kfree(n);","off":false},{"n":52,"t":"        return -ENOMEM;","off":false},{"n":53,"t":"    }","off":false},{"n":54,"t":"    memcpy(n->text, text, len + 1);","off":false,"k":"c","refs":[],"state":null}],"focus":{"m":48,"c":54},"note":null},{"type":"p","html":"配置 \u003ccode>len\u003c/code>，複製 \u003ccode>len + 1\u003c/code>。結尾的 \u003ccode>\\0\u003c/code> 寫到外面。這是第二個 bug，跟 use-after-free 無關，卻先被抓到。"},{"type":"p","html":"為什麼沒開 KASAN 時毫無症狀？\u003ccode>kmalloc(13)\u003c/code> 實際拿到 \u003ccode>kmalloc-16\u003c/code> 的一格，多出的 3 個位元組本來就沒人用。KASAN 知道你只要了 13 個："},{"type":"p","html":"\u003cpre>which belongs to the cache kmalloc-16 of size 16\nThe buggy address is located 0 bytes inside of\n allocated 13-byte region [ffff0000127b3940, ffff0000127b394d)\u003c/pre>"},{"type":"conclude","html":"\u003cb>類型、函式、讀寫與大小，是回報裡要先抄下來的四樣\u003c/b>。slab 的 bucket 會把小越界藏起來，byte 精度的檢查看得到。","proof":"verify 停在第一次 \u003ccode>kasan_report\u003c/code>：\u003ccode>size=14 write=1\u003c/code>。"}]},{"title":"用影子位元組確認邊界在哪一個位元組","goal":"看懂回報最後那張十六進位表。","problem":"回報最後有一段 \u003ccode>Memory state around the buggy address\u003c/code>。那些 \u003ccode>00 05 fc fc\u003c/code> 不是你的資料。要知道一格代表多少、數字是什麼意思，才能拿它檢查自己的推論。","lead":null,"blocks":[{"type":"p","html":"\u003ccode>B2\u003c/code> 用 generic KASAN：\u003cb>每 8 個位元組的記憶體，對應 1 個影子位元組\u003c/b>。KASAN 怎麼拿影子判斷能不能碰，見 \u003ca href=\"../17-tracing-debug/05-kasan.html\">Ch17 第 5 回\u003c/a>。回報的每一列有 16 格，所以一列是 128 位元組。出事那一列："},{"type":"p","html":"\u003cpre>&gt;ffff0000127b3900: fc fc fc fc fc fc fc fc 00 05 fc fc 00 04 fc fc\n                                              ^\u003c/pre>"},{"type":"p","html":"第 8 到 11 格（從 0 數）\u003ccode>00 05 fc fc\u003c/code> 就是這個 32 位元組的槽（16 位元組物件加 16 位元組 redzone）。\u003ccode>00\u003c/code> 表示 8 個位元組全可用。\u003ccode>05\u003c/code> 表示只有前 5 個可用。8 + 5 = 13，和配置大小一致。箭頭停在 \u003ccode>05\u003c/code> 那格：寫入範圍的第 14 個位元組落在這裡。"},{"type":"p","html":"把這四格換回記憶體位址，就看得出多寫的是哪一個："},{"type":"fig","fig":{"type":"tree","id":"row","title":"從那一列影子，算出多寫了哪一個位元組","alt":"回報列的位址是 3900，第 8 到 11 格是 00 05 fc fc，對應記憶體 3940、3948、3950、3958 起的各 8 個位元組。配置 13 個到 394c，memcpy 寫 14 個到 394d，最後一個落在 05 那格的第 6 個位元組","width":390,"height":330,"legend":"位址只寫末四位，是十六進位，前面都是 ffff0000127b。這一列共 16 格，從 0 數，只畫第 8 到 11 格。灰色是 redzone，整格都不能碰。","items":{"h1":{"shape":"text","x":14,"y":18,"label":"影子：>…3900: 那一列的第 8 到 11 格","size":14,"anchor":"start"},"s0":{"shape":"box","x":58,"y":52,"w":87,"h":40,"label":"00","tone":"ok"},"s1":{"shape":"box","x":149,"y":52,"w":87,"h":40,"label":"05","tone":"warn"},"s2":{"shape":"box","x":240,"y":52,"w":87,"h":40,"label":"fc","tone":"mute"},"s3":{"shape":"box","x":331,"y":52,"w":87,"h":40,"label":"fc","tone":"mute"},"m0":{"shape":"box","x":58,"y":134,"w":87,"h":52,"label":"3940","tone":"ok","sub":"8 個都能碰"},"m1":{"shape":"box","x":149,"y":134,"w":87,"h":52,"label":"3948","tone":"warn","sub":"前 5 個能碰"},"m2":{"shape":"box","x":240,"y":134,"w":87,"h":52,"label":"3950","tone":"mute","sub":"不能碰"},"m3":{"shape":"box","x":331,"y":134,"w":87,"h":52,"label":"3958","tone":"mute","sub":"不能碰"},"h2":{"shape":"text","x":14,"y":180,"label":"記憶體：3900 加 8 格 × 8 個（0x40）= 3940","size":14,"anchor":"start"},"l1":{"shape":"text","x":14,"y":214,"label":"kmalloc(13)","size":14,"anchor":"start"},"a":{"shape":"bar","x":14,"y":238,"w":146,"h":28,"label":"3940 到 394c","tone":"ok"},"l2":{"shape":"text","x":14,"y":268,"label":"memcpy 寫 14 個","size":14,"anchor":"start"},"w":{"shape":"bar","x":14,"y":292,"w":146,"h":28,"label":"前 13 個","tone":"plain"},"x":{"shape":"bar","x":161,"y":292,"w":11,"h":28,"tone":"red"},"n":{"shape":"text","x":182,"y":284,"label":"第 14 個在 394d，","size":14,"anchor":"start","tone":"red"},"e":{"shape":"text","x":182,"y":304,"label":"是 05 那格的第 6 個","size":14,"anchor":"start","tone":"red"}},"edges":{"q0":{"from":"s0","to":"m0"},"q1":{"from":"s1","to":"m1"},"q2":{"from":"s2","to":"m2"},"q3":{"from":"s3","to":"m3"}},"hot":["x","s1"]}},{"type":"p","html":"\u003ccode>05\u003c/code> 那格只准碰前 5 個，第 14 個位元組是它的第 6 個，所以被抓到。"},{"type":"p","html":"其他常見的值定義在 \u003ccode>mm/kasan/kasan.h\u003c/code>："},{"type":"code","file":"mm/kasan/kasan.h","abs":"/Volumes/LinuxSrc/linux/mm/kasan/kasan.h","title":"影子值（節錄）","start":143,"end":146,"lines":[{"n":143,"t":"#define KASAN_PAGE_FREE        0xFF  /* freed page */","off":false},{"n":144,"t":"#define KASAN_PAGE_REDZONE    0xFE  /* redzone for kmalloc_large allocation */","off":false},{"n":145,"t":"#define KASAN_SLAB_REDZONE    0xFC  /* redzone for slab object */","off":false,"k":"r","refs":[],"state":null},{"n":146,"t":"#define KASAN_SLAB_FREE        0xFB  /* freed slab object */","off":false,"k":"f","refs":[],"state":null}],"focus":{"r":145,"f":146},"note":null},{"type":"aside","kind":"deep","html":"\u003cp>\u003ccode>fa\u003c/code> 是 \u003ccode>KASAN_SLAB_FREE_META\u003c/code>（\u003ccode>0xFA\u003c/code>）：已釋放，而且 KASAN 在這裡存了釋放者的資訊。看到某格的第一個是 \u003ccode>fa\u003c/code>、後面接 \u003ccode>fb\u003c/code>，就是一個已釋放物件。\u003c/p>","limit":null,"title":null},{"type":"conclude","html":"\u003cb>影子值 \u003ccode>00\u003c/code> 全可用、\u003ccode>01–07\u003c/code> 部分可用、負值各有名字\u003c/b>。用它核對你算的大小。","proof":"verify 印出事位址起的影子：\u003ccode>00 05 fc fc\u003c/code>。","cite":[{"file":"mm/kasan/kasan.h","abs":"/Volumes/LinuxSrc/linux/mm/kasan/kasan.h","has":"#define KASAN_SLAB_FREE_META\t0xFA","line":158,"approx":null}]}]},{"title":"讓被蓋住的第二個錯誤現形","goal":"一次開機看到全部回報，並拿到 use-after-free 的配置與釋放紀錄。","problem":"原本要找的 use-after-free 呢？同一次開機裡 \u003ccode>cat last\u003c/code> 沒有任何 KASAN 回報，\u003ccode>KASAN reports: 1\u003c/code>。更奇怪的是它印出 \u003ccode>name=alice\u003c/code>、\u003ccode>text=\u003c/code> 是空的。","lead":null,"blocks":[{"type":"p","html":"KASAN 預設整次開機只回報第一個錯誤："},{"type":"code","file":"mm/kasan/report.c","abs":"/Volumes/LinuxSrc/linux/mm/kasan/report.c","title":"static bool report_enabled(void)","start":129,"end":134,"lines":[{"n":129,"t":"static bool report_enabled(void)","off":false},{"n":130,"t":"{","off":false},{"n":131,"t":"    if (test_bit(KASAN_BIT_MULTI_SHOT, &kasan_flags))","off":false,"k":"m","refs":[],"state":null},{"n":132,"t":"        return true;","off":false},{"n":133,"t":"    return !test_and_set_bit(KASAN_BIT_REPORTED, &kasan_flags);","off":false,"k":"once","refs":[],"state":null},{"n":134,"t":"}","off":false}],"focus":{"m":131,"once":133},"note":null},{"type":"p","html":"另外兩個怪現象也來自偵測工具。\u003ccode>alice\u003c/code> 還在，是因為剛釋放的物件沒有馬上被重用。平常是 KASAN 把它放進 \u003cb>quarantine\u003c/b>，延後重用（\u003ca href=\"../17-tracing-debug/05-kasan.html\">Ch17 第 5 回\u003c/a>）；這一次它剛好被另一套工具 KFENCE 抽中，由 KFENCE 扣著，下面會看到。\u003ccode>text\u003c/code> 這次是空的。原因是被回報的那一次 \u003ccode>memcpy\u003c/code> \u003cb>整個沒有執行\u003c/b>，緩衝區留著 \u003ccode>kmalloc()\u003c/code> 給的舊內容，換一次開機可能是亂碼："},{"type":"code","file":"mm/kasan/shadow.c","abs":"/Volumes/LinuxSrc/linux/mm/kasan/shadow.c","title":"void *__asan_memcpy(void *dest, const void *src, ssize_t len)","start":103,"end":110,"lines":[{"n":103,"t":"void *__asan_memcpy(void *dest, const void *src, ssize_t len)","off":false},{"n":104,"t":"{","off":false},{"n":105,"t":"    if (!kasan_check_range(src, len, false, _RET_IP_) ||","off":false},{"n":106,"t":"        !kasan_check_range(dest, len, true, _RET_IP_))","off":false,"k":"c","refs":[],"state":null},{"n":107,"t":"        return NULL;","off":false,"k":"r","refs":[],"state":null},{"n":108,"t":"","off":false},{"n":109,"t":"    return __memcpy(dest, src, len);","off":false},{"n":110,"t":"}","off":false}],"focus":{"c":106,"r":107},"note":null},{"type":"p","html":"不過這份輸出並非完全安靜。\u003ccode>cat last\u003c/code> 那裡有一份 \u003ccode>BUG: KFENCE: use-after-free read in last_show+0x6c\u003c/code>。KFENCE 是另一套偵測器，\u003ccode>B2\u003c/code> 也開著。它只抽樣一小部分配置（預設每 100 ms 一個），被抽中的物件放在專用頁面，由它自己檢查。抽不抽得中看時機，所以這次有，下次可能沒有。它不受 KASAN「只報第一份」的限制。被抽中的物件也不歸 KASAN 檢查，所以這次讀 \u003ccode>opens\u003c/code> 只有 KFENCE 會報。要排除它的干擾，開機加 \u003ccode>kfence.sample_interval=0\u003c/code>。","cite":[{"file":"Documentation/dev-tools/kfence.rst","abs":"/Volumes/LinuxSrc/linux/Documentation/dev-tools/kfence.rst","has":"Kernel Electric-Fence (KFENCE) is a low-overhead sampling-based memory safety","line":7,"approx":null},{"file":"Documentation/dev-tools/kfence.rst","abs":"/Volumes/LinuxSrc/linux/Documentation/dev-tools/kfence.rst","has":"the kernel boot parameter ``kfence.sample_interval``","line":38,"approx":null}]},{"type":"p","html":"\u003cb>開了工具的 build，行為會和原本不同\u003c/b>。不要拿它的程式輸出當成 bug 的症狀，只看它的回報。"},{"type":"p","html":"加開機參數 \u003ccode>kasan_multi_shot\u003c/code> 重跑，回報變成 16 份：三個 \u003ccode>add\u003c/code> 各一次越界，加上 \u003ccode>cat last\u003c/code> 讀 freed 物件的好幾次。第一份 use-after-free 是："},{"type":"p","html":"\u003cpre>BUG: KASAN: slab-use-after-free in last_show+0x110/0x120 [notes]\nRead of size 4 at addr ffff000011cbb998 by task cat/78\nAllocated by task 71:\n  __kmalloc_cache_noprof / note_add+0x64 [notes] / cmd_write …\nFreed by task 71:\n  kfree / note_del+0xf4 [notes] / cmd_write …\nThe buggy address is located 24 bytes inside of\n freed 64-byte region [ffff000011cbb980, ffff000011cbb9c0)\nMemory state: &gt;ffff000011cbb980: fa fb fb fb fb fb fb fb fc fc …\u003c/pre>"},{"type":"p","html":"三段 stack 回答三個問題：誰在用（\u003ccode>last_show\u003c/code>）、誰配置的（\u003ccode>note_add\u003c/code>）、誰放掉的（\u003ccode>note_del\u003c/code>）。偏移 24、讀 4 位元組，對照結構是 \u003ccode>opens\u003c/code>：","walk":{"href":"../../codeviz/26-debug-cases/intro.html","label":"逐步看：KASAN 怎麼認出 use-after-free"}},{"type":"code","file":"apps/ch26-kasan/notes.c","abs":"/Users/robert/Desktop/linux-tutor/apps/ch26-kasan/notes.c","title":"struct note（案例程式，節錄）","start":16,"end":20,"lines":[{"n":16,"t":"struct note {","off":false},{"n":17,"t":"    struct list_head node;","off":false},{"n":18,"t":"    char *text;","off":false,"k":"t","refs":[],"state":null},{"n":19,"t":"    unsigned int opens;","off":false,"k":"o","refs":[],"state":null},{"n":20,"t":"    char name[16];","off":false}],"focus":{"t":18,"o":19},"note":null},{"type":"p","html":"把三段 stack 排到時間上，看 \u003ccode>last\u003c/code> 比那塊記憶體多活了哪一段："},{"type":"fig","fig":{"type":"timeline","id":"life","title":"三段 stack 是同一塊記憶體的三個時刻","alt":"note_add 配置、note_del 釋放、last_show 讀取。串列的指標在釋放時拿掉，last 的指標從 open 一直留到讀取","width":390,"height":262,"legend":"時間由左到右，不按比例。last 從 open alice 那一刻開始指著它。這裡是 B2，KASAN 延後重用，所以 carol 沒有拿到這一塊。","items":{"n1":{"shape":"text","x":98,"y":18,"label":"note_add","size":14},"n2":{"shape":"text","x":232,"y":18,"label":"note_del","size":14},"n3":{"shape":"text","x":346,"y":18,"label":"last_show","size":14},"k1":{"shape":"text","x":98,"y":40,"label":"Allocated by","size":13},"k2":{"shape":"text","x":232,"y":40,"label":"Freed by","size":13},"k3":{"shape":"text","x":346,"y":40,"label":"BUG: 那段","size":13},"v1":{"shape":"vline","x":80,"y":136,"h":168},"v2":{"shape":"vline","x":232,"y":136,"h":168},"v3":{"shape":"vline","x":346,"y":136,"h":168},"r1":{"shape":"text","x":6,"y":80,"label":"記憶體","size":14,"anchor":"start"},"a1":{"shape":"bar","x":82,"y":80,"w":148,"h":28,"label":"alice 使用中","tone":"ok"},"a2":{"shape":"bar","x":234,"y":80,"w":150,"h":28,"label":"已釋放","tone":"mute"},"r2":{"shape":"text","x":6,"y":134,"label":"串列","size":14,"anchor":"start"},"b1":{"shape":"bar","x":82,"y":134,"w":148,"h":28,"label":"指著它","tone":"plain"},"r3":{"shape":"text","x":6,"y":188,"label":"last","size":14,"anchor":"start"},"c1":{"shape":"bar","x":136,"y":188,"w":94,"h":28,"label":"指著它","tone":"plain"},"c2":{"shape":"bar","x":234,"y":188,"w":150,"h":28,"label":"還指著它","tone":"red"},"e":{"shape":"text","x":195,"y":244,"label":"note_del 斷了串列那條路，漏掉 last","size":14,"tone":"red"}},"edges":{},"hot":["c2"]}},{"type":"p","html":"第一段 call trace 回答誰在用，\u003ccode>Allocated by\u003c/code> 回答它原本是什麼，\u003ccode>Freed by\u003c/code> 回答什麼時候失效。修法通常在最後這裡。"},{"type":"aside","kind":"deep","html":"\u003cp>每份 report 結束時，\u003ccode>end_report()\u003c/code> 會加上 \u003ccode>B\u003c/code> taint 並關掉 lockdep。開了 \u003ccode>panic_on_warn\u003c/code>、又沒開 multi_shot 時，第一份回報就會 panic。\u003c/p>","limit":null,"title":null},{"type":"conclude","html":"\u003cb>只有一份回報，不代表只有一個 bug\u003c/b>。修掉第一個、重開機再跑；要一次看完就加 \u003ccode>kasan_multi_shot\u003c/code>。","proof":"預設開機 \u003ccode>KASAN reports: 1\u003c/code>；加 \u003ccode>kasan_multi_shot\u003c/code> 後是 16，其中第一份 use-after-free 指到 \u003ccode>note_del\u003c/code> 是釋放者。","cite":[{"file":"mm/kasan/report.c","abs":"/Volumes/LinuxSrc/linux/mm/kasan/report.c","has":"__setup(\"kasan_multi_shot\", kasan_set_multi_shot);","line":77,"approx":null},{"file":"mm/kasan/report.c","abs":"/Volumes/LinuxSrc/linux/mm/kasan/report.c","has":"add_taint(TAINT_BAD_PAGE, LOCKDEP_NOW_UNRELIABLE);","line":240,"approx":null}]}]},{"title":"修掉釋放者和持有者之間的約定","goal":"物件釋放前，每一個指向它的指標都已經拿掉。","problem":"\u003ccode>Freed by\u003c/code> 指到 \u003ccode>note_del()\u003c/code>。它做了兩件對的事：從串列拿掉、釋放。它漏了第三件。","lead":null,"blocks":[{"type":"code","file":"apps/ch26-kasan/notes.c","abs":"/Users/robert/Desktop/linux-tutor/apps/ch26-kasan/notes.c","title":"note_del()（案例程式，含 FIXED 版）","start":60,"end":69,"lines":[{"n":60,"t":"static noinline void note_del(struct note *n)","off":false},{"n":61,"t":"{","off":false},{"n":62,"t":"    list_del(&n->node);","off":false,"k":"d","refs":[],"state":null},{"n":63,"t":"#ifdef FIXED","off":false},{"n":64,"t":"    if (last == n)","off":false,"k":"fx","refs":[],"state":null},{"n":65,"t":"        last = NULL;","off":false},{"n":66,"t":"#endif","off":false},{"n":67,"t":"    kfree(n->text);","off":false},{"n":68,"t":"    kfree(n);","off":false,"k":"f","refs":[],"state":null},{"n":69,"t":"}","off":false}],"focus":{"d":62,"fx":64,"f":68},"note":null},{"type":"p","html":"\u003ccode>note\u003c/code> 有兩條路可以被找到：串列，和全域指標 \u003ccode>last\u003c/code>。\u003cb>刪除要拿掉所有的路\u003c/b>。修法是 \u003ccode>if (last == n) last = NULL;\u003c/code>，加上配置改成 \u003ccode>len + 1\u003c/code>。兩邊都在 \u003ccode>notes_lock\u003c/code> 內，不需要另外的同步。"},{"type":"p","html":"真實子系統裡「別的指標」常在另一顆 CPU、另一把鎖，或一個還沒跑的 timer、work 裡。那時候要用引用計數或 RCU，不是清一個變數。"},{"type":"aside","kind":"deep","html":"\u003cp>另一類記憶體損壞是串列指標本身被寫壞。\u003ccode>B2\u003c/code> 開了 \u003ccode>CONFIG_LIST_HARDENED\u003c/code> 和 \u003ccode>CONFIG_DEBUG_LIST\u003c/code>，\u003ccode>list_add\u003c/code>、\u003ccode>list_del\u003c/code> 會先檢查鄰居是否互指，不對就印 \u003ccode>list_del corruption\u003c/code> 之類的訊息。它抓的是串列一致性，抓不到本例的懸空指標。\u003c/p>","limit":null,"title":null},{"type":"conclude","html":"\u003cb>手法：替每個物件列出「誰可能還指著它」\u003c/b>，刪除函式逐一處理。","proof":"修正版：\u003ccode>cat last\u003c/code> 印 \u003ccode>(none)\u003c/code>，\u003ccode>KASAN reports: 0\u003c/code>，\u003ccode>debug_locks: 1\u003c/code>，\u003ccode>tainted=4096\u003c/code>。","cite":[{"file":"lib/list_debug.c","abs":"/Volumes/LinuxSrc/linux/lib/list_debug.c","has":"\"list_del corruption. prev->next should be %px, but was %px. (prev=%px)\\n\",","line":63,"approx":null}]}]}],"minutes":14,"prev":{"n":1,"title":"從一段 oops 走到漏掉的那個狀態","href":"01-oops.html","ready":true},"nextCh":{"n":3,"title":"還沒卡死就抓到死結","href":"03-lockdep.html","ready":true},"toc":[{"n":1,"title":"從一段 oops 走到漏掉的那個狀態","href":"01-oops.html"},{"n":2,"title":"資料是別人的：追一個 use-after-free","href":"02-kasan.html"},{"n":3,"title":"還沒卡死就抓到死結","href":"03-lockdep.html"},{"n":4,"title":"沒有當掉，只是數字不對","href":"04-ftrace.html"},{"n":5,"title":"以前是好的：讓機器找出那個 commit","href":"05-bisect.html"},{"n":6,"title":"交出可以被接受的修正","href":"06-fix-and-test.html"}],"meta":{"branch":"HEAD","commit":"87b69755cfd3","sha":"87b69755cfd30f028f8f8822a7f1ea88036f7d88","dirty":[],"generated":"2026-12-25 21:49","config":{"path":"/Users/robert/Desktop/linux-tutor/builds/b2/.config","hash":"61c805552db4d3ef"},"files":["apps/ch26-kasan/notes.c","mm/kasan/kasan.h","mm/kasan/report.c","mm/kasan/shadow.c"],"variant":"Linux 7.4（87b69755cfd3），arm64，build B2（KASAN inline、PROVE_LOCKING、DEBUG_ATOMIC_SLEEP）；對照用 B1、B3","root":"/Volumes/LinuxSrc/linux"}};
 /*__END__*/
 (function () {
 'use strict';
