@@ -203,6 +203,10 @@ Verification: 不適用。
   Trigger: Ch9、Ch13、Ch17 的實測。
   Mitigation: 依 `SPEC.md` §2 另開 build。
 
+## 待跑實驗
+
+使用者說「跑實驗」時一次做完。目前沒有。
+
 ## Open TODOs
 
 - 2026-12-25 21:35：全書中英術語已統一（commit 1126ab0），取代下一條的「`user space` 保留」。剩下的「核心」都指 CPU core。原目標沒有未完成項目。
