@@ -204,13 +204,438 @@ svg g.go{cursor:pointer}
   .hero h1{font-size:26px} .ix-hero h1{font-size:28px}
   .pn{grid-template-columns:1fr}
 }
-@media (max-width:640px){ .tbl th{min-width:4.5em} figure.fig .body{overflow-x:auto} figure.fig svg{width:auto;min-width:680px} }
+figure.fig .fx-swipe{display:none;font-size:13px;color:var(--mute)}
+@media (max-width:640px){ figure.fig .fx-swipe{display:inline} figure.fig{padding-left:7px;padding-right:7px;margin-left:-12px;margin-right:-12px} .tbl th{min-width:4.5em} figure.fig .body{overflow-x:auto} figure.fig svg{width:auto;min-width:680px} }
 @media print{ .top,nav.toc{display:none} .wrap{display:block} body{background:#fff} }
 @media (prefers-reduced-motion: reduce){
   html{scroll-behavior:auto}
   svg [data-ref]{transition:none}
 }
 /* anim / tree / timeline：播放器樣式只在用到的頁面內嵌，外觀沿用本頁的 token */
+/* anim-figure player styles. Host vars (--panel --ink --mute --line --accent --active --chg) win when defined. */
+:root {
+  --af-bg: #f6f7f9;
+  --af-panel: #ffffff;
+  --af-ink: #1c2330;
+  --af-mute: #545e6e;
+  --af-line: #dfe3ea;
+  --af-accent: #174699;
+  --af-accent-stroke: #2f6fdd;
+  --af-active: #fff3bf;
+  --af-chg: #8f6000;
+  --af-plain-fill: #f8f9fb;
+  --af-plain-stroke: #9aa4b4;
+  --af-accent-fill: #edf3fe;
+  --af-ok-fill: #ebf7ef;
+  --af-ok-stroke: #257a44;
+  --af-ok-ink: #196134;
+  --af-warn-fill: #fff7df;
+  --af-warn-stroke: #a06a00;
+  --af-warn-ink: #7a5200;
+  --af-red-fill: #c23030;
+  --af-red-stroke: #8e1f1f;
+  --af-red-ink: #ffffff;
+  --af-red-text: #a32626;
+  --af-blk-fill: #2b3340;
+  --af-blk-stroke: #1c2330;
+  --af-blk-ink: #ffffff;
+  --af-mute-fill: #f1f3f6;
+  --af-mute-stroke: #7a8494;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --af-bg: #12151b;
+    --af-panel: #1b2029;
+    --af-ink: #e4e8ef;
+    --af-mute: #9aa7ba;
+    --af-line: #2c3441;
+    --af-accent: #a8c9ff;
+    --af-accent-stroke: #6ea3ff;
+    --af-active: #3d3510;
+    --af-chg: #e8b931;
+    --af-plain-fill: #232a35;
+    --af-plain-stroke: #586477;
+    --af-accent-fill: #1b2b4a;
+    --af-ok-fill: #173124;
+    --af-ok-stroke: #4ac97a;
+    --af-ok-ink: #8de0ad;
+    --af-warn-fill: #382c10;
+    --af-warn-stroke: #e0ac22;
+    --af-warn-ink: #f7d26a;
+    --af-red-fill: #b82d2d;
+    --af-red-stroke: #e57070;
+    --af-red-ink: #ffffff;
+    --af-red-text: #ff9d9d;
+    --af-blk-fill: #090c10;
+    --af-blk-stroke: #6e7b91;
+    --af-blk-ink: #f2f5fa;
+    --af-mute-fill: #1e242e;
+    --af-mute-stroke: #6c788b;
+  }
+}
+
+:root[data-theme="dark"] {
+  --af-bg: #12151b;
+  --af-panel: #1b2029;
+  --af-ink: #e4e8ef;
+  --af-mute: #9aa7ba;
+  --af-line: #2c3441;
+  --af-accent: #a8c9ff;
+  --af-accent-stroke: #6ea3ff;
+  --af-active: #3d3510;
+  --af-chg: #e8b931;
+  --af-plain-fill: #232a35;
+  --af-plain-stroke: #586477;
+  --af-accent-fill: #1b2b4a;
+  --af-ok-fill: #173124;
+  --af-ok-stroke: #4ac97a;
+  --af-ok-ink: #8de0ad;
+  --af-warn-fill: #382c10;
+  --af-warn-stroke: #e0ac22;
+  --af-warn-ink: #f7d26a;
+  --af-red-fill: #b82d2d;
+  --af-red-stroke: #e57070;
+  --af-red-ink: #ffffff;
+  --af-red-text: #ff9d9d;
+  --af-blk-fill: #090c10;
+  --af-blk-stroke: #6e7b91;
+  --af-blk-ink: #f2f5fa;
+  --af-mute-fill: #1e242e;
+  --af-mute-stroke: #6c788b;
+}
+
+.af-fig {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 16px;
+  background: var(--panel, var(--af-panel));
+  color: var(--ink, var(--af-ink));
+  border: 1px solid var(--line, var(--af-line));
+  border-radius: 10px;
+  font: 16px/1.6 system-ui, "PingFang TC", "Noto Sans TC", sans-serif;
+  overflow-x: hidden;
+}
+
+.af-fig:focus-visible {
+  outline: 2px solid var(--accent, var(--af-accent-stroke));
+  outline-offset: 2px;
+}
+
+.af-title {
+  margin: 0 0 10px;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.af-stage {
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.af-svg {
+  display: block;
+  margin: 0 auto;
+  width: 100%;
+  height: auto;
+  font-family: system-ui, "PingFang TC", "Noto Sans TC", sans-serif;
+}
+
+.af-legend {
+  margin: 8px 0 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--mute, var(--af-mute));
+}
+
+.af-code-wrap {
+  margin: 10px 0 0;
+  border: 1px solid var(--line, var(--af-line));
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.af-cite {
+  padding: 3px 10px;
+  font: 12px/1.4 ui-monospace, Menlo, Consolas, monospace;
+  color: var(--mute, var(--af-mute));
+  border-bottom: 1px solid var(--line, var(--af-line));
+  background: var(--af-plain-fill);
+}
+
+.af-code {
+  margin: 0;
+  padding: 4px 0;
+  font: 13px/1.65 ui-monospace, Menlo, Consolas, monospace;
+  overflow-x: auto;
+  max-width: 100%;
+}
+
+.af-line {
+  display: block;
+  width: max-content;
+  min-width: 100%;
+  box-sizing: border-box;
+  padding: 0 10px;
+  border-left: 3px solid transparent;
+  white-space: pre;
+}
+
+.af-line.af-on {
+  background: var(--active, var(--af-active));
+  border-left-color: var(--chg, var(--af-chg));
+  font-weight: 600;
+}
+
+.af-cap {
+  display: grid;
+  margin: 10px 0 8px;
+  line-height: 1.65;
+}
+
+.af-cap > span {
+  grid-area: 1 / 1;
+}
+
+.af-cap-sizer {
+  visibility: hidden;
+}
+
+.af-cap-live {
+  visibility: visible;
+}
+
+.af-ctrl {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.af-btn {
+  font: inherit;
+  font-size: 14px;
+  color: var(--ink, var(--af-ink));
+  background: transparent;
+  border: 1px solid var(--line, var(--af-line));
+  border-radius: 6px;
+  padding: 4px 14px;
+  cursor: pointer;
+}
+
+.af-btn:hover:not(:disabled) {
+  border-color: var(--mute, var(--af-mute));
+}
+
+.af-btn:focus-visible {
+  outline: 2px solid var(--accent, var(--af-accent-stroke));
+  outline-offset: 2px;
+}
+
+.af-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.af-count {
+  margin-left: 4px;
+  font-size: 14px;
+  color: var(--mute, var(--af-mute));
+  font-variant-numeric: tabular-nums;
+}
+
+/* SVG shapes and tones */
+.af-arr {
+  fill: var(--mute, var(--af-mute));
+}
+
+.af-arr-hot {
+  fill: var(--chg, var(--af-chg));
+}
+
+.af-edge line {
+  stroke: var(--mute, var(--af-mute));
+  stroke-width: 2;
+}
+
+.af-edge.af-dashed line {
+  stroke-dasharray: 6 4;
+}
+
+.af-edge.af-hot line {
+  stroke: var(--chg, var(--af-chg));
+  stroke-width: 4;
+}
+
+.af-edge-label {
+  font-size: 13px;
+  font-weight: 600;
+  fill: var(--ink, var(--af-ink));
+  paint-order: stroke fill;
+  stroke: var(--panel, var(--af-panel));
+  stroke-width: 5px;
+  stroke-linejoin: round;
+}
+
+.af-edge-label.af-hot {
+  font-weight: 700;
+}
+
+.af-body {
+  stroke-width: 2;
+}
+
+.af-label {
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.af-sub {
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.af-bar-label {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.af-free-text {
+  font-weight: 600;
+  fill: var(--ink, var(--af-ink));
+}
+.af-tone-accent .af-free-text { fill: var(--af-accent); }
+.af-tone-ok .af-free-text { fill: var(--af-ok-ink); }
+.af-tone-warn .af-free-text { fill: var(--af-warn-ink); }
+.af-tone-red .af-free-text { fill: var(--af-red-text); }
+.af-tone-mute .af-free-text { fill: var(--af-mute-ink, var(--mute)); }
+
+.af-hot-ring {
+  fill: none;
+  stroke: var(--chg, var(--af-chg));
+  stroke-width: 2;
+  stroke-dasharray: 4 3;
+}
+
+.af-text-hot {
+  fill: var(--active, var(--af-active));
+  stroke: var(--chg, var(--af-chg));
+  stroke-width: 2;
+}
+
+.af-item.af-hot .af-body {
+  stroke: var(--chg, var(--af-chg));
+  stroke-width: 3.5;
+}
+
+.af-shape-vline .af-body {
+  stroke: var(--mute, var(--af-mute));
+  stroke-width: 2;
+  stroke-dasharray: 5 4;
+}
+
+.af-shape-vline.af-hot .af-body {
+  stroke: var(--chg, var(--af-chg));
+  stroke-width: 4;
+  stroke-dasharray: none;
+}
+
+/* Tones */
+.af-tone-plain .af-body {
+  fill: var(--af-plain-fill);
+  stroke: var(--af-plain-stroke);
+}
+.af-tone-plain .af-label,
+.af-tone-plain .af-sub,
+.af-tone-plain .af-bar-label {
+  fill: var(--ink, var(--af-ink));
+}
+
+.af-tone-accent .af-body {
+  fill: var(--af-accent-fill);
+  stroke: var(--af-accent-stroke);
+}
+.af-tone-accent .af-label,
+.af-tone-accent .af-sub,
+.af-tone-accent .af-bar-label {
+  fill: var(--af-accent);
+}
+
+.af-tone-ok .af-body {
+  fill: var(--af-ok-fill);
+  stroke: var(--af-ok-stroke);
+}
+.af-tone-ok .af-label,
+.af-tone-ok .af-sub,
+.af-tone-ok .af-bar-label {
+  fill: var(--af-ok-ink);
+}
+
+.af-tone-warn .af-body {
+  fill: var(--af-warn-fill);
+  stroke: var(--af-warn-stroke);
+}
+.af-tone-warn .af-label,
+.af-tone-warn .af-sub,
+.af-tone-warn .af-bar-label {
+  fill: var(--af-warn-ink);
+}
+
+.af-tone-red .af-body {
+  fill: var(--af-red-fill);
+  stroke: var(--af-red-stroke);
+}
+.af-tone-red .af-label,
+.af-tone-red .af-sub,
+.af-tone-red .af-bar-label {
+  fill: var(--af-red-ink);
+}
+
+.af-tone-black .af-body {
+  fill: var(--af-blk-fill);
+  stroke: var(--af-blk-stroke);
+}
+.af-tone-black .af-label,
+.af-tone-black .af-sub,
+.af-tone-black .af-bar-label {
+  fill: var(--af-blk-ink);
+}
+
+.af-tone-mute .af-body {
+  fill: var(--af-mute-fill);
+  stroke: var(--af-mute-stroke);
+  stroke-dasharray: 5 4;
+}
+.af-tone-mute .af-label,
+.af-tone-mute .af-sub,
+.af-tone-mute .af-bar-label {
+  fill: var(--mute, var(--af-mute));
+}
+
+/* 手機：長程式碼行自動換行，重點不會被切掉 */
+@media (max-width: 520px) {
+  .af-code {
+    font-size: 12px;
+  }
+  .af-line {
+    width: auto;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    padding-left: 26px;
+    text-indent: -16px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .af-fig, .af-fig * {
+    transition: none !important;
+    animation: none !important;
+  }
+}
 
 figure.fig .af-fig{max-width:none;overflow:visible;padding:0;border:0;background:none;--mute:var(--ink2);--chg:var(--need-ink)}
 figure.fig .af-svg{width:100%;overflow:visible}
@@ -223,9 +648,731 @@ figure.fig .af-next{border-color:var(--accent);color:var(--accent)}
 <body>
 <div class="top"><a id="home" href="index.html">⌂</a><span id="crumb"></span><span class="sp"></span><button id="theme" type="button" title="切換深淺色">◐</button></div>
 <div class="wrap" id="wrap"></div>
-<script></script>
+<script>/* 從 ~/.claude/skills/anim-figure 複製後修改；本專案以這份為準。
+   差異：mount(host, spec, {ref, onDraw}) 讓圖上的元素能跟正文互相點亮；沒有 steps 的 spec 畫成靜態圖，不顯示按鈕；
+   最後一步的播放鈕寫「重播」。
+   anim-figure player: classic script defining global AnimFigure = { mount }.
+   Also loadable in Node via require() for { stateAt, frameAt }. */
+(function (root) {
+  'use strict';
+
+  var SVG_NS = 'http://www.w3.org/2000/svg';
+  var TRANSITION_MS = 700;
+  // The line stops at the arrowhead's base, so a thick line never covers the tip.
+  var HEAD = 11, HEAD_HOT = 17, TIP_GAP = 2;
+  var figSeq = 0;
+
+  var SHAPE_DEFAULTS = {
+    circle: { r: 26, tone: 'plain' },
+    box: { w: 120, h: 44, tone: 'plain' },
+    tri: { w: 64, h: 54, tone: 'plain' },
+    bar: { w: 1, h: 24, tone: 'plain' },
+    vline: { h: 40, tone: 'plain' },
+    text: { size: 16, anchor: 'middle', tone: 'plain' },
+  };
+
+  function isWide(cp) {
+    return (
+      (cp >= 0x1100 && cp <= 0x115f) ||
+      (cp >= 0x2e80 && cp <= 0x303e) ||
+      (cp >= 0x3040 && cp <= 0xa4cf) ||
+      (cp >= 0xac00 && cp <= 0xd7a3) ||
+      (cp >= 0xf900 && cp <= 0xfaff) ||
+      (cp >= 0xfe10 && cp <= 0xfe6f) ||
+      (cp >= 0xff00 && cp <= 0xff60) ||
+      (cp >= 0xffe0 && cp <= 0xffe6) ||
+      (cp >= 0x20000 && cp <= 0x2fffd) ||
+      (cp >= 0x30000 && cp <= 0x3fffd)
+    );
+  }
+
+  function estTextWidth(text, size) {
+    var w = 0;
+    var s = String(text || '');
+    for (var i = 0; i < s.length; ) {
+      var cp = s.codePointAt(i);
+      w += isWide(cp) ? size : size * 0.58;
+      i += cp > 0xffff ? 2 : 1;
+    }
+    return w;
+  }
+
+  function clamp(v, lo, hi) {
+    return v < lo ? lo : v > hi ? hi : v;
+  }
+
+  function mix(a, b, k) {
+    return a + (b - a) * k;
+  }
+
+  function holdMs(say) {
+    return Math.max(1800, 90 * String(say || '').length);
+  }
+
+  function itemBox(it) {
+    var x = it.x, y = it.y;
+    if (it.shape === 'circle') {
+      var r = it.r;
+      return { x1: x - r, y1: y - r, x2: x + r, y2: y + r, cx: x, cy: y };
+    }
+    if (it.shape === 'box' || it.shape === 'tri') {
+      var hw = it.w / 2, hh = it.h / 2;
+      return { x1: x - hw, y1: y - hh, x2: x + hw, y2: y + hh, cx: x, cy: y };
+    }
+    if (it.shape === 'bar') {
+      var bh = it.h / 2;
+      return { x1: x, y1: y - bh, x2: x + it.w, y2: y + bh, cx: x + it.w / 2, cy: y };
+    }
+    if (it.shape === 'vline') {
+      var vh = it.h / 2;
+      return { x1: x, y1: y - vh, x2: x, y2: y + vh, cx: x, cy: y };
+    }
+    // text
+    var sz = it.size || 16;
+    var tw = estTextWidth(it.label, sz);
+    var anchor = it.anchor || 'middle';
+    var x1 = anchor === 'start' ? x : anchor === 'end' ? x - tw : x - tw / 2;
+    return {
+      x1: x1,
+      y1: y - sz * 0.5,
+      x2: x1 + tw,
+      y2: y + sz * 0.5,
+      cx: x1 + tw / 2,
+      cy: y,
+    };
+  }
+
+  // Ray from (cx, cy) along unit vector (dx, dy) against triangle edges.
+  function triBorder(it, dx, dy) {
+    var cx = it.x, cy = it.y, hw = it.w / 2, hh = it.h / 2;
+    var pts = [
+      [cx, cy - hh],
+      [cx + hw, cy + hh],
+      [cx - hw, cy + hh],
+    ];
+    var best = Infinity;
+    for (var i = 0; i < 3; i++) {
+      var p1 = pts[i], p2 = pts[(i + 1) % 3];
+      var sx = p2[0] - p1[0], sy = p2[1] - p1[1];
+      var denom = dx * sy - dy * sx;
+      if (Math.abs(denom) < 1e-9) continue;
+      var qx = p1[0] - cx, qy = p1[1] - cy;
+      var t = (qx * sy - qy * sx) / denom;
+      var u = (qx * dy - qy * dx) / denom;
+      if (t > 0 && u >= -1e-6 && u <= 1 + 1e-6 && t < best) best = t;
+    }
+    return isFinite(best) ? [cx + dx * best, cy + dy * best] : [cx, cy];
+  }
+
+  function boxBorder(b, dx, dy, pad) {
+    var hw = Math.max(0, (b.x2 - b.x1) / 2) + (pad || 0);
+    var hh = Math.max(0, (b.y2 - b.y1) / 2) + (pad || 0);
+    var tx = Math.abs(dx) > 1e-9 ? hw / Math.abs(dx) : Infinity;
+    var ty = Math.abs(dy) > 1e-9 ? hh / Math.abs(dy) : Infinity;
+    var t = Math.min(tx, ty);
+    if (!isFinite(t)) return [b.cx, b.cy];
+    return [b.cx + dx * t, b.cy + dy * t];
+  }
+
+  function borderPoint(it, dx, dy) {
+    if (it.shape === 'circle') {
+      return [it.x + dx * it.r, it.y + dy * it.r];
+    }
+    if (it.shape === 'tri') {
+      return triBorder(it, dx, dy);
+    }
+    var pad = it.shape === 'text' ? 2 : 0;
+    return boxBorder(itemBox(it), dx, dy, pad);
+  }
+
+  function stateAt(spec, stepIndex) {
+    var steps = spec.steps || [];
+    var idx = clamp(Math.floor(stepIndex), 0, Math.max(0, steps.length - 1));
+    var items = {};
+    var id;
+    for (id in spec.items) {
+      if (!Object.prototype.hasOwnProperty.call(spec.items, id)) continue;
+      var raw = spec.items[id];
+      var def = SHAPE_DEFAULTS[raw.shape] || {};
+      var it = {};
+      var k;
+      for (k in def) it[k] = def[k];
+      for (k in raw) {
+        if (Object.prototype.hasOwnProperty.call(raw, k)) it[k] = raw[k];
+      }
+      items[id] = it;
+    }
+
+    var hidden = Object.create(null);
+    if (Array.isArray(spec.hidden)) {
+      for (var h = 0; h < spec.hidden.length; h++) hidden[spec.hidden[h]] = true;
+    }
+
+    for (var s = 0; s <= idx; s++) {
+      var st = steps[s] || {};
+      if (st.set) {
+        for (id in st.set) {
+          if (!Object.prototype.hasOwnProperty.call(st.set, id) || !items[id]) continue;
+          var patch = st.set[id];
+          for (var p in patch) {
+            if (Object.prototype.hasOwnProperty.call(patch, p)) items[id][p] = patch[p];
+          }
+        }
+      }
+      if (Array.isArray(st.show)) {
+        for (var si = 0; si < st.show.length; si++) delete hidden[st.show[si]];
+      }
+      if (Array.isArray(st.hide)) {
+        for (var hi = 0; hi < st.hide.length; hi++) hidden[st.hide[hi]] = true;
+      }
+    }
+
+    for (id in items) items[id].visible = !hidden[id];
+
+    var edges = {};
+    if (spec.edges) {
+      for (id in spec.edges) {
+        if (!Object.prototype.hasOwnProperty.call(spec.edges, id)) continue;
+        var e = spec.edges[id];
+        var fromIt = items[e.from];
+        var toIt = items[e.to];
+        edges[id] = {
+          from: e.from,
+          to: e.to,
+          label: e.label,
+          dashed: !!e.dashed,
+          visible: !hidden[id] && !!(fromIt && fromIt.visible) && !!(toIt && toIt.visible),
+        };
+      }
+    }
+
+    var curStep = steps[idx] || {};
+    var hot = Array.isArray(curStep.hot) ? curStep.hot.slice() : [];
+    return {
+      step: idx,
+      say: curStep.say || '',
+      line: typeof curStep.line === 'number' ? curStep.line : null,
+      hot: hot,
+      items: items,
+      edges: edges,
+    };
+  }
+
+  var NUM_FIELDS = { x: 1, y: 1, w: 1, h: 1, r: 1, size: 1 };
+
+  function frameAt(spec, t) {
+    var steps = spec.steps || [];
+    var last = Math.max(0, steps.length - 1);
+    var ct = clamp(t, 0, last);
+    var i = Math.floor(ct);
+    var j = Math.min(i + 1, last);
+    var q = ct - i;
+    var k = q * q * (3 - 2 * q); // smoothstep
+
+    var a = stateAt(spec, i);
+    var b = stateAt(spec, j);
+    var cur = k < 0.5 ? a : b;
+    var hotSet = Object.create(null);
+    for (var hi = 0; hi < cur.hot.length; hi++) hotSet[cur.hot[hi]] = true;
+
+    var items = {};
+    var id;
+    for (id in a.items) {
+      var ai = a.items[id], bi = b.items[id], ci = k < 0.5 ? ai : bi;
+      var out = {};
+      var key;
+      for (key in ci) {
+        if (key === 'visible') continue;
+        if (NUM_FIELDS[key] && typeof ai[key] === 'number' && typeof bi[key] === 'number') {
+          out[key] = mix(ai[key], bi[key], k);
+        } else {
+          out[key] = ci[key];
+        }
+      }
+      out.opacity = mix(ai.visible ? 1 : 0, bi.visible ? 1 : 0, k);
+      out.visible = out.opacity > 0;
+      out.hot = !!hotSet[id];
+      items[id] = out;
+    }
+
+    var edges = {};
+    for (id in a.edges) {
+      var ae = a.edges[id], be = b.edges[id];
+      var op = mix(ae.visible ? 1 : 0, be.visible ? 1 : 0, k);
+      edges[id] = {
+        from: ae.from,
+        to: ae.to,
+        label: ae.label,
+        dashed: ae.dashed,
+        opacity: op,
+        visible: op > 0,
+        hot: !!hotSet[id],
+      };
+    }
+
+    return {
+      t: ct,
+      k: k,
+      step: cur.step,
+      say: cur.say,
+      line: cur.line,
+      hot: cur.hot,
+      items: items,
+      edges: edges,
+    };
+  }
+
+  function svgEl(tag, attrs, text) {
+    var node = document.createElementNS(SVG_NS, tag);
+    if (attrs) {
+      for (var k in attrs) {
+        if (attrs[k] !== undefined && attrs[k] !== null) {
+          node.setAttribute(k, String(attrs[k]));
+        }
+      }
+    }
+    if (text !== undefined && text !== null) node.textContent = String(text);
+    return node;
+  }
+
+  function htmlEl(tag, cls, text) {
+    var node = document.createElement(tag);
+    if (cls) node.className = cls;
+    if (text !== undefined && text !== null) node.textContent = String(text);
+    return node;
+  }
+
+  // 箭頭兩端與標籤中心。標籤離線的距離看方向：水平線留半個字高，垂直線留半個字寬。
+  function edgeGeom(edge, items) {
+    if (!edge.visible) return null;
+    var fIt = items[edge.from], tIt = items[edge.to];
+    if (!fIt || !tIt) return null;
+    var fb = itemBox(fIt), tb = itemBox(tIt);
+    var vx = tb.cx - fb.cx, vy = tb.cy - fb.cy;
+    var dist = Math.hypot(vx, vy);
+    if (dist < 1e-3) return null;
+    var dx = vx / dist, dy = vy / dist;
+    var p1 = borderPoint(fIt, dx, dy);
+    var p2 = borderPoint(tIt, -dx, -dy);
+    var back = (edge.hot ? HEAD_HOT : HEAD) + TIP_GAP;
+    var ex = p2[0] - dx * back;
+    var ey = p2[1] - dy * back;
+    if ((ex - p1[0]) * dx + (ey - p1[1]) * dy < 2) {
+      ex = p2[0];
+      ey = p2[1];
+    }
+    var nx = -dy, ny = dx;
+    if (ny > 0.1 || (Math.abs(ny) <= 0.1 && nx < 0)) {
+      nx = -nx;
+      ny = -ny;
+    }
+    var off = Math.abs(ny) * 12 + Math.abs(nx) * (estTextWidth(edge.label, 13) / 2 + 6);
+    return { p1: p1, ex: ex, ey: ey, lx: (p1[0] + ex) / 2 + nx * off, ly: (p1[1] + ey) / 2 + ny * off };
+  }
+
+  function renderEdge(edge, items, uid) {
+    var m = edgeGeom(edge, items);
+    if (!m) return null;
+    var p1 = m.p1, ex = m.ex, ey = m.ey;
+    var g = svgEl('g', {
+      class: 'af-edge' + (edge.hot ? ' af-hot' : '') + (edge.dashed ? ' af-dashed' : ''),
+      opacity: edge.opacity < 1 ? edge.opacity.toFixed(3) : undefined,
+    });
+    var markerId = uid + (edge.hot ? '-arr-hot' : '-arr');
+    g.appendChild(svgEl('line', {
+      x1: p1[0].toFixed(2),
+      y1: p1[1].toFixed(2),
+      x2: ex.toFixed(2),
+      y2: ey.toFixed(2),
+      'marker-end': 'url(#' + markerId + ')',
+    }));
+    if (edge.label) {
+      g.appendChild(svgEl('text', {
+        class: 'af-edge-label' + (edge.hot ? ' af-hot' : ''),
+        x: m.lx.toFixed(2),
+        y: m.ly.toFixed(2),
+        'text-anchor': 'middle',
+        'dominant-baseline': 'central',
+      }, edge.label));
+    }
+    return g;
+  }
+
+  function triPoints(x, y, hw, hh) {
+    return (
+      x.toFixed(2) + ',' + (y - hh).toFixed(2) + ' ' +
+      (x + hw).toFixed(2) + ',' + (y + hh).toFixed(2) + ' ' +
+      (x - hw).toFixed(2) + ',' + (y + hh).toFixed(2)
+    );
+  }
+
+  function renderItem(it) {
+    if (!it.visible) return null;
+    var tone = it.tone || 'plain';
+    var cls = 'af-item af-shape-' + it.shape + ' af-tone-' + tone + (it.hot ? ' af-hot' : '');
+    var g = svgEl('g', {
+      class: cls,
+      opacity: it.opacity < 1 ? it.opacity.toFixed(3) : undefined,
+    });
+    var x = it.x, y = it.y;
+
+    if (it.shape === 'circle') {
+      var r = it.r;
+      if (it.hot) {
+        g.appendChild(svgEl('circle', { class: 'af-hot-ring', cx: x, cy: y, r: r + 5 }));
+      }
+      g.appendChild(svgEl('circle', { class: 'af-body', cx: x, cy: y, r: r }));
+      if (it.label) {
+        g.appendChild(svgEl('text', {
+          class: 'af-label', x: x, y: it.sub ? y - 7 : y,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.label));
+      }
+      if (it.sub) {
+        g.appendChild(svgEl('text', {
+          class: 'af-sub', x: x, y: y + 10,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.sub));
+      }
+    } else if (it.shape === 'box') {
+      var hw = it.w / 2, hh = it.h / 2;
+      if (it.hot) {
+        g.appendChild(svgEl('rect', {
+          class: 'af-hot-ring', x: x - hw - 4.5, y: y - hh - 4.5,
+          width: it.w + 9, height: it.h + 9, rx: 10,
+        }));
+      }
+      g.appendChild(svgEl('rect', {
+        class: 'af-body', x: x - hw, y: y - hh, width: it.w, height: it.h, rx: 7,
+      }));
+      if (it.label) {
+        g.appendChild(svgEl('text', {
+          class: 'af-label', x: x, y: it.sub ? y - 9 : y,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.label));
+      }
+      if (it.sub) {
+        g.appendChild(svgEl('text', {
+          class: 'af-sub', x: x, y: y + 11,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.sub));
+      }
+    } else if (it.shape === 'tri') {
+      var thw = it.w / 2, thh = it.h / 2;
+      if (it.hot) {
+        g.appendChild(svgEl('polygon', {
+          class: 'af-hot-ring',
+          points: triPoints(x, y, thw + 6, thh + 6),
+        }));
+      }
+      g.appendChild(svgEl('polygon', {
+        class: 'af-body', points: triPoints(x, y, thw, thh),
+      }));
+      if (it.label) {
+        g.appendChild(svgEl('text', {
+          class: 'af-label', x: x, y: y + it.h * 0.16,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.label));
+      }
+    } else if (it.shape === 'bar') {
+      var bh = it.h / 2;
+      if (it.hot) {
+        g.appendChild(svgEl('rect', {
+          class: 'af-hot-ring', x: x - 3.5, y: y - bh - 3.5,
+          width: it.w + 7, height: it.h + 7, rx: 7,
+        }));
+      }
+      g.appendChild(svgEl('rect', {
+        class: 'af-body', x: x, y: y - bh, width: it.w, height: it.h, rx: 4,
+      }));
+      if (it.label) {
+        g.appendChild(svgEl('text', {
+          class: 'af-bar-label', x: x + it.w / 2, y: y,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.label));
+      }
+    } else if (it.shape === 'vline') {
+      var vh = it.h / 2;
+      g.appendChild(svgEl('line', {
+        class: 'af-body', x1: x, y1: y - vh, x2: x, y2: y + vh,
+      }));
+      if (it.label) {
+        g.appendChild(svgEl('text', {
+          class: 'af-sub', x: x, y: y - vh - 10,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.label));
+      }
+    } else if (it.shape === 'text') {
+      var sz = it.size || 16;
+      if (it.hot) {
+        var b = itemBox(it);
+        g.appendChild(svgEl('rect', {
+          class: 'af-text-hot',
+          x: b.x1 - 6, y: b.y1 - 4,
+          width: (b.x2 - b.x1) + 12, height: (b.y2 - b.y1) + 8, rx: 5,
+        }));
+      }
+      g.appendChild(svgEl('text', {
+        class: 'af-free-text',
+        x: x, y: y,
+        'font-size': sz,
+        'text-anchor': it.anchor || 'middle',
+        'dominant-baseline': 'central',
+      }, it.label || ''));
+    }
+    return g;
+  }
+
+  function mount(host, spec, opt) {
+    opt = opt || {};
+    var isStatic = !spec.steps;
+    if (isStatic) spec = Object.assign({}, spec, { steps: [{ say: '', hot: spec.hot || [] }] });
+    var uid = 'af-' + (++figSeq);
+    var steps = spec.steps || [];
+    var last = Math.max(0, steps.length - 1);
+    var still = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    host.classList.add('af-fig');
+    if (!isStatic) host.setAttribute('tabindex', '0');
+    host.setAttribute('role', 'region');
+    host.setAttribute('aria-label', spec.title || spec.alt || '');
+    host.replaceChildren();
+
+    if (spec.title) {
+      host.appendChild(htmlEl('h2', 'af-title', spec.title));
+    }
+
+    var stage = htmlEl('div', 'af-stage');
+    var svg = svgEl('svg', {
+      class: 'af-svg',
+      viewBox: '-6 -6 ' + (spec.width + 12) + ' ' + (spec.height + 12),   // 留 6 給靠邊物件的強調外框
+      role: 'img',
+      'aria-label': spec.alt || '',
+    });
+    svg.style.minWidth = (spec.width * 0.8) + 'px';
+    svg.style.maxWidth = (spec.width * 1.4) + 'px';
+
+    var defs = svgEl('defs');
+    function makeMarker(id, cls, size) {
+      var m = svgEl('marker', {
+        id: id,
+        viewBox: '0 0 10 10',
+        refX: '0',
+        refY: '5',
+        markerWidth: size,
+        markerHeight: size,
+        markerUnits: 'userSpaceOnUse',
+        orient: 'auto',
+      });
+      m.appendChild(svgEl('path', { d: 'M0 1 L10 5 L0 9 Z', class: cls }));
+      return m;
+    }
+    defs.appendChild(makeMarker(uid + '-arr', 'af-arr', HEAD));
+    defs.appendChild(makeMarker(uid + '-arr-hot', 'af-arr-hot', HEAD_HOT));
+    svg.appendChild(defs);
+
+    var scene = svgEl('g', { class: 'af-scene' });
+    svg.appendChild(scene);
+    stage.appendChild(svg);
+    host.appendChild(stage);
+
+    if (spec.legend) {
+      host.appendChild(htmlEl('p', 'af-legend', spec.legend));
+    }
+
+    var lineEls = [];
+    if (spec.code && Array.isArray(spec.code.lines) && spec.code.lines.length) {
+      var codeWrap = htmlEl('div', 'af-code-wrap');
+      if (spec.code.cite) {
+        codeWrap.appendChild(htmlEl('div', 'af-cite', spec.code.cite));
+      }
+      var pre = htmlEl('pre', 'af-code');
+      for (var li = 0; li < spec.code.lines.length; li++) {
+        var ln = htmlEl('span', 'af-line', (spec.code.lines[li] || ' ').replace(/([^\t]*)\t/g, function (m, a) { return a + '        '.slice(a.length % 8); }));
+        lineEls.push(ln);
+        pre.appendChild(ln);
+      }
+      codeWrap.appendChild(pre);
+      host.appendChild(codeWrap);
+    }
+
+    // Reserve height for longest caption using stacked CSS grid cells.
+    var cap = htmlEl('div', 'af-cap');
+    for (var ci = 0; ci < steps.length; ci++) {
+      var sizer = htmlEl('span', 'af-cap-sizer', steps[ci].say || '');
+      sizer.setAttribute('aria-hidden', 'true');
+      cap.appendChild(sizer);
+    }
+    var capLive = htmlEl('span', 'af-cap-live', '');
+    capLive.setAttribute('aria-live', 'polite');
+    cap.appendChild(capLive);
+    if (!isStatic) host.appendChild(cap);
+
+    var ctrl = htmlEl('div', 'af-ctrl');
+    var prevBtn = htmlEl('button', 'af-btn af-prev', '上一步');
+    prevBtn.type = 'button';
+    var nextBtn = htmlEl('button', 'af-btn af-next', '下一步');
+    nextBtn.type = 'button';
+    var playBtn = htmlEl('button', 'af-btn af-play', '播放');
+    playBtn.type = 'button';
+    var countEl = htmlEl('span', 'af-count', '1 / ' + steps.length);
+    ctrl.appendChild(prevBtn);
+    ctrl.appendChild(nextBtn);
+    ctrl.appendChild(playBtn);
+    ctrl.appendChild(countEl);
+    if (!isStatic) host.appendChild(ctrl);
+
+    var at = 0;
+    var curT = 0;
+    var run = 0;
+    var rafId = 0;
+    var timer = 0;
+    var playing = false;
+
+    function draw(t) {
+      var fr = frameAt(spec, t);
+      curT = fr.t;
+      var nodes = [];
+      var id, node;
+      function addItem(k) {
+        var n = renderItem(fr.items[k]);
+        if (n) { if (opt.ref) n.setAttribute('data-ref', opt.ref + k); nodes.push(n); }
+      }
+      // 沒有 label 的 box 是外框：最先畫，箭頭才不會被它蓋住。其餘物件畫在箭頭上面，蓋住接點。
+      function isFrame(it) { return it.shape === 'box' && !it.label; }
+      for (id in fr.items) if (isFrame(fr.items[id])) addItem(id);
+      for (id in fr.edges) {
+        node = renderEdge(fr.edges[id], fr.items, uid);
+        if (node) { if (opt.ref) node.setAttribute('data-ref', opt.ref + id); nodes.push(node); }
+      }
+      for (id in fr.items) if (!isFrame(fr.items[id])) addItem(id);
+      scene.replaceChildren.apply(scene, nodes);
+
+      for (var m = 0; m < lineEls.length; m++) {
+        lineEls[m].classList.toggle('af-on', fr.line === m);
+      }
+      if (capLive.textContent !== fr.say) capLive.textContent = fr.say;
+      countEl.textContent = (fr.step + 1) + ' / ' + steps.length;
+      prevBtn.disabled = fr.step <= 0;
+      nextBtn.disabled = fr.step >= last;
+      if (!playing) playBtn.textContent = fr.step >= last ? '重播' : '播放';
+      if (opt.onDraw) opt.onDraw();
+    }
+
+    function cancelAnim() {
+      run++;
+      if (rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+    }
+
+    function stop() {
+      playing = false;
+      if (timer) {
+        clearTimeout(timer);
+        timer = 0;
+      }
+      playBtn.textContent = at >= last ? '重播' : '播放';
+    }
+
+    function go(to, onDone) {
+      var target = clamp(to, 0, last);
+      var from = curT;
+      cancelAnim();
+      var myRun = run;
+      at = target;
+      if (still || target < from || target === from) {
+        draw(target);
+        if (onDone) onDone();
+        return;
+      }
+      var t0 = performance.now();
+      function tick(now) {
+        if (myRun !== run) return;
+        var p = clamp((now - t0) / TRANSITION_MS, 0, 1);
+        draw(p < 1 ? mix(from, target, p) : target);
+        if (p < 1) {
+          rafId = requestAnimationFrame(tick);
+        } else {
+          rafId = 0;
+          if (onDone) onDone();
+        }
+      }
+      rafId = requestAnimationFrame(tick);
+    }
+
+    function scheduleNext() {
+      if (!playing) return;
+      if (at >= last) {
+        stop();
+        return;
+      }
+      timer = setTimeout(function () {
+        timer = 0;
+        if (!playing) return;
+        go(at + 1, scheduleNext);
+      }, holdMs(steps[at].say));
+    }
+
+    prevBtn.addEventListener('click', function () {
+      stop();
+      go(Math.max(0, at - 1));
+    });
+    nextBtn.addEventListener('click', function () {
+      stop();
+      go(Math.min(last, at + 1));
+    });
+    playBtn.addEventListener('click', function () {
+      if (playing) {
+        stop();
+        return;
+      }
+      playing = true;
+      playBtn.textContent = '暫停';
+      if (at >= last) {
+        go(0, scheduleNext);
+      } else {
+        go(at + 1, scheduleNext);
+      }
+    });
+    host.addEventListener('keydown', function (e) {
+      if (e.altKey || e.ctrlKey || e.metaKey) return;
+      if (!host.contains(document.activeElement)) return;
+      if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        stop();
+        go(Math.max(0, at - 1));
+      } else if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        stop();
+        go(Math.min(last, at + 1));
+      }
+    });
+
+    draw(0);
+
+    return {
+      seek: function (t) {
+        stop();
+        cancelAnim();
+        var ct = clamp(Number(t) || 0, 0, last);
+        at = Math.round(ct);
+        draw(ct);
+      },
+      steps: steps.length,
+    };
+  }
+
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = { stateAt: stateAt, frameAt: frameAt, estTextWidth: estTextWidth, itemBox: itemBox, edgeGeom: edgeGeom, mount: mount };
+  } else {
+    root.AnimFigure = { mount: mount };
+  }
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+</script>
 <script>
-const D = {"v":1,"kind":"chapter","nav":{"prev":{"title":"Ch17 追蹤與除錯","href":"../17-tracing-debug/index.html"},"next":{"title":"Ch19 TCP/IP 與 socket","href":"../19-tcp-socket/index.html"},"viz":[{"title":"收包路徑：誰在什麼時候碰封包","href":"../../codeviz/18-net-path/intro.html"},{"title":"收包路徑總覽","href":"../../codeviz/18-net-path/overview.html"},{"title":"一個封包從中斷到 IP 層","href":"../../codeviz/18-net-path/packet.html"}]},"lab":null,"series":{"title":"Ch18 網路收發路徑","subtitle":"每秒上百萬個封包，怎麼不被中斷淹沒，又讓同一套 stack 接上各種裝置","count":6},"n":1,"title":"剝 header 只移指標","predict":{"q":"一個 TCP 封包送出前，TCP、IP、Ethernet 三層要依序在資料前面加 header。怎樣安排緩衝區，三次都不用搬已經寫好的資料？","a":"配置時先讓資料起點往後退，前面留一段空位（headroom）。每加一層 header，就把資料起點往前移，寫進空位。收的時候反過來，起點往後移。"},"goal":"讓一個封包穿過每一層時，加減 header 不用搬資料。","done":"你能用 head、data、tail、end 四個位置說出收一個封包和送一個封包時，各層改了哪個指標。","question":null,"recall":null,"next":"這一回的封包都是一整塊。可是送大檔案時資料散在很多 page 上，TCP 又要自己留一份等重傳。下回看資料怎麼分散、怎麼共用。","verify":"\u003cp>跑 \u003ccode>verify/run.sh ch18-skb-b3\u003c/code>。它在開機時讓 kernel 做一次 DHCP，停在路上的幾個函式：\u003c/p>\u003cpre>ch18 __dev_queue_xmit       head+data=18   headlen=590  len=590  data_len=0 tail=608 end=704\nch18 start_xmit             head+data=18   headlen=590  len=590  data_len=0 tail=608 end=704\nch18 gro_receive_skb        head+data=26   headlen=576  len=576  data_len=0 tail=602 end=1216\nch18 ip_list_rcv            head+data=26   headlen=576  len=576  data_len=0 tail=602 end=1216\u003c/pre>\u003cp>（第一欄的 \u003ccode>head+data\u003c/code> 其實是 \u003ccode>data - head\u003c/code>，也就是 headroom。省略了每行結尾的 \u003ccode>nr_frags=0\u003c/code>。）送出的兩行位置相同：qdisc 和 driver 沒有搬資料。收進來的兩行也相同：從 driver 到 IP 層是同一塊緩衝區。\u003c/p>","verifyFig":null,"sections":[{"title":"把描述封包的資料和封包本身分開","goal":"一個封包由兩塊記憶體組成：一塊描述它，一塊裝位元組。兩塊可以各自配置、各自共用。","problem":"課本把封包畫成一個陣列。可是核心要記的東西很多：屬於哪張網卡、哪個 socket、checksum 驗了沒、排在哪條佇列。這些如果和資料放在一起，資料一被共用，這些欄位也得一起共用。","lead":null,"blocks":[{"type":"p","html":"Linux 用兩塊。描述用的那塊是 \u003ccode>struct sk_buff\u003c/code>（大家叫它 skb）。它有幾百個欄位和旗標，這裡只看跟位置和長度有關的幾個："},{"type":"code","file":"include/linux/skbuff.h","abs":"/Volumes/LinuxSrc/linux/include/linux/skbuff.h","title":"struct sk_buff（長度欄位）","start":893,"end":1110,"lines":[{"n":942,"t":"    unsigned int        len,","off":false,"k":"len","refs":[],"state":null},{"n":943,"t":"                data_len;","off":false,"k":"dlen","refs":[],"state":null},{"n":944,"t":"    __u16            mac_len,","off":false}],"focus":{"len":942,"dlen":943},"note":null},{"type":"code","file":"include/linux/skbuff.h","abs":"/Volumes/LinuxSrc/linux/include/linux/skbuff.h","title":"struct sk_buff（指向資料的欄位）","start":893,"end":1110,"lines":[{"n":1098,"t":"    /* These elements must be at the end, see alloc_skb() for details.  */","off":false},{"n":1099,"t":"    sk_buff_data_t        tail;","off":false,"k":"tail","refs":[],"state":null},{"n":1100,"t":"    sk_buff_data_t        end;","off":false,"k":"end","refs":[],"state":null},{"n":1101,"t":"    unsigned char        *head,","off":false,"k":"head","refs":["b-head"],"state":null},{"n":1102,"t":"                *data;","off":false,"k":"data","refs":["b-data"],"state":null},{"n":1103,"t":"    unsigned int        truesize;","off":false},{"n":1104,"t":"    refcount_t        users;","off":false}],"focus":{"tail":1099,"end":1100,"head":1101,"data":1102},"note":null},{"type":"p","html":"\u003ccode>head\u003c/code> 和 \u003ccode>end\u003c/code> 框住整塊緩衝區，配好之後不動。\u003ccode>data\u003c/code> 和 \u003ccode>tail\u003c/code> 框住\u003cb>目前有效的資料\u003c/b>，會一直移。在 64 位元的機器上，\u003ccode>tail\u003c/code> 和 \u003ccode>end\u003c/code> 不是指標，是\u003cb>相對 \u003ccode>head\u003c/code> 的偏移\u003c/b>。所以在 GDB 裡要算 \u003ccode>head + tail\u003c/code> 才是位址。"},{"type":"p","html":"配置時，描述塊從專用的 slab cache 拿，資料塊用 \u003ccode>kmalloc\u003c/code> 或 page fragment 拿。資料塊的\u003cb>最尾端\u003c/b>留給另一個結構 \u003ccode>struct skb_shared_info\u003c/code>（下一回的主角）："},{"type":"code","file":"net/core/skbuff.c","abs":"/Volumes/LinuxSrc/linux/net/core/skbuff.c","title":"struct sk_buff *__alloc_skb(","start":675,"end":746,"lines":[{"n":716,"t":"    data = kmalloc_reserve(&size, gfp_mask, node, skb);","off":false,"k":"d","refs":[],"state":null},{"n":717,"t":"    if (unlikely(!data))","off":false},{"n":718,"t":"        goto nodata;","off":false},{"n":719,"t":"    /* kmalloc_size_roundup() might give us more room than requested.","off":false},{"n":720,"t":"     * Put skb_shared_info exactly at the end of allocated zone,","off":false},{"n":721,"t":"     * to allow max possible filling before reallocation.","off":false},{"n":722,"t":"     */","off":false},{"n":723,"t":"    __finalize_skb_around(skb, data, size);","off":false,"k":"f","refs":[],"state":null}],"focus":{"d":716,"f":723},"note":null},{"type":"fig","fig":{"type":"memory","id":"two","title":"一個 skb 佔的兩塊記憶體（下面那塊）","regions":[{"id":"b-hr","label":"headroom","sub":"前面的空位","w":3,"cls":"head"},{"id":"b-pkt","label":"有效資料","sub":"data 到 tail","w":6,"cls":"data"},{"id":"b-tr","label":"tailroom","sub":"後面的空位","w":3,"cls":"tail"},{"id":"b-si","label":"skb_shared_info","sub":"320 B","w":3,"cls":"meta"}],"ptrs":[{"id":"b-head","label":"head","at":"b-hr"},{"id":"b-data","label":"data","at":"b-pkt"},{"id":"b-tail","label":"head + tail","at":"b-tr","side":"top"},{"id":"b-end","label":"head + end","at":"b-si","side":"top"}],"caption":"寬度只是示意。struct sk_buff 本身在另一塊記憶體，用 head、data、tail、end 指向這裡。"}},{"type":"conclude","html":"描述和資料分開放。\u003cb>手法：把「常改的描述」和「可能被很多人看的內容」放在不同物件。\u003c/b>","proof":"GDB 量到 \u003ccode>sizeof(struct sk_buff)=224\u003c/code>、\u003ccode>sizeof(struct skb_shared_info)=320\u003c/code>（B3）。"}]},{"title":"在前面留空位，讓送出時加 header 只是移指標","goal":"TCP、IP、Ethernet 依序在資料前面加 header，已經寫好的位元組一個都不搬。","problem":"送出時資料先有，header 後加，而且要加在\u003cb>前面\u003c/b>。陣列不能往前長。除非一開始就把資料放在中間。","lead":null,"blocks":[{"type":"p","html":"先把起點往後退。\u003ccode>skb_reserve()\u003c/code> 只改兩個數字，而且只能用在還是空的 skb 上："},{"type":"code","file":"include/linux/skbuff.h","abs":"/Volumes/LinuxSrc/linux/include/linux/skbuff.h","title":"static inline void skb_reserve(struct sk_buff *skb, int len)","start":2934,"end":2938,"lines":[{"n":2934,"t":"static inline void skb_reserve(struct sk_buff *skb, int len)","off":false},{"n":2935,"t":"{","off":false},{"n":2936,"t":"    skb->data += len;","off":false,"k":"d","refs":[],"state":null},{"n":2937,"t":"    skb->tail += len;","off":false,"k":"t","refs":[],"state":null},{"n":2938,"t":"}","off":false}],"focus":{"d":2936,"t":2937},"note":null},{"type":"p","html":"TCP 配置送出用的 skb 時，一次留足所有下層 header 的空間："},{"type":"code","file":"net/ipv4/tcp.c","abs":"/Volumes/LinuxSrc/linux/net/ipv4/tcp.c","title":"tcp_stream_alloc_skb()（節錄）","start":929,"end":958,"lines":[{"n":945,"t":"        if (likely(mem_scheduled)) {","off":false},{"n":946,"t":"            skb_reserve(skb, MAX_TCP_HEADER);","off":false,"k":"r","refs":[],"state":null}],"focus":{"r":946},"note":null},{"type":"p","html":"之後資料用 \u003ccode>skb_put()\u003c/code> 接在尾端，header 用 \u003ccode>skb_push()\u003c/code> 加在前面。兩個函式是一對鏡像："},{"type":"code","file":"net/core/skbuff.c","abs":"/Volumes/LinuxSrc/linux/net/core/skbuff.c","title":"void *skb_put(struct sk_buff *skb, unsigned int len)","start":2657,"end":2666,"lines":[{"n":2657,"t":"void *skb_put(struct sk_buff *skb, unsigned int len)","off":false},{"n":2658,"t":"{","off":false},{"n":2659,"t":"    void *tmp = skb_tail_pointer(skb);","off":false},{"n":2660,"t":"    SKB_LINEAR_ASSERT(skb);","off":false,"k":"lin","refs":[],"state":null},{"n":2661,"t":"    skb->tail += len;","off":false,"k":"t","refs":[],"state":null},{"n":2662,"t":"    skb->len  += len;","off":false},{"n":2663,"t":"    if (unlikely(skb->tail > skb->end))","off":false},{"n":2664,"t":"        skb_over_panic(skb, len, __builtin_return_address(0));","off":false,"k":"over","refs":[],"state":null},{"n":2665,"t":"    return tmp;","off":false},{"n":2666,"t":"}","off":false}],"focus":{"lin":2660,"t":2661,"over":2664},"note":null},{"type":"code","file":"net/core/skbuff.c","abs":"/Volumes/LinuxSrc/linux/net/core/skbuff.c","title":"void *skb_push(struct sk_buff *skb, unsigned int len)","start":2678,"end":2685,"lines":[{"n":2678,"t":"void *skb_push(struct sk_buff *skb, unsigned int len)","off":false},{"n":2679,"t":"{","off":false},{"n":2680,"t":"    skb->data -= len;","off":false,"k":"d","refs":[],"state":"tx:tcp"},{"n":2681,"t":"    skb->len  += len;","off":false,"k":"l","refs":[],"state":null},{"n":2682,"t":"    if (unlikely(skb->data \u003c skb->head))","off":false},{"n":2683,"t":"        skb_under_panic(skb, len, __builtin_return_address(0));","off":false,"k":"under","refs":[],"state":null},{"n":2684,"t":"    return skb->data;","off":false},{"n":2685,"t":"}","off":false}],"focus":{"d":2680,"l":2681,"under":2683},"note":null},{"type":"p","html":"超出緩衝區不是回傳錯誤，是 \u003cb>panic\u003c/b>。空間夠不夠要由呼叫者事先保證。"},{"type":"fig","fig":{"type":"memory","id":"tx","title":"送出一段資料：data 一路往前移","states":[{"name":"data","note":"skb_reserve 之後放進 payload。","regions":[{"id":"t-hr","label":"headroom","w":8,"cls":"head"},{"id":"t-pl","label":"payload","w":6,"cls":"data"},{"id":"t-tr","label":"tailroom","w":3,"cls":"tail"}],"ptrs":[{"id":"t-d","label":"data","at":"t-pl"}]},{"name":"tcp","note":"TCP：data 往前移，寫 TCP header。","regions":[{"id":"t-hr","label":"headroom","w":6,"cls":"head"},{"id":"t-th","label":"TCP","w":2,"cls":"hot"},{"id":"t-pl","label":"payload","w":6,"cls":"data"},{"id":"t-tr","label":"tailroom","w":3,"cls":"tail"}],"ptrs":[{"id":"t-d","label":"data","at":"t-th"}]},{"name":"eth","note":"IP 和 Ethernet 各做一次同樣的事。payload 從頭到尾沒有動。","regions":[{"id":"t-hr","label":"headroom","w":3,"cls":"head"},{"id":"t-eh","label":"ETH","w":1.5,"cls":"hot"},{"id":"t-ih","label":"IP","w":1.5,"cls":"hot"},{"id":"t-th","label":"TCP","w":2,"cls":"meta"},{"id":"t-pl","label":"payload","w":6,"cls":"data"},{"id":"t-tr","label":"tailroom","w":3,"cls":"tail"}],"ptrs":[{"id":"t-d","label":"data","at":"t-eh"}]}]}},{"type":"p","html":"Ethernet header 常常是從一份事先組好的範本整段複製進 headroom，再移指標："},{"type":"code","file":"include/net/neighbour.h","abs":"/Volumes/LinuxSrc/linux/include/net/neighbour.h","title":"static inline int neigh_hh_output(","start":501,"end":539,"lines":[{"n":532,"t":"    if (WARN_ON_ONCE(skb_headroom(skb) \u003c hh_alen)) {","off":false,"k":"chk","refs":[],"state":null},{"n":533,"t":"        kfree_skb(skb);","off":false},{"n":534,"t":"        return NET_XMIT_DROP;","off":false},{"n":535,"t":"    }","off":false},{"n":536,"t":"","off":false},{"n":537,"t":"    __skb_push(skb, hh_len);","off":false,"k":"p","refs":[],"state":null},{"n":538,"t":"    return dev_queue_xmit(skb);","off":false,"k":"x","refs":[],"state":null}],"focus":{"chk":532,"p":537,"x":538},"note":null},{"type":"aside","kind":"deep","html":"\u003cp>\u003ccode>skb_put\u003c/code>、\u003ccode>skb_push\u003c/code> 前面加兩個底線的版本（\u003ccode>__skb_push\u003c/code>）不檢查邊界。上面這段自己先用 \u003ccode>skb_headroom()\u003c/code> 檢查過，才敢用。自己寫的程式沒有先檢查，就用不帶底線的版本。\u003c/p>","limit":null,"title":null},{"type":"conclude","html":"加 header 是 \u003ccode>data -= n; len += n;\u003c/code>。\u003cb>手法：配置時就替之後的層預留空間，之後的操作就不會失敗、也不用複製。\u003c/b>","proof":"GDB 停在第一個送出的封包：\u003ccode>__dev_queue_xmit\u003c/code> 看到 \u003ccode>data - head = 18\u003c/code>、\u003ccode>len = 590\u003c/code>、\u003ccode>tail = 608\u003c/code>。18 + 590 = 608。"}]},{"title":"收的時候剝 header 也只移指標","goal":"每一層看到的 \u003ccode>data\u003c/code> 都剛好指向自己的 header，前面的層讀過的 header 還找得回來。","problem":"收包時順序相反：Ethernet 先讀，再來 IP，再來 TCP 或 UDP。每一層讀完，下一層要從後面開始。可是防火牆、socket 回報來源位址時，又要回頭讀前面的 header。","lead":null,"blocks":[{"type":"p","html":"driver 把收到的 skb 交上來之前，呼叫 \u003ccode>eth_type_trans()\u003c/code>。它記下 MAC header 的位置，再把 \u003ccode>data\u003c/code> 往後移過去："},{"type":"code","file":"net/ethernet/eth.c","abs":"/Volumes/LinuxSrc/linux/net/ethernet/eth.c","title":"__be16 eth_type_trans(struct sk_buff *skb, struct net_device *dev)","start":155,"end":179,"lines":[{"n":159,"t":"    skb->dev = dev;","off":false},{"n":160,"t":"    skb_reset_mac_header(skb);","off":false,"k":"rec","refs":[],"state":null},{"n":161,"t":"","off":false},{"n":162,"t":"    eth = eth_skb_pull_mac(skb);","off":false,"k":"pull","refs":[],"state":"rx:ip"},{"n":163,"t":"    eth_skb_pkt_type(skb, dev);","off":false}],"focus":{"rec":160,"pull":162},"note":null},{"type":"p","html":"\u003ccode>skb_reset_mac_header()\u003c/code> 把「現在的 \u003ccode>data\u003c/code>」存進 \u003ccode>skb-&gt;mac_header\u003c/code>。同樣的欄位還有 \u003ccode>network_header\u003c/code>、\u003ccode>transport_header\u003c/code>。它們存偏移，不受 \u003ccode>data\u003c/code> 移動影響。"},{"type":"p","html":"剝掉 header 的基本動作叫 pull："},{"type":"code","file":"include/linux/skbuff.h","abs":"/Volumes/LinuxSrc/linux/include/linux/skbuff.h","title":"static __always_inline void *__skb_pull(struct sk_buff *skb, unsigned int len)","start":2829,"end":2843,"lines":[{"n":2829,"t":"static __always_inline void *__skb_pull(struct sk_buff *skb, unsigned int len)","off":false},{"n":2830,"t":"{","off":false},{"n":2831,"t":"    DEBUG_NET_WARN_ON_ONCE(len > INT_MAX);","off":false},{"n":2832,"t":"","off":false},{"n":2833,"t":"    skb->len -= len;","off":false,"k":"l","refs":[],"state":null},{"n":2834,"t":"    if (unlikely(skb->len \u003c skb->data_len)) {","off":false},{"n":2835,"t":"#if defined(CONFIG_DEBUG_NET)","off":false},{"n":2836,"t":"        skb->len += len;","off":true},{"n":2837,"t":"        pr_err(\"__skb_pull(len=%u)\\n\", len);","off":true},{"n":2838,"t":"        skb_dump(KERN_ERR, skb, false);","off":true},{"n":2839,"t":"#endif","off":false},{"n":2840,"t":"        BUG();","off":false,"k":"bug","refs":[],"state":null},{"n":2841,"t":"    }","off":false},{"n":2842,"t":"    return skb->data += len;","off":false,"k":"d","refs":[],"state":null},{"n":2843,"t":"}","off":false}],"focus":{"l":2833,"bug":2840,"d":2842},"note":null},{"type":"p","html":"IP 層要把封包交給 TCP、UDP、ICMP 之前，就用它跳過 IP header："},{"type":"code","file":"net/ipv4/ip_input.c","abs":"/Volumes/LinuxSrc/linux/net/ipv4/ip_input.c","title":"static int ip_local_deliver_finish(","start":235,"end":251,"lines":[{"n":244,"t":"    __skb_pull(skb, skb_network_header_len(skb));","off":false,"k":"p","refs":[],"state":"rx:l4"},{"n":245,"t":"","off":false},{"n":246,"t":"    rcu_read_lock();","off":false},{"n":247,"t":"    ip_protocol_deliver_rcu(net, skb, ip_hdr(skb)->protocol);","off":false,"k":"h","refs":[],"state":null}],"focus":{"p":244,"h":247},"note":null},{"type":"p","html":"注意下一行的 \u003ccode>ip_hdr(skb)\u003c/code>：IP header 已經剝掉了，還是讀得到。因為它讀的是 \u003ccode>head + network_header\u003c/code>，不是 \u003ccode>data\u003c/code>。"},{"type":"fig","fig":{"type":"memory","id":"rx","title":"收一個封包：data 一路往後移","states":[{"name":"eth","note":"driver 剛建好 skb：data 指向 Ethernet header。","regions":[{"id":"x-hr","label":"headroom","w":3,"cls":"head"},{"id":"x-eh","label":"ETH","w":1.5,"cls":"hot"},{"id":"x-ih","label":"IP","w":1.5,"cls":"meta"},{"id":"x-th","label":"UDP","w":1.5,"cls":"meta"},{"id":"x-pl","label":"payload","w":6,"cls":"data"}],"ptrs":[{"id":"x-d","label":"data","at":"x-eh"}]},{"name":"ip","note":"eth_type_trans 之後：mac_header 記住原處。","regions":[{"id":"x-hr","label":"headroom","w":3,"cls":"head"},{"id":"x-eh","label":"ETH","w":1.5,"cls":"dim"},{"id":"x-ih","label":"IP","w":1.5,"cls":"hot"},{"id":"x-th","label":"UDP","w":1.5,"cls":"meta"},{"id":"x-pl","label":"payload","w":6,"cls":"data"}],"ptrs":[{"id":"x-d","label":"data","at":"x-ih"},{"id":"x-m","label":"mac_header","at":"x-eh","side":"top"}]},{"name":"l4","note":"交給傳輸層：network_header 記住 IP header。","regions":[{"id":"x-hr","label":"headroom","w":3,"cls":"head"},{"id":"x-eh","label":"ETH","w":1.5,"cls":"dim"},{"id":"x-ih","label":"IP","w":1.5,"cls":"dim"},{"id":"x-th","label":"UDP","w":1.5,"cls":"hot"},{"id":"x-pl","label":"payload","w":6,"cls":"data"}],"ptrs":[{"id":"x-d","label":"data","at":"x-th"},{"id":"x-n","label":"network_header","at":"x-ih","side":"top"}]}]}},{"type":"conclude","html":"每層只移 \u003ccode>data\u003c/code>，並把自己 header 的偏移記下來。\u003cb>手法：移動游標之前先記書籤，之後任何一層都能回頭看。\u003c/b>","proof":"同一個收到的封包：\u003ccode>mac_header = 12\u003c/code>、\u003ccode>network_header = 26\u003c/code>、\u003ccode>data - head = 26\u003c/code>、\u003ccode>len = 576\u003c/code>。26 − 12 = 14，正好是 Ethernet header。到 \u003ccode>ip_list_rcv\u003c/code> 時是同一個 skb。"}]},{"title":"讀 header 之前先確認它在可直接讀的那一段","goal":"解析任何 header 之前，保證那幾個位元組可以用指標直接讀。","problem":"封包的後段可能不在 \u003ccode>head\u003c/code> 到 \u003ccode>end\u003c/code> 這塊裡，而是掛在別的 page 上（下一回）。\u003ccode>len\u003c/code> 夠長，不代表 \u003ccode>data\u003c/code> 後面那麼多位元組可以直接解參考。","lead":null,"blocks":[{"type":"p","html":"\u003ccode>len\u003c/code> 是整個封包的長度。\u003ccode>data_len\u003c/code> 是掛在外面的部分。兩者相減叫 \u003ccode>skb_headlen()\u003c/code>，也就是\u003cb>線性區\u003c/b>裡的長度。解析前呼叫 \u003ccode>pskb_may_pull()\u003c/code>："},{"type":"code","file":"include/linux/skbuff.h","abs":"/Volumes/LinuxSrc/linux/include/linux/skbuff.h","title":"pskb_may_pull_reason(struct sk_buff *skb, unsigned int len)","start":2855,"end":2870,"lines":[{"n":2855,"t":"pskb_may_pull_reason(struct sk_buff *skb, unsigned int len)","off":false},{"n":2856,"t":"{","off":false},{"n":2857,"t":"    DEBUG_NET_WARN_ON_ONCE(len > INT_MAX);","off":false},{"n":2858,"t":"    skb_might_realloc(skb);","off":false,"k":"m","refs":[],"state":null},{"n":2859,"t":"","off":false},{"n":2860,"t":"    if (likely(len \u003c= skb_headlen(skb)))","off":false,"k":"fast","refs":[],"state":null},{"n":2861,"t":"        return SKB_NOT_DROPPED_YET;","off":false},{"n":2862,"t":"","off":false},{"n":2863,"t":"    if (unlikely(len > skb->len))","off":false},{"n":2864,"t":"        return SKB_DROP_REASON_PKT_TOO_SMALL;","off":false,"k":"short","refs":[],"state":null},{"n":2865,"t":"","off":false},{"n":2866,"t":"    if (unlikely(!__pskb_pull_tail(skb, len - skb_headlen(skb))))","off":false,"k":"slow","refs":[],"state":null},{"n":2867,"t":"        return SKB_DROP_REASON_NOMEM;","off":false},{"n":2868,"t":"","off":false},{"n":2869,"t":"    return SKB_NOT_DROPPED_YET;","off":false},{"n":2870,"t":"}","off":false}],"focus":{"m":2858,"fast":2860,"short":2864,"slow":2866},"note":null},{"type":"p","html":"三種結果。線性區夠長：什麼都不做。整個封包都不夠長：丟掉。總長夠但線性區不夠：\u003ccode>__pskb_pull_tail()\u003c/code> 把缺的位元組\u003cb>複製進線性區\u003c/b>。"},{"type":"p","html":"第三種情況可能配置一塊新的緩衝區。原本指向舊緩衝區的指標就全部失效："},{"type":"code","file":"net/core/skbuff.c","abs":"/Volumes/LinuxSrc/linux/net/core/skbuff.c","title":"void *__pskb_pull_tail(struct sk_buff *skb, int delta)","start":2901,"end":3027,"lines":[{"n":2907,"t":"    int i, k, eat = (skb->tail + delta) - skb->end;","off":false},{"n":2908,"t":"","off":false},{"n":2909,"t":"    if (!skb_frags_readable(skb))","off":false},{"n":2910,"t":"        return NULL;","off":false},{"n":2911,"t":"","off":false},{"n":2912,"t":"    if (eat > 0 || skb_cloned(skb)) {","off":false,"k":"need","refs":[],"state":null},{"n":2913,"t":"        if (pskb_expand_head(skb, 0, eat > 0 ? eat + 128 : 0,","off":false,"k":"grow","refs":[],"state":null},{"n":2914,"t":"                     GFP_ATOMIC))","off":false},{"n":2915,"t":"            return NULL;","off":false},{"n":2916,"t":"    }","off":false},{"n":2917,"t":"","off":false},{"n":2918,"t":"    BUG_ON(skb_copy_bits(skb, skb_headlen(skb),","off":false}],"focus":{"need":2912,"grow":2913},"note":null},{"type":"aside","kind":"deep","html":"\u003cp>\u003ccode>skb_might_realloc()\u003c/code> 在開了 \u003ccode>CONFIG_FAIL_SKB_REALLOC\u003c/code>（錯誤注入）的 kernel 上，可以讓呼叫時故意把緩衝區搬家，讓「忘了重抓指標」的 bug 立刻出現。\u003c/p>","limit":null,"title":null},{"type":"conclude","html":"\u003cb>常見錯法：先取 \u003ccode>iph = ip_hdr(skb)\u003c/code>，再呼叫 \u003ccode>pskb_may_pull()\u003c/code>，然後繼續用舊的 \u003ccode>iph\u003c/code>。\u003c/b>呼叫之後要重新取指標。","proof":"原始碼裡 \u003ccode>__pskb_pull_tail()\u003c/code> 在線性區放不下、或 skb 是 cloned 時呼叫 \u003ccode>pskb_expand_head()\u003c/code> 換緩衝區。下一回的實驗會看到它把 frag 裡的位元組搬進線性區。","cite":[{"file":"net/core/skbuff.c","abs":"/Volumes/LinuxSrc/linux/net/core/skbuff.c","has":"if (eat > 0 || skb_cloned(skb)) {","line":2912,"approx":null}]}]},{"title":"讓收包緩衝區直接變成 skb 的資料","goal":"大一點的封包從網卡進來後不必再複製一次。","problem":"網卡把封包 DMA 到 driver 事先放好的緩衝區。如果再 \u003ccode>alloc_skb\u003c/code> 然後 \u003ccode>memcpy\u003c/code>，每個位元組多走一遍。可是很小的封包佔著一整塊大緩衝區又浪費。","lead":null,"blocks":[{"type":"p","html":"\u003ccode>virtio_net\u003c/code> 有零複製和複製兩條路，主要用長度分："},{"type":"code","file":"drivers/net/virtio_net.c","abs":"/Volumes/LinuxSrc/linux/drivers/net/virtio_net.c","title":"page_to_skb()（節錄）","start":845,"end":946,"lines":[{"n":875,"t":"    if (!NET_IP_ALIGN && len > GOOD_COPY_LEN && tailroom >= shinfo_size) {","off":false,"k":"big","refs":[],"state":null},{"n":876,"t":"        skb = virtnet_build_skb(buf, truesize, p - buf, len);","off":false,"k":"build","refs":[],"state":null},{"n":877,"t":"        if (unlikely(!skb))","off":false},{"n":878,"t":"            return NULL;","off":false},{"gap":8},{"n":887,"t":"        }","off":false},{"n":888,"t":"","off":false},{"n":889,"t":"        goto ok;","off":false},{"n":890,"t":"    }","off":false},{"n":891,"t":"","off":false},{"n":892,"t":"    /* copy small packet so we can reuse these pages for small data */","off":false},{"n":893,"t":"    skb = napi_alloc_skb(&rq->napi, GOOD_COPY_LEN);","off":false,"k":"small","refs":[],"state":null},{"n":894,"t":"    if (unlikely(!skb))","off":false},{"n":895,"t":"        return NULL;","off":false},{"n":896,"t":"","off":false},{"n":897,"t":"    /* Copy all frame if it fits skb->head, otherwise","off":false},{"n":898,"t":"     * we let virtio_net_hdr_to_skb() and GRO pull headers as needed.","off":false},{"n":899,"t":"     */","off":false},{"n":900,"t":"    if (len \u003c= skb_tailroom(skb))","off":false},{"n":901,"t":"        copy = len;","off":false},{"n":902,"t":"    else","off":false},{"n":903,"t":"        copy = ETH_HLEN;","off":false,"k":"hdr","refs":[],"state":null},{"n":904,"t":"    skb_put_data(skb, p, copy);","off":false,"k":"cp","refs":[],"state":null}],"focus":{"big":875,"build":876,"small":893,"cp":904,"hdr":903},"note":null},{"type":"p","html":"三種結果。一，超過 \u003ccode>GOOD_COPY_LEN\u003c/code>（128）而且尾端放得下 \u003ccode>skb_shared_info\u003c/code>：直接在原緩衝區上蓋一個 skb，零複製。否則配一個小的 skb，再看它的大小。二，整個封包放得進它的 tailroom：全部複製，緩衝區還回去重用。三，放不下：只複製 14 位元組的 Ethernet header，其餘留在原緩衝區掛成 frag。這塊緩衝區歸 skb 所有，不能歸還。"},{"type":"p","html":"蓋出來的 skb，headroom 只有 \u003ccode>p - buf\u003c/code> 這麼大。在我們量的這台上是 12 位元組，就是 virtio 自己放在封包前面的 header。要在這種封包前面加東西（轉送、封裝），headroom 不夠。所以 push 之前要先問：","cite":[{"file":"include/uapi/linux/virtio_net.h","abs":"/Volumes/LinuxSrc/linux/include/uapi/linux/virtio_net.h","has":"__virtio16 num_buffers;","line":191,"approx":191}]},{"type":"code","file":"include/linux/skbuff.h","abs":"/Volumes/LinuxSrc/linux/include/linux/skbuff.h","title":"static inline int __skb_cow(struct sk_buff *skb, unsigned int headroom, …)","start":3897,"end":3909,"lines":[{"n":3897,"t":"static inline int __skb_cow(struct sk_buff *skb, unsigned int headroom,","off":false},{"n":3898,"t":"                int cloned)","off":false},{"n":3899,"t":"{","off":false},{"n":3900,"t":"    int delta = 0;","off":false},{"n":3901,"t":"","off":false},{"n":3902,"t":"    if (headroom > skb_headroom(skb))","off":false,"k":"need","refs":[],"state":null},{"n":3903,"t":"        delta = headroom - skb_headroom(skb);","off":false},{"n":3904,"t":"","off":false},{"n":3905,"t":"    if (delta || cloned)","off":false},{"n":3906,"t":"        return pskb_expand_head(skb, ALIGN(delta, NET_SKB_PAD), 0,","off":false,"k":"re","refs":[],"state":null},{"n":3907,"t":"                    GFP_ATOMIC);","off":false},{"n":3908,"t":"    return 0;","off":false},{"n":3909,"t":"}","off":false}],"focus":{"need":3902,"re":3906},"note":null},{"type":"p","html":"\u003ccode>skb_cow()\u003c/code> 和 \u003ccode>skb_cow_head()\u003c/code> 都走這裡。空間不夠或緩衝區被共用時，換一塊新的。回傳值一定要檢查。IP 轉送就先呼叫 \u003ccode>skb_cow()\u003c/code> 才改 header。","cite":[{"file":"net/ipv4/ip_forward.c","abs":"/Volumes/LinuxSrc/linux/net/ipv4/ip_forward.c","has":"if (skb_cow(skb, LL_RESERVED_SPACE(rt->dst.dev)+rt->dst.header_len))","line":144,"approx":null}]},{"type":"fig","fig":{"type":"table","id":"alloc","title":"virtio_net 三種建法","cols":["","蓋在原緩衝區","全部複製","只複製 header"],"rows":[{"cells":["條件","超過 128 B 且 tailroom 夠","放得進小 skb","其他"]},{"cells":["線性區","收包緩衝區","整個封包","Ethernet header"]},{"cells":["其餘資料","無","無","原緩衝區，掛 frag"]},{"cells":["原緩衝區","歸 skb","歸還重用","歸 skb"]}],"caption":"第一種還要求架構的 NET_IP_ALIGN 是 0，arm64 符合。表中第三欄是 mergeable 緩衝區的做法（這台用的）。"}},{"type":"conclude","html":"\u003cb>手法：能直接用就不複製，小的就複製。\u003c/b>門檻是一個常數，換到的是記憶體利用率。","proof":"GDB 量到收到的 576 位元組封包 \u003ccode>head_frag=1\u003c/code>、\u003ccode>mac_header=12\u003c/code>、\u003ccode>end=1216\u003c/code>、\u003ccode>data_len=0\u003c/code>：資料就在原本的 page fragment 裡。"}]}],"minutes":12,"prev":null,"nextCh":{"n":2,"title":"資料分散在很多塊，還能被很多人共用","href":"02-skb-frags.html","ready":true},"toc":[{"n":1,"title":"剝 header 只移指標","href":"01-skb-pointers.html"},{"n":2,"title":"資料分散在很多塊，還能被很多人共用","href":"02-skb-frags.html"},{"n":3,"title":"中斷只叫人，工作用輪詢","href":"03-napi.html"},{"n":4,"title":"交給協定層之前先併包","href":"04-gro.html"},{"n":5,"title":"送出去：排隊、交給 driver、回收","href":"05-tx.html"},{"n":6,"title":"把收包工作分給多顆 CPU","href":"06-steering.html"}],"meta":{"branch":"HEAD","commit":"87b69755cfd3","sha":"87b69755cfd30f028f8f8822a7f1ea88036f7d88","dirty":[],"generated":"2026-12-25 09:48","config":{"path":"/Users/robert/Desktop/linux-tutor/builds/b3/.config","hash":"11bfbc94145caa1a"},"files":["include/linux/skbuff.h","net/core/skbuff.c","net/ipv4/tcp.c","include/net/neighbour.h","net/ethernet/eth.c","net/ipv4/ip_input.c","drivers/net/virtio_net.c"],"variant":"Linux 7.4（87b69755cfd3），arm64，build B3：CONFIG_VIRTIO_NET、CONFIG_RPS、CONFIG_BQL、CONFIG_NET_SCHED 開啟，HZ=250；CONFIG_PREEMPT_RT、CONFIG_DEBUG_NET 未開。QEMU TCG，2 vCPU，user 模式網路。","root":"/Volumes/LinuxSrc/linux"}};
+const D = {"v":1,"kind":"chapter","nav":{"prev":{"title":"Ch17 追蹤與除錯","href":"../17-tracing-debug/index.html"},"next":{"title":"Ch19 TCP/IP 與 socket","href":"../19-tcp-socket/index.html"},"viz":[{"title":"收包路徑：誰在什麼時候碰封包","href":"../../codeviz/18-net-path/intro.html"},{"title":"收包路徑總覽","href":"../../codeviz/18-net-path/overview.html"},{"title":"一個封包從中斷到 IP 層","href":"../../codeviz/18-net-path/packet.html"}]},"lab":null,"series":{"title":"Ch18 網路收發路徑","subtitle":"每秒上百萬個封包，怎麼不被中斷淹沒，又讓同一套 stack 接上各種裝置","count":6},"n":1,"title":"剝 header 只移指標","predict":{"q":"一個 TCP 封包送出前，TCP、IP、Ethernet 三層要依序在資料前面加 header。怎樣安排緩衝區，三次都不用搬已經寫好的資料？","a":"配置時先讓資料起點往後退，前面留一段空位（headroom）。每加一層 header，就把資料起點往前移，寫進空位。收的時候反過來，起點往後移。"},"goal":"讓一個封包穿過每一層時，加減 header 不用搬資料。","done":"你能用 head、data、tail、end 四個位置說出收一個封包和送一個封包時，各層改了哪個指標。","question":null,"recall":null,"next":"這一回的封包都是一整塊。可是送大檔案時資料散在很多 page 上，TCP 又要自己留一份等重傳。下回看資料怎麼分散、怎麼共用。","verify":"\u003cp>跑 \u003ccode>verify/run.sh ch18-skb-b3\u003c/code>。它在開機時讓 kernel 做一次 DHCP，停在路上的幾個函式：\u003c/p>\u003cpre>ch18 __dev_queue_xmit       head+data=18   headlen=590  len=590  data_len=0 tail=608 end=704\nch18 start_xmit             head+data=18   headlen=590  len=590  data_len=0 tail=608 end=704\nch18 gro_receive_skb        head+data=26   headlen=576  len=576  data_len=0 tail=602 end=1216\nch18 ip_list_rcv            head+data=26   headlen=576  len=576  data_len=0 tail=602 end=1216\u003c/pre>\u003cp>（第一欄的 \u003ccode>head+data\u003c/code> 其實是 \u003ccode>data - head\u003c/code>，也就是 headroom。省略了每行結尾的 \u003ccode>nr_frags=0\u003c/code>。）送出的兩行位置相同：qdisc 和 driver 沒有搬資料。收進來的兩行也相同：從 driver 到 IP 層是同一塊緩衝區。\u003c/p>","verifyFig":null,"sections":[{"title":"把描述封包的資料和封包本身分開","goal":"一個封包由兩塊記憶體組成：一塊描述它，一塊裝位元組。兩塊可以各自配置、各自共用。","problem":"課本把封包畫成一個陣列。可是核心要記的東西很多：屬於哪張網卡、哪個 socket、checksum 驗了沒、排在哪條佇列。這些如果和資料放在一起，資料一被共用，這些欄位也得一起共用。","lead":null,"blocks":[{"type":"p","html":"Linux 用兩塊。描述用的那塊是 \u003ccode>struct sk_buff\u003c/code>（大家叫它 skb）。它有幾百個欄位和旗標，這裡只看跟位置和長度有關的幾個："},{"type":"code","file":"include/linux/skbuff.h","abs":"/Volumes/LinuxSrc/linux/include/linux/skbuff.h","title":"struct sk_buff（長度欄位）","start":893,"end":1110,"lines":[{"n":942,"t":"    unsigned int        len,","off":false,"k":"len","refs":[],"state":null},{"n":943,"t":"                data_len;","off":false,"k":"dlen","refs":[],"state":null},{"n":944,"t":"    __u16            mac_len,","off":false}],"focus":{"len":942,"dlen":943},"note":null},{"type":"code","file":"include/linux/skbuff.h","abs":"/Volumes/LinuxSrc/linux/include/linux/skbuff.h","title":"struct sk_buff（指向資料的欄位）","start":893,"end":1110,"lines":[{"n":1098,"t":"    /* These elements must be at the end, see alloc_skb() for details.  */","off":false},{"n":1099,"t":"    sk_buff_data_t        tail;","off":false,"k":"tail","refs":[],"state":null},{"n":1100,"t":"    sk_buff_data_t        end;","off":false,"k":"end","refs":[],"state":null},{"n":1101,"t":"    unsigned char        *head,","off":false,"k":"head","refs":["two-head"],"state":null},{"n":1102,"t":"                *data;","off":false,"k":"data","refs":["two-data"],"state":null},{"n":1103,"t":"    unsigned int        truesize;","off":false},{"n":1104,"t":"    refcount_t        users;","off":false}],"focus":{"tail":1099,"end":1100,"head":1101,"data":1102},"note":null},{"type":"p","html":"\u003ccode>head\u003c/code> 和 \u003ccode>end\u003c/code> 框住整塊緩衝區，配好之後不動。\u003ccode>data\u003c/code> 和 \u003ccode>tail\u003c/code> 框住\u003cb>目前有效的資料\u003c/b>，會一直移。在 64 位元的機器上，\u003ccode>tail\u003c/code> 和 \u003ccode>end\u003c/code> 不是指標，是\u003cb>相對 \u003ccode>head\u003c/code> 的偏移\u003c/b>。所以在 GDB 裡要算 \u003ccode>head + tail\u003c/code> 才是位址。"},{"type":"p","html":"配置時，描述塊從專用的 slab cache 拿，資料塊（圖上的緩衝區）用 \u003ccode>kmalloc\u003c/code> 或 page fragment 拿。資料塊的\u003cb>最尾端\u003c/b>留給另一個結構 \u003ccode>struct skb_shared_info\u003c/code>（下一回的主角）："},{"type":"code","file":"net/core/skbuff.c","abs":"/Volumes/LinuxSrc/linux/net/core/skbuff.c","title":"struct sk_buff *__alloc_skb(","start":675,"end":746,"lines":[{"n":716,"t":"    data = kmalloc_reserve(&size, gfp_mask, node, skb);","off":false,"k":"d","refs":[],"state":null},{"n":717,"t":"    if (unlikely(!data))","off":false},{"n":718,"t":"        goto nodata;","off":false},{"n":719,"t":"    /* kmalloc_size_roundup() might give us more room than requested.","off":false},{"n":720,"t":"     * Put skb_shared_info exactly at the end of allocated zone,","off":false},{"n":721,"t":"     * to allow max possible filling before reallocation.","off":false},{"n":722,"t":"     */","off":false},{"n":723,"t":"    __finalize_skb_around(skb, data, size);","off":false,"k":"f","refs":[],"state":null}],"focus":{"d":716,"f":723},"note":null},{"type":"p","html":"看左邊的四個位置各指到右邊那塊的哪一條邊界："},{"type":"fig","fig":{"type":"tree","id":"two","title":"描述和資料是兩塊，四個位置框出兩段","alt":"左邊是 sk_buff 的 head、data、tail、end，右邊是緩衝區。head 和 end 框住可用的空間，data 和 tail 框住目前的有效資料，end 之後是 skb_shared_info","width":390,"height":330,"legend":"高度不按比例。tail 和 end 存的是距離 head 的偏移，箭頭畫的是換算後的位置。","items":{"ts":{"shape":"text","x":76,"y":16,"size":14,"label":"sk_buff（描述）"},"tb":{"shape":"text","x":296,"y":16,"size":14,"label":"緩衝區（資料）"},"f":{"shape":"box","x":76,"y":164,"w":132,"h":264},"head":{"shape":"box","x":76,"y":62,"w":100,"h":40,"label":"head"},"data":{"shape":"box","x":76,"y":126,"w":100,"h":40,"label":"data","tone":"accent"},"tail":{"shape":"box","x":76,"y":194,"w":100,"h":40,"label":"tail","tone":"accent"},"end":{"shape":"box","x":76,"y":262,"w":100,"h":40,"label":"end"},"hr":{"shape":"box","x":296,"y":64,"w":160,"h":56,"label":"headroom","sub":"前面的空位","tone":"mute"},"pkt":{"shape":"box","x":296,"y":144,"w":160,"h":96,"label":"有效資料","sub":"位元組在這裡","tone":"accent"},"tr":{"shape":"box","x":296,"y":222,"w":160,"h":52,"label":"tailroom","sub":"後面的空位","tone":"mute"},"si":{"shape":"box","x":296,"y":280,"w":160,"h":56,"label":"skb_shared_info","sub":"320 B"},"p1":{"shape":"circle","x":206,"y":38,"r":5},"p2":{"shape":"circle","x":206,"y":96,"r":5,"tone":"accent"},"p3":{"shape":"circle","x":206,"y":194,"r":5,"tone":"accent"},"p4":{"shape":"circle","x":206,"y":252,"r":5}},"edges":{"a":{"from":"head","to":"p1"},"b":{"from":"data","to":"p2"},"c":{"from":"tail","to":"p3"},"d":{"from":"end","to":"p4"}},"hot":["pkt"]}},{"type":"p","html":"\u003ccode>struct sk_buff\u003c/code> 只記位置，封包的位元組都在右邊那塊。"},{"type":"conclude","html":"描述和資料分開放。\u003cb>手法：把「常改的描述」和「可能被很多人看的內容」放在不同物件。\u003c/b>","proof":"GDB 量到 \u003ccode>sizeof(struct sk_buff)=224\u003c/code>、\u003ccode>sizeof(struct skb_shared_info)=320\u003c/code>（B3）。"}]},{"title":"在前面留空位，讓送出時加 header 只是移指標","goal":"TCP、IP、Ethernet 依序在資料前面加 header，已經寫好的位元組一個都不搬。","problem":"送出時資料先有，header 後加，而且要加在\u003cb>前面\u003c/b>。陣列不能往前長。除非一開始就把資料放在中間。","lead":null,"blocks":[{"type":"p","html":"先把起點往後退。\u003ccode>skb_reserve()\u003c/code> 只改兩個數字，而且只能用在還是空的 skb 上："},{"type":"code","file":"include/linux/skbuff.h","abs":"/Volumes/LinuxSrc/linux/include/linux/skbuff.h","title":"static inline void skb_reserve(struct sk_buff *skb, int len)","start":2934,"end":2938,"lines":[{"n":2934,"t":"static inline void skb_reserve(struct sk_buff *skb, int len)","off":false},{"n":2935,"t":"{","off":false},{"n":2936,"t":"    skb->data += len;","off":false,"k":"d","refs":[],"state":null},{"n":2937,"t":"    skb->tail += len;","off":false,"k":"t","refs":[],"state":null},{"n":2938,"t":"}","off":false}],"focus":{"d":2936,"t":2937},"note":null},{"type":"p","html":"TCP 配置送出用的 skb 時，一次留足所有下層 header 的空間："},{"type":"code","file":"net/ipv4/tcp.c","abs":"/Volumes/LinuxSrc/linux/net/ipv4/tcp.c","title":"tcp_stream_alloc_skb()（節錄）","start":929,"end":958,"lines":[{"n":945,"t":"        if (likely(mem_scheduled)) {","off":false},{"n":946,"t":"            skb_reserve(skb, MAX_TCP_HEADER);","off":false,"k":"r","refs":[],"state":null}],"focus":{"r":946},"note":null},{"type":"p","html":"之後每一層用 \u003ccode>skb_push()\u003c/code> 把 header 加在前面。要把資料接在尾端，用 \u003ccode>skb_put()\u003c/code>。兩個函式是一對鏡像。現在的 TCP 不用 \u003ccode>skb_put()\u003c/code> 放 payload，而是把它放在另外的 page 上（下一回）："},{"type":"code","file":"net/core/skbuff.c","abs":"/Volumes/LinuxSrc/linux/net/core/skbuff.c","title":"void *skb_put(struct sk_buff *skb, unsigned int len)","start":2657,"end":2666,"lines":[{"n":2657,"t":"void *skb_put(struct sk_buff *skb, unsigned int len)","off":false},{"n":2658,"t":"{","off":false},{"n":2659,"t":"    void *tmp = skb_tail_pointer(skb);","off":false},{"n":2660,"t":"    SKB_LINEAR_ASSERT(skb);","off":false,"k":"lin","refs":[],"state":null},{"n":2661,"t":"    skb->tail += len;","off":false,"k":"t","refs":[],"state":null},{"n":2662,"t":"    skb->len  += len;","off":false},{"n":2663,"t":"    if (unlikely(skb->tail > skb->end))","off":false},{"n":2664,"t":"        skb_over_panic(skb, len, __builtin_return_address(0));","off":false,"k":"over","refs":[],"state":null},{"n":2665,"t":"    return tmp;","off":false},{"n":2666,"t":"}","off":false}],"focus":{"lin":2660,"t":2661,"over":2664},"note":null},{"type":"code","file":"net/core/skbuff.c","abs":"/Volumes/LinuxSrc/linux/net/core/skbuff.c","title":"void *skb_push(struct sk_buff *skb, unsigned int len)","start":2678,"end":2685,"lines":[{"n":2678,"t":"void *skb_push(struct sk_buff *skb, unsigned int len)","off":false},{"n":2679,"t":"{","off":false},{"n":2680,"t":"    skb->data -= len;","off":false,"k":"d","refs":["push-dl"],"state":null},{"n":2681,"t":"    skb->len  += len;","off":false,"k":"l","refs":[],"state":null},{"n":2682,"t":"    if (unlikely(skb->data \u003c skb->head))","off":false},{"n":2683,"t":"        skb_under_panic(skb, len, __builtin_return_address(0));","off":false,"k":"under","refs":[],"state":null},{"n":2684,"t":"    return skb->data;","off":false},{"n":2685,"t":"}","off":false}],"focus":{"d":2680,"l":2681,"under":2683},"note":null},{"type":"p","html":"超出緩衝區不是回傳錯誤，是 \u003cb>panic\u003c/b>。空間夠不夠要由呼叫者事先保證。"},{"type":"p","html":"看 \u003ccode>data\u003c/code> 每一步往哪裡移，也看 payload 有沒有動："},{"type":"fig","fig":{"type":"anim","id":"push","title":"加 header 只把 data 往前移，payload 不動","alt":"動畫：先把 data 和 tail 往後退留出 headroom，放進 payload，再依序往前加 TCP、IP、Ethernet header，payload 的位置從頭到尾沒變","width":390,"height":196,"legend":"寬度不按比例，TCP header 不帶 option。程式碼節錄自三個函式，省略 len 的加減。現在的 TCP 會把 payload 放在別的 page（第 2 回），這裡為了看位置畫在同一塊。","code":{"cite":"include/linux/skbuff.h","lines":["/* skb_reserve() */","skb->data += len;","skb->tail += len;","/* __skb_put() */","skb->tail += len;","/* __skb_push() */","skb->data -= len;"],"src":[[],null,null,[],null,[],null],"abs":"/Volumes/LinuxSrc/linux/include/linux/skbuff.h"},"items":{"fr":{"shape":"box","x":195,"y":104,"w":374,"h":60},"tl":{"shape":"text","x":28,"y":30,"size":14,"label":"tail"},"tv":{"shape":"vline","x":12,"y":56,"h":28},"dl":{"shape":"text","x":28,"y":176,"size":14,"label":"data","tone":"accent"},"dv":{"shape":"vline","x":12,"y":150,"h":28},"e":{"shape":"box","x":74,"y":104,"w":48,"h":48,"label":"ETH","tone":"ok"},"i":{"shape":"box","x":126,"y":104,"w":48,"h":48,"label":"IP","tone":"ok"},"t":{"shape":"box","x":178,"y":104,"w":48,"h":48,"label":"TCP","tone":"ok"},"p":{"shape":"box","x":262,"y":104,"w":112,"h":48,"label":"payload","tone":"accent"}},"edges":{},"hidden":["e","i","t","p"],"steps":[{"say":"剛配好的緩衝區是空的，data 和 tail 都在最前面。","hot":["dl","tl"]},{"say":"要在前面留空位，先把 data 往後退。","line":1,"set":{"dv":{"x":204},"dl":{"x":204}},"hot":["dl"]},{"say":"tail 也退到同一個位置。兩個又相等，表示還沒有資料，前面那段就是 headroom。","line":2,"set":{"tv":{"x":204},"tl":{"x":204}},"hot":["tl"]},{"say":"tail 往後移，讓出的地方放 payload。","line":4,"set":{"tv":{"x":320},"tl":{"x":320}},"show":["p"],"hot":["p","tl"]},{"say":"TCP 把 data 往前移 20，在空出來的地方寫 header。","line":6,"set":{"dv":{"x":152},"dl":{"x":152}},"show":["t"],"hot":["t","dl"]},{"say":"IP 做同樣的事，再往前 20。","line":6,"set":{"dv":{"x":100},"dl":{"x":100}},"show":["i"],"hot":["i","dl"]},{"say":"Ethernet 再往前 14。payload 一次都沒搬過，前面還剩一點空位。","line":6,"set":{"dv":{"x":48},"dl":{"x":48}},"show":["e"],"hot":["e","dl"]}]}},{"type":"p","html":"圖裡是前面加兩個底線的版本。\u003ccode>skb_put()\u003c/code>、\u003ccode>skb_push()\u003c/code> 做同樣的加減，只多了超出邊界就 panic 的檢查。"},{"type":"p","html":"Ethernet header 常常是從一份事先組好的範本整段複製進 headroom，再移指標："},{"type":"code","file":"include/net/neighbour.h","abs":"/Volumes/LinuxSrc/linux/include/net/neighbour.h","title":"static inline int neigh_hh_output(","start":501,"end":539,"lines":[{"n":532,"t":"    if (WARN_ON_ONCE(skb_headroom(skb) \u003c hh_alen)) {","off":false,"k":"chk","refs":[],"state":null},{"n":533,"t":"        kfree_skb(skb);","off":false},{"n":534,"t":"        return NET_XMIT_DROP;","off":false},{"n":535,"t":"    }","off":false},{"n":536,"t":"","off":false},{"n":537,"t":"    __skb_push(skb, hh_len);","off":false,"k":"p","refs":[],"state":null},{"n":538,"t":"    return dev_queue_xmit(skb);","off":false,"k":"x","refs":[],"state":null}],"focus":{"chk":532,"p":537,"x":538},"note":null},{"type":"aside","kind":"deep","html":"\u003cp>\u003ccode>skb_put\u003c/code>、\u003ccode>skb_push\u003c/code> 前面加兩個底線的版本（\u003ccode>__skb_push\u003c/code>）不檢查邊界。上面這段自己先用 \u003ccode>skb_headroom()\u003c/code> 檢查過，才敢用。自己寫的程式沒有先檢查，就用不帶底線的版本。\u003c/p>","limit":null,"title":null},{"type":"conclude","html":"加 header 是 \u003ccode>data -= n; len += n;\u003c/code>。\u003cb>手法：配置時就替之後的層預留空間，之後的操作就不會失敗、也不用複製。\u003c/b>","proof":"GDB 停在第一個送出的封包：\u003ccode>__dev_queue_xmit\u003c/code> 看到 \u003ccode>data - head = 18\u003c/code>、\u003ccode>len = 590\u003c/code>、\u003ccode>tail = 608\u003c/code>。18 + 590 = 608。"}]},{"title":"收的時候剝 header 也只移指標","goal":"每一層看到的 \u003ccode>data\u003c/code> 都剛好指向自己的 header，前面的層讀過的 header 還找得回來。","problem":"收包時順序相反：Ethernet 先讀，再來 IP，再來 TCP 或 UDP。每一層讀完，下一層要從後面開始。可是防火牆、socket 回報來源位址時，又要回頭讀前面的 header。","lead":null,"blocks":[{"type":"p","html":"driver 把收到的 skb 交上來之前，呼叫 \u003ccode>eth_type_trans()\u003c/code>。它記下 MAC header 的位置，再把 \u003ccode>data\u003c/code> 往後移過去："},{"type":"code","file":"net/ethernet/eth.c","abs":"/Volumes/LinuxSrc/linux/net/ethernet/eth.c","title":"__be16 eth_type_trans(struct sk_buff *skb, struct net_device *dev)","start":155,"end":179,"lines":[{"n":159,"t":"    skb->dev = dev;","off":false},{"n":160,"t":"    skb_reset_mac_header(skb);","off":false,"k":"rec","refs":[],"state":null},{"n":161,"t":"","off":false},{"n":162,"t":"    eth = eth_skb_pull_mac(skb);","off":false,"k":"pull","refs":["marks-m"],"state":null},{"n":163,"t":"    eth_skb_pkt_type(skb, dev);","off":false}],"focus":{"rec":160,"pull":162},"note":null},{"type":"p","html":"\u003ccode>skb_reset_mac_header()\u003c/code> 把「現在的 \u003ccode>data\u003c/code>」存進 \u003ccode>skb-&gt;mac_header\u003c/code>。同樣的欄位還有 \u003ccode>network_header\u003c/code>、\u003ccode>transport_header\u003c/code>。它們存偏移，不受 \u003ccode>data\u003c/code> 移動影響。"},{"type":"p","html":"剝掉 header 的基本動作叫 pull："},{"type":"code","file":"include/linux/skbuff.h","abs":"/Volumes/LinuxSrc/linux/include/linux/skbuff.h","title":"static __always_inline void *__skb_pull(struct sk_buff *skb, unsigned int len)","start":2829,"end":2843,"lines":[{"n":2829,"t":"static __always_inline void *__skb_pull(struct sk_buff *skb, unsigned int len)","off":false},{"n":2830,"t":"{","off":false},{"n":2831,"t":"    DEBUG_NET_WARN_ON_ONCE(len > INT_MAX);","off":false},{"n":2832,"t":"","off":false},{"n":2833,"t":"    skb->len -= len;","off":false,"k":"l","refs":[],"state":null},{"n":2834,"t":"    if (unlikely(skb->len \u003c skb->data_len)) {","off":false},{"n":2835,"t":"#if defined(CONFIG_DEBUG_NET)","off":false},{"n":2836,"t":"        skb->len += len;","off":true},{"n":2837,"t":"        pr_err(\"__skb_pull(len=%u)\\n\", len);","off":true},{"n":2838,"t":"        skb_dump(KERN_ERR, skb, false);","off":true},{"n":2839,"t":"#endif","off":false},{"n":2840,"t":"        BUG();","off":false,"k":"bug","refs":[],"state":null},{"n":2841,"t":"    }","off":false},{"n":2842,"t":"    return skb->data += len;","off":false,"k":"d","refs":[],"state":null},{"n":2843,"t":"}","off":false}],"focus":{"l":2833,"bug":2840,"d":2842},"note":null},{"type":"p","html":"IP 層要把封包交給 TCP、UDP、ICMP 之前，就用它跳過 IP header："},{"type":"code","file":"net/ipv4/ip_input.c","abs":"/Volumes/LinuxSrc/linux/net/ipv4/ip_input.c","title":"static int ip_local_deliver_finish(","start":235,"end":251,"lines":[{"n":244,"t":"    __skb_pull(skb, skb_network_header_len(skb));","off":false,"k":"p","refs":["marks-d"],"state":null},{"n":245,"t":"","off":false},{"n":246,"t":"    rcu_read_lock();","off":false},{"n":247,"t":"    ip_protocol_deliver_rcu(net, skb, ip_hdr(skb)->protocol);","off":false,"k":"h","refs":[],"state":null}],"focus":{"p":244,"h":247},"note":null},{"type":"p","html":"注意下一行的 \u003ccode>ip_hdr(skb)\u003c/code>：IP header 已經剝掉了，還是讀得到。因為它讀的是 \u003ccode>head + network_header\u003c/code>，不是 \u003ccode>data\u003c/code>。"},{"type":"p","html":"下圖是 IP 層把封包交給 UDP 的那一刻，數字接著用本回實測的那個封包。看三個位置各指著哪個 header："},{"type":"fig","fig":{"type":"tree","id":"marks","title":"剝掉的 header 還在原地，偏移就是書籤","alt":"交給 UDP 時 data 指著 UDP header，mac_header 是 12，仍指著 Ethernet header，network_header 是 26，仍指著 IP header","width":390,"height":270,"legend":"寬度不按比例，數字是距離 head 的位元組，灰色是 data 前面的部分。最前面 12 B 是 virtio 自己的 header。12 和 26 是實測，46 是 26 加上 IP header 的 20。","items":{"h0":{"shape":"text","x":10,"y":82,"size":14,"label":"0"},"h1":{"shape":"text","x":77,"y":82,"size":14,"label":"12"},"h2":{"shape":"text","x":139,"y":82,"size":14,"label":"26"},"h3":{"shape":"text","x":205,"y":82,"size":14,"label":"46"},"h4":{"shape":"text","x":273,"y":82,"size":14,"label":"54"},"v":{"shape":"box","x":40,"y":120,"w":66,"h":48,"label":"virtio","tone":"mute"},"e":{"shape":"box","x":106,"y":120,"w":58,"h":48,"label":"ETH","tone":"mute"},"i":{"shape":"box","x":170,"y":120,"w":62,"h":48,"label":"IP","tone":"mute"},"u":{"shape":"box","x":237,"y":120,"w":64,"h":48,"label":"UDP","tone":"accent"},"p":{"shape":"box","x":329,"y":120,"w":112,"h":48,"label":"payload","tone":"accent"},"m":{"shape":"box","x":57,"y":206,"w":106,"h":44,"label":"mac_header","sub":"12"},"n":{"shape":"box","x":189,"y":206,"w":138,"h":44,"label":"network_header","sub":"26"},"d":{"shape":"box","x":205,"y":26,"w":104,"h":44,"label":"data","sub":"走到 46","tone":"accent"},"r":{"shape":"text","x":195,"y":254,"size":14,"label":"ip_hdr() 讀 head + 26，和 data 走到哪裡無關"}},"edges":{"a":{"from":"m","to":"e"},"b":{"from":"n","to":"i"},"c":{"from":"d","to":"h3"}},"hot":["n","i"]}},{"type":"p","html":"\u003ccode>data\u003c/code> 走過去了，兩個書籤沒有動，所以後面的層還讀得到前面的 header。"},{"type":"conclude","html":"每層只移 \u003ccode>data\u003c/code>，並把自己 header 的偏移記下來。\u003cb>手法：移動游標之前先記書籤，之後任何一層都能回頭看。\u003c/b>","proof":"同一個收到的封包：\u003ccode>mac_header = 12\u003c/code>、\u003ccode>network_header = 26\u003c/code>、\u003ccode>data - head = 26\u003c/code>、\u003ccode>len = 576\u003c/code>。26 − 12 = 14，正好是 Ethernet header。到 \u003ccode>ip_list_rcv\u003c/code> 時是同一個 skb。"}]},{"title":"讀 header 之前先確認它在可直接讀的那一段","goal":"解析任何 header 之前，保證那幾個位元組可以用指標直接讀。","problem":"封包的後段可能不在 \u003ccode>head\u003c/code> 到 \u003ccode>end\u003c/code> 這塊裡，而是掛在別的 page 上（下一回）。\u003ccode>len\u003c/code> 夠長，不代表 \u003ccode>data\u003c/code> 後面那麼多位元組可以直接解參考。","lead":null,"blocks":[{"type":"p","html":"\u003ccode>len\u003c/code> 是整個封包的長度。\u003ccode>data_len\u003c/code> 是掛在外面的部分。兩者相減叫 \u003ccode>skb_headlen()\u003c/code>，也就是\u003cb>線性區\u003c/b>裡的長度。解析前呼叫 \u003ccode>pskb_may_pull()\u003c/code>："},{"type":"code","file":"include/linux/skbuff.h","abs":"/Volumes/LinuxSrc/linux/include/linux/skbuff.h","title":"pskb_may_pull_reason(struct sk_buff *skb, unsigned int len)","start":2855,"end":2870,"lines":[{"n":2855,"t":"pskb_may_pull_reason(struct sk_buff *skb, unsigned int len)","off":false},{"n":2856,"t":"{","off":false},{"n":2857,"t":"    DEBUG_NET_WARN_ON_ONCE(len > INT_MAX);","off":false},{"n":2858,"t":"    skb_might_realloc(skb);","off":false,"k":"m","refs":[],"state":null},{"n":2859,"t":"","off":false},{"n":2860,"t":"    if (likely(len \u003c= skb_headlen(skb)))","off":false,"k":"fast","refs":[],"state":null},{"n":2861,"t":"        return SKB_NOT_DROPPED_YET;","off":false},{"n":2862,"t":"","off":false},{"n":2863,"t":"    if (unlikely(len > skb->len))","off":false},{"n":2864,"t":"        return SKB_DROP_REASON_PKT_TOO_SMALL;","off":false,"k":"short","refs":[],"state":null},{"n":2865,"t":"","off":false},{"n":2866,"t":"    if (unlikely(!__pskb_pull_tail(skb, len - skb_headlen(skb))))","off":false,"k":"slow","refs":[],"state":null},{"n":2867,"t":"        return SKB_DROP_REASON_NOMEM;","off":false},{"n":2868,"t":"","off":false},{"n":2869,"t":"    return SKB_NOT_DROPPED_YET;","off":false},{"n":2870,"t":"}","off":false}],"focus":{"m":2858,"fast":2860,"short":2864,"slow":2866},"note":null},{"type":"p","html":"三種結果。線性區夠長：什麼都不做。整個封包都不夠長：丟掉。總長夠但線性區不夠：\u003ccode>__pskb_pull_tail()\u003c/code> 把缺的位元組\u003cb>複製進線性區\u003c/b>。"},{"type":"p","html":"第三種情況可能配置一塊新的緩衝區。原本指向舊緩衝區的指標就全部失效："},{"type":"code","file":"net/core/skbuff.c","abs":"/Volumes/LinuxSrc/linux/net/core/skbuff.c","title":"void *__pskb_pull_tail(struct sk_buff *skb, int delta)","start":2901,"end":3027,"lines":[{"n":2907,"t":"    int i, k, eat = (skb->tail + delta) - skb->end;","off":false},{"n":2908,"t":"","off":false},{"n":2909,"t":"    if (!skb_frags_readable(skb))","off":false},{"n":2910,"t":"        return NULL;","off":false},{"n":2911,"t":"","off":false},{"n":2912,"t":"    if (eat > 0 || skb_cloned(skb)) {","off":false,"k":"need","refs":[],"state":null},{"n":2913,"t":"        if (pskb_expand_head(skb, 0, eat > 0 ? eat + 128 : 0,","off":false,"k":"grow","refs":[],"state":null},{"n":2914,"t":"                     GFP_ATOMIC))","off":false},{"n":2915,"t":"            return NULL;","off":false},{"n":2916,"t":"    }","off":false},{"n":2917,"t":"","off":false},{"n":2918,"t":"    BUG_ON(skb_copy_bits(skb, skb_headlen(skb),","off":false}],"focus":{"need":2912,"grow":2913},"note":null},{"type":"p","html":"看換了緩衝區之後，你先前存下的 \u003ccode>iph\u003c/code> 指著哪一塊："},{"type":"fig","fig":{"type":"tree","id":"stale","title":"緩衝區換了，先前存下的指標還指著舊的那塊","alt":"pskb_may_pull 換了緩衝區之後，skb->head 指向新的，先前取得的 iph 還指著舊的那塊，舊的可能已經釋放","width":390,"height":240,"legend":"畫的是總長夠、線性區不夠，而且真的換了緩衝區的情況。灰色那塊不能再用。","items":{"t1":{"shape":"text","x":85,"y":16,"size":14,"label":"指標"},"t2":{"shape":"text","x":290,"y":16,"size":14,"label":"記憶體"},"iph":{"shape":"box","x":85,"y":64,"w":150,"h":52,"label":"iph","sub":"pull 之前取的","tone":"red"},"old":{"shape":"box","x":290,"y":64,"w":170,"h":60,"label":"舊緩衝區","sub":"已釋放，或歸別人","tone":"mute"},"head":{"shape":"box","x":85,"y":150,"w":150,"h":52,"label":"skb->head","sub":"已經改指新的","tone":"ok"},"nw":{"shape":"box","x":290,"y":150,"w":170,"h":60,"label":"新緩衝區","sub":"header 抄在這裡","tone":"ok"},"r":{"shape":"text","x":195,"y":218,"size":14,"label":"pull 之後重新執行 iph = ip_hdr(skb)","tone":"ok"}},"edges":{"a":{"from":"iph","to":"old"},"b":{"from":"head","to":"nw"}},"hot":["iph"]}},{"type":"p","html":"kernel 只更新 skb 裡的位置，不知道你另外存了 \u003ccode>iph\u003c/code>，所以要自己重取。"},{"type":"aside","kind":"deep","html":"\u003cp>\u003ccode>skb_might_realloc()\u003c/code> 在開了 \u003ccode>CONFIG_FAIL_SKB_REALLOC\u003c/code>（錯誤注入）的 kernel 上，可以讓呼叫時故意把緩衝區搬家，讓「忘了重抓指標」的 bug 立刻出現。\u003c/p>","limit":null,"title":null},{"type":"conclude","html":"\u003cb>常見錯法：先取 \u003ccode>iph = ip_hdr(skb)\u003c/code>，再呼叫 \u003ccode>pskb_may_pull()\u003c/code>，然後繼續用舊的 \u003ccode>iph\u003c/code>。\u003c/b>呼叫之後要重新取指標。","proof":"原始碼裡 \u003ccode>__pskb_pull_tail()\u003c/code> 在線性區放不下、或 skb 是 cloned 時呼叫 \u003ccode>pskb_expand_head()\u003c/code> 換緩衝區。下一回的實驗會看到它把 frag 裡的位元組搬進線性區。","cite":[{"file":"net/core/skbuff.c","abs":"/Volumes/LinuxSrc/linux/net/core/skbuff.c","has":"if (eat > 0 || skb_cloned(skb)) {","line":2912,"approx":null}]}]},{"title":"讓收包緩衝區直接變成 skb 的資料","goal":"大一點的封包從網卡進來後不必再複製一次。","problem":"網卡把封包 DMA 到 driver 事先放好的緩衝區。如果再 \u003ccode>alloc_skb\u003c/code> 然後 \u003ccode>memcpy\u003c/code>，每個位元組多走一遍。可是很小的封包佔著一整塊大緩衝區又浪費。","lead":null,"blocks":[{"type":"p","html":"\u003ccode>virtio_net\u003c/code> 有零複製和複製兩條路，主要用長度分："},{"type":"code","file":"drivers/net/virtio_net.c","abs":"/Volumes/LinuxSrc/linux/drivers/net/virtio_net.c","title":"page_to_skb()（節錄）","start":845,"end":946,"lines":[{"n":875,"t":"    if (!NET_IP_ALIGN && len > GOOD_COPY_LEN && tailroom >= shinfo_size) {","off":false,"k":"big","refs":[],"state":null},{"n":876,"t":"        skb = virtnet_build_skb(buf, truesize, p - buf, len);","off":false,"k":"build","refs":[],"state":null},{"n":877,"t":"        if (unlikely(!skb))","off":false},{"n":878,"t":"            return NULL;","off":false},{"gap":8},{"n":887,"t":"        }","off":false},{"n":888,"t":"","off":false},{"n":889,"t":"        goto ok;","off":false},{"n":890,"t":"    }","off":false},{"n":891,"t":"","off":false},{"n":892,"t":"    /* copy small packet so we can reuse these pages for small data */","off":false},{"n":893,"t":"    skb = napi_alloc_skb(&rq->napi, GOOD_COPY_LEN);","off":false,"k":"small","refs":[],"state":null},{"n":894,"t":"    if (unlikely(!skb))","off":false},{"n":895,"t":"        return NULL;","off":false},{"n":896,"t":"","off":false},{"n":897,"t":"    /* Copy all frame if it fits skb->head, otherwise","off":false},{"n":898,"t":"     * we let virtio_net_hdr_to_skb() and GRO pull headers as needed.","off":false},{"n":899,"t":"     */","off":false},{"n":900,"t":"    if (len \u003c= skb_tailroom(skb))","off":false},{"n":901,"t":"        copy = len;","off":false},{"n":902,"t":"    else","off":false},{"n":903,"t":"        copy = ETH_HLEN;","off":false,"k":"hdr","refs":[],"state":null},{"n":904,"t":"    skb_put_data(skb, p, copy);","off":false,"k":"cp","refs":[],"state":null}],"focus":{"big":875,"build":876,"small":893,"cp":904,"hdr":903},"note":null},{"type":"p","html":"三種結果。一，超過 \u003ccode>GOOD_COPY_LEN\u003c/code>（128）而且尾端放得下 \u003ccode>skb_shared_info\u003c/code>：直接在原緩衝區上蓋一個 skb，零複製。否則配一個小的 skb，再看它的大小。二，整個封包放得進它的 tailroom：全部複製，緩衝區還回去重用。三，放不下：只複製 14 位元組的 Ethernet header，其餘留在原緩衝區掛成 frag。這塊緩衝區歸 skb 所有，不能歸還。"},{"type":"p","html":"蓋出來的 skb，headroom 只有 \u003ccode>p - buf\u003c/code> 這麼大。在我們量的這台上是 12 位元組，就是 virtio 自己放在封包前面的 header。要在這種封包前面加東西（轉送、封裝），headroom 不夠。所以 push 之前要先問：","cite":[{"file":"include/uapi/linux/virtio_net.h","abs":"/Volumes/LinuxSrc/linux/include/uapi/linux/virtio_net.h","has":"__virtio16 num_buffers;","line":191,"approx":191}]},{"type":"code","file":"include/linux/skbuff.h","abs":"/Volumes/LinuxSrc/linux/include/linux/skbuff.h","title":"static inline int __skb_cow(struct sk_buff *skb, unsigned int headroom, …)","start":3897,"end":3909,"lines":[{"n":3897,"t":"static inline int __skb_cow(struct sk_buff *skb, unsigned int headroom,","off":false},{"n":3898,"t":"                int cloned)","off":false},{"n":3899,"t":"{","off":false},{"n":3900,"t":"    int delta = 0;","off":false},{"n":3901,"t":"","off":false},{"n":3902,"t":"    if (headroom > skb_headroom(skb))","off":false,"k":"need","refs":[],"state":null},{"n":3903,"t":"        delta = headroom - skb_headroom(skb);","off":false},{"n":3904,"t":"","off":false},{"n":3905,"t":"    if (delta || cloned)","off":false},{"n":3906,"t":"        return pskb_expand_head(skb, ALIGN(delta, NET_SKB_PAD), 0,","off":false,"k":"re","refs":[],"state":null},{"n":3907,"t":"                    GFP_ATOMIC);","off":false},{"n":3908,"t":"    return 0;","off":false},{"n":3909,"t":"}","off":false}],"focus":{"need":3902,"re":3906},"note":null},{"type":"p","html":"\u003ccode>skb_cow()\u003c/code> 和 \u003ccode>skb_cow_head()\u003c/code> 都走這裡。空間不夠或緩衝區被共用時，換一塊新的。回傳值一定要檢查。IP 轉送就先呼叫 \u003ccode>skb_cow()\u003c/code> 才改 header。","cite":[{"file":"net/ipv4/ip_forward.c","abs":"/Volumes/LinuxSrc/linux/net/ipv4/ip_forward.c","has":"if (skb_cow(skb, LL_RESERVED_SPACE(rt->dst.dev)+rt->dst.header_len))","line":144,"approx":null}]},{"type":"fig","fig":{"type":"table","id":"alloc","title":"virtio_net 三種建法","cols":["","蓋在原緩衝區","全部複製","只複製 header"],"rows":[{"cells":["條件","超過 128 B 且 tailroom 夠","放得進小 skb","其他"]},{"cells":["線性區","收包緩衝區","整個封包","Ethernet header"]},{"cells":["其餘資料","無","無","原緩衝區，掛 frag"]},{"cells":["原緩衝區","歸 skb","歸還重用","歸 skb"]}],"caption":"第一種還要求架構的 NET_IP_ALIGN 是 0，arm64 符合。表中第三欄是 mergeable 緩衝區的做法（這台用的）。"}},{"type":"conclude","html":"\u003cb>手法：能直接用就不複製，小的就複製。\u003c/b>門檻是一個常數，換到的是記憶體利用率。","proof":"GDB 量到收到的 576 位元組封包 \u003ccode>head_frag=1\u003c/code>、\u003ccode>mac_header=12\u003c/code>、\u003ccode>end=1216\u003c/code>、\u003ccode>data_len=0\u003c/code>：資料就在原本的 page fragment 裡。"}]}],"minutes":13,"prev":null,"nextCh":{"n":2,"title":"資料分散在很多塊，還能被很多人共用","href":"02-skb-frags.html","ready":true},"toc":[{"n":1,"title":"剝 header 只移指標","href":"01-skb-pointers.html"},{"n":2,"title":"資料分散在很多塊，還能被很多人共用","href":"02-skb-frags.html"},{"n":3,"title":"中斷只叫人，工作用輪詢","href":"03-napi.html"},{"n":4,"title":"交給協定層之前先併包","href":"04-gro.html"},{"n":5,"title":"送出去：排隊、交給 driver、回收","href":"05-tx.html"},{"n":6,"title":"把收包工作分給多顆 CPU","href":"06-steering.html"}],"meta":{"branch":"HEAD","commit":"87b69755cfd3","sha":"87b69755cfd30f028f8f8822a7f1ea88036f7d88","dirty":[],"generated":"2026-12-25 15:19","config":{"path":"/Users/robert/Desktop/linux-tutor/builds/b3/.config","hash":"11bfbc94145caa1a"},"files":["include/linux/skbuff.h","net/core/skbuff.c","net/ipv4/tcp.c","include/net/neighbour.h","net/ethernet/eth.c","net/ipv4/ip_input.c","drivers/net/virtio_net.c"],"variant":"Linux 7.4（87b69755cfd3），arm64，build B3：CONFIG_VIRTIO_NET、CONFIG_RPS、CONFIG_BQL、CONFIG_NET_SCHED 開啟，HZ=250；CONFIG_PREEMPT_RT、CONFIG_DEBUG_NET 未開。QEMU TCG，2 vCPU，user 模式網路。","root":"/Volumes/LinuxSrc/linux"}};
 /*__END__*/
 (function () {
 'use strict';
@@ -340,7 +1487,10 @@ function drawMemory(f, host, stateName) {
 }
 
 function drawFlow(f, host, ctx) {
-  const nodes = f.nodes, cols = Math.max(...nodes.map(n => n.col)) + 1, rows = Math.max(...nodes.map(n => n.row)) + 1;
+  // 有些圖的 col/row 從 1 開始：減掉最小值，左邊和上面才不會空一格
+  const c0 = Math.min(...f.nodes.map(n => n.col)), r0 = Math.min(...f.nodes.map(n => n.row));
+  const nodes = f.nodes.map(n => ({ ...n, col: n.col - c0, row: n.row - r0 }));
+  const cols = Math.max(...nodes.map(n => n.col + (n.span || 1))), rows = Math.max(...nodes.map(n => n.row)) + 1;
   const W = 820, padX = 12, nw = Math.min(f.nodeW || 168, (W - padX * 2) / cols - 22), nh = f.nodeH || 54, rowH = nh + (f.gapY || 46);
   const colW = (W - padX * 2) / cols, H = rows * rowH - (f.gapY || 46) + 24;
   // a node is as wide as its label needs (up to its column span), centred in its cell
@@ -438,7 +1588,7 @@ const FIGS = {}; // id -> {f, host, sel}
 function figure(f, ctx) {
   const box = document.createElement('figure'); box.className = 'fig'; box.id = 'fig-' + f.id; box.dataset.ref = f.id;
   const states = f.type === 'memory' && f.states && f.states.length > 1 ? f.states : null;
-  box.innerHTML = `<div class="ft">${f.title ? `<span class="t">${esc(f.title)}</span>` : ''}${states ? `<div class="tabs">${states.map((s, i) => `<button type="button" data-st="${esc(s.name)}" class="${i ? '' : 'on'}">${esc(s.name)}</button>`).join('')}</div>` : ''}${f.hint !== false && (states || f.type === 'flow' || f.type === 'memory') ? '<span class="fx-hint">滑過程式碼或虛線字，圖上會亮</span>' : ''}</div><div class="body"></div>${f.type === 'memory' ? '<p class="stnote"></p>' : ''}${f.caption ? `<figcaption>${f.caption}</figcaption>` : ''}`;
+  box.innerHTML = `<div class="ft">${f.title ? `<span class="t">${esc(f.title)}</span>` : ''}${['flow', 'memory', 'queue'].includes(f.type) ? '<span class="fx-swipe">可左右滑動</span>' : ''}${states ? `<div class="tabs">${states.map((s, i) => `<button type="button" data-st="${esc(s.name)}" class="${i ? '' : 'on'}">${esc(s.name)}</button>`).join('')}</div>` : ''}${f.hint !== false && (states || f.type === 'flow' || f.type === 'memory') ? '<span class="fx-hint">滑過程式碼或虛線字，圖上會亮</span>' : ''}</div><div class="body"></div>${f.type === 'memory' ? '<p class="stnote"></p>' : ''}${f.caption ? `<figcaption>${f.caption}</figcaption>` : ''}`;
   const host = $('.body', box);
   const rec = FIGS[f.id] = { f, host, box, sel: states ? states[0].name : null };
   rec.show = name => {

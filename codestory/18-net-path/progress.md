@@ -258,3 +258,9 @@ ref 要改的行（ref 只能指同一節的圖）：
 - 做 19 張：第 1 回 two、push（動畫）、marks、stale；第 2 回 nl、dr、cow（動畫）、ts；第 3 回 np、own（動畫）、who；第 4 回 fit、merge（動畫）；第 5 回 help、done、race；第 6 回 split、hand（動畫）、rfs。第 3 回 `batch` 不做：實測表 `m` 和前後正文已經說明批次。
 - 動畫節錄混了多個函式或多個角色時，在該段開頭放一行註解（src 同格放 `[]`）。程式碼行在 390 寬不能折行。一步只變一件事。`if` 有 `goto`、`return` 時要寫出右大括號，照字面讀不能讀反。
 - 紅色只用在出錯。假想的錯誤情形要在圖內標「假設」。legend 最多三句，用「灰色」指灰色格子。
+
+#### 補圖結果（2026-12-25）
+- 完成 19 張：two、push（動畫）、marks、stale、nl、dr、cow（動畫）、ts、np、own（動畫）、who、fit、merge（動畫）、help、done、race、split、hand（動畫）、rfs。
+- 事實審查：1 個 P1（第 6 回 proof 把 GRO 併完的 skb 數當成線上封包數，主 agent 寫錯）已修，4 個 P2 已修。新手審查：沒有 P1，P2 已處理。
+- 正文修正：payload 放在另外的 page；`dataref` 低 30 位／高 2 位；拿到 `false` 才關回中斷；送滿 64 個才交棒；`SCHED` 是 0 才排程；RFS 換 CPU 的條件。
+- 未驗證：`own`、`who`、`help`、`race`、`rfs` 的時序只依原始碼；`ts` 的 1792 是計算值；`marks` 的 46、54 是計算值；`merge` 走哪條分支只有旁證；一批多個 skb 時的 IPI 次數沒有量。

@@ -3,6 +3,8 @@ const { P, r, series } = require('./_common.js');
 const D = 'net/core/dev.c';
 const V = 'drivers/net/virtio_net.c';
 const S = 'net/sched/sch_generic.c';
+const L = (x, y, label, o = {}) => ({ shape: 'text', x, y, label, size: 14, anchor: 'start', ...o });
+const bar = (x1, x2, y, label, tone = 'plain') => ({ shape: 'bar', x: x1, y, w: x2 - x1, h: 28, label, tone });
 
 P.chapter({ series, n: 5 })
 .recall('前面四回跟著封包從網卡走到 IP 層。反方向的起點是上層把 header 都 push 好，呼叫 <code>dev_queue_xmit()</code>。')
@@ -55,6 +57,18 @@ P.chapter({ series, n: 5 })
 .code({ file: D, fn: 'static inline int __dev_xmit_skb(struct sk_buff *skb, struct Qdisc *q,', from: 'if (q->flags & TCQ_F_NOLOCK) {', to: 'to_free2 = qdisc_run(q);', title: '__dev_xmit_skb()：NOLOCK qdisc（節錄）',
   focus: { by: 'if (q->flags & TCQ_F_CAN_BYPASS && nolock_qdisc_is_empty(q) &&', direct: 'if (sch_direct_xmit(skb, q, dev, txq, NULL, true) &&', enq: { has: 'rc = dev_qdisc_enqueue(skb, q, &to_free, txq);', near: 4420 } } })
 .p('<code>qdisc_run_begin()</code> 保證同一時間只有一個 CPU 在清這個 qdisc。其他人入隊後就能走。拿鎖型的 qdisc 則把 skb 先丟進無鎖的 <code>defer_list</code>，第一個丟的人負責拿鎖處理整串。', { cite: ['net/core/dev.c', '* If defer_list was not empty, we know the cpu which queued'] })
+.p('下圖看 CPU0 還在送的時候，CPU1 和 CPU2 做了什麼：')
+.fig({ type: 'timeline', id: 'help', title: '一顆 CPU 負責清佇列，其他人入隊就走',
+  alt: 'CPU0 正在送自己的封包時，CPU1 和 CPU2 各把一個封包放進佇列就離開；CPU0 送完自己的，再把佇列裡的兩個也送掉',
+  width: 390, height: 250, legend: '不按比例，畫的是 pfifo_fast，一開始佇列是空的。',
+  items: { h: L(60, 18, '時間 →'), l0: L(12, 54, 'CPU0'), l1: L(12, 98, 'CPU1'), l2: L(12, 142, 'CPU2'), l3: L(12, 186, '佇列'),
+    a: bar(60, 206, 54, '送自己的封包'), b: bar(210, 340, 54, '把 1、2 也送掉', 'ok'),
+    c: bar(80, 136, 98, '放入 1', 'accent'), c2: bar(140, 340, 98, '離開，做別的事', 'mute'),
+    d: bar(140, 196, 142, '放入 2', 'accent'), d2: bar(200, 340, 142, '離開，做別的事', 'mute'),
+    q0: bar(60, 132, 186, '空的', 'mute'), q1: bar(136, 192, 186, '1', 'accent'), q2: bar(196, 256, 186, '1、2', 'accent'), q3: bar(260, 340, 186, '空的', 'mute'),
+    r: L(12, 228, 'CPU1、CPU2 都不用等 CPU0 送完', { tone: 'ok' }) },
+  edges: {}, hot: ['b', 'c', 'd'] })
+.p('CPU1 搶不到時會設 <code>MISSED</code>。CPU0 放手時看到它還設著，就再排一次，和第 3 回的 <code>MISSED</code> 是同一招。', { cite: ['include/net/sch_generic.h', 'if (test_and_set_bit(__QDISC_STATE_MISSED, &qdisc->state))'] })
 .p('真正交給 driver 前，拿的是<b>這個 TX 佇列</b>的鎖：')
 .code({ file: S, fn: 'bool sch_direct_xmit(struct sk_buff *skb, struct Qdisc *q,', from: 'if (validate)', to: 'HARD_TX_UNLOCK(dev, txq);', title: 'sch_direct_xmit()（節錄）',
   skip: [['#ifdef CONFIG_XFRM_OFFLOAD', '#endif']],
@@ -62,7 +76,7 @@ P.chapter({ series, n: 5 })
 .p('<code>validate_xmit_skb_list()</code> 在鎖外面做裝置做不到的事：軟體 checksum、軟體 GSO 分段、線性化。driver 收到的 skb 保證符合它宣告的 <code>features</code>。', { cite: ['net/core/dev.c', 'static struct sk_buff *validate_xmit_skb(struct sk_buff *skb, struct net_device *dev, bool *again)'] })
 .p('清佇列也有上限，跟 NAPI 一樣的道理：')
 .code({ file: S, fn: 'void __qdisc_run(struct Qdisc *q)', focus: { q: 'int quota = READ_ONCE(net_hotdata.dev_tx_weight);', y: '__netif_schedule(q);' } })
-.p('超過 <code>dev_tx_weight</code>（64）就交給 <code>NET_TX_SOFTIRQ</code> 接手，不讓一個送資料的 thread 幫全世界做苦工。')
+.p('送滿 <code>dev_tx_weight</code>（64）個就停手，剩下的由 <code>NET_TX_SOFTIRQ</code> 接手（<code>pfifo_fast</code> 走上面那支：先記下 <code>MISSED</code>，放手時才排程），不讓一個送資料的 thread 幫全世界做苦工。')
 .conclude('driver 的 <code>ndo_start_xmit</code> 在 <code>__netif_tx_lock</code> 和 BH 關閉下執行。<b>同一個 TX 佇列不會並行進入。</b>（<code>dev-&gt;lltx</code> 的軟體裝置例外。）',
   { proof: '上傳 8 MiB：ftrace 的 <code>start_xmit</code> 旗標欄是 <code>b..2.</code> 或 <code>b.s3.</code>，BH 都關著。', cite: ['Documentation/networking/netdevices.rst', 'Synchronization: __netif_tx_lock spinlock.'] })
 
@@ -81,7 +95,17 @@ P.chapter({ series, n: 5 })
 .section('在裝置送完之後回收', {
   goal: '裝置讀完資料後，skb 才釋放，並且回報送完多少。',
   problem: '<code>start_xmit</code> 回傳時，裝置還沒讀資料（DMA 是非同步的）。太早釋放就送出垃圾。' })
-.p('裝置用完緩衝區後發 TX 中斷。<code>skb_xmit_done()</code> 一樣只排 napi，由 <code>virtnet_poll_tx()</code> 回收：')
+.p('裝置用完緩衝區後發 TX 中斷。<code>skb_xmit_done()</code> 一樣只排 napi，由 <code>virtnet_poll_tx()</code> 回收。下圖看 skb 要留到什麼時候：')
+.fig({ type: 'timeline', id: 'done', title: '送出函式回傳了，封包的記憶體還不能放',
+  alt: 'start_xmit 很快回傳，網卡之後才讀封包資料，讀完發完成中斷，poll 回收時才釋放 skb',
+  width: 390, height: 246, legend: '不按比例。完成中斷只負責排程，釋放是「回收」這一格做的事，在 virtnet_poll_tx() 裡。',
+  items: { v1: { shape: 'vline', x: 142, y: 108, h: 148 }, n1: L(142, 20, '回傳 OK', { anchor: 'middle' }), v2: { shape: 'vline', x: 272, y: 108, h: 148 }, n2: L(272, 20, '完成中斷', { anchor: 'middle' }),
+    l1: L(12, 60, 'CPU'), l2: L(12, 110, '網卡'), l3: L(12, 160, 'skb'),
+    a: bar(56, 138, 60, '放上 ring'), a2: bar(146, 268, 60, '做別的事', 'mute'), p: bar(276, 346, 60, '回收', 'ok'),
+    b: bar(168, 268, 110, '讀封包資料', 'accent'), c: bar(56, 311, 160, '還不能釋放', 'warn'),
+    r: L(12, 212, '假設「回傳 OK」就釋放：網卡會讀到垃圾', { tone: 'red' }) },
+  edges: {}, hot: ['c', 'b'] })
+.p('所以釋放的動作放在回收這一步，不在 <code>start_xmit</code>：')
 .code({ file: V, fn: 'static int virtnet_poll_tx(struct napi_struct *napi, int budget)', from: 'txq = netdev_get_tx_queue(vi->dev, index);', to: 'virtnet_tx_wake_queue(vi, sq);', title: 'virtnet_poll_tx()（節錄）',
   focus: { l: '__netif_tx_lock(txq, raw_smp_processor_id());', f: 'free_old_xmit(sq, txq, !!budget);', w: 'virtnet_tx_wake_queue(vi, sq);' } })
 .code({ file: V, fn: 'static void __free_old_xmit(struct send_queue *sq, struct netdev_queue *txq,', from: 'while ((ptr = virtqueue_get_buf(sq->vq, &len)) != NULL) {', to: 'napi_consume_skb(skb, in_napi);', title: '__free_old_xmit()（節錄）',
@@ -99,14 +123,19 @@ P.chapter({ series, n: 5 })
 .code({ file: 'include/linux/netdevice.h', fn: 'enum netdev_queue_state_t {', focus: { d: '__QUEUE_STATE_DRV_XOFF,', s: '__QUEUE_STATE_STACK_XOFF,' } })
 .p('<code>DRV_XOFF</code> 是 driver 停的（ring 滿）。<code>STACK_XOFF</code> 是 BQL 停的（在飛的位元組太多）。任一個設著就不送。')
 .code({ file: V, fn: 'static bool tx_may_stop(struct virtnet_info *vi,', from: 'if (sq->vq->num_free < MAX_SKB_FRAGS + 2) {', to: 'netif_tx_stop_queue(txq);', title: 'tx_may_stop()（節錄）', focus: { c: 'if (sq->vq->num_free < MAX_SKB_FRAGS + 2) {', s: 'netif_tx_stop_queue(txq);' } })
-.p('留 <code>MAX_SKB_FRAGS + 2</code> 格，保證下一個最多 frag 的 skb 放得下。停完之後 driver 重新開 TX 中斷並再檢查一次，原因和上一回「開中斷後再看一次」相同。新 driver 不用手寫，用 <code>netif_txq_maybe_stop()</code>，它內建「停、barrier、再查」。完成端要配 <code>netif_txq_completed_wake()</code>，兩個 barrier 才成對。', { cite: ['include/net/netdev_queues.h', '* The netif_txq_maybe_stop() and __netif_txq_completed_wake()'] })
-.p('<code>virtio_net</code> 沒用這組 helper。它的停和叫醒都在 <code>__netif_tx_lock</code> 下：<code>start_xmit</code> 本來就持有，<code>virtnet_poll_tx()</code> 自己拿，<code>virtnet_poll_cleantx()</code> 用 trylock。兩邊不會同時執行。helper 是給完成端不拿鎖的 driver：')
-.fig({ type: 'table', id: 'race', title: '雙 CPU 時間軸（helper 的無鎖做法，時間由上往下）', cols: ['時間', 'CPU0：送出（持有 __netif_tx_lock）', 'CPU1：完成（NAPI，不拿 tx lock）'], rows: [
-  { cells: ['t1', '放上 ring，更新 producer，發現快滿', '回收描述元，更新 consumer'] },
-  { cells: ['t2', 'netif_tx_stop_queue()', 'BQL 記帳 netdev_txq_completed_mb()'] },
-  { cells: ['t3', 'barrier：smp_mb__after_atomic()', 'barrier（在上一步裡）'] },
-  { cells: ['t4', '重查空位：夠了就 netif_tx_start_queue()', '查停止位：停著且空位夠就 netif_tx_wake_queue()'] } ],
-  caption: '兩欄的相對快慢不固定。兩邊都是「先寫自己的、barrier、再讀對方的」，所以至少一邊看得到對方：不會停了沒人叫醒。' })
+.p('留 <code>MAX_SKB_FRAGS + 2</code> 格，保證下一個最多 frag 的 skb 放得下。停完之後 driver 重新開 TX 中斷並再檢查一次，原因和第 3 回「開中斷後再看一次」相同。新 driver 不用手寫，用 <code>netif_txq_maybe_stop()</code>，它內建「停、barrier、再查」。完成端要配 <code>netif_txq_completed_wake()</code>，兩個 barrier 才成對。', { cite: ['include/net/netdev_queues.h', '* The netif_txq_maybe_stop() and __netif_txq_completed_wake()'] })
+.p('<code>virtio_net</code> 沒用這組 helper。它的停和叫醒都在 <code>__netif_tx_lock</code> 下：<code>start_xmit</code> 本來就持有，<code>virtnet_poll_tx()</code> 自己拿，<code>virtnet_poll_cleantx()</code> 用 trylock。兩邊不會同時執行。helper 是給完成端不拿鎖的 driver。下圖比較回收得早和回收得晚：')
+.fig({ type: 'timeline', id: 'race', title: '停下來之後再看一次，就不會停了沒人叫醒',
+  alt: '第一種情形：完成端先回收完，看到佇列沒停就離開，送出端停下後再看一次，看到空位就自己重開。第二種情形：送出端先停，再看仍沒空位就離開，完成端回收後看到停止位，叫醒佇列',
+  width: 390, height: 352, legend: '「停」是停佇列，不按比例。畫的是完成端不拿鎖的 helper，virtio_net 兩邊都拿鎖，不會這樣交錯。「全回收」表示 ring 裡沒有還在送的封包，之後不會再有完成中斷。',
+  items: { t1: L(12, 18, '回收得早：送出端自己發現', { tone: 'ok' }), h: L(330, 18, '時間 →'), l1: L(12, 54, '送出'), l2: L(12, 98, '完成'),
+    a1: bar(52, 122, 54, 'ring 快滿'), b1: bar(126, 173, 98, '全回收', 'ok'), b2: bar(177, 243, 98, '看：沒停', 'mute'), a2: bar(247, 280, 54, '停', 'warn'), a3: bar(284, 384, 54, '再看：有空位', 'ok'),
+    r1: L(12, 136, '送出端自己重開佇列'), r0: L(12, 162, '假設不再看：完成端已看過，沒人會叫醒', { tone: 'red' }),
+    t2: L(12, 214, '回收得晚：完成端來叫醒', { tone: 'ok' }), l3: L(12, 250, '送出'), l4: L(12, 294, '完成'),
+    c1: bar(52, 122, 250, 'ring 快滿'), c2: bar(126, 158, 250, '停', 'warn'), c3: bar(162, 240, 250, '再看：還滿', 'mute'), d1: bar(244, 298, 294, '全回收', 'ok'), d2: bar(302, 384, 294, '停著：叫醒', 'ok'),
+    r2: L(12, 332, '送出端停著離開，由完成端重開佇列') },
+  edges: {}, hot: ['a3', 'd2'] })
+.p('兩邊的相對快慢不固定，但都是「先寫自己的、barrier、再讀對方的」，所以至少一邊看得到對方。送出端的 barrier 是 <code>smp_mb__after_atomic()</code>，完成端的在 <code>netdev_txq_completed_mb()</code> 裡。barrier 為什麼要兩邊都有見 Ch9 第 2 回，拿同一把鎖的做法見 Ch14 第 5 回。', { cite: [['include/net/netdev_queues.h', '* Pairs with a barrier in __netif_txq_completed_wake(). '], ['include/net/netdev_queues.h', 'netdev_txq_completed_mb(txq, pkts, bytes);']] })
 .p('叫醒要清位元，還要讓 qdisc 再跑一次：')
 .code({ file: D, fn: 'void netif_tx_wake_queue(struct netdev_queue *dev_queue)', focus: { c: 'if (test_and_clear_bit(__QUEUE_STATE_DRV_XOFF, &dev_queue->state)) {', s: '__netif_schedule(q);' } })
 .p('BQL 的對應部分：送出時超過上限就設 <code>STACK_XOFF</code>，設完用 barrier 再查一次；完成時算出有餘裕才清掉並排程。上限由 <code>dql</code> 依實際完成速度自動調整。')

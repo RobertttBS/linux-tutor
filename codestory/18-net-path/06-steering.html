@@ -204,13 +204,438 @@ svg g.go{cursor:pointer}
   .hero h1{font-size:26px} .ix-hero h1{font-size:28px}
   .pn{grid-template-columns:1fr}
 }
-@media (max-width:640px){ .tbl th{min-width:4.5em} figure.fig .body{overflow-x:auto} figure.fig svg{width:auto;min-width:680px} }
+figure.fig .fx-swipe{display:none;font-size:13px;color:var(--mute)}
+@media (max-width:640px){ figure.fig .fx-swipe{display:inline} figure.fig{padding-left:7px;padding-right:7px;margin-left:-12px;margin-right:-12px} .tbl th{min-width:4.5em} figure.fig .body{overflow-x:auto} figure.fig svg{width:auto;min-width:680px} }
 @media print{ .top,nav.toc{display:none} .wrap{display:block} body{background:#fff} }
 @media (prefers-reduced-motion: reduce){
   html{scroll-behavior:auto}
   svg [data-ref]{transition:none}
 }
 /* anim / tree / timeline：播放器樣式只在用到的頁面內嵌，外觀沿用本頁的 token */
+/* anim-figure player styles. Host vars (--panel --ink --mute --line --accent --active --chg) win when defined. */
+:root {
+  --af-bg: #f6f7f9;
+  --af-panel: #ffffff;
+  --af-ink: #1c2330;
+  --af-mute: #545e6e;
+  --af-line: #dfe3ea;
+  --af-accent: #174699;
+  --af-accent-stroke: #2f6fdd;
+  --af-active: #fff3bf;
+  --af-chg: #8f6000;
+  --af-plain-fill: #f8f9fb;
+  --af-plain-stroke: #9aa4b4;
+  --af-accent-fill: #edf3fe;
+  --af-ok-fill: #ebf7ef;
+  --af-ok-stroke: #257a44;
+  --af-ok-ink: #196134;
+  --af-warn-fill: #fff7df;
+  --af-warn-stroke: #a06a00;
+  --af-warn-ink: #7a5200;
+  --af-red-fill: #c23030;
+  --af-red-stroke: #8e1f1f;
+  --af-red-ink: #ffffff;
+  --af-red-text: #a32626;
+  --af-blk-fill: #2b3340;
+  --af-blk-stroke: #1c2330;
+  --af-blk-ink: #ffffff;
+  --af-mute-fill: #f1f3f6;
+  --af-mute-stroke: #7a8494;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --af-bg: #12151b;
+    --af-panel: #1b2029;
+    --af-ink: #e4e8ef;
+    --af-mute: #9aa7ba;
+    --af-line: #2c3441;
+    --af-accent: #a8c9ff;
+    --af-accent-stroke: #6ea3ff;
+    --af-active: #3d3510;
+    --af-chg: #e8b931;
+    --af-plain-fill: #232a35;
+    --af-plain-stroke: #586477;
+    --af-accent-fill: #1b2b4a;
+    --af-ok-fill: #173124;
+    --af-ok-stroke: #4ac97a;
+    --af-ok-ink: #8de0ad;
+    --af-warn-fill: #382c10;
+    --af-warn-stroke: #e0ac22;
+    --af-warn-ink: #f7d26a;
+    --af-red-fill: #b82d2d;
+    --af-red-stroke: #e57070;
+    --af-red-ink: #ffffff;
+    --af-red-text: #ff9d9d;
+    --af-blk-fill: #090c10;
+    --af-blk-stroke: #6e7b91;
+    --af-blk-ink: #f2f5fa;
+    --af-mute-fill: #1e242e;
+    --af-mute-stroke: #6c788b;
+  }
+}
+
+:root[data-theme="dark"] {
+  --af-bg: #12151b;
+  --af-panel: #1b2029;
+  --af-ink: #e4e8ef;
+  --af-mute: #9aa7ba;
+  --af-line: #2c3441;
+  --af-accent: #a8c9ff;
+  --af-accent-stroke: #6ea3ff;
+  --af-active: #3d3510;
+  --af-chg: #e8b931;
+  --af-plain-fill: #232a35;
+  --af-plain-stroke: #586477;
+  --af-accent-fill: #1b2b4a;
+  --af-ok-fill: #173124;
+  --af-ok-stroke: #4ac97a;
+  --af-ok-ink: #8de0ad;
+  --af-warn-fill: #382c10;
+  --af-warn-stroke: #e0ac22;
+  --af-warn-ink: #f7d26a;
+  --af-red-fill: #b82d2d;
+  --af-red-stroke: #e57070;
+  --af-red-ink: #ffffff;
+  --af-red-text: #ff9d9d;
+  --af-blk-fill: #090c10;
+  --af-blk-stroke: #6e7b91;
+  --af-blk-ink: #f2f5fa;
+  --af-mute-fill: #1e242e;
+  --af-mute-stroke: #6c788b;
+}
+
+.af-fig {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 16px;
+  background: var(--panel, var(--af-panel));
+  color: var(--ink, var(--af-ink));
+  border: 1px solid var(--line, var(--af-line));
+  border-radius: 10px;
+  font: 16px/1.6 system-ui, "PingFang TC", "Noto Sans TC", sans-serif;
+  overflow-x: hidden;
+}
+
+.af-fig:focus-visible {
+  outline: 2px solid var(--accent, var(--af-accent-stroke));
+  outline-offset: 2px;
+}
+
+.af-title {
+  margin: 0 0 10px;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.af-stage {
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.af-svg {
+  display: block;
+  margin: 0 auto;
+  width: 100%;
+  height: auto;
+  font-family: system-ui, "PingFang TC", "Noto Sans TC", sans-serif;
+}
+
+.af-legend {
+  margin: 8px 0 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--mute, var(--af-mute));
+}
+
+.af-code-wrap {
+  margin: 10px 0 0;
+  border: 1px solid var(--line, var(--af-line));
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.af-cite {
+  padding: 3px 10px;
+  font: 12px/1.4 ui-monospace, Menlo, Consolas, monospace;
+  color: var(--mute, var(--af-mute));
+  border-bottom: 1px solid var(--line, var(--af-line));
+  background: var(--af-plain-fill);
+}
+
+.af-code {
+  margin: 0;
+  padding: 4px 0;
+  font: 13px/1.65 ui-monospace, Menlo, Consolas, monospace;
+  overflow-x: auto;
+  max-width: 100%;
+}
+
+.af-line {
+  display: block;
+  width: max-content;
+  min-width: 100%;
+  box-sizing: border-box;
+  padding: 0 10px;
+  border-left: 3px solid transparent;
+  white-space: pre;
+}
+
+.af-line.af-on {
+  background: var(--active, var(--af-active));
+  border-left-color: var(--chg, var(--af-chg));
+  font-weight: 600;
+}
+
+.af-cap {
+  display: grid;
+  margin: 10px 0 8px;
+  line-height: 1.65;
+}
+
+.af-cap > span {
+  grid-area: 1 / 1;
+}
+
+.af-cap-sizer {
+  visibility: hidden;
+}
+
+.af-cap-live {
+  visibility: visible;
+}
+
+.af-ctrl {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.af-btn {
+  font: inherit;
+  font-size: 14px;
+  color: var(--ink, var(--af-ink));
+  background: transparent;
+  border: 1px solid var(--line, var(--af-line));
+  border-radius: 6px;
+  padding: 4px 14px;
+  cursor: pointer;
+}
+
+.af-btn:hover:not(:disabled) {
+  border-color: var(--mute, var(--af-mute));
+}
+
+.af-btn:focus-visible {
+  outline: 2px solid var(--accent, var(--af-accent-stroke));
+  outline-offset: 2px;
+}
+
+.af-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.af-count {
+  margin-left: 4px;
+  font-size: 14px;
+  color: var(--mute, var(--af-mute));
+  font-variant-numeric: tabular-nums;
+}
+
+/* SVG shapes and tones */
+.af-arr {
+  fill: var(--mute, var(--af-mute));
+}
+
+.af-arr-hot {
+  fill: var(--chg, var(--af-chg));
+}
+
+.af-edge line {
+  stroke: var(--mute, var(--af-mute));
+  stroke-width: 2;
+}
+
+.af-edge.af-dashed line {
+  stroke-dasharray: 6 4;
+}
+
+.af-edge.af-hot line {
+  stroke: var(--chg, var(--af-chg));
+  stroke-width: 4;
+}
+
+.af-edge-label {
+  font-size: 13px;
+  font-weight: 600;
+  fill: var(--ink, var(--af-ink));
+  paint-order: stroke fill;
+  stroke: var(--panel, var(--af-panel));
+  stroke-width: 5px;
+  stroke-linejoin: round;
+}
+
+.af-edge-label.af-hot {
+  font-weight: 700;
+}
+
+.af-body {
+  stroke-width: 2;
+}
+
+.af-label {
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.af-sub {
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.af-bar-label {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.af-free-text {
+  font-weight: 600;
+  fill: var(--ink, var(--af-ink));
+}
+.af-tone-accent .af-free-text { fill: var(--af-accent); }
+.af-tone-ok .af-free-text { fill: var(--af-ok-ink); }
+.af-tone-warn .af-free-text { fill: var(--af-warn-ink); }
+.af-tone-red .af-free-text { fill: var(--af-red-text); }
+.af-tone-mute .af-free-text { fill: var(--af-mute-ink, var(--mute)); }
+
+.af-hot-ring {
+  fill: none;
+  stroke: var(--chg, var(--af-chg));
+  stroke-width: 2;
+  stroke-dasharray: 4 3;
+}
+
+.af-text-hot {
+  fill: var(--active, var(--af-active));
+  stroke: var(--chg, var(--af-chg));
+  stroke-width: 2;
+}
+
+.af-item.af-hot .af-body {
+  stroke: var(--chg, var(--af-chg));
+  stroke-width: 3.5;
+}
+
+.af-shape-vline .af-body {
+  stroke: var(--mute, var(--af-mute));
+  stroke-width: 2;
+  stroke-dasharray: 5 4;
+}
+
+.af-shape-vline.af-hot .af-body {
+  stroke: var(--chg, var(--af-chg));
+  stroke-width: 4;
+  stroke-dasharray: none;
+}
+
+/* Tones */
+.af-tone-plain .af-body {
+  fill: var(--af-plain-fill);
+  stroke: var(--af-plain-stroke);
+}
+.af-tone-plain .af-label,
+.af-tone-plain .af-sub,
+.af-tone-plain .af-bar-label {
+  fill: var(--ink, var(--af-ink));
+}
+
+.af-tone-accent .af-body {
+  fill: var(--af-accent-fill);
+  stroke: var(--af-accent-stroke);
+}
+.af-tone-accent .af-label,
+.af-tone-accent .af-sub,
+.af-tone-accent .af-bar-label {
+  fill: var(--af-accent);
+}
+
+.af-tone-ok .af-body {
+  fill: var(--af-ok-fill);
+  stroke: var(--af-ok-stroke);
+}
+.af-tone-ok .af-label,
+.af-tone-ok .af-sub,
+.af-tone-ok .af-bar-label {
+  fill: var(--af-ok-ink);
+}
+
+.af-tone-warn .af-body {
+  fill: var(--af-warn-fill);
+  stroke: var(--af-warn-stroke);
+}
+.af-tone-warn .af-label,
+.af-tone-warn .af-sub,
+.af-tone-warn .af-bar-label {
+  fill: var(--af-warn-ink);
+}
+
+.af-tone-red .af-body {
+  fill: var(--af-red-fill);
+  stroke: var(--af-red-stroke);
+}
+.af-tone-red .af-label,
+.af-tone-red .af-sub,
+.af-tone-red .af-bar-label {
+  fill: var(--af-red-ink);
+}
+
+.af-tone-black .af-body {
+  fill: var(--af-blk-fill);
+  stroke: var(--af-blk-stroke);
+}
+.af-tone-black .af-label,
+.af-tone-black .af-sub,
+.af-tone-black .af-bar-label {
+  fill: var(--af-blk-ink);
+}
+
+.af-tone-mute .af-body {
+  fill: var(--af-mute-fill);
+  stroke: var(--af-mute-stroke);
+  stroke-dasharray: 5 4;
+}
+.af-tone-mute .af-label,
+.af-tone-mute .af-sub,
+.af-tone-mute .af-bar-label {
+  fill: var(--mute, var(--af-mute));
+}
+
+/* 手機：長程式碼行自動換行，重點不會被切掉 */
+@media (max-width: 520px) {
+  .af-code {
+    font-size: 12px;
+  }
+  .af-line {
+    width: auto;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    padding-left: 26px;
+    text-indent: -16px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .af-fig, .af-fig * {
+    transition: none !important;
+    animation: none !important;
+  }
+}
 
 figure.fig .af-fig{max-width:none;overflow:visible;padding:0;border:0;background:none;--mute:var(--ink2);--chg:var(--need-ink)}
 figure.fig .af-svg{width:100%;overflow:visible}
@@ -223,9 +648,731 @@ figure.fig .af-next{border-color:var(--accent);color:var(--accent)}
 <body>
 <div class="top"><a id="home" href="index.html">⌂</a><span id="crumb"></span><span class="sp"></span><button id="theme" type="button" title="切換深淺色">◐</button></div>
 <div class="wrap" id="wrap"></div>
-<script></script>
+<script>/* 從 ~/.claude/skills/anim-figure 複製後修改；本專案以這份為準。
+   差異：mount(host, spec, {ref, onDraw}) 讓圖上的元素能跟正文互相點亮；沒有 steps 的 spec 畫成靜態圖，不顯示按鈕；
+   最後一步的播放鈕寫「重播」。
+   anim-figure player: classic script defining global AnimFigure = { mount }.
+   Also loadable in Node via require() for { stateAt, frameAt }. */
+(function (root) {
+  'use strict';
+
+  var SVG_NS = 'http://www.w3.org/2000/svg';
+  var TRANSITION_MS = 700;
+  // The line stops at the arrowhead's base, so a thick line never covers the tip.
+  var HEAD = 11, HEAD_HOT = 17, TIP_GAP = 2;
+  var figSeq = 0;
+
+  var SHAPE_DEFAULTS = {
+    circle: { r: 26, tone: 'plain' },
+    box: { w: 120, h: 44, tone: 'plain' },
+    tri: { w: 64, h: 54, tone: 'plain' },
+    bar: { w: 1, h: 24, tone: 'plain' },
+    vline: { h: 40, tone: 'plain' },
+    text: { size: 16, anchor: 'middle', tone: 'plain' },
+  };
+
+  function isWide(cp) {
+    return (
+      (cp >= 0x1100 && cp <= 0x115f) ||
+      (cp >= 0x2e80 && cp <= 0x303e) ||
+      (cp >= 0x3040 && cp <= 0xa4cf) ||
+      (cp >= 0xac00 && cp <= 0xd7a3) ||
+      (cp >= 0xf900 && cp <= 0xfaff) ||
+      (cp >= 0xfe10 && cp <= 0xfe6f) ||
+      (cp >= 0xff00 && cp <= 0xff60) ||
+      (cp >= 0xffe0 && cp <= 0xffe6) ||
+      (cp >= 0x20000 && cp <= 0x2fffd) ||
+      (cp >= 0x30000 && cp <= 0x3fffd)
+    );
+  }
+
+  function estTextWidth(text, size) {
+    var w = 0;
+    var s = String(text || '');
+    for (var i = 0; i < s.length; ) {
+      var cp = s.codePointAt(i);
+      w += isWide(cp) ? size : size * 0.58;
+      i += cp > 0xffff ? 2 : 1;
+    }
+    return w;
+  }
+
+  function clamp(v, lo, hi) {
+    return v < lo ? lo : v > hi ? hi : v;
+  }
+
+  function mix(a, b, k) {
+    return a + (b - a) * k;
+  }
+
+  function holdMs(say) {
+    return Math.max(1800, 90 * String(say || '').length);
+  }
+
+  function itemBox(it) {
+    var x = it.x, y = it.y;
+    if (it.shape === 'circle') {
+      var r = it.r;
+      return { x1: x - r, y1: y - r, x2: x + r, y2: y + r, cx: x, cy: y };
+    }
+    if (it.shape === 'box' || it.shape === 'tri') {
+      var hw = it.w / 2, hh = it.h / 2;
+      return { x1: x - hw, y1: y - hh, x2: x + hw, y2: y + hh, cx: x, cy: y };
+    }
+    if (it.shape === 'bar') {
+      var bh = it.h / 2;
+      return { x1: x, y1: y - bh, x2: x + it.w, y2: y + bh, cx: x + it.w / 2, cy: y };
+    }
+    if (it.shape === 'vline') {
+      var vh = it.h / 2;
+      return { x1: x, y1: y - vh, x2: x, y2: y + vh, cx: x, cy: y };
+    }
+    // text
+    var sz = it.size || 16;
+    var tw = estTextWidth(it.label, sz);
+    var anchor = it.anchor || 'middle';
+    var x1 = anchor === 'start' ? x : anchor === 'end' ? x - tw : x - tw / 2;
+    return {
+      x1: x1,
+      y1: y - sz * 0.5,
+      x2: x1 + tw,
+      y2: y + sz * 0.5,
+      cx: x1 + tw / 2,
+      cy: y,
+    };
+  }
+
+  // Ray from (cx, cy) along unit vector (dx, dy) against triangle edges.
+  function triBorder(it, dx, dy) {
+    var cx = it.x, cy = it.y, hw = it.w / 2, hh = it.h / 2;
+    var pts = [
+      [cx, cy - hh],
+      [cx + hw, cy + hh],
+      [cx - hw, cy + hh],
+    ];
+    var best = Infinity;
+    for (var i = 0; i < 3; i++) {
+      var p1 = pts[i], p2 = pts[(i + 1) % 3];
+      var sx = p2[0] - p1[0], sy = p2[1] - p1[1];
+      var denom = dx * sy - dy * sx;
+      if (Math.abs(denom) < 1e-9) continue;
+      var qx = p1[0] - cx, qy = p1[1] - cy;
+      var t = (qx * sy - qy * sx) / denom;
+      var u = (qx * dy - qy * dx) / denom;
+      if (t > 0 && u >= -1e-6 && u <= 1 + 1e-6 && t < best) best = t;
+    }
+    return isFinite(best) ? [cx + dx * best, cy + dy * best] : [cx, cy];
+  }
+
+  function boxBorder(b, dx, dy, pad) {
+    var hw = Math.max(0, (b.x2 - b.x1) / 2) + (pad || 0);
+    var hh = Math.max(0, (b.y2 - b.y1) / 2) + (pad || 0);
+    var tx = Math.abs(dx) > 1e-9 ? hw / Math.abs(dx) : Infinity;
+    var ty = Math.abs(dy) > 1e-9 ? hh / Math.abs(dy) : Infinity;
+    var t = Math.min(tx, ty);
+    if (!isFinite(t)) return [b.cx, b.cy];
+    return [b.cx + dx * t, b.cy + dy * t];
+  }
+
+  function borderPoint(it, dx, dy) {
+    if (it.shape === 'circle') {
+      return [it.x + dx * it.r, it.y + dy * it.r];
+    }
+    if (it.shape === 'tri') {
+      return triBorder(it, dx, dy);
+    }
+    var pad = it.shape === 'text' ? 2 : 0;
+    return boxBorder(itemBox(it), dx, dy, pad);
+  }
+
+  function stateAt(spec, stepIndex) {
+    var steps = spec.steps || [];
+    var idx = clamp(Math.floor(stepIndex), 0, Math.max(0, steps.length - 1));
+    var items = {};
+    var id;
+    for (id in spec.items) {
+      if (!Object.prototype.hasOwnProperty.call(spec.items, id)) continue;
+      var raw = spec.items[id];
+      var def = SHAPE_DEFAULTS[raw.shape] || {};
+      var it = {};
+      var k;
+      for (k in def) it[k] = def[k];
+      for (k in raw) {
+        if (Object.prototype.hasOwnProperty.call(raw, k)) it[k] = raw[k];
+      }
+      items[id] = it;
+    }
+
+    var hidden = Object.create(null);
+    if (Array.isArray(spec.hidden)) {
+      for (var h = 0; h < spec.hidden.length; h++) hidden[spec.hidden[h]] = true;
+    }
+
+    for (var s = 0; s <= idx; s++) {
+      var st = steps[s] || {};
+      if (st.set) {
+        for (id in st.set) {
+          if (!Object.prototype.hasOwnProperty.call(st.set, id) || !items[id]) continue;
+          var patch = st.set[id];
+          for (var p in patch) {
+            if (Object.prototype.hasOwnProperty.call(patch, p)) items[id][p] = patch[p];
+          }
+        }
+      }
+      if (Array.isArray(st.show)) {
+        for (var si = 0; si < st.show.length; si++) delete hidden[st.show[si]];
+      }
+      if (Array.isArray(st.hide)) {
+        for (var hi = 0; hi < st.hide.length; hi++) hidden[st.hide[hi]] = true;
+      }
+    }
+
+    for (id in items) items[id].visible = !hidden[id];
+
+    var edges = {};
+    if (spec.edges) {
+      for (id in spec.edges) {
+        if (!Object.prototype.hasOwnProperty.call(spec.edges, id)) continue;
+        var e = spec.edges[id];
+        var fromIt = items[e.from];
+        var toIt = items[e.to];
+        edges[id] = {
+          from: e.from,
+          to: e.to,
+          label: e.label,
+          dashed: !!e.dashed,
+          visible: !hidden[id] && !!(fromIt && fromIt.visible) && !!(toIt && toIt.visible),
+        };
+      }
+    }
+
+    var curStep = steps[idx] || {};
+    var hot = Array.isArray(curStep.hot) ? curStep.hot.slice() : [];
+    return {
+      step: idx,
+      say: curStep.say || '',
+      line: typeof curStep.line === 'number' ? curStep.line : null,
+      hot: hot,
+      items: items,
+      edges: edges,
+    };
+  }
+
+  var NUM_FIELDS = { x: 1, y: 1, w: 1, h: 1, r: 1, size: 1 };
+
+  function frameAt(spec, t) {
+    var steps = spec.steps || [];
+    var last = Math.max(0, steps.length - 1);
+    var ct = clamp(t, 0, last);
+    var i = Math.floor(ct);
+    var j = Math.min(i + 1, last);
+    var q = ct - i;
+    var k = q * q * (3 - 2 * q); // smoothstep
+
+    var a = stateAt(spec, i);
+    var b = stateAt(spec, j);
+    var cur = k < 0.5 ? a : b;
+    var hotSet = Object.create(null);
+    for (var hi = 0; hi < cur.hot.length; hi++) hotSet[cur.hot[hi]] = true;
+
+    var items = {};
+    var id;
+    for (id in a.items) {
+      var ai = a.items[id], bi = b.items[id], ci = k < 0.5 ? ai : bi;
+      var out = {};
+      var key;
+      for (key in ci) {
+        if (key === 'visible') continue;
+        if (NUM_FIELDS[key] && typeof ai[key] === 'number' && typeof bi[key] === 'number') {
+          out[key] = mix(ai[key], bi[key], k);
+        } else {
+          out[key] = ci[key];
+        }
+      }
+      out.opacity = mix(ai.visible ? 1 : 0, bi.visible ? 1 : 0, k);
+      out.visible = out.opacity > 0;
+      out.hot = !!hotSet[id];
+      items[id] = out;
+    }
+
+    var edges = {};
+    for (id in a.edges) {
+      var ae = a.edges[id], be = b.edges[id];
+      var op = mix(ae.visible ? 1 : 0, be.visible ? 1 : 0, k);
+      edges[id] = {
+        from: ae.from,
+        to: ae.to,
+        label: ae.label,
+        dashed: ae.dashed,
+        opacity: op,
+        visible: op > 0,
+        hot: !!hotSet[id],
+      };
+    }
+
+    return {
+      t: ct,
+      k: k,
+      step: cur.step,
+      say: cur.say,
+      line: cur.line,
+      hot: cur.hot,
+      items: items,
+      edges: edges,
+    };
+  }
+
+  function svgEl(tag, attrs, text) {
+    var node = document.createElementNS(SVG_NS, tag);
+    if (attrs) {
+      for (var k in attrs) {
+        if (attrs[k] !== undefined && attrs[k] !== null) {
+          node.setAttribute(k, String(attrs[k]));
+        }
+      }
+    }
+    if (text !== undefined && text !== null) node.textContent = String(text);
+    return node;
+  }
+
+  function htmlEl(tag, cls, text) {
+    var node = document.createElement(tag);
+    if (cls) node.className = cls;
+    if (text !== undefined && text !== null) node.textContent = String(text);
+    return node;
+  }
+
+  // 箭頭兩端與標籤中心。標籤離線的距離看方向：水平線留半個字高，垂直線留半個字寬。
+  function edgeGeom(edge, items) {
+    if (!edge.visible) return null;
+    var fIt = items[edge.from], tIt = items[edge.to];
+    if (!fIt || !tIt) return null;
+    var fb = itemBox(fIt), tb = itemBox(tIt);
+    var vx = tb.cx - fb.cx, vy = tb.cy - fb.cy;
+    var dist = Math.hypot(vx, vy);
+    if (dist < 1e-3) return null;
+    var dx = vx / dist, dy = vy / dist;
+    var p1 = borderPoint(fIt, dx, dy);
+    var p2 = borderPoint(tIt, -dx, -dy);
+    var back = (edge.hot ? HEAD_HOT : HEAD) + TIP_GAP;
+    var ex = p2[0] - dx * back;
+    var ey = p2[1] - dy * back;
+    if ((ex - p1[0]) * dx + (ey - p1[1]) * dy < 2) {
+      ex = p2[0];
+      ey = p2[1];
+    }
+    var nx = -dy, ny = dx;
+    if (ny > 0.1 || (Math.abs(ny) <= 0.1 && nx < 0)) {
+      nx = -nx;
+      ny = -ny;
+    }
+    var off = Math.abs(ny) * 12 + Math.abs(nx) * (estTextWidth(edge.label, 13) / 2 + 6);
+    return { p1: p1, ex: ex, ey: ey, lx: (p1[0] + ex) / 2 + nx * off, ly: (p1[1] + ey) / 2 + ny * off };
+  }
+
+  function renderEdge(edge, items, uid) {
+    var m = edgeGeom(edge, items);
+    if (!m) return null;
+    var p1 = m.p1, ex = m.ex, ey = m.ey;
+    var g = svgEl('g', {
+      class: 'af-edge' + (edge.hot ? ' af-hot' : '') + (edge.dashed ? ' af-dashed' : ''),
+      opacity: edge.opacity < 1 ? edge.opacity.toFixed(3) : undefined,
+    });
+    var markerId = uid + (edge.hot ? '-arr-hot' : '-arr');
+    g.appendChild(svgEl('line', {
+      x1: p1[0].toFixed(2),
+      y1: p1[1].toFixed(2),
+      x2: ex.toFixed(2),
+      y2: ey.toFixed(2),
+      'marker-end': 'url(#' + markerId + ')',
+    }));
+    if (edge.label) {
+      g.appendChild(svgEl('text', {
+        class: 'af-edge-label' + (edge.hot ? ' af-hot' : ''),
+        x: m.lx.toFixed(2),
+        y: m.ly.toFixed(2),
+        'text-anchor': 'middle',
+        'dominant-baseline': 'central',
+      }, edge.label));
+    }
+    return g;
+  }
+
+  function triPoints(x, y, hw, hh) {
+    return (
+      x.toFixed(2) + ',' + (y - hh).toFixed(2) + ' ' +
+      (x + hw).toFixed(2) + ',' + (y + hh).toFixed(2) + ' ' +
+      (x - hw).toFixed(2) + ',' + (y + hh).toFixed(2)
+    );
+  }
+
+  function renderItem(it) {
+    if (!it.visible) return null;
+    var tone = it.tone || 'plain';
+    var cls = 'af-item af-shape-' + it.shape + ' af-tone-' + tone + (it.hot ? ' af-hot' : '');
+    var g = svgEl('g', {
+      class: cls,
+      opacity: it.opacity < 1 ? it.opacity.toFixed(3) : undefined,
+    });
+    var x = it.x, y = it.y;
+
+    if (it.shape === 'circle') {
+      var r = it.r;
+      if (it.hot) {
+        g.appendChild(svgEl('circle', { class: 'af-hot-ring', cx: x, cy: y, r: r + 5 }));
+      }
+      g.appendChild(svgEl('circle', { class: 'af-body', cx: x, cy: y, r: r }));
+      if (it.label) {
+        g.appendChild(svgEl('text', {
+          class: 'af-label', x: x, y: it.sub ? y - 7 : y,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.label));
+      }
+      if (it.sub) {
+        g.appendChild(svgEl('text', {
+          class: 'af-sub', x: x, y: y + 10,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.sub));
+      }
+    } else if (it.shape === 'box') {
+      var hw = it.w / 2, hh = it.h / 2;
+      if (it.hot) {
+        g.appendChild(svgEl('rect', {
+          class: 'af-hot-ring', x: x - hw - 4.5, y: y - hh - 4.5,
+          width: it.w + 9, height: it.h + 9, rx: 10,
+        }));
+      }
+      g.appendChild(svgEl('rect', {
+        class: 'af-body', x: x - hw, y: y - hh, width: it.w, height: it.h, rx: 7,
+      }));
+      if (it.label) {
+        g.appendChild(svgEl('text', {
+          class: 'af-label', x: x, y: it.sub ? y - 9 : y,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.label));
+      }
+      if (it.sub) {
+        g.appendChild(svgEl('text', {
+          class: 'af-sub', x: x, y: y + 11,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.sub));
+      }
+    } else if (it.shape === 'tri') {
+      var thw = it.w / 2, thh = it.h / 2;
+      if (it.hot) {
+        g.appendChild(svgEl('polygon', {
+          class: 'af-hot-ring',
+          points: triPoints(x, y, thw + 6, thh + 6),
+        }));
+      }
+      g.appendChild(svgEl('polygon', {
+        class: 'af-body', points: triPoints(x, y, thw, thh),
+      }));
+      if (it.label) {
+        g.appendChild(svgEl('text', {
+          class: 'af-label', x: x, y: y + it.h * 0.16,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.label));
+      }
+    } else if (it.shape === 'bar') {
+      var bh = it.h / 2;
+      if (it.hot) {
+        g.appendChild(svgEl('rect', {
+          class: 'af-hot-ring', x: x - 3.5, y: y - bh - 3.5,
+          width: it.w + 7, height: it.h + 7, rx: 7,
+        }));
+      }
+      g.appendChild(svgEl('rect', {
+        class: 'af-body', x: x, y: y - bh, width: it.w, height: it.h, rx: 4,
+      }));
+      if (it.label) {
+        g.appendChild(svgEl('text', {
+          class: 'af-bar-label', x: x + it.w / 2, y: y,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.label));
+      }
+    } else if (it.shape === 'vline') {
+      var vh = it.h / 2;
+      g.appendChild(svgEl('line', {
+        class: 'af-body', x1: x, y1: y - vh, x2: x, y2: y + vh,
+      }));
+      if (it.label) {
+        g.appendChild(svgEl('text', {
+          class: 'af-sub', x: x, y: y - vh - 10,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.label));
+      }
+    } else if (it.shape === 'text') {
+      var sz = it.size || 16;
+      if (it.hot) {
+        var b = itemBox(it);
+        g.appendChild(svgEl('rect', {
+          class: 'af-text-hot',
+          x: b.x1 - 6, y: b.y1 - 4,
+          width: (b.x2 - b.x1) + 12, height: (b.y2 - b.y1) + 8, rx: 5,
+        }));
+      }
+      g.appendChild(svgEl('text', {
+        class: 'af-free-text',
+        x: x, y: y,
+        'font-size': sz,
+        'text-anchor': it.anchor || 'middle',
+        'dominant-baseline': 'central',
+      }, it.label || ''));
+    }
+    return g;
+  }
+
+  function mount(host, spec, opt) {
+    opt = opt || {};
+    var isStatic = !spec.steps;
+    if (isStatic) spec = Object.assign({}, spec, { steps: [{ say: '', hot: spec.hot || [] }] });
+    var uid = 'af-' + (++figSeq);
+    var steps = spec.steps || [];
+    var last = Math.max(0, steps.length - 1);
+    var still = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    host.classList.add('af-fig');
+    if (!isStatic) host.setAttribute('tabindex', '0');
+    host.setAttribute('role', 'region');
+    host.setAttribute('aria-label', spec.title || spec.alt || '');
+    host.replaceChildren();
+
+    if (spec.title) {
+      host.appendChild(htmlEl('h2', 'af-title', spec.title));
+    }
+
+    var stage = htmlEl('div', 'af-stage');
+    var svg = svgEl('svg', {
+      class: 'af-svg',
+      viewBox: '-6 -6 ' + (spec.width + 12) + ' ' + (spec.height + 12),   // 留 6 給靠邊物件的強調外框
+      role: 'img',
+      'aria-label': spec.alt || '',
+    });
+    svg.style.minWidth = (spec.width * 0.8) + 'px';
+    svg.style.maxWidth = (spec.width * 1.4) + 'px';
+
+    var defs = svgEl('defs');
+    function makeMarker(id, cls, size) {
+      var m = svgEl('marker', {
+        id: id,
+        viewBox: '0 0 10 10',
+        refX: '0',
+        refY: '5',
+        markerWidth: size,
+        markerHeight: size,
+        markerUnits: 'userSpaceOnUse',
+        orient: 'auto',
+      });
+      m.appendChild(svgEl('path', { d: 'M0 1 L10 5 L0 9 Z', class: cls }));
+      return m;
+    }
+    defs.appendChild(makeMarker(uid + '-arr', 'af-arr', HEAD));
+    defs.appendChild(makeMarker(uid + '-arr-hot', 'af-arr-hot', HEAD_HOT));
+    svg.appendChild(defs);
+
+    var scene = svgEl('g', { class: 'af-scene' });
+    svg.appendChild(scene);
+    stage.appendChild(svg);
+    host.appendChild(stage);
+
+    if (spec.legend) {
+      host.appendChild(htmlEl('p', 'af-legend', spec.legend));
+    }
+
+    var lineEls = [];
+    if (spec.code && Array.isArray(spec.code.lines) && spec.code.lines.length) {
+      var codeWrap = htmlEl('div', 'af-code-wrap');
+      if (spec.code.cite) {
+        codeWrap.appendChild(htmlEl('div', 'af-cite', spec.code.cite));
+      }
+      var pre = htmlEl('pre', 'af-code');
+      for (var li = 0; li < spec.code.lines.length; li++) {
+        var ln = htmlEl('span', 'af-line', (spec.code.lines[li] || ' ').replace(/([^\t]*)\t/g, function (m, a) { return a + '        '.slice(a.length % 8); }));
+        lineEls.push(ln);
+        pre.appendChild(ln);
+      }
+      codeWrap.appendChild(pre);
+      host.appendChild(codeWrap);
+    }
+
+    // Reserve height for longest caption using stacked CSS grid cells.
+    var cap = htmlEl('div', 'af-cap');
+    for (var ci = 0; ci < steps.length; ci++) {
+      var sizer = htmlEl('span', 'af-cap-sizer', steps[ci].say || '');
+      sizer.setAttribute('aria-hidden', 'true');
+      cap.appendChild(sizer);
+    }
+    var capLive = htmlEl('span', 'af-cap-live', '');
+    capLive.setAttribute('aria-live', 'polite');
+    cap.appendChild(capLive);
+    if (!isStatic) host.appendChild(cap);
+
+    var ctrl = htmlEl('div', 'af-ctrl');
+    var prevBtn = htmlEl('button', 'af-btn af-prev', '上一步');
+    prevBtn.type = 'button';
+    var nextBtn = htmlEl('button', 'af-btn af-next', '下一步');
+    nextBtn.type = 'button';
+    var playBtn = htmlEl('button', 'af-btn af-play', '播放');
+    playBtn.type = 'button';
+    var countEl = htmlEl('span', 'af-count', '1 / ' + steps.length);
+    ctrl.appendChild(prevBtn);
+    ctrl.appendChild(nextBtn);
+    ctrl.appendChild(playBtn);
+    ctrl.appendChild(countEl);
+    if (!isStatic) host.appendChild(ctrl);
+
+    var at = 0;
+    var curT = 0;
+    var run = 0;
+    var rafId = 0;
+    var timer = 0;
+    var playing = false;
+
+    function draw(t) {
+      var fr = frameAt(spec, t);
+      curT = fr.t;
+      var nodes = [];
+      var id, node;
+      function addItem(k) {
+        var n = renderItem(fr.items[k]);
+        if (n) { if (opt.ref) n.setAttribute('data-ref', opt.ref + k); nodes.push(n); }
+      }
+      // 沒有 label 的 box 是外框：最先畫，箭頭才不會被它蓋住。其餘物件畫在箭頭上面，蓋住接點。
+      function isFrame(it) { return it.shape === 'box' && !it.label; }
+      for (id in fr.items) if (isFrame(fr.items[id])) addItem(id);
+      for (id in fr.edges) {
+        node = renderEdge(fr.edges[id], fr.items, uid);
+        if (node) { if (opt.ref) node.setAttribute('data-ref', opt.ref + id); nodes.push(node); }
+      }
+      for (id in fr.items) if (!isFrame(fr.items[id])) addItem(id);
+      scene.replaceChildren.apply(scene, nodes);
+
+      for (var m = 0; m < lineEls.length; m++) {
+        lineEls[m].classList.toggle('af-on', fr.line === m);
+      }
+      if (capLive.textContent !== fr.say) capLive.textContent = fr.say;
+      countEl.textContent = (fr.step + 1) + ' / ' + steps.length;
+      prevBtn.disabled = fr.step <= 0;
+      nextBtn.disabled = fr.step >= last;
+      if (!playing) playBtn.textContent = fr.step >= last ? '重播' : '播放';
+      if (opt.onDraw) opt.onDraw();
+    }
+
+    function cancelAnim() {
+      run++;
+      if (rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+    }
+
+    function stop() {
+      playing = false;
+      if (timer) {
+        clearTimeout(timer);
+        timer = 0;
+      }
+      playBtn.textContent = at >= last ? '重播' : '播放';
+    }
+
+    function go(to, onDone) {
+      var target = clamp(to, 0, last);
+      var from = curT;
+      cancelAnim();
+      var myRun = run;
+      at = target;
+      if (still || target < from || target === from) {
+        draw(target);
+        if (onDone) onDone();
+        return;
+      }
+      var t0 = performance.now();
+      function tick(now) {
+        if (myRun !== run) return;
+        var p = clamp((now - t0) / TRANSITION_MS, 0, 1);
+        draw(p < 1 ? mix(from, target, p) : target);
+        if (p < 1) {
+          rafId = requestAnimationFrame(tick);
+        } else {
+          rafId = 0;
+          if (onDone) onDone();
+        }
+      }
+      rafId = requestAnimationFrame(tick);
+    }
+
+    function scheduleNext() {
+      if (!playing) return;
+      if (at >= last) {
+        stop();
+        return;
+      }
+      timer = setTimeout(function () {
+        timer = 0;
+        if (!playing) return;
+        go(at + 1, scheduleNext);
+      }, holdMs(steps[at].say));
+    }
+
+    prevBtn.addEventListener('click', function () {
+      stop();
+      go(Math.max(0, at - 1));
+    });
+    nextBtn.addEventListener('click', function () {
+      stop();
+      go(Math.min(last, at + 1));
+    });
+    playBtn.addEventListener('click', function () {
+      if (playing) {
+        stop();
+        return;
+      }
+      playing = true;
+      playBtn.textContent = '暫停';
+      if (at >= last) {
+        go(0, scheduleNext);
+      } else {
+        go(at + 1, scheduleNext);
+      }
+    });
+    host.addEventListener('keydown', function (e) {
+      if (e.altKey || e.ctrlKey || e.metaKey) return;
+      if (!host.contains(document.activeElement)) return;
+      if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        stop();
+        go(Math.max(0, at - 1));
+      } else if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        stop();
+        go(Math.min(last, at + 1));
+      }
+    });
+
+    draw(0);
+
+    return {
+      seek: function (t) {
+        stop();
+        cancelAnim();
+        var ct = clamp(Number(t) || 0, 0, last);
+        at = Math.round(ct);
+        draw(ct);
+      },
+      steps: steps.length,
+    };
+  }
+
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = { stateAt: stateAt, frameAt: frameAt, estTextWidth: estTextWidth, itemBox: itemBox, edgeGeom: edgeGeom, mount: mount };
+  } else {
+    root.AnimFigure = { mount: mount };
+  }
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+</script>
 <script>
-const D = {"v":1,"kind":"chapter","nav":{"prev":{"title":"Ch17 追蹤與除錯","href":"../17-tracing-debug/index.html"},"next":{"title":"Ch19 TCP/IP 與 socket","href":"../19-tcp-socket/index.html"},"viz":[{"title":"收包路徑：誰在什麼時候碰封包","href":"../../codeviz/18-net-path/intro.html"},{"title":"收包路徑總覽","href":"../../codeviz/18-net-path/overview.html"},{"title":"一個封包從中斷到 IP 層","href":"../../codeviz/18-net-path/packet.html"}]},"lab":{"title":"改一行參數，看誰被迫複製","html":"\u003cp>module \u003ccode>apps/ch18-lab/skbdemo.c\u003c/code> 不需要網卡。它組一個「100 B 線性資料 + 1000 B 一個 frag」的 skb，clone 一份，對 clone 要 32 B 的可寫 headroom，再要求線性區至少 \u003ccode>pull\u003c/code> 個位元組。先猜兩題：(1) \u003ccode>pull\u003c/code> 從 50 改成 200，哪個欄位會變？(2) 加上 \u003ccode>release=1\u003c/code>（clone 前宣告原本那份只碰 payload），\u003ccode>cow_head\u003c/code> 還會不會換一塊新的緩衝區？\u003c/p>\u003cpre>apps/ch18-lab/lab.sh\u003c/pre>\u003cp>這個腳本編 module、用 \u003ccode>B3\u003c/code> 開機、跑三組參數。想試別的組合，改 \u003ccode>apps/ch18-lab/skb.sh\u003c/code>。第一次編譯會印很多 \u003ccode>modpost: ... undefined!\u003c/code> 警告，可以忽略。\u003c/p>","answer":"\u003cpre>--- pull=50\ncow_head ret=0 new_head=1\nclone    len=1100 headlen=100 data_len=1000 nr_frags=1 cloned=0 dataref=0x1 page_ref=3\n--- pull=200\nclone    len=1100 headlen=200 data_len=900  nr_frags=1 cloned=0 dataref=0x1 page_ref=3\n--- pull=50 release=1\ncow_head ret=0 new_head=0\nclone    len=1100 headlen=100 data_len=1000 nr_frags=1 cloned=1 dataref=0x40000002 page_ref=2\u003c/pre>\u003cp>(1) \u003ccode>len\u003c/code> 不變。100 B 從 frag 搬進線性區，所以 \u003ccode>headlen\u003c/code> 變 200、\u003ccode>data_len\u003c/code> 變 900。(2) 不會。原本那份宣告不碰 header，clone 就能直接用共用緩衝區的 headroom，不必複製。\u003ccode>page_ref\u003c/code> 停在 2 也證明沒有第二塊緩衝區引用同一個 page。\u003c/p>"},"series":{"title":"Ch18 網路收發路徑","subtitle":"每秒上百萬個封包，怎麼不被中斷淹沒，又讓同一套 stack 接上各種裝置","count":6},"n":6,"title":"把收包工作分給多顆 CPU","predict":{"q":"網卡只有一個 RX queue，中斷永遠打在 CPU0。CPU1 很閒。要讓 CPU1 分擔協定處理，又不能讓同一條連線的封包亂序，怎麼做？","a":"依封包的位址和埠算 hash，用 hash 決定 CPU。同一條連線永遠算出同一個值，所以同一顆 CPU、順序不變。"},"goal":"讓協定處理不只壓在收中斷的那一顆 CPU 上，同一條連線仍照順序。","done":"你能分辨 RSS、RPS、per-CPU backlog，並用 softnet_stat 看出分流有沒有生效。","question":null,"recall":"收包路徑是中斷 → NAPI → GRO → IP。中斷打在哪顆 CPU，這一整串就在哪顆 CPU 上跑。","next":null,"verify":"\u003cp>跑 \u003ccode>apps/ch18-lab/measure.sh steer\u003c/code>：\u003c/p>\u003cpre>--- loopback\nloopback_xmit &lt;-dev_hard_start_xmit\n__netif_rx &lt;-loopback_xmit\nenqueue_to_backlog &lt;-netif_rx_internal\nprocess_backlog &lt;-__napi_poll\n--- rps_cpus=0\n  virtio0-input.0 中斷 1 → 910（全在 CPU0）\ncpu[000]=910\n--- rps_cpus=2\n  virtio0-input.0 中斷 910 → 1847（全在 CPU0）\ncpu[001]=943\u003c/pre>\u003cp>（輸出經過精簡。）對照目標：中斷沒有動，協定處理整批搬到 CPU1。這是一條連線，RPS 只能搬它，不能拆它。\u003c/p>","verifyFig":null,"sections":[{"title":"讓硬體先把流量分成很多佇列","goal":"不同連線的封包進不同 RX 佇列，各佇列的中斷打在不同 CPU。","problem":"一顆 CPU 處理不完 10 Gbps 以上的小封包。多顆 CPU 搶同一個佇列又需要鎖。","lead":null,"blocks":[{"type":"p","html":"\u003cb>RSS\u003c/b>（Receive Side Scaling）是網卡硬體做的：對位址和埠算 hash，查間接表選 RX 佇列。每個佇列有自己的 ring、中斷和 NAPI，彼此不共享東西。","cite":[{"file":"Documentation/networking/scaling.rst","abs":"/Volumes/LinuxSrc/linux/Documentation/networking/scaling.rst","has":"mechanism is","line":32,"approx":33}]},{"type":"p","html":"driver 要做的是設好佇列數和中斷親和性。\u003ccode>virtio_net\u003c/code> 把每對佇列綁到一組 CPU，送出端同時設好 XPS："},{"type":"code","file":"drivers/net/virtio_net.c","abs":"/Volumes/LinuxSrc/linux/drivers/net/virtio_net.c","title":"virtnet_set_affinity()（節錄）","start":4027,"end":4066,"lines":[{"n":4047,"t":"    for (i = 0; i \u003c vi->curr_queue_pairs; i++) {","off":false},{"n":4048,"t":"        group_size = stride + (i \u003c stragglers ? 1 : 0);","off":false},{"n":4049,"t":"","off":false},{"n":4050,"t":"        for_each_online_cpu_wrap(cpu, start) {","off":false},{"n":4051,"t":"            if (!group_size--) {","off":false},{"n":4052,"t":"                start = cpu;","off":false},{"n":4053,"t":"                break;","off":false},{"n":4054,"t":"            }","off":false},{"n":4055,"t":"            cpumask_set_cpu(cpu, mask);","off":false},{"n":4056,"t":"        }","off":false},{"n":4057,"t":"","off":false},{"n":4058,"t":"        virtqueue_set_affinity(vi->rq[i].vq, mask);","off":false,"k":"rx","refs":[],"state":null},{"n":4059,"t":"        virtqueue_set_affinity(vi->sq[i].vq, mask);","off":false,"k":"tx","refs":[],"state":null},{"n":4060,"t":"        __netif_set_xps_queue(vi->dev, cpumask_bits(mask), i, XPS_CPUS);","off":false,"k":"xps","refs":[],"state":null}],"focus":{"rx":4058,"tx":4059,"xps":4060},"note":null},{"type":"p","html":"\u003cb>XPS\u003c/b> 是送出方向的對應物：依送的 CPU 選 TX 佇列，讓完成中斷回到同一顆 CPU。"},{"type":"fig","fig":{"type":"flow","id":"rss","title":"多佇列：每條路各走各的","nodes":[{"id":"nic","label":"網卡","sub":"hash 選佇列","kind":"hw","col":1,"row":1},{"id":"q0","label":"RX 0","sub":"IRQ → CPU0","kind":"mem","col":2,"row":1},{"id":"q1","label":"RX 1","sub":"IRQ → CPU1","kind":"mem","col":2,"row":2},{"id":"c0","label":"NAPI on CPU0","kind":"code","col":3,"row":1},{"id":"c1","label":"NAPI on CPU1","kind":"code","col":3,"row":2}],"edges":[{"from":"nic","to":"q0","kind":"data"},{"from":"nic","to":"q1","kind":"data","route":"vh"},{"from":"q0","to":"c0","kind":"call"},{"from":"q1","to":"c1","kind":"call"}]}},{"type":"conclude","html":"\u003cb>手法：分流的最好位置是最上游，分開之後就不必同步。\u003c/b>","proof":"本章的 VM 只有一個佇列（\u003ccode>/sys/class/net/eth0/queues\u003c/code> 是 \u003ccode>rx-0 tx-0\u003c/code>），看不到 RSS。多佇列的行為依原始碼和 \u003ccode>scaling.rst\u003c/code>，未在本機實測。"}]},{"title":"在只有一個佇列時用軟體分流","goal":"中斷仍在 CPU0，協定處理搬到別的 CPU。","problem":"網卡佇列比 CPU 少。CPU0 忙著跑整個 stack，其他 CPU 閒著。","lead":null,"blocks":[{"type":"p","html":"\u003cb>RPS\u003c/b>（Receive Packet Steering）是軟體版的 RSS。GRO 把封包交給協定層之前，查一下該去哪顆 CPU："},{"type":"code","file":"net/core/dev.c","abs":"/Volumes/LinuxSrc/linux/net/core/dev.c","title":"netif_receive_skb_list_internal()（節錄）","start":6661,"end":6692,"lines":[{"n":6677,"t":"    if (static_branch_unlikely(&rps_needed)) {","off":false,"k":"sw","refs":[],"state":null},{"n":6678,"t":"        list_for_each_entry_safe(skb, next, head, list) {","off":false},{"n":6679,"t":"            struct rps_dev_flow voidflow, *rflow = &voidflow;","off":false},{"n":6680,"t":"            int cpu = get_rps_cpu(skb->dev, skb, &rflow);","off":false,"k":"get","refs":[],"state":null},{"n":6681,"t":"","off":false},{"n":6682,"t":"            if (cpu >= 0) {","off":false},{"n":6683,"t":"                /* Will be handled, remove from list */","off":false},{"n":6684,"t":"                skb_list_del_init(skb);","off":false},{"n":6685,"t":"                enqueue_to_backlog(skb, cpu, &rflow->last_qtail);","off":false,"k":"q","refs":[],"state":null},{"n":6686,"t":"            }","off":false},{"n":6687,"t":"        }","off":false},{"n":6688,"t":"    }","off":false},{"n":6689,"t":"#endif","off":false},{"n":6690,"t":"    __netif_receive_skb_list(head);","off":false,"k":"rest","refs":[],"state":null}],"focus":{"sw":6677,"get":6680,"q":6685,"rest":6690},"note":null},{"type":"p","html":"沒人設定 RPS 時，\u003ccode>static_branch_unlikely\u003c/code> 讓這段幾乎零成本。要分的從清單拿掉、丟給別人；其他照原路走。\u003ccode>get_rps_cpu()\u003c/code> 的核心："},{"type":"code","file":"net/core/dev.c","abs":"/Volumes/LinuxSrc/linux/net/core/dev.c","title":"get_rps_cpu()：算 flow hash（節錄）","start":5343,"end":5444,"lines":[{"n":5374,"t":"    hash = skb_get_hash(skb);","off":false,"k":"h","refs":[],"state":null},{"n":5375,"t":"    if (!hash)","off":false}],"focus":{"h":5374},"note":null},{"type":"code","file":"net/core/dev.c","abs":"/Volumes/LinuxSrc/linux/net/core/dev.c","title":"get_rps_cpu()：查 CPU 表（節錄）","start":5343,"end":5444,"lines":[{"n":5434,"t":"    if (map) {","off":false},{"n":5435,"t":"        tcpu = map->cpus[reciprocal_scale(hash, map->len)];","off":false,"k":"pick","refs":[],"state":null},{"n":5436,"t":"        if (cpu_online(tcpu)) {","off":false,"k":"on","refs":[],"state":null},{"n":5437,"t":"            cpu = tcpu;","off":false},{"n":5438,"t":"            goto done;","off":false}],"focus":{"pick":5435,"on":5436},"note":null},{"type":"p","html":"CPU 清單來自 \u003ccode>/sys/class/net/eth0/queues/rx-0/rps_cpus\u003c/code>（bitmap）。預設是 0，關閉。hash 優先用網卡提供的，沒有才用軟體算。"},{"type":"conclude","html":"\u003cb>手法：用 hash 做無狀態分派\u003c/b>，不需要記每條連線給了誰。","proof":"下載 16 MiB：\u003ccode>rps_cpus=0\u003c/code> 時 \u003ccode>netif_receive_skb\u003c/code> 全在 \u003ccode>cpu000\u003c/code>（910 次）；寫入 \u003ccode>2\u003c/code> 之後全在 \u003ccode>cpu001\u003c/code>（943 次），中斷仍全部打在 CPU0。"}]},{"title":"把封包安全又便宜地交給別的 CPU","goal":"另一顆 CPU 收到工作並開始處理，跨 CPU 中斷的次數盡量少。","problem":"不能直接在別人的 CPU 上呼叫函式。需要一個佇列加一個通知。每個封包一次 IPI 又回到中斷風暴。","lead":null,"blocks":[{"type":"p","html":"每顆 CPU 的 \u003ccode>softnet_data\u003c/code> 有一條 \u003ccode>input_pkt_queue\u003c/code> 和一個假的 napi（\u003ccode>backlog\u003c/code>）："},{"type":"code","file":"net/core/dev.c","abs":"/Volumes/LinuxSrc/linux/net/core/dev.c","title":"enqueue_to_backlog()（節錄）","start":5610,"end":5662,"lines":[{"n":5629,"t":"    backlog_lock_irq_save(sd, &flags);","off":false,"k":"lk","refs":[],"state":null},{"n":5630,"t":"    qlen = skb_queue_len(&sd->input_pkt_queue);","off":false},{"n":5631,"t":"    if (likely(qlen \u003c= max_backlog)) {","off":false},{"n":5632,"t":"        if (unlikely(!netif_running(skb->dev))) {","off":false},{"n":5633,"t":"            backlog_unlock_irq_restore(sd, flags);","off":false},{"n":5634,"t":"            goto bad_dev;","off":false},{"n":5635,"t":"        }","off":false},{"n":5636,"t":"        if (!qlen) {","off":false,"k":"first","refs":[],"state":null},{"n":5637,"t":"            /* Schedule NAPI for backlog device. We can use","off":false},{"n":5638,"t":"             * non atomic operation as we own the queue lock.","off":false},{"n":5639,"t":"             */","off":false},{"n":5640,"t":"            if (!__test_and_set_bit(NAPI_STATE_SCHED,","off":false},{"n":5641,"t":"                        &sd->backlog.state))","off":false},{"n":5642,"t":"                napi_schedule_rps(sd);","off":false,"k":"ip","refs":[],"state":null},{"n":5643,"t":"        }","off":false},{"n":5644,"t":"        __skb_queue_tail(&sd->input_pkt_queue, skb);","off":false,"k":"add","refs":[],"state":null},{"n":5645,"t":"        tail = rps_input_queue_tail_incr(sd);","off":false},{"n":5646,"t":"        backlog_unlock_irq_restore(sd, flags);","off":false},{"n":5647,"t":"","off":false},{"n":5648,"t":"        /* save the tail outside of the critical section */","off":false},{"n":5649,"t":"        rps_input_queue_tail_save(qtail, tail);","off":false},{"n":5650,"t":"        return NET_RX_SUCCESS;","off":false},{"n":5651,"t":"    }","off":false},{"n":5652,"t":"","off":false},{"n":5653,"t":"    backlog_unlock_irq_restore(sd, flags);","off":false}],"focus":{"lk":5629,"first":5636,"ip":5642,"add":5644},"note":null},{"type":"p","html":"\u003cb>只有佇列從空變非空時才排程\u003c/b>。之後的封包只是接上去。IPI 也不馬上送，先記在自己 CPU 的清單："},{"type":"code","file":"net/core/dev.c","abs":"/Volumes/LinuxSrc/linux/net/core/dev.c","title":"napi_schedule_rps()（節錄）","start":5520,"end":5543,"lines":[{"n":5531,"t":"        sd->rps_ipi_next = mysd->rps_ipi_list;","off":false},{"n":5532,"t":"        mysd->rps_ipi_list = sd;","off":false,"k":"l","refs":[],"state":null}],"focus":{"l":5532},"note":null},{"type":"p","html":"這一輪 \u003ccode>net_rx_action\u003c/code> 結束時一次送完（\u003ccode>net_rps_action_and_irq_enable()\u003c/code>）。"},{"type":"p","html":"對面的 CPU 跑 \u003ccode>process_backlog()\u003c/code>。它把整條佇列\u003cb>一次搬到私有的 \u003ccode>process_queue\u003c/code>\u003c/b>，再慢慢處理："},{"type":"code","file":"net/core/dev.c","abs":"/Volumes/LinuxSrc/linux/net/core/dev.c","title":"process_backlog()（節錄）","start":6899,"end":6956,"lines":[{"n":6918,"t":"        while ((skb = __skb_dequeue(&sd->process_queue))) {","off":false,"k":"d","refs":[],"state":null},{"n":6919,"t":"            local_unlock_nested_bh(&softnet_data.process_queue_bh_lock);","off":false},{"n":6920,"t":"            rcu_read_lock();","off":false},{"n":6921,"t":"            __netif_receive_skb(skb);","off":false,"k":"rx","refs":[],"state":null},{"n":6922,"t":"            rcu_read_unlock();","off":false},{"n":6923,"t":"            if (++work >= quota) {","off":false},{"n":6924,"t":"                rps_input_queue_head_add(sd, work);","off":false},{"n":6925,"t":"                return work;","off":false},{"n":6926,"t":"            }","off":false},{"n":6927,"t":"","off":false},{"n":6928,"t":"            local_lock_nested_bh(&softnet_data.process_queue_bh_lock);","off":false},{"n":6929,"t":"        }","off":false},{"n":6930,"t":"        local_unlock_nested_bh(&softnet_data.process_queue_bh_lock);","off":false},{"n":6931,"t":"","off":false},{"n":6932,"t":"        backlog_lock_irq_disable(sd);","off":false},{"n":6933,"t":"        if (skb_queue_empty(&sd->input_pkt_queue)) {","off":false},{"n":6934,"t":"            /*","off":false},{"n":6935,"t":"             * Inline a custom version of __napi_complete().","off":false},{"n":6936,"t":"             * only current cpu owns and manipulates this napi,","off":false},{"n":6937,"t":"             * and NAPI_STATE_SCHED is the only possible flag set","off":false},{"n":6938,"t":"             * on backlog.","off":false},{"n":6939,"t":"             * We can use a plain write instead of clear_bit(),","off":false},{"n":6940,"t":"             * and we dont need an smp_mb() memory barrier.","off":false},{"n":6941,"t":"             */","off":false},{"n":6942,"t":"            napi->state &= NAPIF_STATE_THREADED;","off":false},{"n":6943,"t":"            again = false;","off":false},{"n":6944,"t":"        } else {","off":false},{"n":6945,"t":"            local_lock_nested_bh(&softnet_data.process_queue_bh_lock);","off":false},{"n":6946,"t":"            skb_queue_splice_tail_init(&sd->input_pkt_queue,","off":false,"k":"sp","refs":[],"state":null}],"focus":{"d":6918,"rx":6921,"sp":6946},"note":null},{"type":"fig","fig":{"type":"flow","id":"bl","title":"兩顆 CPU 之間的交接","nodes":[{"id":"a","label":"CPU0 net_rx_action","sub":"get_rps_cpu","kind":"code","col":1,"row":1},{"id":"q","label":"CPU1 input_pkt_queue","sub":"要上鎖","kind":"mem","col":2,"row":1},{"id":"p","label":"CPU1 process_queue","sub":"只有自己用","kind":"mem","col":2,"row":2},{"id":"b","label":"CPU1 process_backlog","kind":"code","col":1,"row":2}],"edges":[{"from":"a","to":"q","kind":"data","label":"入隊 + IPI"},{"from":"q","to":"p","kind":"data","label":"整串搬"},{"from":"p","to":"b","kind":"call"}]}},{"type":"conclude","html":"\u003cb>手法：生產者和消費者各有一條佇列，消費者一次搬整串\u003c/b>，鎖的持有時間跟封包數無關。","proof":"CPU1 的 \u003ccode>softnet_stat\u003c/code> 第 10 欄（\u003ccode>received_rps\u003c/code>，收到 IPI 的次數）是 \u003ccode>0x3a7\u003c/code> = 935。"}]},{"title":"讓分流之後的封包不亂序","goal":"同一條 TCP 連線的封包依到達順序進協定層。","problem":"兩顆 CPU 同時處理同一條連線，後到的可能先做完。TCP 會以為掉包，觸發重傳和降速。","lead":null,"blocks":[{"type":"p","html":"RPS 靠 hash 固定：同一條連線的位址和埠不變，hash 不變，目標 CPU 不變；目標佇列是 FIFO。","cite":[{"file":"Documentation/networking/scaling.rst","abs":"/Volumes/LinuxSrc/linux/Documentation/networking/scaling.rst","has":"the flow hash modulo the size","line":219,"approx":null}]},{"type":"p","html":"\u003cb>RFS\u003c/b> 更進一步：讓封包跟著\u003cb>讀資料的那個 thread\u003c/b>走，cache 比較熱。thread 會換 CPU，這時不能立刻改道："},{"type":"code","file":"net/core/dev.c","abs":"/Volumes/LinuxSrc/linux/net/core/dev.c","title":"RFS：換 CPU 的條件（節錄）","start":5343,"end":5444,"lines":[{"n":5417,"t":"        if (unlikely(tcpu != next_cpu) &&","off":false,"k":"diff","refs":[],"state":null},{"n":5418,"t":"            (tcpu >= nr_cpu_ids || !cpu_online(tcpu) ||","off":false},{"n":5419,"t":"             ((int)(READ_ONCE(per_cpu(softnet_data, tcpu).input_queue_head) -","off":false,"k":"drain","refs":[],"state":null},{"n":5420,"t":"              rflow->last_qtail)) >= 0)) {","off":false},{"n":5421,"t":"            tcpu = next_cpu;","off":false},{"n":5422,"t":"            rflow = set_rps_cpu(dev, skb, rflow, next_cpu, hash);","off":false}],"focus":{"diff":5417,"drain":5419},"note":null},{"type":"p","html":"舊 CPU 的佇列已經處理過這條流最後一個入隊的位置（\u003ccode>input_queue_head\u003c/code> 追過 \u003ccode>last_qtail\u003c/code>），才換。這樣舊的一定先做完。RFS 要另外設 \u003ccode>rps_sock_flow_entries\u003c/code> 才會啟用。"},{"type":"conclude","html":"\u003cb>手法：搬家之前先確認舊位置的工作做完了\u003c/b>，用單調遞增的序號就能判斷，不用停下任何人。","proof":"未確認：本章沒有做 RFS 實驗。確認方法是設 \u003ccode>/proc/sys/net/core/rps_sock_flow_entries\u003c/code> 和 \u003ccode>rps_flow_cnt\u003c/code>，用 \u003ccode>taskset\u003c/code> 移動接收程式，再看 \u003ccode>netif_receive_skb\u003c/code> 的 CPU。","cite":[{"file":"net/core/dev.c","abs":"/Volumes/LinuxSrc/linux/net/core/dev.c","has":"This guarantees that all previous packets for the flow","line":5414,"approx":null}]}]},{"title":"讓記憶體回到配置它的地方釋放","goal":"分流之後，跨 CPU 的 cache 和配置器爭用不會吃掉分流省下的時間。","problem":"skb 在 CPU0（中斷那顆）配置，在 CPU1 或使用者 thread 所在的 CPU 用完。就地釋放會把物件還給別人的 slab，兩顆 CPU 搶同一批 cache line 和鎖。","lead":null,"blocks":[{"type":"p","html":"\u003ccode>sk_buff\u003c/code> 記著 \u003ccode>alloc_cpu\u003c/code>。TCP、UDP 的接收路徑用完 skb 時呼叫 \u003ccode>skb_attempt_defer_free()\u003c/code>，不是直接釋放："},{"type":"code","file":"net/core/skbuff.c","abs":"/Volumes/LinuxSrc/linux/net/core/skbuff.c","title":"skb_attempt_defer_free()（節錄）","start":7635,"end":7697,"lines":[{"n":7650,"t":"    cpu = skb->alloc_cpu;","off":false,"k":"c","refs":[],"state":null},{"n":7651,"t":"    my_cpu = raw_smp_processor_id();","off":false},{"n":7652,"t":"    if (cpu == my_cpu ||","off":false,"k":"same","refs":[],"state":null},{"n":7653,"t":"        WARN_ON_ONCE(cpu >= nr_cpu_ids) ||","off":false},{"n":7654,"t":"        !cpu_online(cpu)) {","off":false},{"n":7655,"t":"nodefer:    kfree_skb_napi_cache(skb);","off":false},{"n":7656,"t":"        return;","off":false},{"n":7657,"t":"    }","off":false},{"n":7658,"t":"","off":false},{"n":7659,"t":"    DEBUG_NET_WARN_ON_ONCE(skb_dst(skb));","off":false},{"n":7660,"t":"    DEBUG_NET_WARN_ON_ONCE(skb->destructor);","off":false},{"n":7661,"t":"    DEBUG_NET_WARN_ON_ONCE(skb_nfct(skb));","off":false},{"n":7662,"t":"","off":false},{"n":7663,"t":"    sdn = per_cpu_ptr(net_hotdata.skb_defer_nodes, cpu) + cpu_to_node(my_cpu);","off":false},{"n":7664,"t":"","off":false},{"n":7665,"t":"    defer_max = READ_ONCE(net_hotdata.sysctl_skb_defer_max);","off":false},{"n":7666,"t":"    defer_count = atomic_long_inc_return(&sdn->defer_count);","off":false},{"n":7667,"t":"","off":false},{"n":7668,"t":"    if (defer_count > defer_max) {","off":false,"k":"max","refs":[],"state":null},{"n":7669,"t":"        /* Undo the reservation. An llist_add() does not release one --","off":false},{"n":7670,"t":"         * the skb stays charged until a flush subtracts the batch that","off":false},{"n":7671,"t":"         * contains it -- so a rejected free must undo its own.","off":false},{"n":7672,"t":"         */","off":false},{"n":7673,"t":"        atomic_long_dec(&sdn->defer_count);","off":false},{"n":7674,"t":"        goto nodefer;","off":false},{"n":7675,"t":"    }","off":false},{"n":7676,"t":"","off":false},{"n":7677,"t":"    llist_add(&skb->ll_node, &sdn->defer_list);","off":false,"k":"add","refs":[],"state":null}],"focus":{"c":7650,"same":7652,"max":7668,"add":7677},"note":null},{"type":"p","html":"掛到配置它那顆 CPU 的清單上（用 \u003ccode>llist\u003c/code>，無鎖）。那顆 CPU 在下一輪 \u003ccode>net_rx_action\u003c/code> 裡順手清掉（清單過半時會另外踢它一下）。清單有上限（預設 128），滿了就就地釋放。","cite":[{"file":"net/core/hotdata.c","abs":"/Volumes/LinuxSrc/linux/net/core/hotdata.c","has":".sysctl_skb_defer_max = 128,","line":24,"approx":null}]},{"type":"fig","fig":{"type":"flow","id":"df","title":"配置和釋放回到同一顆 CPU","nodes":[{"id":"a","label":"CPU0 配置 skb","sub":"alloc_cpu=0","kind":"code","col":1,"row":1},{"id":"b","label":"CPU1 用完","kind":"code","col":2,"row":1},{"id":"c","label":"CPU0 的 defer_list","kind":"mem","col":2,"row":2},{"id":"d","label":"CPU0 net_rx_action 釋放","kind":"code","col":1,"row":2}],"edges":[{"from":"a","to":"b","kind":"data"},{"from":"b","to":"c","kind":"data","label":"llist_add"},{"from":"c","to":"d","kind":"call"}]}},{"type":"conclude","html":"\u003cb>手法：跨 CPU 的釋放攢起來，交回原主人。\u003c/b>這跟 RPS 攢 IPI 是同一招。","proof":"原始碼：\u003ccode>net_rx_action()\u003c/code> 迴圈每一輪呼叫 \u003ccode>skb_defer_free_flush()\u003c/code>。本章未量它的效果。","cite":[{"file":"net/core/dev.c","abs":"/Volumes/LinuxSrc/linux/net/core/dev.c","has":"skb_defer_free_flush();","line":8223,"approx":8231}]}]},{"title":"讓軟體裝置也能安全地往上送","goal":"loopback、veth 這類沒有中斷的裝置，封包仍由 softirq 依序處理。","problem":"\u003ccode>lo\u003c/code> 的「傳送」就是另一邊的「接收」。如果在送的呼叫堆疊裡直接往上跑協定層，回覆又送出、又收到，堆疊會越疊越深。","lead":null,"blocks":[{"type":"p","html":"\u003ccode>loopback_xmit()\u003c/code> 不直接上送，而是丟進目前 CPU 的 backlog："},{"type":"code","file":"drivers/net/loopback.c","abs":"/Volumes/LinuxSrc/linux/drivers/net/loopback.c","title":"static netdev_tx_t loopback_xmit(struct sk_buff *skb, …)","start":70,"end":100,"lines":[{"n":81,"t":"    skb_orphan(skb);","off":false,"k":"o","refs":[],"state":null},{"n":82,"t":"","off":false},{"n":83,"t":"    /* Before queueing this packet to __netif_rx(),","off":false},{"n":84,"t":"     * make sure dst is refcounted.","off":false},{"n":85,"t":"     */","off":false},{"n":86,"t":"    skb_dst_force(skb);","off":false},{"n":87,"t":"","off":false},{"n":88,"t":"    reason = eth_type_trans_careful(skb, dev);","off":false,"k":"t","refs":[],"state":null},{"n":89,"t":"    if (unlikely(reason)) {","off":false},{"n":90,"t":"        dev_core_stats_tx_dropped_inc(dev);","off":false},{"n":91,"t":"        kfree_skb_reason(skb, reason);","off":false},{"n":92,"t":"        return NETDEV_TX_OK;","off":false},{"n":93,"t":"    }","off":false},{"n":94,"t":"","off":false},{"n":95,"t":"    len = skb->len;","off":false},{"n":96,"t":"    if (likely(__netif_rx(skb) == NET_RX_SUCCESS))","off":false,"k":"rx","refs":[],"state":null}],"focus":{"o":81,"t":88,"rx":96},"note":null},{"type":"p","html":"\u003ccode>netif_rx()\u003c/code> 和 \u003ccode>__netif_rx()\u003c/code> 走的就是上一節的 \u003ccode>enqueue_to_backlog()\u003c/code>。兩者差別：\u003ccode>__netif_rx()\u003c/code> 要求呼叫者已經在中斷或 softirq 裡，\u003ccode>netif_rx()\u003c/code> 自己處理 BH。","cite":[{"file":"net/core/dev.c","abs":"/Volumes/LinuxSrc/linux/net/core/dev.c","has":"bool need_bh_off = !(hardirq_count() | softirq_count());","line":6009,"approx":null}]},{"type":"fig","fig":{"type":"table","id":"which","title":"往上送 skb 要用哪個函式","cols":["你是","用"],"rows":[{"cells":["NAPI poll 裡的網卡 driver","napi_gro_receive()"]},{"cells":["softirq 裡、不要 GRO","netif_receive_skb()"]},{"cells":["軟體裝置、非 NAPI 的情境","netif_rx()（經 backlog，多一次排隊）"]}]}},{"type":"conclude","html":"\u003cb>手法：用佇列切斷遞迴。\u003c/b>新的網卡 driver 用 NAPI，不用 \u003ccode>netif_rx()\u003c/code>。","proof":"ftrace 一個 \u003ccode>ping 127.0.0.1\u003c/code>：\u003ccode>loopback_xmit → __netif_rx → enqueue_to_backlog → process_backlog → __netif_receive_skb\u003c/code>。","cite":[{"file":"net/core/dev.c","abs":"/Volumes/LinuxSrc/linux/net/core/dev.c","has":"Modern NIC","line":5996,"approx":null}]}]},{"title":"選對分流手段","goal":"遇到「單一 CPU 滿載」時知道先看什麼、能調什麼。","problem":"RSS、RPS、RFS、threaded NAPI 解的不是同一個問題。開錯了只會多付跨 CPU 的成本。","lead":null,"blocks":[{"type":"p","html":"先找瓶頸在哪一段。\u003ccode>/proc/interrupts\u003c/code> 看中斷落在哪顆 CPU。\u003ccode>/proc/softirqs\u003c/code> 的 \u003ccode>NET_RX\u003c/code> 看 softirq 在哪跑。\u003ccode>softnet_stat\u003c/code> 看有沒有丟包或用完 budget。"},{"type":"fig","fig":{"type":"table","id":"pick","title":"各手段做了什麼","cols":["手段","分的是什麼","限制"],"rows":[{"cells":["RSS","硬體把流分到多個佇列","要網卡支援；一條流仍在一個佇列"]},{"cells":["RPS","軟體把協定處理分到其他 CPU","GRO 和 driver 仍在中斷 CPU；要付 IPI"]},{"cells":["RFS","讓協定處理跟著應用程式","多一張表；換 CPU 有條件"]},{"cells":["threaded NAPI","poll 本身變 thread，可綁 CPU","多排程成本"]}]}},{"type":"p","html":"\u003ccode>scaling.rst\u003c/code> 的建議：多佇列裝置若 RSS 已讓每顆 CPU 一個佇列，RPS 多半多餘。","cite":[{"file":"Documentation/networking/scaling.rst","abs":"/Volumes/LinuxSrc/linux/Documentation/networking/scaling.rst","has":"For a multi-queue system, if RSS is configured so that a hardware","line":253,"approx":null}]},{"type":"conclude","html":"\u003cb>同一條流的協定處理不會同時分到多顆 CPU。\u003c/b>上面這些手段以「流」為單位（RPS 最多把 driver 和協定處理拆到兩顆）。單一大流量要靠 GRO 和 offload 降低每位元組成本。","proof":"本章的 RPS 實驗：一條下載連線的 943 次傳遞全部到同一顆 \u003ccode>cpu001\u003c/code>。"}]},{"title":"在處理不完時知道丟在哪","goal":"掉包時能從計數器指出是哪一層丟的。","problem":"收得比處理快時一定要丟。丟得不明不白就沒辦法調。","lead":null,"blocks":[{"type":"p","html":"backlog 有上限 \u003ccode>netdev_max_backlog\u003c/code>（預設 1000）。佇列過半時，\u003cb>flow limit\u003c/b>（要另外開）會先丟大流量那幾條，保護小流量。","cite":[{"file":"net/core/hotdata.c","abs":"/Volumes/LinuxSrc/linux/net/core/hotdata.c","has":".max_backlog = 1000,","line":19,"approx":null}]},{"type":"code","file":"net/core/dev.c","abs":"/Volumes/LinuxSrc/linux/net/core/dev.c","title":"enqueue_to_backlog()：丟棄路徑","start":5610,"end":5662,"lines":[{"n":5655,"t":"cpu_backlog_drop:","off":false},{"n":5656,"t":"    reason = SKB_DROP_REASON_CPU_BACKLOG;","off":false,"k":"r","refs":[],"state":null},{"n":5657,"t":"    numa_drop_add(&sd->drop_counters, 1);","off":false,"k":"c","refs":[],"state":null},{"n":5658,"t":"bad_dev:","off":false},{"n":5659,"t":"    dev_core_stats_rx_dropped_inc(skb->dev);","off":false},{"n":5660,"t":"    kfree_skb_reason(skb, reason);","off":false,"k":"f","refs":[],"state":null},{"n":5661,"t":"    return NET_RX_DROP;","off":false}],"focus":{"r":5656,"c":5657,"f":5660},"note":null},{"type":"fig","fig":{"type":"table","id":"where","title":"收包路徑上的計數器","cols":["看哪裡","表示"],"rows":[{"cells":["ethtool -S 的 drops","裝置或 driver 丟"]},{"cells":["/proc/net/dev 的 drop","driver 丟的，加上核心丟的（backlog 滿、沒有協定接手）"]},{"cells":["softnet_stat 第 2 欄","backlog 滿"]},{"cells":["softnet_stat 第 3 欄","net_rx_action 用完 budget 或時間（不是丟包）"]},{"cells":["skb:kfree_skb 的 reason","協定層丟的原因"]}]}},{"type":"p","html":"\u003ccode>softnet_stat\u003c/code> 一行一顆 CPU，欄位是十六進位。第 1 欄是處理過的數量。","cite":[{"file":"net/core/net-procfs.c","abs":"/Volumes/LinuxSrc/linux/net/core/net-procfs.c","has":"READ_ONCE(sd->time_squeeze), 0,","line":150,"approx":null},{"file":"net/core/dev.c","abs":"/Volumes/LinuxSrc/linux/net/core/dev.c","has":"dev_core_stats_rx_dropped_inc(skb->dev);","line":5659,"approx":5659},{"file":"net/core/dev.c","abs":"/Volumes/LinuxSrc/linux/net/core/dev.c","has":"dev_core_stats_rx_dropped_inc(skb->dev);","line":6427,"approx":6427}]},{"type":"conclude","html":"\u003cb>手法：每個丟棄點都有自己的計數器和原因碼。\u003c/b>自己加丟棄路徑時照做。","proof":"本章所有量測中，兩顆 CPU 的 \u003ccode>softnet_stat\u003c/code> 第 2 欄都是 \u003ccode>00000000\u003c/code>。"}]}],"minutes":12,"prev":{"n":5,"title":"送出去：排隊、交給 driver、回收","href":"05-tx.html","ready":true},"nextCh":null,"toc":[{"n":1,"title":"剝 header 只移指標","href":"01-skb-pointers.html"},{"n":2,"title":"資料分散在很多塊，還能被很多人共用","href":"02-skb-frags.html"},{"n":3,"title":"中斷只叫人，工作用輪詢","href":"03-napi.html"},{"n":4,"title":"交給協定層之前先併包","href":"04-gro.html"},{"n":5,"title":"送出去：排隊、交給 driver、回收","href":"05-tx.html"},{"n":6,"title":"把收包工作分給多顆 CPU","href":"06-steering.html"}],"meta":{"branch":"HEAD","commit":"87b69755cfd3","sha":"87b69755cfd30f028f8f8822a7f1ea88036f7d88","dirty":[],"generated":"2026-12-25 09:48","config":{"path":"/Users/robert/Desktop/linux-tutor/builds/b3/.config","hash":"11bfbc94145caa1a"},"files":["drivers/net/virtio_net.c","net/core/dev.c","net/core/skbuff.c","drivers/net/loopback.c"],"variant":"Linux 7.4（87b69755cfd3），arm64，build B3：CONFIG_VIRTIO_NET、CONFIG_RPS、CONFIG_BQL、CONFIG_NET_SCHED 開啟，HZ=250；CONFIG_PREEMPT_RT、CONFIG_DEBUG_NET 未開。QEMU TCG，2 vCPU，user 模式網路。","root":"/Volumes/LinuxSrc/linux"}};
+const D = {"v":1,"kind":"chapter","nav":{"prev":{"title":"Ch17 追蹤與除錯","href":"../17-tracing-debug/index.html"},"next":{"title":"Ch19 TCP/IP 與 socket","href":"../19-tcp-socket/index.html"},"viz":[{"title":"收包路徑：誰在什麼時候碰封包","href":"../../codeviz/18-net-path/intro.html"},{"title":"收包路徑總覽","href":"../../codeviz/18-net-path/overview.html"},{"title":"一個封包從中斷到 IP 層","href":"../../codeviz/18-net-path/packet.html"}]},"lab":{"title":"改一行參數，看誰被迫複製","html":"\u003cp>module \u003ccode>apps/ch18-lab/skbdemo.c\u003c/code> 不需要網卡。它組一個「100 B 線性資料 + 1000 B 一個 frag」的 skb，clone 一份，對 clone 要 32 B 的可寫 headroom，再要求線性區至少 \u003ccode>pull\u003c/code> 個位元組。先猜兩題：(1) \u003ccode>pull\u003c/code> 從 50 改成 200，哪個欄位會變？(2) 加上 \u003ccode>release=1\u003c/code>（clone 前宣告原本那份只碰 payload），\u003ccode>cow_head\u003c/code> 還會不會換一塊新的緩衝區？\u003c/p>\u003cpre>apps/ch18-lab/lab.sh\u003c/pre>\u003cp>這個腳本編 module、用 \u003ccode>B3\u003c/code> 開機、跑三組參數。想試別的組合，改 \u003ccode>apps/ch18-lab/skb.sh\u003c/code>。第一次編譯會印很多 \u003ccode>modpost: ... undefined!\u003c/code> 警告，可以忽略。\u003c/p>","answer":"\u003cpre>--- pull=50\ncow_head ret=0 new_head=1\nclone    len=1100 headlen=100 data_len=1000 nr_frags=1 cloned=0 dataref=0x1 page_ref=3\n--- pull=200\nclone    len=1100 headlen=200 data_len=900  nr_frags=1 cloned=0 dataref=0x1 page_ref=3\n--- pull=50 release=1\ncow_head ret=0 new_head=0\nclone    len=1100 headlen=100 data_len=1000 nr_frags=1 cloned=1 dataref=0x40000002 page_ref=2\u003c/pre>\u003cp>(1) \u003ccode>len\u003c/code> 不變。100 B 從 frag 搬進線性區，所以 \u003ccode>headlen\u003c/code> 變 200、\u003ccode>data_len\u003c/code> 變 900。(2) 不會。原本那份宣告不碰 header，clone 就能直接用共用緩衝區的 headroom，不必複製。\u003ccode>page_ref\u003c/code> 停在 2 也證明沒有第二塊緩衝區引用同一個 page。\u003c/p>"},"series":{"title":"Ch18 網路收發路徑","subtitle":"每秒上百萬個封包，怎麼不被中斷淹沒，又讓同一套 stack 接上各種裝置","count":6},"n":6,"title":"把收包工作分給多顆 CPU","predict":{"q":"網卡只有一個 RX queue，中斷永遠打在 CPU0。CPU1 很閒。要讓 CPU1 分擔協定處理，又不能讓同一條連線的封包亂序，怎麼做？","a":"依封包的位址和埠算 hash，用 hash 決定 CPU。同一條連線永遠算出同一個值，所以同一顆 CPU、順序不變。"},"goal":"讓協定處理不只壓在收中斷的那一顆 CPU 上，同一條連線仍照順序。","done":"你能分辨 RSS、RPS、per-CPU backlog，並用 softnet_stat 看出分流有沒有生效。","question":null,"recall":"收包路徑是中斷 → NAPI → GRO → IP。中斷打在哪顆 CPU，這一整串就在哪顆 CPU 上跑。","next":null,"verify":"\u003cp>跑 \u003ccode>apps/ch18-lab/measure.sh steer\u003c/code>：\u003c/p>\u003cpre>--- loopback\nloopback_xmit &lt;-dev_hard_start_xmit\n__netif_rx &lt;-loopback_xmit\nenqueue_to_backlog &lt;-netif_rx_internal\nprocess_backlog &lt;-__napi_poll\n--- rps_cpus=0\n  virtio0-input.0 中斷 1 → 910（全在 CPU0）\ncpu[000]=910\n--- rps_cpus=2\n  virtio0-input.0 中斷 910 → 1847（全在 CPU0）\ncpu[001]=943\u003c/pre>\u003cp>（輸出經過精簡。）對照目標：中斷沒有動，協定處理整批搬到 CPU1。這是一條連線，RPS 只能搬它，不能拆它。\u003c/p>","verifyFig":null,"sections":[{"title":"讓硬體先把流量分成很多佇列","goal":"不同連線的封包進不同 RX 佇列，各佇列的中斷打在不同 CPU。","problem":"一顆 CPU 處理不完 10 Gbps 以上的小封包。多顆 CPU 搶同一個佇列又需要鎖。","lead":null,"blocks":[{"type":"p","html":"\u003cb>RSS\u003c/b>（Receive Side Scaling）是網卡硬體做的：對位址和埠算 hash，查間接表選 RX 佇列。每個佇列有自己的 ring、中斷和 NAPI，彼此不共享東西。","cite":[{"file":"Documentation/networking/scaling.rst","abs":"/Volumes/LinuxSrc/linux/Documentation/networking/scaling.rst","has":"mechanism is","line":32,"approx":33}]},{"type":"p","html":"driver 要做的是設好佇列數和中斷親和性。\u003ccode>virtio_net\u003c/code> 把每對佇列綁到一組 CPU，送出端同時設好 XPS："},{"type":"code","file":"drivers/net/virtio_net.c","abs":"/Volumes/LinuxSrc/linux/drivers/net/virtio_net.c","title":"virtnet_set_affinity()（節錄）","start":4027,"end":4066,"lines":[{"n":4047,"t":"    for (i = 0; i \u003c vi->curr_queue_pairs; i++) {","off":false},{"n":4048,"t":"        group_size = stride + (i \u003c stragglers ? 1 : 0);","off":false},{"n":4049,"t":"","off":false},{"n":4050,"t":"        for_each_online_cpu_wrap(cpu, start) {","off":false},{"n":4051,"t":"            if (!group_size--) {","off":false},{"n":4052,"t":"                start = cpu;","off":false},{"n":4053,"t":"                break;","off":false},{"n":4054,"t":"            }","off":false},{"n":4055,"t":"            cpumask_set_cpu(cpu, mask);","off":false},{"n":4056,"t":"        }","off":false},{"n":4057,"t":"","off":false},{"n":4058,"t":"        virtqueue_set_affinity(vi->rq[i].vq, mask);","off":false,"k":"rx","refs":[],"state":null},{"n":4059,"t":"        virtqueue_set_affinity(vi->sq[i].vq, mask);","off":false,"k":"tx","refs":[],"state":null},{"n":4060,"t":"        __netif_set_xps_queue(vi->dev, cpumask_bits(mask), i, XPS_CPUS);","off":false,"k":"xps","refs":[],"state":null}],"focus":{"rx":4058,"tx":4059,"xps":4060},"note":null},{"type":"p","html":"\u003cb>XPS\u003c/b> 是送出方向的對應物：依送的 CPU 選 TX 佇列，讓完成中斷回到同一顆 CPU。"},{"type":"conclude","html":"\u003cb>手法：分流的最好位置是最上游，分開之後就不必同步。\u003c/b>","proof":"本章的 VM 只有一個佇列（\u003ccode>/sys/class/net/eth0/queues\u003c/code> 是 \u003ccode>rx-0 tx-0\u003c/code>），看不到 RSS。多佇列的行為依原始碼和 \u003ccode>scaling.rst\u003c/code>，未在本機實測。"}]},{"title":"在只有一個佇列時用軟體分流","goal":"中斷仍在 CPU0，協定處理搬到別的 CPU。","problem":"網卡佇列比 CPU 少。CPU0 忙著跑整個 stack，其他 CPU 閒著。","lead":null,"blocks":[{"type":"p","html":"\u003cb>RPS\u003c/b>（Receive Packet Steering）是軟體版的 RSS。GRO 把封包交給協定層之前，查一下該去哪顆 CPU："},{"type":"code","file":"net/core/dev.c","abs":"/Volumes/LinuxSrc/linux/net/core/dev.c","title":"netif_receive_skb_list_internal()（節錄）","start":6661,"end":6692,"lines":[{"n":6677,"t":"    if (static_branch_unlikely(&rps_needed)) {","off":false,"k":"sw","refs":[],"state":null},{"n":6678,"t":"        list_for_each_entry_safe(skb, next, head, list) {","off":false},{"n":6679,"t":"            struct rps_dev_flow voidflow, *rflow = &voidflow;","off":false},{"n":6680,"t":"            int cpu = get_rps_cpu(skb->dev, skb, &rflow);","off":false,"k":"get","refs":[],"state":null},{"n":6681,"t":"","off":false},{"n":6682,"t":"            if (cpu >= 0) {","off":false},{"n":6683,"t":"                /* Will be handled, remove from list */","off":false},{"n":6684,"t":"                skb_list_del_init(skb);","off":false},{"n":6685,"t":"                enqueue_to_backlog(skb, cpu, &rflow->last_qtail);","off":false,"k":"q","refs":[],"state":null},{"n":6686,"t":"            }","off":false},{"n":6687,"t":"        }","off":false},{"n":6688,"t":"    }","off":false},{"n":6689,"t":"#endif","off":false},{"n":6690,"t":"    __netif_receive_skb_list(head);","off":false,"k":"rest","refs":[],"state":null}],"focus":{"sw":6677,"get":6680,"q":6685,"rest":6690},"note":null},{"type":"p","html":"沒人設定 RPS 時，\u003ccode>static_branch_unlikely\u003c/code> 讓這段幾乎零成本。要分的從清單拿掉、丟給別人；其他照原路走。\u003ccode>get_rps_cpu()\u003c/code> 的核心："},{"type":"code","file":"net/core/dev.c","abs":"/Volumes/LinuxSrc/linux/net/core/dev.c","title":"get_rps_cpu()：算 flow hash（節錄）","start":5343,"end":5444,"lines":[{"n":5374,"t":"    hash = skb_get_hash(skb);","off":false,"k":"h","refs":[],"state":null},{"n":5375,"t":"    if (!hash)","off":false}],"focus":{"h":5374},"note":null},{"type":"code","file":"net/core/dev.c","abs":"/Volumes/LinuxSrc/linux/net/core/dev.c","title":"get_rps_cpu()：查 CPU 表（節錄）","start":5343,"end":5444,"lines":[{"n":5434,"t":"    if (map) {","off":false},{"n":5435,"t":"        tcpu = map->cpus[reciprocal_scale(hash, map->len)];","off":false,"k":"pick","refs":[],"state":null},{"n":5436,"t":"        if (cpu_online(tcpu)) {","off":false,"k":"on","refs":[],"state":null},{"n":5437,"t":"            cpu = tcpu;","off":false},{"n":5438,"t":"            goto done;","off":false}],"focus":{"pick":5435,"on":5436},"note":null},{"type":"p","html":"CPU 清單來自 \u003ccode>/sys/class/net/eth0/queues/rx-0/rps_cpus\u003c/code>（bitmap）。預設是 0，關閉。hash 優先用網卡提供的，沒有才用軟體算。"},{"type":"p","html":"RSS 和 RPS 分開的位置不同。比較兩顆 CPU 各做了哪一段："},{"type":"fig","fig":{"type":"tree","id":"split","title":"RSS 從中斷就分開，RPS 只搬走 IP 和 TCP","alt":"沒有分流時全部在 CPU0。RSS 讓流 A 和流 B 從中斷開始各走一顆 CPU。RPS 的中斷、driver、GRO 仍在 CPU0，IP 和 TCP 搬到 CPU1","width":390,"height":372,"legend":"由左到右是時間，長度不按比例。RPS 那一格假設 rps_cpus 只選了 CPU1。","items":{"t1":{"shape":"text","x":12,"y":18,"label":"沒有分流","size":14,"anchor":"start"},"l1":{"shape":"text","x":12,"y":50,"label":"CPU0","size":14,"anchor":"start"},"l2":{"shape":"text","x":12,"y":86,"label":"CPU1","size":14,"anchor":"start"},"a1":{"shape":"bar","x":60,"y":50,"w":152,"h":28,"label":"中斷到 GRO","tone":"plain"},"a2":{"shape":"bar","x":216,"y":50,"w":160,"h":28,"label":"IP、TCP","tone":"accent"},"a3":{"shape":"bar","x":60,"y":86,"w":316,"h":28,"label":"閒著","tone":"mute"},"t2":{"shape":"text","x":12,"y":134,"label":"RSS：網卡有兩個佇列","size":14,"anchor":"start"},"l3":{"shape":"text","x":12,"y":166,"label":"CPU0","size":14,"anchor":"start"},"l4":{"shape":"text","x":12,"y":202,"label":"CPU1","size":14,"anchor":"start"},"b1":{"shape":"bar","x":60,"y":166,"w":152,"h":28,"label":"流 A：中斷到 GRO","tone":"plain"},"b2":{"shape":"bar","x":216,"y":166,"w":160,"h":28,"label":"流 A：IP、TCP","tone":"accent"},"b3":{"shape":"bar","x":60,"y":202,"w":152,"h":28,"label":"流 B：中斷到 GRO","tone":"plain"},"b4":{"shape":"bar","x":216,"y":202,"w":160,"h":28,"label":"流 B：IP、TCP","tone":"accent"},"t3":{"shape":"text","x":12,"y":250,"label":"RPS：網卡只有一個佇列","size":14,"anchor":"start"},"l5":{"shape":"text","x":12,"y":282,"label":"CPU0","size":14,"anchor":"start"},"l6":{"shape":"text","x":12,"y":318,"label":"CPU1","size":14,"anchor":"start"},"c1":{"shape":"bar","x":60,"y":282,"w":152,"h":28,"label":"中斷到 GRO","tone":"plain"},"ch":{"shape":"text","x":222,"y":282,"label":"算 hash，交給 CPU1","size":14,"anchor":"start"},"c2":{"shape":"bar","x":216,"y":318,"w":160,"h":28,"label":"IP、TCP","tone":"accent"},"r":{"shape":"text","x":12,"y":354,"label":"中斷仍然全部打在 CPU0","size":14,"anchor":"start"}},"edges":{},"hot":["c2"]}},{"type":"p","html":"RPS 救得了忙在 IP 和 TCP 的 CPU，救不了忙在中斷、driver 和 GRO 的 CPU。"},{"type":"conclude","html":"\u003cb>手法：用 hash 做無狀態分派\u003c/b>，不需要記每條連線給了誰。","proof":"下載 16 MiB：\u003ccode>rps_cpus=0\u003c/code> 時 \u003ccode>netif_receive_skb\u003c/code> 全在 \u003ccode>cpu000\u003c/code>（910 次）；寫入 \u003ccode>2\u003c/code> 之後全在 \u003ccode>cpu001\u003c/code>（943 次），中斷仍全部打在 CPU0。"}]},{"title":"把封包安全又便宜地交給別的 CPU","goal":"另一顆 CPU 收到工作並開始處理，跨 CPU 中斷的次數盡量少。","problem":"不能直接在別人的 CPU 上呼叫函式。需要一個佇列加一個通知。每個封包一次 IPI 又回到中斷風暴。","lead":null,"blocks":[{"type":"p","html":"每顆 CPU 的 \u003ccode>softnet_data\u003c/code> 有一條 \u003ccode>input_pkt_queue\u003c/code> 和一個假的 napi（\u003ccode>backlog\u003c/code>）："},{"type":"code","file":"net/core/dev.c","abs":"/Volumes/LinuxSrc/linux/net/core/dev.c","title":"enqueue_to_backlog()（節錄）","start":5610,"end":5662,"lines":[{"n":5629,"t":"    backlog_lock_irq_save(sd, &flags);","off":false,"k":"lk","refs":[],"state":null},{"n":5630,"t":"    qlen = skb_queue_len(&sd->input_pkt_queue);","off":false},{"n":5631,"t":"    if (likely(qlen \u003c= max_backlog)) {","off":false},{"n":5632,"t":"        if (unlikely(!netif_running(skb->dev))) {","off":false},{"n":5633,"t":"            backlog_unlock_irq_restore(sd, flags);","off":false},{"n":5634,"t":"            goto bad_dev;","off":false},{"n":5635,"t":"        }","off":false},{"n":5636,"t":"        if (!qlen) {","off":false,"k":"first","refs":[],"state":null},{"n":5637,"t":"            /* Schedule NAPI for backlog device. We can use","off":false},{"n":5638,"t":"             * non atomic operation as we own the queue lock.","off":false},{"n":5639,"t":"             */","off":false},{"n":5640,"t":"            if (!__test_and_set_bit(NAPI_STATE_SCHED,","off":false},{"n":5641,"t":"                        &sd->backlog.state))","off":false},{"n":5642,"t":"                napi_schedule_rps(sd);","off":false,"k":"ip","refs":[],"state":null},{"n":5643,"t":"        }","off":false},{"n":5644,"t":"        __skb_queue_tail(&sd->input_pkt_queue, skb);","off":false,"k":"add","refs":[],"state":null},{"n":5645,"t":"        tail = rps_input_queue_tail_incr(sd);","off":false},{"n":5646,"t":"        backlog_unlock_irq_restore(sd, flags);","off":false},{"n":5647,"t":"","off":false},{"n":5648,"t":"        /* save the tail outside of the critical section */","off":false},{"n":5649,"t":"        rps_input_queue_tail_save(qtail, tail);","off":false},{"n":5650,"t":"        return NET_RX_SUCCESS;","off":false},{"n":5651,"t":"    }","off":false},{"n":5652,"t":"","off":false},{"n":5653,"t":"    backlog_unlock_irq_restore(sd, flags);","off":false}],"focus":{"lk":5629,"first":5636,"ip":5642,"add":5644},"note":null},{"type":"p","html":"\u003cb>只有佇列從空變非空，而且 \u003ccode>SCHED\u003c/code> 是 0 時才排程\u003c/b>。對方已經排定或正在處理時，\u003ccode>SCHED\u003c/code> 是 1，不再通知。之後的封包只是接上去。IPI 也不馬上送，先記在自己 CPU 的清單："},{"type":"code","file":"net/core/dev.c","abs":"/Volumes/LinuxSrc/linux/net/core/dev.c","title":"napi_schedule_rps()（節錄）","start":5520,"end":5543,"lines":[{"n":5531,"t":"        sd->rps_ipi_next = mysd->rps_ipi_list;","off":false},{"n":5532,"t":"        mysd->rps_ipi_list = sd;","off":false,"k":"l","refs":[],"state":null}],"focus":{"l":5532},"note":null},{"type":"p","html":"這一輪 \u003ccode>net_rx_action\u003c/code> 結束時一次送完（\u003ccode>net_rps_action_and_irq_enable()\u003c/code>）。"},{"type":"p","html":"對面的 CPU 跑 \u003ccode>process_backlog()\u003c/code>。它把整條佇列\u003cb>一次搬到私有的 \u003ccode>process_queue\u003c/code>\u003c/b>，再慢慢處理："},{"type":"code","file":"net/core/dev.c","abs":"/Volumes/LinuxSrc/linux/net/core/dev.c","title":"process_backlog()（節錄）","start":6899,"end":6956,"lines":[{"n":6918,"t":"        while ((skb = __skb_dequeue(&sd->process_queue))) {","off":false,"k":"d","refs":[],"state":null},{"n":6919,"t":"            local_unlock_nested_bh(&softnet_data.process_queue_bh_lock);","off":false},{"n":6920,"t":"            rcu_read_lock();","off":false},{"n":6921,"t":"            __netif_receive_skb(skb);","off":false,"k":"rx","refs":[],"state":null},{"n":6922,"t":"            rcu_read_unlock();","off":false},{"n":6923,"t":"            if (++work >= quota) {","off":false},{"n":6924,"t":"                rps_input_queue_head_add(sd, work);","off":false},{"n":6925,"t":"                return work;","off":false},{"n":6926,"t":"            }","off":false},{"n":6927,"t":"","off":false},{"n":6928,"t":"            local_lock_nested_bh(&softnet_data.process_queue_bh_lock);","off":false},{"n":6929,"t":"        }","off":false},{"n":6930,"t":"        local_unlock_nested_bh(&softnet_data.process_queue_bh_lock);","off":false},{"n":6931,"t":"","off":false},{"n":6932,"t":"        backlog_lock_irq_disable(sd);","off":false},{"n":6933,"t":"        if (skb_queue_empty(&sd->input_pkt_queue)) {","off":false},{"n":6934,"t":"            /*","off":false},{"n":6935,"t":"             * Inline a custom version of __napi_complete().","off":false},{"n":6936,"t":"             * only current cpu owns and manipulates this napi,","off":false},{"n":6937,"t":"             * and NAPI_STATE_SCHED is the only possible flag set","off":false},{"n":6938,"t":"             * on backlog.","off":false},{"n":6939,"t":"             * We can use a plain write instead of clear_bit(),","off":false},{"n":6940,"t":"             * and we dont need an smp_mb() memory barrier.","off":false},{"n":6941,"t":"             */","off":false},{"n":6942,"t":"            napi->state &= NAPIF_STATE_THREADED;","off":false},{"n":6943,"t":"            again = false;","off":false},{"n":6944,"t":"        } else {","off":false},{"n":6945,"t":"            local_lock_nested_bh(&softnet_data.process_queue_bh_lock);","off":false},{"n":6946,"t":"            skb_queue_splice_tail_init(&sd->input_pkt_queue,","off":false,"k":"sp","refs":[],"state":null}],"focus":{"d":6918,"rx":6921,"sp":6946},"note":null},{"type":"p","html":"把兩顆 CPU 的動作接起來看，注意 IPI 只送了幾次："},{"type":"fig","fig":{"type":"anim","id":"hand","title":"一批封包只通知對方一次","alt":"動畫：CPU0 把三個封包放進 CPU1 的收件佇列，只在第一個時記下要通知，最後送一次 IPI。CPU1 整串搬到私有佇列處理，處理期間再到的封包不用通知","width":390,"height":312,"legend":"程式碼節錄自三個函式，省略加鎖和數量上限的檢查。假設 CPU0 在 net_rx_action() 裡，CPU1 原本閒著，也沒有用 backlog thread。","code":{"cite":"net/core/dev.c","lines":["/* CPU0：enqueue_to_backlog() */","if (!qlen) {","  if (!__test_and_set_bit(…SCHED, …))","    napi_schedule_rps(sd);","}","__skb_queue_tail(…, skb);","/* CPU0：net_rx_action() 結尾 */","net_rps_action_and_irq_enable(sd);","/* CPU1：process_backlog() */","if (skb_queue_empty(…)) {","  napi->state &= NAPIF_STATE_THREADED;","} else skb_queue_splice_tail_init(…);"],"src":[[],null,["if (!__test_and_set_bit(NAPI_STATE_SCHED,","&sd->backlog.state))"],null,null,"__skb_queue_tail(&sd->input_pkt_queue, skb);",[],null,[],"if (skb_queue_empty(&sd->input_pkt_queue)) {",null,["} else {","skb_queue_splice_tail_init(&sd->input_pkt_queue,","&sd->process_queue);"]],"abs":"/Volumes/LinuxSrc/linux/net/core/dev.c"},"items":{"f0":{"shape":"box","x":76,"y":156,"w":140,"h":304},"f1":{"shape":"box","x":286,"y":156,"w":192,"h":304},"t0":{"shape":"text","x":76,"y":22,"label":"CPU0","size":14},"t1":{"shape":"text","x":286,"y":22,"label":"CPU1","size":14},"ip":{"shape":"box","x":76,"y":66,"w":124,"h":52,"label":"空的","sub":"待通知清單","tone":"mute"},"w":{"shape":"box","x":76,"y":188,"w":124,"h":52,"label":"第 1 個封包","sub":"要給 CPU1","tone":"accent"},"st":{"shape":"box","x":286,"y":66,"w":172,"h":52,"label":"閒著","sub":"CPU1 在做什麼","tone":"mute"},"sc":{"shape":"box","x":286,"y":126,"w":172,"h":40,"label":"SCHED = 0"},"iq":{"shape":"box","x":286,"y":188,"w":172,"h":52,"label":"0 個","sub":"收件佇列（要上鎖）","tone":"mute"},"pq":{"shape":"box","x":286,"y":264,"w":172,"h":52,"label":"0 個","sub":"私有佇列（自己用）","tone":"mute"}},"edges":{"ipi":{"from":"ip","to":"st","label":"IPI"},"q":{"from":"w","to":"iq"},"mv":{"from":"iq","to":"pq"}},"hidden":["ipi","q","mv"],"steps":[{"say":"第 1 個封包來了。CPU1 的收件佇列是空的，SCHED 也是 0，先把 SCHED 設成 1。","line":2,"set":{"sc":{"label":"SCHED = 1","tone":"accent"}},"hot":["sc"]},{"say":"SCHED 原本是 0，才要通知。CPU0 先記下「等一下通知 CPU1」，還不送。","line":3,"set":{"ip":{"label":"CPU1","tone":"warn"}},"hot":["ip"]},{"say":"第 1 個放進收件佇列。第 2、3 個來時佇列不是空的，跳過上面的 if，直接接在後面。","line":5,"set":{"w":{"label":"第 1～3 個"},"iq":{"label":"3 個","tone":"accent"}},"show":["q"],"hot":["q","iq"]},{"say":"CPU0 這一輪結束，才送出 IPI。三個封包只通知一次。","line":7,"set":{"ip":{"label":"空的","tone":"mute"},"st":{"label":"處理中","tone":"accent"},"w":{"label":"沒有了","tone":"mute"}},"show":["ipi"],"hide":["q"],"hot":["ipi","st"]},{"say":"CPU1 把整串一次搬到私有佇列。搬的時候才要拿鎖，之後慢慢處理。","line":11,"set":{"iq":{"label":"0 個","tone":"mute"},"pq":{"label":"3 個","tone":"accent"}},"show":["mv"],"hide":["ipi"],"hot":["mv","pq"]},{"say":"CPU1 還沒做完，第 4 個來了。收件佇列是空的，但 SCHED 已經是 1：不通知，直接放進去。","line":5,"set":{"w":{"label":"第 4 個封包","tone":"accent"},"iq":{"label":"1 個","tone":"accent"}},"show":["q"],"hide":["mv"],"hot":["q","iq"]},{"say":"CPU1 做完那 3 個，再看一次收件佇列，把第 4 個也搬走。","line":11,"set":{"w":{"label":"沒有了","tone":"mute"},"iq":{"label":"0 個","tone":"mute"},"pq":{"label":"1 個"}},"show":["mv"],"hide":["q"],"hot":["mv","pq"]},{"say":"第 4 個也做完，收件佇列是空的，CPU1 才清 state：只留 THREADED 位元，SCHED 就變成 0。下一個封包要重新通知。","line":10,"set":{"pq":{"label":"0 個","tone":"mute"},"sc":{"label":"SCHED = 0","tone":"plain"},"st":{"label":"閒著","tone":"mute"}},"hide":["mv"],"hot":["sc"]}]}},{"type":"p","html":"圖中的收件佇列就是 \u003ccode>input_pkt_queue\u003c/code>，私有佇列就是 \u003ccode>process_queue\u003c/code>，待通知清單就是 \u003ccode>rps_ipi_list\u003c/code>。"},{"type":"conclude","html":"\u003cb>手法：生產者和消費者各有一條佇列，消費者一次搬整串\u003c/b>，鎖的持有時間跟封包數無關。","proof":"CPU1 的 \u003ccode>softnet_stat\u003c/code> 第 10 欄（\u003ccode>received_rps\u003c/code>，收到 IPI 的次數）是 \u003ccode>0x3a7\u003c/code> = 935，處理了 943 個 skb。這次看不到「一批只通知一次」：CPU0 收到 937 次裝置中斷，每次來的封包先被 GRO 併成大約一個 skb，交給 CPU1 時沒有東西可以攢。一輪交出多個 skb 時的次數沒有量。"}]},{"title":"讓分流之後的封包不亂序","goal":"同一條 TCP 連線的封包依到達順序進協定層。","problem":"兩顆 CPU 同時處理同一條連線，後到的可能先做完。TCP 會以為掉包，觸發重傳和降速。","lead":null,"blocks":[{"type":"p","html":"RPS 靠 hash 固定：同一條連線的位址和埠不變，hash 不變，目標 CPU 不變；目標佇列是 FIFO。","cite":[{"file":"Documentation/networking/scaling.rst","abs":"/Volumes/LinuxSrc/linux/Documentation/networking/scaling.rst","has":"the flow hash modulo the size","line":219,"approx":null}]},{"type":"p","html":"\u003cb>RFS\u003c/b> 更進一步：讓封包跟著\u003cb>讀資料的那個 thread\u003c/b>走，cache 比較熱。thread 會換 CPU，這時不能立刻改道："},{"type":"code","file":"net/core/dev.c","abs":"/Volumes/LinuxSrc/linux/net/core/dev.c","title":"RFS：換 CPU 的條件（節錄）","start":5343,"end":5444,"lines":[{"n":5417,"t":"        if (unlikely(tcpu != next_cpu) &&","off":false,"k":"diff","refs":[],"state":null},{"n":5418,"t":"            (tcpu >= nr_cpu_ids || !cpu_online(tcpu) ||","off":false},{"n":5419,"t":"             ((int)(READ_ONCE(per_cpu(softnet_data, tcpu).input_queue_head) -","off":false,"k":"drain","refs":[],"state":null},{"n":5420,"t":"              rflow->last_qtail)) >= 0)) {","off":false},{"n":5421,"t":"            tcpu = next_cpu;","off":false},{"n":5422,"t":"            rflow = set_rps_cpu(dev, skb, rflow, next_cpu, hash);","off":false}],"focus":{"diff":5417,"drain":5419},"note":null},{"type":"p","html":"舊 CPU 的佇列已經處理過這條流最後一個入隊的位置（\u003ccode>input_queue_head\u003c/code> 追到或超過 \u003ccode>last_qtail\u003c/code>），才換。這樣舊的一定先做完。舊 CPU 沒設定過或已離線時直接換。RFS 要另外設 \u003ccode>rps_sock_flow_entries\u003c/code> 才會啟用。"},{"type":"p","html":"比較同一條流的封包在兩種做法下的完成順序："},{"type":"fig","fig":{"type":"timeline","id":"rfs","title":"舊 CPU 做完這條流，才換到新 CPU","alt":"假設立刻改道，第 3 個封包在新 CPU 先做完，第 1、2 個還在舊 CPU 排隊。實際上第 3 個仍排進舊 CPU，等前三個都做完，第 4 個才換到新 CPU","width":390,"height":376,"legend":"不按比例，數字是同一條流的封包順序。依原始碼畫，沒有實測。","items":{"t0":{"shape":"text","x":12,"y":18,"label":"2 到達之後，讀資料的 thread 換到新 CPU","size":14,"anchor":"start"},"t1":{"shape":"text","x":12,"y":56,"label":"假設立刻改道","size":14,"anchor":"start","tone":"red"},"l0":{"shape":"text","x":12,"y":86,"label":"到達","size":14,"anchor":"start"},"l1":{"shape":"text","x":12,"y":118,"label":"舊 CPU","size":14,"anchor":"start"},"l2":{"shape":"text","x":12,"y":154,"label":"新 CPU","size":14,"anchor":"start"},"e1":{"shape":"text","x":84,"y":86,"label":"1","size":14},"e2":{"shape":"text","x":108,"y":86,"label":"2","size":14},"e3":{"shape":"text","x":152,"y":86,"label":"3","size":14,"tone":"red"},"a0":{"shape":"bar","x":70,"y":118,"w":126,"h":28,"label":"別條流的封包","tone":"mute"},"a1":{"shape":"bar","x":200,"y":118,"w":40,"h":28,"label":"1","tone":"plain"},"a2":{"shape":"bar","x":244,"y":118,"w":40,"h":28,"label":"2","tone":"plain"},"a3":{"shape":"bar","x":156,"y":154,"w":40,"h":28,"label":"3","tone":"red"},"r1":{"shape":"text","x":206,"y":154,"label":"3 先做完，亂序","size":14,"anchor":"start","tone":"red"},"t2":{"shape":"text","x":12,"y":206,"label":"實際：先確認舊 CPU 做完了","size":14,"anchor":"start"},"l3":{"shape":"text","x":12,"y":236,"label":"到達","size":14,"anchor":"start"},"l4":{"shape":"text","x":12,"y":268,"label":"舊 CPU","size":14,"anchor":"start"},"l5":{"shape":"text","x":12,"y":304,"label":"新 CPU","size":14,"anchor":"start"},"g1":{"shape":"text","x":84,"y":236,"label":"1","size":14},"g2":{"shape":"text","x":108,"y":236,"label":"2","size":14},"g3":{"shape":"text","x":152,"y":236,"label":"3","size":14},"g4":{"shape":"text","x":338,"y":236,"label":"4","size":14,"tone":"ok"},"b0":{"shape":"bar","x":70,"y":268,"w":126,"h":28,"label":"別條流的封包","tone":"mute"},"b1":{"shape":"bar","x":200,"y":268,"w":40,"h":28,"label":"1","tone":"plain"},"b2":{"shape":"bar","x":244,"y":268,"w":40,"h":28,"label":"2","tone":"plain"},"b3":{"shape":"bar","x":288,"y":268,"w":40,"h":28,"label":"3","tone":"plain"},"b4":{"shape":"bar","x":342,"y":304,"w":38,"h":28,"label":"4","tone":"ok"},"r2":{"shape":"text","x":12,"y":338,"label":"3 到達時：1、2 還沒做完，留在舊 CPU","size":14,"anchor":"start"},"r3":{"shape":"text","x":12,"y":362,"label":"4 到達時：1、2、3 都做完了，換到新 CPU","size":14,"anchor":"start","tone":"ok"}},"edges":{},"hot":["a3","b4"]}},{"type":"p","html":"圖裡的「做完了」，就是舊 CPU 的 \u003ccode>input_queue_head\u003c/code> 追到或超過 \u003ccode>last_qtail\u003c/code>。"},{"type":"conclude","html":"\u003cb>手法：搬家之前先確認舊位置的工作做完了\u003c/b>，用單調遞增的序號就能判斷，不用停下任何人。","proof":"未確認：本章沒有做 RFS 實驗。確認方法是設 \u003ccode>/proc/sys/net/core/rps_sock_flow_entries\u003c/code> 和 \u003ccode>rps_flow_cnt\u003c/code>，用 \u003ccode>taskset\u003c/code> 移動接收程式，再看 \u003ccode>netif_receive_skb\u003c/code> 的 CPU。","cite":[{"file":"net/core/dev.c","abs":"/Volumes/LinuxSrc/linux/net/core/dev.c","has":"This guarantees that all previous packets for the flow","line":5414,"approx":null}]}]},{"title":"讓記憶體回到配置它的地方釋放","goal":"分流之後，跨 CPU 的 cache 和配置器爭用不會吃掉分流省下的時間。","problem":"skb 在 CPU0（中斷那顆）配置，在 CPU1 或使用者 thread 所在的 CPU 用完。就地釋放會把物件還給別人的 slab，兩顆 CPU 搶同一批 cache line 和鎖。","lead":null,"blocks":[{"type":"p","html":"\u003ccode>sk_buff\u003c/code> 記著 \u003ccode>alloc_cpu\u003c/code>。TCP、UDP 的接收路徑用完 skb 時呼叫 \u003ccode>skb_attempt_defer_free()\u003c/code>，不是直接釋放："},{"type":"code","file":"net/core/skbuff.c","abs":"/Volumes/LinuxSrc/linux/net/core/skbuff.c","title":"skb_attempt_defer_free()（節錄）","start":7635,"end":7697,"lines":[{"n":7650,"t":"    cpu = skb->alloc_cpu;","off":false,"k":"c","refs":[],"state":null},{"n":7651,"t":"    my_cpu = raw_smp_processor_id();","off":false},{"n":7652,"t":"    if (cpu == my_cpu ||","off":false,"k":"same","refs":[],"state":null},{"n":7653,"t":"        WARN_ON_ONCE(cpu >= nr_cpu_ids) ||","off":false},{"n":7654,"t":"        !cpu_online(cpu)) {","off":false},{"n":7655,"t":"nodefer:    kfree_skb_napi_cache(skb);","off":false},{"n":7656,"t":"        return;","off":false},{"n":7657,"t":"    }","off":false},{"n":7658,"t":"","off":false},{"n":7659,"t":"    DEBUG_NET_WARN_ON_ONCE(skb_dst(skb));","off":false},{"n":7660,"t":"    DEBUG_NET_WARN_ON_ONCE(skb->destructor);","off":false},{"n":7661,"t":"    DEBUG_NET_WARN_ON_ONCE(skb_nfct(skb));","off":false},{"n":7662,"t":"","off":false},{"n":7663,"t":"    sdn = per_cpu_ptr(net_hotdata.skb_defer_nodes, cpu) + cpu_to_node(my_cpu);","off":false},{"n":7664,"t":"","off":false},{"n":7665,"t":"    defer_max = READ_ONCE(net_hotdata.sysctl_skb_defer_max);","off":false},{"n":7666,"t":"    defer_count = atomic_long_inc_return(&sdn->defer_count);","off":false},{"n":7667,"t":"","off":false},{"n":7668,"t":"    if (defer_count > defer_max) {","off":false,"k":"max","refs":[],"state":null},{"n":7669,"t":"        /* Undo the reservation. An llist_add() does not release one --","off":false},{"n":7670,"t":"         * the skb stays charged until a flush subtracts the batch that","off":false},{"n":7671,"t":"         * contains it -- so a rejected free must undo its own.","off":false},{"n":7672,"t":"         */","off":false},{"n":7673,"t":"        atomic_long_dec(&sdn->defer_count);","off":false},{"n":7674,"t":"        goto nodefer;","off":false},{"n":7675,"t":"    }","off":false},{"n":7676,"t":"","off":false},{"n":7677,"t":"    llist_add(&skb->ll_node, &sdn->defer_list);","off":false,"k":"add","refs":[],"state":null}],"focus":{"c":7650,"same":7652,"max":7668,"add":7677},"note":null},{"type":"p","html":"掛到配置它那顆 CPU 的清單上（用 \u003ccode>llist\u003c/code>，無鎖）。那顆 CPU 在下一輪 \u003ccode>net_rx_action\u003c/code> 裡順手清掉（清單過半時會另外踢它一下）。清單有上限（預設 128），滿了就就地釋放。","cite":[{"file":"net/core/hotdata.c","abs":"/Volumes/LinuxSrc/linux/net/core/hotdata.c","has":".sysctl_skb_defer_max = 128,","line":24,"approx":null}]},{"type":"fig","fig":{"type":"flow","id":"df","title":"配置和釋放回到同一顆 CPU","nodes":[{"id":"a","label":"CPU0 配置 skb","sub":"alloc_cpu=0","kind":"code","col":1,"row":1},{"id":"b","label":"CPU1 用完","kind":"code","col":2,"row":1},{"id":"c","label":"CPU0 的 defer_list","kind":"mem","col":2,"row":2},{"id":"d","label":"CPU0 net_rx_action 釋放","kind":"code","col":1,"row":2}],"edges":[{"from":"a","to":"b","kind":"data"},{"from":"b","to":"c","kind":"data","label":"llist_add"},{"from":"c","to":"d","kind":"call"}]}},{"type":"conclude","html":"\u003cb>手法：跨 CPU 的釋放攢起來，交回原主人。\u003c/b>這跟 RPS 攢 IPI 是同一招。","proof":"原始碼：\u003ccode>net_rx_action()\u003c/code> 迴圈每一輪呼叫 \u003ccode>skb_defer_free_flush()\u003c/code>。本章未量它的效果。","cite":[{"file":"net/core/dev.c","abs":"/Volumes/LinuxSrc/linux/net/core/dev.c","has":"skb_defer_free_flush();","line":8223,"approx":8231}]}]},{"title":"讓軟體裝置也能安全地往上送","goal":"loopback、veth 這類沒有中斷的裝置，封包仍由 softirq 依序處理。","problem":"\u003ccode>lo\u003c/code> 的「傳送」就是另一邊的「接收」。如果在送的呼叫堆疊裡直接往上跑協定層，回覆又送出、又收到，堆疊會越疊越深。","lead":null,"blocks":[{"type":"p","html":"\u003ccode>loopback_xmit()\u003c/code> 不直接上送，而是丟進目前 CPU 的 backlog："},{"type":"code","file":"drivers/net/loopback.c","abs":"/Volumes/LinuxSrc/linux/drivers/net/loopback.c","title":"static netdev_tx_t loopback_xmit(struct sk_buff *skb, …)","start":70,"end":100,"lines":[{"n":81,"t":"    skb_orphan(skb);","off":false,"k":"o","refs":[],"state":null},{"n":82,"t":"","off":false},{"n":83,"t":"    /* Before queueing this packet to __netif_rx(),","off":false},{"n":84,"t":"     * make sure dst is refcounted.","off":false},{"n":85,"t":"     */","off":false},{"n":86,"t":"    skb_dst_force(skb);","off":false},{"n":87,"t":"","off":false},{"n":88,"t":"    reason = eth_type_trans_careful(skb, dev);","off":false,"k":"t","refs":[],"state":null},{"n":89,"t":"    if (unlikely(reason)) {","off":false},{"n":90,"t":"        dev_core_stats_tx_dropped_inc(dev);","off":false},{"n":91,"t":"        kfree_skb_reason(skb, reason);","off":false},{"n":92,"t":"        return NETDEV_TX_OK;","off":false},{"n":93,"t":"    }","off":false},{"n":94,"t":"","off":false},{"n":95,"t":"    len = skb->len;","off":false},{"n":96,"t":"    if (likely(__netif_rx(skb) == NET_RX_SUCCESS))","off":false,"k":"rx","refs":[],"state":null}],"focus":{"o":81,"t":88,"rx":96},"note":null},{"type":"p","html":"\u003ccode>netif_rx()\u003c/code> 和 \u003ccode>__netif_rx()\u003c/code> 走的就是上一節的 \u003ccode>enqueue_to_backlog()\u003c/code>。兩者差別：\u003ccode>__netif_rx()\u003c/code> 要求呼叫者已經在中斷或 softirq 裡，\u003ccode>netif_rx()\u003c/code> 自己處理 BH。","cite":[{"file":"net/core/dev.c","abs":"/Volumes/LinuxSrc/linux/net/core/dev.c","has":"bool need_bh_off = !(hardirq_count() | softirq_count());","line":6009,"approx":null}]},{"type":"fig","fig":{"type":"table","id":"which","title":"往上送 skb 要用哪個函式","cols":["你是","用"],"rows":[{"cells":["NAPI poll 裡的網卡 driver","napi_gro_receive()"]},{"cells":["softirq 裡、不要 GRO","netif_receive_skb()"]},{"cells":["軟體裝置、非 NAPI 的情境","netif_rx()（經 backlog，多一次排隊）"]}]}},{"type":"conclude","html":"\u003cb>手法：用佇列切斷遞迴。\u003c/b>新的網卡 driver 用 NAPI，不用 \u003ccode>netif_rx()\u003c/code>。","proof":"ftrace 一個 \u003ccode>ping 127.0.0.1\u003c/code>：\u003ccode>loopback_xmit → __netif_rx → enqueue_to_backlog → process_backlog → __netif_receive_skb\u003c/code>。","cite":[{"file":"net/core/dev.c","abs":"/Volumes/LinuxSrc/linux/net/core/dev.c","has":"Modern NIC","line":5996,"approx":null}]}]},{"title":"選對分流手段","goal":"遇到「單一 CPU 滿載」時知道先看什麼、能調什麼。","problem":"RSS、RPS、RFS、threaded NAPI 解的不是同一個問題。開錯了只會多付跨 CPU 的成本。","lead":null,"blocks":[{"type":"p","html":"先找瓶頸在哪一段。\u003ccode>/proc/interrupts\u003c/code> 看中斷落在哪顆 CPU。\u003ccode>/proc/softirqs\u003c/code> 的 \u003ccode>NET_RX\u003c/code> 看 softirq 在哪跑。\u003ccode>softnet_stat\u003c/code> 看有沒有丟包或用完 budget。"},{"type":"fig","fig":{"type":"table","id":"pick","title":"各手段做了什麼","cols":["手段","分的是什麼","限制"],"rows":[{"cells":["RSS","硬體把流分到多個佇列","要網卡支援；一條流仍在一個佇列"]},{"cells":["RPS","軟體把協定處理分到其他 CPU","GRO 和 driver 仍在中斷 CPU；要付 IPI"]},{"cells":["RFS","讓協定處理跟著應用程式","多一張表；換 CPU 有條件"]},{"cells":["threaded NAPI","poll 本身變 thread，可綁 CPU","多排程成本"]}]}},{"type":"p","html":"\u003ccode>scaling.rst\u003c/code> 的建議：多佇列裝置若 RSS 已讓每顆 CPU 一個佇列，RPS 多半多餘。","cite":[{"file":"Documentation/networking/scaling.rst","abs":"/Volumes/LinuxSrc/linux/Documentation/networking/scaling.rst","has":"For a multi-queue system, if RSS is configured so that a hardware","line":253,"approx":null}]},{"type":"conclude","html":"\u003cb>同一條流的協定處理不會同時分到多顆 CPU。\u003c/b>上面這些手段以「流」為單位（RPS 最多把 driver 和協定處理拆到兩顆）。單一大流量要靠 GRO 和 offload 降低每位元組成本。","proof":"本章的 RPS 實驗：一條下載連線的 943 次傳遞全部到同一顆 \u003ccode>cpu001\u003c/code>。"}]},{"title":"在處理不完時知道丟在哪","goal":"掉包時能從計數器指出是哪一層丟的。","problem":"收得比處理快時一定要丟。丟得不明不白就沒辦法調。","lead":null,"blocks":[{"type":"p","html":"backlog 有上限 \u003ccode>netdev_max_backlog\u003c/code>（預設 1000）。佇列過半時，\u003cb>flow limit\u003c/b>（要另外開）會先丟大流量那幾條，保護小流量。","cite":[{"file":"net/core/hotdata.c","abs":"/Volumes/LinuxSrc/linux/net/core/hotdata.c","has":".max_backlog = 1000,","line":19,"approx":null}]},{"type":"code","file":"net/core/dev.c","abs":"/Volumes/LinuxSrc/linux/net/core/dev.c","title":"enqueue_to_backlog()：丟棄路徑","start":5610,"end":5662,"lines":[{"n":5655,"t":"cpu_backlog_drop:","off":false},{"n":5656,"t":"    reason = SKB_DROP_REASON_CPU_BACKLOG;","off":false,"k":"r","refs":[],"state":null},{"n":5657,"t":"    numa_drop_add(&sd->drop_counters, 1);","off":false,"k":"c","refs":[],"state":null},{"n":5658,"t":"bad_dev:","off":false},{"n":5659,"t":"    dev_core_stats_rx_dropped_inc(skb->dev);","off":false},{"n":5660,"t":"    kfree_skb_reason(skb, reason);","off":false,"k":"f","refs":[],"state":null},{"n":5661,"t":"    return NET_RX_DROP;","off":false}],"focus":{"r":5656,"c":5657,"f":5660},"note":null},{"type":"fig","fig":{"type":"table","id":"where","title":"收包路徑上的計數器","cols":["看哪裡","表示"],"rows":[{"cells":["ethtool -S 的 drops","裝置或 driver 丟"]},{"cells":["/proc/net/dev 的 drop","driver 丟的，加上核心丟的（backlog 滿、沒有協定接手）"]},{"cells":["softnet_stat 第 2 欄","backlog 滿"]},{"cells":["softnet_stat 第 3 欄","net_rx_action 用完 budget 或時間（不是丟包）"]},{"cells":["skb:kfree_skb 的 reason","協定層丟的原因"]}]}},{"type":"p","html":"\u003ccode>softnet_stat\u003c/code> 一行一顆 CPU，欄位是十六進位。第 1 欄是處理過的數量。","cite":[{"file":"net/core/net-procfs.c","abs":"/Volumes/LinuxSrc/linux/net/core/net-procfs.c","has":"READ_ONCE(sd->time_squeeze), 0,","line":150,"approx":null},{"file":"net/core/dev.c","abs":"/Volumes/LinuxSrc/linux/net/core/dev.c","has":"dev_core_stats_rx_dropped_inc(skb->dev);","line":5659,"approx":5659},{"file":"net/core/dev.c","abs":"/Volumes/LinuxSrc/linux/net/core/dev.c","has":"dev_core_stats_rx_dropped_inc(skb->dev);","line":6427,"approx":6427}]},{"type":"conclude","html":"\u003cb>手法：每個丟棄點都有自己的計數器和原因碼。\u003c/b>自己加丟棄路徑時照做。","proof":"本章所有量測中，兩顆 CPU 的 \u003ccode>softnet_stat\u003c/code> 第 2 欄都是 \u003ccode>00000000\u003c/code>。"}]}],"minutes":14,"prev":{"n":5,"title":"送出去：排隊、交給 driver、回收","href":"05-tx.html","ready":true},"nextCh":null,"toc":[{"n":1,"title":"剝 header 只移指標","href":"01-skb-pointers.html"},{"n":2,"title":"資料分散在很多塊，還能被很多人共用","href":"02-skb-frags.html"},{"n":3,"title":"中斷只叫人，工作用輪詢","href":"03-napi.html"},{"n":4,"title":"交給協定層之前先併包","href":"04-gro.html"},{"n":5,"title":"送出去：排隊、交給 driver、回收","href":"05-tx.html"},{"n":6,"title":"把收包工作分給多顆 CPU","href":"06-steering.html"}],"meta":{"branch":"HEAD","commit":"87b69755cfd3","sha":"87b69755cfd30f028f8f8822a7f1ea88036f7d88","dirty":[],"generated":"2026-12-25 15:19","config":{"path":"/Users/robert/Desktop/linux-tutor/builds/b3/.config","hash":"11bfbc94145caa1a"},"files":["drivers/net/virtio_net.c","net/core/dev.c","net/core/skbuff.c","drivers/net/loopback.c"],"variant":"Linux 7.4（87b69755cfd3），arm64，build B3：CONFIG_VIRTIO_NET、CONFIG_RPS、CONFIG_BQL、CONFIG_NET_SCHED 開啟，HZ=250；CONFIG_PREEMPT_RT、CONFIG_DEBUG_NET 未開。QEMU TCG，2 vCPU，user 模式網路。","root":"/Volumes/LinuxSrc/linux"}};
 /*__END__*/
 (function () {
 'use strict';
@@ -340,7 +1487,10 @@ function drawMemory(f, host, stateName) {
 }
 
 function drawFlow(f, host, ctx) {
-  const nodes = f.nodes, cols = Math.max(...nodes.map(n => n.col)) + 1, rows = Math.max(...nodes.map(n => n.row)) + 1;
+  // 有些圖的 col/row 從 1 開始：減掉最小值，左邊和上面才不會空一格
+  const c0 = Math.min(...f.nodes.map(n => n.col)), r0 = Math.min(...f.nodes.map(n => n.row));
+  const nodes = f.nodes.map(n => ({ ...n, col: n.col - c0, row: n.row - r0 }));
+  const cols = Math.max(...nodes.map(n => n.col + (n.span || 1))), rows = Math.max(...nodes.map(n => n.row)) + 1;
   const W = 820, padX = 12, nw = Math.min(f.nodeW || 168, (W - padX * 2) / cols - 22), nh = f.nodeH || 54, rowH = nh + (f.gapY || 46);
   const colW = (W - padX * 2) / cols, H = rows * rowH - (f.gapY || 46) + 24;
   // a node is as wide as its label needs (up to its column span), centred in its cell
@@ -438,7 +1588,7 @@ const FIGS = {}; // id -> {f, host, sel}
 function figure(f, ctx) {
   const box = document.createElement('figure'); box.className = 'fig'; box.id = 'fig-' + f.id; box.dataset.ref = f.id;
   const states = f.type === 'memory' && f.states && f.states.length > 1 ? f.states : null;
-  box.innerHTML = `<div class="ft">${f.title ? `<span class="t">${esc(f.title)}</span>` : ''}${states ? `<div class="tabs">${states.map((s, i) => `<button type="button" data-st="${esc(s.name)}" class="${i ? '' : 'on'}">${esc(s.name)}</button>`).join('')}</div>` : ''}${f.hint !== false && (states || f.type === 'flow' || f.type === 'memory') ? '<span class="fx-hint">滑過程式碼或虛線字，圖上會亮</span>' : ''}</div><div class="body"></div>${f.type === 'memory' ? '<p class="stnote"></p>' : ''}${f.caption ? `<figcaption>${f.caption}</figcaption>` : ''}`;
+  box.innerHTML = `<div class="ft">${f.title ? `<span class="t">${esc(f.title)}</span>` : ''}${['flow', 'memory', 'queue'].includes(f.type) ? '<span class="fx-swipe">可左右滑動</span>' : ''}${states ? `<div class="tabs">${states.map((s, i) => `<button type="button" data-st="${esc(s.name)}" class="${i ? '' : 'on'}">${esc(s.name)}</button>`).join('')}</div>` : ''}${f.hint !== false && (states || f.type === 'flow' || f.type === 'memory') ? '<span class="fx-hint">滑過程式碼或虛線字，圖上會亮</span>' : ''}</div><div class="body"></div>${f.type === 'memory' ? '<p class="stnote"></p>' : ''}${f.caption ? `<figcaption>${f.caption}</figcaption>` : ''}`;
   const host = $('.body', box);
   const rec = FIGS[f.id] = { f, host, box, sel: states ? states[0].name : null };
   rec.show = name => {

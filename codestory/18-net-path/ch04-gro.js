@@ -45,6 +45,26 @@ P.chapter({ series, n: 4 })
   skip: [['if (unlikely(NAPI_GRO_CB(p)->is_flist)) {', 'goto out_check_final;']],
   focus: { seq: 'flush |= (ntohl(th2->seq) + skb_gro_len(p)) ^ ntohl(th->seq);', merge: 'if (flush || skb_gro_receive(p, skb)) {' } })
 .p('不能併不是丟掉。回傳舊的那個 <code>pp</code>，讓它先往上送，新的自己開始累積。順序因此保持。')
+.p('下圖是三種情況，看新封包的位置和旗標怎麼決定暫存的那個何時往上送：')
+.fig({ type: 'tree', id: 'fit', title: '接得上才併，接不上就先送走舊的',
+  alt: '三種情況：序號剛好接上就併；中間缺一段，舊的先往上送，新的自己暫存；接得上但帶 PSH，併進去後整個往上送',
+  width: 390, height: 328, legend: '橫向是 TCP 序號，每段 1460 B。灰色是還沒到的那一段。假設圖上沒寫的條件都相符。',
+  items: {
+    t1: { shape: 'text', x: 12, y: 18, label: '剛好接上', size: 14, anchor: 'start' },
+    a1: { shape: 'bar', x: 12, y: 48, w: 120, h: 28, label: '暫存的' },
+    a2: { shape: 'bar', x: 134, y: 48, w: 120, h: 28, label: '新的', tone: 'ok' },
+    r1: { shape: 'text', x: 12, y: 82, label: '併成一個，繼續等下一段', size: 14, anchor: 'start', tone: 'ok' },
+    t2: { shape: 'text', x: 12, y: 132, label: '中間缺一段', size: 14, anchor: 'start' },
+    b1: { shape: 'bar', x: 12, y: 162, w: 120, h: 28, label: '暫存的' },
+    bg: { shape: 'bar', x: 134, y: 162, w: 120, h: 28, label: '還沒到', tone: 'mute' },
+    b2: { shape: 'bar', x: 256, y: 162, w: 120, h: 28, label: '新的', tone: 'warn' },
+    r2: { shape: 'text', x: 12, y: 196, label: '不併。舊的先往上送，新的自己開始暫存', size: 14, anchor: 'start', tone: 'warn' },
+    t3: { shape: 'text', x: 12, y: 246, label: '接得上，但帶著 PSH', size: 14, anchor: 'start' },
+    c1: { shape: 'bar', x: 12, y: 276, w: 120, h: 28, label: '暫存的' },
+    c2: { shape: 'bar', x: 134, y: 276, w: 120, h: 28, label: '新的，PSH', tone: 'accent' },
+    r3: { shape: 'text', x: 12, y: 310, label: '併成一個就往上送，不等下一段', size: 14, anchor: 'start', tone: 'accent' } },
+  edges: {}, hot: ['a2', 'b2', 'c2'] })
+.p('接不上時舊的一定比新的先走，所以同一條連線的順序不會亂。')
 .conclude('<b>手法：骨架負責暫存和清出，協定用 callback 回答「能不能併」。</b>不變量：併完的封包必須能被原樣切回去（轉送時 GSO 要用），所以不一樣的 header 不能併。',
   { proof: '<code>Documentation/networking/segmentation-offloads.rst</code> 把 GRO 定位為 GSO 的反向操作。', cite: ['Documentation/networking/segmentation-offloads.rst', 'assembled by GRO should be segmented to create an identical sequence of'] })
 
@@ -70,11 +90,39 @@ P.chapter({ series, n: 4 })
 .p('兩種情況跳到 <code>merge</code>，把整個 skb 掛進 <code>frag_list</code>：<code>frags[]</code> 放不下；或新封包的資料在線性區，但那塊不是 page fragment（<code>head_frag=0</code>），沒辦法當 frag。最後更新三個長度：', { cite: [['net/core/gro.c', '} else if (skb->head_frag) {'], ['net/core/gro.c', 'goto merge;', 168]] })
 .code({ file: G, fn: 'int skb_gro_receive(struct sk_buff *p, struct sk_buff *skb)', from: '__skb_pull(skb, offset);', to: 'p->len += len;', title: 'skb_gro_receive()：frag_list 與記帳（節錄）',
   focus: { l: 'skb_shinfo(p)->frag_list = skb;', n: 'NAPI_GRO_CB(p)->last->next = skb;', d: 'p->data_len += len;', t: 'p->truesize += delta_truesize;' } })
-.fig({ type: 'struct', id: 'big', name: '併完的大 skb', fields: [
-  { id: 'b-lin', name: '線性區', note: '第一個封包的 header（和它原本的資料）' },
-  { id: 'b-fr', name: 'frags[]', note: '後面封包的 payload，最多 17 格', cls: 'hot' },
-  { id: 'b-fl', name: 'frag_list', note: '放不進 frags[] 時，整個 skb 串上去', cls: 'meta' },
-  { id: 'b-gso', name: 'gso_size / gso_segs', note: '原本每段多大、有幾段' } ] })
+.p('下圖看三個封包併成一個時，什麼東西動了、payload 在哪裡：')
+.fig({ type: 'anim', id: 'merge', title: '併包搬的是「資料在哪」，資料本身不動',
+  alt: '動畫：第一個封包先暫存；後面的封包來了，只把指向 payload 的那一格搬到第一個封包的 frags，payload 留在原來的位置',
+  width: 390, height: 334, legend: '只畫 3 段，每段 payload 1460 B；灰色是還沒用到或等著釋放。畫的是新封包的 payload 已在 frag 裡的那條路，另外兩條在正文。程式碼節錄自 2 個函式，省略其他檢查和記帳的行。',
+  code: { cite: 'net/core/gro.c', lines: [
+    '/* dev_gro_receive()：第 1 個封包 */', 'if (same_flow) goto ok;', 'if (…->flush) goto normal;', 'list_add(&skb->list, &gro_list->list);',
+    '/* skb_gro_receive()：p 是大封包 */', 'if (headlen <= offset) {', '  if (nr_frags > …) goto merge;', '  *--frag = *--frag2;', '  NAPI_GRO_CB(skb)->free = …_FREE;', '  goto done;', '}  /* 另外兩條路省略 */', 'p->len += len;  /* done: 之後 */'],
+    src: [[], ['if (same_flow)', 'goto ok;'], ['if (NAPI_GRO_CB(skb)->flush)', 'goto normal;'], null,
+      [], null, ['if (nr_frags > MAX_SKB_FRAGS)', 'goto merge;'], null, 'NAPI_GRO_CB(skb)->free = NAPI_GRO_FREE;', null, '}', 'p->len += len;'] },
+  items: {
+    tp: { shape: 'text', x: 12, y: 14, label: '暫存中的大封包', size: 14, anchor: 'start' },
+    ln: { shape: 'text', x: 300, y: 14, label: 'payload 共 1460 B', size: 14, tone: 'accent' },
+    fp: { shape: 'box', x: 195, y: 62, w: 374, h: 64 },
+    h: { shape: 'box', x: 54, y: 62, w: 80, h: 48, label: 'header', sub: '只留一份' },
+    f0: { shape: 'box', x: 144, y: 62, w: 84, h: 48, label: 'frags[0]', tone: 'accent' },
+    f1: { shape: 'box', x: 234, y: 62, w: 84, h: 48, label: 'frags[1]', tone: 'mute' },
+    f2: { shape: 'box', x: 324, y: 62, w: 84, h: 48, label: 'frags[2]', tone: 'mute' },
+    pa: { shape: 'box', x: 70, y: 196, w: 112, h: 52, label: 'payload 1', sub: '1460 B', tone: 'accent' },
+    pb: { shape: 'box', x: 195, y: 196, w: 112, h: 52, label: 'payload 2', sub: '1460 B', tone: 'accent' },
+    pc: { shape: 'box', x: 320, y: 196, w: 112, h: 52, label: 'payload 3', sub: '1460 B', tone: 'accent' },
+    n: { shape: 'box', x: 195, y: 294, w: 150, h: 52, label: '第 2 個封包', sub: 'header 和一格 frag', tone: 'warn' } },
+  edges: { a: { from: 'f0', to: 'pa' }, b: { from: 'f1', to: 'pb' }, c: { from: 'f2', to: 'pc' }, n2: { from: 'n', to: 'pb' } },
+  hidden: ['b', 'c', 'n', 'n2', 'pb', 'pc'],
+  steps: [
+    { say: '第 1 個封包沒有同伴可以接，先暫存起來，當大封包的開頭。它的 payload 在另一塊記憶體裡。', line: 3, hot: ['fp'] },
+    { say: '第 2 個封包到。同一條連線，序號剛好接上，可以併。', show: ['n', 'n2', 'pb'], hot: ['n', 'pb'] },
+    { say: '把它的那一格（frag2）抄到大封包的 frags[1]（frag）。payload 2 留在原地。', line: 7, set: { f1: { tone: 'accent' }, n: { sub: '只剩 header' } }, show: ['b'], hide: ['n2'], hot: ['f1', 'b'] },
+    { say: '第 2 個封包只剩用不到的 header，標記成可以釋放。', line: 8, set: { n: { sub: '等著釋放', tone: 'mute' } }, hot: ['n'] },
+    { say: '大封包的長度加上這一段。', line: 11, set: { ln: { label: 'payload 共 2920 B' } }, hot: ['ln'] },
+    { say: '返回之後，第 2 個封包的 skb 被釋放。payload 2 還在，現在歸大封包。', hide: ['n'], hot: ['pb'] },
+    { say: '第 3 個封包照做一次：它的那一格 frag 搬到 frags[2]。', line: 7, set: { f2: { tone: 'accent' } }, show: ['c', 'pc'], hot: ['f2', 'c'] },
+    { say: '長度再加一段。上層只會看到一個大封包。', line: 11, set: { ln: { label: 'payload 共 4380 B' } }, hot: ['ln'] } ] })
+.p('搬過去的那一格會把起點往後移，跳過第 2 個封包的 IP 和 TCP header，所以接起來的只有 payload。走 <code>head_frag</code> 分支時，線性區也變成一格 <code>frags[]</code>，payload 一樣不動；<code>frags[]</code> 預設最多 17 格，放不下時就把整個 skb 串到 <code>frag_list</code>，總段數記在 <code>gso_segs</code>。', { cite: ['net/ipv4/tcp_offload.c', 'shinfo->gso_segs = NAPI_GRO_CB(skb)->count;'] })
 .p('第一個封包被暫存時，<code>gso_size</code> 記下每段的 payload 大小。之後如果這個大封包要轉送出去，靠它切回原樣。', { cite: ['net/core/gro.c', 'skb_shinfo(skb)->gso_size = skb_gro_len(skb);'] })
 .conclude('合併只改 <code>frags</code>、<code>frag_list</code> 和長度欄位。',
   { proof: 'kprobe 掛在 <code>tcp_v4_rcv</code>：threaded 那一輪看到 <code>max_len=58420 max_nr_frags=17 max_frag_list=2</code>。兩個是各自的最大值，不能看出 <code>frag_list</code> 是哪個原因造成的。' })
