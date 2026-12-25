@@ -60,3 +60,5 @@
 - 「未確認」項目清單。
 - 要主 agent 改的東西（OUTLINE 修正、tools、build 選項）。
 - 最後三行：`VERIFIED:`、`NOT VERIFIED:`、`SURPRISES:`。
+
+截圖與窄版檢查一律用 `tools/shot.js`（用法見檔案開頭；`audit --width 390` 要沒有橫向溢出）。
