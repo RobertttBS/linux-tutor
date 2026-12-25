@@ -144,9 +144,11 @@ Verification: 不適用。
 - TODO: 第一輪 Ch1–Ch17（Ch2 先行），每章 code-story、CW、lab、審查。
   Priority: 1
   Next action: 同時 3 個章節 subagent（說明在 `tools/chapter-brief.md`），回來就驗收、審查、commit、派下一章。
-- TODO: 第二輪 Ch18–Ch26。先派 subagent 依原始碼查證並寫進 `OUTLINE.md`。
+- TODO: 第二輪 Ch18–Ch26（大綱已寫進 `OUTLINE.md`，Ch18、Ch19 撰寫中）。
   Priority: 2
 - TODO: 全部完成後做跨章審查（術語、互相引用、README 建議閱讀順序）。
+  Priority: 3
+- TODO: 檢查版型在 390px 寬是否橫向溢出（Ch15、Ch16 審查量到 scrollWidth 481–915，成因未確認）。全部章節寫完後一起修模板。
   Priority: 3
 
 ## 等使用者處理
