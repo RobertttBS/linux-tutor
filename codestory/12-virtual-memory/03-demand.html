@@ -1,0 +1,595 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Code story</title>
+<style>
+:root{
+  --bg:#f6f7f9; --panel:#fff; --ink:#1c2330; --ink2:#3a4352; --mute:#6b7585; --line:#dfe3ea;
+  --accent:#2f6fdd; --accent-soft:#e3edff;
+  --good:#e8f5ec; --good-ink:#1d6b3a; --moved:#dbe8ff; --moved-ink:#1b4fae;
+  --need:#fff0cf; --need-ink:#8a5a00; --ff:#eceef2; --ff-ink:#8f98a6;
+  --bad:#fde3e3; --bad-ink:#b3261e; --pool:#efe4fb; --pool-ink:#6a2fb0;
+  --code-bg:#fbfbfd; --active:#fff3bf; --chg:#e0a800; --lit:#ffd43b;
+  --code-f:#e6efff; --code-s:#6f97de; --hw-f:#f1ebdd; --hw-s:#9a8556; --mem-f:#e4f4f2; --mem-s:#3a978f;
+  --stack-f:#eef0f4; --stack-s:#8a93a3; --ptr:#4a5566;
+  --e-call:#56606f; --e-data:#2f6fdd; --e-drop:#b3261e; --e-pass:#1d6b3a; --e-redirect:#8a3ffc; --e-back:#8f98a6;
+  --tk-kw:#8a3ffc; --tk-str:#1d6b3a; --tk-com:#8f98a6; --tk-num:#b35c00; --tk-pp:#0f7f86; --tk-ty:#1b4fae;
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+  --bg:#12151b; --panel:#1b2029; --ink:#e4e8ef; --ink2:#c3cad6; --mute:#93a0b3; --line:#2c3441;
+  --accent:#6ea3ff; --accent-soft:#1f2f4d;
+  --good:#16321f; --good-ink:#8fdba8; --moved:#1b3157; --moved-ink:#9ec2ff;
+  --need:#3d2f0c; --need-ink:#ffd27a; --ff:#242a34; --ff-ink:#6f7a8a;
+  --bad:#42191a; --bad-ink:#ff9d97; --pool:#2f2147; --pool-ink:#cfa8ff;
+  --code-bg:#161a21; --active:#3d3510; --chg:#d4a017; --lit:#b8860b;
+  --code-f:#1c2b47; --code-s:#5b86d2; --hw-f:#2d281d; --hw-s:#a8925f; --mem-f:#132e2c; --mem-s:#4fb3a9;
+  --stack-f:#232831; --stack-s:#6f7a8a; --ptr:#a9b4c4;
+  --e-call:#a3adbd; --e-data:#6ea3ff; --e-drop:#ff9d97; --e-pass:#8fdba8; --e-redirect:#b892ff; --e-back:#6f7a8a;
+  --tk-kw:#c4a1ff; --tk-str:#8fdba8; --tk-com:#6f7a8a; --tk-num:#ffb86b; --tk-pp:#4fc3c9; --tk-ty:#9ec2ff;
+}}
+:root[data-theme="dark"]{
+  --bg:#12151b; --panel:#1b2029; --ink:#e4e8ef; --ink2:#c3cad6; --mute:#93a0b3; --line:#2c3441;
+  --accent:#6ea3ff; --accent-soft:#1f2f4d;
+  --good:#16321f; --good-ink:#8fdba8; --moved:#1b3157; --moved-ink:#9ec2ff;
+  --need:#3d2f0c; --need-ink:#ffd27a; --ff:#242a34; --ff-ink:#6f7a8a;
+  --bad:#42191a; --bad-ink:#ff9d97; --pool:#2f2147; --pool-ink:#cfa8ff;
+  --code-bg:#161a21; --active:#3d3510; --chg:#d4a017; --lit:#b8860b;
+  --code-f:#1c2b47; --code-s:#5b86d2; --hw-f:#2d281d; --hw-s:#a8925f; --mem-f:#132e2c; --mem-s:#4fb3a9;
+  --stack-f:#232831; --stack-s:#6f7a8a; --ptr:#a9b4c4;
+  --e-call:#a3adbd; --e-data:#6ea3ff; --e-drop:#ff9d97; --e-pass:#8fdba8; --e-redirect:#b892ff; --e-back:#6f7a8a;
+  --tk-kw:#c4a1ff; --tk-str:#8fdba8; --tk-com:#6f7a8a; --tk-num:#ffb86b; --tk-pp:#4fc3c9; --tk-ty:#9ec2ff;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);overflow-wrap:break-word;font:16px/1.85 "Segoe UI","Microsoft JhengHei","PingFang TC",system-ui,sans-serif}
+code,.mono{font-family:Consolas,"Cascadia Mono","SF Mono",monospace}
+p code,li code,.aside code,.conclude code,td code,.q code{background:var(--accent-soft);border-radius:4px;padding:1px 5px;font-size:max(13px,.9em)}
+small{font-size:max(13px,.85em)}
+a{color:var(--accent)}
+.top{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:12px;padding:8px 16px;background:var(--panel);border-bottom:1px solid var(--line);font-size:14px}
+.top a{text-decoration:none}
+.top .sp{flex:1}
+.top button{border:1px solid var(--line);background:transparent;color:var(--mute);border-radius:6px;padding:2px 10px;font:inherit;font-size:13px;cursor:pointer}
+.wrap{display:grid;grid-template-columns:220px minmax(0,1fr);gap:32px;max-width:1180px;margin:0 auto;padding:24px 16px 80px}
+nav.toc{position:sticky;top:64px;align-self:start;font-size:14px;line-height:1.5;max-height:calc(100vh - 90px);overflow:auto}
+nav.toc .h{color:var(--mute);font-size:13px;letter-spacing:.08em;margin-bottom:6px}
+nav.toc a{display:block;padding:5px 10px;border-left:2px solid var(--line);color:var(--ink2);text-decoration:none}
+nav.toc a.on{border-color:var(--accent);color:var(--accent);background:var(--accent-soft)}
+nav.toc details{display:none}
+article{min-width:0;max-width:860px}
+.hero .no{display:inline-block;font-size:13px;font-weight:700;color:var(--accent);background:var(--accent-soft);border-radius:999px;padding:2px 12px;letter-spacing:.1em}
+.hero h1{font-size:32px;line-height:1.3;margin:12px 0 8px}
+.hero .q{font-size:18px;color:var(--ink2);margin:0}
+.hero .q b{color:var(--ink)}
+.hero .meta{color:var(--mute);font-size:13px;margin-top:6px}
+.recall{margin:24px 0 8px;padding:14px 18px;background:var(--panel);border:1px solid var(--line);border-radius:10px;color:var(--ink2)}
+.recall .lb{font-weight:700;color:var(--mute);font-size:13px;margin-bottom:2px}
+section.sec{margin-top:48px;scroll-margin-top:64px}
+section.sec h2{font-size:24px;line-height:1.4;margin:0 0 4px;display:flex;gap:10px;align-items:baseline}
+section.sec h2 .k{color:var(--accent);font-size:16px;font-weight:700;flex:none}
+section.sec .lead{color:var(--mute);margin:0 0 8px}
+article p{margin:14px 0}
+b,strong{font-weight:700}
+.blk-walk{display:inline-block;margin:2px 0 10px;font-size:13px;text-decoration:none;border:1px solid var(--accent);border-radius:999px;padding:1px 10px}
+.cite{font-size:13px;color:var(--mute);margin:-8px 0 12px}
+.cite span{font-family:Consolas,monospace}
+/* code */
+.code{margin:18px 0;border:1px solid var(--line);border-radius:10px;background:var(--code-bg);overflow:hidden}
+.code .hd{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap;padding:7px 14px;border-bottom:1px solid var(--line);background:var(--panel);font-size:13px}
+.code .hd b{font-family:Consolas,monospace}
+.code .hd .f{color:var(--mute);font-family:Consolas,monospace}
+.code pre{margin:0;padding:8px 0;overflow-x:auto;font:13.5px/1.6 Consolas,"Cascadia Mono",monospace}
+.code .ln{display:flex;padding:0 14px 0 0;min-width:max-content;border-left:3px solid transparent}
+.code .ln .no{flex:none;width:52px;text-align:right;padding-right:14px;color:var(--ff-ink);user-select:none}
+.code .ln .tx{white-space:pre;flex:1}
+.code .ln.off{opacity:.38}
+.code .ln.fx{background:var(--active);border-left-color:var(--chg)}
+.code .ln .tag{flex:none;margin-left:18px;font:600 13px/1.6 "Segoe UI",sans-serif;color:var(--need-ink);background:var(--need);border-radius:4px;padding:0 6px;align-self:center}
+.code .gap{padding:2px 0 2px 66px;color:var(--mute);font:italic 13px "Segoe UI",sans-serif}
+.code .note{padding:7px 14px;border-top:1px solid var(--line);font-size:14px;color:var(--ink2)}
+.tk-kw{color:var(--tk-kw)}.tk-str{color:var(--tk-str)}.tk-com{color:var(--tk-com);font-style:italic}.tk-num{color:var(--tk-num)}.tk-pp{color:var(--tk-pp)}.tk-ty{color:var(--tk-ty)}
+/* figures */
+figure.fig{margin:22px 0;padding:14px 16px 12px;background:var(--panel);border:1px solid var(--line);border-radius:12px}
+figure.fig .ft{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:8px}
+figure.fig .ft .t{font-weight:700;font-size:15px}
+figure.fig .tabs{display:flex;gap:6px;flex-wrap:wrap}
+figure.fig .tabs button{border:1px solid var(--line);background:transparent;color:var(--mute);border-radius:999px;padding:1px 12px;font:inherit;font-size:13px;cursor:pointer}
+figure.fig .tabs button.on{background:var(--accent);border-color:var(--accent);color:#fff}
+figure.fig .stnote{font-size:13.5px;color:var(--ink2);margin:6px 0 0;min-height:1.2em}
+figure.fig figcaption{font-size:13.5px;color:var(--mute);margin-top:8px;line-height:1.6}
+figure.fig svg{display:block;width:100%;height:auto;overflow:visible}
+svg text{font-family:"Segoe UI","Microsoft JhengHei",system-ui,sans-serif;fill:var(--ink)}
+svg .mono{font-family:Consolas,monospace}
+svg .m{fill:var(--mute)}
+svg [data-ref]{transition:opacity .15s}
+.c-head{fill:var(--stack-f);stroke:var(--stack-s)} .c-data{fill:var(--moved);stroke:var(--moved-ink)} .c-meta{fill:var(--pool);stroke:var(--pool-ink)}
+.c-free{fill:var(--ff);stroke:var(--ff-ink)} .c-tail{fill:var(--ff);stroke:var(--ff-ink)} .c-info{fill:var(--need);stroke:var(--need-ink)}
+.c-hot{fill:var(--active);stroke:var(--chg)} .c-ok{fill:var(--good);stroke:var(--good-ink)} .c-bad{fill:var(--bad);stroke:var(--bad-ink)} .c-dim{fill:var(--ff);stroke:var(--ff-ink);opacity:.6}
+.n-code{fill:var(--code-f);stroke:var(--code-s)} .n-hook{fill:var(--pool);stroke:var(--pool-ink);stroke-width:2.2} .n-hw{fill:var(--hw-f);stroke:var(--hw-s)}
+.n-mem{fill:var(--mem-f);stroke:var(--mem-s)} .n-stack{fill:var(--stack-f);stroke:var(--stack-s)} .n-ok{fill:var(--good);stroke:var(--good-ink)}
+.n-bad{fill:var(--bad);stroke:var(--bad-ink)} .n-note{fill:transparent;stroke:var(--mute);stroke-dasharray:4 3}
+svg .lit rect,svg rect.lit,svg .lit path.box{stroke:var(--chg)!important;stroke-width:3!important;filter:drop-shadow(0 0 4px var(--lit))}
+svg .lit text{font-weight:700}
+.hx .lit,.hx.lit{outline:3px solid var(--chg);outline-offset:-1px;background:var(--active)}
+.code .ln.lit{background:var(--lit);border-left-color:var(--chg)}
+span[data-ref],span[data-state]{border-bottom:2px dotted var(--chg);cursor:help}
+span[data-ref].lit{background:var(--active)}
+.fx-hint{font-size:13px;color:var(--mute);margin-left:auto}
+/* chain / struct / table */
+.chain{font-size:14px}
+.chain .it{display:flex;flex-wrap:wrap;gap:0 10px;align-items:baseline;padding:4px 8px;border-radius:6px;position:relative}
+.chain .it .fn{font-family:Consolas,monospace;font-weight:600;min-width:0}
+.chain .it .fl{font-family:Consolas,monospace;font-size:13px;color:var(--mute)}
+.chain .it .nt{color:var(--ink2);font-size:13.5px}
+.chain .it.d1,.chain .it.d2,.chain .it.d3,.chain .it.d4,.chain .it.d5{border-left:2px solid var(--line);border-radius:0 6px 6px 0}
+.chain .it.cl-hot{background:var(--active)} .chain .it.cl-ok{background:var(--good)} .chain .it.cl-bad{background:var(--bad)} .chain .it.cl-dim{opacity:.55} .chain .it.cl-info{background:var(--need)}
+.structs{display:flex;gap:14px;flex-wrap:wrap}
+.struct{border:1px solid var(--line);border-radius:8px;overflow:hidden;min-width:240px;flex:1 1 280px;font-size:13.5px}
+.struct .sn{background:var(--code-f);padding:5px 10px;font-family:Consolas,monospace;font-weight:700;border-bottom:1px solid var(--line)}
+.struct .fr{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;padding:4px 10px;border-top:1px solid var(--line)}
+.struct .fr:first-of-type{border-top:0}
+.struct .fr .nm{font-family:Consolas,monospace;font-weight:600}
+.struct .fr .ty{font-family:Consolas,monospace;color:var(--mute);font-size:13px;text-align:right}
+.struct .fr .vl{grid-column:1/-1;font-family:Consolas,monospace;color:var(--moved-ink)}
+.struct .fr .no{grid-column:1/-1;color:var(--ink2);font-size:13px;line-height:1.5}
+.struct .fr.gap{color:var(--mute);font-style:italic;display:block}
+.struct .fr.cl-hot{background:var(--active)} .struct .fr.cl-ok{background:var(--good)} .struct .fr.cl-bad{background:var(--bad)} .struct .fr.cl-info{background:var(--need)} .struct .fr.cl-data{background:var(--moved)} .struct .fr.cl-meta{background:var(--pool)} .struct .fr.cl-dim{opacity:.55}
+.tbl{overflow-x:auto}
+.tbl table{border-collapse:collapse;width:100%;font-size:14px;line-height:1.6}
+.tbl th{text-align:left;color:var(--mute);font-weight:600;border-bottom:2px solid var(--line);padding:6px 10px}
+.tbl td{border-bottom:1px solid var(--line);padding:6px 10px;vertical-align:top}
+.tbl tr.cl-ok td{background:var(--good)} .tbl tr.cl-bad td{background:var(--bad)} .tbl tr.cl-hot td{background:var(--active)} .tbl tr.cl-info td{background:var(--need)} .tbl tr.cl-data td{background:var(--moved)} .tbl tr.cl-meta td{background:var(--pool)} .tbl tr.cl-dim td{opacity:.55}
+/* asides and conclusions */
+.aside{margin:18px 0;padding:12px 16px;border-radius:10px;border:1px solid var(--line);background:var(--panel)}
+.aside .lb{font-weight:700;font-size:14px;margin-bottom:2px}
+.aside.analogy{border-color:var(--pool-ink);background:var(--pool)} .aside.analogy .lb{color:var(--pool-ink)}
+.aside.note .lb{color:var(--accent)}
+.aside.warn{border-color:var(--need-ink);background:var(--need)} .aside.warn .lb{color:var(--need-ink)}
+.aside.think{border-style:dashed} .aside.think .lb{color:var(--good-ink)}
+.aside .lim{margin-top:6px;font-size:14px;color:var(--ink2)}
+.aside .lim b{color:var(--pool-ink)}
+.gp{margin:6px 0 14px;padding:12px 16px;border:1px solid var(--line);border-radius:10px;background:var(--panel)}
+.gp p{margin:4px 0} .gp b.t{display:inline-block;min-width:4em;color:var(--accent)}
+.hero .gp{margin-top:12px;font-size:16px}
+details.aside.deep{border-style:dashed;background:transparent} details.aside.deep>summary{cursor:pointer;font-weight:700;font-size:14px;color:var(--mute)}
+.conclude details.proof summary{cursor:pointer;font-size:13px;color:var(--mute)}
+#lab pre{overflow-x:auto;padding:10px 14px;border:1px solid var(--line);border-radius:8px;background:var(--code-bg);font:13.5px/1.6 Consolas,monospace}
+.aside.think details{margin-top:6px} .aside.think summary{cursor:pointer;color:var(--good-ink);font-size:14px}
+.conclude .proof{display:block;margin-top:6px;font-weight:400;font-size:15px;color:var(--ink2)}
+.verify{margin-top:48px;padding:16px 20px;border:2px solid var(--good-ink);background:var(--good);border-radius:12px}
+.verify h2{margin:0 0 6px;font-size:22px;color:var(--good-ink)}
+.conclude{margin:22px 0 6px;padding:14px 18px;border-left:5px solid var(--accent);background:var(--accent-soft);border-radius:0 10px 10px 0;font-weight:700;font-size:17px;line-height:1.7}
+.conclude .lb{display:block;font-size:13px;letter-spacing:.1em;color:var(--accent);font-weight:700}
+.recap{margin-top:56px;padding:20px 22px;background:var(--panel);border:1px solid var(--line);border-radius:12px}
+.recap h2{margin:0 0 6px;font-size:22px}
+.recap ol{margin:8px 0 0;padding-left:22px}
+.recap li{margin:6px 0}
+.recap li a{color:var(--ink);text-decoration:none;border-bottom:1px dotted var(--mute)}
+.nextup{margin-top:18px;padding:14px 18px;border:1px dashed var(--accent);border-radius:10px;color:var(--ink2)}
+.nextup .lb{font-weight:700;color:var(--accent);font-size:13px}
+.pn{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:22px}
+.pn a,.pn span{display:block;padding:12px 16px;border:1px solid var(--line);border-radius:10px;background:var(--panel);text-decoration:none;color:var(--ink);font-size:14px;line-height:1.5}
+.pn .r{text-align:right}
+.pn small{display:block;color:var(--mute)}
+.pn span{opacity:.55}
+.stamp{margin-top:32px;font-size:13px;color:var(--mute);line-height:1.7}
+.stamp b{color:var(--ink2)}
+.stamp .w{color:var(--need-ink)}
+/* index */
+.ix-hero h1{font-size:36px;margin:8px 0 6px;line-height:1.25}
+.ix-hero .sub{color:var(--mute);font-size:17px}
+.ix-hero .gist{margin-top:16px;font-size:18px;font-weight:600;padding:14px 18px;border-left:5px solid var(--accent);background:var(--accent-soft);border-radius:0 10px 10px 0}
+.chs{display:grid;gap:12px;margin-top:16px}
+.ch{display:block;padding:14px 18px;border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--ink)}
+.ch .h{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
+.ch .h .no{font-weight:700;color:var(--accent);font-size:13px;flex:none}
+.ch .h .tt{font-weight:700;font-size:18px}
+.ch .h .st{margin-left:auto;font-size:13px;border-radius:999px;padding:0 10px;border:1px solid var(--line);color:var(--mute)}
+.ch .h .st.w{background:var(--good);color:var(--good-ink);border-color:transparent}
+.ch .q{color:var(--ink2);margin-top:2px}
+.ch .a{color:var(--mute);font-size:14px;margin-top:4px}
+.ch.plan{opacity:.72}
+.ch a.tt{color:var(--ink);text-decoration:none} .ch a.tt:hover{color:var(--accent)}
+.ch details.cl{margin-top:6px;font-size:14px;color:var(--ink2)} .ch details.cl summary{cursor:pointer;color:var(--accent)} .ch details.cl ol{margin:4px 0 0;padding-left:22px}
+svg g.go{cursor:pointer}
+@media (max-width:980px){
+  .wrap{grid-template-columns:minmax(0,1fr);gap:0;padding-top:12px}
+  nav.toc{position:static;max-height:none;margin-bottom:8px}
+  nav.toc .h,nav.toc>a{display:none}
+  nav.toc details{display:block;border:1px solid var(--line);border-radius:8px;padding:4px 10px;background:var(--panel)}
+  nav.toc details a{border-left:0;padding:4px 0}
+  .hero h1{font-size:26px} .ix-hero h1{font-size:28px}
+  .pn{grid-template-columns:1fr}
+}
+@media (max-width:640px){ .tbl th{min-width:4.5em} figure.fig .body{overflow-x:auto} figure.fig svg{width:auto;min-width:680px} }
+@media print{ .top,nav.toc{display:none} .wrap{display:block} body{background:#fff} }
+@media (prefers-reduced-motion: reduce){
+  html{scroll-behavior:auto}
+  svg [data-ref]{transition:none}
+}
+</style>
+</head>
+<body>
+<div class="top"><a id="home" href="index.html">⌂</a><span id="crumb"></span><span class="sp"></span><button id="theme" type="button" title="切換深淺色">◐</button></div>
+<div class="wrap" id="wrap"></div>
+<script>
+const D = {"v":1,"kind":"chapter","nav":{"prev":{"title":"Ch11 實體記憶體配置","href":"../11-page-alloc/index.html"},"next":{"title":"Ch14 VFS 與 block 層","href":"../14-vfs-block/index.html"},"viz":[{"title":"fork 與 copy-on-write：角色","href":"../../codeviz/12-virtual-memory/intro.html"},{"title":"fork 到寫入的整條路","href":"../../codeviz/12-virtual-memory/overview.html"},{"title":"fork 後寫入：PTE、計數與 TLB","href":"../../codeviz/12-virtual-memory/cow.html"}]},"lab":null,"series":{"title":"Ch12 虛擬記憶體與 page fault","subtitle":"一次記憶體存取缺頁之後，核心怎麼判斷、怎麼補、怎麼不卡住別人","count":6},"n":3,"title":"缺的是哪一種頁","predict":{"q":"剛 mmap 的匿名記憶體，逐頁讀 1024 頁。RSS 會增加 4 MiB 嗎？","a":"不會。讀取只把 PTE 指到一張全系統共用的零頁。fault 還是發生 1024 次，但沒有配置任何新頁。"},"goal":"依 PTE 和 VMA 的狀態，補上正確的那一頁。","done":"你能看著一個 fault 的種類，說出它會走 do_anonymous_page、do_fault 還是 do_swap_page。","question":null,"recall":"上回說到，缺頁路徑找到 VMA、鎖住它、確認權限，然後呼叫 \u003ccode>handle_mm_fault()\u003c/code>。現在問題剩下一個：這個位址缺的到底是什麼？","next":"零頁、fork、檔案私有映射都留下同一種東西：present 但唯讀的 PTE。下回看有人寫它時，核心怎麼決定複製還是沿用。","verify":"\u003cp>\u003ccode>tools/vm.sh apps/ch12-lab/run.sh fault path swap\u003c/code>。匿名（讀、寫）、檔案（讀、私有寫、共享寫）、swap 三大類都有實測輸出。改這些路徑時要守的不變量：\u003cb>改 PTE 前拿 \u003ccode>ptl\u003c/code>、拿到後比對 \u003ccode>orig_pte\u003c/code>；持有 \u003ccode>ptl\u003c/code> 時不能睡。\u003c/b>\u003c/p>","verifyFig":null,"sections":[{"title":"把路走到最後一層 page table","goal":"手上有出事位址對應的 PMD 項，中間缺的表都補好。","problem":"page table 是多層的樹。剛 \u003ccode>mmap\u003c/code> 的區域連中間層的表都沒有。課本畫的是一次查到 PTE，實際上得一層層走，缺了就配置。而任何一層也可能本身就是一個大頁。","lead":null,"blocks":[{"type":"p","html":"\u003ccode>__handle_mm_fault()\u003c/code> 先把這次 fault 的所有資訊包成一個 \u003ccode>struct vm_fault\u003c/code>，後面每個函式都只傳它："},{"type":"code","file":"mm/memory.c","abs":"/Volumes/LinuxSrc/linux/mm/memory.c","title":"__handle_mm_fault()（節錄）","start":6741,"end":6845,"lines":[{"n":6744,"t":"    struct vm_fault vmf = {","off":false,"k":"v","refs":["v-f"],"state":null},{"n":6745,"t":"        .vma = vma,","off":false},{"n":6746,"t":"        .address = address & PAGE_MASK,","off":false},{"n":6747,"t":"        .real_address = address,","off":false},{"n":6748,"t":"        .flags = flags,","off":false},{"n":6749,"t":"        .pgoff = linear_page_index(vma, address),","off":false,"k":"off","refs":["v-f"],"state":null},{"n":6750,"t":"        .gfp_mask = __get_fault_gfp_mask(vma),","off":false},{"n":6751,"t":"    };","off":false},{"n":6752,"t":"    struct mm_struct *mm = vma->vm_mm;","off":false},{"n":6753,"t":"    vm_flags_t vm_flags = vma->vm_flags;","off":false},{"n":6754,"t":"    pgd_t *pgd;","off":false},{"n":6755,"t":"    p4d_t *p4d;","off":false},{"n":6756,"t":"    vm_fault_t ret;","off":false},{"n":6757,"t":"","off":false},{"n":6758,"t":"    pgd = pgd_offset(mm, address);","off":false,"k":"pgd","refs":["l-pgd"],"state":null},{"n":6759,"t":"    p4d = p4d_alloc(mm, pgd, address);","off":false},{"n":6760,"t":"    if (!p4d)","off":false},{"n":6761,"t":"        return VM_FAULT_OOM;","off":false},{"n":6762,"t":"","off":false},{"n":6763,"t":"    vmf.pud = pud_alloc(mm, p4d, address);","off":false,"k":"pud","refs":["l-pud"],"state":null},{"n":6764,"t":"    if (!vmf.pud)","off":false},{"n":6765,"t":"        return VM_FAULT_OOM;","off":false},{"gap":10},{"gap":16},{"n":6792,"t":"","off":false},{"n":6793,"t":"    vmf.pmd = pmd_alloc(mm, vmf.pud, address);","off":false,"k":"pmd","refs":["l-pmd"],"state":null}],"focus":{"v":6744,"off":6749,"pgd":6758,"pud":6763,"pmd":6793},"note":null},{"type":"p","html":"\u003cspan data-ref=\"v-f\">\u003ccode>pgoff\u003c/code>\u003c/span> 是「這個位址對應到來源的第幾頁」，檔案映射靠它知道要哪一頁。\u003ccode>*_alloc()\u003c/code> 系列的意思是「取得下一層，沒有就配置一張表」。"},{"type":"fig","fig":{"type":"flow","id":"walk","nodes":[{"id":"l-pgd","label":"PGD","col":1,"row":1,"kind":"mem"},{"id":"l-pud","label":"PUD","sub":"可能是 1 GiB 大頁","col":2,"row":1,"kind":"mem"},{"id":"l-pmd","label":"PMD","sub":"可能是 2 MiB 大頁","col":3,"row":1,"kind":"mem"},{"id":"l-pte","label":"PTE","sub":"4 KiB","col":3,"row":2,"kind":"mem"},{"id":"v-f","label":"struct vm_fault","sub":"vma、address、flags、pgoff、pmd、pte、orig_pte","col":1,"row":2,"span":2,"kind":"note"}],"edges":[{"from":"l-pgd","to":"l-pud","kind":"pass"},{"from":"l-pud","to":"l-pmd","kind":"pass"},{"from":"l-pmd","to":"l-pte","kind":"pass"}],"caption":"arm64 4 KiB 頁。B1 設定 5 層，CPU 支援的虛擬位址位元較少時，上面的層會摺掉。"}},{"type":"aside","kind":"deep","html":"\u003cp>PMD 是空的、而且 VMA 允許時，\u003ccode>create_huge_pmd()\u003c/code> 會直接嘗試用一個 2 MiB 的大頁，成功就結束。失敗回 \u003ccode>VM_FAULT_FALLBACK\u003c/code>，繼續走 4 KiB。第四節量它。\u003c/p>","limit":null,"title":null},{"type":"conclude","html":"\u003cb>手法：把一長串參數包成一個「這次操作」的結構\u003c/b>，沿路填寫。","proof":"\u003ccode>sizeof(struct vm_fault)\u003c/code> = 112 位元組，放在 stack 上（\u003ccode>ch12-tlbi-b1\u003c/code>）。","cite":[{"file":"include/linux/mm.h","abs":"/Volumes/LinuxSrc/linux/include/linux/mm.h","has":"struct vm_fault {","line":733,"approx":null}]}]},{"title":"看 PTE 的狀態決定走哪一支","goal":"四類情況各走各的函式：沒有 PTE、PTE 不在記憶體、PTE 不能寫、只差一個位元。","problem":"同樣是「缺頁」，原因差很多：從沒映射過、被換出去了、唯讀但想寫、或只是硬體要核心幫忙設存取位元。處理成本差幾個數量級。","lead":null,"blocks":[{"type":"code","file":"mm/memory.c","abs":"/Volumes/LinuxSrc/linux/mm/memory.c","title":"handle_pte_fault()（節錄：分派）","start":6648,"end":6733,"lines":[{"n":6691,"t":"    if (!vmf->pte)","off":false},{"n":6692,"t":"        return do_pte_missing(vmf);","off":false,"k":"miss","refs":["d-miss"],"state":null},{"n":6693,"t":"","off":false},{"n":6694,"t":"    if (!pte_present(vmf->orig_pte))","off":false},{"n":6695,"t":"        return do_swap_page(vmf);","off":false,"k":"swap","refs":["d-swap"],"state":null},{"n":6696,"t":"","off":false},{"gap":11},{"n":6708,"t":"        }","off":false},{"gap":1},{"n":6710,"t":"","off":false},{"n":6711,"t":"    spin_lock(vmf->ptl);","off":false,"k":"lock","refs":["d-lock"],"state":null},{"n":6712,"t":"    entry = vmf->orig_pte;","off":false},{"n":6713,"t":"    if (unlikely(!pte_same(ptep_get(vmf->pte), entry))) {","off":false,"k":"same","refs":["d-lock"],"state":null},{"n":6714,"t":"        update_mmu_tlb(vmf->vma, vmf->address, vmf->pte);","off":false},{"n":6715,"t":"        goto unlock;","off":false},{"n":6716,"t":"    }","off":false},{"n":6717,"t":"    if (vmf->flags & (FAULT_FLAG_WRITE|FAULT_FLAG_UNSHARE)) {","off":false},{"n":6718,"t":"        if (!pte_write(entry))","off":false},{"n":6719,"t":"            return do_wp_page(vmf);","off":false,"k":"wp","refs":["d-wp"],"state":null},{"n":6720,"t":"        else if (likely(vmf->flags & FAULT_FLAG_WRITE))","off":false},{"n":6721,"t":"            entry = pte_mkdirty(entry);","off":false},{"n":6722,"t":"    }","off":false},{"n":6723,"t":"    entry = pte_mkyoung(entry);","off":false}],"focus":{"miss":6692,"swap":6695,"lock":6711,"same":6713,"wp":6719},"note":null},{"type":"p","html":"沒有 PTE 時再看一件事：VMA 有沒有 \u003ccode>vm_ops\u003c/code>。"},{"type":"code","file":"mm/memory.c","abs":"/Volumes/LinuxSrc/linux/mm/memory.c","title":"static vm_fault_t do_pte_missing(struct vm_fault *vmf)","start":4795,"end":4801,"lines":[{"n":4795,"t":"static vm_fault_t do_pte_missing(struct vm_fault *vmf)","off":false},{"n":4796,"t":"{","off":false},{"n":4797,"t":"    if (vma_is_anonymous(vmf->vma))","off":false},{"n":4798,"t":"        return do_anonymous_page(vmf);","off":false,"k":"a","refs":["d-anon"],"state":null},{"n":4799,"t":"    else","off":false},{"n":4800,"t":"        return do_fault(vmf);","off":false,"k":"f","refs":["d-file"],"state":null},{"n":4801,"t":"}","off":false}],"focus":{"a":4798,"f":4800},"note":null},{"type":"p","html":"注意順序：走到分派之前，PTE 是\u003cb>沒上鎖\u003c/b>讀進 \u003ccode>orig_pte\u003c/code> 的。同一個行程的兩個執行緒可能同時為同一頁缺頁。所以每一支在動手前都要拿 page table lock（\u003ccode>ptl\u003c/code>），再比一次 PTE 有沒有變。變了就放棄，當作別人做完了。"},{"type":"fig","fig":{"type":"table","id":"disp","cols":["PTE 的樣子","走哪裡","典型原因"],"rows":[{"id":"d-miss","cells":["空","do_pte_missing","第一次碰"]},{"id":"d-anon","cells":["空，匿名 VMA","do_anonymous_page","heap、stack、匿名 mmap"]},{"id":"d-file","cells":["空，有 vm_ops","do_fault","檔案、執行檔、driver"]},{"id":"d-swap","cells":["非 present","do_swap_page","換出、遷移中"]},{"id":"d-wp","cells":["present 但唯讀，要寫","do_wp_page","fork 後、零頁、檔案寫通知"]},{"id":"d-lock","cells":["present 且權限夠","設 young/dirty 位元","硬體不自己設；或別的 CPU 剛補好"]}]}},{"type":"aside","kind":"deep","html":"\u003cp>本章的 QEMU 是 cortex-a57（ARMv8.0），硬體不會自己設 dirty 位元（沒有 DBM）。第一次寫一個可寫但 clean 的頁會再 fault 一次，落在最下面那一列。\u003c/p>","limit":null,"title":null},{"type":"conclude","html":"\u003cb>手法：先不上鎖地讀狀態來分派，動手前上鎖再比對一次（樂觀並行）。\u003c/b>","proof":"下面各節的 function tracer 輸出分別走到不同的分支。","cite":[{"file":"mm/memory.c","abs":"/Volumes/LinuxSrc/linux/mm/memory.c","has":"* Leave __pte_alloc() until later: because vm_ops->fault may","line":6654,"approx":null}]}]},{"title":"讀零頁，寫才配置","goal":"匿名記憶體的讀取不配置行程自己的頁（映到全系統共用的零頁）；第一次寫入拿到一張清過零的頁。","problem":"匿名記憶體的語意是「讀到全零」。很多程式配置大陣列、只讀或只寫一部分。每個 fault 都配置加清零很浪費。","lead":null,"blocks":[{"type":"code","file":"mm/memory.c","abs":"/Volumes/LinuxSrc/linux/mm/memory.c","title":"do_anonymous_page()（節錄：讀）","start":5550,"end":5653,"lines":[{"n":5570,"t":"    /* Use the zero-page for reads */","off":false},{"n":5571,"t":"    if (!(vmf->flags & FAULT_FLAG_WRITE) &&","off":false,"k":"r","refs":["z-zero"],"state":null},{"n":5572,"t":"            !mm_forbids_zeropage(vma->vm_mm)) {","off":false},{"n":5573,"t":"        entry = pte_mkspecial(pfn_pte(zero_pfn(vmf->address),","off":false,"k":"z","refs":["z-zero"],"state":null},{"n":5574,"t":"                        vma->vm_page_prot));","off":false},{"n":5575,"t":"        vmf->pte = pte_offset_map_lock(vma->vm_mm, vmf->pmd,","off":false,"k":"lk","refs":[],"state":null},{"n":5576,"t":"                vmf->address, &vmf->ptl);","off":false},{"n":5577,"t":"        if (!vmf->pte)","off":false},{"n":5578,"t":"            goto unlock;","off":false},{"n":5579,"t":"        if (vmf_pte_changed(vmf)) {","off":false,"k":"chk","refs":[],"state":null},{"n":5580,"t":"            update_mmu_tlb(vma, vmf->address, vmf->pte);","off":false},{"n":5581,"t":"            goto unlock;","off":false},{"n":5582,"t":"        }","off":false},{"gap":10},{"n":5593,"t":"        set_pte_at(vma->vm_mm, addr, vmf->pte, entry);","off":false}],"focus":{"r":5571,"z":5573,"lk":5575,"chk":5579},"note":null},{"type":"code","file":"mm/memory.c","abs":"/Volumes/LinuxSrc/linux/mm/memory.c","title":"do_anonymous_page()（節錄：寫）","start":5550,"end":5653,"lines":[{"n":5601,"t":"    ret = vmf_anon_prepare(vmf);","off":false,"k":"pre","refs":["z-av"],"state":null},{"n":5602,"t":"    if (ret)","off":false},{"n":5603,"t":"        return ret;","off":false},{"n":5604,"t":"    /* Returns NULL on OOM or ERR_PTR(-EAGAIN) if we must retry the fault */","off":false},{"n":5605,"t":"    folio = alloc_anon_folio(vmf);","off":false,"k":"al","refs":["z-new"],"state":null},{"n":5606,"t":"    if (IS_ERR(folio))","off":false},{"n":5607,"t":"        return 0;","off":false},{"n":5608,"t":"    if (!folio)","off":false},{"n":5609,"t":"        goto oom;","off":false},{"n":5610,"t":"","off":false},{"n":5611,"t":"    nr_pages = folio_nr_pages(folio);","off":false},{"n":5612,"t":"    addr = ALIGN_DOWN(vmf->address, nr_pages * PAGE_SIZE);","off":false},{"n":5613,"t":"","off":false},{"gap":5},{"n":5619,"t":"    __folio_mark_uptodate(folio);","off":false,"k":"up","refs":["z-new"],"state":null},{"n":5620,"t":"","off":false},{"n":5621,"t":"    vmf->pte = pte_offset_map_lock(vma->vm_mm, vmf->pmd, addr, &vmf->ptl);","off":false},{"n":5622,"t":"    if (!vmf->pte)","off":false},{"n":5623,"t":"        goto release;","off":false},{"n":5624,"t":"    if (nr_pages == 1 && vmf_pte_changed(vmf)) {","off":false,"k":"re","refs":[],"state":null},{"n":5625,"t":"        update_mmu_tlb(vma, addr, vmf->pte);","off":false},{"n":5626,"t":"        goto release;","off":false},{"n":5627,"t":"    } else if (nr_pages > 1 && !pte_range_none(vmf->pte, nr_pages)) {","off":false},{"n":5628,"t":"        update_mmu_tlb_range(vma, addr, vmf->pte, nr_pages);","off":false},{"n":5629,"t":"        goto release;","off":false},{"n":5630,"t":"    }","off":false},{"n":5631,"t":"","off":false},{"gap":9},{"n":5641,"t":"    }","off":false},{"n":5642,"t":"    map_anon_folio_pte_pf(folio, vmf->pte, vma, addr,","off":false,"k":"map","refs":["z-pte"],"state":null},{"n":5643,"t":"                  vmf_orig_pte_uffd_wp(vmf));","off":false}],"focus":{"pre":5601,"al":5605,"up":5619,"re":5624,"map":5642},"note":null},{"type":"p","html":"順序很重要。\u003cspan data-ref=\"z-new\">先配置、清零\u003c/span>，\u003cb>之後\u003c/b>才拿 \u003ccode>ptl\u003c/code>，因為配置可能睡很久，spinlock 裡不能睡。拿到鎖再比一次。\u003ccode>__folio_mark_uptodate()\u003c/code> 裡的記憶體屏障保證：別顆 CPU 透過新 PTE 看到這一頁時，內容已經是零。"},{"type":"fig","fig":{"type":"flow","id":"zero","nodes":[{"id":"z-zero","label":"零頁","sub":"全系統共用，唯讀","col":1,"row":1,"kind":"mem"},{"id":"z-av","label":"準備 anon_vma","sub":"反查用","col":1,"row":2,"kind":"code"},{"id":"z-new","label":"新 folio，清零","col":2,"row":2,"kind":"mem"},{"id":"z-pte","label":"裝 PTE + 建 rmap","col":3,"row":2,"kind":"code"}],"edges":[{"from":"z-av","to":"z-new","kind":"pass"},{"from":"z-new","to":"z-pte","kind":"pass"}],"caption":"上排是讀，下排是寫。"}},{"type":"p","html":"實測 4 MiB 匿名區（關掉 huge page），先逐頁讀，再逐頁寫："},{"type":"p","html":"\u003cpre>ch12 fault anon read 1024 pages       faults=1024 rss=0 kB anon=0 kB\nch12 fault page0 zero=1 page1 zero=1 same_pfn=1\nch12 fault anon write 1024 pages      faults=1024 rss=4096 kB anon=4096 kB\u003c/pre>"},{"type":"p","html":"讀了 1024 頁，RSS 是 0，頭兩頁是同一個實體頁框，而且 \u003ccode>kpageflags\u003c/code> 標著零頁。寫入時 PTE 已存在而且唯讀，所以走的是 \u003ccode>do_wp_page\u003c/code>，不是上面這段的寫入路徑："},{"type":"p","html":"\u003cpre>ch12 path anon write (new VMA)  : lock_vma_under_rcu __anon_vma_prepare vma_alloc_folio_noprof folio_add_new_anon_rmap\nch12 path anon write            : lock_vma_under_rcu vma_alloc_folio_noprof folio_add_new_anon_rmap\nch12 path anon read             : lock_vma_under_rcu\nch12 path write after read      : lock_vma_under_rcu do_wp_page vma_alloc_folio_noprof ptep_clear_flush folio_add_new_anon_rmap\u003c/pre>"},{"type":"p","html":"第一行比第二行多 \u003ccode>__anon_vma_prepare\u003c/code>：VMA 第一次裝匿名頁時，要先配置反查用的物件。這一步需要 \u003ccode>mmap_lock\u003c/code>。程式只用 trylock 拿它，拿不到才回 \u003ccode>VM_FAULT_RETRY\u003c/code>。"},{"type":"aside","kind":"deep","html":"\u003cp>\u003ccode>vmf_anon_prepare()\u003c/code> 的理由寫在註解裡：配 anon_vma 要看相鄰的 VMA 能不能共用，只握一個 VMA 的鎖看鄰居不安全。\u003c/p>","limit":null,"title":null},{"type":"conclude","html":"\u003cb>手法：讀和寫分開兌現。\u003c/b>讀給共用的零頁，寫才付配置的錢。","proof":"讀 1024 頁：fault 1024 次、RSS 0 kB。寫完：RSS 4096 kB。","cite":[{"file":"mm/memory.c","abs":"/Volumes/LinuxSrc/linux/mm/memory.c","has":"preceding stores to the page contents become visible before","line":5616,"approx":null}]}]},{"title":"一次 fault 補一大塊","goal":"連續使用的匿名記憶體，不用每 4 KiB 付一次例外的成本。","problem":"上一節每一頁一次 fault。每次都要進出例外、查 VMA、拿鎖。1 GiB 要 26 萬次。TLB 也得放 26 萬筆小翻譯。","lead":null,"blocks":[{"type":"p","html":"Linux 有兩層做法。第一層：PMD 整個是空的就直接給 2 MiB（THP）。第二層：給不了 2 MiB 時，\u003ccode>alloc_anon_folio()\u003c/code> 挑較小的大 folio："},{"type":"code","file":"mm/memory.c","abs":"/Volumes/LinuxSrc/linux/mm/memory.c","title":"alloc_anon_folio()（節錄）","start":5425,"end":5512,"lines":[{"n":5448,"t":"    orders = thp_vma_allowable_orders(vma, vma->vm_flags, TVA_PAGEFAULT,","off":false,"k":"al","refs":["o-en"],"state":null},{"n":5449,"t":"                      BIT(PMD_ORDER) - 1);","off":false},{"n":5450,"t":"    orders = thp_vma_suitable_orders(vma, vmf->address, orders);","off":false,"k":"su","refs":["o-fit"],"state":null},{"n":5451,"t":"","off":false},{"gap":6},{"n":5458,"t":"","off":false},{"gap":5},{"n":5464,"t":"    order = highest_order(orders);","off":false},{"n":5465,"t":"    while (orders) {","off":false},{"n":5466,"t":"        addr = ALIGN_DOWN(vmf->address, PAGE_SIZE \u003c\u003c order);","off":false},{"n":5467,"t":"        if (pte_range_none(pte + pte_index(addr), 1 \u003c\u003c order))","off":false,"k":"none","refs":["o-free"],"state":null},{"n":5468,"t":"            break;","off":false},{"n":5469,"t":"        order = next_order(&orders, order);","off":false},{"n":5470,"t":"    }","off":false},{"n":5471,"t":"","off":false},{"n":5472,"t":"    pte_unmap(pte);","off":false},{"n":5473,"t":"","off":false},{"n":5474,"t":"    if (!orders)","off":false},{"n":5475,"t":"        goto fallback;","off":false},{"n":5476,"t":"","off":false},{"n":5477,"t":"    /* Try allocating the highest of the remaining orders. */","off":false},{"n":5478,"t":"    gfp = vma_thp_gfp_mask(vma);","off":false},{"n":5479,"t":"    while (orders) {","off":false},{"n":5480,"t":"        addr = ALIGN_DOWN(vmf->address, PAGE_SIZE \u003c\u003c order);","off":false},{"n":5481,"t":"        folio = vma_alloc_folio(gfp, order, vma, addr);","off":false,"k":"try","refs":["o-alloc"],"state":null}],"focus":{"al":5448,"su":5450,"none":5467,"try":5481},"note":null},{"type":"p","html":"\u003cb>folio\u003c/b> 是「一段大小為 2 的次方、連續、當成一個單位管理的頁」。\u003cb>order\u003c/b> 是那個次方。候選 order 依序過三關：設定有開、放得進 VMA 且對齊、對應的 PTE 全空。配置失敗就退小一號，最後退到 4 KiB。"},{"type":"fig","fig":{"type":"flow","id":"ord","nodes":[{"id":"o-en","label":"有啟用的 order","col":1,"row":1,"kind":"note"},{"id":"o-fit","label":"放得進 VMA","col":2,"row":1,"kind":"note"},{"id":"o-free","label":"那段 PTE 全空","col":3,"row":1,"kind":"note"},{"id":"o-alloc","label":"配置；失敗退小","col":3,"row":2,"kind":"code"}],"edges":[{"from":"o-en","to":"o-fit","kind":"pass"},{"from":"o-fit","to":"o-free","kind":"pass"},{"from":"o-free","to":"o-alloc","kind":"pass"}]}},{"type":"p","html":"\u003cpre>ch12 fault anon write, MADV_HUGEPAGE  faults=2    rss=4096 kB anon=4096 kB\u003c/pre>"},{"type":"p","html":"同樣寫 4 MiB，fault 從 1024 次變 2 次。代價是只寫 1 個 byte 也會拿到一整個大頁。"},{"type":"aside","kind":"deep","html":"\u003cp>B1 的 THP 是 \u003ccode>always\u003c/code>，小一號的 mTHP 大小預設沒啟用（可在 \u003ccode>/sys/kernel/mm/transparent_hugepage/hugepages-*kB/enabled\u003c/code> 打開）。寫核心程式時不要假設「一個使用者位址對到一個 4 KiB 的頁」，要用 folio API。\u003c/p>\u003cp>未確認：啟用 64 KiB mTHP 後本程式的 fault 次數。確認法：\u003ccode>echo always &gt; .../hugepages-64kB/enabled\u003c/code> 後重跑 \u003ccode>fault\u003c/code> 測試。\u003c/p>","limit":null,"title":null},{"type":"conclude","html":"\u003cb>手法：批次化。\u003c/b>把固定成本（進出例外、拿鎖）攤到多個頁上，用記憶體浪費換。","proof":"4 MiB 寫入：4 KiB 頁 1024 次 fault，\u003ccode>MADV_HUGEPAGE\u003c/code> 2 次。"}]},{"title":"檔案的頁分三種情況給","goal":"檔案映射在讀、私有寫、共享寫三種情況各得到正確的語意。","problem":"檔案內容在 page cache 裡，一頁可能被很多行程映射。私有映射的寫入不能改到檔案。共享映射的寫入要讓檔案系統知道這頁髒了。","lead":null,"blocks":[{"type":"code","file":"mm/memory.c","abs":"/Volumes/LinuxSrc/linux/mm/memory.c","title":"do_fault()（節錄）","start":6243,"end":6285,"lines":[{"n":6272,"t":"    } else if (!(vmf->flags & FAULT_FLAG_WRITE))","off":false},{"n":6273,"t":"        ret = do_read_fault(vmf);","off":false,"k":"r","refs":["x-r"],"state":null},{"n":6274,"t":"    else if (!(vma->vm_flags & VM_SHARED))","off":false},{"n":6275,"t":"        ret = do_cow_fault(vmf);","off":false,"k":"c","refs":["x-c"],"state":null},{"n":6276,"t":"    else","off":false},{"n":6277,"t":"        ret = do_shared_fault(vmf);","off":false,"k":"s","refs":["x-s"],"state":null}],"focus":{"r":6273,"c":6275,"s":6277},"note":null},{"type":"p","html":"讀取那支有一個批次化：\u003cb>fault-around\u003c/b>。既然檔案的鄰近頁多半已經在 page cache 裡，順手一起映射："},{"type":"code","file":"mm/memory.c","abs":"/Volumes/LinuxSrc/linux/mm/memory.c","title":"static vm_fault_t do_read_fault(struct vm_fault *vmf)","start":6119,"end":6149,"lines":[{"n":6119,"t":"static vm_fault_t do_read_fault(struct vm_fault *vmf)","off":false},{"n":6120,"t":"{","off":false},{"n":6121,"t":"    vm_fault_t ret = 0;","off":false},{"n":6122,"t":"    struct folio *folio;","off":false},{"n":6123,"t":"","off":false},{"n":6124,"t":"    /*","off":false},{"n":6125,"t":"     * Let's call ->map_pages() first and use ->fault() as fallback","off":false},{"n":6126,"t":"     * if page by the offset is not ready to be mapped (cold cache or","off":false},{"n":6127,"t":"     * something).","off":false},{"n":6128,"t":"     */","off":false},{"n":6129,"t":"    if (should_fault_around(vmf)) {","off":false},{"n":6130,"t":"        ret = do_fault_around(vmf);","off":false,"k":"fa","refs":["x-r"],"state":null},{"n":6131,"t":"        if (ret)","off":false},{"n":6132,"t":"            return ret;","off":false},{"n":6133,"t":"    }","off":false},{"n":6134,"t":"","off":false},{"n":6135,"t":"    ret = vmf_can_call_fault(vmf);","off":false},{"n":6136,"t":"    if (ret)","off":false},{"n":6137,"t":"        return ret;","off":false},{"n":6138,"t":"","off":false},{"n":6139,"t":"    ret = __do_fault(vmf);","off":false,"k":"one","refs":[],"state":null},{"n":6140,"t":"    if (unlikely(ret & (VM_FAULT_ERROR | VM_FAULT_NOPAGE | VM_FAULT_RETRY)))","off":false},{"n":6141,"t":"        return ret;","off":false},{"n":6142,"t":"","off":false},{"n":6143,"t":"    ret |= finish_fault(vmf);","off":false,"k":"fin","refs":[],"state":null},{"n":6144,"t":"    folio = page_folio(vmf->page);","off":false},{"n":6145,"t":"    folio_unlock(folio);","off":false},{"n":6146,"t":"    if (unlikely(ret & (VM_FAULT_ERROR | VM_FAULT_NOPAGE | VM_FAULT_RETRY)))","off":false},{"n":6147,"t":"        folio_put(folio);","off":false},{"n":6148,"t":"    return ret;","off":false},{"n":6149,"t":"}","off":false}],"focus":{"fa":6130,"one":6139,"fin":6143},"note":null},{"type":"p","html":"預設範圍是 64 KiB，也就是 16 頁："},{"type":"code","file":"mm/memory.c","abs":"/Volumes/LinuxSrc/linux/mm/memory.c","title":"static unsigned long fault_around_pages __read_mostly =","start":6013,"end":6014,"lines":[{"n":6013,"t":"static unsigned long fault_around_pages __read_mostly =","off":false},{"n":6014,"t":"    65536 >> PAGE_SHIFT;","off":false,"k":"v","refs":[],"state":null}],"focus":{"v":6014},"note":null},{"type":"fig","fig":{"type":"table","id":"x","cols":["情況","函式","映射到什麼","實測 fault（1024 頁）"],"rows":[{"id":"x-r","cells":["讀","do_read_fault","page cache 的頁，唯讀","64"]},{"id":"x-c","cells":["私有寫","do_cow_fault","新的匿名頁，內容是複本","1024"]},{"id":"x-s","cells":["共享寫","do_shared_fault","page cache 的頁，可寫","1024"]}]}},{"type":"p","html":"\u003cpre>ch12 fault file shared read           faults=64   rss=4096 kB anon=0 kB\nch12 fault file private write         faults=1024 rss=4096 kB anon=4096 kB\nch12 fault file shared write          faults=1024 rss=4096 kB anon=0 kB\nch12 path file shared read      : lock_vma_under_rcu filemap_map_pages set_pte_range ...（set_pte_range 共 16 次）\nch12 path file private write    : lock_vma_under_rcu __anon_vma_prepare vma_alloc_folio_noprof __do_fault finish_fault set_pte_range folio_add_new_anon_rmap\u003c/pre>"},{"type":"p","html":"\u003ccode>anon\u003c/code> 欄分得很清楚：只有私有寫把頁算成匿名記憶體。改動只存在於這個行程，回收時要寫到 swap，不能寫回檔案。"},{"type":"aside","kind":"deep","html":"\u003cp>共享寫那支在裝可寫 PTE 之前會呼叫 \u003ccode>-&gt;page_mkwrite\u003c/code>。需要在寫入前配置磁碟區塊的檔案系統掛在這裡。page cache 本身在 Ch13。\u003c/p>","limit":null,"title":null},{"type":"conclude","html":"私有和共享的差別不在 \u003ccode>mmap\u003c/code> 當下，\u003cb>在第一次寫入的那次 fault\u003c/b>。","proof":"讀 1024 頁只 fault 64 次（= 1024 / 16）；兩種寫各 1024 次。"}]},{"title":"把換出去的頁接回來","goal":"被換出的頁在下一次存取時回到原位，內容不變。","problem":"PTE 不在記憶體但也不是空的。需要記得內容在哪裡。而且同一張換出的頁可能被多個行程引用，不能各讀一份。","lead":null,"blocks":[{"type":"p","html":"換出時，核心把 PTE 改寫成一個 \u003cb>swap entry\u003c/b>：硬體看是無效的，軟體看得出它在哪個 swap 裝置的第幾格。\u003ccode>do_swap_page()\u003c/code> 做的事依序是："},{"type":"code","file":"mm/memory.c","abs":"/Volumes/LinuxSrc/linux/mm/memory.c","title":"do_swap_page()（節錄：先分辨是哪一種非 present）","start":5004,"end":5411,"lines":[{"n":5021,"t":"    if (!pte_unmap_same(vmf))","off":false,"k":"s","refs":["sw-1"],"state":null},{"n":5022,"t":"        goto out;","off":false},{"n":5023,"t":"","off":false},{"n":5024,"t":"    entry = softleaf_from_pte(vmf->orig_pte);","off":false,"k":"d","refs":["sw-1"],"state":null},{"n":5025,"t":"    if (unlikely(!softleaf_is_swap(entry))) {","off":false,"k":"m","refs":[],"state":null},{"n":5026,"t":"        if (softleaf_is_migration(entry)) {","off":false}],"focus":{"s":5021,"d":5024,"m":5025},"note":null},{"type":"p","html":"非 present 的 PTE 不一定是 swap。頁正在搬移（migration）時也用同一招，fault 的人就在那裡等。真的是 swap 時，先找 \u003cb>swap cache\u003c/b>（已讀回或還沒寫完的頁），找不到才發 I/O，順便預讀鄰近的格子。最後："},{"type":"code","file":"mm/memory.c","abs":"/Volumes/LinuxSrc/linux/mm/memory.c","title":"裝回 PTE 之前","start":5004,"end":5411,"lines":[{"n":5284,"t":"    add_mm_counter(vma->vm_mm, MM_ANONPAGES, nr_pages);","off":false},{"n":5285,"t":"    add_mm_counter(vma->vm_mm, MM_SWAPENTS, -nr_pages);","off":false,"k":"c","refs":["sw-3"],"state":null},{"n":5286,"t":"    pte = mk_pte(page, vma->vm_page_prot);","off":false,"k":"p","refs":["sw-3"],"state":null}],"focus":{"c":5285,"p":5286},"note":null},{"type":"fig","fig":{"type":"flow","id":"swp","nodes":[{"id":"sw-1","label":"PTE：swap entry","sub":"裝置、格號","col":1,"row":1,"kind":"mem"},{"id":"sw-2","label":"swap cache 有嗎","col":2,"row":1,"kind":"note"},{"id":"sw-io","label":"讀磁碟 + 預讀","sub":"major fault","col":2,"row":2,"kind":"hw"},{"id":"sw-3","label":"裝回 PTE","col":3,"row":1,"kind":"ok"}],"edges":[{"from":"sw-1","to":"sw-2","kind":"pass"},{"from":"sw-2","to":"sw-3","kind":"pass","label":"有"},{"from":"sw-2","to":"sw-io","kind":"drop","label":"無"},{"from":"sw-io","to":"sw-3","kind":"pass"}]}},{"type":"p","html":"實測：寫 64 頁，用 \u003ccode>MADV_PAGEOUT\u003c/code> 換到一顆 virtio 磁碟，再讀回；然後重做一次。"},{"type":"p","html":"\u003cpre>ch12 swap after pageout:  present=0 swapped=1 swap_type=0 rss=0 kB swap=256 kB\nch12 swap SwapCached:          204 kB\nch12 swap read back: ok=1 minflt=64 majflt=0 rss=256 kB swap=0 kB\nch12 swap SwapCached:           52 kB\nch12 swap round2 read back: ok=1 minflt=56 majflt=8\u003c/pre>"},{"type":"p","html":"第一次讀回全是 minor：頁雖然從 page table 拆掉了，寫回期間仍在 swap cache，拿回來不用 I/O。第二輪有 8 次 major、56 次 minor。這符合一次 I/O 預讀 8 頁（\u003ccode>page_cluster\u003c/code> 是 3）、其餘在 swap cache 命中。","cite":[{"file":"mm/swap_state.c","abs":"/Volumes/LinuxSrc/linux/mm/swap_state.c","has":"page_cluster = 3;","line":1087,"approx":null}]},{"type":"aside","kind":"deep","html":"\u003cp>第一次讀回時 \u003ccode>SwapCached\u003c/code> 是 204 kB，不是整整 256 kB，但 major 仍是 0。未確認原因。確認法：在 \u003ccode>swap_cluster_readahead()\u003c/code> 和 \u003ccode>swapin_readahead()\u003c/code> 下斷點，看第一輪有沒有發 I/O。\u003c/p>","limit":null,"title":null},{"type":"conclude","html":"\u003cb>手法：非 present 的 PTE 是核心的免費儲存格\u003c/b>，可以放「這頁去哪了」。","proof":"\u003ccode>MADV_PAGEOUT\u003c/code> 後 \u003ccode>pagemap\u003c/code> 顯示 \u003ccode>present=0 swapped=1\u003c/code>；第二輪讀回 \u003ccode>majflt=8\u003c/code>。"}]}],"minutes":17,"prev":{"n":2,"title":"只鎖一段就能處理 fault","href":"02-fault-entry.html","ready":true},"nextCh":{"n":4,"title":"fork 之後的第一次寫入","href":"04-cow.html","ready":true},"toc":[{"n":1,"title":"位址空間是一本區間帳","href":"01-vma.html"},{"n":2,"title":"只鎖一段就能處理 fault","href":"02-fault-entry.html"},{"n":3,"title":"缺的是哪一種頁","href":"03-demand.html"},{"n":4,"title":"fork 之後的第一次寫入","href":"04-cow.html"},{"n":5,"title":"從實體頁找回所有映射","href":"05-rmap.html"},{"n":6,"title":"讓舊翻譯失效","href":"06-tlb.html"}],"meta":{"branch":"HEAD","commit":"87b69755cfd3","sha":"87b69755cfd30f028f8f8822a7f1ea88036f7d88","dirty":[],"generated":"2026-12-25 08:23","config":{"path":"/Users/robert/Desktop/linux-tutor/builds/b1/.config","hash":"fb5e04752e0cf64f"},"files":["mm/memory.c"],"variant":"Linux 7.4（87b69755cfd3），arm64，build B1：4 KiB 頁，CONFIG_TRANSPARENT_HUGEPAGE=y（always），CONFIG_SWAP=y，沒有 USERFAULTFD、LRU_GEN。QEMU cortex-a57（ARMv8.0），2 顆 CPU。","root":"/Volumes/LinuxSrc/linux"}};
+/*__END__*/
+(function () {
+'use strict';
+const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const NUM = ['零','一','二','三','四','五','六','七','八','九','十','十一','十二','十三','十四','十五','十六','十七','十八','十九','二十'];
+const cn = n => NUM[n] || String(n);
+const SVGNS = 'http://www.w3.org/2000/svg';
+const tw = (s, size) => [...String(s)].reduce((w, ch) => w + (ch.charCodeAt(0) > 0x2e80 ? size : size * 0.58), 0);
+const ref = id => (id ? ` data-ref="${esc(id)}"` : '');
+
+// theme
+const root = document.documentElement;
+try { const t = localStorage.getItem('cs-theme'); if (t) root.dataset.theme = t; } catch (e) {}
+$('#theme').onclick = () => {
+  const dark = root.dataset.theme ? root.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+  root.dataset.theme = dark ? 'light' : 'dark';
+  try { localStorage.setItem('cs-theme', root.dataset.theme); } catch (e) {}
+};
+
+// ---------- C-ish syntax highlighting (per line, with block-comment state) ----------
+const KW = new Set('if else switch case default for while do break continue return goto struct union enum typedef static inline const volatile extern sizeof fallthrough unsigned signed void register __always_inline likely unlikely'.split(' '));
+const TY = /^(u8|u16|u32|u64|s8|s16|s32|s64|__u8|__u16|__u32|__u64|__be16|__be32|__le16|__le32|int|char|bool|long|short|size_t|ssize_t|uint\d+_t|int\d+_t|float|double)$/;
+function hl(line, st) {
+  let out = '', i = 0;
+  const push = (cls, s) => { out += cls ? `<span class="tk-${cls}">${esc(s)}</span>` : esc(s); };
+  if (!st.com && /^\s*#/.test(line)) { const m = line.match(/^(\s*#\s*\w+)(.*)$/); if (m) { push('pp', m[1]); line = m[2]; } }
+  while (i < line.length) {
+    if (st.com) { const e = line.indexOf('*/', i); if (e < 0) { push('com', line.slice(i)); return out; } push('com', line.slice(i, e + 2)); i = e + 2; st.com = false; continue; }
+    const r = line.slice(i);
+    let m;
+    if (r.startsWith('//')) { push('com', r); break; }
+    if (r.startsWith('/*')) { st.com = true; push('com', '/*'); i += 2; continue; }
+    if ((m = r.match(/^"(\\.|[^"\\])*"?/)) || (m = r.match(/^'(\\.|[^'\\])*'?/))) { push('str', m[0]); i += m[0].length; continue; }
+    if ((m = r.match(/^(0[xX][0-9a-fA-F]+|\d+)[uUlL]*\b/))) { push('num', m[0]); i += m[0].length; continue; }
+    if ((m = r.match(/^[A-Za-z_]\w*/))) { const w = m[0]; push(KW.has(w) ? 'kw' : TY.test(w) ? 'ty' : null, w); i += w.length; continue; }
+    push(null, line[i]); i++;
+  }
+  return out;
+}
+
+// ---------- figures ----------
+function el(tag, attrs, parent) { const e = document.createElementNS(SVGNS, tag); for (const [k, v] of Object.entries(attrs || {})) if (v != null) e.setAttribute(k, v); if (parent) parent.appendChild(e); return e; }
+function svgText(parent, x, y, s, o = {}) { const t = el('text', { x, y, 'text-anchor': o.anchor || 'middle', 'font-size': o.size || 13, 'font-weight': o.bold ? 700 : null, class: o.cls || null, 'dominant-baseline': 'middle' }, parent); t.textContent = s; return t; }
+function marker(svg, id, color) {
+  let defs = svg.querySelector('defs') || el('defs', {}, svg);
+  if (defs.querySelector('#' + id)) return;
+  const m = el('marker', { id, viewBox: '0 0 10 10', refX: 9, refY: 5, markerWidth: 7, markerHeight: 7, orient: 'auto-start-reverse' }, defs);
+  el('path', { d: 'M0,0 L10,5 L0,10 z', style: `fill:${color}` }, m);
+}
+let UID = 0;
+
+function drawMemory(f, host, stateName) {
+  const states = f.states || [{ name: '', regions: f.regions, ptrs: f.ptrs, spans: f.spans, note: f.note }];
+  const st = states.find(s => s.name === stateName) || states[0];
+  const W = 820, barH = 58;
+  const total = st.regions.reduce((n, r) => n + r.w, 0);
+  // proportional widths with a floor wide enough for a short label, then rescale to the full width
+  const minW = Math.min(110, W / st.regions.length - 4);
+  let ws = st.regions.map(r => Math.max(minW, (r.w / total) * W));
+  const k = W / ws.reduce((a, b) => a + b, 0); ws = ws.map(w => w * k);
+  const xs = []; ws.reduce((x, w, i) => (xs[i] = x, x + w), 0);
+  let ptrs = (st.ptrs || []).map(p => { const [rid, edge] = p.at.split(':'); const i = st.regions.findIndex(r => r.id === rid); return { ...p, x: xs[i] + (edge === 'end' ? ws[i] : 0), side: p.side || 'top' }; });
+  // pointers at the same address share one label: "data_meta = data"
+  const merged = [];
+  for (const p of ptrs) { const q = merged.find(m => Math.abs(m.x - p.x) < 0.5 && m.side === p.side); if (q) { q.label += ' = ' + p.label; q.id += ' ' + p.id; } else merged.push({ ...p }); }
+  ptrs = merged;
+  // stack labels so they do not overlap
+  const levels = { top: [], bottom: [] };
+  for (const p of ptrs.sort((a, b) => a.x - b.x)) {
+    const w = tw(p.label, 13) + 14, L = levels[p.side];
+    p.lx = Math.min(Math.max(p.x, w / 2 - 14), W + 14 - w / 2);
+    let lv = 0; while (L[lv] != null && L[lv] > p.lx - w / 2 - 4) lv++;
+    L[lv] = p.lx + w / 2; p.lv = lv; p.w = w;
+  }
+  // spans: a bracket under (or over) a run of regions, e.g. "headroom 256 B" from the first to the last region it covers
+  const spans = (st.spans || []).map(s => { const a = st.regions.findIndex(r => r.id === s.from), b = st.regions.findIndex(r => r.id === s.to); return { ...s, x1: xs[a] + 2, x2: xs[b] + ws[b] - 2, side: s.side || 'bottom' }; });
+  const spanH = side => (spans.some(s => s.side === side) ? 34 : 0);
+  const topH = levels.top.length * 26 + (levels.top.length ? 18 : 6) + spanH('top'), botH = levels.bottom.length * 26 + (levels.bottom.length ? 18 : 6) + spanH('bottom');
+  const H = topH + barH + botH + 4;
+  const svg = el('svg', { viewBox: `-14 0 ${W + 28} ${H}`, role: 'img' });
+  marker(svg, 'pa' + (++UID), 'var(--ptr)'); const mid = 'pa' + UID;
+  const y0 = topH;
+  st.regions.forEach((r, i) => {
+    const g = el('g', { 'data-ref': r.id }, svg);
+    el('rect', { x: xs[i] + 1, y: y0, width: ws[i] - 2, height: barH, rx: 4, class: 'c-' + (r.cls || 'data').split(' ')[0], 'stroke-width': 1.4 }, g);
+    // 13px when it fits; narrow boxes shrink before truncating, so no information is lost. Full text is in the tooltip.
+    const room = ws[i] - 10, size = s => (tw(s, 13) <= room ? 13 : tw(s, 11.5) <= room ? 11.5 : 10.5);
+    const fit = (s, z) => { let t = String(s); while (t.length > 1 && tw(t, z) > room) t = t.slice(0, -1); return t === String(s) ? t : t.slice(0, -1) + '…'; };
+    const zl = size(r.label), zs = r.sub ? size(r.sub) : 13;
+    svgText(g, xs[i] + ws[i] / 2, y0 + (r.sub ? barH / 2 - 10 : barH / 2), fit(r.label, zl), { bold: true, size: zl });
+    if (r.sub) svgText(g, xs[i] + ws[i] / 2, y0 + barH / 2 + 11, fit(r.sub, zs), { size: zs, cls: 'm' });
+    el('title', {}, g).textContent = r.label + (r.sub ? ' · ' + r.sub : '');
+  });
+  for (const s of spans) {
+    const g = el('g', { 'data-ref': s.id }, svg), dn = s.side === 'bottom';
+    const by = dn ? y0 + barH + 8 : y0 - 8, tick = dn ? -5 : 5;
+    el('path', { d: `M${s.x1},${by + tick} L${s.x1},${by} L${s.x2},${by} L${s.x2},${by + tick}`, style: 'fill:none;stroke:var(--mute);stroke-width:1.4' }, g);
+    svgText(g, (s.x1 + s.x2) / 2, by + (dn ? 13 : -13), s.label, { size: 13, cls: 'm' });
+  }
+  for (const p of ptrs) {
+    const g = el('g', { 'data-ref': p.id }, svg);
+    const ly = p.side === 'top' ? topH - spanH('top') - 16 - p.lv * 26 : y0 + barH + spanH('bottom') + 16 + p.lv * 26;
+    const ey = p.side === 'top' ? y0 - 1 : y0 + barH + 1;
+    const sy = ly + (p.side === 'top' ? 10 : -10);
+    el('path', { d: p.lx === p.x ? `M${p.x},${sy} L${p.x},${ey}` : `M${p.lx},${sy} L${p.lx},${(sy + ey) / 2} L${p.x},${(sy + ey) / 2} L${p.x},${ey}`, style: 'stroke:var(--ptr);stroke-width:1.5;fill:none', 'marker-end': `url(#${mid})` }, g);
+    el('rect', { x: p.lx - p.w / 2, y: ly - 10, width: p.w, height: 20, rx: 10, style: 'fill:var(--panel);stroke:var(--ptr);stroke-width:1' }, g);
+    svgText(g, p.lx, ly + 1, p.label, { size: 13, cls: 'mono' });
+  }
+  host.replaceChildren(svg);
+  return st;
+}
+
+function drawFlow(f, host, ctx) {
+  const nodes = f.nodes, cols = Math.max(...nodes.map(n => n.col)) + 1, rows = Math.max(...nodes.map(n => n.row)) + 1;
+  const W = 820, padX = 12, nw = Math.min(f.nodeW || 168, (W - padX * 2) / cols - 22), nh = f.nodeH || 54, rowH = nh + (f.gapY || 46);
+  const colW = (W - padX * 2) / cols, H = rows * rowH - (f.gapY || 46) + 24;
+  // a node is as wide as its label needs (up to its column span), centred in its cell
+  const pos = {};
+  for (const n of nodes) {
+    const cell = (n.span || 1) * colW, want = Math.max(nw, tw(n.label, 13.5) + 26, n.sub ? tw(n.sub, 13) + 20 : 0);
+    const w = n.span > 1 ? cell - (colW - nw) : Math.min(cell - 10, want);
+    pos[n.id] = { x: padX + n.col * colW + (cell - w) / 2, y: 12 + n.row * rowH, w, h: nh };
+  }
+  const svg = el('svg', { viewBox: `0 0 ${W} ${H}`, role: 'img' });
+  const COL = { call: 'var(--e-call)', data: 'var(--e-data)', drop: 'var(--e-drop)', pass: 'var(--e-pass)', redirect: 'var(--e-redirect)', back: 'var(--e-back)' };
+  for (const [k, c] of Object.entries(COL)) marker(svg, `fa-${k}-${UID + 1}`, c);
+  const mu = ++UID;
+  const edgeLayer = el('g', {}, svg), nodeLayer = el('g', {}, svg), labLayer = el('g', {}, svg);
+  const center = p => ({ x: p.x + p.w / 2, y: p.y + p.h / 2 });
+  const clip = (p, q) => { // point on p's border toward q
+    const c = center(p), dx = q.x - c.x, dy = q.y - c.y; if (!dx && !dy) return c;
+    const s = Math.min(Math.abs((p.w / 2 + 3) / (dx || 1e-9)), Math.abs((p.h / 2 + 3) / (dy || 1e-9)));
+    return { x: c.x + dx * s, y: c.y + dy * s };
+  };
+  for (const e of f.edges || []) {
+    const A = pos[e.from], B = pos[e.to], kind = e.kind || 'call';
+    let d, lx, ly;
+    if (e.route === 'hv' || e.route === 'vh') {
+      const a = center(A), b = center(B);
+      const corner = e.route === 'hv' ? { x: b.x, y: a.y } : { x: a.x, y: b.y };
+      const s = clip(A, corner), t = clip(B, corner);
+      d = `M${s.x},${s.y} L${corner.x},${corner.y} L${t.x},${t.y}`; lx = corner.x; ly = corner.y;
+    } else {
+      const s = clip(A, center(B)), t = clip(B, center(A));
+      d = `M${s.x},${s.y} L${t.x},${t.y}`; lx = (s.x + t.x) / 2; ly = (s.y + t.y) / 2;
+    }
+    const g = el('g', { 'data-ref': e.id || null }, edgeLayer);
+    el('path', { d, style: `fill:none;stroke:${COL[kind]};stroke-width:${kind === 'call' ? 1.5 : 2.2}`, 'stroke-dasharray': e.dashed || kind === 'back' ? '5 4' : null, 'marker-end': `url(#fa-${kind}-${mu})` }, g);
+    if (e.label) {
+      const lg = el('g', { 'data-ref': e.id || null }, labLayer);
+      const w = tw(e.label, 13) + 12;
+      el('rect', { x: lx - w / 2, y: ly - 10, width: w, height: 20, rx: 4, style: 'fill:var(--panel);opacity:.92' }, lg);
+      svgText(lg, lx, ly + 1, e.label, { size: 13, cls: kind === 'call' ? 'm' : null }).setAttribute('style', kind === 'call' ? '' : `fill:${COL[kind]};font-weight:600`);
+    }
+  }
+  for (const n of nodes) {
+    const p = pos[n.id], href = n.href || (n.ch != null && ctx && ctx.chHref ? ctx.chHref(n.ch) : null);
+    const g = el('g', { 'data-ref': n.id, class: href ? 'go' : null, style: n.dim ? 'opacity:.4' : null }, nodeLayer);
+    if (href) g.addEventListener('click', () => { location.href = href; });
+    const kind = n.kind || 'code';
+    el('rect', { x: p.x, y: p.y, width: p.w, height: p.h, rx: kind === 'hook' ? 12 : kind === 'hw' ? 2 : 7, class: 'n-' + kind, 'stroke-width': kind === 'hook' ? 2.2 : 1.4 }, g);
+    if (kind === 'hook' && n.badge) { el('rect', { x: p.x + p.w - 48, y: p.y - 9.5, width: 46, height: 19, rx: 9.5, style: 'fill:var(--pool-ink)' }, g); svgText(g, p.x + p.w - 25, p.y, n.badge, { size: 13, bold: true }).setAttribute('style', 'fill:var(--panel)'); }
+    const fit = (s, size) => { let t = String(s); while (t.length > 1 && tw(t, size) > p.w - 12) t = t.slice(0, -1); return t === String(s) ? t : t.slice(0, -1) + '…'; };
+    svgText(g, p.x + p.w / 2, p.y + (n.sub ? p.h / 2 - 9 : p.h / 2), fit(n.label, 13.5), { bold: true, size: 13.5, cls: /[_()]/.test(n.label) ? 'mono' : null });
+    if (n.sub) svgText(g, p.x + p.w / 2, p.y + p.h / 2 + 11, fit(n.sub, 13), { size: 13, cls: 'm' });
+    el('title', {}, g).textContent = n.label + (n.sub ? '\n' + n.sub : '');
+  }
+  host.replaceChildren(svg);
+}
+
+function drawQueue(f, host) {
+  const n = f.slots.length, W = 820, sw = Math.min(96, (W - 40) / n), x0 = (W - sw * n) / 2, y0 = f.ring ? 34 : 12, sh = 46;
+  const H = y0 + sh + 26 + ((f.ptrs || []).length ? 34 : 0);
+  const svg = el('svg', { viewBox: `0 0 ${W} ${H}` });
+  marker(svg, 'qa' + (++UID), 'var(--ptr)'); const mid = 'qa' + UID;
+  f.slots.forEach((s, i) => {
+    const g = el('g', { 'data-ref': s.id }, svg);
+    el('rect', { x: x0 + i * sw + 1, y: y0, width: sw - 2, height: sh, rx: 3, class: 'c-' + (s.cls || 'free'), 'stroke-width': 1.3 }, g);
+    svgText(g, x0 + i * sw + sw / 2, y0 + sh / 2, s.label, { size: 13, bold: !!s.cls && s.cls !== 'free' });
+    svgText(g, x0 + i * sw + sw / 2, y0 + sh + 11, String(s.idx ?? i), { size: 13, cls: 'm mono' });
+  });
+  if (f.ring) el('path', { d: `M${x0 + sw * n - sw / 2},${y0} C${x0 + sw * n},${y0 - 30} ${x0},${y0 - 30} ${x0 + sw / 2},${y0 - 2}`, style: 'fill:none;stroke:var(--e-back);stroke-dasharray:5 4;stroke-width:1.4', 'marker-end': `url(#${mid})` }, svg);
+  const used = {};
+  for (const p of f.ptrs || []) {
+    const lv = used[p.at] = (used[p.at] || 0) + 1, x = x0 + p.at * sw + sw / 2, y = y0 + sh + 22 + (lv - 1) * 0;
+    const g = el('g', { 'data-ref': p.id }, svg), w = tw(p.label, 13) + 12, ox = (lv - 1) * (w / 2 + 4);
+    el('path', { d: `M${x + ox},${y + 6} L${x},${y0 + sh + 18}`, style: 'stroke:var(--ptr);stroke-width:1.4;fill:none', 'marker-end': `url(#${mid})` }, g);
+    el('rect', { x: x + ox - w / 2, y: y + 6, width: w, height: 19, rx: 9, style: 'fill:var(--panel);stroke:var(--ptr)' }, g);
+    svgText(g, x + ox, y + 16, p.label, { size: 13, cls: 'mono' });
+  }
+  host.replaceChildren(svg);
+}
+
+function htmlFig(f) {
+  if (f.type === 'chain') {
+    return `<div class="chain hx">${f.items.map(it => `<div class="it d${it.depth || 0}${it.cls ? ' cl-' + it.cls : ''}" style="margin-left:${(it.depth || 0) * 22}px"${ref(it.id)}><span class="fn">${esc(it.fn)}</span>${it.file ? `<span class="fl">${esc(it.file)}</span>` : ''}${it.note ? `<span class="nt">${it.note}</span>` : ''}</div>`).join('')}</div>`;
+  }
+  if (f.type === 'struct') {
+    const list = f.structs || [{ name: f.name, fields: f.fields }];
+    return `<div class="structs hx">${list.map(s => `<div class="struct"><div class="sn">${esc(s.name)}</div>${s.fields.map(x => x.gap != null ? `<div class="fr gap">⋯ ${esc(x.gap || '')}</div>` : `<div class="fr${x.cls ? ' cl-' + x.cls : ''}"${ref(x.id)}><span class="nm">${esc(x.name)}</span><span class="ty">${esc(x.type || '')}</span>${x.val != null ? `<span class="vl">${esc(x.val)}</span>` : ''}${x.note ? `<span class="no">${x.note}</span>` : ''}</div>`).join('')}</div>`).join('')}</div>`;
+  }
+  if (f.type === 'table') {
+    return `<div class="tbl hx"><table><thead><tr>${f.cols.map(c => `<th>${c}</th>`).join('')}</tr></thead><tbody>${f.rows.map(r => `<tr${r.cls ? ` class="cl-${r.cls}"` : ''}${ref(r.id)}>${r.cells.map(c => `<td>${c}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+  }
+  return '';
+}
+
+const FIGS = {}; // id -> {f, host, sel}
+function figure(f, ctx) {
+  const box = document.createElement('figure'); box.className = 'fig'; box.id = 'fig-' + f.id; box.dataset.ref = f.id;
+  const states = f.type === 'memory' && f.states && f.states.length > 1 ? f.states : null;
+  box.innerHTML = `<div class="ft">${f.title ? `<span class="t">${esc(f.title)}</span>` : ''}${states ? `<div class="tabs">${states.map((s, i) => `<button type="button" data-st="${esc(s.name)}" class="${i ? '' : 'on'}">${esc(s.name)}</button>`).join('')}</div>` : ''}${f.hint !== false && (states || f.type === 'flow' || f.type === 'memory') ? '<span class="fx-hint">滑過程式碼或虛線字，圖上會亮</span>' : ''}</div><div class="body"></div>${f.type === 'memory' ? '<p class="stnote"></p>' : ''}${f.caption ? `<figcaption>${f.caption}</figcaption>` : ''}`;
+  const host = $('.body', box);
+  const rec = FIGS[f.id] = { f, host, box, sel: states ? states[0].name : null };
+  rec.show = name => {
+    const st = drawMemory(f, host, name);
+    const n = $('.stnote', box); if (n) n.innerHTML = st.note || '';
+    $$('.tabs button', box).forEach(b => b.classList.toggle('on', b.dataset.st === name));
+    relight();
+  };
+  if (f.type === 'memory') { rec.show(rec.sel); $$('.tabs button', box).forEach(b => b.onclick = () => { rec.sel = b.dataset.st; rec.show(rec.sel); }); }
+  else if (f.type === 'flow') drawFlow(f, host, ctx);
+  else if (f.type === 'queue') drawQueue(f, host);
+  else if (f.type === 'svg') host.innerHTML = f.svg;
+  else host.innerHTML = htmlFig(f);
+  return box;
+}
+
+// hover linking: anything with data-ref lights every element in the same section sharing an id; data-state previews a state
+let LIT = null;
+function relight() { if (LIT) light(LIT.scope, LIT.ids, true); }
+function light(scope, ids, on) {
+  $$('[data-ref]', scope).forEach(e => { if (e.matches('figure.fig')) return; const mine = e.dataset.ref.split(/\s+/); e.classList.toggle('lit', on && mine.some(x => ids.includes(x))); });
+}
+document.addEventListener('mouseover', ev => {
+  const t = ev.target.closest('[data-ref],[data-state]'); if (!t || t.matches('figure.fig')) return;
+  const scope = t.closest('section') || document;
+  if (t.dataset.state) { const [fid, name] = t.dataset.state.split(':'); const R = FIGS[fid]; if (R && R.show) { R.preview = true; R.show(name); } }
+  if (t.dataset.ref) { LIT = { scope, ids: t.dataset.ref.split(/\s+/) }; light(scope, LIT.ids, true); }
+});
+document.addEventListener('mouseout', ev => {
+  const t = ev.target.closest('[data-ref],[data-state]'); if (!t || t.matches('figure.fig')) return;
+  if (ev.relatedTarget && t.contains(ev.relatedTarget)) return;
+  if (t.dataset.state) { const R = FIGS[t.dataset.state.split(':')[0]]; if (R && R.preview) { R.preview = false; R.show(R.sel); } }
+  if (t.dataset.ref) { light(t.closest('section') || document, [], false); LIT = null; }
+});
+// touch: tap toggles the same thing
+document.addEventListener('click', ev => {
+  const t = ev.target.closest('.code .ln[data-ref],.code .ln[data-state],span[data-ref],span[data-state]'); if (!t) return;
+  const scope = t.closest('section') || document;
+  if (t.dataset.state) { const [fid, name] = t.dataset.state.split(':'); const R = FIGS[fid]; if (R) { R.sel = name; R.show(name); } }
+  if (t.dataset.ref) { LIT = { scope, ids: t.dataset.ref.split(/\s+/) }; light(scope, LIT.ids, true); }
+});
+
+// 線上讀者連到 GitHub 上固定 commit 的檔案；從本機開檔時連到 VS Code。build 產物與 module 沒有線上來源。
+function srcHref(file, abs, sha, n) {
+  if (location.protocol === 'file:') return `vscode://file/${encodeURI(abs)}:${n}`;
+  if (!file.startsWith('apps/') && /^[0-9a-f]{40}$/.test(sha || '')) return `https://github.com/torvalds/linux/blob/${sha}/${encodeURI(file)}#L${n}`;
+  return null;
+}
+const srcLink = (file, abs, n) => { const h = srcHref(file, abs || '', D.meta && D.meta.sha, n), t = `${esc(file)}:${n}`; return h ? `<a href="${h}">${t}</a>` : t; };
+// 章與章之間、連載與逐步圖解之間的連結
+function navHtml() {
+  const N = D.nav; if (!N) return '';
+  const viz = N.viz && N.viz.length ? `<div class="nextup"><div class="lb">本章逐步圖解</div><ul>${N.viz.map(v => `<li><a href="${esc(v.href)}">${esc(v.title)}</a></li>`).join('')}</ul></div>` : '';
+  const go = (l, dir, t) => (l ? `<a class="${dir}" href="${esc(l.href)}"><small>${t}</small>${esc(l.title)}</a>` : '<span style="visibility:hidden"></span>');
+  return `${viz}<div class="pn">${go(N.prev, 'l', '← 上一章')}${go(N.next, 'r', '下一章 →')}</div>`;
+}
+const labHtml = () => (D.lab ? `<section class="sec" id="lab"><h2><span>動手改：${esc(D.lab.title)}</span></h2>${D.lab.html}<details class="aside deep"><summary>看結果</summary>${D.lab.answer}</details></section>` : '');
+
+function codeBlock(b) {
+  const div = document.createElement('div'); div.className = 'code';
+  const st = { com: false };
+  const rows = b.lines.map((l, i) => {
+    // skipped lines may open or close a block comment: we are inside one only if the next marker is a close
+    if (l.gap) { const m = b.lines.slice(i + 1).map(x => x.t || '').join('\n').match(/\/\*|\*\//); st.com = !!m && m[0] === '*/'; }
+    if (l.gap) return `<div class="gap">⋯ 略過 ${l.gap} 行</div>`;
+    const h = hl(l.t, st);
+    const attrs = (l.refs && l.refs.length ? ` data-ref="${esc(l.refs.join(' '))}"` : '') + (l.state ? ` data-state="${esc(l.state)}"` : '');
+    return `<div class="ln${l.k ? ' fx' : ''}${l.off ? ' off' : ''}"${attrs}${l.off ? ' title="這段 #if 在所說明的組態下不會編進去"' : ''}><span class="no">${l.n}</span><span class="tx">${h || ' '}</span>${l.k ? `<span class="tag">${esc(l.k)}</span>` : ''}</div>`;
+  }).join('');
+  const first = b.lines.find(l => l.n);
+  div.innerHTML = `<div class="hd"><b>${esc(b.title)}</b><span class="f">${srcLink(b.file, b.abs, first ? first.n : b.start)}</span></div><pre>${rows}</pre>${b.note ? `<div class="note">${b.note}</div>` : ''}`;
+  return div;
+}
+const citeHtml = c => (c && c.length ? `<div class="cite">出處：${c.map(x => `<span title="${esc(x.has)}">${srcLink(x.file, x.abs, x.line)}</span>`).join('、')}</div>` : '');
+const walkHtml = w => (w ? `<a class="blk-walk" href="${esc(w.href)}">→ ${esc(w.label || '一步一步看')}</a>` : '');
+
+function chapter() {
+  document.title = `第${cn(D.n)}回 ${D.title} · ${D.series.title}`;
+  $('#crumb').innerHTML = `<a href="index.html">${esc(D.series.title)}</a> · 第${cn(D.n)}回 / 共 ${D.series.count} 回`;
+  const wrap = $('#wrap');
+  const toc = document.createElement('nav'); toc.className = 'toc';
+  const items = D.sections.map((s, i) => `<a href="#s${i + 1}" data-s="${i + 1}">${i + 1}. ${esc(s.title)}</a>`).join('') + (D.verify ? `<a href="#verify" data-s="verify">驗收</a>` : '') + `<a href="#recap" data-s="recap">本回小結</a>`;
+  toc.innerHTML = `<div class="h">第${cn(D.n)}回</div>${items}<details><summary>本回目錄</summary>${items}</details>`;
+  const art = document.createElement('article');
+  art.innerHTML = `<div class="hero"><span class="no">第${cn(D.n)}回</span><h1>${esc(D.title)}</h1>${D.predict ? `<div class="aside think"><div class="lb">先猜一題</div>${D.predict.q}<details><summary>看答案</summary>${D.predict.a}</details></div>` : ''}${D.goal ? `<div class="gp"><p><b class="t">總目標</b>${D.goal}</p>${D.done ? `<p><b class="t">完成後</b>${D.done}</p>` : ''}</div>` : `<p class="q">這一回要回答：<b>${D.question}</b></p>`}<div class="meta">約 ${D.minutes} 分鐘 · ${D.sections.length} 個小節</div></div>${D.recall ? `<div class="recall"><div class="lb">上回說到</div>${D.recall}</div>` : ''}`;
+  D.sections.forEach((s, i) => {
+    const sec = document.createElement('section'); sec.className = 'sec'; sec.id = 's' + (i + 1);
+    sec.innerHTML = `<h2><span class="k">${D.n}.${i + 1}</span><span>${esc(s.title)}</span></h2>${s.lead ? `<p class="lead">${s.lead}</p>` : ''}${s.goal ? `<div class="gp"><p><b class="t">目標</b>${s.goal}</p>${s.problem ? `<p><b class="t">問題</b>${s.problem}</p>` : ''}</div>` : ''}`;
+    for (const b of s.blocks) {
+      if (b.type === 'p') { const p = document.createElement('div'); p.innerHTML = `<p>${b.html}</p>${citeHtml(b.cite)}${walkHtml(b.walk)}`; sec.append(...p.childNodes); }
+      else if (b.type === 'code') { sec.appendChild(codeBlock(b)); if (b.walk) sec.insertAdjacentHTML('beforeend', walkHtml(b.walk)); }
+      else if (b.type === 'fig') { sec.appendChild(figure(b.fig)); if (b.walk) sec.insertAdjacentHTML('beforeend', walkHtml(b.walk)); }
+      else if (b.type === 'aside' && b.kind === 'deep') sec.insertAdjacentHTML('beforeend', `<details class="aside deep"><summary>${esc(b.title || '進階（可跳過）')}</summary>${b.html}</details>`);
+      else if (b.type === 'aside' && /^GDB 實測/.test(b.title || '')) sec.insertAdjacentHTML('beforeend', `<details class="aside deep"><summary>${esc(b.title)}</summary>${b.html}</details>`);
+      else if (b.type === 'aside') {
+        const L = { analogy: '打個比方', note: '小提醒', warn: '注意', think: '想一想' }[b.kind];
+        sec.insertAdjacentHTML('beforeend', `<div class="aside ${b.kind}"><div class="lb">${esc(b.title || L)}</div>${b.html}${b.limit ? `<div class="lim"><b>比喻到這裡為止：</b>${b.limit}</div>` : ''}</div>`);
+      } else if (b.type === 'conclude') sec.insertAdjacentHTML('beforeend', `<div class="conclude"><span class="lb">結果</span>${b.html}${b.proof ? (b.proof.startsWith('未確認') ? `<span class="proof">${b.proof}</span>` : `<details class="proof"><summary>看實測值</summary>${b.proof}</details>`) : ''}</div>${citeHtml(b.cite)}`);
+    }
+    art.appendChild(sec);
+  });
+  if (D.verify) {
+    const v = document.createElement('section'); v.className = 'verify'; v.id = 'verify';
+    v.innerHTML = `<h2>驗收</h2>${D.verify}`;
+    if (D.verifyFig) v.appendChild(figure(D.verifyFig));
+    art.appendChild(v);
+  }
+  const concl = D.sections.map((s, i) => `<li><a href="#s${i + 1}">${s.blocks.find(b => b.type === 'conclude').html}</a></li>`).join('');
+  const pn = (l, dir) => !l ? '<span style="visibility:hidden"></span>' : l.ready ? `<a class="${dir}" href="${esc(l.href)}"><small>${dir === 'r' ? '下一回 →' : '← 上一回'}</small>第${cn(l.n)}回 ${esc(l.title)}</a>` : `<span class="${dir}"><small>${dir === 'r' ? '下一回（還沒寫）' : '上一回（還沒寫）'}</small>第${cn(l.n)}回 ${esc(l.title)}</span>`;
+  const m = D.meta || {};
+  art.insertAdjacentHTML('beforeend', `<div class="recap" id="recap"><h2>本回小結</h2><ol>${concl}</ol>${D.next ? `<div class="nextup"><div class="lb">下回預告</div>${D.next}</div>` : ''}</div>
+    ${D.nextCh ? '' : labHtml()}
+    <div class="pn">${pn(D.prev, 'l')}${pn(D.nextCh, 'r')}</div>${D.nextCh ? '' : navHtml()}
+    <div class="stamp">原始碼：<b>${esc(m.root || '')}</b> · ${esc(m.branch || '?')} @ <b>${esc(m.commit || '?')}</b> · 產生於 ${esc(m.generated || '')}${m.variant ? `<br>組態：${esc(m.variant)}` : ''}${m.config ? `<br>.config：${esc(m.config.path)}` : ''}${m.dirty && m.dirty.length ? `<br><span class="w">產生時這些檔案有未提交的修改：${esc(m.dirty.join('、'))}</span>` : ''}<br>程式碼片段在產生時從原始檔讀出並核對過；之後原始碼改了，執行 check.js 會指出哪一段過期。</div>`);
+  wrap.append(toc, art);
+  // TOC follows the reader
+  const links = $$('nav.toc > a');
+  const obs = new IntersectionObserver(es => { for (const e of es) if (e.isIntersecting) links.forEach(a => a.classList.toggle('on', a.getAttribute('href') === '#' + e.target.id)); }, { rootMargin: '-20% 0px -70% 0px' });
+  $$('section.sec, #verify, #recap').forEach(s => obs.observe(s));
+}
+
+function index() {
+  document.title = D.series.title;
+  $('#crumb').textContent = D.series.title;
+  $('#home').href = '../../';
+  const wrap = $('#wrap'); wrap.style.gridTemplateColumns = 'minmax(0,1fr)';
+  const art = document.createElement('article'); art.style.width = '100%'; art.style.maxWidth = '900px'; art.style.margin = '0 auto';
+  art.innerHTML = `<div class="ix-hero"><h1>${esc(D.series.title)}</h1>${D.series.subtitle ? `<div class="sub">${esc(D.series.subtitle)}</div>` : ''}${D.gist ? `<div class="gist">${D.gist}</div>` : ''}</div>${D.intro ? `<div class="tbl" style="overflow-x:auto">${D.intro}</div>` : ''}`;
+  const byN = Object.fromEntries(D.chapters.map(c => [c.n, c]));
+  if (D.map) {
+    const sec = document.createElement('section'); sec.className = 'sec'; sec.style.marginTop = '28px';
+    sec.innerHTML = '<h2><span>本章地圖</span></h2><p class="lead">點圖上的方塊可以直接跳到那一回；灰掉的是還沒寫的回。</p>';
+    const m = JSON.parse(JSON.stringify(D.map));
+    m.hint = false;
+    for (const n of m.nodes || []) if (n.ch != null && byN[n.ch] && !byN[n.ch].ready) n.dim = true;
+    sec.appendChild(figure(m, { chHref: n => (byN[n] && byN[n].ready ? byN[n].href : null) }));
+    art.appendChild(sec);
+  }
+  const list = D.chapters.map(c => {
+    const head = `<div class="h"><span class="no">第${cn(c.n)}回</span>${c.ready ? `<a class="tt" href="${esc(c.href)}">${esc(c.title)}</a>` : `<span class="tt">${esc(c.title)}</span>`}<span class="st${c.ready ? ' w' : ''}">${c.ready ? `已寫 · 約 ${c.minutes || '?'} 分鐘` : '規劃中'}</span></div><div class="q">${c.goal || c.question}</div>${c.done || c.answer ? `<div class="a">${esc(c.done || c.answer)}</div>` : ''}`;
+    const cl = c.ready && c.conclusions && c.conclusions.length ? `<details class="cl"><summary>各節結果（${c.conclusions.length}）</summary><ol>${c.conclusions.map(x => `<li>${esc(x)}</li>`).join('')}</ol></details>` : '';
+    return `<div class="ch${c.ready ? '' : ' plan'}">${head}${cl}</div>`;
+  }).join('');
+  art.insertAdjacentHTML('beforeend', `<section class="sec" style="margin-top:28px"><h2><span>目錄</span></h2><div class="chs">${list}</div></section>${labHtml()}${navHtml()}<div class="stamp">${D.variant ? `組態：${esc(D.variant)}<br>` : ''}目錄產生於 ${esc(D.generated)}</div>`);
+  wrap.appendChild(art);
+}
+
+if (!D) { document.getElementById('wrap').textContent = 'no data'; return; }
+D.kind === 'index' ? index() : chapter();
+// ?main hides every 「進階（可跳過）」 aside: the main line must still read complete without them
+if (new URLSearchParams(location.search).has('main')) $$('.aside.deep').forEach(e => e.remove());
+// ?only=s3,recap shows just those parts (for sharing or screenshots of one section)
+const only = new URLSearchParams(location.search).get('only');
+if (only) { const keep = only.split(','); $$('section.sec, #recap, #verify, .hero, .recall, .pn, .stamp, nav.toc').forEach(e => { if (!keep.includes(e.id)) e.style.display = 'none'; }); $('#wrap').style.gridTemplateColumns = 'minmax(0,1fr)'; }
+// the page is rendered by script, so jump to #s3-style links ourselves
+else if (location.hash) { const t = document.getElementById(decodeURIComponent(location.hash.slice(1))); if (t) { root.style.scrollBehavior = 'auto'; t.scrollIntoView(); root.style.scrollBehavior = ''; } }
+// narrow screens scroll wide figures sideways: start at the drawing, not at the empty margin left of it
+$$('figure.fig .body').forEach(b => { const svg = b.querySelector('svg'); if (!svg || b.scrollWidth <= b.clientWidth) return;
+  const lefts = [...svg.querySelectorAll('rect, path, text')].map(e => e.getBoundingClientRect().left).filter(Boolean);
+  if (lefts.length) b.scrollLeft = Math.max(0, Math.min(...lefts) - b.getBoundingClientRect().left - 8); });
+})();
+</script>
+</body>
+</html>

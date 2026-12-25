@@ -1,0 +1,79 @@
+== vma
+ch12 vma after mmap: [0..256 rw-p] count=1
+ch12 vma rss after mmap = 0 kB, size = 256 kB
+ch12 vma after mprotect: [0..64 rw-p] [64..128 r--p] [128..256 rw-p] count=3
+ch12 vma mprotect back: [0..256 rw-p] count=1
+ch12 vma after munmap: [0..64 rw-p] [128..256 rw-p] count=2
+== fault
+ch12 fault anon read 1024 pages       faults=1024 rss=0 kB anon=0 kB
+ch12 fault page0 zero=1 page1 zero=1 same_pfn=1
+ch12 fault anon write 1024 pages      faults=1024 rss=4096 kB anon=4096 kB
+ch12 fault page0 zero=0 same_pfn=0
+ch12 fault anon write, MADV_HUGEPAGE  faults=2    rss=4096 kB anon=4096 kB
+ch12 fault file shared read           faults=64   rss=4096 kB anon=0 kB
+ch12 fault file private write         faults=1024 rss=4096 kB anon=4096 kB
+ch12 fault file shared write          faults=1024 rss=4096 kB anon=0 kB
+== path
+ch12 path not traceable: wp_page_reuse
+ch12 path anon write (new VMA)  : lock_vma_under_rcu __anon_vma_prepare vma_alloc_folio_noprof folio_add_new_anon_rmap
+ch12 path anon write            : lock_vma_under_rcu vma_alloc_folio_noprof folio_add_new_anon_rmap
+ch12 path anon read             : lock_vma_under_rcu
+ch12 path write after read      : lock_vma_under_rcu do_wp_page vma_alloc_folio_noprof ptep_clear_flush folio_add_new_anon_rmap
+ch12 path file shared read      : lock_vma_under_rcu filemap_map_pages set_pte_range set_pte_range set_pte_range set_pte_range set_pte_range set_pte_range set_pte_range set_pte_range set_pte_range set_pte_range set_pte_range set_pte_range set_pte_range set_pte_range set_pte_range set_pte_range
+ch12 path file private write    : lock_vma_under_rcu __anon_vma_prepare vma_alloc_folio_noprof __do_fault finish_fault set_pte_range folio_add_new_anon_rmap
+ch12 path read after pageout    : lock_vma_under_rcu do_swap_page folio_put_swap
+ch12 path read() into new page  : lock_mm_and_find_vma vma_alloc_folio_noprof folio_add_new_anon_rmap
+ch12 path stack growth          : lock_vma_under_rcu lock_mm_and_find_vma vma_alloc_folio_noprof folio_add_new_anon_rmap
+== segv
+ch12 segv read PROT_READ page          si_code=0
+ch12 segv write PROT_READ page         si_code=2
+ch12 segv read unmapped hole           si_code=1
+== cow
+ch12 cow parent before fork             A pfn=0x42a5a mapcount=1
+ch12 cow child after fork               A pfn=0x42a5a mapcount=2
+ch12 cow child after write A            A pfn=0x483e3 mapcount=1
+ch12 cow child write A faults=1
+ch12 cow child                          B pfn=0x42a73 mapcount=2
+ch12 cow parent after child wrote A     A pfn=0x42a5a mapcount=1
+ch12 cow parent write A: faults=1 same_pfn=1
+ch12 cow parent before write B          B pfn=0x42a73 mapcount=2
+ch12 cow parent write B: faults=1 same_pfn=0
+ch12 cow child after parent wrote B     B pfn=0x42a73 mapcount=1
+ch12 cow child B on_lru=1
+ch12 cow child after write B            B pfn=0x42a73 mapcount=1
+ch12 cow child write B faults=1
+ch12 cow parent after child exit        C pfn=0x42a76 mapcount=1
+ch12 cow parent write C: faults=1 same_pfn=1
+== cow-cpu0
+ch12 cow parent before fork             A pfn=0x482b2 mapcount=1
+ch12 cow child after fork               A pfn=0x482b2 mapcount=2
+ch12 cow child after write A            A pfn=0x482ae mapcount=1
+ch12 cow child write A faults=1
+ch12 cow child                          B pfn=0x482be mapcount=2
+ch12 cow parent after child wrote A     A pfn=0x482b2 mapcount=1
+ch12 cow parent write A: faults=1 same_pfn=1
+ch12 cow parent before write B          B pfn=0x482be mapcount=2
+ch12 cow parent write B: faults=1 same_pfn=0
+ch12 cow child after parent wrote B     B pfn=0x482be mapcount=1
+ch12 cow child B on_lru=1
+ch12 cow child after write B            B pfn=0x482be mapcount=1
+ch12 cow child write B faults=1
+ch12 cow parent after child exit        C pfn=0x482bf mapcount=1
+ch12 cow parent write C: faults=1 same_pfn=1
+== swap
+ch12 swap before pageout: present=1 swapped=0
+ch12 swap after pageout:  present=0 swapped=1 swap_type=0 rss=0 kB swap=256 kB
+ch12 swap SwapCached:          204 kB
+ch12 swap read back: ok=1 minflt=64 majflt=0 rss=256 kB swap=0 kB
+ch12 swap SwapCached:           52 kB
+ch12 swap round2 read back: ok=1 minflt=56 majflt=8
+== rmap
+ch12 rmap after 4 forks: present=1 mapcount=5
+ch12 rmap after reclaim: present=0 swapped=1
+ch12 rmap old pfn mapcount=0
+ch12 rmap calls 93 rmap_walk_anon
+ch12 rmap calls 31 try_to_unmap
+ch12 rmap calls 44 try_to_unmap_flush
+ch12 rmap calls 47 try_to_unmap_one
+== tlb
+ch12 tlb 10000 次降權（另一顆 CPU 正在讀同一頁）：IPI 增加 25
