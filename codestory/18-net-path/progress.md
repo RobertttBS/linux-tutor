@@ -18,3 +18,4 @@
 
 ## 剩下
 - 由主 agent：審查、commit、README 連結、RECORD。
+2026-12-25：審查 7 個 P1 與 P2 已修。本章完成。

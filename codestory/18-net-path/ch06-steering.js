@@ -103,8 +103,8 @@ P.chapter({ series, n: 6 })
 .p('backlog 有上限 <code>netdev_max_backlog</code>（預設 1000）。佇列過半時，<b>flow limit</b>（要另外開）會先丟大流量那幾條，保護小流量。', { cite: ['net/core/hotdata.c', '.max_backlog = 1000,'] })
 .code({ file: D, fn: 'static int enqueue_to_backlog(struct sk_buff *skb, int cpu,', from: 'cpu_backlog_drop:', to: 'return NET_RX_DROP;', title: 'enqueue_to_backlog()：丟棄路徑', focus: { r: 'reason = SKB_DROP_REASON_CPU_BACKLOG;', c: 'numa_drop_add(&sd->drop_counters, 1);', f: 'kfree_skb_reason(skb, reason);' } })
 .fig({ type: 'table', id: 'where', title: '收包路徑上的計數器', cols: ['看哪裡', '表示'], rows: [
-  { cells: ['ethtool -S 的 drops、/proc/net/dev', '裝置或 driver 丟'] }, { cells: ['softnet_stat 第 2 欄', 'backlog 滿'] }, { cells: ['softnet_stat 第 3 欄', 'net_rx_action 用完 budget 或時間（不是丟包）'] }, { cells: ['skb:kfree_skb 的 reason', '協定層丟的原因'] } ] })
-.p('<code>softnet_stat</code> 一行一顆 CPU，欄位是十六進位。第 1 欄是處理過的數量。', { cite: ['net/core/net-procfs.c', 'READ_ONCE(sd->time_squeeze), 0,'] })
+  { cells: ['ethtool -S 的 drops', '裝置或 driver 丟'] }, { cells: ['/proc/net/dev 的 drop', 'driver 丟的，加上核心丟的（backlog 滿、沒有協定接手）'] }, { cells: ['softnet_stat 第 2 欄', 'backlog 滿'] }, { cells: ['softnet_stat 第 3 欄', 'net_rx_action 用完 budget 或時間（不是丟包）'] }, { cells: ['skb:kfree_skb 的 reason', '協定層丟的原因'] } ] })
+.p('<code>softnet_stat</code> 一行一顆 CPU，欄位是十六進位。第 1 欄是處理過的數量。', { cite: [['net/core/net-procfs.c', 'READ_ONCE(sd->time_squeeze), 0,'], ['net/core/dev.c', 'dev_core_stats_rx_dropped_inc(skb->dev);', 5659], ['net/core/dev.c', 'dev_core_stats_rx_dropped_inc(skb->dev);', 6427]] })
 .conclude('<b>手法：每個丟棄點都有自己的計數器和原因碼。</b>自己加丟棄路徑時照做。',
   { proof: '本章所有量測中，兩顆 CPU 的 <code>softnet_stat</code> 第 2 欄都是 <code>00000000</code>。' })
 

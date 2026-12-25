@@ -67,27 +67,27 @@ P.chapter({ series, n: 4 })
 .p('<code>skb_gro_receive(p, skb)</code> 把 <code>skb</code> 的資料接到 <code>p</code>。新封包的資料在 frag 裡時，直接把 frag 描述搬過去；資料在 page fragment 做的線性區時，把線性區本身變成一個 frag：')
 .code({ file: G, fn: 'int skb_gro_receive(struct sk_buff *p, struct sk_buff *skb)', from: '} else if (skb->head_frag) {', to: 'memcpy(frag + 1, skbinfo->frags, sizeof(*frag) * skbinfo->nr_frags);', title: 'skb_gro_receive()：head_frag 分支（節錄）',
   focus: { full: 'if (nr_frags + 1 + skbinfo->nr_frags > MAX_SKB_FRAGS)', desc: 'skb_frag_fill_page_desc(frag, page, first_offset, first_size);' } })
-.p('<code>frags[]</code> 滿了（<code>goto merge</code>）就改掛 <code>frag_list</code>。最後更新三個長度：')
+.p('兩種情況跳到 <code>merge</code>，把整個 skb 掛進 <code>frag_list</code>：<code>frags[]</code> 放不下；或新封包的資料在線性區，但那塊不是 page fragment（<code>head_frag=0</code>），沒辦法當 frag。最後更新三個長度：', { cite: [['net/core/gro.c', '} else if (skb->head_frag) {'], ['net/core/gro.c', 'goto merge;', 168]] })
 .code({ file: G, fn: 'int skb_gro_receive(struct sk_buff *p, struct sk_buff *skb)', from: '__skb_pull(skb, offset);', to: 'p->len += len;', title: 'skb_gro_receive()：frag_list 與記帳（節錄）',
   focus: { l: 'skb_shinfo(p)->frag_list = skb;', n: 'NAPI_GRO_CB(p)->last->next = skb;', d: 'p->data_len += len;', t: 'p->truesize += delta_truesize;' } })
 .fig({ type: 'struct', id: 'big', name: '併完的大 skb', fields: [
   { id: 'b-lin', name: '線性區', note: '第一個封包的 header（和它原本的資料）' },
   { id: 'b-fr', name: 'frags[]', note: '後面封包的 payload，最多 17 格', cls: 'hot' },
-  { id: 'b-fl', name: 'frag_list', note: '格子用完後，整個 skb 串上去', cls: 'meta' },
+  { id: 'b-fl', name: 'frag_list', note: '放不進 frags[] 時，整個 skb 串上去', cls: 'meta' },
   { id: 'b-gso', name: 'gso_size / gso_segs', note: '原本每段多大、有幾段' } ] })
 .p('第一個封包被暫存時，<code>gso_size</code> 記下每段的 payload 大小。之後如果這個大封包要轉送出去，靠它切回原樣。', { cite: ['net/core/gro.c', 'skb_shinfo(skb)->gso_size = skb_gro_len(skb);'] })
 .conclude('合併只改 <code>frags</code>、<code>frag_list</code> 和長度欄位。',
-  { proof: 'kprobe 掛在 <code>tcp_v4_rcv</code>：threaded 那一輪看到 <code>max_len=58420 max_nr_frags=17 max_frag_list=2</code>。17 格用滿之後才出現 <code>frag_list</code>。' })
+  { proof: 'kprobe 掛在 <code>tcp_v4_rcv</code>：threaded 那一輪看到 <code>max_len=58420 max_nr_frags=17 max_frag_list=2</code>。兩個是各自的最大值，不能看出 <code>frag_list</code> 是哪個原因造成的。' })
 
 .section('讓暫存的封包不會等太久', {
   goal: '併包只省 CPU，不能明顯增加延遲。',
   problem: '暫存著等下一個封包，可是下一個可能永遠不來。' })
-.p('不能併的、小於 MSS 的、帶 <code>PSH</code> 或 <code>FIN</code> 的，立刻放行。其他的最晚在這一輪 poll 結束時清出：收完時在 <code>napi_complete_done()</code>，用滿 budget 時在 <code>__napi_poll()</code>。')
+.p('不能併的、小於 MSS 的、帶 <code>PSH</code> 或 <code>FIN</code> 的，立刻放行。其他的在 poll 結束時清：收完時在 <code>napi_complete_done()</code>，用滿 budget 時在 <code>__napi_poll()</code>。')
 .code({ file: D, fn: 'static int __napi_poll(struct napi_struct *n, bool *repoll)', from: '/* Flush too old packets. If HZ < 1000, flush all packets */', to: 'gro_flush_normal(&n->gro, HZ >= 1000);', title: '__napi_poll()（節錄）',
   focus: { f: 'gro_flush_normal(&n->gro, HZ >= 1000);' } })
-.p('<code>HZ &lt; 1000</code> 時全部清出；<code>HZ &gt;= 1000</code> 時只清超過一個 jiffy 的。B3 是 250，全部清。清出時 <code>gro_complete()</code> 讓各層修好 header（總長度、checksum 狀態）。')
+.p('<code>HZ &lt; 1000</code> 時全部清出；<code>HZ &gt;= 1000</code> 時只清超過一個 jiffy 的。B3 是 250，全部清。所以 <code>HZ &gt;= 1000</code> 的機器用滿 budget 時，這個 jiffy 才進來的封包會留到下一輪。清出時 <code>gro_complete()</code> 讓各層修好 header（總長度、checksum 狀態）。')
 .p('例外：設了 <code>gro_flush_timeout</code> 時，未滿 budget 的 poll 結束可以讓封包多留一會兒，由 hrtimer 保底。預設沒設。', { cite: ['net/core/dev.c', 'gro_flush_normal(&n->gro, !!timeout);'] })
-.conclude('暫存的壽命最長就是一輪 poll（預設設定下）。<b>手法：批次靠「本來就同時到的東西」，不主動等待。</b>',
+.conclude('B3 的預設設定下，暫存不超過一輪 poll。<b>手法：批次靠「本來就同時到的東西」，不主動等待。</b>',
   { proof: '下載量測中 <code>netif_receive_skb=983</code>，RX poll 也是 982 次：每次 poll 大約送出一個合併好的大封包。' })
 
 .section('在需要逐包處理時能關掉它', {
@@ -99,19 +99,19 @@ P.chapter({ series, n: 4 })
 .fig({ type: 'table', id: 'see', title: '掛在不同位置，看到的 skb 不一樣', cols: ['位置', '看到的封包'], rows: [
   { cells: ['driver 的 XDP（GRO 之前）', '線上的原始大小'] }, { cells: ['tcpdump、tc ingress、netfilter、協定層（GRO 之後）', '可能是併好的大封包，len 遠超過 MTU'] } ] })
 .p('所以自己寫的 netfilter 或 tc 程式要：不假設 <code>len &lt;= MTU</code>；不假設資料在線性區；要切回原樣時看 <code>skb_is_gso()</code> 和 <code>gso_size</code>。')
-.conclude('<b>常見錯法：用 <code>skb-&gt;len</code> 當「線上封包大小」做限速或統計。</b>要數線上的段數，用 <code>gso_segs</code>。',
-  { proof: '關掉 GRO 的那一輪：<code>netif_receive_skb=11494</code>，<code>max_len=1500</code>。開著時 <code>max_len</code> 超過 20000。' })
+.conclude('<b>常見錯法：用 <code>skb-&gt;len</code> 當「線上封包大小」做限速或統計。</b>要數線上的段數，用 <code>max_t(u16, 1, gso_segs)</code>：沒併過的 skb，<code>gso_segs</code> 是 0。',
+  { proof: '關掉 GRO 的那一輪：<code>netif_receive_skb=11494</code>，<code>max_len=1500</code>。開著時 <code>max_len</code> 超過 20000。', cite: ['include/net/tcp.h', 'segs_in = max_t(u16, 1, skb_shinfo(skb)->gso_segs);'] })
 
 .section('把併好的封包成批交給協定層', {
   goal: '一批封包只走一次進入協定層的路。',
   problem: '沒被併的封包（不同連線、UDP、ACK）很多。一個一個呼叫進去，每次都要重新把指令載進 cache。' })
 .p('GRO 不併的和併完的，都先放進 <code>rx_list</code>，滿 <code>gro_normal_batch</code>（預設 8 個原始封包）或 poll 結束時，整串交出去：')
 .code({ file: 'include/net/gro.h', fn: 'static inline void gro_normal_one(struct gro_node *gro, struct sk_buff *skb,', focus: { add: 'list_add_tail(&skb->list, &gro->rx_list);', batch: 'if (gro->rx_count >= READ_ONCE(net_hotdata.gro_normal_batch))', go: 'gro_normal_list(gro);' } })
-.p('接著是 <code>__netif_receive_skb_core()</code>。它依序給：抓包的 tap（tcpdump）、tc ingress、netfilter ingress、裝置的 <code>rx_handler</code>（bridge、bonding），最後依 ethertype 給協定。IPv4 有 list 版本：')
+.p('接著是 <code>__netif_receive_skb_core()</code>。它依序給：generic XDP（有掛的話）、抓包的 tap（tcpdump）、tc ingress、netfilter ingress、裝置的 <code>rx_handler</code>（bridge、bonding），最後依 ethertype 給協定。IPv4 有 list 版本：')
 .code({ file: D, fn: 'static inline void __netif_receive_skb_list_ptype(struct list_head *head,', from: 'if (pt_prev->list_func != NULL)', to: 'pt_prev->func(skb, skb->dev, pt_prev, orig_dev);', title: '__netif_receive_skb_list_ptype()（節錄）',
   focus: { list: 'ip_list_rcv, head, pt_prev, orig_dev);', one: 'pt_prev->func(skb, skb->dev, pt_prev, orig_dev);' } })
 .p('想看丟在哪一關，順序就是查找順序。tcpdump 在很前面，所以「tcpdump 看得到、socket 收不到」代表問題在它之後。', { cite: ['net/core/dev.c', 'list_for_each_entry_rcu(ptype, &dev_net_rcu(skb->dev)->ptype_all,'] })
-.fig({ type: 'chain', id: 'up', title: '量到的呼叫堆疊（下到上是呼叫者到被呼叫者）', items: [
+.fig({ type: 'chain', id: 'up', title: '量到的呼叫堆疊（上到下是呼叫者到被呼叫者）', items: [
   { id: 'u1', fn: 'virtnet_poll()', depth: 0 }, { id: 'u2', fn: 'napi_complete_done()', depth: 1 }, { id: 'u3', fn: 'gro_normal_list()', depth: 2 }, { id: 'u4', fn: 'netif_receive_skb_list_internal()', depth: 3 }, { id: 'u5', fn: '__netif_receive_skb_list_core()', depth: 4 }, { id: 'u6', fn: 'ip_list_rcv()', depth: 5 }, { id: 'u7', fn: 'ip_rcv_finish_core()', depth: 6, cls: 'hot' } ] })
 .conclude('<b>手法：用串列傳一批物件，讓每一層的程式碼 cache 只熱一次。</b>',
   { proof: 'GDB 的 backtrace：<code>ip_rcv_finish_core &lt;- ... &lt;- gro_normal_list &lt;- gro_flush_normal &lt;- napi_complete_done &lt;- virtqueue_napi_complete &lt;- virtnet_poll</code>。整條路在同一個 softirq 裡。' })

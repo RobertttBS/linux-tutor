@@ -73,6 +73,7 @@ P.chapter({ series, n: 5 })
 .code({ file: V, fn: 'static netdev_tx_t start_xmit(struct sk_buff *skb, struct net_device *dev)', from: 'if (use_napi)', fromNear: 3432, to: 'return NETDEV_TX_OK;', toNear: 3450, title: 'start_xmit()：停佇列與 kick（節錄）',
   focus: { stop: 'tx_may_stop(vi, dev, sq);', k: 'kick = use_napi ? __netdev_tx_sent_queue(txq, skb->len, xmit_more) :', n: 'if (virtqueue_kick_prepare(sq->vq) && virtqueue_notify(sq->vq)) {' } })
 .p('<code>netdev_xmit_more()</code> 為真表示後面馬上還有封包，這次不敲。<code>__netdev_tx_sent_queue()</code> 同時把位元組數記給 BQL，回傳要不要敲。')
+.p('例外：<code>xmit_more</code> 為真但佇列已經停了，仍然要敲。後面不會再有封包來幫忙敲，裝置不知道有工作，就不會完成，佇列也不會被叫醒。所以條件是 <code>!xmit_more || netif_xmit_stopped(txq)</code>；BQL 版本在 <code>__netdev_tx_sent_queue()</code> 裡做同樣的事。', { cite: [['drivers/net/virtio_net.c', '!xmit_more || netif_xmit_stopped(txq);', 3435], ['include/linux/netdevice.h', 'return netif_tx_queue_stopped(dev_queue);', 3989]] })
 .p('回傳值只有兩種正常意義。<code>NETDEV_TX_OK</code>：skb 歸 driver 了（即使丟掉也回這個）。<code>NETDEV_TX_BUSY</code>：沒收，核心重排。後者視為錯誤路徑：driver 應該在 ring 快滿時<b>事先停佇列</b>。', { cite: ['Documentation/networking/driver.rst', 'The ndo_start_xmit method must not return NETDEV_TX_BUSY under'] })
 .conclude('<b>手法：能合併的通知就合併（<code>xmit_more</code>）。</b>',
   { proof: '上傳量測：<code>start_xmit</code> 7302 次，<code>tx0_kicks=4593</code>。' })
@@ -85,6 +86,7 @@ P.chapter({ series, n: 5 })
   focus: { l: '__netif_tx_lock(txq, raw_smp_processor_id());', f: 'free_old_xmit(sq, txq, !!budget);', w: 'virtnet_tx_wake_queue(vi, sq);' } })
 .code({ file: V, fn: 'static void __free_old_xmit(struct send_queue *sq, struct netdev_queue *txq,', from: 'while ((ptr = virtqueue_get_buf(sq->vq, &len)) != NULL) {', to: 'napi_consume_skb(skb, in_napi);', title: '__free_old_xmit()（節錄）',
   focus: { get: 'while ((ptr = virtqueue_get_buf(sq->vq, &len)) != NULL) {', free: 'napi_consume_skb(skb, in_napi);' } })
+.p('回收不只走這條。收包的 <code>virtnet_poll()</code> 開頭也呼叫 <code>virtnet_poll_cleantx()</code>：拿得到 tx lock 就順手回收同一對佇列的 TX，空間夠了也叫醒。', { cite: ['drivers/net/virtio_net.c', 'if (__netif_tx_trylock(txq)) {', 3012] })
 .p('迴圈結束後呼叫一次 <code>netdev_tx_completed_queue()</code> 回報總數。<code>napi_consume_skb()</code> 的第二個參數告訴它在不在 NAPI 裡，在的話可以走更快的回收路徑。', { cite: ['drivers/net/virtio_net.c', 'netdev_tx_completed_queue(txq, stats->napi_packets, stats->napi_bytes);'] })
 .p('送完回收也影響 socket：skb 釋放時 destructor 才把 <code>sk_wmem_alloc</code> 扣掉。driver 遲遲不回收，送端 socket 就卡住。', { cite: ['Documentation/networking/driver.rst', 'This error can deadlock sockets waiting for send buffer room'] })
 .conclude('<b>手法：非同步硬體的物件，壽命結束點是「完成通知」，不是「提交成功」。</b>',
@@ -97,7 +99,14 @@ P.chapter({ series, n: 5 })
 .code({ file: 'include/linux/netdevice.h', fn: 'enum netdev_queue_state_t {', focus: { d: '__QUEUE_STATE_DRV_XOFF,', s: '__QUEUE_STATE_STACK_XOFF,' } })
 .p('<code>DRV_XOFF</code> 是 driver 停的（ring 滿）。<code>STACK_XOFF</code> 是 BQL 停的（在飛的位元組太多）。任一個設著就不送。')
 .code({ file: V, fn: 'static bool tx_may_stop(struct virtnet_info *vi,', from: 'if (sq->vq->num_free < MAX_SKB_FRAGS + 2) {', to: 'netif_tx_stop_queue(txq);', title: 'tx_may_stop()（節錄）', focus: { c: 'if (sq->vq->num_free < MAX_SKB_FRAGS + 2) {', s: 'netif_tx_stop_queue(txq);' } })
-.p('留 <code>MAX_SKB_FRAGS + 2</code> 格，保證下一個最多 frag 的 skb 放得下。停完之後 driver 重新開 TX 中斷並再檢查一次，原因和上一回「開中斷後再看一次」相同。新 driver 不用手寫，用 <code>netif_txq_maybe_stop()</code>，它內建「停、barrier、再查」。', { cite: ['include/net/netdev_queues.h', '* The netif_txq_maybe_stop() and __netif_txq_completed_wake()'] })
+.p('留 <code>MAX_SKB_FRAGS + 2</code> 格，保證下一個最多 frag 的 skb 放得下。停完之後 driver 重新開 TX 中斷並再檢查一次，原因和上一回「開中斷後再看一次」相同。新 driver 不用手寫，用 <code>netif_txq_maybe_stop()</code>，它內建「停、barrier、再查」。完成端要配 <code>netif_txq_completed_wake()</code>，兩個 barrier 才成對。', { cite: ['include/net/netdev_queues.h', '* The netif_txq_maybe_stop() and __netif_txq_completed_wake()'] })
+.p('<code>virtio_net</code> 沒用這組 helper。它的停和叫醒都在 <code>__netif_tx_lock</code> 下：<code>start_xmit</code> 本來就持有，<code>virtnet_poll_tx()</code> 自己拿，<code>virtnet_poll_cleantx()</code> 用 trylock。兩邊不會同時執行。helper 是給完成端不拿鎖的 driver：')
+.fig({ type: 'table', id: 'race', title: '雙 CPU 時間軸（helper 的無鎖做法，時間由上往下）', cols: ['時間', 'CPU0：送出（持有 __netif_tx_lock）', 'CPU1：完成（NAPI，不拿 tx lock）'], rows: [
+  { cells: ['t1', '放上 ring，更新 producer，發現快滿', '回收描述元，更新 consumer'] },
+  { cells: ['t2', 'netif_tx_stop_queue()', 'BQL 記帳 netdev_txq_completed_mb()'] },
+  { cells: ['t3', 'barrier：smp_mb__after_atomic()', 'barrier（在上一步裡）'] },
+  { cells: ['t4', '重查空位：夠了就 netif_tx_start_queue()', '查停止位：停著且空位夠就 netif_tx_wake_queue()'] } ],
+  caption: '兩欄的相對快慢不固定。兩邊都是「先寫自己的、barrier、再讀對方的」，所以至少一邊看得到對方：不會停了沒人叫醒。' })
 .p('叫醒要清位元，還要讓 qdisc 再跑一次：')
 .code({ file: D, fn: 'void netif_tx_wake_queue(struct netdev_queue *dev_queue)', focus: { c: 'if (test_and_clear_bit(__QUEUE_STATE_DRV_XOFF, &dev_queue->state)) {', s: '__netif_schedule(q);' } })
 .p('BQL 的對應部分：送出時超過上限就設 <code>STACK_XOFF</code>，設完用 barrier 再查一次；完成時算出有餘裕才清掉並排程。上限由 <code>dql</code> 依實際完成速度自動調整。')
@@ -105,7 +114,7 @@ P.chapter({ series, n: 5 })
   focus: { s: 'set_bit(__QUEUE_STATE_STACK_XOFF, &dev_queue->state);', b: 'smp_mb__after_atomic();', re: 'if (unlikely(dql_avail(&dev_queue->dql) >= 0))' } })
 .fig({ type: 'table', id: 'xoff', title: '誰停、誰叫醒', cols: ['位元', '停的地方', '叫醒的地方'], rows: [
   { cells: ['DRV_XOFF', 'ndo_start_xmit：ring 快滿', 'TX 完成：netif_tx_wake_queue'] }, { cells: ['STACK_XOFF', 'netdev_tx_sent_queue：超過 BQL limit', 'netdev_tx_completed_queue'] } ] })
-.conclude('<b>手法：設「我停了」的旗標，memory barrier，再查一次條件。</b>常見錯法：停佇列後不重查，偶發性整個佇列不動。',
+.conclude('<b>手法：沒有共同的鎖時，設「我停了」的旗標，memory barrier，再查一次條件。</b>常見錯法：停佇列後不重查，偶發性整個佇列不動。',
   { proof: 'BQL 的 <code>limit</code> 在上傳前是 90，上傳後是 49210，<code>inflight=0</code>。這次實驗沒有觸發 <code>DRV_XOFF</code>（<code>netif_tx_wake_queue</code> 0 次）。' })
 
 .verify('<p>跑 <code>apps/ch18-lab/measure.sh tx</code>（上傳 8 MiB）：</p>' +

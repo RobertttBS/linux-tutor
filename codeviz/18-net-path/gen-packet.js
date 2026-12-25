@@ -46,6 +46,9 @@ const snap = (map) => {
   if (k && k.mac !== null) ptrs.mac = k.mac;
   if (k && k.net !== null) ptrs.network = k.net;
   if (k && k.trans !== null) ptrs.transport = k.trans;
+  const byAt = {};
+  for (const [n, at] of Object.entries(ptrs)) (byAt[at] ||= []).push(n);
+  const merged = Object.fromEntries(Object.entries(byAt).map(([at, n]) => [n.join(', '), Number(at)]));
   return {
     map,
     mem: { items: [ { id: 'b', shape: 'memory', label: '緩衝區（位移）', base: 0, rows: [
@@ -55,8 +58,8 @@ const snap = (map) => {
       { id: 'udp', at: 46, size: 8, label: 'UDP 8 B', cls: 'need' },
       { id: 'pl', at: 54, size: 548, label: 'DHCP 548 B', cls: 'home' },
       { id: 'tr', at: 602, size: END - 602, label: 'tailroom', cls: 'ff' },
-      { id: 'si', at: END, size: 320, label: 'skb_shared_info 320 B', cls: 'ff' } ], ptrs } ] },
-    skb: { '執行脈絡': s.ctx, 'data（距 head）': k ? k.data : '還沒有 skb', 'len': k ? k.len : '—', 'network_header': k && k.net !== null ? k.net : '—' },
+      { id: 'si', at: END, size: 320, label: 'skb_shared_info 320 B', cls: 'ff' } ], ptrs: merged } ] },
+    skb: { '執行脈絡': s.ctx, 'data（距 head）': k ? k.data : '還沒有 skb', 'len': k ? k.len : '—', 'network_header': k && k.net !== null ? k.net : '—', 'transport_header': k && k.trans !== null ? k.trans : '—' },
   };
 };
 const st = (a, text, o, map) => T.step(a, text, { exec: 'run', ...o, P: snap(map) });
@@ -89,10 +92,11 @@ T.phase('③ GRO');
 st('grs', '<code>gro_receive_skb()</code> 把 GRO 的暫存欄位歸零。GRO 用自己的位移往後解析，不移動 <code>data</code>。',
   { lane: 1, short: 'GRO 入口', simple: '併包程式偷看內容，不動指標。' },
   { active: ['togro'], focus: ['gro'], values: { gro: 'data_offset=0' } });
+s.skb.trans = s.skb.data + 20;
 st('dgr', '<code>dev_gro_receive()</code> 依 <code>protocol</code> 找到 IPv4 的 <code>gro_receive</code>，再往上到 UDP。這個埠沒有 socket 開啟 UDP GRO，所以不併，走 <code>GRO_NORMAL</code>。',
-  { lane: 1, short: '不併', simple: '問各層能不能併，這次不能。', cite: ['net/ipv4/udp_offload.c', 'struct sk_buff *udp4_gro_receive(struct list_head *head, struct sk_buff *skb)'] },
+  { lane: 1, short: '不併', simple: '問各層能不能併，這次不能。', deep: '<code>inet_gro_receive()</code> 在這裡就把 <code>transport_header</code> 設成 IP header 之後（位移 46）。',  cite: [['net/ipv4/udp_offload.c', 'struct sk_buff *udp4_gro_receive(struct list_head *head, struct sk_buff *skb)'], ['net/ipv4/af_inet.c', 'skb_set_transport_header(skb, skb_gro_offset(skb));']] },
   { focus: ['gro'], values: { gro: 'UDP：不併' } });
-st('one', '不併的封包掛上 <code>gro-&gt;rx_list</code>。累積到 <code>gro_normal_batch</code>（預設 8）個才整串往上送。',
+st('one', '不併的封包掛上 <code>gro-&gt;rx_list</code>。累積到 <code>gro_normal_batch</code>（預設 8）個，或這一輪 poll 結束時，整串往上送。',
   { lane: 1, short: '掛清單', simple: '先放進籃子，湊一批再送。', cite: ['net/core/hotdata.c', '.gro_normal_batch = 8,'] },
   { active: ['put'], focus: ['list'], values: { list: '1 個 skb', gro: 'UDP：不併' } });
 st('comp', '收到的數量少於 <code>budget</code>，driver 走收尾，<code>napi_complete_done()</code> 先把清單沖出去。',
@@ -100,12 +104,11 @@ st('comp', '收到的數量少於 <code>budget</code>，driver 走收尾，<code
   { active: ['flush'], focus: ['list', 'core'], values: { list: '清空' } });
 
 T.phase('④ 進協定層');
-s.skb.net = s.skb.data; s.skb.trans = s.skb.data;
+s.skb.net = s.skb.data;
 st('core', '<code>__netif_receive_skb_core()</code> 依目前的 <code>data</code> 重設 <code>network_header</code>，讓 tap（tcpdump）看過，再依 <code>protocol</code> 找到 IPv4 的 handler。',
-  { lane: 1, short: '分派', simple: '依封包種類決定交給誰。', deep: 'B3 沒開 <code>CONFIG_DEBUG_NET</code>，這裡也把 <code>transport_header</code> 暫時重設到 <code>data</code>。' },
+  { lane: 1, short: '分派', simple: '依封包種類決定交給誰。', deep: '<code>transport_header</code> 在 GRO 時已經設好（46），所以這裡不重設：只有沒設過才會設到 <code>data</code>。', cite: [D, 'if (!skb_transport_header_was_set(skb))', 6243] },
   { active: ['toip'], focus: ['core'], values: { core: '0x0800' } });
-s.skb.trans = s.skb.net + 20;
-st('ipc', '整串封包走的是 <code>ip_list_rcv()</code>（單一封包版是 <code>ip_rcv()</code>），兩者都呼叫 <code>ip_rcv_core()</code> 檢查 header，並設好 <code>transport_header</code>。<code>data</code> 仍指著 IP header。',
+st('ipc', '整串封包走的是 <code>ip_list_rcv()</code>（單一封包版是 <code>ip_rcv()</code>），兩者都呼叫 <code>ip_rcv_core()</code> 檢查 header，並依 <code>ihl</code> 再算一次 <code>transport_header</code>（仍是 46）。<code>data</code> 仍指著 IP header。',
   { lane: 1, short: 'IP 層', simple: '網路層驗過標頭，記下下一層位置。', deep: '剝掉 IP header 要到 <code>ip_local_deliver_finish()</code> 的 <code>__skb_pull()</code>，在 netfilter 和路由之後。', cite: [I, '__skb_pull(skb, skb_network_header_len(skb));'],
     ask: '到這裡，封包資料一共被複製了幾次（guest 核心裡）？', answer: '0 次。data 從 12 移到 26，位元組一直在原來的緩衝區。' },
   { active: ['toip'], focus: ['ip'], values: { ip: 'data=network=26' } });

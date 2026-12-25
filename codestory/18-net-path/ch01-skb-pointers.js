@@ -86,18 +86,18 @@ P.chapter({ series, n: 1 })
 .section('讓收包緩衝區直接變成 skb 的資料', {
   goal: '大一點的封包從網卡進來後不必再複製一次。',
   problem: '網卡把封包 DMA 到 driver 事先放好的緩衝區。如果再 <code>alloc_skb</code> 然後 <code>memcpy</code>，每個位元組多走一遍。可是很小的封包佔著一整塊大緩衝區又浪費。' })
-.p('<code>virtio_net</code> 兩種都做，用長度分：')
+.p('<code>virtio_net</code> 有零複製和複製兩條路，主要用長度分：')
 .code({ file: 'drivers/net/virtio_net.c', fn: 'static struct sk_buff *page_to_skb(', from: 'if (!NET_IP_ALIGN && len > GOOD_COPY_LEN && tailroom >= shinfo_size) {', to: 'skb_put_data(skb, p, copy);', title: 'page_to_skb()（節錄）',
   skip: [['/* Big packets mode chains pages', 'give_pages(rq, page);']],
-  focus: { big: 'if (!NET_IP_ALIGN && len > GOOD_COPY_LEN && tailroom >= shinfo_size) {', build: 'skb = virtnet_build_skb(buf, truesize, p - buf, len);', small: 'skb = napi_alloc_skb(&rq->napi, GOOD_COPY_LEN);', cp: 'skb_put_data(skb, p, copy);' } })
-.p('超過 <code>GOOD_COPY_LEN</code>（128）而且尾端放得下 <code>skb_shared_info</code>：直接在原緩衝區上蓋一個 skb，資料零複製。否則配一個小的 skb，把資料複製過去，大緩衝區還回去重用。')
+  focus: { big: 'if (!NET_IP_ALIGN && len > GOOD_COPY_LEN && tailroom >= shinfo_size) {', build: 'skb = virtnet_build_skb(buf, truesize, p - buf, len);', small: 'skb = napi_alloc_skb(&rq->napi, GOOD_COPY_LEN);', cp: 'skb_put_data(skb, p, copy);', hdr: 'copy = ETH_HLEN;' } })
+.p('三種結果。一，超過 <code>GOOD_COPY_LEN</code>（128）而且尾端放得下 <code>skb_shared_info</code>：直接在原緩衝區上蓋一個 skb，零複製。否則配一個小的 skb，再看它的大小。二，整個封包放得進它的 tailroom：全部複製，緩衝區還回去重用。三，放不下：只複製 14 位元組的 Ethernet header，其餘留在原緩衝區掛成 frag。這塊緩衝區歸 skb 所有，不能歸還。')
 .p(`蓋出來的 skb，headroom 只有 <code>p - buf</code> 這麼大。在我們量的這台上是 12 位元組，就是 virtio 自己放在封包前面的 header。要在這種封包前面加東西（轉送、封裝），headroom 不夠。所以 push 之前要先問：`, { cite: ['include/uapi/linux/virtio_net.h', '__virtio16 num_buffers;', 191] })
 .code({ file: H, fn: 'static inline int __skb_cow(struct sk_buff *skb, unsigned int headroom,', focus: { need: 'if (headroom > skb_headroom(skb))', re: 'return pskb_expand_head(skb, ALIGN(delta, NET_SKB_PAD), 0,' } })
 .p('<code>skb_cow()</code> 和 <code>skb_cow_head()</code> 都走這裡。空間不夠或緩衝區被共用時，換一塊新的。回傳值一定要檢查。IP 轉送就先呼叫 <code>skb_cow()</code> 才改 header。', { cite: ['net/ipv4/ip_forward.c', 'if (skb_cow(skb, LL_RESERVED_SPACE(rt->dst.dev)+rt->dst.header_len))'] })
-.fig({ type: 'table', id: 'alloc', title: 'virtio_net 兩種建法', cols: ['', '超過 128 B', '128 B 以下'], rows: [
-  { cells: ['資料塊', '收包緩衝區本身', '新配的小緩衝區'] }, { cells: ['複製', '沒有', '整個封包'] }, { cells: ['headroom', '很小（這台 12 B）', 'napi_alloc_skb 預留'] } ],
-  caption: '「超過 128 B」還要求 tailroom 放得下 skb_shared_info，而且架構的 NET_IP_ALIGN 是 0。arm64 符合。' })
-.conclude('<b>手法：大的零複製，小的就複製。</b>門檻是一個常數，換到的是記憶體利用率。',
+.fig({ type: 'table', id: 'alloc', title: 'virtio_net 三種建法', cols: ['', '蓋在原緩衝區', '全部複製', '只複製 header'], rows: [
+  { cells: ['條件', '超過 128 B 且 tailroom 夠', '放得進小 skb', '其他'] }, { cells: ['線性區', '收包緩衝區', '整個封包', 'Ethernet header'] }, { cells: ['其餘資料', '無', '無', '原緩衝區，掛 frag'] }, { cells: ['原緩衝區', '歸 skb', '歸還重用', '歸 skb'] } ],
+  caption: '第一種還要求架構的 NET_IP_ALIGN 是 0，arm64 符合。表中第三欄是 mergeable 緩衝區的做法（這台用的）。' })
+.conclude('<b>手法：能直接用就不複製，小的就複製。</b>門檻是一個常數，換到的是記憶體利用率。',
   { proof: 'GDB 量到收到的 576 位元組封包 <code>head_frag=1</code>、<code>mac_header=12</code>、<code>end=1216</code>、<code>data_len=0</code>：資料就在原本的 page fragment 裡。' })
 
 .verify('<p>跑 <code>verify/run.sh ch18-skb-b3</code>。它在開機時讓 kernel 做一次 DHCP，停在路上的幾個函式：</p>' +
