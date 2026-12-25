@@ -1,0 +1,120 @@
+'use strict';
+const { P, r, esc, pre, DOC, series } = require('./_common.js');
+const CP = 'scripts/checkpatch.pl';
+
+P.chapter({ series, n: 4 })
+
+.recall('上回做出了一個 commit 和一個 patch 檔。寄出前，先讓工具挑出能機械找到的問題。reviewer 的時間是整個流程裡最缺的東西。')
+
+.section('讓機器先抓出格式和寫法問題', {
+  goal: '會跑 <code>checkpatch.pl</code>，讀得懂它的三種等級和結束碼。',
+  problem: '縮排用了空格、commit ID 寫法不對、忘了簽名。這些不需要理解程式就能發現，讓人來指出是浪費一輪來回。' })
+.p('<code>scripts/checkpatch.pl</code> 是一支 Perl 腳本，吃 patch 檔、git commit（<code>-g</code>）或整個原始碼檔（<code>-f</code>）。故意做一個很爛的 commit 給它看（標題 <code>Fixed the ring bug.</code>，沒有簽名）：')
+.p(pre(`
+$ /Volumes/LinuxSrc/linux/scripts/checkpatch.pl --root=/Volumes/LinuxSrc/linux --show-types bad/0001-*.patch
+WARNING:COMMIT_LOG_LONG_LINE: Prefer a maximum 75 chars per line (possible unwrapped commit description?)
+ERROR:GIT_COMMIT_ID: Please use git commit description style 'commit <12+ chars of sha1> ("<title line>")' - ie: 'commit fa845bf9e880 ("lib: ch25_ring: simplify space calculation")'
+WARNING:LEADING_SPACE: please, no spaces at the start of a line
+WARNING:LONG_LINE_COMMENT: line length of 106 exceeds 100 columns
+ERROR:MISSING_SIGN_OFF: Missing Signed-off-by: line(s)
+
+total: 2 errors, 3 warnings, 11 lines checked`))
+.p('上面省略了每則訊息下面引用的原始行。三個等級：<code>ERROR</code> 很可能錯；<code>WARNING</code> 要仔細看；<code>CHECK</code> 值得想一下（加 <code>--strict</code> 才出現）。<code>--show-types</code> 印出類別名，之後可以用 <code>--ignore</code> 針對某一類。')
+.p('注意它做了什麼：看到你寫 <code>commit fa845bf</code>，它去 git 查出完整標題，直接告訴你該怎麼寫。這要在有那個 commit 的 repo 裡跑。結束碼：任何一種回報都讓它回 1。')
+.code({ file: CP, fn: 'sub CHK {', focus: { c: 'if ($check && report("CHECK", $type, $msg)) {', z: 'our $clean = 0;' } })
+.p('三個回報函式都會把 <code>$clean</code> 設成 0。<code>CHK</code> 多一個條件 <code>$check</code>，所以沒加 <code>--strict</code> 時它什麼都不做。')
+.fig({ type: 'table', id: 'lv', title: 'patch 模式會檢查的幾類', cols: ['類別', '例子'], rows: [
+    { cells: ['commit message', '行太長、commit ID 格式、<code>Fixes:</code> 格式'] },
+    { cells: ['簽名', '缺 <code>Signed-off-by:</code>、From 和簽名對不上、<code>Co-developed-by:</code> 後面沒接簽名'] },
+    { cells: ['新增的程式行', '空白與縮排、行長、危險寫法'] } ],
+  caption: '它只看 patch 裡新增或附近的行，不是整個檔案。' })
+.aside('<p><code>Fixes:</code> 不是每次都強制。checkpatch 只有在說明裡看到 <code>Call Trace:</code>、<code>BUG: KASAN</code>、<code>syzkaller</code>、<code>stable@</code> 這類字樣、又沒有 <code>Fixes:</code> 時，才印 <code>MISSING_FIXES_TAG</code>。上面的爛 commit 沒有它。</p>', { kind: 'deep' })
+.conclude('<b>手法：能寫成規則的檢查就交給程式</b>，人的注意力留給需要理解的部分。',
+  { proof: '爛 commit：<code>2 errors, 3 warnings</code>、exit 1。修正版的 patch：<code>0 errors, 0 warnings, 8 lines checked</code>、exit 0。' })
+
+.section('讓行長的兩個數字不再混淆', {
+  goal: '知道 80 和 100 各是什麼。',
+  problem: '很多人記得「kernel 每行最多 80 字元」。上面的輸出卻寫 <code>exceeds 100 columns</code>。' })
+.code({ file: DOC + 'coding-style.rst', fn: 'The preferred limit on the length of a single line is 80 columns.', end: 'not hide information.',
+  focus: { p: 'preferred limit', u: 'unless exceeding 80 columns significantly increases readability' } })
+.code({ file: CP, fn: 'my $max_line_length = 100;', end: 'my $max_line_length = 100;', focus: { m: 'my $max_line_length = 100;' } })
+.p('coding style 說 80 是<b>偏好值</b>：超過 80 的敘述應該斷行，除非斷了更難讀。checkpatch 的預設上限是 100。所以 81 到 100 的行它不吭聲，reviewer 可能照樣要你改。想照偏好值檢查：')
+.p(pre(`
+$ checkpatch.pl --max-line-length=80 bad/0001-*.patch
+WARNING: line length of 88 exceeds 80 columns
+WARNING: line length of 106 exceeds 80 columns`))
+.p('另一個細節：以字串結尾的 log 訊息行不算超長。為了讓人能 <code>grep</code> 到訊息，不要把字串拆開。',
+  { cite: [CP, '# There are a few types of lines that may extend beyond $max_line_length:'] })
+.conclude('<b>工具的門檻是底線，不是風格本身</b>。',
+  { proof: '同一個 patch：預設報 1 個超長（106），<code>--max-line-length=80</code> 報 2 個（88、106）。', cite: [CP, 'my $max_line_length = 100;'] })
+
+.section('讓誤報不會牽著你走', {
+  goal: '能分辨 checkpatch 的真問題、誤報和它看不到的東西。',
+  problem: '新手常把 checkpatch 的輸出當成必須清零的清單。它是一堆 regex，不懂程式。' })
+.p('實際遇到的例子。第二版的 patch（用了 <code>--range-diff</code>，第六回）讓 checkpatch 報三個 warning：')
+.p(pre(`
+WARNING: Prefer a maximum 75 chars per line (possible unwrapped commit description?)
+#14:
+ch25_ring on arm64 QEMU: the 3 original cases fail before this change and all 4
+
+WARNING: Please use correct Fixes: style 'Fixes: <12+ chars of sha1> ("<title line>")' - ie: 'Fixes: fa845bf9e880 ("lib: ch25_ring: simplify space calculation")'
+#76:
+         Fixes: fa845bf9e880 ("lib: ch25_ring: simplify space calculation")
+
+WARNING: Do not use whitespace before Signed-off-by:
+#78:`))
+.p('第一個是真的：amend 時手改訊息，那一行超過 75 欄。後兩個是誤報：第 76、78 行在信尾的 range-diff 區段裡，是舊版訊息的引用，前面本來就有縮排。<b>看行號指到信的哪一段</b>。')
+.p('反過來，它看不到的更多：邏輯錯誤、鎖用錯、訊息沒講清楚。對既有檔案用 <code>-f --strict</code> 也會列出很多條（<code>kernel/fork.c</code> 就有「Alignment should match open parenthesis」19 次）。不要為此送清理 patch：netdev 明講不歡迎單獨修 checkpatch 警告的 patch。',
+  { cite: [[DOC + 'maintainer-netdev.rst', 'Addressing ``checkpatch.pl``, and other trivial coding style warnings'], ['Documentation/dev-tools/checkpatch.rst', 'Checkpatch is not always right.']] })
+.conclude('<b>留下的每個警告要能說出理由</b>；說不出就改。',
+  { proof: '投稿指南原文：「You should be able to justify all violations that remain in your patch.」', cite: [DOC + 'submitting-patches.rst', 'You should be able to justify all violations that remain in your'] })
+
+.section('讓編譯器多說一點', {
+  goal: '知道預設會警告什麼，<code>W=1</code> 多開什麼。',
+  problem: '編得過不代表沒問題。但把所有警告打開，輸出多到沒人看。' })
+.p('用一個故意寫壞的小 module：一個沒有宣告原型的非 static 函式、一個沒用到的區域變數、一個沒用到的 <code>static const</code>。分別用預設和 <code>W=1</code> 編（B3 的 build 目錄，module 模式）：')
+.p(pre(`
+$ make O=~/build/b3 M=$PWD modules
+demo.c:7:5: warning: no previous prototype for ‘demo_copy’ [-Wmissing-prototypes]
+demo.c:9:13: warning: unused variable ‘unused’ [-Wunused-variable]
+
+$ make O=~/build/b3 M=$PWD W=1 modules
+demo.c:7:5: warning: no previous prototype for ‘demo_copy’ [-Wmissing-prototypes]
+demo.c:9:13: warning: unused variable ‘unused’ [-Wunused-variable]
+demo.c:5:18: warning: ‘demo_limit’ defined but not used [-Wunused-const-variable=]`))
+.code({ file: 'scripts/Makefile.warn', fn: '# W=1 - warnings which may be relevant', end: 'KBUILD_CPPFLAGS += -DKBUILD_EXTRA_WARN1',
+  focus: { u: 'KBUILD_CFLAGS += -Wunused-const-variable' } })
+.p('第三個警告只有 <code>W=1</code> 才出現，因為這一行加了 <code>-Wunused-const-variable</code>。netdev 的最低要求是 <code>allyesconfig</code> 和 <code>allmodconfig</code> 帶 <code>W=1</code> 編過、沒有新警告。比較的是<b>新增</b>的警告：先在修改前編一次，再比。',
+  { cite: [DOC + 'maintainer-netdev.rst', 'At the very minimum your changes must survive an ``allyesconfig``'] })
+.aside('<p>這個 build 的 <code>CONFIG_WERROR</code> 沒開，所以有警告還是編得成功。看到 <code>LD [M]</code> 不代表沒警告，要讀輸出。</p>', { kind: 'warn', title: '成功不等於乾淨' })
+.conclude('<b>手法：只管自己新增的警告，但一個都不放過</b>。',
+  { proof: '上面的實際輸出：預設 2 個警告，<code>W=1</code> 3 個。', cite: ['scripts/Makefile.warn', 'KBUILD_CFLAGS += -Wunused-const-variable'] })
+
+.section('確認靜態分析真的有跑', {
+  goal: '知道 sparse 檢查什麼，以及怎麼發現它被跳過。',
+  problem: '同一個小 module 把 <code>__user</code> 指標強轉成一般指標後解參考。C 編譯器不在意：對它來說 <code>__user</code> 什麼都不是。' })
+.p('<b>sparse</b> 是專門理解 kernel 註記的檢查器：<code>__user</code> 指標、endian 型別、鎖的標記。用 <code>make C=1</code>（只查這次重編的檔）或 <code>C=2</code>（全部）啟動。在這台 VM 上跑的結果：')
+.p(pre(`
+$ make O=~/build/b3 M=$PWD C=1 modules
+/Volumes/LinuxSrc/linux/Makefile:1295: C=1 specified, but sparse is not available or not up to date
+  CC [M]  demo.o
+  ...
+  LD [M]  demo.ko`))
+.code({ file: 'Makefile', fn: '# Validate the checker is available and functional', end: 'endif', 
+  focus: { chk: 'checker-valid.sh', off: 'KBUILD_CHECKSRC = 0' } })
+.p('VM 裝了發行版的 <code>sparse 0.6.4</code>，但它解不了腳本拿來試的 <code>__typeof_unqual__</code>，於是 build <b>印一行警告後把檢查關掉，照樣成功</b>。如果沒讀到那一行，你會以為 sparse 通過了。需要更新的 sparse 時，從它的 git 樹編。',
+  { cite: [['scripts/checker-valid.sh', '__typeof_unqual__(*q) v = *q;'], ['Documentation/dev-tools/sparse.rst', 'git://git.kernel.org/pub/scm/devel/sparse/sparse.git']] })
+.p('submit checklist 還有幾項是工具以外的：改 Kconfig 要試 <code>=y</code>、<code>=m</code>、<code>=n</code>；memory barrier 要有註解說明配對對象；把鎖和 sleep 相關的除錯選項一起開起來跑（第 17 章的 lockdep、KASAN；本教材的 <code>B2</code>）。新的使用者介面要有文件。',
+  { cite: [[DOC + 'submit-checklist.rst', 'All memory barriers'], [DOC + 'submit-checklist.rst', 'Has been tested with ``CONFIG_PREEMPT``']] })
+.aside('<p><code>__user</code> 那一行在預設與 <code>W=1</code> 的輸出都沒有被提到。要看到 sparse 對它的訊息需要能用的 sparse；本章未實跑（<b>未確認</b>：編一個新版 sparse 後用 <code>make C=1 CHECK=&lt;路徑&gt;</code> 重跑）。</p>', { kind: 'note' })
+.conclude('<b>手法：工具沒抱怨時，先確認它有執行</b>。',
+  { proof: '實際輸出的第一行：<code>C=1 specified, but sparse is not available or not up to date</code>，之後 <code>LD [M]  demo.ko</code> 成功。', cite: ['Makefile', 'specified, but $(CHECK) is not available or not up to date'] })
+
+.verify('<p>對修正版的 commit 用 git 模式跑一次：</p>' + pre(`
+$ checkpatch.pl -g fix-ring-space
+total: 0 errors, 0 warnings, 8 lines checked
+
+Commit 780f0e97620d ("lib: ch25_ring: fix off-by-one in ch25_ring_space()") has no obvious style problems and is ready for submission.`) +
+'<p>對照本回目標：checkpatch 通過、知道誤報怎麼認、<code>W=1</code> 有實際比較、sparse 這一項<b>沒有跑成</b>，要在投稿時誠實寫或先換新版工具。</p>')
+.next('格式沒問題不代表行為正確。下一回寫測試：KUnit 和 kselftest。')
+.emit();
