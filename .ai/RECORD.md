@@ -195,10 +195,7 @@ Verification: 不適用。
 
 ## Open TODOs
 
-- 2026-12-25 傍晚：全 26 章的 P1 已由新的 subagent 複審。Ch1–Ch20 的殘留已改並 commit。剩 Ch21（含 B1、B2 與一處過度保證）、Ch24（用詞）、Ch26（B5 引用），清單已傳給補圖 session，等它 commit 後用 grep 確認。
-
-- TODO: 跨章審查的 Ch12、Ch14–Ch25 修正已交給補圖 session；它做完後確認已套用（Ch17 兩項已由撰寫 session 改好）。清單：`CROSS-REVIEW.md`。
-  Priority: 1
+- 2026-12-25 晚：原目標完成。26 章的 P1 已由新的 subagent 複審並修正；跨章審查的錯誤引用與清單列出的術語已套用（Ch21 的 `user space` 保留，歸入中英混用那類）。剩下的補圖屬補圖 session。
 
 - TODO: 全書補圖（Ch1–Ch26）。2026-12-25 09:45 起由「補圖 session」執行，其他 session 不要做這一項。
   Priority: 2
