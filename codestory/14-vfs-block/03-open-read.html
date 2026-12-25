@@ -1,0 +1,595 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Code story</title>
+<style>
+:root{
+  --bg:#f6f7f9; --panel:#fff; --ink:#1c2330; --ink2:#3a4352; --mute:#6b7585; --line:#dfe3ea;
+  --accent:#2f6fdd; --accent-soft:#e3edff;
+  --good:#e8f5ec; --good-ink:#1d6b3a; --moved:#dbe8ff; --moved-ink:#1b4fae;
+  --need:#fff0cf; --need-ink:#8a5a00; --ff:#eceef2; --ff-ink:#8f98a6;
+  --bad:#fde3e3; --bad-ink:#b3261e; --pool:#efe4fb; --pool-ink:#6a2fb0;
+  --code-bg:#fbfbfd; --active:#fff3bf; --chg:#e0a800; --lit:#ffd43b;
+  --code-f:#e6efff; --code-s:#6f97de; --hw-f:#f1ebdd; --hw-s:#9a8556; --mem-f:#e4f4f2; --mem-s:#3a978f;
+  --stack-f:#eef0f4; --stack-s:#8a93a3; --ptr:#4a5566;
+  --e-call:#56606f; --e-data:#2f6fdd; --e-drop:#b3261e; --e-pass:#1d6b3a; --e-redirect:#8a3ffc; --e-back:#8f98a6;
+  --tk-kw:#8a3ffc; --tk-str:#1d6b3a; --tk-com:#8f98a6; --tk-num:#b35c00; --tk-pp:#0f7f86; --tk-ty:#1b4fae;
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+  --bg:#12151b; --panel:#1b2029; --ink:#e4e8ef; --ink2:#c3cad6; --mute:#93a0b3; --line:#2c3441;
+  --accent:#6ea3ff; --accent-soft:#1f2f4d;
+  --good:#16321f; --good-ink:#8fdba8; --moved:#1b3157; --moved-ink:#9ec2ff;
+  --need:#3d2f0c; --need-ink:#ffd27a; --ff:#242a34; --ff-ink:#6f7a8a;
+  --bad:#42191a; --bad-ink:#ff9d97; --pool:#2f2147; --pool-ink:#cfa8ff;
+  --code-bg:#161a21; --active:#3d3510; --chg:#d4a017; --lit:#b8860b;
+  --code-f:#1c2b47; --code-s:#5b86d2; --hw-f:#2d281d; --hw-s:#a8925f; --mem-f:#132e2c; --mem-s:#4fb3a9;
+  --stack-f:#232831; --stack-s:#6f7a8a; --ptr:#a9b4c4;
+  --e-call:#a3adbd; --e-data:#6ea3ff; --e-drop:#ff9d97; --e-pass:#8fdba8; --e-redirect:#b892ff; --e-back:#6f7a8a;
+  --tk-kw:#c4a1ff; --tk-str:#8fdba8; --tk-com:#6f7a8a; --tk-num:#ffb86b; --tk-pp:#4fc3c9; --tk-ty:#9ec2ff;
+}}
+:root[data-theme="dark"]{
+  --bg:#12151b; --panel:#1b2029; --ink:#e4e8ef; --ink2:#c3cad6; --mute:#93a0b3; --line:#2c3441;
+  --accent:#6ea3ff; --accent-soft:#1f2f4d;
+  --good:#16321f; --good-ink:#8fdba8; --moved:#1b3157; --moved-ink:#9ec2ff;
+  --need:#3d2f0c; --need-ink:#ffd27a; --ff:#242a34; --ff-ink:#6f7a8a;
+  --bad:#42191a; --bad-ink:#ff9d97; --pool:#2f2147; --pool-ink:#cfa8ff;
+  --code-bg:#161a21; --active:#3d3510; --chg:#d4a017; --lit:#b8860b;
+  --code-f:#1c2b47; --code-s:#5b86d2; --hw-f:#2d281d; --hw-s:#a8925f; --mem-f:#132e2c; --mem-s:#4fb3a9;
+  --stack-f:#232831; --stack-s:#6f7a8a; --ptr:#a9b4c4;
+  --e-call:#a3adbd; --e-data:#6ea3ff; --e-drop:#ff9d97; --e-pass:#8fdba8; --e-redirect:#b892ff; --e-back:#6f7a8a;
+  --tk-kw:#c4a1ff; --tk-str:#8fdba8; --tk-com:#6f7a8a; --tk-num:#ffb86b; --tk-pp:#4fc3c9; --tk-ty:#9ec2ff;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);overflow-wrap:break-word;font:16px/1.85 "Segoe UI","Microsoft JhengHei","PingFang TC",system-ui,sans-serif}
+code,.mono{font-family:Consolas,"Cascadia Mono","SF Mono",monospace}
+p code,li code,.aside code,.conclude code,td code,.q code{background:var(--accent-soft);border-radius:4px;padding:1px 5px;font-size:max(13px,.9em)}
+small{font-size:max(13px,.85em)}
+a{color:var(--accent)}
+.top{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:12px;padding:8px 16px;background:var(--panel);border-bottom:1px solid var(--line);font-size:14px}
+.top a{text-decoration:none}
+.top .sp{flex:1}
+.top button{border:1px solid var(--line);background:transparent;color:var(--mute);border-radius:6px;padding:2px 10px;font:inherit;font-size:13px;cursor:pointer}
+.wrap{display:grid;grid-template-columns:220px minmax(0,1fr);gap:32px;max-width:1180px;margin:0 auto;padding:24px 16px 80px}
+nav.toc{position:sticky;top:64px;align-self:start;font-size:14px;line-height:1.5;max-height:calc(100vh - 90px);overflow:auto}
+nav.toc .h{color:var(--mute);font-size:13px;letter-spacing:.08em;margin-bottom:6px}
+nav.toc a{display:block;padding:5px 10px;border-left:2px solid var(--line);color:var(--ink2);text-decoration:none}
+nav.toc a.on{border-color:var(--accent);color:var(--accent);background:var(--accent-soft)}
+nav.toc details{display:none}
+article{min-width:0;max-width:860px}
+.hero .no{display:inline-block;font-size:13px;font-weight:700;color:var(--accent);background:var(--accent-soft);border-radius:999px;padding:2px 12px;letter-spacing:.1em}
+.hero h1{font-size:32px;line-height:1.3;margin:12px 0 8px}
+.hero .q{font-size:18px;color:var(--ink2);margin:0}
+.hero .q b{color:var(--ink)}
+.hero .meta{color:var(--mute);font-size:13px;margin-top:6px}
+.recall{margin:24px 0 8px;padding:14px 18px;background:var(--panel);border:1px solid var(--line);border-radius:10px;color:var(--ink2)}
+.recall .lb{font-weight:700;color:var(--mute);font-size:13px;margin-bottom:2px}
+section.sec{margin-top:48px;scroll-margin-top:64px}
+section.sec h2{font-size:24px;line-height:1.4;margin:0 0 4px;display:flex;gap:10px;align-items:baseline}
+section.sec h2 .k{color:var(--accent);font-size:16px;font-weight:700;flex:none}
+section.sec .lead{color:var(--mute);margin:0 0 8px}
+article p{margin:14px 0}
+b,strong{font-weight:700}
+.blk-walk{display:inline-block;margin:2px 0 10px;font-size:13px;text-decoration:none;border:1px solid var(--accent);border-radius:999px;padding:1px 10px}
+.cite{font-size:13px;color:var(--mute);margin:-8px 0 12px}
+.cite span{font-family:Consolas,monospace}
+/* code */
+.code{margin:18px 0;border:1px solid var(--line);border-radius:10px;background:var(--code-bg);overflow:hidden}
+.code .hd{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap;padding:7px 14px;border-bottom:1px solid var(--line);background:var(--panel);font-size:13px}
+.code .hd b{font-family:Consolas,monospace}
+.code .hd .f{color:var(--mute);font-family:Consolas,monospace}
+.code pre{margin:0;padding:8px 0;overflow-x:auto;font:13.5px/1.6 Consolas,"Cascadia Mono",monospace}
+.code .ln{display:flex;padding:0 14px 0 0;min-width:max-content;border-left:3px solid transparent}
+.code .ln .no{flex:none;width:52px;text-align:right;padding-right:14px;color:var(--ff-ink);user-select:none}
+.code .ln .tx{white-space:pre;flex:1}
+.code .ln.off{opacity:.38}
+.code .ln.fx{background:var(--active);border-left-color:var(--chg)}
+.code .ln .tag{flex:none;margin-left:18px;font:600 13px/1.6 "Segoe UI",sans-serif;color:var(--need-ink);background:var(--need);border-radius:4px;padding:0 6px;align-self:center}
+.code .gap{padding:2px 0 2px 66px;color:var(--mute);font:italic 13px "Segoe UI",sans-serif}
+.code .note{padding:7px 14px;border-top:1px solid var(--line);font-size:14px;color:var(--ink2)}
+.tk-kw{color:var(--tk-kw)}.tk-str{color:var(--tk-str)}.tk-com{color:var(--tk-com);font-style:italic}.tk-num{color:var(--tk-num)}.tk-pp{color:var(--tk-pp)}.tk-ty{color:var(--tk-ty)}
+/* figures */
+figure.fig{margin:22px 0;padding:14px 16px 12px;background:var(--panel);border:1px solid var(--line);border-radius:12px}
+figure.fig .ft{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:8px}
+figure.fig .ft .t{font-weight:700;font-size:15px}
+figure.fig .tabs{display:flex;gap:6px;flex-wrap:wrap}
+figure.fig .tabs button{border:1px solid var(--line);background:transparent;color:var(--mute);border-radius:999px;padding:1px 12px;font:inherit;font-size:13px;cursor:pointer}
+figure.fig .tabs button.on{background:var(--accent);border-color:var(--accent);color:#fff}
+figure.fig .stnote{font-size:13.5px;color:var(--ink2);margin:6px 0 0;min-height:1.2em}
+figure.fig figcaption{font-size:13.5px;color:var(--mute);margin-top:8px;line-height:1.6}
+figure.fig svg{display:block;width:100%;height:auto;overflow:visible}
+svg text{font-family:"Segoe UI","Microsoft JhengHei",system-ui,sans-serif;fill:var(--ink)}
+svg .mono{font-family:Consolas,monospace}
+svg .m{fill:var(--mute)}
+svg [data-ref]{transition:opacity .15s}
+.c-head{fill:var(--stack-f);stroke:var(--stack-s)} .c-data{fill:var(--moved);stroke:var(--moved-ink)} .c-meta{fill:var(--pool);stroke:var(--pool-ink)}
+.c-free{fill:var(--ff);stroke:var(--ff-ink)} .c-tail{fill:var(--ff);stroke:var(--ff-ink)} .c-info{fill:var(--need);stroke:var(--need-ink)}
+.c-hot{fill:var(--active);stroke:var(--chg)} .c-ok{fill:var(--good);stroke:var(--good-ink)} .c-bad{fill:var(--bad);stroke:var(--bad-ink)} .c-dim{fill:var(--ff);stroke:var(--ff-ink);opacity:.6}
+.n-code{fill:var(--code-f);stroke:var(--code-s)} .n-hook{fill:var(--pool);stroke:var(--pool-ink);stroke-width:2.2} .n-hw{fill:var(--hw-f);stroke:var(--hw-s)}
+.n-mem{fill:var(--mem-f);stroke:var(--mem-s)} .n-stack{fill:var(--stack-f);stroke:var(--stack-s)} .n-ok{fill:var(--good);stroke:var(--good-ink)}
+.n-bad{fill:var(--bad);stroke:var(--bad-ink)} .n-note{fill:transparent;stroke:var(--mute);stroke-dasharray:4 3}
+svg .lit rect,svg rect.lit,svg .lit path.box{stroke:var(--chg)!important;stroke-width:3!important;filter:drop-shadow(0 0 4px var(--lit))}
+svg .lit text{font-weight:700}
+.hx .lit,.hx.lit{outline:3px solid var(--chg);outline-offset:-1px;background:var(--active)}
+.code .ln.lit{background:var(--lit);border-left-color:var(--chg)}
+span[data-ref],span[data-state]{border-bottom:2px dotted var(--chg);cursor:help}
+span[data-ref].lit{background:var(--active)}
+.fx-hint{font-size:13px;color:var(--mute);margin-left:auto}
+/* chain / struct / table */
+.chain{font-size:14px}
+.chain .it{display:flex;flex-wrap:wrap;gap:0 10px;align-items:baseline;padding:4px 8px;border-radius:6px;position:relative}
+.chain .it .fn{font-family:Consolas,monospace;font-weight:600;min-width:0}
+.chain .it .fl{font-family:Consolas,monospace;font-size:13px;color:var(--mute)}
+.chain .it .nt{color:var(--ink2);font-size:13.5px}
+.chain .it.d1,.chain .it.d2,.chain .it.d3,.chain .it.d4,.chain .it.d5{border-left:2px solid var(--line);border-radius:0 6px 6px 0}
+.chain .it.cl-hot{background:var(--active)} .chain .it.cl-ok{background:var(--good)} .chain .it.cl-bad{background:var(--bad)} .chain .it.cl-dim{opacity:.55} .chain .it.cl-info{background:var(--need)}
+.structs{display:flex;gap:14px;flex-wrap:wrap}
+.struct{border:1px solid var(--line);border-radius:8px;overflow:hidden;min-width:240px;flex:1 1 280px;font-size:13.5px}
+.struct .sn{background:var(--code-f);padding:5px 10px;font-family:Consolas,monospace;font-weight:700;border-bottom:1px solid var(--line)}
+.struct .fr{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;padding:4px 10px;border-top:1px solid var(--line)}
+.struct .fr:first-of-type{border-top:0}
+.struct .fr .nm{font-family:Consolas,monospace;font-weight:600}
+.struct .fr .ty{font-family:Consolas,monospace;color:var(--mute);font-size:13px;text-align:right}
+.struct .fr .vl{grid-column:1/-1;font-family:Consolas,monospace;color:var(--moved-ink)}
+.struct .fr .no{grid-column:1/-1;color:var(--ink2);font-size:13px;line-height:1.5}
+.struct .fr.gap{color:var(--mute);font-style:italic;display:block}
+.struct .fr.cl-hot{background:var(--active)} .struct .fr.cl-ok{background:var(--good)} .struct .fr.cl-bad{background:var(--bad)} .struct .fr.cl-info{background:var(--need)} .struct .fr.cl-data{background:var(--moved)} .struct .fr.cl-meta{background:var(--pool)} .struct .fr.cl-dim{opacity:.55}
+.tbl{overflow-x:auto}
+.tbl table{border-collapse:collapse;width:100%;font-size:14px;line-height:1.6}
+.tbl th{text-align:left;color:var(--mute);font-weight:600;border-bottom:2px solid var(--line);padding:6px 10px}
+.tbl td{border-bottom:1px solid var(--line);padding:6px 10px;vertical-align:top}
+.tbl tr.cl-ok td{background:var(--good)} .tbl tr.cl-bad td{background:var(--bad)} .tbl tr.cl-hot td{background:var(--active)} .tbl tr.cl-info td{background:var(--need)} .tbl tr.cl-data td{background:var(--moved)} .tbl tr.cl-meta td{background:var(--pool)} .tbl tr.cl-dim td{opacity:.55}
+/* asides and conclusions */
+.aside{margin:18px 0;padding:12px 16px;border-radius:10px;border:1px solid var(--line);background:var(--panel)}
+.aside .lb{font-weight:700;font-size:14px;margin-bottom:2px}
+.aside.analogy{border-color:var(--pool-ink);background:var(--pool)} .aside.analogy .lb{color:var(--pool-ink)}
+.aside.note .lb{color:var(--accent)}
+.aside.warn{border-color:var(--need-ink);background:var(--need)} .aside.warn .lb{color:var(--need-ink)}
+.aside.think{border-style:dashed} .aside.think .lb{color:var(--good-ink)}
+.aside .lim{margin-top:6px;font-size:14px;color:var(--ink2)}
+.aside .lim b{color:var(--pool-ink)}
+.gp{margin:6px 0 14px;padding:12px 16px;border:1px solid var(--line);border-radius:10px;background:var(--panel)}
+.gp p{margin:4px 0} .gp b.t{display:inline-block;min-width:4em;color:var(--accent)}
+.hero .gp{margin-top:12px;font-size:16px}
+details.aside.deep{border-style:dashed;background:transparent} details.aside.deep>summary{cursor:pointer;font-weight:700;font-size:14px;color:var(--mute)}
+.conclude details.proof summary{cursor:pointer;font-size:13px;color:var(--mute)}
+#lab pre{overflow-x:auto;padding:10px 14px;border:1px solid var(--line);border-radius:8px;background:var(--code-bg);font:13.5px/1.6 Consolas,monospace}
+.aside.think details{margin-top:6px} .aside.think summary{cursor:pointer;color:var(--good-ink);font-size:14px}
+.conclude .proof{display:block;margin-top:6px;font-weight:400;font-size:15px;color:var(--ink2)}
+.verify{margin-top:48px;padding:16px 20px;border:2px solid var(--good-ink);background:var(--good);border-radius:12px}
+.verify h2{margin:0 0 6px;font-size:22px;color:var(--good-ink)}
+.conclude{margin:22px 0 6px;padding:14px 18px;border-left:5px solid var(--accent);background:var(--accent-soft);border-radius:0 10px 10px 0;font-weight:700;font-size:17px;line-height:1.7}
+.conclude .lb{display:block;font-size:13px;letter-spacing:.1em;color:var(--accent);font-weight:700}
+.recap{margin-top:56px;padding:20px 22px;background:var(--panel);border:1px solid var(--line);border-radius:12px}
+.recap h2{margin:0 0 6px;font-size:22px}
+.recap ol{margin:8px 0 0;padding-left:22px}
+.recap li{margin:6px 0}
+.recap li a{color:var(--ink);text-decoration:none;border-bottom:1px dotted var(--mute)}
+.nextup{margin-top:18px;padding:14px 18px;border:1px dashed var(--accent);border-radius:10px;color:var(--ink2)}
+.nextup .lb{font-weight:700;color:var(--accent);font-size:13px}
+.pn{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:22px}
+.pn a,.pn span{display:block;padding:12px 16px;border:1px solid var(--line);border-radius:10px;background:var(--panel);text-decoration:none;color:var(--ink);font-size:14px;line-height:1.5}
+.pn .r{text-align:right}
+.pn small{display:block;color:var(--mute)}
+.pn span{opacity:.55}
+.stamp{margin-top:32px;font-size:13px;color:var(--mute);line-height:1.7}
+.stamp b{color:var(--ink2)}
+.stamp .w{color:var(--need-ink)}
+/* index */
+.ix-hero h1{font-size:36px;margin:8px 0 6px;line-height:1.25}
+.ix-hero .sub{color:var(--mute);font-size:17px}
+.ix-hero .gist{margin-top:16px;font-size:18px;font-weight:600;padding:14px 18px;border-left:5px solid var(--accent);background:var(--accent-soft);border-radius:0 10px 10px 0}
+.chs{display:grid;gap:12px;margin-top:16px}
+.ch{display:block;padding:14px 18px;border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--ink)}
+.ch .h{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
+.ch .h .no{font-weight:700;color:var(--accent);font-size:13px;flex:none}
+.ch .h .tt{font-weight:700;font-size:18px}
+.ch .h .st{margin-left:auto;font-size:13px;border-radius:999px;padding:0 10px;border:1px solid var(--line);color:var(--mute)}
+.ch .h .st.w{background:var(--good);color:var(--good-ink);border-color:transparent}
+.ch .q{color:var(--ink2);margin-top:2px}
+.ch .a{color:var(--mute);font-size:14px;margin-top:4px}
+.ch.plan{opacity:.72}
+.ch a.tt{color:var(--ink);text-decoration:none} .ch a.tt:hover{color:var(--accent)}
+.ch details.cl{margin-top:6px;font-size:14px;color:var(--ink2)} .ch details.cl summary{cursor:pointer;color:var(--accent)} .ch details.cl ol{margin:4px 0 0;padding-left:22px}
+svg g.go{cursor:pointer}
+@media (max-width:980px){
+  .wrap{grid-template-columns:minmax(0,1fr);gap:0;padding-top:12px}
+  nav.toc{position:static;max-height:none;margin-bottom:8px}
+  nav.toc .h,nav.toc>a{display:none}
+  nav.toc details{display:block;border:1px solid var(--line);border-radius:8px;padding:4px 10px;background:var(--panel)}
+  nav.toc details a{border-left:0;padding:4px 0}
+  .hero h1{font-size:26px} .ix-hero h1{font-size:28px}
+  .pn{grid-template-columns:1fr}
+}
+@media (max-width:640px){ .tbl th{min-width:4.5em} figure.fig .body{overflow-x:auto} figure.fig svg{width:auto;min-width:680px} }
+@media print{ .top,nav.toc{display:none} .wrap{display:block} body{background:#fff} }
+@media (prefers-reduced-motion: reduce){
+  html{scroll-behavior:auto}
+  svg [data-ref]{transition:none}
+}
+</style>
+</head>
+<body>
+<div class="top"><a id="home" href="index.html">⌂</a><span id="crumb"></span><span class="sp"></span><button id="theme" type="button" title="切換深淺色">◐</button></div>
+<div class="wrap" id="wrap"></div>
+<script>
+const D = {"v":1,"kind":"chapter","nav":{"prev":{"title":"Ch12 虛擬記憶體與 page fault","href":"../12-virtual-memory/index.html"},"viz":[{"title":"VFS 與 block 層：先認識角色","href":"../../codeviz/14-vfs-block/intro.html"},{"title":"一次冷讀：從 open 到磁碟再回來","href":"../../codeviz/14-vfs-block/overview.html"},{"title":"開 /mnt/a/b/c/data：RCU-walk 走到沒快取時換軌","href":"../../codeviz/14-vfs-block/walk.html"}]},"lab":null,"series":{"title":"Ch14 VFS 與 block 層","subtitle":"同一個 read/write 介面怎麼接上各種檔案系統與裝置，又不在多核上塞住","count":5},"n":3,"title":"從 openat 到 page cache","predict":{"q":"用 4 KiB 一次讀完 1 MiB 的檔案，一共 256 次 read。第一次冷讀時，磁碟會收到 256 個 4 KiB 的資料讀取嗎？","a":"不會。預讀一次配好一段 page cache，資料只用 4 個大的 bio 讀進來。其他的小讀取是檔案系統在讀自己的 metadata。"},"goal":"讓一次 read 在資料已經快取時只做複製，沒快取時變成幾個大的讀取請求。","done":"你能說出冷讀 1 MiB 時 page cache、readahead、檔案系統各做了哪一步。","question":null,"recall":"路徑走完得到 dentry，\u003ccode>do_dentry_open()\u003c/code> 抄好函式表。回 1 看到 ext4 的 \u003ccode>read_iter\u003c/code> 把緩衝讀取交給 \u003ccode>generic_file_read_iter()\u003c/code>。這回看它怎麼拿資料。","next":"\u003ccode>ext4\u003c/code> 送出 46 個 \u003ccode>bio\u003c/code>，裝置收到的請求卻少很多。下回看 block 層怎麼處理 \u003ccode>bio\u003c/code>。","verify":"\u003cp>\u003ccode>apps/ch14-lab\u003c/code> 用 ftrace 數一次 \u003ccode>dd bs=4k\u003c/code>（1 MiB）呼叫各函式幾次：\u003c/p>\u003cpre>ch14 read-cold: filemap_read=257 page_cache_sync_ra=1 ext4_read_folio=0 ext4_readahead=4 submit_bio=46 blk_mq_submit_bio=46 virtio_queue_rq=6\nch14 read-warm: filemap_read=257 page_cache_sync_ra=0 ext4_read_folio=0 ext4_readahead=0 submit_bio=0 blk_mq_submit_bio=0 virtio_queue_rq=0\u003c/pre>\u003cp>對照目標：暖讀只做複製。冷讀由 1 次同步預讀起頭，後面 3 次由 \u003ccode>PG_readahead\u003c/code> 觸發。46 個 \u003ccode>bio\u003c/code> 裡只有 4 個是檔案資料，其他是檔案系統讀自己的 metadata。\u003c/p>","verifyFig":null,"sections":[{"title":"讓開檔失敗時不留下半成品","goal":"process 拿到 fd 的那一刻，背後的 \u003ccode>struct file\u003c/code> 已經完整可用。","problem":"開檔有很多失敗點：路徑不存在、沒權限、driver 的 \u003ccode>open\u003c/code> 回錯。如果太早把 \u003ccode>file\u003c/code> 放進 fd table，別的 thread 會看到開到一半的物件。","lead":null,"blocks":[{"type":"p","html":"系統呼叫的尾端只有一行：先開好，再配 fd："},{"type":"code","file":"fs/open.c","abs":"/Volumes/LinuxSrc/linux/fs/open.c","title":"static int do_sys_openat2(int dfd, const char __user *filename, …)","start":1440,"end":1450,"lines":[{"n":1440,"t":"static int do_sys_openat2(int dfd, const char __user *filename,","off":false},{"n":1441,"t":"              struct open_how *how)","off":false},{"n":1442,"t":"{","off":false},{"n":1443,"t":"    struct open_flags op;","off":false},{"n":1444,"t":"    int err = build_open_flags(how, &op);","off":false,"k":"b","refs":[],"state":null},{"n":1445,"t":"    if (unlikely(err))","off":false},{"n":1446,"t":"        return err;","off":false},{"n":1447,"t":"","off":false},{"n":1448,"t":"    CLASS(filename_flags, name)(filename, op.lookup_flags);","off":false},{"n":1449,"t":"    return FD_ADD(how->flags, do_file_open(dfd, name, &op));","off":false,"k":"fd","refs":[],"state":null},{"n":1450,"t":"}","off":false}],"focus":{"b":1444,"fd":1449},"note":null},{"type":"p","html":"\u003ccode>path_openat()\u003c/code> 在走路徑之前先配好空的 \u003ccode>struct file\u003c/code>，走完才呼叫 \u003ccode>do_open()\u003c/code>。失敗時用 \u003ccode>fput_close()\u003c/code> 丟掉："},{"type":"code","file":"fs/namei.c","abs":"/Volumes/LinuxSrc/linux/fs/namei.c","title":"path_openat()（節錄：主要路徑）","start":5007,"end":5044,"lines":[{"n":5013,"t":"    file = alloc_empty_file(op->open_flag, current_cred());","off":false,"k":"a","refs":[],"state":null},{"n":5014,"t":"    if (IS_ERR(file))","off":false},{"n":5015,"t":"        return file;","off":false},{"n":5016,"t":"","off":false},{"n":5017,"t":"    if (unlikely(file->f_flags & __O_TMPFILE)) {","off":false},{"n":5018,"t":"        error = do_tmpfile(nd, flags, op, file);","off":false},{"n":5019,"t":"    } else if (unlikely(file->f_flags & O_PATH)) {","off":false},{"n":5020,"t":"        error = do_o_path(nd, flags, file);","off":false},{"n":5021,"t":"    } else {","off":false},{"n":5022,"t":"        const char *s = path_init(nd, flags);","off":false},{"n":5023,"t":"        while (!(error = link_path_walk(s, nd)) &&","off":false,"k":"w","refs":[],"state":null},{"n":5024,"t":"               (s = open_last_lookups(nd, file, op)) != NULL)","off":false},{"n":5025,"t":"            ;","off":false},{"n":5026,"t":"        if (!error)","off":false},{"n":5027,"t":"            error = do_open(nd, file, op);","off":false,"k":"o","refs":[],"state":null},{"n":5028,"t":"        terminate_walk(nd);","off":false}],"focus":{"a":5013,"w":5023,"o":5027},"note":null},{"type":"p","html":"\u003ccode>while\u003c/code> 迴圈是 symlink：\u003ccode>open_last_lookups()\u003c/code> 遇到 symlink 回傳新字串，再走一次。"},{"type":"fig","fig":{"type":"chain","id":"oc","items":[{"id":"a","fn":"openat()","depth":0},{"id":"b","fn":"do_file_open()","depth":1,"note":"RCU → ref → REVAL"},{"id":"c","fn":"path_openat()","depth":2},{"id":"d","fn":"link_path_walk()","depth":3},{"id":"e","fn":"do_open() → vfs_open() → do_dentry_open()","depth":3,"cls":"hot"},{"id":"f","fn":"FD_ADD()","depth":1,"note":"最後才讓 fd 可見"}]}},{"type":"conclude","html":"\u003cb>手法：先把物件組完整，最後一步才讓別人看得到。\u003c/b>","proof":"\u003ccode>do_sys_openat2()\u003c/code> 把 \u003ccode>do_file_open()\u003c/code> 的結果直接包進 \u003ccode>FD_ADD()\u003c/code>；開不存在的檔回 \u003ccode>ENOENT\u003c/code>（實驗裡 \u003ccode>nothing\u003c/code> 兩次都是）。","cite":[{"file":"fs/namei.c","abs":"/Volumes/LinuxSrc/linux/fs/namei.c","has":"fput_close(file);","line":5036,"approx":null}]}]},{"title":"讓已經讀過的資料只做複製","goal":"第二次讀同一段，不發任何 I/O。","problem":"磁碟比記憶體慢很多個量級。課本的做法是「buffer cache」。需要決定快取的鍵是什麼、誰負責填。","lead":null,"blocks":[{"type":"p","html":"Linux 的 page cache 以（inode 的 \u003ccode>address_space\u003c/code>, 頁索引）為鍵，裡面存 \u003cb>folio\u003c/b>（一個或多個連續 page）。\u003ccode>filemap_read()\u003c/code> 是一個迴圈：拿到一批 folio、複製到使用者空間、更新位置："},{"type":"code","file":"mm/filemap.c","abs":"/Volumes/LinuxSrc/linux/mm/filemap.c","title":"filemap_read()（節錄：迴圈前半）","start":2816,"end":2928,"lines":[{"n":2853,"t":"        error = filemap_get_pages(iocb, iter->count, &fbatch, false);","off":false,"k":"g","refs":[],"state":null},{"n":2854,"t":"        if (error \u003c 0)","off":false},{"n":2855,"t":"            break;","off":false},{"n":2856,"t":"","off":false},{"n":2857,"t":"        /*","off":false},{"n":2858,"t":"         * i_size must be checked after we know the pages are Uptodate.","off":false},{"n":2859,"t":"         *","off":false},{"n":2860,"t":"         * Checking i_size after the check allows us to calculate","off":false},{"n":2861,"t":"         * the correct value for \"nr\", which means the zero-filled","off":false},{"n":2862,"t":"         * part of the page is not copied back to userspace (unless","off":false},{"n":2863,"t":"         * another truncate extends the file - this is desired though).","off":false},{"n":2864,"t":"         */","off":false},{"n":2865,"t":"        isize = i_size_read(inode);","off":false,"k":"size","refs":[],"state":null},{"gap":17},{"n":2883,"t":"","off":false},{"n":2884,"t":"        for (i = 0; i \u003c folio_batch_count(&fbatch); i++) {","off":false},{"n":2885,"t":"            struct folio *folio = fbatch.folios[i];","off":false},{"n":2886,"t":"            size_t fsize = folio_size(folio);","off":false},{"n":2887,"t":"            size_t offset = iocb->ki_pos & (fsize - 1);","off":false},{"n":2888,"t":"            size_t bytes = min_t(loff_t, end_offset - iocb->ki_pos,","off":false},{"n":2889,"t":"                         fsize - offset);","off":false},{"n":2890,"t":"            size_t copied;","off":false},{"n":2891,"t":"","off":false},{"gap":11},{"n":2903,"t":"","off":false},{"n":2904,"t":"            copied = copy_folio_to_iter(folio, offset, bytes, iter);","off":false,"k":"c","refs":[],"state":null}],"focus":{"g":2853,"size":2865,"c":2904},"note":null},{"type":"p","html":"\u003ccode>i_size\u003c/code> 的檢查放在\u003cb>拿到 uptodate 的頁之後\u003c/b>。原始碼註解解釋：這樣算出的長度才不會把超過檔尾、只是補零的部分複製出去。"},{"type":"p","html":"找頁的部分在 \u003ccode>filemap_get_pages()\u003c/code>："},{"type":"code","file":"mm/filemap.c","abs":"/Volumes/LinuxSrc/linux/mm/filemap.c","title":"filemap_get_pages()（節錄：查找段）","start":2715,"end":2782,"lines":[{"n":2733,"t":"    filemap_get_read_batch(mapping, index, last_index - 1, fbatch);","off":false,"k":"hit","refs":[],"state":null},{"n":2734,"t":"    if (!folio_batch_count(fbatch)) {","off":false},{"n":2735,"t":"        DEFINE_READAHEAD(ractl, filp, &filp->f_ra, mapping, index);","off":false},{"n":2736,"t":"","off":false},{"n":2737,"t":"        if (iocb->ki_flags & IOCB_NOIO)","off":false},{"n":2738,"t":"            return -EAGAIN;","off":false},{"n":2739,"t":"        if (iocb->ki_flags & IOCB_NOWAIT)","off":false},{"n":2740,"t":"            flags = memalloc_noio_save();","off":false},{"n":2741,"t":"        if (iocb->ki_flags & IOCB_DONTCACHE)","off":false},{"n":2742,"t":"            ractl.dropbehind = 1;","off":false},{"n":2743,"t":"        page_cache_sync_ra(&ractl, last_index - index);","off":false,"k":"miss","refs":[],"state":null},{"n":2744,"t":"        if (iocb->ki_flags & IOCB_NOWAIT)","off":false},{"n":2745,"t":"            memalloc_noio_restore(flags);","off":false},{"n":2746,"t":"        filemap_get_read_batch(mapping, index, last_index - 1, fbatch);","off":false},{"n":2747,"t":"    }","off":false},{"n":2748,"t":"    if (!folio_batch_count(fbatch)) {","off":false},{"n":2749,"t":"        err = filemap_create_folio(iocb, fbatch);","off":false,"k":"alt","refs":[],"state":null}],"focus":{"hit":2733,"miss":2743,"alt":2749},"note":null},{"type":"p","html":"三段式：先查 cache；沒中就發起預讀再查一次；還是沒有（例如記憶體不足）才自己配一頁。"},{"type":"fig","fig":{"type":"flow","id":"pc","title":"命中和沒命中","nodes":[{"id":"r","label":"filemap_get_read_batch","sub":"查 cache","kind":"code","col":1,"row":1},{"id":"h","label":"命中","sub":"複製到 user","kind":"ok","col":2,"row":1},{"id":"m","label":"page_cache_sync_ra","sub":"配頁、發 I/O","kind":"code","col":1,"row":2},{"id":"w","label":"等 uptodate","sub":"folio lock","kind":"note","col":2,"row":2}],"edges":[{"from":"r","to":"h","kind":"pass"},{"from":"r","to":"m","kind":"drop","label":"沒有"},{"from":"m","to":"w","kind":"pass"}]}},{"type":"conclude","html":"緩衝 \u003ccode>read\u003c/code> 的資料一律從 page cache 複製；cache 沒有時才向檔案系統要資料。","proof":"暖讀：\u003ccode>filemap_read=257\u003c/code>，\u003ccode>ext4_readahead=0\u003c/code>，\u003ccode>submit_bio=0\u003c/code>。","cite":[{"file":"mm/filemap.c","abs":"/Volumes/LinuxSrc/linux/mm/filemap.c","has":"filemap_get_read_batch(mapping, index, last_index - 1, fbatch);","line":2733,"approx":2737}]}]},{"title":"把很多小讀取併成幾個大讀取","goal":"用 4 KiB 一段一段讀 1 MiB，資料部分只需要幾次 I/O。","problem":"應用程式常用小緩衝區循序讀。每次缺頁只讀一頁的話，磁碟被問 256 次。kernel 看得出這是循序讀取，可以先讀後面的。","lead":null,"blocks":[{"type":"p","html":"\u003cb>readahead\u003c/b>（預讀）依存取模式決定這次要多讀多少。第一次從檔頭讀，大小由 \u003ccode>get_init_ra_size()\u003c/code> 決定；之後每次視窗加倍（或乘 4），直到上限："},{"type":"code","file":"mm/readahead.c","abs":"/Volumes/LinuxSrc/linux/mm/readahead.c","title":"static unsigned long get_init_ra_size(unsigned long size, unsigned long max)","start":390,"end":402,"lines":[{"n":390,"t":"static unsigned long get_init_ra_size(unsigned long size, unsigned long max)","off":false},{"n":391,"t":"{","off":false},{"n":392,"t":"    unsigned long newsize = roundup_pow_of_two(size);","off":false},{"n":393,"t":"","off":false},{"n":394,"t":"    if (newsize \u003c= max / 32)","off":false},{"n":395,"t":"        newsize = newsize * 4;","off":false},{"n":396,"t":"    else if (newsize \u003c= max / 4)","off":false},{"n":397,"t":"        newsize = newsize * 2;","off":false},{"n":398,"t":"    else","off":false},{"n":399,"t":"        newsize = max;","off":false},{"n":400,"t":"","off":false},{"n":401,"t":"    return newsize;","off":false},{"n":402,"t":"}","off":false}],"focus":{},"note":null},{"type":"code","file":"mm/readahead.c","abs":"/Volumes/LinuxSrc/linux/mm/readahead.c","title":"static unsigned long get_next_ra_size(struct file_ra_state *ra, …)","start":408,"end":418,"lines":[{"n":408,"t":"static unsigned long get_next_ra_size(struct file_ra_state *ra,","off":false},{"n":409,"t":"                      unsigned long max)","off":false},{"n":410,"t":"{","off":false},{"n":411,"t":"    unsigned long cur = ra->size;","off":false},{"n":412,"t":"","off":false},{"n":413,"t":"    if (cur \u003c max / 16)","off":false},{"n":414,"t":"        return 4 * cur;","off":false},{"n":415,"t":"    if (cur \u003c= max / 2)","off":false},{"n":416,"t":"        return 2 * cur;","off":false},{"n":417,"t":"    return max;","off":false},{"n":418,"t":"}","off":false}],"focus":{},"note":null},{"type":"p","html":"預讀進來的某一頁會標上 \u003ccode>PG_readahead\u003c/code>。之後讀到它時，\u003ccode>filemap_get_pages()\u003c/code> 就在還沒缺頁前先發下一輪："},{"type":"code","file":"mm/filemap.c","abs":"/Volumes/LinuxSrc/linux/mm/filemap.c","title":"filemap_get_pages()（節錄：觸發下一輪）","start":2715,"end":2782,"lines":[{"n":2756,"t":"    if (folio_test_readahead(folio)) {","off":false,"k":"t","refs":[],"state":null},{"n":2757,"t":"        err = filemap_readahead(iocb, filp, mapping, folio, last_index);","off":false,"k":"a","refs":[],"state":null},{"n":2758,"t":"        if (err)","off":false},{"n":2759,"t":"            goto err;","off":false}],"focus":{"t":2756,"a":2757},"note":null},{"type":"fig","fig":{"type":"memory","id":"ra","title":"1 MiB 檔案的 4 個資料請求（寬度比例）","regions":[{"id":"w1","label":"16 KiB","w":2,"cls":"hot"},{"id":"w2","label":"64 KiB","w":3,"cls":"data"},{"id":"w3","label":"240 KiB","w":8,"cls":"data"},{"id":"w4","label":"704 KiB","w":14,"cls":"data"}],"caption":"寬度有下限，只表示大小順序。"}},{"type":"p","html":"送出時，\u003ccode>read_pages()\u003c/code> 用 \u003ccode>blk_start_plug()\u003c/code> 把整批請求攢起來，回 4 再看："},{"type":"code","file":"mm/readahead.c","abs":"/Volumes/LinuxSrc/linux/mm/readahead.c","title":"static void read_pages(struct readahead_control *rac)","start":160,"end":193,"lines":[{"n":171,"t":"    blk_start_plug(&plug);","off":false,"k":"p","refs":[],"state":null},{"n":172,"t":"","off":false},{"n":173,"t":"    if (aops->readahead) {","off":false},{"n":174,"t":"        aops->readahead(rac);","off":false,"k":"ra","refs":[],"state":null},{"n":175,"t":"        /* Clean up the remaining folios. */","off":false},{"n":176,"t":"        while ((folio = readahead_folio(rac)) != NULL) {","off":false},{"n":177,"t":"            folio_get(folio);","off":false},{"n":178,"t":"            filemap_remove_folio(folio);","off":false},{"n":179,"t":"            folio_unlock(folio);","off":false},{"n":180,"t":"            folio_put(folio);","off":false},{"n":181,"t":"        }","off":false},{"n":182,"t":"    } else {","off":false},{"n":183,"t":"        while ((folio = readahead_folio(rac)) != NULL)","off":false},{"n":184,"t":"            aops->read_folio(rac->file, folio);","off":false},{"n":185,"t":"    }","off":false},{"n":186,"t":"","off":false},{"n":187,"t":"    blk_finish_plug(&plug);","off":false,"k":"f","refs":[],"state":null}],"focus":{"p":171,"ra":174,"f":187},"note":null},{"type":"conclude","html":"\u003cb>手法：依歷史行為猜下一步，用一個標記頁讓下一輪在用到之前就開始。\u003c/b>","proof":"冷讀 1 MiB：\u003ccode>page_cache_sync_ra=1\u003c/code>、\u003ccode>ext4_readahead=4\u003c/code>，資料 bio 是 32、128、480、1408 個 sector（16、64、240、704 KiB）。","cite":[{"file":"mm/readahead.c","abs":"/Volumes/LinuxSrc/linux/mm/readahead.c","has":"void page_cache_sync_ra(struct readahead_control *ractl,","line":577,"approx":null}]}]},{"title":"讓檔案系統把檔案位移換成磁碟位置","goal":"每個 folio 都知道要從裝置的哪個 sector 讀。","problem":"page cache 只認識檔案內的索引。磁碟只認識 sector。中間的對應是檔案系統的知識，而且檔案在磁碟上可能不連續。","lead":null,"blocks":[{"type":"p","html":"這次量到的 inode 走 \u003ccode>ext4_readahead()\u003c/code>，它呼叫 \u003ccode>ext4_mpage_readpages()\u003c/code>（走 iomap 的 inode 用另一條路）。它用 \u003ccode>ext4_map_blocks()\u003c/code> 把邏輯區塊換成實體區塊，能接在上一個 \u003ccode>bio\u003c/code> 後面就接，不能就送出舊的、開新的："},{"type":"code","file":"fs/ext4/readpage.c","abs":"/Volumes/LinuxSrc/linux/fs/ext4/readpage.c","title":"ext4_mpage_readpages()（節錄：組 bio）","start":137,"end":319,"lines":[{"n":271,"t":"        if (bio && (last_block_in_bio != first_block - 1 ||","off":false,"k":"c","refs":[],"state":null},{"n":272,"t":"                !fscrypt_mergeable_bio(bio, inode, pos))) {","off":false},{"n":273,"t":"        submit_and_realloc:","off":false},{"n":274,"t":"            blk_crypto_submit_bio(bio);","off":false},{"n":275,"t":"            bio = NULL;","off":false},{"n":276,"t":"        }","off":false},{"n":277,"t":"        if (bio == NULL) {","off":false},{"n":278,"t":"            /*","off":false},{"n":279,"t":"             * bio_alloc will _always_ be able to allocate a bio if","off":false},{"n":280,"t":"             * __GFP_DIRECT_RECLAIM is set, see bio_alloc_bioset().","off":false},{"n":281,"t":"             */","off":false},{"n":282,"t":"            bio = bio_alloc(bdev, bio_max_segs(nr_pages),","off":false,"k":"al","refs":[],"state":null},{"n":283,"t":"                    REQ_OP_READ, GFP_KERNEL);","off":false},{"n":284,"t":"            fscrypt_set_bio_crypt_ctx(bio, inode, pos, GFP_KERNEL);","off":false},{"n":285,"t":"            ext4_set_verity_work(bio, vi);","off":false},{"n":286,"t":"            bio->bi_iter.bi_sector = first_block \u003c\u003c (blkbits - 9);","off":false,"k":"sec","refs":[],"state":null},{"n":287,"t":"            bio->bi_end_io = mpage_end_io;","off":false,"k":"end","refs":[],"state":null},{"n":288,"t":"            if (rac)","off":false},{"n":289,"t":"                bio->bi_opf |= REQ_RAHEAD;","off":false,"k":"ra","refs":[],"state":null},{"n":290,"t":"        }","off":false},{"n":291,"t":"","off":false},{"n":292,"t":"        length = first_hole \u003c\u003c blkbits;","off":false},{"n":293,"t":"        if (!bio_add_folio(bio, folio, length, 0))","off":false,"k":"add","refs":[],"state":null},{"n":294,"t":"            goto submit_and_realloc;","off":false}],"focus":{"c":271,"al":282,"sec":286,"end":287,"ra":289,"add":293},"note":null},{"type":"p","html":"四件事寫在 \u003ccode>bio\u003c/code> 裡：裝置、起始 sector、記憶體（folio）、完成後叫誰（\u003ccode>bi_end_io\u003c/code>）。\u003ccode>REQ_RAHEAD\u003c/code> 告訴下層這是預讀，資源不夠時可以放棄。"},{"type":"fig","fig":{"type":"struct","id":"b","name":"這時的一個 bio","fields":[{"id":"x","name":"bi_bdev","val":"vda"},{"id":"y","name":"bi_iter.bi_sector","val":"2050","note":"第一個區塊 \u003c\u003c 1","cls":"hot"},{"id":"z","name":"bi_opf","val":"REQ_OP_READ | REQ_RAHEAD"},{"id":"w","name":"bi_end_io","val":"mpage_end_io","cls":"hot"}]}},{"type":"aside","kind":"deep","html":"\u003cp>ext2/3 格式的檔案不用 extent，用間接區塊。讀資料前要先讀間接區塊，這些小讀取在 trace 裡是 \u003ccode>R 548 + 2\u003c/code> 這種（1 KiB）。所以檔案的資料 bio 會在區塊邊界斷開。\u003c/p>","limit":null,"title":null},{"type":"conclude","html":"檔案系統的主要工作是「位移到 sector 的對應」，其餘交給 page cache 和 block 層。","proof":"trace 第一個資料 bio 是 \u003ccode>RA 2050 + 32\u003c/code>，\u003ccode>RA\u003c/code> 就是讀取加 \u003ccode>REQ_RAHEAD\u003c/code>。"}]},{"title":"讓等資料的人睡著，完成時一次叫醒","goal":"I/O 還在路上時不忙等，完成後所有等同一頁的人都被喚醒。","problem":"頁已經在 cache 裡，但內容還沒到。可能有好幾個 task 同時要它。","lead":null,"blocks":[{"type":"p","html":"預讀配頁時把 folio \u003cb>鎖住\u003c/b>。讀者看到沒 uptodate 的頁，就在鎖上睡覺："},{"type":"code","file":"mm/filemap.c","abs":"/Volumes/LinuxSrc/linux/mm/filemap.c","title":"filemap_update_page()（節錄：等鎖）","start":2592,"end":2646,"lines":[{"n":2605,"t":"    if (!folio_trylock(folio)) {","off":false,"k":"t","refs":[],"state":null},{"n":2606,"t":"        error = -EAGAIN;","off":false},{"n":2607,"t":"        if (iocb->ki_flags & (IOCB_NOWAIT | IOCB_NOIO))","off":false,"k":"nw","refs":[],"state":null},{"n":2608,"t":"            goto unlock_mapping;","off":false},{"n":2609,"t":"        if (!(iocb->ki_flags & IOCB_WAITQ)) {","off":false},{"n":2610,"t":"            filemap_invalidate_unlock_shared(mapping);","off":false},{"n":2611,"t":"            /*","off":false},{"n":2612,"t":"             * This is where we usually end up waiting for a","off":false},{"n":2613,"t":"             * previously submitted readahead to finish.","off":false},{"n":2614,"t":"             */","off":false},{"n":2615,"t":"            folio_put_wait_locked(folio, TASK_KILLABLE);","off":false,"k":"w","refs":[],"state":null},{"n":2616,"t":"            return AOP_TRUNCATED_PAGE;","off":false}],"focus":{"t":2605,"nw":2607,"w":2615},"note":null},{"type":"p","html":"睡之前放掉 reference，醒來後回傳 \u003ccode>AOP_TRUNCATED_PAGE\u003c/code> 讓呼叫端重新查 cache：睡著期間這頁可能已經被移除。"},{"type":"p","html":"I/O 完成時，\u003ccode>bi_end_io\u003c/code> 被呼叫："},{"type":"code","file":"fs/ext4/readpage.c","abs":"/Volumes/LinuxSrc/linux/fs/ext4/readpage.c","title":"static void __read_end_io(struct bio *bio)","start":61,"end":70,"lines":[{"n":61,"t":"static void __read_end_io(struct bio *bio)","off":false},{"n":62,"t":"{","off":false},{"n":63,"t":"    struct folio_iter fi;","off":false},{"n":64,"t":"","off":false},{"n":65,"t":"    bio_for_each_folio_all(fi, bio)","off":false},{"n":66,"t":"        folio_end_read(fi.folio, bio->bi_status == 0);","off":false,"k":"e","refs":[],"state":null},{"n":67,"t":"    if (bio->bi_private)","off":false},{"n":68,"t":"        mempool_free(bio->bi_private, ext4_verity_work_pool);","off":false},{"n":69,"t":"    bio_put(bio);","off":false,"k":"put","refs":[],"state":null},{"n":70,"t":"}","off":false}],"focus":{"e":66,"put":69},"note":null},{"type":"code","file":"mm/filemap.c","abs":"/Volumes/LinuxSrc/linux/mm/filemap.c","title":"void folio_end_read(struct folio *folio, bool success)","start":1545,"end":1558,"lines":[{"n":1545,"t":"void folio_end_read(struct folio *folio, bool success)","off":false},{"n":1546,"t":"{","off":false},{"n":1547,"t":"    unsigned long mask = 1 \u003c\u003c PG_locked;","off":false},{"n":1548,"t":"","off":false},{"n":1549,"t":"    /* Must be in bottom byte for x86 to work */","off":false},{"n":1550,"t":"    BUILD_BUG_ON(PG_uptodate > 7);","off":false},{"n":1551,"t":"    VM_BUG_ON_FOLIO(!folio_test_locked(folio), folio);","off":false},{"n":1552,"t":"    VM_BUG_ON_FOLIO(success && folio_test_uptodate(folio), folio);","off":false},{"n":1553,"t":"","off":false},{"n":1554,"t":"    if (likely(success))","off":false},{"n":1555,"t":"        mask |= 1 \u003c\u003c PG_uptodate;","off":false,"k":"u","refs":[],"state":null},{"n":1556,"t":"    if (folio_xor_flags_has_waiters(folio, mask))","off":false},{"n":1557,"t":"        folio_wake_bit(folio, PG_locked);","off":false,"k":"w","refs":[],"state":null},{"n":1558,"t":"}","off":false}],"focus":{"u":1555,"w":1557},"note":null},{"type":"p","html":"一次原子操作同時設 uptodate、清 locked，再喚醒等待者。出錯時不設 uptodate，讀者看到後回錯誤。"},{"type":"fig","fig":{"type":"flow","id":"done","title":"誰鎖、誰開","nodes":[{"id":"l","label":"預讀配頁","sub":"folio 上鎖","kind":"code","col":1,"row":1},{"id":"s","label":"讀者","sub":"睡在 PG_locked","kind":"note","col":2,"row":1},{"id":"d","label":"裝置完成","sub":"中斷","kind":"hw","col":1,"row":2},{"id":"e","label":"folio_end_read","sub":"uptodate + 解鎖 + 喚醒","kind":"code","col":2,"row":2}],"edges":[{"from":"l","to":"d","kind":"data","label":"bio"},{"from":"d","to":"e","kind":"call"},{"from":"e","to":"s","kind":"pass","label":"喚醒"}]}},{"type":"conclude","html":"\u003cb>手法：用物件自己的一個鎖位元表示「內容還沒到」，完成者解鎖即通知。\u003c/b>","proof":"\u003ccode>filemap_read\u003c/code> 在暖讀和冷讀都呼叫 257 次（256 次資料加 1 次檔尾），差別只在有沒有 \u003ccode>ext4_readahead\u003c/code> 和 \u003ccode>submit_bio\u003c/code>。","cite":[{"file":"mm/filemap.c","abs":"/Volumes/LinuxSrc/linux/mm/filemap.c","has":"folio_put_wait_locked(folio, TASK_KILLABLE);","line":2615,"approx":null}]}]},{"title":"讓讀取在出錯和並發截斷時仍然正確","goal":"讀到一半出錯時，呼叫端拿到已經讀到的部分；檔案同時被截斷時，不把舊內容重新放回 cache。","problem":"課本的 read 只有成功和失敗。實際上，1 MiB 的讀取可能前半成功、後半壞軌。另一個 CPU 也可能正在 \u003ccode>truncate\u003c/code> 或打洞，把你剛要載入的區塊收回。","lead":null,"blocks":[{"type":"p","html":"\u003ccode>filemap_read()\u003c/code> 的回傳值先看有沒有讀到東西："},{"type":"code","file":"mm/filemap.c","abs":"/Volumes/LinuxSrc/linux/mm/filemap.c","title":"filemap_read()（節錄：結尾）","start":2816,"end":2928,"lines":[{"n":2925,"t":"    file_accessed(filp);","off":false},{"n":2926,"t":"    ra->prev_pos = last_pos;","off":false,"k":"ra","refs":[],"state":null},{"n":2927,"t":"    return already_read ? already_read : error;","off":false,"k":"r","refs":[],"state":null}],"focus":{"r":2927,"ra":2926},"note":null},{"type":"p","html":"有讀到任何位元組就回傳長度，錯誤留到下一次 \u003ccode>read\u003c/code> 再出現。所以呼叫端看到比要求短的回傳值，不能當成檔尾。"},{"type":"p","html":"同步讀單一 folio 的錯誤路徑在 \u003ccode>filemap_read_folio()\u003c/code>："},{"type":"code","file":"mm/filemap.c","abs":"/Volumes/LinuxSrc/linux/mm/filemap.c","title":"static int filemap_read_folio(struct file *file, filler_t filler, …)","start":2539,"end":2563,"lines":[{"n":2539,"t":"static int filemap_read_folio(struct file *file, filler_t filler,","off":false},{"n":2540,"t":"        struct folio *folio)","off":false},{"n":2541,"t":"{","off":false},{"n":2542,"t":"    bool workingset = folio_test_workingset(folio);","off":false},{"n":2543,"t":"    unsigned long pflags;","off":false},{"n":2544,"t":"    int error;","off":false},{"n":2545,"t":"","off":false},{"n":2546,"t":"    /* Start the actual read. The read will unlock the page. */","off":false},{"n":2547,"t":"    if (unlikely(workingset))","off":false},{"n":2548,"t":"        psi_memstall_enter(&pflags);","off":false},{"n":2549,"t":"    error = filler(file, folio);","off":false,"k":"f","refs":[],"state":null},{"n":2550,"t":"    if (unlikely(workingset))","off":false},{"n":2551,"t":"        psi_memstall_leave(&pflags);","off":false},{"n":2552,"t":"    if (error)","off":false},{"n":2553,"t":"        return error;","off":false},{"n":2554,"t":"","off":false},{"n":2555,"t":"    error = folio_wait_locked_killable(folio);","off":false,"k":"w","refs":[],"state":null},{"n":2556,"t":"    if (error)","off":false},{"n":2557,"t":"        return error;","off":false},{"n":2558,"t":"    if (folio_test_uptodate(folio))","off":false,"k":"u","refs":[],"state":null},{"n":2559,"t":"        return 0;","off":false},{"n":2560,"t":"    if (file)","off":false},{"n":2561,"t":"        shrink_readahead_size_eio(&file->f_ra);","off":false,"k":"s","refs":[],"state":null},{"n":2562,"t":"    return -EIO;","off":false,"k":"e","refs":[],"state":null},{"n":2563,"t":"}","off":false}],"focus":{"f":2549,"w":2555,"u":2558,"s":2561,"e":2562},"note":null},{"type":"p","html":"沒有 uptodate 就是失敗。順手把預讀視窗縮小：裝置有壞塊時，大視窗會讓一個壞塊拖垮一大段。"},{"type":"p","html":"改檔案系統時要守兩條文件寫明的規則。第一，\u003ccode>->read_folio\u003c/code> 收到的 folio 是鎖住的，不管成功或失敗都要解鎖；漏掉解鎖，讀者會永遠睡著。第二，截斷或打洞之前要\u003cb>獨占\u003c/b>拿 \u003ccode>mapping->invalidate_lock\u003c/code>；從磁碟載入頁的一方拿共享模式。"},{"type":"fig","fig":{"type":"table","id":"lk","title":"誰拿 invalidate_lock","cols":["動作","模式","擋住什麼"],"rows":[{"cells":["read、fault、readahead 載入頁","共享","不讓截斷在載入中途收回區塊"]},{"cells":["truncate、hole punch","獨占","不讓舊的磁碟內容被重新載入"]}]}},{"type":"conclude","html":"\u003cb>手法：部分成功就回報部分成功；「填 cache」和「作廢 cache」用一把讀寫鎖分開。\u003c/b>","proof":"原始碼層面的規則；這個實驗沒有注入 I/O 錯誤。未確認：用 \u003ccode>fail_make_request\u003c/code>（需要 \u003ccode>CONFIG_FAIL_MAKE_REQUEST\u003c/code>）注入後觀察 \u003ccode>read\u003c/code> 的回傳值。","cite":[{"file":"Documentation/filesystems/locking.rst","abs":"/Volumes/LinuxSrc/linux/Documentation/filesystems/locking.rst","has":"invalidate_lock before invalidating page cache in truncate / hole punch","line":326,"approx":null},{"file":"Documentation/filesystems/vfs.rst","abs":"/Volumes/LinuxSrc/linux/Documentation/filesystems/vfs.rst","has":"once the read has completed, whether it was successful or not.","line":793,"approx":null}]}]}],"minutes":13,"prev":{"n":2,"title":"把路徑字串變成 dentry","href":"02-path-walk.html","ready":true},"nextCh":{"n":4,"title":"bio：一段 I/O 的描述","href":"04-bio.html","ready":true},"toc":[{"n":1,"title":"一個 read 接上所有檔案系統","href":"01-four-objects.html"},{"n":2,"title":"把路徑字串變成 dentry","href":"02-path-walk.html"},{"n":3,"title":"從 openat 到 page cache","href":"03-open-read.html"},{"n":4,"title":"bio：一段 I/O 的描述","href":"04-bio.html"},{"n":5,"title":"blk-mq：多佇列的送出與完成","href":"05-blk-mq.html"}],"meta":{"branch":"HEAD","commit":"87b69755cfd3","sha":"87b69755cfd30f028f8f8822a7f1ea88036f7d88","dirty":[],"generated":"2026-12-25 08:27","config":{"path":"/Users/robert/Desktop/linux-tutor/builds/b1/.config","hash":"fb5e04752e0cf64f"},"files":["fs/open.c","fs/namei.c","mm/filemap.c","mm/readahead.c","fs/ext4/readpage.c"],"variant":"Linux 7.4（87b69755cfd3），arm64，build B1","root":"/Volumes/LinuxSrc/linux"}};
+/*__END__*/
+(function () {
+'use strict';
+const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const NUM = ['零','一','二','三','四','五','六','七','八','九','十','十一','十二','十三','十四','十五','十六','十七','十八','十九','二十'];
+const cn = n => NUM[n] || String(n);
+const SVGNS = 'http://www.w3.org/2000/svg';
+const tw = (s, size) => [...String(s)].reduce((w, ch) => w + (ch.charCodeAt(0) > 0x2e80 ? size : size * 0.58), 0);
+const ref = id => (id ? ` data-ref="${esc(id)}"` : '');
+
+// theme
+const root = document.documentElement;
+try { const t = localStorage.getItem('cs-theme'); if (t) root.dataset.theme = t; } catch (e) {}
+$('#theme').onclick = () => {
+  const dark = root.dataset.theme ? root.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+  root.dataset.theme = dark ? 'light' : 'dark';
+  try { localStorage.setItem('cs-theme', root.dataset.theme); } catch (e) {}
+};
+
+// ---------- C-ish syntax highlighting (per line, with block-comment state) ----------
+const KW = new Set('if else switch case default for while do break continue return goto struct union enum typedef static inline const volatile extern sizeof fallthrough unsigned signed void register __always_inline likely unlikely'.split(' '));
+const TY = /^(u8|u16|u32|u64|s8|s16|s32|s64|__u8|__u16|__u32|__u64|__be16|__be32|__le16|__le32|int|char|bool|long|short|size_t|ssize_t|uint\d+_t|int\d+_t|float|double)$/;
+function hl(line, st) {
+  let out = '', i = 0;
+  const push = (cls, s) => { out += cls ? `<span class="tk-${cls}">${esc(s)}</span>` : esc(s); };
+  if (!st.com && /^\s*#/.test(line)) { const m = line.match(/^(\s*#\s*\w+)(.*)$/); if (m) { push('pp', m[1]); line = m[2]; } }
+  while (i < line.length) {
+    if (st.com) { const e = line.indexOf('*/', i); if (e < 0) { push('com', line.slice(i)); return out; } push('com', line.slice(i, e + 2)); i = e + 2; st.com = false; continue; }
+    const r = line.slice(i);
+    let m;
+    if (r.startsWith('//')) { push('com', r); break; }
+    if (r.startsWith('/*')) { st.com = true; push('com', '/*'); i += 2; continue; }
+    if ((m = r.match(/^"(\\.|[^"\\])*"?/)) || (m = r.match(/^'(\\.|[^'\\])*'?/))) { push('str', m[0]); i += m[0].length; continue; }
+    if ((m = r.match(/^(0[xX][0-9a-fA-F]+|\d+)[uUlL]*\b/))) { push('num', m[0]); i += m[0].length; continue; }
+    if ((m = r.match(/^[A-Za-z_]\w*/))) { const w = m[0]; push(KW.has(w) ? 'kw' : TY.test(w) ? 'ty' : null, w); i += w.length; continue; }
+    push(null, line[i]); i++;
+  }
+  return out;
+}
+
+// ---------- figures ----------
+function el(tag, attrs, parent) { const e = document.createElementNS(SVGNS, tag); for (const [k, v] of Object.entries(attrs || {})) if (v != null) e.setAttribute(k, v); if (parent) parent.appendChild(e); return e; }
+function svgText(parent, x, y, s, o = {}) { const t = el('text', { x, y, 'text-anchor': o.anchor || 'middle', 'font-size': o.size || 13, 'font-weight': o.bold ? 700 : null, class: o.cls || null, 'dominant-baseline': 'middle' }, parent); t.textContent = s; return t; }
+function marker(svg, id, color) {
+  let defs = svg.querySelector('defs') || el('defs', {}, svg);
+  if (defs.querySelector('#' + id)) return;
+  const m = el('marker', { id, viewBox: '0 0 10 10', refX: 9, refY: 5, markerWidth: 7, markerHeight: 7, orient: 'auto-start-reverse' }, defs);
+  el('path', { d: 'M0,0 L10,5 L0,10 z', style: `fill:${color}` }, m);
+}
+let UID = 0;
+
+function drawMemory(f, host, stateName) {
+  const states = f.states || [{ name: '', regions: f.regions, ptrs: f.ptrs, spans: f.spans, note: f.note }];
+  const st = states.find(s => s.name === stateName) || states[0];
+  const W = 820, barH = 58;
+  const total = st.regions.reduce((n, r) => n + r.w, 0);
+  // proportional widths with a floor wide enough for a short label, then rescale to the full width
+  const minW = Math.min(110, W / st.regions.length - 4);
+  let ws = st.regions.map(r => Math.max(minW, (r.w / total) * W));
+  const k = W / ws.reduce((a, b) => a + b, 0); ws = ws.map(w => w * k);
+  const xs = []; ws.reduce((x, w, i) => (xs[i] = x, x + w), 0);
+  let ptrs = (st.ptrs || []).map(p => { const [rid, edge] = p.at.split(':'); const i = st.regions.findIndex(r => r.id === rid); return { ...p, x: xs[i] + (edge === 'end' ? ws[i] : 0), side: p.side || 'top' }; });
+  // pointers at the same address share one label: "data_meta = data"
+  const merged = [];
+  for (const p of ptrs) { const q = merged.find(m => Math.abs(m.x - p.x) < 0.5 && m.side === p.side); if (q) { q.label += ' = ' + p.label; q.id += ' ' + p.id; } else merged.push({ ...p }); }
+  ptrs = merged;
+  // stack labels so they do not overlap
+  const levels = { top: [], bottom: [] };
+  for (const p of ptrs.sort((a, b) => a.x - b.x)) {
+    const w = tw(p.label, 13) + 14, L = levels[p.side];
+    p.lx = Math.min(Math.max(p.x, w / 2 - 14), W + 14 - w / 2);
+    let lv = 0; while (L[lv] != null && L[lv] > p.lx - w / 2 - 4) lv++;
+    L[lv] = p.lx + w / 2; p.lv = lv; p.w = w;
+  }
+  // spans: a bracket under (or over) a run of regions, e.g. "headroom 256 B" from the first to the last region it covers
+  const spans = (st.spans || []).map(s => { const a = st.regions.findIndex(r => r.id === s.from), b = st.regions.findIndex(r => r.id === s.to); return { ...s, x1: xs[a] + 2, x2: xs[b] + ws[b] - 2, side: s.side || 'bottom' }; });
+  const spanH = side => (spans.some(s => s.side === side) ? 34 : 0);
+  const topH = levels.top.length * 26 + (levels.top.length ? 18 : 6) + spanH('top'), botH = levels.bottom.length * 26 + (levels.bottom.length ? 18 : 6) + spanH('bottom');
+  const H = topH + barH + botH + 4;
+  const svg = el('svg', { viewBox: `-14 0 ${W + 28} ${H}`, role: 'img' });
+  marker(svg, 'pa' + (++UID), 'var(--ptr)'); const mid = 'pa' + UID;
+  const y0 = topH;
+  st.regions.forEach((r, i) => {
+    const g = el('g', { 'data-ref': r.id }, svg);
+    el('rect', { x: xs[i] + 1, y: y0, width: ws[i] - 2, height: barH, rx: 4, class: 'c-' + (r.cls || 'data').split(' ')[0], 'stroke-width': 1.4 }, g);
+    // 13px when it fits; narrow boxes shrink before truncating, so no information is lost. Full text is in the tooltip.
+    const room = ws[i] - 10, size = s => (tw(s, 13) <= room ? 13 : tw(s, 11.5) <= room ? 11.5 : 10.5);
+    const fit = (s, z) => { let t = String(s); while (t.length > 1 && tw(t, z) > room) t = t.slice(0, -1); return t === String(s) ? t : t.slice(0, -1) + '…'; };
+    const zl = size(r.label), zs = r.sub ? size(r.sub) : 13;
+    svgText(g, xs[i] + ws[i] / 2, y0 + (r.sub ? barH / 2 - 10 : barH / 2), fit(r.label, zl), { bold: true, size: zl });
+    if (r.sub) svgText(g, xs[i] + ws[i] / 2, y0 + barH / 2 + 11, fit(r.sub, zs), { size: zs, cls: 'm' });
+    el('title', {}, g).textContent = r.label + (r.sub ? ' · ' + r.sub : '');
+  });
+  for (const s of spans) {
+    const g = el('g', { 'data-ref': s.id }, svg), dn = s.side === 'bottom';
+    const by = dn ? y0 + barH + 8 : y0 - 8, tick = dn ? -5 : 5;
+    el('path', { d: `M${s.x1},${by + tick} L${s.x1},${by} L${s.x2},${by} L${s.x2},${by + tick}`, style: 'fill:none;stroke:var(--mute);stroke-width:1.4' }, g);
+    svgText(g, (s.x1 + s.x2) / 2, by + (dn ? 13 : -13), s.label, { size: 13, cls: 'm' });
+  }
+  for (const p of ptrs) {
+    const g = el('g', { 'data-ref': p.id }, svg);
+    const ly = p.side === 'top' ? topH - spanH('top') - 16 - p.lv * 26 : y0 + barH + spanH('bottom') + 16 + p.lv * 26;
+    const ey = p.side === 'top' ? y0 - 1 : y0 + barH + 1;
+    const sy = ly + (p.side === 'top' ? 10 : -10);
+    el('path', { d: p.lx === p.x ? `M${p.x},${sy} L${p.x},${ey}` : `M${p.lx},${sy} L${p.lx},${(sy + ey) / 2} L${p.x},${(sy + ey) / 2} L${p.x},${ey}`, style: 'stroke:var(--ptr);stroke-width:1.5;fill:none', 'marker-end': `url(#${mid})` }, g);
+    el('rect', { x: p.lx - p.w / 2, y: ly - 10, width: p.w, height: 20, rx: 10, style: 'fill:var(--panel);stroke:var(--ptr);stroke-width:1' }, g);
+    svgText(g, p.lx, ly + 1, p.label, { size: 13, cls: 'mono' });
+  }
+  host.replaceChildren(svg);
+  return st;
+}
+
+function drawFlow(f, host, ctx) {
+  const nodes = f.nodes, cols = Math.max(...nodes.map(n => n.col)) + 1, rows = Math.max(...nodes.map(n => n.row)) + 1;
+  const W = 820, padX = 12, nw = Math.min(f.nodeW || 168, (W - padX * 2) / cols - 22), nh = f.nodeH || 54, rowH = nh + (f.gapY || 46);
+  const colW = (W - padX * 2) / cols, H = rows * rowH - (f.gapY || 46) + 24;
+  // a node is as wide as its label needs (up to its column span), centred in its cell
+  const pos = {};
+  for (const n of nodes) {
+    const cell = (n.span || 1) * colW, want = Math.max(nw, tw(n.label, 13.5) + 26, n.sub ? tw(n.sub, 13) + 20 : 0);
+    const w = n.span > 1 ? cell - (colW - nw) : Math.min(cell - 10, want);
+    pos[n.id] = { x: padX + n.col * colW + (cell - w) / 2, y: 12 + n.row * rowH, w, h: nh };
+  }
+  const svg = el('svg', { viewBox: `0 0 ${W} ${H}`, role: 'img' });
+  const COL = { call: 'var(--e-call)', data: 'var(--e-data)', drop: 'var(--e-drop)', pass: 'var(--e-pass)', redirect: 'var(--e-redirect)', back: 'var(--e-back)' };
+  for (const [k, c] of Object.entries(COL)) marker(svg, `fa-${k}-${UID + 1}`, c);
+  const mu = ++UID;
+  const edgeLayer = el('g', {}, svg), nodeLayer = el('g', {}, svg), labLayer = el('g', {}, svg);
+  const center = p => ({ x: p.x + p.w / 2, y: p.y + p.h / 2 });
+  const clip = (p, q) => { // point on p's border toward q
+    const c = center(p), dx = q.x - c.x, dy = q.y - c.y; if (!dx && !dy) return c;
+    const s = Math.min(Math.abs((p.w / 2 + 3) / (dx || 1e-9)), Math.abs((p.h / 2 + 3) / (dy || 1e-9)));
+    return { x: c.x + dx * s, y: c.y + dy * s };
+  };
+  for (const e of f.edges || []) {
+    const A = pos[e.from], B = pos[e.to], kind = e.kind || 'call';
+    let d, lx, ly;
+    if (e.route === 'hv' || e.route === 'vh') {
+      const a = center(A), b = center(B);
+      const corner = e.route === 'hv' ? { x: b.x, y: a.y } : { x: a.x, y: b.y };
+      const s = clip(A, corner), t = clip(B, corner);
+      d = `M${s.x},${s.y} L${corner.x},${corner.y} L${t.x},${t.y}`; lx = corner.x; ly = corner.y;
+    } else {
+      const s = clip(A, center(B)), t = clip(B, center(A));
+      d = `M${s.x},${s.y} L${t.x},${t.y}`; lx = (s.x + t.x) / 2; ly = (s.y + t.y) / 2;
+    }
+    const g = el('g', { 'data-ref': e.id || null }, edgeLayer);
+    el('path', { d, style: `fill:none;stroke:${COL[kind]};stroke-width:${kind === 'call' ? 1.5 : 2.2}`, 'stroke-dasharray': e.dashed || kind === 'back' ? '5 4' : null, 'marker-end': `url(#fa-${kind}-${mu})` }, g);
+    if (e.label) {
+      const lg = el('g', { 'data-ref': e.id || null }, labLayer);
+      const w = tw(e.label, 13) + 12;
+      el('rect', { x: lx - w / 2, y: ly - 10, width: w, height: 20, rx: 4, style: 'fill:var(--panel);opacity:.92' }, lg);
+      svgText(lg, lx, ly + 1, e.label, { size: 13, cls: kind === 'call' ? 'm' : null }).setAttribute('style', kind === 'call' ? '' : `fill:${COL[kind]};font-weight:600`);
+    }
+  }
+  for (const n of nodes) {
+    const p = pos[n.id], href = n.href || (n.ch != null && ctx && ctx.chHref ? ctx.chHref(n.ch) : null);
+    const g = el('g', { 'data-ref': n.id, class: href ? 'go' : null, style: n.dim ? 'opacity:.4' : null }, nodeLayer);
+    if (href) g.addEventListener('click', () => { location.href = href; });
+    const kind = n.kind || 'code';
+    el('rect', { x: p.x, y: p.y, width: p.w, height: p.h, rx: kind === 'hook' ? 12 : kind === 'hw' ? 2 : 7, class: 'n-' + kind, 'stroke-width': kind === 'hook' ? 2.2 : 1.4 }, g);
+    if (kind === 'hook' && n.badge) { el('rect', { x: p.x + p.w - 48, y: p.y - 9.5, width: 46, height: 19, rx: 9.5, style: 'fill:var(--pool-ink)' }, g); svgText(g, p.x + p.w - 25, p.y, n.badge, { size: 13, bold: true }).setAttribute('style', 'fill:var(--panel)'); }
+    const fit = (s, size) => { let t = String(s); while (t.length > 1 && tw(t, size) > p.w - 12) t = t.slice(0, -1); return t === String(s) ? t : t.slice(0, -1) + '…'; };
+    svgText(g, p.x + p.w / 2, p.y + (n.sub ? p.h / 2 - 9 : p.h / 2), fit(n.label, 13.5), { bold: true, size: 13.5, cls: /[_()]/.test(n.label) ? 'mono' : null });
+    if (n.sub) svgText(g, p.x + p.w / 2, p.y + p.h / 2 + 11, fit(n.sub, 13), { size: 13, cls: 'm' });
+    el('title', {}, g).textContent = n.label + (n.sub ? '\n' + n.sub : '');
+  }
+  host.replaceChildren(svg);
+}
+
+function drawQueue(f, host) {
+  const n = f.slots.length, W = 820, sw = Math.min(96, (W - 40) / n), x0 = (W - sw * n) / 2, y0 = f.ring ? 34 : 12, sh = 46;
+  const H = y0 + sh + 26 + ((f.ptrs || []).length ? 34 : 0);
+  const svg = el('svg', { viewBox: `0 0 ${W} ${H}` });
+  marker(svg, 'qa' + (++UID), 'var(--ptr)'); const mid = 'qa' + UID;
+  f.slots.forEach((s, i) => {
+    const g = el('g', { 'data-ref': s.id }, svg);
+    el('rect', { x: x0 + i * sw + 1, y: y0, width: sw - 2, height: sh, rx: 3, class: 'c-' + (s.cls || 'free'), 'stroke-width': 1.3 }, g);
+    svgText(g, x0 + i * sw + sw / 2, y0 + sh / 2, s.label, { size: 13, bold: !!s.cls && s.cls !== 'free' });
+    svgText(g, x0 + i * sw + sw / 2, y0 + sh + 11, String(s.idx ?? i), { size: 13, cls: 'm mono' });
+  });
+  if (f.ring) el('path', { d: `M${x0 + sw * n - sw / 2},${y0} C${x0 + sw * n},${y0 - 30} ${x0},${y0 - 30} ${x0 + sw / 2},${y0 - 2}`, style: 'fill:none;stroke:var(--e-back);stroke-dasharray:5 4;stroke-width:1.4', 'marker-end': `url(#${mid})` }, svg);
+  const used = {};
+  for (const p of f.ptrs || []) {
+    const lv = used[p.at] = (used[p.at] || 0) + 1, x = x0 + p.at * sw + sw / 2, y = y0 + sh + 22 + (lv - 1) * 0;
+    const g = el('g', { 'data-ref': p.id }, svg), w = tw(p.label, 13) + 12, ox = (lv - 1) * (w / 2 + 4);
+    el('path', { d: `M${x + ox},${y + 6} L${x},${y0 + sh + 18}`, style: 'stroke:var(--ptr);stroke-width:1.4;fill:none', 'marker-end': `url(#${mid})` }, g);
+    el('rect', { x: x + ox - w / 2, y: y + 6, width: w, height: 19, rx: 9, style: 'fill:var(--panel);stroke:var(--ptr)' }, g);
+    svgText(g, x + ox, y + 16, p.label, { size: 13, cls: 'mono' });
+  }
+  host.replaceChildren(svg);
+}
+
+function htmlFig(f) {
+  if (f.type === 'chain') {
+    return `<div class="chain hx">${f.items.map(it => `<div class="it d${it.depth || 0}${it.cls ? ' cl-' + it.cls : ''}" style="margin-left:${(it.depth || 0) * 22}px"${ref(it.id)}><span class="fn">${esc(it.fn)}</span>${it.file ? `<span class="fl">${esc(it.file)}</span>` : ''}${it.note ? `<span class="nt">${it.note}</span>` : ''}</div>`).join('')}</div>`;
+  }
+  if (f.type === 'struct') {
+    const list = f.structs || [{ name: f.name, fields: f.fields }];
+    return `<div class="structs hx">${list.map(s => `<div class="struct"><div class="sn">${esc(s.name)}</div>${s.fields.map(x => x.gap != null ? `<div class="fr gap">⋯ ${esc(x.gap || '')}</div>` : `<div class="fr${x.cls ? ' cl-' + x.cls : ''}"${ref(x.id)}><span class="nm">${esc(x.name)}</span><span class="ty">${esc(x.type || '')}</span>${x.val != null ? `<span class="vl">${esc(x.val)}</span>` : ''}${x.note ? `<span class="no">${x.note}</span>` : ''}</div>`).join('')}</div>`).join('')}</div>`;
+  }
+  if (f.type === 'table') {
+    return `<div class="tbl hx"><table><thead><tr>${f.cols.map(c => `<th>${c}</th>`).join('')}</tr></thead><tbody>${f.rows.map(r => `<tr${r.cls ? ` class="cl-${r.cls}"` : ''}${ref(r.id)}>${r.cells.map(c => `<td>${c}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+  }
+  return '';
+}
+
+const FIGS = {}; // id -> {f, host, sel}
+function figure(f, ctx) {
+  const box = document.createElement('figure'); box.className = 'fig'; box.id = 'fig-' + f.id; box.dataset.ref = f.id;
+  const states = f.type === 'memory' && f.states && f.states.length > 1 ? f.states : null;
+  box.innerHTML = `<div class="ft">${f.title ? `<span class="t">${esc(f.title)}</span>` : ''}${states ? `<div class="tabs">${states.map((s, i) => `<button type="button" data-st="${esc(s.name)}" class="${i ? '' : 'on'}">${esc(s.name)}</button>`).join('')}</div>` : ''}${f.hint !== false && (states || f.type === 'flow' || f.type === 'memory') ? '<span class="fx-hint">滑過程式碼或虛線字，圖上會亮</span>' : ''}</div><div class="body"></div>${f.type === 'memory' ? '<p class="stnote"></p>' : ''}${f.caption ? `<figcaption>${f.caption}</figcaption>` : ''}`;
+  const host = $('.body', box);
+  const rec = FIGS[f.id] = { f, host, box, sel: states ? states[0].name : null };
+  rec.show = name => {
+    const st = drawMemory(f, host, name);
+    const n = $('.stnote', box); if (n) n.innerHTML = st.note || '';
+    $$('.tabs button', box).forEach(b => b.classList.toggle('on', b.dataset.st === name));
+    relight();
+  };
+  if (f.type === 'memory') { rec.show(rec.sel); $$('.tabs button', box).forEach(b => b.onclick = () => { rec.sel = b.dataset.st; rec.show(rec.sel); }); }
+  else if (f.type === 'flow') drawFlow(f, host, ctx);
+  else if (f.type === 'queue') drawQueue(f, host);
+  else if (f.type === 'svg') host.innerHTML = f.svg;
+  else host.innerHTML = htmlFig(f);
+  return box;
+}
+
+// hover linking: anything with data-ref lights every element in the same section sharing an id; data-state previews a state
+let LIT = null;
+function relight() { if (LIT) light(LIT.scope, LIT.ids, true); }
+function light(scope, ids, on) {
+  $$('[data-ref]', scope).forEach(e => { if (e.matches('figure.fig')) return; const mine = e.dataset.ref.split(/\s+/); e.classList.toggle('lit', on && mine.some(x => ids.includes(x))); });
+}
+document.addEventListener('mouseover', ev => {
+  const t = ev.target.closest('[data-ref],[data-state]'); if (!t || t.matches('figure.fig')) return;
+  const scope = t.closest('section') || document;
+  if (t.dataset.state) { const [fid, name] = t.dataset.state.split(':'); const R = FIGS[fid]; if (R && R.show) { R.preview = true; R.show(name); } }
+  if (t.dataset.ref) { LIT = { scope, ids: t.dataset.ref.split(/\s+/) }; light(scope, LIT.ids, true); }
+});
+document.addEventListener('mouseout', ev => {
+  const t = ev.target.closest('[data-ref],[data-state]'); if (!t || t.matches('figure.fig')) return;
+  if (ev.relatedTarget && t.contains(ev.relatedTarget)) return;
+  if (t.dataset.state) { const R = FIGS[t.dataset.state.split(':')[0]]; if (R && R.preview) { R.preview = false; R.show(R.sel); } }
+  if (t.dataset.ref) { light(t.closest('section') || document, [], false); LIT = null; }
+});
+// touch: tap toggles the same thing
+document.addEventListener('click', ev => {
+  const t = ev.target.closest('.code .ln[data-ref],.code .ln[data-state],span[data-ref],span[data-state]'); if (!t) return;
+  const scope = t.closest('section') || document;
+  if (t.dataset.state) { const [fid, name] = t.dataset.state.split(':'); const R = FIGS[fid]; if (R) { R.sel = name; R.show(name); } }
+  if (t.dataset.ref) { LIT = { scope, ids: t.dataset.ref.split(/\s+/) }; light(scope, LIT.ids, true); }
+});
+
+// 線上讀者連到 GitHub 上固定 commit 的檔案；從本機開檔時連到 VS Code。build 產物與 module 沒有線上來源。
+function srcHref(file, abs, sha, n) {
+  if (location.protocol === 'file:') return `vscode://file/${encodeURI(abs)}:${n}`;
+  if (!file.startsWith('apps/') && /^[0-9a-f]{40}$/.test(sha || '')) return `https://github.com/torvalds/linux/blob/${sha}/${encodeURI(file)}#L${n}`;
+  return null;
+}
+const srcLink = (file, abs, n) => { const h = srcHref(file, abs || '', D.meta && D.meta.sha, n), t = `${esc(file)}:${n}`; return h ? `<a href="${h}">${t}</a>` : t; };
+// 章與章之間、連載與逐步圖解之間的連結
+function navHtml() {
+  const N = D.nav; if (!N) return '';
+  const viz = N.viz && N.viz.length ? `<div class="nextup"><div class="lb">本章逐步圖解</div><ul>${N.viz.map(v => `<li><a href="${esc(v.href)}">${esc(v.title)}</a></li>`).join('')}</ul></div>` : '';
+  const go = (l, dir, t) => (l ? `<a class="${dir}" href="${esc(l.href)}"><small>${t}</small>${esc(l.title)}</a>` : '<span style="visibility:hidden"></span>');
+  return `${viz}<div class="pn">${go(N.prev, 'l', '← 上一章')}${go(N.next, 'r', '下一章 →')}</div>`;
+}
+const labHtml = () => (D.lab ? `<section class="sec" id="lab"><h2><span>動手改：${esc(D.lab.title)}</span></h2>${D.lab.html}<details class="aside deep"><summary>看結果</summary>${D.lab.answer}</details></section>` : '');
+
+function codeBlock(b) {
+  const div = document.createElement('div'); div.className = 'code';
+  const st = { com: false };
+  const rows = b.lines.map((l, i) => {
+    // skipped lines may open or close a block comment: we are inside one only if the next marker is a close
+    if (l.gap) { const m = b.lines.slice(i + 1).map(x => x.t || '').join('\n').match(/\/\*|\*\//); st.com = !!m && m[0] === '*/'; }
+    if (l.gap) return `<div class="gap">⋯ 略過 ${l.gap} 行</div>`;
+    const h = hl(l.t, st);
+    const attrs = (l.refs && l.refs.length ? ` data-ref="${esc(l.refs.join(' '))}"` : '') + (l.state ? ` data-state="${esc(l.state)}"` : '');
+    return `<div class="ln${l.k ? ' fx' : ''}${l.off ? ' off' : ''}"${attrs}${l.off ? ' title="這段 #if 在所說明的組態下不會編進去"' : ''}><span class="no">${l.n}</span><span class="tx">${h || ' '}</span>${l.k ? `<span class="tag">${esc(l.k)}</span>` : ''}</div>`;
+  }).join('');
+  const first = b.lines.find(l => l.n);
+  div.innerHTML = `<div class="hd"><b>${esc(b.title)}</b><span class="f">${srcLink(b.file, b.abs, first ? first.n : b.start)}</span></div><pre>${rows}</pre>${b.note ? `<div class="note">${b.note}</div>` : ''}`;
+  return div;
+}
+const citeHtml = c => (c && c.length ? `<div class="cite">出處：${c.map(x => `<span title="${esc(x.has)}">${srcLink(x.file, x.abs, x.line)}</span>`).join('、')}</div>` : '');
+const walkHtml = w => (w ? `<a class="blk-walk" href="${esc(w.href)}">→ ${esc(w.label || '一步一步看')}</a>` : '');
+
+function chapter() {
+  document.title = `第${cn(D.n)}回 ${D.title} · ${D.series.title}`;
+  $('#crumb').innerHTML = `<a href="index.html">${esc(D.series.title)}</a> · 第${cn(D.n)}回 / 共 ${D.series.count} 回`;
+  const wrap = $('#wrap');
+  const toc = document.createElement('nav'); toc.className = 'toc';
+  const items = D.sections.map((s, i) => `<a href="#s${i + 1}" data-s="${i + 1}">${i + 1}. ${esc(s.title)}</a>`).join('') + (D.verify ? `<a href="#verify" data-s="verify">驗收</a>` : '') + `<a href="#recap" data-s="recap">本回小結</a>`;
+  toc.innerHTML = `<div class="h">第${cn(D.n)}回</div>${items}<details><summary>本回目錄</summary>${items}</details>`;
+  const art = document.createElement('article');
+  art.innerHTML = `<div class="hero"><span class="no">第${cn(D.n)}回</span><h1>${esc(D.title)}</h1>${D.predict ? `<div class="aside think"><div class="lb">先猜一題</div>${D.predict.q}<details><summary>看答案</summary>${D.predict.a}</details></div>` : ''}${D.goal ? `<div class="gp"><p><b class="t">總目標</b>${D.goal}</p>${D.done ? `<p><b class="t">完成後</b>${D.done}</p>` : ''}</div>` : `<p class="q">這一回要回答：<b>${D.question}</b></p>`}<div class="meta">約 ${D.minutes} 分鐘 · ${D.sections.length} 個小節</div></div>${D.recall ? `<div class="recall"><div class="lb">上回說到</div>${D.recall}</div>` : ''}`;
+  D.sections.forEach((s, i) => {
+    const sec = document.createElement('section'); sec.className = 'sec'; sec.id = 's' + (i + 1);
+    sec.innerHTML = `<h2><span class="k">${D.n}.${i + 1}</span><span>${esc(s.title)}</span></h2>${s.lead ? `<p class="lead">${s.lead}</p>` : ''}${s.goal ? `<div class="gp"><p><b class="t">目標</b>${s.goal}</p>${s.problem ? `<p><b class="t">問題</b>${s.problem}</p>` : ''}</div>` : ''}`;
+    for (const b of s.blocks) {
+      if (b.type === 'p') { const p = document.createElement('div'); p.innerHTML = `<p>${b.html}</p>${citeHtml(b.cite)}${walkHtml(b.walk)}`; sec.append(...p.childNodes); }
+      else if (b.type === 'code') { sec.appendChild(codeBlock(b)); if (b.walk) sec.insertAdjacentHTML('beforeend', walkHtml(b.walk)); }
+      else if (b.type === 'fig') { sec.appendChild(figure(b.fig)); if (b.walk) sec.insertAdjacentHTML('beforeend', walkHtml(b.walk)); }
+      else if (b.type === 'aside' && b.kind === 'deep') sec.insertAdjacentHTML('beforeend', `<details class="aside deep"><summary>${esc(b.title || '進階（可跳過）')}</summary>${b.html}</details>`);
+      else if (b.type === 'aside' && /^GDB 實測/.test(b.title || '')) sec.insertAdjacentHTML('beforeend', `<details class="aside deep"><summary>${esc(b.title)}</summary>${b.html}</details>`);
+      else if (b.type === 'aside') {
+        const L = { analogy: '打個比方', note: '小提醒', warn: '注意', think: '想一想' }[b.kind];
+        sec.insertAdjacentHTML('beforeend', `<div class="aside ${b.kind}"><div class="lb">${esc(b.title || L)}</div>${b.html}${b.limit ? `<div class="lim"><b>比喻到這裡為止：</b>${b.limit}</div>` : ''}</div>`);
+      } else if (b.type === 'conclude') sec.insertAdjacentHTML('beforeend', `<div class="conclude"><span class="lb">結果</span>${b.html}${b.proof ? (b.proof.startsWith('未確認') ? `<span class="proof">${b.proof}</span>` : `<details class="proof"><summary>看實測值</summary>${b.proof}</details>`) : ''}</div>${citeHtml(b.cite)}`);
+    }
+    art.appendChild(sec);
+  });
+  if (D.verify) {
+    const v = document.createElement('section'); v.className = 'verify'; v.id = 'verify';
+    v.innerHTML = `<h2>驗收</h2>${D.verify}`;
+    if (D.verifyFig) v.appendChild(figure(D.verifyFig));
+    art.appendChild(v);
+  }
+  const concl = D.sections.map((s, i) => `<li><a href="#s${i + 1}">${s.blocks.find(b => b.type === 'conclude').html}</a></li>`).join('');
+  const pn = (l, dir) => !l ? '<span style="visibility:hidden"></span>' : l.ready ? `<a class="${dir}" href="${esc(l.href)}"><small>${dir === 'r' ? '下一回 →' : '← 上一回'}</small>第${cn(l.n)}回 ${esc(l.title)}</a>` : `<span class="${dir}"><small>${dir === 'r' ? '下一回（還沒寫）' : '上一回（還沒寫）'}</small>第${cn(l.n)}回 ${esc(l.title)}</span>`;
+  const m = D.meta || {};
+  art.insertAdjacentHTML('beforeend', `<div class="recap" id="recap"><h2>本回小結</h2><ol>${concl}</ol>${D.next ? `<div class="nextup"><div class="lb">下回預告</div>${D.next}</div>` : ''}</div>
+    ${D.nextCh ? '' : labHtml()}
+    <div class="pn">${pn(D.prev, 'l')}${pn(D.nextCh, 'r')}</div>${D.nextCh ? '' : navHtml()}
+    <div class="stamp">原始碼：<b>${esc(m.root || '')}</b> · ${esc(m.branch || '?')} @ <b>${esc(m.commit || '?')}</b> · 產生於 ${esc(m.generated || '')}${m.variant ? `<br>組態：${esc(m.variant)}` : ''}${m.config ? `<br>.config：${esc(m.config.path)}` : ''}${m.dirty && m.dirty.length ? `<br><span class="w">產生時這些檔案有未提交的修改：${esc(m.dirty.join('、'))}</span>` : ''}<br>程式碼片段在產生時從原始檔讀出並核對過；之後原始碼改了，執行 check.js 會指出哪一段過期。</div>`);
+  wrap.append(toc, art);
+  // TOC follows the reader
+  const links = $$('nav.toc > a');
+  const obs = new IntersectionObserver(es => { for (const e of es) if (e.isIntersecting) links.forEach(a => a.classList.toggle('on', a.getAttribute('href') === '#' + e.target.id)); }, { rootMargin: '-20% 0px -70% 0px' });
+  $$('section.sec, #verify, #recap').forEach(s => obs.observe(s));
+}
+
+function index() {
+  document.title = D.series.title;
+  $('#crumb').textContent = D.series.title;
+  $('#home').href = '../../';
+  const wrap = $('#wrap'); wrap.style.gridTemplateColumns = 'minmax(0,1fr)';
+  const art = document.createElement('article'); art.style.width = '100%'; art.style.maxWidth = '900px'; art.style.margin = '0 auto';
+  art.innerHTML = `<div class="ix-hero"><h1>${esc(D.series.title)}</h1>${D.series.subtitle ? `<div class="sub">${esc(D.series.subtitle)}</div>` : ''}${D.gist ? `<div class="gist">${D.gist}</div>` : ''}</div>${D.intro ? `<div class="tbl" style="overflow-x:auto">${D.intro}</div>` : ''}`;
+  const byN = Object.fromEntries(D.chapters.map(c => [c.n, c]));
+  if (D.map) {
+    const sec = document.createElement('section'); sec.className = 'sec'; sec.style.marginTop = '28px';
+    sec.innerHTML = '<h2><span>本章地圖</span></h2><p class="lead">點圖上的方塊可以直接跳到那一回；灰掉的是還沒寫的回。</p>';
+    const m = JSON.parse(JSON.stringify(D.map));
+    m.hint = false;
+    for (const n of m.nodes || []) if (n.ch != null && byN[n.ch] && !byN[n.ch].ready) n.dim = true;
+    sec.appendChild(figure(m, { chHref: n => (byN[n] && byN[n].ready ? byN[n].href : null) }));
+    art.appendChild(sec);
+  }
+  const list = D.chapters.map(c => {
+    const head = `<div class="h"><span class="no">第${cn(c.n)}回</span>${c.ready ? `<a class="tt" href="${esc(c.href)}">${esc(c.title)}</a>` : `<span class="tt">${esc(c.title)}</span>`}<span class="st${c.ready ? ' w' : ''}">${c.ready ? `已寫 · 約 ${c.minutes || '?'} 分鐘` : '規劃中'}</span></div><div class="q">${c.goal || c.question}</div>${c.done || c.answer ? `<div class="a">${esc(c.done || c.answer)}</div>` : ''}`;
+    const cl = c.ready && c.conclusions && c.conclusions.length ? `<details class="cl"><summary>各節結果（${c.conclusions.length}）</summary><ol>${c.conclusions.map(x => `<li>${esc(x)}</li>`).join('')}</ol></details>` : '';
+    return `<div class="ch${c.ready ? '' : ' plan'}">${head}${cl}</div>`;
+  }).join('');
+  art.insertAdjacentHTML('beforeend', `<section class="sec" style="margin-top:28px"><h2><span>目錄</span></h2><div class="chs">${list}</div></section>${labHtml()}${navHtml()}<div class="stamp">${D.variant ? `組態：${esc(D.variant)}<br>` : ''}目錄產生於 ${esc(D.generated)}</div>`);
+  wrap.appendChild(art);
+}
+
+if (!D) { document.getElementById('wrap').textContent = 'no data'; return; }
+D.kind === 'index' ? index() : chapter();
+// ?main hides every 「進階（可跳過）」 aside: the main line must still read complete without them
+if (new URLSearchParams(location.search).has('main')) $$('.aside.deep').forEach(e => e.remove());
+// ?only=s3,recap shows just those parts (for sharing or screenshots of one section)
+const only = new URLSearchParams(location.search).get('only');
+if (only) { const keep = only.split(','); $$('section.sec, #recap, #verify, .hero, .recall, .pn, .stamp, nav.toc').forEach(e => { if (!keep.includes(e.id)) e.style.display = 'none'; }); $('#wrap').style.gridTemplateColumns = 'minmax(0,1fr)'; }
+// the page is rendered by script, so jump to #s3-style links ourselves
+else if (location.hash) { const t = document.getElementById(decodeURIComponent(location.hash.slice(1))); if (t) { root.style.scrollBehavior = 'auto'; t.scrollIntoView(); root.style.scrollBehavior = ''; } }
+// narrow screens scroll wide figures sideways: start at the drawing, not at the empty margin left of it
+$$('figure.fig .body').forEach(b => { const svg = b.querySelector('svg'); if (!svg || b.scrollWidth <= b.clientWidth) return;
+  const lefts = [...svg.querySelectorAll('rect, path, text')].map(e => e.getBoundingClientRect().left).filter(Boolean);
+  if (lefts.length) b.scrollLeft = Math.max(0, Math.min(...lefts) - b.getBoundingClientRect().left - 8); });
+})();
+</script>
+</body>
+</html>
