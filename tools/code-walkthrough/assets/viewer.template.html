@@ -393,7 +393,7 @@ function showCode(fn, line) {
       last = n;
     }
     box.innerHTML = h; shownFn = fn;
-    $('codeTitle').textContent = `${F.name}  —  ${F.file}（灰色 = 這個設定下不會編譯）`;
+    $('codeTitle').textContent = `${F.name}  —  ${F.file}${/\.[chS]$/.test(F.file) ? '（灰色 = 這個設定下不會編譯）' : ''}`;
   }
   box.querySelectorAll('.act').forEach(e => e.classList.remove('act'));
   const el = box.querySelector(`[data-n="${line}"]`);
@@ -691,13 +691,13 @@ function renderDiagram(p, d, pd, showHl) {
   }
 }
 function renderDiagramLegend(p) {
-  const G = geom(p), seen = [];
+  const G = geom(p), seen = [], own = p.layout.legend || {}; // layout.legend：這張地圖自己的圖例文字
   for (const l of G.links) { const g = KIND[l.kind].g; if (!seen.includes(g)) seen.push(g); }
   const kinds = Object.keys(BOXK).filter(k => (p.layout.boxes || []).some(b => b.kind === k));
-  $('lg_' + p.id).innerHTML = kinds.map(k => `<span><svg class="dg" width="${k === 'code' || k === 'struct' ? 26 : 16}" height="15" style="min-width:0">${icon(k, 1, 13)}</svg>${esc(BOXK[k].t)}</span>`).join('') +
+  $('lg_' + p.id).innerHTML = kinds.map(k => `<span><svg class="dg" width="${k === 'code' || k === 'struct' ? 26 : 16}" height="15" style="min-width:0">${icon(k, 1, 13)}</svg>${esc(own[k] || BOXK[k].t)}</span>`).join('') +
     (kinds.length ? '<span style="flex-basis:100%;height:0"></span>' : '') + seen.map(g => {
     const k = Object.values(KIND).find(x => x.g === g);
-    return `<span><svg class="dg" width="30" height="10" style="min-width:0"><line class="lk k-${g}" x1="2" y1="5" x2="28" y2="5" stroke-width="${k.w}"${k.d ? ` stroke-dasharray="${k.d}"` : ''}/></svg>${esc(GROUPN[g])}</span>`;
+    return `<span><svg class="dg" width="30" height="10" style="min-width:0"><line class="lk k-${g}" x1="2" y1="5" x2="28" y2="5" stroke-width="${k.w}"${k.d ? ` stroke-dasharray="${k.d}"` : ''}/></svg>${esc(own[g] || GROUPN[g])}</span>`;
   }).join('') + (seen.length ? '<span>箭頭 = 由誰發起</span>' : '');
 }
 DP.filter(p => p.type === 'diagram').forEach(renderDiagramLegend);

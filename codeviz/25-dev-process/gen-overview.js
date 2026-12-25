@@ -42,7 +42,7 @@ const st = (a, lane, short, simple, text, focus, active, set, extra) => {
 T.phase('① 本機');
 st('a', 0, '指出元兇', '修好之後，先寫明是哪一次改動弄壞的。', 'commit message 加 <code>Fixes:</code>：12 碼以上的 ID 加標題。', ['me'], [], { me: '+Fixes:' });
 st('b', 0, '簽名', '作者簽名，聲明自己有權貢獻這段程式。', '<code>git commit -s</code> 加 <code>Signed-off-by:</code>。只有人能簽；AI 工具不得代加。', ['me'], [], { me: '+Fixes: +SoB(作者)' });
-st('c', 0, '自我檢查', '寄出前讓工具和測試先找錯。', '<code>checkpatch.pl</code> 任何回報都讓結束碼非 0。另外要編譯、跑測試。', ['me'], [], { me: '檢查過' });
+st('c', 0, '自我檢查', '寄出前讓工具和測試先找錯。', '<code>checkpatch.pl</code> 任何回報都讓結束碼非 0。另外要編譯、跑測試。', ['me'], [], { me: '+SoB，檢查過' });
 st('d', 0, '找人', '收件人從改到的檔案和被指控的那次改動算出來。', '<code>get_maintainer.pl</code> 讀 patch 路徑查 <code>MAINTAINERS</code>；<code>Fixes:</code> 那個 commit 的簽名者以 <code>blamed_fixes</code> 加入。', ['me'], [], {});
 T.phase('② 信件與審查');
 st('e', 0, '寄出', '修改本身寫在信裡寄給大家。', '<code>git send-email</code> 把 <code>[PATCH]</code> 寄給 maintainer 和 list，內容是本文不是附件。', ['list'], ['send'], { list: '[PATCH]' });
