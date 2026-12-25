@@ -1,0 +1,526 @@
+{
+  "page": "codestory/12-virtual-memory/01-vma.html",
+  "title": "位址空間是一本區間帳",
+  "vocab": [
+    "Linux",
+    "kernel",
+    "VMA",
+    "mm_struct",
+    "vm_area_struct",
+    "page table",
+    "PTE",
+    "mmap",
+    "munmap",
+    "mprotect",
+    "RSS",
+    "smaps",
+    "SIGSEGV",
+    "maple tree",
+    "vm_ops",
+    "vm_file",
+    "vm_flags",
+    "mmap_lock",
+    "MAP_POPULATE",
+    "匿名記憶體",
+    "缺頁",
+    "零頁",
+    "總號"
+  ],
+  "sections": [
+    {
+      "n": 1,
+      "title": "讓 kernel 記得哪些位址是合法的",
+      "probe": {
+        "id": "s1-probe",
+        "q": "page table 裡的一格 PTE，主要是用來記什麼的？",
+        "options": [
+          {
+            "text": "這個虛擬位址是不是合法的",
+            "level": "misconception",
+            "reply": "想想剛 mmap 好、還沒用過的記憶體。它的 page table 是什麼樣子？帶著這個問題往下讀。"
+          },
+          {
+            "text": "這一頁虛擬位址對到哪張實體頁",
+            "level": "solid",
+            "reply": "對，它記的是翻譯。往下讀時留意：還沒有實體頁的時候，kernel 要去哪裡查這個位址？"
+          },
+          {
+            "text": "這一頁可以讀還是可以寫",
+            "level": "partial",
+            "reply": "PTE 裡確實有權限位元。但它們是跟著翻譯一起記的，想想翻譯本身是什麼。"
+          },
+          {
+            "text": "不確定",
+            "level": "unsure",
+            "reply": "先想：CPU 拿到一個虛擬位址，要換成什麼，才能真的去讀記憶體？"
+          }
+        ],
+        "evidence": [
+          "可是 page table 只能記「已經有實體頁」的翻譯。"
+        ]
+      },
+      "confirm": [
+        {
+          "id": "s1-c1",
+          "q": "兩個位址的 PTE 都是空的，也都不在 stack 附近。寫入第一個位址，kernel 補了一頁。寫入第二個位址，程式收到 SIGSEGV。差別在哪裡？",
+          "options": [
+            {
+              "text": "第一個位址的 PTE 記著「稍後補頁」",
+              "misconception": "以為空的 PTE 還分成合法和不合法兩種",
+              "why": "題目說兩個 PTE 都是空的，裡面沒有這種記號。差別記在 page table 以外的地方。"
+            },
+            {
+              "text": "第二個位址的 page table 還沒建好",
+              "misconception": "以為 page table 沒建好就是不合法",
+              "why": "page table 可以在缺頁處理時再補。補不補，要先看這個位址合不合法。"
+            },
+            {
+              "text": "第一個在可寫的 VMA 裡，第二個不在",
+              "correct": true,
+              "why": "VMA 記「應該是什麼」。第一個位址查得到允許寫入的 VMA，所以補一頁。第二個查不到，所以送 SIGSEGV。"
+            },
+            {
+              "text": "第一個位址以前用過，第二個沒用過",
+              "misconception": "以為要先用過，位址才算合法",
+              "why": "剛 mmap、從來沒碰過的位址也是合法的。合法與否看的是有沒有登記，不是用過沒有。"
+            }
+          ],
+          "evidence": [
+            "VMA 記「應該是什麼」，page table 記「現在是什麼」。",
+            "page table 沒有翻譯，就會缺頁。這時才去查 VMA，決定補一頁還是送 SIGSEGV。"
+          ]
+        },
+        {
+          "id": "s1-c2",
+          "q": "某一頁在可讀的 VMA 裡，原本有 PTE。kernel 後來把這個 PTE 清空，CPU 裡的舊翻譯也清掉了，VMA 沒有動。程式再讀這一頁，會發生什麼事？",
+          "options": [
+            {
+              "text": "缺頁，kernel 查到 VMA 後補上一頁",
+              "correct": true,
+              "why": "PTE 是空的，所以會缺頁。VMA 還在，權限也符合，所以這次存取合法，kernel 會去補頁。"
+            },
+            {
+              "text": "收到 SIGSEGV，因為翻譯已經不見了",
+              "misconception": "把 page table 沒有翻譯當成位址不合法",
+              "why": "沒有翻譯只代表現在沒有映射。合法與否看 VMA，而 VMA 沒有動。"
+            },
+            {
+              "text": "直接讀到，硬體會改去查 VMA 樹",
+              "misconception": "以為硬體也看得懂 VMA 樹",
+              "why": "硬體查的是 page table。VMA 樹是 kernel 的軟體在查的。"
+            },
+            {
+              "text": "缺頁，kernel 會先重建一個 VMA",
+              "misconception": "以為 PTE 清空時，VMA 也跟著消失",
+              "why": "VMA 和 PTE 是分開記的。題目說 VMA 沒有動，所以不用重建。"
+            }
+          ],
+          "evidence": [
+            "VMA 記「應該是什麼」，page table 記「現在是什麼」。",
+            "page table 沒有翻譯，就會缺頁。這時才去查 VMA，決定補一頁還是送 SIGSEGV。"
+          ]
+        }
+      ],
+      "reteach": "想像一家飯店。訂房紀錄寫著哪幾間房是你的，鑰匙櫃放著已經做好的鑰匙。訂房紀錄是「應該是什麼」，鑰匙櫃是「現在有什麼」。VMA 樹是訂房紀錄，page table 是鑰匙櫃。比喻到這裡為止：先看 page table 的是硬體，不是櫃台人員。",
+      "deeper": {
+        "q": "同一個行程有 4 個 thread，它們各有一棵 VMA 樹嗎？",
+        "a": "沒有。同一行程的所有 thread 共用一個 `mm_struct`，所以共用同一棵 VMA 樹和同一份 page table。"
+      }
+    },
+    {
+      "n": 2,
+      "title": "讓一段區間帶著自己的規則",
+      "probe": {
+        "id": "s2-probe",
+        "q": "課本的記憶體區段只記起點、長度和權限。缺頁時 kernel 要補一頁，只有這三項夠嗎？",
+        "options": [
+          {
+            "text": "不夠，還不知道內容要從哪裡來",
+            "level": "solid",
+            "reply": "對。往下讀時留意：要記下內容的來源，需要哪幾個欄位？"
+          },
+          {
+            "text": "不夠，但我說不出還缺什麼",
+            "level": "partial",
+            "reply": "直覺是對的。往下讀時想想：heap 的一頁和執行檔的一頁，內容各從哪裡來？"
+          },
+          {
+            "text": "夠，知道權限就能補頁",
+            "level": "misconception",
+            "reply": "權限只說能不能存取。補上去的那一頁，裡面應該放什麼內容？"
+          },
+          {
+            "text": "不確定",
+            "level": "unsure",
+            "reply": "先想：heap 的新頁和執行檔的某一頁，補上去的內容會一樣嗎？"
+          }
+        ],
+        "evidence": [
+          "缺頁處理還需要知道：內容是全零，還是某個檔案的某個位置？"
+        ]
+      },
+      "confirm": [
+        {
+          "id": "s2-c1",
+          "q": "程式第一次讀某個位址，發生缺頁。查到的 VMA 允許讀取，它的 `vm_ops` 是 NULL。kernel 會怎麼處理？",
+          "options": [
+            {
+              "text": "當成不合法的存取，送出 SIGSEGV",
+              "misconception": "以為沒有 vm_ops 就代表這段不能用",
+              "why": "位址在 VMA 裡，權限也符合，所以是合法的存取。`vm_ops` 不是用來判斷合不合法的。"
+            },
+            {
+              "text": "當成還沒設好，等 driver 來填",
+              "misconception": "以為每個 VMA 都要有人填 vm_ops",
+              "why": "`vm_ops` 是 NULL 是正常的狀態，有明確的意思，不是還沒做完。"
+            },
+            {
+              "text": "當成檔案映射，從磁碟讀一頁進來",
+              "misconception": "以為缺頁的內容都是從檔案來的",
+              "why": "`vma_is_anonymous()` 只看 `vm_ops`。這裡是 NULL，所以不會走檔案那條路。"
+            },
+            {
+              "text": "當成匿名記憶體，由 kernel 給零頁",
+              "correct": true,
+              "why": "`vm_ops` 是 NULL，就是匿名記憶體。kernel 自己給全零的內容。"
+            }
+          ],
+          "evidence": [
+            "沒有 vm_ops 就是匿名記憶體，缺頁時 kernel 自己給零頁。"
+          ]
+        },
+        {
+          "id": "s2-c2",
+          "q": "某個 driver 支援 mmap，替 VMA 填好了 `vm_ops`，裡面有處理缺頁的 callback。程式第一次讀這段記憶體，發生缺頁。這一頁由誰提供？",
+          "options": [
+            {
+              "text": "kernel 先給零頁，driver 之後再改寫",
+              "misconception": "以為每種缺頁都先從零頁開始",
+              "why": "給零頁是匿名記憶體的處理方式。這個 VMA 有 `vm_ops`，走的是另一條路。"
+            },
+            {
+              "text": "driver，kernel 呼叫它的 callback 拿頁",
+              "correct": true,
+              "why": "有 `vm_ops`，代表內容另有來源。kernel 呼叫表裡的 callback，由 driver 處理要給哪一頁。"
+            },
+            {
+              "text": "硬體，照 `vm_page_prot` 找到裝置的頁",
+              "misconception": "把權限位元當成頁的來源",
+              "why": "`vm_page_prot` 是寫 PTE 時用的權限位元，沒有記內容從哪裡來。"
+            },
+            {
+              "text": "kernel，照 `vm_flags` 挑出合適的頁",
+              "misconception": "把權限旗標當成決定來源的欄位",
+              "why": "`vm_flags` 記的是可讀、可寫、共享這類意圖。來源要看 `vm_ops` 和 `vm_file`。"
+            }
+          ],
+          "evidence": [
+            "有 vm_ops 就呼叫它的 callback 拿頁。driver 做 mmap 支援時，填的就是這個表。"
+          ]
+        }
+      ],
+      "reteach": "想像超市的貨架標籤。標籤寫著這一格的範圍、誰可以拿，還有貨從哪裡來。店員看到空格，讀完標籤就知道下一步，不用打電話回總部問。VMA 就是這張標籤。比喻到這裡為止：標籤只提供資料，動手補頁的是處理缺頁的程式。",
+      "deeper": {
+        "q": "權限為什麼要記兩份，`vm_flags` 和 `vm_page_prot`？",
+        "a": "`vm_flags` 記意圖，例如這段可不可以寫。`vm_page_prot` 是寫 PTE 時用的硬體位元。兩者可以不同：私有的可寫映射，硬體位元可以先設成唯讀，等第一次寫入時再處理。"
+      }
+    },
+    {
+      "n": 3,
+      "title": "讓 mmap 幾乎不花記憶體",
+      "probe": {
+        "id": "s3-probe",
+        "q": "假設 mmap 當場就配置好所有的頁，還全部清零。有個程式映射 1 GiB，實際只用到 4 MiB。最大的問題是什麼？",
+        "options": [
+          {
+            "text": "沒什麼問題，反正遲早都會用到",
+            "level": "misconception",
+            "reply": "題目裡的程式只用到 4 MiB。想想其他的頁，配置和清零的工夫花到哪裡去了？"
+          },
+          {
+            "text": "mmap 會變慢，但記憶體沒有浪費",
+            "level": "partial",
+            "reply": "變慢是對的。再想一下，沒用到的那些頁，別的程式還能拿去用嗎？"
+          },
+          {
+            "text": "大部分的頁白白配置，又白白清零",
+            "level": "solid",
+            "reply": "對。往下讀時留意：mmap 當下最少要做哪些事？"
+          },
+          {
+            "text": "不確定",
+            "level": "unsure",
+            "reply": "先算一下：1 GiB 裡只用了 4 MiB，剩下的頁當場配置好，對誰有好處？"
+          }
+        ],
+        "evidence": [
+          "多數程式付了成本卻只碰一小部分"
+        ]
+      },
+      "confirm": [
+        {
+          "id": "s3-c1",
+          "q": "兩個程式各自 mmap 匿名記憶體，一個 4 KiB，一個 1 GiB。兩塊都不能併進鄰居，沒有用 MAP_POPULATE，也都還沒碰。kernel 在 mmap 裡做的事差多少？",
+          "options": [
+            {
+              "text": "差不多，都是配置並插入一個 VMA",
+              "correct": true,
+              "why": "VMA 只記範圍的起點和終點。頁和 page table 都還沒動，所以和區間多大無關。"
+            },
+            {
+              "text": "1 GiB 的要多填約 26 萬個空的 PTE",
+              "misconception": "以為 mmap 會先把 page table 鋪好",
+              "why": "`__mmap_new_vma()` 沒有碰 page table。那些格子要到缺頁時才處理。"
+            },
+            {
+              "text": "1 GiB 的要多插入約 26 萬個 VMA",
+              "misconception": "把 VMA 當成一頁一個",
+              "why": "VMA 代表一段屬性相同的區間，不是一頁。整個 1 GiB 只要一個。"
+            },
+            {
+              "text": "1 GiB 的要先挑好約 26 萬個實體頁",
+              "misconception": "以為 mmap 會先替每一頁留好實體頁",
+              "why": "mmap 沒有配置任何使用者頁，也沒有先挑好是哪幾頁。"
+            }
+          ],
+          "evidence": [
+            "整段沒有配置任何使用者頁，也沒有碰 page table。",
+            "配置一個新 VMA 並插進樹裡"
+          ]
+        },
+        {
+          "id": "s3-c2",
+          "q": "程式 mmap 512 KiB 匿名記憶體，沒有併進鄰居。接著它只寫了其中 3 頁。每頁 4 KiB，沒有用大頁。這時 smaps 裡這一段的 Size 和 Rss 是多少？",
+          "options": [
+            {
+              "text": "Size 是 12 kB，Rss 是 12 kB",
+              "misconception": "以為 Size 只算用過的部分",
+              "why": "Size 是 VMA 的大小，mmap 時就定下來了，不會因為用得少而變小。"
+            },
+            {
+              "text": "Size 是 512 kB，Rss 是 512 kB",
+              "misconception": "以為碰了其中幾頁，整段就會一起配置",
+              "why": "寫 3 頁只會讓這 3 頁有映射。其他的頁還沒碰，不算進 Rss。"
+            },
+            {
+              "text": "Size 是 512 kB，Rss 是 12 kB",
+              "correct": true,
+              "why": "Size 是 VMA 的範圍，仍是 512。Rss 是實際映射的量：3 × 4 = 12。"
+            },
+            {
+              "text": "Size 是 500 kB，Rss 是 12 kB",
+              "misconception": "把 Size 當成還沒兌現的部分",
+              "why": "512 − 12 = 500 是兩個數字的差，也就是還沒兌現的承諾。Size 本身是整段的大小。"
+            }
+          ],
+          "evidence": [
+            "Size 是 VMA 的大小。Rss 是 page table 裡實際映射的量。"
+          ]
+        }
+      ],
+      "reteach": "想像在地政事務所登記一塊地。登記簿只多一行，寫明從哪裡到哪裡。地大或地小，都是寫一行。蓋房子是另一件事，等真的要用時才動工。mmap 就是登記。比喻到這裡為止：登記時沒有準備材料，後面真的要蓋時還是可能不夠用。",
+      "deeper": {
+        "q": "想在 mmap 時就把頁準備好，該怎麼做？",
+        "a": "加上 MAP_POPULATE。kernel 建好 VMA 之後呼叫 `mm_populate()`，對整段逐頁觸發缺頁邏輯。成本沒有消失，只是提早付。"
+      }
+    },
+    {
+      "n": 4,
+      "title": "讓區間跟著權限切開又併回",
+      "probe": {
+        "id": "s4-probe",
+        "q": "一段記憶體只有一個 VMA，可讀可寫。程式只想把中間 16 頁改成唯讀。如果直接改這個 VMA 的權限，會怎樣？",
+        "options": [
+          {
+            "text": "沒問題，只有那 16 頁會變唯讀",
+            "level": "misconception",
+            "reply": "VMA 的權限是整段共用一份。改了它，前後兩邊的頁會怎樣？"
+          },
+          {
+            "text": "整段都變唯讀，前後也不能寫了",
+            "level": "solid",
+            "reply": "對。往下讀時想一下：kernel 怎麼讓中間和前後各有各的權限？"
+          },
+          {
+            "text": "會出錯，但我說不出影響到誰",
+            "level": "partial",
+            "reply": "方向對了。再想一下：這份權限管的範圍，是從哪裡到哪裡？"
+          },
+          {
+            "text": "不確定",
+            "level": "unsure",
+            "reply": "先想：一個 VMA 有幾份權限？這份權限管到哪些頁？"
+          }
+        ],
+        "evidence": [
+          "mprotect 可能只改區間中間的 16 頁。一個 VMA 只有一份 vm_flags。"
+        ]
+      },
+      "confirm": [
+        {
+          "id": "s4-c1",
+          "q": "一段 256 KiB 的匿名記憶體，用 munmap 拿掉中間 64 KiB。剩下的兩段權限相同，都是可讀可寫。為什麼它們沒有併成一個 VMA？",
+          "options": [
+            {
+              "text": "munmap 會順便改掉兩邊的權限",
+              "misconception": "以為 munmap 會影響留下來的部分",
+              "why": "實測的輸出裡，留下來的兩段都還是 rw-p，權限沒有變。"
+            },
+            {
+              "text": "中間隔著一個洞，兩段位址不相鄰",
+              "correct": true,
+              "why": "一個 VMA 只有一個起點和一個終點，中間不能有缺口。屬性相同還不夠，位址也要接在一起。"
+            },
+            {
+              "text": "kernel 只在 mprotect 時才嘗試合併",
+              "misconception": "以為合併是 mprotect 專用的動作",
+              "why": "mmap 新區間時，也會先看能不能併進鄰居。這裡不能併，和用了哪個系統呼叫無關。"
+            },
+            {
+              "text": "中間的洞自己占了一個 VMA",
+              "misconception": "把沒有映射的洞當成一種 VMA",
+              "why": "洞裡沒有任何映射，樹裡也沒有這段區間。實測的 VMA 數是 2，不是 3。"
+            }
+          ],
+          "evidence": [
+            "最後一列的兩邊權限相同，但中間隔著洞，位址不相鄰，所以不能併。"
+          ]
+        },
+        {
+          "id": "s4-c2",
+          "q": "一個 256 KiB 的匿名 VMA，可讀可寫，沒有鄰居，也還沒碰過。先把第 64 到 128 KiB 改成唯讀，再把第 128 到 192 KiB 也改成唯讀。最後有幾個 VMA？",
+          "options": [
+            {
+              "text": "2 個",
+              "misconception": "以為權限相同就會併，不管位址有沒有相鄰",
+              "why": "頭尾兩段都是可讀可寫，但中間隔著唯讀的部分，不相鄰，所以不能算成一個。"
+            },
+            {
+              "text": "5 個",
+              "misconception": "以為每次 mprotect 都固定多出兩個 VMA",
+              "why": "第一次從 1 個變 3 個沒錯。第二次改的那段緊鄰一段唯讀，不會再多兩個。"
+            },
+            {
+              "text": "4 個",
+              "misconception": "以為切開之後不會再併回去",
+              "why": "照權限的界線切，會想成四段。但中間兩段都是唯讀，而且相鄰，屬性又相同，會併成一段。"
+            },
+            {
+              "text": "3 個",
+              "correct": true,
+              "why": "結果是 0 到 64 可讀可寫、64 到 192 唯讀、192 到 256 可讀可寫。中間兩段唯讀相鄰，併成一個。"
+            }
+          ],
+          "evidence": [
+            "解法是「改之前切開，改完嘗試併回」。",
+            "flags、檔案、NUMA policy、名字都要一樣。呼叫端另外檢查位址相鄰"
+          ]
+        }
+      ],
+      "reteach": "想像用色帶標記一條走廊，每條色帶只能是一種顏色。要讓中間一段換色，就得把色帶剪開。哪天顏色又一樣了，而且兩條色帶頭尾相接，就能接回一條。VMA 就是這樣的色帶。比喻到這裡為止：能不能接回，kernel 除了權限還要比檔案、NUMA policy 和名字。",
+      "deeper": {
+        "q": "寫 kernel code 時，查到一個 VMA 指標，放掉鎖之後還能繼續用嗎？",
+        "a": "不能。放鎖之後，別的 thread 可能把這個 VMA 切開、併掉或釋放。重新拿到鎖之後，要重新查一次。"
+      }
+    },
+    {
+      "n": 5,
+      "title": "讓改帳的人和查帳的人不打架",
+      "probe": {
+        "id": "s5-probe",
+        "q": "很多 thread 會在缺頁時查 VMA，偶爾有一個 thread 做 mmap。如果查和改全部用同一把互斥鎖，會有什麼問題？",
+        "options": [
+          {
+            "text": "一個慢的 mmap 會擋住所有缺頁",
+            "level": "solid",
+            "reply": "對。往下讀時留意：寫的人怎麼只鎖住自己要改的那幾個 VMA？"
+          },
+          {
+            "text": "查的人可能看到改一半的 VMA",
+            "level": "misconception",
+            "reply": "互斥鎖一次只放一個人進來，所以看不到改一半的資料。問題在別的地方，想想等待的時間。"
+          },
+          {
+            "text": "只有查同一個 VMA 的缺頁會被擋",
+            "level": "partial",
+            "reply": "這是比較理想的狀況。但全部只有一把鎖時，查別的 VMA 的人要不要等？"
+          },
+          {
+            "text": "不確定",
+            "level": "unsure",
+            "reply": "先想：只有一把鎖時，拿著鎖的人動作很慢，其他人在做什麼？"
+          }
+        ],
+        "evidence": [
+          "全部用一把鎖很簡單，但一個慢的 mmap 會擋住所有缺頁。"
+        ]
+      },
+      "confirm": [
+        {
+          "id": "s5-c1",
+          "q": "寫者已經拿到 mmap 寫鎖，目前總號是 21。甲 VMA 記著 21，乙 VMA 記著 19，丙 VMA 記著 15。現在哪些 VMA 處在寫鎖中？",
+          "options": [
+            {
+              "text": "三個都是，因為寫者拿著 mmap 寫鎖",
+              "misconception": "以為拿到 mmap 寫鎖，每個 VMA 就自動鎖住",
+              "why": "mmap 寫鎖是第一層。寫者要改哪個 VMA，還要另外把總號抄進那個 VMA。"
+            },
+            {
+              "text": "三個都是，因為記著的都是奇數",
+              "misconception": "以為記著奇數就代表鎖住",
+              "why": "奇數只是其中一個條件。還要拿它和目前的總號比對。"
+            },
+            {
+              "text": "只有甲，因為它記著的號碼等於總號",
+              "correct": true,
+              "why": "鎖住的條件是兩個號碼相等，而且是奇數。乙和丙記著舊的號碼，寫者這次沒有鎖它們。"
+            },
+            {
+              "text": "乙和丙，因為號碼比總號舊",
+              "misconception": "把號碼不同當成鎖住",
+              "why": "方向相反。號碼對不上，代表這次沒有人鎖它們。"
+            }
+          ],
+          "evidence": [
+            "兩個號碼相等而且是奇數，代表寫鎖中。"
+          ]
+        },
+        {
+          "id": "s5-c2",
+          "q": "總號是 41，甲 VMA 記著 41。寫者放掉 mmap 寫鎖。接著另一個寫者拿到 mmap 寫鎖，但還沒對任何 VMA 上鎖。這時總號是多少，甲有沒有鎖住？",
+          "options": [
+            {
+              "text": "總號 43，甲沒有鎖住",
+              "correct": true,
+              "why": "放鎖加一變 42，再拿鎖又加一變 43。甲還記著 41，和 43 對不上，所以沒有鎖住。"
+            },
+            {
+              "text": "總號 42，甲沒有鎖住",
+              "misconception": "以為只有放鎖才會讓總號加一",
+              "why": "甲的狀態對了，但少算一次。第二個寫者拿到鎖時，總號也會加一。"
+            },
+            {
+              "text": "總號 43，甲還是鎖住的",
+              "misconception": "以為要有人清掉甲的號碼，才算解鎖",
+              "why": "總號對了。但甲記著 41，和現在的總號不相等，不符合鎖住的條件。"
+            },
+            {
+              "text": "總號 41，甲又被鎖住",
+              "misconception": "以為放鎖時總號會退回去，再拿鎖又回到原值",
+              "why": "放鎖時總號是往前加一，不是減回去。所以甲的舊號碼不會因此又對上。"
+            }
+          ],
+          "evidence": [
+            "序號再加一次，所有 VMA 的 vm_lock_seq 就全部對不上，寫鎖同時失效",
+            "留在 X、Y 的 7 仍然對不上，不用清掉。"
+          ]
+        }
+      ],
+      "reteach": "想像會議中心有一面公布欄，寫著目前的號碼。主辦人要保留哪間會議室，就在門口貼上目前的號碼。路過的人拿門口的號碼和公布欄比，一樣就代表有人保留，不能進去。總號是公布欄，`vm_lock_seq` 是門口的貼紙。比喻到這裡為止：kernel 還規定號碼要是奇數才算數。",
+      "deeper": {
+        "q": "寫者把總號抄進 VMA 之前，為什麼要先等手上的讀者離開？",
+        "a": "那些讀者已經在用這個 VMA 的範圍和權限。如果不等他們就開始改，他們可能看到改一半的內容。"
+      }
+    }
+  ]
+}
