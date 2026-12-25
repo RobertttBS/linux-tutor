@@ -1,0 +1,641 @@
+{
+  "page": "codestory/25-dev-process/06-send.html",
+  "title": "寄出去，改到被收下",
+  "vocab": [
+    "Linux",
+    "kernel",
+    "git send-email",
+    "git am",
+    "git format-patch",
+    "git range-diff",
+    "range-diff",
+    "amend",
+    "cover letter",
+    "changelog",
+    "--dry-run",
+    "--suppress-cc=all",
+    "RESEND",
+    "ping",
+    "top-posting",
+    "interleaved",
+    "Message-ID",
+    "In-Reply-To",
+    "thread",
+    "MIME",
+    "Signed-off-by",
+    "Reviewed-by",
+    "Tested-by",
+    "Fixes",
+    "Cc: stable",
+    "mainline",
+    "linux-next",
+    "regression",
+    "revert",
+    "maintainer",
+    "reviewer",
+    "mailing list",
+    "netdev",
+    "b4",
+    "patch"
+  ],
+  "sections": [
+    {
+      "n": 1,
+      "title": "讓信裡的 patch 一個字元都不變",
+      "probe": {
+        "id": "s1-probe",
+        "q": "maintainer 在信箱收到你的 patch，決定要收。你猜他怎麼把它放進自己的 git 樹？",
+        "options": [
+          {
+            "text": "把那封信交給 git 工具直接套用",
+            "level": "solid",
+            "reply": "對。往下讀時留意：信裡的每一段，套用後各跑到哪裡去？"
+          },
+          {
+            "text": "看著信，把修改手動打進檔案",
+            "level": "misconception",
+            "reply": "一個版本有上萬個 patch。往下讀時想一下：如果由工具來做，信的內容要符合什麼條件？"
+          },
+          {
+            "text": "點信裡的連結，下載附件再套用",
+            "level": "partial",
+            "reply": "有些專案這樣做。往下讀時看看，投稿指南對附件和連結怎麼說。"
+          },
+          {
+            "text": "不確定",
+            "level": "unsure",
+            "reply": "先想：如果信的內容就是 patch 本身，git 能不能直接讀它？"
+          }
+        ],
+        "evidence": [
+          "maintainer 要把你的信直接餵給 git am。"
+        ]
+      },
+      "confirm": [
+        {
+          "id": "s1-c1",
+          "q": "你只有一個 patch，沒有 cover letter。這是第二版，你想告訴 reviewer「和第一版比，多了一個檢查」。這句話不需要留在 git 歷史。該寫在信的哪裡？",
+          "options": [
+            {
+              "text": "說明的最後一段，簽名的上面",
+              "misconception": "以為整封信的文字套用後都會被丟掉",
+              "why": "說明會整段進到 commit 訊息，這句話就會留在歷史裡。"
+            },
+            {
+              "text": "標題裡，接在子系統名稱後面",
+              "misconception": "把標題當成寫版本差異的地方",
+              "why": "標題會成為 commit 的標題。版本編號可以放在方括號裡，差異說明不放標題。"
+            },
+            {
+              "text": "三條短線的下面，diff 的上面",
+              "correct": true,
+              "why": "這一段 reviewer 讀得到，`git am` 套用時會丟掉，不會進 commit。"
+            },
+            {
+              "text": "diff 裡，寫成一行程式註解",
+              "misconception": "以為 diff 裡的註解只給 reviewer 看",
+              "why": "diff 會變成檔案的改動，這句話就會留在程式碼裡。"
+            }
+          ],
+          "evidence": [
+            "附註被 git am 丟掉",
+            "附註包含 diffstat 和版本差異說明。"
+          ]
+        },
+        {
+          "id": "s1-c2",
+          "q": "審查時 Rita 問：「為什麼這裡不能拿 mutex？」你回答了。幾年後讀 `git log` 的人，很可能也會問同一個問題。寄下一版時，這個理由該寫在哪裡？",
+          "options": [
+            {
+              "text": "寫在標題和簽名之間的說明裡",
+              "correct": true,
+              "why": "說明會變成 commit 訊息。幾年後的人從 git 歷史就讀得到。"
+            },
+            {
+              "text": "寫在三條短線下面，和版本差異放一起",
+              "misconception": "以為三條短線下面的文字也會留在歷史",
+              "why": "那一段套用時會被丟掉，幾年後的人在 git 歷史裡找不到。"
+            },
+            {
+              "text": "不用再寫，回信已經在 list 上了",
+              "misconception": "以為回過信，理由就算記在 commit 裡",
+              "why": "回信有存檔，但讀 `git log` 的人不會直接看到，得自己去翻討論串。"
+            },
+            {
+              "text": "寫成 patch 的檔名，maintainer 會看到",
+              "misconception": "以為 patch 的檔名會被保留下來",
+              "why": "檔名不會進到 commit。它只是寄出前在你電腦上的名字。"
+            }
+          ],
+          "evidence": [
+            "以後的人也要知道的理由寫在上面的說明裡。",
+            "標題和說明進 commit 訊息，diff 變成檔案的改動"
+          ]
+        }
+      ],
+      "reteach": "想像寄出一份要歸檔的文件，上面貼了一張便利貼。收件的人兩樣都讀得到，歸檔時便利貼會撕掉，文件會留下。寫每一句話之前先問：歸檔之後，還有人需要它嗎？比喻到這裡為止：撕便利貼靠人判斷，`git am` 看的是固定的分隔線。",
+      "deeper": {
+        "q": "為什麼 patch 要放在信的本文，不能當附件？",
+        "a": "reviewer 要能引用任何一行，直接在下面回覆。放在附件裡就做不到。"
+      }
+    },
+    {
+      "n": 2,
+      "title": "讓練習不會寄給不該收的人",
+      "probe": {
+        "id": "s2-probe",
+        "q": "寄信工具會自動把 `Reviewed-by:` 這類 tag 裡的人加進收件人。你覺得這個行為好不好？",
+        "options": [
+          {
+            "text": "不好，每次寄信都該關掉",
+            "level": "misconception",
+            "reply": "練習時確實有風險。往下讀時想一下：正式寄新版時，審過它的人會不會想收到？"
+          },
+          {
+            "text": "很好，每次寄信都該留著",
+            "level": "partial",
+            "reply": "正式寄的時候通常是。往下讀時想一下：只想寄給自己練習時，會發生什麼事？"
+          },
+          {
+            "text": "正式寄時有用，練習時有風險",
+            "level": "solid",
+            "reply": "對。往下讀時留意：怎麼在寄出之前，就知道它加了哪些人？"
+          },
+          {
+            "text": "不確定",
+            "level": "unsure",
+            "reply": "先分成兩種情況想：正式寄給審查的人，和只寄給自己練習。各需要誰收到信？"
+          }
+        ],
+        "evidence": [
+          "正式寄的時候，這個自動加人通常是你要的。",
+          "拿掉 --dry-run，這封練習信就會寄到 stable 的公開 list。"
+        ]
+      },
+      "confirm": [
+        {
+          "id": "s2-c1",
+          "q": "patch 有 `Reviewed-by: Rita` 和 `Cc: stable` 那個 list。你用 `git send-email`，只寄給自己，加上 `--dry-run` 和 `--suppress-cc=all`。會怎樣？",
+          "options": [
+            {
+              "text": "列出 3 個收件位址，但沒有寄出",
+              "misconception": "以為 --suppress-cc=all 不影響 tag 裡的位址",
+              "why": "`--suppress-cc=all` 會讓工具不從信裡的行自動加人，所以不會是 3 個。"
+            },
+            {
+              "text": "寄出 1 封信，只有自己收到",
+              "misconception": "把 --dry-run 當成只寄給自己",
+              "why": "`--dry-run` 只列出它打算做什麼，不會真的寄。"
+            },
+            {
+              "text": "寄出，而且 Rita 和 list 都收到",
+              "misconception": "以為這兩個選項都不影響寄送",
+              "why": "兩個選項各擋住一件事：一個不自動加人，一個不真的寄出。"
+            },
+            {
+              "text": "只列出自己這個位址，沒有寄出",
+              "correct": true,
+              "why": "不從 tag 自動加人，所以只剩 `--to` 的自己。試跑只列出結果。"
+            }
+          ],
+          "evidence": [
+            "To: student@example.org",
+            "沒有 --suppress-cc=all：3 個收件位址；加了之後：只有 student@example.org。"
+          ]
+        },
+        {
+          "id": "s2-c2",
+          "q": "現在正式寄。`--to` 填 maintainer，`--cc` 填 list，留著 `--suppress-cc=all`。patch 有 `Reviewed-by: Rita`，你沒另外填她。她會直接收到嗎？",
+          "options": [
+            {
+              "text": "會，tag 裡的人預設都會被加進去",
+              "misconception": "以為 --suppress-cc=all 只在試跑時有效",
+              "why": "預設是這樣，但 `--suppress-cc=all` 正好把這個自動加人關掉了。"
+            },
+            {
+              "text": "會，只要拿掉 --dry-run 就會加她",
+              "misconception": "把 --dry-run 當成決定收件人的選項",
+              "why": "`--dry-run` 只決定寄不寄，不影響名單上有誰。"
+            },
+            {
+              "text": "不會，要自己用 --cc 填她",
+              "correct": true,
+              "why": "自動加人關掉了，名單只剩你明確填的位址。想讓她收到，就要自己加。"
+            },
+            {
+              "text": "不會，Reviewed-by 的人本來就不收信",
+              "misconception": "以為 Reviewed-by 的位址從來不會變成收件人",
+              "why": "預設情況下，工具會把 `Reviewed-by:` 的位址加進收件人。是你的選項讓她不在名單上。"
+            }
+          ],
+          "evidence": [
+            "git send-email 預設把信裡各種 tag 的位址加進收件人。",
+            "--suppress-cc=all stable-demo.patch"
+          ]
+        }
+      ],
+      "reteach": "把收件人想成兩份名單的合併。一份是你在指令裡親手填的，一份是工具從信裡讀出來的。有一個選項可以讓第二份變成空的，但碰不到第一份。另外還有一個開關只管「要不要真的寄」。遇到問題時，三件事分開看。",
+      "deeper": {
+        "q": "未公開漏洞的修正，為什麼要標 stable@kernel.org，而不是有 vger 的那個？",
+        "a": "寄到那個位址的信不會投遞到任何地方。就算工具自動把它加進收件人，也不會寄到公開的 list。"
+      }
+    },
+    {
+      "n": 3,
+      "title": "讓回覆看得懂，而且不催過頭",
+      "probe": {
+        "id": "s3-probe",
+        "q": "reviewer 對你的 patch 提了三個問題，分散在不同的行。你會怎麼回信？",
+        "options": [
+          {
+            "text": "在信的最上面，一次寫完三個回答",
+            "level": "misconception",
+            "reply": "很多信件軟體預設這樣。往下讀時想一下：讀的人要怎麼知道，哪一段在回哪一句？"
+          },
+          {
+            "text": "引用每個問題，在下面各自回答",
+            "level": "solid",
+            "reply": "對。往下讀時留意：回完之後如果沒有下文，要等多久？"
+          },
+          {
+            "text": "只回同意的部分，其他的先不提",
+            "level": "partial",
+            "reply": "至少有回應。往下讀時留意：不打算改的意見，該怎麼處理？"
+          },
+          {
+            "text": "不確定",
+            "level": "unsure",
+            "reply": "先想：如果你是 reviewer，一天看幾十封信，哪種回法讓你最快想起自己問過什麼？"
+          }
+        ],
+        "evidence": [
+          "只引用相關的幾行，在下面直接回。"
+        ]
+      },
+      "confirm": [
+        {
+          "id": "s3-c1",
+          "q": "你的 patch 寄出 16 天了，沒有任何人回覆。內容一個字都沒改，也沒有子系統的特別規定。照投稿指南，現在怎麼做比較適合？",
+          "options": [
+            {
+              "text": "標題加 RESEND，原樣再寄一次",
+              "correct": true,
+              "why": "已經超過一週，可以重寄。內容完全沒變，RESEND 說明這是同一份。"
+            },
+            {
+              "text": "回自己的信，內文只寫「ping」",
+              "misconception": "以為短短催一聲最不打擾人",
+              "why": "想問進度時，要寫出你理解的現況，請對方確認。只寫 ping，對方還是得自己查。"
+            },
+            {
+              "text": "私下寫信給 maintainer，請他先看",
+              "misconception": "以為沒人回就該改成私下聯絡",
+              "why": "私下聯絡，別人看不到，也沒辦法幫忙審。討論要留在 list 上。"
+            },
+            {
+              "text": "繼續等，滿一個月之前都不能動",
+              "misconception": "把等待的時間記得太長",
+              "why": "指南寫的是至少等一週。16 天已經符合了。"
+            }
+          ],
+          "evidence": [
+            "沒人回 | 至少等一週再 resend 或詢問",
+            "原封不動重寄 | 標題加 RESEND；有改過就不能加"
+          ]
+        },
+        {
+          "id": "s3-c2",
+          "q": "另一個 patch 寄出 18 天，沒有人回。這段期間你自己發現一個錯，改掉了一行程式。照投稿指南，現在怎麼做比較適合？",
+          "options": [
+            {
+              "text": "標題加 RESEND 再寄，因為沒人看過",
+              "misconception": "以為沒人回過就算同一版",
+              "why": "RESEND 表示內容和上次一模一樣。有沒有人回信，不影響這個意思。"
+            },
+            {
+              "text": "當成新的一版寄，並說明改了什麼",
+              "correct": true,
+              "why": "內容變了，就不是重寄。標上新的版本，並寫出差異，看過舊版的人才不會弄錯。"
+            },
+            {
+              "text": "標題不變直接寄，改動很小不用提",
+              "misconception": "以為小改動不用讓人知道",
+              "why": "收到的人會看到兩封同名的信，不知道哪一封才對，也不知道差在哪裡。"
+            },
+            {
+              "text": "不寄新的，回信說明那一行該怎麼改",
+              "misconception": "以為 maintainer 會幫忙套上口頭的修改",
+              "why": "maintainer 要套用的是完整的 patch。請他自己動手改，只會多一道工。"
+            }
+          ],
+          "evidence": [
+            "原封不動重寄 | 標題加 RESEND；有改過就不能加"
+          ]
+        }
+      ],
+      "reteach": "寄之前依序問兩個問題。第一，等夠久了嗎？第二，這份和上次寄的，有沒有任何一個字不同？第一題決定現在能不能寄，第二題決定標題要怎麼寫。",
+      "deeper": {
+        "q": "reviewer 問了一個問題，你解釋之後，他同意不用改程式。還需要做什麼嗎？",
+        "a": "Andrew Morton 建議加一段註解。他會問，下一個讀的人也可能會問，把答案留在程式裡比較好。"
+      }
+    },
+    {
+      "n": 4,
+      "title": "讓第二版一眼看出改了什麼",
+      "probe": {
+        "id": "s4-probe",
+        "q": "你用 `git commit --amend` 改了最新的 commit。你覺得原本那個 commit 會怎樣？",
+        "options": [
+          {
+            "text": "另外做出新的一個，舊的還在",
+            "level": "solid",
+            "reply": "對。往下讀時留意：要怎麼記住舊的那個？留著它有什麼用？"
+          },
+          {
+            "text": "被直接改掉，舊的內容就沒了",
+            "level": "misconception",
+            "reply": "畫面上看起來像這樣。往下讀時看一下圖：amend 之後，commit ID 有沒有變？"
+          },
+          {
+            "text": "新舊兩個都接在目前的分支上",
+            "level": "partial",
+            "reply": "舊的確實還在。往下讀時看一下圖：目前的分支上，接著的是哪一個？"
+          },
+          {
+            "text": "不確定",
+            "level": "unsure",
+            "reply": "先想：commit ID 是由內容算出來的。內容改了，ID 還會一樣嗎？"
+          }
+        ],
+        "evidence": [
+          "amend 是另做一份，舊的還在才有得比"
+        ]
+      },
+      "confirm": [
+        {
+          "id": "s4-c1",
+          "q": "第三版的 cover letter 尾端有 range-diff。第一個 commit 那行中間是 `!`，第二個 commit 那行中間是 `>`。這告訴 reviewer 什麼？",
+          "options": [
+            {
+              "text": "第一個有錯要重寫，第二個可以收",
+              "misconception": "把 range-diff 的符號當成審查結果",
+              "why": "range-diff 只比較兩版的差異，不判斷好壞。"
+            },
+            {
+              "text": "第一個被刪掉，第二個往後移了一格",
+              "misconception": "以為驚嘆號表示被移除的 commit",
+              "why": "兩個 commit 在新版裡都還在。`!` 不是刪除的意思。"
+            },
+            {
+              "text": "第一個是新增的，第二個內容有變",
+              "misconception": "把兩個符號的意思記反",
+              "why": "兩個符號的意思剛好對調了。看看教材的輸出裡，哪一行的左邊是空的。"
+            },
+            {
+              "text": "第一個內容有變，第二個是新增的",
+              "correct": true,
+              "why": "`!` 表示兩版都有、但內容不同。`>` 表示舊版沒有對應的 commit。"
+            }
+          ],
+          "evidence": [
+            "! 表示同一個 commit 的內容有變，> 表示新增的 commit。"
+          ]
+        },
+        {
+          "id": "s4-c2",
+          "q": "第一版只有 1 個 patch。做第二版時，你只在它的訊息加了一行 `Tested-by:`，程式沒動，另外新增 2 個 patch。range-diff 會有幾個 `!`、幾個 `>`？",
+          "options": [
+            {
+              "text": "0 個 `!`，2 個 `>`",
+              "misconception": "以為 range-diff 只比較程式的改動",
+              "why": "訊息也是 commit 內容的一部分。多了一行 tag，比對結果就不同。"
+            },
+            {
+              "text": "1 個 `!`，2 個 `>`",
+              "correct": true,
+              "why": "原本那個的訊息變了，所以是 `!`。新增的兩個在舊版沒有對應，都是 `>`。"
+            },
+            {
+              "text": "3 個 `!`，0 個 `>`",
+              "misconception": "以為新版裡和舊版不同的都標驚嘆號",
+              "why": "`!` 要兩版都有對應的 commit。新增的兩個在舊版找不到對象。"
+            },
+            {
+              "text": "1 個 `!`，1 個 `>`",
+              "misconception": "以為新增的 commit 會合成一筆",
+              "why": "新增的 commit 是各自列一行的，不會合併成一個。"
+            }
+          ],
+          "evidence": [
+            "! 表示同一個 commit 的內容有變，> 表示新增的 commit。",
+            "Reviewed-by: Rita Reviewer <rita@example.org>"
+          ]
+        }
+      ],
+      "reteach": "把舊版和新版的 commit 各排成一欄，再連線。先問新版的每一個：左邊有沒有對應的？沒有，就是新增。有的話再問：兩邊是不是完全一樣？照這個順序問，每一行的符號就出來了。",
+      "deeper": {
+        "q": "amend 之前，為什麼要先用分支 v1 記住舊的 commit？",
+        "a": "amend 會另做一個新的 commit。有分支指著舊的，之後才能用 `main..v1` 指出舊版，讓 range-diff 比較。"
+      }
+    },
+    {
+      "n": 5,
+      "title": "讓一串 patch 被當成一組來看",
+      "probe": {
+        "id": "s5-probe",
+        "q": "修正和它的測試是兩個 patch，要寄到每天幾百封信的 list。怎麼讓人看得出它們是一組？",
+        "options": [
+          {
+            "text": "合成一個 patch，就不會分開了",
+            "level": "misconception",
+            "reply": "這樣確實不會分開。但想一下第 3 回：一個 patch 該放幾件事？往下看有沒有別的做法。"
+          },
+          {
+            "text": "兩封信的標題寫得很像",
+            "level": "partial",
+            "reply": "標題會有幫助。往下讀時留意：信件軟體靠什麼把相關的信排在一起？"
+          },
+          {
+            "text": "讓兩封信在同一個討論串裡",
+            "level": "solid",
+            "reply": "對。往下讀時留意：誰當這一串的開頭？其他的信又掛在誰下面？"
+          },
+          {
+            "text": "不確定",
+            "level": "unsure",
+            "reply": "先想你的信箱：朋友回覆你的信時，為什麼會自動排在原信下面？"
+          }
+        ],
+        "evidence": [
+          "手法：一組相依的改動用同一個 thread 送，cover letter 寫整體理由。"
+        ]
+      },
+      "confirm": [
+        {
+          "id": "s5-c1",
+          "q": "照這一節的寄法，你寄出一組第二版，有 0/3 的 cover letter 和三個 patch。3/3 那封信的 In-Reply-To 會指向哪一封？",
+          "options": [
+            {
+              "text": "0/3，這一組的 cover letter",
+              "correct": true,
+              "why": "三封 patch 都直接回覆 cover letter，所以都並排掛在它下面。"
+            },
+            {
+              "text": "2/3，也就是它的前一封",
+              "misconception": "以為 patch 會一封接一封地回覆",
+              "why": "這樣會變成一封接一封，越掛越深。教材的輸出裡，兩封 patch 指向同一個 Message-ID。"
+            },
+            {
+              "text": "1/3，這一組的第一個 patch",
+              "misconception": "以為第一個 patch 才是討論串的開頭",
+              "why": "1/3 也只是掛在下面的一封。帶頭的是說明整組理由的那封信。"
+            },
+            {
+              "text": "第一版的 3/3，方便對照",
+              "misconception": "以為新版的 patch 要逐封回覆舊版",
+              "why": "那是另一組信。這封 patch 要掛在自己這一組的開頭下面。"
+            }
+          ],
+          "evidence": [
+            "兩封 patch 都直接回覆 cover letter，不是一封接一封。",
+            "dry-run 裡 1/2 和 2/2 的 In-Reply-To 都是 0/2 的 Message-ID。"
+          ]
+        },
+        {
+          "id": "s5-c2",
+          "q": "你的第二版有 5 個 patch。審查後只有第 2 個需要改，其他 4 個都不動。照這一節的做法，第三版該怎麼寄？",
+          "options": [
+            {
+              "text": "只寄新的 2/5，回覆在第二版下面",
+              "misconception": "以為只要補寄改過的那一封",
+              "why": "reviewer 得自己把新舊兩版拼起來，很容易拿錯。"
+            },
+            {
+              "text": "整組寄，全部回覆在第二版下面",
+              "misconception": "以為新版要接在舊的討論串裡",
+              "why": "整組寄是對的。但一直接在舊的下面，討論串會越來越深，新舊難分。"
+            },
+            {
+              "text": "整組寄，開一個新的討論串",
+              "correct": true,
+              "why": "5 個 patch 加上 cover letter 一起寄，拿到的就是完整的一組。舊版的網址寫在 cover letter 裡。"
+            },
+            {
+              "text": "寄 cover letter 和 2/5，開新的討論串",
+              "misconception": "以為沒改的 patch 可以省略不寄",
+              "why": "少了另外 4 個，這一串就不是完整的一組，沒辦法直接套用。"
+            }
+          ],
+          "evidence": [
+            "也不能只寄改過的那一封。",
+            "新版開一個新的 thread，不要回覆在舊的底下。"
+          ]
+        }
+      ],
+      "reteach": "想像把一份報告裝進資料夾。封面寫整份報告的理由，每一章都直接夾在封面後面。比喻到這裡為止：資料夾裡的紙有固定順序，信件可能先後不一地到達，所以標題還要寫第幾個、共幾個。",
+      "deeper": {
+        "q": "忘了填 cover letter 的標題就寄，會怎樣？",
+        "a": "`git send-email` 會拒絕，並說標題還是樣板的 `SUBJECT HERE`。要加 `--force` 才會照寄。"
+      }
+    },
+    {
+      "n": 6,
+      "title": "知道收下之後還沒結束",
+      "probe": {
+        "id": "s6-probe",
+        "q": "maintainer 回信說「Applied, thanks」。你覺得這時候，你的 patch 在哪裡？",
+        "options": [
+          {
+            "text": "已經在 mainline 裡了",
+            "level": "misconception",
+            "reply": "還差一段路。往下看圖時留意：mainline 的前一站是哪裡？"
+          },
+          {
+            "text": "在這位 maintainer 的樹裡",
+            "level": "solid",
+            "reply": "對。往下讀時留意：從這裡到 stable，中間還有哪幾站？"
+          },
+          {
+            "text": "在 linux-next，排隊等著進 mainline",
+            "level": "partial",
+            "reply": "linux-next 確實會拿它去試合。往下看圖時留意：它在不在往 mainline 的路上？"
+          },
+          {
+            "text": "不確定",
+            "level": "unsure",
+            "reply": "先想：回信的人有權把 patch 放進哪一棵樹？"
+          }
+        ],
+        "evidence": [
+          "本機 commit 寄到 mailing list，被 maintainer 的樹收下，再被 pull 進 mainline，最後抄回 stable。"
+        ]
+      },
+      "confirm": [
+        {
+          "id": "s6-c1",
+          "q": "netdev 昨天套用了你的 patch。今天你發現少處理一種情況，改法很簡單。該怎麼做？",
+          "options": [
+            {
+              "text": "寄新的一版，請他換掉已套用的那個",
+              "misconception": "以為套用之後還能用新版取代",
+              "why": "換掉就要改寫已經公開的歷史。netdev 不這樣做。"
+            },
+            {
+              "text": "寄一個疊在上面的修正",
+              "correct": true,
+              "why": "netdev 的歷史不改寫。已經套用的留著，再用另一個 patch 補上缺的部分。"
+            },
+            {
+              "text": "請他先從樹裡刪掉，你再重寄",
+              "misconception": "以為 maintainer 可以隨時把 commit 拿掉",
+              "why": "刪掉已套用的 commit 也是改寫歷史，別人可能已經以它為 base。"
+            },
+            {
+              "text": "先不提，等有人遇到再說",
+              "misconception": "以為收下之後的問題要等別人回報",
+              "why": "你已經知道有問題。現在就修，使用者才不用替你找出它。"
+            }
+          ],
+          "evidence": [
+            "patch 一旦套用又被發現有問題，寄一個在上面的修正，不是換掉原本那個。"
+          ]
+        },
+        {
+          "id": "s6-c2",
+          "q": "你的 patch 上個月經由 net 進了 mainline，現在是 rc4。有人回報：套用後，一張原本能用的網卡不動了。你確認是自己的 patch 造成，也找到了改法。該怎麼做？",
+          "options": [
+            {
+              "text": "請他改用別的設定，避開這個情況",
+              "misconception": "以為有替代做法就不算 regression",
+              "why": "原本能用的東西壞了，就是 regression。kernel 的第一條規則是不造成 regression。"
+            },
+            {
+              "text": "等下一個 merge window 再一起修",
+              "misconception": "以為所有修改都要等 merge window",
+              "why": "rc 期間收的就是修正。拖著不修，你的 patch 可能在穩定期被移掉。"
+            },
+            {
+              "text": "改好原本的 commit，重寄整個 patch",
+              "misconception": "以為修好的 commit 可以蓋過舊的",
+              "why": "原本的 commit 已經在公開的歷史裡，不能換掉。重寄的 patch 也套不上去。"
+            },
+            {
+              "text": "現在就寄新的修正，Fixes: 指向原 patch",
+              "correct": true,
+              "why": "這是 regression，要盡快修。新的 patch 疊在上面，`Fixes:` 指出問題是哪個 commit 引入的。"
+            }
+          ],
+          "evidence": [
+            "最嚴重的是 regression：kernel 的第一條規則是不造成 regression。修不掉的話，你的 patch 會在穩定期被移掉。",
+            "寄一個在上面的修正，不是換掉原本那個。"
+          ]
+        }
+      ],
+      "reteach": "想像已經印出去的帳本。發現某一筆記錯了，不會把那一頁撕掉重寫，因為別人已經抄了副本。做法是在後面加一筆更正。比喻到這裡為止：帳本記的是金額，commit 記的是程式的改動，更正之後還要重新測試。",
+      "deeper": {
+        "q": "一個符合規則的修正，要怎樣才會從 mainline 走到 stable？",
+        "a": "最省事的是寄的時候就加上 `Cc: stable` 那一行。它進了 mainline 之後，stable 團隊的工具會拿到它，再經過 48 小時的 review 期。"
+      }
+    }
+  ]
+}

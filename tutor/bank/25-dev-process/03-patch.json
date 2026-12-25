@@ -1,0 +1,540 @@
+{
+  "page": "codestory/25-dev-process/03-patch.html",
+  "title": "寫一個審得下去的 patch",
+  "vocab": [
+    "Linux",
+    "kernel",
+    "patch",
+    "diff",
+    "commit",
+    "commit message",
+    "git blame",
+    "git log -S",
+    "git bisect",
+    "git show",
+    "Fixes",
+    "Signed-off-by",
+    "Reviewed-by",
+    "Acked-by",
+    "Tested-by",
+    "Reported-by",
+    "Suggested-by",
+    "Co-developed-by",
+    "DCO",
+    "Developer Certificate of Origin",
+    "GPL",
+    "changelog",
+    "cover letter",
+    "KUnit",
+    "checkpatch",
+    "off-by-one",
+    "ring buffer",
+    "head",
+    "tail",
+    "netdev",
+    "AI agent",
+    "簽名"
+  ],
+  "sections": [
+    {
+      "n": 1,
+      "title": "找出是哪個 commit 弄壞的",
+      "probe": {
+        "id": "s1-probe",
+        "q": "你看到一行明顯算錯的程式，改一個字就能修好。動手之前，你覺得要先查它的歷史嗎？",
+        "options": [
+          {
+            "text": "要，現在的寫法可能有它的理由",
+            "level": "solid",
+            "reply": "對。往下讀時留意兩個工具：它們回答的問題有什麼不同？"
+          },
+          {
+            "text": "不用，錯就是錯，改好就行",
+            "level": "misconception",
+            "reply": "很多時候確實是這樣。往下讀時想一下：那一行如果是別人刻意改成這樣的，會怎樣？"
+          },
+          {
+            "text": "要，但只是為了查作者的 email",
+            "level": "partial",
+            "reply": "找到人是一個好處。往下讀時看看，那個 commit 本身還能告訴你什麼。"
+          },
+          {
+            "text": "不確定",
+            "level": "unsure",
+            "reply": "先想：如果三個月前有人特地改了這一行，你會想知道他為什麼改嗎？"
+          }
+        ],
+        "evidence": [
+          "手法：先查歷史再動手，你改掉的東西可能是別人刻意加的。"
+        ]
+      },
+      "confirm": [
+        {
+          "id": "s1-c1",
+          "q": "某函式的歷史由舊到新：甲 commit 加入函式，是對的；乙 commit 把 `<=` 改成 `<`，弄壞了；丙 commit 只改了檔頭註解。你要送修正，`Fixes:` 該寫哪一個？",
+          "options": [
+            {
+              "text": "甲，函式是它加進來的",
+              "misconception": "以為 Fixes: 要指向程式最初的來源",
+              "why": "甲加入時函式是對的。照著甲去查，看不到問題從哪裡開始。"
+            },
+            {
+              "text": "丙，修正接在它後面",
+              "misconception": "把 git 的前一個 commit 當成 Fixes: 的對象",
+              "why": "接在誰後面是 git 自己記的關係。丙沒有碰那一行，bug 在它之前就有了。"
+            },
+            {
+              "text": "乙，bug 是從它開始的",
+              "correct": true,
+              "why": "甲是好的，乙之後就壞了，所以是乙引入 bug。`Fixes:` 指的就是引入 bug 的那一次。"
+            },
+            {
+              "text": "乙和丙都寫，這兩版都是壞的",
+              "misconception": "以為每個帶有 bug 的 commit 都要列出",
+              "why": "丙只是帶著已經存在的 bug。它沒有引入任何問題。"
+            }
+          ],
+          "evidence": [
+            "第二個拿掉 -1 弄壞了，第三個只改註解。你的修正接在第三個後面，但 Fixes 指回第二個"
+          ]
+        },
+        {
+          "id": "s1-c2",
+          "q": "`git blame` 說出錯的那一行最後是戊 commit 改的。你用 `git show` 一看，戊只調整了縮排。再往前查，是丁 commit 拿掉了必要的 `+ 1`。`Fixes:` 該寫哪一個？",
+          "options": [
+            {
+              "text": "丁，它拿掉了必要的部分",
+              "correct": true,
+              "why": "丁改變了計算結果，bug 從它開始。blame 停在戊，只是因為戊最後碰過那一行。"
+            },
+            {
+              "text": "戊，blame 的結果就是答案",
+              "misconception": "把 blame 指到的 commit 當成引入 bug 的 commit",
+              "why": "blame 只回答「最後是誰改的」。戊只動縮排，計算結果沒有變。"
+            },
+            {
+              "text": "都不寫，blame 不準就沒有依據",
+              "misconception": "以為 blame 沒指對，就查不出來源",
+              "why": "blame 停錯地方，還有別的查法。題目裡已經找到弄壞它的那一次。"
+            },
+            {
+              "text": "加入這個函式的第一個 commit",
+              "misconception": "以為 Fixes: 要指向函式的第一版",
+              "why": "函式剛加入時還有那個 `+ 1`，結果是對的。"
+            }
+          ],
+          "evidence": [
+            "blame 只看最後一次改動。如果中間有人調整縮排或搬檔案，blame 會停在那個無關的 commit。",
+            "Fixes: 卻要跳過它，指向真正弄壞的 fa845bf9e880。"
+          ]
+        }
+      ],
+      "reteach": "想像水管漏水，你翻維修紀錄。要找的不是最早裝水管的人，也不是最近一次來的人，而是「那次之後開始漏」的那筆紀錄。一筆一筆問：這次之前好不好？之後好不好？比喻到這裡為止：commit 能重新取出來測試，水管沒辦法倒回去。",
+      "deeper": {
+        "q": "`git log -S` 和 `git blame` 回答的問題有什麼不同？",
+        "a": "blame 回答這一行最後是誰改的。`log -S` 回答哪些 commit 讓某個字串的出現次數改變，也就是加進來或拿掉它。"
+      }
+    },
+    {
+      "n": 2,
+      "title": "讓一個 patch 只做一件事",
+      "probe": {
+        "id": "s2-probe",
+        "q": "你把一個大改動拆成三個 patch。套完第 2 個時編不過，套完第 3 個就好了。你覺得這樣可以寄嗎？",
+        "options": [
+          {
+            "text": "可以，三個都套完是對的就好",
+            "level": "misconception",
+            "reply": "多數人只會用到最後的結果。往下讀時想一下：誰會停在第 2 個那個狀態？"
+          },
+          {
+            "text": "可以，只要在說明裡註明",
+            "level": "partial",
+            "reply": "註明總比不說好。往下讀時想一下：自動化的工具會去讀那句說明嗎？"
+          },
+          {
+            "text": "不行，每一步套完都要能編",
+            "level": "solid",
+            "reply": "對。往下讀時留意：哪個工具會停在中間？一個 patch 又該切多大？"
+          },
+          {
+            "text": "不確定",
+            "level": "unsure",
+            "reply": "先看這一節圖裡的 bisect：它停在哪一個 commit，是由你決定的嗎？"
+          }
+        ],
+        "evidence": [
+          "series 裡每一個 patch 套完都要能編、能跑"
+        ]
+      },
+      "confirm": [
+        {
+          "id": "s2-c1",
+          "q": "你要替一個函式多加一個參數。呼叫它的地方散在 12 個檔案，都要跟著補上新參數，沒有別的修改。該怎麼切？",
+          "options": [
+            {
+              "text": "一個檔案一個 patch，共 12 個",
+              "misconception": "把檔案數當成切 patch 的單位",
+              "why": "單位不是檔案數。而且函式和呼叫者沒有同時改，中間幾步會編不過。"
+            },
+            {
+              "text": "第 1 個改函式，第 2 個改全部呼叫者",
+              "misconception": "以為只要最後編得過，中間壞掉沒關係",
+              "why": "套完第 1 個時，呼叫者還在用舊參數，那一步編不過。"
+            },
+            {
+              "text": "一個 patch，只改函式，呼叫者之後再說",
+              "misconception": "以為呼叫者可以留到以後再跟上",
+              "why": "套完之後，12 個檔案都編不過。這個改動還沒有做完。"
+            },
+            {
+              "text": "一個 patch，函式和呼叫者一起改",
+              "correct": true,
+              "why": "這是邏輯上的一個改動，只是碰到很多檔案。一起改，套完就能編。"
+            }
+          ],
+          "evidence": [
+            "單位是邏輯上的一個改動，不是檔案數。改十個檔做同一件事，是一個 patch。",
+            "series 裡每一個 patch 套完都要能編、能跑"
+          ]
+        },
+        {
+          "id": "s2-c2",
+          "q": "你在同一個檔案裡做了兩件事：修好一個 crash，另外把旁邊 50 行的縮排整理好。該怎麼切？",
+          "options": [
+            {
+              "text": "一個 patch，因為只改了一個檔案",
+              "misconception": "以為同一個檔案的修改就該放一起",
+              "why": "檔案數不是單位。reviewer 得在 50 行縮排裡找那個修正。"
+            },
+            {
+              "text": "兩個 patch，修正在前，縮排在後",
+              "correct": true,
+              "why": "這是兩件事，所以分開。修正放前面，stable 才能只挑走它。"
+            },
+            {
+              "text": "兩個 patch，縮排在前，修正在後",
+              "misconception": "以為 patch 的先後順序沒有差別",
+              "why": "分成兩個是對的。但修正會疊在縮排上面，stable 只想挑修正時就不好拿。"
+            },
+            {
+              "text": "一個 patch，在說明裡分兩段寫清楚",
+              "misconception": "以為說明分段就等於分開修改",
+              "why": "說明寫得再清楚，這兩件事還是綁在一起，不能分開審，也不能分開撤回。"
+            }
+          ],
+          "evidence": [
+            "一個檔裡做兩件事，是兩個。",
+            "修 bug，順便清排版 | 兩個 patch；修正排前面"
+          ]
+        }
+      ],
+      "reteach": "切之前問兩個問題。第一，這個 patch 能不能用一句話說完，中間不出現「順便」？第二，只套到這裡就停下來，還能編、能跑嗎？兩個都答「能」，大小就對了。檔案數和行數都不在這兩個問題裡。",
+      "deeper": {
+        "q": "把程式搬到另一個檔案，同時要改它的內容，該怎麼切？",
+        "a": "先一個 patch 原樣搬過去，下一個 patch 再改內容。混在一起時，reviewer 看不出哪些行真的變了。"
+      }
+    },
+    {
+      "n": 3,
+      "title": "讓幾年後的人只讀訊息就看得懂",
+      "probe": {
+        "id": "s3-probe",
+        "q": "幾年後有人用 `git log --oneline` 找問題，只看得到標題。下面哪一個標題對他最有用？",
+        "options": [
+          {
+            "text": "Fixed the ring bug.",
+            "level": "misconception",
+            "reply": "意思有了，但少了很多線索。往下讀時數一下：這個標題缺了哪幾樣？"
+          },
+          {
+            "text": "lib: ring: fix off-by-one in space",
+            "level": "solid",
+            "reply": "對，看得出是哪一塊、做了什麼。往下讀時留意：標題之後的每一段各回答什麼問題？"
+          },
+          {
+            "text": "lib: ring: update ring.c",
+            "level": "partial",
+            "reply": "有子系統前綴，很好。往下讀時想一下：「update」告訴他做了什麼嗎？"
+          },
+          {
+            "text": "不確定",
+            "level": "unsure",
+            "reply": "把三個標題各讀一次，問自己：是哪一塊程式？發生了什麼事？"
+          }
+        ],
+        "evidence": [
+          "標題 子系統: 做什麼 | 是哪一塊、做了什麼"
+        ]
+      },
+      "confirm": [
+        {
+          "id": "s3-c1",
+          "q": "你修了一個 off-by-one，diff 只有一行。commit message 內文的第一段最該寫什麼？",
+          "options": [
+            {
+              "text": "逐字說明 diff 把哪個符號改成什麼",
+              "misconception": "以為訊息的工作是用文字重述 diff",
+              "why": "diff 自己就看得到這件事。訊息要補的是 diff 說不出來的部分。"
+            },
+            {
+              "text": "哪裡算錯，使用者會看到什麼現象",
+              "correct": true,
+              "why": "第一段回答「錯在哪、使用者看到什麼」。這些只有寫的人知道，diff 裡沒有。"
+            },
+            {
+              "text": "你花了多久、試過哪些失敗的做法",
+              "misconception": "把 commit message 當成工作日誌",
+              "why": "追這個問題的人要的是問題本身。個人的過程多半幫不上忙。"
+            },
+            {
+              "text": "這個檔案的用途和完整的發展歷史",
+              "misconception": "以為訊息要從頭介紹整個檔案",
+              "why": "用途寫在程式碼和文件裡，歷史在 git 裡。第一段要先講這次的問題。"
+            }
+          ],
+          "evidence": [
+            "第一段 | 錯在哪、使用者看到什麼",
+            "diff 只告訴你改了哪一行。它沒說：這個錯會造成什麼、你怎麼發現、怎麼確認修好了。"
+          ]
+        },
+        {
+          "id": "s3-c2",
+          "q": "有個修正的標題是「demo: fix missing unlock in demo_read()」。內文只有：「補上 unlock。讀程式碼時發現，在 x86 上測過。」後面接著 tag。內文最缺哪一項？",
+          "options": [
+            {
+              "text": "怎麼發現、怎麼測試的",
+              "misconception": "以為一句話帶過的測試說明不算數",
+              "why": "內文已經寫了讀程式碼時發現，也寫了在 x86 上測過。"
+            },
+            {
+              "text": "改了哪個檔案的第幾行",
+              "misconception": "以為訊息要重述 diff 的位置",
+              "why": "diff 裡就有，而且比文字精確。"
+            },
+            {
+              "text": "修正的做法是什麼",
+              "misconception": "把已經寫出的做法當成缺漏",
+              "why": "「補上 unlock」就是做法，已經寫了。"
+            },
+            {
+              "text": "漏掉 unlock 會造成什麼後果",
+              "correct": true,
+              "why": "讀的人不知道會卡住誰、在什麼情況下遇到，也就難判斷這個修正有多急。"
+            }
+          ],
+          "evidence": [
+            "第一段 | 錯在哪、使用者看到什麼",
+            "第二段 | 怎麼改",
+            "第三段 | 怎麼發現、怎麼測"
+          ]
+        }
+      ],
+      "reteach": "寫完後做一個測試：把 diff 蓋住，只讀訊息，看能不能依序回答三個問題。出了什麼事？怎麼處理？憑什麼相信處理好了？再把訊息蓋住只看 diff，diff 能回答的部分就不必寫太多字。",
+      "deeper": {
+        "q": "說明文字裡，為什麼寫「Restore it」而不寫「This patch restores it」？",
+        "a": "投稿指南要用祈使句，像是對程式碼下命令。這樣每個 commit 的語氣一致，也比較短。"
+      }
+    },
+    {
+      "n": 4,
+      "title": "讓每個 tag 都有明確的意思",
+      "probe": {
+        "id": "s4-probe",
+        "q": "git 的每個 commit 已經有 author 欄。你覺得為什麼還要加一行 `Signed-off-by:`？",
+        "options": [
+          {
+            "text": "簽名的人聲明自己有權貢獻它",
+            "level": "solid",
+            "reply": "對。往下讀時留意：其他 tag 也各代表某個人的話，那誰可以把它寫上去？"
+          },
+          {
+            "text": "記錄這個 patch 經過誰的手",
+            "level": "partial",
+            "reply": "這是它的作用之一。往下讀時留意：經手的人簽名時，還同時保證了什麼？"
+          },
+          {
+            "text": "只是習慣，內容和 author 重複",
+            "level": "misconception",
+            "reply": "第一行常常真的是同一個人。往下讀時看一下：簽這一行的人，聲明了什麼？"
+          },
+          {
+            "text": "不確定",
+            "level": "unsure",
+            "reply": "先想：如果有人把公司的機密程式碼貼進 kernel，author 欄能說明他有沒有權利嗎？"
+          }
+        ],
+        "evidence": [
+          "Signed-off-by: 代表簽名者認可 DCO"
+        ]
+      },
+      "confirm": [
+        {
+          "id": "s4-c1",
+          "q": "reviewer 在 list 上回了幾個問題，你都解答了，他沒有再回信，也沒有給任何 tag。你要寄下一版，能替他加 `Reviewed-by:` 嗎？",
+          "options": [
+            {
+              "text": "能，他確實看過也問過問題了",
+              "misconception": "把參與過討論當成給了 Reviewed-by",
+              "why": "看過不等於認為可以收。`Reviewed-by:` 是一份聲明，要由他自己決定要不要給。"
+            },
+            {
+              "text": "不能，要等他明確給出這個 tag",
+              "correct": true,
+              "why": "這個 tag 代表他的承諾：做過技術審查，認為值得收。沒有他的同意，不能替他說。"
+            },
+            {
+              "text": "能，他沒回信就代表沒有意見",
+              "misconception": "把沉默當成同意",
+              "why": "沉默可能只是在忙。聲明的內容包含「回應令人滿意」，這要由他說。"
+            },
+            {
+              "text": "不能，但可以改替他加 Tested-by",
+              "misconception": "以為換一個 tag 就不用徵求同意",
+              "why": "`Tested-by:` 代表他在某個環境測過。他沒說測過，而且這個 tag 也要先問。"
+            }
+          ],
+          "evidence": [
+            "Reviewed-by: | 做過技術審查，認為可以收（有書面聲明） | 要",
+            "tag 是別人的名字和承諾，不能代填"
+          ]
+        },
+        {
+          "id": "s4-c2",
+          "q": "一位使用者私下寫信告訴你一個 bug。他從來沒有貢獻過 kernel。你修好了，想用 `Reported-by:` 感謝他。可以直接加上他的名字和 email 嗎？",
+          "options": [
+            {
+              "text": "可以，Reported-by 一律不用先問",
+              "misconception": "以為 Reported-by 沒有條件就能免問",
+              "why": "免問是有條件的：曾用這個姓名和位址貢獻過，而且這次是公開回報。他兩個都不符合。"
+            },
+            {
+              "text": "可以，感謝別人不算替他做承諾",
+              "misconception": "以為善意的 tag 就不需要同意",
+              "why": "tag 裡的姓名和 email 會永久公開。他是私下寫信，未必想公開。"
+            },
+            {
+              "text": "不行，要先問過他，同意了再加",
+              "correct": true,
+              "why": "他沒有貢獻過，這次也不是公開回報，不符合免問的條件。所以要先得到他的同意。"
+            },
+            {
+              "text": "不行，這個 tag 只能由他本人加",
+              "misconception": "把 Signed-off-by 的規則套到所有 tag",
+              "why": "只能本人加的是 `Signed-off-by:`。`Reported-by:` 可以由你加，前提是符合規定。"
+            }
+          ],
+          "evidence": [
+            "曾用這個姓名和位址貢獻過 kernel，且這次是公開回報，才可免",
+            "tag 裡的 email 會永久公開。"
+          ]
+        }
+      ],
+      "reteach": "把每個 tag 想成一句有引號的話，前面寫著某個人的名字。你要在公開文件裡引用某人說「我審過了」，就得先確定他真的這樣說，也願意公開。比喻到這裡為止：少數 tag 有寫明的例外，要對照表格一條一條確認。",
+      "deeper": {
+        "q": "下一版改了很多，上一版拿到的 `Reviewed-by:` 可以留著嗎？",
+        "a": "要拿掉，並在 changelog 說明。他審的是舊的內容，沒有替新的內容背書。"
+      }
+    },
+    {
+      "n": 5,
+      "title": "讓 AI 幫忙時責任仍在人身上",
+      "probe": {
+        "id": "s5-probe",
+        "q": "AI 幫你寫的程式被收進 kernel，後來發現有授權問題。依你的直覺，誰要負責？",
+        "options": [
+          {
+            "text": "做出那個 AI 工具的公司",
+            "level": "misconception",
+            "reply": "很多人會這樣想。往下讀時留意文件的用詞：它把責任放在哪一種角色身上？"
+          },
+          {
+            "text": "收下 patch 的 maintainer",
+            "level": "partial",
+            "reply": "他確實也會簽名。往下讀時看一下：在他之前，誰已經先做了聲明？"
+          },
+          {
+            "text": "把 patch 送出來的人",
+            "level": "solid",
+            "reply": "對。往下讀時留意：要負這個責任，送出之前得做哪些事？"
+          },
+          {
+            "text": "不確定",
+            "level": "unsure",
+            "reply": "回想上一節的 DCO：它是一份聲明。什麼樣的對象才能做法律上的聲明？"
+          }
+        ],
+        "evidence": [
+          "Taking full responsibility for the contribution"
+        ]
+      },
+      "confirm": [
+        {
+          "id": "s5-c1",
+          "q": "AI 助手替你寫了一個完整的新函式，你逐行審過、測過，也確認授權沒問題。寄出時該怎麼處理？",
+          "options": [
+            {
+              "text": "由 AI 和你各簽一行 Signed-off-by",
+              "misconception": "以為誰寫了程式，誰就該簽名",
+              "why": "AI agent 不得加 `Signed-off-by:`。這是法律聲明，只有人能做。"
+            },
+            {
+              "text": "只有你簽，不提 AI，因為你審過了",
+              "misconception": "以為自己審過就不必揭露工具",
+              "why": "審過是必要的，但不能代替揭露。工具寫出一個函式，屬於要說明的範圍。"
+            },
+            {
+              "text": "不簽名，註明是 AI 產生的就好",
+              "misconception": "以為揭露可以代替簽名",
+              "why": "少了人的簽名，就沒有人聲明這份貢獻的來源和授權。"
+            },
+            {
+              "text": "只有你簽，並在 changelog 說明",
+              "correct": true,
+              "why": "你負責審查並簽名，同時讓別人知道工具做了哪些部分。兩件事都要做。"
+            }
+          ],
+          "evidence": [
+            "AI agents MUST NOT add Signed-off-by tags. Only humans can legally",
+            "工具產生了有份量的內容（寫出一個函式、寫 changelog、翻譯 changelog），就在 changelog 或 cover letter 說明。"
+          ]
+        },
+        {
+          "id": "s5-c2",
+          "q": "程式全是你自己寫的。你把 patch 交給 AI，請它寫出整份 changelog，你讀過後覺得正確。寄出時該怎麼處理？",
+          "options": [
+            {
+              "text": "你簽名，並說明 changelog 由工具產生",
+              "correct": true,
+              "why": "寫出整份 changelog 也算有份量的內容，所以要說明。內容由你確認，簽名的也是你。"
+            },
+            {
+              "text": "你簽名，不用說明，程式是自己寫的",
+              "misconception": "以為只有程式碼由 AI 寫才要揭露",
+              "why": "要不要說明，不只看程式碼。文件把寫 changelog 也列在範圍內。"
+            },
+            {
+              "text": "你簽名，不用說明，這和改錯字一樣",
+              "misconception": "把產生整份文字當成瑣碎的幫忙",
+              "why": "改錯字是調整已經有的文字。這裡整份文字都是工具寫的。"
+            },
+            {
+              "text": "程式由你簽，changelog 由 AI 簽",
+              "misconception": "以為簽名可以依段落分給不同作者",
+              "why": "簽名不會分成兩部分，而且 AI agent 不能簽。整份貢獻都由你負責。"
+            }
+          ],
+          "evidence": [
+            "工具產生了有份量的內容（寫出一個函式、寫 changelog、翻譯 changelog），就在 changelog 或 cover letter 說明。",
+            "改錯字、補完識別字這類瑣碎幫忙不在範圍內。"
+          ]
+        }
+      ],
+      "reteach": "把問題拆成兩個，分開回答。第一：誰能為整份貢獻作保？第二：讀的人需不需要知道某一部分是工具做的？第一題看的是「能不能負責」，第二題看的是「工具做的份量」。兩題的答案互不取代。",
+      "deeper": {
+        "q": "AI 幫你找到一個 bug，也寫好修正，可以讓它直接寄到 list 嗎？",
+        "a": "不可以。文件寫明 AI 助手自己絕不能寄出任何東西，結果要先交給回報的人看過。"
+      }
+    }
+  ]
+}
