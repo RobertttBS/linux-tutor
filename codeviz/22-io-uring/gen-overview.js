@@ -33,7 +33,7 @@ v.sq = one(null, 1, 1);
 st('take', '<code>io_submit_sqes()</code> 讀 tail、逐個取出 SQE 裝成 <code>io_kiocb</code>，最後推 <code>sq.head</code>。', { short: '取件', simple: 'kernel 把工作拿走。', active: ['take'] });
 st('issue', '每個請求先以 <code>IO_URING_F_NONBLOCK</code> 執行。做得完就完成。', { short: '先試', simple: '提交的人自己先做一次。', active: ['issue', 'look'],
   drill: { page: 'detail.html', short: '命中：issue', label: '同一個 read 的命中與未命中' } });
-st('poll', '回 <code>-EAGAIN</code> 時分流：可 poll 的掛 poll，其他交 io-wq。page cache 未命中的 buffered 讀在 <code>io_read</code> 裡自己掛解鎖 callback，不走到這裡。', { short: '分流', simple: '做不完的，換一種便宜的等法。', active: ['arm'] });
+st('poll', '回 <code>-EAGAIN</code> 時分流：可 poll 的掛 poll，其他交 io-wq。page cache 未命中的 buffered 讀在 <code>io_read</code> 裡自己掛解鎖 callback，不走到這裡。', { short: '分流', simple: '做不完的，換一種便宜的等法。', focus: ['core'] });
 st('tw', '事件到了，callback 只把請求放進提交者的 task_work 清單，回到原本的 thread 再執行。', { short: '回原 thread', simple: '通知的人只留待辦，不代做。', active: ['queue', 'run'] });
 v.cq = one(['R', 'good'], 0, 1);
 st('post', '完成的請求批次寫 CQE、release store <code>cq.tail</code>。應用程式讀環即可，不必再進 kernel。', { short: '完成', simple: '結果放進另一個環。', active: ['post', 'reap'] });

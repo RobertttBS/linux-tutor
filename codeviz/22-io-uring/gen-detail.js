@@ -74,7 +74,7 @@ function snap(h) {
         pc: s.folio ? (s.folio.up ? 'uptodate' : '鎖住，讀取中') : '沒有', disk: s.disk, tw: s.tw.length ? s.tw.join(' ') : '空' },
       rings: { sq: ring(s.sqe ? ['R', 'need'] : null, s.sqH, s.sqT), cq: ring(s.cqe ? ['R', 'good'] : null, s.cqH, s.cqT) },
     },
-    mem: { items: [folio, { id: 'wq', shape: 'array', label: 'folio 的 waitqueue', index: false,
+    mem: { items: [folio, { id: 'wq', shape: 'array', label: 'waitqueue', index: false,
       cells: s.waiters.length ? s.waiters.map((w) => [w, 'need']) : [['空', 'ff']] }] },
     req: { ki_flags: s.flags.length ? s.flags.join(' | ') : '0', ret: s.ret, 'cqe.res': s.res, '讀取嘗試次數': s.reads },
   };
@@ -110,7 +110,7 @@ function complete(label) {
 function submit(label) {
   s.sqe = true; s.sqT = 1; s.user = 'tail=1';
   st('take', `應用程式填好一個 <code>IORING_OP_READ</code>、推 <code>sq.tail</code>，呼叫 <code>io_uring_enter</code>。<code>io_submit_sqes()</code> 取出這個 SQE，裝進 <code>io_kiocb</code>。`, {
-    short: label + '：取 SQE', simple: 'kernel 從提交環拿走一件工作。', hl: { active: ['fill', 'take'] } });
+    short: label + '：取 SQE', simple: 'kernel 從提交環拿走一件工作。', hl: { active: ['fill', 'enter', 'take'] } });
   s.sqe = false; s.sqH = 1; s.core = 'issue';
   st('issue', `<code>io_queue_sqe()</code> 帶 <code>IO_URING_F_NONBLOCK | IO_URING_F_COMPLETE_DEFER</code> 呼叫 opcode 的 <code>issue</code>，對 READ 就是 <code>io_read()</code>。`, {
     short: label + '：issue', simple: '提交的人自己先做一次。', hl: { active: ['issue'] } });
@@ -128,7 +128,7 @@ submit('未中');
 readOnce('未中');
 s.folio = { up: false, locked: true }; s.disk = '讀取中';
 st('ra', `查不到 folio。即使帶 <code>NOWAIT</code>，<code>filemap_get_pages()</code> 仍然呼叫 <code>page_cache_sync_ra()</code>（在 <code>memalloc_noio</code> 保護下），配出鎖住的 folio 並送出磁碟讀取。`, {
-  short: '送出讀取', simple: '資料不在，先請磁碟去拿。', hl: { active: ['look', 'io'], focus: ['pc'] } });
+  short: '送出讀取', simple: '資料不在，先請磁碟去拿。', hl: { active: ['look'], focus: ['pc', 'disk'] } });
 s.ret = '-EAGAIN'; s.rw = '-EAGAIN';
 st('try1', `<code>filemap_update_page()</code> 的 <code>folio_trylock()</code> 失敗。帶 <code>IOCB_NOWAIT</code> 就回 <code>-EAGAIN</code>，不等。`, {
   short: '第一次 EAGAIN', simple: '磁碟還沒讀完，不在原地等。', hl: { focus: ['pc'] },
@@ -141,7 +141,7 @@ s.flags = ['IOCB_WAITQ']; s.ret = 0; s.rw = 'WAITQ';
 st('setw', `設 <code>IOCB_WAITQ</code>、清 <code>IOCB_NOWAIT</code>，把等待項目的 callback 設成 <code>io_async_buf_func</code>。`, {
   short: '換成 callback 模式', simple: '改成：讀不到就留下聯絡方式。', hl: { focus: ['rw'] } });
 s.reads++;
-s.waiters = ['io_async_buf_func（本請求）']; s.wake = '已掛上';
+s.waiters = ['本請求']; s.wake = '已掛上';
 st('add', `同一次 issue 裡再讀一次。又碰到鎖住的 folio，這次 <code>__folio_lock_async()</code> 把等待項目掛進 folio 的 waitqueue。`, {
   short: '掛 callback', simple: '在那一頁上掛一張「好了叫我」。', hl: { active: ['arm'], focus: ['pc'] } });
 s.ret = '-EIOCBQUEUED';
@@ -155,9 +155,9 @@ st('skip', `<code>io_read</code> 回 <code>IOU_ISSUE_SKIP_COMPLETE</code>：現�
   answer: '沒有。只剩 folio 的 waitqueue 上一個項目。' });
 s.folio = { up: true, locked: false }; s.disk = '完成'; s.waiters = []; s.tw = ['R']; s.flags = []; s.wake = '執行';
 st('wake', `磁碟讀完，folio 標成 uptodate 並解鎖，喚醒等待者。<code>io_async_buf_func()</code> 在完成中斷那一側執行，清掉 <code>IOCB_WAITQ</code>，只把請求排成 task_work。`, {
-  lane: 1, exec: 'model', short: '解鎖 callback', simple: '資料到了，只留一張待辦給原本的人。', hl: { active: ['irq', 'queue'], focus: ['tw'] },
+  lane: 1, exec: 'model', short: '解鎖 callback', simple: '資料到了，只留一張待辦給原本的人。', hl: { active: ['io', 'irq', 'queue'], focus: ['tw'] },
   ask: 'callback 裡為什麼不直接把資料複製給應用程式？',
-  answer: 'callback 不在提交者的 context（量到 <code>in_task=0</code>），沒有它的位址空間。圖上只有 task_work 清單多了一項。' });
+  answer: 'callback 不在提交者的脈絡裡（量到 <code>in_task=0</code>），沒有它的位址空間。圖上只有 task_work 清單多了一項。' });
 s.tw = []; s.core = '重新提交'; s.wake = '';
 st('again', `提交的 thread 回使用者空間前跑 task_work：<code>io_req_task_submit()</code> 再呼叫 <code>io_queue_sqe()</code>，整個 issue 重來。`, {
   short: '重新提交', simple: '原本的人把同一件工作再做一次。', hl: { active: ['run', 'issue'] } });
