@@ -3,8 +3,8 @@
 ## Current state
 
 Status: 26 章的正文、圖和圖解頁都完成，已全部 commit。2026-12-25 使用者同意後 push 到私人 repo `RobertttBS/linux-tutor`（origin/main）；之後的 push 仍要先問。
-Last meaningful update: 2026-12-26（複審後的 15 項實驗跑完）
-Current milestone: 第一輪完成
+Last meaningful update: 2026-12-26（語音家教開始製作，branch `voice-tutor`）
+Current milestone: 語音家教與題庫（見下方「語音家教」）
 Current blocking issue: 無
 
 ## Active goals
@@ -24,6 +24,29 @@ Current blocking issue: 無
 - Fact: 7.4 跟常見知識差異大：SLUB 用 sheaves、fair class 只有一棵 rbtree、arm64 preemption 只剩 full/lazy、kernel 通常跑在 EL2。
   Scope: Ch1、Ch6、Ch11
   Evidence: `OUTLINE.md` 各章 ⚠ 的行號。
+
+## 語音家教（branch `voice-tutor`，2026-12-26 開始）
+
+目標：把 `~/orca/projects/zephyr_tutor`（唯讀，`f8bb100`，開始時沒有更新的 commit）的家教搬來並超過它。接續時先看這一節。
+功能清單與驗收：`tutor/PARITY.md`。出題說明：`tools/bank-brief.md`。審題說明：`tools/bank-review-brief.md`。
+查進度：`node tutor/review.js status`（哪些回還沒寫、沒審、審過）。
+
+步驟：
+- [x] 搬架構、改掉 Zephyr 字樣、圖轉文字、動畫控制、進度標記的程式
+- [ ] 測試、審題關卡、文件
+- [ ] Ch2 第 1 回範本（題庫、審題、注入、CLI 走完一堂課）
+- [ ] 26 章題庫。完成的章：（無）
+- [ ] 全部頁面 1440、390 檢查；模擬學生試用；pm-review；PARITY 逐項驗收；完工前再看 Zephyr 有沒有新改動
+
+決定（都可以改）：
+- 預設埠 4174。Zephyr 用 4173，同埠會連錯服務；CLI 另外檢查 `course`。要改就改 `tutor/lib/config.js`。
+- 動畫播放器加 `host.afApi` 和 `af-user` 事件（`tools/code-story/assets/anim-player.js`），家教不用模擬按鈕。
+- 讀者操作動畫後 10 秒內、或正在播放時，家教不換步，改顯示按鈕（`HOLD_MS`、`READER_HOLD_MS`）。
+- 本機的進度以服務為準：下課筆記加 `NOTES_DIR/學習進度.json`。公開頁只用 localStorage。
+- 沒審過或審過後又改的題庫不注入頁面（`tutor/reviews/` 比對雜湊）。
+- 整體進度放 `codestory/index.html`，不放 README，因為 GitHub 的 README 不能跑 script。
+
+發現的教材問題（不改正文，只記錄）：（無）
 
 ## Architecture and decisions
 
