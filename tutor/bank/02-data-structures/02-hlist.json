@@ -1,0 +1,375 @@
+{
+  "page": "codestory/02-data-structures/02-hlist.html",
+  "title": "hash table 的串列只放一個頭指標",
+  "vocab": ["Linux", "kernel", "hash table", "bucket", "hlist", "hlist_head", "hlist_node", "list_head", "first", "next", "prev", "pprev", "NULL", "hlist_del", "hlist_del_init", "hlist_del_rcu", "hlist_unhashed", "hlist_add_head", "user_struct", "UID", "inode", "dentry", "poison", "spinlock", "RCU", "毒值", "串列頭", "節點", "引用計數"],
+  "sections": [
+    {
+      "n": 1,
+      "title": "讓每個 bucket 的頭只佔一個指標",
+      "probe": {
+        "id": "s1-probe",
+        "q": "一張 hash table 是一個陣列，有六萬多格，每格放一個 `struct list_head` 當串列頭。多數格子裡沒有物件。這些空格子佔記憶體嗎？",
+        "options": [
+          {
+            "text": "不佔，有物件放進來才配置串列頭",
+            "level": "misconception",
+            "reply": "先看題目怎麼描述這張表：它是一個陣列，頭就放在格子裡。陣列建好時，格子的空間在不在？"
+          },
+          {
+            "text": "佔，但空格子的頭會比較小",
+            "level": "partial",
+            "reply": "前半句對了。再想一下：陣列的每一格可以大小不同嗎？"
+          },
+          {
+            "text": "佔，每格都有一個完整的串列頭",
+            "level": "solid",
+            "reply": "對，陣列一建好，每格的頭就在那裡。往下讀時留意：頭裡的兩個指標都用得到嗎？"
+          },
+          {
+            "text": "不確定",
+            "level": "unsure",
+            "reply": "沒關係。先想一個小問題：C 的陣列宣告好之後，還沒用到的格子佔不佔空間？"
+          }
+        ],
+        "evidence": ["如果每格放一個 list_head，多出來的 prev 只為了找尾端"]
+      },
+      "confirm": [
+        {
+          "id": "s1-c1",
+          "q": "在 arm64 上，把一張 hash table 從 `list_head` 換成 `hlist_head` 和 `hlist_node`。省下的記憶體多寡，由什麼決定？",
+          "options": [
+            {
+              "text": "表裡一共放了多少個物件",
+              "misconception": "以為換成 hlist 之後，每個節點也會變小",
+              "why": "物件多，節點就多，但兩種節點都是 16 位元組。換型別不會讓節點變小。"
+            },
+            {
+              "text": "表裡一共有多少格 bucket",
+              "correct": true,
+              "why": "變小的是頭，而每格 bucket 剛好有一個頭。格子越多，省得越多。"
+            },
+            {
+              "text": "有放物件的 bucket 一共幾格",
+              "misconception": "以為空的 bucket 本來就不佔空間",
+              "why": "空的 bucket 也有一個頭，所以它也省到了。不用管裡面有沒有物件。"
+            },
+            {
+              "text": "最長的那條串列有幾個節點",
+              "misconception": "把查找的快慢當成記憶體的用量",
+              "why": "串列長短只影響節點的數量和查找要走多遠，不影響頭的大小。"
+            }
+          ],
+          "evidence": ["節點一樣大。省下的全在頭。", "省掉一個指向尾端的指標，bucket 頭從 16 位元組變 8 位元組。"]
+        },
+        {
+          "id": "s1-c2",
+          "q": "arm64 上有一張 1024 格的 hash table，裡面放了 3000 個物件，每個物件有一個節點。把 `list_head` 換成 hlist 那一對型別，一共省下多少位元組？",
+          "options": [
+            {
+              "text": "24000",
+              "misconception": "以為省下的是節點裡的指標",
+              "why": "這是 3000 乘以 8，算成每個節點省 8。節點換型別前後都是 16 位元組。"
+            },
+            {
+              "text": "16384",
+              "misconception": "以為換成 hlist 之後，頭完全不佔空間",
+              "why": "這是 1024 乘以 16，等於把整個頭都省掉。頭還留著一個 8 位元組的 first。"
+            },
+            {
+              "text": "32192",
+              "misconception": "以為頭和節點都少了一個指標",
+              "why": "這是 4024 乘以 8，把頭和節點都算進去了。節點沒有變小。"
+            },
+            {
+              "text": "8192",
+              "correct": true,
+              "why": "每個頭從 16 變成 8，省 8 位元組。1024 乘以 8 是 8192，和放了幾個物件無關。"
+            }
+          ],
+          "evidence": ["hlist_head / hlist_node | 8 | 16 | 512 KiB", "節點一樣大。省下的全在頭。"]
+        }
+      ],
+      "reteach": "想像一排信箱，每個信箱門上都掛兩塊牌子：一塊寫「第一封信在哪」，一塊寫「最後一封信在哪」。如果第二塊牌子幾乎沒有人看，就可以拆掉。空信箱的門上也掛著牌子，所以它也要算進去。信封本身沒有改。比喻到這裡為止：信箱的牌子不會影響信怎麼串起來，串列頭會。",
+      "deeper": {
+        "q": "想省記憶體，為什麼不直接把 bucket 的格數減少？",
+        "a": "格數少，頭的確佔得少。但同樣多的物件會擠進比較少的格子，每條串列變長，查找時平均要比對更多個節點。"
+      }
+    },
+    {
+      "n": 2,
+      "title": "讓刪除不必知道自己是不是第一個",
+      "probe": {
+        "id": "s2-probe",
+        "q": "只看順著 next 走的這條路。要讓後來的人走不到某個節點，你覺得非改不可的是哪個指標？",
+        "options": [
+          {
+            "text": "被刪的節點自己的 next，清成 NULL",
+            "level": "misconception",
+            "reply": "想像有人正從前面走過來。被刪節點的 next 清掉了，他還會不會走到這個節點？"
+          },
+          {
+            "text": "目前指著這個節點的那個指標",
+            "level": "solid",
+            "reply": "對，改了它，後來的人就不會走到這裡。往下讀時留意：節點要怎麼找到那個指標？"
+          },
+          {
+            "text": "後一個節點往回指的那個指標",
+            "level": "partial",
+            "reply": "它也要更新，不過順著 next 走的人不會用到它。再想一下，是誰把人帶到這個節點的？"
+          },
+          {
+            "text": "不確定",
+            "level": "unsure",
+            "reply": "先畫三個節點排成一排，再把中間那個跳過去。看看你改了哪一支箭頭。"
+          }
+        ],
+        "evidence": ["解法：節點不記「前一個是誰」，改記「指向我的那個指標在哪裡」。"]
+      },
+      "confirm": [
+        {
+          "id": "s2-c1",
+          "q": "一個 bucket 裡依序有甲、乙、丙。已經拿著鎖，用 `__hlist_del()` 刪掉乙。程式裡的 `*pprev = next` 這一行，改寫的是哪一格？",
+          "options": [
+            {
+              "text": "甲的 next",
+              "correct": true,
+              "why": "乙的 pprev 指著「存著乙的位址」的那一格，也就是甲的 next。這行把它改成丙。"
+            },
+            {
+              "text": "bucket 頭的 first",
+              "misconception": "以為 pprev 都指到 bucket 頭",
+              "why": "first 存的是甲的位址，不是乙的。刪乙之後，第一個節點還是甲。"
+            },
+            {
+              "text": "丙的 pprev",
+              "misconception": "把改寫後一個節點的那一行，當成這一行",
+              "why": "丙的 pprev 也會更新，但那是下一行 `next->pprev = pprev` 做的事。"
+            },
+            {
+              "text": "乙自己的 pprev",
+              "misconception": "把「pprev 指到的格子」當成 pprev 本身",
+              "why": "前面有星號，改的是 pprev 指到的那一格，不是 pprev 這個欄位。"
+            }
+          ],
+          "evidence": ["pprev 指的不是前一個節點，而是「存著我的位址」的那一格。A 的那一格是 head.first，B 的是 A 的 next。", "pprev 指到哪一格，就改哪一格。"]
+        },
+        {
+          "id": "s2-c2",
+          "q": "一個 bucket 裡只有甲。已經拿著鎖，用 `hlist_add_head()` 把丁插到最前面。完成之後，甲的 pprev 指到哪一格？",
+          "options": [
+            {
+              "text": "bucket 頭的 first",
+              "misconception": "以為插入新節點時，舊節點的 pprev 不用改",
+              "why": "插入之前是這一格。完成之後，first 存的是丁的位址，不再是甲的。"
+            },
+            {
+              "text": "丁的 pprev",
+              "misconception": "以為 pprev 會一個接一個，串成一條往回走的路",
+              "why": "丁的 pprev 存的是 first 的位置，不是甲的位址。"
+            },
+            {
+              "text": "丁的 next",
+              "correct": true,
+              "why": "現在存著甲的位址的，是丁的 next。所以甲的 pprev 要改指這一格。"
+            },
+            {
+              "text": "甲自己的 next",
+              "misconception": "以為只有一個舊節點時，它會指向自己",
+              "why": "甲後面沒有節點，它的 next 是 NULL，沒有存著甲的位址。"
+            }
+          ],
+          "evidence": ["舊的第一個節點把 pprev 改指 n->next，新節點的 pprev 指向 head.first。"]
+        }
+      ],
+      "reteach": "想像尋寶遊戲，每張紙條寫著下一站在哪裡。每一站都另外記一件事：「寫著我這一站的紙條，貼在哪裡」。要取消某一站，就走到那張紙條前，把內容改成再下一站。紙條貼在起點還是貼在別的站，做法都相同。比喻到這裡為止：改完紙條之後，下一站記的位置也要跟著更新。",
+      "deeper": {
+        "q": "`__hlist_del()` 裡還留著一個 if。它在處理什麼情況？",
+        "a": "被刪的是最後一個節點。這時 next 是 NULL，後面沒有節點，也就沒有 pprev 要更新。它和「是不是第一個」無關。"
+      }
+    },
+    {
+      "n": 3,
+      "title": "看清楚這個省法放棄了什麼",
+      "probe": {
+        "id": "s3-probe",
+        "q": "hlist 的頭和節點是兩種型別。用巨集走訪一個 bucket 時，你覺得它怎麼知道已經走完了？",
+        "options": [
+          {
+            "text": "走回到串列頭就停，和 list_head 相同",
+            "level": "partial",
+            "reply": "list_head 確實是這樣停的。但這裡的頭只有 first，節點的 next 能不能指向頭？往下找停止條件。"
+          },
+          {
+            "text": "先讀頭裡記的節點數，數完就停",
+            "level": "misconception",
+            "reply": "回想第一節的 `struct hlist_head`，裡面有幾個欄位？有地方記數量嗎？"
+          },
+          {
+            "text": "下一個是 NULL 就停",
+            "level": "solid",
+            "reply": "對，它不是一個環。往下讀時想一下：不接成環，會少掉哪些方便？"
+          },
+          {
+            "text": "不確定",
+            "level": "unsure",
+            "reply": "先想最後一個節點：它的後面沒有別的節點了，next 可以放什麼？"
+          }
+        ],
+        "evidence": ["走訪巨集的停止條件是 NULL，不像 list_head 走回頭。"]
+      },
+      "confirm": [
+        {
+          "id": "s3-c1",
+          "q": "下面四種需求都要用串列，而且串列可能很長。哪一種最不適合用 hlist？",
+          "options": [
+            {
+              "text": "格數很多的查找表，新物件插在開頭",
+              "misconception": "以為 hlist 的插入比較慢",
+              "why": "這正是 hlist 的用途：頭很小，插在開頭也是 O(1)。"
+            },
+            {
+              "text": "拿著物件的節點，隨時把它刪掉",
+              "misconception": "以為少了 prev 就不能直接刪除",
+              "why": "節點有 pprev，拿著節點刪除是 O(1)，和 list_head 一樣。"
+            },
+            {
+              "text": "每次從頭走到尾，把所有物件看一遍",
+              "misconception": "以為 hlist 不能走訪整條串列",
+              "why": "順著 next 走到 NULL 就看完了，hlist 做得到。"
+            },
+            {
+              "text": "排隊用：新的接在最後，從開頭取出",
+              "correct": true,
+              "why": "hlist 的頭沒有指向尾端的指標。每次要接在最後，都得先走完整條。"
+            }
+          ],
+          "evidence": ["找尾端 | O(1)：head->prev | 要走完整條"]
+        },
+        {
+          "id": "s3-c2",
+          "q": "有一條十萬個物件的串列：剛用過的移到開頭，空間不夠時丟掉最久沒用的。如果改用 hlist，也不加別的欄位，哪個步驟會明顯變慢？",
+          "options": [
+            {
+              "text": "把剛用過的物件從中間拿下來",
+              "misconception": "以為 hlist 刪中間的節點要從頭走",
+              "why": "手上已經有這個節點，用 pprev 就能直接刪，不必從頭找。"
+            },
+            {
+              "text": "找出最久沒用的那個物件",
+              "correct": true,
+              "why": "最久沒用的排在尾端。頭裡沒有尾端的位置，要從 first 走過十萬個節點。"
+            },
+            {
+              "text": "把拿下來的物件放回開頭",
+              "misconception": "以為 hlist 插在開頭也要走訪",
+              "why": "插在開頭只改 first 和幾個指標，是 O(1)。"
+            },
+            {
+              "text": "看開頭那個物件是誰",
+              "misconception": "以為省掉的是指向開頭的指標",
+              "why": "頭的 first 就指著它，讀一次就知道。"
+            }
+          ],
+          "evidence": ["找尾端 | O(1)：head->prev | 要走完整條", "插在開頭 | O(1) | O(1)"]
+        }
+      ],
+      "reteach": "想像一條單行道，入口有路標，出口沒有。從入口進去很快，路上的車也能就地離開車隊。但從入口的路標，看不出車隊最後一輛在哪裡。要不要用這種路，先看你的工作會用到哪一頭。比喻到這裡為止：車隊會自己往前走，串列的節點不會。",
+      "deeper": {
+        "q": "`uid_hash_find()` 找到物件之後，為什麼先把引用計數加一才回傳？",
+        "a": "呼叫者拿著 `uidhash_lock` 時，物件不會從這張表被拿掉。放開鎖之後就沒有這層保護了。先加計數，物件才不會在使用途中被別人釋放。"
+      }
+    },
+    {
+      "n": 4,
+      "title": "讓移除後的節點狀態不被誤判",
+      "probe": {
+        "id": "s4-probe",
+        "q": "節點從 bucket 拿掉後，程式想問「它還在表上嗎」。手上只有這個節點，你覺得最省事的判斷方法是什麼？",
+        "options": [
+          {
+            "text": "重走一次 bucket，看找不找得到它",
+            "level": "partial",
+            "reply": "這樣能得到答案，但要知道是哪個 bucket，還要走一段。節點本身能不能提供線索？"
+          },
+          {
+            "text": "看節點自己的欄位留下什麼值",
+            "level": "solid",
+            "reply": "對，kernel 也是看節點的欄位。往下讀時留意：不同的刪除函式，留下的值相同嗎？"
+          },
+          {
+            "text": "不用問，拿掉時節點就被釋放了",
+            "level": "misconception",
+            "reply": "拿掉節點只是改指標，物件的記憶體還在。往下看刪除函式做了哪些事，裡面有沒有釋放。"
+          },
+          {
+            "text": "不確定",
+            "level": "unsure",
+            "reply": "先想一下：節點在表上時，pprev 會指著某一格。拿掉以後，這個欄位可以放什麼？"
+          }
+        ],
+        "evidence": ["hlist_unhashed() 只看 pprev 是不是 NULL。"]
+      },
+      "confirm": [
+        {
+          "id": "s4-c1",
+          "q": "某個 module 先用 `hlist_del()` 拿掉節點。稍後它呼叫 `hlist_unhashed()`，想確認節點已經不在表上。它會得到什麼？",
+          "options": [
+            {
+              "text": "true，因為節點確實已經拿掉了",
+              "misconception": "以為 hlist_unhashed 會真的去表裡找節點",
+              "why": "函式不會去查表，只看 pprev 是不是 NULL。這時 pprev 是毒值。"
+            },
+            {
+              "text": "true，因為毒值就是用來表示已刪除",
+              "misconception": "把毒值當成「已刪除」的記號",
+              "why": "毒值是為了讓誤用的人出錯。`hlist_unhashed()` 不認得它，只問是不是 NULL。"
+            },
+            {
+              "text": "false，因為 pprev 不是 NULL",
+              "correct": true,
+              "why": "`hlist_del()` 把 pprev 填成毒值，不是 NULL。所以函式回答「還在表上」，答案是錯的。"
+            },
+            {
+              "text": "false，因為別的節點還指著它",
+              "misconception": "以為 hlist_del 沒有把節點從串列上接走",
+              "why": "`hlist_del()` 已經把前後的指標接好了。答錯的原因在這個節點自己的欄位。"
+            }
+          ],
+          "evidence": ["hlist_del | poison | poison | 回傳 false（誤以為還在）", "hlist_unhashed() 只看 pprev 是不是 NULL。"]
+        },
+        {
+          "id": "s4-c2",
+          "q": "兩條清理路徑都可能移除同一個節點。它們用同一把鎖，一前一後執行，中間沒有人重新插入，節點也還沒釋放。兩邊都用 `hlist_del_init()`，後到的那次會怎樣？",
+          "options": [
+            {
+              "text": "看到 pprev 是 NULL，什麼都不改",
+              "correct": true,
+              "why": "第一次刪除把 pprev 設成 NULL。第二次先用 `hlist_unhashed()` 檢查，條件不成立就跳過。"
+            },
+            {
+              "text": "順著毒值去改指標，當場出錯",
+              "misconception": "把 hlist_del 留下的值套到 hlist_del_init",
+              "why": "毒值是 `hlist_del()` 留下的。這個函式留下的是 NULL，而且動手前會先檢查。"
+            },
+            {
+              "text": "把原本鄰居的指標再改寫一次",
+              "misconception": "以為刪除後節點還留著原本鄰居的位置",
+              "why": "第一次刪除之後，節點裡已經沒有鄰居的位置了，而且檢查會先擋下來。"
+            },
+            {
+              "text": "卡住不動，等節點重新插回表上",
+              "misconception": "以為檢查不通過時，函式會等到條件成立",
+              "why": "這個函式只有一個 if，沒有等待。條件不成立就直接返回。"
+            }
+          ],
+          "evidence": ["if (!hlist_unhashed(n)) {", "hlist_del_init | NULL | NULL | true"]
+        }
+      ],
+      "reteach": "想像飯店的房卡登記簿。櫃檯只看一件事：這位客人的房號欄是不是空白。有一種退房手續，是在房號欄畫上大叉。客人其實已經走了，但欄位不是空白，櫃檯就會說他還住著。所以要先知道刪除時留下什麼，再決定能不能這樣查。比喻到這裡為止：畫叉是為了讓誤用的人出錯，不是給櫃檯看的。",
+      "deeper": {
+        "q": "既然 `hlist_del_init()` 可以重複檢查，為什麼還需要 `hlist_del()`？",
+        "a": "如果確定之後不會再檢查或重新插入，留下毒值有好處：有人誤用這個節點的舊指標時，很容易當場出錯，問題比較好找。"
+      }
+    }
+  ]
+}

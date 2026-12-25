@@ -33,9 +33,9 @@ Current blocking issue: 無
 
 步驟：
 - [x] 搬架構、改掉 Zephyr 字樣、圖轉文字、動畫控制、進度標記的程式
-- [ ] 測試、審題關卡、文件
-- [ ] Ch2 第 1 回範本（題庫、審題、注入、CLI 走完一堂課）
-- [ ] 26 章題庫。完成的章：（無）
+- [x] 測試、審題關卡、文件
+- [x] Ch2 第 1 回範本（題庫、審題、注入、CLI 走完一堂課）
+- [ ] 26 章題庫。完成的章：2
 - [ ] 全部頁面 1440、390 檢查；模擬學生試用；pm-review；PARITY 逐項驗收；完工前再看 Zephyr 有沒有新改動
 
 決定（都可以改）：
@@ -47,7 +47,8 @@ Current blocking issue: 無
 - 沒審過或審過後又改的題庫不注入頁面（`tutor/reviews/` 比對雜湊）。
 - 整體進度放 `codestory/index.html`，不放 README，因為 GitHub 的 README 不能跑 script。
 
-發現的教材問題（不改正文，只記錄）：（無）
+發現的教材問題（不改正文，只記錄）：
+- 2-5 第 2 節（不是錯，不夠完整）：找空位只寫 `mas_empty_area()`，原始碼另有由高往低找的 `mas_empty_area_rev()`（`mm/vma.h:689`）。
 
 ## Architecture and decisions
 
