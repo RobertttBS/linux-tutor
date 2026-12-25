@@ -16,7 +16,7 @@ P.chapter({ series, n: 5 })
   { cells: ['<code>rcu_dereference(p)</code>', '<code>srcu_dereference(p, &amp;ss)</code>'] },
   { cells: ['<code>synchronize_rcu()</code>', '<code>synchronize_srcu(&amp;ss)</code>'] },
   { cells: ['<code>call_rcu()</code> / <code>rcu_barrier()</code>', '<code>call_srcu(&amp;ss, …)</code> / <code>srcu_barrier(&amp;ss)</code>'] } ] })
-.p('配錯對不會編譯失敗。用 <code>synchronize_rcu()</code> 保護 SRCU 讀者是最危險的錯法：它不等睡著的 SRCU 讀者，結果是 use-after-free，而上面的量測正好證明它只花幾毫秒就返回。')
+.p('配錯對不會編譯失敗。用 <code>synchronize_rcu()</code> 保護 SRCU 讀者是最危險的錯法：它不等睡著的 SRCU 讀者，結果是 use-after-free，本回驗收的 <code>mode=srcu</code> 量到：SRCU 讀者還在睡時，<code>synchronize_rcu</code> 只花 8 ms 就返回。')
 .conclude('<b>手法：把全域的等待切成多個獨立的 domain</b>，慢的使用者只拖慢自己。', { proof: '<code>mode=srcu</code>：讀者睡 200 ms，同時間 <code>synchronize_rcu</code> 只花 8 ms。', cite: ['Documentation/RCU/checklist.rst', 'a given subsystem delays only its own updates'] })
 
 .section('讀者只在自己那顆 CPU 上加計數', {

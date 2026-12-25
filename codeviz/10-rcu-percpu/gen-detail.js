@@ -15,9 +15,11 @@ T.fn('each', { file: RL, name: 'list_for_each_entry_rcu()', start: 475, end: 479
 T.fn('add', { file: Y, name: 'yama_ptracer_add()', start: 143 });
 T.fn('find', { file: Y, name: 'ptracer_exception_found()', start: 300 });
 T.fn('unl', { file: 'kernel/rcu/tree_plugin.h', name: '__rcu_read_unlock()', start: 428 });
+T.fn('sheaf', { file: 'mm/slub.c', name: 'rcu_free_sheaf()', start: 6161 });
 T.anchors({
   olock: ['find', 308, 'rcu_read_lock();'],
   ostep: ['each', 477, 'pos = list_entry_rcu((head)->next'],
+  free: ['sheaf', 6182, 'if (__rcu_free_sheaf_prepare(s, sheaf))'],
   match: ['add', 165, 'if (relation->tracee == tracee) {'],
   next: ['rep', 257, 'new->next = old->next;'],
   prev: ['rep', 258, 'new->prev = old->prev;'],
@@ -47,7 +49,7 @@ T.phase('① 更新前');
 m.values.old = 'rcu_read_lock()';
 st('olock', 1, '一個讀者先進場。', '舊讀者呼叫 <code>rcu_read_lock()</code>。它只在自己的 <code>task_struct</code> 上加一，沒有碰串列。', { short: '舊讀者進場' }, { focus: ['old'] });
 vars = { old: B.node }; m.values.old = '停在 B';
-st('ostep', 1, '讀者一步一步走，現在停在中間那個。', '<code>list_for_each_entry_rcu()</code> 用 <code>next</code> 走到 B。假設它在這裡被搶佔。', { short: '停在 B' }, { active: ['rdo'], focus: ['old'], mark: { B: 'need' } });
+st('adv', 1, '讀者一步一步走，現在停在中間那個。', '<code>list_for_each_entry_rcu()</code> 用 <code>next</code> 走到 B。假設它在這裡被搶佔。', { short: '停在 B' }, { active: ['rdo'], focus: ['old'], mark: { B: 'need' } });
 objs = [H, A, B, C, B2];
 st('match', 0, '寫者找到要換掉的那個，另外備好一個新的。', '寫者拿著 <code>ptracer_relations_lock</code> 找到同一個 <code>tracee</code>。<code>B2</code> 已經配置並填好，還沒有任何指標指向它。', { short: '找到 B', deep: 'spinlock 只擋其他寫者。讀者不拿它。', cite: [Y, 'spin_lock(&ptracer_relations_lock);', 158] }, { focus: ['writer'], mark: { B2: 'good' } });
 T.phase('② 準備新節點');
@@ -75,5 +77,5 @@ st('adv', 1, '舊讀者從舊節點走出去，一切正常。', '舊讀者醒�
 vars = {}; m.values.old = '已離開'; m.values['gp.st'] = '沒有人擋了';
 st('unlock', 1, '舊讀者離場。', '<code>rcu_read_unlock()</code> 把計數減回 0。它被搶佔過，所以走慢路把自己從 <code>rcu_node</code> 的串列拿掉。', { short: '舊讀者離場', exec: 'model', cite: ['kernel/rcu/tree_plugin.h', 'rcu_read_unlock_special(t);', 436] }, { active: ['qs'], focus: ['gp.st'] });
 objs = [H, A, C, B2]; m.values.cb = '空'; m.values['gp.st'] = '結束';
-st('queue', 3, '寬限期結束，舊節點這時才真正釋放。', '所有在換指標前進場的讀者都離開了。RCU 釋放 B。新讀者一直在用 B2，不受影響。', { short: '釋放 B', exec: 'model', deep: '寬限期不等新讀者。新讀者拿不到指向 B 的指標，所以不用等。' }, { active: ['free'], focus: ['cb'] });
+st('free', 3, '寬限期結束，舊節點這時才真正釋放。', '所有在換指標前進場的讀者都離開了。RCU 釋放 B。新讀者一直在用 B2，不受影響。', { short: '釋放 B', exec: 'model', deep: '寬限期不等新讀者。新讀者拿不到指向 B 的指標，所以不用等。一般的 slab 物件，<code>kfree_rcu()</code> 把它收進一個 sheaf，sheaf 滿了才 <code>call_rcu()</code>；寬限期過後由 <code>rcu_free_sheaf()</code> 成批歸還。收不進 sheaf 時走 <code>kvfree_rcu</code> 的批次路徑。', cite: ['mm/slub.c', 'call_rcu(&rcu_sheaf->rcu_head, rcu_free_sheaf);'] }, { active: ['free'], focus: ['cb'] });
 T.emit(path.join(__dirname, 'detail.html'));

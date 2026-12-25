@@ -53,17 +53,23 @@ P.chapter({ series, n: 3 })
 .conclude('<b>每個回報都帶序號快照</b>，過期就丟棄，所以慢到的回報不會污染下一個寬限期。', { proof: 'GDB 在 <code>rcu_report_qs_rnp</code> 印出三次回報（順序每次開機不同），之後三個節點的 <code>qsmask</code> 都是 <code>0x0</code>。' })
 
 .section('不叫醒正在睡的 CPU', {
-  goal: 'idle 或在使用者空間的 CPU 不需要做任何事就算通過。',
+  goal: 'idle 的 CPU 不必醒來就算通過。',
   problem: '省電的系統會關掉 idle CPU 的 tick。那顆 CPU 永遠不會自己回報。為了收一個 bit 把它叫醒又浪費電。' })
-.p('每顆 CPU 有一個「RCU 有沒有在看我」的計數，在進出 idle 和使用者空間時遞增。kthread 等了一陣子還沒收齊，就做兩輪掃描（<code>force_qs_rnp</code>）：第一次存快照，之後再比一次。', { cite: [TREE, 'force_qs_rnp(rcu_watching_snap_save);'] })
+.p('每顆 CPU 有一個「RCU 有沒有在看我」的計數，在進出 idle 時遞增。開了 <code>CONFIG_CONTEXT_TRACKING_USER</code>（<code>NO_HZ_FULL</code> 會選它）時，進出使用者空間也遞增。B1 只有 <code>CONTEXT_TRACKING_IDLE</code>，跑使用者程式的 CPU 由 tick 記下 QS（<code>rcu_flavor_sched_clock_irq(user)</code>）。kthread 等了一陣子還沒收齊，就做兩輪掃描（<code>force_qs_rnp</code>）：第一次存快照，之後再比一次。', { cite: [TREE, 'force_qs_rnp(rcu_watching_snap_save);'] })
 .code({ file: TREE, fn: 'static int rcu_watching_snap_save(struct rcu_data *rdp)', focus: { snap: { has: 'rdp->watching_snap = ct_rcu_watching_cpu_acquire(rdp->cpu);', refs: ['e1'] }, eqs: { has: 'if (rcu_watching_snap_in_eqs(rdp->watching_snap)) {', refs: ['e2'] } } })
 .fig({ type: 'table', id: 'eqs', cols: ['kthread 看到', '推論'], rows: [
   { id: 'e1', cells: ['記下計數', '留給下一輪比較'] },
   { id: 'e2', cells: ['此刻就不在「被看」狀態', '這顆 CPU 沒有讀者，代它回報'] },
-  { id: 'e3', cells: ['下一輪計數跟快照不同', '中間曾經進過 idle 或使用者空間，一樣代它回報'] } ] })
+  { id: 'e3', cells: ['下一輪計數跟快照不同', '中間曾經進過 idle（有開 user context tracking 時也包括使用者空間），一樣代它回報'] } ] })
 .p(`第二輪的比較就是一行：<code>snap != ct_rcu_watching_cpu_acquire(rdp-&gt;cpu)</code>。${r('e3', '只要變過就夠了')}，現在是什麼值不重要。`, { cite: [TREE, 'return snap != ct_rcu_watching_cpu_acquire(rdp->cpu);'] })
 .p('反過來，在 kernel 裡跑很久又沒讓出的 CPU，kthread 會設 <code>rcu_urgent_qs</code>，讓它的下一個 tick 設 <code>need_resched</code>，逼出一次 context switch。', { cite: [TREE, 'set_need_resched_current();', 2744] })
 .p('對開發者的含義：idle loop 和進出 kernel 的最早期程式，RCU「沒在看」。在那裡呼叫 <code>rcu_read_lock()</code> 沒有保護效果，lockdep 會印 <code>used illegally while idle</code>。', { cite: ['include/linux/rcupdate.h', '"rcu_read_lock() used illegally while idle");'] })
+.fig({ type: 'table', id: 'who', title: '誰發現 QS、誰清 qsmask 的 bit（B1）', cols: ['情境', '誰發現 QS', '誰清 bit'], rows: [
+  { cells: ['context switch', '本 CPU：<code>rcu_note_context_switch()</code>', '本 CPU 稍後的 <code>rcu_core()</code>，經 <code>rcu_report_qs_rdp()</code>'] },
+  { cells: ['跑使用者程式，或 kernel 裡沒有臨界區', '本 CPU 的 tick', '同上'] },
+  { cells: ['idle（tick 可能已停）', 'GP kthread 比對計數（<code>force_qs_rnp</code>）', 'GP kthread 代清'] },
+  { cells: ['CPU 下線', '下線中的 CPU：<code>rcutree_report_cpu_dead()</code>', '它自己'] },
+  { cells: ['讀者在臨界區裡被搶走（第 4 回）', 'CPU 在 context switch 時照常記 QS', 'CPU 的 bit 照清；寬限期另外等 <code>blkd_tasks</code>，讀者離開時自己移除'] } ] })
 .conclude('<b>手法：用只增不減的狀態計數讓別人替你作證</b>，睡著的人不必醒來。', { proof: '未確認（執行期）：本回沒有單獨抓到代報的事件。查法是開 <code>rcu:rcu_fqs</code> tracepoint，找 <code>dti</code>。' })
 
 .section('寬限期卡住時指出是誰', {

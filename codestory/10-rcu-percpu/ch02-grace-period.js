@@ -31,7 +31,7 @@ P.chapter({ series, n: 2 })
   focus: { busy: { has: 'if (rcu_preempt_depth() > 0 ||', refs: ['q-tick'] }, ok: { has: 'rcu_qs(); /* Report immediate QS. */', refs: ['q-tick', 'q-user', 'q-idle'] } } })
 .p('<code>rcu_qs()</code> 只改本 CPU 的旗標：<code>rcu_data.cpu_no_qs.b.norm = false</code>。沒有鎖、沒有通知別人。往上回報是之後的事，下一回看。', { cite: [PLUG, 'this_cpu_write(rcu_data.cpu_no_qs.b.norm, false);', 303] })
 .p(`context switch 那條路在排程器裡：<code>__schedule()</code> 關中斷後第一批做的事，就是通知 RCU（${r('q-cs', '上表第一列')}）。`, { cite: ['kernel/sched/core.c', 'rcu_note_context_switch(preempt);'] })
-.aside('<p>關搶佔、關中斷、softirq 處理中，這些區段裡不會發生 context switch，tick 也會看到 <code>preempt_count</code> 不是 0。所以從 v5.0 起，它們自動也是 RCU 讀端臨界區。舊程式裡的 <code>rcu_read_lock_sched()</code> 和 <code>rcu_read_lock_bh()</code> 現在跟一般 RCU 共用同一套寬限期。</p>', { kind: 'deep', title: '進階（可跳過）：關搶佔的區段也是讀者' })
+.aside('<p>關搶佔、關中斷、softirq 處理中，這些區段裡不會發生 context switch，也不會被記成 QS。原因不同：關搶佔和 softirq 讓 <code>preempt_count</code> 不是 0，tick 看到就不記；關中斷不改 <code>preempt_count</code>，而是 tick 和切換根本進不來。所以從 v5.0 起，它們自動也是 RCU 讀端臨界區。舊程式裡的 <code>rcu_read_lock_sched()</code> 和 <code>rcu_read_lock_bh()</code> 現在跟一般 RCU 共用同一套寬限期。</p>', { kind: 'deep', title: '進階（可跳過）：關搶佔的區段也是讀者' })
 .p('反面就是改 kernel 時要守的規則：<b>一個在 kernel 裡空轉很久又不讓出 CPU 的迴圈，會擋住全系統的寬限期。</b>超過 <code>CONFIG_RCU_CPU_STALL_TIMEOUT</code> 秒（B1 是 21）會印 RCU CPU stall 警告。看到這個警告，先查哪顆 CPU 一直在臨界區、關中斷或關搶佔裡打轉。', { cite: ['Documentation/RCU/stallwarn.rst', 'A CPU looping in an RCU read-side critical section.'] })
 .conclude('<b>手法：把「追蹤每個物件的使用者」換成「等每個執行者經過一個已知安全點」。</b>', { proof: '第 3 回的 ftrace 能看到每顆 CPU 的 <code>cpuqs</code> 事件出現後，才有對應的回報。' })
 
@@ -68,7 +68,7 @@ P.chapter({ series, n: 2 })
   problem: '多數 callback 只做 <code>container_of</code> 加 <code>kfree</code>。每個使用者都寫一遍很囉唆。而且 callback 是函式指標：模組卸載後，還沒執行的 callback 會跳進已經消失的程式碼。' })
 .p('<code>kfree_rcu(ptr, rcu_member)</code> 只要告訴它 <code>rcu_head</code> 欄位叫什麼。它不帶函式指標，記下的是物件位址，所以可以成批釋放。', { cite: [UPD, 'define kfree_rcu(ptr, rhf) kvfree_rcu_arg_2(ptr, rhf)'] })
 .code({ file: UPD, fn: '#define kvfree_rcu_arg_2(ptr, kvrhf)', end: 'kvfree_call_rcu(___head, (void *) (___p));', focus: { chk: 'BUILD_BUG_ON(offsetof(typeof(*(ptr)), kvrhf) >= 4096);', call: 'kvfree_call_rcu(___head, (void *) (___p));' }, title: 'kfree_rcu() 展開（節錄）' })
-.p('用 <code>call_rcu()</code> 的模組，卸載時要呼叫 <code>rcu_barrier()</code>，等<b>已經排隊的 callback 全部跑完</b>。<code>synchronize_rcu()</code> 不夠：寬限期結束不代表 callback 執行過了。', { cite: ['Documentation/RCU/rcubarrier.rst', 'does **not** imply synchronize_rcu()'] })
+.p('用 <code>call_rcu()</code> 的模組，卸載時要<b>先擋掉新的 <code>call_rcu()</code></b>（停掉會登記的 thread、timer、中斷來源），再呼叫 <code>rcu_barrier()</code>，等<b>已經排隊的 callback 全部跑完</b>。<code>synchronize_rcu()</code> 不夠：寬限期結束不代表 callback 執行過了。', { cite: ['Documentation/RCU/rcubarrier.rst', 'does **not** imply synchronize_rcu()'] })
 .fig({ type: 'table', id: 'pick', title: '怎麼選', cols: ['情境', '用', '注意'], rows: [
   { cells: ['可以睡、更新很少', '<code>synchronize_rcu()</code> 後自己清理', '最好讀，自帶流量控制'] },
   { cells: ['只是要釋放記憶體', '<code>kfree_rcu()</code>', '記憶體可能晚很久才真的還回去'] },

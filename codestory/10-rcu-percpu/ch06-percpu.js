@@ -10,8 +10,9 @@ P.chapter({ series, n: 6 })
 .p('<code>DEFINE_PER_CPU(type, name)</code> 把變數放進一個特別的 linker section。開機時 <code>setup_per_cpu_areas()</code> 把整個 section <b>複製給每顆 CPU 一份</b>，記下每份跟原版的距離：', { cite: [DEFS, '#define DEFINE_PER_CPU(type, name)'] })
 .code({ file: 'mm/arch_numa.c', fn: 'void __init setup_per_cpu_areas(void)', from: 'rc = pcpu_embed_first_chunk(PERCPU_MODULE_RESERVE,', to: '__per_cpu_offset[cpu] = delta + pcpu_unit_offsets[cpu];', skip: [['#ifdef CONFIG_NEED_PER_CPU_PAGE_FIRST_CHUNK', 'panic("Failed to initialize percpu areas (err=%d).", rc);', 184]], title: 'setup_per_cpu_areas()（arm64 用的版本，節錄）', focus: { c: 'rc = pcpu_embed_first_chunk(PERCPU_MODULE_RESERVE,', o: { has: '__per_cpu_offset[cpu] = delta + pcpu_unit_offsets[cpu];', refs: ['pa-off'] } } })
 .p('所以「我的那一份」等於「變數的位址加上本 CPU 的 offset」。arm64 把 offset 放在系統暫存器 <code>tpidr_el1</code>（VHE 時是 <code>tpidr_el2</code>），一個 <code>mrs</code> 就拿到，不用讀記憶體。', { cite: [PCPU, '__KERN_ASM_CPU_OFFSET("%0")'] })
-.fig({ type: 'memory', id: 'pa', title: '每顆 CPU 一塊', regions: [ { id: 'pa-tpl', label: '原版 section', sub: '開機後不用', w: 5, cls: 'dim' }, { id: 'pa-0', label: 'CPU0 的副本', sub: 'cnt …', w: 7, cls: 'data' }, { id: 'pa-1', label: 'CPU1 的副本', sub: 'cnt …', w: 7, cls: 'meta' } ],
-  ptrs: [ { id: 'pa-off', label: 'CPU0 的位址', at: 'pa-0' }, { id: 'pa-off1', label: 'CPU1 的位址', at: 'pa-1' } ], caption: '實驗裡兩份 cnt_op 的位址是 ffff00003fdac5d8 和 ffff00003fdd05d8，差 0x24000 = 147456 位元組。' })
+.fig({ type: 'table', id: 'pa', title: '每顆 CPU 一份（實驗值）', cols: ['CPU', 'offset', 'cnt_op 位址'], rows: [
+  { id: 'pa-off', cells: ['0', '…d614000', '…dac5d8'] }, { id: 'pa-off1', cells: ['1', '…d638000', '…dd05d8'] } ],
+  caption: '只列末幾位。兩列的 offset 差和位址差都是 0x24000 = 147456 位元組。' })
 .p('模組裡的 <code>DEFINE_PER_CPU</code> 用第一塊區域裡預留的空間；執行期用 <code>alloc_percpu()</code> 配置的，走同一套「基底加 offset」。讀別顆 CPU 的那份用 <code>per_cpu_ptr(&amp;var, cpu)</code>，彙總統計就是迴圈加起來。', { cite: ['include/linux/percpu.h', '#define alloc_percpu(type)'] })
 .code({ file: DEFS, fn: '#define per_cpu_ptr(ptr, cpu)', near: 232, end: 'SHIFT_PERCPU_PTR((ptr), per_cpu_offset((cpu)));', focus: { s: 'SHIFT_PERCPU_PTR((ptr), per_cpu_offset((cpu)));' }, title: 'per_cpu_ptr()（節錄）' })
 .conclude('<b>手法：同一份版面複製 N 份，用一個 offset 暫存器切換</b>。', { proof: '<code>mode=percpu</code>：兩顆 CPU 的 offset 是 <code>ffff7fffbd614000</code> 與 <code>ffff7fffbd638000</code>，各自的計數加起來才是總數。' })

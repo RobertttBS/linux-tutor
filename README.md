@@ -15,3 +15,5 @@
 | Ch7 多核排程 | [連載](codestory/07-multicore/index.html) | [圖解](codeviz/07-multicore/intro.html) |
 | Ch8 中斷與延後執行 | [連載](codestory/08-interrupts/index.html) | [圖解](codeviz/08-interrupts/intro.html) |
 | Ch9 同步 | [連載](codestory/09-synchronization/index.html) | [圖解](codeviz/09-synchronization/intro.html) |
+| Ch10 RCU 與 per-CPU | [連載](codestory/10-rcu-percpu/index.html) | [圖解](codeviz/10-rcu-percpu/intro.html) |
+| Ch11 實體記憶體配置 | [連載](codestory/11-page-alloc/index.html) | [圖解](codeviz/11-page-alloc/intro.html) |

@@ -10,7 +10,9 @@ T.fn('add', { file: Y, name: 'yama_ptracer_add()', start: 143 });
 T.fn('find', { file: Y, name: 'ptracer_exception_found()', start: 300 });
 T.fn('rep', { file: 'include/linux/rculist.h', name: 'list_replace_rcu()', start: 254 });
 T.fn('gp', { file: 'kernel/rcu/tree.c', name: 'rcu_gp_cleanup()', start: 2177 });
+T.fn('sheaf', { file: 'mm/slub.c', name: 'rcu_free_sheaf()', start: 6161 });
 T.anchors({
+  free: ['sheaf', 6182, 'if (__rcu_free_sheaf_prepare(s, sheaf))'],
   lock: ['find', 308, 'rcu_read_lock();'],
   take: ['add', 158, 'spin_lock(&ptracer_relations_lock);'],
   pub: ['rep', 259, 'rcu_assign_pointer(list_next_rcu(new->prev), new);'],
@@ -38,5 +40,5 @@ s('unlock', 1, '舊讀者離開', '舊讀者走完就離開。', '<code>rcu_read
 v['gp.st'] = '結束';
 s('end', 2, '寬限期結束', '等到最後一個舊讀者離開，這一輪就結束。', '<code>rcu_gp_cleanup()</code> 推進 <code>gp_seq</code>，各 CPU 的 callback 變成可執行。', { active: ['free'], focus: ['gp.st'] });
 v.cb = '空';
-s('queue', 2, '釋放', '舊節點現在才真正釋放。', '登記的那次 <code>kfree_rcu()</code> 生效，B 回到 slab。', { focus: ['cb'] });
+s('free', 2, '釋放', '舊節點現在才真正釋放。', '寬限期過後，RCU callback <code>rcu_free_sheaf()</code> 成批歸還物件，B 回到 slab。', { focus: ['cb'] });
 T.emit(path.join(__dirname, 'overview.html'));
