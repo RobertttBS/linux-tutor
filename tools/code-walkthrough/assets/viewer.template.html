@@ -114,7 +114,7 @@ main.nocode #codeWrap{display:none}
 #lanes .cur text{fill:var(--ink);font-weight:600}
 #diag{display:flex;flex-direction:column;gap:12px}
 .dwrap{overflow-x:auto;padding:8px 10px 4px}
-.dwrap svg{display:block;width:100%;min-width:600px;height:auto}
+.dwrap svg{display:block;margin:0 auto;width:100%;min-width:600px;height:auto}
 .dlegend{display:flex;flex-wrap:wrap;gap:4px 14px;padding:0 10px 8px;font-size:13px;color:var(--mute)}
 .dlegend span{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
 @media (max-width:640px){.dlegend span{white-space:normal}}
@@ -271,7 +271,7 @@ label.tg{font-size:13px;color:var(--mute);display:flex;align-items:center;gap:4p
 }
 /* diagrams keep a readable minimum width and scroll sideways; say so where they overflow */
 @media (max-width:640px){
-  #diag .panel>h2::after{content:'（圖可左右滑動）';font-weight:400;color:var(--mute);margin-left:4px}
+  #diag .panel.wide>h2::after{content:'（圖可左右滑動）';font-weight:400;color:var(--mute);margin-left:4px}
 }
 @media (prefers-reduced-motion: reduce){
   *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition:none!important;scroll-behavior:auto!important}
@@ -516,7 +516,7 @@ function geom(p) {
     paths[l.id] = { pts, lx: (pts[li][0] + pts[li + 1][0]) / 2 + (horiz ? 0 : dk * 4), ly: (pts[li][1] + pts[li + 1][1]) / 2 + (horiz ? dk : 0) };
     H = Math.max(H, ...pts.map(q => q[1]));
   }
-  const W = Math.min(12 * CW, Math.max(8 * CW, ...Object.values(R).map(r => r.x + r.w + INSET)));
+  const W = Math.min(12 * CW, Math.max(4.75 * CW, ...Object.values(R).map(r => r.x + r.w + INSET)));
   return (p._g = { el, R, vis, links, paths, W, H: H + 6 });
 }
 
@@ -594,7 +594,7 @@ function drawBox(id, r, e, gh, vals, pv, foc, showHl) {
 function renderDiagram(p, d, pd, showHl) {
   const G = geom(p), d0 = d || {}, pv = (showHl && pd) || null;
   const act = new Set(d0.active || []), foc = new Set(d0.focus || []), vals = d0.values || {}, lab = d0.label || {}, rings = d0.rings || {};
-  let h = `<svg class="dg" viewBox="0 0 ${G.W} ${G.H}" style="min-width:${Math.round(Math.max(Math.min(600, G.W), G.W * 0.85))}px;max-width:${Math.round(G.W * 1.2)}px" role="img"><defs>`;
+  let h = `<svg class="dg" viewBox="0 0 ${G.W} ${G.H}" style="min-width:${Math.round(Math.max(Math.min(600, G.W * 0.95), G.W * 0.85))}px;max-width:${Math.round(G.W * 1.2)}px" role="img"><defs>`;
   for (const g of Object.keys(GROUPN)) h += `<marker id="m_${p.id}_${g}" viewBox="0 0 10 10" refX="8.5" refY="5" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="11" orient="auto-start-reverse"><path class="m-${g}" d="M0,0.5L10,5L0,9.5z"/></marker>`;
   h += '</defs>';
   // boxes and rings, parents first; elements outside this panel's `show` are drawn as faint ghosts so the map keeps its shape
@@ -639,7 +639,7 @@ function renderDiagram(p, d, pd, showHl) {
   const anyAct = act.size > 0, order = [...G.links].sort((a, b) => act.has(a.id) - act.has(b.id));
   const pend = [];
   for (const l of order) {
-    const K = KIND[l.kind], P = G.paths[l.id], on = act.has(l.id);
+    const K = l.verb ? { ...KIND[l.kind], t: l.verb } : KIND[l.kind], P = G.paths[l.id], on = act.has(l.id);
     const cls = `lk k-${K.g} ${on ? 'on' : anyAct ? 'dim' : 'idle'}`;
     h += `<polyline class="${cls}" points="${P.pts.map(q => q.join(',')).join(' ')}" stroke-width="${on ? K.w + 0.8 : K.w}"${K.d ? ` stroke-dasharray="${K.d}"` : ''} marker-end="url(#m_${p.id}_${K.g})"><title>${esc(K.t + (l.label ? '：' + l.label : ''))}</title></polyline>`;
     if (on) {
@@ -1072,6 +1072,7 @@ function render() {
   }
   say.innerHTML = `<span class="ph">${esc(s.ph)}${bdg}</span>` + body;
   for (const p of D.panels) (p.type === 'kv' ? renderKv : p.type === 'diagram' ? renderDiagram : p.type === 'ds' ? renderDs : renderGrid)(p, st.P[p.id], prev && prev.P[p.id], !pending);
+  for (const w of document.querySelectorAll('#diag .dwrap')) w.parentNode.classList.toggle('wide', w.scrollWidth > w.clientWidth + 1);
   renderLanes();
   if (s.fn) showCode(s.fn, s.line); // 說明和泳道排完，程式碼框的高度才確定
   $('slider').value = cur;
