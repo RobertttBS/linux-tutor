@@ -37,6 +37,6 @@ S('wake', '缺記憶體', '空頁太少，背景執行緒起來收。', 'kswapd 
 S('refs', '過關', '拿下來的候選，剛用過的放回去。', '<code>shrink_folio_list()</code> 逐一檢查鎖、writeback、參照、映射、dirty。', P(['scan'], ['in', 'folio']));
 S('swap', 'anon 換出', '沒有檔案可退的，先給它一個座位。', 'anon folio 先 <code>folio_alloc_swap()</code> 分一個槽，unmap 後寫出。', P(['wb'], ['disk']));
 S('freeze', '移出', '確定沒人用，原位留一張紙條。', '<code>__remove_mapping()</code> 把引用計數凍到 0，格子換成 shadow。', P(['drop'], ['xa']), '凍結');
-S('back', '回來', '剛丟就要用，代表丟錯了。', '再次讀入時，<code>workingset_refault()</code> 看 shadow 的距離，近的直接進 active。', P(['look', 'up'], ['ac']), '讀回來');
+S('back', '回來', '剛丟就要用，代表丟錯了。', '再次讀入時，<code>workingset_refault()</code> 看 shadow 的距離，近的直接進 active。', P(['io', 'act'], ['ac']), '讀回來');
 S('kill', 'OOM', '怎麼丟都不夠，才殺一個行程。', '回收沒有進展且重試用盡，<code>__alloc_pages_may_oom()</code> 呼叫 <code>out_of_memory()</code>。', P([], ['rc']));
 T.emit(path.join(__dirname, 'overview.html'));

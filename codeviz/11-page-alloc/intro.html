@@ -306,7 +306,7 @@ label.tg{font-size:13px;color:var(--mute);display:flex;align-items:center;gap:4p
   <label class="tg"><input type="checkbox" id="predict"> 預測模式</label>
 </footer>
 <script>
-const D = {"v":3,"kind":"intro","title":"buddy 配置器：先建立畫面","lanes":null,"panels":[{"id":"map","type":"diagram","title":"角色","layout":{"boxes":[{"id":"caller","label":"呼叫端（alloc / free）","kind":"code","at":[0,0],"span":[12,1.4]},{"id":"alloc","label":"__rmqueue_smallest() + expand()","kind":"code","at":[0,2.8],"span":[5.5,1.8]},{"id":"free","label":"__free_one_page()","kind":"code","at":[6.5,2.8],"span":[5.5,1.8]},{"id":"area","label":"zone->free_area[order]","kind":"mem","at":[0,6.2],"span":[5.5,2],"value":true},{"id":"page","label":"struct page：PageBuddy、private","kind":"struct","at":[6.5,6.2],"span":[5.5,2],"value":true}],"links":[{"id":"ca","from":"caller","to":"alloc","kind":"call","label":"要 order N"},{"id":"cf","from":"caller","to":"free","kind":"call","label":"還一塊"},{"id":"take","from":"alloc","to":"area","kind":"mem-w","label":"摘下／放回"},{"id":"mark","from":"alloc","to":"page","kind":"mem-w","label":"記 order"},{"id":"look","from":"free","to":"page","kind":"mem-r","label":"看 buddy"},{"id":"put","from":"free","to":"area","kind":"mem-w","label":"摘鄰居／掛回"}]},"show":["caller","alloc","free","area","page","ca","cf","take","mark","look","put"]}],"fns":{},"steps":[{"ph":"","fn":null,"line":null,"text":"實體記憶體切成 4 KiB 的 page frame。配置器只給二的次方個：1、2、4…1024 頁，次方數叫 \u003ccode>order\u003c/code>。","exec":"concept","short":"order","simple":"只賣固定幾種大小。","P":{"map":{"focus":["caller"],"active":[],"values":{}}}},{"ph":"","fn":null,"line":null,"text":"每種大小有一條空閒串列 \u003ccode>free_area[order]\u003c/code>。要哪個大小，就到哪一條拿。","exec":"concept","short":"串列","simple":"每種大小各放一堆。","P":{"map":{"focus":["area"],"active":[],"values":{}}}},{"ph":"","fn":null,"line":null,"text":"沒貨就把更大的一塊對半切，一半繼續切，另一半放回小一號的那堆。","exec":"concept","short":"切","simple":"大的切小，剩的放回去。","P":{"map":{"focus":["alloc","area"],"active":["take"],"values":{}}}},{"ph":"","fn":null,"line":null,"text":"一塊的鄰居（buddy）位址只差一個位元。兩塊都空、大小相同，就併回去。","exec":"concept","ask":"兩個相鄰的 16 頁塊都空，一定能併嗎？","answer":"不一定。只有從同一個 32 頁塊切出來的兩塊（位址只差 16）才是 buddy。","short":"併","simple":"鄰居空著就黏回大塊。","P":{"map":{"focus":["free","page"],"active":["look"],"values":{}}}},{"ph":"","fn":null,"line":null,"text":"記帳寫在開頭那一頁的 \u003ccode>struct page\u003c/code>：\u003ccode>PageBuddy\u003c/code> 旗標加 \u003ccode>private\u003c/code> 裡的 order。","exec":"concept","link":{"href":"buddy.html#1","label":"下一頁：逐步看一次"},"short":"記帳","simple":"帳寫在塊的第一頁上。","P":{"map":{"focus":["page"],"active":["mark"],"values":{}}}}],"meta":{"encoding":"utf8","branch":"HEAD","commit":"87b69755cfd3","sha":"87b69755cfd30f028f8f8822a7f1ea88036f7d88","dirty":[],"generated":"2026-12-25 13:33","variant":"Linux 7.4（87b69755cfd3），arm64，build B1","scale":"概念頁，沒有數值。","gist":"空閒記憶體按二的次方大小分堆；要小塊就把大塊對半切，還回來能併就併。","model":null,"notes":["細節和實測在 code-story Ch11。"],"up":null,"files":[],"config":{"path":"/Users/robert/Desktop/linux-tutor/builds/b1/.config","hash":"fb5e04752e0cf64f"},"count":{"run":0,"model":0,"narr":0,"concept":5}}};
+const D = {"v":3,"kind":"intro","title":"buddy 配置器：先建立畫面","lanes":null,"panels":[{"id":"map","type":"diagram","title":"角色","layout":{"boxes":[{"id":"caller","label":"呼叫端（alloc / free）","kind":"code","at":[1.4,0],"span":[4.8,0.8]},{"id":"alloc","label":"__rmqueue_smallest() + expand()","kind":"code","at":[0.18,1.8],"span":[3.83,1]},{"id":"free","label":"__free_one_page()","kind":"code","at":[4.02,1.8],"span":[2.37,1]},{"id":"area","label":"zone->free_area[order]","kind":"mem","at":[2.1,3.9],"span":[3.05,1.2],"value":true},{"id":"page","label":"struct page：PageBuddy、private","kind":"struct","at":[1.42,5.9],"span":[4.55,1.2],"value":true}],"links":[{"id":"ca","from":"caller","to":"alloc","kind":"call","label":"要 order N"},{"id":"cf","from":"caller","to":"free","kind":"call","label":"還一塊"},{"id":"take","from":"alloc","to":"area","kind":"mem-w","label":"摘下／放回","off":0.6},{"id":"mark","from":"alloc","to":"page","kind":"mem-w","label":"記 order","off":0.21},{"id":"put","from":"free","to":"area","kind":"mem-w","label":"摘鄰居／掛回","off":0.06},{"id":"look","from":"free","to":"page","kind":"mem-r","label":"看 buddy","off":0.77},{"id":"setord","from":"free","to":"page","kind":"mem-w","label":"記 order","off":0.6}]},"show":["caller","alloc","free","area","page","ca","cf","take","mark","put","look","setord"]}],"fns":{},"steps":[{"ph":"","fn":null,"line":null,"text":"實體記憶體切成 4 KiB 的 page frame。配置器只給二的次方個：1、2、4…1024 頁，次方數叫 \u003ccode>order\u003c/code>。","exec":"concept","short":"order","simple":"只賣固定幾種大小。","P":{"map":{"focus":["caller"],"active":[],"values":{}}}},{"ph":"","fn":null,"line":null,"text":"每種大小有一條空閒串列 \u003ccode>free_area[order]\u003c/code>。要哪個大小，就到哪一條拿。","exec":"concept","short":"串列","simple":"每種大小各放一堆。","P":{"map":{"focus":["area"],"active":[],"values":{}}}},{"ph":"","fn":null,"line":null,"text":"沒貨就把更大的一塊對半切，一半繼續切，另一半放回小一號的那堆。","exec":"concept","short":"切","simple":"大的切小，剩的放回去。","P":{"map":{"focus":["alloc","area"],"active":["take"],"values":{}}}},{"ph":"","fn":null,"line":null,"text":"一塊的鄰居（buddy）位址只差一個位元。兩塊都空、大小相同，就併回去。","exec":"concept","ask":"兩個相鄰的 16 頁塊都空，一定能併嗎？","answer":"不一定。只有從同一個 32 頁塊切出來的兩塊（位址只差 16）才是 buddy。","short":"併","simple":"鄰居空著就黏回大塊。","P":{"map":{"focus":["free","page"],"active":["look"],"values":{}}}},{"ph":"","fn":null,"line":null,"text":"記帳寫在開頭那一頁的 \u003ccode>struct page\u003c/code>：\u003ccode>PageBuddy\u003c/code> 旗標加 \u003ccode>private\u003c/code> 裡的 order。","exec":"concept","link":{"href":"buddy.html#1","label":"下一頁：逐步看一次"},"short":"記帳","simple":"帳寫在塊的第一頁上。","P":{"map":{"focus":["page"],"active":["mark"],"values":{}}}}],"meta":{"encoding":"utf8","branch":"HEAD","commit":"87b69755cfd3","sha":"87b69755cfd30f028f8f8822a7f1ea88036f7d88","dirty":[],"generated":"2026-12-25 14:46","variant":"Linux 7.4（87b69755cfd3），arm64，build B1","scale":"概念頁，沒有數值。","gist":"空閒記憶體按二的次方大小分堆；要小塊就把大塊對半切，還回來能併就併。","model":null,"notes":["細節和實測在 code-story Ch11。"],"up":null,"files":[],"config":{"path":"/Users/robert/Desktop/linux-tutor/builds/b1/.config","hash":"fb5e04752e0cf64f"},"count":{"run":0,"model":0,"narr":0,"concept":5}}};
 const S = D.steps, M = D.meta;
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -642,15 +642,17 @@ function renderDiagram(p, d, pd, showHl) {
     h += `<polyline class="${cls}" points="${P.pts.map(q => q.join(',')).join(' ')}" stroke-width="${on ? K.w + 0.8 : K.w}"${K.d ? ` stroke-dasharray="${K.d}"` : ''} marker-end="url(#m_${p.id}_${K.g})"><title>${esc(K.t + (l.label ? '：' + l.label : ''))}</title></polyline>`;
     if (on) {
       const extra = lab[l.id] != null ? lab[l.id] : l.label;
-      pend.push({ K, P, texts: extra ? [K.t + ' · ' + extra, String(extra)] : [K.t] });
+      pend.push({ K, P, texts: !extra || K.t.endsWith(String(extra)) ? [K.t] : [K.t + ' · ' + extra, String(extra)] });
     }
   }
   const host = $('p_' + p.id); host.innerHTML = h + '</svg>';
   // Labels go on last, where they cover the least text: try points along the link, a small shift, and the text without the kind.
-  const svg = host.querySelector('svg'), taken = [...svg.querySelectorAll('text')].map(t => t.getBBox()).filter(b => b.width);
+  const svg = host.querySelector('svg'), labX = [], taken = [...svg.querySelectorAll('text')].map(t => t.getBBox()).filter(b => b.width);
+  const frames = ids.map(id => G.R[id]).filter(b => b.t === 'box');
   let labels = '';
   for (const { K, P, texts } of pend) {
     let best = null;
+    const tip = P.pts[P.pts.length - 1], tail = P.pts[0];
     texts.forEach((t, ti) => {
       const w = tw(t, 13) + 12;
       const at = [[P.lx, P.ly, 0]];
@@ -659,17 +661,31 @@ function renderDiagram(p, d, pd, showHl) {
         const x = Math.max(1, Math.min(G.W - w - 1, cx + dx - w / 2)), y = Math.max(1, Math.min(G.H - 20, cy + dy - 10));
         let c = c0 + ti * 30 + Math.abs(dy) + Math.abs(dx) / 3;
         for (const b of taken) c += 5 * Math.max(0, Math.min(x + w, b.x + b.width) - Math.max(x, b.x)) * Math.max(0, Math.min(y + 19, b.y + b.height) - Math.max(y, b.y));
+        // 標籤不壓住方塊外框，也不蓋住箭頭的兩端
+        for (const b of frames) if (x < b.x + b.w && x + w > b.x && y < b.y + b.h && y + 19 > b.y && !(x >= b.x && y >= b.y && x + w <= b.x + b.w && y + 19 <= b.y + b.h)) c += 18;
+        for (const [q, m, k] of [[tip, 12, 40], [tail, 3, 10]]) if (q[0] > x - m && q[0] < x + w + m && q[1] > y - m && q[1] < y + 19 + m) c += k;
         if (!best || c < best.c) best = { c, x, y, w, t };
       }
     });
     taken.push({ x: best.x, y: best.y, width: best.w, height: 19 });
+    labX.push(best.x, best.x + best.w);
     labels += `<rect class="llb k-${K.g}" x="${best.x}" y="${best.y}" width="${best.w}" height="19" rx="9"/><text class="llt" x="${best.x + best.w / 2}" y="${best.y + 14}">${esc(best.t)}</text>`;
   }
   svg.insertAdjacentHTML('beforeend', labels);
   // 窄螢幕：把這一步的重點捲進畫面
   if (host.scrollWidth > host.clientWidth) {
-    const k = svg.clientWidth / G.W, xs = [...[...foc].map(id => G.R[id]).filter(Boolean).flatMap(r => [r.x, r.x + r.w]), ...pend.flatMap(({ P }) => P.pts.map(q => q[0]))];
-    if (xs.length) { const a = Math.min(...xs) * k, b = Math.max(...xs) * k; host.scrollLeft = b - a > host.clientWidth ? a - 8 : (a + b - host.clientWidth) / 2 + 10; }
+    const k = svg.clientWidth / G.W, fx = [...foc].map(id => G.R[id]).filter(Boolean).flatMap(r => [r.x, r.x + r.w]);
+    const xs = [...fx, ...labX, ...pend.flatMap(({ P }) => P.pts.map(q => q[0]))], W = host.clientWidth, V = W - 16; // V：兩側各留 8px
+    if (xs.length) {
+      const lo = Math.min(...xs) * k, hi = Math.max(...xs) * k;
+      let a = lo, b = hi;
+      if (hi - lo > V) { // 放不下時，先保住重點方塊，剩下的空間給缺得少的那一側
+        if (fx.length) { a = Math.min(...fx) * k; b = Math.max(...fx) * k; }
+        const room = Math.max(0, V - (b - a)), l = a - lo, r = hi - b;
+        if (l <= r) { const g = Math.min(l, room); a -= g; b += Math.min(r, room - g); } else { const g = Math.min(r, room); b += g; a -= Math.min(l, room - g); }
+      }
+      host.scrollLeft = b - a > W ? a : (a + b - W) / 2 + 10;
+    }
   }
 }
 function renderDiagramLegend(p) {

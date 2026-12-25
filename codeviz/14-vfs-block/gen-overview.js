@@ -3,7 +3,7 @@ const path = require('path');
 const { trace, find, VARIANT } = require('./project');
 const T = trace({ kind: 'overview', title: '一次冷讀：從 open 到磁碟再回來',
   gist: '名字先變成目錄項目，資料先找快取；快取沒有才組出請求送給磁碟，完成後叫醒等的人。',
-  variant: VARIANT, scale: '只畫主線，方框裡的值是本章實驗的數字或示意。', notes: ['錯誤路徑、切割、scheduler 在 code-story 回 3 到回 5。'] });
+  variant: VARIANT, scale: '只畫主線，方框裡的值是本章實驗的數字或示意。', notes: ['錯誤路徑、切割、scheduler 在 code-story 第 3 回到第 5 回。'] });
 const add = (key, file, name, sig, text) => {
   const start = find(file, sig);
   T.fn(key, { file, name, start });

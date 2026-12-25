@@ -3,7 +3,7 @@ const path = require('path');
 const { trace, stepOf, VARIANT } = require('./project');
 const T = trace({ kind: 'intro', title: 'timer wheel：先建立畫面',
   gist: '越遠的逾時放在越粗的格子，放進去就不再搬動。',
-  variant: VARIANT, scale: '概念頁，沒有數值。', notes: ['細節和實測在 code-story Ch16 回 3。'] });
+  variant: VARIANT, scale: '概念頁，沒有數值。', notes: ['細節和實測在 code-story Ch16 第 3 回。'] });
 T.panel({ id: 'map', type: 'diagram', title: '角色', layout: require('./layout') });
 const P = (focus, active = []) => ({ map: { focus, active, values: {} } });
 T.step(null, '使用者把 <code>struct timer_list</code> 嵌在自己的結構裡，用 <code>mod_timer()</code> 指定到期的 <code>jiffies</code>。', { exec: 'concept', short: '使用者', simple: '先說好多久以後叫我。', P: P(['caller']) });

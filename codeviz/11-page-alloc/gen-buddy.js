@@ -17,7 +17,7 @@ const start = {
 const T = trace({ kind: 'detail', title: 'buddy：一頁怎麼切出來，又怎麼併回去',
   gist: '切的時候一路砍半、放回後半；還的時候只看位址差一個位元的鄰居，空的就併。',
   variant: VARIANT, scale: '玩具大小：整個 zone 只有 16 頁、最高 order 4。真實上限是 order 10（1024 頁）。只有一種 migratetype。',
-  notes: ['不含 per-CPU page list：真實的 order-0 配置通常先經過它（code-story 回 3）。', '不含 compaction 截取、guard page、pageblock 型別檢查。', '串列內的順序不重要：真實的 buddy_merge_likely() 可能把塊掛到尾端。'],
+  notes: ['不含 per-CPU page list：真實的 order-0 配置通常先經過它（code-story 第 3 回）。', '不含 compaction 截取、guard page、pageblock 型別檢查。', '串列內的順序不重要：真實的 buddy_merge_likely() 可能把塊掛到尾端。'],
   up: { href: 'overview.html', label: '回總覽' } });
 T.fn('small', { file: F, name: '__rmqueue_smallest()', start: start.small });
 T.fn('exp', { file: F, name: 'expand()', start: start.exp });
@@ -139,12 +139,12 @@ function freeBlock(pfn, order, who) {
     p = comb; o++;
     st('comb', `兩塊合成一塊 ${1 << o} 頁，開頭取兩者中較小的位址。`,
       `<code>combined_pfn = ${b} &amp; ${old} = ${comb}</code>，<code>order</code> 變 ${o}，回到迴圈找下一層。`,
-      { short: `${who} 升到 o${o}` }, { active: ['look'], page: p, hw: [p] });
+      { short: `${who} 升到 o${o}` }, { active: [], page: p, hw: [p] });
   }
   addFree(p, o);
   st('add', `併到不能再併了，把結果掛回 ${1 << o} 頁那層。`,
     `<code>set_buddy_order(page, ${o})</code> 後 <code>__add_to_free_list()</code>：pfn ${p} 掛到 <code>free_area[${o}]</code>。`,
-    { short: `${who} 掛回 o${o}` }, { active: ['put', 'look'], focus: ['area'], page: p, row: o, hw: [p] });
+    { short: `${who} 掛回 o${o}` }, { active: ['put', 'setord'], focus: ['area'], page: p, row: o, hw: [p] });
 }
 
 T.phase('① 切：要 1 頁');

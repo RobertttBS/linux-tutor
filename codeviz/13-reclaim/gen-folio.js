@@ -53,7 +53,7 @@ function snap(active, focus = []) {
     return { map: { active, focus, values: {
     xa: f ? '[0] → folio' : S.shadow ? '[0] = shadow' : '[0] 空',
     folio: f ? `act=${f.active} ref=${f.referenced} ws=${f.workingset}` : '（頁框已釋放）',
-    in: f && f.list === 'in' ? '有這頁' : '沒有這頁', ac: f && f.list === 'ac' ? '有這頁' : '沒有這頁',
+    in: f && f.list === 'in' ? '有這頁' : f && !f.list ? '已摘下' : '沒有這頁', ac: f && f.list === 'ac' ? '有這頁' : '沒有這頁',
     disk: '內容一直都在' } }, flags: now };
 }
 const step = (a, short, simple, text, P, extra) => T.step(a, text, Object.assign({ exec: 'run', short, simple, P }, extra));
@@ -68,13 +68,14 @@ step('act', '另一次讀', '真的又被用了，升到留用區。', '另一�
 madviseCold();
 step('cold', 'MADV_COLD', '主人說暫時不用了。', '<code>mmap</code> 後呼叫 <code>MADV_COLD</code>：清掉參照紀錄；這頁當過 active，所以設 <code>workingset</code>。', snap(['ins'], ['folio']));
 deactivate();
-step('deact', '降級', '退回試用區，但記得它紅過。', '<code>lru_deactivate()</code> 清掉 <code>active</code>，掛回 inactive。<code>workingset</code> 留著。', snap(['up'], ['in']));
-step('freeze', '凍結', '確定沒人用，原位留一張紙條。', '<code>MADV_PAGEOUT</code> 把它交給回收。<code>__remove_mapping()</code> 只有在引用計數正好等於預期值時，才把它換成 0。', snap(['scan'], ['folio']));
+step('deact', '降級', '退回試用區，但記得它紅過。', '<code>lru_deactivate()</code> 清掉 <code>active</code>，掛回 inactive。<code>workingset</code> 留著。', snap(['dn'], ['in']));
+S.folio.list = null;
+step('freeze', '凍結', '確定沒人用，原位留一張紙條。', '<code>MADV_PAGEOUT</code> 先把這一頁從串列摘下，再交給回收。<code>__remove_mapping()</code> 只有在引用計數正好等於預期值時，才把它換成 0。', snap([], ['folio']));
 evict();
 step('pack', '回收', '頁丟了，原位留一張紙條。', '<code>workingset_eviction()</code> 把當時的 <code>nonresident_age</code> 和 <code>workingset</code> 壓成 shadow，放在原來那一格。頁框釋放。', snap(['drop'], ['xa']), { deep: '內容和磁碟一致，所以不用寫出。實測這一步 <code>cachestat</code> 看到 <code>nrpages=0</code>，格子是一個 value entry。' });
 otherEvictions(3);
 const d = refault();
-step('refault', '讀回來', '剛丟就要用，代表丟錯了。', `期間又流出 3 頁。距離 ${d} 不超過 active 大小 ${S.activeSize}，<code>workingset_refault()</code> 直接設 <code>active</code>，並還原 <code>workingset</code>。`, snap(['io', 'up'], ['ac']),
+step('refault', '讀回來', '剛丟就要用，代表丟錯了。', `期間又流出 3 頁。距離 ${d} 不超過 active 大小 ${S.activeSize}，<code>workingset_refault()</code> 直接設 <code>active</code>，並還原 <code>workingset</code>。`, snap(['io', 'act'], ['ac']),
   { ask: '新配的這個 folio 會從 inactive 開始嗎？', answer: `不會。shadow 的 E 和現在的 nonresident_age 相差 ${d}，小於等於 active 大小，所以直接 active。`, deep: 'E 是趕走前讀到的值，所以距離把自己那一頁也算進去。單位是頁。有 swap 時比較對象還要加上 anon 頁數；本頁省略。' });
 markAccessed();
 step('again', '再標記', '讀的時候照常做記號。', '讀完照常呼叫 <code>folio_mark_accessed()</code>，<code>referenced</code> 設 1。', snap(['ins'], ['folio']), { deep: '實測 journey 第 6 步：<code>lru=1 active=1 referenced=1 ws=1</code>，和這裡執行的結果相同。' });

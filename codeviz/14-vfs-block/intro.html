@@ -306,7 +306,7 @@ label.tg{font-size:13px;color:var(--mute);display:flex;align-items:center;gap:4p
   <label class="tg"><input type="checkbox" id="predict"> 預測模式</label>
 </footer>
 <script>
-const D = {"v":3,"kind":"intro","title":"VFS 與 block 層：先認識角色","lanes":null,"panels":[{"id":"map","type":"diagram","title":"角色","layout":{"boxes":[{"id":"user","label":"process：open / read","kind":"code","at":[0,0],"span":[12,1.2]},{"id":"vfs","label":"VFS：path walk、vfs_read","kind":"code","at":[0,2.4],"span":[6,1.6],"value":true},{"id":"dc","label":"dentry cache","kind":"mem","at":[7,2.4],"span":[5,1.6],"value":true},{"id":"fs","label":"檔案系統：ext4","kind":"code","at":[0,5.2],"span":[6,1.6],"value":true},{"id":"pc","label":"page cache","kind":"mem","at":[7,5.2],"span":[5,1.6],"value":true},{"id":"blk","label":"block 層：bio → request","kind":"code","at":[0,8],"span":[6,1.6],"value":true},{"id":"dev","label":"virtio 磁碟","kind":"hw","at":[7,8],"span":[5,1.6],"value":true}],"links":[{"id":"sys","from":"user","to":"vfs","kind":"call","label":"system call"},{"id":"look","from":"vfs","to":"dc","kind":"mem-r","label":"查 (父, 名字)"},{"id":"ask","from":"vfs","to":"fs","kind":"call","label":"->lookup / ->read_iter"},{"id":"page","from":"vfs","to":"pc","kind":"mem-r","label":"找 folio"},{"id":"fill","from":"fs","to":"pc","kind":"mem-w","label":"配 folio"},{"id":"bio","from":"fs","to":"blk","kind":"call","label":"submit_bio"},{"id":"io","from":"blk","to":"dev","kind":"mmio-w","label":"queue_rq"},{"id":"irq","from":"dev","to":"blk","kind":"irq","label":"完成","off":0.8,"offTo":0.8},{"id":"wake","from":"blk","to":"pc","kind":"signal","label":"folio_end_read"}]},"show":["user","vfs","dc","fs","pc","blk","dev","sys","look","ask","page","fill","bio","io","irq","wake"]}],"fns":{},"steps":[{"ph":"","fn":null,"line":null,"text":"程式只用 \u003ccode>open\u003c/code>、\u003ccode>read\u003c/code>。背後是哪種檔案系統，它不知道。","exec":"concept","short":"呼叫端","simple":"程式只認得開和讀。","P":{"map":{"focus":["user"],"active":[],"values":{}}}},{"ph":"","fn":null,"line":null,"text":"VFS 是中間層：每種檔案系統填函式表，VFS 依表呼叫。","exec":"concept","short":"VFS","simple":"同一個入口，換得掉的實作。","P":{"map":{"focus":["vfs","fs"],"active":["ask"],"values":{}}}},{"ph":"","fn":null,"line":null,"text":"名字查找的結果記在 dentry cache。","exec":"concept","short":"dcache","simple":"查過的路徑記下來。","P":{"map":{"focus":["dc"],"active":["look"],"values":{}}}},{"ph":"","fn":null,"line":null,"text":"檔案內容記在 page cache。讀取先看這裡。","exec":"concept","short":"page cache","simple":"讀過的內容也記下來。","P":{"map":{"focus":["pc"],"active":["page"],"values":{}}}},{"ph":"","fn":null,"line":null,"text":"沒有的資料用 \u003ccode>bio\u003c/code> 描述：磁碟位置加記憶體片段。","exec":"concept","short":"bio","simple":"一張寫明哪裡到哪裡的單子。","P":{"map":{"focus":["blk"],"active":["bio"],"values":{}}}},{"ph":"","fn":null,"line":null,"text":"\u003ccode>blk-mq\u003c/code> 把單子分到多個佇列，用 tag 控制在途數量。","exec":"concept","ask":"兩個 CPU 同時送 I/O，一定要搶同一把鎖嗎？","answer":"看設定。\u003ccode>none\u003c/code> 時每個 CPU 有自己的軟體佇列和鎖。掛了 \u003ccode>mq-deadline\u003c/code> 時，請求進同一個 elevator，共用一把鎖。","short":"blk-mq","simple":"很多人排隊，但各排各的。","P":{"map":{"focus":["dev"],"active":["io"],"values":{}}}},{"ph":"","fn":null,"line":null,"text":"磁碟完成後中斷，一路回到 page cache 叫醒讀者。","exec":"concept","link":{"href":"overview.html#1","label":"下一頁：走一次"},"short":"完成","simple":"做完了往回通知。","P":{"map":{"focus":["pc"],"active":["irq","wake"],"values":{}}}}],"meta":{"encoding":"utf8","branch":"HEAD","commit":"87b69755cfd3","sha":"87b69755cfd30f028f8f8822a7f1ea88036f7d88","dirty":[],"generated":"2026-12-25 13:33","variant":"Linux 7.4（87b69755cfd3），arm64，build B1","scale":"概念頁，沒有數值。","gist":"上面一層讓所有檔案系統長得一樣，下面一層讓很多處理器一起使用磁碟。","model":null,"notes":["細節和實測在 code-story Ch14。"],"up":null,"files":[],"config":{"path":"/Users/robert/Desktop/linux-tutor/builds/b1/.config","hash":"fb5e04752e0cf64f"},"count":{"run":0,"model":0,"narr":0,"concept":7}}};
+const D = {"v":3,"kind":"intro","title":"VFS 與 block 層：先認識角色","lanes":null,"panels":[{"id":"map","type":"diagram","title":"角色","layout":{"boxes":[{"id":"user","label":"process：open / read","kind":"code","at":[0,0],"span":[12,1.2]},{"id":"vfs","label":"VFS：path walk、vfs_read","kind":"code","at":[0,2.4],"span":[6,1.6],"value":true},{"id":"dc","label":"dentry cache","kind":"mem","at":[7,2.4],"span":[5,1.6],"value":true},{"id":"fs","label":"檔案系統：ext4","kind":"code","at":[0,5.2],"span":[6,1.6],"value":true},{"id":"pc","label":"page cache","kind":"mem","at":[7,5.2],"span":[5,1.6],"value":true},{"id":"blk","label":"block 層：bio → request","kind":"code","at":[0,8],"span":[6,1.6],"value":true},{"id":"dev","label":"virtio 磁碟","kind":"hw","at":[7,8],"span":[5,1.6],"value":true}],"links":[{"id":"sys","from":"user","to":"vfs","kind":"call","label":"system call"},{"id":"look","from":"vfs","to":"dc","kind":"mem-r","label":"查 (父, 名字)"},{"id":"ask","from":"vfs","to":"fs","kind":"call","label":"->lookup / ->read_iter"},{"id":"page","from":"vfs","to":"pc","kind":"mem-r","label":"找 folio"},{"id":"fill","from":"fs","to":"pc","kind":"mem-w","label":"配 folio"},{"id":"bio","from":"fs","to":"blk","kind":"call","label":"submit_bio"},{"id":"io","from":"blk","to":"dev","kind":"mmio-w","label":"queue_rq"},{"id":"irq","from":"dev","to":"blk","kind":"irq","label":"完成","off":0.8,"offTo":0.8},{"id":"wake","from":"blk","to":"pc","kind":"signal","label":"folio_end_read"}]},"show":["user","vfs","dc","fs","pc","blk","dev","sys","look","ask","page","fill","bio","io","irq","wake"]}],"fns":{},"steps":[{"ph":"","fn":null,"line":null,"text":"程式只用 \u003ccode>open\u003c/code>、\u003ccode>read\u003c/code>。背後是哪種檔案系統，它不知道。","exec":"concept","short":"呼叫端","simple":"程式只認得開和讀。","P":{"map":{"focus":["user"],"active":[],"values":{}}}},{"ph":"","fn":null,"line":null,"text":"VFS 是中間層：每種檔案系統填函式表，VFS 依表呼叫。","exec":"concept","short":"VFS","simple":"同一個入口，換得掉的實作。","P":{"map":{"focus":["vfs","fs"],"active":["ask"],"values":{}}}},{"ph":"","fn":null,"line":null,"text":"名字查找的結果記在 dentry cache。","exec":"concept","short":"dcache","simple":"查過的路徑記下來。","P":{"map":{"focus":["dc"],"active":["look"],"values":{}}}},{"ph":"","fn":null,"line":null,"text":"檔案內容記在 page cache。讀取先看這裡。","exec":"concept","short":"page cache","simple":"讀過的內容也記下來。","P":{"map":{"focus":["pc"],"active":["page"],"values":{}}}},{"ph":"","fn":null,"line":null,"text":"沒有的資料用 \u003ccode>bio\u003c/code> 描述：磁碟位置加記憶體片段。","exec":"concept","short":"bio","simple":"一張寫明哪裡到哪裡的單子。","P":{"map":{"focus":["blk"],"active":["bio"],"values":{}}}},{"ph":"","fn":null,"line":null,"text":"\u003ccode>blk-mq\u003c/code> 把單子分到多個佇列，用 tag 控制在途數量。","exec":"concept","ask":"兩個 CPU 同時送 I/O，一定要搶同一把鎖嗎？","answer":"看設定。\u003ccode>none\u003c/code> 時每個 CPU 有自己的軟體佇列和鎖。掛了 \u003ccode>mq-deadline\u003c/code> 時，請求進同一個 elevator，共用一把鎖。","short":"blk-mq","simple":"很多人排隊，但各排各的。","P":{"map":{"focus":["dev"],"active":["io"],"values":{}}}},{"ph":"","fn":null,"line":null,"text":"磁碟完成後中斷，一路回到 page cache 叫醒讀者。","exec":"concept","link":{"href":"overview.html#1","label":"下一頁：走一次"},"short":"完成","simple":"做完了往回通知。","P":{"map":{"focus":["pc"],"active":["irq","wake"],"values":{}}}}],"meta":{"encoding":"utf8","branch":"HEAD","commit":"87b69755cfd3","sha":"87b69755cfd30f028f8f8822a7f1ea88036f7d88","dirty":[],"generated":"2026-12-25 14:47","variant":"Linux 7.4（87b69755cfd3），arm64，build B1","scale":"概念頁，沒有數值。","gist":"上面一層讓所有檔案系統長得一樣，下面一層讓很多處理器一起使用磁碟。","model":null,"notes":["細節和實測在 code-story Ch14。"],"up":null,"files":[],"config":{"path":"/Users/robert/Desktop/linux-tutor/builds/b1/.config","hash":"fb5e04752e0cf64f"},"count":{"run":0,"model":0,"narr":0,"concept":7}}};
 const S = D.steps, M = D.meta;
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -642,15 +642,17 @@ function renderDiagram(p, d, pd, showHl) {
     h += `<polyline class="${cls}" points="${P.pts.map(q => q.join(',')).join(' ')}" stroke-width="${on ? K.w + 0.8 : K.w}"${K.d ? ` stroke-dasharray="${K.d}"` : ''} marker-end="url(#m_${p.id}_${K.g})"><title>${esc(K.t + (l.label ? '：' + l.label : ''))}</title></polyline>`;
     if (on) {
       const extra = lab[l.id] != null ? lab[l.id] : l.label;
-      pend.push({ K, P, texts: extra ? [K.t + ' · ' + extra, String(extra)] : [K.t] });
+      pend.push({ K, P, texts: !extra || K.t.endsWith(String(extra)) ? [K.t] : [K.t + ' · ' + extra, String(extra)] });
     }
   }
   const host = $('p_' + p.id); host.innerHTML = h + '</svg>';
   // Labels go on last, where they cover the least text: try points along the link, a small shift, and the text without the kind.
-  const svg = host.querySelector('svg'), taken = [...svg.querySelectorAll('text')].map(t => t.getBBox()).filter(b => b.width);
+  const svg = host.querySelector('svg'), labX = [], taken = [...svg.querySelectorAll('text')].map(t => t.getBBox()).filter(b => b.width);
+  const frames = ids.map(id => G.R[id]).filter(b => b.t === 'box');
   let labels = '';
   for (const { K, P, texts } of pend) {
     let best = null;
+    const tip = P.pts[P.pts.length - 1], tail = P.pts[0];
     texts.forEach((t, ti) => {
       const w = tw(t, 13) + 12;
       const at = [[P.lx, P.ly, 0]];
@@ -659,17 +661,31 @@ function renderDiagram(p, d, pd, showHl) {
         const x = Math.max(1, Math.min(G.W - w - 1, cx + dx - w / 2)), y = Math.max(1, Math.min(G.H - 20, cy + dy - 10));
         let c = c0 + ti * 30 + Math.abs(dy) + Math.abs(dx) / 3;
         for (const b of taken) c += 5 * Math.max(0, Math.min(x + w, b.x + b.width) - Math.max(x, b.x)) * Math.max(0, Math.min(y + 19, b.y + b.height) - Math.max(y, b.y));
+        // 標籤不壓住方塊外框，也不蓋住箭頭的兩端
+        for (const b of frames) if (x < b.x + b.w && x + w > b.x && y < b.y + b.h && y + 19 > b.y && !(x >= b.x && y >= b.y && x + w <= b.x + b.w && y + 19 <= b.y + b.h)) c += 18;
+        for (const [q, m, k] of [[tip, 12, 40], [tail, 3, 10]]) if (q[0] > x - m && q[0] < x + w + m && q[1] > y - m && q[1] < y + 19 + m) c += k;
         if (!best || c < best.c) best = { c, x, y, w, t };
       }
     });
     taken.push({ x: best.x, y: best.y, width: best.w, height: 19 });
+    labX.push(best.x, best.x + best.w);
     labels += `<rect class="llb k-${K.g}" x="${best.x}" y="${best.y}" width="${best.w}" height="19" rx="9"/><text class="llt" x="${best.x + best.w / 2}" y="${best.y + 14}">${esc(best.t)}</text>`;
   }
   svg.insertAdjacentHTML('beforeend', labels);
   // 窄螢幕：把這一步的重點捲進畫面
   if (host.scrollWidth > host.clientWidth) {
-    const k = svg.clientWidth / G.W, xs = [...[...foc].map(id => G.R[id]).filter(Boolean).flatMap(r => [r.x, r.x + r.w]), ...pend.flatMap(({ P }) => P.pts.map(q => q[0]))];
-    if (xs.length) { const a = Math.min(...xs) * k, b = Math.max(...xs) * k; host.scrollLeft = b - a > host.clientWidth ? a - 8 : (a + b - host.clientWidth) / 2 + 10; }
+    const k = svg.clientWidth / G.W, fx = [...foc].map(id => G.R[id]).filter(Boolean).flatMap(r => [r.x, r.x + r.w]);
+    const xs = [...fx, ...labX, ...pend.flatMap(({ P }) => P.pts.map(q => q[0]))], W = host.clientWidth, V = W - 16; // V：兩側各留 8px
+    if (xs.length) {
+      const lo = Math.min(...xs) * k, hi = Math.max(...xs) * k;
+      let a = lo, b = hi;
+      if (hi - lo > V) { // 放不下時，先保住重點方塊，剩下的空間給缺得少的那一側
+        if (fx.length) { a = Math.min(...fx) * k; b = Math.max(...fx) * k; }
+        const room = Math.max(0, V - (b - a)), l = a - lo, r = hi - b;
+        if (l <= r) { const g = Math.min(l, room); a -= g; b += Math.min(r, room - g); } else { const g = Math.min(r, room); b += g; a -= Math.min(l, room - g); }
+      }
+      host.scrollLeft = b - a > W ? a : (a + b - W) / 2 + 10;
+    }
   }
 }
 function renderDiagramLegend(p) {

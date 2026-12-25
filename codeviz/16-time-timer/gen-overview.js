@@ -15,7 +15,7 @@ const s = {
 const T = trace({ kind: 'overview', title: '一支逾時從排入到執行',
   gist: '排入時算好放哪一格，到期時整格拿出來執行。',
   variant: VARIANT, scale: '只畫主線，數值是示意。',
-  notes: ['不含 idle CPU 的代跑（code-story Ch16 回 6）。', '不含 PREEMPT_RT 的 expiry lock。'] });
+  notes: ['不含 idle CPU 的代跑（code-story Ch16 第 6 回）。', '不含 PREEMPT_RT 的 expiry lock。'] });
 T.fn('mod', { file: F, name: '__mod_timer()', start: s.mod });
 T.fn('calc', { file: F, name: 'calc_wheel_index()', start: s.calc });
 T.fn('enq', { file: F, name: 'enqueue_timer()', start: s.enq });
