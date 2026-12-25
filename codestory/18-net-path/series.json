@@ -1,0 +1,239 @@
+{
+  "title": "Ch18 網路收發路徑",
+  "subtitle": "每秒上百萬個封包，怎麼不被中斷淹沒，又讓同一套 stack 接上各種裝置",
+  "gist": "封包只搬指標、不搬資料；中斷只叫人，工作用輪詢成批做；收的時候先併包，送的時候先排隊；最後把工作分給多顆 CPU。",
+  "intro": "<p>課本的模型是：網卡收到封包，發一次中斷，核心一層層把資料複製上去。這一章看 Linux 實際怎麼做。例子是 QEMU 的 <code>virtio_net</code> 網卡，它的 driver 短、路徑完整。版本是 Linux 7.4、arm64。</p><p>TCP 的狀態機和 socket 是下一章的事。這一章停在「IP 層拿到封包」和「封包交給網卡」。</p>",
+  "variant": "Linux 7.4（87b69755cfd3），arm64，build B3：CONFIG_VIRTIO_NET、CONFIG_RPS、CONFIG_BQL、CONFIG_NET_SCHED 開啟，HZ=250；CONFIG_PREEMPT_RT、CONFIG_DEBUG_NET 未開。QEMU TCG，2 vCPU，user 模式網路。",
+  "map": {
+    "type": "flow",
+    "id": "map",
+    "nodes": [
+      {
+        "id": "dev",
+        "label": "網卡",
+        "sub": "virtio_net",
+        "kind": "hw",
+        "col": 1,
+        "row": 1,
+        "ch": 3
+      },
+      {
+        "id": "napi",
+        "label": "NAPI 輪詢",
+        "sub": "中斷只排程",
+        "kind": "code",
+        "col": 1,
+        "row": 2,
+        "ch": 3
+      },
+      {
+        "id": "gro",
+        "label": "GRO",
+        "sub": "併包、交給 IP",
+        "kind": "code",
+        "col": 1,
+        "row": 3,
+        "ch": 4
+      },
+      {
+        "id": "steer",
+        "label": "分流",
+        "sub": "RSS、RPS、backlog",
+        "kind": "code",
+        "col": 2,
+        "row": 2,
+        "ch": 6
+      },
+      {
+        "id": "skb",
+        "label": "sk_buff",
+        "sub": "指標與 headroom",
+        "kind": "mem",
+        "col": 2,
+        "row": 3,
+        "ch": 1
+      },
+      {
+        "id": "frag",
+        "label": "frags / clone",
+        "sub": "資料分散與共享",
+        "kind": "mem",
+        "col": 3,
+        "row": 3,
+        "ch": 2
+      },
+      {
+        "id": "tx",
+        "label": "送出",
+        "sub": "qdisc、driver、回收",
+        "kind": "code",
+        "col": 3,
+        "row": 1,
+        "ch": 5
+      }
+    ],
+    "edges": [
+      {
+        "from": "dev",
+        "to": "napi",
+        "kind": "call"
+      },
+      {
+        "from": "napi",
+        "to": "gro",
+        "kind": "data"
+      },
+      {
+        "from": "napi",
+        "to": "steer",
+        "kind": "redirect"
+      },
+      {
+        "from": "skb",
+        "to": "frag",
+        "kind": "pass"
+      },
+      {
+        "from": "tx",
+        "to": "dev",
+        "kind": "call"
+      }
+    ]
+  },
+  "chapters": [
+    {
+      "n": 1,
+      "slug": "skb-pointers",
+      "title": "剝 header 只移指標",
+      "goal": "讓一個封包穿過每一層時，加減 header 不用搬資料。",
+      "done": "你能用 head、data、tail、end 四個位置說出收一個封包和送一個封包時，各層改了哪個指標。",
+      "predict": {
+        "q": "一個 TCP 封包送出前，TCP、IP、Ethernet 三層要依序在資料前面加 header。怎樣安排緩衝區，三次都不用搬已經寫好的資料？",
+        "a": "配置時先讓資料起點往後退，前面留一段空位（headroom）。每加一層 header，就把資料起點往前移，寫進空位。收的時候反過來，起點往後移。"
+      },
+      "status": "written",
+      "minutes": 12,
+      "conclusions": [
+        "描述和資料分開放。手法：把「常改的描述」和「可能被很多人看的內容」放在不同物件。",
+        "加 header 是 data -= n; len += n;。手法：配置時就替之後的層預留空間，之後的操作就不會失敗、也不用複製。",
+        "每層只移 data，並把自己 header 的偏移記下來。手法：移動游標之前先記書籤，之後任何一層都能回頭看。",
+        "常見錯法：先取 iph = ip_hdr(skb)，再呼叫 pskb_may_pull()，然後繼續用舊的 iph。呼叫之後要重新取指標。",
+        "手法：大的零複製，小的就複製。門檻是一個常數，換到的是記憶體利用率。"
+      ]
+    },
+    {
+      "n": 2,
+      "slug": "skb-frags",
+      "title": "資料分散在很多塊，還能被很多人共用",
+      "goal": "讓大封包和重傳佇列不必複製資料。",
+      "done": "你能說出 skb->len、data_len、nr_frags、dataref 各是什麼，並判斷改一個 skb 之前要不要先複製。",
+      "predict": {
+        "q": "TCP 要把資料送出去，又要自己留一份等重傳。下層還要在前面寫 header。兩邊共用同一塊資料時，誰可以寫哪裡？",
+        "a": "把共用的緩衝區分成兩區：header 區和 payload 區。TCP 先宣告自己之後只碰 payload，clone 出去的那一份就能寫 header 區。引用計數分成兩半來記這件事。"
+      },
+      "status": "written",
+      "minutes": 13,
+      "conclusions": [
+        "len - data_len 才是能直接用指標讀的長度。手法：一個小陣列處理常見情況，一條串列處理超出上限的情況。",
+        "users 管描述塊，dataref 管資料塊。手法：兩層物件各有自己的引用計數。",
+        "手法：引用者先聲明自己只用哪一部分，計數就能分部分判斷能不能寫。",
+        "常見錯法：沒呼叫 cow 就改 header。平常沒事，有人開 tcpdump 或發生重傳時才壞。",
+        "常見錯法：driver 把 truesize 填成資料長度。結果是記憶體上限失效。手法：資源限制要用實際佔用量記帳，歸還掛在物件的解構函式上。",
+        "資料塊的壽命由 dataref 決定。自己寫丟包路徑時用 kfree_skb_reason() 並給原因。"
+      ]
+    },
+    {
+      "n": 3,
+      "slug": "napi",
+      "title": "中斷只叫人，工作用輪詢",
+      "goal": "讓高流量時中斷次數遠少於封包數，而且低流量時延遲不變高。",
+      "done": "你能畫出 NAPI 從中斷到 poll 再到重開中斷的狀態轉移，並說出 budget、SCHED、MISSED 各防什麼。",
+      "predict": {
+        "q": "driver 在中斷裡把裝置中斷關掉，之後用輪詢收封包，收完再開。「收完」和「開中斷」之間剛好又來一個封包，會發生什麼事？",
+        "a": "裝置可能不會再為它發中斷，封包就卡住了。所以開中斷之後要再看一次佇列，有東西就自己重新排程。"
+      },
+      "status": "written",
+      "minutes": 13,
+      "conclusions": [
+        "中斷處理很短：搶所有權、關中斷、排隊。手法：用一個 bit 當所有權，讓「誰可以碰這個佇列」不需要鎖。",
+        "手法：批次處理加上限。用回傳值交代「做完了沒」。常見錯法：回傳值等於 budget 卻又呼叫了 napi_complete_done()。",
+        "手法：先開通知，再檢查一次。任何「睡下去等通知」的程式都需要這個順序。",
+        "手法：停用一個非同步工作，就是搶走它的所有權並占著不放。常見錯法：關裝置中斷前就釋放 ring，或在 atomic context 呼叫 napi_disable()。",
+        "NAPI 在低流量時像中斷，高流量時像輪詢，不用設任何門檻。",
+        "手法：把工作單位（napi）和執行它的脈絡分開，脈絡就能換。寫 driver 的 poll 時不要假設自己在哪條 thread。"
+      ]
+    },
+    {
+      "n": 4,
+      "slug": "gro",
+      "title": "交給協定層之前先併包",
+      "goal": "讓上層 stack 處理的次數比收到的封包少一個數量級。",
+      "done": "你能說出 GRO 用哪些條件判斷兩個封包可以併、併完的資料放在哪裡、什麼時候一定要放行。",
+      "predict": {
+        "q": "收大檔案時，每個 TCP 封包都要走一遍 IP 和 TCP。同一條連線的連續封包，header 幾乎一樣。可以怎麼省？",
+        "a": "在最底層先把它們接成一個大封包，header 只留一份，資料用指標掛上去。上層只走一遍。"
+      },
+      "status": "written",
+      "minutes": 12,
+      "conclusions": [
+        "手法：暫存區掛在已經保證單一執行者的物件上（napi），就不用鎖。",
+        "手法：骨架負責暫存和清出，協定用 callback 回答「能不能併」。不變量：併完的封包必須能被原樣切回去（轉送時 GSO 要用），所以不一樣的 header 不能併。",
+        "手法：合併前驗證，合併後就只需要記「驗過了」。",
+        "合併只改 frags、frag_list 和長度欄位。",
+        "暫存的壽命最長就是一輪 poll（預設設定下）。手法：批次靠「本來就同時到的東西」，不主動等待。",
+        "常見錯法：用 skb->len 當「線上封包大小」做限速或統計。要數線上的段數，用 gso_segs。",
+        "手法：用串列傳一批物件，讓每一層的程式碼 cache 只熱一次。"
+      ]
+    },
+    {
+      "n": 5,
+      "slug": "tx",
+      "title": "送出去：排隊、交給 driver、回收",
+      "goal": "讓任何網卡都能用同一套送出路徑，而且裝置忙的時候封包排隊而不是亂丟。",
+      "done": "你能從 __dev_queue_xmit 走到 ndo_start_xmit 和完成回收，並說出 queue 停和喚醒的規則。",
+      "predict": {
+        "q": "driver 的 ndo_start_xmit 回傳成功後，封包的記憶體能不能立刻釋放？為什麼？",
+        "a": "不能。driver 只是把描述子放進 ring，網卡之後才用 DMA 讀資料。要等完成通知回來，才能釋放。"
+      },
+      "status": "written",
+      "minutes": 14,
+      "conclusions": [
+        "手法：一個函式表加一塊私有資料，就是 C 的虛擬介面。",
+        "改 driver 前先確認它是不是 ops locked。在 ops locked 路徑上假設「rtnl 一定拿著」是錯的。",
+        "送出路徑是「選佇列 → qdisc → driver」。手法：排隊政策做成可抽換的物件，資料路徑只呼叫 enqueue。",
+        "driver 的 ndo_start_xmit 在 __netif_tx_lock 和 BH 關閉下執行。同一個 TX 佇列不會並行進入。（dev->lltx 的軟體裝置例外。）",
+        "手法：能合併的通知就合併（xmit_more）。",
+        "手法：非同步硬體的物件，壽命結束點是「完成通知」，不是「提交成功」。",
+        "手法：設「我停了」的旗標，memory barrier，再查一次條件。常見錯法：停佇列後不重查，偶發性整個佇列不動。"
+      ]
+    },
+    {
+      "n": 6,
+      "slug": "steering",
+      "title": "把收包工作分給多顆 CPU",
+      "goal": "讓協定處理不只壓在收中斷的那一顆 CPU 上，同一條連線仍照順序。",
+      "done": "你能分辨 RSS、RPS、per-CPU backlog，並用 softnet_stat 看出分流有沒有生效。",
+      "predict": {
+        "q": "網卡只有一個 RX queue，中斷永遠打在 CPU0。CPU1 很閒。要讓 CPU1 分擔協定處理，又不能讓同一條連線的封包亂序，怎麼做？",
+        "a": "依封包的位址和埠算 hash，用 hash 決定 CPU。同一條連線永遠算出同一個值，所以同一顆 CPU、順序不變。"
+      },
+      "status": "written",
+      "minutes": 12,
+      "conclusions": [
+        "手法：分流的最好位置是最上游，分開之後就不必同步。",
+        "手法：用 hash 做無狀態分派，不需要記每條連線給了誰。",
+        "手法：生產者和消費者各有一條佇列，消費者一次搬整串，鎖的持有時間跟封包數無關。",
+        "手法：搬家之前先確認舊位置的工作做完了，用單調遞增的序號就能判斷，不用停下任何人。",
+        "手法：跨 CPU 的釋放攢起來，交回原主人。這跟 RPS 攢 IPI 是同一招。",
+        "手法：用佇列切斷遞迴。新的網卡 driver 用 NAPI，不用 netif_rx()。",
+        "同一條流的協定處理不會同時分到多顆 CPU。上面這些手段以「流」為單位（RPS 最多把 driver 和協定處理拆到兩顆）。單一大流量要靠 GRO 和 offload 降低每位元組成本。",
+        "手法：每個丟棄點都有自己的計數器和原因碼。自己加丟棄路徑時照做。"
+      ]
+    }
+  ],
+  "lab": {
+    "title": "改一行參數，看誰被迫複製",
+    "html": "<p>module <code>apps/ch18-lab/skbdemo.c</code> 不需要網卡。它組一個「100 B 線性資料 + 1000 B 一個 frag」的 skb，clone 一份，對 clone 要 32 B 的可寫 headroom，再要求線性區至少 <code>pull</code> 個位元組。先猜兩題：(1) <code>pull</code> 從 50 改成 200，哪個欄位會變？(2) 加上 <code>release=1</code>（clone 前宣告原本那份只碰 payload），<code>cow_head</code> 還會不會換一塊新的緩衝區？</p><pre>apps/ch18-lab/lab.sh</pre><p>這個腳本編 module、用 <code>B3</code> 開機、跑三組參數。想試別的組合，改 <code>apps/ch18-lab/skb.sh</code>。第一次編譯會印很多 <code>modpost: ... undefined!</code> 警告，可以忽略。</p>",
+    "answer": "<pre>--- pull=50\ncow_head ret=0 new_head=1\nclone    len=1100 headlen=100 data_len=1000 nr_frags=1 cloned=0 dataref=0x1 page_ref=3\n--- pull=200\nclone    len=1100 headlen=200 data_len=900  nr_frags=1 cloned=0 dataref=0x1 page_ref=3\n--- pull=50 release=1\ncow_head ret=0 new_head=0\nclone    len=1100 headlen=100 data_len=1000 nr_frags=1 cloned=1 dataref=0x40000002 page_ref=2</pre><p>(1) <code>len</code> 不變。100 B 從 frag 搬進線性區，所以 <code>headlen</code> 變 200、<code>data_len</code> 變 900。(2) 不會。原本那份宣告不碰 header，clone 就能直接用共用緩衝區的 headroom，不必複製。<code>page_ref</code> 停在 2 也證明沒有第二塊緩衝區引用同一個 page。</p>"
+  }
+}

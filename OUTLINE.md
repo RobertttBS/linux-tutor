@@ -524,7 +524,7 @@
   - `Documentation/networking/skbuff.rst`
   - `Documentation/networking/netdevices.rst`
   - `Documentation/networking/segmentation-offloads.rst`
-- CW 候選：一個封包從 virtio_net 中斷、`virtnet_poll`、GRO 到 `ip_rcv`，每步標出執行脈絡與 `skb->data` 位置（detail 頁）。
+- CW 候選：一個封包從 virtio_net 中斷、`virtnet_poll`、GRO 到 `ip_list_rcv`／`ip_rcv_core`（實測走清單），每步標出執行脈絡與 `skb->data` 位置（detail 頁）。
 
 ### Ch19 TCP/IP 與 socket — `B3`
 - 問題：softirq 和使用者 thread 同時操作同一條連線，網路快慢與記憶體多寡又一直變，TCP 怎麼保持正確並撐得住？
