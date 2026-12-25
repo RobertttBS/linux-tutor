@@ -1,0 +1,441 @@
+{
+  "page": "codestory/04-process/04-kernel-stack.html",
+  "title": "每個 task 的 kernel stack",
+  "vocab": [
+    "Linux",
+    "kernel",
+    "arm64",
+    "kernel stack",
+    "user stack",
+    "sp",
+    "bit 14",
+    "KiB",
+    "THREAD_SIZE",
+    "THREAD_ALIGN",
+    "KASAN",
+    "vmalloc",
+    "VMAP_STACK",
+    "guard",
+    "frame",
+    "overflow",
+    "overflow stack",
+    "fault",
+    "per-CPU",
+    "cmpxchg",
+    "DMA",
+    "kmalloc",
+    "panic_bad_stack",
+    "FAR",
+    "tbnz",
+    "pt_regs",
+    "task_struct",
+    "stack_refcount",
+    "try_get_task_stack",
+    "put_task_stack",
+    "get_task_struct",
+    "finish_task_switch",
+    "例外",
+    "越界",
+    "對齊"
+  ],
+  "sections": [
+    {
+      "n": 1,
+      "title": "定下大小和對齊",
+      "probe": {
+        "id": "s1-probe",
+        "q": "一台機器上有一萬個執行緒，每個都要有自己的 kernel stack。你覺得每個 stack 該怎麼配？",
+        "options": [
+          {
+            "text": "和常見的 user stack 上限一樣，先配好 8 MiB",
+            "level": "misconception",
+            "reply": "乘上一萬個看看要多少記憶體。user stack 是用到才補頁，往下看 kernel stack 能不能這樣做。"
+          },
+          {
+            "text": "先配好一塊固定的，只有幾十 KiB 以內",
+            "level": "solid",
+            "reply": "對。往下讀時留意：這麼小的 stack 用完了，要怎麼便宜地發現？"
+          },
+          {
+            "text": "先配好一塊固定的，寬鬆一點，給 1 MiB",
+            "level": "partial",
+            "reply": "先配好、大小固定，這兩點對了。再算一下：一萬份各 1 MiB，要先佔掉多少記憶體？"
+          },
+          {
+            "text": "不確定",
+            "level": "unsure",
+            "reply": "先算一下：一萬份乘上每份的大小。再想想，stack 快用完時，誰有辦法替它加大？"
+          }
+        ],
+        "evidence": [
+          "arm64 的基準是 1 << 14，也就是 16 KiB",
+          "它得先配好，每個 thread 一份，所以不能太大。"
+        ]
+      },
+      "confirm": [
+        {
+          "id": "s1-c1",
+          "q": "用 16 KiB 的 kernel stack，起點對齊到 32 KiB。某個 stack 的起點在 64 KiB（位址都用 KiB 表示）。`sp` 在下面哪個位址時，bit 14 是 1，會被判定為越界？",
+          "options": [
+            {
+              "text": "66 KiB",
+              "misconception": "把快用完當成已經越界",
+              "why": "66 還在 64 到 80 之間，只是快用完了。快用完不算越界。"
+            },
+            {
+              "text": "72 KiB",
+              "misconception": "以為用掉一半時 bit 14 就會改變",
+              "why": "72 是這個 stack 的正中間，bit 14 還是 0。這個位元不是在 stack 中間改變的。"
+            },
+            {
+              "text": "79 KiB",
+              "misconception": "把 stack 生長的方向弄反",
+              "why": "79 靠近高位址端，才剛開始用。stack 是往低位址長的。"
+            },
+            {
+              "text": "60 KiB",
+              "correct": true,
+              "why": "合法範圍是 64 到 80。60 在起點下面 4 KiB，已經掉出 stack，這裡的 bit 14 是 1。"
+            }
+          ],
+          "evidence": [
+            "stack 佔 前 16 KiB，所以合法位址的 bit 14 一定是 0。往下掉出 stack（16 KiB 以內），bit 14 就變成 1。"
+          ]
+        },
+        {
+          "id": "s1-c2",
+          "q": "假設 stack 還是 16 KiB，但起點只對齊到 16 KiB。入口仍然只看 `sp` 的 bit 14，是 1 就當成越界。會出現什麼問題？",
+          "options": [
+            {
+              "text": "有些 stack 沒越界，也會被當成越界",
+              "correct": true,
+              "why": "起點可能落在 16 KiB 或 48 KiB 這種位置。那些 stack 整段的 bit 14 都是 1，一進例外就被誤判。"
+            },
+            {
+              "text": "沒有問題，越界時 bit 14 還是會變成 1",
+              "misconception": "以為 bit 14 的意思和起點的位置無關",
+              "why": "起點在 48 KiB 的 stack，合法時 bit 14 是 1，往下掉出去反而變成 0。"
+            },
+            {
+              "text": "判斷仍然正確，只是比較浪費記憶體",
+              "misconception": "以為對齊只影響空間，不影響判斷",
+              "why": "方向反了。對齊放寬並不會多用位址空間，壞掉的是判斷。"
+            },
+            {
+              "text": "只有剛好用滿的 stack 會被誤判",
+              "misconception": "以為誤判只發生在邊界附近",
+              "why": "誤判和用了多少無關。起點落在哪裡，決定了整段 stack 的 bit 14。"
+            }
+          ],
+          "evidence": [
+            "起點對齊到 32 KiB（大小的兩倍）。",
+            "所以合法位址的 bit 14 一定是 0"
+          ]
+        }
+      ],
+      "reteach": "想像一條走廊，門牌每 16 間換一種地毯，紅的和藍的輪流。每個人分到的房間都在紅地毯那 16 間裡。只要低頭看到藍地毯，就知道走過頭了，不用記自己的門牌範圍。比喻到這裡為止：走得太遠會再踩到紅地毯，這個方法只抓得到 16 KiB 以內的越界。",
+      "deeper": {
+        "q": "kernel stack 為什麼不能像 user stack 一樣，碰到沒映射的頁再補上？",
+        "a": "補頁要先進缺頁處理，而處理程式自己就要用 kernel stack。stack 已經沒有空間時，處理程式沒有地方可以跑。"
+      }
+    },
+    {
+      "n": 2,
+      "title": "從 vmalloc 區配置，順便得到 guard",
+      "probe": {
+        "id": "s2-probe",
+        "q": "假設 kernel stack 是直接配來的幾頁連續實體記憶體，前後緊鄰別人的資料。程式往 stack 下方多寫了幾個位元組。你覺得會馬上被發現嗎？",
+        "options": [
+          {
+            "text": "不會，會悄悄蓋掉旁邊的資料",
+            "level": "solid",
+            "reply": "對。往下讀時想一下：要讓越界的那一次寫入當場出錯，旁邊應該放什麼？"
+          },
+          {
+            "text": "會，但要等到函式返回時才發現",
+            "level": "partial",
+            "reply": "有些編譯器檢查確實在返回時做。但那是另外加的檢查。往下看怎麼在寫的當下就發現。"
+          },
+          {
+            "text": "會，CPU 知道 stack 的邊界在哪裡",
+            "level": "misconception",
+            "reply": "CPU 的 `sp` 只是一個位址，沒有附上範圍。往下看 kernel 怎麼利用 page table 做出邊界。"
+          },
+          {
+            "text": "不確定",
+            "level": "unsure",
+            "reply": "先想一下：CPU 寫記憶體時，什麼情況才會出錯？旁邊那塊是有效的記憶體時，會出錯嗎？"
+          }
+        ],
+        "evidence": [
+          "直接配實體連續的頁，越界只會悄悄寫進鄰居。",
+          "stack 上下緊鄰的位址沒有映射，越界一點就 fault。"
+        ]
+      },
+      "confirm": [
+        {
+          "id": "s2-c1",
+          "q": "某個 stack 底部的下方緊鄰 4 KiB 沒映射的頁，再往下是別人的記憶體。現在 `sp` 離底部還有 1 KiB。程式進入一個 frame 為 3 KiB 的函式，只寫 frame 的最低處。會怎樣？",
+          "options": [
+            {
+              "text": "不會 fault，還在自己的 stack 裡",
+              "misconception": "以為剩餘空間不夠時還是放得下",
+              "why": "只剩 1 KiB，frame 卻要 3 KiB，放不下。最低處已經在底部下方 2 KiB。"
+            },
+            {
+              "text": "當場 fault，寫到了沒映射的頁",
+              "correct": true,
+              "why": "3 − 1 = 2，最低處在底部下方 2 KiB。這個位置落在 4 KiB 的沒映射頁裡，寫入就出錯。"
+            },
+            {
+              "text": "不會 fault，kernel 會補上一頁",
+              "misconception": "把 user stack 自動長大的做法套到這裡",
+              "why": "這一頁是故意不映射的。kernel stack 不會在用完時長大。"
+            },
+            {
+              "text": "不會 fault，寫壞了別人的記憶體",
+              "misconception": "以為一超出 stack 就是別人的記憶體",
+              "why": "往下 4 KiB 以內都沒有映射。這次只超出 2 KiB，還沒有到別人那裡。"
+            }
+          ],
+          "evidence": [
+            "小幅越界：寫到沒映射的頁，當場 fault"
+          ]
+        },
+        {
+          "id": "s2-c2",
+          "q": "同樣的安排：stack 底部下方緊鄰 4 KiB 沒映射的頁，再往下是別人的記憶體。`sp` 離底部還有 1 KiB。這次函式的 frame 是 8 KiB，也只寫 frame 的最低處。這次寫入會怎樣？",
+          "options": [
+            {
+              "text": "當場 fault，因為中間隔著沒映射的頁",
+              "misconception": "以為 frame 蓋到沒映射的頁就會出錯",
+              "why": "fault 看的是實際寫到的位址。frame 跨過那一頁，但沒有寫它，就不會出錯。"
+            },
+            {
+              "text": "當場 fault，因為 sp 已經離開 stack",
+              "misconception": "以為 CPU 每次寫入都會檢查 sp",
+              "why": "CPU 改 `sp` 時不檢查範圍。arm64 的檢查在例外入口，不是在每次寫入時做。"
+            },
+            {
+              "text": "沒有 fault，資料寫進別人的記憶體",
+              "correct": true,
+              "why": "8 − 1 = 7，最低處在底部下方 7 KiB。沒映射的只有 4 KiB，所以已經跳過它。"
+            },
+            {
+              "text": "沒有 fault，資料寫在自己的 stack 裡",
+              "misconception": "以為 frame 會自動留在 stack 範圍內",
+              "why": "`sp` 離底部只剩 1 KiB，放不下 8 KiB 的 frame。最低處早就不在 stack 裡。"
+            }
+          ],
+          "evidence": [
+            "一個超過 4 KiB 的 frame 可能整個跳過它，寫進更下面的別人的記憶體而不 fault。"
+          ]
+        }
+      ],
+      "reteach": "想像院子外面挖了一條四公尺寬的水溝。水溝不會量你離開院子多遠，腳真的踩進去才會掉下去。所以要先算出腳落在院子外幾公尺，再看那個位置是什麼。比喻到這裡為止：真的水溝在自己院子旁邊，stack 下方那一頁其實屬於前一區的尾端。",
+      "deeper": {
+        "q": "task 結束時，為什麼不能由它自己釋放 kernel stack？",
+        "a": "它執行釋放的程式時，正踩在這塊 stack 上。要等切換到下一個 task，由下一個 task 在 `finish_task_switch()` 裡替它放掉。"
+      }
+    },
+    {
+      "n": 3,
+      "title": "在用壞之前抓到 overflow",
+      "probe": {
+        "id": "s3-probe",
+        "q": "例外剛進來，kernel 要先檢查 `sp` 有沒有越界。但通用暫存器都裝著被打斷的程式的值。你覺得能先把其中一個存到目前的 stack 上，騰出來用嗎？",
+        "options": [
+          {
+            "text": "可以，stack 本來就是用來存暫存器的",
+            "level": "misconception",
+            "reply": "平常確實這樣做。但現在要檢查的，正是這塊 stack 還能不能用。往下看順序怎麼安排。"
+          },
+          {
+            "text": "可以，只要先確認 sp 沒越界就好",
+            "level": "partial",
+            "reply": "順序想對了。不過確認這件事本身也要用到暫存器，往下看它怎麼解決。"
+          },
+          {
+            "text": "不行，這塊 stack 可能就是壞掉的",
+            "level": "solid",
+            "reply": "對。往下讀時留意：不碰記憶體，又不弄丟任何值，要怎麼把 `sp` 拿來檢查？"
+          },
+          {
+            "text": "不確定",
+            "level": "unsure",
+            "reply": "先想一下：如果出錯的原因就是 stack 用完了，再往 stack 上寫東西會怎樣？"
+          }
+        ],
+        "evidence": [
+          "arm64 的例外入口在碰 stack 之前先檢查 sp。"
+        ]
+      },
+      "confirm": [
+        {
+          "id": "s3-c1",
+          "q": "假設有人把例外入口的 `sp` 檢查整段刪掉，直接把暫存器推到目前的 stack。某個 task 小幅越界，寫到 guard 頁而觸發例外。接下來會怎樣？",
+          "options": [
+            {
+              "text": "存暫存器時又觸發例外，一直重複",
+              "correct": true,
+              "why": "`sp` 還指著越界的位置，推暫存器就是再寫一次沒映射的頁。每次處理都卡在同一步。"
+            },
+            {
+              "text": "正常印出越界的訊息，只是慢一點",
+              "misconception": "以為拿掉檢查只影響速度",
+              "why": "入口存暫存器那一步就失敗了，走不到後面印訊息的程式。"
+            },
+            {
+              "text": "CPU 會自動換到另一塊備用的 stack",
+              "misconception": "以為換到備用 stack 是硬體自動做的",
+              "why": "換 stack 是入口程式在檢查之後做的。檢查刪掉了，就沒有程式去換。"
+            },
+            {
+              "text": "guard 頁會被補上，程式繼續執行",
+              "misconception": "把一般的缺頁處理套到 guard 頁",
+              "why": "guard 頁是故意不映射的，kernel 不會替它補頁。"
+            }
+          ],
+          "evidence": [
+            "CPU 進例外處理，第一件事是把暫存器推到 stack 上，而 stack 正是壞掉的那個。結果是例外裡面再例外，永遠出不來。"
+          ]
+        },
+        {
+          "id": "s3-c2",
+          "q": "這次檢查還在，也正確判斷出越界。但有人改了後面的程式：不換到 overflow stack，直接在原來的 stack 上呼叫 `panic_bad_stack()`。最可能的結果是什麼？",
+          "options": [
+            {
+              "text": "訊息照常印出，因為已經判斷出越界",
+              "misconception": "以為偵測到錯誤就等於能處理",
+              "why": "判斷正確只代表知道出事。要印訊息，C 函式還是得有能寫的 stack。"
+            },
+            {
+              "text": "訊息照常印出，但 stack 範圍會印錯",
+              "misconception": "以為換 stack 只是為了印對範圍",
+              "why": "範圍是從 task 的資料算出來的，不是問題所在。問題是函式能不能跑起來。"
+            },
+            {
+              "text": "只有這個 task 結束，其他照常執行",
+              "misconception": "把 kernel stack 越界當成 user 程式的錯誤",
+              "why": "kernel stack 越界走的是 panic，不是結束一個 task。而且這裡連處理程式都不能正常跑。"
+            },
+            {
+              "text": "函式一用到 stack 又出錯，印不出訊息",
+              "correct": true,
+              "why": "`panic_bad_stack()` 是一般的 C 函式，要在 stack 上存東西。原來那塊已經不能寫，處理程式自己也會出錯。"
+            }
+          ],
+          "evidence": [
+            "錯誤處理路徑要有自己保證可用的資源（備用 stack），不能依賴出錯的那一份。",
+            "切到 overflow stack 後，C 函式 panic_bad_stack() 印出三塊 stack 的範圍"
+          ]
+        }
+      ],
+      "reteach": "想像地上有一個洞，規定跌進去的人都要先到櫃台登記。櫃台正好設在那個洞上，一走過去又跌進去，又要再登記一次。所以走過去之前，要先看櫃台能不能用。比喻到這裡為止：真的人跌幾次就會停手，CPU 每次都照同一套步驟做。",
+      "deeper": {
+        "q": "看到 `Insufficient stack space to handle exception!` 這種 log，怎麼確認是 stack 越界？",
+        "a": "拿 FAR（出事的位址）和 Task stack 的下界比較。FAR 剛好在下界的下方，就是越界。"
+      }
+    },
+    {
+      "n": 4,
+      "title": "讀別人的 stack 之前確認它還在",
+      "probe": {
+        "id": "s4-probe",
+        "q": "task 結束後，kernel 想早點放掉它的 stack，不等 `task_struct` 一起放。但可能有人正在讀這塊 stack。你覺得 kernel 怎麼知道還有沒有人在讀？",
+        "options": [
+          {
+            "text": "看 task_struct 的參考計數就夠了",
+            "level": "misconception",
+            "reply": "這樣 stack 就得和 `task_struct` 一起等。回想第 1 回：那個參考保住的是哪一樣東西？"
+          },
+          {
+            "text": "替 stack 另外準備一個計數",
+            "level": "solid",
+            "reply": "對。往下讀時留意：要讀 stack 的人來晚了，stack 已經放掉，他會得到什麼？"
+          },
+          {
+            "text": "讀的人拿一把鎖，放掉之前要等鎖",
+            "level": "partial",
+            "reply": "這樣擋得住。但讀的人很慢時，要放 stack 的人就得停下來等。往下看有沒有不用等的做法。"
+          },
+          {
+            "text": "不確定",
+            "level": "unsure",
+            "reply": "先回想第 1 回：你想讓 `task_struct` 不被釋放時，做了什麼動作？同樣的想法能不能用在 stack 上？"
+          }
+        ],
+        "evidence": [
+          "task_struct 另有一個 stack_refcount。"
+        ]
+      },
+      "confirm": [
+        {
+          "id": "s4-c1",
+          "q": "你要讀另一個 task 的 kernel stack，手上有它的 `task_struct` 參考。你呼叫 `try_get_task_stack()`，得到 NULL。接下來該怎麼做？",
+          "options": [
+            {
+              "text": "直接改讀 task->stack 指到的位址",
+              "misconception": "以為指標還有值，記憶體就還能讀",
+              "why": "那塊記憶體已經放掉或即將放掉，也可能換了主人。讀到的不是你要的內容。"
+            },
+            {
+              "text": "放棄讀 stack，task_struct 還可以用",
+              "correct": true,
+              "why": "NULL 代表 stack 的計數已經歸零。你的 `task_struct` 參考不受影響，還是有效。"
+            },
+            {
+              "text": "再加一次 task_struct 參考，然後重試",
+              "misconception": "以為 task_struct 的參考能救回 stack",
+              "why": "兩個計數互不相干。加 `task_struct` 的參考，不會讓 stack 的計數變回來。"
+            },
+            {
+              "text": "用迴圈一直重試，等它變成非 NULL",
+              "misconception": "把 NULL 當成暫時忙碌",
+              "why": "計數歸零之後就不會再加回來。這個迴圈等不到結果。"
+            }
+          ],
+          "evidence": [
+            "try_get_task_stack() 回 NULL 就放棄",
+            "歸零代表 stack 已經或即將放掉，這時拿不到"
+          ]
+        },
+        {
+          "id": "s4-c2",
+          "q": "你呼叫 `try_get_task_stack()` 成功，正在讀某個 task 的 stack。這時它在另一顆 CPU 上做完最後一次切換。你還沒呼叫 `put_task_stack()`。這塊 stack 會怎樣？",
+          "options": [
+            {
+              "text": "馬上釋放，你會讀到別人的資料",
+              "misconception": "以為 task 結束時一律釋放 stack",
+              "why": "成功時計數已經加一。最後一次切換只放掉 task 自己那一份，計數還沒有歸零。"
+            },
+            {
+              "text": "馬上釋放，但 kernel 會先通知你停下來",
+              "misconception": "以為引用計數會通知還在用的人",
+              "why": "引用計數不會通知使用者。它做的是延後釋放。"
+            },
+            {
+              "text": "留著，因為 task 會等你讀完才退出",
+              "misconception": "以為拿著參考會擋住 task 退出",
+              "why": "task 的退出不等你。被延後的只有釋放 stack 這件事。"
+            },
+            {
+              "text": "留著，等你呼叫 put_task_stack() 才能釋放",
+              "correct": true,
+              "why": "你成功時替 stack 的計數加了一。這一份還在，計數就不會歸零。"
+            }
+          ],
+          "evidence": [
+            "成功的話讀完呼叫 put_task_stack()",
+            "同一個物件裡生命期不同的部分，各給一個引用計數。"
+          ]
+        }
+      ],
+      "reteach": "想像一位住客退房。他的登記卡和房間是分開管理的：卡片可以留在檔案櫃很久，房間退房後就會打掃給下一位。你想進房間找東西，要在退房前先向櫃台登記使用。比喻到這裡為止：櫃台會看人，引用計數只是一個數字。",
+      "deeper": {
+        "q": "為什麼不讓 stack 跟著 `task_struct` 一起，等所有參考都放掉才釋放？",
+        "a": "一個 stack 有 16 KiB，比 `task_struct` 大。task 最後一次切換後就用不到它，早點放掉就能給別的 task 重用。別人可能拿著 `task_struct` 的參考很久。"
+      }
+    }
+  ]
+}

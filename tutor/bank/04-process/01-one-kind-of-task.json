@@ -1,0 +1,438 @@
+{
+  "page": "codestory/04-process/01-one-kind-of-task.html",
+  "title": "process 和 thread 是同一種東西",
+  "vocab": [
+    "Linux",
+    "kernel",
+    "task",
+    "task_struct",
+    "thread_info",
+    "current",
+    "SP_EL0",
+    "arm64",
+    "clone",
+    "fork",
+    "pthread_create",
+    "clone_flags",
+    "CLONE_VM",
+    "CLONE_FILES",
+    "CLONE_THREAD",
+    "CLONE_SIGHAND",
+    "pid",
+    "tgid",
+    "getpid",
+    "PF_KTHREAD",
+    "kernel thread",
+    "mm",
+    "get_task_mm",
+    "mmput",
+    "RCU",
+    "get_task_struct",
+    "put_task_struct",
+    "行程",
+    "執行緒",
+    "位址空間",
+    "檔案表",
+    "參考"
+  ],
+  "sections": [
+    {
+      "n": 1,
+      "title": "用一種結構表示所有可以被排程的東西",
+      "probe": {
+        "id": "s1-probe",
+        "q": "多核機器上，每顆 CPU 都在跑不同的 task。kernel 的程式碼隨時要知道「我現在是替哪個 task 執行」。你覺得它怎麼查？",
+        "options": [
+          {
+            "text": "掃過所有 task，找出狀態是執行中的",
+            "level": "misconception",
+            "reply": "這樣很慢，而且多核時會同時找到好幾個執行中的 task。往下讀時找一下：有沒有更直接的地方可以放答案？"
+          },
+          {
+            "text": "讀這顆 CPU 自己保存的一個位址",
+            "level": "solid",
+            "reply": "對，每顆 CPU 要有自己的答案。往下讀時留意：這個位址放在哪裡？它旁邊的 `thread_info` 又放在哪裡？"
+          },
+          {
+            "text": "讀一個全系統共用的變數",
+            "level": "partial",
+            "reply": "讀一個固定的地方，方向是對的。但每顆 CPU 的答案不同，共用一份會怎樣？帶著這個問題往下讀。"
+          },
+          {
+            "text": "不確定",
+            "level": "unsure",
+            "reply": "先想一件事：兩顆 CPU 同時問這個問題，答案會一樣嗎？所以答案適合放在哪裡？"
+          }
+        ],
+        "evidence": [
+          "arm64 把這個位址放在 SP_EL0 暫存器"
+        ]
+      },
+      "confirm": [
+        {
+          "id": "s1-c1",
+          "q": "在 arm64 上，組合語言已經從 `SP_EL0` 讀到目前 task 的位址。它接著要讀這個 task 的 `thread_info`，該怎麼找到它？",
+          "options": [
+            {
+              "text": "先從 task_struct 讀出指向它的指標",
+              "misconception": "把 thread_info 當成用指標指過去的資源",
+              "why": "`thread_info` 是直接放在 `task_struct` 裡的成員，不是用指標指過去的。用指標指過去的是 mm、files 這些資源。"
+            },
+            {
+              "text": "到目前 kernel stack 的底部去找",
+              "misconception": "以為 thread_info 還放在 kernel stack 底部",
+              "why": "那是舊書寫的做法。arm64 固定開啟 `CONFIG_THREAD_INFO_IN_TASK`，它已經不在 stack 裡。"
+            },
+            {
+              "text": "再讀另一個專門存放它的暫存器",
+              "misconception": "以為 task 和 thread_info 要各用一個暫存器",
+              "why": "不需要第二個暫存器。`SP_EL0` 的值已經夠用了。"
+            },
+            {
+              "text": "把手上的位址直接當成它的位址",
+              "correct": true,
+              "why": "`thread_info` 是第一個成員，離開頭的距離是 0。所以同一個位址可以當成兩種指標來用。"
+            }
+          ],
+          "evidence": [
+            "因為 thread_info 是第一個成員，「目前 task 的指標」和「目前 thread_info 的指標」是同一個位址。"
+          ]
+        },
+        {
+          "id": "s1-c2",
+          "q": "假設有人在 `task_struct` 裡、`thread_info` 前面插入一個 8 位元組的欄位。`SP_EL0` 仍存 task 的開頭位址，組合語言也沒有改。它讀 `thread_info` 的旗標時會怎樣？",
+          "options": [
+            {
+              "text": "讀到另一個 task 的旗標",
+              "misconception": "以為位置偏掉就會讀到別的 task",
+              "why": "位址仍然落在目前這個 task 裡，不會跑到別的 task。錯的是在結構裡的位置。"
+            },
+            {
+              "text": "讀的位置偏掉 8 位元組，內容不對",
+              "correct": true,
+              "why": "組合語言把 task 的開頭當成 `thread_info` 的開頭。真正的 `thread_info` 已經往後移 8 位元組，兩者的開頭不再是同一個位址。"
+            },
+            {
+              "text": "照樣正確，CPU 會自動補上偏移",
+              "misconception": "以為硬體認得結構裡的欄位位置",
+              "why": "`SP_EL0` 只存一個位址。CPU 不知道結構怎麼排，也不會替你補偏移。"
+            },
+            {
+              "text": "旗標正確，但 current 會指到錯的 task",
+              "misconception": "把受影響的對象弄反",
+              "why": "剛好相反。`current` 直接用 task 的開頭位址，所以仍然正確。受影響的是把這個位址當成 `thread_info` 的程式。"
+            }
+          ],
+          "evidence": [
+            "因為 thread_info 是第一個成員，「目前 task 的指標」和「目前 thread_info 的指標」是同一個位址。"
+          ]
+        }
+      ],
+      "reteach": "把 task_struct 想成一本檔案夾，thread_info 是夾在最上面的第一頁。你知道檔案夾放在哪裡，手伸過去摸到的就是第一頁，不用再翻。比喻到這裡為止：真正的 CPU 不會翻頁，它只用一個位址去讀記憶體。",
+      "deeper": {
+        "q": "`SP_EL0` 的名字是 EL0 的 stack pointer。kernel 執行時為什麼可以拿它來放 task 的位址？",
+        "a": "kernel 執行時用的是另一個 stack pointer，所以這個暫存器空著。user 程式原本的值要先存起來，回到 user 之前再放回去。"
+      }
+    },
+    {
+      "n": 2,
+      "title": "讓共享變成逐項的選擇",
+      "probe": {
+        "id": "s2-probe",
+        "q": "父行程呼叫 `fork()`，得到一個子行程。之後子行程自己打開一個新檔案，拿到檔案描述符 5。你覺得父行程能用 5 號讀這個檔案嗎？",
+        "options": [
+          {
+            "text": "不行，但 fork 之前打開的兩邊都能用",
+            "level": "solid",
+            "reply": "對。往下讀時留意：程式在哪裡決定要共用一份，還是另外準備一份？"
+          },
+          {
+            "text": "可以，父子行程共用所有的東西",
+            "level": "misconception",
+            "reply": "如果全部共用，子行程關掉一個檔案，父行程的也會不見。往下看 `fork()` 之後兩邊各指向哪裡。"
+          },
+          {
+            "text": "不行，連 fork 之前打開的也只有父能用",
+            "level": "partial",
+            "reply": "新檔案這一半對了。至於以前打開的，想一下：子行程的檔案表一開始是空的，還是抄來的？"
+          },
+          {
+            "text": "不確定",
+            "level": "unsure",
+            "reply": "先想一下：`fork()` 之後，父和子看的是同一張檔案表，還是各有一張？"
+          }
+        ],
+        "evidence": [
+          "有 CLONE_FILES 就把引用計數加一、指向同一份；沒有就複製一份。",
+          "fork() 指向複製出來的一份"
+        ]
+      },
+      "confirm": [
+        {
+          "id": "s2-c1",
+          "q": "一個普通行程呼叫 `clone()`，旗標裡有 `CLONE_VM`，沒有 `CLONE_FILES`。呼叫成功後，新的 task 和呼叫者的關係是哪一種？",
+          "options": [
+            {
+              "text": "位址空間和檔案表都是同一份",
+              "misconception": "把 CLONE_VM 當成「建立執行緒」的總開關",
+              "why": "每種資源看自己的旗標。`CLONE_VM` 只管位址空間，管不到檔案表。"
+            },
+            {
+              "text": "位址空間是同一份，檔案表各有一份",
+              "correct": true,
+              "why": "兩個旗標分開看。有 `CLONE_VM`，所以指向同一個 mm。沒有 `CLONE_FILES`，所以檔案表複製一份。"
+            },
+            {
+              "text": "位址空間各有一份，檔案表是同一份",
+              "misconception": "把旗標的意思看成「要複製」",
+              "why": "方向反了。這些旗標的意思是「共享」，有帶才共用。"
+            },
+            {
+              "text": "位址空間和檔案表都各有一份",
+              "misconception": "以為少一個共享旗標就全部複製",
+              "why": "沒有任何共享旗標時才是這樣，例如 `fork()`。這裡帶了 `CLONE_VM`。"
+            }
+          ],
+          "evidence": [
+            "有 CLONE_FILES 就把引用計數加一、指向同一份；沒有就複製一份。",
+            "位址空間也是同一個形狀，看的是 CLONE_VM"
+          ]
+        },
+        {
+          "id": "s2-c2",
+          "q": "這次旗標有 `CLONE_FILES`，沒有 `CLONE_VM`。新的 task 打開一個檔案，又改了一個普通的全域變數。都做完後，呼叫者會看到哪些變化？",
+          "options": [
+            {
+              "text": "看得到新打開的檔案，看不到變數的改動",
+              "correct": true,
+              "why": "檔案表是同一份，新的檔案描述符兩邊都有。位址空間是複製出來的，改變數只影響新的 task。"
+            },
+            {
+              "text": "看得到變數的改動，看不到新打開的檔案",
+              "misconception": "把兩個旗標管的資源對調",
+              "why": "這是只帶 `CLONE_VM` 的結果。這裡帶的旗標剛好相反。"
+            },
+            {
+              "text": "兩個變化都看得到，因為共享了資源",
+              "misconception": "以為共享一種資源就會連帶共享其他資源",
+              "why": "只有檔案表共享了。位址空間沒有帶旗標，新的 task 用的是另一個 mm。"
+            },
+            {
+              "text": "兩個變化都看不到，因為是不同的 task",
+              "misconception": "以為不同的 task 之間不會共用任何資源",
+              "why": "task 確實是兩個，但兩個 task 可以指向同一份資源。這裡就有一種資源是同一份。"
+            }
+          ],
+          "evidence": [
+            "有 CLONE_FILES 就把引用計數加一、指向同一份；沒有就複製一份。",
+            "mm = dup_mm(tsk, current->mm);"
+          ]
+        }
+      ],
+      "reteach": "想像搬新家時，有一張勾選單。每一列是一種東西，打勾就和原來的家共用，沒打勾就另外準備一份。每一列各勾各的，沒有「全部共用」這個總開關。比喻到這裡為止：有些組合 kernel 不接受，不是每種勾法都行。",
+      "deeper": {
+        "q": "為什麼 kernel 不准「共享訊號處理函式，但不共享位址空間」？",
+        "a": "訊號處理函式記的是一個 user 位址。兩個 task 的位址空間不同時，同一個位址在另一邊可能是別的內容，共享它沒有意義。"
+      }
+    },
+    {
+      "n": 3,
+      "title": "分清 pid、tgid 和 kernel thread",
+      "probe": {
+        "id": "s3-probe",
+        "q": "一個行程有三個執行緒，沒有用容器。三個執行緒各自呼叫一次 `getpid()`。你覺得會得到什麼？",
+        "options": [
+          {
+            "text": "三個不同的數字，因為是三個 task",
+            "level": "misconception",
+            "reply": "三個 task 沒錯，每個也真的有自己的編號。但使用者期待一個行程只有一個 PID。往下看 kernel 怎麼兩邊都滿足。"
+          },
+          {
+            "text": "主執行緒得到行程編號，其他得到 0",
+            "level": "partial",
+            "reply": "主執行緒那一半對了。其他執行緒也屬於這個行程，往下看它們記了哪些編號。"
+          },
+          {
+            "text": "三個都得到同一個數字",
+            "level": "solid",
+            "reply": "對。往下讀時留意：每個 task 又要能各自分辨，kernel 用了哪兩個欄位？"
+          },
+          {
+            "text": "不確定",
+            "level": "unsure",
+            "reply": "先想一下使用者的角度：對一個行程送訊號時，你會希望它有幾個編號？"
+          }
+        ],
+        "evidence": [
+          "user 看到的 PID 是 tgid，user 看到的 TID 是 pid。"
+        ]
+      },
+      "confirm": [
+        {
+          "id": "s3-c1",
+          "q": "沒有用容器。你在 kernel 裡印出一個 user 執行緒的欄位，`pid` 是 1205，`tgid` 是 1200。下面哪個說法正確？",
+          "options": [
+            {
+              "text": "它是主執行緒，呼叫 getpid() 得到 1205",
+              "misconception": "以為 kernel 的 pid 就是使用者看到的 PID",
+              "why": "主執行緒的 `pid` 和 `tgid` 相同。這裡兩個不同，所以它不是主執行緒。"
+            },
+            {
+              "text": "它不是主執行緒，呼叫 getpid() 得到 1205",
+              "misconception": "把執行緒編號當成 getpid() 的結果",
+              "why": "前半句對。但 `getpid()` 給的是整個行程的編號，1205 是這個執行緒自己的編號。"
+            },
+            {
+              "text": "它是 1200 的子行程，getpid() 得到 1205",
+              "misconception": "把 tgid 當成父行程的編號",
+              "why": "`tgid` 是 thread group 的編號，不是父行程的編號。"
+            },
+            {
+              "text": "它不是主執行緒，呼叫 getpid() 得到 1200",
+              "correct": true,
+              "why": "兩個數字不同，表示它是同組的其他執行緒。使用者看到的 PID 是 `tgid`，也就是 1200。"
+            }
+          ],
+          "evidence": [
+            "user 看到的 PID 是 tgid，user 看到的 TID 是 pid。"
+          ]
+        },
+        {
+          "id": "s3-c2",
+          "q": "沒有用容器。行程的主執行緒 `pid` 是 800。它的另一個執行緒 `pid` 是 803。現在由 803 呼叫 `pthread_create()`，新 task 的 `pid` 是 806。新 task 的 `tgid` 是多少？",
+          "options": [
+            {
+              "text": "806",
+              "misconception": "以為每個新 task 都自成一組",
+              "why": "806 是它自己的 `pid`。沒有帶 `CLONE_THREAD` 時，`tgid` 才會等於自己的 `pid`。"
+            },
+            {
+              "text": "800",
+              "correct": true,
+              "why": "`pthread_create()` 帶 `CLONE_THREAD`，所以抄呼叫者的 `tgid`。803 的 `tgid` 是 800，新的也就是 800。"
+            },
+            {
+              "text": "803",
+              "misconception": "以為 tgid 記的是誰建立了它",
+              "why": "抄的是呼叫者的 `tgid`，不是呼叫者的 `pid`。803 只是這個執行緒自己的編號。"
+            },
+            {
+              "text": "0",
+              "misconception": "以為只有主執行緒才有 tgid",
+              "why": "每個 task 都會填好 `tgid`。`copy_process()` 的兩個分支都有寫這個欄位。"
+            }
+          ],
+          "evidence": [
+            "p->tgid = current->tgid;",
+            "同組的 task 另外有相同的 tgid"
+          ]
+        }
+      ],
+      "reteach": "想像一間公司。每位員工有自己的員工編號，也都印著同一個公司統編。外面的人問「你們公司幾號」，每位員工都回答統編。比喻到這裡為止：主執行緒的員工編號剛好就是統編，真的公司不會這樣。",
+      "deeper": {
+        "q": "只看 `task->mm` 不是 NULL，能不能斷定這個 task 不是 kernel thread？",
+        "a": "不能。kernel thread 可能用 `kthread_use_mm()` 暫時借用別人的 mm。所以 `get_task_mm()` 先檢查 `PF_KTHREAD`，再看指標。"
+      }
+    },
+    {
+      "n": 4,
+      "title": "安全地拿住別的 task",
+      "probe": {
+        "id": "s4-probe",
+        "q": "多核機器上，你的 module 用 PID 查到一個 task 的指標，沒有做其他保護。下一行就要讀它。你覺得這樣安全嗎？",
+        "options": [
+          {
+            "text": "安全，指標在手上，記憶體就會留著",
+            "level": "misconception",
+            "reply": "C 的指標只是一個位址，持有它不會通知任何人。往下讀時找一下：要做什麼動作，kernel 才知道你還在用？"
+          },
+          {
+            "text": "不安全，它可能剛好退出並被釋放",
+            "level": "solid",
+            "reply": "對。往下讀時分清兩段保護：查表的那一刻靠什麼，查完之後又靠什麼？"
+          },
+          {
+            "text": "只要馬上用完就安全",
+            "level": "partial",
+            "reply": "時間短，出事的機會確實比較小。但另一顆 CPU 不會等你，再短也有空隙。往下看怎麼把空隙補起來。"
+          },
+          {
+            "text": "不確定",
+            "level": "unsure",
+            "reply": "先想一下：你讀這個指標的同時，另一顆 CPU 上的那個 task 可以做什麼？"
+          }
+        ],
+        "evidence": [
+          "查表要在 RCU 讀取區內做，離開之前先加一個參考。"
+        ]
+      },
+      "confirm": [
+        {
+          "id": "s4-c1",
+          "q": "module 用 `find_get_task_by_vpid()` 拿到一個主執行緒，還沒有放掉參考。之後它退出，父行程也回收了它，最後一次切換也過了。現在做哪件事仍然安全？",
+          "options": [
+            {
+              "text": "讀 task_struct 本身的整數欄位",
+              "correct": true,
+              "why": "你的參考還在，所以 `task_struct` 這塊記憶體不會被釋放。"
+            },
+            {
+              "text": "讀它的 kernel stack 內容",
+              "misconception": "以為 task 的參考也保住 kernel stack",
+              "why": "stack 有自己的結束時間，最後一次切換後就可能釋放。它不看你手上的這個參考。"
+            },
+            {
+              "text": "用同一個 PID 再查一次，找到它",
+              "misconception": "以為有參考就還能用 PID 找到",
+              "why": "父行程回收後，這個 PID 就查不到它了。手上的參考不會把它留在查詢表裡。"
+            },
+            {
+              "text": "讓它再被排程，繼續執行",
+              "misconception": "把留住結構當成留住執行中的 task",
+              "why": "參考只留住記憶體，不保證 task 還活著。退出的 task 不會再執行。"
+            }
+          ],
+          "evidence": [
+            "這個參考只保住 task_struct 本身。",
+            "只有 task_struct 撐到你放手。"
+          ]
+        },
+        {
+          "id": "s4-c2",
+          "q": "module 早就對一個 user task 加了參考。一秒後，它想讀這個 task 的位址空間描述 mm，不確定 task 是否已經退出。哪個做法正確？",
+          "options": [
+            {
+              "text": "直接用 task->mm，先前的參考已經保住它",
+              "misconception": "以為一個參考會保住 task 的所有資源",
+              "why": "先前的參考只管 `task_struct`。task 退出時會把 `mm` 欄位設成 NULL。"
+            },
+            {
+              "text": "再加一次 task 的參考，然後用 task->mm",
+              "misconception": "以為參考加得夠多就能保住 mm",
+              "why": "加幾次都一樣，這種參考管的還是 `task_struct`。"
+            },
+            {
+              "text": "呼叫 get_task_mm()，不是 NULL 才使用",
+              "correct": true,
+              "why": "它在鎖的保護下讀 mm，並替 mm 自己加上參考。已經退出時會拿到 NULL，所以要檢查。用完配 `mmput()`。"
+            },
+            {
+              "text": "先檢查 task->mm 不是 NULL，再直接使用",
+              "misconception": "把檢查過一次當成之後都有效",
+              "why": "檢查完到使用之間，task 仍可能退出並放掉 mm。檢查不等於持有參考。"
+            }
+          ],
+          "evidence": [
+            "它不保證 task 還活著，也不保住 mm（要用 get_task_mm()）",
+            "拿到參考就以為 task->mm 一定非 NULL"
+          ]
+        }
+      ],
+      "reteach": "想像你向圖書館借走一張讀者的登記卡。卡片在你手上，館方就不會銷毀它。但這位讀者可以退租置物櫃，也可以搬走，這些都不必等你還卡。比喻到這裡為止：kernel 的參考只是一個計數，不記得是誰拿的。",
+      "deeper": {
+        "q": "`find_get_task_by_vpid()` 為什麼要在 `rcu_read_unlock()` 之前就呼叫 `get_task_struct()`？",
+        "a": "RCU 讀取區保護的是查到指標的這一段。先離開讀取區再加參考，中間就有空隙，task_struct 可能已經釋放。所以要在保護還在時換成參考。"
+      }
+    }
+  ]
+}
