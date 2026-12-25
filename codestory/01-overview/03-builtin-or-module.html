@@ -211,6 +211,405 @@ svg g.go{cursor:pointer}
   svg [data-ref]{transition:none}
 }
 /* anim / tree / timeline：播放器樣式只在用到的頁面內嵌，外觀沿用本頁的 token */
+/* anim-figure player styles. Host vars (--panel --ink --mute --line --accent --active --chg) win when defined. */
+:root {
+  --af-bg: #f6f7f9;
+  --af-panel: #ffffff;
+  --af-ink: #1c2330;
+  --af-mute: #545e6e;
+  --af-line: #dfe3ea;
+  --af-accent: #174699;
+  --af-accent-stroke: #2f6fdd;
+  --af-active: #fff3bf;
+  --af-chg: #8f6000;
+  --af-plain-fill: #f8f9fb;
+  --af-plain-stroke: #9aa4b4;
+  --af-accent-fill: #edf3fe;
+  --af-ok-fill: #ebf7ef;
+  --af-ok-stroke: #257a44;
+  --af-ok-ink: #196134;
+  --af-warn-fill: #fff7df;
+  --af-warn-stroke: #a06a00;
+  --af-warn-ink: #7a5200;
+  --af-red-fill: #c23030;
+  --af-red-stroke: #8e1f1f;
+  --af-red-ink: #ffffff;
+  --af-blk-fill: #2b3340;
+  --af-blk-stroke: #1c2330;
+  --af-blk-ink: #ffffff;
+  --af-mute-fill: #f1f3f6;
+  --af-mute-stroke: #7a8494;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --af-bg: #12151b;
+    --af-panel: #1b2029;
+    --af-ink: #e4e8ef;
+    --af-mute: #9aa7ba;
+    --af-line: #2c3441;
+    --af-accent: #a8c9ff;
+    --af-accent-stroke: #6ea3ff;
+    --af-active: #3d3510;
+    --af-chg: #e8b931;
+    --af-plain-fill: #232a35;
+    --af-plain-stroke: #586477;
+    --af-accent-fill: #1b2b4a;
+    --af-ok-fill: #173124;
+    --af-ok-stroke: #4ac97a;
+    --af-ok-ink: #8de0ad;
+    --af-warn-fill: #382c10;
+    --af-warn-stroke: #e0ac22;
+    --af-warn-ink: #f7d26a;
+    --af-red-fill: #b82d2d;
+    --af-red-stroke: #e57070;
+    --af-red-ink: #ffffff;
+    --af-blk-fill: #090c10;
+    --af-blk-stroke: #6e7b91;
+    --af-blk-ink: #f2f5fa;
+    --af-mute-fill: #1e242e;
+    --af-mute-stroke: #6c788b;
+  }
+}
+
+:root[data-theme="dark"] {
+  --af-bg: #12151b;
+  --af-panel: #1b2029;
+  --af-ink: #e4e8ef;
+  --af-mute: #9aa7ba;
+  --af-line: #2c3441;
+  --af-accent: #a8c9ff;
+  --af-accent-stroke: #6ea3ff;
+  --af-active: #3d3510;
+  --af-chg: #e8b931;
+  --af-plain-fill: #232a35;
+  --af-plain-stroke: #586477;
+  --af-accent-fill: #1b2b4a;
+  --af-ok-fill: #173124;
+  --af-ok-stroke: #4ac97a;
+  --af-ok-ink: #8de0ad;
+  --af-warn-fill: #382c10;
+  --af-warn-stroke: #e0ac22;
+  --af-warn-ink: #f7d26a;
+  --af-red-fill: #b82d2d;
+  --af-red-stroke: #e57070;
+  --af-red-ink: #ffffff;
+  --af-blk-fill: #090c10;
+  --af-blk-stroke: #6e7b91;
+  --af-blk-ink: #f2f5fa;
+  --af-mute-fill: #1e242e;
+  --af-mute-stroke: #6c788b;
+}
+
+.af-fig {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 16px;
+  background: var(--panel, var(--af-panel));
+  color: var(--ink, var(--af-ink));
+  border: 1px solid var(--line, var(--af-line));
+  border-radius: 10px;
+  font: 16px/1.6 system-ui, "PingFang TC", "Noto Sans TC", sans-serif;
+  overflow-x: hidden;
+}
+
+.af-fig:focus-visible {
+  outline: 2px solid var(--accent, var(--af-accent-stroke));
+  outline-offset: 2px;
+}
+
+.af-title {
+  margin: 0 0 10px;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.af-stage {
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.af-svg {
+  display: block;
+  margin: 0 auto;
+  width: 100%;
+  height: auto;
+  font-family: system-ui, "PingFang TC", "Noto Sans TC", sans-serif;
+}
+
+.af-legend {
+  margin: 8px 0 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--mute, var(--af-mute));
+}
+
+.af-code-wrap {
+  margin: 10px 0 0;
+  border: 1px solid var(--line, var(--af-line));
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.af-cite {
+  padding: 3px 10px;
+  font: 12px/1.4 ui-monospace, Menlo, Consolas, monospace;
+  color: var(--mute, var(--af-mute));
+  border-bottom: 1px solid var(--line, var(--af-line));
+  background: var(--af-plain-fill);
+}
+
+.af-code {
+  margin: 0;
+  padding: 4px 0;
+  font: 13px/1.65 ui-monospace, Menlo, Consolas, monospace;
+  overflow-x: auto;
+  max-width: 100%;
+}
+
+.af-line {
+  display: block;
+  padding: 0 10px;
+  border-left: 3px solid transparent;
+  white-space: pre;
+}
+
+.af-line.af-on {
+  background: var(--active, var(--af-active));
+  border-left-color: var(--chg, var(--af-chg));
+  font-weight: 600;
+}
+
+.af-cap {
+  display: grid;
+  margin: 10px 0 8px;
+  line-height: 1.65;
+}
+
+.af-cap > span {
+  grid-area: 1 / 1;
+}
+
+.af-cap-sizer {
+  visibility: hidden;
+}
+
+.af-cap-live {
+  visibility: visible;
+}
+
+.af-ctrl {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.af-btn {
+  font: inherit;
+  font-size: 14px;
+  color: var(--ink, var(--af-ink));
+  background: transparent;
+  border: 1px solid var(--line, var(--af-line));
+  border-radius: 6px;
+  padding: 4px 14px;
+  cursor: pointer;
+}
+
+.af-btn:hover:not(:disabled) {
+  border-color: var(--mute, var(--af-mute));
+}
+
+.af-btn:focus-visible {
+  outline: 2px solid var(--accent, var(--af-accent-stroke));
+  outline-offset: 2px;
+}
+
+.af-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.af-count {
+  margin-left: 4px;
+  font-size: 14px;
+  color: var(--mute, var(--af-mute));
+  font-variant-numeric: tabular-nums;
+}
+
+/* SVG shapes and tones */
+.af-arr {
+  fill: var(--mute, var(--af-mute));
+}
+
+.af-arr-hot {
+  fill: var(--chg, var(--af-chg));
+}
+
+.af-edge line {
+  stroke: var(--mute, var(--af-mute));
+  stroke-width: 2;
+}
+
+.af-edge.af-dashed line {
+  stroke-dasharray: 6 4;
+}
+
+.af-edge.af-hot line {
+  stroke: var(--chg, var(--af-chg));
+  stroke-width: 4;
+}
+
+.af-edge-label {
+  font-size: 13px;
+  font-weight: 600;
+  fill: var(--ink, var(--af-ink));
+  paint-order: stroke fill;
+  stroke: var(--panel, var(--af-panel));
+  stroke-width: 5px;
+  stroke-linejoin: round;
+}
+
+.af-edge-label.af-hot {
+  font-weight: 700;
+}
+
+.af-body {
+  stroke-width: 2;
+}
+
+.af-label {
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.af-sub {
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.af-bar-label {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.af-free-text {
+  font-weight: 600;
+  fill: var(--ink, var(--af-ink));
+}
+
+.af-hot-ring {
+  fill: none;
+  stroke: var(--chg, var(--af-chg));
+  stroke-width: 2;
+  stroke-dasharray: 4 3;
+}
+
+.af-text-hot {
+  fill: var(--active, var(--af-active));
+  stroke: var(--chg, var(--af-chg));
+  stroke-width: 2;
+}
+
+.af-item.af-hot .af-body {
+  stroke: var(--chg, var(--af-chg));
+  stroke-width: 3.5;
+}
+
+.af-shape-vline .af-body {
+  stroke: var(--mute, var(--af-mute));
+  stroke-width: 2;
+  stroke-dasharray: 5 4;
+}
+
+.af-shape-vline.af-hot .af-body {
+  stroke: var(--chg, var(--af-chg));
+  stroke-width: 4;
+  stroke-dasharray: none;
+}
+
+/* Tones */
+.af-tone-plain .af-body {
+  fill: var(--af-plain-fill);
+  stroke: var(--af-plain-stroke);
+}
+.af-tone-plain .af-label,
+.af-tone-plain .af-sub,
+.af-tone-plain .af-bar-label {
+  fill: var(--ink, var(--af-ink));
+}
+
+.af-tone-accent .af-body {
+  fill: var(--af-accent-fill);
+  stroke: var(--af-accent-stroke);
+}
+.af-tone-accent .af-label,
+.af-tone-accent .af-sub,
+.af-tone-accent .af-bar-label {
+  fill: var(--af-accent);
+}
+
+.af-tone-ok .af-body {
+  fill: var(--af-ok-fill);
+  stroke: var(--af-ok-stroke);
+}
+.af-tone-ok .af-label,
+.af-tone-ok .af-sub,
+.af-tone-ok .af-bar-label {
+  fill: var(--af-ok-ink);
+}
+
+.af-tone-warn .af-body {
+  fill: var(--af-warn-fill);
+  stroke: var(--af-warn-stroke);
+}
+.af-tone-warn .af-label,
+.af-tone-warn .af-sub,
+.af-tone-warn .af-bar-label {
+  fill: var(--af-warn-ink);
+}
+
+.af-tone-red .af-body {
+  fill: var(--af-red-fill);
+  stroke: var(--af-red-stroke);
+}
+.af-tone-red .af-label,
+.af-tone-red .af-sub,
+.af-tone-red .af-bar-label {
+  fill: var(--af-red-ink);
+}
+
+.af-tone-black .af-body {
+  fill: var(--af-blk-fill);
+  stroke: var(--af-blk-stroke);
+}
+.af-tone-black .af-label,
+.af-tone-black .af-sub,
+.af-tone-black .af-bar-label {
+  fill: var(--af-blk-ink);
+}
+
+.af-tone-mute .af-body {
+  fill: var(--af-mute-fill);
+  stroke: var(--af-mute-stroke);
+  stroke-dasharray: 5 4;
+}
+.af-tone-mute .af-label,
+.af-tone-mute .af-sub,
+.af-tone-mute .af-bar-label {
+  fill: var(--mute, var(--af-mute));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .af-fig, .af-fig * {
+    transition: none !important;
+    animation: none !important;
+  }
+}
 
 figure.fig .af-fig{max-width:none;overflow:visible;padding:0;border:0;background:none;--mute:var(--ink2);--chg:var(--need-ink)}
 figure.fig .af-svg{width:100%;overflow:visible}
@@ -223,9 +622,731 @@ figure.fig .af-next{border-color:var(--accent);color:var(--accent)}
 <body>
 <div class="top"><a id="home" href="index.html">⌂</a><span id="crumb"></span><span class="sp"></span><button id="theme" type="button" title="切換深淺色">◐</button></div>
 <div class="wrap" id="wrap"></div>
-<script></script>
+<script>/* 從 ~/.claude/skills/anim-figure 複製後修改；本專案以這份為準。
+   差異：mount(host, spec, {ref, onDraw}) 讓圖上的元素能跟正文互相點亮；沒有 steps 的 spec 畫成靜態圖，不顯示按鈕；
+   最後一步的播放鈕寫「重播」。
+   anim-figure player: classic script defining global AnimFigure = { mount }.
+   Also loadable in Node via require() for { stateAt, frameAt }. */
+(function (root) {
+  'use strict';
+
+  var SVG_NS = 'http://www.w3.org/2000/svg';
+  var TRANSITION_MS = 700;
+  // The line stops at the arrowhead's base, so a thick line never covers the tip.
+  var HEAD = 11, HEAD_HOT = 17, TIP_GAP = 2;
+  var figSeq = 0;
+
+  var SHAPE_DEFAULTS = {
+    circle: { r: 26, tone: 'plain' },
+    box: { w: 120, h: 44, tone: 'plain' },
+    tri: { w: 64, h: 54, tone: 'plain' },
+    bar: { w: 1, h: 24, tone: 'plain' },
+    vline: { h: 40, tone: 'plain' },
+    text: { size: 16, anchor: 'middle', tone: 'plain' },
+  };
+
+  function isWide(cp) {
+    return (
+      (cp >= 0x1100 && cp <= 0x115f) ||
+      (cp >= 0x2e80 && cp <= 0x303e) ||
+      (cp >= 0x3040 && cp <= 0xa4cf) ||
+      (cp >= 0xac00 && cp <= 0xd7a3) ||
+      (cp >= 0xf900 && cp <= 0xfaff) ||
+      (cp >= 0xfe10 && cp <= 0xfe6f) ||
+      (cp >= 0xff00 && cp <= 0xff60) ||
+      (cp >= 0xffe0 && cp <= 0xffe6) ||
+      (cp >= 0x20000 && cp <= 0x2fffd) ||
+      (cp >= 0x30000 && cp <= 0x3fffd)
+    );
+  }
+
+  function estTextWidth(text, size) {
+    var w = 0;
+    var s = String(text || '');
+    for (var i = 0; i < s.length; ) {
+      var cp = s.codePointAt(i);
+      w += isWide(cp) ? size : size * 0.58;
+      i += cp > 0xffff ? 2 : 1;
+    }
+    return w;
+  }
+
+  function clamp(v, lo, hi) {
+    return v < lo ? lo : v > hi ? hi : v;
+  }
+
+  function mix(a, b, k) {
+    return a + (b - a) * k;
+  }
+
+  function holdMs(say) {
+    return Math.max(1800, 90 * String(say || '').length);
+  }
+
+  function itemBox(it) {
+    var x = it.x, y = it.y;
+    if (it.shape === 'circle') {
+      var r = it.r;
+      return { x1: x - r, y1: y - r, x2: x + r, y2: y + r, cx: x, cy: y };
+    }
+    if (it.shape === 'box' || it.shape === 'tri') {
+      var hw = it.w / 2, hh = it.h / 2;
+      return { x1: x - hw, y1: y - hh, x2: x + hw, y2: y + hh, cx: x, cy: y };
+    }
+    if (it.shape === 'bar') {
+      var bh = it.h / 2;
+      return { x1: x, y1: y - bh, x2: x + it.w, y2: y + bh, cx: x + it.w / 2, cy: y };
+    }
+    if (it.shape === 'vline') {
+      var vh = it.h / 2;
+      return { x1: x, y1: y - vh, x2: x, y2: y + vh, cx: x, cy: y };
+    }
+    // text
+    var sz = it.size || 16;
+    var tw = estTextWidth(it.label, sz);
+    var anchor = it.anchor || 'middle';
+    var x1 = anchor === 'start' ? x : anchor === 'end' ? x - tw : x - tw / 2;
+    return {
+      x1: x1,
+      y1: y - sz * 0.5,
+      x2: x1 + tw,
+      y2: y + sz * 0.5,
+      cx: x1 + tw / 2,
+      cy: y,
+    };
+  }
+
+  // Ray from (cx, cy) along unit vector (dx, dy) against triangle edges.
+  function triBorder(it, dx, dy) {
+    var cx = it.x, cy = it.y, hw = it.w / 2, hh = it.h / 2;
+    var pts = [
+      [cx, cy - hh],
+      [cx + hw, cy + hh],
+      [cx - hw, cy + hh],
+    ];
+    var best = Infinity;
+    for (var i = 0; i < 3; i++) {
+      var p1 = pts[i], p2 = pts[(i + 1) % 3];
+      var sx = p2[0] - p1[0], sy = p2[1] - p1[1];
+      var denom = dx * sy - dy * sx;
+      if (Math.abs(denom) < 1e-9) continue;
+      var qx = p1[0] - cx, qy = p1[1] - cy;
+      var t = (qx * sy - qy * sx) / denom;
+      var u = (qx * dy - qy * dx) / denom;
+      if (t > 0 && u >= -1e-6 && u <= 1 + 1e-6 && t < best) best = t;
+    }
+    return isFinite(best) ? [cx + dx * best, cy + dy * best] : [cx, cy];
+  }
+
+  function boxBorder(b, dx, dy, pad) {
+    var hw = Math.max(0, (b.x2 - b.x1) / 2) + (pad || 0);
+    var hh = Math.max(0, (b.y2 - b.y1) / 2) + (pad || 0);
+    var tx = Math.abs(dx) > 1e-9 ? hw / Math.abs(dx) : Infinity;
+    var ty = Math.abs(dy) > 1e-9 ? hh / Math.abs(dy) : Infinity;
+    var t = Math.min(tx, ty);
+    if (!isFinite(t)) return [b.cx, b.cy];
+    return [b.cx + dx * t, b.cy + dy * t];
+  }
+
+  function borderPoint(it, dx, dy) {
+    if (it.shape === 'circle') {
+      return [it.x + dx * it.r, it.y + dy * it.r];
+    }
+    if (it.shape === 'tri') {
+      return triBorder(it, dx, dy);
+    }
+    var pad = it.shape === 'text' ? 2 : 0;
+    return boxBorder(itemBox(it), dx, dy, pad);
+  }
+
+  function stateAt(spec, stepIndex) {
+    var steps = spec.steps || [];
+    var idx = clamp(Math.floor(stepIndex), 0, Math.max(0, steps.length - 1));
+    var items = {};
+    var id;
+    for (id in spec.items) {
+      if (!Object.prototype.hasOwnProperty.call(spec.items, id)) continue;
+      var raw = spec.items[id];
+      var def = SHAPE_DEFAULTS[raw.shape] || {};
+      var it = {};
+      var k;
+      for (k in def) it[k] = def[k];
+      for (k in raw) {
+        if (Object.prototype.hasOwnProperty.call(raw, k)) it[k] = raw[k];
+      }
+      items[id] = it;
+    }
+
+    var hidden = Object.create(null);
+    if (Array.isArray(spec.hidden)) {
+      for (var h = 0; h < spec.hidden.length; h++) hidden[spec.hidden[h]] = true;
+    }
+
+    for (var s = 0; s <= idx; s++) {
+      var st = steps[s] || {};
+      if (st.set) {
+        for (id in st.set) {
+          if (!Object.prototype.hasOwnProperty.call(st.set, id) || !items[id]) continue;
+          var patch = st.set[id];
+          for (var p in patch) {
+            if (Object.prototype.hasOwnProperty.call(patch, p)) items[id][p] = patch[p];
+          }
+        }
+      }
+      if (Array.isArray(st.show)) {
+        for (var si = 0; si < st.show.length; si++) delete hidden[st.show[si]];
+      }
+      if (Array.isArray(st.hide)) {
+        for (var hi = 0; hi < st.hide.length; hi++) hidden[st.hide[hi]] = true;
+      }
+    }
+
+    for (id in items) items[id].visible = !hidden[id];
+
+    var edges = {};
+    if (spec.edges) {
+      for (id in spec.edges) {
+        if (!Object.prototype.hasOwnProperty.call(spec.edges, id)) continue;
+        var e = spec.edges[id];
+        var fromIt = items[e.from];
+        var toIt = items[e.to];
+        edges[id] = {
+          from: e.from,
+          to: e.to,
+          label: e.label,
+          dashed: !!e.dashed,
+          visible: !hidden[id] && !!(fromIt && fromIt.visible) && !!(toIt && toIt.visible),
+        };
+      }
+    }
+
+    var curStep = steps[idx] || {};
+    var hot = Array.isArray(curStep.hot) ? curStep.hot.slice() : [];
+    return {
+      step: idx,
+      say: curStep.say || '',
+      line: typeof curStep.line === 'number' ? curStep.line : null,
+      hot: hot,
+      items: items,
+      edges: edges,
+    };
+  }
+
+  var NUM_FIELDS = { x: 1, y: 1, w: 1, h: 1, r: 1, size: 1 };
+
+  function frameAt(spec, t) {
+    var steps = spec.steps || [];
+    var last = Math.max(0, steps.length - 1);
+    var ct = clamp(t, 0, last);
+    var i = Math.floor(ct);
+    var j = Math.min(i + 1, last);
+    var q = ct - i;
+    var k = q * q * (3 - 2 * q); // smoothstep
+
+    var a = stateAt(spec, i);
+    var b = stateAt(spec, j);
+    var cur = k < 0.5 ? a : b;
+    var hotSet = Object.create(null);
+    for (var hi = 0; hi < cur.hot.length; hi++) hotSet[cur.hot[hi]] = true;
+
+    var items = {};
+    var id;
+    for (id in a.items) {
+      var ai = a.items[id], bi = b.items[id], ci = k < 0.5 ? ai : bi;
+      var out = {};
+      var key;
+      for (key in ci) {
+        if (key === 'visible') continue;
+        if (NUM_FIELDS[key] && typeof ai[key] === 'number' && typeof bi[key] === 'number') {
+          out[key] = mix(ai[key], bi[key], k);
+        } else {
+          out[key] = ci[key];
+        }
+      }
+      out.opacity = mix(ai.visible ? 1 : 0, bi.visible ? 1 : 0, k);
+      out.visible = out.opacity > 0;
+      out.hot = !!hotSet[id];
+      items[id] = out;
+    }
+
+    var edges = {};
+    for (id in a.edges) {
+      var ae = a.edges[id], be = b.edges[id];
+      var op = mix(ae.visible ? 1 : 0, be.visible ? 1 : 0, k);
+      edges[id] = {
+        from: ae.from,
+        to: ae.to,
+        label: ae.label,
+        dashed: ae.dashed,
+        opacity: op,
+        visible: op > 0,
+        hot: !!hotSet[id],
+      };
+    }
+
+    return {
+      t: ct,
+      k: k,
+      step: cur.step,
+      say: cur.say,
+      line: cur.line,
+      hot: cur.hot,
+      items: items,
+      edges: edges,
+    };
+  }
+
+  function svgEl(tag, attrs, text) {
+    var node = document.createElementNS(SVG_NS, tag);
+    if (attrs) {
+      for (var k in attrs) {
+        if (attrs[k] !== undefined && attrs[k] !== null) {
+          node.setAttribute(k, String(attrs[k]));
+        }
+      }
+    }
+    if (text !== undefined && text !== null) node.textContent = String(text);
+    return node;
+  }
+
+  function htmlEl(tag, cls, text) {
+    var node = document.createElement(tag);
+    if (cls) node.className = cls;
+    if (text !== undefined && text !== null) node.textContent = String(text);
+    return node;
+  }
+
+  // 箭頭兩端與標籤中心。標籤離線的距離看方向：水平線留半個字高，垂直線留半個字寬。
+  function edgeGeom(edge, items) {
+    if (!edge.visible) return null;
+    var fIt = items[edge.from], tIt = items[edge.to];
+    if (!fIt || !tIt) return null;
+    var fb = itemBox(fIt), tb = itemBox(tIt);
+    var vx = tb.cx - fb.cx, vy = tb.cy - fb.cy;
+    var dist = Math.hypot(vx, vy);
+    if (dist < 1e-3) return null;
+    var dx = vx / dist, dy = vy / dist;
+    var p1 = borderPoint(fIt, dx, dy);
+    var p2 = borderPoint(tIt, -dx, -dy);
+    var back = (edge.hot ? HEAD_HOT : HEAD) + TIP_GAP;
+    var ex = p2[0] - dx * back;
+    var ey = p2[1] - dy * back;
+    if ((ex - p1[0]) * dx + (ey - p1[1]) * dy < 2) {
+      ex = p2[0];
+      ey = p2[1];
+    }
+    var nx = -dy, ny = dx;
+    if (ny > 0.1 || (Math.abs(ny) <= 0.1 && nx < 0)) {
+      nx = -nx;
+      ny = -ny;
+    }
+    var off = Math.abs(ny) * 12 + Math.abs(nx) * (estTextWidth(edge.label, 13) / 2 + 6);
+    return { p1: p1, ex: ex, ey: ey, lx: (p1[0] + ex) / 2 + nx * off, ly: (p1[1] + ey) / 2 + ny * off };
+  }
+
+  function renderEdge(edge, items, uid) {
+    var m = edgeGeom(edge, items);
+    if (!m) return null;
+    var p1 = m.p1, ex = m.ex, ey = m.ey;
+    var g = svgEl('g', {
+      class: 'af-edge' + (edge.hot ? ' af-hot' : '') + (edge.dashed ? ' af-dashed' : ''),
+      opacity: edge.opacity < 1 ? edge.opacity.toFixed(3) : undefined,
+    });
+    var markerId = uid + (edge.hot ? '-arr-hot' : '-arr');
+    g.appendChild(svgEl('line', {
+      x1: p1[0].toFixed(2),
+      y1: p1[1].toFixed(2),
+      x2: ex.toFixed(2),
+      y2: ey.toFixed(2),
+      'marker-end': 'url(#' + markerId + ')',
+    }));
+    if (edge.label) {
+      g.appendChild(svgEl('text', {
+        class: 'af-edge-label' + (edge.hot ? ' af-hot' : ''),
+        x: m.lx.toFixed(2),
+        y: m.ly.toFixed(2),
+        'text-anchor': 'middle',
+        'dominant-baseline': 'central',
+      }, edge.label));
+    }
+    return g;
+  }
+
+  function triPoints(x, y, hw, hh) {
+    return (
+      x.toFixed(2) + ',' + (y - hh).toFixed(2) + ' ' +
+      (x + hw).toFixed(2) + ',' + (y + hh).toFixed(2) + ' ' +
+      (x - hw).toFixed(2) + ',' + (y + hh).toFixed(2)
+    );
+  }
+
+  function renderItem(it) {
+    if (!it.visible) return null;
+    var tone = it.tone || 'plain';
+    var cls = 'af-item af-shape-' + it.shape + ' af-tone-' + tone + (it.hot ? ' af-hot' : '');
+    var g = svgEl('g', {
+      class: cls,
+      opacity: it.opacity < 1 ? it.opacity.toFixed(3) : undefined,
+    });
+    var x = it.x, y = it.y;
+
+    if (it.shape === 'circle') {
+      var r = it.r;
+      if (it.hot) {
+        g.appendChild(svgEl('circle', { class: 'af-hot-ring', cx: x, cy: y, r: r + 5 }));
+      }
+      g.appendChild(svgEl('circle', { class: 'af-body', cx: x, cy: y, r: r }));
+      if (it.label) {
+        g.appendChild(svgEl('text', {
+          class: 'af-label', x: x, y: it.sub ? y - 7 : y,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.label));
+      }
+      if (it.sub) {
+        g.appendChild(svgEl('text', {
+          class: 'af-sub', x: x, y: y + 10,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.sub));
+      }
+    } else if (it.shape === 'box') {
+      var hw = it.w / 2, hh = it.h / 2;
+      if (it.hot) {
+        g.appendChild(svgEl('rect', {
+          class: 'af-hot-ring', x: x - hw - 4.5, y: y - hh - 4.5,
+          width: it.w + 9, height: it.h + 9, rx: 10,
+        }));
+      }
+      g.appendChild(svgEl('rect', {
+        class: 'af-body', x: x - hw, y: y - hh, width: it.w, height: it.h, rx: 7,
+      }));
+      if (it.label) {
+        g.appendChild(svgEl('text', {
+          class: 'af-label', x: x, y: it.sub ? y - 9 : y,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.label));
+      }
+      if (it.sub) {
+        g.appendChild(svgEl('text', {
+          class: 'af-sub', x: x, y: y + 11,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.sub));
+      }
+    } else if (it.shape === 'tri') {
+      var thw = it.w / 2, thh = it.h / 2;
+      if (it.hot) {
+        g.appendChild(svgEl('polygon', {
+          class: 'af-hot-ring',
+          points: triPoints(x, y, thw + 6, thh + 6),
+        }));
+      }
+      g.appendChild(svgEl('polygon', {
+        class: 'af-body', points: triPoints(x, y, thw, thh),
+      }));
+      if (it.label) {
+        g.appendChild(svgEl('text', {
+          class: 'af-label', x: x, y: y + it.h * 0.16,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.label));
+      }
+    } else if (it.shape === 'bar') {
+      var bh = it.h / 2;
+      if (it.hot) {
+        g.appendChild(svgEl('rect', {
+          class: 'af-hot-ring', x: x - 3.5, y: y - bh - 3.5,
+          width: it.w + 7, height: it.h + 7, rx: 7,
+        }));
+      }
+      g.appendChild(svgEl('rect', {
+        class: 'af-body', x: x, y: y - bh, width: it.w, height: it.h, rx: 4,
+      }));
+      if (it.label) {
+        g.appendChild(svgEl('text', {
+          class: 'af-bar-label', x: x + it.w / 2, y: y,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.label));
+      }
+    } else if (it.shape === 'vline') {
+      var vh = it.h / 2;
+      g.appendChild(svgEl('line', {
+        class: 'af-body', x1: x, y1: y - vh, x2: x, y2: y + vh,
+      }));
+      if (it.label) {
+        g.appendChild(svgEl('text', {
+          class: 'af-sub', x: x, y: y - vh - 10,
+          'text-anchor': 'middle', 'dominant-baseline': 'central',
+        }, it.label));
+      }
+    } else if (it.shape === 'text') {
+      var sz = it.size || 16;
+      if (it.hot) {
+        var b = itemBox(it);
+        g.appendChild(svgEl('rect', {
+          class: 'af-text-hot',
+          x: b.x1 - 6, y: b.y1 - 4,
+          width: (b.x2 - b.x1) + 12, height: (b.y2 - b.y1) + 8, rx: 5,
+        }));
+      }
+      g.appendChild(svgEl('text', {
+        class: 'af-free-text',
+        x: x, y: y,
+        'font-size': sz,
+        'text-anchor': it.anchor || 'middle',
+        'dominant-baseline': 'central',
+      }, it.label || ''));
+    }
+    return g;
+  }
+
+  function mount(host, spec, opt) {
+    opt = opt || {};
+    var isStatic = !spec.steps;
+    if (isStatic) spec = Object.assign({}, spec, { steps: [{ say: '', hot: spec.hot || [] }] });
+    var uid = 'af-' + (++figSeq);
+    var steps = spec.steps || [];
+    var last = Math.max(0, steps.length - 1);
+    var still = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    host.classList.add('af-fig');
+    if (!isStatic) host.setAttribute('tabindex', '0');
+    host.setAttribute('role', 'region');
+    host.setAttribute('aria-label', spec.title || spec.alt || '');
+    host.replaceChildren();
+
+    if (spec.title) {
+      host.appendChild(htmlEl('h2', 'af-title', spec.title));
+    }
+
+    var stage = htmlEl('div', 'af-stage');
+    var svg = svgEl('svg', {
+      class: 'af-svg',
+      viewBox: '-6 -6 ' + (spec.width + 12) + ' ' + (spec.height + 12),   // 留 6 給靠邊物件的強調外框
+      role: 'img',
+      'aria-label': spec.alt || '',
+    });
+    svg.style.minWidth = (spec.width * 0.8) + 'px';
+    svg.style.maxWidth = (spec.width * 1.4) + 'px';
+
+    var defs = svgEl('defs');
+    function makeMarker(id, cls, size) {
+      var m = svgEl('marker', {
+        id: id,
+        viewBox: '0 0 10 10',
+        refX: '0',
+        refY: '5',
+        markerWidth: size,
+        markerHeight: size,
+        markerUnits: 'userSpaceOnUse',
+        orient: 'auto',
+      });
+      m.appendChild(svgEl('path', { d: 'M0 1 L10 5 L0 9 Z', class: cls }));
+      return m;
+    }
+    defs.appendChild(makeMarker(uid + '-arr', 'af-arr', HEAD));
+    defs.appendChild(makeMarker(uid + '-arr-hot', 'af-arr-hot', HEAD_HOT));
+    svg.appendChild(defs);
+
+    var scene = svgEl('g', { class: 'af-scene' });
+    svg.appendChild(scene);
+    stage.appendChild(svg);
+    host.appendChild(stage);
+
+    if (spec.legend) {
+      host.appendChild(htmlEl('p', 'af-legend', spec.legend));
+    }
+
+    var lineEls = [];
+    if (spec.code && Array.isArray(spec.code.lines) && spec.code.lines.length) {
+      var codeWrap = htmlEl('div', 'af-code-wrap');
+      if (spec.code.cite) {
+        codeWrap.appendChild(htmlEl('div', 'af-cite', spec.code.cite));
+      }
+      var pre = htmlEl('pre', 'af-code');
+      for (var li = 0; li < spec.code.lines.length; li++) {
+        var ln = htmlEl('span', 'af-line', spec.code.lines[li] || ' ');
+        lineEls.push(ln);
+        pre.appendChild(ln);
+      }
+      codeWrap.appendChild(pre);
+      host.appendChild(codeWrap);
+    }
+
+    // Reserve height for longest caption using stacked CSS grid cells.
+    var cap = htmlEl('div', 'af-cap');
+    for (var ci = 0; ci < steps.length; ci++) {
+      var sizer = htmlEl('span', 'af-cap-sizer', steps[ci].say || '');
+      sizer.setAttribute('aria-hidden', 'true');
+      cap.appendChild(sizer);
+    }
+    var capLive = htmlEl('span', 'af-cap-live', '');
+    capLive.setAttribute('aria-live', 'polite');
+    cap.appendChild(capLive);
+    if (!isStatic) host.appendChild(cap);
+
+    var ctrl = htmlEl('div', 'af-ctrl');
+    var prevBtn = htmlEl('button', 'af-btn af-prev', '上一步');
+    prevBtn.type = 'button';
+    var nextBtn = htmlEl('button', 'af-btn af-next', '下一步');
+    nextBtn.type = 'button';
+    var playBtn = htmlEl('button', 'af-btn af-play', '播放');
+    playBtn.type = 'button';
+    var countEl = htmlEl('span', 'af-count', '1 / ' + steps.length);
+    ctrl.appendChild(prevBtn);
+    ctrl.appendChild(nextBtn);
+    ctrl.appendChild(playBtn);
+    ctrl.appendChild(countEl);
+    if (!isStatic) host.appendChild(ctrl);
+
+    var at = 0;
+    var curT = 0;
+    var run = 0;
+    var rafId = 0;
+    var timer = 0;
+    var playing = false;
+
+    function draw(t) {
+      var fr = frameAt(spec, t);
+      curT = fr.t;
+      var nodes = [];
+      var id, node;
+      function addItem(k) {
+        var n = renderItem(fr.items[k]);
+        if (n) { if (opt.ref) n.setAttribute('data-ref', opt.ref + k); nodes.push(n); }
+      }
+      // 沒有 label 的 box 是外框：最先畫，箭頭才不會被它蓋住。其餘物件畫在箭頭上面，蓋住接點。
+      function isFrame(it) { return it.shape === 'box' && !it.label; }
+      for (id in fr.items) if (isFrame(fr.items[id])) addItem(id);
+      for (id in fr.edges) {
+        node = renderEdge(fr.edges[id], fr.items, uid);
+        if (node) { if (opt.ref) node.setAttribute('data-ref', opt.ref + id); nodes.push(node); }
+      }
+      for (id in fr.items) if (!isFrame(fr.items[id])) addItem(id);
+      scene.replaceChildren.apply(scene, nodes);
+
+      for (var m = 0; m < lineEls.length; m++) {
+        lineEls[m].classList.toggle('af-on', fr.line === m);
+      }
+      if (capLive.textContent !== fr.say) capLive.textContent = fr.say;
+      countEl.textContent = (fr.step + 1) + ' / ' + steps.length;
+      prevBtn.disabled = fr.step <= 0;
+      nextBtn.disabled = fr.step >= last;
+      if (!playing) playBtn.textContent = fr.step >= last ? '重播' : '播放';
+      if (opt.onDraw) opt.onDraw();
+    }
+
+    function cancelAnim() {
+      run++;
+      if (rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+    }
+
+    function stop() {
+      playing = false;
+      if (timer) {
+        clearTimeout(timer);
+        timer = 0;
+      }
+      playBtn.textContent = at >= last ? '重播' : '播放';
+    }
+
+    function go(to, onDone) {
+      var target = clamp(to, 0, last);
+      var from = curT;
+      cancelAnim();
+      var myRun = run;
+      at = target;
+      if (still || target < from || target === from) {
+        draw(target);
+        if (onDone) onDone();
+        return;
+      }
+      var t0 = performance.now();
+      function tick(now) {
+        if (myRun !== run) return;
+        var p = clamp((now - t0) / TRANSITION_MS, 0, 1);
+        draw(p < 1 ? mix(from, target, p) : target);
+        if (p < 1) {
+          rafId = requestAnimationFrame(tick);
+        } else {
+          rafId = 0;
+          if (onDone) onDone();
+        }
+      }
+      rafId = requestAnimationFrame(tick);
+    }
+
+    function scheduleNext() {
+      if (!playing) return;
+      if (at >= last) {
+        stop();
+        return;
+      }
+      timer = setTimeout(function () {
+        timer = 0;
+        if (!playing) return;
+        go(at + 1, scheduleNext);
+      }, holdMs(steps[at].say));
+    }
+
+    prevBtn.addEventListener('click', function () {
+      stop();
+      go(Math.max(0, at - 1));
+    });
+    nextBtn.addEventListener('click', function () {
+      stop();
+      go(Math.min(last, at + 1));
+    });
+    playBtn.addEventListener('click', function () {
+      if (playing) {
+        stop();
+        return;
+      }
+      playing = true;
+      playBtn.textContent = '暫停';
+      if (at >= last) {
+        go(0, scheduleNext);
+      } else {
+        go(at + 1, scheduleNext);
+      }
+    });
+    host.addEventListener('keydown', function (e) {
+      if (e.altKey || e.ctrlKey || e.metaKey) return;
+      if (!host.contains(document.activeElement)) return;
+      if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        stop();
+        go(Math.max(0, at - 1));
+      } else if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        stop();
+        go(Math.min(last, at + 1));
+      }
+    });
+
+    draw(0);
+
+    return {
+      seek: function (t) {
+        stop();
+        cancelAnim();
+        var ct = clamp(Number(t) || 0, 0, last);
+        at = Math.round(ct);
+        draw(ct);
+      },
+      steps: steps.length,
+    };
+  }
+
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = { stateAt: stateAt, frameAt: frameAt, estTextWidth: estTextWidth, itemBox: itemBox, edgeGeom: edgeGeom, mount: mount };
+  } else {
+    root.AnimFigure = { mount: mount };
+  }
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+</script>
 <script>
-const D = {"v":1,"kind":"chapter","nav":{"next":{"title":"Ch2 kernel 的資料結構","href":"../02-data-structures/index.html"},"viz":[{"title":"函式指標讀檔：先認角色","href":"../../codeviz/01-overview/intro.html"},{"title":"從 read() 一路找到檔案系統的函式","href":"../../codeviz/01-overview/overview.html"}]},"lab":null,"series":{"title":"Ch1 系統全貌與讀原始碼的方法","subtitle":"幾千萬行、設定可裁剪的核心，要從哪裡讀起","count":5},"n":3,"title":"內建或事後插入的同一份程式","predict":{"q":"driver 的最後一行是 module_init(loop_init)。編進 vmlinux 時沒有人會插入它，那誰呼叫 loop_init？","a":"巨集把函式位址放進一個專用的 linker section。開機時一個迴圈把整個 section 走一遍，逐一呼叫。"},"goal":"讓同一份 driver 程式碼能開機就啟動，也能在執行中插入。","done":"你能說出 module_init 在兩種編法下各展開成什麼，以及哪一段核心程式會呼叫它。","question":null,"recall":"上回看到 \u003ccode>tristate\u003c/code> 選項可以是 \u003ccode>y\u003c/code> 或 \u003ccode>m\u003c/code>。同一份 \u003ccode>.c\u003c/code> 要在兩種編法下都能啟動。","next":"driver 在 init 裡通常做一件事：把一組函式指標交給某個子系統。之後的呼叫都經過指標。下回學怎麼追它。","verify":"\u003cp>跑 \u003ccode>apps/ch01-lab/lab.sh\u003c/code>（module 路徑）和 \u003ccode>verify/run.sh ch01-initcall-b1\u003c/code>（內建路徑）：\u003c/p>\u003cpre>ch01 CurrentEL=1\nch01 caller of init: do_one_initcall+0x5c/0x380\nch01 built-in: stopped in loop_init, initcall count=1963, device level=1164\nch01 caller 1: do_one_initcall\nch01 caller 2: do_initcall_level\nch01 caller 3: do_initcalls\u003c/pre>\u003cp>對照目標：兩條路都收斂到 \u003ccode>do_one_initcall()\u003c/code>，往上一層不同。\u003c/p>","verifyFig":null,"sections":[{"title":"讓同一行宣告在兩種編法下做不同的事","goal":"driver 作者只寫一行 \u003ccode>module_init(fn)\u003c/code>，不用管自己會被怎麼編。","problem":"課本把核心分成兩種：monolithic 把服務全部放進 kernel，microkernel 把服務放到使用者空間。Linux 選前者，但不想每加一個 driver 就重編整個核心。同一行程式要有兩種意思。","lead":null,"blocks":[{"type":"p","html":"答案是前處理器。\u003ccode>module_init\u003c/code> 有兩個定義，由 \u003ccode>MODULE\u003c/code> 有沒有定義來選。第一個給內建用："},{"type":"code","file":"include/linux/module.h","abs":"/Volumes/LinuxSrc/linux/include/linux/module.h","title":"module.h（節錄：MODULE 沒定義的分支）","start":80,"end":101,"lines":[{"n":80,"t":"#ifndef MODULE","off":false},{"n":81,"t":"/**","off":false},{"n":82,"t":" * module_init() - driver initialization entry point","off":false},{"n":83,"t":" * @x: function to be run at kernel boot time or module insertion","off":false},{"n":84,"t":" *","off":false},{"n":85,"t":" * module_init() will either be called during do_initcalls() (if","off":false},{"n":86,"t":" * builtin) or at module insertion time (if a module).  There can only","off":false},{"n":87,"t":" * be one per module.","off":false},{"n":88,"t":" */","off":false},{"n":89,"t":"#define module_init(x)    __initcall(x);","off":false,"k":"i","refs":[],"state":null},{"n":90,"t":"","off":false},{"n":91,"t":"/**","off":false},{"n":92,"t":" * module_exit() - driver exit entry point","off":false},{"n":93,"t":" * @x: function to be run when driver is removed","off":false},{"n":94,"t":" *","off":false},{"n":95,"t":" * module_exit() will wrap the driver clean-up code","off":false},{"n":96,"t":" * with cleanup_module() when used with rmmod when","off":false},{"n":97,"t":" * the driver is a module.  If the driver is statically","off":false},{"n":98,"t":" * compiled into the kernel, module_exit() has no effect.","off":false},{"n":99,"t":" * There can only be one per module.","off":false},{"n":100,"t":" */","off":false},{"n":101,"t":"#define module_exit(x)    __exitcall(x);","off":false,"k":"e","refs":[],"state":null}],"focus":{"i":89,"e":101},"note":"內建時 \u003ccode>module_exit\u003c/code> 的函式不會被呼叫：編進 vmlinux 的 driver 不能卸載。"},{"type":"p","html":"第二個給 module 用："},{"type":"code","file":"include/linux/module.h","abs":"/Volumes/LinuxSrc/linux/include/linux/module.h","title":"/* Each module must use one module_init(). */","start":130,"end":136,"lines":[{"n":130,"t":"/* Each module must use one module_init(). */","off":false},{"n":131,"t":"#define module_init(initfn)                    \\","off":false},{"n":132,"t":"    static inline initcall_t __maybe_unused __inittest(void)        \\","off":false},{"n":133,"t":"    { return initfn; }                    \\","off":false,"k":"chk","refs":[],"state":null},{"n":134,"t":"    int init_module(void) __copy(initfn)            \\","off":false},{"n":135,"t":"        __attribute__((alias(#initfn)));        \\","off":false,"k":"alias","refs":[],"state":null},{"n":136,"t":"    ___ADDRESSABLE(init_module, __initdata);","off":false}],"focus":{"chk":133,"alias":135},"note":null},{"type":"p","html":"它宣告一個固定名字 \u003ccode>init_module\u003c/code>，當成你的函式的\u003cb>別名\u003c/b>。載入器只要找這個名字。前面那個沒人呼叫的 \u003ccode>__inittest\u003c/code> 是型別檢查：簽名不對就編譯失敗。"},{"type":"p","html":"\u003ccode>MODULE\u003c/code> 是誰定義的？Makefile 編 module 目的檔時加 \u003ccode>-DMODULE\u003c/code>。"},{"type":"aside","kind":"deep","html":"\u003cp>module 裡的 \u003ccode>core_initcall()\u003c/code>、\u003ccode>device_initcall()\u003c/code> 等分級巨集，全部退化成 \u003ccode>module_init()\u003c/code>。分級只對內建有意義。\u003c/p>","limit":null,"title":null},{"type":"conclude","html":"\u003cb>手法：用一個巨集把「怎麼啟動」從 driver 裡拿掉\u003c/b>，由建置方式決定。","proof":"\u003ccode>nm ch01who.ko\u003c/code>：\u003ccode>ch01who_init\u003c/code> 和 \u003ccode>init_module\u003c/code> 位址都是 \u003ccode>0000000000000008\u003c/code>。","cite":[{"file":"Makefile","abs":"/Volumes/LinuxSrc/linux/Makefile","has":"KBUILD_CFLAGS_MODULE  := -DMODULE","line":633,"approx":null}]}]},{"title":"讓開機程式不用認識任何一個內建 driver","goal":"幾千個內建的初始化函式，在開機時依固定順序被呼叫。","problem":"最直接的做法是寫一個函式，裡面列出每個 driver 的 init。這份清單要隨 \u003ccode>.config\u003c/code> 改變，而且每加一個 driver 都要改同一個檔案。","lead":null,"blocks":[{"type":"p","html":"\u003ccode>__initcall(x)\u003c/code> 最後走到這個巨集。它把函式位址寫進一個\u003cb>專用的 section\u003c/b>（目的檔裡有名字的一段）："},{"type":"code","file":"include/linux/init.h","abs":"/Volumes/LinuxSrc/linux/include/linux/init.h","title":"#define ____define_initcall(fn, __stub, __name, __sec)\t\t\\","start":255,"end":261,"lines":[{"n":255,"t":"#define ____define_initcall(fn, __stub, __name, __sec)        \\","off":false},{"n":256,"t":"    __define_initcall_stub(__stub, fn)            \\","off":false},{"n":257,"t":"    asm(\".section    \\\"\" __sec \"\\\", \\\"a\\\"        \\n\"    \\","off":false,"k":"sec","refs":[],"state":null},{"n":258,"t":"        __stringify(__name) \":            \\n\"    \\","off":false},{"n":259,"t":"        \".long    \" __stringify(__stub) \" - .    \\n\"    \\","off":false,"k":"long","refs":[],"state":null},{"n":260,"t":"        \".previous                    \\n\");    \\","off":false},{"n":261,"t":"    static_assert(__same_type(initcall_t, &fn));","off":false}],"focus":{"sec":257,"long":259},"note":"\u003ccode>.long fn - .\u003c/code> 存的是「函式位址減這一格的位址」，4 位元組。比存 8 位元組指標省一半，也不需要重定位。"},{"type":"p","html":"linker script 把各級 section 按數字順序排在一起，並在每級開頭放一個符號。開機時的迴圈只要從一個符號走到下一個："},{"type":"code","file":"init/main.c","abs":"/Volumes/LinuxSrc/linux/init/main.c","title":"static void __init do_initcall_level(int level, char *command_line)","start":1482,"end":1495,"lines":[{"n":1482,"t":"static void __init do_initcall_level(int level, char *command_line)","off":false},{"n":1483,"t":"{","off":false},{"n":1484,"t":"    initcall_entry_t *fn;","off":false},{"n":1485,"t":"","off":false},{"n":1486,"t":"    parse_args(initcall_level_names[level],","off":false},{"n":1487,"t":"           command_line, __start___param,","off":false},{"n":1488,"t":"           __stop___param - __start___param,","off":false},{"n":1489,"t":"           level, level,","off":false},{"n":1490,"t":"           NULL, ignore_unknown_bootoption);","off":false},{"n":1491,"t":"","off":false},{"n":1492,"t":"    do_trace_initcall_level(initcall_level_names[level]);","off":false},{"n":1493,"t":"    for (fn = initcall_levels[level]; fn \u003c initcall_levels[level+1]; fn++)","off":false,"k":"loop","refs":[],"state":null},{"n":1494,"t":"        do_one_initcall(initcall_from_entry(fn));","off":false,"k":"call","refs":[],"state":null},{"n":1495,"t":"}","off":false}],"focus":{"loop":1493,"call":1494},"note":null},{"type":"fig","fig":{"type":"memory","id":"sec","title":"initcall 表","regions":[{"id":"s1","label":"early…core","w":3,"cls":"dim"},{"id":"s5","label":"arch…fs","w":4,"cls":"info"},{"id":"s6","label":"level 6 device","sub":"1164 項","w":8,"cls":"data"},{"id":"s7","label":"late","w":3,"cls":"info"}],"ptrs":[{"id":"p0","label":"__initcall_start","at":"s1"},{"id":"p6","label":"__initcall6_start","at":"s6"},{"id":"pe","label":"__initcall_end","at":"s7:end"}],"caption":"寬度只是示意。loop_init 是 level 6 裡的一項。"}},{"type":"p","html":"\u003ccode>module_init\u003c/code> 對應 level 6（\u003ccode>device_initcall\u003c/code>）。同一級內的順序由連結順序決定。所以 driver 之間有相依時，不能只靠「我寫在後面」。"},{"type":"aside","kind":"note","html":"\u003cp>查開機卡在哪個 initcall：kernel 參數 \u003ccode>initcall_debug\u003c/code> 會印出每一個的名字、回傳值和耗時。\u003c/p>","limit":null,"title":null},{"type":"conclude","html":"\u003cb>手法：讓 linker 收集清單\u003c/b>。每個檔案自己登記，中央迴圈只認得起點和終點。","proof":"B1 的表有 1963 項，level 6 有 1164 項。\u003ccode>System.map\u003c/code> 有 \u003ccode>__initcall__kmod_loop__716_2241_loop_init6\u003c/code>。GDB 停在 \u003ccode>loop_init\u003c/code>，呼叫者依序是 \u003ccode>do_one_initcall\u003c/code>、\u003ccode>do_initcall_level\u003c/code>、\u003ccode>do_initcalls\u003c/code>。"}]},{"title":"讓執行中的核心接上新的程式","goal":"\u003ccode>insmod\u003c/code> 之後，module 的初始化函式在核心裡執行。","problem":"開機那個迴圈早就跑完了。這次要在執行中把 \u003ccode>.ko\u003c/code> 讀進核心、配置記憶體、把它對核心符號的引用接上，最後呼叫 \u003ccode>init_module\u003c/code>。","lead":null,"blocks":[{"type":"p","html":"\u003ccode>insmod\u003c/code> 用 \u003ccode>finit_module\u003c/code> system call 交出檔案。\u003ccode>load_module()\u003c/code> 做完配置和重定位後，呼叫這個函式："},{"type":"code","file":"kernel/module/main.c","abs":"/Volumes/LinuxSrc/linux/kernel/module/main.c","title":"static noinline int do_init_module(struct module *mod)","start":3104,"end":3240,"lines":[{"n":3131,"t":"    /* Start the module */","off":false},{"n":3132,"t":"    if (mod->init != NULL)","off":false},{"n":3133,"t":"        ret = do_one_initcall(mod->init);","off":false,"k":"init","refs":[],"state":null},{"n":3134,"t":"    if (ret \u003c 0) {","off":false,"k":"fail","refs":[],"state":null},{"n":3135,"t":"        /*","off":false},{"n":3136,"t":"         * -EEXIST is reserved by [f]init_module() to signal to userspace that","off":false},{"n":3137,"t":"         * a module with this name is already loaded. Use something else if the","off":false},{"n":3138,"t":"         * module itself is returning that.","off":false},{"n":3139,"t":"         */","off":false},{"n":3140,"t":"        if (ret == -EEXIST)","off":false},{"n":3141,"t":"            ret = -EBUSY;","off":false},{"n":3142,"t":"","off":false},{"n":3143,"t":"        goto fail_free_freeinit;","off":false},{"n":3144,"t":"    }","off":false},{"n":3145,"t":"    if (ret > 0)","off":false},{"n":3146,"t":"        pr_warn(\"%s: init suspiciously returned %d, it should follow 0/-E convention\\n\",","off":false},{"n":3147,"t":"            mod->name, ret);","off":false},{"n":3148,"t":"","off":false},{"n":3149,"t":"    /* Now it's a first class citizen! */","off":false},{"n":3150,"t":"    mod->state = MODULE_STATE_LIVE;","off":false,"k":"live","refs":[],"state":null}],"focus":{"init":3133,"fail":3134,"live":3150},"note":null},{"type":"p","html":"呼叫端和內建時是同一個 \u003ccode>do_one_initcall()\u003c/code>。它還會檢查你的函式有沒有改壞 preempt 計數或忘記開中斷。\u003ccode>init\u003c/code> 回傳負的 errno，module 就整個退掉。所以\u003cb>失敗路徑要自己把已經註冊的東西撤銷\u003c/b>，因為 \u003ccode>module_exit\u003c/code> 不會被呼叫。"},{"type":"p","html":"用一個小 module 看實際情況（\u003ccode>apps/ch01-lab/ch01who.c\u003c/code>）。它在 init 裡印 \u003ccode>CurrentEL\u003c/code> 和呼叫堆疊："},{"type":"fig","fig":{"type":"chain","id":"ld","title":"module 的 init 是怎麼被叫到的","items":[{"id":"l0","fn":"__arm64_sys_finit_module()","depth":0,"note":"system call"},{"id":"l1","fn":"init_module_from_file()","depth":1},{"id":"l2","fn":"do_init_module()","depth":2},{"id":"l3","fn":"do_one_initcall()","depth":3,"note":"內建時也經過它"},{"id":"l4","fn":"ch01who_init()","depth":4,"cls":"hot","note":"CurrentEL=1，和核心同一層"}]}},{"type":"p","html":"module 不是另一個 process。它和核心同一個權限層、同一個位址空間。它的一個野指標就能弄壞整台機器。這是 monolithic 和 microkernel 的實際差別：\u003cb>module 只分開了「何時載入」，沒有分開「誰能碰誰」\u003c/b>。"},{"type":"aside","kind":"warn","html":"\u003cp>\u003ccode>__init\u003c/code> 標記的函式放在 \u003ccode>.init.text\u003c/code>，init 成功後記憶體會釋放。不要讓執行期還會走到的程式指向它。建置時的 \u003ccode>modpost\u003c/code> 會檢查 section mismatch。\u003c/p>","limit":null,"title":null},{"type":"conclude","html":"內建和 module 最後都經過 \u003ccode>do_one_initcall()\u003c/code>。差別只在誰找到函式、何時呼叫。","proof":"\u003ccode>insmod ch01who.ko\u003c/code> 的輸出：\u003ccode>ch01 CurrentEL=1\u003c/code>、\u003ccode>caller of init: do_one_initcall+0x5c\u003c/code>，堆疊往上是 \u003ccode>do_init_module\u003c/code>、\u003ccode>init_module_from_file\u003c/code>。"}]},{"title":"讓對不上的 module 進不來","goal":"用別的版本或設定編出來的 module 會被拒絕。","problem":"module 直接用核心的結構和函式。上回看到，結構的欄位會隨 \u003ccode>.config\u003c/code> 增減。偏移對不上時，module 會寫到錯的欄位。這必須在載入時擋下。","lead":null,"blocks":[{"type":"p","html":"\u003ccode>.ko\u003c/code> 裡帶著一個描述字串（version magic）。載入時比對："},{"type":"code","file":"kernel/module/main.c","abs":"/Volumes/LinuxSrc/linux/kernel/module/main.c","title":"static int check_modinfo(struct module *mod, struct load_info *info, int flags)","start":2656,"end":2680,"lines":[{"n":2669,"t":"    } else if (!same_magic(modmagic, vermagic, info->index.vers)) {","off":false},{"n":2670,"t":"        pr_err(\"%s: version magic '%s' should be '%s'\\n\",","off":false,"k":"m","refs":[],"state":null},{"n":2671,"t":"               info->name, modmagic, vermagic);","off":false},{"n":2672,"t":"        return -ENOEXEC;","off":false}],"focus":{"m":2670},"note":null},{"type":"p","html":"另一道限制是符號。module 只能用核心明確 export 的函式。\u003ccode>EXPORT_SYMBOL_GPL\u003c/code> 的那些還要求 module 宣告 GPL 相容授權："},{"type":"code","file":"kernel/module/main.c","abs":"/Volumes/LinuxSrc/linux/kernel/module/main.c","title":"if (!fsa->gplok && (sym_flags & KSYM_FLAG_GPL_ONLY))","start":388,"end":388,"lines":[{"n":388,"t":"    if (!fsa->gplok && (sym_flags & KSYM_FLAG_GPL_ONLY))","off":false,"k":"g","refs":[],"state":null}],"focus":{"g":388},"note":null},{"type":"p","html":"核心\u003cb>不保證\u003c/b>這些 export 的介面在版本之間穩定。樹外的 module 要跟著每個版本修。樹裡的 driver 由改介面的人一起改。"},{"type":"conclude","html":"B1 上 module 的門檻是兩個（開啟 \u003ccode>MODVERSIONS\u003c/code> 或模組簽章的設定會多檢查）：version magic 要一致，用到的符號要有 export 而且授權相符。","proof":"把 \u003ccode>.ko\u003c/code> 裡的 \u003ccode>7.4.0\u003c/code> 改成 \u003ccode>7.4.9\u003c/code> 再 \u003ccode>insmod\u003c/code>。dmesg 印 \u003ccode>version magic '7.4.9 SMP preempt mod_unload aarch64' should be '7.4.0 SMP preempt mod_unload aarch64'\u003c/code>，insmod 回報 \u003ccode>invalid module format\u003c/code>。","cite":[{"file":"Documentation/process/stable-api-nonsense.rst","abs":"/Volumes/LinuxSrc/linux/Documentation/process/stable-api-nonsense.rst","has":"You think you want a stable kernel interface","line":28,"approx":null}]}]},{"title":"讓失敗的初始化不留下殘骸","goal":"\u003ccode>init\u003c/code> 中途失敗時，之前登記過的東西全部收回。","problem":"init 函式通常要連續登記好幾樣東西：裝置節點、區塊裝置號、記憶體。第三步失敗時，前兩步已經讓別人看得到了。","lead":null,"blocks":[{"type":"p","html":"看一個真的 driver：loop 裝置的 \u003ccode>loop_init()\u003c/code>。它先登記 misc 裝置，再登記區塊裝置號："},{"type":"code","file":"drivers/block/loop.c","abs":"/Volumes/LinuxSrc/linux/drivers/block/loop.c","title":"static int __init loop_init(void)","start":2168,"end":2219,"lines":[{"n":2198,"t":"    err = misc_register(&loop_misc);","off":false,"k":"m","refs":[],"state":null},{"n":2199,"t":"    if (err \u003c 0)","off":false},{"n":2200,"t":"        goto err_out;","off":false},{"n":2201,"t":"","off":false},{"n":2202,"t":"","off":false},{"n":2203,"t":"    if (__register_blkdev(LOOP_MAJOR, \"loop\", loop_probe)) {","off":false,"k":"b","refs":[],"state":null},{"n":2204,"t":"        err = -EIO;","off":false},{"n":2205,"t":"        goto misc_out;","off":false,"k":"g","refs":[],"state":null},{"n":2206,"t":"    }","off":false},{"n":2207,"t":"","off":false},{"n":2208,"t":"    /* pre-create number of devices given by config or max_loop */","off":false},{"n":2209,"t":"    for (i = 0; i \u003c max_loop; i++)","off":false},{"n":2210,"t":"        loop_add(i);","off":false},{"n":2211,"t":"","off":false},{"n":2212,"t":"    printk(KERN_INFO \"loop: module loaded\\n\");","off":false},{"n":2213,"t":"    return 0;","off":false},{"n":2214,"t":"","off":false},{"n":2215,"t":"misc_out:","off":false},{"n":2216,"t":"    misc_deregister(&loop_misc);","off":false,"k":"u","refs":[],"state":null},{"n":2217,"t":"err_out:","off":false},{"n":2218,"t":"    return err;","off":false}],"focus":{"m":2198,"b":2203,"g":2205,"u":2216},"note":null},{"type":"p","html":"失敗時用 \u003ccode>goto\u003c/code> 跳到對應的清理標籤。標籤排列順序\u003cb>和登記順序相反\u003c/b>，所以跳到任何一個，之後自然掉進更早的清理。這是整個核心的慣用法。"},{"type":"p","html":"核心端收到負值後，整個 module 被移除。\u003ccode>module_exit\u003c/code> 不會跑："},{"type":"fig","fig":{"type":"table","id":"fail","title":"insmod ch01fail.ko（init 回傳 -ENODEV）","cols":["觀察","結果"],"rows":[{"cells":["dmesg","\u003ccode>ch01 fail: init returns -ENODEV\u003c/code>"]},{"cells":["\u003ccode>insmod\u003c/code> 的結束碼","19（\u003ccode>ENODEV\u003c/code>）"]},{"cells":["\u003ccode>/proc/modules\u003c/code> 裡有沒有它","沒有（0 行）"]},{"cells":["\u003ccode>ch01 fail: exit called\u003c/code>","沒有出現"]}]}},{"type":"p","html":"另外兩個細節。第一，\u003ccode>do_one_initcall()\u003c/code> 會比對呼叫前後的 preempt 計數，不一致就 \u003ccode>WARN\u003c/code> 並修正。它抓的是「拿了鎖沒放就返回」。第二，回傳正值不會讓載入失敗，只會印 \u003ccode>suspiciously returned\u003c/code> 的警告。失敗一律回傳負的 errno。"},{"type":"conclude","html":"\u003cb>手法：用反向排列的 \u003ccode>goto\u003c/code> 標籤清理\u003c/b>，讓每一步失敗只有一條路。","proof":"上表是 \u003ccode>apps/ch01-lab/lab.sh\u003c/code> 的輸出摘要：\u003ccode>ch01 insmod ch01fail exit status=19\u003c/code>、\u003ccode>ch01 ch01fail in /proc/modules: 0\u003c/code>。"}]},{"title":"讓只用一次的程式用完就還","goal":"知道 \u003ccode>__init\u003c/code> 的函式開機後去哪裡了，以及為什麼不能留著它的指標。","problem":"幾千個初始化函式只跑一次。它們的程式和資料一直佔著記憶體，就浪費了。可是如果丟掉，任何還指向它們的指標都會指到垃圾。","lead":null,"blocks":[{"type":"p","html":"\u003ccode>__init\u003c/code> 只是一個屬性：把函式放到 \u003ccode>.init.text\u003c/code> 這個 section。linker script 把所有 init section 排在 \u003ccode>__init_begin\u003c/code> 和 \u003ccode>__init_end\u003c/code> 之間。開機尾聲整段釋放："},{"type":"code","file":"init/main.c","abs":"/Volumes/LinuxSrc/linux/init/main.c","title":"kernel_init()（節錄）","start":1624,"end":1699,"lines":[{"n":1637,"t":"    async_synchronize_full();","off":false,"k":"sync","refs":[],"state":null},{"n":1638,"t":"","off":false},{"n":1639,"t":"    system_state = SYSTEM_FREEING_INITMEM;","off":false},{"n":1640,"t":"    kprobe_free_init_mem();","off":false},{"n":1641,"t":"    ftrace_free_init_mem();","off":false},{"n":1642,"t":"    kgdb_free_init_mem();","off":false},{"n":1643,"t":"    exit_boot_config();","off":false},{"n":1644,"t":"    free_initmem();","off":false,"k":"free","refs":[],"state":null},{"n":1645,"t":"    mark_readonly();","off":false,"k":"ro","refs":[],"state":null}],"focus":{"sync":1637,"free":1644,"ro":1645},"note":null},{"type":"p","html":"順序很重要。先等所有非同步的初始化做完，再釋放。不然某個工作可能正在執行即將消失的程式。kernel 的程式區段從開機早期就映射成唯讀、可執行。最後的 \u003ccode>mark_readonly()\u003c/code> 改的是 rodata（含 \u003ccode>__ro_after_init\u003c/code>）和 \u003ccode>_text\u003c/code> 到 \u003ccode>_stext\u003c/code> 這一段。第 5 回改寫指令時，面對的就是唯讀的程式區段。","cite":[{"file":"arch/arm64/kernel/pi/map_kernel.c","abs":"/Volumes/LinuxSrc/linux/arch/arm64/kernel/pi/map_kernel.c","has":"pgprot_t text_prot = PAGE_KERNEL_ROX;","line":44,"approx":null}]},{"type":"p","html":"module 走同樣的路：\u003ccode>do_init_module()\u003c/code> 成功後，把 module 的 init 區段排入延後釋放。"},{"type":"p","html":"這給你兩條不變量。"},{"type":"fig","fig":{"type":"table","id":"initrule","cols":["不能做","為什麼"],"rows":[{"cells":["把 \u003ccode>__init\u003c/code> 函式存進執行期還會用的函式指標表","開機後指標指向已釋放的記憶體"]},{"cells":["執行期的函式呼叫 \u003ccode>__init\u003c/code> 函式","同上；建置時 \u003ccode>modpost\u003c/code> 報 section mismatch"]}]}},{"type":"aside","kind":"deep","html":"\u003cp>section mismatch 是建置時的警告，不是錯誤。自己的 patch 要沒有新增任何一條。\u003ccode>__ref\u003c/code> 是告訴 \u003ccode>modpost\u003c/code> 這個引用是故意的。\u003c/p>","limit":null,"title":null},{"type":"conclude","html":"\u003cb>手法：按生命週期分區放\u003c/b>，整區一起丟掉，不用一個一個追蹤。","proof":"GDB 在第一次 \u003ccode>vfs_read\u003c/code>：\u003ccode>loop_init\u003c/code> 的位址落在 \u003ccode>__init_begin\u003c/code> 和 \u003ccode>__init_end\u003c/code> 之間（\u003ccode>ch01 loop_init in init section: 1\u003c/code>）。開機訊息有 \u003ccode>Freeing unused kernel memory: 4416K\u003c/code>。"}]}],"minutes":12,"prev":{"n":2,"title":"哪些程式碼真的在映像裡","href":"02-what-gets-built.html","ready":true},"nextCh":{"n":4,"title":"沿著函式指標找到實作","href":"04-follow-the-pointer.html","ready":true},"toc":[{"n":1,"title":"kernel 在哪一層跑","href":"01-where-it-runs.html"},{"n":2,"title":"哪些程式碼真的在映像裡","href":"02-what-gets-built.html"},{"n":3,"title":"內建或事後插入的同一份程式","href":"03-builtin-or-module.html"},{"n":4,"title":"沿著函式指標找到實作","href":"04-follow-the-pointer.html"},{"n":5,"title":"執行中的指令和原始碼不一樣","href":"05-patched-at-runtime.html"}],"meta":{"branch":"HEAD","commit":"87b69755cfd3","sha":"87b69755cfd30f028f8f8822a7f1ea88036f7d88","dirty":[],"generated":"2026-12-25 09:56","config":{"path":"/Users/robert/Desktop/linux-tutor/builds/b1/.config","hash":"fb5e04752e0cf64f"},"files":["include/linux/module.h","include/linux/init.h","init/main.c","kernel/module/main.c","drivers/block/loop.c"],"variant":"Linux 7.4（87b69755cfd3），arm64，build B1（kernel/b1.config），QEMU TCG","root":"/Volumes/LinuxSrc/linux"}};
+const D = {"v":1,"kind":"chapter","nav":{"next":{"title":"Ch2 kernel 的資料結構","href":"../02-data-structures/index.html"},"viz":[{"title":"函式指標讀檔：先認角色","href":"../../codeviz/01-overview/intro.html"},{"title":"從 read() 一路找到檔案系統的函式","href":"../../codeviz/01-overview/overview.html"}]},"lab":null,"series":{"title":"Ch1 系統全貌與讀原始碼的方法","subtitle":"幾千萬行、設定可裁剪的核心，要從哪裡讀起","count":5},"n":3,"title":"內建或事後插入的同一份程式","predict":{"q":"driver 的最後一行是 module_init(loop_init)。編進 vmlinux 時沒有人會插入它，那誰呼叫 loop_init？","a":"巨集把函式位址放進一個專用的 linker section。開機時一個迴圈把整個 section 走一遍，逐一呼叫。"},"goal":"讓同一份 driver 程式碼能開機就啟動，也能在執行中插入。","done":"你能說出 module_init 在兩種編法下各展開成什麼，以及哪一段核心程式會呼叫它。","question":null,"recall":"上回看到 \u003ccode>tristate\u003c/code> 選項可以是 \u003ccode>y\u003c/code> 或 \u003ccode>m\u003c/code>。同一份 \u003ccode>.c\u003c/code> 要在兩種編法下都能啟動。","next":"driver 在 init 裡通常做一件事：把一組函式指標交給某個子系統。之後的呼叫都經過指標。下回學怎麼追它。","verify":"\u003cp>跑 \u003ccode>apps/ch01-lab/lab.sh\u003c/code>（module 路徑）和 \u003ccode>verify/run.sh ch01-initcall-b1\u003c/code>（內建路徑）：\u003c/p>\u003cpre>ch01 CurrentEL=1\nch01 caller of init: do_one_initcall+0x5c/0x380\nch01 built-in: stopped in loop_init, initcall count=1963, device level=1164\nch01 caller 1: do_one_initcall\nch01 caller 2: do_initcall_level\nch01 caller 3: do_initcalls\u003c/pre>\u003cp>對照目標：兩條路都收斂到 \u003ccode>do_one_initcall()\u003c/code>，往上一層不同。\u003c/p>","verifyFig":null,"sections":[{"title":"讓同一行宣告在兩種編法下做不同的事","goal":"driver 作者只寫一行 \u003ccode>module_init(fn)\u003c/code>，不用管自己會被怎麼編。","problem":"課本把核心分成兩種：monolithic 把服務全部放進 kernel，microkernel 把服務放到使用者空間。Linux 選前者，但不想每加一個 driver 就重編整個核心。同一行程式要有兩種意思。","lead":null,"blocks":[{"type":"p","html":"答案是前處理器。\u003ccode>module_init\u003c/code> 有兩個定義，由 \u003ccode>MODULE\u003c/code> 有沒有定義來選。第一個給內建用："},{"type":"code","file":"include/linux/module.h","abs":"/Volumes/LinuxSrc/linux/include/linux/module.h","title":"module.h（節錄：MODULE 沒定義的分支）","start":80,"end":101,"lines":[{"n":80,"t":"#ifndef MODULE","off":false},{"n":81,"t":"/**","off":false},{"n":82,"t":" * module_init() - driver initialization entry point","off":false},{"n":83,"t":" * @x: function to be run at kernel boot time or module insertion","off":false},{"n":84,"t":" *","off":false},{"n":85,"t":" * module_init() will either be called during do_initcalls() (if","off":false},{"n":86,"t":" * builtin) or at module insertion time (if a module).  There can only","off":false},{"n":87,"t":" * be one per module.","off":false},{"n":88,"t":" */","off":false},{"n":89,"t":"#define module_init(x)    __initcall(x);","off":false,"k":"i","refs":[],"state":null},{"n":90,"t":"","off":false},{"n":91,"t":"/**","off":false},{"n":92,"t":" * module_exit() - driver exit entry point","off":false},{"n":93,"t":" * @x: function to be run when driver is removed","off":false},{"n":94,"t":" *","off":false},{"n":95,"t":" * module_exit() will wrap the driver clean-up code","off":false},{"n":96,"t":" * with cleanup_module() when used with rmmod when","off":false},{"n":97,"t":" * the driver is a module.  If the driver is statically","off":false},{"n":98,"t":" * compiled into the kernel, module_exit() has no effect.","off":false},{"n":99,"t":" * There can only be one per module.","off":false},{"n":100,"t":" */","off":false},{"n":101,"t":"#define module_exit(x)    __exitcall(x);","off":false,"k":"e","refs":[],"state":null}],"focus":{"i":89,"e":101},"note":"內建時 \u003ccode>module_exit\u003c/code> 的函式不會被呼叫：編進 vmlinux 的 driver 不能卸載。"},{"type":"p","html":"第二個給 module 用："},{"type":"code","file":"include/linux/module.h","abs":"/Volumes/LinuxSrc/linux/include/linux/module.h","title":"/* Each module must use one module_init(). */","start":130,"end":136,"lines":[{"n":130,"t":"/* Each module must use one module_init(). */","off":false},{"n":131,"t":"#define module_init(initfn)                    \\","off":false},{"n":132,"t":"    static inline initcall_t __maybe_unused __inittest(void)        \\","off":false},{"n":133,"t":"    { return initfn; }                    \\","off":false,"k":"chk","refs":[],"state":null},{"n":134,"t":"    int init_module(void) __copy(initfn)            \\","off":false},{"n":135,"t":"        __attribute__((alias(#initfn)));        \\","off":false,"k":"alias","refs":[],"state":null},{"n":136,"t":"    ___ADDRESSABLE(init_module, __initdata);","off":false}],"focus":{"chk":133,"alias":135},"note":null},{"type":"p","html":"它宣告一個固定名字 \u003ccode>init_module\u003c/code>，當成你的函式的\u003cb>別名\u003c/b>。載入器只要找這個名字。前面那個沒人呼叫的 \u003ccode>__inittest\u003c/code> 是型別檢查：簽名不對就編譯失敗。"},{"type":"p","html":"\u003ccode>MODULE\u003c/code> 是誰定義的？Makefile 編 module 目的檔時加 \u003ccode>-DMODULE\u003c/code>。"},{"type":"aside","kind":"deep","html":"\u003cp>module 裡的 \u003ccode>core_initcall()\u003c/code>、\u003ccode>device_initcall()\u003c/code> 等分級巨集，全部退化成 \u003ccode>module_init()\u003c/code>。分級只對內建有意義。\u003c/p>","limit":null,"title":null},{"type":"conclude","html":"\u003cb>手法：用一個巨集把「怎麼啟動」從 driver 裡拿掉\u003c/b>，由建置方式決定。","proof":"\u003ccode>nm ch01who.ko\u003c/code>：\u003ccode>ch01who_init\u003c/code> 和 \u003ccode>init_module\u003c/code> 位址都是 \u003ccode>0000000000000008\u003c/code>。","cite":[{"file":"Makefile","abs":"/Volumes/LinuxSrc/linux/Makefile","has":"KBUILD_CFLAGS_MODULE  := -DMODULE","line":633,"approx":null}]}]},{"title":"讓開機程式不用認識任何一個內建 driver","goal":"幾千個內建的初始化函式，在開機時依固定順序被呼叫。","problem":"最直接的做法是寫一個函式，裡面列出每個 driver 的 init。這份清單要隨 \u003ccode>.config\u003c/code> 改變，而且每加一個 driver 都要改同一個檔案。","lead":null,"blocks":[{"type":"p","html":"\u003ccode>__initcall(x)\u003c/code> 最後走到這個巨集。它把函式位址寫進一個\u003cb>專用的 section\u003c/b>（目的檔裡有名字的一段）："},{"type":"code","file":"include/linux/init.h","abs":"/Volumes/LinuxSrc/linux/include/linux/init.h","title":"#define ____define_initcall(fn, __stub, __name, __sec)\t\t\\","start":255,"end":261,"lines":[{"n":255,"t":"#define ____define_initcall(fn, __stub, __name, __sec)        \\","off":false},{"n":256,"t":"    __define_initcall_stub(__stub, fn)            \\","off":false},{"n":257,"t":"    asm(\".section    \\\"\" __sec \"\\\", \\\"a\\\"        \\n\"    \\","off":false,"k":"sec","refs":[],"state":null},{"n":258,"t":"        __stringify(__name) \":            \\n\"    \\","off":false},{"n":259,"t":"        \".long    \" __stringify(__stub) \" - .    \\n\"    \\","off":false,"k":"long","refs":[],"state":null},{"n":260,"t":"        \".previous                    \\n\");    \\","off":false},{"n":261,"t":"    static_assert(__same_type(initcall_t, &fn));","off":false}],"focus":{"sec":257,"long":259},"note":"\u003ccode>.long fn - .\u003c/code> 存的是「函式位址減這一格的位址」，4 位元組。比存 8 位元組指標省一半，也不需要重定位。"},{"type":"p","html":"linker script 把各級 section 按數字順序排在一起，並在每級開頭放一個符號。開機時的迴圈只要從一個符號走到下一個："},{"type":"code","file":"init/main.c","abs":"/Volumes/LinuxSrc/linux/init/main.c","title":"static void __init do_initcall_level(int level, char *command_line)","start":1482,"end":1495,"lines":[{"n":1482,"t":"static void __init do_initcall_level(int level, char *command_line)","off":false},{"n":1483,"t":"{","off":false},{"n":1484,"t":"    initcall_entry_t *fn;","off":false},{"n":1485,"t":"","off":false},{"n":1486,"t":"    parse_args(initcall_level_names[level],","off":false},{"n":1487,"t":"           command_line, __start___param,","off":false},{"n":1488,"t":"           __stop___param - __start___param,","off":false},{"n":1489,"t":"           level, level,","off":false},{"n":1490,"t":"           NULL, ignore_unknown_bootoption);","off":false},{"n":1491,"t":"","off":false},{"n":1492,"t":"    do_trace_initcall_level(initcall_level_names[level]);","off":false},{"n":1493,"t":"    for (fn = initcall_levels[level]; fn \u003c initcall_levels[level+1]; fn++)","off":false,"k":"loop","refs":[],"state":null},{"n":1494,"t":"        do_one_initcall(initcall_from_entry(fn));","off":false,"k":"call","refs":[],"state":null},{"n":1495,"t":"}","off":false}],"focus":{"loop":1493,"call":1494},"note":null},{"type":"fig","fig":{"type":"memory","id":"sec","title":"initcall 表","regions":[{"id":"s1","label":"early…core","w":3,"cls":"dim"},{"id":"s5","label":"arch…fs","w":4,"cls":"info"},{"id":"s6","label":"level 6 device","sub":"1164 項","w":8,"cls":"data"},{"id":"s7","label":"late","w":3,"cls":"info"}],"ptrs":[{"id":"p0","label":"__initcall_start","at":"s1"},{"id":"p6","label":"__initcall6_start","at":"s6"},{"id":"pe","label":"__initcall_end","at":"s7:end"}],"caption":"寬度只是示意。loop_init 是 level 6 裡的一項。"}},{"type":"p","html":"\u003ccode>module_init\u003c/code> 對應 level 6（\u003ccode>device_initcall\u003c/code>）。同一級內的順序由連結順序決定。所以 driver 之間有相依時，不能只靠「我寫在後面」。"},{"type":"aside","kind":"note","html":"\u003cp>查開機卡在哪個 initcall：kernel 參數 \u003ccode>initcall_debug\u003c/code> 會印出每一個的名字、回傳值和耗時。\u003c/p>","limit":null,"title":null},{"type":"conclude","html":"\u003cb>手法：讓 linker 收集清單\u003c/b>。每個檔案自己登記，中央迴圈只認得起點和終點。","proof":"B1 的表有 1963 項，level 6 有 1164 項。\u003ccode>System.map\u003c/code> 有 \u003ccode>__initcall__kmod_loop__716_2241_loop_init6\u003c/code>。GDB 停在 \u003ccode>loop_init\u003c/code>，呼叫者依序是 \u003ccode>do_one_initcall\u003c/code>、\u003ccode>do_initcall_level\u003c/code>、\u003ccode>do_initcalls\u003c/code>。"}]},{"title":"讓執行中的核心接上新的程式","goal":"\u003ccode>insmod\u003c/code> 之後，module 的初始化函式在核心裡執行。","problem":"開機那個迴圈早就跑完了。這次要在執行中把 \u003ccode>.ko\u003c/code> 讀進核心、配置記憶體、把它對核心符號的引用接上，最後呼叫 \u003ccode>init_module\u003c/code>。","lead":null,"blocks":[{"type":"p","html":"\u003ccode>insmod\u003c/code> 用 \u003ccode>finit_module\u003c/code> system call 交出檔案。\u003ccode>load_module()\u003c/code> 做完配置和重定位後，呼叫這個函式："},{"type":"code","file":"kernel/module/main.c","abs":"/Volumes/LinuxSrc/linux/kernel/module/main.c","title":"static noinline int do_init_module(struct module *mod)","start":3104,"end":3240,"lines":[{"n":3131,"t":"    /* Start the module */","off":false},{"n":3132,"t":"    if (mod->init != NULL)","off":false},{"n":3133,"t":"        ret = do_one_initcall(mod->init);","off":false,"k":"init","refs":[],"state":null},{"n":3134,"t":"    if (ret \u003c 0) {","off":false,"k":"fail","refs":[],"state":null},{"n":3135,"t":"        /*","off":false},{"n":3136,"t":"         * -EEXIST is reserved by [f]init_module() to signal to userspace that","off":false},{"n":3137,"t":"         * a module with this name is already loaded. Use something else if the","off":false},{"n":3138,"t":"         * module itself is returning that.","off":false},{"n":3139,"t":"         */","off":false},{"n":3140,"t":"        if (ret == -EEXIST)","off":false},{"n":3141,"t":"            ret = -EBUSY;","off":false},{"n":3142,"t":"","off":false},{"n":3143,"t":"        goto fail_free_freeinit;","off":false},{"n":3144,"t":"    }","off":false},{"n":3145,"t":"    if (ret > 0)","off":false},{"n":3146,"t":"        pr_warn(\"%s: init suspiciously returned %d, it should follow 0/-E convention\\n\",","off":false},{"n":3147,"t":"            mod->name, ret);","off":false},{"n":3148,"t":"","off":false},{"n":3149,"t":"    /* Now it's a first class citizen! */","off":false},{"n":3150,"t":"    mod->state = MODULE_STATE_LIVE;","off":false,"k":"live","refs":[],"state":null}],"focus":{"init":3133,"fail":3134,"live":3150},"note":null},{"type":"p","html":"呼叫端和內建時是同一個 \u003ccode>do_one_initcall()\u003c/code>。它還會檢查你的函式有沒有改壞 preempt 計數或忘記開中斷。\u003ccode>init\u003c/code> 回傳負的 errno，module 就整個退掉。所以\u003cb>失敗路徑要自己把已經註冊的東西撤銷\u003c/b>，因為 \u003ccode>module_exit\u003c/code> 不會被呼叫。"},{"type":"p","html":"把內建和 module 兩條路放在一起，看它們在哪裡會合："},{"type":"fig","fig":{"type":"tree","id":"two","title":"兩條路找到 init 函式，最後匯到同一個地方","alt":"內建從 initcall 表找到 init 函式，module 從 mod->init 找到，兩條路都呼叫 do_one_initcall。","width":390,"height":478,"items":{"hb":{"shape":"text","x":99,"y":22,"label":"內建：開機時","size":15},"hm":{"shape":"text","x":295,"y":22,"label":"module：insmod 時","size":15},"a1":{"shape":"box","x":99,"y":214,"w":186,"h":48,"label":"do_initcalls()","sub":"逐級走"},"a2":{"shape":"box","x":99,"y":292,"w":186,"h":48,"label":"do_initcall_level()","sub":"從 initcall 表取函式","tone":"accent"},"b1":{"shape":"box","x":295,"y":58,"w":172,"h":48,"label":"finit_module","sub":"system call"},"b2":{"shape":"box","x":276,"y":136,"w":222,"h":48,"label":"init_module_from_file()","sub":"讀進 .ko"},"b3":{"shape":"box","x":295,"y":214,"w":172,"h":48,"label":"load_module()","sub":"配置、重定位"},"b4":{"shape":"box","x":295,"y":292,"w":172,"h":48,"label":"do_init_module()","sub":"從 mod->init 取函式","tone":"accent"},"one":{"shape":"box","x":195,"y":376,"w":200,"h":44,"label":"do_one_initcall(fn)","tone":"ok"},"fn":{"shape":"box","x":195,"y":448,"w":250,"h":48,"label":"你的 init 函式","sub":"loop_init 或 ch01who_init"}},"edges":{"a1-a2":{"from":"a1","to":"a2"},"b1-b2":{"from":"b1","to":"b2"},"b2-b3":{"from":"b2","to":"b3"},"b3-b4":{"from":"b3","to":"b4"},"a2-one":{"from":"a2","to":"one"},"b4-one":{"from":"b4","to":"one"},"one-fn":{"from":"one","to":"fn"}},"hot":["one"],"legend":"右路省略 idempotent_init_module()。load_module() 可能被編譯器併進呼叫者，所以實際的呼叫堆疊不一定看得到它。"}},{"type":"p","html":"兩條路只有「從哪裡取得函式」不同，會合之後完全一樣。用一個小 module 看實際情況（\u003ccode>apps/ch01-lab/ch01who.c\u003c/code>）：它在 init 裡印出 \u003ccode>CurrentEL=1\u003c/code>，和核心同一層。"},{"type":"p","html":"module 不是另一個 process。它和核心同一個權限層、同一個位址空間。它的一個野指標就能弄壞整台機器。這是 monolithic 和 microkernel 的實際差別：\u003cb>module 只分開了「何時載入」，沒有分開「誰能碰誰」\u003c/b>。"},{"type":"aside","kind":"warn","html":"\u003cp>\u003ccode>__init\u003c/code> 標記的函式放在 \u003ccode>.init.text\u003c/code>，init 成功後記憶體會釋放。不要讓執行期還會走到的程式指向它。建置時的 \u003ccode>modpost\u003c/code> 會檢查 section mismatch。\u003c/p>","limit":null,"title":null},{"type":"conclude","html":"內建和 module 最後都經過 \u003ccode>do_one_initcall()\u003c/code>。差別只在誰找到函式、何時呼叫。","proof":"\u003ccode>insmod ch01who.ko\u003c/code> 的輸出：\u003ccode>ch01 CurrentEL=1\u003c/code>、\u003ccode>caller of init: do_one_initcall+0x5c\u003c/code>，堆疊往上是 \u003ccode>do_init_module\u003c/code>、\u003ccode>init_module_from_file\u003c/code>。"}]},{"title":"讓對不上的 module 進不來","goal":"用別的版本或設定編出來的 module 會被拒絕。","problem":"module 直接用核心的結構和函式。上回看到，結構的欄位會隨 \u003ccode>.config\u003c/code> 增減。偏移對不上時，module 會寫到錯的欄位。這必須在載入時擋下。","lead":null,"blocks":[{"type":"p","html":"\u003ccode>.ko\u003c/code> 裡帶著一個描述字串（version magic）。載入時比對："},{"type":"code","file":"kernel/module/main.c","abs":"/Volumes/LinuxSrc/linux/kernel/module/main.c","title":"static int check_modinfo(struct module *mod, struct load_info *info, int flags)","start":2656,"end":2680,"lines":[{"n":2669,"t":"    } else if (!same_magic(modmagic, vermagic, info->index.vers)) {","off":false},{"n":2670,"t":"        pr_err(\"%s: version magic '%s' should be '%s'\\n\",","off":false,"k":"m","refs":[],"state":null},{"n":2671,"t":"               info->name, modmagic, vermagic);","off":false},{"n":2672,"t":"        return -ENOEXEC;","off":false}],"focus":{"m":2670},"note":null},{"type":"p","html":"另一道限制是符號。module 只能用核心明確 export 的函式。\u003ccode>EXPORT_SYMBOL_GPL\u003c/code> 的那些還要求 module 宣告 GPL 相容授權："},{"type":"code","file":"kernel/module/main.c","abs":"/Volumes/LinuxSrc/linux/kernel/module/main.c","title":"if (!fsa->gplok && (sym_flags & KSYM_FLAG_GPL_ONLY))","start":388,"end":388,"lines":[{"n":388,"t":"    if (!fsa->gplok && (sym_flags & KSYM_FLAG_GPL_ONLY))","off":false,"k":"g","refs":[],"state":null}],"focus":{"g":388},"note":null},{"type":"p","html":"核心\u003cb>不保證\u003c/b>這些 export 的介面在版本之間穩定。樹外的 module 要跟著每個版本修。樹裡的 driver 由改介面的人一起改。"},{"type":"conclude","html":"B1 上 module 的門檻是兩個（開啟 \u003ccode>MODVERSIONS\u003c/code> 或模組簽章的設定會多檢查）：version magic 要一致，用到的符號要有 export 而且授權相符。","proof":"把 \u003ccode>.ko\u003c/code> 裡的 \u003ccode>7.4.0\u003c/code> 改成 \u003ccode>7.4.9\u003c/code> 再 \u003ccode>insmod\u003c/code>。dmesg 印 \u003ccode>version magic '7.4.9 SMP preempt mod_unload aarch64' should be '7.4.0 SMP preempt mod_unload aarch64'\u003c/code>，insmod 回報 \u003ccode>invalid module format\u003c/code>。","cite":[{"file":"Documentation/process/stable-api-nonsense.rst","abs":"/Volumes/LinuxSrc/linux/Documentation/process/stable-api-nonsense.rst","has":"You think you want a stable kernel interface","line":28,"approx":null}]}]},{"title":"讓失敗的初始化不留下殘骸","goal":"\u003ccode>init\u003c/code> 中途失敗時，之前登記過的東西全部收回。","problem":"init 函式通常要連續登記好幾樣東西：裝置節點、區塊裝置號、記憶體。第三步失敗時，前兩步已經讓別人看得到了。","lead":null,"blocks":[{"type":"p","html":"看一個真的 driver：loop 裝置的 \u003ccode>loop_init()\u003c/code>。它先登記 misc 裝置，再登記區塊裝置號："},{"type":"code","file":"drivers/block/loop.c","abs":"/Volumes/LinuxSrc/linux/drivers/block/loop.c","title":"static int __init loop_init(void)","start":2168,"end":2219,"lines":[{"n":2198,"t":"    err = misc_register(&loop_misc);","off":false,"k":"m","refs":[],"state":null},{"n":2199,"t":"    if (err \u003c 0)","off":false},{"n":2200,"t":"        goto err_out;","off":false},{"n":2201,"t":"","off":false},{"n":2202,"t":"","off":false},{"n":2203,"t":"    if (__register_blkdev(LOOP_MAJOR, \"loop\", loop_probe)) {","off":false,"k":"b","refs":[],"state":null},{"n":2204,"t":"        err = -EIO;","off":false},{"n":2205,"t":"        goto misc_out;","off":false,"k":"g","refs":[],"state":null},{"n":2206,"t":"    }","off":false},{"n":2207,"t":"","off":false},{"n":2208,"t":"    /* pre-create number of devices given by config or max_loop */","off":false},{"n":2209,"t":"    for (i = 0; i \u003c max_loop; i++)","off":false},{"n":2210,"t":"        loop_add(i);","off":false},{"n":2211,"t":"","off":false},{"n":2212,"t":"    printk(KERN_INFO \"loop: module loaded\\n\");","off":false},{"n":2213,"t":"    return 0;","off":false},{"n":2214,"t":"","off":false},{"n":2215,"t":"misc_out:","off":false},{"n":2216,"t":"    misc_deregister(&loop_misc);","off":false,"k":"u","refs":[],"state":null},{"n":2217,"t":"err_out:","off":false},{"n":2218,"t":"    return err;","off":false}],"focus":{"m":2198,"b":2203,"g":2205,"u":2216},"note":null},{"type":"p","html":"失敗時用 \u003ccode>goto\u003c/code> 跳到對應的清理標籤。標籤排列順序\u003cb>和登記順序相反\u003c/b>，所以跳到任何一個，之後自然掉進更早的清理。這是整個核心的慣用法。"},{"type":"p","html":"核心端收到負值後，整個 module 被移除。\u003ccode>module_exit\u003c/code> 不會跑："},{"type":"fig","fig":{"type":"table","id":"fail","title":"insmod ch01fail.ko（init 回傳 -ENODEV）","cols":["觀察","結果"],"rows":[{"cells":["dmesg","\u003ccode>ch01 fail: init returns -ENODEV\u003c/code>"]},{"cells":["\u003ccode>insmod\u003c/code> 的結束碼","19（\u003ccode>ENODEV\u003c/code>）"]},{"cells":["\u003ccode>/proc/modules\u003c/code> 裡有沒有它","沒有（0 行）"]},{"cells":["\u003ccode>ch01 fail: exit called\u003c/code>","沒有出現"]}]}},{"type":"p","html":"另外兩個細節。第一，\u003ccode>do_one_initcall()\u003c/code> 會比對呼叫前後的 preempt 計數，不一致就 \u003ccode>WARN\u003c/code> 並修正。它抓的是「拿了鎖沒放就返回」。第二，回傳正值不會讓載入失敗，只會印 \u003ccode>suspiciously returned\u003c/code> 的警告。失敗一律回傳負的 errno。"},{"type":"conclude","html":"\u003cb>手法：用反向排列的 \u003ccode>goto\u003c/code> 標籤清理\u003c/b>，讓每一步失敗只有一條路。","proof":"上表是 \u003ccode>apps/ch01-lab/lab.sh\u003c/code> 的輸出摘要：\u003ccode>ch01 insmod ch01fail exit status=19\u003c/code>、\u003ccode>ch01 ch01fail in /proc/modules: 0\u003c/code>。"}]},{"title":"讓只用一次的程式用完就還","goal":"知道 \u003ccode>__init\u003c/code> 的函式開機後去哪裡了，以及為什麼不能留著它的指標。","problem":"幾千個初始化函式只跑一次。它們的程式和資料一直佔著記憶體，就浪費了。可是如果丟掉，任何還指向它們的指標都會指到垃圾。","lead":null,"blocks":[{"type":"p","html":"\u003ccode>__init\u003c/code> 只是一個屬性：把函式放到 \u003ccode>.init.text\u003c/code> 這個 section。linker script 把所有 init section 排在 \u003ccode>__init_begin\u003c/code> 和 \u003ccode>__init_end\u003c/code> 之間。開機尾聲整段釋放："},{"type":"code","file":"init/main.c","abs":"/Volumes/LinuxSrc/linux/init/main.c","title":"kernel_init()（節錄）","start":1624,"end":1699,"lines":[{"n":1637,"t":"    async_synchronize_full();","off":false,"k":"sync","refs":[],"state":null},{"n":1638,"t":"","off":false},{"n":1639,"t":"    system_state = SYSTEM_FREEING_INITMEM;","off":false},{"n":1640,"t":"    kprobe_free_init_mem();","off":false},{"n":1641,"t":"    ftrace_free_init_mem();","off":false},{"n":1642,"t":"    kgdb_free_init_mem();","off":false},{"n":1643,"t":"    exit_boot_config();","off":false},{"n":1644,"t":"    free_initmem();","off":false,"k":"free","refs":[],"state":null},{"n":1645,"t":"    mark_readonly();","off":false,"k":"ro","refs":[],"state":null}],"focus":{"sync":1637,"free":1644,"ro":1645},"note":null},{"type":"p","html":"順序很重要。先等所有非同步的初始化做完，再釋放。不然某個工作可能正在執行即將消失的程式。kernel 的程式區段從開機早期就映射成唯讀、可執行。最後的 \u003ccode>mark_readonly()\u003c/code> 改的是 rodata（含 \u003ccode>__ro_after_init\u003c/code>）和 \u003ccode>_text\u003c/code> 到 \u003ccode>_stext\u003c/code> 這一段。第 5 回改寫指令時，面對的就是唯讀的程式區段。","cite":[{"file":"arch/arm64/kernel/pi/map_kernel.c","abs":"/Volumes/LinuxSrc/linux/arch/arm64/kernel/pi/map_kernel.c","has":"pgprot_t text_prot = PAGE_KERNEL_ROX;","line":44,"approx":null}]},{"type":"p","html":"module 走同樣的路：\u003ccode>do_init_module()\u003c/code> 成功後，把 module 的 init 區段排入延後釋放。"},{"type":"p","html":"這給你兩條不變量。"},{"type":"fig","fig":{"type":"table","id":"initrule","cols":["不能做","為什麼"],"rows":[{"cells":["把 \u003ccode>__init\u003c/code> 函式存進執行期還會用的函式指標表","開機後指標指向已釋放的記憶體"]},{"cells":["執行期的函式呼叫 \u003ccode>__init\u003c/code> 函式","同上；建置時 \u003ccode>modpost\u003c/code> 報 section mismatch"]}]}},{"type":"aside","kind":"deep","html":"\u003cp>section mismatch 是建置時的警告，不是錯誤。自己的 patch 要沒有新增任何一條。\u003ccode>__ref\u003c/code> 是告訴 \u003ccode>modpost\u003c/code> 這個引用是故意的。\u003c/p>","limit":null,"title":null},{"type":"conclude","html":"\u003cb>手法：按生命週期分區放\u003c/b>，整區一起丟掉，不用一個一個追蹤。","proof":"GDB 在第一次 \u003ccode>vfs_read\u003c/code>：\u003ccode>loop_init\u003c/code> 的位址落在 \u003ccode>__init_begin\u003c/code> 和 \u003ccode>__init_end\u003c/code> 之間（\u003ccode>ch01 loop_init in init section: 1\u003c/code>）。開機訊息有 \u003ccode>Freeing unused kernel memory: 4416K\u003c/code>。"}]}],"minutes":12,"prev":{"n":2,"title":"哪些程式碼真的在映像裡","href":"02-what-gets-built.html","ready":true},"nextCh":{"n":4,"title":"沿著函式指標找到實作","href":"04-follow-the-pointer.html","ready":true},"toc":[{"n":1,"title":"kernel 在哪一層跑","href":"01-where-it-runs.html"},{"n":2,"title":"哪些程式碼真的在映像裡","href":"02-what-gets-built.html"},{"n":3,"title":"內建或事後插入的同一份程式","href":"03-builtin-or-module.html"},{"n":4,"title":"沿著函式指標找到實作","href":"04-follow-the-pointer.html"},{"n":5,"title":"執行中的指令和原始碼不一樣","href":"05-patched-at-runtime.html"}],"meta":{"branch":"HEAD","commit":"87b69755cfd3","sha":"87b69755cfd30f028f8f8822a7f1ea88036f7d88","dirty":[],"generated":"2026-12-25 13:27","config":{"path":"/Users/robert/Desktop/linux-tutor/builds/b1/.config","hash":"fb5e04752e0cf64f"},"files":["include/linux/module.h","include/linux/init.h","init/main.c","kernel/module/main.c","drivers/block/loop.c"],"variant":"Linux 7.4（87b69755cfd3），arm64，build B1（kernel/b1.config），QEMU TCG","root":"/Volumes/LinuxSrc/linux"}};
 /*__END__*/
 (function () {
 'use strict';

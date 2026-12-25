@@ -5,7 +5,7 @@
 const fs = require('fs');
 const path = require('path');
 const ASSETS = path.join(__dirname, '..', 'assets');
-const { stateAt, estTextWidth, itemBox } = require('../assets/anim-player.js');
+const { stateAt, estTextWidth, itemBox, edgeGeom } = require('../assets/anim-player.js');
 const TYPES = ['anim', 'tree', 'timeline'];
 
 const TOP_KEYS = new Set(['title', 'alt', 'width', 'height', 'legend', 'code', 'items', 'edges', 'hidden', 'steps', 'hot', 'type', 'id', 'caption', 'walk']);
@@ -366,6 +366,15 @@ function layoutErrors(spec) {
       }
       if (e.label) {
         const room = Math.abs(t.cy - f.cy) < 8 ? Math.max(f.x1, t.x1) - Math.min(f.x2, t.x2) : Infinity;
+        const m = edgeGeom(e, st.items), hw = estTextWidth(e.label, 13) / 2;
+        if (m) {
+          const L = { x1: m.lx - hw, x2: m.lx + hw, y1: m.ly - 7, y2: m.ly + 7 };
+          if (L.x1 < -4 || L.x2 > spec.width + 4 || L.y1 < -4 || L.y2 > spec.height + 4) out.add(`step ${s + 1}: edge "${id}" label "${e.label}" is outside the drawing`);
+          for (const v of solid) {
+            if (v.it.shape === 'box' && !v.it.label || inside(f, v.b) && inside(t, v.b)) continue;   // 外框
+            if (Math.min(L.x2, v.b.x2) - Math.max(L.x1, v.b.x1) > 3 && Math.min(L.y2, v.b.y2) - Math.max(L.y1, v.b.y1) > 3) out.add(`step ${s + 1}: edge "${id}" label "${e.label}" overlaps ${name(v.id)}`);
+          }
+        }
         if (estTextWidth(e.label, 13) > room) out.add(`step ${s + 1}: edge "${id}" label "${e.label}" is wider than the gap between its ends`);
       }
     });

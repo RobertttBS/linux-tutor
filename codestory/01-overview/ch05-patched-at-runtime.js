@@ -52,7 +52,48 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
 .p('<code>jump_label_lock()</code> 是 <code>mutex_lock()</code>，可能睡眠。<b>所以不能在中斷處理或持有 spinlock 時切換 static key。</b>接著依 <code>__jump_table</code> 逐筆改寫：')
 .code({ title: 'arch/arm64/kernel/jump_label.c（節錄）', file: 'arch/arm64/kernel/jump_label.c', fn: 'bool arch_jump_label_transform_queue(struct jump_entry *entry,', end: 'kick_all_cpus_sync();', focus: {
     j: 'insn = aarch64_insn_gen_branch_imm(jump_entry_code(entry),', n: 'insn = aarch64_insn_gen_nop();', w: 'aarch64_insn_patch_text_nosync(addr, insn);', k: 'kick_all_cpus_sync();' } })
-.p('<code>aarch64_insn_patch_text_nosync()</code> 經由另一個可寫的映射改指令，再清 cache。全部改完後 <code>kick_all_cpus_sync()</code> 讓每顆 CPU 執行一次空的 IPI，確保它們都看到新指令。這是很慢的操作。開關每秒切換很多次的功能不該用 static key。')
+.p('<code>aarch64_insn_patch_text_nosync()</code> 經由另一個可寫的映射改指令，再清 cache。全部改完後 <code>kick_all_cpus_sync()</code> 讓其他每顆 CPU 執行一次空的 IPI，確保它們都看到新指令。這是很慢的操作。開關每秒切換很多次的功能不該用 static key。')
+.p('下圖打開一個用在兩處的 key。看打開的人要動哪些東西，執行的人又看了什麼。')
+.fig({ type: 'anim', id: 'flip',
+  title: '打開開關的人改完每一處，執行的人只照指令走',
+  alt: 'key A 指向表裡自己的第一筆紀錄；打開時沿著表逐筆把兩個位置的 nop 改成 b，遇到 key B 的紀錄就停，再通知其他 CPU，最後把 enabled 設成 1',
+  width: 390, height: 330,
+  legend: '以 static_branch_unlikely() 配預設關閉的 key 為例；likely 時 nop 和 b 相反。省略 CPU hotplug 鎖、使用這個 key 的其他 module 各自的表，以及開機後不再改的 __init 位置。',
+  code: { cite: 'kernel/jump_label.c', lines: [
+    'atomic_set(&key->enabled, -1);',
+    'entry = static_key_entries(key);',
+    'for (; (entry < stop) && (jump_entry_key(entry) == key); entry++) {',
+    'if (!arch_jump_label_transform_queue(entry, jump_label_type(entry))) {',
+    'arch_jump_label_transform_apply();',
+    'atomic_set_release(&key->enabled, 1);' ] },
+  items: {
+    prog: { shape: 'box', x: 328, y: 111, w: 100, h: 126 },
+    ht: { shape: 'text', x: 194, y: 22, label: '__jump_table', size: 14 },
+    hp: { shape: 'text', x: 328, y: 22, label: '程式裡的位置', size: 14 },
+    key: { shape: 'box', x: 57, y: 82, w: 102, h: 50, label: 'key A', sub: 'enabled = 0' },
+    e1: { shape: 'box', x: 194, y: 82, w: 104, h: 50, label: '第 1 筆', sub: '屬於 key A' },
+    e2: { shape: 'box', x: 194, y: 140, w: 104, h: 50, label: '第 2 筆', sub: '屬於 key A' },
+    e3: { shape: 'box', x: 194, y: 198, w: 104, h: 50, label: '第 3 筆', sub: '屬於 key B' },
+    p1: { shape: 'box', x: 328, y: 82, w: 84, h: 50, label: '位置 1', sub: 'nop' },
+    p2: { shape: 'box', x: 328, y: 140, w: 84, h: 50, label: '位置 2', sub: 'nop' },
+    run: { shape: 'text', x: 358, y: 220, label: '執行', size: 14 },
+    me: { shape: 'box', x: 76, y: 290, w: 140, h: 54, label: '打開開關的 CPU', sub: '改指令', tone: 'accent' },
+    oth: { shape: 'box', x: 328, y: 290, w: 120, h: 54, label: '其他 CPU', sub: '照指令走' } },
+  edges: {
+    'key-e1': { from: 'key', to: 'e1' }, 'e1-p1': { from: 'e1', to: 'p1' }, 'e2-p2': { from: 'e2', to: 'p2' },
+    'oth-prog': { from: 'oth', to: 'prog' }, 'me-oth': { from: 'me', to: 'oth', label: 'IPI' } },
+  hidden: ['me-oth'],
+  steps: [
+    { say: '開關關著。兩個位置都是 nop，CPU 直接往下走。它只執行指令，沒有讀 key A。', hot: ['oth-prog'] },
+    { say: '有人打開 key A。先拿 mutex，再把 enabled 設成 -1，表示「正在打開」。指令還沒變。', line: 0, set: { key: { sub: 'enabled = -1', tone: 'warn' } }, hot: ['key'] },
+    { say: 'key A 記著自己在表裡的第一筆，所以不用搜尋整張表。從第 1 筆開始。', line: 1, set: { e1: { tone: 'accent' } }, hot: ['key-e1'] },
+    { say: '第 1 筆記著位置 1，把那裡的 nop 改成 b。位置 2 還是 nop，這時新舊並存。', line: 3, set: { p1: { sub: 'b（跳走）', tone: 'ok' } }, hot: ['e1-p1'] },
+    { say: '往下一筆，還是 key A 的。把位置 2 也改成 b。', line: 3, set: { e1: { tone: 'plain' }, e2: { tone: 'accent' }, p2: { sub: 'b（跳走）', tone: 'ok' } }, hot: ['e2-p2'] },
+    { say: '再下一筆屬於 key B，停止。要改幾處，只看 key A 用在幾個地方。', line: 2, set: { e2: { tone: 'plain' }, e3: { tone: 'mute' } }, hot: ['e3'] },
+    { say: '發 IPI 給其他 CPU，並等它們都回應。之後它們一定執行新指令。', line: 4, show: ['me-oth'], set: { oth: { sub: '確定看到新指令', tone: 'ok' } }, hot: ['me-oth'] },
+    { say: '全部改完才把 enabled 設成 1，然後放開 mutex。', line: 5, hide: ['me-oth'], set: { key: { sub: 'enabled = 1', tone: 'ok' } }, hot: ['key'] } ],
+})
+.p('改寫、通知、等待都由打開的人做。其他 CPU 只多處理一次 IPI，執行分支時從頭到尾沒有讀過 key。')
 .aside('<p>同一個 key 被多個使用者打開時，用 <code>static_branch_inc()</code> / <code>static_branch_dec()</code> 計數。最後一個使用者離開才關。<code>enable</code> / <code>disable</code> 不計數。</p>', { kind: 'deep' })
 .p('使用 static key 的 patch，審查時常看這幾點：')
 .fig({ type: 'table', id: 'mist', title: '常見錯法', cols: ['錯法', '後果', '改法'], rows: [
@@ -82,6 +123,31 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
 .code({ title: 'static_key_slow_inc_cpuslocked()（節錄）', file: 'kernel/jump_label.c', fn: 'bool static_key_slow_inc_cpuslocked(struct static_key *key)', from: 'if (static_key_fast_inc_not_disabled(key))', to: 'jump_label_update(key);', toNear: 176,
   focus: { fast: 'if (static_key_fast_inc_not_disabled(key))', zero: 'if (!atomic_cmpxchg(&key->enabled, 0, -1)) {', p: 'jump_label_update(key);' },
   note: '<code>-1</code> 代表「正在打開」。其他呼叫者要等第一個完成改寫，才能當成已打開。' })
+.p('下圖是 CPU1 在 CPU0 改寫到一半時也呼叫 <code>inc</code>。看 CPU1 什麼時候才返回。')
+.fig({ type: 'timeline', id: 'wait',
+  title: '第二個 inc 要等指令全部改完才返回',
+  alt: '時間軸：CPU0 拿著 mutex 改寫所有位置，enabled 是 -1；CPU1 這時呼叫 inc，看到 -1 就去等 mutex，等 CPU0 寫入 1 並放開後才加成 2 並返回',
+  width: 390, height: 262,
+  legend: '橫軸是時間，不按比例。兩顆 CPU 都呼叫 static_branch_inc()。省略 CPU hotplug 鎖。',
+  items: {
+    l0: { shape: 'text', x: 6, y: 34, label: 'CPU0', anchor: 'start', size: 14 },
+    l1: { shape: 'text', x: 6, y: 138, label: 'CPU1', anchor: 'start', size: 14 },
+    lv: { shape: 'text', x: 6, y: 196, label: 'enabled', anchor: 'start', size: 14 },
+    lock: { shape: 'bar', x: 76, y: 34, w: 204, h: 28, label: '拿著 mutex', tone: 'accent' },
+    patch: { shape: 'bar', x: 96, y: 70, w: 140, h: 28, label: '改寫所有位置', tone: 'warn' },
+    see: { shape: 'text', x: 126, y: 110, label: 'inc 看到 -1', anchor: 'start', size: 14 },
+    w1: { shape: 'bar', x: 126, y: 138, w: 154, h: 28, label: '等 mutex', tone: 'mute' },
+    add: { shape: 'bar', x: 284, y: 138, w: 36, h: 28, label: '+1', tone: 'accent' },
+    ret: { shape: 'text', x: 328, y: 138, label: '返回', anchor: 'start', size: 14 },
+    v0: { shape: 'bar', x: 68, y: 196, w: 24, h: 28, label: '0' },
+    vn: { shape: 'bar', x: 96, y: 196, w: 154, h: 28, label: '-1', tone: 'warn' },
+    v1: { shape: 'bar', x: 254, y: 196, w: 50, h: 28, label: '1', tone: 'ok' },
+    v2: { shape: 'bar', x: 308, y: 196, w: 74, h: 28, label: '2', tone: 'ok' },
+    done: { shape: 'vline', x: 243, y: 125, h: 218 },
+    dl: { shape: 'text', x: 243, y: 248, label: '全部位置都是新指令', size: 14 } },
+  edges: {},
+})
+.p('如果 CPU0 一開始就寫入 1，CPU1 會直接加一並返回，但有些位置還是舊指令。<code>-1</code> 擋住的就是這個情況。之後的 <code>inc</code> 看到大於 0，直接加一，不拿 mutex。')
 .p('<code>enable</code> / <code>disable</code> 不計數：打開兩次再關一次，就是關。兩種用法不要混在同一個 key 上。實測（<code>ch01key.ko</code> 的第二個 key）：')
 .fig({ type: 'table', id: 'cnt', cols: ['操作', 'static_key_count()'], rows: [
   { cells: ['<code>inc</code>、<code>inc</code>、<code>dec</code>', '1（仍然打開）'] },

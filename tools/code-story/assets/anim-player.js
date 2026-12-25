@@ -292,7 +292,8 @@
     return node;
   }
 
-  function renderEdge(edge, items, uid) {
+  // 箭頭兩端與標籤中心。標籤離線的距離看方向：水平線留半個字高，垂直線留半個字寬。
+  function edgeGeom(edge, items) {
     if (!edge.visible) return null;
     var fIt = items[edge.from], tIt = items[edge.to];
     if (!fIt || !tIt) return null;
@@ -310,7 +311,19 @@
       ex = p2[0];
       ey = p2[1];
     }
+    var nx = -dy, ny = dx;
+    if (ny > 0.1 || (Math.abs(ny) <= 0.1 && nx < 0)) {
+      nx = -nx;
+      ny = -ny;
+    }
+    var off = Math.abs(ny) * 12 + Math.abs(nx) * (estTextWidth(edge.label, 13) / 2 + 6);
+    return { p1: p1, ex: ex, ey: ey, lx: (p1[0] + ex) / 2 + nx * off, ly: (p1[1] + ey) / 2 + ny * off };
+  }
 
+  function renderEdge(edge, items, uid) {
+    var m = edgeGeom(edge, items);
+    if (!m) return null;
+    var p1 = m.p1, ex = m.ex, ey = m.ey;
     var g = svgEl('g', {
       class: 'af-edge' + (edge.hot ? ' af-hot' : '') + (edge.dashed ? ' af-dashed' : ''),
       opacity: edge.opacity < 1 ? edge.opacity.toFixed(3) : undefined,
@@ -324,17 +337,10 @@
       'marker-end': 'url(#' + markerId + ')',
     }));
     if (edge.label) {
-      var mx = (p1[0] + ex) / 2;
-      var my = (p1[1] + ey) / 2;
-      var nx = -dy, ny = dx;
-      if (ny > 0.1 || (Math.abs(ny) <= 0.1 && nx < 0)) {
-        nx = -nx;
-        ny = -ny;
-      }
       g.appendChild(svgEl('text', {
         class: 'af-edge-label' + (edge.hot ? ' af-hot' : ''),
-        x: (mx + nx * 12).toFixed(2),
-        y: (my + ny * 12).toFixed(2),
+        x: m.lx.toFixed(2),
+        y: m.ly.toFixed(2),
         'text-anchor': 'middle',
         'dominant-baseline': 'central',
       }, edge.label));
@@ -489,7 +495,7 @@
     var stage = htmlEl('div', 'af-stage');
     var svg = svgEl('svg', {
       class: 'af-svg',
-      viewBox: '0 0 ' + spec.width + ' ' + spec.height,
+      viewBox: '-6 -6 ' + (spec.width + 12) + ' ' + (spec.height + 12),   // 留 6 給靠邊物件的強調外框
       role: 'img',
       'aria-label': spec.alt || '',
     });
@@ -709,7 +715,7 @@
   }
 
   if (typeof module !== 'undefined' && module.exports) {
-    module.exports = { stateAt: stateAt, frameAt: frameAt, estTextWidth: estTextWidth, itemBox: itemBox, mount: mount };
+    module.exports = { stateAt: stateAt, frameAt: frameAt, estTextWidth: estTextWidth, itemBox: itemBox, edgeGeom: edgeGeom, mount: mount };
   } else {
     root.AnimFigure = { mount: mount };
   }

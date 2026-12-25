@@ -84,7 +84,7 @@ const PROBE = `(()=>{
     let k=0;for(const e of document.querySelectorAll('body *')){if(k>=5)break;if(!e.closest('svg')&&e.clientWidth&&e.scrollWidth>vw&&getComputedStyle(e).overflowX==='visible'&&!clip(e)&&![...e.children].some(c=>c.scrollWidth>vw)){out.push('  造成溢出：'+nm(e)+' scrollWidth='+e.scrollWidth);k++;continue}if(e.closest('svg')&&e.tagName!=='svg')continue;if(vis(e)&&e.getBoundingClientRect().right>vw+1&&!clip(e)&&![...e.children].some(c=>c.getBoundingClientRect().right>vw+1&&!clip(c))){out.push('  造成溢出：'+nm(e)+' right='+Math.round(e.getBoundingClientRect().right));k++}}}
   for(const svg of document.querySelectorAll('svg')){if(!vis(svg))continue;
     const T=[...svg.querySelectorAll('text')].filter(t=>t.textContent.trim()&&vis(t)).map(t=>({t:t.textContent.trim(),r:t.getBoundingClientRect()}));
-    for(const a of T)if(/…$/.test(a.t))out.push('SVG 文字被截斷：'+a.t);
+    for(const a of T)if(/.…$/.test(a.t))out.push('SVG 文字被截斷：'+a.t);
     for(let i=0;i<T.length;i++)for(let j=i+1;j<T.length;j++){const a=T[i].r,b=T[j].r,w=Math.min(a.right,b.right)-Math.max(a.left,b.left),h=Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top);if(w>3&&h>Math.min(a.height,b.height)*0.35)out.push('SVG 文字重疊：'+T[i].t+' × '+T[j].t)}}
   return out})()`;
 

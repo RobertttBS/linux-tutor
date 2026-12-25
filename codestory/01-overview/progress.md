@@ -78,7 +78,7 @@
 
 ### 第 3 回 內建或事後插入的同一份程式
 - 最難懂的一點：沒有任何一個檔案列出全部 driver，開機迴圈卻能逐一呼叫它們。清單是連結時才出現的。
-#### 圖 1：sec（anim，取代同名的 memory 圖 sec）
+#### 圖 1：sec（擱置：製作者讀原始碼被權限系統拒絕，舊圖保留）
 - 看完會懂：每個檔案自己登記一格，linker 依級別排成一張表，迴圈只從頭走到尾；加 driver 不用改迴圈。
 - 位置：第 2 節，`do_initcall_level()` 程式碼之後，取代舊圖。圖前一句：看登記怎麼變成一張表。
 - 版面：上排是目的檔方塊，下排是 initcall 表的格子，下方一個指標 `fn`。
@@ -102,7 +102,7 @@
   - 匯合：`do_one_initcall(fn)` → init 函式。
 - legend：右路省略 `idempotent_init_module()`。`load_module()` 可能被 inline，所以 backtrace 不一定看得到。
 - 要讀的原始碼：`init/main.c` 的 `do_initcalls()`、`do_initcall_level()`、`do_one_initcall()`；`kernel/module/main.c` 的 `SYSCALL_DEFINE3(finit_module…)`、`idempotent_init_module()`、`init_module_from_file()`、`load_module()` 結尾、`do_init_module()`；`scripts/mod/modpost.c` 產生 `.init = init_module` 的那幾行
-#### 圖 3：undo（tree，新增）
+#### 圖 3：undo（擱置：同上，未製作）
 - 看完會懂：登記由上往下做，清理由下往上掉；在哪一步失敗，就從對應的標籤進去，只撤銷已經做完的。
 - 位置：第 5 節，「失敗時用 goto 跳到對應的清理標籤…」那一段之後。
 - 內容（全部來自 `loop_init()`）：

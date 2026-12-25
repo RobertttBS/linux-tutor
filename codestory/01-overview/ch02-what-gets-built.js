@@ -59,7 +59,7 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
 .p('第一種寫法是 <code>#ifdef</code>。ext4 的讀取函式裡有一段：')
 .code({ file: 'fs/ext4/file.c', fn: 'static ssize_t ext4_file_read_iter(struct kiocb *iocb, struct iov_iter *to)', focus: {
     dio: 'if (iocb->ki_flags & IOCB_DIRECT)', gen: 'return generic_file_read_iter(iocb, to);' },
-  note: '灰色的三行是 <code>CONFIG_FS_DAX</code> 區塊。B1 沒開，前處理器直接刪掉。' })
+  note: '灰色的兩行是 <code>CONFIG_FS_DAX</code> 區塊。B1 沒開，前處理器直接刪掉。' })
 .p('第二種寫法是 <code>IS_ENABLED()</code>。它在 C 的 <code>if</code> 裡用，<code>y</code> 和 <code>m</code> 都算真：')
 .code({ file: 'include/linux/kconfig.h', fn: '#define IS_ENABLED(option) __or(IS_BUILTIN(option), IS_MODULE(option))', end: '#define IS_ENABLED(option) __or(IS_BUILTIN(option), IS_MODULE(option))', focus: { e: '#define IS_ENABLED(option) __or(IS_BUILTIN(option), IS_MODULE(option))' } })
 .p('兩者產生的機器碼可以一樣，因為編譯器會刪掉 <code>if (0)</code>。差別在<b>編譯器有沒有看到那段程式</b>。coding style 建議優先用 <code>IS_ENABLED()</code>：被關掉的分支仍然要通過語法和型別檢查，不會放到某天有人打開選項才發現壞了。')

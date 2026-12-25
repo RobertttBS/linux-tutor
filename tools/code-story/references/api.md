@@ -173,7 +173,7 @@ function the chapter is about with `cls: 'hot'`.
 - 手機上程式碼框約 39 個字寬，超過要左右捲。行尾註解太長時省略，原文放 `code.src`。
 - `memory`、`flow`、`queue` 在手機上最少 680px 寬，要左右捲才看得完。內容要並排比較、一眼看完時，用寬 390 的 `tree`。
 
-單獨看圖：`node tools/shot.js fig spec.js out.png [--theme dark] [--width 324]`（所有步驟攤平成一張；324 是手機上圖的實際寬度）。
+單獨看圖：`node tools/shot.js fig spec.js out.png [--theme dark] [--width 358]`（所有步驟攤平成一張；358 等於手機頁面上圖的實際大小）。
 已建置的頁面：`node tools/shot.js fig <頁面.html>#<圖id> out.png`。其他用法見 `tools/shot.js` 開頭。
 
 ### svg — escape hatch

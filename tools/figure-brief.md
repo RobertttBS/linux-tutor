@@ -25,9 +25,26 @@ repo：`/Users/robert/Desktop/linux-tutor`。原始碼：`/Volumes/LinuxSrc/linu
 - 一張圖只教一件事。圖要比旁邊的文字好懂，不是把文字放進方塊。
 - 圖型的資料格式：`tools/code-story/references/api.md` 的「Figures」。範本：`codestory/02-data-structures/ch03-*.js` 的 `rot`、`codestory/04-process/ch03-*.js` 的 `cow`、`codestory/10-rcu-percpu/ch02-*.js` 的 `gp`。
 
+## 跨章分工
+下列主題已分配，不要重畫，需要時在正文引用「ChN 第 M 回」（產生器會變成連結）：
+- sp/x0 交換檢查 stack 溢出：Ch4 r4 `swap`（anim）
+- seqcount 讀寫重疊：Ch5 r5 `ov`（timeline）。Ch14 r2、Ch16 r2 引用
+- pick_eevdf 剪枝：Ch2 r3 `prune` 教「摘要能跳過子樹」；Ch6 r3 `tree` 教實測數字與 `curr` 不在樹裡
+- filemap_get_entry「為什麼要再讀一次」：放 Ch13（timeline）；Ch2 r4 不做
+- RCU 刪除串列節點：Ch10 r1 重點是「讀者正站在被刪的節點上」；一般插入在 Ch2 r1 `ins`
+- lock_vma_under_rcu 細節：Ch12 r2；Ch2 r5 只教 maple tree 節點 `mn`
+- initcall 登記收集：Ch1 r3 `sec`；Ch3 r5 `l` 只講兩個迴圈分段
+- exec/fork 回到 user：Ch4 r2 `first`（抄父的現場）、Ch3 r5 `exec`（execve 填現場）
+- 開機換 page table：Ch3 r2 `ttbr`；Ch12 避開
+- 一般檔案 i_fop → f_op：codeviz/01-overview；字元裝置換手：Ch1 r4 `hop`
+- 系統呼叫與訊號：Ch5 r4 `sig`、`lost`；例外表 fixup：Ch5 r3 `fix`（Ch12、Ch17 引用）
+- static key 改指令：Ch1 r5 `flip`、`wait`；ftrace 函式入口：Ch17 r3 `site`
+- lazy mm：Ch4 r5 `lazy`；on_cpu 等待：Ch4 r5 `oncpu`（Ch6 r4 避開）
+- 讀者與寬限期：Ch10 r2 `gp`
+
 ## 規劃者（只讀不改專案檔案）
 1. 讀完整章：`series.json`、每一個 `chNN-*.js`、`progress.md`，並看 `codeviz/<章>/` 有哪些逐步頁（不要做一樣的東西）。
-2. 每一回認真檢查每一節和每一張舊圖。對照原始碼確認步驟草稿是對的。
+2. 先看上面的「跨章分工」。每一回認真檢查每一節和每一張舊圖。對照原始碼確認步驟草稿是對的。
 3. 把計畫寫到主 agent 指定的檔案，格式如下。這份會直接貼進 `progress.md`，製作者只看它和正文，所以要能獨立讀懂。
 
 ```
@@ -51,7 +68,7 @@ repo：`/Users/robert/Desktop/linux-tutor`。原始碼：`/Volumes/LinuxSrc/linu
 6. 圖前用一句 `.p()` 說要看什麼，圖後一句接上結論。取代舊圖時，把指向舊圖的 `r()`、`data-ref`、`refs` 改指新圖或移除。其他正文不改；發現正文有錯就寫在回報裡。
 7. 驗收，全部做完才回報：
    - `node --check` 通過。`tools/try-chapter.sh codestory/<章>/chNN-….js <暫存目錄>` 成功。
-   - 對試建出的 HTML 用 `tools/shot.js page <html> out.png --sel '#fig-<圖id>'` 看桌機、`--width 390`、`--theme dark`。
+   - 對試建出的 HTML 用 `tools/shot.js page <html> out.png --sel '#fig-<圖id>'` 看桌機、`--width 390`、`--theme dark`。手機版面以這個為準。
    - 用 `tools/shot.js fig <html>#<圖id>` 逐步看：標籤完整、箭頭指對、不重疊、程式碼行和變化相符、一步只變一件事。`flow`、`memory`、`table` 用 `page --sel` 看。
 8. 回報：加了什麼、取代什麼、讀了哪些原始碼函式、未確認的事項、正文的錯誤（檔案:行）。
 

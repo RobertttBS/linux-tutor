@@ -49,12 +49,12 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
     'ret = filp->f_op->open(inode, filp);' ] },
   items: {
     lt: { shape: 'text', x: 60, y: 18, label: '誰拿著指標', size: 14 },
-    rt: { shape: 'text', x: 304, y: 18, label: '操作表', size: 14 },
+    rt: { shape: 'text', x: 299, y: 18, label: '操作表', size: 14 },
     ino: { shape: 'box', x: 60, y: 66, w: 112, h: 54, label: 'inode', sub: '/dev/zero' },
     fil: { shape: 'box', x: 60, y: 166, w: 112, h: 54, label: 'struct file', sub: '這次開檔' },
-    chr: { shape: 'box', x: 304, y: 66, w: 166, h: 54, label: 'def_chr_fops', sub: 'open = chrdev_open' },
-    mem: { shape: 'box', x: 304, y: 166, w: 166, h: 54, label: 'memory_fops', sub: 'open = memory_open' },
-    zero: { shape: 'box', x: 304, y: 266, w: 166, h: 54, label: 'zero_fops', sub: 'read = read_zero' } },
+    chr: { shape: 'box', x: 299, y: 66, w: 166, h: 54, label: 'def_chr_fops', sub: 'open = chrdev_open' },
+    mem: { shape: 'box', x: 299, y: 166, w: 166, h: 54, label: 'memory_fops', sub: 'open = memory_open' },
+    zero: { shape: 'box', x: 299, y: 266, w: 166, h: 54, label: 'zero_fops', sub: 'read = read_zero' } },
   edges: {
     'ino-chr': { from: 'ino', to: 'chr', label: 'i_fop' },
     'fil-chr': { from: 'fil', to: 'chr', label: 'f_op' },
