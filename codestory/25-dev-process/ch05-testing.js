@@ -123,7 +123,15 @@ $ make -C $K/tools/testing/selftests O=$HOME/ch25-w/hdr ARCH=arm64 \\
        TARGETS=core USERLDFLAGS=-static
   CC       close_range_test
   CC       unshare_test`))
-.p('靜態連結是因為 QEMU 的 initramfs 只有 busybox。把兩個執行檔帶進去跑（指令在 <code>apps/ch25-lab/kselftest.sh</code>）：')
+.p('靜態連結是因為 QEMU 的 initramfs 只有 busybox。編出的執行檔在 <code>O</code> 目錄的 <code>kselftest/core/</code>。用 <code>MODS=</code> 帶進 QEMU，<code>TEST=</code> 指定開機後要跑的腳本。整段在 VM 裡（<code>tools/vm.sh bash</code>，停在教材根目錄）照順序跑：')
+.p(pre(`
+K=/Volumes/LinuxSrc/linux; O=$HOME/ch25-ks
+make -C $K O=$O ARCH=arm64 headers
+make -C $K/tools/testing/selftests O=$O ARCH=arm64 TARGETS=core USERLDFLAGS=-static
+MODS="$O/kselftest/core/close_range_test $O/kselftest/core/unshare_test" \\
+    TEST=apps/ch25-lab/kselftest.sh tools/qemu.sh b3
+rm -rf $O`))
+.p('實際輸出（節錄）：')
 .p(pre(`
 TAP version 13
 1..22

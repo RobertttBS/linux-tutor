@@ -14,27 +14,22 @@ P.chapter({ series, n: 6 })
   focus: { f: 'format=flowed', w: 'automatic word wrapping' } })
 .p('結論是用 <code>git send-email</code>：它直接讀 <code>format-patch</code> 的檔案寄出。patch 放在信的本文裡，不是附件。投稿指南明講「No MIME, no links, no compression, no attachments」，因為 reviewer 要能引用任一行回覆。',
   { cite: [[SP, 'No MIME, no links, no compression, no attachments.'], [DOC + 'email-clients.rst', 'These days most developers use ``git send-email``']] })
-.p('文件建議第一次先寄給自己，把收到的原始信存檔，用 <code>git am</code> 套套看。不寄信也能先做一半：拿 patch 檔在乾淨的分支上套。')
+.p('文件建議第一次先寄給自己，把收到的原始信存檔，用 <code>git am</code> 套套看。不寄信也能先做一半：拿 patch 檔在乾淨的分支上套。這裡用上一回在 <code>~/ch25-lab</code> 產生的第一版 <code>out/0001-*.patch</code>（還沒有的話，照 6.4 時間軸的第 1 步做）。')
 .p(pre(`
 $ git worktree add -b maint ../ch25-maint main
 $ cd ../ch25-maint
 $ git -c user.name="Max Maintainer" -c user.email=max@example.org \\
-      am -s ../ch25-lab/v2out/v2-0001-*.patch
+      am -s ../ch25-lab/out/0001-*.patch
 Applying: lib: ch25_ring: fix off-by-one in ch25_ring_space()`))
-.p('這就是 maintainer 端做的事。<code>-s</code> 加上他的 <code>Signed-off-by:</code>。套完的 commit，<code>Author</code> 仍是你，<code>Commit</code> 是他；<code>---</code> 以下的版本紀錄和 range-diff 都不見了。')
-.fig({ type: 'struct', id: 'am', name: 'git log -1 --format=fuller（套用後）', fields: [
-    { id: 'am-a', name: 'Author', val: 'Stu Dent', note: '寫的人，不變' },
-    { id: 'am-c', name: 'Commit', val: 'Max Maintainer', note: '收的人', cls: 'hot' },
-    { id: 'am-s1', name: 'Signed-off-by', val: 'Stu Dent' },
-    { id: 'am-s2', name: 'Signed-off-by', val: 'Max Maintainer', note: 'am -s 加的', cls: 'hot' } ] })
-.aside('<p>範例裡的訊息和路徑是練習 repo 的。實際寄自己時還要設定 SMTP（<code>sendemail.smtpServer</code> 等），本章沒有做，<b>未確認</b>你的郵件服務是否會改寫內容。文件提到 Gmail <b>網頁版</b>會把 tab 換成空格，不能拿來寄 patch。</p>', { kind: 'note' })
+.p('這就是 maintainer 端做的事。<code>-s</code> 加上他的 <code>Signed-off-by:</code>。套完的 commit，<code>Author</code> 仍是你，<code>Commit</code> 是他；信裡 <code>---</code> 以下的內容不進 commit。套完用 <code>git worktree remove ../ch25-maint &amp;&amp; git branch -D maint</code> 收掉（在 <code>~/ch25-lab</code> 執行）。')
+.aside('<p>實際寄自己時還要設定 SMTP（<code>sendemail.smtpServer</code> 等），本章沒有做，<b>未確認</b>你的郵件服務是否會改寫內容。文件提到 Gmail <b>網頁版</b>會把 tab 換成空格，不能拿來寄 patch。</p>', { kind: 'note' })
 .conclude('<b>手法：寄出前走一次接收端的流程</b>。',
   { proof: '<code>git am -s</code> 成功，<code>git log --format=fuller</code> 顯示 <code>Author: Stu Dent</code>、<code>Commit: Max Maintainer</code>。', cite: [DOC + 'email-clients.rst', 'It\'s a good idea to send a patch to yourself'] })
 
 .section('讓練習不會寄給不該收的人', {
   goal: '寄之前看得到完整收件人，並能控制它。',
   problem: '你打算只寄給自己試試，<code>--to</code> 只填自己的位址。信裡有 <code>Reviewed-by:</code> 和 <code>Cc: stable@vger.kernel.org</code>。' })
-.p('在 patch 裡加一行 <code>Cc: stable@vger.kernel.org</code>，用 <code>--dry-run</code> 看它打算寄給誰：')
+.p('複製一份 patch 叫 <code>stable-demo.patch</code>，在簽名區加上 <code>Reviewed-by:</code> 和 <code>Cc: stable@vger.kernel.org</code> 兩行，用 <code>--dry-run</code> 看它打算寄給誰：')
 .p(pre(`
 $ git send-email --dry-run --to=student@example.org --confirm=never \\
       --smtp-server=/bin/false stable-demo.patch
@@ -51,40 +46,20 @@ To: student@example.org`))
 .p('正式寄的時候，這個自動加人通常是你要的。但 <code>stable@</code> 那一行的本意是 commit 裡的標記；不公開的安全修正要寫 <code>stable@kernel.org</code>，理由就在這裡。<code>--smtp-server=/bin/false</code> 是練習時的第二道保險：就算忘了 <code>--dry-run</code>，「寄信程式」也只會失敗。',
   { cite: [[DOC + 'stable-kernel-rules.rst', 'it reduces the chance of accidentally exposing the fix to the public'], [DOC + 'security-bugs.rst', 'git send-email --suppress-cc=all', 360]] })
 .aside('<p>保險二在本章只搭配 <code>--dry-run</code> 跑過。拿掉 <code>--dry-run</code> 的行為<b>未確認</b>，所以不要靠它，靠 <code>--dry-run</code>。</p>', { kind: 'deep' })
+.p('正式的收件人從 <code>get_maintainer.pl</code> 來。在原始碼樹根目錄跑，<code>--norolestats</code> 讓輸出只有位址：')
+.p(pre(`
+$ (cd $K && ./scripts/get_maintainer.pl --nogit --nogit-fallback --norolestats ~/ch25-lab/out/0001-*.patch)
+fatal: ambiguous argument 'fa845bf9e880': unknown revision or path not in the working tree.
+...
+Andrew Morton <akpm@linux-foundation.org>
+linux-kernel@vger.kernel.org`))
+.p('<code>fatal:</code> 是因為原始碼樹裡沒有練習 repo 的 commit，名單照樣印出。把人填 <code>--to</code>，list 填 <code>--cc</code>。仍然只 dry-run：這個練習 patch 改的檔案不在 kernel 裡，<b>不能真的寄</b>。')
+.p(pre(`
+$ git send-email --dry-run --confirm=never --suppress-cc=all --smtp-server=/bin/false \\
+      --to='Andrew Morton <akpm@linux-foundation.org>' \\
+      --cc=linux-kernel@vger.kernel.org out/0001-*.patch`))
 .conclude('<b>手法：對外的動作一律先 dry-run，逐行看收件人</b>。',
   { proof: '沒有 <code>--suppress-cc=all</code>：3 個收件位址；加了之後：只有 <code>student@example.org</code>。' })
-
-.section('讓一串 patch 被當成一組來看', {
-  goal: '做出有 cover letter、串在一起的 series。',
-  problem: '修正和測試是兩個 commit。兩封獨立的信在每天幾百封的 list 上會分開，reviewer 不知道它們有關。' })
-.p('<code>git format-patch --cover-letter</code> 多做一封 <code>0/N</code> 的信，寫整組的目的。內容是空白樣板，要自己填：')
-.p(pre(`
-Subject: [PATCH 0/2] *** SUBJECT HERE ***
-
-*** BLURB HERE ***
-
-Stu Dent (2):
-  lib: ch25_ring: fix off-by-one in ch25_ring_space()
-  lib: ch25_ring: test a ring with one free slot
-...
-base-commit: 9d5e6d4dcb443708cf3f6e4fa7c7efd3c1b9256e`))
-.p('忘了填就寄，<code>send-email</code> 會拒絕：<code>has the template subject \'*** SUBJECT HERE ***\'. Pass --force if you really want to send.</code> 填好後的 dry-run 顯示串接方式：')
-.p(pre(`
-Subject: [PATCH 0/2] lib: ch25_ring: fix ring space and test it
-Message-ID: <...-1-student@example.org>
-Subject: [PATCH 1/2] lib: ch25_ring: fix off-by-one in ch25_ring_space()
-In-Reply-To: <...-1-student@example.org>
-Subject: [PATCH 2/2] lib: ch25_ring: test a ring with one free slot
-In-Reply-To: <...-1-student@example.org>`))
-.fig({ type: 'flow', id: 'thread', title: '郵件串的形狀', nodes: [
-    { id: 'm0', label: '0/2 cover letter', sub: '為什麼', kind: 'note', col: 1, row: 1 },
-    { id: 'm1', label: '1/2 fix', sub: 'In-Reply-To 0/2', kind: 'mem', col: 2, row: 1 },
-    { id: 'm2', label: '2/2 test', sub: 'In-Reply-To 0/2', kind: 'mem', col: 2, row: 2 } ],
-  edges: [ { from: 'm0', to: 'm1', kind: 'data' }, { from: 'm0', to: 'm2', kind: 'data', route: 'vh' } ],
-  caption: '兩封 patch 都直接回覆 cover letter，不是一封接一封。' })
-.p('單一 patch 不需要 cover letter；補充說明寫在 <code>---</code> 下面。針對特定樹寄送時用 <code>--subject-prefix=\'PATCH net\'</code> 之類改標題前綴。', { cite: [ND, "git format-patch --subject-prefix='PATCH net-next' start..finish"] })
-.conclude('<b>手法：一組相依的改動用同一個 thread 送</b>，cover letter 寫整體理由。',
-  { proof: 'dry-run 裡 1/2 和 2/2 的 <code>In-Reply-To</code> 都是 0/2 的 <code>Message-ID</code>。', cite: [SP, 'Include PATCH in the subject'] })
 
 .section('讓回覆看得懂，而且不催過頭', {
   goal: '知道怎麼回審查意見，以及等多久。',
@@ -95,7 +70,9 @@ In-Reply-To: <...-1-student@example.org>`))
 
 Could you also cover the case with exactly one free slot?
 
-Good point. I will add ch25_ring_one_left() in v2.`))
+Good point. I will add a test for it in v2.`))
+.p('回信用<b>純文字</b>，不要用 HTML。文件對 patch 和其他信都這樣建議。寄新版時，把提過意見的人加進 Cc，他才知道有新版。',
+  { cite: [[DOC + 'email-clients.rst', "It's also strongly recommended that you use plain text in your email body,"], [SP, 'Notify people that commented on your patch about new versions by adding them to']] })
 .p('<code>&gt;</code> 是引用你的 patch，接著是 reviewer 的話，再接你的回答。每個意見都要回：不改就說明理由。Andrew Morton 的建議：沒有導致程式修改的意見，應該導致一段註解，讓下一個讀的人不用再問。',
   { cite: [[SP, 'Use trimmed interleaved replies in email discussions'], [DOC + '6.Followthrough.rst', 'Andrew Morton has suggested that every review comment which does not result']] })
 .fig({ type: 'table', id: 'wait', title: '等多久（子系統可能另有規定）', cols: ['情況', '作法', '出處'], rows: [
@@ -107,35 +84,93 @@ Good point. I will add ch25_ring_one_left() in v2.`))
   { proof: 'netdev tl;dr：「don\'t repost your patches within one 24h period」。', cite: [ND, "don't repost your patches within one 24h period"] })
 
 .section('讓第二版一眼看出改了什麼', {
-  goal: '做出帶 changelog、range-diff 和已收到 tag 的 v2。',
-  problem: 'reviewer 一週前看過 v1，細節忘了。他只想知道：我提的事你做了沒，其他地方有沒有偷偷變動。' })
-.p('amend 原本的 commit，把收到的 <code>Reviewed-by:</code> 加進去（改動很大時則要拿掉舊的），然後：')
+  goal: '照順序做出 v2：帶 changelog、range-diff 和已收到的 tag。',
+  problem: 'Rita 回信：patch 1 可以收（<code>Reviewed-by:</code>），但請補一個「只剩一格」的 test。reviewer 一週後再看，只想知道：我提的事你做了沒，其他地方有沒有偷偷變動。' })
+.p('整條時間軸是 <b>commit、amend、再 commit、format-patch、整組寄</b>。以下在 <code>tools/vm.sh bash</code> 裡從教材根目錄照順序跑。練習 repo 已存在就先刪掉。')
+.p('<b>1. v1：commit 並產生 patch。</b>')
 .p(pre(`
-$ git branch v1            # amend 前先留一份
-$ git format-patch -v2 --range-diff=main..v1 --base=main -1 -o v2out`))
-.p('手動在 <code>---</code> 下面寫 changelog：')
+R=$PWD; K=/Volumes/LinuxSrc/linux
+sh apps/ch25-lab/setup-repo.sh
+cd ~/ch25-lab
+git checkout -b ringfix main
+sed -i 's/(tail - head) & (size - 1)/(tail - head - 1) \\& (size - 1)/' lib/ch25_ring.c
+git commit -a -s                  # 貼上第三回那份訊息，先不含 Signed-off-by
+git format-patch --base=main -1 -o out`))
+.p('<b>2. 收到審查後：amend 第一個 commit，把 tag 加進去。</b>先用分支 <code>v1</code> 記住舊版。改動很大時則不要沿用舊的 tag。')
 .p(pre(`
-Reviewed-by: Rita Reviewer <rita@example.org>
-Signed-off-by: Stu Dent <student@example.org>
----
-v2:
- - add a test case for one free slot (Rita)
- - add Rita's Reviewed-by
+git branch v1
+git commit --amend --no-edit --trailer 'Reviewed-by: Rita Reviewer <rita@example.org>'`))
+.p('<b>3. 新增測試，做成第二個 commit。</b>')
+.p(pre(`
+sed -i '/^static struct kunit_case ch25_ring_cases/i\\
+static void ch25_ring_one_left(struct kunit *test)\\
+{\\
+	KUNIT_EXPECT_EQ(test, ch25_ring_space(6, 0, 8), 1u);\\
+}\\
+
+/KUNIT_CASE(ch25_ring_wrapped),/a\\
+	KUNIT_CASE(ch25_ring_one_left),' lib/ch25_ring.c
+git commit -a -s -m 'lib: ch25_ring: test a ring with one free slot' \\
+    -m 'The existing cases cover an empty, a full and a wrapped ring, but not
+the last free slot, where an off-by-one shows up first. Add it.'`))
+.p('在 <code>B3</code> 上把改完的檔案編成模組載入，4 個 case 都過：<code>pass:4 fail:0 skip:0 total:4</code>。')
+.p('<b>4. 產生 v2。</b>兩個 patch，所以用 <code>main..HEAD</code> 加 cover letter。range-diff 和整組的 changelog 放在 cover letter。')
+.p(pre(`
+git format-patch -v2 --cover-letter --range-diff=main..v1 --base=main -o v2out main..HEAD
+vi v2out/v2-0000-cover-letter.patch    # 填標題、說明、Changes in v2`))
+.p('填好的 cover letter（節錄）：')
+.p(pre(`
+Subject: [PATCH v2 0/2] lib: ch25_ring: fix ring space and test it
+
+Patch 1 fixes an off-by-one in ch25_ring_space(). Patch 2 adds a test
+for the last free slot.
+
+Changes in v2:
+ - new patch 2: test a ring with one free slot (Rita)
+ - patch 1: add Rita's Reviewed-by
 
 v1: https://lore.kernel.org/r/<v1 的 Message-ID>
-
- lib/ch25_ring.c | 8 +++++++-
- ...
+...
 Range-diff against v1:
-1:  780f0e97620d ! 1:  6553c83f1723 lib: ch25_ring: fix off-by-one in ch25_ring_space()
+1:  0d3b7c0a8a14 ! 1:  28e0b1f3d229 lib: ch25_ring: fix off-by-one in ch25_ring_space()
     @@ Commit message
-    -    Restore it.
-    +    Restore it, and add a test case for a ring with one free slot.`))
-.p('range-diff 比的是「兩版 patch 之間的差」。<code>!</code> 表示同一個 commit 的內容有變。版本紀錄放在 <code>---</code> 下面，不進永久歷史；但 reviewer 問過的問題，答案應該寫<b>進</b> commit message。新版開一個新的 thread，不要回覆在舊的底下。series 要整組重寄，不要只寄改過的。',
-  { cite: [[SP, 'Please put this information **after** the ``---``'], [ND, 'The new version of patches should be posted as a separate thread'], [ND, 'Please always resend the entire patch series']] })
-.aside('<p><b>b4</b> 把這些步驟包起來：<code>b4 prep</code> 管 series 分支和 cover letter，<code>b4 send</code> 寄送，版本號和 changelog 有欄位可填。本章只試了離線部分（在沒有網路的 namespace 裡）：<code>b4 prep -n ringfix -f main</code> 建出 <code>b4/ringfix</code> 分支和一個放 cover letter 的 commit；<code>b4 send -o 目錄 --no-sign</code> 只把信寫成 <code>.eml</code> 檔。注意它從 trailer 自動填 <code>To:</code>，在這個練習 repo 裡沒有 maintainer。不加 <code>--no-sign</code> 會因為沒有簽章金鑰而停下。抓別人的 series、收集 tag 需要連 lore，<b>未確認</b>。</p>', { kind: 'deep' })
+         Fixes: fa845bf9e880 ("lib: ch25_ring: simplify space calculation")
+         Signed-off-by: Stu Dent <student@example.org>
+    +    Reviewed-by: Rita Reviewer <rita@example.org>
+...
+-:  ------------ > 2:  575fd9acd4c6 lib: ch25_ring: test a ring with one free slot`))
+.p('<code>!</code> 表示同一個 commit 的內容有變，<code>&gt;</code> 表示新增的 commit。你的 commit ID 會不同。版本紀錄不進永久歷史；reviewer 問過的問題，答案應該寫<b>進</b> commit message。只有一個 patch 時不用 cover letter，changelog 寫在那封 patch 的 <code>---</code> 下面。checkpatch 只跑 <code>v2-000[12]-*.patch</code>（兩個都 0 warning）；cover letter 不是 patch，拿它跑會得到一串誤報。',
+  { cite: [[SP, 'add a ``patch changelog``'], [SP, 'Please put this information **after** the ``---``']] })
+.aside('<p><b>b4</b> 把管 series 分支、cover letter、版本號和寄送包成 <code>b4 prep</code> 和 <code>b4 send</code>。本章只試了離線部分（<code>b4 send -o 目錄 --no-sign</code> 只寫 <code>.eml</code>）。需要連 lore 的功能<b>未確認</b>。</p>', { kind: 'deep' })
 .conclude('<b>手法：每一版附上和前一版的差異說明</b>，審查者不必重看全部。',
-  { proof: '實際輸出的標題是 <code>[PATCH v2]</code>，信尾有 <code>Range-diff against v1:</code>。', cite: [SP, 'add a ``patch changelog``'] })
+  { proof: '實際輸出是 <code>[PATCH v2 0/2]</code>，cover letter 尾端有 <code>Range-diff against v1:</code>。', cite: [SP, 'add a ``patch changelog``'] })
+
+.section('讓一串 patch 被當成一組來看', {
+  goal: '把整組 v2 送出（dry-run），看懂串接關係。',
+  problem: '修正和測試是兩封信。兩封獨立的信在每天幾百封的 list 上會分開，reviewer 不知道它們有關。也不能只寄改過的那一封。' })
+.p('<b>5. 整組寄。</b>cover letter 是 <code>0/2</code>，兩個 patch 跟著它。Rita 提過意見，加進 Cc。')
+.p(pre(`
+git send-email --dry-run --confirm=never --suppress-cc=all --smtp-server=/bin/false \\
+    --to='Andrew Morton <akpm@linux-foundation.org>' \\
+    --cc=linux-kernel@vger.kernel.org \\
+    --cc='Rita Reviewer <rita@example.org>' v2out/*.patch`))
+.p('實際輸出（節錄，Message-ID 簡寫）：')
+.p(pre(`
+Sendmail: /bin/false -i akpm@linux-foundation.org linux-kernel@vger.kernel.org rita@example.org
+Subject: [PATCH v2 0/2] lib: ch25_ring: fix ring space and test it
+Message-ID: <...-1-student@example.org>
+Subject: [PATCH v2 1/2] lib: ch25_ring: fix off-by-one in ch25_ring_space()
+In-Reply-To: <...-1-student@example.org>
+Subject: [PATCH v2 2/2] lib: ch25_ring: test a ring with one free slot
+In-Reply-To: <...-1-student@example.org>`))
+.fig({ type: 'chain', id: 'thread', title: '郵件串的形狀', items: [
+    { id: 'm0', fn: '0/2 cover letter', depth: 0, note: '為什麼' },
+    { id: 'm1', fn: '1/2 fix', depth: 1, note: '回覆 0/2' },
+    { id: 'm2', fn: '2/2 test', depth: 1, note: '回覆 0/2' } ] })
+.p('兩封 patch 都直接回覆 cover letter，不是一封接一封。新版開一個新的 thread，不要回覆在舊的底下。忘了填 cover letter 樣板就寄，<code>send-email</code> 會拒絕：<code>has the template subject \'*** SUBJECT HERE ***\'. Pass --force if you really want to send.</code> 針對特定樹寄送時用 <code>--subject-prefix=\'PATCH net\'</code> 之類改標題前綴。',
+  { cite: [[ND, 'The new version of patches should be posted as a separate thread'], [ND, 'Please always resend the entire patch series'], [ND, "git format-patch --subject-prefix='PATCH net-next' start..finish"]] })
+.conclude('<b>手法：一組相依的改動用同一個 thread 送</b>，cover letter 寫整體理由。',
+  { proof: 'dry-run 裡 1/2 和 2/2 的 <code>In-Reply-To</code> 都是 0/2 的 <code>Message-ID</code>。', cite: [SP, 'Include PATCH in the subject'] })
 
 .section('知道收下之後還沒結束', {
   goal: '能把一個 bug fix 從本機到 stable 的每一站講出來。',
@@ -159,5 +194,5 @@ Range-diff against v1:
 收件人     --suppress-cc=all 之後只剩 To: student@example.org
 串接       1/2、2/2 的 In-Reply-To 指向 0/2
 接收端     git am -s 套用成功，Signed-off-by 有作者和 maintainer 兩行`) +
-'<p><b>沒有寄出任何信。</b>第一次真的寄時，先只寄給自己，存下原始信用 <code>git am</code> 套過，再寄給 <code>get_maintainer.pl</code> 的名單。</p>')
+'<p><b>沒有寄出任何信。</b>第一次真的寄時，先只寄給自己（<code>--to</code> 填自己，並加 <code>--suppress-cc=all</code>，否則信裡 tag 的人也會收到），存下原始信用 <code>git am</code> 套過，再寄給 <code>get_maintainer.pl</code> 的名單。</p>')
 .emit();

@@ -65,8 +65,9 @@ P.chapter({ series, n: 1 })
   goal: '你知道一個修正要符合什麼條件才會進 stable，以及怎麼標記。',
   problem: '正式版發出去，使用者就停在那一版。mainline 繼續往前走，帶著新功能和新風險。使用者要的是「只修 bug、不換功能」的更新。誰決定哪些修正往回送？' })
 .p('<b>stable</b> 樹發 <code>X.Y.Z</code> 版本（例 7.4.1）。收的東西有嚴格條件：')
-.code({ file: DOC + 'stable-kernel-rules.rst', fn: 'Rules on what kind of patches are accepted', end: 'rules.',
-  focus: { up: 'It or an equivalent fix must already exist in Linux mainline', ok: 'It must be obviously correct and tested', size: 'It cannot be bigger than 100 lines' } })
+.code({ file: DOC + 'stable-kernel-rules.rst', fn: 'Rules on what kind of patches are accepted', end: 'cleanups, etc).',
+  focus: { up: 'It or an equivalent fix must already exist in Linux mainline', ok: 'It must be obviously correct and tested', size: 'It cannot be bigger than 100 lines', real: 'It must either fix a real bug that bothers people', race: 'condition", unless an explanation', triv: 'No "trivial" fixes without benefit for users' } })
+.p('清單後半決定「什麼值得送回去」。修正必須解決<b>真的有人受害的 bug</b>，或只是加一個 device ID。oops、hang、資料損毀、安全問題、build error 算。只是理論上的 race（沒說明怎麼觸發或利用）、拼字、空白清理都不收。')
 .p('第一條最重要：<b>修正要先在 mainline</b>。這樣下一個版本不會把同一個 bug 帶回來。所以你不是「寄給 stable」，而是寄給 mainline，同時在 commit message 加一行標記：')
 .code({ file: DOC + 'stable-kernel-rules.rst', fn: 'To have a patch you submit for mainline inclusion later', end: 'anything else needing to be done by the author or subsystem maintainer.',
   focus: { tag: 'Cc: stable@vger.kernel.org' } })
@@ -75,7 +76,7 @@ P.chapter({ series, n: 1 })
 .p('不公開的安全漏洞走另一條路：標記用 <code>Cc: stable@kernel.org</code>（沒有 <code>vger</code>），寄到那個位址的信不會投遞到任何地方，避免 <code>git send-email</code> 自動把修正寄出去而曝光。安全問題先讀 <code>security-bugs.rst</code>。',
   { cite: [DOC + 'stable-kernel-rules.rst', 'Use ``Cc: stable@kernel.org`` instead when fixing unpublished vulnerabilities'] })
 .conclude('<b>手法：修正只往一個方向流（先 mainline，再往回送）</b>，新舊版本不會各修各的。',
-  { proof: '規則第一條與第三條：已在 mainline、含 context 不超過 100 行。', cite: [DOC + 'stable-kernel-rules.rst', 'It cannot be bigger than 100 lines, with context.'] })
+  { proof: '規則清單：已在 mainline、含 context 不超過 100 行、修真的有人受害的 bug 或只加 device ID。', cite: [DOC + 'stable-kernel-rules.rst', 'It cannot be bigger than 100 lines, with context.'] })
 
 .section('讓你的修改基於正確的樹', {
   goal: '拿到一個修改，能說出它的 base 和寄送時機。',

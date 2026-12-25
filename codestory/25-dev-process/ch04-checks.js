@@ -51,19 +51,24 @@ WARNING: line length of 106 exceeds 80 columns`))
 .section('讓誤報不會牽著你走', {
   goal: '能分辨 checkpatch 的真問題、誤報和它看不到的東西。',
   problem: '新手常把 checkpatch 的輸出當成必須清零的清單。它是一堆 regex，不懂程式。' })
-.p('實際遇到的例子。第二版的 patch（用了 <code>--range-diff</code>，第六回）讓 checkpatch 報三個 warning：')
+.p('實際遇到的例子。做一個只有一個 patch 的第二版：amend 時手改訊息（多寫一句、加 <code>Reviewed-by:</code>），再用 <code>git format-patch -v2 --range-diff=main..v1 -1</code> 產生（<code>v1</code> 是 amend 前留的分支）。range-diff 會附在信尾。checkpatch 報四個 warning：')
 .p(pre(`
 WARNING: Prefer a maximum 75 chars per line (possible unwrapped commit description?)
 #14:
 ch25_ring on arm64 QEMU: the 3 original cases fail before this change and all 4
 
 WARNING: Please use correct Fixes: style 'Fixes: <12+ chars of sha1> ("<title line>")' - ie: 'Fixes: fa845bf9e880 ("lib: ch25_ring: simplify space calculation")'
-#76:
+#53:
          Fixes: fa845bf9e880 ("lib: ch25_ring: simplify space calculation")
 
 WARNING: Do not use whitespace before Signed-off-by:
-#78:`))
-.p('第一個是真的：amend 時手改訊息，那一行超過 75 欄。後兩個是誤報：第 76、78 行在信尾的 range-diff 區段裡，是舊版訊息的引用，前面本來就有縮排。<b>看行號指到信的哪一段</b>。')
+#55:
+         Signed-off-by: Stu Dent <student@example.org>
+
+WARNING: Duplicate signature
+#55:
+         Signed-off-by: Stu Dent <student@example.org>`))
+.p('第一個是真的：amend 時手改訊息，那一行超過 75 欄。後三個是誤報：第 53、55 行在信尾的 range-diff 區段裡，是舊版訊息的引用，前面本來就有縮排，同一個簽名也因此被算成重複。<b>看行號指到信的哪一段</b>。')
 .p('反過來，它看不到的更多：邏輯錯誤、鎖用錯、訊息沒講清楚。對既有檔案用 <code>-f --strict</code> 也會列出很多條（<code>kernel/fork.c</code> 就有「Alignment should match open parenthesis」19 次）。不要為此送清理 patch：netdev 明講不歡迎單獨修 checkpatch 警告的 patch。',
   { cite: [[DOC + 'maintainer-netdev.rst', 'Addressing ``checkpatch.pl``, and other trivial coding style warnings'], ['Documentation/dev-tools/checkpatch.rst', 'Checkpatch is not always right.']] })
 .conclude('<b>留下的每個警告要能說出理由</b>；說不出就改。',
