@@ -1,0 +1,433 @@
+{
+  "page": "codestory/26-debug-cases/03-lockdep.html",
+  "title": "還沒卡死就抓到死結",
+  "vocab": [
+    "lockdep",
+    "死結",
+    "mutex",
+    "spinlock",
+    "mutex_lock",
+    "spin_lock",
+    "deposit",
+    "audit",
+    "account_lock",
+    "audit_lock",
+    "D 狀態",
+    "delay_ms",
+    "GFP_KERNEL",
+    "GFP_ATOMIC",
+    "might_alloc",
+    "might_sleep",
+    "preempt_count",
+    "kasprintf",
+    "swap",
+    "last_line",
+    "pending_lock",
+    "鎖類別",
+    "splat",
+    "double-free",
+    "debug_locks",
+    "taint",
+    "reload",
+    "rotate",
+    "flush"
+  ],
+  "sections": [
+    {
+      "n": 1,
+      "title": "先看卡住的現場",
+      "probe": {
+        "id": "s1-probe",
+        "q": "兩個行程永遠不動，`kill -9` 也殺不掉，看得到它們都停在拿 mutex 的地方。只看這個現場，你覺得能知道什麼？",
+        "options": [
+          {
+            "text": "它們在等鎖，但不知道誰握著哪一把",
+            "level": "solid",
+            "reply": "對，現場只有等待的一面。往下讀時留意：要卡住，兩邊得剛好走到哪一步？"
+          },
+          {
+            "text": "行程在空轉，所以收不到訊號",
+            "level": "misconception",
+            "reply": "往下看行程的狀態寫的是什麼。那個狀態是在睡，還是在跑？"
+          },
+          {
+            "text": "一定是互相等對方手上的鎖",
+            "level": "partial",
+            "reply": "這是很合理的猜測。往下讀時想一下：要證實它，還缺哪些資訊？"
+          },
+          {
+            "text": "不確定",
+            "level": "unsure",
+            "reply": "先想一下：stack 會寫出行程停在哪個函式。它有沒有寫手上已經握著什麼？"
+          }
+        ],
+        "evidence": [
+          "這告訴你「在等鎖」，沒告訴你「誰握著什麼」。"
+        ]
+      },
+      "confirm": [
+        {
+          "id": "s1-c1",
+          "q": "原版的 `deposit` 先拿 `account_lock` 再拿 `audit_lock`，`audit` 相反。某次 `deposit` 兩把都拿到、還沒放手，`audit` 才開始執行。接下來會怎樣？",
+          "options": [
+            {
+              "text": "兩邊都卡住，因為拿鎖的順序相反",
+              "misconception": "以為順序相反就每次都會卡住",
+              "why": "`deposit` 已經拿齊兩把，不必等任何人，做完就會放手。"
+            },
+            {
+              "text": "`audit` 等一下，`deposit` 放手後就做完",
+              "correct": true,
+              "why": "`deposit` 沒有在等 `audit`，所以做得完。`audit` 一把都還沒拿到，只是在排隊。"
+            },
+            {
+              "text": "`audit` 會搶走 `audit_lock`，兩邊都做完",
+              "misconception": "以為後來的人可以搶走別人手上的鎖",
+              "why": "mutex 只能由握著的人放手。`audit` 要等到 `deposit` 解鎖。"
+            },
+            {
+              "text": "`audit` 拿不到鎖，會放棄並回報錯誤",
+              "misconception": "以為拿不到鎖就會返回",
+              "why": "`mutex_lock()` 拿不到時會睡著等，不會放棄。"
+            }
+          ],
+          "evidence": [
+            "要卡住，兩邊得剛好都拿到第一把、還沒拿第二把。"
+          ]
+        },
+        {
+          "id": "s1-c2",
+          "q": "把 `delay_ms` 設成 0，其他程式碼不變。在 B1 上同時跑 `deposit` 和 `audit`，一整天都沒有卡住。這個結果代表什麼？",
+          "options": [
+            {
+              "text": "死結已經修好了，問題出在延遲",
+              "misconception": "把放大時間窗的延遲當成死結的原因",
+              "why": "延遲只是讓兩邊更容易撞上。兩個函式拿鎖的順序還是相反。"
+            },
+            {
+              "text": "兩把鎖改成同時拿到，不會再交錯",
+              "misconception": "以為沒有延遲時，兩次拿鎖會變成一個動作",
+              "why": "兩次 `mutex_lock()` 還是分開的兩步，中間仍然可能被插進來。"
+            },
+            {
+              "text": "mutex 自己偵測到相反順序並避開了",
+              "misconception": "以為 mutex 會自動避免死結",
+              "why": "B1 沒開檢查，mutex 也不會替你改順序。拿不到就是等。"
+            },
+            {
+              "text": "只是還沒撞上，兩邊仍可能各拿到一把",
+              "correct": true,
+              "why": "時間窗變小了，但還在。沒卡住不等於順序正確。"
+            }
+          ],
+          "evidence": [
+            "這次重現靠的是人工放大的時間窗；沒有 delay_ms 時，可能跑幾天都不中。"
+          ]
+        }
+      ],
+      "reteach": "想像一條窄橋，兩頭各有一輛車。一輛車先過完，另一輛再上橋，就沒事。只有兩輛都已經上橋、又都還沒過去時，才會面對面卡住。比喻到這裡為止：現實中的車可以倒退，拿著 mutex 等待的行程不會自己放手。",
+      "deeper": {
+        "q": "為什麼 `kill -9` 殺不掉這兩個行程？",
+        "a": "它們在 D 狀態，也就是不可中斷睡眠。訊號叫不醒它們，要等到拿到鎖才會繼續執行。"
+      }
+    },
+    {
+      "n": 2,
+      "title": "不必撞車就讓 kernel 指出順序錯誤",
+      "probe": {
+        "id": "s2-probe",
+        "q": "一段程式拿甲鎖、放掉，再拿乙鎖、放掉。另一段先拿放乙，再拿放甲。兩把鎖從沒同時握在手上。你覺得這樣會死結嗎？",
+        "options": [
+          {
+            "text": "會，兩段的先後順序相反",
+            "level": "partial",
+            "reply": "順序確實相反。再想一下：等第二把鎖的時候，手上還有沒有別人要的鎖？"
+          },
+          {
+            "text": "會，用到兩把鎖就有這個風險",
+            "level": "misconception",
+            "reply": "鎖的數量不是重點。往下看兩把鎖要怎麼拿，才會互相卡住。"
+          },
+          {
+            "text": "不會，等鎖時手上沒有握著另一把",
+            "level": "solid",
+            "reply": "對。往下讀時留意：工具要記下哪一種情況，才算兩把鎖有關係？"
+          },
+          {
+            "text": "不確定",
+            "level": "unsure",
+            "reply": "先想一下：上一節卡住的兩個行程，等鎖的時候手上各有什麼？"
+          }
+        ],
+        "evidence": [
+          "需要一個工具記住「拿 A 時又拿了 B」"
+        ]
+      },
+      "confirm": [
+        {
+          "id": "s2-c1",
+          "q": "`deposit` 早就跑完，鎖也放了。之後單獨跑 `audit` 才出現回報，裡面卻有一段 stack 指到 `do_deposit`。這段 stack 是什麼？",
+          "options": [
+            {
+              "text": "`do_deposit` 還握著鎖，所以被列出來",
+              "misconception": "把依賴的 stack 當成目前的持有者",
+              "why": "它早就放手了。目前握著的鎖列在回報最後一段，都是跑 `audit` 的行程拿的。"
+            },
+            {
+              "text": "`do_deposit` 正在另一顆 CPU 上等鎖",
+              "misconception": "把假想的時序當成真的有兩顆 CPU 在搶",
+              "why": "回報裡 CPU0、CPU1 那段是假想的時序。當時只有 `audit` 在跑。"
+            },
+            {
+              "text": "之前跑 `do_deposit` 時記下的拿鎖順序",
+              "correct": true,
+              "why": "那次拿著 `account_lock` 又拿了 `audit_lock`，工具把這個順序和 stack 留了下來。"
+            },
+            {
+              "text": "`do_audit` 呼叫了 `do_deposit`",
+              "misconception": "把兩段 stack 當成同一條呼叫鏈",
+              "why": "兩段 stack 是兩次不同的執行，兩個函式都是從 `cmd_write` 進來的。"
+            }
+          ],
+          "evidence": [
+            "它指出另一條路徑 do_deposit，那次早就跑完了。",
+            "deposit 跑完，記下邊 account_lock → audit_lock。"
+          ]
+        },
+        {
+          "id": "s2-c2",
+          "q": "甲、乙、丙是三把不同類別的 mutex。三個函式依序各跑一次，做完就放手：第一個先甲後乙，第二個先乙後丙，第三個先丙後甲。開了 `CONFIG_PROVE_LOCKING`，何時出現循環回報？",
+          "options": [
+            {
+              "text": "第三個函式拿著丙、去拿甲的時候",
+              "correct": true,
+              "why": "從甲出發，經過乙可以走到丙，正好是手上那把。加上這一步就接成一圈。"
+            },
+            {
+              "text": "第二個函式拿著乙、去拿丙的時候",
+              "misconception": "以為連續兩段順序就算一圈",
+              "why": "這時只有甲到乙、乙到丙，還是一條直線，走不回起點。"
+            },
+            {
+              "text": "不會，因為沒有兩個函式順序正好相反",
+              "misconception": "以為只有兩把鎖互相顛倒才算有環",
+              "why": "環可以經過三把以上的鎖。檢查是在整張圖上找路，不是只比對兩把。"
+            },
+            {
+              "text": "不會，因為三個函式沒有同時執行",
+              "misconception": "以為要真的撞在一起才會回報",
+              "why": "工具記的是順序，前面的函式跑完了，記錄還在。"
+            }
+          ],
+          "evidence": [
+            "從要拿的鎖出發，走得回手上的鎖嗎"
+          ]
+        }
+      ],
+      "reteach": "想像你在記錄城裡的單行道。每看到一輛車從一個路口開到下一個路口，就畫一個箭頭。車開走了，箭頭還在。要畫新箭頭之前，先看從終點能不能沿著舊箭頭走回起點；走得回來，地圖上就會出現一圈。比喻到這裡為止：真的道路繞一圈沒有問題，鎖的順序繞一圈就可能卡死。",
+      "deeper": {
+        "q": "一千個帳戶物件各有一把鎖，都在同一個位置初始化。每一把都要測過，工具才認得它們的順序嗎？",
+        "a": "不用。工具記的是鎖類別，同一個初始化位置的鎖算同一類，跑過一次就涵蓋全部。同類的兩把鎖巢狀取得則要另外標註。"
+      }
+    },
+    {
+      "n": 3,
+      "title": "抓出在不能睡的地方睡覺",
+      "probe": {
+        "id": "s3-probe",
+        "q": "你要呼叫一個別人寫的小函式，它看起來只是把數字變成字串。你覺得怎麼判斷它會不會睡著？",
+        "options": [
+          {
+            "text": "看它的功能，格式化字串不會睡著",
+            "level": "misconception",
+            "reply": "功能簡單不代表裡面沒有別的事。往下看它要把字串放在哪裡。"
+          },
+          {
+            "text": "看它裡面配置記憶體時用的旗標",
+            "level": "solid",
+            "reply": "對。往下讀時留意：哪個旗標表示可以睡，工具又在哪裡檢查它？"
+          },
+          {
+            "text": "實際跑幾次，看它有沒有睡著",
+            "level": "partial",
+            "reply": "能看到那幾次的情況。往下讀時想一下：記憶體充足和不足時，結果會一樣嗎？"
+          },
+          {
+            "text": "不確定",
+            "level": "unsure",
+            "reply": "先想一下：字串要放在新的記憶體裡。記憶體不夠時，配置函式會怎麼做？"
+          }
+        ],
+        "evidence": [
+          "record_line 看起來只是格式化字串。GFP_KERNEL 卻表示「記憶體不夠時可以睡著去回收」。"
+        ]
+      },
+      "confirm": [
+        {
+          "id": "s3-c1",
+          "q": "在開了檢查的 B2 上，拿著 `pending_lock` 這把 spinlock 呼叫 `kasprintf(GFP_KERNEL, …)`。記憶體很充足，配置沒有真的睡著。會出現睡眠回報嗎？",
+          "options": [
+            {
+              "text": "不會，要真的睡著才會被發現",
+              "misconception": "以為檢查是在睡著的那一刻才做",
+              "why": "檢查放在配置函式的入口，還不知道這次會不會睡，就先看能不能睡。"
+            },
+            {
+              "text": "不會，配置成功就會取消檢查",
+              "misconception": "以為結果成功就代表沒有違規",
+              "why": "檢查在配置之前就做完了，和後來成不成功無關。"
+            },
+            {
+              "text": "要看運氣，記憶體吃緊時才會報",
+              "misconception": "把回報當成和記憶體壓力有關",
+              "why": "真的睡著才需要記憶體吃緊。檢查看的不是還剩多少記憶體。"
+            },
+            {
+              "text": "會，一進配置函式就檢查，這裡不准睡",
+              "correct": true,
+              "why": "`might_alloc()` 看到 `GFP_KERNEL` 允許睡眠，而現在拿著 spinlock，就印出回報。"
+            }
+          ],
+          "evidence": [
+            "檢查不等真的睡著才觸發。配置函式一進來就呼叫 might_alloc()",
+            "所以每次走到都會抓到，不用等記憶體真的吃緊。"
+          ]
+        },
+        {
+          "id": "s3-c2",
+          "q": "同樣在 B2，一般行程沒有拿任何鎖，也沒有關搶佔或中斷，呼叫 `kasprintf(GFP_KERNEL, …)`。這次記憶體不足，它真的睡著去回收。會出現睡眠回報嗎？",
+          "options": [
+            {
+              "text": "會，因為這次真的睡著了",
+              "misconception": "以為睡著本身就是錯誤",
+              "why": "睡著本身沒有錯。錯的是在不能睡的地方呼叫可能睡著的函式。"
+            },
+            {
+              "text": "不會，這裡本來就可以睡",
+              "correct": true,
+              "why": "沒有拿 spinlock，也沒有關搶佔，行程可以被排走。`GFP_KERNEL` 就是給這種地方用的。"
+            },
+            {
+              "text": "會，因為 `GFP_KERNEL` 每次都會觸發",
+              "misconception": "以為檢查只看旗標，不看當時的狀態",
+              "why": "檢查同時看兩件事：這個呼叫可不可能睡，還有現在准不准睡。"
+            },
+            {
+              "text": "不會，因為睡著後檢查就來不及做",
+              "misconception": "以為檢查放在睡著之後",
+              "why": "檢查在入口就做過了，結果是這裡可以睡，所以沒有回報。"
+            }
+          ],
+          "evidence": [
+            "preempt_count: 1 表示現在不能被排走。",
+            "黃色是拿著 pending_lock，不能睡；藍色是沒拿鎖，可以睡。"
+          ]
+        }
+      ],
+      "reteach": "想像加油站規定加油時不能帶打火機。管理員在入口就檢查，看到你帶著打火機要進加油區就攔下來，不會等到真的起火。比喻到這裡為止：管理員會攔住人，這個檢查只印出回報，程式會繼續跑。",
+      "deeper": {
+        "q": "為了不在鎖內睡覺，把整個 `record_line()` 搬到鎖外就好了嗎？",
+        "a": "不行。這把鎖還順便保護了 `last_line`，直接搬出去，兩個 `flush` 會重複釋放同一個字串。要在鎖外配置，回到鎖內交換指標，再到鎖外釋放舊的。"
+      }
+    },
+    {
+      "n": 4,
+      "title": "知道 lockdep 什麼時候已經閉嘴",
+      "probe": {
+        "id": "s4-probe",
+        "q": "測試跑到一半，你想知道 lockdep 現在還有沒有在檢查。你會看哪裡？",
+        "options": [
+          {
+            "text": "看 `/proc` 裡 lockdep 自己的狀態",
+            "level": "solid",
+            "reply": "對。往下讀時留意：這個狀態會在哪些時候改變？"
+          },
+          {
+            "text": "看 dmesg，沒有新的回報就是正常",
+            "level": "misconception",
+            "reply": "沒有回報有兩種可能。往下看要用什麼把它們分開。"
+          },
+          {
+            "text": "看編譯設定，有打開就會一直檢查",
+            "level": "partial",
+            "reply": "沒打開就一定沒有檢查，這一步要先確認。往下看打開之後，執行中還會發生什麼。"
+          },
+          {
+            "text": "不確定",
+            "level": "unsure",
+            "reply": "先想一下：一個工具有沒有裝，和它現在有沒有在工作，是不是同一件事？"
+          }
+        ],
+        "evidence": [
+          "/proc/lockdep_stats 的 debug_locks 從 1 變 0。"
+        ]
+      },
+      "confirm": [
+        {
+          "id": "s4-c1",
+          "q": "`reload` 和 `rotate` 拿兩把鎖的順序相反，兩個都跑到了。完整腳本先跑 `deposit`、`audit` 並印出循環回報，`reload`、`rotate` 卻沒有回報。為什麼？",
+          "options": [
+            {
+              "text": "印第一份回報時，lockdep 就關掉自己了",
+              "correct": true,
+              "why": "之後拿鎖時不再記錄順序，後面的相反順序就沒人看到。"
+            },
+            {
+              "text": "`reload` 和 `rotate` 沒有同時執行",
+              "misconception": "以為要真的同時執行才會有回報",
+              "why": "只看順序就夠了。只跑這兩個指令的那次開機，就印出了回報。"
+            },
+            {
+              "text": "兩個問題太像，被合併成同一份回報",
+              "misconception": "以為回報會把同類問題合在一起",
+              "why": "第一份回報只寫 `account_lock` 和 `audit_lock`，沒有提到另外兩把。"
+            },
+            {
+              "text": "這兩把鎖沒有登記，lockdep 不認得",
+              "misconception": "以為鎖要特別登記才會被檢查",
+              "why": "換成只跑 `reload`、`rotate` 的開機，lockdep 就報了這兩把鎖。"
+            }
+          ],
+          "evidence": [
+            "print_circular_bug() 印之前先把 lockdep 關掉",
+            "之後的 lock_acquire 直接返回，不再記任何邊。"
+          ]
+        },
+        {
+          "id": "s4-c2",
+          "q": "換一次開機。先跑原版的 `queue`、`flush`，印出一份睡眠回報，沒有其他錯誤。接著依序跑 `deposit`、`audit`，會有循環回報嗎？",
+          "options": [
+            {
+              "text": "不會，任何一份回報都會關掉 lockdep",
+              "misconception": "以為所有的檢查共用一個「報過就停」的開關",
+              "why": "睡眠檢查是另一套機制。它印完加 taint 時，用的是不關 lockdep 的選項。"
+            },
+            {
+              "text": "不會，睡眠回報已經設了 taint",
+              "misconception": "以為只要有 taint，lockdep 就會關掉",
+              "why": "要看設 taint 時傳什麼。睡眠回報用 `LOCKDEP_STILL_OK`，表示鎖的檢查仍然可信。"
+            },
+            {
+              "text": "會，睡眠回報不會關掉 lockdep",
+              "correct": true,
+              "why": "`debug_locks` 還是 1，所以兩條相反的順序照樣被記下來，也找得到環。"
+            },
+            {
+              "text": "會，睡眠回報會把 lockdep 重新打開",
+              "misconception": "以為別的回報會重設 lockdep",
+              "why": "lockdep 這時本來就開著。睡眠回報沒有去動它。"
+            }
+          ],
+          "evidence": [
+            "它印完用 LOCKDEP_STILL_OK 加 W taint，所以不會反過來關掉 lockdep。"
+          ]
+        }
+      ],
+      "reteach": "想像一台煙霧警報器，響過一次就自動斷電。之後廚房再冒煙，它也不會響。所以聽不到聲音時，要先看電源燈還亮不亮，再說有沒有煙。比喻到這裡為止：警報器裝回電池就能再用，lockdep 要重開機才能重新相信它。",
+      "deeper": {
+        "q": "測試跑完沒有任何鎖的回報。要再看哪個值，才能說「真的沒有回報」？",
+        "a": "看 `/proc/lockdep_stats` 的 `debug_locks`。它是 1，表示 lockdep 到最後都還開著；是 0，表示它中途已經關掉，沒有回報就不能當證據。"
+      }
+    }
+  ]
+}
