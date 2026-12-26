@@ -76,7 +76,7 @@ Current blocking issue: 無
 ## 語音家教：驗收與剩下的事（2026-12-26）
 
 已完成：架構、四種圖、動畫控制、進度標記、26 章 150 回題庫（全部審過）、build 後自動 inject、Zephyr 搬到 `41f5bc1`。
-暫停時的檢查：`node --test tutor/test/*.test.js` 304 個全過；`node tutor/check.js` 全部通過。branch `voice-tutor` 只在本機，還沒 push。
+暫停時的檢查：`node --test tutor/test/*.test.js` 304 個全過；`node tutor/check.js` 全部通過。branch `voice-tutor` 已在 2026-12-26 push 到 origin。
 
 4 個試用／把關 agent 的結果：公開頁、試用 A（2-1 上完一堂）、試用 B（跳節換回下課）、試用 C（Gemini 示範版）都有回報。「PM 把關：Claude 語音版面板」中途停掉，沒有報告，要重派。
 
