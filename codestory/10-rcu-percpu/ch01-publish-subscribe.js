@@ -121,7 +121,7 @@ P.chapter({ series, n: 1 })
 .p('這裡能安全地讀一個「正在死亡」物件的 count，正是因為 RCU：它的記憶體在臨界區結束前不會被重用。')
 .p('另一個常見錯法是<b>同一段臨界區裡解參照兩次</b>：<code>if (rcu_dereference(gp)-&gt;len &gt; n) memcpy(buf, rcu_dereference(gp)-&gt;data, ...)</code>。兩次可能拿到不同版本，長度和資料對不上。讀一次，存進區域變數，之後只用那個變數。')
 .aside('<p>臨界區本身可以巢狀。計數是整數，只有最外層的 <code>rcu_read_unlock()</code> 讓它回到 0。因此函式可以放心自己加一層，不用知道呼叫者有沒有拿過。</p><p>不能做的事：在臨界區裡呼叫 <code>synchronize_rcu()</code>。寫者等所有讀者離開，而自己就是讀者，永遠等不到。</p>', { kind: 'deep', title: '進階（可跳過）：巢狀與自我死結' })
-.conclude('<b>手法：RCU 保護「查找」，reference count 保護「持有」</b>；兩者用 inc-not-zero 接起來。', { proof: '未確認（執行期）：本回沒有量測 count 為 0 的那條路。查法是在 <code>get_cred_rcu</code> 的返回值上掛 kretprobe 計數。' })
+.conclude('<b>手法：RCU 保護「查找」，reference count 保護「持有」</b>；兩者用 inc-not-zero 接起來。', { proof: '未確認（執行期）：本回沒有量測 count 為 0 的那條路。查法是用 GDB 停在 <code>get_task_cred()</code>，看迴圈有沒有因為 count 是 0 而重來（斷點要加這個條件，因為每次呼叫都會經過迴圈）。自然發生的機會很小，可能抓不到。' })
 
 .verify('<p>跑 <code>apps/ch10-lab/lab.sh b1</code>，看 <code>mode=list</code>：</p><pre>ch10 old reader: at A\nch10 old reader: at B\nch10 new reader sees: A B2 C\nch10 removed B: next-&gt;name=C prev=dead000000000122\nch10 old reader: at C\nch10 writer: grace period over, kfree B</pre><p>對照總目標：讀者沒拿任何鎖，寫者在它走到一半時替換了節點，兩邊各自看到一條完整的串列。最後一行是下一回的主題：B 要等多久才能釋放。</p>')
 .next('指標換掉了，舊版本還在。<b>誰還拿著它？</b>讀者什麼都沒登記。下一回看寫者怎麼在這種情況下知道可以 <code>kfree</code> 了。')

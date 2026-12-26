@@ -106,7 +106,7 @@ P.chapter({ series: __dirname + '/series.json', n: 3 })
 .section('讓目前的 task 把這次的份跑完', {
   goal: '目前的 task 不會一被更早的 deadline 追過就被換掉。',
   problem: '每次喚醒都重新挑，兩個 task 的 deadline 很接近時會來回切換。切換後 cache、TLB 要重新暖。需要一段保護期。' })
-.p('挑中時設一條界線 <code>vprot</code>（<code>RUN_TO_PARITY</code> 功能）。vruntime 還沒到界線、而且仍合格，<code>pick_eevdf()</code> 直接回傳 <code>curr</code>。有一個例外排在它前面，第 4 回講：')
+.p('挑中時設一條界線 <code>vprot</code>（長短由 <code>RUN_TO_PARITY</code> 功能決定）。vruntime 還沒到界線、而且仍合格，<code>pick_eevdf()</code> 直接回傳 <code>curr</code>。有一個例外排在它前面，第 4 回講：')
 .code({ file: F, fn: 'static struct sched_entity *pick_eevdf(struct cfs_rq *cfs_rq, bool protect)', from: 'if (curr && (!curr->on_rq || !entity_eligible(cfs_rq, curr)))', to: 'return curr;', toNear: 1160, title: 'pick_eevdf()（節錄：保護期）', focus: { drop: 'curr = NULL;', p: 'if (curr && protect && protect_slice(curr))' } })
 .code({ file: F, fn: 'static inline void set_protect_slice(struct cfs_rq *cfs_rq, struct sched_entity *se)', from: 'u64 slice = normalized_sysctl_sched_base_slice;', to: 'se->vprot = vprot;', title: 'set_protect_slice()（節錄）', focus: { d: 'u64 vprot = se->deadline;', min: 'slice = cfs_rq_min_slice(cfs_rq);', sh: 'if (slice != se->slice) {' } })
 .p('大家 slice 相同時，<code>vprot</code> 就是自己的 <code>deadline</code>。樹上有人要求更短的 slice，保護期縮短（第 4 回）。')

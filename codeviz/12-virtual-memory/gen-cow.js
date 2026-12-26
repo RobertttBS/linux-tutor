@@ -64,7 +64,7 @@ F1.ex = 0; F1.map++;
 st('dupr', 0, '共享映射', '這張頁不再是誰獨有的。', `<code>folio_try_dup_anon_rmap_pte()</code> 清掉 exclusive 旗標，mapcount 變 ${F1.map}。`, { active: ['m1'], focus: ['f1.ex', 'f1.map'] },
   { deep: '頁若可能被 DMA pin 住，這個函式回傳錯誤，呼叫端改成當場複製一份給子行程。', ask: '頁變成共享了。父的 PTE 現在要怎麼改？', answer: '要拿掉寫入權限。下一步 <code>wrprotect_ptes()</code> 改的是<b>父</b>的 PTE。' });
 pt0.w = 0;
-st('wrp', 0, '父改唯讀', '父行程自己的寫入權限也被收回。', '<code>is_cow_mapping &amp;&amp; pte_write</code> 成立，<code>wrprotect_ptes()</code> 改父的 PTE。父的 TLB 這時<b>還是舊的</b>。', { active: ['w0'], focus: ['pt0.w', 't0.e'] });
+st('wrp', 0, '父改唯讀', '父行程自己的寫入權限也被收回。', '<code>vma_is_cow_mapping(src_vma) &amp;&amp; writable</code> 成立，<code>wrprotect_ptes()</code> 改父的 PTE。父的 TLB 這時<b>還是舊的</b>。', { active: ['w0'], focus: ['pt0.w', 't0.e'] });
 pt1.pfn = 'F1'; pt1.w = 0; who.c = '尚未執行';
 st('setc', 0, '子的 PTE', '子行程拿到一份指向同一張頁的唯讀條目。', '<code>set_ptes()</code> 寫子的 PTE：同一個 PFN，唯讀。沒有複製 4 KiB。', { active: ['w1'], focus: ['pt1.pfn', 'pt1.w'] });
 tlb[0] = null; who.k = '—'; who.p = '返回';
@@ -97,5 +97,5 @@ F1.ex = 1;
 st('move', 0, '取回獨佔', '確定沒別人了，這張頁重新算成父行程的。', `refcount = ${F1.ref}：<code>folio_move_anon_rmap()</code> 把頁歸到父的 <code>anon_vma</code>，回到 <code>do_wp_page()</code> 後設 exclusive。`, { active: ['m1'], focus: ['f1.ref', 'f1.ex'] });
 pt0.w = 1; fill(0, pt0); F1.data = "A''"; who.p = '寫入完成'; who.k = '—';
 st('wpr', 0, '放寬權限', '只把權限放寬，不換頁，也不打擾別顆 CPU。', '<code>ptep_set_access_flags()</code> 打開寫入，只失效本地 TLB。F1 的 PFN 沒變。', { active: ['w0', 'i0'], focus: ['pt0.w', 't0.e'] },
-  { deep: '實測（<code>ch12-cow</code>）：子行程結束後父行程寫入，<code>faults=1 same_pfn=1</code>。' });
+  { deep: '實測（<code>apps/ch12-lab/run.sh cow</code>）：子行程寫過 A 之後父行程寫 A，<code>faults=1 same_pfn=1</code>。' });
 T.emit(path.join(__dirname, 'cow.html'));

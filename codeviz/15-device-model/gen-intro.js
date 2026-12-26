@@ -7,7 +7,7 @@ T.panel({ id: 'map', type: 'diagram', title: '角色', layout: require('./layout
 const v = { dt: '板子的清單', core: '配對與排序', udev: '載入 module', 'dsup.drv': 'NULL', 'dsup.data': '—', 'dcon.drv': 'NULL', 'dcon.res': '空', drsup: 'module', drcon: 'module', pend: '空', act: '空' };
 const s = (short, simple, text, hl, o = {}) => T.step(null, text, { exec: 'concept', short, simple, ...o, P: { map: { values: { ...v }, ...hl } } });
 s('硬體清單', '板子上有什麼，寫在一份跟程式分開的清單裡。', 'arm64 用 device tree。節點有 <code>compatible</code>、<code>reg</code> 等屬性。', { focus: ['dt'] });
-s('裝置物件', 'kernel 替清單上的每一項建一個裝置。', '<code>tutor-sup</code> 和 <code>tutor-con</code> 是兩個 <code>platform_device</code>。建立時沒有驅動。', { active: ['new', 'newc'], focus: ['dsup', 'dcon'] });
+s('裝置物件', 'kernel 替清單上有型號的項目建裝置。', '<code>tutor-sup</code> 和 <code>tutor-con</code> 是兩個 <code>platform_device</code>。建立時沒有驅動。', { active: ['new', 'newc'], focus: ['dsup', 'dcon'] });
 s('驅動', '驅動是會照顧某一類裝置的程式，常常後來才載入。', '兩個 module 各帶一個 <code>platform_driver</code>。', { active: ['reg'], focus: ['drsup', 'drcon'] });
 s('配對與初始化', 'kernel 比對型號，配上就叫驅動初始化裝置。', '這個初始化函式叫 <code>probe</code>。', { active: ['pcon'], focus: ['drcon'] });
 s('相依', '一個裝置可能要等另一個先好。', '消費者要讀供應者的 <code>drvdata</code>。供應者沒好時回 <code>-EPROBE_DEFER</code>。', { active: ['look'], focus: ['dsup.data'] });

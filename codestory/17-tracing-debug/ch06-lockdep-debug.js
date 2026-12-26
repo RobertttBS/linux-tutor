@@ -57,7 +57,7 @@ P.chapter({ series: __dirname + '/series.json', n: 6 })
 .section('從 splat 讀出要改哪一條路徑', {
   goal: '一份 lockdep 回報能對到兩段程式，並知道它在說什麼情境。',
   problem: 'splat 用了很多縮寫，而且它描述的是「可能發生」，不是「已經發生」。容易被當成誤報忽略。' })
-.p('上一節回收範例的回報，依序是：')
+.p('第 1 節回收範例的回報，依序是：')
 .fig({ type: 'table', id: 'sp', title: 'lockdep splat 的段落', cols: ['段落', '本例', '回答什麼'], rows: [
     { cells: ['trying to acquire', '<code>fs_reclaim</code> at <code>__kmalloc_cache_noprof</code>', '現在要拿什麼'] },
     { cells: ['already holding', '<code>cache_lock</code> at <code>demo_insert</code>', '手上有什麼'] },
@@ -141,7 +141,7 @@ P.chapter({ series: __dirname + '/series.json', n: 6 })
     { cells: ['<code>PROVE_LOCKING</code>', '鎖順序、情境錯誤', '每次拿放鎖記錄相依'] },
     { cells: ['<code>DEBUG_ATOMIC_SLEEP</code>', '在不可睡的地方睡', '每個可能睡的點多一次檢查'] },
     { cells: ['<code>DEBUG_LIST</code>', '串列指標毀損', '每次增刪檢查鄰居'] },
-    { cells: ['<code>SLUB_DEBUG</code>', 'redzone、poison（開機 <code>slab_debug=</code> 啟用）', '啟用後配置變慢、物件變大'] },
+    { cells: ['<code>SLUB_DEBUG</code>', 'redzone、poison（開機 <code>slab_debug=</code> 啟用）。<code>B1</code> 也已編入，不必重編', '啟用後配置變慢、物件變大'] },
     { cells: ['<code>DEBUG_KMEMLEAK</code>', '沒人指到卻沒釋放的配置', '記錄每次配置；要掃描記憶體'] },
     { cells: ['<code>KFENCE</code>', '抽樣的記憶體錯誤', '固定大小的 pool，可常開'] } ] })
 .p('送 patch 前，在開了這些選項的 kernel 上把你改過的路徑跑一遍，包含錯誤處理路徑。<code>Documentation/process/submit-checklist.rst</code> 列了建議開啟的清單。')

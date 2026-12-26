@@ -59,7 +59,7 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
   focus: { s: 'seq = raw_seqcount_begin(&dentry->d_seq);', p: 'if (dentry->d_parent != parent)', o: '*seqp = seq;' } })
 .p('注意沒有 <code>spin_lock</code>，也沒有 <code>count++</code>。回傳 dentry 的同時回傳序號。呼叫端用完資料後，必須用 <code>read_seqcount_retry()</code> 驗證序號。')
 .p('走一步的順序固定：<b>查到 → 記下序號 → 讀欄位 → 重驗序號 → 才前進</b>。前兩項是上面的 <code>__d_lookup_rcu()</code>，序號在比對父目錄和名字之前就取好，所以比對的結果也受保護。後三項是上一節的 <code>step_into()</code>：讀 <code>d_inode</code>，重驗，最後才把 <code>nd-&gt;path</code> 移到新的 dentry。', { cite: [N, '/* nd->path.mnt remains unchanged as no mount point was crossed */'] })
-.p('這叫 <b>RCU-walk</b>。上一節那種拿鎖加 count 的叫 <b>ref-walk</b>。')
+.p('這叫 <b>RCU-walk</b>。第 1 節 <code>__d_lookup()</code> 那種拿鎖加 count 的叫 <b>ref-walk</b>。')
 .p('4 顆 CPU 同時開 <code>/usr/lib</code> 下四個不同的檔案。比較兩邊上面三層，也就是大家都要經過的目錄：')
 .fig({ type: 'tree', id: 'hot', title: '大家都經過的目錄，有沒有人在寫', alt: '左邊 ref-walk 時四顆 CPU 都寫根目錄、usr、lib；右邊 RCU-walk 時這三層只讀，各 CPU 只寫自己那個檔案的 dentry',
   width: 390, height: 344, legend: 'f0 到 f3 是四個檔案，全部在快取裡。省略掛載點的計數。',

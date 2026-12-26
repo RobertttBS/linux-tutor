@@ -69,8 +69,8 @@ P.chapter({ series, n: 5 })
 .code({ file: RW, fn: 'int io_do_iopoll(struct io_ring_ctx *ctx, bool force_nonspin)', from: 'list_for_each_entry(req, &ctx->iopoll_list, iopoll_node) {', to: 'ret = io_uring_classic_poll(req, &iob, poll_flags);', title: 'io_do_iopoll()（節錄）',
   focus: { loop: 'list_for_each_entry(req, &ctx->iopoll_list, iopoll_node) {', done: 'if (READ_ONCE(req->iopoll_completed))', p: 'ret = io_uring_classic_poll(req, &iob, poll_flags);' } })
 .p('block 裝置要有 poll queue 才行。沒有的話，帶 <code>REQ_POLLED</code> 的 bio 直接以「不支援」結束：')
-.code({ file: 'block/blk-core.c', fn: 'static void __submit_bio(struct bio *bio)', from: 'if ((bio->bi_opf & REQ_POLLED) &&', to: 'bio_endio_status(bio, BLK_STS_NOTSUPP);', title: '__submit_bio()（節錄）' })
-.p('注意這個錯誤出現在 <b>CQE 的 <code>res</code></b>，不是 setup 或 enter。IOPOLL ring 上的非 I/O 操作（沒標 <code>.iopoll</code>）則在提交時回 <code>-EINVAL</code>。')
+.code({ file: 'block/blk-mq.c', fn: 'void blk_mq_submit_bio(struct bio *bio)', from: 'if ((bio->bi_opf & REQ_POLLED) && !blk_mq_can_poll(q)) {', to: 'bio_endio_status(bio, BLK_STS_NOTSUPP);', toNear: 3177, title: 'blk_mq_submit_bio()（節錄）' })
+.p('注意這個錯誤出現在 <b>CQE 的 <code>res</code></b>，不是 setup 或 enter。IOPOLL ring 上的非 I/O 操作（沒標 <code>.iopoll</code>）更早失敗，在提交檢查時就不過，結果同樣寫在 CQE，<code>res</code> 是 <code>-EINVAL</code>。')
 .aside('<p>NVMe 用 module 參數 <code>nvme.poll_queues</code>、virtio-blk 用 <code>virtio_blk.poll_queues</code> 開 poll queue。<code>IORING_SETUP_HYBRID_IOPOLL</code> 先睡一小段再開始輪詢，省 CPU。IOPOLL 和 SQPOLL 可以一起開，輪詢改由 SQ thread 做。</p>', { kind: 'deep' })
 .conclude('IOPOLL 把「誰通知誰」反過來。<b>需要裝置和驅動配合</b>，而且 CPU 在等的時候不能做別的事。本章不量效能：QEMU 的數字沒有意義。',
   { proof: '<code>run.sh iopoll</code>：<code>iopoll: user_data=1 res=-95</code>（<code>EOPNOTSUPP</code>）。<code>POLLQ=1 run.sh iopoll</code>：<code>res=4096</code>。', cite: [RW, 'if (!(kiocb->ki_flags & IOCB_DIRECT) || !file->f_op->iopoll)'] })
@@ -145,7 +145,7 @@ P.chapter({ series, n: 5 })
 .p('第一個是 <code>/proc/&lt;pid&gt;/fdinfo/&lt;ring fd&gt;</code>。它列出 SQ／CQ 的 index、還沒收的 CQE、SQ thread 的 CPU 時間、登記的檔案和緩衝區，以及下面兩段：')
 .code({ file: 'io_uring/fdinfo.c', fn: 'static void __io_uring_show_fdinfo(struct io_ring_ctx *ctx, struct seq_file *m)', from: 'seq_puts(m, "PollList:\\n");', to: 'seq_puts(m, "CqOverflowList:\\n");', title: '__io_uring_show_fdinfo()（節錄）',
   focus: { pl: 'seq_puts(m, "PollList:\\n");', op: 'seq_printf(m, "  op=%d, task_works=%d\\n", req->opcode,' } })
-.p('<code>PollList</code> 是掛在 poll 上等事件的請求。<code>op=</code> 是 opcode 編號。整個內容要拿到 <code>uring_lock</code> 才印得出來，而且用 <code>mutex_trylock</code>：<b>拿不到就什麼都不印</b>。空白輸出不代表 ring 是空的。')
+.p('<code>PollList</code> 是掛在 poll 上等事件的請求。<code>op=</code> 是 opcode 編號。io_uring 的欄位要拿到 <code>uring_lock</code> 才印得出來，而且用 <code>mutex_trylock</code>：<b>拿不到就只剩 <code>pos</code>、<code>flags</code> 這幾行通用欄位</b>。看不到 io_uring 的欄位，不代表 ring 是空的。', { cite: ['fs/proc/fd.c', 'file->f_op->show_fdinfo(m, file);'] })
 .p('第二個是 tracepoint（<code>events/io_uring/</code>）。前幾回用的就是它。')
 .fig({ type: 'table', id: 'diag', title: '症狀對照', cols: ['看到', '代表', '下一步'], rows: [
     { cells: ['很多 <code>iou-wrk</code> thread', '請求走最慢的路', '查是不是 ext4 buffered 寫入、fsync、或檔案不支援 NOWAIT'] },

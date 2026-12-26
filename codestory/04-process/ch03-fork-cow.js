@@ -33,7 +33,7 @@ P.chapter({ series: __dirname + '/series.json', n: 3 })
     { id: 'r-anon', cells: ['匿名記憶體，寫過', 'true', 'PTE 已經填好，唯讀'], cls: 'hot' },
     { id: 'r-file', cells: ['檔案的 private 映射，只讀過', 'false', 'PTE 是空的，存取時 fault'], cls: 'ok' },
     { id: 'r-mixed', cells: ['檔案的 private 映射，寫過一頁', 'true', '整段 PTE 照抄'] },
-    { id: 'r-shared', cells: ['檔案的 shared 映射', 'false（沒有 anon rmap）', '同上'] },
+    { id: 'r-shared', cells: ['檔案的 shared 映射', 'false（沒有 anon rmap）', 'PTE 是空的，存取時 fault'] },
     { id: 'r-pfn', cells: ['<code>VM_PFNMAP</code> 等裝置映射', 'true', '照抄：fault 補不回來'] } ] })
 .conclude('<code>fork()</code> 不一定複製全部 page table。取捨以 VMA 為單位：整段能由 fault 重建才跳過。',
   { proof: '實測：父行程 256 頁匿名、256 頁檔案都 present；子行程剛 fork 完，匿名 present=256、檔案 present=0。父行程先寫一頁檔案映射後，子行程的檔案 present=256。', cite: [MEM, 'false when we can speed up fork() by allowing lazy page faults later'] })

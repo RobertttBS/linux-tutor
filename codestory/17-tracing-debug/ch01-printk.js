@@ -14,7 +14,7 @@ P.chapter({ series: __dirname + '/series.json', n: 1 })
 .p('<code>printk()</code> 最後走到 <code>vprintk_emit()</code>。它分兩段：先<b>存</b>（<code>vprintk_store()</code>），再決定<b>誰來印</b>：')
 .code({ file: PK, fn: 'asmlinkage int vprintk_emit(', from: 'printk_get_console_flush_type(&ft);', to: 'return printed_len;', skip: [['/* If called from the scheduler', 'ft.legacy_direct = false;']], toNear: 2489, title: 'vprintk_emit()（節錄）',
   focus: { store: 'printed_len = vprintk_store(facility, level, dev_info, fmt, args);', atomic: 'nbcon_atomic_flush_pending();', off: 'nbcon_kthreads_wake();', direct: 'if (console_trylock_spinning())', defer: 'defer_console_output();' } })
-.p('注意順序：<b>訊息在任何輸出動作之前就已經存好</b>。之後四條路都只是「把已經存好的東西送出去」。送不成功，訊息仍在 buffer 裡。<code>legacy_direct</code> 那條路用的是 <code>trylock</code>：拿不到 console 就走，讓持有者順便印。')
+.p('注意順序：<b>訊息在任何輸出動作之前就已經存好</b>。之後四條路都只是「把已經存好的東西送出去」。送不成功，訊息仍在 buffer 裡。<code>legacy_direct</code> 那條路用的是 <code>trylock</code>：拿不到 console 時，第一個等的人會短暫原地等著接手，其他人直接走，都不會睡著。')
 .p('看下圖每個讀者的箭頭指到哪一則。寫的人和讀的人各在不同的位置：')
 .fig({ type: 'tree', id: 'pipe', title: '寫的人只管往前寫，每個讀者各記自己讀到哪',
   alt: 'buffer 裡有五則紀錄。printk() 剛存下 #44。printer thread 輪到 #41，/dev/kmsg 的讀者輪到 #43，各走各的',
@@ -31,7 +31,7 @@ P.chapter({ series: __dirname + '/series.json', n: 1 })
   edges: { a: { from: 'w', to: 'r44', label: '存' }, b: { from: 'kt', to: 'r41', label: '讀' }, c: { from: 'us', to: 'r43', label: '讀' } },
   hot: ['r44', 'r41', 'r43'] })
 .p('讀 buffer 的人彼此獨立。console 落後不會擋住寫的人，落後太多時舊訊息被覆蓋。printer thread 是把訊息送到 serial port 的 kernel thread，<code>dmesg</code> 這類程式可以從 <code>/dev/kmsg</code> 讀。')
-.aside('<p><code>printk_delay()</code> 是除錯用的旋鈕：讓每則訊息後停一下。開機訊息刷太快時可以用 <code>boot_delay=</code>（需要 <code>CONFIG_BOOT_PRINTK_DELAY</code>）。panic 之後，非 panic CPU 的訊息預設被丟掉，避免蓋住原因。</p>', { kind: 'deep' })
+.aside('<p><code>printk_delay()</code> 是除錯用的旋鈕：每則訊息存下之前先停一下。開機訊息刷太快時可以用 <code>boot_delay=</code>（需要 <code>CONFIG_BOOT_PRINTK_DELAY</code>）。panic 之後，非 panic CPU 的訊息預設被丟掉，避免蓋住原因。</p>', { kind: 'deep' })
 .conclude('<b>手法：把「產生紀錄」和「消費紀錄」用一個 buffer 拆開</b>，生產端就不必等任何慢的東西。',
   { proof: '<code>ps</code> 看得到一個 <code>[pr/ttyAMA0]</code> kernel thread（PID 34），它就是送這個 console 的人。', cite: ['kernel/printk/nbcon.c', 'static int nbcon_kthread_func(void *__console)'] })
 

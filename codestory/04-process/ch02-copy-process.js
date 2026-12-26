@@ -66,7 +66,7 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
 .p('<code>copy_process()</code> 在配置任何東西之前先看訊號。有待處理的訊號就回 <code>-ERESTARTNOINTR</code>，處理完訊號後系統呼叫自動重做，user 看不到這個錯誤碼：')
 .code({ file: FORK, fn: CP, from: 'retval = -ERESTARTNOINTR;', to: 'goto fork_out;', toNear: 2148, title: 'copy_process()（節錄：訊號檢查）', focus: { r: 'retval = -ERESTARTNOINTR;', s: 'if (task_sigpending(current))' } })
 .p('這個檢查只管已經到的訊號。檢查完才送給整個 process group（或更大範圍）的，由另一份紀錄 <code>delayed</code> 接住。父行程在檢查之前就掛上它（建立 thread 時不掛），途中送來的訊號會多記一份在裡面。子行程公開時，這份紀錄變成它的待處理訊號，效果等於訊號在 fork 完成後才到。', { cite: [[FORK, 'hlist_add_head(&delayed.node, &current->signal->multiprocess);'], ['kernel/signal.c', '/* Let multiprocess signals appear after on-going forks */'], [FORK, 'p->signal->shared_pending.signal = delayed.signal;']] })
-.p('拿到憑證後檢查兩個上限：這個使用者的 <code>RLIMIT_NPROC</code>，和全系統的 <code>max_threads</code>。兩者都回 <code>-EAGAIN</code>：')
+.p('拿到憑證後檢查兩個上限：這個使用者的 <code>RLIMIT_NPROC</code>，和全系統的 <code>max_threads</code>。兩者都回 <code>-EAGAIN</code>。這時 <code>task_struct</code> 和 kernel stack 已經配好，但還沒複製檔案和位址空間，失敗時要退回：')
 .code({ file: FORK, fn: CP, from: 'if (is_rlimit_overlimit(task_ucounts(p), UCOUNT_RLIMIT_NPROC, rlimit(RLIMIT_NPROC))) {', to: 'goto bad_fork_cleanup_count;', toNear: 2222, title: 'copy_process()（節錄：上限）', skip: [], focus: {
     u: 'if (is_rlimit_overlimit(task_ucounts(p), UCOUNT_RLIMIT_NPROC, rlimit(RLIMIT_NPROC))) {', m: 'if (data_race(nr_threads >= max_threads))' } })
 .p('注意兩件事。<code>INIT_USER</code>（root）和有 <code>CAP_SYS_RESOURCE</code> 或 <code>CAP_SYS_ADMIN</code> 的行程不受 <code>RLIMIT_NPROC</code> 限制，但仍受 <code>max_threads</code> 限制。<code>data_race()</code> 表示這裡故意不拿鎖讀：上限只是防 fork bomb，多建一兩個沒有關係。')

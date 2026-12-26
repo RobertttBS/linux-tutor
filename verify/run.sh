@@ -19,7 +19,7 @@ for n in "$@"; do
   sleep 2
   timeout 120 gdb -batch -ex 'set pagination off' -ex "target remote 127.0.0.1:$port" -x "$f" "$HOME/build/$id/vmlinux" >"$tmp/$n.log" 2>&1
   kill $q 2>/dev/null; wait $q 2>/dev/null
-  grep -E '^ch[0-9]|^Error|error' "$tmp/$n.log" >"$tmp/$n.out"
+  grep -E '^ch[0-9]|^Error|error|Error in ' "$tmp/$n.log" >"$tmp/$n.out"
   [ -n "$UPDATE" ] && cp "$tmp/$n.out" "verify/$n.expected"
   if [ -s "verify/$n.expected" ] && diff "verify/$n.expected" "$tmp/$n.out"; then echo "ok    $n"
   else echo "FAIL  $n（完整輸出：$tmp/$n.log）"; rc=1; fi

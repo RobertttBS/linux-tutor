@@ -57,6 +57,16 @@ test('使用者在 TODO 打勾或刪掉未完成清單，就不再建議補', t 
   assert.deepEqual(brief(readProgress({ dir, repo })), [[A, '']]);
 });
 
+test('記下的話題寫成「複習第 n 節…」，不會改掉那一節的進度', t => {
+  const { repo, dir } = setup(t);
+  const bank = { id: A, ...makeBank(A) }, lesson = new Lesson({ bank, start: 1 });
+  for (const r of lesson.records) r.status = 'passed';
+  for (const topic of ['複習第 2 節的走訪', '補上第 3 節「走訪」']) lesson.deferTopic({ topic, reason: '想再看一次' });
+  const f = saveNote({ dir, lesson, page: loadPage(bank.page) });
+  assert.deepEqual(brief(readProgress({ dir, repo })), [[A, '']]);
+  assert.match(fs.readFileSync(f, 'utf8'), /複習第 2 節的走訪：想再看一次[\s\S]*補上第 3 節「走訪」：想再看一次/);
+});
+
 test('最近的在前；跳過已完成的下一回，再建議較早沒上完的', t => {
   const { repo, dir } = setup(t);
   note(dir, B, 1, {}, '2023-12-01T10:00');

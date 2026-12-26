@@ -133,6 +133,7 @@ P.chapter({ series: __dirname + '/series.json', n: 3 })
 .section('用檔案介面操作追蹤器', {
   goal: '不寫任何程式，從 shell 追到一條呼叫路徑，並在當掉時把軌跡帶出來。',
   problem: '機器上不一定有追蹤工具。出問題時需要的是隨時可用的最小介面，而且當掉後 buffer 裡的東西要拿得出來。' })
+.p('先確認 kernel 有編進追蹤器：arm64 的 defconfig 關掉了 <code>CONFIG_FTRACE</code>。自己編 kernel 時要打開 <code>FTRACE</code>、<code>FUNCTION_TRACER</code> 和 <code>FUNCTION_GRAPH_TRACER</code>，<code>DYNAMIC_FTRACE</code> 會跟著打開。本章的 <code>B1</code> 已經打開。', { cite: ['arch/arm64/configs/defconfig', '# CONFIG_FTRACE is not set'] })
 .p('介面是 <code>/sys/kernel/tracing</code>（tracefs）下的檔案。下面是除錯時最常用的幾個：')
 .fig({ type: 'table', id: 'fs', title: 'tracefs 常用檔案', cols: ['檔案', '作用'], rows: [
     { cells: ['<code>current_tracer</code>', '<code>function</code>、<code>function_graph</code>、<code>nop</code>'] },
@@ -147,7 +148,7 @@ P.chapter({ series: __dirname + '/series.json', n: 3 })
 .code({ file: 'kernel/trace/trace.c', fn: 'static int trace_die_panic_handler(struct notifier_block *self,', near: 9474, focus: { dump: 'ftrace_dump(DUMP_PARAM);' } })
 .aside('<p>開機早期的問題用 <code>ftrace=function_graph</code>、<code>trace_event=…</code> 這類開機參數，在使用者空間起來之前就開始記。</p>', { kind: 'deep' })
 .conclude('<b>手法：把診斷能力做成檔案介面</b>，任何 shell 都能用。開機參數和 oops 時傾印讓它在 shell 不可用時也有效。',
-  { proof: '以 <code>set_graph_function=__arm64_sys_openat</code> 讀一個檔案，<code>trace</code> 出現縮排的呼叫樹（如 <code>do_truncate()</code> → <code>notify_change()</code> → <code>tracefs_setattr()</code>）。', cite: ['Documentation/admin-guide/kernel-parameters.txt', 'ftrace_dump_on_oops[=2(orig_cpu) | =<instance>][,<instance> |'] })
+  { proof: '以 <code>set_graph_function=__arm64_sys_openat</code> 追蹤，<code>trace</code> 出現縮排的呼叫樹。開頭錄到的是 shell 執行 <code>echo &gt; trace</code> 時，開檔截斷的後半段：<code>do_truncate()</code> → <code>notify_change()</code> → <code>tracefs_setattr()</code>。這裡沒有限定 PID，所以操作 tracefs 的 shell 自己也會被錄到。', cite: ['Documentation/admin-guide/kernel-parameters.txt', 'ftrace_dump_on_oops[=2(orig_cpu) | =<instance>][,<instance> |'] })
 
 .verify('<p>跑 <code>apps/ch17-ftrace</code>（完整輸出 <code>apps/ch17-ftrace/output-b1.txt</code>）和 <code>verify/run.sh ch17-ftrace-b1</code>：</p>' +
  '<pre>== tracer off\n+0: aa1e03e9\n+4: d503201f\n== tracer on\n+0: aa1e03e9\n+4: 954085b3\npatch_target [patch] (1)  O  ops: global_ops+0x0/0xc8 (function_trace_call+0x0/0x178)\n  cat-74 [000] .....  patch_target &lt;-show_get</pre>' +

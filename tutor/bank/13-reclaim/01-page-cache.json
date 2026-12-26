@@ -466,9 +466,9 @@
           "q": "`filemap_fault()` 發現那一頁不在快取，要等磁碟。為什麼它在等待之前，先放掉 fault 用的鎖？",
           "options": [
             {
-              "text": "免得同行程其他 thread 想 `mmap` 時卡住",
+              "text": "免得同行程其他 thread 改對應時卡住",
               "correct": true,
-              "why": "這把鎖保護位址空間的對應。握著它睡幾毫秒，同一行程的其他 thread 就得跟著等。"
+              "why": "這把鎖保護位址空間的對應。握著它睡幾毫秒，同一行程裡想改這段對應的 thread 就得等；握的是 `mmap_lock` 時，所有 `mmap` 都得等。"
             },
             {
               "text": "因為握著這把鎖，就不能送出磁碟讀取",
@@ -487,7 +487,7 @@
             }
           ],
           "evidence": [
-            "握著它睡幾毫秒，同一行程的其他 thread 想 mmap 就全卡住。",
+            "握著它睡幾毫秒，同一行程裡想改這段對應的 thread 就得等；握的是 mmap_lock 時，所有 mmap 都得等。",
             "放掉 fault 用的鎖，做完回傳 VM_FAULT_RETRY。"
           ]
         },

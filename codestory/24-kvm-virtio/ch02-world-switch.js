@@ -125,7 +125,7 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
 .code({ file: ARM, fn: 'int kvm_arch_vcpu_ioctl_run(struct kvm_vcpu *vcpu)', from: '/* From here onwards, we are commited to entering the guest */', to: 'vcpu->stat.exits++;', title: '進出 guest 的那一段（節錄）',
   focus: { v: 'kvm_vgic_flush_hwstate(vcpu);', t: 'guest_timing_enter_irqoff();', e: 'ret = kvm_arm_vcpu_enter_exit(vcpu);', n: 'vcpu->stat.exits++;' } })
 .p('真正跨越邊界的 <code>kvm_arm_vcpu_enter_exit()</code> 標了 <code>noinstr</code>：編譯器和 ftrace 不可以在裡面插任何程式。它前後的 <code>guest_state_enter_irqoff()</code> 和 <code>guest_state_exit_irqoff()</code> 告訴 lockdep、RCU 等子系統「接下來這顆 CPU 在跑 guest」。')
-.p('<b>改這段程式時的三個規矩</b>：第一，<code>local_irq_disable()</code> 之後到進 guest 之前，不能呼叫會睡眠的函式。第二，<code>noinstr</code> 區域呼叫的函式也必須是 <code>noinstr</code> 或 <code>__always_inline</code>。第三，回來後要先把硬體狀態同步回記憶體（PMU、vGIC、timer、FP），才能開搶佔。開了搶佔，別的 task 可能馬上用掉這些硬體。')
+.p('<b>改這段程式時的三個規矩</b>：第一，<code>local_irq_disable()</code> 之後到進 guest 之前，不能呼叫會睡眠的函式。第二，<code>noinstr</code> 區域呼叫的函式也必須是 <code>noinstr</code> 或 <code>__always_inline</code>。這是新增程式時要守的通則。現有程式有例外：VHE 版 <code>__kvm_vcpu_run()</code> 本身沒有標，不要照著學。第三，回來後要先把硬體狀態同步回記憶體（PMU、vGIC、timer、FP），才能開搶佔。開了搶佔，別的 task 可能馬上用掉這些硬體。')
 .fig({ type: 'chain', id: 'order', items: [
     { id: 'o1', fn: 'preempt_disable(); local_irq_disable()', depth: 0, note: '從這裡開始不能睡' },
     { id: 'o2', fn: 'kvm_vgic_flush_hwstate()', depth: 0, note: '中斷寫進 GIC' },

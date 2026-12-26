@@ -107,7 +107,7 @@ chapter(4)
 .p('又是兩段式。先逐一問 <code>can_attach</code>，任何一個失敗就對問過的呼叫 <code>cancel_attach</code>。全部通過後，在 <code>css_set_lock</code> 下換指標：')
 .code({ title: 'cgroup_migrate_execute()（節錄：提交點）', file: CG, fn: 'static int cgroup_migrate_execute(struct cgroup_mgctx *mgctx)', from: '* Now that we\'re guaranteed success, proceed to move all tasks to', to: 'spin_unlock_irq(&css_set_lock);',
   skip: [['* If the source or destination cgroup is frozen,', 'to_cset->dfl_cgrp);']], focus: { m: 'css_set_move_task(task, from_cset, to_cset, true);', p: 'put_css_set_locked(from_cset);' } })
-.p('需要的 <code>css_set</code> 在提交前就先找好或配好（preload），提交段裡不配置記憶體。')
+.p('需要的 <code>css_set</code> 在提交前就先找好或配好（preload），提交段裡不配置記憶體。提交前還有一關：搬 v2 的 cgroup 時會逐一通知 <code>cgroup_task_notifier</code>（7.4 的 sched_ext 用它）。它回錯誤也會取消，並對控制器呼叫 <code>cancel_attach</code>。', { cite: [CG, 'ret = blocking_notifier_call_chain_robust(&cgroup_task_notifier,'] })
 .aside('<p>記憶體控制器搬行程時<b>不搬已經記帳的頁</b>（v2）。先前配置的頁仍記在原本的 cgroup。所以容器啟動的正確順序是先把行程放進 cgroup，再讓它配置記憶體。</p>', { kind: 'warn' })
 .conclude('<b>手法：跨多個子系統的狀態改動，用 can／cancel／commit 三個 callback。</b>', { proof: '未確認：寫一個 task 先配 24 MiB 再搬進新 cgroup，看新 cgroup 的 <code>memory.current</code> 是否接近 0。', cite: [DOC, 'Migrating a process across cgroups is a relatively expensive operation'] })
 
@@ -147,7 +147,7 @@ chapter(4)
   focus: { n: '.name = "max",', f: { has: '.flags = CFTYPE_NOT_ON_ROOT,', near: 5255 }, w: '.write = memory_max_write,' } })
 .p('檔名前面自動加控制器名稱。<code>CFTYPE_NOT_ON_ROOT</code> 表示 root 上不出現。介面的慣例寫在文件裡，新增旋鈕要照著做：單一值或「key value」格式、用 <code>max</code> 表示不限、權重範圍 1 到 10000。')
 .p('容器另外需要「看不到外面的樹」。<code>unshare(CLONE_NEWCGROUP)</code> 把呼叫當下所在的 cgroup 當成自己看到的根。它只改路徑的呈現，不改任何限制。')
-.conclude('<b>手法：宣告式的表格產生介面</b>，格式和生命週期由框架統一。', { proof: '<code>cg</code> 項目：<code>unshare(NEWCGROUP)=ok /proc/self/cgroup: 0::/</code>，之前是 <code>0::/a</code>。', cite: [DOC, 'Interface Files', 741] })
+.conclude('<b>手法：宣告式的表格產生介面</b>，格式和生命週期由框架統一。', { proof: '<code>cg</code> 項目：<code>unshare(NEWCGROUP)=ok /proc/self/cgroup: 0::/</code>。<code>unshare</code> 前行程在 <code>a/leaf</code>，從外面看是 <code>0::/a/leaf</code>（依程式推得，沒有印出這一行）。', cite: [DOC, 'Interface Files', 741] })
 
 .verify('<p><code>apps/ch23-lab/run.sh cg</code>：</p><pre>root subtree_control: cpu memory pids\nchild /proc/self/cgroup: 0::/a\na has a process; enable +memory on a=EBUSY\nmoved to a/leaf; enable +memory on a=ok\nmove a process back into a=EBUSY\nunshare(NEWCGROUP)=ok /proc/self/cgroup: 0::/\npids.max=3: fork #3=EAGAIN after 2 children\nt-pids with a process: enable +pids=ok cgroup.type=domain threaded\nt-pids then enable +memory=EOPNOTSUPP\nt-cpu with a process: enable +cpu=ok cgroup.type=domain threaded\nt-cpu then enable +memory=EOPNOTSUPP\nt-memory with a process: enable +memory=EBUSY cgroup.type=domain</pre><p>行程分組、內部節點限制和 fork 時的檢查都看到了。</p>')
 .next('組分好了。下回看 cpu 和 memory 兩個控制器在超額時，實際在哪一行擋住你。')

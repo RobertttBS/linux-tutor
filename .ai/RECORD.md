@@ -2,16 +2,16 @@
 
 ## Current state
 
-Status: 26 章的正文、圖和圖解頁都完成，已全部 commit。2026-12-25 使用者同意後 push 到私人 repo `RobertttBS/linux-tutor`（origin/main）；之後的 push 仍要先問。
-Last meaningful update: 2026-12-26（語音家教全部完成，最後一輪放行檢查通過）
-Current milestone: 語音家教與題庫完成，在 branch `voice-tutor`，等使用者用真實麥克風試用。沒有合併到 main
+Status: 26 章和語音家教完成。2026-12-26 做完發版前的全面 review、查證、修正和複查，準備發 `v1.0.0`。repo 是公開的，push main 會直接更新線上頁面。
+Last meaningful update: 2026-12-26（發版前收尾）
+Current milestone: `v1.0.0`
 Current blocking issue: 無
 
 ## Active goals
 
-1. Goal: `OUTLINE.md` 的 17 章全部做成 code-story 系列和 code-walkthrough 頁面。
-   Acceptance condition: 每章符合 `SPEC.md` §5。
-   Evidence status: Reported
+1. Goal: 把 voice-tutor 合併到 main，打 tag `v1.0.0`，發 release。
+   Acceptance condition: 每章 build、check、`tutor/check.js` 0 fail；`node --test tutor/test/*.test.js` 全過；`tools/shot.js audit` 0 個問題；GitHub Pages 回 200。
+   Evidence status: 本機檢查已通過；發版步驟進行中
 
 ## Durable project facts
 
@@ -50,28 +50,7 @@ Current blocking issue: 無
 - 沒審過或審過後又改的題庫不注入頁面（`tutor/reviews/` 比對雜湊）。
 - 整體進度放 `codestory/index.html`，不放 README，因為 GitHub 的 README 不能跑 script。
 
-發現的教材問題（不改正文，只記錄）：
-- 17-6 第 5 節表格（漏字）：「KASAN kernel重現」應為「用 KASAN kernel 重現」。17-6 s5-c1 的 evidence 逐字引用這格，要一起改並重審。
-- 4-4 第 1 節「stack 佔 前 16 KiB」、21-1 第 2 節「kernel不存在」、12-5 第 4 節：空格問題。4-4 s1-c1 的 evidence 逐字引用，要一起改。
-- 12-5 第 1、3 節（節號錯）：第 1 節寫「下面第四節」、第 3 節寫「下一節」，GDB 輸出其實在第 5 節（`ch05-rmap.js` 第 29、93 行）。
-- 13-5 第 1 節表格（少條件）：「全機回收且 file 頁快沒了 → 只掃 anon」，還要 inactive anon 夠多才成立（`mm/vmscan.c` 2551–2561）。
-- 10-5 第 6 節（少條件，審題者查）：「Tree SRCU 一開始沒有樹」預設只適用於少於 128 顆 CPU（`kernel/rcu/srcutree.c` 2463–2470）。
-- **1-1 第 5 節（少條件）**：「不一致時不當機，只是警告」只適用於 CPU 沒有 VHE、kernel 在 EL1。有 VHE 而各 CPU 進入層不一致時，照原始碼會 panic（`arch/arm64/kernel/cpufeature.c` 2481–2484、3595–3602；沒有實測）。
-- 1-4 第 1 節（可更精確）：沒有 read 函式時，`-EINVAL` 其實更早在 `FMODE_CAN_READ` 檢查就回傳（`fs/read_write.c:540`）。
-- 2-5 第 2 節（不是錯，不夠完整）：找空位只寫 `mas_empty_area()`，原始碼另有由高往低找的 `mas_empty_area_rev()`（`mm/vma.h:689`）。
-- **7-3 第 5 節「問題」（錯）**：寫「exec 剛丟掉整個位址空間」，選 CPU 時其實還沒丟。`fs/exec.c:1858` 先 `sched_exec()`，`:1865` 才 `exec_binprm()`。建議改「exec 即將丟掉」。改了要重審 7-3 s5-c1（`evidence` 引用這句）。
-- 5-1 第 4 節（容易誤解）：`current`「每次進 kernel 時放進去一次」，只有從 EL0 進來才寫 `SP_EL0`。
-- 25-6 第 3 節表格（可更精確）：等一週是重送或詢問的下限；加 `RESEND` 重寄是「a couple of weeks」後（`submitting-patches.rst` 374–378 行）。
-- **10-5 第 6 節〔1〕（少條件）**：「Tree SRCU 一開始沒有樹，爭用嚴重時才配置」只在 `nr_cpu_ids` 小於 `big_cpu_lim`（預設 128）時成立（`kernel/rcu/srcutree.c` 62–66、2463–2468）。
-- **19-1 第 4 節（錯）**：listener「上次在這個 CPU 收過的」分數較高，不成立。`tcp_v4_rcv()` 在 `TCP_LISTEN` 就先跳走，不會執行 `sk_incoming_cpu_update()`。建議改「用 `SO_INCOMING_CPU` 指定為這個 CPU 的」。
-- **19-1 第 3 節（錯）**：「hash 加了開機時產生的秘密值」，其實第一次 listen 或 connect 才產生（`net/ipv4/inet_hashtables.c` 34–38、802、1278，`DO_ONCE_SLEEPABLE`）。
-- 8-2 第 5 節（可更精確）：100000 次一輪，從出現沒人認領的中斷後才開始數（`kernel/irq/spurious.c` 355–359）。
-- 11-5 第 6 節（錯，輕微）：「解釋了上一節的數字」應為第 2 節；節錄寫 `capacity = 26`、實測 28，差距來自進位到 kmalloc 大小（`mm/slub.c` 8039–8046），正文沒說。
-- **18-5 第 2 節表格（太絕對）**：「ethtool_ops 只持 instance lock」是預設；`op_needs_rtnl` 要求的操作和會改 features 的 ioctl 仍先拿 rtnl（`net/ethtool/ioctl.c` 3604–3641、`netdevices.rst` 375–382）。建議改「預設只持 instance lock」。
-- 5-2 第 2 節（少條件）：RCU 追蹤 user/kernel 只在 `CONFIG_CONTEXT_TRACKING_USER` 開啟時才有，B1–B3 沒開，正文沒說。
-- **26-4 第 4 節與【結果】（錯）**：「ftrace 的函式追蹤給不了參數」。v7.4 有 `func-args`、`funcgraph-args`，需要 `CONFIG_FUNCTION_TRACE_ARGS`（`kernel/trace/Kconfig:298`）；B2 沒有，B3 有。建議改「B2 的函式追蹤給不了參數」。
-- 20-5 第 4 節「目標」（太寬）：沒 redirect 到 socket 的封包都走更貴的路；同節表格的 `XDP_DROP` 只還給 free list，沒有複製。
-- 20-6 第 6 節「目標」（太寬）：任何 CPU 轉來的 frame 都能送出；同節正文說 CPU 編號超過 channel 數回 `-ENXIO`。
+原本列在這裡的「發現的教材問題」已在 2026-12-26 全部修正（7-3 等 6 項在 `8f1cd38`，其餘在發版前收尾）。
 
 ## 語音家教：驗收與剩下的事（2026-12-26）
 
@@ -112,9 +91,23 @@ Current blocking issue: 無
 
 剩下：
 1. 使用者用真實麥克風試用。真實語音全部未驗證。
-2. 是否合併到 main（會更新線上網站）由使用者決定。
-3. 上面「發現的教材問題」要不要改正文，由使用者決定。改了要重審對應題目。
-4. 7 個檔名帶「 2」的未追蹤檔（例如 `tutor/server 2.js`）不是製作時建的，內容和舊版相同，沒有刪也沒有提交。
+2. 原本的 7 個「 2」重複檔在發版收尾開始時已經不在工作區，誰移除的未確認。repo 放在 iCloud 同步的桌面，推測是同步衝突產生的（未確認）。`apps/ch17-lockdep/dbg 2.ko`、`apps/ch18-lab/grostat 2.ko`（build 產物，git 歷史裡沒有）和 `.git/index 2`～`index 12` 保留沒刪。
+
+## 2026-12-26：發版前收尾
+
+做法：教材、題庫、程式、安全、介面、公開站各派唯讀審查；每條發現由另一個 subagent 查證；修完由沒改過的 subagent 複查，有新的 P1、P2 就再修再查。
+結果：第一輪查證屬實的 P1、P2 全部修完。沒有開 VM。
+改了行為的地方（都可以改回）：
+- API key 版開另一堂課時，會先存檔並結束前一堂（原本會遺失紀錄）。
+- 公開頁存的作答改用題目雜湊比對；舊格式的作答當成沒答，學習進度保留。
+- 背景中且沒在上課的 `?tutor=claude` 分頁會先斷開事件連線，回前景再連。
+- 逐步頁在 900px 以下，翻步按鈕固定在畫面底部。
+
+不修的 P3（原因）：
+- 探底題和前面文字重疊但沒洩漏答案的幾題（bank08-02、bank09-05、bank10-01 的三題、bank10-03、bank13-05 的三題、23-3 s2-probe、23-6 s3-probe、bank25-02）：換題要另一人重審。
+- `apps/` 的實驗原始輸出含本機使用者名稱：原始輸出不改。
+- 圖上小字（ui-07）、7.4 的 CUBIC 圖在 390 寬要橫向捲（19-1）：已知限制。
+- 5-2 s4-c2 靠關鍵字可選、13-1 s5-c1 用字相近、21-1 CO-RE 句子沒提 enum 值、26-5 第 1 節「十次左右」、20-4 的 `done` 先說出「四個 ring」：影響小，改了要重審。
 
 ## Architecture and decisions
 
@@ -316,9 +309,25 @@ Verification: 不適用。
 
 repo 改 public，Pages 用 main 根目錄。取代先前「只留本機」。之後 push main 會直接更新線上頁面，push 前仍要先問。
 
+- API key 版開兩個分頁時，開第二堂會結束並存下第一堂，舊分頁不會被通知；它之後的逐字稿要按「結束」才寫進檔案（不修，P3）。
+
 ## 待跑實驗
 
-使用者說「跑實驗」時一次做完。目前沒有。
+使用者說「跑實驗」時一次做完。以下都未驗證：
+
+1. `tools/vm.sh verify/run.sh` 全部重跑（`run.sh` 的 grep 改過，`ch05-dispatch-b1.gdb` 刪了一行）。`ch02-xarray-b1` 通過後，刪掉 `codestory/02-data-structures/ch04-xarray.js` 的「（這一行的新寫法未驗證）」。
+2. Ch1：`tools/vm.sh env TEST=apps/ch01-lab/graph.sh tools/qemu.sh b1`。
+3. Ch6：`trace-wake.sh` 的指令、`NO_RUN_TO_PARITY` 的保護期、`B3` 上的 `scx_simple`。
+4. Ch9：`ch09-sync` 忙等 100 ms 才取樣時，等待者進佇列睡的次數；`ch09-lockdep` 的 `path_ba` 改成同順序後的輸出。兩項都要存輸出。
+5. Ch10：10-1 第 5 節、10-5 第 6 節新寫的 GDB 和開機參數查法。
+6. Ch14：切割實驗用 function tracer 數 `iomap_dio_bio_end_io`。
+7. Ch16：`test=remote` 同時記 `tmigr_cpu_active`、`sched_waking`、`irq_handler_entry`、`timer_expire_entry`；重抓 idle 時 `tick_nohz_handler` 改排到遠處的 trace。
+8. Ch18：`apps/ch18-lab/measure.sh rx`，補存 `receive-hashing=` 的原始輸出。
+9. Ch23：`apps/ch23-lab/run.sh` 存成 `output-b3.txt` 對第 5 回數字；寫入 `0 1001 1` 確認擋下它的是 euid 比較。
+10. Ch24：`apps/ch24-lab/run.sh` 經 VM 執行的結束碼。
+11. Ch25：25-5 第 4 節的新指令。
+12. Ch26：26-4 的手動追蹤步驟；`git am fix.patch` 後跑 `test.sh`。
+13. `tools/build.sh` 加 `pipefail` 後整支沒有跑過；`SPEC.md` §1 建立磁碟映像的步驟沒有在全新機器上跑過。
 
 - 2026-12-26：使用者決定刪掉 VM `linux-tutor`。重建：`tools/vm-create.sh`，再 `tools/build.sh b1`、`b2`、`b3`。已用新 VM 實測：三套約 16、21、30 分鐘，`.config` 與原本相同，105 項量測約 12 分鐘。103 項第一次通過；`ch02-xarray-b1`（PID 表項目數 60／61）和 `ch10-tree-b1`（剩哪顆 CPU 未回報）受開機時機影響，單獨重跑通過。（2026-12-25 複審的 15 項已在 2026-12-26 跑完，結果見 Recent completed work。）
 
@@ -342,6 +351,6 @@ repo 改 public，Pages 用 main 根目錄。取代先前「只留本機」。�
 ## Handoff summary
 
 Read first: `tools/chapter-brief.md`、各章 `codestory/*/progress.md`。
-Current priority: 語音家教已完成（branch `voice-tutor`），剩下的事見「語音家教：驗收與剩下的事」。26 章和全書補圖都已完成。2026-12-25 複審找到的 16 個 P1 已修，見 `reviews/2026-12-25/README.md`。只剩 Open TODOs 裡等使用者決定的項目。
+Current priority: 發 `v1.0.0`（見「2026-12-26：發版前收尾」）。26 章和全書補圖都已完成。2026-12-25 複審找到的 16 個 P1 已修，見 `reviews/2026-12-25/README.md`。只剩 Open TODOs 裡等使用者決定的項目。
 Do not repeat: 不要用 `~/Desktop/linux` 當原始碼；不要重寫 progress.md 標完成的回。
-Next action: 確認上面的 TODO。章節完成條件：SPEC §5，且經沒寫過它的 subagent 審查、P1 修完、README 有連結。
+Next action: 發版完成後，使用者決定授權方式、試真實麥克風、必要時跑「待跑實驗」。章節完成條件：SPEC §5，且經沒寫過它的 subagent 審查、P1 修完、README 有連結。

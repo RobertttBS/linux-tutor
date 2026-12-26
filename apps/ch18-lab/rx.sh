@@ -23,6 +23,7 @@ run() {
 		END { printf "netif_receive_skb=%d bytes=%d merged(len>1500)=%d max_len=%d\n", n, s, m, max }' $T/trace
 }
 grep virtio /proc/interrupts
+/nettool rxhash eth0 -
 /nettool gro eth0 on; run gro-on
 /nettool gro eth0 off; run gro-off
 /nettool gro eth0 on

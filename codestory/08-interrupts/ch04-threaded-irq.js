@@ -125,8 +125,8 @@ P.chapter({ series, n: 4 })
 .fig({ type: 'table', id: 'fc', title: '同一個 request_irq()，三種開機方式', cols: ['', '一般', '<code>threadirqs</code>', '<code>PREEMPT_RT</code>'], rows: [
     { cells: ['handler 在哪跑', 'hardirq', 'irq thread（中斷仍關）', 'irq thread（中斷開）'] },
     { id: 'fc-no', cells: ['<code>IRQF_NO_THREAD</code>', 'hardirq', 'hardirq', 'hardirq'] },
-    { cells: ['softirq 在哪跑', '中斷返回，不夠再 ksoftirqd', 'irq thread 的 <code>local_bh_enable()</code> 或 ksoftirqd', '觸發它的 thread 或 ksoftirqd'] } ],
-  caption: 'threadirqs 下中斷返回路徑的 invoke_softirq() 只叫醒 ksoftirqd。PREEMPT_RT 欄來自原始碼，本章沒有 RT build。' })
+    { cells: ['softirq 在哪跑', '中斷返回，不夠再 ksoftirqd', 'irq thread 的 <code>local_bh_enable()</code> 或 ksoftirqd；中斷裡登記的 timer 類在 <code>ktimers/N</code>', '觸發它的 thread 或 ksoftirqd；中斷裡登記的 timer 類在 <code>ktimers/N</code>'] } ],
+  caption: 'threadirqs 下中斷返回路徑的 invoke_softirq() 只叫醒 ksoftirqd。ktimers/N 依原始碼，沒有實測。PREEMPT_RT 欄來自原始碼，本章沒有 RT build。' })
 .p('實測加上 <code>threadirqs</code> 開機，同一個 hard handler：')
 .p('<code>ch08 handler: comm=irq/22-ch08 preempt_count=0x200 hardirq=0 softirq=0 irqs_off=1 on_task_stack=1</code><br><code>ch08 handler: in GIC: active=0 pending=0</code>')
 .p('<code>hardirq=0</code>，名字是 irq thread，<code>0x200</code> 是 <code>local_bh_disable()</code>，<code>irqs_off=1</code> 是上面補的 <code>local_irq_disable()</code>。GIC 上已經不是 active：eoi 在硬中斷裡就做完了。')

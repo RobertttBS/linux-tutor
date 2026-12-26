@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Code Walkthrough</title>
+<script>try { const t = localStorage.getItem('cs-theme'); if (t) document.documentElement.dataset.theme = t; } catch (e) {} // 沿用章節頁切換的深淺色；放在樣式前，開頁才不會閃</script>
 <style>
 :root{
   --bg:#f6f7f9; --panel:#fff; --ink:#1c2330; --mute:#616b7a; --line:#dfe3ea;
@@ -86,6 +87,7 @@ main.nocode #codeWrap{display:none}
 #code{flex:1;overflow:auto;background:var(--code-bg);font:13px/1.55 Consolas,"Cascadia Mono",monospace;border-radius:0 0 8px 8px}
 .ln{display:flex;white-space:pre;padding-right:12px}
 .ln a{flex:0 0 52px;text-align:right;padding-right:10px;color:var(--mute);text-decoration:none;user-select:none}
+.ln.act a{color:var(--ink)}
 .ln a:hover{color:var(--accent);text-decoration:underline}
 .ln.off{opacity:.35}
 .ln.act{background:var(--active);box-shadow:inset 3px 0 0 var(--accent)}
@@ -101,7 +103,7 @@ main.nocode #codeWrap{display:none}
 #say.ask{border-left-color:var(--need-ink);background:var(--need)}
 #say .hint{display:block;margin-top:6px;font-size:13px;color:var(--mute)}
 #say .acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
-#say a.drill{display:inline-block;padding:4px 12px;border-radius:6px;background:var(--accent);color:#fff;text-decoration:none;font-size:13px}
+#say a.drill{display:inline-block;padding:4px 12px;border-radius:6px;background:var(--accent);color:var(--panel);text-decoration:none;font-size:13px}
 #say .pend{display:inline-block;padding:3px 10px;border-radius:6px;border:1px dashed var(--mute);color:var(--mute);font-size:13px}
 #say details.qa{margin-top:8px;font-size:13px}
 #say details.qa summary{cursor:pointer;color:var(--need-ink)}
@@ -117,7 +119,7 @@ main.nocode #codeWrap{display:none}
 #say .cite{margin-top:6px;font-size:13px;color:var(--mute);font-family:var(--mono,monospace)}
 .depth{display:inline-flex;border:1px solid var(--line);border-radius:6px;overflow:hidden}
 .depth button{border:0;border-radius:0;padding:3px 9px;font-size:13px;background:var(--panel);color:var(--mute)}
-.depth button.on{background:var(--accent);color:#fff}
+.depth button.on{background:var(--accent);color:var(--panel)}
 .ans{margin-top:8px;padding:8px 10px;border-radius:6px;background:var(--good);color:var(--ink);font-size:14px;border-left:4px solid var(--good-ink)}
 .ans b.h{color:var(--good-ink);display:block;font-size:13px}
 #lanes{padding:8px 10px;display:flex}
@@ -268,7 +270,7 @@ td.chg{animation:fl .7s}
 footer{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 16px;border-top:1px solid var(--line);background:var(--panel)}
 footer button{border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:6px;padding:5px 12px;font:inherit;cursor:pointer}
 footer button:hover{border-color:var(--accent)}
-footer button.pri{background:var(--accent);border-color:var(--accent);color:#fff}
+footer button.pri{background:var(--accent);border-color:var(--accent);color:var(--panel)}
 footer input[type=range]{flex:1;min-width:80px;accent-color:var(--accent)}
 #count{font:13px Consolas,monospace;color:var(--mute);min-width:70px;text-align:right}
 label.tg{font-size:13px;color:var(--mute);display:flex;align-items:center;gap:4px;white-space:nowrap}
@@ -277,7 +279,16 @@ label.tg{font-size:13px;color:var(--mute);display:flex;align-items:center;gap:4p
   #left>#say{overflow:visible} #left>#codeWrap{flex:none;min-height:0}
   #code{max-height:260px} body{height:auto}
   .wide .kv{grid-template-columns:auto 1fr}
+  /* 按鈕固定在畫面底部，按「下一步」時不用離開說明；列印時不固定 */
+  footer{position:sticky;bottom:0;z-index:5}
+  html{scroll-padding-bottom:120px}
+  footer button,.phases button,.depth button{min-height:40px}
+  .depth button{min-width:40px}
+  #say a.drill{display:inline-flex;align-items:center;min-height:40px}
 }
+/* 橫放的大手機寬度超過 900px，觸控裝置一樣要好按 */
+@media (pointer:coarse){ footer button,.phases button,.depth button,label.tg{min-height:40px} }
+@media print{ footer{position:static} }
 @media (max-width:520px){
   header,main,footer{padding-left:16px;padding-right:16px}
   footer button{padding:5px 8px}
@@ -321,7 +332,7 @@ label.tg{font-size:13px;color:var(--mute);display:flex;align-items:center;gap:4p
   <label class="tg"><input type="checkbox" id="predict"> 預測模式</label>
 </footer>
 <script>
-const D = {"v":3,"kind":"intro","title":"augmented rbtree：誰在維護摘要","lanes":null,"panels":[{"id":"map","type":"diagram","title":"誰在跟誰講話","layout":{"boxes":[{"id":"fair","label":"fair 排程器（使用者）","kind":"code","at":[0,0],"span":[4.7,0.95]},{"id":"helper","label":"rbtree_augmented.h：往下找位置","kind":"code","at":[0,1.75],"span":[4.7,0.95]},{"id":"pick","label":"挑下一個 task","kind":"code","at":[0,2.9],"span":[1.9,0.9]},{"id":"tree","label":"tasks_timeline（記憶體裡的樹）","kind":"mem","at":[0,5.5],"span":[3.25,1.1],"value":true},{"id":"core","label":"lib/rbtree.c：變色與旋轉","kind":"code","at":[2,7.45],"span":[2.7,0.9]},{"id":"cb","label":"使用者宣告的摘要 callback","kind":"code","at":[0,10.95],"span":[4.7,0.95]}],"links":[{"id":"enq","from":"fair","to":"helper","kind":"call","label":"插入"},{"id":"merge","from":"helper","to":"tree","kind":"mem-w","off":0.72,"label":"併摘要、掛節點"},{"id":"fix","from":"helper","to":"core","kind":"call","off":0.67,"label":"重新平衡"},{"id":"rot","from":"core","to":"tree","kind":"mem-w","off":0.5,"label":"旋轉"},{"id":"aug","from":"core","to":"cb","kind":"call","label":"rotate callback"},{"id":"cbw","from":"cb","to":"tree","kind":"mem-w","off":0.33,"label":"修正摘要"},{"id":"read","from":"pick","to":"tree","kind":"mem-r","label":"讀摘要剪枝"}]},"show":["fair","helper","pick","tree","core","cb","enq","merge","fix","rot","aug","cbw","read"]}],"fns":{},"steps":[{"ph":"","fn":null,"line":null,"text":"\u003ccode>tasks_timeline\u003c/code> 是一棵紅黑樹，排序鍵是 deadline。節點嵌在 \u003ccode>sched_entity\u003c/code> 裡。","exec":"concept","short":"樹","simple":"要排序的任務放在一棵平衡樹裡。","P":{"map":{"focus":["tree"]}}},{"ph":"","fn":null,"line":null,"text":"\u003ccode>min_vruntime\u003c/code> = 自己的 \u003ccode>vruntime\u003c/code> 和兩個子節點 \u003ccode>min_vruntime\u003c/code> 的最小值。","exec":"concept","short":"摘要","simple":"每個節點多記整棵子樹裡的最小值。","P":{"map":{"focus":["tree"],"values":{"tree":"節點：鍵、值、子樹最小值"}}}},{"ph":"","fn":null,"line":null,"text":"\u003ccode>RB_DECLARE_CALLBACKS\u003c/code> 產生 merge、rotate、copy、propagate 四個 callback。","exec":"concept","short":"使用者","simple":"使用者只負責說怎麼合併摘要。","P":{"map":{"focus":["cb"]}}},{"ph":"","fn":null,"line":null,"text":"\u003ccode>rb_add_augmented_cached()\u003c/code> 邊找位置邊呼叫 merge。","exec":"concept","short":"插入","simple":"插入時一路往下，順手更新經過的每個祖先。","P":{"map":{"active":["enq","merge"],"focus":["helper"]}}},{"ph":"","fn":null,"line":null,"text":"\u003ccode>lib/rbtree.c\u003c/code> 旋轉後呼叫 rotate callback。其他節點的子樹內容沒變。","exec":"concept","short":"旋轉","simple":"旋轉只改變兩個節點的子樹，所以只修這兩個。","P":{"map":{"active":["rot","aug"],"focus":["core","cb"]}}},{"ph":"","fn":null,"line":null,"text":"\u003ccode>pick_eevdf()\u003c/code> 看左子樹的 \u003ccode>min_vruntime\u003c/code> 決定要不要進去。","exec":"concept","short":"查詢","simple":"找任務時看摘要，整棵沒希望的子樹直接跳過。","P":{"map":{"active":["read"],"focus":["pick"]}}},{"ph":"","fn":null,"line":null,"text":"想一想：旋轉之後，旋轉點上面的祖先要不要重算摘要？","exec":"concept","ask":"旋轉之後，上面祖先的摘要要重算嗎？","answer":"不用。旋轉後同一棵子樹包含的節點沒有變，所以它的最小值沒變。新的子樹根直接抄舊根的值（rotate callback 的第一步）。","short":"考考你 1","simple":"旋轉只在子樹內部搬動節點。","P":{"map":{"focus":["cb"]}}},{"ph":"","fn":null,"line":null,"text":"下一頁看完整路徑。","exec":"concept","ask":"「子樹裡第 k 小的值」能不能當 augmented 摘要？","answer":"單一數字不行。摘要必須能只用自己和兩個子節點的摘要算出。最小值、最大值、總和、節點數可以。","link":{"href":"overview.html","label":"下一頁：完整路徑"},"short":"考考你 2","simple":"摘要只能由自己和子節點算出。","P":{"map":{}}}],"meta":{"encoding":"utf8","branch":"HEAD","commit":"87b69755cfd3","sha":"87b69755cfd30f028f8f8822a7f1ea88036f7d88","dirty":[],"generated":"2026-12-26 10:51","variant":"Linux 7.4（87b69755cfd3），arm64，build B1","scale":"概念圖，不含真實數值","gist":"樹上每個節點多記一句「我這棵子樹裡最小的值」，插入和旋轉時跟著修。","model":null,"notes":[],"up":null,"files":[],"config":{"path":"builds/b1/.config","hash":"fb5e04752e0cf64f"},"count":{"run":0,"model":0,"narr":0,"concept":8}}};
+const D = {"v":3,"kind":"intro","title":"augmented rbtree：誰在維護摘要","lanes":null,"panels":[{"id":"map","type":"diagram","title":"誰在跟誰講話","layout":{"boxes":[{"id":"fair","label":"fair 排程器（使用者）","kind":"code","at":[0,0],"span":[4.7,0.95]},{"id":"helper","label":"rbtree_augmented.h：往下找位置","kind":"code","at":[0,1.75],"span":[4.7,0.95]},{"id":"pick","label":"挑下一個 task","kind":"code","at":[0,2.9],"span":[1.9,0.9]},{"id":"tree","label":"tasks_timeline（記憶體裡的樹）","kind":"mem","at":[0,5.5],"span":[3.25,1.1],"value":true},{"id":"core","label":"lib/rbtree.c：變色與旋轉","kind":"code","at":[2,7.45],"span":[2.7,0.9]},{"id":"cb","label":"使用者宣告的摘要 callback","kind":"code","at":[0,10.95],"span":[4.7,0.95]}],"links":[{"id":"enq","from":"fair","to":"helper","kind":"call","label":"插入"},{"id":"merge","from":"helper","to":"tree","kind":"mem-w","off":0.72,"label":"併摘要、掛節點"},{"id":"fix","from":"helper","to":"core","kind":"call","off":0.67,"label":"重新平衡"},{"id":"rot","from":"core","to":"tree","kind":"mem-w","off":0.5,"label":"旋轉"},{"id":"aug","from":"core","to":"cb","kind":"call","label":"rotate callback"},{"id":"cbw","from":"cb","to":"tree","kind":"mem-w","off":0.33,"label":"修正摘要"},{"id":"read","from":"pick","to":"tree","kind":"mem-r","label":"讀摘要剪枝"}]},"show":["fair","helper","pick","tree","core","cb","enq","merge","fix","rot","aug","cbw","read"]}],"fns":{},"steps":[{"ph":"","fn":null,"line":null,"text":"\u003ccode>tasks_timeline\u003c/code> 是一棵紅黑樹，排序鍵是 deadline。節點嵌在 \u003ccode>sched_entity\u003c/code> 裡。","exec":"concept","short":"樹","simple":"要排序的任務放在一棵平衡樹裡。","P":{"map":{"focus":["tree"]}}},{"ph":"","fn":null,"line":null,"text":"\u003ccode>min_vruntime\u003c/code> = 自己的 \u003ccode>vruntime\u003c/code> 和兩個子節點 \u003ccode>min_vruntime\u003c/code> 的最小值。","exec":"concept","short":"摘要","simple":"每個節點多記整棵子樹裡的最小值。","P":{"map":{"focus":["tree"],"values":{"tree":"節點：鍵、值、子樹最小值"}}}},{"ph":"","fn":null,"line":null,"text":"\u003ccode>RB_DECLARE_CALLBACKS\u003c/code> 產生 merge、rotate、copy、propagate 四個 callback。","exec":"concept","short":"使用者","simple":"使用者只負責說怎麼合併摘要。","P":{"map":{"focus":["cb"]}}},{"ph":"","fn":null,"line":null,"text":"\u003ccode>rb_add_augmented_cached()\u003c/code> 邊找位置邊呼叫 merge。","exec":"concept","short":"插入","simple":"插入時一路往下，順手更新經過的每個祖先。","P":{"map":{"active":["enq","merge"],"focus":["helper"]}}},{"ph":"","fn":null,"line":null,"text":"\u003ccode>lib/rbtree.c\u003c/code> 旋轉後呼叫 rotate callback。其他節點的子樹內容沒變。","exec":"concept","short":"旋轉","simple":"旋轉只改變兩個節點的子樹，所以只修這兩個。","P":{"map":{"active":["rot","aug"],"focus":["core","cb"]}}},{"ph":"","fn":null,"line":null,"text":"\u003ccode>pick_eevdf()\u003c/code> 看左子樹的 \u003ccode>min_vruntime\u003c/code> 決定要不要進去。","exec":"concept","short":"查詢","simple":"找任務時看摘要，整棵沒希望的子樹直接跳過。","P":{"map":{"active":["read"],"focus":["pick"]}}},{"ph":"","fn":null,"line":null,"text":"想一想：旋轉之後，旋轉點上面的祖先要不要重算摘要？","exec":"concept","ask":"旋轉之後，上面祖先的摘要要重算嗎？","answer":"不用。旋轉後同一棵子樹包含的節點沒有變，所以它的最小值沒變。新的子樹根直接抄舊根的值（rotate callback 的第一步）。","short":"考考你 1","simple":"旋轉只在子樹內部搬動節點。","P":{"map":{"focus":["cb"]}}},{"ph":"","fn":null,"line":null,"text":"下一頁看完整路徑。","exec":"concept","ask":"「子樹裡第 k 小的值」能不能當 augmented 摘要？","answer":"單一數字不行。摘要必須能只用自己和兩個子節點的摘要算出。最小值、最大值、總和、節點數可以。","link":{"href":"overview.html","label":"下一頁：完整路徑"},"short":"考考你 2","simple":"摘要只能由自己和子節點算出。","P":{"map":{}}}],"meta":{"encoding":"utf8","branch":"HEAD","commit":"87b69755cfd3","sha":"87b69755cfd30f028f8f8822a7f1ea88036f7d88","dirty":[],"generated":"2026-12-26 15:13","variant":"Linux 7.4（87b69755cfd3），arm64，build B1","scale":"概念圖，不含真實數值","gist":"樹上每個節點多記一句「我這棵子樹裡最小的值」，插入和旋轉時跟著修。","model":null,"notes":[],"up":null,"files":[],"config":{"path":"builds/b1/.config","hash":"fb5e04752e0cf64f"},"count":{"run":0,"model":0,"narr":0,"concept":8}}};
 const S = D.steps, M = D.meta;
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -1133,12 +1144,16 @@ $('bPlay').onclick = play;
 $('slider').oninput = e => go(+e.target.value);
 $('predict').onchange = () => { revealed.clear(); render(); };
 addEventListener('keydown', e => {
+  if (e.altKey || e.ctrlKey || e.metaKey) return; // 留給瀏覽器：上一頁、加書籤
   if (e.target.tagName === 'INPUT' && e.target.type !== 'range' && e.target.type !== 'checkbox') return;
   if (e.key === 'ArrowRight') { next(); e.preventDefault(); }
   else if (e.key === 'ArrowLeft') { go(cur - 1); e.preventDefault(); }
   else if (e.key === 'Home') go(0);
   else if (e.key === 'End') go(S.length - 1);
-  else if (e.key === ' ') { play(); e.preventDefault(); }
+  else if (e.key === ' ') {
+    if (e.target.closest?.('button,summary,a,input[type=checkbox]')) return; // 空白鍵歸目前焦點的控制項
+    play(); e.preventDefault();
+  }
   else if ((e.key === 'd' || e.key === 'D') && LAYERED) setDepth(depth % 3 + 1);
 });
 [...$('depth').children].forEach(b => b.classList.toggle('on', +b.dataset.d === depth));

@@ -54,7 +54,7 @@ P.chapter({ series, n: 2 })
 
 .section('把節點轉成裝置物件', {
   goal: '節點的位址、名字和指向節點的指標，都搬進一個 <code>platform_device</code>。',
-  problem: 'driver 只想呼叫 <code>platform_get_resource()</code> 拿位址和中斷號，不想自己解析 device tree。而且同一種 driver 有時由 device tree 建裝置，有時由 ACPI 建。建立裝置的人要先把資料轉成統一格式。' })
+  problem: 'driver 只想用 <code>platform_get_resource()</code> 拿位址、用 <code>platform_get_irq()</code> 拿中斷號，不想自己解析 device tree。而且同一種 driver 有時由 device tree 建裝置，有時由 ACPI 建。建立裝置的人要先把資料轉成統一格式。' })
 .code({ file: OFP, fn: 'static struct platform_device *of_platform_device_create_pdata(', from: 'if (!of_device_is_available(np) ||', to: 'return dev;', toNear: 186, focus: {
   av: 'if (!of_device_is_available(np) ||', flag: 'of_node_test_and_set_flag(np, OF_POPULATED))', alloc: { has: 'dev = of_device_alloc(np, bus_id, parent);', refs: ['conv-res', 'conv-of'] }, bus: 'dev->dev.bus = &platform_bus_type;', add: 'if (of_device_add(dev) != 0) {' } })
 .p('<code>status = "disabled"</code> 的節點在第一行就被擋掉。')
@@ -79,7 +79,7 @@ P.chapter({ series, n: 2 })
 .section('讓同一個節點只建一次裝置', {
   goal: '多條路徑都走訪同一棵樹時，不會建出兩個裝置。',
   problem: '走訪樹的不只開機 initcall。某些 driver 也會呼叫 <code>of_platform_populate()</code> 展開子節點。module 重載、overlay 更新也可能重走。需要一個記號。' })
-.p('<code>device_node._flags</code> 裡有兩個記號。<code>OF_POPULATED</code> 表示這個節點已經建過裝置。<code>OF_POPULATED_BUS</code> 表示子節點已經展開過。')
+.p('<code>device_node._flags</code> 裡有兩個記號。<code>OF_POPULATED</code> 表示這個節點不用再建裝置：通常是已經建過，也可能是開機早期就初始化好的中斷控制器或時鐘。<code>OF_POPULATED_BUS</code> 表示子節點已經展開過。')
 .p('前面程式的 <code>of_node_test_and_set_flag(np, OF_POPULATED)</code> 一步完成「檢查加設定」。建立失敗要清掉記號，之後才能重試：')
 .code({ file: OFP, fn: 'static struct platform_device *of_platform_device_create_pdata(', from: 'err_clear_flag:', to: 'return NULL;', toNear: 190, focus: { clr: 'of_node_clear_flag(np, OF_POPULATED);' } })
 .p('這個記號在 <code>virt</code> 上真的派上用場。GDB 看到進過建立函式的節點，除了 <code>platform-bus@c000000</code> 以外都<b>進了兩次</b>。第二次的呼叫端是 flash 的分割區解析：')

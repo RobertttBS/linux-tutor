@@ -59,7 +59,7 @@ P.chapter({ series: __dirname + '/series.json', n: 1 })
 .section('用共享頁把退出原因交給 user', {
   goal: '<code>KVM_RUN</code> 回來時，user 知道為什麼回來，需要的資料也拿到了。',
   problem: 'ioctl 的回傳值只有一個整數。guest 可能因為很多原因停下來：存取裝置、要求關機、出錯。有些還要雙向傳資料，例如 guest 讀裝置時，user 要把值交回去。' })
-.p('每個 vCPU fd 可以 <code>mmap</code> 出一個 <code>struct kvm_run</code>。kernel 和 user 讀寫同一塊記憶體。實驗程式的主迴圈是這樣：')
+.p('每個 vCPU fd 可以 <code>mmap</code> 出一個 <code>struct kvm_run</code>。kernel 和 user 讀寫同一塊記憶體。存取裝置而退出時，用到的是這幾個欄位：')
 .code({ file: 'include/uapi/linux/kvm.h', fn: '/* KVM_EXIT_MMIO */', from: '/* KVM_EXIT_MMIO */', to: '} mmio;', end: '} mmio;', title: 'struct kvm_run 裡給 MMIO 用的欄位', focus: { a: '__u64 phys_addr;', w: '__u8  is_write;' } })
 .p(`讀裝置時的協定分兩步。第一步 <code>KVM_RUN</code> 回來，${r('proto-who', 'user')} 看到 <code>is_write=0</code>，把值填進 <code>data</code>。第二步再呼叫一次 <code>KVM_RUN</code>，kernel 一進來先把值搬進 guest 的暫存器。看下圖的 w2 和 PC 各在哪一步才變：`)
 .fig({ type: 'anim', id: 'proto', title: '一條讀取指令，要兩次 KVM_RUN 才做完',

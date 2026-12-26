@@ -1,7 +1,7 @@
 {
   "title": "Ch3 開機",
   "subtitle": "從一顆 MMU 關著的 CPU，到第一個 user process",
-  "gist": "kernel 先記下交棒狀態、自己開 MMU、依相依順序叫起子系統，最後讓一個 kernel thread 變成 user 的 init。",
+  "gist": "kernel 先記下交棒狀態、自己開 MMU、依相依順序叫起子系統，最後讓 PID 1 執行 user 的 init。",
   "intro": "<p>這一章跟著同一顆開機 CPU，從第一條指令走到 <code>/init</code>。版本是 Linux 7.4、arm64。所有量測都在 QEMU <code>virt</code>（2 顆 cortex-a57）上用 GDB 跑出來。</p>",
   "variant": "Linux 7.4（87b69755cfd3），arm64，build B1；QEMU virt（TCG），cortex-a57 × 2，nokaslr",
   "map": {
@@ -90,12 +90,12 @@
         "a": "搬到一個 callee-saved 暫存器。kernel 用 x21。呼叫慣例保證被呼叫的函式不會弄壞它。"
       },
       "status": "written",
-      "minutes": 10,
+      "minutes": 11,
       "conclusions": [
         "手法：跨元件的交棒用一份固定格式的 header 加一份暫存器約定，兩邊可以各自改版。",
         "手法：在環境最原始的地方只做「記錄」，判斷和使用留到能跑 C 的時候。",
         "手法：先把硬體收斂到一個狀態，並記下原始狀態，後面的程式只需要處理一種情況。",
-        "手法：把「準備」和「切換」分成兩步，切換本身只剩一次暫存器寫入。"
+        "手法：把「準備」和「切換」分成兩步，切換時只剩裝上 table 基底，再撥開關。"
       ]
     },
     {

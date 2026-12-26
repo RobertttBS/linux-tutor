@@ -49,8 +49,8 @@ function parseNote(text, total) {
   const sections = new Map(), ticked = new Set();
   for (let n = from; n <= count; n++) sections.set(n, 'passed');
   for (const [, n, label] of text.matchAll(/^> - 第 (\d+) 節「.*」：(未完成|待複習|跳過)\s*$/gm)) if (sections.has(+n)) sections.set(+n, STATUS[label]);
-  // 使用者在 TODO 打勾，就算補完了
-  for (const [, box, verb, n] of text.matchAll(/^- \[([ xX])\] (複習|補上)第 (\d+) 節/gm)) {
+  // 使用者在 TODO 打勾，就算補完了。節後面要接「標題」，「複習第 2 節的走訪」這種記下的話題不算
+  for (const [, box, verb, n] of text.matchAll(/^- \[([ xX])\] (複習|補上)第 (\d+) 節「/gm)) {
     if (!sections.has(+n)) continue;
     sections.set(+n, box !== ' ' ? 'passed' : verb === '複習' ? 'review' : 'skipped');
     if (box !== ' ') ticked.add(+n);

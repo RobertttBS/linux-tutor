@@ -21,6 +21,7 @@ const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;',
 const PUBLIC = ['codestory', 'codeviz', 'tutor/web'];
 
 const READER_HOLD_MS = 10000; // 讀者自己操作動畫後，這段時間內家教不換步
+const TRANSCRIPT_MAX = 1e6; // 一堂課的逐字稿最多幾個字元；正常上課遠遠用不到
 const PLAY_LOST_MS = 60000; // 播放中每一步都會回報。這麼久沒有回報，代表頁面已經關掉或重新整理
 
 class HttpError extends Error { constructor(status, msg) { super(msg); this.status = status; } }
@@ -106,7 +107,10 @@ function createServer(cfg) {
     if (o && o !== `http://${req.headers.host}`) throw new HttpError(403, '只接受本機頁面的請求');
     let size = 0; const parts = [];
     for await (const c of req) { size += c.length; if (size > 64 * 1024) throw new HttpError(413, '內容太大'); parts.push(c); }
-    try { return JSON.parse(Buffer.concat(parts).toString('utf8') || '{}'); } catch { throw new HttpError(400, 'JSON 格式不對'); }
+    let body;
+    try { body = JSON.parse(Buffer.concat(parts).toString('utf8') || '{}'); } catch { /* 下面一起報錯 */ }
+    if (!body || typeof body !== 'object' || Array.isArray(body)) throw new HttpError(400, 'JSON 格式不對');
+    return body;
   }
 
   const find = id => { const x = lessons.get(id); if (!x) throw new HttpError(404, '這堂課已經不在了，請重新開始'); return x; };
@@ -252,15 +256,16 @@ function createServer(cfg) {
       if (err.length) throw new HttpError(409, `題庫和頁面對不上，請先執行 node tutor/check.js：${err[0]}`);
       const lesson = new Lesson({ id: crypto.randomUUID(), bank, start: Number(section), remote: remote === true });
       // 新課堂確定開得成，才結束舊的。換到另一回時，上過的部分存成筆記
-      const prev = activeRemote;
+      // API key 版也一樣：讀者可能沒按結束就離開上一頁，之後沒有別的機會存
+      const prev = remote === true ? activeRemote : activeLocal;
       let previous;
-      if (remote === true && prev && !prev.lesson.ended && (prev.lesson.bank.id !== id || hasActivity(prev))) {
+      if (prev && !prev.lesson.ended && (hasActivity(prev) || (prev.remote && prev.lesson.bank.id !== id))) {
         // 開錯回又馬上換走的，沒有東西可記，不留下空的筆記
         const endRes = hasActivity(prev) ? endLesson(prev) : (prev.lesson.ended = {});
         broadcast(prev, 'tool', 'end_session', endRes, prev.lesson.snapshot());
         if (endRes.file) previous = { bank: prev.lesson.bank.id, file: endRes.file };
       }
-      const x = { lesson, page, transcript: [], remote: remote === true, lastPoint: null, anims: new Map(), graded: new Map(), results: new Map(), answeredAt: new Map(), delivered: new Set() };
+      const x = { lesson, page, transcript: [], transcriptSize: 0, remote: remote === true, lastPoint: null, anims: new Map(), graded: new Map(), results: new Map(), answeredAt: new Map(), delivered: new Set() };
       lessons.set(lesson.id, x);
       const snap = lesson.snapshot();
       if (x.remote) { activeRemote = x; broadcast(x, 'start', 'start', snap, snap); } else activeLocal = x;
@@ -318,6 +323,7 @@ function createServer(cfg) {
     // 使用者在畫面上點選
     answer({ id, question_id, choice }) {
       const x = find(id);
+      if (x.lesson.ended) throw new HttpError(409, '這堂課已經結束'); // 筆記已經存了，再作答也不會記下
       const result = x.lesson.submitAnswer({ question_id, choice, source: 'click' });
       noteGraded(x, result);
       const snap = x.lesson.snapshot();
@@ -351,7 +357,12 @@ function createServer(cfg) {
     transcript({ id, lines }) {
       const x = find(id);
       if (!Array.isArray(lines)) throw new HttpError(400, 'lines 要是陣列');
-      x.transcript.push(...lines);
+      // 太長時丟掉後面的，仍然回 200：前端送失敗會放回佇列一直重送
+      for (const l of lines) {
+        if (x.transcriptSize > TRANSCRIPT_MAX) break;
+        x.transcriptSize += JSON.stringify(l).length;
+        x.transcript.push(x.transcriptSize > TRANSCRIPT_MAX ? { who: 'section', text: '逐字稿太長，之後的對話沒有記下' } : l);
+      }
       return {};
     },
     // 診斷用：只記事件和音量，不記說了什麼
@@ -369,8 +380,10 @@ function createServer(cfg) {
 
   const server = http.createServer(async (req, res) => {
     const json = (status, body) => { res.writeHead(status, { 'content-type': MIME['.json'], 'cache-control': 'no-store' }); res.end(JSON.stringify(body)); };
+    res.setHeader('content-security-policy', "frame-ancestors 'self'"); // 其他網站不能把本機頁面放進 iframe
     try {
       if (!localHost(req.headers.host)) throw new HttpError(403, '只接受 localhost');
+      if (!URL.canParse(req.url, 'http://localhost')) throw new HttpError(400, '網址格式不對');
       const { pathname } = new URL(req.url, 'http://localhost');
       if (pathname.startsWith('/api/tutor/')) {
         const name = pathname.slice('/api/tutor/'.length);
@@ -454,8 +467,8 @@ function createServer(cfg) {
   });
   /** 服務要關掉了：正在上的課先存成筆記，不然整堂都會不見 */
   server.saveActive = () => {
-    for (const x of [activeRemote, activeLocal]) {
-      if (!x || x.lesson.ended || !hasActivity(x)) continue;
+    for (const x of lessons.values()) { // API key 版的舊分頁可能還在上，所以全部都看
+      if (x.lesson.ended || !hasActivity(x)) continue;
       try { endLesson(x); } catch (e) { console.error(`筆記沒有存到：${e.message}`); }
     }
   };

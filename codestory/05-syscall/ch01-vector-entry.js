@@ -103,7 +103,7 @@ P.chapter({ series, n: 1 })
 .code({ file: E, fn: '.macro	kernel_entry, el', end: 'x23 - aborted PSTATE', from: 'stp	x0, x1, [sp, #16 * 0]', to: 'msr	sp_el0, tsk', title: 'kernel_entry（節錄：來自 EL0）', skip: [['stp	x4, x5, [sp, #16 * 2]', 'stp	x26, x27, [sp, #16 * 13]']], focus: {
   a: { has: 'stp	x0, x1, [sp, #16 * 0]', refs: ['r-x'] }, clr: 'clear_gp_regs', sp: { has: 'mrs	x21, sp_el0', refs: ['r-sp'] }, cur: 'msr	sp_el0, tsk' } })
 .p('存完之後 <code>clear_gp_regs</code> 把 x0–x29 全部寫成 0。user 的值從此只存在記憶體裡的 <code>pt_regs</code>。')
-.p(`接著 <code>SP_EL0</code> 有兩個用途輪替。先把它（user 的 sp）讀到 x21，再從 per-CPU 變數 <code>__entry_task</code> 取出目前的 <code>task_struct</code> 寫回 <code>SP_EL0</code>。第 4 章看過的 <code>current</code>，就是讀這個暫存器；每次進 kernel 時放進去一次；在 kernel 裡換任務時，<code>cpu_switch_to</code> 也用 <code>msr sp_el0</code> 換成下一個任務。`)
+.p(`接著 <code>SP_EL0</code> 有兩個用途輪替。先把它（user 的 sp）讀到 x21，再從 per-CPU 變數 <code>__entry_task</code> 取出目前的 <code>task_struct</code> 寫回 <code>SP_EL0</code>。第 4 章看過的 <code>current</code>，就是讀這個暫存器；每次從 user 進 kernel 時放進去一次；在 kernel 裡換任務時，<code>cpu_switch_to</code> 也用 <code>msr sp_el0</code> 換成下一個任務。`)
 .p('第二段收硬體留下的 pc 和狀態，並先把 <code>syscallno</code> 設成「不是系統呼叫」：')
 .code({ file: E, fn: '.macro	kernel_entry, el', end: 'x23 - aborted PSTATE', from: 'mrs	x22, elr_el1', to: 'str	w21, [sp, #S_SYSCALLNO]', title: 'kernel_entry（節錄：pc、狀態）', skip: [['stp	xzr, xzr, [sp, #S_STACKFRAME]', 'bl	__swpan_entry_el\\el']], focus: {
   e: 'mrs	x22, elr_el1', s: { has: 'stp	lr, x21, [sp, #S_LR]', refs: ['r-sp'] }, pc: { has: 'stp	x22, x23, [sp, #S_PC]', refs: ['r-pc'] }, no: { has: 'str	w21, [sp, #S_SYSCALLNO]', refs: ['r-no'] } } })

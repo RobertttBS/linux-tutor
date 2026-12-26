@@ -145,27 +145,27 @@
       "title": "限制一個 ring 能做的操作",
       "probe": {
         "id": "s2-probe",
-        "q": "沙箱用 seccomp 過濾一個行程能做的事。seccomp 在什麼時候檢查？它看得到什麼？",
+        "q": "沙箱用 seccomp 過濾一個行程能做的事。seccomp 在進入系統呼叫時檢查。它看得到什麼？",
         "options": [
           {
-            "text": "kernel 每次打開檔案時，看得到檔名",
+            "text": "看得到要開的檔名，可以逐檔決定",
             "level": "misconception",
-            "reply": "那比較像 LSM 的位置。seccomp 站在更前面的地方。往下讀時留意它站在哪一關。"
+            "reply": "檔名要等 kernel 去讀使用者記憶體才知道，seccomp 檢查時還沒讀。往下讀時留意它拿到的是什麼。"
           },
           {
-            "text": "進入系統呼叫時，看得到編號和參數",
+            "text": "看得到系統呼叫的編號和參數的值",
             "level": "solid",
             "reply": "對。往下讀時想：如果要做的事不寫在參數裡，而是寫在共享記憶體，它看得到嗎？"
           },
           {
-            "text": "進入系統呼叫時，也會讀指標指的內容",
+            "text": "看得到編號和參數，也讀指標指的內容",
             "level": "partial",
-            "reply": "時機對了。但它看到的只是參數的值，不會順著指標去讀。往下想這對 SQE 代表什麼。"
+            "reply": "編號和參數沒錯。但它看到的只是參數的值，不會順著指標去讀。往下想這對 SQE 代表什麼。"
           },
           {
             "text": "不確定",
             "level": "unsure",
-            "reply": "先想一想：行程要請 kernel 做事，通常得先經過哪一道門？"
+            "reply": "先想一想：行程呼叫 openat 時，直接交給 kernel 的是哪幾個值？"
           }
         ],
         "evidence": [
@@ -211,7 +211,7 @@
             {
               "text": "seccomp 禁開檔，io_uring 白名單只准讀取",
               "correct": true,
-              "why": "直接開檔由 seccomp 擋。寫在 SQE 裡的開檔，由 io_uring 自己的白名單在讀 SQE 時擋。"
+              "why": "直接開檔由 seccomp 擋。寫在 SQE 裡的開檔，由 io_uring 自己的白名單在讀 SQE 時擋。行程能自己建 ring，所以白名單要設在整個 task，而且要在它建 ring 之前設好。"
             },
             {
               "text": "seccomp 禁開檔，也禁 io_uring_setup",
@@ -237,8 +237,8 @@
       ],
       "reteach": "想像公司門口的警衛只檢查「你要去哪個部門」。你說要去收發室，警衛就放行。至於你交給收發室的信封裡寫了什麼，警衛沒有拆開看。比喻到這裡為止：真實的情況更麻煩，有的 ring 連門口都不必經過，就能把信封交進去。",
       "deeper": {
-        "q": "對整個 task 設的 io_uring 限制，會影響到哪些 ring？",
-        "a": "之後這個 task 建的每個 ring 都會繼承，fork 出的子行程也會複製一份。設定時要有 no_new_privs 或 CAP_SYS_ADMIN。"
+        "q": "要對整個 task 設 io_uring 限制，行程需要符合什麼條件？",
+        "a": "和 seccomp 的規矩一樣，要有 no_new_privs 或 CAP_SYS_ADMIN。設好之後，fork 出的子行程也會複製一份。"
       }
     },
     {

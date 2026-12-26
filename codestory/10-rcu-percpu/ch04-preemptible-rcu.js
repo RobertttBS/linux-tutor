@@ -102,7 +102,7 @@ P.chapter({ series, n: 4 })
   { cells: ['沒等寬限期就釋放', 'B2 的 KASAN：<code>slab-use-after-free</code>（本章 lab）'] },
   { cells: ['臨界區裡呼叫 <code>synchronize_rcu()</code>', 'lockdep：<code>Illegal synchronize_rcu()…</code>'] },
   { cells: ['指標帶出臨界區又沒拿 reference', 'KASAN，但只在剛好撞上時；靠 code review'] } ] })
-.conclude('<b>手法：把「呼叫前提」寫成可執行的斷言</b>，開除錯組態時檢查，正式組態不花成本。', { proof: '在 B2 跑 <code>mode=nolock</code> 印出 <code>rcu10.c:349 suspicious rcu_dereference_check() usage!</code>；B1 同一支程式沒有任何訊息。' })
+.conclude('<b>手法：把「呼叫前提」寫成可執行的斷言</b>，開除錯組態時檢查，正式組態不花成本。', { proof: '在 B2 跑 <code>mode=nolock</code> 印出 <code>rcu10.c:&lt;行號&gt; suspicious rcu_dereference_check() usage!</code>；B1 同一支程式沒有任何訊息。' })
 
 .verify('<p><code>apps/ch10-lab/lab.sh b1</code> 的 <code>mode=preempt</code>：讀者在 CPU1，寫者在 CPU0 呼叫 <code>synchronize_rcu()</code>，同時一個 <code>SCHED_FIFO</code> task 搶走讀者 50 ms。</p><pre>ch10 hog: SCHED_FIFO task takes cpu1\nch10 reader: nesting=1 blocked=1 on cpu1\nch10 reader: after unlock nesting=0 blocked=0\nch10 writer: synchronize_rcu took 261 ms\nch10-reader-105 [001] dN.2. 4.545718: rcu_preempt_task: rcu_preempt -639 105\nch10-reader-105 [001] d..1. 4.801238: rcu_unlock_preempted_task: rcu_preempt -639 105</pre><p>對照總目標：讀者被搶走時登記（第一個事件），寬限期在 CPU1 已經可以回報的情況下仍然等它，直到 unlock 時下串列（第二個事件）。時間、pid 和序號每次不同。</p>')
 .next('一般的 RCU 是全系統共用的，所以不准睡。可是有些讀者非睡不可，例如走訪時要配置記憶體的通知鏈。下一回看 SRCU 怎麼讓它們睡。')

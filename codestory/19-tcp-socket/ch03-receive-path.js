@@ -86,7 +86,7 @@ P.chapter({ series, n: 3 })
 .p('<code>copied_seq</code> 由讀的一方推進，<code>rcv_nxt</code> 由收封包推進，<code>rcv_wup</code> 在送出 ACK 時才跟上 <code>rcv_nxt</code>。所以 <code>rcv_nxt - rcv_wup</code> 是收了還沒 ACK 的量，第 4 節用它決定要不要馬上 ACK。')
 .aside('<p>收到資料後呼叫 <code>tcp_data_ready()</code>。它只在夠滿足 <code>SO_RCVLOWAT</code>、或緩衝快滿等情況才真的呼叫 <code>sk-&gt;sk_data_ready</code> 喚醒。<code>sk_data_ready</code> 是函式指標：epoll、BPF sockmap、kernel 內的使用者（NVMe/TCP 之類）都從這裡接手。</p>', { kind: 'deep' })
 .conclude('<b>手法：入列時就合併，把「每個封包一份開銷」攤成「每段連續資料一份」。</b>',
-  { proof: 'GDB：第一個資料段三個條件都中，但 <code>sk_forward_alloc=0</code>、小於 skb 的 <code>truesize</code>，所以跳回慢速路徑，<code>tcp_queue_rcv</code> 是從 <code>tcp_data_queue ← tcp_rcv_established</code> 進來的。第一個封包要先去記帳（第 6 回）。', cite: [IN, 'if ((int)skb->truesize > sk->sk_forward_alloc)'] })
+  { proof: 'GDB：第一個資料段的 <code>pred_flags</code> 不是 0、序號也相符，但 <code>sk_forward_alloc=0</code>、小於 skb 的 <code>truesize</code>，所以不能走完快速路徑，<code>tcp_queue_rcv</code> 是從 <code>tcp_data_queue ← tcp_rcv_established</code> 進來的。第一個封包要先去記帳（第 6 回）。', cite: [IN, 'if ((int)skb->truesize > sk->sk_forward_alloc)'] })
 
 .section('讓亂序的資料先按序號排好', {
   goal: '中間缺一段時，後面到的資料先存起來，缺口補上後一次接回去。',

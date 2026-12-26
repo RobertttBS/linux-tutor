@@ -85,7 +85,7 @@ P.chapter({ series, n: 5 })
 .fig(next)
 .p('結果就是最早的那一條。「最後的負責人」是最後推進 <code>jiffies</code> 的 CPU，第 4 節說明；它的上限就是第 1 回的 <code>max_idle_ns</code>。<code>need_resched</code> 不在圖裡，因為 <code>can_stop_idle_tick()</code> 已經先擋掉了。')
 .conclude('<b>手法：省電前把所有「靠週期中斷順便做」的事逐一列出來問。</b>漏掉一項就是難查的延遲。',
-  { proof: '<code>/proc/timer_list</code> 的 <code>idle_calls</code> 和 <code>idle_sleeps</code>：某次開機 CPU 0 是 187 和 141，不是每次進 idle 都停了 tick。' })
+  { proof: '<code>/proc/timer_list</code> 的 <code>idle_calls</code> 和 <code>idle_sleeps</code>：某次開機 CPU 0 是 187 和 141。盤點後決定停不停的有 187 次，其中 141 次算出可以停。直接保留 tick 的那幾圈不計入。' })
 
 .section('在睡下去之前不漏掉任何喚醒', {
   goal: '看清 idle 迴圈在哪裡停 tick，為什麼順序不能換。',
@@ -116,7 +116,7 @@ P.chapter({ series, n: 5 })
 .code({ file: TS, fn: 'static void tick_nohz_stop_tick(struct tick_sched *ts, int cpu)', from: 'ts->next_tick = expires;', to: 'HRTIMER_MODE_ABS_PINNED_HARD);', focus: {
   max: 'if (unlikely(expires == KTIME_MAX)) {', cancel: 'hrtimer_cancel(&ts->sched_timer);', start: 'hrtimer_start(&ts->sched_timer, expires,' }, title: 'tick_nohz_stop_tick()（節錄：改排）' })
 .conclude('<b>手法：單一負責人可以「放棄」，下一個路過的人認領</b>，不需要選舉。',
-  { proof: 'ftrace 看到 idle 時 <code>tick_nohz_handler</code> 的 hrtimer 從每 4 ms 改排到遠處（例如 <code>expires=1696000000</code>）。' })
+  { proof: 'ftrace 看到 idle 時 <code>tick_nohz_handler</code> 的 hrtimer 從每 4 ms 改排到遠處（例如 <code>expires=1696000000</code>）。這筆原始輸出沒有存檔。' })
 
 .section('醒來時把錯過的帳補上', {
   goal: '任何中斷把 CPU 叫醒，第一段程式讀到的 jiffies 就是對的。',
@@ -147,13 +147,13 @@ P.chapter({ series, n: 5 })
   problem: 'tick 停不停是一連串條件的結果，光看程式不知道現在卡在哪一個。' })
 .fig({ type: 'table', id: 'see', cols: ['看什麼', '回答什麼'], rows: [
   { cells: ['<code>/proc/interrupts</code> 的 arch_timer', '每顆 CPU 實際收到幾次'] }, { cells: ['<code>/proc/timer_list</code>', '<code>.nohz</code>、<code>.idle_calls</code>、<code>.idle_sleeps</code>、下一個到期的 timer 是誰'] },
-  { cells: ['<code>timer:tick_stop</code> tracepoint', '成功與否，以及擋住的相依'] }, { cells: ['dmesg 的 <code>NOHZ tick-stop error</code>', 'softirq 還 pending 時想停 tick'], cls: 'bad' } ] })
+  { cells: ['<code>timer:tick_stop</code> tracepoint', '停成功時會印。擋住的相依只有 <code>nohz_full=</code> 清單上的 CPU 會印'] }, { cells: ['dmesg 的 <code>NOHZ tick-stop error</code>', 'softirq 還 pending 時想停 tick'], cls: 'bad' } ] })
 .p('最後那一行由 <code>report_idle_softirq()</code> 印出。寫 driver 或網路程式時，在不對的脈絡 raise softirq 卻沒有人處理，就會看到它：')
 .code({ file: TS, fn: 'static bool report_idle_softirq(void)', from: 'if (ratelimit < 10) {', to: 'ratelimit++;', focus: { w: 'pr_warn("NOHZ tick-stop error: local softirq work is pending, handler #%02x!!!\\n",' }, title: 'report_idle_softirq()（節錄）' })
 .p('兩個開機參數可以當對照組。<code>nohz=off</code> 讓 tick 永遠不停。<code>highres=off</code> 讓 hrtimer 退回 tick 精度，但停 tick 照常。')
 .conclude('<b>手法：效能和省電問題先量「中斷次數」，再往下查誰讓 tick 留著。</b>',
   { proof: '<code>highres=off</code>：<code>.hres_active</code> 是 0，idle 視窗仍只有 46 和 47 次。' })
 
-.verify('<p><code>apps/ch16-lab test=ticks</code> 數 5 秒內的 timer 中斷：</p><pre>ch16 ticks in 5s, idle: cpu0=38 cpu1=46\nch16 ticks in 5s, busy-cpu1: cpu0=39 cpu1=1254</pre><p>忙碌的 CPU 1 收到約 5 × 250 = 1250 次；閒著的只有幾十次。實際數字每次不同。</p>')
+.verify('<p><code>apps/ch16-lab/run.sh</code> 的 <code>ticks</code> 段數 5 秒內的 timer 中斷：</p><pre>ch16 ticks in 5s, idle: cpu0=38 cpu1=46\nch16 ticks in 5s, busy-cpu1: cpu0=39 cpu1=1254</pre><p>忙碌的 CPU 1 收到約 5 × 250 = 1250 次；閒著的只有幾十次。實際數字每次不同。</p>')
 .next('idle CPU 睡到它的下一支 timer。如果那支 timer 其實可以給別人跑，CPU 就能睡得更久。下一回看 timer migration。')
 .emit();

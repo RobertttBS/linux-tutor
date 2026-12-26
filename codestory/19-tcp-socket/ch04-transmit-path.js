@@ -89,7 +89,7 @@ P.chapter({ series, n: 4 })
     { id: 's-wq', label: 'sk_write_queue', sub: '還沒送', w: 5, cls: 'data' } ],
   ptrs: [ { id: 's-una', label: 'snd_una', at: 's-rtx' }, { id: 's-nxt', label: 'snd_nxt', at: 's-wq' }, { id: 's-ws', label: 'write_seq', at: 's-wq:end' } ] })
 .p('為什麼用兩種結構：沒送的只從頭拿、從尾加，串列就夠。送了的要依序號找任意一段（SACK、重傳），用 rbtree。<code>packets_out</code> 從 0 變正（或原本掛的是 loss probe），才重新掛重傳計時器。')
-.aside('<p>clone 在 <code>__tcp_transmit_skb()</code> 裡。原 skb 已經是 cloned（例如重傳時上一份還在 qdisc）就改用 <code>pskb_copy()</code>。收到累積 ACK 時，<code>tcp_clean_rtx_queue()</code> 從樹的最小端移除整段被確認的 skb。</p>', { kind: 'deep' })
+.aside('<p>clone 在 <code>__tcp_transmit_skb()</code> 裡。原 skb 已經是 cloned（例如重傳時上一份還沒釋放，但已經不歸這個 socket）就改用 <code>pskb_copy()</code>。收到累積 ACK 時，<code>tcp_clean_rtx_queue()</code> 從樹的最小端移除整段被確認的 skb。</p>', { kind: 'deep' })
 .conclude('<b>手法：依存取型態選容器，同一個 skb 在生命週期中換一次容器。</b>',
   { proof: 'GDB 第一次進 <code>tcp_write_xmit</code> 時 <code>packets_out=0</code>。', cite: [OUT, 'skb = skb_clone(oskb, gfp_mask);'] })
 

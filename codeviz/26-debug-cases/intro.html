@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Code Walkthrough</title>
+<script>try { const t = localStorage.getItem('cs-theme'); if (t) document.documentElement.dataset.theme = t; } catch (e) {} // 沿用章節頁切換的深淺色；放在樣式前，開頁才不會閃</script>
 <style>
 :root{
   --bg:#f6f7f9; --panel:#fff; --ink:#1c2330; --mute:#616b7a; --line:#dfe3ea;
@@ -86,6 +87,7 @@ main.nocode #codeWrap{display:none}
 #code{flex:1;overflow:auto;background:var(--code-bg);font:13px/1.55 Consolas,"Cascadia Mono",monospace;border-radius:0 0 8px 8px}
 .ln{display:flex;white-space:pre;padding-right:12px}
 .ln a{flex:0 0 52px;text-align:right;padding-right:10px;color:var(--mute);text-decoration:none;user-select:none}
+.ln.act a{color:var(--ink)}
 .ln a:hover{color:var(--accent);text-decoration:underline}
 .ln.off{opacity:.35}
 .ln.act{background:var(--active);box-shadow:inset 3px 0 0 var(--accent)}
@@ -101,7 +103,7 @@ main.nocode #codeWrap{display:none}
 #say.ask{border-left-color:var(--need-ink);background:var(--need)}
 #say .hint{display:block;margin-top:6px;font-size:13px;color:var(--mute)}
 #say .acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
-#say a.drill{display:inline-block;padding:4px 12px;border-radius:6px;background:var(--accent);color:#fff;text-decoration:none;font-size:13px}
+#say a.drill{display:inline-block;padding:4px 12px;border-radius:6px;background:var(--accent);color:var(--panel);text-decoration:none;font-size:13px}
 #say .pend{display:inline-block;padding:3px 10px;border-radius:6px;border:1px dashed var(--mute);color:var(--mute);font-size:13px}
 #say details.qa{margin-top:8px;font-size:13px}
 #say details.qa summary{cursor:pointer;color:var(--need-ink)}
@@ -117,7 +119,7 @@ main.nocode #codeWrap{display:none}
 #say .cite{margin-top:6px;font-size:13px;color:var(--mute);font-family:var(--mono,monospace)}
 .depth{display:inline-flex;border:1px solid var(--line);border-radius:6px;overflow:hidden}
 .depth button{border:0;border-radius:0;padding:3px 9px;font-size:13px;background:var(--panel);color:var(--mute)}
-.depth button.on{background:var(--accent);color:#fff}
+.depth button.on{background:var(--accent);color:var(--panel)}
 .ans{margin-top:8px;padding:8px 10px;border-radius:6px;background:var(--good);color:var(--ink);font-size:14px;border-left:4px solid var(--good-ink)}
 .ans b.h{color:var(--good-ink);display:block;font-size:13px}
 #lanes{padding:8px 10px;display:flex}
@@ -268,7 +270,7 @@ td.chg{animation:fl .7s}
 footer{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 16px;border-top:1px solid var(--line);background:var(--panel)}
 footer button{border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:6px;padding:5px 12px;font:inherit;cursor:pointer}
 footer button:hover{border-color:var(--accent)}
-footer button.pri{background:var(--accent);border-color:var(--accent);color:#fff}
+footer button.pri{background:var(--accent);border-color:var(--accent);color:var(--panel)}
 footer input[type=range]{flex:1;min-width:80px;accent-color:var(--accent)}
 #count{font:13px Consolas,monospace;color:var(--mute);min-width:70px;text-align:right}
 label.tg{font-size:13px;color:var(--mute);display:flex;align-items:center;gap:4px;white-space:nowrap}
@@ -277,7 +279,16 @@ label.tg{font-size:13px;color:var(--mute);display:flex;align-items:center;gap:4p
   #left>#say{overflow:visible} #left>#codeWrap{flex:none;min-height:0}
   #code{max-height:260px} body{height:auto}
   .wide .kv{grid-template-columns:auto 1fr}
+  /* 按鈕固定在畫面底部，按「下一步」時不用離開說明；列印時不固定 */
+  footer{position:sticky;bottom:0;z-index:5}
+  html{scroll-padding-bottom:120px}
+  footer button,.phases button,.depth button{min-height:40px}
+  .depth button{min-width:40px}
+  #say a.drill{display:inline-flex;align-items:center;min-height:40px}
 }
+/* 橫放的大手機寬度超過 900px，觸控裝置一樣要好按 */
+@media (pointer:coarse){ footer button,.phases button,.depth button,label.tg{min-height:40px} }
+@media print{ footer{position:static} }
 @media (max-width:520px){
   header,main,footer{padding-left:16px;padding-right:16px}
   footer button{padding:5px 8px}
@@ -321,7 +332,7 @@ label.tg{font-size:13px;color:var(--mute);display:flex;align-items:center;gap:4p
   <label class="tg"><input type="checkbox" id="predict"> 預測模式</label>
 </footer>
 <script>
-const D = {"v":3,"kind":"intro","title":"抓 use-after-free 的五個角色","lanes":null,"panels":[{"id":"map","type":"diagram","title":"角色","layout":{"legend":{"arrow":"箭頭 = 由誰發起；「標記、記錄、扣住」是 KASAN 程式替物件做的"},"boxes":[{"id":"meta","label":"KASAN 紀錄","kind":"struct","at":[0,0],"span":[2.65,1.45],"fields":[{"id":"at","name":"alloc_track","off":""},{"id":"ft","name":"free_track","off":""}]},{"id":"qua","label":"quarantine","kind":"mem","at":[2.75,0],"span":[1.95,1.45],"fields":[{"id":"q","name":"佇列","off":""}]},{"id":"obj","label":"note 物件（kmalloc-64）","kind":"mem","at":[0,2.1],"span":[4.7,2.2],"fields":[{"id":"o0","name":"node","off":"+0"},{"id":"o16","name":"text","off":"+16"},{"id":"o24","name":"opens","off":"+24"},{"id":"o28","name":"name","off":"+28"}]},{"id":"mod","label":"notes module","kind":"code","at":[0,4.95],"span":[1.95,0.95],"value":true},{"id":"glob","label":"全域指標","kind":"struct","at":[2.75,4.95],"span":[1.95,0.95],"fields":[{"id":"last","name":"last","off":""}]},{"id":"sh","label":"shadow（1 格管 8 bytes）","kind":"mem","at":[0,6.55],"span":[4.7,1.82],"fields":[{"id":"s0","name":"+0","off":"[0]"},{"id":"s3","name":"+24","off":"[3]"},{"id":"s6","name":"+48","off":"[6]"}]},{"id":"rep","label":"回報","kind":"struct","at":[0,9.02],"span":[4.7,1.45],"fields":[{"id":"bt","name":"類型","off":""},{"id":"loc","name":"位置","off":""}]}],"links":[{"id":"call","verb":"配置／釋放／讀","from":"mod","to":"obj","kind":"call","label":""},{"id":"ptr","verb":"指向","from":"glob","to":"obj","kind":"mem-r","label":"指向"},{"id":"chk","from":"mod","to":"sh","kind":"mem-r","label":"檢查"},{"id":"poison","from":"obj","to":"sh","kind":"mem-w","label":"標記"},{"id":"rec","from":"obj","to":"meta","kind":"mem-w","label":"記錄"},{"id":"hold","from":"obj","to":"qua","kind":"mem-w","label":"扣住"},{"id":"fill","from":"rep","to":"sh","kind":"mem-r","label":"判讀"}]},"show":["meta","qua","obj","mod","glob","sh","rep","call","ptr","chk","poison","rec","hold","fill","meta.at","meta.ft","qua.q","obj.o0","obj.o16","obj.o24","obj.o28","glob.last","sh.s0","sh.s3","sh.s6","rep.bt","rep.loc"]}],"fns":{},"steps":[{"ph":"","fn":null,"line":null,"text":"案例是 \u003ccode>struct note\u003c/code>，放在 \u003ccode>kmalloc-64\u003c/code> 的一格。","exec":"concept","short":"物件","simple":"程式向系統要一塊記憶體，用完還回去。","P":{"map":{"focus":["mod"],"active":["call"]}}},{"ph":"","fn":null,"line":null,"text":"全域變數 \u003ccode>last\u003c/code> 沒有被清掉。這就是 use-after-free 的前提。","exec":"concept","short":"舊指標","simple":"還回去之後，別處可能還留著它的位址。","P":{"map":{"focus":["glob"],"active":["ptr"]}}},{"ph":"","fn":null,"line":null,"text":"generic KASAN：8 bytes 對 1 個影子位元組。編譯器在讀寫前插入查表。","exec":"concept","short":"影子表","simple":"另一張小表記著每一段能不能碰。","P":{"map":{"focus":["sh"],"active":["chk","poison"]}}},{"ph":"","fn":null,"line":null,"text":"回報的 \u003ccode>Allocated by\u003c/code>、\u003ccode>Freed by\u003c/code> 不是事後推理，是當時存的。","exec":"concept","short":"經歷紀錄","simple":"配置和釋放時各記一次是誰做的。","P":{"map":{"focus":["meta"],"active":["rec"]}}},{"ph":"","fn":null,"line":null,"text":"延後重用，舊指標才有機會在影子還是「已釋放」時被抓到。","exec":"concept","short":"扣住佇列","simple":"剛還回來的記憶體先不借出去。","P":{"map":{"focus":["qua"],"active":["hold"]}}},{"ph":"","fn":null,"line":null,"text":"類型來自影子值，經歷來自紀錄。","exec":"concept","ask":"如果沒有扣住佇列，影子表還抓得到這次讀取嗎？","answer":"重用之後影子又變成可讀，就抓不到了；重用之前仍抓得到。","link":{"href":"overview.html","label":"下一頁：整條路徑"},"short":"回報","simple":"查表不過就把手上的資料印出來。","P":{"map":{"focus":["rep"],"active":["fill"]}}}],"meta":{"encoding":"utf8","branch":"HEAD","commit":"87b69755cfd3","sha":"87b69755cfd30f028f8f8822a7f1ea88036f7d88","dirty":[],"generated":"2026-12-26 10:52","variant":"Linux 7.4（87b69755cfd3），arm64，build B2；案例 module apps/ch26-kasan","scale":"概念頁","gist":"另外開一張小表記哪些位元組能碰，每次讀寫前先查表。","model":null,"notes":[],"up":null,"files":[],"config":{"path":"builds/b2/.config","hash":"61c805552db4d3ef"},"count":{"run":0,"model":0,"narr":0,"concept":6}}};
+const D = {"v":3,"kind":"intro","title":"抓 use-after-free 的五個角色","lanes":null,"panels":[{"id":"map","type":"diagram","title":"角色","layout":{"legend":{"arrow":"箭頭 = 由誰發起；「標記、記錄、扣住」是 KASAN 程式替物件做的"},"boxes":[{"id":"meta","label":"KASAN 紀錄","kind":"struct","at":[0,0],"span":[2.65,1.45],"fields":[{"id":"at","name":"alloc_track","off":""},{"id":"ft","name":"free_track","off":""}]},{"id":"qua","label":"quarantine","kind":"mem","at":[2.75,0],"span":[1.95,1.45],"fields":[{"id":"q","name":"佇列","off":""}]},{"id":"obj","label":"note 物件（kmalloc-64）","kind":"mem","at":[0,2.1],"span":[4.7,2.2],"fields":[{"id":"o0","name":"node","off":"+0"},{"id":"o16","name":"text","off":"+16"},{"id":"o24","name":"opens","off":"+24"},{"id":"o28","name":"name","off":"+28"}]},{"id":"mod","label":"notes module","kind":"code","at":[0,4.95],"span":[1.95,0.95],"value":true},{"id":"glob","label":"全域指標","kind":"struct","at":[2.75,4.95],"span":[1.95,0.95],"fields":[{"id":"last","name":"last","off":""}]},{"id":"sh","label":"shadow（1 格管 8 bytes）","kind":"mem","at":[0,6.55],"span":[4.7,1.82],"fields":[{"id":"s0","name":"+0","off":"[0]"},{"id":"s3","name":"+24","off":"[3]"},{"id":"s6","name":"+48","off":"[6]"}]},{"id":"rep","label":"回報","kind":"struct","at":[0,9.02],"span":[4.7,1.45],"fields":[{"id":"bt","name":"類型","off":""},{"id":"loc","name":"位置","off":""}]}],"links":[{"id":"call","verb":"配置／釋放／讀","from":"mod","to":"obj","kind":"call","label":""},{"id":"ptr","verb":"指向","from":"glob","to":"obj","kind":"mem-r","label":"指向"},{"id":"chk","from":"mod","to":"sh","kind":"mem-r","label":"檢查"},{"id":"poison","from":"obj","to":"sh","kind":"mem-w","label":"標記"},{"id":"rec","from":"obj","to":"meta","kind":"mem-w","label":"記錄"},{"id":"hold","from":"obj","to":"qua","kind":"mem-w","label":"扣住"},{"id":"fill","from":"rep","to":"sh","kind":"mem-r","label":"判讀"}]},"show":["meta","qua","obj","mod","glob","sh","rep","call","ptr","chk","poison","rec","hold","fill","meta.at","meta.ft","qua.q","obj.o0","obj.o16","obj.o24","obj.o28","glob.last","sh.s0","sh.s3","sh.s6","rep.bt","rep.loc"]}],"fns":{},"steps":[{"ph":"","fn":null,"line":null,"text":"案例是 \u003ccode>struct note\u003c/code>，放在 \u003ccode>kmalloc-64\u003c/code> 的一格。","exec":"concept","short":"物件","simple":"程式向系統要一塊記憶體，用完還回去。","P":{"map":{"focus":["mod"],"active":["call"]}}},{"ph":"","fn":null,"line":null,"text":"全域變數 \u003ccode>last\u003c/code> 沒有被清掉。這就是 use-after-free 的前提。","exec":"concept","short":"舊指標","simple":"還回去之後，別處可能還留著它的位址。","P":{"map":{"focus":["glob"],"active":["ptr"]}}},{"ph":"","fn":null,"line":null,"text":"generic KASAN：8 bytes 對 1 個影子位元組。編譯器在讀寫前插入查表。","exec":"concept","short":"影子表","simple":"另一張小表記著每一段能不能碰。","P":{"map":{"focus":["sh"],"active":["chk","poison"]}}},{"ph":"","fn":null,"line":null,"text":"回報的 \u003ccode>Allocated by\u003c/code>、\u003ccode>Freed by\u003c/code> 不是事後推理，是當時存的。","exec":"concept","short":"經歷紀錄","simple":"配置和釋放時各記一次是誰做的。","P":{"map":{"focus":["meta"],"active":["rec"]}}},{"ph":"","fn":null,"line":null,"text":"延後重用，舊指標才有機會在影子還是「已釋放」時被抓到。","exec":"concept","short":"扣住佇列","simple":"剛還回來的記憶體先不借出去。","P":{"map":{"focus":["qua"],"active":["hold"]}}},{"ph":"","fn":null,"line":null,"text":"類型來自影子值，經歷來自紀錄。","exec":"concept","ask":"如果沒有扣住佇列，影子表還抓得到這次讀取嗎？","answer":"重用之後影子又變成可讀，就抓不到了；重用之前仍抓得到。","link":{"href":"overview.html","label":"下一頁：整條路徑"},"short":"回報","simple":"查表不過就把手上的資料印出來。","P":{"map":{"focus":["rep"],"active":["fill"]}}}],"meta":{"encoding":"utf8","branch":"HEAD","commit":"87b69755cfd3","sha":"87b69755cfd30f028f8f8822a7f1ea88036f7d88","dirty":[],"generated":"2026-12-26 15:13","variant":"Linux 7.4（87b69755cfd3），arm64，build B2；案例 module apps/ch26-kasan","scale":"概念頁","gist":"另外開一張小表記哪些位元組能碰，每次讀寫前先查表。","model":null,"notes":[],"up":null,"files":[],"config":{"path":"builds/b2/.config","hash":"61c805552db4d3ef"},"count":{"run":0,"model":0,"narr":0,"concept":6}}};
 const S = D.steps, M = D.meta;
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -1133,12 +1144,16 @@ $('bPlay').onclick = play;
 $('slider').oninput = e => go(+e.target.value);
 $('predict').onchange = () => { revealed.clear(); render(); };
 addEventListener('keydown', e => {
+  if (e.altKey || e.ctrlKey || e.metaKey) return; // 留給瀏覽器：上一頁、加書籤
   if (e.target.tagName === 'INPUT' && e.target.type !== 'range' && e.target.type !== 'checkbox') return;
   if (e.key === 'ArrowRight') { next(); e.preventDefault(); }
   else if (e.key === 'ArrowLeft') { go(cur - 1); e.preventDefault(); }
   else if (e.key === 'Home') go(0);
   else if (e.key === 'End') go(S.length - 1);
-  else if (e.key === ' ') { play(); e.preventDefault(); }
+  else if (e.key === ' ') {
+    if (e.target.closest?.('button,summary,a,input[type=checkbox]')) return; // 空白鍵歸目前焦點的控制項
+    play(); e.preventDefault();
+  }
   else if ((e.key === 'd' || e.key === 'D') && LAYERED) setDepth(depth % 3 + 1);
 });
 [...$('depth').children].forEach(b => b.classList.toggle('on', +b.dataset.d === depth));

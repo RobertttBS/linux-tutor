@@ -128,7 +128,7 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
 .conclude('<b>手法：讓除錯模式關掉最佳化</b>，讓每次操作都走檢查。代價是行為和時序都變了，競爭型 bug 可能因此消失。',
   { proof: '實測（lab）：<code>sheaf_capacity</code> 28 變 0，<code>objs_per_slab</code> 16 變 14。', cite: [SL, 'For debug caches, all allocations are forced to go through a list_lock'] })
 
-.verify('<p>跑 module <code>mode=slub</code> 和 <code>verify/run.sh ch11-slub-b1</code>。</p>' +
+.verify('<p>跑 module <code>mode=slub</code>（指令和第 2 回的驗收相同，<code>run.sh</code> 會依序跑所有 mode）和 <code>verify/run.sh ch11-slub-b1</code>。</p>' +
   '<pre>ch11 free then alloc returns the same object: 1\nch11 1000 objects live in 63 slabs; objs[1]-objs[0]=-256\n  object_size: 256  slab_size: 256  objs_per_slab: 16  order: 0  sheaf_capacity: 28\nch11 kmalloc-64       size=64 order=0 objs=64 sheaf_capacity=60\nch11 kmalloc-256      size=256 order=0 objs=16 sheaf_capacity=28\nch11 kmalloc-4k       size=4096 order=3 objs=8 sheaf_capacity=4\nch11 kmem_cache       size=256 order=0 objs=16 sheaf_capacity=0</pre>' +
   '<p>對照目標：小物件從陣列拿；相鄰配置差 256 位元組、方向往下，因為 sheaf 是從尾端取。<code>kmem_cache</code> 自己是開機時建立的 cache，沒有 sheaf。</p>')
 .next('四層快取都講完了。最後回到呼叫端：你該用哪個 API，給哪個 GFP 旗標？寫錯了怎麼發現？')

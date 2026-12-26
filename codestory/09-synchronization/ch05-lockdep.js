@@ -14,14 +14,14 @@ P.chapter({ series: C.series, n: 5 })
 .p('lockdep 用 <b>lock class</b>：同一個初始化位置建立的鎖算同一類。作法是讓初始化巨集在呼叫處放一個 static 變數，它的<b>位址</b>就是類別身分：')
 .code({ file: MX, fn: '#define mutex_init(mutex)', end: '} while (0)', focus: { k: { has: 'static struct lock_class_key __key;', refs: ['k-key'] }, n: '__mutex_init((mutex), #mutex, &__key);' } })
 .fig({ type: 'flow', id: 'cls', title: '多個實例，一個類別', nodes: [
-    { id: 'k-a', label: 'inode A 的鎖', col: 1, row: 1, kind: 'mem' }, { id: 'k-b', label: 'inode B 的鎖', col: 2, row: 1, kind: 'mem' },
+    { id: 'k-a', label: '物件 A 的鎖', col: 1, row: 1, kind: 'mem' }, { id: 'k-b', label: '物件 B 的鎖', col: 2, row: 1, kind: 'mem' },
     { id: 'k-key', label: 'static __key', sub: '一個初始化位置', col: 1, row: 2, span: 2, kind: 'note' },
     { id: 'k-cls', label: 'struct lock_class', sub: 'locks_after / locks_before / usage_mask', col: 1, row: 3, span: 2, kind: 'stack' } ],
   edges: [ { from: 'k-a', to: 'k-key', kind: 'pass' }, { from: 'k-b', to: 'k-key', kind: 'pass' }, { from: 'k-key', to: 'k-cls', kind: 'pass' } ] })
 .p('類別第一次被用到時，<code>register_lock_class()</code> 建一個 <code>struct lock_class</code>。它有兩條邊串列：<code>locks_after</code>（拿著我時又拿過誰）和 <code>locks_before</code>，還有一個記錄使用情境的 <code>usage_mask</code>。')
-.aside('<p>靜態宣告的鎖（<code>DEFINE_MUTEX</code>）直接用鎖本身的位址當 key。同一類的兩把鎖需要巢狀拿時（例如父目錄和子目錄），要用 <code>mutex_lock_nested(lock, subclass)</code> 告訴 lockdep 層級，否則它會以為你遞迴拿同一把鎖。</p>', { kind: 'deep' })
+.aside('<p>靜態宣告的鎖（<code>DEFINE_MUTEX</code>）直接用鎖本身的位址當 key。同一類的兩把鎖需要巢狀拿時（例如父目錄和子目錄），要用 <code>mutex_lock_nested(lock, subclass)</code> 告訴 lockdep 層級，否則它會以為你遞迴拿同一把鎖。</p><p>初始化後也可以用 <code>lockdep_set_class()</code> 換掉類別。inode 就是這樣：<code>i_lock</code> 和 <code>i_rwsem</code> 的 key 放在檔案系統類型（<code>file_system_type</code>）裡，所以不同類型檔案系統的 inode 不同類。目錄的 <code>i_rwsem</code> 預設再另成一類。</p>', { kind: 'deep' })
 .conclude('<b>手法：把「實例」抽象成「類別」，一次觀察就涵蓋所有實例。</b>代價是類別內的順序要你用 subclass 自己宣告。',
-  { proof: 'B2 開機後 <code>/proc/lockdep_stats</code> 顯示 <code>lock-classes: 732</code>，上限 8192。', cite: [DOC, 'The basic object the validator operates upon'] })
+  { proof: 'B2 開機後 <code>/proc/lockdep_stats</code> 顯示 <code>lock-classes: 732</code>，上限 8192。', cite: [[DOC, 'The basic object the validator operates upon'], ['fs/inode.c', 'lockdep_set_class(&inode->i_rwsem, &sb->s_type->i_mutex_key);'], ['fs/inode.c', '&type->i_mutex_dir_key);']] })
 
 .section('記下誰在誰之後，出現環就回報', {
   goal: '不需要兩條路徑真的同時跑，只要各跑過一次就抓到 AB-BA。',
@@ -130,6 +130,6 @@ P.chapter({ series: C.series, n: 5 })
 .conclude('<b>送 patch 前用 lockdep kernel 把你改過的路徑（含錯誤路徑）跑過，並確認 <code>debug_locks</code> 還是 1。</b>',
   { proof: '每個情境跑完 <code>/proc/lockdep_stats</code> 的 <code>debug_locks</code> 由 1 變 0。' })
 
-.verify('<p>跑本章的 lab（B2）。四個情境各開機一次，完整輸出在 <code>apps/ch09-lockdep/output-*.txt</code>。其中 <code>abba</code>、<code>irq</code> 對應本回：</p><pre>abba: WARNING: possible circular locking dependency detected     debug_locks: 0\nirq:  WARNING: inconsistent lock state                          debug_locks: 0</pre><p>兩個情境都沒有真的死結，程式都跑到 <code>ch09 lockdep end</code>。</p>')
+.verify('<p>跑本章的 lab（B2）。五個情境各開機一次，完整輸出在 <code>apps/ch09-lockdep/output-*.txt</code>。其中 <code>abba</code>、<code>irq</code> 對應本回：</p><pre>abba: WARNING: possible circular locking dependency detected     debug_locks: 0\nirq:  WARNING: inconsistent lock state                          debug_locks: 0</pre><p>兩個情境都沒有真的死結，程式都跑到 <code>ch09 lockdep end</code>。</p>')
 .next('知道底層怎麼運作，最後回到寫程式的人：今天要加一把鎖，選哪種、怎麼寫才不漏解鎖、在即時 kernel 上會不會壞。')
 .emit();

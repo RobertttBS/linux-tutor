@@ -10,7 +10,7 @@ C.chapter(4)
   problem: '一般 socket 收包要把資料從 kernel buffer 複製到 user buffer，每次 <code>recv</code> 還要一次系統呼叫。要共用記憶體，雙方的虛擬位址不同，而且 kernel 在 softirq 裡不能缺頁。另外，一塊 buffer 現在歸誰，要有明確的規則。' })
 .p('這塊記憶體叫 <b>UMEM</b>，切成固定大小的 chunk。使用者空間用 <code>mmap</code> 配好，再用 <code>setsockopt(XDP_UMEM_REG)</code> 交給 kernel。kernel 把每一頁釘住：')
 .code({ file: 'net/xdp/xdp_umem.c', fn: 'static int xdp_umem_pin_pages(struct xdp_umem *umem, unsigned long address)', from: 'npgs = pin_user_pages(address, umem->npgs,', to: 'npgs = pin_user_pages(address, umem->npgs,', focus: { pin: 'npgs = pin_user_pages(address, umem->npgs,' } })
-.p('釘住的頁計入 <code>RLIMIT_MEMLOCK</code>。chunk 大小要在 2048 和一頁之間；aligned 模式還要是 2 的次方。傳遞時只用<b>相對 UMEM 開頭的偏移</b>，所以兩邊的位址不同也沒關係。')
+.p('釘住的頁計入 <code>RLIMIT_MEMLOCK</code>，超過時回 <code>-ENOBUFS</code>；有 <code>CAP_IPC_LOCK</code> 的行程不受限。chunk 大小要在 2048 和一頁之間；aligned 模式還要是 2 的次方。傳遞時只用<b>相對 UMEM 開頭的偏移</b>，所以兩邊的位址不同也沒關係。')
 .p('所有權用四個 ring 傳遞。每個 ring 只能有一個生產者、一個消費者，這是使用時要守的規則：')
 .fig({ type: 'table', id: 'rings', title: '四個 ring', cols: ['ring', '內容', '生產者 → 消費者', '意思'], rows: [
   { id: 'r-fq', cells: ['fill（FQ）', '<code>u64</code> addr', 'user → kernel', '這塊空的給你收包'] },

@@ -108,12 +108,13 @@ C.chapter(6)
 
 
 .section('接收別的裝置轉過來的封包', {
-  goal: '任何 CPU 轉來的 frame 都能送出，而且不拿鎖。',
+  goal: '轉來的 frame 能直接送出而且不拿鎖，並知道哪些 CPU 會送不出去。',
   problem: 'devmap 的 flush 在來源裝置的 NAPI 裡呼叫目標的 <code>ndo_xdp_xmit</code>。好幾顆 CPU 可能同時呼叫。frame 的記憶體又是別人配的，目標網卡沒做過 DMA map。' })
 .p('mlx5 依目前的 CPU 編號挑一個 SQ：')
 .code({ title: 'mlx5e_xdp_xmit（節錄）', file: XDP, fn: 'int mlx5e_xdp_xmit(struct net_device *dev, int n, struct xdp_frame **frames,', from: 'sq_num = smp_processor_id();', to: 'xdptxd->len, DMA_TO_DEVICE);',
   focus: { cpu: 'sq_num = smp_processor_id();', lim: 'if (unlikely(sq_num >= priv->channels.num))', sq: 'sq = priv->channels.c[sq_num]->xdpsq;', map: 'xdptxd->dma_addr = dma_map_single(sq->pdev, xdptxd->data,' } })
-.p('一顆 CPU 一個 <code>xdpsq</code>，所以不用鎖。代價寫在第二行檢查：channel 數比 CPU 編號少時，那顆 CPU 上的 redirect 一律回 <code>-ENXIO</code>。用 <code>ethtool -L</code> 把 channel 調小後要注意。')
+.p('一顆 CPU 一個 <code>xdpsq</code>，所以不用鎖。代價寫在第二行檢查：CPU 編號大於或等於 channel 數時，那顆 CPU 上的 redirect 一律回 <code>-ENXIO</code>。用 <code>ethtool -L</code> 把 channel 調小後要注意。')
+.p('目標網卡自己也要掛 XDP 程式，driver 才會建 <code>xdpsq</code> 並宣告 <code>NETDEV_XDP_ACT_NDO_XMIT</code>。沒掛時走不到這個函式，在第 3 回的排入階段就回 <code>-EOPNOTSUPP</code>。')
 .p('下圖假設有 4 顆 CPU、channel 只有 3 個，看 CPU 3 會怎樣。')
 .fig({ type: 'tree', id: 'pick', title: '用 CPU 編號挑佇列，各用各的，所以不用鎖',
   alt: 'CPU 0、1、2 各用 channel 0、1、2 的 xdpsq。channel 只有 3 個，CPU 3 沒有對應的佇列，回 -ENXIO',

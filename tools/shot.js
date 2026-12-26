@@ -58,10 +58,13 @@ async function browser(fn) {
       proc.on('exit', c => { clearTimeout(t); no(new Error(`Chrome 提早結束 (${c})\n${b}`)); });
     });
     const ws = new WebSocket(url), wait = new Map(), evs = [];
+    let dead = null; // Chrome 中途結束時，等待中的都要失敗；不然程式會安靜地以 0 結束
+    ws.onclose = () => { dead = new Error('Chrome 中途結束，後面的沒有做完'); for (const w of [...wait.values(), ...evs.splice(0)]) w.no(dead); wait.clear(); };
     await new Promise((ok, no) => { ws.onopen = ok; ws.onerror = () => no(new Error('連不上 Chrome')); });
+    const event = name => new Promise((ok, no) => (dead ? no(dead) : evs.push({ name, ok, no })));
     let id = 0;
     ws.onmessage = m => { const d = JSON.parse(m.data); if (d.id) { const w = wait.get(d.id); wait.delete(d.id); d.error ? w.no(new Error(d.error.message)) : w.ok(d.result); } else for (const e of evs.splice(0)) (e.name === d.method ? e.ok(d.params) : evs.push(e)); };
-    const raw = (method, params = {}, sessionId) => new Promise((ok, no) => { wait.set(++id, { ok, no }); ws.send(JSON.stringify({ id, method, params, sessionId })); });
+    const raw = (method, params = {}, sessionId) => new Promise((ok, no) => { if (dead) return no(dead); wait.set(++id, { ok, no }); ws.send(JSON.stringify({ id, method, params, sessionId })); });
     const { targetInfos } = await raw('Target.getTargets');
     const { sessionId } = await raw('Target.attachToTarget', { targetId: targetInfos.find(t => t.type === 'page').targetId, flatten: true });
     const send = (m, p) => raw(m, p, sessionId);
@@ -70,10 +73,8 @@ async function browser(fn) {
     const open = async (u, { width, height = 900, theme, scale = 1 }) => {
       await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: scale, mobile: false });
       await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: theme }, { name: 'prefers-reduced-motion', value: 'reduce' }] });
-      await send('Page.navigate', { url: 'about:blank' });
-      const done = new Promise(ok => evs.push({ name: 'Page.loadEventFired', ok }));
-      await done; const d2 = new Promise(ok => evs.push({ name: 'Page.loadEventFired', ok }));
-      await send('Page.navigate', { url: u }); await d2;
+      await send('Page.navigate', { url: 'about:blank' }); await event('Page.loadEventFired');
+      await Promise.all([event('Page.loadEventFired'), send('Page.navigate', { url: u })]);
       await js(`document.fonts.ready.then(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))))`);
     };
     const shot = async (out, clip) => { const r = await send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: !!clip, ...(clip ? { clip: { ...clip, scale: 1 } } : {}) }); fs.mkdirSync(path.dirname(path.resolve(out)), { recursive: true }); fs.writeFileSync(out, Buffer.from(r.data, 'base64')); console.log('wrote ' + path.resolve(out)); };

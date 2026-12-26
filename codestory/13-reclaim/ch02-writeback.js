@@ -124,7 +124,7 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
 .p('在有開 cgroup writeback 的 cgroup 裡（ext4 支援），同樣兩個條件會再用 cgroup 自己的可用記憶體算一次。所以有記憶體上限時，寫回可能更早開始。這個實驗沒有放進 cgroup，只看全機這一層。', { cite: [PW, 'return domain_over_bg_thresh(&mdtc);'] })
 .aside('<p>那次寫出的額度 <code>to_write=6144</code> 來自 <code>writeback_chunk_size()</code>：取「裝置寫速的一半」和「髒頁上限的 1/8」較小者，加上 1024 再向下對齊 1024。本次 45325/8 = 5665，得 6144。</p>', { kind: 'deep' })
 .conclude('<b>調寫回行為時，先看是哪個條件成立。</b>全機比例只是其中一個。',
-  { proof: '<code>writeback_single_inode: ... age=40 index=6144 to_write=6144 wrote=6144</code>；10 秒後 <code>cachestat</code> 回 <code>dirty=2048</code>，20 秒後 <code>dirty=0</code>。裝置份額的實際值沒有直接量到；上表的份額欄是套下限公式算的。', cite: [PW, 'if (dtc->wb_dirty > dtc->wb_bg_thresh)'] })
+  { proof: '<code>writeback_single_inode: ... index=6144 to_write=6144 wrote=6144</code>；10 秒後 <code>cachestat</code> 回 <code>dirty=2048</code>，20 秒後 <code>dirty=0</code>。裝置份額的實際值沒有直接量到；上表的份額欄是套下限公式算的。', cite: [PW, 'if (dtc->wb_dirty > dtc->wb_bg_thresh)'] })
 
 .section('寫出中的頁另外做記號', {
   goal: '寫回進行中，新的寫入不會遺失，想等寫完的人也等得到。',
@@ -161,7 +161,7 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
   skip: [['if (pause < min_pause) {', 'break;', ], ['if (unlikely(pause > max_pause)) {', 'pause = max_pause;'], ['trace_balance_dirty_pages(wb,', 'start_time);']],
   focus: { rate: 'task_ratelimit = ((u64)dirty_ratelimit * sdtc->pos_ratio) >>', per: 'period = HZ * pages_dirtied / task_ratelimit;', sleep: 'io_schedule_timeout(pause);' } })
 .p('<code>dirty_ratelimit</code> 是這顆裝置目前撐得住的基本速率。<code>pos_ratio</code> 是修正係數：髒頁比目標多，係數小於 1；比目標少，大於 1。<b>基本週期 <code>period</code> = 剛弄髒的頁數 / 允許速率。</b>真正睡的 <code>pause</code> 還要扣掉上次暫停以來行程自己花掉的時間（think time）。扣完小於下限 <code>min_pause</code> 就這次不睡，大於 <code>max_pause</code> 就截到上限。所以越接近上限睡越久，是連續的斜坡，不是一道牆。')
-.p('實驗 <code>throttle</code> 設 <code>dirty_bytes</code> = 8 MiB（2048 頁）、<code>dirty_background_bytes</code> = 4 MiB（1024 頁），freerun 線就在 1536 頁。背景寫回從 1024 頁就開始，到 1536 頁為止都不管寫入者。看超過之後 <code>pos_ratio</code> 怎麼降：')
+.p('實驗 <code>throttle</code> 設 <code>dirty_bytes</code> = 8 MiB（2048 頁）、<code>dirty_background_bytes</code> = 4 MiB（1024 頁），freerun 線就在 1536 頁。背景寫回從 1024 頁就開始，到 1536 頁為止都不管寫入者。和 freerun 線、目標、上限比較時，「髒頁數」是 <code>Dirty</code> 加 <code>Writeback</code>；背景寫回那條線只算 <code>Dirty</code>。看超過之後 <code>pos_ratio</code> 怎麼降：', { cite: [PW, 'domain_dirty_avail(dtc, true);'] })
 .fig({ type: 'tree', id: 'th', title: '越靠近上限，准許的寫入速度越低', alt: '髒頁從 1536 增加到 2048，准許速度從基本速率的 2 倍，經 1 倍，降到 0',
   width: 390, height: 262, legend: '高度是基本速率的倍數，照公式算出來，不是實測。只算髒頁總量這一項，實際還會依這顆裝置的髒頁數修正。',
   items: { c0: thCol(50, 120, 'ok'), c1: thCol(120, 67.5, 'ok'), c2: thCol(190, 60, 'accent'), c3: thCol(260, 52.5, 'warn'), c4: B(330, 174, 50, 4, '', { tone: 'red' }),

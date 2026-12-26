@@ -1,6 +1,6 @@
 # 補圖 subagent 共用說明
 
-repo：`/Users/robert/Desktop/linux-tutor`。原始碼：`/Volumes/LinuxSrc/linux`（v7.4，只讀）。
+repo：目前的工作目錄（linux-tutor 根目錄）。原始碼：`/Volumes/LinuxSrc/linux`（v7.4，只讀）。
 讀者：修過作業系統課、沒讀過 Linux 原始碼的大學生和碩士生。目標：每個真正難懂的地方都有一張好圖，不湊數。
 
 ## 所有角色的限制

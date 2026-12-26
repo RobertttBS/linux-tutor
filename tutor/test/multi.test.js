@@ -3,9 +3,11 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
+const net = require('net');
+const { spawn } = require('child_process');
 const path = require('path');
 const { REPO, loadPage, sectionText } = require('../lib/page');
-const { checkBank, listLessons, resolveLesson, nextLesson, lessonName } = require('../lib/bank');
+const { checkBank, listLessons, loadBank, resolveLesson, nextLesson, lessonName } = require('../lib/bank');
 const { makeBank, makeRepo, rig } = require('./fixture');
 
 const A = '02-data-structures/04-xarray', B = '02-data-structures/05-maple-tree', C = '03-boot/01-primary-entry';
@@ -32,6 +34,35 @@ test('listLessons 依章、回的數字排序；nextLesson 可以跨章，最後
   assert.equal(nextLesson(A, repo).id, B);
   assert.equal(nextLesson(B, repo).id, C);
   assert.equal(nextLesson(TEN, repo), null);
+});
+
+test('listLessons 只掃一次題庫資料夾；loadBank 仍擋掉題庫以外的路徑', t => {
+  const { repo } = makeRepo(t, [A, B, C]), real = fs.readdirSync;
+  let scans = 0;
+  fs.readdirSync = (...a) => { scans++; return real(...a); };
+  try { assert.equal(listLessons(repo).length, 3); } finally { fs.readdirSync = real; }
+  assert.equal(scans, 3); // bank/ 和兩章的資料夾
+  fs.writeFileSync(path.join(repo, 'tutor', 'x.json'), '{}');
+  fs.writeFileSync(path.join(repo, 'x.json'), '{}');
+  for (const id of ['../x', '../../x', `${A.split('/')[0]}/../../x`, `${A}x`, '', undefined]) assert.throws(() => loadBank(id, repo), /沒有這份題庫/, String(id));
+});
+
+test('收到停止訊號時，正在上的課先存成筆記', async t => {
+  const { repo } = makeRepo(t, [A]), dir = path.join(repo, 'n');
+  const port = await new Promise(r => { const s = net.createServer().listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => r(p)); }); });
+  const child = spawn(process.execPath, [path.join(repo, 'tutor', 'server.js')], { env: { ...process.env, TUTOR_PORT: String(port), NOTES_DIR: dir }, stdio: ['ignore', 'pipe', 'inherit'] });
+  t.after(() => child.kill('SIGKILL'));
+  const exit = new Promise(r => child.on('exit', r));
+  await new Promise((r, j) => { child.stdout.once('data', r); child.once('exit', () => j(new Error('服務沒有啟動'))); });
+  const post = async (n, body) => (await fetch(`http://127.0.0.1:${port}/api/tutor/${n}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })).json();
+  const { id } = await post('start', { bank: A, remote: true });
+  const { result } = await post('tool', { id, name: 'show_question', args: { kind: 'probe' } });
+  await post('answer', { id, question_id: result.question_id, choice: 'A' });
+  child.kill('SIGTERM');
+  assert.equal(await exit, 0);
+  const files = fs.readdirSync(dir).filter(f => f.endsWith('.md'));
+  assert.equal(files.length, 1);
+  assert.match(fs.readFileSync(path.join(dir, files[0]), 'utf8'), /一開始的想法/);
 });
 
 test('resolveLesson：每種寫法、只有章、不存在、沒題庫', t => {

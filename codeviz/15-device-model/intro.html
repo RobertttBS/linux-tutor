@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Code Walkthrough</title>
+<script>try { const t = localStorage.getItem('cs-theme'); if (t) document.documentElement.dataset.theme = t; } catch (e) {} // 沿用章節頁切換的深淺色；放在樣式前，開頁才不會閃</script>
 <style>
 :root{
   --bg:#f6f7f9; --panel:#fff; --ink:#1c2330; --mute:#616b7a; --line:#dfe3ea;
@@ -86,6 +87,7 @@ main.nocode #codeWrap{display:none}
 #code{flex:1;overflow:auto;background:var(--code-bg);font:13px/1.55 Consolas,"Cascadia Mono",monospace;border-radius:0 0 8px 8px}
 .ln{display:flex;white-space:pre;padding-right:12px}
 .ln a{flex:0 0 52px;text-align:right;padding-right:10px;color:var(--mute);text-decoration:none;user-select:none}
+.ln.act a{color:var(--ink)}
 .ln a:hover{color:var(--accent);text-decoration:underline}
 .ln.off{opacity:.35}
 .ln.act{background:var(--active);box-shadow:inset 3px 0 0 var(--accent)}
@@ -101,7 +103,7 @@ main.nocode #codeWrap{display:none}
 #say.ask{border-left-color:var(--need-ink);background:var(--need)}
 #say .hint{display:block;margin-top:6px;font-size:13px;color:var(--mute)}
 #say .acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
-#say a.drill{display:inline-block;padding:4px 12px;border-radius:6px;background:var(--accent);color:#fff;text-decoration:none;font-size:13px}
+#say a.drill{display:inline-block;padding:4px 12px;border-radius:6px;background:var(--accent);color:var(--panel);text-decoration:none;font-size:13px}
 #say .pend{display:inline-block;padding:3px 10px;border-radius:6px;border:1px dashed var(--mute);color:var(--mute);font-size:13px}
 #say details.qa{margin-top:8px;font-size:13px}
 #say details.qa summary{cursor:pointer;color:var(--need-ink)}
@@ -117,7 +119,7 @@ main.nocode #codeWrap{display:none}
 #say .cite{margin-top:6px;font-size:13px;color:var(--mute);font-family:var(--mono,monospace)}
 .depth{display:inline-flex;border:1px solid var(--line);border-radius:6px;overflow:hidden}
 .depth button{border:0;border-radius:0;padding:3px 9px;font-size:13px;background:var(--panel);color:var(--mute)}
-.depth button.on{background:var(--accent);color:#fff}
+.depth button.on{background:var(--accent);color:var(--panel)}
 .ans{margin-top:8px;padding:8px 10px;border-radius:6px;background:var(--good);color:var(--ink);font-size:14px;border-left:4px solid var(--good-ink)}
 .ans b.h{color:var(--good-ink);display:block;font-size:13px}
 #lanes{padding:8px 10px;display:flex}
@@ -268,7 +270,7 @@ td.chg{animation:fl .7s}
 footer{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 16px;border-top:1px solid var(--line);background:var(--panel)}
 footer button{border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:6px;padding:5px 12px;font:inherit;cursor:pointer}
 footer button:hover{border-color:var(--accent)}
-footer button.pri{background:var(--accent);border-color:var(--accent);color:#fff}
+footer button.pri{background:var(--accent);border-color:var(--accent);color:var(--panel)}
 footer input[type=range]{flex:1;min-width:80px;accent-color:var(--accent)}
 #count{font:13px Consolas,monospace;color:var(--mute);min-width:70px;text-align:right}
 label.tg{font-size:13px;color:var(--mute);display:flex;align-items:center;gap:4px;white-space:nowrap}
@@ -277,7 +279,16 @@ label.tg{font-size:13px;color:var(--mute);display:flex;align-items:center;gap:4p
   #left>#say{overflow:visible} #left>#codeWrap{flex:none;min-height:0}
   #code{max-height:260px} body{height:auto}
   .wide .kv{grid-template-columns:auto 1fr}
+  /* 按鈕固定在畫面底部，按「下一步」時不用離開說明；列印時不固定 */
+  footer{position:sticky;bottom:0;z-index:5}
+  html{scroll-padding-bottom:120px}
+  footer button,.phases button,.depth button{min-height:40px}
+  .depth button{min-width:40px}
+  #say a.drill{display:inline-flex;align-items:center;min-height:40px}
 }
+/* 橫放的大手機寬度超過 900px，觸控裝置一樣要好按 */
+@media (pointer:coarse){ footer button,.phases button,.depth button,label.tg{min-height:40px} }
+@media print{ footer{position:static} }
 @media (max-width:520px){
   header,main,footer{padding-left:16px;padding-right:16px}
   footer button{padding:5px 8px}
@@ -321,7 +332,7 @@ label.tg{font-size:13px;color:var(--mute);display:flex;align-items:center;gap:4p
   <label class="tg"><input type="checkbox" id="predict"> 預測模式</label>
 </footer>
 <script>
-const D = {"v":3,"kind":"intro","title":"裝置、驅動、kernel 各做什麼","lanes":null,"panels":[{"id":"map","type":"diagram","title":"角色","layout":{"boxes":[{"id":"dt","label":"device tree","kind":"mem","at":[0,0],"span":[2.35,0.95],"value":true},{"id":"udev","label":"使用者 insmod","kind":"code","at":[2.5,0],"span":[2.38,0.95],"value":true},{"id":"core","label":"driver core","kind":"code","at":[0,1.85],"span":[4.88,0.95],"value":true},{"id":"drsup","label":"sup driver","kind":"code","at":[0.3,3.75],"span":[1.6,0.95],"value":true},{"id":"drcon","label":"con driver","kind":"code","at":[2.15,3.75],"span":[1.65,0.95],"value":true},{"id":"dsup","label":"tutor-sup（裝置）","kind":"struct","at":[0.3,5.6],"span":[2.25,1.4],"fields":[{"id":"drv","name":"driver","off":""},{"id":"data","name":"drvdata","off":""}]},{"id":"act","label":"deferred active","kind":"mem","at":[2.65,5.6],"span":[1.94,0.95],"value":true},{"id":"dcon","label":"tutor-con（裝置）","kind":"struct","at":[0,7.5],"span":[2.55,1.4],"fields":[{"id":"drv","name":"driver","off":""},{"id":"res","name":"devres","off":""}]},{"id":"pend","label":"deferred pending","kind":"mem","at":[2.65,7.5],"span":[2.23,0.95],"value":true}],"links":[{"id":"mk","from":"dt","to":"core","kind":"mem-r","label":"讀節點"},{"id":"new","from":"core","to":"dsup","kind":"mem-w","label":"建物件","off":0.785},{"id":"newc","from":"core","to":"dcon","kind":"mem-w","label":"建物件","off":0.05},{"id":"reg","from":"udev","to":"core","kind":"call","label":"註冊 driver"},{"id":"pcon","from":"core","to":"drcon","kind":"call","label":"probe"},{"id":"psup","from":"core","to":"drsup","kind":"call","label":"probe"},{"id":"look","from":"drcon","to":"dsup","kind":"mem-r","label":"查 drvdata"},{"id":"put","from":"core","to":"pend","kind":"mem-w","label":"掛上清單","off":0.94},{"id":"mv","from":"pend","to":"act","kind":"signal","label":"trigger"},{"id":"re","from":"act","to":"drcon","kind":"call","label":"重試"}]},"show":["dt","udev","core","drsup","drcon","dsup","act","dcon","pend","mk","new","newc","reg","pcon","psup","look","put","mv","re","dsup.drv","dsup.data","dcon.drv","dcon.res"]}],"fns":{},"steps":[{"ph":"","fn":null,"line":null,"text":"arm64 用 device tree。節點有 \u003ccode>compatible\u003c/code>、\u003ccode>reg\u003c/code> 等屬性。","exec":"concept","short":"硬體清單","simple":"板子上有什麼，寫在一份跟程式分開的清單裡。","P":{"map":{"values":{"dt":"板子的清單","core":"配對與排序","udev":"載入 module","dsup.drv":"NULL","dsup.data":"—","dcon.drv":"NULL","dcon.res":"空","drsup":"module","drcon":"module","pend":"空","act":"空"},"focus":["dt"]}}},{"ph":"","fn":null,"line":null,"text":"\u003ccode>tutor-sup\u003c/code> 和 \u003ccode>tutor-con\u003c/code> 是兩個 \u003ccode>platform_device\u003c/code>。建立時沒有驅動。","exec":"concept","short":"裝置物件","simple":"kernel 替清單上的每一項建一個裝置。","P":{"map":{"values":{"dt":"板子的清單","core":"配對與排序","udev":"載入 module","dsup.drv":"NULL","dsup.data":"—","dcon.drv":"NULL","dcon.res":"空","drsup":"module","drcon":"module","pend":"空","act":"空"},"active":["new","newc"],"focus":["dsup","dcon"]}}},{"ph":"","fn":null,"line":null,"text":"兩個 module 各帶一個 \u003ccode>platform_driver\u003c/code>。","exec":"concept","short":"驅動","simple":"驅動是會照顧某一類裝置的程式，常常後來才載入。","P":{"map":{"values":{"dt":"板子的清單","core":"配對與排序","udev":"載入 module","dsup.drv":"NULL","dsup.data":"—","dcon.drv":"NULL","dcon.res":"空","drsup":"module","drcon":"module","pend":"空","act":"空"},"active":["reg"],"focus":["drsup","drcon"]}}},{"ph":"","fn":null,"line":null,"text":"這個初始化函式叫 \u003ccode>probe\u003c/code>。","exec":"concept","short":"配對與初始化","simple":"kernel 比對型號，配上就叫驅動初始化裝置。","P":{"map":{"values":{"dt":"板子的清單","core":"配對與排序","udev":"載入 module","dsup.drv":"NULL","dsup.data":"—","dcon.drv":"NULL","dcon.res":"空","drsup":"module","drcon":"module","pend":"空","act":"空"},"active":["pcon"],"focus":["drcon"]}}},{"ph":"","fn":null,"line":null,"text":"消費者要讀供應者的 \u003ccode>drvdata\u003c/code>。供應者沒好時回 \u003ccode>-EPROBE_DEFER\u003c/code>。","exec":"concept","short":"相依","simple":"一個裝置可能要等另一個先好。","P":{"map":{"values":{"dt":"板子的清單","core":"配對與排序","udev":"載入 module","dsup.drv":"NULL","dsup.data":"—","dcon.drv":"NULL","dcon.res":"空","drsup":"module","drcon":"module","pend":"空","act":"空"},"active":["look"],"focus":["dsup.data"]}}},{"ph":"","fn":null,"line":null,"text":"pending 清單和 active 清單。","exec":"concept","short":"等待清單","simple":"等的裝置排在清單上，有人成功就全部重試。","P":{"map":{"values":{"dt":"板子的清單","core":"配對與排序","udev":"載入 module","dsup.drv":"NULL","dsup.data":"—","dcon.drv":"NULL","dcon.res":"空","drsup":"module","drcon":"module","pend":"空","act":"空"},"active":["put","mv"],"focus":["pend","act"]}}},{"ph":"","fn":null,"line":null,"text":"裝置留在匯流排上等。","exec":"concept","ask":"開機時兩個裝置都建好了，但沒有任何 module。probe 會被呼叫嗎？","answer":"不會。沒有 driver 可以比對。\u003ccode>dcon.driver\u003c/code> 是 \u003ccode>NULL\u003c/code>。","short":"測驗一","simple":"裝置出現時如果還沒有驅動，什麼都不會壞。","P":{"map":{"values":{"dt":"板子的清單","core":"配對與排序","udev":"載入 module","dsup.drv":"NULL","dsup.data":"—","dcon.drv":"NULL","dcon.res":"空","drsup":"module","drcon":"module","pend":"空","act":"空"},"focus":["dcon"]}}},{"ph":"","fn":null,"line":null,"text":"觸發點是任何一次 bind 成功。","exec":"concept","ask":"消費者回了 -EPROBE_DEFER 之後，誰讓它再跑一次？","answer":"任何裝置 bind 成功都會觸發。pending 清單整串搬到 active。另外，新註冊的 driver 也會掃到它。","link":{"href":"overview.html#1","label":"下一頁：完整流程"},"short":"測驗二","simple":"排隊的裝置要靠別人成功才會被叫醒。","P":{"map":{"values":{"dt":"板子的清單","core":"配對與排序","udev":"載入 module","dsup.drv":"NULL","dsup.data":"—","dcon.drv":"NULL","dcon.res":"空","drsup":"module","drcon":"module","pend":"空","act":"空"},"focus":["pend"]}}}],"meta":{"encoding":"utf8","branch":"HEAD","commit":"87b69755cfd3","sha":"87b69755cfd30f028f8f8822a7f1ea88036f7d88","dirty":[],"generated":"2026-12-26 10:52","variant":"Linux 7.4（87b69755cfd3），arm64，build B1","scale":"兩個自己加的假裝置","gist":"硬體清單產生裝置，module 帶來驅動，kernel 負責配對和排隊。","model":null,"notes":[],"up":null,"files":[],"config":{"path":"builds/b1/.config","hash":"fb5e04752e0cf64f"},"count":{"run":0,"model":0,"narr":0,"concept":8}}};
+const D = {"v":3,"kind":"intro","title":"裝置、驅動、kernel 各做什麼","lanes":null,"panels":[{"id":"map","type":"diagram","title":"角色","layout":{"boxes":[{"id":"dt","label":"device tree","kind":"mem","at":[0,0],"span":[2.35,0.95],"value":true},{"id":"udev","label":"使用者 insmod","kind":"code","at":[2.5,0],"span":[2.38,0.95],"value":true},{"id":"core","label":"driver core","kind":"code","at":[0,1.85],"span":[4.88,0.95],"value":true},{"id":"drsup","label":"sup driver","kind":"code","at":[0.3,3.75],"span":[1.6,0.95],"value":true},{"id":"drcon","label":"con driver","kind":"code","at":[2.15,3.75],"span":[1.65,0.95],"value":true},{"id":"dsup","label":"tutor-sup（裝置）","kind":"struct","at":[0.3,5.6],"span":[2.25,1.4],"fields":[{"id":"drv","name":"driver","off":""},{"id":"data","name":"drvdata","off":""}]},{"id":"act","label":"deferred active","kind":"mem","at":[2.65,5.6],"span":[1.94,0.95],"value":true},{"id":"dcon","label":"tutor-con（裝置）","kind":"struct","at":[0,7.5],"span":[2.55,1.4],"fields":[{"id":"drv","name":"driver","off":""},{"id":"res","name":"devres","off":""}]},{"id":"pend","label":"deferred pending","kind":"mem","at":[2.65,7.5],"span":[2.23,0.95],"value":true}],"links":[{"id":"mk","from":"dt","to":"core","kind":"mem-r","label":"讀節點"},{"id":"new","from":"core","to":"dsup","kind":"mem-w","label":"建物件","off":0.785},{"id":"newc","from":"core","to":"dcon","kind":"mem-w","label":"建物件","off":0.05},{"id":"reg","from":"udev","to":"core","kind":"call","label":"註冊 driver"},{"id":"pcon","from":"core","to":"drcon","kind":"call","label":"probe"},{"id":"psup","from":"core","to":"drsup","kind":"call","label":"probe"},{"id":"look","from":"drcon","to":"dsup","kind":"mem-r","label":"查 drvdata"},{"id":"put","from":"core","to":"pend","kind":"mem-w","label":"掛上清單","off":0.94},{"id":"mv","from":"pend","to":"act","kind":"signal","label":"trigger"},{"id":"re","from":"act","to":"drcon","kind":"call","label":"重試"}]},"show":["dt","udev","core","drsup","drcon","dsup","act","dcon","pend","mk","new","newc","reg","pcon","psup","look","put","mv","re","dsup.drv","dsup.data","dcon.drv","dcon.res"]}],"fns":{},"steps":[{"ph":"","fn":null,"line":null,"text":"arm64 用 device tree。節點有 \u003ccode>compatible\u003c/code>、\u003ccode>reg\u003c/code> 等屬性。","exec":"concept","short":"硬體清單","simple":"板子上有什麼，寫在一份跟程式分開的清單裡。","P":{"map":{"values":{"dt":"板子的清單","core":"配對與排序","udev":"載入 module","dsup.drv":"NULL","dsup.data":"—","dcon.drv":"NULL","dcon.res":"空","drsup":"module","drcon":"module","pend":"空","act":"空"},"focus":["dt"]}}},{"ph":"","fn":null,"line":null,"text":"\u003ccode>tutor-sup\u003c/code> 和 \u003ccode>tutor-con\u003c/code> 是兩個 \u003ccode>platform_device\u003c/code>。建立時沒有驅動。","exec":"concept","short":"裝置物件","simple":"kernel 替清單上有型號的項目建裝置。","P":{"map":{"values":{"dt":"板子的清單","core":"配對與排序","udev":"載入 module","dsup.drv":"NULL","dsup.data":"—","dcon.drv":"NULL","dcon.res":"空","drsup":"module","drcon":"module","pend":"空","act":"空"},"active":["new","newc"],"focus":["dsup","dcon"]}}},{"ph":"","fn":null,"line":null,"text":"兩個 module 各帶一個 \u003ccode>platform_driver\u003c/code>。","exec":"concept","short":"驅動","simple":"驅動是會照顧某一類裝置的程式，常常後來才載入。","P":{"map":{"values":{"dt":"板子的清單","core":"配對與排序","udev":"載入 module","dsup.drv":"NULL","dsup.data":"—","dcon.drv":"NULL","dcon.res":"空","drsup":"module","drcon":"module","pend":"空","act":"空"},"active":["reg"],"focus":["drsup","drcon"]}}},{"ph":"","fn":null,"line":null,"text":"這個初始化函式叫 \u003ccode>probe\u003c/code>。","exec":"concept","short":"配對與初始化","simple":"kernel 比對型號，配上就叫驅動初始化裝置。","P":{"map":{"values":{"dt":"板子的清單","core":"配對與排序","udev":"載入 module","dsup.drv":"NULL","dsup.data":"—","dcon.drv":"NULL","dcon.res":"空","drsup":"module","drcon":"module","pend":"空","act":"空"},"active":["pcon"],"focus":["drcon"]}}},{"ph":"","fn":null,"line":null,"text":"消費者要讀供應者的 \u003ccode>drvdata\u003c/code>。供應者沒好時回 \u003ccode>-EPROBE_DEFER\u003c/code>。","exec":"concept","short":"相依","simple":"一個裝置可能要等另一個先好。","P":{"map":{"values":{"dt":"板子的清單","core":"配對與排序","udev":"載入 module","dsup.drv":"NULL","dsup.data":"—","dcon.drv":"NULL","dcon.res":"空","drsup":"module","drcon":"module","pend":"空","act":"空"},"active":["look"],"focus":["dsup.data"]}}},{"ph":"","fn":null,"line":null,"text":"pending 清單和 active 清單。","exec":"concept","short":"等待清單","simple":"等的裝置排在清單上，有人成功就全部重試。","P":{"map":{"values":{"dt":"板子的清單","core":"配對與排序","udev":"載入 module","dsup.drv":"NULL","dsup.data":"—","dcon.drv":"NULL","dcon.res":"空","drsup":"module","drcon":"module","pend":"空","act":"空"},"active":["put","mv"],"focus":["pend","act"]}}},{"ph":"","fn":null,"line":null,"text":"裝置留在匯流排上等。","exec":"concept","ask":"開機時兩個裝置都建好了，但沒有任何 module。probe 會被呼叫嗎？","answer":"不會。沒有 driver 可以比對。\u003ccode>dcon.driver\u003c/code> 是 \u003ccode>NULL\u003c/code>。","short":"測驗一","simple":"裝置出現時如果還沒有驅動，什麼都不會壞。","P":{"map":{"values":{"dt":"板子的清單","core":"配對與排序","udev":"載入 module","dsup.drv":"NULL","dsup.data":"—","dcon.drv":"NULL","dcon.res":"空","drsup":"module","drcon":"module","pend":"空","act":"空"},"focus":["dcon"]}}},{"ph":"","fn":null,"line":null,"text":"觸發點是任何一次 bind 成功。","exec":"concept","ask":"消費者回了 -EPROBE_DEFER 之後，誰讓它再跑一次？","answer":"任何裝置 bind 成功都會觸發。pending 清單整串搬到 active。另外，新註冊的 driver 也會掃到它。","link":{"href":"overview.html#1","label":"下一頁：完整流程"},"short":"測驗二","simple":"排隊的裝置要靠別人成功才會被叫醒。","P":{"map":{"values":{"dt":"板子的清單","core":"配對與排序","udev":"載入 module","dsup.drv":"NULL","dsup.data":"—","dcon.drv":"NULL","dcon.res":"空","drsup":"module","drcon":"module","pend":"空","act":"空"},"focus":["pend"]}}}],"meta":{"encoding":"utf8","branch":"HEAD","commit":"87b69755cfd3","sha":"87b69755cfd30f028f8f8822a7f1ea88036f7d88","dirty":[],"generated":"2026-12-26 15:13","variant":"Linux 7.4（87b69755cfd3），arm64，build B1","scale":"兩個自己加的假裝置","gist":"硬體清單產生裝置，module 帶來驅動，kernel 負責配對和排隊。","model":null,"notes":[],"up":null,"files":[],"config":{"path":"builds/b1/.config","hash":"fb5e04752e0cf64f"},"count":{"run":0,"model":0,"narr":0,"concept":8}}};
 const S = D.steps, M = D.meta;
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -1133,12 +1144,16 @@ $('bPlay').onclick = play;
 $('slider').oninput = e => go(+e.target.value);
 $('predict').onchange = () => { revealed.clear(); render(); };
 addEventListener('keydown', e => {
+  if (e.altKey || e.ctrlKey || e.metaKey) return; // 留給瀏覽器：上一頁、加書籤
   if (e.target.tagName === 'INPUT' && e.target.type !== 'range' && e.target.type !== 'checkbox') return;
   if (e.key === 'ArrowRight') { next(); e.preventDefault(); }
   else if (e.key === 'ArrowLeft') { go(cur - 1); e.preventDefault(); }
   else if (e.key === 'Home') go(0);
   else if (e.key === 'End') go(S.length - 1);
-  else if (e.key === ' ') { play(); e.preventDefault(); }
+  else if (e.key === ' ') {
+    if (e.target.closest?.('button,summary,a,input[type=checkbox]')) return; // 空白鍵歸目前焦點的控制項
+    play(); e.preventDefault();
+  }
   else if ((e.key === 'd' || e.key === 'D') && LAYERED) setDepth(depth % 3 + 1);
 });
 [...$('depth').children].forEach(b => b.classList.toggle('on', +b.dataset.d === depth));

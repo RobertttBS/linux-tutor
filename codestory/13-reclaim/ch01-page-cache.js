@@ -153,7 +153,7 @@ P.chapter({ series: __dirname + '/series.json', n: 1 })
 
 .section('讓 mmap 的缺頁共用同一份內容', {
   goal: 'mmap 一個檔案後，讀那段位址用的是 page cache 裡的同一個 folio。',
-  problem: '上一章的缺頁處理到 file-backed 的 VMA 時，要拿到「這個檔案的第 n 頁」。可能要做 I/O，而這時行程正握著保護位址空間的鎖。握著它睡幾毫秒，同一行程的其他 thread 想 <code>mmap</code> 就全卡住。' })
+  problem: '上一章的缺頁處理到 file-backed 的 VMA 時，要拿到「這個檔案的第 n 頁」。可能要做 I/O，而這時行程正握著保護位址空間的鎖。握著它睡幾毫秒，同一行程裡想改這段對應的 thread 就得等；握的是 <code>mmap_lock</code> 時，所有 <code>mmap</code> 都得等。' })
 .p('檔案系統在 <code>vm_ops-&gt;fault</code> 填的常常就是 <code>filemap_fault()</code>。它先查快取。查不到才算 <b>major fault</b>：')
 .code({ file: FM, title: 'filemap_fault()（節錄：查找與建立）', fn: 'vm_fault_t filemap_fault(struct vm_fault *vmf)', from: 'folio = filemap_get_folio(mapping, index);', to: '/* Did it get truncated? */', skip: [['ret = filemap_fault_recheck_pte_none(vmf);', 'return ret;']],
   focus: {

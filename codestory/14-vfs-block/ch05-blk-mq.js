@@ -150,7 +150,7 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
 .p('最後走到 <code>virtblk_request_done()</code> 和 <code>blk_mq_end_request()</code>。它分兩步。<code>blk_update_request()</code> 對讀寫完的每個 <code>bio</code> 呼叫 <code>bio_endio()</code>，再到 <code>bi_end_io</code>，接回第 3 回的 <code>folio_end_read()</code>（flush 序列裡的 bio 延後處理）。<code>__blk_mq_end_request()</code> 之後才收掉 <code>request</code>。')
 .code({ file: MQ, fn: 'void blk_mq_end_request(struct request *rq, blk_status_t error)', focus: { u: 'if (blk_update_request(rq, error, blk_rq_bytes(rq)))', e: '__blk_mq_end_request(rq, error);' } })
 .fig({ type: 'chain', id: 'cc', items: [ { id: 'a', fn: 'virtblk_done()', depth: 0, note: '中斷' }, { id: 'b', fn: 'blk_mq_complete_request()', depth: 1 }, { id: 'c', fn: 'virtblk_request_done()', depth: 2, note: '原地、IPI 或 softirq' }, { id: 'd', fn: 'blk_mq_end_request()', depth: 3 }, { id: 'e', fn: 'blk_update_request() → bio_endio() → bi_end_io → folio_end_read()', depth: 4, cls: 'hot' } ] })
-.aside('<p>完成路徑常在中斷或 softirq 裡，所以 <code>bi_end_io</code> 不能睡眠。需要睡眠的收尾（例如 fsverity 驗證）要丟給 workqueue；上回的 <code>mpage_end_io()</code> 就是這樣。</p>', { kind: 'deep' })
+.aside('<p>完成路徑常在中斷或 softirq 裡，所以 <code>bi_end_io</code> 不能睡眠。需要睡眠的收尾（例如 fsverity 驗證）要丟給 workqueue；第 3 回的 <code>mpage_end_io()</code> 就是這樣。7.4 也可以在 <code>bio</code> 設 <code>BIO_COMPLETE_IN_TASK</code>，完成時若在不能睡眠的環境，block 層會改到 workqueue 呼叫 <code>bi_end_io</code>。</p>', { kind: 'deep' })
 .conclude('<b>手法：記下是誰送的，完成時把工作搬回它的快取附近。</b>',
   { proof: '原始碼。未確認：在 QEMU 開 <code>irq_handler_entry</code> 和 <code>block_rq_complete</code> 事件比較兩者的 CPU 編號，可看到是否換 CPU。', cite: [MQ, '/* same CPU or cache domain and capacity?  Complete locally */'] })
 

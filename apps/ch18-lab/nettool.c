@@ -23,7 +23,7 @@ static void do_ioctl(void *p)
 int main(int argc, char **argv)
 {
 	if (argc < 4) {
-		fprintf(stderr, "用法: nettool gro|stats <dev> on|off|<子字串>\n");
+		fprintf(stderr, "用法: nettool gro|stats|rxhash <dev> on|off|<子字串>|-\n");
 		return 1;
 	}
 	fd = socket(AF_INET, SOCK_DGRAM, 0);

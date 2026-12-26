@@ -173,7 +173,7 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
     { cells: ['命中機制', 'b 到冷區', 'bl 到 ftrace 跳板', '兩次 brk 例外'] },
     { cells: ['裝卸成本', '改分支點', '改函式入口', 'stop_machine'] },
     { cells: ['拿到什麼', '整理好的欄位', '參數、返回值', '全部暫存器'] } ] })
-.p('這張表也是選擇順序：<b>能用 tracepoint 就用它</b>，函式層級用 fprobe，只有需要函式中間的狀態才用 kprobe。eBPF 程式掛的也是這幾種點（第二輪 eBPF 章）。')
+.p('這張表也是選擇順序：<b>能用 tracepoint 就用它</b>，函式層級用 fprobe，只有需要函式中間的狀態才用 kprobe。eBPF 程式掛的也是這幾種點（見 Ch21）。')
 .aside('<p>不想寫 module 時，tracefs 的 <code>kprobe_events</code> 和 <code>dynamic_events</code>（fprobe 用 <code>f:</code> 開頭的行）可以直接用文字定義探針並抓參數。開機參數 <code>kprobe_event=</code> 能在開機早期就掛上。</p>', { kind: 'deep' })
 .conclude('fprobe 用 ftrace 的入口取代例外，<b>函式層級的觀察選它</b>。',
   { proof: '同一個函式上 fprobe 生效時第二條指令是 <code>9515cca3</code>（<code>bl</code>），第一、三條不變；<code>fprobe exit: arg=13 ret=40</code>。', cite: ['Documentation/trace/fprobe.rst', 'instrumentation for multiple functions with single handler. This document'] })

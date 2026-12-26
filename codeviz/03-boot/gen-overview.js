@@ -3,8 +3,8 @@ const { trace } = require('./project');
 const HEAD = 'arch/arm64/kernel/head.S', MAIN = 'init/main.c';
 const T = trace({
   kind: 'overview', title: 'Ch3 開機總覽：從 primary_entry 到 /init',
-  gist: 'kernel 先開 MMU，再依相依順序叫起子系統，最後讓一個 kernel thread 變成第一個使用者程式。',
-  lanes: ['開機 CPU（PID 0）', 'PID 1', 'CPU1'],
+  gist: 'kernel 先開 MMU，再依相依順序叫起子系統，最後讓 PID 1 執行 user 的 init。',
+  lanes: ['開機 CPU（PID 0）', 'PID 1'],
   variant: 'Linux 7.4（87b69755cfd3），arm64，build B1，QEMU virt，2 顆 CPU',
   scale: '位址和狀態取自 B1 在 QEMU 上的 GDB 量測（verify/ch03-*）；方塊大小不代表記憶體大小',
   notes: ['不含 ACPI、EFI stub、KASLR、從 EL2 開機的 VHE 切換細節', '每一步的 MMU 欄位指開機 CPU0，除非另外寫明'],

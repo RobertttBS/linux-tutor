@@ -39,6 +39,8 @@ P.chapter({ series, n: 1 })
 .code({ ...asmL('preserve_boot_args'), focus: { x21: { has: 'mov	x21, x0', refs: ['regs-x21'] }, save: { has: 'stp	x21, x1, [x0]', refs: ['regs-ba'] }, inval: 'b	dcache_inval_poc' } })
 .p(`${r('regs-x21', '<code>x21</code>')} 之後一路帶到 <code>start_kernel</code> 前面。${r('regs-ba', '<code>boot_args[]</code>')} 在記憶體裡留一份，是為了事後檢查 <code>x1</code>–<code>x3</code> 是不是 0。MMU 關著時寫入繞過 cache，所以寫完要把對應的 cache line 作廢，免得之後開了 cache 讀到舊內容。`,
   { cite: ['arch/arm64/kernel/setup.c', 'if (boot_args[1] || boot_args[2] || boot_args[3]) {'] })
+.p('<code>x19</code> 記的是進來時 MMU 和 cache 是否都開著。兩者都開著時，早期程式會先繼續往下跑，只是換一種方式處理 cache。但如果不是走 EFI 開機，kernel 到開機後段會 panic。',
+  { cite: ['arch/arm64/kernel/setup.c', 'panic("Non-EFI boot detected with MMU and caches enabled");'] })
 .p('下圖先比較前兩列：同一個 FDT 位址，在 <code>x0</code> 和 <code>x21</code> 裡各待多久。')
 .fig({ type: 'timeline', id: 'regs',
   title: 'x0 很快改作他用，FDT 位址由 x21 帶著走',
@@ -94,7 +96,7 @@ P.chapter({ series, n: 1 })
   { proof: 'QEMU 預設機器：進入點 <code>CurrentEL</code> 是 1，<code>x20=0xe11</code>，log 是 <code>CPU: All CPU(s) started at EL1</code>。加 <code>-M virt,virtualization=on -cpu max</code> 後 log 是 <code>started at EL2</code>。', cite: ['arch/arm64/include/asm/virt.h', '#define BOOT_CPU_MODE_EL1'] })
 
 .section('在開 MMU 之前把需要的東西備齊', {
-  goal: 'page table、記憶體屬性和位址轉換設定都準備好，只剩把 MMU 的開關撥上去。',
+  goal: 'page table、記憶體屬性和位址轉換設定都準備好，只剩裝上 table 基底、打開 MMU。',
   problem: 'MMU 一打開，每一次抓指令都要查 page table。表不存在、屬性沒定義、或位址寬度設錯，CPU 會立刻 fault，而且這時還沒有能印錯誤的東西。所以必須先全部做好。' })
 .p('進入點的後半段依序做：建一張早期 page table（idmap，下回細看）、處理 cache、呼叫 <code>init_kernel_el</code>、呼叫 <code>__cpu_setup</code>。')
 .p('為什麼要處理 cache？MMU 關著時，寫入直接進 RAM，不經過 cache。cache 裡可能有 CPU 先前預抓的舊內容，開 MMU 後會讀到它，所以要把剛寫好的 page table 那一段作廢。如果進來時 MMU 和 cache 都開著，情況相反：等一下要在 MMU 關閉時執行的程式碼可能還在 cache 裡，要先寫回 RAM。',
@@ -104,7 +106,7 @@ P.chapter({ series, n: 1 })
 .code({ file: 'arch/arm64/mm/proc.S', fn: 'SYM_FUNC_START(__cpu_setup)', end: 'SYM_FUNC_END(__cpu_setup)', from: 'msr	mair_el1, mair', to: 'msr	tcr_el1, tcr', focus: { mair: 'msr	mair_el1, mair', tcr: 'msr	tcr_el1, tcr' } })
 .code({ file: 'arch/arm64/mm/proc.S', fn: 'SYM_FUNC_START(__cpu_setup)', end: 'SYM_FUNC_END(__cpu_setup)', from: '* Prepare SCTLR', to: 'ret					// return to head.S', focus: { s: 'mov_q	x0, INIT_SCTLR_EL1_MMU_ON' } })
 .aside('<p><b>改這段程式要守的規則。</b>跑在 MMU 開啟瞬間的程式放在 <code>.idmap.text</code> section，linker script 用 <code>ASSERT</code> 限制它不超過 4 KiB。在高位址還不能用時，位址只能用 <code>adrp</code>／<code>adr_l</code> 這種相對 PC 的方式取得。<code>ldr x8, =symbol</code> 拿到的是連結時的虛擬位址，開 MMU 之前不能拿來存取記憶體。</p>', { kind: 'warn' })
-.conclude('<b>手法：把「準備」和「切換」分成兩步</b>，切換本身只剩一次暫存器寫入。',
+.conclude('<b>手法：把「準備」和「切換」分成兩步</b>，切換時只剩裝上 table 基底，再撥開關。',
   { proof: '停在 <code>__primary_switch</code>：<code>TCR_EL1</code>、<code>MAIR_EL1=0x40044ffff</code> 已寫入，<code>SCTLR_EL1</code> 的 M bit 仍是 0。', cite: ['arch/arm64/kernel/vmlinux.lds.S', 'ASSERT(__idmap_text_end - (__idmap_text_start & ~(SZ_4K - 1)) <= SZ_4K,'] })
 
 .verify('<p><code>tools/vm.sh</code> 掛好後跑 <code>verify/run.sh ch03-mmu-b1</code>。前三行對應本回：</p><pre>ch03 image@0x40200000 magic=0x644d5241 x0=0x48200000 x1=0 x2=0 x3=0\nch03 *(x0)=0xedfe0dd0 EL=1 DAIF=0xf SCTLR_EL1=0xc50838\nch03 __primary_switch: x19=0 x20=0xe11 x21=0x48200000 SCTLR.M=0 ...</pre><p>第 1、2 行是 bootloader 守約定的證據：<code>DAIF=0xf</code>（四種中斷都遮住）、<code>SCTLR_EL1</code> 最低位是 0（MMU 關）。第 3 行：FDT 位址還在 <code>x21</code>，MMU 尚未打開。GDB 在 MMU 關閉時看到的位址就是實體位址，所以斷點要用「符號 − <code>_text</code> + 0x40200000」。</p>')

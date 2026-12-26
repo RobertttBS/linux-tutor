@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Code Walkthrough</title>
+<script>try { const t = localStorage.getItem('cs-theme'); if (t) document.documentElement.dataset.theme = t; } catch (e) {} // 沿用章節頁切換的深淺色；放在樣式前，開頁才不會閃</script>
 <style>
 :root{
   --bg:#f6f7f9; --panel:#fff; --ink:#1c2330; --mute:#616b7a; --line:#dfe3ea;
@@ -86,6 +87,7 @@ main.nocode #codeWrap{display:none}
 #code{flex:1;overflow:auto;background:var(--code-bg);font:13px/1.55 Consolas,"Cascadia Mono",monospace;border-radius:0 0 8px 8px}
 .ln{display:flex;white-space:pre;padding-right:12px}
 .ln a{flex:0 0 52px;text-align:right;padding-right:10px;color:var(--mute);text-decoration:none;user-select:none}
+.ln.act a{color:var(--ink)}
 .ln a:hover{color:var(--accent);text-decoration:underline}
 .ln.off{opacity:.35}
 .ln.act{background:var(--active);box-shadow:inset 3px 0 0 var(--accent)}
@@ -101,7 +103,7 @@ main.nocode #codeWrap{display:none}
 #say.ask{border-left-color:var(--need-ink);background:var(--need)}
 #say .hint{display:block;margin-top:6px;font-size:13px;color:var(--mute)}
 #say .acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
-#say a.drill{display:inline-block;padding:4px 12px;border-radius:6px;background:var(--accent);color:#fff;text-decoration:none;font-size:13px}
+#say a.drill{display:inline-block;padding:4px 12px;border-radius:6px;background:var(--accent);color:var(--panel);text-decoration:none;font-size:13px}
 #say .pend{display:inline-block;padding:3px 10px;border-radius:6px;border:1px dashed var(--mute);color:var(--mute);font-size:13px}
 #say details.qa{margin-top:8px;font-size:13px}
 #say details.qa summary{cursor:pointer;color:var(--need-ink)}
@@ -117,7 +119,7 @@ main.nocode #codeWrap{display:none}
 #say .cite{margin-top:6px;font-size:13px;color:var(--mute);font-family:var(--mono,monospace)}
 .depth{display:inline-flex;border:1px solid var(--line);border-radius:6px;overflow:hidden}
 .depth button{border:0;border-radius:0;padding:3px 9px;font-size:13px;background:var(--panel);color:var(--mute)}
-.depth button.on{background:var(--accent);color:#fff}
+.depth button.on{background:var(--accent);color:var(--panel)}
 .ans{margin-top:8px;padding:8px 10px;border-radius:6px;background:var(--good);color:var(--ink);font-size:14px;border-left:4px solid var(--good-ink)}
 .ans b.h{color:var(--good-ink);display:block;font-size:13px}
 #lanes{padding:8px 10px;display:flex}
@@ -268,7 +270,7 @@ td.chg{animation:fl .7s}
 footer{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 16px;border-top:1px solid var(--line);background:var(--panel)}
 footer button{border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:6px;padding:5px 12px;font:inherit;cursor:pointer}
 footer button:hover{border-color:var(--accent)}
-footer button.pri{background:var(--accent);border-color:var(--accent);color:#fff}
+footer button.pri{background:var(--accent);border-color:var(--accent);color:var(--panel)}
 footer input[type=range]{flex:1;min-width:80px;accent-color:var(--accent)}
 #count{font:13px Consolas,monospace;color:var(--mute);min-width:70px;text-align:right}
 label.tg{font-size:13px;color:var(--mute);display:flex;align-items:center;gap:4px;white-space:nowrap}
@@ -277,7 +279,16 @@ label.tg{font-size:13px;color:var(--mute);display:flex;align-items:center;gap:4p
   #left>#say{overflow:visible} #left>#codeWrap{flex:none;min-height:0}
   #code{max-height:260px} body{height:auto}
   .wide .kv{grid-template-columns:auto 1fr}
+  /* 按鈕固定在畫面底部，按「下一步」時不用離開說明；列印時不固定 */
+  footer{position:sticky;bottom:0;z-index:5}
+  html{scroll-padding-bottom:120px}
+  footer button,.phases button,.depth button{min-height:40px}
+  .depth button{min-width:40px}
+  #say a.drill{display:inline-flex;align-items:center;min-height:40px}
 }
+/* 橫放的大手機寬度超過 900px，觸控裝置一樣要好按 */
+@media (pointer:coarse){ footer button,.phases button,.depth button,label.tg{min-height:40px} }
+@media print{ footer{position:static} }
 @media (max-width:520px){
   header,main,footer{padding-left:16px;padding-right:16px}
   footer button{padding:5px 8px}
@@ -321,7 +332,7 @@ label.tg{font-size:13px;color:var(--mute);display:flex;align-items:center;gap:4p
   <label class="tg"><input type="checkbox" id="predict"> 預測模式</label>
 </footer>
 <script>
-const D = {"v":3,"kind":"intro","title":"buddy 配置器：先建立畫面","lanes":null,"panels":[{"id":"map","type":"diagram","title":"角色","layout":{"boxes":[{"id":"caller","label":"呼叫端（alloc / free）","kind":"code","at":[1.4,0],"span":[4.8,0.8]},{"id":"alloc","label":"__rmqueue_smallest() + expand()","kind":"code","at":[0.18,1.8],"span":[3.83,1]},{"id":"free","label":"__free_one_page()","kind":"code","at":[4.02,1.8],"span":[2.37,1]},{"id":"area","label":"zone->free_area[order]","kind":"mem","at":[2.1,3.9],"span":[3.05,1.2],"value":true},{"id":"page","label":"struct page：PageBuddy、private","kind":"struct","at":[1.42,5.9],"span":[4.55,1.2],"value":true}],"links":[{"id":"ca","from":"caller","to":"alloc","kind":"call","label":"要 order N"},{"id":"cf","from":"caller","to":"free","kind":"call","label":"還一塊"},{"id":"take","from":"alloc","to":"area","kind":"mem-w","label":"摘下／放回","off":0.6},{"id":"mark","from":"alloc","to":"page","kind":"mem-w","label":"記 order","off":0.21},{"id":"put","from":"free","to":"area","kind":"mem-w","label":"摘鄰居／掛回","off":0.06},{"id":"look","from":"free","to":"page","kind":"mem-r","label":"看 buddy","off":0.77},{"id":"setord","from":"free","to":"page","kind":"mem-w","label":"記 order","off":0.6}]},"show":["caller","alloc","free","area","page","ca","cf","take","mark","put","look","setord"]}],"fns":{},"steps":[{"ph":"","fn":null,"line":null,"text":"實體記憶體切成 4 KiB 的 page frame。配置器只給二的次方個：1、2、4…1024 頁，次方數叫 \u003ccode>order\u003c/code>。","exec":"concept","short":"order","simple":"只賣固定幾種大小。","P":{"map":{"focus":["caller"],"active":[],"values":{}}}},{"ph":"","fn":null,"line":null,"text":"每種大小有一條空閒串列 \u003ccode>free_area[order]\u003c/code>。要哪個大小，就到哪一條拿。","exec":"concept","short":"串列","simple":"每種大小各放一堆。","P":{"map":{"focus":["area"],"active":[],"values":{}}}},{"ph":"","fn":null,"line":null,"text":"沒貨就把更大的一塊對半切，一半繼續切，另一半放回小一號的那堆。","exec":"concept","short":"切","simple":"大的切小，剩的放回去。","P":{"map":{"focus":["alloc","area"],"active":["take"],"values":{}}}},{"ph":"","fn":null,"line":null,"text":"一塊的鄰居（buddy）位址只差一個位元。兩塊都空、大小相同，就併回去。","exec":"concept","ask":"兩個相鄰的 16 頁塊都空，一定能併嗎？","answer":"不一定。只有從同一個 32 頁塊切出來的兩塊（位址只差 16）才是 buddy。","short":"併","simple":"鄰居空著就黏回大塊。","P":{"map":{"focus":["free","page"],"active":["look"],"values":{}}}},{"ph":"","fn":null,"line":null,"text":"記帳寫在開頭那一頁的 \u003ccode>struct page\u003c/code>：\u003ccode>PageBuddy\u003c/code> 旗標加 \u003ccode>private\u003c/code> 裡的 order。","exec":"concept","link":{"href":"buddy.html#1","label":"下一頁：逐步看一次"},"short":"記帳","simple":"帳寫在塊的第一頁上。","P":{"map":{"focus":["page"],"active":["mark"],"values":{}}}}],"meta":{"encoding":"utf8","branch":"HEAD","commit":"87b69755cfd3","sha":"87b69755cfd30f028f8f8822a7f1ea88036f7d88","dirty":[],"generated":"2026-12-26 10:51","variant":"Linux 7.4（87b69755cfd3），arm64，build B1","scale":"概念頁，沒有數值。","gist":"空閒記憶體按二的次方大小分堆；要小塊就把大塊對半切，還回來能併就併。","model":null,"notes":["細節和實測在 code-story Ch11。"],"up":null,"files":[],"config":{"path":"builds/b1/.config","hash":"fb5e04752e0cf64f"},"count":{"run":0,"model":0,"narr":0,"concept":5}}};
+const D = {"v":3,"kind":"intro","title":"buddy 配置器：先建立畫面","lanes":null,"panels":[{"id":"map","type":"diagram","title":"角色","layout":{"boxes":[{"id":"caller","label":"呼叫端（alloc / free）","kind":"code","at":[1.4,0],"span":[4.8,0.8]},{"id":"alloc","label":"__rmqueue_smallest() + expand()","kind":"code","at":[0.18,1.8],"span":[3.83,1]},{"id":"free","label":"__free_one_page()","kind":"code","at":[4.02,1.8],"span":[2.37,1]},{"id":"area","label":"zone->free_area[order]","kind":"mem","at":[2.1,3.9],"span":[3.05,1.2],"value":true},{"id":"page","label":"struct page：PageBuddy、private","kind":"struct","at":[1.42,5.9],"span":[4.55,1.2],"value":true}],"links":[{"id":"ca","from":"caller","to":"alloc","kind":"call","label":"要 order N"},{"id":"cf","from":"caller","to":"free","kind":"call","label":"還一塊"},{"id":"take","from":"alloc","to":"area","kind":"mem-w","label":"摘下／放回","off":0.6},{"id":"mark","from":"alloc","to":"page","kind":"mem-w","label":"記 order","off":0.21},{"id":"put","from":"free","to":"area","kind":"mem-w","label":"摘鄰居／掛回","off":0.06},{"id":"look","from":"free","to":"page","kind":"mem-r","label":"看 buddy","off":0.77},{"id":"setord","from":"free","to":"page","kind":"mem-w","label":"記 order","off":0.6}]},"show":["caller","alloc","free","area","page","ca","cf","take","mark","put","look","setord"]}],"fns":{},"steps":[{"ph":"","fn":null,"line":null,"text":"實體記憶體切成 4 KiB 的 page frame。配置器只給二的次方個：1、2、4…1024 頁，次方數叫 \u003ccode>order\u003c/code>。","exec":"concept","short":"order","simple":"只賣固定幾種大小。","P":{"map":{"focus":["caller"],"active":[],"values":{}}}},{"ph":"","fn":null,"line":null,"text":"每種大小有一條空閒串列 \u003ccode>free_area[order]\u003c/code>。要哪個大小，就到哪一條拿。","exec":"concept","short":"串列","simple":"每種大小各放一堆。","P":{"map":{"focus":["area"],"active":[],"values":{}}}},{"ph":"","fn":null,"line":null,"text":"沒貨就把更大的一塊對半切，一半繼續切，另一半放回小一號的那堆。","exec":"concept","short":"切","simple":"大的切小，剩的放回去。","P":{"map":{"focus":["alloc","area"],"active":["take"],"values":{}}}},{"ph":"","fn":null,"line":null,"text":"一塊的鄰居（buddy）位址只差一個位元。兩塊都空、大小相同，就併回去。","exec":"concept","ask":"兩個相鄰的 16 頁塊都空，一定能併嗎？","answer":"不一定。只有從同一個 32 頁塊切出來的兩塊（位址只差 16）才是 buddy。","short":"併","simple":"鄰居空著就黏回大塊。","P":{"map":{"focus":["free","page"],"active":["look"],"values":{}}}},{"ph":"","fn":null,"line":null,"text":"記帳寫在開頭那一頁的 \u003ccode>struct page\u003c/code>：\u003ccode>PageBuddy\u003c/code> 旗標加 \u003ccode>private\u003c/code> 裡的 order。","exec":"concept","link":{"href":"buddy.html#1","label":"下一頁：逐步看一次"},"short":"記帳","simple":"帳寫在塊的第一頁上。","P":{"map":{"focus":["page"],"active":["mark"],"values":{}}}}],"meta":{"encoding":"utf8","branch":"HEAD","commit":"87b69755cfd3","sha":"87b69755cfd30f028f8f8822a7f1ea88036f7d88","dirty":[],"generated":"2026-12-26 15:13","variant":"Linux 7.4（87b69755cfd3），arm64，build B1","scale":"概念頁，沒有數值。","gist":"空閒記憶體按二的次方大小分堆；要小塊就把大塊對半切，還回來能併就併。","model":null,"notes":["細節和實測在 code-story Ch11。"],"up":null,"files":[],"config":{"path":"builds/b1/.config","hash":"fb5e04752e0cf64f"},"count":{"run":0,"model":0,"narr":0,"concept":5}}};
 const S = D.steps, M = D.meta;
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -1133,12 +1144,16 @@ $('bPlay').onclick = play;
 $('slider').oninput = e => go(+e.target.value);
 $('predict').onchange = () => { revealed.clear(); render(); };
 addEventListener('keydown', e => {
+  if (e.altKey || e.ctrlKey || e.metaKey) return; // 留給瀏覽器：上一頁、加書籤
   if (e.target.tagName === 'INPUT' && e.target.type !== 'range' && e.target.type !== 'checkbox') return;
   if (e.key === 'ArrowRight') { next(); e.preventDefault(); }
   else if (e.key === 'ArrowLeft') { go(cur - 1); e.preventDefault(); }
   else if (e.key === 'Home') go(0);
   else if (e.key === 'End') go(S.length - 1);
-  else if (e.key === ' ') { play(); e.preventDefault(); }
+  else if (e.key === ' ') {
+    if (e.target.closest?.('button,summary,a,input[type=checkbox]')) return; // 空白鍵歸目前焦點的控制項
+    play(); e.preventDefault();
+  }
   else if ((e.key === 'd' || e.key === 'D') && LAYERED) setDepth(depth % 3 + 1);
 });
 [...$('depth').children].forEach(b => b.classList.toggle('on', +b.dataset.d === depth));

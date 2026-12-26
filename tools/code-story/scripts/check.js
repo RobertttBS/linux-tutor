@@ -6,6 +6,7 @@
 //   - every cite substring is still on its line (moved → warn, gone → fail)
 //   - code blocks of C/asm files balance #if/#endif and { } unless the title says 前半/節錄/片段 (warn)
 //   - goal-first rules: chapter goal/done/verify; every section has goal, problem, result with proof, a goal title
+//   - the .config used for greying #if blocks has not changed since the page was generated (changed → fail)
 //   - series.json and the pages agree (written chapters exist, prev/next links resolve, no orphan pages)
 // Exit 1 on any failure.
 'use strict';
@@ -13,6 +14,7 @@ const fs = require('fs');
 const path = require('path');
 const { readSeries, readPage, pageName, storyErrors } = require('./story-lib.js');
 const ANIM = require('./anim-lib.js');
+const { sha1 } = require('../../code-walkthrough/scripts/gen-lib.js');
 
 const dir = path.resolve(process.argv[2] || '.');
 const S = readSeries(path.join(dir, 'series.json'));
@@ -92,6 +94,11 @@ for (const p of pages) {
       else F(`cite "${c.has}" no longer in ${c.file} (the claim it backs may be out of date)`);
     }
   }));
+  const C = D.meta && D.meta.config;
+  if (C) {
+    if (!fs.existsSync(real(C.path))) W(`.config not found, greying not re-checked: ${C.path}`);
+    else if (sha1(real(C.path)) !== C.hash) F(`stale: ${C.path} changed since the page was generated — regenerate (greyed #if blocks may differ)`);
+  }
   if (D.meta && D.meta.dirty && D.meta.dirty.length) W(`generated from uncommitted files: ${D.meta.dirty.join(', ')}`);
 }
 console.log(`check: ${pages.length} page(s), ${fail} fail, ${warn} warn`);

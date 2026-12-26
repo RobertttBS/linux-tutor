@@ -10,6 +10,7 @@ const { createServer } = require('../server');
 const { loadBank } = require('../lib/bank');
 const { loadPage } = require('../lib/page');
 
+process.env.NOTES_DIR = path.join(os.tmpdir(), 'tutor-cli-none'); // CLI 會讀筆記資料夾，不能讀到使用者真的筆記
 const CLI = path.resolve(__dirname, '..', 'claude.js');
 const BANK = '02-data-structures/01-intrusive-list';
 const bank = loadBank(BANK);
@@ -45,7 +46,7 @@ function startCli(port, args) {
 }
 
 async function rig(t) {
-  const notesDir = fs.mkdtempSync(path.join(os.tmpdir(), 'tutor-cli-'));
+  const notesDir = process.env.NOTES_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'tutor-cli-'));
   const cfg = { key: '', model: 'gemini-live-1', lang: 'zh-Hant', voice: '', notesDir, apiVersion: 'v1beta', httpBase: 'http://127.0.0.1:0', wsBase: 'ws://127.0.0.1:0' };
   const server = createServer(cfg);
   await new Promise(r => server.listen(0, '127.0.0.1', r));
@@ -235,4 +236,32 @@ test('claude.js 全流程：start/接續/--new、wait 等點選、goto 取消 wa
   assert.notEqual(id3, id2);
   const noteFiles = fs.readdirSync(r.notesDir).filter(f => f.endsWith('.md'));
   assert.equal(noteFiles.length, 2);
+});
+
+test('作答片段和話題可以用 - 開頭；-- 開頭的仍然是未知旗標', async t => {
+  const r = await rig(t), run = (...a) => runCli(r.port, a);
+  await run('start', '2-1'); await run('ask', 'probe');
+  assert.match((await run('answer', 'B', '-EINVAL')).stderr, /內容片段對不上/); // 有拿去比對，不是當成旗標
+  assert.match((await run('answer', 'B', '--bogus')).stderr, /未知旗標：--bogus/);
+  assert.match((await run('answer', '-x')).stderr, /未知旗標：-x/);
+  const d = await run('defer', '-EBUSY 的意思', '-之後再看');
+  assert.equal(d.code, 0, d.stderr); assert.match(d.stdout, /已記下待回頭看：-EBUSY 的意思/);
+  assert.match((await run('defer', 'a', 'b', '--usr')).stderr, /未知旗標：--usr/);
+});
+
+test('next、goto 走進已經確認完的節時，說接下來要做什麼', async t => {
+  const r = await rig(t), run = async (...a) => { const x = await runCli(r.port, a); assert.equal(x.code, 0, x.stderr); return x.stdout; };
+  const DONE = /這一節已經確認完。執行 node tutor\/claude\.js (next|end)/, last = bank.sections.length;
+  const pass = async n => {
+    const { confirm: [c] } = bank.sections[n - 1], k = c.options.findIndex(o => o.correct);
+    await run('ask', 'probe'); await run('answer', 'unsure'); await run('ask', 'confirm'); await run('answer', 'ABCD'[k], c.options[k].text);
+  };
+  assert.doesNotMatch(await run('start', '2-1', '2'), DONE);
+  await pass(2);
+  assert.doesNotMatch(await run('goto', '1'), DONE);
+  assert.equal((await run('next', '--skip')).match(DONE)?.[1], 'next');
+  await run('goto', String(last)); await pass(last);
+  await run('goto', '1');
+  assert.equal((await run('goto', String(last))).match(DONE)?.[1], 'end');
+  assert.equal((await run('start')).match(DONE)?.[1], 'end');
 });

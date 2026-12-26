@@ -17,7 +17,7 @@ P.chapter({ series: __dirname + '/series.json', n: 3 })
 .code({ file: TY, fn: 'struct rb_node {', focus: { pc: { has: 'unsigned long  __rb_parent_color;', refs: ['n-pc'] } } })
 .p('函式庫只負責第二件事。<b>找位置的迴圈由使用者寫</b>，找到後呼叫兩個函式：')
 .code({ file: RB, fn: 'static inline void rb_link_node(struct rb_node *node, struct rb_node *parent,', focus: { a: 'node->__rb_parent_color = (unsigned long)parent;', b: '*rb_link = node;' } })
-.p('<code>rb_link_node()</code> 把新節點掛到空位上，之後呼叫 <code>rb_insert_color()</code> 重新平衡。不想自己寫迴圈就用 <code>rb_add()</code>，你只給一個 <code>less</code>：')
+.p('<code>rb_link_node()</code> 把新節點掛到空位上，之後呼叫 <code>rb_insert_color()</code> 重新平衡。不想自己寫迴圈就用 <code>rb_add()</code>，你只給一個 <code>less</code>。它呼叫下面的 <code>__rb_add()</code>，<code>linkop</code> 傳一個不做事的函式；第 3 節的 linked 版才用到 <code>linkop</code>：')
 .code({ file: RB, fn: '__rb_add(struct rb_node *node, struct rb_root *tree,', focus: { less: 'if (less(node, parent))', link: 'rb_link_node(node, parent, link);', col: 'rb_insert_color(node, tree);' } })
 .p('<code>rb_insert_color()</code> 用變色和旋轉把樹修好。下圖是其中一種要旋轉的情況，看三件事：哪個指標先改、中間哪一刻有節點走不到、最後左右順序有沒有變。')
 .fig({ type: 'anim', id: 'rot',
@@ -98,7 +98,7 @@ P.chapter({ series: __dirname + '/series.json', n: 3 })
 .code({ file: RB, fn: 'rb_erase_cached(struct rb_node *node, struct rb_root_cached *root)', focus: { n: 'leftmost = root->rb_leftmost = rb_next(node);', e: 'rb_erase(node, &root->rb_root);' } })
 .p('不快取最右邊，是因為多佔空間而用得到的人少。',
   { cite: [TY, 'We do not cache the rightmost node based on footprint'] })
-.aside('<p><b>常見錯法：</b>樹用 <code>rb_root_cached</code>，卻呼叫 <code>rb_erase()</code> 而不是 <code>rb_erase_cached()</code>。<code>rb_leftmost</code> 不會更新，指到已經拿掉的節點。cached 和一般的函式不能混用。</p>', { kind: 'warn' })
+.aside('<p><b>常見錯法：</b>樹用 <code>rb_root_cached</code>，卻呼叫 <code>rb_erase()</code> 而不是 <code>rb_erase_cached()</code>。刪的剛好是最左邊的節點時，<code>rb_leftmost</code> 不會更新，指到已經拿掉的節點。cached 和一般的函式不能混用。</p>', { kind: 'warn' })
 .p('7.4 還有第三種根：<code>rb_root_linked</code>。節點型別多兩個指標 <code>prev</code>、<code>next</code>，插入時順手維護一條照順序的串列。拿下一個不必在樹裡走：')
 .code({ file: RB, fn: 'rb_link_linked_node(struct rb_node *node, struct rb_node *parent, struct rb_node **link)', focus: { left: 'if (link == &parent->rb_left) {' } })
 .p('新節點掛在 parent 左邊，順序上就緊接在 parent 之前，不需要搜尋鄰居。hrtimer 的佇列用的就是這種節點。',
@@ -148,7 +148,7 @@ P.chapter({ series: __dirname + '/series.json', n: 3 })
   hot: ['rg', 'gc'] })
 .p('左子樹的 <code>min</code> 是 65，裡面每個節點都至少是 65，所以看這一個數字就夠了。D70 也有資格，但 deadline 比 D50 晚，所以不選。')
 .aside('<p><b>改這類程式要守的不變量：</b>每個節點的摘要等於「自己的值」和兩個子節點摘要合併的結果。節點在樹上時如果改了它的值，要呼叫 <code>augment-&gt;propagate()</code> 往上修，或者先拿出來、改完再插回去。</p><p><b>鎖：</b>rbtree 本身不管鎖，由使用者負責。不拿鎖走訪可能漏掉整棵子樹。</p>', { kind: 'warn' })
-.p('逐步頁面用 8 個節點示範插入和旋轉時摘要怎麼變。', { walk: { href: '../../codeviz/02-data-structures/augmented-insert.html', label: '逐步看 augmented rbtree 插入' } })
+.p('逐步頁面用 6 個節點示範插入和旋轉時摘要怎麼變。', { walk: { href: '../../codeviz/02-data-structures/augmented-insert.html', label: '逐步看 augmented rbtree 插入' } })
 .conclude('<b>手法：把「子樹裡有沒有」變成節點上的一個欄位</b>，讓搜尋可以剪掉整棵子樹。',
   { proof: 'module 用同一套巨集宣告「子樹最大鍵」，插入 0…1023 後樹根的摘要是 <code>1023</code>。', cite: ['kernel/sched/fair.c', 'se->min_vruntime = min(se->vruntime, se->{left,right}->min_vruntime)'] })
 

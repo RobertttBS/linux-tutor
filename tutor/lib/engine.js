@@ -145,6 +145,7 @@ class Lesson {
     this.pending = null;
     if (this.last) return { finished: true, directive: '這是最後一節。請呼叫 end_session 收尾。' };
     this.idx++;
+    if (this.record.status === 'skipped') this.record.status = 'open'; // 之前跳過的節，走進來就是要補上（和 gotoSection 相同）
     if (this.section.n > this.furthest) this.furthest = this.section.n;
     return { moved: true, section: { n: this.section.n, title: this.section.title } };
   }

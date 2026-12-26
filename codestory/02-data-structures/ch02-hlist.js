@@ -84,7 +84,7 @@ P.chapter({ series: __dirname + '/series.json', n: 2 })
 
 .section('讓移除後的節點狀態不被誤判', {
   goal: '挑對刪除函式，之後的檢查才不會答錯。',
-  problem: '節點拿掉之後，程式常要問「它還在表上嗎」。重複刪除一個節點會改壞別人的指標。' })
+  problem: '節點拿掉之後，程式常要問「它還在表上嗎」。重複呼叫 <code>hlist_del()</code> 會寫到毒值位址而 fault。' })
 .p('<code>hlist_unhashed()</code> 只看 <code>pprev</code> 是不是 <code>NULL</code>。兩種刪除留下的值不同：')
 .code({ file: LIST, fn: 'static inline void hlist_del(struct hlist_node *n)', focus: { p: 'n->pprev = LIST_POISON2;' } })
 .code({ file: LIST, fn: 'static inline void hlist_del_init(struct hlist_node *n)', focus: { c: 'if (!hlist_unhashed(n)) {', i: 'INIT_HLIST_NODE(n);' } })

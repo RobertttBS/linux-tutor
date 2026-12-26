@@ -34,7 +34,7 @@ async function rig(t, opts = {}) {
   const mic = { on: false, start(cb) { this.on = true; this.cb = cb; }, stop() { this.on = false; } };
   const client = new LiveClient({ api, speaker, mic, on, retryMs: 5, ...opts.client });
   t.after(() => { client.drop(); server.closeAllConnections(); server.close(); mock.close(); fs.rmSync(dir, { recursive: true, force: true }); });
-  return { mock, client, until, ev, dir, base, seen, speaker, mic, api };
+  return { mock, server, client, until, ev, dir, base, seen, speaker, mic, api };
 }
 // 電腦忙的時候固定等幾十毫秒不夠，改成等到條件成立
 const waitFor = async f => { for (let i = 0; i < 200 && !f(); i++) await new Promise(x => setTimeout(x, 20)); };
@@ -168,6 +168,29 @@ test('本機服務只開放教材，擋掉其他網站', async t => {
   assert.equal((await raw('/api/tutor/tool', J, 'POST', '{"id":"nope"}')).status, 404);
 });
 
+test('格式不對的請求回 400；頁面不能被其他網站放進 iframe', async t => {
+  const r = await rig(t);
+  for (const body of ['null', '[]', '1', '{']) assert.equal((await fetch(`${r.base}/api/tutor/answer`, { method: 'POST', headers: { 'content-type': 'application/json' }, body })).status, 400, body);
+  assert.equal((await fetch(`${r.base}//`)).status, 400);
+  for (const p of ['/', `/${bank.page}`]) assert.equal((await fetch(r.base + p)).headers.get('content-security-policy'), "frame-ancestors 'self'", p);
+});
+
+test('連不到 Google：說是網路問題', async t => {
+  const r = await rig(t, { cfg: { httpBase: 'http://127.0.0.1:1' } });
+  const { id } = await r.api('start', { bank: BANK });
+  await assert.rejects(r.api('connect', { id }), /連不到 Google，請檢查網路/);
+});
+
+test('逐字稿有總量上限：超過的丟掉並註明，請求照樣成功', async t => {
+  const r = await rig(t), { id } = await r.api('start', { bank: BANK });
+  await r.api('transcript', { id, lines: [{ t: 1, who: 'me', text: '第一句' }] });
+  for (let i = 0; i < 25; i++) await r.api('transcript', { id, lines: [{ t: 1, who: 'me', text: 'x'.repeat(60000) }] });
+  const { result } = await r.api('end', { id }), talk = fs.readFileSync(path.join(r.dir, result.transcript), 'utf8');
+  assert.match(talk, /第一句/);
+  assert.ok(talk.length < 1.1e6, `${talk.length}`);
+  assert.equal(talk.split('逐字稿太長，之後的對話沒有記下').length, 2);
+});
+
 test('drained 還沒完成就 interrupted，不會發出 point', async t => {
   let release;
   const r = await rig(t, { manual: true });
@@ -268,4 +291,22 @@ test('暫停時點選作答，續接後把結果補送給家教一次', async t 
   await r.client.resume(); await waitFor(() => said.length);
   assert.match(said[0], /使用者點選作答/);
   assert.equal(said.filter(x => /使用者點選作答/.test(x)).length, 1); assert.equal(r.client.missed, null);
+});
+
+test('沒按結束就開另一回，前一堂先存成筆記；舊分頁不能再作答', async t => {
+  const r = await rig(t), notes = () => fs.readdirSync(r.dir).filter(f => f.endsWith('.md'));
+  const empty = await r.api('start', { bank: BANK });
+  const { id } = await r.api('start', { bank: BANK });
+  assert.equal(notes().length, 0, '沒有紀錄的課不留空筆記');
+  const { result } = await r.api('tool', { id, name: 'show_question', args: { kind: 'probe' } });
+  await r.api('answer', { id, question_id: result.question_id, choice: 'A' });
+  const next = await r.api('start', { bank: '02-data-structures/04-xarray' });
+  assert.deepEqual(notes(), [next.previous.file]);
+  assert.match(fs.readFileSync(path.join(r.dir, next.previous.file), 'utf8'), /一開始的想法/);
+  await assert.rejects(r.api('answer', { id, question_id: result.question_id, choice: 'B' }), /這堂課已經結束/);
+  // 換課時還沒有紀錄的舊分頁可以繼續上，關閉服務時也要存
+  const { result: q } = await r.api('tool', { id: empty.id, name: 'show_question', args: { kind: 'probe' } });
+  await r.api('answer', { id: empty.id, question_id: q.question_id, choice: 'A' });
+  r.server.saveActive();
+  assert.equal(notes().length, 2);
 });

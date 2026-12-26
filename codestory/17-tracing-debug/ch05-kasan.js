@@ -124,11 +124,11 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
 .section('看出抽樣工具什麼時候其實沒在抽', {
   goal: '沒有報告時，能分辨是沒有 bug，還是 KFENCE 根本沒有格子可用。',
   problem: 'pool 只有固定數量的物件（預設 255）。長壽命的配置佔住格子後不會歸還。' })
-.p('為了更快抓到問題，直覺是把抽樣間隔調到 1 毫秒。結果相反：開機期間的長壽配置把 pool 佔滿。用 <code>/sys/kernel/debug/kfence/stats</code> 看得到：')
+.p('為了更快抓到問題，直覺是把抽樣間隔調到 1 毫秒（開機參數 <code>kfence.sample_interval=1</code>）。結果相反：開機期間的長壽配置把 pool 佔滿。用 <code>/sys/kernel/debug/kfence/stats</code> 看得到：')
 .fig({ type: 'table', id: 'st', title: '同一個測試，兩種間隔', cols: ['', 'interval=1', 'interval=100'], rows: [
     { cells: ['載入前 currently allocated', '255（滿）', '47～125'] },
-    { cells: ['skipped allocations (capacity)', '206 → 1398', '0'] },
-    { cells: ['module 抽中的次數', '0（六次開機有五次）', '4（六次開機都是）'] } ] })
+    { cells: ['skipped allocations (capacity)', '206～611 → 1398～1874', '0'] },
+    { cells: ['module 抽中的次數', '0（有存檔的四次開機）', '4（有存檔的四次開機）'] } ] })
 .code({ file: KF, fn: 'static void *kfence_guarded_alloc(struct kmem_cache *cache, size_t size, gfp_t gfp,', from: 'if (!meta) {', to: 'return NULL;', title: 'kfence_guarded_alloc()（節錄：沒有空格子）', focus: { c: 'atomic_long_inc(&counters[KFENCE_COUNTER_SKIP_CAPACITY]);' } })
 .fig({ type: 'table', id: 'pick', title: '怎麼選', cols: ['情境', '用'], rows: [
     { cells: ['開發、CI、能重現的 bug', 'KASAN（另外的除錯 kernel）'], cls: 'ok' },
@@ -136,9 +136,9 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
     { cells: ['未初始化的讀取', 'KMSAN（KASAN、KFENCE 都不抓）。arm64 不支援 KMSAN，要在 x86_64 或 s390 上重現'] },
     { cells: ['資料競爭', 'KCSAN'] } ] })
 .conclude('<b>沒有報告不代表沒有問題</b>。用 KFENCE 時把 stats 一起收回來。',
-  { proof: '上表數字來自 <code>apps/ch17-kasan/output-kfence-full-b2.txt</code>（滿）和 <code>output-kfence-b2.txt</code>；後來兩種間隔又各開機三次，結果在 <code>output-kfence-interval-b2.txt</code>。每次開機的數量不同，趨勢一樣。', cite: [KF, 'atomic_long_inc(&counters[KFENCE_COUNTER_SKIP_CAPACITY]);'] })
+  { proof: '上表數字來自 <code>apps/ch17-kasan/output-kfence-full-b2.txt</code>（滿）和 <code>output-kfence-b2.txt</code>；後來兩種間隔又各開機三次，結果在 <code>output-kfence-interval-b2.txt</code>。每次開機的數量不同，趨勢一樣。另有一次沒存檔的 interval=1 開機抽中過，所以不保證每次都是 0。', cite: [KF, 'atomic_long_inc(&counters[KFENCE_COUNTER_SKIP_CAPACITY]);'] })
 
-.verify('<p>跑 <code>apps/ch17-kasan</code>：</p><pre>tools/module.sh apps/ch17-kasan b2\ntools/vm.sh env MODS=apps/ch17-kasan/ks.ko \\\n  TEST=apps/ch17-kasan/run.sh \\\n  tools/qemu.sh b2 \\\n  -append "console=ttyAMA0 nokaslr panic=-1 ch17=uaf"\n# ch17= 可換 shadow、twice、kfence</pre>' +
+.verify('<p>跑 <code>apps/ch17-kasan</code>：</p><pre>tools/module.sh apps/ch17-kasan b2\ntools/vm.sh env MODS=apps/ch17-kasan/ks.ko \\\n  TEST=apps/ch17-kasan/run.sh \\\n  tools/qemu.sh b2 \\\n  -append "console=ttyAMA0 nokaslr panic=-1 ch17=uaf"\n# ch17= 可換 shadow、twice、kfence\n# 第 6 節表格左欄：用 ch17=kfence，-append 再加 kfence.sample_interval=1</pre>' +
  '<pre>ch17 shadow alloc  [-8..135]: fc 00 00 00 00 00 00 00 00 00 00 00 00 04 fc fc fc fc\nBUG: KASAN: slab-out-of-bounds in poke+0x48/0x68 [ks]\nch17 shadow freed  [-8..135]: fc fa fb fb fb fb fb fb fb fb fb fb fb fb fb fb fb fc\nBUG: KASAN: slab-use-after-free in peek.isra.0+0x40/0x60 [ks]\nBUG: KFENCE: out-of-bounds write in poke+0x4c/0x68 [ks]</pre>' +
  '<p>KFENCE 的抽樣與靠左靠右是隨機的，你的次數和順序會不同。</p>')
 .next('工具會報錯了。剩下一類錯誤沒有壞記憶體、也不當掉：兩條路徑互相等。下一回看 lockdep，並把整章的工具串成一套除錯流程。')

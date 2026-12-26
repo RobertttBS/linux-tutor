@@ -131,7 +131,7 @@ P.chapter({ series, n: 2 })
 .section('發現沒人認領的中斷就關掉它', {
   goal: '一個壞掉的裝置或寫錯的 handler，不會讓整台機器卡死在中斷裡。',
   problem: 'level 中斷如果沒人清掉來源，eoi 完立刻再來，CPU 什麼事都做不了。genirq 分辨不出裝置的狀態，但它看得到每次的返回值。' })
-.p('每次 <code>handle_irq_event_percpu()</code> 之後呼叫 <code>note_interrupt()</code>。它數「沒人認領」的次數：')
+.p('每次 <code>handle_irq_event_percpu()</code> 之後呼叫 <code>note_interrupt()</code>。它數「沒人認領」的次數。一輪從出現第一次沒人認領才開始數；兩次沒人認領相隔超過 0.1 秒，沒人認領的次數從 1 重算：', { cite: [SPUR, 'if (time_after(jiffies, desc->last_unhandled + HZ/10))'] })
 .code({ file: SPUR, fn: 'void note_interrupt(struct irq_desc *desc, irqreturn_t action_ret)', from: 'desc->irq_count++;', to: 'desc->irqs_unhandled = 0;', focus: {
     n: { has: 'if (likely(desc->irq_count < 100000))', refs: ['sp-count'] }, bad: { has: 'if (unlikely(desc->irqs_unhandled > 99900)) {', refs: ['sp-ratio'] }, kill: { has: 'irq_disable(desc);', refs: ['sp-off'] }, poll: 'mod_timer(&poll_spurious_irq_timer, jiffies + POLL_SPURIOUS_IRQ_INTERVAL);' } })
 .fig({ type: 'flow', id: 'sp', title: '判定卡死的門檻', nodes: [

@@ -144,7 +144,7 @@ test('目錄頁：一章只列有題目的回；全書頁列出所有章和回',
   const ids = [...html.matchAll(/data-tp-id="([^"]+)"/g)].map(m => m[1]);
   assert.equal(ids.length, 4); assert.ok(ids[2].startsWith(C));
   for (const id of ids) assert.ok(html.includes(`href="${id}.html"`));
-  assert.ok(html.includes('href="../"') && html.includes("localStorage.getItem('cs-theme')"));
+  assert.ok(html.includes('href="../">回首頁') && html.includes("getElementById('home').style.visibility") && html.includes("localStorage.getItem('cs-theme')"));
   assert.ok(!/transition:\s*all/.test(html));
   const root = fs.readFileSync(path.join(REPO, 'tools/code-story/assets/story.template.html'), 'utf8').match(/^:root\{[\s\S]*?^\}/m)[0];
   assert.ok(html.includes(root));

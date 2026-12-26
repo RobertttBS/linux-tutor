@@ -117,7 +117,7 @@ chapter(6)
 .p('第二件事：代別人做事時，用 <code>set_active_memcg()</code> 劃一段範圍。配置路徑先看它，再看 task 自己的：')
 .code({ title: 'current_obj_cgroup()（節錄）', file: 'mm/memcontrol.c', fn: '__always_inline struct obj_cgroup *current_obj_cgroup(void)', from: 'if (in_task()) {', to: 'return rcu_dereference_check(root_mem_cgroup->nodeinfo[nid]->objcg, 1);', toNear: 3148,
   focus: { a: 'memcg = current->active_memcg;', o: 'objcg = READ_ONCE(current->objcg);', irq: 'memcg = this_cpu_read(int_active_memcg);' } })
-.p('中斷裡沒有「目前的行程」可言，所以只認顯式設定的 <code>int_active_memcg</code>，否則記給 root。')
+.p('中斷裡沒有「目前的行程」可言，所以只認顯式設定的 <code>int_active_memcg</code>，否則記給 root。對象是 root 時，kernel 直接跳過 charge，所以不算在任何容器的帳上。', { cite: ['mm/memcontrol.c', 'if (!objcg || obj_cgroup_is_root(objcg))'] })
 .fig({ type: 'table', id: 'who', title: '誰在配置、預設記給誰', cols: ['情境', '預設', '要做什麼'], rows: [
   { cells: ['系統呼叫裡配置 kernel 物件', '不記帳', '帶 <code>__GFP_ACCOUNT</code>，或用 <code>SLAB_ACCOUNT</code> 的 cache，就記給呼叫者的 memcg'] },
   { cells: ['使用者缺頁拿到的頁', '這個 <code>mm</code> 所屬的 memcg', '不看 <code>__GFP_ACCOUNT</code>；缺頁路徑自己呼叫 <code>mem_cgroup_charge()</code>'] },

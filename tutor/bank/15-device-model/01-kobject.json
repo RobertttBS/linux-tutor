@@ -395,32 +395,33 @@
         },
         {
           "id": "s4-c2",
-          "q": "兩個裝置綁在同一個 driver 上，各自的目錄裡都有 slow 檔，用的是同一個 `slow_show()`。使用者讀第二個裝置的 slow，函式怎麼知道是哪個裝置？",
+          "q": "兩個裝置綁在同一個 driver 上，各自的目錄裡都有 slow 檔，共用同一個 `slow_show()`。使用者讀第二個裝置的 slow 時，`dev_attr_show()` 收到的 kobject 是哪一個？",
           "options": [
             {
-              "text": "比對路徑字串裡的裝置名稱",
-              "misconception": "以為 driver 的函式要自己看路徑",
-              "why": "`slow_show()` 的參數裡沒有路徑。路徑在更上層就處理完了。"
+              "text": "driver 的，因為函式是 driver 寫的",
+              "misconception": "以為函式屬於誰，收到的就是誰的 kobject",
+              "why": "這樣兩個裝置會收到同一個 kobject，就分不出讀的是誰。`kobj_to_dev()` 也不能用在 driver 的 kobject 上。"
             },
             {
-              "text": "看 driver 最近一次綁定的是誰",
-              "misconception": "以為一個 driver 一次只服務一個裝置",
-              "why": "綁定的先後和誰被讀取無關。讀第一個裝置時，這樣判斷就會錯。"
+              "text": "slow 檔自己的，每個檔案各有一個",
+              "misconception": "以為每個屬性檔都有自己的 kobject",
+              "why": "檔案對應的是屬性，屬性裡沒有 kobject。有 kobject 的是檔案所在的目錄。"
             },
             {
-              "text": "看傳進來的裝置參數，它跟著目錄走",
+              "text": "檔案所在目錄的，也就是第二個裝置的",
               "correct": true,
-              "why": "檔案在第二個裝置的目錄下，那個目錄對應第二個裝置的 kobject。通用層由它換出 device，再當成參數傳入。"
+              "why": "目錄對應裝置裡的 kobject。讀哪個目錄下的 slow，收到的就是那個裝置的 kobject，換算出來的 device 也就不會弄錯。"
             },
             {
-              "text": "每個裝置各有一份函式，不用分辨",
-              "misconception": "以為每個裝置會複製一份 driver 的函式",
-              "why": "兩個裝置共用同一個函式。分辨的依據是參數，不是函式的位址。"
+              "text": "匯流排的，再從它的清單找出裝置",
+              "misconception": "以為要先到匯流排，再搜尋是哪個裝置",
+              "why": "`dev_attr_show()` 裡沒有搜尋清單的步驟。它直接把收到的 kobject 換算成 device。"
             }
           ],
           "evidence": [
-            "在通用層用 container_of 做型別轉接，子系統的函式拿到的就是自己的型別。",
-            "struct device *dev = kobj_to_dev(kobj);"
+            "device 的版本把 kobject 轉回 device",
+            "struct device *dev = kobj_to_dev(kobj);",
+            "裝置目錄多出 slow 和 driver"
           ]
         }
       ],

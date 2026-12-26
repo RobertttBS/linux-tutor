@@ -55,7 +55,7 @@ P.chapter({ series, n: 2 })
 .p('<code>ttwu_runnable()</code> 拿 task 所在那條 rq 的鎖，跟 <code>__schedule()</code> 互斥，然後再確認一次：')
 .code({ file: CORE, fn: 'static int ttwu_runnable(struct task_struct *p, int wake_flags)',
   focus: { lk: 'ACQUIRE(__task_rq_lock, guard)(p);', q: 'if (!task_on_rq_queued(p))', d: 'if (p->se.sched_delayed)', oc: 'if (!task_on_cpu(rq, p)) {', w: 'ttwu_do_wakeup(p);' } })
-.p('拿到鎖後仍在隊伍上，就只做 <code>ttwu_do_wakeup()</code>（把 <code>__state</code> 改回 <code>TASK_RUNNING</code>）。它如果正排隊中沒在跑，順便檢查該不該 preempt 現在的 task。回傳 0 代表晚了一步，走完整路徑。')
+.p('拿到鎖後仍在隊伍上，就只做 <code>ttwu_do_wakeup()</code>（把 <code>__state</code> 改回 <code>TASK_RUNNING</code>）。它如果正排隊中沒在跑，順便檢查該不該 preempt 現在的 task。回傳 0 代表晚了一步，走完整路徑。<code>is_blocked</code> 代表它已經睡下去，在這裡就是「睡了卻還留在隊伍上」。裡面的第二個 <code>return 0</code> 是另一回事：<code>proxy_needs_return()</code> 只在開了 proxy exec 時有作用，<code>B1</code> 沒開，固定是 false。')
 .p('<code>sched_delayed</code> 是 Ch6 講的 delayed dequeue：task 睡了，但為了還清 lag 暫時留在樹上。它的 <code>on_rq</code> 也是 1，走這條路時用 <code>ENQUEUE_DELAYED</code> 把延後出隊取消掉。所以實際系統上，這條捷徑不只處理競爭的情況。', { cite: [CORE, 'Additionally it is possible to be ->on_rq but still be considered not'] })
 .fig({ type: 'flow', id: 'two', title: '喚醒撞上睡覺時的兩種結果', nodes: [
     { id: 'n0', label: '讀到 on_rq=1', sub: '拿 rq 鎖', kind: 'code', col: 1, row: 0 },

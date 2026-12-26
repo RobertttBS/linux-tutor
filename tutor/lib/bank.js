@@ -20,8 +20,10 @@ function listBanks(repo = REPO) {
 }
 
 function loadBank(id, repo = REPO) {
-  if (!listBanks(repo).includes(id)) throw new Error(`沒有這份題庫：${id}`);
-  const bank = JSON.parse(fs.readFileSync(path.join(repo, 'tutor', 'bank', `${id}.json`), 'utf8'));
+  // 只看這一個檔。這裡掃整個資料夾的話，listLessons 會變成 回數 × 整個題庫
+  const file = path.join(repo, 'tutor', 'bank', `${id}.json`);
+  if (!/^[^./\\\0][^/\\\0]*\/[^./\\\0][^/\\\0]*$/.test(id) || !fs.existsSync(file)) throw new Error(`沒有這份題庫：${id}`);
+  const bank = JSON.parse(fs.readFileSync(file, 'utf8'));
   return { id, ...bank };
 }
 

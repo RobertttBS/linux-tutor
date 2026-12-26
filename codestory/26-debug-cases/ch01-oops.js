@@ -15,7 +15,9 @@ P.chapter({ series: __dirname + '/series.json', n: 1 })
 .section('先分清楚手上的是哪一種當掉', {
   goal: '讀紀錄的前幾行，就知道是什麼錯、誰觸發的、機器還剩多少可信。',
   problem: '案例程式是一個很小的計數器 module <code>tally</code>。寫 <code>add</code>、<code>hit</code>、<code>reset</code> 指令到 <code>cmd</code>，讀 <code>show</code> 列出結果。測試員回報：「<code>reset</code> 之後 <code>cat show</code> 就 <code>Segmentation fault</code>。」使用者程式的 segfault 照理跟 kernel 無關，先看 <code>dmesg</code>。' })
-.p('重現步驟只有六行。前五行建立兩個計數器，<code>cat show</code> 正常印出 <code>rx 2</code>、<code>tx 1</code>。接著 <code>echo "reset rx" &gt; cmd</code>，再 <code>cat show</code>。')
+.p('載入 module 後，重現步驟只有八行，在 <code>/sys/kernel/debug/tally</code> 裡執行：')
+.p('<pre>echo "add rx" &gt; cmd\necho "add tx" &gt; cmd\necho "hit rx" &gt; cmd\necho "hit rx" &gt; cmd\necho "hit tx" &gt; cmd\ncat show\necho "reset rx" &gt; cmd\ncat show</pre>')
+.p('前五行建立兩個計數器並累加，第一次 <code>cat show</code> 正常印出 <code>rx 2</code>、<code>tx 1</code>。<code>reset rx</code> 之後再 <code>cat show</code>，就出事了。')
 .p('先看沒開 KASAN 的 <code>B1</code>。第一行是 <code>Unable to handle kernel NULL pointer dereference at virtual address 0000000000000010</code>：程式去讀位址 <code>0x10</code>。同一個 bug 在 <code>B2</code> 上，紀錄開頭長這樣：')
 .p('<pre>Unable to handle kernel paging request at virtual address dfff800000000002\nKASAN: null-ptr-deref in range [0x0000000000000010-0x0000000000000017]\nMem abort info:\n  ESR = 0x0000000096000006\n  EC = 0x25: DABT (current EL), IL = 32 bits\n  FSC = 0x06: level 2 translation fault\n[dfff800000000002] address between user and kernel address ranges\nInternal error: Oops: 0000000096000006 [#1]  SMP\nModules linked in: tally(O)\nCPU: 0 UID: 0 PID: 78 Comm: cat Tainted: G           O        7.4.0 #1 PREEMPT(full)\npc : show_show+0x88/0x110 [tally]\nlr : show_show+0x3c/0x110 [tally]</pre>')
 .p('前兩行最容易讀錯：位址變了。位址 <code>dfff800000000002</code> 不是你的程式算出來的指標。<code>B2</code> 開了 inline KASAN：每次讀寫前，編譯器先去讀一個「影子位元組」，它的位址是 <code>(addr &gt;&gt; 3) + 0xdfff800000000000</code>。這次要讀的 <code>addr</code> 是 <code>0x10</code>，影子位址就是 <code>…002</code>，那裡沒有映射，所以先在影子上 fault。第二行是 kernel 幫你反算回原本的位址。')

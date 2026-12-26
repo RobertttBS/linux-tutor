@@ -35,27 +35,27 @@
       "title": "讓同一行宣告在兩種編法下做不同的事",
       "probe": {
         "id": "s1-probe",
-        "q": "同一個 driver 的原始碼，可以編進 kernel，也可以編成 module 事後插入。你覺得作者要為兩種情況各寫一套啟動程式嗎？",
+        "q": "同一個 driver 的原始碼，可以編進 kernel，也可以編成 module 事後插入。你覺得「這次是哪一種」是什麼時候決定的？",
         "options": [
           {
-            "text": "不用，同一行宣告在編譯時就會分開",
+            "text": "編譯這個檔案的時候就決定了",
             "level": "solid",
             "reply": "對。往下讀時留意：編譯時靠什麼分辨這次是哪一種編法？"
           },
           {
-            "text": "要，兩種情況啟動的時機完全不同",
+            "text": "每次執行到這段程式時才判斷",
             "level": "misconception",
-            "reply": "時機確實不同。但時機由誰處理，不一定是 driver 作者。往下看那一行宣告做了什麼。"
+            "reply": "這樣做的話，兩種情況的程式都要一直帶著。往下看 kernel 有沒有更早就分開。"
           },
           {
-            "text": "不用，執行時判斷自己是不是 module",
+            "text": "把它載入 kernel 的時候才決定",
             "level": "partial",
-            "reply": "「不用寫兩套」是對的。再往下看：這個判斷是執行時做的，還是更早就決定了？"
+            "reply": "module 確實要等載入才會執行。但編進 kernel 的 driver 沒有載入這一步。往下看兩者更早的差別。"
           },
           {
             "text": "不確定",
             "level": "unsure",
-            "reply": "先想一個問題：編譯同一個檔案時，如果指令裡多給一個巨集定義，同一行程式能不能展開成不同內容？"
+            "reply": "先想一個問題：編進 kernel 的那一份，和單獨的 `.ko` 檔，是兩份不同的產物。它們各是在哪一步做出來的？"
           }
         ],
         "evidence": [
@@ -275,12 +275,12 @@
             {
               "text": "排程器的資料被改壞，整台都可能受影響",
               "correct": true,
-              "why": "module 看到的就是 kernel 的記憶體，權限也相同。這個寫入會成功，後果由整個 kernel 承擔。"
+              "why": "那個位址可以寫，所以寫入會成功。排程器之後讀到的就是壞掉的資料。"
             },
             {
               "text": "只有執行 `insmod` 的行程會受影響",
               "misconception": "把 module 當成 insmod 那個行程的一部分",
-              "why": "`insmod` 只負責把檔案交給 kernel。module 的程式讀寫的是 kernel 的記憶體。"
+              "why": "`insmod` 只負責把檔案交給 kernel。被改壞的是排程器的資料，不是 `insmod` 的。"
             },
             {
               "text": "kernel 發現寫錯，自動卸載這個 module",

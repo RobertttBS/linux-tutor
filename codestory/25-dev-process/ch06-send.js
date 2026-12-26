@@ -44,7 +44,7 @@ Applying: lib: ch25_ring: fix off-by-one in ch25_ring_space()`))
 .section('讓練習不會寄給不該收的人', {
   goal: '寄之前看得到完整收件人，並能控制它。',
   problem: '你打算只寄給自己試試，<code>--to</code> 只填自己的位址。信裡有 <code>Reviewed-by:</code> 和 <code>Cc: stable@vger.kernel.org</code>。' })
-.p('VM 裡要先裝 <code>git send-email</code>：<code>sudo apt-get install git-email</code>。複製一份 patch 叫 <code>stable-demo.patch</code>，用 <code>git interpret-trailers</code> 在簽名區加上這兩行，再用 <code>--dry-run</code> 看它打算寄給誰：')
+.p('<code>git send-email</code> 在 <code>git-email</code> 套件裡，<code>tools/vm-create.sh</code> 已經裝好。複製一份 patch 叫 <code>stable-demo.patch</code>，用 <code>git interpret-trailers</code> 在簽名區加上這兩行，再用 <code>--dry-run</code> 看它打算寄給誰：')
 .p(pre(`
 $ git interpret-trailers --trailer 'Reviewed-by: Rita Reviewer <rita@example.org>' \\
       --trailer 'Cc: stable@vger.kernel.org' out/0001-*.patch > stable-demo.patch
@@ -83,18 +83,18 @@ $ git send-email --dry-run --confirm=never --suppress-cc=all --smtp-server=/bin/
   problem: 'reviewer 回信說某一行有問題。你在整封信最上面寫一大段回答，讀的人得自己對照你在回哪一句。過了兩天沒有下文，你想再寄一次。' })
 .p('回覆用 <b>interleaved</b>（穿插）：只引用相關的幾行，在下面直接回。不要 top-posting（回答寫在引文上面）。')
 .p(pre(`
-> +       return (tail - head - 1) & (size - 1);
-
-Could you also cover the case with exactly one free slot?
+> > +       return (tail - head - 1) & (size - 1);
+>
+> Could you also cover the case with exactly one free slot?
 
 Good point. I will add a test for it in v2.`))
 .p('回信用<b>純文字</b>，不要用 HTML。文件對 patch 和其他信都這樣建議。寄新版時，把提過意見的人加進 Cc，他才知道有新版。',
   { cite: [[DOC + 'email-clients.rst', "It's also strongly recommended that you use plain text in your email body,"], [SP, 'Notify people that commented on your patch about new versions by adding them to']] })
-.p('<code>&gt;</code> 是引用你的 patch，接著是 reviewer 的話，再接你的回答。每個意見都要回：不改就說明理由。Andrew Morton 的建議：沒有導致程式修改的意見，應該導致一段註解，讓下一個讀的人不用再問。',
+.p('<code>&gt; &gt;</code> 是你的 patch，<code>&gt;</code> 是 reviewer 的話，沒有 <code>&gt;</code> 的是你的回答。每個意見都要回：不改就說明理由。Andrew Morton 的建議：沒有導致程式修改的意見，應該導致一段註解，讓下一個讀的人不用再問。',
   { cite: [[SP, 'Use trimmed interleaved replies in email discussions'], [DOC + '6.Followthrough.rst', 'Andrew Morton has suggested that every review comment which does not result']] })
 .fig({ type: 'table', id: 'wait', title: '等多久（子系統可能另有規定）', cols: ['情況', '作法', '出處'], rows: [
-    { cells: ['沒人回', '至少等一週再 resend 或詢問', 'submitting-patches.rst'] },
-    { cells: ['原封不動重寄', '標題加 <code>RESEND</code>；有改過就不能加', 'submitting-patches.rst'] },
+    { cells: ['沒人回', '至少等一週再重送或詢問；merge window 期間可能更久', 'submitting-patches.rst'] },
+    { cells: ['原封不動重寄', '過了兩週左右，標題加 <code>RESEND</code>；有改過就不能加', 'submitting-patches.rst'] },
     { cells: ['netdev 寄新版', '兩次寄送至少隔 24 小時', 'maintainer-netdev.rst'] },
     { cells: ['想問進度', '不要只寄 ping；寫出你理解的現況請對方確認', 'maintainer-netdev.rst'] } ] })
 .conclude('<b>手法：讓對方花最少力氣就能接著上次的討論</b>。',

@@ -72,7 +72,7 @@ step('deact', '降級', '退回試用區，但記得它紅過。', '<code>lru_de
 S.folio.list = null;
 step('freeze', '凍結', '確定沒人用，原位留一張紙條。', '<code>MADV_PAGEOUT</code> 先把這一頁從串列摘下，再交給回收。<code>__remove_mapping()</code> 只有在引用計數正好等於預期值時，才把它換成 0。', snap([], ['folio']));
 evict();
-step('pack', '回收', '頁丟了，原位留一張紙條。', '<code>workingset_eviction()</code> 把當時的 <code>nonresident_age</code> 和 <code>workingset</code> 壓成 shadow，放在原來那一格。頁框釋放。', snap(['drop'], ['xa']), { deep: '內容和磁碟一致，所以不用寫出。實測這一步 <code>cachestat</code> 看到 <code>nrpages=0</code>，格子是一個 value entry。' });
+step('pack', '回收', '頁丟了，原位留一張紙條。', '<code>workingset_eviction()</code> 把當時的 <code>nonresident_age</code> 和 <code>workingset</code> 壓成 shadow，放在原來那一格。頁框釋放。', snap(['drop'], ['xa']), { deep: '內容和磁碟一致，所以不用寫出。實測這一步 <code>mm13probe</code> 看到 <code>nrpages=0</code>，格子是一個 value entry。' });
 otherEvictions(3);
 const d = refault();
 step('refault', '讀回來', '剛丟就要用，代表丟錯了。', `期間又流出 3 頁。距離 ${d} 不超過 active 大小 ${S.activeSize}，<code>workingset_refault()</code> 直接設 <code>active</code>，並還原 <code>workingset</code>。`, snap(['io', 'act'], ['ac']),

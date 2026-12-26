@@ -101,17 +101,24 @@ Internal error: Oops: 0000000096000046 [#1]  SMP
 hlist            klist            list-kunit-test
 # ls /sys/kernel/debug/kunit/list-kunit-test
 results  run`))
-.p('在開發機上用樹裡的 <code>tools/testing/kunit/kunit.py</code>。<code>parse</code> 只讀一份開機 log：')
+.p('在 VM 裡用原始碼樹的 <code>tools/testing/kunit/kunit.py</code>。<code>parse</code> 只讀一份開機 log：')
 .p(pre(`
-$ PYTHONDONTWRITEBYTECODE=1 tools/testing/kunit/kunit.py parse boot.log
+$ K=/Volumes/LinuxSrc/linux; mkdir -p $HOME/ch25-w
+$ tools/qemu.sh b3 | tee $HOME/ch25-w/boot.log      # 開完機按 Ctrl-A 再按 X 離開
+$ export PYTHONDONTWRITEBYTECODE=1
+$ $K/tools/testing/kunit/kunit.py parse $HOME/ch25-w/boot.log
 ...
 Testing complete. Ran 65 tests: passed: 65`))
+.p('<code>kunit.py</code> 會先切到原始碼樹，所以 log 要給絕對路徑。')
 .p('<code>exec</code> 拿<b>已經編好的</b> kernel 開 QEMU 跑，可以用名稱過濾；<code>run</code> 則是設定、編譯、執行一次做完。')
 .p(pre(`
-$ kunit.py exec --arch=arm64 --build_dir=~/ch25-w/kb "hlist.*add*"
+$ B=$HOME/ch25-w/kb; mkdir -p $B/arch/arm64/boot
+$ cp ~/build/b3/.config $B/
+$ cp ~/build/b3/arch/arm64/boot/Image $B/arch/arm64/boot/Image.gz
+$ $K/tools/testing/kunit/kunit.py exec --arch=arm64 --build_dir=$B "hlist.*add*"
 [PASSED] hlist_test_add
 Testing complete. Ran 1 tests: passed: 1`))
-.aside('<p><code>~/ch25-w/kb</code> 是複製出來的目錄，裡面放 <code>.config</code> 和改名成 <code>arch/arm64/boot/Image.gz</code> 的 <code>Image</code>（arm64 的 QEMU 設定指定這個路徑），避免在共用的 build 目錄寫檔。<code>PYTHONDONTWRITEBYTECODE=1</code> 是因為原始碼樹只讀。</p><p>常見的起手式是 <code>kunit.py run</code>。它預設用 UML 編在 <code>.kunit/</code>；arm64 要加 <code>--arch=arm64</code> 走 QEMU。<code>run</code> 本章未實跑。</p>', { kind: 'deep' })
+.aside('<p>兩段指令都在 VM 裡、從教材根目錄跑（<code>tools/vm.sh bash</code>）。存 log 和複製檔案這幾行是後來補的，<b>未驗證</b>；<code>parse</code> 和 <code>exec</code> 的輸出是先前實跑的結果。</p><p><code>$HOME/ch25-w/kb</code> 是複製出來的目錄，避免在共用的 build 目錄寫檔。<code>Image</code> 改名成 <code>Image.gz</code>，是因為 arm64 的 QEMU 設定指定這個路徑。<code>PYTHONDONTWRITEBYTECODE=1</code> 是因為原始碼樹只讀。</p><p>常見的起手式是 <code>kunit.py run</code>。它預設用 UML 編在 <code>.kunit/</code>；arm64 要加 <code>--arch=arm64</code> 走 QEMU。<code>run</code> 本章未實跑。</p>', { kind: 'deep' })
 .conclude('<b>手法：輸出有固定格式，人和機器讀同一份</b>。',
   { proof: '<code>kunit.py parse</code> 對 <code>B3</code> 開機 log：<code>Ran 65 tests: passed: 65</code>。' })
 

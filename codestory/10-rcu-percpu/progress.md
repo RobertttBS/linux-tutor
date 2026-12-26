@@ -10,7 +10,7 @@
 - lab.sh b1、b2 各 mode；pcpu.sh 抓到一次 PCPU GPR 臨界區中斷。
 
 ## 未確認
-- 第 1 回 §5：get_cred_rcu 讀到 count 0 的路徑沒有實測（用 kretprobe 計數）。
+- 第 1 回 §5：get_cred_rcu 讀到 count 0 的路徑沒有實測（用 GDB 停在 get_task_cred() 的重試）。
 - 第 3 回 §4：idle CPU 由別人代報 QS 沒有追到事件（rcu:rcu_fqs 的 dti）。
 - 第 5 回 §4–6：SRCU 死結、cleanup 防呆、srcu_node 樹升級都沒有實測。
 - 第 6 回：PCPU 窗口內真的換 CPU 沒有觀察到；DEBUG_PREEMPT 警告、percpu_counter 誤差沒有實測。

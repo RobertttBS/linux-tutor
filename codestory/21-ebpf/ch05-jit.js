@@ -161,13 +161,13 @@ P.chapter({ series, n: 5 })
 .section('讓機器碼改不動、猜不中、查得到名字', {
   goal: '產生出來的程式碼不能被隨意改寫，除錯時看得出是哪支程式。',
   problem: 'JIT 是「在 kernel 裡生出新的可執行碼」。攻擊者最想要的就是這個。另外，stack 回溯裡出現一段沒有符號的位址，沒人查得出來源。' })
-.p('多支小程式共用大頁面（prog pack），節省 iTLB。頁面是 read-only + executable。沒用到的部分填滿會立刻 fault 的指令：')
+.p('多支小程式擠在同一塊區域（prog pack），不必每支各佔一頁，也少佔 iTLB。這塊區域在單一 NUMA node 的機器上是 2 MiB。arm64 這裡沒有要求大頁面，仍用一般頁面映射。頁面是 read-only + executable。沒用到的部分填滿會立刻 fault 的指令：')
 .code({ file: JIT, fn: 'static void jit_fill_hole(void *area, unsigned int size)', focus: { f: '*ptr++ = cpu_to_le32(AARCH64_BREAK_FAULT);' } })
 .p('所以跳進空隙是當場 oops，不是執行到上一支程式的殘碼。寫入只能走 <code>bpf_arch_text_copy()</code>。')
 .p('每支程式還登記一個 kallsyms 符號，格式是 <code>bpf_prog_&lt;tag&gt;_&lt;name&gt;</code>。<code>tag</code> 是指令內容的雜湊。perf、ftrace、oops 的 backtrace 都看得到它。<code>bpftool prog show</code> 印的 <code>tag</code> 就是同一個值。')
 .fig({ type: 'memory', id: 'pack', title: '一個 prog pack（示意）', regions: [
     { id: 'p1', label: 'prog A', w: 3, cls: 'ok' }, { id: 'h1', label: 'BRK', sub: '填洞', w: 1, cls: 'bad' }, { id: 'p2', label: 'count', sub: '184 byte', w: 3, cls: 'hot' }, { id: 'h2', label: 'BRK …', w: 5, cls: 'bad' } ],
-  caption: '整頁是 RX。分配單位是 64 byte 的 chunk。' })
+  caption: '整塊都是 RX。分配單位是 64 byte 的 chunk。' })
 .conclude('<b>手法：W^X。</b>先在可寫緩衝區生好，一次複製到唯讀可執行區；之後只有 kernel 能透過專用介面改。',
   { proof: '原始碼。<code>bpftool prog show name count</code> 印出 <code>tag 97f5644f5ac7c461</code>。kallsyms 裡的符號本章未查：在 guest 裡 <code>grep bpf_prog_ /proc/kallsyms</code> 可確認。', cite: ['kernel/bpf/core.c', 'ptr = bpf_arch_text_copy(ro_header, rw_header, rw_header->size);'] })
 

@@ -15,7 +15,7 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
 .p('很多教材寫「8 KB」。arm64 的基準是 <code>1 &lt;&lt; 14</code>，也就是 16 KiB；開 KASAN 再加一倍：')
 .code({ file: MEMH, fn: '#define MIN_THREAD_SHIFT', end: '#define THREAD_ALIGN', title: 'arm64 的 stack 大小與對齊', focus: {
     min: '#define MIN_THREAD_SHIFT	(14 + KASAN_THREAD_SHIFT)', size: '#define THREAD_SIZE		(UL(1) << THREAD_SHIFT)', align: '#define THREAD_ALIGN		(2 * THREAD_SIZE)' } })
-.p(`起點對齊到 <b>32 KiB</b>（大小的兩倍）。stack 佔 ${r('g-stk', '前 16 KiB')}，所以合法位址的 bit 14 一定是 0。往下掉出 stack（16 KiB 以內），bit 14 就變成 1。`)
+.p(`起點對齊到 <b>32 KiB</b>（大小的兩倍）。stack 佔${r('g-stk', '前 16 KiB')}，所以合法位址的 bit 14 一定是 0。往下掉出 stack（16 KiB 以內），bit 14 就變成 1。`)
 .fig({ type: 'memory', id: 'align', title: '對齊到 2 倍大小之後（左邊是低位址）', regions: [
     { id: 'g-guard', label: '下面：沒映射', sub: '前一區的 guard 或空隙', w: 3, cls: 'bad' },
     { id: 'g-stk', label: 'kernel stack 16 KiB', sub: 'bit 14 = 0', w: 6, cls: 'hot' },

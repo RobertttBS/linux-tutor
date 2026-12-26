@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Code Walkthrough</title>
+<script>try { const t = localStorage.getItem('cs-theme'); if (t) document.documentElement.dataset.theme = t; } catch (e) {} // 沿用章節頁切換的深淺色；放在樣式前，開頁才不會閃</script>
 <style>
 :root{
   --bg:#f6f7f9; --panel:#fff; --ink:#1c2330; --mute:#616b7a; --line:#dfe3ea;
@@ -86,6 +87,7 @@ main.nocode #codeWrap{display:none}
 #code{flex:1;overflow:auto;background:var(--code-bg);font:13px/1.55 Consolas,"Cascadia Mono",monospace;border-radius:0 0 8px 8px}
 .ln{display:flex;white-space:pre;padding-right:12px}
 .ln a{flex:0 0 52px;text-align:right;padding-right:10px;color:var(--mute);text-decoration:none;user-select:none}
+.ln.act a{color:var(--ink)}
 .ln a:hover{color:var(--accent);text-decoration:underline}
 .ln.off{opacity:.35}
 .ln.act{background:var(--active);box-shadow:inset 3px 0 0 var(--accent)}
@@ -101,7 +103,7 @@ main.nocode #codeWrap{display:none}
 #say.ask{border-left-color:var(--need-ink);background:var(--need)}
 #say .hint{display:block;margin-top:6px;font-size:13px;color:var(--mute)}
 #say .acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
-#say a.drill{display:inline-block;padding:4px 12px;border-radius:6px;background:var(--accent);color:#fff;text-decoration:none;font-size:13px}
+#say a.drill{display:inline-block;padding:4px 12px;border-radius:6px;background:var(--accent);color:var(--panel);text-decoration:none;font-size:13px}
 #say .pend{display:inline-block;padding:3px 10px;border-radius:6px;border:1px dashed var(--mute);color:var(--mute);font-size:13px}
 #say details.qa{margin-top:8px;font-size:13px}
 #say details.qa summary{cursor:pointer;color:var(--need-ink)}
@@ -117,7 +119,7 @@ main.nocode #codeWrap{display:none}
 #say .cite{margin-top:6px;font-size:13px;color:var(--mute);font-family:var(--mono,monospace)}
 .depth{display:inline-flex;border:1px solid var(--line);border-radius:6px;overflow:hidden}
 .depth button{border:0;border-radius:0;padding:3px 9px;font-size:13px;background:var(--panel);color:var(--mute)}
-.depth button.on{background:var(--accent);color:#fff}
+.depth button.on{background:var(--accent);color:var(--panel)}
 .ans{margin-top:8px;padding:8px 10px;border-radius:6px;background:var(--good);color:var(--ink);font-size:14px;border-left:4px solid var(--good-ink)}
 .ans b.h{color:var(--good-ink);display:block;font-size:13px}
 #lanes{padding:8px 10px;display:flex}
@@ -268,7 +270,7 @@ td.chg{animation:fl .7s}
 footer{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 16px;border-top:1px solid var(--line);background:var(--panel)}
 footer button{border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:6px;padding:5px 12px;font:inherit;cursor:pointer}
 footer button:hover{border-color:var(--accent)}
-footer button.pri{background:var(--accent);border-color:var(--accent);color:#fff}
+footer button.pri{background:var(--accent);border-color:var(--accent);color:var(--panel)}
 footer input[type=range]{flex:1;min-width:80px;accent-color:var(--accent)}
 #count{font:13px Consolas,monospace;color:var(--mute);min-width:70px;text-align:right}
 label.tg{font-size:13px;color:var(--mute);display:flex;align-items:center;gap:4px;white-space:nowrap}
@@ -277,7 +279,16 @@ label.tg{font-size:13px;color:var(--mute);display:flex;align-items:center;gap:4p
   #left>#say{overflow:visible} #left>#codeWrap{flex:none;min-height:0}
   #code{max-height:260px} body{height:auto}
   .wide .kv{grid-template-columns:auto 1fr}
+  /* 按鈕固定在畫面底部，按「下一步」時不用離開說明；列印時不固定 */
+  footer{position:sticky;bottom:0;z-index:5}
+  html{scroll-padding-bottom:120px}
+  footer button,.phases button,.depth button{min-height:40px}
+  .depth button{min-width:40px}
+  #say a.drill{display:inline-flex;align-items:center;min-height:40px}
 }
+/* 橫放的大手機寬度超過 900px，觸控裝置一樣要好按 */
+@media (pointer:coarse){ footer button,.phases button,.depth button,label.tg{min-height:40px} }
+@media print{ footer{position:static} }
 @media (max-width:520px){
   header,main,footer{padding-left:16px;padding-right:16px}
   footer button{padding:5px 8px}
@@ -321,7 +332,7 @@ label.tg{font-size:13px;color:var(--mute);display:flex;align-items:center;gap:4p
   <label class="tg"><input type="checkbox" id="predict"> 預測模式</label>
 </footer>
 <script>
-const D = {"v":3,"kind":"intro","title":"喚醒：誰碰誰的資料","lanes":null,"panels":[{"id":"map","type":"diagram","title":"角色","layout":{"boxes":[{"id":"waker","label":"CPU0：try_to_wake_up()","kind":"code","at":[0,0],"span":[3.9,3.8]},{"id":"sel","label":"select_task_rq()","kind":"code","at":[1.1,5.5],"span":[2.8,1.2]},{"id":"task","label":"被喚醒的 task","kind":"struct","at":[0,8],"span":[3.9,2],"fields":[{"id":"st","name":"__state","off":""},{"id":"cpu","name":"cpu","off":""},{"id":"onrq","name":"on_rq","off":""}]},{"id":"list","label":"CPU1 call_single_queue","kind":"mem","at":[6.4,0],"span":[3.1,1.6],"value":true},{"id":"ipi","label":"中斷控制器（IPI）","kind":"hw","at":[6.4,2.2],"span":[2.3,1]},{"id":"target","label":"CPU1：中斷與 idle 迴圈","kind":"code","at":[6.4,5.5],"span":[3.1,1.2]},{"id":"rq","label":"CPU1 的 rq","kind":"struct","at":[6.4,8],"span":[3.1,2],"fields":[{"id":"pend","name":"ttwu_pending","off":""},{"id":"nr","name":"nr_running","off":""},{"id":"curr","name":"curr","off":""}]}],"links":[{"id":"mark","from":"waker","to":"task","kind":"mem-w","label":"TASK_WAKING","off":0.12},{"id":"ask","from":"waker","to":"sel","kind":"call","label":"挑 CPU","off":0.7},{"id":"push","from":"waker","to":"list","kind":"mem-w","label":"掛上串列"},{"id":"send","from":"waker","to":"ipi","kind":"signal","label":"送 IPI"},{"id":"irq","from":"ipi","to":"target","kind":"irq","label":"中斷"},{"id":"drain","from":"target","to":"list","kind":"mem-r","label":"取出","off":0.88},{"id":"enq","from":"target","to":"rq","kind":"mem-w","label":"入隊"}]},"show":["waker","sel","task","list","ipi","target","rq","mark","ask","push","send","irq","drain","enq","task.st","task.cpu","task.onrq","rq.pend","rq.nr","rq.curr"]}],"fns":{},"steps":[{"ph":"","fn":null,"line":null,"text":"\u003ccode>struct rq\u003c/code> 是 per-CPU 資料。改它要拿它的 \u003ccode>__lock\u003c/code>。","exec":"concept","short":"隊伍","simple":"每顆 CPU 有自己的待跑隊伍和自己的鎖。","P":{"map":{"focus":["rq"]}}},{"ph":"","fn":null,"line":null,"text":"\u003ccode>__state\u003c/code>、\u003ccode>task_cpu()\u003c/code>、\u003ccode>on_rq\u003c/code>。喚醒端靠它們決定走哪條路。","exec":"concept","short":"任務","simple":"任務身上記著狀態、所屬 CPU、在不在隊伍上。","P":{"map":{"focus":["task"]}}},{"ph":"","fn":null,"line":null,"text":"\u003ccode>call_single_queue\u003c/code> 是一條 lockless list，多個 CPU 可以同時推。","exec":"concept","short":"收件匣","simple":"別的 CPU 不直接插隊伍，先放進收件匣。","P":{"map":{"active":["push"],"focus":["list"]}}},{"ph":"","fn":null,"line":null,"text":"IPI 經中斷控制器送到目標 CPU。","exec":"concept","short":"敲門","simple":"用處理器之間的中斷叫對方來拿。","P":{"map":{"active":["send","irq"],"focus":["ipi"]}}},{"ph":"","fn":null,"line":null,"text":"\u003ccode>sched_ttwu_pending()\u003c/code> 在目標 CPU 上跑，rq 的資料留在它的 cache。","exec":"concept","short":"接手","simple":"對方用自己的鎖把任務排進自己的隊伍。","P":{"map":{"active":["drain","enq"],"focus":["target"]}}},{"ph":"","fn":null,"line":null,"text":"為什麼不讓喚醒者直接改目標的隊伍？","exec":"concept","ask":"直接改會多花什麼？","answer":"目標 CPU 的鎖和隊伍的 cache line 會被拉到喚醒者那邊，之後又要拉回去。","short":"考考你 1","simple":"誰動手入隊很重要。","P":{"map":{"focus":["rq"]}}},{"ph":"","fn":null,"line":null,"text":"目標 CPU 正忙且和喚醒者共享 cache 時，kernel 選另一種做法。","exec":"concept","ask":"那種情況誰入隊？","answer":"喚醒者自己拿目標的 rq 鎖入隊，需要立即搶佔時送 reschedule IPI。","link":{"href":"overview.html","label":"下一頁：完整路徑"},"short":"考考你 2","simple":"下一頁看完整路徑。","P":{"map":{"focus":["list"]}}}],"meta":{"encoding":"utf8","branch":"HEAD","commit":"87b69755cfd3","sha":"87b69755cfd30f028f8f8822a7f1ea88036f7d88","dirty":[],"generated":"2026-12-26 10:51","variant":"Linux 7.4（87b69755cfd3），arm64，build B1","scale":"概念圖，不含真實數值","gist":"每顆 CPU 管自己的隊伍，要給別人工作就放收件匣再敲門。","model":null,"notes":[],"up":null,"files":[],"config":{"path":"builds/b1/.config","hash":"fb5e04752e0cf64f"},"count":{"run":0,"model":0,"narr":0,"concept":7}}};
+const D = {"v":3,"kind":"intro","title":"喚醒：誰碰誰的資料","lanes":null,"panels":[{"id":"map","type":"diagram","title":"角色","layout":{"boxes":[{"id":"waker","label":"CPU0：try_to_wake_up()","kind":"code","at":[0,0],"span":[3.9,3.8]},{"id":"sel","label":"select_task_rq()","kind":"code","at":[1.1,5.5],"span":[2.8,1.2]},{"id":"task","label":"被喚醒的 task","kind":"struct","at":[0,8],"span":[3.9,2],"fields":[{"id":"st","name":"__state","off":""},{"id":"cpu","name":"cpu","off":""},{"id":"onrq","name":"on_rq","off":""}]},{"id":"list","label":"CPU1 call_single_queue","kind":"mem","at":[6.4,0],"span":[3.1,1.6],"value":true},{"id":"ipi","label":"中斷控制器（IPI）","kind":"hw","at":[6.4,2.2],"span":[2.3,1]},{"id":"target","label":"CPU1：中斷與 idle 迴圈","kind":"code","at":[6.4,5.5],"span":[3.1,1.2]},{"id":"rq","label":"CPU1 的 rq","kind":"struct","at":[6.4,8],"span":[3.1,2],"fields":[{"id":"pend","name":"ttwu_pending","off":""},{"id":"nr","name":"nr_running","off":""},{"id":"curr","name":"curr","off":""}]}],"links":[{"id":"mark","from":"waker","to":"task","kind":"mem-w","label":"TASK_WAKING","off":0.12},{"id":"ask","from":"waker","to":"sel","kind":"call","label":"挑 CPU","off":0.7},{"id":"push","from":"waker","to":"list","kind":"mem-w","label":"掛上串列"},{"id":"send","from":"waker","to":"ipi","kind":"signal","label":"送 IPI"},{"id":"irq","from":"ipi","to":"target","kind":"irq","label":"中斷"},{"id":"drain","from":"target","to":"list","kind":"mem-r","label":"取出","off":0.88},{"id":"enq","from":"target","to":"rq","kind":"mem-w","label":"入隊"}]},"show":["waker","sel","task","list","ipi","target","rq","mark","ask","push","send","irq","drain","enq","task.st","task.cpu","task.onrq","rq.pend","rq.nr","rq.curr"]}],"fns":{},"steps":[{"ph":"","fn":null,"line":null,"text":"\u003ccode>struct rq\u003c/code> 是 per-CPU 資料。改它要拿它的 \u003ccode>__lock\u003c/code>。","exec":"concept","short":"隊伍","simple":"每顆 CPU 有自己的待跑隊伍和自己的鎖。","P":{"map":{"focus":["rq"]}}},{"ph":"","fn":null,"line":null,"text":"\u003ccode>__state\u003c/code>、\u003ccode>task_cpu()\u003c/code>、\u003ccode>on_rq\u003c/code>。喚醒端靠它們決定走哪條路。","exec":"concept","short":"任務","simple":"任務身上記著狀態、所屬 CPU、在不在隊伍上。","P":{"map":{"focus":["task"]}}},{"ph":"","fn":null,"line":null,"text":"\u003ccode>call_single_queue\u003c/code> 是一條 lockless list，多個 CPU 可以同時推。","exec":"concept","short":"收件匣","simple":"別的 CPU 不直接插隊伍，先放進收件匣。","P":{"map":{"active":["push"],"focus":["list"]}}},{"ph":"","fn":null,"line":null,"text":"IPI 經中斷控制器送到目標 CPU。","exec":"concept","short":"敲門","simple":"用處理器之間的中斷叫對方來拿。","P":{"map":{"active":["send","irq"],"focus":["ipi"]}}},{"ph":"","fn":null,"line":null,"text":"\u003ccode>sched_ttwu_pending()\u003c/code> 在目標 CPU 上跑，rq 的資料留在它的 cache。","exec":"concept","short":"接手","simple":"對方用自己的鎖把任務排進自己的隊伍。","P":{"map":{"active":["drain","enq"],"focus":["target"]}}},{"ph":"","fn":null,"line":null,"text":"為什麼不讓喚醒者直接改目標的隊伍？","exec":"concept","ask":"直接改會多花什麼？","answer":"目標 CPU 的鎖和隊伍的 cache line 會被拉到喚醒者那邊，之後又要拉回去。","short":"考考你 1","simple":"誰動手入隊很重要。","P":{"map":{"focus":["rq"]}}},{"ph":"","fn":null,"line":null,"text":"目標 CPU 正忙且和喚醒者共享 cache 時，kernel 選另一種做法。","exec":"concept","ask":"那種情況誰入隊？","answer":"喚醒者自己拿目標的 rq 鎖入隊，需要立即搶佔時送 reschedule IPI。","link":{"href":"overview.html","label":"下一頁：完整路徑"},"short":"考考你 2","simple":"下一頁看完整路徑。","P":{"map":{"focus":["list"]}}}],"meta":{"encoding":"utf8","branch":"HEAD","commit":"87b69755cfd3","sha":"87b69755cfd30f028f8f8822a7f1ea88036f7d88","dirty":[],"generated":"2026-12-26 15:13","variant":"Linux 7.4（87b69755cfd3），arm64，build B1","scale":"概念圖，不含真實數值","gist":"每顆 CPU 管自己的隊伍，要給別人工作就放收件匣再敲門。","model":null,"notes":[],"up":null,"files":[],"config":{"path":"builds/b1/.config","hash":"fb5e04752e0cf64f"},"count":{"run":0,"model":0,"narr":0,"concept":7}}};
 const S = D.steps, M = D.meta;
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -1133,12 +1144,16 @@ $('bPlay').onclick = play;
 $('slider').oninput = e => go(+e.target.value);
 $('predict').onchange = () => { revealed.clear(); render(); };
 addEventListener('keydown', e => {
+  if (e.altKey || e.ctrlKey || e.metaKey) return; // 留給瀏覽器：上一頁、加書籤
   if (e.target.tagName === 'INPUT' && e.target.type !== 'range' && e.target.type !== 'checkbox') return;
   if (e.key === 'ArrowRight') { next(); e.preventDefault(); }
   else if (e.key === 'ArrowLeft') { go(cur - 1); e.preventDefault(); }
   else if (e.key === 'Home') go(0);
   else if (e.key === 'End') go(S.length - 1);
-  else if (e.key === ' ') { play(); e.preventDefault(); }
+  else if (e.key === ' ') {
+    if (e.target.closest?.('button,summary,a,input[type=checkbox]')) return; // 空白鍵歸目前焦點的控制項
+    play(); e.preventDefault();
+  }
   else if ((e.key === 'd' || e.key === 'D') && LAYERED) setDepth(depth % 3 + 1);
 });
 [...$('depth').children].forEach(b => b.classList.toggle('on', +b.dataset.d === depth));

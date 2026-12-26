@@ -15,7 +15,7 @@
   `pick.json` 是加上「比對最早合格 deadline」那段之前錄的；比對本身另外用同一份資料跑過（40 次全部相同）。
 
 ## 未確認
-- `sched_ext` 只讀原始碼：`B1`、`B3` 沒有 `CONFIG_SCHED_CLASS_EXT`。開啟後跑 `tools/sched_ext` 的 `scx_simple`。
+- `sched_ext` 只讀原始碼：`B1` 沒有開 `CONFIG_SCHED_CLASS_EXT`；`B3` 已開，但沒有實際載入過 BPF 排程器。要驗證，在 `B3` 上跑 `tools/sched_ext` 的 `scx_simple`（能不能直接跑也未驗證）。
 - 自訂 slice 對喚醒延遲的效果：需要實機 `cyclictest` 或 `perf sched latency`。
 - `CONFIG_DEBUG_PREEMPT` 的警告沒有觸發過。
 - fair server 開啟時量到 5.2–5.5%，高於 50/1000。查法：ftrace 記 `sched_switch`，量 server 每次實際跑多久。

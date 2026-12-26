@@ -59,7 +59,7 @@ P.chapter({ series, n: 2 })
 .p('剩下 1，表示在乎 header 的只有我。TCP 送出時就是這樣 clone 的：')
 .code({ file: 'net/ipv4/tcp_output.c', fn: 'static int __tcp_transmit_skb(struct sock *sk, struct sk_buff *skb,', from: 'if (clone_it) {', to: 'skb = skb_clone(oskb, gfp_mask);', title: '__tcp_transmit_skb()（節錄）',
   focus: { chk: 'if (unlikely(skb_cloned(oskb)))', pc: 'skb = pskb_copy(oskb, gfp_mask);', cl: 'skb = skb_clone(oskb, gfp_mask);' } })
-.p('如果上一次送出的 clone 還沒釋放（<code>skb_cloned</code> 為真，例如還排在網卡佇列裡就要重傳），header 區可能正被別人用著。這時用 <code>pskb_copy()</code> 複製線性區，frags 照樣共用。')
+.p('如果上一次送出的 clone 還沒釋放（<code>skb_cloned</code> 為真，例如 driver 已經 <code>skb_orphan()</code>、clone 不再歸這個 socket，這時要重傳；如果還歸這個 socket，TCP 會先不重傳），header 區可能正被別人用著。這時用 <code>pskb_copy()</code> 複製線性區，frags 照樣共用。')
 .p('比較兩種 clone，看相減之後剩多少：')
 .fig({ type: 'tree', id: 'dr', title: '扣掉只碰 payload 的人，剩 1 就能寫 header',
   alt: '一般 clone：全部引用 2，減去只碰 payload 的 0，等於 2，不能寫。TCP 先宣告再 clone：2 減 1 等於 1，能寫',

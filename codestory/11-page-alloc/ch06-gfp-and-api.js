@@ -34,7 +34,7 @@ P.chapter({ series: __dirname + '/series.json', n: 6 })
 
 .section('用範圍標記取代逐一修改旗標', {
   goal: '持有檔案系統鎖的整段程式，裡面所有配置自動變成 NOFS。',
-  problem: '檔案系統拿著自己的鎖時，回收可能回頭呼叫同一個檔案系統寫出資料，要拿同一把鎖，死結。問題是這段程式呼叫了很深的函式，每個配置點都要改旗標，而且其中很多是別人寫的。' })
+  problem: '檔案系統拿著自己的鎖時，回收可能回頭呼叫同一個檔案系統清它的快取（例如 inode），要拿同一把鎖，死結。問題是這段程式呼叫了很深的函式，每個配置點都要改旗標，而且其中很多是別人寫的。' })
 .p('解法是在行程上掛一個旗標，配置器入口自動套用：')
 .code({ file: 'include/linux/sched/mm.h', fn: 'static inline gfp_t current_gfp_context(gfp_t flags)', focus: { io: 'flags &= ~(__GFP_IO | __GFP_FS);', fs: 'flags &= ~__GFP_FS;' } })
 .p('用法是成對的 save/restore。save 回傳的是這次新設上去的位元（原本就有的不算），restore 只清掉這些，所以可以巢狀。要注意：<code>NOFS</code> 解得開死結的前提，是回收端看到沒有 <code>__GFP_FS</code> 就不去碰那把鎖。檔案系統的回收端有做這個檢查。')

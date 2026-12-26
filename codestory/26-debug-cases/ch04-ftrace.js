@@ -25,6 +25,8 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
 .section('確認要追的函式真的追得到', {
   goal: '知道哪些函式在 ftrace 眼裡存在，哪些消失了。',
   problem: '下一步想看一個請求走過哪些函式。但編譯器會 inline，被併掉的函式沒有自己的入口，ftrace 看不到。如果不先確認，「trace 裡沒有它」會被讀成「它沒被呼叫」。' })
+.p('要在 <code>shell</code> 映像裡手動照做（開法見本章目錄的「自己查一次」），先掛好兩個虛擬檔案系統。追蹤的檔案在 <code>/sys/kernel/tracing</code>，送請求的 <code>req</code> 在 debugfs。這一回後面的追蹤指令都在這個目錄執行，<code>$B</code> 就是 <code>req</code>（這段手動步驟未驗證）：')
+.p('<pre>mount -t debugfs none /sys/kernel/debug\nmount -t tracefs none /sys/kernel/tracing\ninsmod /batch.ko\ncd /sys/kernel/tracing\nB=/sys/kernel/debug/batch/req</pre>')
 .p('列出這個 module 可追蹤的函式：')
 .p('<pre>$ grep \'\\[batch\\]\' /sys/kernel/tracing/available_filter_functions\nbatch_flush  batch_commit  stats_open  stats_show  batch_fill\nbatch_get    batch_put     batch_handle  req_write\n_sub_D_65535_0  _sub_I_65535_1</pre>')
 .p('原始碼裡還有一個 <code>op_is_sync()</code>，清單上沒有：')
@@ -32,6 +34,7 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
 .p('就算編譯器沒有併掉它，也追不到。kernel 把 <code>inline</code> 關鍵字重新定義過，所有標 <code>inline</code> 的函式都帶 <code>notrace</code>：')
 .code({ file: 'include/linux/compiler_types.h', fn: '#define inline inline __gnu_inline __inline_maybe_unused notrace', end: '#define inline inline __gnu_inline __inline_maybe_unused notrace', focus: { n: '#define inline inline __gnu_inline __inline_maybe_unused notrace' } })
 .p('兩個 <code>_sub_…</code> 是 KASAN 在 <code>B2</code> 幫 module 產生的建構／解構函式，和本案無關；<code>B3</code> 的清單沒有它們。')
+.p('驗收時 GDB 停在 <code>batch_init()</code> 執行之前，那時記錄了 12 個入口，比清單多 1 個。由原始碼推得，多的是 <code>batch_init()</code>：init 段跑完後，它的紀錄會被移除（未用 GDB 確認）。', { cite: ['kernel/module/main.c', 'ftrace_free_mem(mod, mod->mem[MOD_INIT_TEXT].base,'] })
 .conclude('<b>先看清單，再解讀 trace</b>。<code>inline</code> 和被併掉的函式不會出現。',
   { proof: '<code>available_filter_functions</code> 有 <code>batch_*</code> 6 個可追的入口，沒有 <code>op_is_sync</code>。' })
 
@@ -39,7 +42,7 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
   goal: '一眼看出哪種請求多做了事、哪種少做了事。',
   problem: '六次 flush 和兩塊沒還的 buffer，是哪個分支造成的？把三種請求各送一次，並排看。' })
 .p('只追這個 module 的函式。<code>set_ftrace_filter</code> 支援 <code>:mod:</code>，tracer 用 <code>function_graph</code>，再關掉時間欄位（QEMU 的時間沒有參考價值）：')
-.p('<pre>echo \':mod:batch\' &gt; set_ftrace_filter\necho function_graph &gt; current_tracer\necho 0 &gt; options/funcgraph-duration\necho "w 64" &gt; req; echo "s 64" &gt; req; echo "w 0" &gt; req\ncat trace</pre>')
+.p('<pre>echo \':mod:batch\' &gt; set_ftrace_filter\necho function_graph &gt; current_tracer\necho 0 &gt; options/funcgraph-duration\necho "w 64" &gt; $B; echo "s 64" &gt; $B; echo "w 0" &gt; $B\ncat trace</pre>')
 .p('<pre>w 64                    s 64                          w 0\nreq_write() {           req_write() {                 req_write() {\n  batch_handle() {        batch_handle() {              batch_handle() {\n    batch_get();            batch_get();                  batch_get();\n    batch_fill();           batch_fill();               }\n    batch_commit();         batch_commit() {          }\n    batch_put();              batch_flush();\n  }                         }                             (沒有 batch_put)\n}                           batch_flush();   &lt;- 多一次\n                            batch_put();\n                          }\n                        }</pre>')
 .p('（三棵樹在真正的輸出裡是上下排列，這裡併排。）中間那棵有兩次 <code>batch_flush</code>：一次在 <code>batch_commit</code> 裡，一次直接在 <code>batch_handle</code> 裡。右邊那棵只有 <code>batch_get</code>，沒有 <code>batch_put</code>。兩個症狀各對到一棵樹。')
 .code({ file: M, fn: 'static noinline int batch_handle(', from: '#else', to: '#endif', title: 'batch_handle()（案例程式，節錄：原版那一支）', focus: { z: { has: 'if (!len)', near: 72 }, r: { has: 'return 0;', near: 73 }, c: { has: 'batch_commit(op_is_sync(op));', near: 75 }, f: { has: 'batch_flush();', near: 77 } } })
@@ -62,12 +65,12 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
   goal: '不知道呼叫樹時，也能從被呼叫端反查呼叫者。',
   problem: '上一節靠的是整棵樹。真實情況常常相反：你只知道某個函式被呼叫太多次，而呼叫它的地方有十幾個。' })
 .p('只追被呼叫的那個函式，打開 <code>func_stack_trace</code>，每次呼叫都印出當時的 stack。文件提醒要先設好 filter，不然整台機器每個函式都印 stack：')
-.p('<pre>echo batch_flush &gt; set_ftrace_filter\necho function &gt; current_tracer\necho 1 &gt; options/func_stack_trace\necho "s 64" &gt; req\ncat trace\necho 0 &gt; options/func_stack_trace\necho nop &gt; current_tracer</pre>')
+.p('<pre>echo batch_flush &gt; set_ftrace_filter\necho function &gt; current_tracer\necho 1 &gt; options/func_stack_trace\necho "s 64" &gt; $B\ncat trace\necho 0 &gt; options/func_stack_trace\necho nop &gt; current_tracer</pre>')
 .p('看完一定要把 <code>func_stack_trace</code> 寫回 0。它是獨立的選項，換 tracer 或清 filter 不會替你關。filter 一清空，下次開 <code>function</code> tracer 就是整台機器每個函式都印 stack。')
 .p('<pre>batch_flush &lt;-batch_commit\n =&gt; batch_flush =&gt; batch_commit =&gt; batch_handle =&gt; req_write =&gt; full_proxy_write =&gt; vfs_write …\nbatch_flush &lt;-batch_handle\n =&gt; batch_flush =&gt; batch_handle =&gt; req_write =&gt; full_proxy_write =&gt; vfs_write …</pre>')
 .p('一個同步請求、兩個呼叫者。第二個就是多出來的那次。')
-.p('如果要看<b>參數</b>，<code>B2</code> 的函式追蹤給不了。編進 <code>CONFIG_FUNCTION_TRACE_ARGS</code> 的 kernel 才有 <code>func-args</code> 選項，<code>B2</code> 沒有（<code>B3</code> 有，本回沒有實測）。這裡改用 kprobe event。<code>B2</code> 也沒開 <code>CONFIG_KPROBES</code>，所以換 <code>B3</code>：', { cite: [['kernel/trace/Kconfig', 'config FUNCTION_TRACE_ARGS'], ['kernel/trace/trace_functions.c', '{ TRACER_OPT(func-args, TRACE_FUNC_OPT_ARGS) },']] })
-.p('<pre>echo \'p:handle batch:batch_handle op=$arg1:u8 len=$arg2:u32\' &gt;&gt; kprobe_events\necho \'p:flush batch:batch_flush\' &gt;&gt; kprobe_events\necho 1 &gt; events/kprobes/enable\nfor op in "w 64" "s 64" "w 0"; do echo "$op" &gt; req; done\ncat trace</pre>')
+.p('如果要看<b>參數</b>，<code>B2</code> 的函式追蹤給不了。編進 <code>CONFIG_FUNCTION_TRACE_ARGS</code> 的 kernel 才有 <code>func-args</code> 選項，<code>B2</code> 沒有（<code>B3</code> 有，本回沒有實測）。這裡改用 kprobe event。<code>B2</code> 也沒開 <code>CONFIG_KPROBES</code>，所以換 <code>B3</code>。<code>shell</code> 映像是 <code>B2</code>，沒有 <code>kprobe_events</code>，這一段只能看自動映像的輸出：', { cite: [['kernel/trace/Kconfig', 'config FUNCTION_TRACE_ARGS'], ['kernel/trace/trace_functions.c', '{ TRACER_OPT(func-args, TRACE_FUNC_OPT_ARGS) },']] })
+.p('<pre>echo \'p:handle batch:batch_handle op=$arg1:u8 len=$arg2:u32\' &gt;&gt; kprobe_events\necho \'p:flush batch:batch_flush\' &gt;&gt; kprobe_events\necho 1 &gt; events/kprobes/enable\nfor op in "w 64" "s 64" "w 0"; do echo "$op" &gt; $B; done\ncat trace</pre>')
 .p('兩行 <code>kprobe_events</code> 只是定義，寫 <code>enable</code> 之後才開始記。輸出（節錄）：')
 .p('<pre>handle: (batch_handle+0x0/0xc0 [batch]) op=119 len=64\nhandle: (batch_handle+0x0/0xc0 [batch]) op=115 len=64\nflush: (batch_flush+0x0/0x28 [batch])\nflush: (batch_flush+0x0/0x28 [batch])\nhandle: (batch_handle+0x0/0xc0 [batch]) op=119 len=0</pre>')
 .p('119 是 <code>w</code>，115 是 <code>s</code>。兩次 flush 都落在 <code>s</code> 之後。出問題的輸入是 <code>len=0</code>，不用猜。')
@@ -80,7 +83,7 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
   goal: '列出「配置了、沒有釋放」的物件，並知道現成的洩漏偵測器這次沒幫上忙。',
   problem: '函式追蹤看的是呼叫，不是物件。同一個函式借了很多塊，哪一塊沒還？kernel 的 slab 配置有現成的 tracepoint，可以逐筆對帳。' })
 .p('<code>kmem:kmalloc</code> 和 <code>kmem:kfree</code> 事件都帶呼叫點 <code>call_site</code> 和指標 <code>ptr</code>。整機的配置太多，用 filter 只留本 module 的兩個呼叫點。<code>.function</code> 後綴讓一個位址跟「整個函式的範圍」比較：')
-.p('<pre>echo \'call_site.function == batch_get\' &gt; events/kmem/kmalloc/filter\necho \'call_site.function == batch_put\' &gt; events/kmem/kfree/filter\necho 1 &gt; events/kmem/kmalloc/enable\necho 1 &gt; events/kmem/kfree/enable\nfor op in "w 64" "w 0" "s 64" "w 0"; do echo "$op" &gt; req; done</pre>')
+.p('<pre>echo \'call_site.function == batch_get\' &gt; events/kmem/kmalloc/filter\necho \'call_site.function == batch_put\' &gt; events/kmem/kfree/filter\necho 1 &gt; events/kmem/kmalloc/enable\necho 1 &gt; events/kmem/kfree/enable\nfor op in "w 64" "w 0" "s 64" "w 0"; do echo "$op" &gt; $B; done\ncat trace</pre>')
 .p('<pre>kmalloc: call_site=batch_get+0x44 ptr=000000005128df20 bytes_req=192 bytes_alloc=256\nkfree:   call_site=batch_put+0x2c ptr=000000005128df20\nkmalloc: call_site=batch_get+0x44 ptr=000000002ee71dbd\nkmalloc: call_site=batch_get+0x44 ptr=00000000d2420c08\nkfree:   call_site=batch_put+0x2c ptr=00000000d2420c08\nkmalloc: call_site=batch_get+0x44 ptr=00000000a5306c27</pre>')
 .p('看下圖：每一筆 <code>kmalloc</code> 往右找同一個 <code>ptr</code> 的 <code>kfree</code>。')
 .fig({ type: 'tree', id: 'pair', title: '用 ptr 配對，剩下的就是沒還的',
@@ -97,6 +100,6 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
 .conclude('<b>工具沒報不等於沒有洩漏</b>。已知呼叫點時，直接對帳最可靠。',
   { proof: '四筆 <code>kmalloc</code> 只有兩筆有 <code>kfree</code>；kmemleak 四次掃描都是 <code>suspects: 0</code>。', cite: ['Documentation/dev-tools/kmemleak.rst', 'To keep the algorithm simple, kmemleak scans for values pointing to any'] })
 
-.verify('<p><code>verify/run.sh ch26-ftrace-b2</code> 用 <code>add-symbol-file</code> 把 <code>batch.ko</code> 的符號載到 module 的實際位址，在三個函式下中斷點數次數：</p><pre>ch26 module=batch num_ftrace_callsites=12\nch26 batch_handle=10 batch_flush=6 batch_put=8</pre><p>計數停在工作量結束、第一次讀 <code>stats</code> 時。10 個請求裡 3 個同步，應該 flush 3 次、歸還 10 次；實際 6 次和 8 次。修正版跑原本的工作量：<code>reqs=10 sync=3 flushes=3 outstanding=0</code>。修正版拿掉提早 return（長度 0 只跳過 <code>batch_fill</code>）和第二次 flush。只在提早 return 前補歸還是不夠的：<code>s 0</code> 會算進 <code>sync</code> 卻沒有 flush。所以另跑兩次 <code>s 0</code>：原版 <code>reqs=2 sync=2 flushes=0 outstanding=2</code>，修正版 <code>reqs=2 sync=2 flushes=2 outstanding=0</code>。</p>')
+.verify('<p><code>verify/run.sh ch26-ftrace-b2</code> 用 <code>add-symbol-file</code> 把 <code>batch.ko</code> 的符號載到 module 的實際位址，在三個函式下中斷點數次數：</p><pre>ch26 module=batch num_ftrace_callsites=12\nch26 batch_handle=10 batch_flush=6 batch_put=8</pre><p>12 比第 2 節的清單多 1，原因寫在那一節。計數停在工作量結束、第一次讀 <code>stats</code> 時。10 個請求裡 3 個同步，應該 flush 3 次、歸還 10 次；實際 6 次和 8 次。修正版跑原本的工作量：<code>reqs=10 sync=3 flushes=3 outstanding=0</code>。修正版拿掉提早 return（長度 0 只跳過 <code>batch_fill</code>）和第二次 flush。只在提早 return 前補歸還是不夠的：<code>s 0</code> 會算進 <code>sync</code> 卻沒有 flush。所以另跑兩次 <code>s 0</code>：原版 <code>reqs=2 sync=2 flushes=0 outstanding=2</code>，修正版 <code>reqs=2 sync=2 flushes=2 outstanding=0</code>。</p>')
 .next('到這裡都是「讀現在的程式找 bug」。如果只知道上個版本是好的，可以反過來：讓機器找出是哪次改動。')
 .emit();

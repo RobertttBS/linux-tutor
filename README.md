@@ -2,7 +2,9 @@
 
 給學過作業系統的大學生與碩士生：從課本走到真正的工程。原始碼固定在 Linux `v7.4`，arm64。
 
-全部章節見 [OUTLINE.md](OUTLINE.md)，沒驗證到的項目見 [UNCONFIRMED.md](UNCONFIRMED.md)，規則見 [SPEC.md](SPEC.md)。重開機後先執行 `tools/vm.sh`。
+全部章節見 [OUTLINE.md](OUTLINE.md)，沒驗證到的項目見 [UNCONFIRMED.md](UNCONFIRMED.md)，規則見 [SPEC.md](SPEC.md)。
+
+閱讀和作答不用安裝任何東西。要自己跑頁面上的實驗，先照 [SPEC.md](SPEC.md) §1 建立原始碼磁碟映像（需要 Apple 晶片的 Mac）。
 
 線上閱讀：https://robertttbs.github.io/linux-tutor/ 。每一回都有選擇題，學到哪裡看[學習進度](codestory/index.html)。也可以[用語音上課](#語音上課claude-code-或-antigravity實驗版)。
 
@@ -40,14 +42,14 @@ Ch26 需要 Ch9、Ch17、Ch25。
 | Ch2 kernel 的資料結構 | [連載](codestory/02-data-structures/index.html) | [圖解](codeviz/02-data-structures/intro.html) |
 | Ch3 開機 | [連載](codestory/03-boot/index.html) | [圖解](codeviz/03-boot/intro.html) |
 | Ch4 process 與 thread | [連載](codestory/04-process/index.html) | [圖解](codeviz/04-process/intro.html) |
-| Ch5 system call 與 exception entry | [連載](codestory/05-syscall/index.html) | [圖解](codeviz/05-syscall/intro.html) |
+| Ch5 系統呼叫與 exception entry | [連載](codestory/05-syscall/index.html) | [圖解](codeviz/05-syscall/intro.html) |
 | Ch6 排程器 | [連載](codestory/06-scheduler/index.html) | [圖解](codeviz/06-scheduler/intro.html) |
 | Ch7 多核排程 | [連載](codestory/07-multicore/index.html) | [圖解](codeviz/07-multicore/intro.html) |
 | Ch8 中斷與延遲執行 | [連載](codestory/08-interrupts/index.html) | [圖解](codeviz/08-interrupts/intro.html) |
 | Ch9 同步 | [連載](codestory/09-synchronization/index.html) | [圖解](codeviz/09-synchronization/intro.html) |
 | Ch10 RCU 與 per-CPU | [連載](codestory/10-rcu-percpu/index.html) | [圖解](codeviz/10-rcu-percpu/intro.html) |
 | Ch11 實體記憶體配置 | [連載](codestory/11-page-alloc/index.html) | [圖解](codeviz/11-page-alloc/intro.html) |
-| Ch12 虛擬記憶體與 page fault | [連載](codestory/12-virtual-memory/index.html) | [圖解](codeviz/12-virtual-memory/intro.html) |
+| Ch12 虛擬記憶體與缺頁 | [連載](codestory/12-virtual-memory/index.html) | [圖解](codeviz/12-virtual-memory/intro.html) |
 | Ch13 page cache、回收與 OOM | [連載](codestory/13-reclaim/index.html) | [圖解](codeviz/13-reclaim/intro.html) |
 | Ch14 VFS 與 block 層 | [連載](codestory/14-vfs-block/index.html) | [圖解](codeviz/14-vfs-block/intro.html) |
 | Ch15 device model 與 driver | [連載](codestory/15-device-model/index.html) | [圖解](codeviz/15-device-model/intro.html) |
@@ -59,7 +61,7 @@ Ch26 需要 Ch9、Ch17、Ch25。
 | Ch21 eBPF | [連載](codestory/21-ebpf/index.html) | [圖解](codeviz/21-ebpf/intro.html) |
 | Ch22 io_uring 與非同步 I/O | [連載](codestory/22-io-uring/index.html) | [圖解](codeviz/22-io-uring/intro.html) |
 | Ch23 cgroup、namespace 與容器 | [連載](codestory/23-cgroup-namespace/index.html) | [圖解](codeviz/23-cgroup-namespace/intro.html) |
-| Ch24 虛擬化（KVM、virtio） | [連載](codestory/24-kvm-virtio/index.html) | [圖解](codeviz/24-kvm-virtio/intro.html) |
+| Ch24 虛擬化：KVM 與 virtio | [連載](codestory/24-kvm-virtio/index.html) | [圖解](codeviz/24-kvm-virtio/intro.html) |
 | Ch25 kernel 開發流程 | [連載](codestory/25-dev-process/index.html) | [圖解](codeviz/25-dev-process/intro.html) |
 | Ch26 實戰除錯案例 | [連載](codestory/26-debug-cases/index.html) | [圖解](codeviz/26-debug-cases/intro.html) |
 

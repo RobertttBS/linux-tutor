@@ -35,7 +35,7 @@ P.chapter({ series: __dirname + '/series.json', n: 6 })
   problem: '上面的間接表、通知門檻都是後來加的。guest kernel 和裝置實作各自升級。寫死「對方一定支援」會壞掉。' })
 .p('每個功能是一個 <b>feature bit</b>。probe 時取交集：')
 .code({ file: 'drivers/virtio/virtio.c', fn: 'static int virtio_dev_probe(struct device *_d)', from: '/* Figure out what features the device supports. */', to: 'virtio_features_set_bit(driver_features, f);', title: 'virtio_dev_probe()（節錄：兩邊各自的清單）', focus: { d: 'virtio_get_features(dev, device_features);', w: 'virtio_features_set_bit(driver_features, f);' } })
-.code({ file: 'drivers/virtio/virtio.c', fn: 'static int virtio_dev_probe(struct device *_d)', from: 'if (virtio_features_test_bit(device_features, VIRTIO_F_VERSION_1)) {', to: 'driver_features[i] &', title: 'virtio_dev_probe()（節錄：取交集）', focus: { a: 'dev->features_array[i] = driver_features[i] &' } })
+.code({ file: 'drivers/virtio/virtio.c', fn: 'static int virtio_dev_probe(struct device *_d)', from: 'if (virtio_features_test_bit(device_features, VIRTIO_F_VERSION_1)) {', to: 'device_features[i];', title: 'virtio_dev_probe()（節錄：取交集）', focus: { a: 'dev->features_array[i] = driver_features[i] &' } })
 .p('寫回去之後，裝置要在 status 裡保留 <code>FEATURES_OK</code> 才算同意（<code>virtio_features_ok()</code>，1.0 以上的裝置）。任何一步失敗就設 <code>FAILED</code>。')
 .fig({ type: 'chain', id: 'status', title: 'status 依序加上的位元', items: [
     { id: 's-a', fn: 'ACKNOWLEDGE', depth: 0, note: '看到裝置了' }, { id: 's-d', fn: 'DRIVER', depth: 1, note: '有 driver' },

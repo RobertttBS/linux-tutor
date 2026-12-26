@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Code Walkthrough</title>
+<script>try { const t = localStorage.getItem('cs-theme'); if (t) document.documentElement.dataset.theme = t; } catch (e) {} // 沿用章節頁切換的深淺色；放在樣式前，開頁才不會閃</script>
 <style>
 :root{
   --bg:#f6f7f9; --panel:#fff; --ink:#1c2330; --mute:#616b7a; --line:#dfe3ea;
@@ -86,6 +87,7 @@ main.nocode #codeWrap{display:none}
 #code{flex:1;overflow:auto;background:var(--code-bg);font:13px/1.55 Consolas,"Cascadia Mono",monospace;border-radius:0 0 8px 8px}
 .ln{display:flex;white-space:pre;padding-right:12px}
 .ln a{flex:0 0 52px;text-align:right;padding-right:10px;color:var(--mute);text-decoration:none;user-select:none}
+.ln.act a{color:var(--ink)}
 .ln a:hover{color:var(--accent);text-decoration:underline}
 .ln.off{opacity:.35}
 .ln.act{background:var(--active);box-shadow:inset 3px 0 0 var(--accent)}
@@ -101,7 +103,7 @@ main.nocode #codeWrap{display:none}
 #say.ask{border-left-color:var(--need-ink);background:var(--need)}
 #say .hint{display:block;margin-top:6px;font-size:13px;color:var(--mute)}
 #say .acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
-#say a.drill{display:inline-block;padding:4px 12px;border-radius:6px;background:var(--accent);color:#fff;text-decoration:none;font-size:13px}
+#say a.drill{display:inline-block;padding:4px 12px;border-radius:6px;background:var(--accent);color:var(--panel);text-decoration:none;font-size:13px}
 #say .pend{display:inline-block;padding:3px 10px;border-radius:6px;border:1px dashed var(--mute);color:var(--mute);font-size:13px}
 #say details.qa{margin-top:8px;font-size:13px}
 #say details.qa summary{cursor:pointer;color:var(--need-ink)}
@@ -117,7 +119,7 @@ main.nocode #codeWrap{display:none}
 #say .cite{margin-top:6px;font-size:13px;color:var(--mute);font-family:var(--mono,monospace)}
 .depth{display:inline-flex;border:1px solid var(--line);border-radius:6px;overflow:hidden}
 .depth button{border:0;border-radius:0;padding:3px 9px;font-size:13px;background:var(--panel);color:var(--mute)}
-.depth button.on{background:var(--accent);color:#fff}
+.depth button.on{background:var(--accent);color:var(--panel)}
 .ans{margin-top:8px;padding:8px 10px;border-radius:6px;background:var(--good);color:var(--ink);font-size:14px;border-left:4px solid var(--good-ink)}
 .ans b.h{color:var(--good-ink);display:block;font-size:13px}
 #lanes{padding:8px 10px;display:flex}
@@ -268,7 +270,7 @@ td.chg{animation:fl .7s}
 footer{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 16px;border-top:1px solid var(--line);background:var(--panel)}
 footer button{border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:6px;padding:5px 12px;font:inherit;cursor:pointer}
 footer button:hover{border-color:var(--accent)}
-footer button.pri{background:var(--accent);border-color:var(--accent);color:#fff}
+footer button.pri{background:var(--accent);border-color:var(--accent);color:var(--panel)}
 footer input[type=range]{flex:1;min-width:80px;accent-color:var(--accent)}
 #count{font:13px Consolas,monospace;color:var(--mute);min-width:70px;text-align:right}
 label.tg{font-size:13px;color:var(--mute);display:flex;align-items:center;gap:4px;white-space:nowrap}
@@ -277,7 +279,16 @@ label.tg{font-size:13px;color:var(--mute);display:flex;align-items:center;gap:4p
   #left>#say{overflow:visible} #left>#codeWrap{flex:none;min-height:0}
   #code{max-height:260px} body{height:auto}
   .wide .kv{grid-template-columns:auto 1fr}
+  /* 按鈕固定在畫面底部，按「下一步」時不用離開說明；列印時不固定 */
+  footer{position:sticky;bottom:0;z-index:5}
+  html{scroll-padding-bottom:120px}
+  footer button,.phases button,.depth button{min-height:40px}
+  .depth button{min-width:40px}
+  #say a.drill{display:inline-flex;align-items:center;min-height:40px}
 }
+/* 橫放的大手機寬度超過 900px，觸控裝置一樣要好按 */
+@media (pointer:coarse){ footer button,.phases button,.depth button,label.tg{min-height:40px} }
+@media print{ footer{position:static} }
 @media (max-width:520px){
   header,main,footer{padding-left:16px;padding-right:16px}
   footer button{padding:5px 8px}
@@ -321,7 +332,7 @@ label.tg{font-size:13px;color:var(--mute);display:flex;align-items:center;gap:4p
   <label class="tg"><input type="checkbox" id="predict"> 預測模式</label>
 </footer>
 <script>
-const D = {"v":3,"kind":"intro","title":"virtio：先建立畫面","lanes":null,"panels":[{"id":"map","type":"diagram","title":"角色","layout":{"boxes":[{"id":"drv","label":"driver","kind":"code","at":[0,0],"span":[4.7,0.95],"value":true},{"id":"kvm","label":"KVM","kind":"code","at":[0,1.95],"span":[1.45,0.95],"value":true},{"id":"vgic","label":"vGIC","kind":"hw","at":[3.25,1.95],"span":[1.45,0.95],"value":true},{"id":"desc","label":"desc 表","kind":"mem","at":[1.65,7.1],"span":[1.6,0.95],"value":true},{"id":"dev","label":"裝置端","kind":"code","at":[0,9.35],"span":[4.7,0.95],"value":true}],"rings":[{"id":"avail","label":"avail","at":[0.65,3.3],"span":[1.7,2.6],"size":4},{"id":"used","label":"used","at":[2.6,3.3],"span":[1.7,2.6],"size":4}],"links":[{"id":"fill","from":"drv","to":"desc","kind":"mem-w","label":"填格子","off":0.62},{"id":"pub","from":"drv","to":"avail","kind":"mem-w","label":"發布","off":0.52},{"id":"kick","from":"drv","to":"kvm","kind":"mmio-w","label":"敲門"},{"id":"ev","from":"kvm","to":"dev","kind":"signal","label":"eventfd","off":0.2},{"id":"rda","from":"dev","to":"avail","kind":"mem-r","label":"讀 head","off":0.23},{"id":"rdd","from":"dev","to":"desc","kind":"mem-r","label":"讀描述","off":0.85},{"id":"wu","from":"dev","to":"used","kind":"mem-w","label":"寫完成","off":0.46},{"id":"sig","from":"dev","to":"vgic","kind":"signal","label":"irqfd","off":0.9},{"id":"irq","from":"vgic","to":"drv","kind":"irq","label":"中斷"},{"id":"rdu","from":"drv","to":"used","kind":"mem-r","label":"收回","off":0.28}]},"show":["drv","kvm","vgic","desc","dev","avail","used","fill","pub","kick","ev","rda","rdd","wu","sig","irq","rdu"]}],"fns":{},"steps":[{"ph":"","fn":null,"line":null,"text":"guest 裡的 \u003cb>virtio driver\u003c/b> 是提出的一方。\u003cb>裝置端\u003c/b>在 host：QEMU 的裝置模型，或 kernel 裡的 vhost。","exec":"concept","short":"兩端","simple":"一邊提出要求，一邊完成要求。","P":{"map":{"focus":["drv","dev"],"active":[],"values":{}}}},{"ph":"","fn":null,"line":null,"text":"\u003cb>descriptor\u003c/b> 記位址、長度、能不能寫。多段用 \u003ccode>next\u003c/code> 串起來。資料本身不搬。","exec":"concept","short":"描述","simple":"要求寫成「哪幾段記憶體」。","P":{"map":{"focus":["desc"],"active":["fill"],"values":{}}}},{"ph":"","fn":null,"line":null,"text":"\u003cb>available ring\u003c/b>：driver 寫，裝置讀。","exec":"concept","short":"待辦","simple":"待辦清單只有提出的一方能寫。","P":{"map":{"focus":["avail"],"active":["pub"],"values":{}}}},{"ph":"","fn":null,"line":null,"text":"\u003cb>used ring\u003c/b>：裝置寫，driver 讀。","exec":"concept","ask":"兩個環為什麼不用鎖？","answer":"每個欄位只有一個寫者。只需要 barrier 保證「內容先於索引」。","short":"完成","simple":"完成清單只有另一方能寫。","P":{"map":{"focus":["used"],"active":["wu"],"values":{}}}},{"ph":"","fn":null,"line":null,"text":"driver 寫 MMIO 敲門；裝置做完用中斷回報。雙方都可以說「暫時別叫我」。","exec":"concept","ask":"通知為什麼值得省？","answer":"在虛擬機裡，敲門是一次退出，中斷要注入並讓 guest 處理。","link":{"href":"overview.html","label":"下一頁：跟著一個要求走"},"short":"通知","simple":"敲門和中斷是僅有的兩次打擾。","P":{"map":{"focus":["kvm","vgic"],"active":["kick","irq"],"values":{}}}}],"meta":{"encoding":"utf8","branch":"HEAD","commit":"87b69755cfd3","sha":"87b69755cfd30f028f8f8822a7f1ea88036f7d88","dirty":[],"generated":"2026-12-26 10:52","variant":"Linux 7.4（87b69755cfd3），arm64，build B3（CONFIG_KVM、CONFIG_VIRTIO_BLK、CONFIG_VIRTIO_MMIO 開啟）","scale":"概念頁，沒有數值。","gist":"guest 和裝置用幾塊共享記憶體交換工作，不靠一個一個暫存器對話。","model":null,"notes":["只講 split virtqueue。"],"up":null,"files":[],"config":{"path":"builds/b3/.config","hash":"11bfbc94145caa1a"},"count":{"run":0,"model":0,"narr":0,"concept":5}}};
+const D = {"v":3,"kind":"intro","title":"virtio：先建立畫面","lanes":null,"panels":[{"id":"map","type":"diagram","title":"角色","layout":{"boxes":[{"id":"drv","label":"driver","kind":"code","at":[0,0],"span":[4.7,0.95],"value":true},{"id":"kvm","label":"KVM","kind":"code","at":[0,1.95],"span":[1.45,0.95],"value":true},{"id":"vgic","label":"vGIC","kind":"hw","at":[3.25,1.95],"span":[1.45,0.95],"value":true},{"id":"desc","label":"desc 表","kind":"mem","at":[1.65,7.1],"span":[1.6,0.95],"value":true},{"id":"dev","label":"裝置端","kind":"code","at":[0,9.35],"span":[4.7,0.95],"value":true}],"rings":[{"id":"avail","label":"avail","at":[0.65,3.3],"span":[1.7,2.6],"size":4},{"id":"used","label":"used","at":[2.6,3.3],"span":[1.7,2.6],"size":4}],"links":[{"id":"fill","from":"drv","to":"desc","kind":"mem-w","label":"填格子","off":0.62},{"id":"pub","from":"drv","to":"avail","kind":"mem-w","label":"發布","off":0.52},{"id":"kick","from":"drv","to":"kvm","kind":"mmio-w","label":"敲門"},{"id":"ev","from":"kvm","to":"dev","kind":"signal","label":"eventfd","off":0.2},{"id":"rda","from":"dev","to":"avail","kind":"mem-r","label":"讀 head","off":0.23},{"id":"rdd","from":"dev","to":"desc","kind":"mem-r","label":"讀描述","off":0.85},{"id":"wu","from":"dev","to":"used","kind":"mem-w","label":"寫完成","off":0.46},{"id":"sig","from":"dev","to":"vgic","kind":"signal","label":"irqfd","off":0.9},{"id":"irq","from":"vgic","to":"drv","kind":"irq","label":"中斷"},{"id":"rdu","from":"drv","to":"used","kind":"mem-r","label":"收回","off":0.28}]},"show":["drv","kvm","vgic","desc","dev","avail","used","fill","pub","kick","ev","rda","rdd","wu","sig","irq","rdu"]}],"fns":{},"steps":[{"ph":"","fn":null,"line":null,"text":"guest 裡的 \u003cb>virtio driver\u003c/b> 是提出的一方。\u003cb>裝置端\u003c/b>在 host：QEMU 的裝置模型，或 kernel 裡的 vhost。","exec":"concept","short":"兩端","simple":"一邊提出要求，一邊完成要求。","P":{"map":{"focus":["drv","dev"],"active":[],"values":{}}}},{"ph":"","fn":null,"line":null,"text":"\u003cb>descriptor\u003c/b> 記位址、長度、能不能寫。多段用 \u003ccode>next\u003c/code> 串起來。資料本身不搬。","exec":"concept","short":"描述","simple":"要求寫成「哪幾段記憶體」。","P":{"map":{"focus":["desc"],"active":["fill"],"values":{}}}},{"ph":"","fn":null,"line":null,"text":"\u003cb>available ring\u003c/b>：driver 寫，裝置讀。","exec":"concept","short":"待辦","simple":"待辦清單只有提出的一方能寫。","P":{"map":{"focus":["avail"],"active":["pub"],"values":{}}}},{"ph":"","fn":null,"line":null,"text":"\u003cb>used ring\u003c/b>：裝置寫，driver 讀。","exec":"concept","ask":"兩個環為什麼不用鎖？","answer":"每個欄位只有一個寫者。只需要 barrier 保證「內容先於索引」。","short":"完成","simple":"完成清單只有另一方能寫。","P":{"map":{"focus":["used"],"active":["wu"],"values":{}}}},{"ph":"","fn":null,"line":null,"text":"driver 寫 MMIO 敲門；裝置做完用中斷回報。雙方都可以說「暫時別叫我」。","exec":"concept","ask":"通知為什麼值得省？","answer":"在虛擬機裡，敲門是一次退出，中斷要注入並讓 guest 處理。","link":{"href":"overview.html","label":"下一頁：跟著一個要求走"},"short":"通知","simple":"敲門和中斷是僅有的兩次打擾。","P":{"map":{"focus":["kvm","vgic"],"active":["kick","irq"],"values":{}}}}],"meta":{"encoding":"utf8","branch":"HEAD","commit":"87b69755cfd3","sha":"87b69755cfd30f028f8f8822a7f1ea88036f7d88","dirty":[],"generated":"2026-12-26 15:13","variant":"Linux 7.4（87b69755cfd3），arm64，build B3（CONFIG_KVM、CONFIG_VIRTIO_BLK、CONFIG_VIRTIO_MMIO 開啟）","scale":"概念頁，沒有數值。","gist":"guest 和裝置用幾塊共享記憶體交換工作，不靠一個一個暫存器對話。","model":null,"notes":["只講 split virtqueue。"],"up":null,"files":[],"config":{"path":"builds/b3/.config","hash":"11bfbc94145caa1a"},"count":{"run":0,"model":0,"narr":0,"concept":5}}};
 const S = D.steps, M = D.meta;
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -1133,12 +1144,16 @@ $('bPlay').onclick = play;
 $('slider').oninput = e => go(+e.target.value);
 $('predict').onchange = () => { revealed.clear(); render(); };
 addEventListener('keydown', e => {
+  if (e.altKey || e.ctrlKey || e.metaKey) return; // 留給瀏覽器：上一頁、加書籤
   if (e.target.tagName === 'INPUT' && e.target.type !== 'range' && e.target.type !== 'checkbox') return;
   if (e.key === 'ArrowRight') { next(); e.preventDefault(); }
   else if (e.key === 'ArrowLeft') { go(cur - 1); e.preventDefault(); }
   else if (e.key === 'Home') go(0);
   else if (e.key === 'End') go(S.length - 1);
-  else if (e.key === ' ') { play(); e.preventDefault(); }
+  else if (e.key === ' ') {
+    if (e.target.closest?.('button,summary,a,input[type=checkbox]')) return; // 空白鍵歸目前焦點的控制項
+    play(); e.preventDefault();
+  }
   else if ((e.key === 'd' || e.key === 'D') && LAYERED) setDepth(depth % 3 + 1);
 });
 [...$('depth').children].forEach(b => b.classList.toggle('on', +b.dataset.d === depth));

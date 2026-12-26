@@ -143,11 +143,11 @@ P.chapter({ series, n: 5 })
 .section('沒人爭用的 domain 保持很小', {
   goal: '成千上萬個 <code>srcu_struct</code> 各自只花少量記憶體，熱門的才長出樹。',
   problem: '第 3 回的樹能撐住大量 CPU，但每個 domain 都配一棵樹太浪費。多數 domain 很少有人呼叫 <code>call_srcu()</code>。' })
-.p('Tree SRCU 一開始沒有樹（<code>SRCU_SIZE_SMALL</code>）。發現鎖爭用嚴重時，才配置 <code>srcu_node</code> 樹，分幾個寬限期逐步切換到 <code>SRCU_SIZE_BIG</code>。', { cite: [['include/linux/srcutree.h', '#define SRCU_SIZE_SMALL'], ['include/linux/srcutree.h', 'Once the state']] })
+.p('Tree SRCU 一開始沒有樹（<code>SRCU_SIZE_SMALL</code>）。發現鎖爭用嚴重時，才配置 <code>srcu_node</code> 樹，分幾個寬限期逐步切換到 <code>SRCU_SIZE_BIG</code>。這是可能的 CPU 數（<code>nr_cpu_ids</code>）不到 128 時的預設行為；達到 128 時，初始化就配置樹，不等爭用。', { cite: [[SRCU, 'if (nr_cpu_ids >= big_cpu_lim) {'], ['include/linux/srcutree.h', '#define SRCU_SIZE_SMALL'], ['include/linux/srcutree.h', 'Once the state']] })
 .fig({ type: 'chain', id: 'sz', items: [ { id: 'z1', fn: 'SMALL', depth: 0, note: '只有 per-CPU 資料' }, { id: 'z2', fn: 'ALLOC', depth: 0, note: '配置樹，還不用' }, { id: 'z3', fn: 'WAIT_BARRIER / WAIT_CALL / WAIT_CBS', depth: 0, note: '每個寬限期前進一步，讓舊路徑上的人先走完' }, { id: 'z4', fn: 'BIG', depth: 0, note: '全面使用樹', cls: 'ok' } ] })
 .p('轉換期間新舊兩種路徑並存。它用的正是 RCU 的思路：<b>切換資料結構時，等一個世代讓舊使用者離開</b>。')
-.p('另一個自適應的地方：domain 閒置一陣子後的第一個 <code>synchronize_srcu()</code> 會自動走 expedited，因為這時幾乎沒有讀者，快速忙等比排程一次 work 划算。', { cite: [SRCU, 'if (srcu_should_expedite(ssp) || rcu_gp_is_expedited())'] })
-.conclude('<b>手法：先用最省的形式，量到爭用才升級</b>，升級過程本身分世代完成。', { proof: '未確認（執行期）：QEMU 2 顆 CPU 造不出足夠的鎖爭用。查法是開機加 <code>srcutree.convert_to_big=1</code>，看 dmesg。' })
+.p('另一個自適應的地方：domain 閒置一陣子（最近沒有寬限期，也沒有等待中的 callback）後的第一個 <code>synchronize_srcu()</code> 會自動走 expedited。原因是 Classic SRCU 就有這個行為，使用者依賴它。expedited 仍由 work 推進，只是盡量不延遲，並多忙等幾次。', { cite: [[SRCU, 'if (srcu_should_expedite(ssp) || rcu_gp_is_expedited())'], [SRCU, 'expedite the first request.  This semantic was provided by Classic SRCU,']] })
+.conclude('<b>手法：先用最省的形式，量到爭用才升級</b>，升級過程本身分世代完成。', { proof: '未確認（執行期）：QEMU 2 顆 CPU 造不出足夠的鎖爭用。查法是開機加 <code>srcutree.small_contention_lim=0</code> 降低門檻，讓兩顆 CPU 同時對同一個 domain 大量 <code>call_srcu()</code>，再用 GDB 看 <code>srcu_sup-&gt;srcu_size_state</code> 有沒有離開 0。' })
 
 .verify('<p><code>apps/ch10-lab/lab.sh b1</code> 的 <code>mode=srcu</code>：</p><pre>ch10 reader: srcu_read_lock idx=0 on cpu0\nch10 inside cpu0: locks=1,0 unlocks=0,0\nch10 inside cpu1: locks=0,0 unlocks=0,0\nch10 writer: synchronize_rcu took 8 ms\nch10 reader: srcu_read_unlock on cpu1\nch10 writer: synchronize_srcu took 243 ms\nch10 done cpu0: locks=2,0 unlocks=1,0\nch10 done cpu1: locks=0,0 unlocks=1,0</pre><p>對照總目標：讀者睡覺又換了 CPU，只有同一個 domain 的寫者被拖住；全部 CPU 加總後進出相等。毫秒數和每顆 CPU 的分配每次不同。</p>')
 .next('讀端要快，靠的是「每顆 CPU 寫自己的那份」。下一回看這個手法本身：per-CPU 變數，以及 arm64 怎麼處理算好位址後被搬走的瞬間。')

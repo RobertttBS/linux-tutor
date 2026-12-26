@@ -82,9 +82,10 @@ P.chapter({ series, n: 3 })
   problem: '起點選好了，但它可能正忙。掃整個機器太貴，而且跨 LLC 搬會丟掉 cache。所以範圍限制在共享最後一級 cache 的那群 CPU。' })
 .code({ file: FAIR, fn: SIS, from: 'if (choose_idle_cpu(target, p) &&', to: 'prev_aff = prev;', title: 'select_idle_sibling()（節錄：快速候選）',
   focus: { t: { has: 'if (choose_idle_cpu(target, p) &&', refs: ['pick-c5'] }, p: { has: 'if (prev != target && cpus_share_cache(prev, target) &&', refs: ['pick-c5'] } } })
-.p(`依序試：${r('pick-c5', '起點本身')}、${r('pick-c5', 'prev')}、幾個特例、${r('pick-c4', '最近用過的 CPU')}。任一個閒就結束，只讀一兩條遠端 cache line。都不行才掃描：`)
+.p(`依序試：${r('pick-c5', '起點本身')}、${r('pick-c5', 'prev')}、幾個特例、${r('pick-c4', '最近用過的 CPU')}。任一個閒就結束，只讀一兩條遠端 cache line。都不行才掃描：`, { cite: [FAIR, 'if ((unsigned int)prev_aff < nr_cpumask_bits) {'] })
 .code({ file: FAIR, fn: SIS, from: 'sd = rcu_dereference_all(per_cpu(sd_llc, target));', to: 'i = select_idle_cpu(p, sd, has_idle_core, target);', title: 'select_idle_sibling()（節錄：掃描）',
   focus: { llc: { has: 'sd = rcu_dereference_all(per_cpu(sd_llc, target));', refs: ['pick-lb'] }, ic: 'has_idle_core = test_idle_cores(target);', smt: 'i = select_idle_smt(p, sd, prev);' } })
+.p('例外是有 cluster（LLC 內共享 L2 或 LLC tag 的一小群 CPU）的機器：prev 或最近用過的 CPU 跟起點不同 cluster 時，先記著（prev 記在 <code>prev_aff</code>），掃描找不到才用。')
 .p('把兩步接起來看：先選一邊，再依序試。注意 CPU2 和 CPU7 都閒著，最後選了哪一顆。')
 .fig(PICK)
 .p('所以它找的不是全機最閒的 CPU，而是起點附近第一顆閒的。如果 CPU7 也忙，就回傳起點 CPU5：忙也認了，之後交給 load balance。')

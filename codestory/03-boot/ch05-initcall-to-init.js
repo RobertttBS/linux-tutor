@@ -94,7 +94,7 @@ P.chapter({ series, n: 5 })
 .conclude('<b>手法：開機期可寫、可執行的東西，用完就收回權限。</b>',
   { proof: 'GDB：<code>__init_end − __init_begin</code> = 4416K，跟 log 的 <code>Freeing unused kernel memory: 4416K</code> 相同；之後 log 是 <code>Checked W+X mappings: passed</code>。', cite: ['arch/arm64/mm/init.c', 'vunmap_range((u64)__init_begin, (u64)__init_end);'] })
 
-.section('把 kernel thread 變成第一個 user process', {
+.section('讓 PID 1 從 kernel 走進 user，成為第一個 user process', {
   goal: 'PID 1 不換 PID，開始在 EL0 執行 <code>/init</code>。',
   problem: '課本說 init process 是被「建立」的。這裡 PID 1 早就存在，只是在 kernel 裡跑。需要的是把它的位址空間換成使用者程式，並讓它「返回」到 user mode，雖然它從來沒有從 user mode 進來過。' })
 .p('<code>kernel_init()</code> 依固定順序找一個能執行的程式：')

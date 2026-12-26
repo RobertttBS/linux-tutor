@@ -130,12 +130,12 @@ P.chapter({ series, n: 3 })
 .section('寬限期卡住時指出是誰', {
   goal: '寬限期太久時，kernel 自己印出還沒回報的 CPU 和 task。',
   problem: '一個讀者空轉、或一顆 CPU 關中斷打轉，所有等寬限期的人都停住，記憶體也收不回。症狀通常出現在別處：某個寫者 hang、OOM。要能從樹裡直接找出是哪個 bit 沒清。' })
-.p('每顆 CPU 的 tick 會順便檢查時間（<code>check_cpu_stall()</code>，在 <code>rcu_pending()</code> 裡）。超時而且自己的 bit 還在，就印自己的 stack；是別人的 bit，等一下再幫它印。', { cite: [TREE, 'check_cpu_stall(rdp);', 3920] })
+.p('每顆 CPU 的 tick 會順便檢查時間（<code>check_cpu_stall()</code>，在 <code>rcu_pending()</code> 裡）。超時而且自己的 bit 還在，就印自己的 stack。自己的 bit 已清、寬限期卻還沒結束，就等一下再印，列出沒回報的 CPU 和被搶走的 task。', { cite: [TREE, 'check_cpu_stall(rdp);', 3920] })
 .code({ file: 'kernel/rcu/tree_stall.h', fn: 'static void check_cpu_stall(struct rcu_data *rdp)', from: 'self_detected = READ_ONCE(rnp->qsmask) & rdp->grpmask;', to: 'cmpxchg(&rcu_state.jiffies_stall, js, jn) == js) {', title: 'check_cpu_stall()（節錄）',
   focus: { me: 'self_detected = READ_ONCE(rnp->qsmask) & rdp->grpmask;', one: { has: 'cmpxchg(&rcu_state.jiffies_stall, js, jn) == js) {' } } })
 .p('<code>cmpxchg</code> 讓很多顆 CPU 同時發現時只有一顆印。用實驗 module 讓讀者在臨界區空轉 5 秒，並把逾時從 21 秒調成 3 秒：')
 .fig({ type: 'table', id: 'stall', title: '讀一則 stall 警告', cols: ['輸出', '意思'], rows: [
-  { id: 'l1', cells: ['<code>rcu_preempt detected stalls on CPUs/tasks:</code>', '別顆 CPU 代為舉報'] },
+  { id: 'l1', cells: ['<code>rcu_preempt detected stalls on CPUs/tasks:</code>', '印的這顆 CPU 自己已回報過。擋住的是下面點名的 CPU 或 task，task 可能就在這顆 CPU 上'] },
   { id: 'l2', cells: ['<code>Tasks blocked on level-0 rcu_node (CPUs 0-1): P139</code>', 'pid 139 是被搶走過的讀者（第 4 回）'] },
   { id: 'l3', cells: ['<code>(detected by 1, t=752 jiffies, g=-367, q=7 ncpus=2)</code>', 't：寬限期已經多久（752 jiffies = 3 秒，HZ=250）；g：序號；q：排隊的 callback 數'] } ], caption: 'pid、耗時、序號和 callback 數每次開機不同。' })
 .p('排查順序：先看點名的是 CPU 還是 task。是 CPU：看它的 stack，找臨界區裡的長迴圈，或關中斷、關搶佔、關 softirq 太久的區段。是 task：它在臨界區裡被擋住或一直搶不到 CPU。<b>把警告的逾時調大不是修法。</b>', { cite: ['Documentation/RCU/stallwarn.rst', 'A CPU looping with interrupts disabled.', 22] })

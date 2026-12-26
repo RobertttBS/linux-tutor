@@ -373,7 +373,7 @@
       "confirm": [
         {
           "id": "s4-c1",
-          "q": "一個寫入加了 IOSQE_IO_LINK，後面接著 fsync。寫入要求 8192 byte，結果只寫了 4096 byte。fsync 會怎樣？",
+          "q": "一個寫入加了 IOSQE_IO_LINK，後面接著 fsync。寫入要求 8192 byte，最後 CQE 的 res 只有 4096。fsync 會怎樣？",
           "options": [
             {
               "text": "照常執行，因為寫入沒有回錯誤碼",
@@ -382,8 +382,8 @@
             },
             {
               "text": "先等 kernel 補寫剩下的，再執行",
-              "misconception": "以為 kernel 會自動把寫入補滿才往下走",
-              "why": "這個寫入已經結束，CQE 就是 4096。要不要補寫由應用程式決定。"
+              "misconception": "以為 CQE 出來之後 kernel 還會補寫",
+              "why": "CQE 已經是 4096，表示這個請求結束了。剩下的要由應用程式再交一次。"
             },
             {
               "text": "不會執行，結果是 -ECANCELED",
@@ -573,22 +573,22 @@
       "confirm": [
         {
           "id": "s6-c1",
-          "q": "你去讀一個 ring 的 fdinfo，裡面本來該有 SQ、CQ 和 PollList 的內容，這次卻是空白的。最合理的解讀是什麼？",
+          "q": "你去讀一個 ring 的 fdinfo，這次只有 pos、flags 這幾行，SQ、CQ 和 PollList 這些 io_uring 的欄位都不見。最合理的解讀是什麼？",
           "options": [
             {
               "text": "ring 裡目前沒有任何請求",
-              "misconception": "把空白當成沒有請求",
-              "why": "沒有請求時，還是會印出 SQ 和 CQ 的 index 這些欄位，不會整個空白。"
+              "misconception": "把看不到欄位當成沒有請求",
+              "why": "沒有請求時，還是會印出 SQ 和 CQ 的 index 這些欄位，不會全部不見。"
             },
             {
               "text": "這個 ring 已經被關閉了",
-              "misconception": "以為 ring 關閉後會留下空白的檔案",
+              "misconception": "以為 ring 關閉後 fdinfo 還在，只是少了欄位",
               "why": "ring 的 fd 還在，才讀得到它的 fdinfo。"
             },
             {
               "text": "剛好沒拿到鎖，要再讀一次",
               "correct": true,
-              "why": "印內容前要用 `mutex_trylock` 拿 `uring_lock`。拿不到就什麼都不印，再讀一次就好。"
+              "why": "印 io_uring 的欄位前要用 `mutex_trylock` 拿 `uring_lock`。拿不到就跳過這些欄位，再讀一次就好。"
             },
             {
               "text": "程式沒開 tracepoint，所以沒資料",
@@ -597,42 +597,42 @@
             }
           ],
           "evidence": [
-            "用 mutex_trylock：拿不到就什麼都不印。空白輸出不代表 ring 是空的。"
+            "用 mutex_trylock：拿不到就只剩 pos、flags 這幾行通用欄位。看不到 io_uring 的欄位，不代表 ring 是空的。"
           ]
         },
         {
           "id": "s6-c2",
-          "q": "你每秒讀一次某個 ring 的 fdinfo，共 10 次。其中 7 次的 PollList 都列出一個 READ，另外 3 次整個空白。比較合理的判斷是什麼？",
+          "q": "你每秒讀一次某個 ring 的 fdinfo，共 10 次。其中 7 次的 PollList 都列出一個 READ，另外 3 次只有 pos、flags 這幾行，io_uring 的欄位都不見。比較合理的判斷是什麼？",
           "options": [
             {
               "text": "讀取一直在等資料，那 3 次沒有拿到鎖",
               "correct": true,
-              "why": "空白只表示那一刻鎖被別人拿著，不能當成證據。每次讀得到時它都在，很可能是對端一直沒送資料。"
+              "why": "欄位不見只表示那一刻鎖被別人拿著，不能當成證據。每次讀得到時它都在，很可能是對端一直沒送資料。"
             },
             {
               "text": "讀取做完過 3 次，每次又重新交出",
-              "misconception": "以為空白表示那一刻沒有請求",
-              "why": "如果只是沒有請求，SQ 和 CQ 的 index 還是會印出來。整個空白是別的原因。"
+              "misconception": "以為看不到欄位表示那一刻沒有請求",
+              "why": "如果只是沒有請求，SQ 和 CQ 的 index 還是會印出來。欄位全部不見是別的原因。"
             },
             {
               "text": "ring 太忙，那 3 次的請求被丟掉了",
               "misconception": "以為看不到就是遺失",
-              "why": "讀 fdinfo 只是觀察。看不到內容，不會影響請求本身。"
+              "why": "讀 fdinfo 只是觀察。看不到欄位，不會影響請求本身。"
             },
             {
               "text": "讀取有 3 秒改到 worker 上執行",
-              "misconception": "以為換了執行的地方就會整個空白",
-              "why": "就算請求不在 PollList 裡，其他欄位還是會印出來，不會整個空白。"
+              "misconception": "以為換了執行的地方，欄位就會全部不見",
+              "why": "就算請求不在 PollList 裡，其他欄位還是會印出來，不會全部不見。"
             }
           ],
           "evidence": [
             "PollList 是掛在 poll 上等事件的請求。",
-            "拿不到就什麼都不印。空白輸出不代表 ring 是空的。",
+            "拿不到就只剩 pos、flags 這幾行通用欄位。看不到 io_uring 的欄位，不代表 ring 是空的。",
             "PollList 一直在 | 對端沒送資料"
           ]
         }
       ],
-      "reteach": "想像你打電話問店家庫存，對方正忙，沒有人接。沒人接只代表這一刻問不到，不代表架上沒有貨。換個時間再打就好。比喻到這裡為止：電話沒人接你會聽到鈴聲，fdinfo 拿不到鎖時只給你空白，不會說明原因。",
+      "reteach": "想像你打電話問店家庫存，對方正忙，沒有人接。沒人接只代表這一刻問不到，不代表架上沒有貨。換個時間再打就好。比喻到這裡為止：電話沒人接你會聽到鈴聲，fdinfo 拿不到鎖時只是少了 io_uring 的欄位，不會說明原因。",
       "deeper": {
         "q": "ps 裡看到這個行程有很多 iou-wrk 開頭的 thread，代表什麼？",
         "a": "很多請求走了最慢的路。可以查是不是 ext4 的 buffered 寫入、fsync，或檔案不支援 NOWAIT。"

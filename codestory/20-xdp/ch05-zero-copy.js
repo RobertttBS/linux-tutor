@@ -120,7 +120,7 @@ C.chapter(5)
 .conclude('<b>不要從 feature 旗標推論模式，要查 <code>XDP_OPTIONS</code></b>；開發時用 <code>XDP_ZEROCOPY</code> 讓失敗浮出來。', { proof: '<code>verify/ch20-zc-b3</code>：<code>flags=0xc</code>、<code>use_map_api=1 ptr 在 kernel image 裡=1</code>、回傳 <code>0xffffffffffffffff</code>。', cite: [VIO, 'static struct virtio_net_common_hdr xsk_hdr;'] })
 
 .section('知道 zero-copy 模式下其他動作的代價', {
-  goal: '同一個佇列上沒被 redirect 到 socket 的封包，走的是比一般模式更貴的路。',
+  goal: '同一個佇列上，<code>XDP_PASS</code>、<code>XDP_TX</code> 和 redirect 到裝置或 CPU 的封包，要比一般模式多一次複製。',
   problem: 'ring 裡全是 UMEM 的 chunk。程式對某個封包回 <code>XDP_PASS</code> 或 <code>XDP_TX</code>，但這塊記憶體使用者空間看得到也改得到，不能交給 stack 或長時間佔住。' })
 .p('答案是複製。<code>XDP_PASS</code> 時配一個新的 skb 抄過去：')
 .code({ file: VIO, fn: 'static struct sk_buff *xsk_construct_skb(struct receive_queue *rq,', from: 'size = xdp->data_end - xdp->data_hard_start;', to: 'xsk_buff_free(xdp);', toNear: 1130,

@@ -87,7 +87,7 @@ function insertFix(node) {
       parent[B] = tmp; node[A] = parent; if (tmp) tmp._p = parent;
       node._p = g; g[A] = node; parent._p = node;
       last = 'Case 2：內側，先轉 parent';
-      st('c2L', `Case 2：D${node._d} 在內側。先在 D${parent._d} 旋轉，D${node._d} 升上去。此刻摘要還是舊的。`,
+      st('c2L', `Case 2：D${node._d} 在內側。先在 D${parent._d} 旋轉，D${node._d} 升上去。此刻摘要還是舊的。圖照 kernel 註解畫：<code>gparent->${L ? 'rb_left' : 'rb_right'}</code> 此刻仍指向 D${parent._d}，到 Case 3 才改。`,
         { short: `內轉 ${node._d}`, simple: '新節點在內側時，先轉一次變成外側。', deep: '鏡像方向的程式在同一函式的下半段。本次是左子樹的情況。' },
         { mark: { ['n' + node._d]: 'hw', ['n' + parent._d]: 'hw' }, vars: { node, parent } });
       const old = parent;

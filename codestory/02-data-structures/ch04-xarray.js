@@ -74,7 +74,7 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
 .fig({ type: 'table', id: 'low', cols: ['低兩位', '這一格是什麼'], rows: [
   { cells: ['<code>00</code>', '物件指標'] },
   { cells: ['<code>10</code>', '內部項目，多半是下一層節點'] },
-  { cells: ['<code>01</code> 或 <code>11</code>', '直接存在格子裡的整數值'] } ] })
+  { cells: ['<code>01</code> 或 <code>11</code>', '直接存在格子裡的整數值（或帶標籤的指標）'] } ] })
 .p('節點位址對齊，低兩位本來是 00；存進樹裡時 OR 上 2，變成二進位 <code>10</code>：')
 .code({ file: XH, fn: 'static inline void *xa_mk_node(const struct xa_node *node)', focus: { m: 'return (void *)((unsigned long)node | 2);' } })
 .p('一般物件指標至少 4 byte 對齊，低兩位是 00。這跟上回的顏色是同一招。整數值用 <code>xa_mk_value()</code> 存：左移一位，最低位放 1，不必配置物件。',
@@ -167,8 +167,8 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
   { proof: 'GDB 手走 <code>init_pid_ns.idr</code>：<code>xa_head</code> 低兩位是 <code>2</code>，索引 1 走到 <code>struct pid</code> 的 <code>nr=1</code>。', cite: ['Documentation/core-api/xarray.rst', 'important user of the XArray is the page cache.'] })
 
 .verify('<p><code>verify/run.sh ch02-xarray-b1</code>：</p>' +
-  '<pre>ch02 idr_base=0 xa_head low bits=2\nch02 root shift=0 count=61\nch02 index 1: offset=1 entry low bits=0\nch02 index 1 -&gt; struct pid nr=1, comm of that task: swapper/0</pre>' +
-  '<p>開機這個時間點 PID 不到 64 個，一個節點就放完（<code>shift=0</code>、<code>count=61</code>）。<code>apps/ch02-lab</code> 則看得到長高：</p>' +
+  '<pre>ch02 idr_base=0 xa_head low bits=2\nch02 root shift=0 count&lt;64: 1\nch02 index 1: offset=1 entry low bits=0\nch02 index 1 -&gt; struct pid nr=1, comm of that task: swapper/0</pre>' +
+  '<p>開機這個時間點 PID 不到 64 個，一個節點就放完（<code>shift=0</code>）。<code>count</code> 每次開機略有不同，實測過 60 和 61，所以只檢查它小於 64（這一行的新寫法未驗證）。<code>apps/ch02-lab</code> 則看得到長高：</p>' +
   '<pre>stride=1     ch02 xarray head_is_node=1 levels=2 nodes=17\nstride=4096  ch02 xarray head_is_node=1 levels=4 nodes=2065</pre>' +
   '<p>XArray 適合<b>密集</b>的索引。稀疏時幾乎每個物件獨佔一條路徑。</p>')
 .next('XArray 用一個整數找一個物件。如果要問的是「這個位址落在哪一段區間」呢？下回看 maple tree。')

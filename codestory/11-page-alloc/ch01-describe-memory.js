@@ -133,6 +133,6 @@ P.chapter({ series: __dirname + '/series.json', n: 1 })
 .conclude('<b>手法：用水位把「用光」這個懸崖，改成三段漸進的反應。</b>',
   { proof: 'GDB 讀到 <code>_watermark min=5632 low=7040 high=8448</code>（<code>verify/run.sh ch11-zone-b1</code>）。', cite: ['include/linux/mmzone.h', 'return z->_watermark[w] + z->watermark_boost;'] })
 
-.verify('<p>跑 <code>verify/run.sh ch11-zone-b1</code>（GDB）和 module 的 <code>mode=zones</code>：</p><pre>ch11 sizeof page=64 folio=256 free_area=104 NR_PAGE_ORDERS=11\nch11 MIGRATE_PCPTYPES=3 MIGRATE_TYPES=6 NR_PCP_LISTS=14\nch11 zone DMA start_pfn=0x40000 _watermark min=5632 low=7040 high=8448</pre><p>對照目標：frame 的描述（64 位元組）、所屬 zone（<code>DMA</code>，起始 pfn <code>0x40000</code>）、狀態（水位）都查得到。任何時候也可以在 VM 裡看 <code>/proc/zoneinfo</code>，不用 GDB。</p>')
+.verify('<p>跑 <code>verify/run.sh ch11-zone-b1</code>（GDB）和 module 的 <code>mode=zones</code>（指令和第 2 回的驗收相同，<code>run.sh</code> 會依序跑所有 mode）：</p><pre>ch11 sizeof page=64 folio=256 free_area=104 NR_PAGE_ORDERS=11\nch11 MIGRATE_PCPTYPES=3 MIGRATE_TYPES=6 NR_PCP_LISTS=14\nch11 zone DMA start_pfn=0x40000 _watermark min=5632 low=7040 high=8448</pre><p>對照目標：frame 的描述（64 位元組）、所屬 zone（<code>DMA</code>，起始 pfn <code>0x40000</code>）、狀態（水位）都查得到。任何時候也可以在 VM 裡看 <code>/proc/zoneinfo</code>，不用 GDB。</p>')
 .next('戶口建好了。下一個問題：26 萬個 frame 裡，怎麼快速找出「連續 16 個空的」？下回看 buddy。')
 .emit();

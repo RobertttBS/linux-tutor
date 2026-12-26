@@ -49,7 +49,7 @@ P.chapter({ series, n: 3 })
 .code({ file: D, fn: 'static __latent_entropy void net_rx_action(void)', from: 'n = list_first_entry(&list, struct napi_struct, poll_list);', to: 'break;', toNear: 8250, title: 'net_rx_action()：主迴圈（節錄）',
   focus: { p: 'budget -= napi_poll(n, &repoll);', lim: 'if (unlikely(budget <= 0 ||', sq: 'WRITE_ONCE(sd->time_squeeze, sd->time_squeeze + 1);' } })
 .p('超過任一上限就離開，剩下的 napi 留在清單上、重新舉起 softirq。<code>time_squeeze</code> 記下「被迫中斷」的次數，在 <code>/proc/net/softnet_stat</code> 第三欄看得到。它一直增加表示收包跟不上。')
-.p('重新舉起之後，softirq 會馬上再跑，所以光靠這兩層上限，使用者程式還輪不到。真正讓出 CPU 的是 softirq 自己的上限：超過約 2 ms、跑滿 10 輪，或有 thread 等著換上來，就不再重跑，改叫醒 <code>ksoftirqd</code>。它是一般 thread，和使用者程式一起由排程器分配時間（Ch8 第 3 回）。', { cite: [['kernel/softirq.c', 'if (time_before(jiffies, end) && !need_resched() &&'], ['kernel/softirq.c', '#define MAX_SOFTIRQ_RESTART 10']] })
+.p('重新舉起之後，softirq 會馬上再跑，所以光靠這兩層上限，使用者程式還輪不到。真正讓出 CPU 的是 softirq 自己的上限：超過期限（原始碼寫 2 ms，HZ=250 時是下一個 tick）、跑滿 10 輪，或有 thread 等著換上來，就不再重跑，改叫醒 <code>ksoftirqd</code>。它是一般 thread，和使用者程式一起由排程器分配時間（Ch8 第 3 回）。', { cite: [['kernel/softirq.c', 'if (time_before(jiffies, end) && !need_resched() &&'], ['kernel/softirq.c', '#define MAX_SOFTIRQ_RESTART 10']] })
 .p('<code>__napi_poll()</code> 用回傳值判斷要不要再來：')
 .code({ file: D, fn: 'static int __napi_poll(struct napi_struct *n, bool *repoll)', from: 'work = n->poll(n, weight);', to: 'if (likely(work < weight))', title: '__napi_poll()（節錄）',
   focus: { poll: 'work = n->poll(n, weight);', over: 'if (unlikely(work > weight))', less: 'if (likely(work < weight))' } })
@@ -124,7 +124,7 @@ P.chapter({ series, n: 3 })
 .section('讓高流量時中斷自然變少', {
   goal: '看到 NAPI 的效果：封包越密，一次中斷收越多。',
   problem: '上面沒有任何地方「計時合併中斷」。批次從哪裡來？' })
-.p('批次來自時間差。中斷關著的那段時間到達的封包，全部由同一次 poll 收走。流量低時，每次只收到一個，立刻開中斷，延遲不增加。流量高時，poll 還沒收完新的又到，一直留在輪詢模式。')
+.p('批次來自時間差。中斷關著的那段時間到達的封包，由接下來的 poll 收走，不用再發中斷。流量低時，每次只收到一個，立刻開中斷，延遲不增加。流量高時，poll 還沒收完新的又到，一直留在輪詢模式。')
 .fig({ type: 'table', id: 'm', title: '下載 16 MiB 的量測（量級；每次開機不同）', cols: ['設定', '收到封包', 'RX 中斷', 'RX poll 次數'], rows: [
   { cells: ['GRO on', '11496', '982', '982'] }, { cells: ['GRO off', '11494', '958', '958'] }, { cells: ['threaded NAPI', '11494', '732', '732'] } ],
   caption: 'QEMU TCG，virtio-net-pci。平均一次中斷約 12～16 個封包。不代表實機效能。' })

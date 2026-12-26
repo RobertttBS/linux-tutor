@@ -1,6 +1,6 @@
 # 章節 subagent 共用說明
 
-你寫 linux-tutor 的一章。repo：`/Users/robert/Desktop/linux-tutor`。原始碼：`/Volumes/LinuxSrc/linux`（v7.4，只讀）。
+你寫 linux-tutor 的一章。repo：目前的工作目錄（linux-tutor 根目錄）。原始碼：`/Volumes/LinuxSrc/linux`（v7.4，只讀）。
 讀者：學過 OS 的碩士生。目標：讀完能實際參與 Linux kernel 開發。
 
 ## 開工前讀

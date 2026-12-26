@@ -130,7 +130,7 @@ P.chapter({ series: C.series, n: 2 })
     { say: '寫者放掉 mmap 寫鎖，總號變成 8。VMA 記著的 7 對不上，讀者又可以進來。', hide: ['N'], set: { mm: { label: '總號 8', tone: 'plain' }, w: { sub: '改完了', tone: 'mute' }, sg: { label: '沒有鎖住', tone: 'ok' }, seq: { tone: 'plain' }, cnt: { label: '讀者 0 人' } }, hot: ['mm', 'sg'] } ] })
 .p('加計數之前的那次比較只是省事。真正擋住 C 的，是加完之後的這一次。')
 .aside('<p>讀者可能「假失敗」：序號剛好撞上、或 VMA 正在換主人。原始碼註解寫得很清楚：允許偶爾誤報上鎖失敗（退回 <code>mmap_lock</code>），不允許誤報沒鎖。快路徑可以這樣設計，是因為後面永遠有一條正確的慢路徑。</p>', { kind: 'deep' })
-.conclude('<b>手法：快路徑允許假失敗、不允許假成功</b>，正確性交給慢路徑。', { proof: '<code>vm_refcnt</code> 在 VMA 偏移 128，自己佔一條 cache line；<code>vm_start</code> 在偏移 0（<code>ch12-tlbi-b1</code>）。', cite: [ML, 'locked result is possible if vma gets reused and attached to a'] })
+.conclude('<b>手法：快路徑允許假失敗、不允許假成功</b>，正確性交給慢路徑。', { proof: '<code>vm_refcnt</code> 在 VMA 偏移 128，從新的一條 cache line 開始，和偏移 0 的 <code>vm_start</code> 不在同一條（<code>ch12-tlbi-b1</code>）。', cite: [ML, 'locked result is possible if vma gets reused and attached to a'] })
 
 .section('做不到時退回大鎖', {
   goal: '快路徑處理不了的情況，仍然正確完成。',

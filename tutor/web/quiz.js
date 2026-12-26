@@ -16,8 +16,10 @@ const node = html => { const t = document.createElement('template'); t.innerHTML
 let saved = {};
 try { const v = JSON.parse(localStorage.getItem(STORE)); if (v && typeof v === 'object' && !Array.isArray(v)) saved = v; } catch (e) { /* 讀不到就當成還沒作答 */ }
 const save = () => { try { localStorage.setItem(STORE, JSON.stringify(saved)); } catch (e) { /* 無痕模式存不了，照常作答 */ } };
-// 題目改過之後，舊的選擇不一定對得上，忽略不合理的值
-const pickOf = q => { const i = saved[q.id]; return Number.isInteger(i) && i >= 0 && i < q.options.length ? i : null; };
+// 存選了第幾個，加上題目和選項的雜湊。題目改過就對不上，當成沒作答；只存數字的舊紀錄也一樣
+const sig = q => { let h = 5381; for (const c of JSON.stringify([q.q, q.options.map(o => [o.text, !!o.correct])])) h = (h * 33 ^ c.codePointAt(0)) >>> 0; return h.toString(36); };
+const keep = (q, i) => { saved[q.id] = { i, h: sig(q) }; save(); };
+const pickOf = q => { const v = saved[q.id]; return v && v.h === sig(q) && Number.isInteger(v.i) && v.i >= 0 && v.i < q.options.length ? v.i : null; };
 
 function questionBox(q, { cls, head, note, onPick }) {
   const box = node(`<div class="tq ${cls}" id="q-${esc(q.id)}" role="group" aria-labelledby="t-${esc(q.id)}">
@@ -58,7 +60,7 @@ function progressBox(s) {
 function build(s, sec, next) {
   // 1. 探底：放在標題後面、「目標／問題」前面
   const p = s.probe;
-  const probe = questionBox(p, { cls: 'probe', head: '先想一想', note: '不計分，選最接近你想法的', onPick: i => { saved[p.id] = i; save(); showProbe(i); } });
+  const probe = questionBox(p, { cls: 'probe', head: '先想一想', note: '不計分，選最接近你想法的', onPick: i => { keep(p, i); showProbe(i); } });
   function showProbe(i) {
     const o = p.options[i];
     lock(probe, i, 'pick');
@@ -74,12 +76,12 @@ function build(s, sec, next) {
   const good = o => `<div class="tq-fb ok"><p><b>答對了。</b>${fmt(o.why)}</p></div>${more}${go}`;
   const wrong = o => `<p><b>還差一點。</b>這個選項常見的想法是：${fmt(o.misconception)}。</p><p>${fmt(o.why)}</p>`;
 
-  const box1 = questionBox(q1, { cls: 'confirm', head: '確認一下', note: '學到這裡，試試看', onPick: i => { saved[q1.id] = i; save(); show1(i, true); mark(s); } });
+  const box1 = questionBox(q1, { cls: 'confirm', head: '確認一下', note: '學到這裡，試試看', onPick: i => { delete saved[q2.id]; keep(q1, i); show1(i); mark(s); } });
   sec.append(box1, progressBox(s));
   let box2 = null;
   function second(focus) {
     if (box2) return;
-    box2 = questionBox(q2, { cls: 'confirm', head: '換一題', note: '同一個觀念，不同情境', onPick: i => { saved[q2.id] = i; save(); show2(i); mark(s); } });
+    box2 = questionBox(q2, { cls: 'confirm', head: '換一題', note: '同一個觀念，不同情境', onPick: i => { keep(q2, i); show2(i); mark(s); } });
     box1.after(box2);
     if (focus) { box2.scrollIntoView({ block: 'center' }); box2.querySelector('.tq-opt').focus({ preventScroll: true }); }
   }

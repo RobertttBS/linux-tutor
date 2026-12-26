@@ -68,7 +68,7 @@
       "confirm": [
         {
           "id": "s1-c1",
-          "q": "舊式 console 走 `legacy_direct` 這條路。呼叫者執行 `printk()`，用 trylock 拿 console 卻沒拿到，因為別的 CPU 正在印。這則新訊息會怎樣？",
+          "q": "舊式 console 走 `legacy_direct` 這條路。呼叫者執行 `printk()`，用 trylock 拿 console 卻沒拿到，因為別的 CPU 正在印，而且已有另一顆 CPU 等著接手。這則新訊息會怎樣？",
           "options": [
             {
               "text": "還沒存，等拿到 console 才寫進 buffer",
@@ -83,17 +83,17 @@
             {
               "text": "呼叫者先睡著，console 空出來再醒來印",
               "misconception": "把 trylock 當成會睡著等待的鎖",
-              "why": "trylock 拿不到就走。呼叫者可能握著 spinlock，不能睡在這裡。"
+              "why": "trylock 不會睡著。呼叫者可能握著 spinlock，不能睡在這裡。"
             },
             {
-              "text": "已經在 buffer 裡，由佔著 console 的人順便印",
+              "text": "已經在 buffer 裡，由佔著或接手 console 的人印",
               "correct": true,
-              "why": "訊息在任何輸出動作之前就存好了。呼叫者拿不到 console 就離開，持有者會把後面的紀錄一起印掉。"
+              "why": "訊息在任何輸出動作之前就存好了。已經有人等著接手，所以這個呼叫者直接離開，由佔著或接手 console 的人印。"
             }
           ],
           "evidence": [
             "訊息在任何輸出動作之前就已經存好。",
-            "拿不到 console 就走，讓持有者順便印。"
+            "拿不到 console 時，第一個等的人會短暫原地等著接手，其他人直接走，都不會睡著。"
           ]
         },
         {

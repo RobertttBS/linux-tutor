@@ -391,7 +391,7 @@ const handlers = {
     note(`第 ${l.section.n} 節：${l.section.title}`);
     document.getElementById('s' + l.section.n)?.scrollIntoView({ behavior: reduced() ? 'instant' : 'smooth' });
   },
-  question: showQuestion, graded: showGrade, section() { card = null; }, point: pointAt,
+  question: showQuestion, graded: showGrade, section() { dismissCard(); }, point: pointAt,
   me: t => caption('me', t), tutor: t => caption('ai', t), turn() { talk = null; },
   ended(e) { P.endLive(); clearPoint(); note(`${e.transcript ? '筆記和逐字稿已存' : '筆記已存'}：${e.file}${e.review_only ? '（還有待複習的節）' : e.wip ? '（還沒走完，標成 wip）' : ''}`); if (e.unsaved) note('逐字稿少了最後幾句，沒有存到。', 'err'); mic.release(); card = null; },
 };
@@ -488,62 +488,71 @@ if (isClaude) {
     st.classList.toggle('err', bad);
     opener.textContent = bad ? `${t.split('，')[0]}，打開面板` : claudeEnded ? '已下課，打開面板' : movedText ? `${movedText}，打開面板` : card ? '● 有一題等你作答，打開面板' : claudeLessonId ? '● 上課中，打開面板' : '語音上課';
   }).observe(st, { childList: true, characterData: true, subtree: true });
-  const es = new EventSource('/api/tutor/events');
-  es.addEventListener('open', () => {
-    if (claudeEnded) st.textContent = '已結束';
-    else if (movedText) st.textContent = movedText;
-    else if (card) st.textContent = askText();
-    else if (!claudeLessonId) st.textContent = '等待上課';
-    else if (!st.textContent || st.textContent.startsWith('連線中斷') || st.textContent.startsWith('等待')) st.textContent = '上課中';
-  });
-  es.addEventListener('error', () => { st.textContent = '連線中斷，請確認 node tutor/server.js 還在跑'; });
-  es.addEventListener('message', e => {
-    let ev;
-    try { ev = JSON.parse(e.data); } catch { return; }
-    if (ev.type === 'idle') { // 服務重開過，原本的課已經不在
-      if (claudeLessonId && !claudeEnded) { finishClaudeLesson(); st.textContent = '課堂已中斷'; note('本機服務重新啟動過，這堂課已經結束。服務正常關閉時，上課筆記會先存好。請對家教說「開始學習」接著上。', 'err'); }
-      else if (!claudeLessonId && !body.childElementCount) note('還沒有開始上課。請對 Claude Code 或 Antigravity 說「開始學習」。');
-      return;
-    }
-    if (ev.bank && ev.bank !== bank) { if (ev.type === 'start') showElsewhere(ev); return; }
-    if (ev.page && !location.pathname.endsWith('/' + ev.page)) return;
-    const l = ev.lesson;
-    if (movedText) { movedText = ''; body.querySelector('.tv-else')?.remove(); syncClaudeControls(); }
-    if (l?.id && l.id !== claudeLessonId) {
-      body.replaceChildren(); clearPoint(); card = null; talk = null; lastSection = null; where = null;
-      claudeLessonId = l.id; claudeEnded = false;
-      syncClaudeControls();
-    }
-    if (claudeLessonId && !l?.ended) reflow('tv-live', true);
-    if (l?.records && !l.ended) P.setLive(bank, l.records);
-    if (ev.type === 'start') {
-      setClaudeSection(l?.section, !!ev.replay);
-      if (l?.ended) finishClaudeLesson(l.ended);
-      else { st.textContent = '上課中'; syncClaudeControls(); }
-    } else if (ev.type === 'tool') {
-      if (l?.section) setClaudeSection(l.section, !!ev.replay);
-      if (ev.name === 'point_at') {
-        const targets = ev.result?.targets?.length ? ev.result.targets : ev.result?.target;
-        pointAt(targets);
-        autoPointed = !!ev.result?.auto && !ev.replay;
-        if (!claudeEnded) st.textContent = card ? askText() : autoPointed ? receivedText() : '上課中';
-      } else if (ev.name === 'show_question') {
-        if (!claudeEnded) { showQuestion(ev.result); st.textContent = askText(); }
-      } else if (ev.name === 'submit_answer') {
+  // 每個分頁佔一條連線，瀏覽器對同一個服務最多 6 條。沒在上課的分頁到背景時就放掉，回到前景再接（服務會重播目前的課堂）
+  let es = null;
+  const inClass = () => claudeLessonId && !claudeEnded && !movedText;
+  const letGo = () => { if (es && document.hidden && !inClass()) { es.close(); es = null; } };
+  const listen = () => {
+    es = new EventSource('/api/tutor/events');
+    es.addEventListener('open', () => {
+      if (claudeEnded) st.textContent = '已結束';
+      else if (movedText) st.textContent = movedText;
+      else if (card) st.textContent = askText();
+      else if (!claudeLessonId) st.textContent = '等待上課';
+      else if (!st.textContent || st.textContent.startsWith('連線中斷') || st.textContent.startsWith('等待')) st.textContent = '上課中';
+    });
+    es.addEventListener('error', () => { st.textContent = '連線中斷，請確認 node tutor/server.js 還在跑'; });
+    es.addEventListener('message', e => {
+      let ev;
+      try { ev = JSON.parse(e.data); } catch { return; }
+      if (ev.type === 'idle') { // 服務重開過，原本的課已經不在
+        if (claudeLessonId && !claudeEnded) { finishClaudeLesson(); st.textContent = '課堂已中斷'; note('本機服務重新啟動過，這堂課已經結束。服務正常關閉時，上課筆記會先存好。請對家教說「開始學習」接著上。', 'err'); }
+        else if (!claudeLessonId && !body.childElementCount) note('還沒有開始上課。請對 Claude Code 或 Antigravity 說「開始學習」。');
+        return;
+      }
+      if (ev.bank && ev.bank !== bank) { if (ev.type === 'start') showElsewhere(ev); return; }
+      if (ev.page && !location.pathname.endsWith('/' + ev.page)) return;
+      const l = ev.lesson;
+      if (movedText) { movedText = ''; body.querySelector('.tv-else')?.remove(); syncClaudeControls(); }
+      if (l?.id && l.id !== claudeLessonId) {
+        body.replaceChildren(); clearPoint(); card = null; talk = null; lastSection = null; where = null;
+        claudeLessonId = l.id; claudeEnded = false;
+        syncClaudeControls();
+      }
+      if (claudeLessonId && !l?.ended) reflow('tv-live', true);
+      if (l?.records && !l.ended) P.setLive(bank, l.records);
+      if (ev.type === 'start') {
+        setClaudeSection(l?.section, !!ev.replay);
+        if (l?.ended) finishClaudeLesson(l.ended);
+        else { st.textContent = '上課中'; syncClaudeControls(); }
+      } else if (ev.type === 'tool') {
+        if (l?.section) setClaudeSection(l.section, !!ev.replay);
+        if (ev.name === 'point_at') {
+          const targets = ev.result?.targets?.length ? ev.result.targets : ev.result?.target;
+          pointAt(targets);
+          autoPointed = !!ev.result?.auto && !ev.replay;
+          if (!claudeEnded) st.textContent = card ? askText() : autoPointed ? receivedText() : '上課中';
+        } else if (ev.name === 'show_question') {
+          if (!claudeEnded) { showQuestion(ev.result); st.textContent = askText(); }
+        } else if (ev.name === 'submit_answer') {
+          showGrade(ev.result);
+          if (!claudeEnded) st.textContent = receivedText();
+        } else if (ev.name === 'next_section' || ev.name === 'goto_section') {
+          if (ev.result?.moved) { dismissCard(); if (!claudeEnded) st.textContent = '上課中'; }
+          else if (ev.result?.finished) note('這是最後一節。');
+        } else if (ev.name === 'end_session') {
+          finishClaudeLesson(ev.result);
+        }
+      } else if (ev.type === 'answer') {
+        if (l?.section) setClaudeSection(l.section, !!ev.replay);
         showGrade(ev.result);
         if (!claudeEnded) st.textContent = receivedText();
-      } else if (ev.name === 'next_section' || ev.name === 'goto_section') {
-        if (ev.result?.moved) { dismissCard(); if (!claudeEnded) st.textContent = '上課中'; }
-        else if (ev.result?.finished) note('這是最後一節。');
-      } else if (ev.name === 'end_session') {
-        finishClaudeLesson(ev.result);
       }
-    } else if (ev.type === 'answer') {
-      if (l?.section) setClaudeSection(l.section, !!ev.replay);
-      showGrade(ev.result);
-      if (!claudeEnded) st.textContent = receivedText();
-    }
-  });
+    });
+    es.addEventListener('message', letGo); // 在背景時下課，或課堂移到另一回
+  };
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && !es) listen(); else letGo(); });
+  listen();
   opener.click();
 } else {
   navigator.mediaDevices?.addEventListener('devicechange', setDuplex);

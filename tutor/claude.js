@@ -39,6 +39,8 @@ function die(msg) {
 }
 
 const isFlag = a => typeof a === 'string' && (a.startsWith('--') || /^-[a-zA-Z]/.test(a));
+/** 作答片段和話題可能是 -EINVAL 這種內容，只有 -- 開頭的才當旗標 */
+const isLongFlag = a => a.startsWith('--');
 
 async function checkServer() {
   let res;
@@ -233,9 +235,13 @@ async function waitAnswer(lesson, question_id) {
   }
 }
 
-/** 先印出這一節的下一題，出題時就能用 ask --wait 一次完成 */
-function printUpcoming(lesson) {
-  if (!lesson?.upcoming) return;
+/** 先印出這一節的下一題，出題時就能用 ask --wait 一次完成。已經確認完的節沒有下一題，改說接下來要做什麼 */
+function printUpcoming(lesson, bankId) {
+  if (!lesson) return;
+  if (!lesson.upcoming) {
+    if (!lesson.pending) console.log(`---\n（給家教，不要唸）這一節已經確認完。${lesson.section.n === loadBank(bankId).sections.length ? '執行 node tutor/claude.js end 存筆記。' : '執行 node tutor/claude.js next 到下一節。'}`);
+    return;
+  }
   console.log(`---\n${UPCOMING_NOTE}`);
   printQuestion(lesson.upcoming);
 }
@@ -321,19 +327,16 @@ async function main([cmd, ...args]) {
           }
           console.log('---');
           printSection(bankId, result.section.n);
-          printUpcoming(lesson);
+          printUpcoming(lesson, bankId);
         } else {
           console.log(`目前：第 ${existing.section.n} 節「${existing.section.title}」`);
           if (existing.pending) {
             console.log('等待中的題目：');
             printQuestion(existing.pending);
-          } else if (!existing.upcoming) {
-            const last = existing.section.n === bank.sections.length;
-            console.log(`（給家教，不要唸）這一節已經確認完。${last ? '執行 node tutor/claude.js end 存筆記。' : '執行 node tutor/claude.js next 到下一節。'}`);
           }
           console.log('---');
           printSection(bankId, existing.section.n);
-          printUpcoming(existing);
+          printUpcoming(existing, bankId);
         }
         break;
       }
@@ -350,7 +353,7 @@ async function main([cmd, ...args]) {
       }
       console.log('---');
       printSection(bankId, snap.section.n);
-      printUpcoming(snap);
+      printUpcoming(snap, bankId);
       break;
     }
     case 'point': {
@@ -434,7 +437,7 @@ async function main([cmd, ...args]) {
         die(bad ? `未知旗標：${bad}` : 'answer unsure 不需要額外參數');
       }
       if (!isUnsure) {
-        const bad = args.slice(1).find(isFlag);
+        const bad = args.slice(1).find(isLongFlag);
         if (bad) die(`未知旗標：${bad}`);
       }
       const lesson = await requireLesson();
@@ -466,7 +469,7 @@ async function main([cmd, ...args]) {
       if (result.finished) { console.log('這是最後一節。'); printNext(lesson.bank); break; }
       await autoPoint(lesson.id, lesson.bank, result.section.n);
       printSection(lesson.bank, result.section.n);
-      printUpcoming(now);
+      printUpcoming(now, lesson.bank);
       break;
     }
     case 'goto': {
@@ -478,7 +481,7 @@ async function main([cmd, ...args]) {
       if (result?.error) die(result.error);
       if (result.moved) await autoPoint(lesson.id, lesson.bank, result.section.n);
       printSection(lesson.bank, result.section.n);
-      printUpcoming(now);
+      printUpcoming(now, lesson.bank);
       break;
     }
     case 'end': {
@@ -514,7 +517,7 @@ async function main([cmd, ...args]) {
       const pos = [];
       for (const a of args) {
         if (a === '--user') isUser = true;
-        else if (isFlag(a)) die(`未知旗標：${a}`);
+        else if (isLongFlag(a)) die(`未知旗標：${a}`);
         else pos.push(a);
       }
       if (pos.length !== 2) die('用法：node tutor/claude.js defer <話題> <理由> [--user]');

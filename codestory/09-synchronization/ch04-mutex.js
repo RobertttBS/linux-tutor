@@ -67,7 +67,7 @@ P.chapter({ series: C.series, n: 4 })
 .p('實測看得出兩種行為。持有者拿著鎖<b>忙等</b>、2 ms 時取樣，等待者在 CPU 上，狀態仍是 running，佇列是空的；持有者改成 <code>msleep</code>，等待者就真的睡了：')
 .p('<pre>ch09 mutex A owner running      owner=holder/0 flags=0x0 waiter: on_cpu=1 __state=0x0 queued=0\nch09 mutex B owner sleeping     owner=holder/0 flags=0x1 waiter: on_cpu=0 __state=0x2 queued=1</pre>')
 .p('<code>__state=0x2</code> 是 <code>TASK_UNINTERRUPTIBLE</code>。<code>flags=0x1</code> 是 WAITERS。')
-.p('A 的取樣時間很重要。改成忙等 100 ms 才取樣時，36 次裡約一半，等待者已經放棄忙等、進佇列睡了。忙等的離開條件有兩個：持有者不在 CPU 上，或自己 <code>need_resched()</code>。這裡持有者一直在跑，推測是後者（未確認：在 <code>mutex_spin_on_owner()</code> 的 <code>break</code> 下斷點）。')
+.p('A 的取樣時間很重要。改成忙等 100 ms 才取樣時，等待者有時已經放棄忙等、進佇列睡了（未驗證：沒有存檔的輸出）。忙等的離開條件有兩個：持有者不在 CPU 上，或自己 <code>need_resched()</code>。這裡持有者一直在跑，推測是後者（未確認：在 <code>mutex_spin_on_owner()</code> 的 <code>break</code> 下斷點）。')
 .aside('<p>課本說法「mutex 搶不到就睡」在 Linux 要改成：<b>持有者在 CPU 上時先忙等</b>。<code>CONFIG_MUTEX_SPIN_ON_OWNER</code> 控制這條路徑。實務後果：mutex 的臨界區很短時，效能接近 spinlock；臨界區裡一睡，所有忙等者立刻改去睡。</p>', { kind: 'deep' })
 .conclude('<b>手法：用「對方現在的狀態」決定等法</b>，而不是固定忙等幾次。',
   { proof: '同樣是等一把被持有的 mutex：持有者在跑時 <code>on_cpu=1</code>、沒進佇列；持有者睡著時 <code>on_cpu=0</code>、<code>__state=0x2</code>。' })
@@ -83,7 +83,7 @@ P.chapter({ series: C.series, n: 4 })
 .p('入隊跟 qspinlock 很像：<code>xchg</code> 換掉隊尾，接到前一位後面，在自己的 <code>node-&gt;locked</code> 上等。差別在等待條件：除了「輪到我」，還有 <code>need_resched()</code>。該讓出 CPU 時，就執行一段「把自己從佇列中間拆掉」的程式。')
 .fig({ type: 'flow', id: 'osq', nodes: [
     { id: 'o-head', label: 'OSQ 隊首', sub: '盯 owner', col: 1, row: 1, kind: 'code' }, { id: 'o-n', label: '第二位', sub: '盯自己的 locked', col: 2, row: 1, kind: 'mem' },
-    { id: 'o-q', label: 'osq.tail', sub: '存 CPU 編號 + 1', col: 3, row: 1, kind: 'mem' }, { id: 'o-out', label: 'need_resched', sub: '拆掉自己，去睡', col: 2, row: 2, kind: 'bad' } ],
+    { id: 'o-q', label: 'osq.tail', sub: '存 CPU 編號 + 1', col: 3, row: 1, kind: 'mem' }, { id: 'o-out', label: 'need_resched', sub: '拆掉自己，讓出 CPU', col: 2, row: 2, kind: 'bad' } ],
   edges: [ { from: 'o-head', to: 'o-n', kind: 'data' }, { from: 'o-q', to: 'o-n', kind: 'pass' }, { from: 'o-n', to: 'o-out', kind: 'drop' } ] })
 .aside('<p>每顆 CPU 只要一個 OSQ 節點：會睡的鎖不能在中斷裡用，而且忙等時搶佔是關的，同一顆 CPU 不會同時排兩次。</p><p>拆自己要分三步（穩住前一位、穩住後一位、接起來），因為前後的人可能同時也在離開。原始碼裡的 Step A/B/C 註解逐步說明。</p>', { kind: 'deep' })
 .conclude('<b>手法：忙等者先排一次隊，一起搶鎖的人數被壓到很少；排隊要允許中途退出。</b>',

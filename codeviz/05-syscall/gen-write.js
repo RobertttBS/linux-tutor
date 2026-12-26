@@ -81,11 +81,11 @@ const cpu = { EL: 'EL0', DAIF: '中斷開著', SP: 'user sp', SP_EL0: 'user sp',
 const regs = { r0: null, r1: null, r2: null, r8: null, sp: null, pc: null, pstate: null, orig: null, nr: null };
 let sp = SIZE, onStack = false;
 // 列不標大小、字儘量短：表格加上右邊的 SP 標籤（同下方面板的 SP）要在 390px 內放得下，不然自動捲動會切掉欄位名稱。
-const cell = (id, at, label, v) => ({ id, at, label, val: v === null ? '舊值' : String(v), cls: v === null ? 'ff' : 'good' });
+const cell = (id, at, label, v) => ({ id, at, label, val: v === null ? '舊值' : String(v), cls: v === null || sp === SIZE ? 'ff' : 'good' });
 const snap = (hl = {}) => ({
   map: { active: hl.act || [], focus: hl.focus || [], values: {
     user: cpu.EL === 'EL0' ? '執行中' : '停住', cpu: cpu.EL, vec: hl.vec || '—', entry: hl.entry || '—',
-    stack: regs.r0 === null ? 'pt_regs 未寫' : 'pt_regs 有效', table: hl.table || '—', c: hl.c || '—', fn: hl.fn || '—', ubuf: '6 bytes' } },
+    stack: regs.r0 === null ? 'pt_regs 未寫' : sp === SIZE ? 'pt_regs 已作廢' : 'pt_regs 有效', table: hl.table || '—', c: hl.c || '—', fn: hl.fn || '—', ubuf: '6 bytes' } },
   mem: { items: [ { id: 's', shape: 'memory', label: '位移（byte）',
     rows: [ cell('r0', 0, 'regs[0]（x0）', regs.r0), cell('r1', 8, 'regs[1]（x1）', regs.r1), cell('r2', 16, 'regs[2]（x2）', regs.r2),
       { id: 'mid', at: 24, label: 'regs[3..7]', val: '', cls: 'home' }, cell('r8', 64, 'regs[8]（x8）', regs.r8),
@@ -111,6 +111,7 @@ st('sub', 'PC 在 <code>vectors+0x400</code> 這一格（EL0、64-bit、同步�
 st('ovf', '<code>tbnz</code> 檢查 <code>sp</code> 的 bit 14。合法的 stack 上它是 0，所以往下跳到 <code>el0t_64_sync</code>。',
   { short: '查溢位', simple: '確認空間沒有超出 stack。', ask: '為什麼檢查一個 bit 就能知道 stack 有沒有溢位？', answer: 'stack 大小 16 KiB、對齊 32 KiB。範圍內位址的 bit 14 是 0，往下掉出去就變 1。',
     cite: ['arch/arm64/include/asm/memory.h', '#define THREAD_ALIGN'] }, { focus: ['vec'], vec: '0x400 那一格' });
+cpu.PC = 'el0t_64_sync（組語）';
 Object.assign(regs, { r0: cpu.x0, r1: cpu.x1, r2: cpu.x2, r8: cpu.x8 });
 st('stp', '<code>kernel_entry 0</code> 用一串 <code>stp</code> 把 <code>x0</code>–<code>x29</code> 寫進 <code>pt_regs</code>。',
   { short: '存 GPR', simple: '把使用者的暫存器抄下來。' }, { act: ['br', 'save'], focus: ['stack'], entry: 'kernel_entry', cells: ['r0', 'r1', 'r2', 'r8'] });
@@ -132,9 +133,10 @@ cpu.PC = 'kernel 的 C 程式';
 st('arg', '<code>x0 = sp</code>，呼叫 <code>el0t_64_sync_handler(regs)</code>。組語到此為止。', { short: '進 C', simple: '把存好的那塊交給 C 程式。' }, { act: ['toc'], focus: ['c'], c: 'regs' });
 
 T.phase('③ C：分派與執行');
+cpu.x0 = cpu.x1 = cpu.x2 = cpu.x8 = 'C 程式使用中';
 st('esr', '讀 <code>ESR_EL1</code>，取 EC 欄位。', { short: '讀原因', simple: '看是什麼原因進來的。' }, { focus: ['c'], c: 'EC=0x15' });
 st('tosvc', 'EC 是 <code>0x15</code>（64-bit SVC）：進 <code>el0_svc()</code>。缺頁會走同一個入口、不同的 case。', { short: 'SVC', simple: '是系統呼叫，走系統呼叫那條路。' }, { focus: ['c'], c: 'el0_svc' });
-st('enter', '<code>enter_from_user_mode</code> 先告訴 lockdep、context tracking 和 tracing：現在在 kernel 了。', { short: '記帳', simple: '先讓 kernel 內部的記錄知道狀態改了。' }, { focus: ['c'], c: '記帳' });
+st('enter', '<code>enter_from_user_mode</code> 先告訴 lockdep、context tracking 和 tracing：現在在 kernel 了。', { short: '記帳', simple: '先讓 kernel 內部的記錄知道狀態改了。', deep: '這三項看設定：lockdep 和中斷追蹤要開 <code>CONFIG_PROVE_LOCKING</code> 這類除錯設定（<code>B2</code> 有）；RCU 那項要 <code>CONFIG_CONTEXT_TRACKING_USER</code>，而且通常要在開機時啟用 <code>nohz_full</code>。<code>B1</code> 都沒開，這裡是空的，但順序規則不變。' }, { focus: ['c'], c: '記帳' });
 cpu.DAIF = '中斷開著';
 st('daif', '記帳完成才打開中斷。從這裡起這段可以被中斷、被 preempt。', { short: '開中斷', simple: '狀態記好了，重新允許中斷。' }, { focus: ['cpu'], c: '可被打斷' });
 regs.orig = regs.r0; regs.nr = Number(regs.r8);
@@ -155,6 +157,8 @@ T.phase('④ 返回');
 cpu.DAIF = '遮住';
 st('irqoff', '回使用者空間前先關中斷，接著檢查 thread flags。有 signal 或 reschedule 就在這裡處理，再重查一次。本例沒有。', { short: '查待辦', simple: '走之前看有沒有待辦事項。' }, { focus: ['c'], c: '無待辦' });
 st('mask', '遮住全部例外，做最後的狀態切換。這段做完後，不能再呼叫一般 kernel 程式，也不能再觸發例外。', { short: '全遮', simple: '最後一段不准任何打擾。' }, { focus: ['cpu'], c: '返回組語' });
+cpu.PC = 'ret_to_user（組語）';
+cpu.x0 = cpu.x1 = cpu.x2 = cpu.x8 = 'C 留下的值';
 st('rtu', 'C 函式返回到組語的 <code>ret_to_user</code>，執行 <code>kernel_exit 0</code>。', { short: 'ret_to_user', simple: '回到組語，開始還原。' }, { focus: ['entry'], entry: 'kernel_exit' });
 cpu.SP_EL0 = 'user sp';
 st('usp', '<code>SP_EL0</code> 改回 <code>regs->sp</code>。從這一刻起不能再用 <code>current</code>。', { short: '還 sp', simple: '把使用者的 stack 位置裝回去。' }, { act: ['load'], focus: ['stack'], entry: '還原', cells: ['sp'] });

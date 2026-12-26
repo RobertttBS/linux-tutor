@@ -22,7 +22,7 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
   { id: 'f-write', name: 'write', type: '函式指標' },
   { id: 'f-riter', name: 'read_iter', type: '函式指標', note: '新式介面：用 iov_iter 描述 buffer', cls: 'hot' },
   { gap: '…（mmap、poll、ioctl、release 等）' } ] })
-.p('課本的 VFS 圖畫的就是這張表。要注意的是<b>欄位是可選的</b>。呼叫端自己檢查 <code>NULL</code>，並決定預設行為：上面的 <code>-EINVAL</code>。新增欄位時要先找出所有呼叫端怎麼處理 <code>NULL</code>。')
+.p('課本的 VFS 圖畫的就是這張表。要注意的是<b>欄位是可選的</b>。呼叫端自己檢查 <code>NULL</code>，並決定預設行為：上面的 <code>-EINVAL</code>。<code>open()</code> 時已記下有沒有讀取函式，所以通常在 <code>vfs_read()</code> 更前面的 <code>FMODE_CAN_READ</code> 檢查就回傳了。新增欄位時要先找出所有呼叫端怎麼處理 <code>NULL</code>。', { cite: [['fs/open.c', 'f->f_mode |= FMODE_CAN_READ;'], [RW, 'if (!(file->f_mode & FMODE_CAN_READ))', 540]] })
 .p('下面的實測讀的是 <code>/init</code>。它來自 initramfs，也就是開機時解開到記憶體裡的一包檔案。本教材的開機參數沒有 <code>root=</code>，所以它放在記憶體檔案系統 tmpfs，程式碼在 <code>mm/shmem.c</code>，所以函式名稱以 <code>shmem</code> 開頭。', { cite: ['init/do_mounts.c', 'if (!saved_root_name[0] && !root_fs_names)'] })
 .conclude('呼叫點給你兩個線索：<b>型別是 <code>struct file_operations</code>，欄位是 <code>read</code> 或 <code>read_iter</code></b>。接下來找誰填了這個型別。',
   { proof: 'GDB 停在開機後第一次 <code>vfs_read</code>：<code>f_op->read</code> 是 0，<code>read_iter</code> 非 0，所以走 <code>new_sync_read()</code>。下一個 frame 停在 <code>shmem_file_read_iter</code>，呼叫者正是 <code>new_sync_read</code>。' })
@@ -118,7 +118,7 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
   goal: '不讀任何原始碼，就看到一次 <code>read()</code> 的完整呼叫路徑。',
   problem: '候選太多時，逐一比對很慢。要是能讓 kernel 自己列出它呼叫了誰，就能反過來從答案讀起。' })
 .p('<code>function_graph</code> tracer 記錄每個函式的進入和離開。在 VM 裡設定成只追 <code>vfs_read</code> 底下、只追目前的 shell，然後讀一次 <code>/proc/version</code>：')
-.p('<code>echo vfs_read &gt; set_graph_function</code>、<code>echo function_graph &gt; current_tracer</code>（完整指令在 <code>apps/ch01-lab/graph.sh</code>）')
+.p('<code>echo vfs_read &gt; set_graph_function</code>、<code>echo function_graph &gt; current_tracer</code>（完整指令在 <code>apps/ch01-lab/graph.sh</code>）。這裡的 VM 指 QEMU 開的 B1，在 Mac 上用 <code>tools/vm.sh env TEST=apps/ch01-lab/graph.sh tools/qemu.sh b1</code> 執行（這行指令未驗證）。')
 .p('由上往下是 trace 裡的呼叫順序。看每個箭頭旁邊：經過哪個指標，又是誰填的：')
 .fig({ type: 'tree', id: 'graph',
   title: '讀一次 /proc/version，要跳三個函式指標',
@@ -157,7 +157,7 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
   { cells: ['<code>super_operations</code>', '一個掛載的檔案系統', '掛載時填 <code>s_op</code>'] },
   { cells: ['<code>address_space_operations</code>', 'page cache 和磁碟之間', '建 inode 時填 <code>a_ops</code>'] },
   { cells: ['<code>vm_operations_struct</code>', '一段 mmap 區域', '<code>mmap</code> 時填 <code>vm_ops</code>'] } ] })
-.p('例子：ext4 的讀取走到 page cache 層的 <code>filemap_read</code>。頁不在時，它這樣叫下一層（folio 是一頁或連續好幾頁，page cache 以它為單位）：')
+.p('例子：ext4 的讀取走到 page cache 層的 <code>filemap_read</code>。頁已在 page cache、但內容還沒讀好時，它可能這樣叫下一層（folio 是一頁或連續好幾頁，page cache 以它為單位）：')
 .code({ file: 'mm/filemap.c', fn: 'static int filemap_update_page(struct kiocb *iocb,', from: 'error = filemap_read_folio(iocb->ki_filp, mapping->a_ops->read_folio,', to: 'goto unlock_mapping;', toNear: 2638, title: 'filemap_update_page()（節錄）',
   focus: { f: 'error = filemap_read_folio(iocb->ki_filp, mapping->a_ops->read_folio,' } })
 .p('欄位值是參數。真正的呼叫在裡面，寫成 <code>filler(file, folio)</code>：')

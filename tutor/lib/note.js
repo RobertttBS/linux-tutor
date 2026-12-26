@@ -33,7 +33,8 @@ function renderNote({ lesson, page, summary, takeaways = [], before, now = new D
     if (r.status === 'review') todo.push(`- [ ] 複習第 ${r.n} 節「${r.title}」：${r.earlier ? '以前' : ''}兩題確認題都沒過${miss.length ? `，卡在「${miss.join('」和「')}」` : ''}。`);
     if (r.status === 'skipped') todo.push(`- [ ] 補上第 ${r.n} 節「${r.title}」：這次跳過，還沒確認。`);
   }
-  for (const d of lesson.deferred) todo.push(`- [ ] ${one(d.topic)}：${one(d.reason)}${d.source === 'user_deferred' ? '（你說下次再看）' : ''}`);
+  // 話題剛好寫成「複習第 n 節「…」」時加上前綴，讀進度時才不會當成那一節的狀態
+  for (const d of lesson.deferred) todo.push(`- [ ] ${one(d.topic).replace(/^(?=(?:複習|補上)第 \d+ 節「)/, '話題：')}：${one(d.reason)}${d.source === 'user_deferred' ? '（你說下次再看）' : ''}`);
   if (todo.length) L.push('## TODO — Next Steps', '', ...todo, '');
 
   const pass = scope.filter(r => r.status === 'passed').length;
@@ -56,7 +57,7 @@ function renderNote({ lesson, page, summary, takeaways = [], before, now = new D
   return L.join('\n').replace(/\n{3,}/g, '\n\n').trimEnd() + '\n';
 }
 
-const cannot = (dir, e) => Object.assign(new Error(`筆記存不進 ${dir}（${e.code}），課還沒結束。請檢查資料夾的權限或空間，再下課一次`), { expose: true });
+const cannot = (dir, e) => Object.assign(new Error(`筆記存不進 ${dir}（${e.code}），課還沒結束。請檢查資料夾的權限或空間，再試一次`), { expose: true });
 function saveNote({ dir, lesson, page, summary, takeaways, before, now = new Date() }) {
   try { fs.mkdirSync(dir, { recursive: true }); } catch (e) { throw cannot(dir, e); }
   const base = `${day(now)} ${time(now)} ${titled(lesson, page)}`.replace(/[\\/:*?"<>|#^[\]]/g, '-');

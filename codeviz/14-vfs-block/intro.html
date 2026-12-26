@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Code Walkthrough</title>
+<script>try { const t = localStorage.getItem('cs-theme'); if (t) document.documentElement.dataset.theme = t; } catch (e) {} // 沿用章節頁切換的深淺色；放在樣式前，開頁才不會閃</script>
 <style>
 :root{
   --bg:#f6f7f9; --panel:#fff; --ink:#1c2330; --mute:#616b7a; --line:#dfe3ea;
@@ -86,6 +87,7 @@ main.nocode #codeWrap{display:none}
 #code{flex:1;overflow:auto;background:var(--code-bg);font:13px/1.55 Consolas,"Cascadia Mono",monospace;border-radius:0 0 8px 8px}
 .ln{display:flex;white-space:pre;padding-right:12px}
 .ln a{flex:0 0 52px;text-align:right;padding-right:10px;color:var(--mute);text-decoration:none;user-select:none}
+.ln.act a{color:var(--ink)}
 .ln a:hover{color:var(--accent);text-decoration:underline}
 .ln.off{opacity:.35}
 .ln.act{background:var(--active);box-shadow:inset 3px 0 0 var(--accent)}
@@ -101,7 +103,7 @@ main.nocode #codeWrap{display:none}
 #say.ask{border-left-color:var(--need-ink);background:var(--need)}
 #say .hint{display:block;margin-top:6px;font-size:13px;color:var(--mute)}
 #say .acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
-#say a.drill{display:inline-block;padding:4px 12px;border-radius:6px;background:var(--accent);color:#fff;text-decoration:none;font-size:13px}
+#say a.drill{display:inline-block;padding:4px 12px;border-radius:6px;background:var(--accent);color:var(--panel);text-decoration:none;font-size:13px}
 #say .pend{display:inline-block;padding:3px 10px;border-radius:6px;border:1px dashed var(--mute);color:var(--mute);font-size:13px}
 #say details.qa{margin-top:8px;font-size:13px}
 #say details.qa summary{cursor:pointer;color:var(--need-ink)}
@@ -117,7 +119,7 @@ main.nocode #codeWrap{display:none}
 #say .cite{margin-top:6px;font-size:13px;color:var(--mute);font-family:var(--mono,monospace)}
 .depth{display:inline-flex;border:1px solid var(--line);border-radius:6px;overflow:hidden}
 .depth button{border:0;border-radius:0;padding:3px 9px;font-size:13px;background:var(--panel);color:var(--mute)}
-.depth button.on{background:var(--accent);color:#fff}
+.depth button.on{background:var(--accent);color:var(--panel)}
 .ans{margin-top:8px;padding:8px 10px;border-radius:6px;background:var(--good);color:var(--ink);font-size:14px;border-left:4px solid var(--good-ink)}
 .ans b.h{color:var(--good-ink);display:block;font-size:13px}
 #lanes{padding:8px 10px;display:flex}
@@ -268,7 +270,7 @@ td.chg{animation:fl .7s}
 footer{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 16px;border-top:1px solid var(--line);background:var(--panel)}
 footer button{border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:6px;padding:5px 12px;font:inherit;cursor:pointer}
 footer button:hover{border-color:var(--accent)}
-footer button.pri{background:var(--accent);border-color:var(--accent);color:#fff}
+footer button.pri{background:var(--accent);border-color:var(--accent);color:var(--panel)}
 footer input[type=range]{flex:1;min-width:80px;accent-color:var(--accent)}
 #count{font:13px Consolas,monospace;color:var(--mute);min-width:70px;text-align:right}
 label.tg{font-size:13px;color:var(--mute);display:flex;align-items:center;gap:4px;white-space:nowrap}
@@ -277,7 +279,16 @@ label.tg{font-size:13px;color:var(--mute);display:flex;align-items:center;gap:4p
   #left>#say{overflow:visible} #left>#codeWrap{flex:none;min-height:0}
   #code{max-height:260px} body{height:auto}
   .wide .kv{grid-template-columns:auto 1fr}
+  /* 按鈕固定在畫面底部，按「下一步」時不用離開說明；列印時不固定 */
+  footer{position:sticky;bottom:0;z-index:5}
+  html{scroll-padding-bottom:120px}
+  footer button,.phases button,.depth button{min-height:40px}
+  .depth button{min-width:40px}
+  #say a.drill{display:inline-flex;align-items:center;min-height:40px}
 }
+/* 橫放的大手機寬度超過 900px，觸控裝置一樣要好按 */
+@media (pointer:coarse){ footer button,.phases button,.depth button,label.tg{min-height:40px} }
+@media print{ footer{position:static} }
 @media (max-width:520px){
   header,main,footer{padding-left:16px;padding-right:16px}
   footer button{padding:5px 8px}
@@ -321,7 +332,7 @@ label.tg{font-size:13px;color:var(--mute);display:flex;align-items:center;gap:4p
   <label class="tg"><input type="checkbox" id="predict"> 預測模式</label>
 </footer>
 <script>
-const D = {"v":3,"kind":"intro","title":"VFS 與 block 層：先認識角色","lanes":null,"panels":[{"id":"map","type":"diagram","title":"角色","layout":{"boxes":[{"id":"user","label":"process：open / read","kind":"code","at":[0,0],"span":[3.25,0.85]},{"id":"dc","label":"dentry cache","kind":"mem","at":[5.6,0],"span":[2.4,1.05],"value":true},{"id":"vfs","label":"VFS：path walk、vfs_read","kind":"code","at":[0,1.75],"span":[3.25,1.15],"value":true},{"id":"fs","label":"檔案系統：ext4","kind":"code","at":[0,3.8],"span":[2.15,1.1],"value":true},{"id":"pc","label":"page cache","kind":"mem","at":[5,3.8],"span":[3,1.1],"value":true},{"id":"blk","label":"block 層：bio → request","kind":"code","at":[0,5.8],"span":[3.25,1.25],"value":true},{"id":"dev","label":"virtio 磁碟","kind":"hw","at":[5.8,7.55],"span":[2.2,1.05],"value":true}],"links":[{"id":"sys","from":"user","to":"vfs","kind":"call","label":"system call"},{"id":"look","from":"vfs","to":"dc","kind":"mem-r","label":"查 (父, 名字)","off":0.3,"offTo":0.6},{"id":"ask","from":"vfs","to":"fs","kind":"call","label":"->lookup / ->read_iter"},{"id":"page","from":"vfs","to":"pc","kind":"mem-r","label":"找 folio","off":0.75,"offTo":0.65},{"id":"fill","from":"fs","to":"pc","kind":"mem-r","label":"取 folio"},{"id":"bio","from":"fs","to":"blk","kind":"call","label":"submit_bio"},{"id":"io","from":"blk","to":"dev","kind":"mmio-w","label":"queue_rq","off":0.82,"offTo":0.5},{"id":"irq","from":"dev","to":"blk","kind":"irq","label":"完成","off":0.5,"offTo":0.7},{"id":"wake","from":"blk","to":"pc","kind":"signal","label":"folio_end_read","off":0.15,"offTo":0.65}]},"show":["user","dc","vfs","fs","pc","blk","dev","sys","look","ask","page","fill","bio","io","irq","wake"]}],"fns":{},"steps":[{"ph":"","fn":null,"line":null,"text":"程式只用 \u003ccode>open\u003c/code>、\u003ccode>read\u003c/code>。背後是哪種檔案系統，它不知道。","exec":"concept","short":"呼叫端","simple":"程式只認得開和讀。","P":{"map":{"focus":["user"],"active":[],"values":{}}}},{"ph":"","fn":null,"line":null,"text":"VFS 是中間層：每種檔案系統填函式表，VFS 依表呼叫。","exec":"concept","short":"VFS","simple":"同一個入口，換得掉的實作。","P":{"map":{"focus":["vfs","fs"],"active":["ask"],"values":{}}}},{"ph":"","fn":null,"line":null,"text":"名字查找的結果記在 dentry cache。","exec":"concept","short":"dcache","simple":"查過的路徑記下來。","P":{"map":{"focus":["dc"],"active":["look"],"values":{}}}},{"ph":"","fn":null,"line":null,"text":"檔案內容記在 page cache。讀取先看這裡。","exec":"concept","short":"page cache","simple":"讀過的內容也記下來。","P":{"map":{"focus":["pc"],"active":["page"],"values":{}}}},{"ph":"","fn":null,"line":null,"text":"沒有的資料用 \u003ccode>bio\u003c/code> 描述：磁碟位置加記憶體片段。","exec":"concept","short":"bio","simple":"一張寫明哪裡到哪裡的單子。","P":{"map":{"focus":["blk"],"active":["bio"],"values":{}}}},{"ph":"","fn":null,"line":null,"text":"\u003ccode>blk-mq\u003c/code> 把單子分到多個佇列，用 tag 控制在途數量。","exec":"concept","ask":"兩個 CPU 同時送 I/O，一定要搶同一把鎖嗎？","answer":"看設定。\u003ccode>none\u003c/code> 時每個 CPU 有自己的軟體佇列和鎖。掛了 \u003ccode>mq-deadline\u003c/code> 時，請求進同一個 elevator，共用一把鎖。","short":"blk-mq","simple":"很多人排隊，但各排各的。","P":{"map":{"focus":["dev"],"active":["io"],"values":{}}}},{"ph":"","fn":null,"line":null,"text":"磁碟完成後中斷，一路回到 page cache 叫醒讀者。","exec":"concept","link":{"href":"overview.html#1","label":"下一頁：走一次"},"short":"完成","simple":"做完了往回通知。","P":{"map":{"focus":["pc"],"active":["irq","wake"],"values":{}}}}],"meta":{"encoding":"utf8","branch":"HEAD","commit":"87b69755cfd3","sha":"87b69755cfd30f028f8f8822a7f1ea88036f7d88","dirty":[],"generated":"2026-12-26 10:52","variant":"Linux 7.4（87b69755cfd3），arm64，build B1","scale":"概念頁，沒有數值。","gist":"上面一層讓所有檔案系統長得一樣，下面一層讓很多處理器一起使用磁碟。","model":null,"notes":["細節和實測在 code-story Ch14。"],"up":null,"files":[],"config":{"path":"builds/b1/.config","hash":"fb5e04752e0cf64f"},"count":{"run":0,"model":0,"narr":0,"concept":7}}};
+const D = {"v":3,"kind":"intro","title":"VFS 與 block 層：先認識角色","lanes":null,"panels":[{"id":"map","type":"diagram","title":"角色","layout":{"boxes":[{"id":"user","label":"process：open / read","kind":"code","at":[0,0],"span":[3.25,0.85]},{"id":"dc","label":"dentry cache","kind":"mem","at":[5.6,0],"span":[2.4,1.05],"value":true},{"id":"vfs","label":"VFS：path walk、vfs_read","kind":"code","at":[0,1.75],"span":[3.25,1.15],"value":true},{"id":"fs","label":"檔案系統：ext4","kind":"code","at":[0,3.8],"span":[2.15,1.1],"value":true},{"id":"pc","label":"page cache","kind":"mem","at":[5,3.8],"span":[3,1.1],"value":true},{"id":"blk","label":"block 層：bio → request","kind":"code","at":[0,5.8],"span":[3.25,1.25],"value":true},{"id":"dev","label":"virtio 磁碟","kind":"hw","at":[5.8,7.55],"span":[2.2,1.05],"value":true}],"links":[{"id":"sys","from":"user","to":"vfs","kind":"call","label":"system call"},{"id":"look","from":"vfs","to":"dc","kind":"mem-r","label":"查 (父, 名字)","off":0.3,"offTo":0.6},{"id":"ask","from":"vfs","to":"fs","kind":"call","label":"->lookup / ->read_iter"},{"id":"page","from":"vfs","to":"pc","kind":"mem-r","label":"找 folio","off":0.75,"offTo":0.65},{"id":"fill","from":"fs","to":"pc","kind":"mem-r","label":"取 folio"},{"id":"bio","from":"fs","to":"blk","kind":"call","label":"submit_bio"},{"id":"io","from":"blk","to":"dev","kind":"mmio-w","label":"queue_rq","off":0.82,"offTo":0.5},{"id":"irq","from":"dev","to":"blk","kind":"irq","label":"完成","off":0.5,"offTo":0.7},{"id":"wake","from":"blk","to":"pc","kind":"signal","label":"folio_end_read","off":0.15,"offTo":0.65}]},"show":["user","dc","vfs","fs","pc","blk","dev","sys","look","ask","page","fill","bio","io","irq","wake"]}],"fns":{},"steps":[{"ph":"","fn":null,"line":null,"text":"程式只用 \u003ccode>open\u003c/code>、\u003ccode>read\u003c/code>。背後是哪種檔案系統，它不知道。","exec":"concept","short":"呼叫端","simple":"程式只認得開和讀。","P":{"map":{"focus":["user"],"active":[],"values":{}}}},{"ph":"","fn":null,"line":null,"text":"VFS 是中間層：每種檔案系統填函式表，VFS 依表呼叫。","exec":"concept","short":"VFS","simple":"同一個入口，換得掉的實作。","P":{"map":{"focus":["vfs","fs"],"active":["ask"],"values":{}}}},{"ph":"","fn":null,"line":null,"text":"名字查找的結果記在 dentry cache。","exec":"concept","short":"dcache","simple":"查過的路徑記下來。","P":{"map":{"focus":["dc"],"active":["look"],"values":{}}}},{"ph":"","fn":null,"line":null,"text":"檔案內容記在 page cache。讀取先看這裡。","exec":"concept","short":"page cache","simple":"讀過的內容也記下來。","P":{"map":{"focus":["pc"],"active":["page"],"values":{}}}},{"ph":"","fn":null,"line":null,"text":"沒有的資料用 \u003ccode>bio\u003c/code> 描述：磁碟位置加記憶體片段。","exec":"concept","short":"bio","simple":"一張寫明哪裡到哪裡的單子。","P":{"map":{"focus":["blk"],"active":["bio"],"values":{}}}},{"ph":"","fn":null,"line":null,"text":"\u003ccode>blk-mq\u003c/code> 把單子分到多個佇列，用 tag 控制在途數量。","exec":"concept","ask":"兩個 CPU 同時送 I/O，一定要搶同一把鎖嗎？","answer":"看設定。\u003ccode>none\u003c/code> 時每個 CPU 有自己的軟體佇列和鎖。掛了 \u003ccode>mq-deadline\u003c/code> 時，請求進同一個 elevator，共用一把鎖。","short":"blk-mq","simple":"很多人排隊，但各排各的。","P":{"map":{"focus":["dev"],"active":["io"],"values":{}}}},{"ph":"","fn":null,"line":null,"text":"磁碟完成後中斷，一路回到 page cache 叫醒讀者。","exec":"concept","link":{"href":"overview.html#1","label":"下一頁：走一次"},"short":"完成","simple":"做完了往回通知。","P":{"map":{"focus":["pc"],"active":["irq","wake"],"values":{}}}}],"meta":{"encoding":"utf8","branch":"HEAD","commit":"87b69755cfd3","sha":"87b69755cfd30f028f8f8822a7f1ea88036f7d88","dirty":[],"generated":"2026-12-26 15:13","variant":"Linux 7.4（87b69755cfd3），arm64，build B1","scale":"概念頁，沒有數值。","gist":"上面一層讓所有檔案系統長得一樣，下面一層讓很多處理器一起使用磁碟。","model":null,"notes":["細節和實測在 code-story Ch14。"],"up":null,"files":[],"config":{"path":"builds/b1/.config","hash":"fb5e04752e0cf64f"},"count":{"run":0,"model":0,"narr":0,"concept":7}}};
 const S = D.steps, M = D.meta;
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -1133,12 +1144,16 @@ $('bPlay').onclick = play;
 $('slider').oninput = e => go(+e.target.value);
 $('predict').onchange = () => { revealed.clear(); render(); };
 addEventListener('keydown', e => {
+  if (e.altKey || e.ctrlKey || e.metaKey) return; // 留給瀏覽器：上一頁、加書籤
   if (e.target.tagName === 'INPUT' && e.target.type !== 'range' && e.target.type !== 'checkbox') return;
   if (e.key === 'ArrowRight') { next(); e.preventDefault(); }
   else if (e.key === 'ArrowLeft') { go(cur - 1); e.preventDefault(); }
   else if (e.key === 'Home') go(0);
   else if (e.key === 'End') go(S.length - 1);
-  else if (e.key === ' ') { play(); e.preventDefault(); }
+  else if (e.key === ' ') {
+    if (e.target.closest?.('button,summary,a,input[type=checkbox]')) return; // 空白鍵歸目前焦點的控制項
+    play(); e.preventDefault();
+  }
   else if ((e.key === 'd' || e.key === 'D') && LAYERED) setDepth(depth % 3 + 1);
 });
 [...$('depth').children].forEach(b => b.classList.toggle('on', +b.dataset.d === depth));

@@ -31,7 +31,7 @@
 
 ## 06-scheduler
 
-- `sched_ext` 只讀原始碼：`B1`、`B3` 沒有 `CONFIG_SCHED_CLASS_EXT`。開啟後跑 `tools/sched_ext` 的 `scx_simple`。
+- `sched_ext` 只讀原始碼：`B1` 沒有開 `CONFIG_SCHED_CLASS_EXT`；`B3` 已開，但沒有實際載入過 BPF 排程器。要驗證，在 `B3` 上跑 `tools/sched_ext` 的 `scx_simple`（能不能直接跑也未驗證）。
 - 自訂 slice 對喚醒延遲的效果：需要實機 `cyclictest` 或 `perf sched latency`。
 - `CONFIG_DEBUG_PREEMPT` 的警告沒有觸發過。
 - fair server 開啟時量到 5.2–5.5%，高於 50/1000。查法：ftrace 記 `sched_switch`，量 server 每次實際跑多久。
@@ -59,7 +59,7 @@
 
 ## 10-rcu-percpu
 
-- 第 1 回 §5：get_cred_rcu 讀到 count 0 的路徑沒有實測（用 kretprobe 計數）。
+- 第 1 回 §5：get_cred_rcu 讀到 count 0 的路徑沒有實測（用 GDB 停在 get_task_cred() 的重試）。
 - 第 3 回 §4：idle CPU 由別人代報 QS 沒有追到事件（rcu:rcu_fqs 的 dti）。
 - 第 5 回 §4–6：SRCU 死結、cleanup 防呆、srcu_node 樹升級都沒有實測。
 - 第 6 回：PCPU 窗口內真的換 CPU 沒有觀察到；DEBUG_PREEMPT 警告、percpu_counter 誤差沒有實測。
@@ -87,7 +87,7 @@ oom 測試有時連殺兩個，成因未確認。
 ## 14-vfs-block
 
 - 回 3：I/O 錯誤路徑沒有注入實測
-- 回 4：block_bio_complete 沒開來看
+- 回 4：「只通知上層一次」沒實測。改用 function tracer 追 iomap_dio_bio_end_io（block_bio_complete 在 request 完成路徑看不到）
 - 回 5：完成時是否換 CPU 沒量
 - 未驗證：`hot`、`par` 的多核競爭；`life` 沒有實測；`ra` 的送出時機由公式推得；`inv`、`stop`、`bat` 依原始碼；98310 + 2 沒有和相鄰的請求合併，原因未確認。
 
@@ -101,7 +101,7 @@ oom 測試有時連殺兩個，成因未確認。
 ## 16-time-timer
 
 - 圖後一句，保留舊圖的第三格：實測在 4609 執行，比格的到期點再晚 1；這是執行上的差，和分層無關，成因未確認。
-- `ch04-hrtimer.js:52`「A 與 B，A 等到自己的期限」是推論，不能只用「tick 夾在中間」解釋。照 `__hrtimer_run_queues()`，夾在中間的 tick 執行時會帶到 A。15339 µs 比較可能是 tick 因 idle 停掉，或 tick 正好在 15 ms 附近。建議把第 53 行 caption 的最後一句改成「最後一列沒有抓 trace。可能是 tick 停掉後 A 等到自己的期限，也可能是搭上 15 ms 附近的 tick，未確認」。
+- `ch04-hrtimer.js` 的表最後一列（15339 µs）沒有抓 trace。可能是 tick 停掉後 A 等到自己的期限，也可能是搭上 15 ms 附近的 tick。
 
 ## 17-tracing-debug
 

@@ -125,7 +125,7 @@ P.chapter({ series: __dirname + '/series.json', n: 6 })
 .code({ file: H, fn: 'static inline const struct sched_class *next_active_class(const struct sched_class *class)', focus: { inc: 'class++;', ret: 'return class;' }, note: '灰色部分 B1 沒有編譯進去。' })
 .p('全部接管時跳過 fair，沒載入時跳過 ext。兩個判斷都用 static key，不載入 BPF 排程器就幾乎沒有成本。安全網：有錯誤、或某個可跑 task 太久沒跑到（watchdog），就中止 BPF 排程器，task 全部回到 fair。')
 .conclude('<b>手法：可插拔策略要配一個不依賴插件的退路。</b>',
-  { proof: '未確認：<code>B1</code> 和 <code>B3</code> 都沒有 <code>CONFIG_SCHED_CLASS_EXT</code>（需要 BTF）。開啟後跑 <code>tools/sched_ext</code> 的 <code>scx_simple</code> 驗證。', cite: [[DOC, 'detection of any internal error including stalled runnable tasks aborts the'], [DOC, 'When the BPF scheduler is loaded and ``SCX_OPS_SWITCH_PARTIAL`` is not set'], ['kernel/sched/ext/ext.c', 'static bool check_rq_for_timeouts(struct rq *rq)']] })
+  { proof: '未確認：<code>B1</code> 沒有開 <code>CONFIG_SCHED_CLASS_EXT</code>（需要 BTF）；<code>B3</code> 已開，但沒有實際載入過 BPF 排程器。要驗證，在 <code>B3</code> 上跑 <code>tools/sched_ext</code> 的 <code>scx_simple</code>（能不能直接跑也未驗證）。', cite: [[DOC, 'detection of any internal error including stalled runnable tasks aborts the'], [DOC, 'When the BPF scheduler is loaded and ``SCX_OPS_SWITCH_PARTIAL`` is not set'], ['kernel/sched/ext/ext.c', 'static bool check_rq_for_timeouts(struct rq *rq)']] })
 
 .verify('<p><code>apps/ch06-lab/lab.sh</code> 的輸出節錄：</p>' +
   '<pre>starve on  normal   5.5%\nstarve off normal   0.0%\ngroup concur a=100 b=100 a1      33.3%\ngroup smp a=100 b=100 a1      50.0%</pre>' +

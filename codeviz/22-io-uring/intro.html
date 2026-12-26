@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Code Walkthrough</title>
+<script>try { const t = localStorage.getItem('cs-theme'); if (t) document.documentElement.dataset.theme = t; } catch (e) {} // 沿用章節頁切換的深淺色；放在樣式前，開頁才不會閃</script>
 <style>
 :root{
   --bg:#f6f7f9; --panel:#fff; --ink:#1c2330; --mute:#616b7a; --line:#dfe3ea;
@@ -86,6 +87,7 @@ main.nocode #codeWrap{display:none}
 #code{flex:1;overflow:auto;background:var(--code-bg);font:13px/1.55 Consolas,"Cascadia Mono",monospace;border-radius:0 0 8px 8px}
 .ln{display:flex;white-space:pre;padding-right:12px}
 .ln a{flex:0 0 52px;text-align:right;padding-right:10px;color:var(--mute);text-decoration:none;user-select:none}
+.ln.act a{color:var(--ink)}
 .ln a:hover{color:var(--accent);text-decoration:underline}
 .ln.off{opacity:.35}
 .ln.act{background:var(--active);box-shadow:inset 3px 0 0 var(--accent)}
@@ -101,7 +103,7 @@ main.nocode #codeWrap{display:none}
 #say.ask{border-left-color:var(--need-ink);background:var(--need)}
 #say .hint{display:block;margin-top:6px;font-size:13px;color:var(--mute)}
 #say .acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
-#say a.drill{display:inline-block;padding:4px 12px;border-radius:6px;background:var(--accent);color:#fff;text-decoration:none;font-size:13px}
+#say a.drill{display:inline-block;padding:4px 12px;border-radius:6px;background:var(--accent);color:var(--panel);text-decoration:none;font-size:13px}
 #say .pend{display:inline-block;padding:3px 10px;border-radius:6px;border:1px dashed var(--mute);color:var(--mute);font-size:13px}
 #say details.qa{margin-top:8px;font-size:13px}
 #say details.qa summary{cursor:pointer;color:var(--need-ink)}
@@ -117,7 +119,7 @@ main.nocode #codeWrap{display:none}
 #say .cite{margin-top:6px;font-size:13px;color:var(--mute);font-family:var(--mono,monospace)}
 .depth{display:inline-flex;border:1px solid var(--line);border-radius:6px;overflow:hidden}
 .depth button{border:0;border-radius:0;padding:3px 9px;font-size:13px;background:var(--panel);color:var(--mute)}
-.depth button.on{background:var(--accent);color:#fff}
+.depth button.on{background:var(--accent);color:var(--panel)}
 .ans{margin-top:8px;padding:8px 10px;border-radius:6px;background:var(--good);color:var(--ink);font-size:14px;border-left:4px solid var(--good-ink)}
 .ans b.h{color:var(--good-ink);display:block;font-size:13px}
 #lanes{padding:8px 10px;display:flex}
@@ -268,7 +270,7 @@ td.chg{animation:fl .7s}
 footer{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 16px;border-top:1px solid var(--line);background:var(--panel)}
 footer button{border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:6px;padding:5px 12px;font:inherit;cursor:pointer}
 footer button:hover{border-color:var(--accent)}
-footer button.pri{background:var(--accent);border-color:var(--accent);color:#fff}
+footer button.pri{background:var(--accent);border-color:var(--accent);color:var(--panel)}
 footer input[type=range]{flex:1;min-width:80px;accent-color:var(--accent)}
 #count{font:13px Consolas,monospace;color:var(--mute);min-width:70px;text-align:right}
 label.tg{font-size:13px;color:var(--mute);display:flex;align-items:center;gap:4px;white-space:nowrap}
@@ -277,7 +279,16 @@ label.tg{font-size:13px;color:var(--mute);display:flex;align-items:center;gap:4p
   #left>#say{overflow:visible} #left>#codeWrap{flex:none;min-height:0}
   #code{max-height:260px} body{height:auto}
   .wide .kv{grid-template-columns:auto 1fr}
+  /* 按鈕固定在畫面底部，按「下一步」時不用離開說明；列印時不固定 */
+  footer{position:sticky;bottom:0;z-index:5}
+  html{scroll-padding-bottom:120px}
+  footer button,.phases button,.depth button{min-height:40px}
+  .depth button{min-width:40px}
+  #say a.drill{display:inline-flex;align-items:center;min-height:40px}
 }
+/* 橫放的大手機寬度超過 900px，觸控裝置一樣要好按 */
+@media (pointer:coarse){ footer button,.phases button,.depth button,label.tg{min-height:40px} }
+@media print{ footer{position:static} }
 @media (max-width:520px){
   header,main,footer{padding-left:16px;padding-right:16px}
   footer button{padding:5px 8px}
@@ -321,7 +332,7 @@ label.tg{font-size:13px;color:var(--mute);display:flex;align-items:center;gap:4p
   <label class="tg"><input type="checkbox" id="predict"> 預測模式</label>
 </footer>
 <script>
-const D = {"v":3,"kind":"intro","title":"io_uring 的角色","lanes":null,"panels":[{"id":"map","type":"diagram","title":"誰讀誰寫","layout":{"boxes":[{"id":"user","label":"應用程式","kind":"code","at":[0,0],"span":[4.7,0.95],"value":true},{"id":"shm","label":"共享記憶體","kind":"mem","at":[0.65,1.75],"span":[4.05,2.7]},{"id":"core","label":"io_uring 提交與完成","kind":"code","at":[0,5.25],"span":[4.7,0.95],"value":true},{"id":"tw","label":"task_work 清單","kind":"mem","at":[0,6.95],"span":[1.77,0.95],"value":true},{"id":"rw","label":"io_read","kind":"code","at":[1.8,6.95],"span":[2.9,0.95],"value":true},{"id":"wake","label":"解鎖 callback","kind":"code","at":[0,8.65],"span":[2.2,0.95],"value":true},{"id":"pc","label":"page cache 的 folio","kind":"mem","at":[2.28,8.65],"span":[2.42,0.95],"value":true},{"id":"disk","label":"磁碟","kind":"hw","at":[0,10.35],"span":[4.7,0.95],"value":true}],"rings":[{"id":"sq","label":"SQ","parent":"shm","at":[0.75,0],"span":[1.5,2.7],"size":4},{"id":"cq","label":"CQ","parent":"shm","at":[2.35,0],"span":[1.5,2.7],"size":4}],"links":[{"id":"fill","from":"user","to":"sq","kind":"mem-w","label":"填 SQE、推 tail"},{"id":"enter","verb":"系統呼叫","from":"user","to":"core","kind":"call","label":"enter","off":0.07},{"id":"take","from":"core","to":"sq","kind":"mem-r","label":"取 SQE"},{"id":"issue","from":"core","to":"rw","kind":"call","label":"issue"},{"id":"look","from":"rw","to":"pc","kind":"mem-r","label":"查／複製"},{"id":"io","from":"disk","to":"pc","kind":"dma-w","label":"讀進 folio"},{"id":"arm","from":"rw","to":"wake","kind":"mem-w","label":"掛 callback"},{"id":"irq","from":"disk","to":"wake","kind":"irq","label":"完成、解鎖"},{"id":"queue","from":"wake","to":"tw","kind":"signal","label":"排 task_work"},{"id":"run","from":"tw","to":"core","kind":"call","label":"重新提交"},{"id":"post","from":"core","to":"cq","kind":"mem-w","label":"寫 CQE"},{"id":"reap","from":"user","to":"cq","kind":"mem-r","label":"收 CQE"}]},"show":["user","shm","core","tw","rw","wake","pc","disk","sq","cq","fill","enter","take","issue","look","io","arm","irq","queue","run","post","reap"]}],"fns":{},"steps":[{"ph":"","fn":null,"line":null,"text":"傳統 \u003ccode>read()\u003c/code> 一次一件，資料沒到時整個 thread 睡著。","exec":"concept","short":"問題","simple":"一件一件做，等的時候什麼都不能做。","P":{"map":{"active":[],"focus":["user"]}}},{"ph":"","fn":null,"line":null,"text":"\u003cb>SQ\u003c/b>（提交環）：應用程式寫、kernel 讀。每筆叫 SQE。","exec":"concept","short":"SQ","simple":"一個放工作單的環。","P":{"map":{"active":["fill"],"focus":["sq"]}}},{"ph":"","fn":null,"line":null,"text":"\u003cb>CQ\u003c/b>（完成環）：kernel 寫、應用程式讀。每筆叫 CQE，用 \u003ccode>user_data\u003c/code> 認出是哪個請求。順序不保證。","exec":"concept","short":"CQ","simple":"一個放結果的環。","P":{"map":{"active":["reap"],"focus":["cq"]}}},{"ph":"","fn":null,"line":null,"text":"\u003ccode>io_uring_enter()\u003c/code> 告訴 kernel「去看 SQ」。一次可以交很多件。","exec":"concept","short":"enter","simple":"敲一次門，交一疊工作。","P":{"map":{"active":["enter","take"],"focus":[]}}},{"ph":"","fn":null,"line":null,"text":"資料不在時，kernel 在 folio 上掛 callback。沒有 thread 為它睡覺。","exec":"concept","short":"callback","simple":"等待只佔一張便條。","P":{"map":{"active":["arm","irq"],"focus":[]}}},{"ph":"","fn":null,"line":null,"text":"想一想。","exec":"concept","ask":"CQ 裡已經有結果。應用程式要呼叫系統呼叫才拿得到嗎？","answer":"不用。CQ 是共享記憶體，用 acquire load 讀 \u003ccode>cq.tail\u003c/code> 就看得到。（使用 DEFER_TASKRUN 時要先 enter，CQE 才會寫進來。）","short":"題一","simple":"收結果要不要進 kernel？","P":{"map":{"active":[],"focus":["cq"]}}},{"ph":"","fn":null,"line":null,"text":"想一想。","exec":"concept","ask":"page cache 命中的讀取，有另一個 thread 幫忙做嗎？","answer":"沒有。提交的 thread 在 \u003ccode>io_uring_enter\u003c/code> 裡就做完了。","link":{"href":"overview.html#1","label":"看總覽"},"short":"題二","simple":"非同步是不是一定有另一個 thread？","P":{"map":{"active":[],"focus":["rw"]}}}],"meta":{"encoding":"utf8","branch":"HEAD","commit":"87b69755cfd3","sha":"87b69755cfd30f028f8f8822a7f1ea88036f7d88","dirty":[],"generated":"2026-12-26 10:52","variant":"Linux 7.4（87b69755cfd3），arm64，build B3","scale":"概念圖。","gist":"兩個共享的環讓應用程式一次交很多工作，之後再收結果。","model":null,"notes":[],"up":null,"files":[],"config":{"path":"builds/b3/.config","hash":"11bfbc94145caa1a"},"count":{"run":0,"model":0,"narr":0,"concept":7}}};
+const D = {"v":3,"kind":"intro","title":"io_uring 的角色","lanes":null,"panels":[{"id":"map","type":"diagram","title":"誰讀誰寫","layout":{"boxes":[{"id":"user","label":"應用程式","kind":"code","at":[0,0],"span":[4.7,0.95],"value":true},{"id":"shm","label":"共享記憶體","kind":"mem","at":[0.65,1.75],"span":[4.05,2.7]},{"id":"core","label":"io_uring 提交與完成","kind":"code","at":[0,5.25],"span":[4.7,0.95],"value":true},{"id":"tw","label":"task_work 清單","kind":"mem","at":[0,6.95],"span":[1.77,0.95],"value":true},{"id":"rw","label":"io_read","kind":"code","at":[1.8,6.95],"span":[2.9,0.95],"value":true},{"id":"wake","label":"解鎖 callback","kind":"code","at":[0,8.65],"span":[2.2,0.95],"value":true},{"id":"pc","label":"page cache 的 folio","kind":"mem","at":[2.28,8.65],"span":[2.42,0.95],"value":true},{"id":"disk","label":"磁碟","kind":"hw","at":[0,10.35],"span":[4.7,0.95],"value":true}],"rings":[{"id":"sq","label":"SQ","parent":"shm","at":[0.75,0],"span":[1.5,2.7],"size":4},{"id":"cq","label":"CQ","parent":"shm","at":[2.35,0],"span":[1.5,2.7],"size":4}],"links":[{"id":"fill","from":"user","to":"sq","kind":"mem-w","label":"填 SQE、推 tail"},{"id":"enter","verb":"系統呼叫","from":"user","to":"core","kind":"call","label":"enter","off":0.07},{"id":"take","from":"core","to":"sq","kind":"mem-r","label":"取 SQE"},{"id":"issue","from":"core","to":"rw","kind":"call","label":"issue"},{"id":"look","from":"rw","to":"pc","kind":"mem-r","label":"查／複製"},{"id":"io","from":"disk","to":"pc","kind":"dma-w","label":"讀進 folio"},{"id":"arm","from":"rw","to":"wake","kind":"mem-w","label":"掛 callback"},{"id":"irq","from":"disk","to":"wake","kind":"irq","label":"完成、解鎖"},{"id":"queue","from":"wake","to":"tw","kind":"signal","label":"排 task_work"},{"id":"run","from":"tw","to":"core","kind":"call","label":"重新提交"},{"id":"post","from":"core","to":"cq","kind":"mem-w","label":"寫 CQE"},{"id":"reap","from":"user","to":"cq","kind":"mem-r","label":"收 CQE"}]},"show":["user","shm","core","tw","rw","wake","pc","disk","sq","cq","fill","enter","take","issue","look","io","arm","irq","queue","run","post","reap"]}],"fns":{},"steps":[{"ph":"","fn":null,"line":null,"text":"傳統 \u003ccode>read()\u003c/code> 一次一件，資料沒到時整個 thread 睡著。","exec":"concept","short":"問題","simple":"一件一件做，等的時候什麼都不能做。","P":{"map":{"active":[],"focus":["user"]}}},{"ph":"","fn":null,"line":null,"text":"\u003cb>SQ\u003c/b>（提交環）：應用程式寫、kernel 讀。每筆叫 SQE。","exec":"concept","short":"SQ","simple":"一個放工作單的環。","P":{"map":{"active":["fill"],"focus":["sq"]}}},{"ph":"","fn":null,"line":null,"text":"\u003cb>CQ\u003c/b>（完成環）：kernel 寫、應用程式讀。每筆叫 CQE，用 \u003ccode>user_data\u003c/code> 認出是哪個請求。順序不保證。","exec":"concept","short":"CQ","simple":"一個放結果的環。","P":{"map":{"active":["reap"],"focus":["cq"]}}},{"ph":"","fn":null,"line":null,"text":"\u003ccode>io_uring_enter()\u003c/code> 告訴 kernel「去看 SQ」。一次可以交很多件。","exec":"concept","short":"enter","simple":"敲一次門，交一疊工作。","P":{"map":{"active":["enter","take"],"focus":[]}}},{"ph":"","fn":null,"line":null,"text":"資料不在時，kernel 在 folio 上掛 callback。沒有 thread 為它睡覺。","exec":"concept","short":"callback","simple":"等待只佔一張便條。","P":{"map":{"active":["arm","irq"],"focus":[]}}},{"ph":"","fn":null,"line":null,"text":"想一想。","exec":"concept","ask":"CQ 裡已經有結果。應用程式要呼叫系統呼叫才拿得到嗎？","answer":"不用。CQ 是共享記憶體，用 acquire load 讀 \u003ccode>cq.tail\u003c/code> 就看得到。（使用 DEFER_TASKRUN 時要先 enter，CQE 才會寫進來。）","short":"題一","simple":"收結果要不要進 kernel？","P":{"map":{"active":[],"focus":["cq"]}}},{"ph":"","fn":null,"line":null,"text":"想一想。","exec":"concept","ask":"page cache 命中的讀取，有另一個 thread 幫忙做嗎？","answer":"沒有。提交的 thread 在 \u003ccode>io_uring_enter\u003c/code> 裡就做完了。","link":{"href":"overview.html#1","label":"看總覽"},"short":"題二","simple":"非同步是不是一定有另一個 thread？","P":{"map":{"active":[],"focus":["rw"]}}}],"meta":{"encoding":"utf8","branch":"HEAD","commit":"87b69755cfd3","sha":"87b69755cfd30f028f8f8822a7f1ea88036f7d88","dirty":[],"generated":"2026-12-26 15:13","variant":"Linux 7.4（87b69755cfd3），arm64，build B3","scale":"概念圖。","gist":"兩個共享的環讓應用程式一次交很多工作，之後再收結果。","model":null,"notes":[],"up":null,"files":[],"config":{"path":"builds/b3/.config","hash":"11bfbc94145caa1a"},"count":{"run":0,"model":0,"narr":0,"concept":7}}};
 const S = D.steps, M = D.meta;
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -1133,12 +1144,16 @@ $('bPlay').onclick = play;
 $('slider').oninput = e => go(+e.target.value);
 $('predict').onchange = () => { revealed.clear(); render(); };
 addEventListener('keydown', e => {
+  if (e.altKey || e.ctrlKey || e.metaKey) return; // 留給瀏覽器：上一頁、加書籤
   if (e.target.tagName === 'INPUT' && e.target.type !== 'range' && e.target.type !== 'checkbox') return;
   if (e.key === 'ArrowRight') { next(); e.preventDefault(); }
   else if (e.key === 'ArrowLeft') { go(cur - 1); e.preventDefault(); }
   else if (e.key === 'Home') go(0);
   else if (e.key === 'End') go(S.length - 1);
-  else if (e.key === ' ') { play(); e.preventDefault(); }
+  else if (e.key === ' ') {
+    if (e.target.closest?.('button,summary,a,input[type=checkbox]')) return; // 空白鍵歸目前焦點的控制項
+    play(); e.preventDefault();
+  }
   else if ((e.key === 'd' || e.key === 'D') && LAYERED) setDepth(depth % 3 + 1);
 });
 [...$('depth').children].forEach(b => b.classList.toggle('on', +b.dataset.d === depth));

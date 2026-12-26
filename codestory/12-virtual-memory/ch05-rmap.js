@@ -101,7 +101,7 @@ P.chapter({ series: C.series, n: 5 })
     g: { has: 'pteval = get_and_clear_ptes(mm, address, pvmw.pte, nr_pages);', refs: ['u-1'] }, fl: { has: 'if (should_defer_flush(mm, flags))', refs: ['u-2'] }, d: { has: 'if (pte_dirty(pteval))', refs: ['u-3'] } } })
 .code({ file: R, fn: 'static bool ttu_anon_swapbacked_folio(struct vm_area_struct *vma,', near: 2150, from: 'if (anon_exclusive && folio_try_share_anon_rmap_pte(folio, page)) {', to: 'swp_pte_prepare(entry, pteval, anon_exclusive));',
   title: 'ttu_anon_swapbacked_folio()（節錄：換成 swap entry）', focus: { pin: { has: 'if (anon_exclusive && folio_try_share_anon_rmap_pte(folio, page)) {', refs: ['u-4'] }, cnt: 'inc_mm_counter(mm, MM_SWAPENTS);', set: { has: 'set_pte_at(mm, address, ptep,', refs: ['u-5'] } } })
-.p(`注意 ${r('u-1', '取出舊值和清 PTE 是一個原子動作')}。硬體在清掉之前設的 dirty 位元，一定在 ${r('u-3', '取回的值裡')}，不會漏掉寫回。${r('u-4', '被 pin 住的頁放棄')}，整個拆除回復原狀。最後 ${r('u-5', 'PTE 寫成 swap entry')}，下次存取走第 3 回的 <code>do_swap_page()</code>。`)
+.p(`注意${r('u-1', '取出舊值和清 PTE 是一個原子動作')}。硬體在清掉之前設的 dirty 位元，一定在${r('u-3', '取回的值裡')}，不會漏掉寫回。${r('u-4', '被 pin 住的頁放棄')}，整個拆除回復原狀。最後 ${r('u-5', 'PTE 寫成 swap entry')}，下次存取走第 3 回的 <code>do_swap_page()</code>。`)
 .fig({ type: 'table', id: 'u', cols: ['步驟', '動作'], rows: [
     { id: 'u-1', cells: ['①', '原子地取出並清掉 PTE'] }, { id: 'u-2', cells: ['②', 'TLB 失效，或記下來批次做（第 6 回）'] }, { id: 'u-3', cells: ['③', 'dirty 轉記到 folio'] }, { id: 'u-4', cells: ['④', '有 DMA pin 就中止'] }, { id: 'u-5', cells: ['⑤', '寫 swap entry、減 mapcount'] } ] })
 .conclude('<b>手法：拆除做成可中止的：任何一步不成立就把 PTE 放回去。</b>', { proof: '回收後 <code>pagemap</code> 顯示 <code>present=0 swapped=1</code>，舊頁框的 <code>mapcount=0</code>。', cite: [R, 'but do not flush so potentially', 2326] })

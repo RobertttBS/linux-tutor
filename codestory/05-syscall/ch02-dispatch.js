@@ -34,6 +34,7 @@ P.chapter({ series, n: 2 })
 .p('<code>arm64_syscall_enter_from_user_mode()</code> 裡做狀態更新的是通用程式 <code>enter_from_user_mode()</code>。arm64 選了 <code>GENERIC_IRQ_ENTRY</code>，所以進出狀態管理跟其他架構共用：')
 .code({ file: 'include/linux/irq-entry-common.h', fn: 'static __always_inline void enter_from_user_mode(struct pt_regs *regs)', focus: {
   ld: 'lockdep_hardirqs_off(CALLER_ADDR0);', ct: 'user_exit_irqoff();', tr: 'trace_hardirqs_off_finish();' } })
+.p('這三項看設定：lockdep 和中斷追蹤要開 <code>CONFIG_PROVE_LOCKING</code> 這類除錯設定（<code>B2</code> 有）；RCU 那項要 <code>CONFIG_CONTEXT_TRACKING_USER</code>，而且通常要在開機時啟用 <code>nohz_full</code>。<code>B1</code> 都沒開，這裡是空的，但順序規則不變。')
 .p('看中斷打開的那一段，和追蹤狀態正確的那一段，誰包住誰：')
 .fig({ type: 'timeline', id: 'win',
   title: '中斷打開的那一段，包在「狀態正確」裡面',

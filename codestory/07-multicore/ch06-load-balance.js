@@ -94,7 +94,7 @@ P.chapter({ series, n: 6 })
 .p('那個 <code>-1</code> 是刻意的：避免上下層的週期成整數倍而老是撞在一起。')
 .p('<b>new idle</b>：<code>pick_task_fair()</code> 發現沒有 task 可挑時，切到 idle 之前先試著拉一個：')
 .code({ file: FAIR, fn: 'static int sched_balance_newidle(struct rq *this_rq, struct rq_flags *rf)', near: 14870, from: 'if (!get_rd_overloaded(this_rq->rd) ||', to: 'goto out;', toNear: 14920, title: 'sched_balance_newidle()（節錄）', focus: { o: 'if (!get_rd_overloaded(this_rq->rd) ||', c: 'this_rq->avg_idle < sd->max_newidle_lb_cost) {' } })
-.p('沒有任何 CPU 超載，或這顆平均閒置的時間比平衡本身的成本還短，就不做。拉到 fair task 時，<code>pick_task_fair()</code> 自己再挑一次。如果放鎖期間來了其他類別的 task，它回傳 <code>RETRY_TASK</code>，由 <code>__pick_next_task()</code> 從最高類別重新挑。', { cite: [[FAIR, 'new_tasks = sched_balance_newidle(rq, rf);'], [CORE, 'if (unlikely(p == RETRY_TASK))', 6252]] })
+.p('沒有任何 CPU 超載，或這顆平均閒置的時間比平衡本身的成本還短，就不做。過了這兩關，每一層還會隨機略過：以前拉成功的比例越低、呼叫越頻繁，越常略過（<code>NI_RANDOM</code>，預設開）。拉到 fair task 時，<code>pick_task_fair()</code> 自己再挑一次。如果放鎖期間來了其他類別的 task，它回傳 <code>RETRY_TASK</code>，由 <code>__pick_next_task()</code> 從最高類別重新挑。', { cite: [[FAIR, 'if (sched_feat(NI_RANDOM) && sd->newidle_ratio < 1024) {'], [FAIR, 'new_tasks = sched_balance_newidle(rq, rf);'], [CORE, 'if (unlikely(p == RETRY_TASK))', 6252]] })
 .p('<b>nohz idle</b>：停了 tick 的 CPU 不會自己平衡。忙的 CPU 在 <code>nohz_balancer_kick()</code> 發現需要時，挑一顆 idle CPU 送 IPI，由它替所有停 tick 的 CPU 做。', { cite: [FAIR, 'smp_call_function_single_async(ilb_cpu, &cpu_rq(ilb_cpu)->nohz_csd);'] })
 .conclude('<b>手法：讓有空的人做事，並用自己量到的成本決定值不值得做。</b>',
   { proof: '某一次開機用 GDB 量到，第一次真正搬移時的 <code>env-&gt;idle</code> 是 2（<code>CPU_NEWLY_IDLE</code>）。' })

@@ -83,9 +83,9 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
 .code({ file: C, fn: 'void blk_start_plug_nr_ios(struct blk_plug *plug, unsigned short nr_ios)', focus: { n: 'if (tsk->plug)', set: 'tsk->plug = plug;' } })
 .p('巢狀的 plug 被忽略，只有最外層生效。新的 bio 先試著接到 plug 裡最後一個請求後面：')
 .code({ file: M, fn: 'bool blk_attempt_plug_merge(struct request_queue *q, struct bio *bio,', focus: { pl: 'if (!plug || rq_list_empty(&plug->mq_list))', t: 'rq = plug->mq_list.tail;', m: 'return blk_attempt_bio_merge(q, rq, bio, nr_segs, false) ==' } })
-.p('只看尾端（單一佇列時），成本固定。plug 不會無限長大：')
+.p('plug 裡只有同一顆磁碟的請求時，只看尾端，成本固定。plug 不會無限長大：')
 .code({ file: MQ, fn: 'static void blk_add_rq_to_plug(struct blk_plug *plug, struct request *rq)', focus: { cnt: '} else if (plug->rq_count >= blk_plug_max_rq_count(plug) ||', sz: 'blk_rq_bytes(last) >= BLK_PLUG_FLUSH_SIZE)) {', fl: 'blk_mq_flush_plug_list(plug, false);' } })
-.p('單一佇列時超過 32 個請求（跨多個佇列時是 64），或在允許合併的佇列上尾端請求已達 128 KiB，就先送出。')
+.p('裡面已經有 32 個請求（混有多顆磁碟的請求時是 64 個），或在允許合併的佇列上，plug 裡第一個請求已達 128 KiB，就先送出。變數叫 <code>last</code>，但 <code>rq_list_peek()</code> 取的是開頭。')
 .p('看 32 個相鄰的 <code>bio</code> 怎麼變成一個請求（程式碼節錄自 <code>blk_mq_submit_bio()</code>）：')
 .fig({ type: 'anim', id: 'plug', title: '先攢在手上，相鄰的就黏成一個', alt: '第一個 bio 在 plug 裡變成請求，後面相鄰的 bio 一個個接上去，清空時只送出一個請求',
   width: 390, height: 268, legend: '數字是「起始 sector + 長度」。例子是檔案系統讀 inode 表，32 個 1 KiB 的 bio。省略 scheduler、合併函式的參數、建立請求的程式碼，和同一個 plug 裡另一個 1 KiB 的讀取。',
@@ -139,7 +139,7 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
 .p('先完成的一半只把計數減 1，後完成的那一半讓計數歸零，上層的 <code>bi_end_io</code> 才被呼叫一次。')
 .aside('<p>寫 bio-based driver 的常見錯法：收到 <code>bio</code> 後某條錯誤路徑直接 <code>return</code>，忘了 <code>bio_endio()</code> 或 <code>bio_io_error()</code>。結果等在 folio 上的 task 永遠睡著。反過來，呼叫兩次會讓記憶體被重複使用。</p>', { kind: 'note' })
 .conclude('<b>手法：切割時建父子鏈，用一個原子計數把 N 個完成收成 1 個。</b>',
-  { proof: '原始碼。可觀察點：<code>block_bio_complete</code> tracepoint。未確認：在上面的切割實驗打開它，確認每個原始 <code>bio</code> 只出現一次。', cite: [['block/bio.c', 'bio_inc_remaining(parent);'], ['block/blk-mq.c', 'bool blk_update_request(struct request *req, blk_status_t error,']] })
+  { proof: '原始碼。未驗證的觀察方法：在上面的切割實驗用 function tracer 追 <code>iomap_dio_bio_end_io</code>，它的次數應等於原始 direct <code>bio</code> 數，不隨切割增加。<code>block_bio_complete</code> 在這裡看不到，因為 request 完成時已先清掉它的旗標；<code>block_rq_complete</code> 數的是 request。', cite: [['block/bio.c', 'bio_inc_remaining(parent);'], ['block/blk-mq.c', 'bool blk_update_request(struct request *req, blk_status_t error,']] })
 
 .verify('<p>實驗的 <code>first-cold</code> 段落（<code>dd bs=4k</code> 冷讀）。46 個 <code>bio</code>、31 次合併、15 個請求：</p><pre>block_bio_queue: RA 98312 + 2\nblock_bio_queue: RA 98314 + 2\nblock_bio_backmerge: RA 98314 + 2\n...（共 31 次）\nblock_rq_issue: RA 32768 () 98312 + 64 [dd]\nblock_rq_issue: R 1024 () 548 + 2 [kworker/3:1H]</pre><p>對照目標：上層照自己的粒度送，裝置收到的是合併後的請求。46 − 31 = 15，數字對得起來。</p>')
 .next('請求離開 plug 之後，要在很多 CPU 和很少的硬體佇列之間分配。下回看 <code>blk-mq</code>。')

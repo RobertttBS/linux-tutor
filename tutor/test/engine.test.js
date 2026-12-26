@@ -230,6 +230,16 @@ test('gotoSection：往後跳標 skipped、往前跳保留狀態、同節不動�
   assert.match(n, /走過第 1 到第 4 節/);
 });
 
+test('nextSection 走進跳過的節會改回 open，可以補確認', () => {
+  const l = lesson();
+  l.gotoSection(3); l.gotoSection(1);
+  assert.equal(l.records[1].status, 'skipped');
+  probe(l); confirm(l, true); l.nextSection();
+  assert.equal(l.record.status, 'open');
+  probe(l); assert.equal(confirm(l, true).correct, true);
+  assert.equal(l.records[1].status, 'passed');
+});
+
 test('snapshot 包含 last_question 與 started_at', () => {
   const now = new Date('2026-12-25T01:02:03.000Z');
   const l = new Lesson({ id: 'snap-test', bank, start: 1, now });

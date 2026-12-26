@@ -148,7 +148,7 @@ P.chapter({ series: __dirname + '/series.json', n: 1 })
   title: '兩格相等，才代表所有 CPU 從同一層進來',
   alt: '__boot_cpu_mode 兩格在四種情況下的值：初值是 EL2 和 EL1；全部從 EL1 進變成兩格 EL1；全部從 EL2 進變成兩格 EL2；兩種都有時是 EL1 和 EL2，不相等',
   width: 390, height: 312,
-  legend: '每一列是同一個陣列 __boot_cpu_mode 的一種可能結果，不是先後順序。記憶體裡的數值：EL1 是 0xe11，EL2 是 0xe12。兩種都有時，EL2 也當成不可用。',
+  legend: '每一列是同一個陣列 __boot_cpu_mode 的一種可能結果，不是先後順序。記憶體裡的數值：EL1 是 0xe11，EL2 是 0xe12。兩種都有時，EL2 也當成不可用。CPU 有 VHE 時可能更早就出錯，見下文。',
   items: {
     h0: { shape: 'text', x: 162, y: 16, label: '[0]', size: 16 }, h1: { shape: 'text', x: 246, y: 16, label: '[1]', size: 16 },
     s0: { shape: 'text', x: 162, y: 40, label: 'EL1 來的寫', size: 13 }, s1: { shape: 'text', x: 246, y: 40, label: 'EL2 來的寫', size: 13 },
@@ -172,9 +172,10 @@ P.chapter({ series: __dirname + '/series.json', n: 1 })
   edges: {} })
 .p('所以只要讀這兩格，就知道全機是否一致，不必記錄每一顆 CPU。能不能用 EL2，就看兩格是不是都是 EL2：')
 .code({ file: 'arch/arm64/include/asm/virt.h', fn: 'static inline bool is_hyp_mode_available(void)', focus: { both: 'return (__boot_cpu_mode[0] == BOOT_CPU_MODE_EL2 &&' } })
-.p('次要 CPU 全部上線後，<code>smp_cpus_done()</code> 印出結論。不一致時不當機，只是警告並把 kernel 標成不合規格（taint）：')
+.p('次要 CPU 全部上線後，<code>smp_cpus_done()</code> 印出結論。所有 CPU 最後都在 EL1 跑 kernel 時（例如 CPU 沒有 VHE），不一致不當機，只是警告並把 kernel 標成不合規格（taint）：')
 .code({ file: 'arch/arm64/kernel/smp.c', fn: 'static void __init hyp_mode_check(void)', focus: { ok: 'pr_info("CPU: All CPU(s) started at EL2\\n");', bad: '"CPU: CPUs started in inconsistent modes");' } })
-.p('這是一個常見的 kernel 寫法：<b>韌體或硬體違反約定時，降級服務並留下紀錄</b>，而不是默默假設對的。移植到新板子時，先在開機訊息找這一行。')
+.p('CPU 有 VHE 時，後果更嚴重。照預設，從 EL2 進的 CPU 會升回 EL2，從 EL1 進的留在 EL1。開機 CPU 在 EL1、次要 CPU 在 EL2 時，kernel 檢查到不同就 panic。反過來時，次要 CPU 還沒走到檢查就出錯，上不了線（讀原始碼得知，未實測）。', { cite: [['arch/arm64/include/asm/cpufeature.h', 'case of a conflict, a kernel panic is triggered.'], ['arch/arm64/kernel/smp.c', 'panic("CPU%u detected unsupported configuration\\n", cpu);']] })
+.p('這是一個常見的 kernel 寫法：<b>韌體或硬體違反約定時，能安全降級就降級服務並留下紀錄</b>，而不是默默假設對的。移植到新板子時，先在開機訊息找這一行。CPU 有 VHE 時，另外找 <code>detected unsupported configuration</code> 和 <code>failed to come online</code>。')
 .conclude('「能不能用 EL2」是全機一起的屬性。任一顆 CPU 不同，就當成不能用。',
   { proof: '開機訊息：預設機型印 <code>CPU: All CPU(s) started at EL1</code>；<code>virtualization=on</code> 印 <code>started at EL2</code>。不一致的情況在 QEMU 未重現（未確認：需要一個讓部分 CPU 從 EL1 進入的韌體）。' })
 

@@ -55,7 +55,7 @@
   - 「能做的事」：頭尾 `red`「只能跑 noinstr」；中間 `ok`「一般 C 程式」。中間這條比「開」寬，跟「正確」同寬。
   - 直線標四個時刻，位置由左到右：狀態更新完、開中斷、關中斷、狀態切回。直線下方用日常用語；函式名寫在 legend 或正文，不塞進圖。
   - legend：「示意，不按時間比例。關中斷之後的待辦迴圈會短暫再打開中斷（第 4 回），圖中沒有畫。」
-  - 注意 B1：`CONFIG_NO_HZ_FULL` 沒開，`user_exit_irqoff()` 是空函式，所以 B1 上真正更新的是 lockdep 和 tracing 那部分。圖上用「追蹤狀態」，不要寫成「RCU 停了」。
+  - 注意 B1：`CONFIG_NO_HZ_FULL` 沒開，`user_exit_irqoff()` 是空函式，B1 也沒開 `CONFIG_PROVE_LOCKING` 和 `CONFIG_TRACE_IRQFLAGS`，lockdep 和 tracing 那部分同樣是空的；正文已註明三項都看設定。圖上用「追蹤狀態」，不要寫成「RCU 停了」。
 - 要改的 ref：`el0_svc()` 程式碼的 focus `o-in`、`o-irq`、`o-run`、`o-out` 改指 win 裡對應的 id。
 - 要讀的原始碼：`arch/arm64/kernel/entry-common.c` 的 `el0_svc()`、`arm64_syscall_enter_from_user_mode()`、`arm64_syscall_exit_to_user_mode()`；`include/linux/irq-entry-common.h` 的 `enter_from_user_mode()`、`exit_to_user_mode()` 和它們上方的註解；`include/linux/context_tracking.h` 的 `user_exit_irqoff()` 兩個版本。
 

@@ -4,7 +4,7 @@ continue
 set $head = (unsigned long)init_pid_ns.idr.idr_rt.xa_head
 printf "ch02 idr_base=%u xa_head low bits=%lu\n", init_pid_ns.idr.idr_base, $head & 3
 set $node = (struct xa_node *)($head - 2)
-printf "ch02 root shift=%d count=%d\n", $node->shift, $node->count
+printf "ch02 root shift=%d count<64: %d\n", $node->shift, $node->count < 64
 set $idx = 1
 set $off = ($idx >> $node->shift) & 63
 set $e = (unsigned long)$node->slots[$off]

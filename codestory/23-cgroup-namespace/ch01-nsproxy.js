@@ -86,7 +86,7 @@ chapter(1)
 .p('init 真的結束時，<code>find_child_reaper()</code> 找不到同一個 thread group 裡的接班人，就呼叫 <code>zap_pid_ns_processes()</code>：')
 .code({ title: 'zap_pid_ns_processes()（節錄）', file: PNS, fn: 'void zap_pid_ns_processes(struct pid_namespace *pid_ns)', from: 'disable_pid_allocation(pid_ns);', to: '} while (rc != -ECHILD);',
   skip: [['* Ignore SIGCHLD causing', 'spin_unlock_irq(&me->sighand->siglock);']], focus: { d: 'disable_pid_allocation(pid_ns);', k: 'group_send_sig_info(SIGKILL, SEND_SIG_PRIV, task, PIDTYPE_MAX);', w: 'rc = kernel_wait4(-1, NULL, __WALL, NULL);' } })
-.p('順序很重要：<b>先禁止再配 PID</b>，再掃一遍送 <code>SIGKILL</code>，最後收屍並等計數歸零。先掃後禁的話，掃描期間 fork 出來的行程會漏掉。<code>copy_process()</code> 那一端也有對應檢查：拿到 <code>tasklist_lock</code> 後發現 <code>PIDNS_ADDING</code> 已經清掉，就讓 fork 失敗。')
+.p('順序很重要：<b>先禁止再配 PID</b>，再掃一遍送 <code>SIGKILL</code>，最後收屍並等計數歸零。先掃後禁的話，掃完到禁止之間，由 namespace 外面的行程 fork 進來的新行程會漏掉。<code>copy_process()</code> 那一端也有對應檢查：拿到 <code>tasklist_lock</code> 後發現 <code>PIDNS_ADDING</code> 已經清掉，就讓 fork 失敗。')
 .p('下圖把這個順序走一遍。注意第 3 步：入口關上之後，還有人想 fork。')
 .fig({ type: 'anim', id: 'zap', title: '先關入口，再清場，最後才走', alt: '容器的 init 要結束。先禁止配新號碼，這時 3 號想 fork 會失敗。再送 SIGKILL 給 2 號和 3 號，等它們都離開，init 才結束',
   width: 390, height: 230, legend: '第 1 步還沒進這個函式，第 3 步失敗在 alloc_pid()，所以都沒有亮行。假設 2、3 號是 init 的子行程，init 只有一個 thread，這時 init_pids 是 1。省略鎖和狀態設定。',
@@ -99,11 +99,11 @@ chapter(1)
   steps: [
     { say: '容器的 init 要結束了，裡面還有 2 號和 3 號在跑。', hot: ['p1'] },
     { say: '第一件事是關入口。從現在起，這個 namespace 不再配新號碼。', line: 0, set: { door: { label: '入口：關', tone: 'warn' } }, hot: ['door'] },
-    { say: '3 號剛好在這時 fork。拿不到號碼，回 ENOMEM，不會多出漏網的行程。', set: { p3: { sub: 'fork 失敗', tone: 'red' } }, hot: ['p3', 'door'] },
+    { say: '3 號剛好在這時 fork。拿不到號碼，回 ENOMEM。從外面進來 fork 的也一樣被擋下。', set: { p3: { sub: 'fork 失敗', tone: 'red' } }, hot: ['p3', 'door'] },
     { say: '入口關了，名單不會再變長。從 2 號開始掃一遍，每個都送 SIGKILL。', line: 3, set: { p2: { sub: '收到 SIGKILL', tone: 'warn' }, p3: { sub: '收到 SIGKILL', tone: 'warn' } }, hot: ['p2', 'p3'] },
     { say: 'init 等在這裡，直到子行程都結束、收屍完畢，號碼也還回去。', line: 6, set: { p2: { sub: '已結束', tone: 'mute' }, p3: { sub: '已結束', tone: 'mute' }, n: { label: '佔著號碼的行程：1 個' } }, hot: ['p2', 'p3', 'n'] },
     { say: '只剩 init 自己佔著號碼，才跳出迴圈繼續結束。裡面不會留下別的行程。', line: 10, set: { p1: { sub: '可以走了', tone: 'ok' } }, hot: ['p1', 'n'] } ] })
-.p('第 2 步和第 4 步對調就會出事：掃完之後 3 號才 fork 出來的行程，沒有人送 <code>SIGKILL</code> 給它。')
+.p('第 2 步和第 4 步對調就會出事：掃完之後，外面的行程才 fork 進來的新行程，沒有人送 <code>SIGKILL</code> 給它。裡面的行程已經收到 <code>SIGKILL</code>，再 fork 會失敗。')
 .aside('<p>fork 失敗回的是 <code>ENOMEM</code>，不是比較貼切的錯誤碼。原始碼註解說這是長年的行為，也寫在文件裡，改不了。這是「使用者看得到的錯誤碼屬於 ABI」的例子。</p>', { kind: 'deep' })
 .conclude('<b>手法：拆除一群物件時，先關入口，再清現有成員，最後等計數歸零</b>。', { proof: '<code>verify/ch23-pidns-b3</code>：進 <code>zap_pid_ns_processes</code> 時 <code>level=1 pids=3</code>。<code>pidns</code> 項目：忽略 SIGTERM、睡 100 秒的孫行程在 init 結束後立刻消失，之後的 fork 回 <code>ENOMEM</code>。', cite: [PNS, 'disable_pid_allocation(pid_ns);'] })
 

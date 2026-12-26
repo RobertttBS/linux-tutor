@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Code Walkthrough</title>
+<script>try { const t = localStorage.getItem('cs-theme'); if (t) document.documentElement.dataset.theme = t; } catch (e) {} // 沿用章節頁切換的深淺色；放在樣式前，開頁才不會閃</script>
 <style>
 :root{
   --bg:#f6f7f9; --panel:#fff; --ink:#1c2330; --mute:#616b7a; --line:#dfe3ea;
@@ -86,6 +87,7 @@ main.nocode #codeWrap{display:none}
 #code{flex:1;overflow:auto;background:var(--code-bg);font:13px/1.55 Consolas,"Cascadia Mono",monospace;border-radius:0 0 8px 8px}
 .ln{display:flex;white-space:pre;padding-right:12px}
 .ln a{flex:0 0 52px;text-align:right;padding-right:10px;color:var(--mute);text-decoration:none;user-select:none}
+.ln.act a{color:var(--ink)}
 .ln a:hover{color:var(--accent);text-decoration:underline}
 .ln.off{opacity:.35}
 .ln.act{background:var(--active);box-shadow:inset 3px 0 0 var(--accent)}
@@ -101,7 +103,7 @@ main.nocode #codeWrap{display:none}
 #say.ask{border-left-color:var(--need-ink);background:var(--need)}
 #say .hint{display:block;margin-top:6px;font-size:13px;color:var(--mute)}
 #say .acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
-#say a.drill{display:inline-block;padding:4px 12px;border-radius:6px;background:var(--accent);color:#fff;text-decoration:none;font-size:13px}
+#say a.drill{display:inline-block;padding:4px 12px;border-radius:6px;background:var(--accent);color:var(--panel);text-decoration:none;font-size:13px}
 #say .pend{display:inline-block;padding:3px 10px;border-radius:6px;border:1px dashed var(--mute);color:var(--mute);font-size:13px}
 #say details.qa{margin-top:8px;font-size:13px}
 #say details.qa summary{cursor:pointer;color:var(--need-ink)}
@@ -117,7 +119,7 @@ main.nocode #codeWrap{display:none}
 #say .cite{margin-top:6px;font-size:13px;color:var(--mute);font-family:var(--mono,monospace)}
 .depth{display:inline-flex;border:1px solid var(--line);border-radius:6px;overflow:hidden}
 .depth button{border:0;border-radius:0;padding:3px 9px;font-size:13px;background:var(--panel);color:var(--mute)}
-.depth button.on{background:var(--accent);color:#fff}
+.depth button.on{background:var(--accent);color:var(--panel)}
 .ans{margin-top:8px;padding:8px 10px;border-radius:6px;background:var(--good);color:var(--ink);font-size:14px;border-left:4px solid var(--good-ink)}
 .ans b.h{color:var(--good-ink);display:block;font-size:13px}
 #lanes{padding:8px 10px;display:flex}
@@ -268,7 +270,7 @@ td.chg{animation:fl .7s}
 footer{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 16px;border-top:1px solid var(--line);background:var(--panel)}
 footer button{border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:6px;padding:5px 12px;font:inherit;cursor:pointer}
 footer button:hover{border-color:var(--accent)}
-footer button.pri{background:var(--accent);border-color:var(--accent);color:#fff}
+footer button.pri{background:var(--accent);border-color:var(--accent);color:var(--panel)}
 footer input[type=range]{flex:1;min-width:80px;accent-color:var(--accent)}
 #count{font:13px Consolas,monospace;color:var(--mute);min-width:70px;text-align:right}
 label.tg{font-size:13px;color:var(--mute);display:flex;align-items:center;gap:4px;white-space:nowrap}
@@ -277,7 +279,16 @@ label.tg{font-size:13px;color:var(--mute);display:flex;align-items:center;gap:4p
   #left>#say{overflow:visible} #left>#codeWrap{flex:none;min-height:0}
   #code{max-height:260px} body{height:auto}
   .wide .kv{grid-template-columns:auto 1fr}
+  /* 按鈕固定在畫面底部，按「下一步」時不用離開說明；列印時不固定 */
+  footer{position:sticky;bottom:0;z-index:5}
+  html{scroll-padding-bottom:120px}
+  footer button,.phases button,.depth button{min-height:40px}
+  .depth button{min-width:40px}
+  #say a.drill{display:inline-flex;align-items:center;min-height:40px}
 }
+/* 橫放的大手機寬度超過 900px，觸控裝置一樣要好按 */
+@media (pointer:coarse){ footer button,.phases button,.depth button,label.tg{min-height:40px} }
+@media print{ footer{position:static} }
 @media (max-width:520px){
   header,main,footer{padding-left:16px;padding-right:16px}
   footer button{padding:5px 8px}
@@ -321,7 +332,7 @@ label.tg{font-size:13px;color:var(--mute);display:flex;align-items:center;gap:4p
   <label class="tg"><input type="checkbox" id="predict"> 預測模式</label>
 </footer>
 <script>
-const D = {"v":3,"kind":"intro","title":"排隊的 spinlock：誰、什麼資料、怎麼通知","lanes":null,"panels":[{"id":"map","type":"diagram","title":"角色","layout":{"boxes":[{"id":"c0","label":"CPU0","kind":"code","at":[0,0],"span":[2.25,0.95],"value":true},{"id":"c1","label":"CPU1","kind":"code","at":[2.45,0],"span":[2.25,0.95],"value":true},{"id":"lk","label":"鎖字 qspinlock（32 bit）","kind":"struct","at":[0,1.85],"span":[4.7,1.97],"fields":[{"id":"tail","name":"tail","off":"16-31"},{"id":"pend","name":"pending","off":"8-15"},{"id":"locked","name":"locked","off":"0-7"}]},{"id":"c2","label":"CPU2","kind":"code","at":[0,4.72],"span":[2.25,0.95],"value":true},{"id":"c3","label":"CPU3","kind":"code","at":[2.45,4.72],"span":[2.25,0.95],"value":true},{"id":"n2","label":"CPU2 的 qnodes[0]","kind":"struct","at":[0.65,6.57],"span":[2.5,1.53],"fields":[{"id":"l","name":"locked","off":""},{"id":"next","name":"next","off":""}]},{"id":"n3","label":"CPU3 的 qnodes[0]","kind":"struct","at":[0,8.65],"span":[4.7,1.53],"fields":[{"id":"l","name":"locked","off":""},{"id":"next","name":"next","off":""}]}],"links":[{"id":"w0","from":"c0","to":"lk","kind":"mem-w","label":"寫鎖字"},{"id":"w1","from":"c1","to":"lk","kind":"mem-w","label":"寫鎖字","off":0.3},{"id":"r1","from":"c1","to":"lk","kind":"mem-r","label":"等 locked","off":0.7},{"id":"w2","from":"c2","to":"lk","kind":"mem-w","label":"寫鎖字","off":0.3},{"id":"r2","from":"c2","to":"lk","kind":"mem-r","label":"盯鎖字","off":0.7},{"id":"w3","from":"c3","to":"lk","kind":"mem-w","label":"寫鎖字","off":0.3},{"id":"r3","from":"c3","to":"lk","kind":"mem-r","label":"盯鎖字","off":0.7},{"id":"link","from":"c3","to":"n2","kind":"mem-w","label":"接 next"},{"id":"spin3","from":"c3","to":"n3","kind":"mem-r","label":"盯自己","off":0.75},{"id":"hand","from":"c2","to":"n3","kind":"mem-w","label":"交棒","off":0.14}]},"show":["c0","c1","lk","c2","c3","n2","n3","w0","w1","r1","w2","r2","w3","r3","link","spin3","hand","lk.tail","lk.pend","lk.locked","n2.l","n2.next","n3.l","n3.next"]}],"fns":{},"steps":[{"ph":"","fn":null,"line":null,"text":"四顆 CPU 搶同一把 \u003ccode>spinlock_t\u003c/code>。等的人不睡，一直佔著 CPU。","exec":"concept","short":"四顆 CPU","simple":"有幾顆處理器要用同一份資料。","P":{"map":{"values":{},"focus":["c0","c1","c2","c3"]}}},{"ph":"","fn":null,"line":null,"text":"\u003ccode>locked\u003c/code>：有人持有。\u003ccode>pending\u003c/code>：下一位已經在等。\u003ccode>tail\u003c/code>：隊伍最後一個是誰。","exec":"concept","short":"鎖字","simple":"鎖只有四個位元組，分三欄。","P":{"map":{"values":{},"focus":["lk"]}}},{"ph":"","fn":null,"line":null,"text":"per-CPU 的 \u003ccode>qnodes[4]\u003c/code>：task、softirq、hardirq、NMI 各一層。拿鎖時不配置記憶體。","exec":"concept","short":"節點","simple":"每顆處理器預先有自己的排隊牌。","P":{"map":{"values":{},"focus":["n2","n3"]}}},{"ph":"","fn":null,"line":null,"text":"放鎖者寫鎖字；隊首寫下一位節點的 \u003ccode>locked\u003c/code>。寫方用 release，讀方用 acquire。","exec":"concept","short":"通知","simple":"沒有中斷、沒有喚醒，全靠寫記憶體讓對方看見。","P":{"map":{"values":{},"active":["hand"],"focus":["n3"]}}},{"ph":"","fn":null,"line":null,"text":"先猜再往下。","exec":"concept","ask":"持有者放鎖時，需要知道誰在排隊嗎？","answer":"不需要。它只把 \u003ccode>locked\u003c/code> 寫 0。等的人自己在看。","short":"問題一","simple":"想一想：排第三的人放鎖時要通知誰。","P":{"map":{"values":{},"focus":["lk"]}}},{"ph":"","fn":null,"line":null,"text":"接著看總覽。","exec":"concept","ask":"只有一個持有者、一個等待者時，會碰幾個節點？","answer":"0 個。只用鎖字的 pending 欄。","link":{"href":"overview.html","label":"下一頁：三條路"},"short":"問題二","simple":"想一想：第二個人為什麼不用排隊牌。","P":{"map":{"values":{},"focus":["lk.pend"]}}}],"meta":{"encoding":"utf8","branch":"HEAD","commit":"87b69755cfd3","sha":"87b69755cfd30f028f8f8822a7f1ea88036f7d88","dirty":[],"generated":"2026-12-26 10:51","variant":"Linux 7.4（87b69755cfd3），arm64，build B1","scale":"4 顆 CPU","gist":"鎖本身很小，只記誰拿著和隊尾；排隊的人把節點放在自己那顆處理器上。","model":null,"notes":[],"up":null,"files":[],"config":{"path":"builds/b1/.config","hash":"fb5e04752e0cf64f"},"count":{"run":0,"model":0,"narr":0,"concept":6}}};
+const D = {"v":3,"kind":"intro","title":"排隊的 spinlock：誰、什麼資料、怎麼通知","lanes":null,"panels":[{"id":"map","type":"diagram","title":"角色","layout":{"boxes":[{"id":"c0","label":"CPU0","kind":"code","at":[0,0],"span":[2.25,0.95],"value":true},{"id":"c1","label":"CPU1","kind":"code","at":[2.45,0],"span":[2.25,0.95],"value":true},{"id":"lk","label":"鎖字 qspinlock（32 bit）","kind":"struct","at":[0,1.85],"span":[4.7,1.97],"fields":[{"id":"tail","name":"tail","off":"16-31"},{"id":"pend","name":"pending","off":"8-15"},{"id":"locked","name":"locked","off":"0-7"}]},{"id":"c2","label":"CPU2","kind":"code","at":[0,4.72],"span":[2.25,0.95],"value":true},{"id":"c3","label":"CPU3","kind":"code","at":[2.45,4.72],"span":[2.25,0.95],"value":true},{"id":"n2","label":"CPU2 的 qnodes[0]","kind":"struct","at":[0.65,6.57],"span":[2.5,1.53],"fields":[{"id":"l","name":"locked","off":""},{"id":"next","name":"next","off":""}]},{"id":"n3","label":"CPU3 的 qnodes[0]","kind":"struct","at":[0,8.65],"span":[4.7,1.53],"fields":[{"id":"l","name":"locked","off":""},{"id":"next","name":"next","off":""}]}],"links":[{"id":"w0","from":"c0","to":"lk","kind":"mem-w","label":"寫鎖字"},{"id":"w1","from":"c1","to":"lk","kind":"mem-w","label":"寫鎖字","off":0.3},{"id":"r1","from":"c1","to":"lk","kind":"mem-r","label":"等 locked","off":0.7},{"id":"w2","from":"c2","to":"lk","kind":"mem-w","label":"寫鎖字","off":0.3},{"id":"r2","from":"c2","to":"lk","kind":"mem-r","label":"盯鎖字","off":0.7},{"id":"w3","from":"c3","to":"lk","kind":"mem-w","label":"寫鎖字","off":0.3},{"id":"r3","from":"c3","to":"lk","kind":"mem-r","label":"盯鎖字","off":0.7},{"id":"link","from":"c3","to":"n2","kind":"mem-w","label":"接 next"},{"id":"spin3","from":"c3","to":"n3","kind":"mem-r","label":"盯自己","off":0.75},{"id":"hand","from":"c2","to":"n3","kind":"mem-w","label":"交棒","off":0.14}]},"show":["c0","c1","lk","c2","c3","n2","n3","w0","w1","r1","w2","r2","w3","r3","link","spin3","hand","lk.tail","lk.pend","lk.locked","n2.l","n2.next","n3.l","n3.next"]}],"fns":{},"steps":[{"ph":"","fn":null,"line":null,"text":"四顆 CPU 搶同一把 \u003ccode>spinlock_t\u003c/code>。等的人不睡，一直佔著 CPU。","exec":"concept","short":"四顆 CPU","simple":"有幾顆處理器要用同一份資料。","P":{"map":{"values":{},"focus":["c0","c1","c2","c3"]}}},{"ph":"","fn":null,"line":null,"text":"\u003ccode>locked\u003c/code>：有人持有。\u003ccode>pending\u003c/code>：下一位已經在等。\u003ccode>tail\u003c/code>：隊伍最後一個是誰。","exec":"concept","short":"鎖字","simple":"鎖只有四個位元組，分三欄。","P":{"map":{"values":{},"focus":["lk"]}}},{"ph":"","fn":null,"line":null,"text":"per-CPU 的 \u003ccode>qnodes[4]\u003c/code>：task、softirq、hardirq、NMI 各一層。拿鎖時不配置記憶體。","exec":"concept","short":"節點","simple":"每顆處理器預先有自己的排隊牌。","P":{"map":{"values":{},"focus":["n2","n3"]}}},{"ph":"","fn":null,"line":null,"text":"放鎖者寫鎖字；隊首寫下一位節點的 \u003ccode>locked\u003c/code>。寫方用 release，讀方用 acquire。","exec":"concept","short":"通知","simple":"沒有中斷、沒有喚醒，全靠寫記憶體讓對方看見。","P":{"map":{"values":{},"active":["hand"],"focus":["n3"]}}},{"ph":"","fn":null,"line":null,"text":"先猜再往下。","exec":"concept","ask":"持有者放鎖時，需要知道誰在排隊嗎？","answer":"不需要。它只把 \u003ccode>locked\u003c/code> 寫 0。等的人自己在看。","short":"問題一","simple":"想一想：排第三的人放鎖時要通知誰。","P":{"map":{"values":{},"focus":["lk"]}}},{"ph":"","fn":null,"line":null,"text":"接著看總覽。","exec":"concept","ask":"只有一個持有者、一個等待者時，會碰幾個節點？","answer":"0 個。只用鎖字的 pending 欄。","link":{"href":"overview.html","label":"下一頁：三條路"},"short":"問題二","simple":"想一想：第二個人為什麼不用排隊牌。","P":{"map":{"values":{},"focus":["lk.pend"]}}}],"meta":{"encoding":"utf8","branch":"HEAD","commit":"87b69755cfd3","sha":"87b69755cfd30f028f8f8822a7f1ea88036f7d88","dirty":[],"generated":"2026-12-26 15:13","variant":"Linux 7.4（87b69755cfd3），arm64，build B1","scale":"4 顆 CPU","gist":"鎖本身很小，只記誰拿著和隊尾；排隊的人把節點放在自己那顆處理器上。","model":null,"notes":[],"up":null,"files":[],"config":{"path":"builds/b1/.config","hash":"fb5e04752e0cf64f"},"count":{"run":0,"model":0,"narr":0,"concept":6}}};
 const S = D.steps, M = D.meta;
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -1133,12 +1144,16 @@ $('bPlay').onclick = play;
 $('slider').oninput = e => go(+e.target.value);
 $('predict').onchange = () => { revealed.clear(); render(); };
 addEventListener('keydown', e => {
+  if (e.altKey || e.ctrlKey || e.metaKey) return; // 留給瀏覽器：上一頁、加書籤
   if (e.target.tagName === 'INPUT' && e.target.type !== 'range' && e.target.type !== 'checkbox') return;
   if (e.key === 'ArrowRight') { next(); e.preventDefault(); }
   else if (e.key === 'ArrowLeft') { go(cur - 1); e.preventDefault(); }
   else if (e.key === 'Home') go(0);
   else if (e.key === 'End') go(S.length - 1);
-  else if (e.key === ' ') { play(); e.preventDefault(); }
+  else if (e.key === ' ') {
+    if (e.target.closest?.('button,summary,a,input[type=checkbox]')) return; // 空白鍵歸目前焦點的控制項
+    play(); e.preventDefault();
+  }
   else if ((e.key === 'd' || e.key === 'D') && LAYERED) setDepth(depth % 3 + 1);
 });
 [...$('depth').children].forEach(b => b.classList.toggle('on', +b.dataset.d === depth));

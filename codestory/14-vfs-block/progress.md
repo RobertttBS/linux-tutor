@@ -12,7 +12,7 @@
 
 ## 未確認
 - 回 3：I/O 錯誤路徑沒有注入實測
-- 回 4：block_bio_complete 沒開來看
+- 回 4：「只通知上層一次」沒實測。改用 function tracer 追 iomap_dio_bio_end_io（block_bio_complete 在 request 完成路徑看不到）
 - 回 5：完成時是否換 CPU 沒量
 2026-12-25：審查 7 個 P1 與 P2 已修。本章完成。
 

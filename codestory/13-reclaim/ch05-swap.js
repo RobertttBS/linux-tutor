@@ -20,11 +20,11 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
     { cells: ['沒有可用的 swap', '只掃 file'] },
     { cells: ['cgroup 回收且 swappiness = 0', '只掃 file'] },
     { cells: ['已經到 priority 0（快 OOM）且 swappiness 非 0', '兩邊一樣多'] },
-    { cells: ['全機回收且 file 頁快沒了', '只掃 anon（swappiness = 0 也一樣）'] },
+    { cells: ['全機回收且 file 頁快沒了（inactive anon 也要夠多）', '只掃 anon（swappiness = 0 也一樣）'] },
     { cells: ['inactive file 很充裕', '只掃 file'] },
     { cells: ['其他', '按成本比例分'] } ] })
-.p('比例怎麼算：每一邊累計「回收錯了要付的代價」（refault 回 active 的量、寫出量、在串列上白轉的量）。<b>代價越高的那邊，壓力越小。</b><code>vm.swappiness</code>（預設 60，範圍 0–200）表示兩種 I/O 的相對價格：100 是一樣貴。')
-.aside('<p>所以 swappiness 不是「記憶體用到百分之幾開始 swap」。設成 0 也不保證不 swap。上表第二列只針對 cgroup 回收。全機回收時，file 頁快沒了就走 <code>file_is_tiny</code> → 只掃 anon，這個判斷不看 swappiness。</p>', { kind: 'warn' })
+.p('比例怎麼算：每一邊累計「回收錯了要付的代價」（當過 active、被趕走後又很快讀回來的量、寫出量、在串列上白轉的量）。<b>代價越高的那邊，壓力越小。</b><code>vm.swappiness</code>（預設 60，範圍 0–200）表示兩種 I/O 的相對價格：100 是一樣貴。')
+.aside('<p>所以 swappiness 不是「記憶體用到百分之幾開始 swap」。設成 0 也不保證不 swap。上表第二列只針對 cgroup 回收。全機回收時，file 頁快沒了，而且 inactive anon 還夠多，就走 <code>file_is_tiny</code> → 只掃 anon，這個判斷不看 swappiness。</p>', { kind: 'warn' })
 .conclude('<b>手法：兩個資源池之間，用各自「判斷錯誤的成本」分配壓力，再留一個使用者旋鈕表示 I/O 價差。</b>',
   { proof: '<code>verify/ch13-reclaim-b1</code>：<code>vm_swappiness=60</code>。比例公式是 <code>calculate_pressure_balance()</code>；執行期的 <code>fraction</code> 值沒有量，未確認。', cite: [VS, 'fp = (MAX_SWAPPINESS - swappiness) * (total_cost + 1);'] })
 

@@ -108,7 +108,7 @@ P.chapter({ series, n: 6 })
 .p('第 1 個 CQE 的 <code>res</code> 是送出的位元組數。第 2 個的 <code>res</code> 是 0 或 <code>IORING_NOTIF_USAGE_ZC_COPIED</code>，收到它才能重用緩衝區。')
 .p('要不要等第二個事件，看第一個 CQE 的 <code>F_MORE</code>。<b>沒有 <code>F_MORE</code> 就不會有 <code>F_NOTIF</code></b>，例如配通知之前就被拒絕的請求。失敗的送出仍可能帶 <code>F_MORE</code>，所以 <code>res</code> 是錯誤時也要看旗標。')
 .p('zero-copy 不保證真的沒複製。loopback 這類路徑會在交給接收端之前把使用者的頁複製掉。用 <code>IORING_SEND_ZC_REPORT_USAGE</code> 可以讓通知回報。')
-.aside('<p>接收方向是 <code>zcrx</code>（<code>IORING_OP_RECV_ZC</code>）：網卡要能把 header 和 payload 分開、用 flow steering 把指定連線導到專用佇列；payload 直接進登記好的使用者記憶體，header 照常走 TCP stack。ring 必須是 <code>DEFER_TASKRUN</code> 加 32 byte CQE，登記要 <code>CAP_NET_ADMIN</code>。QEMU 的 virtio-net 在本章沒有驗證過能否設定，所以沒有實測。</p>', { kind: 'deep' })
+.aside('<p>接收方向是 <code>zcrx</code>（<code>IORING_OP_RECV_ZC</code>）：網卡要能把 header 和 payload 分開、用 flow steering 把指定連線導到專用佇列；payload 直接進登記好的使用者記憶體，header 照常走 TCP stack。ring 必須開 <code>DEFER_TASKRUN</code>，再加 <code>CQE32</code> 或 <code>CQE_MIXED</code>（後者只有需要的 CQE 是 32 byte），登記要 <code>CAP_NET_ADMIN</code>。QEMU 的 virtio-net 在本章沒有驗證過能否設定，所以沒有實測。</p>', { kind: 'deep' })
 .conclude('<b>zero-copy 把「做完」拆成兩個事件。</b>沒收到 <code>F_NOTIF</code> 就改緩衝區，送出去的資料可能是改過的。',
   { proof: '<code>run.sh zc</code>（loopback）：<code>res=4096 flags=0x2</code>，接著 <code>res=-2147483648 flags=0x8</code>，也就是 <code>IORING_NOTIF_USAGE_ZC_COPIED</code>（bit 31）。', cite: ['net/core/dev.c', 'if (unlikely(skb_orphan_frags_rx(skb, GFP_ATOMIC)))', 2564] })
 

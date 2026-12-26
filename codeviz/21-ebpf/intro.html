@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Code Walkthrough</title>
+<script>try { const t = localStorage.getItem('cs-theme'); if (t) document.documentElement.dataset.theme = t; } catch (e) {} // 沿用章節頁切換的深淺色；放在樣式前，開頁才不會閃</script>
 <style>
 :root{
   --bg:#f6f7f9; --panel:#fff; --ink:#1c2330; --mute:#616b7a; --line:#dfe3ea;
@@ -86,6 +87,7 @@ main.nocode #codeWrap{display:none}
 #code{flex:1;overflow:auto;background:var(--code-bg);font:13px/1.55 Consolas,"Cascadia Mono",monospace;border-radius:0 0 8px 8px}
 .ln{display:flex;white-space:pre;padding-right:12px}
 .ln a{flex:0 0 52px;text-align:right;padding-right:10px;color:var(--mute);text-decoration:none;user-select:none}
+.ln.act a{color:var(--ink)}
 .ln a:hover{color:var(--accent);text-decoration:underline}
 .ln.off{opacity:.35}
 .ln.act{background:var(--active);box-shadow:inset 3px 0 0 var(--accent)}
@@ -101,7 +103,7 @@ main.nocode #codeWrap{display:none}
 #say.ask{border-left-color:var(--need-ink);background:var(--need)}
 #say .hint{display:block;margin-top:6px;font-size:13px;color:var(--mute)}
 #say .acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
-#say a.drill{display:inline-block;padding:4px 12px;border-radius:6px;background:var(--accent);color:#fff;text-decoration:none;font-size:13px}
+#say a.drill{display:inline-block;padding:4px 12px;border-radius:6px;background:var(--accent);color:var(--panel);text-decoration:none;font-size:13px}
 #say .pend{display:inline-block;padding:3px 10px;border-radius:6px;border:1px dashed var(--mute);color:var(--mute);font-size:13px}
 #say details.qa{margin-top:8px;font-size:13px}
 #say details.qa summary{cursor:pointer;color:var(--need-ink)}
@@ -117,7 +119,7 @@ main.nocode #codeWrap{display:none}
 #say .cite{margin-top:6px;font-size:13px;color:var(--mute);font-family:var(--mono,monospace)}
 .depth{display:inline-flex;border:1px solid var(--line);border-radius:6px;overflow:hidden}
 .depth button{border:0;border-radius:0;padding:3px 9px;font-size:13px;background:var(--panel);color:var(--mute)}
-.depth button.on{background:var(--accent);color:#fff}
+.depth button.on{background:var(--accent);color:var(--panel)}
 .ans{margin-top:8px;padding:8px 10px;border-radius:6px;background:var(--good);color:var(--ink);font-size:14px;border-left:4px solid var(--good-ink)}
 .ans b.h{color:var(--good-ink);display:block;font-size:13px}
 #lanes{padding:8px 10px;display:flex}
@@ -268,7 +270,7 @@ td.chg{animation:fl .7s}
 footer{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 16px;border-top:1px solid var(--line);background:var(--panel)}
 footer button{border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:6px;padding:5px 12px;font:inherit;cursor:pointer}
 footer button:hover{border-color:var(--accent)}
-footer button.pri{background:var(--accent);border-color:var(--accent);color:#fff}
+footer button.pri{background:var(--accent);border-color:var(--accent);color:var(--panel)}
 footer input[type=range]{flex:1;min-width:80px;accent-color:var(--accent)}
 #count{font:13px Consolas,monospace;color:var(--mute);min-width:70px;text-align:right}
 label.tg{font-size:13px;color:var(--mute);display:flex;align-items:center;gap:4px;white-space:nowrap}
@@ -277,7 +279,16 @@ label.tg{font-size:13px;color:var(--mute);display:flex;align-items:center;gap:4p
   #left>#say{overflow:visible} #left>#codeWrap{flex:none;min-height:0}
   #code{max-height:260px} body{height:auto}
   .wide .kv{grid-template-columns:auto 1fr}
+  /* 按鈕固定在畫面底部，按「下一步」時不用離開說明；列印時不固定 */
+  footer{position:sticky;bottom:0;z-index:5}
+  html{scroll-padding-bottom:120px}
+  footer button,.phases button,.depth button{min-height:40px}
+  .depth button{min-width:40px}
+  #say a.drill{display:inline-flex;align-items:center;min-height:40px}
 }
+/* 橫放的大手機寬度超過 900px，觸控裝置一樣要好按 */
+@media (pointer:coarse){ footer button,.phases button,.depth button,label.tg{min-height:40px} }
+@media print{ footer{position:static} }
 @media (max-width:520px){
   header,main,footer{padding-left:16px;padding-right:16px}
   footer button{padding:5px 8px}
@@ -321,7 +332,7 @@ label.tg{font-size:13px;color:var(--mute);display:flex;align-items:center;gap:4p
   <label class="tg"><input type="checkbox" id="predict"> 預測模式</label>
 </footer>
 <script>
-const D = {"v":3,"kind":"intro","title":"eBPF 的角色","lanes":null,"panels":[{"id":"map","type":"diagram","title":"誰在誰那裡","layout":{"boxes":[{"id":"user","label":"user space","kind":"group","at":[0,0],"span":[2.4,2.8]},{"id":"fd","label":"prog fd","kind":"mem","parent":"user","at":[0,0],"span":[2.4,1.3],"value":true},{"id":"libbpf","label":"libbpf / loader","kind":"code","parent":"user","at":[0,1.5],"span":[2.4,1.3],"value":true},{"id":"kern","label":"kernel","kind":"group","at":[3.4,0],"span":[7.7,8.2]},{"id":"sys","label":"bpf() / bpf_prog_load","kind":"code","parent":"kern","at":[0,0.2],"span":[2.9,1.5],"value":true},{"id":"insns","label":"prog->insnsi","kind":"mem","parent":"kern","at":[4.1,0.2],"span":[2,1.5],"value":true},{"id":"ver","label":"verifier","kind":"code","parent":"kern","at":[1.4,2.5],"span":[3.4,2.3],"value":true},{"id":"todo","label":"待走的分支","kind":"mem","parent":"kern","at":[6.05,2.5],"span":[1.65,1.1],"value":true},{"id":"seen","label":"存下的狀態","kind":"mem","parent":"kern","at":[6.05,3.7],"span":[1.65,1.1],"value":true},{"id":"cur","label":"目前狀態","kind":"struct","parent":"kern","at":[2.2,5.6],"span":[3.85,2.55],"fields":[{"id":"R0","name":"R0","off":""},{"id":"R1","name":"R1","off":""},{"id":"R2","name":"R2","off":""},{"id":"R3","name":"R3","off":""}]},{"id":"rew","label":"改寫與 JIT","kind":"code","parent":"kern","at":[0,5.6],"span":[2,0.95],"value":true},{"id":"image","label":"arm64 機器碼","kind":"mem","parent":"kern","at":[0,7.2],"span":[2,0.95],"value":true}],"links":[{"id":"call","from":"libbpf","to":"sys","kind":"call","label":"bpf()"},{"id":"copy","from":"sys","to":"insns","kind":"mem-w"},{"id":"check","from":"sys","to":"ver","kind":"call","label":"bpf_check"},{"id":"read","from":"ver","to":"insns","kind":"mem-r"},{"id":"upd","from":"ver","to":"cur","kind":"mem-w"},{"id":"push","from":"ver","to":"todo","kind":"mem-w"},{"id":"look","from":"ver","to":"seen","kind":"mem-r"},{"id":"save","from":"ver","to":"seen","kind":"mem-w"},{"id":"go","from":"ver","to":"rew","kind":"call"},{"id":"emit","from":"rew","to":"image","kind":"mem-w"},{"id":"ret","from":"sys","to":"fd","kind":"signal","label":"fd"}]},"show":["user","fd","libbpf","kern","sys","insns","ver","todo","seen","cur","rew","image","call","copy","check","read","upd","push","look","save","go","emit","ret","cur.R0","cur.R1","cur.R2","cur.R3"]}],"fns":{},"steps":[{"ph":"","fn":null,"line":null,"text":"使用者端的 loader（通常用 libbpf）拿到編譯好的 bytecode，透過 \u003ccode>bpf()\u003c/code> 交給 kernel。","exec":"concept","short":"loader","simple":"使用者把程式交進 kernel。","P":{"map":{"active":["call"],"focus":["libbpf"],"values":{}}}},{"ph":"","fn":null,"line":null,"text":"kernel 保存自己的一份指令。","exec":"concept","short":"指令","simple":"kernel 留一份自己的副本。","P":{"map":{"active":["copy"],"focus":["insns"],"values":{}}}},{"ph":"","fn":null,"line":null,"text":"verifier 不執行程式。它維護一份「每個暫存器是什麼」的描述，照指令更新。","exec":"concept","short":"verifier","simple":"檢查器只追蹤每個值是什麼。","P":{"map":{"active":["upd"],"focus":["ver","cur"],"values":{}}}},{"ph":"","fn":null,"line":null,"text":"遇到分支，一條先走，另一條記在 stack。","exec":"concept","short":"分支","simple":"每一條路都要走到。","P":{"map":{"active":["push"],"focus":["todo"],"values":{}}}},{"ph":"","fn":null,"line":null,"text":"在會合點存下狀態。之後到同一點、而且被舊狀態蓋住，就不重走。","exec":"concept","short":"修剪","simple":"走過的就不重走。","P":{"map":{"active":["look"],"focus":["seen"],"values":{}}}},{"ph":"","fn":null,"line":null,"text":"通過後改寫指令並 JIT。之後執行時不再檢查。","exec":"concept","short":"JIT","simple":"驗完才翻成機器碼。","P":{"map":{"active":["emit"],"focus":["rew","image"],"values":{}}}},{"ph":"","fn":null,"line":null,"text":"使用者拿到 fd。掛到掛載點後，事件發生時 kernel 直接呼叫那段機器碼。","exec":"concept","short":"fd","simple":"使用者拿到一個握把。","P":{"map":{"active":["ret"],"focus":["fd"],"values":{}}}},{"ph":"","fn":null,"line":null,"text":"想一想。","exec":"concept","ask":"程式每處理一個封包，verifier 要跑幾次？","answer":"0 次。verifier 只在載入時跑一次；JIT 後的碼直接執行。","short":"問 1","simple":"檢查什麼時候付成本。","P":{"map":{"active":[],"focus":[],"values":{}}}},{"ph":"","fn":null,"line":null,"text":"再想一想。","exec":"concept","ask":"一支程式實際上永遠不會越界，verifier 一定接受嗎？","answer":"不一定。它只接受自己證得出來的；描述寧可寬，寬到證不出來就拒絕。","link":{"href":"overview.html#1","label":"看完整路徑"},"short":"問 2","simple":"安全的程式也可能被拒絕。","P":{"map":{"active":[],"focus":[],"values":{}}}}],"meta":{"encoding":"utf8","branch":"HEAD","commit":"87b69755cfd3","sha":"87b69755cfd30f028f8f8822a7f1ea88036f7d88","dirty":[],"generated":"2026-12-26 10:52","variant":"Linux 7.4（87b69755cfd3），arm64，build B3","scale":"方塊裡的值是示意。","gist":"使用者交一支小程式給 kernel，kernel 先證明它安全，才讓它在 kernel 裡跑。","model":null,"notes":[],"up":{"href":"../../codestory/21-ebpf/index.html","label":"回 Ch21 故事"},"files":[],"config":{"path":"builds/b3/.config","hash":"11bfbc94145caa1a"},"count":{"run":0,"model":0,"narr":0,"concept":9}}};
+const D = {"v":3,"kind":"intro","title":"eBPF 的角色","lanes":null,"panels":[{"id":"map","type":"diagram","title":"誰在誰那裡","layout":{"boxes":[{"id":"user","label":"user space","kind":"group","at":[0,0],"span":[2.4,2.8]},{"id":"fd","label":"prog fd","kind":"mem","parent":"user","at":[0,0],"span":[2.4,1.3],"value":true},{"id":"libbpf","label":"libbpf / loader","kind":"code","parent":"user","at":[0,1.5],"span":[2.4,1.3],"value":true},{"id":"kern","label":"kernel","kind":"group","at":[3.4,0],"span":[7.7,8.2]},{"id":"sys","label":"bpf() / bpf_prog_load","kind":"code","parent":"kern","at":[0,0.2],"span":[2.9,1.5],"value":true},{"id":"insns","label":"prog->insnsi","kind":"mem","parent":"kern","at":[4.1,0.2],"span":[2,1.5],"value":true},{"id":"ver","label":"verifier","kind":"code","parent":"kern","at":[1.4,2.5],"span":[3.4,2.3],"value":true},{"id":"todo","label":"待走的分支","kind":"mem","parent":"kern","at":[6.05,2.5],"span":[1.65,1.1],"value":true},{"id":"seen","label":"存下的狀態","kind":"mem","parent":"kern","at":[6.05,3.7],"span":[1.65,1.1],"value":true},{"id":"cur","label":"目前狀態","kind":"struct","parent":"kern","at":[2.2,5.6],"span":[3.85,2.55],"fields":[{"id":"R0","name":"R0","off":""},{"id":"R1","name":"R1","off":""},{"id":"R2","name":"R2","off":""},{"id":"R3","name":"R3","off":""}]},{"id":"rew","label":"改寫與 JIT","kind":"code","parent":"kern","at":[0,5.6],"span":[2,0.95],"value":true},{"id":"image","label":"arm64 機器碼","kind":"mem","parent":"kern","at":[0,7.2],"span":[2,0.95],"value":true}],"links":[{"id":"call","from":"libbpf","to":"sys","kind":"call","label":"bpf()"},{"id":"copy","from":"sys","to":"insns","kind":"mem-w"},{"id":"check","from":"sys","to":"ver","kind":"call","label":"bpf_check"},{"id":"read","from":"ver","to":"insns","kind":"mem-r"},{"id":"upd","from":"ver","to":"cur","kind":"mem-w"},{"id":"push","from":"ver","to":"todo","kind":"mem-w"},{"id":"look","from":"ver","to":"seen","kind":"mem-r"},{"id":"save","from":"ver","to":"seen","kind":"mem-w"},{"id":"go","from":"ver","to":"rew","kind":"call"},{"id":"emit","from":"rew","to":"image","kind":"mem-w"},{"id":"ret","from":"sys","to":"fd","kind":"signal","label":"fd"}]},"show":["user","fd","libbpf","kern","sys","insns","ver","todo","seen","cur","rew","image","call","copy","check","read","upd","push","look","save","go","emit","ret","cur.R0","cur.R1","cur.R2","cur.R3"]}],"fns":{},"steps":[{"ph":"","fn":null,"line":null,"text":"使用者端的 loader（通常用 libbpf）拿到編譯好的 bytecode，透過 \u003ccode>bpf()\u003c/code> 交給 kernel。","exec":"concept","short":"loader","simple":"使用者把程式交進 kernel。","P":{"map":{"active":["call"],"focus":["libbpf"],"values":{}}}},{"ph":"","fn":null,"line":null,"text":"kernel 保存自己的一份指令。","exec":"concept","short":"指令","simple":"kernel 留一份自己的副本。","P":{"map":{"active":["copy"],"focus":["insns"],"values":{}}}},{"ph":"","fn":null,"line":null,"text":"verifier 不執行程式。它維護一份「每個暫存器是什麼」的描述，照指令更新。","exec":"concept","short":"verifier","simple":"檢查器只追蹤每個值是什麼。","P":{"map":{"active":["upd"],"focus":["ver","cur"],"values":{}}}},{"ph":"","fn":null,"line":null,"text":"遇到分支，一條先走，另一條記在 stack。","exec":"concept","short":"分支","simple":"每一條路都要走到。","P":{"map":{"active":["push"],"focus":["todo"],"values":{}}}},{"ph":"","fn":null,"line":null,"text":"在會合點存下狀態。之後到同一點、而且被舊狀態蓋住，就不重走。","exec":"concept","short":"修剪","simple":"走過的就不重走。","P":{"map":{"active":["look"],"focus":["seen"],"values":{}}}},{"ph":"","fn":null,"line":null,"text":"通過後改寫指令並 JIT。之後執行時不再檢查。","exec":"concept","short":"JIT","simple":"驗完才翻成機器碼。","P":{"map":{"active":["emit"],"focus":["rew","image"],"values":{}}}},{"ph":"","fn":null,"line":null,"text":"使用者拿到 fd。掛到掛載點後，事件發生時 kernel 直接呼叫那段機器碼。","exec":"concept","short":"fd","simple":"使用者拿到一個握把。","P":{"map":{"active":["ret"],"focus":["fd"],"values":{}}}},{"ph":"","fn":null,"line":null,"text":"想一想。","exec":"concept","ask":"程式每處理一個封包，verifier 要跑幾次？","answer":"0 次。verifier 只在載入時跑一次；JIT 後的碼直接執行。","short":"問 1","simple":"檢查什麼時候付成本。","P":{"map":{"active":[],"focus":[],"values":{}}}},{"ph":"","fn":null,"line":null,"text":"再想一想。","exec":"concept","ask":"一支程式實際上永遠不會越界，verifier 一定接受嗎？","answer":"不一定。它只接受自己證得出來的；描述寧可寬，寬到證不出來就拒絕。","link":{"href":"overview.html#1","label":"看完整路徑"},"short":"問 2","simple":"安全的程式也可能被拒絕。","P":{"map":{"active":[],"focus":[],"values":{}}}}],"meta":{"encoding":"utf8","branch":"HEAD","commit":"87b69755cfd3","sha":"87b69755cfd30f028f8f8822a7f1ea88036f7d88","dirty":[],"generated":"2026-12-26 15:13","variant":"Linux 7.4（87b69755cfd3），arm64，build B3","scale":"方塊裡的值是示意。","gist":"使用者交一支小程式給 kernel，kernel 先證明它安全，才讓它在 kernel 裡跑。","model":null,"notes":[],"up":{"href":"../../codestory/21-ebpf/index.html","label":"回 Ch21 故事"},"files":[],"config":{"path":"builds/b3/.config","hash":"11bfbc94145caa1a"},"count":{"run":0,"model":0,"narr":0,"concept":9}}};
 const S = D.steps, M = D.meta;
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -1133,12 +1144,16 @@ $('bPlay').onclick = play;
 $('slider').oninput = e => go(+e.target.value);
 $('predict').onchange = () => { revealed.clear(); render(); };
 addEventListener('keydown', e => {
+  if (e.altKey || e.ctrlKey || e.metaKey) return; // 留給瀏覽器：上一頁、加書籤
   if (e.target.tagName === 'INPUT' && e.target.type !== 'range' && e.target.type !== 'checkbox') return;
   if (e.key === 'ArrowRight') { next(); e.preventDefault(); }
   else if (e.key === 'ArrowLeft') { go(cur - 1); e.preventDefault(); }
   else if (e.key === 'Home') go(0);
   else if (e.key === 'End') go(S.length - 1);
-  else if (e.key === ' ') { play(); e.preventDefault(); }
+  else if (e.key === ' ') {
+    if (e.target.closest?.('button,summary,a,input[type=checkbox]')) return; // 空白鍵歸目前焦點的控制項
+    play(); e.preventDefault();
+  }
   else if ((e.key === 'd' || e.key === 'D') && LAYERED) setDepth(depth % 3 + 1);
 });
 [...$('depth').children].forEach(b => b.classList.toggle('on', +b.dataset.d === depth));

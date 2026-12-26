@@ -79,7 +79,7 @@ P.chapter({ series, n: 2 })
     nt: { shape: 'text', x: 292, y: 274, size: 13, label: '只改被比較的 r3' } },
   edges: { a: { from: 'q', to: 'y' }, b: { from: 'q', to: 'n' } }, hot: ['y1', 'y3'] })
 .p('所以往下走的那邊可以用 <code>r1</code> 讀前 14 bytes。跳走的那邊只知道封包太短，用 <code>r1</code> 讀任何一個 byte 都會被拒絕。')
-.aside('<p>16 種寫法（4 種比較，指標在左或右，兩個分支）都在原始碼那段註解裡列出。<code>&gt;</code> 和 <code>&gt;=</code> 的差別就是 <code>range_right_open</code> 多加的 1。</p><p>所以邊界檢查要寫成指標和 <code>data_end</code> 的比較。把它改寫成 <code>len = data_end - data; if (len &lt; 14)</code> 的形式，走的是純量比較，不會更新任何指標的 <code>range</code>。這一點本章未實測：改 <code>ok_check</code> 重編即可確認。</p>', { kind: 'deep' })
+.aside('<p>16 種組合（4 種比較，指標在左或右，兩個分支）完整寫在 <code>try_match_pkt_pointers()</code> 的 switch。<code>find_good_pkt_pointers()</code> 裡的註解只舉 4 個例子。<code>&gt;</code> 和 <code>&gt;=</code> 的差別就是 <code>range_right_open</code> 多加的 1。</p><p>所以邊界檢查要寫成指標和 <code>data_end</code> 的比較。把它改寫成 <code>len = data_end - data; if (len &lt; 14)</code> 的形式，走的是純量比較，不會更新任何指標的 <code>range</code>。這一點本章未實測：改 <code>ok_check</code> 重編即可確認。</p>', { kind: 'deep' })
 .conclude('比較指令是程式給 verifier 的證明。<b>證明只在其中一邊有效：確定封包夠長的那一邊。</b>',
   { proof: 'GDB <code>verify/run.sh ch21-check-b3</code>：<code>find_good_pkt_pointers: umax=14 right_open=0</code>。' })
 

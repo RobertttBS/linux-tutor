@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Code Walkthrough</title>
+<script>try { const t = localStorage.getItem('cs-theme'); if (t) document.documentElement.dataset.theme = t; } catch (e) {} // 沿用章節頁切換的深淺色；放在樣式前，開頁才不會閃</script>
 <style>
 :root{
   --bg:#f6f7f9; --panel:#fff; --ink:#1c2330; --mute:#616b7a; --line:#dfe3ea;
@@ -86,6 +87,7 @@ main.nocode #codeWrap{display:none}
 #code{flex:1;overflow:auto;background:var(--code-bg);font:13px/1.55 Consolas,"Cascadia Mono",monospace;border-radius:0 0 8px 8px}
 .ln{display:flex;white-space:pre;padding-right:12px}
 .ln a{flex:0 0 52px;text-align:right;padding-right:10px;color:var(--mute);text-decoration:none;user-select:none}
+.ln.act a{color:var(--ink)}
 .ln a:hover{color:var(--accent);text-decoration:underline}
 .ln.off{opacity:.35}
 .ln.act{background:var(--active);box-shadow:inset 3px 0 0 var(--accent)}
@@ -101,7 +103,7 @@ main.nocode #codeWrap{display:none}
 #say.ask{border-left-color:var(--need-ink);background:var(--need)}
 #say .hint{display:block;margin-top:6px;font-size:13px;color:var(--mute)}
 #say .acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
-#say a.drill{display:inline-block;padding:4px 12px;border-radius:6px;background:var(--accent);color:#fff;text-decoration:none;font-size:13px}
+#say a.drill{display:inline-block;padding:4px 12px;border-radius:6px;background:var(--accent);color:var(--panel);text-decoration:none;font-size:13px}
 #say .pend{display:inline-block;padding:3px 10px;border-radius:6px;border:1px dashed var(--mute);color:var(--mute);font-size:13px}
 #say details.qa{margin-top:8px;font-size:13px}
 #say details.qa summary{cursor:pointer;color:var(--need-ink)}
@@ -117,7 +119,7 @@ main.nocode #codeWrap{display:none}
 #say .cite{margin-top:6px;font-size:13px;color:var(--mute);font-family:var(--mono,monospace)}
 .depth{display:inline-flex;border:1px solid var(--line);border-radius:6px;overflow:hidden}
 .depth button{border:0;border-radius:0;padding:3px 9px;font-size:13px;background:var(--panel);color:var(--mute)}
-.depth button.on{background:var(--accent);color:#fff}
+.depth button.on{background:var(--accent);color:var(--panel)}
 .ans{margin-top:8px;padding:8px 10px;border-radius:6px;background:var(--good);color:var(--ink);font-size:14px;border-left:4px solid var(--good-ink)}
 .ans b.h{color:var(--good-ink);display:block;font-size:13px}
 #lanes{padding:8px 10px;display:flex}
@@ -268,7 +270,7 @@ td.chg{animation:fl .7s}
 footer{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 16px;border-top:1px solid var(--line);background:var(--panel)}
 footer button{border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:6px;padding:5px 12px;font:inherit;cursor:pointer}
 footer button:hover{border-color:var(--accent)}
-footer button.pri{background:var(--accent);border-color:var(--accent);color:#fff}
+footer button.pri{background:var(--accent);border-color:var(--accent);color:var(--panel)}
 footer input[type=range]{flex:1;min-width:80px;accent-color:var(--accent)}
 #count{font:13px Consolas,monospace;color:var(--mute);min-width:70px;text-align:right}
 label.tg{font-size:13px;color:var(--mute);display:flex;align-items:center;gap:4px;white-space:nowrap}
@@ -277,7 +279,16 @@ label.tg{font-size:13px;color:var(--mute);display:flex;align-items:center;gap:4p
   #left>#say{overflow:visible} #left>#codeWrap{flex:none;min-height:0}
   #code{max-height:260px} body{height:auto}
   .wide .kv{grid-template-columns:auto 1fr}
+  /* 按鈕固定在畫面底部，按「下一步」時不用離開說明；列印時不固定 */
+  footer{position:sticky;bottom:0;z-index:5}
+  html{scroll-padding-bottom:120px}
+  footer button,.phases button,.depth button{min-height:40px}
+  .depth button{min-width:40px}
+  #say a.drill{display:inline-flex;align-items:center;min-height:40px}
 }
+/* 橫放的大手機寬度超過 900px，觸控裝置一樣要好按 */
+@media (pointer:coarse){ footer button,.phases button,.depth button,label.tg{min-height:40px} }
+@media print{ footer{position:static} }
 @media (max-width:520px){
   header,main,footer{padding-left:16px;padding-right:16px}
   footer button{padding:5px 8px}
@@ -321,7 +332,7 @@ label.tg{font-size:13px;color:var(--mute);display:flex;align-items:center;gap:4p
   <label class="tg"><input type="checkbox" id="predict"> 預測模式</label>
 </footer>
 <script>
-const D = {"v":3,"kind":"intro","title":"RCU：誰碰誰的資料","lanes":null,"panels":[{"id":"map","type":"diagram","title":"角色","layout":{"boxes":[{"id":"writer","label":"寫者（拿 spinlock）","kind":"code","at":[0.6,0],"span":[2.6,0.95]},{"id":"new","label":"新讀者","kind":"code","at":[3.3,0],"span":[1.95,0.95],"value":true},{"id":"old","label":"舊讀者","kind":"code","at":[5.4,0],"span":[2.2,0.95],"value":true},{"id":"list","label":"受 RCU 保護的串列","kind":"mem","at":[2.55,1.62],"span":[3.15,0.95],"value":true},{"id":"gp","label":"寬限期","kind":"struct","at":[3.6,2.92],"span":[2.4,1.05],"fields":[{"id":"st","name":"狀態","off":""}]},{"id":"cb","label":"等著回收的舊節點","kind":"mem","at":[2.1,4.57],"span":[2.7,0.95],"value":true}],"links":[{"id":"upd","from":"writer","to":"list","kind":"mem-w","label":"改指標"},{"id":"rdo","from":"old","to":"list","kind":"mem-r","label":"走訪"},{"id":"rdn","from":"new","to":"list","kind":"mem-r","label":"走訪"},{"id":"queue","from":"writer","to":"cb","kind":"mem-w","label":"kfree_rcu","off":0.23},{"id":"qs","from":"old","to":"gp","kind":"signal","label":"離開","off":0.75},{"id":"free","from":"gp","to":"cb","kind":"signal","label":"可以釋放"}]},"show":["writer","new","old","list","gp","cb","upd","rdo","rdn","queue","qs","free","gp.st"]}],"fns":{},"steps":[{"ph":"","fn":null,"line":null,"text":"節點之間用指標相連，讀者只順著指標走。","exec":"concept","short":"串列","simple":"讀多寫少的資料放在一條串列上。","P":{"map":{"focus":["list"]}}},{"ph":"","fn":null,"line":null,"text":"\u003ccode>rcu_read_lock()\u003c/code> 只標記「我在裡面」。","exec":"concept","short":"讀者","simple":"讀者不拿鎖，直接讀。","P":{"map":{"active":["rdo","rdn"],"focus":["old","new"],"label":{"rdo":"CPU 讀 RAM","rdn":"CPU 讀 RAM"}}}},{"ph":"","fn":null,"line":null,"text":"讀者看到的不是舊版就是新版。","exec":"concept","short":"寫者","simple":"寫者不原地改，做一份新的再換指標。","P":{"map":{"active":["upd"],"focus":["writer"]}}},{"ph":"","fn":null,"line":null,"text":"所以不能馬上 \u003ccode>kfree()\u003c/code>。","exec":"concept","short":"舊節點","simple":"換下來的舊節點可能還有人在看。","P":{"map":{"active":["queue"],"focus":["cb"]}}},{"ph":"","fn":null,"line":null,"text":"這段等待叫寬限期。之後進場的人不用等。","exec":"concept","short":"寬限期","simple":"等換指標前就進場的人全部離開。","P":{"map":{"active":["qs","free"],"focus":["gp"]}}},{"ph":"","fn":null,"line":null,"text":"寫者換完指標後，有一個新讀者一直讀很久。","exec":"concept","ask":"寬限期會等這個新讀者嗎？","answer":"不會。它進場時舊節點已經摘掉，拿不到指向舊節點的指標。","short":"考考你 1","simple":"寬限期在等誰。","P":{"map":{"focus":["new"]}}},{"ph":"","fn":null,"line":null,"text":"舊讀者停在被換掉的節點上。","exec":"concept","ask":"它還能走到下一個節點嗎？","answer":"能。摘掉節點時不改它的 \u003ccode>next\u003c/code>。","link":{"href":"overview.html","label":"下一頁：完整路徑"},"short":"考考你 2","simple":"下一頁看完整路徑。","P":{"map":{"focus":["old"]}}}],"meta":{"encoding":"utf8","branch":"HEAD","commit":"87b69755cfd3","sha":"87b69755cfd30f028f8f8822a7f1ea88036f7d88","dirty":[],"generated":"2026-12-26 10:51","variant":"Linux 7.4（87b69755cfd3），arm64，build B1（PREEMPT_RCU）","scale":"概念圖，不含真實數值","gist":"讀者直接讀，寫者做新版本，舊版本等讀者散了再丟。","model":null,"notes":[],"up":null,"files":[],"config":{"path":"builds/b1/.config","hash":"fb5e04752e0cf64f"},"count":{"run":0,"model":0,"narr":0,"concept":7}}};
+const D = {"v":3,"kind":"intro","title":"RCU：誰碰誰的資料","lanes":null,"panels":[{"id":"map","type":"diagram","title":"角色","layout":{"boxes":[{"id":"writer","label":"寫者（拿 spinlock）","kind":"code","at":[0.6,0],"span":[2.6,0.95]},{"id":"new","label":"新讀者","kind":"code","at":[3.3,0],"span":[1.95,0.95],"value":true},{"id":"old","label":"舊讀者","kind":"code","at":[5.4,0],"span":[2.2,0.95],"value":true},{"id":"list","label":"受 RCU 保護的串列","kind":"mem","at":[2.55,1.62],"span":[3.15,0.95],"value":true},{"id":"gp","label":"寬限期","kind":"struct","at":[3.6,2.92],"span":[2.4,1.05],"fields":[{"id":"st","name":"狀態","off":""}]},{"id":"cb","label":"等著回收的舊節點","kind":"mem","at":[2.1,4.57],"span":[2.7,0.95],"value":true}],"links":[{"id":"upd","from":"writer","to":"list","kind":"mem-w","label":"改指標"},{"id":"rdo","from":"old","to":"list","kind":"mem-r","label":"走訪"},{"id":"rdn","from":"new","to":"list","kind":"mem-r","label":"走訪"},{"id":"queue","from":"writer","to":"cb","kind":"mem-w","label":"kfree_rcu","off":0.23},{"id":"qs","from":"old","to":"gp","kind":"signal","label":"離開","off":0.75},{"id":"free","from":"gp","to":"cb","kind":"signal","label":"可以釋放"}]},"show":["writer","new","old","list","gp","cb","upd","rdo","rdn","queue","qs","free","gp.st"]}],"fns":{},"steps":[{"ph":"","fn":null,"line":null,"text":"節點之間用指標相連，讀者只順著指標走。","exec":"concept","short":"串列","simple":"讀多寫少的資料放在一條串列上。","P":{"map":{"focus":["list"]}}},{"ph":"","fn":null,"line":null,"text":"\u003ccode>rcu_read_lock()\u003c/code> 只標記「我在裡面」。","exec":"concept","short":"讀者","simple":"讀者不拿鎖，直接讀。","P":{"map":{"active":["rdo","rdn"],"focus":["old","new"],"label":{"rdo":"CPU 讀 RAM","rdn":"CPU 讀 RAM"}}}},{"ph":"","fn":null,"line":null,"text":"讀者看到的不是舊版就是新版。","exec":"concept","short":"寫者","simple":"寫者不原地改，做一份新的再換指標。","P":{"map":{"active":["upd"],"focus":["writer"]}}},{"ph":"","fn":null,"line":null,"text":"所以不能馬上 \u003ccode>kfree()\u003c/code>。","exec":"concept","short":"舊節點","simple":"換下來的舊節點可能還有人在看。","P":{"map":{"active":["queue"],"focus":["cb"]}}},{"ph":"","fn":null,"line":null,"text":"這段等待叫寬限期。之後進場的人不用等。","exec":"concept","short":"寬限期","simple":"等換指標前就進場的人全部離開。","P":{"map":{"active":["qs","free"],"focus":["gp"]}}},{"ph":"","fn":null,"line":null,"text":"寫者換完指標後，有一個新讀者一直讀很久。","exec":"concept","ask":"寬限期需要等這個新讀者嗎？","answer":"不需要。它進場時舊節點已經摘掉，拿不到指向舊節點的指標。","short":"考考你 1","simple":"寬限期在等誰。","P":{"map":{"focus":["new"]}}},{"ph":"","fn":null,"line":null,"text":"舊讀者停在被換掉的節點上。","exec":"concept","ask":"它還能走到下一個節點嗎？","answer":"能。摘掉節點時不改它的 \u003ccode>next\u003c/code>。","link":{"href":"overview.html","label":"下一頁：完整路徑"},"short":"考考你 2","simple":"下一頁看完整路徑。","P":{"map":{"focus":["old"]}}}],"meta":{"encoding":"utf8","branch":"HEAD","commit":"87b69755cfd3","sha":"87b69755cfd30f028f8f8822a7f1ea88036f7d88","dirty":[],"generated":"2026-12-26 15:13","variant":"Linux 7.4（87b69755cfd3），arm64，build B1（PREEMPT_RCU）","scale":"概念圖，不含真實數值","gist":"讀者直接讀，寫者做新版本，舊版本等讀者散了再丟。","model":null,"notes":[],"up":null,"files":[],"config":{"path":"builds/b1/.config","hash":"fb5e04752e0cf64f"},"count":{"run":0,"model":0,"narr":0,"concept":7}}};
 const S = D.steps, M = D.meta;
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -1133,12 +1144,16 @@ $('bPlay').onclick = play;
 $('slider').oninput = e => go(+e.target.value);
 $('predict').onchange = () => { revealed.clear(); render(); };
 addEventListener('keydown', e => {
+  if (e.altKey || e.ctrlKey || e.metaKey) return; // 留給瀏覽器：上一頁、加書籤
   if (e.target.tagName === 'INPUT' && e.target.type !== 'range' && e.target.type !== 'checkbox') return;
   if (e.key === 'ArrowRight') { next(); e.preventDefault(); }
   else if (e.key === 'ArrowLeft') { go(cur - 1); e.preventDefault(); }
   else if (e.key === 'Home') go(0);
   else if (e.key === 'End') go(S.length - 1);
-  else if (e.key === ' ') { play(); e.preventDefault(); }
+  else if (e.key === ' ') {
+    if (e.target.closest?.('button,summary,a,input[type=checkbox]')) return; // 空白鍵歸目前焦點的控制項
+    play(); e.preventDefault();
+  }
   else if ((e.key === 'd' || e.key === 'D') && LAYERED) setDepth(depth % 3 + 1);
 });
 [...$('depth').children].forEach(b => b.classList.toggle('on', +b.dataset.d === depth));

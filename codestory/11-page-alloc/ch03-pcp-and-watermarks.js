@@ -84,7 +84,7 @@ P.chapter({ series: __dirname + '/series.json', n: 3 })
 .section('讓進貨量自己跟著需求長大', {
   goal: '配置一直很猛時一次多拿一些，冷清時少囤一些。',
   problem: '批量太小，還是常常要拿 <code>zone-&gt;lock</code>。批量太大，每顆 CPU 囤一大堆別人用不到的頁，而且拿鎖的時間變長。固定值兩邊不討好。' })
-.p('倉庫空了才進貨。進多少由 <code>nr_pcp_alloc()</code> 決定：')
+.p('要的那一條串列空了才進貨，其他串列有貨也不算。進多少由 <code>nr_pcp_alloc()</code> 決定：')
 .code({ file: PA, fn: 'static int nr_pcp_alloc(struct per_cpu_pages *pcp, struct zone *zone, int order)', from: 'batch = (base_batch << pcp->alloc_factor);', to: 'batch = min(batch, max_nr_alloc);', title: 'nr_pcp_alloc()（節錄）',
   focus: { b: 'batch = (base_batch << pcp->alloc_factor);', grow: 'pcp->alloc_factor++;', cap: 'batch = min(batch, max_nr_alloc);' } })
 .p('連續只配置不釋放，<code>alloc_factor</code> 就加一，下次進兩倍。一有釋放它就減半。真正進貨時拿一次鎖，搬一整批：')
@@ -155,7 +155,7 @@ P.chapter({ series: __dirname + '/series.json', n: 3 })
   edges: {}, hot: ['b3'] })
 .p('四條都從左邊開始，所以保留量不是切成幾段分給不同的人，只是各自停手的地方不同。3/8 的算法是先砍一半，再砍掉剩下的四分之一：5632 → 2816 → 2112。')
 .conclude('<b>手法：保留量分層開放，越不能失敗、越能幫忙還記憶體的人拿得越深。</b>',
-  { proof: '下面的 驗收 量到 <code>GFP_NOWAIT</code> 停在 99% of min，<code>GFP_ATOMIC</code> 接著拿到只剩約 3/8 min，也就是比 <code>NOWAIT</code> 多拿約 5/8 個 <code>min</code>。', cite: [PA, '__GFP_HIGH allows access to 50% of the min reserve as well'] })
+  { proof: '下面的 驗收 量到 <code>GFP_NOWAIT</code> 停在 99% of min，<code>GFP_ATOMIC</code> 接著拿到只剩約 3/8 min。99% 是和當時抬高後的 <code>min</code>（7168）比，3/8 是和開機時的 <code>min</code>（5632）比。', cite: [PA, '__GFP_HIGH allows access to 50% of the min reserve as well'] })
 
 .verify('<p>module <code>mode=reserve</code> 先用 <code>GFP_NOWAIT</code> 拿到失敗，再用 <code>GFP_ATOMIC</code> 拿到失敗，記下停下來時的空閒頁（扣掉 CMA 區），最後全部還回去。<code>nopcp=1</code> 把 pcp 暫時改成一次只進 1 頁（只限這個實驗）。SMP=1。<code>run.sh</code> 依序跑所有 mode，看 <code>mode=reserve</code> 那兩段。頁數每次開機都略有不同。</p>' +
   '<pre>tools/module.sh apps/ch11-lab b1\ntools/vm.sh env SMP=1 MODS=apps/ch11-lab/mm11.ko TEST=apps/ch11-lab/run.sh tools/qemu.sh b1</pre>' +

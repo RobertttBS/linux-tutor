@@ -47,9 +47,9 @@ P.chapter({ series, n: 1 })
 .p('指令裡放偏移的 <code>off</code> 欄位是 16 bit，所以偏移超過 32767 就不能這樣改。改 <code>off</code> 的是這一段：')
 .code({ file: RELO, fn: 'int bpf_core_patch_insn(const char *prog_name, struct bpf_insn *insn,', from: 'case BPF_LDX:', to: 'orig_val = insn->off;',
   focus: { poi: { has: 'return bpf_core_poison_insn(prog_name, relo_idx, insn, insn_idx);', near: 1089 }, val: 'if (res->validate && insn->off != orig_val) {', big: 'if (new_val > SHRT_MAX) {' } })
-.p('三個保護各解決一種錯。指令裡原本的值和預期不符，代表紀錄和指令對不上，直接失敗。新偏移放不進 16 bit，也失敗。欄位在目標 kernel<b>不存在</b>時不失敗，而是把指令「下毒」：換成一個呼叫不存在 helper 的指令。')
+.p('三個保護各解決一種錯。指令裡原本的值和預期不符，代表紀錄和指令對不上，直接失敗。新偏移放不進 16 bit，也失敗。欄位在目標 kernel <b>不存在</b>時不失敗，而是把指令「下毒」：換成一個呼叫不存在 helper 的指令。')
 .aside('<p>下毒而不報錯是為了這種寫法：<code>if (bpf_core_field_exists(t-&gt;newfield)) 讀 newfield;</code>。在舊 kernel 上這個分支永遠不走。verifier 不會走到死掉的分支，所以毒指令不造成影響。如果分支其實走得到，verifier 就會在那條指令拒絕。</p><p>同一份 <code>relo_core.c</code> 也編進 kernel（<code>kernel/bpf/relo_core.c</code> 整個檔就是 <code>#include</code> 它）。kernel 版給 light skeleton 使用：載入程式本身是一支 BPF 程式時，沒有使用者空間的 libbpf 可用，改由 <code>bpf_check_core_relo()</code> 呼叫 <code>bpf_core_apply()</code> 來做。</p>', { kind: 'deep' })
-.p('CO-RE（Compile Once, Run Everywhere）就是這整套。它只處理「同名成員換位置或大小」。成員改名、語意改變、函式消失，它都救不了。')
+.p('CO-RE（Compile Once, Run Everywhere）就是這整套。它靠名字比對。能自動修正的是同名成員換位置或大小，也能查欄位、型別、enum 值在不在。成員改名、語意改變、函式消失，它都救不了。')
 .conclude('<b>手法：把會變的常數延後到載入時決定，並在編譯時留下「怎麼重算」的紀錄。</b>',
   { proof: 'libbpf 印 <code>matching candidate #0 &lt;byte_off&gt; [166803] struct task_struct.tgid (0:87 @ offset 1660)</code> 和 <code>patched insn #1 (LDX/ST/STX) off 4 -&gt; 1660</code>。', cite: ['kernel/bpf/relo_core.c', '#include "../../tools/lib/bpf/relo_core.c"'] })
 
@@ -105,7 +105,7 @@ P.chapter({ series, n: 1 })
 .p('一旦有了 id，別的行程就能用 <code>BPF_PROG_GET_FD_BY_ID</code> 拿到它。所以註解要求：所有通知要在建 fd 之前做完，之後的錯誤處理只能用 <code>bpf_prog_put()</code> 放掉引用，不能直接釋放。')
 .p('fd 背後是一個匿名 inode。關掉 fd 就是放掉一個引用：')
 .code({ file: SYS, fn: 'int bpf_prog_new_fd(struct bpf_prog *prog)', focus: { anon: 'return anon_inode_getfd("bpf-prog", &bpf_prog_fops, prog,' } })
-.p('除了 fd，還有兩種東西能持有引用：掛載（attach 或 <code>bpf_link</code>），以及 pin 到 bpffs 的檔案。引用歸零才釋放，而且分兩步：')
+.p('除了 fd，常見的持有者還有兩種：掛載（attach 或 <code>bpf_link</code>），以及 pin 到 bpffs 的檔案。放進 prog array（tail call 用）也算。引用歸零才釋放，而且分兩步：')
 .code({ file: SYS, fn: 'static void __bpf_prog_put_noref(struct bpf_prog *prog, bool deferred)', from: 'if (deferred) {', to: '__bpf_prog_put_rcu(&prog->aux->rcu);', toNear: 2504, title: '__bpf_prog_put_noref()（節錄）',
   focus: { rcu: 'call_rcu(&prog->aux->rcu, __bpf_prog_put_rcu);', sl: 'call_rcu_tasks_trace(&prog->aux->rcu, __bpf_prog_put_rcu);' } })
 .p('引用歸零時，可能還有 CPU 正在跑這支程式。執行端不拿引用，只靠 RCU 的讀端保護。所以機器碼要等一個寬限期（grace period）才能收。會睡的程式用另一種 RCU，它的讀者可以睡，所以改用 <code>call_rcu_tasks_trace()</code> 等。掛過 trampoline 的程式要先多等一段（<code>call_rcu_tasks()</code>），因為可能有 task 停在 trampoline 裡，還沒進到讀端保護。')

@@ -122,7 +122,7 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
 .section('用追蹤事件看一次喚醒到切換', {
   goal: '能在自己的系統上分辨「回 user 時換」和「在 kernel 中被搶」。',
   problem: '前面講的旗標看不到。要有一個不用 GDB 的方法。' })
-.p('ftrace 的 <code>sched_waking</code> 和 <code>sched_switch</code> 事件夠用。CPU 1 上放一個 shell 空轉迴圈，再讓 <code>sleep 1</code> 在同一顆 CPU 上醒來。腳本是 <code>apps/ch06-lab/trace-wake.sh</code>，輸出節錄（時間省略）：')
+.p('ftrace 的 <code>sched_waking</code> 和 <code>sched_switch</code> 事件夠用。CPU 1 上放一個 shell 空轉迴圈，再讓 <code>sleep 1</code> 在同一顆 CPU 上醒來。腳本是 <code>apps/ch06-lab/trace-wake.sh</code>，用 <code>tools/vm.sh env TEST=apps/ch06-lab/trace-wake.sh tools/qemu.sh b1</code> 執行（這行指令未驗證）。輸出節錄（時間省略）：')
 .p('<code>sh  [001] d.h2.  sched_waking: comm=sleep target_cpu=001</code><br><code>sh  [001] d..2.  sched_switch: prev_comm=sh prev_state=R ==&gt; next_comm=sleep</code><br><code>sleep [001] d..2.  sched_switch: prev_comm=sleep prev_state=R+ ==&gt; next_comm=sh</code>')
 .p('第一行的 <code>h</code> 表示在硬中斷裡喚醒（睡眠計時器）。第二行 <code>sh</code> 狀態是 <code>R</code>：它在回 user 前經由 <code>schedule()</code> 讓出。第三行 <code>R+</code> 的加號表示經由搶佔（<code>SM_PREEMPT</code>）被換下：<code>sleep</code> 當時在 kernel 裡。')
 .code({ file: 'include/trace/events/sched.h', fn: 'static inline long __trace_sched_switch_state(bool preempt,', focus: { p: 'if (preempt)' } })

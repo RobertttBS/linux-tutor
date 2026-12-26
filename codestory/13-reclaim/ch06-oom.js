@@ -42,7 +42,7 @@ P.chapter({ series: __dirname + '/series.json', n: 6 })
 .section('先確認真的沒希望了', {
   goal: '不因為一時收不到就殺行程，也不無限重試下去。',
   problem: '「這一輪回收沒收到」可能只是頁正在寫回、或被別的 CPU 搶走。太早放棄會誤殺；一直重試，系統看起來就是當機。' })
-.p('配置的慢路徑（Ch11 第 4 回）每輪回收、compaction 之後問 <code>should_reclaim_retry()</code>。它有兩個停止條件：')
+.p('這一節和下一節講全機記憶體不夠時的入口。配置的慢路徑（Ch11 第 4 回）每輪回收、compaction 之後問 <code>should_reclaim_retry()</code>。它有兩個停止條件：')
 .code({ file: PA, fn: 'should_reclaim_retry(gfp_t gfp_mask, unsigned order,', title: 'should_reclaim_retry()（節錄）', from: 'if (did_some_progress && order <= PAGE_ALLOC_COSTLY_ORDER &&', to: 'if (wmark) {', skip: [['if (cpusets_enabled() &&', 'continue;']], focus: {
     reset: '*no_progress_loops = 0;', max: 'if (*no_progress_loops > MAX_RECLAIM_RETRIES)', hope: 'wmark = __zone_watermark_ok(zone, order, min_wmark,' } })
 .p('第一：<b>連續</b>太多輪（超過 16 次）沒有進展。小配置只要有收到東西，計數就歸零。第二：就算把所有可回收的頁都收掉，也過不了 min 水位。')
@@ -56,8 +56,9 @@ P.chapter({ series: __dirname + '/series.json', n: 6 })
 .code({ file: PA, fn: '__alloc_pages_may_oom(gfp_t gfp_mask, unsigned int order,', title: '__alloc_pages_may_oom()（節錄：進場條件）', from: 'if (!mutex_trylock(&oom_lock)) {', to: 'if (gfp_mask & (__GFP_RETRY_MAYFAIL | __GFP_THISNODE))', focus: {
     lock: 'if (!mutex_trylock(&oom_lock)) {', again: 'page = get_page_from_freelist((gfp_mask | __GFP_HARDWALL) &', order: 'if (order > PAGE_ALLOC_COSTLY_ORDER)', may: 'if (gfp_mask & (__GFP_RETRY_MAYFAIL | __GFP_THISNODE))' } })
 .p('搶不到 <code>oom_lock</code> 就睡一下再重試，當作別人在替你製造進展。搶到的人還要<b>再配一次</b>（用 high 水位）：也許剛死掉一個行程。order 大於 3、帶 <code>__GFP_RETRY_MAYFAIL</code> 之類的配置不會走到殺人那一步，多半以 NULL 收場。')
+.p('cgroup 超限走另一個入口：<code>mem_cgroup_out_of_memory()</code> 排隊等同一把 <code>oom_lock</code>，拿到後先重查 cgroup 有沒有空間，還是不夠才進 <code>out_of_memory()</code>。重試次數也由 cgroup 記帳那邊自己數。', { cite: ['mm/memcontrol.c', 'if (mutex_lock_killable(&oom_lock))'] })
 .aside('<p>給寫 driver 的人：大塊配置失敗是正常路徑，回傳值一定要檢查。小塊 <code>GFP_KERNEL</code> 配置很少回 NULL，是因為背後有 OOM killer，但「很少」不是「不會」：例如目前行程已被選為受害者且保留也用完時。</p>', { kind: 'warn' })
-.conclude('<b>手法：trylock 加上鎖後重查。</b>沒搶到的人不排隊殺人，搶到的人先確認問題還在。',
+.conclude('<b>手法：trylock 加上鎖後重查。</b>全機入口沒搶到的人不排隊殺人，搶到的人先確認問題還在。',
   { proof: '原始碼。', cite: [PA, 'if (!mutex_trylock(&oom_lock)) {'] })
 
 .section('挑殺了最划算的那個', {

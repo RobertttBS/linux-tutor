@@ -119,9 +119,9 @@ P.chapter({ series, n: 6 })
     { say: 'CPU 0 也要睡了。它是最後一個，所以拿到群組最早的 300，把自己的硬體排到 300。', line: 1, set: { t: { label: '時間 150' }, c0: { sub: '睡，硬體排 300', tone: 'mute' } }, show: ['give'], hide: ['reg'], hot: ['give', 'c0'] },
     { say: '300 到了，硬體叫醒 CPU 0。CPU 1 沒有被叫醒。', set: { t: { label: '時間 300' }, c0: { sub: '被硬體叫醒', tone: 'ok' } }, hide: ['give'], hot: ['c0'] },
     { say: 'CPU 0 再代跑一次。CPU 1 的 timer 都跑完了，它從頭到尾沒醒。', line: 7, set: { w: { sub: '空' }, g: { sub: '沒有下一支', tone: 'plain' } }, show: ['run'], hot: ['run', 'w'] } ] })
-.p('代跑的呼叫順序是 <code>run_timer_softirq()</code> → <code>tmigr_handle_remote()</code> → <code>tmigr_handle_remote_cpu()</code> → <code>timer_expire_remote()</code>。第 2、6 步是上一節的 <code>tmigr_cpu_deactivate()</code>，第 3 步的判斷在第 6 節；第 6–8 步依原始碼，沒有實測。')
+.p('代跑的呼叫順序是 <code>run_timer_softirq()</code> → <code>tmigr_handle_remote()</code> → <code>tmigr_handle_remote_cpu()</code> → <code>timer_expire_remote()</code>。第 2、6 步是上一節的 <code>tmigr_cpu_deactivate()</code>，第 3 步的判斷在第 6 節；第 4、5 步的「CPU 1 還在睡」、第 5 步由 CPU 0 登記，以及第 6–8 步依原始碼，沒有實測。')
 .conclude('<b>callback 裡的 <code>smp_processor_id()</code> 是代跑者，不是排入者。</b>',
-  { proof: '<code>test=remote</code>：一般 timer <code>armed on cpu1, ran on cpu0</code>，pinned 的 <code>ran on cpu1</code>，五輪都一樣。trace 看到 <code>tmigr_handle_remote_cpu: cpu=1</code> 在 CPU 0 上。' })
+  { proof: '<code>test=remote</code>：一般 timer <code>armed on cpu1, ran on cpu0</code>，pinned 的 <code>ran on cpu1</code>，五輪都一樣。trace 看到 <code>tmigr_handle_remote_cpu: cpu=1</code> 在 CPU 0 上（<code>apps/ch16-lab/trace.sh</code>，輸出在 <code>output-trace-b1.txt</code>）。' })
 
 .section('醒來時不必去樹上刪事件', {
   goal: 'CPU 離開 idle 的路徑很短。',
@@ -161,7 +161,7 @@ P.chapter({ series, n: 6 })
 .aside('<p>別被名字騙了。<code>/proc/sys/kernel/timer_migration</code> 寫 0 <b>只影響 hrtimer</b>：它控制的 <code>timers_migration_enabled</code> 只有 <code>hrtimer.c</code> 在看。<code>timer_list</code> 的代跑看的是 <code>is_timers_nohz_active()</code>，寫 0 之後照樣發生。要排除 <code>timer_list</code> 代跑是不是 bug 成因，用 <code>TIMER_PINNED</code>，或開機加 <code>nohz=off</code>。</p>', { kind: 'warn' })
 .p('CPU 下線時，它的 timer 由 <code>timers_dead_cpu()</code> 搬走，pinned 的也不例外。所以 pinned 保證的是「不因省電搬走」，不是「永遠在這顆」。', { cite: [TM, 'int timers_dead_cpu(unsigned int cpu)'] })
 .conclude('<b>手法：需要位置保證就明講</b>，不要靠觀察到的行為。',
-  { proof: '實測 <code>test=remote</code>：寫 <code>timer_migration=0</code> 後，一般 timer 仍是 5 輪都 <code>ran on cpu0</code>；改用 <code>nohz=off</code> 後在 CPU 1 執行。', cite: [[TM, 'if (is_timers_nohz_active())'], ['kernel/time/hrtimer.c', 'if (static_branch_likely(&timers_migration_enabled) && !pinned)']] })
+  { proof: '實測 <code>test=remote</code>：寫 <code>timer_migration=0</code> 後，一般 timer 仍是 5 輪都 <code>ran on cpu0</code>（<code>apps/ch16-lab/nomig.sh</code>，輸出在 <code>output-nomig-b1.txt</code>）。改用 <code>run.sh</code> 加開機參數 <code>nohz=off</code>，就在 CPU 1 執行（<code>output-nohz-remote-b1.txt</code>）。', cite: [[TM, 'if (is_timers_nohz_active())'], ['kernel/time/hrtimer.c', 'if (static_branch_likely(&timers_migration_enabled) && !pinned)']] })
 
-.verify('<p><code>tools/vm.sh env MODS=apps/ch16-lab/lab.ko TEST=apps/ch16-lab/run.sh tools/qemu.sh b1</code>（<code>test=remote</code>：CPU 0 跑忙迴圈，CPU 1 排完 timer 就睡）：</p><pre>ch16 remote plain  armed on cpu1, ran on cpu0, late=4\nch16 remote pinned armed on cpu1, ran on cpu1, late=8</pre><p>可以搬的 timer 沒有叫醒 CPU 1。釘住的把它叫醒了。整章的結構到齊：硬體、讀時間、wheel、hrtimer、停 tick、代跑。</p>')
+.verify('<p><code>tools/vm.sh env MODS=apps/ch16-lab/lab.ko TEST=apps/ch16-lab/run.sh tools/qemu.sh b1</code>（<code>test=remote</code>：CPU 0 跑忙迴圈，CPU 1 排完 timer 就睡）：</p><pre>ch16 remote plain  armed on cpu1, ran on cpu0, late=4\nch16 remote pinned armed on cpu1, ran on cpu1, late=8</pre><p>可以搬的 timer 由 CPU 0 執行，釘住的在 CPU 1 執行。依原始碼，代跑不需要叫醒 CPU 1；CPU 1 當時是否一直睡著，未確認。整章的結構到齊：硬體、讀時間、wheel、hrtimer、停 tick、代跑。</p>')
 .emit();

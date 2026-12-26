@@ -18,6 +18,9 @@ async function mintToken({ cfg, setup, now = Date.now(), fetchImpl = fetch }) {
     headers: { 'content-type': 'application/json', 'x-goog-api-key': cfg.key },
     body: JSON.stringify({ uses: 1, newSessionExpireTime: iso(2 * 60e3), expireTime: iso(30 * 60e3), bidiGenerateContentSetup: setup, fieldMask: fieldMask(setup) }),
     signal: AbortSignal.timeout(15000),
+  }).catch(e => {
+    console.error(`連不到 Google：${e.cause?.code || e.cause?.message || e.name}`);
+    throw Object.assign(new Error('連不到 Google，請檢查網路後再試一次'), { status: 502 });
   });
   const body = await res.json().catch(() => ({}));
   if (!res.ok || !body.name) {

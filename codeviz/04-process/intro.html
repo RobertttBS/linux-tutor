@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Code Walkthrough</title>
+<script>try { const t = localStorage.getItem('cs-theme'); if (t) document.documentElement.dataset.theme = t; } catch (e) {} // 沿用章節頁切換的深淺色；放在樣式前，開頁才不會閃</script>
 <style>
 :root{
   --bg:#f6f7f9; --panel:#fff; --ink:#1c2330; --mute:#616b7a; --line:#dfe3ea;
@@ -86,6 +87,7 @@ main.nocode #codeWrap{display:none}
 #code{flex:1;overflow:auto;background:var(--code-bg);font:13px/1.55 Consolas,"Cascadia Mono",monospace;border-radius:0 0 8px 8px}
 .ln{display:flex;white-space:pre;padding-right:12px}
 .ln a{flex:0 0 52px;text-align:right;padding-right:10px;color:var(--mute);text-decoration:none;user-select:none}
+.ln.act a{color:var(--ink)}
 .ln a:hover{color:var(--accent);text-decoration:underline}
 .ln.off{opacity:.35}
 .ln.act{background:var(--active);box-shadow:inset 3px 0 0 var(--accent)}
@@ -101,7 +103,7 @@ main.nocode #codeWrap{display:none}
 #say.ask{border-left-color:var(--need-ink);background:var(--need)}
 #say .hint{display:block;margin-top:6px;font-size:13px;color:var(--mute)}
 #say .acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
-#say a.drill{display:inline-block;padding:4px 12px;border-radius:6px;background:var(--accent);color:#fff;text-decoration:none;font-size:13px}
+#say a.drill{display:inline-block;padding:4px 12px;border-radius:6px;background:var(--accent);color:var(--panel);text-decoration:none;font-size:13px}
 #say .pend{display:inline-block;padding:3px 10px;border-radius:6px;border:1px dashed var(--mute);color:var(--mute);font-size:13px}
 #say details.qa{margin-top:8px;font-size:13px}
 #say details.qa summary{cursor:pointer;color:var(--need-ink)}
@@ -117,7 +119,7 @@ main.nocode #codeWrap{display:none}
 #say .cite{margin-top:6px;font-size:13px;color:var(--mute);font-family:var(--mono,monospace)}
 .depth{display:inline-flex;border:1px solid var(--line);border-radius:6px;overflow:hidden}
 .depth button{border:0;border-radius:0;padding:3px 9px;font-size:13px;background:var(--panel);color:var(--mute)}
-.depth button.on{background:var(--accent);color:#fff}
+.depth button.on{background:var(--accent);color:var(--panel)}
 .ans{margin-top:8px;padding:8px 10px;border-radius:6px;background:var(--good);color:var(--ink);font-size:14px;border-left:4px solid var(--good-ink)}
 .ans b.h{color:var(--good-ink);display:block;font-size:13px}
 #lanes{padding:8px 10px;display:flex}
@@ -268,7 +270,7 @@ td.chg{animation:fl .7s}
 footer{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 16px;border-top:1px solid var(--line);background:var(--panel)}
 footer button{border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:6px;padding:5px 12px;font:inherit;cursor:pointer}
 footer button:hover{border-color:var(--accent)}
-footer button.pri{background:var(--accent);border-color:var(--accent);color:#fff}
+footer button.pri{background:var(--accent);border-color:var(--accent);color:var(--panel)}
 footer input[type=range]{flex:1;min-width:80px;accent-color:var(--accent)}
 #count{font:13px Consolas,monospace;color:var(--mute);min-width:70px;text-align:right}
 label.tg{font-size:13px;color:var(--mute);display:flex;align-items:center;gap:4px;white-space:nowrap}
@@ -277,7 +279,16 @@ label.tg{font-size:13px;color:var(--mute);display:flex;align-items:center;gap:4p
   #left>#say{overflow:visible} #left>#codeWrap{flex:none;min-height:0}
   #code{max-height:260px} body{height:auto}
   .wide .kv{grid-template-columns:auto 1fr}
+  /* 按鈕固定在畫面底部，按「下一步」時不用離開說明；列印時不固定 */
+  footer{position:sticky;bottom:0;z-index:5}
+  html{scroll-padding-bottom:120px}
+  footer button,.phases button,.depth button{min-height:40px}
+  .depth button{min-width:40px}
+  #say a.drill{display:inline-flex;align-items:center;min-height:40px}
 }
+/* 橫放的大手機寬度超過 900px，觸控裝置一樣要好按 */
+@media (pointer:coarse){ footer button,.phases button,.depth button,label.tg{min-height:40px} }
+@media print{ footer{position:static} }
 @media (max-width:520px){
   header,main,footer{padding-left:16px;padding-right:16px}
   footer button{padding:5px 8px}
@@ -321,7 +332,7 @@ label.tg{font-size:13px;color:var(--mute);display:flex;align-items:center;gap:4p
   <label class="tg"><input type="checkbox" id="predict"> 預測模式</label>
 </footer>
 <script>
-const D = {"v":3,"kind":"intro","title":"fork：誰被複製，誰被共用","lanes":null,"panels":[{"id":"map","type":"diagram","title":"角色","layout":{"boxes":[{"id":"pmm","label":"父行程的 mm","kind":"struct","at":[0,0],"span":[2.45,0.95],"value":true},{"id":"cmm","label":"子行程的 mm","kind":"struct","at":[2.6,0],"span":[2.1,0.95],"value":true},{"id":"tlb","label":"TLB","kind":"hw","at":[0,1.08],"span":[2.45,0.95],"value":true},{"id":"fork","label":"fork 路徑（dup_mmap）","kind":"code","at":[0,2.78],"span":[4.7,0.65]},{"id":"ppt","label":"父的 page table","kind":"mem","at":[0,4.18],"span":[1.87,0.95],"value":true},{"id":"cpt","label":"子的 page table","kind":"mem","at":[2.83,4.18],"span":[1.87,0.95],"value":true},{"id":"ram","label":"實體頁（folio）","kind":"mem","at":[1.2,5.88],"span":[2.3,0.95],"value":true},{"id":"fault","label":"缺頁路徑（do_wp_page）","kind":"code","at":[0,7.58],"span":[4.7,0.65]}],"links":[{"id":"dupvma","from":"fork","to":"cmm","kind":"mem-w","label":"複製 VMA 樹"},{"id":"wrp","from":"fork","to":"ppt","kind":"mem-w","label":"改唯讀"},{"id":"setc","from":"fork","to":"cpt","kind":"mem-w","label":"填 PTE"},{"id":"flush","from":"fork","to":"tlb","kind":"signal","label":"flush"},{"id":"ref","from":"fork","to":"ram","kind":"mem-w","label":"加參考"},{"id":"rd","from":"fault","to":"ram","kind":"mem-r","label":"檢查參考","off":0.3},{"id":"cp","from":"fault","to":"ram","kind":"mem-w","label":"複製頁","off":0.7},{"id":"putref","from":"fault","to":"ram","kind":"mem-w","label":"放參考","off":0.5},{"id":"newpte","from":"fault","to":"cpt","kind":"mem-w","label":"換 PTE","off":0.75},{"id":"pw","from":"fault","to":"ppt","kind":"mem-w","label":"改回可寫","off":0.25}]},"show":["pmm","cmm","tlb","fork","ppt","cpt","ram","fault","dupvma","wrp","setc","flush","ref","rd","cp","putref","newpte","pw"]}],"fns":{},"steps":[{"ph":"","fn":null,"line":null,"text":"\u003ccode>mm_struct\u003c/code> 持有一棵存 VMA 的 maple tree。VMA 說明哪段位址合法、能不能寫、背後是什麼。","exec":"concept","short":"位址空間","simple":"每個行程有一份位址區間的目錄。","P":{"map":{"focus":["pmm"]}}},{"ph":"","fn":null,"line":null,"text":"目錄是「應該怎樣」，page table 是「目前硬體看到的樣子」。page table 可以是空的，存取時 fault 再填。","exec":"concept","short":"page table","simple":"page table 把虛擬位址對到實體頁，還記錄能不能寫。","P":{"map":{"focus":["ppt","ram"]}}},{"ph":"","fn":null,"line":null,"text":"改了 PTE 的權限之後，必須讓 TLB 裡的舊內容失效。","exec":"concept","short":"TLB","simple":"CPU 會快取翻譯結果。","P":{"map":{"focus":["tlb"]}}},{"ph":"","fn":null,"line":null,"text":"\u003ccode>dup_mmap()\u003c/code> 複製 VMA，需要的部分複製 page table 並改唯讀。","exec":"concept","short":"fork","simple":"建立子行程時複製目錄，不複製資料頁。","P":{"map":{"active":["dupvma","wrp","setc"],"focus":["fork"]}}},{"ph":"","fn":null,"line":null,"text":"寫唯讀的 COW 頁會 fault，\u003ccode>do_wp_page()\u003c/code> 決定複製或重用。","exec":"concept","short":"寫入","simple":"誰先寫，誰付複製的代價。","P":{"map":{"active":["cp","newpte"],"focus":["fault"]}}},{"ph":"","fn":null,"line":null,"text":"PTE 不可寫，不一定代表這段記憶體不准寫。","exec":"concept","ask":"kernel 怎麼分辨「真的不准寫」和「COW」？","answer":"看 VMA。VMA 允許寫而 PTE 不可寫，就是 kernel 自己拿掉的權限。VMA 不允許寫就送 \u003ccode>SIGSEGV\u003c/code>。","short":"考考你 1","simple":"唯讀有兩種原因。","P":{"map":{"focus":["pmm"]}}},{"ph":"","fn":null,"line":null,"text":"fork 之後父行程寫一頁會怎樣？","exec":"concept","ask":"父行程寫自己的變數，也會 fault 嗎？","answer":"會。fork 把父的 PTE 也改成唯讀了。","link":{"href":"overview.html","label":"下一頁：完整路徑"},"short":"考考你 2","simple":"下一頁看完整路徑。","P":{"map":{"focus":["ppt"]}}}],"meta":{"encoding":"utf8","branch":"HEAD","commit":"87b69755cfd3","sha":"87b69755cfd30f028f8f8822a7f1ea88036f7d88","dirty":[],"generated":"2026-12-26 10:51","variant":"Linux 7.4（87b69755cfd3），arm64，build B1","scale":"概念圖，不含真實數值","gist":"目錄複製、資料共用、寫入時才分家。","model":null,"notes":[],"up":null,"files":[],"config":{"path":"builds/b1/.config","hash":"fb5e04752e0cf64f"},"count":{"run":0,"model":0,"narr":0,"concept":7}}};
+const D = {"v":3,"kind":"intro","title":"fork：誰被複製，誰被共用","lanes":null,"panels":[{"id":"map","type":"diagram","title":"角色","layout":{"boxes":[{"id":"pmm","label":"父行程的 mm","kind":"struct","at":[0,0],"span":[2.45,0.95],"value":true},{"id":"cmm","label":"子行程的 mm","kind":"struct","at":[2.6,0],"span":[2.1,0.95],"value":true},{"id":"tlb","label":"TLB","kind":"hw","at":[0,1.08],"span":[2.45,0.95],"value":true},{"id":"fork","label":"fork 路徑（dup_mmap）","kind":"code","at":[0,2.78],"span":[4.7,0.65]},{"id":"ppt","label":"父的 page table","kind":"mem","at":[0,4.18],"span":[1.87,0.95],"value":true},{"id":"cpt","label":"子的 page table","kind":"mem","at":[2.83,4.18],"span":[1.87,0.95],"value":true},{"id":"ram","label":"實體頁（folio）","kind":"mem","at":[1.2,5.88],"span":[2.3,0.95],"value":true},{"id":"fault","label":"缺頁路徑（do_wp_page）","kind":"code","at":[0,7.58],"span":[4.7,0.65]}],"links":[{"id":"dupvma","from":"fork","to":"cmm","kind":"mem-w","label":"複製 VMA 樹"},{"id":"wrp","from":"fork","to":"ppt","kind":"mem-w","label":"改唯讀"},{"id":"setc","from":"fork","to":"cpt","kind":"mem-w","label":"填 PTE"},{"id":"flush","from":"fork","to":"tlb","kind":"signal","label":"flush"},{"id":"ref","from":"fork","to":"ram","kind":"mem-w","label":"加參考"},{"id":"rd","from":"fault","to":"ram","kind":"mem-r","label":"檢查參考","off":0.3},{"id":"cp","from":"fault","to":"ram","kind":"mem-w","label":"複製頁","off":0.7},{"id":"putref","from":"fault","to":"ram","kind":"mem-w","label":"放參考","off":0.5},{"id":"newpte","from":"fault","to":"cpt","kind":"mem-w","label":"換 PTE","off":0.75},{"id":"pw","from":"fault","to":"ppt","kind":"mem-w","label":"改回可寫","off":0.25}]},"show":["pmm","cmm","tlb","fork","ppt","cpt","ram","fault","dupvma","wrp","setc","flush","ref","rd","cp","putref","newpte","pw"]}],"fns":{},"steps":[{"ph":"","fn":null,"line":null,"text":"\u003ccode>mm_struct\u003c/code> 持有一棵存 VMA 的 maple tree。VMA 說明哪段位址合法、能不能寫、背後是什麼。","exec":"concept","short":"位址空間","simple":"每個行程有一份位址區間的目錄。","P":{"map":{"focus":["pmm"]}}},{"ph":"","fn":null,"line":null,"text":"目錄是「應該怎樣」，page table 是「目前硬體看到的樣子」。page table 可以是空的，存取時 fault 再填。","exec":"concept","short":"page table","simple":"page table 把虛擬位址對到實體頁，還記錄能不能寫。","P":{"map":{"focus":["ppt","ram"]}}},{"ph":"","fn":null,"line":null,"text":"改了 PTE 的權限之後，必須讓 TLB 裡的舊內容失效。","exec":"concept","short":"TLB","simple":"CPU 會快取翻譯結果。","P":{"map":{"focus":["tlb"]}}},{"ph":"","fn":null,"line":null,"text":"\u003ccode>dup_mmap()\u003c/code> 複製 VMA，需要的部分複製 page table 並改唯讀。","exec":"concept","short":"fork","simple":"建立子行程時複製目錄，不複製資料頁。","P":{"map":{"active":["dupvma","wrp","setc"],"focus":["fork"]}}},{"ph":"","fn":null,"line":null,"text":"寫唯讀的 COW 頁會 fault，\u003ccode>do_wp_page()\u003c/code> 決定複製或重用。","exec":"concept","short":"寫入","simple":"誰先寫，誰付複製的代價。","P":{"map":{"active":["cp","newpte"],"focus":["fault"]}}},{"ph":"","fn":null,"line":null,"text":"PTE 不可寫，不一定代表這段記憶體不准寫。","exec":"concept","ask":"kernel 怎麼分辨「真的不准寫」和「COW」？","answer":"看 VMA。VMA 允許寫而 PTE 不可寫，就是 kernel 自己拿掉的權限。VMA 不允許寫就送 \u003ccode>SIGSEGV\u003c/code>。","short":"考考你 1","simple":"唯讀有兩種原因。","P":{"map":{"focus":["pmm"]}}},{"ph":"","fn":null,"line":null,"text":"fork 之後父行程寫一頁會怎樣？","exec":"concept","ask":"父行程寫自己的變數，也會 fault 嗎？","answer":"會。fork 把父的 PTE 也改成唯讀了。","link":{"href":"overview.html","label":"下一頁：完整路徑"},"short":"考考你 2","simple":"下一頁看完整路徑。","P":{"map":{"focus":["ppt"]}}}],"meta":{"encoding":"utf8","branch":"HEAD","commit":"87b69755cfd3","sha":"87b69755cfd30f028f8f8822a7f1ea88036f7d88","dirty":[],"generated":"2026-12-26 15:13","variant":"Linux 7.4（87b69755cfd3），arm64，build B1","scale":"概念圖，不含真實數值","gist":"目錄複製、資料共用、寫入時才分家。","model":null,"notes":[],"up":null,"files":[],"config":{"path":"builds/b1/.config","hash":"fb5e04752e0cf64f"},"count":{"run":0,"model":0,"narr":0,"concept":7}}};
 const S = D.steps, M = D.meta;
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -1133,12 +1144,16 @@ $('bPlay').onclick = play;
 $('slider').oninput = e => go(+e.target.value);
 $('predict').onchange = () => { revealed.clear(); render(); };
 addEventListener('keydown', e => {
+  if (e.altKey || e.ctrlKey || e.metaKey) return; // 留給瀏覽器：上一頁、加書籤
   if (e.target.tagName === 'INPUT' && e.target.type !== 'range' && e.target.type !== 'checkbox') return;
   if (e.key === 'ArrowRight') { next(); e.preventDefault(); }
   else if (e.key === 'ArrowLeft') { go(cur - 1); e.preventDefault(); }
   else if (e.key === 'Home') go(0);
   else if (e.key === 'End') go(S.length - 1);
-  else if (e.key === ' ') { play(); e.preventDefault(); }
+  else if (e.key === ' ') {
+    if (e.target.closest?.('button,summary,a,input[type=checkbox]')) return; // 空白鍵歸目前焦點的控制項
+    play(); e.preventDefault();
+  }
   else if ((e.key === 'd' || e.key === 'D') && LAYERED) setDepth(depth % 3 + 1);
 });
 [...$('depth').children].forEach(b => b.classList.toggle('on', +b.dataset.d === depth));

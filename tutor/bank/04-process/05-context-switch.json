@@ -290,7 +290,7 @@
             {
               "text": "替乙收尾，因為甲當初切換到乙",
               "misconception": "把睡前的 next 當成剛離開的 task",
-              "why": "乙記在 `next`，不是 `prev`。而且乙早就離開 CPU 了。"
+              "why": "乙記在 `next`，不是 `prev`。"
             },
             {
               "text": "替甲自己收尾，丙沒有人收",
@@ -309,27 +309,27 @@
         },
         {
           "id": "s3-c2",
-          "q": "只有一顆 CPU。甲切換到乙，乙切換到丙。丙執行完退出，做最後一次切換，換回甲。沒有別人在讀丙的 kernel stack。這塊 stack 由誰放掉？",
+          "q": "只有一顆 CPU。甲切換到乙。乙執行完退出，做最後一次切換，換到丙。之後丙才切換回甲。沒有別人在讀乙的 kernel stack。這塊 stack 由誰放掉？",
           "options": [
             {
-              "text": "丙，在最後一次切換之前",
+              "text": "乙，在最後一次切換之前",
               "misconception": "以為 task 能在退出時放掉自己的 stack",
-              "why": "那時丙還踩在這塊 stack 上，先放掉就會用到已經釋放的記憶體。"
+              "why": "那時乙還踩在這塊 stack 上，先放掉就會用到已經釋放的記憶體。"
             },
             {
-              "text": "甲，在切換回來之後",
+              "text": "丙，在切換過來之後",
               "correct": true,
-              "why": "甲是接在丙後面跑的 task。它從 `cpu_switch_to()` 返回後，收尾的對象就是剛離開的丙。"
+              "why": "丙是接在乙後面跑的 task。切換完成後，它收尾的對象就是剛離開的乙。"
             },
             {
-              "text": "乙，因為是乙切換到丙",
+              "text": "甲，因為是甲切換到乙",
               "misconception": "以為由切換過去的那個 task 負責收尾",
-              "why": "收尾看的是誰接在丙的後面跑，不是誰在丙的前面。乙切走時，丙才正要開始。"
+              "why": "收尾看的是誰接在乙的後面跑，不是誰在乙的前面。甲切走時，乙才正要開始。"
             },
             {
-              "text": "丙的父行程，在回收它的時候",
+              "text": "乙的父行程，在回收它的時候",
               "misconception": "以為 stack 要等父行程回收才放",
-              "why": "父行程回收後，用 PID 就找不到丙了。這個 stack 參考在切換後的收尾就放掉，不必等父行程。"
+              "why": "父行程回收後，用 PID 就找不到乙了。這個 stack 參考在切換後的收尾就放掉，不必等父行程。"
             }
           ],
           "evidence": [
@@ -409,7 +409,7 @@
         },
         {
           "id": "s4-c2",
-          "q": "沒開 PREEMPT_RT。driver 在 `spin_lock()` 裡呼叫 `mutex_lock()`，mutex 沒人拿。甲版開了 `CONFIG_DEBUG_ATOMIC_SLEEP`，乙版沒開。哪版會印警告？",
+          "q": "沒開 PREEMPT_RT。driver 拿著 spinlock 呼叫 `mutex_lock()`，mutex 沒人拿。除錯設定甲版只開 `CONFIG_DEBUG_ATOMIC_SLEEP`，乙版全沒開。哪版會印警告？",
           "options": [
             {
               "text": "兩版都會，因為寫法一樣是錯的",

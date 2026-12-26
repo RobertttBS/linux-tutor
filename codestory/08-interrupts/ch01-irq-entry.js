@@ -195,7 +195,7 @@ P.chapter({ series, n: 1 })
   edges: [ { from: 'x-h', to: 'x-soft', kind: 'pass' }, { from: 'x-soft', to: 'x-pre', kind: 'pass' }, { from: 'x-pre', to: 'x-ret', kind: 'pass' } ] })
 .p('這裡也回答了「中斷裡能不能睡」。睡眠就是呼叫 <code>schedule()</code> 換別人跑。但中斷借用的是被打斷 task 的身分：如果在 handler 裡換走，那個無辜的 task 就帶著一半的中斷處理一起睡了，GIC 上的中斷也沒收尾。<code>CONFIG_DEBUG_ATOMIC_SLEEP</code> 會抓這種錯：')
 .code({ file: 'kernel/sched/core.c', fn: 'void __might_resched(const char *file, int line, unsigned int offsets)', from: 'pr_err("BUG: sleeping function called from invalid context', to: 'offsets & MIGHT_RESCHED_PREEMPT_MASK);', title: '__might_resched() 印訊息的部分' })
-.p('<code>B2</code> 上讓 handler 呼叫 <code>might_sleep()</code>，得到：')
+.p('<code>B2</code> 上讓 handler 呼叫 <code>might_sleep()</code>，得到（重做：照本章實驗的指令，把兩處 <code>b1</code> 換成 <code>b2</code>，參數用 <code>ch08=atomic</code>）：')
 .p('<code>BUG: sleeping function called from invalid context at lab.c:…</code><br><code>in_atomic(): 1, irqs_disabled(): 1, non_block: 0, pid: 78, name: insmod</code><br><code>preempt_count: 1000001, expected: 0</code>')
 .p('<code>name: insmod</code> 是被打斷的 task，不是兇手。<code>preempt_count: 1000001</code> 的最高欄才是線索：這是 hardirq。<b>讀這種訊息時先看 preempt_count，再看 call trace，最後才看 task 名稱。</b>')
 .fig({ type: 'table', id: 'ctx', title: '脈絡規則（本章的總表）', cols: ['脈絡', '能睡嗎', '拿什麼鎖', '配置記憶體', '誰排它'], rows: [

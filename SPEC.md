@@ -6,6 +6,16 @@
 
 - source root：`/Volumes/LinuxSrc/linux`，固定在 `v7.4`（commit `87b69755cfd3`），`--depth 1` clone。
 - 它在區分大小寫的磁碟映像 `~/LinuxStudy/linux-src.sparseimage` 裡。掛載方式：`tools/vm.sh`。
+- 第一次使用時建立映像（Apple 晶片的 Mac，先裝好 Lima 2.0 以上，repo 放在 `~/Desktop/linux-tutor`）。下面的 `hdiutil` 參數實測可用；整套步驟沒有在全新的機器上從頭跑過（未驗證）：
+
+  ```bash
+  mkdir -p ~/LinuxStudy
+  hdiutil create -size 20g -type SPARSE -fs 'Case-sensitive APFS' -volname LinuxSrc ~/LinuxStudy/linux-src
+  hdiutil attach ~/LinuxStudy/linux-src.sparseimage
+  git clone --depth 1 --branch v7.4 https://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git /Volumes/LinuxSrc/linux
+  tools/vm-create.sh
+  tools/build.sh b1    # 再跑 b2、b3，三個合計約 67 分鐘；Ch16 數 tick 的實驗另外要 b4
+  ```
 - 原因：macOS 預設磁碟不分大小寫，kernel 有只差大小寫的檔名。`~/Desktop/linux` 是另一份，教材不引用它。
 - Mac 和 VM 看到同一個路徑。原始碼樹只讀不寫。
 - shallow clone 沒有歷史。需要引用 commit message 時，查 `https://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git`，或在 `/Volumes/LinuxSrc` 另外 fetch。git.kernel.org 擋自動抓取（403）時改看 GitHub 的 `torvalds/linux` 同一個 commit，並在頁面標明是轉述。

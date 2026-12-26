@@ -35,7 +35,7 @@ T.panel({ id: 'map', type: 'diagram', title: '誰在做什麼', layout: require(
 const v = { dt: '兩個節點', core: '開機中', udev: '—', 'dsup.drv': '—', 'dsup.data': '—', 'dcon.drv': '—', 'dcon.res': '空', drsup: '未載入', drcon: '未載入', pend: '空', act: '空' };
 const s = (a, lane, short, simple, text, hl) => T.step(a, text, { exec: 'narr', lane, short, simple, P: { map: { values: { ...v }, ...hl } } });
 T.phase('① 節點變成裝置');
-s('alloc', 0, '讀節點', '開機時讀硬體描述，替每個節點準備一個裝置物件。', '<code>of_device_alloc()</code> 把 <code>reg</code> 轉成資源，把 <code>of_node</code> 指回節點。', { active: ['mk'], focus: ['dt'] });
+s('alloc', 0, '讀節點', '開機時讀硬體描述，替這兩個節點各準備一個裝置物件。', '<code>of_device_alloc()</code> 把 <code>reg</code> 轉成資源，把 <code>of_node</code> 指回節點。', { active: ['mk'], focus: ['dt'] });
 v.core = 'device_add';
 s('odadd', 0, '加入系統', '裝置物件交給 kernel 登記。', '<code>of_device_add()</code> 呼叫 <code>device_add()</code>。兩個裝置都這樣建立。', { active: ['new', 'newc'], focus: ['dsup', 'dcon'] });
 s('bus', 0, '掛上匯流排', '裝置排進匯流排清單；這時沒有任何驅動。', '<code>bus_add_device()</code> 之後裝置出現在 <code>/sys/bus/platform/devices</code>。', { focus: ['dsup', 'dcon'] });

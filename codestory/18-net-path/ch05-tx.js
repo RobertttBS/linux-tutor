@@ -32,7 +32,7 @@ P.chapter({ series, n: 5 })
 .code({ file: 'include/net/netdev_lock.h', fn: 'static inline void netdev_lock_ops_compat(struct net_device *dev)', focus: { l: 'netdev_lock(dev);', r: 'rtnl_lock();' } })
 .p('driver 主動要求（<code>request_ops_lock</code>）、實作佇列管理或 shaper，就走 instance lock。其他照舊走 rtnl。<code>virtio_net</code> 三者都沒有。', { cite: ['Documentation/networking/netdevices.rst', 'For device drivers that implement shaping or queue management APIs, all control'] })
 .p('另外，<code>napi_struct</code> 後半段的欄位由 instance lock 保護，跟 ops locked 無關。所以 <code>napi_enable()</code> 自己會拿它。')
-.fig({ type: 'table', id: 'lk', title: '控制路徑的鎖', cols: ['driver 類型', 'ndo_open 等在哪把鎖下'], rows: [ { cells: ['一般（virtio_net）', 'rtnl_lock'] }, { cells: ['ops locked', 'netdev instance lock（多數 ndo 仍同時持 rtnl；ethtool_ops 只持 instance lock）'] } ] })
+.fig({ type: 'table', id: 'lk', title: '控制路徑的鎖', cols: ['driver 類型', 'ndo_open 等在哪把鎖下'], rows: [ { cells: ['一般（virtio_net）', 'rtnl_lock'] }, { cells: ['ops locked', 'netdev instance lock（多數 ndo 仍同時持 rtnl；ethtool_ops 預設只持 instance lock）'] } ] })
 .conclude('<b>改 driver 前先確認它是不是 ops locked。</b>在 ops locked 路徑上假設「rtnl 一定拿著」是錯的。',
   { proof: 'GDB 停在 <code>virtnet_open</code>：<code>rtnl_held=1 instance_lock_held=0</code>；註冊時 <code>ops_locked_request=0 queue_mgmt_ops=0</code>。' })
 

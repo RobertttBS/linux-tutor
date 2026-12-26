@@ -7,7 +7,7 @@ id=${1:-b1}; [ -f kernel/$id.config ] || { echo "沒有 kernel/$id.config"; exit
 tools/vm.sh || exit 1
 mkdir -p builds/$id
 limactl shell --workdir / "$vm" bash -s "$id" "$(cat kernel/$id.config)" <<'VM' || exit 1
-set -e
+set -eo pipefail
 src=/Volumes/LinuxSrc/linux; out=$HOME/build/$1
 mkdir -p "$out"; printf '%s\n' "$2" > "$out/fragment.config"
 cd "$src"

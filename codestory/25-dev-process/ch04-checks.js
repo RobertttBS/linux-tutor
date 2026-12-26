@@ -138,7 +138,7 @@ $ make -C \$K O=\$HOME/build/b3 M=\$PWD KBUILD_MODPOST_WARN=1 C=1 modules
   edges: { a: { from: 'c', to: 't' }, b: { from: 't', to: 'y', label: '能用' }, d: { from: 't', to: 'n', label: '不能用' },
     f: { from: 'y', to: 'e' }, g: { from: 'n', to: 'e' } }, hot: ['n'] })
 .p('只看最後一行的「成功」，分不出走的是哪一條。要往上找那一行 <code>C=1 specified, but …</code>。')
-.p('submit checklist 還有幾項是工具以外的：改 Kconfig 要試 <code>=y</code>、<code>=m</code>、<code>=n</code>；memory barrier 要有註解說明配對對象；把鎖和 sleep 相關的除錯選項一起開起來跑（Ch17 第 6 回的 lockdep、Ch17 第 5 回的 KASAN；本教材的 <code>B2</code>）。新的使用者介面要有文件。',
+.p('submit checklist 還有幾項是工具以外的：改 Kconfig 要試 <code>=y</code>、<code>=m</code>、<code>=n</code>；memory barrier 要有註解說明它在做什麼、為什麼需要；把鎖和 sleep 相關的除錯選項一起開起來跑（Ch17 第 6 回的 lockdep、Ch17 第 5 回的 KASAN；本教材的 <code>B2</code>）。新的使用者介面要有文件。',
   { cite: [[DOC + 'submit-checklist.rst', 'All memory barriers'], [DOC + 'submit-checklist.rst', 'Has been tested with ``CONFIG_PREEMPT``']] })
 .aside('<p><code>__user</code> 那一行在預設與 <code>W=1</code> 的輸出都沒有被提到。要看到 sparse 對它的訊息需要能用的 sparse；本章未實跑（<b>未確認</b>：編一個新版 sparse 後用 <code>make C=1 CHECK=&lt;路徑&gt;</code> 重跑）。</p>', { kind: 'note' })
 .conclude('<b>手法：工具沒抱怨時，先確認它有執行</b>。',

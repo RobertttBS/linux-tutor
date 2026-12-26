@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Code Walkthrough</title>
+<script>try { const t = localStorage.getItem('cs-theme'); if (t) document.documentElement.dataset.theme = t; } catch (e) {} // 沿用章節頁切換的深淺色；放在樣式前，開頁才不會閃</script>
 <style>
 :root{
   --bg:#f6f7f9; --panel:#fff; --ink:#1c2330; --mute:#616b7a; --line:#dfe3ea;
@@ -86,6 +87,7 @@ main.nocode #codeWrap{display:none}
 #code{flex:1;overflow:auto;background:var(--code-bg);font:13px/1.55 Consolas,"Cascadia Mono",monospace;border-radius:0 0 8px 8px}
 .ln{display:flex;white-space:pre;padding-right:12px}
 .ln a{flex:0 0 52px;text-align:right;padding-right:10px;color:var(--mute);text-decoration:none;user-select:none}
+.ln.act a{color:var(--ink)}
 .ln a:hover{color:var(--accent);text-decoration:underline}
 .ln.off{opacity:.35}
 .ln.act{background:var(--active);box-shadow:inset 3px 0 0 var(--accent)}
@@ -101,7 +103,7 @@ main.nocode #codeWrap{display:none}
 #say.ask{border-left-color:var(--need-ink);background:var(--need)}
 #say .hint{display:block;margin-top:6px;font-size:13px;color:var(--mute)}
 #say .acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
-#say a.drill{display:inline-block;padding:4px 12px;border-radius:6px;background:var(--accent);color:#fff;text-decoration:none;font-size:13px}
+#say a.drill{display:inline-block;padding:4px 12px;border-radius:6px;background:var(--accent);color:var(--panel);text-decoration:none;font-size:13px}
 #say .pend{display:inline-block;padding:3px 10px;border-radius:6px;border:1px dashed var(--mute);color:var(--mute);font-size:13px}
 #say details.qa{margin-top:8px;font-size:13px}
 #say details.qa summary{cursor:pointer;color:var(--need-ink)}
@@ -117,7 +119,7 @@ main.nocode #codeWrap{display:none}
 #say .cite{margin-top:6px;font-size:13px;color:var(--mute);font-family:var(--mono,monospace)}
 .depth{display:inline-flex;border:1px solid var(--line);border-radius:6px;overflow:hidden}
 .depth button{border:0;border-radius:0;padding:3px 9px;font-size:13px;background:var(--panel);color:var(--mute)}
-.depth button.on{background:var(--accent);color:#fff}
+.depth button.on{background:var(--accent);color:var(--panel)}
 .ans{margin-top:8px;padding:8px 10px;border-radius:6px;background:var(--good);color:var(--ink);font-size:14px;border-left:4px solid var(--good-ink)}
 .ans b.h{color:var(--good-ink);display:block;font-size:13px}
 #lanes{padding:8px 10px;display:flex}
@@ -268,7 +270,7 @@ td.chg{animation:fl .7s}
 footer{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 16px;border-top:1px solid var(--line);background:var(--panel)}
 footer button{border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:6px;padding:5px 12px;font:inherit;cursor:pointer}
 footer button:hover{border-color:var(--accent)}
-footer button.pri{background:var(--accent);border-color:var(--accent);color:#fff}
+footer button.pri{background:var(--accent);border-color:var(--accent);color:var(--panel)}
 footer input[type=range]{flex:1;min-width:80px;accent-color:var(--accent)}
 #count{font:13px Consolas,monospace;color:var(--mute);min-width:70px;text-align:right}
 label.tg{font-size:13px;color:var(--mute);display:flex;align-items:center;gap:4px;white-space:nowrap}
@@ -277,7 +279,16 @@ label.tg{font-size:13px;color:var(--mute);display:flex;align-items:center;gap:4p
   #left>#say{overflow:visible} #left>#codeWrap{flex:none;min-height:0}
   #code{max-height:260px} body{height:auto}
   .wide .kv{grid-template-columns:auto 1fr}
+  /* 按鈕固定在畫面底部，按「下一步」時不用離開說明；列印時不固定 */
+  footer{position:sticky;bottom:0;z-index:5}
+  html{scroll-padding-bottom:120px}
+  footer button,.phases button,.depth button{min-height:40px}
+  .depth button{min-width:40px}
+  #say a.drill{display:inline-flex;align-items:center;min-height:40px}
 }
+/* 橫放的大手機寬度超過 900px，觸控裝置一樣要好按 */
+@media (pointer:coarse){ footer button,.phases button,.depth button,label.tg{min-height:40px} }
+@media print{ footer{position:static} }
 @media (max-width:520px){
   header,main,footer{padding-left:16px;padding-right:16px}
   footer button{padding:5px 8px}
@@ -321,7 +332,7 @@ label.tg{font-size:13px;color:var(--mute);display:flex;align-items:center;gap:4p
   <label class="tg"><input type="checkbox" id="predict"> 預測模式</label>
 </footer>
 <script>
-const D = {"v":3,"kind":"intro","title":"TCP 收送：誰持有資料","lanes":null,"panels":[{"id":"map","type":"diagram","title":"誰在跟誰講話","layout":{"boxes":[{"id":"wapp","label":"送端 write()","kind":"code","at":[0,0],"span":[2.35,0.7]},{"id":"sq","label":"送出佇列","kind":"mem","at":[0,1.35],"span":[2.35,0.95],"value":true},{"id":"cc","label":"擁塞控制","kind":"code","at":[2.5,1.35],"span":[2.35,0.95],"value":true},{"id":"tx","label":"tcp_write_xmit","kind":"code","at":[0,2.95],"span":[4.85,0.7]},{"id":"wire","label":"IP／網路","kind":"bus","at":[0,4.3],"span":[4.85,0.65]},{"id":"sirq","label":"tcp_v4_rcv（softirq）","kind":"code","at":[0,5.6],"span":[4.1,0.7]},{"id":"lock","label":"socket lock","kind":"struct","at":[0,7.05],"span":[2.07,1.3],"fields":[{"id":"owned","name":"owned","off":""},{"id":"slock","name":"slock","off":""}]},{"id":"tcp","label":"TCP 收包處理","kind":"code","at":[2.3,7.05],"span":[2.55,1.3],"value":true},{"id":"bl","label":"sk_backlog","kind":"mem","at":[0,9],"span":[2.65,0.95],"value":true},{"id":"rq","label":"sk_receive_queue","kind":"mem","at":[2.7,9],"span":[2.15,0.95],"value":true},{"id":"rapp","label":"收端 recv()","kind":"code","at":[2.7,10.6],"span":[2.15,0.95],"value":true}],"links":[{"id":"wr","from":"wapp","to":"sq","kind":"mem-w","label":"複製"},{"id":"pull","from":"tx","to":"sq","kind":"mem-r","label":"取 skb"},{"id":"ask","verb":"查","from":"tx","to":"cc","kind":"mem-r","label":"cwnd"},{"id":"out","from":"tx","to":"wire","kind":"call","label":"送出"},{"id":"arrive","verb":"封包到達","from":"wire","to":"sirq","kind":"signal"},{"id":"lk","from":"sirq","to":"lock","kind":"mem-r","label":"查 owned"},{"id":"direct","from":"sirq","to":"tcp","kind":"call","label":"直接處理"},{"id":"enq","from":"sirq","to":"bl","kind":"mem-w","label":"掛上","off":0.826},{"id":"take","from":"tcp","to":"bl","kind":"mem-r","label":"取下"},{"id":"put","from":"tcp","to":"rq","kind":"mem-w","label":"排入"},{"id":"copy","from":"rapp","to":"rq","kind":"mem-r","label":"讀走"},{"id":"ack","verb":"送出","from":"tcp","to":"wire","kind":"signal","label":"ACK","off":0.86}]},"show":["wapp","sq","cc","tx","wire","sirq","lock","tcp","bl","rq","rapp","wr","pull","ask","out","arrive","lk","direct","enq","take","put","copy","ack","lock.owned","lock.slock"]}],"fns":{},"steps":[{"ph":"","fn":null,"line":null,"text":"\u003ccode>write()\u003c/code> 只把資料放進 \u003ccode>sk_write_queue\u003c/code>；送出後搬到重傳樹。","exec":"concept","short":"送出佇列","simple":"寫入的資料先排隊，確認前不丟。","P":{"map":{"active":["wr"],"focus":["wapp","sq"]}}},{"ph":"","fn":null,"line":null,"text":"\u003ccode>tcp_write_xmit()\u003c/code> 受 cwnd、對端視窗和佇列上限限制。","exec":"concept","short":"放行","simple":"能不能送由視窗決定。","P":{"map":{"active":["pull","ask"],"focus":["tx","cc"]}}},{"ph":"","fn":null,"line":null,"text":"收到的 segment 在 softirq 裡進 \u003ccode>tcp_v4_rcv()\u003c/code>。","exec":"concept","short":"軟中斷","simple":"收包的人不能睡覺。","P":{"map":{"active":["arrive"],"focus":["sirq"]}}},{"ph":"","fn":null,"line":null,"text":"\u003ccode>slock\u003c/code> 是 spinlock；\u003ccode>owned\u003c/code> 表示有 process 正在用這個 socket。","exec":"concept","short":"兩層鎖","simple":"一把短鎖保護「使用中」旗標。","P":{"map":{"active":["lk"],"focus":["lock"]}}},{"ph":"","fn":null,"line":null,"text":"持有者在放手前處理 \u003ccode>sk_backlog\u003c/code>。","exec":"concept","short":"backlog","simple":"鎖被佔用時，新資料先記在待辦清單。","P":{"map":{"active":["enq","take"],"focus":["bl"]}}},{"ph":"","fn":null,"line":null,"text":"想一想：process 正在複製資料時，新封包會被丟掉嗎？","exec":"concept","ask":"process 正在複製資料時，新到的 segment 會被丟掉嗎？","answer":"不會，只要 backlog 沒超過上限。它掛在 \u003ccode>sk_backlog\u003c/code>，由持有者處理。","short":"考考你 1","simple":"收包端不能等。","P":{"map":{"focus":["sirq","bl"]}}},{"ph":"","fn":null,"line":null,"text":"想一想：送端的資料什麼時候才能釋放？","exec":"concept","ask":"送出後，送端的資料什麼時候才能釋放？","answer":"收到涵蓋它的累積 ACK 之後。在那之前它在重傳樹裡。","link":{"href":"overview.html#1","label":"看完整路徑"},"short":"考考你 2","simple":"下一頁看整條路。","P":{"map":{"focus":["sq"]}}}],"meta":{"encoding":"utf8","branch":"HEAD","commit":"87b69755cfd3","sha":"87b69755cfd30f028f8f8822a7f1ea88036f7d88","dirty":[],"generated":"2026-12-26 10:52","variant":"Linux 7.4（87b69755cfd3），arm64，build B3","scale":"概念圖，不含真實數值","gist":"送端保留資料直到對方確認，收端用一把鎖分清誰能動連線。","model":null,"notes":[],"up":null,"files":[],"config":{"path":"builds/b3/.config","hash":"11bfbc94145caa1a"},"count":{"run":0,"model":0,"narr":0,"concept":7}}};
+const D = {"v":3,"kind":"intro","title":"TCP 收送：誰持有資料","lanes":null,"panels":[{"id":"map","type":"diagram","title":"誰在跟誰講話","layout":{"boxes":[{"id":"wapp","label":"送端 write()","kind":"code","at":[0,0],"span":[2.35,0.7]},{"id":"sq","label":"送出佇列","kind":"mem","at":[0,1.35],"span":[2.35,0.95],"value":true},{"id":"cc","label":"擁塞控制","kind":"code","at":[2.5,1.35],"span":[2.35,0.95],"value":true},{"id":"tx","label":"tcp_write_xmit","kind":"code","at":[0,2.95],"span":[4.85,0.7]},{"id":"wire","label":"IP／網路","kind":"bus","at":[0,4.3],"span":[4.85,0.65]},{"id":"sirq","label":"tcp_v4_rcv（softirq）","kind":"code","at":[0,5.6],"span":[4.1,0.7]},{"id":"lock","label":"socket lock","kind":"struct","at":[0,7.05],"span":[2.07,1.3],"fields":[{"id":"owned","name":"owned","off":""},{"id":"slock","name":"slock","off":""}]},{"id":"tcp","label":"TCP 收包處理","kind":"code","at":[2.3,7.05],"span":[2.55,1.3],"value":true},{"id":"bl","label":"sk_backlog","kind":"mem","at":[0,9],"span":[2.65,0.95],"value":true},{"id":"rq","label":"sk_receive_queue","kind":"mem","at":[2.7,9],"span":[2.15,0.95],"value":true},{"id":"rapp","label":"收端 recv()","kind":"code","at":[2.7,10.6],"span":[2.15,0.95],"value":true}],"links":[{"id":"wr","from":"wapp","to":"sq","kind":"mem-w","label":"複製"},{"id":"pull","from":"tx","to":"sq","kind":"mem-r","label":"取 skb"},{"id":"ask","verb":"查","from":"tx","to":"cc","kind":"mem-r","label":"cwnd"},{"id":"out","from":"tx","to":"wire","kind":"call","label":"送出"},{"id":"arrive","verb":"封包到達","from":"wire","to":"sirq","kind":"signal"},{"id":"lk","from":"sirq","to":"lock","kind":"mem-r","label":"查 owned"},{"id":"direct","from":"sirq","to":"tcp","kind":"call","label":"直接處理"},{"id":"enq","from":"sirq","to":"bl","kind":"mem-w","label":"掛上","off":0.826},{"id":"take","from":"tcp","to":"bl","kind":"mem-r","label":"取下"},{"id":"put","from":"tcp","to":"rq","kind":"mem-w","label":"排入"},{"id":"copy","from":"rapp","to":"rq","kind":"mem-r","label":"讀走"},{"id":"ack","verb":"送出","from":"tcp","to":"wire","kind":"signal","label":"ACK","off":0.86}]},"show":["wapp","sq","cc","tx","wire","sirq","lock","tcp","bl","rq","rapp","wr","pull","ask","out","arrive","lk","direct","enq","take","put","copy","ack","lock.owned","lock.slock"]}],"fns":{},"steps":[{"ph":"","fn":null,"line":null,"text":"\u003ccode>write()\u003c/code> 只把資料放進 \u003ccode>sk_write_queue\u003c/code>；送出後搬到重傳樹。","exec":"concept","short":"送出佇列","simple":"寫入的資料先排隊，確認前不丟。","P":{"map":{"active":["wr"],"focus":["wapp","sq"]}}},{"ph":"","fn":null,"line":null,"text":"\u003ccode>tcp_write_xmit()\u003c/code> 受 cwnd、對端視窗和佇列上限限制。","exec":"concept","short":"放行","simple":"能不能送由視窗決定。","P":{"map":{"active":["pull","ask"],"focus":["tx","cc"]}}},{"ph":"","fn":null,"line":null,"text":"收到的 segment 在 softirq 裡進 \u003ccode>tcp_v4_rcv()\u003c/code>。","exec":"concept","short":"軟中斷","simple":"收包的人不能睡覺。","P":{"map":{"active":["arrive"],"focus":["sirq"]}}},{"ph":"","fn":null,"line":null,"text":"\u003ccode>slock\u003c/code> 是 spinlock；\u003ccode>owned\u003c/code> 表示有 process 正在用這個 socket。","exec":"concept","short":"兩層鎖","simple":"一把短鎖保護「使用中」旗標。","P":{"map":{"active":["lk"],"focus":["lock"]}}},{"ph":"","fn":null,"line":null,"text":"持有者在放手前處理 \u003ccode>sk_backlog\u003c/code>。","exec":"concept","short":"backlog","simple":"鎖被佔用時，新資料先記在待辦清單。","P":{"map":{"active":["enq","take"],"focus":["bl"]}}},{"ph":"","fn":null,"line":null,"text":"想一想：process 正在複製資料時，新封包會被丟掉嗎？","exec":"concept","ask":"process 正在複製資料時，新到的 segment 會被丟掉嗎？","answer":"不會，只要 backlog 沒超過上限。它掛在 \u003ccode>sk_backlog\u003c/code>，由持有者處理。","short":"考考你 1","simple":"收包端不能等。","P":{"map":{"focus":["sirq","bl"]}}},{"ph":"","fn":null,"line":null,"text":"想一想：送端的資料什麼時候才能釋放？","exec":"concept","ask":"送出後，送端的資料什麼時候才能釋放？","answer":"收到涵蓋它的累積 ACK 之後。在那之前它在重傳樹裡。","link":{"href":"overview.html#1","label":"看完整路徑"},"short":"考考你 2","simple":"下一頁看整條路。","P":{"map":{"focus":["sq"]}}}],"meta":{"encoding":"utf8","branch":"HEAD","commit":"87b69755cfd3","sha":"87b69755cfd30f028f8f8822a7f1ea88036f7d88","dirty":[],"generated":"2026-12-26 15:13","variant":"Linux 7.4（87b69755cfd3），arm64，build B3","scale":"概念圖，不含真實數值","gist":"送端保留資料直到對方確認，收端用一把鎖分清誰能動連線。","model":null,"notes":[],"up":null,"files":[],"config":{"path":"builds/b3/.config","hash":"11bfbc94145caa1a"},"count":{"run":0,"model":0,"narr":0,"concept":7}}};
 const S = D.steps, M = D.meta;
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -1133,12 +1144,16 @@ $('bPlay').onclick = play;
 $('slider').oninput = e => go(+e.target.value);
 $('predict').onchange = () => { revealed.clear(); render(); };
 addEventListener('keydown', e => {
+  if (e.altKey || e.ctrlKey || e.metaKey) return; // 留給瀏覽器：上一頁、加書籤
   if (e.target.tagName === 'INPUT' && e.target.type !== 'range' && e.target.type !== 'checkbox') return;
   if (e.key === 'ArrowRight') { next(); e.preventDefault(); }
   else if (e.key === 'ArrowLeft') { go(cur - 1); e.preventDefault(); }
   else if (e.key === 'Home') go(0);
   else if (e.key === 'End') go(S.length - 1);
-  else if (e.key === ' ') { play(); e.preventDefault(); }
+  else if (e.key === ' ') {
+    if (e.target.closest?.('button,summary,a,input[type=checkbox]')) return; // 空白鍵歸目前焦點的控制項
+    play(); e.preventDefault();
+  }
   else if ((e.key === 'd' || e.key === 'D') && LAYERED) setDepth(depth % 3 + 1);
 });
 [...$('depth').children].forEach(b => b.classList.toggle('on', +b.dataset.d === depth));

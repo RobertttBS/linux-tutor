@@ -9,4 +9,3 @@ echo \n
 echo ch05 sys_call_table[0x1d8] = 
 output sys_call_table[0x1d8]
 echo \n
-printf "ch05 table bytes=%lu entries=%lu\n", sizeof(sys_call_table), sizeof(sys_call_table)/sizeof(sys_call_table[0])

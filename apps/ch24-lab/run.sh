@@ -20,5 +20,7 @@ if [ $# -gt 0 ]; then
 	rm -rf $root
 fi
 tools/qemu.sh b3 -M virt,virtualization=on,gic-version=3 -cpu "$CPU" -initrd $cpio </dev/null
-[ $# -gt 0 ] && rm -f $cpio
+rc=$?
+if [ $# -gt 0 ]; then rm -f $cpio; fi
+exit $rc
 ' sh "$@"

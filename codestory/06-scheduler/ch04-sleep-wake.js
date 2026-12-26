@@ -123,7 +123,7 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
     { cells: ['新喚醒者的 slice 較短', '新的'] },
     { cells: ['slice 相同', 'deadline 早的；一樣時換新的'] } ],
   caption: 'set_short_buddy() 的覆蓋規則。' })
-.aside('<p>想知道某個規則造成什麼影響，不必改 kernel：<code>echo NO_RUN_TO_PARITY &gt; /sys/kernel/debug/sched/features</code> 就能關掉，名字對照 <code>kernel/sched/features.h</code>。這些是除錯開關，不是穩定介面。</p>', { kind: 'note' })
+.aside('<p>想知道某個規則造成什麼影響，不必改 kernel：<code>echo NO_RUN_TO_PARITY &gt; /sys/kernel/debug/sched/features</code> 就能關掉，名字對照 <code>kernel/sched/features.h</code>。關掉 <code>RUN_TO_PARITY</code> 後仍有一小段保護期，最多 0.7 ms 的份（讀原始碼得知，未驗證）。這些是除錯開關，不是穩定介面。</p>', { kind: 'note' })
 .conclude('<b>手法：把「多少」和「多急」拆成兩個參數。</b>',
   { proof: '未確認：自訂 slice 對喚醒延遲的實際效果。QEMU 的時間不能代表實機，要在實機用 <code>cyclictest</code> 或 <code>perf sched latency</code> 量。', cite: [[F, 'if (attr->sched_runtime) {'], [FEAT, 'Allow wakeup of tasks with a shorter slice to cancel RUN_TO_PARITY']] })
 
@@ -141,6 +141,6 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
   { proof: '<code>enqueue_task_fair()</code> 裡有 <code>WARN_ON_ONCE(!task_new && se->sched_delayed);</code>：delayed 的喚醒必須先被上面處理掉。', cite: [F, 'WARN_ON_ONCE(!task_new && se->sched_delayed);'] })
 
 .verify('<p>兩個量測各看一半：</p><pre>ch06 place: lag after enqueue == saved vlag (within 0.1%): 1\nch06 delayed: __state!=0: 1, on_rq=1, p->on_rq=1, vlag&lt;0: 1</pre>' +
-  '<p>對照總目標：醒來的 task 帶著睡前的 lag（<code>PLACE_LAG</code>）；超支的 task 先留著還帳（<code>DELAY_DEQUEUE</code>）；保護期由 <code>RUN_TO_PARITY</code> 提供；怕延遲的用短 slice。</p>')
+  '<p>對照總目標：醒來的 task 帶著睡前的 lag（<code>PLACE_LAG</code>）；超支的 task 先留著還帳（<code>DELAY_DEQUEUE</code>）；保護期的長短由 <code>RUN_TO_PARITY</code> 決定；怕延遲的用短 slice。</p>')
 .next('喚醒路徑只是「立旗標」。旗標立了，什麼時候真的換人？下回看 preemption。')
 .emit();

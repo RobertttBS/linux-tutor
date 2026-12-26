@@ -88,7 +88,7 @@ P.chapter({ series, n: 6 })
 .p('<b>RFS</b> 更進一步：讓封包跟著<b>讀資料的那個 thread</b>走，cache 比較熱。thread 會換 CPU，這時不能立刻改道：')
 .code({ file: D, fn: 'static int get_rps_cpu(struct net_device *dev, struct sk_buff *skb,', from: 'if (unlikely(tcpu != next_cpu) &&', to: 'rflow = set_rps_cpu(dev, skb, rflow, next_cpu, hash);', title: 'RFS：換 CPU 的條件（節錄）',
   focus: { diff: 'if (unlikely(tcpu != next_cpu) &&', drain: '((int)(READ_ONCE(per_cpu(softnet_data, tcpu).input_queue_head) -' } })
-.p('舊 CPU 的佇列已經處理過這條流最後一個入隊的位置（<code>input_queue_head</code> 追到或超過 <code>last_qtail</code>），才換。這樣舊的一定先做完。舊 CPU 沒設定過或已離線時直接換。RFS 要另外設 <code>rps_sock_flow_entries</code> 才會啟用。')
+.p('舊 CPU 的佇列已經處理過這條流最後一個入隊的位置（<code>input_queue_head</code> 追到或超過 <code>last_qtail</code>），才換。這樣舊的一定先做完。舊 CPU 沒設定過或已離線時直接換。RFS 要同時設 <code>rps_sock_flow_entries</code> 和該佇列的 <code>rps_flow_cnt</code> 才會啟用。')
 .p('比較同一條流的封包在兩種做法下的完成順序：')
 .fig({ type: 'timeline', id: 'rfs', title: '舊 CPU 做完這條流，才換到新 CPU',
   alt: '假設立刻改道，第 3 個封包在新 CPU 先做完，第 1、2 個還在舊 CPU 排隊。實際上第 3 個仍排進舊 CPU，等前三個都做完，第 4 個才換到新 CPU',

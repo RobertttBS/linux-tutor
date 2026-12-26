@@ -44,7 +44,7 @@ P.chapter({ series, n: 2 })
 .section('用 C 建出正式的 kernel 映射，而且不留可寫又可執行的頁', {
   goal: 'kernel 映像出現在連結時指定的高位址，程式段可執行但不可寫。',
   problem: 'idmap 只是橋。kernel 是照高位址連結的，裡面有些 8 位元組的欄位存著絕對位址。這些欄位可能要改寫（重定位），改寫需要可寫；改完的程式段又不該可寫。同一塊記憶體先後需要兩種權限。' })
-.p('MMU 開了、D-cache 開了，可以跑 C 了。<code>early_map_kernel()</code> 先把 FDT 加進 idmap，清 BSS，解析命令列裡的 CPU 功能覆寫，最後呼叫 <code>map_kernel()</code>。')
+.p('MMU 和 D-cache 都開了。接著換 C 函式 <code>early_map_kernel()</code> 接手：先把 FDT 加進 idmap，清 BSS，解析命令列裡的 CPU 功能覆寫，最後呼叫 <code>map_kernel()</code>。')
 .code({ file: MAP, fn: 'asmlinkage void __init early_map_kernel(', from: 'void *fdt_mapped = map_fdt(fdt);', to: 'init_feature_override(boot_status, fdt_mapped, chosen);', focus: { fdt: 'void *fdt_mapped = map_fdt(fdt);', bss: 'memset(__bss_start, 0, (char *)init_pg_end - (char *)__bss_start);' } })
 .code({ file: MAP, fn: 'static void __init map_kernel(', from: '/* Map all code read-write on the first pass if needed */', to: 'idmap_cpu_replace_ttbr1((phys_addr_t)init_pg_dir);',
   focus: { rw: { has: 'prot = twopass ? data_prot : text_prot;', refs: ['wx-t1'] }, a: { has: 'idmap_cpu_replace_ttbr1((phys_addr_t)init_pg_dir);', refs: ['wx-t1'] } } })

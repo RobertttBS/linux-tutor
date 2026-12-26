@@ -6,7 +6,7 @@ const fs = require('fs');
 const os = require('os');
 const { loadPage, figParts, stepsShowing } = require('../lib/page');
 const { browser, CHROME } = require('../../tools/shot');
-const { makeBank, rig } = require('./fixture');
+const { makeBank, makeRepo, rig } = require('./fixture');
 
 const ID = '02-data-structures/01-intrusive-list'; // 第 2 節〔4〕是 5 步的動畫
 const FIG = loadPage(`codestory/${ID}.html`).sections[1].blocks[3].fig, FIGURE = `#fig-${FIG.id}`;
@@ -14,6 +14,7 @@ const VIEW = { width: 1280, height: 900, theme: 'light' };
 const skip = !fs.existsSync(CHROME) && `找不到 Chrome（${CHROME}），可用環境變數 CHROME 指定`;
 const ok = r => { assert.equal(r.code, 0, r.stderr); return r.stdout; };
 const q = JSON.stringify;
+const text = sel => `document.querySelector('${sel}').textContent`;
 
 /** 頁面上的操作；until 等到條件成立，等不到就連同最後的值一起報錯 */
 function driver(b) {
@@ -313,4 +314,125 @@ test('瀏覽器：示範版上課中服務重開，回到可以按「開始」�
     assert.deepEqual(await b.js(`['pause','resume','stop'].map(k=>document.querySelector('.tv [data-do="'+k+'"]').hidden)`), [true, true, true]);
     await start();
   });
+});
+
+// 公開網站的讀者走這條路：作答存在瀏覽器，沒有本機服務。用 file:// 開才不會改走 API
+test('瀏覽器：公開頁的選擇題——跳脫、待複習、重新整理後還原、題目改過、清除', { skip, timeout: 60000 }, async t => {
+  const path = require('path'), { pathToFileURL } = require('url');
+  const { repo } = makeRepo(t, [ID], { pages: true });
+  const { withBank } = require(path.join(repo, 'tutor', 'inject.js')), file = path.join(repo, 'codestory', `${ID}.html`), url = pathToFileURL(file).href;
+  const write = change => { const bank = { id: ID, ...makeBank(ID) }; change(bank.sections); fs.writeFileSync(file, withBank(fs.readFileSync(file, 'utf8'), bank)); return bank.sections; };
+  const odd = 'a < b && `list_head<T>` <img src=x onerror="window.pwned=1">', plain = odd.replace(/`/g, '');
+  const edit = s => { s[1].probe.q = odd; s[1].probe.options[0].text = odd; s[1].probe.options[0].reply = odd; };
+  const sections = write(edit), [c1, c2] = sections[1].confirm, probe = sections[1].probe;
+  const bad = c => c.options.findIndex(o => !o.correct), good = c => c.options.findIndex(o => o.correct);
+  await browser(async b => {
+    const p = driver(b), pick = (x, i) => p.click(`#q-${x.id} .tq-opt[data-i="${i}"]`);
+    const state = x => b.js(`(()=>{const e=document.querySelector('#q-${x.id}');return e&&{on:[...e.querySelectorAll('[aria-pressed=true]')].map(o=>+o.dataset.i),locked:[...e.querySelectorAll('.tq-opt')].every(o=>o.disabled),out:e.querySelector('.tq-out').textContent}})()`);
+    const marks = n2 => p.marks({ 1: '沒學過', 2: n2, 3: '沒學過', 4: '沒學過', 5: '沒學過' });
+    const fresh = { on: [], locked: false, out: '' };
+    await b.open(url, VIEW);
+    assert.equal(await b.js(`location.protocol`), 'file:');
+
+    await t.test('題目、選項、回覆裡的 < & 原樣顯示，不會變成標籤', async () => {
+      await pick(probe, 0);
+      for (const s of ['.tq-q', '.tq-opt[data-i="0"] span:last-child', '.tq-fb p']) assert.equal(await b.js(`document.querySelector('#q-${probe.id} ${s}').textContent`), plain, s);
+      assert.equal(await b.js(`document.querySelectorAll('#q-${probe.id} img').length`), 0);
+      assert.equal(await b.js(`window.pwned`), undefined);
+      assert.equal(await b.js(`document.querySelector('#q-${probe.id} .tq-q code').textContent`), 'list_head<T>');
+    });
+
+    await t.test('第一題答錯還不算，兩題都答錯標成待複習', async () => {
+      await marks('沒學過');
+      await pick(c1, bad(c1)); await marks('沒學過');
+      await p.click(`#q-${c1.id} .tq-out button`); await pick(c2, bad(c2)); await marks('待複習');
+      assert.match(await b.js(`document.querySelector('.tq-sum').textContent`), /0 \/ 5 節學過[\s\S]*待複習/);
+    });
+
+    await t.test('重新整理後，探底題和兩題確認題的作答都還在', async () => {
+      const all = async () => [await state(probe), await state(c1), await state(c2)], before = await all();
+      assert.deepEqual(before.map(x => x.on), [[0], [bad(c1)], [bad(c2)]]);
+      await b.open(url, VIEW);
+      assert.deepEqual(await all(), before); await marks('待複習');
+    });
+
+    await t.test('題目改過之後，舊的作答不套到新的選項；其他題和進度不受影響', async () => {
+      write(s => { edit(s); s[1].confirm[0].options.reverse(); });
+      await b.open(url, VIEW);
+      assert.deepEqual(await state(c1), fresh); assert.equal(await state(c2), null);
+      assert.deepEqual((await state(probe)).on, [0]); await marks('待複習');
+      write(edit); await b.open(url, VIEW);
+    });
+
+    await t.test('只存數字的舊紀錄當成沒作答', async () => {
+      await b.js(`localStorage.setItem('tutor:${ID}',JSON.stringify({'${probe.id}':0}))`);
+      await b.open(url, VIEW); assert.deepEqual(await state(probe), fresh);
+    });
+
+    await t.test('清除要按兩次；清掉作答和題目標的進度，自己標的留著', async () => {
+      await pick(probe, 0); await pick(c1, good(c1)); await marks('學過');
+      await p.click('#s3 .tp [data-k="passed"]');
+      await b.js('window.old=1');
+      await p.click('.tq-sum button'); assert.equal((await state(c1)).locked, true, '第一次按還不能清');
+      await p.click('.tq-sum button');
+      await p.until(`!window.old&&document.readyState==='complete'&&document.querySelector('.tq-sum')`, '重新載入');
+      await p.marks({ 1: '沒學過', 2: '沒學過', 3: '學過', 4: '沒學過', 5: '沒學過' });
+      assert.deepEqual(await state(probe), fresh); assert.deepEqual(await state(c1), fresh);
+    });
+  });
+});
+
+test('瀏覽器：沒在上課的分頁到背景就放掉連線，回到前景再接', { skip, timeout: 60000 }, async t => {
+  const r = await rig(t, [ID, '02-data-structures/02-hlist'], { pages: true });
+  await browser(async b => {
+    const p = driver(b), hide = v => b.js(`Object.defineProperty(document,'hidden',{configurable:true,get:()=>${v}});document.dispatchEvent(new Event('visibilitychange'))`);
+    const conns = `window.all.filter(e=>e.readyState!==2).length`, st = text('.tv-st');
+    const open = async () => {
+      await b.open(`${r.base}/codestory/${ID}.html?tutor=claude`, VIEW);
+      await p.until(`document.querySelector('.tv-st')?.textContent==='上課中'`);
+      // 記下之後開的連線；第一條在載入時就開了，先放掉再接回來
+      await b.js(`window.all=[];const E=EventSource;window.EventSource=function(u){const e=new E(u);all.push(e);return e}`);
+    };
+    ok(await r.cli('start', '2-1')); await open();
+    // 上課中：到背景也要保持連線
+    await hide(true); ok(await r.cli('goto', '2')); await p.until(`/第 2 節/.test(document.querySelector('.tv-body').textContent)`, '背景的分頁仍收到換節');
+    // 在背景時課堂移到另一回，這一堂就下課：放掉連線。之後的事件收不到，回前景才由重播補上
+    ok(await r.cli('start', '2-2')); await p.is(st, '已結束');
+    ok(await r.cli('start', '2-1')); await new Promise(x => setTimeout(x, 300)); assert.equal(await b.js(st), '已結束');
+    await hide(false); await p.is(st, '上課中'); await p.is(conns, 1);
+    // 下課後到背景：放掉；別回開課後回來，仍然看得到連結
+    ok(await r.cli('end')); await p.is(st, '已結束'); await p.is(conns, 1);
+    await hide(true); await p.is(conns, 0);
+    ok(await r.cli('start', '2-2')); await hide(false);
+    await p.until(`document.querySelector('.tv-else a')?.getAttribute('href').includes('02-hlist')`, '課堂在另一回的連結'); await p.is(conns, 1);
+  });
+});
+
+test('瀏覽器：API key 版跳過一節後，舊的題目收掉不能再按', { skip, timeout: 60000 }, async t => {
+  const { repo } = await rig(t, [ID], { pages: true });
+  const path = require('path'), { createServer } = require(path.join(repo, 'tutor', 'server.js')), { startMock } = require('../mock/live');
+  const mock = await startMock({ manual: true });
+  const s = createServer({ key: 'mock-key', mock: true, model: 'm', lang: 'zh-Hant', voice: '', notesDir: path.join(repo, 'notes-out'), apiVersion: 'v1beta', httpBase: mock.httpBase, wsBase: mock.wsBase });
+  await new Promise(x => s.listen(0, '127.0.0.1', x));
+  t.after(() => { s.closeAllConnections(); s.close(); mock.close(); });
+  await browser(async b => {
+    const p = driver(b), card = `document.querySelector('.tv [data-qid="s1-probe"]')`;
+    await b.open(`http://127.0.0.1:${s.address().port}/codestory/${ID}.html?tutor`, VIEW);
+    await p.until(`document.querySelector('.tv [data-do="start"]')?.hidden===false`);
+    await b.js(`AudioContext.prototype.resume=async()=>{}`);
+    await p.click('.tv [data-do="start"]'); await p.until(`${text('.tv-st')}.startsWith('換你')`, '連上');
+    mock.log.conns[0].call('show_question', { kind: 'probe' }); await p.until(card, '第 1 節的探底題');
+    await b.js(`window.old=${card}`);
+    mock.log.conns[0].call('next_section', { skip: true }); await p.until(`/第 2 節/.test(${text('.tv-body')})`, '第 2 節');
+    assert.deepEqual(await b.js(`[old.querySelectorAll('.tq-opt:not([disabled])').length,old.querySelector('.tq-out').textContent]`), [0, '這題沒有作答，已經收掉。']);
+  });
+});
+
+test('shot.js：Chrome 中途結束時要失敗，不能當成檢查通過', { skip, timeout: 60000 }, async () => {
+  await assert.rejects(browser(async b => {
+    await b.open('data:text/html,1', VIEW);
+    const { execFileSync } = require('child_process');
+    execFileSync('pkill', ['-9', '-f', '--', `user-data-dir=.*/lt-shot-${process.pid}-`]);
+    await b.open('data:text/html,2', VIEW);
+  }), /Chrome 中途結束/);
 });
