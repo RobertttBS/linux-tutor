@@ -27,6 +27,7 @@ document.body.insertAdjacentHTML('beforeend', `
   <div class="tv-hd"><b>語音家教</b><span class="tv-st" role="status"></span><span class="tv-mic" hidden aria-hidden="true"><i></i></span><button type="button" class="tv-x" aria-label="收起面板">×</button></div>
   <div class="tv-body"></div>
   <form class="tv-ft tv-say" hidden><input type="text" aria-label="用打字的回答" placeholder="也可以打字" autocomplete="off"><button class="tq-btn">送出</button></form>
+  <div class="tv-ft tv-next" hidden><span></span><button type="button" class="tq-btn main" data-do="next">進入下一節</button></div>
   <div class="tv-ft"><select aria-label="從哪一節開始">${sections.map(s => `<option value="${s.n}">從第 ${s.n} 節開始：${fmt(s.title)}</option>`).join('')}</select>
     ${site ? '<button type="button" class="tq-btn main" data-do="again" hidden>接著上次</button>' : ''}
     <button type="button" class="tq-btn main" data-do="start">開始</button>
@@ -364,7 +365,15 @@ function showGrade(r) {
 }
 
 const TEXT = { idle: '準備好就按開始', connecting: '連線中', live: status.mock ? '換你，點選或打字回答' : '換你說，我在聽', paused: '已暫停', ended: '已結束', error: '出了問題' };
+/** 這一節有結果之後，要不要往下由使用者決定 */
+function drawNext() {
+  const on = !isClaude && client?.state === 'live' && client.done, row = $('.tv-next');
+  row.hidden = !on; if (!on) return;
+  btn.next.hidden = client.last;
+  row.firstChild.textContent = client.last ? '最後一節上完了。還有問題可以繼續問，沒有就按「結束並存筆記」。' : '這一節上完了，還有問題可以繼續問。';
+}
 function render({ state, detail }) {
+  drawNext();
   $('.tv-st').textContent = detail && state !== 'error' ? `${TEXT[state]}：${detail}` : TEXT[state];
   const active = ['connecting', 'live', 'paused'].includes(state), retry = state === 'error' && client && client.id;
   pick.hidden = active || !!retry;
@@ -412,7 +421,7 @@ const handlers = {
       note(!file ? '教材更新過，上次沒上完的課不能存成筆記。確認過的進度都還在。' : kept ? `上次沒上完的課已存成筆記：${file}` : '上次沒上完的課存不進這個瀏覽器，請現在下載。', file && kept ? 'sys' : 'err');
       if (file && !kept) site.downloads({ file }).then(el => body.append(el));
     }
-    P.setLive(bank, l.records);
+    P.setLive(bank, l.records); drawNext();
     if (where === l.section.n) return;
     const first = where == null;
     where = l.section.n; talk = null; clearPoint();
@@ -461,6 +470,7 @@ function askKey() {
   body.append(f); body.scrollTop += f.getBoundingClientRect().top - body.getBoundingClientRect().top - 8; f.querySelector('input').focus({ preventScroll: true }); // 手機上也要從說明看起
 }
 if (site) { btn.again.addEventListener('click', () => begin(true)); btn.key.addEventListener('click', askKey); }
+btn.next.addEventListener('click', () => { $('.tv-next').hidden = true; client.nextSection().catch(e => client.fail(e.message)); });
 btn.hush.addEventListener('click', () => client.hush());
 btn.pause.addEventListener('click', () => client.pause());
 btn.resume.addEventListener('click', async () => { try { await mic.allow(); await client.resume(); } catch (e) { note(e.message, 'err'); } });

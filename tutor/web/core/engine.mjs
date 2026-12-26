@@ -31,6 +31,12 @@ class Lesson {
   get section() { return this.bank.sections[this.idx]; }
   get record() { return this.records[this.idx]; }
   get last() { return this.idx === this.bank.sections.length - 1; }
+  /** 這一節結束後先讓使用者發問，要不要往下由他決定 */
+  get closing() {
+    return this.last
+      ? '全部講完之後，問他：「還有沒有想問的問題？」然後停下來等他。他有問題就回答；他說沒有或想結束，才呼叫 end_session。'
+      : '全部講完之後，問他：「還有沒有想問的問題？沒問題的話可以按「進入下一節」，或跟我說要進下一節。」然後停下來等他。他有問題就回答，答完再問一次。他同意進下一節，才呼叫 next_section。';
+  }
   /** 探底後怎麼講 */
   depth(level) { return DEPTH[level] + (level === 'solid' && !this.remote ? ASK_DEEPER : ''); }
   /** 這堂課範圍內的紀錄：從開始的那一節到最後一節 */
@@ -67,7 +73,7 @@ class Lesson {
   showQuestion({ kind, said, skip_probe = false }) {
     const r = this.record, s = this.section;
     if (kind === 'confirm' && skip_probe === true && !r.probe) {
-      if (r.status !== 'open') throw new ToolError('這一節已經確認完了。請呼叫 next_section。');
+      if (r.status !== 'open') throw new ToolError(this.remote ? '這一節已經確認完了。請呼叫 next_section。' : `這一節已經確認完了，沒有題目了。${this.closing}`);
       if (said < 60) throw new ToolError('還沒講解。先把這一節的重點講完整，再出確認題。');
       r.probe = { question_id: s.probe.id, kind: 'probe', choice: null, level: 'skipped', text: '沒有作答', question: s.probe.q, source: null };
       this.pending = null;
@@ -79,7 +85,7 @@ class Lesson {
       q = s.probe;
     } else if (kind === 'confirm') {
       if (!r.probe) throw new ToolError('還沒探底。請先用 kind=probe 出探底題。');
-      if (r.status !== 'open') throw new ToolError('這一節已經確認完了。請呼叫 next_section。');
+      if (r.status !== 'open') throw new ToolError(this.remote ? '這一節已經確認完了。請呼叫 next_section。' : `這一節已經確認完了，沒有題目了。${this.closing}`);
       if (said < 60) throw new ToolError('還沒講解。先把這一節的重點講完整，再出確認題。');
       q = s.confirm[r.confirm.length];
     } else throw new ToolError('kind 只能是 probe 或 confirm');
@@ -122,7 +128,7 @@ class Lesson {
       r.status = 'passed';
       return { ...res, why: o.why, deeper: s.deeper, directive: this.remote
         ? `答對了。用一句話具體說明他哪裡想對了，不要另外問問題。想補充時，把 deeper 的問題和答案一起說完。接著${this.last ? '呼叫 end_session' : '呼叫 next_section'}。`
-        : `答對了。用一句話具體說明他哪裡想對了。可以問一次加深問題，但不要強迫他回答。接著${this.last ? '問他還有沒有想補充的，然後呼叫 end_session' : '呼叫 next_section'}。` };
+        : `答對了。用一句話具體說明他哪裡想對了。可以把 deeper 當成補充講給他聽。${this.closing}` };
     }
     const base = { ...res, why: o ? o.why : '', misconception: o ? o.misconception : null };
     if (attempt < s.confirm.length) {
@@ -130,7 +136,7 @@ class Lesson {
     }
     r.status = 'review';
     const right = q.options.find(x => x.correct);
-    return { ...base, answer: { key: KEYS[q.options.indexOf(right)], text: right.text, why: right.why }, directive: `直接說出答案和理由，告訴他這一節已經標成待複習，之後可以回來看。${this.remote ? '接著' : '全部講完之後，才'}${this.last ? '呼叫 end_session' : '呼叫 next_section'}。` };
+    return { ...base, answer: { key: KEYS[q.options.indexOf(right)], text: right.text, why: right.why }, directive: `直接說出答案和理由，告訴他這一節已經標成待複習，之後可以回來看。${this.remote ? `接著${this.last ? '呼叫 end_session' : '呼叫 next_section'}。` : this.closing}` };
   }
 
   findAnswer(id) {
@@ -193,7 +199,7 @@ class Lesson {
     else if (!r.probe) out.push('目前進度：這一節剛開始。先用一句話說這一節要解決什麼，然後呼叫 show_question（kind=probe）。');
     else if (r.status === 'open' && !r.confirm.length) out.push(`目前進度：探底已經做完，使用者選了「${r.probe.text}」。${this.depth(r.probe.level)}講完問一個小問題，等使用者回應後再呼叫 show_question（kind=confirm）。`);
     else if (r.status === 'open') out.push(`目前進度：第一題確認題答錯，誤解是「${r.confirm[0].misconception || '不確定'}」。換個角度重講，然後呼叫 show_question（kind=confirm）。`);
-    else out.push(`目前進度：這一節已經確認完。${this.last ? '請收尾並呼叫 end_session。' : '請呼叫 next_section。'}`);
+    else out.push(`目前進度：這一節已經確認完。${this.remote ? (this.last ? '請收尾並呼叫 end_session。' : '請呼叫 next_section。') : this.closing}`);
     return out.join('\n');
   }
 

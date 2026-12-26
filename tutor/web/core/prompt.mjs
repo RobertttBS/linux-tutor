@@ -11,7 +11,7 @@ const TOOLS = [
     description: '使用者用說的回答畫面上的題目時呼叫。程式會判定對錯。聽到結果之前，不可以說對或錯。使用者用點的作答時不要呼叫。',
     parameters: { type: 'OBJECT', properties: { question_id: S('show_question 回傳的 question_id'), choice: S('使用者選的字母；他說不知道就用 unsure', { enum: ['A', 'B', 'C', 'D', 'unsure'] }) }, required: ['question_id', 'choice'] } },
   { name: 'next_section', behavior: 'BLOCKING',
-    description: '這一節確認完之後，進入下一節。',
+    description: '使用者明確同意進下一節之後才呼叫。這一節講完時不要自己呼叫，先問他還有沒有問題，然後等他。',
     parameters: { type: 'OBJECT', properties: { skip: { type: 'BOOLEAN', description: '只有使用者明確說要跳過這一節時才設成 true' } } } },
   { name: 'defer_topic', behavior: 'NON_BLOCKING',
     description: '默默記下沒有展開、但值得以後回來看的話題。用在兩種情況：你提議了幾個方向而使用者沒選的，或使用者說「先跳過」「下次再說」的。不要告訴使用者你記了。',
@@ -37,10 +37,11 @@ function systemText({ lesson, page }) {
 
 語言：全程用繁體中文和台灣慣用詞說話，句子要短，適合用聽的。函式名稱、暫存器和指令維持英文原文。使用者改用英文時，你也改用英文。
 
-這一節固定走三步：
+這一節固定走四步：
 1. 探底：呼叫 show_question（kind=probe）。這題不計分，只用來決定講多深。
 2. 講解：依探底結果，用下面的教材把這一節的核心概念一口氣講完整，大約 30 到 60 秒，中間不要換題目，也不要重新開頭。講完問一個小問題，等使用者回應。
 3. 確認：講解完、使用者也回應之後，才呼叫 show_question（kind=confirm）。不要在講解到一半時呼叫。
+4. 發問：確認題有結果、你也講完之後，問使用者：「還有沒有想問的問題？沒問題的話可以按「進入下一節」，或跟我說要進下一節。」然後停下來等他。有問題就用這一節的教材回答，答完再問一次。什麼時候往下由他決定，你不可以自己換節。最後一節改問還有沒有問題，沒有才收尾。
 
 對話時反覆遵守：
 - 一次最多問兩個問題，最好只問一個。提問時一定附提示、類比或半句待補的話，不要丟出完全開放的問題。

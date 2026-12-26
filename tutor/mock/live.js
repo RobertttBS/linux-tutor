@@ -74,6 +74,9 @@ async function startMock(opts = {}) {
     const call = (name, args = {}) => ws.send({ toolCall: { functionCalls: [{ id: `fc-${++n}`, name, args }] } });
     c.speak = speak; c.turn = turn; c.call = call;
 
+    // 這一節結束：先讓使用者發問，他同意才往下
+    let fin = null;
+    const wrap = end => { fin = end ? 'end_session' : 'next_section'; speak(end ? '還有沒有想問的問題？沒有的話就結束。' : '還有沒有想問的問題？沒問題的話可以按「進入下一節」，或跟我說要進下一節。'); turn(); };
     const follow = r => {
       if (r.kind === 'probe') {
         // 有動畫就先停在第 2 步再講，否則標前兩行程式碼。連續標兩處時，前一處會馬上被蓋掉
@@ -84,7 +87,7 @@ async function startMock(opts = {}) {
         speak('（示範）我依你的想法講這一節的重點。真的上課時，這裡會用講的解釋這一節的重點，並接著你剛才的想法往下說。講完了，來確認一下。');
         return call('show_question', { kind: 'confirm' });
       }
-      if (r.correct || r.answer) { speak(r.correct ? '（示範）對，你抓到重點了。' : `（示範）答案是 ${r.answer.key}，這一節先記成待複習。`); return /end_session/.test(r.directive) ? call('end_session', { summary: '（示範）走完這一回。', takeaways: [] }) : call('next_section'); }
+      if (r.correct || r.answer) { speak(r.correct ? '（示範）對，你抓到重點了。' : `（示範）答案是 ${r.answer.key}，這一節先記成待複習。`); return wrap(/end_session/.test(r.directive)); }
       speak('（示範）這是常見的想法。真的上課時，這裡會先說明這個選項為什麼不對，再換一個角度，用比喻和實際數字把同一個觀念重新講一次。講完了，再試一題。'); call('show_question', { kind: 'confirm' });
     };
     const hear = text => {
@@ -93,9 +96,10 @@ async function startMock(opts = {}) {
       if (/^【畫面】/.test(text)) {
         const kind = (si.match(/目前進度：[^\n]*kind=(probe|confirm)/) || [])[1];
         speak('（示範）我們開始這一節。');
-        return kind ? call('show_question', { kind }) : /目前進度：[^\n]*end_session/.test(si) ? call('end_session', { summary: '' }) : /目前進度：[^\n]*next_section/.test(si) ? call('next_section') : turn();
+        return kind ? call('show_question', { kind }) : /目前進度：[^\n]*end_session/.test(si) ? wrap(true) : /目前進度：[^\n]*next_section/.test(si) ? wrap(false) : turn();
       }
       if (/停|記錄|先到這|save|wrap/i.test(text)) { speak('（示範）好，今天先到這裡。'); return call('end_session', { summary: '（示範）中途停下。', takeaways: [] }); }
+      if (fin && /下一節|沒有|沒問題/.test(text)) return call(fin, fin === 'end_session' ? { summary: '（示範）走完這一回。', takeaways: [] } : {});
       const k = text.trim().toUpperCase();
       if (q && /不確定|不知道/.test(text)) return call('submit_answer', { question_id: q, choice: 'unsure' });
       if (q && /^[A-D]$/.test(k)) return call('submit_answer', { question_id: q, choice: k });
@@ -114,7 +118,7 @@ async function startMock(opts = {}) {
       for (const r of (m.toolResponse && m.toolResponse.functionResponses) || []) {
         if (r.name === 'show_question') { if (r.response.question_id) q = r.response.question_id; turn(); }
         if (r.name === 'submit_answer' && !r.response.error) follow(r.response);
-        if (r.name === 'next_section') turn();
+        if (r.name === 'next_section') { if (r.response.error) speak('（示範）還有沒有想問的問題？'); turn(); }
         if (r.name === 'end_session') { speak('（示範）下次見。'); turn(); }
       }
     };

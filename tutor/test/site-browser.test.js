@@ -43,8 +43,8 @@ test('網站版：貼 key、上課、重新整理後接著上、下課存筆記'
     await quiet(); await p.click('[data-do=start]');
     // 連續作答直到第 2 節出題
     for (let i = 0; i < 8 && !(await b.js(`/第 2 節/.test(document.querySelector('.tv-body').textContent)&&!!document.querySelector('.tv .tq-opt:not([disabled])')`)); i++) {
-      await p.until(`document.querySelector('.tv .tq-opt:not([disabled])')||/第 2 節/.test(document.querySelector('.tv-body').textContent)`, '題目');
-      await b.js(`document.querySelector('.tv .tq-opt:not([disabled])')?.click()`); await new Promise(r => setTimeout(r, 300));
+      await p.until(`document.querySelector('.tv .tq-opt:not([disabled])')||document.querySelector('.tv-next:not([hidden])')||/第 2 節/.test(document.querySelector('.tv-body').textContent)`, '題目');
+      await b.js(`(document.querySelector('.tv .tq-opt:not([disabled])')||document.querySelector('.tv-next:not([hidden]) button'))?.click()`); await new Promise(r => setTimeout(r, 300));
     }
     await p.until(`/第 2 節/.test(document.querySelector('.tv-body').textContent)`, '第 2 節');
     const mark = await p.until(`JSON.parse(localStorage.getItem('tutor:progress')||'{}')[${q(ID)}]?.[1]`); assert.equal(mark.by, 'lesson'); assert.ok(mark.at > 1e12);
@@ -148,10 +148,31 @@ test('網站版：自己捲到別節不會換節也不會送訊息給家教；�
     await p.until(`(()=>{const r=document.querySelector('#s1 .tv-now').getBoundingClientRect();return r.top<innerHeight&&r.bottom>0})()`, '回到標示');
     // 正在看別的地方時家教換節：畫面不動，按鈕改指新的那一節
     await b.js(`browse(4)`); await wait(150); const y = await b.js('scrollY');
+    await b.js(`__ws.rx({serverContent:{inputTranscription:{text:'跳過這一節'}}})`);
     await b.js(`__ws.rx({toolCall:{functionCalls:[{id:'n',name:'next_section',args:{skip:true}}]}});say(${q('先跳過這一節。'.repeat(10))})`);
     await p.until(`${back}==='回到目前上課位置（第 2 節）'`, '換節後的按鈕'); assert.equal(await b.js('scrollY'), y, '不搶畫面');
     await p.click('.tv-back'); await p.until(`top_(2)>=0&&top_(2)<innerHeight/2`, '回到第 2 節');
     // 下課後不再出現
     await b.js(`browse(4)`); await p.until(back); await p.press('結束並存筆記'); await p.until(`!(${back})`, '下課後收掉');
+  });
+});
+
+test('網站版：答錯兩次講完後停在這一節，可以繼續問；按「進入下一節」才換', { skip, timeout: 60000 }, async t => {
+  const s = await site(t);
+  for (const view of [VIEW, { width: 390, height: 844, theme: 'light' }]) await browser(async b => {
+    const p = driver(b); await b.open(`${s.url}/codestory/${ID}`, view);
+    await p.until(`document.querySelector('.tv-open')`); await p.click('.tv-open'); await p.until(`document.querySelector('.tk')`); await fill(b, KEY);
+    await b.js(`AudioContext.prototype.resume=async()=>{};window.conns=0;window.WebSocket=class{constructor(){conns++;this.readyState=1;window.__ws=this;setTimeout(()=>{this.onopen();this.rx({setupComplete:{}})},20)}send(){}close(){}rx(o){this.onmessage({data:JSON.stringify(o)})}};
+      window.say=t=>__ws.rx({serverContent:{outputTranscription:{text:t},turnComplete:true}});window.call=(name,args={})=>__ws.rx({toolCall:{functionCalls:[{id:'f'+Math.random(),name,args}]}})`);
+    const row = `!document.querySelector('.tv-next').hidden`, bank = JSON.parse(fs.readFileSync(require('path').join(__dirname, '..', 'bank', `${ID}.json`), 'utf8')), wrong = k => bank.sections[0].confirm[k].options.findIndex(o => !o.correct);
+    const open = `document.querySelector('.tv .tq-opt:not([disabled])')`, pick = i => b.js(`[...document.querySelectorAll('.tv .tq-opt:not([disabled])')][${i}].click()`);
+    await p.click('[data-do=start]'); await p.has('換你'); await b.js(`say('來看一題。')`); await p.until(open, '探底題'); await pick(1);
+    for (const k of [0, 1]) { assert.equal(await b.js(row), false, '還沒結束不顯示'); await b.js(`say(${q('這一段是講解。'.repeat(12))});call('show_question',{kind:'confirm'});say('')`); await p.until(open, `確認題 ${k + 1}`); await pick(wrong(k)); await p.until(`!${open}`); }
+    await p.until(row, '進入下一節');
+    await b.js(`say(${q('答案是這樣。'.repeat(12))});call('next_section')`); await new Promise(r => setTimeout(r, 1500));
+    assert.deepEqual(await b.js(`[conns,${row},/第 2 節/.test(document.querySelector('.tv-body').innerText)]`), [1, true, false]);
+    await b.js(`(()=>{const i=document.querySelector('.tv-say input');i.value='為什麼會這樣？';i.form.requestSubmit()})()`); await p.has('為什麼會這樣？'); await b.js(`say('因為先填好了。')`); await p.has('因為先填好了'); assert.equal(await b.js('conns'), 1, '可以繼續問');
+    const r = await b.js(`(()=>{const e=document.querySelector('[data-do=next]'),a=e.getBoundingClientRect();return [document.elementFromPoint(a.x+a.width/2,a.y+a.height/2)===e,a.left>=0&&a.right<=innerWidth&&a.bottom<=innerHeight]})()`); assert.deepEqual(r, [true, true], '按鈕看得到、按得到');
+    await p.click('[data-do=next]'); await p.until(`conns===2&&/第 2 節/.test(document.querySelector('.tv-body').innerText)`, '第 2 節'); await p.until(`!(${row})`, '換節後收掉');
   });
 });

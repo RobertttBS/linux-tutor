@@ -53,7 +53,10 @@ test('用示範走完一堂課：每節新連線、只帶當節教材、存下�
     q = await p;
     if (n === 2) { p = r.until((t, d) => isQ('confirm', 2)(t, d) && d.question_id !== q.question_id, '換題'); await r.client.pick(q.question_id, pickFor(q, false)); q = await p; }
     next = n < N ? r.until(isQ('probe', n + 1), `s${n + 1} 探底`) : r.until(t => t === 'ended', '結束');
+    const said = r.until((t, d) => t === 'tutor' && /還有沒有想問/.test(d), '問還有沒有問題');
     if (n % 2) await r.client.pick(q.question_id, pickFor(q, true)); else r.client.type(pickFor(q, true));
+    await said; assert.equal(r.mock.log.conns.length, n, '沒有同意就不換節');
+    if (n < N && n % 2) await r.client.nextSection(); else r.client.type(n < N ? '進下一節' : '沒有問題了');
   }
   const end = await next;
   assert.equal(end.wip, false);
@@ -421,44 +424,68 @@ test('標示變成文字：這一輪還沒說完就標，只標一次；同一�
   assert.equal(r.ev.filter(e => isPoint(e.type)).length, n); assert.equal(r.told(/沒有執行/), 0); assert.doesNotMatch(r.heard(), /point_at/);
 });
 
-// ---- 換節和出題的時機（2026-12-27 真實上課：講到一半就換節） ----
+// ---- 換節由使用者決定（2026-12-27 真實上課：講到一半就換節，也沒機會發問） ----
 /** 走到第 1 節兩題確認題都答錯，家教剛要講答案 */
-async function failedTwice(t, client = {}) {
+async function failedTwice(t, client = { lateMs: 30 }) {
   const r = await talk(t, client), q = await r.ask('probe', () => r.tutor('來看一題。')); await r.client.pick(q.question_id, 'B');
   for (let i = 0; i < 2; i++) { r.tutor(TEACH); const c = await r.ask('confirm', () => r.c.call('show_question', { kind: 'confirm' })); r.c.turn(); await r.client.pick(c.question_id, pickFor(c, false)); }
-  assert.equal(r.client.lesson.records[0].status, 'review');
-  const conns = () => r.mock.log.conns.length, answered = () => r.c.received.filter(m => m.toolResponse && /next_section/.test(JSON.stringify(m))).length;
-  const text = () => r.client.lines.map(l => l.text).join('\n');
-  return { ...r, conns, answered, text };
+  assert.equal(r.client.lesson.records[0].status, 'review'); assert.equal(r.client.done, true);
+  const conns = () => r.mock.log.conns.length, refused = () => r.c.received.filter(m => m.toolResponse && /還沒有表示同意/.test(JSON.stringify(m))).length;
+  const n2 = () => r.until((t, d) => t === 'lesson' && d.section.n === 2, '第 2 節');
+  return { ...r, conns, refused, n2 };
 }
+const stays = (r, why) => { assert.equal(r.conns(), 1, why); assert.equal(r.client.lesson.section.n, 1, why); assert.equal(r.client.state, 'live', why); };
 
-test('講到一半呼叫 next_section：答案講完、聲音播完才換節，後半句不會不見', async t => {
-  const r = await failedTwice(t); let free; r.speaker.drained = () => new Promise(x => { free = x; });
-  r.c.speak('其實它會通過檢查，呼叫到最早'); r.c.call('next_section'); await waitFor(() => r.answered());
-  assert.equal(r.answered(), 1, '要回應家教，它才會接著講完'); await r.quiet();
-  assert.equal(r.conns(), 1); assert.equal(r.client.lesson.section.n, 1); assert.ok(!r.ev.some(e => e.type === 'section'));
-  r.c.speak(`填好的那個函式。${TEACH}`); await r.quiet(); assert.equal(r.conns(), 1, '這一輪還沒結束');
-  r.c.turn(); await r.quiet(); assert.equal(r.conns(), 1, '聲音還沒播完');
-  const next = r.until((t, d) => t === 'lesson' && d.section.n === 2, '第 2 節'); r.speaker.drained = async () => {}; free(); await next; await waitFor(() => r.conns() === 2);
+test('答錯兩次、講到一半家教自己呼叫 next_section：擋下，講解不中斷，講完仍停在第 1 節', async t => {
+  const r = await failedTwice(t);
+  r.c.speak('其實它會通過檢查，呼叫到最早'); r.c.call('next_section'); await waitFor(() => r.refused()); assert.equal(r.refused(), 1);
+  r.c.speak(`填好的那個函式。${TEACH}`); r.c.turn(); await r.quiet(); stays(r, '講完也不換');
   assert.match(r.heard(), /呼叫到最早填好的那個函式。/);
-  const seq = r.ev.map(e => (e.type === 'lesson' ? `n${e.data.section.n}` : e.type)); assert.ok(seq.lastIndexOf('tutor') < seq.indexOf('n2'), '第 2 節的標題在講完之後');
+  // 使用者繼續發問，家教答完又想換，還是不換
+  r.me('為什麼要先全部填好？'); r.tutor(TEACH); r.c.call('next_section'); await waitFor(() => r.refused() === 2); assert.equal(r.refused(), 2); r.c.turn(); await r.quiet(); stays(r, '發問不是同意');
+  const n = r.n2(); await r.client.nextSection(); await n; await waitFor(() => r.conns() === 2); assert.equal(r.conns(), 2, '按按鈕才換');
 });
 
-test('答案只講幾個字就結束這一輪：先請家教講完再換節，只請一次', async t => {
-  const r = await failedTwice(t); r.c.speak('其實它會通過檢查，呼叫到最早'); r.c.call('next_section'); r.c.turn();
-  await waitFor(() => r.told(/答案和理由講完/)); assert.equal(r.told(/答案和理由講完/), 1); assert.equal(r.conns(), 1);
-  r.tutor('就是填好的函式。'); await waitFor(() => r.conns() === 2); assert.equal(r.conns(), 2); assert.equal(r.told(/答案和理由講完/), 1);
+test('這一節結束後等超過 8 秒，沒有人說話也不會換節', async t => {
+  const r = await failedTwice(t); r.tutor(TEACH); r.c.call('next_section'); await waitFor(() => r.refused());
+  await new Promise(x => setTimeout(x, 9000)); stays(r, '9 秒後');
 });
 
-test('等著換節時，使用者插話就先回答；家教沒有結束這一輪也不會卡住；斷線後照樣換節', async t => {
-  const a = await failedTwice(t); a.c.speak(TEACH); a.c.call('next_section'); await waitFor(() => a.answered());
-  a.c.send({ serverContent: { interrupted: true } }); a.me('等一下，為什麼？'); await a.quiet(); assert.equal(a.conns(), 1);
-  a.tutor('因為表格先全部填好了。'); await waitFor(() => a.conns() === 2); assert.equal(a.conns(), 2);
-  const b = await failedTwice(t, { nextMs: 60 }); b.c.speak(TEACH); b.c.call('next_section'); await waitFor(() => b.conns() === 2); assert.equal(b.conns(), 2);
-  const c = await failedTwice(t); c.c.speak(TEACH); c.c.call('next_section'); await waitFor(() => c.answered());
-  const next = c.until((t, d) => t === 'lesson' && d.section.n === 2, '斷線後的第 2 節'); c.c.close(1011, 'internal'); await next;
-  const d = await failedTwice(t); d.c.speak(TEACH); d.c.call('next_section'); await waitFor(() => d.answered());
-  d.client.pause(); await d.quiet(); assert.equal(d.conns(), 1); const n2 = d.until((t, x) => t === 'lesson' && x.section.n === 2, '暫停後的第 2 節'); await d.client.resume(); await n2;
+test('口頭同意才換節：說「進下一節」就換，家教沒呼叫工具也換；說「沒有」要家教也呼叫', async t => {
+  const a = await failedTwice(t); a.tutor(TEACH); a.me('好，進'); a.me('下一節'); let n = a.n2(); a.tutor('好，我們往下。'); await n; await waitFor(() => a.conns() === 2); assert.equal(a.conns(), 2);
+  const b = await failedTwice(t); b.tutor(TEACH); b.me('沒有了'); b.tutor('好的。'); await b.quiet(); stays(b, '只說沒有'); n = b.n2(); b.c.call('next_section'); await n;
+  // 轉成文字比工具呼叫晚到
+  const c = await failedTwice(t, { lateMs: 200 }); c.tutor(TEACH); n = c.n2(); c.c.call('next_section'); c.me('沒問題'); await n; assert.equal(c.refused(), 0);
+  // 正要換的時候改口
+  const d = await failedTwice(t); d.tutor(TEACH); d.me('進下一節'); let free; d.speaker.drained = () => new Promise(x => { free = x; }); d.c.call('next_section'); await waitFor(() => free);
+  d.me('等一下，我還有問題'); await d.quiet(); d.speaker.drained = async () => {}; free(); await d.quiet(); stays(d, '改口');
+});
+
+test('按鈕連按兩次只換一節；沒確認完不能用按鈕跳過', async t => {
+  const r = await failedTwice(t); await Promise.all([r.client.nextSection(), r.client.nextSection()]); await r.quiet(); assert.equal(r.client.lesson.section.n, 2);
+  await r.client.nextSection(); assert.equal(r.client.lesson.section.n, 2);
+});
+
+test('要跳過沒確認完的一節，使用者要明說', async t => {
+  const r = await talk(t, { lateMs: 30 }); await r.ask('probe', () => r.tutor('來看一題。'));
+  r.me('好'); r.c.call('next_section', { skip: true }); await waitFor(() => /跳過這一節/.test(JSON.stringify(r.c.received.at(-1)))); assert.equal(r.client.lesson.section.n, 1);
+  r.c.turn(); r.me('跳過這一節'); const n = r.until((t, d) => t === 'lesson' && d.section.n === 2); r.c.call('next_section', { skip: true }); await n;
+});
+
+test('最後一節：使用者還沒說話，家教不能自己結束；說了沒有問題才收尾', async t => {
+  const r = await rig(t, { manual: true, client: { lateMs: 30 } }), live = r.until((t, d) => t === 'state' && d.state === 'live');
+  await r.client.start({ bank: BANK, section: N }); await live; const c = r.mock.log.conns[0]; await waitFor(() => c.received.some(m => m.clientContent));
+  let q = r.until(isQ('probe', N)); c.speak('來看一題。'); c.turn(); q = await q; await r.client.pick(q.question_id, 'B');
+  c.speak(TEACH); let k = r.until(isQ('confirm', N)); c.call('show_question', { kind: 'confirm' }); k = await k; await r.client.pick(k.question_id, pickFor(k, true));
+  assert.equal(r.client.last, true); c.call('end_session', { summary: '' }); await waitFor(() => /還沒有表示同意/.test(JSON.stringify(c.received.at(-1)))); assert.equal(r.client.lesson.ended, null);
+  c.send({ serverContent: { inputTranscription: { text: '沒有問題了' } } }); const e = r.until(t => t === 'ended'); c.call('end_session', { summary: '' }); c.turn(); await e;
+});
+
+test('分得出使用者是不是同意換節', async () => {
+  const { consent } = await import('../web/live-client.mjs');
+  for (const x of ['進下一節', '好，我們進入下一節吧。', '可以進下一節了嗎？', '下一節', '那就繼續下一節', '没问题，进下一节', '跳過這一節', "let's move on", 'Next section please']) assert.equal(consent(x), 'go', x);
+  for (const x of ['沒有', '沒問題', '沒有了，謝謝', '沒有什麼問題', '好', '好，繼續', '可以', 'OK', 'no']) assert.equal(consent(x), 'ok', x);
+  for (const x of ['', '好，那為什麼要這樣？', '先不要進下一節', '等一下再進下一節', '下一節會講什麼？', '我還有問題', '沒有檢查的話會怎樣', '所以是跳到下一個節點嗎', 'kernel 會跳過檢查', '看下一節點的指標', '應該是擋住吧', 'what is the next section about']) assert.equal(consent(x), '', x);
 });
 
 test('還沒確認就呼叫 next_section，照樣擋下', async t => {
