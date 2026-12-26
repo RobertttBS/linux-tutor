@@ -1,6 +1,6 @@
 // 一堂課的執行狀態與工具。不碰網路和檔案，本機服務和瀏覽器版共用。
 import { Lesson, ToolError } from './engine.mjs';
-import { pointTarget, figParts, stepsShowing } from './page.mjs';
+import { pointTarget, figParts, stepsShowing, evidencePoints } from './page.mjs';
 
 const READER_HOLD_MS = 10000; // 讀者自己操作動畫後，這段時間內家教不換步
 const TRANSCRIPT_MAX = 1e6; // 一堂課的逐字稿最多幾個字元；正常上課遠遠用不到
@@ -69,7 +69,19 @@ function pointAt(x, a) {
   return done({ target, targets: [target] });
 }
 
-/** 模型可以呼叫的工具。end_session 要存檔，由各版本自己加 */
+/** 依據在哪幾處，最多 3 處。讀者正在看的動畫放第一個，畫面才不會捲離他看的地方 */
+function autoPoints(x, evidence) {
+  const points = evidencePoints(x.page.sections[x.lesson.section.n - 1], evidence), reader = points.length && readerView(x);
+  return reader ? [...reader.filter(v => !points.some(p => p.block === v.block)).map(v => ({ block: v.block })), ...points].slice(0, 3) : points;
+}
+
+/** 由程式標出現在該講的地方，不靠模型記得標 */
+function pointEvidence(x) {
+  const pointed = autoPoints(x, x.lesson.evidence);
+  return pointed.length ? { ...pointAt(x, { points: pointed }), pointed } : { pointed };
+}
+
+/** 模型可以呼叫的工具（point_evidence 只給程式用，不會告訴模型）。end_session 要存檔，由各版本自己加 */
 const TOOL = {
   show_question: (x, a) => x.lesson.showQuestion(a),
   submit_answer: (x, a) => x.lesson.submitAnswer({ ...a, source: 'voice' }),
@@ -77,6 +89,7 @@ const TOOL = {
   goto_section: (x, a) => x.lesson.gotoSection(a.section),
   defer_topic: (x, a) => x.lesson.deferTopic(a),
   point_at: pointAt,
+  point_evidence: pointEvidence,
 };
 
 /** 讀者自己把這一節的動畫停在哪一步，讓家教從他正在看的地方講起 */
@@ -109,4 +122,4 @@ function addTranscript(x, lines) {
   }
 }
 
-export { HttpError, TOOL, newSession, hasActivity, readerView, noteGraded, viewing, addTranscript };
+export { HttpError, TOOL, newSession, hasActivity, readerView, autoPoints, noteGraded, viewing, addTranscript };

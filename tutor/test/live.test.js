@@ -70,7 +70,8 @@ test('用示範走完一堂課：每節新連線、只帶當節教材、存下�
   assert.ok(r.mock.log.mints.every(m => m.key === KEY && m.body.uses === 1));
   assert.ok(!r.seen.join('').includes(KEY), '金鑰出現在回應裡');
   assert.ok(!r.seen.join('').includes('教材開始'), '指令出現在回應裡');
-  const points = r.ev.filter(e => e.type === 'point').map(e => e.data);
+  const all = r.ev.filter(e => e.type === 'point').map(e => e.data), points = all.filter(p => !Array.isArray(p)); // 陣列是程式標的，其他是模型標的
+  assert.ok(all.length - points.length >= N, '每一節作答後，程式都會標');
   assert.equal(points.length, N);
   // 有動畫的節先停在動畫的某一步，其他節標程式碼的行號
   const anims = page.sections.map(s => s.blocks.find(b => b.fig?.type === 'anim'));
@@ -373,4 +374,49 @@ test('工具呼叫變成文字：還沒講解就出題，或是其他工具，�
   r.tutor(LEAK_CONFIRM); await waitFor(() => r.told(/題目沒有出現/)); assert.equal(r.told(/題目沒有出現/), 1); assert.equal(r.asked(), 1);
   const next = '<tool_call>next_section{}</tool_call>';
   r.tutor(next); r.tutor(next); await waitFor(() => r.told(/沒有執行/)); await r.quiet(); assert.equal(r.told(/沒有執行/), 1, '只提醒一次，不會來回一直送');
+});
+
+// ---- 講解時的標示（2026-12-27 使用者回報講解時沒有標示） ----
+const evidence = async (n, q) => { const { evidencePoints, pointTarget } = await import('../web/core/page.mjs'), sec = page.sections[n - 1]; return evidencePoints(sec, q.evidence).map(p => pointTarget(sec, p.block, p.from, p.to, { step: p.step })); };
+const isPoint = t => t === 'point';
+
+test('作答後由程式標出要講的地方，並告訴家教標在哪裡；用點的和用說的都一樣', async t => {
+  for (const voice of [false, true]) {
+    const r = await talk(t), want = await evidence(1, bank.sections[0].confirm[0]); assert.ok(want.length);
+    const q = await r.ask('probe', () => r.tutor('來看一題。')), p = r.until(isPoint, '標示');
+    if (voice) r.c.call('submit_answer', { question_id: q.question_id, choice: 'B' }); else await r.client.pick(q.question_id, 'B');
+    assert.deepEqual(await p, want);
+    await waitFor(() => /pointed/.test(JSON.stringify(r.c.received.at(-1)))); assert.match(JSON.stringify(r.c.received.at(-1)), /pointed/);
+  }
+});
+
+test('確認題答錯，標出重講要看的地方；答對就不再標', async t => {
+  const r = await talk(t), q = await r.ask('probe', () => r.tutor('來看一題。')); await r.client.pick(q.question_id, 'B');
+  r.tutor(TEACH); let c = await r.ask('confirm', () => r.c.call('show_question', { kind: 'confirm' }));
+  let p = r.until(isPoint, '重講的標示'); await r.client.pick(c.question_id, pickFor(c, false));
+  assert.deepEqual(await p, await evidence(1, bank.sections[0].confirm.find(x => x.id === c.question_id)));
+  r.tutor(TEACH); c = await r.ask('confirm', () => r.c.call('show_question', { kind: 'confirm' }));
+  const n = r.ev.filter(e => isPoint(e.type)).length; await r.client.pick(c.question_id, pickFor(c, true)); await r.quiet();
+  assert.equal(r.ev.filter(e => isPoint(e.type)).length, n);
+});
+
+test('口頭回應探底題、家教沒送出作答就開始講解，也會標一次；家教自己標過就不搶', async t => {
+  for (const own of [false, true]) {
+    const r = await talk(t); await r.ask('probe', () => r.tutor('來看一題。'));
+    r.tutor('題目問的是哪一種呢？'); r.me('是帶參數嗎');
+    if (own) { const p = r.until(isPoint); r.c.call('point_at', { block: 1 }); await p; }
+    r.tutor(TEACH); r.tutor(TEACH); await r.quiet();
+    const got = r.ev.filter(e => isPoint(e.type)).map(e => e.data);
+    assert.equal(got.length, 1); assert.equal(Array.isArray(got[0]), !own); assert.equal(r.client.lesson.pending.kind, 'probe', '標示不影響題目');
+  }
+});
+
+test('標示變成文字：這一輪還沒說完就標，只標一次；同一輪的出題也不會漏', async t => {
+  const r = await talk(t), q = await r.ask('probe', () => r.tutor('來看一題。')); await r.client.pick(q.question_id, 'B'); await r.quiet();
+  const code = page.sections[0].blocks.findIndex(b => b.type === 'code') + 1, line = page.sections[0].blocks[code - 1].lines.find(l => !l.gap).n;
+  const p = r.until(isPoint, '標示');
+  for (const x of `看這一行。<tools> <tool_call> point_at{block: ${code}, "from":${line}} </tool_call> </tools>`.match(/[\s\S]{1,3}/g)) r.c.speak(x);
+  assert.deepEqual((await p)[0].lines, [line, line]); const n = r.ev.filter(e => isPoint(e.type)).length;
+  await r.ask('confirm', () => r.tutor(`${TEACH}<tool_call>show_question{kind:confirm}</tool_call>`)); await r.quiet();
+  assert.equal(r.ev.filter(e => isPoint(e.type)).length, n); assert.equal(r.told(/沒有執行/), 0); assert.doesNotMatch(r.heard(), /point_at/);
 });

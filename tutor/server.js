@@ -7,14 +7,14 @@ const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
-const { REPO, loadPage, evidencePoints } = require('./lib/page');
+const { REPO, loadPage } = require('./lib/page');
 const { listBanks, loadBank, checkBank, listLessons } = require('./lib/bank');
 const { ToolError } = require('./lib/engine');
 const { connect } = require('./lib/gemini');
 const { saveNote, saveTranscript, endInfo } = require('./lib/note');
 const { loadConfig, COURSE } = require('./lib/config');
 const { readProgress, readMarks, setMark, clearMarks, suggest, resumeFrom } = require('./lib/progress');
-const { HttpError, TOOL: CORE_TOOL, newSession, hasActivity, readerView, noteGraded, viewing, addTranscript } = require('./web/core/session.mjs');
+const { HttpError, TOOL: CORE_TOOL, newSession, hasActivity, readerView, autoPoints, noteGraded, viewing, addTranscript } = require('./web/core/session.mjs');
 
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.md': 'text/markdown; charset=utf-8' };
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -141,9 +141,7 @@ function createServer(cfg) {
     if (!x.remote || result.already_answered) return result;
     // 這一節沒有下一題時，家教會先換到下一節再開口，標了也會馬上被清掉
     const reader = readerView(x);
-    let points = snap.upcoming ? evidencePoints(x.page.sections[x.lesson.section.n - 1], x.lesson.evidenceAfter(result)) : [];
-    // 讀者正在看的動畫放第一個，畫面才不會捲離他看的地方
-    if (points.length && reader) points = [...reader.filter(v => !points.some(p => p.block === v.block)).map(v => ({ block: v.block })), ...points].slice(0, 3);
+    let points = snap.upcoming ? autoPoints(x, x.lesson.evidenceAfter(result)) : [];
     if (points.length) {
       x.lastPoint = { ...TOOL.point_at(x, { points }), auto: true };
       broadcast(x, 'tool', 'point_at', x.lastPoint, snap);

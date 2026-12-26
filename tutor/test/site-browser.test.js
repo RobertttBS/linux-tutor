@@ -108,3 +108,19 @@ test('網站版：沒有設定 client ID 時，不載入 Google 程式，其他�
     await b.open(`${base}/codestory/${ID}`, VIEW); await p.until(`document.querySelector('.tv-open')`); assert.ok(await b.js(`!!document.querySelector('.tq')`));
   });
 });
+
+test('網站版：作答後，教材上要講的地方有外框、捲進畫面；換題時舊題收掉', { skip, timeout: 60000 }, async t => {
+  const s = await site(t);
+  await browser(async b => {
+    const p = driver(b); await b.open(`${s.url}/codestory/${ID}`, VIEW);
+    await p.until(`document.querySelector('.tv-open')`); await p.click('.tv-open'); await p.until(`document.querySelector('.tk')`); await fill(b, KEY);
+    // 家教完全不呼叫標示工具
+    await b.js(`AudioContext.prototype.resume=async()=>{};window.WebSocket=class{constructor(){this.readyState=1;window.__ws=this;setTimeout(()=>{this.onopen();this.rx({setupComplete:{}})},20)}send(){}close(){}rx(o){this.onmessage({data:JSON.stringify(o)})}};window.say=t=>__ws.rx({serverContent:{outputTranscription:{text:t},turnComplete:true}})`);
+    await p.click('[data-do=start]'); await p.has('換你'); await b.js(`say('來看一題。')`);
+    await p.until(`document.querySelector('.tv .tq-opt:not([disabled])')`, '探底題'); assert.equal(await b.js(`document.querySelectorAll('.tv-now').length`), 0);
+    await p.click('.tv .tq-opt:not([disabled])');
+    await p.until(`(()=>{const e=document.querySelector('#s1 .tv-now');if(!e)return false;const r=e.getBoundingClientRect();return getComputedStyle(e).outlineStyle==='solid'&&r.top<innerHeight&&r.bottom>0})()`, '標示在畫面裡');
+    await b.js(`say(${q('這一段是講解。'.repeat(12))})`); await b.js(`say('<tool_call> show_question{kind:confirm} </tool_call>')`);
+    await p.until(`document.querySelectorAll('.tv .tq').length===2`, '確認題'); assert.ok(await b.js(`!!document.querySelector('#s1 .tv-now')`), '出題後標示還在');
+  });
+});

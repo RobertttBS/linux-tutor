@@ -55,6 +55,13 @@ class Lesson {
     return correct ? [] : confirm.find(q => q.id === question_id)?.evidence || [];
   }
 
+  /** 現在該講的教材依據，用在還沒作答就開始講解時也一樣 */
+  get evidence() {
+    const r = this.record, last = r.confirm.at(-1);
+    if (r.status !== 'open') return [];
+    return last ? this.evidenceAfter({ ...last, kind: 'confirm' }) : this.evidenceAfter({ kind: 'probe' });
+  }
+
   /** 依目前進度決定下一題，模型只能說要探底還是確認 */
   /** said：上次判定之後家教講了幾個字，由畫面回報。太少代表還沒講解，不能直接出確認題 */
   showQuestion({ kind, said, skip_probe = false }) {
