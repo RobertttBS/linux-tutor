@@ -13,8 +13,9 @@ Current blocking issue: 無
 - 已完成：`dist/` 建置、共用核心 `tutor/web/core/`、瀏覽器版課堂 `tutor/web/static/`、Drive 同步、CSP、隱私說明。獨立審查的 18 項已處理，各有對應的修正。
 - 決策：平台、本機儲存為主加 Drive 同步、key 預設只留分頁，由使用者決定（2026-12-26）。不用 Worker 程式，也不用打包工具。Google 的程式只在設定頁載入。登出不撤銷授權，因為撤銷可能刪掉雲端資料。
 - 踩過的坑：狀態一變就重畫按鈕，會洗掉「再按一次」的確認，瀏覽器測試因此偶發失敗。
-- 未驗證：真的 Gemini Live、Google 登入與 Drive、Cloudflare 部署、Safari、Firefox、手機實機。未確認：Gemini 條款是否允許、免費層夠不夠用。
-- 等使用者提供：Gemini 測試 key、OAuth client ID、Cloudflare 帳號與網域。沒有 push，也沒有合併到 main。
+- 未驗證：真的 Gemini Live、Google 登入與 Drive、Safari、Firefox、手機實機。未確認：Gemini 條款是否允許、免費層夠不夠用。
+- 2026-12-27：測試版已部署到 https://linux-tutor.zephyr-tutor.workers.dev（使用者同意，免費 `workers.dev`）。已驗證：線上 436 個檔案和 `dist/` 逐位元組相同，標頭有套用，`.env`、`.ai/`、`pm/` 回 404，Chrome 開 7 種頁面沒有 CSP 或 script 錯誤。更新時重跑 `node tools/build-site.js` 和 `npx wrangler deploy`。
+- 等使用者提供：Gemini 測試 key、OAuth client ID（授權來源填上面的網址，結尾不加 `/`）。正式網域未定。沒有 push，也沒有合併到 main。
 - 下一步：用真的 key 在 `node tools/build-site.js --serve` 上完一節。Zephyr 版之後沿用 `core/` 和 `static/`。
 
 ## Active goals
@@ -345,7 +346,7 @@ repo 改 public，Pages 用 main 根目錄。取代先前「只留本機」。�
 
 ## Open TODOs
 
-- TODO（等使用者提供 key 和帳號）: 網站版的真實連線驗證與部署，見「網站版家教」。
+- TODO（等使用者提供 key 和 OAuth client ID）: 網站版的真實連線驗證，見「網站版家教」。
 
 - TODO（選做）: 手機寬 390px 時要橫向滑動的圖，清單在 `reviews/2026-12-25/README.md` 跨章問題第 5 點。只改了 Ch7 `dec`、Ch9 `states`、Ch18 `gn`。
 
