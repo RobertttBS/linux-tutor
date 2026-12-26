@@ -242,4 +242,26 @@ function conclusion(s) {
   return c ? strip(c.html) : '';
 }
 
-export { extractData, strip, norm, sectionText, figParts, stepsShowing, pointTarget, evidencePoints, conclusion };
+const RECAP = 260; // 每一節的術語說明最多幾個字，指令才不會越來越長
+/** 前面幾節的重點：一句結果，加上最多 4 句說明術語的原文。vocab 是題庫的術語表，每個術語只在第一次講到它的那一節說明 */
+function recap(sections, vocab = []) {
+  const esc = t => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const terms = vocab.map(t => { const w = `(?<![A-Za-z0-9_])${esc(t)}(?![A-Za-z0-9_])`; return { t, said: new RegExp(w), defined: new RegExp(`${w}(\\(\\))? ?(（[^）]{4,}|是|讓|會|只|負責|代表|的意思)|（${esc(t)}）`) }; });
+  let left = terms;
+  // 下定義的句子（「VHE（…）讓…」）優先；開頭要靠上一句才懂的排後面
+  const score = x => left.reduce((n, k) => n + (k.defined.test(x) ? 3 : k.said.test(x) ? 1 : 0), 0) - (/^(它|這|那|所以|反過來|但)/.test(x) ? 1 : 0);
+  return sections.map((s, i) => {
+    const text = [s.problem, ...s.blocks.filter(b => b.type === 'p').map(b => b.html)].map(h => norm(strip(h))).join('\n');
+    const lines = text.split(/(?<=[。？！])|\n/).map(x => x.trim()).filter(x => x.length >= 10 && x.length <= 110 && !x.endsWith('？'));
+    const picked = new Set();
+    for (let room = RECAP; picked.size < 4;) {
+      const [n, best] = lines.filter(x => !picked.has(x) && x.length <= room).map(x => [score(x), x]).sort((p, q) => q[0] - p[0])[0] || [0];
+      if (n < 1) break;
+      picked.add(best); room -= best.length; left = left.filter(k => !k.said.test(best));
+    }
+    left = left.filter(k => !k.said.test(text)); // 這一節講過了，後面的節不用再解釋
+    return `- 第 ${i + 1} 節「${s.title}」：${norm(conclusion(s))}${picked.size ? `\n  術語：${lines.filter(x => picked.has(x)).map(x => x.replace(/：$/, '。')).join('')}` : ''}`;
+  }).join('\n');
+}
+
+export { extractData, strip, norm, sectionText, recap, figParts, stepsShowing, pointTarget, evidencePoints, conclusion };

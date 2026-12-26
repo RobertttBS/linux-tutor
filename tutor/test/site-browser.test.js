@@ -184,6 +184,27 @@ test('網站版：答錯兩次講完後停在這一節，可以繼續問；按�
   });
 });
 
+test('網站版：上課中隨時能跳過這一節；手動允許插話會記住並提醒回音；最後一節凸顯結束按鈕', { skip, timeout: 60000 }, async t => {
+  const s = await site(t), N = require(`../bank/${ID}.json`).sections.length;
+  for (const view of [VIEW, { width: 390, height: 844, theme: 'dark' }]) await browser(async b => {
+    const p = driver(b); await b.open(`${s.url}/codestory/${ID}`, view);
+    await p.until(`document.querySelector('.tv-open')`); await p.click('.tv-open'); await p.until(`document.querySelector('.tk')`); await fill(b, KEY);
+    await b.js(`AudioContext.prototype.resume=async()=>{};window.WebSocket=class{constructor(){this.readyState=1;window.__ws=this;setTimeout(()=>{this.onopen();this.rx({setupComplete:{}})},20)}send(){}close(){}rx(o){this.onmessage({data:JSON.stringify(o)})}};
+      window.say=t=>__ws.rx({serverContent:{outputTranscription:{text:t},turnComplete:true}});window.shown=s=>{const e=document.querySelector(s);if(!e||!e.offsetParent)return false;const a=e.getBoundingClientRect(),q=e.closest('.tv').getBoundingClientRect();return a.left>=q.left&&a.right<=q.right&&a.bottom<=innerHeight&&document.elementFromPoint(a.x+a.width/2,a.y+a.height/2)===e}`);
+    const skipBtn = `shown('[data-do=skip]')`, box = '.tv-dx input', warn = `shown('#tv-echo')`;
+    assert.equal(await b.js(skipBtn), false, '還沒上課'); assert.deepEqual(await b.js(`[document.querySelector('${box}').checked,${warn}]`), [false, false], '預設自動偵測');
+    await p.click('[data-do=start]'); await p.has('換你'); await p.until(skipBtn, '跳過按鈕');
+    await p.click(box); await p.until(warn, '回音提醒'); assert.equal(await b.js(`localStorage.getItem('tutor:duplex')`), '1');
+    await p.click(box); await p.until(`!${warn}`); await p.click(box); await p.until(warn);
+    // 探底題還沒答、家教正在講，都能跳過
+    await b.js(`say('來看一題。')`); await p.until(`document.querySelector('.tv .tq-opt:not([disabled])')`); 
+    for (let n = 2; n <= N; n++) { await p.until(skipBtn, `第 ${n - 1} 節的按鈕`); await p.click('[data-do=skip]'); await p.has(`第 ${n} 節：`); }
+    await p.has('換你'); await new Promise(r => setTimeout(r, 300)); assert.equal(await b.js(skipBtn), false, '最後一節不顯示'); assert.equal(await b.js(`shown('[data-do=stop]')`), true);
+    assert.equal(await b.js(`document.querySelector('[data-do=stop]').classList.contains('main')`), false, '還沒確認完');
+    await b.open(`${s.url}/codestory/${ID}`, view); await p.until(`document.querySelector('${box}')?.checked`, '重新整理後還記得');
+  });
+});
+
 test('網站版：只有目前要作答的題目有高亮；作答、換題、下課後移除，深淺色都看得清楚', { skip, timeout: 60000 }, async t => {
   const s = await site(t);
   for (const view of [VIEW, { width: 390, height: 844, theme: 'dark' }]) await browser(async b => {

@@ -26,6 +26,13 @@ export function consent(text) {
   return !/[?？]/.test(text) && OK.test(s) ? 'ok' : '';
 }
 
+/** 這一節還沒確認完也算數的換節：整句就是要換節，不是順口提到「下一節」 */
+const COMMAND = /(下一[節节]|[這这本]?一?[節节]|nextsection|moveon|skip(this|the|it).*)(吧|了|啦|好了|可以|嗎|吗|謝謝|谢谢|please)*$/;
+export const command = text => { const s = String(text || '').toLowerCase().replace(/[\s，。、,.!！?？~～…]/g, ''); return consent(text) === 'go' && s.length <= 24 && COMMAND.test(s) && !/(?<![問问])[題题]|是不是|才/.test(s); };
+/** 問「要不要自己按結束」，不是要家教現在結束 */
+const ASKS_BUTTON = /按.{0,6}(結束|结束|存)|自己.{0,3}(按|結束|结束)|怎[麼么].{0,4}(結束|结束)/;
+const asksButton = text => ASKS_BUTTON.test(text) && !/幫|帮/.test(text);
+
 export class LiveClient {
   /**
    * api(name, body)  呼叫本機服務
@@ -33,9 +40,11 @@ export class LiveClient {
    * mic              { start(onChunk), stop() }，onChunk(base64, mime)
    * on(type, data)   畫面事件：state, lesson, question, graded, section, me, tutor, turn, point, ended, error
    */
-  constructor({ api, speaker, mic, on, WebSocketImpl = globalThis.WebSocket, idleMs = 5 * 60e3, retryMs = 800, lateMs = 800, sentenceMs = 4000 }) {
-    Object.assign(this, { api, speaker, mic, on: (t, d) => { this.record(t, d); if (t === 'lesson') this.lesson = d; on(t, d); }, WS: WebSocketImpl, idleMs, retryMs, lateMs, sentenceMs });
-    this.heard = ''; this.moving = false; // 這一節有結果之後，使用者最近說的一句話
+  constructor({ api, speaker, mic, on, WebSocketImpl = globalThis.WebSocket, idleMs = 5 * 60e3, retryMs = 800, lateMs = 800, sentenceMs = 4000, byeMs = 12000 }) {
+    Object.assign(this, { api, speaker, mic, on: (t, d) => { this.record(t, d); if (t === 'lesson') this.lesson = d; on(t, d); }, WS: WebSocketImpl, idleMs, retryMs, lateMs, sentenceMs, byeMs });
+    this.heard = ''; // 使用者最近說的一句話
+    this.moving = false; this.changing = false;
+    this.going = false; this.held = []; // 使用者說了要換節：家教的回應先扣著，確定換節就丟掉
     this.id = null; this.ws = null; this.handle = null; this.gen = 0; this.pointSeq = 0; this.said = 0; this.turnSaid = ''; this.shown = 0; this.leaks = 0;
     this.marked = false; // 目前這一題出現後，標示過沒有
     this.replied = false; this.taught = 0; // 目前這一題出現後，使用者說過話沒有；他說話之後，家教講了幾個字
@@ -47,7 +56,7 @@ export class LiveClient {
   /** 逐字稿：每一輪結束就送到本機服務，下課時才寫成檔案 */
   record(type, d) {
     const add = (who, text) => { this.cur = { t: Date.now(), who, text }; this.lines.push(this.cur); };
-    if (type === 'me') { this.heard = this.cur?.who === 'me' ? this.heard + d : d; this.replied = true; this.reminded = false; }
+    if (type === 'me') { this.heard = this.cur?.who === 'me' ? this.heard + d : d; this.replied = true; this.reminded = false; this.settle(); }
     if (type === 'me' || type === 'tutor') { if (this.cur?.who === type) this.cur.text += d; else add(type, d); }
     else if (type === 'lesson' && d.section.n !== this.lesson?.section.n) add('section', `第 ${d.section.n} 節：${d.section.title}`);
     else if (type === 'question' && d.question_id !== this.asked) { this.asked = d.question_id; this.replied = false; this.taught = 0; this.marked = false; add('question', `${d.question} ${d.options.map(o => `${o.key}. ${o.text}`).join('；')}`); }
@@ -104,7 +113,12 @@ export class LiveClient {
   send(msg) { if (this.ws && this.ws.readyState === 1) this.ws.send(JSON.stringify(msg)); }
   say(text) { this.send({ clientContent: { turns: [{ role: 'user', parts: [{ text }] }], turnComplete: true } }); }
 
-  async receive(m, { resumed }) {
+  async receive(m, { resumed } = {}) {
+    if (this.going && (m.serverContent || m.toolCall)) { // 聽到的話照常處理，他可能會改口
+      const { inputTranscription, ...rest } = m.serverContent || {};
+      this.held.push({ toolCall: m.toolCall, serverContent: m.serverContent && rest });
+      m = { ...m, toolCall: null, serverContent: inputTranscription && { inputTranscription } };
+    }
     if (m.setupComplete) {
       this.ready = true; this.busy = false;
       this.setState('live'); this.touch();
@@ -144,8 +158,6 @@ export class LiveClient {
       // 標示完只說一兩句、也沒有問問題就結束這一輪時，要請它接著講，不然會一直沉默
       const mute = this.pointed && text.length < 60 && !/[?？]\s*$/.test(text) && !c.interrupted;
       this.pointed = false; this.turnSaid = ''; this.shown = 0; this.leaks = 0;
-      // 使用者明說要進下一節、家教卻只回話沒有呼叫工具
-      if (!c.interrupted && !this.finishing && this.done && !this.last && consent(this.heard) === 'go') return void this.moveOn().catch(e => this.fail(e.message));
       const started = this.lesson?.started, fixed = !c.interrupted && !this.finishing && this.makeUp(raw, text);
       if (mute && !(started && fixed)) this.say('【畫面】已經標好了，請直接接著講解，不要重複剛才說過的話。');
       if (this.finishing) return void this.finish().catch(e => this.fail(e.message));
@@ -215,7 +227,7 @@ export class LiveClient {
   /** 家教自己想換節或收尾，但使用者還沒表示 */
   early({ name, args }) {
     if (name === 'next_section') return !this.last && (this.done || args?.skip === true) && !this.agreed();
-    return name === 'end_session' && this.done && !this.heard;
+    return name === 'end_session' && ((this.done && !this.heard) || asksButton(this.heard));
   }
   /** 使用者的話轉成文字可能比工具呼叫晚到，等一下再看一次；還是沒有就不照做 */
   hold(fc) {
@@ -224,9 +236,32 @@ export class LiveClient {
       if (gen !== this.gen || this.cancelled.has(fc.id)) return;
       if (!this.early(fc)) return void this.tools([fc]).catch(e => this.fail(e.message));
       this.log(`工具 ${fc.name} 沒有執行：使用者還沒同意`);
-      const ask = fc.name === 'next_section' ? (this.done ? '問他還有沒有想問的問題，告訴他可以按「進入下一節」，或跟你說要進下一節' : '這一節還沒確認。他想跳過的話，請他說「跳過這一節」') : '問他還有沒有想問的問題，沒有就可以結束';
+      const ask = fc.name === 'next_section' ? (this.done ? '問他還有沒有想問的問題，告訴他可以按「進入下一節」，或跟你說要進下一節' : '這一節還沒確認。他想跳過的話，請他說「跳過這一節」') : asksButton(this.heard) ? '回答他：對，請按面板的「結束並存筆記」，筆記和逐字稿就會存好' : '問他還有沒有想問的問題，沒有的話請他按面板的「結束並存筆記」';
       this.send({ toolResponse: { functionResponses: [{ id: fc.id, name: fc.name, response: { error: '沒有執行。使用者還沒有表示同意。', directive: `還留在這一節。沒講完的話先講完，再${ask}。然後停下來等他，他回應之前不要再呼叫。` } }] } });
     }, this.lateMs);
+  }
+  /** 使用者明說要換節。家教自己說這一節講完了、題目其實還沒問完時也算，不能再塞一題給他 */
+  get wants() { return this.state === 'live' && this.ready && !this.finishing && !this.last && (this.done ? consent(this.heard) === 'go' : command(this.heard)); }
+  /** 轉文字是一段一段來的：等一下，確定他說完了就由程式換節，不等家教回話 */
+  settle() {
+    clearTimeout(this.goTimer);
+    if (!this.wants) return this.release();
+    this.going = true;
+    this.goTimer = setTimeout(() => this.go().catch(e => this.fail(e.message)), this.lateMs);
+  }
+  async go() {
+    const gen = this.gen;
+    this.log('使用者說要換節，由程式換'); this.pointSeq++; this.speaker.clear();
+    await this.speaker.drained();
+    if (gen !== this.gen) return;
+    if (this.wants) await this.changeSection(!this.done); else this.release();
+  }
+  /** 他改口了：把扣著的回應放出來 */
+  release() {
+    if (!this.going) return;
+    this.going = false;
+    const gen = this.gen;
+    (async () => { for (const m of this.held.splice(0)) if (gen === this.gen) await this.receive(m); })().catch(e => { if (gen === this.gen) this.fail(e.message); });
   }
   /** 使用者口頭同意換節：等家教把這一句說完 */
   async moveOn(skip = false) {
@@ -235,8 +270,11 @@ export class LiveClient {
     const gen = this.gen;
     try { await this.spoken(); if (gen === this.gen && this.agreed()) await this.changeSection(skip); } finally { this.moving = false; } // 途中說「等一下」就不換
   }
-  /** 按「進入下一節」 */
-  async nextSection() { this.touch(); this.speaker.clear(); return this.changeSection(); }
+  /** 按「進入下一節」；skip：按「跳過這一節」，還沒確認完也換 */
+  async nextSection({ skip = false } = {}) {
+    if (this.changing || this.last) return; // 連按兩下不能跳兩節
+    this.touch(); this.speaker.clear(); return this.changeSection(skip);
+  }
 
   /** 工具呼叫常在一句話的中間送到，後半句晚一點才來。等這一句講完、播完 */
   async spoken() {
@@ -279,6 +317,10 @@ export class LiveClient {
 
   /** 下一節用新的連線，模型只會拿到那一節的教材 */
   async changeSection(skip = false) {
+    this.changing = true;
+    try { await this.change(skip); } finally { this.changing = false; }
+  }
+  async change(skip) {
     const gen = ++this.gen; // 舊連線之後的訊息和斷線都不用再理
     this.ready = false; this.handle = null; // 續接代碼屬於上一節，不能帶過來
     await this.speaker.drained();
@@ -306,12 +348,12 @@ export class LiveClient {
   }
 
   /** 文字輸入：不方便說話時用 */
-  type(text) { this.touch(); this.pointSeq++; this.speaker.clear(); this.on('me', text); this.on('turn'); this.say(text); }
+  type(text) { this.touch(); this.pointSeq++; this.speaker.clear(); this.on('me', text); this.on('turn'); if (!this.going) this.say(text); }
 
   touch() { clearTimeout(this.idle); this.idle = setTimeout(() => { if (this.state === 'live') this.pause('5 分鐘沒有互動，已自動暫停'); }, this.idleMs); this.idle.unref?.(); }
 
   drop() {
-    this.gen++; this.pointSeq++; this.hushed = false; this.pointed = false; this.turnSaid = ''; this.shown = 0; this.leaks = 0; this.ready = false; this.leaving = false; this.busy = false; clearTimeout(this.idle); clearTimeout(this.timer);
+    this.gen++; this.pointSeq++; clearTimeout(this.goTimer); this.going = false; this.held = []; this.hushed = false; this.pointed = false; this.turnSaid = ''; this.shown = 0; this.leaks = 0; this.ready = false; this.leaving = false; this.busy = false; clearTimeout(this.idle); clearTimeout(this.timer);
     this.mic.stop();
     if (this.ws) { try { this.ws.close(1000); } catch { /* 已經關了 */ } this.ws = null; }
   }
@@ -340,7 +382,10 @@ export class LiveClient {
   fail(message) { this.drop(); this.speaker.clear(); this.setState('error', message); }
 
   /** 筆記已存，等家教道別完再關 */
-  wrapUp() { this.finishing = true; this.timer = setTimeout(() => this.finish().catch(e => this.fail(e.message)), 12000); this.timer.unref?.(); }
+  wrapUp(more = 3) { // 還在說話就再等，不能切斷在句子中間
+    this.finishing = true;
+    this.timer = setTimeout(() => { if (more && (this.busy || this.speaker.playing())) this.wrapUp(more - 1); else this.finish().catch(e => this.fail(e.message)); }, this.byeMs); this.timer.unref?.();
+  }
   async finish() {
     if (this.closing) return;
     this.closing = true;

@@ -31,11 +31,13 @@ document.body.insertAdjacentHTML('beforeend', `
   <div class="tv-ft"><select aria-label="從哪一節開始">${sections.map(s => `<option value="${s.n}">從第 ${s.n} 節開始：${fmt(s.title)}</option>`).join('')}</select>
     ${site ? '<button type="button" class="tq-btn main" data-do="again" hidden>接著上次</button>' : ''}
     <button type="button" class="tq-btn main" data-do="start">開始</button>
-    <button type="button" class="tq-btn main" data-do="hush" hidden>我要插話</button>
     <button type="button" class="tq-btn" data-do="pause" hidden>暫停</button>
     <button type="button" class="tq-btn main" data-do="resume" hidden>繼續</button>
+    <button type="button" class="tq-btn" data-do="skip" hidden>跳過這一節</button>
     <button type="button" class="tq-btn" data-do="stop" hidden>結束並存筆記</button>
-    ${site ? '<button type="button" class="tq-btn quiet" data-do="key">API key</button>' : ''}</div>
+    ${site ? '<button type="button" class="tq-btn quiet" data-do="key">API key</button>' : ''}
+    <div class="tv-dx"><label><input type="checkbox" aria-describedby="tv-echo"> 允許直接插話</label><button type="button" class="tq-btn main" data-do="hush" hidden>我要插話</button>
+      <p id="tv-echo" hidden>用喇叭可能有回音，會打斷家教</p></div></div>
 </section>`);
 const $ = s => document.querySelector(s);
 const panel = $('.tv'), opener = $('.tv-open'), body = $('.tv-body'), back = $('.tv-back'), pick = $('.tv select'), say = $('.tv-say');
@@ -367,7 +369,9 @@ function showGrade(r) {
 const TEXT = { idle: '準備好就按開始', connecting: '連線中', live: status.mock ? '換你，點選或打字回答' : '換你說，我在聽', paused: '已暫停', ended: '已結束', error: '出了問題' };
 /** 這一節有結果之後，要不要往下由使用者決定 */
 function drawNext() {
-  const on = !isClaude && client?.state === 'live' && client.done, row = $('.tv-next');
+  const live = !isClaude && client?.state === 'live' && !!client.lesson, on = live && client.done, row = $('.tv-next');
+  btn.skip.hidden = !live || on || client.last;
+  btn.stop.classList.toggle('main', on && client.last);
   row.hidden = !on; if (!on) return;
   btn.next.hidden = client.last;
   row.firstChild.textContent = client.last ? '最後一節上完了。還有問題可以繼續問，沒有就按「結束並存筆記」。' : '這一節上完了，還有問題可以繼續問。';
@@ -403,7 +407,17 @@ setInterval(() => {
   $('.tv-st').textContent = !talking ? TEXT.live : client.duplex ? '家教正在講，可以直接插話' : '家教正在講';
   btn.hush.hidden = !talking || client.duplex; $('.tv-mic').classList.toggle('off', talking && !client.duplex);
 }, 150);
-const setDuplex = async () => { if (client) { client.duplex = await mic.headphones(); client.log(client.duplex ? '耳機：可直接插話' : '喇叭：講話時不收音'); } };
+// 認得出是耳機就能直接插話；使用者也可以自己打開，記在這個瀏覽器
+const DUPLEX = 'tutor:duplex', allow = $('.tv-dx input'), echo = $('#tv-echo');
+try { allow.checked = localStorage.getItem(DUPLEX) === '1'; } catch { /* 讀不到就用自動偵測 */ }
+const setDuplex = async () => {
+  const phones = await mic.headphones().catch(() => false);
+  echo.hidden = !allow.checked || phones;
+  if (!client) return;
+  client.duplex = phones || allow.checked;
+  client.log(phones ? '耳機：可直接插話' : allow.checked ? '手動允許直接插話' : '喇叭：講話時不收音');
+};
+allow.addEventListener('change', () => { try { localStorage.setItem(DUPLEX, allow.checked ? '1' : '0'); } catch { /* 這一頁照樣有效 */ } setDuplex(); });
 const mic = isClaude || status.mock ? silent : new Mic(), speaker = isClaude ? null : new Speaker();
 // 音量條：看得出麥克風有沒有收到聲音。8 秒完全無聲就直接說是哪一支麥克風
 let quiet = 0, top = 0, frames = 0;
@@ -471,6 +485,7 @@ function askKey() {
 }
 if (site) { btn.again.addEventListener('click', () => begin(true)); btn.key.addEventListener('click', askKey); }
 btn.next.addEventListener('click', () => { $('.tv-next').hidden = true; client.nextSection().catch(e => client.fail(e.message)); });
+btn.skip.addEventListener('click', () => { btn.skip.hidden = true; client.nextSection({ skip: true }).catch(e => client.fail(e.message)); });
 btn.hush.addEventListener('click', () => client.hush());
 btn.pause.addEventListener('click', () => client.pause());
 btn.resume.addEventListener('click', async () => { try { await mic.allow(); await client.resume(); } catch (e) { note(e.message, 'err'); } });
@@ -618,7 +633,7 @@ if (isClaude) {
 } else {
   navigator.mediaDevices?.addEventListener('devicechange', setDuplex);
   addEventListener('beforeunload', ev => { if ((!site || client?.lesson?.volatile) && client && (['connecting', 'live', 'paused'].includes(client.state) || (client.state === 'error' && client.id))) ev.preventDefault(); }); // 離開會丟掉還沒存的筆記
-  render({ state: 'idle' });
+  render({ state: 'idle' }); setDuplex();
   if (site && !status.hasKey) { btn.start.disabled = true; $('.tv-st').textContent = '先貼上 API key'; }
   else if (status.mock) note('示範模式：假的模型，只有字幕，沒有聲音。用來試出題和作答的流程。');
   else if (!status.hasKey) { btn.start.disabled = true; $('.tv-st').textContent = '還不能開始'; note('還沒有金鑰。請把 tutor/.env.example 複製成 tutor/.env，填好後重新啟動服務。', 'err'); }
