@@ -43,7 +43,10 @@ async function startMock(opts = {}) {
   const server = http.createServer((req, res) => {
     let s = ''; req.on('data', d => { s += d; });
     req.on('end', () => {
-      const j = (c, b) => { res.writeHead(c, { 'content-type': 'application/json' }); res.end(JSON.stringify(b)); };
+      // 網站版由瀏覽器直接呼叫，Google 也允許跨網域（2026-12-26 實測預檢）
+      const cors = { 'access-control-allow-origin': req.headers.origin || '*', 'access-control-allow-headers': 'content-type,x-goog-api-key' };
+      const j = (c, b) => { res.writeHead(c, { 'content-type': 'application/json', ...cors }); res.end(JSON.stringify(b)); };
+      if (req.method === 'OPTIONS') return j(200, {});
       if (req.method !== 'POST' || req.url !== '/v1beta/auth_tokens') return j(404, {});
       const body = JSON.parse(s);
       log.mints.push({ key: req.headers['x-goog-api-key'], body });

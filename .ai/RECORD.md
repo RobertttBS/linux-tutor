@@ -7,6 +7,16 @@ Last meaningful update: 2026-12-26（發版）
 Current milestone: 無
 Current blocking issue: 無
 
+## 網站版家教（branch `feat/cloudflare-static-tutor`，2026-12-27）
+
+目標：部署到 Cloudflare Workers Static Assets，使用者自帶 Gemini key，進度可同步到自己的 Google Drive。規格：`tutor/SPEC.md` §13。建置與部署：`site/README.md`。
+- 已完成：`dist/` 建置、共用核心 `tutor/web/core/`、瀏覽器版課堂 `tutor/web/static/`、Drive 同步、CSP、隱私說明。獨立審查的 18 項已處理，各有對應的修正。
+- 決策：平台、本機儲存為主加 Drive 同步、key 預設只留分頁，由使用者決定（2026-12-26）。不用 Worker 程式，也不用打包工具。Google 的程式只在設定頁載入。登出不撤銷授權，因為撤銷可能刪掉雲端資料。
+- 踩過的坑：狀態一變就重畫按鈕，會洗掉「再按一次」的確認，瀏覽器測試因此偶發失敗。
+- 未驗證：真的 Gemini Live、Google 登入與 Drive、Cloudflare 部署、Safari、Firefox、手機實機。未確認：Gemini 條款是否允許、免費層夠不夠用。
+- 等使用者提供：Gemini 測試 key、OAuth client ID、Cloudflare 帳號與網域。沒有 push，也沒有合併到 main。
+- 下一步：用真的 key 在 `node tools/build-site.js --serve` 上完一節。Zephyr 版之後沿用 `core/` 和 `static/`。
+
 ## Active goals
 
 目前沒有。上一個目標（發版）完成：本機檢查全過，GitHub Pages 抽查回 200。
@@ -334,6 +344,8 @@ repo 改 public，Pages 用 main 根目錄。取代先前「只留本機」。�
 - 2026-12-26：使用者決定刪掉 VM `linux-tutor`。重建：`tools/vm-create.sh`，再 `tools/build.sh b1`、`b2`、`b3`。已用新 VM 實測：三套約 16、21、30 分鐘，`.config` 與原本相同，105 項量測約 12 分鐘。103 項第一次通過；`ch02-xarray-b1`（PID 表項目數 60／61）和 `ch10-tree-b1`（剩哪顆 CPU 未回報）受開機時機影響，單獨重跑通過。（2026-12-25 複審的 15 項已在 2026-12-26 跑完，結果見 Recent completed work。）
 
 ## Open TODOs
+
+- TODO（等使用者提供 key 和帳號）: 網站版的真實連線驗證與部署，見「網站版家教」。
 
 - TODO（選做）: 手機寬 390px 時要橫向滑動的圖，清單在 `reviews/2026-12-25/README.md` 跨章問題第 5 點。只改了 Ch7 `dec`、Ch9 `states`、Ch18 `gn`。
 

@@ -4,6 +4,7 @@
 const fs = require('fs');
 const path = require('path');
 const { listLessons, loadBank, lessonCode, lessonName } = require('./bank');
+const { resumeAt } = require('../web/core/note.mjs');
 
 const STATUS = { 未完成: 'open', 待複習: 'review', 跳過: 'skipped' };
 const LABEL = { open: '還沒上完', review: '待複習', skipped: '上次跳過' };
@@ -109,9 +110,6 @@ function readProgress({ dir, repo }) {
 }
 const leftText = left => Object.keys(LABEL).map(s => [s, left.filter(x => x.status === s).map(x => x.n)]).filter(([, ns]) => ns.length)
   .map(([s, ns]) => `第 ${ns.join('、')} 節${LABEL[s]}`).join('，');
-
-/** 下次從哪一節接著上：先上還沒上過的，都上過了才回去複習 */
-const resumeAt = left => (left.find(x => x.status !== 'review') || left[0])?.n;
 
 /** 和下課時說的一致：先接最近那堂課的範圍，都好了才回頭補前面的 */
 const resumeFrom = p => resumeAt(p.left.filter(x => x.n >= p.from)) ?? resumeAt(p.left);

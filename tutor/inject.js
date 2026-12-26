@@ -231,4 +231,4 @@ function main(args) {
 }
 
 if (require.main === module) { try { main(process.argv.slice(2)); } catch (e) { console.error(e.message); process.exitCode = 1; } }
-module.exports = { withBank, without, pageState, block, staleIndexes, scope };
+module.exports = { REPO, withBank, without, pageState, block, staleIndexes, scope, liveLessons, tokens };

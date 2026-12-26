@@ -1,6 +1,6 @@
 # 蘇格拉底家教：規格
 
-狀態：v0.3（2026-12-26）。程式從 Zephyr 核心導讀的家教搬來，改成 Linux 版。目標是 Ch1–Ch26 的 150 回、811 節都有題庫，而且都經過獨立審題。
+狀態：v0.4（2026-12-26，加入網站版，見 §13）。程式從 Zephyr 核心導讀的家教搬來，改成 Linux 版。目標是 Ch1–Ch26 的 150 回、811 節都有題庫，而且都經過獨立審題。
 每一項功能搬到哪裡、怎麼驗，看 [PARITY.md](PARITY.md)。哪些還沒測過，看 §11。
 這份檔案只管 `tutor/`。教材本身的規則仍然看根目錄的 [SPEC.md](../SPEC.md)。
 
@@ -10,11 +10,13 @@
 
 - **公開頁**：任何人在 GitHub Pages 上都能做選擇題。沒有 AI，沒有金鑰。
 - **語音上課**：把 repo 下載到自己的電腦，用 Claude Code 或 Antigravity 的語音通話上同一份教材，不需要金鑰。沒有這兩個工具時，用自己的 Gemini 金鑰跑 API key 版。
+- **網站版語音上課**：不用下載，也不用安裝。在 Cloudflare 上的靜態網站貼自己的 Gemini API key 就能上課（§13）。還沒部署。
 - **學習進度**：每一節是「學過」「待複習」或「沒學過」，兩種用法都看得到（§8）。
 
 不做的事：
 
-- 不在公開網站放任何金鑰，也不架雲端後端。
+- 不在網站的檔案裡放任何金鑰，也不架雲端後端。使用者自己貼的 key 只留在他的瀏覽器，直接送往 Google。
+- 不集中收集使用者的資料。跨裝置同步存在使用者自己的 Google Drive。
 - 不在產生器（`tools/`）裡放題目。產生器只提供動畫的控制介面。
 - 不改教材正文。
 
@@ -182,11 +184,11 @@ node tutor/check.js
 
 `node tutor/inject.js --id 2-1` 只處理一回，`node tutor/inject.js --chapter 2` 只處理一章。`node tutor/inject.js --remove` 完全還原，並刪掉 `codestory/index.html`。
 
-在公開頁上，作答紀錄和學習進度只存在讀者自己的瀏覽器（localStorage），不會送出去。
+在公開頁上，作答紀錄和學習進度只存在讀者自己的瀏覽器（localStorage），不會送出去。唯一的例外：在網站版登入 Google 後，學習進度會同步到讀者自己的 Drive。
 
 ## 7. 本機服務
 
-兩種語音上課都用同一個本機服務：`node tutor/server.js`，不需要安裝任何套件，Node 22 以上。預設埠是 4174，可以用 `TUTOR_PORT` 改。
+兩種語音上課都用同一個本機服務：`node tutor/server.js`，不需要安裝任何套件，Node 22.12 以上。預設埠是 4174，可以用 `TUTOR_PORT` 改。
 
 - **Claude Code 或 Antigravity**：工具自己負責語音，用 `node tutor/claude.js` 控制頁面。網址結尾是 `?tutor=claude`。不需要金鑰。流程寫在 [tutor-voice skill](../.claude/skills/tutor-voice/SKILL.md)。
 - **API key 版**：網頁自己連到 Gemini。網址結尾是 `?tutor`。
@@ -208,7 +210,7 @@ node tutor/check.js
 - **金鑰**：放在 `tutor/.env`，已列入 `.gitignore`。只有本機服務讀得到，不會送到瀏覽器，也不會印出來。
 - **token**：鎖定模型、指令和工具，30 分鐘到期。
 - **連線範圍**：只接受同一台電腦。服務會擋下其他網站的請求，也不提供 `.env`、`.git`、題庫、審題紀錄和筆記資料夾。
-- **家教按鈕**：網址是 localhost，而且服務有回應時才出現。公開網站連檢查的請求都不會送。
+- **家教按鈕**：網址是 localhost，而且服務有回應時才出現。GitHub Pages 連檢查的請求都不會送。網站版不用本機服務，一律出現（§13）。
 - **斷線**：Google 會定期換連線，程式用 session resumption 接回去；接不回去就用目前進度重開這一節。
 - **省錢**：按「暫停」會中斷連線，5 分鐘沒有互動也會自動暫停。
 
@@ -251,9 +253,10 @@ API key 版同時存一份「逐字稿」：雙方說的每一句、題目和作
 | 在哪裡開頁面 | 存在哪裡 |
 |---|---|
 | 公開網站 | 讀者瀏覽器的 localStorage |
+| 網站版 | localStorage；登入 Google 後另外同步到使用者的 Drive |
 | 本機服務 | 下課筆記，加上 `NOTES_DIR/學習進度.json`（頁面上標的）|
 
-- 兩邊各存各的，不會互相同步。
+- 三邊各存各的，不會互相同步。網站版可以在設定頁匯出和匯入。
 - 下課時，以這堂課的確認結果為準。確認之後才自己改的標記會留著。
 - 以前學過或待複習的節，不會因為後來跳過或沒上到而退回。
 - 正常停止服務時（SIGINT、SIGTERM、SIGHUP），正在上的課會先存成筆記。強制砍掉（SIGKILL）救不了。
@@ -295,3 +298,57 @@ API key 版同時存一份「逐字稿」：雙方說的每一句、題目和作
 - 工具呼叫：https://aistudio.google.com/docs/live-api/tools
 - 連線與續接：https://aistudio.google.com/docs/live-api/session-management
 - 短期 token：https://aistudio.google.com/docs/live-api/ephemeral-tokens
+
+## 13. 網站版（Cloudflare Workers Static Assets）
+
+一個純靜態網站，沒有 Worker 程式、資料庫或後端金鑰。建置、預覽和部署的步驟看 [site/README.md](../site/README.md)。
+
+```text
+瀏覽器 ──API key（標頭）──> Google：換 30 分鐘的短期 token
+      ──token（WebSocket）──> Gemini Live
+      ──登入後（選用）──> 使用者自己的 Drive appDataFolder：只有學習進度
+      └─ localStorage：作答、進度　IndexedDB：筆記、逐字稿、還沒上完的課
+```
+
+### 程式怎麼分
+
+| 位置 | 內容 | 誰在用 |
+|---|---|---|
+| `tutor/web/core/` | 課堂規則、教材轉文字、題庫檢查、指令、換 token、筆記內容、進度合併。不碰檔案、不碰畫面 | 本機服務和網站版 |
+| `tutor/web/static/` | 課堂 API 的瀏覽器版、IndexedDB、key、Drive 同步、設定頁 | 只有網站版 |
+| `tutor/lib/` | 讀寫檔案的部分 | 本機服務和建置工具 |
+| `site/` | 首頁、設定、隱私說明、404、`_headers` | 只有網站版 |
+| `tools/build-site.js` | 產生 `dist/` 並檢查 | 部署前 |
+
+- `core/` 是 ES module，Node 用 `require` 讀同一份，不需要打包。Zephyr 版要沿用時，搬 `core/` 和 `static/`，改 `core/course.mjs`。
+- 建置時在 `<html>` 加上 `data-tutor="static"`，頁面靠它知道自己是網站版。GitHub Pages 沒有這個標記，行為不變。
+
+### 規則
+
+- **API key**：預設放 `sessionStorage`，關掉分頁就清除；勾選「記住」才放 `localStorage`。只放進送往 Google 的標頭。不同步、不匯出，也不寫進筆記。
+- **使用條件**：貼 key 前要勾選已滿 18 歲，並了解資料會送到 Google、費用算自己的。
+- **進度**：每筆有時間 `at`。改回「沒學過」會留下刪除標記。確認題一有結果就存，不等下課。
+- **合併**：每一節各自比時間，較晚的為準；時間相同時取學得比較多的。合併的順序不影響結果。
+- **課堂**：每次作答都存檔。關掉分頁後，同一回會出現「接著上次」。同一回同時只能在一個分頁上課。
+- **Google 登入**：只在設定頁載入 Google 的程式，只要求 `drive.appdata`。token 只留在分頁，過期要再按一次登入。換帳號時先問，不會自動混在一起；其他分頁也一樣，刪掉雲端進度之後也一樣。登出不撤銷授權，因為撤銷可能讓 Google 刪掉雲端的進度。
+- **沒有 client ID 時**：不載入 Google 的程式，設定頁說明還沒開放，其他功能照常。
+- **CSP**：每一頁列出自己的 inline script 雜湊，不用 `unsafe-inline`。圖解頁只能連自己；教材頁多了 Gemini 和 Drive；設定頁才有 Google 登入。
+- **題庫改版**：沒上完的課不能接著上，但會存成筆記。
+- **發佈**：只複製白名單裡、而且已經加進 git 的檔案，再檢查一次路徑、像金鑰的字串和站內連結。有一項不對就不產生 `dist/`。
+
+### 和本機版不同的地方
+
+- 沒有 Claude Code／Antigravity 模式，那需要本機的 `claude.js`。
+- 筆記不會寫進資料夾，要自己下載。筆記和逐字稿不同步。
+- 作答的細節（選了哪個選項）不同步，只同步每一節的狀態。
+
+### 已測試與未測試
+
+- **自動測試**：`tutor/test/site.test.js`、`tutor/test/site-browser.test.js`。Gemini、Google 登入和 Drive 都是本機的假服務。
+- **每一頁都用 Chrome 打開過**：`node tools/check-site.js`，檢查 CSP、script 錯誤和站內連結。
+- **未驗證：真的 Gemini Live 連線**，包含從瀏覽器換 token。2026-12-26 只確認過 Google 的 CORS 預檢會放行，沒有用過金鑰。
+- **未驗證：真的 Google 登入和 Drive**，包含 CSP 是否足夠讓登入視窗運作。
+- **未驗證：真的 Cloudflare 部署**。只用 `wrangler dev` 在本機確認過轉址、標頭和 404。
+- **未驗證：Safari、Firefox 和手機實機**。
+- **未確認：條款**。Gemini API 條款寫明供專業或商業用途，不供消費者使用。公開前要先確認自帶 key 的教學網站是否符合。
+- **未確認：免費層夠不夠用**。每一節開一條新連線；免費層每天 20 次請求，如果一次連線算一次，一天大約 3 回。

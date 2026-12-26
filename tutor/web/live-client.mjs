@@ -37,10 +37,11 @@ export class LiveClient {
   log(line) { this.api('log', { line }).catch(() => {}); }
   setState(s, detail) { this.state = s; this.log(`狀態 ${s} ${detail || ''}`); this.on('state', { state: s, detail }); }
 
-  async start({ bank, section }) {
-    const lesson = await this.api('start', { bank, section });
+  async start(what) {
+    const lesson = await this.api('start', what);
     this.id = lesson.id;
     this.on('lesson', lesson);
+    if (lesson.pending) this.on('question', lesson.pending); // 接著上次時，還沒作答的題目要回到畫面上
     await this.open();
   }
 

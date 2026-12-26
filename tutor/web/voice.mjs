@@ -1,11 +1,13 @@
-// 語音家教面板。只有本機服務在跑時才會載入。
+// 語音家教面板。本機服務在跑，或網站版（課堂在瀏覽器裡跑，見 static/）時才會載入。
 import { LiveClient } from './live-client.mjs';
 import { Mic, Speaker } from './audio.mjs';
 
 const { status, bank, sections, fmt, KEYS } = window.TUTOR_LOCAL;
 const P = window.TutorProgress;
-const isClaude = new URLSearchParams(location.search).get('tutor') === 'claude';
-const api = async (name, body) => {
+const site = status.site ? await import('./static/panel.mjs') : null;
+if (site) Object.assign(status, { mock: site.mock, hasKey: site.hasKey() });
+const isClaude = !site && new URLSearchParams(location.search).get('tutor') === 'claude';
+const api = site ? site.api : async (name, body) => {
   const r = await fetch(`/api/tutor/${name}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
     .catch(() => { throw new Error('連不上本機服務。請確認 node tutor/server.js 還在跑，再試一次。'); });
   const j = await r.json().catch(() => ({}));
@@ -26,11 +28,13 @@ document.body.insertAdjacentHTML('beforeend', `
   <div class="tv-body"></div>
   <form class="tv-ft tv-say" hidden><input type="text" aria-label="用打字的回答" placeholder="也可以打字" autocomplete="off"><button class="tq-btn">送出</button></form>
   <div class="tv-ft"><select aria-label="從哪一節開始">${sections.map(s => `<option value="${s.n}">從第 ${s.n} 節開始：${fmt(s.title)}</option>`).join('')}</select>
+    ${site ? '<button type="button" class="tq-btn main" data-do="again" hidden>接著上次</button>' : ''}
     <button type="button" class="tq-btn main" data-do="start">開始</button>
     <button type="button" class="tq-btn main" data-do="hush" hidden>我要插話</button>
     <button type="button" class="tq-btn" data-do="pause" hidden>暫停</button>
     <button type="button" class="tq-btn main" data-do="resume" hidden>繼續</button>
-    <button type="button" class="tq-btn" data-do="stop" hidden>結束並存筆記</button></div>
+    <button type="button" class="tq-btn" data-do="stop" hidden>結束並存筆記</button>
+    ${site ? '<button type="button" class="tq-btn quiet" data-do="key">API key</button>' : ''}</div>
 </section>`);
 const $ = s => document.querySelector(s);
 const panel = $('.tv'), opener = $('.tv-open'), body = $('.tv-body'), back = $('.tv-back'), pick = $('.tv select'), say = $('.tv-say');
@@ -349,6 +353,7 @@ function render({ state, detail }) {
   pick.hidden = active || !!retry;
   btn.start.hidden = active || !!retry; btn.pause.hidden = !['connecting', 'live'].includes(state);
   btn.resume.hidden = state !== 'paused' && !retry; btn.stop.hidden = !active && !retry;
+  if (site) { btn.key.hidden = active; btn.again.hidden = true; if (['idle', 'ended'].includes(state)) offerAgain(); }
   say.hidden = state !== 'live'; $('.tv-mic').hidden = state !== 'live' || !!status.mock;
   btn.hush.hidden = true; turnState = null;
   reflow('tv-live', active || !!retry);
@@ -385,6 +390,11 @@ mic.onLevel = v => {
 const handlers = {
   state: render,
   lesson(l) {
+    if (site && l.previous) {
+      const { file, kept } = l.previous;
+      note(!file ? '教材更新過，上次沒上完的課不能存成筆記。確認過的進度都還在。' : kept ? `上次沒上完的課已存成筆記：${file}` : '上次沒上完的課存不進這個瀏覽器，請現在下載。', file && kept ? 'sys' : 'err');
+      if (file && !kept) site.downloads({ file }).then(el => body.append(el));
+    }
     P.setLive(bank, l.records);
     if (where === l.section.n) return;
     where = l.section.n; talk = null; clearPoint();
@@ -393,11 +403,13 @@ const handlers = {
   },
   question: showQuestion, graded: showGrade, section() { dismissCard(); }, point: pointAt,
   me: t => caption('me', t), tutor: t => caption('ai', t), turn() { talk = null; },
-  ended(e) { P.endLive(); clearPoint(); note(`${e.transcript ? '筆記和逐字稿已存' : '筆記已存'}：${e.file}${e.review_only ? '（還有待複習的節）' : e.wip ? '（還沒走完，標成 wip）' : ''}`); if (e.unsaved) note('逐字稿少了最後幾句，沒有存到。', 'err'); mic.release(); card = null; },
+  ended(e) { P.endLive(); clearPoint(); note(`${site && !e.kept ? '這個瀏覽器不能存檔，請現在下載。筆記' : e.transcript ? '筆記和逐字稿已存' : '筆記已存'}：${e.file}${e.review_only ? '（還有待複習的節）' : e.wip ? '（還沒走完，標成 wip）' : ''}`); if (e.unsaved) note('逐字稿少了最後幾句，沒有存到。', 'err'); if (site) site.downloads(e).then(el => { body.append(el); body.scrollTop = body.scrollHeight; }); mic.release(); card = null; },
 };
 
-btn.start.addEventListener('click', async () => {
-  btn.start.disabled = true;
+/** resume：網站版接著上次沒下課的那一堂 */
+async function begin(resume) {
+  if (btn.start.disabled) return; // 連按兩下會開兩堂課，兩個都計費
+  btn.start.disabled = true; if (btn.again) btn.again.disabled = true;
   body.replaceChildren(); clearPoint(); where = null; card = null; talk = null; client = null;
   try {
     await speaker.unlock();
@@ -405,12 +417,32 @@ btn.start.addEventListener('click', async () => {
     reflow('tv-live', true); // 先收起頁面上的題目，再捲到要上的那一節
     client = new LiveClient({ api, speaker, mic, on: (t, d) => handlers[t](d) });
     await setDuplex();
-    await client.start({ bank, section: +pick.value });
+    await client.start({ bank, section: +pick.value, ...(resume && { resume }) });
   } catch (e) {
     note(e.name === 'NotAllowedError' ? '瀏覽器沒有麥克風權限。請在網址列旁允許麥克風，再按一次開始。' : e.message, 'err');
     if (!client || !client.id) { mic.release(); render({ state: 'idle' }); }
-  } finally { btn.start.disabled = false; }
-});
+  } finally { btn.start.disabled = false; if (btn.again) btn.again.disabled = false; }
+}
+btn.start.addEventListener('click', () => begin(false));
+// ---- 網站版：自己的 API key、接著上次 ----
+async function offerAgain() {
+  const { lesson } = await api('unfinished', { bank }).catch(() => ({ lesson: null }));
+  if (!['idle', 'ended'].includes(client?.state || 'idle')) return; // 等的時候已經開始上課
+  btn.again.hidden = !lesson || !status.hasKey;
+  if (lesson) btn.again.textContent = `接著上次的第 ${lesson.section.n} 節`;
+  btn.start.classList.toggle('main', btn.again.hidden);
+}
+function askKey() {
+  if (body.querySelector('.tk')) return body.querySelector('.tk input').focus();
+  const f = site.keyForm(({ kept }) => {
+    f.remove(); status.hasKey = true; btn.start.disabled = false;
+    note(kept ? '已儲存。' : '這個瀏覽器不能儲存，key 只在這一頁有效。');
+    if (client?.id && client.state === 'error') return btn.resume.focus(); // 換好 key 就能接著上
+    render({ state: 'idle' }); btn.start.focus();
+  });
+  body.append(f); body.scrollTop += f.getBoundingClientRect().top - body.getBoundingClientRect().top - 8; f.querySelector('input').focus({ preventScroll: true }); // 手機上也要從說明看起
+}
+if (site) { btn.again.addEventListener('click', () => begin(true)); btn.key.addEventListener('click', askKey); }
 btn.hush.addEventListener('click', () => client.hush());
 btn.pause.addEventListener('click', () => client.pause());
 btn.resume.addEventListener('click', async () => { try { await mic.allow(); await client.resume(); } catch (e) { note(e.message, 'err'); } });
@@ -426,7 +458,7 @@ btn.stop.addEventListener('click', () => {
   client.stop().catch(e => (client.id ? note(e.message, 'err') : client.fail(e.message)));
 });
 say.addEventListener('submit', ev => { ev.preventDefault(); const i = say.querySelector('input'); const t = i.value.trim(); if (t) client.type(t); i.value = ''; });
-opener.addEventListener('click', () => { panel.hidden = false; opener.hidden = true; reflow('tv-on', true); scheduleBack(); showCard(); (isClaude ? (card?.el.querySelector('.tq-opt:not(:disabled)') ? card.el : $('.tv-x')) : [...panel.querySelectorAll('.tv-ft button')].find(b => b.offsetParent) || $('.tv-x')).focus({ preventScroll: true }); }); // Claude 版的第一個按鈕是下課，焦點放那裡會誤按；也不放在選項上，連按 Enter 會送出答案
+opener.addEventListener('click', () => { panel.hidden = false; opener.hidden = true; if (site && !status.hasKey) askKey(); reflow('tv-on', true); scheduleBack(); showCard(); (isClaude ? (card?.el.querySelector('.tq-opt:not(:disabled)') ? card.el : $('.tv-x')) : [...panel.querySelectorAll('.tv-ft button')].find(b => b.offsetParent) || $('.tv-x')).focus({ preventScroll: true }); }); // Claude 版的第一個按鈕是下課，焦點放那裡會誤按；也不放在選項上，連按 Enter 會送出答案
 $('.tv-x').addEventListener('click', () => { panel.hidden = true; opener.hidden = false; reflow('tv-on', false); scheduleBack(); opener.focus(); });
 
 if (isClaude) {
@@ -556,9 +588,10 @@ if (isClaude) {
   opener.click();
 } else {
   navigator.mediaDevices?.addEventListener('devicechange', setDuplex);
-  addEventListener('beforeunload', ev => { if (client && (['connecting', 'live', 'paused'].includes(client.state) || (client.state === 'error' && client.id))) ev.preventDefault(); }); // 離開會丟掉還沒存的筆記
+  addEventListener('beforeunload', ev => { if ((!site || client?.lesson?.volatile) && client && (['connecting', 'live', 'paused'].includes(client.state) || (client.state === 'error' && client.id))) ev.preventDefault(); }); // 離開會丟掉還沒存的筆記
   render({ state: 'idle' });
-  if (status.mock) note('示範模式：假的模型，只有字幕，沒有聲音。用來試出題和作答的流程。');
+  if (site && !status.hasKey) { btn.start.disabled = true; $('.tv-st').textContent = '先貼上 API key'; }
+  else if (status.mock) note('示範模式：假的模型，只有字幕，沒有聲音。用來試出題和作答的流程。');
   else if (!status.hasKey) { btn.start.disabled = true; $('.tv-st').textContent = '還不能開始'; note('還沒有金鑰。請把 tutor/.env.example 複製成 tutor/.env，填好後重新啟動服務。', 'err'); }
   if (new URLSearchParams(location.search).has('tutor')) opener.click();
 }

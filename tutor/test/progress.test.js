@@ -254,7 +254,10 @@ test('公開頁：進度存成陣列或數字時當成沒有進度，之後存�
     let kept = bad;
     const P = webProgress(null, { localStorage: { getItem: () => kept, setItem(_, v) { kept = v; } }, location: { hostname: 'example.test' } });
     P.set('x', 1, 'passed', 'quiz');
-    assert.deepEqual(JSON.parse(kept), { x: { 1: { s: 'passed', by: 'quiz' } } });
+    const { at, ...rest } = JSON.parse(kept).x[1];
+    assert.deepEqual(rest, { s: 'passed', by: 'quiz' }); assert.ok(Math.abs(Date.now() - at) < 5000);
+    P.set('x', 1, 'open', 'manual'); // 改回沒學過要留下刪除標記，合併時才不會被舊結果蓋回來
+    const gone = JSON.parse(kept).x[1]; assert.equal(gone.s, 'open'); assert.ok(gone.at > at); assert.equal(P.status('x', 1), 'open');
   }
 });
 

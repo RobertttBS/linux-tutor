@@ -1,24 +1,28 @@
 // 學習進度：每一節是「學過」「待複習」或「沒學過」。
 // 公開網站存在讀者自己的瀏覽器（localStorage），不送出任何資料。
+// 網站版（<html data-tutor="static">）可以另外同步到讀者自己的 Google Drive，見 static/sync.mjs。
 // 在自己電腦上用本機服務開頁面時，改以服務為準：下課筆記和頁面上標的是同一份。
 (function () {
 'use strict';
 const STORE = 'tutor:progress';
 const NAME = { passed: '學過', review: '待複習', open: '沒學過' };
 const ROOT = (document.currentScript && document.currentScript.dataset.root) || '../../';
+const STATIC = !!document.documentElement && document.documentElement.dataset.tutor === 'static';
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
-let data = {}; // { 題庫 id: { 節: { s: 狀態, by: 'quiz' | 'manual' | 'lesson' } } }
+// at 是標的時間。改回「沒學過」時留下 s: 'open'，兩台裝置合併時才知道是後來改的（core/merge.mjs）
+let data = {}; // { 題庫 id: { 節: { s: 狀態, by: 'quiz' | 'manual' | 'lesson', at: 毫秒 } } }
 let suggested = null; // 本機服務建議的下一節 { bank, n }，和語音上課說的一致
 let live = null; // 正在上的課：{ bank, status: { 節: 狀態 } }，還沒下課所以不存
 let server = false;
 const NO_STORE = '這個瀏覽器不能儲存進度，關掉或重新整理頁面後會消失。';
 const read = () => {
   let raw = null;
-  try { raw = localStorage.getItem(STORE); } catch (e) { api.error = NO_STORE; }
+  try { raw = localStorage.getItem(STORE); } catch (e) { api.error = NO_STORE; return; } // 讀不到時留著這一頁已有的進度
   try { const v = JSON.parse(raw); data = v && typeof v === 'object' && !Array.isArray(v) ? v : {}; } catch (e) { data = {}; }
 };
 const save = () => { try { localStorage.setItem(STORE, JSON.stringify(data)); } catch (e) { api.error = NO_STORE; } }; // 存不了時這一頁照常顯示
+const at = old => Math.max(Date.now(), ((old && old.at) || 0) + 1); // 時鐘往回調過，也要比原本的晚
 const fns = new Set();
 const changed = () => fns.forEach(f => f());
 const fromServer = j => { suggested = j.next || null; data = {}; for (const [id, s] of Object.entries(j.progress)) data[id] = Object.fromEntries(Object.entries(s).map(([n, v]) => [n, { s: v, by: 'lesson' }])); changed(); };
@@ -32,8 +36,8 @@ const api = {
   set(bank, n, s, by) {
     const before = data[bank] && data[bank][n], taught = live && live.bank === bank && live.status[n];
     if (taught) { live.mine[n] = live.status[n]; delete live.status[n]; }
-    data[bank] = { ...data[bank], [n]: { s, by } };
-    if (s === 'open') { delete data[bank][n]; if (!Object.keys(data[bank]).length) delete data[bank]; }
+    data[bank] = { ...data[bank], [n]: { s, by, at: at(before) } };
+    if (s === 'open' && server) { delete data[bank][n]; if (!Object.keys(data[bank]).length) delete data[bank]; }
     if (!server) { save(); return changed(); }
     changed();
     post('mark', { bank, n, status: s, by }).then(j => { api.error = ''; fromServer(j); }).catch(e => {
@@ -50,7 +54,7 @@ const api = {
   /** 清除作答時，一起清掉由選擇題標的；自己標的和上課的結果留著 */
   clearQuiz(bank) {
     if (server) return post('unmark', { bank }).then(fromServer).catch(() => {});
-    for (const [n, m] of Object.entries(data[bank] || {})) if (m.by === 'quiz') delete data[bank][n];
+    for (const [n, m] of Object.entries(data[bank] || {})) if (m.by === 'quiz') data[bank][n] = { s: 'open', by: 'quiz', at: at(m) };
     save(); changed();
     return Promise.resolve();
   },
@@ -64,11 +68,17 @@ const api = {
   /** 下課後改讀筆記裡的結果 */
   endLive() { live = null; return refresh(); },
   onChange(f) { fns.add(f); },
+  /** 目前存著的進度，給同步和匯出用。先重讀，別的分頁可能剛改過 */
+  all() { if (!api.error) read(); return data; },
+  /** 換成合併後的進度 */
+  replace(next) { data = next; save(); changed(); },
+  sync: '', // 同步狀態，顯示在進度總覽
+  refreshView() {}, // 目錄頁會換成重畫總覽的函式
   error: '',
 };
 window.TutorProgress = api;
 
-const local = ['localhost', '127.0.0.1'].includes(location.hostname);
+const local = !STATIC && ['localhost', '127.0.0.1'].includes(location.hostname);
 function refresh() {
   if (!local) { read(); changed(); return Promise.resolve(); }
   return fetch('/api/tutor/progress').then(r => r.json().then(j => {
@@ -83,6 +93,7 @@ function reconnect() {
 }
 read();
 refresh();
+if (STATIC) import('./static/sync.mjs').then(m => m.watch()).catch(() => {}); // 同步載不進來，不影響作答
 // 在別的分頁作答，或按上一頁回到這裡時，進度要跟上
 addEventListener('storage', e => { if (e.key === STORE && !server) { read(); changed(); } });
 addEventListener('pageshow', e => { if (e.persisted) refresh(); });
@@ -111,7 +122,8 @@ function overview(lessons, whole) {
   return `<div class="tp-row">${bar(c)}</div>${api.error ? `<p class="tp-err">${esc(api.error)}</p>` : ''}
     ${next ? `<p><b>${started ? '接著學' : '從這裡開始'}：</b>${linkTo(next)}</p>` : ''}
     ${review.length ? `<details${review.length <= 5 ? ' open' : ''}><summary>待複習 ${review.length} 節</summary><ul>${review.map(x => `<li>${linkTo(x)}</li>`).join('')}</ul></details>` : ''}
-    ${whole ? '' : `<p><a href="${ROOT}codestory/index.html">看全書進度</a></p>`}`;
+    ${whole ? '' : `<p><a href="${ROOT}codestory/index.html">看全書進度</a></p>`}
+    ${STATIC ? `<p>${esc(api.sync)} <a href="${ROOT}settings.html">同步、備份與 API key</a></p>` : ''}`;
 }
 const top = node('<section class="tp-sum" aria-label="學習進度"></section>');
 function draw() {
@@ -134,6 +146,6 @@ if (index.whole) {
     const row = node('<div class="tp-row"></div>'); a.closest('.ch').append(row); rows.push([row, [l]]);
   });
 }
-api.onChange(draw);
+api.onChange(draw); api.refreshView = draw;
 draw();
 })();

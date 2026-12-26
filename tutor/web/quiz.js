@@ -1,5 +1,5 @@
 // 公開頁的選擇題。沒有 AI、沒有金鑰，也不送出任何資料。
-// 只有網址是 localhost 時，才會去問本機服務要不要顯示語音家教。
+// 語音家教只在兩種情況出現：網址是 localhost 而且本機服務在跑，或網站版（<html data-tutor="static">）。
 (function () {
 'use strict';
 const bank = window.TUTOR_BANK;
@@ -149,13 +149,16 @@ try { // 重做題目要重新載入頁面，鍵盤的位置要回到那一題
   }
 } catch (e) { /* 瀏覽器不給用 sessionStorage */ }
 
-// 語音家教只在自己電腦上：公開網站的網址不是 localhost，這一段完全不會執行
-if (['localhost', '127.0.0.1'].includes(location.hostname)) {
+function voice(status) {
+  window.TUTOR_LOCAL = { status, bank: bank.id, sections: bank.sections.map(s => ({ n: s.n, title: s.title })), fmt, KEYS };
+  const m = document.createElement('script'); m.type = 'module'; m.src = ROOT + 'tutor/web/voice.mjs';
+  document.body.append(m);
+}
+// 網站版：沒有服務，課堂在瀏覽器裡跑。其他公開網址（例如 GitHub Pages）兩段都不會執行
+if (document.documentElement.dataset.tutor === 'static') voice({ site: true });
+else if (['localhost', '127.0.0.1'].includes(location.hostname)) {
   fetch('/api/tutor/status').then(r => (r.ok ? r.json() : null)).then(st => {
-    if (!st || !st.tutor) return;
-    window.TUTOR_LOCAL = { status: st, bank: bank.id, sections: bank.sections.map(s => ({ n: s.n, title: s.title })), fmt, KEYS };
-    const m = document.createElement('script'); m.type = 'module'; m.src = ROOT + 'tutor/web/voice.mjs';
-    document.body.append(m);
+    if (st && st.tutor) voice(st);
   }).catch(() => {});
 }
 })();

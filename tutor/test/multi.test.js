@@ -284,7 +284,7 @@ test('廣播的事件有 title；切換時依序送出舊課堂的下課和新�
 
 test('程式碼沒有寫死某一回', () => {
   const dir = path.join(REPO, 'tutor');
-  const files = ['claude.js', 'server.js', ...['lib', 'web'].flatMap(d => fs.readdirSync(path.join(dir, d)).map(f => `${d}/${f}`))];
+  const files = ['claude.js', 'server.js', ...['lib', 'web'].flatMap(d => fs.readdirSync(path.join(dir, d), { recursive: true }).filter(f => /\.\w+$/.test(f)).map(f => `${d}/${f}`))];
   assert.ok(files.length > 10);
   for (const f of files) assert.doesNotMatch(fs.readFileSync(path.join(dir, f), 'utf8'), /05-sched|mq-best|02-data-structures|intrusive-list|03-boot/, f);
 });

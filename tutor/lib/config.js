@@ -3,6 +3,7 @@
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
+const { COURSE, GEMINI } = require('../web/core/course.mjs');
 
 function parseEnv(text) {
   const out = {};
@@ -21,19 +22,14 @@ function loadConfig({ file = path.join(__dirname, '..', '.env'), env = process.e
   const get = (k, d = '') => env[k] || f[k] || d;
   const notes = get('NOTES_DIR', path.join(__dirname, '..', 'notes')).replace(/^~(?=\/|$)/, os.homedir());
   return {
+    ...GEMINI,
     key: get('GEMINI_API_KEY'),
-    model: get('TUTOR_MODEL', 'gemini-live-1'),
-    lang: get('TUTOR_LANG', 'zh-Hant'),
+    model: get('TUTOR_MODEL', GEMINI.model),
+    lang: get('TUTOR_LANG', GEMINI.lang),
     voice: get('TUTOR_VOICE'),
     port: Number(get('TUTOR_PORT', '4174')),
     notesDir: path.resolve(notes),
-    apiVersion: 'v1beta',
-    httpBase: 'https://generativelanguage.googleapis.com',
-    wsBase: 'wss://generativelanguage.googleapis.com',
   };
 }
-
-/** 這套教材的名稱。換成別的教材時只改這裡 */
-const COURSE = { name: 'Linux 核心導讀', subject: 'Linux kernel', tag: 'linux' };
 
 module.exports = { parseEnv, loadConfig, COURSE };

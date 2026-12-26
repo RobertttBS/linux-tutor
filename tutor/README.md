@@ -13,7 +13,7 @@
 
 ## 用 Claude Code 或 Antigravity 語音上課（實驗版）
 
-不需要 API key，需要 Node 22 以上。開語音的步驟見[首頁 README](../README.md#語音上課claude-code-或-antigravity實驗版)。開好後說「開始學習」，或直接說「上第 2 章第 1 回」。
+不需要 API key，需要 Node 22.12 以上。開語音的步驟見[首頁 README](../README.md#語音上課claude-code-或-antigravity實驗版)。開好後說「開始學習」，或直接說「上第 2 章第 1 回」。
 家教照 [tutor-voice skill](../.claude/skills/tutor-voice/SKILL.md)，用 `node tutor/claude.js` 控制頁面的標示和選擇題。檔名和網址裡的 `claude` 只是名稱，Antigravity 用的是同一套。
 
 **上課時**
@@ -47,11 +47,15 @@
 - 預設埠是 4174。被別的程式佔用時，在 `tutor/.env` 改 `TUTOR_PORT`。
 - 指令說連到的不是這套教材時，代表那個埠上是別的教材，一樣改 `TUTOR_PORT`。
 
+## 網站版（還沒部署）
+
+不用下載，在網頁貼上自己的 Gemini API key 就能上課。規格看 [SPEC.md](SPEC.md) §13，建置和部署看 [site/README.md](../site/README.md)。
+
 ## API key 版
 
 沒有 Claude Code 或 Antigravity 時才用這個版本。網頁會用你的 Gemini API key 自己連線。這個 repo 還沒有用真的金鑰試過。
 
-需要 Node 22 以上（`node -v` 可以查），不用安裝其他套件。
+需要 Node 22.12 以上（`node -v` 可以查），不用安裝其他套件。
 
 1. 先不用金鑰，試一次流程。這時的家教是假的，只有字幕：
 

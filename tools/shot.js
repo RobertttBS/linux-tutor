@@ -78,7 +78,7 @@ async function browser(fn) {
       await js(`document.fonts.ready.then(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))))`);
     };
     const shot = async (out, clip) => { const r = await send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: !!clip, ...(clip ? { clip: { ...clip, scale: 1 } } : {}) }); fs.mkdirSync(path.dirname(path.resolve(out)), { recursive: true }); fs.writeFileSync(out, Buffer.from(r.data, 'base64')); console.log('wrote ' + path.resolve(out)); };
-    const res = await fn({ js, open, shot }); ws.close(); return res;
+    const res = await fn({ js, open, shot, send }); ws.close(); return res;
   } finally {
     proc.removeAllListeners('exit');
     if (proc.exitCode === null) { const gone = new Promise(r => proc.once('exit', r)); proc.kill('SIGTERM'); await Promise.race([gone, sleep(2000)]); if (proc.exitCode === null) proc.kill('SIGKILL'); }

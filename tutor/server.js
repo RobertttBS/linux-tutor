@@ -7,24 +7,18 @@ const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
-const { REPO, loadPage, pointTarget, figParts, stepsShowing, evidencePoints } = require('./lib/page');
+const { REPO, loadPage, evidencePoints } = require('./lib/page');
 const { listBanks, loadBank, checkBank, listLessons } = require('./lib/bank');
-const { Lesson, ToolError } = require('./lib/engine');
-const { buildSetup } = require('./lib/prompt');
-const { mintToken, liveUrl } = require('./lib/gemini');
-const { saveNote, saveTranscript, unfinished } = require('./lib/note');
+const { ToolError } = require('./lib/engine');
+const { connect } = require('./lib/gemini');
+const { saveNote, saveTranscript, endInfo } = require('./lib/note');
 const { loadConfig, COURSE } = require('./lib/config');
-const { readProgress, readMarks, setMark, clearMarks, suggest, resumeAt, resumeFrom } = require('./lib/progress');
+const { readProgress, readMarks, setMark, clearMarks, suggest, resumeFrom } = require('./lib/progress');
+const { HttpError, TOOL: CORE_TOOL, newSession, hasActivity, readerView, noteGraded, viewing, addTranscript } = require('./web/core/session.mjs');
 
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.md': 'text/markdown; charset=utf-8' };
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const PUBLIC = ['codestory', 'codeviz', 'tutor/web'];
-
-const READER_HOLD_MS = 10000; // 讀者自己操作動畫後，這段時間內家教不換步
-const TRANSCRIPT_MAX = 1e6; // 一堂課的逐字稿最多幾個字元；正常上課遠遠用不到
-const PLAY_LOST_MS = 60000; // 播放中每一步都會回報。這麼久沒有回報，代表頁面已經關掉或重新整理
-
-class HttpError extends Error { constructor(status, msg) { super(msg); this.status = status; } }
 
 function createServer(cfg) {
   const lessons = new Map(); // id -> { lesson, page, transcript, remote, lastPoint }
@@ -45,7 +39,6 @@ function createServer(cfg) {
   };
   const ALREADY_DELIVERED_DIRECTIVE = '這個結果剛才已經拿到了，不要再回應一次。';
   const CANCELLED_DIRECTIVE = '這一題已經收掉，不用回應。';
-  const hasActivity = x => x.lesson.lastQuestion != null || x.lesson.deferred.length > 0 || x.lesson.records.some(r => r.probe || r.confirm.length > 0);
   const formatWaitResult = (x, question_id, base) => {
     if (base.cancelled) return { ...base };
     const at = x.answeredAt.get(question_id);
@@ -125,8 +118,7 @@ function createServer(cfg) {
       const file = saveNote({ dir: cfg.notesDir, lesson: x.lesson, page: x.page, before, summary: args.summary, takeaways: Array.isArray(args.takeaways) ? args.takeaways : [] });
       x.lesson.pending = null;
       if (x.remote) x.lastPoint = null;
-      const open = unfinished(x.lesson, before);
-      x.lesson.ended = { file: path.basename(file), wip: open.length > 0, ...(open.length && { resume: resumeAt(open), review_only: open.every(r => r.status === 'review') }) };
+      x.lesson.ended = endInfo(x.lesson, path.basename(file), before);
       console.log(`筆記已存：${file}`);
       // 這堂課確認過的節，以這次的結果為準，確認之前在頁面上標的不再算；確認之後自己改的要留著。筆記已經存好，這裡失敗不影響下課
       try { clearMarks(cfg.notesDir, x.lesson.bank.id, m => new Date(m.at) <= x.graded.get(m.n)); } catch (e) { console.error(e.message); }
@@ -140,79 +132,9 @@ function createServer(cfg) {
   }
 
   const TOOL = {
-    show_question: (x, a) => x.lesson.showQuestion(a),
-    submit_answer: (x, a) => x.lesson.submitAnswer({ ...a, source: 'voice' }),
-    next_section: (x, a) => x.lesson.nextSection(a),
-    goto_section: (x, a) => x.lesson.gotoSection(a.section),
-    defer_topic: (x, a) => x.lesson.deferTopic(a),
+    ...CORE_TOOL,
     end_session: (x, a) => ({ ...endLesson(x, a), directive: '筆記已經存好。說一句簡短的道別就停下來。' }),
-    point_at: (x, a) => {
-      const sec = x.page.sections[x.lesson.section.n - 1];
-      const plans = [];
-      const locate = (p, at = '') => {
-        const fig = sec.blocks[p.block - 1]?.type === 'fig' ? sec.blocks[p.block - 1].fig : null;
-        const anim = fig?.type === 'anim' ? fig : null;
-        if (!fig || (p.step == null && p.move == null && p.part == null && p.from == null)) {
-          if (p.step != null || p.move != null || p.part != null) throw new ToolError(`${at}〔${p.block}〕不是圖，不能指定第幾步或圖上的字`);
-          return pointTarget(sec, p.block, p.from, p.to);
-        }
-        const key = `${x.lesson.section.n}:${p.block}`, seen = x.anims.get(key);
-        let step = p.step ?? (anim ? p.from : null), until = p.until ?? (anim ? p.to : null), part = p.part ?? (!anim && p.from != null ? `${p.from}${p.to != null ? `-${p.to}` : ''}` : null);
-        if (!anim && (p.step != null || p.move != null)) throw new ToolError(`${at}〔${p.block}〕不是動畫，沒有步數`);
-        if (p.move != null) {
-          if (!['next', 'prev'].includes(p.move)) throw new ToolError('move 只能是 next 或 prev');
-          step = (seen?.step ?? 1) + (p.move === 'next' ? 1 : -1); until = null;
-          if (step < 1 || step > anim.steps.length) throw new ToolError(step < 1 ? `${at}動畫已經在第 1 步` : `${at}動畫已經在最後一步（第 ${anim.steps.length} 步）`);
-        }
-        if (step != null && !(Number.isInteger(step) && step >= 1 && step <= anim.steps.length)) throw new ToolError(`${at}這張動畫只有第 1 到 ${anim.steps.length} 步`);
-        const target = pointTarget(sec, p.block, null, null, { step, until, part });
-        if (!target) throw new ToolError(`${at}圖上找不到「${part}」。圖上的字：${[...new Set(figParts(fig).map(f => f.label))].join('、').slice(0, 400)}`);
-        if (anim && target.parts) {
-          // 那一步看不到的東西標了也沒有反應，要讓家教知道
-          const lo = target.step ?? seen?.step ?? 1, hi = target.until ?? lo, on = stepsShowing(anim, target.parts);
-          if (!on.some(n => n >= lo && n <= hi)) throw new ToolError(`${at}動畫第 ${lo} 步看不到「${part}」，它出現在第 ${on.join('、')} 步。先停在那一步再標`);
-        }
-        if (target.step) {
-          // 讀者剛自己操作過就不換步，頁面改成顯示按鈕
-          if (seen?.reader && !(seen.step === target.step && !seen.playing) && Date.now() - seen.at < (seen.playing ? PLAY_LOST_MS : READER_HOLD_MS)) target.held = seen.step;
-          else plans.push([key, { step: target.until || target.step }]);
-        }
-        return target;
-      };
-      const done = r => { for (const [k, v] of plans) x.anims.set(k, v); return r; };
-      if (a.points !== undefined) {
-        if (!Array.isArray(a.points) || a.points.length < 1 || a.points.length > 3) {
-          throw new ToolError('points 必須是 1 到 3 處的陣列');
-        }
-        const targets = a.points.map((p, i) => {
-          if (!p || typeof p !== 'object') throw new ToolError(`第 ${i + 1} 處格式不正確`);
-          const target = locate(p, `第 ${i + 1} 處`);
-          if (!target) throw new ToolError(`第 ${i + 1} 處沒有這個編號（${p.block}）。請用這一節教材裡〔〕的編號。`);
-          if (target.type === 'code' && p.from != null && !target.lines) {
-            throw new ToolError(`第 ${i + 1} 處的行號不在這個區塊`);
-          }
-          return target;
-        });
-        if (a.points.some((p, i) => targets[i].step && a.points.some((q, k) => k < i && q.block === p.block && targets[k].step))) throw new ToolError('同一張動畫一次只能停在一步。要講一小段，就給範圍，例如 4:2-4');
-        return done({ target: targets[0], targets });
-      }
-      const target = locate(a);
-      if (!target) throw new ToolError('沒有這個編號。請用這一節教材裡〔〕的編號。');
-      return done({ target, targets: [target] });
-    },
   };
-
-  /** 讀者自己把這一節的動畫停在哪一步，讓家教從他正在看的地方講起 */
-  function readerView(x) {
-    const out = [];
-    for (const [key, v] of x.anims) { const [n, block] = key.split(':').map(Number); if (v.reader && n === x.lesson.section.n) out.push({ block, step: v.step }); }
-    return out.length ? out : null;
-  }
-
-  /** 記下每一節是什麼時候確認完的，下課時才分得出頁面上的標記是之前還是之後標的 */
-  function noteGraded(x, result) {
-    if (!result.already_answered && ['passed', 'review'].includes(x.lesson.record.status)) x.graded.set(x.lesson.section.n, Date.now());
-  }
 
   // Claude 上課：作答後立刻標出接下來要講的地方，並先給下一題，讓 Claude 不用再跑指令就能開口
   function prepareReply(x, result, snap) {
@@ -254,7 +176,7 @@ function createServer(cfg) {
       const bank = loadBank(id), page = loadPage(bank.page);
       const err = checkBank(bank, page);
       if (err.length) throw new HttpError(409, `題庫和頁面對不上，請先執行 node tutor/check.js：${err[0]}`);
-      const lesson = new Lesson({ id: crypto.randomUUID(), bank, start: Number(section), remote: remote === true });
+      const session = newSession({ id: crypto.randomUUID(), bank, page, section, remote: remote === true }), { lesson } = session;
       // 新課堂確定開得成，才結束舊的。換到另一回時，上過的部分存成筆記
       // API key 版也一樣：讀者可能沒按結束就離開上一頁，之後沒有別的機會存
       const prev = remote === true ? activeRemote : activeLocal;
@@ -265,7 +187,7 @@ function createServer(cfg) {
         broadcast(prev, 'tool', 'end_session', endRes, prev.lesson.snapshot());
         if (endRes.file) previous = { bank: prev.lesson.bank.id, file: endRes.file };
       }
-      const x = { lesson, page, transcript: [], transcriptSize: 0, remote: remote === true, lastPoint: null, anims: new Map(), graded: new Map(), results: new Map(), answeredAt: new Map(), delivered: new Set() };
+      const x = { ...session, remote: remote === true, lastPoint: null, results: new Map(), answeredAt: new Map(), delivered: new Set() };
       lessons.set(lesson.id, x);
       const snap = lesson.snapshot();
       if (x.remote) { activeRemote = x; broadcast(x, 'start', 'start', snap, snap); } else activeLocal = x;
@@ -276,14 +198,7 @@ function createServer(cfg) {
       const x = find(id);
       if (x.lesson.ended) throw new HttpError(409, '這堂課已經結束');
       if (!cfg.key) throw new HttpError(503, '還沒有金鑰。請把 tutor/.env.example 複製成 tutor/.env，填好 GEMINI_API_KEY 後重新啟動。');
-      const mint = p => mintToken({ cfg, setup: buildSetup({ lesson: x.lesson, page: x.page, cfg, plain: p }) });
-      const token = await mint(plain === true).catch(e => {
-        // 400 可能是某個選用設定不被接受，拿掉後再試一次
-        if (e.googleStatus !== 400 || plain === true) throw e;
-        console.warn(`${e.message}。改用最少設定再試一次。`);
-        return mint(true);
-      });
-      return { url: liveUrl(cfg, token), model: `models/${cfg.model}`, lesson: x.lesson.snapshot() };
+      return { ...await connect({ cfg, lesson: x.lesson, page: x.page, plain: plain === true }), lesson: x.lesson.snapshot() };
     },
     // 模型的工具呼叫。規則不允許的動作回傳 error 給模型，不當成伺服器錯誤
     tool({ id, name, args, said }) {
@@ -332,13 +247,7 @@ function createServer(cfg) {
       return { result, lesson: snap };
     },
     // 讀者在頁面上自己操作動畫；follow 是他按了「跳到家教講的第 n 步」，之後又由家教換步
-    viewing({ id, fig, step, playing = false, follow = false }) {
-      const x = find(id), blocks = x.page.sections[x.lesson.section.n - 1].blocks;
-      const i = blocks.findIndex(b => b.type === 'fig' && b.fig.type === 'anim' && b.fig.id === fig);
-      if (i < 0 || !Number.isInteger(step) || step < 1 || step > blocks[i].fig.steps.length) throw new HttpError(400, '這一節沒有這張動畫，或沒有這一步');
-      x.anims.set(`${x.lesson.section.n}:${i + 1}`, follow === true ? { step } : { step, reader: true, playing: playing === true, at: Date.now() });
-      return {};
-    },
+    viewing({ id, ...what }) { viewing(find(id), what); return {}; },
     view({ id }) { return { reader_view: readerView(find(id)) }; },
     // 學習進度：讀者自己標，或在頁面上做選擇題
     mark({ bank, n, status, by }) {
@@ -354,17 +263,7 @@ function createServer(cfg) {
       return progressMap();
     },
     // 對話全文只留在記憶體，下課時寫進筆記資料夾
-    transcript({ id, lines }) {
-      const x = find(id);
-      if (!Array.isArray(lines)) throw new HttpError(400, 'lines 要是陣列');
-      // 太長時丟掉後面的，仍然回 200：前端送失敗會放回佇列一直重送
-      for (const l of lines) {
-        if (x.transcriptSize > TRANSCRIPT_MAX) break;
-        x.transcriptSize += JSON.stringify(l).length;
-        x.transcript.push(x.transcriptSize > TRANSCRIPT_MAX ? { who: 'section', text: '逐字稿太長，之後的對話沒有記下' } : l);
-      }
-      return {};
-    },
+    transcript({ id, lines }) { addTranscript(find(id), lines); return {}; },
     // 診斷用：只記事件和音量，不記說了什麼
     log({ line }) { console.log(`${new Date().toTimeString().slice(0, 8)} ${String(line).replace(/\s+/g, ' ').slice(0, 200)}`); return {}; },
     end({ id }) {
