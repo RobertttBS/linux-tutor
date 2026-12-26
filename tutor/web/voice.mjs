@@ -319,7 +319,7 @@ function showQuestion(q) {
   if (card) dismissCard();
   talk = null; autoPointed = false;
   const el = document.createElement('div'); el.className = 'tq'; el.dataset.qid = q.question_id; el.setAttribute('role', 'group');
-  el.innerHTML = `<div class="tq-h"><b>${q.kind === 'probe' ? '先想一想' : '確認一下'}</b><span>${isClaude ? '點選後家教會接著講' : '點選，或直接說出答案'}</span></div><p class="tq-q">${fmt(q.question)}</p>
+  el.innerHTML = `<div class="tq-h"><b>${q.kind === 'probe' ? '先想一想' : '確認一下'}</b><span>${isClaude ? '點選後家教會接著講' : '點選，或直接說出答案'}</span><span class="tq-cur">目前作答</span></div><p class="tq-q">${fmt(q.question)}</p>
     <div class="tq-opts">${q.options.map(o => `<button type="button" class="tq-opt" data-k="${o.key}"><span class="k">${o.key}</span><span>${fmt(o.text)}</span></button>`).join('')}</div><div class="tq-out"></div>`;
   el.querySelectorAll('.tq-opt').forEach(b => b.addEventListener('click', async () => {
     el.querySelectorAll('.tq-opt').forEach(x => { x.disabled = true; });
@@ -430,7 +430,7 @@ const handlers = {
   },
   question: showQuestion, graded: showGrade, section() { dismissCard(); }, point: pointAt,
   me: t => caption('me', t), tutor: t => caption('ai', t), turn() { talk = null; },
-  ended(e) { P.endLive(); where = null; clearPoint(); note(`${site && !e.kept ? '這個瀏覽器不能存檔，請現在下載。筆記' : e.transcript ? '筆記和逐字稿已存' : '筆記已存'}：${e.file}${e.review_only ? '（還有待複習的節）' : e.wip ? '（還沒走完，標成 wip）' : ''}`); if (e.unsaved) note('逐字稿少了最後幾句，沒有存到。', 'err'); if (site) site.downloads(e).then(el => { body.append(el); body.scrollTop = body.scrollHeight; }); mic.release(); card = null; },
+  ended(e) { P.endLive(); where = null; clearPoint(); note(`${site && !e.kept ? '這個瀏覽器不能存檔，請現在下載。筆記' : e.transcript ? '筆記和逐字稿已存' : '筆記已存'}：${e.file}${e.review_only ? '（還有待複習的節）' : e.wip ? '（還沒走完，標成 wip）' : ''}`); if (e.unsaved) note('逐字稿少了最後幾句，沒有存到。', 'err'); if (site) site.downloads(e).then(el => { body.append(el); body.scrollTop = body.scrollHeight; }); mic.release(); dismissCard(); },
 };
 
 /** resume：網站版接著上次沒下課的那一堂 */

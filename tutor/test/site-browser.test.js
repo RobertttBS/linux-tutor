@@ -176,3 +176,27 @@ test('網站版：答錯兩次講完後停在這一節，可以繼續問；按�
     await p.click('[data-do=next]'); await p.until(`conns===2&&/第 2 節/.test(document.querySelector('.tv-body').innerText)`, '第 2 節'); await p.until(`!(${row})`, '換節後收掉');
   });
 });
+
+test('網站版：只有目前要作答的題目有高亮；作答、換題、下課後移除，深淺色都看得清楚', { skip, timeout: 60000 }, async t => {
+  const s = await site(t);
+  for (const view of [VIEW, { width: 390, height: 844, theme: 'dark' }]) await browser(async b => {
+    const p = driver(b); await b.open(`${s.url}/codestory/${ID}`, view);
+    await p.until(`document.querySelector('.tv-open')`); await p.click('.tv-open'); await p.until(`document.querySelector('.tk')`); await fill(b, KEY);
+    await b.js(`AudioContext.prototype.resume=async()=>{};window.WebSocket=class{constructor(){this.readyState=1;window.__ws=this;setTimeout(()=>{this.onopen();this.rx({setupComplete:{}})},20)}send(){}close(){}rx(o){this.onmessage({data:JSON.stringify(o)})}};
+      window.say=t=>__ws.rx({serverContent:{outputTranscription:{text:t},turnComplete:true}});window.call=(name,args={})=>__ws.rx({toolCall:{functionCalls:[{id:'f'+Math.random(),name,args}]}});
+      window.lit=()=>[...document.querySelectorAll('.tv .tq')].map(e=>getComputedStyle(e).boxShadow!=='none'&&getComputedStyle(e.querySelector('.tq-cur')).display!=='none')`);
+    const lit = want => p.until(`JSON.stringify(lit())===${q(JSON.stringify(want))}`, `高亮 ${JSON.stringify(want)}`), teach = q('這一段是講解。'.repeat(12)), confirm = () => b.js(`call('show_question',{kind:'confirm'});say('')`);
+    await p.click('[data-do=start]'); await p.has('換你'); await b.js(`say('來看一題。')`); await lit([true]);
+    // 對比：把畫出來的顏色換成 sRGB 再算，字和標籤都要達 WCAG AA
+    const low = await b.js(`(()=>{const c=document.createElement('canvas').getContext('2d',{willReadFrequently:true}),rgb=v=>{c.clearRect(0,0,1,1);c.fillStyle=v;c.fillRect(0,0,1,1);return [...c.getImageData(0,0,1,1).data]},L=v=>{const [r,g,b]=rgb(v).map(x=>{x/=255;return x<=.03928?x/12.92:((x+.055)/1.055)**2.4});return .2126*r+.7152*g+.0722*b};
+      const bg=e=>{for(;e;e=e.parentElement){const v=getComputedStyle(e).backgroundColor;if(rgb(v)[3]>0)return v}};
+      return [...document.querySelectorAll('.tv .tq :is(.tq-h b,.tq-h span,.tq-q,.tq-opt,.k)')].map(e=>{const a=L(getComputedStyle(e).color),b=L(bg(e));return [e.className||e.tagName,+((Math.max(a,b)+.05)/(Math.min(a,b)+.05)).toFixed(2)]}).filter(x=>x[1]<4.5)})()`);
+    assert.deepEqual(low, [], view.theme);
+    await p.click('.tv .tq-opt:not([disabled])'); await lit([false]);
+    await b.js(`say(${teach})`); await confirm(); await lit([false, true]);
+    // 沒作答就換節：舊題的高亮要收掉
+    await b.js(`__ws.rx({serverContent:{inputTranscription:{text:'跳過這一節'}}});call('next_section',{skip:true});say('好。')`); await p.has('第 2 節'); await lit([false, false]);
+    await b.js(`say('來看一題。')`); await lit([false, false, true]);
+    await p.press('結束並存筆記'); await p.has('筆記和逐字稿已存'); await lit([false, false, false]);
+  });
+});
