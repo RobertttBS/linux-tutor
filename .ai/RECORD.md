@@ -3,8 +3,8 @@
 ## Current state
 
 Status: 26 章的正文、圖和圖解頁都完成，已全部 commit。2026-12-25 使用者同意後 push 到私人 repo `RobertttBS/linux-tutor`（origin/main）；之後的 push 仍要先問。
-Last meaningful update: 2026-12-26（語音家教試用問題修到一半，使用者因 token 不足要求先暫停。從「語音家教：接續清單」繼續）
-Current milestone: 語音家教與題庫（見下方「語音家教」）
+Last meaningful update: 2026-12-26（語音家教全部完成，最後一輪放行檢查通過）
+Current milestone: 語音家教與題庫完成，在 branch `voice-tutor`，等使用者用真實麥克風試用。沒有合併到 main
 Current blocking issue: 無
 
 ## Active goals
@@ -35,8 +35,8 @@ Current blocking issue: 無
 - [x] 搬架構、改掉 Zephyr 字樣、圖轉文字、動畫控制、進度標記的程式
 - [x] 測試、審題關卡、文件
 - [x] Ch2 第 1 回範本（題庫、審題、注入、CLI 走完一堂課）
-- [ ] 26 章題庫。完成的章：1、2、3、4、5、6、7、8、9、10、11、12、13、14、15、16、17、18、19、20、21、22、23、24、25、26
-- [ ] 試用問題修完、重驗、PARITY 驗收、push：見下方「語音家教：接續清單」
+- [x] 26 章題庫。完成的章：1、2、3、4、5、6、7、8、9、10、11、12、13、14、15、16、17、18、19、20、21、22、23、24、25、26
+- [x] 試用問題修完、重驗、PARITY 驗收：見下方「語音家教：驗收與剩下的事」
 
 決定（都可以改）：
 - Zephyr 的新 commit `41f5bc1`（語音上課每一輪都留一題在畫面上）已搬過來，服務版本現在是 `remote: 7`，舊服務要重啟。
@@ -73,7 +73,7 @@ Current blocking issue: 無
 - 20-5 第 4 節「目標」（太寬）：沒 redirect 到 socket 的封包都走更貴的路；同節表格的 `XDP_DROP` 只還給 free list，沒有複製。
 - 20-6 第 6 節「目標」（太寬）：任何 CPU 轉來的 frame 都能送出；同節正文說 CPU 編號超過 channel 數回 `-ENXIO`。
 
-## 語音家教：接續清單（2026-12-26 暫停時的狀態）
+## 語音家教：驗收與剩下的事（2026-12-26）
 
 已完成：架構、四種圖、動畫控制、進度標記、26 章 150 回題庫（全部審過）、build 後自動 inject、Zephyr 搬到 `41f5bc1`。
 暫停時的檢查：`node --test tutor/test/*.test.js` 304 個全過；`node tutor/check.js` 全部通過。branch `voice-tutor` 只在本機，還沒 push。
@@ -100,14 +100,19 @@ Current blocking issue: 無
 - 下課後，正文的選擇題立刻回來。
 - 為了 WCAG AA 微調教材的 `--mute`、`--accent`、行號和註解顏色；深色主題列印時改用淺色。頁尾的 `.config` 改成相對路徑，不印出本機路徑。
 
-全部修完後：
-1. 派全新的 agent 重驗第二輪修的項目，再複查：公開頁、上完一堂課、跳節換回與服務重開、Gemini 示範版、Claude 版面板（pm-review）。複查期間不要改 `tutor/`。
-2. 重跑 `node --test`、`tutor/check.js`、每章 build／check、250 頁 1440 和 390 檢查、示範模式上完一堂。
-3. `tutor/PARITY.md` 逐項打勾並附驗證方式。真實語音一律標「未驗證」。
-4. 看 Zephyr 新 commit：`git -C ~/orca/projects/zephyr_tutor log --oneline 41f5bc1..HEAD`。
-5. 掃描金鑰和個人資料後 push `voice-tutor`（目標裡已授權；上次被 auto mode 擋下）。不要碰 main。
-6. 清暫存：`/private/tmp/claude-501/s/990633251863/scratchpad/`。
-7. 最後回報：完成、未驗證、決定、教材錯誤清單、真實麥克風試用清單。
+第三輪和最後放行檢查（2026-12-26，commit `c1c06fc`）：沒有 P1／P2。`tutor/PARITY.md` 逐項打勾並寫了實際驗到什麼。Zephyr 看到 `65042bf`，`41f5bc1` 之後沒有家教的改動。
+決定不修（P3）：
+- 沒編進去的程式碼、圖上少數灰字刻意淡化，對比不到 4.5；7-1 `#fig-lines` 在 1024 寬字很小。
+- 390 寬收起面板時，按鈕會蓋住一小段程式碼，可以捲開。
+- 逐步頁列印時，高的圖下半會被切掉，要回螢幕看。
+- 探底題作答後立刻重新整理，面板不再顯示那題的回覆，課可以繼續。
+第三輪的決定：標示有外框的圖塊只改框線、不改字色；表格編號放在自己那一列裡；Claude 版重開面板時焦點放在整題，不放選項；`apps/` 程式碼在頁面裡只存相對路徑。
+
+剩下：
+1. 使用者用真實麥克風試用。真實語音全部未驗證。
+2. 是否合併到 main（會更新線上網站）由使用者決定。
+3. 上面「發現的教材問題」要不要改正文，由使用者決定。改了要重審對應題目。
+4. 7 個檔名帶「 2」的未追蹤檔（例如 `tutor/server 2.js`）不是製作時建的，內容和舊版相同，沒有刪也沒有提交。
 
 ## Architecture and decisions
 
@@ -330,6 +335,6 @@ repo 改 public，Pages 用 main 根目錄。取代先前「只留本機」。�
 ## Handoff summary
 
 Read first: `tools/chapter-brief.md`、各章 `codestory/*/progress.md`。
-Current priority: 語音家教（branch `voice-tutor`），從「語音家教：接續清單」第一個沒打勾的項目開始。26 章和全書補圖都已完成。2026-12-25 複審找到的 16 個 P1 已修，見 `reviews/2026-12-25/README.md`。只剩 Open TODOs 裡等使用者決定的項目。
+Current priority: 語音家教已完成（branch `voice-tutor`），剩下的事見「語音家教：驗收與剩下的事」。26 章和全書補圖都已完成。2026-12-25 複審找到的 16 個 P1 已修，見 `reviews/2026-12-25/README.md`。只剩 Open TODOs 裡等使用者決定的項目。
 Do not repeat: 不要用 `~/Desktop/linux` 當原始碼；不要重寫 progress.md 標完成的回。
 Next action: 確認上面的 TODO。章節完成條件：SPEC §5，且經沒寫過它的 subagent 審查、P1 修完、README 有連結。
