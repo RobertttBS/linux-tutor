@@ -22,7 +22,7 @@ const silent = { allow() {}, start() {}, stop() {}, release() {}, headphones: as
 
 document.body.insertAdjacentHTML('beforeend', `
 <button type="button" class="tv-open">語音家教</button>
-<button type="button" class="tq-btn main tv-back" hidden>回到正在講的地方</button>
+<button type="button" class="tq-btn main tv-back" hidden></button>
 <section class="tv" hidden aria-label="語音家教">
   <div class="tv-hd"><b>語音家教</b><span class="tv-st" role="status"></span><span class="tv-mic" hidden aria-hidden="true"><i></i></span><button type="button" class="tv-x" aria-label="收起面板">×</button></div>
   <div class="tv-body"></div>
@@ -89,7 +89,24 @@ const scrollToEl = el => { const side = sideOut(el); if (side) sideBox(el).scrol
 let nowEl = null, focus = null, userScrollAt = 0, backRaf = 0;
 // 動畫重畫後，原本標的那個元素已經不在頁面上，所以每次用的時候再查
 const focusNow = () => { const e = focus && focus(); return e && e.isConnected ? e : nowEl; };
-function updateBack() { backRaf = 0; back.hidden = !(nowEl && !inView(focusNow())); }
+/** 上課的位置：有標示就是標示的地方，沒有就是正在上的那一節 */
+const homeEl = () => (nowEl ? focusNow() : where && document.getElementById('s' + where));
+/** 那一節佔住畫面中間，或整節都看得到，就算在畫面上 */
+const secInView = el => { const { top, bottom } = viewBounds(), r = el.getBoundingClientRect(), mid = (top + bottom) / 2; return (r.top <= mid && r.bottom >= mid) || (r.top >= top && r.bottom <= bottom); };
+function updateBack() {
+  backRaf = 0;
+  const el = homeEl();
+  back.hidden = !el || Date.now() < movingUntil || (nowEl ? inView(el) : secInView(el));
+  if (!back.hidden) back.textContent = `回到目前上課位置（第 ${where} 節）`;
+}
+let movingUntil = 0; // 頁面自己平滑捲動的途中，按鈕不要閃一下
+const moving = () => { movingUntil = Date.now() + 800; setTimeout(scheduleBack, 850); };
+const browsing = () => Date.now() - userScrollAt < 6000; // 讀者剛自己捲動過，不搶畫面
+/** 換到新的一節。讀者正在看別的地方時只給按鈕 */
+function showSection(n, { instant, first }) {
+  if (first || !browsing()) { moving(); document.getElementById('s' + n)?.scrollIntoView({ behavior: instant || reduced() ? 'instant' : 'smooth' }); }
+  scheduleBack();
+}
 function scheduleBack() { if (!backRaf) backRaf = requestAnimationFrame(updateBack); }
 const CIRCLED = ['①', '②', '③'];
 const POINT_TYPE_LABEL = { p: '段落', code: '程式碼', fig: '圖表', aside: '補充', conclude: '結果' };
@@ -259,7 +276,7 @@ function pointAt(targetOrList) {
     else { body.append(bar); body.scrollTop = body.scrollHeight; }
   }
   nowEl = resolved[0].el; focus = resolved[0].at;
-  if (Date.now() - userScrollAt >= 6000 && !inView(focusNow())) scrollToEl(focusNow());
+  if (!browsing() && !inView(focusNow())) scrollToEl(focusNow());
   scheduleBack();
 }
 const SCROLL_KEYS = new Set(['PageUp', 'PageDown', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ' ', 'Home', 'End']);
@@ -272,7 +289,7 @@ addEventListener('keydown', ev => { if (ev.target?.tagName !== 'INPUT' && SCROLL
 addEventListener('click', ev => { if (ev.target?.closest?.('a[href^="#"]')) markScroll(ev); }); // 從目錄跳到別節
 addEventListener('scroll', scheduleBack, { passive: true });
 addEventListener('resize', scheduleBack, { passive: true });
-back.addEventListener('click', () => { if (nowEl) scrollToEl(focusNow()); back.hidden = true; });
+back.addEventListener('click', () => { const el = homeEl(); userScrollAt = 0; moving(); if (el) scrollToEl(el); back.hidden = true; });
 
 let card = null, where = null, claudeLessonId = null;
 let finishClaudeLesson = null;
@@ -397,13 +414,14 @@ const handlers = {
     }
     P.setLive(bank, l.records);
     if (where === l.section.n) return;
+    const first = where == null;
     where = l.section.n; talk = null; clearPoint();
     note(`第 ${l.section.n} 節：${l.section.title}`);
-    document.getElementById('s' + l.section.n)?.scrollIntoView({ behavior: reduced() ? 'instant' : 'smooth' });
+    showSection(l.section.n, { first });
   },
   question: showQuestion, graded: showGrade, section() { dismissCard(); }, point: pointAt,
   me: t => caption('me', t), tutor: t => caption('ai', t), turn() { talk = null; },
-  ended(e) { P.endLive(); clearPoint(); note(`${site && !e.kept ? '這個瀏覽器不能存檔，請現在下載。筆記' : e.transcript ? '筆記和逐字稿已存' : '筆記已存'}：${e.file}${e.review_only ? '（還有待複習的節）' : e.wip ? '（還沒走完，標成 wip）' : ''}`); if (e.unsaved) note('逐字稿少了最後幾句，沒有存到。', 'err'); if (site) site.downloads(e).then(el => { body.append(el); body.scrollTop = body.scrollHeight; }); mic.release(); card = null; },
+  ended(e) { P.endLive(); where = null; clearPoint(); note(`${site && !e.kept ? '這個瀏覽器不能存檔，請現在下載。筆記' : e.transcript ? '筆記和逐字稿已存' : '筆記已存'}：${e.file}${e.review_only ? '（還有待複習的節）' : e.wip ? '（還沒走完，標成 wip）' : ''}`); if (e.unsaved) note('逐字稿少了最後幾句，沒有存到。', 'err'); if (site) site.downloads(e).then(el => { body.append(el); body.scrollTop = body.scrollHeight; }); mic.release(); card = null; },
 };
 
 /** resume：網站版接著上次沒下課的那一堂 */
@@ -481,7 +499,7 @@ if (isClaude) {
   finishClaudeLesson = info => {
     if (claudeEnded) return;
     claudeEnded = true;
-    P.endLive();
+    P.endLive(); where = null;
     clearPoint();
     dismissCard();
     st.textContent = '已結束';
@@ -492,11 +510,12 @@ if (isClaude) {
   };
   const setClaudeSection = (sec, instant) => {
     if (!sec) return;
-    where = sec.n;
+    where = claudeEnded ? null : sec.n; // 下課後重連會重播，不要又出現按鈕
     if (lastSection === sec.n) return;
+    const first = lastSection == null;
     lastSection = sec.n; clearPoint(); dismissCard();
     note(`第 ${sec.n} 節：${sec.title}`);
-    document.getElementById('s' + sec.n)?.scrollIntoView({ behavior: instant || reduced() ? 'instant' : 'smooth' });
+    showSection(sec.n, { instant, first });
   };
   // 課堂在另一回：給連結，不自動跳頁。只留最新的一行
   const showElsewhere = ev => {
@@ -504,7 +523,7 @@ if (isClaude) {
     if (ev.lesson?.ended && !live) return; // 那一回也下課了，不用過去
     if (!claudeEnded) {
       movedText = live ? '課堂已移到另一回' : '課堂在另一回';
-      st.textContent = movedText;
+      st.textContent = movedText; where = null;
       clearPoint(); dismissCard(); syncClaudeControls();
     }
     const href = `/${ev.page}?tutor=claude`, old = body.querySelector('.tv-else');

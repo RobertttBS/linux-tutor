@@ -124,3 +124,34 @@ test('網站版：作答後，教材上要講的地方有外框、捲進畫面�
     await p.until(`document.querySelectorAll('.tv .tq').length===2`, '確認題'); assert.ok(await b.js(`!!document.querySelector('#s1 .tv-now')`), '出題後標示還在');
   });
 });
+
+test('網站版：自己捲到別節不會換節也不會送訊息給家教；有按鈕回到上課位置；換節不搶畫面', { skip, timeout: 60000 }, async t => {
+  const s = await site(t);
+  for (const view of [VIEW, { width: 390, height: 844, theme: 'light' }]) await browser(async b => {
+    const p = driver(b); await b.open(`${s.url}/codestory/${ID}`, view);
+    await p.until(`document.querySelector('.tv-open')`); await p.click('.tv-open'); await p.until(`document.querySelector('.tk')`); await fill(b, KEY);
+    await b.js(`AudioContext.prototype.resume=async()=>{};window.conns=0;window.sent=[];window.WebSocket=class{constructor(){conns++;this.readyState=1;window.__ws=this;setTimeout(()=>{this.onopen();this.rx({setupComplete:{}})},20)}send(m){sent.push(m)}close(){}rx(o){this.onmessage({data:JSON.stringify(o)})}};
+      window.say=t=>__ws.rx({serverContent:{outputTranscription:{text:t},turnComplete:true}});window.top_=n=>Math.round(document.getElementById('s'+n).getBoundingClientRect().top);
+      window.browse=n=>{dispatchEvent(new WheelEvent('wheel'));document.getElementById('s'+n).scrollIntoView({behavior:'instant'})}`);
+    const back = `(()=>{const e=document.querySelector('.tv-back');return e.hidden?null:e.textContent})()`, wait = ms => new Promise(r => setTimeout(r, ms));
+    await p.click('[data-do=start]'); await p.has('換你'); await b.js(`say('來看一題。')`); await p.until(`document.querySelector('.tv .tq-opt:not([disabled])')`, '探底題'); await wait(150);
+    assert.equal(await b.js(back), null, '就在上課的那一節，不用按鈕');
+    // 還沒有任何標示時，一路往下捲
+    const before = await b.js(`[conns,sent.length]`);
+    for (const n of [2, 3, 4]) { await b.js(`browse(${n})`); await wait(120); }
+    await p.until(`${back}==='回到目前上課位置（第 1 節）'`, '回去的按鈕');
+    assert.deepEqual(await b.js(`[conns,sent.length]`), before, '捲動不會送任何東西給家教'); assert.ok(!(await b.js(`/第 2 節/.test(document.querySelector('.tv-body').innerText)`)));
+    const r = await b.js(`(()=>{const a=document.querySelector('.tv-back').getBoundingClientRect(),e=document.elementFromPoint(a.x+a.width/2,a.y+a.height/2);return [e.className.includes('tv-back'),a.left>=0&&a.right<=innerWidth]})()`); assert.deepEqual(r, [true, true], '按鈕沒有被蓋住或超出畫面');
+    await p.click('.tv-back'); await p.until(`top_(1)>=0&&top_(1)<innerHeight/2`, '回到第 1 節'); await wait(150); assert.equal(await b.js(back), null);
+    // 有標示之後捲走，回到標示的地方
+    await p.click('.tv .tq-opt:not([disabled])'); await p.until(`document.querySelector('#s1 .tv-now')`, '標示'); await b.js(`browse(3)`); await p.until(back, '有標示時的按鈕'); await p.click('.tv-back');
+    await p.until(`(()=>{const r=document.querySelector('#s1 .tv-now').getBoundingClientRect();return r.top<innerHeight&&r.bottom>0})()`, '回到標示');
+    // 正在看別的地方時家教換節：畫面不動，按鈕改指新的那一節
+    await b.js(`browse(4)`); await wait(150); const y = await b.js('scrollY');
+    await b.js(`__ws.rx({toolCall:{functionCalls:[{id:'n',name:'next_section',args:{skip:true}}]}});say(${q('先跳過這一節。'.repeat(10))})`);
+    await p.until(`${back}==='回到目前上課位置（第 2 節）'`, '換節後的按鈕'); assert.equal(await b.js('scrollY'), y, '不搶畫面');
+    await p.click('.tv-back'); await p.until(`top_(2)>=0&&top_(2)<innerHeight/2`, '回到第 2 節');
+    // 下課後不再出現
+    await b.js(`browse(4)`); await p.until(back); await p.press('結束並存筆記'); await p.until(`!(${back})`, '下課後收掉');
+  });
+});
