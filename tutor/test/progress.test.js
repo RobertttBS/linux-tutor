@@ -188,6 +188,10 @@ test('API：mark 立刻反映在 progress；unmark 只清選擇題標的；格�
   assert.deepEqual(await server(r), { [A]: { 1: 'passed', 2: 'review', 3: 'passed' }, [B]: { 1: 'review' } });
   assert.deepEqual(await mark(r, 3, 'open'), { [A]: { 1: 'passed', 2: 'review' }, [B]: { 1: 'review' } });
   await mark(r, 4, 'passed');
+  const only = async n => (await r.post('unmark', { bank: A, n })).body.progress[A];
+  assert.deepEqual(await only(4), { 1: 'passed', 2: 'review', 4: 'passed' }); // 自己標的不清
+  assert.deepEqual(await only(2), { 1: 'passed', 4: 'passed' }); // 只清這一節
+  assert.equal((await r.post('unmark', { bank: A, n: '1' })).status, 400);
   assert.deepEqual((await r.post('unmark', { bank: A })).body.progress, { [A]: { 4: 'passed' }, [B]: { 1: 'review' } });
   const before = fs.readFileSync(path.join(r.notesDir, MARKS), 'utf8'), good = { bank: A, n: 1, status: 'passed', by: 'quiz' };
   for (const x of [{ n: 0 }, { n: 5 }, { n: '1' }, { n: 1.5 }, { status: 'skipped' }, { status: undefined }, { by: 'lesson' }, { bank: '../x' }, { bank: C }]) assert.equal((await r.post('mark', { ...good, ...x })).status, 400, JSON.stringify(x));

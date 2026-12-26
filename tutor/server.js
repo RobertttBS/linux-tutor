@@ -255,9 +255,10 @@ function createServer(cfg) {
       setMark(cfg.notesDir, bank, n, status, by);
       return progressMap();
     },
-    unmark({ bank }) {
+    unmark({ bank, n }) {
       if (!listBanks().includes(bank)) throw new HttpError(400, '這一回還沒有題庫');
-      clearMarks(cfg.notesDir, bank, m => m.by === 'quiz');
+      if (n !== undefined && !Number.isInteger(n)) throw new HttpError(400, '進度的格式不對');
+      clearMarks(cfg.notesDir, bank, m => m.by === 'quiz' && (n === undefined || m.n === n));
       return progressMap();
     },
     // 對話全文只留在記憶體，下課時寫進筆記資料夾

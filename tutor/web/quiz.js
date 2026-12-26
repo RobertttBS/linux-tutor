@@ -14,11 +14,16 @@ const fmt = s => esc(s).replace(/`([^`]+)`/g, '<code>$1</code>').replace(/-&gt;/
 const node = html => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild; };
 
 let saved = {};
-try { const v = JSON.parse(localStorage.getItem(STORE)); if (v && typeof v === 'object' && !Array.isArray(v)) saved = v; } catch (e) { /* 讀不到就當成還沒作答 */ }
+const load = () => { try { const v = JSON.parse(localStorage.getItem(STORE)); saved = v && typeof v === 'object' && !Array.isArray(v) ? v : {}; } catch (e) { /* 讀不到就用這一頁記得的 */ } };
+load();
 const save = () => { try { localStorage.setItem(STORE, JSON.stringify(saved)); } catch (e) { /* 無痕模式存不了，照常作答 */ } };
 // 存選了第幾個，加上題目和選項的雜湊。題目改過就對不上，當成沒作答；只存數字的舊紀錄也一樣
 const sig = q => { let h = 5381; for (const c of JSON.stringify([q.q, q.options.map(o => [o.text, !!o.correct])])) h = (h * 33 ^ c.codePointAt(0)) >>> 0; return h.toString(36); };
-const keep = (q, i) => { saved[q.id] = { i, h: sig(q) }; save(); };
+// 寫之前先重讀：別的分頁可能剛清掉幾題，不能用這一頁的舊資料蓋回去
+let stored = true;
+const change = f => { if (stored) load(); f(); save(); try { stored = localStorage.getItem(STORE) === JSON.stringify(saved); } catch (e) { stored = false; } };
+const keep = (q, i) => change(() => { saved[q.id] = { i, h: sig(q) }; });
+const forget = (...qs) => change(() => qs.forEach(q => delete saved[q.id]));
 const pickOf = q => { const v = saved[q.id]; return v && v.h === sig(q) && Number.isInteger(v.i) && v.i >= 0 && v.i < q.options.length ? v.i : null; };
 
 function questionBox(q, { cls, head, note, onPick }) {
@@ -32,6 +37,13 @@ function questionBox(q, { cls, head, note, onPick }) {
 }
 const lock = (box, i, cls) => box.querySelectorAll('.tq-opt').forEach((b, k) => { b.disabled = true; if (k === i) { b.classList.add(cls); b.setAttribute('aria-pressed', 'true'); } });
 const out = box => box.querySelector('.tq-out');
+const REDO = '<button type="button" class="tq-btn quiet tq-redo">重新作答</button>';
+/** 回到還沒作答的樣子，鍵盤位置放在第一個選項 */
+function reset(box) {
+  box.querySelectorAll('.tq-opt').forEach(b => { b.disabled = false; b.classList.remove('pick', 'ok', 'no'); b.removeAttribute('aria-pressed'); });
+  out(box).innerHTML = '';
+  box.scrollIntoView({ block: 'center' }); box.querySelector('.tq-opt').focus({ preventScroll: true });
+}
 
 function statusOf(s) {
   const [a, b] = s.confirm;
@@ -64,7 +76,8 @@ function build(s, sec, next) {
   function showProbe(i) {
     const o = p.options[i];
     lock(probe, i, 'pick');
-    out(probe).innerHTML = `<div class="tq-fb"><p>${fmt(o.reply)}</p></div>${o.level === 'solid' ? `<a class="tq-btn" href="#q-${esc(s.confirm[0].id)}">已經懂了，直接做確認題</a>` : ''}`;
+    out(probe).innerHTML = `<div class="tq-fb"><p>${fmt(o.reply)}</p></div>${o.level === 'solid' ? `<a class="tq-btn" href="#q-${esc(s.confirm[0].id)}">已經懂了，直接做確認題</a> ` : ''}${REDO}`;
+    out(probe).querySelector('.tq-redo').addEventListener('click', () => { forget(p); reset(probe); });
   }
   sec.querySelector('h2').after(probe);
   if (pickOf(p) != null) showProbe(pickOf(p));
@@ -73,10 +86,10 @@ function build(s, sec, next) {
   const [q1, q2] = s.confirm;
   const more = `<details class="tq-more"><summary>再想深一點：${fmt(s.deeper.q)}</summary><p>${fmt(s.deeper.a)}</p></details>`;
   const go = next ? `<a class="tq-btn main" href="#s${next.n}">下一節：${esc(next.title)}</a>` : `<a class="tq-btn main" href="#recap">看本回小結</a>`;
-  const good = o => `<div class="tq-fb ok"><p><b>答對了。</b>${fmt(o.why)}</p></div>${more}${go}`;
+  const good = o => `<div class="tq-fb ok"><p><b>答對了。</b>${fmt(o.why)}</p></div>${more}${go} ${REDO}`;
   const wrong = o => `<p><b>還差一點。</b>這個選項常見的想法是：${fmt(o.misconception)}。</p><p>${fmt(o.why)}</p>`;
 
-  const box1 = questionBox(q1, { cls: 'confirm', head: '確認一下', note: '學到這裡，試試看', onPick: i => { delete saved[q2.id]; keep(q1, i); show1(i); mark(s); } });
+  const box1 = questionBox(q1, { cls: 'confirm', head: '確認一下', note: '學到這裡，試試看', onPick: i => { forget(q2); keep(q1, i); show1(i); mark(s); } });
   sec.append(box1, progressBox(s));
   let box2 = null;
   function second(focus) {
@@ -85,21 +98,30 @@ function build(s, sec, next) {
     box1.after(box2);
     if (focus) { box2.scrollIntoView({ block: 'center' }); box2.querySelector('.tq-opt').focus({ preventScroll: true }); }
   }
+  // 答對、答錯或只答了一題都能重做。這幾題標出來的進度一起清掉；自己標的和上課的結果留著
+  const canRedo = box => out(box).querySelector('.tq-redo').addEventListener('click', () => {
+    const marked = statusOf(s) !== 'open';
+    forget(q1, q2);
+    if (box2) { box2.remove(); box2 = null; }
+    reset(box1);
+    if (marked) P.clearQuiz(bank.id, s.n);
+  });
   function show1(i) {
     const o = q1.options[i];
     lock(box1, i, o.correct ? 'ok' : 'no');
-    if (o.correct) { out(box1).innerHTML = good(o); return; }
-    out(box1).innerHTML = `<div class="tq-fb no">${wrong(o)}</div><div class="tq-fb"><p><b>換個角度看：</b>${fmt(s.reteach)}</p></div><button type="button" class="tq-btn main">換一題再試</button>`;
+    if (o.correct) { out(box1).innerHTML = good(o); canRedo(box1); return; }
+    out(box1).innerHTML = `<div class="tq-fb no">${wrong(o)}</div><div class="tq-fb"><p><b>換個角度看：</b>${fmt(s.reteach)}</p></div><button type="button" class="tq-btn main">換一題再試</button> ${REDO}`;
+    canRedo(box1);
     out(box1).querySelector('button').addEventListener('click', ev => { ev.currentTarget.hidden = true; second(true); });
   }
   function show2(i) {
+    out(box1).querySelector('.tq-redo').remove(); // 按鈕只留在最後一題下面
     const o = q2.options[i], r = q2.options.findIndex(x => x.correct);
     lock(box2, i, o.correct ? 'ok' : 'no');
-    if (o.correct) { out(box2).innerHTML = good(o); return; }
+    if (o.correct) { out(box2).innerHTML = good(o); canRedo(box2); return; }
     box2.querySelectorAll('.tq-opt')[r].classList.add('ok');
-    out(box2).innerHTML = `<div class="tq-fb no">${wrong(o)}</div><div class="tq-fb"><p><b>答案是 ${KEYS[r]}。</b>${fmt(q2.options[r].why)}</p></div><a class="tq-btn" href="#s${s.n}">回到本節開頭再看一次</a> <button type="button" class="tq-btn">重做這兩題</button> ${go}`;
-    // 進度先留著「待複習」，重做答對才會變成「學過」
-    out(box2).querySelector('button').addEventListener('click', () => { delete saved[q1.id]; delete saved[q2.id]; save(); location.hash = `#q-${q1.id}`; try { sessionStorage.setItem('tutor:focus', `q-${q1.id}`); } catch (e) { /* 只是少了焦點 */ } history.scrollRestoration = 'manual'; location.reload(); });
+    out(box2).innerHTML = `<div class="tq-fb no">${wrong(o)}</div><div class="tq-fb"><p><b>答案是 ${KEYS[r]}。</b>${fmt(q2.options[r].why)}</p></div><a class="tq-btn" href="#s${s.n}">回到本節開頭再看一次</a> ${go} ${REDO}`;
+    canRedo(box2);
   }
   if (pickOf(q1) != null) {
     show1(pickOf(q1));
@@ -137,17 +159,6 @@ for (const s of bank.sections) {
 }
 active.forEach(({ s, sec }, i) => build(s, sec, active[i + 1] && active[i + 1].s));
 if (active.length) { summary(); P.onChange(summary); }
-try { // 重做題目要重新載入頁面，鍵盤的位置要回到那一題
-  const id = sessionStorage.getItem('tutor:focus');
-  sessionStorage.removeItem('tutor:focus');
-  const box = id && document.getElementById(id);
-  if (box) {
-    box.querySelector('.tq-opt').focus({ preventScroll: true });
-    // 圖和字型載完後高度還會變，載完再捲一次
-    const show = () => box.scrollIntoView({ block: 'center', behavior: 'instant' });
-    show(); addEventListener('load', () => { show(); setTimeout(() => { history.scrollRestoration = 'auto'; }, 0); });
-  }
-} catch (e) { /* 瀏覽器不給用 sessionStorage */ }
 
 function voice(status) {
   window.TUTOR_LOCAL = { status, bank: bank.id, sections: bank.sections.map(s => ({ n: s.n, title: s.title })), fmt, KEYS };

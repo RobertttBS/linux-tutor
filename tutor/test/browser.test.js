@@ -280,12 +280,15 @@ test('瀏覽器：重做兩題後，題目在畫面上而且有焦點', { skip, 
     const p = driver(b), wrong = c => p.click(`#q-${c.id} .tq-opt[data-i="${c.options.findIndex(o => !o.correct)}"]`);
     await b.open(`${r.base}/codestory/${ID}.html`, { width: 390, height: 844, theme: 'light' });
     await wrong(c1); await p.click(`#q-${c1.id} .tq-out button`); await wrong(c2);
+    await p.marks({ 1: '沒學過', 2: '沒學過', 3: '待複習', 4: '沒學過', 5: '沒學過' });
     await b.js(`window.scrollTo({top:document.body.scrollHeight,behavior:'instant'});window.old=1`);
     await p.click(`#q-${c2.id} .tq-out button`);
-    await p.until(`!window.old&&document.readyState==='complete'&&document.activeElement?.closest('#q-${c1.id}')`, '焦點');
+    await p.until(`document.activeElement?.closest('#q-${c1.id}')`, '焦點');
     await new Promise(x => setTimeout(x, 800));
     const box = await b.js(`(()=>{const r=document.querySelector('#q-${c1.id}').getBoundingClientRect();return [r.top,r.bottom]})()`);
     assert.ok(box[0] >= 56 && box[1] <= 844, `題目不在畫面上：${box}`);
+    const now = (await (await fetch(`${r.base}/api/tutor/progress`)).json()).progress; // 本機服務存的也要清掉
+    assert.equal(now[ID]?.[3], undefined);
   });
 });
 
@@ -317,6 +320,45 @@ test('瀏覽器：示範版上課中服務重開，回到可以按「開始」�
 });
 
 // 公開網站的讀者走這條路：作答存在瀏覽器，沒有本機服務。用 file:// 開才不會改走 API
+test('瀏覽器：答對、答錯、只對一題、探底題都能重新作答；清掉的不會回來', { skip, timeout: 60000 }, async t => {
+  const path = require('path'), { pathToFileURL } = require('url'), { repo } = makeRepo(t, [ID], { pages: true });
+  const { withBank } = require(path.join(repo, 'tutor', 'inject.js')), file = path.join(repo, 'codestory', `${ID}.html`), url = pathToFileURL(file).href;
+  const bank = { id: ID, ...makeBank(ID) }; fs.writeFileSync(file, withBank(fs.readFileSync(file, 'utf8'), bank));
+  const [c1, c2] = bank.sections[1].confirm, probe = bank.sections[1].probe, other = bank.sections[0].confirm[0];
+  const bad = c => c.options.findIndex(o => !o.correct), good = c => c.options.findIndex(o => o.correct);
+  await browser(async b => {
+    const p = driver(b), pick = (x, i) => p.click(`#q-${x.id} .tq-opt[data-i="${i}"]`), redo = x => p.click(`#q-${x.id} .tq-redo`);
+    const marks = (n2, n1 = '學過') => p.marks({ 1: n1, 2: n2, 3: '沒學過', 4: '沒學過', 5: '沒學過' });
+    const answers = () => b.js(`Object.keys(JSON.parse(localStorage.getItem('tutor:${ID}'))).sort()`);
+    const redos = () => b.js(`[...document.querySelectorAll('#s2 .tq.confirm .tq-redo')].filter(e=>e.offsetParent).length`);
+    const cleared = async () => {
+      assert.deepEqual(await b.js(`(()=>{const e=document.querySelector('#q-${c1.id}');return {on:e.querySelectorAll('[aria-pressed],.ok,.no,:disabled').length,out:e.querySelector('.tq-out').textContent,second:!!document.querySelector('#q-${c2.id}'),focus:document.activeElement.closest('.tq')?.id}})()`),
+        { on: 0, out: '', second: false, focus: `q-${c1.id}` });
+      await marks('沒學過');
+    };
+    await b.open(url, VIEW); await pick(other, good(other));
+
+    await pick(c1, good(c1)); await marks('學過'); assert.equal(await redos(), 1); await redo(c1); await cleared(); // 答對
+    await pick(c1, bad(c1)); assert.equal(await redos(), 1); await redo(c1); await cleared(); // 只答了一題，答錯
+    await pick(c1, bad(c1)); await p.click(`#q-${c1.id} .tq-out button`); await redo(c1); await cleared(); // 第二題打開了還沒答
+    for (const [f, name] of [[good, '學過'], [bad, '待複習']]) { // 對一題錯一題；兩題都錯
+      await pick(c1, bad(c1)); await p.click(`#q-${c1.id} .tq-out button`); await pick(c2, f(c2)); await marks(name);
+      await b.open(url, VIEW); await marks(name); assert.equal(await redos(), 1); // 重新整理後按鈕也在
+      await redo(c2); await cleared();
+    }
+    await b.open(url, VIEW); await marks('沒學過'); assert.deepEqual(await answers(), [other.id], '別節的作答要留著');
+    assert.equal(await b.js(`JSON.parse(localStorage.getItem('tutor:progress'))['${ID}'][2].s`), 'open', '要留下刪除標記');
+
+    await pick(probe, 0); await pick(c1, good(c1)); await redo(probe); // 探底題只清自己，不動進度
+    assert.deepEqual(await answers(), [c1.id, other.id].sort()); await marks('學過');
+    assert.equal(await b.js(`document.querySelectorAll('#q-${probe.id} :disabled').length`), 0);
+
+    await p.click('#s2 .tp [data-k="review"]'); await redo(c1); await marks('待複習'); // 自己標的留著
+
+    await pick(c1, good(c1)); await b.js(`localStorage.removeItem('tutor:${ID}')`); // 別的分頁清掉了，這一頁再答一題不能帶回來
+    await pick(probe, 0); assert.deepEqual(await answers(), [probe.id]);
+  });
+});
 test('瀏覽器：公開頁的選擇題——跳脫、待複習、重新整理後還原、題目改過、清除', { skip, timeout: 60000 }, async t => {
   const path = require('path'), { pathToFileURL } = require('url');
   const { repo } = makeRepo(t, [ID], { pages: true });

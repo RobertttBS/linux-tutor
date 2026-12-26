@@ -79,6 +79,13 @@ test('網站版：Google 登入後同步，換裝置拿得到；換帳號先問�
 
     await open(`codestory/${ID}`); await p.until(`document.querySelector('#s2 .tp button')`); await p.click('#s2 .tp [data-k=review]');
     for (let i = 0; cloud()[ID][2]?.s !== 'review'; i++) { assert.ok(i < 100, '改了進度沒有自動同步'); await new Promise(r => setTimeout(r, 50)); }
+    // 重新作答：清掉的結果要傳上去；帶著舊結果的另一台再同步，也不能蓋回來
+    const status = async (n, v) => { for (let i = 0; cloud()[ID][n]?.s !== v; i++) { assert.ok(i < 100, `雲端第 ${n} 節不是 ${v}`); await new Promise(r => setTimeout(r, 50)); } };
+    const c = require(`../bank/${ID}.json`).sections[2].confirm[0];
+    await p.click(`#q-${c.id} .tq-opt[data-i="${c.options.findIndex(o => o.correct)}"]`); await status(3, 'passed'); const old = cloud();
+    await p.click(`#q-${c.id} .tq-redo`); await status(3, 'open');
+    await b.js(seed(old)); await open('settings'); await p.press('立即同步');
+    await p.until(`${state}[${q(ID)}]?.[3]?.s==='open'`, '舊的結果沒有蓋回來'); assert.equal(cloud()[ID][3].s, 'open');
     await b.js(`localStorage.clear()`); await open('settings'); await p.press('立即同步');
     await p.until(`${state}[${q(ID)}]?.[2]?.s==='review'`, '另一台拿到進度');
 

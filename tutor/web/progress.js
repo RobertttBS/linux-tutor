@@ -51,10 +51,10 @@ const api = {
       if (offline) reconnect();
     });
   },
-  /** 清除作答時，一起清掉由選擇題標的；自己標的和上課的結果留著 */
-  clearQuiz(bank) {
-    if (server) return post('unmark', { bank }).then(fromServer).catch(() => {});
-    for (const [n, m] of Object.entries(data[bank] || {})) if (m.by === 'quiz') data[bank][n] = { s: 'open', by: 'quiz', at: at(m) };
+  /** 清除作答時，一起清掉由選擇題標的；自己標的和上課的結果留著。only 是節次，不給就清整回 */
+  clearQuiz(bank, only) {
+    if (server) return post('unmark', { bank, n: only }).then(j => { api.error = ''; fromServer(j); }).catch(e => { api.error = `進度沒有清掉：${e.name === 'TypeError' ? '連不上本機服務' : e.message}`; changed(); });
+    for (const [n, m] of Object.entries(data[bank] || {})) if (m.by === 'quiz' && (only === undefined || +n === only)) data[bank][n] = { s: 'open', by: 'quiz', at: at(m) };
     save(); changed();
     return Promise.resolve();
   },
