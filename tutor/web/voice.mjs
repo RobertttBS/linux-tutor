@@ -298,7 +298,7 @@ function dismissCard() {
 const showCard = () => { if (card) body.scrollTop += card.el.getBoundingClientRect().top - body.getBoundingClientRect().top - 8; }; // 從題目開頭看起
 function showQuestion(q) {
   if ((card && card.q.question_id === q.question_id) || body.querySelector(`[data-qid="${q.question_id}"]`)) return;
-  if (isClaude && card) dismissCard();
+  if (card) dismissCard();
   talk = null; autoPointed = false;
   const el = document.createElement('div'); el.className = 'tq'; el.dataset.qid = q.question_id; el.setAttribute('role', 'group');
   el.innerHTML = `<div class="tq-h"><b>${q.kind === 'probe' ? '先想一想' : '確認一下'}</b><span>${isClaude ? '點選後家教會接著講' : '點選，或直接說出答案'}</span></div><p class="tq-q">${fmt(q.question)}</p>

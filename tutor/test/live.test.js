@@ -259,13 +259,13 @@ test('逐字稿：一次沒送成會補送，打斷和道別都有記到', async
   const r = await rig(t, { manual: true });
   const real = r.client.api; r.client.api = (n, b) => n === 'transcript' && fail ? (fail = false, Promise.reject(new Error('斷線'))) : real(n, b);
   const live = r.until((t, d) => t === 'state' && d.state === 'live'); await r.client.start({ bank: BANK, section: 1 }); await live;
-  r.client.content({ outputTranscription: { text: '第一句<x>' } }); r.client.content({ interrupted: true });
+  r.client.content({ outputTranscription: { text: '第一句<x' } }); r.client.content({ interrupted: true });
   r.client.content({ inputTranscription: { text: '等一' } }); r.client.content({ inputTranscription: { text: '下' } });
   await r.api('end', { id: r.client.id }); // 模型先存了筆記，之後才道別
   r.client.content({ outputTranscription: { text: '再見' } });
   const e = r.until(t => t === 'ended'); await r.client.stop(); const end = await e;
   const talk = fs.readFileSync(path.join(r.dir, end.transcript), 'utf8');
-  assert.match(talk, /家教\*\*：第一句\\<x>（說到這裡被打斷）[\s\S]*我\*\*：等一下[\s\S]*家教\*\*：再見/);
+  assert.match(talk, /家教\*\*：第一句\\<x（說到這裡被打斷）[\s\S]*我\*\*：等一下[\s\S]*家教\*\*：再見/);
   assert.equal(end.unsaved, 0); assert.equal(fs.readdirSync(r.dir).length, 2);
 });
 
@@ -309,4 +309,68 @@ test('沒按結束就開另一回，前一堂先存成筆記；舊分頁不能�
   await r.api('answer', { id: empty.id, question_id: q.question_id, choice: 'A' });
   r.server.saveActive();
   assert.equal(notes().length, 2);
+});
+
+// ---- 家教把工具呼叫說成文字（2026-12-27 真實上課的逐字稿） ----
+const LEAK_PROBE = '<tools><tool_call>show_question{kind:probe}</tool_call></tools>', LEAK_CONFIRM = '<tools> <tool_call> show_question{kind:confirm} </tool_call> </tools>';
+const TEACH = '剛進來的時候，CPU 會把原因記在暫存器，用來分辨是系統呼叫還是缺頁。確認是系統呼叫後，再拿號碼當索引去查表，找到對應的函式來執行。你可以想一下會有什麼安全問題呢？';
+async function talk(t) {
+  const r = await rig(t, { manual: true }), live = r.until((t, d) => t === 'state' && d.state === 'live');
+  await r.client.start({ bank: BANK, section: 1 }); await live;
+  const c = r.mock.log.conns[0]; await waitFor(() => c.received.some(m => m.clientContent));
+  const told = re => c.received.filter(m => m.clientContent && re.test(JSON.stringify(m.clientContent))).length;
+  // 每 3 個字送一次：真的轉文字也是一小段一小段來，標籤會被切開
+  const tutor = s => { for (const x of s.match(/[\s\S]{1,3}/g)) c.speak(x); c.turn(); };
+  const me = text => c.send({ serverContent: { inputTranscription: { text } } });
+  const ask = async (kind, act) => { const q = r.until(isQ(kind, 1), kind); act(); return q; };
+  const asked = () => r.ev.filter(e => e.type === 'question').length, quiet = () => new Promise(x => setTimeout(x, 80));
+  const heard = () => r.ev.filter(e => e.type === 'tutor').map(e => e.data).join('');
+  return { ...r, c, told, tutor, me, ask, asked, quiet, heard };
+}
+
+test('工具呼叫變成文字：照真實逐字稿走，兩題都會出，標籤不顯示也不進逐字稿', async t => {
+  const r = await talk(t);
+  await r.ask('probe', () => r.tutor(`我們這一節要來看看單一入口。 ${LEAK_PROBE}`));
+  r.tutor('題目問的是，kernel 怎麼知道這次是哪一種呢？選項 A 是看參數，B 是 CPU 會記下原因，C 是走不同入口，或是 D 不確定。你可以選一個。');
+  // 使用者用自己的話回答，家教沒有送出作答就往下講：探底題還掛在畫面上
+  r.me('是某一個 syscall 然後帶的參數。'); r.tutor(TEACH); r.me('好，確認什麼觀念？');
+  const q = await r.ask('confirm', () => r.tutor(`我們來確認整個流程。 ${LEAK_CONFIRM}`));
+  await waitFor(() => r.told(/題目已經顯示在畫面上/) === 2); assert.equal(r.told(/題目已經顯示在畫面上/), 2, '要告訴家教題目真的出來了');
+  await r.client.pick(q.question_id, pickFor(q, true)); assert.equal(r.client.lesson.records[0].status, 'passed');
+  assert.doesNotMatch(r.heard(), /tool|show_question|[<>]/); assert.match(r.heard(), /單一入口。[\s\S]*整個流程。/);
+  const e = r.until(t => t === 'ended'); await r.client.stop(); const file = fs.readFileSync(path.join(r.dir, (await e).transcript), 'utf8');
+  assert.doesNotMatch(file, /tool_call|show_question/); assert.match(file, /我們來確認整個流程。/);
+});
+
+for (const [name, leak] of [['沒有空白', LEAK_CONFIRM.replace(/\s/g, '')], ['有空白', LEAK_CONFIRM], ['換行、引號', '<tools>\n<tool_call>\nshow_question { "kind": "confirm" }\n</tool_call>\n</tools>'], ['沒有結尾標籤', '<tool_call> show_question{kind:confirm}']]) {
+  test(`工具呼叫變成文字：探底題答完後，確認題照樣出（${name}）`, async t => {
+    const r = await talk(t), p = await r.ask('probe', () => r.tutor('來看一題。'));
+    await r.client.pick(p.question_id, 'B');
+    r.tutor(TEACH); await r.ask('confirm', () => r.tutor(`抱歉，我先補上確認題目。${leak}`));
+    await r.quiet(); assert.equal(r.asked(), 2); assert.doesNotMatch(r.heard(), /tool|show_question/);
+  });
+}
+
+test('家教只說「請看畫面上的題目」卻沒有出題，也會補上；一般講解不會', async t => {
+  const r = await talk(t), p = await r.ask('probe', () => r.tutor('來看一題。'));
+  await r.client.pick(p.question_id, 'B');
+  r.tutor(TEACH); r.tutor('剛才畫面上的題目提到入口，如果 a < b，這裡會怎麼做？'); await r.quiet(); assert.equal(r.asked(), 1);
+  assert.match(r.heard(), /如果 a < b，這裡/, '不是標籤的 < 要留著');
+  await r.ask('confirm', () => r.tutor('我會透過一個選擇題讓你回想整個流程。請看畫面上的題目，選擇正確的觀念。'));
+});
+
+test('探底題還沒回答、也還沒講解時，不會被確認題換掉', async t => {
+  const r = await talk(t); await r.ask('probe', () => r.tutor('來看一題。'));
+  r.tutor(`${TEACH}${TEACH}`); r.tutor(LEAK_CONFIRM); r.c.call('show_question', { kind: 'confirm' }); await r.quiet();
+  assert.equal(r.client.lesson.pending.kind, 'probe');
+  // 使用者說過話、家教也講解過，真的工具呼叫就能換到確認題
+  r.me('是帶參數嗎'); r.tutor(TEACH); await r.ask('confirm', () => r.c.call('show_question', { kind: 'confirm' }));
+});
+
+test('工具呼叫變成文字：還沒講解就出題，或是其他工具，會告訴家教沒有成功', async t => {
+  const r = await talk(t), p = await r.ask('probe', () => r.tutor('來看一題。'));
+  await r.client.pick(p.question_id, 'B');
+  r.tutor(LEAK_CONFIRM); await waitFor(() => r.told(/題目沒有出現/)); assert.equal(r.told(/題目沒有出現/), 1); assert.equal(r.asked(), 1);
+  const next = '<tool_call>next_section{}</tool_call>';
+  r.tutor(next); r.tutor(next); await waitFor(() => r.told(/沒有執行/)); await r.quiet(); assert.equal(r.told(/沒有執行/), 1, '只提醒一次，不會來回一直送');
 });

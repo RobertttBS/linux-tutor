@@ -16,6 +16,7 @@ Current blocking issue: 無
 - 未驗證：真的 Gemini Live、Google 登入與 Drive、Safari、Firefox、手機實機。未確認：Gemini 條款是否允許、免費層夠不夠用。
 - 2026-12-27：測試版已部署到 https://linux-tutor.zephyr-tutor.workers.dev（使用者同意，免費 `workers.dev`）。已驗證：線上 436 個檔案和 `dist/` 逐位元組相同，標頭有套用，`.env`、`.ai/`、`pm/` 回 404，Chrome 開 7 種頁面沒有 CSP 或 script 錯誤。更新時重跑 `node tools/build-site.js` 和 `npx wrangler deploy`。
 - 2026-12-27：已填入 OAuth client ID 並重新部署。已驗證：線上 `/settings` 按登入會打開 Google 登入頁，沒有來源不符或 CSP 錯誤。未驗證：真的登入、授權和 Drive 讀寫。
+- 2026-12-27：使用者用真的 Gemini 上 Ch1-1，第二題沒有出現。原因：Gemini 把工具呼叫說成文字，程式只會補探底題；探底題沒作答時還會一直掛著，擋住確認題。已修在 `live-client.mjs`（`makeUp`、`stale`、`untag`），用逐字稿的原文寫了回歸測試，並重新部署。未驗證：修正後的真實語音。`zephyr_tutor` 的 `tutor/web/live-client.mjs` 有同樣的問題，還沒修。
 - 等使用者：用真的帳號登入同步一次、用 Gemini 測試 key 上完一節。正式網域未定。沒有 push，也沒有合併到 main。
 - 下一步：用真的 key 在 `node tools/build-site.js --serve` 上完一節。Zephyr 版之後沿用 `core/` 和 `static/`。
 
