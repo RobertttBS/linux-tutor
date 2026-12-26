@@ -98,7 +98,7 @@ test('網站版：Google 登入後同步，換裝置拿得到；換帳號先問�
 });
 
 test('網站版：沒有設定 client ID 時，不載入 Google 程式，其他功能照常', { skip, timeout: 60000 }, async t => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'site-')), out = path.join(dir, 'dist'); build({ out }); const s = await serve(out);
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'site-')), out = path.join(dir, 'dist'); build({ out, site: { googleClientId: '' } }); const s = await serve(out);
   t.after(() => { s.closeAllConnections(); s.close(); fs.rmSync(dir, { recursive: true, force: true }); });
   await browser(async b => {
     const p = driver(b), base = `http://localhost:${s.address().port}`;
