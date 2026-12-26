@@ -8,7 +8,7 @@
 
 線上閱讀：https://robertttbs.github.io/linux-tutor/ 。每一回都有選擇題，學到哪裡看[學習進度](codestory/index.html)。也可以[用語音上課](#語音上課claude-code-或-antigravity實驗版)。
 
-頁面裡引用的 Linux kernel 原始碼（v7.4）版權屬原作者，授權是 GPL-2.0。
+授權：工具程式 MIT，教材正文與題庫 CC BY-SA 4.0，實驗程式 GPL-2.0，範圍見 [LICENSE](LICENSE)。頁面裡引用的 Linux kernel 原始碼（v7.4）版權屬原作者，授權是 GPL-2.0。
 
 ## 建議閱讀順序
 
