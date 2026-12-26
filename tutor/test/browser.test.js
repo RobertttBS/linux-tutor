@@ -423,7 +423,7 @@ test('瀏覽器：API key 版跳過一節後，舊的題目收掉不能再按', 
     await p.click('.tv [data-do="start"]'); await p.until(`${text('.tv-st')}.startsWith('換你')`, '連上');
     mock.log.conns[0].call('show_question', { kind: 'probe' }); await p.until(card, '第 1 節的探底題');
     await b.js(`window.old=${card}`);
-    mock.log.conns[0].call('next_section', { skip: true }); await p.until(`/第 2 節/.test(${text('.tv-body')})`, '第 2 節');
+    mock.log.conns[0].call('next_section', { skip: true }); mock.log.conns[0].turn(); await p.until(`/第 2 節/.test(${text('.tv-body')})`, '第 2 節');
     assert.deepEqual(await b.js(`[old.querySelectorAll('.tq-opt:not([disabled])').length,old.querySelector('.tq-out').textContent]`), [0, '這題沒有作答，已經收掉。']);
   });
 });

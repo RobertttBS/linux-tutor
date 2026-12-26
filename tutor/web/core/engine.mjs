@@ -130,7 +130,7 @@ class Lesson {
     }
     r.status = 'review';
     const right = q.options.find(x => x.correct);
-    return { ...base, answer: { key: KEYS[q.options.indexOf(right)], text: right.text, why: right.why }, directive: `直接說出答案和理由，告訴他這一節已經標成待複習，之後可以回來看。接著${this.last ? '呼叫 end_session' : '呼叫 next_section'}。` };
+    return { ...base, answer: { key: KEYS[q.options.indexOf(right)], text: right.text, why: right.why }, directive: `直接說出答案和理由，告訴他這一節已經標成待複習，之後可以回來看。${this.remote ? '接著' : '全部講完之後，才'}${this.last ? '呼叫 end_session' : '呼叫 next_section'}。` };
   }
 
   findAnswer(id) {

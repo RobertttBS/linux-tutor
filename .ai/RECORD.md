@@ -18,6 +18,7 @@ Current blocking issue: 無
 - 2026-12-27：已填入 OAuth client ID 並重新部署。已驗證：線上 `/settings` 按登入會打開 Google 登入頁，沒有來源不符或 CSP 錯誤。未驗證：真的登入、授權和 Drive 讀寫。
 - 2026-12-27：使用者用真的 Gemini 上 Ch1-1，第二題沒有出現。原因：Gemini 把工具呼叫說成文字，程式只會補探底題；探底題沒作答時還會一直掛著，擋住確認題。已修在 `live-client.mjs`（`makeUp`、`stale`、`untag`），用逐字稿的原文寫了回歸測試，並重新部署。未驗證：修正後的真實語音。`zephyr_tutor` 的 `tutor/web/live-client.mjs` 有同樣的問題，還沒修。
 - 2026-12-27：使用者回報講解時沒有標示。原因：Gemini 版只靠模型呼叫 `point_at`，作答後自動標示只有 Claude Code 版有。已改成作答後、或沒作答就開始講解時由程式標出（`point_evidence`），文字化的 `point_at` 也會執行，並重新部署。未驗證：真實語音，以及標示和聲音對不對得上。`zephyr_tutor` 還沒比對。
+- 2026-12-27：使用者重測 Ch1-1，確認題有正常出現、沒有標籤。新問題：家教講到一半就跳到第 2 節。原因：Gemini 在一句話中間就送出 `next_section`，程式立刻丟掉舊連線。已改成等這一輪講完、聲音播完才換節；題目也等那一句講完才出現。未驗證：修正後的真實語音。未確認：同一堂課 03:51:35 那段講到一半停住約 2 分鐘的原因。
 - 等使用者：用真的帳號登入同步一次、用 Gemini 測試 key 上完一節。正式網域未定。沒有 push，也沒有合併到 main。
 - 下一步：用真的 key 在 `node tools/build-site.js --serve` 上完一節。Zephyr 版之後沿用 `core/` 和 `static/`。
 

@@ -114,6 +114,7 @@ async function startMock(opts = {}) {
       for (const r of (m.toolResponse && m.toolResponse.functionResponses) || []) {
         if (r.name === 'show_question') { if (r.response.question_id) q = r.response.question_id; turn(); }
         if (r.name === 'submit_answer' && !r.response.error) follow(r.response);
+        if (r.name === 'next_section') turn();
         if (r.name === 'end_session') { speak('（示範）下次見。'); turn(); }
       }
     };
