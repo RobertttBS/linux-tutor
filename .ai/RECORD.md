@@ -2,16 +2,14 @@
 
 ## Current state
 
-Status: 26 章和語音家教完成。2026-12-26 做完發版前的全面 review、查證、修正和複查，準備發 `v1.0.0`。repo 是公開的，push main 會直接更新線上頁面。
-Last meaningful update: 2026-12-26（發版前收尾）
-Current milestone: `v1.0.0`
+Status: `v1.0.0` 已發版（2026-12-26）。`voice-tutor` 已合併到 main 並刪除。repo 是公開的，push main 會直接更新線上頁面，push 前要先問。
+Last meaningful update: 2026-12-26（發版）
+Current milestone: 無
 Current blocking issue: 無
 
 ## Active goals
 
-1. Goal: 把 voice-tutor 合併到 main，打 tag `v1.0.0`，發 release。
-   Acceptance condition: 每章 build、check、`tutor/check.js` 0 fail；`node --test tutor/test/*.test.js` 全過；`tools/shot.js audit` 0 個問題；GitHub Pages 回 200。
-   Evidence status: 本機檢查已通過；發版步驟進行中
+目前沒有。上一個目標（發版）完成：本機檢查全過，GitHub Pages 抽查回 200。
 
 ## Durable project facts
 
@@ -355,6 +353,6 @@ repo 改 public，Pages 用 main 根目錄。取代先前「只留本機」。�
 ## Handoff summary
 
 Read first: `tools/chapter-brief.md`、各章 `codestory/*/progress.md`。
-Current priority: 發 `v1.0.0`（見「2026-12-26：發版前收尾」）。26 章和全書補圖都已完成。2026-12-25 複審找到的 16 個 P1 已修，見 `reviews/2026-12-25/README.md`。只剩 Open TODOs 裡等使用者決定的項目。
+Current priority: 無。發版時留下的事見「2026-12-26：發版前收尾」。26 章和全書補圖都已完成。2026-12-25 複審找到的 16 個 P1 已修，見 `reviews/2026-12-25/README.md`。只剩 Open TODOs 裡等使用者決定的項目。
 Do not repeat: 不要用 `~/Desktop/linux` 當原始碼；不要重寫 progress.md 標完成的回。
-Next action: 發版完成後，使用者決定授權方式、試真實麥克風、必要時跑「待跑實驗」。章節完成條件：SPEC §5，且經沒寫過它的 subagent 審查、P1 修完、README 有連結。
+Next action: 使用者試真實麥克風、改 `~/.gitconfig` 的 email、必要時跑「待跑實驗」。章節完成條件：SPEC §5，且經沒寫過它的 subagent 審查、P1 修完、README 有連結。
