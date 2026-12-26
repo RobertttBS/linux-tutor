@@ -120,7 +120,7 @@ P.chapter({ series: __dirname + '/series.json', n: 5 })
 .p('開了除錯旗標的 cache，sheaf 容量直接是 0：')
 .code({ file: SL, fn: 'static unsigned int calculate_sheaf_capacity(struct kmem_cache *s,', from: 'if (IS_ENABLED(CONFIG_SLUB_TINY) || s->flags & SLAB_DEBUG_FLAGS)', to: 'capacity = 60;', title: 'calculate_sheaf_capacity()（節錄）',
   focus: { z: 'return 0;', c4: 'capacity = 4;', c60: 'capacity = 60;' } })
-.p('這幾個 <code>capacity</code> 也解釋了上一節的數字：大物件少囤，小物件多囤。開機參數 <code>slab_debug=FZ</code> 對某個 cache 開檢查（F）和紅區（Z），下面的 lab 就用它。')
+.p('這幾個 <code>capacity</code> 也解釋了第 2 節的數字：大物件少囤，小物件多囤。<code>kmalloc-256</code> 這裡是 26，第 2 節量到 28，因為函式後面會把整個 sheaf 的大小進位到 kmalloc 的大小，多出的空間也用來放指標。開機參數 <code>slab_debug=FZ</code> 對某個 cache 開檢查（F）和紅區（Z），下面的 lab 就用它。')
 .p('紅區不是在寫入的當下比對，平常要等物件配置或釋放時才比對。所以越界的報告指出的是<b>發現</b>的地方，不是寫壞的地方。', { cite: [SL, 'if (!check_object(s, slab, object, SLUB_RED_ACTIVE))'] })
 .fig({ type: 'table', id: 'dbg', cols: ['', '原樣', 'slab_debug=FZ'], rows: [
     { cells: ['slab_size', '256', '280'] }, { cells: ['objs_per_slab', '16', '14'] }, { cells: ['sheaf_capacity', '28', '0'], cls: 'hot' }, { cells: ['1000 個物件的 slab 數', '63', '72'] } ] })

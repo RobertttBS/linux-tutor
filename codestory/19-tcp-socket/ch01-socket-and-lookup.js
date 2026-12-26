@@ -69,7 +69,7 @@ P.chapter({ series, n: 1 })
 .section('用四元組找到已建立的連線，而且不拿鎖', {
   goal: '收到一個 segment 時，用固定成本找到它的 <code>sock</code>，多個 CPU 同時查不互相擋。',
   problem: '查找在每個封包上都發生。一把全域鎖會讓多核變成單核。用 RCU 可以不拿鎖讀，但上一節說記憶體可能被立刻重用：你走到一半的節點，可能已經變成別的連線。' })
-.p('已建立的連線放在 <code>ehash</code>。鍵是四元組，hash 加了開機時產生的秘密值，遠端猜不出哪些連線會撞在同一個 bucket：')
+.p('已建立的連線放在 <code>ehash</code>。鍵是四元組，hash 加了一個秘密值（第一次 <code>listen()</code> 或 <code>connect()</code> 時隨機產生），遠端猜不出哪些連線會撞在同一個 bucket：', { cite: ['net/ipv4/inet_hashtables.c', 'net_get_random_sleepable_once(&inet_ehash_secret,'] })
 .code({ file: 'net/ipv4/inet_hashtables.c', fn: 'struct sock *__inet_lookup_established(const struct net *net,', from: 'begin:', to: 'goto begin;', toNear: 569, focus: {
     walk: 'sk_nulls_for_each_rcu(sk, node, &head->chain) {',
     ref: 'if (unlikely(!refcount_inc_not_zero_acquire(&sk->sk_refcnt)))',
@@ -124,7 +124,7 @@ P.chapter({ series, n: 1 })
 .p('注意 <code>refcounted</code>。<b>established 查到的帶一個 reference，呼叫端用完要 <code>sock_put()</code>；listener 查到的不帶</b>，只在目前的 RCU read-side 區段內安全。忘了分這兩種，就會多放或少放一次。')
 .p('listener 那邊先給 BPF 的 <code>sk_lookup</code> 程式機會改派。接著用「本地位址＋port」查 <code>lhash2</code>，再用 <code>INADDR_ANY</code> 查一次。同一個 bucket 裡用分數挑：')
 .code({ file: 'net/ipv4/inet_hashtables.c', fn: 'static inline int compute_score(struct sock *sk,', focus: { addr: 'if (sk->sk_rcv_saddr != daddr)', dev: 'score =  sk->sk_bound_dev_if ? 2 : 1;', cpu: 'if (READ_ONCE(sk->sk_incoming_cpu) == raw_smp_processor_id())' } })
-.p('綁定網卡的、純 IPv4 的、上次在這個 CPU 收過的，分數較高。沿著串列走，碰到分數更高的就換成它。如果它在 reuseport 群組裡，就當場由群組用 hash（或掛上的 BPF 程式）挑一個，挑到就不再往後看。這就是多個 worker 各開一個 listener、由 kernel 分流的做法。', { cite: ['net/ipv4/inet_hashtables.c', 'result = inet_lookup_reuseport(net, sk, skb, doff,'] })
+.p('綁定網卡的、純 IPv4 的、用 <code>SO_INCOMING_CPU</code> 指定為目前這顆 CPU 的，分數較高。最後一項要自己設定：listener 收到封包時，kernel 不會更新這個欄位，沒設定時是 -1。沿著串列走，碰到分數更高的就換成它。如果它在 reuseport 群組裡，就當場由群組用 hash（或掛上的 BPF 程式）挑一個，挑到就不再往後看。這就是多個 worker 各開一個 listener、由 kernel 分流的做法。', { cite: [['net/ipv4/inet_hashtables.c', 'result = inet_lookup_reuseport(net, sk, skb, doff,'], ['net/core/sock.c', 'reuseport_update_incoming_cpu(sk, val);'], ['net/ipv4/tcp_ipv4.c', 'sk_incoming_cpu_update(sk);']] })
 .fig({ type: 'table', id: 'order', title: '收到一個 segment 時查什麼', cols: ['順序', '查哪裡', '鍵', '拿 reference'], rows: [
     { id: 'o0', cells: ['0', 'skb 上已經指定的 socket（<code>bpf_sk_assign</code> 等）', '—', '看情況'] },
     { id: 'o1', cells: ['1', '<code>ehash</code>：已建立、半開、TIME_WAIT', '四元組', '是'] },

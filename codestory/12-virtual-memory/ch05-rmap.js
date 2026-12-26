@@ -26,7 +26,7 @@ P.chapter({ series: C.series, n: 5 })
     { id: 'r-av', label: '區間樹上的 VMA', col: 1, row: 3, kind: 'note' }, { id: 'r-fv', label: 'i_mmap 上的 VMA', col: 2, row: 3, kind: 'note' } ],
   edges: [ { from: 'r-folio', to: 'r-anon', kind: 'data', label: 'bit0=1' }, { from: 'r-folio', to: 'r-file', kind: 'data', label: 'bit0=0' }, { from: 'r-anon', to: 'r-av', kind: 'pass' }, { from: 'r-file', to: 'r-fv', kind: 'pass' } ] })
 .aside('<p>還有第三種：KSM（內容相同的匿名頁合併）用兩個低位元同時設起來表示。本章不談。</p>', { kind: 'deep' })
-.conclude('<b>手法：用指標的低位元做型別標籤</b>，一個欄位指向兩種結構。', { proof: '<code>folio_test_anon()</code> 只測 bit 0。GDB 印出的 <code>folio-&gt;mapping - 1</code> 就是 <code>anon_vma</code> 位址（下面第四節）。', cite: [PF, 'return ((unsigned long)folio->mapping & FOLIO_MAPPING_ANON) != 0;'] })
+.conclude('<b>手法：用指標的低位元做型別標籤</b>，一個欄位指向兩種結構。', { proof: '<code>folio_test_anon()</code> 只測 bit 0。GDB 印出的 <code>folio-&gt;mapping - 1</code> 就是 <code>anon_vma</code> 位址（下面第五節）。', cite: [PF, 'return ((unsigned long)folio->mapping & FOLIO_MAPPING_ANON) != 0;'] })
 
 .section('讓子行程的頁和父行程的頁各找各的', {
   goal: 'fork 之後，從舊頁能找到父子兩邊，從子行程自己寫出的新頁只找子行程。',
@@ -90,7 +90,7 @@ P.chapter({ series: C.series, n: 5 })
     { id: 'i-tree', cells: ['樹在哪', 'anon_vma->rb_root', 'mapping->i_mmap'] },
     { id: 'i-addr', cells: ['位址', 'vma_anon_address', 'vma_filebacked_<wbr>address'] }, { id: 'i-cb', cells: ['每個 VMA 做什麼', 'rwc->rmap_one', 'rwc->rmap_one'] } ] })
 .aside('<p>匿名頁的位移用「原本的虛擬頁號」（<code>linear_anon_page_index()</code>），檔案頁用檔案內的頁號。<code>MAP_PRIVATE</code> 檔案映射 COW 出來的頁是匿名頁，走匿名那條。</p>', { kind: 'deep' })
-.conclude('<b>手法：存位移，位址用算的；走訪做成一個通用的 walker 加 callback。</b>', { proof: '5 個映射算出的虛擬位址相同（<code>same_address=1</code>，下一節）。', cite: [R, 'void rmap_walk(struct folio *folio, struct rmap_walk_control *rwc)'] })
+.conclude('<b>手法：存位移，位址用算的；走訪做成一個通用的 walker 加 callback。</b>', { proof: '5 個映射算出的虛擬位址相同（<code>same_address=1</code>，第五節）。', cite: [R, 'void rmap_walk(struct folio *folio, struct rmap_walk_control *rwc)'] })
 
 .section('實際拆掉每一個映射', {
   goal: '每個 PTE 都換成 swap entry 或清掉，計數跟著對上。',

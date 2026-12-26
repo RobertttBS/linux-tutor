@@ -66,14 +66,14 @@ P.chapter({ series: __dirname + '/series.json', n: 4 })
 .p('看完一定要把 <code>func_stack_trace</code> 寫回 0。它是獨立的選項，換 tracer 或清 filter 不會替你關。filter 一清空，下次開 <code>function</code> tracer 就是整台機器每個函式都印 stack。')
 .p('<pre>batch_flush &lt;-batch_commit\n =&gt; batch_flush =&gt; batch_commit =&gt; batch_handle =&gt; req_write =&gt; full_proxy_write =&gt; vfs_write …\nbatch_flush &lt;-batch_handle\n =&gt; batch_flush =&gt; batch_handle =&gt; req_write =&gt; full_proxy_write =&gt; vfs_write …</pre>')
 .p('一個同步請求、兩個呼叫者。第二個就是多出來的那次。')
-.p('如果要看<b>參數</b>，ftrace 的函式追蹤給不了，要用 kprobe event。<code>B2</code> 沒開 <code>CONFIG_KPROBES</code>，換 <code>B3</code>：')
+.p('如果要看<b>參數</b>，<code>B2</code> 的函式追蹤給不了。編進 <code>CONFIG_FUNCTION_TRACE_ARGS</code> 的 kernel 才有 <code>func-args</code> 選項，<code>B2</code> 沒有（<code>B3</code> 有，本回沒有實測）。這裡改用 kprobe event。<code>B2</code> 也沒開 <code>CONFIG_KPROBES</code>，所以換 <code>B3</code>：', { cite: [['kernel/trace/Kconfig', 'config FUNCTION_TRACE_ARGS'], ['kernel/trace/trace_functions.c', '{ TRACER_OPT(func-args, TRACE_FUNC_OPT_ARGS) },']] })
 .p('<pre>echo \'p:handle batch:batch_handle op=$arg1:u8 len=$arg2:u32\' &gt;&gt; kprobe_events\necho \'p:flush batch:batch_flush\' &gt;&gt; kprobe_events\necho 1 &gt; events/kprobes/enable\nfor op in "w 64" "s 64" "w 0"; do echo "$op" &gt; req; done\ncat trace</pre>')
 .p('兩行 <code>kprobe_events</code> 只是定義，寫 <code>enable</code> 之後才開始記。輸出（節錄）：')
 .p('<pre>handle: (batch_handle+0x0/0xc0 [batch]) op=119 len=64\nhandle: (batch_handle+0x0/0xc0 [batch]) op=115 len=64\nflush: (batch_flush+0x0/0x28 [batch])\nflush: (batch_flush+0x0/0x28 [batch])\nhandle: (batch_handle+0x0/0xc0 [batch]) op=119 len=0</pre>')
 .p('119 是 <code>w</code>，115 是 <code>s</code>。兩次 flush 都落在 <code>s</code> 之後。出問題的輸入是 <code>len=0</code>，不用猜。')
 .p('要自己看這段輸出，先跑 <code>apps/ch26-lab/build.sh</code>，再用 <code>B3</code> 開它做好的映像。映像會自動用原版 module 把這一回的追蹤步驟跑一遍，然後關機。<code>B3</code> 沒開 kmemleak，下一節的掃描不會跑：')
 .p('<pre>tools/vm.sh tools/qemu.sh b3 -initrd /var/tmp/linux-tutor-ch26-ftrace-b3.cpio</pre>')
-.conclude('<b>多呼叫：追被呼叫端加 stack。要參數：kprobe event</b>。',
+.conclude('<b>多呼叫：追被呼叫端加 stack。要參數：kprobe event，或 kernel 有編進時用 func-args</b>。',
   { proof: '<code>func_stack_trace</code> 列出兩個不同的呼叫者 <code>batch_commit</code>、<code>batch_handle</code>；<code>B3</code> 的 kprobe 記到 <code>len=0</code> 那次沒有伴隨任何 <code>flush</code>。' })
 
 .section('用配置事件抓出沒歸還的那幾塊', {

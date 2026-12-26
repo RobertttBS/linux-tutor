@@ -74,6 +74,11 @@ Verification: 不適用。
 
 ## Recent completed work
 
+- Date: 2026-12-26（修正已知的教材錯誤，使用者看過前後對照後同意合併到 main）
+  Outcome: 改掉 `voice-tutor` 紀錄「發現的教材問題」裡標為錯、節號錯、漏字的項目：7-3 第 5 節（exec 還沒丟掉位址空間）、19-1 第 3 節（秘密值的產生時機）、19-1 第 4 節（listener 的 CPU 加分）、26-4 第 4 節與結論（`func-args`）、11-5 第 6 節（節號，補 26／28 的差）、12-5 第 1、3 節（節號）、17-6 第 5 節表格（漏字）。
+  Verification: 每條對過 v7.4（`87b69755cfd3`）原始碼。相關 6 章 build、check 0 fail；codeviz 73 頁 check ok。沒有開 VM，也沒有截圖（只改文字）。
+  Notes: 合併到 `voice-tutor` 時，17-6 s5-c1 的 `evidence` 要改成「在奇怪的地方當掉、資料被改 | 用 KASAN kernel 重現」並重審，其他題目不受影響（試合併後跑過 `tutor/check.js` 和測試）。標為少條件、太寬、可更精確的項目沒有改。
+
 - Date: 2026-12-26（跑完複審留下的 15 項實驗）
   Outcome: 15 項的結論都和頁面一致，相關頁面的「未確認」已改成實測數字。原始輸出在 `apps/ch*/output-*.txt`；Ch3、Ch18 只有一行結果，寫在頁面上，Ch6 用 `apps/ch06-lab/entry.sh` 重跑，Ch26 沒有另存。新增 build `B4`（B1 加 `CONFIG_NO_HZ_FULL`，不帶除錯資訊）。
   Notes: Ch8 的 softirq 計時在 VM 有負載時會拖到約 10 ms，安靜後 40 次都在 1.3–5.2 ms，計時實驗要在沒有編譯時跑。Ch26 的 panic 判定改用 sysrq 觸發，因為 busybox 內建 `poweroff`，刪掉檔案仍會正常關機。
