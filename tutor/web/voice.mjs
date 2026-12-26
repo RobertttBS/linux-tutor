@@ -315,7 +315,7 @@ function showQuestion(q) {
       note(e.message, 'err'); if (!el.dataset.done) el.querySelectorAll('.tq-opt').forEach(x => { x.disabled = false; });
     }
   }));
-  body.append(el); card = { q, el }; showCard();
+  el.tabIndex = -1; body.append(el); card = { q, el }; showCard();
 }
 function showGrade(r) {
   if (!card || card.q.question_id !== r.question_id) return;
@@ -426,7 +426,7 @@ btn.stop.addEventListener('click', () => {
   client.stop().catch(e => (client.id ? note(e.message, 'err') : client.fail(e.message)));
 });
 say.addEventListener('submit', ev => { ev.preventDefault(); const i = say.querySelector('input'); const t = i.value.trim(); if (t) client.type(t); i.value = ''; });
-opener.addEventListener('click', () => { panel.hidden = false; opener.hidden = true; reflow('tv-on', true); scheduleBack(); showCard(); (isClaude ? card?.el.querySelector('.tq-opt:not(:disabled)') || $('.tv-x') : [...panel.querySelectorAll('.tv-ft button')].find(b => b.offsetParent) || $('.tv-x')).focus({ preventScroll: true }); }); // Claude 版的第一個按鈕是下課，焦點放那裡會誤按
+opener.addEventListener('click', () => { panel.hidden = false; opener.hidden = true; reflow('tv-on', true); scheduleBack(); showCard(); (isClaude ? (card?.el.querySelector('.tq-opt:not(:disabled)') ? card.el : $('.tv-x')) : [...panel.querySelectorAll('.tv-ft button')].find(b => b.offsetParent) || $('.tv-x')).focus({ preventScroll: true }); }); // Claude 版的第一個按鈕是下課，焦點放那裡會誤按；也不放在選項上，連按 Enter 會送出答案
 $('.tv-x').addEventListener('click', () => { panel.hidden = true; opener.hidden = false; reflow('tv-on', false); scheduleBack(); opener.focus(); });
 
 if (isClaude) {

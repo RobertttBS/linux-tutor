@@ -238,7 +238,7 @@ test('瀏覽器：標動畫時整張圖捲進畫面，同一張圖的兩處各�
       // 收起面板時出題：按鈕要說，打開後題目在眼前
       await p.click('.tv-x'); ok(await r.cli('ask', 'probe'));
       await p.is(`document.querySelector('.tv-open').textContent`, '● 有一題等你作答，打開面板');
-      await p.click('.tv-open'); assert.ok(await b.js(`document.activeElement.classList.contains('tq-opt')`), '焦點要在題目上，不能在下課按鈕上');
+      await p.click('.tv-open'); assert.ok(await b.js(`!!document.activeElement.querySelector('.tq-opt')&&!!document.activeElement.closest('.tv')&&document.activeElement.tabIndex===-1`), '焦點要在整題上：不能在下課按鈕，也不能在選項（連按 Enter 會送出）');
       const seen = what => p.until(`(()=>{const a=document.querySelector('.tv .tq:not([data-done]) .tq-q').getBoundingClientRect(),o=document.querySelector('.tv-body').getBoundingClientRect();return a.top>=o.top-1&&a.bottom<=o.bottom+1})()`, what);
       await seen('打開面板後看得到題目');
       ok(await r.cli('point', '1', '2', '3')); await seen('補標示後仍看得到題目');
