@@ -95,9 +95,11 @@ const PROBE = `(()=>{
   if(sw>vw){out.push('頁面橫向溢出 '+sw+' > '+vw);
     const clip=e=>{for(let p=e.parentElement;p&&p!==document.body;p=p.parentElement)if(getComputedStyle(p).overflowX!=='visible')return true;return false};
     let k=0;for(const e of document.querySelectorAll('body *')){if(k>=5)break;if(!e.closest('svg')&&e.clientWidth&&e.scrollWidth>vw&&getComputedStyle(e).overflowX==='visible'&&!clip(e)&&![...e.children].some(c=>c.scrollWidth>vw)){out.push('  造成溢出：'+nm(e)+' scrollWidth='+e.scrollWidth);k++;continue}if(e.closest('svg')&&e.tagName!=='svg')continue;if(vis(e)&&e.getBoundingClientRect().right>vw+1&&!clip(e)&&![...e.children].some(c=>c.getBoundingClientRect().right>vw+1&&!clip(c))){out.push('  造成溢出：'+nm(e)+' right='+Math.round(e.getBoundingClientRect().right));k++}}}
+  // 版面截字會削短原文再補「…」，削短後的字串不在頁面資料裡；原稿自己寫的「…」會整串出現在資料裡
+  const data=[...document.scripts].map(x=>x.textContent).join('\\n'),written=t=>data.includes(JSON.stringify(t));
   for(const svg of document.querySelectorAll('svg')){if(!vis(svg))continue;
     const T=[...svg.querySelectorAll('text')].filter(t=>t.textContent.trim()&&vis(t)).map(t=>({t:t.textContent.trim(),r:t.getBoundingClientRect()}));
-    for(const a of T)if(/.…$/.test(a.t))out.push('SVG 文字被截斷：'+a.t);
+    for(const a of T)if(/.…$/.test(a.t)&&!written(a.t))out.push('SVG 文字被截斷：'+a.t);
     for(let i=0;i<T.length;i++)for(let j=i+1;j<T.length;j++){const a=T[i].r,b=T[j].r,w=Math.min(a.right,b.right)-Math.max(a.left,b.left),h=Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top);if(w>3&&h>Math.min(a.height,b.height)*0.35)out.push('SVG 文字重疊：'+T[i].t+' × '+T[j].t)}}
   for(const svg of document.querySelectorAll('svg.dg')){if(!vis(svg))continue;
     const T=[...svg.querySelectorAll('text:not(.llt)')].filter(t=>t.textContent.trim()&&vis(t)).map(t=>({t:t.textContent.trim(),r:t.getBoundingClientRect()}));
