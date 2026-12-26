@@ -122,7 +122,7 @@ P.chapter({ series: __dirname + '/series.json', n: 6 })
 .p('流程是四步：<b>重現、縮小範圍、開對應的 config、驗證修正</b>。先把手上的東西存起來：完整的 log（從開機開始）、<code>.config</code>、帶除錯資訊的 <code>vmlinux</code>、重現步驟和發生頻率。再照症狀選：')
 .fig({ type: 'table', id: 'tool', title: '症狀對工具', cols: ['症狀', '先用', '本章'], rows: [
     { cells: ['當掉，有 oops', 'decode stacktrace；看 taint 是不是第一個', '第 2 回'] },
-    { cells: ['在奇怪的地方當掉、資料被改', 'KASAN kernel重現', '第 5 回'] },
+    { cells: ['在奇怪的地方當掉、資料被改', '用 KASAN kernel 重現', '第 5 回'] },
     { cells: ['正式環境偶發', 'KFENCE', '第 5 回'] },
     { cells: ['偶爾卡死', 'lockdep；SysRq <code>w</code>；hung task 偵測', '本回、Ch9'] },
     { cells: ['行為不對但沒當', 'tracepoint、function_graph、fprobe', '第 3、4 回'] },

@@ -106,7 +106,7 @@ P.chapter({ series, n: 3 })
 
 .section('新的 task 才做全系統比較', {
   goal: 'fork 和 exec 時花較多時間找最閒的群組；一般喚醒走快速路徑。',
-  problem: '新 fork 的 task 沒有 cache 可留，也沒有「上次的 CPU」。exec 剛丟掉整個位址空間，同樣是搬移最便宜的時候。這兩種時機值得看遠一點。' })
+  problem: '新 fork 的 task 沒有 cache 可留，也沒有「上次的 CPU」。exec 即將丟掉整個位址空間，同樣是搬移最便宜的時候。這兩種時機值得看遠一點。' })
 .p('<code>select_task_rq_fair()</code> 由下往上走 domain 樹，決定走哪條路：')
 .code({ file: FAIR, fn: SEL, from: 'for_each_domain(cpu, tmp) {', to: 'return select_idle_sibling(p, prev_cpu, new_cpu);',
   focus: { wa: 'new_cpu = wake_affine(tmp, p, cpu, prev_cpu, sync);', fl: 'if (tmp->flags & sd_flag)', slow: 'new_cpu = sched_balance_find_dst_cpu(sd, p, cpu, prev_cpu, sd_flag);', fast: 'return select_idle_sibling(p, prev_cpu, new_cpu);' } })
