@@ -59,7 +59,7 @@ function finish(html, kind, site, rel) {
   return once(out, /<meta charset="utf-8">/i, m => `${m}\n<meta http-equiv="Content-Security-Policy" content="${esc(csp(out, kind, site))}">`);
 }
 
-const NAV = [['/', '首頁', 'home'], ['/codestory/index.html', '學習進度', ''], ['/settings.html', '設定', 'settings'], ['/privacy.html', '隱私說明', 'privacy']];
+const NAV = [['/', '首頁', 'home'], ['/codestory/index.html', '進度', ''], ['/settings.html', '設定', 'settings']];
 function shell(name, title, body, lessons) {
   const scripts = { home: `<script>window.TUTOR_INDEX = ${safeJson({ whole: true, lessons })};</script>\n<script src="/tutor/web/progress.js" data-root="./"></script>`,
     settings: '<script src="/tutor/web/progress.js" data-root="./"></script>\n<script type="module" src="/tutor/web/static/settings.mjs"></script>' }[name] || '';
@@ -74,11 +74,11 @@ function shell(name, title, body, lessons) {
 <link rel="stylesheet" href="/site/site.css">
 </head>
 <body>
-<nav class="top" aria-label="網站">${NAV.map(([href, text, n]) => `<a href="${href}"${n === name ? ' aria-current="page"' : ''}>${text}</a>`).join('')}<button id="theme" type="button">切換深淺色</button></nav>
+<nav class="top" aria-label="網站">${NAV.map(([href, text, n]) => `<a href="${href}"${n === name ? ' aria-current="page"' : ''}>${text}</a>`).join('')}<button id="theme" type="button" title="切換深淺色">主題</button></nav>
 <main>
 ${body.trim()}
 </main>
-<footer>教材與題庫 CC BY-SA 4.0，工具程式與網站外殼 MIT，引用的 Linux kernel 原始碼 GPL-2.0，版權屬原作者。<a href="/LICENSE">授權範圍</a>、<a href="https://github.com/RobertttBS/linux-tutor" rel="noopener noreferrer">原始碼</a>。本網站為非官方教學筆記，與 Linux Foundation 無關；Linux 為 Linus Torvalds 之註冊商標。本網站也不是 Google 的官方網站。</footer>
+<footer>教材與題庫 CC BY-SA 4.0，工具程式與網站外殼 MIT，引用的 Linux kernel 原始碼 GPL-2.0，版權屬原作者。<a href="/privacy.html">隱私說明</a>、<a href="/LICENSE">授權範圍</a>、<a href="https://github.com/RobertttBS/linux-tutor" rel="noopener noreferrer">原始碼</a>。本網站為非官方教學筆記，與 Linux Foundation 無關；Linux 為 Linus Torvalds 之註冊商標。本網站也不是 Google 的官方網站。</footer>
 ${scripts}
 </body>
 </html>

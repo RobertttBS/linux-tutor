@@ -479,3 +479,22 @@ test('shot.js：Chrome 中途結束時要失敗，不能當成檢查通過', { s
     await b.open('data:text/html,2', VIEW);
   }), /Chrome 中途結束/);
 });
+
+test('瀏覽器：Claude Code 版的作答寫回頁面；重播的不寫；沒有題目卡也算數', { skip, timeout: 60000 }, async t => {
+  const r = await rig(t, [ID], { pages: true }), sec = makeBank(ID).sections[0], [c1] = sec.confirm;
+  await browser(async b => {
+    // 事件由測試送，才造得出「重播已經判定過的作答」
+    await b.send('Page.addScriptToEvaluateOnNewDocument', { source: `window.EventSource=class extends EventTarget{constructor(){super();window.__es=this}close(){}}` });
+    const p = driver(b), saved = () => b.js(`JSON.parse(localStorage.getItem('tutor:${ID}')||'{}')`);
+    const send = ev => b.js(`__es.dispatchEvent(new MessageEvent('message',{data:${q(q({ bank: ID, lesson: { id: 'x', section: { n: 1, title: sec.title }, records: [] }, ...ev }))}}))`);
+    const graded = { question_id: c1.id, kind: 'confirm', choice: 'B', correct: false, why: '' };
+    await b.open(`${r.base}/codestory/${ID}.html?tutor=claude`, VIEW); await p.until(`window.__es`, '面板');
+    await send({ type: 'start' }); await p.until(`${text('.tv-st')}==='上課中'`);
+    assert.deepEqual(await b.js(`[...document.querySelectorAll('.tv-ft button')].filter(e=>e.offsetParent).map(e=>e.textContent)`), ['結束並存筆記'], 'Claude 版直接看得到下課');
+    await send({ type: 'answer', result: graded, replay: true }); assert.deepEqual(await saved(), {});
+    await send({ type: 'answer', result: { ...graded, already_answered: true } }); assert.deepEqual(await saved(), {});
+    await send({ type: 'answer', result: graded }); assert.equal((await saved())[c1.id].i, 1); assert.match((await saved())[c1.id].h, /^\w+$/);
+    assert.equal(await b.js(`document.querySelector('#q-${c1.id} [aria-pressed=true]').dataset.i`), '1');
+    assert.equal(await b.js(`localStorage.getItem('tutor:progress')`), null, '不標進度');
+  });
+});

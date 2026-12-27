@@ -236,7 +236,8 @@ export class LiveClient {
       if (gen !== this.gen || this.cancelled.has(fc.id)) return;
       if (!this.early(fc)) return void this.tools([fc]).catch(e => this.fail(e.message));
       this.log(`工具 ${fc.name} 沒有執行：使用者還沒同意`);
-      const ask = fc.name === 'next_section' ? (this.done ? '問他還有沒有想問的問題，告訴他可以按「進入下一節」，或跟你說要進下一節' : '這一節還沒確認。他想跳過的話，請他說「跳過這一節」') : asksButton(this.heard) ? '回答他：對，請按面板的「結束並存筆記」，筆記和逐字稿就會存好' : '問他還有沒有想問的問題，沒有的話請他按面板的「結束並存筆記」';
+      const where = this.done && this.last ? '' : '（在「⋯」裡）'; // 最後一節上完才直接出現在控制列
+      const ask = fc.name === 'next_section' ? (this.done ? '問他還有沒有想問的問題，告訴他可以按「進入下一節」，或跟你說要進下一節' : '這一節還沒確認。他想跳過的話，請他說「跳過這一節」') : asksButton(this.heard) ? `回答他：對，請按面板的「結束並存筆記」${where}，筆記和逐字稿就會存好` : `問他還有沒有想問的問題，沒有的話請他按面板的「結束並存筆記」${where}`;
       this.send({ toolResponse: { functionResponses: [{ id: fc.id, name: fc.name, response: { error: '沒有執行。使用者還沒有表示同意。', directive: `還留在這一節。沒講完的話先講完，再${ask}。然後停下來等他，他回應之前不要再呼叫。` } }] } });
     }, this.lateMs);
   }

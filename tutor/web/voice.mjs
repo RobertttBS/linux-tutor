@@ -2,7 +2,7 @@
 import { LiveClient } from './live-client.mjs';
 import { Mic, Speaker } from './audio.mjs';
 
-const { status, bank, sections, fmt, KEYS } = window.TUTOR_LOCAL;
+const { status, bank, sections, fmt, KEYS, record } = window.TUTOR_LOCAL;
 const P = window.TutorProgress;
 const site = status.site ? await import('./static/panel.mjs') : null;
 if (site) Object.assign(status, { mock: site.mock, hasKey: site.hasKey() });
@@ -26,21 +26,24 @@ document.body.insertAdjacentHTML('beforeend', `
 <section class="tv" hidden aria-label="語音家教">
   <div class="tv-hd"><b>語音家教</b><span class="tv-st" role="status"></span><span class="tv-mic" hidden aria-hidden="true"><i></i></span><button type="button" class="tv-x" aria-label="收起面板">×</button></div>
   <div class="tv-body"></div>
-  <form class="tv-ft tv-say" hidden><input type="text" aria-label="用打字的回答" placeholder="也可以打字" autocomplete="off"><button class="tq-btn">送出</button></form>
-  <div class="tv-ft tv-next" hidden><span></span><button type="button" class="tq-btn main" data-do="next">進入下一節</button></div>
   <div class="tv-ft"><select aria-label="從哪一節開始">${sections.map(s => `<option value="${s.n}">從第 ${s.n} 節開始：${fmt(s.title)}</option>`).join('')}</select>
+    <form class="tv-say" hidden><input type="text" aria-label="用打字的回答" placeholder="打字" autocomplete="off"><button class="tq-btn">送出</button></form>
     ${site ? '<button type="button" class="tq-btn main" data-do="again" hidden>接著上次</button>' : ''}
     <button type="button" class="tq-btn main" data-do="start">開始</button>
-    <button type="button" class="tq-btn" data-do="pause" hidden>暫停</button>
+    <button type="button" class="tq-btn" data-do="hush" hidden>我要插話</button>
+    <button type="button" class="tq-btn main" data-do="next" hidden>進入下一節</button>
     <button type="button" class="tq-btn main" data-do="resume" hidden>繼續</button>
-    <button type="button" class="tq-btn" data-do="skip" hidden>跳過這一節</button>
-    <button type="button" class="tq-btn" data-do="stop" hidden>結束並存筆記</button>
+    <button type="button" class="tq-btn" data-do="pause" hidden>暫停</button>
     ${site ? '<button type="button" class="tq-btn quiet" data-do="key">API key</button>' : ''}
-    <div class="tv-dx"><label><input type="checkbox" aria-describedby="tv-echo"> 允許直接插話</label><button type="button" class="tq-btn main" data-do="hush" hidden>我要插話</button>
-      <p id="tv-echo" hidden>用喇叭可能有回音，會打斷家教</p></div></div>
+    <button type="button" class="tq-btn tv-dots" aria-label="更多" aria-expanded="false" aria-controls="tv-more">⋯</button>
+    <div class="tv-more" id="tv-more" role="group" aria-label="更多" hidden>
+      <button type="button" class="tq-btn" data-do="skip" hidden>跳過這一節</button>
+      <label><input type="checkbox" aria-describedby="tv-echo"> 允許直接插話</label>
+      <p id="tv-echo" hidden>用喇叭可能有回音，會打斷家教</p>
+      <button type="button" class="tq-btn" data-do="stop" hidden>結束並存筆記</button></div></div>
 </section>`);
 const $ = s => document.querySelector(s);
-const panel = $('.tv'), opener = $('.tv-open'), body = $('.tv-body'), back = $('.tv-back'), pick = $('.tv select'), say = $('.tv-say');
+const panel = $('.tv'), opener = $('.tv-open'), body = $('.tv-body'), back = $('.tv-back'), pick = $('.tv select'), say = $('.tv-say'), dots = $('.tv-dots'), more = $('.tv-more');
 const btn = Object.fromEntries([...panel.querySelectorAll('[data-do]')].map(b => [b.dataset.do, b]));
 
 const line = (cls, html) => { const p = document.createElement('p'); p.className = cls; p.innerHTML = html; body.append(p); body.scrollTop = body.scrollHeight; return p; };
@@ -65,8 +68,9 @@ function reflow(cls, on) {
 // 講解同步標示：找出目前這一段或那幾行，必要時捲到可見範圍內
 const norm = s => String(s).replace(/`/g, '').replace(/\s+/g, ' ').trim();
 const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
-const viewBounds = () => ({ top: (document.querySelector('.top')?.offsetHeight || 56) + 8, // 手機上標題列可能折成兩行
-  bottom: innerWidth < 900 && !panel.hidden ? panel.getBoundingClientRect().top : innerHeight });
+/** 面板在下方時，正文只看得到面板以上；面板在右側（電腦、橫放的手機）時不影響高度 */
+const viewBounds = () => { const r = panel.getBoundingClientRect(); return { top: (document.querySelector('.top')?.offsetHeight || 56) + 8, // 手機上標題列可能折成兩行
+  bottom: !panel.hidden && r.left <= 0 ? r.top : innerHeight }; };
 const GAP = 20; // 外框和編號要的空間
 /** 要露出的範圍：圖要整張入鏡；放不下時，動畫至少要看得到步數和畫面，再放不下就貼齊上緣 */
 function frameOf(el) {
@@ -300,6 +304,8 @@ let autoPointed = false; // 這一題作答後，服務已經標好接下來要�
 const receivedText = () => (autoPointed ? '已收到，看標示的地方聽講解' : '已收到，等家教接話');
 // 確認題會和講解一起出現，先請使用者聽完
 const askText = () => (card?.q.kind === 'confirm' ? '先聽講解，再作答' : '等你作答');
+/** 等作答時面板變高，控制列也跟著換 */
+function setCard(c) { card = c; document.body.classList.toggle('tv-ask', !!c); drawBar(); }
 function dismissCard() {
   if (!card) return;
   const { el } = card;
@@ -313,7 +319,7 @@ function dismissCard() {
     p.textContent = '這題沒有作答，已經收掉。';
     out.replaceChildren(p);
   }
-  card = null;
+  setCard(null);
 }
 const showCard = () => { if (card) body.scrollTop += card.el.getBoundingClientRect().top - body.getBoundingClientRect().top - 8; }; // 從題目開頭看起
 function showQuestion(q) {
@@ -339,9 +345,10 @@ function showQuestion(q) {
       note(e.message, 'err'); if (!el.dataset.done) el.querySelectorAll('.tq-opt').forEach(x => { x.disabled = false; });
     }
   }));
-  el.tabIndex = -1; body.append(el); card = { q, el }; showCard();
+  el.tabIndex = -1; body.append(el); setCard({ q, el }); showCard();
 }
-function showGrade(r) {
+function showGrade(r, replay) {
+  if (!replay && !r.already_answered) record(r); // 放在檢查題目卡之前：畫面上沒有這張卡，作答一樣算數
   if (!card || card.q.question_id !== r.question_id) return;
   const { el } = card; el.dataset.done = '1';
   el.querySelectorAll('.tq-opt').forEach(b => {
@@ -363,21 +370,28 @@ function showGrade(r) {
     out.innerHTML = `${prefix ? '<p class="tq-note"></p>' : ''}${r.choice ? `<div class="tq-fb ${r.correct ? 'ok' : 'no'}"><p><b>${r.correct ? '答對了。' : '還差一點。'}</b>${fmt(r.why)}</p></div>` : r.answer ? '' : '<div class="tq-fb"><p>沒關係，先聽一次講解，再換一題。</p></div>'}${r.answer ? `<div class="tq-fb"><p><b>答案是 ${r.answer.key}。</b>${fmt(r.answer.why)}</p></div>` : ''}`;
     if (prefix) out.querySelector('.tq-note').textContent = prefix;
   }
-  talk = null; card = null; body.scrollTop = body.scrollHeight;
+  talk = null; setCard(null); body.scrollTop = body.scrollHeight;
 }
 
 const TEXT = { idle: '準備好就按開始', connecting: '連線中', live: status.mock ? '換你，點選或打字回答' : '換你說，我在聽', paused: '已暫停', ended: '已結束', error: '出了問題' };
-/** 這一節有結果之後，要不要往下由使用者決定 */
-function drawNext() {
-  const live = !isClaude && client?.state === 'live' && !!client.lesson, on = live && client.done, row = $('.tv-next');
-  btn.skip.hidden = !live || on || client.last;
-  btn.stop.classList.toggle('main', on && client.last);
-  row.hidden = !on; if (!on) return;
-  btn.next.hidden = client.last;
-  row.firstChild.textContent = client.last ? '最後一節上完了。還有問題可以繼續問，沒有就按「結束並存筆記」。' : '這一節上完了，還有問題可以繼續問。';
+/** 控制列。實心的主按鈕最多一顆：等作答時沒有，講解時是插話，這一節有結果後是往下（要不要往下由使用者決定） */
+function drawBar() {
+  if (isClaude) return;
+  const live = client?.state === 'live' && !!client.lesson, done = live && client.done, end = done && client.last;
+  btn.skip.hidden = !live || done || client.last;
+  btn.next.hidden = !done || end;
+  btn.hush.hidden = !live || client.duplex || !speaker.playing();
+  btn.hush.classList.toggle('main', !card && !done);
+  // 最後一節上完，下一步就是結束，所以從「⋯」移到控制列
+  if (end !== (btn.stop.parentElement !== more)) end ? btn.pause.before(btn.stop) : more.append(btn.stop);
+  btn.stop.classList.toggle('main', end);
 }
+function openMore(on) { more.hidden = !on; dots.setAttribute('aria-expanded', String(on)); }
+dots.addEventListener('click', () => openMore(more.hidden));
+more.addEventListener('click', ev => { if (ev.target.closest('button')) openMore(false); });
+document.addEventListener('click', ev => { if (!more.hidden && !more.contains(ev.target) && ev.target !== dots) openMore(false); });
+panel.addEventListener('keydown', ev => { if (ev.key === 'Escape' && !more.hidden) { openMore(false); dots.focus(); } });
 function render({ state, detail }) {
-  drawNext();
   $('.tv-st').textContent = detail && state !== 'error' ? `${TEXT[state]}：${detail}` : TEXT[state];
   const active = ['connecting', 'live', 'paused'].includes(state), retry = state === 'error' && client && client.id;
   pick.hidden = active || !!retry;
@@ -385,7 +399,7 @@ function render({ state, detail }) {
   btn.resume.hidden = state !== 'paused' && !retry; btn.stop.hidden = !active && !retry;
   if (site) { btn.key.hidden = active; btn.again.hidden = true; if (['idle', 'ended'].includes(state)) offerAgain(); }
   say.hidden = state !== 'live'; $('.tv-mic').hidden = state !== 'live' || !!status.mock;
-  btn.hush.hidden = true; turnState = null;
+  turnState = null; drawBar();
   reflow('tv-live', active || !!retry);
   // 面板收起時課還在進行，按鈕要看得出麥克風有沒有開
   opener.textContent = { live: '● 上課中，打開面板', connecting: '家教連線中', paused: '家教已暫停，打開面板', error: '家教出了問題，打開面板' }[state] || '語音家教';
@@ -401,14 +415,14 @@ let client = null, turnState = null;
 // 讓使用者隨時知道現在輪到誰說話
 setInterval(() => {
   if (client?.state !== 'live') return;
-  const talking = speaker.playing(), s = `${talking}${client.duplex}`;
+  const talking = speaker.playing(), done = !!client.lesson && client.done, s = [talking, client.duplex, done].join();
   if (s === turnState) return;
   turnState = s;
-  $('.tv-st').textContent = !talking ? TEXT.live : client.duplex ? '家教正在講，可以直接插話' : '家教正在講';
-  btn.hush.hidden = !talking || client.duplex; $('.tv-mic').classList.toggle('off', talking && !client.duplex);
+  $('.tv-st').textContent = !talking ? (done ? `${client.last ? '最後一節' : '這一節'}上完了，可以繼續問` : TEXT.live) : client.duplex ? '家教正在講，可以直接插話' : '家教正在講';
+  drawBar(); $('.tv-mic').classList.toggle('off', talking && !client.duplex);
 }, 150);
 // 認得出是耳機就能直接插話；使用者也可以自己打開，記在這個瀏覽器
-const DUPLEX = 'tutor:duplex', allow = $('.tv-dx input'), echo = $('#tv-echo');
+const DUPLEX = 'tutor:duplex', allow = $('.tv-more input'), echo = $('#tv-echo');
 try { allow.checked = localStorage.getItem(DUPLEX) === '1'; } catch { /* 讀不到就用自動偵測 */ }
 const setDuplex = async () => {
   const phones = await mic.headphones().catch(() => false);
@@ -435,7 +449,7 @@ const handlers = {
       note(!file ? '教材更新過，上次沒上完的課不能存成筆記。確認過的進度都還在。' : kept ? `上次沒上完的課已存成筆記：${file}` : '上次沒上完的課存不進這個瀏覽器，請現在下載。', file && kept ? 'sys' : 'err');
       if (file && !kept) site.downloads({ file }).then(el => body.append(el));
     }
-    P.setLive(bank, l.records); drawNext();
+    P.setLive(bank, l.records); drawBar();
     if (where === l.section.n) return;
     const first = where == null;
     where = l.section.n; talk = null; clearPoint();
@@ -451,7 +465,7 @@ const handlers = {
 async function begin(resume) {
   if (btn.start.disabled) return; // 連按兩下會開兩堂課，兩個都計費
   btn.start.disabled = true; if (btn.again) btn.again.disabled = true;
-  body.replaceChildren(); clearPoint(); where = null; card = null; talk = null; client = null;
+  body.replaceChildren(); clearPoint(); where = null; client = null; setCard(null); talk = null;
   try {
     await speaker.unlock();
     await mic.allow(); // 先拿到麥克風授權再連線
@@ -484,7 +498,7 @@ function askKey() {
   body.append(f); body.scrollTop += f.getBoundingClientRect().top - body.getBoundingClientRect().top - 8; f.querySelector('input').focus({ preventScroll: true }); // 手機上也要從說明看起
 }
 if (site) { btn.again.addEventListener('click', () => begin(true)); btn.key.addEventListener('click', askKey); }
-btn.next.addEventListener('click', () => { $('.tv-next').hidden = true; client.nextSection().catch(e => client.fail(e.message)); });
+btn.next.addEventListener('click', () => { btn.next.hidden = true; client.nextSection().catch(e => client.fail(e.message)); });
 btn.skip.addEventListener('click', () => { btn.skip.hidden = true; client.nextSection({ skip: true }).catch(e => client.fail(e.message)); });
 btn.hush.addEventListener('click', () => client.hush());
 btn.pause.addEventListener('click', () => client.pause());
@@ -506,13 +520,13 @@ $('.tv-x').addEventListener('click', () => { panel.hidden = true; opener.hidden 
 
 if (isClaude) {
   const st = $('.tv-st');
-  const ft = panel.querySelector('.tv-ft:not(.tv-say)');
+  const ft = panel.querySelector('.tv-ft');
   panel.setAttribute('aria-label', '語音上課');
   $('.tv-hd b').textContent = '語音上課';
   opener.textContent = '語音上課';
   pick.hidden = true; say.hidden = true; $('.tv-mic').hidden = true;
   Object.values(btn).forEach(b => { b.hidden = true; });
-  ft.hidden = true;
+  ft.hidden = true; dots.hidden = true; btn.pause.before(btn.stop); // 只有下課一個按鈕，不用收進「⋯」
   st.textContent = '等待連線';
   let lastSection = null, claudeEnded = false, movedText = '';
   const syncClaudeControls = () => {
@@ -591,7 +605,7 @@ if (isClaude) {
       const l = ev.lesson;
       if (movedText) { movedText = ''; body.querySelector('.tv-else')?.remove(); syncClaudeControls(); }
       if (l?.id && l.id !== claudeLessonId) {
-        body.replaceChildren(); clearPoint(); card = null; talk = null; lastSection = null; where = null;
+        body.replaceChildren(); clearPoint(); setCard(null); talk = null; lastSection = null; where = null;
         claudeLessonId = l.id; claudeEnded = false;
         syncClaudeControls();
       }
@@ -611,7 +625,7 @@ if (isClaude) {
         } else if (ev.name === 'show_question') {
           if (!claudeEnded) { showQuestion(ev.result); st.textContent = askText(); }
         } else if (ev.name === 'submit_answer') {
-          showGrade(ev.result);
+          showGrade(ev.result, ev.replay);
           if (!claudeEnded) st.textContent = receivedText();
         } else if (ev.name === 'next_section' || ev.name === 'goto_section') {
           if (ev.result?.moved) { dismissCard(); if (!claudeEnded) st.textContent = '上課中'; }
@@ -621,7 +635,7 @@ if (isClaude) {
         }
       } else if (ev.type === 'answer') {
         if (l?.section) setClaudeSection(l.section, !!ev.replay);
-        showGrade(ev.result);
+        showGrade(ev.result, ev.replay);
         if (!claudeEnded) st.textContent = receivedText();
       }
     });

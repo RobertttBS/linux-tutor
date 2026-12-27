@@ -38,10 +38,14 @@ function questionBox(q, { cls, head, note, onPick }) {
 const lock = (box, i, cls) => box.querySelectorAll('.tq-opt').forEach((b, k) => { b.disabled = true; if (k === i) { b.classList.add(cls); b.setAttribute('aria-pressed', 'true'); } });
 const out = box => box.querySelector('.tq-out');
 const REDO = '<button type="button" class="tq-btn quiet tq-redo">重新作答</button>';
-/** 回到還沒作答的樣子，鍵盤位置放在第一個選項 */
-function reset(box) {
+/** 回到還沒作答的樣子 */
+function blank(box) {
   box.querySelectorAll('.tq-opt').forEach(b => { b.disabled = false; b.classList.remove('pick', 'ok', 'no'); b.removeAttribute('aria-pressed'); });
   out(box).innerHTML = '';
+}
+/** 讀者自己按重新作答：鍵盤位置放在第一個選項 */
+function reset(box) {
+  blank(box);
   box.scrollIntoView({ block: 'center' }); box.querySelector('.tq-opt').focus({ preventScroll: true });
 }
 
@@ -80,7 +84,6 @@ function build(s, sec, next) {
     out(probe).querySelector('.tq-redo').addEventListener('click', () => { forget(p); reset(probe); });
   }
   sec.querySelector('h2').after(probe);
-  if (pickOf(p) != null) showProbe(pickOf(p));
 
   // 2. 確認：放在小節最後
   const [q1, q2] = s.confirm;
@@ -89,9 +92,10 @@ function build(s, sec, next) {
   const good = o => `<div class="tq-fb ok"><p><b>答對了。</b>${fmt(o.why)}</p></div>${more}${go} ${REDO}`;
   const wrong = o => `<p><b>還差一點。</b>這個選項常見的想法是：${fmt(o.misconception)}。</p><p>${fmt(o.why)}</p>`;
 
-  const box1 = questionBox(q1, { cls: 'confirm', head: '確認一下', note: '學到這裡，試試看', onPick: i => { forget(q2); keep(q1, i); show1(i); mark(s); } });
+  const box1 = questionBox(q1, { cls: 'confirm', head: '確認一下', note: '學到這裡，試試看', onPick: i => { drop2(); forget(q2); keep(q1, i); show1(i); mark(s); } });
   sec.append(box1, progressBox(s));
   let box2 = null;
+  const drop2 = () => { if (box2) { box2.remove(); box2 = null; } };
   function second(focus) {
     if (box2) return;
     box2 = questionBox(q2, { cls: 'confirm', head: '換一題', note: '同一個觀念，不同情境', onPick: i => { keep(q2, i); show2(i); mark(s); } });
@@ -102,7 +106,7 @@ function build(s, sec, next) {
   const canRedo = box => out(box).querySelector('.tq-redo').addEventListener('click', () => {
     const marked = statusOf(s) !== 'open';
     forget(q1, q2);
-    if (box2) { box2.remove(); box2 = null; }
+    drop2();
     reset(box1);
     if (marked) P.clearQuiz(bank.id, s.n);
   });
@@ -115,7 +119,7 @@ function build(s, sec, next) {
     out(box1).querySelector('button').addEventListener('click', ev => { ev.currentTarget.hidden = true; second(true); });
   }
   function show2(i) {
-    out(box1).querySelector('.tq-redo').remove(); // 按鈕只留在最後一題下面
+    out(box1).querySelector('.tq-redo')?.remove(); // 按鈕只留在最後一題下面
     const o = q2.options[i], r = q2.options.findIndex(x => x.correct);
     lock(box2, i, o.correct ? 'ok' : 'no');
     if (o.correct) { out(box2).innerHTML = good(o); canRedo(box2); return; }
@@ -123,10 +127,29 @@ function build(s, sec, next) {
     out(box2).innerHTML = `<div class="tq-fb no">${wrong(o)}</div><div class="tq-fb"><p><b>答案是 ${KEYS[r]}。</b>${fmt(q2.options[r].why)}</p></div><a class="tq-btn" href="#s${s.n}">回到本節開頭再看一次</a> ${go} ${REDO}`;
     canRedo(box2);
   }
-  if (pickOf(q1) != null) {
-    show1(pickOf(q1));
-    if (pickOf(q2) != null && !q1.options[pickOf(q1)].correct) { second(false); out(box1).querySelector('button').hidden = true; show2(pickOf(q2)); }
-  }
+  /** 照存著的作答重畫這一節 */
+  return function draw() {
+    blank(probe); blank(box1); drop2();
+    const a = pickOf(q1), b = pickOf(q2);
+    if (pickOf(p) != null) showProbe(pickOf(p));
+    if (a != null) show1(a);
+    // 上課時第一題說「不確定」不會存，所以可能只有第二題有作答。第一題存過但題目改過的，不算這一種
+    if (b != null && (a != null ? !q1.options[a].correct : !saved[q1.id])) { second(false); if (a != null) out(box1).querySelector('button').hidden = true; show2(b); }
+  };
+}
+
+/** 課堂上判定過的作答寫回頁面，以最近一次為準。進度由課堂自己記，這裡不標 */
+function record({ question_id, choice }) {
+  const hit = active.find(({ s }) => [s.probe, ...s.confirm].some(q => q.id === question_id));
+  if (!hit) return;
+  const { probe, confirm: [q1, q2] } = hit.s, q = [probe, q1, q2].find(x => x.id === question_id);
+  // 說「不確定」時沒有選項字母：探底題有對應的選項，確認題沒有，就不寫
+  const i = choice ? KEYS.indexOf(choice) : q === probe ? q.options.findIndex(o => o.level === 'unsure') : -1;
+  if (!q.options[i]) return;
+  if (q === q1) forget(q2); // 重上這一節，上次的第二題不算了
+  if (q === q2 && pickOf(q1) != null && q1.options[pickOf(q1)].correct) forget(q1); // 會出第二題，代表這次第一題沒答對
+  keep(q, i);
+  hit.draw();
 }
 
 function summary() {
@@ -157,11 +180,11 @@ for (const s of bank.sections) {
   if (!title || title.textContent !== s.title) { console.warn(`題庫和頁面對不上，略過第 ${s.n} 節`); continue; }
   active.push({ s, sec });
 }
-active.forEach(({ s, sec }, i) => build(s, sec, active[i + 1] && active[i + 1].s));
+active.forEach((x, i) => { x.draw = build(x.s, x.sec, active[i + 1] && active[i + 1].s); x.draw(); });
 if (active.length) { summary(); P.onChange(summary); }
 
 function voice(status) {
-  window.TUTOR_LOCAL = { status, bank: bank.id, sections: bank.sections.map(s => ({ n: s.n, title: s.title })), fmt, KEYS };
+  window.TUTOR_LOCAL = { status, bank: bank.id, sections: bank.sections.map(s => ({ n: s.n, title: s.title })), fmt, KEYS, record };
   const m = document.createElement('script'); m.type = 'module'; m.src = ROOT + 'tutor/web/voice.mjs';
   document.body.append(m);
 }
