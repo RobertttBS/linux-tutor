@@ -3,7 +3,7 @@
 ## Current state
 
 Status: `v1.0.0` 已發版（2026-12-26）。`voice-tutor` 已合併到 main 並刪除。repo 是公開的，push main 會直接更新線上頁面，push 前要先問。
-Last meaningful update: 2026-12-27（`feat/resizable-panel-and-uiux-plan`：面板拖曳寬度與改版提案，已合併到 main、push 並部署到 Cloudflare）；2026-12-27（`fix/security-hardening` 已合併到 main、push 並部署到 Cloudflare）；2026-12-27（`fix/uiux-and-quiz-sync` 已合併到 main、push 並部署到 Cloudflare）；2026-12-26（安裝 PM agent）
+Last meaningful update: 2026-12-27（家教對話區不搶捲軸，已 push 並部署到 Cloudflare）；2026-12-27（`feat/resizable-panel-and-uiux-plan`：面板拖曳寬度與改版提案，已合併到 main、push 並部署到 Cloudflare）；2026-12-27（`fix/security-hardening` 已合併到 main、push 並部署到 Cloudflare）；2026-12-27（`fix/uiux-and-quiz-sync` 已合併到 main、push 並部署到 Cloudflare）；2026-12-26（安裝 PM agent）
 Current milestone: 無
 Current blocking issue: 無
 
@@ -53,6 +53,13 @@ Current blocking issue: 無
   - 改版提案（未實作）：`reviews/2026-12-27-uiux/README.md`。
   - 發現的既有問題，沒有修：全新的瀏覽器第一次載入、IndexedDB 還在建立時就立刻重新載入，之後按「開始」會卡住，沒有錯誤訊息。main 上用自動化重現（5 次有 4 次），真人操作的機率未確認。修法方向：`static/db.mjs` 開資料庫加逾時和提示。
   - 完整測試和 `check-site.js` 不要同時跑：`live.test.js`、`site-browser.test.js` 有計時敏感的步驟，負載高時各有一項偶發失敗，單獨跑都通過。
+- 2026-12-27（使用者要求並授權 push 與部署）：家教對話區往上看時不再被字幕拉回底部（`66ee98a`，部署到 https://linux-tutor.zephyr-tutor.workers.dev，Version ID `3e5e3d4d-9703-43e2-af3b-9c5559aa330e`）。規則寫在 `tutor/SPEC.md`「對話區不搶捲軸」。
+  - 決策：新題目也不搶捲軸，只出現「↓ 回到最新」。按鈕自己佔一排，不蓋住對話和選項。除了作答、送出和開課，換節、跳過、結束也會回到底部；用說的作答不會。收起後再打開時，有題目等作答就回到題目。
+  - 踩過的坑：面板改寬度時字會重新折行，會被誤判成使用者往上捲。獨立審查指出後，用 `ResizeObserver` 修正並補了測試。
+  - 已驗證：完整測試 405 項通過；`check-site.js` 254 頁 0 個問題；同一位獨立審查者先退回、修正後通過；線上 436 個檔案和 `dist/` 逐位元組相同，都有 HSTS 標頭，`.env`、`.ai/`、`pm/`、`reviews/` 回 404；在線上用 Chrome（1280、390 寬）確認系統訊息不搶捲軸，按鈕能回到底部。
+  - 未驗證：真的 Gemini 語音、手機實機的觸控捲動、Safari、Firefox。
+  - 未確認（審查者推測，沒有修）：題目比面板高、停在題目開頭時，用鍵盤或連按兩下加寬面板，可能誤停跟隨；按一次「回到最新」或作答就恢復。確認方法：在這個狀態按把手的左鍵，再送一段字幕，看按鈕有沒有出現。
+  - 這次 push 也帶上了先前還沒推的 `4a8fd8b`（PM 與架構師規範）。
 - 等使用者：用真的帳號登入同步一次、用 Gemini 測試 key 上完一節。正式網域未定。
 - 下一步：用真的 key 在 `node tools/build-site.js --serve` 上完一節。Zephyr 版之後沿用 `core/` 和 `static/`。
 
@@ -393,6 +400,8 @@ repo 改 public，Pages 用 main 根目錄。取代先前「只留本機」。�
 
 ## Open TODOs
 
+- TODO（等使用者實測）: 用真的語音上課，在家教講話時往上捲，手機也試一次。
+
 - TODO（等使用者決定）: `reviews/2026-12-27-uiux/README.md` 的 5 項改版要做哪幾項，建議先做 1 和 4。
 
 - TODO（等使用者，開放給所有 Google 帳號之前）: 確認 Gemini 條款；Cloudflare、GitHub、Google 帳號開兩步驟驗證；Google Cloud 的 OAuth 改成 In production，權限只留 `drive.appdata`，JavaScript 來源拿掉 `localhost`。
@@ -421,6 +430,6 @@ repo 改 public，Pages 用 main 根目錄。取代先前「只留本機」。�
 ## Handoff summary
 
 Read first: `tools/chapter-brief.md`、各章 `codestory/*/progress.md`。
-Current priority: 面板拖曳寬度已上線，等使用者選改版提案的項目。`fix/uiux-and-quiz-sync` 和 `fix/security-hardening` 都已合併並部署，剩手機實機試用，以及開放所有 Google 帳號前的後台設定（見 Open TODOs 第一項）。接著完成 `pm/BRIEF.md` 的訪談（用 `/interview`）。發版時留下的事見「2026-12-26：發版前收尾」。26 章和全書補圖都已完成。2026-12-25 複審找到的 16 個 P1 已修，見 `reviews/2026-12-25/README.md`。只剩 Open TODOs 裡等使用者決定的項目。
+Current priority: 面板拖曳寬度和對話區不搶捲軸都已上線，等使用者選改版提案的項目。`fix/uiux-and-quiz-sync` 和 `fix/security-hardening` 都已合併並部署，剩手機實機試用，以及開放所有 Google 帳號前的後台設定（見 Open TODOs 第一項）。接著完成 `pm/BRIEF.md` 的訪談（用 `/interview`）。發版時留下的事見「2026-12-26：發版前收尾」。26 章和全書補圖都已完成。2026-12-25 複審找到的 16 個 P1 已修，見 `reviews/2026-12-25/README.md`。只剩 Open TODOs 裡等使用者決定的項目。
 Do not repeat: 不要用 `~/Desktop/linux` 當原始碼；不要重寫 progress.md 標完成的回。
 Next action: 使用者試真實麥克風、改 `~/.gitconfig` 的 email、必要時跑「待跑實驗」。章節完成條件：SPEC §5，且經沒寫過它的 subagent 審查、P1 修完、README 有連結。
