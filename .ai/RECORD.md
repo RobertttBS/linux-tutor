@@ -3,7 +3,7 @@
 ## Current state
 
 Status: `v1.0.0` 已發版（2026-12-26）。`voice-tutor` 已合併到 main 並刪除。repo 是公開的，push main 會直接更新線上頁面，push 前要先問。
-Last meaningful update: 2026-12-27（`feat/resizable-panel-and-uiux-plan`：面板拖曳寬度與改版提案，未合併）；2026-12-27（`fix/security-hardening` 已合併到 main、push 並部署到 Cloudflare）；2026-12-27（`fix/uiux-and-quiz-sync` 已合併到 main、push 並部署到 Cloudflare）；2026-12-26（安裝 PM agent）
+Last meaningful update: 2026-12-27（`feat/resizable-panel-and-uiux-plan`：面板拖曳寬度與改版提案，已合併到 main、push 並部署到 Cloudflare）；2026-12-27（`fix/security-hardening` 已合併到 main、push 並部署到 Cloudflare）；2026-12-27（`fix/uiux-and-quiz-sync` 已合併到 main、push 並部署到 Cloudflare）；2026-12-26（安裝 PM agent）
 Current milestone: 無
 Current blocking issue: 無
 
@@ -46,8 +46,10 @@ Current blocking issue: 無
   - 已驗證：`node --test` 402 項通過，`check-site.js` 254 頁 0 個問題；線上 436 個檔案和 `dist/` 逐位元組相同，而且都有 HSTS 標頭。部署後約 1 分鐘內，部分邊緣節點還會回舊內容，檢查要等一下再做。
   - 未驗證：真實 Drive 的配額錯誤、Safari、Firefox、手機實機。
   - 未確認：Gemini 條款寫明不供消費者使用，也不能用在未滿 18 歲的人可能會用的服務，自帶 key 的語音家教是否符合。
-- 2026-12-27（使用者要求，branch `feat/resizable-panel-and-uiux-plan`，未合併、未 push、未部署）：電腦上可以拖曳家教面板左緣調整寬度，規則寫在 `tutor/SPEC.md`「面板寬度可以調整」。
+- 2026-12-27（使用者要求，`feat/resizable-panel-and-uiux-plan`，`2909057`；使用者授權後快轉合併到 main、push，並部署到 https://linux-tutor.zephyr-tutor.workers.dev，Version ID `51c2610b-5918-4741-884e-55b2c28a4766`，分支已刪除）：電腦上可以拖曳家教面板左緣調整寬度，規則寫在 `tutor/SPEC.md`「面板寬度可以調整」。
   - 決策：範圍 320～720px，至少留 480px 給正文。目錄是否收起改看正文剩下的寬度（960px），預設寬度下的分界和原本的 1360px 相同。面板小於約 380px 時控制列可以折成兩排，因為電腦的高度夠。
+  - 已驗證：`node --test` 403 項通過，`check-site.js` 254 頁 0 個問題；線上 436 個檔案和 `dist/` 逐位元組相同，而且都有 HSTS 標頭；`.env`、`.ai/`、`pm/`、`reviews/` 回 404；在線上用 Chrome 拖曳到 540px，重新整理後還在，390px 寬沒有把手。
+  - 未驗證：Safari、Firefox、觸控拖曳、手機實機、真的 Gemini 上課時拖曳。
   - 改版提案（未實作）：`reviews/2026-12-27-uiux/README.md`。
   - 發現的既有問題，沒有修：全新的瀏覽器第一次載入、IndexedDB 還在建立時就立刻重新載入，之後按「開始」會卡住，沒有錯誤訊息。main 上用自動化重現（5 次有 4 次），真人操作的機率未確認。修法方向：`static/db.mjs` 開資料庫加逾時和提示。
   - 完整測試和 `check-site.js` 不要同時跑：`live.test.js`、`site-browser.test.js` 有計時敏感的步驟，負載高時各有一項偶發失敗，單獨跑都通過。
@@ -391,7 +393,7 @@ repo 改 public，Pages 用 main 根目錄。取代先前「只留本機」。�
 
 ## Open TODOs
 
-- TODO（等使用者決定）: `feat/resizable-panel-and-uiux-plan` 是否合併和部署；`reviews/2026-12-27-uiux/README.md` 的 5 項要做哪幾項。
+- TODO（等使用者決定）: `reviews/2026-12-27-uiux/README.md` 的 5 項改版要做哪幾項，建議先做 1 和 4。
 
 - TODO（等使用者，開放給所有 Google 帳號之前）: 確認 Gemini 條款；Cloudflare、GitHub、Google 帳號開兩步驟驗證；Google Cloud 的 OAuth 改成 In production，權限只留 `drive.appdata`，JavaScript 來源拿掉 `localhost`。
 
@@ -419,6 +421,6 @@ repo 改 public，Pages 用 main 根目錄。取代先前「只留本機」。�
 ## Handoff summary
 
 Read first: `tools/chapter-brief.md`、各章 `codestory/*/progress.md`。
-Current priority: `feat/resizable-panel-and-uiux-plan` 等使用者試用後決定是否合併。`fix/uiux-and-quiz-sync` 和 `fix/security-hardening` 都已合併並部署，剩手機實機試用，以及開放所有 Google 帳號前的後台設定（見 Open TODOs 第一項）。接著完成 `pm/BRIEF.md` 的訪談（用 `/interview`）。發版時留下的事見「2026-12-26：發版前收尾」。26 章和全書補圖都已完成。2026-12-25 複審找到的 16 個 P1 已修，見 `reviews/2026-12-25/README.md`。只剩 Open TODOs 裡等使用者決定的項目。
+Current priority: 面板拖曳寬度已上線，等使用者選改版提案的項目。`fix/uiux-and-quiz-sync` 和 `fix/security-hardening` 都已合併並部署，剩手機實機試用，以及開放所有 Google 帳號前的後台設定（見 Open TODOs 第一項）。接著完成 `pm/BRIEF.md` 的訪談（用 `/interview`）。發版時留下的事見「2026-12-26：發版前收尾」。26 章和全書補圖都已完成。2026-12-25 複審找到的 16 個 P1 已修，見 `reviews/2026-12-25/README.md`。只剩 Open TODOs 裡等使用者決定的項目。
 Do not repeat: 不要用 `~/Desktop/linux` 當原始碼；不要重寫 progress.md 標完成的回。
 Next action: 使用者試真實麥克風、改 `~/.gitconfig` 的 email、必要時跑「待跑實驗」。章節完成條件：SPEC §5，且經沒寫過它的 subagent 審查、P1 修完、README 有連結。
