@@ -117,10 +117,13 @@ const lists = lessons => {
 };
 const linkTo = ([l, n]) => `<a href="${esc(href(l, n))}">${l.ch}-${l.no} ${esc(l.title)}，第 ${n} 節</a>`;
 
+/** 進度卡唯一的主按鈕 */
+const go = ([l, n], started) => `<p class="tp-go"><a class="tq-btn main" href="${esc(href(l, n))}">${started ? `接著學 ${l.ch}-${l.no}` : `從 ${l.ch}-${l.no} 開始`}</a><span>${esc(l.title)}${n > 1 ? `，第 ${n} 節` : ''}</span></p>`;
+
 function overview(lessons, whole) {
   const c = sum(lessons), { review, next } = lists(lessons), started = c.passed + c.review > 0;
   return `<div class="tp-row">${bar(c)}</div>${api.error ? `<p class="tp-err">${esc(api.error)}</p>` : ''}
-    ${next ? `<p><b>${started ? '接著學' : '從這裡開始'}：</b>${linkTo(next)}</p>` : ''}
+    ${next ? go(next, started) : ''}
     ${review.length ? `<details${review.length <= 5 ? ' open' : ''}><summary>待複習 ${review.length} 節</summary><ul>${review.map(x => `<li>${linkTo(x)}</li>`).join('')}</ul></details>` : ''}
     ${whole ? '' : `<p><a href="${ROOT}codestory/index.html">看全書進度</a></p>`}
     ${STATIC ? `<p>${esc(api.sync)} <a href="${ROOT}settings.html">同步、備份與 API key</a></p>` : ''}`;
@@ -146,6 +149,8 @@ if (index.whole) {
     const row = node('<div class="tp-row"></div>'); a.closest('.ch').append(row); rows.push([row, [l]]);
   });
 }
+/** 現在該學的那一章，全書進度頁用來決定展開哪一章 */
+api.nextChapter = () => lists(index.lessons).next?.[0].ch;
 api.onChange(draw); api.refreshView = draw;
 draw();
 })();

@@ -95,9 +95,10 @@ ${tokens(repo)}*{box-sizing:border-box}
 html{color-scheme:light dark} html[data-theme=light]{color-scheme:light} html[data-theme=dark]{color-scheme:dark}
 body{margin:0;background:var(--bg);color:var(--ink);overflow-wrap:anywhere;font:16px/1.7 "Segoe UI","Microsoft JhengHei","PingFang TC",system-ui,sans-serif}
 a{color:var(--accent)} a:focus-visible,button:focus-visible,summary:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
-.top{position:sticky;top:0;z-index:5;display:flex;align-items:center;justify-content:space-between;padding:4px 16px;background:var(--panel);border-bottom:1px solid var(--line)}
+.top{position:sticky;top:0;z-index:5;display:flex;gap:4px 16px;align-items:center;padding:4px 16px;background:var(--panel);border-bottom:1px solid var(--line)}
 .top a,.top button{display:inline-flex;align-items:center;min-height:40px;font-size:14px;text-decoration:none}
-.top button{padding:0 14px;border:1px solid var(--line);border-radius:999px;background:transparent;color:var(--ink2);font-family:inherit;cursor:pointer}
+.top a:first-child{margin-right:auto} .top a[aria-current]{color:var(--ink);font-weight:700} html:not([data-tutor=static]) .site-only{display:none}
+.top button{margin-left:auto;padding:0 14px;border:1px solid var(--line);border-radius:999px;background:transparent;color:var(--ink2);font-family:inherit;cursor:pointer}
 main{max-width:1000px;margin:0 auto;padding:24px 16px 80px}
 h1{margin:0;font-size:28px;line-height:1.3}
 .jump{display:flex;flex-wrap:wrap;gap:6px;margin-top:16px}
@@ -107,32 +108,37 @@ h1{margin:0;font-size:28px;line-height:1.3}
 .c h2{margin:0;font-size:18px;line-height:1.5}
 .c h2 a,.c li a{display:flex;align-items:center;gap:10px;min-height:40px;color:var(--ink);text-decoration:none}
 .c h2 a:hover,.c li a:hover{color:var(--accent)}
+.c h2{display:flex;gap:8px} .c h2 a{flex:1;min-width:0}
+.tg{display:none;flex:none;align-items:center;gap:6px;min-height:40px;padding:0 12px;border:1px solid var(--line);border-radius:999px;background:transparent;color:var(--ink2);font:inherit;font-size:14px;cursor:pointer}
+.tg::after{content:"";width:7px;height:7px;border:solid;border-width:0 2px 2px 0;transform:translateY(-2px) rotate(45deg)} .tg[aria-expanded=true]::after{transform:translateY(2px) rotate(225deg)}
 .c .no{flex:none;min-width:36px;color:var(--accent);font-size:14px;font-weight:700}
 .c .tp-row{margin-top:0}
 .c ul{margin:8px 0 0;padding:0;list-style:none;border-top:1px solid var(--line)}
 .c li{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:0 16px;align-items:center}
 .c li+li{border-top:1px solid var(--line)}
 @media(max-width:760px){h1{font-size:24px} .c{padding:12px 14px} .c li{grid-template-columns:minmax(0,1fr);padding:4px 0 8px} .c li .tp-row{padding-left:46px}}
-@media print{.top,.jump{display:none} body{background:#fff} :root,:root[data-theme="dark"],:root:not([data-theme="light"])${tokens(repo).match(/\{[^}]*\}/)[0]}}
+/* 手機上 150 回太長，只展開目前這一章 */
+@media screen and (max-width:760px){.tg{display:inline-flex} .c.shut ul{display:none}}
+@media print{.top,.jump,.tg{display:none} body{background:#fff} :root,:root[data-theme="dark"],:root:not([data-theme="light"])${tokens(repo).match(/\{[^}]*\}/)[0]}}
 </style>
 </head>
 <body>
-<div class="top"><a id="home" href="../">回首頁</a><button id="theme" type="button">切換深淺色</button></div>
+<nav class="top" aria-label="網站"><a id="home" href="../">首頁</a><a href="index.html" aria-current="page">進度</a><a class="site-only" href="../settings.html">設定</a><button id="theme" type="button" title="切換深淺色">主題</button></nav>
 <main>
 <h1>全書學習進度</h1>
 <div data-tp-top></div>
 <nav class="jump" aria-label="跳到某一章">${chapters.map(c => `<a href="#ch${c.ch}">Ch${c.ch}</a>`).join('')}</nav>
 ${chapters.map(c => `<section class="c" id="ch${c.ch}">
-<h2><a href="${esc(c.dir)}/index.html"><span class="no">Ch${c.ch}</span><span>${esc(c.title)}</span></a></h2>
+<h2><a href="${esc(c.dir)}/index.html"><span class="no">Ch${c.ch}</span><span>${esc(c.title)}</span></a><button type="button" class="tg" aria-expanded="true" aria-controls="ul${c.ch}" aria-label="Ch${c.ch} 的 ${c.lessons.length} 回">${c.lessons.length} 回</button></h2>
 <div class="tp-row" data-tp-ch="${c.ch}"></div>
-<ul>
+<ul id="ul${c.ch}">
 ${c.lessons.map(l => `<li><a href="${esc(l.id)}.html"><span class="no">${l.ch}-${l.no}</span><span>${esc(l.title)}</span></a><div class="tp-row" data-tp-id="${esc(l.id)}"></div></li>`).join('\n')}
 </ul>
 </section>`).join('\n')}
 </main>
 <script>
 // 本機服務的 / 是 API key 版的選課頁，不是首頁
-if (['localhost', '127.0.0.1'].includes(location.hostname)) document.getElementById('home').style.visibility = 'hidden';
+if (document.documentElement.dataset.tutor !== 'static' && ['localhost', '127.0.0.1'].includes(location.hostname)) document.getElementById('home').style.visibility = 'hidden';
 document.getElementById('theme').onclick = () => {
   const root = document.documentElement;
   const dark = root.dataset.theme ? root.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
@@ -142,6 +148,19 @@ document.getElementById('theme').onclick = () => {
 window.TUTOR_INDEX = ${safeJson({ whole: true, lessons })};
 </script>
 <script src="../tutor/web/progress.js" data-root="../"></script>
+<script>
+// 手機上每章預設收合，只展開目前這一章。讀者自己開關過之後就不再自動換
+(() => {
+  const open = (s, on) => { s.classList.toggle('shut', !on); s.querySelector('.tg').setAttribute('aria-expanded', String(on)); };
+  const all = [...document.querySelectorAll('.c')], byHash = h => all.find(s => '#' + s.id === h);
+  let mine = false;
+  const auto = () => { if (mine) return; const now = byHash(location.hash) || byHash('#ch' + TutorProgress.nextChapter()); all.forEach(s => open(s, s === now)); };
+  all.forEach(s => s.querySelector('.tg').addEventListener('click', () => { mine = true; open(s, s.classList.contains('shut')); }));
+  document.querySelector('.jump').addEventListener('click', ev => { const s = ev.target.closest('a') && byHash(ev.target.closest('a').hash); if (s) { mine = true; open(s, true); } });
+  TutorProgress.onChange(auto); auto();
+  byHash(location.hash)?.scrollIntoView(); // 收合之後位置變了
+})();
+</script>
 ${END}
 </body>
 </html>
