@@ -3,7 +3,7 @@
 ## Current state
 
 Status: `v1.0.0` 已發版（2026-12-26）。`voice-tutor` 已合併到 main 並刪除。repo 是公開的，push main 會直接更新線上頁面，push 前要先問。
-Last meaningful update: 2026-12-27（`fix/uiux-and-quiz-sync` 已合併到 main、push 並部署到 Cloudflare）；2026-12-26（安裝 PM agent）
+Last meaningful update: 2026-12-27（`fix/security-hardening` 已合併到 main、push 並部署到 Cloudflare）；2026-12-27（`fix/uiux-and-quiz-sync` 已合併到 main、push 並部署到 Cloudflare）；2026-12-26（安裝 PM agent）
 Current milestone: 無
 Current blocking issue: 無
 
@@ -40,6 +40,12 @@ Current blocking issue: 無
   - `tools/build-site.js` 頁尾衝突由使用者決定兩邊都保留：隱私說明連結加商標聲明。
   - 已驗證：`node --test` 400 項通過，`check-site.js` 254 頁 0 個問題，`tutor/check.js` 150 回通過；線上 436 個檔案和 `dist/` 逐位元組相同（`_headers` 是設定檔，不對外提供），`.env`、`.ai/`、`pm/` 回 404。
   - 分支和 worktree 依使用者指示保留。
+- 2026-12-27（使用者要求的資安評估與加固）：`fix/security-hardening`（`070e8e7`）快轉合併到 main、push，並部署到 https://linux-tutor.zephyr-tutor.workers.dev（Version ID `536c0469-4196-4238-bbf9-82280608362c`）。分支已刪除。
+  - 決策：不加 Turnstile 或 reCAPTCHA。網站沒有 Worker 程式、資料庫或站主付費的 key，沒有要保護的資源，也沒有伺服器能驗證 token。之後若站主代付 Gemini、新增會寫入資料的 API、開放留言或寄信，再重新評估，並先做每帳號配額、rate limit 和費用上限。
+  - 修改：`_headers` 加 HSTS（一年）；部署指令固定用 `wrangler@4.177.0`；Drive 的 403 分出配額、空間滿和權限，429 視為配額；同步失敗後等 1、2、4、8 分鐘再試，最多 16 分鐘，成功後從頭算；貼 key 的表單提醒限制 key 用途並設每月用量上限。
+  - 已驗證：`node --test` 402 項通過，`check-site.js` 254 頁 0 個問題；線上 436 個檔案和 `dist/` 逐位元組相同，而且都有 HSTS 標頭。部署後約 1 分鐘內，部分邊緣節點還會回舊內容，檢查要等一下再做。
+  - 未驗證：真實 Drive 的配額錯誤、Safari、Firefox、手機實機。
+  - 未確認：Gemini 條款寫明不供消費者使用，也不能用在未滿 18 歲的人可能會用的服務，自帶 key 的語音家教是否符合。
 - 等使用者：用真的帳號登入同步一次、用 Gemini 測試 key 上完一節。正式網域未定。
 - 下一步：用真的 key 在 `node tools/build-site.js --serve` 上完一節。Zephyr 版之後沿用 `core/` 和 `static/`。
 
@@ -380,6 +386,8 @@ repo 改 public，Pages 用 main 根目錄。取代先前「只留本機」。�
 
 ## Open TODOs
 
+- TODO（等使用者，開放給所有 Google 帳號之前）: 確認 Gemini 條款；Cloudflare、GitHub、Google 帳號開兩步驟驗證；Google Cloud 的 OAuth 改成 In production，權限只留 `drive.appdata`，JavaScript 來源拿掉 `localhost`。
+
 - TODO（等使用者實測）: `fix/uiux-and-quiz-sync` 的改版已上線，用手機實機（含開鍵盤時）看過家教面板。
 
 - TODO（等使用者實測登入和 Gemini key）: 網站版的真實連線驗證，見「網站版家教」。
@@ -404,6 +412,6 @@ repo 改 public，Pages 用 main 根目錄。取代先前「只留本機」。�
 ## Handoff summary
 
 Read first: `tools/chapter-brief.md`、各章 `codestory/*/progress.md`。
-Current priority: `fix/uiux-and-quiz-sync` 已合併並部署，剩手機實機試用。接著完成 `pm/BRIEF.md` 的訪談（用 `/interview`）。發版時留下的事見「2026-12-26：發版前收尾」。26 章和全書補圖都已完成。2026-12-25 複審找到的 16 個 P1 已修，見 `reviews/2026-12-25/README.md`。只剩 Open TODOs 裡等使用者決定的項目。
+Current priority: `fix/uiux-and-quiz-sync` 和 `fix/security-hardening` 都已合併並部署，剩手機實機試用，以及開放所有 Google 帳號前的後台設定（見 Open TODOs 第一項）。接著完成 `pm/BRIEF.md` 的訪談（用 `/interview`）。發版時留下的事見「2026-12-26：發版前收尾」。26 章和全書補圖都已完成。2026-12-25 複審找到的 16 個 P1 已修，見 `reviews/2026-12-25/README.md`。只剩 Open TODOs 裡等使用者決定的項目。
 Do not repeat: 不要用 `~/Desktop/linux` 當原始碼；不要重寫 progress.md 標完成的回。
 Next action: 使用者試真實麥克風、改 `~/.gitconfig` 的 email、必要時跑「待跑實驗」。章節完成條件：SPEC §5，且經沒寫過它的 subagent 審查、P1 修完、README 有連結。
