@@ -29,8 +29,8 @@ node tools/build-site.js --serve   # 預覽：http://localhost:4180/
 
 ```bash
 node tools/build-site.js && node tools/check-site.js
-npx wrangler login
-npx wrangler deploy     # 會公開到網路上
+npx wrangler@4.177.0 login
+npx wrangler@4.177.0 deploy     # 會公開到網路上
 ```
 
 設定在根目錄的 `wrangler.jsonc`。自訂網域在 Cloudflare 後台的 Worker 設定加上。第一次建議先用預覽網址，並用 Cloudflare Access 限制誰能看。

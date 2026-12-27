@@ -75,6 +75,15 @@ test('Drive：檔案壞掉、權限不足、斷線時說明原因，不動本機
   g.fail = 'net'; await assert.rejects(run(), /連不到/);
   assert.equal(a.data[ID][1].s, 'passed');
 });
+test('Drive：403 分得出配額、空間滿和權限；429 是配額；看不懂的 403 當成權限', async () => {
+  const ask = (status, body) => createDrive({ token: 'tok', fetchImpl: async () => new Response(body, { status }) }).list('x').then(() => null, e => e);
+  const why = reason => JSON.stringify({ error: { errors: [{ domain: 'x', reason, message: '' }], code: 403, message: '' } });
+  for (const [status, body, re] of [
+    [403, why('rateLimitExceeded'), /更多請求/], [403, why('userRateLimitExceeded'), /更多請求/], [403, why('dailyLimitExceeded'), /更多請求/], [429, why('rateLimitExceeded'), /更多請求/], [429, '', /更多請求/],
+    [403, why('storageQuotaExceeded'), /空間滿了/],
+    [403, why('insufficientFilePermissions'), /權限/], [403, '{}', /權限/], [403, '<html>', /權限/], [403, 'null', /權限/], [403, '{"error":{"errors":[]}}', /權限/],
+  ]) { const e = await ask(status, body); assert.equal(e?.name, 'Error', body); assert.match(e.message, re, `${status} ${body}`); assert.equal(e.status, status); }
+});
 test('Drive：只要求應用程式資料夾，token 只放在標頭', async () => {
   const g = fakeDrive(); await syncProgress({ drive: driveOf(g), course: 'linux', progress: device({ [ID]: { 1: m('passed', 1) } }) });
   assert.ok(g.log.length >= 2);
@@ -130,6 +139,24 @@ test('登入：刪除會等進行中的同步做完，其他分頁不會又傳�
 });
 
 // ---- 瀏覽器裡的課堂 ----
+test('同步失敗：重試間隔每次加倍，有上限；有新進度也不會提早或延後；成功後從頭算', async t => {
+  const r = await tabs(t), a = await r.open(), MIN = 60000; let changed; r.P.onChange = f => { changed = f; };
+  assert.deepEqual([1, 2, 3, 4, 5, 6, 2000].map(n => a.m.retryDelay(n, () => 0) / MIN), [1, 2, 4, 8, 16, 16, 16]);
+  assert.equal(a.m.retryDelay(1, () => 1), 0.8 * MIN);
+  await a.on().signedIn(r.inA); a.m.watch();
+  // 只攔下 sync.mjs 排的重試，其他計時器照常
+  const real = globalThis.setTimeout, waits = []; t.after(() => { globalThis.setTimeout = real; });
+  globalThis.setTimeout = (f, ms, ...x) => (f === a.m.sync ? (waits.push(ms), undefined) : real(f, ms, ...x));
+  t.mock.method(Math, 'random', () => 0);
+  const next = async () => { waits.length = 0; await a.m.sync(); return waits.map(ms => Math.round(ms / 1000)); };
+  r.P.replace(one(ID)); r.A.fail = 429;
+  for (const s of [60, 120, 240, 480, 960, 960]) assert.deepEqual(await next(), [s]);
+  assert.equal(a.m.state().state, 'error');
+  waits.length = 0; t.mock.method(Date, 'now', (now => () => now + 100000)(Date.now())); changed(); assert.equal(Math.round(waits[0] / 1000), 860, '等待中有新進度，仍在原本的時間重試');
+  r.A.fail = null; assert.deepEqual(await next(), []); assert.equal(a.m.state().state, 'done'); assert.deepEqual(r.has(r.A), [ID]);
+  r.A.fail = 500; assert.deepEqual(await next(), [60], '成功後從 1 分鐘重新算');
+});
+
 const memory = () => { const d = { lessons: new Map(), notes: new Map() }, k = { lessons: 'bank', notes: 'file' }; return { d, get: async (s, i) => structuredClone(d[s].get(i)), put: async (s, v) => { d[s].set(v[k[s]], structuredClone(v)); }, del: async (s, i) => { d[s].delete(i); } }; };
 function rig(over = {}) {
   const marks = [], db = memory();
@@ -232,6 +259,7 @@ test('發佈：只有白名單的檔案，沒有內部資料；多出來的檔�
   const plant = (f, text, re) => { const p = path.join(out, f), old = fs.existsSync(p) && fs.readFileSync(p); fs.mkdirSync(path.dirname(p), { recursive: true }); fs.writeFileSync(p, old ? old + text : text); assert.throws(() => audit(out), re, f); if (old) fs.writeFileSync(p, old); else fs.rmSync(p); };
   plant('.env', 'x', /\.env 不在/); plant('.ai/RECORD.md', 'x', /RECORD\.md 不在/); plant('pm/BRIEF.md', 'x', /BRIEF\.md 不在/); plant('tutor/server.js', 'x', /server\.js 不在/);
   plant('tutor/web/quiz.js', `// AIza${'a'.repeat(35)}`, /像金鑰/); plant('index.html', '<a href="/nope.html">', /nope\.html 不存在/);
+  assert.match(fs.readFileSync(path.join(out, '_headers'), 'utf8'), /^\/\*\n(?:  .+\n)*  Strict-Transport-Security: max-age=31536000\n/m);
   assert.equal(audit(out), count);
 });
 test('發佈：沒有加進 git 的檔案不會跟著發佈', t => {

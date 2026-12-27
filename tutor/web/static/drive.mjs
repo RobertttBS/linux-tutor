@@ -1,12 +1,19 @@
 // Google Drive 的應用程式資料夾：只看得到自己這個 app 存的檔案，看不到使用者的其他檔案
 export class DriveError extends Error { constructor(msg, status) { super(msg); this.status = status; } }
 
+/** 403 可能是權限，也可能是配額。原因寫在 error.errors[0].reason；429 一定是配額 */
+const BUSY = new Set(['rateLimitExceeded', 'userRateLimitExceeded', 'dailyLimitExceeded']);
+const reasonOf = r => r.json().then(j => j.error.errors[0].reason, () => '').catch(() => '');
+
 export function createDrive({ token, base = 'https://www.googleapis.com', fetchImpl = (...a) => fetch(...a) }) {
   async function call(path, opts = {}) {
     const r = await fetchImpl(base + path, { ...opts, headers: { ...opts.headers, authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(20000) })
       .catch(() => { throw new DriveError('連不到 Google Drive，請檢查網路', 0); });
     if (r.ok) return r;
     if (r.status === 401) throw new DriveError('Google 登入過期了，請再登入一次', 401);
+    const reason = r.status === 403 ? await reasonOf(r) : '';
+    if (r.status === 429 || BUSY.has(reason)) throw new DriveError('Google Drive 暫時不接受更多請求，請稍後再試', r.status);
+    if (reason === 'storageQuotaExceeded') throw new DriveError('你的 Google 雲端空間滿了，清出空間後再同步', 403);
     if (r.status === 403) throw new DriveError('Google 不允許存取。登入時要勾選存取應用程式資料的權限', 403);
     throw new DriveError(`Google Drive 回應 ${r.status}，請稍後再試`, r.status);
   }

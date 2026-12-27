@@ -11,7 +11,7 @@ const store = (s, k, v) => { try { if (v) s().setItem(k, JSON.stringify(v)); els
 const tab = () => sessionStorage, device = () => localStorage;
 export const configured = !!SITE.googleClientId;
 
-let error = '', busy = null;
+let error = '', busy = null, fails = 0, retryAt = 0; // fails：連續失敗幾次；retryAt：這之前不自動重試
 const fns = new Set();
 export const onState = f => { fns.add(f); };
 const session = () => { const s = load(tab, SESSION); return s.token && s.exp > Date.now() ? s : null; };
@@ -38,7 +38,7 @@ const setSession = (s, more) => { if (mine(s)) store(tab, SESSION, { ...session(
 export async function signedIn({ token, expiresIn }) {
   const account = await drive(token).account();
   store(tab, SESSION, { token, exp: Date.now() + (expiresIn - 60) * 1000, account: account.id, name: account.name });
-  error = '';
+  error = ''; fails = 0;
   await sync({ byUser: true });
 }
 /** how：merge 把這台的進度併進新帳號；replace 改用新帳號的進度。真的換成功之前，都還是「等使用者選」 */
@@ -60,11 +60,12 @@ export function sync({ byUser = false, how = null } = {}) {
         setSession(s, { choose: false });
       };
       const text = await syncProgress({ drive: drive(s.token), course: COURSE.tag, progress: P, replace: how === 'replace', own });
-      store(device, LAST, { account: s.account, name: s.name, text, at: Date.now() }); error = '';
+      store(device, LAST, { account: s.account, name: s.name, text, at: Date.now() }); error = ''; fails = 0;
     } catch (e) {
       if (!mine(s)) return;
       if (e.status === 401) store(tab, SESSION, null);
       error = e.message.replace(/。$/, '');
+      retryAt = Date.now() + retryDelay(++fails);
     }
   };
   busy = locked(once).finally(() => { busy = null; tell(); later(); });
@@ -74,7 +75,7 @@ export function sync({ byUser = false, how = null } = {}) {
 /** 兩個分頁同時同步會互相蓋掉 */
 const locked = f => (navigator.locks ? navigator.locks.request('tutor-sync', f) : f());
 /** 只忘掉這台的登入。不撤銷授權，因為撤銷可能讓 Google 刪掉雲端的進度 */
-export function signOut() { store(tab, SESSION, null); error = ''; tell(); }
+export function signOut() { store(tab, SESSION, null); error = ''; fails = 0; tell(); }
 /** 留著帳號：之後換別的帳號登入，還是要先問 */
 export async function removeCloud() {
   const s = session(); if (!s) throw new Error('請先登入');
@@ -85,8 +86,10 @@ export async function removeCloud() {
   signOut();
 }
 
+/** 第 n 次連續失敗後等多久：1、2、4、8 分鐘，最多 16 分鐘。隨機少等最多兩成，大家才不會同時重試 */
+export const retryDelay = (n, random = Math.random) => Math.min(60000 * 2 ** (n - 1), 16 * 60000) * (1 - random() * 0.2);
 let timer = null;
-const later = () => { const s = state().state; if (!['pending', 'error'].includes(s)) return; clearTimeout(timer); timer = setTimeout(sync, s === 'error' ? 60000 : SITE.syncDelay ?? 5000); }; // 斷線過一分鐘再試
+const later = () => { clearTimeout(timer); const s = state().state; if (['pending', 'error'].includes(s)) timer = setTimeout(sync, s === 'error' ? Math.max(0, retryAt - Date.now()) : SITE.syncDelay ?? 5000); };
 /** 每一頁都會呼叫：打開時同步一次，之後有變更就在 5 秒後同步 */
 export function watch() {
   P.onChange(() => { tell(); later(); });
