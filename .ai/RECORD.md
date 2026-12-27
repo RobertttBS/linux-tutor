@@ -3,11 +3,11 @@
 ## Current state
 
 Status: `v1.0.0` 已發版（2026-12-26）。`voice-tutor` 已合併到 main 並刪除。repo 是公開的，push main 會直接更新線上頁面，push 前要先問。
-Last meaningful update: 2026-12-26（發版）
+Last meaningful update: 2026-12-27（網站版家教合併到 main）；2026-12-26（安裝 PM agent）
 Current milestone: 無
 Current blocking issue: 無
 
-## 網站版家教（branch `feat/cloudflare-static-tutor`，2026-12-27）
+## 網站版家教（2026-12-27 合併到 main，branch 已刪除）
 
 目標：部署到 Cloudflare Workers Static Assets，使用者自帶 Gemini key，進度可同步到自己的 Google Drive。規格：`tutor/SPEC.md` §13。建置與部署：`site/README.md`。
 - 已完成：`dist/` 建置、共用核心 `tutor/web/core/`、瀏覽器版課堂 `tutor/web/static/`、Drive 同步、CSP、隱私說明。獨立審查的 18 項已處理，各有對應的修正。
@@ -29,7 +29,7 @@ Current blocking issue: 無
   - 問要不要自己按結束時，家教請使用者按「結束並存筆記」；道別最多等 48 秒，不切斷在句子中間。
   - 面板新增「允許直接插話」（預設自動偵測，選擇記在瀏覽器）和「跳過這一節」（最後一節不顯示）。
   - 未驗證：真的 Gemini 語音、用喇叭直接插話時的回音程度。
-- 等使用者：用真的帳號登入同步一次、用 Gemini 測試 key 上完一節。正式網域未定。沒有 push，也沒有合併到 main。
+- 等使用者：用真的帳號登入同步一次、用 Gemini 測試 key 上完一節。正式網域未定。
 - 下一步：用真的 key 在 `node tools/build-site.js --serve` 上完一節。Zephyr 版之後沿用 `core/` 和 `static/`。
 
 ## Active goals
@@ -178,6 +178,15 @@ Decision: 順序 Ch2 → Ch1 → Ch3 → … → Ch17。
 Reason: Ch2 最能定調「課本對照工程」的寫法。
 Impact: Open TODOs。
 Verification: 不適用。
+
+### 2026-12-26: 安裝 PM agent（pm-init）
+
+Status: Accepted（使用者要求）
+Context: 使用者要用 pm-init 初始化 `pm/`。
+Decision: 裝 `.claude/agents/pm.md` 和 `interview`、`ui-ux`、`architect`、`perf-review` 四個 skill。`pm/` 只放一個階段的需求與任務，專案進度仍記在這裡。`STATUS.md`、`INBOX.md`、`DECISIONS.md` 由 PM 開工時建立，現在不建，因為 PM 看到 `STATUS.md` 會當成已開案。
+Reason: 照 pm-init 的流程。
+Impact: `.claude/`、`pm/`。
+Verification: 安裝腳本結束碼 0；`tutor` 測試 336 個全過，`tutor/check.js` 150 回通過。
 
 ## Recent completed work
 
@@ -335,7 +344,7 @@ repo 改 public，Pages 用 main 根目錄。取代先前「只留本機」。�
 - API key 版開兩個分頁時，開第二堂會結束並存下第一堂，舊分頁不會被通知；它之後的逐字稿要按「結束」才寫進檔案（不修，P3）。
 
 使用者在發版前決定（2026-12-26）：
-- 授權：工具程式 MIT，教材正文與題庫 CC BY-SA 4.0，引用的 kernel 原始碼維持 GPL-2.0。範圍寫在 `LICENSE`；`apps/`、`kernel/` 因為是 kernel module 和 patch，主 agent 定為 GPL-2.0。
+- 授權：工具程式 MIT（2026-12-27 使用者同意加入 `site/`），教材正文與題庫 CC BY-SA 4.0，引用的 kernel 原始碼維持 GPL-2.0。範圍寫在 `LICENSE`；`apps/`、`kernel/` 因為是 kernel module 和 patch，主 agent 定為 GPL-2.0。
 - 歷史裡的個人 email：保留公開歷史，不 force push；只把還沒 push 的 commit 改成 GitHub noreply。`~/.gitconfig` 的 email 要使用者自己改。
 
 ## 待跑實驗
@@ -362,6 +371,8 @@ repo 改 public，Pages 用 main 根目錄。取代先前「只留本機」。�
 
 - TODO（等使用者實測登入和 Gemini key）: 網站版的真實連線驗證，見「網站版家教」。
 
+- TODO（等使用者決定）: `pm/BRIEF.md` 是未確認的草稿，要先訪談定出下一階段目標，PM 才能開工。
+
 - TODO（選做）: 手機寬 390px 時要橫向滑動的圖，清單在 `reviews/2026-12-25/README.md` 跨章問題第 5 點。只改了 Ch7 `dec`、Ch9 `states`、Ch18 `gn`。
 
 - 2026-12-25 21:35：全書中英術語已統一（commit 1126ab0），取代下一條的「`user space` 保留」。剩下的「核心」都指 CPU core。原目標沒有未完成項目。
@@ -380,6 +391,6 @@ repo 改 public，Pages 用 main 根目錄。取代先前「只留本機」。�
 ## Handoff summary
 
 Read first: `tools/chapter-brief.md`、各章 `codestory/*/progress.md`。
-Current priority: 無。發版時留下的事見「2026-12-26：發版前收尾」。26 章和全書補圖都已完成。2026-12-25 複審找到的 16 個 P1 已修，見 `reviews/2026-12-25/README.md`。只剩 Open TODOs 裡等使用者決定的項目。
+Current priority: 完成 `pm/BRIEF.md` 的訪談（用 `/interview`）。發版時留下的事見「2026-12-26：發版前收尾」。26 章和全書補圖都已完成。2026-12-25 複審找到的 16 個 P1 已修，見 `reviews/2026-12-25/README.md`。只剩 Open TODOs 裡等使用者決定的項目。
 Do not repeat: 不要用 `~/Desktop/linux` 當原始碼；不要重寫 progress.md 標完成的回。
 Next action: 使用者試真實麥克風、改 `~/.gitconfig` 的 email、必要時跑「待跑實驗」。章節完成條件：SPEC §5，且經沒寫過它的 subagent 審查、P1 修完、README 有連結。
