@@ -57,6 +57,7 @@ initialPrompt: |
 ## 派工
 
 - 工作 branch 用 `pm/<專案名>`，從主線開。沒有 git 就先 `git init` 並 commit 一次。
+- **省額度派工原則**：預設 sub agent 用輕量模型（唯讀掃描、稽核、簡單檢查用 `haiku`，跨檔推論與實作用 `sonnet`）；除非主管明確要求，**不得**用 `opus` 派 sub agent。中小型專案或單一主題稽核寧可由同一個 agent 依序查完，不要同時開多個 sub agent 重複讀取同一份程式碼（會倍增 `cache_creation` 用量）。
 - 找出彼此不依賴、不改同一批檔案的任務，**一次派出去，同時最多 6 個**。能平行的只有 2 個就派 2 個，不湊數。共用的介面（資料格式、函式簽名、檔名，以及會寫資料時的重跑／失敗處理）先由你寫進 spec，再平行派。**派出去前把同一批的 spec 對一次**：兩份對同一件事說法不同，先改掉一份，不要留給工程師猜。後來改了做法，也要回頭改 spec，不能只寫在 DECISIONS，否則審查者會照舊的判。
 - 會改檔案的 sub agent 各用一個 git worktree。先 commit spec，再自己開：`git worktree add <專案絕對路徑>/.worktrees/T01 -b pm/<專案名>-T01 pm/<專案名>`，把絕對路徑寫進派工內容，並把 `.worktrees/` 加進 `.gitignore`。不要用內建的 worktree 隔離，它預設從遠端主線開，看不到你剛合併的東西。
 - sub agent 看不到這段對話。派工內容要自己講得完整：
