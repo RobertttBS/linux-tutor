@@ -23,7 +23,8 @@ const silent = { allow() {}, start() {}, stop() {}, release() {}, headphones: as
 document.body.insertAdjacentHTML('beforeend', `
 <button type="button" class="tv-open">語音家教</button>
 <button type="button" class="tq-btn main tv-back" hidden></button>
-<section class="tv" hidden aria-label="語音家教">
+<section class="tv" id="tv-panel" hidden aria-label="語音家教">
+  <div class="tv-grip" role="separator" tabindex="0" aria-orientation="vertical" aria-label="調整面板寬度" aria-controls="tv-panel" title="拖曳調整寬度，連按兩下還原"></div>
   <div class="tv-hd"><b>語音家教</b><span class="tv-st" role="status"></span><span class="tv-mic" hidden aria-hidden="true"><i></i></span><button type="button" class="tv-x" aria-label="收起面板">×</button></div>
   <div class="tv-body"></div>
   <div class="tv-ft"><select aria-label="從哪一節開始">${sections.map(s => `<option value="${s.n}">從第 ${s.n} 節開始：${fmt(s.title)}</option>`).join('')}</select>
@@ -57,12 +58,14 @@ const caption = (who, text) => {
 };
 
 // 版面重排時，讓讀者正在看的那一段留在原位
-function reflow(cls, on) {
-  if (document.body.classList.contains(cls) === on) return;
+function keepPlace(change) {
   const at = [...document.querySelectorAll('article h2, article p, article pre, article figure')].find(e => !e.closest('.tq') && e.getBoundingClientRect().top >= 56);
   const y = at && at.getBoundingClientRect().top;
-  document.body.classList.toggle(cls, on);
+  change();
   if (at) window.scrollBy({ top: at.getBoundingClientRect().top - y, behavior: 'instant' });
+}
+function reflow(cls, on) {
+  if (document.body.classList.contains(cls) !== on) keepPlace(() => document.body.classList.toggle(cls, on));
 }
 
 // 講解同步標示：找出目前這一段或那幾行，必要時捲到可見範圍內
@@ -203,7 +206,7 @@ function showParts(el, parts, num) {
   return () => first || el;
 }
 let badges = [];
-addEventListener('resize', () => badges.forEach(f => f()), { passive: true });
+addEventListener('resize', () => { fitWidth(); badges.forEach(f => f()); }, { passive: true }); // 先定好面板寬度，編號才放得準
 document.addEventListener('scroll', ev => { if (ev.target !== document) badges.forEach(f => f()); }, { passive: true, capture: true }); // 圖在窄螢幕可以左右捲
 function clearPoint() {
   badges = [];
@@ -296,6 +299,55 @@ addEventListener('keydown', ev => { if (ev.target?.tagName !== 'INPUT' && SCROLL
 addEventListener('click', ev => { if (ev.target?.closest?.('a[href^="#"]')) markScroll(ev); }); // 從目錄跳到別節
 addEventListener('scroll', scheduleBack, { passive: true });
 addEventListener('resize', scheduleBack, { passive: true });
+
+// 面板寬度：拖曳左緣，或用方向鍵。存的是使用者選的寬度；視窗變窄時只暫時縮小，不改掉它
+const WIDTH = 'tutor:panel-width', W = { min: 320, max: 720, base: 400, text: 480, step: 16 }; // text：至少留給正文的寬度
+const grip = $('.tv-grip'), canSize = matchMedia('(min-width:900px) and (min-height:500.02px)'), sideways = matchMedia('(min-width:560px) and (max-height:500px) and (orientation:landscape)');
+const maxWidth = () => Math.max(W.min, Math.min(W.max, innerWidth - W.text));
+const clampWidth = w => Math.round(Math.min(Math.max(w, W.min), maxWidth()));
+let wanted = W.base;
+try { const v = parseFloat(localStorage.getItem(WIDTH)); if (v >= W.min && v <= W.max) wanted = v; } catch { /* 讀不到就用預設寬度 */ }
+const saveWidth = () => { try { localStorage.setItem(WIDTH, wanted); } catch { /* 只在這一頁有效 */ } };
+function fitWidth() {
+  const w = clampWidth(wanted), c = document.body;
+  c.style.setProperty('--tv-user', `${w}px`);
+  c.classList.toggle('tv-tight', sideways.matches || (canSize.matches && innerWidth - w < 960)); // 放不下目錄和正文，就收起目錄
+  for (const [k, v] of [['valuemin', W.min], ['valuemax', maxWidth()], ['valuenow', w], ['valuetext', `${w} 像素`]]) grip.setAttribute(`aria-${k}`, v);
+}
+function setWidth(w) {
+  wanted = clampWidth(w);
+  keepPlace(fitWidth);
+  badges.forEach(f => f()); scheduleBack();
+}
+let drag = null; // { x, w, to, raf }
+const dragTo = () => { drag.raf = 0; setWidth(drag.to); };
+grip.addEventListener('pointerdown', ev => {
+  if (ev.button || !ev.isPrimary) return;
+  grip.setPointerCapture(ev.pointerId);
+  drag = { x: ev.clientX, w: clampWidth(wanted), to: null, raf: 0 };
+  document.body.classList.add('tv-drag');
+});
+grip.addEventListener('pointermove', ev => {
+  if (!drag || (drag.to === null && ev.clientX === drag.x)) return;
+  drag.to = drag.w + drag.x - ev.clientX;
+  if (!drag.raf) drag.raf = requestAnimationFrame(dragTo); // 每一格最多重排一次
+});
+grip.addEventListener('lostpointercapture', () => { // 放開和被系統中斷都會到這裡
+  if (!drag) return;
+  if (drag.raf) { cancelAnimationFrame(drag.raf); dragTo(); }
+  if (drag.to !== null) saveWidth(); // 只是點一下，不改存著的寬度
+  drag = null; document.body.classList.remove('tv-drag');
+});
+grip.addEventListener('dblclick', () => { setWidth(W.base); saveWidth(); });
+grip.addEventListener('keydown', ev => {
+  if (ev.ctrlKey || ev.metaKey || ev.altKey) return;
+  const now = clampWidth(wanted), by = W.step * (ev.shiftKey ? 4 : 1);
+  const to = { ArrowLeft: now + by, ArrowRight: now - by, Home: W.min, End: W.max, Enter: W.base }[ev.key]; // 往左是把分隔線往左移，面板變寬
+  if (to === undefined) return;
+  ev.preventDefault(); setWidth(to); saveWidth();
+});
+fitWidth();
+
 back.addEventListener('click', () => { const el = homeEl(); userScrollAt = 0; moving(); if (el) scrollToEl(el); back.hidden = true; });
 
 let card = null, where = null, claudeLessonId = null;

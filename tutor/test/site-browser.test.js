@@ -337,3 +337,57 @@ test('網站版：首頁的主按鈕、頂列入口，手機上進度頁只展�
     assert.match(await b.js(`document.querySelector('#crumb').textContent`), /Ch2/);
   });
 });
+
+test('網站版：拖曳和鍵盤調整家教面板寬度；有上下限、記得住；手機版面不受影響', { skip, timeout: 120000 }, async t => {
+  const s = await site(t), url = `${s.url}/codestory/${ID}`, bank = require(`../bank/${ID}.json`), wide = { width: 1440, height: 900, theme: 'light' };
+  await browser(async b => {
+    const p = driver(b);
+    const state = () => b.js(`(()=>{const g=document.querySelector('.tv-grip'),r=document.querySelector('.tv').getBoundingClientRect(),a=document.querySelector('article').getBoundingClientRect(),n=k=>+g.getAttribute('aria-'+k);
+      return {w:Math.round(r.width),now:n('valuenow'),min:n('valuemin'),max:n('valuemax'),clear:a.right<=r.left,text:Math.round(a.width),toc:!!document.querySelector('nav.toc').offsetParent,over:document.documentElement.scrollWidth>innerWidth,saved:localStorage.getItem('tutor:panel-width')}})()`);
+    const mouse = (type, x, more) => b.send('Input.dispatchMouseEvent', { type, x, y: 300, button: 'left', buttons: type === 'mouseReleased' ? 0 : 1, clickCount: 1, ...more });
+    const frame = () => b.js('new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))');
+    const drag = async (from, to) => { await mouse('mousePressed', from); for (const k of [.3, .7, 1]) await mouse('mouseMoved', from + (to - from) * k); await mouse('mouseReleased', to); await frame(); return state(); };
+    const KEYS = { ArrowLeft: 37, ArrowRight: 39, Home: 36, End: 35, Enter: 13 };
+    const key = async (k, modifiers = 0) => { for (const type of ['keyDown', 'keyUp']) await b.send('Input.dispatchKeyEvent', { type, key: k, code: k, windowsVirtualKeyCode: KEYS[k], modifiers }); return state(); };
+    const show = async view => { await b.open(url, view); await p.until(`document.querySelector('.tv-open')`); await p.click('.tv-open'); return state(); };
+    const good = (r, w, what) => { assert.deepEqual([r.w, r.now, r.clear, r.over], [w, w, true, false], what); return r; };
+
+    let r = good(await show(wide), 400, '預設寬度');
+    assert.deepEqual([r.toc, r.saved, r.min, r.max], [true, null, 320, 720]);
+    // 正在讀的那一段留在原位
+    await b.js(`document.documentElement.style.scrollBehavior='auto';document.querySelector('#s3').scrollIntoView();window.at=[...document.querySelectorAll('article h2, article p, article pre, article figure')].find(e=>!e.closest('.tq')&&e.getBoundingClientRect().top>=56);window.y0=at.getBoundingClientRect().top`);
+    r = good(await drag(1040, 900), 540, '往左拖就變寬'); assert.deepEqual([r.saved, r.toc], ['540', false], '放開才存；放不下目錄就收起');
+    assert.ok(Math.abs(await b.js(`at.getBoundingClientRect().top-y0`)) < 2, '正文跳走了');
+    assert.equal(await b.js(`document.body.classList.contains('tv-drag')||!!String(getSelection())`), false, '放開後還在拖曳，或選到了文字');
+    good(await drag(900, 100), 720, '最寬'); r = good(await drag(720, 1430), 320, '最窄'); assert.equal(r.toc, true);
+    await mouse('mouseMoved', 700, { button: 'none', buttons: 0 }); await frame(); good(await state(), 320, '放開之後移動滑鼠不再調整');
+
+    // 鍵盤
+    await b.js(`document.querySelector('.tv-grip').focus()`);
+    good(await key('ArrowLeft'), 336); good(await key('ArrowLeft', 8), 400); good(await key('ArrowRight'), 384); good(await key('End'), 720); good(await key('ArrowLeft'), 720, '不超過上限'); good(await key('Home'), 320); good(await key('Enter'), 400, '還原');
+    good(await key('ArrowLeft', 8), 464);
+    // 重新整理後記得；視窗變窄先縮小，變寬再回來
+    r = good(await show(wide), 464, '重新整理'); assert.equal(r.saved, '464');
+    await b.js(`localStorage.setItem('tutor:panel-width','700')`); good(await show(wide), 700);
+    for (const [width, w] of [[1024, 544], [900, 420], [1440, 700]]) { await b.send('Emulation.setDeviceMetricsOverride', { width, height: 900, deviceScaleFactor: 1, mobile: false }); await frame(); r = good(await state(), w, `視窗寬 ${width}`); assert.equal(r.saved, '700'); assert.ok(r.text >= 440, `正文只剩 ${r.text}`); }
+    // 連按兩下還原；存壞的值當成沒存
+    for (const clickCount of [1, 2]) { await mouse('mousePressed', 740, { clickCount }); await mouse('mouseReleased', 740, { clickCount }); } await frame(); good(await state(), 400, '連按兩下');
+    for (const bad of ['abc', '-5', '99999', '']) { await b.js(`localStorage.setItem('tutor:panel-width',${q(bad)})`); good(await show(wide), 400, `存著 ${q(bad)}`); }
+
+    // 手機：存著很寬的寬度也不影響，沒有拖曳把手
+    await b.js(`localStorage.setItem('tutor:panel-width','700')`);
+    for (const [width, height, w] of [[390, 844, 390], [390, 664, 390], [844, 390, 380], [932, 430, 419]]) {
+      r = await show({ width, height, theme: 'light' });
+      assert.deepEqual([r.w, r.over, r.toc && width > height, await b.js(`getComputedStyle(document.querySelector('.tv-grip')).display`)], [w, false, false, 'none'], `${width}x${height}`);
+    }
+  });
+  // 按鈕最多的一刻：預設寬度是一排；最窄時可以折成兩排，但都在面板裡、都按得到
+  for (const [width, rows] of [[400, 1], [320, 2]]) await browser(async b => {
+    const p = driver(b); await b.send('Page.addScriptToEvaluateOnNewDocument', { source: `try{localStorage.setItem('tutor:panel-width','${width}')}catch{}` });
+    await begin(b, p, url, wide); await probe(b, p); await answer(b, p, 0); await confirm(b, p); await answer(b, p, bank.sections[0].confirm[0].options.findIndex(o => o.correct)); await b.js('voice(20)');
+    const bar = `[...document.querySelectorAll('.tv-ft>button,.tv-ft>.tv-say>input')].filter(e=>e.offsetParent)`;
+    await p.until(`${bar}.length===5`, '上完一節');
+    const at = await b.js(`${bar}.map(e=>{const r=e.getBoundingClientRect();return [e.textContent||e.placeholder,Math.round(r.left),Math.round(r.right),Math.round(r.top),Math.round(r.height),e.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))]})`);
+    assert.equal(new Set(at.map(x => x[3])).size, rows, q(at)); assert.ok(at.every(x => x[1] >= 1440 - width && x[2] <= 1440 && x[4] >= 40 && x[5]), q(at));
+  });
+});
