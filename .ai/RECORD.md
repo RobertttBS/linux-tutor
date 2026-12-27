@@ -3,7 +3,7 @@
 ## Current state
 
 Status: `v1.0.0` 已發版（2026-12-26）。`voice-tutor` 已合併到 main 並刪除。repo 是公開的，push main 會直接更新線上頁面，push 前要先問。
-Last meaningful update: 2026-12-28（線上網址改為 https://linux-tutor.robertttbs.workers.dev）；2026-12-27（家教對話區不搶捲軸，已 push 並部署到 Cloudflare）；2026-12-27（`feat/resizable-panel-and-uiux-plan`：面板拖曳寬度與改版提案，已合併到 main、push 並部署到 Cloudflare）；2026-12-27（`fix/security-hardening` 已合併到 main、push 並部署到 Cloudflare）；2026-12-27（`fix/uiux-and-quiz-sync` 已合併到 main、push 並部署到 Cloudflare）；2026-12-26（安裝 PM agent）
+Last meaningful update: 2026-12-28（線上網址改為 https://linux-tutor.robertttbs.workers.dev，已寫進 `README.md` 並 push）；2026-12-27（家教對話區不搶捲軸，已 push 並部署到 Cloudflare）；2026-12-27（`feat/resizable-panel-and-uiux-plan`：面板拖曳寬度與改版提案，已合併到 main、push 並部署到 Cloudflare）；2026-12-27（`fix/security-hardening` 已合併到 main、push 並部署到 Cloudflare）；2026-12-27（`fix/uiux-and-quiz-sync` 已合併到 main、push 並部署到 Cloudflare）；2026-12-26（安裝 PM agent）
 Current milestone: 無
 Current blocking issue: 無
 
@@ -63,6 +63,7 @@ Current blocking issue: 無
 - 2026-12-28（使用者已改名 Cloudflare 帳號的 workers.dev 子網域）：現行線上網址是 https://linux-tutor.robertttbs.workers.dev。本檔 2026-12-27 各項的 `zephyr-tutor` 網址是當時的部署紀錄，保留不改。
   - 已驗證：新網址首頁回 200，舊網址已無法解析。其他檔案沒有引用舊網址。`wrangler.jsonc` 沒有改，這次沒有重新部署。
   - 未確認：Google OAuth client 的 JavaScript 來源是否已加上新網址，沒加的話登入會來源不符。確認方法：在新網址的 `/settings` 按登入。
+- 2026-12-28（使用者要求並授權 push main）：`README.md` 開頭加上網站版網址 https://linux-tutor.robertttbs.workers.dev，保留原本的 GitHub Pages 網址，連同 `59a5368` 一起 push。沒有重新部署 Cloudflare，因為 `dist/` 不含 `README.md`。
 - 等使用者：用真的帳號登入同步一次、用 Gemini 測試 key 上完一節。正式網域未定。
 - 下一步：用真的 key 在 `node tools/build-site.js --serve` 上完一節。Zephyr 版之後沿用 `core/` 和 `static/`。
 
@@ -435,6 +436,6 @@ repo 改 public，Pages 用 main 根目錄。取代先前「只留本機」。�
 ## Handoff summary
 
 Read first: `tools/chapter-brief.md`、各章 `codestory/*/progress.md`。
-Current priority: 線上網址已改為 https://linux-tutor.robertttbs.workers.dev，等使用者確認 OAuth 來源。面板拖曳寬度和對話區不搶捲軸都已上線，等使用者選改版提案的項目。`fix/uiux-and-quiz-sync` 和 `fix/security-hardening` 都已合併並部署，剩手機實機試用，以及開放所有 Google 帳號前的後台設定（見 Open TODOs 的「開放給所有 Google 帳號之前」）。接著完成 `pm/BRIEF.md` 的訪談（用 `/interview`）。發版時留下的事見「2026-12-26：發版前收尾」。26 章和全書補圖都已完成。2026-12-25 複審找到的 16 個 P1 已修，見 `reviews/2026-12-25/README.md`。只剩 Open TODOs 裡等使用者決定的項目。
+Current priority: 線上網址已改為 https://linux-tutor.robertttbs.workers.dev（`README.md` 已更新並 push），等使用者確認 OAuth 來源。面板拖曳寬度和對話區不搶捲軸都已上線，等使用者選改版提案的項目。`fix/uiux-and-quiz-sync` 和 `fix/security-hardening` 都已合併並部署，剩手機實機試用，以及開放所有 Google 帳號前的後台設定（見 Open TODOs 的「開放給所有 Google 帳號之前」）。接著完成 `pm/BRIEF.md` 的訪談（用 `/interview`）。發版時留下的事見「2026-12-26：發版前收尾」。26 章和全書補圖都已完成。2026-12-25 複審找到的 16 個 P1 已修，見 `reviews/2026-12-25/README.md`。只剩 Open TODOs 裡等使用者決定的項目。
 Do not repeat: 不要用 `~/Desktop/linux` 當原始碼；不要重寫 progress.md 標完成的回。
 Next action: 使用者試真實麥克風、改 `~/.gitconfig` 的 email、必要時跑「待跑實驗」。章節完成條件：SPEC §5，且經沒寫過它的 subagent 審查、P1 修完、README 有連結。

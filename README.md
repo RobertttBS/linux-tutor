@@ -8,6 +8,8 @@
 
 線上閱讀：https://robertttbs.github.io/linux-tutor/ 。每一回都有選擇題，學到哪裡看[學習進度](codestory/index.html)。也可以[用語音上課](#語音上課claude-code-或-antigravity實驗版)。
 
+網站版（測試中）：https://linux-tutor.robertttbs.workers.dev 。內容相同，另外可以用自己的 Gemini API key 在瀏覽器裡語音上課。
+
 授權：工具程式與網站外殼 MIT，教材正文與題庫 CC BY-SA 4.0，實驗程式 GPL-2.0，範圍見 [LICENSE](LICENSE)。頁面裡引用的 Linux kernel 原始碼（v7.4）版權屬原作者，授權是 GPL-2.0。
 
 本網站為非官方教學筆記，與 Linux Foundation 無關；Linux 為 Linus Torvalds 之註冊商標。
