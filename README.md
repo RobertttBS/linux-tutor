@@ -10,6 +10,8 @@
 
 授權：工具程式與網站外殼 MIT，教材正文與題庫 CC BY-SA 4.0，實驗程式 GPL-2.0，範圍見 [LICENSE](LICENSE)。頁面裡引用的 Linux kernel 原始碼（v7.4）版權屬原作者，授權是 GPL-2.0。
 
+本網站為非官方教學筆記，與 Linux Foundation 無關；Linux 為 Linus Torvalds 之註冊商標。
+
 ## 建議閱讀順序
 
 先讀共同基礎，再依興趣選一條路線。路線內照箭頭順序讀。

@@ -344,7 +344,7 @@ repo 改 public，Pages 用 main 根目錄。取代先前「只留本機」。�
 - API key 版開兩個分頁時，開第二堂會結束並存下第一堂，舊分頁不會被通知；它之後的逐字稿要按「結束」才寫進檔案（不修，P3）。
 
 使用者在發版前決定（2026-12-26）：
-- 授權：工具程式 MIT（2026-12-27 使用者同意加入 `site/`），教材正文與題庫 CC BY-SA 4.0，引用的 kernel 原始碼維持 GPL-2.0。範圍寫在 `LICENSE`；`apps/`、`kernel/` 因為是 kernel module 和 patch，主 agent 定為 GPL-2.0。
+- 授權：工具程式 MIT（2026-12-27 使用者同意加入 `site/`、`.agents/`、`wrangler.jsonc`；`README.md` 和網站頁尾加上商標聲明，Cloudflare 網站還沒重新部署），教材正文與題庫 CC BY-SA 4.0，引用的 kernel 原始碼維持 GPL-2.0。範圍寫在 `LICENSE`；`apps/`、`kernel/` 因為是 kernel module 和 patch，主 agent 定為 GPL-2.0。
 - 歷史裡的個人 email：保留公開歷史，不 force push；只把還沒 push 的 commit 改成 GitHub noreply。`~/.gitconfig` 的 email 要使用者自己改。
 
 ## 待跑實驗
