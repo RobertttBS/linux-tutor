@@ -3,7 +3,7 @@
 ## Current state
 
 Status: `v1.0.0` 已發版（2026-12-26）。`voice-tutor` 已合併到 main 並刪除。repo 是公開的，push main 會直接更新線上頁面，push 前要先問。
-Last meaningful update: 2026-12-27（網站版家教合併到 main）；2026-12-26（安裝 PM agent）
+Last meaningful update: 2026-12-27（`fix/uiux-and-quiz-sync`：UI/UX 與作答寫回，等合併）；2026-12-26（安裝 PM agent）
 Current milestone: 無
 Current blocking issue: 無
 
@@ -29,6 +29,13 @@ Current blocking issue: 無
   - 問要不要自己按結束時，家教請使用者按「結束並存筆記」；道別最多等 48 秒，不切斷在句子中間。
   - 面板新增「允許直接插話」（預設自動偵測，選擇記在瀏覽器）和「跳過這一節」（最後一節不顯示）。
   - 未驗證：真的 Gemini 語音、用喇叭直接插話時的回音程度。
+- 2026-12-27（branch `fix/uiux-and-quiz-sync`，使用者要求的 UI/UX 優化與作答寫回；還沒 push、合併、部署）：
+  - 課堂作答寫回正文的選擇題，規則寫在 `tutor/SPEC.md` §5 附近的「課堂作答寫回頁面」。第一題說不確定、接著答第二題時，存著的舊「第一題答對」會清掉，因為兩者矛盾。
+  - 家教面板的控制列在所有寬度都是一排，次要動作收進「⋯」。最後一節上完時「結束並存筆記」移到控制列當主按鈕。Claude Code 版只有下課一個按鈕，不收。橫放的手機改右側面板，條件多加寬度 560px 以上，避免直放時開鍵盤被當成橫放。
+  - 淡化的程式碼不透明度 0.7，並拿掉語法顏色：語法色乘 0.7 只有約 3:1，正文色有 5.8:1。取代「沒編進去的程式碼刻意淡化，對比不到 4.5」的決定；圖上的灰字沒有改。
+  - 頂列統一為首頁、章名、進度、設定、主題。「設定」只在網站版顯示，GitHub Pages 和本機沒有那一頁。隱私說明移到頁尾。逐步圖解頁有自己的標題列，沒有改。
+  - 已驗證（Chrome 模擬）：811 節的 2,433 題在 390x664、844x390 都露出題目和至少 2 個選項；176 頁深淺色的程式碼、結構、表格、呼叫鏈和頂列文字都達 4.5；重建前後 249 頁的教材資料相同。
+  - 未驗證：手機實機（含開鍵盤時）、Safari、Firefox、真的 Gemini 語音。
 - 等使用者：用真的帳號登入同步一次、用 Gemini 測試 key 上完一節。正式網域未定。
 - 下一步：用真的 key 在 `node tools/build-site.js --serve` 上完一節。Zephyr 版之後沿用 `core/` 和 `static/`。
 
@@ -369,6 +376,8 @@ repo 改 public，Pages 用 main 根目錄。取代先前「只留本機」。�
 
 ## Open TODOs
 
+- TODO（等使用者決定）: `fix/uiux-and-quiz-sync` 用手機實機看過後，要不要合併到 main 並重新部署。
+
 - TODO（等使用者實測登入和 Gemini key）: 網站版的真實連線驗證，見「網站版家教」。
 
 - TODO（等使用者決定）: `pm/BRIEF.md` 是未確認的草稿，要先訪談定出下一階段目標，PM 才能開工。
@@ -391,6 +400,6 @@ repo 改 public，Pages 用 main 根目錄。取代先前「只留本機」。�
 ## Handoff summary
 
 Read first: `tools/chapter-brief.md`、各章 `codestory/*/progress.md`。
-Current priority: 完成 `pm/BRIEF.md` 的訪談（用 `/interview`）。發版時留下的事見「2026-12-26：發版前收尾」。26 章和全書補圖都已完成。2026-12-25 複審找到的 16 個 P1 已修，見 `reviews/2026-12-25/README.md`。只剩 Open TODOs 裡等使用者決定的項目。
+Current priority: 先處理 `fix/uiux-and-quiz-sync` 的試用與合併（見「網站版家教」最後幾項），再完成 `pm/BRIEF.md` 的訪談（用 `/interview`）。發版時留下的事見「2026-12-26：發版前收尾」。26 章和全書補圖都已完成。2026-12-25 複審找到的 16 個 P1 已修，見 `reviews/2026-12-25/README.md`。只剩 Open TODOs 裡等使用者決定的項目。
 Do not repeat: 不要用 `~/Desktop/linux` 當原始碼；不要重寫 progress.md 標完成的回。
 Next action: 使用者試真實麥克風、改 `~/.gitconfig` 的 email、必要時跑「待跑實驗」。章節完成條件：SPEC §5，且經沒寫過它的 subagent 審查、P1 修完、README 有連結。
