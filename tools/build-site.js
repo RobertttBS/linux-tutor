@@ -78,7 +78,7 @@ function shell(name, title, body, lessons) {
 <main>
 ${body.trim()}
 </main>
-<footer>教材與題庫 CC BY-SA 4.0，工具程式 MIT，引用的 Linux kernel 原始碼 GPL-2.0，版權屬原作者。<a href="/LICENSE">授權範圍</a>、<a href="https://github.com/RobertttBS/linux-tutor" rel="noopener noreferrer">原始碼</a>。這不是 Linux 或 Google 的官方網站。</footer>
+<footer>教材與題庫 CC BY-SA 4.0，工具程式與網站外殼 MIT，引用的 Linux kernel 原始碼 GPL-2.0，版權屬原作者。<a href="/LICENSE">授權範圍</a>、<a href="https://github.com/RobertttBS/linux-tutor" rel="noopener noreferrer">原始碼</a>。這不是 Linux 或 Google 的官方網站。</footer>
 ${scripts}
 </body>
 </html>
