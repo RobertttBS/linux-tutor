@@ -26,7 +26,8 @@ document.body.insertAdjacentHTML('beforeend', `
 <section class="tv" id="tv-panel" hidden aria-label="語音家教">
   <div class="tv-grip" role="separator" tabindex="0" aria-orientation="vertical" aria-label="調整面板寬度" aria-controls="tv-panel" title="拖曳調整寬度，連按兩下還原"></div>
   <div class="tv-hd"><b>語音家教</b><span class="tv-st" role="status"></span><span class="tv-mic" hidden aria-hidden="true"><i></i></span><button type="button" class="tv-x" aria-label="收起面板">×</button></div>
-  <div class="tv-body"></div>
+  <div class="tv-body" role="region" aria-label="對話" tabindex="0"></div>
+  <button type="button" class="tq-btn tv-latest" hidden>↓ 回到最新</button>
   <div class="tv-ft"><select aria-label="從哪一節開始">${sections.map(s => `<option value="${s.n}">從第 ${s.n} 節開始：${fmt(s.title)}</option>`).join('')}</select>
     <form class="tv-say" hidden><input type="text" aria-label="用打字的回答" placeholder="打字" autocomplete="off"><button class="tq-btn">送出</button></form>
     ${site ? '<button type="button" class="tq-btn main" data-do="again" hidden>接著上次</button>' : ''}
@@ -44,17 +45,50 @@ document.body.insertAdjacentHTML('beforeend', `
       <button type="button" class="tq-btn" data-do="stop" hidden>結束並存筆記</button></div></div>
 </section>`);
 const $ = s => document.querySelector(s);
-const panel = $('.tv'), opener = $('.tv-open'), body = $('.tv-body'), back = $('.tv-back'), pick = $('.tv select'), say = $('.tv-say'), dots = $('.tv-dots'), more = $('.tv-more');
+const panel = $('.tv'), opener = $('.tv-open'), body = $('.tv-body'), back = $('.tv-back'), pick = $('.tv select'), say = $('.tv-say'), dots = $('.tv-dots'), more = $('.tv-more'), latest = $('.tv-latest');
 const btn = Object.fromEntries([...panel.querySelectorAll('[data-do]')].map(b => [b.dataset.do, b]));
 
-const line = (cls, html) => { const p = document.createElement('p'); p.className = cls; p.innerHTML = html; body.append(p); body.scrollTop = body.scrollHeight; return p; };
-const note = (text, cls = 'sys') => { const p = line(cls, ''); p.textContent = text; body.scrollTop = body.scrollHeight; };
+// 對話區的捲動都走這裡：使用者往上看時不搶捲軸，改給「回到最新」；滑回底部就恢復跟隨
+const NEAR = 24;
+let followBottom = true, lastTop = 0, pinned = false; // pinned：停在題目或表單的開頭
+const hideLatest = () => { if (document.activeElement === latest) body.focus({ preventScroll: true }); latest.hidden = true; }; // 按鈕會消失，焦點留在對話區
+/** 看使用者捲到哪裡。往上離開才算，面板變矮或題目比面板高造成的距離不算 */
+function trackScroll() {
+  if (panel.hidden) return; // 收起時量不到位置
+  if (body.scrollHeight - body.scrollTop - body.clientHeight <= NEAR) followBottom = true;
+  else if (body.scrollTop < lastTop) followBottom = false;
+  lastTop = body.scrollTop;
+  if (followBottom) hideLatest();
+}
+const toBottom = () => { body.scrollTop = body.scrollHeight; };
+/** 從這個元素的開頭看起 */
+const toTop = el => { body.scrollTop += el.getBoundingClientRect().top - body.getBoundingClientRect().top - 8; };
+/** 有新內容：跟隨中才捲 */
+function follow(place = toBottom) {
+  if (followBottom) { place(); pinned = place !== toBottom; } else latest.hidden = false;
+  lastTop = body.scrollTop;
+}
+/** 使用者自己的操作（作答、送出、開課、換節）：一律捲過去並恢復跟隨 */
+function resumeFollow(place) { followBottom = true; hideLatest(); follow(place); }
+const add = el => { trackScroll(); body.append(el); follow(); };
+body.addEventListener('scroll', trackScroll, { passive: true });
+latest.addEventListener('click', () => { body.focus({ preventScroll: true }); resumeFollow(); });
+// 面板大小改變後字會重新折行，位置跟著變，這不是使用者捲的
+new ResizeObserver(() => {
+  if (panel.hidden) return;
+  if (followBottom && !pinned) toBottom();
+  lastTop = body.scrollTop;
+}).observe(body);
+
+const line = (cls, html) => { const p = document.createElement('p'); p.className = cls; p.innerHTML = html; add(p); return p; };
+const note = (text, cls = 'sys') => { const p = document.createElement('p'); p.className = cls; p.textContent = text; add(p); };
 let talk = null; // 字幕是一小段一小段來的，同一個人說的接在同一行
 const caption = (who, text) => {
   if (!talk || talk.who !== who) talk = { who, p: line(who === 'me' ? 'me' : 'ai', '') };
+  trackScroll();
   talk.p.textContent += text;
   if (who !== 'me') talk.p.textContent = talk.p.textContent.replace(/<[a-z_/][^>]*>/gi, ''); // 模型偶爾漏出內部標記
-  body.scrollTop = body.scrollHeight;
+  follow();
 };
 
 // 版面重排時，讓讀者正在看的那一段留在原位
@@ -218,7 +252,14 @@ function clearPoint() {
   document.querySelectorAll('.tv-now').forEach(e => e.classList.remove('tv-now'));
   document.querySelectorAll('.tv-line').forEach(e => e.classList.remove('tv-line'));
   document.querySelectorAll('[data-tv-mark]').forEach(e => delete e.dataset.tvMark);
-  document.querySelectorAll('.tv-jumps').forEach(e => e.remove());
+  const jumps = body.querySelectorAll('.tv-jumps');
+  if (jumps.length) {
+    trackScroll();
+    const y = card?.el.getBoundingClientRect().top;
+    jumps.forEach(e => e.remove());
+    if (card && followBottom) body.scrollTop += card.el.getBoundingClientRect().top - y; // 題目留在原位
+    lastTop = body.scrollTop; // 內容變短造成的位移不是使用者捲的
+  }
   nowEl = focus = null; scheduleBack();
 }
 function findTarget(sec, t) {
@@ -282,8 +323,8 @@ function pointAt(targetOrList) {
       });
       bar.append(b);
     }
-    if (card) { card.el.before(bar); showCard(); } // 等作答時，題目要留在眼前
-    else { body.append(bar); body.scrollTop = body.scrollHeight; }
+    if (card) { trackScroll(); card.el.before(bar); follow(showCard); } // 等作答時，題目要留在眼前
+    else add(bar);
   }
   nowEl = resolved[0].el; focus = resolved[0].at;
   if (!browsing() && !inView(focusNow())) scrollToEl(focusNow());
@@ -373,7 +414,7 @@ function dismissCard() {
   }
   setCard(null);
 }
-const showCard = () => { if (card) body.scrollTop += card.el.getBoundingClientRect().top - body.getBoundingClientRect().top - 8; }; // 從題目開頭看起
+const showCard = () => { if (card) toTop(card.el); };
 function showQuestion(q) {
   if ((card && card.q.question_id === q.question_id) || body.querySelector(`[data-qid="${q.question_id}"]`)) return;
   if (card) dismissCard();
@@ -383,6 +424,7 @@ function showQuestion(q) {
     <div class="tq-opts">${q.options.map(o => `<button type="button" class="tq-opt" data-k="${o.key}"><span class="k">${o.key}</span><span>${fmt(o.text)}</span></button>`).join('')}</div><div class="tq-out"></div>`;
   el.querySelectorAll('.tq-opt').forEach(b => b.addEventListener('click', async () => {
     el.querySelectorAll('.tq-opt').forEach(x => { x.disabled = true; });
+    resumeFollow();
     try {
       if (isClaude) {
         const res = await api('answer', { id: claudeLessonId, question_id: q.question_id, choice: b.dataset.k });
@@ -397,11 +439,12 @@ function showQuestion(q) {
       note(e.message, 'err'); if (!el.dataset.done) el.querySelectorAll('.tq-opt').forEach(x => { x.disabled = false; });
     }
   }));
-  el.tabIndex = -1; body.append(el); setCard({ q, el }); showCard();
+  el.tabIndex = -1; trackScroll(); body.append(el); setCard({ q, el }); follow(showCard);
 }
 function showGrade(r, replay) {
   if (!replay && !r.already_answered) record(r); // 放在檢查題目卡之前：畫面上沒有這張卡，作答一樣算數
   if (!card || card.q.question_id !== r.question_id) return;
+  trackScroll();
   const { el } = card; el.dataset.done = '1';
   el.querySelectorAll('.tq-opt').forEach(b => {
     b.disabled = true;
@@ -422,7 +465,7 @@ function showGrade(r, replay) {
     out.innerHTML = `${prefix ? '<p class="tq-note"></p>' : ''}${r.choice ? `<div class="tq-fb ${r.correct ? 'ok' : 'no'}"><p><b>${r.correct ? '答對了。' : '還差一點。'}</b>${fmt(r.why)}</p></div>` : r.answer ? '' : '<div class="tq-fb"><p>沒關係，先聽一次講解，再換一題。</p></div>'}${r.answer ? `<div class="tq-fb"><p><b>答案是 ${r.answer.key}。</b>${fmt(r.answer.why)}</p></div>` : ''}`;
     if (prefix) out.querySelector('.tq-note').textContent = prefix;
   }
-  talk = null; setCard(null); body.scrollTop = body.scrollHeight;
+  talk = null; setCard(null); follow();
 }
 
 const TEXT = { idle: '準備好就按開始', connecting: '連線中', live: status.mock ? '換你，點選或打字回答' : '換你說，我在聽', paused: '已暫停', ended: '已結束', error: '出了問題' };
@@ -499,7 +542,7 @@ const handlers = {
     if (site && l.previous) {
       const { file, kept } = l.previous;
       note(!file ? '教材更新過，上次沒上完的課不能存成筆記。確認過的進度都還在。' : kept ? `上次沒上完的課已存成筆記：${file}` : '上次沒上完的課存不進這個瀏覽器，請現在下載。', file && kept ? 'sys' : 'err');
-      if (file && !kept) site.downloads({ file }).then(el => body.append(el));
+      if (file && !kept) site.downloads({ file }).then(add);
     }
     P.setLive(bank, l.records); drawBar();
     if (where === l.section.n) return;
@@ -510,14 +553,14 @@ const handlers = {
   },
   question: showQuestion, graded: showGrade, section() { dismissCard(); }, point: pointAt,
   me: t => caption('me', t), tutor: t => caption('ai', t), turn() { talk = null; },
-  ended(e) { P.endLive(); where = null; clearPoint(); note(`${site && !e.kept ? '這個瀏覽器不能存檔，請現在下載。筆記' : e.transcript ? '筆記和逐字稿已存' : '筆記已存'}：${e.file}${e.review_only ? '（還有待複習的節）' : e.wip ? '（還沒走完，標成 wip）' : ''}`); if (e.unsaved) note('逐字稿少了最後幾句，沒有存到。', 'err'); if (site) site.downloads(e).then(el => { body.append(el); body.scrollTop = body.scrollHeight; }); mic.release(); dismissCard(); },
+  ended(e) { P.endLive(); where = null; clearPoint(); note(`${site && !e.kept ? '這個瀏覽器不能存檔，請現在下載。筆記' : e.transcript ? '筆記和逐字稿已存' : '筆記已存'}：${e.file}${e.review_only ? '（還有待複習的節）' : e.wip ? '（還沒走完，標成 wip）' : ''}`); if (e.unsaved) note('逐字稿少了最後幾句，沒有存到。', 'err'); if (site) site.downloads(e).then(add); mic.release(); dismissCard(); },
 };
 
 /** resume：網站版接著上次沒下課的那一堂 */
 async function begin(resume) {
   if (btn.start.disabled) return; // 連按兩下會開兩堂課，兩個都計費
   btn.start.disabled = true; if (btn.again) btn.again.disabled = true;
-  body.replaceChildren(); clearPoint(); where = null; client = null; setCard(null); talk = null;
+  body.replaceChildren(); clearPoint(); where = null; client = null; setCard(null); talk = null; resumeFollow();
   try {
     await speaker.unlock();
     await mic.allow(); // 先拿到麥克風授權再連線
@@ -547,15 +590,16 @@ function askKey() {
     if (client?.id && client.state === 'error') return btn.resume.focus(); // 換好 key 就能接著上
     render({ state: 'idle' }); btn.start.focus();
   });
-  body.append(f); body.scrollTop += f.getBoundingClientRect().top - body.getBoundingClientRect().top - 8; f.querySelector('input').focus({ preventScroll: true }); // 手機上也要從說明看起
+  body.append(f); resumeFollow(() => toTop(f)); f.querySelector('input').focus({ preventScroll: true }); // 手機上也要從說明看起
 }
 if (site) { btn.again.addEventListener('click', () => begin(true)); btn.key.addEventListener('click', askKey); }
-btn.next.addEventListener('click', () => { btn.next.hidden = true; client.nextSection().catch(e => client.fail(e.message)); });
-btn.skip.addEventListener('click', () => { btn.skip.hidden = true; client.nextSection({ skip: true }).catch(e => client.fail(e.message)); });
+btn.next.addEventListener('click', () => { btn.next.hidden = true; resumeFollow(); client.nextSection().catch(e => client.fail(e.message)); });
+btn.skip.addEventListener('click', () => { btn.skip.hidden = true; resumeFollow(); client.nextSection({ skip: true }).catch(e => client.fail(e.message)); });
 btn.hush.addEventListener('click', () => client.hush());
 btn.pause.addEventListener('click', () => client.pause());
 btn.resume.addEventListener('click', async () => { try { await mic.allow(); await client.resume(); } catch (e) { note(e.message, 'err'); } });
 btn.stop.addEventListener('click', () => {
+  resumeFollow(); // 筆記和下載連結會出現在最下面
   if (isClaude) {
     if (!claudeLessonId) return;
     btn.stop.disabled = true;
@@ -566,8 +610,8 @@ btn.stop.addEventListener('click', () => {
   }
   client.stop().catch(e => (client.id ? note(e.message, 'err') : client.fail(e.message)));
 });
-say.addEventListener('submit', ev => { ev.preventDefault(); const i = say.querySelector('input'); const t = i.value.trim(); if (t) client.type(t); i.value = ''; });
-opener.addEventListener('click', () => { panel.hidden = false; opener.hidden = true; if (site && !status.hasKey) askKey(); reflow('tv-on', true); scheduleBack(); showCard(); (isClaude ? (card?.el.querySelector('.tq-opt:not(:disabled)') ? card.el : $('.tv-x')) : [...panel.querySelectorAll('.tv-ft button')].find(b => b.offsetParent) || $('.tv-x')).focus({ preventScroll: true }); }); // Claude 版的第一個按鈕是下課，焦點放那裡會誤按；也不放在選項上，連按 Enter 會送出答案
+say.addEventListener('submit', ev => { ev.preventDefault(); const i = say.querySelector('input'); const t = i.value.trim(); if (t) { resumeFollow(); client.type(t); } i.value = ''; });
+opener.addEventListener('click', () => { panel.hidden = false; opener.hidden = true; if (site && !status.hasKey) askKey(); reflow('tv-on', true); scheduleBack(); if (card) resumeFollow(showCard); else if (followBottom && !body.querySelector('.tk')) follow(); (isClaude ? (card?.el.querySelector('.tq-opt:not(:disabled)') ? card.el : $('.tv-x')) : [...panel.querySelectorAll('.tv-ft button')].find(b => b.offsetParent) || $('.tv-x')).focus({ preventScroll: true }); }); // Claude 版的第一個按鈕是下課，焦點放那裡會誤按；也不放在選項上，連按 Enter 會送出答案
 $('.tv-x').addEventListener('click', () => { panel.hidden = true; opener.hidden = false; reflow('tv-on', false); scheduleBack(); opener.focus(); });
 
 if (isClaude) {
@@ -622,7 +666,7 @@ if (isClaude) {
     old?.remove();
     const p = line('tv-else', '課堂在另一回：<a></a>'), a = p.querySelector('a');
     a.href = href; a.textContent = ev.title || ev.page;
-    body.scrollTop = body.scrollHeight;
+    follow();
   };
   // 面板收起時，按鈕要看得出有題目在等、或已經斷線
   new MutationObserver(() => {
@@ -657,7 +701,7 @@ if (isClaude) {
       const l = ev.lesson;
       if (movedText) { movedText = ''; body.querySelector('.tv-else')?.remove(); syncClaudeControls(); }
       if (l?.id && l.id !== claudeLessonId) {
-        body.replaceChildren(); clearPoint(); setCard(null); talk = null; lastSection = null; where = null;
+        body.replaceChildren(); clearPoint(); setCard(null); talk = null; lastSection = null; where = null; resumeFollow();
         claudeLessonId = l.id; claudeEnded = false;
         syncClaudeControls();
       }

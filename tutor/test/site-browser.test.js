@@ -391,3 +391,50 @@ test('網站版：拖曳和鍵盤調整家教面板寬度；有上下限、記�
     assert.equal(new Set(at.map(x => x[3])).size, rows, q(at)); assert.ok(at.every(x => x[1] >= 1440 - width && x[2] <= 1440 && x[4] >= 40 && x[5]), q(at));
   });
 });
+
+test('網站版：往上看時字幕、系統訊息、新題目都不搶捲軸；滑回底部恢復跟隨；自己的操作會回到底部', { skip, timeout: 120000 }, async t => {
+  const s = await site(t);
+  await Promise.all([{ width: 1280, height: 600, theme: 'light' }, { width: 390, height: 844, theme: 'dark' }, { width: 844, height: 390, theme: 'light' }].map(view => browser(async b => {
+    const p = driver(b), at = `${view.width}x${view.height} `, wait = ms => new Promise(r => setTimeout(r, ms));
+    await begin(b, p, `${s.url}/codestory/${ID}`, view);
+    await b.js(`window.box=document.querySelector('.tv-body');window.gap=()=>box.scrollHeight-box.scrollTop-box.clientHeight;window.part=t=>__ws.rx({serverContent:{outputTranscription:{text:t}}})`);
+    const latest = `!!document.querySelector('.tv-latest')?.offsetParent`, top = () => b.js('box.scrollTop'), stream = async (n = 6) => { for (let i = 0; i < n; i++) { await b.js(`part('這是串流的字幕，一小段一小段來。')`); await wait(15); } };
+    const wheel = async deltaY => { const [x, y] = await b.js(`(()=>{const r=box.getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2]})()`); await b.send('Input.dispatchMouseEvent', { type: 'mouseWheel', x, y, deltaX: 0, deltaY }); await wait(250); };
+    const following = async what => { await stream(); await wait(60); assert.ok(await b.js('gap()') <= 1, at + what); assert.equal(await b.js(latest), false, at + what); };
+    /** 往上捲，再確認這個動作不會動到畫面，而且出現按鈕 */
+    const still = async (what, act) => { const y = await top(); assert.ok(await b.js('gap()') > 24, at + what); await act(); await wait(80); assert.equal(await top(), y, at + what); assert.equal(await b.js(latest), true, at + what); };
+
+    await stream(40); await following('預設跟隨');
+    // 離底 24px 以內還算在底部，超過才停
+    await b.js('box.scrollTop-=20'); await wait(60); await following('只捲 20px');
+    await b.js('box.scrollTop-=40'); await wait(60); assert.equal(await b.js(latest), false, at + '還沒有新內容，不用按鈕'); await still('只捲 40px', stream);
+    await wheel(5000); await following('用滾輪滑回底部');
+    await wheel(-150); await still('字幕', stream);
+    // 口頭同意換節：程式自己加上「第 2 節」這行系統訊息，使用者沒有按任何東西
+    const notes = `[...box.querySelectorAll('.sys')].filter(e=>e.textContent.startsWith('第 2 節')).length`; assert.equal(await b.js(notes), 0);
+    await still('系統訊息', async () => { await b.js(`__ws.rx({serverContent:{inputTranscription:{text:'跳過這一節'}}});__ws.rx({toolCall:{functionCalls:[{id:'n',name:'next_section',args:{skip:true}}]}});say('好。')`); await p.until(`${notes}===1`, '第 2 節的系統訊息'); });
+    await p.has('換你');
+    await still('新題目', () => probe(b, p));
+    // 按鈕在面板裡、按得到，沒有蓋住對話
+    assert.deepEqual(await b.js(`(()=>{const e=document.querySelector('.tv-latest'),r=e.getBoundingClientRect(),v=document.querySelector('.tv').getBoundingClientRect();return [e===document.elementFromPoint(r.x+r.width/2,r.y+r.height/2),r.left>=v.left&&r.right<=v.right,r.height>=40,r.top>=box.getBoundingClientRect().bottom-1]})()`), [true, true, true, true], at);
+    await p.click('.tv-latest'); await wait(60); assert.ok(await b.js('gap()') <= 1, at + '按鈕回到底部'); assert.equal(await b.js('document.activeElement===box'), true, '按鈕消失後焦點還在面板'); await following('按鈕之後');
+
+    // 點選答案、打字送出、換節：回到底部並恢復跟隨
+    await wheel(-150); await still('作答前', stream); await answer(b, p, 0); await following('作答');
+    await wheel(-150); await still('打字前', stream);
+    await b.js(`(()=>{const i=document.querySelector('.tv-say input');i.value='為什麼？';i.form.requestSubmit()})()`); await following('打字送出');
+    // 調整面板寬度（字會重新折行）不算使用者往上捲
+    if (view.width >= 900) for (const keys of [['Home', 'ArrowLeft'], ['Home', 'End'], ['Enter']]) {
+      await stream(30);
+      for (const key of keys) { await b.js(`document.querySelector('.tv-grip').dispatchEvent(new KeyboardEvent('keydown',{key:${q(key)},bubbles:true}))`); await wait(80); assert.ok(await b.js('gap()') <= 1, `${at}調整寬度 ${key}`); }
+      await following(`調整寬度 ${keys}`);
+    }
+    // 收起再打開：跟隨中就在最新的地方，正在往上看就留在原處
+    await p.click('.tv-x'); await stream(); await p.click('.tv-open'); await wait(60); assert.ok(await b.js('gap()') <= 1, at + '打開後在底部');
+    await wheel(-150); const y = await top(); await p.click('.tv-x'); await stream(); await p.click('.tv-open'); await wait(60); assert.equal(await top(), y, at + '打開後留在原處');
+    await b.js(`document.querySelector('[data-do=skip]').click()`); await p.has('第 3 節：'); await following('換節');
+    // 開新的一堂課
+    await stream(40); await wheel(-150); await still('下課前', stream); await p.press('結束並存筆記'); await p.has('筆記和逐字稿已存'); await p.has('下載逐字稿'); await wait(60); assert.ok(await b.js('gap()') <= 1, at + '下課後看得到下載');
+    await b.js('box.scrollTop=0'); await wait(60); await p.click('[data-do=start]'); await p.has('換你'); await stream(40); await following('開課');
+  })));
+});

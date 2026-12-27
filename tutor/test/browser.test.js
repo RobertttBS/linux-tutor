@@ -498,3 +498,26 @@ test('瀏覽器：Claude Code 版的作答寫回頁面；重播的不寫；沒�
     assert.equal(await b.js(`localStorage.getItem('tutor:progress')`), null, '不標進度');
   });
 });
+
+test('瀏覽器：Claude Code 版往上看時，換節、標示和題目不搶捲軸；作答和開新的一堂課回到底部', { skip, timeout: 60000 }, async t => {
+  const r = await rig(t, [ID], { pages: true }), secs = makeBank(ID).sections, probe = secs[1].probe;
+  await browser(async b => {
+    await b.send('Page.addScriptToEvaluateOnNewDocument', { source: `window.EventSource=class extends EventTarget{constructor(){super();window.__es=this}close(){}}` });
+    const p = driver(b), wait = () => new Promise(x => setTimeout(x, 100)), at = () => b.js(`(()=>{const e=document.querySelector('.tv-body');return [e.scrollTop,e.scrollHeight-e.scrollTop-e.clientHeight<=1,!document.querySelector('.tv-latest').hidden]})()`);
+    const send = (n, ev, id = 'x') => b.js(`__es.dispatchEvent(new MessageEvent('message',{data:${q(q({ bank: ID, lesson: { id, section: { n, title: secs[n - 1].title }, records: [] }, ...ev }))}}))`);
+    const point = n => send(n, { type: 'tool', name: 'point_at', result: { targets: [{ type: 'p', text: '' }, { type: 'code', nth: 0 }] } });
+    await b.open(`${r.base}/codestory/${ID}.html?tutor=claude`, { ...VIEW, height: 400 }); await p.until(`window.__es`, '面板');
+    await send(1, { type: 'start' });
+    for (let i = 0; i < 40; i++) await send(1 + i % 2, { type: 'tool', name: 'goto_section', result: { moved: true } });
+    await wait(); assert.deepEqual((await at()).slice(1), [true, false], '預設跟隨');
+    await b.js(`document.querySelector('.tv-body').scrollTop=60`); await wait();
+    const still = async (what, act) => { await act(); await wait(); assert.deepEqual(await at(), [60, false, true], what); };
+    await still('換節', () => send(1, { type: 'tool', name: 'goto_section', result: { moved: true } }));
+    await still('標示按鈕', async () => { await point(1); assert.equal(await b.js(`document.querySelectorAll('.tv-jump').length`), 2); });
+    await send(2, { type: 'tool', name: 'goto_section', result: { moved: true } });
+    await still('題目', async () => { await send(2, { type: 'tool', name: 'show_question', result: { question_id: probe.id, kind: 'probe', question: probe.q, options: probe.options.map((o, i) => ({ key: 'ABC'[i], text: o.text })) } }); assert.equal(await b.js(`document.querySelectorAll('.tv .tq').length`), 1); });
+    await p.click('.tv .tq-opt'); await wait(); assert.deepEqual((await at()).slice(1), [true, false], '作答');
+    await b.js(`document.querySelector('.tv-body').scrollTop=60`); await wait();
+    await send(1, { type: 'start' }, 'y'); await wait(); assert.deepEqual((await at()).slice(1), [true, false], '新的一堂課');
+  });
+});
