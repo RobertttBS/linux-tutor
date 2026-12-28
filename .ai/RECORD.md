@@ -3,7 +3,7 @@
 ## Current state
 
 Status: `v1.0.0` 已發版（2026-12-26）。`voice-tutor` 已合併到 main 並刪除。repo 是公開的，push main 會直接更新線上頁面，push 前要先問。
-Last meaningful update: 2026-12-28（`feat/intro-demo`：使用導覽，已合併到 main 並 push，還沒部署到 Cloudflare）；2026-12-28（線上網址改為 https://linux-tutor.robertttbs.workers.dev，已寫進 `README.md` 並 push）；2026-12-27（家教對話區不搶捲軸，已 push 並部署到 Cloudflare）；2026-12-27（`feat/resizable-panel-and-uiux-plan`：面板拖曳寬度與改版提案，已合併到 main、push 並部署到 Cloudflare）；2026-12-27（`fix/security-hardening` 已合併到 main、push 並部署到 Cloudflare）；2026-12-27（`fix/uiux-and-quiz-sync` 已合併到 main、push 並部署到 Cloudflare）；2026-12-26（安裝 PM agent）
+Last meaningful update: 2026-12-28（`feat/intro-demo`：使用導覽，已合併到 main、push 並部署到 Cloudflare）；2026-12-28（線上網址改為 https://linux-tutor.robertttbs.workers.dev，已寫進 `README.md` 並 push）；2026-12-27（家教對話區不搶捲軸，已 push 並部署到 Cloudflare）；2026-12-27（`feat/resizable-panel-and-uiux-plan`：面板拖曳寬度與改版提案，已合併到 main、push 並部署到 Cloudflare）；2026-12-27（`fix/security-hardening` 已合併到 main、push 並部署到 Cloudflare）；2026-12-27（`fix/uiux-and-quiz-sync` 已合併到 main、push 並部署到 Cloudflare）；2026-12-26（安裝 PM agent）
 Current milestone: 無
 Current blocking issue: 無
 
@@ -67,11 +67,15 @@ Current blocking issue: 無
 - 等使用者：用真的帳號登入同步一次、用 Gemini 測試 key 上完一節。正式網域未定。
 - 下一步：用真的 key 在 `node tools/build-site.js --serve` 上完一節。Zephyr 版之後沿用 `core/` 和 `static/`。
 
-- 2026-12-28：使用者要求的新手引導，使用者在預覽看過並同意後，`feat/intro-demo` 已合併到 main，還沒部署到 Cloudflare。第一版是首頁卡片加示範課；使用者看過後改方向，要「引導配置和使用的小彈窗」，所以拿掉示範課（舊內容在這個 branch 的前一個 commit），改做使用導覽。規則在 `tutor/SPEC.md` §13「第一次來：使用導覽」。下一步改照建議的閱讀順序。
+- 2026-12-28：使用者要求的新手引導，使用者在預覽看過並同意後，`feat/intro-demo` 已合併到 main，同日部署（見本項最後）。第一版是首頁卡片加示範課；使用者看過後改方向，要「引導配置和使用的小彈窗」，所以拿掉示範課（舊內容在這個 branch 的前一個 commit），改做使用導覽。規則在 `tutor/SPEC.md` §13「第一次來：使用導覽」。下一步改照建議的閱讀順序。
   - `tutor/web/tour.js` 和 `zephyr-tutor` 逐字相同，改一邊就要改另一邊。
   - 已驗證：Node 24 下 357 項測試通過，要 Chrome 的略過；`tutor/check.js`、`tools/build-site.js`；用 jsdom 走過自動出現、跨頁、上一步、略過、直接按真的按鈕、存好 key、重開；用算的看過 1440、1024、390、320 寬的彈窗位置。
-  - 未驗證：真的瀏覽器畫面和手機（雲端沒有 Chrome）；`site-browser.test.js` 新加和改過的兩項還沒跑過；導覽寫的 Google AI Studio 步驟只對過官方文件，沒有用新帳號走過。
+  - 未驗證：真的瀏覽器畫面和手機（雲端沒有 Chrome）；導覽寫的 Google AI Studio 步驟只對過官方文件，沒有用新帳號走過。
   - `site.test.js` 的「登入：刪除會等進行中的同步做完」在 Node 22 會失敗，因為 Node 22 沒有 `navigator.locks`；main 也一樣。Node 24 通過。
+  - 2026-12-28（使用者授權）：從本機 main `8bcdf2a` 部署到 https://linux-tutor.robertttbs.workers.dev（Version ID `8c323a55-9f6d-4cee-b23c-4b03a2b9f19f`）。已驗證：首頁等 6 個網址回 200；不存在的頁面、`.env`、`.ai/RECORD.md`、`pm/BRIEF.md` 回 404；線上 437 個檔案和 `dist/` 逐位元組相同（不含 `_headers`、`404.html`）。`site.test.js` 24 項通過。
+  - 2026-12-28（使用者授權修正並重新部署，`9cd970d`，Version ID `e9d6501f-d594-4ee3-9edc-defe9e41e795`）：上一版按「帶我設定」會跳過「先拿一把 API key」。原因：`tour.js` 的 `show()` 換步驟時還留著舊的 `target`（`.tv-open`），`panel()` 自己按它時被當成讀者按的。修法：換步驟時先清掉 `target`。
+  - 同一個 commit：`tools/check-site.js` 原本把 `#tour=quiz` 當成頁內錨點，誤報 150 項；改成核對 `tour-steps.js` 有沒有那一步。
+  - 已驗證：`check-site.js` 0 個問題；`site.test.js`、`tour.test.js`、`site-browser.test.js` 全部通過（略過 1 項：兩個 repo 的 `tour.js` 比對）；線上檔案和 `dist/` 相同。部署後約 1 分鐘內，邊緣節點會新舊版交錯，比對要等一下再做。
 
 ## Active goals
 
@@ -410,7 +414,7 @@ repo 改 public，Pages 用 main 根目錄。取代先前「只留本機」。�
 
 ## Open TODOs
 
-- TODO: 在有 Chrome 的電腦跑 `node --test tutor/test/site-browser.test.js`，並用 `node tools/build-site.js --serve` 看過使用導覽，再部署（部署要先問使用者）。`zephyr-tutor` 一起。
+- TODO: 把 `tutor/web/tour.js` 的修正（`9cd970d`）同步到 `zephyr-tutor`，兩邊要逐字相同；`zephyr-tutor` 的導覽也要在有 Chrome 的電腦跑過。
 
 - TODO（等使用者）: 到 Google Cloud 確認 OAuth client 的 JavaScript 來源有 `https://linux-tutor.robertttbs.workers.dev`，再到新網址的 `/settings` 試登入。
 
@@ -444,6 +448,6 @@ repo 改 public，Pages 用 main 根目錄。取代先前「只留本機」。�
 ## Handoff summary
 
 Read first: `tools/chapter-brief.md`、各章 `codestory/*/progress.md`。
-Current priority: 使用導覽已合併到 main，還沒部署到 Cloudflare：先在有 Chrome 的電腦跑 `site-browser.test.js`，再由使用者部署。線上網址已改為 https://linux-tutor.robertttbs.workers.dev（`README.md` 已更新並 push），等使用者確認 OAuth 來源。面板拖曳寬度和對話區不搶捲軸都已上線，等使用者選改版提案的項目。`fix/uiux-and-quiz-sync` 和 `fix/security-hardening` 都已合併並部署，剩手機實機試用，以及開放所有 Google 帳號前的後台設定（見 Open TODOs 的「開放給所有 Google 帳號之前」）。接著完成 `pm/BRIEF.md` 的訪談（用 `/interview`）。發版時留下的事見「2026-12-26：發版前收尾」。26 章和全書補圖都已完成。2026-12-25 複審找到的 16 個 P1 已修，見 `reviews/2026-12-25/README.md`。只剩 Open TODOs 裡等使用者決定的項目。
+Current priority: 使用導覽已在 2026-12-28 部署到 Cloudflare，跳步問題已修（現行 Version ID `e9d6501f-d594-4ee3-9edc-defe9e41e795`）。下一步把 `tour.js` 的修正同步到 `zephyr-tutor`。線上網址已改為 https://linux-tutor.robertttbs.workers.dev（`README.md` 已更新並 push），等使用者確認 OAuth 來源。面板拖曳寬度和對話區不搶捲軸都已上線，等使用者選改版提案的項目。`fix/uiux-and-quiz-sync` 和 `fix/security-hardening` 都已合併並部署，剩手機實機試用，以及開放所有 Google 帳號前的後台設定（見 Open TODOs 的「開放給所有 Google 帳號之前」）。接著完成 `pm/BRIEF.md` 的訪談（用 `/interview`）。發版時留下的事見「2026-12-26：發版前收尾」。26 章和全書補圖都已完成。2026-12-25 複審找到的 16 個 P1 已修，見 `reviews/2026-12-25/README.md`。只剩 Open TODOs 裡等使用者決定的項目。
 Do not repeat: 不要用 `~/Desktop/linux` 當原始碼；不要重寫 progress.md 標完成的回。
 Next action: 使用者試真實麥克風、改 `~/.gitconfig` 的 email、必要時跑「待跑實驗」。章節完成條件：SPEC §5，且經沒寫過它的 subagent 審查、P1 修完、README 有連結。
