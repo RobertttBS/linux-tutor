@@ -2,6 +2,7 @@
 // 用真的 Chrome 打開 dist/ 的每一頁，檢查三件事：CSP 有沒有擋到頁面自己的東西、有沒有 script 錯誤、站內連結和錨點在不在。
 //   node tools/build-site.js && node tools/check-site.js
 'use strict';
+const fs = require('fs');
 const path = require('path');
 const { spawn } = require('child_process');
 const { browser } = require('./shot');
@@ -30,10 +31,12 @@ async function main() {
     c.stdout.on('data', d => { s += d; }); c.on('close', code => (code ? no(new Error(`第 ${k + 1} 組中途失敗`)) : ok(JSON.parse(s))));
   })));
   const bad = runs.flatMap(r => r.bad), all = runs.flatMap(r => r.links), files = new Set(walk(DIST)), ids = new Map(all.map(([p, , i]) => [p, new Set(i)]));
+  const steps = new Set([...fs.readFileSync(path.join(DIST, 'tutor/web/tour-steps.js'), 'utf8').matchAll(/\{ id: '([\w-]+)'/g)].map(m => `tour=${m[1]}`)); // #tour=<步驟> 是開導覽用的，不是頁內錨點
   for (const [p, links] of all) for (const l of links) {
     const u = new URL(l, 'http://x'), rel = decodeURIComponent(u.pathname).slice(1), hash = decodeURIComponent(u.hash.slice(1));
     const f = [rel, `${rel}.html`, `${rel}index.html`].find(x => files.has(x));
     if (!f) bad.push(`${p}：連結 ${l} 不存在`);
+    else if (hash.startsWith('tour=')) { if (!steps.has(hash)) bad.push(`${p}：導覽沒有 #${hash} 這一步`); }
     else if (hash && ids.has(f) && !ids.get(f).has(hash) && f.startsWith('codestory/')) bad.push(`${p}：${f} 沒有 #${hash}`);
   }
   const n = runs.reduce((a, r) => a + r.pages, 0);

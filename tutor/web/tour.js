@@ -86,7 +86,7 @@ async function panel(want) {
 async function show(n) {
   const my = ++run, s = list[n];
   if (s.page !== PAGE) return go(s.id);
-  at = n; hadForm = false; cancelAnimationFrame(frame);
+  at = n; target = null; hadForm = false; cancelAnimationFrame(frame); // 先放掉上一步的目標：panel() 會自己按 .tv-open，不能當成讀者按的
   if (s.panel) await panel(s.panel);
   const found = await until(() => find(s.target), PAGE === 'lesson' ? 4000 : 500); // 找不到就把說明放在畫面中間，不要卡住
   if (my !== run) return;
