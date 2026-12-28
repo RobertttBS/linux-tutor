@@ -11,7 +11,6 @@ const crypto = require('crypto');
 const { spawnSync } = require('child_process');
 const { REPO, liveLessons, tokens } = require('../tutor/inject');
 const { GEMINI } = require('../tutor/web/core/course.mjs');
-const { SCRIPT } = require('../tutor/web/demo-script.mjs');
 
 // 來源資料夾 → 可以發佈的副檔名。這裡沒列的一律不發佈
 const ALLOW = [['codestory', /\.html$/], ['codeviz', /\.html$/], ['tutor/web', /\.(js|mjs|css)$/]];
@@ -60,13 +59,13 @@ function finish(html, kind, site, rel) {
   return once(out, /<meta charset="utf-8">/i, m => `${m}\n<meta http-equiv="Content-Security-Policy" content="${esc(csp(out, kind, site))}">`);
 }
 
-/** 第一次來的讀者（tutor/web/intro.js）：首頁放在 <head>，畫面出現前就決定要不要顯示介紹卡片；教材頁放在最後 */
-const DEMO = `/${SCRIPT.page}?demo`, INTRO = `<script src="/tutor/web/intro.js" data-key="tutor:intro" data-demo="${DEMO}"></script>`;
+/** 使用導覽（tutor/web/tour.js）：放在首頁和教材頁最後。圖解、設定和隱私說明沒有 */
+const TOUR = first => `<script src="/tutor/web/tour-steps.js"></script>\n<script src="/tutor/web/tour.js" data-key="tutor:tour" data-home="/" data-first="/${first}"></script>`;
 const beforeEnd = (html, tag) => { const i = html.lastIndexOf('</body>'); return `${html.slice(0, i)}${tag}\n${html.slice(i)}`; };
 
 const NAV = [['/', '首頁', 'home'], ['/codestory/index.html', '進度', ''], ['/settings.html', '設定', 'settings']];
 function shell(name, title, body, lessons) {
-  const scripts = { home: `<script>window.TUTOR_INDEX = ${safeJson({ whole: true, lessons })};</script>\n<script src="/tutor/web/progress.js" data-root="./"></script>`,
+  const scripts = { home: `<script>window.TUTOR_INDEX = ${safeJson({ whole: true, lessons })};</script>\n<script src="/tutor/web/progress.js" data-root="./"></script>\n${TOUR(lessons[0].page)}\n<script>window.TutorTour.auto();</script>`,
     settings: '<script src="/tutor/web/progress.js" data-root="./"></script>\n<script type="module" src="/tutor/web/static/settings.mjs"></script>' }[name] || '';
   return `<!doctype html>
 <html lang="zh-Hant">
@@ -74,12 +73,12 @@ function shell(name, title, body, lessons) {
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${name === 'home' ? title : `${title}｜Linux 核心導讀`}</title>
-<script src="/site/theme.js"></script>${name === 'home' ? `\n${INTRO}` : ''}
+<script src="/site/theme.js"></script>
 <link rel="stylesheet" href="/tutor/web/quiz.css">
 <link rel="stylesheet" href="/site/site.css">
 </head>
 <body>
-<nav class="top" aria-label="網站">${NAV.map(([href, text, n]) => `<a href="${href}"${n === name ? ' aria-current="page"' : ''}>${text}</a>${name === 'home' && n === 'home' ? `<a class="usual" href="${DEMO}">看示範</a>` : ''}`).join('')}<button id="theme" type="button" title="切換深淺色">主題</button></nav>
+<nav class="top" aria-label="網站">${NAV.map(([href, text, n]) => `<a href="${href}"${n === name ? ' aria-current="page"' : ''}>${text}</a>${name === 'home' && n === 'home' ? '<a href="#tour=start" data-tour="start">使用導覽</a>' : ''}`).join('')}<button id="theme" type="button" title="切換深淺色">主題</button></nav>
 <main>
 ${body.trim()}
 </main>
@@ -130,7 +129,7 @@ function build({ out = path.join(REPO, 'dist'), site = {} } = {}) {
   const write = (rel, data) => { const f = path.join(tmp, rel); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, data); };
   for (const [dir, ext] of ALLOW) for (const f of walk(path.join(REPO, dir))) {
     if (!ext.test(f)) continue;
-    const rel = `${dir}/${f}`, text = fs.readFileSync(path.join(REPO, rel), 'utf8'), data = pages.has(rel) ? beforeEnd(text, INTRO) : text;
+    const rel = `${dir}/${f}`, text = fs.readFileSync(path.join(REPO, rel), 'utf8'), data = pages.has(rel) ? beforeEnd(text, TOUR(lessons[0].page)) : text;
     write(rel, rel.endsWith('.html') ? finish(data, dir === 'codestory' ? 'lesson' : 'plain', site, rel) : data);
   }
   if (Object.keys(site).length) write('tutor/web/static/site-config.mjs', `export const SITE = ${JSON.stringify({ googleClientId: '', ...site })};\n`);
@@ -140,7 +139,7 @@ function build({ out = path.join(REPO, 'dist'), site = {} } = {}) {
   write('site/theme.js', fs.readFileSync(path.join(REPO, 'site', 'theme.js')));
   write('site/site.css', tokens(REPO) + fs.readFileSync(path.join(REPO, 'site', 'site.css'), 'utf8'));
   for (const [file, [title, name]] of Object.entries(PAGES)) {
-    const body = fs.readFileSync(path.join(REPO, 'site', `${name}.html`), 'utf8').replace('{{chapters}}', () => chapters(lessons)).replace('{{demo}}', DEMO).replace('{{first}}', `/${lessons[0].page}`).replace('{{count}}', lessons.length);
+    const body = fs.readFileSync(path.join(REPO, 'site', `${name}.html`), 'utf8').replace('{{chapters}}', () => chapters(lessons));
     write(file, finish(shell(name, title, body, lessons), { home: 'lesson', settings: 'settings' }[name] || 'plain', site, file));
   }
   const count = audit(tmp);

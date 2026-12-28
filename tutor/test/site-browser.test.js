@@ -320,19 +320,20 @@ test('網站版：手機直放和橫放，控制列都按得到；等作答時�
   });
 });
 
-test('網站版：第一次來看到介紹；示範走得完，不留作答；之後改回平常的首頁', { skip, timeout: 120000 }, async t => {
-  const s = await site(t), { SCRIPT } = require('../web/demo-script.mjs'), sec = require(`../bank/${SCRIPT.bank}.json`).sections[SCRIPT.section - 1], key = x => 'ABCD'[x.options.findIndex(o => o.correct)], [c1, c2] = sec.confirm;
-  await browser(async b => {
-    const p = driver(b), view = { width: 390, height: 664, theme: 'light' }, mains = `[...document.querySelectorAll('.tq-btn.main')].filter(e=>e.offsetParent).map(e=>e.textContent)`;
-    const fits = async w => assert.equal(await b.js(`document.documentElement.scrollWidth<=innerWidth`), true, `${w}：沒有橫向溢出`);
-    const answer = async (x, k) => { const o = `.tv [data-qid="${x.id}"] [data-k="${k}"]`; await p.until(`(e=>e&&!e.disabled)(document.querySelector(${q(o)}))`, x.id); await fits(x.id); await p.click(o); };
-    await b.open(`${s.url}/`, view); assert.deepEqual(await b.js(mains), ['試一節示範，約 2 分鐘']); await fits('首頁');
-    const demo = await b.js(`document.querySelector('.intro .tq-btn.main').href`);
-    await b.open(`${s.url}/codestory/01-overview/01-where-it-runs`, view); assert.equal(await b.js(`document.querySelector('.tq-hint a').href`), demo); await fits('教材頁');
-    await b.open(demo, view); await answer(sec.probe, 'A'); await p.until(`document.querySelector('figure.tv-now,.fig.tv-now')`, '標出動畫');
-    await answer(c1, key(c1) === 'A' ? 'B' : 'A'); await answer(c2, key(c2)); await p.until(`document.querySelectorAll('.tv-exits a').length===3`, '三個出口'); await fits('示範結束');
-    assert.deepEqual(await b.js(`Object.keys(localStorage)`), ['tutor:intro']);
-    await b.open(`${s.url}/`, view); assert.deepEqual(await b.js(mains), ['從 1-1 開始']);
+test('網站版：使用導覽從首頁走到設定好 key；彈窗都在畫面裡；只自動出現一次', { skip, timeout: 120000 }, async t => {
+  const s = await site(t);
+  for (const view of [{ width: 1440, height: 900, theme: 'light' }, { width: 390, height: 664, theme: 'dark' }]) await browser(async b => {
+    const p = driver(b), step = async title => {
+      await p.until(`document.querySelector('.tour h2')?.textContent===${q(title)}`, title); await new Promise(r => setTimeout(r, 700));
+      const r = await b.js(`(()=>{const b=document.querySelector('.tour').getBoundingClientRect(),t=document.querySelector('.tour-ring').getBoundingClientRect(),f=document.querySelector('.tv:not([hidden])')?.getBoundingClientRect();return{inside:b.left>=0&&b.top>=0&&b.right<=innerWidth+1&&b.bottom<=innerHeight+1,ring:t.width>0&&t.top<innerHeight&&t.bottom>0,side:document.querySelector('.tour').dataset.side,small:[...document.querySelectorAll('.tour button')].filter(e=>e.offsetParent&&e.offsetHeight<40).length,over:document.documentElement.scrollWidth>innerWidth,covers:!!f&&b.right>f.left+1&&b.bottom>f.top+1}})()`);
+      assert.ok(r.inside && r.ring && (r.side || title === '每一節先猜一題') && /* 小手機上題目比較長，彈窗貼在畫面底部 */ !r.small && !r.over && !r.covers, `${title} ${view.width}：${q(r)}`);
+    }, next = () => p.click('.tour-next');
+    await b.open(`${s.url}/`, view); await step('從這裡開始讀'); await next(); await step('進度存在這個瀏覽器'); await next();
+    await step('每一節先猜一題'); await next(); await step('想用說的上課，按這裡'); await next();
+    await step('先拿一把 API key'); await next(); await step('把 key 貼在這裡'); await fill(b, KEY); await step('存好 key，就按「開始」');
+    await next(); assert.equal(await b.js(`!!document.querySelector('.tour,.tour-ring')`), false);
+    await b.open(`${s.url}/`, view); await new Promise(r => setTimeout(r, 800)); assert.equal(await b.js(`!!document.querySelector('.tour')`), false, '第二次來不再跳出來');
+    await p.click('[data-tour=start]'); await step('從這裡開始讀');
   });
 });
 
@@ -341,7 +342,7 @@ test('網站版：首頁的主按鈕、頂列入口，手機上進度頁只展�
   await browser(async b => {
     const p = driver(b), go = `(()=>{const e=document.querySelector('.tp-go a.main');return e&&[e.textContent,new URL(e.href).pathname+new URL(e.href).hash,Math.round(e.getBoundingClientRect().bottom)<=innerHeight]})()`;
     const top = `[...document.querySelectorAll('.top>a,.top>button')].filter(e=>e.offsetParent).map(e=>e.textContent)`, opened = `[...document.querySelectorAll('.c')].filter(e=>e.querySelector('ul').offsetParent).map(e=>e.id)`;
-    await b.open(`${s.url}/`, view); await b.js(`localStorage.setItem('tutor:intro','1')`); // 第一次來看到的是介紹卡片，另外測
+    await b.open(`${s.url}/`, view); await b.js(`localStorage.setItem('tutor:tour','1')`); // 使用導覽另外測
     await b.open(`${s.url}/`, view); assert.deepEqual(await b.js(go), ['從 1-1 開始', '/codestory/01-overview/01-where-it-runs.html#s1', true]);
     assert.deepEqual(await b.js(`[...document.querySelectorAll('h2')].map(e=>e.textContent).slice(-2)`), ['全部章節', '怎麼用']);
     await b.open(`${s.url}/codestory/`, view); assert.deepEqual(await b.js(opened), ['ch1']);
@@ -350,7 +351,7 @@ test('網站版：首頁的主按鈕、頂列入口，手機上進度頁只展�
     await b.open(`${s.url}/codestory/`, view); assert.deepEqual(await b.js(opened), ['ch2']);
     await p.click('#ch2 .tg'); await p.click('.jump a[href="#ch5"]'); assert.deepEqual(await b.js(opened), ['ch5']);
     await b.open(`${s.url}/codestory/`, VIEW); assert.equal(await b.js(`${opened}.length`), 26, '電腦上全部展開');
-    for (const u of ['/', '/settings', '/privacy', '/codestory/', '/codestory/02-data-structures/', `/codestory/${ID}`]) { await b.open(s.url + u, view); assert.deepEqual(await b.js(top), ['首頁', ...(u === '/' ? ['看示範'] : []), '進度', '設定', '主題'], u); assert.equal(await b.js(`document.documentElement.scrollWidth<=innerWidth&&document.querySelector('.top').offsetHeight<60`), true, u); }
+    for (const u of ['/', '/settings', '/privacy', '/codestory/', '/codestory/02-data-structures/', `/codestory/${ID}`]) { await b.open(s.url + u, view); assert.deepEqual(await b.js(top), ['首頁', ...(u === '/' ? ['使用導覽'] : []), '進度', '設定', '主題'], u); assert.equal(await b.js(`document.documentElement.scrollWidth<=innerWidth&&document.querySelector('.top').offsetHeight<60`), true, u); }
     assert.match(await b.js(`document.querySelector('#crumb').textContent`), /Ch2/);
   });
 });
