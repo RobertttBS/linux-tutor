@@ -320,11 +320,28 @@ test('網站版：手機直放和橫放，控制列都按得到；等作答時�
   });
 });
 
+test('網站版：第一次來看到介紹；示範走得完，不留作答；之後改回平常的首頁', { skip, timeout: 120000 }, async t => {
+  const s = await site(t), { SCRIPT } = require('../web/demo-script.mjs'), sec = require(`../bank/${SCRIPT.bank}.json`).sections[SCRIPT.section - 1], key = x => 'ABCD'[x.options.findIndex(o => o.correct)], [c1, c2] = sec.confirm;
+  await browser(async b => {
+    const p = driver(b), view = { width: 390, height: 664, theme: 'light' }, mains = `[...document.querySelectorAll('.tq-btn.main')].filter(e=>e.offsetParent).map(e=>e.textContent)`;
+    const fits = async w => assert.equal(await b.js(`document.documentElement.scrollWidth<=innerWidth`), true, `${w}：沒有橫向溢出`);
+    const answer = async (x, k) => { const o = `.tv [data-qid="${x.id}"] [data-k="${k}"]`; await p.until(`(e=>e&&!e.disabled)(document.querySelector(${q(o)}))`, x.id); await fits(x.id); await p.click(o); };
+    await b.open(`${s.url}/`, view); assert.deepEqual(await b.js(mains), ['試一節示範，約 2 分鐘']); await fits('首頁');
+    const demo = await b.js(`document.querySelector('.intro .tq-btn.main').href`);
+    await b.open(`${s.url}/codestory/01-overview/01-where-it-runs`, view); assert.equal(await b.js(`document.querySelector('.tq-hint a').href`), demo); await fits('教材頁');
+    await b.open(demo, view); await answer(sec.probe, 'A'); await p.until(`document.querySelector('figure.tv-now,.fig.tv-now')`, '標出動畫');
+    await answer(c1, key(c1) === 'A' ? 'B' : 'A'); await answer(c2, key(c2)); await p.until(`document.querySelectorAll('.tv-exits a').length===3`, '三個出口'); await fits('示範結束');
+    assert.deepEqual(await b.js(`Object.keys(localStorage)`), ['tutor:intro']);
+    await b.open(`${s.url}/`, view); assert.deepEqual(await b.js(mains), ['從 1-1 開始']);
+  });
+});
+
 test('網站版：首頁的主按鈕、頂列入口，手機上進度頁只展開目前這一章', { skip, timeout: 60000 }, async t => {
   const s = await site(t), view = { width: 390, height: 664, theme: 'light' };
   await browser(async b => {
     const p = driver(b), go = `(()=>{const e=document.querySelector('.tp-go a.main');return e&&[e.textContent,new URL(e.href).pathname+new URL(e.href).hash,Math.round(e.getBoundingClientRect().bottom)<=innerHeight]})()`;
     const top = `[...document.querySelectorAll('.top>a,.top>button')].filter(e=>e.offsetParent).map(e=>e.textContent)`, opened = `[...document.querySelectorAll('.c')].filter(e=>e.querySelector('ul').offsetParent).map(e=>e.id)`;
+    await b.open(`${s.url}/`, view); await b.js(`localStorage.setItem('tutor:intro','1')`); // 第一次來看到的是介紹卡片，另外測
     await b.open(`${s.url}/`, view); assert.deepEqual(await b.js(go), ['從 1-1 開始', '/codestory/01-overview/01-where-it-runs.html#s1', true]);
     assert.deepEqual(await b.js(`[...document.querySelectorAll('h2')].map(e=>e.textContent).slice(-2)`), ['全部章節', '怎麼用']);
     await b.open(`${s.url}/codestory/`, view); assert.deepEqual(await b.js(opened), ['ch1']);
@@ -333,7 +350,7 @@ test('網站版：首頁的主按鈕、頂列入口，手機上進度頁只展�
     await b.open(`${s.url}/codestory/`, view); assert.deepEqual(await b.js(opened), ['ch2']);
     await p.click('#ch2 .tg'); await p.click('.jump a[href="#ch5"]'); assert.deepEqual(await b.js(opened), ['ch5']);
     await b.open(`${s.url}/codestory/`, VIEW); assert.equal(await b.js(`${opened}.length`), 26, '電腦上全部展開');
-    for (const u of ['/', '/settings', '/privacy', '/codestory/', '/codestory/02-data-structures/', `/codestory/${ID}`]) { await b.open(s.url + u, view); assert.deepEqual(await b.js(top), ['首頁', '進度', '設定', '主題'], u); assert.equal(await b.js(`document.documentElement.scrollWidth<=innerWidth&&document.querySelector('.top').offsetHeight<60`), true, u); }
+    for (const u of ['/', '/settings', '/privacy', '/codestory/', '/codestory/02-data-structures/', `/codestory/${ID}`]) { await b.open(s.url + u, view); assert.deepEqual(await b.js(top), ['首頁', ...(u === '/' ? ['看示範'] : []), '進度', '設定', '主題'], u); assert.equal(await b.js(`document.documentElement.scrollWidth<=innerWidth&&document.querySelector('.top').offsetHeight<60`), true, u); }
     assert.match(await b.js(`document.querySelector('#crumb').textContent`), /Ch2/);
   });
 });

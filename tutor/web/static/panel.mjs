@@ -9,7 +9,7 @@ import { SITE } from './site-config.mjs';
 
 const ROOT = new URL('../../../', import.meta.url);
 /** 教材就是現在這一頁，不用再下載；題庫的「依據」不在頁面裡，要另外讀 */
-async function load(id) {
+export async function load(id) {
   const r = await fetch(new URL(`tutor/bank/${id}.json`, ROOT)).catch(() => { throw new Error('讀不到題庫，請檢查網路後再試一次'); });
   if (!r.ok) throw new Error('讀不到這一回的題庫，請重新整理頁面');
   const script = [...document.scripts].find(s => /^const D = \{/m.test(s.textContent));

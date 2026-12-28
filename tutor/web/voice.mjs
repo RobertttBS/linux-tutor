@@ -1,13 +1,17 @@
 // 語音家教面板。本機服務在跑，或網站版（課堂在瀏覽器裡跑，見 static/）時才會載入。
 import { LiveClient } from './live-client.mjs';
 import { Mic, Speaker } from './audio.mjs';
+import { backTo, demoExits } from './demo-live.mjs';
 
-const { status, bank, sections, fmt, KEYS, record } = window.TUTOR_LOCAL;
+const { status, bank, sections, fmt, KEYS } = window.TUTOR_LOCAL;
 const P = window.TutorProgress;
-const site = status.site ? await import('./static/panel.mjs') : null;
+const demo = status.site && new URLSearchParams(location.search).has('demo') ? await (await import('./static/demo.mjs')).open(bank) : null, demoRoot = new URL('../../', import.meta.url).href; // 示範課（?demo），只有網站版才有
+const record = demo ? () => {} : window.TUTOR_LOCAL.record; // 示範不寫作答
+const site = status.site && !demo ? await import('./static/panel.mjs') : null;
+if (demo) Object.assign(status, { mock: true, hasKey: true });
 if (site) Object.assign(status, { mock: site.mock, hasKey: site.hasKey() });
-const isClaude = !site && new URLSearchParams(location.search).get('tutor') === 'claude';
-const api = site ? site.api : async (name, body) => {
+const isClaude = !site && !demo && new URLSearchParams(location.search).get('tutor') === 'claude';
+const api = site ? site.api : demo ? demo.api : async (name, body) => {
   const r = await fetch(`/api/tutor/${name}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
     .catch(() => { throw new Error('連不上本機服務。請確認 node tutor/server.js 還在跑，再試一次。'); });
   const j = await r.json().catch(() => ({}));
@@ -47,6 +51,14 @@ document.body.insertAdjacentHTML('beforeend', `
 const $ = s => document.querySelector(s);
 const panel = $('.tv'), opener = $('.tv-open'), body = $('.tv-body'), back = $('.tv-back'), pick = $('.tv select'), say = $('.tv-say'), dots = $('.tv-dots'), more = $('.tv-more'), latest = $('.tv-latest');
 const btn = Object.fromEntries([...panel.querySelectorAll('[data-do]')].map(b => [b.dataset.do, b]));
+
+if (demo) {
+  panel.classList.add('demo');
+  $('.tv-hd b').textContent = '語音家教示範';
+  $('.tv-hd').insertAdjacentHTML('afterend', '<div class="tv-demo"><span>示範：預先寫好的對話，沒有連到 AI</span><a class="tq-btn">離開示範</a></div>');
+  $('.tv-demo a').href = backTo(document.referrer, location.href, new URL('./', demoRoot).href);
+  btn.start.textContent = '重新開始示範';
+}
 
 // 對話區的捲動都走這裡：使用者往上看時不搶捲軸，改給「回到最新」；滑回底部就恢復跟隨
 const NEAR = 24;
@@ -498,6 +510,7 @@ function render({ state, detail }) {
   reflow('tv-live', active || !!retry);
   // 面板收起時課還在進行，按鈕要看得出麥克風有沒有開
   opener.textContent = { live: '● 上課中，打開面板', connecting: '家教連線中', paused: '家教已暫停，打開面板', error: '家教出了問題，打開面板' }[state] || '語音家教';
+  if (demo) opener.textContent = '打開示範';
   if (state === 'error') {
     clearPoint();
     if (!client?.id) { dismissCard(); P.endLive(); if (where) pick.value = where; }
@@ -510,6 +523,7 @@ let client = null, turnState = null;
 // 讓使用者隨時知道現在輪到誰說話
 setInterval(() => {
   if (client?.state !== 'live') return;
+  if (demo) return void demoStatus();
   const talking = speaker.playing(), done = !!client.lesson && client.done, s = [talking, client.duplex, done].join();
   if (s === turnState) return;
   turnState = s;
@@ -527,7 +541,18 @@ const setDuplex = async () => {
   client.log(phones ? '耳機：可直接插話' : allow.checked ? '手動允許直接插話' : '喇叭：講話時不收音');
 };
 allow.addEventListener('change', () => { try { localStorage.setItem(DUPLEX, allow.checked ? '1' : '0'); } catch { /* 這一頁照樣有效 */ } setDuplex(); });
-const mic = isClaude || status.mock ? silent : new Mic(), speaker = isClaude ? null : new Speaker();
+let demoOver = false;
+const demoSay = t => { const st = $('.tv-st'); if (st.textContent !== t) st.textContent = t; };
+const demoStatus = () => demoSay(demoOver ? '示範結束' : card ? '換你，點選答案' : '家教正在講');
+/** 示範走完：給三個出口 */
+function endDemo() {
+  demoOver = true; demoStatus(); clearPoint();
+  const el = demoExits({ root: demoRoot, first: demo.script.first });
+  add(el); resumeFollow();
+  if (!panel.hidden) el.querySelector('a').focus({ preventScroll: true });
+}
+const demoWith = demo?.options({ onEnd: endDemo });
+const mic = isClaude || status.mock ? silent : new Mic(), speaker = demoWith?.speaker || (isClaude ? null : new Speaker());
 // 音量條：看得出麥克風有沒有收到聲音。8 秒完全無聲就直接說是哪一支麥克風
 let quiet = 0, top = 0, frames = 0;
 mic.onLevel = v => {
@@ -544,7 +569,8 @@ const handlers = {
       note(!file ? '教材更新過，上次沒上完的課不能存成筆記。確認過的進度都還在。' : kept ? `上次沒上完的課已存成筆記：${file}` : '上次沒上完的課存不進這個瀏覽器，請現在下載。', file && kept ? 'sys' : 'err');
       if (file && !kept) site.downloads({ file }).then(add);
     }
-    P.setLive(bank, l.records); drawBar();
+    if (!demo) P.setLive(bank, l.records);
+    drawBar();
     if (where === l.section.n) return;
     const first = where == null;
     where = l.section.n; talk = null; clearPoint();
@@ -560,12 +586,13 @@ const handlers = {
 async function begin(resume) {
   if (btn.start.disabled) return; // 連按兩下會開兩堂課，兩個都計費
   btn.start.disabled = true; if (btn.again) btn.again.disabled = true;
+  demoOver = false;
   body.replaceChildren(); clearPoint(); where = null; client = null; setCard(null); talk = null; resumeFollow();
   try {
     await speaker.unlock();
     await mic.allow(); // 先拿到麥克風授權再連線
     reflow('tv-live', true); // 先收起頁面上的題目，再捲到要上的那一節
-    client = new LiveClient({ api, speaker, mic, on: (t, d) => handlers[t](d) });
+    client = new LiveClient({ api, speaker, mic, on: (t, d) => handlers[t](d), ...demoWith });
     await setDuplex();
     await client.start({ bank, section: +pick.value, ...(resume && { resume }) });
   } catch (e) {
@@ -590,6 +617,7 @@ function askKey() {
     if (client?.id && client.state === 'error') return btn.resume.focus(); // 換好 key 就能接著上
     render({ state: 'idle' }); btn.start.focus();
   });
+  if (!status.hasKey && window.TutorIntro) f.insertAdjacentHTML('afterbegin', `<p class="tk-demo"><a class="tq-btn" href="${window.TutorIntro.demo}">先看示範</a><span>約 2 分鐘，不用 key</span></p>`);
   body.append(f); resumeFollow(() => toTop(f)); f.querySelector('input').focus({ preventScroll: true }); // 手機上也要從說明看起
 }
 if (site) { btn.again.addEventListener('click', () => begin(true)); btn.key.addEventListener('click', askKey); }
@@ -742,9 +770,10 @@ if (isClaude) {
   opener.click();
 } else {
   navigator.mediaDevices?.addEventListener('devicechange', setDuplex);
-  addEventListener('beforeunload', ev => { if ((!site || client?.lesson?.volatile) && client && (['connecting', 'live', 'paused'].includes(client.state) || (client.state === 'error' && client.id))) ev.preventDefault(); }); // 離開會丟掉還沒存的筆記
+  addEventListener('beforeunload', ev => { if (!demo && (!site || client?.lesson?.volatile) && client && (['connecting', 'live', 'paused'].includes(client.state) || (client.state === 'error' && client.id))) ev.preventDefault(); }); // 離開會丟掉還沒存的筆記
   render({ state: 'idle' }); setDuplex();
-  if (site && !status.hasKey) { btn.start.disabled = true; $('.tv-st').textContent = '先貼上 API key'; }
+  if (demo) { pick.value = demo.script.section; opener.click(); btn.start.click(); body.focus({ preventScroll: true }); }
+  else if (site && !status.hasKey) { btn.start.disabled = true; $('.tv-st').textContent = '先貼上 API key'; }
   else if (status.mock) note('示範模式：假的模型，只有字幕，沒有聲音。用來試出題和作答的流程。');
   else if (!status.hasKey) { btn.start.disabled = true; $('.tv-st').textContent = '還不能開始'; note('還沒有金鑰。請把 tutor/.env.example 複製成 tutor/.env，填好後重新啟動服務。', 'err'); }
   if (new URLSearchParams(location.search).has('tutor')) opener.click();
