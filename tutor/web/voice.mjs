@@ -590,6 +590,7 @@ function askKey() {
     if (client?.id && client.state === 'error') return btn.resume.focus(); // 換好 key 就能接著上
     render({ state: 'idle' }); btn.start.focus();
   });
+  if (!status.hasKey && window.TutorTour) f.insertAdjacentHTML('beforeend', '<p class="tk-help"><a class="tq-btn" href="#tour=get-key" data-tour="get-key">不知道怎麼弄？一步一步帶我設定</a></p>');
   body.append(f); resumeFollow(() => toTop(f)); f.querySelector('input').focus({ preventScroll: true }); // 手機上也要從說明看起
 }
 if (site) { btn.again.addEventListener('click', () => begin(true)); btn.key.addEventListener('click', askKey); }

@@ -320,11 +320,29 @@ test('網站版：手機直放和橫放，控制列都按得到；等作答時�
   });
 });
 
+test('網站版：使用導覽從首頁走到設定好 key；彈窗都在畫面裡；只自動出現一次', { skip, timeout: 120000 }, async t => {
+  const s = await site(t);
+  for (const view of [{ width: 1440, height: 900, theme: 'light' }, { width: 390, height: 664, theme: 'dark' }]) await browser(async b => {
+    const p = driver(b), step = async title => {
+      await p.until(`document.querySelector('.tour h2')?.textContent===${q(title)}`, title); await new Promise(r => setTimeout(r, 700));
+      const r = await b.js(`(()=>{const b=document.querySelector('.tour').getBoundingClientRect(),t=document.querySelector('.tour-ring').getBoundingClientRect(),f=document.querySelector('.tv:not([hidden])')?.getBoundingClientRect();return{inside:b.left>=0&&b.top>=0&&b.right<=innerWidth+1&&b.bottom<=innerHeight+1,ring:t.width>0&&t.top<innerHeight&&t.bottom>0,side:document.querySelector('.tour').dataset.side,small:[...document.querySelectorAll('.tour button')].filter(e=>e.offsetParent&&e.offsetHeight<40).length,over:document.documentElement.scrollWidth>innerWidth,covers:!!f&&b.right>f.left+1&&b.bottom>f.top+1}})()`);
+      assert.ok(r.inside && r.ring && (r.side || title === '每一節先猜一題') && /* 小手機上題目比較長，彈窗貼在畫面底部 */ !r.small && !r.over && !r.covers, `${title} ${view.width}：${q(r)}`);
+    }, next = () => p.click('.tour-next');
+    await b.open(`${s.url}/`, view); await step('從這裡開始讀'); await next(); await step('進度存在這個瀏覽器'); await next();
+    await step('每一節先猜一題'); await next(); await step('想用說的上課，按這裡'); await next();
+    await step('先拿一把 API key'); await next(); await step('把 key 貼在這裡'); await fill(b, KEY); await step('存好 key，就按「開始」');
+    await next(); assert.equal(await b.js(`!!document.querySelector('.tour,.tour-ring')`), false);
+    await b.open(`${s.url}/`, view); await new Promise(r => setTimeout(r, 800)); assert.equal(await b.js(`!!document.querySelector('.tour')`), false, '第二次來不再跳出來');
+    await p.click('[data-tour=start]'); await step('從這裡開始讀');
+  });
+});
+
 test('網站版：首頁的主按鈕、頂列入口，手機上進度頁只展開目前這一章', { skip, timeout: 60000 }, async t => {
   const s = await site(t), view = { width: 390, height: 664, theme: 'light' };
   await browser(async b => {
     const p = driver(b), go = `(()=>{const e=document.querySelector('.tp-go a.main');return e&&[e.textContent,new URL(e.href).pathname+new URL(e.href).hash,Math.round(e.getBoundingClientRect().bottom)<=innerHeight]})()`;
     const top = `[...document.querySelectorAll('.top>a,.top>button')].filter(e=>e.offsetParent).map(e=>e.textContent)`, opened = `[...document.querySelectorAll('.c')].filter(e=>e.querySelector('ul').offsetParent).map(e=>e.id)`;
+    await b.open(`${s.url}/`, view); await b.js(`localStorage.setItem('tutor:tour','1')`); // 使用導覽另外測
     await b.open(`${s.url}/`, view); assert.deepEqual(await b.js(go), ['從 1-1 開始', '/codestory/01-overview/01-where-it-runs.html#s1', true]);
     assert.deepEqual(await b.js(`[...document.querySelectorAll('h2')].map(e=>e.textContent).slice(-2)`), ['全部章節', '怎麼用']);
     await b.open(`${s.url}/codestory/`, view); assert.deepEqual(await b.js(opened), ['ch1']);
@@ -333,7 +351,7 @@ test('網站版：首頁的主按鈕、頂列入口，手機上進度頁只展�
     await b.open(`${s.url}/codestory/`, view); assert.deepEqual(await b.js(opened), ['ch2']);
     await p.click('#ch2 .tg'); await p.click('.jump a[href="#ch5"]'); assert.deepEqual(await b.js(opened), ['ch5']);
     await b.open(`${s.url}/codestory/`, VIEW); assert.equal(await b.js(`${opened}.length`), 26, '電腦上全部展開');
-    for (const u of ['/', '/settings', '/privacy', '/codestory/', '/codestory/02-data-structures/', `/codestory/${ID}`]) { await b.open(s.url + u, view); assert.deepEqual(await b.js(top), ['首頁', '進度', '設定', '主題'], u); assert.equal(await b.js(`document.documentElement.scrollWidth<=innerWidth&&document.querySelector('.top').offsetHeight<60`), true, u); }
+    for (const u of ['/', '/settings', '/privacy', '/codestory/', '/codestory/02-data-structures/', `/codestory/${ID}`]) { await b.open(s.url + u, view); assert.deepEqual(await b.js(top), ['首頁', ...(u === '/' ? ['使用導覽'] : []), '進度', '設定', '主題'], u); assert.equal(await b.js(`document.documentElement.scrollWidth<=innerWidth&&document.querySelector('.top').offsetHeight<60`), true, u); }
     assert.match(await b.js(`document.querySelector('#crumb').textContent`), /Ch2/);
   });
 });

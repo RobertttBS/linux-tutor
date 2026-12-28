@@ -59,9 +59,13 @@ function finish(html, kind, site, rel) {
   return once(out, /<meta charset="utf-8">/i, m => `${m}\n<meta http-equiv="Content-Security-Policy" content="${esc(csp(out, kind, site))}">`);
 }
 
+/** 使用導覽（tutor/web/tour.js）：放在首頁和教材頁最後。圖解、設定和隱私說明沒有 */
+const TOUR = first => `<script src="/tutor/web/tour-steps.js"></script>\n<script src="/tutor/web/tour.js" data-key="tutor:tour" data-home="/" data-first="/${first}"></script>`;
+const beforeEnd = (html, tag) => { const i = html.lastIndexOf('</body>'); return `${html.slice(0, i)}${tag}\n${html.slice(i)}`; };
+
 const NAV = [['/', '首頁', 'home'], ['/codestory/index.html', '進度', ''], ['/settings.html', '設定', 'settings']];
 function shell(name, title, body, lessons) {
-  const scripts = { home: `<script>window.TUTOR_INDEX = ${safeJson({ whole: true, lessons })};</script>\n<script src="/tutor/web/progress.js" data-root="./"></script>`,
+  const scripts = { home: `<script>window.TUTOR_INDEX = ${safeJson({ whole: true, lessons })};</script>\n<script src="/tutor/web/progress.js" data-root="./"></script>\n${TOUR(lessons[0].page)}\n<script>window.TutorTour.auto();</script>`,
     settings: '<script src="/tutor/web/progress.js" data-root="./"></script>\n<script type="module" src="/tutor/web/static/settings.mjs"></script>' }[name] || '';
   return `<!doctype html>
 <html lang="zh-Hant">
@@ -74,7 +78,7 @@ function shell(name, title, body, lessons) {
 <link rel="stylesheet" href="/site/site.css">
 </head>
 <body>
-<nav class="top" aria-label="網站">${NAV.map(([href, text, n]) => `<a href="${href}"${n === name ? ' aria-current="page"' : ''}>${text}</a>`).join('')}<button id="theme" type="button" title="切換深淺色">主題</button></nav>
+<nav class="top" aria-label="網站">${NAV.map(([href, text, n]) => `<a href="${href}"${n === name ? ' aria-current="page"' : ''}>${text}</a>${name === 'home' && n === 'home' ? '<a href="#tour=start" data-tour="start">使用導覽</a>' : ''}`).join('')}<button id="theme" type="button" title="切換深淺色">主題</button></nav>
 <main>
 ${body.trim()}
 </main>
@@ -118,14 +122,14 @@ function audit(out) {
 
 /** site：只給測試用，把連線對象換成本機的假服務 */
 function build({ out = path.join(REPO, 'dist'), site = {} } = {}) {
-  const lessons = liveLessons(REPO), tmp = `${out}.tmp`, git = tracked();
+  const lessons = liveLessons(REPO), pages = new Set(lessons.map(l => l.page)), tmp = `${out}.tmp`, git = tracked();
   const stray = [...ALLOW.flatMap(([dir, ext]) => walk(path.join(REPO, dir)).filter(f => ext.test(f)).map(f => `${dir}/${f}`)), ...lessons.map(l => `tutor/bank/${l.id}.json`), ...walk(path.join(REPO, 'site')).map(f => `site/${f}`)].filter(f => !git.has(f) && !f.endsWith('.DS_Store'));
   if (stray.length) throw new Error(`這些檔案還沒加進 git，不發佈。要發佈就先 git add，不要就移走：\n${stray.slice(0, 20).join('\n')}`);
   fs.rmSync(tmp, { recursive: true, force: true });
   const write = (rel, data) => { const f = path.join(tmp, rel); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, data); };
   for (const [dir, ext] of ALLOW) for (const f of walk(path.join(REPO, dir))) {
     if (!ext.test(f)) continue;
-    const rel = `${dir}/${f}`, data = fs.readFileSync(path.join(REPO, rel), 'utf8');
+    const rel = `${dir}/${f}`, text = fs.readFileSync(path.join(REPO, rel), 'utf8'), data = pages.has(rel) ? beforeEnd(text, TOUR(lessons[0].page)) : text;
     write(rel, rel.endsWith('.html') ? finish(data, dir === 'codestory' ? 'lesson' : 'plain', site, rel) : data);
   }
   if (Object.keys(site).length) write('tutor/web/static/site-config.mjs', `export const SITE = ${JSON.stringify({ googleClientId: '', ...site })};\n`);

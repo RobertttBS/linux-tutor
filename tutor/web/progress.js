@@ -107,8 +107,11 @@ const sum = lessons => lessons.reduce((a, l) => { const c = api.count(l.id, l.se
 const words = c => (!c.total ? '還沒有題目' : !c.passed && !c.review ? `${c.total} 節，還沒開始` : c.passed === c.total ? `${c.total} 節全部學過` : `${c.passed} / ${c.total} 節學過${c.review ? `，${c.review} 節待複習` : ''}`);
 const bar = c => `${c.total ? `<span class="tp-bar" aria-hidden="true"><i style="width:${(100 * c.passed) / c.total}%"></i><i class="re" style="width:${(100 * c.review) / c.total}%"></i></span>` : ''}<span class="tp-n">${words(c)}</span>`;
 const href = (l, n) => ROOT + l.page + (n ? '#s' + n : '');
+/** 建議的閱讀順序，和首頁寫的一致；其他章照章號接在後面 */
+const FIRST = [1, 2, 3, 4, 5, 8, 9, 10, 6];
+const rank = l => (FIRST.includes(l.ch) ? FIRST.indexOf(l.ch) : FIRST.length + l.ch);
 const lists = lessons => {
-  const all = lessons.flatMap(l => Array.from({ length: l.sections }, (_, i) => [l, i + 1]));
+  const all = [...lessons].sort((a, b) => rank(a) - rank(b)).flatMap(l => Array.from({ length: l.sections }, (_, i) => [l, i + 1]));
   const is = s => ([l, n]) => api.status(l.id, n) === s;
   // 讀者不一定從第 1 章讀起，所以從最後有標記的那一節往後找，找不到才從頭找
   const last = all.findLastIndex(x => !is('open')(x));
