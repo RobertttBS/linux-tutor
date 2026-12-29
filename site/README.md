@@ -7,8 +7,15 @@
 ```bash
 node tools/build-site.js           # 產生 dist/，並檢查有沒有不該發佈的東西
 node tools/check-site.js           # 用 Chrome 打開每一頁（約 20 秒）
-node --test tutor/test/site.test.js tutor/test/site-browser.test.js
 node tools/build-site.js --serve   # 預覽：http://localhost:4180/
+```
+
+平常用這一支就好，它會跑完該跑的檢查。有測試被略過、或一項都沒跑到，也算失敗：
+
+```bash
+node tools/verify.js quick     # 改程式時、commit 前：不開瀏覽器
+node tools/verify.js push      # push main 前：全部測試、重建 dist/、打開每一頁
+node tools/verify.js deploy    # 部署前：再加上工作目錄要乾淨，並用 wrangler dev 檢查 Worker
 ```
 
 預覽時貼上真的 key，就會真的連到 Google 並計費。
@@ -54,12 +61,26 @@ npx wrangler@4.177.0 dev
 ## 部署
 
 ```bash
-node tools/build-site.js && node tools/check-site.js
+node tools/verify.js deploy     # 全部檢查。要全過才往下
 npx wrangler@4.177.0 login
-npx wrangler@4.177.0 deploy     # 會公開到網路上
+npx wrangler@4.177.0 deploy     # 會公開到網路上。記下印出來的 Version ID
+node tools/smoke.js https://linux-tutor.robertttbs.workers.dev
 ```
 
+`smoke.js` 只讀不寫，把線上和 `dist/` 逐檔比對。部署後約 1 分鐘內新舊版本會交錯，它最多重試 3 分鐘。有問題就照下面的步驟回滾。
+
 設定在根目錄的 `wrangler.jsonc`。自訂網域在 Cloudflare 後台的 Worker 設定加上。第一次建議先用預覽網址，並用 Cloudflare Access 限制誰能看。
+
+## 回滾
+
+1. 找出上一個正常的 Version ID：`npx wrangler@4.177.0 deployments list`（`.ai/RECORD.md` 也有記）。
+2. 退回那一版：`npx wrangler@4.177.0 rollback <Version ID>`。
+3. 切到那一版的 commit 重新建置，再執行 `smoke.js` 確認線上已經退回。
+4. 在 main 上 `git revert` 出問題的 commit。不然下次部署會再放上去，GitHub Pages 也還是壞的。
+
+- 資料庫不會跟著退。新增 migration 時只加欄位或資料表，讓舊版程式照樣能用。
+- 現在只有 `0001_init.sql`。新增 `0002` 時，要補一項「有舊資料的資料庫升級後還能用」的測試。
+- JS 和 CSS 在瀏覽器留 10 分鐘。退回後，讀者最多 10 分鐘才會全部換回舊版。
 
 ## 部署後要親自確認
 

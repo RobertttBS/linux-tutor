@@ -1,0 +1,72 @@
+// 設定頁的學習排名，在真的 Chrome 走一次：加入、暱稱重複、改名、前 10 名、登出、退出。
+// 伺服器是真的 worker/app.mjs 接 SQLite；Google 的登入按鈕和公鑰是假的，不連網。
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('fs');
+const os = require('os');
+const http = require('http');
+const path = require('path');
+const { browser, CHROME } = require('../../tools/shot');
+const { build, serve } = require('../../tools/build-site');
+const { fakeD1 } = require('./fake-d1');
+const { createApp } = require('../../worker/app.mjs');
+const site = require('../../worker/site.mjs');
+
+const skip = !fs.existsSync(CHROME) && `找不到 Chrome（${CHROME}）`, VIEW = { width: 1280, height: 900, theme: 'light' }, CLIENT_ID = 'test.apps.googleusercontent.com';
+const q = JSON.stringify, b64 = x => Buffer.from(x).toString('base64url');
+const XSS = '<img src=x onerror="window.pwned=1">';
+const GIS = `window.google={accounts:{oauth2:{hasGrantedAllScopes:()=>true,initTokenClient:()=>({requestAccessToken(){}})},id:{initialize(o){this.o=o;window.__client=o.client_id},renderButton(el){const b=document.createElement('button');b.id='fake-google';b.textContent='使用 Google 帳號繼續';b.onclick=()=>this.o.callback({credential:window.__credential});el.append(b)}}}};`;
+
+async function rig(t) {
+  const { publicKey, privateKey } = await crypto.subtle.generateKey({ name: 'RSASSA-PKCS1-v1_5', modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: 'SHA-256' }, true, ['sign', 'verify']);
+  const jwk = { ...await crypto.subtle.exportKey('jwk', publicKey), kid: 'k1' }, DB = fakeD1(), calls = [];
+  const app = createApp({ ...site, CLIENT_ID }, { fetchImpl: async () => Response.json({ keys: [jwk] }, { headers: { 'cache-control': 'public, max-age=20000' } }) });
+  const gis = http.createServer((req, res) => { res.writeHead(200, { 'content-type': 'text/javascript' }); res.end(GIS); }); await new Promise(r => gis.listen(0, '127.0.0.1', r));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rank-')), out = path.join(dir, 'dist');
+  build({ out, site: { googleClientId: CLIENT_ID, gisSrc: `http://127.0.0.1:${gis.address().port}/gis.js` } });
+  const s = await serve(out), [files] = s.listeners('request'); s.removeAllListeners('request');
+  s.on('request', async (req, res) => {
+    if (!req.url.startsWith('/api/')) return files(req, res);
+    let body = ''; for await (const c of req) body += c; calls.push(`${req.method} ${req.url}`);
+    const r = await app.fetch(new Request(`http://${req.headers.host}${req.url}`, { method: req.method, headers: req.headers, body: body || undefined }), { DB });
+    res.writeHead(r.status, Object.fromEntries(r.headers)); res.end(await r.text());
+  });
+  t.after(() => { for (const x of [s, gis]) { x.closeAllConnections(); x.close(); } DB.raw.close(); fs.rmSync(dir, { recursive: true, force: true }); });
+  const now = Date.now() / 1000, text = `${b64(q({ alg: 'RS256', kid: 'k1' }))}.${b64(q({ iss: 'https://accounts.google.com', aud: CLIENT_ID, sub: '1234567', email: 'me@example.com', iat: now, exp: now + 3600 }))}`;
+  const credential = `${text}.${b64(new Uint8Array(await crypto.subtle.sign('RSASSA-PKCS1-v1_5', privateKey, new TextEncoder().encode(text))))}`;
+  // 名單上原本就有 11 個人。第一個的暱稱是伺服器現在不會收的，頁面仍然要當成文字
+  const add = DB.raw.prepare('INSERT INTO players (site, id, nickname, nick_key, finished, reached) VALUES (?, ?, ?, ?, ?, ?)');
+  for (let i = 0; i < 11; i++) add.run('linux', `p${i}`, i ? `讀者${i}` : XSS, `讀者${i}`, 30 - i, i);
+  return { url: `http://localhost:${s.address().port}`, credential, calls, mine: () => DB.raw.prepare("SELECT nickname, finished FROM players WHERE id NOT LIKE 'p%'").all().map(r => ({ ...r })), sessions: () => DB.raw.prepare('SELECT COUNT(*) AS n FROM sessions').get().n, finishes: () => DB.raw.prepare('SELECT COUNT(*) AS n FROM finishes').get().n };
+}
+
+test('網站版：排名的加入、暱稱重複、改名、前 10 名、登出和退出', { skip, timeout: 90000 }, async t => {
+  const r = await rig(t), done = site.LESSONS.slice(0, 2);
+  const banks = Object.fromEntries(done.map(id => [id, Object.fromEntries(JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'bank', `${id}.json`), 'utf8')).sections.map((_, i) => [i + 1, { s: 'passed', by: 'quiz', at: 1 }]))]));
+  await browser(async b => {
+    const until = async (expr, what) => { for (let i = 0; i < 200; i++) { const v = await b.js(expr); if (v) return v; await new Promise(x => setTimeout(x, 50)); } throw new Error(`等不到：${what}\n${await b.js(`document.querySelector('#rank-box').innerText`)}`); };
+    const has = s => until(`document.querySelector('#rank-box').innerText.includes(${q(s)})`, s), box = s => `document.querySelector('#rank-box ${s}')`;
+    const press = s => until(`(()=>{const e=[...document.querySelectorAll('#rank-box button')].find(e=>e.textContent===${q(s)}&&!e.hidden&&!e.disabled);e?.click();return !!e})()`, `按鈕「${s}」`);
+    const name = s => b.js(`${box('.sc-name input')}.value=${q(s)}`), token = () => b.js(`JSON.parse(localStorage.getItem('study-rank')||'{}').token||null`);
+    await b.send('Page.addScriptToEvaluateOnNewDocument', { source: `window.__credential=${q(r.credential)};localStorage.setItem('tutor:tour','1');localStorage.setItem('tutor:progress',${q(q(banks))})` });
+    await b.open(`${r.url}/settings`, VIEW); await until(`!!document.querySelector('#fake-google')`, 'Google 按鈕'); assert.equal(await b.js('__client'), CLIENT_ID);
+
+    // 沒過的時候留著登入，改好暱稱再按一次就行
+    await b.js(`document.querySelector('#fake-google').click()`); await has('請先取一個暱稱');
+    await name('讀者 1'); await press('用這個暱稱加入'); await has('這個暱稱有人用了'); assert.deepEqual(r.mine(), []); assert.equal(await token(), null);
+    await name('小企鵝'); await press('用這個暱稱加入'); await has('你上完 2 堂，排第 12 名，共 12 人。'); await has('已經加入');
+    assert.deepEqual(r.mine(), [{ nickname: '小企鵝', finished: 2 }]); assert.equal(r.finishes(), 2);
+    assert.equal(await b.js(`document.querySelectorAll('#rank-box .sc-top li').length`), 10);
+    assert.equal(await b.js(box('.sc-top .who').concat('.textContent')), XSS, '暱稱原樣當成文字'); assert.deepEqual(await b.js(`[document.querySelectorAll('#rank-box img').length,!!window.pwned]`), [0, false]);
+
+    await name('讀者 2'); await press('改暱稱'); await has('這個暱稱有人用了'); await name('大企鵝'); await press('改暱稱'); await has('暱稱改好了'); assert.equal(r.mine()[0].nickname, '大企鵝');
+    await b.open(`${r.url}/settings`, VIEW); await has('排第 12 名'); assert.equal(await b.js(`${box('.sc-name input')}.value`), '大企鵝', '重新整理後還在');
+
+    await press('在這台登出'); await has('這台已經登出'); assert.equal(await token(), null); assert.equal(r.sessions(), 0); assert.equal(r.mine().length, 1, '名次留著');
+    await until(`!!document.querySelector('#fake-google')`, 'Google 按鈕'); await b.js(`document.querySelector('#fake-google').click()`); await has('你上完 2 堂'); assert.equal(await b.js(`${box('.sc-name input')}.value`), '大企鵝', '同一個人');
+
+    await press('退出排名'); assert.equal(r.mine().length, 1, '要按第二次'); await press('確定退出排名？再按一次'); await has('已經退出');
+    assert.deepEqual([r.mine(), r.sessions(), r.finishes(), await token()], [[], 0, 0, null]); assert.ok(r.calls.includes('POST /api/rank/leave'));
+  });
+});

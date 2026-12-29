@@ -45,8 +45,8 @@ test('從連結直接進教材頁：不跳彈窗，只有第一次給一行', ()
   assert.equal(open(new Map([['tutor:x', '1']]), { lesson: true }).hint, '');
 });
 test('兩個網站的 tour.js 要逐字相同（只在兩個 repo 放在一起時檢查）', t => {
-  const other = path.join(__dirname, '../../..', 'zephyr-tutor', 'tutor/web/tour.js');
-  if (!fs.existsSync(other)) return t.skip('旁邊沒有另一個 repo');
+  const repo = path.join(__dirname, '../..'), other = ['zephyr-tutor', 'linux-tutor', 'zephyr_tutor', 'linux_tutor'].map(n => path.join(repo, '..', n, 'tutor/web/tour.js')).find(f => fs.existsSync(f) && !f.startsWith(repo + path.sep));
+  if (!other) return t.skip('旁邊沒有另一個 repo');
   assert.equal(read('tour.js'), fs.readFileSync(other, 'utf8'));
 });
 test('導覽放在首頁和每一回；設定、隱私說明和圖解頁沒有', t => {
