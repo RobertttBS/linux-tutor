@@ -283,7 +283,7 @@ test('發佈：每個 JS 和 CSS 的引用都帶同一個內容版本；漏掉�
 });
 test('發佈：沒有加進 git 的檔案不會跟著發佈', t => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'site-')), repo = path.join(dir, 'r'); t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
-  for (const d of ['codestory', 'codeviz', 'site', 'tutor', 'tools', 'worker', 'LICENSES', 'LICENSE']) fs.cpSync(path.join(REPO, d), path.join(repo, d), { recursive: true });
+  for (const d of ['codestory', 'codeviz', 'site', 'tutor', 'tools', 'worker', 'LICENSES', 'LICENSE', 'OUTLINE.md']) fs.cpSync(path.join(REPO, d), path.join(repo, d), { recursive: true });
   const git = (...a) => assert.equal(spawnSync('git', a, { cwd: repo }).status, 0), run = () => spawnSync(process.execPath, ['tools/build-site.js'], { cwd: repo, encoding: 'utf8' });
   git('init', '-q'); git('add', '-A'); assert.equal(run().status, 0);
   fs.writeFileSync(path.join(repo, 'codestory/02-data-structures/draft.html'), '草稿'); const r = run();
