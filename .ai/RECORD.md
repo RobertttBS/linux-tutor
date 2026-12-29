@@ -5,10 +5,10 @@
 Status: `v1.0.0` 已發版（2026-12-26）。`voice-tutor` 已合併到 main 並刪除。repo 是公開的，push main 會直接更新線上頁面，push 前要先問。
 Last meaningful update: 2026-12-28（`feat/intro-demo`：使用導覽，已合併到 main、push 並部署到 Cloudflare）；2026-12-28（線上網址改為 https://linux-tutor.robertttbs.workers.dev，已寫進 `README.md` 並 push）；2026-12-27（家教對話區不搶捲軸，已 push 並部署到 Cloudflare）；2026-12-27（`feat/resizable-panel-and-uiux-plan`：面板拖曳寬度與改版提案，已合併到 main、push 並部署到 Cloudflare）；2026-12-27（`fix/security-hardening` 已合併到 main、push 並部署到 Cloudflare）；2026-12-27（`fix/uiux-and-quiz-sync` 已合併到 main、push 並部署到 Cloudflare）；2026-12-26（安裝 PM agent）
 2026-12-29（`feat/learner-stats`：每堂課的人數和學習排名，已合併到 main、push、建好 D1 並部署到 Cloudflare；同日把人數移到標題同一行，首頁可展開各回），見下一節。
-2026-12-29（`perf/cloudflare-requests`：減少 Cloudflare 請求，已合併到 main、push 並部署，現行 Version ID `3d084c53-c52b-4b67-b2ed-0dafa85f1183`），見「網站版家教」最後一項。
-2026-12-30（測試補強第一批和第二批：`tools/verify.js`、`check-worker.js`、`smoke.js`，資源內容版本號，存檔逾時保護，排名的瀏覽器測試），已 commit 到 main，**還沒部署到 Cloudflare**，見「測試補強」。
+2026-12-29（`perf/cloudflare-requests`：減少 Cloudflare 請求，已合併到 main、push 並部署，當時的 Version ID `3d084c53-c52b-4b67-b2ed-0dafa85f1183`），見「網站版家教」最後一項。
+2026-12-30（測試補強第一批和第二批：`tools/verify.js`、`check-worker.js`、`smoke.js`，資源內容版本號，存檔逾時保護，排名的瀏覽器測試），已隨 2026-12-30 的 UI 改版一起部署，見「測試補強」。
 2026-12-30（安裝 `gemini-frontend-design` skill 到 `.claude/skills/`，`.claude/agents/pm.md` 的 UI/UX 設計師動工前和做完後都用它檢查）。沒有改網站畫面，不需要部署。
-2026-12-30（UI 改版 T01、T02、T03：小結的主按鈕是下一回、打開家教選好正在讀的那一節、首頁章節分九部加副標）。決定和「以後再做」的項目在 `pm/DECISIONS.md`，取代 `reviews/2026-12-27-uiux/README.md` 的 5 項提案。
+2026-12-30（UI 改版 T01、T02、T03：小結的主按鈕是下一回、打開家教選好正在讀的那一節、首頁章節分九部加副標）。決定和「以後再做」的項目在 `pm/DECISIONS.md`，取代 `reviews/2026-12-27-uiux/README.md` 的 5 項提案。commit `65089b7` 已合併到 main、push 並部署，現行 Version ID `6f7fef01-79ee-4956-b58c-8114cd92cb5b`；`verify.js deploy` 和 `smoke.js` 都通過。回滾就退到 `3d084c53-c52b-4b67-b2ed-0dafa85f1183`。
 Current milestone: 無
 Current blocking issue: 無
 
@@ -472,8 +472,6 @@ repo 改 public，Pages 用 main 根目錄。取代先前「只留本機」。�
 
 - TODO（等使用者決定）: 要不要裝 git pre-push hook，push 前自動執行 `node tools/verify.js push`。現在沒有裝，要自己執行。
 
-- TODO（等使用者說部署）: 2026-12-30 的測試補強改了網站程式（存檔逾時、`?v=`），還沒部署到 Cloudflare。步驟在 `site/README.md` 的「部署」。
-
 - TODO（選做）: 測試補強第三批 H、I。新增 migration `0002` 時，要補「有舊資料的資料庫升級」測試。
 
 - TODO（等使用者實測）: 在 https://linux-tutor.robertttbs.workers.dev 用真的 Google 帳號登入並加入一次排名。D1、合併和部署已在 2026-12-29 完成。
@@ -510,6 +508,6 @@ repo 改 public，Pages 用 main 根目錄。取代先前「只留本機」。�
 ## Handoff summary
 
 Read first: `tools/chapter-brief.md`、各章 `codestory/*/progress.md`。
-Current priority: 測試補強（2026-12-30）已 commit，等使用者決定要不要部署、要不要裝 pre-push hook。之前：`feat/learner-stats` 已在 2026-12-29 合併並部署（人數顯示位置同日改過）；同日再部署請求量優化（現行 Version ID `3d084c53-c52b-4b67-b2ed-0dafa85f1183`），等使用者測 Google 登入與加入排名（見 Open TODOs 第一項）。之前：使用導覽已在 2026-12-28 部署到 Cloudflare，跳步問題已修，`tour.js` 也已和 `zephyr-tutor` 同步。線上網址已改為 https://linux-tutor.robertttbs.workers.dev（`README.md` 已更新並 push），等使用者確認 OAuth 來源。面板拖曳寬度和對話區不搶捲軸都已上線，改版提案已由 PM 拍板並實作（`pm/DECISIONS.md`）。`fix/uiux-and-quiz-sync` 和 `fix/security-hardening` 都已合併並部署，剩手機實機試用，以及開放所有 Google 帳號前的後台設定（見 Open TODOs 的「開放給所有 Google 帳號之前」）。接著完成 `pm/BRIEF.md` 的訪談（用 `/interview`）。發版時留下的事見「2026-12-26：發版前收尾」。26 章和全書補圖都已完成。2026-12-25 複審找到的 16 個 P1 已修，見 `reviews/2026-12-25/README.md`。只剩 Open TODOs 裡等使用者決定的項目。
+Current priority: UI 改版和測試補強都已在 2026-12-30 部署，等使用者決定要不要裝 pre-push hook。之前：`feat/learner-stats` 已在 2026-12-29 合併並部署（人數顯示位置同日改過）；同日再部署請求量優化（當時的 Version ID `3d084c53-c52b-4b67-b2ed-0dafa85f1183`），等使用者測 Google 登入與加入排名（見 Open TODOs 第一項）。之前：使用導覽已在 2026-12-28 部署到 Cloudflare，跳步問題已修，`tour.js` 也已和 `zephyr-tutor` 同步。線上網址已改為 https://linux-tutor.robertttbs.workers.dev（`README.md` 已更新並 push），等使用者確認 OAuth 來源。面板拖曳寬度和對話區不搶捲軸都已上線，改版提案已由 PM 拍板並實作（`pm/DECISIONS.md`）。`fix/uiux-and-quiz-sync` 和 `fix/security-hardening` 都已合併並部署，剩手機實機試用，以及開放所有 Google 帳號前的後台設定（見 Open TODOs 的「開放給所有 Google 帳號之前」）。接著完成 `pm/BRIEF.md` 的訪談（用 `/interview`）。發版時留下的事見「2026-12-26：發版前收尾」。26 章和全書補圖都已完成。2026-12-25 複審找到的 16 個 P1 已修，見 `reviews/2026-12-25/README.md`。只剩 Open TODOs 裡等使用者決定的項目。
 Do not repeat: 不要用 `~/Desktop/linux` 當原始碼；不要重寫 progress.md 標完成的回。
 Next action: 使用者試真實麥克風、改 `~/.gitconfig` 的 email、必要時跑「待跑實驗」。章節完成條件：SPEC §5，且經沒寫過它的 subagent 審查、P1 修完、README 有連結。
