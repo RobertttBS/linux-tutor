@@ -495,3 +495,68 @@ test('網站版：站內連結不再轉址；人數換頁共用；連不上時�
     await p.press('全部清除'); await p.press('確定全部清除'); await p.until(`${CACHE}===null&&document.readyState==='complete'`, '暫存清掉');
   });
 });
+
+test('網站版：本回小結的主按鈕是下一回；沒學過的收起來；章末去全書進度', { skip, timeout: 60000 }, async t => {
+  const s = await site(t);
+  await browser(async b => {
+    const p = driver(b), mark = (n, v) => b.js(`TutorProgress.set(${q(ID)},${n},${q(v)},'manual')`), main = `[...document.querySelectorAll('.tq-sum .tq-btn.main')].map(e=>e.textContent)`, list = `document.querySelector('.tq-sum details')`;
+    for (const width of [1280, 390]) {
+      const view = { width, height: 844, theme: width === 390 ? 'dark' : 'light' };
+      await b.open(`${s.url}/codestory/${ID}`, view); await b.js(`localStorage.clear()`); await b.open(`${s.url}/codestory/${ID}`, view); await p.until(`document.querySelector('.tq-sum')`);
+      assert.deepEqual(await b.js(main), ['下一回：hash table 的串列只放一個頭指標']);
+      assert.deepEqual(await b.js(`[${list}.open,${list}.querySelector('summary').textContent,${list}.querySelectorAll('li').length]`), [false, '還沒學過 5 節', 5]);
+      assert.equal(await b.js(`document.documentElement.scrollWidth<=innerWidth&&[...document.querySelectorAll('.tq-sum .tq-btn,.tq-sum summary')].every(e=>e.getBoundingClientRect().height>=40)`), true, `${width}：按得到也不溢出`);
+      await b.js(`document.querySelector('.tq-sum summary').focus()`); await p.click('.tq-sum summary'); await mark(1, 'passed'); await mark(2, 'review');
+      assert.deepEqual(await b.js(`[${list}.open,${list}.querySelector('summary').textContent,document.activeElement===${list}.querySelector('summary')]`), [true, '還沒學過 3 節', true], '重畫後仍是展開的，焦點還在');
+      assert.equal(await b.js(`!!document.querySelector('.tq-sum > ul a[href="#s2"]').offsetParent&&document.querySelector('.tq-sum').textContent.includes('1 / 5 節學過')`), true, '待複習直接看得到');
+      for (const n of [2, 3, 4, 5]) await mark(n, 'passed');
+      assert.deepEqual(await b.js(`[document.querySelector('.tq-sum b').textContent,!!${list}]`), ['這一回學完了，5 / 5 節學過', false]);
+    }
+    await p.click('.tq-sum .tq-btn.main'); await p.until(`location.pathname.endsWith('/02-hlist')&&document.querySelector('.tq-sum')`, '到下一回');
+    await b.open(`${s.url}/codestory/02-data-structures/05-maple-tree`, VIEW); await p.until(`document.querySelector('.tq-sum')`);
+    assert.deepEqual(await b.js(main), ['看全書進度，接著學']);
+    await p.click('.tq-sum .tq-btn.main'); await p.until(`/^\\/codestory\\/?$/.test(location.pathname)&&document.querySelector('.tp-go')`, '到全書進度');
+  });
+});
+
+test('網站版：打開家教時選好正在讀的那一節；自己選過就不改；上課中不動', { skip, timeout: 60000 }, async t => {
+  const s = await site(t);
+  await browser(async b => {
+    const p = driver(b), val = `document.querySelector('.tv select').value`, shut = () => p.click('.tv-x');
+    const at = sel => b.js(`(()=>{document.documentElement.style.scrollBehavior='auto';const e=${sel ? `document.querySelector(${q(sel)})` : 'null'};scrollTo(0,e?e.getBoundingClientRect().top+scrollY-100:0)})()`);
+    for (const width of [1280, 390]) {
+      await b.open(`${s.url}/codestory/${ID}`, { width, height: 844, theme: 'light' }); await p.until(`document.querySelector('.tv-open')`);
+      for (const [sel, want] of [['#s3', '3'], [null, '1'], ['#s5', '5'], ['#recap', '1'], ['#verify', '1']]) { await at(sel); await p.click('.tv-open'); assert.equal(await b.js(val), want, `${width} ${sel}`); await shut(); }
+    }
+    assert.equal(s.gemini.log.mints.length, 0, '打開面板不連線');
+    await at('#s3'); await p.click('.tv-open'); await b.js(`(()=>{const e=document.querySelector('.tv select');e.value='5';e.dispatchEvent(new Event('change',{bubbles:true}))})()`); await shut();
+    await at('#s2'); await p.click('.tv-open'); assert.equal(await b.js(val), '5', '自己選過的不改');
+
+    await b.open(`${s.url}/codestory/${ID}`, VIEW); await p.until(`document.querySelector('.tv-open')`); await at('#s3'); await p.click('.tv-open'); await p.until(`document.querySelector('.tk')`); await fill(b, KEY);
+    await b.js('AudioContext.prototype.resume=async()=>{}'); await p.click('[data-do=start]'); await p.until(`/第 3 節/.test(document.querySelector('.tv-body').textContent)`, '從第 3 節上課');
+    await shut(); await at('#s1'); await p.click('.tv-open');
+    assert.deepEqual(await b.js(`[${val},document.querySelector('.tv select').hidden,/第 1 節/.test(document.querySelector('.tv-body').textContent)]`), ['3', true, false], '課還在第 3 節');
+  });
+});
+
+test('網站版：首頁章節分成九部，有副標；沒開始不畫進度條', { skip, timeout: 60000 }, async t => {
+  const s = await site(t);
+  await browser(async b => {
+    const bars = `[...document.querySelectorAll('.tp-bar')].map(e=>e.parentElement.dataset.tpCh||'all')`;
+    await b.open(`${s.url}/`, VIEW); await b.js(`localStorage.setItem('tutor:tour','1')`);
+    for (const width of [1440, 390, 360]) {
+      await b.open(`${s.url}/`, { width, height: 844, theme: 'light' });
+      assert.deepEqual(await b.js(`[document.querySelectorAll('.part h3').length,document.querySelectorAll('.ch .sub').length,document.querySelectorAll('.ch details').length]`), [9, 26, 26]);
+      assert.deepEqual(await b.js(bars), [], '新讀者沒有空的進度條');
+      assert.equal(await b.js(`document.documentElement.scrollWidth<=innerWidth&&[...document.querySelectorAll('.ch .sub')].every(e=>e.scrollWidth<=e.clientWidth+1&&e.scrollHeight<=e.clientHeight+1&&e.getBoundingClientRect().top>=e.parentElement.querySelector('.tt').getBoundingClientRect().bottom-1)`), true, `${width}：副標完整，在章名下面`);
+      assert.equal(await b.js(`document.querySelector('.tp-go a').getBoundingClientRect().bottom<=innerHeight`), true);
+    }
+    // 真的用鍵盤：焦點移到 Ch2，按 Enter 展開，外框看得到
+    await b.js(`document.querySelector('.tp-sum a:last-of-type').focus()`);
+    const key = async (k, code, text) => { await b.send('Input.dispatchKeyEvent', { type: 'keyDown', key: k, code: k, windowsVirtualKeyCode: code, text }); await b.send('Input.dispatchKeyEvent', { type: 'keyUp', key: k, code: k, windowsVirtualKeyCode: code }); };
+    for (let i = 0; i < 20 && !(await b.js(`document.activeElement.matches('[data-ch="2"] summary')`)); i++) await key('Tab', 9);
+    assert.equal(await b.js(`document.activeElement.matches('[data-ch="2"] summary')&&getComputedStyle(document.activeElement).outlineStyle==='solid'`), true, '焦點看得到');
+    await key('Enter', 13, '\r'); assert.equal(await b.js(`document.querySelector('[data-ch="2"]').open`), true);
+    await b.js(`TutorProgress.set(${q(ID)},1,'passed','manual')`); assert.deepEqual(await b.js(bars), ['all', '2']);
+  });
+});

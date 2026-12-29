@@ -12,7 +12,7 @@ const { mergeProgress, cleanProgress, pack, unpack } = require('../web/core/merg
 const { syncProgress, changedSince } = require('../web/static/sync-core.mjs');
 const { createDrive } = require('../web/static/drive.mjs');
 const { createApi } = require('../web/static/api.mjs');
-const { build, audit, csp } = require('../../tools/build-site');
+const { build, audit, csp, parts } = require('../../tools/build-site');
 const { fakeDrive, startGoogle } = require('./fake-google');
 const { spawnSync } = require('child_process');
 
@@ -294,4 +294,11 @@ test('CSP：教材頁不能連 Google 登入，圖解頁只能連自己；沒有
   for (const k of ['plain', 'lesson', 'settings']) assert.match(get(k, 'script-src'), /^script-src 'self' 'sha256-[\w+/=]+'( https:\/\/accounts\.google\.com\/gsi\/client)?$/);
   assert.equal(get('plain', 'connect-src'), "connect-src 'self'"); assert.doesNotMatch(csp(h, 'lesson', {}), /accounts\.google/);
   assert.equal(get('lesson', 'connect-src'), "connect-src 'self' https://generativelanguage.googleapis.com wss://generativelanguage.googleapis.com https://www.googleapis.com");
+});
+
+test('首頁分部：照 OUTLINE.md，26 章都有；部以外的章不算', () => {
+  const of = parts(fs.readFileSync(path.join(REPO, 'OUTLINE.md'), 'utf8'));
+  assert.equal(Object.keys(of).length, 26); assert.equal(new Set(Object.values(of)).size, 9);
+  assert.deepEqual([of[1], of[4], of[26]], ['第一部：基礎', '第二部：執行與排程', '第九部：開發實務']);
+  assert.deepEqual(parts('### Ch1 甲\n## 第一部：乙\n### Ch2 丙 — `B1`\n## 附錄\n### Ch3 丁'), { 2: '第一部：乙' });
 });

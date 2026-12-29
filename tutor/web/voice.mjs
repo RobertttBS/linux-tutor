@@ -612,7 +612,16 @@ btn.stop.addEventListener('click', () => {
   client.stop().catch(e => (client.id ? note(e.message, 'err') : client.fail(e.message)));
 });
 say.addEventListener('submit', ev => { ev.preventDefault(); const i = say.querySelector('input'); const t = i.value.trim(); if (t) { resumeFollow(); client.type(t); } i.value = ''; });
-opener.addEventListener('click', () => { panel.hidden = false; opener.hidden = true; if (site && !status.hasKey) askKey(); reflow('tv-on', true); scheduleBack(); if (card) resumeFollow(showCard); else if (followBottom && !body.querySelector('.tk')) follow(); (isClaude ? (card?.el.querySelector('.tq-opt:not(:disabled)') ? card.el : $('.tv-x')) : [...panel.querySelectorAll('.tv-ft button')].find(b => b.offsetParent) || $('.tv-x')).focus({ preventScroll: true }); }); // Claude 版的第一個按鈕是下課，焦點放那裡會誤按；也不放在選項上，連按 Enter 會送出答案
+/** 讀者正在讀的那一節：開頭已經過了畫面上方三成的最後一節。還沒讀到第 1 節，或已經讀到驗收、小結，就從第 1 節 */
+function readingNow() {
+  const past = el => el && el.getBoundingClientRect().top <= innerHeight * .3;
+  if (['verify', 'recap', 'lab'].some(id => past(document.getElementById(id)))) return sections[0].n;
+  const n = Number([...document.querySelectorAll('section.sec')].filter(el => /^s\d+$/.test(el.id) && past(el)).at(-1)?.id.slice(1));
+  return sections.some(s => s.n === n) ? n : sections[0].n;
+}
+let picked = false; // 讀者自己選過，就不再替他選
+pick.addEventListener('change', () => { picked = true; });
+opener.addEventListener('click', () => { if (!isClaude && !pick.hidden && !picked) pick.value = readingNow(); /* 要在面板打開、版面重排之前算 */ panel.hidden = false; opener.hidden = true; if (site && !status.hasKey) askKey(); reflow('tv-on', true); scheduleBack(); if (card) resumeFollow(showCard); else if (followBottom && !body.querySelector('.tk')) follow(); (isClaude ? (card?.el.querySelector('.tq-opt:not(:disabled)') ? card.el : $('.tv-x')) : [...panel.querySelectorAll('.tv-ft button')].find(b => b.offsetParent) || $('.tv-x')).focus({ preventScroll: true }); }); // Claude 版的第一個按鈕是下課，焦點放那裡會誤按；也不放在選項上，連按 Enter 會送出答案
 $('.tv-x').addEventListener('click', () => { panel.hidden = true; opener.hidden = false; reflow('tv-on', false); scheduleBack(); opener.focus(); });
 
 if (isClaude) {

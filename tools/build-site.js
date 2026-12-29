@@ -116,11 +116,25 @@ ${scripts}
 `;
 }
 
+/** OUTLINE.md 的分部：{ 章號: '第一部：基礎' } */
+function parts(outline) {
+  const of = {}; let part = null;
+  for (const l of outline.split('\n')) {
+    if (/^## /.test(l)) part = l.match(/^## (第.+部：.+)$/)?.[1].trim() || null;
+    const ch = l.match(/^### Ch(\d+)\b/); if (ch && part) of[ch[1]] = part;
+  }
+  return of;
+}
+
 function chapters(lessons) {
+  const of = parts(fs.readFileSync(path.join(REPO, 'OUTLINE.md'), 'utf8')); let last = null;
   return [...new Set(lessons.map(l => l.id.split('/')[0]))].map(dir => {
-    const { title } = JSON.parse(fs.readFileSync(path.join(REPO, 'codestory', dir, 'series.json'), 'utf8')), ch = Number(dir.split('-')[0]);
+    const { title, subtitle } = JSON.parse(fs.readFileSync(path.join(REPO, 'codestory', dir, 'series.json'), 'utf8')), ch = Number(dir.split('-')[0]);
     const viz = fs.existsSync(path.join(REPO, 'codeviz', dir, 'intro.html')) ? `<a href="/codeviz/${dir}/intro.html">逐步圖解</a>` : '', mine = lessons.filter(l => l.ch === ch);
-    return `<li><details data-ch="${ch}"><summary><span class="no">Ch${ch}</span><span class="tt">${esc(title.replace(/^Ch\d+\s*/, ''))}</span><span class="n">${mine.length} 回</span><span class="tp-row" data-tp-ch="${ch}"></span></summary>
+    if (!of[ch]) throw new Error(`OUTLINE.md 找不到 Ch${ch} 屬於哪一部`);
+    if (!subtitle) throw new Error(`codestory/${dir}/series.json 沒有 subtitle`);
+    const head = of[ch] === last ? '' : `<li class="part"><h3>${esc(of[ch])}</h3></li>\n`; last = of[ch];
+    return `${head}<li><details data-ch="${ch}"><summary><span class="no">Ch${ch}</span><span class="tt">${esc(title.replace(/^Ch\d+\s*/, ''))}</span><span class="n">${mine.length} 回</span><span class="sub">${esc(subtitle)}</span><span class="tp-row" data-tp-ch="${ch}"></span></summary>
 <p class="more"><a href="/codestory/${dir}/index.html">本章簡介</a>${viz}</p>
 <ul class="eps">${mine.map(l => `<li data-bank="${esc(l.id)}"><a href="/${esc(l.page)}"><span class="no">${l.ch}-${l.no}</span><span>${esc(l.title)}</span></a></li>`).join('')}</ul></details></li>`;
   }).join('\n');
@@ -212,4 +226,4 @@ if (require.main === module) {
     if (process.argv.includes('--serve')) serve(r.out, 4180).then(() => console.log('預覽：http://localhost:4180/'));
   } catch (e) { console.error(e.message); process.exitCode = 1; }
 }
-module.exports = { build, audit, serve, csp, walk };
+module.exports = { parts, build, audit, serve, csp, walk };
