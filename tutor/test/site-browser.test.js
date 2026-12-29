@@ -356,6 +356,26 @@ test('網站版：首頁的主按鈕、頂列入口，手機上進度頁只展�
   });
 });
 
+test('網站版：首頁、進度頁、章節目錄頁的人數和標題同一行靠右；數字很大也不溢出', { skip, timeout: 60000 }, async t => {
+  const s = await site(t), lessons = Object.fromEntries(['01-overview/01-where-it-runs', ID, '02-data-structures/02-hlist'].map((id, i) => [id, i === 1 ? [12345, 6789] : [1, 0]]));
+  await browser(async b => {
+    const p = driver(b);
+    await b.send('Page.addScriptToEvaluateOnNewDocument', { source: `localStorage.setItem('tutor:tour','1');{const f=fetch;window.fetch=(u,o)=>String(u).startsWith('/api/stats')?Promise.resolve(new Response(${q(JSON.stringify({ lessons }))})):f(u,o)}` });
+    // 每個人數：文字、和標題第一行同高、在標題右邊、右緣對齊、沒有超出自己的框
+    const seen = `[...document.querySelectorAll('.sc')].filter(e=>e.offsetParent).map(e=>{const a=e.previousElementSibling,r=e.getBoundingClientRect(),t=a.getBoundingClientRect(),row=e.parentElement.getBoundingClientRect();return{text:e.textContent.replace(/\\u00a0/g,' '),line:r.top<t.bottom&&r.bottom>t.top,right:r.left>=t.right-1&&r.right<=row.right+1,edge:Math.round(row.right-r.right),fit:e.scrollWidth<=e.clientWidth+1,title:t.width}})`;
+    for (const width of [1280, 390]) for (const [url, n] of [['/', 3], ['/codestory/', 3], ['/codestory/02-data-structures/', 2]]) {
+      await b.open(s.url + url, { width, height: 900, theme: 'light' }); await p.until(`document.querySelector('.sc')`, `${url} 的人數`);
+      if (url === '/') { assert.deepEqual(await b.js(`[...document.querySelectorAll('.ch details[open]')].map(e=>e.dataset.ch)`), ['1'], '先展開接著要學的那一章'); await p.click('.ch [data-ch="2"] summary'); }
+      await b.js(`document.querySelectorAll('.c.shut .tg').forEach(e=>e.closest('#ch2')&&e.click())`);
+      const got = await b.js(seen), at = `${url} ${width}`; assert.ok(got.length >= (url === '/codestory/' && width === 390 ? 2 : n), at);
+      for (const x of got) { assert.ok(x.line && x.right && x.fit && x.title > 100, `${at} ${q(x)}`); if (url === '/' || width === 390) assert.ok(x.edge <= 1, `${at} ${q(x)}`); }
+      assert.ok(got.some(x => x.text === '12345 人上過，6789 人上完'), at);
+      assert.equal(await b.js(`document.documentElement.scrollWidth<=innerWidth`), true, at);
+    }
+    await b.open(`${s.url}/`, VIEW); assert.equal(await b.js(`document.querySelectorAll('.eps li[data-bank] a').length`), 150);
+  });
+});
+
 test('網站版：拖曳和鍵盤調整家教面板寬度；有上下限、記得住；手機版面不受影響', { skip, timeout: 120000 }, async t => {
   const s = await site(t), url = `${s.url}/codestory/${ID}`, bank = require(`../bank/${ID}.json`), wide = { width: 1440, height: 900, theme: 'light' };
   await browser(async b => {

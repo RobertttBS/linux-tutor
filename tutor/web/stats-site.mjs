@@ -19,6 +19,8 @@ if (box) settingsPage({ stats, box, clientId: SITE.googleClientId, google: async
 else if (bank) lessonPage({ stats, id: bank.id, settings: SETTINGS, done: async () => (await finished()).length > 0, onProgress: f => P.onChange(f) });
 else {
   const here = Object.keys(totals), dir = location.pathname.match(/\/codestory\/([\w-]+)\//)?.[1]; // 一章的目錄頁
+  // 人數接在標題後面，同一行靠右（stats-site.css）。空格換成不斷行的，窄螢幕才不會把「45 人」拆成兩行
+  const beside = e => ({ after: s => { s.textContent = s.textContent.replace(/ /g, '\u00a0'); e.after(s); } });
   listPage({ stats, settings: SETTINGS, card: dir ? null : document.querySelector('[data-tp-top]'),
-    rows: dir ? $$('.ch').map(e => [here.find(id => `${dir}/${e.querySelector('a.tt')?.getAttribute('href')}`.replace(/\.html$/, '') === id), e.lastElementChild]).filter(([id]) => id) : $$('[data-tp-id]').map(e => [e.dataset.tpId, e]) });
+    rows: dir ? $$('.ch').map(e => [here.find(id => `${dir}/${e.querySelector('a.tt')?.getAttribute('href')}`.replace(/\.html$/, '') === id), beside(e.querySelector('a.tt'))]).filter(([id]) => id) : $$('[data-bank], [data-tp-id]').map(e => [e.dataset.bank || e.dataset.tpId, beside(e.dataset.bank ? e.querySelector('a') : e.previousElementSibling)]) }); // 首頁和進度頁
 }

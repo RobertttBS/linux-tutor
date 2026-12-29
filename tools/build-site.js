@@ -65,7 +65,7 @@ const TOUR = first => `<script src="/tutor/web/tour-steps.js"></script>\n<script
 const beforeEnd = (html, tag) => { const i = html.lastIndexOf('</body>'); return `${html.slice(0, i)}${tag}\n${html.slice(i)}`; };
 
 /** 每堂課的人數和排名（tutor/web/stats-site.mjs）：放在首頁、進度、設定和教材頁。totals 是算「上完了沒」要的節數 */
-const STATS = totals => `<link rel="stylesheet" href="/tutor/web/stats.css">${totals ? `\n<script>window.TUTOR_LESSONS = ${safeJson(totals)};</script>` : ''}\n<script type="module" src="/tutor/web/stats-site.mjs"></script>`;
+const STATS = totals => `<link rel="stylesheet" href="/tutor/web/stats.css">\n<link rel="stylesheet" href="/tutor/web/stats-site.css">${totals ? `\n<script>window.TUTOR_LESSONS = ${safeJson(totals)};</script>` : ''}\n<script type="module" src="/tutor/web/stats-site.mjs"></script>`;
 const totalsOf = lessons => STATS(Object.fromEntries(lessons.map(l => [l.id, l.sections])));
 const LESSONS_FILE = path.join(REPO, 'worker', 'lessons.mjs');
 /** 伺服器只收這份清單裡的回，免得資料庫被塞進別的東西 */
@@ -73,7 +73,7 @@ const lessonsModule = lessons => `// 由 node tools/build-site.js --lessons 產�
 
 const NAV = [['/', '首頁', 'home'], ['/codestory/index.html', '進度', ''], ['/settings.html', '設定', 'settings']];
 function shell(name, title, body, lessons) {
-  const scripts = { home: `<script>window.TUTOR_INDEX = ${safeJson({ whole: true, lessons })};</script>\n<script src="/tutor/web/progress.js" data-root="./"></script>\n${TOUR(lessons[0].page)}\n<script>window.TutorTour.auto();</script>\n${totalsOf(lessons)}`,
+  const scripts = { home: `<script>window.TUTOR_INDEX = ${safeJson({ whole: true, lessons })};</script>\n<script src="/tutor/web/progress.js" data-root="./"></script>\n<script>document.querySelector('[data-ch="' + window.TutorProgress.nextChapter() + '"]')?.setAttribute("open", "");</script>\n${TOUR(lessons[0].page)}\n<script>window.TutorTour.auto();</script>\n${totalsOf(lessons)}`,
     settings: '<script src="/tutor/web/progress.js" data-root="./"></script>\n<script type="module" src="/tutor/web/static/settings.mjs"></script>\n' + totalsOf(lessons) }[name] || '';
   return `<!doctype html>
 <html lang="zh-Hant">
@@ -100,8 +100,10 @@ ${scripts}
 function chapters(lessons) {
   return [...new Set(lessons.map(l => l.id.split('/')[0]))].map(dir => {
     const { title } = JSON.parse(fs.readFileSync(path.join(REPO, 'codestory', dir, 'series.json'), 'utf8')), ch = Number(dir.split('-')[0]);
-    const viz = fs.existsSync(path.join(REPO, 'codeviz', dir, 'intro.html')) ? `<a href="/codeviz/${dir}/intro.html" aria-label="Ch${ch} 逐步圖解">逐步圖解</a>` : '<span></span>';
-    return `<li><a class="tt" href="/codestory/${dir}/index.html"><span class="no">Ch${ch}</span><span>${esc(title.replace(/^Ch\d+\s*/, ''))}</span></a>${viz}<div class="tp-row" data-tp-ch="${ch}"></div></li>`;
+    const viz = fs.existsSync(path.join(REPO, 'codeviz', dir, 'intro.html')) ? `<a href="/codeviz/${dir}/intro.html">逐步圖解</a>` : '', mine = lessons.filter(l => l.ch === ch);
+    return `<li><details data-ch="${ch}"><summary><span class="no">Ch${ch}</span><span class="tt">${esc(title.replace(/^Ch\d+\s*/, ''))}</span><span class="n">${mine.length} 回</span><span class="tp-row" data-tp-ch="${ch}"></span></summary>
+<p class="more"><a href="/codestory/${dir}/index.html">本章簡介</a>${viz}</p>
+<ul class="eps">${mine.map(l => `<li data-bank="${esc(l.id)}"><a href="/${esc(l.page)}"><span class="no">${l.ch}-${l.no}</span><span>${esc(l.title)}</span></a></li>`).join('')}</ul></details></li>`;
   }).join('\n');
 }
 

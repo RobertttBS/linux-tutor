@@ -397,7 +397,7 @@ API key 版同時存一份「逐字稿」：雙方說的每一句、題目和作
 | `worker/app.mjs`、`worker/index.mjs`、`worker/migrations/` | API 和資料表。兩個 repo 逐字相同 |
 | `worker/site.mjs`、`worker/lessons.mjs` | 這個網站的代號、client ID 和認得的回。增減一回後執行 `node tools/build-site.js --lessons` |
 | `tutor/web/stats.mjs`、`stats-ui.mjs`、`stats.css` | 瀏覽器的紀錄、補送和畫面。兩個 repo 逐字相同 |
-| `tutor/web/stats-site.mjs` | 這個網站的頁面怎麼接上去 |
+| `tutor/web/stats-site.mjs`、`stats-site.css` | 這個網站的頁面怎麼接上去。首頁、進度頁和章節目錄頁的人數都在標題同一行靠右 |
 
 - `tutor/test/stats.test.js` 會比對兩個 repo（放在同一個資料夾下時）。改一邊就要改另一邊。
 - 頁面上的標籤由 `tools/build-site.js` 加進 `dist/`，所以 GitHub Pages 和本機服務沒有這個功能，教材 HTML 也不用重建。
