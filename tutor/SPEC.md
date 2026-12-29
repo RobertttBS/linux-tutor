@@ -398,9 +398,18 @@ API key 版同時存一份「逐字稿」：雙方說的每一句、題目和作
 | `worker/site.mjs`、`worker/lessons.mjs` | 這個網站的代號、client ID 和認得的回。增減一回後執行 `node tools/build-site.js --lessons` |
 | `tutor/web/stats.mjs`、`stats-ui.mjs`、`stats.css` | 瀏覽器的紀錄、補送和畫面。兩個 repo 逐字相同 |
 | `tutor/web/stats-site.mjs`、`stats-site.css` | 這個網站的頁面怎麼接上去。首頁、進度頁和章節目錄頁的人數都在標題同一行靠右 |
+| `tutor/web/stats-cache.mjs` | 這個網站專屬：人數在瀏覽器共用 30 分鐘 |
 
 - `tutor/test/stats.test.js` 會比對兩個 repo（放在同一個資料夾下時）。改一邊就要改另一邊。
 - 頁面上的標籤由 `tools/build-site.js` 加進 `dist/`，所以 GitHub Pages 和本機服務沒有這個功能，教材 HTML 也不用重建。
+
+### 請求量與快取
+
+- 只有進 Worker 的請求會用掉免費額度（每天 10 萬次）；靜態檔免費、不限量。所以優先減少 `/api/*`。
+- 人數存在 `localStorage` 的 `study-count-cache`，30 分鐘內各頁共用。自己剛送出的會併進去，馬上看得到；別人的最多晚 30 分鐘左右。設定頁不用暫存，因為它要知道伺服器現在連不連得上。`/api/rank*` 不暫存。
+- `site/_headers` 讓 JS 和 CSS 在瀏覽器留 10 分鐘，和 GitHub Pages 相同。HTML 和題庫每次確認。部署後 10 分鐘內，讀者可能用新的 HTML 配舊的 JS。
+- `tools/build-site.js` 把站內連結改成沒有 `.html` 的正式網址，少一次 307 轉址。教材原檔不改。
+- 不要在 `wrangler.jsonc` 開 `cache.enabled`（Workers Cache）：命中也算一次請求，而且靜態檔會從免費變成計費（2026-12-29 查官方計費頁）。
 
 ### 登入
 

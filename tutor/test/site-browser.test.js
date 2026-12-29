@@ -343,11 +343,11 @@ test('網站版：首頁的主按鈕、頂列入口，手機上進度頁只展�
     const p = driver(b), go = `(()=>{const e=document.querySelector('.tp-go a.main');return e&&[e.textContent,new URL(e.href).pathname+new URL(e.href).hash,Math.round(e.getBoundingClientRect().bottom)<=innerHeight]})()`;
     const top = `[...document.querySelectorAll('.top>a,.top>button')].filter(e=>e.offsetParent).map(e=>e.textContent)`, opened = `[...document.querySelectorAll('.c')].filter(e=>e.querySelector('ul').offsetParent).map(e=>e.id)`;
     await b.open(`${s.url}/`, view); await b.js(`localStorage.setItem('tutor:tour','1')`); // 使用導覽另外測
-    await b.open(`${s.url}/`, view); assert.deepEqual(await b.js(go), ['從 1-1 開始', '/codestory/01-overview/01-where-it-runs.html#s1', true]);
+    await b.open(`${s.url}/`, view); assert.deepEqual(await b.js(go), ['從 1-1 開始', '/codestory/01-overview/01-where-it-runs#s1', true]);
     assert.deepEqual(await b.js(`[...document.querySelectorAll('h2')].map(e=>e.textContent).slice(-2)`), ['全部章節', '怎麼用']);
     await b.open(`${s.url}/codestory/`, view); assert.deepEqual(await b.js(opened), ['ch1']);
     await b.js(`localStorage.setItem('tutor:progress',JSON.stringify({${q(ID)}:{1:{s:'passed',by:'quiz',at:1}}}))`);
-    await b.open(`${s.url}/`, view); assert.deepEqual(await b.js(go), ['接著學 2-1', `/codestory/${ID}.html#s2`, true]);
+    await b.open(`${s.url}/`, view); assert.deepEqual(await b.js(go), ['接著學 2-1', `/codestory/${ID}#s2`, true]);
     await b.open(`${s.url}/codestory/`, view); assert.deepEqual(await b.js(opened), ['ch2']);
     await p.click('#ch2 .tg'); await p.click('.jump a[href="#ch5"]'); assert.deepEqual(await b.js(opened), ['ch5']);
     await b.open(`${s.url}/codestory/`, VIEW); assert.equal(await b.js(`${opened}.length`), 26, '電腦上全部展開');
@@ -475,4 +475,23 @@ test('網站版：往上看時字幕、系統訊息、新題目都不搶捲軸�
     await stream(40); await wheel(-150); await still('下課前', stream); await p.press('結束並存筆記'); await p.has('筆記和逐字稿已存'); await p.has('下載逐字稿'); await wait(60); assert.ok(await b.js('gap()') <= 1, at + '下課後看得到下載');
     await b.js('box.scrollTop=0'); await wait(60); await p.click('[data-do=start]'); await p.has('換你'); await stream(40); await following('開課');
   })));
+});
+
+test('網站版：站內連結不再轉址；人數換頁共用；連不上時設定頁照實說；全部清除會刪掉暫存；新讀者仍看到導覽', { skip, timeout: 60000 }, async t => {
+  const s = await site(t);
+  await browser(async b => {
+    const p = driver(b), CACHE = `localStorage.getItem('study-count-cache')`;
+    await b.send('Page.addScriptToEvaluateOnNewDocument', { source: `{const f=fetch;window.__gets=0;window.fetch=(u,o)=>String(u).startsWith('/api/stats')?(window.__gets++,sessionStorage.getItem('down')?Promise.reject(new TypeError('x')):Promise.resolve(Response.json({lessons:{${q(ID)}:[7,3]}}))):f(u,o)}` });
+    await b.open(`${s.url}/codestory/${ID}`, VIEW); await p.until(CACHE, '暫存'); assert.equal(await b.js('__gets'), 1);
+    await b.open(`${s.url}/`, VIEW); await p.until(`document.querySelector('.tour-pop,.tour,[class^=tour]')`, '自動出現的導覽');
+    for (const url of ['/', '/codestory/', '/codestory/02-data-structures/', `/codestory/${ID}`, '/codeviz/02-data-structures/intro']) {
+      await b.open(s.url + url, VIEW);
+      if (!url.startsWith('/codeviz')) { await p.until(`document.querySelector('.sc:not([hidden])')`, `${url} 的人數`); assert.equal(await b.js('__gets'), 0, url); }
+      const links = await b.js(`[...new Set([...document.querySelectorAll('a[href]')].filter(a=>a.origin===location.origin).map(a=>a.pathname))]`); assert.ok(links.length > 0, url);
+      for (const l of links) { const r = await fetch(s.url + l, { method: 'HEAD', redirect: 'manual' }); assert.equal(r.status, 200, `${url} → ${l}`); }
+    }
+    await b.open(`${s.url}/codestory/02-data-structures/`, VIEW); assert.ok(await b.js(`document.querySelectorAll('.ch .tp-row').length`) > 3, '章節目錄的進度列還在');
+    await b.js(`sessionStorage.setItem('down','1')`); await b.open(`${s.url}/settings`, VIEW); await p.has('排名暫時連不上');
+    await p.press('全部清除'); await p.press('確定全部清除'); await p.until(`${CACHE}===null&&document.readyState==='complete'`, '暫存清掉');
+  });
 });

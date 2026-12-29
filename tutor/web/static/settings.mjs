@@ -93,7 +93,7 @@ $('[data-do=wipe]').replaceWith(sure('全部清除', async () => {
   try {
     clearKey(); // 最重要的先清
     for (const s of [localStorage, sessionStorage]) for (const k of Object.keys(s)) if (k.startsWith('tutor:')) s.removeItem(k);
-    wipeStats(localStorage);
+    wipeStats(localStorage); localStorage.removeItem('study-count-cache'); // 名稱同 stats-cache.mjs
     const late = new Promise((_, no) => setTimeout(no, 5000));
     await Promise.race([Promise.all([db.clear('notes'), db.clear('lessons')]), late]);
     location.reload();
