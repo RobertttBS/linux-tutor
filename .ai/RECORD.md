@@ -6,6 +6,7 @@ Status: `v1.0.0` 已發版（2026-12-26）。`voice-tutor` 已合併到 main 並
 Last meaningful update: 2026-12-28（`feat/intro-demo`：使用導覽，已合併到 main、push 並部署到 Cloudflare）；2026-12-28（線上網址改為 https://linux-tutor.robertttbs.workers.dev，已寫進 `README.md` 並 push）；2026-12-27（家教對話區不搶捲軸，已 push 並部署到 Cloudflare）；2026-12-27（`feat/resizable-panel-and-uiux-plan`：面板拖曳寬度與改版提案，已合併到 main、push 並部署到 Cloudflare）；2026-12-27（`fix/security-hardening` 已合併到 main、push 並部署到 Cloudflare）；2026-12-27（`fix/uiux-and-quiz-sync` 已合併到 main、push 並部署到 Cloudflare）；2026-12-26（安裝 PM agent）
 2026-12-29（`feat/learner-stats`：每堂課的人數和學習排名，已合併到 main、push、建好 D1 並部署到 Cloudflare；同日把人數移到標題同一行，首頁可展開各回），見下一節。
 2026-12-29（`perf/cloudflare-requests`：減少 Cloudflare 請求，已合併到 main、push 並部署，現行 Version ID `3d084c53-c52b-4b67-b2ed-0dafa85f1183`），見「網站版家教」最後一項。
+2026-12-30（測試補強第一批和第二批：`tools/verify.js`、`check-worker.js`、`smoke.js`，資源內容版本號，存檔逾時保護，排名的瀏覽器測試），已 commit 到 main，**還沒部署到 Cloudflare**，見「測試補強」。
 Current milestone: 無
 Current blocking issue: 無
 
@@ -33,6 +34,21 @@ Current blocking issue: 無
   - 決策：`stats.mjs`、`stats-ui.mjs`、`stats.css` 兩個 repo 要逐字相同，所以沒有改。位置由本站專屬的 `stats-site.mjs` 和新增的 `stats-site.css` 決定，教材 HTML 不用重建。
   - 已驗證：`tutor/check.js` 150 回通過；`node --test` 432 項通過、0 失敗、1 略過（`tour.js` 跨 repo 比對，另用 `cmp` 確認相同），其中 28 項 Chrome 測試全數執行；`build-site.js` 444 個檔案；`check-site.js` 254 頁、3303 個連結、0 個問題。用模擬人數截圖看過 1440、1024、390 寬度，沒有橫向溢出。線上用 Chrome 看 1280 和 390，三種頁面的「1 人上過」都和標題同行，沒有溢出或 script 錯誤。
   - 未驗證：手機實機、Safari、Firefox。
+
+## 測試補強（2026-12-30）
+
+PM 核准的第一批（A–D）和第二批（E–G）。用法在 `site/README.md`。
+- `tools/verify.js quick|push|deploy`：驗收的單一入口。被略過、測試數是 0、找不到 Chrome、`deploy` 時工作目錄不乾淨，都算失敗。
+- `tour.test.js`：`zephyr-tutor` 和 `zephyr_tutor` 兩種資料夾名稱都找，跨 repo 比對不再被略過。
+- `db.mjs`：瀏覽器的存檔 5 秒沒有回應就說明原因，不再一直等。逾時時 `api.mjs` 不開新課，才不會蓋掉舊課；`settings.mjs` 也不會說成「還沒有筆記」。偶發不回應的根因未確認。
+- `build-site.js`：每個 JS 和 CSS 的引用都帶同一個 `?v=<內容版本>`。
+  - 決策：補充「JS 不用雜湊檔名」那一條。檔名仍然不變，`max-age` 也維持 600 秒，沒有加長，所以新舊交錯的影響最多 10 分鐘。
+- `tools/check-worker.js`：用 `wrangler dev` 和本機 D1 檢查標頭、轉址、404、人數、排名、排程、限流。不碰線上。
+- `tutor/test/stats-browser.test.js`：在 Chrome 走完加入、暱稱重複、改名、前 10 名、登出、退出。Google 是假的。
+- `tools/smoke.js <網址>`：部署後只讀檢查，和 `dist/` 逐檔比對。`--pages` 檢查 GitHub Pages。
+- 已驗證會變紅（在暫存副本故意弄壞）：Chrome 路徑錯、未 commit 的檔、沒理由的略過、`tour.js` 差一字、拿掉存檔逾時、`run_worker_first` 設成 false 或 true、`DB` 綁定改名、`/*` 重複寫 `Cache-Control`、退出接到登出 API、線上檔案不同、沒有 `/api`。
+- 已驗證（線上，2026-12-30，只送 GET）：Cloudflare 的 443 個檔案和 commit `7164a23` 的建置結果相同；GitHub Pages 正常。
+- 沒做：真的 Gemini 和 Drive 連線、監控、Safari 和 Firefox、第三批 H 和 I。
 
 ## 網站版家教（2026-12-27 合併到 main，branch 已刪除）
 
@@ -451,6 +467,12 @@ repo 改 public，Pages 用 main 根目錄。取代先前「只留本機」。�
 
 ## Open TODOs
 
+- TODO（等使用者決定）: 要不要裝 git pre-push hook，push 前自動執行 `node tools/verify.js push`。現在沒有裝，要自己執行。
+
+- TODO（等使用者說部署）: 2026-12-30 的測試補強改了網站程式（存檔逾時、`?v=`），還沒部署到 Cloudflare。步驟在 `site/README.md` 的「部署」。
+
+- TODO（選做）: 測試補強第三批 H、I。新增 migration `0002` 時，要補「有舊資料的資料庫升級」測試。
+
 - TODO（等使用者實測）: 在 https://linux-tutor.robertttbs.workers.dev 用真的 Google 帳號登入並加入一次排名。D1、合併和部署已在 2026-12-29 完成。
 
 - TODO: `zephyr-tutor` 的導覽要在有 Chrome 的電腦跑過。`tutor/web/tour.js` 的修正（`9cd970d`）已同步，2026-12-29 用 `cmp` 確認兩邊逐字相同。
@@ -487,6 +509,6 @@ repo 改 public，Pages 用 main 根目錄。取代先前「只留本機」。�
 ## Handoff summary
 
 Read first: `tools/chapter-brief.md`、各章 `codestory/*/progress.md`。
-Current priority: `feat/learner-stats` 已在 2026-12-29 合併並部署（人數顯示位置同日改過）；同日再部署請求量優化（現行 Version ID `3d084c53-c52b-4b67-b2ed-0dafa85f1183`），等使用者測 Google 登入與加入排名（見 Open TODOs 第一項）。之前：使用導覽已在 2026-12-28 部署到 Cloudflare，跳步問題已修，`tour.js` 也已和 `zephyr-tutor` 同步。線上網址已改為 https://linux-tutor.robertttbs.workers.dev（`README.md` 已更新並 push），等使用者確認 OAuth 來源。面板拖曳寬度和對話區不搶捲軸都已上線，等使用者選改版提案的項目。`fix/uiux-and-quiz-sync` 和 `fix/security-hardening` 都已合併並部署，剩手機實機試用，以及開放所有 Google 帳號前的後台設定（見 Open TODOs 的「開放給所有 Google 帳號之前」）。接著完成 `pm/BRIEF.md` 的訪談（用 `/interview`）。發版時留下的事見「2026-12-26：發版前收尾」。26 章和全書補圖都已完成。2026-12-25 複審找到的 16 個 P1 已修，見 `reviews/2026-12-25/README.md`。只剩 Open TODOs 裡等使用者決定的項目。
+Current priority: 測試補強（2026-12-30）已 commit，等使用者決定要不要部署、要不要裝 pre-push hook。之前：`feat/learner-stats` 已在 2026-12-29 合併並部署（人數顯示位置同日改過）；同日再部署請求量優化（現行 Version ID `3d084c53-c52b-4b67-b2ed-0dafa85f1183`），等使用者測 Google 登入與加入排名（見 Open TODOs 第一項）。之前：使用導覽已在 2026-12-28 部署到 Cloudflare，跳步問題已修，`tour.js` 也已和 `zephyr-tutor` 同步。線上網址已改為 https://linux-tutor.robertttbs.workers.dev（`README.md` 已更新並 push），等使用者確認 OAuth 來源。面板拖曳寬度和對話區不搶捲軸都已上線，等使用者選改版提案的項目。`fix/uiux-and-quiz-sync` 和 `fix/security-hardening` 都已合併並部署，剩手機實機試用，以及開放所有 Google 帳號前的後台設定（見 Open TODOs 的「開放給所有 Google 帳號之前」）。接著完成 `pm/BRIEF.md` 的訪談（用 `/interview`）。發版時留下的事見「2026-12-26：發版前收尾」。26 章和全書補圖都已完成。2026-12-25 複審找到的 16 個 P1 已修，見 `reviews/2026-12-25/README.md`。只剩 Open TODOs 裡等使用者決定的項目。
 Do not repeat: 不要用 `~/Desktop/linux` 當原始碼；不要重寫 progress.md 標完成的回。
 Next action: 使用者試真實麥克風、改 `~/.gitconfig` 的 email、必要時跑「待跑實驗」。章節完成條件：SPEC §5，且經沒寫過它的 subagent 審查、P1 修完、README 有連結。
