@@ -53,15 +53,18 @@ function csp(html, kind, site) {
   ].join('; ');
 }
 
+/** 站內連結改用正式網址。Cloudflare 會把 .html 轉到沒有副檔名的網址，先改好就少一次來回。頁面資料裡的 href 也改，page 是比對用的，不改 */
+const cleanLinks = s => s.replace(/(\bhref(?:=|"\s*:\s*)\\?")([^"\\:?#]*)\.html(?=[\\"?#])/g, (_, a, p) => a + (/(^|\/)index$/.test(p) ? p.slice(0, -5) || './' : p));
+
 /** 標成網站版，並加上這一頁的 CSP */
 function finish(html, kind, site, rel) {
   const once = (s, re, to) => { if (!re.test(s)) throw new Error(`${rel} 找不到 ${re}，頁面樣板可能改了`); return s.replace(re, to); };
-  const out = once(html, /<html lang="zh-Hant"/, '<html lang="zh-Hant" data-tutor="static"');
+  const out = once(cleanLinks(html), /<html lang="zh-Hant"/, '<html lang="zh-Hant" data-tutor="static"');
   return once(out, /<meta charset="utf-8">/i, m => `${m}\n<meta http-equiv="Content-Security-Policy" content="${esc(csp(out, kind, site))}">\n<link rel="icon" href="data:,">`); // 沒有圖示時，瀏覽器會自己去要 /favicon.ico，每次都用掉一次 Worker 的額度
 }
 
 /** 使用導覽（tutor/web/tour.js）：放在首頁和教材頁最後。圖解、設定和隱私說明沒有 */
-const TOUR = first => `<script src="/tutor/web/tour-steps.js"></script>\n<script src="/tutor/web/tour.js" data-key="tutor:tour" data-home="/" data-first="/${first}"></script>`;
+const TOUR = first => `<script src="/tutor/web/tour-steps.js"></script>\n<script src="/tutor/web/tour.js" data-key="tutor:tour" data-home="/" data-first="/${first.replace(/\.html$/, '')}"></script>`;
 const beforeEnd = (html, tag) => { const i = html.lastIndexOf('</body>'); return `${html.slice(0, i)}${tag}\n${html.slice(i)}`; };
 
 /** 每堂課的人數和排名（tutor/web/stats-site.mjs）：放在首頁、進度、設定和教材頁。totals 是算「上完了沒」要的節數 */
@@ -122,7 +125,7 @@ function audit(out) {
     for (const [, url] of text.replace(/<script\b(?![^>]*\ssrc=)[\s\S]*?<\/script>/gi, '').matchAll(/\s(?:href|src)="([^"#?]+)/g)) {
       if (/^[a-z]+:/i.test(url)) continue;
       const to = path.posix.join('/', url.startsWith('/') ? '' : path.posix.dirname(f), url).slice(1);
-      if (!has.has(to) && !has.has(path.posix.join(to, 'index.html'))) bad.push(`${f} 的連結 ${url} 不存在`);
+      if (!has.has(to) && !has.has(`${to}.html`) && !has.has(path.posix.join(to, 'index.html'))) bad.push(`${f} 的連結 ${url} 不存在`);
     }
   }
   if (files.length > 20000) bad.push(`${files.length} 個檔案，超過免費方案的 20000`);
@@ -143,7 +146,7 @@ function build({ out = path.join(REPO, 'dist'), site = {} } = {}) {
     if (!ext.test(f)) continue;
     const rel = `${dir}/${f}`, text = fs.readFileSync(path.join(REPO, rel), 'utf8'), chapter = /^codestory\/(?:([\w-]+)\/)?index\.html$/.exec(rel);
     const data = pages.has(rel) ? beforeEnd(text, `${TOUR(lessons[0].page)}\n${STATS()}`) : chapter ? beforeEnd(text, totalsOf(lessons)) : text;
-    write(rel, rel.endsWith('.html') ? finish(data, dir === 'codestory' ? 'lesson' : 'plain', site, rel) : data);
+    write(rel, rel.endsWith('.html') ? finish(data, dir === 'codestory' ? 'lesson' : 'plain', site, rel) : rel.endsWith('.js') ? cleanLinks(data) : data);
   }
   if (Object.keys(site).length) write('tutor/web/static/site-config.mjs', `export const SITE = ${JSON.stringify({ googleClientId: '', ...site })};\n`);
   for (const { id } of lessons) write(`tutor/bank/${id}.json`, fs.readFileSync(path.join(REPO, 'tutor', 'bank', `${id}.json`)));

@@ -106,7 +106,7 @@ const node = html => { const t = document.createElement('template'); t.innerHTML
 const sum = lessons => lessons.reduce((a, l) => { const c = api.count(l.id, l.sections); a.passed += c.passed; a.review += c.review; a.total += l.sections; return a; }, { passed: 0, review: 0, total: 0 });
 const words = c => (!c.total ? '還沒有題目' : !c.passed && !c.review ? `${c.total} 節，還沒開始` : c.passed === c.total ? `${c.total} 節全部學過` : `${c.passed} / ${c.total} 節學過${c.review ? `，${c.review} 節待複習` : ''}`);
 const bar = c => `${c.total ? `<span class="tp-bar" aria-hidden="true"><i style="width:${(100 * c.passed) / c.total}%"></i><i class="re" style="width:${(100 * c.review) / c.total}%"></i></span>` : ''}<span class="tp-n">${words(c)}</span>`;
-const href = (l, n) => ROOT + l.page + (n ? '#s' + n : '');
+const href = (l, n) => ROOT + (STATIC ? l.page.replace(/\.html$/, '') : l.page) + (n ? '#s' + n : '');
 /** 建議的閱讀順序，和首頁寫的一致；其他章照章號接在後面 */
 const FIRST = [1, 2, 3, 4, 5, 8, 9, 10, 6];
 const rank = l => (FIRST.includes(l.ch) ? FIRST.indexOf(l.ch) : FIRST.length + l.ch);
@@ -147,7 +147,7 @@ if (index.whole) {
 } else {
   document.querySelector('.ix-hero').after(top);
   document.querySelectorAll('.ch a.tt').forEach(a => {
-    const l = index.lessons.find(x => x.page.endsWith('/' + a.getAttribute('href')));
+    const l = index.lessons.find(x => x.page.endsWith(`/${a.getAttribute('href').replace(/\.html$/, '')}.html`));
     if (!l) return;
     const row = node('<div class="tp-row"></div>'); a.closest('.ch').append(row); rows.push([row, [l]]);
   });
