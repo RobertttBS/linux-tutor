@@ -254,6 +254,8 @@ test('發佈：只有白名單的檔案，沒有內部資料；多出來的檔�
   assert.equal(lessons, 150); assert.ok(count > 400);
   const all = fs.readdirSync(out, { recursive: true }).map(String);
   assert.deepEqual(all.filter(f => /(^|\/)\.|^pm|^verify|^apps|^kernel|notes|reviews|series\.json|\.md$|(server|claude)\.js$|\.env/.test(f)), []);
+  for (const f of all.filter(f => f.endsWith('.html'))) assert.equal(fs.readFileSync(path.join(out, f), 'utf8').includes('stats-site.mjs'), /^(index|settings)\.html$|^codestory\//.test(f), `人數和排名：${f}`);
+  assert.ok(!fs.readFileSync(path.join(REPO, 'codestory', `${ID}.html`), 'utf8').includes('stats'), 'GitHub Pages 用的原檔沒有');
   const config = fs.readFileSync(path.join(out, 'tutor/web/static/site-config.mjs'), 'utf8');
   assert.equal(config, fs.readFileSync(path.join(REPO, 'tutor/web/static/site-config.mjs'), 'utf8')); assert.doesNotMatch(config, /127\.0\.0\.1|localhost|mock/);
   const plant = (f, text, re) => { const p = path.join(out, f), old = fs.existsSync(p) && fs.readFileSync(p); fs.mkdirSync(path.dirname(p), { recursive: true }); fs.writeFileSync(p, old ? old + text : text); assert.throws(() => audit(out), re, f); if (old) fs.writeFileSync(p, old); else fs.rmSync(p); };
@@ -264,7 +266,7 @@ test('發佈：只有白名單的檔案，沒有內部資料；多出來的檔�
 });
 test('發佈：沒有加進 git 的檔案不會跟著發佈', t => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'site-')), repo = path.join(dir, 'r'); t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
-  for (const d of ['codestory', 'codeviz', 'site', 'tutor', 'tools', 'LICENSES', 'LICENSE']) fs.cpSync(path.join(REPO, d), path.join(repo, d), { recursive: true });
+  for (const d of ['codestory', 'codeviz', 'site', 'tutor', 'tools', 'worker', 'LICENSES', 'LICENSE']) fs.cpSync(path.join(REPO, d), path.join(repo, d), { recursive: true });
   const git = (...a) => assert.equal(spawnSync('git', a, { cwd: repo }).status, 0), run = () => spawnSync(process.execPath, ['tools/build-site.js'], { cwd: repo, encoding: 'utf8' });
   git('init', '-q'); git('add', '-A'); assert.equal(run().status, 0);
   fs.writeFileSync(path.join(repo, 'codestory/02-data-structures/draft.html'), '草稿'); const r = run();

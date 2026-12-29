@@ -4,8 +4,21 @@
 
 Status: `v1.0.0` 已發版（2026-12-26）。`voice-tutor` 已合併到 main 並刪除。repo 是公開的，push main 會直接更新線上頁面，push 前要先問。
 Last meaningful update: 2026-12-28（`feat/intro-demo`：使用導覽，已合併到 main、push 並部署到 Cloudflare）；2026-12-28（線上網址改為 https://linux-tutor.robertttbs.workers.dev，已寫進 `README.md` 並 push）；2026-12-27（家教對話區不搶捲軸，已 push 並部署到 Cloudflare）；2026-12-27（`feat/resizable-panel-and-uiux-plan`：面板拖曳寬度與改版提案，已合併到 main、push 並部署到 Cloudflare）；2026-12-27（`fix/security-hardening` 已合併到 main、push 並部署到 Cloudflare）；2026-12-27（`fix/uiux-and-quiz-sync` 已合併到 main、push 並部署到 Cloudflare）；2026-12-26（安裝 PM agent）
+2026-12-29（`feat/learner-stats`，還沒合併、沒建資料庫、沒部署）：每堂課的人數和學習排名，見下一節。
 Current milestone: 無
 Current blocking issue: 無
+
+## 每堂課的人數和學習排名（2026-12-29，branch `feat/learner-stats`）
+
+使用者要求，和 `zephyr-tutor` 的同名 branch 一起改。規格在 `tutor/SPEC.md` §14，部署步驟在 `site/README.md`。
+決定（使用者 2026-12-29 說「照這樣做第一版」；細節是實作時選的，都可以改）：
+- 一支 Worker 只管 `/api/*`，加一個 D1 `tutor-stats`，兩個網站共用。每堂課人數不用登入；排名自己選擇加入，只顯示暱稱和堂數，不存 email。
+- 上過＝看滿 30 秒或做一題；上完＝沿用網站原本的「完成」。前 10 名只有參加的人看得到。
+- 用 Google 的 ID token 驗證身分，不把 Drive 的 token 送到伺服器。
+- 已照 2026-12-27 的資安決定重新評估：加了每個網路、每個帳號、每個網站的上限和頻率限制，費用靠免費方案封頂。不加 Turnstile，因為擋不住謊報成績。成績由瀏覽器回報，沒辦法證明是真的。
+- 共用的檔案兩個 repo 逐字相同，`tutor/test/stats.test.js` 會比對。
+- `wrangler.jsonc` 的 `database_id` 還是 `REPLACE_WITH_DATABASE_ID`，沒換掉之前 `wrangler deploy` 會失敗。同時加了 `preview_urls: false`，舊版程式才不會繼續寫進資料庫。
+- 未驗證：真的 Cloudflare Workers、D1、rate limit 設定、Google 登入按鈕，以及真的瀏覽器和手機版面。測試用 Node 的 SQLite、自己產生的金鑰和 jsdom。
 
 ## 網站版家教（2026-12-27 合併到 main，branch 已刪除）
 
@@ -414,6 +427,8 @@ repo 改 public，Pages 用 main 根目錄。取代先前「只留本機」。�
 
 ## Open TODOs
 
+- TODO（等使用者）: 建立 D1 資料庫、把 `database_id` 填進兩個 repo、同意合併 `feat/learner-stats`、在 Mac 部署，再用真的 Google 帳號加入一次排名。合併前先跑 `node tools/check-site.js` 和 `site-browser.test.js`。
+
 - TODO: 把 `tutor/web/tour.js` 的修正（`9cd970d`）同步到 `zephyr-tutor`，兩邊要逐字相同；`zephyr-tutor` 的導覽也要在有 Chrome 的電腦跑過。
 
 - TODO（等使用者）: 到 Google Cloud 確認 OAuth client 的 JavaScript 來源有 `https://linux-tutor.robertttbs.workers.dev`，再到新網址的 `/settings` 試登入。
@@ -448,6 +463,6 @@ repo 改 public，Pages 用 main 根目錄。取代先前「只留本機」。�
 ## Handoff summary
 
 Read first: `tools/chapter-brief.md`、各章 `codestory/*/progress.md`。
-Current priority: 使用導覽已在 2026-12-28 部署到 Cloudflare，跳步問題已修（現行 Version ID `e9d6501f-d594-4ee3-9edc-defe9e41e795`）。下一步把 `tour.js` 的修正同步到 `zephyr-tutor`。線上網址已改為 https://linux-tutor.robertttbs.workers.dev（`README.md` 已更新並 push），等使用者確認 OAuth 來源。面板拖曳寬度和對話區不搶捲軸都已上線，等使用者選改版提案的項目。`fix/uiux-and-quiz-sync` 和 `fix/security-hardening` 都已合併並部署，剩手機實機試用，以及開放所有 Google 帳號前的後台設定（見 Open TODOs 的「開放給所有 Google 帳號之前」）。接著完成 `pm/BRIEF.md` 的訪談（用 `/interview`）。發版時留下的事見「2026-12-26：發版前收尾」。26 章和全書補圖都已完成。2026-12-25 複審找到的 16 個 P1 已修，見 `reviews/2026-12-25/README.md`。只剩 Open TODOs 裡等使用者決定的項目。
+Current priority: `feat/learner-stats` 等使用者建資料庫、合併和部署（見 Open TODOs 第一項）。之前：使用導覽已在 2026-12-28 部署到 Cloudflare，跳步問題已修（現行 Version ID `e9d6501f-d594-4ee3-9edc-defe9e41e795`）。下一步把 `tour.js` 的修正同步到 `zephyr-tutor`。線上網址已改為 https://linux-tutor.robertttbs.workers.dev（`README.md` 已更新並 push），等使用者確認 OAuth 來源。面板拖曳寬度和對話區不搶捲軸都已上線，等使用者選改版提案的項目。`fix/uiux-and-quiz-sync` 和 `fix/security-hardening` 都已合併並部署，剩手機實機試用，以及開放所有 Google 帳號前的後台設定（見 Open TODOs 的「開放給所有 Google 帳號之前」）。接著完成 `pm/BRIEF.md` 的訪談（用 `/interview`）。發版時留下的事見「2026-12-26：發版前收尾」。26 章和全書補圖都已完成。2026-12-25 複審找到的 16 個 P1 已修，見 `reviews/2026-12-25/README.md`。只剩 Open TODOs 裡等使用者決定的項目。
 Do not repeat: 不要用 `~/Desktop/linux` 當原始碼；不要重寫 progress.md 標完成的回。
 Next action: 使用者試真實麥克風、改 `~/.gitconfig` 的 email、必要時跑「待跑實驗」。章節完成條件：SPEC §5，且經沒寫過它的 subagent 審查、P1 修完、README 有連結。

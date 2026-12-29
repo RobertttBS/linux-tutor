@@ -91,7 +91,7 @@ file.addEventListener('change', async () => {
 $('[data-do=wipe]').replaceWith(sure('全部清除', async () => {
   try {
     clearKey(); // 最重要的先清
-    for (const s of [localStorage, sessionStorage]) for (const k of Object.keys(s)) if (k.startsWith('tutor:')) s.removeItem(k);
+    for (const s of [localStorage, sessionStorage]) for (const k of Object.keys(s)) if (/^(tutor:|study-)/.test(k)) s.removeItem(k);
     const late = new Promise((_, no) => setTimeout(no, 5000));
     await Promise.race([Promise.all([db.clear('notes'), db.clear('lessons')]), late]);
     location.reload();

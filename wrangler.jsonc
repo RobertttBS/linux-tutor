@@ -1,10 +1,26 @@
-// 只有靜態檔案，沒有 Worker 程式。先執行 node tools/build-site.js 產生 dist/。部署步驟見 site/README.md
+// 靜態檔案加一支小的 Worker。先執行 node tools/build-site.js 產生 dist/。部署步驟見 site/README.md
 {
   "name": "linux-tutor",
   "compatibility_date": "2026-12-01",
+  // 不公開舊版本的網址，舊程式才不會繼續寫進資料庫
+  "preview_urls": false,
+  // 只有 /api/* 會執行程式（每堂課的人數和排名）。教材頁都是靜態檔，額度用完也照常打開
+  "main": "worker/index.mjs",
   "assets": {
     "directory": "./dist",
+    "binding": "ASSETS",
+    "run_worker_first": ["/api/*"],
     "html_handling": "auto-trailing-slash",
     "not_found_handling": "404-page"
-  }
+  },
+  // zephyr-tutor 和 linux-tutor 共用這一個資料庫。建好之後，兩個 repo 都要換成真的 database_id
+  "d1_databases": [
+    { "binding": "DB", "database_name": "tutor-stats", "database_id": "REPLACE_WITH_DATABASE_ID", "migrations_dir": "worker/migrations" }
+  ],
+  // 同一個網路每分鐘最多 120 次。每天的上限在 worker/app.mjs 的 LIMIT
+  "ratelimits": [
+    { "name": "RATE", "namespace_id": "4174", "simple": { "limit": 120, "period": 60 } }
+  ],
+  // 不留請求紀錄，隱私說明是這樣寫的
+  "observability": { "enabled": false }
 }

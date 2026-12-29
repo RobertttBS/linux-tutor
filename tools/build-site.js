@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // 產生 Cloudflare Workers Static Assets 用的 dist/。只複製白名單裡的檔案，最後再檢查一次。
 //   node tools/build-site.js           產生 dist/
-//   node tools/build-site.js --serve   產生後在本機預覽（埠 4180，套用 _headers）
+//   node tools/build-site.js --serve   產生後在本機預覽（埠 4180，套用 _headers）。沒有人數和排名，那要用 wrangler dev
+//   node tools/build-site.js --lessons 新增或改名一回之後，更新 worker/lessons.mjs
 // 不改 codestory/、codeviz/、tutor/ 的任何檔案，也不部署。
 'use strict';
 const fs = require('fs');
@@ -63,10 +64,17 @@ function finish(html, kind, site, rel) {
 const TOUR = first => `<script src="/tutor/web/tour-steps.js"></script>\n<script src="/tutor/web/tour.js" data-key="tutor:tour" data-home="/" data-first="/${first}"></script>`;
 const beforeEnd = (html, tag) => { const i = html.lastIndexOf('</body>'); return `${html.slice(0, i)}${tag}\n${html.slice(i)}`; };
 
+/** 每堂課的人數和排名（tutor/web/stats-site.mjs）：放在首頁、進度、設定和教材頁。totals 是算「上完了沒」要的節數 */
+const STATS = totals => `<link rel="stylesheet" href="/tutor/web/stats.css">${totals ? `\n<script>window.TUTOR_LESSONS = ${safeJson(totals)};</script>` : ''}\n<script type="module" src="/tutor/web/stats-site.mjs"></script>`;
+const totalsOf = lessons => STATS(Object.fromEntries(lessons.map(l => [l.id, l.sections])));
+const LESSONS_FILE = path.join(REPO, 'worker', 'lessons.mjs');
+/** 伺服器只收這份清單裡的回，免得資料庫被塞進別的東西 */
+const lessonsModule = lessons => `// 由 node tools/build-site.js --lessons 產生，不要手改\nexport default ${JSON.stringify(lessons.map(l => l.id), null, 1)};\n`;
+
 const NAV = [['/', '首頁', 'home'], ['/codestory/index.html', '進度', ''], ['/settings.html', '設定', 'settings']];
 function shell(name, title, body, lessons) {
-  const scripts = { home: `<script>window.TUTOR_INDEX = ${safeJson({ whole: true, lessons })};</script>\n<script src="/tutor/web/progress.js" data-root="./"></script>\n${TOUR(lessons[0].page)}\n<script>window.TutorTour.auto();</script>`,
-    settings: '<script src="/tutor/web/progress.js" data-root="./"></script>\n<script type="module" src="/tutor/web/static/settings.mjs"></script>' }[name] || '';
+  const scripts = { home: `<script>window.TUTOR_INDEX = ${safeJson({ whole: true, lessons })};</script>\n<script src="/tutor/web/progress.js" data-root="./"></script>\n${TOUR(lessons[0].page)}\n<script>window.TutorTour.auto();</script>\n${totalsOf(lessons)}`,
+    settings: '<script src="/tutor/web/progress.js" data-root="./"></script>\n<script type="module" src="/tutor/web/static/settings.mjs"></script>\n' + totalsOf(lessons) }[name] || '';
   return `<!doctype html>
 <html lang="zh-Hant">
 <head>
@@ -122,14 +130,17 @@ function audit(out) {
 
 /** site：只給測試用，把連線對象換成本機的假服務 */
 function build({ out = path.join(REPO, 'dist'), site = {} } = {}) {
-  const lessons = liveLessons(REPO), pages = new Set(lessons.map(l => l.page)), tmp = `${out}.tmp`, git = tracked();
+  const lessons = liveLessons(REPO);
+  if (!fs.existsSync(LESSONS_FILE) || fs.readFileSync(LESSONS_FILE, 'utf8') !== lessonsModule(lessons)) throw new Error('worker/lessons.mjs 是舊的，請執行 node tools/build-site.js --lessons');
+  const pages = new Set(lessons.map(l => l.page)), tmp = `${out}.tmp`, git = tracked();
   const stray = [...ALLOW.flatMap(([dir, ext]) => walk(path.join(REPO, dir)).filter(f => ext.test(f)).map(f => `${dir}/${f}`)), ...lessons.map(l => `tutor/bank/${l.id}.json`), ...walk(path.join(REPO, 'site')).map(f => `site/${f}`)].filter(f => !git.has(f) && !f.endsWith('.DS_Store'));
   if (stray.length) throw new Error(`這些檔案還沒加進 git，不發佈。要發佈就先 git add，不要就移走：\n${stray.slice(0, 20).join('\n')}`);
   fs.rmSync(tmp, { recursive: true, force: true });
   const write = (rel, data) => { const f = path.join(tmp, rel); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, data); };
   for (const [dir, ext] of ALLOW) for (const f of walk(path.join(REPO, dir))) {
     if (!ext.test(f)) continue;
-    const rel = `${dir}/${f}`, text = fs.readFileSync(path.join(REPO, rel), 'utf8'), data = pages.has(rel) ? beforeEnd(text, TOUR(lessons[0].page)) : text;
+    const rel = `${dir}/${f}`, text = fs.readFileSync(path.join(REPO, rel), 'utf8'), chapter = /^codestory\/(?:([\w-]+)\/)?index\.html$/.exec(rel);
+    const data = pages.has(rel) ? beforeEnd(text, `${TOUR(lessons[0].page)}\n${STATS()}`) : chapter ? beforeEnd(text, totalsOf(lessons)) : text;
     write(rel, rel.endsWith('.html') ? finish(data, dir === 'codestory' ? 'lesson' : 'plain', site, rel) : data);
   }
   if (Object.keys(site).length) write('tutor/web/static/site-config.mjs', `export const SITE = ${JSON.stringify({ googleClientId: '', ...site })};\n`);
@@ -171,7 +182,7 @@ function serve(root, port = 0) {
 }
 
 if (require.main === module) {
-  try {
+  if (process.argv.includes('--lessons')) { fs.writeFileSync(LESSONS_FILE, lessonsModule(liveLessons(REPO))); console.log('✓ worker/lessons.mjs'); } else try {
     const r = build();
     console.log(`✓ ${path.relative(process.cwd(), r.out)}：${r.count} 個檔案，${r.lessons} 回有題庫`);
     if (process.argv.includes('--serve')) serve(r.out, 4180).then(() => console.log('預覽：http://localhost:4180/'));

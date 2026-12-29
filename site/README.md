@@ -25,6 +25,32 @@ node tools/build-site.js --serve   # 預覽：http://localhost:4180/
    - 測試狀態最多 100 位測試者，授權 7 天過期。
    - 把 client ID 填進 `tutor/web/static/site-config.mjs`。它會公開，不是機密。
 
+## 人數和排名的資料庫（只做一次）
+
+兩個網站共用一個資料庫。沒建好之前，`wrangler deploy` 會失敗，不會弄壞線上的版本。
+
+```bash
+npx wrangler@4.177.0 login
+npx wrangler@4.177.0 d1 create tutor-stats --location apac
+```
+
+把印出來的 `database_id` 填進 `zephyr-tutor` 和 `linux-tutor` 的 `wrangler.jsonc`，取代 `REPLACE_WITH_DATABASE_ID`。ID 不是密碼，可以 commit。再建立資料表（在其中一個 repo 執行就好）：
+
+```bash
+npx wrangler@4.177.0 d1 migrations apply tutor-stats --remote
+```
+
+想先在自己的電腦試，不碰線上的資料庫：
+
+```bash
+node tools/build-site.js
+npx wrangler@4.177.0 d1 migrations apply tutor-stats --local
+npx wrangler@4.177.0 dev
+```
+
+- 在本機試 Google 登入，要在 Google Cloud 的 client 加上 `http://localhost` 和 `http://localhost:8787` 兩個 JavaScript 來源。
+- 不要升級成付費方案來解決額度用完：免費方案會停下來，付費方案會收錢。
+
 ## 部署
 
 ```bash
@@ -41,3 +67,5 @@ npx wrangler@4.177.0 deploy     # 會公開到網路上
 - 關掉分頁再打開，能「接著上次」。
 - 用兩個瀏覽器登入同一個 Google 帳號，進度會合併。
 - 設定頁的主控台沒有 CSP 錯誤。
+- 停在一回 30 秒，標題下面會出現「1 人上過」。
+- 在設定頁加入排名，看得到自己的名次；按「退出排名」後消失。
