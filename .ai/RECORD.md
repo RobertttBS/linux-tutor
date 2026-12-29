@@ -4,7 +4,7 @@
 
 Status: `v1.0.0` 已發版（2026-12-26）。`voice-tutor` 已合併到 main 並刪除。repo 是公開的，push main 會直接更新線上頁面，push 前要先問。
 Last meaningful update: 2026-12-28（`feat/intro-demo`：使用導覽，已合併到 main、push 並部署到 Cloudflare）；2026-12-28（線上網址改為 https://linux-tutor.robertttbs.workers.dev，已寫進 `README.md` 並 push）；2026-12-27（家教對話區不搶捲軸，已 push 並部署到 Cloudflare）；2026-12-27（`feat/resizable-panel-and-uiux-plan`：面板拖曳寬度與改版提案，已合併到 main、push 並部署到 Cloudflare）；2026-12-27（`fix/security-hardening` 已合併到 main、push 並部署到 Cloudflare）；2026-12-27（`fix/uiux-and-quiz-sync` 已合併到 main、push 並部署到 Cloudflare）；2026-12-26（安裝 PM agent）
-2026-12-29（`feat/learner-stats`：每堂課的人數和學習排名，已合併到 main、push、建好 D1 並部署到 Cloudflare），見下一節。
+2026-12-29（`feat/learner-stats`：每堂課的人數和學習排名，已合併到 main、push、建好 D1 並部署到 Cloudflare；同日把人數移到標題同一行，首頁可展開各回），見下一節。
 Current milestone: 無
 Current blocking issue: 無
 
@@ -26,6 +26,12 @@ Current blocking issue: 無
   - 略過的 1 項是 `tour.js` 跨 repo 比對：測試找 `zephyr-tutor`，實際資料夾是 `zephyr_tutor`。已用 `cmp` 確認兩份逐字相同。
   - 已驗證（線上）：`GET /api/stats` 回 200 `{"lessons":{}}`。部署後 1 分鐘用瀏覽器檢查首頁與 `/codestory/01-overview/01-where-it-runs#s1`，沒有主控台錯誤；停留後 `POST /api/stats` 回 200，標題下出現「這一回：1 人上過」。
   - 未驗證：Google 登入與加入排名（由使用者自行測試）、每日排程、rate limit、手機實機。
+- 2026-12-29（使用者選方案 1：顯示對齊 `zephyr_tutor`）：`dd38174` 已 push 並部署（現行 Version ID `ab228c38-5c47-4a1c-bb98-2643effac5f4`）。
+  - 首頁 26 章改成 `<details>`，展開後列出各回和人數，預設只展開接著要學的那一章。按章名是展開；原本連到章節目錄頁的連結改放在裡面的「本章簡介」。
+  - 首頁、進度頁、章節目錄頁的人數都在標題同一行靠右。窄螢幕最多兩行，只在逗號後面換行。
+  - 決策：`stats.mjs`、`stats-ui.mjs`、`stats.css` 兩個 repo 要逐字相同，所以沒有改。位置由本站專屬的 `stats-site.mjs` 和新增的 `stats-site.css` 決定，教材 HTML 不用重建。
+  - 已驗證：`tutor/check.js` 150 回通過；`node --test` 432 項通過、0 失敗、1 略過（`tour.js` 跨 repo 比對，另用 `cmp` 確認相同），其中 28 項 Chrome 測試全數執行；`build-site.js` 444 個檔案；`check-site.js` 254 頁、3303 個連結、0 個問題。用模擬人數截圖看過 1440、1024、390 寬度，沒有橫向溢出。線上用 Chrome 看 1280 和 390，三種頁面的「1 人上過」都和標題同行，沒有溢出或 script 錯誤。
+  - 未驗證：手機實機、Safari、Firefox。
 
 ## 網站版家教（2026-12-27 合併到 main，branch 已刪除）
 
@@ -470,6 +476,6 @@ repo 改 public，Pages 用 main 根目錄。取代先前「只留本機」。�
 ## Handoff summary
 
 Read first: `tools/chapter-brief.md`、各章 `codestory/*/progress.md`。
-Current priority: `feat/learner-stats` 已在 2026-12-29 合併並部署（現行 Version ID `14e7c242-6aa6-4a30-9785-ff7d285622dd`），等使用者測 Google 登入與加入排名（見 Open TODOs 第一項）。之前：使用導覽已在 2026-12-28 部署到 Cloudflare，跳步問題已修，`tour.js` 也已和 `zephyr-tutor` 同步。線上網址已改為 https://linux-tutor.robertttbs.workers.dev（`README.md` 已更新並 push），等使用者確認 OAuth 來源。面板拖曳寬度和對話區不搶捲軸都已上線，等使用者選改版提案的項目。`fix/uiux-and-quiz-sync` 和 `fix/security-hardening` 都已合併並部署，剩手機實機試用，以及開放所有 Google 帳號前的後台設定（見 Open TODOs 的「開放給所有 Google 帳號之前」）。接著完成 `pm/BRIEF.md` 的訪談（用 `/interview`）。發版時留下的事見「2026-12-26：發版前收尾」。26 章和全書補圖都已完成。2026-12-25 複審找到的 16 個 P1 已修，見 `reviews/2026-12-25/README.md`。只剩 Open TODOs 裡等使用者決定的項目。
+Current priority: `feat/learner-stats` 已在 2026-12-29 合併並部署（人數顯示位置同日改過，現行 Version ID `ab228c38-5c47-4a1c-bb98-2643effac5f4`），等使用者測 Google 登入與加入排名（見 Open TODOs 第一項）。之前：使用導覽已在 2026-12-28 部署到 Cloudflare，跳步問題已修，`tour.js` 也已和 `zephyr-tutor` 同步。線上網址已改為 https://linux-tutor.robertttbs.workers.dev（`README.md` 已更新並 push），等使用者確認 OAuth 來源。面板拖曳寬度和對話區不搶捲軸都已上線，等使用者選改版提案的項目。`fix/uiux-and-quiz-sync` 和 `fix/security-hardening` 都已合併並部署，剩手機實機試用，以及開放所有 Google 帳號前的後台設定（見 Open TODOs 的「開放給所有 Google 帳號之前」）。接著完成 `pm/BRIEF.md` 的訪談（用 `/interview`）。發版時留下的事見「2026-12-26：發版前收尾」。26 章和全書補圖都已完成。2026-12-25 複審找到的 16 個 P1 已修，見 `reviews/2026-12-25/README.md`。只剩 Open TODOs 裡等使用者決定的項目。
 Do not repeat: 不要用 `~/Desktop/linux` 當原始碼；不要重寫 progress.md 標完成的回。
 Next action: 使用者試真實麥克風、改 `~/.gitconfig` 的 email、必要時跑「待跑實驗」。章節完成條件：SPEC §5，且經沒寫過它的 subagent 審查、P1 修完、README 有連結。
