@@ -7,6 +7,7 @@ Last meaningful update: 2026-12-28（`feat/intro-demo`：使用導覽，已合�
 2026-12-29（`feat/learner-stats`：每堂課的人數和學習排名，已合併到 main、push、建好 D1 並部署到 Cloudflare；同日把人數移到標題同一行，首頁可展開各回），見下一節。
 2026-12-29（`perf/cloudflare-requests`：減少 Cloudflare 請求，已合併到 main、push 並部署，現行 Version ID `3d084c53-c52b-4b67-b2ed-0dafa85f1183`），見「網站版家教」最後一項。
 2026-12-30（測試補強第一批和第二批：`tools/verify.js`、`check-worker.js`、`smoke.js`，資源內容版本號，存檔逾時保護，排名的瀏覽器測試），已 commit 到 main，**還沒部署到 Cloudflare**，見「測試補強」。
+2026-12-30（安裝 `gemini-frontend-design` skill 到 `.claude/skills/`，`.claude/agents/pm.md` 的 UI/UX 設計師動工前和做完後都用它檢查）。沒有改網站畫面，不需要部署。
 Current milestone: 無
 Current blocking issue: 無
 
