@@ -18,7 +18,7 @@ Current blocking issue: 無
 - 已照 2026-12-27 的資安決定重新評估：加了每個網路、每個帳號、每個網站的上限和頻率限制，費用靠免費方案封頂。不加 Turnstile，因為擋不住謊報成績。成績由瀏覽器回報，沒辦法證明是真的。
 - 共用的檔案兩個 repo 逐字相同，`tutor/test/stats.test.js` 會比對。
 - `wrangler.jsonc` 的 `database_id` 還是 `REPLACE_WITH_DATABASE_ID`，沒換掉之前 `wrangler deploy` 會失敗。同時加了 `preview_urls: false`，舊版程式才不會繼續寫進資料庫。
-- 未驗證：真的 Cloudflare Workers、D1、rate limit 設定、Google 登入按鈕，以及真的瀏覽器和手機版面。測試用 Node 的 SQLite、自己產生的金鑰和 jsdom。
+- 獨立唯讀審查過一輪：沒有找到越權、XSS、SQL 注入或 CSRF；15 個問題都已修，各有測試或直接改文字。未驗證：真的 Cloudflare Workers、D1、每日排程、rate limit 設定、Google 登入按鈕，以及真的瀏覽器和手機版面。測試用 Node 的 SQLite、自己產生的金鑰和 jsdom。
 
 ## 網站版家教（2026-12-27 合併到 main，branch 已刪除）
 
@@ -437,7 +437,7 @@ repo 改 public，Pages 用 main 根目錄。取代先前「只留本機」。�
 
 - TODO（等使用者決定）: `reviews/2026-12-27-uiux/README.md` 的 5 項改版要做哪幾項，建議先做 1 和 4。
 
-- TODO（等使用者，開放給所有 Google 帳號之前）: 確認 Gemini 條款；Cloudflare、GitHub、Google 帳號開兩步驟驗證；Google Cloud 的 OAuth 改成 In production，權限只留 `drive.appdata`，JavaScript 來源拿掉 `localhost`。
+- TODO（等使用者，開放給所有 Google 帳號之前）: 確認 Gemini 條款；Cloudflare、GitHub、Google 帳號開兩步驟驗證；Google Cloud 的 OAuth 已正式發佈（使用者 2026-12-29 說的），權限只留 `drive.appdata`，JavaScript 來源拿掉 `localhost`。
 
 - TODO（等使用者實測）: `fix/uiux-and-quiz-sync` 的改版已上線，用手機實機（含開鍵盤時）看過家教面板。
 

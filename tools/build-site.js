@@ -57,7 +57,7 @@ function csp(html, kind, site) {
 function finish(html, kind, site, rel) {
   const once = (s, re, to) => { if (!re.test(s)) throw new Error(`${rel} 找不到 ${re}，頁面樣板可能改了`); return s.replace(re, to); };
   const out = once(html, /<html lang="zh-Hant"/, '<html lang="zh-Hant" data-tutor="static"');
-  return once(out, /<meta charset="utf-8">/i, m => `${m}\n<meta http-equiv="Content-Security-Policy" content="${esc(csp(out, kind, site))}">`);
+  return once(out, /<meta charset="utf-8">/i, m => `${m}\n<meta http-equiv="Content-Security-Policy" content="${esc(csp(out, kind, site))}">\n<link rel="icon" href="data:,">`); // 沒有圖示時，瀏覽器會自己去要 /favicon.ico，每次都用掉一次 Worker 的額度
 }
 
 /** 使用導覽（tutor/web/tour.js）：放在首頁和教材頁最後。圖解、設定和隱私說明沒有 */

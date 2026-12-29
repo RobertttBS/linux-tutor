@@ -48,7 +48,7 @@ CREATE TABLE sessions (
 ) WITHOUT ROWID;
 CREATE INDEX sessions_player ON sessions (site, player);
 
--- 每天的用量上限。day 是 UTC 日期，舊的隔天刪掉
+-- 每天的用量上限。day 是 UTC 日期，舊的由每天的排程刪掉
 CREATE TABLE quota (
   day TEXT NOT NULL,
   key TEXT NOT NULL,

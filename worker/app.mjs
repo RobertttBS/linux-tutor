@@ -8,22 +8,22 @@
 //   POST /api/rank/nickname    { nickname }
 //   POST /api/rank/logout、/api/rank/leave
 //
-// 上完了哪幾回由瀏覽器回報，伺服器沒辦法證明是真的。所以這裡做的是限制灌水的量，
-// 並且不讓任何人用光兩個網站共用的免費額度。
+// 上完了哪幾回由瀏覽器回報，伺服器沒辦法證明是真的，只能限制灌水的量。
+// 有人刻意大量呼叫時仍可能用光當天的免費額度，這時人數和排名暫停，教材頁不受影響。
 
 const DAY = 864e5;
-/** 每天的上限（UTC 換日）。兩個網站都用滿時，資料庫大約寫入 8 萬列，免費方案是 10 萬列 */
+/** 每天的上限（UTC 換日）。兩個網站都用滿時，連隔天的刪除算在內，資料庫寫入不超過 9 萬列；免費方案是 10 萬列 */
 export const LIMIT = {
   ipVisitors: 60, // 同一個網路一天最多幾個新的瀏覽器。教室常共用一個 IP，不能太小
   ipEvents: 600, // 同一個網路一天最多幾筆「上過」和「上完」
-  siteEvents: 8000,
-  playerActs: 20, // 一個帳號一天最多加入、登入、改暱稱幾次
+  siteEvents: 4000,
+  playerActs: 10, // 一個帳號一天最多加入、登入、改暱稱幾次
   playerFinishes: 300,
-  siteJoins: 300,
-  siteFinishes: 3000,
+  siteActs: 500,
+  siteFinishes: 2000,
   body: 16384,
   top: 10,
-  devices: 10,
+  devices: 5,
   sessionDays: 180,
 };
 
@@ -45,7 +45,8 @@ export function network(ip) {
 export function cleanNickname(raw) {
   const s = String(raw ?? '').normalize('NFC').replace(/ +/g, ' ').trim(), n = [...s].length;
   if (n < 2 || n > 16) throw new Refuse(400, '暱稱要 2 到 16 個字。', 'nickname');
-  if (!/^[\p{L}\p{N}][\p{L}\p{N}\p{M} _-]*$/u.test(s) || /\p{M}{3}/u.test(s)) throw new Refuse(400, '暱稱只能用文字、數字、空格、底線和連字號。', 'nickname');
+  if (!/^[\p{L}\p{N}][\p{L}\p{N}\p{M} _-]*$/u.test(s) || /\p{M}{3}|\p{Default_Ignorable_Code_Point}/u.test(s)) // 後面那種看不見，會變成空白的名字
+    throw new Refuse(400, '暱稱只能用文字、數字、空格、底線和連字號。', 'nickname');
   return s;
 }
 const nickKey = s => s.normalize('NFKC').toLowerCase().replace(/[ _-]/g, '');
@@ -59,19 +60,21 @@ export function createApp({ SITE, CLIENT_ID, LESSONS }, { fetchImpl = (...a) => 
   const full = message => { const s = Math.ceil((Date.parse(today()) + DAY - now()) / 1000); return new Refuse(429, message, 'quota', { 'retry-after': String(s) }); };
   const db = (env, sql, ...args) => env.DB.prepare(sql).bind(...args);
 
-  /** 今天的用量加 n，超過上限就拒絕，而且不加 */
-  async function take(env, key, n, max, message) {
-    if (n > max) throw full(message);
-    const r = await db(env, 'INSERT INTO quota (day, key, n) VALUES (?1, ?2, ?3) ON CONFLICT (day, key) DO UPDATE SET n = n + excluded.n WHERE n + excluded.n <= ?4 RETURNING n', today(), key, n, max).first();
-    if (!r) throw full(message);
-    return r.n === n; // 今天的第一次
+  /** 今天的用量各加 n，任何一項超過上限就拒絕。list：[[key, n, max]]。先讀再寫，被擋下的請求才不會也用掉寫入額度 */
+  async function take(env, message, list) {
+    const day = today(), { results } = await db(env, 'SELECT key, n FROM quota WHERE day = ?1 AND key IN (SELECT value FROM json_each(?2))', day, JSON.stringify(list.map(x => x[0]))).all();
+    const used = new Map(results.map(r => [r.key, r.n]));
+    if (list.some(([key, n, max]) => (used.get(key) || 0) + n > max)) throw full(message);
+    const done = await env.DB.batch(list.map(([key, n, max]) => db(env, 'INSERT INTO quota (day, key, n) VALUES (?1, ?2, ?3) ON CONFLICT (day, key) DO UPDATE SET n = n + excluded.n WHERE n + excluded.n <= ?4 RETURNING n', day, key, n, max)));
+    if (done.some(r => !r.results.length)) throw full(message); // 同時有別的請求剛好用完
   }
-  /** IP 不存。換成當天有效的代碼，隨機值隔天刪掉之後就換算不回來 */
+  /** IP 不存。換成當天有效的代碼，隨機值刪掉之後就換算不回來 */
   async function ipKey(env, req) {
     const day = today();
     if (salt?.day !== day) {
       const n = crypto.getRandomValues(new Uint32Array(2));
       await db(env, 'INSERT INTO quota (day, key, n) VALUES (?1, ?2, ?3) ON CONFLICT DO NOTHING', day, 'salt', (n[0] % 2 ** 20) * 2 ** 32 + n[1]).run();
+      await cleanUp(env); // 平常由每天的排程刪，這裡再保險一次
       salt = { day, n: (await db(env, 'SELECT n FROM quota WHERE day = ?1 AND key = ?2', day, 'salt').first()).n };
     }
     return (await hash(`${salt.n}:${SITE}:${network(req.headers.get('cf-connecting-ip') || '')}`)).slice(0, 22);
@@ -87,16 +90,14 @@ export function createApp({ SITE, CLIENT_ID, LESSONS }, { fetchImpl = (...a) => 
     return countsCache.lessons;
   }
   async function record(env, req, { visitor, lessons }) {
-    if (!/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(visitor)) throw new Refuse(400, '編號的格式不對。');
+    if (typeof visitor !== 'string' || !/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(visitor)) throw new Refuse(400, '編號的格式不對。');
     if (!lessons || typeof lessons !== 'object' || Array.isArray(lessons) || Object.values(lessons).some(s => !['s', 'f'].includes(s))) throw new Refuse(400, '紀錄的格式不對。');
     const want = Object.entries(lessons).filter(([id]) => known.has(id)); // 改名或拿掉的回直接略過，不要卡住其他紀錄
     const old = new Map((await db(env, 'SELECT lesson, done FROM visits WHERE site = ?1 AND visitor = ?2', SITE, visitor).all()).results.map(r => [r.lesson, r.done]));
     const start = want.map(([id]) => id).filter(id => !old.has(id)), finish = want.filter(([id, s]) => s === 'f' && !old.get(id)).map(([id]) => id), n = start.length + finish.length;
     if (n) {
-      const ip = await ipKey(env, req), much = '今天的紀錄太多了，明天再送。';
-      if (!old.size) await take(env, `new:${ip}`, 1, LIMIT.ipVisitors, much);
-      await take(env, `ip:${ip}`, n, LIMIT.ipEvents, much);
-      if (await take(env, `events:${SITE}`, n, LIMIT.siteEvents, much)) await cleanUp(env);
+      const ip = await ipKey(env, req);
+      await take(env, '今天的紀錄太多了，明天再送。', [...(old.size ? [] : [[`new:${ip}`, 1, LIMIT.ipVisitors]]), [`ip:${ip}`, n, LIMIT.ipEvents], [`events:${SITE}`, n, LIMIT.siteEvents]]);
       // 同一批是一個 transaction。人數只在 visits 真的有變時才加，兩個分頁同時送也不會多算
       const args = list => [SITE, visitor, JSON.stringify(list)];
       await env.DB.batch([
@@ -142,11 +143,11 @@ export function createApp({ SITE, CLIENT_ID, LESSONS }, { fetchImpl = (...a) => 
     if (body.aud !== CLIENT_ID || !['accounts.google.com', 'https://accounts.google.com'].includes(body.iss) || !(body.exp > s) || !(body.iat < s + 300) || !/^\d{5,64}$/.test(body.sub)) throw bad;
     return hash(`${SITE}:google:${body.sub}`); // 憑證裡的 email 和姓名到這裡就丟掉
   }
-  async function signedIn(env, req) {
+  async function signedIn(env, req, { blocked = false } = {}) {
     const token = req.headers.get('authorization')?.match(/^Bearer ([\w-]{43})$/)?.[1], p = token && await db(env,
       'SELECT p.* FROM sessions s JOIN players p ON p.site = s.site AND p.id = s.player WHERE s.token = ?1 AND s.site = ?2 AND s.expires > ?3', await hash(token), SITE, now()).first();
     if (!p) throw new Refuse(401, '排名的登入過期了，請重新登入。', 'session');
-    if (p.blocked) throw new Refuse(403, '這個帳號不能參加排名。', 'blocked');
+    if (p.blocked && !blocked) throw new Refuse(403, '這個帳號不能參加排名。', 'blocked');
     return { ...p, token };
   }
   const player = (env, id) => db(env, 'SELECT * FROM players WHERE site = ?1 AND id = ?2', SITE, id).first();
@@ -157,11 +158,9 @@ export function createApp({ SITE, CLIENT_ID, LESSONS }, { fetchImpl = (...a) => 
     const old = new Set((await db(env, 'SELECT lesson FROM finishes WHERE site = ?1 AND player = ?2', SITE, id).all()).results.map(r => r.lesson));
     const add = [...new Set(lessons)].filter(l => known.has(l) && !old.has(l));
     if (!add.length) return;
-    const much = '今天送出的紀錄太多了，明天再送。';
-    await take(env, `fin:${id}`, add.length, LIMIT.playerFinishes, much);
-    await take(env, `fins:${SITE}`, add.length, LIMIT.siteFinishes, much);
+    await take(env, '今天送出的紀錄太多了，明天再送。', [[`fin:${id}`, add.length, LIMIT.playerFinishes], [`fins:${SITE}`, add.length, LIMIT.siteFinishes]]);
     await env.DB.batch([
-      db(env, 'INSERT OR IGNORE INTO finishes (site, player, lesson) SELECT ?1, ?2, value FROM json_each(?3)', SITE, id, JSON.stringify(add)),
+      db(env, 'INSERT OR IGNORE INTO finishes (site, player, lesson) SELECT ?1, ?2, value FROM json_each(?3) WHERE EXISTS (SELECT 1 FROM players WHERE site = ?1 AND id = ?2)', SITE, id, JSON.stringify(add)), // 可能剛在別的裝置退出
       db(env, 'UPDATE players SET finished = (SELECT COUNT(*) FROM finishes WHERE site = ?1 AND player = ?2), reached = ?3 WHERE site = ?1 AND id = ?2', SITE, id, now()),
     ]);
     boardCache = null;
@@ -177,15 +176,19 @@ export function createApp({ SITE, CLIENT_ID, LESSONS }, { fetchImpl = (...a) => 
       top: top.map(p => ({ nickname: p.nickname, finished: p.finished, rank: rankOf(p.finished), ...(p.id === id && { me: true }) })) };
   }
   const TAKEN = () => new Refuse(409, '這個暱稱有人用了，換一個試試。', 'taken');
+  /** 暱稱重複先擋，不算次數，免得有人一直試就用光大家的額度 */
+  async function act(env, id, nick) {
+    if (nick && await db(env, 'SELECT 1 AS x FROM players WHERE site = ?1 AND nick_key = ?2 AND id <> ?3', SITE, nickKey(nick), id).first()) throw TAKEN();
+    await take(env, '今天次數太多了，明天再試。', [[`act:${id}`, 1, LIMIT.playerActs], [`acts:${SITE}`, 1, LIMIT.siteActs]]);
+  }
 
   async function join(env, { credential, nickname, lessons = [] }) {
     const id = await whoIs(credential), had = await player(env, id);
     if (had?.blocked) throw new Refuse(403, '這個帳號不能參加排名。', 'blocked');
     if (!had && !String(nickname ?? '').trim()) throw new Refuse(409, '這個帳號還沒加入過，請先取一個暱稱。', 'need_nickname');
     const nick = had ? had.nickname : cleanNickname(nickname);
-    await take(env, `act:${id}`, 1, LIMIT.playerActs, '今天試太多次了，明天再試。');
+    await act(env, id, had ? null : nick);
     if (!had) {
-      await take(env, `joins:${SITE}`, 1, LIMIT.siteJoins, '今天加入的人太多了，明天再試。');
       const r = await db(env, 'INSERT INTO players (site, id, nickname, nick_key, reached) VALUES (?1, ?2, ?3, ?4, ?5) ON CONFLICT DO NOTHING RETURNING id', SITE, id, nick, nickKey(nick), now()).first();
       if (!r && !await player(env, id)) throw TAKEN();
       boardCache = null;
@@ -201,12 +204,14 @@ export function createApp({ SITE, CLIENT_ID, LESSONS }, { fetchImpl = (...a) => 
   }
   async function rename(env, p, { nickname }) {
     const nick = cleanNickname(nickname);
-    await take(env, `act:${p.id}`, 1, LIMIT.playerActs, '今天改太多次了，明天再改。');
+    await act(env, p.id, nick);
     if (!await db(env, 'UPDATE OR IGNORE players SET nickname = ?3, nick_key = ?4 WHERE site = ?1 AND id = ?2 RETURNING id', SITE, p.id, nick, nickKey(nick)).first()) throw TAKEN();
     boardCache = null;
   }
   async function leave(env, p) {
-    await env.DB.batch(['DELETE FROM sessions WHERE site = ?1 AND player = ?2', 'DELETE FROM finishes WHERE site = ?1 AND player = ?2', 'DELETE FROM players WHERE site = ?1 AND id = ?2'].map(sql => db(env, sql, SITE, p.id)));
+    // 被停用的人只留雜湊和停用的記號，不然退出再加入就繞過了
+    await env.DB.batch(['DELETE FROM sessions WHERE site = ?1 AND player = ?2', 'DELETE FROM finishes WHERE site = ?1 AND player = ?2',
+      p.blocked ? "UPDATE players SET nickname = '', nick_key = id, finished = 0, reached = 0 WHERE site = ?1 AND id = ?2" : 'DELETE FROM players WHERE site = ?1 AND id = ?2'].map(sql => db(env, sql, SITE, p.id)));
     boardCache = null;
   }
 
@@ -230,11 +235,13 @@ export function createApp({ SITE, CLIENT_ID, LESSONS }, { fetchImpl = (...a) => 
     'GET /api/rank': async (env, req) => reply(await view(env, (await signedIn(env, req)).id)),
     'POST /api/rank/finished': async (env, req, url) => { const body = await read(req, url), p = await signedIn(env, req); await credit(env, p.id, body.lessons); return reply(await view(env, p.id)); },
     'POST /api/rank/nickname': async (env, req, url) => { const body = await read(req, url), p = await signedIn(env, req); await rename(env, p, body); return reply(await view(env, p.id)); },
-    'POST /api/rank/logout': async (env, req, url) => { await read(req, url); const p = await signedIn(env, req); await db(env, 'DELETE FROM sessions WHERE token = ?1', await hash(p.token)).run(); return reply({}); },
-    'POST /api/rank/leave': async (env, req, url) => { await read(req, url); await leave(env, await signedIn(env, req)); return reply({}); },
+    'POST /api/rank/logout': async (env, req, url) => { await read(req, url); const p = await signedIn(env, req, { blocked: true }); await db(env, 'DELETE FROM sessions WHERE token = ?1', await hash(p.token)).run(); return reply({}); },
+    'POST /api/rank/leave': async (env, req, url) => { await read(req, url); await leave(env, await signedIn(env, req, { blocked: true })); return reply({}); },
   };
 
   return {
+    /** 每天換日後由排程呼叫（wrangler.jsonc 的 triggers） */
+    async scheduled(event, env) { await cleanUp(env); },
     async fetch(req, env) {
       const url = new URL(req.url);
       if (!url.pathname.startsWith('/api/')) return env.ASSETS.fetch(req); // 找不到的檔案：回網站自己的 404 頁

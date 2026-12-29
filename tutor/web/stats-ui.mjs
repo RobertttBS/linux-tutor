@@ -41,7 +41,7 @@ export async function lessonPage({ stats, id, done, onProgress, settings }) {
 
 /** 有列出每一回的頁面。rows：[[回, 要接在哪個元素後面]]；card：排名卡片接在哪個元素後面，不給就不放 */
 export async function listPage({ stats, rows, card, settings }) {
-  await stats.flush();
+  await stats.catchUp();
   const all = await stats.counts();
   if (!all) return;
   for (const [id, after] of rows) { const text = countText(all[id]); if (text) after.after(el('span', { className: 'sc', textContent: text })); }
@@ -61,7 +61,7 @@ export async function settingsPage({ stats, box, clientId, google }) {
   const say = (text, bad) => { msg.textContent = text; msg.className = bad ? 'sc-msg err' : 'sc-msg'; };
   const msg = el('p', { className: 'sc-msg', role: 'status' }), body = el('div');
   const off = el('input', { type: 'checkbox', checked: stats.off });
-  off.addEventListener('change', () => { stats.off = off.checked; say(off.checked ? '之後不會再把這個瀏覽器算進人數。以前算過的只是一個數字，不會扣掉。' : '之後會把這個瀏覽器算進人數。'); });
+  off.addEventListener('change', () => { stats.off = off.checked; say(off.checked ? '之後不會再把這個瀏覽器算進人數。以前算過的會留在人數裡，不會扣掉。' : '之後會把這個瀏覽器算進人數。'); });
   box.replaceChildren(body, msg, el('label', { className: 'sc-off' }, off, ' 不要把這個瀏覽器算進每堂課的人數'));
   /** 做到一半不能再按；沒做成就說原因 */
   const run = (b, f) => {
@@ -75,20 +75,20 @@ export async function settingsPage({ stats, box, clientId, google }) {
   async function draw() {
     if (!await stats.counts()) return body.replaceChildren(el('p', { textContent: '排名暫時連不上。讀教材和作答不受影響，請晚點再來。' }));
     if (stats.member === 'in') {
-      let v; try { v = await stats.rank(); } catch (e) { if (stats.member === 'in') { body.replaceChildren(el('p', { textContent: e.message })); return; } }
+      let v; try { v = await stats.rank(); } catch (e) { if (stats.member === 'in') return body.replaceChildren(el('p', { textContent: e.message }), el('div', { className: 'row' }, ...(e.code === 'blocked' ? [quit()] : []))); }
       if (v) return drawIn(v);
     }
     await drawOut();
   }
+  const quit = () => sure('退出排名', async () => { await stats.leave(); await draw(); say('已經退出，伺服器上的暱稱和紀錄都刪掉了。'); });
   function drawIn(v) {
     const [label, input] = nameField(v.me.nickname), row = el('div', { className: 'row' });
     row.append(button('改暱稱', b => run(b, async () => { drawIn(await stats.rename(input.value)); say('暱稱改好了。'); })),
-      button('在這台登出', b => run(b, async () => { await stats.logout(); await draw(); say('這台已經登出，名次還在。'); }), 'quiet'),
-      sure('退出排名', async () => { await stats.leave(); await draw(); say('已經退出，伺服器上的暱稱和紀錄都刪掉了。'); }));
+      button('在這台登出', b => run(b, async () => { await stats.logout(); await draw(); say('這台已經登出，名次會留著。'); }), 'quiet'), quit());
     body.replaceChildren(el('p', { className: 'sc-me', textContent: rankText(v.me) }), ...(v.top.length ? [TOP(v)] : []), label, row);
   }
   async function drawOut() {
-    if (stats.member === 'expired') say('排名的登入過期了，請重新登入。名次還在。');
+    if (stats.member === 'expired') say('排名的登入過期了，請重新登入。');
     const [label, input] = nameField(''), place = el('div', { className: 'sc-g' }, '正在載入 Google 登入…');
     let credential = '';
     const go = () => run(again, async () => { const v = await stats.join(credential, input.value); say('已經加入。'); drawIn(v); });

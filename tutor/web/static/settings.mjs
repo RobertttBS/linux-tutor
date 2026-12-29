@@ -6,6 +6,7 @@ import { getKey, clearKey, remembered } from './keys.mjs';
 import { keyForm } from './key-form.mjs';
 import { noteButtons, save } from './panel.mjs';
 import * as sync from './sync.mjs';
+import { wipeStats } from '../stats.mjs';
 import { SITE } from './site-config.mjs';
 
 const P = window.TutorProgress, $ = s => document.querySelector(s);
@@ -91,7 +92,8 @@ file.addEventListener('change', async () => {
 $('[data-do=wipe]').replaceWith(sure('全部清除', async () => {
   try {
     clearKey(); // 最重要的先清
-    for (const s of [localStorage, sessionStorage]) for (const k of Object.keys(s)) if (/^(tutor:|study-)/.test(k)) s.removeItem(k);
+    for (const s of [localStorage, sessionStorage]) for (const k of Object.keys(s)) if (k.startsWith('tutor:')) s.removeItem(k);
+    wipeStats(localStorage);
     const late = new Promise((_, no) => setTimeout(no, 5000));
     await Promise.race([Promise.all([db.clear('notes'), db.clear('lessons')]), late]);
     location.reload();

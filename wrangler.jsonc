@@ -4,7 +4,7 @@
   "compatibility_date": "2026-12-01",
   // 不公開舊版本的網址，舊程式才不會繼續寫進資料庫
   "preview_urls": false,
-  // 只有 /api/* 會執行程式（每堂課的人數和排名）。教材頁都是靜態檔，額度用完也照常打開
+  // 每堂課的人數和排名（/api/*）。教材頁都是靜態檔，不執行程式，額度用完也照常打開
   "main": "worker/index.mjs",
   "assets": {
     "directory": "./dist",
@@ -17,10 +17,12 @@
   "d1_databases": [
     { "binding": "DB", "database_name": "tutor-stats", "database_id": "REPLACE_WITH_DATABASE_ID", "migrations_dir": "worker/migrations" }
   ],
-  // 同一個網路每分鐘最多 120 次。每天的上限在 worker/app.mjs 的 LIMIT
+  // 同一個網路每分鐘約 120 次（Cloudflare 各地分開算）。每天的上限在 worker/app.mjs 的 LIMIT
   "ratelimits": [
     { "name": "RATE", "namespace_id": "4174", "simple": { "limit": 120, "period": 60 } }
   ],
+  // 每天 UTC 換日後 10 分鐘，刪掉前一天的用量代碼和過期的登入
+  "triggers": { "crons": ["10 0 * * *"] },
   // 不留請求紀錄，隱私說明是這樣寫的
   "observability": { "enabled": false }
 }

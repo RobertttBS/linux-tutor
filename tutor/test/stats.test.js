@@ -8,7 +8,7 @@ const path = require('path');
 const { fakeD1 } = require('./fake-d1');
 const { createApp, cleanNickname, network, LIMIT } = require('../../worker/app.mjs');
 const site = require('../../worker/site.mjs');
-const { createStats, countText, rankText } = require('../web/stats.mjs');
+const { createStats, countText, rankText, wipeStats } = require('../web/stats.mjs');
 
 const ORIGIN = 'https://tutor.example', [A, B, C] = site.LESSONS, REPO = path.join(__dirname, '..', '..');
 const b64 = x => Buffer.from(x).toString('base64url');
@@ -23,6 +23,7 @@ async function rig(t) {
   const fetchImpl = async url => { s.certs++; assert.equal(url, 'https://www.googleapis.com/oauth2/v3/certs'); return Response.json({ keys: [jwk] }, { headers: { 'cache-control': 'public, max-age=20000' } }); };
   const start = () => createApp(site, { fetchImpl, now: () => s.t });
   let app = start();
+  s.cron = () => app.scheduled({}, env);
   s.restart = () => { app = start(); }; // 換一台機器：記憶體裡的暫存都沒了
   s.req = (method, p, body, { token, headers } = {}) => app.fetch(new Request(ORIGIN + p, { method, body: body === undefined ? undefined : typeof body === 'string' ? body : JSON.stringify(body),
     headers: { 'cf-connecting-ip': s.ip, ...(method === 'POST' && { origin: ORIGIN, 'content-type': 'application/json' }), ...(token && { authorization: `Bearer ${token}` }), ...headers } }), env);
@@ -63,7 +64,7 @@ test('人數：同一個瀏覽器不重複算；上過之後上完各加一次�
 test('人數：沒有這一回的略過，格式不對的拒絕，資料庫只有認得的東西', async t => {
   const s = await rig(t);
   assert.deepEqual((await s.json('POST', '/api/stats', { visitor: visitor(1), lessons: { '99-x/01-y': 'f', [A]: 's', __proto__x: 's' } })).lessons, { [A]: [1, 0] });
-  for (const body of [{}, { visitor: 'x', lessons: { [A]: 's' } }, { visitor: visitor(1), lessons: { [A]: 'z' } }, { visitor: visitor(1), lessons: [A] }, { visitor: visitor(1) }, { visitor: [visitor(1)], lessons: null }]) assert.equal((await s.json('POST', '/api/stats', body)).status, 400);
+  for (const body of [{}, { visitor: 'x', lessons: { [A]: 's' } }, { visitor: visitor(1), lessons: { [A]: 'z' } }, { visitor: visitor(1), lessons: [A] }, { visitor: visitor(1) }, { visitor: [visitor(1)], lessons: { [A]: 's' } }]) assert.equal((await s.json('POST', '/api/stats', body)).status, 400);
   assert.equal((await s.json('POST', '/api/stats', '{')).status, 400); assert.equal((await s.json('POST', '/api/stats', '[]')).status, 400);
   assert.equal((await s.json('POST', '/api/stats', JSON.stringify({ x: 'x'.repeat(20000) }))).status, 413);
   assert.deepEqual(s.DB.raw.prepare('SELECT DISTINCT lesson FROM visits').all().map(r => r.lesson), [A]);
@@ -79,17 +80,17 @@ test('防灌水：同一個網路的新瀏覽器有上限，換日恢復；IPv6 
   s.ip = '5.6.7.8'; assert.equal((await post(999)).status, 200, '別的網路不受影響');
   const dump = JSON.stringify(['visits', 'counts', 'quota', 'players', 'sessions'].map(x => s.DB.raw.prepare(`SELECT * FROM ${x}`).all()));
   assert.ok(!dump.includes('2001') && !dump.includes('5.6.7.8'));
-  s.t += 864e5; s.ip = '2001:db8:1:2::1'; assert.equal((await post(1000)).status, 200);
-  assert.deepEqual([...new Set(s.DB.raw.prepare('SELECT day FROM quota').all().map(r => r.day))], ['2026-12-30'], '前一天的用量和隨機值都刪了');
+  s.t += 864e5; await s.cron(); assert.equal(s.DB.raw.prepare('SELECT COUNT(*) AS n FROM quota').get().n, 0, '隔天沒有人來，也會刪掉前一天的代碼和隨機值');
+  s.ip = '2001:db8:1:2::1'; assert.equal((await post(1000)).status, 200);
   assert.equal(network('2001:DB8:0001::'), '2001:db8:1:0'); assert.equal(network('::1'), '0:0:0:0'); assert.equal(network('1.2.3.4'), '1.2.3.4');
 });
 
 test('防灌水：一個網路和整個網站一天的筆數有上限；擋下時不寫任何紀錄', async t => {
   const s = await rig(t), day = '2026-12-29', post = n => s.json('POST', '/api/stats', { visitor: visitor(n), lessons: { [A]: 'f' } });
-  await post(1);
+  await post(1); s.DB.state.writes = 0;
   s.DB.raw.prepare("UPDATE quota SET n = ? WHERE key LIKE 'ip:%'").run(LIMIT.ipEvents - 1); assert.equal((await post(2)).status, 429, '這次要兩筆，只剩一筆');
   s.DB.raw.prepare("UPDATE quota SET n = 0 WHERE key LIKE 'ip:%'").run(); s.DB.raw.prepare('UPDATE quota SET n = ? WHERE day = ? AND key = ?').run(LIMIT.siteEvents, day, `events:${site.SITE}`);
-  assert.equal((await post(3)).status, 429); assert.deepEqual((await s.json('GET', '/api/stats')).lessons, { [A]: [1, 1] });
+  s.ip = '9.9.9.9'; assert.equal((await post(3)).status, 429); assert.equal(s.DB.state.writes, 0, '被擋下的請求不能用掉寫入額度'); assert.deepEqual((await s.json('GET', '/api/stats')).lessons, { [A]: [1, 1] });
   s.limit = false; const busy = await s.json('GET', '/api/stats'); assert.equal(busy.status, 429); assert.equal(busy.retry, 60);
 });
 
@@ -98,7 +99,11 @@ test('寫入量：一次「上過」加「上完」的資料庫寫入不超過�
   s.DB.state.writes = 0; await s.json('POST', '/api/stats', { visitor: visitor(1), lessons: { [B]: 's' } }); assert.equal(s.DB.state.writes, 4);
   s.DB.state.writes = 0; await s.json('POST', '/api/stats', { visitor: visitor(1), lessons: { [B]: 'f' } }); assert.equal(s.DB.state.writes, 4);
   s.DB.state.writes = 0; await s.json('POST', '/api/stats', { visitor: visitor(1), lessons: { [B]: 'f' } }); assert.equal(s.DB.state.writes, 0, '沒有變就不寫');
-  assert.ok(2 * (LIMIT.siteEvents * 4 + LIMIT.siteFinishes * 2 + LIMIT.siteJoins * 7) < 90000, '兩個網站都用滿，仍低於免費的 10 萬列');
+  s.DB.state.writes = 0; await s.json('POST', '/api/stats', { visitor: visitor(2), lessons: { [B]: 's' } }); assert.equal(s.DB.state.writes, 5, '新的瀏覽器多一筆');
+  s.DB.state.writes = 0; const a = await s.join('10001', '阿明'); assert.ok(s.DB.state.writes <= 5, `加入 ${s.DB.state.writes}`);
+  s.DB.state.writes = 0; await s.json('POST', '/api/rank/finished', { lessons: [A] }, { token: a.token }); assert.equal(s.DB.state.writes, 4);
+  // 每一項的最壞情況：當下的寫入＋之後的刪除。登入另外算 2 個索引和擠掉舊的登入
+  assert.ok(2 * (LIMIT.siteEvents * (5 + 2) + LIMIT.siteFinishes * (4 + 2) + LIMIT.siteActs * (5 + 2 + 3)) <= 90000, '兩個網站都用滿，仍低於免費的 10 萬列');
 });
 
 test('登入：簽章、發給誰、期限都要對，瀏覽器自己說的帳號不算', async t => {
@@ -131,7 +136,7 @@ test('排名：上完的回數多的在前，同分同名次；換裝置登入�
 test('暱稱：格式、重複、改名；沒取暱稱的新人會先被問', async t => {
   const s = await rig(t), a = await s.join('10001', ' 阿 明 '), rename = nickname => s.json('POST', '/api/rank/nickname', { nickname }, { token: a.token });
   assert.equal(a.me.nickname, '阿 明');
-  for (const x of ['a', '', ' ', 'x'.repeat(17), 'a@b.com', 'http://x', 'a.b', '<b>x</b>', 'a\u202Eb', 'a\nb', 'a\u200Bb', '-ab', null, {}]) assert.throws(() => cleanNickname(x), undefined, JSON.stringify(x));
+  for (const x of ['a', '', ' ', 'x'.repeat(17), 'a@b.com', 'http://x', 'a.b', '<b>x</b>', 'a\u202Eb', 'a\nb', 'a\u200Bb', '\u3164\u3164', '\u115F\u1160', '\uFFA0\uFFA0', '-ab', null, {}]) assert.throws(() => cleanNickname(x), undefined, JSON.stringify(x));
   for (const x of ['小明', 'Robert_T', 'José', '한국어', '𠮷野家', 'ไทยแลนด์']) assert.equal(cleanNickname(x), x);
   assert.equal((await s.join('10002', undefined)).code, 'need_nickname'); assert.equal((await s.join('10002', '阿明')).code, 'taken'); assert.equal((await s.join('10002', 'a.b')).code, 'nickname');
   await s.join('10002', 'Robert'); for (const x of ['robert', 'ＲＯＢＥＲＴ', 'R_o-bert']) assert.equal((await rename(x)).code, 'taken', x);
@@ -146,7 +151,8 @@ test('登出只登出這台；退出會刪掉全部；過期、亂寫、被停�
   assert.equal((await s.json('POST', '/api/rank/leave', {}, { token: a2.token })).status, 200); assert.equal((await get(a2.token)).status, 401);
   for (const x of ['players', 'finishes', 'sessions']) assert.equal(s.DB.raw.prepare(`SELECT COUNT(*) AS n FROM ${x}`).get().n, 0, x);
   const b = await s.join('10001', '阿明', [A]); s.DB.raw.exec('UPDATE players SET blocked = 1');
-  assert.equal((await get(b.token)).status, 403); assert.equal((await s.json('POST', '/api/rank/leave', {}, { token: b.token })).status, 403); assert.equal((await s.join('10001', '換名')).status, 403);
+  assert.equal((await get(b.token)).status, 403); assert.equal((await s.json('POST', '/api/rank/leave', {}, { token: b.token })).status, 200); assert.equal((await s.join('10001', '換名')).status, 403);
+  const kept = JSON.stringify(['players', 'finishes', 'sessions'].map(x => s.DB.raw.prepare(`SELECT * FROM ${x}`).all())); assert.ok(!kept.includes('阿明') && !kept.includes(A), '停用的人也能刪掉暱稱和紀錄');
   const c = await s.join('10002', '小華'); assert.equal(c.me.total, 1, '停用的不算在內'); s.t += 181 * 864e5; assert.equal((await get(c.token)).code, 'session');
 });
 
@@ -155,6 +161,7 @@ test('排名的上限：帳號一天能送和能改的次數；登入成功但�
   for (let i = 0; i < LIMIT.playerActs; i++) assert.equal((await s.join('10001', '阿明')).status, 200);
   assert.equal((await s.join('10001', '阿明')).code, 'quota');
   assert.equal(s.DB.raw.prepare('SELECT COUNT(*) AS n FROM sessions').get().n, LIMIT.devices, '舊的登入會刪掉');
+  for (let i = 0; i < 40; i++) assert.equal((await s.join('10009', '阿明')).code, 'taken'); assert.equal((await s.join('10009', '阿強')).status, 200, '試重複的暱稱不會用掉次數');
   s.DB.raw.prepare('INSERT INTO quota VALUES (?, ?, ?)').run('2026-12-29', `fins:${site.SITE}`, LIMIT.siteFinishes);
   const b = await s.join('10002', '小華', [A]); assert.equal(b.status, 200); assert.equal(b.later, true); assert.equal(b.me.finished, 0);
   s.t += 864e5; assert.equal((await s.json('POST', '/api/rank/finished', { lessons: [A] }, { token: b.token })).me.finished, 1);
@@ -182,8 +189,9 @@ test('瀏覽器：連不上時留著，之後補送；額度用完時不一直�
 
 test('瀏覽器：自己剛上過的馬上看得到；選了不要算就不送也不留編號；存不了的瀏覽器不送', async t => {
   const s = await rig(t), b = s.browser(); assert.deepEqual(await b.stats.counts(), {}); await b.stats.mark(A, 's'); assert.deepEqual(await b.stats.counts(), { [A]: [1, 0] });
-  assert.ok(b.m.has('study-count')); b.stats.off = true; await b.stats.mark(B, 's'); assert.equal(b.m.get('study-count'), '{"off":true}'); assert.equal(b.open().off, true);
-  b.stats.off = false; await b.stats.mark(B, 's'); assert.deepEqual((await b.stats.counts())[B], [1, 0]);
+  assert.ok(b.m.has('study-count')); b.stats.off = true; const quiet = s.sent.length; await b.stats.mark(B, 's'); await b.stats.catchUp(); assert.equal(s.sent.length, quiet); assert.equal(b.open().off, true);
+  b.stats.off = false; await b.stats.mark(A, 's'); await b.stats.mark(B, 's'); const now = b.open(); assert.deepEqual(await now.counts(), { [A]: [1, 0], [B]: [1, 0] }, '改變主意不會算成兩個人');
+  b.stats.off = true; wipeStats(b.ls); assert.deepEqual([...b.m], [['study-count', '{"off":true}']], '清除裝置後，選擇還在'); b.stats.off = false; wipeStats(b.ls); assert.equal(b.m.size, 0);
   const n = s.sent.length, none = createStats({ ls: null, fetchImpl: async () => { throw new Error('不該送'); } }); await none.mark(A, 's'); assert.equal(none.member, 'out'); assert.equal(s.sent.length, n);
 });
 
@@ -200,6 +208,23 @@ test('瀏覽器：加入時補上以前上完的，之後只送新的；登入�
   await b.stats.join(await s.credential('10001'), ''); await b.stats.leave(); assert.equal(b.stats.member, 'out'); assert.equal(b.m.has('study-rank'), false);
 });
 
+test('瀏覽器：等伺服器時清除、退出或重新登入，舊的結果不會寫回來', async t => {
+  const s = await rig(t), b = s.browser([A]), join = async () => b.stats.join(await s.credential('10001'), '阿明'); await join();
+  /** 送出之後、回來之前做 during */
+  const slow = async (during, f = x => x.rank()) => { const x = createStats({ ls: b.ls, now: () => s.t, finished: async () => b.done, fetchImpl: async (p, i) => { const r = await s.req(i.method, p, i.body, { headers: i.headers }); await during(); return r; } }); return f(x).catch(e => e); };
+  await slow(() => wipeStats(b.ls)); assert.equal(b.stats.member, 'out');
+  await join(); await slow(() => b.stats.leave()); assert.equal(b.stats.member, 'out');
+  await join(); s.DB.raw.exec('UPDATE sessions SET expires = 0'); await slow(join); assert.equal(b.stats.member, 'in', '另一個分頁剛登入，舊的「過期」不能蓋掉它'); assert.ok(await b.stats.rank());
+});
+
+test('瀏覽器：不能存資料就不加入；答完就離開的之後補上完；時鐘調錯過也會再送；剛送過就拿新的人數', async t => {
+  const s = await rig(t), full = createStats({ ls: { getItem: () => null, setItem() { throw new Error('quota'); }, removeItem() {} }, fetchImpl: async () => { throw new Error('不該送'); } });
+  await assert.rejects(full.join('x', '阿明'), /不能存資料/);
+  const b = s.browser([A]); await b.stats.mark(A, 's'); await b.stats.catchUp(); assert.deepEqual(await b.stats.counts(), { [A]: [1, 1] });
+  const modes = [], look = () => createStats({ ls: b.ls, now: () => s.t, fetchImpl: async (p, i) => { modes.push(i.cache); return Response.json({ lessons: {} }); } }).counts(); await look(); s.t += 10 * 60000; await look(); assert.deepEqual(modes, ['reload', undefined]);
+  s.t += 3650 * 864e5; s.down = 'net'; await b.stats.mark(B, 's'); s.t -= 3650 * 864e5; s.down = false; await b.open().flush(); assert.deepEqual((await b.open().counts())[B], [1, 0]);
+});
+
 test('瀏覽器：今天送太多時，還是看得到目前的名次，明天再補', async t => {
   const s = await rig(t), b = s.browser([A]); await b.stats.join(await s.credential('10001'), '阿明');
   s.DB.raw.prepare('UPDATE quota SET n = ? WHERE key = ?').run(LIMIT.siteFinishes, `fins:${site.SITE}`); b.done.push(B);
@@ -214,7 +239,7 @@ test('顯示的文字', () => {
 
 test('設定：只有 /api 會跑程式；兩個 repo 共用的檔案逐字相同', t => {
   const conf = fs.readFileSync(path.join(REPO, 'wrangler.jsonc'), 'utf8'), c = JSON.parse(conf.replace(/^\s*\/\/.*$/gm, ''));
-  assert.equal(c.main, 'worker/index.mjs'); assert.deepEqual(c.assets.run_worker_first, ['/api/*']); assert.equal(c.assets.binding, 'ASSETS'); assert.equal(c.preview_urls, false); assert.equal(c.observability.enabled, false);
+  assert.equal(c.main, 'worker/index.mjs'); assert.deepEqual(c.assets.run_worker_first, ['/api/*']); assert.equal(c.assets.binding, 'ASSETS'); assert.equal(c.preview_urls, false); assert.equal(c.observability.enabled, false); assert.equal(c.triggers.crons.length, 1);
   assert.equal(c.d1_databases[0].binding, 'DB'); assert.equal(c.ratelimits[0].name, 'RATE');
   const names = ['zephyr-tutor', 'linux-tutor', 'zephyr_tutor', 'linux_tutor'], other = names.map(n => path.join(REPO, '..', n)).find(d => path.resolve(d) !== path.resolve(REPO) && fs.existsSync(path.join(d, 'worker', 'app.mjs')));
   if (!other) return t.skip('旁邊沒有另一個 repo');
