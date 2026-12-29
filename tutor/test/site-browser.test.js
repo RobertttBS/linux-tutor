@@ -514,7 +514,8 @@ test('網站版：本回小結的主按鈕是下一回；沒學過的收起來�
     }
     await p.click('.tq-sum .tq-btn.main'); await p.until(`location.pathname.endsWith('/02-hlist')&&document.querySelector('.tq-sum')`, '到下一回');
     await b.open(`${s.url}/codestory/02-data-structures/05-maple-tree`, VIEW); await p.until(`document.querySelector('.tq-sum')`);
-    assert.deepEqual(await b.js(main), ['看全書進度，接著學']);
+    assert.deepEqual(await b.js(main), ['看全書進度'], '沒有標記時，那一頁是從頭開始，不寫接著學');
+    await b.js(`TutorProgress.set(TUTOR_BANK.id,1,'passed','manual')`); assert.deepEqual(await b.js(main), ['看全書進度，接著學']);
     await p.click('.tq-sum .tq-btn.main'); await p.until(`/^\\/codestory\\/?$/.test(location.pathname)&&document.querySelector('.tp-go')`, '到全書進度');
   });
 });
