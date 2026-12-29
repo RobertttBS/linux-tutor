@@ -48,6 +48,7 @@ PM 核准的第一批（A–D）和第二批（E–G）。用法在 `site/README
 - `tools/smoke.js <網址>`：部署後只讀檢查，和 `dist/` 逐檔比對。`--pages` 檢查 GitHub Pages。
 - 已驗證會變紅（在暫存副本故意弄壞）：Chrome 路徑錯、未 commit 的檔、沒理由的略過、`tour.js` 差一字、拿掉存檔逾時、`run_worker_first` 設成 false 或 true、`DB` 綁定改名、`/*` 重複寫 `Cache-Control`、退出接到登出 API、線上檔案不同、沒有 `/api`。
 - 已驗證（線上，2026-12-30，只送 GET）：Cloudflare 的 443 個檔案和 commit `7164a23` 的建置結果相同；GitHub Pages 正常。
+- 已驗證（commit `a22b454`）：`node tools/verify.js deploy` 147 秒通過；447 項測試，0 失敗、0 略過；254 頁、3304 個連結和 Worker 64 項檢查，0 個問題。
 - 沒做：真的 Gemini 和 Drive 連線、監控、Safari 和 Firefox、第三批 H 和 I。
 
 ## 網站版家教（2026-12-27 合併到 main，branch 已刪除）
