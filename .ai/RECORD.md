@@ -5,6 +5,7 @@
 Status: `v1.0.0` 已發版（2026-12-26）。`voice-tutor` 已合併到 main 並刪除。repo 是公開的，push main 會直接更新線上頁面，push 前要先問。
 Last meaningful update: 2026-12-28（`feat/intro-demo`：使用導覽，已合併到 main、push 並部署到 Cloudflare）；2026-12-28（線上網址改為 https://linux-tutor.robertttbs.workers.dev，已寫進 `README.md` 並 push）；2026-12-27（家教對話區不搶捲軸，已 push 並部署到 Cloudflare）；2026-12-27（`feat/resizable-panel-and-uiux-plan`：面板拖曳寬度與改版提案，已合併到 main、push 並部署到 Cloudflare）；2026-12-27（`fix/security-hardening` 已合併到 main、push 並部署到 Cloudflare）；2026-12-27（`fix/uiux-and-quiz-sync` 已合併到 main、push 並部署到 Cloudflare）；2026-12-26（安裝 PM agent）
 2026-12-29（`feat/learner-stats`：每堂課的人數和學習排名，已合併到 main、push、建好 D1 並部署到 Cloudflare；同日把人數移到標題同一行，首頁可展開各回），見下一節。
+2026-12-29（`perf/cloudflare-requests`：減少 Cloudflare 請求，已合併到 main、push 並部署，現行 Version ID `3d084c53-c52b-4b67-b2ed-0dafa85f1183`），見「網站版家教」最後一項。
 Current milestone: 無
 Current blocking issue: 無
 
@@ -102,6 +103,16 @@ Current blocking issue: 無
   - 2026-12-28（使用者授權修正並重新部署，`9cd970d`，Version ID `e9d6501f-d594-4ee3-9edc-defe9e41e795`）：上一版按「帶我設定」會跳過「先拿一把 API key」。原因：`tour.js` 的 `show()` 換步驟時還留著舊的 `target`（`.tv-open`），`panel()` 自己按它時被當成讀者按的。修法：換步驟時先清掉 `target`。
   - 同一個 commit：`tools/check-site.js` 原本把 `#tour=quiz` 當成頁內錨點，誤報 150 項；改成核對 `tour-steps.js` 有沒有那一步。
   - 已驗證：`check-site.js` 0 個問題；`site.test.js`、`tour.test.js`、`site-browser.test.js` 全部通過（略過 1 項：兩個 repo 的 `tour.js` 比對）；線上檔案和 `dist/` 相同。部署後約 1 分鐘內，邊緣節點會新舊版交錯，比對要等一下再做。
+
+- 2026-12-29（使用者要求並授權 push 與部署；方案由 PM agent 拍板並驗收）：減少 Cloudflare 請求。分支 `perf/cloudflare-requests` 已快轉合併到 main（`7164a23`）、push、部署（Version ID `3d084c53-c52b-4b67-b2ed-0dafa85f1183`）。規則在 `tutor/SPEC.md` §14「請求量與快取」。
+  - 做了：人數在瀏覽器共用 30 分鐘（`stats-cache.mjs`）；JS 和 CSS 留 10 分鐘（`site/_headers`）；站內連結改用沒有 `.html` 的網址（`tools/build-site.js`）。
+  - 決策：不開 Workers Cache，因為命中也計費，而且會讓免費的靜態檔開始計費。JS 不用雜湊檔名，因為部署後約 1 分鐘新舊交錯，可能把舊內容長期存在新網址下。
+  - 延後：`worker/app.mjs` 每次寫入後重讀整張 `counts`，以及不存在的網址會進 Worker。兩者都要改和 `zephyr_tutor` 逐字相同的檔案，要兩個 repo 一起改。部署前 D1 一天只讀 64 列、寫 33 列，不急。
+  - 已驗證（同一條 6 頁路徑）：本機 `wrangler dev` 的 `GET /api/stats` 5→1、`POST` 2→2、307 轉址 4→0、JS/CSS 請求 125→34。線上子資源連網 113→32、307 轉址 4→0；線上的 `GET /api/stats` 前後都是 1，因為路徑只走幾十秒，而且設了「不要算我」。
+  - 已驗證：每個測試檔都有通過的紀錄；`tutor/check.js` 150 回；`check-site.js` 254 頁、3304 個連結、0 個問題；線上 443 個檔案和 `dist/` 逐位元組相同；6 種頁面沒有 CSP 或 script 錯誤。
+  - 踩過的坑：全部測試同時跑，又碰上別的專案在跑瀏覽器測試，負載到 263，5 項計時敏感的測試失敗，負載降下後重跑都通過。
+  - 未驗證：正式站每天實際省下的量、Safari、Firefox、手機實機。
+  - 回滾：`npx wrangler@4.177.0 rollback ab228c38-5c47-4a1c-bb98-2643effac5f4`，再 revert 對應的 commit。D1 不用動。
 
 ## Active goals
 
@@ -476,6 +487,6 @@ repo 改 public，Pages 用 main 根目錄。取代先前「只留本機」。�
 ## Handoff summary
 
 Read first: `tools/chapter-brief.md`、各章 `codestory/*/progress.md`。
-Current priority: `feat/learner-stats` 已在 2026-12-29 合併並部署（人數顯示位置同日改過，現行 Version ID `ab228c38-5c47-4a1c-bb98-2643effac5f4`），等使用者測 Google 登入與加入排名（見 Open TODOs 第一項）。之前：使用導覽已在 2026-12-28 部署到 Cloudflare，跳步問題已修，`tour.js` 也已和 `zephyr-tutor` 同步。線上網址已改為 https://linux-tutor.robertttbs.workers.dev（`README.md` 已更新並 push），等使用者確認 OAuth 來源。面板拖曳寬度和對話區不搶捲軸都已上線，等使用者選改版提案的項目。`fix/uiux-and-quiz-sync` 和 `fix/security-hardening` 都已合併並部署，剩手機實機試用，以及開放所有 Google 帳號前的後台設定（見 Open TODOs 的「開放給所有 Google 帳號之前」）。接著完成 `pm/BRIEF.md` 的訪談（用 `/interview`）。發版時留下的事見「2026-12-26：發版前收尾」。26 章和全書補圖都已完成。2026-12-25 複審找到的 16 個 P1 已修，見 `reviews/2026-12-25/README.md`。只剩 Open TODOs 裡等使用者決定的項目。
+Current priority: `feat/learner-stats` 已在 2026-12-29 合併並部署（人數顯示位置同日改過）；同日再部署請求量優化（現行 Version ID `3d084c53-c52b-4b67-b2ed-0dafa85f1183`），等使用者測 Google 登入與加入排名（見 Open TODOs 第一項）。之前：使用導覽已在 2026-12-28 部署到 Cloudflare，跳步問題已修，`tour.js` 也已和 `zephyr-tutor` 同步。線上網址已改為 https://linux-tutor.robertttbs.workers.dev（`README.md` 已更新並 push），等使用者確認 OAuth 來源。面板拖曳寬度和對話區不搶捲軸都已上線，等使用者選改版提案的項目。`fix/uiux-and-quiz-sync` 和 `fix/security-hardening` 都已合併並部署，剩手機實機試用，以及開放所有 Google 帳號前的後台設定（見 Open TODOs 的「開放給所有 Google 帳號之前」）。接著完成 `pm/BRIEF.md` 的訪談（用 `/interview`）。發版時留下的事見「2026-12-26：發版前收尾」。26 章和全書補圖都已完成。2026-12-25 複審找到的 16 個 P1 已修，見 `reviews/2026-12-25/README.md`。只剩 Open TODOs 裡等使用者決定的項目。
 Do not repeat: 不要用 `~/Desktop/linux` 當原始碼；不要重寫 progress.md 標完成的回。
 Next action: 使用者試真實麥克風、改 `~/.gitconfig` 的 email、必要時跑「待跑實驗」。章節完成條件：SPEC §5，且經沒寫過它的 subagent 審查、P1 修完、README 有連結。
