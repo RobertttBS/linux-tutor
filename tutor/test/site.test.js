@@ -264,6 +264,23 @@ test('發佈：只有白名單的檔案，沒有內部資料；多出來的檔�
   assert.match(fs.readFileSync(path.join(out, '_headers'), 'utf8'), /^\/\*\n(?:  .+\n)*  Strict-Transport-Security: max-age=31536000\n/m);
   assert.equal(audit(out), count);
 });
+test('發佈：每個 JS 和 CSS 的引用都帶同一個內容版本；漏掉一個或版本不同就擋下；內容一改版本就換', t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'site-')); t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const out = path.join(dir, 'a'), two = path.join(dir, 'b'); build({ out }); build({ out: two, site: { googleClientId: 'other' } });
+  const read = (d, f) => fs.readFileSync(path.join(d, f), 'utf8'), all = fs.readdirSync(out, { recursive: true }).map(String).filter(f => /\.(html|m?js)$/.test(f));
+  // 不用 build-site.js 的規則，另外用寬的規則找：任何引號裡以 .js、.mjs、.css 結尾、而且指得到檔案的字
+  const has = new Set(fs.readdirSync(out, { recursive: true }).map(String)), seen = new Set(), v = read(out, 'index.html').match(/\?v=\w{12}/)[0]; let n = 0;
+  for (const f of all) for (const [, url, q] of read(out, f).matchAll(/["'`]([\w./-]+\.(?:m?js|css))(\?[^"'`]*)?["'`]/g)) {
+    if (![path.posix.join(path.posix.dirname(f), url), url.replace(/^\//, '')].some(x => has.has(x))) continue;
+    assert.equal(q, v, `${f} → ${url}`); n++; seen.add(path.posix.basename(url));
+  }
+  assert.ok(n > 800, String(n)); for (const f of ['voice.mjs', 'mic-worklet.js', 'panel.mjs', 'sync.mjs', 'engine.mjs', 'site.css', 'theme.js', 'stats-cache.mjs']) assert.ok(seen.has(f), f);
+  assert.notEqual(read(two, 'index.html').match(/\?v=\w{12}/)[0], v, '內容不同，版本也不同');
+  const edit = (f, change, re) => { const old = read(out, f); fs.writeFileSync(path.join(out, f), change(old)); assert.notEqual(read(out, f), old, f); assert.throws(() => audit(out), re, f); fs.writeFileSync(path.join(out, f), old); };
+  for (const f of ['index.html', `codestory/${ID}.html`, 'tutor/web/stats-site.mjs', 'tutor/web/quiz.js', 'tutor/web/audio.mjs']) edit(f, s => s.replace(v, ''), /沒有內容版本/);
+  edit('settings.html', s => s.replace(v, '?v=000000000000'), /2 種內容版本/);
+  assert.ok(audit(out) > 400);
+});
 test('發佈：沒有加進 git 的檔案不會跟著發佈', t => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'site-')), repo = path.join(dir, 'r'); t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   for (const d of ['codestory', 'codeviz', 'site', 'tutor', 'tools', 'worker', 'LICENSES', 'LICENSE']) fs.cpSync(path.join(REPO, d), path.join(repo, d), { recursive: true });

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 用真的 Chrome 打開 dist/ 的每一頁，檢查三件事：CSP 有沒有擋到頁面自己的東西、有沒有 script 錯誤、站內連結和錨點在不在。
+// 用真的 Chrome 打開 dist/ 的每一頁，檢查四件事：CSP 有沒有擋到頁面自己的東西、有沒有 script 錯誤、站內連結和錨點在不在、JS 和 CSS 有沒有帶同一個內容版本。
 //   node tools/build-site.js && node tools/check-site.js
 'use strict';
 const fs = require('fs');
@@ -18,8 +18,10 @@ async function part(k) {
     await b.send('Page.addScriptToEvaluateOnNewDocument', { source: WATCH });
     for (const p of pages) {
       await b.open(`${base}/${p}`, { width: 1280, theme: 'light' });
-      const r = await b.js(`({bad:__bad,ids:[...document.querySelectorAll('[id]')].map(e=>e.id),links:[...new Set([...document.querySelectorAll('a[href]')].map(a=>a.href))].filter(h=>h.startsWith(location.origin)).map(h=>h.slice(location.origin.length)),ready:!document.querySelector('script[src$="quiz.js"]')||!!document.querySelector('.tq')})`);
+      const r = await b.js(`({bad:__bad,ids:[...document.querySelectorAll('[id]')].map(e=>e.id),links:[...new Set([...document.querySelectorAll('a[href]')].map(a=>a.href))].filter(h=>h.startsWith(location.origin)).map(h=>h.slice(location.origin.length)),ready:!document.querySelector('script[src*="/quiz.js"]')||!!document.querySelector('.tq'),assets:performance.getEntriesByType('resource').map(e=>new URL(e.name)).filter(u=>u.origin===location.origin&&/\\.(m?js|css)$/.test(u.pathname)).map(u=>u.pathname+u.search)})`);
       out.bad.push(...r.bad.map(x => `${p}：${x}`)); if (!r.ready) out.bad.push(`${p}：沒有出現題目`);
+      const old = [...new Set(r.assets)].filter(u => !/\?v=\w+$/.test(u)), paths = [...new Set(r.assets)].map(u => u.split('?')[0]);
+      out.bad.push(...old.map(u => `${p}：${u} 沒有內容版本`), ...paths.filter((x, i) => paths.indexOf(x) !== i).map(x => `${p}：${x} 用兩種網址載入了兩次`));
       out.links.push([p, r.links, r.ids]);
     }
   });

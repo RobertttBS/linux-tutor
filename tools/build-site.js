@@ -70,6 +70,22 @@ const beforeEnd = (html, tag) => { const i = html.lastIndexOf('</body>'); return
 /** 每堂課的人數和排名（tutor/web/stats-site.mjs）：放在首頁、進度、設定和教材頁。totals 是算「上完了沒」要的節數 */
 const STATS = totals => `<link rel="stylesheet" href="/tutor/web/stats.css">\n<link rel="stylesheet" href="/tutor/web/stats-site.css">${totals ? `\n<script>window.TUTOR_LESSONS = ${safeJson(totals)};</script>` : ''}\n<script type="module" src="/tutor/web/stats-site.mjs"></script>`;
 const totalsOf = lessons => STATS(Object.fromEntries(lessons.map(l => [l.id, l.sections])));
+/**
+ * JS 和 CSS 的網址都加上內容版本（?v=…）。瀏覽器會留這些檔 10 分鐘（site/_headers），不加的話，部署後會用新的 HTML 配舊的模組，少一個 export 就整頁失效。
+ * 全部共用一個版本，同一個模組才不會用兩種網址載入兩次。只改 dist/，GitHub Pages 用的原檔不變。
+ */
+const ASSET = /^(tutor\/web|site)\/.+\.(m?js|css)$/;
+/** 引用的寫法：HTML 標籤，以及程式裡引號包住的 './x.mjs'、'../core/x.mjs'、'tutor/web/x.mjs' */
+const TAG_REF = /(<(?:script|link)\b[^>]*?\s(?:src|href)=")((?:[./]*\/)?(?:tutor\/web|site)\/[\w/-]+\.(?:m?js|css))(\?v=\w+)?(?=")/g;
+const CODE_REF = /(['"`])((?:\.\.?\/|\/?tutor\/web\/)[\w./-]*\.(?:m?js|css))(\?v=\w+)?(?=\1)/g;
+const refs = f => (f.endsWith('.html') ? TAG_REF : /\.m?js$/.test(f) && ASSET.test(f) ? CODE_REF : null);
+function versioned(dir) {
+  const files = walk(dir).sort(), read = f => fs.readFileSync(path.join(dir, f), 'utf8'), sum = crypto.createHash('sha256');
+  for (const f of files.filter(f => ASSET.test(f))) sum.update(`${f}\0${read(f)}\0`);
+  const v = `?v=${sum.digest('hex').slice(0, 12)}`;
+  for (const f of files) { const re = refs(f); if (re) { const old = read(f), text = old.replace(re, `$1$2${v}`); if (text !== old) fs.writeFileSync(path.join(dir, f), text); } }
+}
+
 const LESSONS_FILE = path.join(REPO, 'worker', 'lessons.mjs');
 /** 伺服器只收這份清單裡的回，免得資料庫被塞進別的東西 */
 const lessonsModule = lessons => `// 由 node tools/build-site.js --lessons 產生，不要手改\nexport default ${JSON.stringify(lessons.map(l => l.id), null, 1)};\n`;
@@ -112,7 +128,7 @@ function chapters(lessons) {
 
 /** 發佈前的最後檢查：只能有預期的檔案，內容不能有金鑰，站內連結都要找得到 */
 function audit(out) {
-  const files = walk(out), has = new Set(files), bad = [];
+  const files = walk(out), has = new Set(files), bad = [], versions = new Set();
   const okPath = /^(index|settings|privacy|404)\.html$|^_headers$|^LICENSE$|^LICENSES\/[\w.-]+$|^site\/(theme\.js|site\.css)$|^(codestory|codeviz)\/([\w-]+\/)?[\w-]+\.html$|^tutor\/web\/([\w-]+\/)*[\w-]+\.(js|mjs|css)$|^tutor\/bank\/[\w-]+\/[\w-]+\.json$/;
   const secret = [/AIza[\w-]{35}/, /\bAQ\.[\w-]{20,}/, /GOCSPX-[\w-]{20,}/, /ya29\.[\w-]{20,}/, /-----BEGIN [A-Z ]*PRIVATE KEY/, /\bgh[pousr]_\w{36}/];
   for (const f of files) {
@@ -120,6 +136,7 @@ function audit(out) {
     const file = path.join(out, f), text = fs.readFileSync(file, 'utf8');
     if (fs.statSync(file).size > 25 * 1024 * 1024) bad.push(`${f} 超過 Cloudflare 單檔 25 MiB`);
     for (const re of secret) if (re.test(text)) bad.push(`${f} 有像金鑰的字串（${re.source.slice(0, 12)}…）`);
+    if (refs(f)) for (const [, , url, v] of text.matchAll(refs(f))) { if (v) versions.add(v); else bad.push(`${f} 引用的 ${url} 沒有內容版本，部署後會新舊混用`); }
     if (!f.endsWith('.html')) continue;
     // 只看寫在 HTML 裡的連結；由 script 產生的，由 tools/check-site.js 在瀏覽器裡查
     for (const [, url] of text.replace(/<script\b(?![^>]*\ssrc=)[\s\S]*?<\/script>/gi, '').matchAll(/\s(?:href|src)="([^"#?]+)/g)) {
@@ -128,6 +145,7 @@ function audit(out) {
       if (!has.has(to) && !has.has(`${to}.html`) && !has.has(path.posix.join(to, 'index.html'))) bad.push(`${f} 的連結 ${url} 不存在`);
     }
   }
+  if (versions.size !== 1) bad.push(`JS 和 CSS 有 ${versions.size} 種內容版本，應該只有一種`);
   if (files.length > 20000) bad.push(`${files.length} 個檔案，超過免費方案的 20000`);
   if (bad.length) throw new Error(`不能發佈：\n${bad.slice(0, 20).join('\n')}${bad.length > 20 ? `\n…共 ${bad.length} 項` : ''}`);
   return files.length;
@@ -158,6 +176,7 @@ function build({ out = path.join(REPO, 'dist'), site = {} } = {}) {
     const body = fs.readFileSync(path.join(REPO, 'site', `${name}.html`), 'utf8').replace('{{chapters}}', () => chapters(lessons));
     write(file, finish(shell(name, title, body, lessons), { home: 'lesson', settings: 'settings' }[name] || 'plain', site, file));
   }
+  versioned(tmp);
   const count = audit(tmp);
   fs.rmSync(out, { recursive: true, force: true }); // 檢查過了才換掉舊的
   fs.renameSync(tmp, out);

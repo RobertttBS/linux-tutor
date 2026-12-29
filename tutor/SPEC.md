@@ -407,7 +407,8 @@ API key 版同時存一份「逐字稿」：雙方說的每一句、題目和作
 
 - 只有進 Worker 的請求會用掉免費額度（每天 10 萬次）；靜態檔免費、不限量。所以優先減少 `/api/*`。
 - 人數存在 `localStorage` 的 `study-count-cache`，30 分鐘內各頁共用。自己剛送出的會併進去，馬上看得到；別人的最多晚 30 分鐘左右。設定頁不用暫存，因為它要知道伺服器現在連不連得上。`/api/rank*` 不暫存。
-- `site/_headers` 讓 JS 和 CSS 在瀏覽器留 10 分鐘，和 GitHub Pages 相同。HTML 和題庫每次確認。部署後 10 分鐘內，讀者可能用新的 HTML 配舊的 JS。404 也會留 10 分鐘：新增 JS 檔時，部署交錯期間拿到 404 的讀者最多 10 分鐘後恢復。
+- `site/_headers` 讓 JS 和 CSS 在瀏覽器留 10 分鐘，和 GitHub Pages 相同。HTML 和題庫每次確認。404 也會留 10 分鐘。
+- `tools/build-site.js` 替 `dist/` 裡每個 JS 和 CSS 的引用加上同一個內容版本（`?v=…`），新的 HTML 就不會配到瀏覽器裡舊的 JS。版本漏掉或不只一種時，建置會失敗。檔名和原檔不變，GitHub Pages 不受影響。剩下的風險：部署後約 1 分鐘內邊緣節點新舊交錯，可能把舊內容存在新網址下，最多 10 分鐘後恢復；所以不要把 `max-age` 加長或加 `immutable`。
 - `tools/build-site.js` 把站內連結改成沒有 `.html` 的正式網址，少一次 307 轉址。教材原檔不改。
 - 不要在 `wrangler.jsonc` 開 `cache.enabled`（Workers Cache）：命中也算一次請求，而且靜態檔會從免費變成計費（2026-12-29 查官方計費頁）。
 
