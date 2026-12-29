@@ -26,8 +26,10 @@ export function createApi({ cfg, load, db, progress, getKey, lock = async () => 
   /** 每次有變化就存，關掉分頁也接得回來。存不了時照常上課 */
   const save = s => db.put('lessons', { bank: s.lesson.bank.id, sig: s.sig, at: now().getTime(), lesson: s.lesson.save(), transcript: s.transcript, before: [...s.before] }).catch(() => { s.volatile = true; });
 
+  /** 不給存的瀏覽器當成沒有存檔。逾時不行：可能有舊課，當成沒有就會被新課蓋掉 */
+  const absent = e => { if (e?.code === 'db-timeout') throw e; return null; };
   async function saved(id, bank) {
-    const d = await db.get('lessons', id).catch(() => null);
+    const d = await db.get('lessons', id).catch(absent);
     return d && { d, usable: d.sig === sig(bank) };
   }
   function restore(d, bank, page) {

@@ -67,7 +67,8 @@ function drawDrive() {
 
 // ---- 筆記 ----
 async function drawNotes() {
-  const ul = $('.notes'), all = await db.all('notes').catch(() => []);
+  const ul = $('.notes'), all = await db.all('notes').catch(e => (e?.code === 'db-timeout' ? e : []));
+  if (!Array.isArray(all)) { const li = document.createElement('li'); li.textContent = all.message; return ul.replaceChildren(li); } // 讀不到，不能說成沒有筆記
   ul.replaceChildren(...all.sort((a, b) => b.at - a.at).map(n => {
     const li = document.createElement('li'), b = document.createElement('b'); b.textContent = n.file.replace(/\.md$/, '');
     const row = noteButtons(n); row.append(sure('刪除', () => db.del('notes', n.file).then(drawNotes)));
