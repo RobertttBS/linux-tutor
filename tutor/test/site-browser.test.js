@@ -94,7 +94,7 @@ test('網站版：Google 登入後同步，換裝置拿得到；換帳號先問�
     assert.equal(drive.files.size, 0, '還沒選之前不能把進度送到別的帳號');
     await p.press('改用這個帳號的進度'); await p.has('已登入：別人'); await p.until(`Object.keys(${state}).length===0`, '換成新帳號的進度');
 
-    drive.fail = 401; await p.press('立即同步'); await p.has('重新登入'.slice(2)); drive.fail = null;
+    drive.fail = 401; await p.press('立即同步'); await p.until(`[...document.querySelectorAll('button')].some(e=>e.textContent==='用 Google 帳號登入'&&!e.disabled)`, '401 之後要重新登入'); drive.fail = null; // 等到按鈕出現才恢復，太早恢復會變成同步成功
     await p.press('用 Google 帳號登入'); await p.has('已登入：別人');
     await b.js(seed({ [ID]: { 3: { s: 'passed', by: 'manual', at: 5 } } })); await p.press('立即同步'); for (let i = 0; !cloud(); i++) { assert.ok(i < 100); await new Promise(r => setTimeout(r, 50)); }
     await p.press('刪除雲端進度');
