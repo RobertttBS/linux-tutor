@@ -50,6 +50,8 @@ async function main() {
     check(`${p} 狀態`, r.status, 200); check(`${p} 類型`, h('content-type'), type); check(`${p} Cache-Control`, h('cache-control'), cache);
     check(`${p} CSP`, h('content-security-policy'), "frame-ancestors 'none'; base-uri 'none'; object-src 'none'; form-action 'self'");
     check(`${p} HSTS`, h('strict-transport-security'), 'max-age=31536000'); check(`${p} nosniff`, h('x-content-type-options'), 'nosniff');
+    // 前一個改成 same-origin，Google 登入視窗就回不來；後一個少了 microphone=(self)，語音家教就不能錄音
+    check(`${p} COOP`, h('cross-origin-opener-policy'), 'same-origin-allow-popups'); check(`${p} Permissions-Policy`, h('permissions-policy'), 'microphone=(self), camera=(), geolocation=()');
   }
   for (const [p, to] of [[`${LESSON}.html`, LESSON], ['/index.html', '/'], ['/codestory/index.html', '/codestory/']]) { const r = await get(p); check(`${p} 轉址`, [r.status, (r.headers.get('location') || '').replace(base, '')], [307, to]); }
   for (const p of ['/nope', '/_headers', '/.env', '/.ai/RECORD.md', '/worker/app.mjs', '/wrangler.jsonc']) { const r = await get(p); check(p, [r.status, (await r.text()).includes('找不到這一頁')], [404, true]); }

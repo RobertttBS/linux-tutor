@@ -18,11 +18,11 @@ const q = JSON.stringify, b64 = x => Buffer.from(x).toString('base64url');
 const XSS = '<img src=x onerror="window.pwned=1">';
 const GIS = `window.google={accounts:{oauth2:{hasGrantedAllScopes:()=>true,initTokenClient:()=>({requestAccessToken(){}})},id:{initialize(o){this.o=o;window.__client=o.client_id},renderButton(el){const b=document.createElement('button');b.id='fake-google';b.textContent='使用 Google 帳號繼續';b.onclick=()=>this.o.callback({credential:window.__credential});el.append(b)}}}};`;
 
-async function rig(t) {
+async function rig(t, net = {}) {
   const { publicKey, privateKey } = await crypto.subtle.generateKey({ name: 'RSASSA-PKCS1-v1_5', modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: 'SHA-256' }, true, ['sign', 'verify']);
   const jwk = { ...await crypto.subtle.exportKey('jwk', publicKey), kid: 'k1' }, DB = fakeD1(), calls = [];
   const app = createApp({ ...site, CLIENT_ID }, { fetchImpl: async () => Response.json({ keys: [jwk] }, { headers: { 'cache-control': 'public, max-age=20000' } }) });
-  const gis = http.createServer((req, res) => { res.writeHead(200, { 'content-type': 'text/javascript' }); res.end(GIS); }); await new Promise(r => gis.listen(0, '127.0.0.1', r));
+  const gis = http.createServer((req, res) => { if (net.down) return req.socket.destroy(); res.writeHead(200, { 'content-type': 'text/javascript' }); res.end(GIS); }); await new Promise(r => gis.listen(0, '127.0.0.1', r));
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rank-')), out = path.join(dir, 'dist');
   build({ out, site: { googleClientId: CLIENT_ID, gisSrc: `http://127.0.0.1:${gis.address().port}/gis.js` } });
   const s = await serve(out), [files] = s.listeners('request'); s.removeAllListeners('request');
@@ -68,5 +68,18 @@ test('網站版：排名的加入、暱稱重複、改名、前 10 名、登出�
 
     await press('退出排名'); assert.equal(r.mine().length, 1, '要按第二次'); await press('確定退出排名？再按一次'); await has('已經退出');
     assert.deepEqual([r.mine(), r.sessions(), r.finishes(), await token()], [[], 0, 0, null]); assert.ok(r.calls.includes('POST /api/rank/leave'));
+  });
+});
+
+test('網站版：Google 登入程式被擋住時，同步和排名都馬上說；再按一次登入會重新載入', { skip, timeout: 60000 }, async t => {
+  const net = { down: true }, r = await rig(t, net);
+  await browser(async b => {
+    const until = async (expr, what) => { const t0 = Date.now(); while (Date.now() - t0 < 5000) { if (await b.js(expr)) return; await new Promise(x => setTimeout(x, 50)); } throw new Error(`5 秒內沒有出現：${what}\n${await b.js(`document.querySelector('main').innerText`)}`); };
+    const says = (id, s) => until(`document.querySelector('${id}').innerText.includes(${q(s)})`, `${id} ${s}`), login = () => b.js(`[...document.querySelectorAll('#drive button')].find(e=>e.textContent==='用 Google 帳號登入').click()`);
+    await b.open(`${r.url}/settings`, VIEW);
+    await says('#drive', '載入不了 Google 登入'); await says('#rank-box', '載入不了 Google 登入'); // 以前排名要等 10 秒
+    await login(); await says('#drive', '載入不了 Google 登入');
+    net.down = false; await login(); await until(`!!window.google&&!document.querySelector('#drive').innerText.includes('載入')`, '重新載入成功');
+    assert.equal(await b.js(`document.querySelectorAll('script[src*="gis.js"]').length`), 1);
   });
 });

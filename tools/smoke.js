@@ -25,6 +25,8 @@ async function round(base, { pages, dist }) {
   await each(files, f => { const p = pages ? f : clean(f); return safe(p, r => { if (r.status !== 200) bad.push(`${p || '/'} 回 ${r.status}`); else if (sha(r.body) !== sha(fs.readFileSync(path.join(pages ? REPO : dist, f)))) bad.push(`${p || '/'} 和本機的內容不同`); }); });
   await each(['.env', '.ai/RECORD.md', 'nope-smoke', ...(pages ? [] : ['pm/BRIEF.md', 'worker/app.mjs', 'wrangler.jsonc'])], p => safe(p, r => { if (r.status !== 404) bad.push(`${p} 回 ${r.status}，應該是 404`); }));
   if (!pages) {
+    // 登入視窗在設定頁開，麥克風在教材頁用，所以這兩頁也要看
+    for (const p of ['', 'settings', LESSON]) await safe(p, r => { for (const [k, v] of [['cross-origin-opener-policy', 'same-origin-allow-popups'], ['permissions-policy', 'microphone=(self), camera=(), geolocation=()']]) if (r.h(k) !== v) bad.push(`${p || '首頁'} 的 ${k} 是 ${r.h(k)}，應該是 ${v}`); });
     await safe('', r => { for (const [k, v] of [['strict-transport-security', 'max-age=31536000'], ['x-content-type-options', 'nosniff'], ['cache-control', 'public, max-age=0, must-revalidate']]) if (r.h(k) !== v) bad.push(`首頁的 ${k} 是 ${r.h(k)}，應該是 ${v}`); if (!/frame-ancestors 'none'/.test(r.h('content-security-policy'))) bad.push('首頁沒有 frame-ancestors'); });
     await safe('tutor/web/quiz.js', r => { if (r.h('cache-control') !== 'public, max-age=600') bad.push(`quiz.js 的 cache-control 是 ${r.h('cache-control')}`); });
     await safe('api/stats', r => { let j; try { j = JSON.parse(r.body); } catch { /* 下面一起報 */ } if (r.status !== 200 || !j?.lessons || typeof j.lessons !== 'object') bad.push(`/api/stats 回 ${r.status}，不是人數`); });

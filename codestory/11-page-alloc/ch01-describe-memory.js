@@ -82,16 +82,13 @@ P.chapter({ series: __dirname + '/series.json', n: 1 })
   problem: '裝置只能定址 32 位元時，拿到高位址的記憶體就是錯的。但呼叫端不該知道 zone 的邊界在哪。它只能說「我的限制是什麼」。' })
 .p('限制寫在 <code>gfp_t</code> 旗標裡。每個請求進來時，配置器先把它翻譯成一組參數：')
 .code({ file: 'mm/page_alloc.c', fn: 'static inline bool prepare_alloc_pages(gfp_t gfp_mask, unsigned int order,', from: 'ac->highest_zoneidx = gfp_zone(gfp_mask);', to: 'ac->migratetype = gfp_migratetype(gfp_mask);', title: 'prepare_alloc_pages()（節錄：前半）',
-  focus: { z: 'ac->highest_zoneidx = gfp_zone(gfp_mask);', l: { has: 'ac->zonelist = node_zonelist(preferred_nid, gfp_mask);', refs: ['f-zl'] }, n: 'ac->nodemask = nodemask;', m: 'ac->migratetype = gfp_migratetype(gfp_mask);' } })
+  focus: { z: 'ac->highest_zoneidx = gfp_zone(gfp_mask);', l: { has: 'ac->zonelist = node_zonelist(preferred_nid, gfp_mask);', refs: ['ac-zl'] }, n: 'ac->nodemask = nodemask;', m: 'ac->migratetype = gfp_migratetype(gfp_mask);' } })
 .p('第一行算出「最高能用到哪個 zone」。注意是<b>上限</b>：要 <code>ZONE_NORMAL</code> 的請求也可以退到更低的 zone，反過來不行。第二行選備援表。最後一行從旗標推出 migratetype，第 2 回會用到。')
 .code({ file: 'include/linux/gfp.h', fn: 'static inline enum zone_type gfp_zone(gfp_t flags)', focus: { t: 'z = (GFP_ZONE_TABLE >> (bit * GFP_ZONES_SHIFT)) &' } })
 .p('這是一張壓在整數裡的查找表：低 4 個旗標位元當索引，右移後取出 zone 編號。沒有任何分支。')
-.fig({ type: 'flow', id: 'ac', title: '旗標翻譯成配置參數', nodes: [
-    { id: 'g', label: 'gfp_t', sub: '呼叫端的限制', kind: 'note', col: 1, row: 2 },
-    { id: 'hz', label: 'highest_zoneidx', sub: '最高可用 zone', kind: 'mem', col: 2, row: 1 },
-    { id: 'f-zl', label: 'zonelist', sub: '找的順序', kind: 'mem', col: 2, row: 2 },
-    { id: 'mt', label: 'migratetype', sub: '可不可搬', kind: 'mem', col: 2, row: 3 } ],
-  edges: [ { from: 'g', to: 'hz', kind: 'data' }, { from: 'g', to: 'f-zl', kind: 'data' }, { from: 'g', to: 'mt', kind: 'data' } ] })
+.fig({ type: 'tree', id: 'ac', title: '旗標翻譯成配置參數', alt: 'gfp_t 是呼叫端的限制，翻譯成三個參數：highest_zoneidx 是最高可用 zone，zonelist 是找的順序，migratetype 是可不可搬', width: 390, height: 206,
+    items: { g: B(66, 103, 116, 50, 'gfp_t', { sub: '呼叫端的限制' }), hz: B(292, 31, 176, 50, 'highest_zoneidx', { sub: '最高可用 zone', tone: 'ok' }), zl: B(292, 103, 176, 50, 'zonelist', { sub: '找的順序', tone: 'ok' }), mt: B(292, 175, 176, 50, 'migratetype', { sub: '可不可搬', tone: 'ok' }) },
+    edges: { gh: { from: 'g', to: 'hz' }, gz: { from: 'g', to: 'zl' }, gm: { from: 'g', to: 'mt' } } })
 .aside('<p>翻譯完的結果存在 <code>struct alloc_context</code>，後面的快速路徑和慢路徑都讀它。<code>prepare_alloc_pages()</code> 裡還呼叫 <code>might_alloc()</code>（第 6 回的除錯檢查就掛在這裡）和錯誤注入的 <code>should_fail_alloc_page()</code>。</p>', { kind: 'deep' })
 .conclude('<b>手法：呼叫端只宣告限制，配置器把它一次翻譯成內部參數</b>，之後的路徑不再回頭解讀旗標。',
   { proof: 'B1 的四個 zone 只有 <code>DMA</code> 有頁，所以任何 zone 修飾旗標在這台機器上最後都落到同一個 zone（第 1 回開頭的量測）。', cite: ['include/linux/gfp.h', 'VM_BUG_ON((GFP_ZONE_BAD >> bit) & 1);'] })

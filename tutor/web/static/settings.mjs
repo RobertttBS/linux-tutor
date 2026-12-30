@@ -5,6 +5,7 @@ import { db } from './db.mjs';
 import { getKey, clearKey, remembered } from './keys.mjs';
 import { keyForm } from './key-form.mjs';
 import { noteButtons, save } from './panel.mjs';
+import { loadGoogle } from './gis.mjs';
 import * as sync from './sync.mjs';
 import { wipeStats } from '../stats.mjs';
 import { SITE } from './site-config.mjs';
@@ -26,16 +27,12 @@ function drawKey(edit) {
 }
 
 // ---- Google 登入 ----
-let google = null; // 先載好，按下去才能馬上開視窗，不會被瀏覽器擋
-const loadGoogle = () => (google ??= new Promise((ok, no) => {
-  const s = document.createElement('script'); s.src = SITE.gisSrc || 'https://accounts.google.com/gsi/client';
-  s.onload = () => ok(window.google.accounts.oauth2); s.onerror = () => { google = null; no(new Error('載入不了 Google 登入，可能被瀏覽器或外掛擋住')); };
-  document.head.append(s);
-}));
 let oauth = null, loginError = '';
+// 先載好，按下去才能馬上開視窗，不會被瀏覽器擋。失敗後再按一次登入會重新載入
+const prepare = () => loadGoogle().then(g => { oauth = g.oauth2; if (loginError) { loginError = ''; drawDrive(); } }, e => { loginError = e.message; drawDrive(); });
 function signIn() {
   loginError = '';
-  if (!oauth) { loginError = 'Google 登入還在載入，請再按一次'; return drawDrive(); }
+  if (!oauth) { loginError = 'Google 登入還在載入，請稍等再按一次'; drawDrive(); return prepare(); }
   const scope = 'https://www.googleapis.com/auth/drive.appdata';
   const fail = m => { loginError = m; drawDrive(); };
   oauth.initTokenClient({
@@ -103,4 +100,4 @@ $('[data-do=wipe]').replaceWith(sure('全部清除', async () => {
 
 sync.onState(drawDrive);
 drawKey(); drawDrive(); drawNotes();
-if (sync.configured) loadGoogle().then(o => { oauth = o; }).catch(e => { loginError = e.message; drawDrive(); });
+if (sync.configured) prepare();

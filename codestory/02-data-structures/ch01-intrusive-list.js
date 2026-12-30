@@ -16,12 +16,10 @@ P.chapter({ series: __dirname + '/series.json', n: 1 })
 .code({ file: LIST, fn: 'static inline void INIT_LIST_HEAD(', focus: { self: 'WRITE_ONCE(list->next, list);', self2: 'WRITE_ONCE(list->prev, list);' },
   note: '<code>WRITE_ONCE</code> 要求編譯器用一次完整的寫入完成指派，不可以拆開或重複寫。' })
 .p('所以串列是一個<b>環</b>：最後一個節點的 <code>next</code> 指回頭。空串列不是 <code>NULL</code>，而是頭自己指自己。')
-.fig({ type: 'flow', id: 'ring', title: '有兩個元素的串列是一個環', nodes: [
-    { id: 'h', label: 'head', sub: '只有指標，沒有資料', kind: 'note', col: 1, row: 1 },
-    { id: 'a', label: '節點 A', sub: 'next, prev', kind: 'mem', col: 2, row: 1 },
-    { id: 'b', label: '節點 B', sub: 'next, prev', kind: 'mem', col: 2, row: 2 } ],
-  edges: [ { from: 'h', to: 'a', kind: 'data', label: 'next' }, { from: 'a', to: 'b', kind: 'data', label: 'next' }, { from: 'b', to: 'h', kind: 'back', label: 'next 回到 head', route: 'hv' } ],
-  caption: '只畫 next。prev 是反方向的同一個環。' })
+.fig({ type: 'tree', id: 'ring', title: '有兩個元素的串列是一個環', alt: 'head 的 next 指向節點 A，A 的 next 指向節點 B，B 的 next 指回 head', width: 390, height: 210,
+    legend: '只畫 next。prev 是反方向的同一個環。',
+    items: { h: { shape: 'box', x: 195, y: 34, w: 170, h: 50, label: 'head', sub: '只有指標，沒有資料' }, a: { shape: 'box', x: 316, y: 174, w: 130, h: 50, label: '節點 A', sub: 'next, prev', tone: 'accent' }, b: { shape: 'box', x: 74, y: 174, w: 130, h: 50, label: '節點 B', sub: 'next, prev', tone: 'accent' } },
+    edges: { ha: { from: 'h', to: 'a', label: 'next' }, ab: { from: 'a', to: 'b', label: 'next' }, bh: { from: 'b', to: 'h', label: 'next', dashed: true } } })
 .conclude('節點型別裡沒有任何資料，所以一份串列程式能服務所有結構。',
   { proof: '<code>struct list_head</code> 只有 <code>next</code> 和 <code>prev</code>，在 arm64 上共 16 位元組。', cite: ['include/linux/types.h', 'struct list_head *next, *prev;'] })
 

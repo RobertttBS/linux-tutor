@@ -13,10 +13,7 @@ let ls = null; try { ls = window.localStorage; } catch { /* 不准存：只看�
 const box = document.getElementById('rank-box');
 const stats = createStats({ ls, finished, ...(!box && { fetchImpl: cachedFetch({ ls }) }) }); // 設定頁要知道伺服器現在連不連得上，所以不用暫存
 
-if (box) settingsPage({ stats, box, clientId: SITE.googleClientId, google: async () => {
-  for (let i = 0; i < 100 && !window.google?.accounts?.id; i++) await new Promise(r => setTimeout(r, 100)); // static/settings.mjs 會載入
-  return window.google?.accounts?.id || null;
-} });
+if (box) settingsPage({ stats, box, clientId: SITE.googleClientId, google: () => import('./static/gis.mjs').then(m => m.loadGoogle()).then(g => g.id || null, () => null) }); // 只有設定頁載入，載入失敗就馬上說
 else if (bank) lessonPage({ stats, id: bank.id, settings: SETTINGS, done: async () => (await finished()).length > 0, onProgress: f => P.onChange(f) });
 else {
   const here = Object.keys(totals), dir = location.pathname.match(/\/codestory\/([\w-]+)\//)?.[1]; // 一章的目錄頁

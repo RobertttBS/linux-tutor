@@ -6,6 +6,8 @@
 //       截整個畫面、整頁（--full）或一個元素（--sel），並印出橫向溢出的元素。
 //   node tools/shot.js audit <頁面.html…> [--width 390]
 //       不截圖，只列出每頁的橫向溢出、被截斷（…）的 SVG 文字、重疊的 SVG 文字。codeviz 頁會逐步檢查。
+//   node tools/shot.js swipe <頁面.html…> [--width 390] [--json out.json]
+//       量每張要左右滑的圖：一打開看得到幾成、哪些字要滑才看得到、哪些字被邊界切開。滑到底也看不到的字才算錯（結束碼 1）。
 //   node tools/shot.js run -- <指令…>
 //       其他會開 Chrome 的指令（例如 anim-figure 的 export.js）也佔一個位置。
 'use strict';
@@ -112,13 +114,33 @@ const PROBE = `(()=>{
     const w=svg.closest('.dwrap');if(w&&w.scrollWidth>w.clientWidth+1){const c=w.getBoundingClientRect();for(const e of svg.querySelectorAll('.bx.focus')){const r=e.getBoundingClientRect();if(r.right>c.right+2||r.left<c.left-2)out.push('重點方塊在畫面外：'+e.textContent.trim().slice(0,24))}}}
   return out})()`;
 
+// 在頁面裡執行：每個圖的捲動容器，一打開的位置看得到什麼，以及滑到兩端還是看不到的字
+const SWIPE = `(()=>{
+  const out=[],R=e=>e.getBoundingClientRect(),shown=e=>{const s=getComputedStyle(e),r=R(e);return s.visibility!=='hidden'&&+s.opacity>0.05&&r.width>0&&r.height>0};
+  for(const fig of document.querySelectorAll('figure')){
+    for(const svg of fig.querySelectorAll('svg')){
+      if(svg.closest('.dlegend')||!shown(svg))continue;
+      let box=svg.parentElement;while(box!==fig&&!/auto|scroll/.test(getComputedStyle(box).overflowX))box=box.parentElement;
+      const c=R(box),s=R(svg),L=c.left+box.clientLeft,W=box.clientWidth,x0=L-box.scrollLeft,scroll=/auto|scroll/.test(getComputedStyle(box).overflowX);
+      const T=[...svg.querySelectorAll('text')].filter(t=>t.textContent.trim()&&shown(t)).map(t=>({t:t.textContent.trim(),r:R(t)}));
+      if(!T.length)continue;
+      // 滑得到的範圍，和 svg 自己的邊界（svg 預設會切掉 viewBox 外面的東西）
+      const clip=getComputedStyle(svg).overflowX!=='visible',lo=Math.max(x0,clip?s.left:-1e9),hi=Math.min(x0+(scroll?box.scrollWidth:W),clip?s.right:1e9);
+      const lost=T.filter(a=>a.r.left<lo-1||a.r.right>hi+1||(clip&&(a.r.top<s.top-1||a.r.bottom>s.bottom+1))).map(a=>a.t);
+      const wide=scroll&&box.scrollWidth>W+1;if(!wide&&!lost.length)continue;
+      const hint=fig.querySelector('.fx-swipe'),off=T.filter(a=>a.r.right<=L+1||a.r.left>=L+W-1),cut=T.filter(a=>!off.includes(a)&&(a.r.left<L-1||a.r.right>L+W+1));
+      out.push({id:fig.id,view:W,width:Math.round(s.width),start:Math.round(box.scrollLeft),texts:T.length,off:off.map(a=>a.t),cut:cut.map(a=>a.t),lost,tooWide:T.filter(a=>a.r.width>W).map(a=>a.t),hint:!!hint&&shown(hint)});
+    }
+  }
+  return out})()`;
+
 function parse(argv, defs) {
   const o = { ...defs, _: [], click: [] };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === '--full') o.full = true;
     else if (a === '--click') o.click.push(argv[++i]);
-    else if (a.startsWith('--')) { const k = a.slice(2); if (!['width', 'height', 'theme', 'sel', 'eval', 'cols', 'scale'].includes(k)) throw new Error('不認得的參數 ' + a); const v = argv[++i]; o[k] = ['width', 'height', 'cols', 'scale'].includes(k) ? Number(v) : v; }
+    else if (a.startsWith('--')) { const k = a.slice(2); if (!['width', 'height', 'theme', 'sel', 'eval', 'cols', 'scale', 'json'].includes(k)) throw new Error('不認得的參數 ' + a); const v = argv[++i]; o[k] = ['width', 'height', 'cols', 'scale'].includes(k) ? Number(v) : v; }
     else o._.push(a);
   }
   return o;
@@ -171,7 +193,16 @@ async function main() {
     });
     process.exitCode = n ? 1 : 0; return;
   }
-  console.error(fs.readFileSync(__filename, 'utf8').split('\n').slice(1, 12).map(l => l.replace(/^\/\/ ?/, '')).join('\n')); process.exitCode = 2;
+  if (cmd === 'swipe') {
+    const o = parse(rest, { width: 390, height: 900, theme: 'light' }), all = []; if (!o._.length) throw new Error('用法：shot.js swipe <頁面.html…>');
+    await browser(async b => { for (const p of o._) { await b.open(toUrl(p), o); for (const f of await b.js(SWIPE)) all.push({ page: p, ...f }); } });
+    all.sort((a, b) => b.lost.length - a.lost.length || b.off.length / b.texts - a.off.length / a.texts);
+    for (const f of all) console.log(`${f.lost.length ? '✗' : '－'} ${f.page}#${f.id}：可視 ${f.view}／圖寬 ${f.width}，${f.texts} 段字裡要滑才看得到 ${f.off.length}、被邊界切開 ${f.cut.length}${f.hint ? '' : '，沒有滑動提示'}${f.lost.length ? `，滑到底也看不到：${f.lost.join('、')}` : ''}`);
+    const lost = all.filter(f => f.lost.length).length; console.log(`${o._.length} 頁，${all.length} 張圖要左右滑，${all.filter(f => !f.hint).length} 張沒有提示，${lost} 張有滑到底也看不到的字`);
+    if (o.json) fs.writeFileSync(o.json, JSON.stringify(all, null, 1));
+    process.exitCode = lost ? 1 : 0; return;
+  }
+  console.error(fs.readFileSync(__filename, 'utf8').split('\n').slice(1, 14).map(l => l.replace(/^\/\/ ?/, '')).join('\n')); process.exitCode = 2;
 }
 if (require.main === module) main().catch(e => { console.error(e.message || e); process.exitCode = 1; });
 module.exports = { browser, CHROME }; // tutor/test/browser.test.js 也用同一個入口開 Chrome
