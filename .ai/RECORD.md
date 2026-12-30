@@ -48,6 +48,8 @@ Current blocking issue: 無
 - 決策：`worker/app.mjs` 寫入後重讀整張表，延後處理。人數的重讀最壞約佔免費讀取額度 19%。重新評估的條件在 `pm/DECISIONS.md`。
 - 踩過的坑：Ch2-1 的 `ring` 是 `anim-control.test.js` 的範例，不能直接換圖的型別。
 - 踩過的坑：電腦負載超過 80 時，`live.test.js` 的計時測試會失敗，單獨重跑就過。
+- 上線：commit `b7c9e73` 已合併到 main、push 並部署，現行 Version ID `9f09fde9-45cc-437a-8350-2606a31c30e3`。回滾就退到 `6f7fef01-79ee-4956-b58c-8114cd92cb5b`。
+- 已驗證：`verify.js deploy` 全過，457 項測試、0 失敗、0 略過，254 頁、Worker 78 項。部署後 `smoke.js` 檢查 Cloudflare 的 444 個檔案和 GitHub Pages，都正常。
 - iCloud 殘留檔沒有動，清單在 `pm/INBOX.md` Q2。
 
 ## 測試補強（2026-12-30）
