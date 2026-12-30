@@ -67,3 +67,22 @@ Robert 核准原話：「同意實作並部署 三個專案都實作，驗收通
 - 審查發現並修正：章末那一回完全沒標記時，全書進度的主按鈕是「從 1-1 開始」，寫「接著學」會誤導，改成只寫「看全書進度」。
 - 審查發現、這次不改：小結重畫時，焦點若在按鈕上會掉回頁面開頭；「確定清除？」遇到重畫會變回原文。兩項都是原本就有的，不會誤刪資料。
 - 上線：commit `65089b7`，Version ID `6f7fef01-79ee-4956-b58c-8114cd92cb5b`，2026-12-30。
+
+## 2026-12-30：教材製作 skills 收進專案
+
+Robert 的要求：只要對製作教材有幫助，專案裡就要有，雲端才能用。清單由 PM 決定。`my-skills` 是私有 repo，這個 repo 是公開的，所以收進來等於公開。
+
+| skill | 決定 | 理由 |
+|---|---|---|
+| `anim-figure` | 納入 | 判斷要不要做動畫，並輸出 GIF、MP4 |
+| `threejs-video` | 納入，不含 `node_modules` | 3D 片段和標題卡 |
+| `gemini-tts-zh` | 納入 | 教學影片配音。檔案裡沒有 key |
+| `manim-composer` | 納入 | 教學影片分鏡。MIT |
+| `manimce-best-practices` | 納入，去掉兩份範例 | 實作教學影片。`attention/` 和 `lorenz_attractor.py` 改寫自 CC BY-NC-SA 4.0 的 3b1b/videos |
+| `research-visuals` | 納入，限制用途 | 報告插圖。Apache-2.0。不用 AI 生圖畫技術圖 |
+| `gemini-frontend-design` | 已有，不動 | 和來源逐檔相同 |
+| `code-story`、`code-walkthrough` | 納入，用 symlink 連到 `tools/` 的專案版 | 製作流程要用 Skill 工具載入，雲端原本找不到 |
+| `video-director-zh` | 不納入 | 只做 StepTutor 的宣傳影片，流程綁考古題、Drive 和另一個 session，不是教材。內容有不對外的宣傳規則，不適合公開 |
+
+- `tools/code-story`、`tools/code-walkthrough` 保留專案版，不對齊。專案版多了 `anim`／`tree`／`timeline`、跨章連結、先猜一題、家教介面和相對路徑檢查；用 my-skills 版覆蓋，現有頁面就無法重建。my-skills 版較新的只有說明文字（截圖指令改用 Chrome、較短的 description），本專案截圖用 `tools/shot.js`，不需要。
+- 改回來：刪掉 `.claude/skills/` 裡對應的資料夾或 symlink，再還原 `LICENSE`、`AGENTS.md` 和 `.claude/skills/README.md`。

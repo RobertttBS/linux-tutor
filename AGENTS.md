@@ -51,6 +51,9 @@
 - 每個 subagent 回來後，主 agent 自己執行 `build.js`、`check.js`、`verify/run.sh`，再派另一個沒寫過該章的 subagent 審查（第 6 步），最後 commit 並更新 `.ai/RECORD.md`。
 - 中斷後接續：先讀各章的 `progress.md`，不要重寫已完成的回。
 
+### 要做圖片、動畫、影片或配音時
+先看 `.claude/skills/README.md`，依表選 skill，並照它的「注意」欄做。
+
 ### 改到讀者看得到的東西時
 新增或修改版型、面板或互動之後，先照 `.claude/skills/pm-review/SKILL.md` 把關並修完。
 

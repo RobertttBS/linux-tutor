@@ -1,0 +1,36 @@
+// Timeline: a moving "now" line and growing bars; order in time is the whole point.
+module.exports = {
+  title: '寬限期只等「換指標之前就在讀」的人',
+  alt: '時間軸：寫者換指標後呼叫 synchronize_rcu，等讀者 1 和讀者 2 離開就釋放舊物件，不等後來才開始的讀者 3',
+  width: 390, height: 290,
+  legend: '橫軸是時間，示意不按比例。寬限期實際結束的時間可能更晚。讀者 3 讀到的是新物件。',
+  code: { cite: 'Documentation/RCU/whatisRCU.rst', lines: [
+    'rcu_assign_pointer(gbl_foo, new_fp);', 'synchronize_rcu();', 'kfree(old_fp);' ] },
+  items: {
+    l1: { shape: 'text', x: 8, y: 50, label: '讀者 1', anchor: 'start', size: 14 },
+    l2: { shape: 'text', x: 8, y: 100, label: '讀者 2', anchor: 'start', size: 14 },
+    l3: { shape: 'text', x: 8, y: 150, label: '讀者 3', anchor: 'start', size: 14 },
+    lw: { shape: 'text', x: 8, y: 210, label: '寫者', anchor: 'start', size: 14 },
+    r1: { shape: 'bar', x: 66, y: 50, w: 64, h: 28, tone: 'warn' },
+    r2: { shape: 'bar', x: 102, y: 100, w: 28, h: 28, tone: 'warn' },
+    r3: { shape: 'bar', x: 195, y: 150, w: 1, h: 28, tone: 'ok' },
+    gp: { shape: 'bar', x: 138, y: 210, w: 1, h: 28, tone: 'accent' },
+    now: { shape: 'vline', x: 130, y: 128, h: 210 },
+    nl: { shape: 'text', x: 130, y: 252, label: '現在', size: 14 },
+    pub: { shape: 'text', x: 138, y: 276, label: '換指標', size: 14 },
+    free: { shape: 'text', x: 312, y: 276, label: 'kfree(old_fp)', size: 14 } },
+  edges: {},
+  hidden: ['r3', 'gp', 'pub', 'free'],
+  steps: [
+    { say: '讀者 1 和讀者 2 已經在臨界區裡，手上可能拿著舊物件。' },
+    { say: '寫者把指標換成新物件。舊物件還不能釋放，因為有人可能正在讀。', line: 0, show: ['pub'], hot: ['pub'],
+      set: { now: { x: 138 }, nl: { x: 138 }, r1: { w: 72 }, r2: { w: 36 } } },
+    { say: '寫者呼叫 synchronize_rcu() 後睡著，等寬限期過去。', line: 1, show: ['gp'], hot: ['gp'],
+      set: { now: { x: 180 }, nl: { x: 180 }, gp: { w: 42 }, r1: { w: 114 }, r2: { w: 78 } } },
+    { say: '讀者 1 離開。讀者 3 才剛開始，它只看得到新物件，所以寫者不必等它。', line: 1, show: ['r3'], hot: ['r3'],
+      set: { now: { x: 238 }, nl: { x: 238 }, gp: { w: 100 }, r1: { w: 144, tone: 'mute' }, r2: { w: 136 }, r3: { w: 43 } } },
+    { say: '讀者 2 也離開了。換指標之前就在讀的人都走了。', line: 1, hot: ['r2'],
+      set: { now: { x: 296 }, nl: { x: 296 }, gp: { w: 158 }, r2: { w: 186, tone: 'mute' }, r3: { w: 101 } } },
+    { say: '寬限期結束，寫者醒來釋放舊物件。讀者 3 還在讀，但它拿的是新物件。', line: 2, show: ['free'], hot: ['free'],
+      set: { now: { x: 312 }, nl: { x: 312 }, gp: { w: 174 }, r3: { w: 117 } } } ],
+};
