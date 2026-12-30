@@ -26,5 +26,10 @@ test('載入成功但內容是空的，也算失敗', async () => { const r = ri
 
 test('連線卡住：到時間就失敗；太晚才來的結果不影響下一次', async () => {
   const r = rig(20), a = r.load(), late = r.made[0].onerror; await assert.rejects(a, /載入不了/); assert.equal(r.made[0].onload, null);
-  const b = r.load(); assert.equal(r.made.length, 2); assert.equal(typeof late, 'function'); r.win.google = { accounts: ACCOUNTS }; r.made[1].onload(); assert.equal(await b, ACCOUNTS);
+  const b = r.load(); assert.equal(r.made.length, 2); late(); r.win.google = { accounts: ACCOUNTS }; r.made[1].onload(); assert.equal(await b, ACCOUNTS);
+});
+
+test('逾時之後才載完：下一次直接用，不再下載', async () => {
+  const r = rig(20); await assert.rejects(r.load(), /載入不了/); r.win.google = { accounts: ACCOUNTS };
+  assert.equal(await r.load(), ACCOUNTS); assert.equal(r.made.length, 1);
 });

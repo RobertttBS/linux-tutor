@@ -8,6 +8,7 @@
 //       不截圖，只列出每頁的橫向溢出、被截斷（…）的 SVG 文字、重疊的 SVG 文字。codeviz 頁會逐步檢查。
 //   node tools/shot.js swipe <頁面.html…> [--width 390] [--json out.json]
 //       量每張要左右滑的圖：一打開看得到幾成、哪些字要滑才看得到、哪些字被邊界切開。滑到底也看不到的字才算錯（結束碼 1）。
+//       有分頁的圖每個狀態都量，留最差的。不含 HTML 表格、clip-path，動畫只量第 1 步。
 //   node tools/shot.js run -- <指令…>
 //       其他會開 Chrome 的指令（例如 anim-figure 的 export.js）也佔一個位置。
 'use strict';
@@ -125,7 +126,9 @@ const SWIPE = `(()=>{
       const T=[...svg.querySelectorAll('text')].filter(t=>t.textContent.trim()&&shown(t)).map(t=>({t:t.textContent.trim(),r:R(t)}));
       if(!T.length)continue;
       // 滑得到的範圍，和 svg 自己的邊界（svg 預設會切掉 viewBox 外面的東西）
-      const clip=getComputedStyle(svg).overflowX!=='visible',lo=Math.max(x0,clip?s.left:-1e9),hi=Math.min(x0+(scroll?box.scrollWidth:W),clip?s.right:1e9);
+      const clip=getComputedStyle(svg).overflowX!=='visible';let lo=Math.max(x0,clip?s.left:-1e9),hi=Math.min(x0+(scroll?box.scrollWidth:W),clip?s.right:1e9);
+      for(let p=svg.parentElement;p&&p!==box;p=p.parentElement)if(/hidden|clip/.test(getComputedStyle(p).overflowX)){const r=R(p);lo=Math.max(lo,r.left);hi=Math.min(hi,r.right)}
+      if(!scroll)for(let p=box;p&&p!==document.body;p=p.parentElement)if(/hidden|clip/.test(getComputedStyle(p).overflowX)){const r=R(p);lo=Math.max(lo,r.left);hi=Math.min(hi,r.right)}
       const lost=T.filter(a=>a.r.left<lo-1||a.r.right>hi+1||(clip&&(a.r.top<s.top-1||a.r.bottom>s.bottom+1))).map(a=>a.t);
       const wide=scroll&&box.scrollWidth>W+1;if(!wide&&!lost.length)continue;
       const hint=fig.querySelector('.fx-swipe'),off=T.filter(a=>a.r.right<=L+1||a.r.left>=L+W-1),cut=T.filter(a=>!off.includes(a)&&(a.r.left<L-1||a.r.right>L+W+1));
@@ -195,14 +198,20 @@ async function main() {
   }
   if (cmd === 'swipe') {
     const o = parse(rest, { width: 390, height: 900, theme: 'light' }), all = []; if (!o._.length) throw new Error('用法：shot.js swipe <頁面.html…>');
-    await browser(async b => { for (const p of o._) { await b.open(toUrl(p), o); for (const f of await b.js(SWIPE)) all.push({ page: p, ...f }); } });
+    await browser(async b => { for (const p of o._) { await b.open(toUrl(p), o); const worst = new Map(), bad = f => f.lost.length * 1000 + f.off.length / f.texts;
+      const tabs = await b.js(`Math.max(1,...[...document.querySelectorAll('figure')].map(f=>f.querySelectorAll('.tabs button').length))`);
+      for (let i = 0; i < tabs; i++) {
+        if (i) await b.js(`document.querySelectorAll('figure').forEach(f=>f.querySelectorAll('.tabs button')[${i}]?.click())`);
+        for (const f of await b.js(SWIPE)) if (!worst.has(f.id) || bad(f) > bad(worst.get(f.id))) worst.set(f.id, f);
+      }
+      for (const f of worst.values()) all.push({ page: p, ...f }); } });
     all.sort((a, b) => b.lost.length - a.lost.length || b.off.length / b.texts - a.off.length / a.texts);
     for (const f of all) console.log(`${f.lost.length ? '✗' : '－'} ${f.page}#${f.id}：可視 ${f.view}／圖寬 ${f.width}，${f.texts} 段字裡要滑才看得到 ${f.off.length}、被邊界切開 ${f.cut.length}${f.hint ? '' : '，沒有滑動提示'}${f.lost.length ? `，滑到底也看不到：${f.lost.join('、')}` : ''}`);
     const lost = all.filter(f => f.lost.length).length; console.log(`${o._.length} 頁，${all.length} 張圖要左右滑，${all.filter(f => !f.hint).length} 張沒有提示，${lost} 張有滑到底也看不到的字`);
     if (o.json) fs.writeFileSync(o.json, JSON.stringify(all, null, 1));
     process.exitCode = lost ? 1 : 0; return;
   }
-  console.error(fs.readFileSync(__filename, 'utf8').split('\n').slice(1, 14).map(l => l.replace(/^\/\/ ?/, '')).join('\n')); process.exitCode = 2;
+  console.error(fs.readFileSync(__filename, 'utf8').split('\n').slice(1, 15).map(l => l.replace(/^\/\/ ?/, '')).join('\n')); process.exitCode = 2;
 }
 if (require.main === module) main().catch(e => { console.error(e.message || e); process.exitCode = 1; });
 module.exports = { browser, CHROME }; // tutor/test/browser.test.js 也用同一個入口開 Chrome

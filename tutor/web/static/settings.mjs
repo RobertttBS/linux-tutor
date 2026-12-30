@@ -27,9 +27,12 @@ function drawKey(edit) {
 }
 
 // ---- Google 登入 ----
-let oauth = null, loginError = '';
+let oauth = null, loginError = '', failed = false;
 // 先載好，按下去才能馬上開視窗，不會被瀏覽器擋。失敗後再按一次登入會重新載入
-const prepare = () => loadGoogle().then(g => { oauth = g.oauth2; if (loginError) { loginError = ''; drawDrive(); } }, e => { loginError = e.message; drawDrive(); });
+const prepare = () => loadGoogle().then(g => {
+  oauth = g.oauth2; if (loginError) { loginError = ''; drawDrive(); }
+  if (failed) { failed = false; document.dispatchEvent(new Event('tutor:wiped')); } // 排名那塊也停在「載入不了」。它收到這個事件只會重畫，不會清資料
+}, e => { failed = true; loginError = e.message; drawDrive(); });
 function signIn() {
   loginError = '';
   if (!oauth) { loginError = 'Google 登入還在載入，請稍等再按一次'; drawDrive(); return prepare(); }

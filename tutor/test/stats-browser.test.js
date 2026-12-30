@@ -80,6 +80,7 @@ test('網站版：Google 登入程式被擋住時，同步和排名都馬上說�
     await says('#drive', '載入不了 Google 登入'); await says('#rank-box', '載入不了 Google 登入'); // 以前排名要等 10 秒
     await login(); await says('#drive', '載入不了 Google 登入');
     net.down = false; await login(); await until(`!!window.google&&!document.querySelector('#drive').innerText.includes('載入')`, '重新載入成功');
+    await until(`!!document.querySelector('#rank-box #fake-google')`, '排名的 Google 按鈕也回來');
     assert.equal(await b.js(`document.querySelectorAll('script[src*="gis.js"]').length`), 1);
   });
 });

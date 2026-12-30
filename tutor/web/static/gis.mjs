@@ -7,6 +7,7 @@ const FAIL = '載入不了 Google 登入，可能被瀏覽器或外掛擋住';
 export function createLoader({ src, doc = globalThis.document, win = globalThis.window, wait = 10000 }) {
   let going = null;
   return () => (going ??= new Promise((ok, no) => {
+    if (win.google?.accounts?.oauth2) return ok(win.google.accounts); // 上次逾時之後才載完的，直接用
     const s = doc.createElement('script'), fail = () => { clearTimeout(timer); going = s.onload = s.onerror = null; s.remove(); no(new Error(FAIL)); };
     const timer = setTimeout(fail, wait); // 連線卡住時，onload 和 onerror 都不會來
     s.onload = () => { const g = win.google?.accounts; if (!g?.oauth2) return fail(); clearTimeout(timer); ok(g); }; // 有的外掛會換成空的檔案，照樣算載入成功

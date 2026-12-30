@@ -6,6 +6,8 @@
 - 這次改好 4 張：Ch2-1 `ring`、Ch5-1 `st`、Ch11-1 `ac`、Ch19-5 `cubic`。
 - 剩 74 張，都有「可左右滑動」提示。
 
+- 有分頁的圖每個狀態都量，表裡是最差的那個。HTML 表格不在這份清單裡，有些表格在手機上也要左右滑。
+
 ## 怎麼做
 - 內容要一眼並排比較的，改成寬 390 的 `tree`，或自己畫的 `svg`。寫法照這次的 4 張。
 - 改圖要對照正文、重建那一章、由沒參與的人審，再重跑 `swipe`。
@@ -54,6 +56,7 @@
 | `18-net-path/04-gro` | `cs` | 2／6 | 0 |
 | `18-net-path/06-steering` | `df` | 2／6 | 1 |
 | `21-ebpf/03-ranges` | `br` | 3／9 | 0 |
+| `21-ebpf/03-ranges` | `dead` | 1／3 | 0 |
 | `11-page-alloc/03-pcp-and-watermarks` | `gp` | 3／10 | 0 |
 | `12-virtual-memory/02-fault-entry` | `entry` | 3／10 | 0 |
 | `02-data-structures/04-xarray` | `who` | 2／7 | 0 |
@@ -68,9 +71,9 @@
 | `12-virtual-memory/03-demand` | `swp` | 2／8 | 0 |
 | `17-tracing-debug/02-oops` | `fate` | 3／12 | 1 |
 | `19-tcp-socket/01-socket-and-lookup` | `look` | 2／8 | 0 |
-| `21-ebpf/03-ranges` | `dead` | 1／4 | 0 |
 | `08-interrupts/01-irq-entry` | `path` | 3／13 | 4 |
 | `17-tracing-debug/04-kprobe` | `hit` | 3／13 | 1 |
+| `11-page-alloc/02-buddy` | `split` | 2／9 | 0 |
 | `14-vfs-block/04-bio` | `fl` | 2／9 | 1 |
 | `03-boot/03-start-kernel` | `d` | 2／10 | 0 |
 | `14-vfs-block/04-bio` | `bio` | 2／10 | 0 |
@@ -88,7 +91,6 @@
 | `08-interrupts/05-workqueue` | `pd` | 0／6 | 0 |
 | `09-synchronization/04-mutex` | `sleep` | 0／7 | 2 |
 | `09-synchronization/06-practice` | `gd` | 0／3 | 0 |
-| `11-page-alloc/02-buddy` | `split` | 0／2 | 1 |
 | `15-device-model/04-probe` | `chk` | 0／9 | 0 |
 | `15-device-model/04-probe` | `steps` | 0／11 | 0 |
 | `15-device-model/06-resources` | `dl` | 0／8 | 0 |
