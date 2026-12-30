@@ -9,6 +9,11 @@ Last meaningful update: 2026-12-28（`feat/intro-demo`：使用導覽，已合�
 2026-12-30（測試補強第一批和第二批：`tools/verify.js`、`check-worker.js`、`smoke.js`，資源內容版本號，存檔逾時保護，排名的瀏覽器測試），已隨 2026-12-30 的 UI 改版一起部署，見「測試補強」。
 2026-12-30（安裝 `gemini-frontend-design` skill 到 `.claude/skills/`，`.claude/agents/pm.md` 的 UI/UX 設計師動工前和做完後都用它檢查）。沒有改網站畫面，不需要部署。
 2026-12-30（UI 改版 T01、T02、T03：小結的主按鈕是下一回、打開家教選好正在讀的那一節、首頁章節分九部加副標）。決定和「以後再做」的項目在 `pm/DECISIONS.md`，取代 `reviews/2026-12-27-uiux/README.md` 的 5 項提案。commit `65089b7` 已合併到 main、push 並部署，現行 Version ID `6f7fef01-79ee-4956-b58c-8114cd92cb5b`；`verify.js deploy` 和 `smoke.js` 都通過。回滾就退到 `3d084c53-c52b-4b67-b2ed-0dafa85f1183`。
+2026-12-30：人數和排名的每日上限改成除以網站數（branch `fix/stats-limits-three-sites`，還沒合併、沒部署）。
+  - 原因：algorithm-tutor 要用同一個 D1 `tutor-stats`，而免費的寫入額度（每天 10 萬列）整個 Cloudflare 帳號合起來算。三個網站都照舊上限會超過。
+  - 做法：`worker/app.mjs` 的 `LIMIT` 改成 `limits(sites)`，`worker/site.mjs` 多一個 `SITES = 3`。每個網站從 4,000／500／2,000 降到 2,666／333／1,333。沒有改資料表，不用跑 migration。
+  - 四個 repo 的 `worker/app.mjs` 逐字相同。要三個網站都部署才會生效；先後順序不影響功能。
+  - 已驗證：387 項測試通過、35 項要 Chrome 的略過；`tutor/check.js` 150 回、`tools/build-site.js` 445 個檔案（Node 24，雲端）。未驗證：Chrome 測試、`tools/check-worker.js`、部署。
 Current milestone: 無
 Current blocking issue: 無
 

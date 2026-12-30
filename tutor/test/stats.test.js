@@ -6,11 +6,11 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const { fakeD1 } = require('./fake-d1');
-const { createApp, cleanNickname, network, LIMIT } = require('../../worker/app.mjs');
+const { createApp, cleanNickname, network, limits } = require('../../worker/app.mjs');
 const site = require('../../worker/site.mjs');
 const { createStats, countText, rankText, wipeStats } = require('../web/stats.mjs');
 
-const ORIGIN = 'https://tutor.example', [A, B, C] = site.LESSONS, REPO = path.join(__dirname, '..', '..');
+const ORIGIN = 'https://tutor.example', [A, B, C] = site.LESSONS, LIMIT = limits(site.SITES), REPO = path.join(__dirname, '..', '..');
 const b64 = x => Buffer.from(x).toString('base64url');
 const pair = crypto.subtle.generateKey({ name: 'RSASSA-PKCS1-v1_5', modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: 'SHA-256' }, true, ['sign', 'verify']);
 const T0 = Date.UTC(2026, 11, 29, 3);
@@ -103,7 +103,7 @@ test('寫入量：一次「上過」加「上完」的資料庫寫入不超過�
   s.DB.state.writes = 0; const a = await s.join('10001', '阿明'); assert.ok(s.DB.state.writes <= 5, `加入 ${s.DB.state.writes}`);
   s.DB.state.writes = 0; await s.json('POST', '/api/rank/finished', { lessons: [A] }, { token: a.token }); assert.equal(s.DB.state.writes, 4);
   // 每一項的最壞情況：當下的寫入＋之後的刪除。登入另外算 2 個索引和擠掉舊的登入
-  assert.ok(2 * (LIMIT.siteEvents * (5 + 2) + LIMIT.siteFinishes * (4 + 2) + LIMIT.siteActs * (5 + 2 + 3)) <= 90000, '兩個網站都用滿，仍低於免費的 10 萬列');
+  for (const n of [1, 2, 3, 4, 7]) { const L = limits(n), rows = n * (L.siteEvents * (5 + 2) + L.siteFinishes * (4 + 2) + L.siteActs * (5 + 2 + 3)); assert.ok(rows <= 90000 && rows > 89000, `${n} 個網站都用滿是 ${rows} 列，要低於免費的 10 萬列`); }
 });
 
 test('登入：簽章、發給誰、期限都要對，瀏覽器自己說的帳號不算', async t => {

@@ -1,4 +1,4 @@
-// 每堂課的人數和學習排名。zephyr-tutor 和 linux-tutor 共用這個檔，兩邊要逐字相同；網站自己的設定在 site.mjs。
+// 每堂課的人數和學習排名。每個 tutor 的這個檔都要逐字相同；網站自己的設定在 site.mjs。
 //
 //   GET  /api/stats            { lessons: { 回: [上過, 上完] } }，不用登入
 //   POST /api/stats            { visitor, lessons: { 回: 's' 上過 | 'f' 上完 } }，不用登入
@@ -12,20 +12,21 @@
 // 有人刻意大量呼叫時仍可能用光當天的免費額度，這時人數和排名暫停，教材頁不受影響。
 
 const DAY = 864e5;
-/** 每天的上限（UTC 換日）。兩個網站都用滿時，連隔天的刪除算在內，資料庫寫入不超過 9 萬列；免費方案是 10 萬列 */
-export const LIMIT = {
+/** 每天的上限（UTC 換日）。免費方案每天能寫 10 萬列，整個 Cloudflare 帳號合起來算，所以整個網站的上限要除以 sites（這個帳號有幾個網站用這個功能）。
+ *  全部網站都用滿時，連隔天的刪除算在內，不超過 9 萬列 */
+export const limits = (sites = 1) => ({
   ipVisitors: 60, // 同一個網路一天最多幾個新的瀏覽器。教室常共用一個 IP，不能太小
   ipEvents: 600, // 同一個網路一天最多幾筆「上過」和「上完」
-  siteEvents: 4000,
+  siteEvents: Math.floor(8000 / sites),
   playerActs: 10, // 一個帳號一天最多加入、登入、改暱稱幾次
   playerFinishes: 300,
-  siteActs: 500,
-  siteFinishes: 2000,
+  siteActs: Math.floor(1000 / sites),
+  siteFinishes: Math.floor(4000 / sites),
   body: 16384,
   top: 10,
   devices: 5,
   sessionDays: 180,
-};
+});
 
 class Refuse extends Error { constructor(status, message, code, headers) { super(message); Object.assign(this, { status, code, headers }); } }
 
@@ -51,8 +52,8 @@ export function cleanNickname(raw) {
 }
 const nickKey = s => s.normalize('NFKC').toLowerCase().replace(/[ _-]/g, '');
 
-export function createApp({ SITE, CLIENT_ID, LESSONS }, { fetchImpl = (...a) => fetch(...a), now = () => Date.now() } = {}) {
-  const known = new Set(LESSONS);
+export function createApp({ SITE, CLIENT_ID, LESSONS, SITES }, { fetchImpl = (...a) => fetch(...a), now = () => Date.now() } = {}) {
+  const known = new Set(LESSONS), LIMIT = limits(SITES);
   // 下面三個只是同一台機器上的暫存，不見了就重讀
   let keys = { at: -Infinity, until: 0, list: [] }, countsCache = null, boardCache = null, salt = null;
 

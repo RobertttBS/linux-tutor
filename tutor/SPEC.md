@@ -395,12 +395,13 @@ API key 版同時存一份「逐字稿」：雙方說的每一句、題目和作
 
 | 檔案 | 內容 |
 |---|---|
-| `worker/app.mjs`、`worker/index.mjs`、`worker/migrations/` | API 和資料表。兩個 repo 逐字相同 |
+| `worker/app.mjs`、`worker/index.mjs`、`worker/migrations/` | API 和資料表。四個 repo（zephyr、linux、algorithm、tutor-template）逐字相同 |
 | `worker/site.mjs`、`worker/lessons.mjs` | 這個網站的代號、client ID 和認得的回。增減一回後執行 `node tools/build-site.js --lessons` |
-| `tutor/web/stats.mjs`、`stats-ui.mjs`、`stats.css` | 瀏覽器的紀錄、補送和畫面。兩個 repo 逐字相同 |
+| `tutor/web/stats.mjs`、`stats-ui.mjs`、`stats.css` | 瀏覽器的紀錄、補送和畫面。四個 repo 逐字相同 |
 | `tutor/web/stats-site.mjs`、`stats-site.css` | 這個網站的頁面怎麼接上去。首頁、進度頁和章節目錄頁的人數都在標題同一行靠右 |
 | `tutor/web/stats-cache.mjs` | 這個網站專屬：人數在瀏覽器共用 30 分鐘 |
 
+- algorithm-tutor 和 tutor-template 的同名檔案沒有自動比對，改了要自己用 `cmp` 核對。
 - `tutor/test/stats.test.js` 會比對兩個 repo（放在同一個資料夾下時）。改一邊就要改另一邊。
 - 頁面上的標籤由 `tools/build-site.js` 加進 `dist/`，所以 GitHub Pages 和本機服務沒有這個功能，教材 HTML 也不用重建。
 
@@ -432,9 +433,9 @@ API key 版同時存一份「逐字稿」：雙方說的每一句、題目和作
 | 對象 | 上限 |
 |---|---|
 | 同一個網路 | 每分鐘約 120 次（Cloudflare 各地分開算）；每天 60 個新瀏覽器、600 筆 |
-| 一個網站 | 每天 4,000 筆上過或上完、500 次登入或改暱稱、2,000 筆排名紀錄 |
+| 一個網站 | 每天 2,666 筆上過或上完、333 次登入或改暱稱、1,333 筆排名紀錄（8,000、1,000、4,000 除以 `worker/site.mjs` 的 `SITES`） |
 | 一個 Google 帳號 | 每天 10 次登入或改暱稱、300 筆紀錄；一個帳號一個名次 |
-| 費用 | 用 Workers Free。兩個網站都用滿上限，資料庫每天寫入不超過 9 萬列（免費 10 萬列） |
+| 費用 | 用 Workers Free。三個網站（zephyr、linux、algorithm）都用滿上限，資料庫每天寫入合計不超過 9 萬列（免費 10 萬列，整個帳號合起來算） |
 
 - 用 IP 限量時，先和當天的隨機值一起做雜湊，不存 IP。代碼和隨機值由每天的排程刪掉。IPv6 只看前 64 位元。
 - 只收自己網站送來的 JSON，只收 `worker/lessons.mjs` 裡的回。暱稱 2 到 16 個字，放不進網址和 email，不分大小寫不能重複，顯示時一律當成純文字。
