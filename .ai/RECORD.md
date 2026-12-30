@@ -3,13 +3,14 @@
 ## Current state
 
 Status: `v1.0.0` 已發版（2026-12-26）。`voice-tutor` 已合併到 main 並刪除。repo 是公開的，push main 會直接更新線上頁面，push 前要先問。
-Last meaningful update: 2026-12-28（`feat/intro-demo`：使用導覽，已合併到 main、push 並部署到 Cloudflare）；2026-12-28（線上網址改為 https://linux-tutor.robertttbs.workers.dev，已寫進 `README.md` 並 push）；2026-12-27（家教對話區不搶捲軸，已 push 並部署到 Cloudflare）；2026-12-27（`feat/resizable-panel-and-uiux-plan`：面板拖曳寬度與改版提案，已合併到 main、push 並部署到 Cloudflare）；2026-12-27（`fix/security-hardening` 已合併到 main、push 並部署到 Cloudflare）；2026-12-27（`fix/uiux-and-quiz-sync` 已合併到 main、push 並部署到 Cloudflare）；2026-12-26（安裝 PM agent）
+Last meaningful update: 2026-12-31（`sharpen` 稽核修正）；2026-12-28（`feat/intro-demo`：使用導覽，已合併到 main、push 並部署到 Cloudflare）；2026-12-28（線上網址改為 https://linux-tutor.robertttbs.workers.dev，已寫進 `README.md` 並 push）；2026-12-27（家教對話區不搶捲軸，已 push 並部署到 Cloudflare）；2026-12-27（`feat/resizable-panel-and-uiux-plan`：面板拖曳寬度與改版提案，已合併到 main、push 並部署到 Cloudflare）；2026-12-27（`fix/security-hardening` 已合併到 main、push 並部署到 Cloudflare）；2026-12-27（`fix/uiux-and-quiz-sync` 已合併到 main、push 並部署到 Cloudflare）；2026-12-26（安裝 PM agent）
 2026-12-29（`feat/learner-stats`：每堂課的人數和學習排名，已合併到 main、push、建好 D1 並部署到 Cloudflare；同日把人數移到標題同一行，首頁可展開各回），見下一節。
 2026-12-29（`perf/cloudflare-requests`：減少 Cloudflare 請求，已合併到 main、push 並部署，當時的 Version ID `3d084c53-c52b-4b67-b2ed-0dafa85f1183`），見「網站版家教」最後一項。
 2026-12-30（測試補強第一批和第二批：`tools/verify.js`、`check-worker.js`、`smoke.js`，資源內容版本號，存檔逾時保護，排名的瀏覽器測試），已隨 2026-12-30 的 UI 改版一起部署，見「測試補強」。
 2026-12-30（安裝 `gemini-frontend-design` skill 到 `.claude/skills/`，`.claude/agents/pm.md` 的 UI/UX 設計師動工前和做完後都用它檢查）。沒有改網站畫面，不需要部署。
 2026-12-30（UI 改版 T01、T02、T03：小結的主按鈕是下一回、打開家教選好正在讀的那一節、首頁章節分九部加副標）。決定和「以後再做」的項目在 `pm/DECISIONS.md`，取代 `reviews/2026-12-27-uiux/README.md` 的 5 項提案。commit `65089b7` 已合併到 main、push 並部署，現行 Version ID `6f7fef01-79ee-4956-b58c-8114cd92cb5b`；`verify.js deploy` 和 `smoke.js` 都通過。回滾就退到 `3d084c53-c52b-4b67-b2ed-0dafa85f1183`。
 2026-12-30（教材製作 skills 收進 `.claude/skills/`，雲端 session 可用）。用法、依賴和修改看 `.claude/skills/README.md`，納入與不納入的理由看 `pm/DECISIONS.md`。`tools/code-story`、`tools/code-walkthrough` 保留專案版，用 symlink 提供給 Skill 工具。沒有改教材和網站，不需要部署。真正的雲端環境還沒試過。
+2026-12-31（`pm/sharpen-2026-12-31`：`sharpen` 稽核的 5 項），見「sharpen 稽核修正」。
 Current milestone: 無
 Current blocking issue: 無
 
@@ -37,6 +38,17 @@ Current blocking issue: 無
   - 決策：`stats.mjs`、`stats-ui.mjs`、`stats.css` 兩個 repo 要逐字相同，所以沒有改。位置由本站專屬的 `stats-site.mjs` 和新增的 `stats-site.css` 決定，教材 HTML 不用重建。
   - 已驗證：`tutor/check.js` 150 回通過；`node --test` 432 項通過、0 失敗、1 略過（`tour.js` 跨 repo 比對，另用 `cmp` 確認相同），其中 28 項 Chrome 測試全數執行；`build-site.js` 444 個檔案；`check-site.js` 254 頁、3303 個連結、0 個問題。用模擬人數截圖看過 1440、1024、390 寬度，沒有橫向溢出。線上用 Chrome 看 1280 和 390，三種頁面的「1 人上過」都和標題同行，沒有溢出或 script 錯誤。
   - 未驗證：手機實機、Safari、Firefox。
+
+## sharpen 稽核修正（2026-12-31）
+
+驗收表在 `pm/STATUS.md`，決定和量化在 `pm/DECISIONS.md`，真人驗收在 `pm/ROBERT-CHECKLIST.md`，待決事項在 `pm/INBOX.md`。
+- `check-worker.js`、`smoke.js` 會檢查 COOP 和 Permissions-Policy。已驗證改壞時會變紅。
+- 設定頁的 Drive 同步和排名共用 `tutor/web/static/gis.mjs`。Google 被擋時馬上說，再按登入會重新載入，兩塊一起恢復。已用假的 Google 驗證；真的 Google 未驗證。
+- `tools/shot.js swipe`：量圖要不要左右滑、哪些字看不到。改之前 78 張要滑，沒有滑到底仍看不到的字。改好 Ch5-1 `st`、Ch11-1 `ac`、Ch19-5 `cubic`，剩 75 張在 `pm/specs/T04-mobile-figures.md`。
+- 決策：`worker/app.mjs` 寫入後重讀整張表，延後處理。人數的重讀最壞約佔免費讀取額度 19%。重新評估的條件在 `pm/DECISIONS.md`。
+- 踩過的坑：Ch2-1 的 `ring` 是 `anim-control.test.js` 的範例，不能直接換圖的型別。
+- 踩過的坑：電腦負載超過 80 時，`live.test.js` 的計時測試會失敗，單獨重跑就過。
+- iCloud 殘留檔沒有動，清單在 `pm/INBOX.md` Q2。
 
 ## 測試補強（2026-12-30）
 
@@ -471,6 +483,8 @@ repo 改 public，Pages 用 main 根目錄。取代先前「只留本機」。�
 
 ## Open TODOs
 
+- TODO（等使用者）: 做 `pm/ROBERT-CHECKLIST.md` 的 10 分鐘驗收，並回覆 `pm/INBOX.md`。
+
 - TODO（等使用者決定）: 要不要裝 git pre-push hook，push 前自動執行 `node tools/verify.js push`。現在沒有裝，要自己執行。
 
 - TODO（選做）: 測試補強第三批 H、I。新增 migration `0002` 時，要補「有舊資料的資料庫升級」測試。
@@ -491,7 +505,7 @@ repo 改 public，Pages 用 main 根目錄。取代先前「只留本機」。�
 
 - TODO（等使用者決定）: `pm/BRIEF.md` 是未確認的草稿，要先訪談定出下一階段目標，PM 才能開工。
 
-- TODO（選做）: 手機寬 390px 時要橫向滑動的圖，清單在 `reviews/2026-12-25/README.md` 跨章問題第 5 點。只改了 Ch7 `dec`、Ch9 `states`、Ch18 `gn`。
+- TODO（選做）: 手機寬 390px 時要橫向滑動的圖，清單在 `reviews/2026-12-25/README.md` 跨章問題第 5 點。最新的量測和順序在 `pm/specs/T04-mobile-figures.md`（剩 75 張）。
 
 - 2026-12-25 21:35：全書中英術語已統一（commit 1126ab0），取代下一條的「`user space` 保留」。剩下的「核心」都指 CPU core。原目標沒有未完成項目。
 
@@ -509,6 +523,6 @@ repo 改 public，Pages 用 main 根目錄。取代先前「只留本機」。�
 ## Handoff summary
 
 Read first: `tools/chapter-brief.md`、各章 `codestory/*/progress.md`。
-Current priority: UI 改版和測試補強都已在 2026-12-30 部署，等使用者決定要不要裝 pre-push hook。之前：`feat/learner-stats` 已在 2026-12-29 合併並部署（人數顯示位置同日改過）；同日再部署請求量優化（當時的 Version ID `3d084c53-c52b-4b67-b2ed-0dafa85f1183`），等使用者測 Google 登入與加入排名（見 Open TODOs 第一項）。之前：使用導覽已在 2026-12-28 部署到 Cloudflare，跳步問題已修，`tour.js` 也已和 `zephyr-tutor` 同步。線上網址已改為 https://linux-tutor.robertttbs.workers.dev（`README.md` 已更新並 push），等使用者確認 OAuth 來源。面板拖曳寬度和對話區不搶捲軸都已上線，改版提案已由 PM 拍板並實作（`pm/DECISIONS.md`）。`fix/uiux-and-quiz-sync` 和 `fix/security-hardening` 都已合併並部署，剩手機實機試用，以及開放所有 Google 帳號前的後台設定（見 Open TODOs 的「開放給所有 Google 帳號之前」）。接著完成 `pm/BRIEF.md` 的訪談（用 `/interview`）。發版時留下的事見「2026-12-26：發版前收尾」。26 章和全書補圖都已完成。2026-12-25 複審找到的 16 個 P1 已修，見 `reviews/2026-12-25/README.md`。只剩 Open TODOs 裡等使用者決定的項目。
+Current priority: 2026-12-31 的 `sharpen` 稽核修正做完了，等使用者照 `pm/ROBERT-CHECKLIST.md` 驗收。之前：UI 改版和測試補強都已在 2026-12-30 部署，等使用者決定要不要裝 pre-push hook。之前：`feat/learner-stats` 已在 2026-12-29 合併並部署（人數顯示位置同日改過）；同日再部署請求量優化（當時的 Version ID `3d084c53-c52b-4b67-b2ed-0dafa85f1183`），等使用者測 Google 登入與加入排名（見 Open TODOs 第一項）。之前：使用導覽已在 2026-12-28 部署到 Cloudflare，跳步問題已修，`tour.js` 也已和 `zephyr-tutor` 同步。線上網址已改為 https://linux-tutor.robertttbs.workers.dev（`README.md` 已更新並 push），等使用者確認 OAuth 來源。面板拖曳寬度和對話區不搶捲軸都已上線，改版提案已由 PM 拍板並實作（`pm/DECISIONS.md`）。`fix/uiux-and-quiz-sync` 和 `fix/security-hardening` 都已合併並部署，剩手機實機試用，以及開放所有 Google 帳號前的後台設定（見 Open TODOs 的「開放給所有 Google 帳號之前」）。接著完成 `pm/BRIEF.md` 的訪談（用 `/interview`）。發版時留下的事見「2026-12-26：發版前收尾」。26 章和全書補圖都已完成。2026-12-25 複審找到的 16 個 P1 已修，見 `reviews/2026-12-25/README.md`。只剩 Open TODOs 裡等使用者決定的項目。
 Do not repeat: 不要用 `~/Desktop/linux` 當原始碼；不要重寫 progress.md 標完成的回。
 Next action: 使用者試真實麥克風、改 `~/.gitconfig` 的 email、必要時跑「待跑實驗」。章節完成條件：SPEC §5，且經沒寫過它的 subagent 審查、P1 修完、README 有連結。
