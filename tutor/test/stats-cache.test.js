@@ -57,7 +57,7 @@ test('查人數途中，別的分頁送出了紀錄：舊的人數不能蓋掉�
 
 test('排名不暫存；接上 createStats：換頁不重抓，自己剛上過的馬上看得到', async () => {
   const s = rig(); await s.f('/api/rank', GET); await s.f('/api/rank', GET); await s.f('/api/rank/finished', POST); assert.equal(s.sent.length, 3); assert.equal(s.m.size, 0);
-  s.sent.length = 0; const page = () => createStats({ ls: s.ls, fetchImpl: s.f, now: () => s.t }), one = page(); await one.counts();
+  s.sent.length = 0; const page = () => createStats({ ls: s.ls, fetchImpl: s.f, now: () => s.t }), one = page(); one.agree(); await one.counts();
   s.reply = () => Response.json({ lessons: { [B]: [1, 0] } }); await one.mark(B, 's');
   assert.deepEqual(await page().counts(), { [A]: [1, 0], [B]: [1, 0] }); assert.deepEqual(s.sent.map(x => x[0]), ['GET', 'POST']);
 });

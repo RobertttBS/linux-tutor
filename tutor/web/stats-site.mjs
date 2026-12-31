@@ -4,7 +4,7 @@ import { createStats } from './stats.mjs';
 import { cachedFetch } from './stats-cache.mjs';
 import { lessonPage, listPage, settingsPage } from './stats-ui.mjs';
 
-const bank = window.TUTOR_BANK, P = window.TutorProgress, SETTINGS = '/settings#rank', $$ = s => [...document.querySelectorAll(s)];
+const bank = window.TUTOR_BANK, P = window.TutorProgress, SETTINGS = '/settings#rank', PRIVACY = '/privacy', $$ = s => [...document.querySelectorAll(s)];
 /** 回 → 有幾節。教材頁只有自己這一回 */
 const totals = window.TUTOR_LESSONS || (bank ? { [bank.id]: bank.sections.length } : {});
 /** 和進度頁的「全部學過」同一個標準，自己標的也算 */
@@ -14,7 +14,7 @@ const box = document.getElementById('rank-box');
 const stats = createStats({ ls, finished, ...(!box && { fetchImpl: cachedFetch({ ls }) }) }); // 設定頁要知道伺服器現在連不連得上，所以不用暫存
 
 if (box) settingsPage({ stats, box, clientId: SITE.googleClientId, google: () => import('./static/gis.mjs').then(m => m.loadGoogle()).then(g => g.id || null, () => null) }); // 只有設定頁載入，載入失敗就馬上說
-else if (bank) lessonPage({ stats, id: bank.id, settings: SETTINGS, done: async () => (await finished()).length > 0, onProgress: f => P.onChange(f) });
+else if (bank) lessonPage({ stats, id: bank.id, settings: SETTINGS, privacy: PRIVACY, done: async () => (await finished()).length > 0, onProgress: f => P.onChange(f) });
 else {
   const here = Object.keys(totals), dir = location.pathname.match(/\/codestory\/([\w-]+)\//)?.[1]; // 一章的目錄頁
   // 人數接在標題後面，同一行靠右（stats-site.css）。空格換成不斷行的，窄螢幕才不會把「45 人」拆成兩行

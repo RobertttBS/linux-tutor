@@ -1,7 +1,8 @@
-// 每堂課的人數和學習排名。zephyr-tutor 和 linux-tutor 共用這個檔，兩邊要逐字相同；網站自己的設定在 site.mjs。
+// 每堂課的人數和學習排名。每個 tutor 的這個檔都要逐字相同；網站自己的設定在 site.mjs。
 //
 //   GET  /api/stats            { lessons: { 回: [上過, 上完] } }，不用登入
 //   POST /api/stats            { visitor, lessons: { 回: 's' 上過 | 'f' 上完 } }，不用登入
+//   POST /api/stats/forget     { visitor } 刪掉這個編號的紀錄，不用登入
 //   POST /api/rank/join        { credential, nickname?, lessons: [上完的回] } → { token, me, top }
 //   GET  /api/rank             以下都要 Authorization: Bearer <token>。回傳 { me, top }
 //   POST /api/rank/finished    { lessons: [上完的回] }
@@ -12,20 +13,24 @@
 // 有人刻意大量呼叫時仍可能用光當天的免費額度，這時人數和排名暫停，教材頁不受影響。
 
 const DAY = 864e5;
-/** 每天的上限（UTC 換日）。兩個網站都用滿時，連隔天的刪除算在內，資料庫寫入不超過 9 萬列；免費方案是 10 萬列 */
-export const LIMIT = {
+/** 每天的上限（UTC 換日）。免費方案每天能寫 10 萬列，整個 Cloudflare 帳號合起來算，所以整個網站的上限要除以 sites（這個帳號有幾個網站用這個功能）。
+ *  全部網站都用滿時，把之後的刪除分攤進來，平均每天不超過 9 萬列。
+ *  讀取每天免費 500 萬列。每個請求最多讀幾十列：先扣額度，才查送來的那幾回；排名見 view() */
+export const limits = sites => ({
   ipVisitors: 60, // 同一個網路一天最多幾個新的瀏覽器。教室常共用一個 IP，不能太小
-  ipEvents: 600, // 同一個網路一天最多幾筆「上過」和「上完」
-  siteEvents: 4000,
+  ipEvents: 600, // 同一個網路一天最多送幾筆。「上過」算 1，「上完」算 2（最多要寫兩次），重送也算
+  siteEvents: Math.floor(6000 / sites),
   playerActs: 10, // 一個帳號一天最多加入、登入、改暱稱幾次
   playerFinishes: 300,
-  siteActs: 500,
-  siteFinishes: 2000,
+  siteActs: Math.floor(1000 / sites),
+  siteFinishes: Math.floor(3000 / sites),
+  boardReads: Math.floor(500000 / sites), // 重算名次一天最多讀幾列。人越多，隔越久才重算
+  boardEvery: 60000 * sites, // 人少時也至少隔這麼久，因為每次重算要寫兩列
   body: 16384,
   top: 10,
   devices: 5,
   sessionDays: 180,
-};
+});
 
 class Refuse extends Error { constructor(status, message, code, headers) { super(message); Object.assign(this, { status, code, headers }); } }
 
@@ -43,7 +48,8 @@ export function network(ip) {
 
 /** 2 到 16 個字。只收文字、數字、空格、底線和連字號，所以放不進網址、email 和看不見的控制字元 */
 export function cleanNickname(raw) {
-  const s = String(raw ?? '').normalize('NFC').replace(/ +/g, ' ').trim(), n = [...s].length;
+  if (typeof raw !== 'string') throw new Refuse(400, '暱稱要是文字。', 'nickname');
+  const s = raw.normalize('NFC').replace(/ +/g, ' ').trim(), n = [...s].length;
   if (n < 2 || n > 16) throw new Refuse(400, '暱稱要 2 到 16 個字。', 'nickname');
   if (!/^[\p{L}\p{N}][\p{L}\p{N}\p{M} _-]*$/u.test(s) || /\p{M}{3}|\p{Default_Ignorable_Code_Point}/u.test(s)) // 後面那種看不見，會變成空白的名字
     throw new Refuse(400, '暱稱只能用文字、數字、空格、底線和連字號。', 'nickname');
@@ -51,10 +57,12 @@ export function cleanNickname(raw) {
 }
 const nickKey = s => s.normalize('NFKC').toLowerCase().replace(/[ _-]/g, '');
 
-export function createApp({ SITE, CLIENT_ID, LESSONS }, { fetchImpl = (...a) => fetch(...a), now = () => Date.now() } = {}) {
-  const known = new Set(LESSONS);
+export function createApp({ SITE, CLIENT_ID, LESSONS, SITES }, { fetchImpl = (...a) => fetch(...a), now = () => Date.now() } = {}) {
+  // 漏掉時不能當成 1：每個網站都用整份額度，合起來會超過免費上限。在這裡停下，部署就不會成功
+  if (!Number.isInteger(SITES) || SITES < 1) throw new Error('worker/site.mjs 沒有 SITES（這個帳號有幾個網站用這個功能）');
+  const known = new Set(LESSONS), LIMIT = limits(SITES);
   // 下面三個只是同一台機器上的暫存，不見了就重讀
-  let keys = { at: -Infinity, until: 0, list: [] }, countsCache = null, boardCache = null, salt = null;
+  let keys = { at: -Infinity, until: 0, list: [] }, countsCache = null, salt = null;
 
   const today = () => new Date(now()).toISOString().slice(0, 10);
   const full = message => { const s = Math.ceil((Date.parse(today()) + DAY - now()) / 1000); return new Refuse(429, message, 'quota', { 'retry-after': String(s) }); };
@@ -73,8 +81,8 @@ export function createApp({ SITE, CLIENT_ID, LESSONS }, { fetchImpl = (...a) => 
     const day = today();
     if (salt?.day !== day) {
       const n = crypto.getRandomValues(new Uint32Array(2));
-      await db(env, 'INSERT INTO quota (day, key, n) VALUES (?1, ?2, ?3) ON CONFLICT DO NOTHING', day, 'salt', (n[0] % 2 ** 20) * 2 ** 32 + n[1]).run();
-      await cleanUp(env); // 平常由每天的排程刪，這裡再保險一次
+      const made = await db(env, 'INSERT INTO quota (day, key, n) VALUES (?1, ?2, ?3) ON CONFLICT DO NOTHING RETURNING n', day, 'salt', (n[0] % 2 ** 20) * 2 ** 32 + n[1]).first();
+      if (made) await cleanUp(env); // 平常由每天的排程刪，這裡再保險一次。一天只做一次，因為要讀全部的登入
       salt = { day, n: (await db(env, 'SELECT n FROM quota WHERE day = ?1 AND key = ?2', day, 'salt').first()).n };
     }
     return (await hash(`${salt.n}:${SITE}:${network(req.headers.get('cf-connecting-ip') || '')}`)).slice(0, 22);
@@ -89,15 +97,21 @@ export function createApp({ SITE, CLIENT_ID, LESSONS }, { fetchImpl = (...a) => 
     }
     return countsCache.lessons;
   }
+  const checkVisitor = v => { if (typeof v !== 'string' || !/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(v)) throw new Refuse(400, '編號的格式不對。'); };
+  /** 讀者取消同意或清除裝置。人數是加總，看不出是誰，所以不扣 */
+  async function forget(env, { visitor }) { checkVisitor(visitor); await db(env, 'DELETE FROM visits WHERE site = ?1 AND visitor = ?2', SITE, visitor).run(); }
   async function record(env, req, { visitor, lessons }) {
-    if (typeof visitor !== 'string' || !/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(visitor)) throw new Refuse(400, '編號的格式不對。');
+    checkVisitor(visitor);
     if (!lessons || typeof lessons !== 'object' || Array.isArray(lessons) || Object.values(lessons).some(s => !['s', 'f'].includes(s))) throw new Refuse(400, '紀錄的格式不對。');
     const want = Object.entries(lessons).filter(([id]) => known.has(id)); // 改名或拿掉的回直接略過，不要卡住其他紀錄
-    const old = new Map((await db(env, 'SELECT lesson, done FROM visits WHERE site = ?1 AND visitor = ?2', SITE, visitor).all()).results.map(r => [r.lesson, r.done]));
-    const start = want.map(([id]) => id).filter(id => !old.has(id)), finish = want.filter(([id, s]) => s === 'f' && !old.get(id)).map(([id]) => id), n = start.length + finish.length;
-    if (n) {
-      const ip = await ipKey(env, req);
-      await take(env, '今天的紀錄太多了，明天再送。', [...(old.size ? [] : [[`new:${ip}`, 1, LIMIT.ipVisitors]]), [`ip:${ip}`, n, LIMIT.ipEvents], [`events:${SITE}`, n, LIMIT.siteEvents]]);
+    if (!want.length) return { lessons: {} };
+    // 先扣額度再查，重送舊紀錄也算，不然不用登入就能一直讀資料庫
+    const ids = JSON.stringify(want.map(([id]) => id)), n = want.reduce((sum, [, s]) => sum + (s === 'f' ? 2 : 1), 0), ip = await ipKey(env, req);
+    const seen = await db(env, 'SELECT 1 AS x FROM visits WHERE site = ?1 AND visitor = ?2 LIMIT 1', SITE, visitor).first();
+    await take(env, '今天的紀錄太多了，明天再送。', [...(seen ? [] : [[`new:${ip}`, 1, LIMIT.ipVisitors]]), [`ip:${ip}`, n, LIMIT.ipEvents], [`events:${SITE}`, n, LIMIT.siteEvents]]);
+    const old = new Map((await db(env, 'SELECT lesson, done FROM visits WHERE site = ?1 AND visitor = ?2 AND lesson IN (SELECT value FROM json_each(?3))', SITE, visitor, ids).all()).results.map(r => [r.lesson, r.done]));
+    const start = want.map(([id]) => id).filter(id => !old.has(id)), finish = want.filter(([id, s]) => s === 'f' && !old.get(id)).map(([id]) => id);
+    if (start.length + finish.length) {
       // 同一批是一個 transaction。人數只在 visits 真的有變時才加，兩個分頁同時送也不會多算
       const args = list => [SITE, visitor, JSON.stringify(list)];
       await env.DB.batch([
@@ -109,19 +123,21 @@ export function createApp({ SITE, CLIENT_ID, LESSONS }, { fetchImpl = (...a) => 
           (SELECT v.lesson FROM json_each(?3) j JOIN visits v ON v.site = ?1 AND v.visitor = ?2 AND v.lesson = j.value WHERE v.done = 0)`, ...args(finish)),
         db(env, 'UPDATE visits SET done = 1 WHERE site = ?1 AND visitor = ?2 AND done = 0 AND lesson IN (SELECT value FROM json_each(?3))', ...args(finish)),
       ]);
-      countsCache = null;
     }
-    const all = await allCounts(env);
-    return { lessons: Object.fromEntries(want.map(([id]) => [id, all[id] || [0, 0]])) };
+    const { results } = await db(env, 'SELECT lesson, started, finished FROM counts WHERE site = ?1 AND lesson IN (SELECT value FROM json_each(?2))', SITE, ids).all();
+    const fresh = Object.fromEntries(results.map(r => [r.lesson, [r.started, r.finished]]));
+    if (countsCache) Object.assign(countsCache.lessons, fresh); // 只補這幾回，不整份重讀
+    return { lessons: Object.fromEntries(want.map(([id]) => [id, fresh[id] || [0, 0]])) };
   }
 
   /* ---- 排名 ---- */
   /** Google 的公鑰會換，所以照它說的時間暫存。看到不認得的代號時重抓，但一分鐘最多一次 */
   async function googleKey(kid) {
     const hit = () => keys.list.find(k => k.kid === kid);
-    if ((now() < keys.until && hit()) || now() - keys.at < 60000) return hit();
-    const r = await fetchImpl('https://www.googleapis.com/oauth2/v3/certs');
-    if (!r.ok) throw new Error(`Google 公鑰 ${r.status}`);
+    if ((now() < keys.until && hit()) || (now() - keys.at < 60000 && !keys.down)) return hit();
+    if (keys.down && now() - keys.at < 60000) throw new Error('Google 公鑰剛才拿不到');
+    const r = await fetchImpl('https://www.googleapis.com/oauth2/v3/certs').catch(() => null);
+    if (!r?.ok) { keys = { ...keys, at: now(), down: true }; throw new Error(`Google 公鑰 ${r?.status ?? '連不上'}`); } // 等一分鐘再抓，不要每次登入都去試
     const age = Number(r.headers.get('cache-control')?.match(/max-age=(\d+)/)?.[1]) || 300;
     keys = { at: now(), until: now() + age * 1000, list: (await r.json()).keys };
     return hit();
@@ -129,7 +145,7 @@ export function createApp({ SITE, CLIENT_ID, LESSONS }, { fetchImpl = (...a) => 
   /** 驗過簽章才相信是誰。瀏覽器自己說的帳號一律不算 */
   async function whoIs(credential) {
     const bad = new Refuse(401, 'Google 登入沒有通過，請再試一次。', 'credential');
-    const parts = String(credential ?? '').split('.');
+    const parts = typeof credential === 'string' ? credential.split('.') : [];
     if (parts.length !== 3) throw bad;
     let head, body, sig;
     try { [head, body] = parts.slice(0, 2).map(p => JSON.parse(new TextDecoder().decode(unb64(p)))); sig = unb64(parts[2]); } catch { throw bad; }
@@ -152,28 +168,44 @@ export function createApp({ SITE, CLIENT_ID, LESSONS }, { fetchImpl = (...a) => 
   }
   const player = (env, id) => db(env, 'SELECT * FROM players WHERE site = ?1 AND id = ?2', SITE, id).first();
 
-  /** 記下新上完的回。清掉作答不會扣回來 */
-  async function credit(env, id, lessons) {
-    if (!Array.isArray(lessons)) throw new Refuse(400, '紀錄的格式不對。');
-    const old = new Set((await db(env, 'SELECT lesson FROM finishes WHERE site = ?1 AND player = ?2', SITE, id).all()).results.map(r => r.lesson));
-    const add = [...new Set(lessons)].filter(l => known.has(l) && !old.has(l));
+  const checkLessons = l => { if (!Array.isArray(l) || l.some(x => typeof x !== 'string')) throw new Refuse(400, '紀錄的格式不對。'); };
+  /** 記下新上完的回。清掉作答不會扣回來。先扣額度再查；剛登入的（joined）會送全部的回，登入另有次數上限，所以先查，只扣新的 */
+  async function credit(env, id, lessons, joined) {
+    const sent = [...new Set(lessons)].filter(l => known.has(l)); if (!sent.length) return;
+    const charge = n => take(env, '今天送出的紀錄太多了，明天再送。', [[`fin:${id}`, n, LIMIT.playerFinishes], [`fins:${SITE}`, n, LIMIT.siteFinishes]]);
+    if (!joined) await charge(sent.length);
+    const old = new Set((await db(env, 'SELECT lesson FROM finishes WHERE site = ?1 AND player = ?2 AND lesson IN (SELECT value FROM json_each(?3))', SITE, id, JSON.stringify(sent)).all()).results.map(r => r.lesson));
+    const add = sent.filter(l => !old.has(l));
     if (!add.length) return;
-    await take(env, '今天送出的紀錄太多了，明天再送。', [[`fin:${id}`, add.length, LIMIT.playerFinishes], [`fins:${SITE}`, add.length, LIMIT.siteFinishes]]);
+    if (joined) await charge(add.length);
     await env.DB.batch([
       db(env, 'INSERT OR IGNORE INTO finishes (site, player, lesson) SELECT ?1, ?2, value FROM json_each(?3) WHERE EXISTS (SELECT 1 FROM players WHERE site = ?1 AND id = ?2)', SITE, id, JSON.stringify(add)), // 可能剛在別的裝置退出
       db(env, 'UPDATE players SET finished = (SELECT COUNT(*) FROM finishes WHERE site = ?1 AND player = ?2), reached = ?3 WHERE site = ?1 AND id = ?2', SITE, id, now()),
     ]);
-    boardCache = null;
   }
-  /** 上完的回數多的在前；同分同名次，名單上先到的排前面 */
+  /** 各種「上完幾堂」各有幾人，全部機器共用一份。讀全部玩家才算得出來，所以隔一段時間才重算，人越多隔越久，一天的讀取量才有上限 */
+  async function board(env) {
+    const row = await db(env, 'SELECT at, body FROM boards WHERE site = ?1', SITE).first(), old = row ? JSON.parse(row.body) : {};
+    const players = Object.values(old).reduce((x, n) => x + n, 0);
+    if (row && now() - row.at < Math.max(LIMIT.boardEvery, players * DAY / LIMIT.boardReads)) return old;
+    // 同時有好幾個請求時，只有搶到的那一個重算，其他的先用舊的
+    const mine = await db(env, "INSERT INTO boards (site, at, body) VALUES (?1, ?2, '{}') ON CONFLICT (site) DO UPDATE SET at = excluded.at WHERE at = ?3 RETURNING site", SITE, now(), row?.at ?? -1).first();
+    if (!mine) return old;
+    const { results } = await db(env, 'SELECT finished, COUNT(*) AS n FROM players WHERE site = ?1 AND blocked = 0 GROUP BY finished', SITE).all();
+    const fresh = Object.fromEntries(results.map(r => [r.finished, r.n]));
+    await db(env, 'UPDATE boards SET body = ?2 WHERE site = ?1', SITE, JSON.stringify(fresh)).run();
+    return fresh;
+  }
+  /** 上完的回數多的在前；同分同名次，名單上先到的排前面。前幾名走索引，永遠是最新的；後面的名次和總人數可能晚一點 */
   async function view(env, id) {
-    if (!boardCache || now() - boardCache.at > 60000) {
-      const { results } = await db(env, 'SELECT id, nickname, finished FROM players WHERE site = ?1 AND blocked = 0 ORDER BY finished DESC, reached', SITE).all();
-      boardCache = { at: now(), scores: results.map(r => r.finished), top: results.filter(r => r.finished).slice(0, LIMIT.top) };
-    }
-    const { scores, top } = boardCache, me = await player(env, id), rankOf = n => 1 + scores.filter(x => x > n).length, rank = rankOf(me.finished);
-    return { me: { nickname: me.nickname, finished: me.finished, rank, total: Math.max(scores.length, rank) },
-      top: top.map(p => ({ nickname: p.nickname, finished: p.finished, rank: rankOf(p.finished), ...(p.id === id && { me: true }) })) };
+    const me = await player(env, id), scores = Object.entries(await board(env)).map(([k, n]) => [Number(k), n]);
+    const { results: top } = await db(env, 'SELECT id, nickname, finished FROM players WHERE site = ?1 AND blocked = 0 AND finished > 0 ORDER BY finished DESC, reached LIMIT ?2', SITE, LIMIT.top).all();
+    if (!me) throw new Refuse(401, '排名的登入過期了，請重新登入。', 'session'); // 剛在別的裝置退出
+    const inTop = n => { const i = top.findIndex(p => p.finished === n); return i < 0 ? 0 : i + 1; };
+    const above = top.length < LIMIT.top ? 0 : scores.reduce((x, [k, n]) => x + (k > me.finished ? n : 0), 0); // 名單沒滿，表示有分數的都在上面了
+    const rank = inTop(me.finished) || Math.max(top.length, above) + 1;
+    return { me: { nickname: me.nickname, finished: me.finished, rank, total: Math.max(scores.reduce((x, [, n]) => x + n, 0), top.length, rank) },
+      top: top.map(p => ({ nickname: p.nickname, finished: p.finished, rank: inTop(p.finished), ...(p.id === id && { me: true }) })) };
   }
   const TAKEN = () => new Refuse(409, '這個暱稱有人用了，換一個試試。', 'taken');
   /** 暱稱重複先擋，不算次數，免得有人一直試就用光大家的額度 */
@@ -183,15 +215,16 @@ export function createApp({ SITE, CLIENT_ID, LESSONS }, { fetchImpl = (...a) => 
   }
 
   async function join(env, { credential, nickname, lessons = [] }) {
+    checkLessons(lessons); // 先看完格式，才不會名字上去了卻回錯誤
+    if (nickname != null && typeof nickname !== 'string') throw new Refuse(400, '暱稱要是文字。', 'nickname');
     const id = await whoIs(credential), had = await player(env, id);
     if (had?.blocked) throw new Refuse(403, '這個帳號不能參加排名。', 'blocked');
-    if (!had && !String(nickname ?? '').trim()) throw new Refuse(409, '這個帳號還沒加入過，請先取一個暱稱。', 'need_nickname');
+    if (!had && !nickname?.trim()) throw new Refuse(409, '這個帳號還沒加入過，請先取一個暱稱。', 'need_nickname');
     const nick = had ? had.nickname : cleanNickname(nickname);
     await act(env, id, had ? null : nick);
     if (!had) {
       const r = await db(env, 'INSERT INTO players (site, id, nickname, nick_key, reached) VALUES (?1, ?2, ?3, ?4, ?5) ON CONFLICT DO NOTHING RETURNING id', SITE, id, nick, nickKey(nick), now()).first();
       if (!r && !await player(env, id)) throw TAKEN();
-      boardCache = null;
     }
     const token = b64(crypto.getRandomValues(new Uint8Array(32)));
     await env.DB.batch([
@@ -199,20 +232,18 @@ export function createApp({ SITE, CLIENT_ID, LESSONS }, { fetchImpl = (...a) => 
       db(env, 'DELETE FROM sessions WHERE site = ?1 AND player = ?2 AND token NOT IN (SELECT token FROM sessions WHERE site = ?1 AND player = ?2 ORDER BY expires DESC LIMIT ?3)', SITE, id, LIMIT.devices),
     ]);
     let later = false;
-    try { await credit(env, id, lessons); } catch (e) { if (e.code !== 'quota') throw e; later = true; } // 已經登入了，紀錄明天再補
+    try { await credit(env, id, lessons, true); } catch (e) { if (e.code !== 'quota') throw e; later = true; } // 已經登入了，紀錄明天再補
     return { token, ...await view(env, id), ...(later && { later }) };
   }
   async function rename(env, p, { nickname }) {
     const nick = cleanNickname(nickname);
     await act(env, p.id, nick);
     if (!await db(env, 'UPDATE OR IGNORE players SET nickname = ?3, nick_key = ?4 WHERE site = ?1 AND id = ?2 RETURNING id', SITE, p.id, nick, nickKey(nick)).first()) throw TAKEN();
-    boardCache = null;
   }
   async function leave(env, p) {
     // 被停用的人只留雜湊和停用的記號，不然退出再加入就繞過了
     await env.DB.batch(['DELETE FROM sessions WHERE site = ?1 AND player = ?2', 'DELETE FROM finishes WHERE site = ?1 AND player = ?2',
       p.blocked ? "UPDATE players SET nickname = '', nick_key = id, finished = 0, reached = 0 WHERE site = ?1 AND id = ?2" : 'DELETE FROM players WHERE site = ?1 AND id = ?2'].map(sql => db(env, sql, SITE, p.id)));
-    boardCache = null;
   }
 
   /* ---- 收發 ---- */
@@ -231,9 +262,10 @@ export function createApp({ SITE, CLIENT_ID, LESSONS }, { fetchImpl = (...a) => 
   const ROUTES = {
     'GET /api/stats': async env => reply({ lessons: await allCounts(env) }, 200, { 'cache-control': 'public, max-age=300' }),
     'POST /api/stats': async (env, req, url) => reply(await record(env, req, await read(req, url))),
+    'POST /api/stats/forget': async (env, req, url) => { await forget(env, await read(req, url)); return reply({}); },
     'POST /api/rank/join': async (env, req, url) => reply(await join(env, await read(req, url))),
     'GET /api/rank': async (env, req) => reply(await view(env, (await signedIn(env, req)).id)),
-    'POST /api/rank/finished': async (env, req, url) => { const body = await read(req, url), p = await signedIn(env, req); await credit(env, p.id, body.lessons); return reply(await view(env, p.id)); },
+    'POST /api/rank/finished': async (env, req, url) => { const body = await read(req, url), p = await signedIn(env, req); checkLessons(body.lessons); await credit(env, p.id, body.lessons); return reply(await view(env, p.id)); },
     'POST /api/rank/nickname': async (env, req, url) => { const body = await read(req, url), p = await signedIn(env, req); await rename(env, p, body); return reply(await view(env, p.id)); },
     'POST /api/rank/logout': async (env, req, url) => { await read(req, url); const p = await signedIn(env, req, { blocked: true }); await db(env, 'DELETE FROM sessions WHERE token = ?1', await hash(p.token)).run(); return reply({}); },
     'POST /api/rank/leave': async (env, req, url) => { await read(req, url); await leave(env, await signedIn(env, req, { blocked: true })); return reply({}); },

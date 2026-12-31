@@ -1,19 +1,26 @@
 // 每堂課的人數和學習排名：瀏覽器這一邊的紀錄和傳送。不碰畫面，所以可以在 Node 裡測試。
-// zephyr-tutor 和 linux-tutor 共用這個檔，兩邊要逐字相同。伺服器在 worker/app.mjs。
+// 每個 tutor 的這個檔都要逐字相同。伺服器在 worker/app.mjs。
 //
+// 人數要讀者先同意才算：同意之前不產生編號、不記也不送。取消或清除裝置時，伺服器上這個編號的紀錄也會刪掉。
 // 還沒送出去的紀錄留在這個瀏覽器，下次打開頁面再送。伺服器連不上或額度用完時，不影響閱讀和作答。
 
-/** 人數：{ id: 隨機編號, seen: { 回: 's' 上過 | 'f' 上完 }, sent: 同 seen, retryAt, posted: 上次送成的時間, off: 不要算我 } */
+/** 人數：{ consent: 'yes' | 'no', id: 隨機編號, seen: { 回: 's' 上過 | 'f' 上完 }, sent: 同 seen, retryAt, posted: 上次送成的時間, forget: [還沒從伺服器刪掉的編號], forgetAt } */
 export const COUNT = 'study-count';
 /** 排名：{ token, nickname, sent: [送過的回], retryAt } 或 { expired: true } */
 export const RANK = 'study-rank';
 const MINUTE = 60000, DAY = 24 * 60 * MINUTE;
 
-/** 清除這台裝置的資料。「不要算我」是讀者的選擇，要留著 */
+/** 讀者的選擇。沒答過是 'ask'。舊版沒有先問，所以舊的編號不算同意；舊版勾過「不要算我」（off）的就是不要 */
+const consentOf = s => (s.consent === 'yes' || s.consent === 'no' ? s.consent : s.off ? 'no' : 'ask');
+/** 不再用這個編號：只留下「要從伺服器刪掉」的清單，和不要的選擇 */
+const without = (s, no) => { const forget = [...new Set([...(s.forget || []), ...(s.id ? [s.id] : [])])]; return { ...(no && { consent: 'no' }), ...(forget.length && { forget }) }; };
+
+/** 清除這台裝置的資料。「不要算我」是讀者的選擇，要留著；同意過的，下次重新問。伺服器上的紀錄在下一次打開頁面時刪掉 */
 export function wipeStats(ls) {
-  let off = false; try { off = !!JSON.parse(ls.getItem(COUNT)).off; } catch { /* 沒有紀錄 */ }
+  let s = null; try { s = JSON.parse(ls.getItem(COUNT)); } catch { /* 壞掉的紀錄 */ }
+  const left = without(s || {}, consentOf(s || {}) === 'no');
   ls.removeItem(RANK); ls.removeItem(COUNT);
-  if (off) ls.setItem(COUNT, JSON.stringify({ off: true }));
+  if (Object.keys(left).length) ls.setItem(COUNT, JSON.stringify(left));
 }
 
 export function createStats({ ls, fetchImpl = (...a) => fetch(...a), now = () => Date.now(), finished = async () => [] }) {
@@ -37,14 +44,29 @@ export function createStats({ ls, fetchImpl = (...a) => fetch(...a), now = () =>
   let base = null;
   const fresh = {}; // 自己剛送出去之後的新數字
   const pending = s => Object.fromEntries(Object.entries(s.seen || {}).filter(([l, v]) => s.sent?.[l] !== 'f' && s.sent?.[l] !== v));
+  /** 刪掉伺服器上不再用的編號。沒刪成就留著，下次打開頁面再試。全部刪完回傳 true */
+  async function sendForget() {
+    const s = get(COUNT);
+    if (!s.forget?.length) return true;
+    if (waiting({ retryAt: s.forgetAt })) return false;
+    for (const visitor of s.forget) {
+      try { await call('POST', '/api/stats/forget', { body: { visitor } }); } catch (e) { put(COUNT, { ...get(COUNT), forgetAt: retryAt(e) }); return false; }
+      const { forget = [], forgetAt, ...t } = get(COUNT), left = forget.filter(x => x !== visitor), next = { ...t, ...(left.length && { forget: left }) };
+      if (Object.keys(next).length) put(COUNT, next); else drop(COUNT);
+    }
+    return true;
+  }
+  /** 等伺服器時讀者取消了：這一筆可能比「刪掉」晚到，所以再刪一次 */
+  const undo = async id => { const t = get(COUNT); put(COUNT, { ...t, forget: [...new Set([...(t.forget || []), id])], forgetAt: 0 }); await sendForget(); };
   async function flush() {
+    await sendForget();
     const s = get(COUNT), lessons = pending(s);
-    if (s.off || !Object.keys(lessons).length || waiting(s)) return;
+    if (consentOf(s) !== 'yes' || !s.id || !Object.keys(lessons).length || waiting(s)) return;
     try {
       Object.assign(fresh, (await call('POST', '/api/stats', { body: { visitor: s.id, lessons } })).lessons);
       const t = get(COUNT);
-      if (t.id === s.id) put(COUNT, { ...t, sent: { ...t.sent, ...lessons }, retryAt: 0, posted: now() }); // 等待時可能已經清除或選了不要算
-    } catch (e) { const t = get(COUNT); if (t.id === s.id) put(COUNT, { ...t, retryAt: retryAt(e) }); }
+      if (t.id === s.id) put(COUNT, { ...t, sent: { ...t.sent, ...lessons }, retryAt: 0, posted: now() }); else await undo(s.id); // 等待時可能已經清除或取消
+    } catch (e) { const t = get(COUNT); if (t.id === s.id) put(COUNT, { ...t, retryAt: retryAt(e) }); else await undo(s.id); }
   }
 
   /* ---- 排名 ---- */
@@ -63,7 +85,7 @@ export function createStats({ ls, fetchImpl = (...a) => fetch(...a), now = () =>
     /** state：'s' 上過、'f' 上完。上完之後清掉作答，也不會退回來 */
     async mark(lesson, state) {
       const s = get(COUNT), old = s.seen?.[lesson];
-      if (s.off) return;
+      if (consentOf(s) !== 'yes') return;
       // 存不了的瀏覽器記不住編號，每打開一次都會變成新的人，所以不送
       if (old !== 'f' && old !== state && !put(COUNT, { ...s, id: s.id || crypto.randomUUID(), seen: { ...s.seen, [lesson]: state } })) return;
       await flush();
@@ -72,11 +94,17 @@ export function createStats({ ls, fetchImpl = (...a) => fetch(...a), now = () =>
     /** 上過之後在別的地方上完（語音課、同步），或答完最後一題就離開的，補成上完 */
     async catchUp() {
       const done = new Set(await finished()), s = get(COUNT), late = Object.keys(s.seen || {}).filter(l => s.seen[l] === 's' && done.has(l));
-      if (late.length && !s.off) put(COUNT, { ...s, seen: { ...s.seen, ...Object.fromEntries(late.map(l => [l, 'f'])) } });
+      if (late.length && consentOf(s) === 'yes') put(COUNT, { ...s, seen: { ...s.seen, ...Object.fromEntries(late.map(l => [l, 'f'])) } });
       await flush();
     },
-    get off() { return !!get(COUNT).off; },
-    set off(on) { put(COUNT, { ...get(COUNT), off: !!on }); }, // 編號留著，改變主意時才不會算成兩個人
+    /** 'yes' 同意、'no' 不要、'ask' 還沒答過 */
+    get consent() { return consentOf(get(COUNT)); },
+    /** 能不能記住讀者的選擇。記不住就不問，也不算 */
+    get remembers() { const k = `${COUNT}-test`, ok = put(k, 1); drop(k); return ok; },
+    /** 同意。舊版留下的編號接著用，才不會算成兩個人；同意之前還沒送的不補。存不了就回傳 false */
+    agree() { const s = get(COUNT); if (consentOf(s) === 'yes') return true; const { off, ...rest } = s; return put(COUNT, { ...rest, consent: 'yes', ...(s.id && { seen: s.sent || {} }), retryAt: 0 }); },
+    /** 不要，或取消同意。伺服器上的紀錄都刪掉了就回傳 true；還沒刪成，之後打開頁面會再試 */
+    async refuse() { put(COUNT, without(get(COUNT), true)); return sendForget(); },
 
     /** 'in' 已加入、'expired' 要重新登入、'out' 沒加入 */
     get member() { const s = get(RANK); return s.token ? 'in' : s.expired ? 'expired' : 'out'; },

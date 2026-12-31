@@ -1,6 +1,6 @@
 # 網站版：建置與部署
 
-規格看 [tutor/SPEC.md](../tutor/SPEC.md) §13。需要 Node 22.12 以上，不用安裝套件。
+規格看 [tutor/SPEC.md](../tutor/SPEC.md) §13。需要 Node 22.13 以上，不用安裝套件。
 
 ## 建置和檢查
 
@@ -42,7 +42,7 @@ node tools/verify.js deploy    # 部署前：再加上工作目錄要乾淨，�
 
 ## 人數和排名的資料庫（只做一次）
 
-兩個網站共用一個資料庫。沒建好之前，`wrangler deploy` 會失敗，不會弄壞線上的版本。
+zephyr、linux、algorithm 三個網站共用一個資料庫。沒建好之前，`wrangler deploy` 會失敗，不會弄壞線上的版本。
 
 ```bash
 npx wrangler@4.177.0 login
@@ -65,6 +65,20 @@ npx wrangler@4.177.0 dev
 
 - 在本機試 Google 登入，要在 Google Cloud 的 client 加上 `http://localhost` 和 `http://localhost:8787` 兩個 JavaScript 來源。
 - 不要升級成付費方案來解決額度用完：免費方案會停下來，付費方案會收錢。
+
+## 資料表更新（`worker/migrations` 有新檔案時）
+
+資料庫是三個網站共用的，所以只要在其中一個 repo 做一次，而且要在**任何一個網站部署之前**做：
+
+```bash
+npx wrangler@4.177.0 d1 migrations list tutor-stats --remote    # 看還有哪些沒套用
+npx wrangler@4.177.0 d1 migrations apply tutor-stats --remote
+```
+
+- `0002_boards.sql`：新增 `boards` 表和 `players_rank` 索引，不改也不刪現有資料。舊版 Worker 照樣能用新的資料庫；反過來不行：新版 Worker 沒有 `boards` 時，排名會停用（人數不受影響）。
+- 回滾網站時資料庫不用退。已經套用過的 `.sql` 不要改，要改資料表就新增下一個編號的檔。
+- `worker/app.mjs` 和 `worker/site.mjs` 的 `SITES` 要一起更新。漏掉 `SITES`，Worker 不會啟動。
+- 從沒有先問讀者的第一版更新時：舊版留下的編號不算同意，會重新問。不再回來的讀者不會被問到，他們的編號會留在 `visits`。要不要刪掉由站主決定，刪了不能復原：`DELETE FROM visits WHERE site = 'linux'`。人數存在另一張表，不會扣。有兩個副作用：剛同意的人的編號也會刪掉；被刪掉編號的人之後又上同一回，會多算一次。
 
 ## 部署
 
@@ -89,7 +103,7 @@ node tools/smoke.js https://linux-tutor.robertttbs.workers.dev
 4. 在 main 上 `git revert` 出問題的 commit。不然下次部署會再放上去，GitHub Pages 也還是壞的。
 
 - 資料庫不會跟著退。新增 migration 時只加欄位或資料表，讓舊版程式照樣能用。
-- 現在只有 `0001_init.sql`。新增 `0002` 時，要補一項「有舊資料的資料庫升級後還能用」的測試。
+- 「有舊資料的資料庫升級後還能用」在 `tutor/test/stats.test.js` 測。新增 `0003` 時要跟著補。
 - JS 和 CSS 在瀏覽器留 10 分鐘。退回後，讀者最多 10 分鐘才會全部換回舊版。
 
 ## 部署後要親自確認
@@ -98,5 +112,5 @@ node tools/smoke.js https://linux-tutor.robertttbs.workers.dev
 - 關掉分頁再打開，能「接著上次」。
 - 用兩個瀏覽器登入同一個 Google 帳號，進度會合併。
 - 設定頁的主控台沒有 CSP 錯誤。
-- 停在一回 30 秒，標題下面會出現「1 人上過」。
+- 打開一回會先問要不要算進人數。同意後停 30 秒，標題下面會出現「1 人上過」；到設定頁取消勾選，會說伺服器上的紀錄也刪掉了。
 - 在設定頁加入排名，看得到自己的名次；按「退出排名」後消失。
