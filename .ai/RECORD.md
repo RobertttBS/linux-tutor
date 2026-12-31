@@ -11,8 +11,20 @@ Last meaningful update: 2026-12-31（`sharpen` 稽核修正）；2026-12-28（`f
 2026-12-30（UI 改版 T01、T02、T03：小結的主按鈕是下一回、打開家教選好正在讀的那一節、首頁章節分九部加副標）。決定和「以後再做」的項目在 `pm/DECISIONS.md`，取代 `reviews/2026-12-27-uiux/README.md` 的 5 項提案。commit `65089b7` 已合併到 main、push 並部署，現行 Version ID `6f7fef01-79ee-4956-b58c-8114cd92cb5b`；`verify.js deploy` 和 `smoke.js` 都通過。回滾就退到 `3d084c53-c52b-4b67-b2ed-0dafa85f1183`。
 2026-12-30（教材製作 skills 收進 `.claude/skills/`，雲端 session 可用）。用法、依賴和修改看 `.claude/skills/README.md`，納入與不納入的理由看 `pm/DECISIONS.md`。`tools/code-story`、`tools/code-walkthrough` 保留專案版，用 symlink 提供給 Skill 工具。沒有改教材和網站，不需要部署。真正的雲端環境還沒試過。
 2026-12-31（`pm/sharpen-2026-12-31`：`sharpen` 稽核的 5 項），見「sharpen 稽核修正」。
+2026-12-31（branch `docs/video-prompts`：26 章教學影片的雲端製作 prompt，只有本機 commit，沒有 push），見「教學影片 prompt」。沒有改教材和網站，不需要部署。
 Current milestone: 無
 Current blocking issue: 無
+
+## 教學影片 prompt（2026-12-31，branch `docs/video-prompts`，未 push）
+
+說明和開跑步驟在 `video/README.md`。150 回分成 89 集，配音上限 1958 次。
+- 決策（使用者同意）：成品、配音和工具放另外開的私人 repo `linux-tutor-video`，這個 repo 只放 prompt 和 `video/seed.mjs`。
+- 決策（使用者要求）：開跑 prompt 分三段，Ch1–9、Ch10–18、Ch19–26。一段做完才做下一段；第 1 段做完 Ch6 會先停，等使用者確認風格。
+- 決策：瓶頸是 Gemini TTS 每天 100 次（2026-12-31 收到的 Tier 1 錯誤），所以一段一個 session，每天預設 90 次，隔天接續。
+- 已驗證：150 回各出現一次、集數和 `chapters.json` 相符、引用的資料夾都存在；`seed.mjs` 打包成功（1813 個檔案、43 MB），沒有找到 API key。
+- 已人工讀過整份內文的章：1–6、13、20、22、25。其他章由撰寫的 subagent 用腳本比對數值，語意沒有第二人複查。
+- 未驗證：雲端還沒跑過；語音辨識模型能不能下載、軟體渲染速度、合併配音是否可用、每日額度何時重置。
+- 下一步：使用者照 `video/README.md` 建立私人 repo 和雲端環境，貼第 1 段。
 
 ## 每堂課的人數和學習排名（2026-12-29 上線，branch `feat/learner-stats` 已合併到 main）
 
@@ -485,6 +497,8 @@ repo 改 public，Pages 用 main 根目錄。取代先前「只留本機」。�
 
 ## Open TODOs
 
+- TODO（等使用者，影片）: 照 `video/README.md` 打包、建立私人 repo、設定雲端環境，再貼 `video/run/part1.md`。
+
 - TODO（等使用者）: 做 `pm/ROBERT-CHECKLIST.md` 的 10 分鐘驗收，並回覆 `pm/INBOX.md`。
 
 - TODO（等使用者決定）: 要不要裝 git pre-push hook，push 前自動執行 `node tools/verify.js push`。現在沒有裝，要自己執行。
@@ -523,6 +537,8 @@ repo 改 public，Pages 用 main 根目錄。取代先前「只留本機」。�
     6. Ch6 圖解頁檢查者、主 agent 各有一次 `rm` 暫存截圖被刪除指令檢查擋下。拿掉 `rm` 後照常完成，暫存檔留在原處。
 
 ## Handoff summary
+
+- 影片（branch `docs/video-prompts`）：prompt 已寫完，未 push，雲端還沒跑過。下一步是使用者照 `video/README.md` 開跑第 1 段。
 
 Read first: `tools/chapter-brief.md`、各章 `codestory/*/progress.md`。
 Current priority: 2026-12-31 的 `sharpen` 稽核修正做完了，等使用者照 `pm/ROBERT-CHECKLIST.md` 驗收。之前：UI 改版和測試補強都已在 2026-12-30 部署，等使用者決定要不要裝 pre-push hook。之前：`feat/learner-stats` 已在 2026-12-29 合併並部署（人數顯示位置同日改過）；同日再部署請求量優化（當時的 Version ID `3d084c53-c52b-4b67-b2ed-0dafa85f1183`），等使用者測 Google 登入與加入排名（見 Open TODOs 第一項）。之前：使用導覽已在 2026-12-28 部署到 Cloudflare，跳步問題已修，`tour.js` 也已和 `zephyr-tutor` 同步。線上網址已改為 https://linux-tutor.robertttbs.workers.dev（`README.md` 已更新並 push），等使用者確認 OAuth 來源。面板拖曳寬度和對話區不搶捲軸都已上線，改版提案已由 PM 拍板並實作（`pm/DECISIONS.md`）。`fix/uiux-and-quiz-sync` 和 `fix/security-hardening` 都已合併並部署，剩手機實機試用，以及開放所有 Google 帳號前的後台設定（見 Open TODOs 的「開放給所有 Google 帳號之前」）。接著完成 `pm/BRIEF.md` 的訪談（用 `/interview`）。發版時留下的事見「2026-12-26：發版前收尾」。26 章和全書補圖都已完成。2026-12-25 複審找到的 16 個 P1 已修，見 `reviews/2026-12-25/README.md`。只剩 Open TODOs 裡等使用者決定的項目。
