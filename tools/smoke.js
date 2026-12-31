@@ -38,7 +38,7 @@ async function round(base, { pages, dist }) {
 async function open(base, pages) {
   const bad = [];
   await browser(async b => {
-    await b.send('Page.addScriptToEvaluateOnNewDocument', { source: `localStorage.setItem('study-count','{"off":true}');localStorage.setItem('tutor:tour','1');window.__bad=[];addEventListener('securitypolicyviolation',e=>__bad.push('CSP 擋掉 '+e.blockedURI),true);addEventListener('error',e=>__bad.push(e.message||'載入失敗 '+(e.target.src||e.target.href)),true);addEventListener('unhandledrejection',e=>__bad.push('未處理的錯誤 '+(e.reason&&e.reason.message||e.reason)))` });
+    await b.send('Page.addScriptToEvaluateOnNewDocument', { source: `localStorage.setItem('study-count','{"consent":"no"}');localStorage.setItem('tutor:tour','1');window.__bad=[];addEventListener('securitypolicyviolation',e=>__bad.push('CSP 擋掉 '+e.blockedURI),true);addEventListener('error',e=>__bad.push(e.message||'載入失敗 '+(e.target.src||e.target.href)),true);addEventListener('unhandledrejection',e=>__bad.push('未處理的錯誤 '+(e.reason&&e.reason.message||e.reason)))` });
     for (const [p, want] of pages ? [['codestory/', '[data-tp-top]'], [`${LESSON}.html`, '.tq'], [`${VIZ}.html`, 'svg']] : [['', '[data-ch] .tp-n'], [LESSON, '.tq'], [VIZ, 'svg'], ['settings', '#rank-box *']]) {
       try {
         await b.open(new URL(p, base).href, { width: 1280, theme: 'light' });

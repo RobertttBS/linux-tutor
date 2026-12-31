@@ -14,6 +14,16 @@ Last meaningful update: 2026-12-31（`sharpen` 稽核修正）；2026-12-28（`f
 Current milestone: 無
 Current blocking issue: 無
 
+## 人數和排名換成先問再算的新版（2026-12-31，branch `feat/learner-stats-v2`，還沒合併、沒部署）
+
+原稿是 tutor-template `5c73f5a`，使用者說「搬到三個 repo」。
+- 內容：讀者第一次打開一回時先問「可以把你算進每堂課的人數嗎？」，同意才產生編號、才送出；設定頁可以取消，取消或清除裝置會刪掉伺服器上的編號。已經加總的人數不扣。第一版留下的編號不算同意，會重新問。
+- `worker/app.mjs` 改成先扣額度再查、排名用 `boards` 快照，讀取量有上限；每日上限依 `SITES`（3）分攤：2,000 筆上過或上完、333 次登入或改暱稱、1,000 筆排名紀錄。
+- 遠端的 `fix/stats-limits-three-sites` 是同一件事的舊做法，這個 branch 取代它，不要再合併它。
+- 部署順序：先對共用的 D1 套用一次 `0002_boards.sql`，再部署三個網站。都要使用者同意。
+- 未驗證（雲端沒有 Chrome 和 wrangler）：瀏覽器測試、真的 D1、真的 Google 登入。
+- `site/README.md` 要求的升級測試（有舊資料的資料庫套用 `0002` 後還能用）已補在 `tutor/test/stats.test.js`。
+
 ## 每堂課的人數和學習排名（2026-12-29 上線，branch `feat/learner-stats` 已合併到 main）
 
 使用者要求，和 `zephyr-tutor` 的同名 branch 一起改。規格在 `tutor/SPEC.md` §14，部署步驟在 `site/README.md`。

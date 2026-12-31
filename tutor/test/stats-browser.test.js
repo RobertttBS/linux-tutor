@@ -1,4 +1,4 @@
-// 設定頁的學習排名，在真的 Chrome 走一次：加入、暱稱重複、改名、前 10 名、登出、退出。
+// 人數的同意和設定頁的學習排名，在真的 Chrome 走一次：先問再算、取消、加入、暱稱重複、改名、前 10 名、登出、退出。
 // 伺服器是真的 worker/app.mjs 接 SQLite；Google 的登入按鈕和公鑰是假的，不連網。
 'use strict';
 const test = require('node:test');
@@ -38,7 +38,7 @@ async function rig(t, net = {}) {
   // 名單上原本就有 11 個人。第一個的暱稱是伺服器現在不會收的，頁面仍然要當成文字
   const add = DB.raw.prepare('INSERT INTO players (site, id, nickname, nick_key, finished, reached) VALUES (?, ?, ?, ?, ?, ?)');
   for (let i = 0; i < 11; i++) add.run('linux', `p${i}`, i ? `讀者${i}` : XSS, `讀者${i}`, 30 - i, i);
-  return { url: `http://localhost:${s.address().port}`, credential, calls, mine: () => DB.raw.prepare("SELECT nickname, finished FROM players WHERE id NOT LIKE 'p%'").all().map(r => ({ ...r })), sessions: () => DB.raw.prepare('SELECT COUNT(*) AS n FROM sessions').get().n, finishes: () => DB.raw.prepare('SELECT COUNT(*) AS n FROM finishes').get().n };
+  return { url: `http://localhost:${s.address().port}`, credential, calls, mine: () => DB.raw.prepare("SELECT nickname, finished FROM players WHERE id NOT LIKE 'p%'").all().map(r => ({ ...r })), sessions: () => DB.raw.prepare('SELECT COUNT(*) AS n FROM sessions').get().n, clear: () => DB.raw.exec('DELETE FROM visits'), visits: () => DB.raw.prepare('SELECT lesson, done FROM visits').all().map(r => [r.lesson, r.done]), finishes: () => DB.raw.prepare('SELECT COUNT(*) AS n FROM finishes').get().n };
 }
 
 test('網站版：排名的加入、暱稱重複、改名、前 10 名、登出和退出', { skip, timeout: 90000 }, async t => {
@@ -68,6 +68,47 @@ test('網站版：排名的加入、暱稱重複、改名、前 10 名、登出�
 
     await press('退出排名'); assert.equal(r.mine().length, 1, '要按第二次'); await press('確定退出排名？再按一次'); await has('已經退出');
     assert.deepEqual([r.mine(), r.sessions(), r.finishes(), await token()], [[], 0, 0, null]); assert.ok(r.calls.includes('POST /api/rank/leave'));
+  });
+});
+
+test('網站版：人數要先問，同意才送；設定頁可以取消，清除會刪掉伺服器上的編號', { skip, timeout: 90000 }, async t => {
+  const r = await rig(t), id = site.LESSONS[0], page = `${r.url}/codestory/${id}`, PHONE = { width: 390, height: 844, theme: 'light' };
+  const posts = () => r.calls.filter(c => /^POST/.test(c)), wait = ms => new Promise(x => setTimeout(x, ms));
+  await browser(async b => {
+    const until = async (f, what) => { for (let i = 0; i < 200; i++) { if (typeof f === 'string' ? await b.js(f) : f()) return; await wait(50); } throw new Error(`等不到：${what}\n${r.calls}`); };
+    const press = s => until(`(()=>{const e=[...document.querySelectorAll('button')].find(e=>e.textContent===${q(s)}&&!e.disabled);e?.click();return !!e})()`, `按鈕「${s}」`);
+    const flat = async what => assert.ok(await b.js(`document.documentElement.scrollWidth<=innerWidth`), `${what}：左右超出畫面`), text = s => `document.querySelector(${q(s)})?.innerText||''`;
+    const answer = () => b.js(`document.querySelector('.tq-opt').click()`), stored = () => b.js(`localStorage.getItem('study-count')`);
+    // 一秒當成 10 毫秒，不用真的等 30 秒
+    await b.send('Page.addScriptToEvaluateOnNewDocument', { source: `localStorage.setItem('tutor:tour','1');{const f=window.setInterval;window.setInterval=(g,ms,...a)=>f(g,ms===1000?10:ms,...a)}` });
+
+    // 沒回答：停再久、作答，都不送也不記
+    await b.open(page, PHONE); await until(`!!document.querySelector('.sc-ask button')`, '詢問'); await flat('詢問'); await answer(); await wait(2200);
+    assert.deepEqual([posts(), r.visits(), await stored()], [[], [], null]);
+    assert.deepEqual(await b.js(`[...document.querySelectorAll('.sc-ask button')].map(e=>[e.className,e.getBoundingClientRect().height>=40])`), [['tq-btn quiet', true], ['tq-btn quiet', true]], '兩個選擇一樣明顯，手機按得到');
+    assert.equal(await b.js(`document.querySelector('.sc-ask a').getAttribute('href')`), '/privacy');
+
+    // 不要：不再問，也不送
+    await press('不要'); await until(`(${text('.sc-ask')}).includes('不會算進去')`, '回覆'); await b.open(page, PHONE); await wait(800);
+    assert.deepEqual([posts(), await stored(), await b.js(`!!document.querySelector('.sc-ask')`)], [[], '{"consent":"no"}', false]);
+
+    // 設定頁：預設沒勾。勾了才開始算，30 秒到就送
+    await b.open(`${r.url}/settings`, PHONE); await until(`!!document.querySelector('.sc-off input')`, '勾選'); assert.equal(await b.js(`document.querySelector('.sc-off input').checked`), false); await flat('設定頁');
+    await b.js(`document.querySelector('.sc-off input').click()`); assert.deepEqual(posts(), []);
+    await b.open(page, PHONE); await until(() => r.visits().length === 1, '30 秒後送出'); await until(`(${text('.hero')}).includes('1 人上過')`, '人數'); assert.deepEqual(r.visits(), [[id, 0]]);
+
+    // 取消：伺服器上的編號刪掉，人數不扣；之後不送
+    await b.open(`${r.url}/settings`, PHONE); await until(`document.querySelector('.sc-off input')?.checked`, '有勾'); await b.js(`document.querySelector('.sc-off input').click()`);
+    await until(`(${text('#rank-box')}).includes('紀錄也刪掉了')`, '說明'); assert.deepEqual([r.visits(), await stored()], [[], '{"consent":"no"}']);
+
+    // 頁面上按「算我一個」再作答；全部清除之後重新問
+    await b.js(`localStorage.removeItem('study-count')`); await b.open(`${r.url}/settings`, PHONE); await until(`!!document.querySelector('.sc-off input')`, '勾選'); assert.equal(await b.js(`document.querySelector('.sc-off input').checked`), false, '還沒答過也不預先勾選');
+    // 刪除失敗要老實說
+    await b.js(`document.querySelector('.sc-off input').click()`); await b.open(page, PHONE); await until(() => r.visits().length === 1, '再送一次'); await b.open(`${r.url}/settings`, PHONE); await until(`document.querySelector('.sc-off input')?.checked`, '有勾');
+    await b.js(`window.fetch=async()=>{throw new TypeError('斷線')};document.querySelector('.sc-off input').click()`); await until(`(${text('#rank-box')}).includes('現在連不上')`, '刪除失敗的說明'); assert.equal(r.visits().length, 1);
+    await b.js(`localStorage.removeItem('study-count')`); r.clear(); await b.open(page, VIEW); await press('算我一個'); await answer(); await until(() => r.visits().length === 1, '作答後送出');
+    await b.open(`${r.url}/settings`, VIEW); await press('全部清除'); await press('確定全部清除？再按一次'); await until(() => r.visits().length === 0, '清除後刪掉');
+    await until(`localStorage.getItem('study-count')===null`, '編號也不見'); await b.open(page, VIEW); await until(`!!document.querySelector('.sc-ask button')`, '重新問');
   });
 });
 

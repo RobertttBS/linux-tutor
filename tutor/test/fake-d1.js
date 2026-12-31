@@ -8,12 +8,13 @@ const { DatabaseSync } = require('node:sqlite');
 function fakeD1() {
   const db = new DatabaseSync(':memory:'), dir = path.join(__dirname, '..', '..', 'worker', 'migrations');
   for (const f of fs.readdirSync(dir).sort()) db.exec(fs.readFileSync(path.join(dir, f), 'utf8'));
-  const state = { fail: false, writes: 0 };
+  const state = { fail: false, writes: 0, rows: 0, log: [] }; // rows：讀出幾列；log：跑過的 SQL
   const run = (sql, args) => {
     if (state.fail) throw new Error('D1_ERROR: exceeded daily limit');
     // node:sqlite 不收多給的編號參數，D1 也不收，所以照編號放進去，少了或多了都會出錯
     const rows = db.prepare(sql).all(Object.fromEntries(args.map((v, i) => [`?${i + 1}`, v])));
     if (!/^\s*SELECT/i.test(sql)) state.writes += db.prepare('SELECT changes() AS n').get().n;
+    state.rows += rows.length; state.log.push(sql);
     return rows.map(r => ({ ...r }));
   };
   const stmt = (sql, args = []) => ({ bind: (...a) => stmt(sql, a), sql, args,

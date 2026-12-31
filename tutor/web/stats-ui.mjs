@@ -1,4 +1,4 @@
-// 每堂課的人數和學習排名：畫面。zephyr-tutor 和 linux-tutor 共用這個檔，兩邊要逐字相同。
+// 每堂課的人數和學習排名：畫面。每個 tutor 的這個檔都要逐字相同。
 // 暱稱是別人取的，一律用 textContent 放進頁面。伺服器連不上時，整塊都不出現。
 import { countText, rankText } from './stats.mjs';
 
@@ -9,10 +9,18 @@ const link = (text, href, cls = '') => el('a', { href, textContent: text, classN
 const TOP = v => el('ol', { className: 'sc-top' }, ...v.top.map(p => el('li', { className: p.me ? 'me' : '' }, el('span', { className: 'n', textContent: `第 ${p.rank} 名` }), el('span', { className: 'who', textContent: p.me ? `${p.nickname}（你）` : p.nickname }), el('span', { textContent: `${p.finished} 堂` }))));
 
 /** 教材頁。done()：這一回上完了沒；onProgress(f)：作答或進度有變時呼叫 f */
-export async function lessonPage({ stats, id, done, onProgress, settings }) {
+export async function lessonPage({ stats, id, done, onProgress, settings, privacy }) {
   const hero = document.querySelector('.hero'), line = el('p', { className: 'sc', hidden: true });
   hero?.append(line);
   const draw = async () => { const all = await stats.counts(), text = all ? countText(all[id]) : ''; line.textContent = text && `這一回：${text}`; line.hidden = !text; };
+  /** 還沒答過就問。答了才開始算，兩個選擇一樣明顯 */
+  function ask() {
+    const box = el('div', { className: 'sc-ask', role: 'group', ariaLabel: '要不要算進人數' }), row = el('div', { className: 'row' }), end = text => { box.replaceChildren(el('p', { className: 'sc', role: 'status', tabIndex: -1, textContent: text })); box.firstChild.focus({ preventScroll: true }); };
+    row.append(button('算我一個', async () => { if (!stats.agree()) return end('這個瀏覽器不能存資料，所以沒有算進去。'); end('謝謝，會算進人數。可以隨時在設定取消。'); await check(); }, 'quiet'),
+      button('不要', async () => { end('好，不會算進去。'); await stats.refuse(); }, 'quiet'));
+    box.append(el('p', {}, '可以把你算進每堂課的人數嗎？同意才會送出：一個隨機編號、哪一回、上過還是上完。', link('隱私說明', privacy)), row);
+    hero?.append(box);
+  }
   let started = false, told = false, seconds = 0;
   async function check() {
     if (!started) return;
@@ -35,6 +43,7 @@ export async function lessonPage({ stats, id, done, onProgress, settings }) {
   let wait; // 課堂的結果要先寫進瀏覽器，等一下再看
   onProgress(() => { clearTimeout(wait); wait = setTimeout(check, 1500); });
   await draw();
+  if (stats.consent === 'ask' && stats.remembers && await stats.counts()) ask(); // 連不上伺服器時不問
   await stats.flush(); // 上次沒送成的
   await draw();
 }
@@ -60,9 +69,14 @@ export async function listPage({ stats, rows, card, settings }) {
 export async function settingsPage({ stats, box, clientId, google }) {
   const say = (text, bad) => { msg.textContent = text; msg.className = bad ? 'sc-msg err' : 'sc-msg'; };
   const msg = el('p', { className: 'sc-msg', role: 'status' }), body = el('div');
-  const off = el('input', { type: 'checkbox', checked: stats.off });
-  off.addEventListener('change', () => { stats.off = off.checked; say(off.checked ? '之後不會再把這個瀏覽器算進人數。以前算過的會留在人數裡，不會扣掉。' : '之後會把這個瀏覽器算進人數。'); });
-  box.replaceChildren(body, msg, el('label', { className: 'sc-off' }, off, ' 不要把這個瀏覽器算進每堂課的人數'));
+  const count = el('input', { type: 'checkbox', checked: stats.consent === 'yes' });
+  count.addEventListener('change', async () => {
+    if (count.checked) { count.checked = stats.agree(); return count.checked ? say('之後會把這個瀏覽器算進人數。') : say('這個瀏覽器不能存資料，所以不會算進去。', true); }
+    const gone = await stats.refuse();
+    say(gone ? '不會再算進去，伺服器上這個編號的紀錄也刪掉了。已經加總的人數不會扣。' : '不會再算進去。伺服器現在連不上，你之後打開網站時會再試，直到這個編號的紀錄刪掉為止。', !gone);
+  });
+  box.replaceChildren(body, msg, el('label', { className: 'sc-off' }, count, ' 把這個瀏覽器算進每堂課的人數'));
+  stats.flush(); // 剛按過「全部清除」的，把伺服器上的紀錄也刪掉
   /** 做到一半不能再按；沒做成就說原因 */
   const run = (b, f) => {
     const before = stats.member; b.disabled = true; say('');
@@ -101,6 +115,6 @@ export async function settingsPage({ stats, box, clientId, google }) {
     place.textContent = '';
     id.renderButton(place, { theme: 'outline', size: 'large', text: 'continue_with', locale: 'zh_TW' });
   }
-  document.addEventListener('tutor:wiped', () => { off.checked = stats.off; draw(); });
+  document.addEventListener('tutor:wiped', () => { count.checked = stats.consent === 'yes'; draw(); });
   await draw();
 }
