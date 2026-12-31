@@ -15,7 +15,10 @@ const { GEMINI } = require('../tutor/web/core/course.mjs');
 
 // 來源資料夾 → 可以發佈的副檔名。這裡沒列的一律不發佈
 const ALLOW = [['codestory', /\.html$/], ['codeviz', /\.html$/], ['tutor/web', /\.(js|mjs|css)$/]];
-const LEGAL = ['LICENSE', 'LICENSES/MIT', 'LICENSES/GPL-2.0', 'LICENSES/CC-BY-SA-4.0'];
+const LEGAL = ['LICENSE', 'LICENSES/MIT', 'LICENSES/GPL-2.0', 'LICENSES/CC-BY-SA-4.0', 'LICENSES/OFL-1.1'];
+/** 視覺風格：每一頁多載入一個樣式檔，HTML 和程式都不變。只有網站版有，media="screen" 讓列印維持原樣。設成 '' 就回到原本的樣子 */
+const SKIN = 'metro';
+const SKIN_FILE = /^[\w-]+\.(css|svg|woff2)$/;
 const PAGES = { 'index.html': ['Linux 核心導讀', 'home'], 'settings.html': ['設定', 'settings'], 'privacy.html': ['隱私說明', 'privacy'], '404.html': ['找不到這一頁', '404'] };
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const safeJson = o => JSON.stringify(o).replace(/</g, '\\u003c').replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029');
@@ -59,7 +62,8 @@ const cleanLinks = s => s.replace(/(\bhref(?:=|"\s*:\s*)\\?")([^"\\:?#]*)\.html(
 /** 標成網站版，並加上這一頁的 CSP */
 function finish(html, kind, site, rel) {
   const once = (s, re, to) => { if (!re.test(s)) throw new Error(`${rel} 找不到 ${re}，頁面樣板可能改了`); return s.replace(re, to); };
-  const out = once(cleanLinks(html), /<html lang="zh-Hant"/, '<html lang="zh-Hant" data-tutor="static"');
+  const dressed = SKIN ? once(html, /<\/head>/, `<link rel="stylesheet" href="/site/skins/${SKIN}/skin.css" media="screen">\n</head>`) : html;
+  const out = once(cleanLinks(dressed), /<html lang="zh-Hant"/, '<html lang="zh-Hant" data-tutor="static"');
   return once(out, /<meta charset="utf-8">/i, m => `${m}\n<meta http-equiv="Content-Security-Policy" content="${esc(csp(out, kind, site))}">\n<link rel="icon" href="data:,">`); // 沒有圖示時，瀏覽器會自己去要 /favicon.ico，每次都用掉一次 Worker 的額度
 }
 
@@ -78,10 +82,12 @@ const ASSET = /^(tutor\/web|site)\/.+\.(m?js|css)$/;
 /** 引用的寫法：HTML 標籤，以及程式裡引號包住的 './x.mjs'、'../core/x.mjs'、'tutor/web/x.mjs' */
 const TAG_REF = /(<(?:script|link)\b[^>]*?\s(?:src|href)=")((?:[./]*\/)?(?:tutor\/web|site)\/[\w/-]+\.(?:m?js|css))(\?v=\w+)?(?=")/g;
 const CODE_REF = /(['"`])((?:\.\.?\/|\/?tutor\/web\/)[\w./-]*\.(?:m?js|css))(\?v=\w+)?(?=\1)/g;
-const refs = f => (f.endsWith('.html') ? TAG_REF : /\.m?js$/.test(f) && ASSET.test(f) ? CODE_REF : null);
+/** 風格的樣式檔引用的圖和字型 */
+const CSS_REF = /(url\()([\w-]+\.(?:svg|woff2))(\?v=\w+)?(?=\))/g, isSkin = f => f.startsWith('site/skins/');
+const refs = f => (f.endsWith('.html') ? TAG_REF : /\.m?js$/.test(f) && ASSET.test(f) ? CODE_REF : isSkin(f) && f.endsWith('.css') ? CSS_REF : null);
 function versioned(dir) {
   const files = walk(dir).sort(), read = f => fs.readFileSync(path.join(dir, f), 'utf8'), sum = crypto.createHash('sha256');
-  for (const f of files.filter(f => ASSET.test(f))) sum.update(`${f}\0${read(f)}\0`);
+  for (const f of files.filter(f => ASSET.test(f) || isSkin(f))) sum.update(`${f}\0`).update(fs.readFileSync(path.join(dir, f))).update('\0');
   const v = `?v=${sum.digest('hex').slice(0, 12)}`;
   for (const f of files) { const re = refs(f); if (re) { const old = read(f), text = old.replace(re, `$1$2${v}`); if (text !== old) fs.writeFileSync(path.join(dir, f), text); } }
 }
@@ -143,7 +149,7 @@ function chapters(lessons) {
 /** 發佈前的最後檢查：只能有預期的檔案，內容不能有金鑰，站內連結都要找得到 */
 function audit(out) {
   const files = walk(out), has = new Set(files), bad = [], versions = new Set();
-  const okPath = /^(index|settings|privacy|404)\.html$|^_headers$|^LICENSE$|^LICENSES\/[\w.-]+$|^site\/(theme\.js|site\.css)$|^(codestory|codeviz)\/([\w-]+\/)?[\w-]+\.html$|^tutor\/web\/([\w-]+\/)*[\w-]+\.(js|mjs|css)$|^tutor\/bank\/[\w-]+\/[\w-]+\.json$/;
+  const okPath = /^(index|settings|privacy|404)\.html$|^_headers$|^LICENSE$|^LICENSES\/[\w.-]+$|^site\/(theme\.js|site\.css)$|^site\/skins\/[\w-]+\/[\w-]+\.(css|svg|woff2)$|^(codestory|codeviz)\/([\w-]+\/)?[\w-]+\.html$|^tutor\/web\/([\w-]+\/)*[\w-]+\.(js|mjs|css)$|^tutor\/bank\/[\w-]+\/[\w-]+\.json$/;
   const secret = [/AIza[\w-]{35}/, /\bAQ\.[\w-]{20,}/, /GOCSPX-[\w-]{20,}/, /ya29\.[\w-]{20,}/, /-----BEGIN [A-Z ]*PRIVATE KEY/, /\bgh[pousr]_\w{36}/];
   for (const f of files) {
     if (!okPath.test(f)) bad.push(`${f} 不在可發佈的清單`);
@@ -186,6 +192,7 @@ function build({ out = path.join(REPO, 'dist'), site = {} } = {}) {
   write('_headers', fs.readFileSync(path.join(REPO, 'site', '_headers')));
   write('site/theme.js', fs.readFileSync(path.join(REPO, 'site', 'theme.js')));
   write('site/site.css', tokens(REPO) + fs.readFileSync(path.join(REPO, 'site', 'site.css'), 'utf8'));
+  if (SKIN) for (const f of fs.readdirSync(path.join(REPO, 'site/skins', SKIN)).filter(f => SKIN_FILE.test(f))) write(`site/skins/${SKIN}/${f}`, fs.readFileSync(path.join(REPO, 'site/skins', SKIN, f)));
   for (const [file, [title, name]] of Object.entries(PAGES)) {
     const body = fs.readFileSync(path.join(REPO, 'site', `${name}.html`), 'utf8').replace('{{chapters}}', () => chapters(lessons));
     write(file, finish(shell(name, title, body, lessons), { home: 'lesson', settings: 'settings' }[name] || 'plain', site, file));
@@ -204,7 +211,7 @@ function serve(root, port = 0) {
     if (/^\//.test(l)) rules.push([l.trim(), []]);
     else if (/^\s+\S/.test(l)) { const i = l.indexOf(':'); rules.at(-1)[1].push([l.slice(0, i).trim(), l.slice(i + 1).trim()]); }
   }
-  const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json' };
+  const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.woff2': 'font/woff2' };
   const files = new Set(walk(root));
   const s = http.createServer((req, res) => {
     const u = new URL(req.url, 'http://x'), p = decodeURIComponent(u.pathname), rel = p.slice(1);
@@ -226,4 +233,4 @@ if (require.main === module) {
     if (process.argv.includes('--serve')) serve(r.out, 4180).then(() => console.log('預覽：http://localhost:4180/'));
   } catch (e) { console.error(e.message); process.exitCode = 1; }
 }
-module.exports = { parts, build, audit, serve, csp, walk };
+module.exports = { SKIN, parts, build, audit, serve, csp, walk };

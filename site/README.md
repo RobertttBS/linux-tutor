@@ -20,6 +20,14 @@ node tools/verify.js deploy    # 部署前：再加上工作目錄要乾淨，�
 
 預覽時貼上真的 key，就會真的連到 Google 並計費。
 
+## 視覺風格
+
+網站版用「路線圖」風格。`tools/build-site.js` 的 `SKIN` 決定用哪一個，設成 `''` 就回到原本的樣子。
+
+- 顏色：改 `site/skins/metro/palette.json`，再執行 `node tools/skin-tokens.js`。
+- 首頁的路線圖：改 `tools/home-map.py`，再執行 `python3 tools/home-map.py`。
+- 其他樣式：直接改 `site/skins/metro/skin.css`。
+
 ## 部署前要準備
 
 1. **Cloudflare 帳號和網域**。網域的 DNS 要由 Cloudflare 管理。
