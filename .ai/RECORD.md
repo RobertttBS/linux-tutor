@@ -11,9 +11,11 @@ Last meaningful update: 2026-12-31（`sharpen` 稽核修正）；2026-12-28（`f
 2026-12-30（UI 改版 T01、T02、T03：小結的主按鈕是下一回、打開家教選好正在讀的那一節、首頁章節分九部加副標）。決定和「以後再做」的項目在 `pm/DECISIONS.md`，取代 `reviews/2026-12-27-uiux/README.md` 的 5 項提案。commit `65089b7` 已合併到 main、push 並部署，現行 Version ID `6f7fef01-79ee-4956-b58c-8114cd92cb5b`；`verify.js deploy` 和 `smoke.js` 都通過。回滾就退到 `3d084c53-c52b-4b67-b2ed-0dafa85f1183`。
 2026-12-30（教材製作 skills 收進 `.claude/skills/`，雲端 session 可用）。用法、依賴和修改看 `.claude/skills/README.md`，納入與不納入的理由看 `pm/DECISIONS.md`。`tools/code-story`、`tools/code-walkthrough` 保留專案版，用 symlink 提供給 Skill 工具。沒有改教材和網站，不需要部署。真正的雲端環境還沒試過。
 2026-12-31（`pm/sharpen-2026-12-31`：`sharpen` 稽核的 5 項），見「sharpen 稽核修正」。
-2027-01-01（分支盤點）：`feat/visual-styles`、`feat/auto-deploy`、`docs/video-prompts` 已合併到 main、push（`5901191`）並部署。現行 Version ID `6b82c161-f4c8-4f5b-8e4d-e2aebed1219a`，回滾就退到 `9f09fde9-45cc-437a-8350-2606a31c30e3`。
+2027-01-01（分支盤點）：`feat/visual-styles`、`feat/auto-deploy`、`docs/video-prompts` 已合併到 main、push（`5901191`）並部署。當時的 Version ID `6b82c161-f4c8-4f5b-8e4d-e2aebed1219a`。
   - 已驗證：不開瀏覽器 404 項、瀏覽器 65 項、題庫、254 頁、`check-worker.js` 78 項都是 0 失敗（`verify.js deploy` 的各項拆開平行跑）；部署後 `smoke.js` 452 個檔案、0 個問題。
-  - 保留不合併：`feat/learner-stats-v2`，要先對三站共用的正式 D1 套用 `0002_boards.sql`（2027-01-01 查過，還沒套用），這一步等使用者同意。`feat/stats-consent`（同功能的另一版，`worker/app.mjs` 相同）和 `fix/stats-limits-three-sites` 由它取代，不要合併。合併 v2 時，把 `feat/stats-consent` 的 `775d752`（測試時序修正）一起帶進來。
+2027-01-01（人數先問再算，使用者核准）：對共用 D1 套用 `0002_boards.sql`，合併 `feat/learner-stats-v2` 和 `775d752`，push（`0de9d14`）並部署。現行 Version ID `666eaa32-c2f5-4bc1-9482-9de00a35d81e`，回滾就退到 `6b82c161-f4c8-4f5b-8e4d-e2aebed1219a`（資料庫不用退）。細節見「人數和排名換成先問再算的新版」。
+  - 決策（使用者 2027-01-01）：維持手動部署，不接 Cloudflare 自動部署。
+  - `feat/stats-consent` 和 `fix/stats-limits-three-sites` 已被取代，不要合併。
 2026-12-31（26 章教學影片的雲端製作 prompt，2027-01-01 合併到 main），見「教學影片 prompt」。沒有改教材和網站，不需要部署。
 Current milestone: 無
 Current blocking issue: 無
@@ -40,14 +42,17 @@ Current blocking issue: 無
 - 未驗證：雲端還沒跑過；語音辨識模型能不能下載、軟體渲染速度、一段要做多久、每日額度何時重置。
 - 下一步：使用者照 `video/README.md` 建立私人 repo 和雲端環境，貼第 1 段。
 
-## 人數和排名換成先問再算的新版（2026-12-31，branch `feat/learner-stats-v2`，還沒合併、沒部署）
+## 人數和排名換成先問再算的新版（2026-12-31，2027-01-01 合併並部署）
 
 原稿是 tutor-template `5c73f5a`，使用者說「搬到三個 repo」。
 - 內容：讀者第一次打開一回時先問「可以把你算進每堂課的人數嗎？」，同意才產生編號、才送出；設定頁可以取消，取消或清除裝置會刪掉伺服器上的編號。已經加總的人數不扣。第一版留下的編號不算同意，會重新問。
 - `worker/app.mjs` 改成先扣額度再查、排名用 `boards` 快照，讀取量有上限；每日上限依 `SITES`（3）分攤：2,000 筆上過或上完、333 次登入或改暱稱、1,000 筆排名紀錄。
 - 遠端的 `fix/stats-limits-three-sites` 是同一件事的舊做法，這個 branch 取代它，不要再合併它。
-- 部署順序：先對共用的 D1 套用一次 `0002_boards.sql`，再部署三個網站。都要使用者同意。
-- 未驗證（雲端沒有 Chrome 和 wrangler）：瀏覽器測試、真的 D1、真的 Google 登入。
+- `0002_boards.sql` 已在 2027-01-01 02:17（台灣時間）對共用 D1 套用，**另外兩個 repo 不要再套用**。`boards` 表和 `players_rank` 索引都在；套用前後 `counts`、`visits`、`players`、`finishes`、`sessions` 相同，舊紀錄沒有刪除。套用前的還原書籤：`00000020-00000000-00005152-da8cbba9fbc4e555a6d88a35d5ba5ee5`（D1 time travel，免費方案保留 7 天）。
+- 已驗證：不開瀏覽器 414 項、瀏覽器 66 項、254 頁、`check-worker.js` 83 項都是 0 失敗；線上 `smoke.js` 452 個檔案、`GET /api/stats` 200、沒登入的 `GET /api/rank` 401。
+- 「兩個 repo 共用的檔案逐字相同」在本機會失敗，直到 `zephyr_tutor` 的 `main` 合併它自己的 `feat/learner-stats-v2`。用 zephyr 那個 branch（`bd3c30d`）的暫存副本跑過，全過。
+- 線上已用瀏覽器確認：會先詢問，停 36 秒沒回答時沒有產生編號，也沒有送出。
+- 未驗證：線上真的按「同意」寫入和取消、真的 Google 登入與排名、每日排程。
 - `site/README.md` 要求的升級測試（有舊資料的資料庫套用 `0002` 後還能用）已補在 `tutor/test/stats.test.js`。
 
 ## 每堂課的人數和學習排名（2026-12-29 上線，branch `feat/learner-stats` 已合併到 main）
@@ -528,9 +533,9 @@ repo 改 public，Pages 用 main 根目錄。取代先前「只留本機」。�
 
 ## Open TODOs
 
-- TODO（等使用者同意）: 對共用 D1 套用 `0002_boards.sql`，再合併 `feat/learner-stats-v2` 並部署三個網站。舊的 `visits` 要不要刪，另外決定。
+- TODO: `zephyr_tutor` 和 `algorithm-tutor` 各自合併並部署 `feat/learner-stats-v2`（資料庫已更新，不用再套用）。
 
-- TODO（選做，等使用者決定）: 照 `docs/auto-deploy.md` 把 Cloudflare Workers Builds 接上。
+- TODO（等使用者決定）: 舊版留下的 `visits`（linux、zephyr 各 1 筆）要不要刪。
 - TODO（等使用者，影片）: 照 `video/README.md` 打包、建立私人 repo、設定雲端環境，再貼 `video/run/part1.md`。
 
 - TODO（等使用者）: 做 `pm/ROBERT-CHECKLIST.md` 的 10 分鐘驗收，並回覆 `pm/INBOX.md`。
@@ -575,6 +580,6 @@ repo 改 public，Pages 用 main 根目錄。取代先前「只留本機」。�
 - 影片：prompt 已寫完並合併，雲端還沒跑過。下一步是使用者照 `video/README.md` 開跑第 1 段。
 
 Read first: `tools/chapter-brief.md`、各章 `codestory/*/progress.md`。
-Current priority: 三個分支已在 2027-01-01 合併並部署，人數新版（`feat/learner-stats-v2`）等使用者同意套用 `0002`，見 `Current state`。之前：2026-12-31 的 `sharpen` 稽核修正做完了，等使用者照 `pm/ROBERT-CHECKLIST.md` 驗收。之前：UI 改版和測試補強都已在 2026-12-30 部署，等使用者決定要不要裝 pre-push hook。之前：`feat/learner-stats` 已在 2026-12-29 合併並部署（人數顯示位置同日改過）；同日再部署請求量優化（當時的 Version ID `3d084c53-c52b-4b67-b2ed-0dafa85f1183`），等使用者測 Google 登入與加入排名（見 Open TODOs 第一項）。之前：使用導覽已在 2026-12-28 部署到 Cloudflare，跳步問題已修，`tour.js` 也已和 `zephyr-tutor` 同步。線上網址已改為 https://linux-tutor.robertttbs.workers.dev（`README.md` 已更新並 push），等使用者確認 OAuth 來源。面板拖曳寬度和對話區不搶捲軸都已上線，改版提案已由 PM 拍板並實作（`pm/DECISIONS.md`）。`fix/uiux-and-quiz-sync` 和 `fix/security-hardening` 都已合併並部署，剩手機實機試用，以及開放所有 Google 帳號前的後台設定（見 Open TODOs 的「開放給所有 Google 帳號之前」）。接著完成 `pm/BRIEF.md` 的訪談（用 `/interview`）。發版時留下的事見「2026-12-26：發版前收尾」。26 章和全書補圖都已完成。2026-12-25 複審找到的 16 個 P1 已修，見 `reviews/2026-12-25/README.md`。只剩 Open TODOs 裡等使用者決定的項目。
+Current priority: 三個分支已在 2027-01-01 合併並部署，人數新版（`feat/learner-stats-v2`）同日也已上線，見 `Current state`。之前：2026-12-31 的 `sharpen` 稽核修正做完了，等使用者照 `pm/ROBERT-CHECKLIST.md` 驗收。之前：UI 改版和測試補強都已在 2026-12-30 部署，等使用者決定要不要裝 pre-push hook。之前：`feat/learner-stats` 已在 2026-12-29 合併並部署（人數顯示位置同日改過）；同日再部署請求量優化（當時的 Version ID `3d084c53-c52b-4b67-b2ed-0dafa85f1183`），等使用者測 Google 登入與加入排名（見 Open TODOs 第一項）。之前：使用導覽已在 2026-12-28 部署到 Cloudflare，跳步問題已修，`tour.js` 也已和 `zephyr-tutor` 同步。線上網址已改為 https://linux-tutor.robertttbs.workers.dev（`README.md` 已更新並 push），等使用者確認 OAuth 來源。面板拖曳寬度和對話區不搶捲軸都已上線，改版提案已由 PM 拍板並實作（`pm/DECISIONS.md`）。`fix/uiux-and-quiz-sync` 和 `fix/security-hardening` 都已合併並部署，剩手機實機試用，以及開放所有 Google 帳號前的後台設定（見 Open TODOs 的「開放給所有 Google 帳號之前」）。接著完成 `pm/BRIEF.md` 的訪談（用 `/interview`）。發版時留下的事見「2026-12-26：發版前收尾」。26 章和全書補圖都已完成。2026-12-25 複審找到的 16 個 P1 已修，見 `reviews/2026-12-25/README.md`。只剩 Open TODOs 裡等使用者決定的項目。
 Do not repeat: 不要用 `~/Desktop/linux` 當原始碼；不要重寫 progress.md 標完成的回。
-Next action: 使用者決定要不要對共用 D1 套用 `0002_boards.sql`（同意後合併 `feat/learner-stats-v2` 並部署）。章節完成條件：SPEC §5，且經沒寫過它的 subagent 審查、P1 修完、README 有連結。
+Next action: 在 `zephyr_tutor` 合併並部署它的 `feat/learner-stats-v2`，再回本 repo 執行 `node tools/verify.js quick`，跨 repo 比對要恢復全過。章節完成條件：SPEC §5，且經沒寫過它的 subagent 審查、P1 修完、README 有連結。
