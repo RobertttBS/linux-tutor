@@ -69,6 +69,8 @@ node tools/smoke.js https://linux-tutor.robertttbs.workers.dev
 
 `smoke.js` 只讀不寫，把線上和 `dist/` 逐檔比對。部署後約 1 分鐘內新舊版本會交錯，它最多重試 3 分鐘。有問題就照下面的步驟回滾。
 
+也可以讓 push 到 `main` 就自動部署，設定和回滾看 [docs/auto-deploy.md](../docs/auto-deploy.md)。
+
 設定在根目錄的 `wrangler.jsonc`。自訂網域在 Cloudflare 後台的 Worker 設定加上。第一次建議先用預覽網址，並用 Cloudflare Access 限制誰能看。
 
 ## 回滾
