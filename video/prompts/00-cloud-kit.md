@@ -31,7 +31,7 @@
 | `say.py` 找 `~/.claude/skills/gemini-tts-zh/scripts/tts.py` | 用 `kit-mac/tts.py` 的副本，key 只從環境變數讀 |
 | 提示詞 `TERMS` 是 Zephyr 用語 | 改成 kernel 用語，保留 `chNN/terms.txt` 補充 |
 | `CAPS`、`EPISODES`、`TOTAL_CAP` 是 Zephyr 的 | 用 `video/chapters.json` 的 `cap`、`episodes`；樣片 10 次；總上限是全部加起來 |
-| `SLOTS`：3 個 TTS、2 個 whisper、6 個 Chrome | TTS 1、whisper 1、Chrome 依實測決定（記憶體不能用超過八成） |
+| `SLOTS`：3 個 TTS、2 個 whisper、6 個 Chrome | TTS 3、whisper 1、Chrome 依實測決定（記憶體不能用超過八成） |
 | `kit.js` 的 `code()` 蓋掉 `.to()`（Zephyr 第 10 章回報過） | 改名，讓 `K.code({...}).to(g)` 能用 |
 
 **新增**
@@ -41,19 +41,13 @@
 - `tools/save.py <chNN|pilot|kit> "<訊息>"`：在鎖裡面只 `git add` 那一個資料夾加上 `tts-log.csv`、`tts-errors.log`、`tts-wait.txt`、`STOP-TTS`、`STATUS.md`、`DECISIONS.md`、`day-cap.txt` 和 `src/`（不存在的跳過），然後 commit 並 push 到目前的 branch。遠端比較新時先 rebase；不 force push。沒有通過驗收的 `final.mp4` 不加入。加入前掃描 API key，單檔超過 95 MB 就報錯。
 - **WAV 用 FLAC 存進 git**：`.gitignore` 排除 `*.wav`。`say.py` 錄完立刻另存無損的 `voice/<id>.flac`；其他工具發現只有 FLAC 時先還原成 WAV。「已存在就跳過」要看兩者任一。
 - **每日上限**：`say.py` 讀 `$W/day-cap.txt`（只有一個數字，沒有這個檔就拒絕配音）。用 `tts-log.csv` 算今天已送出幾次，以太平洋時間的日期為準（Gemini 的每日額度是否在那時重置，**未確認**，在 `CLOUD.md` 註明）。到上限就印「今天的次數用完」並以結束碼 3 結束，不寫 `STOP-TTS`。
-- **429 要分兩種**：訊息含 `per day` 時，寫 `$W/tts-wait.txt`（現在時間加上訊息裡的 `retry in`），在那之前不再送請求，同樣以結束碼 3 結束。每分鐘上限才等 60 秒重試。402 或帳務錯誤才寫 `STOP-TTS`。實際看過的原文：`Rate limit exceeded for model … (limit: 100 requests per day on Tier 1). Please retry in 6h38m48s`。
-
-**合併配音（要試）**：每日次數是最大的瓶頸，全書約 1,700 段。讓 `say.py` 可以把同一集相鄰的 2–4 段放進同一次請求（合計不超過約 90 秒的台詞），錄完用 whisper 對時找出段落交界的停頓，切回每段一個檔案。
-
-- 切點必須落在實際量到的靜音裡，切完每段各自對時，相似度都要 0.85 以上，否則整批算失敗，改成一段一次重錄。
-- 在樣片上試：同樣的台詞，合併和不合併各錄一次，比較相似度、音量和語速。差異寫進 `CLOUD.md`。
-- 三項都接近就設成預設，否則關掉。
+- **429 要分兩種**：訊息含 `per day` 時，寫 `$W/tts-wait.txt`（現在時間加上訊息裡的 `retry in`），在那之前不再送請求，同樣以結束碼 3 結束。每分鐘上限才等 60 秒重試。402 或帳務錯誤才寫 `STOP-TTS`。實際看過的原文：`Rate limit exceeded for model … (limit: 100 requests per day on Tier 1). Please retry in 6h38m48s`（升級到 Tier 2 之前）。
 
 ## 第 3 步：樣片
 
 內容：第 6 章第 2 回「用虛擬時間記帳」的第 2 節「讓權重小的錶走得比較快」。讀 `$R/codestory/06-scheduler/ch02-virtual-time.js`、`$R/tutor/bank/06-scheduler/02-virtual-time.json`、`$R/codestory/06-scheduler/progress.md`。
 
-放在 `$W/pilot/e1/`，照 COMMON §3 的一個完整循環做：猜題（停 4 秒）、過程動畫、一段程式碼、誤解、確認題（停 5 秒）。請求上限 10 次，寫進 `$W/pilot/budget.txt`，合併配音的試錄也算在內。
+放在 `$W/pilot/e1/`，照 COMMON §3 的一個完整循環做：猜題（停 4 秒）、過程動畫、一段程式碼、誤解、確認題（停 5 秒）。請求上限 10 次，寫進 `$W/pilot/budget.txt`。
 
 `kit-mac/pilot-e1/` 是 Mac 版樣片的腳本和場景，風格照它。`kit-mac/gallery.png` 是元件的標準長相。
 
