@@ -64,8 +64,17 @@
 Keep the ledger at the selected workspace root, even when source is in a
 nested or separate repository. `.ai/RECORD.md` holds durable project state and
 concise resolved summaries; `.ai/DEBUG.md` holds active investigation state and
-evidence history. Maintain these files without creating other memory files in
-the project unless explicitly asked.
+evidence history. Maintain these files without creating extra long-term memory
+files unless explicitly asked.
+
+### Experiment evidence
+
+For archive requests or new run artifacts supplied for active work, use
+`project-continuity-ledger`. Follow project conventions first. Reuse the
+execution directory for late evidence. Copy and verify raw files, preserve
+conflicts, leave ambiguous files at source and update run and failed-case
+links together. Cite ledger-relative paths and lines when available.
+Read-only analysis leaves artifacts and ledgers unchanged.
 
 ### Read order
 
@@ -80,95 +89,53 @@ as needed in this order:
 Inherited text is context, not fresh proof. Treat unconfirmed, inferred,
 provisional, or stale statements as hypotheses until revalidated.
 
-### Debug convergence
+### Investigation
 
-- Separate `Reported` wording from what evidence has `Verified`. If they
-  differ, update the current snapshot and use the verified problem as the
-  acceptance target.
-- Cross-check relevant actual-state artifacts against logs and expected
-  program behavior. Inspect content, distribution, boundaries, and relationships
-  to find the earliest demonstrated inconsistency, including evidence against
-  the current hypothesis. Cite source locators and capture/version; distinguish
-  inherited conclusions from evidence checked in this investigation.
-- Establish capture/version scope and artifact lifetime or reuse where relevant.
-  Limit uncertain evidence to supported claims; do not treat an uncertain
-  region as proof or as grounds to discard all available state.
-- Treat an open question about runtime state as a read to attempt, not a
-  terminal label. Before writing "unknown", "not proven", or "correlation
-  only", try to answer it from existing artifacts (dump, log, build outputs)
-  and record the result, including negative results.
-- Missing artifact identity (no ELF/map beside a dump, unlabeled build) is a
-  task: compare the artifact with candidate local builds and record the match.
-  If no build matches, raw-address reads remain usable; narrow the claims
-  instead of skipping the artifact.
-- Follow the victim: for a lost, stale, or wrong value, locate the affected
-  item (LBA, unit, address, record) in every state store that should hold it
-  along its write, staging, persistence, rebuild/load, and lookup path, and
-  find the earliest store where it diverges.
-- When one instance of a structure is anomalous, census its peers (all banks,
-  slots, entries) for size, boundary, and which instances are affected; the
-  pattern usually points to the code path.
-- Use an available state-query tool for dumps (for firmware DumpMem, the
-  `dumpfa-interpreter` skill and its `references/DEBUG_WORKFLOW.md`) instead
-  of ad hoc parsing.
-- Complete these existing-artifact checks before relying on source audit
-  alone, cross-project comparison, new instrumentation, or reruns.
-  State what observation is still missing, why it cannot be recovered, and how
-  the next test distinguishes explanations. Bound inspection by the failure: a
-  peer census of the anomalous structure is expected; blind scans of unrelated
-  state are not. Lack of an obvious source bug alone does not justify
-  switching projects.
-- A known-good version, branch, or configuration of the same project is not
-  subject to that ordering: diff it against the failing one alongside the
-  artifact checks, list every difference on the failing path, and eliminate
-  each one with a stated reason. Test each hypothesis against a passing case
-  before reporting it.
-- Give important observations stable IDs. Each active hypothesis must state
-  which observations it explains, its gaps or required assumptions, a kill
-  check, and the cheapest decisive next test.
-- Widen before narrowing: list at least six candidates across layers (data
-  layout, lifecycle/reset, persistence/flush, concurrency/ordering, build or
-  configuration identity, capture artifact), and pattern-hunt the raw artifact
-  without a hypothesis (strides, repeated values, fill patterns, boundaries,
-  entries that differ from peers). Repeat when all active hypotheses die.
-- After that pass, treat three active primary hypotheses as a strong default
-  limit. Mark other candidates weakened, rejected, or superseded unless
-  complexity justifies keeping more.
-- Do not treat different builds, versions, products, datasets, or environments
-  as controlled A/B evidence until the single-capture flow and configuration
-  or source identity are established.
+- Separate Reported symptoms from Verified behavior. If they differ, correct
+  the snapshot and use verified behavior as the acceptance target.
+- For substantial investigations, follow `project-continuity-ledger`. Give
+  observations stable IDs, source locations and capture/version scope.
+  Check actual state against logs and expected behavior, including evidence
+  against the leading explanation. Record failed lookups and limits.
+- For DumpMem use `dumpfa-interpreter` and `references/DEBUG_WORKFLOW.md`.
+  Match unlabeled captures to candidate builds. Check state lifetime and
+  reuse. Without a match, limit claims to supported raw observations.
+- Trace the affected item through relevant stores to its first discrepancy.
+  Compare all peers of an anomalous structure for boundaries and spread.
+  Exhaust relevant artifact checks before relying on source alone, another
+  project, instrumentation or a rerun.
+- In parallel, diff any same-project known-good baseline. Account for each
+  difference on the failing path. Explain exclusions and retain unresolved
+  candidates. Compare inputs, state, timing and outputs when a passing case
+  exists. Record missing controls. Verify identity and isolate variables
+  before claiming a controlled comparison.
+- For each active hypothesis, link supporting and contrary observations,
+  assumptions, gaps, a falsifying check and the cheapest decisive next test.
+  Use a compact entry for simple cases.
 
 ### Root-cause and fix gates
 
-- Keep root cause `Open` when no model explains all key observations.
-- Use `Provisional hypothesis` when one model covers the observations but
-  still depends on unobserved runtime assumptions.
-- Use `Confirmed` only when the decisive transition was directly observed or
-  reproduced and plausible alternatives were killed.
-- Call a change a root-cause fix only when it repairs the demonstrated
-  violated invariant. Otherwise label it diagnostic instrumentation,
-  reproduction aid, defensive mitigation, or speculative candidate.
-- Record the violated invariant, restoration mechanism, expected observation
-  changes, acceptance test, and validation actually run before promoting a
-  fix to verified.
+- Keep root cause `Open` if no model covers the key observations. Use
+  `Provisional hypothesis` when runtime assumptions remain. Use `Confirmed`
+  only after observing or reproducing the decisive transition and ruling
+  out plausible alternatives.
+- A root-cause fix must restore the demonstrated violated invariant.
+  Distinguish diagnostics, reproduction aids, mitigations and candidates.
+  Record the mechanism, expected changes, acceptance test and actual
+  validation. Require passing acceptance evidence for a verified fix.
 
 ### Ledger ownership and closeout
 
-Update the current snapshot in place; preserve experiments and corrections as
-chronological evidence history. Supersede stale claims explicitly. Keep detailed
-active reasoning in DEBUG rather than duplicating it in RECORD.
+- In `.ai/RECORD.md`, overwrite `Current state` and `Handoff summary` in place
+  instead of appending dated entries. Delete superseded status lines (git
+  history holds them), keep those two sections within ~8 KB combined, and keep
+  exactly one next action in `Handoff summary`.
+- Update the snapshot in place. Preserve chronological experiments and
+  corrections. Explicitly supersede stale claims. Before handoff, run a
+  contradiction review across evidence, status and both ledgers.
+- Report what changed in the evidence or what remains missing. For open
+  issues, prioritize the check that best separates remaining explanations.
+  On resolution keep the trace in DEBUG and summarize cause, fix and
+  verification in RECORD.
 
-Before handoff, perform a contradiction review: check snapshot currency, clearly
-superseded leading claims, root-cause/fix evidence, ledger agreement, and one
-prioritized next decisive test. Report new evidence or eliminated hypotheses,
-or the precise missing observation blocking progress; ledger or diagram updates
-alone do not establish investigation progress. Root cause may remain open.
-In the chat reply, lead with the plain-language judgment (what the problem is,
-whether it is a product bug, what to do next) and a confidence word. Keep
-observation IDs, evidence levels, and kill checks in DEBUG and link to them.
-When resolved, retain the trace in DEBUG and put only a concise
-root-cause/fix/verification summary in RECORD. If the global instructions
-configure central agent memory and the resolution holds a Confirmed conclusion
-reusable outside this project, propose one candidate line (what, scope, when
-relevant) to the user. Write central memory only after the user approves.
 <!-- END PROJECT CONTINUITY LEDGER -->
