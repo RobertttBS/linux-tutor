@@ -11,12 +11,14 @@ Last meaningful update: 2026-12-31（`sharpen` 稽核修正）；2026-12-28（`f
 2026-12-30（UI 改版 T01、T02、T03：小結的主按鈕是下一回、打開家教選好正在讀的那一節、首頁章節分九部加副標）。決定和「以後再做」的項目在 `pm/DECISIONS.md`，取代 `reviews/2026-12-27-uiux/README.md` 的 5 項提案。commit `65089b7` 已合併到 main、push 並部署，現行 Version ID `6f7fef01-79ee-4956-b58c-8114cd92cb5b`；`verify.js deploy` 和 `smoke.js` 都通過。回滾就退到 `3d084c53-c52b-4b67-b2ed-0dafa85f1183`。
 2026-12-30（教材製作 skills 收進 `.claude/skills/`，雲端 session 可用）。用法、依賴和修改看 `.claude/skills/README.md`，納入與不納入的理由看 `pm/DECISIONS.md`。`tools/code-story`、`tools/code-walkthrough` 保留專案版，用 symlink 提供給 Skill 工具。沒有改教材和網站，不需要部署。真正的雲端環境還沒試過。
 2026-12-31（`pm/sharpen-2026-12-31`：`sharpen` 稽核的 5 項），見「sharpen 稽核修正」。
-2026-12-31（`feat/visual-styles`：網站版換成「路線圖」風格，使用者指定），還沒合併、沒部署，見「視覺風格」。
-2026-12-31（branch `docs/video-prompts`：26 章教學影片的雲端製作 prompt，只有本機 commit，沒有 push），見「教學影片 prompt」。沒有改教材和網站，不需要部署。
+2027-01-01（分支盤點）：`feat/visual-styles`、`feat/auto-deploy`、`docs/video-prompts` 已合併到 main、push（`5901191`）並部署。現行 Version ID `6b82c161-f4c8-4f5b-8e4d-e2aebed1219a`，回滾就退到 `9f09fde9-45cc-437a-8350-2606a31c30e3`。
+  - 已驗證：不開瀏覽器 404 項、瀏覽器 65 項、題庫、254 頁、`check-worker.js` 78 項都是 0 失敗（`verify.js deploy` 的各項拆開平行跑）；部署後 `smoke.js` 452 個檔案、0 個問題。
+  - 保留不合併：`feat/learner-stats-v2`，要先對三站共用的正式 D1 套用 `0002_boards.sql`（2027-01-01 查過，還沒套用），這一步等使用者同意。`feat/stats-consent`（同功能的另一版，`worker/app.mjs` 相同）和 `fix/stats-limits-three-sites` 由它取代，不要合併。合併 v2 時，把 `feat/stats-consent` 的 `775d752`（測試時序修正）一起帶進來。
+2026-12-31（26 章教學影片的雲端製作 prompt，2027-01-01 合併到 main），見「教學影片 prompt」。沒有改教材和網站，不需要部署。
 Current milestone: 無
 Current blocking issue: 無
 
-## 視覺風格（2026-12-31，branch `feat/visual-styles`，未合併、未部署）
+## 視覺風格（2026-12-31，2027-01-01 合併並部署）
 
 使用者從 9 種風格選「9 路線圖」給這個網站；algorithm-tutor 用彩色積木，zephyr-tutor 用典藏書頁。四個 repo 的 branch 同名。
 - 決策：只多載入一個樣式檔 `site/skins/metro/skin.css`，由 `tools/build-site.js` 的 `SKIN` 決定，設成 `''` 就回到原本的樣子。HTML、程式、題庫、CSP、列印都沒變。GitHub Pages 和本機服務維持原樣，因為它們直接用 `codestory/` 的原檔。
@@ -24,9 +26,10 @@ Current blocking issue: 無
 - 顏色寫在 `site/skins/metro/palette.json`，改完執行 `node tools/skin-tokens.js`，對比不到 WCAG AA 會擋下來。
 - 字型是 SIL OFL 1.1 的開源字型切成的小檔（約 0.2 MB），產生方式在 `tutor-template` 的 `tools/skin-fonts.py`。沒切進去的字用系統字型，不會缺字。
 - 已驗證（雲端，Node 24）：`node tools/verify.js quick` 通過；`tools/build-site.js` 454 個檔案。用網頁預覽工具看過首頁、章節列表、課文、圖解頁、進度頁的桌機和手機寬度，深淺色都看過，含 `anim`、`tree`、`timeline`、`memory` 圖。
-- 未驗證：`node tools/verify.js push`（要 Chrome）、設定頁、隱私說明和 404 頁的畫面、上課面板的畫面、真的手機、Safari。
+- 2027-01-01 合併時 Chrome 測試有 3 項失敗，關掉風格就全過。已修在 `skin.css`（`5901191`）：手機首頁的圖縮小，主按鈕回到第一屏；頂列回到 60px 以下；減少動態改用 `transition:none`（原本的 `.01ms` 讓面板寬高晚一格更新）；面板底列主按鈕和旁邊一樣高。設定頁、隱私說明、上課面板的畫面已看過。
+- 未驗證：404 頁的畫面、真的手機、Safari。
 
-## 教學影片 prompt（2026-12-31，branch `docs/video-prompts`，未 push）
+## 教學影片 prompt（2026-12-31，2027-01-01 合併）
 
 說明和開跑步驟在 `video/README.md`。150 回分成 89 集，配音上限 1958 次。
 - 決策（使用者同意）：成品、配音和工具放另外開的私人 repo `linux-tutor-video`，這個 repo 只放 prompt 和 `video/seed.mjs`。
@@ -75,7 +78,7 @@ Current blocking issue: 無
 - 已驗證：`verify.js deploy` 全過，457 項測試、0 失敗、0 略過，254 頁、Worker 78 項。部署後 `smoke.js` 檢查 Cloudflare 的 444 個檔案和 GitHub Pages，都正常。
 - iCloud 殘留檔沒有動，清單在 `pm/INBOX.md` Q2。
 
-## 自動部署（2026-12-31，branch `feat/auto-deploy`，還沒合併，Cloudflare 還沒接上）
+## 自動部署（2026-12-31，2027-01-01 合併；Cloudflare 還沒接上）
 
 - `tools/cloud-deploy.js` 是 Cloudflare Workers Builds 的入口，四個 repo 逐字相同，原稿在 tutor-template。設定、回滾和沒有擋住部署的檢查寫在 `docs/auto-deploy.md`。
 - 決策：只有 `main` 上線、預覽建置關閉；資料庫有沒套用的 migration，或查不到，就停下來，不自動套用；需要 Chrome 的測試在建置環境跑不了，只列出來。
@@ -515,7 +518,9 @@ repo 改 public，Pages 用 main 根目錄。取代先前「只留本機」。�
 
 ## Open TODOs
 
-- TODO: `feat/visual-styles` 在 Mac 跑 `node tools/verify.js push`，全過才合併到 `main`（會更新 GitHub Pages，畫面不變）。部署要先問使用者。
+- TODO（等使用者同意）: 對共用 D1 套用 `0002_boards.sql`，再合併 `feat/learner-stats-v2` 並部署三個網站。舊的 `visits` 要不要刪，另外決定。
+
+- TODO（選做，等使用者決定）: 照 `docs/auto-deploy.md` 把 Cloudflare Workers Builds 接上。
 - TODO（等使用者，影片）: 照 `video/README.md` 打包、建立私人 repo、設定雲端環境，再貼 `video/run/part1.md`。
 
 - TODO（等使用者）: 做 `pm/ROBERT-CHECKLIST.md` 的 10 分鐘驗收，並回覆 `pm/INBOX.md`。
@@ -557,9 +562,9 @@ repo 改 public，Pages 用 main 根目錄。取代先前「只留本機」。�
 
 ## Handoff summary
 
-- 影片（branch `docs/video-prompts`）：prompt 已寫完，未 push，雲端還沒跑過。下一步是使用者照 `video/README.md` 開跑第 1 段。
+- 影片：prompt 已寫完並合併，雲端還沒跑過。下一步是使用者照 `video/README.md` 開跑第 1 段。
 
 Read first: `tools/chapter-brief.md`、各章 `codestory/*/progress.md`。
-Current priority: `feat/visual-styles`（路線圖風格）等 Mac 跑 Chrome 測試，見「視覺風格」。之前：2026-12-31 的 `sharpen` 稽核修正做完了，等使用者照 `pm/ROBERT-CHECKLIST.md` 驗收。之前：UI 改版和測試補強都已在 2026-12-30 部署，等使用者決定要不要裝 pre-push hook。之前：`feat/learner-stats` 已在 2026-12-29 合併並部署（人數顯示位置同日改過）；同日再部署請求量優化（當時的 Version ID `3d084c53-c52b-4b67-b2ed-0dafa85f1183`），等使用者測 Google 登入與加入排名（見 Open TODOs 第一項）。之前：使用導覽已在 2026-12-28 部署到 Cloudflare，跳步問題已修，`tour.js` 也已和 `zephyr-tutor` 同步。線上網址已改為 https://linux-tutor.robertttbs.workers.dev（`README.md` 已更新並 push），等使用者確認 OAuth 來源。面板拖曳寬度和對話區不搶捲軸都已上線，改版提案已由 PM 拍板並實作（`pm/DECISIONS.md`）。`fix/uiux-and-quiz-sync` 和 `fix/security-hardening` 都已合併並部署，剩手機實機試用，以及開放所有 Google 帳號前的後台設定（見 Open TODOs 的「開放給所有 Google 帳號之前」）。接著完成 `pm/BRIEF.md` 的訪談（用 `/interview`）。發版時留下的事見「2026-12-26：發版前收尾」。26 章和全書補圖都已完成。2026-12-25 複審找到的 16 個 P1 已修，見 `reviews/2026-12-25/README.md`。只剩 Open TODOs 裡等使用者決定的項目。
+Current priority: 三個分支已在 2027-01-01 合併並部署，人數新版（`feat/learner-stats-v2`）等使用者同意套用 `0002`，見 `Current state`。之前：2026-12-31 的 `sharpen` 稽核修正做完了，等使用者照 `pm/ROBERT-CHECKLIST.md` 驗收。之前：UI 改版和測試補強都已在 2026-12-30 部署，等使用者決定要不要裝 pre-push hook。之前：`feat/learner-stats` 已在 2026-12-29 合併並部署（人數顯示位置同日改過）；同日再部署請求量優化（當時的 Version ID `3d084c53-c52b-4b67-b2ed-0dafa85f1183`），等使用者測 Google 登入與加入排名（見 Open TODOs 第一項）。之前：使用導覽已在 2026-12-28 部署到 Cloudflare，跳步問題已修，`tour.js` 也已和 `zephyr-tutor` 同步。線上網址已改為 https://linux-tutor.robertttbs.workers.dev（`README.md` 已更新並 push），等使用者確認 OAuth 來源。面板拖曳寬度和對話區不搶捲軸都已上線，改版提案已由 PM 拍板並實作（`pm/DECISIONS.md`）。`fix/uiux-and-quiz-sync` 和 `fix/security-hardening` 都已合併並部署，剩手機實機試用，以及開放所有 Google 帳號前的後台設定（見 Open TODOs 的「開放給所有 Google 帳號之前」）。接著完成 `pm/BRIEF.md` 的訪談（用 `/interview`）。發版時留下的事見「2026-12-26：發版前收尾」。26 章和全書補圖都已完成。2026-12-25 複審找到的 16 個 P1 已修，見 `reviews/2026-12-25/README.md`。只剩 Open TODOs 裡等使用者決定的項目。
 Do not repeat: 不要用 `~/Desktop/linux` 當原始碼；不要重寫 progress.md 標完成的回。
-Next action: 使用者試真實麥克風、改 `~/.gitconfig` 的 email、必要時跑「待跑實驗」。章節完成條件：SPEC §5，且經沒寫過它的 subagent 審查、P1 修完、README 有連結。
+Next action: 使用者決定要不要對共用 D1 套用 `0002_boards.sql`（同意後合併 `feat/learner-stats-v2` 並部署）。章節完成條件：SPEC §5，且經沒寫過它的 subagent 審查、P1 修完、README 有連結。
